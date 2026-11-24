@@ -69,8 +69,6 @@ void dd_Clear(D3RECT *rect, unsigned char r, unsigned char g, unsigned char b); 
 /* The stock list head lives inside its 0xfc2e00 head sentinel (the original's +0x1fc relationship). As a
    separate COMMON pointer the linker would not keep it adjacent, so the loader would link the first object
    into one address while the readers start from another. */
-extern D3INITCFG d3_Cfg;
-extern D3PARTSYS d3_ParEnd;
 void d3fl_FreeMap(struct D3FLMAP *map); /* 0x43ff90, d3_fl.c */
 /* 0x438c30, the next sibling that starts a new group (state bit 0), for top-level objects. */
 D3OBJECT *d3_NextGroup(D3OBJECT *obj) {
@@ -555,11 +553,12 @@ __inline void d3_FtoI2(float f, int *dst){
 }
 
 /* 0x439c90, clips the polygon in d3_ClipList[0] (d3_ClipIn vertices) at the planes of info
-(Sutherland-Hodgman); returns the vertex list of the result, d3_ClipOut vertices. @deep deep s44: 12 -> 6 ins. The fog / &c order hunk was the 81-instruction region cut of the intersection block (c2dag block 163 ended at the col[3] delta): parenthesised products in the four pool stores, pool->x = (d.x * t) + a->x .. pool->u (m15 of the 127 subsets of the pool / t / d1 parens), move the cut so the lea &c and the fild of the fog delta fall as in the original. Left: (1) one fstp [esp+0x44] (d.w) one instruction later than the original (parens on the FtoI2 arguments / df / pool->v on top: = this); (2) the d1 sum: the original computes plane.x * b->x first and then loads b->z (fld [edx+8]; fmul [ebx+4]); ours computes the parenthesised (b->z * plane.z) first with plane.z loaded first. 144 spellings of d1 (product order x operand order x grouping) give 7 codes, none the original's; operand order inside a product never changes the code; (px*bx + bz*pz) + by*py moves the strength-reduced plane pointer's base from .y to .x (the s43 last-field finding). Also tried: (float) casts on the deltas (= control), d3_FtoI(&c, f) (slot swap), the 120 orders of the delta lines, colour deltas in their own vector / array, df / c block-scoped; climb 3 rounds before the parens: nothing. prior: deep s23: left the d1 plane sum's first product (the original multiplies plane.z by b->z after the x product: fld [edx+8]; fmul [ebx+4]) and the fild of b->fog - a->fog scheduled before the byte loads. climb round 1 (241 mutants): nothing. */
+(Sutherland-Hodgman); returns the vertex list of the result, d3_ClipOut vertices. */
 D3VERTEX **d3_ClipPoly(D3CLIPINFO *info) {
   D3VERTEX **in, **out;
   D3VERTEX *a, *b;
   D3VERTEX *pool;
+  D3VECTOR4 *p;
   unsigned int i, j;
   int ins, ins1;
   float d0, d1, t;
@@ -573,27 +572,26 @@ D3VERTEX **d3_ClipPoly(D3CLIPINFO *info) {
   pool = d3_ClipPool;
   for (j = 0; j < info->n; j++) {
     d3_ClipOut = 0;
+    p = &info->plane[j];
     in = d3_ClipList[j & 1];
     a = in[0];
-    d0 = a->z * info->plane[j].z + a->y * info->plane[j].y +
-         a->x * info->plane[j].x;
+    d0 = a->z * p->z + a->y * p->y + a->x * p->x;
     in[d3_ClipIn] = a;
     out = d3_ClipList[(j - 1) & 1];
     ins = 1;
-    if (!(d0 >= info->plane[j].w))
+    if (!(d0 >= p->w))
       ins = 0;
     for (i = 0; i < d3_ClipIn; i++, in++) {
       a = in[0];
       b = in[1];
-      d1 = info->plane[j].x * b->x + (b->z * info->plane[j].z) +
-           b->y * info->plane[j].y;
-      ins1 = d1 >= info->plane[j].w;
+      d1 = (b->x * p->x) + b->y * p->y + b->z * p->z;
+      ins1 = d1 >= p->w;
       if (ins) {
         *out++ = a;
         d3_ClipOut++;
       }
       if (ins != ins1) {
-        t = (info->plane[j].w - d0) / (d1 - d0);
+        t = (p->w - d0) / (d1 - d0);
         d.x = b->x - a->x;
         d.y = b->y - a->y;
         d.z = b->z - a->z;
@@ -602,7 +600,7 @@ D3VERTEX **d3_ClipPoly(D3CLIPINFO *info) {
         pool->y = (d.y * t) + a->y;
         pool->z = (d.z * t) + a->z;
         pool->u = (d.w * t) + a->u;
-        pool->v = (b->v - a->v) * t + a->v;
+        pool->v = ((b->v - a->v) * t) + a->v;
         d.x = (float)(b->col[0] - a->col[0]);
         d.y = (float)(b->col[1] - a->col[1]);
         d.z = (float)(b->col[2] - a->col[2]);
@@ -2585,11 +2583,11 @@ void d3_Render(unsigned int mask, char flag) {
     d3_Busy--;
   }
 }
-/* 0x43e4d0, animates the objects of the default scene (and of all other scenes) @deep s25: what the original does: d3_Fps60Time is read into esi (a leftover callee-saved register for the expression temp), then tb_Delay is loaded into esi after the sub, so fr's live range starts after dt's load; ours loads fr first (esi) and the Time temp gets edi. c2trace: dt has 8 refs in the control (the product dt * fr formed in dt's register, prio 86 -> ecx) and fr prio 30 -> esi. Every order with fr after dt or n (all 6 orders x fr * dt / dt * fr in each rate, 23 variants) is control or 51 ins: fr = tb_Delay after the Fps60Frames store is substituted (fr then = no-fr: tb_Delay a global candidate in ecx, dt 6 refs in eax); dt, fr, n keeps fr (5 refs) but the product goes to fr's register (dt 6 refs, eax). No fr (tb_Delay in both rates): 49 / 51. Left: code 8, regs 2 at 0x43e5c9 (which register the Time temp gets). Next: what makes fr a real local defined late with the product in dt's register (a kill between fr's def and its uses that is a statement of the original). prior: one code hunk at 0x43e5c9 (6 vs 6 instructions, same ops up to the temp register): original keeps the 0x6334a8 temp in esi and reuses esi for tb_Delay, ours loads tb_Delay into esi early and uses edi for the temp with inc/sub scheduled after - register allocation only, no missing/extra statement, constant, callee, type or field in the 96 instructions; statement orders fr,n,dt / n,fr,dt / fr,dt,n / dt,n,fr and a no-fr spelling (tb_Delay in both rates) tried, all worse or equal; Q2 cleared by the renames */
+/* 0x43e4d0, animates the objects of the default scene (and of all other scenes) */
 
 void d3_Animate(unsigned int mask, char anim, char tick, char all) {
   unsigned long now;
-  unsigned int flags, n, dt, fr;
+  unsigned int flags, n, dt, fr = 0; /* @original: the unused 0 ranks fr before dt */
   int i;
   D3OBJECT *o;
 
@@ -2616,9 +2614,9 @@ void d3_Animate(unsigned int mask, char anim, char tick, char all) {
           }
         }
       }
-      fr = tb_Delay;
       n = ++d3_Fps60Frames;
       dt = now - d3_Fps60Time;
+      fr = tb_Delay;
       if (dt > 60 && dt > 0) {
         d3_Fps60Frames = 0;
         d3_Fps60Time = now;

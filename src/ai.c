@@ -44,8 +44,6 @@ typedef unsigned int SOCKET;
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* full rebuild: the symbols whose original addresses the code above spells literally */
-
 /* 0x47d9e0, the AI module's init at the start of a game: resets the character update cycle (start index, last
    update time at day 0 06:00, count carry), loads the action table (returns 0 when that fails) and seeds the two
    weapon lists */
@@ -656,35 +654,38 @@ void ai_SendRemoveEmptyGoods(AIOBJ *stall) {
   }
 }
 /* 0x47edb0, evaluates the production of a master's workshop
-   @deep Session s2(match-deep): rewritten on the ai_EvaluateProductionFlags / Gypsies template (the
-   human-player block as if (!HasMaterials(1)) { if (HasMaterials(0)) .. } else .., random loops k =
-   info.perm[i]; e = &ai_Entries[k]; with the second loop's HasMaterials(0) nested and its k /
-   &ai_Entries[k] success block, info.n2++ / info.n1++ in the struct, min(), health > 0 (jbe: unsigned),
-   ai_FreeJobCharacters in both arms of if (ai_Watch.bld != ch->bld)): 512 -> 22 ins, shape (proved); the
-   watch form was the big lever (148 -> 26); the 8/13 success as goto done 24 -> 22; found = 0 right before
-   the hour test with one if (found) goto done after the hour if / else: 22 -> 18. Left (18): the original
-   has no zero register at the top (push 0, test esi,esi, mov word [ebx+0x1bc],0, test dx,dx; found's xor
-   ebp,ebp right before the hour test); ours shares found's ebp with the constant 0 over the top region
-   (c2trace: const#0 region piece prio 0 sav 0 -> ebp, borderline). flip.py --want 'xor ebp, ebp\ncmp ax,
-   8': deleting the 8/13 arm's ch->prod = 0 (1 ins left, the store missing) or && -> || in the 8/13 loop
-   test (2) flips it: one zero reference / one block fewer in the region. = control: ch->prod = (unsigned
-   short)0 / = found, flags1b4 first, else { if (ch->prod != 0) }, nested capacity / HasMaterials ifs in
-   either arm, if (a) {..} else return, found as a block local of the else arm; worse: the flags1b4 arms
-   swapped (26), found = 1 in the 8/13 arm (58), info init c/z2/z1 first, found = 0 only in the else arm
-   (65), the hour block in its own scope (80). prior: B3 far draft (1608/2272 bytes, 702 instructions, 547
-   differing; code 720 / regs 76 / slots 42 / fill 9 hunks). Read against 0x47edb0 (Ghidra + disassembly),
-   every region compared (the two hourly branch chains, the 32-permuted entry loops, the human-player
-   block, the ai_Watch block, the job loop, the two AIINFO loops and the tail): calls, arguments,
-   constants, offsets and conditions equal. spell.py leads tried: dup-tail 47ee06 fixed by the if/else-if
-   rewrite of the human-player block (1618 -> 1608, kept); reload 47edb7 / 47ee6c / 47ef54 / 47efae /
-   47f4bc and dup-tail 47f09a / 47f1a8 / 47f39d / 47f53f name no concrete source form (locals vs re-reads,
-   arm duplication of long tails); push-pop 47f120 is mid-function, no guard to move. What is left is
-   register allocation: the original keeps ch in ebx and reloads it, ours keeps it in ebp - match-deep's
-   slotmap / listing / c2prio territory. Readability done (Q1..Q7 pass): callees ai_UpdateProduction /
-   ai_UpdateStaff / ai_BuySlots / ai_BuyCapacity / ai_BuyUpgrade / ai_HasMaterials / ai_StartProduction /
-   ai_FreeJobCharacters / ai_SendJobOrders / ai_DrawSettingGood / sv_MoveToGroup / gm_FreeCapacity, fields
-   AIENTRY.capacity / amount, AIGOOD.batch, AIBLD.objList, AICHAR.health / title / model (AICHAR.scene),
-   CHARACTER.group */
+   @deep deep s62: the top's zero register (xor ebp,ebp / push ebp / cmp esi,ebp) is const#0#56 (lines
+   695-726, 11 refs), UNPROFITABLE at sav 0 and assigned at sav 1 by its ebp preference (found's copy): the
+   original has none. With the goto in the 8/13 arm every found placement, found as id/r/t/j/k, a switch on
+   the hour, swapped arms, the human block's gotos as a flag or break, the watch block forms and the tail
+   forms = control. found = 1 (+ break) in the 8/13 arm (s1, Flags's form) makes the whole top the
+   original's (58 ins, all in the tail): info.n2 (c2trace k#11#1, prio -32) loses ebp to an ai_NEntries
+   piece (#11, lines 863/864/877) because the tail's const 0 piece (#58, prio -12) takes edi earlier and
+   splits ai_NEntries#5 (in the goto text that piece comes after k#11's assignment). On s1: t =
+   info.perm[i] before util_Random fixes the tail (t in edi, 24 ins: the shuffle and the first random
+   loop's scratch registers) - the original reads t after the call into ecx; climb from s1 (3 rounds) and
+   from s1+t-first (2 rounds) find nothing else; flip on s1 hits only 0->1 constant changes in the tail
+   (one zero reference fewer), meaning changes and deletes of the redundant k = info.perm[i] (76 / 230 as
+   variants). = s1 on top of s1: the human / watch / tail / shuffle forms of the goto rounds, int types of
+   i/j/k/id/r/t/found, min / if / ternary clamps (min(n2,n1) and if (n2 < n1): 60), found = 0 at every
+   position (dcp try --move-line). Open: the source form that leaves the tail's const 0 piece queued after
+   info.n2 (or one zero reference fewer there) with t after the call. prior: Session s2(match-deep):
+   rewritten on the ai_EvaluateProductionFlags / Gypsies template (the human-player block as if
+   (!HasMaterials(1)) { if (HasMaterials(0)) .. } else .., random loops k = info.perm[i]; e =
+   &ai_Entries[k]; with the second loop's HasMaterials(0) nested and its k / &ai_Entries[k] success block,
+   info.n2++ / info.n1++ in the struct, min(), health > 0 (jbe: unsigned), ai_FreeJobCharacters in both
+   arms of if (ai_Watch.bld != ch->bld)): 512 -> 22 ins, shape (proved); the watch form was the big lever
+   (148 -> 26); the 8/13 success as goto done 24 -> 22; found = 0 right before the hour test with one if
+   (found) goto done after the hour if / else: 22 -> 18. Left (18): the original has no zero register at
+   the top (push 0, test esi,esi, mov word [ebx+0x1bc],0, test dx,dx; found's xor ebp,ebp right before the
+   hour test); ours shares found's ebp with the constant 0 over the top region (c2trace: const#0 region
+   piece prio 0 sav 0 -> ebp, borderline). flip.py --want 'xor ebp, ebp\ncmp ax, 8': deleting the 8/13
+   arm's ch->prod = 0 (1 ins left, the store missing) or && -> || in the 8/13 loop test (2) flips it: one
+   zero reference / one block fewer in the region. = control: ch->prod = (unsigned short)0 / = found,
+   flags1b4 first, else { if (ch->prod != 0) }, nested capacity / HasMaterials ifs in either arm, if (a)
+   {..} else return, found as a block local of the else arm; worse: the flags1b4 arms swapped (26), found =
+   1 in the 8/13 arm (58), info init c/z2/z1 first, found = 0 only in the else arm (65), the hour block in
+   its own scope (80). */
 
 void ai_EvaluateProduction(AICHAR *ch) {
   AIOBJ *a, *b, *x;
@@ -6482,7 +6483,6 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
 AICHAR *ai_Partner = 0; /* 0x6f0468 */
 int ai_TradeMsgCount =
     0; /* 0x6f046c, the trade messages sent since the last reset */
-extern AIGRID ai_Grid[8][8];
 int ai_TradeMsgOff; /* 0xf86a24, read-only in every source: nonzero suppresses the trade
                                           message and its count (never set in this build) */
 int ai_NSlots;          /* 0xf86a28 */
@@ -6499,6 +6499,5 @@ int ai_WeaponList
     [10]; /* 0xf8a0e0, goods ids of the first weapon list (0-terminated) */
 AIWATCH
 ai_Watch; /* 0xf895a0, what the watched building's masters did (0xb00 bytes) */
-extern int ai_NetPlayer;
 float ai_DifficultyValue = 1.0f; /* 0x5fef04 */
 float ai_DifficultyScale = 0.5f; /* 0x5fef08 */
