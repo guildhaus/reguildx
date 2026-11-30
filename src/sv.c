@@ -232,24 +232,7 @@ show:
   return 0;
 }
 /* 0x521150, a modal message box (the form "misc\\Messagebox" in the sizes by the flags 2 Autosize / 0x10 BIG / 0x20 VERY_BIG, 0x100 the pergament "NONE_PERGA", 8 all messages): shows the text, loops
-   sv_RunFrame until a button, waits at most 500 ms with flag 4, a countdown bar with flag 0x80 and returns the button + 1 (0 for none / cancel). Not reentrant (sv_MessageBoxOpen, 0x6f2350)
-   @deep match-deep s53: 86 -> 65 ins (draft -> shape). Levers that moved: the frame loop as a plain while
-   (sv_RunFrame) with flags & 0x40 / 0x80 / 4 tested in the body (VC6 hoists them, and promotes bar from
-   its -1 slot to esi for the loop as the original: else arm mov esi,[bar]); i = 0 before ret = 0. Tried,
-   no gain: a copy local for the slider (n = timed ? slider : bar: -1 propagated, or esi,-1), int bar[1],
-   the slider into i, bar then copy (bar all memory), flags &= 4 for n, ret's position in the declaration
-   list (all = control), ret = 0 late before the loop (worse), the two ret = 0 arms joined by goto (ret
-   goes to memory as the original but form takes ebp: 75 ins). Left: ours keeps ret in ebp (xor ebp,ebp;
-   mov eax,ebp at the end) where the original keeps it in a slot and has no ebp, pushing esi (i = 0) for
-   the zero arguments of d2_OpenForm / d2_CreateRadioGroup; form sits in the flags argument slot in ours,
-   in its own slot in the original (frame 0x10 vs 0x18); d2_Objs in ebp vs ebx in the radio loop.
-   (tiebreak: insensitive, 32 samples) prior: Read whole against the original;
-   typed D2WIN (nobjs/objs/w/h) and d2_Radios[idx].sel; the radio loop reloads d2_LastWindowPtr only after
-   d2_RadioAdd as the original (its skip jumps straight to movsx ecx,[edx+0x1c]). ours=211 original=211.
-   Left: allocation - the original keeps 0 in esi from i = 0 and pushes esi for the zero arguments (ours
-   push 0), then bar in esi (else branch mov esi,[esp+0x1c] at +0x177) where ours keeps bar in a slot,
-   quick = flags & 0x40 in the flags slot [esp+0x2c] (ours in esi), scene in the text slot; frame 0x18 vs
-   ours 0x10 (two more slots in the original). */
+   sv_RunFrame until a button, waits at most 500 ms with flag 4, a countdown bar with flag 0x80 and returns the button + 1 (0 for none / cancel). Not reentrant (sv_MessageBoxOpen, 0x6f2350) */
 
 int sv_MessageBox(intptr_t text, unsigned flags) {
   int ret, form, bar, idx, i, k, scene, timed;
@@ -258,7 +241,6 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
   unsigned t0;
 
   t0 = d3_Time;
-  i = 0;
   ret = 0;
   bar = -1;
   if (sv_MessageBoxOpen != 0)
@@ -283,6 +265,7 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
   sv_MessageBoxOpen = 1;
   idx = d2_CreateRadioGroup(0);
   win = d2_LastWindowPtr;
+  i = 0;
   if (win->nobjs > 0) {
     do {
       k = win->objs[i];
@@ -304,14 +287,9 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
     d2_MenuNavigate(idx);
     if (flags & 0x40)
       d2_RaiseViewWindows(form);
-    if (d2_ClickedId == 0) {
-      if (d2_HitWindow == scene) {
-        ret = d2_Radios[idx].sel + 1;
-        sv_PopRequest = 1;
-      } else if (kb_Last == 1) {
-        ret = 0;
-        sv_PopRequest = 1;
-      }
+    if (d2_ClickedId == 0 && d2_HitWindow == scene) {
+      ret = d2_Radios[idx].sel + 1;
+      sv_PopRequest = 1;
     } else if ((d2_ClickedId == 1 && d2_HitWindow == scene) || kb_Last == 1) {
       ret = 0;
       sv_PopRequest = 1;
@@ -862,6 +840,7 @@ void ai_SwitchRoom(int index, unsigned room);             /* 0x59e0a0 */
 unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
                            struct AICHAR *c); /* 0x503530 */
 char *strupr(char *);                         /* 0x5ea986 */
+extern float gm_DayStartHours[], gm_DayEndHours[];    /* 0x617830 / 0x617840 */
 
 /* 0x5224a0, loads the groundplan of the selected building (ai_PlayerBuilding, else ai_FallbackBuilding):
    bmp\groundplans\riss_<type name>.bmp, else one by the building class (gm_BuildingClass 1: wirtshaus /
@@ -1549,7 +1528,6 @@ void sv_CountGroupMembers(AIJOB *g) {
   } while (i != 0);
 }
 
-extern float gm_DayStartHours[], gm_DayEndHours[];    /* 0x617830 / 0x617840 */
 char *strstr(); /* 0x5de6b0, strstr (LIBC; as ls.c) */
 
 /* 0x524260, moves the character c (index) from his current job (the group record AICHAR.job) to the job g;
@@ -1559,23 +1537,7 @@ char *strstr(); /* 0x5de6b0, strstr (LIBC; as ls.c) */
    stopped. He leaves the old job (sv_RemoveGroupMember) and the job is finished by its kind (the member count,
    the time an emptied job was left, he_FreeEvent, the pause script, cm_SendExSetHE for an empty job); without
    an old job a running "Pause" / "pause" script of the model is stopped. Then he joins g (sv_AddGroupMember)
-   and the new job kind (field 0x180) is sent and the job set when it changed
-   @deep match-deep s53: 88 -> 74 ins (draft -> shape): sv_RemoveGroupMember's id re-read from the record
-   (ai_Chars[c]->id, one of 19 ch uses; a 190-variant subset run, singles and pairs). Left:
-   ch and old in swapped registers through the whole function (ours ch esi / old ebx, the original ch ebx /
-   old esi: push ebx before push esi, mov ecx vs mov eax for o = ch->bld). Tried, no gain: a second pass
-   over the 18 remaining ch uses (singles and pairs, 171 variants: none closer), old's uses re-read as
-   ch->group (singles and pairs, 120 variants: none closer), ch / old declaration moved to every position
-   (= control), old read before ch, the final ch->group test as old, ch->group = g in both arms of the last
-   if, newkind's else dropped, ev split / block-scoped / reusing old (= control). (tiebreak: insensitive)
-   prior: read against the original and fixed: room (*it != 0xfd) polarity, w >= 0, the action arguments
-   o->id / it->objId, old != 0 first, the case bodies in the original's order (0x28 before 0x14; tables now
-   equal), <= 0 slot tests, 'pause' before 'Pause', g != 0 first, newkind = 0 at entry, the job time as an
-   AITIME struct copy (memcpy took esi/edi), cm_SendExSetHE(-1) as an int push; typed AICHAR / AIJOB /
-   CHARACTER. Instruction count equal (287). Left is allocation only: with --regs ebp=esi,esi=ebx,ebx=ebp 16
-   lines differ, the callee-save push order (ours push ebp first / ebx later, the original push ebx first /
-   ebp later), and ev taking ebp where the original reuses old's esi in the no-old path; ch / old / it
-   rotate over ebx / esi / ebp */
+   and the new job kind (field 0x180) is sent and the job set when it changed */
 void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
   AICHAR *ch;
   AIJOB *old;
@@ -2761,36 +2723,7 @@ static const float sv_ZoomPixelsPerUnit =
    per wheel notch) and turns (the angle factor with it, rotation.y by 0.0035 per pixel of x); the right button
    alone drags the map by the mouse delta scaled by the scroll speed option, rotated into the view and clamped to
    the height map 20 cells in. The wheel alone zooms by 0.1 a notch. Each change goes into the player's camera
-   record. Returns the activity: sv_MouseCamActive - wheel down + wheel up + sv_ZoomTurnOn
-   @deep s50: fixed the drag scale constant (1.0 / 16.5: the original's double 0x3faf07c1f07c1f08, ours had
-   the truncated literal ..1f07, the M10). zpos as a D3VECTOR4 with field copies of cam->pos and zrot
-   (D3VECTOR) copied field by field: frame 0x90 as the original (the 4-byte hole behind zpos before the
-   matrix), 188 -> 170 ins, size 2364 vs 2379. Rounds (18 variants): zrot D3VECTOR4 too gives 164 ins but
-   frame 0x94 (rejected); sv_CameraHeightFactor / AngleFactor as assignments inside the zpos.y / zrot.x
-   products (chain) worse (174-186), parenthesised products = plain. Left: (1) registers: the original my
-   in bp, 32000 in ebx, -32000 in edi, ours my in di, 32000 in ebp, -32000 in ebx (the free-mouse start
-   then loads x, y, MinX first in the original); (2) the both-button block keeps sv_CameraHeightFactor /
-   AngleFactor on the FPU after the store (fld StartHeight; fadd st,st(1); fst [HF]; .. fmul st,st(1); fstp
-   st(0)) where ours stores with fstp and multiplies from memory; (3) the wheel compare fcom vs fld st(0);
-   fcomp; (4) the d3_ZAxis terms in another order (fwd[0] = right[0] * ax[0] .. read as ax[2] first in the
-   original). prior: deep pass: 458 -> 182 ins. Earlier: read whole and reconstructed (free-mouse start,
-   zoom/turn start and y range, release, both-button zoom/turn, wheel, drag with dead dst stores and the
-   clamp, the return); left were allocation, frame 0x7c vs 0x90 and the -666.6667 constant. This pass (the
-   sv_ScrollCamera lessons): -666.6667 is a static const float of the unit (sv_ZoomPixelsPerUnit, 0x5eeb78,
-   loaded from memory: fmul dword after fchs; a literal or / -0.0015f folds); dst / v / fwd 4-float vectors
-   (frame 0x8c now); dst[0] = v[0] after the branches; sin / cos at the uses; fwd[1] = 0 between fwd[2] and
-   the sqrt; the zoom start stores in the original's order (StartHeight, StartX, StartY, StartAngle,
-   BaseY); the wheel clamp as two selects z = z > 1.0 ? 1.0 : z; z = z < 0.0 ? 0.0 : z (two compares as the
-   original; the original still has 'fld st(0) / fcomp' where ours has 'fcom'). Left: (1) registers: the
-   original keeps my in bp and the camera in esi ('mov bp,[dm_P.y] / mov esi,[d3_Camera]'), ours my in si
-   and the camera in ebp, which reorders nearly every hunk (the free-mouse start loads x, y, MinX before
-   the stores: '+ movsx ecx,word [dm_L.y] / mov edx,[di_MinX]'; ours loads di_MaxY first); (2) the
-   both-button block: the original takes &cam->pos into eax early ('lea eax,[esi+0x4c]', 'push 0x3dcccccd'
-   before the f2 math) and copies zpos / zrot field by field through esi, ours through edx = &cam->pos; (3)
-   frame 0x8c vs 0x90 (4 bytes: one more slot in the original, not located); (4) the wheel compare 'fcom'
-   vs 'fld st(0); fcomp'. Tried (no effect / worse): cam / my init order, if-statement clamp (worse),
-   double temp k for the clamp, min/max macros on z, a nested ternary. (tiebreak: not measured (dcp headers
-   sample sv_MouseCamera)) */
+   record. Returns the activity: sv_MouseCamActive - wheel down + wheel up + sv_ZoomTurnOn */
 int sv_MouseCamera(void) {
   short my;
   D3OBJECT *cam;
@@ -4806,31 +4739,11 @@ void sv_RunFramesUntilStopped(int id) {
    (sv_ClickedBuilding): a member already belonging to it is moved in at once (sv_MoveToGroup, its actions stopped and
    a goto message to the building's room object 0x146), the others (up to four) are collected into one 'C' message to
    the player with the clicked and the owning building's ids; each leaves the job's member slots and the selection.
-   The job is announced (cm_SendExSetHE) afterwards
-   @deep match-deep s53: tried, none closer (91 ins): job's uses re-read as c->job (every subset of up to
-   three of ten uses, 129 variants: best 91 ins / 595 bytes), kind = 'C' after job = c->job (= control),
-   job->kind into a temp before the kind store (595 bytes), c->bld tested before c->job (87 ins but the
-   original tests c->job first: wrong order), cur / job initialisation moved to every position (= control
-   or 589 bytes), the done test in the for condition (= control), a netId local in the second-member branch
-   (= control), the -1 fill indexed msg.arg[6 + k] (worse), owner != cur (worse). Read: the original keeps
-   cur in ebx although it never lives across a call (reloaded from sv_ClickedBuilding after each), so edx
-   is free for netId in both branches (ours: cur edx, netId ebp / edi); out lives in its slot and is cached
-   in edi, reloaded at the iteration join (mov edi,[esp+0x14] at 0x52be66), as sv_MessageBox's bar: the
-   original's loop or out spelling that gives this memory-variable-in-register caching is the open lead.
-   (tiebreak: insensitive) prior: read the whole function against 0x52bbc0..0x52beb5 (218 vs 217 ins): the
-   selected-character loop (signed i < 768, the done test first), the first member fixing the group job and
-   its kind 'C', the not-in-the-building branch first (the 'C' AIMSG: type, flags 2, to = the player's
-   netId, arg[0] / arg[1] the building ids, the ids from arg[6] with the -1 fill as rep stosd), the
-   in-the-building branch (gm_Query room 0x146, member slot cleared, sv_MoveToGroup, cm_SendChrStop,
-   cm_SendChrGotoBuilding, cur reloaded), the second-member branch with done after four, the selected flag
-   cleared, cm_SendExSetHE / cm_SendLongMessage: all equal. Left, allocation only (asmdiff --regs
-   ebx=ebp,edx=ebx,ebp=edx leaves only these): the original keeps cur in ebx and the job in ebp (ours edx /
-   ebx, so ours zeroes ebx for msg.type), keeps out in edi across the loop (ours reloads [esp+0x14] in the
-   second-member branc... */
+   The job is announced (cm_SendExSetHE) afterwards */
 void sv_SendSelectedToBuilding(void) {
   AIJOB *job;
   AICHAR *c;
-  AIBLD *owner, *cur;
+  AIBLD *owner;
   AIOBJ *room;
   int *out, *p;
   int n, done, kind, i, k;
@@ -4841,7 +4754,6 @@ void sv_SendSelectedToBuilding(void) {
   kind = 0;
   job = 0;
   owner = 0;
-  cur = sv_ClickedBuilding;
   msg.type = 0;
   out = &msg.arg[6];
   for (i = 0; i < 768; i++) {
@@ -4854,13 +4766,13 @@ void sv_SendSelectedToBuilding(void) {
       if (c->job != 0 && c->bld != 0) {
         kind = 'C';
         job = c->job;
-        if (job->kind == 'C') {
-          if (c->bld != cur) {
+        if (c->job->kind == 'C') {
+          if (c->bld != sv_ClickedBuilding) {
             msg.type = 'C';
             msg.flags = 2;
-            owner = c->bld;
             msg.to = ai_Chars[ai_PlayerId].netId;
-            msg.arg[0] = cur->id;
+            owner = c->bld;
+            msg.arg[0] = sv_ClickedBuilding->id;
             msg.arg[1] = owner->id;
             *out++ = c->netId;
             n++;
@@ -4869,12 +4781,11 @@ void sv_SendSelectedToBuilding(void) {
             for (k = 0; k < 4; k++) {
               if (job->members[k] == c->netId) {
                 job->members[k] = -1;
-                cur = sv_ClickedBuilding;
                 break;
               }
             }
           } else {
-            room = gm_Query(cur->objList, 1, 0, 0x146);
+            room = gm_Query(sv_ClickedBuilding->objList, 1, 0, 0x146);
             for (k = 0; k < 4; k++) {
               if (job->members[k] == c->netId) {
                 job->members[k] = -1;
@@ -4885,25 +4796,24 @@ void sv_SendSelectedToBuilding(void) {
             cm_SendChrStop(c->netId);
             cm_SendChrGotoBuilding(c->netId, sv_ClickedBuilding->id,
                                    room->objId, 0, 0, 0);
-            cur = sv_ClickedBuilding;
           }
         }
       }
     } else if (kind == 'C' && c->bld == owner && c->job == job) {
-      if (c->bld != cur) {
-        *out++ = c->netId;
+      if (c->bld != sv_ClickedBuilding) {
+        *out = c->netId;
         n++;
+        out++;
         for (k = 0; k < 4; k++) {
           if (job->members[k] == c->netId) {
             job->members[k] = -1;
-            cur = sv_ClickedBuilding;
             break;
           }
         }
         if (n > 3)
           done = 1;
       } else {
-        room = gm_Query(cur->objList, 1, 0, 0x146);
+        room = gm_Query(sv_ClickedBuilding->objList, 1, 0, 0x146);
         for (k = 0; k < 4; k++) {
           if (job->members[k] == c->netId) {
             job->members[k] = -1;
@@ -4914,7 +4824,6 @@ void sv_SendSelectedToBuilding(void) {
         cm_SendChrStop(c->netId);
         cm_SendChrGotoBuilding(c->netId, sv_ClickedBuilding->id, room->objId, 0,
                                0, 0);
-        cur = sv_ClickedBuilding;
       }
     }
     c->selected = 0;
@@ -4932,37 +4841,12 @@ void sv_SendSelectedToBuilding(void) {
    contact the selected scene characters to it (cm_SendChrStop, cm_SendChrUseGates of the current building and the
    contact's room); with a clicked building through sv_SendSelectedToBuilding. Then it rebuilds the selection
    state: the grey look of the characters whose flag changed, sv_SelectedChar, ai_SelectedCount and the pointer
-   items of those in their own building; a right release drops the selection
-   @deep s49 (no change kept, 159): the send's fields through c (c->bld / c->id / c->model->scriptId /
-   c->netId, the test as is) give the original's strength-reduced base (the record itself, end 0x7d5f80:
-   both M8 gone) but 177 ins: map then lives in a register (mov edi,[eax+0xb0]) where the original keeps it
-   in [esp+0x14] and the -1 / 1 constants stay swapped; all fields through c (with c->selected in the test)
-   201. climb 2 rounds: only a local for c->selected in the rebuild loop (char sel = c->selected: 135, int
-   137) which leaves the -1 (ebp vs edi) / 1 swap and the base untouched, so not kept. Original detail
-   read: in the 0xfd arm the original threads into one shared building chain (else-if Player jumps to the
-   test eax,eax of ai_PlayerBuilding in the non-0xfd copy); the -1 / 0 / 1 constants are rematerialised
-   after each send (or edi,-1; xor ebx,ebx; mov ebp,1). Next: sendc plus a lever that keeps map in memory
-   (the c2trace priorities of map vs the -1 constant). prior: match-deep 54: draft 305 -> 159 ins (frame
-   now 0x94 as the original). Kept: cell as an initialized block local of the per-character send (int cell
-   = 0 next to off[]: 305 -> 212, the original zeroes ebx per character and shares it with the constant 0),
-   the send's character fields read through ai_Chars[j] except health / model / (int)c in the test
-   (subsets m505 of 9 uses: 212 -> 170; a second 1023-subset run over c / ai_Chars[j] / (int)c found
-   nothing better), the contact's 0xfd case as the else arm (170 -> 159). No lever (= control): (AICHAR
-   *)ai_Chars[j] row cast, c / sc and b / gb split for the contact loop, b = 0 inside the if (219, worse),
-   declaration initializers for cx / cy, cx = cy = -1, if (c->selected) spelling; worse: pointer loop for
-   (c = ai_Chars; ..) 229, the t chain as one if / else-if t = .. plus one building chain 198 / 218,
-   SetGrey arms swapped 161. Left (tiebreak insensitive, 32 samples): the constants -1 / 1 in ebp / edi
-   where the original has edi / ebp (every off[] store, the d2_HitWindow compares, the rematerialization
-   after each send), the first loop's strength-reduced pointer biased to +0x184 (model; the original's base
-   is the record itself, end 0x7d5f80), in the contact loop pointer / character / building in ebx / edi /
-   esi against the original's edi / esi / ebx (b = 0 shares the zero register there), d3_FindObject's push
-   0 vs push ebx, the AddPointerItem / SetGrey 1 as immediates, the else-if PlayerBuilding test of the
-   non-0xfd building chain laid out of line (tiebreak: insensitive) */
+   items of those in their own building; a right release drops the selection */
 void sv_HandleSelectionMouse(void) {
   D3SM *map;
   AIBLD *b;
   AICHAR *c;
-  int cx, cy, i, j, ix, iy, size, t;
+  int cx, cy, i, j, ix, iy, t;
   EVTSCRIPT *sc;
 
   cx = -1;
@@ -4996,25 +4880,24 @@ void sv_HandleSelectionMouse(void) {
           int cell = 0;
 
           if (d3sm_Pick(map, dm_L.x, dm_L.y, &cx, &cy) != 0) {
-            size = map->size;
             do {
               ix = (int)(off[i][0] * (50.0 / map->cell.x) + cx);
               iy = (int)(off[i][1] * (50.0 / map->cell.z) + cy);
-              if (ix < size && iy < size)
-                cell = map->entries[size * iy + ix].type;
+              if (ix < map->size && iy < map->size)
+                cell = map->entries[map->size * iy + ix].type;
               if (++i >= 8) {
                 ix = cx;
                 iy = cy;
                 break;
               }
-            } while (ix < 0 || ix >= size || iy < 0 || iy >= size ||
+            } while (ix < 0 || ix >= map->size || iy < 0 || iy >= map->size ||
                      cell == 0 || cell == 0xd);
-            if (ai_Chars[j].bld != 0)
-              sv_MoveToGroup(ai_Chars[j].bld, 0, ai_Chars[j].id, 0);
-            if (ai_Chars[j].scene->scriptId != -1 &&
-                (sc = evt_FindById(ai_Chars[j].scene->scriptId)) != 0)
+            if (c->bld != 0)
+              sv_MoveToGroup(c->bld, 0, c->id, 0);
+            if (c->scene->scriptId != -1 &&
+                (sc = evt_FindById(c->scene->scriptId)) != 0)
               evt_Stop(sc);
-            cm_SendChrWalkTo(ai_Chars[j].netId, ix, iy, d3_CurrentScene);
+            cm_SendChrWalkTo(c->netId, ix, iy, d3_CurrentScene);
           }
         }
       }
@@ -5034,27 +4917,16 @@ void sv_HandleSelectionMouse(void) {
           cm_SendChrStop(c->netId);
           if (c->bld != 0)
             sv_MoveToGroup(c->bld, 0, c->id, 0);
-          if (sv_ClickedContact->id != 0xfd) {
+          if (sv_ClickedContact->id != 0xfd)
             t = init_ObjectSceneUniverse(sv_ClickedContact);
-            if (ai_FallbackBuilding != 0)
-              b = ai_FallbackBuilding;
-            else if (ai_PlayerBuilding != 0)
-              b = ai_PlayerBuilding;
-          } else {
-            if (ai_FallbackBuilding != 0) {
-              t = init_BuildingSceneUniverse(ai_FallbackBuilding);
-              if (ai_FallbackBuilding != 0)
-                b = ai_FallbackBuilding;
-              else if (ai_PlayerBuilding != 0)
-                b = ai_PlayerBuilding;
-            } else if (ai_PlayerBuilding != 0) {
-              t = 0;
-              if (ai_FallbackBuilding != 0)
-                b = ai_FallbackBuilding;
-              else if (ai_PlayerBuilding != 0)
-                b = ai_PlayerBuilding;
-            }
-          }
+          else if (ai_FallbackBuilding != 0)
+            t = init_BuildingSceneUniverse(ai_FallbackBuilding);
+          else if (ai_PlayerBuilding != 0)
+            t = 0;
+          if (ai_FallbackBuilding != 0)
+            b = ai_FallbackBuilding;
+          else if (ai_PlayerBuilding != 0)
+            b = ai_PlayerBuilding;
           if (t >= 0)
             cm_SendChrUseGates(c->netId, b->id, sv_ClickedContact->objId);
         }
@@ -6263,26 +6135,7 @@ void sv_EndBand(void) { sv_BandActive = 0; }
    selects the characters of ai_SceneChars the band holds: a live character the player may select
    (gm_PermissionBits 0x800) whose body stands in d3_DefaultScene and has mesh data; its screen position is the
    centre of the body's first 8 transformed vertices (the bounding box corners, camera space) projected with
-   d3_ScaleX / d3_ScaleY around d3_CenterX / d3_CenterY (the 1 / z truncated to an int, as the original does).
-   @deep deep s26: declaration set measured (dcp headers sample: 32 samples, one codegen, not sensitive).
-   climb round 1: nothing (82 mutants). = control: v = *(D3VERTEX **)info, v from the whole chain, n = 8
-   before v, do/while(--n), index loop through info->keys[n], block-scoped walker + counter (for and
-   do/while), info via an int local, info assigned through v in its own if, the body nested in if (..) {..}
-   instead of continue (one or both tests). Worse: pointer-compare loop v < keys + 8 (18), v[n] index (16),
-   probe keeping info live after the loop (28), selected = condition (30). flip.py --want 'mov
-   ecx,[eax+460]': only deleting v's def, != -> ==, deleting the final selection test or swapping selected
-   = 0 with the test give info ecx (all far). Left: the same 2-instruction copy (original mov eax,ecx; mov
-   ecx,8; mov eax,[eax]). prior: one copy left: the original loads info into ecx ('mov ecx,[eax+0x1cc];
-   test ecx,ecx') and at the loop entry 'mov eax,ecx; mov ecx,8; mov eax,[eax]'; ours loads info into eax
-   and 'mov eax,[eax]; mov ecx,8' (code 5, regs 4). Declaration set insensitive (32 samples, one codegen).
-   Applied ai_FloatZero / cm_DoubleOne for the M10 literals (same ins). Every one = control: info tested in
-   its own if / nested block / not a local (field read twice), v = info then v = *v, v reused for info,
-   for-init with v, do / while(n--) / n > 0 / n up-count walk, n as bits / iz, index loop through
-   info->keys[n] and &keys[n], every declaration position of c / v / info. Worse: v[n] index loop (16 ins),
-   v set before the p inits (9), n = 8 before the inits (9), 1.0f (11), selected = 0 in both arms (11), p
-   inits before the info test (49). Open: what in the original's IR made info a separate value from v (a
-   second use of info, or a different loop the strength reduction turned into this one) (tiebreak: not
-   measured (dcp headers sample sv_UpdateBand)) */
+   d3_ScaleX / d3_ScaleY around d3_CenterX / d3_CenterY (the 1 / z truncated to an int, as the original does). */
 
 void sv_UpdateBand(void) {
   int left, right, top, bottom, i, n, iz, sx, sy;
@@ -6329,13 +6182,7 @@ void sv_UpdateBand(void) {
   }
 }
 /* 0x52f0d0, sv_UpdateBand for the 0x8000 mode of sv_RunFrame: the same band and projection, but a character is
-   selectable when ai_LedSelectBits gives 0x800 (led by the player's character) instead of gm_PermissionBits.
-   @deep deep s26: shares sv_UpdateBand's hunk; every s26 round run there (see its note) was = control or
-   worse there; not repeated here. prior: s10: c2trace: info#1 (prio 40) and v#1 (prio 112) both get eax
-   (no conflict: info dies at v's def); the original's 'mov eax,ecx; mov ecx,8; mov eax,[eax]' needs info
-   in ecx, i.e. live where v is born or a copy the coalescer keeps. = control: info dropped (the chain
-   c->model->body->info written at both uses, in the for init too), for-init / index loop forms; v defined
-   in the condition chain (9). climb.py 2 rounds: nothing. Padded size needs only the 2-byte copy. */
+   selectable when ai_LedSelectBits gives 0x800 (led by the player's character) instead of gm_PermissionBits. */
 
 void sv_UpdateBandLed(void) {
   int left, right, top, bottom, i, n, iz, sx, sy;

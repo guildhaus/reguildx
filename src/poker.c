@@ -410,36 +410,17 @@ void ai_PokerPayStakes(void) {
   }
 }
 /* 0x4a7ac0, picks each NPC's strategy (seat->strategy) from its hand: 3 nothing yet, 2 go for the rank, 1 pairs,
-   0 random
-   @deep orchestrator s18: dealt is back to unsigned char (the original's byte compares prove a char; a wider
-   type only for the size is not kept, as for d3t_MoveObjectPath); the init order stays. size queue s18: dealt
-   as unsigned short with the inits pairs / maxn / maxr / g (pk round: 4
-   dealt types x 24 init orders): 79 -> 24 ins, raw 380 -> 349, padded size (352). Left: only the table /
-   dealt registers swapped (ours table edx, dealt esi via movzx si; the original table esi, dealt dl, byte
-   compares): the original allocates dealt before the table (prio: c2trace --prio gives the table 6, the
-   uchar dealt -38: dealt pays the j loop's blocks (-42) and its compares at 474 / 477 go through the
-   zero-extension CSE temp, so they do not count for it). Tried s18, no lever: dealt not a local
-   (ai_PokerTable->dealt at each use) x 24 init orders: 70 ins, frame 0x2c. Next: something that ranks the
-   char dealt above the table (more direct references to dealt in the chain, or fewer table references),
-   then the uchar back. prior: byte-register class of dealt. Meaning re-read against the original (loops,
-   deck[k+i] / deck[i+j] owner at +8, shown at +0xc, seat[s].strategy at +0x30 + s*0x34, the strategy
-   chain): equal. The original keeps the unsigned char dealt in dl (cmp dl,5 / mov eax,edx; and eax,0xff)
-   and ai_PokerTable in esi, s in ebp, maxr ebx, maxn edi in the first loop (stored to [esp+0x18] after
-   it), pairs at [esp+0x14] (inc dword ptr), frame 0x28. Ours puts the table in edx, so dealt takes bl and
-   evicts s (spilled to [esp+0x18], dealt to [esp+0x24], frame 0x30). Levers (dcp try, uchar unless said):
-   init order of pairs/maxn/maxr/g, 23 orders: 79 ins each, four codegens (pairs, maxn, maxr, g gives the
-   original's first-loop roles only with a wider dealt); dealt as int: 33-37 ins, unsigned short + that
-   init order: 24 ins (frame 0x28 and the loops equal, dealt in esi via movzx si and the table in edx: the
-   table/... */
+   0 random */
 
 void ai_PokerPickStrategies(void) {
+  G10SEAT *st;
   int cnt[6];
   int s, g, j, i, k, pairs, first;
   int n, maxn, maxr;
-  unsigned char dealt;
 
   first = 0;
   for (s = 1; s < 3; s++) {
+    st = &ai_PokerTable->seat[s];
     pairs = 0;
     maxn = 0;
     maxr = 0;
@@ -468,26 +449,25 @@ void ai_PokerPickStrategies(void) {
       }
       cnt[j] = n;
     }
-    dealt = ai_PokerTable->dealt;
-    if (dealt < 5 && pairs <= 1 && maxn < 2) {
-      ai_PokerTable->seat[s].strategy = 3;
-    } else if (dealt == maxr) {
-      ai_PokerTable->seat[s].strategy = 2;
+    if (ai_PokerTable->dealt < 5 && pairs <= 1 && maxn < 2) {
+      st->strategy = 3;
+    } else if (ai_PokerTable->dealt == maxr) {
+      st->strategy = 2;
     } else {
-      if (ai_PokerTable->phase < 6 && dealt - maxr <= 1) {
+      if (ai_PokerTable->phase < 6 && ai_PokerTable->dealt - maxr <= 1) {
         for (j = 0; j < 6; j++)
           if (ai_PokerDeck[j * 4 + first].owner != s &&
               ai_PokerDeck[j * 4 + first].shown == 0)
             break;
         if (j == 6) {
-          ai_PokerTable->seat[s].strategy = 2;
+          st->strategy = 2;
           continue;
         }
       }
-      if (dealt == 5 && maxn < 2)
-        ai_PokerTable->seat[s].strategy = 0;
+      if (ai_PokerTable->dealt == 5 && maxn < 2)
+        st->strategy = 0;
       else
-        ai_PokerTable->seat[s].strategy = 1;
+        st->strategy = 1;
     }
   }
 }
@@ -674,29 +654,7 @@ int ai_PokerRateHand(int owner, int *g1, int *g2, int *r1, int *r2) {
   return 0;
 }
 /* 0x4a8190, the showdown: the winning seat (seat 0 against 1, the better of them against 2), its hand into winHand;
-   two empty hands against an empty seat 2 compare the high card of the winner with seat 1's (as the original does)
-   @deep meaning re-read against 0x4a8190..0x4a84da (both switches case by case, the both-empty high-card path,
-   every winHand store / return): no difference. The merged 'winHand = kind[2]; return 2' tail: VC6 cross-jumps every
-   copy of that statement pair into one block (also with break-form cases, = control); writing four of the nine sites
-   as 'w = 2; winHand = kind[w]; return w' (a 511-mask sweep, m14a: kind[2]>k, case 1 r1, case 2 r1, case 6/8) keeps
-   separate epilogue copies as the original: 230 -> 195 ins, but those copies reload kind[2] from [esp+0x30] where
-   the original stores ebp (the register-cached kind[2]); 'w = 2; winHand = kind[2]; return w' folds back (=
-   control). Left: the table pointer in ebx and the seat offset in edi (the original: edi / ebx, loaded after the
-   pushes, out[0] stored from the zero offset register), the store-before-pop order that follows from it, and the
-   case 6/8 + 3/5/7 r1 / g1 compares the original shares (jle into one return-2 copy). Tried: headers sample
-   insensitive (32, one codegen); the 720 orders of the six zero inits (two codegens, 230/232, never the register
-   swap); the rating branch inverted (worse), hand store chained / through k, w = 0 hoisted, the seat field through
-   (&seat[w])->: = control (tiebreak: insensitive, 32 samples one codegen) prior: Read the whole original
-   0x4a8190..0x4a84da against the C: rating loop (int seat counter reused as the winner, as the original's esi), the
-   seat-0/1 chain, both 8-case switches (tables 0x4a84dc / 0x4a84fc case by case), the seat-2 comparison and every
-   winHand store / return path correspond; compare operand order fixed. Left: the original keeps ai_PokerTable in edi
-   and the seat offset in ebx (ours swapped: regs), and it gives each 'winHand = kind[2]; return 2' its own epilogue
-   copy (5 copies at 0x4a83ae, 0x4a83d3, 0x4a840b, 0x4a843f, 0x4a8460) where VC6 merges ours into one block, plus the
-   first switch's shared tails (case 1/8 and 2/6 r1 compares, case 4 / both-empty high-card call) merged in the other
-   direction. Tried: w = 2 / break with a common tail (252 ins, worse), the high-card if-assign (kept). (size: 276 vs
-   296 instructions, explained: 276 vs 296: the original duplicates the 8-instruction 'store kind[2]; mov eax,2;
-   epilogue' block four more times than ours (32 instructions), ours keeps two extra r1-compare tails in the first
-   switch) */
+   two empty hands against an empty seat 2 compare the high card of the winner with seat 1's (as the original does) */
 
 int ai_PokerShowdown(void) {
   int g1[3], r1[3], kind[3], out[3], g2[3];
@@ -736,7 +694,7 @@ int ai_PokerShowdown(void) {
   } else {
     switch (kind[0]) {
     case 1:
-      if (g1[1] < g1[0])
+      if (g1[0] > g1[1])
         w = 0;
       else if (g1[1] > g1[0])
         w = 1;
@@ -744,11 +702,11 @@ int ai_PokerShowdown(void) {
         w = r1[0] <= r1[1];
       break;
     case 2:
-      if (g1[1] < g1[0])
+      if (g1[0] > g1[1])
         w = 0;
       else if (g1[1] > g1[0])
         w = 1;
-      else if (g2[1] < g2[0])
+      else if (g2[0] > g2[1])
         w = 0;
       else if (g2[1] > g2[0])
         w = 1;
@@ -759,18 +717,18 @@ int ai_PokerShowdown(void) {
     case 7:
       w = g1[0] <= g1[1];
       break;
-    case 4:
-      w = ai_PokerHighCard(ai_PokerTable->seat[0].card, 0) <=
-          ai_PokerHighCard(ai_PokerTable->seat[1].card, 0);
-      break;
-    case 5:
-      w = g1[0] <= g1[1];
-      break;
     case 6:
       w = r1[0] <= r1[1];
       break;
     case 8:
       w = r1[0] <= r1[1];
+      break;
+    case 5:
+      w = g1[0] <= g1[1];
+      break;
+    case 4:
+      w = ai_PokerHighCard(ai_PokerTable->seat[0].card, 0) <=
+          ai_PokerHighCard(ai_PokerTable->seat[1].card, 0);
       break;
     }
   }

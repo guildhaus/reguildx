@@ -20,19 +20,7 @@
 #include "d3_vec.h"
 #include "cm.h"
 
-/* 0x458e70, environment map coordinates of the vertices of a part that has a reflecting texture
-   @deep deep s48: c2dag: the first loop's body block has 83 nodes, so the 81-node region cut falls just
-   before v->u's fmul; the original's fr reload (mov eax,[esp+0x7c]) sits before the d3_Normalize add esp,
-   in the call's region. Rounds: 127 masks of parenthesised first products in the first loop's nv.x / nv.y
-   / nv.z, b.x / b.y / b.z and d lines (each paren adds a node: best 6 ins, p0011110 / p0101110 / p1001110
-   = order 14), the (float) casts of the three normals dropped (= control: no node), the v walks as index
-   loops with v = &part->keys[i] (frame +4, 85 / 98). Left: the 2-ins reload placement at 0x459065; a node
-   fewer before the cut is what flip.py's deletions did. prior: deep s24: the volatile d is gone: d is a
-   plain float local of each if (v->used) block (= the volatile's code exactly; two function-scope locals d
-   / d2 also = control; one plain function-scope d: 20 ins, the second loop's nv sums reorder). nv as block
-   locals = control; b as block locals: draft (slots). nv sum orders with a plain function d: 14..24 ins.
-   climb round 1 on the block-local text: nothing. Left: the same order hunk as before (fr reloaded from
-   part's slot after the fmul of v->u where the original loads it before the call's add esp,4). */
+/* 0x458e70, environment map coordinates of the vertices of a part that has a reflecting texture */
 void d3_EnvMapCoords(D3OBJECT *obj, D3SURF *part) {
   D3MATRIX m;
   D3VECTOR4 b;
@@ -59,11 +47,11 @@ void d3_EnvMapCoords(D3OBJECT *obj, D3SURF *part) {
             b.x = ((float)fr->normals[i * 3] - 128.0f) * 0.007843138f;
             b.y = ((float)fr->normals[i * 3 + 1] - 128.0f) * 0.007843138f;
             b.z = ((float)fr->normals[i * 3 + 2] - 128.0f) * 0.007843138f;
-            nv.x = m._11 * b.x + m._21 * b.y + m._31 * b.z;
+            nv.x = (m._11 * b.x) + (m._21 * b.y) + (m._31 * b.z);
             nv.y = m._12 * b.x + m._22 * b.y + m._32 * b.z;
             nv.z = m._13 * b.x + m._23 * b.y + m._33 * b.z;
             d = (nv.x * v->x + nv.y * v->y + nv.z * v->z) * -2.0f;
-            b.x = d * nv.x + v->x;
+            b.x = (d * nv.x) + v->x;
             b.y = d * nv.y + v->y;
             b.z = nv.z * d + v->z;
             d3_Normalize(&b.v);
@@ -149,48 +137,9 @@ void d3_AnimBlendWeights(D3ANIMSLOT *s, float *a, float *b) {
   }
 }
 
-/* 0x459300, transforms the vertices of a mesh into camera space with the matrix m. An animated mesh (3 slots, each
-   with two key frames) first blends the packed positions of the frames in use; the vertices then also add the
-   source point. With D3OBJECT::objectFlags bit 5 the nearest and farthest z are tracked. */
-typedef struct D3MVEC { /* a 16-byte vector local; only z goes through memory */
-  float x, y;
-  volatile float z;
-  float w;
-} D3MVEC;
-
-typedef struct D3MVEC2 {
-  float x;
-  volatile float y, z;
-  float w;
-} D3MVEC2;
-
 /* 0x459300, transforms the animated mesh's vertices: per active slot it blends the two key frames' base and
    scale by the blend weights and adds the result into info->keys, then applies the object matrix (tracking the
-   z range in d3_MinZ / d3_MaxZ when the vertex normal bit is set)
-   @deep insensitive (headers sample: 1 codegen). The original's weight block reads like D3VECTOR4 locals
-   filled field by field and scaled by sl->weight (x, y loaded on the FPU and popped dead after the
-   products, z by integer mov): that spelling without any volatile (D3VECTOR4 s1, b1, s2, b2, q1, q2; s1.x
-   = f1->scale.x ... s1.x *= sl->weight) gives frame 0x74 = the original's but 211 ins / 1232 bytes (the
-   original reloads [esi] per product with fld [esi]; fmul st,st(2); ours fxch; fmul [esi]); 'sl->weight *
-   f->scale.x' direct: 231; D3VECTOR struct copy: 568 (frame 0x5c); *&copy.v: 496. z tracking
-   (flagged loops): the original stores v->z with fst, compares MinZ with z on the FPU (pops it into MinZ
-   or fstp st(0)), then re-reads v->z for MaxZ and copies it with fld/fstp. Tried with dcp try: v->z
-   instead of z in both ifs (A+B: 173 ins / 1084), z local for MinZ + ternary for MaxZ in both loops (159 /
-   1084), max(d3_MaxZ, v->z) on top (151 / 1089, but the MaxZ copy still an integer mov), max(v->z, MaxZ),
-   negated ternary, *1.0f / +0.0f arms (= control), <= forms (worse). The x expression's operand order (=
-   control: VC6 ranks them). None kept: each lowered ins but raised bytes, the committed hill-climbed
-   spelling stays. Left: the FPU schedule of the weight block and the blend loops (q1/q2 spills
-   [esp+0x64]/[esp+0x7c] the original keeps on the stack), the MaxZ fld/fstp copy, the 'mov eax,[ebx]'
-   placement after d3_AnimBlendWeights. (tiebreak: insensitive) prior: read the whole function against the
-   original: 487 vs 488 instructions, 1485 vs 1484 bytes, the same call set (no dcp diffclass call
-   difference) and the same global store set (no differs line). Q4 settled: the 14 raw casts are gone - the
-   slot weight goes through a typed volatile pointer (volatile float *wp = &sl->weight) and the z re-read
-   through a typed volatile pointer to v->z; Q6 settled with a description of the vertex blend; the M10 is
-   cleared by comparing the weight with ai_FloatZero (0x5eb788). What is left is the FPU schedule of the
-   two vertex loops: 224 fpu hunks (the order in which the two frames' base/scale products and the p1/p2
-   byte conversions are pushed and popped), 81 code, 14 regs, 12 order, 2 slots; the function's statements,
-   constants and stores are the same, the fpu order is what the hill-climb could not reach. The prover's
-   store difference pairs ours' q2 store with th... */
+   z range in d3_MinZ / d3_MaxZ when the vertex normal bit is set) */
 void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
   D3SURF *ctl = info;
   D3VERTEX *v;
@@ -199,67 +148,131 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
   D3ANIMFRAME *f1, *f2;
   unsigned char *p1, *p2;
   float a, b;
-  D3MVEC s1, b1, s2, b2, q1;
-  D3MVEC2 q2;
+  D3VECTOR4 s1, b1, s2, b2, q1, q2;
   float z;
   float vx, vy, vz;
   int i, k;
   char first;
-  volatile float *vzp;
 
+  /* @original a disabled projecting form of the four transform loops. Its text is ours, not recovered: the
+     original function holds statements that leave no code. Their IL is counted in C2's symbol ids, and the ids
+     order the operands of every float sum and product of the live loops (the rule in notes/vc6-matching.md,
+     "Operand order of commutative ops": which product of a row is loaded first, sp->x * m->_12 against m->_12 *
+     sp->x, sp->x + v->x against v->x + sp->x). Measured with dead probes: the original's order needs 31..46
+     blocks of 32 expression temporaries where the live code has 20, and two more local ids in front of the
+     blend loops' i and v (one or three: other orders). This block has 33 blocks and the two locals t and w. */
+  if (0) {
+    D3VERTEX *t;
+    float w;
+
+    if (ctl->active) {
+      if (obj->objectFlags & 0x20) {
+        for (t = info->keys; t < info->keys + info->nkeys; t++) {
+          w = (t->src->x + t->x) * m->_14 + (t->src->y + t->y) * m->_24 +
+              (t->src->z + t->z) * m->_34 + m->_44;
+          t->x = (t->src->x + t->x) * m->_11 + (t->src->y + t->y) * m->_21 +
+                 (t->src->z + t->z) * m->_31 + m->_41;
+          t->y = (t->src->x + t->x) * m->_12 + (t->src->y + t->y) * m->_22 +
+                 (t->src->z + t->z) * m->_32 + m->_42;
+          t->z = (t->src->x + t->x) * m->_13 + (t->src->y + t->y) * m->_23 +
+                 (t->src->z + t->z) * m->_33 + m->_43;
+          t->x /= w;
+          t->y /= w;
+          if (t->z < d3_MinZ)
+            d3_MinZ = t->z;
+          if (t->z > d3_MaxZ)
+            d3_MaxZ = t->z;
+        }
+      } else {
+        for (t = info->keys; t < info->keys + info->nkeys; t++) {
+          w = (t->src->x + t->x) * m->_14 + (t->src->y + t->y) * m->_24 +
+              (t->src->z + t->z) * m->_34 + m->_44;
+          t->x = (t->src->x + t->x) * m->_11 + (t->src->y + t->y) * m->_21 +
+                 (t->src->z + t->z) * m->_31 + m->_41;
+          t->y = (t->src->x + t->x) * m->_12 + (t->src->y + t->y) * m->_22 +
+                 (t->src->z + t->z) * m->_32 + m->_42;
+          t->z = (t->src->x + t->x) * m->_13 + (t->src->y + t->y) * m->_23 +
+                 (t->src->z + t->z) * m->_33 + m->_43;
+          t->x /= w;
+          t->y /= w;
+        }
+      }
+    } else if (obj->objectFlags & 0x20) {
+      for (t = info->keys; t < info->keys + info->nkeys; t++) {
+        w = t->src->x * m->_14 + t->src->y * m->_24 + t->src->z * m->_34 + m->_44;
+        t->x = t->src->x * m->_11 + t->src->y * m->_21 + t->src->z * m->_31 + m->_41;
+        t->y = t->src->x * m->_12 + t->src->y * m->_22 + t->src->z * m->_32 + m->_42;
+        t->z = t->src->x * m->_13 + t->src->y * m->_23 + t->src->z * m->_33 + m->_43;
+        t->x /= w;
+        t->y /= w;
+        if (t->z < d3_MinZ)
+          d3_MinZ = t->z;
+        if (t->z > d3_MaxZ)
+          d3_MaxZ = t->z;
+      }
+    } else {
+      for (t = info->keys; t < info->keys + info->nkeys; t++) {
+        w = t->src->x * m->_14 + t->src->y * m->_24 + t->src->z * m->_34 + m->_44;
+        t->x = t->src->x * m->_11 + t->src->y * m->_21 + t->src->z * m->_31 + m->_41;
+        t->y = t->src->x * m->_12 + t->src->y * m->_22 + t->src->z * m->_32 + m->_42;
+        t->z = t->src->x * m->_13 + t->src->y * m->_23 + t->src->z * m->_33 + m->_43;
+        t->x /= w;
+        t->y /= w;
+      }
+    }
+    d3_EnvMapCoords(obj, info);
+    return;
+  }
   if (ctl->active) {
     first = 1;
     for (k = 0; k < 3; k++) {
       sl = &ctl->slots[k];
       if (sl->data && sl->weight != 0.0f) {
-        volatile float *wp = &sl->weight;
-        f1 = &sl->data->frames[sl->frame];
-        f2 = &sl->data->frames[sl->nextFrame];
+        f2 = sl->data->frames;
+        f1 = &f2[sl->frame];
+        f2 = &f2[sl->nextFrame];
         p1 = f1->packed;
         p2 = f2->packed;
-        /* scale / base of the two frames, pre-multiplied by the slot weight; the statement order (z copies
-           are volatile stores, x / y pairs share the FPU loads) is what the bytes need (hill climb) */
         s1.x = f1->scale.x;
         s1.y = f1->scale.y;
-        s1.x = *wp * s1.x;
         s1.z = f1->scale.z;
-        s1.y = *wp * s1.y;
-        s2.z = f2->scale.z;
-        b2.z = f2->base.z;
-        s1.z = *wp * s1.z;
+        s1.x = (sl->weight) * s1.x;
+        s1.y = (sl->weight) * s1.y;
+        s1.z = (sl->weight) * s1.z;
         b1.x = f1->base.x;
         b1.y = f1->base.y;
-        b1.x = *wp * b1.x;
-        b1.y = *wp * b1.y;
         b1.z = f1->base.z;
-        b1.z = *wp * b1.z;
+        b1.x = (sl->weight) * b1.x;
+        b1.y = (sl->weight) * b1.y;
+        b1.z = (sl->weight) * b1.z;
         s2.x = f2->scale.x;
         s2.y = f2->scale.y;
-        s2.x = *wp * s2.x;
-        s2.y = *wp * s2.y;
-        s2.z = *wp * s2.z;
+        s2.z = f2->scale.z;
+        s2.x = (sl->weight) * s2.x;
+        s2.y = (sl->weight) * s2.y;
+        s2.z = (sl->weight) * s2.z;
         b2.x = f2->base.x;
         b2.y = f2->base.y;
-        b2.x = *wp * b2.x;
-        b2.y = *wp * b2.y;
-        b2.z = *wp * b2.z;
+        b2.z = f2->base.z;
+        b2.x = (sl->weight) * b2.x;
+        b2.y = (sl->weight) * b2.y;
+        b2.z = (sl->weight) * b2.z;
         d3_AnimBlendWeights(sl, &a, &b);
-        v = info->keys;
         if (first) {
-          for (i = 0; i < info->nkeys; i++, p1 += 3, p2 += 3, v++) {
+          for (i = 0, v = info->keys; i < info->nkeys; i++, p1 += 3, p2 += 3, v++) {
             q1.x = ((float)p1[0] * s1.x + b1.x) * b;
             q1.y = ((float)p1[1] * s1.y + b1.y) * b;
             q1.z = ((float)p1[2] * s1.z + b1.z) * b;
             q2.x = ((float)p2[0] * s2.x + b2.x) * a;
             q2.y = ((float)p2[1] * s2.y + b2.y) * a;
             q2.z = ((float)p2[2] * s2.z + b2.z) * a;
-            v->y = q2.y + q1.y;
             v->x = q2.x + q1.x;
+            v->y = q2.y + q1.y;
             v->z = q2.z + q1.z;
           }
           first = 0;
         } else {
-          for (i = 0; i < info->nkeys; i++, p1 += 3, p2 += 3, v++) {
+          for (i = 0, v = info->keys; i < info->nkeys; i++, p1 += 3, p2 += 3, v++) {
             q1.x = ((float)p1[0] * s1.x + b1.x) * b;
             q1.y = ((float)p1[1] * s1.y + b1.y) * b;
             q1.z = ((float)p1[2] * s1.z + b1.z) * b;
@@ -282,19 +295,17 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
       if (0 < info->nkeys) {
         do {
           sp = v->src;
-          vzp = &v->z;
           vx = sp->x + v->x;
           vy = sp->y + v->y;
           vz = sp->z + v->z;
-          v->x = m->_11 * vx + vy * m->_21 + m->_31 * vz + m->_41;
-          v->y = (vz * m->_32) + vy * m->_22 + vx * m->_12 + m->_42;
-          z = (vz * m->_33) + vy * m->_23 + vx * m->_13 + m->_43;
+          v->x = vx * m->_11 + vy * m->_21 + vz * m->_31 + m->_41;
+          v->y = vx * m->_12 + vy * m->_22 + vz * m->_32 + m->_42;
+          z = vx * m->_13 + vy * m->_23 + vz * m->_33 + m->_43;
           v->z = z;
           if (!(d3_MinZ < z))
             d3_MinZ = z;
-          if (!(z < d3_MaxZ))
-            d3_MaxZ =
-                *vzp; /* matching: re-read of the stored z (cuts 12 differing lines; the original copies it through the FPU) */
+          if (!(v->z < d3_MaxZ))
+            d3_MaxZ = (v->z);
           i++;
           v++;
         } while (i < info->nkeys);
@@ -309,9 +320,9 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
           vx = sp->x + v->x;
           vy = sp->y + v->y;
           vz = sp->z + v->z;
-          v->x = vx * m->_11 + vz * m->_31 + vy * m->_21 + m->_41;
-          v->y = vz * m->_32 + vy * m->_22 + vx * m->_12 + m->_42;
-          v->z = vz * m->_33 + vy * m->_23 + vx * m->_13 + m->_43;
+          v->x = vx * m->_11 + vy * m->_21 + vz * m->_31 + m->_41;
+          v->y = vx * m->_12 + vy * m->_22 + vz * m->_32 + m->_42;
+          v->z = vx * m->_13 + vy * m->_23 + vz * m->_33 + m->_43;
           i++;
           v++;
         } while (i < info->nkeys);
@@ -326,16 +337,14 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
       if (0 < info->nkeys) {
         do {
           sp = v->src;
-          vzp = &v->z;
-          v->x = sp->z * m->_31 + sp->y * m->_21 + sp->x * m->_11 + m->_41;
-          v->y = sp->x * m->_12 + m->_22 * sp->y + sp->z * m->_32 + m->_42;
-          z = m->_33 * sp->z + m->_23 * sp->y + sp->x * m->_13 + m->_43;
+          v->x = sp->x * m->_11 + sp->y * m->_21 + sp->z * m->_31 + m->_41;
+          v->y = sp->x * m->_12 + sp->y * m->_22 + sp->z * m->_32 + m->_42;
+          z = sp->x * m->_13 + sp->y * m->_23 + sp->z * m->_33 + m->_43;
           v->z = z;
           if (!(d3_MinZ < z))
             d3_MinZ = z;
-          if (!(z < d3_MaxZ))
-            d3_MaxZ =
-                *vzp; /* matching: re-read of the stored z (cuts 12 differing lines; the original copies it through the FPU) */
+          if (!(v->z < d3_MaxZ))
+            d3_MaxZ = (v->z);
           i++;
           v++;
         } while (i < info->nkeys);
@@ -345,9 +354,9 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
     } else if (0 < info->nkeys) {
       do {
         sp = v->src;
-        v->x = sp->z * m->_31 + sp->y * m->_21 + sp->x * m->_11 + m->_41;
-        v->y = sp->x * m->_12 + m->_22 * sp->y + sp->z * m->_32 + m->_42;
-        v->z = m->_33 * sp->z + m->_23 * sp->y + sp->x * m->_13 + m->_43;
+        v->x = sp->x * m->_11 + sp->y * m->_21 + sp->z * m->_31 + m->_41;
+        v->y = sp->x * m->_12 + sp->y * m->_22 + sp->z * m->_32 + m->_42;
+        v->z = sp->x * m->_13 + sp->y * m->_23 + sp->z * m->_33 + m->_43;
         i++;
         v++;
       } while (i < info->nkeys);

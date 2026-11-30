@@ -475,27 +475,7 @@ void d3_RelightObjectFrame(
 
 /* 0x432750, the per-object animation step (d3_ForEachObject callback, ctx = d3_Time, | 0x80000000 in the
    second pass): steps the three vertex animation slots of every active control of the mesh material, then
-   the object's path animation (hermite through the keys).
-   @deep match-deep 2026-11-14: frame 0x68 -> 0x9c (the original 0xbc) with every vector a block-local
-   D3VECTOR4 (RootPosAt out, the attach block's v/w/out, the path's v/w/tin/tout; the original's holes
-   after each 3-float group are the w slots); limit = data->nframes - 1 with nframes read after the if;
-   fadeEnd <= now; meaning fix of the end-tangent clear (nkeys, not key/next). 1331 -> 1144 ins. Tried with
-   no gain: late init of over/over2/shown, (ctx >> 31) & 1, tin/tout or the done block's v/w in their own
-   blocks (same or worse). Read the whole path state machine against the original: same meaning. Left: the
-   original reloads P->key / &keys[key] per statement in the linear and hermite path blocks (ours CSEs the
-   address: line 760 region, 30 ins), the original keeps obj in memory (arg slot) and s in esi for the slot
-   loop where ours has obj in ebx, i/j in slots [esp+0x74]/[esp+0x70] with a zero in edi, 0x20 bytes of
-   frame still missing (unpaired original slots [esp+0x8c..0x94], [esp+0x9c], [esp+0xa0], [esp+0xc4]), ours
-   1518 vs 1578 instructions (tiebreak: not measured (dcp headers sample d3anim_StepObject)) prior: read
-   the whole 1578-instruction function against the original: one call site fewer (the merged NextFrame
-   explained below), the same store and reference set (refs clean), the same 15-entry switch table. The
-   grade is dominated by the frame: ours 0x68 against the original 0xbc, 84 bytes more locals and spills on
-   the original side; the local layouts differ beyond a uniform shift, so the frame alignment cannot mask
-   them and the 1074 code / 492 slots hunks are the same instructions reading other stack slots (e.g. the
-   fade fraction temporaries at [esp+0x3c]/[esp+0x9c], the key pointer at [esp+0x18] vs [esp+0x70], the
-   attach vector at [esp+0x64..] vs [esp+0x30..]). Q4 is settled from the reconstructed body: D3OBJECT+0x44
-   is o->lightTime (d3.h), the D3ANIMSLOT float slots are the attach position 0x20
-   and the stop position 0x4c / radius 0x5c, the 2-bit field at 0x70 is the s... */
+   the object's path animation (hermite through the keys). */
 char d3anim_StepObject(D3OBJECT *obj, void *ctx) {
   unsigned int now = (unsigned int)ctx & 0x7fffffff;
   char second = (unsigned int)ctx >> 31;
@@ -1101,29 +1081,7 @@ D3ANIMDATA *d3_FindAnim(char *name) {
 /* 0x433f80, creates a two-frame morph animation from frame (of mesh) to dframe, or to the shape of dmesh;
    bone transforms are matched by name. For a target mesh the packed (byte) positions are rebuilt: the per-vertex
    differences go to a temporary array, their bounding box (mn / mx, D3VECTOR4 as in the original's frame) gives
-   base and scale, and each difference is quantised as (v * 255) / extent.
-   @deep deep s34: climb round 1 (526 mutants): best 16 ins / 14 bytes via a float local t = d.x used for
-   scale.x and the x quantise divisor (a candidate more): the two mem_Alloc edges then reload dmesh first
-   as the original, the third edge (0x434319) turns wrong, the six SIB stores (B) and the 0x43498c esi /
-   eax order unchanged - the same partial result as the s-earlier block-scope extern probes, not kept (an
-   artificial copy, still 16). Nothing else in round 1 below 18. prior: orchestrator + research pass
-   2026-11-14, 16 ins left in two hunks, both read from the compiler. (A) reload order of the register
-   parameters mesh (edi) / dmesh (ebx) at three block edges behind the D3ANIM_COPY3 asm blocks: the
-   original has dmesh first at all three (0x434127, 0x43421c, 0x434319), ours mesh first at the two
-   mem_Alloc edges and dmesh first at the third. Cause: the edge loads are emitted in ascending candidate
-   id of the split pieces, ids are recycled from a LIFO free list, so two split generations come out in
-   opposite orders; the initial ids depend on (unit symbol ordinal & 0x3f) of the function's seven string
-   literals and d3anim_Tail. Sweep of all 64 x 64 states plus 1500 random ones through a proxy hook: every
-   state gives mesh-mesh-dmesh or dmesh-dmesh-mesh, never the original's - so no declaration set fixes it
-   for this source; the original's source differs in candidate structure (two candidates fewer in the first
-   split, or another set in the second). Nine block-scope externs (probe only) give the two mem_Alloc sites
-   right and the third wrong. (B) six stores a->frames[1].bone[i].x: ours [eax+ecx+0x114], the original
-   [ecx+eax+0x114]; base / index are the first / second operand of the IL add, fixed before strength
-   reduction; not hash state (0 flips in 2500 states); flips with unsigned i (all compares wrong) or when
-   the dmesh loop and its twin use different index variables (one instruction more: the shared i = 0
-   splits). No code-neutral lever in 2916 index-variable assignments, 15 spellings of the bone address, 31
-   block-scope placements, struct assignment. Tools: scratch morphanim\\c2x.py (candidate ids, free list,
-   edge loads). (tiebreak: sensitive) */
+   base and scale, and each difference is quantised as (v * 255) / extent. */
 
 D3ANIMDATA *d3anim_CreateMorphAnim(D3BGF *mesh, D3ANIMDATA *src,
                                    D3ANIMFRAME *frame, D3ANIMDATA *dst,

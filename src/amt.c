@@ -217,29 +217,7 @@ int amt_GetOfficeRate(AICHAR *c, int x, float *out) {
    brackets (cm_BeginGroup / cm_EndGroup); -1 when not. The search is a plain index loop over the office records' kind bytes (VC6
    strength-reduces it to the original's pointer walk, 0x18 apart); the two-person kinds then repeat it for the second
    office (f1: the first office took it, f2/f1 together: an office was open) and send the second office's index as m.o2. The final checks
-   repeat the open test of the plain kind.
-   @deep deep s29: both searches rewritten as plain for loops (+ break, the open test after the second one
-   with i < 30) - the same code as the do-while pointer walk, kept for reading. The hunks left (14 ins):
-   the f1 site's lea eax (original edx), and the plain path, which the original emits as eax=c; push str;
-   edx=[eax+4]; al=idx; store id; store o1 (ours: the !f2 arm's code, edx=c, cl=idx, o1 first). Plain path
-   id-first + !f2 arm o1-first (or-id-f2o1) gets the plain path's code AND the f1 site's lea right (14 ins
-   / 95 bytes), but then the !f2 arm's lea is ecx like the plain path's, so its push str; call Begin; lea;
-   push tail cross-jumps into the plain path and neither site hoists the push str above the m stores (code
-   10, order 10, branch 1). id-first in both = 32 ins (the arms merge), o1-first in both = 16. The || / &&
-   / separate-if spellings of the plain checks = control; climb 2 rounds from the tree and from or-id-f2o1:
-   nothing. Left: why the original's !f2 lea gets edx while the plain path gets ecx (a scratch rotation two
-   sites apart). prior: 51 -> 14 ins: the three send sites are written out in full (Begin; Send; End;
-   return) instead of goto send - the original has three cm_BeginGroup calls and VC6 cross-jumps only from
-   the cm_SendApplication call (the lea of &m differs in register per site); if (f2) o2 else send arm; m.id
-   before m.o1 in the first-office block and the !f2 arm. Left: the plain path (owner/state/cnt checks then
-   the send) stores o1 then id (ours: mov edx,c; mov cl,idx; push; o1; eax=[edx+4]; id) where the original
-   loads c into eax, push, edx=[eax+4], al=idx, stores id then o1; and the f1 send's lea eax vs the
-   original's lea edx. Writing the plain path id- first (any spelling: AMT_NETID, *(int*)(c+4), (int) cast,
-   (unsigned char) idx, && form, || early return) makes VC6 merge the !f2 arm into it (32 ins) or, with the
-   !f2 arm o1-first, cross-jump the !f2 arm into the plain path's Begin (14 ins, branch 1). Tried: all 24
-   orders of the first-office block x both !f2 orders (control best), goto send on each site (worse, 32-66
-   ins), result variable f1/f2 per site (= control), (AMTAPP *)&m.id argument (= control). headers sample:
-   insensitive (32 samples, one codegen). (tiebreak: insensitive, 32 samples) */
+   repeat the open test of the plain kind. */
 
 int amt_ApplyForOffice(AICHAR *c, unsigned int kind) {
   int i, f1, f2;
@@ -279,10 +257,7 @@ int amt_ApplyForOffice(AICHAR *c, unsigned int kind) {
       } else {
         m.id = c->netId;
         m.o1 = amt_Table[i].idx;
-        cm_BeginGroup("Amtsbewerbung");
-        i = cm_SendApplication(&m);
-        cm_EndGroup("Amtsbewerbung");
-        return i;
+        f1 = 1;
       }
     }
     if (f1) {
@@ -298,8 +273,8 @@ int amt_ApplyForOffice(AICHAR *c, unsigned int kind) {
     return -1;
   if (amt_Table[i].cnt >= 4)
     return -1;
-  m.o1 = amt_Table[i].idx;
   m.id = c->netId;
+  m.o1 = amt_Table[i].idx;
   cm_BeginGroup("Amtsbewerbung");
   i = cm_SendApplication(&m);
   cm_EndGroup("Amtsbewerbung");
@@ -1846,23 +1821,7 @@ void amt_SendOfficeLost(AICHAR *p, int v) {
    with the rank 1 .. 6 and of the buildings of type 0x10 with the rank 0x28 .. 0x2d, each character once, found through the build query 0x501190; when
    at least 3 were seen, the richest (gm_GetWorth 0x50a640) replaces the holder of the 0x1c office (its rank 1 .. 6) or, when the rank distance to the
    holder is above 5, gets the 0x1d office; a free office of the two is filled directly. The old holder gets the lost-office news (amt_SendOfficeLost)
-   and the new one the office news (amt_SendOfficeNews). No return value, messages only.
-   @deep Read whole again: meaning equal; 183 -> 51 ins (left: one register swap and two scratch picks).
-   Kept: the send arms in the original's order (abs(cur rank - pick rank) < 6 first with Lost/News then the
-   1..6 test; else the 1..6 test b-pick/a-0 0x1c first; the M8 crossed calls are gone), the rank distance
-   as abs() of the two rank bytes with no rank local (VC6 keeps pick's rank in cl across the jge; a byte
-   local went to a stack slot), best = 0 in both else arms of a nested if (one shared xor block like the
-   original). Left: ebx and ebp swapped for the whole function (original: -1 then best in ebx, 0 then j in
-   ebp; ours the reverse; push order ebp, ebx vs ebx, ebp), plus mov ecx,eax / mov dx,[ecx] / push edx
-   before the first gm_GetWorth (ours mov cx,[eax] / push ecx) and mov ax vs mov dx in the best loop (an
-   extra scratch temp in the original's IR). Tried, = control or worse: declaration orders of the int list
-   (6), j = 0 removed or moved (4), all 59 orders of the -1 / j / n / total inits (12 codegens, swap
-   stays), a.owner = b.owner = -1 chains, v reused as best / j, left as j, for / while forms of the best
-   loop, it-tests without != 0, an id local for gm_GetWorth (worse), (ushort *) cast, ch = cur copy,
-   assignment in the condition. Headers sample: insensitive. (tiebreak: insensitive) prior: the whole original was read against the source
-   and the statement sequence matched (the two build queries with the owner / 0xffff / player / flags5a
-   guard, total and the 16-candidate dedupe, the rank ranges, the 36..0 scan with the rep movs into a / b,
-   the best loop, the send arms); readability done (the building record AIBLD). */
+   and the new one the office news (amt_SendOfficeNews). No return value, messages only. */
 
 void amt_ElectDeputies(void) {
   AMTREC a, b;
@@ -1937,16 +1896,15 @@ void amt_ElectDeputies(void) {
       i--;
     } while (i >= 0);
     cur = 0;
-    v = b.owner;
-    if (v == -1)
+    if (b.owner != -1)
+      v = b.owner;
+    else
       v = a.owner;
-    if (v != -1) {
+    if (v != -1)
       cur = gm_FindChar(v);
-      if (cur != 0)
-        best = gm_GetWorth(cur->id);
-      else
-        best = 0;
-    } else
+    if (cur != 0)
+      best = gm_GetWorth(cur->id);
+    else
       best = 0;
     pick = 0;
     for (j = 0; j < n; j++) {
@@ -2607,24 +2565,10 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m) {
    loses the damage roll of c's skill, the opinion of both ways; 0x20: the same one-sided (only the office owners' opinion of c).
    Every power takes 8 money of c (cm_SendMoneyDelta), sets the power bit 0x10000000 of +0x1c8 and tells the news (texts
    0x166e .. 0x1685, the channels 0x5fb / 0x5fd / 0x5fe) to the other characters and, when the kind of c is 6, to c itself.
-   Returns -1 when the damage roll is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind.
-   @deep Re-read whole against the original: meaning equal (the denounce / pair-damage / one-sided arms,
-   texts and channels, dmg sign per arm, the found-in-list test, the 2.55f double constant). Kept:
-   util_RandomF() + ai_FloatOne (the pooled 1.0f; clears the M10, same counts). Left as before,
-   whole-function allocation per region: original c=esi / t=ebx / ret=ebp in the 0x1e arm, c=ebp / n=esi in
-   the 0x1f arm, c=esi / dmg=ebp / n=edi in the 0x20 arm, m reloaded into ebx for each txt_Format; ours
-   c=ebx and m in ebp, so the dmg loops reload c from [esp+0x8f0] and the 0x20 tail does not hoist the
-   common push m->a+0x1663 / lea msg above the rf test; rf at [esp+0x14] vs [esp+0x10] (f / rf slots
-   swapped). Tried, = control: float f, rf order, t declared first, t block-scoped in the 0x1e arm, the
-   0x1e test as nested ifs, c->secondOffice read in each compare instead of kind, kind via the secondOffice field,
-   ret as a ternary; t != c before t->officeKind (worse, other order). Headers sample: insensitive. (tiebreak:
-   insensitive) prior: read against the original in full and rewritten (ret as if/else in a
-   register, the tell loops inline, gm_SendMoneyDelta, GetColumnOffices in both rf branches, no n!=1
-   guard, duplicated branch tails with their own returns); message / loop / return layout equal; the 14
-   extra instructions are the reloads of c and m the other register assignment costs. */
+   Returns -1 when the damage roll is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind. */
 int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
-  float rf, f;
-  int ret, n, dmg, i, j, ci, id;
+  float rf;
+  int ret, n, dmg, i, j, ci, id, found;
   char kind;
   AICHAR *t;
   AMTREC o;
@@ -2645,9 +2589,8 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         amt_SendOfficeMessage((char)o.idx, 0, 0, 4, 0xff);
       gm_SendMoneyDelta(c->netId, -8);
       cm_SendSetField(c->netId, 0x1c8, 4, 0x10000000, 0);
-      kind = t->kind;
       if (rf > 0.3f) {
-        if (kind == 7 || kind == 6) {
+        if (t->kind == 7 || t->kind == 6) {
           txt_Format(msg, 0x1684);
           he_ShowNews(t->netId, -1, msg, 0, 0x5fb, ch_EmptyName);
         }
@@ -2664,7 +2607,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         }
         return ret;
       } else {
-        if (kind == 7 || kind == 6) {
+        if (t->kind == 7 || t->kind == 6) {
           txt_Format(msg, 0x1685);
           he_ShowNews(t->netId, -1, msg, 0, 0x5fb, ch_EmptyName);
         }
@@ -2682,20 +2625,57 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
       }
       return ret;
     }
-  } else if (kind == 0x1f || kind == 0x21) {
+  } else if (kind != 0x1f && kind != 0x21) {
+    if (kind == 0x20 && m->kind == 4 && (unsigned int)m->a >= 1 && (unsigned int)m->a <= 6) {
+      if (rf > 0.3f) {
+        n = amt_GetColumnOffices(m->a, 6, list);
+        dmg = (int)((gm_GetSkill(c, 4) * (util_RandomF() + 1.0f) * 15.0f + 5.0) * 2.55f);
+        for (i = 0; i < n; i++) {
+          id = list[i].owner;
+          if (id != c->netId && id != -1)
+            cm_SendRelations(c->netId, id, dmg, 1);
+        }
+      }
+      gm_SendMoneyDelta(c->netId, -8);
+      cm_SendSetField(c->netId, 0x1c8, 4, 0x10000000, 0);
+      if (rf > 0.3f) {
+        txt_Format(msg, 0x167a, m->a + 0x1663);
+        ci = 0;
+        do {
+          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+              ai_Chars[ci].netId != c->netId)
+            he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fd, ch_EmptyName);
+        } while (++ci < 768);
+        if (c->kind == 6) {
+          txt_Format(msg, 0x1678, m->a + 0x1663);
+          sv_MessageBox((intptr_t)msg, 0);
+        }
+      } else {
+        txt_Format(msg, 0x167b, m->a + 0x1663);
+        ci = 0;
+        do {
+          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+              ai_Chars[ci].netId != c->netId)
+            he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, ch_EmptyName);
+        } while (++ci < 768);
+        if (c->kind == 6) {
+          txt_Format(msg, 0x1679, m->a + 0x1663);
+          sv_MessageBox((intptr_t)msg, 0);
+        }
+      }
+      return ret;
+    }
+  } else {
     if (m->kind == 4 && (unsigned int)m->a >= 1 && (unsigned int)m->a <= 6) {
       if (rf > 0.3f) {
         n = amt_GetColumnOffices(m->a, 6, list);
-        f = gm_GetSkill(c, 4);
-        f = (util_RandomF() + 1.0f) * f * 15.0f;
-        dmg = (int)((f + 5.0) * 2.55f);
+        dmg = (int)((gm_GetSkill(c, 4) * (util_RandomF() + 1.0f) * 15.0f + 5.0) * 2.55f);
         for (i = 0; i < n - 1; i++) {
-          id = list[i].owner;
-          if (id != c->netId && id != -1) {
+          if (list[i].owner != c->netId && list[i].owner != -1) {
             for (j = i + 1; j < n; j++) {
               if (list[j].owner != c->netId && list[j].owner != -1) {
-                cm_SendRelations(list[j].owner, id, -dmg, 1);
-                cm_SendRelations(id, list[j].owner, -dmg, 1);
+                cm_SendRelations(list[j].owner, list[i].owner, -dmg, 1);
+                cm_SendRelations(list[i].owner, list[j].owner, -dmg, 1);
               }
             }
           }
@@ -2712,11 +2692,14 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         do {
           if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
               ai_Chars[ci].netId != c->netId) {
+            found = 0;
             for (i = 0; i < n; i++) {
-              if (list[i].owner == ai_Chars[ci].netId)
+              if (list[i].owner == ai_Chars[ci].netId) {
+                found = 1;
                 break;
+              }
             }
-            if (i < n)
+            if (found)
               he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fb, ch_EmptyName);
             else
               he_ShowNews(ai_Chars[ci].netId, -1, msg2, 0, 0x5fe, ch_EmptyName);
@@ -2734,11 +2717,14 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         do {
           if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
               ai_Chars[ci].netId != c->netId) {
+            found = 0;
             for (i = 0; i < n; i++) {
-              if (list[i].owner == ai_Chars[ci].netId)
+              if (list[i].owner == ai_Chars[ci].netId) {
+                found = 1;
                 break;
+              }
             }
-            if (i < n)
+            if (found)
               he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fb, ch_EmptyName);
             else
               he_ShowNews(ai_Chars[ci].netId, -1, msg2, 0, 0x5fe, ch_EmptyName);
@@ -2751,47 +2737,6 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
       }
       return ret;
     }
-  } else if (kind == 0x20 && m->kind == 4 && (unsigned int)m->a >= 1 &&
-             (unsigned int)m->a <= 6) {
-    if (rf > 0.3f) {
-      n = amt_GetColumnOffices(m->a, 6, list);
-      f = gm_GetSkill(c, 4);
-      f = (util_RandomF() + 1.0f) * f * 15.0f;
-      dmg = (int)((f + 5.0) * 2.55f);
-      for (i = 0; i < n; i++) {
-        id = list[i].owner;
-        if (id != c->netId && id != -1)
-          cm_SendRelations(c->netId, id, dmg, 1);
-      }
-    }
-    gm_SendMoneyDelta(c->netId, -8);
-    cm_SendSetField(c->netId, 0x1c8, 4, 0x10000000, 0);
-    if (rf > 0.3f) {
-      txt_Format(msg, 0x167a, m->a + 0x1663);
-      ci = 0;
-      do {
-        if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
-            ai_Chars[ci].netId != c->netId)
-          he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fd, ch_EmptyName);
-      } while (++ci < 768);
-      if (c->kind == 6) {
-        txt_Format(msg, 0x1678, m->a + 0x1663);
-        sv_MessageBox((intptr_t)msg, 0);
-      }
-    } else {
-      txt_Format(msg, 0x167b, m->a + 0x1663);
-      ci = 0;
-      do {
-        if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
-            ai_Chars[ci].netId != c->netId)
-          he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, ch_EmptyName);
-      } while (++ci < 768);
-      if (c->kind == 6) {
-        txt_Format(msg, 0x1679, m->a + 0x1663);
-        sv_MessageBox((intptr_t)msg, 0);
-      }
-    }
-    return ret;
   }
   return 0;
 }

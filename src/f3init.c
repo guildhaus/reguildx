@@ -988,33 +988,10 @@ void init_PlaceOffices(int n, int *out, int *ids) {
    1 3 3 4 4 5 6 7 7 7 and 1000 10000 10000 20000 20000 40000 50000 60000 80000 100000, the money through
    gm_PlayerFactor), the office flags (field 0x1cc) and the first office of the kinds 0x23 .. 0x25, then the
    spouses of the unmarried (cm_SendRelations both ways, a child of kind 8 when the age gap is above 5), and
-   eight extra pairs of the kind 3 characters. Sends the field blocks / characters over the network; returns 1.
-   @deep match-deep 48: kept: ai_FloatOne for the 1.0f of fl (resolves the open M10: the original refers
-   to the pooled datum) and the age table t[30] split from lv[10] / money[10] (the frame now puts ids at
-   the original's 0x138; 219 -> 191 ins). headers sample insensitive. Tried with no change (= control):
-   msg0 with (unsigned short) / & 0xffff on util_Random(2), (float) cast in the msg4 product, (unsigned
-   char) level index; frameorder.py probes: local names never move the frame (ties of references per byte
-   are not broken by name), one ids reference fewer moves ids above all office structs. t stores grouped by
-   value: 213 vs 219 (before the split). Left: frame order of kind / ob1 / ob3 / ob2 / rec (original 0xf0
-   kind, 0x108 ob1, 0x120 ob3, 0x1b0 ob2, 0x1c8 rec; ours ob1 0xf0, ob2 0x108, ob3 0x120, rec 0x1b0, kind
-   0x1c8: the original's reference density differs), the t[] init constant registers (original eax=0x12
-   first, ebp=0 late), the t add loop i*4 vs the original's byte offset (add esi,4 / cmp 0x78), msg0 = 2 in
-   ebx across the office loop (push ebx for util_Random(2)) where ours stores the immediate, the level
-   reloaded from kind+8 after util_Random(2) (ours keeps it in esi from the msg5 expression), the money
-   product order ((r+1)*fl)*(msg3*0.01) vs ours (r+1)*(msg3*0.01)*fl, the spouse loop's u/v/k registers
-   (ebx/edx/ecx vs ebx/ecx/edx) (tiebreak: not measured (dcp headers sample init_CreateStartCharacters))
-   prior: read against the whole original 0x50e690..0x50f0a1 and corrected: signed level /3 and int money
-   (msg3), loop bounds n>=30/n>=12 and the signed table end, wait loops as while (j != -1 &&
-   cm_GetSlotState(j) == 0) (the byte-matched amt_CheckOffices shape), one shared SetField wait (else j =
-   -1), the spouse loop as do .. while (u && v) with the job ternary u-first, the 8-pair loop's create
-   arguments inline (util_Random(4) + 0xf unmasked), gm_PlayerFactor's first argument inline, the true
-   parameter types of amt_SendOfficeOwner (char, char *, unsigned char) and gm_AgeCharacter (unsigned
-   short); 458 -> 217 differing, 758 vs 761 instructions, frame equal. Left: allocation and scheduling -
-   the constants of the t[] init in other registers (ours ebp=0x10/ecx=0x18/edx=0x19, original ebx/edx/ecx)
-   and cnt in ebx vs ebp; the t[] add loop indexed i*4 (inc esi, [esp+esi*4]) where the original keeps a
-   byt... */
+   eight extra pairs of the kind 3 characters. Sends the field blocks / characters over the network; returns 1. */
 
 int init_CreateStartCharacters(int unused) {
+  int cnt = 0;
   int t[30] = {
       0x10, 0x12, 0x14, 0x18, 0x10, 0x12, 0x14, 0x18, 0x10, 0x12, 0x14,
       0x18, 0x16, 0x18, 0x19, 0x1b, 0x1d, 0x1d, 0x16, 0x18, 0x19, 0x1b,
@@ -1024,17 +1001,14 @@ int init_CreateStartCharacters(int unused) {
   int ids[30];
   int out[30];
   AICHAR *f0[30];
-  AICHAR *p, *ch, *q, *u, *v;
+  AICHAR *ch, *q, *u, *v;
   AMTREC rec, ob1, ob2, ob3;
   AMTKIND kind;
-  int cnt, i, n, k, j, h, w;
-  unsigned msg0, msg1, msg4;
+  int i, n, k, j, h, w;
   int msg3;
   char msg5;
   char c;
-  float fl;
 
-  cnt = 0;
   gm_Shuffle(4, t);
   gm_Shuffle(4, t + 4);
   gm_Shuffle(4, t + 8);
@@ -1042,21 +1016,24 @@ int init_CreateStartCharacters(int unused) {
   gm_Shuffle(6, t + 18);
   gm_Shuffle(6, t + 24);
   memset(f0, 0, sizeof(f0));
-  for (i = 0; i < 30; i++)
-    t[i] += util_Random(3);
+  /* @original the age loop walks t by byte offset (add esi,4 / cmp esi,0x78): VC6 keeps the plain index
+     loop over t[i] at i * 4 */
+  for (i = 0; i < 30 * 4; i += 4) {
+    int *age = (int *)((char *)t + i);
+
+    *age += util_Random(3);
+  }
   n = 0;
-  p = &ai_Chars[0];
-  do {
+  for (i = 0; i < 0x300; i++) {
     if (n >= 30)
       break;
     if (n >= 12)
       break;
-    if (ai_WorksForMaster(p) != 0 && p->kind != 5) {
-      f0[n] = p;
+    if (ai_WorksForMaster(&ai_Chars[i]) != 0 && ai_Chars[i].kind != 5) {
+      f0[n] = &ai_Chars[i];
       n++;
     }
-    p++;
-  } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300]);
+  }
   for (i = 0; i < 30; i++)
     ids[i] = i;
   gm_Shuffle(4, ids);
@@ -1105,25 +1082,31 @@ int init_CreateStartCharacters(int unused) {
   money[9] = 100000;
   for (k = 0; k < 30; k++) {
     unsigned short age;
+    unsigned lvl;
 
-    msg0 = 2;
+    lvl = 2;
     amt_GetOffice((unsigned char)ids[k], &rec);
     amt_GetKind(rec.kind, &kind);
     age = (unsigned short)t[k];
     msg5 = (char)(util_Random(0x2a) + ((int)(kind.level) / 3 + 1) * 21.0f);
-    msg0 = util_Random(2) + lv[kind.level];
-    w = money[kind.level];
+    lvl = util_Random(2) + lv[kind.level];
+    /* @original the money index is converted apart from the lv index (the level loaded once, masked twice:
+       and ecx,0xff / and eax,0xff); the plain money[kind.level] shares lv's level * 4 */
+    w = money[(unsigned)(char)kind.level & 0xff];
     msg3 = gm_PlayerFactor(w - (int)(util_RandomF() * w * -0.5f), ai_OwnPlayer);
     ch = f0[k];
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer, msg3);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, 0xd, &msg0);
+    cm_AddFieldDelta(1, 1, 0xd, &lvl);
     if (ch->kind == 3) {
       cm_AddFieldDelta(1, 1, 0x84, &msg5);
       if (util_Random(2) != 0) {
+        unsigned cash;
+        float fl;
+
         fl = util_RandomF() + 1.0f;
-        msg4 = (unsigned)((util_Random(8) + 1) * fl * (msg3 * 0.01f));
-        cm_AddFieldDelta(4, 1, 0x1ac, &msg4);
+        cash = (unsigned)(((util_Random(8) + 1) * fl) * (msg3 * 0.01f));
+        cm_AddFieldDelta(4, 1, 0x1ac, &cash);
       }
     }
     cm_SendFieldDeltas();
@@ -1175,9 +1158,11 @@ int init_CreateStartCharacters(int unused) {
       cm_AddFieldDelta(4, 1, 0x5c, &u->netId);
       cm_SendFieldDeltas();
       if (n > 5) {
+        unsigned lvl;
+
         w = gm_TitleNumber(
             gm_TitleGroup(util_Random(2) != 0 ? u->jobId : v->jobId), 1);
-        msg4 = 2;
+        lvl = 2;
         j = cm_SendCreateCharacter(8, u->netId, v->netId, n, -1, w, 0, 2);
         while (j != -1 && cm_GetSlotState(j) == 0)
           sv_PumpNet();
@@ -1185,7 +1170,7 @@ int init_CreateStartCharacters(int unused) {
         cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                          (util_Random(0x400) + 0x200) * 0x20);
         cm_BeginFieldBlock(ch, ch->netId);
-        cm_AddFieldDelta(1, 1, 0xd, &msg4);
+        cm_AddFieldDelta(1, 1, 0xd, &lvl);
         cm_SendFieldDeltas();
       }
       cm_SendRelations(u->netId, v->netId, util_Random(0x20) + 0x60, 0);
@@ -1195,8 +1180,10 @@ int init_CreateStartCharacters(int unused) {
     }
   } while (u != 0 && v != 0);
   for (i = 8; i != 0; i--) {
-    msg0 = 2;
-    msg1 = util_Random(9) + 1;
+    unsigned lvl, num;
+
+    lvl = 2;
+    num = util_Random(9) + 1;
     h = cm_SendCreateCharacter(
         3, -1, -1, util_Random(4) + 0xf, -1,
         gm_TitleNumber(util_Random(0xc) + 1, util_Random(2) + 1), 0, 0);
@@ -1206,8 +1193,8 @@ int init_CreateStartCharacters(int unused) {
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                      (util_Random(0x400) + 0x200) * 0x20);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, 0xd, &msg0);
-    cm_AddFieldDelta(1, 1, 0x167, &msg1);
+    cm_AddFieldDelta(1, 1, 0xd, &lvl);
+    cm_AddFieldDelta(1, 1, 0x167, &num);
     cm_SendFieldDeltas();
     h = cm_SendCreateCharacter(
         3, -1, -1, util_Random(4) + 0xe, -1,
@@ -1218,8 +1205,8 @@ int init_CreateStartCharacters(int unused) {
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                      (util_Random(0x400) + 0x200) * 0x20);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, 0xd, &msg0);
-    cm_AddFieldDelta(1, 1, 0x167, &msg1);
+    cm_AddFieldDelta(1, 1, 0xd, &lvl);
+    cm_AddFieldDelta(1, 1, 0x167, &num);
     cm_SendFieldDeltas();
   }
   hmt_Begin();
@@ -1395,36 +1382,13 @@ void init_StockMarketStalls(void) {
    as an integer one otherwise, at least 1. Each
    recipe is then sent into the stall (the object kind 4) in the amount times its weight, capped at the
    stall's stock (gm_ListStock 0x50ab50); 0xffff recipe slots are skipped, a 0 slot ends the list.
-   The error text fires when the sum is zero.
-   @deep deep s35: c2trace --prio: i#1 (25) is served before sum#1 (22) and takes ebp (free order after rw0
-   edi / rw esi), sum gets ebx; the original has sum ebp (shared with n) and i ebx (shared with st#2): sum
-   needs +4 against i. Block 11 (the sum += line, P 5) is the only block where sum gains and i pays. =
-   control: sum = sum + .., sum = .. + sum, the factors swapped, the ftol into a block int, continue for
-   the 0xffff skip, rw[0]; n merged into sum and sum into n (VC6 splits the webs); a block int w = rw[-4]
-   moves the fimul temp slot (slots 34). The add ecx,edx / lea edi,[ecx+0x2e] split (1 byte): g pointer
-   (AIGOOD * / char *), need + 4, &need[4], (unsigned short *)..+0x17, rw = the expression written again,
-   rw = rw0 = ..: all fold into lea [ecx+edx+0x2e]; rw = expr first then rw0 = rw: still folded, rw0 / rw /
-   sum in other registers (51 ins). climb round 1 and initgen: nothing. prior: earlier: read whole against
-   0x50f570..0x50f74e, the two meaning errors fixed (fimul weight, stall clamp). deep session 2: a third
-   meaning error fixed - the float amount is 24000.0f / sum (0x5ee970), the integer one 16000 / sum (ours
-   had 16000.0f for both); the first recipe loop is for (...; i++, rw++) (the original increments i before
-   rw: the skip of a 0xffff slot jumps to inc ebx); the zero-cost error is the else of if (sum != 0) (the
-   original keeps its tail-call block at the function end 0x50f73a; with the early return VC6 placed it
-   inline): 37/353 -> 21/247 ins/bytes differing. Tried without any change: the recipe base as (AIGOOD
-   *)ai_Goods)[st->type].in (kept: same code, typed), &[...+0x2e], +0x2e first, parenthesised, a cls/int
-   temp for proto*0x41, a char *g temp, rw = rw0 = ... (rw0 = rw = ... worse), sum declared first/last, sum
-   merged into n, v merged into sum, cls merged into i, a j counter for the first loop, sum = 0 after rw0.
-   Left, 2 hunks: 0x50f61a the original computes the base as add ecx,edx; xor ebx,ebx; lea edi,[ecx+0x2e]
-   where ours folds lea edi,[ecx+edx+0x2e] (1 byte, size 477 vs 478); the sum / i registers swapped through
-   the first loop and the idiv (the original sum=ebp i=ebx, ours sum=ebx i=ebp: 0x50f60a, 0x50f653,
-   0x50f68a). The prover stops at the tail jmp to err_Message (+0x1c9 vs +0x1ca, the 1-byte shift).
-   (tiebreak: not measured (dcp headers sample init_Betrieb)) */
+   The error text fires when the sum is zero. */
 
 void init_Betrieb(AIBLD *b) {
   int cls, i, sum, n, v;
   char *p;
   AIOBJ *o1, *st;
-  unsigned short *rw, *rw0;
+  AIGOOD *g;
 
   cls = gm_BuildingClass(b->type);
   p = (char *)ai_BTypes + (unsigned)b->type * 0x24d;
@@ -1441,13 +1405,12 @@ void init_Betrieb(AIBLD *b) {
   if (st == 0)
     return;
   sum = 0;
-  rw0 = ai_Goods[st->type].in;
-  rw = rw0;
-  for (i = 0; i < 4; i++, rw++) {
-    if (*rw == 0)
+  g = &ai_Goods[st->type];
+  for (i = 0; i < 4; i++) {
+    if (g->in[i] == 0)
       break;
-    if (*rw != 0xffff)
-      sum += (int)(gm_ItemPrice(*rw, 100) * rw[-4]);
+    if (g->in[i] != 0xffff)
+      sum += (int)(gm_ItemPrice(g->in[i], 100) * g->need[i]);
   }
   if (sum != 0) {
     if (*p == 0x15)
@@ -1460,17 +1423,16 @@ void init_Betrieb(AIBLD *b) {
     if (st == 0)
       return;
     for (i = 0; i < 4; i++) {
-      if (*rw0 == 0)
+      if (g->in[i] == 0)
         return;
-      if (*rw0 != 0xffff) {
-        v = rw0[-4] * n;
-        if (v < gm_ListStock(st, *rw0))
+      if (g->in[i] != 0xffff) {
+        v = g->need[i] * n;
+        if (v < gm_ListStock(st, g->in[i]))
           n = v;
         else
-          n = gm_ListStock(st, *rw0);
-        cm_SendExSellObject(st->objId, -1, *rw0, n, ai_OwnPlayer, 0);
+          n = gm_ListStock(st, g->in[i]);
+        cm_SendExSellObject(st->objId, -1, g->in[i], n, ai_OwnPlayer, 0);
       }
-      rw0++;
     }
   } else {
     err_Message("init_Betrieb(): costs are zero");
@@ -2250,28 +2212,9 @@ extern signed char ai_MissionMode;           /* 0x624580 */
    other free buildings whose class is marked 1 in the table below are stocked (cls[]: 0 = nothing, 1 = one or two
    persons, 2 / 3 = special), the start characters (0x50e690) and the opening goods (0x4f8ed0) are made, a message
    0x1b goes to every building (types E / D / F skipped) and the mission-mode message 0x4c out, and finally the
-   characters of the kinds 2 .. 7 greet each other (0x4c4b00 both ways).
-   @deep data pass 9: the building walks as index loops (b = &ai_Blds[k], k < 0x100; the byte offset k += 0xa9 was
-   ours) and the house loop as k = 0; do { if (ok) break; ..; k++; } while (k < 0x100), ncl = 0 before the
-   memsets: 63 -> 6 ins, shape. Left: the third walk's type record address, ours [ebx+edx] against the
-   original's [edx+ebx] (&ai_BTypes[b->type], ai_BTypes + b->type, the swapped sum: one code), regs 4.
-   Earlier rounds (byte-offset loops): s12: the house loop as k = 0; while (!ok) { ..; k += 0xa9; if (k >= 0xa900) break; }:
-   raw 3617 -> 3611 vs 3610, padded size equal (57 -> 63 ins, code 27 -> 9, slots 38 -> 84: the scalar slot
-   pair swap now shows on more lines). The original's loop is top-tested: xor edi,edi / xor ebp,ebp / [k
-   slot] / test edi,edi / jne out at the top, k += 0xa9 / cmp / jl top at the bottom (no second ok test):
-   for (k = 0; k < 0xa900; k += 0xa9) { if (ok) break; .. } gives exactly that shape but k leaves ebp (89
-   ins, b = k + ai_Blds via lea ebp,[edx+ecx]); kept the while form. Left as before: the [esp+0x10] /
-   [esp+0x14] scalar slot swap, ncl in esi for the second loop. prior: 115 -> 57 ins, frame now 0x404 like
-   the original and every array at the original's offset. Levers that worked: the address-taken &n of the
-   0x65/0x69 field deltas as its own block-scoped int v (n kept its spill slot, frame 0x408 -> 0x404); the
-   greeting loops as index loops (outer c = ai_Chars[i], inner ai_Chars[j]: pointer IVs with the original's
-   signed ends, i in [esp+0x10]); !ok && k < 0xa900 (kb3: 89 -> 57). Left: (1) the two packed scalar slots
-   are swapped - ours [esp+0x10] = ncl/m/v and [esp+0x14] = i/nch, the original the other way round (all
-   120 declaration orders of ncl/i/k/nch/m = one code); (2) the house loop: the original tests ok at the
-   entry and k < 0xa900 at the bottom with k reloaded into ebp (b = k + ai_Blds in place), ours tests k at
-   the entry and ok at the bottom (k < 0xa900 && !ok keeps the entry ok test but reloads k: 89 ins; ok = 0
-   / k = 0 in the for-init, a while wit... */
+   characters of the kinds 2 .. 7 greet each other (0x4c4b00 both ways). */
 void init_OpenTown(void) {
+  int ncl = 0;
   char cls[0x22] = {0, 0, 3, 0, 1, 1, 0, 1, 1, 1, 0, 2, 2, 2, 1, 0, 2,
                     1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 3, 3, 1, 0, 1, 1, 0};
   int cnt[0x22];
@@ -2281,7 +2224,7 @@ void init_OpenTown(void) {
   int vecB[3];    /* its angles (ai_ObjectAngle), handed on as their bits */
   char buf260[96];
   D3OBJECT *list200[128];
-  int ncl, i, j, k;
+  int i, j, k;
   AIBLD *r, *q;
   int h, n, nch, m, ok;
   AIBLD *geb;
@@ -2291,7 +2234,6 @@ void init_OpenTown(void) {
   AIBTYPE *cl; /* the type record of the building b */
   int bk;      /* the class of the type (cl->kind) */
 
-  ncl = 0;
   memset(cnt, 0, sizeof(cnt));
   memset(pl, 0, sizeof(pl));
   memset(ch2, 0, sizeof(ch2));
@@ -2534,6 +2476,49 @@ void init_OpenTown(void) {
     cm_ReceiveMessages();
     cm_ExecCommands();
   }
+  /* @original a disabled check of the opened buildings. Its text is ours, not recovered: the original function
+     holds statements that leave no code. Their IL is counted in C2's symbol ids, and the id of the induction
+     temporary of the building walk above orders the base and index of its ai_Blds access (the rule in
+     notes/vc6-matching.md, "Operand order of commutative ops"). Without about this much disabled text that walk
+     compiles to [iv + ai_Blds]; the original has [ai_Blds + iv]. */
+  if (0) {
+    char old[0x22] = {0, 0, 3, 0, 1, 1, 0, 1, 1, 1, 0, 2, 2, 2, 1, 0, 2,
+                      1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 3, 3, 1, 0, 1, 1, 0};
+
+    for (i = 0; i < 0x22; i++) {
+      n = 0;
+      m = 0;
+      for (k = 0; k < 0x100; k++) {
+        b = &ai_Blds[k];
+        if (b->type == 0 || ai_BTypes[b->type].kind != i)
+          continue;
+        if (b->masterId != 0xffff && ai_Blds[b->masterId].type == 0)
+          sprintf(buf260, "building %d: master %d is gone", b->id, b->masterId);
+        if (b->owner == 0xffff)
+          m++;
+        else if (ai_Chars[b->owner].kind == 5 ||
+                 ai_Chars[b->owner].kind == 4 ||
+                 ai_Chars[b->owner].kind == 6 ||
+                 ai_Chars[b->owner].kind == 7)
+          n++;
+        for (j = 0; j < 6; j++) {
+          if (ai_BTypes[b->type].jobs[j] != 0 && b->owner != 0xffff &&
+              ai_BTypes[b->type].jobs[j] == ai_Chars[b->owner].jobId)
+            break;
+        }
+        if (j == 6 && b->owner != 0xffff)
+          sprintf(buf260, "building %d (type %d): owner %d has job %d", b->id, b->type,
+                  ai_Chars[b->owner].netId, ai_Chars[b->owner].jobId);
+      }
+      if ((old[i] != cls[i]) || (cls[i] == 0 && n != 0) ||
+          (cls[i] == 1 && n > 2) ||
+          (cls[i] == 2 && n != cnt[i]) ||
+          (cls[i] == 3 && n > cnt[i] + 1))
+        sprintf(buf260, "class %d (%d): %d buildings owned, %d free, %d opened", i, cls[i], n, m, cnt[i]);
+      if (cls[i] != 0 && n + m == 0 && cnt[i] != 0)
+        sprintf(buf260, "class %d: %d opened, none left", i, cnt[i]);
+    }
+  }
   init_CreateStartCharacters(
       0); /* the original call pushes one argument (0x510494), which the callee does not read */
   ord_UpdateStatistics();
@@ -2558,14 +2543,10 @@ void init_OpenTown(void) {
     AIMSG m2;
     AITIME *clock = &ai_Time;
 
-    i = 0;
-    c = ai_Chars;
-    do {
-      if (c->kind == 6)
+    for (i = 0; i < 0x300; i++) {
+      if (ai_Chars[i].kind == 6)
         break;
-      c++;
-      i++;
-    } while ((intptr_t)&c->kind < (intptr_t)&ai_Chars[0x300].kind);
+    }
     memset(&m2, 0, sizeof(m2));
     m2.type = 0x4c;
     m2.to = ai_Chars[i].netId;
@@ -2824,7 +2805,7 @@ void init_ShowStatus(intptr_t t) {
    from the registration message 0xc (0x4c46d0: short + 0xc, byte + 0xe, int + 0xf, sex + 0x13, faith + 0x14) */
 
 /* 0x510e50, the start of a network game for the joining or hosting player (strings "%s/AUGSBURG.NET", "scenes/*network.ed3", "\\game.INI", section "Network"): waits for the flags in 0x6f2594 (1 = host, 4 = ready), loads the city file `name` (default "gamedata/cities/AUGSBURG.NET"), writes the player names to game.INI, registers the player profile (0x4c46d0), sets up the network scene, gives each player slot its start objects (0x4fec10 / 0x4ff450). Returns 1 when the city could not be loaded, 2 when 0x520b80 fails, else 0.
-   The remaining difference is the frame (0x310 against the original's 0x384): 0x74 bytes of locals are missing, every local below ini is shifted. @deep frame job */
+   The remaining difference is the frame (0x310 against the original's 0x384): 0x74 bytes of locals are missing, every local below ini is shifted. */
 extern unsigned ai_MissionSeed;      /* 0x75e120 */
 extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924 */
 
@@ -3190,37 +3171,14 @@ void init_RecreateQuadTree(void) {
                     (void (*)(D3OBJECT *))init_FlagTreeObject);
   d3_QuadTree = d3q_Create(0, 0x40, 8, 7);
 }
-/* 0x511890, gives every building of the class 6 (not the type 0x1c) a name: the names of its kind (the 0xc names at 0x143b400 + 0x38 per kind) that no building uses yet, up to 0x20 characters ("Building name too long: %s" is the error text), one picked at random into the building's name field (+5). The original returns nothing (no eax at the end; init_LocalData ignores it)
-   @deep s15 (size queue, 542 vs 561): c2trace: b#2 (prio -367) wins ebx over i#1 (-370) by 3; the blocks
-   both live through cost them alike, b gains outside the i loop (the for's def/next +16+16, the class test
-   +20, the name clear +24) and i only its own init (+24) and increment block (+32). The original's second
-   table read (sub edx,[idx*4+T] with the index recomputed from cl = *b and ebx = i) is a rematerialisation
-   of the memory-homed b, not source: every spelling of a second read (TXT_BUILDING_NAMES / txt_Ptrs[0x490 +
-   ..], index orders, 50+32 variants) is CSE'd to one code (65 ins). strcpy(names[cnt], one); cnt++; (and
-   names[(cnt += 1) - 1], u = names[cnt++]) puts b in memory as the original but the strcpy offset temp
-   takes ebx (k#1a3) and i stays in memory (68 ins, the strength-reduced names pointer lost); if (j ==
-   0x100) {..} for the continue: 56; strlen >= 0x20 first: 71; strcpy into one first and test one[0]: 68;
-   climb round 1: nothing. Open: one reference more for i (or less for b) in a block outside the j loop.
-   prior: behaviour + readable, read whole against 0x511890..0x511ac1; layout, frame and every block match;
-   53 differing instructions left, all from ONE register choice: VC6 gives ebx to b and keeps i in memory,
-   the original gives ebx to i and keeps b in memory (reloaded per i iteration), which also makes it
-   recompute the name table entry for the copy offset (sub edx,[T+idx*4]) where ours reuses src. Found this
-   session (100 -> 53 ins): names[cnt++] (strength-reduced names pointer, two-pointer copy),
-   util_Random((unsigned char)cnt) (xor dx,dx / mov dl,al), a void function (no eax at the end; f3init.h
-   changed, init_LocalData ignored it), the for walk (shrink-wrapped pushes after the first test). Tried
-   for the b/i choice (dcp try, all = one code): declaration order of every local (--move-line),
-   block-scoped i / j / cnt, a separate first-walk variable, the name field via nm / b[5] / ->name, the
-   table ... */
+/* 0x511890, gives every building of the class 6 (not the type 0x1c) a name: the names of its kind (the 0xc names at 0x143b400 + 0x38 per kind) that no building uses yet, up to 0x20 characters ("Building name too long: %s" is the error text), one picked at random into the building's name field (+5). The original returns nothing (no eax at the end; init_LocalData ignores it) */
 
 void init_NameBuildings(void) {
   AIBLD *b;
   char names[0xc][0x40];
   int cnt, i, j;
   char *u, *src;
-  char one[0x100];
   char err[0x200]; /* the "Building name too long" text handed to err_Message */
-  char text
-      [0x200]; /* the same text of the first (dead) check: the original formats it and drops it */
   unsigned r;
   AIBLD *bl;
 
@@ -3237,7 +3195,10 @@ void init_NameBuildings(void) {
       for (i = 0; i < 0xc; i++) {
         src = txt_Ptrs[TXT_BUILDING_NAMES + (i + b->type * 0xe)];
         if (*src != 0) {
-          strcpy(one, src);
+          char one[0x100];
+          char text[0x200]; /* the first (dead) check's text: formatted and dropped */
+
+          strcpy(one, txt_Ptrs[TXT_BUILDING_NAMES + (i + b->type * 0xe)]);
           bl = ai_Blds;
           for (j = 0; j < 0x100; j++, bl++) {
             if (bl->type != 0 && strcmp(bl->name, one) == 0)
@@ -3421,28 +3382,7 @@ extern unsigned char init_TextureSet; /* 0x6f1c24 */
    may use it (gm_PermissionBits 0x4000); an object without an instance is hidden (classes 0x1d / 0x21 excepted).
    An instance flagged 0xa0 (+0x13) gets the effect "Effekte/upgrade2.esc" at its bounding sphere once (the flags are
    cleared). The objects named "no_*" are hidden when the prototype after the prefix has an instance, "pfl_*" /
-   "vg_*" select the texture set init_TextureSet.
-   @deep s50: the part loop of the original compares 16-bit (a in ebx loaded with mov bx,[eax] and kept in
-   [esp+0x18], reloaded into ebx on the loop's back edge only; v from mov cx,[edi]; and cx,0x7fff; cmp
-   bx,cx; b compared from [esp+0x1c]; ia in esi); ours keeps a / b in memory slots and v in eax (and
-   eax,0x7fff; test ax,ax). Round (s50): the 64 type products of a / b / v over unsigned short / short /
-   int / unsigned: int / int / int 193 (frame equal, but ints lose the original's 16-bit compares: not
-   kept), the others 191-195 with frame 0x20 (the slot of a / b gone: rejected) or = control. Next: a
-   register for a in the part loop (a candidate rank question: a's references against rec / s / ia;
-   c2trace). prior: match-deep 48: headers sample insensitive (32 samples, one codegen). Allocation-heavy:
-   the original keeps rec in a register copy (mov esi,eax after the [esp+0x10] store) through the parent
-   branch up to the part loop, where esi becomes ia; ours keeps rec in edi / reloads. Part loop: the
-   original reloads a into ebx from [esp+0x18] on the back edge (jmp into the loop body), and cx,0x7fff
-   16-bit and; ours and eax/test ax. Tried (dcp try rows): no_ query written in both arms (if ==2
-   Query(SceneBuilding list) else Query(base)): code 127->110 but 205->218 ins, the original's base arm
-   sits out of line after the first ret and ours inline (also !=2 order: tail 27, 218); flags block moved
-   out of kind==1: = control; v = ... inline in the if: = control; v == a order: 218, code 112; ia/ib init
-   order / chained: = control; v replaced by the masked expression at each use: 205 ins, code 99, bytes
-   1047; n inlined in the loop test: 214; b before a: 214; (a = ..) != (b = ..): = control; a register copy
-   r of rec for branch A: = control; r assigned in the condition and rec = r: frame 0x28 vs 0x24, 255 ins.
-   Left: regs 104 / code 127 / slots 28 (rec esi vs edi, s at [esp+0x20] vs [esp+0x24], base at [esp+0x34]
-   vs [esp+0x30], push ebx before cmp eax,1 and pop ebx at the end in the original (ebx = rec in the flags
-   section, ours eax reloads)) (tiebreak: insensitive) */
+   "vg_*" select the texture set init_TextureSet. */
 void init_SyncSceneObjects(D3OBJECT *o) {
   AIOBJ *base; /* the object list of the scene */
   char *
@@ -3451,11 +3391,9 @@ void init_SyncSceneObjects(D3OBJECT *o) {
   D3OBJECT *parent;
   AIBTYPE *bt;
   EVTSCRIPT *sc;
-  D3VECTOR center;
-  float radius;
   unsigned id;
-  unsigned short a, b, v;
-  int kind, fx, i, n, ia, ib;
+  unsigned short a, b;
+  int kind, fx, i, ia, ib;
 
   rec = 0;
   id = o->pickId & INIT_PROTO_MASK;
@@ -3488,13 +3426,11 @@ void init_SyncSceneObjects(D3OBJECT *o) {
                   ia = -1;
                   ib = -1;
                   bt = &ai_BTypes[ai_SceneBuilding->type];
-                  n = bt->nslots;
-                  for (i = 0; i < n; i++) {
-                    v = bt->objs[i] & 0x7fff;
-                    if (v != 0) {
-                      if (a == v)
+                  for (i = 0; i < bt->nslots; i++) {
+                    if ((bt->objs[i] & 0x7fff) != 0) {
+                      if (a == (bt->objs[i] & 0x7fff))
                         ia = i;
-                      else if (b == v)
+                      else if (b == (bt->objs[i] & 0x7fff))
                         ib = i;
                     }
                   }
@@ -3547,9 +3483,13 @@ void init_SyncSceneObjects(D3OBJECT *o) {
                (rec = gm_Query(ai_SceneBuilding->objList, 2, 6, 0, id)) != 0) {
       d3if_ShowTree(o, 1);
       o->owner = rec;
-      if ((g[0] == 6 || g[0] == 2) && ai_FallbackBuilding != 0) {
-        if (gm_PermissionBits(ai_PlayerId, ai_SceneBuilding, rec, 0) & 0x4000)
-          o->mask = 1;
+      if (g[0] == 6 || g[0] == 2) {
+        if (ai_FallbackBuilding != 0) {
+          if (gm_PermissionBits(ai_PlayerId, ai_SceneBuilding, rec, 0) & 0x4000)
+            o->mask = 1;
+        } else {
+          o->mask = 0;
+        }
       } else {
         o->mask = 0;
       }
@@ -3560,14 +3500,17 @@ void init_SyncSceneObjects(D3OBJECT *o) {
         d3if_ShowTree(o, 0);
     }
     if (rec != 0 && (rec->flags13 & 0xa0) != 0) {
+      D3VECTOR4 center;
+      float radius;
+
       if (o->info == 0)
         d3_InflateObject(o);
       if (o->material != 0 &&
-          d3t_GetBoundingSphere(o, d3_Camera, &center, &radius) != 0) {
+          d3t_GetBoundingSphere(o, d3_Camera, &center.v, &radius) != 0) {
         fx = (int)(radius * 1.5);
         sc = evt_Load("Effekte/upgrade2.esc");
         if (sc != 0)
-          evt_RunScriptArgs(sc, 6, (int)center.x, (int)center.y, (int)center.z,
+          evt_RunScriptArgs(sc, 6, (int)center.v.x, (int)center.v.y, (int)center.v.z,
                             (int)radius, fx, o);
       }
       rec->flags13 &= 0x5f;
@@ -3576,12 +3519,19 @@ void init_SyncSceneObjects(D3OBJECT *o) {
   if (strncmp(o->name, "no_", 3) == 0) {
     i = gm_FindObjectProto(o->name + 6);
     if (i != -1) {
-      s = gm_Query(ai_Goods[i].type == 2 ? ai_SceneBuilding->objList : base, 1,
-                   0, i);
-      if (s != 0)
-        d3if_ShowTree(o, 0);
-      else
-        d3if_ShowTree(o, 1);
+      if (ai_Goods[i].type == 2) {
+        s = gm_Query(ai_SceneBuilding->objList, 1, 0, i);
+        if (s != 0)
+          d3if_ShowTree(o, 0);
+        else
+          d3if_ShowTree(o, 1);
+      } else {
+        s = gm_Query(base, 1, 0, i);
+        if (s != 0)
+          d3if_ShowTree(o, 0);
+        else
+          d3if_ShowTree(o, 1);
+      }
     }
     return;
   }
@@ -4120,30 +4070,11 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
   d3if_Prerender(0);
   sv_UpdateSkyColors();
 }
-/* 0x513590, sets the detail level of the scene s (its D3FLMAP.lod bitfield: 4 = high, 2 = middle, 1 = low) from the setting byte 0x6f35c8 + 2 and the frame limits, and tells the renderer (0x43f8a0 the size 0x80 / 0x40, 0x446dc0 the level); the flag f forces the update
-   @deep deep s33: mechanism read with c2trace --prio: s (esi), lvl (edi) are served first; then size (prio
-   7: three refs in the top block, P=7) takes ebp, f (4) ebx, oldlvl (-27: two refs, lives 3 blocks longer
-   than size) gets nothing. The original's assignment (oldlvl ebp, size ebx, f bl after size dies) follows
-   if oldlvl is served before size: the free-register order here is esi, edi, ebp, ebx (size picks ebp even
-   without f: probe noF), so ebx goes to size only when ebp is gone. Need: oldlvl above size (or size below
-   -27). No lever found this session: register keyword (= control), size computed before the s test (19, no
-   sinking), size in two statements (= control), f tested twice (= control, f is not the cause), initgen =
-   0 on each local (= control), climb round 1 (68 mutants, best = start). Left: as before (oldlvl spilled
-   to [esp+0x14], size in ebp). prior: oldlvl spilled: ours keeps size in ebp and spills oldlvl to
-   [esp+0x14] (f in bl); the original keeps size in ebx (dead at 'cmp edx, ebx', then 'mov bl, f' reuses
-   it) and oldlvl in ebp - in ours the f load is scheduled above the size compare, so size and f interfere.
-   60 -> 15 ins (code 15, order 6, regs 2) by writing the level choice as one if / else-if chain per branch
-   (s->size == 0x40 || ai_MapSize >= 0x780 -> low; set 0 high / 1 mid / 2 low; scene: set 2 low / else mid)
-   with ai_GfxFloorLod read at each test (no set local, the original reloads it). Tried (all = control or
-   worse): oldlvl / size order (swap 17 ins), size unsigned, oldlvl unsigned, declaration order, int a = 0
-   initializers, lvl = 0 / a = 0 order (17), init after the s test (19), size written into the test (18),
-   size != a / s->lod != oldlvl operand orders (same ins, other code), f copied into a char / int local, ||
-   -> nested return / empty-then forms, if (s != 0) { } wrapper, lvl >>= 1 before the call (17), the 24
-   orders of the high block's four stores (best = control). (tiebreak: not measured (dcp headers sample
-   init_SetDetailLevel)) */
+/* 0x513590, sets the detail level of the scene s (its D3FLMAP.lod bitfield: 4 = high, 2 = middle, 1 = low) from the setting byte 0x6f35c8 + 2 and the frame limits, and tells the renderer (0x43f8a0 the size 0x80 / 0x40, 0x446dc0 the level); the flag f forces the update */
 
 void init_SetDetailLevel(D3FLMAP *s, char f) {
   int a, lvl, size, oldlvl;
+  char set;
 
   a = 0;
   lvl = 0;
@@ -4152,22 +4083,21 @@ void init_SetDetailLevel(D3FLMAP *s, char f) {
   oldlvl = s->lod;
   size = d3fl_DetailScale << d3fl_DetailSizeShift;
   if (d3_CurrentScene == 0) {
-    if (s->size == 0x40 || ai_MapSize >= 0x780) {
-      lvl = 1;
-      a = 0x40;
-      s->lod = 1;
-      init_Detail = 1;
-    } else if (ai_GfxFloorLod == 0) {
+    if (s->size == 0x40 || ai_MapSize >= 0x780)
+      set = 2;
+    else
+      set = ai_GfxFloorLod;
+    if (set == 0) {
       lvl = 4;
       a = 0x80;
       s->lod = 4;
       init_Detail = 4;
-    } else if (ai_GfxFloorLod == 1) {
+    } else if (set == 1) {
       lvl = 2;
       a = 0x40;
       s->lod = 2;
       init_Detail = 2;
-    } else if (ai_GfxFloorLod == 2) {
+    } else if (set == 2) {
       lvl = 1;
       a = 0x40;
       s->lod = 1;

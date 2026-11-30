@@ -1308,20 +1308,8 @@ int ai_CommandKillPlayer(G12ROW *row, int k, char *fmt) {
    The record is cm's G28REC (0x114 bytes): kind 5 / thing -1 / host / flags 0 then 0x22 before gm_AddTime /
    variant / quiet (quiet: cm_ExecutionAftermath skips its notes when set); the name table in the original's
    slot order (name[0] = SHAUFEN .. name[3] = KANONE; kinds 3, 0, 2, 4 go with that order); the -1 fill as the
-   loop VC6 turns into 'mov ecx,0x10 / sub ecx,edx / rep stosd' (memset gave the shl/shr/and-3 tail).
-   @deep s25: the original's setup block: xor eax,eax; mov dl,kinds[i] (first, before the ai_PlayerId
-   load); party stores thing, list[1], kind, flags, variant (dl), quiet, host last. Every text with the
-   variant store after flags (the original's store order) also moves the kinds[i] load behind the
-   ai_PlayerId load into cl (draft 18, then the judges' registers rotate): the load's priority falls with
-   its store's list position. A variant temp (int / unsigned char / char, assigned at 3 places or as the
-   initializer) is substituted: = the variant-after-flags code. Host at each of 10 positions with the
-   original's store order: 18 .. 99. climb.py 2 rounds (754 mutants): nothing. Left: order 14 (the variant
-   store's place against its load's). prior: shape, 6 ins / 28 bytes, order 14 only (from draft 59 ins).
-   Moved code: the netId read at each of its three uses (loop base to netId, the original's
-   ai_CharInts/0x7d5f84 refs: 59 -> 54); memcmp(fmt + 1, ..) instead of fmt++ (the original's lea
-ebx,[eax+1]: 26 -> 8); flags = 0x22 before the time copy (8 -> 6); party.variant = kinds[i] directly, no variant local (the name-table M9 crossing went: draft -> shape); the setup stores' order by tryclimb. Left: the setup block's scheduling, '- mov byte ptr [esp+0xe4],dl' right after the -1 store where the original stores list[1]=-1, loads ai_JudgeCatholic, stores kind/flags and only then the variant (dl). No lever: 1500 random orders and all 2602 two-line moves of the 10 setup stores (none below 6 ins); the variant store after flags gives the original's store order but loads kinds[i] late into cl and c early (draft 18 ins); a variant local before or inside the block (draft 18-34); thing = list[1] = -1 chains (draft 34-36). Declaration set insensitive. (tiebreak: insensitive) */
+   loop VC6 turns into 'mov ecx,0x10 / sub ecx,edx / rep stosd' (memset gave the shl/shr/and-3 tail). */
 int ai_CommandExecution(G12ROW *row, int k, char *fmt) {
-  G28REC party;
   AICHAR *c;
   int kinds[4];
   int i, n;
@@ -1347,16 +1335,17 @@ int ai_CommandExecution(G12ROW *row, int k, char *fmt) {
       return 0;
   }
   {
+    G28REC party;
     int list[16];
 
+    party.kind = 5;
     party.thing = -1;
     party.host = ai_Chars[ai_PlayerId].netId;
-    party.variant = (unsigned char)kinds[i];
-    list[1] = -1;
-    party.kind = 5;
     party.flags = 0;
+    party.variant = (unsigned char)kinds[i];
     party.quiet = 1;
     list[0] = c->netId;
+    list[1] = -1;
     list[2] = ai_JudgeCatholic->netId;
     list[3] = ai_JudgeProtestant->netId;
     for (i = 0; i < 0x300; i++) {
@@ -1372,16 +1361,16 @@ int ai_CommandExecution(G12ROW *row, int k, char *fmt) {
       list[1] = list[n-- - 1];
     if (n > 0)
       memcpy(party.members, list, n * 4);
+    for (i = n; i < 16; i++)
+      party.members[i] = -1;
+    party.used = (unsigned char)n;
+    party.flags = 0x22;
+    party.time = ai_Time;
+    gm_AddTime(&party.time, 0x18, 0, 0);
+    party.time.hour = 10;
+    cm_SendNewParty(&party);
+    return 1;
   }
-  for (i = n; i < 16; i++)
-    party.members[i] = -1;
-  party.used = (unsigned char)n;
-  party.flags = 0x22;
-  party.time = ai_Time;
-  gm_AddTime(&party.time, 0x18, 0, 0);
-  party.time.hour = 10;
-  cm_SendNewParty(&party);
-  return 1;
 }
 /* 0x4b08e0, the STRAFE_KERKER text command (callback 0x601b50[11], name 0x601070[11]) "-n": sets the byte field
    0x1b1 of the character row->e[k] to n (message 0x4c3ba0) */

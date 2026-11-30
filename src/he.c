@@ -782,27 +782,7 @@ void he_FreeEvent(AIJOB *ev) {
 
 /* 0x53e300, the next event record after he_Cursor that passes he_FindEvent's filter (he_FindKind, he_FindId, he_FindChr,
    he_FindFrom; a record whose first filters matched stays matched through the free records after it), up to the last
-   used record he_EventTop (an error when that is out of range); 0 at the end
-   @deep s52: the mechanism, by probe: the cursor must be restricted to callee-saved registers while ranked
-   below temp#aa (28): only a range across a call does that (k#24 prefers eax from the return copy; with
-   the pref gone, ret local, it takes ecx, so VC6 takes scratch first). Probe P (p = he_Cursor before the
-   he_EventTop check, so p spans err_Message) matches everything but the load's place and temp#aa /
-   he_FindKind (al / cl swapped, because p, prio 42, is served before temp#aa): 12 ins. = control or worse:
-   a cursor local p (folds; 128 p / he_Cursor read mixes, best 37), p = 0 initialised / returned on the
-   guard path, volatile stores, an extern / block-static / file-static global instead of the he_QuickList
-   view, the filters (or he_FindKind) as locals, the error test spellings (>= 0 && <, nested, he_Events +
-   top), guard splits, he_FindFirst spellings, returns in the loop, a ret local, a goto loop; flip --want
-   on mov eax,esi / mov esi,[he_Cursor] after the call: no mutant. climb 3 rounds (tree and from P):
-   nothing. Next: what else puts a call into the cursor's range (a decided test with a call, a macro around
-   err_Message), or a candidate between 28 and 23 holding eax over the cursor's range. prior: s45: the
-   three gotos replaced by a match flag (match = 1; each filter sets ok or clears match; if (!match) ok =
-   0;): the same code (VC6 decides the flag per path). c2trace: the cursor is the global candidate
-   he_Cursor (k#24, prio 23, 14 refs), served before the hoisted filters (prio -42 each) and takes eax; the
-   original has the cursor in esi and he_FindKind in al (mov al,[he_FindFirst] also in eax), so in the
-   original the cursor is not served first or eax is closed to it. No change: the cursor as a local p
-   (he_Cursor = ++p), the filters copied into locals before the loop (182 bytes), both. Next: what makes
-   the cursor rank below the filters or keeps eax from it (a call / return use in its range? the
-   err_Message branch?). */
+   used record he_EventTop (an error when that is out of range); 0 at the end */
 AIJOB *he_NextEvent(void) {
   char ok = 0;
   AIJOB *last = 0;
@@ -824,28 +804,35 @@ AIJOB *he_NextEvent(void) {
       if (he_FindKind != 0xff) {
         if ((unsigned char)he_Cursor->kind == he_FindKind)
           ok = 1;
-        else
+        else {
+          ok = 0;
           match = 0;
+        }
       }
       if (match && he_FindId != -1) {
         if (he_Cursor->id == he_FindId)
           ok = 1;
-        else
+        else {
+          ok = 0;
           match = 0;
+        }
       }
       if (match && he_FindChr != 0xffff) {
         if (he_Cursor->chr == he_FindChr)
           ok = 1;
-        else
+        else {
+          ok = 0;
           match = 0;
+        }
       }
       if (match && he_FindFrom != -1) {
         if (he_Cursor->from == he_FindFrom)
-          break;
-        match = 0;
+          ok = 1;
+        else {
+          ok = 0;
+          match = 0;
+        }
       }
-      if (!match)
-        ok = 0;
     }
     if (ok)
       break;
@@ -15095,33 +15082,7 @@ void he_AllocMarket(AIJOB *ev) {
    with the game flag 0x80) or buy 1 .. 3 a quarter of the time; the other players' buildings (1 .. 3, up to the first empty slot) sell from
    their object 0x1db and buy into 0x1dc. Each mean is kept between a quarter (at least 1) and three times the
    demand and reset by a random roll when it strays beyond 1.5 / 2.5 times or below 0.4 / 0.8 times of it; the
-   price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed, else it is due in an hour
-   @deep s50: 122 -> 2 ins (shape, size equal). Levers that moved it: amount = min(k, n) for pass 2's sold
-   amount (amount = n after if (k < n) n = k was copy-propagated into n: the original keeps amount's own
-   home); the hourly share in pass 1's form at all sites; one g for the passes; f one local for pass 1 and
-   pass 4 with the free capacity read back into it (f memory-live in pass 4 conflicts with g, so the packer
-   puts f with amount and pass 3's have, g alone: the original's frame); have per pass (block locals), n
-   one local; pass 3's mean as mean + (g - have) * 0.4. Left (order 4): pass 4's s2.mean = (float)(g * 0.5
-   + s2.mean) right after cm_SendExSellObject: the original has call; fld g; fmul 0.5; fadd [s2.mean]; add
-   esp,0x18; fstp, ours call; fld g; fmul; add esp,0x18; fadd; fstp. c2dag's graph of ours: add esp prio
-   32768 (h=4), fadd 229376 after fmul with latency 3 (17/3:7): with latencies the add fills the stall, so
-   the original's add must be ready later or its fadd not wait. No lever (= control): every spelling of the
-   sum (operand order, (float) placement, 0.5 / .5 / 2.0 / (double), += forms, min(), the clamp after it as
-   min / if), (int)f through k first, s2 as pl-block / initialised local, a label before the call or the
-   statement (no region effect); 0.5f or g / 2 give fmul dword (fpu 6); the statement before the call: M10.
-   c2pass: no tail / adjust pass moves it (the scheduler or the x87 stackifier). flip --want on the three
-   lines: no single mutation. climb: 3 rounds, beam 8 (1700 mutants): nothing below 2. prior: s49: 156 -> 122 ins, 964 = 964 instructions,
-   size 3479 -> 3463 (the original 3459, padded equal). Levers: the end as if (ai_Time.hour < 22) { next
-   run } else he_FreeEvent(ev) (VC6 then cross-jumps the free into the first guard's block as the original:
-   the tail hunk and one he_FreeEvent copy gone, 156 -> 137); the rolls' bound as (s.demand * 1.5f) /
-   s.mean (without the parentheses VC6 reassociates it into 1.5f / mean * demand: 137 -> 125); the hourly
-   share as (minutes * (1.0 / 60)) * (demand * (1.0f / 14)) at the three sites (the fild / fmul 1/60 / fld
-   / fmul / fmulp order: 125 -> 122, but the slot hunks grow 106 -> 160). No lever: if / else at the first
-   guard, minutes / 60.0, no (float) cast, the bound as < from the other side (167). Left: the frame
-   packing only (dcp frame: the original's [esp+0xc] is shared by five of our slots, its [esp+0x20] by two;
-   ours minutes at [esp+0x30], the original [esp+0x28]; pass 2's n has a stack home written at each
-   definition in ours, the original keeps it in edi and stores only amount = n into [esp+0x10]). Next:
-   c2frame --names on the variable sets of the passes (one s / n / k per pass?). */
+   price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed, else it is due in an hour */
 void he_RunMarketSupervisor(AIJOB *ev) {
   GMSTOCK *rec;
   GMSTOCK s;
@@ -15349,7 +15310,7 @@ void he_RunMarketSupervisor(AIJOB *ev) {
       have = gm_ListAmount(st, q);
       if (have < s2.demand * 0.5) {
         cm_SendExSellObject(st->objId, -1, s2.item, (int)f, ai_OwnPlayer, 0);
-        s2.mean = (float)(g * 0.5 + s2.mean);
+        s2.mean += (g * 0.5);
         s2.mean =
             (float)(s2.mean < s2.demand * 3.0 ? s2.mean : s2.demand * 3.0);
       } else {
@@ -18306,39 +18267,7 @@ void he_AllocPatrolEvent(AIJOB *ev) {
    else at the building of its route's current point: at the route's start it first waits the steps its level allows
    (12, 8, 4, 2, 0); once at that building's door (and the building is no town market, or the cart belongs to the
    patrol building) it moves on to the next point of the route (wrapping to 0; the field send's cm slot goes to
-   ev->exSlot), else, in a building, it sends the message 0xf (the cart, the building it is in, the point's building)
-   @deep deep s50 (the message 0xf fill, the last block). Mechanism (c2dag): a store to an escaped local
-   gets an edge (0x20) to every later load through a non-parameter pointer (owner / bld / at are k6 .80;
-   c->objId, a parameter, is .0 and free; a pointer read from a global is .80 too). Escape: a
-   function-scope m is escaped everywhere (even with the first branch's sends deleted); a block local is
-   fresh until its own call (a block-local m in the last block has no 0x20 edges at all, and bld->id then
-   fills the lea edi -> rep stosd latency slot). A store with no outgoing edge (h4) is scheduled after the
-   push (h5); that is why flag9e always follows the push. The original: nothing between lea edi and rep
-   stosd (bld->id is ordered after the memset: an edge), type / fromId / flags after the time / to / car
-   loads and before bld->id, then bld->id, at->id, lea, push, and BOTH n and ch stores after the push
-   (neither has an edge to the other's load). With two plain statements m.n = bld->id; m.ch = at->id;
-   (either order) one store always precedes the other load, so the original's text there is something else.
-   Rounds, best rows: block-local m in each branch x 720 orders of the first six fills: 8 ins draft
-   (bld->id above rep stosd, the constants after the push); 4000 sampled 9-statement orders block-local:
-   10; zero-initialised block-local AIMSG m = {0} x 720: 13; n / ch as arg[1] / arg[2]: = the named fields;
-   decided if (bld != 0) / ternary / nested fill: = block-local code (decided tests vanish before
-   scheduling); function-scope x 216 grouped orders: 14 (OMCTFLNHE); int locals from = bld->id, to = at->id
-   read before the two stores (4 tail forms x 720, function scope): 14, their tail is the original's shape
-   but the lea takes eax; climb 4 rounds from the tree: 8 ins draft (fromId, to, time, car, n, flags, ch,
-   flag9e, type: ch then has no edge and follows the push, n still before it); climb 3 rounds from the
-   block-local best: nothing; flip.py on the tree / OMCTFLNHE for the original tail: no single mutation.
-   Not kept (every 8-ins row grades draft). prior: deep s32: the hunk is the order of the message 0xf fill
-   (the last block): the original stores the ai_Time words, to and car first, then type / fromId / flags
-   just before the time's last word, loads bld->id and at->id after those (m has escaped through the first
-   branch's cm_SendLongMessage: pointer loads wait for the stores), pushes &m, and only then stores n and
-   ch (and flag9e). Ours stores n / ch before the push in every order: 720 orders of
-   type/fromId/to/flags/time/car (best p160 = fromId, to, time, car, type, flags: 8 ins but draft, code
-   20), x the 6 orders of n/ch/flag9e on the six best (no gain), 4000 sampled orders of all nine (10 ins at
-   best), climb --ops move,swap 4 rounds from the tree and from p160 (8). A fresh block-local m in each
-   branch puts the n / ch stores after the push as the original but also the type / fromId / flags stores,
-   and hoists bld->id above the memset (8 ins / 71 bytes, draft): the escape is right, the store/push order
-   is not. Not kept (every 8-ins row grades draft). (declaration set: not byte under the declaration sets
-   tried (best shape)) */
+   ev->exSlot), else, in a building, it sends the message 0xf (the cart, the building it is in, the point's building) */
 void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   AICHAR *owner;
   RTPOINT *p;

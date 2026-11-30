@@ -53,36 +53,19 @@ int d3sm_GetGround(unsigned int x, unsigned int z, D3FLMAP *t) {
   }
   return d3sm_Ground[t->types[idx]];
 }
-/* 0x45dc00, samples the heights and ground types of the terrain into the map
-   @deep draft 340 ins -> 160 this session. Read against the original: the midpoint fill re-reads h->data
-   for the second average after the first store (the source had no a/b/c/d locals: the four corner bytes
-   are read in place, VC6 CSEs them into the sum and the first average and reloads data[A] / data[C] for
-   the second), the average is int (cdq/sar) and the /5 unsigned (mul 0xcccccccd): kept in the unsigned
-   sum; the halving loop is for (; step > 1; step >>= 1) (step = half was 34 ins worse). The step == 0
-   branch now matches. Left: the init loop's heights / data address order (order 6 + regs 18 at 0x45de8a:
-   ours loads t->height before the index, the original after) and the midpoint loop's strength-reduction
-   temps (slots and the IV update order at its end, code 61 at 0x45df90, 54 at 0x45e10d). Tried: 19
-   spellings of the init loop's heights / data index (t->height[x + z * ts], pointer forms, step * (..)):
-   all = control; half = step / 2, while forms (= control or = the for form), (x + 1) * step instead of x *
-   step + step (= control), all 720 orders of the three data stores and three type copies (the current
-   order is best; p012354 166 ins) (tiebreak: insensitive, 32 samples) prior (its "allocation only" was wrong for the a/b/c/d locals):
-   behaviour: 544 code hunks, but all of them are the same operations with other register / stack-slot
-   names or in another order (a full read of the asmdiff: 170 ours vs 181 original instructions, no
-   statement missing); the instruction multiset differs only by 2 add / 2 xor / 4 mov / 2 lea, the same
-   x*step+step masks and xor-zeroing strength-reduced differently, plus 5 fill nops; the C's loops (heights
-   by __ftol, count[15] ground-type vote, step-halving midpoint fill) are the same as the Ghidra
-   pseudocode, readability already readable; restoring the original's allocation is byte work */
+/* 0x45dc00, samples the heights and ground types of the terrain into the map */
 
 void d3sm_Sample(D3FLMAP *t, D3SM *h) {
   unsigned int count[15];
   unsigned int n, ts, step, half, f, x, z, xx, zz, k, best, max, sum;
 
   float inv;
+  unsigned int mask, cells;
 
   n = h->size;
   ts = t->size;
   step = n / ts;
-  inv = 1.0f / h->cell.y;
+  inv = (1.0f / h->cell.y);
   if (step == 0) {
     f = ts / n;
     for (z = 0; z < n; z++) {
@@ -90,7 +73,7 @@ void d3sm_Sample(D3FLMAP *t, D3SM *h) {
         sum = 0;
         for (zz = z * f; zz < z * f + f; zz++) {
           for (xx = x * f; xx < x * f + f; xx++)
-            sum += (int)((t->height[zz * ts + xx] * t->hscale + t->orgy -
+            sum += (int)(((t->height[zz * ts + xx] * t->hscale + t->orgy) -
                           h->origin.y) *
                          inv);
         }
@@ -119,29 +102,30 @@ void d3sm_Sample(D3FLMAP *t, D3SM *h) {
   for (z = 0; z < ts; z++) {
     for (x = 0; x < ts; x++) {
       h->data[(z * n + x) * step] =
-          (int)((t->height[z * ts + x] * t->hscale + t->orgy - h->origin.y) *
+          (int)(((t->height[z * ts + x] * t->hscale + t->orgy) - h->origin.y) *
                 inv);
       h->entries[(z * n + x) * step].type = d3sm_GetGround(x, z, t);
     }
   }
+  mask = n - 1;
   for (; step > 1; step >>= 1) {
     half = step >> 1;
-    for (z = 0; z < n / step; z++) {
-      for (x = 0; x < n / step; x++) {
+    cells = n / step;
+    for (z = 0; z < cells; z++) {
+      for (x = 0; x < cells; x++) {
         sum = (h->data[z * step * n + x * step] +
-               h->data[z * step * n + (x * step + step & n - 1)] +
-               h->data[(z * step + step & n - 1) * n + x * step] +
-               h->data[(z * step + step & n - 1) * n +
-                       (x * step + step & n - 1)]) /
+               h->data[z * step * n + (x * step + step & mask)] +
+               h->data[(z * step + step & mask) * n + x * step] +
+               h->data[(z * step + step & mask) * n + (x * step + step & mask)]) /
               4;
         h->data[z * step * n + x * step + half] =
             (sum + (h->data[z * step * n + x * step] +
-                    h->data[z * step * n + (x * step + step & n - 1)]) *
+                    h->data[z * step * n + (x * step + step & mask)]) *
                        2) /
             5;
         h->data[(z * step + half) * n + x * step] =
             (sum + (h->data[z * step * n + x * step] +
-                    h->data[(z * step + step & n - 1) * n + x * step]) *
+                    h->data[(z * step + step & mask) * n + x * step]) *
                        2) /
             5;
         h->data[(z * step + half) * n + x * step + half] = sum;
@@ -255,35 +239,18 @@ void d3sm_Replace(D3SM *h, int from, int to) {
     }
   }
 }
-/* 0x45e620, (re)builds the map from the terrain and the objects of the default scene
-   @deep frame sweep s21: ours 0xf8 vs the original's 0x108 (16 bytes short). D3VECTOR4 subsets of pos /
-   rot / mn / mx (15 variants): code and fpu hunks unchanged or worse, only the slot table moves (pos+mn:
-   124 ins, frame 0xfc; all four: 284, 0x100), none reaches the frame: the missing 16 bytes are not (only)
-   padded vectors. Not kept. Lead: which locals the original keeps in memory that ours keeps in registers
-   (the shared ebp slots in dcp frame). prior: re-read the frame with dcp frame / framemap: the code
-   matches apart from slots (both keep mx.z on the FPU and store only mx.x/y, both pack bot or the outer
-   block counter into t's dead slot [ebp+0xc] but swapped: the original bot, ours the counter i; the
-   original packs i with ax at [ebp-4], ours gives ax its own slot at -0x60). Array order from ebp, the
-   original: mx/nrm -0x20 (shared), uv -0x38, j -0x3c, box -0x5c, mn -0x6c, rot -0x78, pos -0x88, corner
-   -0x108; ours: uv -0x30, mn -0x3c, box -0x5c, ax -0x60, nrm/mx -0x70, pos -0x7c, rot -0x88, corner.
-   Tried: top -= bot right after the block loop (= control: the early sub is not a source lever), D3VECTOR
-   rot, pos order (= control), every subset of hoisting the t-block locals (corner, mn/mx, ax..z0) and the
-   sort-loop locals (nrm, dx/dz/lim) to function scope (31 variants: all = control except nrm hoisted:
-   frame 0x114, worse). Next: the mn/mx reference counts (the original packs mx with nrm densest, mn below
-   box: something references mx more or mn less than our min/max macros do) (tiebreak: insensitive) */
+/* 0x45e620, (re)builds the map from the terrain and the objects of the default scene */
 
 void d3sm_Build(D3SM *h, D3FLMAP *t) {
-  D3VECTOR pos, rot;
+  D3VECTOR4 pos;
+  D3VECTOR rot;
+  float uv[3][2];
+  unsigned char hs[3];
   D3VECTOR4 box[2];
   float f, lo, hi;
   int top, bot;
   int i, j, k, radius, last;
   D3TRI *tri;
-  /* clang-format off */
-  unsigned char *hm;              /* @original: the walk is based at the tiles' height range (lea [t+0x13c], the
-                                     hmin of tiles[0][0], hmax at [+1], += 0x64); a D3FLTILE * walk bases at
-                                     the tile and reads [+0x5c] / [+0x5d] (4 ins more) */
-  /* clang-format on */
   D3SMENTRY *e;
 
   if (!h || h->size <= 0 || !h->data || !d3_Camera)
@@ -312,39 +279,44 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
   }
   if (t) {
     D3VECTOR4 corner[8];
-    D3VECTOR mn, mx;
-    float ax, ay, az, x0, y0, z0;
+    D3VECTOR4 mn;
+    D3VECTOR4 mx;
+    D3VECTOR4 o;
+    D3VECTOR4 d;
+    float ax, ay, az;
 
     top = 0;
     bot = 0xff;
-    hm = &t->tiles[0][0].hmin;
-    for (i = 8; i; i--) {
-      for (j = 8; j; j--, hm += sizeof(D3FLTILE)) {
-        top = max(top, hm[1]);
-        bot = min(bot, hm[0]);
+    for (i = 0; i < 8; i++) {
+      for (k = 0; k < 8; k++) {
+        top = max(top, t->tiles[i][k].hmax);
+        bot = min(bot, t->tiles[i][k].hmin);
       }
     }
-    x0 = bot * t->yAxisX + t->orgx;
-    y0 = bot * t->hscale + t->orgy;
-    z0 = bot * t->yAxisZ + t->orgz;
-    corner[0].x = x0;
-    corner[0].y = y0;
-    corner[0].z = z0;
+    top -= bot;
+    o.x = bot * t->yAxisX + t->orgx;
+    o.y = bot * t->hscale + t->orgy;
+    o.z = bot * t->yAxisZ + t->orgz;
+    corner[0].x = o.x;
+    corner[0].y = o.y;
+    corner[0].z = o.z;
     f = (float)t->size;
-    corner[1].x = (ax = f * t->scale) + x0;
-    corner[1].y = (ay = f * t->xAxisY) + y0;
-    corner[1].z = (az = f * t->xAxisZ) + z0;
-    corner[2].x = f * t->zAxisX + x0;
-    corner[2].y = f * t->zAxisY + y0;
-    corner[2].z = f * t->negScale + z0;
+    corner[1].x = (ax = f * t->scale) + o.x;
+    corner[1].y = (ay = f * t->xAxisY) + o.y;
+    corner[1].z = (az = f * t->xAxisZ) + o.z;
+    corner[2].x = f * t->zAxisX + o.x;
+    corner[2].y = f * t->zAxisY + o.y;
+    corner[2].z = f * t->negScale + o.z;
     corner[3].x = corner[2].x + ax;
     corner[3].y = corner[2].y + ay;
     corner[3].z = corner[2].z + az;
-    f = (float)(top - bot);
+    d.x = top * t->yAxisX;
+    d.y = top * t->hscale;
+    d.z = top * t->yAxisZ;
     for (i = 0; i < 4; i++) {
-      corner[i + 4].x = f * t->yAxisX + corner[i].x;
-      corner[i + 4].y = f * t->hscale + corner[i].y;
-      corner[i + 4].z = f * t->yAxisZ + corner[i].z;
+      corner[i + 4].x = d.x + corner[i].x;
+      corner[i + 4].y = d.y + corner[i].y;
+      corner[i + 4].z = d.z + corner[i].z;
     }
     mn.x = 1e10f;
     mn.y = 1e10f;
@@ -367,7 +339,7 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
     box[0].z = mn.z;
     box[1].z = mx.z;
   }
-  h->origin.y = box[0].y + 1.0f;
+  h->origin.y = (box[0].y + 1.0f);
   h->origin.x = box[0].x;
   h->origin.z =
       box[1]
@@ -389,8 +361,7 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
   d3_ForEachObject(d3_DefaultScene, 0, 0x40, (D3OBJECTCB)d3sm_ShadowCB, h);
   d3_RadixSort(d3_SortCount, 0);
   for (k = 0; k < (int)d3_SortCount; k++) {
-    float uv[3][2];
-    unsigned char hs[3];
+    /* */
     D3VECTOR4 nrm;
     float dx, dz, lim;
 
@@ -453,7 +424,7 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
       h->entries[h->size * (i + 1) - 1].type = 0xd;
     }
   }
-  d3_SetObjectPos(d3_Camera, &pos);
+  d3_SetObjectPos(d3_Camera, &pos.v);
   d3_SetObjectRot(d3_Camera, &rot);
   d3_Busy--;
 }

@@ -42,25 +42,10 @@ D2COLKEY d2_TransparentColour = {
 int d2_ClipLeft = 0; /* 0x6f0458, clip left */
 int d2_ClipTop = 0;  /* 0x6f045c, clip top */
 
-/* 0x479d00, makes the light table: every 16 bit colour brightened by add
-   @deep deep s34: c2trace --prio: temp#a3 (0xff - add) 25 = +20 in the loop-init block (P 5) + 3 compares
-   (+12 / +8 / +8) - the arm blocks; i 19 = +10 init, +12 the dd_SplitRGB block (P 3), +24 the store /
-   increment block (P 2), -1/-2/-4 through the eight arm blocks. i needs +7 (or the temp -7): one more
-   value in the store block (P 2 -> 3 gives i +12) would do it; the table load is not a candidate (one use
-   per iteration). No variant this session beyond reading the terms (the 216-variant compare round and the
-   loop forms of the earlier note stand). prior: match-deep 2026-11-14: draft 34 -> shape 20 by two levers:
-   unsigned char r = 0, g = 0, b = 0 at the declaration (gives the original's store order) and no lim
-   local, 0xff - add written at each of the three compares (lim's priority 35 had pushed the zero constant
-   (prio 6, byte-flagged, ebx only) out of ebx; with the CSE temp at 25 the zero gets ebx: xor ebx,ebx at
-   entry, cmp eax,ebx, the bl stores). Left: only i / the 0xff - add temp swapped (ours temp esi, i edi;
-   c2trace: temp#a3 prio 25 vs i 19, the first popped gets esi). Tried with no gain: any mix of lim local /
-   spellings of 0xff - add per compare (216 variants, 2 codegens), all 125 per-channel compare directions
-   (<, >=, >, <=, !<), ternaries, while / do / post-increment loops, i initialised early, unsigned i, <=
-   0xffff, pointer temp for the alloc, early return 0, return-flag. flip.py (want inc esi): deleting the r
-   compare gives the right registers (2 ins), i.e. the temp has one block reference too many or i one too
-   few; no meaning-keeping spelling found (tiebreak: not measured (dcp headers sample d2_MakeLightTable)) */
+/* 0x479d00, makes the light table: every 16 bit colour brightened by add */
 int d2_MakeLightTable(signed char add) {
   int i;
+  unsigned short c;
   unsigned char r = 0, g = 0, b = 0;
 
   d2_ShpLightTable = mem_Alloc(0x20000, "d2:shp:shp_LightTable");
@@ -79,7 +64,8 @@ int d2_MakeLightTable(signed char add) {
         r += add;
       else
         r = 0xff;
-      d2_ShpLightTable[i] = (unsigned short)dd_RGB(r, g, b);
+      c = (unsigned short)dd_RGB(r, g, b);
+      d2_ShpLightTable[i] = c;
     }
     return 1;
   }
@@ -125,20 +111,7 @@ void d2_SetLineTable(int *rows, D2SHP *shp) {
    transparent colour, then (when the end marker colour is set) replaces the start / end marker pixels with the
    transparent colour and takes the box from those, stores every row as skip runs of the transparent colour
    alternating with literal runs, builds the table of row offsets, and returns an exactly sized copy of the
-   shape (allocated with mem_Alloc; the scratch shape is freed).
-   @deep 488 -> 307 ins (draft): rewritten in the siblings'
-   form - d2_GrabShape24NoRuns' scans (p = pix + ((i + y) * (pitch & 0xffff) + x + j) * 3 inside the inner
-   loop) and d2_GrabShape16Runs' run loop (lines[] / line / run / col / t, the skip loop as while (col <
-   s->w && d2_CompareColour(pix + (col + t + x) * 3, ..) == 0), the literal loop with the unsigned entry
-   test, col += run[1] - 1 unconditional as the original's lea eax,[eax+ecx-1]). Now the code shape is the
-   original's; left is a whole-function register permutation: run (prio 1086, c2trace) is popped before s
-   (1081) and takes ebp, s gets ebx (the original: s ebp, run ebx, h ebx at entry), and every slot /
-   scratch register behind it. Tried: the skip loop with a p pointer (+15), for / while / if-break forms of
-   both loops (= or worse), the zero stores of run[0] / run[1] (chained, swapped, memset), 450 orders /
-   spellings of the row-start block (run = line + 1 ..): none moves s above run. run computed inside the w
-   guard gives s ebp (216 ins) but VC6 then folds run into [eax+ebp] addressing - not the original's
-   pointer. flip.py (want s in ebp): only meaning-changing hits (an extra s reference in the inner loop:
-   dup of s->npix += / s->size +=; one run reference fewer: run[2] = 0). (tiebreak: not measured (dcp headers sample d2_GrabShape24Runs)) */
+   shape (allocated with mem_Alloc; the scratch shape is freed). */
 
 D2SHP *d2_GrabShape24Runs(int x, int y, int w, int h, unsigned char *pix,
                           unsigned char flag, unsigned short pitch) {
@@ -146,7 +119,7 @@ D2SHP *d2_GrabShape24Runs(int x, int y, int w, int h, unsigned char *pix,
   unsigned int minx, maxx, miny, maxy;
   unsigned char key[3];
   int lines[864];
-  int i, j, cnt, runs, col, t;
+  int i, j, row, cnt, runs, col, t;
   unsigned char *p;
   int *line;
   unsigned int *run;
@@ -185,10 +158,10 @@ D2SHP *d2_GrabShape24Runs(int x, int y, int w, int h, unsigned char *pix,
     miny = 0;
   }
   s->x0 = (unsigned short)minx;
-  s->ax0 = (unsigned short)minx;
   s->w = (unsigned short)maxx + 1;
   s->y0 = (unsigned short)miny;
   s->h = (unsigned short)maxy + 1;
+  s->ax0 = (unsigned short)minx;
   s->ay0 = (unsigned short)miny;
   s->ax1 = (unsigned short)maxx + 1;
   s->ay1 = (unsigned short)maxy + 1;
@@ -215,22 +188,22 @@ D2SHP *d2_GrabShape24Runs(int x, int y, int w, int h, unsigned char *pix,
       }
     }
   }
-  s->by0 = (unsigned short)miny;
   s->bx0 = (unsigned short)minx;
+  s->by0 = (unsigned short)miny;
   s->bx1 = (unsigned short)maxx;
   s->by1 = (unsigned short)maxy;
   s->size = 0x32;
-  i = 0;
+  row = 0;
   if (s->h > 0) {
     do {
       runs = 0;
       line = (int *)((char *)s + s->size);
       s->size += 4;
       run = (unsigned int *)((char *)s + s->size);
-      lines[i] = (char *)line - (char *)s;
+      lines[row] = (char *)line - (char *)s;
       col = 0;
       if (s->w > 0) {
-        t = (i + y) * (pitch & 0xffff);
+        t = (row + y) * (pitch & 0xffff);
         do {
           run[0] = 0;
           run[1] = 0;
@@ -247,8 +220,8 @@ D2SHP *d2_GrabShape24Runs(int x, int y, int w, int h, unsigned char *pix,
                                   (unsigned char *)&d2_TransparentColour) != 0)
             run[1]++;
           memcpy(run + 2, pix + (x + t + col) * 3, run[1] * 3);
-          s->npix += run[1];
           col += run[1] - 1;
+          s->npix += run[1];
           s->size += run[1] * 3 + 8;
           run = (unsigned int *)((char *)s + s->size);
           cnt++;
@@ -257,8 +230,8 @@ D2SHP *d2_GrabShape24Runs(int x, int y, int w, int h, unsigned char *pix,
         } while (col < s->w);
       }
       *line = runs;
-      i++;
-    } while (i < s->h);
+      row++;
+    } while (row < s->h);
   }
   s->lineoff = s->size;
   s->size += s->h * 4;
@@ -552,40 +525,21 @@ D2SHP *d2_GrabShape16NoRuns(int x, int y, int w, int h, unsigned short *src,
    palette pixels of the transparent colour and of the start / end marker colours (the markers move the box),
    then stores every row as skip runs of zero pixels alternating with literal runs, builds the table of row
    offsets, and returns an exactly sized copy of the shape (allocated with mem_Alloc; the scratch shape is
-   freed).
-   @deep 203 -> 199 ins: the box bounds as unsigned int with (int)(x & 0xffff) compares and (unsigned
-   short) casts at the stores (the original's dword stores / masked loads, as d2_GrabShape16NoRuns), init
-   order minx = w; maxy = 0; maxx = 0; cnt = 0; miny = h. The colour-key compares (gb as one word) match
-   since the keys are 3-byte D2COLKEYs. Left, in order of size: (1) the palette index register of the
-   marker tests (ours edi, the original ecx); (2) c in the marker loop is memory-homed in the original (mov byte [slot], dl; mov ecx, dword
-   [slot]; and ecx, 0xff), ours keeps it in edx; (3) the skip-run row: the original keeps pitch & 0xffff in
-   its own slot and recomputes j * pitch + x + src per skip run, ours reuses t (row = src + pitch * j + x,
-   (j * pitch + x), x + j * pitch and (i + y) * pitch are all = control: VC6 equates them). Frame 0xd9c vs
-   0xda0 is that pitch slot. (tiebreak: not measured (dcp headers sample d2_GrabShape8Runs)) prior:
-   match-base 2026-10-31: read against the original (346 vs 353 instructions, was 336; differing 177, was
-   333). The bounding-box scan re-reads src[(y + i) * pitch + x + j] != 0 in each of the four tests (the
-   original re-tests dl after every store; a char local let VC6 thread them away); the marker scan reads
-   the pixel into c (unsigned char) and stores minx / miny (maxx / maxy) before clearing p[j]; the run loop
-   counts rows with i (int, lines[i] unmasked) and the row coordinate j = y + i, keeps run as unsigned int
-   * computed after every size change, the literal run tests src[run[1] + t + col + x] directly, adds
-   run[1] in both arms of if (run[1] > 0) (the - 1 in one), and the tests are s->h > 0 / s->w > 0 (jbe).
-   Left: w / h in edi / esi swapped against ours and the box variables in other slots (frame 0xda0 vs
-   0xd9c: the original keeps the masked pitch in a stack temp [esp+0x2c] and recomputes... */
+   freed). */
 
 D2SHP *d2_GrabShape8Runs(int x, int y, int w, int h, unsigned char *src,
                          unsigned char mode, unsigned short pitch) {
   int i, j, cnt, runs, col, t;
   unsigned int minx, miny, maxx, maxy;
   int lines[864];
-  unsigned char *p, *row;
   unsigned char c;
   D2SHP *s, *r;
   int *line;
   unsigned int *run;
 
   minx = w;
-  maxy = 0;
   maxx = 0;
+  maxy = 0;
   cnt = 0;
   miny = h;
   s = mem_Alloc((w * 8 + 4) * h + 0x32, "d2:shp:_GrabBit8:ShapeHeader");
@@ -627,34 +581,31 @@ D2SHP *d2_GrabShape8Runs(int x, int y, int w, int h, unsigned char *src,
   }
   for (i = 0; i < h; i++) {
     for (j = 0; j < w; j++) {
-      p = src + (i + y) * pitch + x;
-      c = p[j];
-      t = c * 4;
-      if (d2_Palette[0][t] == d2_StartMarkerColour.r &&
-          d2_Palette[0][t + 1] == (unsigned char)d2_StartMarkerColour.gb &&
-          d2_Palette[0][t + 2] ==
+      c = src[(i + y) * pitch + x + j];
+      if (d2_Palette[c][0] == d2_StartMarkerColour.r &&
+          d2_Palette[c][1] == (unsigned char)d2_StartMarkerColour.gb &&
+          d2_Palette[c][2] ==
               (unsigned char)(d2_StartMarkerColour.gb >> 8)) {
         minx = j;
         miny = i;
-        p[j] = 0;
+        src[(i + y) * pitch + x + j] = 0;
       }
-      if (d2_Palette[0][t] == d2_EndMarkerColour.r &&
-          d2_Palette[0][t + 1] == (unsigned char)d2_EndMarkerColour.gb &&
-          d2_Palette[0][t + 2] == (unsigned char)(d2_EndMarkerColour.gb >> 8)) {
+      if (d2_Palette[c][0] == d2_EndMarkerColour.r &&
+          d2_Palette[c][1] == (unsigned char)d2_EndMarkerColour.gb &&
+          d2_Palette[c][2] == (unsigned char)(d2_EndMarkerColour.gb >> 8)) {
         maxx = j;
         maxy = i;
-        p[j] = 0;
+        src[(i + y) * pitch + x + j] = 0;
       }
     }
   }
-  s->bx1 = (unsigned short)maxx;
   s->bx0 = (unsigned short)minx;
   s->by0 = (unsigned short)miny;
+  s->bx1 = (unsigned short)maxx;
   s->by1 = (unsigned short)maxy;
   s->size = 0x32;
   i = 0;
   if (s->h > 0) {
-    j = y;
     do {
       runs = 0;
       line = (int *)((char *)s + s->size);
@@ -663,23 +614,20 @@ D2SHP *d2_GrabShape8Runs(int x, int y, int w, int h, unsigned char *src,
       lines[i] = (char *)line - (char *)s;
       col = 0;
       if (s->w > 0) {
-        t = j * pitch;
-        row = src + x + t;
         do {
           run[0] = 0;
           run[1] = 0;
-          if (row[col] == 0) {
-            row = src + j * pitch + x;
+          if (src[x + (i + y) * pitch + col] == 0) {
             do {
               if (col >= s->w)
                 break;
               col++;
               run[0]++;
-            } while (row[col] == 0);
+            } while (src[(i + y) * pitch + col + x] == 0);
           }
-          while (src[run[1] + t + col + x] != 0 && run[1] + col < s->w)
+          while (src[(i + y) * pitch + run[1] + col + x] != 0 && run[1] + col < s->w)
             run[1]++;
-          memcpy(run + 2, row + col, run[1]);
+          memcpy(run + 2, src + x + (i + y) * pitch + col, run[1]);
           if (run[1] > 0)
             col += run[1] - 1;
           else
@@ -694,7 +642,6 @@ D2SHP *d2_GrabShape8Runs(int x, int y, int w, int h, unsigned char *src,
       }
       *line = runs;
       i++;
-      j++;
     } while (i < s->h);
   }
   s->lineoff = s->size;
@@ -921,23 +868,9 @@ int d2_ShpBlit16ScaledLit(int x, int y, D2SURF *surf, D2SHP *s,
   }
   return 1;
 }
-/* @original the grey is written out for each of dd_RGB's three arguments (a macro in the original, VC6 CSEs the
-   three copies into one _ftol): a named unsigned char grey goes through a stack slot, an int one reallocates the
-   whole function */
-#define D2_HALFDARK_GREY(r, g, b)                                              \
-  ((unsigned char)(((float)r + b) * 0.2f + g * 0.59f))
 
 /* 0x47b900, draws a 16 bit run-length shape half dark: every pixel of the literal runs is replaced by its grey
-   (r + b) * 0.2f + g * 0.59f through dd_RGB, the skip runs are stepped over.
-   @deep deep s48: the three reloads at the i loop latch (original surf, s, line; ours s, line, surf;
-   c2trace: s#3 ecx, surf#3 edx, line#3 edi, all pass-3 pieces). Rounds: d = line + surf->pitch * i / d =
-   surf->bits + (surf->pitch * (y + i) + x) (no line +=: 95 / 69), the m loop over px[m] / d[m] with d +=
-   run->n (114), r / g / b as block locals (= control), line += pitch after cp / run (24), all 6 orders of
-   the run / cp / line inits (4..64): no lever. Left: the 2-ins reload order at 0x47ba1b. prior: deep s24:
-   climb --rounds 2 (264 mutants): nothing below 2 ins. The hunk is the same class as d3anim_MapBones
-   (split pieces reloaded in ascending piece id at a loop exit edge; the ids come from freed values, so the
-   lever would be a value created or removed elsewhere, not the reload site). Left: the three reloads at
-   the k loop's exit, ours ecx=s, edi=line, edx=surf, the original edx=surf, ecx=s, edi=line. */
+   (r + b) * 0.2f + g * 0.59f through dd_RGB, the skip runs are stepped over. */
 
 void d2_ShpBlit16HalfDark(unsigned int x, unsigned int y, D2SURF *surf,
                           D2SHP *s) {
@@ -948,6 +881,7 @@ void d2_ShpBlit16HalfDark(unsigned int x, unsigned int y, D2SURF *surf,
   unsigned short *line, *d;
   unsigned short *px;
   unsigned char r, g, b;
+  float grey;
 
 #ifdef REA_FRAME_DUMP
   if (s->w > 300)
@@ -966,9 +900,9 @@ void d2_ShpBlit16HalfDark(unsigned int x, unsigned int y, D2SURF *surf,
       d += run->skip >> 1;
       for (m = 0; m < run->n; m++) {
         dd_SplitRGB(*px, &r, &g, &b);
-        *d = (unsigned short)dd_RGB(D2_HALFDARK_GREY(r, g, b),
-                                    D2_HALFDARK_GREY(r, g, b),
-                                    D2_HALFDARK_GREY(r, g, b));
+        grey = ((float)r + b) * 0.2f + g * 0.59f;
+        *d = (unsigned short)dd_RGB((unsigned char)grey, (unsigned char)grey,
+                                    (unsigned char)grey);
         px++;
         d++;
       }

@@ -307,30 +307,30 @@ int d3_FLChunkSize(D3BGF *m, D3BGFDESC *d) {
 
 /* 0x451250, loads the BGF file path, cleans it up as d3iot_LoadBGF does and appends the converted mesh to
    the file as a fast-load chunk (0x2d ... 0x2f)
-   @deep tie-break sensitive: dcp headers sample gives 2 codegens in 32 samples, none better than built
-   (draft): the declaration set decides allocation, park for the unit's declaration pass. Done: the uv
-   rotation now adds cm_Pi (the shared pi the original loads, as d3iot_LoadBGF does; M10 cleared; 254 ->
-   258 ins, same grade). Left as before: m in ebx vs the original's [ebp-0x10] slot through the weld loops,
-   vertex rotation FPU order, uv row int copies, and the empty-BGF vfs_fclose return block that the
-   original places after the ntex > 0xfe arm's jmp (0x451c0b) in the polygon write loop. (tiebreak:
-   sensitive) prior: whole asmdiff read; fixed: the material de-dup loop is 0-based with j = i + 1 (VC6's
-   induction variable i+1 in [ebp+0xc], used[i] as [eax+edx-1], mat = i as lea [esi-1] now match), the uv
-   rows are written from float fields, bio_wr_c takes unsigned char (push 0xff, as the original), the
-   radius is written through D3BGF.radiusBits. Left: (1) allocation: the original keeps m in its slot
-   [ebp-0x10] and 0 in ebx through the weld loops, ours m in ebx (+ a copy in [ebp-0x20]); (2) the vertex
-   rotation (0x451494..0x451517): the same products and sums, the original holds py / pz in edx / ecx (lea
-   [eax+ecx+4] / [eax+ecx+8]) and evaluates s1*py before c1*pz and u before bv.z, ours folds them into
-   [eax+ecx-0x14] and orders the FPU operands otherwise; (3) the uv row copies (0x451b9d..0x451bd5): the
-   original copies the three floats with integer moves off one &m->polys[i] (add eax,ebx), ours fld/fstp
-   wit... */
+
+   The same rotation and loop-variable levers likely apply to d3iot_LoadBGF (its note names the same weld / rotation hunks).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   */
 void d3_AddFLChunk(char *path, char weld) {
   char buf[256];
   D3BGFDESC desc;
   void *f, *out;
   D3BGF *m;
-  int i, j, k, n, mi, size;
-  float s1, c1, s2, c2, t1, t2, u, a, b;
-  float *py, *pz;
+  int i, j, k, n, size;
+  float s1, c1, s2, c2, t1, t2, a, b;
   char *used, *tmp, *data;
 
   strcpy(buf, path);
@@ -378,16 +378,14 @@ void d3_AddFLChunk(char *path, char weld) {
       D3VECTOR4 bv;
 
       v.x = desc.pts[k * 6];
-      py = &desc.pts[k * 6 + 1];
-      pz = &desc.pts[k * 6 + 2];
-      t1 = c1 * *py - s1 * *pz;
-      t2 = s1 * *py + c1 * *pz;
-      u = v.x * c2 + s2 * t2;
-      bv.z = t2 * c2 - v.x * s2;
-      u = u * -1.0;
-      m->verts[k * 6] = bv.z * s2 + c2 * u;
+      t1 = (c1 * desc.pts[k * 6 + 1]) - (s1 * desc.pts[k * 6 + 2]);
+      t2 = (s1 * desc.pts[k * 6 + 1]) + (c1 * desc.pts[k * 6 + 2]);
+      bv.x = v.x * c2 + s2 * t2;
+      bv.z = (t2 * c2) - (v.x * s2);
+      bv.x = bv.x * -1.0;
+      m->verts[k * 6] = c2 * bv.x + bv.z * s2;
       m->verts[k * 6 + 1] = t1;
-      m->verts[k * 6 + 2] = bv.z * c2 - u * s2;
+      m->verts[k * 6 + 2] = bv.z * c2 - bv.x * s2;
     }
     if (desc.nmat > 0) {
       used = mem_Alloc(desc.nmat, "d3_io_fs:RemoveDoubleMaterials");
@@ -396,69 +394,69 @@ void d3_AddFLChunk(char *path, char weld) {
           used[i] = 1;
           for (j = i + 1; j < desc.nmat; j++) {
             if (!memcmp(&desc.mats[i], &desc.mats[j], sizeof(D3BGFMAT))) {
-              for (k = 0; k < desc.npoly; k++)
-                if (desc.polys[k].mat == j)
-                  desc.polys[k].mat = i;
+              for (n = 0; n < desc.npoly; n++)
+                if (desc.polys[n].mat == j)
+                  desc.polys[n].mat = i;
               used[j] = 1;
             }
           }
         }
       }
       D3FL_ZERO_AT(used, desc.nmat);
-      n = desc.nmat;
-      for (k = 0; k < desc.npoly; k++)
-        if (desc.polys[k].mat >= 0)
-          used[desc.polys[k].mat] = 1;
-      for (i = 0; i < n;) {
+      k = desc.nmat;
+      for (n = 0; n < desc.npoly; n++)
+        if (desc.polys[n].mat >= 0)
+          used[desc.polys[n].mat] = 1;
+      for (i = 0; i < k;) {
         if (!used[i]) {
-          for (k = 0; k < desc.npoly; k++)
-            if (desc.polys[k].mat > i)
-              desc.polys[k].mat--;
-          n--;
-          memmove(&desc.mats[i], &desc.mats[i + 1], (n - i) * 0xe0);
-          memmove(used + i, used + i + 1, n - i);
+          for (n = 0; n < desc.npoly; n++)
+            if (desc.polys[n].mat > i)
+              desc.polys[n].mat--;
+          k--;
+          memmove(&desc.mats[i], &desc.mats[i + 1], (k - i) * 0xe0);
+          memmove(used + i, used + i + 1, k - i);
         } else {
           i++;
         }
       }
-      desc.nmat = n;
+      desc.nmat = k;
       mem_Free(used);
     }
     m->npolys = desc.npoly;
     m->polys = mem_Alloc(desc.npoly * 0x38, "d3_io_fs:AddFLChunk(pol)");
-    D3FL_COPY(m->polys, desc.polys, m->npolys * 0x38);
+    D3_COPY(m->polys, desc.polys, m->npolys * 0x38);
     used = mem_Alloc(desc.nmat, "d3_io_fs:Materials(bool)");
     tmp = mem_Alloc(desc.nmat * 0xe0, "d3_io_fs:TempMat[ReOrder]");
     D3_COPY_AT(tmp, desc.mats, desc.nmat * 0xe0);
     k = 0;
     for (i = 0; i < m->npolys; i++) {
-      mi = desc.polys[i].mat;
-      if (mi > -1 && !used[mi]) {
-        used[mi] = 1;
+      n = desc.polys[i].mat;
+      if (n > -1 && !used[n]) {
+        used[n] = 1;
         for (j = 0; j < m->npolys; j++)
-          if (desc.polys[j].mat == mi)
+          if (desc.polys[j].mat == n)
             m->polys[j].mat = k;
-        D3FL_COPY3((char *)desc.mats + k * 0xe0, tmp + mi * 0xe0, 0xe0);
+        D3FL_COPY3((char *)desc.mats + k * 0xe0, tmp + n * 0xe0, 0xe0);
         k++;
       }
     }
     mem_Free(tmp);
     mem_Free(used);
     for (i = 0; i < m->npolys; i++) {
-      mi = m->polys[i].mat;
-      if (mi >= 0) {
-        for (n = 0; n < 3; n++) {
-          a = (m->polys[i].uv[n][0] * desc.mats[mi].su + 0.5f) -
-              desc.mats[mi].su * 0.5f;
-          b = (m->polys[i].uv[n][1] * desc.mats[mi].sv + 0.5f) -
-              desc.mats[mi].sv * 0.5f;
-          m->polys[i].uv[n][0] = (float)cos(desc.mats[mi].rot) * a -
-                                 (float)sin(desc.mats[mi].rot) * b +
-                                 desc.mats[mi].ou;
-          m->polys[i].uv[n][1] =
-              (float)sin(desc.mats[mi].rot + 3.14159274f) * a +
-              (float)cos(desc.mats[mi].rot + 3.14159274f) * b +
-              desc.mats[mi].ov;
+      n = m->polys[i].mat;
+      if (n >= 0) {
+        for (j = 0; j < 3; j++) {
+          a = ((m->polys[i].uv[j][0]) * desc.mats[n].su + 0.5f) -
+              (desc.mats[n].su * 0.5f);
+          b = ((m->polys[i].uv[j][1]) * desc.mats[n].sv + 0.5f) -
+              (desc.mats[n].sv * 0.5f);
+          m->polys[i].uv[j][0] = (float)cos(desc.mats[n].rot) * a -
+                                 (float)sin(desc.mats[n].rot) * b +
+                                 desc.mats[n].ou;
+          m->polys[i].uv[j][1] =
+              (float)sin(desc.mats[n].rot + 3.14159274f) * a +
+              (float)cos(desc.mats[n].rot + 3.14159274f) * b +
+              desc.mats[n].ov;
         }
       }
     }
@@ -466,6 +464,8 @@ void d3_AddFLChunk(char *path, char weld) {
     m->nsets = 0;
     d3_CalcBounds(m);
     d3_CalcNormals(m);
+  }
+  if (f) {
     size = vfs_ftell(f);
     vfs_fseek(f, 0, 0);
     data = mem_Alloc(size, "d3_io_fl:NotMyChunkBufferStart");
@@ -490,14 +490,18 @@ void d3_AddFLChunk(char *path, char weld) {
       bio_wr_i(out, m->polys[i].v[0]);
       bio_wr_i(out, m->polys[i].v[1]);
       bio_wr_i(out, m->polys[i].v[2]);
-      v.x = m->polys[i].uv[0][0];
-      v.y = m->polys[i].uv[1][0];
-      v.z = m->polys[i].uv[2][0];
-      bio_wr_v3(out, &v);
-      v.x = m->polys[i].uv[0][1];
-      v.y = m->polys[i].uv[1][1];
-      v.z = m->polys[i].uv[2][1];
-      bio_wr_v3(out, &v);
+      {
+        D3VECTOR4 uv;
+
+        uv.x = m->polys[i].uv[0][0];
+        uv.y = m->polys[i].uv[1][0];
+        uv.z = m->polys[i].uv[2][0];
+        bio_wr_v3(out, &uv);
+        uv.x = m->polys[i].uv[0][1];
+        uv.y = m->polys[i].uv[1][1];
+        uv.z = m->polys[i].uv[2][1];
+        bio_wr_v3(out, &uv);
+      }
       bio_wr_v3(out, &m->polys[i].n);
       if (m->ntex > 0xfe) {
         bio_wr_i(out, m->polys[i].mat);

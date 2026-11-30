@@ -2866,32 +2866,7 @@ void ai_LawBookInfoWindow(int textId, int lawText) {
    0x1951 + bit 0 of the flags), for a building of another class than 5 the three option checkboxes (texts 0x1954 /
    0x1957 / 0x195a, bits 1 .. 3; else those controls are -1), the budget counter (text 0x1953, 1000 .. 9000, the
    converted budget *budget) and, for a class other than 5 with a production setting, the weight factor slider
-   (text 0x42c2, 50 .. 150, the setting's factor in percent) into *factorCtrl (else -1)
-   @deep deep s39: race checks#1 198 over the flags field web k#b 186 (served first, checks takes esi).
-   Exact form: flags - checks = 6 (P1 - P0), P0 = 15 candidates in the entry block (ai_BTypes, charId,
-   checks, ctrl#1, on#1, type, win, the constants 1 / 2 / 0 / -1 / 5, flags, two type-index CSE temps), P1
-   = 13 in the option arm (charId, checks, ctrl x3, on x3, win, 1, 2, 0, flags); equal priority goes to k#b
-   (probe: -1 and 5 uses added to the arm tie at 238 and give flags esi / checks edi, the original's). So
-   the original has P1 >= P0, or the entry block split by a branch that leaves no code. flip.py --want 'mov
-   esi, DWORD PTR _set$': every mutant that drops one checks reference flips it. Canonicalised to the
-   control's IR (= control, margin 12): checks[k] = d2_GetWinObj(..); d2_SetObjValue(checks[k], ..) (the
-   sibling ai_ShowSettingGoods' style, all subsets, on kept or inlined), on spellings (!= 0, ?:, % 2, !!,
-   if-else), a named flags local (shifted in place for the last box too, or set.flags itself), -1 stores as
-   a chain / through opt = checks + 1 / under if (checks != 0), do { } while (0) around any part, type
-   spellings, kind casts, local types / scopes / order, *factorCtrl = -1 as else. Worse: -1 stores as any
-   loop or memset (61..128), the -1 stores in both arms (52), type != 0 (34), no type local (80), kind
-   local (81). The budget block in both arms (je target 0x5c25d8 is exactly where a cross-jumped copy would
-   start) gives P1 14 (ctrl#5; single-use params / byte globals do not count), margin 6, but the copies are
-   not merged under our allocation (92); flip on that base: nothing natural. The scalar-parameter idea is
-   dead (the byte caller ai_MasterLetterSettings copies a 16-byte struct). climb 3 rounds: nothing. Open:
-   which candidate(s) the original's arm has more, or what splits the entry block. prior: deep s38: left
-   set.flags (the field web k#b, 8 refs, prio 186) in edi and checks (prio 198) in esi where the original
-   has them the other way round (checks is served first and takes esi). flags as a named local (at the top
-   or at the first use), checks[0] as *checks, the -1 stores first / reversed, (flags & 4) != 0 spellings,
-   every subset of the four on values inlined into their two uses (15 variants): = control or worse; climb
-   round 1 (49 mutants): nothing. Open: a set.flags reference more in the first block (P 15, +30 each) or
-   one checks reference fewer would flip them; the original's parameter may have been the four words of
-   AIWORKSET as scalars (flags a parameter candidate). */
+   (text 0x42c2, 50 .. 150, the setting's factor in percent) into *factorCtrl (else -1) */
 
 void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
                              AIBLD *bld, int charId, AIWORKSET set,
@@ -3831,40 +3806,7 @@ typedef struct LCFAMILYBOX { /* 0x10 bytes, one box of the family tree window */
    without 0xc, or with 0x10; the parents without 0xc; a child also with 2 and 8 when it is older than 10. A
    click opens the info panel of the picked character (ai_CharInfoPanel: without its take-over button with 0x10
    or for the character itself, with it under 8), a click on no box redraws; the right button closes the window
-   unless flags has 8. callId is the frame pump's call id; the campaign step 6 brackets the window.
-   @deep s(this): the box loops read their x as a short local t (mov bx,word [..]; add ebx,2; push ebx) in
-   the first sibling loop and both child loops (not the second sibling loop: a pointer walk over siblingX
-   in the original) 277 -> 145; the father's relatives walk has its own counter j (hi's slot in the
-   original) 145 -> 71; the children-row midpoint written out at each use instead of mid 71 -> 43; oddX /
-   evenX filled in index order 43 -> 30; the zero inits k / nChildren / nSiblings / partner first, then
-   half / w / h, then the three memsets (840 orders) 30 -> 20, size equal. Left (20 ins, two operand-order
-   hunks, everything else identical): (1) +0x403 parents[0].x: original (half - w) + w/2 (mov ecx,ebx; sub
-   ecx,edx; lea eax,[ecx+ebp]), ours (w/2 - w) + half; no lever: 33 spellings of the sum, 127 commuted w/2
-   sums over the function, a named hw local (still w/2 first), a named x for the CSE half - w + w/2, all
-   5040 orders of the init run, dead initialisers at every declaration, declaration moves: one code.
-   flip.py finds it only with mutants that rewrite the allocation (w as char, deleting row[i].x = w / 2 +
-   t, ..): it follows the ranks of half against the w/2 CSE temp. (2) SIB base/index of the d2_Objs
-   style/user stores of the row[2] / row[3] boxes (+0x637 +0x710 +0x7f4): original [d2_Objs + idx] (c1's
-   own order), ours [idx + d2_Objs] as in the parents' boxes, where the original also swaps. No lever:
-   (d2_Objs + c)->, &d2_Objs[c], c[d2_Objs], a named ctrl local, a box pointer b = &row[2], a constant
-   index variable, declaration moves of row / parents / t, block-scoped t / j / x, a block-scope extern of
-   d2_Objs, the partner arms swapped (layout breaks), dead stores of row[2].ctrl; flip.py over every single
-   mutation: only i as short / char flips it (all sites change). c2trace names the box fields k#1c
-   (parents[0].ctrl), k#101 (parents[1].ctrl), k#104 (row[2].ctrl): the order may follow these field
-   symbols' ranks against d2_Objs; untested how to move them. climb 6 rounds (seed 7) from here: nothing.
-   Loop counters: every single loop and every pair of loops on j instead of i (120 variants): neither hunk
-   moves (only slots break).
-   prior: Reconstructed in full against the original (all 1277 instructions read: the relatives walk, the
-   parent / middle-row / sibling / child boxes with their d2_Objs style/user, the connecting PlotLines, the
-   labels and the click dispatch); size now equal (4542 vs 4542, ours 1276 ins vs 1277), every call,
-   constant and reference agrees. The remaining code hunks are allocation-driven instruction selection and
-   store scheduling: +0x2b3 the original computes (half - w) + w/2 (ecx=ebx; sub ecx,edx; lea
-   eax,[ecx+ebp]) where ours computes (w/2 - w) + half (mov ecx,ebp; sub ecx,edx; lea eax,[ecx+ebx]) -
-   source variants (reordered terms, a left local) do not move it (a local adds a frame slot); the box
-   loops store node.x with add eax,ebx / mov word [ebp+8],ax where ours uses lea ecx,[ebx+eax] / mov word
-   [ebp+8],cx and stores ctrl first (+0x77c, +0x867, +0xa86, +0xb79); the line midpoints end in lea
-   ebp,[eax+ebx] vs ours mov esi,eax; ...; add esi,ebx (+0xc68, +0xd52); the loop counters and 4W/5 sit in
-   [esp+0x18]/[esp+0x10] swapped. proof stops at the sibling loop's store order (x before ctrl). */
+   unless flags has 8. callId is the frame pump's call id; the campaign step 6 brackets the window. */
 void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
                          int callId) {
   AICHAR *ch;
@@ -3876,7 +3818,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
   int half;
   int w;
   int h;
-  int x;
+  int x;   /* x and mid are unused: the declaration set of ai_CharInfoPanel below counts them */
   short t;
   int mid;
   int lo;
@@ -4025,7 +3967,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
         }
       } else {
         row[2].ctrl = d2_WinOpenPic(half - w / 2, 0x96, 0x5db, d2_LastWindow);
-        row[2].x = half;
+        row[2].x = half - w / 2 + w / 2;
         row[2].y = 0x96;
         if (row[2].id != 0xffff) {
           d2_WinOpenPic(half - w / 2 + 2, 0x98, ai_Chars[row[2].id].picture,
@@ -4049,7 +3991,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
           row[i].ctrl = d2_WinOpenPic(t, 0x96, 0x5db, d2_LastWindow);
           row[i].x = w / 2 + t;
           row[i].y = 0x96;
-          d2_WinOpenPic(t + 2, 0x98, ai_Chars[row[i].id].picture,
+          d2_WinOpenPic(t + 2, row[i].y + 2, ai_Chars[row[i].id].picture,
                         d2_LastWindow);
           d2_Objs[row[i].ctrl].style = 3;
           d2_Objs[row[i].ctrl].user = &ai_Chars[row[i].id];
@@ -4063,7 +4005,8 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
               d2_WinOpenPic(siblingX[i - 4], 0x96, 0x5db, d2_LastWindow);
           row[i].x = siblingX[i - 4] + w / 2;
           row[i].y = 0x96;
-          d2_WinOpenPic(siblingX[i - 4] + 2, 0x98, ai_Chars[row[i].id].picture,
+          d2_WinOpenPic(siblingX[i - 4] + 2, row[i].y + 2,
+                        ai_Chars[row[i].id].picture,
                         d2_LastWindow);
           d2_Objs[row[i].ctrl].style = 3;
           d2_Objs[row[i].ctrl].user = &ai_Chars[row[i].id];
@@ -4071,23 +4014,27 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       }
 
       /* the lines from the parents down to the middle row */
-      mid = (row[2].y - h - 10) / 2 + h + 10;
       for (i = 0; i < 2; i++)
-        d2_PlotLine(parents[i].x, parents[i].y + h + 5, parents[i].x, mid, 0x10,
-                    0x10, 0x10);
+        d2_PlotLine(parents[i].x, parents[i].y + h + 5, parents[i].x,
+                    (row[2].y - parents[0].y - h) / 2 + parents[0].y + h, 0x10, 0x10,
+                    0x10);
       lo = parents[0].x;
       hi = parents[1].x;
       for (i = 0; i < 6; i++) {
         if (row[i].id != 0xffff && i != 3) {
-          x = row[i].x;
-          d2_PlotLine(x, row[i].y, x, mid, 0x10, 0x10, 0x10);
-          if (x < lo)
-            lo = x;
-          if (x > hi)
-            hi = x;
+          d2_PlotLine(row[i].x, row[i].y, row[i].x,
+                      (row[2].y - parents[0].y - h) / 2 + parents[0].y + h, 0x10,
+                      0x10, 0x10);
+          if (row[i].x < lo)
+            lo = row[i].x;
+          if (row[i].x > hi)
+            hi = row[i].x;
         }
       }
-      d2_PlotLine(lo, mid, lo != hi ? hi + 1 : hi, mid, 0x10, 0x10, 0x10);
+      d2_PlotLine(lo, (row[2].y - parents[0].y - h) / 2 + parents[0].y + h,
+                  lo != hi ? hi + 1 : hi,
+                  (row[2].y - parents[0].y - h) / 2 + parents[0].y + h, 0x10, 0x10,
+                  0x10);
 
       /* the children: five places for an odd count, four for an even one */
       children[0].y = 0x122;
@@ -4105,7 +4052,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
             children[i].ctrl = d2_WinOpenPic(t, 0x122, 0x5db, d2_LastWindow);
             children[i].x = w / 2 + t;
             children[i].y = 0x122;
-            d2_WinOpenPic(t + 2, 0x124, ai_Chars[children[i].id].picture,
+            d2_WinOpenPic(t + 2, children[i].y + 2, ai_Chars[children[i].id].picture,
                           d2_LastWindow);
             d2_Objs[children[i].ctrl].style = 3;
             d2_Objs[children[i].ctrl].user = &ai_Chars[children[i].id];
@@ -4122,7 +4069,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
             children[i].ctrl = d2_WinOpenPic(t, 0x122, 0x5db, d2_LastWindow);
             children[i].x = w / 2 + t;
             children[i].y = 0x122;
-            d2_WinOpenPic(t + 2, 0x124, ai_Chars[children[i].id].picture,
+            d2_WinOpenPic(t + 2, children[i].y + 2, ai_Chars[children[i].id].picture,
                           d2_LastWindow);
             d2_Objs[children[i].ctrl].style = 3;
             d2_Objs[children[i].ctrl].user = &ai_Chars[children[i].id];
@@ -4145,14 +4092,13 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       }
       for (i = 0; i < 5; i++) {
         if (children[i].id != 0xffff) {
-          x = children[i].x;
-          d2_PlotLine(x, children[i].y, x,
+          d2_PlotLine(children[i].x, children[i].y, children[i].x,
                       (children[0].y - row[2].y - h) / 2 + row[2].y + h, 0x10,
                       0x10, 0x10);
-          if (x < lo)
-            lo = x;
-          if (x > hi)
-            hi = x;
+          if (children[i].x < lo)
+            lo = children[i].x;
+          if (children[i].x > hi)
+            hi = children[i].x;
         }
       }
       if (nChildren != 0) {
@@ -7415,29 +7361,7 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
    4: a character of the random walk gains 0 .. 20 in one of its skills below 231 (cm_AddFieldValues, the text 0x1dfe
       names the skill 0x16b7 + it).
    5: the poorest of the first 8 players (kinds 5 .. 7) gets 3 .. 7 % of his worth for a building found by
-      ai_PickActionBuilding (the kinds 0x1b07d43b4; the text 0x1dff).
-   @deep s48: kept (133 -> 76 ins / 72 bytes): bld one function-scope local shared by the cases 0 / 2 / 5
-   and out one shared by 0 / 2 (case 5 keeps its own block-local out): c2frame then packs the case locals
-   into the original's slots (0x10 n / worth0 / id3 / id4 / the case-5 fild temp, 0x14 the case-0 fild temp
-   / v / flags3 / flags4 / worth5, 0x18 bld, 0x1c out, 0x20 case-5 out, 0x24 kind / chars, 0x44 office);
-   case 4's skill search as j = 5; while (j != 0) { if (..) { skill = i; break; } j--; i = (i + 1) % 5; }
-   (the original's dec ecx; test ecx,ecx). Left: the scratch rotation: the original starts the cases 1 and
-   3 at eax (lea eax text / lea eax &id) where ours continues the previous case's rotation (ecx / edx), and
-   case 5's two GetWorth id pushes are one step off; cases 2 and 4 agree. flip.py: case 1 flips only by
-   deleting case 0's tail or swapping its two last calls (meaning); case 3 flips by deleting / duplicating
-   case 2 statements or case 4 ones (del gain = util_Random, del cm_AddFieldValues) - the rotation is not
-   simply sequential in source order. Also left: the common tail's xor eax,eax (strcat inline) is the join
-   label's first instruction in the original. No lever: the tail written in each case (not cross-jumped,
-   121+), a switch (jump table), kinds as __int64 / QuadPart / literal / function scope, worth function
-   scope, the &ai_PlayerSlots argument spellings, climb 2 rounds. prior: s47: read the diff again. Two
-   independent things are left. (1) The frame packing (frame > 0x80: count * 1000 / size order) puts the
-   case locals into other slots of the shared dead-parameter area: case 0 bld at +0x14 / the rand fild temp
-   at +0x30 where the original has +0x18 / +0x2c, case 1 v at +0x10 against +0x14, case 2 out at +0x10
-   against +0x1c (dcp frame: the original packs me / worth / v / out / flags and which / bld / n across
-   arg+0..0xc in another order); c2frame --names would give the counts each needs. (2) From case 1 on, the
-   scratch registers are one step behind (ours lea ecx / edx for the first txt_Format / sprintf arguments,
-   the original eax / ecx), so one temporary more is handed out in ours before case 1 (case 0's tail or the
-   0x1df7 title). No variant round this session. */
+      ai_PickActionBuilding (the kinds 0x1b07d43b4; the text 0x1dff). */
 
 void ai_Miracle(AICHAR *me, int which) {
   char text[0x400];
@@ -7469,6 +7393,7 @@ void ai_Miracle(AICHAR *me, int which) {
     cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer, price);
     txt_Format(text, 0x1df8, c->id, bld, c->id, price,
                ai_PlayerSlots[ai_OwnPlayer].townName);
+    strcat(title, text);
   } else if (which == 1) {
     int v;
 
@@ -7516,6 +7441,7 @@ void ai_Miracle(AICHAR *me, int which) {
     cm_AddFieldDelta(1, 1, 0x5c, &level);
     cm_SendFieldDeltas();
     txt_Format(text, 0x1dfc, c->id, bld);
+    strcat(title, text);
   } else if (which == 3) {
     int flags;
     int id;
@@ -7531,6 +7457,7 @@ void ai_Miracle(AICHAR *me, int which) {
       return;
     amt_SendOfficeMessage(office.idx, 0, 0, 4, 0xff);
     txt_Format(text, 0x1dfd, c->id, c->id, c->id);
+    strcat(title, text);
   } else if (which == 4) {
     int flags;
     int id;
@@ -7561,6 +7488,7 @@ void ai_Miracle(AICHAR *me, int which) {
     cm_AddFieldValues(1, 1, skill + 0x80, &gain);
     cm_SendFieldDeltas();
     txt_Format(text, 0x1dfe, c->id, c->id, skill + 0x16b7);
+    strcat(title, text);
   } else if (which == 5) {
     AICHAR *chars[8];
     int n;
@@ -7595,10 +7523,10 @@ void ai_Miracle(AICHAR *me, int which) {
     gm_FindById(&bld, 0, 0, out);
     cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer, price);
     txt_Format(text, 0x1dff, c->id, bld, c->id, price);
+    strcat(title, text);
   } else {
     return;
   }
-  strcat(title, text);
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->kind == 6 || c->kind == 7)

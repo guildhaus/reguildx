@@ -1026,22 +1026,7 @@ int d2_WinOpenSlider(int x, int y, int len, int p4, int p5, int pic,
   }
   return -1;
 }
-/* 0x46aa00, draws a slider (flags 2: horizontal, 1: vertical): track, filled part, thumb, arrows, value
-   @deep deep s26: climb round 1 (674 mutants, 397 codes): nothing below 8. The other w->w / w->x sums (the
-   hihi range test both halves, the hihi DrawShapeMode3 x, the hilo bound) in every combination of operand
-   orders (19 variants): = control, so the x / w load order at the max label is not set by a canonical
-   order taken from an earlier sum. Left: the same code 12 / order 4 (w->w loaded before w->x in both
-   max-label sums). prior: 8 ins, headers sample insensitive. The only hunks: the max-label lines
-   (d2_DrawText / d2_AddDirty of w->x + w->w + 4) load w->w before w->x where the original loads w->x first
-   (lea [ecx+edx+4] operands). Every spelling of the sum is one code (64 operand orders / groupings, casts,
-   (int) / (short) views, parenthesised fields), so is every single respelling of the function's other w->x
-   / (spr3->h - spr1->h) / spr0->w + w->x sums (23 variants), the pooled-constant objects ai_FloatZero /
-   ai_FloatOne / cm_DoubleOne / cm_DoubleHalf at the M10 sites (15 combinations: = or worse) and the t *
-   0.0f / t * 0.0 spellings (30). flip.py (want w->x first, 1197 mutants): the only hits change a (spr3->h
-   - spr1->h) to + at another call or a float constant elsewhere (t * 0.0f -> 1.0f): the canonical operand
-   order of x / w follows some global state of C1 (value numbering), not this statement. Same open hunk as
-   d2_DrawInput's o->x / o->w. The M10s stay open (literals there give the same code) (tiebreak:
-   insensitive) */
+/* 0x46aa00, draws a slider (flags 2: horizontal, 1: vertical): track, filled part, thumb, arrows, value */
 
 void d2_DrawSlider(int id, D2SURF *surf) {
   D2OBJ *w;
@@ -1099,7 +1084,7 @@ void d2_DrawSlider(int id, D2SURF *surf) {
       }
     } else {
       dd_RGB(0xff, 0x80, 0);
-      t = pos1 / flen * 2.0f;
+      t = (float)(pos1 / flen * 2.0);
       if (t < 1.0) {
         rgb[0] = 0xc4 - (int)(-24.0f * t);
         rgb[1] = (int)(220.0f * t);
@@ -1361,24 +1346,7 @@ int d2_WinCreateSlider(int x, int y, int kind, char *caption, int dlg) {
   d2_AddToWin(id, dlg);
   return id;
 }
-/* 0x46bf60, draws a button: left cap, right cap, the middle tiled, then the caption
-   @deep deep s33: the original evaluates both sums in source order (len: w->w, - r->w, - l->w; the right
-   cap's x: w->w, - r->w, + w->x); ours reassociates (l->w first; w->x first). Every spelling is one code,
-   so the order is VC6's reassociation rank, not the text: 36 regroupings of the two expressions
-   (parenthesised, negated, commuted), len in two statements (len = w->w - r->w; len -= l->w), a temp for
-   w->w - r->w, (int) casts, the 12 declaration orders of l / r / m: all = control. Next: what ranks the
-   operands (a probe on the operand types: D2SHP.w / D2OBJ.w, or a use of r->w before len). prior: B
-   draft: 222 instructions, 16 differ (26 code hunks) - register allocation / member load order, no meaning
-   error. (1) 0x46c039..0x46c059 len = w->w - r->w - l->w: original subtracts l->w first (ecx = [esp+0x40]
-   = l, ebx = r), ours r first; source form w->w - l->w - r->w compiles to identical bytes (VC6
-   reassociates). (2) 0x46c091 / 0x46c0a3 w->w - r->w + w->x: original loads w->w (ecx) then w->x (edx),
-   ours w->x then w->w; the commuted spelling w->x + w->w - r->w compiles to identical bytes. spell.py: one
-   'reload' prescription at 0x46c091 (drop the local) - the reload is already equal on both sides (asmdiff
-   shows the same mov eax,[esp+0x48]), so it does not touch the differing loads. Recorded attempts: ~21
-   variants on this function (dead stores, dead member loads into reused locals, d2_Objs[id]. form, frame
-   pointer array, casts via 0x47c6f0, renaming l/r, declaration order) and ~60 on the siblings, plus this
-   session's two source orders - all no change. Readability done (d2_DrawButton;
-   D2OBJ.checked/clickDisabled/greyed/textShadow/rightAligned; callees named). */
+/* 0x46bf60, draws a button: left cap, right cap, the middle tiled, then the caption */
 
 void d2_DrawButton(int id, D2SURF *surf) {
   D2OBJ *w;
@@ -1394,9 +1362,9 @@ void d2_DrawButton(int id, D2SURF *surf) {
   if ((style & 2) && !d2_FocusedInput) {
     if ((&d2_Objs[d2_PointerObj] == w || w->checked) && !w->clickDisabled) {
       if (style & 1)
-        w->highlighted = 1;
+        d2_Objs[id].highlighted = 1;
     } else if (style & 1)
-      w->highlighted = 0;
+      d2_Objs[id].highlighted = 0;
   }
   if (!(style & 2) && w->checkable && !w->clickDisabled)
     w->highlighted = w->checked;
@@ -1420,7 +1388,7 @@ void d2_DrawButton(int id, D2SURF *surf) {
   d2_DrawTextBox(w->x, (l->h >> 1) - d2_FontHeight / 2 + 1 + w->y, w->w, w->h,
                  surf, w->u.text, color);
 }
-/* 0x46c1d0, centres an object (flag centred) horizontally on its window or on the screen @deep draft (59/144 bytes; 67 instructions both sides): after the dup-tail pass only register allocation and epilogue placement differ - ours keeps obj in edi and win in ebx where the original has obj in ebx and win in edi (one bijective swap), the entry pushes are esi,edi vs ebx,esi,edi, and our two arms share pop edi/pop esi/ret where the original duplicates the whole tail; semantics read equal against 0x46c1d0 and its Ghidra pseudocode. spell.py dup-tail tried: statements in both arms (116 bytes differ, worse prologue), pull after the branch (best, 59), swap branch polarity (86); also tried d2_Objs[obj] subscripts instead of the local pointer, a named D2WIN *win local, the early-return !centred form and an a?b:c argument (all the same 59). Readability passes Q1..Q7. Left: VC6 register allocation and the tail merge - listing/c2prio/siblings. */
+/* 0x46c1d0, centres an object (flag centred) horizontally on its window or on the screen */
 
 void d2_CenterObj(int obj) {
 #ifdef _MSC_VER
@@ -1435,14 +1403,17 @@ void d2_CenterObj(int obj) {
   void d2_MoveObj(short x, short y, int obj);
 #endif
   D2OBJ *o = &d2_Objs[obj];
-  int x;
+  int x, y;
 
   if (o->centred) {
-    if (o->win)
+    if (o->win) {
       x = o->win->w / 2 - o->w / 2 + o->win->x;
-    else
+      y = o->y;
+    } else {
       x = d2_ScreenW / 2 - o->w / 2;
-    d2_MoveObj(x, o->y, obj);
+      y = o->y;
+    }
+    d2_MoveObj(x, y, obj);
   }
 }
 /* 0x46c260, sets the width of an object and centres it again */
@@ -1835,36 +1806,7 @@ void d2_ShowPicture(int pic) {
   d2_BlitPart(0, 0, d2_ScreenSurf->w, d2_ScreenSurf->h, d2_BackSurf, 0, 0,
               d2_ScreenSurf);
 }
-/* 0x46d040, draws a picture (or a frame of one) at x, y on a surface
-   @deep deep s58: still only the x / y pair (original x esi, y edi, surf ebp). c2trace: x#1 / y#1 both
-   prio 51 with refs in the same five blocks, tie keys x 5b / y 5c (larger pops first), y pops first and
-   takes esi by the choice-order tie (scores all 0); x must pop first, and y before surf (49). Probe matrix
-   (meaning probes, 81 variants: x or y dropped at case 1 / 0x11 / 5-8 then / 5-8 else): the key goes by
-   the FIRST call site in the order 5-8 then-arm, case 1, case 0x11 where only one of the two is passed
-   (that one gets 5b and pops later); the 5-8 else-arm never counts; with both present everywhere x gets 5b
-   whatever the argument order inside the calls (all 31 swap subsets), the names (21 renames), K&R / ANSI,
-   declaration order, register / const / unsigned / long, header prototype names. So any text with x and y
-   at the same call sites gives y esi. All = control: x = x / x += 0 / (void)x / x; / if (x) {} at every
-   statement, named int / short copies (folded), short / int p[2] copies, 100 no-code spellings of (short)x
-   per site, d2_DrawNothing through cast pointers (short / char / int params), case splits, default: break,
-   labels, do { } while (0) wrappers, nested lock / guard forms, 162 initializer combinations, a dead
-   trailing parameter, type as ternary. A head temp t = (short)y; used by both 5-8 arms gives x esi and the
-   head's movsx edx (the original's) but y drops to prio 28 below surf (ebp: 32 ins); flip.py from that
-   base wanting y in edi: only a duplicated d2_AddDirty. Worse: ternary 5th argument forms (25-141), case
-   orders, fall-through / goto sharing of the 0-frame call (the original has its own case-1 block), short
-   params (39), d2_DrawNothing above the function (VC6 drops the call). flip.py on the control (ANSI tree
-   copy): 0 of 142; climb 4 rounds: nothing. Open: which plain text puts y alone at the 5-8 then-arm (or x
-   1 prio above y) with this code. Tooling: flip.py / c2trace function_span miss this K&R definition
-   (clang-format joined 'int x;' to the definition line); for flip.py put an ANSI copy in the tree (blank
-   lines keep the line count). prior: deep s34: the only hunk class is the x / y register pair (original x
-   esi, y edi; ours y esi, x edi; every other hunk follows from it). c2trace (on the ANSI form: c2trace /
-   initgen do not parse the K&R definition): x#1 and y#1 tie at prio 51 with identical block terms (both
-   referenced in the same five call blocks), tie keys x 5b / y 5c: y is popped first and takes esi. So the
-   original popped x first: either x was created after y or x has one more weighted reference. = control:
-   the K&R parameter list in the other order (int y; int x;), the ANSI definition (kept K&R), sel / type /
-   t = 0 initializers; worse: sel = -1 as initializer (34), data = 0 after the guard (42). The
-   declaration-set sweep (0..63) finds no byte, so the key is not period-64 here (or other ties move with
-   it). Open: which ordinary form gives x a reference y lacks, or creates y first. */
+/* 0x46d040, draws a picture (or a frame of one) at x, y on a surface */
 
 void d2_DrawPic(x, y, pic, surf) int x;
 int y;
@@ -1961,27 +1903,7 @@ void d2_DrawObjCaption(D2OBJ *o) {
   d2_DrawTextBox(x - 0x30, y, o->picW + 0x60, o->h, d2_ScreenSurf, o->caption,
                  flags);
 }
-/* 0x46d3d0, draws all objects in drawing order, each clipped to its windows
-   @deep dcp headers sample: insensitive. The hunks are one register race in the case 5/8 text arm (lines
-   2080-2114): the original gives mode ebp and spills x for the arm (mov ebp,[x slot] after
-   d2_DrawTextBox), ours keeps x's web (c2trace prio 50, ebp) and gives mode (prio 26) edi; the AddDirty /
-   0x40 hunks after it are the same permutation. Tried: mode / tx / ty as block locals (= control), mode as
-   else-0 chain / ternary (86 ins), nested (65, other code), greyed-then-highlighted (70), mode computed
-   after GetObjPicSize or just before the call (83 / 71), the pooled ai_FloatZero / ai_FloatOne /
-   cm_DoubleOne objects at the three M10 sites (7 combinations: same instructions). flip.py (want the
-   original's lea edi,[esi+0x7c]): 20 of 849 mutants flip it, all in the window clip walk (x0/x1/y0/y1
-   clamps deleted / swapped / duplicated) or deleting a mode = 0, none closer than 74 ins. Lead: the clip
-   walk's four clamps as the original wrote them (the flips cluster there) - a form that keeps their own
-   code and changes x's weight. (tiebreak: insensitive) prior: Read the whole 0x46d3d0..0x46e0d2 against
-   the C (the clip walk over the windows with the frame insets, the pending caption, all twelve switch
-   arms; switch tables equal): the statements correspond. Left is allocation: in the text arm of case 1 the
-   original keeps mode in ebp and reloads x from its slot after d2_DrawTextBox (mov ebp,[esp+0x30]) where
-   ours keeps x in ebp and mode in edi, so o->w is loaded early into edx and [esi+0x1d0] goes to edi (hunk
-   at +0x80d, 24 lines); the caption test loads d2_Objs after the index arithmetic (+0x83d, 16 lines); the
-   AddDirty(x, y, d2_ShpW(+8), d2_ShpH(+8)) of case 1 uses edx=W / ecx=H / eax=y in the original, edx=H /
-   eax=W / ecx=y in ours (+0x886, 30 lines). Tried the caption coordinates as inline ternaries (worse) and
-   as if/else (same). (references: M8 at +0x88a: ours refers to d2_ShpH (0x6f044e), the original's field to
-   0x6f044c (d2_ShpW), explained:... */
+/* 0x46d3d0, draws all objects in drawing order, each clipped to its windows */
 
 void d2_DrawObjects(void) {
   D2OBJ *o, *p;
@@ -2148,6 +2070,8 @@ void d2_DrawObjects(void) {
           }
         }
         if (o->u.text[0]) {
+          int w;
+
           if (o->font)
             d2_SetFont(o->font);
           if (p)
@@ -2168,11 +2092,12 @@ void d2_DrawObjects(void) {
             tx = o->x + o->captionX;
           else
             tx = o->x + tw + 6;
+          w = o->w;
           if (o->captionY != -1)
             ty = o->y + o->captionY;
           else
             ty = o->y - 1;
-          d2_DrawTextBox(tx, ty, o->w, o->h, d2_ScreenSurf, o->u.text, mode);
+          d2_DrawTextBox(tx, ty, w, o->h, d2_ScreenSurf, o->u.text, mode);
         }
         if (o->caption[0] && &d2_Objs[d2_PointerObj] == o && !d2_FocusedInput &&
             !(o->style & 0x40)) {
@@ -2569,23 +2494,7 @@ int d2_TextWidth(char *text, int font) {
 /* 0x46ead0, draws the pieces of text collected in d2_TextSegs in one line at y of window win, starting at x and
    ending at right: justified by the window's flags (0x80: spread, 0x40: right, 0x100: centered), pieces move
    right past the objects of the window; "$T" jumps to a position, "$H" draws with a second pass, "$[" "$]" draw
-   glyph 0
-   @deep draft 436 -> 133 ins with plain code: the two hand pointer walks (pobj++, n-- do-while) as for (k
-   = start; k < w->nobjs; k++) over w->objs[k] (-33); the justification as one else-if chain (0x80 / 0x40 /
-   0x100) using gap, as the original's imul with the gap slot shows; hl an int, hl = 0 after both glyph
-   loops; i < strlen(..) unsigned (the original's jb; (int)strlen gave +10); the glyph != -1 block first
-   (the original lays it inline); x > right; the object-push loop as while (1) { if (!(..)) break; x = ..;
-   } (the original's loop is unrotated: -150 together with the glyph order); d2_TextSegs[j].w + x > o->x
-   and d2_FontHeight + y > o->y operand orders; the SetTextColour arm first; init order total, extra, hl,
-   w, gap (360 orders: 13 codes, all 133-137). Not levers: a sw local for the segment width (= one code),
-   (char) spellings of start ((char)x & 8, unsigned, & 8u, / 8, != 0: VC6 narrows to mov al,bl / sar / and
-   1 or and/shr, never the original's movsx eax,bl; and eax,8; shr eax,3, and every char form costs 80 ins
-   of allocation), so start stays (w->flags & 8) >> 3. Left: gap holds esi in the head (mov
-   esi,[d2_SpaceWidth]; imul ebp,esi) where the original keeps gap in its slot and x in esi from the
-   justification on (mov ecx,[x]; mov esi,ecx); the frame slots of hl / gfont / the object pointer and c
-   (the original puts c in x's dead slot [esp+0x5c] and the segment offset in win's [esp+0x50], ours the
-   other way round); the start movsx; the SetTextColour byte loads (crossed M8). (tiebreak: not measured
-   (dcp headers sample d2_DrawTextLine)) */
+   glyph 0 */
 void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
                      int flags, int x, int right) {
   D2WIN *w;
@@ -2593,7 +2502,7 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
   D2SHP *g;
   D2BANK *gfont;
   int (*draw)(int, int, void *, void *, unsigned char);
-  int sw, gap, extra, saved, total, start, glyph, i, j, k, hl, savedflags;
+  int pos, sw, gap, extra, saved, total, start, glyph, i, j, k, hl, savedflags;
   char skip;
   unsigned char
       c; /* a glyph byte: the original zero-extends it into d2_GetFrame's index */
@@ -2610,37 +2519,47 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
     for (i = 0; i < d2_TextSegCount; i++)
       total += d2_TextSegs[i].w;
     saved = w->flags;
-    start = (w->flags & 8) >> 3;
+    if ((signed char)saved & 8)
+      start = 1;
+    else
+      start = 0;
     for (k = start; k < w->nobjs; k++) {
       o = &d2_Objs[w->objs[k]];
       if (o->hidden == 0 && d2_FontHeight + y > o->y && y < o->y + o->h &&
           flags != 0x40)
         total += 6 + o->w + d2_LetterGap;
     }
+    pos = x;
     if ((saved & 0x80) && d2_TextSegCount > 1 && nojustify == 0) {
       k = right - total - x;
-      gap = k / (d2_TextSegCount - 1);
       extra = k % (d2_TextSegCount - 1);
+      gap = k / (d2_TextSegCount - 1);
     } else if (saved & 0x40)
-      x = right - (d2_TextSegCount - 1) * gap - total;
+      pos = right - (d2_TextSegCount - 1) * gap - total;
     else if (saved & 0x100)
-      x += (right - (d2_TextSegCount - 1) * gap - total - x) / 2;
+      pos = x + (right - (d2_TextSegCount - 1) * gap - total - x) / 2;
     for (j = 0; j < d2_TextSegCount; j++) {
-      glyph = -1;
       skip = 0;
-      start = (w->flags & 8) >> 3;
+      glyph = -1;
+      if ((signed char)w->flags & 8)
+        start = 1;
+      else
+        start = 0;
       if (d2_TextSegs[j].text[0] == '$') {
         switch (d2_TextSegs[j].text[1]) {
+        case 'T':
+          pos = d2_TextSegs[j].w;
+          skip = 1;
+          break;
         case 'H':
           hl = 1;
         case 'M':
           skip = 1;
           break;
-        case 'T':
-          x = d2_TextSegs[j].w;
-          skip = 1;
-          break;
         case '[':
+          gfont = d2_FontPic;
+          glyph = 0;
+          break;
         case ']':
           gfont = d2_FontPic;
           glyph = 0;
@@ -2656,18 +2575,18 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
           o = &d2_Objs[w->objs[k]];
           if (o->hidden == 0) {
             while (1) {
-              if (!(d2_TextSegs[j].w + x > o->x && x < o->x + o->w + 6 &&
+              if (!(d2_TextSegs[j].w + pos > o->x && pos < o->x + o->w + 6 &&
                     d2_FontHeight + y > o->y && y < o->y + o->h &&
                     flags != 0x40))
                 break;
-              x = o->x + o->w + 6;
+              pos = o->x + o->w + 6;
             }
           }
         }
         if (glyph != -1) {
           g = d2_GetFrame(gfont, glyph);
-          if (d2_DrawShape(x, y, surf, gfont, glyph))
-            x += g->adv + d2_LetterGap;
+          if (d2_DrawShape(pos, y, surf, gfont, glyph))
+            pos += g->adv + d2_LetterGap;
         } else {
           if (hl) {
             for (i = 0; i < strlen(d2_TextSegs[j].text); i++) {
@@ -2675,13 +2594,13 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
               if (c != '~') {
                 g = d2_GetFrame(d2_FontPic, c);
                 if (i != 0)
-                  x -= g->kern;
-                if (d2_DrawShape(x, y, surf, d2_FontPic, c)) {
-                  d2_DrawShapeMode3(x, y, surf, d2_FontPic, c);
-                  x += g->adv + d2_LetterGap;
+                  pos -= g->kern;
+                if (d2_DrawShape(pos, y, surf, d2_FontPic, c)) {
+                  d2_DrawShapeMode3(pos, y, surf, d2_FontPic, c);
+                  pos += g->adv + d2_LetterGap;
                 }
               }
-              if (x > right)
+              if (pos > right)
                 break;
             }
           } else {
@@ -2690,11 +2609,11 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
               if (c != '~') {
                 g = d2_GetFrame(d2_FontPic, c);
                 if (i != 0)
-                  x -= g->kern;
-                if (draw(x, y, surf, d2_FontPic, c))
-                  x += g->adv + d2_LetterGap;
+                  pos -= g->kern;
+                if (draw(pos, y, surf, d2_FontPic, c))
+                  pos += g->adv + d2_LetterGap;
               }
-              if (x > right)
+              if (pos > right)
                 break;
             }
           }
@@ -2702,9 +2621,9 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
         }
       }
       if (c != '~' && !skip) {
-        x += gap;
+        pos += gap;
         if (extra != 0) {
-          x++;
+          pos++;
           extra--;
         }
       }
@@ -2756,29 +2675,7 @@ void d2_SetTextColour(unsigned char a, unsigned char b, unsigned char c) {
 }
 /* 0x46f1a0, draws text word-wrapped into the box x, y, w, h (flags 8: centered, 0x10: right aligned, 4 / 2 / 1:
    shadow and extra passes, 0x40: colored, 0x20 / 0x80: background sprite, 0x80 keeps the box on the screen,
-   0x100: box is given); with surf 0 it only measures. Leaves left edge, top and size in d2_TextDrawnW..74
-   @deep draft 518 -> 441 ins. Kept: the hyphenation search as the plain loop + test the original's layout
-   shows (the exhausted loop threaded past a k >= 0 re-test at 0x46f55d): lw -= wd; for (k = wl; k >= 0;
-   k--) { .. if (TextWidth(word) + lw <= w) break; } if (k >= 0) {..} else if (ln >= 2) {..} else lw += wd;
-   (the original's add ebp,[wd] on the no-fit path puts the word back), each fit path ending lw -=
-   d2_SpaceWidth, no goto fits (-68); i < strlen(word) unsigned (the original's jb, -7); vis = 1 before the
-   flags & 0x100 test (the original shares the 1 for test dl,ah, -2); strcpy(word, text + pos), the index
-   line loop and draw as if / else are the same code as the hand forms (kept as plain code). Left: the
-   frame is 8 bytes short (0x630 vs 0x638; the original has an unpaired dword at [esp+0x38] and lines[] at
-   [esp+0x48]), x in esi / y in ebx / the zero in ebp at entry (ours x elsewhere, push 0 vs push ebp for
-   the measuring call), w held in edi through the box block, and the wrap loop's x kept in its parameter
-   slot [esp+0x64c]; c2frame / dcp frame not worked yet. Next: find the two missing dwords (a split
-   variable or a block-local in the box / glyph code) with dcp frame and tools/c2dag/c2frame.py. (tiebreak:
-   not measured (dcp headers sample d2_DrawTextBox)) prior: far layout draft: 528 vs 522 instructions, 584
-   differing asm lines. Same statements, another allocation: original frame 0x638, lines[] at [esp+0x48],
-   x/y home slots [esp+0x64c]/[esp+0x650], ebx=y esi=x ebp=0; ours 0x630, lines[] at [esp+0x40], x kept in
-   a register, ebx=x ebp=y esi=0, plus extra spills (mov [esp+0x10],[esp+0x24],[esp+0x28]) and the whole
-   wrap loop scheduled in another order. Read against the original disassembly: prologue (0x46f1a0-46f23d),
-   measure/clip block (0x46f240-46f3c0), sprite blit, word split with the goto fits case, glyph loop and
-   tail - every statement corresponds, no wrong type/signedness/offset/width found. spell.py: rep-stos
-   already satisfied (both sides rep stos 0x180 after lea of lines[]), dup-tail at 46f82b is the shared
-   epilogue (add esp/pops, no source form), cmp-test lead tried: if (ln > 1) -> if (ln >= 2) gives the
-   original cmp reg,2; jl (kept, 586 ->... */
+   0x100: box is given); with surf 0 it only measures. Leaves left edge, top and size in d2_TextDrawnW..74 */
 
 void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
                     unsigned int flags) {
@@ -3059,29 +2956,7 @@ void d2_LayoutButtons(int win) {
    collected in d2_TextSegs, d2_DrawTextLine draws each line. Commands start with '%' or '$' and an optional
    digit n: A (new line, n lines high), N / Y (paragraph, half line), < > (right / left margin n "M"s),
    T (tab), B Z R L (spread, centered, right, left), F (font n, FF: color n), C (clear), M, [ ], i (picture
-   or button), l, m / mt (inputs), t (text of an input); the arguments of i, l, m, t come from w->args
-   @deep 538 -> 534 ins: the 'i' arm's t = cm_PickCellX copy dropped (xx = cm_PickCellX; nothing changes
-   cm_PickCellX in between). The instructions are nearly all equal; what is left is the ebp frame's slot
-   order (c2frame.py, the density sort). The original's order from ebp-4: pos, left, argi, id, right,
-   nlines/o, align, t + _zn (-0x20), wl + _zp (-0x24), extra (-0x28), width (-0x2c), col, top, w, len,
-   pctflag .. maxw, hasinputs, bottom, c0..c3; ours: pos, id (24 refs), argi (23), left (23), .., width +
-   _zp (11), wl + _zn (10), extra (8), t (8). So two questions: (1) left must outrank argi and id (one or
-   two more counted references of left, or fewer of id); the hyphen index as k instead of id is the same
-   code (register), as i 532 ins with other hunks; (2) the D3_ZERO temps must pack with t and wl, i.e. t
-   must be lifetime-compatible with the two D3_ZERO blocks (buf512 caption arm, buf128 input arm) in the
-   original; in ours the packer keeps t and extra apart from them, so _zp joins width. wl at function scope
-   instead of block scope: same code. Not tried yet: where t is live across the switch in ours (a path that
-   reads t before setting it), and the c0..c3 clip saves order. (tiebreak: not measured (dcp headers sample
-   d2_DrawWindowText)) prior: Read the whole 0x46fba0..0x4713a4 against the C (the word loop, every command
-   arm of the 21-entry switch: tables equal, the wrap / hyphen split, the object avoidance loop, the
-   fit-the-text resize, the scroll marker). Fixed: the FF colour arm (pos++ on both arms shared after the
-   if, the colour table built in the else block), the hyphen split's pos += t + wl - 1 and cm_PickCellX
-   before cm_PickCellZ, the margin sum order; size now equal (6004). Left is allocation in the ebp frame:
-   434 slots lines (the locals permuted: e.g. ours [ebp-0x10]/[ebp-0x28]/[ebp-0x60] for the original's
-   [ebp-8]/[ebp-0x20]/[ebp-0x40]), 102 regs, and code hunks that are those permutations plus argument-load
-   scheduling (+0x3a9 'i' arm picture placement, +0x46d.. WinOpenInput args, +0x7d2.. the 'C'/'m' arms,
-   +0x163d the fit-the-text MoveObj). One type-level lead: the original reads d2_ScreenH as a word (mov ax,
-   word pt... */
+   or button), l, m / mt (inputs), t (text of an input); the arguments of i, l, m, t come from w->args */
 
 void d2_DrawWindowText(D2SURF *surf, int win) {
   char tmp1[256];
@@ -3911,38 +3786,15 @@ int pic;
   D2WOP(o)->scrollY = 0;
   d2_Wins[obj].visible = 0x30;
 }
-/* 0x472390, creates a window; returns its index, -1 if there is no free one, 0 if a surface could not be made
-   @deep 119 -> 46 ins. The hand pointer walk (p += 0xf1, (int)p bound) became the plain index scan j =
-   -1; for (i ..) if (!d2_Wins[i].active) { j = i; break; } if (j == -1) return j; (VC6 threads the
-   exhausted loop to its own or eax,-1 return as the original); the five parameter stores x, y, w, h, flags
-   (1 of 120 orders, -10). Tried: return in the loop / goto found / while / jm1 (j >= 0x60 -> -1) forms
-   (worse or equal), win = &d2_Wins[j] vs i = j placement (= one code, VC6 coalesces i and j), an __inline
-   d2_FreeWindow() helper (= the same code), the contentHeight / scrollY spellings (h1..h5, all one code),
-   clipx1 x + w (= control), flip.py on 'mov ebp, eax' (0 hits) and 'xor edi, edi' (hits only by changing
-   the -1 constants: none closer). Left (all at the head): the original keeps the constant 0 in edi from
-   the scan to the first stores (cmp [ecx], edi; spr / visible = edi) and runs the scan index in eax,
-   copied to ebp after the -1 test (cmp eax,-1; mov ebp,eax; the -1 return as or eax,eax); ours has the
-   zero in ecx and the index in ebp throughout; h is loaded as a dword into edx in the original (mov
-   edx,[esp+0x60]; movsx ecx,dx; mov eax,ecx for contentHeight / -h), ours mov dx, word and movsx eax,dx.
-   These are one allocator decision (the index split around the zero's edi); c2trace shows _i (prio 102)
-   taking ebp before the zero constant is served. (tiebreak: not measured (dcp headers sample
-   d2_CreateWindow)) prior: Read the whole 0x472390..0x472757 against the C: the free-slot scan over
-   d2_Wins (j, -1 when none), the fields, the three surfaces (0x1000, 1 && 0x1000, 0x10000) with their
-   early return 0, the window object (type 0x40, clip rectangle, data), the -1 / 0 / 1 initialisations,
-   objs / text allocation and the scroll marker pictures all correspond. Fixed: h is a short (the
-   original's movsx ecx, dx for contentHeight = h and the desc sizes); menu.c's caller keeps the original's
-   int pushes through the K&R declaration (byte-matched ai_CreditsScreen). Left is allocation: the
-   original keeps flags in ebx for the whole function (test bl / test bh, the final test bl, 8 without a
-   reload) and materialises -1 per use (or eax,-1), ours caches -1 in ebx (or ebx,-1 at the found test, mov
-   [esi+0x388], ebx ...) and holds flags in ecx, reloading its low byte at the end (mov bl, [esp+0x6c]);
-   the found test re... */
+/* 0x472390, creates a window; returns its index, -1 if there is no free one, 0 if a surface could not be made */
 
 int d2_CreateWindow(x, y, w, h, flags)
-short x, y, w, h;
+short x, y, w;
+int h; /* an int, unlike x, y, w: the window keeps it as win->h, which the code reads back */
 unsigned int flags;
 {
   D2SURF desc;
-  int i, j, ob;
+  int i, j, ob; /* ob doubles as the index of the free-slot scan */
   D2WIN *win;
   D2SURF *surf;
 
@@ -3950,16 +3802,16 @@ unsigned int flags;
   if (d2_WindowsOpen > 0x60)
     d2_WindowsOpen = 1;
   j = -1;
-  for (i = 0; i < 0x60; i++) {
-    if (!d2_Wins[i].active) {
-      j = i;
+  for (ob = 0; ob < 0x60; ob++) {
+    if (!d2_Wins[ob].active) {
+      j = ob;
       break;
     }
   }
+  i = j;
   if (j == -1)
     return j;
-  i = j;
-  win = &d2_Wins[i];
+  win = &d2_Wins[j];
   win->x = x;
   win->y = y;
   win->w = w;
@@ -3975,16 +3827,16 @@ unsigned int flags;
   if (flags & 4)
     win->frame = d2_WinBorderPic;
   if (flags & 0x200) {
-    win->contentHeight = h;
-    win->scrollY = -h;
-    win->appliedScrollY = -h;
+    win->scrollY = -win->h;
+    win->contentHeight = win->h;
+    win->appliedScrollY = -win->h;
   }
   if (flags & 1)
     win->alpha = 0.65f;
   if (flags & 0x1000) {
     memset(&desc, 0, sizeof desc);
     desc.w = w;
-    desc.h = h;
+    desc.h = win->h;
     win->surf0 = d2_MakeSurface(&desc, 0xb);
     if (!win->surf0)
       return 0;
@@ -4719,37 +4571,17 @@ void d2_RaiseViewWindows(int v) {
 
 /* 0x4741f0, loads the form file x (forms\x.form) as a view: one window per record, the items (pictures, texts,
    inputs, sliders) become objects; the view is moved to (x, y) unless one of them is 0 and kept inside the screen;
-   returns the number of the view, or -1
-   @deep tie-break sensitive per dcp headers sample (3 codegens in 32 samples, none closer than the
-   build), 630 ins. Kept: the view scan as the plain for (view = 1; d2_Views[view].nwins != 0; view++) if
-   (view >= 0x30) return -1; plus the re-test after it (same distance as the hand pointer walk, which it
-   replaces; the original's signed jge against the array end is VC6's strength-reduced form of this loop).
-   Tried: a found-index scan (j = -1 / break: 619 ins but the original's loop shape is lost: its first test
-   loads d2_Views[1].nwins directly and the exhausted loop returns from inside), break + one test (632),
-   while forms (628-630), dropping the dead k = 0 (= one code). Left: the frame is 4 bytes short (0x244 vs
-   0x248: buf at [esp+0x58] in the original), our VC6 caches the constant 1 in edi (push edi at every
-   vfs_fread, mov eax,edi for view = 1) where the original pushes 1 and loads mov eax,1 in the scan; the
-   record strength reduction (the original steps d2_Forms0 / d2_Forms2 entries in stack slots) and the
-   version-0 parent test (see prior). Next: find the missing dword first (dcp frame, c2frame.py), then the
-   constant-1 web with c2trace.py. (tiebreak: not measured (dcp headers sample d2_OpenForm)) prior: read
-   whole against the original: fixed the view-scan bound (the signed jge against &d2_Views[0x30].nwins =
-   0xfb91e4, the array end, not a d3s_Lights address), r = &d2_Forms2[i].h first and &d2_Forms0[i].h for
-   version 0 (the original's default for other versions), the child-window branches first (parent != 0),
-   the alpha test as (flags & 1) && alpha == 0.0f -> 0x3f266666; the k loop (pictures, 0x43 texts, 0x41
-   inputs, 0x45 sliders), the key text, the version-0 margins / font / picture, the view flags and the move
-   to (x, y) were compared and match. Left: allocation and placement - our VC6 caches the constant 1 in edi
-   ('- push edi' against '+ push 1' at every vfs_fread), the original strength-reduces the records to
-   stepped slots (d2_Forms0 entry [esp+0x34], d2_Forms2 entry + 0xed0 [esp+0x28], wins pointer [esp+0x10])
-   where ours steps d2_Forms0 + 6 in ebp; the original does not thread its sec... */
+   returns the number of the view, or -1 */
 int d2_OpenForm(short x, short y, char *name) {
   char buf[0x100] = "";
   char msg[0x100];
   char hdr[5];
   unsigned char fl;
   void *f;
-  int n, ver, view, i, k, win, pw, o, pic, idx, parent;
+  int n, ver, view, i, k, win, pw, o, pic, idx;
   D2WIN *ww, *pww;
   D2FORMH *r;
+  D2FORM2 *f2;
 
   strcpy(buf, name);
   if (d2_FullFormPath == 0) {
@@ -4775,67 +4607,73 @@ int d2_OpenForm(short x, short y, char *name) {
     vfs_fread(d2_Forms0, 0xed4, n, f);
   }
   vfs_fclose(f);
-  for (view = 1; d2_Views[view].nwins != 0; view++)
-    if (view >= 0x30)
+  for (i = 1; d2_Views[i].nwins != 0; i++)
+    if (i >= 0x30)
       return -1;
-  if (view >= 0x30)
+  if (i >= 0x30)
     return -1;
+  view = i;
   d2_Views[view].firstObj = d2_HighestObj - 1;
   for (i = 0; i < n; i++) {
-    r = &d2_Forms2[i].h;
+    f2 = &d2_Forms2[i];
+    r = &f2->h;
     if (ver == 0) {
       r = &d2_Forms0[i].h;
-      parent = d2_Forms0[i].parent;
-      if (parent != 0) {
-        pw = d2_Views[view].wins[parent - 1];
+      if (d2_Forms0[i].parent != 0) {
+        pw = d2_Views[view].wins[d2_Forms0[i].parent - 1];
         pww = &d2_Wins[pw];
       }
-      if (parent != 0)
+    } else if (ver == 2) {
+      if (f2->parent != 0) {
+        pw = d2_Views[view].wins[f2->parent - 1];
+        pww = &d2_Wins[pw];
+      }
+      if (f2->parent != 0)
         win = d2_CreateChildWindow(r->x - pww->x, r->y - pww->y, r->w, r->h,
                                    r->flags, pw);
       else
         win = d2_CreateWindow(r->x, r->y, r->w, r->h, r->flags);
       d2_Views[view].wins[i] = win;
-    } else if (ver == 2) {
-      if (d2_Forms2[i].parent != 0) {
-        pw = d2_Views[view].wins[d2_Forms2[i].parent - 1];
-        pww = &d2_Wins[pw];
-        win = d2_CreateChildWindow(r->x - pww->x, r->y - pww->y, r->w, r->h,
-                                   r->flags, pw);
-      } else
-        win = d2_CreateWindow(r->x, r->y, r->w, r->h, r->flags);
-      d2_Views[view].wins[i] = win;
-      if (d2_Forms2[i].bg[0] != 0)
-        d2_SetBackgroundTexture(d2_Forms2[i].bg, d2_LastWindow);
-      if ((d2_Wins[d2_LastWindow].flags & 1) && d2_Forms2[i].alpha == 0.0f)
+      if (f2->bg[0] != 0)
+        d2_SetBackgroundTexture(f2->bg, d2_LastWindow);
+      if ((d2_Wins[d2_LastWindow].flags & 1) && f2->alpha == 0.0f)
         d2_Wins[d2_LastWindow].alpha = 0.65f;
       else
-        d2_Wins[d2_LastWindow].alpha = d2_Forms2[i].alpha;
+        d2_Wins[d2_LastWindow].alpha = f2->alpha;
+    }
+    if (ver == 0) {
+      if (((D2FORM0 *)r)->parent != 0)
+        win = d2_CreateChildWindow(r->x - pww->x, r->y - pww->y, r->w, r->h,
+                                   r->flags, pw);
+      else
+        win = d2_CreateWindow(r->x, r->y, r->w, r->h, r->flags);
+      d2_Views[view].wins[i] = win;
     }
     ww = &d2_Wins[d2_Views[view].wins[i]];
     if (ver == 2) {
-      char *fn = d2_Forms2[i].font;
+      D2FORM2 *r2 = (D2FORM2 *)r;
 
-      if (fn[0] == 0)
-        fn = "_FONT";
-      ww->font = d2_FindPic(fn);
-      if (d2_Forms2[i].pic[0] != 0) {
-        ww->bgpic = d2_FindPic(d2_Forms2[i].pic);
+      if (r2->font[0] != 0)
+        ww->font = d2_FindPic(r2->font);
+      else
+        ww->font = d2_FindPic("_FONT");
+      if (r2->pic[0] != 0) {
+        ww->bgpic = d2_FindPic(r2->pic);
         d2_AddRefcount(ww->bgpic);
       }
-      ww->ml = d2_Forms2[i].m[0];
-      ww->mr = d2_Forms2[i].m[1];
-      ww->mb = d2_Forms2[i].m[3];
-      ww->mt = d2_Forms2[i].m[2];
+      ww->ml = r2->m[0];
+      ww->mr = r2->m[1];
+      ww->mt = r2->m[2];
+      ww->mb = r2->m[3];
       if (ww->flags & 4) {
-        idx = d2_FindPic(d2_Forms2[i].frame);
+        idx = d2_FindPic(r2->frame);
         ww->frame = idx;
         if (idx == -1)
           ww->frame = d2_WinBorderPic;
       }
     }
     k = 0;
-    d2_Objs[ww->parent].buf = &d2_Views[view];
+    d2_Objs[d2_Wins[d2_Views[view].wins[i]].parent].buf = &d2_Views[view];
     win = d2_Views[view].wins[i];
     d2_Views[view].nwins++;
     for (k = 0; k < r->n; k++) {
@@ -4851,16 +4689,14 @@ int d2_OpenForm(short x, short y, char *name) {
         }
         d2_Objs[o].buf = &d2_Views[view];
       }
-      if (r->type[k] == 0x43) {
-        if (strcmp(r->name[k], "") != 0) {
-          idx = txt_FindKey(r->name[k]);
-          if (idx != -1) {
-            o = d2_CreateWinText(r->ix[k], r->iy[k], txt_Ptrs[idx], win);
-            d2_Objs[o].pic = txt_FindKey(r->name[k]);
-            d2_Objs[o].buf = &d2_Views[view];
-          }
-          continue;
+      if (r->type[k] == 0x43 && strcmp(r->name[k], ch_EmptyName) != 0) {
+        idx = txt_FindKey(r->name[k]);
+        if (idx != -1) {
+          o = d2_CreateWinText(r->ix[k], r->iy[k], txt_Ptrs[idx], win);
+          d2_Objs[o].pic = txt_FindKey(r->name[k]);
+          d2_Objs[o].buf = &d2_Views[view];
         }
+        continue;
       }
       if (r->type[k] == 0x41) {
         fl = (unsigned char)r->kind[k];
@@ -4868,8 +4704,8 @@ int d2_OpenForm(short x, short y, char *name) {
                             fl, win);
       } else if (r->type[k] == 0x45) {
         fl = (unsigned char)r->kind[k];
-        o = d2_WinOpenSlider(r->ix[k], r->iy[k], d2_Forms2[i].slen[k], 0, 100,
-                             d2_FindPic(r->name[k]), fl, win);
+        o = d2_WinOpenSlider(r->ix[k], r->iy[k], ((D2FORM2 *)r)->slen[k], 0,
+                             100, d2_FindPic(r->name[k]), fl, win);
       } else
         continue;
       d2_Objs[o].buf = &d2_Views[view];
@@ -4883,18 +4719,19 @@ int d2_OpenForm(short x, short y, char *name) {
       ww->keyidx = idx;
     }
     if (ver == 0) {
+      D2FORM0 *r0 = (D2FORM0 *)r;
       short fnt;
 
-      ww->mr = d2_Forms0[i].m[1];
-      ww->ml = d2_Forms0[i].m[0];
-      ww->mt = d2_Forms0[i].m[2];
-      fnt = (short)d2_Forms0[i].font;
-      ww->mb = d2_Forms0[i].m[3];
+      ww->mr = r0->m[1];
+      ww->ml = r0->m[0];
+      ww->mt = r0->m[2];
+      fnt = (short)r0->font;
+      ww->mb = r0->m[3];
       if (fnt == 0)
         fnt = d2_FindPic("_FONT");
       ww->font = fnt;
-      if (d2_Forms0[i].bgpic > 0)
-        ww->bgpic = d2_Forms0[i].bgpic;
+      if (r0->bgpic > 0)
+        ww->bgpic = r0->bgpic;
     }
   }
   d2_Views[view].active = 1;
@@ -4907,7 +4744,7 @@ int d2_OpenForm(short x, short y, char *name) {
   ww = &d2_Wins[d2_Views[view].wins[0]];
   if (x != 0 && y != 0)
     d2_MoveObj(x, y, ww->parent);
-  if (d2_ScreenW < ww->x + ww->w)
+  if (ww->x + ww->w > d2_ScreenW)
     d2_MoveObj(d2_ScreenW - ww->w, ww->y, ww->parent);
   return view;
 }

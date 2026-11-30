@@ -626,26 +626,7 @@ typedef struct
    the distance (up to 1450). The recoil (sc->recoilStart + 0x54 > sc->now): the fade from the elapsed clock (0.25 per
    ms during the first 4, then (1 - (elapsed - 4) * 0.0125)^2) times 50 pushes the cannon object back along the
    level aim direction and the wimpel out from ai_WimpelPos; after it the wimpel is set back and the cannon object placed at
-   the scene position
-   @deep match-deep 2026-11-17 (s8): 1450 is a LITERAL (kept): its only reader is this function (grep_orig
-   0x5eecac), it sits behind ai_CannonAim's literals 0x5eec9c..0x5eeca8 (literals in function order, each
-   function's in reverse first use) and before svgrave's tables 0x5eecb0; a named const there would have to
-   come first in its object. The 2 ins the literal cost: VC6 moves a literal factor of a product to the end
-   (a*1450*r compiled as a*r*1450); the original multiplies by 1450 first. Lever: the zoom distance as its
-   own statement (fade = (speed*ratio2*0.5+1)*1450; fade = (fade*ratio2 + 50)*zoom): 52 -> 50, = the
-   named-const code. Same code: ratio2*((..)*1450), ((..)*1450)*ratio2 (parens: a trick, not kept);
-   1450*(..)*ratio2 / ratio2*(..)*1450 / (..)*1450*ratio2 as one fade = control; 1450.0 double 54; a k
-   local 57. Left as in prior: frame 0x74 vs 0x78 (v as padded 16-byte slot before pos), the dirZ copy
-   placement. prior: match-deep 2026-11-14: draft 142 -> 50 ins. Levers that moved: pos.w stored as an int
-   0 (CANNONROT, 99 -> the zero web in ebx from the zero block on, as the original); d as a 16-byte
-   D3VECTOR4 (its slot packs with ratio and the qword temps at the original's 0x14); the d copies after the
-   v.x statement (xy9: fpu 55 -> 23). No lever: ai_FloatOne / ai_FloatZero objects (= same distance),
-   recoil x,z,y order, wimpel add order. Left: (1) frame 0x74 vs 0x78: the original has v at 0x24 as a
-   16-byte slot (hole at 0x30) before pos at 0x34; v as D3VECTOR4 gives 0x78 but pos (count 36) then opens
-   its slot before v (27), every shift 162+ ins; splitting pos into rot / w locals (function or block
-   scope) does not share slots. (2) the dirZ copy: the original copies sc->dirZ to its slot (0x1c) after
-   the d2_GetObjValue call and forwards dirX / dirY; ours forwards all three in the 50-ins form, the copy
-   only ... */
+   the scene position */
 void ai_CannonCamera(CANNONSCENE *sc) {
   CANNONROT pos; /* the rotations, then the camera position */
   D3VECTOR v;    /* the aim direction, then the camera rotation */
@@ -1049,15 +1030,7 @@ struct SBBANK;
    building's spreads (gv_CannonScatter, ai_ScatterShot along side / up), the salvo fired (gv_FireShots with
    gv_SalvoCharge) and its slot awaited (pump 0x20007). Then one LOCATIONS\DOMIZIL\KANONE1.esc script per ball
    runs at the barrel's object (sc->obj8c[sel]) with its offset (x, y, z) and the "Explosion" sound plays (the
-   variation 3 for one ball, 2 for two, 1 for three)
-   @deep 476 -> 460 ins: the six vectors fwd / side / up / p1 / p2 / p3 as D3VECTOR4 (the original's frame
-   0x1cc with a 4-byte hole behind each; the frame now equal), copy order fwd x,z,y / up z,x,y (2591 copy
-   orders: best 460). Left (code 276, fpu 166): the x87 stack allocation of the t / p chains (the original
-   keeps a base component with fld st(0) / fst and int-copies one per case), and the ball index a * 12 the
-   original computes after gv_CannonItemFactor (ours before the call into edi). Tried: ball pointer local
-   (500 / 488), size first, 8 spellings of the charge expression (one code), any D3VECTOR4 subset (64; all
-   six best for the frame) (tiebreak: not measured (dcp headers sample ai_CannonExplosion)) prior: x87
-   stack allocation and the a * 12 ball index (the original computes it after gv_CannonItemFactor) are left */
+   variation 3 for one ball, 2 for two, 1 for three) */
 void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec) {
   SHOTREC shotA;
   SHOTREC shotB;
@@ -1065,9 +1038,8 @@ void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec) {
   D3VECTOR4 fwd;
   D3VECTOR4 side;
   D3VECTOR4 up;
-  D3VECTOR4 p1;
-  D3VECTOR4 p2;
-  D3VECTOR4 p3;
+  D3VECTOR4 v3;
+  D3VECTOR4 v4;
   int a;
   int b;
   int cost;
@@ -1078,6 +1050,8 @@ void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec) {
   float speedSpread;
   float charge;
   float size;
+  const G9BALL *bl;
+  float g;
   EVTSCRIPT *e1;
   EVTSCRIPT *e2;
   EVTSCRIPT *e3;
@@ -1091,11 +1065,10 @@ void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec) {
                     &x) == 0)
     return;
   gv_CannonScatter(rec, &spread, &speedSpread);
-  charge =
-      (gv_CannonItemFactor(rec) * ai_CannonBalls[a].b - ai_CannonBalls[a].a) *
-          ((float)b * 0.01f) +
-      ai_CannonBalls[a].a;
-  size = ai_CannonBalls[a].c;
+  g = gv_CannonItemFactor(rec);
+  bl = &ai_CannonBalls[a];
+  charge = (g * bl->b - bl->a) * ((float)b * 0.01f) + bl->a;
+  size = bl->c;
   ai_ShotTableReset();
   fwd.x = sc->dir.x;
   fwd.z = sc->dir.z;
@@ -1107,15 +1080,15 @@ void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec) {
   up.x = sc->up.x;
   up.y = sc->up.y;
   if (sc->selected == 0) {
-    D3VECTOR t;
+    D3VECTOR4 v1;
 
-    t.x = fwd.x * 50.0f;
-    t.y = fwd.y * 50.0f;
-    t.z = fwd.z * 50.0f;
-    p1.x = t.x + sc->pos.x;
-    p1.y = t.y + sc->pos.y;
-    p1.z = t.z + sc->pos.z;
-    ai_InitShot(&shotA, &p1.v, &sc->dir, charge, size, ai_IronDensity);
+    v1.x = fwd.x * 50.0f;
+    v1.y = fwd.y * 50.0f;
+    v1.z = fwd.z * 50.0f;
+    v1.x = v1.x + sc->pos.x;
+    v1.y = v1.y + sc->pos.y;
+    v1.z = v1.z + sc->pos.z;
+    ai_InitShot(&shotA, &v1.v, &sc->dir, charge, size, ai_IronDensity);
     ai_ScatterShot(&shotA, spread, &sc->side, spread, &sc->up, speedSpread);
     h = gv_FireShots(rec, &ai_Chars[ai_PlayerId], &shotA, 0, 0,
                      gv_SalvoCharge(a, b, 1), cost, x);
@@ -1124,28 +1097,32 @@ void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec) {
     z1 = 50;
     n = 1;
   } else if (sc->selected == 1) {
-    D3VECTOR t;
+    D3VECTOR4 w;
+    D3VECTOR4 v2;
 
-    t.x = fwd.x * 40.0f;
-    t.y = fwd.y * 40.0f;
-    t.z = fwd.z * 40.0f;
-    p1.x = p2.x = t.x + sc->pos.x;
-    p1.y = p2.y = t.y + sc->pos.y;
-    p1.z = p2.z = t.z + sc->pos.z;
-    t.x = side.x * 5.0f;
-    t.y = side.y * 5.0f;
-    t.z = side.z * 5.0f;
-    p1.x = t.x + p1.x;
-    p1.y = t.y + p1.y;
-    p1.z = t.z + p1.z;
-    t.x = side.x * -5.0f;
-    t.y = side.y * -5.0f;
-    t.z = side.z * -5.0f;
-    p2.x = t.x + p2.x;
-    p2.y = t.y + p2.y;
-    p2.z = t.z + p2.z;
-    ai_InitShot(&shotB, &p1.v, &sc->dir, charge, size, ai_IronDensity);
-    ai_InitShot(&shotA, &p2.v, &sc->dir, charge, size, ai_IronDensity);
+    w.x = fwd.x * 40.0f;
+    w.y = fwd.y * 40.0f;
+    w.z = fwd.z * 40.0f;
+    v2.x = w.x + sc->pos.x;
+    v2.y = w.y + sc->pos.y;
+    v2.z = w.z + sc->pos.z;
+    v3.x = w.x + sc->pos.x;
+    v3.y = w.y + sc->pos.y;
+    v3.z = w.z + sc->pos.z;
+    w.x = side.x * 5.0f;
+    w.y = side.y * 5.0f;
+    w.z = side.z * 5.0f;
+    v2.x = w.x + v2.x;
+    v2.y = w.y + v2.y;
+    v2.z = w.z + v2.z;
+    w.x = side.x * -5.0f;
+    w.y = side.y * -5.0f;
+    w.z = side.z * -5.0f;
+    v3.x = w.x + v3.x;
+    v3.y = w.y + v3.y;
+    v3.z = w.z + v3.z;
+    ai_InitShot(&shotB, &v2.v, &sc->dir, charge, size, ai_IronDensity);
+    ai_InitShot(&shotA, &v3.v, &sc->dir, charge, size, ai_IronDensity);
     ai_ScatterShot(&shotB, spread, &sc->side, spread, &sc->up, speedSpread);
     ai_ScatterShot(&shotA, spread, &sc->side, spread, &sc->up, speedSpread);
     h = gv_FireShots(rec, &ai_Chars[ai_PlayerId], &shotB, &shotA, 0,
@@ -1158,44 +1135,51 @@ void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec) {
     z2 = 40;
     n = 2;
   } else if (sc->selected == 2) {
-    D3VECTOR t;
+    D3VECTOR4 v1;
+    D3VECTOR4 t;
 
-    t.x = fwd.x * 40.0f;
-    t.y = fwd.y * 40.0f;
-    t.z = fwd.z * 40.0f;
-    p1.x = p2.x = p3.x = t.x + sc->pos.x;
-    p1.y = p2.y = p3.y = t.y + sc->pos.y;
-    p1.z = p2.z = p3.z = t.z + sc->pos.z;
+    v1.x = fwd.x * 40.0f;
+    v1.y = fwd.y * 40.0f;
+    v1.z = fwd.z * 40.0f;
+    v4.x = v1.x + sc->pos.x;
+    v4.y = v1.y + sc->pos.y;
+    v4.z = v1.z + sc->pos.z;
+    v3.x = v1.x + sc->pos.x;
+    v3.y = v1.y + sc->pos.y;
+    v3.z = v1.z + sc->pos.z;
+    v1.x = v1.x + sc->pos.x;
+    v1.y = v1.y + sc->pos.y;
+    v1.z = v1.z + sc->pos.z;
     t.x = up.x * 5.0f;
     t.y = up.y * 5.0f;
     t.z = up.z * 5.0f;
-    p3.x = t.x + p3.x;
-    p3.y = t.y + p3.y;
-    p3.z = t.z + p3.z;
+    v1.x = t.x + v1.x;
+    v1.y = t.y + v1.y;
+    v1.z = t.z + v1.z;
     t.x = up.x * -3.0f;
     t.y = up.y * -3.0f;
     t.z = up.z * -3.0f;
-    p1.x = t.x + p1.x;
-    p1.y = t.y + p1.y;
-    p1.z = t.z + p1.z;
-    p2.x = t.x + p2.x;
-    p2.y = t.y + p2.y;
-    p2.z = t.z + p2.z;
+    v4.x = t.x + v4.x;
+    v4.y = t.y + v4.y;
+    v4.z = t.z + v4.z;
+    v3.x = t.x + v3.x;
+    v3.y = t.y + v3.y;
+    v3.z = t.z + v3.z;
     t.x = side.x * 5.0f;
     t.y = side.y * 5.0f;
     t.z = side.z * 5.0f;
-    p1.x = t.x + p1.x;
-    p1.y = t.y + p1.y;
-    p1.z = t.z + p1.z;
+    v4.x = t.x + v4.x;
+    v4.y = t.y + v4.y;
+    v4.z = t.z + v4.z;
     t.x = side.x * -5.0f;
     t.y = side.y * -5.0f;
     t.z = side.z * -5.0f;
-    p2.x = t.x + p2.x;
-    p2.y = t.y + p2.y;
-    p2.z = t.z + p2.z;
-    ai_InitShot(&shotC, &p1.v, &sc->dir, charge, size, ai_IronDensity);
-    ai_InitShot(&shotA, &p2.v, &sc->dir, charge, size, ai_IronDensity);
-    ai_InitShot(&shotB, &p3.v, &sc->dir, charge, size, ai_IronDensity);
+    v3.x = t.x + v3.x;
+    v3.y = t.y + v3.y;
+    v3.z = t.z + v3.z;
+    ai_InitShot(&shotC, &v4.v, &sc->dir, charge, size, ai_IronDensity);
+    ai_InitShot(&shotA, &v3.v, &sc->dir, charge, size, ai_IronDensity);
+    ai_InitShot(&shotB, &v1.v, &sc->dir, charge, size, ai_IronDensity);
     ai_ScatterShot(&shotC, spread, &sc->side, spread, &sc->up, speedSpread);
     ai_ScatterShot(&shotA, spread, &sc->side, spread, &sc->up, speedSpread);
     ai_ScatterShot(&shotB, spread, &sc->side, spread, &sc->up, speedSpread);

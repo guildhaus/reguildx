@@ -397,26 +397,7 @@ void ai_GraveDeadName(GVGRAVE *e, char *out);
    ai_GraveDeadDescription) centred in font 0x54, and the five traits as "%s:" labels (txt 0x16b7 ..) with a value bar each.
    Section 7: a free grave shows its size's name (txt 0x4100), else the holder (the character's name, or the
    item of that id), the year "AD %i" (until + 1400) and the state in percent (txt 0x4101 .. 0x4103); with flag 1
-   a slider (0xbf, txt 0x42f1) 0xb4 wide is added at the bottom. The scroll position is restored
-   @deep s36: the trait loop as for (k = 0; k < 5; k++, y += 0xd) (the original increments k before y: inc
-   ebx / add esi,0xd): 22 -> 20 ins, kept. Left: the constant 0 web only (c2trace: const#0#28 lines 717-795
-   takes ebp in pass 7 at savings 0; the original's 0 piece ends at the fill loop, push 0 / test after it)
-   and the n=0 slot store before the first loop. No lever (= control): items local dropped for ((GVWIN
-   *)w)->items (24), the fill through items[] (24, other code), loop 1 through w->items, NULL, !flag, c !=
-   0, item = items + i, separate obj locals for the text objects / trait labels, saved = 0 moved after the
-   fill (22, other bytes). climb round 1: nothing. prior: draft 30 -> shape 22 ins. Kept: the labels "%s:"
-   / "%1N3" (literals of this unit's run since s11); the item fill as the plain index loop ((GVWIN
-   *)w)->items[i].grave / id / btn (gives the original's lea [n*3+0x51] form; the int-pointer walk is
-   gone); the collect loop as items[n].f with n++ (the item++ walk: 24, a count-free bound in the for: 34).
-   Left: the constant 0 web: the original zeroes ebp at entry, re-zeroes it only on the collect loop's path
-   (xor ebp,ebp before the join) and later pushes immediates / test; ours keeps const#0 in ebp after the
-   main loop (push ebp x2 for sv_CreateScrollButtons, cmp esi,ebp / mov [esp+0x10],ebp, cmp eax,ebp, an
-   extra xor ebp,ebp after the main loop, the n spill before the collect loop moving the jle target).
-   Tried: 6 fill store orders (all worse), saved = 0 in an else (25), n = 0 in the for-init / while fill /
-   init order (= one code), flip.py --want two push 0 (25 mutants, only meaning-changing ones closer: the
-   fill's grave = 0 constant is the reference that decides). Open: M10 100.0f vs ai_FloatHundred (no view
-   of full_rdata_5ebb40 in sv_t). Next: c2trace.py on the const#0 pieces (ids 1/2/3 of 6 webs) to see which
-   web takes ebp. (tiebreak: not measured (dcp headers sample ai_GraveDetail)) */
+   a slider (0xbf, txt 0x42f1) 0xb4 wide is added at the bottom. The scroll position is restored */
 void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
   int i;
   GVENTRY *e;
@@ -434,18 +415,19 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
   int k;
 
   saved = 0;
-  n = 0;
   e = w->rows[w->sel].entry;
   items = w->items;
   count = gv_EntryCounts[e->size];
+  k = 0;
   for (i = 0; i < count; i++) {
     if (e->grave[i].id != -1) {
-      items[n].grave = &e->grave[i];
-      items[n].id = e->grave[i].id;
-      items[n].btn = -1;
-      n++;
+      items[k].grave = &e->grave[i];
+      items[k].id = e->grave[i].id;
+      items[k].btn = -1;
+      k++;
     }
   }
+  n = k;
   for (i = n; i < 8; i++) {
     w->items[i].grave = 0;
     w->items[i].id = -1;
@@ -493,7 +475,7 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
       x = d2_CreateWinText(0x28, y, buf, w->detail);
       d2_Objs[x].w = 300;
       d2_SetObjFont(x, 0x54);
-      sv_ValueBar(0xa0, y, item->grave->traits[k], 0x4df);
+      sv_ValueBar(0xa0, y, items[i].grave->traits[k], 0x4df);
     }
   }
   d2_Wins[w->detail].scrollY = saved;
@@ -593,26 +575,9 @@ typedef struct GVPICK {
    selects it (list and detail redrawn), on a dead person (flag 0) or the slider (flag 1) fills out and calls cb
    (or ends the window when out is wanted and there is no cb); 150 ms after the start everything is redrawn every
    frame
-   @deep match-deep 2026-11-14 (256 ins kept; headers sample: insensitive, 32 samples one codegen). Read
-   again: the original puts the right-button sv_PopRequest store out of line (cmp [rup],ebp / jne, the
-   store cross-jumped with the flag-1 one): if (dm_L.rup == 0) { if (d2_ClickedId != -1) {..} } else
-   sv_PopRequest = 1; gives that layout (and the && form the same code) but 312 ins: the allocation is the
-   real difference. c2trace on that form: rec is queued at prio 124 and gets ebx, out at 94 is split (its
-   loop piece goes to the stack); in the original rec lives on the stack ([esp+0x1f4] at every use), out in
-   edi, w[0x4d] in ebx, ebp the cached zero that becomes the walking pointer of the three click loops (lea
-   ebp,[esp+0x6c] / +0x80 / +0x18c) and is re-zeroed at the loop latch (xor ebp,ebp behind the entry jmp).
-   Next: find the reference that the original's out had more (or rec fewer) in the loop - the out fill /
-   pick fill blocks and the three redraw calls are the candidates; the redraw-bit / handled flags are as
-   the original (for (..; !handled && i < N; ..) matches the bottom test). (tiebreak: insensitive) prior:
-   reconstructed in full from the original (every instruction read: the setup with the seven section
-   windows, the frame loop with the size-button, row, dead-person and slider clicks, the out / callback
-   picks, the three redraw bits); the statements and the branch structure match (each hunk's jumps go to
-   the same statements). Left is allocation: the original keeps out in edi, w[0x4d] in ebx and ebp as the
-   zero / loop pointer, rec on the stack ([esp+0x1f4] at every use); ours keeps rec in ebx, w[0x4d] in ebp
-   and out on the stack, so every out store, gv_EntryIndex(rec->yard) push and redraw call differs by
-   register (the regs / code hunks 0x583247 .. 0x583376, 0x5834ad .. 0x5835f1, 0x583644 .. 0x5836a7); with
-   ebp free the original strength-reduces the size-button loop to a walking pointer (lea ebp,[esp+0x6c];
-   add ebp,4) where ours indexes [esp+eax*4+0x6c], keeps the redraw bits in memory across ... */
+   @original the window record is reached through a pointer to the local w (pw): with it VC6 strength-reduces the
+   size loop's sizeBtns[i] into the walking pointer (lea ebp,[esp+0x6c] / add ebp,4) as the original; w.x directly
+   keeps the scaled index and the whole loop's allocation moves */
 void ai_GraveWindow(GVPICK *out, AIBLD *rec, char *title, int flag,
                     void (*cb)(AIBLD *rec, GVPICK *pick)) {
   int redraw;
@@ -622,160 +587,134 @@ void ai_GraveWindow(GVPICK *out, AIBLD *rec, char *title, int flag,
   int prevSize;
   GVPICK pick;
   GVPICK whole;
-  GVWIN w;
+  GVWIN w, *pw;
   int handled;
   int i;
   int win;
 
+  pw = &w;
   next = d3_Time;
   if (out) {
     out->entry = 0;
     out->grave = 0;
   }
   win = d2_OpenForm(0, 0, "Locations\\Friedhof\\Graves");
-  w.win = win;
+  pw->win = win;
   d2_SetPointerSprite(0, 0);
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  w.title = d2_LastWindow;
+  pw->title = d2_LastWindow;
   io_PrintText((intptr_t)"$C$Z%s", title);
   d2_SetForm(win, 2);
-  w.list = d2_LastWindow;
+  pw->list = d2_LastWindow;
   d2_SetForm(win, 3);
-  w.detail = d2_LastWindow;
+  pw->detail = d2_LastWindow;
   d2_SetForm(win, 6);
-  w.sizes = d2_LastWindow;
+  pw->sizes = d2_LastWindow;
   d2_SetForm(win, 4);
-  w.listScroll = d2_LastWindow;
+  pw->listScroll = d2_LastWindow;
   d2_SetForm(win, 5);
-  w.detailScroll = d2_LastWindow;
+  pw->detailScroll = d2_LastWindow;
   d2_SetForm(win, 7);
-  w.info = d2_LastWindow;
-  w.size = 0;
-  w.sel = 0;
-  w.item = 0;
-  ai_GraveSizeButtons(rec, &w);
-  ai_GraveList(rec, &w, -1);
-  ai_GraveDetail(rec, &w, -1, flag);
-  next += 0x96;
+  pw->info = d2_LastWindow;
+  pw->size = 0;
+  pw->sel = 0;
+  pw->item = 0;
+  ai_GraveSizeButtons(rec, pw);
+  ai_GraveList(rec, pw, -1);
+  ai_GraveDetail(rec, pw, -1, flag);
   d2_ClickedId = -1;
   do {
     redraw = 0;
     handled = 0;
-    prevSize = w.size;
-    detailRow = w.sel;
-    if (d3_Time > next)
+    prevSize = pw->size;
+    detailRow = pw->sel;
+    if (d3_Time > next + 0x96)
       redraw = 7;
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
     } else if (d2_ClickedId != -1) {
       for (i = 0; !handled && i < 4; i++) {
-        if (d2_PointerObj == w.sizeBtns[i] && i != w.size) {
-          redraw |= 7;
-          w.size = i;
-          w.sel = 0;
+        if (d2_PointerObj == pw->sizeBtns[i] && i != pw->size) {
+          pw->size = i;
+          pw->sel = 0;
           detailRow = -1;
           handled = 1;
+          redraw |= 7;
         }
       }
       for (i = 0; !handled && i < 0x10; i++) {
-        if (d2_PointerObj == w.rows[i].btn && i != w.sel) {
-          w.sel = i;
-          redraw |= 3;
+        if (d2_PointerObj == pw->rows[i].btn && i != pw->sel) {
+          pw->sel = i;
           handled = 1;
+          redraw |= 3;
         }
       }
       if (flag == 0) {
         for (j = 0; !handled && j < 8; j++) {
-          if (d2_PointerObj != w.items[j].btn)
+          if (d2_PointerObj != pw->items[j].btn)
             continue;
-          w.item = j;
+          pw->item = j;
           handled = 1;
           if (out) {
-            out->entry = w.rows[w.sel].entry;
+            out->entry = pw->rows[pw->sel].entry;
             out->size = out->entry->size;
             out->index = gv_EntryIndex(rec->yard, out->entry);
-            out->grave = w.items[j].grave;
+            out->grave = pw->items[j].grave;
             out->id = out->grave->id;
           }
           if (cb) {
-            pick.entry = w.rows[w.sel].entry;
+            pick.entry = pw->rows[pw->sel].entry;
             pick.size = pick.entry->size;
             pick.index = gv_EntryIndex(rec->yard, pick.entry);
-            pick.grave = w.items[j].grave;
+            pick.grave = pw->items[j].grave;
             pick.id = pick.grave->id;
-            d2_SetViewEnabled(w.win, 0);
+            d2_SetViewEnabled(pw->win, 0);
             cb(rec, &pick);
-            d2_SetViewEnabled(w.win, 1);
+            d2_SetViewEnabled(pw->win, 1);
           } else if (out) {
             sv_PopRequest = 1;
           }
         }
-      } else if (flag == 1 && d2_PointerObj == w.slider) {
+      } else if (flag == 1 && d2_PointerObj == pw->slider) {
         if (out) {
-          out->entry = w.rows[w.sel].entry;
+          out->entry = pw->rows[pw->sel].entry;
           out->size = out->entry->size;
           out->index = gv_EntryIndex(rec->yard, out->entry);
           out->grave = 0;
           out->id = -1;
         }
         if (cb) {
-          whole.entry = w.rows[w.sel].entry;
+          whole.entry = pw->rows[pw->sel].entry;
           whole.size = whole.entry->size;
           whole.index = gv_EntryIndex(rec->yard, whole.entry);
           whole.grave = 0;
           whole.id = -1;
-          d2_SetViewEnabled(w.win, 0);
+          d2_SetViewEnabled(pw->win, 0);
           cb(rec, &whole);
-          d2_SetViewEnabled(w.win, 1);
+          d2_SetViewEnabled(pw->win, 1);
         } else if (out) {
           sv_PopRequest = 1;
         }
       }
     }
     if (redraw & 4)
-      ai_GraveSizeButtons(rec, &w);
+      ai_GraveSizeButtons(rec, pw);
     if (redraw & 2)
-      ai_GraveList(rec, &w, prevSize);
+      ai_GraveList(rec, pw, prevSize);
     if (redraw & 1)
-      ai_GraveDetail(rec, &w, detailRow, flag);
+      ai_GraveDetail(rec, pw, detailRow, flag);
   } while (sv_RunFrame(ai_GraveWindow, 0x677c7) != 0);
-  d2_CloseView(w.win);
+  d2_CloseView(pw->win);
 }
 /* 0x583700, the detail of the grave in the rent-a-grave window (ai_GraveDetailOpen): w = its window (GVDETAILWIN: the list
    and scroll sections, the grave's entry, size and index as in GVPICK, the items (GVITEM)). As ai_GraveDetail without the selection: the used graves of the entry become the items, the rest
    is cleared; sections 2 / 3 / 5 get "$C" and the scroll buttons; per item, one window height apart, the frame
    picture 0x6c7 with the dead person's icon (interactive), the name and second line centred in font 0x54 and the
    five traits with their value bars. Section 5: the player's character as the holder, the year "AD %i" (until +
-   1400) and the care in percent (txt 0x4101 .. 0x4103); the scroll position is kept
-   @deep deep s39: nothing kept (31). What the original has: n in esi and e in ebx (ours e esi / n ebx), no
-   home store of n = 0 at entry and ONE store behind the collect loop's join (cmp esi,8 / mov
-   [esp+0x18],esi; the count <= 0 jle lands on the cmp). c2trace: pass 2 serves e#2 (prio 76) before n#2
-   (74) and the first served takes esi; --prio: block 0 (P 7) gives e +28 / n +14, the test block (P 4, w
-   2) e +16 / n -8, the fill guard and preheader n +4 / +30, the pre-show block (P 13) n +26 / e -13: n
-   needs +3. flip.py --want 'cmp esi, 8': 30 hits, the count-keeping ones all change a const-0 reference
-   (items[i].grave = 1, sv_CreateScrollButtons(1, 0 ..), show loop i = 1, n++ doubled,
-   sv_CreateScrollButtons doubled): one more or one fewer zero reference flips the pair, as in
-   ai_GraveDetail. = control (no lever): for (i = n = 0 ..), for (i = n ..), n = 0 in the for-init, e
-   before n / count before n, dead inits (saved / item / x / y / k / i / count = 0), a second variable for
-   the count behind the collect loop (used = n, count = n, the fill loop on n itself); a GVGRAVE *g block
-   pointer in the collect loop: 62. climb round 1: nothing (184 mutants). prior: draft 70 -> 31 ins. Kept:
-   the collect and fill loops as plain index loops on ((GVDETAILWIN *)w)->items[n] / [i] (the item++ walk
-   and the int-pointer fill walk gone: 70 -> 33, the e / n stores and the IV base on the id field now as
-   the original), the labels "%s:" / "%1N3" (literals since s11), the trait loop's y += 0xd in the for
-   increment (the original's inc before add esp: order 16 -> 12). Left: e and n swap registers (ours e esi
-   / n ebx, the original n esi / e ebx: c2trace has the e piece at prio 76 vs n 74, so e is served first),
-   plus the n = 0 home store at entry (mov [esp+0x18],esi before the loop; the original stores n once after
-   it). flip.py --want 'mov ebx, [edi+28]' found 27 hits, all removing a const 0 reference
-   (sv_CreateScrollButtons 0,0 -> 1: 7 ins; the fill's grave = 0 -> 1: 7; the show loop's i = 0: 11) or an
-   e reference (e->grave read through w->entry in the loop: 8; count from w->size: 7, a meaning change) -
-   the same const#0 web as the sibling ai_GraveDetail. No lever: init order n / e / count (3 orders,
-   for-init n = 0, entry field spelling, declaration order: = control), continue / n++ in the index / while
-   fill (= control), a GVGRAVE *g walk (50), id through items[n].grave (55), btn before id (66), the item
-   pointer for-walk in the show loop (45). Open: M10 100.0f vs ai_FloatHundred (no view in sv_t) (tiebreak:
-   not measured (dcp headers sample ai_RentGraveDetail)) */
+   1400) and the care in percent (txt 0x4101 .. 0x4103); the scroll position is kept */
 void ai_RentGraveDetail(GVDETAILWIN *w) {
   GVENTRY *e;
   GVITEM *item;
@@ -793,17 +732,18 @@ void ai_RentGraveDetail(GVDETAILWIN *w) {
   int y;
   int k;
 
-  n = 0;
   e = w->entry;
   count = gv_EntryCounts[e->size];
+  k = 0;
   for (i = 0; i < count; i++) {
     if (e->grave[i].id != -1) {
-      w->items[n].grave = &e->grave[i];
-      w->items[n].id = e->grave[i].id;
-      w->items[n].btn = -1;
-      n++;
+      w->items[k].grave = &e->grave[i];
+      w->items[k].id = e->grave[i].id;
+      w->items[k].btn = -1;
+      k++;
     }
   }
+  n = k;
   for (i = n; i < 8; i++) {
     w->items[i].grave = 0;
     w->items[i].id = -1;

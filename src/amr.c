@@ -2370,20 +2370,7 @@ int ai_ExecuteRepairBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
     fin->renovationSpent = (int)(fin->renovationSpent + s1->fvalue);
   return 15;
 }
-/* 0x497fa0, decide of action 16: buy an offered building (event 0x1b, kinds 4..7 as its orders allow, o1 kind 0 or kind 5 naming the kind) when two thirds of the money cover the price (o1 kind 4, 16), else a credit for the difference (ai_DecideTakeCredit) when the price is low against the equipment value
-   @deep size queue s19: the return tails' polarity (if (o1->kind == 0) return 0; return 16; and the kind 5
-   twin, its return 0 falling to the final one; 5 combinations) = control, raw 1309 each: the unmerged
-   credit tail (the original's kind 5 copy jmps into the kind 0 copy's fmul) is the whole gap, as the prior
-   note explains. prior: Kept: bt = &ai_BTypes[..] between lo = 0 and hi = 0 (climb swap@27: 109 -> 63 ins
-   / 401 bytes). Main hunk: the original's kind 5 credit tail jumps into the kind 0 copy at its fmul -0.5
-   (jmp 0x4982c7), ours keeps two copies (432 vs 409 ins). Tail merge research (python
-   tools/c2dag/c2tail.py src/am.c ai_DecideBuyBuilding --tries --il merge; notes/vc6-matching.md 'How VC6
-   merges tails'): the two credit tails ARE compared by the pair merger (FUN_1074633c, both jmps to the
-   exit label) and are equal for 20 instructions back to fidiv [r] (C2DAG_TRYDUMP=1: 'pair equal 20'), but
-   both copies are entered by fall-through, so the merge needs a size above 22 and this x87 / call run
-   measures 20 ('pair bytes 20'): no pair merge with this tail, in ours or the original. The original's
-   shape (kind 5 jumps INTO the kind 0 copy, the kept copy has the epilogue) is cross-jumping (xjump, no
-   size limit; its reg... */
+/* 0x497fa0, decide of action 16: buy an offered building (event 0x1b, kinds 4..7 as its orders allow, o1 kind 0 or kind 5 naming the kind) when two thirds of the money cover the price (o1 kind 4, 16), else a credit for the difference (ai_DecideTakeCredit) when the price is low against the equipment value */
 
 int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ORDMSG buf;
@@ -2392,7 +2379,7 @@ int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   AIJOB *j;
   AIBTYPE *bt;
   unsigned int lo, hi;
-  int i, n, lim, v, r;
+  int i, n, lim, r;
 
   if (p->kind == 3)
     return 0;
@@ -2457,13 +2444,13 @@ found:
            (bl->type == 6 && ok[2]) || (bl->type == 7 && ok[3]))) {
         for (j = he_FindEvent(1, 0, 0x1b); j; j = he_NextEvent()) {
           if (j->u.id == bl->id) {
-            v = j->salePrice;
-            if (lim < v) {
-              r = gm_EquipmentValue(bl, bl->level);
-              if ((float)(v - lim) / v <
-                  (float)((float)(v - r) / r * -0.5f) + 0.25f) {
+            int price = j->salePrice;
+            if (lim < price) {
+              int worth = gm_EquipmentValue(bl, bl->level);
+              if ((float)(price - lim) / price <
+                  (float)((float)(price - worth) / worth * -0.5f) + 0.25f) {
                 o1->kind = 0x12;
-                o1->arg = v - lim;
+                o1->arg = price - lim;
                 return ai_DecideTakeCredit(0x10, p, b, o1, o2);
               }
               return 0;
@@ -2476,11 +2463,11 @@ found:
         }
       }
     }
-    if (o1->kind != 0)
-      return 16;
-    return 0;
-  }
-  if (o1->kind == 5) {
+    if (o1->kind == 0)
+      return 0;
+  } else {
+    if (o1->kind != 5)
+      return 0;
     if (o1->ref == 4 && !ok[0])
       return 0;
     if (o1->ref == 5 && !ok[1])
@@ -2493,13 +2480,13 @@ found:
       if ((unsigned char)ai_BTypes[bl->type].kind == o1->ref) {
         for (j = he_FindEvent(1, 0, 0x1b); j; j = he_NextEvent()) {
           if (j->u.id == bl->id) {
-            v = j->salePrice;
-            if (lim < v) {
-              r = gm_EquipmentValue(bl, bl->level);
-              if ((float)(v - lim) / v <
-                  (float)((float)(v - r) / r * -0.5f) + 0.25f) {
+            int price = j->salePrice;
+            if (lim < price) {
+              int worth = gm_EquipmentValue(bl, bl->level);
+              if ((float)(price - lim) / price <
+                  (float)((float)(price - worth) / worth * -0.5f) + 0.25f) {
                 o1->kind = 0x12;
-                o1->arg = v - lim;
+                o1->arg = price - lim;
                 return ai_DecideTakeCredit(0x10, p, b, o1, o2);
               }
               return 0;
@@ -2512,11 +2499,10 @@ found:
         }
       }
     }
-    if (o1->kind != 5)
-      return 16;
-    return 0;
+    if (o1->kind == 5)
+      return 0;
   }
-  return 0;
+  return 16;
 }
 /* 0x498470, execute of action 16 (ai_DecideBuyBuilding): buys the building s1->ref at the price of its offer (event 0x1b) through gm_SellBuilding, 16; 0 without an offer */
 
@@ -6657,27 +6643,7 @@ int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
    building 0x17..0x1a): repair a run-down hall (sub-action 0xf, 50 / 30 / 10 points), else make a good for it
    (ai_FindGoodToMake, sub-action 0x39), else build the next type of its line; when the treasury (object 0x142)
    cannot pay, a credit to it (o1 kind 1, o2 kind 0x12) from the character's money above 80000 (a quarter, half
-   for the new type)
-   @deep 108 ins (register research). The priority is not linear in savings: prio = sum over blocks of
-   refcost*P*w where referenced, -P*w per block lived through unreferenced, P = distinct values referenced
-   in the block (c2trace --prio '^_(o1|money|o|lvl)$'). Tree (goto): o1 43 < money 49 (o1 +36 credit block
-   P6, +56 new-type block P7, +30 end credit P5, -65 over blocks 2..27 as a live parameter). Two copies
-   (build/c2dag/trace/am_two_fs_cse_c2.c): the second credit copy adds +30, o1 69 > o 60 > lvl 48 > money
-   47; the original needs o1 below all four (bl esi, o ebp, money edi, ebx lvl): 23 points less, i.e. o1's
-   three credit stores in blocks with fewer distinct values, or o1 living through more referencing-free
-   blocks. Tried this round, = control: an empty statement or label before credit:, a label after the good
-   path's goto, do..while (0) around the credit tests (block shape levers that fixed ai_FillNearRing do not
-   move this layout). Next: --prio on each two-copy spelling, look for one whose copies have P <= 4 in the
-   o1 store blocks. prior: Session 2 kept (108 ins, frame 0x64): literal 1 for o1->arg2 (no c), 'amt +
-   0x20' written twice in both credit blocks (the 0.5 credit: amt in [esp+0x10], amt+0x20 in esi = a CSE;
-   drops the money / n spill slots, money gets edi). Left: block layout + the allocation it implies. By the
-   DFS block order (jump edge first, RPO) the original's 0.25 credit inline right after the repair test,
-   with the good path's 'jl' back to its first instruction, needs the good path to have NO edge to the
-   credit at block-order time: two full credit copies, cross-jumped after allocation (a goto from the good
-   path, the credit text in the good path, goto good, if/else spellings, a goto into the stores after a
-   partial copy (cut1..3, with block or function-scope AIARGs): all place the credit after the good path or
-   break the frame). But every two-copy spelling (two_fs/two_blk x inc/cse, a __inline helper, a c=1
-   variab... */
+   for the new type) */
 
 int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIBLD *bl;
@@ -6685,7 +6651,8 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIOBJ *o;
   unsigned char k;
   signed char lvl;
-  int money, need, amt, n, m;
+  int money, need, amt, n, m, credit;
+  AIARG s1, s2, b1, b2;
 
   if (f != 0 || o1->kind != 0 || a != 0)
     return 0;
@@ -6705,12 +6672,10 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o = gm_Query(bl->objList, 2, 6, 0, 0x142);
   money = gm_SumListAmounts(o->list, ai_OwnPlayer);
   lvl = bl->level;
+  credit = 0;
   if (lvl < util_Random(0x10) + 0x32 && !(bl->flags5a & 4)) {
-    AIARG s1;
-    AIARG s2;
-
-    s1.kind = 4;
     s1.ref = bl->id;
+    s1.kind = 4;
     s1.arg = 1;
     if (lvl < 0x21)
       need = 0x32;
@@ -6727,26 +6692,13 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       *o2 = s2;
       return n;
     }
-    amt = ai_RepairCost(bl, need);
-    if (amt > money) {
-    credit:
-      m = gm_CharCurrency(p, ai_OwnPlayer);
-      if (m < 80000)
-        return 0;
-      if ((int)((m - 80000) * 0.25f) < amt + 0x20)
-        return 0;
-      o1->kind = 1;
-      o1->ref = o->objId;
-      o1->arg2 = 1;
-      o2->arg = amt + 0x20;
-      o2->kind = 0x12;
-      return 0x39;
+    n = ai_RepairCost(bl, need);
+    if (n > money) {
+      amt = n;
+      credit = 1;
     }
   }
-  if (ai_FindGoodToMake(&f, &a, bl, 0) != 0) {
-    AIARG b1;
-    AIARG b2;
-
+  if (credit == 0 && ai_FindGoodToMake(&f, &a, bl, 0) != 0) {
     b1.kind = 2;
     b1.ref = f;
     b1.arg = 1;
@@ -6756,21 +6708,37 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (a != -1) {
       b2.kind = 1;
       b2.ref = a;
+      b2.arg = 1;
     } else {
       b2.kind = 4;
       b2.ref = bl->id;
+      b2.arg = 1;
     }
-    b2.arg = 1;
     b2.fvalue = 0.0f;
     amt = (int)gm_GoodsPrice(f, ai_OwnPlayer);
     if (amt < money)
-      goto credit;
-    n = ai_ChooseSubAction(0x39, p->id, 1, &b1, &b2);
-    if (n == 0)
+      credit = 1;
+    else {
+      n = ai_ChooseSubAction(0x39, p->id, 1, &b1, &b2);
+      if (n == 0)
+        return 0;
+      *o1 = b1;
+      *o2 = b2;
+      return n;
+    }
+  }
+  if (credit != 0) {
+    m = gm_CharCurrency(p, ai_OwnPlayer);
+    if (m < 80000)
       return 0;
-    *o1 = b1;
-    *o2 = b2;
-    return n;
+    if ((int)((m - 80000) * 0.25f) < amt + 0x20)
+      return 0;
+    o1->kind = 1;
+    o1->ref = o->objId;
+    o1->arg2 = 1;
+    o2->arg = amt + 0x20;
+    o2->kind = 0x12;
+    return 0x39;
   }
   t = &ai_BTypes[bl->type];
   if (bl->flags5a & 0x45)

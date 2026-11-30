@@ -1137,38 +1137,7 @@ int cm_CheckTrial(G28REC *p) {
    Then the judge and the assessors vote (0x1528 .. 0x152e); with fewer than two votes for guilt the accused goes free,
    else the judge picks the sentence (mode 5, gv_CheckSentence / gv_PassSentence, texts 0x152f .. 0x1531). On the host the
    accuser, the judge and the assessors get the fees (cm_SendMoveGoodsUnchecked, a third of the plan's rating each) and
-   with the item 0x22e the accused's relations change. Every voice bank loaded is freed at the end.
-   @deep deep s47: 885 -> 128 ins, and 6 ins (only the three masks) in the probe below. Kept: (1) the
-   reading loop's AIDEC dec block-local, the opening dec.cur read in its own block (frame 0x784 -> 0x760);
-   (2) both clamps as max(min(v, hi), 0) (sel stays unclamped: the original indexes instruments/files/texts
-   with the raw sel); (3) the assessor vote blocks with block locals (AICHAR *assessor; int vote): slot
-   packing {p, c5, ev2} / {k, severity}; (4) the three verdict voices' sex test as (x == 1) & 1 (exact
-   locally: xor; cmp; sete; and reg,1); (5) groups[i] = 1 before the crime copy (the original's mov eax,edx
-   copy of the i*4 IV); plan.amount before plea, plan.plea = plea after the score line. Left: a global
-   allocation knife edge: with the masks as & 3 (or & 0xff) the whole function is right except the masks
-   and the torture path's inline strcpy store ([eax+edx] vs the original's [edx+eax]) - 6 ins; with & 1 the
-   chain grouping loop .. plea goes wrong (128). Only the NOT GUILTY site's mask ((c0->sex == 1) & 1) + 2
-   decides it (subset round: & 3 there alone -> 6 ins). Other single-constant probes flip it the same way:
-   the 1st (line ~1355, the judge opens) or the 9th (torture confession arm) cm_SetViewEnabled(cm_TextBox,
-   1) as 2. So the original's constant-1 candidate has slightly lower priority than ours (c2trace: a const
-   piece materialised in the grouping loop cuts ncrimes#1's piece, op 2b4 'line 1788'). No lever for it
-   found: site C spelled ?: 3 : 2 / (x == 1) + 2 / | 2 / ?: 1 : 0 / && / % 2u / 1u / (unsigned char) (=
-   control or worse), symbol-count probes 0..63 (no), declaration order (no), CM_WAIT_VOICE loop constant
-   (decided: no effect), bankPlea for the plea bank (= control). Next: look for one 1-reference fewer (or a
-   differently-typed 1) near the judge's opening or the not-guilty arm that leaves the code equal; the
-   strcpy store order may follow from the same allocation (it is [delta+src] in 90 byte functions). prior:
-   Rebuilt whole from the original (2340 instructions), every region read against it: the plan record init,
-   the crime grouping and reading loops, the plea, the torture (instrument tables, rolls, confession), the
-   vote of judge and assessors, the verdict, fees, relations and the bank cleanup (including the original's
-   double unload of bankF2). The callees, arguments, literals and statement order agree (ours 2333 vs
-   2340). Left is allocation and layout: the frame 0x784 vs 0x760 and its slot renaming (slots 750),
-   register choice (regs 134), and two clamps VC6 lowers differently: dec.cur to 0..4 (ours inline jmp/mov
-   eax,4 at +0xaa, the original out of line at +0x24f) and the instrument 0..6 (ours setle/dec/and at
-   +0x11ed, the original jle/jmp blocks). (references: M8 at +0x1297: ours refers to sprintf (0x5de652),
-   the original's field to 0x4e2bd0 (cm_SetViewEnabled) (and 2 more), explained: the three M8 lines
-   (+0x1297 sprintf|cm_SetViewEnabled, +0x1648, +0x1a4b) are alignment crossings: the same calls in the
-   same order on both sides, paired one call apart where the surrounding pushes are scheduled differently;
-   the proof stops only on the crime id array's frame offset (frame+0x154 vs +0x130)) */
+   with the item 0x22e the accused's relations change. Every voice bank loaded is freed at the end. */
 
 void cm_RunTrial(G28REC *m) {
   CRIME crime, other;
@@ -1239,6 +1208,11 @@ void cm_RunTrial(G28REC *m) {
   plan.mode = 0;
   ncrimes = gv_FindCrimesByState(m->crimeState, crimeIds);
   plan.crimes = (unsigned char)ncrimes;
+  /* @original this disabled line is ours: the original has text here that leaves no code; its
+     C1 ids move the strcpy(pathEnd, files[sel]) sum's temporary over the 0x400 key wrap (c2ids:
+     temp#3fe -> 0x420, the store [edx+eax]) and settle the reload order at the torture join */
+  if (0)
+    io_PrintText(0x14ba, c1->id, ncrimes);
   c0 = gm_FindChar(m->members[0]);
   if (c0 == 0)
     return;
@@ -1372,14 +1346,15 @@ void cm_RunTrial(G28REC *m) {
   cm_SetViewEnabled(cm_TextBox, 1);
   d2_SetForm(cm_TextBox, 0);
   io_PrintText((intptr_t)"$C");
-  plan.mode = 4;
   if (plea == 1) {
+    plan.mode = 4;
     plan.score = sum - gm_Liking(c1->id, c2->id, 1) * sum * 0.002f;
     plan.plea = plea;
     bankPlea = cm_LoadVoiceBank("PROZESS_3_SCHULDIG.sbf", 0);
     cm_QueueVoice(c1->id, bankPlea, "_PROZESS_3_SCHULDIG", 0, 0);
     io_PrintText(0x14bd, c1->id, 0x14be);
   } else {
+    plan.mode = 4;
     plan.plea = 0;
     bankPlea = cm_LoadVoiceBank("PROZESS_3_NICHT_SCHULDIG.sbf", 0);
     cm_QueueVoice(c1->id, bankPlea, "_PROZESS_3_NICHT_SCHULDIG", 0, 0);
@@ -4323,40 +4298,7 @@ int cm_PrevPartyMember(G28REC *party, int n) {
    text is shown. In the net run (& 4) the records are sent as the long message with cm_RequestSendCutInfo: with the kind's
    flag cm_Kinds[].allAtOnce 1 the owner answers for the computer members, then each player for his own character, all at once;
    with 0 the members answer one after the other (a member once the one before him has answered, the owner the computer
-   ones), until cm_PartyAnswered. The counter cm_ScenePartyRuns grows by one per run; the random seed is kept
-   @deep deep s54: the copies r of the three askPlayer / askOther blocks as block locals (CMCUTINFO r; in
-   each block; next stays function-scope, block-local next 75..87): 69 -> 65; in the player's turn r =
-   cm_CutInfos[me] before cm_PartyTurn = me: 63. Left only the all-at-once owner loop: the original keeps
-   the members IV (&party->members[i]) in esi as a split piece over head / tests / latch (reload mov
-   esi,[esp+0x24] only at the body's end) and loads the cut IV for the valid test into ecx; ours keeps the
-   members IV in memory (c2trace pass 3 piece: head use +4, reload -4, latch use +4, latch store -4 =
-   savings 0). KEY: ONE more reference of party->members[i] in that loop's head or test chain (region r1,
-   w2) is the whole lever: '|| party->members[i] == 0' after the valid test plus r = cm_CutInfos[i] BEFORE
-   cm_CutChar = c = 2 ins, only the probe's own cmp [esi],0 / je left. Every compare form keeps its code
-   (== -1, > 0x7fffffff, (char) casts, &party->members[i] == 0, an id pointer test before the deref; after
-   the deref it folds with no reference). A reference in the body (r2 / r3) or after the loop does not
-   help. Late-removed constructs that do count: a repeated test (cm_CutInfos[i].valid != 0 again: no code,
-   one more cut IV reference; a dead && right side does not count), identical-arm ternaries in the call
-   argument ((i < 16 ? M : M) and other i-against-constant conditions: 14 ins, but the i compare is LFTR'd
-   onto the cut IV, which then takes edi; conditions on memory keep a load + test). Two latch copies (while
-   loop, i++ before continue and at the end) split the cut IV in two (162) or, with a ci pointer, keep two
-   uncross-jumped latches (136). Removed before allocation (= control): empty if, dead local store,
-   self-assignment, (void) / ?: (void)0 statements, flag-guarded tests, x - x / x ^ x, a members test as
-   the body's last statement. = control: tests as positive if / split / nested, assign in test, ((G28REC
-   *)m)->members, a ci pointer, memcpy, no cb local, c / h / cb block-local, while forms, do-while(0) /
-   for(;;) break probes, r scopes (64), a real CMCUTINFO array for the view macro, G20_ME for the host
-   tests, gm_FindChar parameter types; worse: the A counter as prev / me (77 / 67), a hand-rotated loop
-   (95). climb 3 rounds from the tree, 2 from r-first: nothing; climb from the probe: only r-first. Open:
-   which ordinary statement gives that one reference without code. prior: s51: climb round 1 found the
-   lever: in the owner's turn loop of the one-after-the-other run, next = cm_CutInfos[i] copied before the
-   cm_PartyTurn / cm_CutChar stores (237 -> 69; climb 3 more rounds: nothing). Left: (1) the all-at-once
-   owner loop's IV slots: the original has the cut-record IV at 0x10, i at 0x14, the members IV at 0x18 and
-   keeps the members IV in esi for the gm_FindChar argument (reloaded from its slot at the latch, the rep
-   movsd source taken from the cut slot), ours members IV at 0x14 via eax, i at 0x18, esi = the loaded cut
-   pointer; (2) the one-after-the-other player's turn: the original pushes party->members[me] before the
-   rep movsd of rec (after the cm_PartyTurn store), ours copies first. No lever: the loop's continue as one
-   positive if, the valid test split, rec copied before cm_CutChar = c in the first owner loop (73), next
-   instead of rec there (75), a separate counter j for any subset of the four loops (all = control). */
+   ones), until cm_PartyAnswered. The counter cm_ScenePartyRuns grows by one per run; the random seed is kept */
 
 void cm_RunSceneParty(G28REC *party, void *ctx) {
   CMCUTTYPEMSG msg;
@@ -4411,11 +4353,16 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           CMCUTINFO r;
 
           c = gm_FindChar(party->members[i]);
+          /* @original an empty slot (-1) is skipped on its own, although the test below skips it
+             too: VC6 threads this test away, but its load of members[i] keeps the members walk in
+             esi over the tests and takes one scratch register step */
+          if (c == 0 && party->members[i] == -1)
+            continue;
           if (c == 0 || c->kind == 6 || c->kind == 7 ||
               cm_CutInfos[i].valid != 0)
             continue;
-          cm_CutChar = c;
           r = cm_CutInfos[i];
+          cm_CutChar = c;
           cb = cm_Kinds[party->kind].askOther;
           if (cb != 0)
             cb(&r, ctx);

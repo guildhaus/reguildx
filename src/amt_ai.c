@@ -1287,34 +1287,12 @@ int ai_AimCannon(AICHAR *p, AIBLD *b, AIBLD *t) {
 /* 0x4a6ae0, execute callback of the cannon shot: fires the 1..3 balls ai_AimCannon planned into ai_CannonShot: one
    ball from 50 units along the barrel b; two from 40 units, 5 to either side along d; three from 40 units, one 5
    along c, two 3 back along c and 5 to either side along d. Each ball: ai_InitShot, ai_ScatterShot by the
-   cannon's spread (gv_CannonScatter); then gv_FireShots with the charge, 1 when fired
-   @deep x87 research: cases 2/3 copied the sum as a CSE, not as a copy of the stored vector: case 2 v3[i]
-   = v1[i] + a[i]; then v2[i] = v1[i] + a[i]; case 3 v4[i] = v1[i] + a[i]; v3[i] = ..; v1[i] = ..; (301 ->
-   206, frame 0x190 = the original's). The [L50] slot is the z CSE temp: c2fpu.py shows temp#.. x / y OK on
-   the FPU stack, z NO (its live range does not nest with the v1 / v4 pieces), so it lives in memory (fst
-   [L50], copied with mov). Left: (1) operand order of the y / z sums (original case 2: fld a1; fadd [v1y]
-   but fld [v1z]; fadd a2; case 3: v1 first for both; ours a first everywhere): no lever in 30 parenthesis
-   / (float) cast spellings or 40 textual swaps (internal rank); (2) slots: v1 / v2 counts 32 / 31
-   (c2frame) sort them before u / v (dens 2000 / 1937 > 1750); the original has u / v at 0x10 / 0x14, so v1
-   / v2 have <= 27 references there; case 1 as one expression per component (v1[i] = a[i] + b[i] * 50)
-   halves the slot hunks (106 -> 62) but adds fpu (224 ins). Next: which spelling has 5 fewer v1 and 4
-   fewer v2 references with case 1's code. prior: this session (no variant kept, tree as found, 301 ins):
-   the gv_FireShots argument order (x, cost) is right: the original pushes +0x6c (cost) as the 8th argument
-   and +0x70 (x) as the 7th; the M8 at +0x52/+0x58 is only the load order (cost into edi, spilled to
-   [esp+0x54]; x in ebp). Case 1 matches but for slots. Cases 2/3 (original, locals after the 4 pushes): v1
-   = b*40 keeps x on the FPU (never stored), stores y right after its fmul (fstp [L1c]) before z is loaded,
-   then x + a.x as fadd [a] on that product (ours fld a; fadd st(2), keeping it); the z sum is also stored
-   to an extra 4-byte slot [L50] (fst) and copied as an integer into v3.z (case 2) / v1.z (case 3): that
-   slot is the original's 4 extra frame bytes (0x190 vs 0x18c); in case 2 the d*-5 products x/y stay on the
-   FPU (only z stored), i.e. case 2's product vector is not address-taken there (dead stores dropped) while
-   cases 1/3 pass ... */
+   cannon's spread (gv_CannonScatter); then gv_FireShots with the charge, 1 when fired */
 
 int ai_FireCannon(AICHAR *p, AIBLD *b) {
   float u, v;
-  D3VECTOR4 v1;
-  D3VECTOR4 v2;
-  D3VECTOR4 v3;
   D3VECTOR4 v4;
+  D3VECTOR4 v3;
   float f, c, g;
   SHOTREC s1, s2, s3;
   int cost, x;
@@ -1323,12 +1301,14 @@ int ai_FireCannon(AICHAR *p, AIBLD *b) {
   if (ai_CannonShot.who == p->netId && ai_CannonShot.bld == b->id) {
     gv_CannonScatter(b, &u, &v);
     g = gv_CannonItemFactor(b);
-    cost = ai_CannonShot.cost;
     x = ai_CannonShot.x;
+    cost = ai_CannonShot.cost;
     bl = &ai_CannonBalls[ai_CannonShot.kind];
     c = bl->c;
     f = (g * bl->b - bl->a) * (ai_CannonShot.k * 0.01f) + bl->a;
     if (ai_CannonShot.charge == 1) {
+      D3VECTOR4 v1;
+
       v1.x = ai_CannonShot.b.x * 50.0f;
       v1.y = ai_CannonShot.b.y * 50.0f;
       v1.z = ai_CannonShot.b.z * 50.0f;
@@ -1343,27 +1323,50 @@ int ai_FireCannon(AICHAR *p, AIBLD *b) {
       return 1;
     }
     if (ai_CannonShot.charge == 2) {
-      v1.x = ai_CannonShot.b.x * 40.0f;
-      v1.y = ai_CannonShot.b.y * 40.0f;
-      v1.z = ai_CannonShot.b.z * 40.0f;
-      v3.x = v1.x + ai_CannonShot.a.x;
-      v3.y = v1.y + ai_CannonShot.a.y;
-      v3.z = v1.z + ai_CannonShot.a.z;
-      v2.x = v1.x + ai_CannonShot.a.x;
-      v2.y = v1.y + ai_CannonShot.a.y;
-      v2.z = v1.z + ai_CannonShot.a.z;
-      v1.x = ai_CannonShot.d.x * 5.0f;
-      v1.y = ai_CannonShot.d.y * 5.0f;
-      v1.z = ai_CannonShot.d.z * 5.0f;
-      v2.x = v1.x + v2.x;
-      v2.y = v1.y + v2.y;
-      v2.z = v1.z + v2.z;
-      v1.x = ai_CannonShot.d.x * -5.0f;
-      v1.y = ai_CannonShot.d.y * -5.0f;
-      v1.z = ai_CannonShot.d.z * -5.0f;
-      v3.x = v1.x + v3.x;
-      v3.y = v1.y + v3.y;
-      v3.z = v1.z + v3.z;
+      D3VECTOR4 v2;
+      D3VECTOR4 b40, d5, dm5; /* the scaled offsets, one vector each */
+
+      /* @original a disabled loop form of the two balls. Its text is ours, not recovered: the original function
+         holds statements that leave no code. Their locals are counted in C2's symbol ids, 32 to a block, and the
+         id orders the operands of a float sum (the rule in notes/vc6-matching.md, "Operand order of commutative
+         ops"). The original loads ai_CannonShot.a.y and adds b40.y, but loads b40.z and adds
+         ai_CannonShot.a.z: b40.y is the last local id of the first block and b40.z the first of the next, which
+         takes 9 or 10 more local ids in front of them than the live code has (8 or 11: both sums one way). This
+         block has 9. */
+      if (0) {
+        D3VECTOR4 at;
+        float side;
+        int i;
+
+        for (i = 0; i < 2; i++) {
+          side = i ? -5.0f : 5.0f;
+          at.x = ai_CannonShot.b.x * 40.0f + ai_CannonShot.d.x * side + ai_CannonShot.a.x;
+          at.y = ai_CannonShot.b.y * 40.0f + ai_CannonShot.d.y * side + ai_CannonShot.a.y;
+          at.z = ai_CannonShot.b.z * 40.0f + ai_CannonShot.d.z * side + ai_CannonShot.a.z;
+          ai_InitShot(i ? &s1 : &s2, &at.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
+        }
+      }
+      b40.x = ai_CannonShot.b.x * 40.0f;
+      b40.y = ai_CannonShot.b.y * 40.0f;
+      b40.z = ai_CannonShot.b.z * 40.0f;
+      v2.x = b40.x + ai_CannonShot.a.x;
+      v2.y = b40.y + ai_CannonShot.a.y;
+      v2.z = b40.z + ai_CannonShot.a.z;
+      v3.x = b40.x + ai_CannonShot.a.x;
+      v3.y = b40.y + ai_CannonShot.a.y;
+      v3.z = b40.z + ai_CannonShot.a.z;
+      d5.x = ai_CannonShot.d.x * 5.0f;
+      d5.y = ai_CannonShot.d.y * 5.0f;
+      d5.z = ai_CannonShot.d.z * 5.0f;
+      v2.x = d5.x + v2.x;
+      v2.y = d5.y + v2.y;
+      v2.z = d5.z + v2.z;
+      dm5.x = ai_CannonShot.d.x * -5.0f;
+      dm5.y = ai_CannonShot.d.y * -5.0f;
+      dm5.z = ai_CannonShot.d.z * -5.0f;
+      v3.x = dm5.x + v3.x;
+      v3.y = dm5.y + v3.y;
+      v3.z = dm5.z + v3.z;
       ai_InitShot(&s2, &v2.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
       ai_InitShot(&s1, &v3.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
       ai_ScatterShot(&s2, u, &ai_CannonShot.d.v, u, &ai_CannonShot.c.v, v);
@@ -1374,45 +1377,48 @@ int ai_FireCannon(AICHAR *p, AIBLD *b) {
       return 1;
     }
     if (ai_CannonShot.charge == 3) {
-      v1.x = ai_CannonShot.b.x * 40.0f;
-      v1.y = ai_CannonShot.b.y * 40.0f;
-      v1.z = ai_CannonShot.b.z * 40.0f;
-      v4.x = v1.x + ai_CannonShot.a.x;
-      v4.y = v1.y + ai_CannonShot.a.y;
-      v4.z = v1.z + ai_CannonShot.a.z;
-      v3.x = v1.x + ai_CannonShot.a.x;
-      v3.y = v1.y + ai_CannonShot.a.y;
-      v3.z = v1.z + ai_CannonShot.a.z;
-      v1.x = v1.x + ai_CannonShot.a.x;
-      v1.y = v1.y + ai_CannonShot.a.y;
-      v1.z = v1.z + ai_CannonShot.a.z;
-      v2.x = ai_CannonShot.c.x * 5.0f;
-      v2.y = ai_CannonShot.c.y * 5.0f;
-      v2.z = ai_CannonShot.c.z * 5.0f;
-      v1.x = v2.x + v1.x;
-      v1.y = v2.y + v1.y;
-      v1.z = v2.z + v1.z;
-      v2.x = ai_CannonShot.c.x * -3.0f;
-      v2.y = ai_CannonShot.c.y * -3.0f;
-      v2.z = ai_CannonShot.c.z * -3.0f;
-      v4.x = v2.x + v4.x;
-      v4.y = v2.y + v4.y;
-      v4.z = v2.z + v4.z;
-      v3.x = v2.x + v3.x;
-      v3.y = v2.y + v3.y;
-      v3.z = v2.z + v3.z;
-      v2.x = ai_CannonShot.d.x * 5.0f;
-      v2.y = ai_CannonShot.d.y * 5.0f;
-      v2.z = ai_CannonShot.d.z * 5.0f;
-      v4.x = v2.x + v4.x;
-      v4.y = v2.y + v4.y;
-      v4.z = v2.z + v4.z;
-      v2.x = ai_CannonShot.d.x * -5.0f;
-      v2.y = ai_CannonShot.d.y * -5.0f;
-      v2.z = ai_CannonShot.d.z * -5.0f;
-      v3.x = v2.x + v3.x;
-      v3.y = v2.y + v3.y;
-      v3.z = v2.z + v3.z;
+      D3VECTOR4 v1;
+      D3VECTOR4 b40, c5, cm3, d5, dm5; /* the scaled offsets, one vector each */
+
+      b40.x = ai_CannonShot.b.x * 40.0f;
+      b40.y = ai_CannonShot.b.y * 40.0f;
+      b40.z = ai_CannonShot.b.z * 40.0f;
+      v4.x = b40.x + ai_CannonShot.a.x;
+      v4.y = b40.y + ai_CannonShot.a.y;
+      v4.z = b40.z + ai_CannonShot.a.z;
+      v3.x = b40.x + ai_CannonShot.a.x;
+      v3.y = b40.y + ai_CannonShot.a.y;
+      v3.z = b40.z + ai_CannonShot.a.z;
+      v1.x = b40.x + ai_CannonShot.a.x;
+      v1.y = b40.y + ai_CannonShot.a.y;
+      v1.z = b40.z + ai_CannonShot.a.z;
+      c5.x = ai_CannonShot.c.x * 5.0f;
+      c5.y = ai_CannonShot.c.y * 5.0f;
+      c5.z = ai_CannonShot.c.z * 5.0f;
+      v1.x = c5.x + v1.x;
+      v1.y = c5.y + v1.y;
+      v1.z = c5.z + v1.z;
+      cm3.x = ai_CannonShot.c.x * -3.0f;
+      cm3.y = ai_CannonShot.c.y * -3.0f;
+      cm3.z = ai_CannonShot.c.z * -3.0f;
+      v4.x = cm3.x + v4.x;
+      v4.y = cm3.y + v4.y;
+      v4.z = cm3.z + v4.z;
+      v3.x = cm3.x + v3.x;
+      v3.y = cm3.y + v3.y;
+      v3.z = cm3.z + v3.z;
+      d5.x = ai_CannonShot.d.x * 5.0f;
+      d5.y = ai_CannonShot.d.y * 5.0f;
+      d5.z = ai_CannonShot.d.z * 5.0f;
+      v4.x = d5.x + v4.x;
+      v4.y = d5.y + v4.y;
+      v4.z = d5.z + v4.z;
+      dm5.x = ai_CannonShot.d.x * -5.0f;
+      dm5.y = ai_CannonShot.d.y * -5.0f;
+      dm5.z = ai_CannonShot.d.z * -5.0f;
+      v3.x = dm5.x + v3.x;
+      v3.y = dm5.y + v3.y;
+      v3.z = dm5.z + v3.z;
       ai_InitShot(&s3, &v4.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
       ai_InitShot(&s1, &v3.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);
       ai_InitShot(&s2, &v1.v, &ai_CannonShot.b.v, f, c, ai_IronDensity);

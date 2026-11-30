@@ -524,47 +524,21 @@ int cm_SplitComplete(G17MSG *m) {
   }
   return 0;
 }
-/* 0x4c38e0, joins the parts of the split message m into cm_LongMsg and frees them; returns the length
-   @deep s(this): 16 -> 0 ins / 1 byte (shape). Kept: the parts loop as p->next7 = 0; p = r; memcpy(..,
-   p->data, 0x80); p->type = 0; (p in edx across the copy, as the original); the first search as r = 0; for
-   (q ..) if (match) { r = q; break; } if (r == 0) return 0; (puts m in esi and the next7 CSE in ecx: with
-   the plain for / break they tie at prio 8 and m took ecx); the m->next7 == 0 exit as goto fail with fail:
-   return 0; at the end (the second search's return 0 then merges into that copy: its loop guard jumps to
-   +0x11 as the original). Left (1 byte): the first search's loop guard (empty receive queue) jumps to the
-   first search's own return copy (+0x38) in ours, to the top return copy (+0x11) in the original.
-   Mechanism (c2tail --il merge): our first-search return 0 block sits right behind the loop bottom (the
-   found path's trampoline is removed, so it is entered by fall-through) and the pair merger does not merge
-   two fall-through copies of 1 instruction; in the original it was merged into the top copy and the loop
-   bottom got an epilogue duplicate. Tried without success: that return as goto fail (the shared block is
-   then laid out behind loop 1: 8 ins), as goto a second end label, as if (r != 0) goto found; return 0;,
-   if (r != 0) {..} [else] return 0; (tail 38), an explicit q = cm_RecvQueue; if (q == 0) return 0; guard
-   with do-while, for(;;) with return inside, while / for-init forms, return (unsigned)r / m->next7
-   spellings; the label order at the end changes it (fail2 before fail: 2 bytes). prior: deep s33: the
-   original clears p->next7 BEFORE the part's memcpy (mov [edx+0xc],ebx between mov ecx,0x20 and rep movsd;
-   n += 0x80 then lands after the copy as the original): with that order (variant pfirst) the layout and
-   every instruction order match and only registers are left (32 ins, regs): the original m in esi /
-   m->next7's CSE in ecx / p in edx, ours m in ecx / next7 in esi / p in ecx. c2trace --seq of pfirst: p
-   (62) is served first and takes ecx; m and the next7 temp tie at prio 8 (tie keys 6 / 4: m first, takes
-   ecx too, no conflict with p); next7 then only has ebp / esi / edi (p and the hoisted p->sender temp hold
-   ecx / edx over its range: p's piece starts at the function's first line). Tried with pfirst: a seq local
-   (= pfirst), m reused as p (= pfirst), climb --rounds 2 from pfirst (best = start). The tree keeps the
-   control (16 ins: memcpy before the clear) until the registers follow. */
+/* 0x4c38e0, joins the parts of the split message m into cm_LongMsg and frees them; returns the length */
 
 unsigned int cm_JoinSplit(G17MSG *m) {
-  G17MSG *r, *p, *q;
+  G17MSG *r, *p;
   int n;
 
   if (m->next7 == 0)
-    goto fail;
-  r = 0;
-  for (q = cm_RecvQueue; q != 0; q = q->next)
-    if (q->sender == m->sender && q->seq == m->next7) {
-      r = q;
+    return 0;
+  for (r = cm_RecvQueue; r != 0; r = r->next)
+    if (r->sender == m->sender && r->seq == m->next7) {
+      m->next7 = 0;
       break;
     }
   if (r == 0)
     return 0;
-  m->next7 = 0;
   cm_LongMsgLen = r->splitLen;
   memcpy(cm_LongMsg, r->data + 2, 0x7e);
   r->type = 0;
@@ -581,8 +555,6 @@ unsigned int cm_JoinSplit(G17MSG *m) {
   }
   r->next7 = 0;
   return cm_LongMsgLen;
-fail:
-  return 0;
 }
 /* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed or the slot is still in use */
 
@@ -2803,32 +2775,7 @@ int cm_ExMoveGoodsUnchecked(G17MSG *m, G17STAT *s) {
 /* 0x4c70b0, handler of type 0x11, "cm_ExSellObjekt": moves count of the goods item from the seller (a building's,
    an object's or a character's list, gm_FindById) to the buyer; with a price, the buyer pays count * price in the
    money good of the player slot to the seller (gm_TakeObjekt / gm_AddObjekt) and both book it. A store (an object of
-   kind 0x2a / 0x116) of the own player character gives the status text of its building and a sound
-   @deep s(this): the whole rest of the function (gm_AllocRaum push copy at 0x4c77a3, the goods-record regs
-   at 0x4c7737, cm_LastObjectId 0x4c7663, the gm_TakeObjekt argument order 0x4c767f, the y2/ys copies at
-   0x4c76b8 / 0x4c7807, txt_Format at 0x4c7847) is ONE allocation cascade: the bulk split (142 blocks,
-   regions) queues its candidates in another order. Probe that matches all of it: a fresh candidate for
-   m->sell.buyer at the second buyer block, 'short t; .. if ((t = m->sell.buyer) != -1) { ..
-   gm_CreateObject(t, ..)' = 5 ins (only its own mov dx / cmp dx / movsx left; climb --rounds 3 found it,
-   nothing better). c2trace: control's m->sell.buyer at 0x4c7640 is a piece (temp#2, edx, prio 13) of the
-   CSE web first created at 'if (m->sell.buyer != -1)' of the FIRST buyer block (3062); the short local is
-   a new candidate with the same prio 13 created later (ties: later-created first), which reorders the
-   split queue. So the original's value at the second buyer test is a candidate created there, not a piece
-   of the first block's web. No lever (= control): an int / long / unsigned local for it (folded), assigned
-   in the test or before, the third use at the s block (160), gm_AllocRaum forms (nested if / else return 1
-   = same ins, early x2 == 0 return 112, || 143, ternary / else o2 = 0 = control), a block local or a
-   separate local / x2 for the status building (128/129), switch or locals for gd->type (= control or
-   worse), (char)m in cm_ResolveId (386+). Next: what kills or splits the m->sell.buyer CSE between 3063
-   and 3139 in the original (a call taking m, a store through m, the field read through another view), or a
-   prototype of gm_CreateObject with a short id (f3gmt; 22 callers). prior: size queue s17 (127 -> 103 ins,
-   raw 2089 -> 2059 vs 2061: padded size): the two gotos gone, each its plain form: the room check as 'if
-   (store kinds) y2 = y; if ((y2 != 0 || y->type == 0x1dd) && gm_FreeCapacity(..) < count) return 1;' (121;
-   two FreeCapacity calls 144 / 145), the money goto as if (ys != 0 && r2 != 0) (= control); the buyer's
-   room 'if (x2 != 0) o2 = gm_AllocRaum(..); if (o2 == 0) return 1;' (112, 2071) and the seller's 'else if
-   (x1 != 0) RemoveFromBuilding else return 1' (103, 2059: its failure jumps to a shared return-1 copy as
-   the original). Left: register rotation from the gm_TakeObjekt call on (0x4c768b: the original pushes
-   count * price first), the ys type test's mov ecx,eax copy, the goods-record address add order
-   (0x4c774f). */
+   kind 0x2a / 0x116) of the own player character gives the status text of its building and a sound */
 
 int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   AICHAR *r1;
@@ -2991,25 +2938,33 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       o2->count += m->sell.count;
     } else if (ai_Goods[m->sell.item].type == 2 ||
                ai_Goods[m->sell.item].type == 6) {
-      if (x2 != 0)
+      if (x2 != 0) {
         o2 = gm_AllocRaum(x2, m->sell.item);
-      if (o2 == 0)
+        if (o2 == 0)
+          return 1;
+      } else
         return 1;
     } else {
+      AIGOOD *gd;
+
       o2 = gm_CreateObject(m->sell.buyer, m->sell.item, m->sell.count);
       if (o2 == 0)
         return 1;
-      if (y2 != 0) {
-        AIGOOD *gd = &ai_Goods[m->sell.item];
-
-        o2->count++;
-        if ((gd->type == 0x17 || gd->type == 0x25) &&
-            (y2->type == 0x2a || y2->type == 0x116) && r2 != 0 &&
-            (r2->kind == 6 || r2->kind == 7))
-          o2->reserve = 4;
+      if (y2 == 0) {
+        /* @original: the plain object is booked here and jumps past the shared booking below; VC6 merges this
+           copy into it after allocation, but its scratch pick sets the registers of everything behind it */
+        cm_LastObjectId = o2->objId;
+        goto price;
       }
+      gd = &ai_Goods[m->sell.item];
+      o2->count++;
+      if ((gd->type == 0x17 || gd->type == 0x25) &&
+          (y2->type == 0x2a || y2->type == 0x116) && r2 != 0 &&
+          (r2->kind == 6 || r2->kind == 7))
+        o2->reserve = 4;
     }
     cm_LastObjectId = o2->objId;
+  price:
     if (m->sell.price != 0 && r2 != 0) {
       gm_TakeObjekt(r2->netId, ai_PlayerSlots[m->sell.player].moneyGood,
                     m->sell.count * m->sell.price);
@@ -4423,35 +4378,7 @@ int cm_ExPlaceOnStage(G17MSG *m, G17STAT *s) {
    it is in (group) to the building bldId and its room objId, queueing the actions on the way: out of a home
    building through the gate of its room (ch_UseGate) and its transporter, out of another building through its
    door ("dummy_EINGANG"), a walk (0x2d) to the door ("dummy_TUER") of the target, the scene change 0x33 between
-   two 0x38 actions, then the room's gate or the sit-down 0x39. Each action gets the message's reason.
-   @deep s2: g = &ai_Goods[q->id] named at both gate sites (cm_ExChrUseGates's form) 319 -> 273; door
-   block stores x,y,z then hasPos (the original jumps into the other branch's tail at the z store); goto
-   done -> q==0 chained as if/else-if (same code); memcpy -> strcpy of TRANSPORTER_ENTRY (same code). Tree:
-   draft 275 ins / 1622 bytes. Hunk 1 (every scratch register behind it rotates): the inline strcpy at 4648
-   (original add ecx,0x3d; sub eax,ecx; lea edx,[eax+0x70], ours lea edx,[eax+0x70]; add ecx,0x3d; sub
-   edx,ecx). c2trace: in ours r->why (r+0x70) is one CSE temp (temp#501, 4 refs per copy, 13 webs); in the
-   original form r has 5 refs and the temp 2, i.e. VC6 did not make r+0x70 a temp. flip.py: only a
-   duplicated decided test on a FIELD load flips it (dup 'if (p->group != -1)' before cb's query -> shape 8
-   ins; dup objId tests 14/46; dup p->transport/m->go.text other code); dup of register tests (p, to, s,
-   cb) and every other natural form do nothing; c2trace allocation identical, so it is decided before
-   allocation (CSE of the address). With the dup, left 8 ins = sib order of 4 copies (4665,4675 ours
-   [edx+ecx]/[edx+eax], original [ecx+edx]/[eax+edx]; 4704,4711 the reverse); flip on the dup base finds no
-   single mutation for them (one meaning-changing hit: del the 0xfd query). climb (no inexpr) on both
-   bases: nothing. Not levers (= control): every dst/src spelling of the strcpy ((char*)r+0x70, &r->why[0],
-   args+0x10, (char*)m+0x3d), a G17GOTOMSG *go local (4 forms), declaration order (all moves), renaming r
-   per site, the strcpy-entry/memcpy, two-ifs/else-block for the room-id errors. Worse: cb init as
-   else/ternary (frame), nested p->group != -1 around home/else-if, else-if operand swap, to->id swap, r !=
-   0 / else return in the home branch (307), i = 0 first (261, other code). Beware climb's inexpr:i@155 (68
-   ins): a dangling-else meaning change, not a lead. prior: read whole against the original and fixed the
-   meaning (NoCase door lookup on the target, the out-of-building branch compares with the 0x44 building, o
-   kept from function start, the last gate through the start building cb, the objId/universe test as
-   if/else, if/else FindObject calls VC6 merges, hm loaded before d3_PointToWorld, 16-byte vector frame).
-   Frame equal now; left: instruction choice/scheduling of the inline strcpy into r->why (ours lea
-   edx,[eax+0x70]; add ecx,0x3d; sub edx,ecx | the original add ecx,0x3d; sub eax,ecx; lea edx,[eax+0x70])
-   at every copy, ai_Goods index lea eax,[eax+edx+1] | add eax,edx; inc eax, the text test add eax,0x1d;
-   cmp byte [eax],0 | mov cl,[edx+0x1d]; lea eax,[edx+0x1d]; test cl,cl, and loads scheduled before/after
-   pushes (0x4ca0ec, 0x4ca392, 0x4ca43c); dst spellings (char*)r+0x70, r->args+0x10, (char*)m+0x3d src
-   tried, no change */
+   two 0x38 actions, then the room's gate or the sit-down 0x39. Each action gets the message's reason. */
 int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   char buf[0x80];
   char gate[0x80];
@@ -4479,12 +4406,50 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     to = gm_BuildQuery(1, 1, m->go.bldId);
     if (to == 0)
       return 1;
-  } else
+  } else if (m->go.bldId == -1)
     to = from;
   if (p->group != -1)
     cb = gm_BuildQuery(1, 1, p->group);
   save = d3_CurrentScene;
-  if (cb != 0 && gm_IsHomeType(cb) != 0) {
+  if (cb == 0 || gm_IsHomeType(cb) == 0) {
+    if (p->group != from->id && p->group != -1) {
+      scene = d3t_SceneIndex(p->scene);
+      if (scene < 0)
+        return 0;
+      d3if_SelectScene(scene, 1);
+      ch_StandUp(p, "sitzend/aufstehen");
+      o = d3_FindObject(0, 0x100, 0, "dummy_EINGANG");
+      if (o != 0) {
+        hm = d3_Scenes[scene].hmap;
+        d3_PointToWorld(o, &o->pos, &v.v);
+        if (d3_GetHeightAt(hm, &v.v, &x, &z, &y) != 0) {
+          r = ch_AddAction(p, 0x2d, x, z, scene);
+          if (r != 0)
+            strcpy(r->why, m->go.reason);
+        }
+      }
+      ch_AddAction(p, 0x38, 0);
+      r = ch_AddAction(p, 0x33, 0, -1, -1);
+      ch_AddAction(p, 0x38, 1);
+      if (r != 0) {
+        strcpy(r->why, m->go.reason);
+        strcpy(r->u.name, "dummy_TUER");
+        if (cb != 0) {
+          o = d3_FindObject(cb->object, 0x100, 0, "dummy_TUER");
+          if (o != 0)
+            d3_PointToWorld(o, &o->pos, &v.v);
+          else if (cb->object != 0)
+            d3_PointToWorld(cb->object, &cb->object->pos, &v.v);
+          else
+            err_Message("cm_ExChrGotoBuilding(): start->D3Object is NULL!");
+          r->move.hasPos = 1;
+          r->move.pos.x = v.x;
+          r->move.pos.y = v.y;
+          r->move.pos.z = v.z;
+        }
+      }
+    }
+  } else {
     scene = d3t_SceneIndex(p->scene);
     d3if_SelectScene(scene, 1);
     if (scene < 0)
@@ -4541,42 +4506,6 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         r->move.pos.y = v.y;
         r->move.pos.z = v.z;
         r->move.hasPos = 1;
-      }
-    }
-  } else if (p->group != from->id && p->group != -1) {
-    scene = d3t_SceneIndex(p->scene);
-    if (scene < 0)
-      return 0;
-    d3if_SelectScene(scene, 1);
-    ch_StandUp(p, "sitzend/aufstehen");
-    o = d3_FindObject(0, 0x100, 0, "dummy_EINGANG");
-    if (o != 0) {
-      hm = d3_Scenes[scene].hmap;
-      d3_PointToWorld(o, &o->pos, &v.v);
-      if (d3_GetHeightAt(hm, &v.v, &x, &z, &y) != 0) {
-        r = ch_AddAction(p, 0x2d, x, z, scene);
-        if (r != 0)
-          strcpy(r->why, m->go.reason);
-      }
-    }
-    ch_AddAction(p, 0x38, 0);
-    r = ch_AddAction(p, 0x33, 0, -1, -1);
-    ch_AddAction(p, 0x38, 1);
-    if (r != 0) {
-      strcpy(r->why, m->go.reason);
-      strcpy(r->u.name, "dummy_TUER");
-      if (cb != 0) {
-        o = d3_FindObject(cb->object, 0x100, 0, "dummy_TUER");
-        if (o != 0)
-          d3_PointToWorld(o, &o->pos, &v.v);
-        else if (cb->object != 0)
-          d3_PointToWorld(cb->object, &cb->object->pos, &v.v);
-        else
-          err_Message("cm_ExChrGotoBuilding(): start->D3Object is NULL!");
-        r->move.hasPos = 1;
-        r->move.pos.x = v.x;
-        r->move.pos.y = v.y;
-        r->move.pos.z = v.z;
       }
     }
   }
@@ -4696,6 +4625,14 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     }
   }
   d3if_SelectScene(save, 1);
+  /* @original: disabled text (ours, it leaves no code) standing for C1 expression volume the original has
+     after the first gate copy: it takes the C1 temporaries to 27 blocks (optimizer ids 0x340 -> 0x360), so
+     the shared strcpy delta (r->why - m->go.reason) sorts behind the gate copy's source and in front of the
+     home branch's (c2ids; one to three such lines are not enough, four to 29 all match) */
+  if (0) {
+    sprintf(buf, "cm_ExChrGotoBuilding(): %i -> %i", p->group, to->id);
+    err_Message(buf);
+  }
   if (s != 0) {
     s->state = 1;
     s->kind = 7;

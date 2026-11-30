@@ -2342,14 +2342,7 @@ void ch_ActAnimOnce(CHACTION *a) {
   if (ch_ActAnim(a) == -1)
     ch_RemoveAction(a);
 }
-/* 0x406e60, turn action: args[0] degrees (args[1]: relative to the z axis), plays "dreh_90_*" and turns
-   @deep deep s48: c2dag: the slot block is one 63-node region (no 81 cut); fchs (h 12) / fstp v.z (h 10)
-   rank below or dl,8 and the push of &f (lea eax h 26), so ours issues them after the push; the original
-   before. initgen (= 0 initializers): = control. Left: the 4-ins fchs / fstp v.z place at 0x40700f. prior:
-   deep s24: flip.py --want the original's fchs / fstp v.z before or dl,8: one hit only, deleting v.y =
-   angle - v.y (a meaning change, draft 82); keys[1].rot.y = angle - v.y without the v.y store in 4
-   positions: draft 54..102 (frame 0xc4 / 0xd4); v.z = -v.z moved to every line of the slot block: 18..110.
-   Left: the 4-ins position of fchs / fstp v.z (the original before or dl,8 / push eax, ours after). */
+/* 0x406e60, turn action: args[0] degrees (args[1]: relative to the z axis), plays "dreh_90_*" and turns */
 
 void ch_ActTurn(CHACTION *a) {
   CHARACTER *ch = a->ch;
@@ -2397,7 +2390,6 @@ void ch_ActTurn(CHACTION *a) {
       memset(&f, 0, sizeof(f));
       f.b[1] |= 0x14;
       f.b[8] |= 2;
-      f.b[1] |= 8;
       keys[0].time = s->data->frames[s->data->nframes - 1].time - 30;
       keys[0].rot.x = 0.0f;
       keys[0].rot.y = 0.0f;
@@ -2410,6 +2402,7 @@ void ch_ActTurn(CHACTION *a) {
       keys[1].pos.z = 0.0f;
       v.y = angle - v.y;
       v.z = -v.z;
+      f.b[1] |= 8;
       keys[1].rot.x = v.x;
       keys[1].rot.y = v.y;
       keys[1].rot.z = v.z;
@@ -2471,26 +2464,7 @@ int ch_FindNear300(CHARACTER *ch, CHARACTER **out) {
   return n;
 }
 /* 0x4072a0, finds a walkable cell (type not 0 or 0xd) near x/z, searching rings of growing radius up to max;
-   flags & 1 or 0x10: the one with the shortest way from -> cell -> to (0x10: x/z itself if walkable)
-   @deep headers sample: insensitive (31). Frame order: VC6 sorts the three 16-byte locals by references
-   (framesearch: declaration order, names, block scope, struct copies, pointer views, inline distances = no
-   move; two extra real src reads, in or out of the loop, give the original's src 0x18 / dst 0x28 / v 0x38,
-   one does not). One array D3VECTOR4 p[3] (from, to, cell) gives that order with the same code: draft 88
-   -> shape 50 (kept). Left: (1) order 20 at 407362, the from -> p[0] copy: the original loads y, x, z
-   first and stores after (src not address-taken), ours interleaves load/store (the array is
-   address-taken); the 24 orders of the three copies and the *px/*pz stores, and a 12-byte struct copy (64
-   ins), are no closer; D3VECTOR4 src, p[2] scalar-replaces src (frame 0x2c). (2) slots 90: VC6's loop
-   temps in the dead parameter slots rotate, ours z-r / size-1 / z-zi in to / from / flags, the original in
-   flags / to / from (all code equal). Open: a src that stays a separate non-address-taken local but
-   outweighs dst and v (the original has two more src references somewhere code-neutral). (tiebreak:
-   insensitive) prior: behaviour: no meaning difference left; the 54 code
-   instructions and 24 fpu are the stack-slot permutation of the three D3VECTOR4 locals (ours dst,v,src at
-   0x18/0x28/0x38; original src,dst,v at 0x18/0x28/0x38) plus the loop temporaries living in the dead
-   parameter slots; the fpu hunks are the same subtractions with the swapped slots (checked: fld src/fsub v
-   both sides, 40759d). Earlier attempts: declaration order, renaming, struct copies, 12-byte src, scalar
-   sx/sy/sz, dead init, swapped loop order. This session re-read 4072a0..407690 statement by statement:
-   bounds min(1,z-r)/min(h->size-1,..) and the type tests are identical. Needs slotmap/vargen. Readability
-   already clean (grade readable). */
+   flags & 1 or 0x10: the one with the shortest way from -> cell -> to (0x10: x/z itself if walkable) */
 
 char ch_FindFreeCell(D3SM *h, D3VECTOR *from, D3VECTOR *to, int x, int z,
                      int *px, int *pz, int max, int flags) {
@@ -2619,22 +2593,7 @@ int ch_CellToCell(D3SM *h, int x, int z, D3SM *to, int *px, int *pz) {
   return 0;
 }
 /* 0x407790, the character's cells in ch_PathMap (transport, body, the next path cells), then a corner
-   cell for each diagonal step
-   @deep deep s48: the n hunk (original setne cl; inc ecx; mov ebp,ecx; add ebp,edi) reproduced by none of:
-   n and i as block locals of the walk if (= control), the count as its own local k (int / char / unsigned
-   char / unsigned; k = t ? 2 : 1, k = (t != 0) + 1, k = t != 0; k++; at the top or in the block; n = i + k
-   / k + i / before the for / n = cur + k): = control or 5..72 (char k: code 9, 5 ins); if / else k = 2 / 1
-   (72); unsigned n (6: jae / jb), short n (36), n = t ? 2 : 1; n += i (= control), a count-down loop n > 0
-   .. n-- (36). Left: the 2-ins n computation at 0x40783c. prior: deep s27: a = CH_ACTIONS(ch) assigned as
-   the first statement instead of the declaration's initializer (climb round 1, init@2): the x / z slot
-   swaps are gone, 10 -> 2 ins. Left: the n hunk at 0x40783c, the original setne cl; inc ecx; mov ebp,ecx;
-   add ebp,edi (the 1/2 count copied into n, then i added: as if the count were a value still live after
-   the add), ours add ecx,edi; mov ebp,ecx. = control: n = k; n += i in every placement (before the for, in
-   its init, n = n + i, n += cur), (k) + i operand orders, n = cur + k before the loop, a while loop,
-   transport == 0 ? 1 : 2, ch->transport ?. Worse: (transport != 0) + 1 / i + 1 + (t ? 1 : 0) (8: lea
-   ebp,[ecx+edi+1]), t ? i + 2 : i + 1 (32), the bound i < cur + n in the loop test (91), if / else n = 2 /
-   1 (41), n = 1; if (t) n = 2 (72). flip.py --want 'mov ebp, ecx / add ebp, edi': 279 mutants, no hit;
-   climb 3 rounds: nothing. */
+   cell for each diagonal step */
 
 int ch_GetWaypoints(D3SM *h, CHARACTER *ch, CHWAYPT *out) {
   CHACTION *a;
@@ -2655,8 +2614,13 @@ int ch_GetWaypoints(D3SM *h, CHARACTER *ch, CHWAYPT *out) {
   out->flags = 1;
   out++;
   if (a && a->type == '-' && a->u.walk.path && a->u.walk.retryAt == -1) {
-    for (i = a->u.walk.cur, n = i + (ch->transport ? 2 : 1);
-         i < n && i < a->u.walk.pathLen; i++) {
+    i = a->u.walk.cur;
+    if (ch->transport)
+      n = 2;
+    else
+      n = 1;
+    n += i;
+    for (; i < n && i < a->u.walk.pathLen; i++) {
       c = &a->u.walk.path[i];
       ch_CellToCell(h, c->x, c->z, ch_PathMap, &out->x, &out->z);
       out->flags = 2;
@@ -2710,38 +2674,24 @@ int ch_GetWaypoints(D3SM *h, CHARACTER *ch, CHWAYPT *out) {
 }
 /* 0x4079b0, walk actions: checks the next path cells against the nearby characters others[0..n-1] and,
    if one blocks the way, marks them in the ground map and searches a new path around them ("ch:GetNewPath"
-   is the mem_Alloc tag). Returns the new path length, 0 nothing to do, -1 failed, -2 no way around.
-   @deep size fixed s4 (2770 vs 2774, padded 2784 = original): the transport arms as e = max(1,
-   oa->u.walk.cur - 2) / max(1, oa->u.walk.cur): the max macro reads cur twice per arm, so the arms no
-   longer start with one equal load and VC6 stops hoisting it (the original's mov eax,[cur]; lea
-   edi,[eax-2]; jmp; mov edi,[cur]); 102 -> 96 ins. Tried same round: clamp written in each arm (2764
-   bytes), max of the ternary (145 ins), k/e roles swapped, e -= 2 statement, r clamp moved (= control or
-   worse). Left: the slot ties (cz/scene, tz/bz, see prior), the first FindFreeCell's steps * m after the
-   flags push (mov ebx,[steps]; imul ebx,eax), the second's m in ebx with or al,1, the rest-copy loop's lea
-   ecx placement. prior: size queue: 2758 vs 2774 (16 short, padded needs >= 2769). s2 kept (184 -> 102
-   ins): k = walk.cur read before the scene-map test, p after it (the original's load order, that hunk now
-   equal); the ground-mark range as if/else into e + for (k = e; k < e + 2 ..) (oa back in esi); the frame:
-   sx and fz (the FindFreeCell second output, was i) block locals of if (res & 1), the ThinPath result in
-   its own block local len: frame 0x9b8 as the original, i no longer escapes (the original never stores i
-   after the ground loops), slots i+fz / tmp+sx / tz+len shared as the original's; nrest++ before q += 2.
-   Frame left: two equal-density ties come out of the K&R sort the other way (ours cz before scene, tz
-   before bz; a K&R simulation says cz one reference fewer, or scene before cz and bz before tz in the
-   table, fixes both). Size left: (1) the transport ternary: the original loads walk.cur in BOTH arms
-   (mov... */
+   is the mem_Alloc tag). Returns the new path length, 0 nothing to do, -1 failed, -2 no way around. */
 
 int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
-  int res = 0;
+  /* @original m, the free cell search range in steps, has an initialiser that leaves no code: both uses set it
+     first. The declaration is the local's first reference, in front of steps, and C2 orders the operands of
+     steps * m by that (notes/vc6-matching.md, "Operand order of commutative ops"): mov ebx,[steps]; imul
+     ebx,eax. Without it the product is formed in m's register. */
+  int res = 0, m = 2;
   CHACTION *a = CH_ACTIONS(ch);
   int scene = d3t_SceneIndex(ch->scene);
   D3SM *h;
   int steps, cx, cz, tx, tz, bx, bz, gx, gz;
-  int i, j, k, r, e, last, nrest, cnt, m;
+  int i, j, k, r, e, last, nrest;
   float y, d, dx, dy, dz;
   CHACTION *oa;
   CHWAYPT wp[32];
   CHPATHPT *p;
-  unsigned char *q;
-  unsigned char rest[0x800];
+  CHPATHPT rest[0x400];
 
   if (a->type != '-')
     return -1;
@@ -2776,6 +2726,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
           res = 1;
           break;
         }
+        continue;
       } else if (wp[j].flags & 1) {
         if (wp[j].x == bx && wp[j].z == bz) {
           res = 5;
@@ -2842,7 +2793,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
       ch->contacts[i].flags = res;
     }
     if (res & 1) {
-      int sx, fz, len;
+      int sx, sz, fx, fz, len; /* the start cell, a free cell, the thinned path's length */
 
       if (ch->speedScale < 0.5)
         ch->speedScale = 0.5f;
@@ -2890,50 +2841,48 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         }
       }
       a = CH_ACTIONS(ch);
-      if (d3_GetHeightAt(h, &a->ch->obj->pos, &sx, &cx, &y)) {
+      if (d3_GetHeightAt(h, &a->ch->obj->pos, &sx, &sz, &y)) {
         last = min(a->u.walk.cur + 16, a->u.walk.pathLen - 1);
         nrest = 0;
-        q = rest + 1;
         for (k = last + 1; k < a->u.walk.pathLen; k++) {
-          q[-1] = a->u.walk.path[k].x;
-          q[0] = a->u.walk.path[k].z;
+          rest[k - last - 1].x = a->u.walk.path[k].x;
+          rest[k - last - 1].z = a->u.walk.path[k].z;
           nrest++;
-          q += 2;
         }
         gx = a->u.walk.path[last].x;
         gz = a->u.walk.path[last].z;
         m = ch->scene == d3_Scenes || d3_Terrain ? 5 : 2;
-        if (!ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, gx, gz, &cz,
+        if (!ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, gx, gz, &fx,
                              &fz, steps * m, a->u.walk.flags | 1)) {
           ch_RestoreGround(h);
           return -1;
         }
-        gx = cz;
+        gx = fx;
         gz = fz;
         ch_Path.xy = ch_PathBuf;
         ch_Path.max = 0x200;
-        if (h->entries[h->size * cx + sx].type == 0xd) {
+        if (h->entries[h->size * sz + sx].type == 0xd) {
           m = ch->scene == d3_Scenes || d3_Terrain ? 5 : 2;
-          if (ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, sx, cx, &cz,
+          if (ch_FindFreeCell(h, &ch->obj->pos, &a->u.walk.dest, sx, sz, &fx,
                               &fz, steps * m, a->u.walk.flags | 1)) {
-            sx = cz;
-            cx = fz;
+            sx = fx;
+            sz = fz;
           }
         }
-        if (path_Find(&ch_Path, h, sx, cx, gx, gz, ch->pathType) == 0xffff) {
+        if (path_Find(&ch_Path, h, sx, sz, gx, gz, ch->pathType) == 0xffff) {
           ch_RestoreGround(h);
           return -1;
         }
-        cnt = ch_Path.count;
+        k = ch_Path.count;
         if (a->u.walk.path) {
           mem_Free(a->u.walk.path);
           a->u.walk.path = 0;
         }
-        a->u.walk.path = mem_Alloc((cnt + nrest) * 2, "ch:GetNewPath");
+        a->u.walk.path = mem_Alloc((k + nrest) * 2, "ch:GetNewPath");
         len = ch_ThinPath(ch, &ch_Path, a->u.walk.path, h);
         for (k = 0; k < nrest; k++) {
-          a->u.walk.path[len + k].x = rest[k * 2];
-          a->u.walk.path[len + k].z = rest[k * 2 + 1];
+          a->u.walk.path[len + k].x = rest[k].x;
+          a->u.walk.path[len + k].z = rest[k].z;
         }
         a->u.walk.pathLen = len + nrest;
         a->u.walk.cur = 0;
@@ -2952,7 +2901,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
           a->u.walk.pathLen--;
         ch_RestoreGround(h);
         ch->contactSteps = 4;
-        if (sx == gx && cx == gz)
+        if (sx == gx && sz == gz)
           return -2;
         return len;
       }

@@ -104,22 +104,7 @@ void err_Write(char *text, unsigned int flags, int channel) {
     WriteConsole(err_Console, "\n", 1, &n, NULL);
   }
 }
-/* 0x4215c0, unhandled exception filter: writes <exe>.dbg-symbolized crash info to _crashdump.log
-   @deep tie-break sensitive (dcp headers sample: 2 codegens in 32 samples, none better than built): 317
-   ins / 1084 bytes left, frame now equal (0x280, text as the code window). Left: register rotation
-   ebx/esi/ebp/edi across the whole function, handled at +0x12 vs +0x16 and the crlf/sp slots, the crlf
-   init order (byte NUL first vs word first), the ERR_EXC crlf WriteFile tail merged elsewhere (je at
-   +0x184, jmp at +0x421 targets), err_CheckCall jbe vs seta/and/test. Park for the unit's declaration
-   pass. (tiebreak: sensitive) prior: read the whole function against the original: 532 vs 539
-   instructions, 1653 vs 1652 bytes, the same call set and store set. Fixed the real meaning difference:
-   err_CheckCall returns unsigned char and the stack walk tests it in the positive form (w.addr == ctx->Eip
-   || err_CheckCall(...) > 0), which took the diff from 419 to 313 instructions. The stack walk reads its
-   7-byte code window into text (the original has no separate window buffer: lea ebx,[text] /
-   err_CheckCall(text + 7)), which made the frame 0x280 as in the original. What is left is allocation and
-   schedule (dcp headers sample: tie-break sensitive): the registers rotate (ebx/esi/ebp/edi), the CRLF
-   init copies the NUL before the word where the original copies the word first, the ERR_EXC WriteFile(log,
-   crlf, 2, &n, NULL) tail is merged at another place, and err_CheckCall folds to jbe where the original
-   materializes it (test/seta/and... */
+/* 0x4215c0, unhandled exception filter: writes <exe>.dbg-symbolized crash info to _crashdump.log */
 
 LONG WINAPI err_ExceptionFilter(EXCEPTION_POINTERS *ep) {
   char handled = 0;
@@ -127,7 +112,6 @@ LONG WINAPI err_ExceptionFilter(EXCEPTION_POINTERS *ep) {
   char path[256];
   char text[256];
   MEMORY_BASIC_INFORMATION mbi;
-  ERRWALK w;
   HANDLE mapfile, log;
   ERRMAP *map;
   DWORD got;
@@ -168,12 +152,15 @@ LONG WINAPI err_ExceptionFilter(EXCEPTION_POINTERS *ep) {
             }
             if (log != INVALID_HANDLE_VALUE) {
               HANDLE proc = GetCurrentProcess();
-              char crlf[] = "\r\n";
-              char sp = ' ';
-              char sep[] = "------------------------\r\n";
+              char crlf[3];
+              char sp;
+              char sep[27];
 
               remaining = 0x800;
-              stack = (unsigned int *)ctx->Esp;
+              p = (unsigned int *)ctx->Esp;
+              strcpy(crlf, "\r\n");
+              sp = ' ';
+              strcpy(sep, "------------------------\r\n");
               SetFilePointer(log, -1, NULL, FILE_END);
               WriteFile(log, sep, 0x1a, &n, NULL);
               len = GetDateFormat(0x400, 2, NULL, NULL, text, 0x100);
@@ -190,6 +177,7 @@ LONG WINAPI err_ExceptionFilter(EXCEPTION_POINTERS *ep) {
 #define ERR_EXC(code, name)                                                    \
   case code:                                                                   \
     WriteFile(log, name, sizeof(name) - 1, &n, NULL);                          \
+    WriteFile(log, crlf, 2, &n, NULL);                                         \
     break
                 ERR_EXC(EXCEPTION_BREAKPOINT, "BREAKPOINT");
                 ERR_EXC(EXCEPTION_SINGLE_STEP, "SINGLE_STEP");
@@ -202,6 +190,7 @@ LONG WINAPI err_ExceptionFilter(EXCEPTION_POINTERS *ep) {
                 sprintf(text, "0x%08X",
                         ep->ExceptionRecord->ExceptionInformation[1]);
                 WriteFile(log, text, strlen(text), &n, NULL);
+                WriteFile(log, crlf, 2, &n, NULL);
                 break;
                 ERR_EXC(EXCEPTION_IN_PAGE_ERROR, "IN_PAGE_ERROR");
                 ERR_EXC(EXCEPTION_ILLEGAL_INSTRUCTION, "ILLEGAL_INSTRUCTION");
@@ -223,40 +212,36 @@ LONG WINAPI err_ExceptionFilter(EXCEPTION_POINTERS *ep) {
                 ERR_EXC(EXCEPTION_PRIV_INSTRUCTION, "PRIV_INSTRUCTION");
                 ERR_EXC(EXCEPTION_STACK_OVERFLOW, "STACK_OVERFLOW");
 #undef ERR_EXC
-              default:
-                goto nocode;
               }
-              WriteFile(log, crlf, 2, &n, NULL);
-            nocode:
-              w.map = map;
-              w.file = log;
-              w.addr = ctx->Eip;
-              w.prev = 0;
-              w.last = 0;
-              w.count = 0;
-              w.repeat = 0;
-              stack--;
-              do {
-                VirtualQuery((void *)w.addr, &mbi, sizeof(mbi));
-                if (err_IsCodeProtect((unsigned char)mbi.Protect) &&
-                    mbi.State == MEM_COMMIT) {
-                  if (w.addr != ctx->Eip) {
-                    for (len = 7; len > 0; len--)
-                      if (ReadProcessMemory(proc, (void *)(w.addr - len),
-                                            text + 7 - len, len, NULL))
-                        break;
+              {
+                ERRWALK w = {map, log, ctx->Eip, 0, 0, 0, 0};
+
+                stack = p - 1;
+                do {
+                  VirtualQuery((void *)w.addr, &mbi, sizeof(mbi));
+                  if (err_IsCodeProtect((unsigned char)mbi.Protect) &&
+                      mbi.State == MEM_COMMIT) {
+                    char found;
+
+                    if (w.addr != ctx->Eip) {
+                      for (len = 7; len > 0; len--)
+                        if (ReadProcessMemory(proc, (void *)(w.addr - len),
+                                              text + 7 - len, len, NULL))
+                          break;
+                      /* @original: the compare result is masked (seta al / and al,1) */
+                      found = (err_CheckCall(text + 7, len, w.addr,
+                                             (int *)&w.prev) > 0) & 1;
+                    } else
+                      found = 1;
+                    if (found) {
+                      if (err_WriteSymbol(&w))
+                        remaining--;
+                    }
                   }
-                  if (w.addr == ctx->Eip || err_CheckCall(text + 7, len, w.addr,
-                                                          (int *)&w.prev) > 0) {
-                    if (err_WriteSymbol(&w))
-                      remaining--;
-                  } else
-                    goto next;
-                }
-              next:
-                stack++;
-              } while (remaining > 0 &&
-                       ReadProcessMemory(proc, stack, &w.addr, 4, NULL));
+                  stack++;
+                } while (remaining > 0 &&
+                         ReadProcessMemory(proc, stack, &w.addr, 4, NULL));
+              }
               if (err_CrashCB) {
                 err_CrashCB(log);
                 handled = 1;

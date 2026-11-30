@@ -3786,25 +3786,7 @@ int ai_TutorialWindow(void) {
    .. 0x4175), the texts 0x403f (attr[4]), 0x4040 (its ahm_StepValue) and 0x4041 (the object name of grid id),
    100 pixels apart; the buttons 0x4042 (hire: enabled while a candidate is selected) and 0x4043 (back). Hire
    hands the selected candidate to ai_AlchemistHire and closes the window when that succeeds; back or the right
-   mouse button close it. The camera follows again at the end
-   @deep match-deep 2026-11-14: 260 -> 221 ins with the row position computed from i at the loop top (y =
-   i * 0x64 + 0x31; the running y += 0x64 and y in the for increment = control, every use written as i *
-   0x64 + k = 263). Statement orders of the five entry stores (120) and an else around the rest: no lever.
-   Frame lead: the original stores form / win2 / win3 / group to slots spaced like elements of one int
-   array (form 0x34, win2 0x3c, win3 0x44, group 0x50 by the push depths, win2 written with mov
-   [esp+0x78],edi and reloaded from it in the loop); int w[8] with form w[0], win2 w[2], win3 w[4], group
-   w[7] (or w[3] / w[6]) gives the original's frame 0x55c and 215 ins, but win2 stays in a register in ours
-   and the slot order of n / rec / steps differs. Left beside that: the loop keeps i in memory and its *4
-   offset in ebp ([esp+ebp+0x64]), ours i in a register (scaled index), and &d2_Wins[win2].w hoisted into
-   ebp in ours. (tiebreak: not measured (dcp headers sample ai_AlchemistCandidates)) prior: read whole
-   against the original and reconstructed (483 vs 489 instructions; asmdiff --symbols: every call,
-   argument, constant and text id in the original's order, no ! line but the reordered x / y name loads).
-   Left: allocation. The original keeps form in esi, the radio group in ebp then ebx = group*0x23, ok in
-   edi; ours form in ebp and -1 in esi (cmp [d2_Radios+8], esi vs cmp ..., -1). In the candidate loop the
-   original keeps i and a byte offset i*4 in slots (mov ebp,[esp+0x18] at the loop top, [esp+ebp+0x64] /
-   [esp+ebp+0x50], add edx,4 at the end) and computes &d2_Wins[win2].w after the name text, ours keeps i in
-   ebx (scaled [esp+ebx*4+..]) and hoists &d2_Wins[win2].w out of the loop; the original saves edi only
-   after the no-candidate return (push edi at 0x57bfaf); frame 0x55c vs 0x548 */
+   mouse button close it. The camera follows again at the end */
 void ai_AlchemistCandidates(AIBLD *obj) {
   int t;
   int i;
@@ -3965,21 +3947,7 @@ int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
    The first is enabled while a place is selected and no research runs; it hands the selected place to
    ai_AlchemistSendRecipeResearch when ahm_RandomRecipe gives the owner a recipe, else the message 0x41b0. The second is enabled
    while no research runs and calls ai_AlchemistSendResearchStart. The right mouse button closes the window; the camera follows
-   again at the end
-   @deep frame sweep s21: frame 0x264 vs 0x25c. dcp frame pairs msg with line in one of the original's
-   slots, but one buffer for both gives frame 0x164 (235 ins): the two are separate 0x100 arrays; line per
-   slot loop / msg in the state block = control (199). The 8 bytes are among the scalars (the original
-   packs pid / t / slot / group / pic / slider into three slots). Lead: c2frame --names on the scalars.
-   prior: match-deep 2026-11-14 (199 ins kept). Tried: the slot loops as index loops (rec->slots[k],
-   pics[n]): 343..359 ins (the original's [edx] store through a reloaded pic pointer is a hand pointer,
-   *pic = pid; pic++); *pic++ = pid: 237..247; slot index + pic pointer: 197 (frame hunk unchanged). row[2]
-   declared in a block around sv_ButtonRow: frame 0x25c = the original's (sel then shares row's slot as
-   there) and the entry registers come out as the original's (owner edi, rec ebp, form esi), but 223 ins:
-   start / other get registers (the original copies row[0] / row[1] to the slots 0x44 / 0x48) and win2
-   (c2trace prio 1187, 11 refs) keeps ebx where the original stores it to 0x40 right after the
-   SetForm(form, 2) and reloads it in the loops. Next: from the row-block form, make win2 / start / other
-   lose priority (fewer references or a split) - c2trace.py with the arw2 variant sep_ptr_row1 in the
-   session notes' generator. (tiebreak: insensitive under the four probes only, best draft) */
+   again at the end */
 void ai_AlchemistResearchWindow(AIBLD *obj) {
   char msg[0x100];
   char line[0x100];
@@ -4054,8 +4022,8 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
     d2_Objs[pid].interactive = 1;
     d2_Objs[pid].user = &ai_Goods[slot->id];
     d2_RadioAdd(group, pid);
-    txt_Format(line, (intptr_t)"%s", slot->id * 2 + 0x9a8);
-    t = d2_CreateWinText(x + 0x3c, y + 5, line, win2);
+    txt_Format(msg, (intptr_t)"%s", slot->id * 2 + 0x9a8);
+    t = d2_CreateWinText(x + 0x3c, y + 5, msg, win2);
     d2_Objs[t].w = d2_Wins[win2].w / 2 - 10;
     d2_SetObjFont(t, 0x54);
     sv_ValueBar(x + 0x3c, y + 0x19, (int)(slot->v * 252.0f), 0x4df);
@@ -4188,29 +4156,7 @@ int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
    research slider and text as in ai_AlchemistResearchWindow, and the buttons: a click on one of the four share
    bars opens the skill window ai_AlchemistTrainShareWindow (obj, record, the bar), the extra button ai_AlchemistFundWindow and the button
    with the text 0x4049 ai_AlchemistRescheduleWindow (whose answer closes the window); the form is disabled meanwhile. The right
-   mouse button closes the window; the camera follows again at the end
-   @deep s25: the original's in-loop copy of the character panel has the same [index+base] order as ours
-   ([ecx+edx+0x5c] at the name text), only its FIRST panel has [base+index] at the name text's centred
-   store and both 0x4040 stores: the order is not in those statements' text. climb.py round 1 (528 mutants,
-   404 compiled, 110 codes): nothing. flip.py --want '[edx+ecx+92], 1|[ecx+eax+92], 1' (958 mutants): one
-   flip, swapping d2_Objs[t].centred = 1 with d2_SetObjFont(t, 0x54) in the research-state block (line
-   ~4659, 1014 ins): a later block's statement order decides the first panel's SIB order, so it is a
-   function-wide rank / numbering effect (the operand order of d2_Objs + t*0x5c), not the panel's spelling.
-   Next: read what that swap changes (the d2_Objs / t temps' numbering or counts) and look for the ordinary
-   form with that effect in the state block or the loop. prior: draft 88 -> shape 6 ins (frame 0x240 = the
-   original's). Kept: the nine -1 ids as ONE record (form, win2, slider, back, extra, bars[4]; the
-   original's rep stosd covers exactly those slots, base +0x18..+0x38, and spills win2 / slider / extra
-   into them as they are set: 84 -> 12), cleared with memset (the loop over the record = one code);
-   d2_SetForm(form, 2) written in both arms of the owner test (the first io_PrintText cleanup before it: 88
-   -> 84); the research slider as its own block local prog (the original's extra slot, frame 0x23c ->
-   0x240: 12 -> 8); d2_ClickedId = -1 before the clear (or eax,-1 before mov ecx,9: 8 -> 6). Left: sib 8 +
-   regs 2 in the FIRST character panel only - the original's d2_Objs[t].centred store of the name text and
-   both stores of the 0x4040 text are [base+index] ([edx+ecx+0x5c], [ecx+eax+0x5c], [edx+eax+0x14]) where
-   ours has [index+base]; the in-loop copy of the same text is identical in both. No lever: t renamed to k
-   / j per text block (127 subsets: = control but one worse), (d2_Objs + t)->, (t + d2_Objs)->, t[d2_Objs]
-   (= control), centred before w in the name block (200), index click loop (117), flip.py --want
-   '[ecx+eax+92], 1' (one hit, 76 ins); headers sample insensitive. Open: M10 100.0f vs ai_FloatHundred
-   (tiebreak: not measured (dcp headers sample ai_AlchemistWindow)) */
+   mouse button closes the window; the camera follows again at the end */
 void ai_AlchemistWindow(AIBLD *obj) {
   char msg[0x100];
   char line[0x100];
@@ -4231,6 +4177,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
   int a;
   float f;
   int t;
+  int u; /* the first character panel's texts (the rebuilt panel in the loop uses t) */
   int j;
 
   int *pb;
@@ -4239,6 +4186,26 @@ void ai_AlchemistWindow(AIBLD *obj) {
   rec = obj->ahm;
   lastState = ahm_ResearchState(obj, &a, &f, 0);
   lastClock = d3_Time;
+  /* @original a disabled trace of the record and the research state. Its text is ours, not recovered: the
+     original function holds statements that leave no code. Their IL is counted in C2's symbol ids (C1's
+     expression temporaries and one id per string literal or global met before d2_Objs), and those ids order
+     the base and index of the first panel's d2_Objs[u] stores (the rule in notes/vc6-matching.md, "Operand
+     order of commutative ops"). Without about this much disabled text the stores compile to [u*0x5c +
+     d2_Objs]; the original has [d2_Objs + u*0x5c] there and the loop's panel keeps [t*0x5c + d2_Objs]. */
+  if (0) {
+    io_PrintText((intptr_t)"alchemist %d", rec->id);
+    io_PrintText((intptr_t)"owner %d", owner != 0 ? owner->id : -1);
+    io_PrintText((intptr_t)"value %d", (int)(rec->value * 100.0f));
+    for (j = 0; j < 4; j++)
+      io_PrintText((intptr_t)"share %d: %d", j, rec->share[j]);
+    io_PrintText((intptr_t)"state %d", lastState);
+    io_PrintText((intptr_t)"recipe %d", a);
+    io_PrintText((intptr_t)"progress %d", (int)(f * 100.0f));
+    io_PrintText((intptr_t)"clock %u", lastClock);
+    io_PrintText((intptr_t)"form %d", w.form);
+    io_PrintText((intptr_t)"pointer %d", d2_PointerObj);
+    io_PrintText((intptr_t)"%s", txt_Ptrs[0x4039]);
+  }
   d2_ClickedId = -1;
   memset(&w, 0xff, sizeof(w));
   w.form = d2_OpenForm(0, 0, "Locations\\Domizil\\Alchemistry3");
@@ -4267,20 +4234,20 @@ void ai_AlchemistWindow(AIBLD *obj) {
                               100, 0x75, 0x42, d2_LastWindow);
   d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
   txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
-  t = d2_CreateWinText(0, 0, line, w.win2);
-  d2_Objs[t].w = d2_Wins[w.win2].w;
-  d2_Objs[t].centred = 1;
-  d2_SetObjFont(t, 0x53);
+  u = d2_CreateWinText(0, 0, line, w.win2);
+  d2_Objs[u].w = d2_Wins[w.win2].w;
+  d2_Objs[u].centred = 1;
+  d2_SetObjFont(u, 0x53);
   txt_Format(line, 0x403f, owner->age);
-  t = d2_CreateWinText(0x12c, 0x64, line, w.win2);
-  d2_SetObjFont(t, 0x53);
-  d2_Objs[t].centred = 1;
-  d2_Objs[t].w = 0xc8;
+  u = d2_CreateWinText(0x12c, 0x64, line, w.win2);
+  d2_SetObjFont(u, 0x53);
+  d2_Objs[u].centred = 1;
+  d2_Objs[u].w = 0xc8;
   txt_Format(line, 0x4040, ahm_ObjectValue(obj));
-  t = d2_CreateWinText(0x12c, 0x82, line, w.win2);
-  d2_SetObjFont(t, 0x53);
-  d2_Objs[t].centred = 1;
-  d2_Objs[t].w = 0xc8;
+  u = d2_CreateWinText(0x12c, 0x82, line, w.win2);
+  d2_SetObjFont(u, 0x53);
+  d2_Objs[u].centred = 1;
+  d2_Objs[u].w = 0xc8;
   txt_Format(line, (intptr_t)"%s", txt_Ptrs[0x4172]);
   w.extra = d2_WinCreateSlider(0x14a, 0xbe, 0xc5, txt_Ptrs[0x42f9], w.win2);
   d2_SetObjWidth(w.extra, d2_Wins[w.win2].w / 3 - 0x14);

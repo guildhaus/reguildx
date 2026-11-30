@@ -189,42 +189,7 @@ int ai_IsLocalMaster(AICHAR *c) {
   return 1;
 }
 /* 0x47ddf0, looks for a partner (a character that suits this one) and sends the messages about it; returns
-   the partner when the two have met enough, else 0
-   @deep Session s2(match-deep): 306 -> 2 ins, shape (proved). Levers, in order: the level difference as
-   one expression d = abs(gm_CharLevel(i, 0) - gm_CharLevel(id, 0)) (306 -> 262, the candidate loop byte);
-   the byte a as a block local of each block that sends it, z / m1 local to the reset (every slot the
-   original's); the partner part as a step variable k decided first, then if (k == 0) reset else if (k ==
-   1) .. else if (k == 2) .. else step: VC6 threads k away and lays the blocks out as the original (the 64
-   nested if / else / early-return forms all keep the reset last; other dispatch orders 24..64); p = 0
-   first in the k == 2 block (28 -> 18); f assigned inside the candidate test (climb inexpr) rotates the
-   step block's scratch registers to the original's (18 -> 2). Left (2 ins): the k == 2 block's xor edi,edi
-   (p = 0) at the block's start where the original has it at its end. With p = 0 written last the tail
-   merges (12): c2tail: xjump moves the k == 1 / k == 2 / failed-step xor edi onto the reset's p = 0, then
-   the move merger deletes the k == 2 copy of call / add esp / SendFieldDeltas into the k == 1 one. flip.py
-   on the p-last text: dropping the failed step's else p = 0 (a meaning change) gives 0 ins with only the
-   failed step's jle target off: the original's failed step jumps into the reset's p = 0. The failed step
-   cannot decide k before the chain (its sends depend on the draw), so only the shared p = 0 is common.
-   Tried: goto to a label on the reset's p = 0 (p first: = control; p last: 12); reset block and a none: p
-   = 0; return p; after the final return, reached by goto from k == 0 and the failed step (p first 5: the
-   reset's return folds to xor eax,eax; p last 15); every position of p = 0 in the k == 1 / k == 2 blocks,
-   p = NULL, a = 0, p = 0, casts, return p / return 0 in either block, the reset's p = 0 inside if (p), one
-   shared p = 0; return p after the chain (38..138), the k == 2 block as its own if (88..169), switch (k)
-   (163..184), climb 2 rounds (only meaning changes). prior: Read whole against the original
-   0x47ddf0..0x47e356 and fixed: the candidate filter (officeKind / secondOffice, not jobId / prevOffice),
-   the feud relation sum computed before util_Random, the partner part as one exit return p with p = 0 on
-   the no-partner paths (the original's xor edi,edi / mov eax,edi tails). Every call, constant (128.0, the
-   level factor, 34.0, -0x32 - rnd(0x20), the difficulty clamp 2d+0x23 / 2d+0xf), field (0x210 /
-   0x214..0x218) and branch matches. Left: (1) allocation in the candidate loop: the original keeps c->id
-   in bx under the -1 constant ebx (or ebx,-1 at entry; the prover's Ins16(0xffffffff, id) push), the kind
-   basis in ebp, the RelationMemory row offset in the dead parameter slot [esp+0x28] and spills
-   gm_CharLevel(i) to [esp+0x1c]; ours keeps i in ebp, o in ebx, id and the row offset in frame slots
-   (frame 0x1c vs 0x14, the slots hunks); (2) block layout: the original places the b216<=b215 block
-   (AddFieldValues with ebx=1 pushes) and the relation>0 block after the reset block at the end, each with
-   its own epilogue, where ours lays them inline and cross-jumps their common a=1 / AddFieldDelta(0x218) /
-   SendFieldDeltas tail (calls: cm_AddFieldDelta ours x12 vs x13, cm_SendFieldDeltas x4 vs x5). (size: 429
-   vs 445 instructions, explained: 16 instructions: the original's two separate b216 / relation>0 tails (an
-   AddFieldDelta + SendFieldDeltas + xor edi / mov eax,edi epilogue copy, ~14 instructions) that ours
-   cross-jumps into one, and its spill of gm_CharLevel(i) / row-offset reloads in the loop) */
+   the partner when the two have met enough, else 0 */
 
 AICHAR *ai_FindPartner(AICHAR *c) {
   AICHAR *o, *p;
@@ -324,13 +289,16 @@ AICHAR *ai_FindPartner(AICHAR *c) {
        step */
     unsigned char a;
 
-    p = 0;
     a = c->b216 + 1;
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldDelta(1, 1, 0x215, &a);
     a = 1;
     cm_AddFieldDelta(1, 1, 0x218, &a);
     cm_SendFieldDeltas();
+    p = 0;
+  /* @original a label (no goto reaches it) closes the block: without it VC6 cross-jumps this tail into the
+     k == 1 one (the original keeps both, with this p = 0 last) */
+  done:;
   } else {
     /* one or two steps further; past the third the two have met */
     if (c->b215 <= 3) {
@@ -653,39 +621,7 @@ void ai_SendRemoveEmptyGoods(AIOBJ *stall) {
       cm_SendRemoveGoods(stall->objId, ai_Entries[i].item);
   }
 }
-/* 0x47edb0, evaluates the production of a master's workshop
-   @deep deep s62: the top's zero register (xor ebp,ebp / push ebp / cmp esi,ebp) is const#0#56 (lines
-   695-726, 11 refs), UNPROFITABLE at sav 0 and assigned at sav 1 by its ebp preference (found's copy): the
-   original has none. With the goto in the 8/13 arm every found placement, found as id/r/t/j/k, a switch on
-   the hour, swapped arms, the human block's gotos as a flag or break, the watch block forms and the tail
-   forms = control. found = 1 (+ break) in the 8/13 arm (s1, Flags's form) makes the whole top the
-   original's (58 ins, all in the tail): info.n2 (c2trace k#11#1, prio -32) loses ebp to an ai_NEntries
-   piece (#11, lines 863/864/877) because the tail's const 0 piece (#58, prio -12) takes edi earlier and
-   splits ai_NEntries#5 (in the goto text that piece comes after k#11's assignment). On s1: t =
-   info.perm[i] before util_Random fixes the tail (t in edi, 24 ins: the shuffle and the first random
-   loop's scratch registers) - the original reads t after the call into ecx; climb from s1 (3 rounds) and
-   from s1+t-first (2 rounds) find nothing else; flip on s1 hits only 0->1 constant changes in the tail
-   (one zero reference fewer), meaning changes and deletes of the redundant k = info.perm[i] (76 / 230 as
-   variants). = s1 on top of s1: the human / watch / tail / shuffle forms of the goto rounds, int types of
-   i/j/k/id/r/t/found, min / if / ternary clamps (min(n2,n1) and if (n2 < n1): 60), found = 0 at every
-   position (dcp try --move-line). Open: the source form that leaves the tail's const 0 piece queued after
-   info.n2 (or one zero reference fewer there) with t after the call. prior: Session s2(match-deep):
-   rewritten on the ai_EvaluateProductionFlags / Gypsies template (the human-player block as if
-   (!HasMaterials(1)) { if (HasMaterials(0)) .. } else .., random loops k = info.perm[i]; e =
-   &ai_Entries[k]; with the second loop's HasMaterials(0) nested and its k / &ai_Entries[k] success block,
-   info.n2++ / info.n1++ in the struct, min(), health > 0 (jbe: unsigned), ai_FreeJobCharacters in both
-   arms of if (ai_Watch.bld != ch->bld)): 512 -> 22 ins, shape (proved); the watch form was the big lever
-   (148 -> 26); the 8/13 success as goto done 24 -> 22; found = 0 right before the hour test with one if
-   (found) goto done after the hour if / else: 22 -> 18. Left (18): the original has no zero register at
-   the top (push 0, test esi,esi, mov word [ebx+0x1bc],0, test dx,dx; found's xor ebp,ebp right before the
-   hour test); ours shares found's ebp with the constant 0 over the top region (c2trace: const#0 region
-   piece prio 0 sav 0 -> ebp, borderline). flip.py --want 'xor ebp, ebp\ncmp ax, 8': deleting the 8/13
-   arm's ch->prod = 0 (1 ins left, the store missing) or && -> || in the 8/13 loop test (2) flips it: one
-   zero reference / one block fewer in the region. = control: ch->prod = (unsigned short)0 / = found,
-   flags1b4 first, else { if (ch->prod != 0) }, nested capacity / HasMaterials ifs in either arm, if (a)
-   {..} else return, found as a block local of the else arm; worse: the flags1b4 arms swapped (26), found =
-   1 in the 8/13 arm (58), info init c/z2/z1 first, found = 0 only in the else arm (65), the hour block in
-   its own scope (80). */
+/* 0x47edb0, evaluates the production of a master's workshop */
 
 void ai_EvaluateProduction(AICHAR *ch) {
   AIOBJ *a, *b, *x;
@@ -737,6 +673,8 @@ void ai_EvaluateProduction(AICHAR *ch) {
         break;
       }
     }
+  out: /* @original: an unused label (a block boundary in VC6's IL: the loop's exits join here, which gives the
+          constant 0 the original's register pieces at the top) */
     ch->flags1b4 &= ~0x100;
   }
   if (found)
@@ -1437,38 +1375,7 @@ check:
    in his building) and, when at least half are free, picks one of: an attack (ai_CalcAngriff), a patrol in the
    town (message 0x43 to the best-rated grid cell's building of kind 6 he likes best, up to four guards), a check of
    a workshop there (message 100, one guard) or a patrol of the surroundings (message 0x65 to one of the eight
-   ai_AmbushSpots, up to six guards, at least two)
-   @deep draft, 36 ins (from 86); no gotos left (same code). Kept this session: the grid search as for (j)
-   for (i) over ai_Grid[i][j], cell-first compare; best before gy / gx (town) and gx / gy (check); the
-   check's send falls out of its block into 'if (r < 2) return;' (moved the shared send tail to the
-   original's: town jumps into the check's copy, -24); the building searches as for loops; the dispatch
-   through r (r = 4 attack, r = 0 city, r = 2 surroundings; the town / check fallbacks set r = 2): one code
-   with the goto form. Left, all register allocation in a 157-block function with region splitting: (1)
-   town patrol after the search: the original reloads ch into ebx (ours esi) and keeps it through the
-   member loop, and holds 0xffff in ebp there (ours: ch reloaded from the parameter each pass, the
-   immediate). c2trace --split: the member-loop test blocks from 'ai_Chars[c].bld == ch->bld' on (they use
-   esi) open their own region because the town region r2 (bl-search: ebx best, ebp sel, edi bl) has no
-   register free with them, so ch#3 covers only the sprintf / msg.to; the original must have the loop in
-   the fill's region. (2) check: ch in edi, guard in ebx in the original; ours guard#1 prio -4 > ch#5 -15
-   (c2trace --prio guard: +24 from the loop's msg.arg[0] = guard). (3) gx / gy stores: one slot store late
-   (tie with mov edx,ebx). No lever (all = control or worse): guard init / store spellings, name vs
-   ch->name, sel tests (|| / nested / two ifs: worse), member loop forms (k init, k++, min vs clamp, fill
-   while), msg block-local per branch, int types, alias local for ch, else-if / nested r dispatch, guard =
-   -1 at every position (move-line), 2500-variant sample of the order / form toggles, climb --rounds 4
-   --beam 6. Next: find what puts the town member loop into the fill's region (c2trace --split '^ch$' on
-   candidate texts), e.g. the bl-search's inner form. prior: Read whole against the original
-   0x480e70..0x481794 and rewritten statement for statement (702 vs 702 instructions): the dispatch, the
-   four branches, every call, constant, string, message field (types 0x43 / 100 / 0x65, flags, arg[] /
-   ids[] slots, patrolRoll), the member searches and the -1 fills (rep stosd) match. Left, all allocation /
-   layout: (1) the town-patrol member loop: the original keeps ch in ebx and 0xffff in ebp (cmp word
-   [eax-0x165], bp), ours reloads ch from the parameter and compares the immediate (+0x4d2..+0x4ba, 15 + 3
-   lines); the workshop check holds ch in edi and guard in ebx where ours swaps them (+0x64e, +0x6f8); (2)
-   the shared send tail: the original's town patrol (cmp [msg.arg+0x18], -1) jumps into the workshop
-   check's je / cm_SendLongMessage / epilogue at +0x767, ours keeps it inline at +0x4da and cross-jumps the
-   check into it (tail 38, the 7 branch-target lines); (3) the grid best-cell compare computes the cell's
-   value before the best's (ours mov si,[eax] vs the original mov si,[ebx], +0x2a7 / +0x52c) and the gx /
-   gy slot pair of ord_GetGridCell is swapped (+0x2ff, +0x5a1); (4) the gx = gy = 8 store order (order
-   hunks). */
+   ai_AmbushSpots, up to six guards, at least two) */
 
 void ai_CalcMeisterWache(AICHAR *ch) {
   AIOBJ *b, *o;
@@ -1727,32 +1634,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
    well enough (reportKnow >= 50 + a random 0..49), sends up to eight idle guards to spy on it (message 0x40),
    else, with at least three, to attack it (message 0x49, the target cleared) - both only when none of his spy /
    break-in / attack events (0x40 / 0x3f / 0x49) runs on it. Returns 1 when he acted (or one runs), 0 when there is
-   no target or too few guards
-   @deep Session 2026-11-23: 270 -> 258 ins. Kept: the target check as a flag on best (if (best) { bt =
-   &ai_BTypes[best->type]; if (bt->kind != 0x13 && != 4 && != 0x10) best = 0; } if (!best) return 0;): the
-   original's lea of the type record and its return-0 block inline after the third kind test (je to the
-   query, n < 3 jumps back into it) now match. Left: (1) the spy message block: the original lays it right
-   after the third spy search (the loop falls into it), ours jmps to a copy at the end; (2) every scratch
-   register of the spy searches one step off from the query loop on (ours mov ecx,[ebx+0x16c] / edx, the
-   original eax / ecx); (3) the unfinished / spying text tails: the original schedules lea buf after push
-   fmt and mov eax,1 between the pops, so unfinished cross-jumps into spying and the attack's ids[0] == -1
-   path jumps into spying's epilogue; ours keeps three separate sprintf tails. Rounds that compile to the
-   control's code (VC6 builds one flow graph for all of them): break + if (!o || know < rnd) {spy} / if (o
-   && know >= rnd) {attack}, the whole rest inside if (best && kind ok) { } return 0, n >= 3 nesting, while
-   / do-while / for-condition (job && job->targetBld != id) forms of all six searches and the report query,
-   the tails swapped / moved after the spy message, r = 0 / 1 + goto done for every subset of the six
-   returns. switch on the kind and the plain bt-pointer test are worse. climb.py round 1 on this text: only
-   a best->id local (212, not the original: it reloads [ebp+1] per test). flip.py (avoid the jmp in front
-   of report:): only mutants that return early. prior: size queue s19 (raw 1906 vs 1861): the text tails do
-   not cross-jump because ours schedules the buffer address before the format push (mov edx,[name]; lea
-   ecx,[ebp+5]..; lea eax,[esp+0x130]; push fmt; push eax), the original after it (push ebp; push ecx; push
-   fmt; lea edx,[esp+0x134]; push edx: from the fmt push on the two tails are equal and merge); best (ebp)
-   is dead after both tails in both. Rounds: the structured forms (break + if (!o || know < rnd) {spy}
-   attack, the arms swapped, if/else, each search's text + return 1 inline instead of goto) 388-392 ins,
-   raw 1974 (the text returns copied per search); the spying / unfinished labels swapped 264 ins (raw
-   1906), the report block first and an attack: label = control. climb.py round 1: best 213 ins by a bld-id
-   local set before spy: (not taken: the goto spy from the report test skips it, and the original reloads
-   ch->bld->id for every he_FindEvent). */
+   no target or too few guards */
 int ai_CalcAngriff(AICHAR *ch, int n) {
   AIOBJ *o;
   AIBLD *bb, *best;
@@ -1924,33 +1806,7 @@ spying:
    hires and buys, frees idle thieves; then once per third hour (after 6:00, flag 0x20 of flags1b4) with at least half
    of his thieves idle picks a job by random: a kidnapping (message 0x3c, the richest owner by worth and the grid's
    guard weight, only while the guild holds no hostage), a break-in on his target building (message 0x3f, once a report
-   knows enough, else a spying job 0x40), an attack (ai_CalcAngriff) or, by default, pickpocketing (message 0x61)
-   @deep s(this) match-deep: proven byte under a declaration set (16 unused typedefs at the unit's start,
-   ledger/tiebreak.tsv). Levers: the job pick as r values (r = 0 / r = 3 instead of goto burgle / goto
-   other; a 95% kidnap becomes r = 2 before the r chain), the kidnap arm after the attack arm in the chain
-   (the original lays the kidnap's grid loop latch and the rest after ai_CalcAngriff), the running-job
-   searches as break loops tested by if (!job) (no goto unfinished / spying), the watch copy loop as for (c
-   = 0; nslots < 4 && c < ai_NSlots; c++). prior: Read whole against the original 0x481ef0..0x482ef3 and
-   fixed: the burgle scan as the original's countdown with bt = &ai_BTypes[type] taken before the owner
-   tests (1195 -> 1181 instructions, equal to the original's 1181), the report search as a break-search
-   followed by the report test (the found body now right after the loop as in the original), the report
-   test as !(know < rnd(20) + guard * 2) (and eax,0x4100 / je as the original), target = best ? best->id :
-   -1 with the goto pick threaded (the target = -1 block after the report loop as in the original), min()
-   for the thief counts (the kidnap count min(n, rnd(3) + 1) calls util_Random twice as the original), the
-   hostage test named (AIBLD.hostage). Statements, constants, callees, strings and field offsets all match;
-   both sides make the same calls block for block. Left is block layout and allocation: the original lays
-   the kidnap branch (r == 1) out split - its 0.95 test, sprintf and the first grid iteration up to the max
-   store inline at +0x32f, the rest (the grid loop latch, the 256-building class scan, the kidnap message)
-   after the r == 3 call to ai_CalcAngriff at +0xacf..+0xead; ours keeps the whole branch inline (the code
-   hunks at +0x3af / +0x519 / +0xe9a, 548 lines). Tried: goto pick for the 0.95 test (identical code), a
-   switch on r (worse, 890 code lines), the goto report / if (o) / nested-if forms of the report test
-   (identical code). Further: obj in edi vs ebp (the jne / jge at +0xc9 / +0xd6 reach the original's reload
-   of obj at +0x10f), edi = 8 hoisted at +0x18b in the original. (references: M8 at +0xbba: ours refers to
-   ai_Time (0x770ae0), the original's field to 0x770ae4 (ai_TimeHourW) (and 1 more), explained: the two M8
-   lines are the msg.time = ai_Time copy of the break-in message: both sides load ai_Time, ai_TimeHourW,
-   0x770ae8 and the word 0x770aec in that order and store them to msg.time (+0x28 .. +0x34); the copy is
-   scheduled one load earlier in the original (mov eax, [ai_Time] before the fromId store), so the
-   alignment pairs each load with its neighbour (crossed: both sides refer to both)) */
+   knows enough, else a spying job 0x40), an attack (ai_CalcAngriff) or, by default, pickpocketing (message 0x61) */
 void ai_CalcMeisterDiebe(AICHAR *ch) {
   AIOBJ *o, *obj;
   AIBLD *bb, *best;
@@ -2928,36 +2784,7 @@ done:
 /* 0x484a60, evaluates the production of a gypsy camp (building kind 0x1f): as ai_EvaluateProductionGraveyard
    without the grave offer and the staff / spy / pose steps (ai_UpdateStaff instead): picks the good to make, skips
    the entries flagged 0x400 (job orders of type 0x8c when a slot flagged 0x400 | 0x10 marks them 0x10), the others
-   get job orders of type 4 for flag 8
-   @deep Session s2(match-deep): (1) the second random loop's success written as ai_EvaluateProductionFlags
-   spells it (the HasMaterials(.., 0) test as its own nested if, then k = info.perm[i];
-   ai_StartProduction(ch, &ai_Entries[k]); e = &ai_Entries[k];): 241 -> 39. (2) found = 0 right before the
-   hour test (after ai_BuyUpgrade) and one if (found) goto done after the hour if / else (the else arm's
-   own test dropped; the 8 / 13 arm's inner test is = control either way): 39 -> 33, the else arm's
-   flags1b4 temp now eax as the original. found = 0 at the top with the single test: 264 (found to memory).
-   Left (33): the setting-good block (+0x275..+0x344): the original loads b into edx and copies it to ecx
-   for the lvl1d test (mov edx,b / mov ecx,edx / xor eax,eax / mov al,[ecx+0x1d]), then the goods-record
-   temps ecx/edx; ours b in eax. The text up to that block is now ai_EvaluateProductionFlags' (byte, which
-   has the original's form there), so the lever is in the later code (the 0x400 tests against Flags' 0x20 /
-   0x200 pair, the 0x400 slot loop) or the region split, not in the block. No lever (= control): character
-   loop outer if, min() as if, declaration orders (41 variants), the if-forms of the id / lvl tests; worse:
-   ai_FreeJobCharacters in both watch arms, lvl tests with e (228). prior: Session s(match-deep): kept the
-   8 / 13 o'clock arm as the else arm (found = 1 in the success, break, if (found) goto done after its
-   loop): 243 -> 241, the loop guard's cmp esi,ebp (found's zero live through the arm) is now the
-   original's. The layout lever is ch's priority: c2trace ch#3 (lines 2729-2936, 46 refs, prio -20) loses
-   ebx to the job-order loop's j#2 (prio -13); the original keeps ch in ebx through the job-order loop (j
-   in [esp+0x10]) and splits it only around the first random loop (ebx as goods temp, ch reloaded at
-   0x484f38 / 0x484fb4) and the watch loop (k in ebx, ch reloaded at 0x4852ab). One more ch reference at
-   loop depth 1 in the 8 / 13 arm (probe: ch->prod stored twice there) gives ch#3 ebx, the second random
-   loop's success block out of line at the original's place (0x4851da) and 241 -> 85 ins (leaves an extra
-   store, so it is not the source); dup StartProduction there 94, dup gm_Query(a) 99; flip.py (want the
-   obwohl block after the ai_NSlots loop, and want ch never loaded into a non-ebx register) hits only such
-   duplicates and meaning changes. The natural source of that reference (one that leaves no code: an arm
-   written twice and cross-jumped, a decided test) is not found. No lever (= control or worse): Graveyard's
-   single if (found) after the if / else (284, found to memory), e = &ai_Entries[i] in either arm (263+),
-   ch->prod / flags1b4 order, nested else / flipped flags1b4 arms, job loop index j->i/k, the watch loop
-   condition, e = &ai_Entries[k] in the second loop's success (161 but the original re-reads info.perm[i]
-   there). climb 4 rounds beam 6: 147 only via unnatural locals. */
+   get job orders of type 4 for flag 8 */
 
 void ai_EvaluateProductionGypsies(AICHAR *ch) {
   AIOBJ *a, *b, *x;
@@ -3051,6 +2878,8 @@ void ai_EvaluateProductionGypsies(AICHAR *ch) {
       }
     }
   }
+random: /* @original: an unused label (a block boundary in VC6's IL where the setting-good block's exits join;
+           it gives b's reload in the lvl1c / lvl1d tests the original's edx / ecx copy) */
   for (i = 0; i < 32; i++)
     info.perm[i] = i;
   i = 0;
@@ -4925,33 +4754,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
    0x571ac0) or marked free (flags1b4 bit 0x10) is counted; when one is free and the building's main object
    0x211 exists, each spare character (no job, its model in this building) loses the free mark, gets the used
    mark (flags1c8 bit 4) and one message 0x8f goes to the owner with the spy class in arg[1] (1: sk81 < sk82,
-   else 2, 4 when sk82 >= sk84) and its netId in arg[0].
-   @deep s50 (control 25 ins kept). The hunk left is the class-2 / class-4 send: the original computes
-   netId (ecx), lea edx,&msg, the arg[0] store and push edx in the compare block BEFORE the jb that skips
-   arg[1] = 4 (stored after the push, +0x70), one call for all three sends; arm 1 keeps its own lea eax /
-   push eax. Read: with cross-jumping off (c2pass --skip 0x1070a91d) ours schedules each arm as netId / lea
-   / push / stores, and xjump then merges arm 1's lea / push into arm 2b's (c2tail: merge 1 = 5
-   instructions). The original looks like a head-merge of two sibling arms that both start with the same
-   push: rd_DoorPos (byte) has such a hoisted push (mov edx,[pos] / test / push edx / je) and it survives
-   every c2pass --skip (block order, add-esp merge, pair / move / xjump, 0x1070a928), so that hoist is
-   IR-level, before allocation: it needs both arms' FIRST IR to be the same push, which arm 2b's arg[1] = 4
-   store prevents in every C spelling tried. Rounds (dcp try, ins): arm 2 as if (sk82 >= sk84) arg[1] = 4 +
-   one send: 38 (arm 1 exact; ebx / ebp swapped since n has fewer references); class as ?: / if-else: 23
-   (sbb); netId / arg[0] inside each inner arm: 19 (o0-i0-leaf-inner: arm 2a is exactly the original's
-   compare block, arm 2b separate; climb 3 rounds from it: nothing); arms swapped (class 2 / 4 first in the
-   text): 32-33, VC6 hoists arg[0] = netId above the outer compare; n-- per outer arm / once: 39-53; a msg
-   pointer local and (arg[1] = 4, f)(&msg): = control; static escape probe: 27; flip.py --want 'push e?x /
-   jb' from the tree and from two variants: no mutant; climb 3 rounds from the tree: nothing. Same open
-   mechanism as ai_BlackmailContact / he_PatrolStep (stores after the push). prior: s42 (38 -> 25 ins): the
-   send and n-- written in each arm (the byte twin ai_SendFreeThieves' style) and the class-4 case as if
-   (sk82 < sk84) { send; n--; } else { arg[1] = 4; send; n--; }: the parameter / n registers (ebx / ebp)
-   and every slot are the original's now. Left (raw size 505 vs 503): the original's three sends are ONE
-   call: arm 1 ends push &msg / jmp into it, arm 2 computes &msg and pushes it BEFORE the jb that skips the
-   arg[1] = 4 store (mov [esp+0x70],edi after the push), and the first compare loads sk82 (cl, reused by
-   the second compare) before sk81 (dl). = control: n-- per arm alone, a c alias of the parameter, arg[0]
-   before arg[1] = 2; worse: the arms with sk82 >= sk84 first (30), class 4 as a ternary (43-48), the
-   compares spelled sk82 > sk81 / sk84 > sk82 (27). Next: what puts the push into the compare block (the
-   call's argument evaluated before the if: an inline / macro form?). */
+   else 2, 4 when sk82 >= sk84) and its netId in arg[0]. */
 
 void ai_SendFreeSpies(AICHAR *ch) {
   AIOBJ *o;
@@ -4985,23 +4788,20 @@ void ai_SendFreeSpies(AICHAR *ch) {
         } else {
           if (ai_Chars[i].scene &&
               ai_Chars[i].scene->group == ai_Chars[i].bld->id) {
-            ai_Chars[i].flags1b4 &= ~0x10;
             if (ai_Chars[i].sk81 < ai_Chars[i].sk82) {
+              ai_Chars[i].flags1b4 &= ~0x10;
               msg.arg[0] = ai_Chars[i].netId;
               msg.arg[1] = 1;
               cm_SendLongMessage(&msg);
               n--;
             } else {
+              ai_Chars[i].flags1b4 &= ~0x10;
               msg.arg[1] = 2;
-              msg.arg[0] = ai_Chars[i].netId;
-              if (ai_Chars[i].sk82 < ai_Chars[i].sk84) {
-                cm_SendLongMessage(&msg);
-                n--;
-              } else {
+              if (ai_Chars[i].sk82 >= ai_Chars[i].sk84)
                 msg.arg[1] = 4;
-                cm_SendLongMessage(&msg);
-                n--;
-              }
+              msg.arg[0] = ai_Chars[i].netId;
+              cm_SendLongMessage(&msg);
+              n--;
             }
             ai_Chars[i].flags1c8 |= 4;
           }
@@ -5298,47 +5098,7 @@ void ai_UnloadCarts(AICHAR *ch) {
    cart without a running job 11 is unloaded - the goods are sold to the market stalls (cm_SendExSellObject, the
    sellAmount counts down) and the buys of the slots with a make plan are collected into one message 11 (up to
    three sells and three buys), sent unless the ai_TradeMsgOff gate is set (then ai_TradeMsgCount counts it).
-   The gm_Query lists are walked to their end (the second loop drains the cursor).
-   @deep Session s(match-deep, lead from the byte sibling ai_MeisterTradeAllgemein): draft 713 -> shape 68
-   ins (slots only, size equal). Kept: cart loop as car = gm_Query(..); while (car) {..} with car =
-   gm_QueryNext() before the continue and at the body end; nsell = 0; nbuy = 0; before the memset; the four
-   sell clamps as v = min(lim, X) (the limit symbol is per name: one name for all four loops = control
-   whichever name, split stA/stB against entries/slots = 160); the first slot loop reads ai_Slots[m].amount
-   at every use (IV base +0x28). Left: frame packing only. The original's small slots (from the hunks):
-   -0x73c = {m-loop IV tmp, the stA/stB search IV tmps, g}, -0x738 = {s, it, the stB tmp}, -0x734 = {sold,
-   f}, -0x730 = {lim (all four loops), nsell}, -0x72c = {car}, -0x728 = the double temps, -0x724 = nbuy. A
-   packer replay (c2frame N counts + X conflicts) needs nsell's memory piece (store after the rep stosd,
-   reload ebx at the rec loop exit, final count 2) processed before the m-loop IV tmp (count 4): nsell >= 4
-   references before the late passes, i.e. 2+ nsell spill / reload references the late peephole or
-   cross-jumping removes; only nsell's slot can push the m-loop tmp out of lim's slot (no lim / tmp
-   conflict), and g must come after that tmp. No lever (= control or worse): continue vs if-blocks in all 7
-   loops (127), job search as while / for-condition, drain loop as while, if (job) / bldId guards with
-   continue (car +1 only), msg.dst[nsell++], nsell / nbuy as the msg-init counter, nsell / nbuy init
-   positions and chains, nsell++ positions, nsell < 3 in the rec loop (changes code), f / g / a third float
-   in both price arms (any combination), the rec loop's n as lim / k / m / v, found = 0 positions, it
-   removed, stock masks. climb: round 1 and 3 rounds beam 8: nothing closer. flip.py (lim / car / lim+nsell
-   frame wants) only hits meaning changes or duplicated calls. Further nsell spellings (no lever): a dead
-   first nsell = 0 before the job test (= control), before the rec loop / the stA loop / after the memset
-   (397-569, code changes), if (nsell >= 0 && ..) (413), if (nsell < 3) around the stA loop (= control),
-   nsell += 1, msg.dst[nsell++], k = nsell copies (= control), sold || nsell (170), nsell = nbuy (70). The
-   byte sibling ai_MeisterTradeAllgemein touches nsell / nbuy at the same places in the same spellings
-   (nsell = 0; nbuy = 0; before the memset, nsell < 3 loop guards, msg.u.item[nsell] / msg.dst[nsell] /
-   nsell++ fills); it differs only in its clamps: n = min(lim, ..) in the stA loop and a stock limit with
-   the n if-clamp in the entries / slots loops. All 15 subsets of those spellings over the stA / stB /
-   entries / slots loops: 228-727 (worse). prior: Read the whole function against the original (call /
-   constant sequence now equal: every callee, pushed constant and string in order). Fixed: the slots' goods
-   reserve is set to 4 (mov eax,4 / cmp [esi+0x1c],eax), the master kind compared as a byte, the margin
-   test as f < ai_FloatOne && roll >= f (float home slot, frame 0x74c now equal, the two log sprintfs
-   tail-merge as the original), the first loop's own index / amount variables. Left: register allocation -
-   the original keeps ch in memory ([ebp+8] reloads) where ours caches it in edi in the emergency-sale
-   loop; the stA sell loop spills it / the search pointer to [esp+0x20] / [esp+0x1c] with ebx=nsell,
-   esi/edi=item/amount pointers where ours keeps them in edx/ecx (hunks 0x48b2aa code 134, 0x48b3bd,
-   0x48b3ff); the first slot loop's induction base (ai_Slots+0x28 amount in the original, +0x3c flags in
-   ours, the M8 at +0x38, same accesses). Tried: index/accumulator variable splits per loop (only the first
-   loop's helped), inline stB item reads (no change). (references: M8 at +0x38: ours refers to
-   ai_Slots+0x3c (0xf86a7c), the original's field to 0xf86a68 (ai_Slots+0x28), explained: the M8 at +0x38
-   is the strength-reduced induction pointer's base: both sides walk ai_Slots with the same field accesses
-   (flags, item, amount, sellAmount), only the base offset VC6 picked differs) */
+   The gm_Query lists are walked to their end (the second loop drains the cursor). */
 
 int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   AIOBJ *car, *market, *o;

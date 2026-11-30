@@ -256,21 +256,21 @@ void d3_ProjectMesh(D3OBJECT *obj) {
 }
 /* 0x4391d0, sets up the view frustum planes (d3_Planes), the corner directions (d3_Frustum) and the
    plane lists of the 64 clip codes (d3_ClipInfo).
-   @deep s36: the M8 lines of dcp grade on d3_Frustum are alignment artifacts of the 2-instruction gap
-   (both store [0..3].x/y/z in the same order), no meaning bug. Tried the note's two ideas: s reused for nb
-   (P3.z = s; rot.x = s = -tb; second group rot.x = s): frame 0x5c as the original (no frame hunk) but 84
-   ins (regs 40, code 43); rot.x = nb = -b: 37 ins (fpu 56). Left as before: fsin after fcos in both pairs,
-   the s / nb slot sharing (frame 0x60 vs 0x5c), the P4 / P5 constant stores. prior: size queue s5: kept
-   the two s copies late: d3_Planes[1].z = s after tb = atan2 (s4's p1at) and d3_Planes[3].z = s after
-   rot.x / rot.y: 98 -> 24 ins, raw 1141 vs 1145 (padded 1152 = the original's). c2fpu: the original's s
-   webs both go to memory because each outlives an atan2 result it does not nest with (s1 vs tb, s2 vs tb
-   dying at rot.x = nb = -tb); a P3.z store before nb keeps s2 on the FPU. Left: (1) the frame is 4 bytes
-   bigger (0x60 vs 0x5c): ours s now overlaps nb, the original shares s and nb in one slot (the second
-   group reads nb from s's slot), so in the original's IL P3.z reads s before nb is defined and s2 is still
-   in memory: what spills s2 there is open (all orders of P3.z / rot.x = nb / rot.y = na: 24-88 ins; split
-   nb = -tb; rot.x = nb = same code); (2) fsin before fcos in both pairs (s = sin(..) first, sf2 forms:
-   80-89 ins without the late P3.z, 25-30 with it); (3) the P4 / P5 constant stores among the loop setup.
-   Ideas: nb reusing s's variable, rot.x = nb = -b (tb dying at b).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -348,7 +348,7 @@ void d3_SetupFrustum(void) {
   for (i = 0; i < 64; i++) {
     info = &d3_ClipInfo[i];
     n = 0;
-    for (bits = i; bits; bits >>= 1)
+    for (bits = i; bits > 0; bits >>= 1)
       if (bits & 1)
         n++;
     info->n = n;
@@ -822,18 +822,18 @@ void d3_SetFogRange(float start, float end) {
 }
 /* 0x43a6f0, turns the fog on (start < end: sets the range through d3_SetFogRange) or off (start >= end:
    restores the viewport when the fog was on), then stores the fog range, the on flag and the colour
-   @deep deep s35: no new lever found; read again: the M8 lines of the d3_SetViewport call and the tail
-   stores are the register rotation behind the missing tail duplicate (the original's pushes and stores
-   name the same globals in the same order). Rounds of the s13 note not repeated. prior: s13 (size queue):
-   the then-arm copy of the tail is NOT a post-allocation duplicate: its registers differ from the shared
-   tail's (copy: eax=end, edx=start, eax=color; tail: ecx=start, edx=end, eax=color) and it keeps on in bl,
-   so VC6 duplicated the 4-store tail into the start<end arm BEFORE allocation (as the single-return tail
-   rule of main_ChooseHistory) and scheduled it with the add esp,8. Tried s13 (dcp try): on = 0 at the top
-   (30 ins), on = 0; if (start < end) on = 1; if (on) .. else if (FogOn) .. (24), on = start < end + if
-   (on) / else if, an empty if (!FogOn) {} else, guards as two early returns, the outer && as nested ifs:
-   all = control. flip.py --want two pop ebx (every single delete / duplicate / swap / constant): no mutant
-   duplicates the tail. Open: what makes the original's tail cheap enough for the pre-allocation duplicator
-   (its IL size or predecessor count).
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -871,25 +871,25 @@ void d3_SetFog(float start, float end, D3COLOR color) {
 }
 /* 0x43a7d0, Direct3D rendering: draws the sorted triangles in texture order through the vertex buffer,
    clipping the ones that cross a frustum plane into fans.
-   @deep match-deep (dcp try, nothing kept; tiebreak sample: insensitive, 32 samples one codegen). Read:
-   the original keeps the constant 0 in edi inside the texture-switch block (n = 0, the cur tests, push edi
-   for SetTexture's stage, the fild high dword: cmp eax,edi where ours test eax,eax / push 0) and edi = cur
-   at the loop top (mov edi,[ebp-0x18]; cmp edi,ecx), t in esi with esi pushed only around the loop (push
-   esi after the d3_SortCount > 0 test, pop before the last d3d_DrawTriangles: VC6 shrink-wraps esi because
-   nothing outside the loop uses it), p in ebx with home [ebp-0x14]; ours puts the zero in esi before the
-   loop (so esi is pushed in the prologue), t in ebx, p in ecx / [ebp-0x10]. The texture size estimate in
-   the original loads cur->bytes and cur->w before the flags & 8 test and multiplies in each arm. Not
-   moved: cur != t->tex operand order, the init order of wrap / oldtext / cur, n before p, the five other
-   orders of the flag OR (all = control); unsigned SortCount compare 505, the bytes estimate as a ternary
-   507 or with the negated test 509. Left: allocation throughout (code 484, slots 82, regs 22, fpu 15),
-   ours 678 vs 673 instructions, the 4-byte body shift from the late push esi. (tiebreak: insensitive)
-   prior: read the whole function against the original 0x43a7d0..0x43b073 and fixed the meaning: the
-   texture size estimate (TSTEXTURE.size unsigned: shr and the fild qword of an unsigned product; the factor
-   0.16666667f, not 1.3333334f), d3_SetBlendState called with its unsigned char prototype (the original's
-   setb al / shr dl,1 byte forms; the int view macro is gone), D3TRI 0x18/0x1c/0x20 typed as the float
-   zofs/uofs/vofs (no *(float *) casts), TSTEXTURE.flags.b[2] (blend), renamed d3_NoTexturesByte / d3_TextureBytes. Every
-   statement lines up (the texture switch, the scroll offsets, the 3 unclipped TLV paths, the clip list,
-   the projection loop, the fan with its winding test, the flush); ours 678 vs 673. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   */
 
 void d3_DrawSortedD3D(void) {
   char wrap;
@@ -2306,26 +2306,26 @@ char d3_DeflateScene(unsigned int flags) {
 }
 /* 0x43dbc0, d3_ForEachObject2 callback: builds the drawable points and triangles of all surfaces
    from the loaded mesh data.
-   @deep s47: the triangle loop as a plain index loop (t = &(s->tris)[k] per pass, j = 0 in
-   the for-init / before the loop / at the surface top, and p = &src->polys[k] named first): all worse,
-   131-177 ins and frame 0x24 against 0x20 (the hand t++ walk is the original's: VC6 does not
-   strength-reduce t back). What the original's zero is: k, j and the poly offset are stored 0 from ecx
-   before the loop, the loop head re-zeroes ecx (the entry jmp skips that xor) and only vofs / uofs / zofs
-   take it; flags = 0 is an immediate after the inner loop. c2trace: const#0 is cut into 45 pieces in pass
-   1 (s#1 takes esi), const#0#16 (lines of the surface head, 14 refs) and #18 (the triangle loop, 13 refs)
-   survive to ebx. Open as before: the reference that keeps #18 alive past the inner vertex loop. prior:
-   headers sample: insensitive (32 samples, one codegen). Read again: the original's zero is a loop-local
-   candidate in ecx (xor ecx,ecx at the loop head, skipped by a jmp on entry where k = 0 already left ecx
-   zero; vofs/uofs/zofs stored from ecx, flags = 0 and tex = 0 as immediates, the mat tests as test
-   reg,reg), and ebx is a plain temp (bl for the b0 and rawFlags byte updates, the blend test, mat[] base);
-   ours gives the zero ebx for the whole triangle loop (cmp reg,ebx, byte stores from bl, xor ebx,ebx after
-   each inner loop). Same meaning. dcp try (this session): p->mat for the t->src casts 123; m split into a
-   mat-index local and/or a second inner-loop counter = control; flags = 0 moved to each of 9 positions
-   110-160; b0 = 0 first = control, last 106 (no structural gain, not kept); vofs/uofs/zofs chained 108
-   (regs 30, order 10); int 0 for the floats = control; mat test as (m = ..) < 0 = control; j = 0 before
-   the loop = control; t->src = p dropped = control; int made 114; col.l = ~0 at 9 positions or first
-   110-131. Next: what makes const#0 a whole-loop candidate in ours (c2prio-style count of its references
-   per block). (tiebreak: insensitive)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
    */

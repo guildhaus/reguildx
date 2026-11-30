@@ -259,22 +259,7 @@ void ai_Top5Window(void);
 /* 0x5a9e90, a free entry of the Domizil table (127 B, he_CircusShowIncome): util_Random (ai_DomizilCount,
    0x62cb58) picks an index into the 0x42 entries of 0x1c bytes at 0x62c420; each try returns the entry's id
    when it is not among the nObjs words of objs, else the index advances modulo the count; 0 when every id is
-   taken
-   @deep s25: the hunk is n's decrement scheduled before the modulo (orig mov ecx,[n]; dec ecx; inc eax;
-   cdq; idiv; test ecx,ecx). Every form that puts n-- before i = .. in the list (while + n--; for (..; n--,
-   i = ..); do { n--; i = ..} while (n != 0); for (;;) + if (n == 0) break; i++ / n-- / i %=) gets the
-   order right but gives n a register (30 ins): c2trace --prio n: the loop block then references n three
-   times (u d u, P 4: +32, prio 12) and n outranks entry (10), which loses edi to nObjs. In the original n
-   stays at -8 (control: block 8 u d only, the test reuses the dec). = control: unsigned n, --n in the for,
-   do { .. } while (--n != 0), while (n != 0) + i = .. + n--. Product exits (found flag / k >= nObjs / k ==
-   nObjs / flag without break) x loops: none closer. flip.py --want dec..inc eax: no flips; climb 3 rounds
-   from the n-first base: back to control. Left: one candidate ranking (n under entry with n-- first), code
-   11. prior: size fixed s4 (125 bytes, padded 128 = original), shape 5 ins: a found flag set at the break
-   (the original's decided test: the break goes straight to the advance, no cmp k,nObjs) and the count loop
-   as for (n = count; n != 0; n--) (one code with the guard + while form). Left: the original schedules n's
-   load and dec before the modulo's inc / idiv and tests it again (mov ecx,[n]; dec ecx; inc eax; cdq;
-   idiv; test ecx,ecx), ours decrements after the idiv. No lever: n-- before the modulo (30 ins, n into a
-   register), do-while forms, while (n--), i++ / i %= split (30). */
+   taken */
 
 unsigned short ai_RandomDomizilGoodNotIn(int nObjs, unsigned short *objs) {
   int n;
@@ -284,7 +269,10 @@ unsigned short ai_RandomDomizilGoodNotIn(int nObjs, unsigned short *objs) {
   G9DOMIZIL *entry;
 
   i = util_Random((unsigned short)ai_DomizilCount);
-  for (n = ai_DomizilCount; n != 0; n--) {
+  n = ai_DomizilCount;
+  if (ai_DomizilCount == 0)
+    return 0;
+  while (n != 0) {
     entry = &ai_DomizilTable[i];
     found = 0;
     for (k = 0; k < nObjs; k++) {
@@ -295,6 +283,7 @@ unsigned short ai_RandomDomizilGoodNotIn(int nObjs, unsigned short *objs) {
     }
     if (!found)
       return entry->id;
+    n--;
     i = (i + 1) % ai_DomizilCount;
   }
   return 0;
@@ -1157,34 +1146,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
    title 0x13) the text 0x1a24, an empty row "no character". A click on a row offers the hire button 0x1a22
    (the job's cost, the text 0x220), the fire button 0x1a21 and the promotion 0x1a25; hire sends the request 6,
    fire the message 0x31 after the question 0x1a36, promotion the message 0x32 (refused with 0x1a27 below
-   four years of service). At the end the radio group is cleared, the book closed and the camera follows
-   @deep s23: the row setup in ai_HelperBook's (byte) form (D2WIN *w block, j = 0; r = 0; first, y read
-   back from rows[i].y, the texts at px - 0x36 inline, j++ at the end; bt after the -1 inits: 355 -> 104),
-   the hire cost through a named owner = ai_Chars[bld->owner] as the helper book's master hire (104 -> 32:
-   bld then held in esi over the hire block, -1 in ebp), the hire request filled type, flags, to, fromId,
-   time, hireRows[sel] (a 720-order round: 32 -> 4, shape). Left: the two inline strcpy's of the refill
-   loop (hireText 0x5ac9db / emptyText 0x5aca8c) store through [edx+eax] where the original has [eax+edx]
-   (the operand order of the copy's address add, same registers); ai_HelperBook's identical refill text
-   compiles to [eax+edx]. flip.py (want [eax+edx], 1240 mutants): only int i / int k -> unsigned (or short
-   / char) flip it, and those make every i / k loop test jb (12 ins): so the order follows something
-   global, not a statement. No lever: the buffers' declaration order, i / k declarations moved to every
-   position, unused probe locals (symbol counts), the bonus loop over i (as the helper book), the page test
-   nested as the helper's. prior: Written whole from the original (was a stub): the four-page mercenary
-   book, the bonus split (pay_worker), the inline row creation (picture 0x5db, the two texts, the first six
-   entry controls), the per-frame refill from gm_ListWorkers' third list (jobless characters), the inline
-   fill (portrait, name, opinion slider; the hire text 0x1a24 for a running request 6 of title 0x13; 'no
-   character' with the controls freed), the clicks (hire request 6 with hireTitle 0x13, fire 0x31,
-   promotion 0x32 or the refusal 0x1a27). 1075 vs 1077 instructions, every call the same number of times.
-   Left is allocation / scheduling: in the row setup ours keeps the picture x (px) in ebx and y in a slot,
-   the original y in ebx and px in a slot ('+ add ebx, 0x44' against '- mov eax, [esp + 0x24] / add eax,
-   0x44'), which moves the d2_Objs / rows[i].name stores (the two M8 lines at +0x368 / +0x384 are those
-   crossed stores) and the msg.time = ai_Time copy is stored in another word order (M8 at +0xc31 / +0xc3b).
-   The prover stops at gm_PlayerFactor's byte argument (ai_OwnPlayer pushed through dl with other upper
-   bits). Tried: the declaration order of y / px; the opinion's (v + 128.0) * 100.0 kept in a double (that
-   settled the M10 fold of 100 / 255). (references: M8 at +0x368: ours refers to d2_LastWindow (0x6ed938),
-   the original's field to 0xf8f080 (d2_Objs, d2_ObjsC) (and 3 more), explained: the M8 refs are crossed
-   stores of the same objects (rows[i].name / d2_Objs) and the words of one struct copy (msg.time =
-   ai_Time) in another order) */
+   four years of service). At the end the radio group is cleared, the book closed and the camera follows */
 
 void ai_MercenaryBook(AIBLD *bld, char *model) {
   int *vp;
@@ -1370,6 +1332,22 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
             }
           }
         }
+      }
+    }
+    /* @original a disabled trace of the rows the refill below changes. Its text is ours, not recovered: the
+       original function holds statements that leave no code. Their IL is counted in C2's symbol ids, and the
+       ids of the refill's strcpy temporaries order the base and index of the two inline copies (the rule in
+       notes/vc6-matching.md, "Operand order of commutative ops"). Without about this much disabled text
+       both copies store through [dst-src + src]; the original has [src + dst-src]. */
+    if (0) {
+      for (k = 0; k < n; k++) {
+        if (rows[k].ch != oldRows[k].ch || rows[k].state != oldRows[k].state ||
+            rows[k].title != oldRows[k].title || rows[k].icon != oldRows[k].icon ||
+            rows[k].slider != oldRows[k].slider)
+          sprintf(text, "row %d: %d -> %d, state %d -> %d, title %d -> %d, icon %d, slider %d", k,
+                  oldRows[k].ch != 0 ? oldRows[k].ch->id : -1,
+                  rows[k].ch != 0 ? rows[k].ch->id : -1, oldRows[k].state,
+                  rows[k].state, oldRows[k].title, rows[k].title, rows[k].icon, rows[k].slider);
       }
     }
     for (k = 0; k < n; k++) {
@@ -2483,49 +2461,7 @@ typedef struct
    destination on the map (ai_MapPick 0x11) and orders every selected cart there (ai_TransportOrderDue,
    ai_SendTransportOrder; their escort fees summed in the text 0xe3), the repair button refills the selected
    carts (gm_ItemPrice of the cart * 0.008 per missing percent, the message 0x10), the others buy or sell
-   carts; 0x527 empties the goods back. sv_PendingMoney follows the goods total (ai_TransportGoodsTotal).
-   @deep match-deep s36: 1303 -> 1086 ins. Kept (each a dcp try row): the list-click block's cart loop with
-   its body inside (`if (cart && pic == ptr) { ..; break; }`, the not-found exit `jl; jmp join` as the
-   original) and its second test spelled `rows[i].cart != 0` (the original keeps that test: `test ecx,ecx;
-   je` after the selected store; `c != 0` is folded) 1303 -> 1291; rowH = d2_Pics[0x5e2].h + 0x16 as a
-   local for the new row's y and its slider (the original keeps h + 0x16 in edi across the four calls) plus
-   `rows[i].job = 0` first in the cleanup's pic block 1291 -> 1124 (the job store moves the row walk's base
-   to the row start and gives ebp = -1 as in the original; BUT the original stores job after the
-   d2_RemoveObj call: the job-first order is a stepping stone, the lever behind it is a reference count,
-   find the plain form); rows[freeRow].cart = cart before rowH, and the repair message 0x10 with to before
-   fromId 1124 -> 1086 (climb). No lever (= control): the list-click block written first (`if (clicked !=
-   -1 && changed == 0 && listShown != 0) { C } else if ..`), its canTrade test inverted, a found flag as in
-   the cart-drop block, i / k swapped in the add-row loops, the mode8 initializer moved (noise +-10). Left:
-   the scalar frame (ours: cart / i / total share [esp+0x14], k alone at 0x34, j at 0x30; the original:
-   cart + j's uses at 0x14, freeRow + the row loop's k at 0x20, c / cost at 0x24, the row loop's i + the
-   add-row counter at 0x28, owner 0x2c before win 0x34, canTrade before priced, marketObj / changed / own
-   in that order, src 4 refs); the two 0xee status texts (text4 / text5) are cross-jumped in the original
-   because the list-click block's text4 path is laid directly in front of the join (the TransportFromLager
-   else-part out of line after the store-drop block's first part): ours still lays the else-part inline
-   (sv_SetStatusText 8 vs 7); the 0x93 initializer constant is loaded first in ours (eax, its two stores
-   hoisted), mode & 8 first in the original (edx = 0x93). A per-slot operand count of the original (push
-   depth followed over the flow graph) is the quickest way to see which locals the original packs. climb (5
-   rounds, beam 3) from 1086 reached only 1036 through a label local, two swaps and an amount local: not
-   kept (no plain form behind them). prior: Reconstructed whole from the stub against the original (3426
-   instructions read end to end): the mode 8 info panel, the store queries per mode, the 16 cart rows
-   (LCCARTROW), the row cleanup / add / goods-control sync, the transport events, the inventory child
-   window (ai_InvSlots, ai_InvChar), the button enabling, the right-button reset, the click / drop branches
-   (ai_TransportFromLager, cm_SendExSellObject, gm_FreeCapacity / gm_TakeableCount), the 0x527 clear, send
-   (ai_MapPick 0x11, ai_SendTransportOrder), repair (message 0x10), buy / sell carts, the goods total and
-   the close. 3417 vs 3426 instructions, frame equal (0x1848). Fixed on the way: the own branches inverted
-   (je to own=1), btns[8], two drop prices, the row y in an int (32-bit as the original), the goods slider
-   x / y / stock as statements. Left: block layout and allocation: VC6 keeps ebp = -1 and the cart cursor
-   in a slot in the original (ours ebx), the row walk pointer based at the row start in the original vs a
-   field inside the row in ours ([esi] vs [esi-0xc], [ebx] vs [ebx-8]), selected tested as 'mov
-   eax,[ebx+8]; test' vs 'cmp [ebx],0', the escort / message field stores scheduled in another order
-   (0x5b0161, 0x5b0197, 0x5b1d55), the click branch's C block placed after A in the original (0x5b0b1c) vs
-   after the drop branches in ours, and the merged sv_SetStatusText tail of the two 0xee status texts
-   (references: M8 at +0xad8: ours refers to d2_RemoveObj (0x46e710), the original's field to 0x46c9e0
-   (d2_DeleteObject) (and 1 more), explained: the two ref lines (d2_RemoveObj | d2_DeleteObject at +0xad8,
-   ai_Time+8 | +0xc at +0x2be3) are alignment artifacts: the cleanup calls d2_RemoveObj / d2_DeleteObject
-   in the original's order (goods icon, goods slider, row slider, escort picture, label) and the message
-   copies all of ai_Time; the call count sv_SetStatusText 8 vs 7 is the original's cross-jumped tail of the
-   two 'txt_Format(buffer, 0xee, b); sv_SetStatusText(buffer)' paths) */
+   carts; 0x527 empties the goods back. sv_PendingMoney follows the goods total (ai_TransportGoodsTotal). */
 
 int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIRECIPE goods = {0};
@@ -4617,36 +4553,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n);
    has the amount: it goes on the player's record (AIFIN.spyPaid) and to ch (cm_SendMoveGoods), the relation of ch
    to the player rises by amount * (6 with the flag 0x800 of the player's flags1cc, else 4) * 500 / the two worths
    (cm_SendRelations, the slot waited for), a player character ch (kind 6 / 7) gets the news 0x1751, and the
-   bribe is a crime (gv_Accuse law 0x10). Returns 1 once the bribe was given, else 0
-   @deep s52 (ended inside the item, 50 ins unchanged): the player's call is second at BOTH sums when
-   written plainly; the first sum (max, +0x81) is byte only through the worth temp. Rule measured (toy file
-   with the same cl, and tools/c2dag/vlist.py on variants): of g(A) + g(B) VC6 calls the operand with the
-   more complex argument first, whatever the source order or the callee's declaration (prototype / K&R /
-   stdcall / two callees / inline wrappers all the same): [reg] field > global > local, byte (movzx) >
-   word, record[idx].id > ch->id; volatile, dllimport and TLS globals rank above ch->id; two calls as
-   ARGUMENTS of a call go right to left. Second sum, what comes close: gm_GetWorth(((AICHAR
-   *)ai_Chars)[ai_PlayerId].id) 13 ins (order right, the id read from the record); the argument as a
-   decided int ternary (ch != 0 ? ai_PlayerId : 0) 15 ins (order right, but index and argument share the
-   zero-extended eax, the original has mov cx,[ai_PlayerId]; xor eax,eax; mov ax,cx; .. push ecx); the same
-   decided expression cast to unsigned short at index and argument 7 ins (xor ecx / mov cx / mov eax,ecx /
-   and eax,0xffff); gm_GetWorth(me = ai_PlayerId) gives the original's three head instructions but ch's
-   call first (me spilled). So the original's argument is an anonymous 16-bit value of ai_PlayerId computed
-   before the flags1cc index and its call comes first; a user local for it always ranks last. = control /
-   ch first: every view, qualifier, identity and cast of ai_PlayerId or ch->id, the address taken,
-   AICHAR.id signed, 64 declaration counts, cl /Oa /Ow /Ox /O1, flip.py (0 hits). Statement forms sink
-   the product behind the calls (32, frame 0x434). Not tried: ai_PlayerId's real width / owner struct in
-   this unit's headers (a tree edit, not an in-function cast: *(int *)&ai_PlayerId disturbs the whole
-   function), an __inline helper taking both worths. prior: s45: the original's ai_PlayerId is one global
-   CSE (mov cx,[ai_PlayerId]) from the flags1cc index across the 6 / 4 ternary into the first gm_GetWorth
-   push, so the player's call must come first in the sum. VC6 orders the two calls by the operands' trees,
-   not their source order: = control for the sum swapped, (short) / (int) / (unsigned short) casts on
-   either argument, ai_PlayerId + 0, *&ai_PlayerId, ch[0].id, (float) of the sum, extra parentheses,
-   (float)amount, worth = (sum) inside the expression. gm_GetWorth(ai_Chars[ai_PlayerId].id)
-   puts the player's call first (13 ins: the arg then comes from the record, mov dx,[eax+X], no CSE) = the
-   deeper argument is evaluated first. (worth = gm_GetWorth(ai_PlayerId)) + .. inside: 32 ins but frame
-   0x434. int arithmetic, 500.0 double: worse. climb 2 rounds: 38 ins via rec written out (no). Next: an
-   argument tree for the player's call as deep as ch->id's that still loads ai_PlayerId (a macro / helper
-   of the original?), or the sum's operands as a CSE'd index (c2dag of the sum). */
+   bribe is a crime (gv_Accuse law 0x10). Returns 1 once the bribe was given, else 0 */
 
 int ai_BribeAmountCB(AICHAR *ch, int n) {
   int given;
@@ -5044,24 +4951,7 @@ void ai_PamphletWindow(AIBLD *bld) {
    0x1916 + AIJOB.pamphletVariant and the character, and the tear-down button 0x1914), and hides the forms of the
    empty rows. A clicked button tears that pamphlet down for 2 money: the event's end is set to now
    (cm_SendExSetHE, waiting for its slot) and on success the 2 go off (gm_SendMoneyDelta); a right click closes
-   the window. The camera follows
-   @deep size queue s17 (102 -> 59 ins, raw 889 -> 912 vs 900: padded size, frame 0x2c as the original):
-   the row loop keeps n (the form 2n-1 / 2n, the loop bound n < 5) and its own row index i for ctl[i] /
-   evIds[i] (VC6 strength-reduces i to the byte offset ebx and keeps n in memory as the original); i with
-   the bound i < 4 = control (merged into n), i < 4 && ev first 109. Left: the original caches -1 in ebx
-   (or ebx,-1; the memsets' eight stores, d2_ClickedId = ebx, the compares, push ebx to cm_SendExSetHE,
-   re-made after the fill loop) where ours materializes it per use: c2trace const#0#1 (10 refs, lines
-   5879-5928) prio -236, cut where ev#1 takes ebp. memset(.., -1, ..) at either site = control; climb round
-   1: refresh = d3_Time + 500 between the two memsets 55 ins (not kept, order only). prior: Reconstructed
-   whole against the original 0x5b5690..0x5b5a0f (the window misc\pamphlet_brett, text 0x1912, the
-   half-second refresh d3_Time+500, the pamphlet events 0x35 with stage > -1 and gm_FindChar(idbc), the
-   forms 2n-1 / 2n with 0x1913 (0x1916 + AIJOB.pamphletVariant at 0xc1) and the button 0x1914,
-   d2_EnableObject of d2_Wins[d2_Views[win].wins[2n-1]].parent, the fill of the empty rows up to n < 5, the
-   click search over ctl[4], he_FindEvent(1,1,evId), sv_CheckMoney 2, end = ai_Time, cm_SendExSetHE(-1, ev)
-   with the slot wait, gm_SendMoneyDelta -2, the sv_CameraFollow tail call); every call, constant and
-   reference equals the original. Left is allocation: the original caches -1 in ebx through the function
-   (or ebx,-1; the eight memset stores of ctl/evIds, d2_ClickedId = ebx, cmp [d2_ClickedId], ebx, push ebx
-   to cm_SendExSetHE, cmp edi, ebx) where ours materializes -1 at each use (or ecx/ed... */
+   the window. The camera follows */
 
 void ai_NoticeBoardWindow(void) {
   int win;
@@ -7331,33 +7221,7 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
    the minutes since its own stamp; when its time runs out it turns inactive, the character of kind 6 gets the
    news 0x1bc9 (_NACHRICHTEN_HS_37, the good's name text), the good 0x178 clears the flag 0x20 of its building's
    word 0x5a, and a character that can act (ai_CanAct) and is not of kind 7 sells it (one, cm_SendExSellObject);
-   a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on
-   @deep s48: KEPT the inner loop as 'o = gm_Query(..); if (o != 0) do { .. } while ((o = gm_QueryNext())
-   != 0);' (continue goes to the QueryNext test as in the for): the original's block layout, frame and size
-   (554 = 554), no branch hunk left; 90 ins / 241 bytes (was 89 / 341, the je to the latch's cursor
-   reload). Mechanism: the extra block behind the inner loop lets the cursor global's web (k#25: init,
-   entry test, latch test) get a register (sav 2), so the id-skip path keeps it and the reload sits only
-   after the inner loop (do { } while (0) around the for = the same code; an if-for = control). Left: one
-   scratch rotation through the whole body: the cursor K takes ecx (the original eax) and every temp after
-   it is one step behind (K+0x20 eax / orig ecx, inventory ecx / edx, o->id edx / eax, the AITIME copies,
-   the tail). c2trace --seq: K is served last (prio -2) and eax is taken in block 2 by temp#164 / temp#169
-   (block-2 CSE temps of the gm_MinutesBetween line, prio 24); the original also computes the ebp IV init
-   and the entry compare from K (lea ecx,[eax+eax*2]; cmp eax,ecx), ours from i (edi): with K referenced in
-   that block K would outrank those temps. flip.py --want on that IV init form hits only 'int i' as short /
-   char. Tried, = control: separate globals lc_ReserveTime / lc_ReserveCursor for the LCSETTINGS fields,
-   prototypes (K&R / char * / AITIME *) of gm_MinutesBetween and ai_CanAct, a named start local, (int)
-   casts, nested guard, return at the end; two increments (while / for(;;) with 'i++; continue;'): the
-   original's latch too but a second IV &ai_Chars[i] (frame 0x408). Open: what references K in the IV-init
-   block (the cursor read once more there, or i's init as a copy VC6 propagates). prior: s47: the whole
-   body is one scratch rotation behind: the original loads the cursor into a temp (mov eax,[cursor]; mov
-   edi,eax; lea ecx,[eax+0x20]; cmp eax,ecx; the i*0x21c lea chain from eax), ours loads i straight into
-   edi (c2trace: k#25, the first-pass cursor value, shares edi with i#3). The draft M8 lines are only the
-   two AITIME copies in the rotated register order (crossed). Rounds: i init outside the for / for(;..) /
-   i<0x20+cursor / call in the init comma: = control; i-cursor<0x20 91, commuted compare 93; outer id test
-   as if instead of continue and a while form with i++ at the end: = control. A while whose continue skips
-   i++ (meaning differs) gave the original's mov edi,ecx copy shape (one register off): the cursor temp
-   appears when the loop head is a merge point. climb 3 rounds: only meaning-changing mutants
-   (ai_FindUsableGood called twice, 68). Open: which loop/guard form makes the cursor a temp copied into i. */
+   a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on */
 
 void lc_UpdateGoodsReserves(void) {
   char text[0x400];
@@ -7930,26 +7794,7 @@ int ai_OpenTrainingRow(int n, int pic, LCTRAINROW *row, int win) {
    the classes 2 / 3 (the thief message 0x16, enabled by the rooms 0x35 / 0x34), the row 2 the characters of the
    event 0x6c (the class 4 needs the room 0x5d, the class 0x10 the room 0x5e); each row shows its count. A row
    clicked with characters selected sends them (sv_MoveToGroup, cm_SendLongMessage) up to three thieves in all
-   (text 0x1a4a past it, 0x1a49 when none went); clicked without, it selects the row's characters
-   @deep s22: 132 -> 6 ins, frame equal. Kept: goto sent as break (= control); the init order type, en2,
-   n2, row (permute: the top's order hunk); the row branch as if (row == 2) { 0x6c } else { thieves } (no
-   strength reduction then). Left (6 ins): the original dispatches with test edi,edi / je T / cmp edi,1 /
-   je T and the 0x6c arm falling through (the || form's exact code) yet indexes rows[row].pic from row each
-   pass; every || / && spelling (row == 0 || row == 1, !row || .., constants left, swapped arms, a flag set
-   by if / else, a sel = row copy, other for headers, block-local loop variable, the T / E loops without
-   continue, probes deleting the -1 test, the thiefClass use, the PanelShown ifs, the count > 3 box)
-   strength-reduces &rows[row].pic into a frame-slot pointer (frame 0x93c, 132 ins); a switch (case 0: case
-   1: / case 2:) indexes but compares range-wise (jl / jle / cmp 2). flip.py on the || form hits only that
-   condition's tokens. Next: what besides the dispatch keeps VC6's loop optimizer from reducing rows[row]
-   in the original (a callee prototype in the loop, the rows element type, a use of row the optimizer
-   cannot rewrite). prior: size queue s20: the frame's extra slot (ours 0x93c, the original 0x938) is a
-   strength-reduced pointer temp of the row click loop (c2frame: tmp@8845 = &rows[row], stored at
-   [esp+0x18] and reloaded per pass); the original indexes rows[row].pic from row each pass (lea
-   edx,[edi+edi*2]; mov eax,[esp+edx*4+0x24]). = control: count = n2 + n3 / count = n3; count += n2 / count
-   = 0; count += ..; separate en0 / en1 enable flags instead of row / n2 reuse (136, slots +4); the click
-   search as a break loop + if (row < 3) (a meaning change, not kept). climb.py round 1: nothing (every
-   mutant changes the frame). The M8s at +0x3e6 / +0x4e9 are the ai_Time struct copy scheduled in another
-   order (all four parts are read on both sides). */
+   (text 0x1a4a past it, 0x1a49 when none went); clicked without, it selects the row's characters */
 
 void ai_TrainingWindow(AIBLD *bld) {
   int row; /* first the row 0's enable flag, then the row clicked */
@@ -8057,7 +7902,7 @@ void ai_TrainingWindow(AIBLD *bld) {
         if (rows[row].pic == -1 || d2_PointerObj != rows[row].pic)
           continue;
         count = n3 + n2;
-        if (row == 2) {
+        if (row != 0 && row != 1) {
           for (i = 0; i < 0x300; i++) {
             if (count >= 3)
               break;
@@ -8098,7 +7943,10 @@ void ai_TrainingWindow(AIBLD *bld) {
             else
               msg.arg[2] = -1;
             msg.arg[1] = ai_Chars[i].netId;
-            msg.thiefClass = (row != 0) + 2;
+            if (row != 0)
+              msg.thiefClass = 3;
+            else
+              msg.thiefClass = 2;
             sv_MoveToGroup(bld, 0, ai_Chars[i].id, 0);
             cm_SendLongMessage(&msg);
             count++;
@@ -8117,25 +7965,23 @@ void ai_TrainingWindow(AIBLD *bld) {
       }
     } else if (d2_ClickedId != -1 && d2_CountPointerItems() == 0) {
       /* a row clicked without a selection: select its characters */
-      for (row = 0; row < 3; row++)
-        if (rows[row].pic != -1 && d2_PointerObj == rows[row].pic)
-          goto select;
-      continue;
-    select:
-      {
-        if (row != 2) {
-          cls = (row != 0) + 2;
-          for (ev = he_FindEvent(2, 0, 0x16, 3, bld->id); ev != 0;
-               ev = he_NextEvent()) {
-            if (ev->thiefClass == cls && (ch = gm_FindChar(ev->thief)) != 0)
-              ch->selected = 1;
+      for (row = 0; row < 3; row++) {
+        if (rows[row].pic != -1 && d2_PointerObj == rows[row].pic) {
+          if (row != 2) {
+            cls = (row != 0) + 2;
+            for (ev = he_FindEvent(2, 0, 0x16, 3, bld->id); ev != 0;
+                 ev = he_NextEvent()) {
+              if (ev->thiefClass == cls && (ch = gm_FindChar(ev->thief)) != 0)
+                ch->selected = 1;
+            }
+          } else {
+            for (ev = he_FindEvent(2, 0, 0x6c, 3, bld->id); ev != 0;
+                 ev = he_NextEvent()) {
+              if ((ch = gm_FindChar(ev->ownerCh)) != 0)
+                ch->selected = 1;
+            }
           }
-        } else {
-          for (ev = he_FindEvent(2, 0, 0x6c, 3, bld->id); ev != 0;
-               ev = he_NextEvent()) {
-            if ((ch = gm_FindChar(ev->ownerCh)) != 0)
-              ch->selected = 1;
-          }
+          break;
         }
       }
     }

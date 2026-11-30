@@ -183,33 +183,14 @@ void veg_GrowPlants(G15PLANT *p) {
   veg_ShowPlants(p);
 }
 /* 0x4bc940, loads plant q's model ("%svegetation/*pfl_<type>_0<n>[_FALL].ogr"), names it "_ID<id>" and places it
-   on the height map (origin + x * axisx + z * axisz + height * axisy).
-   @deep s42: the original's three height statements load tr->heights into ecx / ebp / edi (registers freed
-   as q and z die: allocator choices, not the scratch rotation), add it to z * size first and index [edx +
-   x(esi)], so ecx is free for the byte; ours adds x first and indexes [edx + heights] with the byte in bl
-   (o spilled). = control: *(heights + x + z * size), (heights + x)[z * size], (heights + z * size)[x],
-   (heights + size * z)[x], heights[x + size * z], int casts on x / z, both pointer-sum orders: VC6
-   canonicalises the address, the spelling is no lever. int / unsigned / unsigned char x local (x = q->x
-   before the placement): 69-73 ins but the height part then has the original's order ((size * z + heights)
-   + x) with eax / esi / edi registers. Next: what makes the heights load a register candidate (one CSE web
-   per statement?) and x the index register; c2trace on the height lines. prior:
-   match-deep 2026-11-10: headers sample insensitive (32 samples, one codegen). Kept: q->x / q->z read at
-   their uses instead of int locals x, z (40 -> 36 ins; x's fild temp now shares [esp+0x10] as in the
-   original). Left: the height address - the original forms (z*size + heights) and indexes [edx + x] so ecx
-   is free for the zero-extended byte (heights reloaded into ecx, ebp, edi), ours forms z*size + x and
-   indexes [edx + heights], needs bl and spills o (ebx) to [esp+0x20], which also sinks pos[2]'s
-   fmul/fadd/fstp past the call's pushes (hunks 0x4bcb02, 0x4bcb21, 0x4bcb46, 0x4bcb61). All = control:
-   (heights + z*size)[x], *(heights + z*size + x), x first, (int)/(unsigned char *) integer address
-   arithmetic, (unsigned) index or size, int/float casts on the height, axisy first / explicit pos = pos +
-   .. forms, a row pointer or index local assigned per component, pos as D3VECTOR; unsigned/uchar/ushort x,
-   z locals and D3VECTOR4 pos are worse. */
+   on the height map (origin + x * axisx + z * axisz + height * axisy). */
 
 void veg_LoadModel(G15PLANT *q, int fall) {
   G15TREE *t;
   int n;
   D3OBJECT *o;
   D3FLMAP *tr;
-  D3VECTOR pos;
+  D3VECTOR4 pos;
   char path[0x100];
   char buf[0x100];
 
@@ -241,16 +222,18 @@ void veg_LoadModel(G15PLANT *q, int fall) {
     pos.x = tr->orgx;
     pos.y = tr->orgy;
     pos.z = tr->orgz;
-    pos.x += q->x * tr->scale;
-    pos.y += q->x * tr->xAxisY;
-    pos.z += q->x * tr->xAxisZ;
-    pos.x += q->z * tr->zAxisX;
-    pos.y += q->z * tr->zAxisY;
-    pos.z += q->z * tr->negScale;
-    pos.x += tr->height[q->z * tr->size + q->x] * tr->yAxisX;
-    pos.y += tr->height[q->z * tr->size + q->x] * tr->hscale;
-    pos.z += tr->height[q->z * tr->size + q->x] * tr->yAxisZ;
-    d3_SetObjectPos(o, &pos);
+    /* @original each product parenthesised (as a vector-add macro writes it): one more node per product
+       for VC6's block scheduler, which keeps the last statement ahead of the call's pushes */
+    pos.x += (q->x * tr->scale);
+    pos.y += (q->x * tr->xAxisY);
+    pos.z += (q->x * tr->xAxisZ);
+    pos.x += (q->z * tr->zAxisX);
+    pos.y += (q->z * tr->zAxisY);
+    pos.z += (q->z * tr->negScale);
+    pos.x += (tr->height[q->z * tr->size + q->x] * tr->yAxisX);
+    pos.y += (tr->height[q->z * tr->size + q->x] * tr->hscale);
+    pos.z += (tr->height[q->z * tr->size + q->x] * tr->yAxisZ);
+    d3_SetObjectPos(o, &pos.v);
   }
   d3_RelightObjects(o);
 }
@@ -285,28 +268,9 @@ void veg_HidePlants(G15PLANT *p) {
   }
 }
 /* 0x4bcc20, lays a road from the building site of object obj (name: 0x58f640) to the next road (marks its cells
-   as ground type "EINFACHER_WEG" on the town map, around each cell before 0x780)
-   @deep match-deep (dcp try): kept the success flag for the last two tests (ok = 0; if (GetHeightAt) { if
-   (PathToRoad) ok = 1; } if (!ok) { fail: destroy; return 0; }): 97 -> 68 ins, it gives the
-   ai_BuildingName and bk == 0 failure blocks their own epilogues and places the fail tail before the
-   success part as the original does; float v[4] on top fixes the frame (0xc4 -> 0xc8, 70 ins, kept). Not
-   moved (= control): a second copy of the success return (in the >= 0x780 arm, the else arm, or the flags
-   test; with and without the flag), the fail blocks as do-while(0) / comma / result local / nested block /
-   else {}, return spelled NULL / 0L / 0u / -0 / !1, nested ifs with the flag over found and the second
-   PathToRoad (= control or 113-165 ins), the first PathToRoad as == 0 / via ok / with an else. All 63
-   inline-or-goto mixes of the five failure sites were worse. Left: the first rd_PathToRoad failure block
-   is still merged whole into the fail tail (ours je to it, the original its own destroy + epilogue at
-   0x4bce8f), the v[1] = bk->y0 copies by mov (parenthesized: 78 / 100 / 128 ins), the WorldToCell argument
-   push order and the lea edi / mov ecx,0x200 order in the n2 < 5 branch. (tiebreak: insensitive) prior:
-   match-deep 2026-11-10 (dcp try, nothing kept): float v[4] fixes the frame (0xc4 -> 0xc8) but 101 ins
-   (regs 18); the parenthesized v[1] = (bk->y0) copy (the lever that took rd_AllBauplatzToSupermap to byte)
-   gives the fld/fstp copy but 99 / 122 / 150 ins for the first / second / both blocks, with v[4] 156. The
-   cross-jump of the three inline fail blocks into the fail: tail did not move with: a ret variable set
-   before each goto (= control), the success path as the if-body with fail: after it (= control), the fail
-   block as the else of the positive test (= control), return FALSE (= control). The M10s (ai_FloatZero /
-   ai_FloatOne at the step ternary) need rd.h declarations; rd_FillQuad is byte with the 1.0f literal, so
-   they are pooled literals. Left: as prior, plus the WorldToCell argument stores (hunks 0x4bcdf7,
-   0x4bce1b) and the slots at 0x4bd144. */
+   as ground type "EINFACHER_WEG" on the town map, around each cell before 0x780). The parenthesized corner
+   values are what VC6 needs to keep the original's store order around the rd_WorldToCell pushes, as in
+   rd_AllBauplatzToSupermap (likely a macro's expansion). */
 
 int rd_BuildRoad(struct D3OBJECT *obj, int name) {
   G15BKFIND f;
@@ -318,7 +282,6 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
   int i, j, k;
   struct D3OBJECT *o;
   int px, pz;
-  int ok;
   char buf[0x40];
 
   rd_Road.map = ai_MapRefs;
@@ -352,20 +315,22 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
   d3_LocalToWorld(obj, &v.v, &f.pos.v);
   f.found = 0;
   d3_ForEachObject(d3_DefaultScene, 0, 0x180, rd_FindSiteCB, &f);
-  if (f.found == 0)
-    goto fail;
+  if (f.found == 0) {
+    d3sm_Destroy(rd_Road.grid);
+    return 0;
+  }
   bk = rd_GetBKSize(f.found->name);
   if (bk == 0) {
     d3sm_Destroy(rd_Road.grid);
     return 0;
   }
-  v.x = rd_Road.map->scale + bk->x0;
-  v.y = bk->y0;
-  v.z = rd_Road.map->negScale + bk->z0;
+  v.x = (rd_Road.map->scale + bk->x0);
+  v.y = (bk->y0);
+  v.z = (rd_Road.map->negScale + bk->z0);
   rd_WorldToCell(&ax, &az, &v.v, f.found, &rd_Road);
-  v.x = bk->x1 - rd_Road.map->scale;
-  v.y = bk->y0;
-  v.z = rd_Road.map->negScale + bk->z0;
+  v.x = (bk->x1 - rd_Road.map->scale);
+  v.y = (bk->y0);
+  v.z = (rd_Road.map->negScale + bk->z0);
   rd_WorldToCell(&bx, &bz, &v.v, f.found, &rd_Road);
   if (!rd_PathToRoad(&rd_Road, (int)ax, (int)az, -1, -1)) {
     d3sm_Destroy(rd_Road.grid);
@@ -373,11 +338,18 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
   }
   memcpy(rd_Road.path2, rd_Road.path, sizeof(rd_Road.path));
   rd_Road.n2 = rd_Road.out.count;
-  if (!rd_PathToRoad(&rd_Road, (int)bx, (int)bz, -1, -1))
-    goto fail;
-  if (rd_Road.n2 > rd_Road.out.count && rd_Road.n2 >= 5) {
-    memcpy(rd_Road.path2, rd_Road.path, sizeof(rd_Road.path));
-    rd_Road.n2 = rd_Road.out.count;
+  if (!rd_PathToRoad(&rd_Road, (int)bx, (int)bz, -1, -1)) {
+    d3sm_Destroy(rd_Road.grid);
+    return 0;
+  }
+  if (rd_Road.n2 > rd_Road.out.count) {
+    if (rd_Road.n2 >= 5) {
+      memcpy(rd_Road.path2, rd_Road.path, sizeof(rd_Road.path));
+      rd_Road.n2 = rd_Road.out.count;
+    } else {
+      memcpy(rd_Road.path2[rd_Road.n2], rd_Road.path, sizeof(rd_Road.path));
+      rd_Road.n2 += rd_Road.out.count;
+    }
   } else if (rd_Road.n2 < 5) {
     memcpy(rd_Road.path2[rd_Road.n2], rd_Road.path, sizeof(rd_Road.path));
     rd_Road.n2 += rd_Road.out.count;
@@ -415,14 +387,11 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
   if (o == 0)
     o = obj;
   d3_PointToWorld(o, &o->pos, &v.v);
-  ok = 0;
-  if (d3_GetHeightAt(rd_Road.grid, &v.v, &px, &pz, 0)) {
-    if (rd_PathToRoad(&rd_Road, px, pz, -1, -1)) {
-      ok = 1;
-    }
+  if (!d3_GetHeightAt(rd_Road.grid, &v.v, &px, &pz, 0)) {
+    d3sm_Destroy(rd_Road.grid);
+    return 0;
   }
-  if (!ok) {
-  fail:
+  if (!rd_PathToRoad(&rd_Road, px, pz, -1, -1)) {
     d3sm_Destroy(rd_Road.grid);
     return 0;
   }
@@ -457,34 +426,13 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
     d3fl_MakeDivide(rd_Road.map);
   return 1;
 }
-/* 0x4bd340, path_Find from cell x / z to tx / tz (both < 0: the nearest road cell, type 6 / 0xb); 1 if found
-   @deep s47: read against the original again. The original has no -1 candidate: the final test is tx >= 0
-   && tz >= 0 (test esi,esi; jl), the -1 stores are or ecx,-1, and the 0 it compares tx / tz against at
-   entry is i's register ebx (xor ebx,ebx before cmp esi,ebx; push edi only after that test, push ebp after
-   the n <= 0 test); g sits in a slot ([esp+0x18]) and g->cells is re-read per row (mov eax,[g]; mov
-   edx,[eax+0x24]; add edx,[row]); i - z (ebp) and j - x (ecx) are IVs, j esi, n edi. Kept: >= 0 (132 ->
-   135 ins, 317 -> 272 bytes, size 338 = 338; no edi = -1 any more). Left: ours loads the arguments before
-   sub esp and keeps i in memory (c2trace: i#1 cut where k#f9 took ebx; i#5 gets ecx only in pass 3). Row
-   forms on top: &g->cells[row] with row += n * 7 133, the index form 135, row in the for header 137, the c
-   init in the inner for 135, without the g local (r->grid->cells) = the same code. Open: what makes i a
-   pass-1 register (ebx) and keeps g->cells unhoisted. prior: match-deep 2026-11-10: headers sample
-   insensitive (32 samples, one codegen). Kept: no separate 'if (n < 1) return 0' (the original's n <= 0
-   test jumps straight to the return-0 epilogue, the tx/tz test threaded) and the grid in a local g (136 ->
-   132 ins). Left: the loop allocation - the original keeps i in ebx (coalesced with the zero it compares
-   tx against at entry, 'xor ebx,ebx; cmp esi,ebx'), i - z in ebp (spilled per row), j in esi, j - x in ecx
-   (x re-read and negated per row), the cell pointer in edx re-formed per row from g->cells (reloaded) +
-   row (a frame slot); ours strength-reduces cells + row into one slot, keeps -x in a slot, i in memory,
-   and holds -1 in edi from entry (prologue loads before sub esp). = control: dz / dx locals, the three
-   found stores in all 6 orders; worse or no closer: tx >= 0 && tz >= 0 (135, though 272 bytes), index form
-   g->cells[(i * n + j) * 7] (132, regs), a row pointer g->cells + i * n * 7, row + j * 7 inside the loop,
-   the row step in the for header (134). (tiebreak: insensitive) */
+/* 0x4bd340, path_Find from cell x / z to tx / tz (both < 0: the nearest road cell, type 6 / 0xb); 1 if found */
 
 int rd_PathToRoad(G15ROAD *r, int x, int z, int tx, int tz) {
   int n;
   int i, j;
   D3SMENTRY *c;
   float d, best;
-  int row;
   D3SM *g;
 
   if (tx < 0 || tz < 0) {
@@ -493,25 +441,22 @@ int rd_PathToRoad(G15ROAD *r, int x, int z, int tx, int tz) {
     best = (float)(n * n * 2);
     tx = -1;
     tz = -1;
-    row = 0;
-    for (i = 0; i < n; i++) {
-      c = (D3SMENTRY *)((char *)g->entries + row);
-      for (j = 0; j < n; j++) {
+    for (i = 0; i < g->size; i++) {
+      for (j = 0; j < g->size; j++) {
+        c = &g->entries[i * g->size + j];
         if ((c->type == 6 || c->type == 0xb) &&
             (d = (float)((i - z) * (i - z) + (j - x) * (j - x))) < best) {
           tx = j;
           tz = i;
           best = d;
         }
-        c++;
       }
-      row += n * 0x1c;
     }
   }
   if (tx >= 0 && tz >= 0) {
+    r->out.count = 0;
     r->out.max = 0x400;
     r->out.xy = r->path[0];
-    r->out.count = 0;
     return path_Find(&r->out, r->grid, x, z, tx, tz, 3) != 0xffff;
   }
   return 0;
