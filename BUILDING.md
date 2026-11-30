@@ -10,6 +10,21 @@ Linux or macOS.
 - CMake >= 3.25 and Ninja
 - llvm-mingw (tested: 20261117, clang 23.1). Any host build works (`ucrt-x86_64` on Windows).
 
+On Windows, `tools\bootstrap.cmd` installs pinned versions of all three into `.toolchain/` in the
+repository (gitignored). It needs no admin rights and changes nothing outside the repository (no `PATH`, no
+registry), so it does not conflict with other compilers or CMake/Ninja installs. The toolchain file picks
+up `.toolchain/llvm-mingw` and `.toolchain/ninja` by itself. `-SkipCMake` leaves CMake out when you
+only build from CLion (its bundled CMake is used). Re-running the script skips what is installed; the
+pinned versions and checksums are at the top of `tools/bootstrap.ps1`.
+
+```bat
+tools\bootstrap.cmd
+.toolchain\cmake\bin\cmake --preset play
+```
+
+Build directories keep the tools they were configured with: after bootstrapping, delete them (or CLion:
+Tools > CMake > Reset Cache and Reload) to switch. Delete `.toolchain/` to remove everything.
+
 ## Build and run
 
 CMake builds the game and stages a run directory; CLion runs and debugs it.
@@ -42,7 +57,8 @@ Cache variables, all with defaults:
 
 | variable | default |
 |---|---|
-| `LLVM_MINGW_ROOT` | the `LLVM_MINGW_ROOT` environment variable, else the newest `C:/Tools/llvm-mingw-*-x86_64`, else `PATH` |
+| `LLVM_MINGW_ROOT` | the `LLVM_MINGW_ROOT` environment variable, else `.toolchain/llvm-mingw`, else the newest `C:/Tools/llvm-mingw-*-x86_64`, else `PATH` |
+| `CMAKE_MAKE_PROGRAM` | `.toolchain/ninja/ninja.exe` when present, else Ninja from `PATH` |
 | `REGUILDX_GAME_DIR` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
 | `REGUILDX_RUN_DIR` | `run` in the build directory |
 | `REGUILDX_DEBT_WARNINGS` | `OFF`: hides the ~410 loose-typing warnings (see below) |

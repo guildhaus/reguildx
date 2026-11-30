@@ -1,5 +1,6 @@
 /build/
 /build-cmake/
+/.toolchain/
 
 # CLion: only the shared run configuration is tracked
 /.idea/*
