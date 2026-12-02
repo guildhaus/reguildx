@@ -11,7 +11,7 @@ The game is C being moved to Zig a piece at a time:
 
 - `src/*.c`: the C half, compiled by Zig's clang with the MSVC 6 dialect switches below. Every `.c` file
   in `src/` is built (no list to keep).
-- `src/zig/root.zig`: the Zig half. Each moved unit is a file next to it (`src/zig/adler32.zig`), imported
+- `src/zig/root.zig`: the Zig half. Each moved unit is a file next to it (`src/zig/zio.zig`), imported
   from `root.zig`. It compiles to one object linked into the exe.
 
 To move a function or a unit: write it in Zig as an `export fn` with the C name, calling convention and

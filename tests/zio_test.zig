@@ -14,11 +14,8 @@ const std = @import("std");
 const options = @import("options");
 
 comptime {
-    _ = @import("game"); // the Zig half's exports the implementation links to (crc32, adler32)
+    _ = @import("game"); // the Zig half, whose zio.zig exports the zio_* functions under test
 }
-
-/// zutil.c's empty string lives in ch.c, which is not part of the test
-export var ch_EmptyName: [1:0]u8 = .{0};
 
 const ZIOGZ = opaque {};
 const ZIOZIP = opaque {};
