@@ -210,15 +210,16 @@ int gm_ClockSeason(AITIME *c) { return c->year % 4; }
 /* 0x4fe370, builds the building lookup tables: gm_ClassBuilding (the first building type of the goods classes 6 .. 16, fixed numbers) and gm_GoodBuilding (for every good in a building type's slot list: the first building type of its class plus the class run length * the position of this building type in its run of equal kinds / that run's length, the smallest such); goods in no slot list get the first building type of their class */
 
 void gm_InitBuildingTables(void) {
-  int run, len, i, j, k, u, base, cnt;
+  int run, len, i, k, u, base, cnt;
   int cur, kind, kind2;
   AIBTYPE *bt;
+  unsigned short *slot;
 
   memset(gm_ClassBuilding, 0, 0x64);
-  len = 0;
   for (i = 0; i < 0x2dc; i++)
     gm_GoodBuilding[i] = 0x58;
   run = 0;
+  len = 0;
   gm_ClassBuilding[8] = 0x2f;
   gm_ClassBuilding[7] = 0x32;
   gm_ClassBuilding[6] = 0x29;
@@ -236,23 +237,24 @@ void gm_InitBuildingTables(void) {
     if (kind != cur) {
       run = 0;
       cur = kind;
-      len = 0;
-      for (j = i; j < 0x58 && ai_BTypes[j].kind == kind; j++)
-        len++;
+      for (len = 0; i + len < 0x58 && ai_BTypes[i + len].kind == kind; len++)
+        ;
     } else {
       run++;
     }
-    for (k = 0; k < bt->nslots; k++) {
-      if (bt->objs[k] != 0xffff) {
-        u = bt->objs[k] & 0x7fff;
-        base = gm_ClassBuilding[ai_Goods[u].cls];
-        kind2 = ai_BTypes[base].kind;
-        cnt = 0;
-        for (j = base; j < 0x58 && ai_BTypes[j].kind == kind2; j++)
-          cnt++;
-        base += cnt * run / len;
-        if (base < gm_GoodBuilding[u])
-          gm_GoodBuilding[u] = base;
+    k = 0;
+    if (bt->nslots > 0) {
+      for (slot = bt->objs; k < bt->nslots; k++, slot++) {
+        if (*slot != 0xffff) {
+          u = *slot & 0x7fff;
+          base = gm_ClassBuilding[ai_Goods[u].cls];
+          kind2 = ai_BTypes[base].kind;
+          for (cnt = 0; base + cnt < 0x58 && ai_BTypes[base + cnt].kind == kind2; cnt++)
+            ;
+          base += cnt * run / len;
+          if (base < gm_GoodBuilding[u])
+            gm_GoodBuilding[u] = base;
+        }
       }
     }
   }
@@ -2614,33 +2616,31 @@ void gm_ShowBuildingObjects(AIBLD *b) {
 /* 0x502eb0, lists the characters working in the building b (their building, bld, is b) into out and returns their number (also out[0]): out[1 ..] (0xc) those with the title of the kind's first job rank (+0x22f), out[0xd ..] (0xc) of the second (+0x230), out[0x19 ..] (0xc) the others, out[0x25] the one whose job is one of the kind's two jobs (+0x223 / +0x224, both set); the lists are filled with 0xffff */
 int gm_ListWorkers(AIBLD *b, int *out) {
   int i, n, j;
+  int n1, n2, n3;
   unsigned char *k;
-  AICHAR *c;
-  int *p1, *p2, *p3;
 
   k = (unsigned char *)ai_BTypes + b->type * 0x24d;
   out[0] = 0;
   for (j = 0; j < 0x18; j++)
     out[1 + j] = 0xffff;
-  p1 = out + 1;
-  n = 0;
   for (j = 0; j < 0xc; j++)
     out[0x19 + j] = 0xffff;
-  p3 = out + 0x19;
   out[0x25] = 0xffff;
-  p2 = out + 0xd;
+  n = 0;
+  n1 = 0;
+  n2 = 0;
+  n3 = 0;
   for (i = 0; i < 0x300; i++) {
-    c = &ai_Chars[i];
-    if (c->bld == b) {
-      if (k[0x22f] == (unsigned char)c->title)
-        *p1++ = c->id;
-      else if (k[0x230] == (unsigned char)c->title)
-        *p2++ = c->id;
+    if (ai_Chars[i].bld == b) {
+      if (k[0x22f] == (unsigned char)ai_Chars[i].title)
+        out[1 + n1++] = ai_Chars[i].id;
+      else if (k[0x230] == (unsigned char)ai_Chars[i].title)
+        out[0xd + n2++] = ai_Chars[i].id;
       else if (k[0x223] != 0 && k[0x224] != 0 &&
-               (k[0x223] == c->jobId || k[0x224] == c->jobId))
+               (k[0x223] == ai_Chars[i].jobId || k[0x224] == ai_Chars[i].jobId))
         out[0x25] = i;
       else
-        *p3++ = c->id;
+        out[0x19 + n3++] = ai_Chars[i].id;
       n++;
     }
   }

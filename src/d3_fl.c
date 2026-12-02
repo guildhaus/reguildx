@@ -1282,7 +1282,7 @@ char d3fl_LightCB(D3OBJECT *obj, void *ctx) {
 void d3fl_MakeLight(D3FLMAP *map) {
   D3FLLIGHTCTX ctx;
   D3VECTOR4 n;
-  int size, x, y, s, dx, dz;
+  int size, mask, x, y, s, dx, dz;
   unsigned char *h, *lp, *p, *drow;
   float kx, ky, kz, ky2, half, fx, fz, inv, d;
   int step[3];
@@ -1306,19 +1306,22 @@ void d3fl_MakeLight(D3FLMAP *map) {
         map->ambient[1] = ctx.light->lightColor.y * (1.0f / 255.0f);
         map->ambient[2] = ctx.light->lightColor.z * (1.0f / 255.0f);
         d3_DirToWorld(ctx.light, &d3_ZAxis.v, &dir.v);
+        /* @original: the mask is a local set here, in front of lp: the reference of size
+           reloads it (eax) before the lp load, which then takes ecx */
+        mask = size - 1;
         lp = map->light;
         h = map->height;
-        kx = (map->negScale) * map->hscale * 2.0f;
-        ky = (map->negScale) * map->scale * -4.0f;
+        kx = map->negScale * map->hscale * 2.0f;
+        ky = map->negScale * map->scale * -4.0f;
         kz = map->hscale * map->scale * 2.0f;
         for (y = 0; y < size; y++) {
           ky2 = ky * ky;
           for (x = 0; x < size; x++) {
-            dx = h[y * size + ((x + 1) & (size - 1))] -
-                 h[y * size + ((x - 1) & (size - 1))];
+            dx = h[y * size + ((x + 1) & mask)] -
+                 h[y * size + ((x - 1) & mask)];
             fx = dx * kx;
-            dz = h[((y + 1) & (size - 1)) * size + x] -
-                 h[((y - 1) & (size - 1)) * size + x];
+            dz = h[((y + 1) & mask) * size + x] -
+                 h[((y - 1) & mask) * size + x];
             fz = dz * kz;
             inv = 1.0f / (float)sqrt(fx * fx + fz * fz + ky2);
             n.x = inv * fx;
@@ -1336,16 +1339,16 @@ void d3fl_MakeLight(D3FLMAP *map) {
         map->ambient[1] = 255.0f;
         map->ambient[2] = 255.0f;
       }
+      iv = 0;
       step[0] = 1;
       step[1] = 2;
       step[2] = 4;
-      for (iv = 0; iv < sizeof(step) / sizeof(step[0]); iv++) {
+      for (; iv < sizeof(step) / sizeof(step[0]); iv++) {
         s = step[iv];
         size = map->size / s;
         drow = map->divide[iv];
         for (y = 0; y < size - 1; y++) {
-          p = drow + y * size;
-          for (x = 0; x < size - 1; p++, x++) {
+          for (x = 0, p = drow + y * size; x < size - 1; x++, p++) {
             int k = (map->size * y + x) * s;
 
             a = map->light[k] >> 7;
@@ -1354,12 +1357,14 @@ void d3fl_MakeLight(D3FLMAP *map) {
             e = map->light[k + (map->size + 1) * s] >> 7;
             if ((!a && b && c && e) || (a && !b && !c && !e))
               *p |= 0x80;
-            else if ((a && !b && c && e) || (!a && !b && c && !e) ||
-                     (a && !b && !c && e) || (a && b && !c && e) ||
-                     (!a && b && !c && !e))
+            else if ((a && !b && c && e) || (!a && b && !c && !e))
               *p &= 0x7f;
-            else if ((!a && !b && !c && e) || (a && b && c && !e))
+            else if ((a && b && !c && e) || (!a && !b && c && !e))
+              *p &= 0x7f;
+            else if ((a && b && c && !e) || (!a && !b && !c && e))
               *p |= 0x80;
+            else if ((a && !b && !c && e))
+              *p &= 0x7f;
             else if ((!a && b && c && !e))
               *p |= 0x80;
           }

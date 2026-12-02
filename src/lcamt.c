@@ -313,7 +313,6 @@ typedef struct
 #pragma pack(pop)
 void ai_ShowWindowRow(AIWINDOWROW *row);
 void ai_RightAlignedText(char *text, int x, int y, int w, int font);
-int ai_BribeAmountCB(AICHAR *ch, int n);
 typedef struct
     LCTRAINROW { /* 0xc bytes, a row of the training window (ai_TrainingWindow keeps three) */
   int pic;    /* 0x00, the training's picture (0x762 + the row), interactive */
@@ -2871,7 +2870,7 @@ void ai_LawBookInfoWindow(int textId, int lawText) {
 void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
                              AIBLD *bld, int charId, AIWORKSET set,
                              int *factorCtrl, G8SETTAIL *setting) {
-  int ctrl;
+  int ctrl, text;
   unsigned int on;
   AIBTYPE *type;
 
@@ -2881,7 +2880,8 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   d2_SetForm(win, 2);
   io_PrintText((intptr_t)"$C$A");
   on = set.flags & 1;
-  ctrl = d2_GetWinObj(win, 2, io_PrintText(0x194f, 0, charId, on + 0x1951));
+  text = io_PrintText(0x194f, 0, charId, on + 0x1951);
+  ctrl = d2_GetWinObj(win, 2, text);
   checks[0] = ctrl;
   d2_SetObjValue(ctrl, on);
   checks[1] = -1;
@@ -2890,15 +2890,18 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   type = &ai_BTypes[bld->type];
   if (type->kind != 5) {
     on = (set.flags >> 1) & 1;
-    ctrl = d2_GetWinObj(win, 2, io_PrintText(0x1954, 0, charId, on + 0x1955));
+    text = io_PrintText(0x1954, 0, charId, on + 0x1955);
+    ctrl = d2_GetWinObj(win, 2, text);
     checks[1] = ctrl;
     d2_SetObjValue(ctrl, on);
     on = (set.flags >> 2) & 1;
-    ctrl = d2_GetWinObj(win, 2, io_PrintText(0x1957, 0, charId, on + 0x1958));
+    text = io_PrintText(0x1957, 0, charId, on + 0x1958);
+    ctrl = d2_GetWinObj(win, 2, text);
     checks[2] = ctrl;
     d2_SetObjValue(ctrl, on);
     on = (set.flags >> 3) & 1;
-    ctrl = d2_GetWinObj(win, 2, io_PrintText(0x195a, 0, charId, on + 0x195b));
+    text = io_PrintText(0x195a, 0, charId, on + 0x195b);
+    ctrl = d2_GetWinObj(win, 2, text);
     checks[3] = ctrl;
     d2_SetObjValue(ctrl, on);
   }

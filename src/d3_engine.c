@@ -256,31 +256,13 @@ void d3_ProjectMesh(D3OBJECT *obj) {
 }
 /* 0x4391d0, sets up the view frustum planes (d3_Planes), the corner directions (d3_Frustum) and the
    plane lists of the 64 clip codes (d3_ClipInfo).
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
    */
 
 void d3_SetupFrustum(void) {
   D3MATRIX m;
   D3VECTOR rot;
-  float a, b, na, nb, s, c;
-  double ta, tb;
+  float a, b, na, nb;
+  double ta, tb, s, c;
   unsigned int i, bits;
   int n, k;
   D3CLIPINFO *info;
@@ -295,20 +277,26 @@ void d3_SetupFrustum(void) {
   d3_Planes[3].x = 0.0f;
   d3_Planes[3].w = -2e-6f;
   rot.z = 0.0f;
-  ta = atan2(d3_HalfW, d3_ScaleX);
-  d3_FovX = a = (float)ta;
-  d3_Planes[0].x = (c = cos(ta));
-  d3_Planes[0].z = (s = sin(ta));
+  d3_FovX = a = (float)(ta = atan2(d3_HalfW, d3_ScaleX));
+  /* @original: the casts stand in parentheses, ((float)c): each keeps its own x87 copy (fld st(0) / fstp
+     for the cosines) and schedules the integer store of [3].z ahead of the fchs behind it */
+  s = sin(ta);
+  c = cos(ta);
+  d3_Planes[0].x = ((float)c);
+  d3_Planes[0].z = s;
   d3_Planes[1].x = -c;
   tb = atan2(d3_HalfH, -d3_ScaleY);
   d3_Planes[1].z = s;
   d3_FovY = b = (float)tb;
-  d3_Planes[2].y = (c = cos(tb));
-  d3_Planes[2].z = (s = sin(tb));
+  s = sin(tb);
+  c = cos(tb);
+  d3_Planes[2].y = ((float)c);
+  d3_Planes[2].z = s;
   d3_Planes[3].y = -c;
-  rot.x = nb = -tb;
-  rot.y = na = -ta;
   d3_Planes[3].z = s;
+  nb = ((float)-tb);
+  rot.x = nb;
+  rot.y = na = -ta;
   d3_MatFromAngles(&rot, &m);
   d3_Frustum[0].x = 0.0f * m._11 + 0.0f * m._21 + m._31;
   d3_Frustum[0].y = 0.0f * m._12 + 0.0f * m._22 + m._32;
@@ -344,7 +332,7 @@ void d3_SetupFrustum(void) {
   d3_Planes[5].x = 0.0f;
   d3_Planes[5].y = 0.0f;
   d3_Planes[5].z = -1.0f;
-  d3_Planes[5].w = -d3_ZFar;
+  d3_Planes[5].w = ((float)-d3_ZFar);
   for (i = 0; i < 64; i++) {
     info = &d3_ClipInfo[i];
     n = 0;
@@ -822,32 +810,6 @@ void d3_SetFogRange(float start, float end) {
 }
 /* 0x43a6f0, turns the fog on (start < end: sets the range through d3_SetFogRange) or off (start >= end:
    restores the viewport when the fog was on), then stores the fog range, the on flag and the colour
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
    */
 
 void d3_SetFog(float start, float end, D3COLOR color) {
@@ -857,38 +819,22 @@ void d3_SetFog(float start, float end, D3COLOR color) {
     if (start < end) {
       on = 1;
       d3_SetFogRange(start, end);
+      d3_FogStart1 = start;
+      d3_FogEnd2 = end;
     } else {
       on = 0;
       if (d3_FogOn)
         d3_SetViewport(d3_ViewW, d3_ViewH, d3_ViewX, d3_ViewY, d3_ZNear,
                        d3_SavedZFar, d3_ScaleX, d3_ScreenW, d3_ScreenH);
+      d3_FogStart1 = start;
+      d3_FogEnd2 = end;
     }
     d3_FogOn = on;
-    d3_FogStart1 = start;
-    d3_FogEnd2 = end;
     d3_fog_color.c = color;
   }
 }
 /* 0x43a7d0, Direct3D rendering: draws the sorted triangles in texture order through the vertex buffer,
    clipping the ones that cross a frustum plane into fans.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
    */
 
 void d3_DrawSortedD3D(void) {
@@ -2306,28 +2252,6 @@ char d3_DeflateScene(unsigned int flags) {
 }
 /* 0x43dbc0, d3_ForEachObject2 callback: builds the drawable points and triangles of all surfaces
    from the loaded mesh data.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
    */
 
 void d3_InflateObject(D3OBJECT *obj) {
@@ -2387,7 +2311,8 @@ void d3_InflateObject(D3OBJECT *obj) {
             if (m < 0)
               mat[t->src->tex] = m =
                   ((TSTEXTURE **)s->texHandles)[j++] - d3_Textures;
-            t->tex = tex = &d3_Textures[m];
+            tex = d3_Textures + m;
+            t->tex = d3_Textures + m;
             if (tex->flags.b[0] < 0xff || (tex->flags.b[2] & 3)) {
               col.c.a = tex->flags.b[0];
               if (tex->flags.b[2] & 1) {

@@ -628,8 +628,7 @@ typedef struct
    level aim direction and the wimpel out from ai_WimpelPos; after it the wimpel is set back and the cannon object placed at
    the scene position */
 void ai_CannonCamera(CANNONSCENE *sc) {
-  CANNONROT pos; /* the rotations, then the camera position */
-  D3VECTOR v;    /* the aim direction, then the camera rotation */
+  D3VECTOR4 v;   /* the aim direction, then the camera rotation */
   D3VECTOR4 d;   /* the camera's direction (sc->dirX ..) */
   D3MATRIX t;    /* the transpose of sc->obj98->matrix */
   float ratio;   /* the pitch within the camera's range */
@@ -639,27 +638,40 @@ void ai_CannonCamera(CANNONSCENE *sc) {
   float k;
   EFFECTREC *def;
   int i;
+  float angle;   /* the wimpel's angle to the default effect, less a quarter turn */
 
-  pos.x = 0;
-  pos.y = sc->rot.y;
-  pos.z = 0;
-  d3_SetObjectRot(sc->obj98, &pos.v);
-  pos.x = sc->rot.x;
-  pos.y = 0;
-  pos.z = 0;
-  for (i = 0; i < 3; i++)
-    d3_SetObjectRot(sc->obj8c[i], &pos.v);
-  pos.x = 0;
-  pos.y = 0;
-  pos.z = 0;
-  pos.w = 0;
-  def = ai_GetDefaultEffect();
-  d3_MatTranspose(&sc->obj98->matrix, &t);
-  pos.y =
-      (float)(d3_VecAngle2(&d3_ZAxis.v, &def->pos) - 1.5707964f) - sc->rot.y;
-  pos.x = 0;
-  pos.z = 0;
-  d3_SetObjectRot(sc->obj9c, &pos.v);
+  {
+    CANNONROT pos;
+
+    pos.y = sc->rot.y;
+    pos.z = 0;
+    pos.x = 0;
+    d3_SetObjectRot(sc->obj98, &pos.v);
+  }
+  {
+    CANNONROT pos;
+
+    pos.x = sc->rot.x;
+    pos.z = 0;
+    pos.y = 0;
+    for (i = 0; i < 3; i++)
+      d3_SetObjectRot(sc->obj8c[i], &pos.v);
+  }
+  {
+    CANNONROT pos;
+
+    pos.x = 0;
+    pos.y = 0;
+    pos.z = 0;
+    pos.w = 0;
+    def = ai_GetDefaultEffect();
+    d3_MatTranspose(&sc->obj98->matrix, &t);
+    angle = d3_VecAngle2(&d3_ZAxis.v, &def->pos) - 1.5707964f;
+    pos.y = angle - sc->rot.y;
+    pos.z = 0;
+    pos.x = 0;
+    d3_SetObjectRot(sc->obj9c, &pos.v);
+  }
   if (sc->fired == 0)
     ai_CannonAxes(sc);
   v.x = d3_ZAxis.x * sc->obj98->matrix._11 +
@@ -668,81 +680,85 @@ void ai_CannonCamera(CANNONSCENE *sc) {
         d3_ZAxis.y * sc->obj98->matrix._22 + d3_ZAxis.z * sc->obj98->matrix._32;
   v.z = d3_ZAxis.x * sc->obj98->matrix._13 +
         d3_ZAxis.y * sc->obj98->matrix._23 + d3_ZAxis.z * sc->obj98->matrix._33;
-  d3_Normalize(&v);
-  pos.x = v.x * 30.0f;
-  pos.y = v.y * 30.0f;
-  pos.z = v.z * 30.0f;
-  pos.x = sc->pos.x - pos.x;
-  pos.y = sc->pos.y - pos.y;
-  pos.z = sc->pos.z - pos.z;
-  pos.y += 20.0f;
-  v.x = sc->rot.x;
-  v.y = sc->rot.y;
-  v.z = sc->rot.z;
-  ratio = (v.x - ai_CameraPitchMin) / (ai_CameraPitchMax - ai_CameraPitchMin);
-  ratio2 = (v.x - ai_CannonPitchMin) / (ai_CannonPitchMax - ai_CannonPitchMin);
-  speed = (float)d2_GetObjValue(sc->speedSlider) * 0.01f;
-  pos.y = ((0.5f - 0.25f * speed) * ratio2 * sc->zoom + ratio) * 30.0f + pos.y;
-  v.x = (speed * sc->zoom * 0.5f +
-         ((1.0f - sc->zoom) * 0.7f + (float)sqrt(1.0f - sc->zoom) * 0.3f)) *
-            (ai_CameraPitchZero - ai_CameraPitchMin) * ratio2 +
-        ai_CameraPitchMin;
-  d.z = sc->dirZ;
-  d.x = sc->dirX;
-  d.y = sc->dirY;
-  fade = (speed * ratio2 * 0.5f + 1.0f) * 1450.0f;
-  fade = (fade * ratio2 + 50.0f) * sc->zoom;
-  d.x = fade * d.x;
-  d.y = fade * d.y;
-  d.z = fade * d.z;
-  pos.x += d.x;
-  pos.y += d.y;
-  pos.z += d.z;
-  d3_SetObjectPos(d3_Camera, &pos.v);
-  d3_SetObjectRot(d3_Camera, &v);
-  if (sc->fired == 0)
-    ai_CannonAxes(sc);
-  if (sc->fired != 0) {
-    if (sc->recoilStart + 0x54 <= sc->now) {
-      sc->fired = 0;
-      sc->recoilStart = 0;
-      d3_SetObjectPos(sc->obj9c, &ai_WimpelPos.v);
-    } else {
-      if (sc->recoilStart + 4 > sc->now)
-        fade = (float)(sc->now - sc->recoilStart) * 0.25f;
-      else {
-        fade = 1.0f - (float)(sc->now - sc->recoilStart - 4) * 0.0125f;
-        fade = fade * fade;
+  d3_Normalize(&v.v);
+  {
+    CANNONROT pos;
+
+    pos.x = v.x * 30.0f;
+    pos.y = v.y * 30.0f;
+    pos.z = v.z * 30.0f;
+    pos.x = sc->pos.x - pos.x;
+    pos.y = sc->pos.y - pos.y;
+    pos.z = sc->pos.z - pos.z;
+    pos.y += 20.0f;
+    v.x = sc->rot.x;
+    v.y = sc->rot.y;
+    v.z = sc->rot.z;
+    ratio = (v.x - ai_CameraPitchMin) / (ai_CameraPitchMax - ai_CameraPitchMin);
+    ratio2 = (v.x - ai_CannonPitchMin) / (ai_CannonPitchMax - ai_CannonPitchMin);
+    speed = (float)d2_GetObjValue(sc->speedSlider) * 0.01f;
+    pos.y = (((0.5f - 0.25f * speed) * ratio2) * sc->zoom + ratio) * 30.0f + pos.y;
+    v.x = (speed * sc->zoom * 0.5f +
+           ((1.0f - sc->zoom) * 0.7f + (float)sqrt(1.0f - sc->zoom) * 0.3f)) *
+              (ai_CameraPitchZero - ai_CameraPitchMin) * ratio2 +
+          ai_CameraPitchMin;
+    d.x = sc->dirX;
+    d.y = sc->dirY;
+    d.z = sc->dirZ;
+    fade = (speed * ratio2 * 0.5f + 1.0f) * 1450.0f;
+    fade = (fade * ratio2 + 50.0f) * sc->zoom;
+    d.x = fade * d.x;
+    d.y = fade * d.y;
+    d.z = fade * d.z;
+    pos.x += d.x;
+    pos.y += d.y;
+    pos.z += d.z;
+    d3_SetObjectPos(d3_Camera, &pos.v);
+    d3_SetObjectRot(d3_Camera, &v.v);
+    if (sc->fired == 0)
+      ai_CannonAxes(sc);
+    if (sc->fired != 0) {
+      if (sc->recoilStart + 0x54 <= sc->now) {
+        sc->fired = 0;
+        sc->recoilStart = 0;
+        d3_SetObjectPos(sc->obj9c, &ai_WimpelPos.v);
+      } else {
+        if (sc->recoilStart + 4 > sc->now)
+          fade = (float)(sc->now - sc->recoilStart) * 0.25f;
+        else {
+          fade = 1.0f - (float)(sc->now - sc->recoilStart - 4) * 0.0125f;
+          fade = fade * fade;
+        }
+        v.x = sc->dirX;
+        v.z = sc->dirZ;
+        v.y = 0;
+        d3_Normalize(&v.v);
+        k = 1.0f;
+        if (sc->rot.x > 0.0f)
+          k = 1.0f - sc->rot.x / ai_CameraPitchMax;
+        fade = k * fade * 50.0f;
+        v.x = fade * v.x;
+        v.y = fade * v.y;
+        v.z = fade * v.z;
+        v.x = sc->pos.x - v.x;
+        v.y = sc->pos.y - v.y;
+        v.z = sc->pos.z - v.z;
+        d3_SetObjectPos(sc->obj98, &v.v);
+        pos.x = d3_ZAxis.x;
+        pos.y = d3_ZAxis.y;
+        pos.z = d3_ZAxis.z;
+        pos.x = fade * pos.x;
+        pos.y = fade * pos.y;
+        pos.z = fade * pos.z;
+        pos.x += ai_WimpelPos.x;
+        pos.y += ai_WimpelPos.y;
+        pos.z += ai_WimpelPos.z;
+        d3_SetObjectPos(sc->obj9c, &pos.v);
+        return;
       }
-      v.x = sc->dirX;
-      v.y = 0;
-      v.z = sc->dirZ;
-      d3_Normalize(&v);
-      k = 1.0f;
-      if (sc->rot.x > 0.0f)
-        k = 1.0f - sc->rot.x / ai_CameraPitchMax;
-      fade = k * fade * 50.0f;
-      v.x = fade * v.x;
-      v.y = fade * v.y;
-      v.z = fade * v.z;
-      v.x = sc->pos.x - v.x;
-      v.y = sc->pos.y - v.y;
-      v.z = sc->pos.z - v.z;
-      d3_SetObjectPos(sc->obj98, &v);
-      pos.x = d3_ZAxis.x;
-      pos.y = d3_ZAxis.y;
-      pos.z = d3_ZAxis.z;
-      pos.x = fade * pos.x;
-      pos.y = fade * pos.y;
-      pos.z = fade * pos.z;
-      pos.x += ai_WimpelPos.x;
-      pos.y += ai_WimpelPos.y;
-      pos.z += ai_WimpelPos.z;
-      d3_SetObjectPos(sc->obj9c, &pos.v);
-      return;
     }
+    d3_SetObjectPos(sc->obj98, &sc->pos);
   }
-  d3_SetObjectPos(sc->obj98, &sc->pos);
 }
 
 /* 0x57f5d0, the cannon's three axes in world space: d3_DirToWorld of the first barrel (sc->obj8c[0]) turns

@@ -454,20 +454,6 @@ void ord_UpdateStatistics(void) {
    columns, ai_Rating / ai_RatingBase, the three values, the rate and the clock stamp; then rebuilds the rating
    bytes 0x91b460[0..4] from the characters' skill bytes +0x80..+0x84 (kind below 10, health above 0) and [5] from
    the weighted level +0xd, and runs ord_ReportStatistics. The inverse of ord_UpdateStatistics (0x4f8ed0).
-
-
-
-
-
-
-
-
-
-
-
-
-
-
    */
 
 void ord_LoadStatistics(void *p) {
@@ -815,26 +801,7 @@ float ord_StatisticsRating(int *rec) {
   gv_GetTableRecord(1, &rb);
   return (float)(4 - ra.cur) * 0.25f * 0.75 + (1 - rb.cur) * 0.25;
 }
-/* 0x4f9d40, the weighted sum of the +0x18 ints (rec[6]) of the twelve table records 0x11 .. 0x1c of gv_GetTableRecord (0x4f2720) with the weights 0.06 0.05 0.08 0.04 0.13 0.1 0.13 0.12 0.14 0.15 and two zeros (the array is twelve long like the record range); the ints themselves are stored to out[0 .. 11]
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-   */
+/* 0x4f9d40, the weighted sum of the +0x18 ints (rec[6]) of the twelve table records 0x11 .. 0x1c of gv_GetTableRecord (0x4f2720) with the weights 0.06 0.05 0.08 0.04 0.13 0.1 0.13 0.12 0.14 0.15 and two zeros (the array is twelve long like the record range); the ints themselves are stored to out[0 .. 11] */
 
 float ord_WeightedRecordSum(int *out) {
   float sum = 0;
@@ -842,13 +809,14 @@ float ord_WeightedRecordSum(int *out) {
                  0.1f,  0.13f, 0.12f, 0.14f, 0.15f};
   AIDEC rec;
   int i;
-  float fv;
+  int j;
 
-  for (i = 0x11; i < 0x1d; i++) {
+  /* @original: j is set before i (the w pointer then ranks above i: esi), and no float local for the int (a
+     named float puts a copy node between the fild and the fmul that lets the add esi,4 go first) */
+  for (j = 0, i = 0x11; i < 0x1d; i++, j++) {
     gv_GetTableRecord(i, &rec);
-    fv = (float)rec.cur;
-    out[i - 0x11] = rec.cur;
-    sum += fv * w[i - 0x11];
+    out[j] = rec.cur;
+    sum += rec.cur * w[j];
   }
   return sum;
 }
@@ -1617,31 +1585,6 @@ GMHEAD *gm_NameRecord(int kind, int id) {
    head numbers = the picture - 0x639); a spy (kind 0x11) one of the three spy heads; else the record of its job,
    or of its title, in the table of its sex (resolving its head icons), the table's first record when the title is
    not listed.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
    */
 
 GMHEAD *gm_CharNameRecord(int id) {
@@ -1652,18 +1595,13 @@ GMHEAD *gm_CharNameRecord(int id) {
   i = 0;
   if (ai_Chars[id].jobId != 0 || !((float)ai_Chars[id].age < ai_Chars[id].f020)) {
     if (ai_Chars[id].ownName[0] != 0 && ai_Chars[id].picture != -1) {
-      GMHEAD *h;
       int v = ai_Chars[id].picture;
 
       gm_OwnNameHeadLast = (gm_OwnNameHeadLast + 1) % 8;
-      h = &gm_OwnNameHeads[gm_OwnNameHeadLast];
-      strcpy(h->name, ai_Chars[id].ownName);
-      v -= 0x639;
-      h->heads[0] = v;
-      h->heads[1] = v;
-      h->heads[2] = v;
-      h->heads[3] = v;
-      return h;
+      strcpy(gm_OwnNameHeads[gm_OwnNameHeadLast].name, ai_Chars[id].ownName);
+      for (i = 0; i < 4; i++)
+        gm_OwnNameHeads[gm_OwnNameHeadLast].heads[i] = v - 0x639;
+      return &gm_OwnNameHeads[gm_OwnNameHeadLast];
     }
     if (ai_Chars[id].kind == 0x11)
       return gm_SpyHeads + util_Random(3);
@@ -1675,7 +1613,11 @@ GMHEAD *gm_CharNameRecord(int id) {
       for (; i < 0x5f; i++) {
         if (p[i].key == 0)
           break;
-        if (p[i].key == ai_Chars[id].jobId) {
+        /* @original: the jobId != 0 guard is redundant (the enclosing test) and leaves no code; C2 drops its
+           block only after strength reduction, and that late empty block makes it straighten the CFG, which
+           puts the strcpy delta next to its destination so it is forwarded and regrouped as
+           (n * 0x44 - src) + base+4 (the original's mov edx,eax; sub edx,esi; lea esi,[edx+..]) */
+        if (ai_Chars[id].jobId != 0 && p[i].key == ai_Chars[id].jobId) {
           gm_ResolveHeadIcons(&p[i]);
           return &p[i];
         }
@@ -1703,9 +1645,7 @@ GMHEAD *gm_CharNameRecord(int id) {
     else if (ai_Chars[id].sex == 1)
       p = gm_TitleHeadsFemale;
   } else {
-    p = gm_BoyHead;
-    if (ai_Chars[id].sex != 0)
-      return gm_GirlHead;
+    return ai_Chars[id].sex == 0 ? gm_BoyHead : gm_GirlHead;
   }
   return p;
 }
@@ -2776,16 +2716,6 @@ int gm_IsUnderAge(unsigned short id) {
    nearest to o when o and the building both have a scene object, else the least full one (people / capacity);
    none: a random one of the first 16 of the query (1, 5, 0x16) with the flag clear. The first parameter is
    not read
-
-
-
-
-
-
-
-
-
-
    */
 
 AIBLD *gm_FindHome(int unused, AIBLD *o) {

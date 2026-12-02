@@ -1460,14 +1460,19 @@ void ai_CalcMeisterWache(AICHAR *ch) {
             "chte in der Stadt patroullieren",
             ch->name);
     best = &ai_Grid[0][0];
-    gy = 8;
     gx = 8;
-    for (j = 0; j < 8; j++) {
+    /* @original the column walk through cell, as in the check below: copied between the two stores (the
+       original stores gy after the walk's start copy; an IV of the j-loop form is copied after both) and
+       compared as ints (jl, the original's j < 8 test; a pointer compare gives jb) */
+    cell = ai_Grid[0];
+    gy = 8;
+    for (; (int)cell < (int)ai_Grid[1]; cell++) {
       for (i = 0; i < 8; i++) {
-        if (!best->used ||
-            (ai_Grid[i][j].used && (ai_Grid[i][j].a >> 3) + ai_Grid[i][j].b >
-                                       (best->a >> 3) + best->b))
-          best = &ai_Grid[i][j];
+        if (!best->used)
+          best = &cell[i * 8];
+        else if (cell[i * 8].used && (cell[i * 8].a >> 3) + cell[i * 8].b >
+                                       (best->a >> 3) + best->b)
+          best = &cell[i * 8];
       }
     }
     sel = 0;
@@ -1519,13 +1524,15 @@ void ai_CalcMeisterWache(AICHAR *ch) {
             name);
     best = &ai_Grid[0][0];
     gx = 8;
+    cell = ai_Grid[0];
     gy = 8;
-    for (j = 0; j < 8; j++) {
+    for (; (int)cell < (int)ai_Grid[1]; cell++) {
       for (i = 0; i < 8; i++) {
-        if (!best->used ||
-            (ai_Grid[i][j].used && (ai_Grid[i][j].a >> 3) + ai_Grid[i][j].b >
-                                       (best->a >> 3) + best->b))
-          best = &ai_Grid[i][j];
+        if (!best->used)
+          best = &cell[i * 8];
+        else if (cell[i * 8].used && (cell[i * 8].a >> 3) + cell[i * 8].b >
+                                       (best->a >> 3) + best->b)
+          best = &cell[i * 8];
       }
     }
     sel = 0;
@@ -1573,7 +1580,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
           msg.arg[0] = guard;
         }
       }
-      if (guard != -1)
+      if (msg.arg[0] != -1)
         cm_SendLongMessage(&msg);
     } else
       r = 2;
@@ -1611,7 +1618,57 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     msg.ids[k] = -1;
   if (msg.ids[0] != -1 && cnt >= 2)
     cm_SendLongMessage(&msg);
+  if (0) {
+    /* @original disabled code, its text ours: the town and check searches in a plain ai_Grid[i][j] form. The
+       original had more IL than the cell walks above; this volume (4+ blocks of C1 temporaries) lifts the
+       optimizer temporary of the inline strcpy's source / destination delta from 0x75d past 0x800, so its store
+       is [eax+ecx] as in the original (C2 sorts the sum by id hash: notes "SIB base / index"). The block local g
+       and the forward declaration below the function together keep ai_CalcMeisterRaeuber's tie-break */
+    AIGRID *g;
+
+    best = &ai_Grid[0][0];
+    for (j = 0; j < 8; j++) {
+      for (i = 0; i < 8; i++) {
+        g = &ai_Grid[i][j];
+        if (!best->used || (g->used && (g->a >> 3) + g->b > (best->a >> 3) + best->b))
+          best = g;
+      }
+    }
+    sel = 0;
+    for (bl = gm_BuildQuery(1, 6); bl; bl = gm_BuildNext()) {
+      if (bl->object && ord_GetGridCell(&bl->object->pos, &gx, &gy) &&
+          best == &ai_Grid[gx][gy]) {
+        if (!sel)
+          sel = bl;
+        else if (bl->owner != 0xffff &&
+                 gm_Opinion(ch->id, bl->owner) > gm_Opinion(ch->id, sel->owner))
+          sel = bl;
+      }
+    }
+    best = &ai_Grid[0][0];
+    for (j = 0; j < 8; j++)
+      for (i = 0; i < 8; i++)
+        if (!best->used ||
+            (ai_Grid[i][j].used && (ai_Grid[i][j].a >> 3) + ai_Grid[i][j].b >
+                                       (best->a >> 3) + best->b))
+          best = &ai_Grid[i][j];
+    sel = 0;
+    for (bl = gm_BuildQuery(1, 6); bl; bl = gm_BuildNext()) {
+      if (bl->object && ord_GetGridCell(&bl->object->pos, &gx, &gy) &&
+          best == &ai_Grid[gx][gy]) {
+        if (!sel)
+          sel = bl;
+        else if (bl->owner != 0xffff && !(bl->flags5a & 1) &&
+                 gm_Opinion(ch->id, bl->owner) < gm_Opinion(ch->id, sel->owner))
+          sel = bl;
+      }
+    }
+  }
 }
+
+/* @original a forward declaration of the attack above its definition (ai.h has it too): its parameter names are
+   declarations, and ai_CalcMeisterRaeuber's tie-break (frame slots / lea operands) needs them here */
+int ai_CalcAngriff(AICHAR *ch, int n);
 
 /* the master's free people (no job, at home) into msg.ids, -1 for the rest */
 #define AI_FILL_IDS(n)                                                         \
@@ -4795,12 +4852,17 @@ void ai_SendFreeSpies(AICHAR *ch) {
               cm_SendLongMessage(&msg);
               n--;
             } else {
-              ai_Chars[i].flags1b4 &= ~0x10;
               msg.arg[1] = 2;
-              if (ai_Chars[i].sk82 >= ai_Chars[i].sk84)
+              if (ai_Chars[i].sk82 < ai_Chars[i].sk84) {
+                msg.arg[0] = ai_Chars[i].netId;
+                ai_Chars[i].flags1b4 &= ~0x10;
+                cm_SendLongMessage(&msg);
+              } else {
+                msg.arg[0] = ai_Chars[i].netId;
+                ai_Chars[i].flags1b4 &= ~0x10;
                 msg.arg[1] = 4;
-              msg.arg[0] = ai_Chars[i].netId;
-              cm_SendLongMessage(&msg);
+                cm_SendLongMessage(&msg);
+              }
               n--;
             }
             ai_Chars[i].flags1c8 |= 4;
@@ -5110,7 +5172,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   unsigned short it;
   unsigned char kind;
   float f, g;
-  int i, j, k, m, n, v, lim, found, nsell, nbuy, sold;
+  int i, j, k, m, n, v, found, nsell, nbuy, sold;
 
   if (b->type == 0x116)
     return ai_MeisterTradeAllgemein(ch, b);
@@ -5142,8 +5204,8 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                         ai_Goods[ai_Entries[i].item].name);
             }
           } else {
-            g = gm_ItemPrice(ai_Entries[i].item, 100);
-            f = g / gm_GoodsPrice(ai_Entries[i].item, ai_OwnPlayer);
+            f = gm_ItemPrice(ai_Entries[i].item, 100) /
+                gm_GoodsPrice(ai_Entries[i].item, ai_OwnPlayer);
             if (f < 1.0f && util_RandomF() * 1.25f + 0.25 >= f) {
               ai_Entries[i].sellAmount = ai_Entries[i].amount;
               if (ch == ai_LoggedMaster)
@@ -5383,7 +5445,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               found = 1;
           }
           if (!found) {
-            lim = gm_ListStock(market, it);
+            int lim = gm_ListStock(market, it);
             for (j = 0; stA.amount[i] && j < rec.n; j++) {
               if (!rec.item[j] || rec.item[j] == stA.item[i]) {
                 v = min(lim, stA.amount[i]);
@@ -5419,7 +5481,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               found = 1;
           }
           if (!found) {
-            lim = gm_ListStock(market, it);
+            int lim = gm_ListStock(market, it);
             for (j = 0; stB.amount[i] && j < rec.n; j++) {
               if (!rec.item[j] || rec.item[j] == stB.item[i]) {
                 v = min(lim, stB.amount[i]);
@@ -5442,6 +5504,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           }
         }
         for (i = 0; nsell < 3 && i < ai_NEntries; i++) {
+          int lim;
           if (!ai_Entries[i].sellAmount)
             continue;
           lim = gm_ListStock(market, ai_Entries[i].item);
@@ -5479,7 +5542,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 (int)gm_GoodsPrice(ai_Slots[i].item, ai_OwnPlayer));
             ai_Slots[i].sellAmount = 0;
           } else {
-            lim = gm_ListStock(market, ai_Slots[i].item);
+            int lim = gm_ListStock(market, ai_Slots[i].item);
             for (j = 0; ai_Slots[i].sellAmount && j < rec.n; j++) {
               if (!rec.item[j] || rec.item[j] == ai_Slots[i].item) {
                 v = min(lim, ai_Slots[i].sellAmount);

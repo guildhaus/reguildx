@@ -290,15 +290,15 @@ void d3s_ShadowTriangle(float *p, unsigned char *c, unsigned char *dst,
     if (flags != 0) {
       e = d3_TriEdge[t][0];
       if (d3s_EdgeY[e] == minY) {
+        l = t;
         b = d3_TriEdge[t][1];
         d = e;
         e = d3_TriEdge[e][0];
-        l = t;
       } else {
         l = d3_TriEdge[t][1];
         if (d3s_EdgeY[l] == minY) {
-          b = d3_TriEdge[l][1];
           d = t;
+          b = d3_TriEdge[l][1];
         } else {
           b = l;
           d = t;
@@ -321,14 +321,23 @@ void d3s_ShadowTriangle(float *p, unsigned char *c, unsigned char *dst,
           d3s_SpanRow = base + y * pitch;
           d3s_ShadowRadius = radius;
           left = d3s_EdgeY[b] < d3s_EdgeY[e];
-          n = ((left ? d3s_EdgeY[b] : d3s_EdgeY[e]) + 0xffff >> 16) - y;
-          d3s_DrawSpans(n, pitch, flags, 1, y);
+          /* @original: the top row written out again (minY + 0xffff >> 16) in the left arm and as the first
+             DrawSpans argument, not y: a CSE temp then carries those uses and ranks below minY, so y and the
+             temp both take minY's ebp (add ebp,0xffff / sar ebp,16 in place) */
+          if (left)
+            n = (d3s_EdgeY[b] + 0xffff >> 16) - (minY + 0xffff >> 16);
+          else
+            n = (d3s_EdgeY[e] + 0xffff >> 16) - y;
+          d3s_DrawSpans(n, pitch, flags, 1, minY + 0xffff >> 16);
           if (d3s_EdgeY[b] != d3s_EdgeY[e]) {
-            y += n;
+            /* @original: `y += n;` written at the head of both arms (VC6 hoists it back to one add ebp,edi
+               before the left test): the two arm blocks count y and n, which serves b before minY (ebx / ebp) */
             if (left) {
+              y += n;
               d3s_LeftEdgeColor(b, e);
               i = (d3s_EdgeY[e] + 0xffff >> 16) - (d3s_EdgeY[b] + 0xffff >> 16);
             } else {
+              y += n;
               d3s_RightEdge(e, b);
               i = (d3s_EdgeY[b] + 0xffff >> 16) - (d3s_EdgeY[e] + 0xffff >> 16);
             }
@@ -798,8 +807,9 @@ char d3s_MeshFromMap(int *rect, int stride, unsigned char *map, float *origin,
   nx = rect[1] - x0;
   nz = rect[3] - rect[2];
   p = &buf->tris[buf->ntris];
-  v = row = &buf->keys[buf->nkeys];
+  v = &buf->keys[buf->nkeys];
   pos = &d3s_Verts[d3s_NumVerts * 6];
+  row = v;
   t = &d3s_UVs[d3s_NumUVs * 6];
   add = d3d_ZEnabled ? 2.0f : 1.0f;
   o.x = x0 * cell[0] + origin[0];

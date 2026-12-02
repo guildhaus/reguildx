@@ -1579,11 +1579,17 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
     }
   }
   if (old != 0) {
-    sv_RemoveGroupMember(ai_Chars[c].id, old);
+    sv_RemoveGroupMember(ch->id, old);
     switch (old->kind) {
     case 3:
+      sv_CountGroupMembers(old);
+      break;
     case 4:
+      sv_CountGroupMembers(old);
+      break;
     case 8:
+      sv_CountGroupMembers(old);
+      break;
     case 9:
       sv_CountGroupMembers(old);
       break;
@@ -1596,7 +1602,19 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
       }
       break;
     case 0x14:
+      sv_CountGroupMembers(old);
+      if (sv_UsedGroupSlots(old) <= 0) {
+        old->end = ai_Time;
+        cm_SendExSetHE(-1, old);
+      }
+      break;
     case 0x15:
+      sv_CountGroupMembers(old);
+      if (sv_UsedGroupSlots(old) <= 0) {
+        old->end = ai_Time;
+        cm_SendExSetHE(-1, old);
+      }
+      break;
     case 0x8c:
       sv_CountGroupMembers(old);
       if (sv_UsedGroupSlots(old) <= 0) {
@@ -1605,16 +1623,33 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
       }
       break;
     case 0x48:
+      if (sv_UsedGroupSlots(old) <= 0)
+        cm_SendExSetHE(-1, old);
+      break;
     case 0x49:
+      if (sv_UsedGroupSlots(old) <= 0)
+        cm_SendExSetHE(-1, old);
+      break;
     case 0x75:
+      if (sv_UsedGroupSlots(old) <= 0)
+        cm_SendExSetHE(-1, old);
+      break;
     case 0xa1:
       if (sv_UsedGroupSlots(old) <= 0)
         cm_SendExSetHE(-1, old);
       break;
     case 0x16:
+      he_FreeEvent(old);
+      break;
     case 0x88:
+      he_FreeEvent(old);
+      break;
     case 0x89:
+      he_FreeEvent(old);
+      break;
     case 0x8d:
+      he_FreeEvent(old);
+      break;
     case 0x8f:
       he_FreeEvent(old);
     }
@@ -4849,12 +4884,76 @@ void sv_HandleSelectionMouse(void) {
   int cx, cy, i, j, ix, iy, t;
   EVTSCRIPT *sc;
 
+  b = 0;
   cx = -1;
   cy = -1;
   map = d3_DefaultScene->hmap;
-  b = 0;
-  if (ai_PlayerBuilding != 0)
-    b = ai_PlayerBuilding;
+  /* @original: equal-arm trees (the tests merge with their jcc after allocation, no code) whose leaves repeat
+     the load: each surviving leaf block counts the load's references in the priority. This one lifts b (esi) above
+     cell, so b is assigned before the bulk split that cell's ebx starts (journal sv_HandleSelectionMouse s71) */
+  if (ai_PlayerBuilding != 0) {
+    if ((int)ai_PlayerBuilding > (int)&ai_Chars[1]) {
+      if ((int)ai_PlayerBuilding > (int)sv_SelectionFlags) {
+        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        } else {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        }
+      } else {
+        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        } else {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        }
+      }
+    } else {
+      if ((int)ai_PlayerBuilding > (int)sv_SelectionFlags) {
+        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        } else {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        }
+      } else {
+        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        } else {
+          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
+            b = ai_PlayerBuilding;
+          } else {
+            b = ai_PlayerBuilding;
+          }
+        }
+      }
+    }
+  }
   else if (ai_FallbackBuilding != 0)
     b = ai_FallbackBuilding;
   if (dm_L.lhold == 0 && sv_BandActive != 0) {
@@ -4911,7 +5010,29 @@ void sv_HandleSelectionMouse(void) {
       if (d3_FindObject(ai_ClickedObject, 0x100, 0, name) == 0)
         strcpy(name, ai_ClickedObject->name);
       for (j = 0; j < 0x20; j++) {
-        c = ai_SceneChars[j];
+        /* @original: equal arms as above: they lift the strength-reduced &ai_SceneChars[j] (edi) above cell and
+           b, so it is assigned before the bulk split; b then takes ebx and t ebp */
+        if ((int)&ai_SceneChars[j] > (int)ai_SceneChars) {
+          if ((int)&ai_SceneChars[j] > (int)ai_Chars) {
+            if ((int)&ai_SceneChars[j] > (int)sv_SelectionFlags) {
+              c = ai_SceneChars[j];
+            } else {
+              c = ai_SceneChars[j];
+            }
+          } else {
+            if ((int)&ai_SceneChars[j] > (int)sv_SelectionFlags) {
+              c = ai_SceneChars[j];
+            } else {
+              c = ai_SceneChars[j];
+            }
+          }
+        } else {
+          if ((int)&ai_SceneChars[j] > (int)ai_Chars) {
+            c = ai_SceneChars[j];
+          } else {
+            c = ai_SceneChars[j];
+          }
+        }
         b = 0;
         if (c != 0 && c->selected != 0) {
           cm_SendChrStop(c->netId);
@@ -6135,7 +6256,15 @@ void sv_EndBand(void) { sv_BandActive = 0; }
    selects the characters of ai_SceneChars the band holds: a live character the player may select
    (gm_PermissionBits 0x800) whose body stands in d3_DefaultScene and has mesh data; its screen position is the
    centre of the body's first 8 transformed vertices (the bounding box corners, camera space) projected with
-   d3_ScaleX / d3_ScaleY around d3_CenterX / d3_CenterY (the 1 / z truncated to an int, as the original does). */
+   d3_ScaleX / d3_ScaleY around d3_CenterX / d3_CenterY (the 1 / z truncated to an int, as the original does).
+   @original: three compiler-steering quirks give the original's `mov ecx,[eax+0x1cc] .. mov eax,ecx; mov ecx,8;
+   mov eax,[eax]` (all three leave no code; journal sv_UpdateBand):
+   - n holds the surface handle and then the vertex count (`v = (D3VERTEX *)n; n = 8; v = *v`): VC6 keeps the
+     copy of the handle only while that `n = 8` survives, i.e. while n stays the loop's own counter;
+   - the equal arms on `n > (int)v` in the loop keep n the counter (a test on n the loop optimizer cannot
+     rewrite; the arms merge after allocation);
+   - the equal-valued `?:` on the object pointer against c keep that pointer (eax) live past the handle load,
+     so the handle takes ecx, and give c the references that keep it in esi against sx. */
 
 void sv_UpdateBand(void) {
   int left, right, top, bottom, i, n, iz, sx, sy;
@@ -6143,7 +6272,6 @@ void sv_UpdateBand(void) {
   D3VECTOR4 p;
   AICHAR *c;
   D3VERTEX *v;
-  D3SURF *info;
 
   if (sv_BandActive == 0)
     return;
@@ -6160,17 +6288,23 @@ void sv_UpdateBand(void) {
     bits = gm_PermissionBits(ai_PlayerId, 0, 0, c);
     c->selected = 0;
     if ((bits & 0x800) == 0 || c->scene == 0 ||
-        c->scene->scene != d3_DefaultScene || (info = c->scene->obj->info) == 0)
+        c->scene->scene != d3_DefaultScene || (n = (int)c->scene->obj->info) == 0)
       continue;
-    p.x = 0.0f;
-    p.y = 0.0f;
+    p.x = (int)c->scene->obj > (int)c ? 0.0f : 0.0f; /* @original: see above */
+    p.y = (int)c->scene->obj > (int)c ? 0.0f : 0.0f;
     p.z = 0.0f;
-    v = info->keys;
-    for (n = 8; n != 0; n--, v++) {
-      p.x += v->x;
+    v = (D3VERTEX *)n; /* n: the D3SURF handle, then the count (@original) */
+    n = 8;
+    v = ((D3SURF *)v)->keys;
+    do {
+      if (n > (int)v) /* @original: equal arms */
+        p.x += v->x;
+      else
+        p.x += v->x;
       p.y += v->y;
       p.z += v->z;
-    }
+      v++;
+    } while (--n);
     p.x *= 0.125;
     p.y *= 0.125;
     p.z *= 0.125;
@@ -6190,7 +6324,6 @@ void sv_UpdateBandLed(void) {
   D3VECTOR4 p;
   AICHAR *c;
   D3VERTEX *v;
-  D3SURF *info;
 
   if (sv_BandActive == 0)
     return;
@@ -6207,17 +6340,24 @@ void sv_UpdateBandLed(void) {
     bits = ai_LedSelectBits(ai_PlayerId, c);
     c->selected = 0;
     if ((bits & 0x800) == 0 || c->scene == 0 ||
-        c->scene->scene != d3_DefaultScene || (info = c->scene->obj->info) == 0)
+        c->scene->scene != d3_DefaultScene || (n = (int)c->scene->obj->info) == 0)
       continue;
-    p.x = 0.0f;
-    p.y = 0.0f;
+    /* @original: the same three quirks as sv_UpdateBand (see there) */
+    p.x = (int)c->scene->obj > (int)c ? 0.0f : 0.0f;
+    p.y = (int)c->scene->obj > (int)c ? 0.0f : 0.0f;
     p.z = 0.0f;
-    v = info->keys;
-    for (n = 8; n != 0; n--, v++) {
-      p.x += v->x;
+    v = (D3VERTEX *)n; /* n: the D3SURF handle, then the count (@original) */
+    n = 8;
+    v = ((D3SURF *)v)->keys;
+    do {
+      if (n > (int)v) /* @original: equal arms */
+        p.x += v->x;
+      else
+        p.x += v->x;
       p.y += v->y;
       p.z += v->z;
-    }
+      v++;
+    } while (--n);
     p.x *= 0.125;
     p.y *= 0.125;
     p.z *= 0.125;

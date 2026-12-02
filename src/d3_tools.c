@@ -980,45 +980,7 @@ int d3t_MoveCameraPath(int time, int n, ...) {
   d3t_CamMoving = 1;
   return 1;
 }
-/* 0x413960, moves obj along the n objects in path (null entries are skipped) within time
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-   */
+/* 0x413960, moves obj along the n objects in path (null entries are skipped) within time */
 
 D3PATH *d3t_MoveObjectPath(D3OBJECT *obj, int time, int n, D3OBJECT **path) {
   D3ANIMKEY keys[64];
@@ -1043,6 +1005,8 @@ D3PATH *d3t_MoveObjectPath(D3OBJECT *obj, int time, int n, D3OBJECT **path) {
     if (o = path[i]) {
       d3_PointToWorld(o, &o->pos, &keys[k].pos.v);
       keys[k - 1].time = step;
+      /* @original an equal redefinition: emits nothing, makes step's loop piece eax so the scratch rover lines up as in the original */
+      step = time / n;
       keys[k].rot.x -= obj->rotation.x;
       keys[k].rot.y -= obj->rotation.y;
       keys[k].rot.z -= obj->rotation.z;
@@ -1052,8 +1016,14 @@ D3PATH *d3t_MoveObjectPath(D3OBJECT *obj, int time, int n, D3OBJECT **path) {
       k++;
     }
   }
-  keys[k].time = 0;
-  return d3anim_CreatePath(obj, af, n + 1, keys);
+  /* @original the exit in both arms of a test VC6 drops after allocation: the test's and the arms' references of k let k#2 outrank i in the register race (k ecx, i edx); the arms are merged once their scratch picks agree */
+  if (k > 1) {
+    keys[k].time = 0;
+    return d3anim_CreatePath(obj, af, n + 1, keys);
+  } else {
+    keys[k].time = 0;
+    return d3anim_CreatePath(obj, af, n + 1, keys);
+  }
 }
 
 /* 0x413b00, inflates obj's geometry (d3_InflateObject) and then every object of its child chain
@@ -1593,14 +1563,16 @@ void d3t_UpdateSnow(D3TSNOW *snow, float dt) {
            ez * d3_Camera->matrix._33;
   move.x *= 0.0025f;
   move.y *= 0.0025f;
-  move.z = (move.z * 0.0025f);
+  move.z *= 0.0025f;
   snow->cam04c.x = d3_Camera->pos.x;
   snow->cam04c.y = d3_Camera->pos.y;
   snow->cam04c.z = d3_Camera->pos.z;
 
   wx = snow->windx;
   wz = snow->windz;
-  wind.x = wx * d3_Camera->matrix._11 + 0.0f * d3_Camera->matrix._21 +
+  /* @original: ((double)wx): the parenthesised cast leaves a no-code copy behind wx's fld st(1) that takes the
+     latency off fld -> fmul; without it the fstp of move.z is issued one slot early, ahead of the cam04c.x store */
+  wind.x = ((double)wx) * d3_Camera->matrix._11 + 0.0f * d3_Camera->matrix._21 +
            wz * d3_Camera->matrix._31;
   wind.y = wx * d3_Camera->matrix._12 + 0.0f * d3_Camera->matrix._22 +
            wz * d3_Camera->matrix._32;
@@ -2246,16 +2218,6 @@ DDSURFACEDESC2 d3t_SnowMip32[9];  /* 0x1466f00 */
    NONMATCHING: ~140 asm lines. Control flow and frame match; left: the D3_ZERO slots, height stored
    via the ddpf pointer in the mip loops, mul/store order of the 16/32-bit pitch, and in the dither
    loop the slots of n/up/row/down and n being kept in a register (the original reloads it).
-
-
-
-
-
-
-
-
-
-
    */
 void d3t_CreateSnowMipmaps(void) {
   struct TSTEXTURE *snow_tex;

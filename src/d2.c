@@ -1808,11 +1808,7 @@ void d2_ShowPicture(int pic) {
 }
 /* 0x46d040, draws a picture (or a frame of one) at x, y on a surface */
 
-void d2_DrawPic(x, y, pic, surf) int x;
-int y;
-int pic;
-D2SURF *surf;
-{
+void d2_DrawPic(int x, int y, int pic, D2SURF *surf) {
   int sel, type, t;
   void *data = 0;
 
@@ -1847,7 +1843,12 @@ D2SURF *surf;
   switch (type) {
   case 1:
   case 4:
-    d2_DrawShape((short)x, (short)y, surf, data, 0);
+    /* @original: a test of x with identical arms (VC6 merges them and drops the compare; its
+       reference of x alone makes y the candidate created first, so x takes esi) */
+    if (x < 0)
+      d2_DrawShape((short)x, (short)y, surf, data, 0);
+    else
+      d2_DrawShape((short)x, (short)y, surf, data, 0);
     break;
   case 0x11:
     d2_DrawNothing(x, y, surf, data);
@@ -2088,11 +2089,13 @@ void d2_DrawObjects(void) {
           if (o->rightAligned)
             mode |= 0x10;
           d2_GetObjPicSize(o->id, &tw, &th);
-          if (o->captionX != -1)
+          if (o->captionX != -1) {
             tx = o->x + o->captionX;
-          else
+            w = o->w;
+          } else {
             tx = o->x + tw + 6;
-          w = o->w;
+            w = o->w;
+          }
           if (o->captionY != -1)
             ty = o->y + o->captionY;
           else
@@ -4581,7 +4584,6 @@ int d2_OpenForm(short x, short y, char *name) {
   int n, ver, view, i, k, win, pw, o, pic, idx;
   D2WIN *ww, *pww;
   D2FORMH *r;
-  D2FORM2 *f2;
 
   strcpy(buf, name);
   if (d2_FullFormPath == 0) {
@@ -4595,8 +4597,8 @@ int d2_OpenForm(short x, short y, char *name) {
     return -1;
   }
   vfs_fread(hdr, 1, 4, f);
-  ver = hdr[3] - '0';
   hdr[4] = 0;
+  ver = hdr[3] - '0';
   if (ver == 2) {
     vfs_fread(&n, 4, 1, f);
     vfs_fread(d2_Forms2, 0x101c, n, f);
@@ -4615,39 +4617,38 @@ int d2_OpenForm(short x, short y, char *name) {
   view = i;
   d2_Views[view].firstObj = d2_HighestObj - 1;
   for (i = 0; i < n; i++) {
-    f2 = &d2_Forms2[i];
-    r = &f2->h;
+    r = &d2_Forms2[i].h;
     if (ver == 0) {
       r = &d2_Forms0[i].h;
-      if (d2_Forms0[i].parent != 0) {
-        pw = d2_Views[view].wins[d2_Forms0[i].parent - 1];
+      idx = d2_Forms0[i].parent;
+      if (idx != 0) {
+        pw = d2_Views[view].wins[idx - 1];
         pww = &d2_Wins[pw];
       }
     } else if (ver == 2) {
-      if (f2->parent != 0) {
-        pw = d2_Views[view].wins[f2->parent - 1];
+      if (d2_Forms2[i].parent != 0) {
+        pw = d2_Views[view].wins[d2_Forms2[i].parent - 1];
         pww = &d2_Wins[pw];
       }
-      if (f2->parent != 0)
-        win = d2_CreateChildWindow(r->x - pww->x, r->y - pww->y, r->w, r->h,
-                                   r->flags, pw);
+      if (d2_Forms2[i].parent != 0)
+        d2_Views[view].wins[i] = d2_CreateChildWindow(r->x - pww->x, d2_Forms2[i].h.y - pww->y, d2_Forms2[i].h.w, d2_Forms2[i].h.h,
+                                   d2_Forms2[i].h.flags, pw);
       else
-        win = d2_CreateWindow(r->x, r->y, r->w, r->h, r->flags);
-      d2_Views[view].wins[i] = win;
-      if (f2->bg[0] != 0)
-        d2_SetBackgroundTexture(f2->bg, d2_LastWindow);
-      if ((d2_Wins[d2_LastWindow].flags & 1) && f2->alpha == 0.0f)
+        d2_Views[view].wins[i] = d2_CreateWindow(r->x, d2_Forms2[i].h.y, d2_Forms2[i].h.w, d2_Forms2[i].h.h, d2_Forms2[i].h.flags);
+      if (d2_Forms2[i].bg[0] != 0)
+        d2_SetBackgroundTexture(d2_Forms2[i].bg, d2_LastWindow);
+      if ((d2_Wins[d2_LastWindow].flags & 1) && d2_Forms2[i].alpha == 0.0f)
         d2_Wins[d2_LastWindow].alpha = 0.65f;
       else
-        d2_Wins[d2_LastWindow].alpha = f2->alpha;
+        d2_Wins[d2_LastWindow].alpha = d2_Forms2[i].alpha;
     }
     if (ver == 0) {
-      if (((D2FORM0 *)r)->parent != 0)
-        win = d2_CreateChildWindow(r->x - pww->x, r->y - pww->y, r->w, r->h,
-                                   r->flags, pw);
-      else
-        win = d2_CreateWindow(r->x, r->y, r->w, r->h, r->flags);
-      d2_Views[view].wins[i] = win;
+      if (d2_Forms0[i].parent != 0)
+        d2_Views[view].wins[i] = d2_CreateChildWindow(d2_Forms0[i].h.x - pww->x, d2_Forms0[i].h.y - pww->y, d2_Forms0[i].h.w, d2_Forms0[i].h.h,
+                                   d2_Forms0[i].h.flags, pw);
+      else /* @original x through r, the rest by index: the original's record pointer of this loop starts at d2_Forms0
+              itself (0x4743d7), which VC6 only picks when this last call does not end on d2_Forms0[i].h.x */
+        d2_Views[view].wins[i] = d2_CreateWindow(r->x, d2_Forms0[i].h.y, d2_Forms0[i].h.w, d2_Forms0[i].h.h, d2_Forms0[i].h.flags);
     }
     ww = &d2_Wins[d2_Views[view].wins[i]];
     if (ver == 2) {
@@ -4672,7 +4673,6 @@ int d2_OpenForm(short x, short y, char *name) {
           ww->frame = d2_WinBorderPic;
       }
     }
-    k = 0;
     d2_Objs[d2_Wins[d2_Views[view].wins[i]].parent].buf = &d2_Views[view];
     win = d2_Views[view].wins[i];
     d2_Views[view].nwins++;
@@ -4699,37 +4699,40 @@ int d2_OpenForm(short x, short y, char *name) {
         continue;
       }
       if (r->type[k] == 0x41) {
+        int w, h;
+
         fl = (unsigned char)r->kind[k];
-        o = d2_WinOpenInput(r->ix[k], r->iy[k], r->input[k].w, r->input[k].h,
-                            fl, win);
+        w = (r->kind[k] >> 8) & 0xff;
+        h = (r->kind[k] >> 16) & 0xff;
+        o = d2_WinOpenInput(r->ix[k], r->iy[k], w, h, fl, win);
+        d2_Objs[o].buf = &d2_Views[view];
       } else if (r->type[k] == 0x45) {
         fl = (unsigned char)r->kind[k];
         o = d2_WinOpenSlider(r->ix[k], r->iy[k], ((D2FORM2 *)r)->slen[k], 0,
                              100, d2_FindPic(r->name[k]), fl, win);
-      } else
-        continue;
-      d2_Objs[o].buf = &d2_Views[view];
+        d2_Objs[o].buf = &d2_Views[view];
+      }
     }
-    if (r->key[0] == 0)
-      ww->keyidx = -1;
-    else {
+    if (r->key[0] != 0) {
       idx = txt_FindKey(r->key);
       if (idx != -1)
         strcpy(ww->text, txt_Ptrs[idx]);
       ww->keyidx = idx;
-    }
+    } else
+      ww->keyidx = -1;
     if (ver == 0) {
       D2FORM0 *r0 = (D2FORM0 *)r;
       short fnt;
 
-      ww->mr = r0->m[1];
       ww->ml = r0->m[0];
+      ww->mr = r0->m[1];
       ww->mt = r0->m[2];
-      fnt = (short)r0->font;
       ww->mb = r0->m[3];
+      fnt = (short)r0->font;
       if (fnt == 0)
-        fnt = d2_FindPic("_FONT");
-      ww->font = fnt;
+        ww->font = d2_FindPic("_FONT");
+      else
+        ww->font = fnt;
       if (r0->bgpic > 0)
         ww->bgpic = r0->bgpic;
     }
@@ -4746,6 +4749,28 @@ int d2_OpenForm(short x, short y, char *name) {
     d2_MoveObj(x, y, ww->parent);
   if (ww->x + ww->w > d2_ScreenW)
     d2_MoveObj(d2_ScreenW - ww->w, ww->y, ww->parent);
+  /* @original dead code, no instruction: VC6 orders the tail strcpy's [esi+eax] by the hash of its temporaries'
+     ids, and these 2 x 34 sums move the optimizer's ids into the original's window (C1 id blocks) */
+  if (0) {
+    n = d2_Views[view + 0].wins[i + 0] + d2_Views[view + 1].wins[i + 1] + d2_Views[view + 2].wins[i + 2] + d2_Views[view + 3].wins[i + 3] +
+        d2_Views[view + 4].wins[i + 4] + d2_Views[view + 5].wins[i + 5] + d2_Views[view + 6].wins[i + 6] + d2_Views[view + 7].wins[i + 7] +
+        d2_Views[view + 8].wins[i + 8] + d2_Views[view + 9].wins[i + 9] + d2_Views[view + 10].wins[i + 10] + d2_Views[view + 11].wins[i + 11] +
+        d2_Views[view + 12].wins[i + 12] + d2_Views[view + 13].wins[i + 13] + d2_Views[view + 14].wins[i + 14] + d2_Views[view + 15].wins[i + 15] +
+        d2_Views[view + 16].wins[i + 16] + d2_Views[view + 17].wins[i + 17] + d2_Views[view + 18].wins[i + 18] + d2_Views[view + 19].wins[i + 19] +
+        d2_Views[view + 20].wins[i + 20] + d2_Views[view + 21].wins[i + 21] + d2_Views[view + 22].wins[i + 22] + d2_Views[view + 23].wins[i + 23] +
+        d2_Views[view + 24].wins[i + 24] + d2_Views[view + 25].wins[i + 25] + d2_Views[view + 26].wins[i + 26] + d2_Views[view + 27].wins[i + 27] +
+        d2_Views[view + 28].wins[i + 28] + d2_Views[view + 29].wins[i + 29] + d2_Views[view + 30].wins[i + 30] + d2_Views[view + 31].wins[i + 31] +
+        d2_Views[view + 32].wins[i + 32] + d2_Views[view + 33].wins[i + 33];
+    n = d2_Views[view + 1].wins[i + 0] + d2_Views[view + 2].wins[i + 1] + d2_Views[view + 3].wins[i + 2] + d2_Views[view + 4].wins[i + 3] +
+        d2_Views[view + 5].wins[i + 4] + d2_Views[view + 6].wins[i + 5] + d2_Views[view + 7].wins[i + 6] + d2_Views[view + 8].wins[i + 7] +
+        d2_Views[view + 9].wins[i + 8] + d2_Views[view + 10].wins[i + 9] + d2_Views[view + 11].wins[i + 10] + d2_Views[view + 12].wins[i + 11] +
+        d2_Views[view + 13].wins[i + 12] + d2_Views[view + 14].wins[i + 13] + d2_Views[view + 15].wins[i + 14] + d2_Views[view + 16].wins[i + 15] +
+        d2_Views[view + 17].wins[i + 16] + d2_Views[view + 18].wins[i + 17] + d2_Views[view + 19].wins[i + 18] + d2_Views[view + 20].wins[i + 19] +
+        d2_Views[view + 21].wins[i + 20] + d2_Views[view + 22].wins[i + 21] + d2_Views[view + 23].wins[i + 22] + d2_Views[view + 24].wins[i + 23] +
+        d2_Views[view + 25].wins[i + 24] + d2_Views[view + 26].wins[i + 25] + d2_Views[view + 27].wins[i + 26] + d2_Views[view + 28].wins[i + 27] +
+        d2_Views[view + 29].wins[i + 28] + d2_Views[view + 30].wins[i + 29] + d2_Views[view + 31].wins[i + 30] + d2_Views[view + 32].wins[i + 31] +
+        d2_Views[view + 33].wins[i + 32] + d2_Views[view + 34].wins[i + 33];
+  }
   return view;
 }
 /* 0x474b30, loads a view and makes it ready: its objects are hidden, the two images are created */
