@@ -1,76 +1,70 @@
 # Building
 
-The game builds with CMake and clang from [llvm-mingw](https://github.com/mstorsjo/llvm-mingw),
-targeting 32-bit Windows (`i686-w64-mingw32`). The toolchain is self-contained (headers, CRT, DirectX
-import libraries), so no Visual Studio, Windows SDK or DirectX SDK is needed. It also cross-compiles from
-Linux or macOS.
+The game builds with [Zig](https://ziglang.org) (`build.zig`), targeting 32-bit Windows (`x86-windows-gnu`).
+Zig is the whole toolchain: it compiles the Zig and the C, links with its bundled lld, and brings the
+mingw-w64 headers, CRT and DirectX import libraries, so no Visual Studio, Windows SDK or DirectX SDK is
+needed. It also cross-compiles from Linux or macOS.
+
+## C and Zig
+
+The game is C being moved to Zig a piece at a time:
+
+- `src/*.c`: the C half, compiled by Zig's clang with the MSVC 6 dialect switches below. Every `.c` file
+  in `src/` is built (no list to keep).
+- `src/zig/root.zig`: the Zig half. Each moved unit is a file next to it (`src/zig/adler32.zig`), imported
+  from `root.zig`. It compiles to one object linked into the exe.
+
+To move a function or a unit: write it in Zig as an `export fn` with the C name, calling convention and
+types (`c_int`, `c_ulong`, `[*c]T`, ...), and delete the C definition in the same commit. The remaining C
+callers link to it unchanged, through the same `include/` prototype. Zig code calls C through `extern`
+declarations (or `@cImport` of an `include/` header). `zig build test` runs the Zig half's unit tests on
+the host (64-bit, so tests cannot call into the C half).
+
+The entry point stays the C `WinMain`, which is why the Zig half is an object and not the exe's root module.
 
 ## Requirements
 
-- CMake >= 3.25 and Ninja
-- llvm-mingw (tested: 20261117, clang 23.1). Any host build works (`ucrt-x86_64` on Windows).
+- Zig 0.17.1
 
-On Windows, `tools\bootstrap.cmd` installs pinned versions of all three into `.toolchain/` in the
-repository (gitignored). It needs no admin rights and changes nothing outside the repository (no `PATH`, no
-registry), so it does not conflict with other compilers or CMake/Ninja installs. The toolchain file picks
-up `.toolchain/llvm-mingw` and `.toolchain/ninja` by itself. `-SkipCMake` leaves CMake out when you
-only build from CLion (its bundled CMake is used). Re-running the script skips what is installed; the
-pinned versions and checksums are at the top of `tools/bootstrap.ps1`.
-
-```bat
-tools\bootstrap.cmd
-.toolchain\cmake\bin\cmake --preset play
-```
-
-Build directories keep the tools they were configured with: after bootstrapping, delete them (or CLion:
-Tools > CMake > Reset Cache and Reload) to switch. Delete `.toolchain/` to remove everything.
+On Windows, `tools\bootstrap.cmd` installs the pinned version into `.toolchain/zig` in the repository
+(gitignored). It needs no admin rights and changes nothing outside the repository (no `PATH`, no
+registry), so it does not conflict with other Zig installs. Re-running the script skips what is installed;
+the pinned version and checksum are at the top of `tools/bootstrap.ps1`. Delete `.toolchain/` to remove it.
 
 ## Build and run
 
-CMake builds the game and stages a run directory; CLion runs and debugs it.
-
-```sh
-cmake --preset play                      # once: configure (the plain preset likewise)
-cmake --build --preset play              # build only -> build-cmake/play/reguildx.exe
-cmake --build --preset play -t stage     # build and stage build-cmake/play/run
+```bat
+tools\bootstrap.cmd
+.toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe (+ .pdb)
+.toolchain\zig\zig build stage                        :: and stage zig-out/run
+.toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
+.toolchain\zig\zig build test                         :: the Zig half's unit tests
 ```
 
-Each build directory stages its own run directory (`build-cmake/plain/run`, `build-cmake/play/run`), with
-its own `game.ini`. In CLion, the presets show up as CMake profiles, and two shared run configurations
-(`.idea/runConfigurations/`) build the `stage` target and start the staged `GildeGold.exe` there:
-
-| run configuration | profile | starts |
-|---|---|---|
-| `fullscreen` | `plain` | `build-cmake/plain/run/GildeGold.exe FULLSCREEN` |
-| `windowed`   | `play`  | `build-cmake/play/run/GildeGold.exe DIRECTWINDOW` |
-
-Run starts the game, Debug starts it under CLion's bundled GDB (64-bit, debugs the 32-bit game fine). A
-CLion toolchain with all tools bundled is enough: the compiler comes from the CMake toolchain file. A
-normal quit exits with 1.
-
-| preset  | options                                                                   |
-|---------|---------------------------------------------------------------------------|
-| `plain` | none: the game as the original builds it (garbled in a window on a 32-bit desktop) |
-| `play`  | `REGUILDX_FIX_16BPP` (16-bit back buffer in a window), `REGUILDX_FRAME_DUMP` |
-
-Cache variables, all with defaults:
-
-| variable | default |
+| option | default |
 |---|---|
-| `LLVM_MINGW_ROOT` | the `LLVM_MINGW_ROOT` environment variable, else `.toolchain/llvm-mingw`, else the newest `C:/Tools/llvm-mingw-*-x86_64`, else `PATH` |
-| `CMAKE_MAKE_PROGRAM` | `.toolchain/ninja/ninja.exe` when present, else Ninja from `PATH` |
-| `REGUILDX_GAME_DIR` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
-| `REGUILDX_RUN_DIR` | `run` in the build directory |
-| `REGUILDX_DEBT_WARNINGS` | `OFF`: hides the ~410 loose-typing warnings (see below) |
+| `-Dfix-16bpp` | off: 16-bit back buffer in a window (`REA_FIX_16BPP`) |
+| `-Dframe-dump` | off: frame dumps (`REA_FRAME_DUMP`) |
+| `-Ddebt-warnings` | off: show the ~410 loose-typing warnings (see below) |
+| `-Doptimize` | `safe`: the Zig half's mode (`debug`, `safe`, `fast`, `small`). The C half is always `-O2`: helpers declared plain `__inline` in headers (`d3_FtoI`, `d3s_MulShr16`, ...) have no out-of-line definition and link only when inlined, and Zig's safe/debug C modes would add UBSan traps |
+| `-Dgame-dir` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
+| `-Drun-dir` | `run` under the prefix (`-p`, default `zig-out`) |
 
-Staging (`cmake/stage-run.cmake`, also the `stage` target) links the install's folders into the run
-directory and copies its ini / dll / asi files once. The run directory's `game.ini` is its own copy and
-is never rewritten: the options menu's settings are kept, and the window mode comes from the run
-configuration's argument (`DIRECTWINDOW` or `FULLSCREEN`, which override the ini's `Bildmodus`). Delete
-the file for a fresh copy of the install's. On
+Staging (`tools/stage.zig`) links the install's folders into the run directory (junctions) and copies its
+ini / dll / asi files once. The run directory's `game.ini` is its own copy and is never rewritten: the
+options menu's settings are kept, and the window mode comes from the command line (`DIRECTWINDOW` or
+`FULLSCREEN`, which override the ini's `Bildmodus`). Delete the file for a fresh copy of the install's. On
 current Windows, DirectDraw only reports 16-bit display modes under the `DWM8And16BitMitigation`
 compatibility layer, and without it the game exits during start-up. Staging sets it for the staged exe
 (HKCU, `reg add`).
+
+Debug info: the C half's DWARF is kept in the exe (GDB), and a PDB is written next to it (Visual
+Studio, WinDbg, RemedyBG, RAD Debugger). The Zig half's debug info is in the PDB only (Zig emits CodeView
+for Windows), so GDB steps through Zig code without source.
+
+A normal quit exits with 1. To run or debug from an IDE, point it at the staged
+`<prefix>/run/GildeGold.exe` (working directory `<prefix>/run`, argument `DIRECTWINDOW` or `FULLSCREEN`)
+with `zig build stage` as the build step.
 
 ## Modernization debt
 

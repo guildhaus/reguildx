@@ -1,7 +1,7 @@
 /build/
-/build-cmake/
+/.zig-cache/
+/zig-out/
 /.toolchain/
 
-# CLion: only the shared run configuration is tracked
-/.idea/*
-!/.idea/runConfigurations/
+# IDE state
+/.idea/
