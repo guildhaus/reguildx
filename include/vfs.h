@@ -29,12 +29,17 @@ typedef struct VFSMEM { /* a plain memory file's cursor (the original kept it in
 } VFSMEM;
 
 typedef struct VFSFILE { /* from vfs_FilePool (0x140 bytes in the original: a z_stream at 0x100 and the
-                            crc32 of the memory deflate, dropped, at 0x138) */
+                            crc32 of the memory deflate, dropped, at 0x138; the original's zlib kept the FILE
+                            inside its gzip and zip objects, zio leaves it to vfs) */
   char name[0x100];
   union { /* 0x100 */
-    FILE *fp;
-    ZIOGZ *gz;
-    ZIOZIP *zip;
+    struct {    /* a disk file */
+      FILE *fp; /* every disk file: plain, gzip, or the zip archive (zio reads and writes through it) */
+      union {   /* 0x104 */
+        ZIOGZ *gz;   /* compressed */
+        ZIOZIP *zip; /* inzip */
+      };
+    };
     ZIOMEM *zm; /* a compressed memory file */
     VFSMEM mem; /* a plain memory file */
   };

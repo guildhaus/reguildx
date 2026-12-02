@@ -8,12 +8,68 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include <ctype.h>
 #include <direct.h>
 #include <io.h>
 #include "vfs.h"
 #include "mem.h"
 #include "err.h"
+
+/* Ours, not the original's (its zlib opened the files itself): zio opens no files, vfs opens them with the
+   C runtime (the paths are in the ANSI code page) and hands zio these, with the FILE as ctx. */
+static int vfs_IoReadAt(void *ctx, unsigned long offset, void *buf, unsigned int len) {
+  FILE *fp = ctx;
+  size_t n;
+
+  if (offset > LONG_MAX || fseek(fp, (long)offset, SEEK_SET))
+    return -1;
+  n = fread(buf, 1, len, fp);
+  return n < len && ferror(fp) ? -1 : (int)n;
+}
+
+static int vfs_IoWrite(void *ctx, const void *buf, unsigned int len) {
+  return fwrite(buf, 1, len, ctx) == len ? 0 : -1;
+}
+
+static long vfs_IoSize(void *ctx) {
+  return fseek(ctx, 0, SEEK_END) ? -1 : ftell(ctx);
+}
+
+static const ZIOIO vfs_Io = {vfs_IoReadAt, vfs_IoWrite, vfs_IoSize};
+
+/* Opens a zip archive: 0 (and *fp 0) when it cannot be opened or is not a zip; *fp is closed after
+   zio_ZipClose. */
+static ZIOZIP *vfs_ZipOpen(char *path, FILE **fp) {
+  ZIOZIP *zip = 0;
+
+  *fp = fopen(path, "rb");
+  if (*fp) {
+    zip = zio_ZipOpen(&vfs_Io, *fp);
+    if (!zip) {
+      fclose(*fp);
+      *fp = 0;
+    }
+  }
+  return zip;
+}
+
+/* Opens a disk file, mode "rb", "rt", "wb" or "wt": plain, or with z through zio as gzip (whose file is
+   always binary, as with gzio). 0 when it cannot be opened; *gz is the zio file (0 for a plain one). */
+static FILE *vfs_DiskOpen(char *path, char *mode, char z, ZIOGZ **gz) {
+  int writing = *mode == 'w';
+  FILE *fp = fopen(path, !z ? mode : writing ? "wb" : "rb");
+
+  *gz = 0;
+  if (fp && z) {
+    *gz = zio_GzOpen(&vfs_Io, fp, writing);
+    if (!*gz) {
+      fclose(fp);
+      fp = 0;
+    }
+  }
+  return fp;
+}
 
 static int gz_magic[2] = {
     0x1f, 0x8b};      /* 0x5f9004, the first data of this file (as in gzio.c) */
@@ -557,10 +613,11 @@ void vfs_AddZip(char *path, VFSDIR *d, int ext) {
   unsigned long pos, num, size, date;
   char name[0x100];
   ZIOZIP *zip;
+  FILE *fp;
   char *p;
   VFSDIR *r;
 
-  zip = zio_ZipOpen(path);
+  zip = vfs_ZipOpen(path, &fp);
   if (zip) {
     strcpy(name, path);
     *strrchr(name, '.') = 0;
@@ -582,6 +639,7 @@ void vfs_AddZip(char *path, VFSDIR *d, int ext) {
       }
     } while (zio_ZipNext(zip) == 0);
     zio_ZipClose(zip);
+    fclose(fp);
   }
 }
 /* 0x430260, frees a directory list with its files and subdirectories. */
@@ -666,7 +724,8 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
   unsigned char binary, z, read;
   VFSENTRY *e;
   ZIOZIP *zip;
-  void *fp;
+  ZIOGZ *gz;
+  FILE *fp;
   char *p;
   int err;
 
@@ -708,7 +767,7 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
           vfs_EntryPath(0, e->zip, 0, path);
           strcat(path, vfs_Ext[e->ext]);
           vfs_ToBackslashes(path);
-          zip = zio_ZipOpen(path);
+          zip = vfs_ZipOpen(path, &fp);
           if (zip) {
             vfs_EntryPath(e, r, e->zip, buf);
             strupr(buf);
@@ -724,6 +783,7 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
                 }
                 if (!err) {
                   f = pool_Alloc(&vfs_FilePool, sizeof(VFSFILE), 16);
+                  f->fp = fp;
                   f->zip = zip;
                   f->flags.checkgz = 1;
                   f->flags.inzip = 1;
@@ -740,21 +800,21 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
                 }
               } while (zio_ZipNext(zip) == 0);
             }
-            if (!f)
+            if (!f) {
               zio_ZipClose(zip);
+              fclose(fp);
+            }
           }
         } else {
           modes[0] = "rt";
           modes[1] = "rb";
           vfs_EntryPath(e, r, 0, path);
           vfs_ToBackslashes(path);
-          if (z)
-            fp = zio_GzOpen(path, modes[binary]);
-          else
-            fp = fopen(path, modes[binary]);
+          fp = vfs_DiskOpen(path, modes[binary], z, &gz);
           if (fp) {
             f = pool_Alloc(&vfs_FilePool, sizeof(VFSFILE), 16);
             f->fp = fp;
+            f->gz = gz;
             f->flags.inzip = 0;
           }
         }
@@ -792,13 +852,11 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
         e->pos = 0;
         vfs_EntryPath(e, r, 0, path);
         vfs_ToBackslashes(path);
-        if (z)
-          fp = zio_GzOpen(path, modes[binary]);
-        else
-          fp = fopen(path, modes[binary]);
+        fp = vfs_DiskOpen(path, modes[binary], z, &gz);
         if (fp) {
           f = pool_Alloc(&vfs_FilePool, sizeof(VFSFILE), 16);
           f->fp = fp;
+          f->gz = gz;
           strcpy(f->name, name);
           f->flags.memory = 0;
           f->flags.read = 0;
@@ -831,8 +889,7 @@ int vfs_fclose(VFSFILE *f) {
         zio_ZipClose(f->zip);
       else if (f->flags.compressed)
         zio_GzClose(f->gz);
-      else
-        fclose(f->fp);
+      fclose(f->fp);
     }
     vfs_OpenCount--;
     pool_Free(&vfs_FilePool, f);
@@ -872,7 +929,7 @@ unsigned int vfs_fread(void *buf, int size, int n, VFSFILE *f) {
             f->mem.total += len;
           }
         } else if (f->flags.inzip) {
-          ret = zio_ZipRead(fp, buf, len);
+          ret = zio_ZipRead(f->zip, buf, len);
           if (f->flags.checkgz && ret >= 2) {
             f->flags.checkgz = 0;
             if (((unsigned char *)buf)[0] == gz_magic[0] &&
@@ -881,7 +938,7 @@ unsigned int vfs_fread(void *buf, int size, int n, VFSFILE *f) {
             }
           }
         } else if (f->flags.compressed)
-          ret = zio_GzRead(fp, buf, len);
+          ret = zio_GzRead(f->gz, buf, len);
         else
           ret = fread(buf, size, n, fp);
       }
@@ -948,7 +1005,7 @@ unsigned vfs_fwrite(void *buf, int size, int n, VFSFILE *f) {
           f->mem.total += len;
           ret = len;
         } else if (f->flags.compressed)
-          ret = zio_GzWrite(fp, buf, len);
+          ret = zio_GzWrite(f->gz, buf, len);
         else
           ret = fwrite(buf, size, n, fp);
       }

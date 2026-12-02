@@ -145,7 +145,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/zig/root.zig"),
             .target = b.graph.host,
             .optimize = optimize,
-            .link_libc = true, // zio.zig's files go through the C runtime's stdio
+            .link_libc = true, // zio.zig allocates with the C runtime's malloc (std.heap.c_allocator)
         }),
     });
     const test_step = b.step("test", "run the Zig half's unit tests and the zio tests");
