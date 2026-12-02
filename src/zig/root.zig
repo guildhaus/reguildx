@@ -7,10 +7,12 @@
 comptime {
     _ = @import("adler32.zig");
     _ = @import("crc32.zig");
+    _ = @import("zio.zig");
 }
 
 test {
     @import("std").testing.refAllDecls(@This());
     _ = @import("adler32.zig");
     _ = @import("crc32.zig");
+    _ = @import("zio.zig");
 }

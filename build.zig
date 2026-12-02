@@ -145,6 +145,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/zig/root.zig"),
             .target = b.graph.host,
             .optimize = optimize,
+            .link_libc = true, // zio.zig's files go through the C runtime's stdio
         }),
     });
     const test_step = b.step("test", "run the Zig half's unit tests and the zio tests");
@@ -162,28 +163,17 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     zio_mod.addOptions("options", zio_options);
-    zio_mod.addImport("game", b.createModule(.{ // the Zig half's exports (crc32, adler32)
+    zio_mod.addImport("game", b.createModule(.{ // the Zig half, whose zio.zig exports the zio_* functions
         .root_source_file = b.path("src/zig/root.zig"),
         .target = zio_target,
         .optimize = optimize,
         .link_libc = true,
     }));
-    zio_mod.addIncludePath(b.path("include"));
-    var zio_flags: std.ArrayList([]const u8) = .empty;
-    zio_flags.appendSlice(b.graph.arena, c_flags) catch @panic("OOM");
-    zio_flags.append(b.graph.arena, "-O2") catch @panic("OOM");
-    zio_mod.addCSourceFiles(.{ .root = b.path("src"), .files = zio_c_sources, .flags = zio_flags.items });
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     const zio_run = b.addRunArtifact(zio_test);
     zio_run.has_side_effects = true; // reads the game install's saves and archives (-Dgame-dir)
     test_step.dependOn(&zio_run.step);
 }
-
-/// The C behind include/zio.h: zio.c over zlib 1.1.3 and its minizip.
-const zio_c_sources: []const []const u8 = &.{
-    "zio.c",     "gzio.c",     "unzip.c",    "inflate.c", "infblock.c", "infcodes.c", "inffast.c",
-    "inftrees.c", "infutil.c", "deflate.c", "trees.c",   "zutil.c",
-};
 
 /// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item (BUILDING.md).
 fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
