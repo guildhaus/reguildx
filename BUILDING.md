@@ -17,9 +17,17 @@ The game is C being moved to Zig a piece at a time:
 To move a function or a unit: write it in Zig as an `export fn` with the C name, calling convention and
 types (`c_int`, `c_ulong`, `[*c]T`, ...), and delete the C definition in the same commit. The remaining C
 callers link to it unchanged, through the same `include/` prototype. Zig code calls C through `extern`
-declarations (or `@cImport` of an `include/` header). `zig build test` runs the Zig half's unit tests on
-the host (64-bit, so tests cannot call into the C half), and the zio tests: the compression behind
-`include/zio.h`, tested for what the game relies on, with the install's saves and archives (`-Dgame-dir`).
+declarations (or `@cImport` of an `include/` header).
+
+A unit with more to it than a few functions gets a Zig API of its own, and its exports become a thin C layer
+next to it: `src/zig/zio.zig` takes an `Allocator` and its files from the caller, returns errors and uses
+slices; `src/zig/zio_c.zig` is `include/zio.h`, and only it touches the C runtime (it opens files by path
+and allocates with `std.heap.c_allocator`) and maps errors to the C half's codes. When the C callers move
+to Zig they call the Zig API, and the C layer is deleted.
+
+`zig build test` runs the Zig half's unit tests on the host (64-bit, so tests cannot call into the C half),
+and the zio tests: `zio.zig` with `std.testing.allocator` (leaks fail) and `include/zio.h` as `vfs.c` calls
+it, tested for what the game relies on, with the install's saves and archives (`-Dgame-dir`).
 
 The entry point stays the C `WinMain`, which is why the Zig half is an object and not the exe's root module.
 

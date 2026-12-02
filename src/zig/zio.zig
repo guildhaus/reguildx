@@ -1,78 +1,66 @@
-//! zio (include/zio.h) on std.compress.flate: the compression the game uses, without zlib. Gzip files
-//! (saves; any other file reads as it is), zip archives (Resources/*.bin) and an in-memory inflate (a save
-//! received over the network). tests/zio_test.zig checks what the game relies on.
+//! zio on std.compress.flate: the compression the game uses, without zlib. Gzip files (saves; any other file
+//! reads as it is), zip archives (Resources/*.bin) and an in-memory inflate (a save received over the
+//! network).
 //!
-//! zio opens no files: the caller hands it a ZIOIO (read at an offset, write, size) over whatever it opened,
-//! so paths, their code page and the C runtime's stdio stay with the caller (vfs.c). Nor does it use the C
-//! runtime's heap: see `gpa`.
+//! This is the Zig side: it takes an Allocator and a File (what zio needs of a file: read at an offset, write,
+//! size) from its caller, and opens nothing itself. The C side, include/zio.h, is zio_c.zig: it opens the
+//! game's files by path and picks the allocator. tests/zio_test.zig checks both.
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const flate = std.compress.flate;
 const Reader = std.Io.Reader;
 const Writer = std.Io.Writer;
 const Crc32 = std.hash.Crc32;
 
-const SEEK_SET = 0;
-const SEEK_CUR = 1;
+// ---- File -----------------------------------------------------------------------------------------------------
 
-/// Pages straight from the OS (VirtualAlloc-style, no global state, any thread): nearly every allocation here
-/// is a 16-64K buffer or holds one (input buffers, flate windows, the zip directory's tail), and only a few
-/// live at once (the open files), so a general-purpose heap would buy nothing.
-const gpa = std.heap.page_allocator;
+/// A file as zio needs it, from whoever opened it (as std.mem.Allocator: a pointer and its functions).
+/// Offsets and sizes are 32-bit: zip archives without zip64, and the game's files are far smaller.
+pub const File = struct {
+    ptr: *anyopaque,
+    vtable: *const VTable,
 
-// ---- the caller's I/O as std.Io ------------------------------------------------------------------------------
+    pub const VTable = struct {
+        /// Up to buf.len bytes at offset: how many, 0 at the end.
+        readAt: *const fn (ptr: *anyopaque, offset: u32, buf: []u8) error{ReadFailed}!usize,
+        /// Appends all of bytes (a file written is written from its start).
+        write: *const fn (ptr: *anyopaque, bytes: []const u8) error{WriteFailed}!void,
+        size: *const fn (ptr: *anyopaque) error{ReadFailed}!u32,
+    };
 
-/// include/zio.h's ZIOIO: what zio needs of a file, from whoever opened it.
-pub const ZIOIO = extern struct {
-    read_at: *const fn (ctx: ?*anyopaque, offset: c_ulong, buf: [*]u8, len: c_uint) callconv(.c) c_int,
-    write: ?*const fn (ctx: ?*anyopaque, buf: [*]const u8, len: c_uint) callconv(.c) c_int,
-    size: ?*const fn (ctx: ?*anyopaque) callconv(.c) c_long,
-};
-
-/// A ZIOIO with its context.
-const Source = struct {
-    io: *const ZIOIO,
-    ctx: ?*anyopaque,
-
-    /// Up to buf.len bytes at offset: how many (0 at the end), null on an error.
-    fn read(src: Source, offset: u32, buf: []u8) ?usize {
-        const n = src.io.read_at(src.ctx, offset, buf.ptr, @intCast(buf.len));
-        if (n < 0 or n > buf.len) return null;
-        return @intCast(n);
+    pub fn readAt(f: File, offset: u32, buf: []u8) error{ReadFailed}!usize {
+        return f.vtable.readAt(f.ptr, offset, buf);
     }
 
-    /// All of buf, from offset: false on an error or an early end.
-    fn readAll(src: Source, offset: u32, buf: []u8) bool {
+    /// All of buf, from offset: error.ReadFailed also when the file ends first.
+    pub fn readAll(f: File, offset: u32, buf: []u8) error{ReadFailed}!void {
         var i: usize = 0;
         while (i < buf.len) {
-            const n = src.read(offset +% @as(u32, @intCast(i)), buf[i..]) orelse return false;
-            if (n == 0) return false;
+            const n = try f.readAt(offset +% @as(u32, @intCast(i)), buf[i..]);
+            if (n == 0) return error.ReadFailed;
             i += n;
         }
-        return true;
     }
 
-    fn write(src: Source, bytes: []const u8) bool {
-        const w = src.io.write orelse return false;
-        return w(src.ctx, bytes.ptr, @intCast(bytes.len)) == 0;
+    pub fn write(f: File, bytes: []const u8) error{WriteFailed}!void {
+        return f.vtable.write(f.ptr, bytes);
     }
 
-    fn size(src: Source) ?u32 {
-        const s = src.io.size orelse return null;
-        const n = s(src.ctx);
-        return if (n < 0) null else @intCast(n);
+    pub fn size(f: File) error{ReadFailed}!u32 {
+        return f.vtable.size(f.ptr);
     }
 };
 
-/// A Reader over a Source, from `offset`, for at most `left` bytes.
-const SourceIn = struct {
-    src: Source,
+/// A Reader over a File, from `offset`, for at most `left` bytes.
+const FileIn = struct {
+    file: File,
     offset: u32,
     left: u32,
     reader: Reader,
 
-    fn init(src: Source, buffer: []u8, offset: u32, left: u32) SourceIn {
-        return .{ .src = src, .offset = offset, .left = left, .reader = .{
+    fn init(file: File, buffer: []u8, offset: u32, left: u32) FileIn {
+        return .{ .file = file, .offset = offset, .left = left, .reader = .{
             .vtable = &.{ .stream = stream },
             .buffer = buffer,
             .seek = 0,
@@ -81,12 +69,12 @@ const SourceIn = struct {
     }
 
     fn stream(r: *Reader, w: *Writer, limit: std.Io.Limit) Reader.StreamError!usize {
-        const in: *SourceIn = @alignCast(@fieldParentPtr("reader", r));
+        const in: *FileIn = @alignCast(@fieldParentPtr("reader", r));
         if (in.left == 0) return error.EndOfStream;
         const dest = limit.slice(try w.writableSliceGreedy(1));
         const want = @min(dest.len, in.left);
         if (want == 0) return 0;
-        const n = in.src.read(in.offset, dest[0..want]) orelse return error.ReadFailed;
+        const n = try in.file.readAt(in.offset, dest[0..want]);
         if (n == 0) return error.EndOfStream;
         in.offset +%= @intCast(n);
         in.left -= @intCast(n);
@@ -95,17 +83,17 @@ const SourceIn = struct {
     }
 };
 
-/// A Writer into a Source.
-const SourceOut = struct {
-    src: Source,
+/// A Writer into a File.
+const FileOut = struct {
+    file: File,
     writer: Writer,
 
-    fn init(src: Source, buffer: []u8) SourceOut {
-        return .{ .src = src, .writer = .{ .vtable = &.{ .drain = drain }, .buffer = buffer } };
+    fn init(file: File, buffer: []u8) FileOut {
+        return .{ .file = file, .writer = .{ .vtable = &.{ .drain = drain }, .buffer = buffer } };
     }
 
     fn drain(w: *Writer, data: []const []const u8, splat: usize) Writer.Error!usize {
-        const out: *SourceOut = @alignCast(@fieldParentPtr("writer", w));
+        const out: *FileOut = @alignCast(@fieldParentPtr("writer", w));
         try out.put(w.buffer[0..w.end]);
         w.end = 0;
         var n: usize = 0;
@@ -118,8 +106,8 @@ const SourceOut = struct {
         return n + last.len * splat;
     }
 
-    fn put(out: *SourceOut, bytes: []const u8) Writer.Error!void {
-        if (bytes.len != 0 and !out.src.write(bytes)) return error.WriteFailed;
+    fn put(out: *FileOut, bytes: []const u8) Writer.Error!void {
+        if (bytes.len != 0) try out.file.write(bytes);
     }
 };
 
@@ -145,11 +133,13 @@ fn readInto(r: *Reader, buf: []u8, failed: *bool) usize {
 /// zlib's gzip header (gzio.c): no flags, no time, OS 0x0b (Win32), as the original wrote its saves
 const gz_header = [10]u8{ 0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0x0b };
 
-const ZIOGZ = struct {
-    src: Source,
+/// A gzip file, read or written. Read, a file that is not gzip reads as it is. As zlib's gzio, a failure
+/// sticks: every call after it fails too.
+pub const Gz = struct {
+    gpa: Allocator,
+    file: File,
     /// the uncompressed position
     pos: u32 = 0,
-    /// a read or write failed: every call fails from then on (as gzio's z_err)
     failed: bool = false,
     kind: union(enum) {
         /// read as it is (not gzip)
@@ -157,8 +147,10 @@ const ZIOGZ = struct {
         inflate: *Inflate,
         deflate: *Deflate,
     } = .plain,
-    in: SourceIn = undefined,
+    in: FileIn = undefined,
     in_buf: [0x4000]u8 = undefined,
+
+    pub const Mode = enum { read, write };
 
     const Inflate = struct {
         window: [flate.max_window_len]u8,
@@ -175,7 +167,7 @@ const ZIOGZ = struct {
     };
 
     const Deflate = struct {
-        out: SourceOut,
+        out: FileOut,
         out_buf: [0x4000]u8,
         window: [flate.max_window_len]u8,
         comp: flate.Compress,
@@ -183,8 +175,116 @@ const ZIOGZ = struct {
         size: u32,
     };
 
+    /// Reads (a file that is not gzip as it is), or writes from the file's start.
+    pub fn open(gpa: Allocator, file: File, how: Mode) error{ OutOfMemory, ReadFailed, WriteFailed }!*Gz {
+        const gz = try gpa.create(Gz);
+        gz.* = .{ .gpa = gpa, .file = file };
+        errdefer gz.destroy();
+        gz.in = .init(file, &gz.in_buf, 0, std.math.maxInt(u32));
+        switch (how) {
+            .write => {
+                const d = try gpa.create(Deflate);
+                gz.kind = .{ .deflate = d };
+                d.out = .init(file, &d.out_buf);
+                d.crc = .init();
+                d.size = 0;
+                try d.out.writer.writeAll(&gz_header);
+                d.comp = try flate.Compress.init(&d.out.writer, &d.window, .raw, .default);
+            },
+            .read => {
+                // gzip by its magic; anything else (a shorter file too) reads as it is
+                const magic = gz.in.reader.peek(2) catch |err| switch (err) {
+                    error.EndOfStream => return gz,
+                    error.ReadFailed => return error.ReadFailed,
+                };
+                if (magic[0] == gz_header[0] and magic[1] == gz_header[1]) {
+                    const inf = try gpa.create(Inflate);
+                    gz.kind = .{ .inflate = inf };
+                    inf.init(&gz.in.reader);
+                }
+            },
+        }
+        return gz;
+    }
+
+    pub fn mode(gz: *const Gz) Mode {
+        return if (gz.kind == .deflate) .write else .read;
+    }
+
+    /// Reads up to buf.len bytes: how many, 0 at the end. As gzio, the read that meets an error returns what
+    /// it got (it may be fewer than buf.len before the end), and the error comes with the next one.
+    pub fn read(gz: *Gz, buf: []u8) error{ReadFailed}!usize {
+        std.debug.assert(gz.mode() == .read);
+        if (gz.failed) return error.ReadFailed;
+        const n = gz.readSome(buf);
+        if (n == 0 and gz.failed) return error.ReadFailed;
+        return n;
+    }
+
+    pub fn write(gz: *Gz, bytes: []const u8) error{WriteFailed}!void {
+        std.debug.assert(gz.mode() == .write);
+        if (gz.failed) return error.WriteFailed;
+        const d = gz.kind.deflate;
+        d.comp.writer.writeAll(bytes) catch {
+            gz.failed = true;
+            return error.WriteFailed;
+        };
+        d.crc.update(bytes);
+        d.size +%= @truncate(bytes.len);
+        gz.pos +%= @truncate(bytes.len);
+    }
+
+    /// Moves to an uncompressed position. Reading: anywhere (a backward seek starts over), not past the end;
+    /// writing: only forward (zeros are written).
+    pub fn seekTo(gz: *Gz, to: u32) error{SeekFailed}!void {
+        if (gz.failed) return error.SeekFailed;
+        switch (gz.kind) {
+            .deflate => {
+                if (to < gz.pos) return error.SeekFailed;
+                const zeros: [0x1000]u8 = @splat(0);
+                while (gz.pos < to) gz.write(zeros[0..@min(zeros.len, to - gz.pos)]) catch return error.SeekFailed;
+            },
+            .plain => {
+                gz.in = .init(gz.file, &gz.in_buf, to, std.math.maxInt(u32));
+                gz.pos = to;
+            },
+            .inflate => { // backward starts over, then the bytes in between are inflated and dropped
+                if (to < gz.pos) gz.rewind();
+                var skip: [0x1000]u8 = undefined;
+                while (gz.pos < to) {
+                    const want = @min(skip.len, to - gz.pos);
+                    if (gz.readSome(skip[0..want]) < want) return error.SeekFailed;
+                }
+            },
+        }
+    }
+
+    /// The uncompressed position; null after a failure.
+    pub fn tell(gz: *const Gz) ?u32 {
+        return if (gz.failed) null else gz.pos;
+    }
+
+    /// Ends the file (a written one gets its trailer) and frees it, also when it fails: then an earlier call
+    /// failed, or the end could not be written. The file under it is the caller's to close.
+    pub fn close(gz: *Gz) error{ ReadFailed, WriteFailed }!void {
+        defer gz.destroy();
+        const m = gz.mode();
+        if (!gz.failed and m == .write) gz.finish() catch {
+            gz.failed = true;
+        };
+        if (gz.failed) return if (m == .write) error.WriteFailed else error.ReadFailed;
+    }
+
+    fn finish(gz: *Gz) Writer.Error!void {
+        const d = gz.kind.deflate;
+        try d.comp.finish();
+        try d.out.writer.writeInt(u32, d.crc.final(), .little);
+        try d.out.writer.writeInt(u32, d.size, .little);
+        try d.out.writer.flush();
+    }
+
     /// Reads up to buf.len bytes of what the file holds: fewer at its end, or on an error (then `failed`).
-    fn read(gz: *ZIOGZ, buf: []u8) usize {
+    fn readSome(gz: *Gz, buf: []u8) usize {
         const n = switch (gz.kind) {
             .plain => readInto(&gz.in.reader, buf, &gz.failed),
             .inflate => |inf| n: {
@@ -204,152 +304,30 @@ const ZIOGZ = struct {
     }
 
     /// Back to the start of a file read.
-    fn rewind(gz: *ZIOGZ) void {
-        gz.in = .init(gz.src, &gz.in_buf, 0, std.math.maxInt(u32));
+    fn rewind(gz: *Gz) void {
+        gz.in = .init(gz.file, &gz.in_buf, 0, std.math.maxInt(u32));
         if (gz.kind == .inflate) gz.kind.inflate.init(&gz.in.reader);
         gz.pos = 0;
         gz.failed = false;
     }
 
-    fn write(gz: *ZIOGZ, bytes: []const u8) bool {
-        const d = gz.kind.deflate;
-        d.comp.writer.writeAll(bytes) catch {
-            gz.failed = true;
-            return false;
-        };
-        d.crc.update(bytes);
-        d.size +%= @truncate(bytes.len);
-        gz.pos +%= @truncate(bytes.len);
-        return true;
-    }
-
-    fn destroy(gz: *ZIOGZ) void {
+    fn destroy(gz: *Gz) void {
         switch (gz.kind) {
             .plain => {},
-            .inflate => |inf| gpa.destroy(inf),
-            .deflate => |d| gpa.destroy(d),
+            .inflate => |inf| gz.gpa.destroy(inf),
+            .deflate => |d| gz.gpa.destroy(d),
         }
-        gpa.destroy(gz);
+        gz.gpa.destroy(gz);
     }
 };
 
-export fn zio_GzOpen(io: *const ZIOIO, ctx: ?*anyopaque, writing: c_int) callconv(.c) ?*ZIOGZ {
-    const gz = gpa.create(ZIOGZ) catch return null;
-    gz.* = .{ .src = .{ .io = io, .ctx = ctx } };
-    gz.in = .init(gz.src, &gz.in_buf, 0, std.math.maxInt(u32));
-    if (writing != 0) {
-        const d = gpa.create(ZIOGZ.Deflate) catch return failOpen(gz);
-        gz.kind = .{ .deflate = d };
-        d.out = .init(gz.src, &d.out_buf);
-        d.crc = .init();
-        d.size = 0;
-        d.out.writer.writeAll(&gz_header) catch return failOpen(gz);
-        d.comp = flate.Compress.init(&d.out.writer, &d.window, .raw, .default) catch return failOpen(gz);
-    } else {
-        // gzip by its magic; anything else (a shorter file too) reads as it is
-        const magic = gz.in.reader.peek(2) catch |err| switch (err) {
-            error.EndOfStream => return gz,
-            error.ReadFailed => return failOpen(gz),
-        };
-        if (magic[0] == gz_header[0] and magic[1] == gz_header[1]) {
-            const inf = gpa.create(ZIOGZ.Inflate) catch return failOpen(gz);
-            gz.kind = .{ .inflate = inf };
-            inf.init(&gz.in.reader);
-        }
-    }
-    return gz;
-}
-
-fn failOpen(gz: *ZIOGZ) ?*ZIOGZ {
-    gz.destroy();
-    return null;
-}
-
-export fn zio_GzRead(gz: *ZIOGZ, buf: [*]u8, len: c_uint) callconv(.c) c_int {
-    if (gz.kind == .deflate or gz.failed) return -1;
-    // as gzio: the read that meets an error returns what it got, the ones after it -1
-    const n = gz.read(buf[0..len]);
-    if (n == 0 and gz.failed) return -1;
-    return @intCast(n);
-}
-
-export fn zio_GzWrite(gz: *ZIOGZ, buf: [*]const u8, len: c_uint) callconv(.c) c_int {
-    if (gz.kind != .deflate or gz.failed) return 0;
-    return if (gz.write(buf[0..len])) @intCast(len) else 0;
-}
-
-export fn zio_GzSeek(gz: *ZIOGZ, offset: c_long, origin: c_int) callconv(.c) c_long {
-    if (gz.failed) return -1;
-    const target: i64 = switch (origin) {
-        SEEK_SET => offset,
-        SEEK_CUR => @as(i64, gz.pos) + offset,
-        else => return -1,
-    };
-    if (target < 0 or target > std.math.maxInt(c_long)) return -1;
-    const to: u32 = @intCast(target);
-    switch (gz.kind) {
-        .deflate => { // forward only, with zeros
-            if (to < gz.pos) return -1;
-            const zeros: [0x1000]u8 = @splat(0);
-            while (gz.pos < to) {
-                if (!gz.write(zeros[0..@min(zeros.len, to - gz.pos)])) return -1;
-            }
-        },
-        .plain => {
-            gz.in = .init(gz.src, &gz.in_buf, to, std.math.maxInt(u32));
-            gz.pos = to;
-        },
-        .inflate => { // backward starts over, then the bytes in between are inflated and dropped
-            if (to < gz.pos) gz.rewind();
-            var skip: [0x1000]u8 = undefined;
-            while (gz.pos < to) {
-                const want = @min(skip.len, to - gz.pos);
-                if (gz.read(skip[0..want]) < want) return -1;
-            }
-        },
-    }
-    return @intCast(gz.pos);
-}
-
-export fn zio_GzTell(gz: *ZIOGZ) callconv(.c) c_long {
-    return zio_GzSeek(gz, 0, SEEK_CUR);
-}
-
-export fn zio_GzClose(gz: *ZIOGZ) callconv(.c) c_int {
-    var ok = !gz.failed;
-    if (gz.kind == .deflate and ok) {
-        const d = gz.kind.deflate;
-        d.comp.finish() catch {
-            ok = false;
-        };
-        if (ok) {
-            d.out.writer.writeInt(u32, d.crc.final(), .little) catch {
-                ok = false;
-            };
-            d.out.writer.writeInt(u32, d.size, .little) catch {
-                ok = false;
-            };
-            d.out.writer.flush() catch {
-                ok = false;
-            };
-        }
-    }
-    gz.destroy();
-    return if (ok) 0 else -1;
-}
-
 // ---- zip archives -------------------------------------------------------------------------------------------
 
-// minizip's error codes (unzip.h), which vfs.c only tests against 0
-const UNZ_END_OF_LIST_OF_FILE: c_int = -100;
-const UNZ_ERRNO: c_int = -1;
-const UNZ_PARAMERROR: c_int = -102;
-const UNZ_BADZIPFILE: c_int = -103;
-const UNZ_CRCERROR: c_int = -105;
-const Z_DATA_ERROR: c_int = -3;
-
-const ZIOZIP = struct {
-    src: Source,
+/// A zip archive (one disk, no zip64, stored or deflated entries), with a current entry, which can be opened
+/// and read. As minizip's unzip, which the game's file system was written against.
+pub const Zip = struct {
+    gpa: Allocator,
+    file: File,
     /// what is before the archive in the file (central directory offsets do not count it)
     base: u32,
     /// the central directory: where (without base) and how many entries
@@ -361,8 +339,18 @@ const ZIOZIP = struct {
     ok: bool = false,
     cur: Central = undefined,
     /// the open entry, if any (the buffers stay for the next one)
-    open: bool = false,
+    open_: bool = false,
     entry: ?*Entry = null,
+
+    /// An entry's position in the archive, to make it current again without walking to it.
+    pub const Pos = struct { pos: u32, num: u32 };
+
+    /// The current entry.
+    pub const Info = struct {
+        size: u32,
+        /// DOS date and time (date in the high half)
+        dos_date: u32,
+    };
 
     const Central = struct {
         flags: u16,
@@ -378,7 +366,7 @@ const ZIOZIP = struct {
     };
 
     const Entry = struct {
-        in: SourceIn,
+        in: FileIn,
         in_buf: [0x4000]u8,
         window: [flate.max_window_len]u8,
         dec: flate.Decompress,
@@ -388,16 +376,150 @@ const ZIOZIP = struct {
         failed: bool,
     };
 
-    fn readAt(zip: *ZIOZIP, offset: u32, buf: []u8) bool {
-        return zip.src.readAll(offset, buf);
+    /// Opens an archive; its first entry is current.
+    pub fn open(gpa: Allocator, file: File) error{ OutOfMemory, ReadFailed, NotZip }!*Zip {
+        // the end of central directory record, in the last 64K + 22 bytes (it ends with a comment of up to 64K)
+        const size = try file.size();
+        if (size < 22) return error.NotZip;
+        const tail_len = @min(size, 0xffff + 22);
+        const tail = try gpa.alloc(u8, tail_len);
+        defer gpa.free(tail);
+        try file.readAll(size - tail_len, tail);
+        var i = tail_len - 22;
+        const end = while (true) : (i -= 1) {
+            if (std.mem.eql(u8, tail[i..][0..4], "PK\x05\x06")) break tail[i..][0..22];
+            if (i == 0) return error.NotZip;
+        };
+        const end_pos = size - tail_len + @as(u32, @intCast(i));
+        const disk = std.mem.readInt(u16, end[4..6], .little);
+        const cd_disk = std.mem.readInt(u16, end[6..8], .little);
+        const on_disk = std.mem.readInt(u16, end[8..10], .little);
+        const count = std.mem.readInt(u16, end[10..12], .little);
+        const cd_size = std.mem.readInt(u32, end[12..16], .little);
+        const cd_start = std.mem.readInt(u32, end[16..20], .little);
+        if (disk != 0 or cd_disk != 0 or on_disk != count) return error.NotZip; // one disk only
+        if (@as(u64, cd_start) + cd_size > end_pos) return error.NotZip;
+
+        const zip = try gpa.create(Zip);
+        zip.* = .{
+            .gpa = gpa,
+            .file = file,
+            .base = end_pos - (cd_start + cd_size),
+            .cd_start = cd_start,
+            .count = count,
+            .pos = cd_start,
+            .num = 0,
+        };
+        if (count > 0) zip.readCurrent() catch {}; // the first entry; without it, current() is null
+        return zip;
+    }
+
+    /// Closes the archive and its open entry. The file under it is the caller's to close.
+    pub fn close(zip: *Zip) void {
+        if (zip.entry) |e| zip.gpa.destroy(e);
+        zip.gpa.destroy(zip);
+    }
+
+    /// The current entry, null when there is none (an empty archive, or its record could not be read).
+    pub fn current(zip: *const Zip) ?Info {
+        if (!zip.ok) return null;
+        return .{ .size = zip.cur.usize, .dos_date = zip.cur.dos_date };
+    }
+
+    /// The current entry's name, cut to buf.len.
+    pub fn name(zip: *Zip, buf: []u8) error{ NoEntry, ReadFailed }![]u8 {
+        if (!zip.ok) return error.NoEntry;
+        const n = @min(zip.cur.name_len, buf.len);
+        try zip.file.readAll(zip.base +% zip.pos +% 46, buf[0..n]);
+        return buf[0..n];
+    }
+
+    /// Makes the next entry current.
+    pub fn next(zip: *Zip) error{ EndOfList, ReadFailed, NotZip }!void {
+        if (!zip.ok or zip.num + 1 >= zip.count) return error.EndOfList;
+        zip.pos +%= 46 + @as(u32, zip.cur.name_len) + zip.cur.extra_len + zip.cur.comment_len;
+        zip.num += 1;
+        try zip.readCurrent();
+    }
+
+    /// The current entry's position, for setPos; null without one, or while an entry is open.
+    pub fn getPos(zip: *const Zip) ?Pos {
+        if (!zip.ok or zip.open_) return null;
+        return .{ .pos = zip.pos, .num = zip.num };
+    }
+
+    /// Makes the entry at a position from getPos current (not while an entry is open).
+    pub fn setPos(zip: *Zip, p: Pos) error{ EntryOpen, ReadFailed, NotZip }!void {
+        if (zip.open_) return error.EntryOpen;
+        zip.pos = p.pos;
+        zip.num = p.num;
+        try zip.readCurrent();
+    }
+
+    /// Opens the current entry for reading, from its start (an entry already open is closed first).
+    pub fn openEntry(zip: *Zip) error{ NoEntry, Unsupported, NotZip, ReadFailed, OutOfMemory }!void {
+        if (!zip.ok) return error.NoEntry;
+        if (zip.open_) zip.closeEntry() catch {};
+        const c = zip.cur;
+        if (c.method != 0 and c.method != 8) return error.Unsupported;
+        if (c.flags & 1 != 0) return error.Unsupported; // encrypted
+        var h: [30]u8 = undefined;
+        try zip.file.readAll(zip.base +% c.local, &h);
+        if (!std.mem.eql(u8, h[0..4], "PK\x03\x04")) return error.NotZip;
+        const data = zip.base +% c.local +% 30 +% std.mem.readInt(u16, h[26..28], .little) +% std.mem.readInt(u16, h[28..30], .little);
+
+        const e = zip.entry orelse e: {
+            const e = try zip.gpa.create(Entry);
+            zip.entry = e;
+            break :e e;
+        };
+        e.in = .init(zip.file, &e.in_buf, data, c.csize);
+        e.deflated = c.method == 8;
+        if (e.deflated) e.dec = .init(&e.in.reader, .raw, &e.window);
+        e.crc = .init();
+        e.total = 0;
+        e.failed = false;
+        zip.open_ = true;
+    }
+
+    /// Reads up to buf.len bytes of the open entry: how many, 0 at its end. Damaged data, or an archive that
+    /// ends early or cannot be read: error.DataError, from then on.
+    pub fn read(zip: *Zip, buf: []u8) error{ NoEntryOpen, DataError }!usize {
+        if (!zip.open_) return error.NoEntryOpen;
+        const e = zip.entry.?;
+        if (e.failed) return error.DataError;
+        const want = @min(buf.len, zip.cur.usize - e.total);
+        if (want == 0) return 0;
+        const out = buf[0..want];
+        const n = readInto(if (e.deflated) &e.dec.reader else &e.in.reader, out, &e.failed);
+        if (n < want) {
+            e.failed = true;
+            return error.DataError;
+        }
+        e.crc.update(out);
+        e.total += @intCast(n);
+        return n;
+    }
+
+    /// The position in the open entry; null without one.
+    pub fn tell(zip: *const Zip) ?u32 {
+        return if (zip.open_) zip.entry.?.total else null;
+    }
+
+    /// Closes the open entry. As minizip, the CRC is checked only for an entry read to its end.
+    pub fn closeEntry(zip: *Zip) error{ NoEntryOpen, CrcMismatch }!void {
+        if (!zip.open_) return error.NoEntryOpen;
+        zip.open_ = false;
+        const e = zip.entry.?;
+        if (e.total == zip.cur.usize and e.crc.final() != zip.cur.crc) return error.CrcMismatch;
     }
 
     /// Reads the current entry's central record.
-    fn readCurrent(zip: *ZIOZIP) c_int {
+    fn readCurrent(zip: *Zip) error{ ReadFailed, NotZip }!void {
         zip.ok = false;
         var h: [46]u8 = undefined;
-        if (!zip.readAt(zip.base +% zip.pos, &h)) return UNZ_ERRNO;
-        if (!std.mem.eql(u8, h[0..4], "PK\x01\x02")) return UNZ_BADZIPFILE;
+        try zip.file.readAll(zip.base +% zip.pos, &h);
+        if (!std.mem.eql(u8, h[0..4], "PK\x01\x02")) return error.NotZip;
         const u16le = struct {
             fn f(b: []const u8, at: usize) u16 {
                 return std.mem.readInt(u16, b[at..][0..2], .little);
@@ -421,166 +543,35 @@ const ZIOZIP = struct {
             .local = u32le(&h, 42),
         };
         zip.ok = true;
-        return 0;
     }
 };
 
-export fn zio_ZipOpen(io: *const ZIOIO, ctx: ?*anyopaque) callconv(.c) ?*ZIOZIP {
-    const src: Source = .{ .io = io, .ctx = ctx };
-    // the end of central directory record, in the last 64K + 22 bytes (it ends with a comment of up to 64K)
-    const size = src.size() orelse return null;
-    if (size < 22) return null;
-    const tail_len = @min(size, 0xffff + 22);
-    const tail = gpa.alloc(u8, tail_len) catch return null;
-    defer gpa.free(tail);
-    if (!src.readAll(size - tail_len, tail)) return null;
-    var i = tail_len - 22;
-    const end = while (true) : (i -= 1) {
-        if (std.mem.eql(u8, tail[i..][0..4], "PK\x05\x06")) break tail[i..][0..22];
-        if (i == 0) return null;
-    };
-    const end_pos = size - tail_len + @as(u32, @intCast(i));
-    const disk = std.mem.readInt(u16, end[4..6], .little);
-    const cd_disk = std.mem.readInt(u16, end[6..8], .little);
-    const on_disk = std.mem.readInt(u16, end[8..10], .little);
-    const count = std.mem.readInt(u16, end[10..12], .little);
-    const cd_size = std.mem.readInt(u32, end[12..16], .little);
-    const cd_start = std.mem.readInt(u32, end[16..20], .little);
-    if (disk != 0 or cd_disk != 0 or on_disk != count) return null; // one disk only
-    if (@as(u64, cd_start) + cd_size > end_pos) return null;
-
-    const zip = gpa.create(ZIOZIP) catch return null;
-    zip.* = .{
-        .src = src,
-        .base = end_pos - (cd_start + cd_size),
-        .cd_start = cd_start,
-        .count = count,
-        .pos = cd_start,
-        .num = 0,
-    };
-    if (count > 0) _ = zip.readCurrent(); // the first entry
-    return zip;
-}
-
-export fn zio_ZipEntry(zip: *ZIOZIP, name: [*]u8, namesize: c_uint, size: *c_ulong, date: *c_ulong) callconv(.c) c_int {
-    if (!zip.ok) return UNZ_PARAMERROR;
-    if (namesize > 0) {
-        const n = @min(zip.cur.name_len, namesize - 1);
-        if (!zip.readAt(zip.base +% zip.pos +% 46, name[0..n])) return UNZ_ERRNO;
-        name[n] = 0;
-    }
-    size.* = zip.cur.usize;
-    date.* = zip.cur.dos_date;
-    return 0;
-}
-
-export fn zio_ZipNext(zip: *ZIOZIP) callconv(.c) c_int {
-    if (!zip.ok or zip.num + 1 >= zip.count) return UNZ_END_OF_LIST_OF_FILE;
-    zip.pos +%= 46 + @as(u32, zip.cur.name_len) + zip.cur.extra_len + zip.cur.comment_len;
-    zip.num += 1;
-    return zip.readCurrent();
-}
-
-export fn zio_ZipGetPos(zip: *ZIOZIP, pos: *c_ulong, num: *c_ulong) callconv(.c) c_int {
-    pos.* = 0;
-    num.* = 0;
-    if (!zip.ok or zip.open) return UNZ_PARAMERROR;
-    pos.* = zip.pos;
-    num.* = zip.num;
-    return 0;
-}
-
-export fn zio_ZipSetPos(zip: *ZIOZIP, pos: c_ulong, num: c_ulong) callconv(.c) c_int {
-    if (pos == 0 or zip.open) return UNZ_PARAMERROR;
-    zip.pos = @intCast(pos);
-    zip.num = @intCast(num);
-    return zip.readCurrent();
-}
-
-export fn zio_ZipOpenEntry(zip: *ZIOZIP) callconv(.c) c_int {
-    if (!zip.ok) return UNZ_PARAMERROR;
-    if (zip.open) _ = zio_ZipCloseEntry(zip);
-    const c = zip.cur;
-    if (c.method != 0 and c.method != 8) return UNZ_BADZIPFILE;
-    if (c.flags & 1 != 0) return UNZ_BADZIPFILE; // encrypted
-    var h: [30]u8 = undefined;
-    if (!zip.readAt(zip.base +% c.local, &h)) return UNZ_ERRNO;
-    if (!std.mem.eql(u8, h[0..4], "PK\x03\x04")) return UNZ_BADZIPFILE;
-    const data = zip.base +% c.local +% 30 +% std.mem.readInt(u16, h[26..28], .little) +% std.mem.readInt(u16, h[28..30], .little);
-
-    const e = zip.entry orelse blk: {
-        const e = gpa.create(ZIOZIP.Entry) catch return UNZ_ERRNO;
-        zip.entry = e;
-        break :blk e;
-    };
-    e.in = .init(zip.src, &e.in_buf, data, c.csize);
-    e.deflated = c.method == 8;
-    if (e.deflated) e.dec = .init(&e.in.reader, .raw, &e.window);
-    e.crc = .init();
-    e.total = 0;
-    e.failed = false;
-    zip.open = true;
-    return 0;
-}
-
-export fn zio_ZipRead(zip: *ZIOZIP, buf: [*]u8, len: c_uint) callconv(.c) c_int {
-    if (!zip.open) return UNZ_PARAMERROR;
-    const e = zip.entry.?;
-    if (e.failed) return Z_DATA_ERROR;
-    const want = @min(len, zip.cur.usize - e.total);
-    if (want == 0) return 0;
-    const out = buf[0..want];
-    const n = readInto(if (e.deflated) &e.dec.reader else &e.in.reader, out, &e.failed);
-    if (n < want) { // damaged, or the archive ends early
-        e.failed = true;
-        return Z_DATA_ERROR;
-    }
-    e.crc.update(out);
-    e.total += @intCast(n);
-    return @intCast(n);
-}
-
-export fn zio_ZipTell(zip: *ZIOZIP) callconv(.c) c_long {
-    if (!zip.open) return UNZ_PARAMERROR;
-    return @intCast(zip.entry.?.total);
-}
-
-export fn zio_ZipCloseEntry(zip: *ZIOZIP) callconv(.c) c_int {
-    if (!zip.open) return UNZ_PARAMERROR;
-    zip.open = false;
-    const e = zip.entry.?;
-    // as minizip: the CRC is checked only for an entry read to its end
-    if (e.total == zip.cur.usize and e.crc.final() != zip.cur.crc) return UNZ_CRCERROR;
-    return 0;
-}
-
-export fn zio_ZipClose(zip: *ZIOZIP) callconv(.c) void {
-    if (zip.entry) |e| gpa.destroy(e);
-    gpa.destroy(zip);
-}
-
 // ---- in-memory inflate --------------------------------------------------------------------------------------
 
-const ZIOMEM = struct {
+/// An inflate stream over raw deflate data in memory, which must stay until close.
+pub const Mem = struct {
+    gpa: Allocator,
     in: Reader,
     window: [flate.max_window_len]u8,
     dec: flate.Decompress,
     failed: bool,
+
+    pub fn open(gpa: Allocator, data: []const u8) error{OutOfMemory}!*Mem {
+        const m = try gpa.create(Mem);
+        m.gpa = gpa;
+        m.in = .fixed(data);
+        m.dec = .init(&m.in, .raw, &m.window);
+        m.failed = false;
+        return m;
+    }
+
+    /// Inflates up to buf.len bytes: how many (fewer at the end of the data, or on damaged data).
+    pub fn read(m: *Mem, buf: []u8) usize {
+        if (m.failed) return 0;
+        return readInto(&m.dec.reader, buf, &m.failed);
+    }
+
+    pub fn close(m: *Mem) void {
+        m.gpa.destroy(m);
+    }
 };
-
-export fn zio_MemOpen(buf: [*]const u8, size: c_uint) callconv(.c) ?*ZIOMEM {
-    const m = gpa.create(ZIOMEM) catch return null;
-    m.in = .fixed(buf[0..size]);
-    m.dec = .init(&m.in, .raw, &m.window);
-    m.failed = false;
-    return m;
-}
-
-export fn zio_MemRead(mem: *ZIOMEM, buf: [*]u8, len: c_uint) callconv(.c) c_uint {
-    if (mem.failed) return 0;
-    return @intCast(readInto(&mem.dec.reader, buf[0..len], &mem.failed));
-}
-
-export fn zio_MemClose(mem: *ZIOMEM) callconv(.c) void {
-    gpa.destroy(mem);
-}
