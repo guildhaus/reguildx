@@ -65,35 +65,36 @@ for Windows), so GDB steps through Zig code without source.
 
 A normal quit exits with 1 (`zig build run` expects it).
 
-## CLion
+## Zed
 
-With the ZigBrains plugin:
+With the Zig extension (Zed's built-in C support brings clangd). After `tools\bootstrap.cmd`:
 
-- Settings > Languages & Frameworks > Zig: a toolchain at `.toolchain/zig` with ZLS at
-  `.toolchain/zls/zls.exe` (the bootstrap installs both, matching versions), selected for this project.
-- Settings > Build, Execution, Deployment > Debugger > Zig: GDB. The bundled LLDB does not run the 32-bit game.
-- The shared run configurations are in `.run/`: `windowed` (play options, `zig-out/play`, `DIRECTWINDOW`),
-  `fullscreen` (plain, `zig-out/plain`, `FULLSCREEN`) and `tests`. Run builds with `zig build run`;
-  Debug builds with `zig build stage` and starts the staged exe under GDB.
+```bat
+.toolchain\zig\zig build cdb
+```
 
-- C code insight comes from a compilation database. `zig build cdb` writes `compile_commands.json` (one
-  `zig cc` command per C file, with the build's flags, macros and an absolute `-I`) and
-  `clion-zig-cc.yaml` (both gitignored). CLion does not know `zig cc`, so the YAML describes it: target
-  `i386-unknown-windows-gnu`, zig's system headers, and the predefined macros. They are taken without
-  `-fms-extensions`, which makes `__stdcall` / `__cdecl` / `__declspec` keywords CLion's engine cannot
-  parse; without it they are macros it can expand.
-  - Settings > Build, Execution, Deployment > Custom Compiler > Use custom compiler config:
-    `clion-zig-cc.yaml`.
-  - Open the folder as a compilation database project: on a fresh checkout (no `.idea/`) CLion offers it
-    for the folder holding `compile_commands.json`. An existing `.idea/` keeps its old model; there
-    `.idea/misc.xml` needs the link CLion's import writes (a `CompDBSettings` component whose
-    `externalProjectPath` is `$PROJECT_DIR$`, and `CompDBWorkspace`). Mark `.toolchain`, `zig-out` (its run
-    directories link into the game install) and `.zig-cache` as excluded.
-  - After adding or removing C files or changing flags: `zig build cdb`, then Reload Compilation Database
-    Project. It describes the build without options (`-Dfix-16bpp -Dframe-dump` on `zig build cdb` for the
-    play variant).
-- Memory: ZigBrains indexes all of `.toolchain/zig/lib` (about 20,000 files) for Zig navigation; CLion's
-  default 2 GB heap runs out next to the C project. Help > Change Memory Settings: 6 GB is enough.
+writes the two files that hold this checkout's absolute paths (gitignored; run it again after moving the
+checkout, adding or removing C files or changing flags, then editor: restart language server):
+
+- `compile_commands.json`: one clang command per C file, for clangd (its background index, and with it
+  project-wide references and symbols, covers the files listed). They are `zig cc`'s commands spelled for a
+  plain clang, since clangd cannot ask `zig.exe` for its headers and clang does not parse zig's target
+  name: target `i386-unknown-windows-gnu`, zig's system headers (`-nostdinc`, `-isystem`), the macros
+  zig's driver adds (`zig cc -###`), then the build's flags and macros. They describe the build without
+  options (`zig build cdb -Dfix-16bpp -Dframe-dump` for the play variant).
+- `.zed/settings.json`: ZLS and zig from `.toolchain` (ZLS takes only an absolute `zig_exe_path`, and
+  without a pinned binary the extension downloads the latest ZLS), clangd without automatic `#include`
+  insertion (include order matters here), and `zig-out` (its run directories link into the game install)
+  and `.zig-cache` kept out of the project scan. Generated on every run: change `tools/cdb.zig`, not the
+  file.
+
+Committed:
+
+- `.clangd`: clangd's own settings. The MS-style `__asm` blocks are errors to clangd (it has no x86
+  assembler): that diagnostic is suppressed, and the error limit is off so they do not end the others.
+- `.zed/tasks.json`: `zig build`, `run` windowed (play options, `zig-out/play`, `DIRECTWINDOW`) and
+  fullscreen (plain, `zig-out/plain`, `FULLSCREEN`), `test` and `cdb` with the bootstrap's zig, from
+  task: spawn.
 
 ## Modernization debt
 

@@ -2,8 +2,5 @@
 /.zig-cache/
 /zig-out/
 /compile_commands.json
-/clion-zig-cc.yaml
+/.zed/settings.json
 /.toolchain/
-
-# IDE state
-/.idea/

@@ -1,0 +1,8 @@
+# clangd's settings; the compile commands are in compile_commands.json (`zig build cdb`, BUILDING.md).
+CompileFlags:
+  # clangd has no x86 assembler parser and reports every MS-style __asm block, which would otherwise reach the
+  # error limit and stop the diagnostics after it
+  Add: [-ferror-limit=0]
+Diagnostics:
+  # "MS-style inline assembly is not available" (see -ferror-limit above)
+  Suppress: [msasm_unable_to_create_target]

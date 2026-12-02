@@ -1,17 +1,22 @@
-//! Writes the C half's compilation database for editors: `zig build cdb` runs this as
+//! Writes the editor setup: `zig build cdb` runs this as
 //!
-//!   cdb <zig exe> <project dir> <predefined macros (zig cc -dM -E)> <compile args...> -- <sources...>
+//!   cdb <zig exe> <project dir> <compile args...> -- <sources...>
 //!
-//! and writes, into the project directory (both gitignored):
+//! and writes, into the project directory (both gitignored, with this checkout's absolute paths):
 //!
-//!   compile_commands.json   one `zig cc <compile args> -c <source>` command per C source (clangd, CLion)
-//!   clion-zig-cc.yaml       CLion's description of `zig cc`, a compiler it does not know: its target, system
-//!                           headers and predefined macros (Settings > Build, Execution, Deployment > Custom Compiler)
+//!   compile_commands.json   one clang command per C source, for clangd (its background index, and so project-wide
+//!                           references and symbols, covers the files listed here)
+//!   .zed/settings.json      Zed: ZLS and zig from .toolchain (ZLS takes only an absolute zig path), clangd's options
+//!
+//! The commands are `zig cc`'s, spelled for a plain clang: clangd cannot ask zig.exe for its headers, and clang does
+//! not parse zig's target name. So they give the target as clang names it, zig's system headers instead of clang's,
+//! and the macros zig's driver adds. Settings for clangd itself are in .clangd (committed).
 
 const std = @import("std");
-const Io = std.Io;
 const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
+
+const clang_target = "--target=i386-unknown-windows-gnu";
 
 /// zig's own header directories for x86-windows-gnu that exist (`zig cc -###` lists a few more), relative to zig.exe
 const system_includes = [_][]const u8{
@@ -19,25 +24,38 @@ const system_includes = [_][]const u8{
     "lib/libc/include/any-windows-any",
 };
 
+/// the macros zig's driver adds for x86-windows-gnu (`zig cc -###`)
+const driver_macros = [_][]const u8{
+    "__MSVCRT_VERSION__=0xE00",
+    "_WIN32_WINNT=0x0a00",
+    "__CRT__NO_INLINE",
+};
+
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len < 5) fatal("usage: cdb <zig exe> <project dir> <macros file> <compile args...> -- <sources...>", .{});
+    if (args.len < 4) fatal("usage: cdb <zig exe> <project dir> <compile args...> -- <sources...>", .{});
     const zig_exe = try forward(arena, args[1]);
-    const project_arg, const macros_path = .{ args[2], args[3] };
-    const rest = args[4..];
+    const rest = args[3..];
     const sep = for (rest, 0..) |a, i| {
         if (std.mem.eql(u8, a, "--")) break i;
     } else fatal("cdb: no -- before the sources", .{});
     const compile_args, const sources = .{ rest[0..sep], rest[sep + 1 ..] };
 
     const cwd = Dir.cwd();
-    const project = try forward(arena, try cwd.realPathFileAlloc(io, project_arg, arena));
+    const project = try forward(arena, try cwd.realPathFileAlloc(io, args[2], arena));
     var project_dir = try cwd.openDir(io, project, .{});
     defer project_dir.close(io);
+    const zig_dir = std.fs.path.dirname(zig_exe) orelse ".";
 
     // compile_commands.json
+    var command: std.ArrayList([]const u8) = .empty;
+    try command.appendSlice(arena, &.{ "clang", clang_target, "-nostdinc" });
+    for (system_includes) |dir| try command.append(arena, try std.fmt.allocPrint(arena, "-isystem{s}/{s}", .{ zig_dir, dir }));
+    for (driver_macros) |m| try command.append(arena, try std.fmt.allocPrint(arena, "-D{s}", .{m}));
+    for (compile_args) |a| try command.append(arena, try forward(arena, a));
+
     var json: std.ArrayList(u8) = .empty;
     try json.appendSlice(arena, "[\n");
     for (sources, 0..) |src, i| {
@@ -46,57 +64,58 @@ pub fn main(init: std.process.Init) !void {
         try json.appendSlice(arena, ", \"file\": ");
         try jsonString(arena, &json, try std.fmt.allocPrint(arena, "{s}/{s}", .{ project, try forward(arena, src) }));
         try json.appendSlice(arena, ", \"arguments\": [");
-        try jsonString(arena, &json, zig_exe);
-        try json.appendSlice(arena, ", \"cc\"");
-        for (compile_args) |a| {
+        for (command.items) |a| {
+            try jsonString(arena, &json, a);
             try json.appendSlice(arena, ", ");
-            try jsonString(arena, &json, try absoluteInclude(arena, project, a));
         }
-        try json.appendSlice(arena, ", \"-c\", ");
+        try json.appendSlice(arena, "\"-c\", ");
         try jsonString(arena, &json, try forward(arena, src));
         try json.appendSlice(arena, if (i + 1 < sources.len) "]},\n" else "]}\n");
     }
     try json.appendSlice(arena, "]\n");
     try project_dir.writeFile(io, .{ .sub_path = "compile_commands.json", .data = json.items });
 
-    // clion-zig-cc.yaml
-    const macros = try cwd.readFileAlloc(io, macros_path, arena, .unlimited);
-    var yaml: std.ArrayList(u8) = .empty;
-    try yaml.appendSlice(arena,
-        \\# Generated by `zig build cdb` (tools/cdb.zig): CLion's description of `zig cc` for x86-windows-gnu.
-        \\# Settings > Build, Execution, Deployment > Custom Compiler > Use custom compiler config: this file.
-        \\compilers:
-        \\  - description: zig cc (x86-windows-gnu)
-        \\    match-compiler-exe: '(.*[/\\])?zig(\.exe)?'
-        \\    match-args: cc
-        \\    match-language: C
-        \\    code-insight-target-name: i386-unknown-windows-gnu
-        \\    include-dirs:
+    // .zed/settings.json
+    var zls_config: std.ArrayList(u8) = .empty;
+    try zls_config.appendSlice(arena, "{ \"zig_exe_path\": ");
+    try jsonString(arena, &zls_config, zig_exe);
+    try zls_config.appendSlice(arena, " }");
+    var zed: std.ArrayList(u8) = .empty;
+    try zed.appendSlice(arena,
+        \\// Generated by `zig build cdb` (tools/cdb.zig), overwritten by every run: change it there.
+        \\{
+        \\  // zig-out's run directories link into the game install
+        \\  "file_scan_exclusions": ["**/.git", "**/.svn", "**/.hg", "**/.jj", "**/CVS", "**/.DS_Store", "**/Thumbs.db", "**/.classpath", "**/.settings", "zig-out", ".zig-cache"],
+        \\  "lsp": {
+        \\    "zls": {
         \\
     );
-    for (system_includes) |dir| try yaml.print(arena, "      - ${{compiler-exe-dir}}/{s}\n", .{dir});
-    try yaml.appendSlice(arena, "    defines-text: |\n");
-    var lines = std.mem.tokenizeAny(u8, macros, "\r\n");
-    while (lines.next()) |line| {
-        // the schema allows no '#' after the directive (a few version strings have one): those few are left out
-        if (!std.mem.startsWith(u8, line, "#define ") or std.mem.indexOfScalar(u8, line[1..], '#') != null) continue;
-        try yaml.print(arena, "      {s}\n", .{line});
-    }
-    try project_dir.writeFile(io, .{ .sub_path = "clion-zig-cc.yaml", .data = yaml.items });
+    // the bootstrap's ZLS, matching its zig (otherwise Zed's Zig extension downloads the latest ZLS)
+    const zls_exe = try std.fmt.allocPrint(arena, "{s}/.toolchain/zls/zls.exe", .{project});
+    if (cwd.access(io, zls_exe, .{})) |_| {
+        try zed.appendSlice(arena, "      \"binary\": { \"path\": ");
+        try jsonString(arena, &zed, zls_exe);
+        try zed.appendSlice(arena, " },\n");
+    } else |_| {}
+    try zed.print(arena,
+        \\      "initialization_options": {s},
+        \\      "settings": {s}
+        \\    }},
+        \\    "clangd": {{
+        \\      // include order is declaration order in this code (.clang-format): no automatic #include edits
+        \\      "binary": {{ "arguments": ["--background-index", "--header-insertion=never"] }}
+        \\    }}
+        \\  }}
+        \\}}
+        \\
+    , .{ zls_config.items, zls_config.items });
+    try project_dir.createDirPath(io, ".zed");
+    try project_dir.writeFile(io, .{ .sub_path = ".zed/settings.json", .data = zed.items });
 
-    std.log.info("wrote {s}/compile_commands.json ({d} sources) and {s}/clion-zig-cc.yaml", .{ project, sources.len, project });
+    std.log.info("wrote compile_commands.json ({d} sources) and .zed/settings.json in {s}", .{ sources.len, project });
 }
 
-/// -I<dir> with an absolute dir: CLion does not resolve a relative one against "directory"
-fn absoluteInclude(arena: Allocator, project: []const u8, arg: []const u8) ![]const u8 {
-    if (!std.mem.startsWith(u8, arg, "-I")) return arg;
-    const dir = try forward(arena, arg[2..]);
-    if (std.fs.path.isAbsolute(dir)) return try std.fmt.allocPrint(arena, "-I{s}", .{dir});
-    const rel = if (std.mem.startsWith(u8, dir, "./")) dir[2..] else dir;
-    return try std.fmt.allocPrint(arena, "-I{s}/{s}", .{ project, rel });
-}
-
-/// forward slashes: one spelling for CLion's path matching
+/// forward slashes: one spelling, and no doubled backslashes in the JSON
 fn forward(arena: Allocator, path: []const u8) ![]const u8 {
     return std.mem.replaceOwned(u8, arena, path, "\\", "/");
 }

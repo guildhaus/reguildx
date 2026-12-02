@@ -117,13 +117,7 @@ pub fn build(b: *std.Build) void {
     game.step.dependOn(stage);
     b.step("run", "stage, then start the game (arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
 
-    // ---- cdb: compile_commands.json and CLion's description of zig cc, for C code insight in editors --------
-    const empty_c = b.addWriteFiles().add("empty.c", "");
-    const predefined = b.addSystemCommand(&.{ b.graph.zig_exe, "cc", "-target", "x86-windows-gnu", "-dM", "-E" });
-    // Without -fms-extensions: with it clang makes __stdcall / __cdecl / __declspec keywords, which CLion's engine
-    // does not know (it then parses no WINAPI or CRT declaration); without it they are the macros it can expand.
-    for (c_flags) |f| if (!std.mem.eql(u8, f, "-fms-extensions")) predefined.addArg(f);
-    predefined.addFileArg(empty_c);
+    // ---- cdb: compile_commands.json for clangd, and Zed's settings (BUILDING.md) ------------------------------
     const cdb_tool = b.addExecutable(.{
         .name = "cdb",
         .root_module = b.createModule(.{
@@ -135,15 +129,13 @@ pub fn build(b: *std.Build) void {
     const cdb_run = b.addRunArtifact(cdb_tool);
     cdb_run.addArg(b.graph.zig_exe);
     cdb_run.addDirectoryArg(b.path("."));
-    cdb_run.addFileArg(predefined.captureStdOut(.{}));
-    cdb_run.addArgs(&.{ "-target", "x86-windows-gnu" });
     cdb_run.addArgs(c_flags);
-    cdb_run.addPrefixedDirectoryArg("-I", b.path("include")); // absolute: CLion does not resolve a relative -I
+    cdb_run.addArg("-Iinclude"); // the commands run in the project directory
     for (c_macros.items) |m| cdb_run.addArg(b.fmt("-D{s}", .{m}));
     cdb_run.addArg("--");
     for (c_sources) |f| cdb_run.addArg(b.fmt("src/{s}", .{f}));
     cdb_run.has_side_effects = true;
-    b.step("cdb", "write compile_commands.json and clion-zig-cc.yaml (C code insight; BUILDING.md)").dependOn(&cdb_run.step);
+    b.step("cdb", "write compile_commands.json and .zed/settings.json (editors; BUILDING.md)").dependOn(&cdb_run.step);
 
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const tests = b.addTest(.{

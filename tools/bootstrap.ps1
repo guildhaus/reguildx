@@ -25,7 +25,7 @@ $tools = @(
     check   = 'zig.exe'
   },
   @{
-    # the language server for the editor (CLion/ZigBrains, VS Code, ...): its version must match zig's
+    # the language server for the editor (Zed, VS Code, ...): its version must match zig's
     name    = 'zls'
     version = '0.17.0'
     url     = 'https://builds.zigtools.org/zls-x86_64-windows-0.17.0.zip'
