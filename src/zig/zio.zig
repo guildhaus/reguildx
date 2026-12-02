@@ -3,7 +3,8 @@
 //! received over the network). tests/zio_test.zig checks what the game relies on.
 //!
 //! zio opens no files: the caller hands it a ZIOIO (read at an offset, write, size) over whatever it opened,
-//! so paths, their code page and the C runtime's stdio stay with the caller (vfs.c).
+//! so paths, their code page and the C runtime's stdio stay with the caller (vfs.c). Nor does it use the C
+//! runtime's heap: see `gpa`.
 
 const std = @import("std");
 const flate = std.compress.flate;
@@ -14,7 +15,10 @@ const Crc32 = std.hash.Crc32;
 const SEEK_SET = 0;
 const SEEK_CUR = 1;
 
-const gpa = std.heap.c_allocator;
+/// Pages straight from the OS (VirtualAlloc-style, no global state, any thread): nearly every allocation here
+/// is a 16-64K buffer or holds one (input buffers, flate windows, the zip directory's tail), and only a few
+/// live at once (the open files), so a general-purpose heap would buy nothing.
+const gpa = std.heap.page_allocator;
 
 // ---- the caller's I/O as std.Io ------------------------------------------------------------------------------
 

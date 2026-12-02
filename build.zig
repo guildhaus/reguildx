@@ -145,14 +145,15 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/zig/root.zig"),
             .target = b.graph.host,
             .optimize = optimize,
-            .link_libc = true, // zio.zig allocates with the C runtime's malloc (std.heap.c_allocator)
+            // no libc: the Zig half needs none of it (the game links it for the C half)
         }),
     });
     const test_step = b.step("test", "run the Zig half's unit tests and the zio tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
 
     // The zio tests (include/zio.h, the compression the game uses): what the game relies on, against the
-    // implementation the game links. On Windows they run as the game's own 32-bit target.
+    // implementation the game links. On Windows they run as the game's own 32-bit target. Without libc: zio
+    // uses none of it (no stdio, no malloc).
     const zio_target = if (b.graph.host.result.os.tag == .windows) target else b.graph.host;
     const zio_options = b.addOptions();
     zio_options.addOption([]const u8, "game_dir", game_dir);
@@ -160,14 +161,12 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("tests/zio_test.zig"),
         .target = zio_target,
         .optimize = optimize,
-        .link_libc = true,
     });
     zio_mod.addOptions("options", zio_options);
     zio_mod.addImport("game", b.createModule(.{ // the Zig half, whose zio.zig exports the zio_* functions
         .root_source_file = b.path("src/zig/root.zig"),
         .target = zio_target,
         .optimize = optimize,
-        .link_libc = true,
     }));
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     const zio_run = b.addRunArtifact(zio_test);
