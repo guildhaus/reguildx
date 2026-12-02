@@ -1,6 +1,7 @@
 # Installs the pinned build tools into .toolchain/ in the repository (nothing outside it is touched):
 #
 #   .toolchain/zig          zig.exe: the build (build.zig), its compiler for Zig and C, and the linker
+#   .toolchain/zls          zls.exe: the Zig language server for the editor, matching that zig
 #
 #   tools\bootstrap.cmd                 # or: powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 #
@@ -22,6 +23,14 @@ $tools = @(
     url     = 'https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip'
     sha256  = 'b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e'
     check   = 'zig.exe'
+  },
+  @{
+    # the language server for the editor (CLion/ZigBrains, VS Code, ...): its version must match zig's
+    name    = 'zls'
+    version = '0.17.0'
+    url     = 'https://builds.zigtools.org/zls-x86_64-windows-0.17.0.zip'
+    sha256  = 'b0e557b13032322f530a818ea4eb899a51a2e738808397a8cf3868fd56b73972'
+    check   = 'zls.exe'
   }
 )
 

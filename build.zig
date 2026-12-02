@@ -102,6 +102,16 @@ pub fn build(b: *std.Build) void {
     stage.dependOn(&stage_run.step);
     stage.dependOn(b.getInstallStep());
 
+    // ---- run: stage, then start the staged game in its run directory (`zig build run -- DIRECTWINDOW`) --------
+    const game = std.Build.Step.Run.create(b, "run GildeGold.exe");
+    game.addFileArg(run_dir.path(b, "GildeGold.exe"));
+    game.addPassthruArgs();
+    game.setCwd(run_dir);
+    game.expectExitCode(1); // a normal quit exits with 1
+    game.has_side_effects = true;
+    game.step.dependOn(stage);
+    b.step("run", "stage, then start the game (arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
+
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const tests = b.addTest(.{
         .root_module = b.createModule(.{

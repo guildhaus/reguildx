@@ -37,6 +37,7 @@ the pinned version and checksum are at the top of `tools/bootstrap.ps1`. Delete 
 tools\bootstrap.cmd
 .toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe (+ .pdb)
 .toolchain\zig\zig build stage                        :: and stage zig-out/run
+.toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests
 ```
@@ -62,9 +63,21 @@ Debug info: the C half's DWARF is kept in the exe (GDB), and a PDB is written ne
 Studio, WinDbg, RemedyBG, RAD Debugger). The Zig half's debug info is in the PDB only (Zig emits CodeView
 for Windows), so GDB steps through Zig code without source.
 
-A normal quit exits with 1. To run or debug from an IDE, point it at the staged
-`<prefix>/run/GildeGold.exe` (working directory `<prefix>/run`, argument `DIRECTWINDOW` or `FULLSCREEN`)
-with `zig build stage` as the build step.
+A normal quit exits with 1 (`zig build run` expects it).
+
+## CLion
+
+With the ZigBrains plugin:
+
+- Settings > Languages & Frameworks > Zig: a toolchain at `.toolchain/zig` with ZLS at
+  `.toolchain/zls/zls.exe` (the bootstrap installs both, matching versions), selected for this project.
+- Settings > Build, Execution, Deployment > Debugger > Zig: GDB. The bundled LLDB does not run the 32-bit game.
+- The shared run configurations are in `.run/`: `windowed` (play options, `zig-out/play`, `DIRECTWINDOW`),
+  `fullscreen` (plain, `zig-out/plain`, `FULLSCREEN`) and `tests`. Run builds with `zig build run`;
+  Debug builds with `zig build stage` and starts the staged exe under GDB.
+
+CLion indexes no C without a CMake or compilation-database project, so the `.c` files have no code
+insight there yet.
 
 ## Modernization debt
 
