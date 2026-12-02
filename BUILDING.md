@@ -50,6 +50,7 @@ tools\bootstrap.cmd
 | `-Doptimize` | `safe`: the Zig half's mode (`debug`, `safe`, `fast`, `small`). The C half is always `-O2`: helpers declared plain `__inline` in headers (`d3_FtoI`, `d3s_MulShr16`, ...) have no out-of-line definition and link only when inlined, and Zig's safe/debug C modes would add UBSan traps |
 | `-Dgame-dir` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
 | `-Drun-dir` | `run` under the prefix (`-p`, default `zig-out`) |
+| `-Dtest-filter` | none: `zig build test` runs only the tests whose name contains it (repeatable) |
 
 Staging (`tools/stage.zig`) links the install's folders into the run directory (junctions) and copies its
 ini / dll / asi files once. The run directory's `game.ini` is its own copy and is never rewritten: the
@@ -94,7 +95,9 @@ Committed:
   assembler): that diagnostic is suppressed, and the error limit is off so they do not end the others.
 - `.zed/tasks.json`: `zig build`, `run` windowed (play options, `zig-out/play`, `DIRECTWINDOW`) and
   fullscreen (plain, `zig-out/plain`, `FULLSCREEN`), `test` and `cdb` with the bootstrap's zig, from
-  task: spawn.
+  task: spawn. The ones tagged `zig-test`, `zig-build-run` and `zig-run` take the place of the Zig
+  extension's gutter run buttons, which call a `zig` from `PATH`: a test runs through `zig build test
+  -Dtest-filter=<name>`, a tool's `main` through `zig run`, and the game's windowed setup is the build-run.
 
 ## Modernization debt
 

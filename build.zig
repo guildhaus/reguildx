@@ -138,7 +138,9 @@ pub fn build(b: *std.Build) void {
     b.step("cdb", "write compile_commands.json and .zed/settings.json (editors; BUILDING.md)").dependOn(&cdb_run.step);
 
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
+    const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
     const tests = b.addTest(.{
+        .filters = test_filters,
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/zig/root.zig"),
             .target = b.graph.host,

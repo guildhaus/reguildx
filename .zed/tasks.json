@@ -1,11 +1,11 @@
 // zig build steps with the bootstrap's zig (BUILDING.md); task: spawn runs them.
+// The tagged ones replace the Zig extension's gutter tasks (the same tags, which call a `zig` from PATH).
 [
   {
     "label": "zig build",
     "command": "$ZED_WORKTREE_ROOT/.toolchain/zig/zig.exe",
     "args": ["build"],
     "cwd": "$ZED_WORKTREE_ROOT",
-    "use_new_terminal": false,
     "reveal": "always"
   },
   {
@@ -13,7 +13,8 @@
     "command": "$ZED_WORKTREE_ROOT/.toolchain/zig/zig.exe",
     "args": ["build", "run", "-Dfix-16bpp", "-Dframe-dump", "-p", "zig-out/play", "--", "DIRECTWINDOW"],
     "cwd": "$ZED_WORKTREE_ROOT",
-    "reveal": "always"
+    "reveal": "always",
+    "tags": ["zig-build-run"]
   },
   {
     "label": "zig build run -- FULLSCREEN",
@@ -28,6 +29,24 @@
     "args": ["build", "test", "--summary", "all"],
     "cwd": "$ZED_WORKTREE_ROOT",
     "reveal": "always"
+  },
+  {
+    // the gutter's run button on a test: the build's test step, only that test (and root.zig's unnamed one)
+    "label": "zig build test: $ZED_CUSTOM_ZIG_TEST_NAME",
+    "command": "$ZED_WORKTREE_ROOT/.toolchain/zig/zig.exe",
+    "args": ["build", "test", "--summary", "all", "\"-Dtest-filter=$ZED_CUSTOM_ZIG_TEST_NAME\""],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always",
+    "tags": ["zig-test"]
+  },
+  {
+    // the gutter's run button on a main (the tools): run that file
+    "label": "zig run $ZED_RELATIVE_FILE",
+    "command": "$ZED_WORKTREE_ROOT/.toolchain/zig/zig.exe",
+    "args": ["run", "$ZED_FILE"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always",
+    "tags": ["zig-run"]
   },
   {
     "label": "zig build cdb (editor setup)",
