@@ -76,8 +76,24 @@ With the ZigBrains plugin:
   `fullscreen` (plain, `zig-out/plain`, `FULLSCREEN`) and `tests`. Run builds with `zig build run`;
   Debug builds with `zig build stage` and starts the staged exe under GDB.
 
-CLion indexes no C without a CMake or compilation-database project, so the `.c` files have no code
-insight there yet.
+- C code insight comes from a compilation database. `zig build cdb` writes `compile_commands.json` (one
+  `zig cc` command per C file, with the build's flags, macros and an absolute `-I`) and
+  `clion-zig-cc.yaml` (both gitignored). CLion does not know `zig cc`, so the YAML describes it: target
+  `i386-unknown-windows-gnu`, zig's system headers, and the predefined macros. They are taken without
+  `-fms-extensions`, which makes `__stdcall` / `__cdecl` / `__declspec` keywords CLion's engine cannot
+  parse; without it they are macros it can expand.
+  - Settings > Build, Execution, Deployment > Custom Compiler > Use custom compiler config:
+    `clion-zig-cc.yaml`.
+  - Open the folder as a compilation database project: on a fresh checkout (no `.idea/`) CLion offers it
+    for the folder holding `compile_commands.json`. An existing `.idea/` keeps its old model; there
+    `.idea/misc.xml` needs the link CLion's import writes (a `CompDBSettings` component whose
+    `externalProjectPath` is `$PROJECT_DIR$`, and `CompDBWorkspace`). Mark `.toolchain`, `zig-out` (its run
+    directories link into the game install) and `.zig-cache` as excluded.
+  - After adding or removing C files or changing flags: `zig build cdb`, then Reload Compilation Database
+    Project. It describes the build without options (`-Dfix-16bpp -Dframe-dump` on `zig build cdb` for the
+    play variant).
+- Memory: ZigBrains indexes all of `.toolchain/zig/lib` (about 20,000 files) for Zig navigation; CLion's
+  default 2 GB heap runs out next to the C project. Help > Change Memory Settings: 6 GB is enough.
 
 ## Modernization debt
 
