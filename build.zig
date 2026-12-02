@@ -177,6 +177,9 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
 
 /// Every .c file directly in `sub_path`: a C file moved to Zig is simply deleted, no list to keep.
 fn listCSources(b: *std.Build, sub_path: []const u8) []const []const u8 {
+    // The configuration is cached: without this, a .c file added or removed (a unit moved to Zig) keeps the
+    // stale list until build.zig itself changes.
+    b.dependOnDirectoryContents(b.path(sub_path));
     const io = b.graph.io;
     const full = b.root.joinString(b.graph.arena, sub_path) catch @panic("OOM");
     var dir = std.Io.Dir.cwd().openDir(io, full, .{ .iterate = true }) catch |err|
