@@ -1,13 +1,13 @@
 /* vfs.c types: the virtual file system ("vfs_Tfopen", "vfs:fseek(...)" strings). Files are looked up
    in a directory tree that covers the real directories and the contents of zip archives; an open file
-   reads from a plain FILE, a gzFile, a file inside a zip (unzip), or a memory buffer (raw or deflated).
+   reads from a plain FILE, a gzip file, a file inside a zip, or a memory buffer (raw or deflated); the
+   compression is behind zio.h.
    Field names unkXXX are byte offsets whose meaning is not known yet. */
 #ifndef UNK_430130_H
 #define UNK_430130_H
 
 #include <stdio.h>
-#include "zlib.h"
-#include "unzip.h"
+#include "zio.h"
 struct VFSFILE;
 
 typedef struct VFSFLAGS {   /* 1 byte */
@@ -16,22 +16,29 @@ typedef struct VFSFLAGS {   /* 1 byte */
   unsigned char checkgz
       : 1; /* bit 2, the first read from a zip checks for a gz header */
   unsigned char compressed
-      : 1;                  /* bit 3, gzio (file) or deflate/inflate (memory) */
+      : 1;                  /* bit 3, gzip (file) or inflate (memory) */
   unsigned char inzip : 1;  /* bit 4, a file inside a zip archive */
   unsigned char memory : 1; /* bit 5, a memory buffer */
 } VFSFLAGS;
 
-typedef struct VFSFILE { /* 0x140 bytes, from vfs_FilePool */
+typedef struct VFSMEM { /* a plain memory file's cursor (the original kept it in a z_stream: next_in / avail_in /
+                           total_in when reading, next_out / avail_out / total_out when writing) */
+  unsigned char *next;  /* the next byte to read or write */
+  unsigned int avail;   /* the bytes left */
+  unsigned long total;  /* the bytes read or written so far */
+} VFSMEM;
+
+typedef struct VFSFILE { /* from vfs_FilePool (0x140 bytes in the original: a z_stream at 0x100 and the
+                            crc32 of the memory deflate, dropped, at 0x138) */
   char name[0x100];
   union { /* 0x100 */
     FILE *fp;
-    gzFile gz;
-    unzFile zip;
-    z_stream zs; /* memory buffer: next_in/avail_in/total_in when reading,
-                    next_out/avail_out/total_out when writing */
+    ZIOGZ *gz;
+    ZIOZIP *zip;
+    ZIOMEM *zm; /* a compressed memory file */
+    VFSMEM mem; /* a plain memory file */
   };
-  uLong crc;      /* 0x138, crc32 of the deflated data */
-  VFSFLAGS flags; /* 0x13c */
+  VFSFLAGS flags;
 } VFSFILE;
 
 typedef struct VFSDIR VFSDIR;
@@ -39,11 +46,11 @@ typedef struct VFSDIR VFSDIR;
 typedef struct
     VFSENTRY { /* 0x18 bytes, a file of a finished directory (VFSDIR.entries, sorted) */
   char *name; /* stored after the records in the same allocation */
-  uLong date; /* 0x04, dos date/time; -1: written by us */
+  unsigned long date; /* 0x04, dos date/time; -1: written by us */
   VFSDIR
   *zip;      /* 0x08, nonzero: inside a zip archive (the archive's directory) */
-  uLong num; /* 0x0c, unzGoToFilePos num_file */
-  uLong pos; /* 0x10, unzGoToFilePos pos_in_central_dir */
+  unsigned long num; /* 0x0c, zio_ZipSetPos num */
+  unsigned long pos; /* 0x10, zio_ZipSetPos pos */
   int ext;   /* 0x14, index into vfs_Ext */
 } VFSENTRY;
 
@@ -51,10 +58,10 @@ typedef struct VFSNODE VFSNODE;
 struct
     VFSNODE { /* 0x118 bytes, from vfs_EntryPool: a file of a directory being filled */
   char name[0x100];
-  uLong date;    /* 0x100 */
+  unsigned long date; /* 0x100 */
   VFSDIR *zip;   /* 0x104 */
-  uLong num;     /* 0x108 */
-  uLong pos;     /* 0x10c */
+  unsigned long num; /* 0x108 */
+  unsigned long pos; /* 0x10c */
   int ext;       /* 0x110 */
   VFSNODE *next; /* 0x114 */
 };
@@ -117,10 +124,10 @@ int vfs_CmpNameI(
     const VFSENTRY *e); /* 0x42ee50, stricmp with the entry's name */
 VFSENTRY *vfs_FindEntry(char *name, VFSDIR *d, VFSDIR **found,
                         char recurse); /* 0x42ee60 */
-void vfs_AddFile(char *name, VFSDIR *d, VFSDIR *zip, uLong pos, uLong num,
-                 unsigned int ext, uLong date); /* 0x42ef10 */
-void vfs_AddFilePath(char *path, VFSDIR *d, VFSDIR *zip, uLong pos, uLong num,
-                     int ext, uLong date);              /* 0x42f4d0 */
+void vfs_AddFile(char *name, VFSDIR *d, VFSDIR *zip, unsigned long pos, unsigned long num,
+                 unsigned int ext, unsigned long date); /* 0x42ef10 */
+void vfs_AddFilePath(char *path, VFSDIR *d, VFSDIR *zip, unsigned long pos, unsigned long num,
+                     int ext, unsigned long date);              /* 0x42f4d0 */
 int vfs_CmpEntry(const VFSENTRY *a, const VFSENTRY *b); /* 0x42f5c0, by name */
 int vfs_CmpEntryI(const VFSENTRY *a,
                   const VFSENTRY *b); /* 0x42f600, by name, ignoring case */

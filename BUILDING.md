@@ -18,7 +18,8 @@ To move a function or a unit: write it in Zig as an `export fn` with the C name,
 types (`c_int`, `c_ulong`, `[*c]T`, ...), and delete the C definition in the same commit. The remaining C
 callers link to it unchanged, through the same `include/` prototype. Zig code calls C through `extern`
 declarations (or `@cImport` of an `include/` header). `zig build test` runs the Zig half's unit tests on
-the host (64-bit, so tests cannot call into the C half).
+the host (64-bit, so tests cannot call into the C half), and the zio tests: the compression behind
+`include/zio.h`, tested for what the game relies on, with the install's saves and archives (`-Dgame-dir`).
 
 The entry point stays the C `WinMain`, which is why the Zig half is an object and not the exe's root module.
 
@@ -39,7 +40,7 @@ tools\bootstrap.cmd
 .toolchain\zig\zig build stage                        :: and stage zig-out/run
 .toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
-.toolchain\zig\zig build test                         :: the Zig half's unit tests
+.toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests
 ```
 
 | option | default |

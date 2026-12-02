@@ -129,8 +129,8 @@ VFSENTRY *vfs_FindEntry(char *name, VFSDIR *d, VFSDIR **found, char recurse) {
 /* 0x42ef10, adds a file to a directory: to the node list while it is being filled, else into the sorted
    entries. Of two files with the same name the newer one (or the one with the lower extension index) wins. */
 
-void vfs_AddFile(char *name, VFSDIR *d, VFSDIR *zip, uLong pos, uLong num,
-                 unsigned int ext, uLong date) {
+void vfs_AddFile(char *name, VFSDIR *d, VFSDIR *zip, unsigned long pos, unsigned long num,
+                 unsigned int ext, unsigned long date) {
   char msg[0x400];
   char path[0x400];
   VFSNODE *prev = 0;
@@ -259,8 +259,8 @@ void vfs_AddFile(char *name, VFSDIR *d, VFSDIR *zip, uLong pos, uLong num,
 }
 /* 0x42f4d0, adds a file given by its path below d, creating the directories on the way. */
 
-void vfs_AddFilePath(char *path, VFSDIR *d, VFSDIR *zip, uLong pos, uLong num,
-                     int ext, uLong date) {
+void vfs_AddFilePath(char *path, VFSDIR *d, VFSDIR *zip, unsigned long pos, unsigned long num,
+                     int ext, unsigned long date) {
   char buf[0x100];
   char sub[0x100];
   char *p, *q;
@@ -554,14 +554,13 @@ VFSDIR *vfs_AddDir(char *path, VFSDIR *parent) {
 /* 0x430130, adds the contents of a zip archive to the directory tree. */
 
 void vfs_AddZip(char *path, VFSDIR *d, int ext) {
-  uLong pos, num;
-  unz_file_info info;
+  unsigned long pos, num, size, date;
   char name[0x100];
-  unzFile zip;
+  ZIOZIP *zip;
   char *p;
   VFSDIR *r;
 
-  zip = unzOpen(path);
+  zip = zio_ZipOpen(path);
   if (zip) {
     strcpy(name, path);
     *strrchr(name, '.') = 0;
@@ -573,16 +572,16 @@ void vfs_AddZip(char *path, VFSDIR *d, int ext) {
     strcat(p, "/");
     r = vfs_IGetSubDir(p, d);
     do {
-      if (unzGetCurrentFileInfo(zip, &info, name, 0x100, 0, 0, 0, 0) == 0) {
+      if (zio_ZipEntry(zip, name, 0x100, &size, &date) == 0) {
         vfs_UpperCase(name);
         vfs_ToSlashes(name);
-        if (info.uncompressed_size > 0) {
-          unzGetFilePos(zip, &pos, &num);
-          vfs_AddFilePath(name, r, r, pos, num, ext, info.dosDate);
+        if (size > 0) {
+          zio_ZipGetPos(zip, &pos, &num);
+          vfs_AddFilePath(name, r, r, pos, num, ext, date);
         }
       }
-    } while (unzGoToNextFile(zip) == 0);
-    unzClose(zip);
+    } while (zio_ZipNext(zip) == 0);
+    zio_ZipClose(zip);
   }
 }
 /* 0x430260, frees a directory list with its files and subdirectories. */
@@ -653,7 +652,7 @@ char vfs_MakeDirs(char *name, VFSDIR *root) {
    leaves f at 0 and what follows stands under if (f) / if (!f): the name and flags of an opened file, the
    not-found message, the open count behind both arms. VC6 decides those tests on every path, so they leave
    no code (the reload mov ebp,[esp+0x30] before the not-found return is their only trace).
-   @original the scan of a zip without a stored position joins the positioned arm's unzOpenCurrentFile by
+   @original the scan of a zip without a stored position joins the positioned arm's zio_ZipOpenEntry by
    goto found: written out in the loop the call exists twice (the original has one) */
 
 VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
@@ -661,12 +660,12 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
   char *modes[2];
   VFSFILE *f = 0;
   char tmp[0x100];
-  unz_file_info info;
+  unsigned long size, date;
   char path[0x100];
   char buf[0x100];
   unsigned char binary, z, read;
   VFSENTRY *e;
-  unzFile zip;
+  ZIOZIP *zip;
   void *fp;
   char *p;
   int err;
@@ -709,19 +708,19 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
           vfs_EntryPath(0, e->zip, 0, path);
           strcat(path, vfs_Ext[e->ext]);
           vfs_ToBackslashes(path);
-          zip = unzOpen(path);
+          zip = zio_ZipOpen(path);
           if (zip) {
             vfs_EntryPath(e, r, e->zip, buf);
             strupr(buf);
             if (e->pos > 0) {
-              err = unzGoToFilePos(zip, e->pos, e->num);
-              if (unzGetCurrentFileInfo(zip, &info, tmp, 0x100, 0, 0, 0, 0) ==
+              err = zio_ZipSetPos(zip, e->pos, e->num);
+              if (zio_ZipEntry(zip, tmp, 0x100, &size, &date) ==
                   0) {
                 strupr(tmp);
                 vfs_ToSlashes(tmp);
-                if (info.uncompressed_size > 0 && !strcmp(buf, tmp)) {
+                if (size > 0 && !strcmp(buf, tmp)) {
                 found:
-                  err = unzOpenCurrentFile(zip);
+                  err = zio_ZipOpenEntry(zip);
                 }
                 if (!err) {
                   f = pool_Alloc(&vfs_FilePool, sizeof(VFSFILE), 16);
@@ -732,17 +731,17 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
               }
             } else {
               do {
-                if (unzGetCurrentFileInfo(zip, &info, tmp, 0x100, 0, 0, 0, 0) ==
+                if (zio_ZipEntry(zip, tmp, 0x100, &size, &date) ==
                     0) {
                   strupr(tmp);
                   vfs_ToSlashes(tmp);
-                  if (info.uncompressed_size > 0 && !strcmp(buf, tmp))
+                  if (size > 0 && !strcmp(buf, tmp))
                     goto found;
                 }
-              } while (unzGoToNextFile(zip) == 0);
+              } while (zio_ZipNext(zip) == 0);
             }
             if (!f)
-              unzClose(zip);
+              zio_ZipClose(zip);
           }
         } else {
           modes[0] = "rt";
@@ -750,7 +749,7 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
           vfs_EntryPath(e, r, 0, path);
           vfs_ToBackslashes(path);
           if (z)
-            fp = gzopen(path, modes[binary]);
+            fp = zio_GzOpen(path, modes[binary]);
           else
             fp = fopen(path, modes[binary]);
           if (fp) {
@@ -794,7 +793,7 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
         vfs_EntryPath(e, r, 0, path);
         vfs_ToBackslashes(path);
         if (z)
-          fp = gzopen(path, modes[binary]);
+          fp = zio_GzOpen(path, modes[binary]);
         else
           fp = fopen(path, modes[binary]);
         if (fp) {
@@ -820,46 +819,18 @@ VFSFILE *vfs_Tfopen(char *name, char *mode, VFSDIR *dir) {
 
 int vfs_fclose(VFSFILE *f) {
   int ret = 0;
-  unsigned char *p;
-  uLong x;
-  int i;
 
   if (f) {
     if (f->flags.memory) {
-      if (f->flags.compressed) {
-        if (f->flags.read)
-          inflateEnd(&f->zs);
-        else {
-          deflate(&f->zs, Z_FINISH);
-          deflateEnd(&f->zs);
-          if (f->zs.avail_out >= 8) {
-            p = f->zs.next_out;
-            x = f->crc;
-            for (i = 0; i < 4; i++) {
-              *p = (unsigned char)x;
-              x >>= 8;
-              p++;
-            }
-            x = f->zs.total_in;
-            for (i = 0; i < 4; i++) {
-              *p = (unsigned char)x;
-              x >>= 8;
-              p++;
-            }
-            f->zs.total_out += 8;
-            f->zs.next_out += 8;
-            f->zs.avail_out -= 8;
-          }
-        }
-      }
-      if (!f->flags.read)
-        ret = f->zs.total_out;
+      if (f->flags.compressed)
+        zio_MemClose(f->zm); /* compressed memory files are read-only */
+      else if (!f->flags.read)
+        ret = f->mem.total;
     } else if (f->fp) {
-      if (f->flags.read && f->flags.inzip) {
-        unzCloseCurrentFile(f->zip);
-        unzClose(f->zip);
-      } else if (f->flags.compressed)
-        gzclose(f->gz);
+      if (f->flags.read && f->flags.inzip)
+        zio_ZipClose(f->zip);
+      else if (f->flags.compressed)
+        zio_GzClose(f->gz);
       else
         fclose(f->fp);
     }
@@ -869,44 +840,39 @@ int vfs_fclose(VFSFILE *f) {
   return ret;
 }
 /* 0x430bd0, reads size * n bytes of an open VFS file into buf: from the memory image, from inside a zip
-   archive (unzReadCurrentFile), inflated (gzread) or plain (fread); returns the number of bytes read (0 at
+   archive (zio_ZipRead), gzip (zio_GzRead) or plain (fread); returns the number of bytes read (0 at
    the end of a memory image), (unsigned)-1 for a closed or write-only file */
 
 unsigned int vfs_fread(void *buf, int size, int n, VFSFILE *f) {
   char msg[0x100];
   unsigned int ret = -1;
   unsigned int len;
-  z_stream *zs;
   void *fp;
   char mem;
 
   if (f && f->flags.read) {
     fp = f->fp;
-    zs = &f->zs;
     if (fp || f->flags.memory) {
       len = size * n;
       mem = f->flags.memory;
-      if (mem && !f->flags.compressed && f->zs.avail_in < len)
-        len = f->zs.avail_in;
+      if (mem && !f->flags.compressed && f->mem.avail < len)
+        len = f->mem.avail;
       if (len == 0)
         ret = len;
       else if (buf) {
         if (mem) {
-          if (f->flags.compressed) {
-            f->zs.next_out = buf;
-            f->zs.avail_out = len;
-            inflate(zs, Z_SYNC_FLUSH);
-            ret = len - f->zs.avail_out;
-          } else {
-            n = (int)fp;
+          if (f->flags.compressed)
+            ret = zio_MemRead(f->zm, buf, len);
+          else {
+            n = (int)f->mem.next;
             VFS_COPY(buf, n, len);
             ret = len;
-            zs->next_in += len;
-            f->zs.avail_in -= len;
-            f->zs.total_in += len;
+            f->mem.next += len;
+            f->mem.avail -= len;
+            f->mem.total += len;
           }
         } else if (f->flags.inzip) {
-          ret = unzReadCurrentFile(fp, buf, len);
+          ret = zio_ZipRead(fp, buf, len);
           if (f->flags.checkgz && ret >= 2) {
             f->flags.checkgz = 0;
             if (((unsigned char *)buf)[0] == gz_magic[0] &&
@@ -915,7 +881,7 @@ unsigned int vfs_fread(void *buf, int size, int n, VFSFILE *f) {
             }
           }
         } else if (f->flags.compressed)
-          ret = gzread(fp, buf, len);
+          ret = zio_GzRead(fp, buf, len);
         else
           ret = fread(buf, size, n, fp);
       }
@@ -969,28 +935,20 @@ unsigned vfs_fwrite(void *buf, int size, int n, VFSFILE *f) {
     if (fp || f->flags.memory) {
       len = size * n;
       mem = f->flags.memory;
-      if (mem && !f->flags.compressed && f->zs.avail_out < len)
-        len = f->zs.avail_out;
+      if (mem && f->mem.avail < len) /* memory files written are never compressed */
+        len = f->mem.avail;
       if (len == 0)
         ret = 0;
       else if (buf) {
         if (mem) {
-          if (f->flags.compressed) {
-            f->zs.avail_in = len;
-            f->zs.next_in = buf;
-            deflate(&f->zs, Z_NO_FLUSH);
-            f->crc = crc32(f->crc, buf, len);
-            ret = len - f->zs.avail_in;
-          } else {
-            n = (int)f->zs.next_out;
-            VFS_COPY(n, buf, len);
-            f->zs.next_out += len;
-            f->zs.avail_out -= len;
-            f->zs.total_out += len;
-            ret = len;
-          }
+          n = (int)f->mem.next;
+          VFS_COPY(n, buf, len);
+          f->mem.next += len;
+          f->mem.avail -= len;
+          f->mem.total += len;
+          ret = len;
         } else if (f->flags.compressed)
-          ret = gzwrite(fp, buf, len);
+          ret = zio_GzWrite(fp, buf, len);
         else
           ret = fwrite(buf, size, n, fp);
       }
@@ -1010,22 +968,22 @@ int vfs_fseek(VFSFILE *f, long offset, int origin) {
       if (f->flags.inzip) {
         f->flags.checkgz = 0;
         if (origin == SEEK_SET) {
-          cur = unztell(f->zip);
+          cur = zio_ZipTell(f->zip);
           if (cur <= offset) {
             if (cur == offset)
               ret = 0;
             else {
               offset -= cur;
               p = mem_Alloc(offset, "vfs:fseek(inzip,SEEK_SET,skip)");
-              if (unzReadCurrentFile(f->zip, p, offset) == offset)
+              if (zio_ZipRead(f->zip, p, offset) == offset)
                 ret = 0;
               mem_Free(p);
             }
           } else {
-            unzCloseCurrentFile(f->zip);
-            if (unzOpenCurrentFile(f->zip) == 0) {
+            zio_ZipCloseEntry(f->zip);
+            if (zio_ZipOpenEntry(f->zip) == 0) {
               p = mem_Alloc(offset, "vfs:fseek(inzip,SEEK_SET,skip)");
-              if (unzReadCurrentFile(f->zip, p, offset) == offset)
+              if (zio_ZipRead(f->zip, p, offset) == offset)
                 ret = 0;
               mem_Free(p);
             }
@@ -1036,7 +994,7 @@ int vfs_fseek(VFSFILE *f, long offset, int origin) {
               ret = 0;
             else {
               p = mem_Alloc(offset, "vfs:fseek(inzip,SEEK_CUR,skip)");
-              if (unzReadCurrentFile(f->zip, p, offset) == offset)
+              if (zio_ZipRead(f->zip, p, offset) == offset)
                 ret = 0;
               mem_Free(p);
             }
@@ -1046,7 +1004,7 @@ int vfs_fseek(VFSFILE *f, long offset, int origin) {
           err_Message("Unsupported vfs_fseek(inzip,SEEK_END)");
         }
       } else if (f->flags.compressed)
-        ret = gzseek(f->gz, offset, origin) == -1 ? -1 : 0;
+        ret = zio_GzSeek(f->gz, offset, origin) == -1 ? -1 : 0;
       else
         ret = fseek(f->fp, offset, origin) ? -1 : 0;
     } else
@@ -1054,31 +1012,34 @@ int vfs_fseek(VFSFILE *f, long offset, int origin) {
   }
   return ret;
 }
-/* 0x431170, current position of an open virtual file: the memory offset, the zlib input count or the
-   underlying stream position; -1 when the file is not open */
+/* 0x431170, current position of an open virtual file: the memory offset or the underlying stream
+   position; -1 when the file is not open, and for a compressed memory file (the original returned zlib's
+   input count; the game never asks) */
 
 long vfs_ftell(VFSFILE *f) {
   long r = -1;
 
   if (f && (f->fp || f->flags.memory)) {
     if (f->flags.memory)
-      r = f->zs.total_in;
+      r = f->flags.compressed ? -1 : f->mem.total;
     else if (f->flags.read) {
       if (f->flags.inzip)
-        r = unztell(f->zip);
+        r = zio_ZipTell(f->zip);
       else if (f->flags.compressed)
-        r = gztell(f->gz);
+        r = zio_GzTell(f->gz);
       else
         r = ftell(f->fp);
     } else if (f->flags.compressed)
-      r = gztell(f->gz);
+      r = zio_GzTell(f->gz);
     else
       r = ftell(f->fp);
   }
   return r;
 }
 /* 0x4311d0, opens a memory buffer as a file. mode: R read (default), W write, Z deflated, N not deflated;
-   without Z or N a read buffer is deflated if it starts with the gzip magic. */
+   without Z or N a read buffer is deflated if it starts with the gzip magic. Writing needs N: the original
+   could also deflate into the buffer (W without N), which the game never does (its one caller,
+   ls_ReceiveGame, reads); that fails now. */
 
 VFSFILE *vfs_MemOpen(unsigned char *buf, unsigned int size, char *mode) {
   VFSFILE *f = 0;
@@ -1123,50 +1084,24 @@ VFSFILE *vfs_MemOpen(unsigned char *buf, unsigned int size, char *mode) {
         else
           z = 1;
       }
-      if (z) {
-        f->zs.next_in = buf + 10;
-        f->zs.avail_in = size - 10;
-        f->zs.next_out = 0;
-        f->zs.avail_out = 0;
-        f->zs.zalloc = 0;
-        f->zs.zfree = 0;
-        if (inflateInit2(&f->zs, -MAX_WBITS) != Z_OK) {
+      if (z) { /* the raw deflate data after the 10-byte gzip header */
+        f->zm = zio_MemOpen(buf + 10, size - 10);
+        if (!f->zm) {
           pool_Free(&vfs_FilePool, f);
           f = 0;
         }
       } else {
-        f->zs.next_in = buf;
-        f->zs.avail_in = size;
-        f->zs.total_in = 0;
+        f->mem.next = buf;
+        f->mem.avail = size;
+        f->mem.total = 0;
       }
     } else if (z) {
-      if (size < 18) {
-        pool_Free(&vfs_FilePool, f);
-        f = 0;
-      } else {
-        buf[0] = gz_magic[0];
-        buf[1] = gz_magic[1];
-        buf[2] = Z_DEFLATED;
-        buf[3] = buf[4] = buf[5] = buf[6] = buf[7] = buf[8] = 0;
-        buf[9] = 0x0b;
-        f->zs.next_in = 0;
-        f->zs.avail_in = 0;
-        f->zs.next_out = buf + 10;
-        f->zs.avail_out = size - 10;
-        f->zs.zalloc = 0;
-        f->zs.zfree = 0;
-        f->crc = crc32(0, 0, 0);
-        if (deflateInit2(&f->zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS,
-                         8, Z_DEFAULT_STRATEGY) != Z_OK) {
-          pool_Free(&vfs_FilePool, f);
-          f = 0;
-        } else
-          f->zs.total_out = 10;
-      }
+      pool_Free(&vfs_FilePool, f);
+      f = 0;
     } else {
-      f->zs.next_out = buf;
-      f->zs.avail_out = size;
-      f->zs.total_out = 0;
+      f->mem.next = buf;
+      f->mem.avail = size;
+      f->mem.total = 0;
     }
     if (f) {
       vfs_OpenCount++;
