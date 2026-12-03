@@ -8,6 +8,8 @@
 
 /// The compression (tests/zio_test.zig uses it directly).
 pub const zio = @import("zio.zig");
+/// The .form files of the 2D GUI (tools/form.zig).
+pub const form = @import("form.zig");
 
 comptime {
     _ = @import("zio_c.zig");
@@ -17,4 +19,5 @@ test {
     @import("std").testing.refAllDecls(@This());
     _ = @import("zio.zig");
     _ = @import("zio_c.zig");
+    _ = @import("form.zig");
 }

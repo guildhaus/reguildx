@@ -137,6 +137,28 @@ pub fn build(b: *std.Build) void {
     cdb_run.has_side_effects = true;
     b.step("cdb", "write compile_commands.json and .zed/settings.json (editors; BUILDING.md)").dependOn(&cdb_run.step);
 
+    // ---- form: the .form files as ZON (tools/form.zig) ----------------------------------------------------------
+    const form_mod = b.createModule(.{ .root_source_file = b.path("src/zig/form.zig"), .target = b.graph.host, .optimize = .debug });
+    const form_tool = b.addExecutable(.{
+        .name = "form",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/form.zig"),
+            .target = b.graph.host,
+            .optimize = .debug,
+            .imports = &.{.{ .name = "form", .module = form_mod }},
+        }),
+    });
+    const form_run = b.addRunArtifact(form_tool);
+    form_run.addPassthruArgs();
+    b.step("form", "the form tool: `zig build form -- decode|unpack|encode <in> <out>`").dependOn(&form_run.step);
+
+    // every original form as ZON in <prefix>/forms, to read (not used by the build)
+    const forms_run = b.addRunArtifact(form_tool);
+    forms_run.addArgs(&.{ "unpack", b.pathJoin(&.{ game_dir, "Resources", "forms.bin0" }) });
+    forms_run.addDirectoryArg(b.graph.path(.install_prefix, "forms"));
+    forms_run.has_side_effects = true;
+    b.step("forms", "unpack the install's forms as ZON into <prefix>/forms").dependOn(&forms_run.step);
+
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
     const tests = b.addTest(.{
@@ -168,6 +190,7 @@ pub fn build(b: *std.Build) void {
     }));
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     test_step.dependOn(&b.addRunArtifact(zio_test).step);
+
 }
 
 /// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item (BUILDING.md).

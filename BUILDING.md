@@ -49,7 +49,17 @@ tools\bootstrap.cmd
 .toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests
+.toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
+.toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack)
 ```
+
+## Forms
+
+The GUI's windows come from `.form` files in the install's `Resources/forms.bin0` (a zip). `src/zig/form.zig`
+reads and writes them and turns them into ZON; `tools/form.zig` is the command line around it. A decoded form
+starts with the SHA-256 of the original file, and every window and item carries its index as a comment: the
+index the code asks for (`d2_GetWinObj(form, window, item)`). Its tests are in memory, on records built by hand
+(`zig build test`).
 
 | option | default |
 |---|---|
