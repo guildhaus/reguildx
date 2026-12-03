@@ -3,11 +3,13 @@
 //!   form decode <file.form> <out.zon>     one form
 //!   form unpack <archive> <dir>           every form of an archive (forms.bin0), as <dir>/<entry>.zon
 //!   form encode <in.zon> <out.form>
+//!   form patch <original.form> <patch.zon> <out.form>
 //!
 //! A decoded form starts with comments naming its source and the SHA-256 of its bytes (a patch's `.original`).
 
 const std = @import("std");
-const form = @import("form");
+const form_patch = @import("form_patch");
+const form = form_patch.form;
 const archive = @import("archive.zig");
 const Io = std.Io;
 const Dir = Io.Dir;
@@ -17,15 +19,26 @@ const usage =
     \\usage: form decode <file.form> <out.zon>
     \\       form unpack <archive> <dir>
     \\       form encode <in.zon> <out.form>
+    \\       form patch <original.form> <patch.zon> <out.form>
 ;
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
+    const cwd = Dir.cwd();
+    if (args.len == 5 and std.mem.eql(u8, args[1], "patch")) {
+        const original = cwd.readFileAlloc(io, args[2], arena, .unlimited) catch |err| fatal("cannot read {s}: {t}", .{ args[2], err });
+        const source = cwd.readFileAllocOptions(io, args[3], arena, .unlimited, .of(u8), 0) catch |err| fatal("cannot read {s}: {t}", .{ args[3], err });
+        var message: []const u8 = "";
+        const bytes = form_patch.apply(init.gpa, arena, original, source, args[3], &message) catch |err| switch (err) {
+            error.Invalid => fatal("{s}", .{message}),
+            else => |e| return e,
+        };
+        return writeFile(io, cwd, args[4], bytes);
+    }
     if (args.len != 4) fatal("{s}", .{usage});
     const cmd, const in, const out = .{ args[1], args[2], args[3] };
-    const cwd = Dir.cwd();
 
     if (std.mem.eql(u8, cmd, "decode")) {
         const bytes = cwd.readFileAlloc(io, in, arena, .unlimited) catch |err| fatal("cannot read {s}: {t}", .{ in, err });

@@ -50,7 +50,7 @@ tools\bootstrap.cmd
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
-.toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack)
+.toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack, patch)
 ```
 
 ## Forms
@@ -60,6 +60,11 @@ reads and writes them and turns them into ZON; `tools/form.zig` is the command l
 starts with the SHA-256 of the original file, and every window and item carries its index as a comment: the
 index the code asks for (`d2_GetWinObj(form, window, item)`). Its tests are in memory, on records built by hand
 (`zig build test`).
+
+A change to a form is a patch (`src/zig/form_patch.zig`), not a copy of the form: `.original` is the SHA-256 of
+the form it changes, and windows and items are named by index (`.@"13"`). A window's fields replace the
+original's, an item is replaced whole, an index one past the end appends.
+`zig build form -- patch <original.form> <patch.zon> <out.form>` applies one.
 
 | option | default |
 |---|---|

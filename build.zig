@@ -138,19 +138,20 @@ pub fn build(b: *std.Build) void {
     b.step("cdb", "write compile_commands.json and .zed/settings.json (editors; BUILDING.md)").dependOn(&cdb_run.step);
 
     // ---- form: the .form files as ZON (tools/form.zig) ----------------------------------------------------------
-    const form_mod = b.createModule(.{ .root_source_file = b.path("src/zig/form.zig"), .target = b.graph.host, .optimize = .debug });
+    // form_patch.zig with form.zig, from the Zig half (the game will patch at start too)
+    const form_mod = b.createModule(.{ .root_source_file = b.path("src/zig/form_patch.zig"), .target = b.graph.host, .optimize = .debug });
     const form_tool = b.addExecutable(.{
         .name = "form",
         .root_module = b.createModule(.{
             .root_source_file = b.path("tools/form.zig"),
             .target = b.graph.host,
             .optimize = .debug,
-            .imports = &.{.{ .name = "form", .module = form_mod }},
+            .imports = &.{.{ .name = "form_patch", .module = form_mod }},
         }),
     });
     const form_run = b.addRunArtifact(form_tool);
     form_run.addPassthruArgs();
-    b.step("form", "the form tool: `zig build form -- decode|unpack|encode <in> <out>`").dependOn(&form_run.step);
+    b.step("form", "the form tool: `zig build form -- decode|unpack|encode|patch ...`").dependOn(&form_run.step);
 
     // every original form as ZON in <prefix>/forms, to read (not used by the build)
     const forms_run = b.addRunArtifact(form_tool);

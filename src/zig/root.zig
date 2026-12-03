@@ -10,6 +10,8 @@
 pub const zio = @import("zio.zig");
 /// The .form files of the 2D GUI (tools/form.zig).
 pub const form = @import("form.zig");
+/// Patches to .form files (tools/form.zig).
+pub const form_patch = @import("form_patch.zig");
 
 comptime {
     _ = @import("zio_c.zig");
@@ -20,4 +22,5 @@ test {
     _ = @import("zio.zig");
     _ = @import("zio_c.zig");
     _ = @import("form.zig");
+    _ = @import("form_patch.zig");
 }
