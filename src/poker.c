@@ -75,9 +75,10 @@ int ai_PokerStart(AICHAR *p, G10GAME *g) {
     else
       n->sex = (unsigned char)util_Random(2);
     n->level = (unsigned char)util_Random(4) + 1;
-    strncpy(n->family, txt_Ptrs[TXT_FAMILY_NAMES + util_Random(0x95)], 15);
+    strncpy(n->family, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)], 15);
     if (n->sex == 0) {
-      strncpy(n->first, txt_Ptrs[TXT_MALE_FIRST_NAMES + util_Random(0xbf)], 15);
+      strncpy(n->first, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)],
+              15);
       switch (util_Random(4)) {
       case 0:
         ai_PokerTable->seat[i + 1].model =
@@ -97,7 +98,7 @@ int ai_PokerStart(AICHAR *p, G10GAME *g) {
         break;
       }
     } else {
-      strncpy(n->first, txt_Ptrs[TXT_FEMALE_FIRST_NAMES + util_Random(0x70)],
+      strncpy(n->first, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)],
               15);
       switch (util_Random(4)) {
       case 0:
@@ -657,16 +658,10 @@ int ai_PokerRateHand(int owner, int *g1, int *g2, int *r1, int *r2) {
    two empty hands against an empty seat 2 compare the high card of the winner with seat 1's (as the original does) */
 
 int ai_PokerShowdown(void) {
-  int g1[3], r1[3], kind[3], out[3], g2[3];
+  int g1[3], r1[3], kind[3] = {0}, out[3] = {0}, g2[3];
   int r2[3];
   int w, k; /* w: the seat, first the loop over the seats, then the winner */
 
-  kind[0] = 0;
-  kind[2] = 0;
-  kind[1] = 0;
-  out[0] = 0;
-  out[2] = 0;
-  out[1] = 0;
   for (w = 0; w < 3; w++) {
     if (ai_PokerTable->seat[w].foldedAt < 0) {
       kind[w] = ai_PokerRateHand(w, &g1[w], &g2[w], &r1[w], &r2[w]);
@@ -714,21 +709,26 @@ int ai_PokerShowdown(void) {
         w = r1[0] <= r1[1];
       break;
     case 3:
-    case 7:
-      w = g1[0] <= g1[1];
-      break;
-    case 6:
-      w = r1[0] <= r1[1];
-      break;
-    case 8:
-      w = r1[0] <= r1[1];
-      break;
-    case 5:
       w = g1[0] <= g1[1];
       break;
     case 4:
       w = ai_PokerHighCard(ai_PokerTable->seat[0].card, 0) <=
           ai_PokerHighCard(ai_PokerTable->seat[1].card, 0);
+      break;
+    case 5:
+      w = g1[0] <= g1[1];
+      break;
+    case 6:
+      w = r1[0] <= r1[1];
+      break;
+    case 7:
+      w = g1[0] <= g1[1];
+      break;
+    case 8:
+      if (r1[0] <= r1[1])
+        w = 1;
+      else
+        w = 0;
       break;
     }
   }
@@ -747,72 +747,101 @@ int ai_PokerShowdown(void) {
     ai_PokerTable->winHand = kind[2];
     return 2;
   }
-  if (kind[2] != 0 && kind[2] >= k) {
-    if (kind[2] > k) {
-      w = 2;
-      ai_PokerTable->winHand = kind[w];
-      return w;
-    }
-    switch (k) {
-    case 1:
-      if (g1[2] >= g1[w]) {
-        if (g1[2] > g1[w]) {
-          ai_PokerTable->winHand = kind[2];
-          return 2;
-        }
-        if (r1[w] <= r1[2]) {
-          w = 2;
-          ai_PokerTable->winHand = kind[w];
-          return w;
-        }
-      }
-      break;
-    case 2:
-      if (g1[2] >= g1[w]) {
-        if (g1[2] > g1[w]) {
-          ai_PokerTable->winHand = kind[2];
-          return 2;
-        }
-        if (g2[2] >= g2[w]) {
-          if (g2[2] > g2[w]) {
-            ai_PokerTable->winHand = kind[2];
-            return 2;
-          }
-          if (r1[w] <= r1[2]) {
-            w = 2;
-            ai_PokerTable->winHand = kind[w];
-            return w;
-          }
-        }
-      }
-      break;
-    case 3:
-    case 5:
-    case 7:
-      if (g1[w] <= g1[2]) {
-        ai_PokerTable->winHand = kind[2];
-        return 2;
-      }
-      break;
-    case 4:
-      if (ai_PokerHighCard(ai_PokerTable->seat[w].card, 0) <=
-          ai_PokerHighCard(ai_PokerTable->seat[2].card, 0))
-        w = 2;
-      ai_PokerTable->winHand = kind[w];
-      return w;
-    case 6:
-    case 8:
-      if (r1[w] <= r1[2]) {
-        w = 2;
-        ai_PokerTable->winHand = kind[w];
-        return w;
-      }
-      break;
-    default:
-      return w;
-    }
+  if (kind[2] == 0) {
+    ai_PokerTable->winHand = k;
+    return w;
   }
-  ai_PokerTable->winHand = k;
+  if (kind[2] < k) {
+    ai_PokerTable->winHand = k;
+    return w;
+  }
+  if (kind[2] > k) {
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  }
+  switch (k) {
+  case 1:
+    if (g1[2] < g1[w]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    if (g1[2] > g1[w]) {
+      ai_PokerTable->winHand = kind[2];
+      return 2;
+    }
+    if (r1[w] > r1[2]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  case 2:
+    if (g1[2] < g1[w]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    if (g1[2] > g1[w]) {
+      ai_PokerTable->winHand = kind[2];
+      return 2;
+    }
+    if (g2[2] < g2[w]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    if (g2[2] > g2[w]) {
+      ai_PokerTable->winHand = kind[2];
+      return 2;
+    }
+    if (r1[w] > r1[2]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  case 3:
+    if (g1[w] > g1[2]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  case 4:
+    if (ai_PokerHighCard(ai_PokerTable->seat[w].card, 0) <=
+        ai_PokerHighCard(ai_PokerTable->seat[2].card, 0))
+      w = 2;
+    ai_PokerTable->winHand = kind[w];
+    return w;
+  case 5:
+    if (g1[w] > g1[2]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  case 6:
+    if (r1[w] > r1[2]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  case 7:
+    if (g1[w] > g1[2]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  case 8:
+    if (r1[w] > r1[2]) {
+      ai_PokerTable->winHand = k;
+      return w;
+    }
+    ai_PokerTable->winHand = kind[2];
+    return 2;
+  default:
+    return w;
+  }
   return w;
 }
 /* 0x4a8520, deals three cards to each seat (the first two hidden, the third open) */

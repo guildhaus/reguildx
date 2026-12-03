@@ -2685,11 +2685,10 @@ void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
   char lines[16][0x60];
   int (*draw)(int, int, void *, void *, unsigned char);
   D2SHP *g;
-  char *sp, *word;
-  int right, lw, len, pos, ln, wd, x0, y0, bx, bw, bh, vis, sw, top, yy, k, wl,
+  char *sp, *p;
+  int lw, len, pos, ln, wd, x0, y0, bx, bw, bh, vis, sw, yy, k, wl,
       n, j, i, cx;
   unsigned char c;
-  char ch;
 
   lw = 0;
   x0 = x;
@@ -2706,38 +2705,38 @@ void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
     vis = 1;
     if (!(flags & 0x100)) {
       d2_DrawTextBox(x, y, w, h, 0, text, flags);
+      bw = d2_TextDrawnW - d2_TextLeft + x;
       bx = d2_TextLeft;
       bh = d2_TextDrawnH;
-      y = d2_TextTop;
-      bw = d2_TextDrawnW - d2_TextLeft + x;
+      yy = d2_TextTop;
     } else {
-      bx = x;
-      bh = h;
       bw = w;
+      bh = h;
+      bx = x;
+      yy = y;
     }
-    if ((signed char)flags < 0) {
+    if (flags & 0x80) {
       sw = d2_ScreenW;
       if (bx + bw > sw) {
         bx = sw - bw;
-        d2_TextLeft = sw - d2_TextDrawnW;
-        x = d2_TextLeft;
+        x = sw - d2_TextDrawnW;
         x0 = x;
+        d2_TextLeft = x;
       }
-      if (d2_ScreenH < y + bh) {
-        y = d2_ScreenH - bh;
-        d2_TextTop = y;
-        y0 = y;
+      if (yy + bh > d2_ScreenH) {
+        yy = d2_ScreenH - bh;
+        y = yy;
+        y0 = yy;
+        d2_TextTop = yy;
       }
     }
-    top = d2_ClipTop;
-    yy = y;
-    if (y + bh < top)
+    if (yy + bh < d2_ClipTop)
       vis = 0;
-    if (y > d2_ClipBottom)
+    if (yy > d2_ClipBottom)
       vis = 0;
-    if (y < top) {
-      bh = top - y;
-      yy = top;
+    if (yy < d2_ClipTop) {
+      bh = d2_ClipTop - yy;
+      yy = d2_ClipTop;
     }
     if (yy + bh > d2_ClipBottom)
       bh = d2_ClipBottom - yy;
@@ -2748,8 +2747,8 @@ void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
                       (float)bh / (float)d2_CaptionTex->size, 0.7f);
       d2_LockSurface(surf);
     }
-    d2_TextDrawnH = bh;
     d2_TextDrawnW = bw;
+    d2_TextDrawnH = bh;
   }
   pos = 0;
   ln = 0;
@@ -2758,18 +2757,17 @@ void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
   else
     draw = d2_DrawShape;
   len = strlen(text);
-  right = x + w;
   if (len > 0) {
+
     do {
-      word = lines[ln];
-      strcpy(word, text + pos);
-      sp = strchr(word, ' ');
+      strcpy(lines[ln], text + pos);
+      sp = strchr(lines[ln], ' ');
       if (sp)
         *sp = 0;
       else
-        sp = strchr(word, 0);
-      pos = pos + (sp - word) + 1;
-      wd = d2_TextWidth(word, d2_CurrentFont);
+        sp = strchr(lines[ln], 0);
+      pos = pos + (sp - lines[ln]) + 1;
+      wd = d2_TextWidth(lines[ln], d2_CurrentFont);
       x += wd;
       lw += wd;
       if (pos <= len) {
@@ -2777,81 +2775,93 @@ void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
         x += d2_SpaceWidth;
       }
       ln++;
-      if (x >= right || pos >= len || sp[-1] == '~') {
+      if (x >= x0 + w || pos >= len || sp[-1] == '~') {
         if (lw > w) {
-          word = lines[ln - 1];
-          wl = strlen(word);
+          wl = strlen(lines[ln - 1]);
           lw -= wd;
           for (k = wl; k >= 0; k--) {
-            ch = word[k];
-            if (ch == '~' || ch == '-') {
-              if (ch == '~')
-                word[k] = '-';
-              word[k + 1] = 0;
-              if (d2_TextWidth(word, d2_CurrentFont) + lw <= w)
+            if (lines[ln - 1][k] == '~' || lines[ln - 1][k] == '-') {
+              if (lines[ln - 1][k] == '~')
+                lines[ln - 1][k] = '-';
+              lines[ln - 1][k + 1] = 0;
+              if (d2_TextWidth(lines[ln - 1], d2_CurrentFont) + lw <= w)
                 break;
             }
           }
-          if (k >= 0) {
+          if (k < 0) {
+            if (ln >= 2) {
+              lw = 0;
+              pos += -1 - wl;
+              ln--;
+              for (j = 0; j < ln; j++) {
+                lw += d2_TextWidth(lines[j], d2_CurrentFont);
+                lw += d2_SpaceWidth;
+              }
+              lw -= d2_SpaceWidth;
+            } else
+              lw += wd;
+          } else {
             pos += k - wl;
             lw = 0;
-            for (j = 0; j < ln; j++)
-              lw += d2_TextWidth(lines[j], d2_CurrentFont) + d2_SpaceWidth;
+            for (j = 0; j < ln; j++) {
+              lw += d2_TextWidth(lines[j], d2_CurrentFont);
+              lw += d2_SpaceWidth;
+            }
             lw -= d2_SpaceWidth;
-          } else if (ln >= 2) {
-            lw = 0;
-            pos += -1 - wl;
-            ln--;
-            for (j = 0; j < ln; j++)
-              lw += d2_TextWidth(lines[j], d2_CurrentFont) + d2_SpaceWidth;
-            lw -= d2_SpaceWidth;
-          } else
-            lw += wd;
+          }
         } else
           lw -= d2_SpaceWidth;
         if ((flags & 8) && lw <= w)
           cx = (w - lw) / 2 + x0;
-        else {
+        else if (flags & 0x10)
+          cx = x0 - lw + w;
+        else
           cx = x0;
-          if (flags & 0x10)
-            cx = x0 - lw + w;
-        }
         yy = y;
         if (d2_TextLeft >= cx)
           d2_TextLeft = cx;
         for (n = 0; n < ln; n++) {
-          word = lines[n];
-          for (i = 0; i < strlen(word); i++) {
-            c = word[i];
-            if (c != '~') {
-              g = d2_GetFrame(d2_FontPic, c);
-              if (i != 0)
-                cx -= g->kern;
-              if (c != ' ') {
-                if (surf != 0) {
-                  if (flags & 4)
-                    d2_DrawShapeMode2(cx + 6, yy + 6, surf, d2_FontPic, c);
-                  draw(cx, yy, surf, d2_FontPic, c);
-                  if (flags & 2)
-                    d2_DrawShapeMode3(cx, yy, surf, d2_FontPic, c);
-                  else if (flags & 1)
-                    d2_DrawShapeMode2(cx, yy, surf, d2_FontPic, c);
+          i = 0;
+          if (i < strlen(lines[n])) {
+            p = lines[n];
+            /* @original: a test VC6 folds only after its loop optimizer; it keeps p from
+               being an induction variable merged into i, so p's store lands behind the
+               strlen guard as in the original (no code is left) */
+            if (p == lines[n])
+              do {
+                c = *p;
+                if (c != '~') {
+                  g = d2_GetFrame(d2_FontPic, c);
+                  if (i != 0)
+                    cx -= g->kern;
+                  if (c != ' ') {
+                    if (surf != 0) {
+                      if (flags & 4)
+                        d2_DrawShapeMode2(cx + 6, yy + 6, surf, d2_FontPic, c);
+                      draw(cx, yy, surf, d2_FontPic, c);
+                      if (flags & 2)
+                        d2_DrawShapeMode3(cx, yy, surf, d2_FontPic, c);
+                      else if (flags & 1)
+                        d2_DrawShapeMode2(cx, yy, surf, d2_FontPic, c);
+                    }
+                    cx += g->adv + d2_LetterGap;
+                  }
                 }
-                cx += g->adv + d2_LetterGap;
-              }
-            }
-            if (cx > right + d2_LetterGap) {
-              yy += d2_FontHeight;
-              cx = x0;
-            }
+                if (cx > x0 + w + d2_LetterGap) {
+                  yy += d2_FontHeight;
+                  cx = x0;
+                }
+                i++;
+                p++;
+              } while (i < strlen(lines[n]));
           }
-          if (d2_TextDrawnW < cx - x0)
+          if (cx - x0 > d2_TextDrawnW)
             d2_TextDrawnW = cx - x0;
           cx += d2_SpaceWidth;
         }
+        x = x0;
         y += d2_FontHeight;
         lw = 0;
-        x = x0;
         ln = 0;
       }
     } while (pos < len);

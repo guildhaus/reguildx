@@ -1272,11 +1272,11 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   char *name;
   unsigned char set;
   int found;
-  int group;
+
   int pick;
 
-  b = 0;
   o = 0;
+  b = 0;
   c = 0;
   last = 0;
   r = 0;
@@ -1298,12 +1298,9 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
   else
     return 0;
   if (list != 0) {
-    it = *list;
-    if (it != 0) {
-      do {
+    if (*list != 0) {
+      for (it = *list; it != 0; it = it->next)
         last = it;
-        it = it->next;
-      } while (it != 0);
       r = gm_FindFreeObject();
       if (r == 0)
         return 0;
@@ -1374,15 +1371,17 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
       r->bldId = -1;
     load = gm_CreateObject(r->objId, 0x1dd, 1);
     load->count = r->type - 0x133;
+    scene = 0;
     load->lvl1c = (unsigned char)r->type - 0x33;
     home = gm_BuildQuery(1, 1, id);
-    scene = 0;
     if (home != 0 && gm_IsHomeType(home) != 0)
       scene = init_BuildingSceneUniverse(home);
     saved = d3_CurrentScene;
     d3if_SelectScene(scene, 1);
-    dummy = d3_FindObject(gm_IsHomeType(home) != 0 ? 0 : home->object, 0x100, 0,
-                          "dummy_TRANSPORTER");
+    if (gm_IsHomeType(home) != 0)
+      dummy = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER");
+    else
+      dummy = d3_FindObject(home->object, 0x100, 0, "dummy_TRANSPORTER");
     if (dummy != 0)
       d3_PointToWorld(dummy, &dummy->pos, &pos.v);
     else if (home->object != 0) {
@@ -1424,29 +1423,29 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
       if (owner == 0 && b != 0 && b->owner != 0xffff)
         owner = &ai_Chars[b->owner];
       if (owner != 0 && owner->ref54 != 0 &&
-          (owner->kind == 5 || owner->kind == 6 || owner->kind == 7)) {
+          (owner->kind == 5 || owner->kind == 6 || owner->kind == 7))
         set = (unsigned char)owner->ref54 + 0x67;
-        if (set != 0)
-          d3if_SelectTextureSet(cart, cart->info, set, 1);
-      }
+      else
+        set = 0;
+      if (set != 0)
+        d3if_SelectTextureSet(cart, cart->info, set, 1);
       cart->mask = 1;
       init_HookObject(cart, r, 1);
     }
     if (home == 0) {
       model->scriptGroup = -1;
-      group = -1;
+      model->group = -1;
     } else if (gm_IsHomeType(home) == 0) {
       ch_SetVisible(model, 0);
       model->scriptGroup = -1;
-      group = -1;
+      model->group = -1;
     } else if (gm_IsHomeType(home) != 0) {
-      group = home->id;
+      model->group = home->id;
       model->scriptGroup = -1;
     } else {
       model->scriptGroup = -1;
-      group = -1;
+      model->group = -1;
     }
-    model->group = group;
     r->job24 = 0;
     d3if_SelectScene(saved, 1);
     break;
@@ -1969,15 +1968,15 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   b->workSet.target = -1;
   AI_ZERO(b->kindData, 0x30);
   n = 0;
-  name = txt_Ptrs[TXT_BUILDING_NAMES + k * 0xe];
+  name = txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + k * 0xe];
   if (*name != 0)
-    strcpy(b->name, txt_Ptrs[TXT_BUILDING_NAMES + (k * 0xe - 2)]);
+    strcpy(b->name, txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (k * 0xe - 2)]);
   else
     b->name[0] = ch_EmptyName[0];
   for (i = 0; i < 0xc; i++) {
-    name = txt_Ptrs[TXT_BUILDING_NAMES + (k * 0xe + i)];
+    name = txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (k * 0xe + i)];
     if (*name != 0) {
-      strcpy(t.cand, txt_Ptrs[TXT_BUILDING_NAMES + (k * 0xe + i)]);
+      strcpy(t.cand, txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (k * 0xe + i)]);
       for (j = 0; j < 0x100; j++) {
         if (ai_Blds[j].type != 0 && strcmp(ai_Blds[j].name, t.cand) == 0)
           break;
@@ -5551,12 +5550,14 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     c->f010 =
         util_Random((int)(c->f01c * 0.2)) + c->f01c * 0.33f - c->f01c * 0.1f;
     c->f018 = c->f01c;
-    strncpy(c->family, txt_Ptrs[TXT_FAMILY_NAMES + util_Random(0x95)], 0xf);
+    strncpy(c->family, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)],
+            0xf);
   }
   if (c->sex == 0)
-    strncpy(c->first, txt_Ptrs[TXT_MALE_FIRST_NAMES + util_Random(0xbf)], 0xf);
+    strncpy(c->first, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)],
+            0xf);
   else
-    strncpy(c->first, txt_Ptrs[TXT_FEMALE_FIRST_NAMES + util_Random(0x70)],
+    strncpy(c->first, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)],
             0xf);
   a = (float)c->age;
   if (a > c->f020) {
@@ -5686,7 +5687,7 @@ float gm_ItemPrice(int item, unsigned char n) {
       sprintf(
           buf,
           "eval_ObjektPreis2Credits:Unterobjekt f\xfcr '%s' nicht vorhanden!!!",
-          txt_Ptrs[TXT_OBJECT_NAMES + 2 * item]);
+          txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * item]);
   }
   g->price = (int)(s * 0.06875f);
   f = n * s * 0.01f;

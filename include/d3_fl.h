@@ -80,7 +80,7 @@ typedef struct D3FLTILE { /* 0x64 bytes, 8 x 8 of them in D3FLMAP */
   D3FLPOLY *wpolys;   /* 0x2c */
   void *split;        /* 0x30 */
   D3FLWREG *wregions; /* 0x34 */
-  int nsplit; /* 0x38, D3FLSPLIT records in split (the extra edge vertices, d3fl_Draw) */
+  unsigned int nsplit; /* 0x38, D3FLSPLIT records in split (the extra edge vertices, d3fl_Draw) */
   struct D3FLTRIUV *bp; /* 0x3c, the uv triples of the split triangles */
   int nbpUsed; /* 0x40, uv triples of bp in use (the split triangles, d3fl_Draw) */
   int nbp;     /* 0x44 */
@@ -264,6 +264,45 @@ void tex_AddRef(struct TSTEXTURE *tex, char all); /* 0x4601b0, ts_texture.c */
     __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
     __asm rep movsb                                                 \
 }
+/* The same with the count in the caller's local cn, one variable for all copies of the function (d3fl_Draw: the
+   equal count stores of an if's two arms are hoisted above its test, all counts share one slot). */
+#define D3FL_COPY_CN(var, src, size) {                              \
+    void *_cs;                                                      \
+    cn = (size); _cs = (src);                                       \
+    __asm mov edi, var                                              \
+    __asm mov esi, _cs                                              \
+    __asm mov ebx, cn                                               \
+    __asm lea ecx, [edi+edi*2]                                      \
+    __asm and ecx, 3                                                \
+    __asm sub ebx, ecx                                              \
+    __asm jle D3_COPY_LABEL(__LINE__)                               \
+    __asm rep movsb                                                 \
+    __asm mov ecx, ebx                                              \
+    __asm and ebx, 3                                                \
+    __asm shr ecx, 2                                                \
+    __asm rep movsd                                                 \
+    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
+    __asm rep movsb                                                 \
+}
+/* The same with a plain variable as the source, read by the asm itself (no copy local: the variable stays in
+   its own slot; d3fl_Draw's left and bottom edges). */
+#define D3FL_COPY_CV(var, src, size) {                          \
+    cn = (size);                                                \
+    __asm mov edi, var                                          \
+    __asm mov esi, src                                          \
+    __asm mov ebx, cn                                           \
+    __asm lea ecx, [edi+edi*2]                                  \
+    __asm and ecx, 3                                            \
+    __asm sub ebx, ecx                                          \
+    __asm jle D3_COPY_LABEL(__LINE__)                           \
+    __asm rep movsb                                             \
+    __asm mov ecx, ebx                                          \
+    __asm and ebx, 3                                            \
+    __asm shr ecx, 2                                            \
+    __asm rep movsd                                             \
+    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                 \
+    __asm rep movsb                                             \
+}
 /* clang-format on */
 extern unsigned int d3fl_Count; /* 0x633744 */
 extern D3FLCACHE *d3fl_Cache;   /* 0x63374c */
@@ -383,7 +422,7 @@ tex_Prepare(struct TSTEXTURE *tex); /* 0x4614c0, ts_texture.c */
 typedef struct
     D3FLSPLIT { /* 12 bytes, D3FLTILE.split: a vertex added on a tile edge next to a finer tile */
   D3VERTEX *p;
-  int x, y; /* map position */
+  unsigned int x, y; /* map position */
 } D3FLSPLIT;
 typedef struct
     D3FLTRIUV { /* the texture coordinates of one triangle (D3FLPOLY.uv, D3FLTILE.bp) */

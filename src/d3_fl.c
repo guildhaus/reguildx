@@ -334,41 +334,52 @@ void d3fl_FreeCache(void) {
 
 void d3fl_MakeJitter(float *out) {
   D3FLUV *t = (D3FLUV *)out;
-  float f, g, ox, oy, s;
+  float f, ox, oy, s;
   D3VECTOR4 rot;
   D3MATRIX m;
-  D3VECTOR4 r; /* a corner turned by m */
+  D3VECTOR4 r; /* a corner turned by m (a full point transform: r.z / r.w are dead) */
+  D3VECTOR4 a, b, c; /* the fixed corners (0, g), (g, 0), (g, g) with g = 1 - 2f */
   D3VECTOR c01 = {0.0f, 1.0f, 0.0f}, c10 = {1.0f, 0.0f, 0.0f},
            c11 = {1.0f, 1.0f, 0.0f};
   int i;
+  D3FLUV *p;
 
   f = 1.0f / d3fl_DetailScale;
-  g = 1.0f - f - f;
-  t[0].u = f;
-  t[0].v = g + f;
+  a.x = 0.0f;
+  b.y = 0.0f;
+  b.x = 1.0f - f - f;
+  a.y = 1.0f - f - f;
+  c.y = 1.0f - f - f;
+  /* @original: c.x is an integer copy of b.x (mov through ecx, not forwarded): `c.x = b.x` is copy-propagated
+     and merges the corners' sums, every other spelling stays on the FPU; memcpy (or an int view) gives the mov */
+  memcpy(&c.x, &b.x, sizeof(float));
   t[1].u = f;
   t[1].v = f;
-  t[2].u = g + f;
-  t[2].v = f;
-  t[3].u = g + f;
-  t[3].v = f;
-  t[4].u = g + f;
-  t[4].v = g + f;
-  t[5].u = f;
-  t[5].v = g + f;
-  t[6].u = f;
-  t[6].v = f;
-  t[7].u = g + f;
-  t[7].v = g + f;
-  t[8].u = f;
-  t[8].v = g + f;
+  t[0].u = a.x + f;
+  t[0].v = a.y + f;
+  t[2].u = b.x + f;
+  t[2].v = b.y + f;
+  p = t + 3;
+  p[0].u = b.x + f;
+  p[0].v = b.y + f;
+  p[1].u = c.x + f;
+  p[1].v = c.y + f;
+  p[2].u = a.x + f;
+  p[2].v = a.y + f;
+  p = t + 6;
+  p[0].u = f;
+  p[0].v = f;
+  p[1].u = c.x + f;
+  p[1].v = c.y + f;
+  p[2].u = a.x + f;
+  p[2].v = a.y + f;
   t[9].u = f;
   t[9].v = f;
-  t[10].u = g + f;
-  t[10].v = f;
-  t[11].u = g + f;
-  t[11].v = g + f;
-  for (i = 1, t += 12; i < 64; i++, t += 12) {
+  t[10].u = b.x + f;
+  t[10].v = b.y + f;
+  t[11].u = c.x + f;
+  t[11].v = c.y + f;
+  for (i = 1; i < 64; i++, t += 12) {
     ox = (float)rand() / RAND_MAX;
     oy = (float)rand() / RAND_MAX;
     s = (float)rand() / RAND_MAX / 3.0f + 0.9f;
@@ -378,14 +389,18 @@ void d3fl_MakeJitter(float *out) {
     d3_MatFromAngles(&rot.v, &m);
     r.x = c01.x * m._11 + c01.y * m._21 + c01.z * m._31;
     r.y = c01.x * m._12 + c01.y * m._22 + c01.z * m._32;
-    t[0].u = r.x * s + ox;
-    t[0].v = r.y * s + oy;
-    t[1].u = ox;
-    t[1].v = oy;
+    r.z = c01.x * m._13 + c01.y * m._23 + c01.z * m._33 + m._43;
+    r.w = c01.x * m._14 + c01.y * m._24 + c01.z * m._34 + m._44;
+    t[12].u = r.x * s + ox;
+    t[12].v = r.y * s + oy;
+    t[13].u = ox;
+    t[13].v = oy;
     r.x = c10.x * m._11 + c10.y * m._21 + c10.z * m._31;
     r.y = c10.x * m._12 + c10.y * m._22 + c10.z * m._32;
-    t[2].u = r.x * s + ox;
-    t[2].v = r.y * s + oy;
+    r.z = c10.x * m._13 + c10.y * m._23 + c10.z * m._33 + m._43;
+    r.w = c10.x * m._14 + c10.y * m._24 + c10.z * m._34 + m._44;
+    t[14].u = r.x * s + ox;
+    t[14].v = r.y * s + oy;
 
     ox = (float)rand() / RAND_MAX;
     oy = (float)rand() / RAND_MAX;
@@ -394,18 +409,25 @@ void d3fl_MakeJitter(float *out) {
     rot.x = 0.0f;
     rot.y = 0.0f;
     d3_MatFromAngles(&rot.v, &m);
+    p = t + 15;
     r.x = c10.x * m._11 + c10.y * m._21 + c10.z * m._31;
     r.y = c10.x * m._12 + c10.y * m._22 + c10.z * m._32;
-    t[3].u = r.x * s + ox;
-    t[3].v = r.y * s + oy;
+    r.z = c10.x * m._13 + c10.y * m._23 + c10.z * m._33 + m._43;
+    r.w = c10.x * m._14 + c10.y * m._24 + c10.z * m._34 + m._44;
+    p[0].u = r.x * s + ox;
+    p[0].v = r.y * s + oy;
     r.x = c11.x * m._11 + c11.y * m._21 + c11.z * m._31;
     r.y = c11.x * m._12 + c11.y * m._22 + c11.z * m._32;
-    t[4].u = r.x * s + ox;
-    t[4].v = r.y * s + oy;
+    r.z = c11.x * m._13 + c11.y * m._23 + c11.z * m._33 + m._43;
+    r.w = c11.x * m._14 + c11.y * m._24 + c11.z * m._34 + m._44;
+    p[1].u = r.x * s + ox;
+    p[1].v = r.y * s + oy;
     r.x = c01.x * m._11 + c01.y * m._21 + c01.z * m._31;
     r.y = c01.x * m._12 + c01.y * m._22 + c01.z * m._32;
-    t[5].u = r.x * s + ox;
-    t[5].v = r.y * s + oy;
+    r.z = c01.x * m._13 + c01.y * m._23 + c01.z * m._33 + m._43;
+    r.w = c01.x * m._14 + c01.y * m._24 + c01.z * m._34 + m._44;
+    p[2].u = r.x * s + ox;
+    p[2].v = r.y * s + oy;
 
     ox = (float)rand() / RAND_MAX;
     oy = (float)rand() / RAND_MAX;
@@ -414,16 +436,21 @@ void d3fl_MakeJitter(float *out) {
     rot.x = 0.0f;
     rot.y = 0.0f;
     d3_MatFromAngles(&rot.v, &m);
-    t[6].u = ox;
-    t[6].v = oy;
+    p = t + 18;
+    p[0].u = ox;
+    p[0].v = oy;
     r.x = c11.x * m._11 + c11.y * m._21 + c11.z * m._31;
     r.y = c11.x * m._12 + c11.y * m._22 + c11.z * m._32;
-    t[7].u = r.x * s + ox;
-    t[7].v = r.y * s + oy;
+    r.z = c11.x * m._13 + c11.y * m._23 + c11.z * m._33 + m._43;
+    r.w = c11.x * m._14 + c11.y * m._24 + c11.z * m._34 + m._44;
+    p[1].u = r.x * s + ox;
+    p[1].v = r.y * s + oy;
     r.x = c01.x * m._11 + c01.y * m._21 + c01.z * m._31;
     r.y = c01.x * m._12 + c01.y * m._22 + c01.z * m._32;
-    t[8].u = r.x * s + ox;
-    t[8].v = r.y * s + oy;
+    r.z = c01.x * m._13 + c01.y * m._23 + c01.z * m._33 + m._43;
+    r.w = c01.x * m._14 + c01.y * m._24 + c01.z * m._34 + m._44;
+    p[2].u = r.x * s + ox;
+    p[2].v = r.y * s + oy;
 
     ox = (float)rand() / RAND_MAX;
     oy = (float)rand() / RAND_MAX;
@@ -432,16 +459,21 @@ void d3fl_MakeJitter(float *out) {
     rot.x = 0.0f;
     rot.y = 0.0f;
     d3_MatFromAngles(&rot.v, &m);
-    t[9].u = ox;
-    t[9].v = oy;
+    p = t + 21;
+    p[0].u = ox;
+    p[0].v = oy;
     r.x = c10.x * m._11 + c10.y * m._21 + c10.z * m._31;
     r.y = c10.x * m._12 + c10.y * m._22 + c10.z * m._32;
-    t[10].u = r.x * s + ox;
-    t[10].v = r.y * s + oy;
+    r.z = c10.x * m._13 + c10.y * m._23 + c10.z * m._33 + m._43;
+    r.w = c10.x * m._14 + c10.y * m._24 + c10.z * m._34 + m._44;
+    p[1].u = r.x * s + ox;
+    p[1].v = r.y * s + oy;
     r.x = c11.x * m._11 + c11.y * m._21 + c11.z * m._31;
     r.y = c11.x * m._12 + c11.y * m._22 + c11.z * m._32;
-    t[11].u = r.x * s + ox;
-    t[11].v = r.y * s + oy;
+    r.z = c11.x * m._13 + c11.y * m._23 + c11.z * m._33 + m._43;
+    r.w = c11.x * m._14 + c11.y * m._24 + c11.z * m._34 + m._44;
+    p[2].u = r.x * s + ox;
+    p[2].v = r.y * s + oy;
   }
 }
 /* 0x43f8a0, sets the terrain detail level n (4 .. 0x100): clamps n to 0x40, the detail scale is the power of two
@@ -2027,21 +2059,22 @@ void d3fl_Draw(D3FLMAP *map, char water) {
   D3CLIPINFO *clip;
   D3VECTOR4 a, q, r, p, dx, dz;
   float *uv;
-  float dx0, dy0, dz0, fx, fy, fs, h, f, u, w, k;
-  unsigned int n, size, mask, x, y, i, j, s, half, nx, ny, mx, my, lx, ly, idx,
-      npts, npolys;
+  float dx0, dy0, dz0, fx, fy, fs, h, f, w, k;
+  unsigned int n, size, mask, x, y, i, j, s, half, nx, ny, mx, my, lx, ly, idx;
+  int npts; /* my also counts the polygons in the drawing pass */
   unsigned char *light, *types, *height, *div;
   int iv, jit;
   char changed;
   signed char d, fl;
   void *surf;
+  int cn;
 
   if (d3_Hardware && d3_Camera) {
     n = map->n;
     size = map->size;
     light = map->light;
-    types = map->types;
     height = map->height;
+    types = map->types;
     mask = map->idxMask;
     if (map->nolight) {
       d3fl_Ambient.x = 0.0f;
@@ -2106,34 +2139,36 @@ void d3fl_Draw(D3FLMAP *map, char water) {
       /* vertices and triangles */
       for (y = 0; y < 8; y++)
         for (x = 0; x < 8; x++) {
+          t = &map->tiles[y][x];
           mx = x * n;
           my = y * n;
-          t = &map->tiles[y][x];
           if (!(s = t->lodLevel)) {
             t->npolys = 0;
             t->npoints = 0;
           } else {
             fx = (float)mx;
             a.x = d3fl_AxisX.x * fx;
+            half = s >> 1;
             a.y = d3fl_AxisX.y * fx;
             a.z = d3fl_AxisX.z * fx;
-            half = s >> 1;
-            fy = (float)my;
-            q.x = d3fl_AxisZ.x * fy;
-            q.y = d3fl_AxisZ.y * fy;
-            q.z = d3fl_AxisZ.z * fy;
+            fs = (float)my;
+            q.x = d3fl_AxisZ.x * fs;
+            q.y = d3fl_AxisZ.y * fs;
+            q.z = d3fl_AxisZ.z * fs;
             a.x = q.x + a.x;
             a.y = q.y + a.y;
             a.z = q.z + a.z;
             r.x = d3fl_Origin.x + a.x;
             r.y = d3fl_Origin.y + a.y;
             r.z = d3fl_Origin.z + a.z;
-            nx = ny = n / s + 1;
+            ny = n / s + 1;
             if (x == 7)
-              nx -= 4 / s;
+              nx = ny - 4 / s;
+            else
+              nx = ny;
             if (y == 7)
               ny -= 4 / s;
-            if (t->lodLevel != (unsigned char)t->lod || changed)
+            if ((unsigned char)t->lod != t->lodLevel || changed)
               t->npoints = ny * nx;
             fs = (float)s;
             dx.x = d3fl_AxisX.x * fs;
@@ -2173,44 +2208,45 @@ void d3fl_Draw(D3FLMAP *map, char water) {
               v = t->points;
               poly = t->polys;
               t->npolys = 0;
-              idx = (my / s * map->size / s + mx / s) & map->idxMask;
               div = map->divide[half];
-              for (j = 0, ly = my; j < ny - 1; j++, ly += s) {
-                v0 = v;
-                v1 = v + nx;
-                for (i = 0, lx = mx; i < nx - 1; i++, lx += s) {
+              idx = (my / s * map->size / s + mx / s) & map->idxMask;
+              for (j = 0; j < ny - 1; j++) {
+                for (i = 0; i < nx - 1; i++) {
+                  v0 = &v[j * nx + i];
+                  v1 = &v[j * nx + nx + i];
                   d = div[idx + i];
                   if (d & 0x40)
                     jit = d3_Noise[(j + my) & 0xff][(i + mx) & 0xff] & 0x3f;
                   else
                     jit = 0;
                   poly[0].tex = poly[1].tex =
-                      d3fl_GetTexture(types, size, lx, ly, s, map->src);
+                      d3fl_GetTexture(types, size, mx + i * s, my + j * s, s, map->src);
+                  jit *= 96; /* a byte offset: 4 D3FLTRIUV per jitter set */
+                  fl = poly[0].flip;
                   if (d & 0x80) {
-                    poly[0].flip &= ~1;
-                    poly[0].v[2] = poly[1].v[0] = v0 + 1;
+                    poly[0].flip = fl & ~1;
+                    poly[1].v[0] = poly[0].v[2] = v0 + 1;
                     poly[0].v[0] = v1;
                     poly[0].v[1] = v0;
                     poly[1].v[1] = v1 + 1;
                     poly[1].v[2] = v1;
-                    poly[0].uv = &d3fl_Jitter[jit * 24];
-                    poly[1].uv = &d3fl_Jitter[jit * 24 + 6];
+                    poly[0].uv = (float *)((char *)d3fl_Jitter + jit);
+                    poly[1].uv = (float *)((char *)d3fl_Jitter + jit) + 6;
                   } else {
-                    poly[0].flip |= 1;
-                    poly[0].v[1] = poly[1].v[2] = v1 + 1;
+                    poly[0].flip = fl | 1;
+                    poly[0].v[1] = v1 + 1;
                     poly[1].v[1] = v0 + 1;
-                    poly[0].v[0] = poly[1].v[0] = v0;
+                    poly[1].v[2] = v1 + 1;
+                    poly[0].v[0] = v0;
                     poly[0].v[2] = v1;
-                    poly[0].uv = &d3fl_Jitter[jit * 24 + 12];
-                    poly[1].uv = &d3fl_Jitter[jit * 24 + 18];
+                    poly[1].v[0] = v0;
+                    poly[0].uv = (float *)((char *)d3fl_Jitter + jit) + 12;
+                    poly[1].uv = (float *)((char *)d3fl_Jitter + jit) + 18;
                   }
                   poly += 2;
-                  v0++;
-                  v1++;
                   t->npolys += 2;
                 }
                 idx += map->size / s;
-                v += nx;
               }
             }
           }
@@ -2229,86 +2265,97 @@ void d3fl_Draw(D3FLMAP *map, char water) {
             if (y == 7)
               ny -= 4 / s;
             mx = x * n;
-            my = y * n;
-            T.nbpUsed = 0;
-            T.nsplit = 0;
+            T.nsplit = T.nbpUsed = 0;
             sp = T.split;
+            my = y * n;
             if (x < 7 && map->tiles[y][x + 1].lodLevel > 0 &&
                 map->tiles[y][x + 1].lodLevel < s) {
               /* right edge */
               lx = mx + n;
               ly = my + half;
+              f = (float)lx;
+              a.x = d3fl_AxisX.x * f;
+              a.y = d3fl_AxisX.y * f;
+              a.z = d3fl_AxisX.z * f;
+              a.x = d3fl_Origin.x + a.x;
+              a.y = d3fl_Origin.y + a.y;
+              a.z = d3fl_Origin.z + a.z;
+              f = (float)ly;
+              q.x = d3fl_AxisZ.x * f;
+              q.y = d3fl_AxisZ.y * f;
+              q.z = d3fl_AxisZ.z * f;
+              a.x = q.x + a.x;
+              a.y = q.y + a.y;
+              a.z = q.z + a.z;
               v = T.points + T.npoints;
-              np = T.polys + T.npolys;
-              uv = T.bp->uv;
-              poly = T.polys + (nx - 2) * 2;
-              D3FL_POS(p, lx, ly)
               fs = (float)s;
               dz.x = d3fl_AxisZ.x * fs;
               dz.y = d3fl_AxisZ.y * fs;
               dz.z = d3fl_AxisZ.z * fs;
-              idx = (ly * size + mx + n) & mask;
+              idx = (ly * size + lx) & mask;
+              poly = T.polys + (nx - 2) * 2;
+              np = T.polys + T.npolys;
+              uv = T.bp->uv;
               for (j = 0; j < ny - 1; j++) {
+                pp = poly + 1;
                 if (poly->v[0]) {
-                  pp = poly + 1;
                   h = height[idx];
-                  a.x = d3fl_AxisY.x * h;
-                  a.y = d3fl_AxisY.y * h;
-                  a.z = d3fl_AxisY.z * h;
-                  v->x = a.x + p.x;
-                  v->y = a.y + p.y;
-                  v->z = a.z + p.z;
+                  q.x = d3fl_AxisY.x * h;
+                  q.y = d3fl_AxisY.y * h;
+                  q.z = d3fl_AxisY.z * h;
+                  v->x = q.x + a.x;
+                  v->y = q.y + a.y;
+                  v->z = q.z + a.z;
                   sp->p = v;
                   sp->x = lx;
-                  sp->y = ly;
+                  sp->y = ly + j * s;
                   D3FL_LIGHT(v, light[idx])
-                  D3FL_COPY_TO(uv, pp->uv, 0x18)
+                  D3FL_COPY_CN(uv, pp->uv, 0x18)
                   if (poly->flip & 1) {
-                    u = (uv[2] + uv[4]) * 0.5f;
+                    f = (uv[2] + uv[4]) * 0.5f;
                     w = (uv[3] + uv[5]) * 0.5f;
-                    uv[4] = u;
+                    uv[4] = f;
                     uv[5] = w;
-                    D3FL_COPY_TO(np, pp, 0x28)
-                    pp->v[2] = v;
+                    D3FL_COPY_CV(np, pp, 0x28)
+                    poly[1].v[2] = v;
                     pp->uv = uv;
                     T.nbpUsed++;
                     uv += 6;
-                    D3FL_COPY_TO(uv, np->uv, 0x18)
+                    D3FL_COPY_CN(uv, np->uv, 0x18)
                     np->uv = uv;
-                    uv[2] = u;
+                    uv[2] = f;
                     uv[3] = w;
                     np->v[1] = v;
                   } else {
-                    u = (uv[2] + uv[0]) * 0.5f;
+                    f = (uv[2] + uv[0]) * 0.5f;
                     w = (uv[3] + uv[1]) * 0.5f;
-                    uv[0] = u;
+                    uv[0] = f;
                     uv[1] = w;
-                    D3FL_COPY_TO(np, pp, 0x28)
-                    pp->v[0] = v;
+                    D3FL_COPY_CV(np, pp, 0x28)
+                    poly[1].v[0] = v;
                     pp->uv = uv;
                     T.nbpUsed++;
                     uv += 6;
-                    D3FL_COPY_TO(uv, np->uv, 0x18)
+                    D3FL_COPY_CN(uv, np->uv, 0x18)
                     np->uv = uv;
-                    uv[2] = u;
+                    uv[2] = f;
                     uv[3] = w;
                     np->v[1] = v;
                   }
                   uv += 6;
-                  sp++;
                   np->zOfs = 16.0f;
                   np++;
                   T.nbpUsed++;
                   T.npolys++;
                   v++;
-                  T.nsplit++;
                   T.npoints++;
+                  sp++;
+                  T.nsplit++;
                 }
-                p.x += dz.x;
-                p.y += dz.y;
-                p.z += dz.z;
+                a.x += dz.x;
+                a.y += dz.y;
+                a.z += dz.z;
                 idx += s * size;
-                ly += s;
                 poly += (nx - 1) * 2;
               }
             }
@@ -2316,235 +2363,271 @@ void d3fl_Draw(D3FLMAP *map, char water) {
                 map->tiles[y][x - 1].lodLevel < s) {
               /* left edge */
               ly = half + my;
-              v = T.points + T.npoints;
-              np = T.polys + T.npolys;
-              uv = T.bp[T.nbpUsed].uv;
-              poly = T.polys;
-              D3FL_POS(p, mx, ly)
+              fx = (float)mx;
+              a.x = d3fl_AxisX.x * fx;
+              a.y = d3fl_AxisX.y * fx;
+              a.z = d3fl_AxisX.z * fx;
+              a.x = d3fl_Origin.x + a.x;
+              a.y = d3fl_Origin.y + a.y;
+              a.z = d3fl_Origin.z + a.z;
+              fy = (float)ly;
+              q.x = d3fl_AxisZ.x * fy;
+              q.y = d3fl_AxisZ.y * fy;
+              q.z = d3fl_AxisZ.z * fy;
+              a.x = q.x + a.x;
+              a.y = q.y + a.y;
+              a.z = q.z + a.z;
               fs = (float)s;
               dz.x = d3fl_AxisZ.x * fs;
               dz.y = d3fl_AxisZ.y * fs;
               dz.z = d3fl_AxisZ.z * fs;
               idx = (ly * size + mx) & mask;
+              v = T.points + T.npoints;
+              np = T.polys + T.npolys;
+              uv = T.bp[T.nbpUsed].uv;
+              poly = T.polys;
               for (j = 0; j < ny - 1; j++) {
                 if (poly->v[0]) {
                   h = height[idx];
-                  a.x = d3fl_AxisY.x * h;
-                  a.y = d3fl_AxisY.y * h;
-                  a.z = d3fl_AxisY.z * h;
-                  v->x = a.x + p.x;
-                  v->y = a.y + p.y;
-                  v->z = a.z + p.z;
+                  q.x = d3fl_AxisY.x * h;
+                  q.y = d3fl_AxisY.y * h;
+                  q.z = d3fl_AxisY.z * h;
+                  v->x = q.x + a.x;
+                  v->y = q.y + a.y;
+                  v->z = q.z + a.z;
                   sp->x = mx;
                   sp->p = v;
-                  sp->y = ly;
+                  sp->y = ly + j * s;
                   D3FL_LIGHT(v, light[idx])
                   memcpy(uv, poly->uv, sizeof(D3FLTRIUV));
                   if (poly->flip & 1) {
-                    u = (uv[4] + uv[0]) * 0.5f;
+                    f = (uv[4] + uv[0]) * 0.5f;
                     w = (uv[5] + uv[1]) * 0.5f;
-                    uv[0] = u;
+                    uv[0] = f;
                     uv[1] = w;
-                    D3FL_COPY_TO(np, poly, 0x28)
+                    D3FL_COPY_CV(np, poly, 0x28)
                     poly->v[0] = v;
                     poly->uv = uv;
                     T.nbpUsed++;
                     uv += 6;
-                    D3FL_COPY_TO(uv, np->uv, 0x18)
+                    D3FL_COPY_CN(uv, np->uv, 0x18)
                     np->uv = uv;
-                    uv[4] = u;
+                    uv[4] = f;
                     uv[5] = w;
                     np->v[2] = v;
                   } else {
-                    u = (uv[2] + uv[0]) * 0.5f;
+                    f = (uv[2] + uv[0]) * 0.5f;
                     w = (uv[3] + uv[1]) * 0.5f;
-                    uv[0] = u;
+                    uv[0] = f;
                     uv[1] = w;
-                    D3FL_COPY_TO(np, poly, 0x28)
+                    D3FL_COPY_CV(np, poly, 0x28)
                     poly->v[0] = v;
                     poly->uv = uv;
                     T.nbpUsed++;
                     uv += 6;
-                    D3FL_COPY_TO(uv, np->uv, 0x18)
+                    D3FL_COPY_CN(uv, np->uv, 0x18)
                     np->uv = uv;
-                    uv[2] = u;
+                    uv[2] = f;
                     uv[3] = w;
                     np->v[1] = v;
                   }
                   uv += 6;
-                  sp++;
                   np->zOfs = 16.0f;
                   np++;
-                  T.nbpUsed++;
+                  sp++;
                   T.npolys++;
                   v++;
                   T.npoints++;
+                  T.nbpUsed++;
                   T.nsplit++;
                 }
-                p.x += dz.x;
-                p.y += dz.y;
-                p.z += dz.z;
+                a.x += dz.x;
+                a.y += dz.y;
+                a.z += dz.z;
                 idx += s * size;
-                ly += s;
                 poly += (nx - 1) * 2;
               }
             }
             if (y > 0 && map->tiles[y - 1][x].lodLevel > 0 &&
                 map->tiles[y - 1][x].lodLevel < s) {
               /* top edge */
-              lx = half + mx;
+              ly = half + mx;
               v = T.points + T.npoints;
+              f = (float)ly;
+              a.x = d3fl_AxisX.x * f;
+              a.y = d3fl_AxisX.y * f;
+              a.z = d3fl_AxisX.z * f;
+              a.x = d3fl_Origin.x + a.x;
+              a.y = d3fl_Origin.y + a.y;
+              a.z = d3fl_Origin.z + a.z;
+              idx = (my * size + half + mx) & mask;
+              fx = (float)my;
+              q.x = d3fl_AxisZ.x * fx;
+              q.y = d3fl_AxisZ.y * fx;
+              q.z = d3fl_AxisZ.z * fx;
+              a.x = q.x + a.x;
+              a.y = q.y + a.y;
+              a.z = q.z + a.z;
+              f = (float)s;
+              dx.x = d3fl_AxisX.x * f;
+              dx.y = d3fl_AxisX.y * f;
               np = T.polys + T.npolys;
+              dx.z = d3fl_AxisX.z * f;
               uv = T.bp[T.nbpUsed].uv;
               poly = T.polys;
-              D3FL_POS(p, lx, my)
-              fs = (float)s;
-              dx.x = d3fl_AxisX.x * fs;
-              dx.y = d3fl_AxisX.y * fs;
-              dx.z = d3fl_AxisX.z * fs;
-              idx = (my * size + half + mx) & mask;
               for (i = 0; i < nx - 1; i++) {
                 if (poly->v[0]) {
                   h = height[idx];
-                  a.x = d3fl_AxisY.x * h;
-                  a.y = d3fl_AxisY.y * h;
-                  a.z = d3fl_AxisY.z * h;
-                  v->x = a.x + p.x;
-                  v->y = a.y + p.y;
-                  v->z = a.z + p.z;
-                  sp->x = lx;
+                  q.x = d3fl_AxisY.x * h;
+                  q.y = d3fl_AxisY.y * h;
+                  q.z = d3fl_AxisY.z * h;
+                  v->x = q.x + a.x;
+                  v->y = q.y + a.y;
+                  v->z = q.z + a.z;
+                  sp->x = ly + i * s;
                   sp->p = v;
                   sp->y = my;
                   D3FL_LIGHT(v, light[idx])
                   if (poly->flip & 1) {
                     pp = poly + 1;
-                    D3FL_COPY_TO(uv, pp->uv, 0x18)
-                    u = (uv[2] + uv[0]) * 0.5f;
+                    D3FL_COPY_CN(uv, pp->uv, 0x18)
+                    f = (uv[2] + uv[0]) * 0.5f;
                     w = (uv[3] + uv[1]) * 0.5f;
-                    uv[0] = u;
+                    uv[0] = f;
                     uv[1] = w;
-                    D3FL_COPY_TO(np, pp, 0x28)
+                    D3FL_COPY_CV(np, pp, 0x28)
                     pp->uv = uv;
                     pp->v[0] = v;
                     T.nbpUsed++;
                     uv += 6;
-                    D3FL_COPY_TO(uv, np->uv, 0x18)
+                    D3FL_COPY_CN(uv, np->uv, 0x18)
                     np->uv = uv;
-                    uv[2] = u;
+                    uv[2] = f;
                     uv[3] = w;
                     np->v[1] = v;
                   } else {
-                    D3FL_COPY_TO(uv, poly->uv, 0x18)
-                    u = (uv[2] + uv[4]) * 0.5f;
+                    pp = poly;
+                    D3FL_COPY_CN(uv, pp->uv, 0x18)
+                    f = (uv[2] + uv[4]) * 0.5f;
                     w = (uv[3] + uv[5]) * 0.5f;
-                    uv[4] = u;
+                    uv[4] = f;
                     uv[5] = w;
-                    D3FL_COPY_TO(np, poly, 0x28)
-                    poly->uv = uv;
-                    poly->v[2] = v;
+                    D3FL_COPY_CV(np, pp, 0x28)
+                    pp->uv = uv;
+                    pp->v[2] = v;
                     T.nbpUsed++;
                     uv += 6;
-                    D3FL_COPY_TO(uv, np->uv, 0x18)
+                    D3FL_COPY_CN(uv, np->uv, 0x18)
                     np->uv = uv;
-                    uv[2] = u;
+                    uv[2] = f;
                     uv[3] = w;
                     np->v[1] = v;
                   }
                   uv += 6;
-                  sp++;
                   np->zOfs = 16.0f;
                   np++;
                   T.nbpUsed++;
                   T.npolys++;
                   v++;
                   T.npoints++;
+                  sp++;
                   T.nsplit++;
                 }
-                p.x += dx.x;
-                p.y += dx.y;
-                p.z += dx.z;
+                a.x += dx.x;
+                a.y += dx.y;
+                a.z += dx.z;
                 idx += s;
-                lx += s;
                 poly += 2;
               }
             }
             if (y < 7 && map->tiles[y + 1][x].lodLevel > 0 &&
                 map->tiles[y + 1][x].lodLevel < s) {
               /* bottom edge */
-              lx = half + mx;
-              ly = n + my;
+              ly = half + mx;
+              f = (float)ly;
+              a.x = d3fl_AxisX.x * f;
+              lx = n + my;
+              a.y = d3fl_AxisX.y * f;
+              a.z = d3fl_AxisX.z * f;
+              a.x = d3fl_Origin.x + a.x;
+              a.y = d3fl_Origin.y + a.y;
+              a.z = d3fl_Origin.z + a.z;
+              f = (float)lx;
+              q.x = d3fl_AxisZ.x * f;
+              q.y = d3fl_AxisZ.y * f;
+              q.z = d3fl_AxisZ.z * f;
+              a.x = q.x + a.x;
+              a.y = q.y + a.y;
+              f = (float)s;
+              a.z = q.z + a.z;
+              dx.x = d3fl_AxisX.x * f;
+              dx.y = d3fl_AxisX.y * f;
+              dx.z = d3fl_AxisX.z * f;
+              idx = (lx * size + half + mx) & mask;
               v = T.points + T.npoints;
               np = T.polys + T.npolys;
-              D3FL_POS(p, lx, ly)
               uv = T.bp[T.nbpUsed].uv;
-              fs = (float)s;
-              dx.x = d3fl_AxisX.x * fs;
-              dx.y = d3fl_AxisX.y * fs;
-              dx.z = d3fl_AxisX.z * fs;
               poly = T.polys + (ny - 2) * (nx - 1) * 2;
-              idx = (ly * size + half + mx) & mask;
               for (i = 0; i < nx - 1; i++) {
                 if (poly->v[0]) {
                   h = height[idx];
-                  a.x = d3fl_AxisY.x * h;
-                  a.y = d3fl_AxisY.y * h;
-                  a.z = d3fl_AxisY.z * h;
-                  v->x = a.x + p.x;
-                  v->y = a.y + p.y;
-                  v->z = a.z + p.z;
-                  sp->x = lx;
+                  q.x = d3fl_AxisY.x * h;
+                  q.y = d3fl_AxisY.y * h;
+                  q.z = d3fl_AxisY.z * h;
+                  v->x = q.x + a.x;
+                  v->y = q.y + a.y;
+                  v->z = q.z + a.z;
+                  sp->x = ly + i * s;
                   sp->p = v;
-                  sp->y = ly;
+                  sp->y = lx;
                   D3FL_LIGHT(v, light[idx])
                   pp = poly;
                   if (!(poly->flip & 1))
                     pp = poly + 1;
-                  D3FL_COPY_TO(uv, pp->uv, 0x18)
-                  u = (uv[2] + uv[4]) * 0.5f;
+                  D3FL_COPY_CN(uv, pp->uv, 0x18)
+                  f = (uv[2] + uv[4]) * 0.5f;
                   w = (uv[3] + uv[5]) * 0.5f;
-                  uv[4] = u;
+                  uv[4] = f;
                   uv[5] = w;
-                  D3FL_COPY_TO(np, pp, 0x28)
+                  D3FL_COPY_CV(np, pp, 0x28)
                   pp->uv = uv;
                   pp->v[2] = v;
                   T.nbpUsed++;
                   uv += 6;
-                  D3FL_COPY_TO(uv, np->uv, 0x18)
+                  D3FL_COPY_CN(uv, np->uv, 0x18)
                   np->uv = uv;
-                  uv[2] = u;
+                  uv[2] = f;
                   uv[3] = w;
-                  uv += 6;
                   np->v[1] = v;
+                  v++;
+                  uv += 6;
                   np->zOfs = 16.0f;
                   T.nbpUsed++;
                   T.npolys++;
-                  v++;
-                  sp++;
-                  T.npoints++;
-                  T.nsplit++;
                   np++;
+                  T.npoints++;
+                  sp++;
+                  T.nsplit++;
                 }
-                p.x += dx.x;
-                p.y += dx.y;
-                p.z += dx.z;
+                a.x += dx.x;
+                a.y += dx.y;
+                a.z += dx.z;
                 poly += 2;
                 idx += s;
-                lx += s;
               }
             }
-          }
-          if (T.lodLevel > 0 && T.nsplit > 0 && !changed)
+          } else if (T.lodLevel > 0 && T.nsplit > 0 && !changed)
             /* same levels: move the edge vertices */
             for (i = 0, sp = T.split; i < T.nsplit; i++, sp++) {
               h = height[sp->y * size + sp->x];
-              fx = (float)sp->x;
-              p.x = d3fl_AxisX.x * fx + d3fl_Origin.x;
-              p.y = d3fl_AxisX.y * fx + d3fl_Origin.y;
-              p.z = d3fl_AxisX.z * fx + d3fl_Origin.z;
-              fy = (float)sp->y;
-              q.x = d3fl_AxisZ.x * fy + p.x;
-              q.y = d3fl_AxisZ.y * fy + p.y;
-              q.z = d3fl_AxisZ.z * fy + p.z;
+              f = (float)sp->x;
+              a.x = d3fl_AxisX.x * f + d3fl_Origin.x;
+              a.y = d3fl_AxisX.y * f + d3fl_Origin.y;
+              a.z = d3fl_AxisX.z * f + d3fl_Origin.z;
+              k = (float)sp->y;
+              q.x = d3fl_AxisZ.x * k + a.x;
+              q.y = d3fl_AxisZ.y * k + a.y;
+              q.z = d3fl_AxisZ.z * k + a.z;
               sp->p->x = d3fl_AxisY.x * h + q.x;
               sp->p->y = d3fl_AxisY.y * h + q.y;
               sp->p->z = d3fl_AxisY.z * h + q.z;
@@ -2556,8 +2639,8 @@ void d3fl_Draw(D3FLMAP *map, char water) {
         for (x = 0; x < 8; x++)
           if (T.lodLevel) {
             npts = T.npoints;
-            npolys = T.npolys;
-            d3_ClipMesh(T.clipCode, T.points, npts, (D3TRI *)T.polys, npolys);
+            my = T.npolys;
+            d3_ClipMesh(T.clipCode, T.points, npts, (D3TRI *)T.polys, my);
             if (d3_FogOn) {
               for (i = 0, v = T.points; i < npts; i++, v++)
                 if (v->flags & 0x80) {
@@ -2582,7 +2665,7 @@ void d3fl_Draw(D3FLMAP *map, char water) {
                   v->rhw = k;
                 }
             }
-            for (i = 0, poly = T.polys; i < npolys; i++, poly++)
+            for (i = 0, poly = T.polys; i < my; i++, poly++)
               if ((fl = poly->flags) & 0x80) {
                 v2 = poly->v[2];
                 v1 = poly->v[1];
@@ -2610,12 +2693,12 @@ void d3fl_Draw(D3FLMAP *map, char water) {
           if (!(T.zmax < d3_MaxZ))
             d3_MaxZ = (T.zmax);
           clip = &d3_ClipInfo[T.clip & 0x3f];
-          npolys = T.npolys;
+          my = T.npolys;
           npts = T.npoints;
-          d3_TriCount += npolys;
+          d3_TriCount += my;
           d3_VertCount += npts;
           d3_DrawnVerts += npts;
-          j = min(npolys, d3_Cfg.maxpolys - d3_SortCount);
+          j = min(my, d3_Cfg.maxpolys - d3_SortCount);
           for (i = 0, poly = T.polys; i < j; i++, poly++)
             if (poly->flags & 0x80) {
               if ((tex = poly->tex) && tex->name[0] == '*' &&
