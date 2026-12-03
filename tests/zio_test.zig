@@ -48,7 +48,7 @@ const MemFile = struct {
     }
 };
 
-/// "hello, world\n" as a standard gzip file, not written by zio.
+/// "hello, world\n" as a standard gzip file.
 const hello_gz = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x02\xff\xcb\x48\xcd\xc9\xc9\xd7\x51\x28\xcf\x2f\xca\x49\xe1\x02" ++
     "\x00\x53\x74\x24\xf4\x0d\x00\x00\x00";
 
