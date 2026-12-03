@@ -4987,8 +4987,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   GetPrivateProfileStringA("General", "Language", "german", txt_Language, 0x40,
                            ai_OptionsFile);
   ls_LanguageOf(txt_Language);
-  main_MoviesOpen =
+  main_ShowIntro =
       GetPrivateProfileIntA("General", "show_intro", 0, ai_OptionsFile);
+  main_MoviesOpen = main_ShowIntro; /* the intro leaves the player set up */
   ai_GfxResolution = GetPrivateProfileIntA("Gfx", "cur_res", 0, ai_OptionsFile);
   ai_ScreenModeW = ai_ScreenModes[ai_GfxResolution].w;
   ai_ScreenModeH = ai_ScreenModes[ai_GfxResolution].h;
@@ -5054,7 +5055,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     main_Exit();
     return 0;
   }
-  if (main_MoviesOpen != 0)
+  if (main_ShowIntro != 0)
     main_PlayIntroMovies();
   if (main_OpenScreen(mode) == 0) {
     main_Exit();
@@ -5280,6 +5281,8 @@ char main_JobName[0x104] = {
     0}; /* 0x6f2470, the job name of the BERUF=" command line option (WinMain: the starting job, matched against TXT_JOB_NAMES, else 0x38) */
 int main_MoviesOpen =
     0; /* 0x6f2574, nonzero while the movie player is set up (mov_Init); the outro opens and closes it itself otherwise */
+int main_ShowIntro =
+    0; /* the "show_intro" key of game.INI [General]: WinMain plays the intro movies; set by the game options screen */
 int snd_MusicEnabled =
     0; /* 0x6f2578, the "msx" setting of game.INI [Sound]: music enabled */
 int snd_SfxEnabled =

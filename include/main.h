@@ -79,6 +79,8 @@ extern int
     main_GfxOn; /* 0x624560, nonzero when the round change shows its pages and fades (main_EndRound, main_RoundReport, main_BeginPlayerRound) */
 extern int
     main_MoviesOpen; /* 0x6f2574, nonzero while the movie player is set up (mov_Init); the outro opens and closes it itself otherwise */
+extern int
+    main_ShowIntro; /* the "show_intro" key of game.INI [General]: WinMain plays the intro movies; set by the game options screen */
 extern char main_JobName
     [0x104]; /* 0x6f2470, the job name of the BERUF=" command line option (WinMain: the starting job) */
 extern int

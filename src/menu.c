@@ -1903,7 +1903,9 @@ void ai_OptionsSfxScreen(void) {
    (sv_DestroyScreen, sv_BuildScreenLayout of sv_PanelImage, the fade ai_LeaveGameScreen, sv_ScreenDirty = 1); then the INI is
    written (ai_SaveOptions) and the speed factor applied (ai_ApplyOptions). Void; opened by the options menu 0x5d7770 and main.c.
    Text slots (txt_Ptrs): the labels 0x1c96 .. 0x1ca1 (0x1c9f unused), the two-state items 0x1c7b / 0x1c7c, the panel items
-   0x1c76 .. 0x1c7a, the buttons 0x1ca2 / 0x1ca3. */
+   0x1c76 .. 0x1c7a, the buttons 0x1ca2 / 0x1ca3.
+   Not in the original: item 13 of the view 1, when the form has it (assets/forms), switches the intro movies (main_ShowIntro),
+   written on apply as [General] show_intro. */
 
 void ai_OptionsGameScreen(void) {
   unsigned mask;
@@ -1911,6 +1913,7 @@ void ai_OptionsGameScreen(void) {
   int ids[2];
   int okId, cancelId;
   int speed, mouse, scroll, camera, sw0, sw2, sw3, panel, panel1, help, panel3;
+  int intro;
 
   apply = 0;
   mask = sv_FrameMask & 0xffffdfff;
@@ -1935,6 +1938,8 @@ void ai_OptionsGameScreen(void) {
   panel1 = d2_GetWinObj(form, 1, 10);
   panel3 = d2_GetWinObj(form, 1, 11);
   help = d2_GetWinObj(form, 1, 12);
+  /* item 13 is the patched form's (assets/forms); d2_GetWinObj gives -1 only past nobjs, not at it */
+  intro = d2_LastWindowPtr->nobjs > 13 ? d2_GetWinObj(form, 1, 13) : -1;
   d2_SetObjValue(speed, 0, 0xa0, ai_OptionSpeed);
   d2_SetSliderFlags(speed, 0x882);
   d2_SetLabel(speed, txt_Ptrs[0x1c96]);
@@ -1978,6 +1983,13 @@ void ai_OptionsGameScreen(void) {
   d2_SetSliderFlags(panel3, 0x82);
   d2_SetLabel(panel3, txt_Ptrs[0x1ca0]);
   d2_SetList(panel3, 2, txt_Ptrs[0x1c7b], txt_Ptrs[0x1c7c]);
+  if (intro != -1) {
+    d2_SetObjValue(intro, 0, 1, main_ShowIntro != 0);
+    d2_SetSliderFlags(intro, 0x82);
+    d2_SetLabel(intro, ls_GetLanguage() == 0 ? "Intro-Videos beim Start"
+                                             : "Intro movies at start");
+    d2_SetList(intro, 2, txt_Ptrs[0x1c7b], txt_Ptrs[0x1c7c]);
+  }
   d2_SetForm(form, 3);
   sv_ButtonRow(d2_LastWindow, 0, ids, 2, txt_Ptrs[0x1ca2], txt_Ptrs[0x1ca3]);
   okId = ids[0];
@@ -2004,6 +2016,12 @@ void ai_OptionsGameScreen(void) {
     ai_GamePanel.byte[1] = d2_GetObjValue(panel1);
     ai_GamePanel.byte[3] = d2_GetObjValue(panel3);
     ai_OptionPanelHelp.byte[0] = d2_GetObjValue(help);
+    if (intro != -1) {
+      main_ShowIntro = d2_GetObjValue(intro);
+      WritePrivateProfileStringA("General", "show_intro",
+                                 main_ShowIntro != 0 ? "1" : "0",
+                                 ai_OptionsFile);
+    }
     if (d2_GetObjValue(panel) != (ai_GamePanel.word & 0xff)) {
       ai_GamePanel.byte[0] = d2_GetObjValue(panel);
       d2_SetViewEnabled(form, 0);
