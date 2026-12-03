@@ -1058,7 +1058,7 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t,
                  D3VECTOR *ldir, D3VECTOR *lpos, D3OBJECT *light,
                  D3MESHSUB *slot) {
   struct TSTEXTURE *tex = slot->tex;
-  D3VECTOR pos; /* the object's position, then the light-to-vertex vector */
+  D3VECTOR4 pos; /* the object's position, then the light-to-vertex vector */
   D3VERTEX *v;
   D3TRI *p;
   float y, f, inv, x0, x1, z0, z1, sx, sz;
@@ -1070,12 +1070,14 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t,
   slot->dir.y = ldir->y;
   slot->dir.z = ldir->z;
   y = d3s_GetGround(obj, info, light);
-  z0 = 1e10f;
-  x0 = 1e10f;
-  z1 = -1e10f;
-  x1 = -1e10f;
+  /* the bounds as chained stores and `if (!(a < b))` updates (min / max without the
+     ternary), the mask test as `mh - 1u`: same code as the plain forms, but VC6's
+     expression ids and candidate records then give the original's operand and reload
+     orders (min / max macros: test edx,ecx; separate stores: the loop-exit reloads swap) */
+  x0 = z0 = 1e10f;
+  x1 = z1 = -1e10f;
   if (slot->simple) {
-    d3_PointToWorld(obj, &obj->pos, &pos);
+    d3_PointToWorld(obj, &obj->pos, &pos.v);
     y += 3.0f;
     x0 = pos.x - 16.0f;
     x1 = pos.x + 16.0f;
@@ -1084,20 +1086,21 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t,
   } else {
     mesh->mesh->Transform(obj, mesh, &obj->material->worldMatrix);
     obj->state |= 0x10;
-    v = mesh->keys;
     if (light->objectFlags & 0x10) {
       inv = -ldir->y;
+      v = mesh->keys;
       for (i = 0; i < mesh->nkeys; i++, v++) {
         f = (v->y - y) * (1.0f / inv);
         v->x = f * ldir->x + v->x;
         v->y = f * ldir->y + v->y;
         v->z = f * ldir->z + v->z;
-        z0 = min(z0, v->z);
-        z1 = max(z1, v->z);
-        x0 = min(x0, v->x);
-        x1 = max(x1, v->x);
+        if (!(z0 < v->z)) z0 = v->z;
+        if (!(z1 > v->z)) z1 = v->z;
+        if (!(x0 < v->x)) x0 = v->x;
+        if (!(x1 > v->x)) x1 = v->x;
       }
     } else {
+      v = mesh->keys;
       for (i = 0; i < mesh->nkeys; i++, v++) {
         pos.x = lpos->x - v->x;
         pos.y = lpos->y - v->y;
@@ -1106,10 +1109,10 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t,
         v->x = pos.x * f + lpos->x;
         v->y = pos.y * f + lpos->y;
         v->z = f * pos.z + lpos->z;
-        z0 = min(z0, v->z);
-        z1 = max(z1, v->z);
-        x0 = min(x0, v->x);
-        x1 = max(x1, v->x);
+        if (!(z0 < v->z)) z0 = v->z;
+        if (!(z1 > v->z)) z1 = v->z;
+        if (!(x0 < v->x)) x0 = v->x;
+        if (!(x1 > v->x)) x1 = v->x;
       }
     }
   }
@@ -1145,11 +1148,9 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t,
         if (mh > 1) {
           m = ~(mh - 1);
           slot->ix0 &= m;
-          if (slot->ix1 & mh - 1)
-            slot->ix1 = slot->ix1 + mh & m;
+          slot->ix1 = slot->ix1 & mh - 1u ? slot->ix1 + mh & m : slot->ix1;
           slot->iz0 &= m;
-          if (slot->iz1 & mh - 1)
-            slot->iz1 = slot->iz1 + mh & m;
+          slot->iz1 = slot->iz1 & mh - 1u ? slot->iz1 + mh & m : slot->iz1;
         }
         slot->map = t->height;
         slot->size = t->size;

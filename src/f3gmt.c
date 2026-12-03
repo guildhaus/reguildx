@@ -782,19 +782,19 @@ void gm_UpdatePrices(unsigned p, void *t) {
       break;
   if (k >= n - 1)
     gm_StockBlocks[p].demandIndex = GM_TABLE_A(p)[n - 1].value;
-  else if (year == GM_TABLE_A(p)[k].year)
-    gm_StockBlocks[p].demandIndex =
+  else if (year == GM_TABLE_A(p)[k].year) {
+    gm_StockBlocks[p].demandIndex = GM_TABLE_A(p)[k].value;
+    gm_StockBlocks[p].demandIndex +=
         (d.month + (year - GM_TABLE_A(p)[k].year) * 12) *
-            (GM_TABLE_A(p)[k + 1].value - GM_TABLE_A(p)[k].value) /
-            ((GM_TABLE_A(p)[k + 1].year - GM_TABLE_A(p)[k].year) * 12) +
-        GM_TABLE_A(p)[k].value;
-  else if (k > 0)
-    gm_StockBlocks[p].demandIndex =
+        (GM_TABLE_A(p)[k + 1].value - GM_TABLE_A(p)[k].value) /
+        ((GM_TABLE_A(p)[k + 1].year - GM_TABLE_A(p)[k].year) * 12);
+  } else if (k > 0) {
+    gm_StockBlocks[p].demandIndex = GM_TABLE_A(p)[k - 1].value;
+    gm_StockBlocks[p].demandIndex +=
         (d.month + (year - GM_TABLE_A(p)[k - 1].year) * 12) *
-            (GM_TABLE_A(p)[k].value - GM_TABLE_A(p)[k - 1].value) /
-            ((GM_TABLE_A(p)[k].year - GM_TABLE_A(p)[k - 1].year) * 12) +
-        GM_TABLE_A(p)[k - 1].value;
-  else
+        (GM_TABLE_A(p)[k].value - GM_TABLE_A(p)[k - 1].value) /
+        ((GM_TABLE_A(p)[k].year - GM_TABLE_A(p)[k - 1].year) * 12);
+  } else
     gm_StockBlocks[p].demandIndex = GM_TABLE_A(p)[0].value;
   gm_StockBlocks[p].demandIndex =
       gm_StockBlocks[p].demandFactor * gm_StockBlocks[p].demandIndex / 1000;
@@ -1916,8 +1916,19 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   AIBTYPE *bt;
   char *name;
   AHMREC *info;
-  char dbg[0x100];
-  char names[12][0x40];
+  /* @original: the four buffers as two records (err + dbg, names + cand). The frame
+     holds them in that order (cand, names, dbg, err from ebp), which no set of four
+     separate arrays gives: the density sort puts names below dbg, and a block-local
+     dbg shares err's slot. names must start its record (an offset lea of the loop
+     preheader stops VC6 copying it into both arms of the name if / else). */
+  struct {
+    char err[0x200];
+    char dbg[0x100];
+  } m;
+  struct {
+    char names[12][0x40];
+    char cand[0x100];
+  } t;
   int i, j, n, any, id;
   AIGOOD *g;
   unsigned short u;
@@ -1933,7 +1944,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     return 0;
   bt = base + k;
   b->type = k;
-  sprintf(dbg, "----->GebID= %i GebProt= %i", ai_NextObjectId, k);
+  sprintf(m.dbg, "----->GebID= %i GebProt= %i", ai_NextObjectId, k);
   b->id = ai_NextObjectId;
   ai_NextObjectId++;
   b->masterId = own;
@@ -1966,24 +1977,21 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   for (i = 0; i < 0xc; i++) {
     name = txt_Ptrs[TXT_BUILDING_NAMES + (k * 0xe + i)];
     if (*name != 0) {
-      char cand[0x100];
-      char err[0x200];
-
-      strcpy(cand, txt_Ptrs[TXT_BUILDING_NAMES + (k * 0xe + i)]);
+      strcpy(t.cand, txt_Ptrs[TXT_BUILDING_NAMES + (k * 0xe + i)]);
       for (j = 0; j < 0x100; j++) {
-        if (ai_Blds[j].type != 0 && strcmp(ai_Blds[j].name, cand) == 0)
+        if (ai_Blds[j].type != 0 && strcmp(ai_Blds[j].name, t.cand) == 0)
           break;
       }
       if (j < 0x100)
         continue;
-      if (strlen(cand) < 0x20)
-        strcpy(names[n++], cand);
+      if (strlen(t.cand) < 0x20)
+        strcpy(t.names[n++], t.cand);
       else
-        sprintf(err, "Building name too long: %s", cand);
+        sprintf(m.err, "Building name too long: %s", t.cand);
     }
   }
   if (n != 0)
-    strcpy(b->name, names[util_Random(n)]);
+    strcpy(b->name, t.names[util_Random(n)]);
   for (i = 0; i < 0x40; i++) {
     u = bt->objs[i];
     if (u == 0)
@@ -1991,7 +1999,12 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     if (u != 0xffff) {
       id = u & 0x7fff;
       g = (&ai_Goods[id]);
-      if (g->type == 2 || g->type == 6)
+      /* @original: two arms (cross-jumped later): with the 0x1e case's own stores
+         below they give 100 basic blocks, so VC6 runs the bulk split in regions
+         (any in edi, the zero in ebx and the objs pointer in n's slot) */
+      if (g->type == 2)
+        any = 1;
+      else if (g->type == 6)
         any = 1;
       if (u & 0x8000) {
         if (g->type == 2 || g->type == 6) {
@@ -2046,6 +2059,9 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
       b->plants[i].state = -1;
       b->plants[i].obj = 0;
     }
+    b->travel30 = 100;
+    b->priceFactor = 0.8f;
+    break;
   case 0x1f:
   case 0x20:
     b->travel30 = 100;
@@ -2886,7 +2902,7 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
           (*btype == 0x19 && ai_Chars[p].secondOffice == 0x20) ||
           (*btype == 0x1a && ai_Chars[p].secondOffice == 0x21))
         v = 0x52f1;
-      break;
+      goto out; /* @original: 0x17's, 1/3/f's ends jump to the label behind case 10 (see `out`) */
     case 0xb:
     case 0xc:
     case 0xd:
@@ -2932,9 +2948,11 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
           v |= 0x30;
       } else if (prof == 0xf)
         v |= 0x30;
-      if (obj != 0 && obj->type == 0x114 && prof == 0)
+      if (obj == 0) /* @original: the obj == 0 exit is a plain break, the rest goes to `out` */
+        break;
+      if (obj->type == 0x114 && prof == 0)
         v &= 0xffffbffe;
-      break;
+      goto out;
     case 0x13:
       if (bld->masterId == p)
         v = 0x50bd;
@@ -2967,6 +2985,12 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
         break;
     case 10:
       v = 1;
+    out:
+      /* @original: a label-only asm block (a scheduling barrier) behind case 10 with the gotos of 0x17 and
+         1/3/f: their after-switch reload + obj test is laid out here, behind `mov ebp, 1`, not behind
+         0x17's `v = 0x52f1` (FUN_10713812 moves the reload chain behind the first jmp to it). 0x1b/0x1d
+         stay a plain break: the jump table numbers the break target's entry last. */
+      __asm { pbx: }
       break;
     case 0x1b:
     case 0x1d:
@@ -5187,7 +5211,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   AICHAR *p2;
   GVAVATAR *av;
   AIFIN *rec;
-  float f, a, l, life, rr, x;
+  float f, a, l, life, rr;
   unsigned char *t;
   char buf[0x400];
 
@@ -5203,10 +5227,10 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   if (idx == 0x300)
     return 0xffff;
   c = &ai_Chars[idx];
-  ai_CharCount++;
   memset(&ai_Chars[idx], 0, sizeof(AICHAR));
   ai_Chars[idx].netId = -1;
   ai_Chars[idx].id = 0xffff;
+  ai_CharCount++;
   for (i = 0; i < 8; i++)
     ai_Chars[idx].relatives[i] = -1;
   c->id = (unsigned short)idx;
@@ -5222,15 +5246,15 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   sprintf(buf, "----->SpID= %i playermode= %i", ai_NextObjectId, type);
   c->netId = ai_NextObjectId;
   ai_NextObjectId++;
-  c->jobId = (unsigned char)a6;
-  c->picture = -1;
-  c->partyId = -1;
   c->mood3Rate = 1.0f;
   c->health = 100;
   c->age = (unsigned short)a4;
+  c->jobId = (unsigned char)a6;
   c->officeKind = 0;
   c->title = (char)a7;
   c->ownName[0] = 0;
+  c->picture = -1;
+  c->partyId = -1;
   c->v190 = 4;
   c->money = 0;
   c->level = 1;
@@ -5303,8 +5327,9 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   if (type != 6 && type != 7 && type < 10)
     c->b1b0 = (unsigned char)util_Random(8);
   if (a8 == 2)
-    a8 = util_Random(2);
-  c->sex = (unsigned char)a8;
+    c->sex = (unsigned char)util_Random(2);
+  else
+    c->sex = (unsigned char)a8;
   if (type < 4 || type == 0xb) {
     w = 2;
     if (a7 != 0)
@@ -5361,21 +5386,18 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     for (i = 0; i < 5; i++) {
       f = util_RandomF();
       if (i == mx2)
-        x = p2->skills[i];
-      else if (i == mx1) {
+        c->skills[i] = (unsigned char)(p2->skills[i] * 0.5f);
+      else if (i == mx1)
         c->skills[i] = (unsigned char)(p1->skills[i] * 0.5f);
-        continue;
-      } else
-        x = (float)(1.0 - f) * p2->skills[i] + p1->skills[i] * f;
-      c->skills[i] = (unsigned char)(x * 0.5f);
+      else
+        c->skills[i] = (unsigned char)(((float)(1.0 - f) * p2->skills[i] +
+                                        p1->skills[i] * f) *
+                                       0.5f);
     }
     c->relatives[1] = a2;
     c->relatives[2] = a3;
-    c->relatives[3] = -1;
-    c->relatives[4] = -1;
-    c->relatives[5] = -1;
-    c->relatives[6] = -1;
-    c->relatives[7] = -1;
+    for (k = 3; k < 8; k++)
+      c->relatives[k] = -1;
     /* entered as a child of both parents: the first free child place or one of a dead child (kind 0xf) */
     for (k = 3; k < 8; k++) {
       if (p1->relatives[k] == -1) {
