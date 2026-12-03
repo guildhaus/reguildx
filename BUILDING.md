@@ -27,7 +27,8 @@ to Zig they call the Zig API, and the C layer is deleted.
 
 `zig build test` runs the Zig half's unit tests on the host (64-bit, so tests cannot call into the C half),
 and the zio tests: `zio.zig` with `std.testing.allocator` (leaks fail) and `include/zio.h` as `vfs.c` calls
-it, tested for what the game relies on, all in memory (no files, no install).
+it, tested for what the game relies on, all in memory (no files, no install), and `tools/stage.zig`'s tests
+(the `game.ini` rewrite), in memory too.
 
 The entry point stays the C `WinMain`, which is why the Zig half is an object and not the exe's root module.
 
@@ -45,10 +46,10 @@ the pinned version and checksum are at the top of `tools/bootstrap.ps1`. Delete 
 ```bat
 tools\bootstrap.cmd
 .toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe (+ .pdb)
-.toolchain\zig\zig build stage                        :: and stage zig-out/run
+.toolchain\zig\zig build stage                        :: and the assets, and stage zig-out/run
 .toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
-.toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests
+.toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests, stage's tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
 .toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack, patch, pack)
 .toolchain\zig\zig build assets                       :: assets/ applied to the install: zig-out/assets/forms.bin5
@@ -85,8 +86,14 @@ prefers to the originals: its entries carry the latest date a zip can hold. It r
 | `-Dtest-filter` | none: `zig build test` runs only the tests whose name contains it (repeatable) |
 
 Staging (`tools/stage.zig`) links the install's folders into the run directory (junctions) and copies its
-ini / dll / asi files once. The run directory's `game.ini` is its own copy and is never rewritten: the
-options menu's settings are kept, and the window mode comes from the command line (`DIRECTWINDOW` or
+ini / dll / asi files once. `Resources`, the game's asset root and where it writes (saves, screenshots, city
+files, `gamedata/ai`), is the run's own folder: the install's archives hard linked (copied where the run
+directory is on another volume), its `gamedata` copied once (delete `Resources/gamedata` for a fresh copy), and
+the `*.bin5` of `zig build assets` copied in (`stage` builds them). `Resources/.staged` marks the folder as
+staging's and lists those `*.bin5`, the only files staging removes. A `Resources` junction left by earlier
+stagings is replaced (the link removed, never what it points to); a `Resources` folder without `.staged` is
+refused. The run directory's `game.ini` is its own copy: the options menu's settings are kept, staging only
+sets `GfxPath` to `<run>\Resources\`, and the window mode comes from the command line (`DIRECTWINDOW` or
 `FULLSCREEN`, which override the ini's `Bildmodus`). Delete the file for a fresh copy of the install's. On
 current Windows, DirectDraw only reports 16-bit display modes under the `DWM8And16BitMitigation`
 compatibility layer, and without it the game exits during start-up. Staging sets it for the staged exe

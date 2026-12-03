@@ -89,34 +89,6 @@ pub fn build(b: *std.Build) void {
     exe.linker_dynamicbase = false;
     b.installArtifact(exe);
 
-    // ---- stage: the run directory against the game install -------------------------------------------------
-    const stager = b.addExecutable(.{
-        .name = "stage",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tools/stage.zig"),
-            .target = b.graph.host,
-            .optimize = .debug,
-        }),
-    });
-    const stage_run = b.addRunArtifact(stager);
-    stage_run.addArg(game_dir);
-    stage_run.addDirectoryArg(run_dir);
-    stage_run.addArtifactArg(exe);
-    stage_run.has_side_effects = true;
-    const stage = b.step("stage", "build, then stage the run directory (links to the install, its own game.ini)");
-    stage.dependOn(&stage_run.step);
-    stage.dependOn(b.getInstallStep());
-
-    // ---- run: stage, then start the staged game in its run directory (`zig build run -- DIRECTWINDOW`) --------
-    const game = std.Build.Step.Run.create(b, "run GildeGold.exe");
-    game.addFileArg(run_dir.path(b, "GildeGold.exe"));
-    game.addPassthruArgs();
-    game.setCwd(run_dir);
-    game.expectExitCode(1); // a normal quit exits with 1
-    game.has_side_effects = true;
-    game.step.dependOn(stage);
-    b.step("run", "stage, then start the game (arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
-
     // ---- cdb: compile_commands.json for clangd, and Zed's settings (BUILDING.md) ------------------------------
     const cdb_tool = b.addExecutable(.{
         .name = "cdb",
@@ -169,6 +141,33 @@ pub fn build(b: *std.Build) void {
     const install_assets = b.addInstallDirectory(.{ .source_dir = packed_dir, .install_dir = .prefix, .install_subdir = "assets" });
     b.step("assets", "apply assets/ to the install's archives: <prefix>/assets/forms.bin5").dependOn(&install_assets.step);
 
+    // ---- stage: the run directory against the game install, with the assets ---------------------------------
+    const stage_mod = b.createModule(.{
+        .root_source_file = b.path("tools/stage.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const stager = b.addExecutable(.{ .name = "stage", .root_module = stage_mod });
+    const stage_run = b.addRunArtifact(stager);
+    stage_run.addArg(game_dir);
+    stage_run.addDirectoryArg(run_dir);
+    stage_run.addArtifactArg(exe);
+    stage_run.addDirectoryArg(packed_dir);
+    stage_run.has_side_effects = true;
+    const stage = b.step("stage", "build, then stage the run directory (links to the install, its own Resources and game.ini)");
+    stage.dependOn(&stage_run.step);
+    stage.dependOn(b.getInstallStep());
+
+    // ---- run: stage, then start the staged game in its run directory (`zig build run -- DIRECTWINDOW`) --------
+    const game = std.Build.Step.Run.create(b, "run GildeGold.exe");
+    game.addFileArg(run_dir.path(b, "GildeGold.exe"));
+    game.addPassthruArgs();
+    game.setCwd(run_dir);
+    game.expectExitCode(1); // a normal quit exits with 1
+    game.has_side_effects = true;
+    game.step.dependOn(stage);
+    b.step("run", "stage, then start the game (arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
+
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
     const tests = b.addTest(.{
@@ -180,8 +179,10 @@ pub fn build(b: *std.Build) void {
             .link_libc = true, // the thin C layers (zio_c.zig: stdio, malloc)
         }),
     });
-    const test_step = b.step("test", "run the Zig half's unit tests and the zio tests");
+    const test_step = b.step("test", "run the Zig half's unit tests, the zio tests and the tools' tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });
+    test_step.dependOn(&b.addRunArtifact(stage_test).step);
 
     // The zio tests (the compression the game uses): zio.zig with std.testing.allocator (leaks fail), and
     // include/zio.h (zio_c.zig) as the game calls it. On Windows they run as the game's own 32-bit target.
