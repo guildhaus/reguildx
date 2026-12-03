@@ -471,7 +471,7 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
     d2_SetObjFont(k, 0x54);
     y += 0x12;
     for (k = 0; k < 5; k++, y += 0xd) {
-      txt_Format(buf, (intptr_t)"%s:", 0x16b7 + k);
+      txt_Format(buf, (intptr_t)"%s:", TXT_TALENTE + k);
       x = d2_CreateWinText(0x28, y, buf, w->detail);
       d2_Objs[x].w = 300;
       d2_SetObjFont(x, 0x54);
@@ -485,7 +485,7 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
     char buf[0x100];
 
     buf[0] = 0;
-    txt_Format(buf, 0x4100, ai_GraveNames[e->size]);
+    txt_Format(buf, TXT_MN_GRAVES_FORRENT, ai_GraveNames[e->size]);
     io_PrintText((intptr_t)"$Z%s", buf);
   } else {
     char buf[0x100];
@@ -502,11 +502,12 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
         }
       }
     }
-    io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", 0x4101, buf);
+    io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_OWNER, buf);
     txt_Format(buf, (intptr_t)"AD %i", e->until + 0x578);
-    io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", 0x4102, buf);
+    io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_PAIDUNTIL,
+                 buf);
     txt_Format(buf, (intptr_t)"%i %%", (int)(100.0f * (e->b0c / 255.0f)));
-    io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", 0x4103, buf);
+    io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_STATUS, buf);
     if (flag == 1) {
       w->slider =
           d2_WinCreateSlider((d2_Wins[d2_LastWindow].w - 0xb4) / 2,
@@ -524,11 +525,11 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
 void ai_GraveDeadName(GVGRAVE *e, char *out) {
   if (e->v2c) {
     if (e->sex == 0)
-      txt_Format(out, (intptr_t)"%s %s %s", e->v2c + 0x253, e->first,
-                 e->family);
+      txt_Format(out, (intptr_t)"%s %s %s", e->v2c + TXT_AEMTER_MAENNLICH,
+                 e->first, e->family);
     else
-      txt_Format(out, (intptr_t)"%s %s %s", e->v2c + 0x27b, e->first,
-                 e->family);
+      txt_Format(out, (intptr_t)"%s %s %s", e->v2c + TXT_AEMTER_WEIBLICH,
+                 e->first, e->family);
     return;
   }
   txt_Format(out, (intptr_t)"%s %s", e->first, e->family);
@@ -539,19 +540,21 @@ void ai_GraveDeadName(GVGRAVE *e, char *out) {
 void ai_GraveDeadDescription(GVGRAVE *g, char *out) {
   if (g->v30 && g->nameId) {
     if (g->sex == 0)
-      txt_Format(out, (intptr_t)"%s, %s", g->v30 + 0x114, g->nameId + 0x130);
+      txt_Format(out, (intptr_t)"%s, %s", g->v30 + TXT_TITEL_MAENNLICH,
+                 g->nameId + 0x130);
     else
-      txt_Format(out, (intptr_t)"%s, %s", g->v30 + 0x11e, g->nameId + 0x18f);
+      txt_Format(out, (intptr_t)"%s, %s", g->v30 + TXT_TITEL_WEIBLICH,
+                 g->nameId + 0x18f);
   } else if (g->v30) {
     if (g->sex == 0)
-      txt_Format(out, (intptr_t)"%s", g->v30 + 0x114);
+      txt_Format(out, (intptr_t)"%s", g->v30 + TXT_TITEL_MAENNLICH);
     else
-      txt_Format(out, (intptr_t)"%s", g->v30 + 0x11e);
+      txt_Format(out, (intptr_t)"%s", g->v30 + TXT_TITEL_WEIBLICH);
   } else if (g->nameId) {
     if (g->sex == 0)
-      txt_Format(out, (intptr_t)"%s", g->nameId + 0x130);
+      txt_Format(out, (intptr_t)"%s", g->nameId + TXT_BERUFE_MAENNLICH);
     else
-      txt_Format(out, (intptr_t)"%s", g->nameId + 0x18f);
+      txt_Format(out, (intptr_t)"%s", g->nameId + TXT_BERUFE_WEIBLICH);
   } else {
     *out = 0;
   }
@@ -782,7 +785,7 @@ void ai_RentGraveDetail(GVDETAILWIN *w) {
     d2_SetObjFont(k, 0x54);
     y += 0x12;
     for (k = 0; k < 5; k++, y += 0xd) {
-      txt_Format(buf, (intptr_t)"%s:", 0x16b7 + k);
+      txt_Format(buf, (intptr_t)"%s:", TXT_TALENTE + k);
       x = d2_CreateWinText(0x28, y, buf, w->list);
       d2_Objs[x].w = 300;
       d2_SetObjFont(x, 0x54);
@@ -793,11 +796,12 @@ void ai_RentGraveDetail(GVDETAILWIN *w) {
   d2_SetForm(w->win, 5);
   io_PrintText((intptr_t)"$C");
   txt_Format(buf, (intptr_t)"%1N3", ai_Chars[ai_PlayerId].id);
-  io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", 0x4101, buf);
+  io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_OWNER, buf);
   txt_Format(buf, (intptr_t)"AD %i", e->until + 0x578);
-  io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", 0x4102, buf);
+  io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_PAIDUNTIL,
+               buf);
   txt_Format(buf, (intptr_t)"%i %%", (int)(100.0f * (e->b0c / 255.0f)));
-  io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", 0x4103, buf);
+  io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_STATUS, buf);
 }
 /* 0x583b70, opens the graveyard detail window (209 B): w = the window (GVDETAILWIN, its entry set), title
    = its title; 0 without a selected entry, else the form "Locations\Friedhof\RentAGrave2" (d2_OpenForm (0, 0),
@@ -885,9 +889,10 @@ int ai_GraveFreeConfirm(AIBLD *rec, int a, unsigned char b) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x410f, 0x410e);
+  io_PrintText(TXT_MN_LIEGEPLAN_LOESCHEN_FEEDBACK,
+               TXT_MN_LIEGEPLAN_LOESCHEN_HEAD);
   d2_SetForm(win, 2);
-  v = io_PrintText(0x4111);
+  v = io_PrintText(TXT_MN_LIEGEPLAN_LOESCHEN_CMD);
   b1 = d2_GetWinObj(win, 2, v);
   b2 = d2_GetWinObj(win, 2, v + 1);
   d2_ClickedId = -1;
@@ -969,11 +974,13 @@ int ai_GraveMoveConfirm(AIBLD *rec, int from, unsigned char entry, int to) {
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
   if (rec->owner == ai_PlayerId)
-    io_PrintText(0x4115, 0x4112, rec, ai_GraveNames[to]);
+    io_PrintText(TXT_MN_LIEGEPLAN_UMBETTEN_MENUE3,
+                 TXT_MN_LIEGEPLAN_UMBETTEN_HEAD, rec, ai_GraveNames[to]);
   else
-    io_PrintText(0x4114, 0x4112, ai_GraveNames[to], cost);
+    io_PrintText(TXT_MN_LIEGEPLAN_UMBETTEN_MENUE2,
+                 TXT_MN_LIEGEPLAN_UMBETTEN_HEAD, ai_GraveNames[to], cost);
   d2_SetForm(win, 2);
-  v = io_PrintText(0x4116);
+  v = io_PrintText(TXT_MN_LIEGEPLAN_UMBETTEN_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
   d2_ClickedId = -1;
@@ -990,7 +997,8 @@ int ai_GraveMoveConfirm(AIBLD *rec, int from, unsigned char entry, int to) {
             sv_RunFrame(0, 0x20007);
           sv_FrameMask = 0x677c7;
           if (cm_GetSlotState(h) == 2) {
-            txt_Format(buf, 0x411b, 0x4112, ai_GraveNames[to]);
+            txt_Format(buf, TXT_MN_LIEGEPLAN_GRAEBER_BELEGT,
+                       TXT_MN_LIEGEPLAN_UMBETTEN_HEAD, ai_GraveNames[to]);
             sv_MessageBox((intptr_t)buf, 0x100);
           } else {
             sv_PopRequest = 1;
@@ -1030,10 +1038,11 @@ int ai_GraveMoveWindow(AIBLD *rec, int a, unsigned char b) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x4113, 0x4112);
+  io_PrintText(TXT_MN_LIEGEPLAN_UMBETTEN_MENUE1,
+               TXT_MN_LIEGEPLAN_UMBETTEN_HEAD);
   ai_GraveSizeButtonsAt(rec, win, 2, btns, &sel);
   d2_SetForm(win, 3);
-  i = io_PrintText((intptr_t)"%ia[%s]", 0x4119);
+  i = io_PrintText((intptr_t)"%ia[%s]", TXT_MN_LIEGEPLAN_BUTTONBAR + 2);
   btn = d2_GetWinObj(win, 3, i);
   d2_SetObjEnabled(btn, ai_GraveSizeEnable(rec, a, b, btns, &sel));
   d2_ClickedId = -1;
@@ -1129,11 +1138,13 @@ int ai_GraveRentConfirm(AIBLD *rec, int size) {
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
   if (rec->owner == ai_PlayerId)
-    io_PrintText(0x410c, 0x4109, rec, ai_GraveNames[size]);
+    io_PrintText(TXT_MN_LIEGEPLAN_MIETEN_MENUE3,
+                 TXT_MN_LIEGEPLAN_MIETEN_HEAD + 1, rec, ai_GraveNames[size]);
   else
-    io_PrintText(0x410b, 0x4108, ai_GraveNames[size], cost);
+    io_PrintText(TXT_MN_LIEGEPLAN_MIETEN_MENUE2, TXT_MN_LIEGEPLAN_MIETEN_HEAD,
+                 ai_GraveNames[size], cost);
   d2_SetForm(win, 2);
-  v = io_PrintText(0x410d);
+  v = io_PrintText(TXT_MN_LIEGEPLAN_MIETEN_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
   d2_ClickedId = -1;
@@ -1149,7 +1160,9 @@ int ai_GraveRentConfirm(AIBLD *rec, int size) {
             sv_RunFrame(0, 0x20007);
           sv_FrameMask = 0x677c7;
           if (cm_GetSlotState(h) == 2) {
-            txt_Format(buf, 0x411b, (rec->owner == ai_PlayerId) + 0x4108,
+            txt_Format(buf, TXT_MN_LIEGEPLAN_GRAEBER_BELEGT,
+                       (rec->owner == ai_PlayerId) +
+                           TXT_MN_LIEGEPLAN_MIETEN_HEAD,
                        ai_GraveNames[size]);
             sv_MessageBox((intptr_t)buf, 0x100);
           } else {
@@ -1187,10 +1200,10 @@ void ai_RentGraveSelect(AIBLD *rec) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x410a, 0x4108);
+  io_PrintText(TXT_MN_LIEGEPLAN_MIETEN_MENUE1, TXT_MN_LIEGEPLAN_MIETEN_HEAD);
   ai_GraveSizeButtonsAt(rec, win, 2, btns, &sel);
   d2_SetForm(win, 3);
-  i = io_PrintText((intptr_t)"%ia[%s]", 0x4117);
+  i = io_PrintText((intptr_t)"%ia[%s]", TXT_MN_LIEGEPLAN_BUTTONBAR);
   btn = d2_GetWinObj(win, 3, i);
   d2_ClickedId = -1;
   for (;;) {
@@ -1250,9 +1263,9 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x4120, 0x411e, 0x228);
+  io_PrintText(TXT_MN_GRABPFLEGE_MENUE, TXT_MN_GRABPFLEGE_UEBERSCHRIFT, 0x228);
   d2_SetForm(win, 2);
-  v = io_PrintText(0x4121);
+  v = io_PrintText(TXT_MN_GRABPFLEGE_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
   d2_ClickedId = -1;
@@ -1324,7 +1337,8 @@ int ai_GraveRaiseHelper(AIBLD *rec, GVPICK *pick) {
   v = gv_RoomForRaised(rec, &n);
   if (v != 1) {
     if (v == 0) {
-      txt_Format(buf, 0x4135, n, 0x229, rec);
+      txt_Format(buf, TXT_MN_GEHILFEN_ERSCHAFFEN_FEEDBACK, n,
+                 TXT_PERSONAL_MAENNLICH + 28, rec);
       sv_MessageBox((intptr_t)buf, 0);
     }
     return 0;
@@ -1335,9 +1349,11 @@ int ai_GraveRaiseHelper(AIBLD *rec, GVPICK *pick) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x4132, 0x4131, 0x229);
+  io_PrintText(TXT_MN_GEHILFEN_ERSCHAFFEN_MENUE,
+               TXT_MN_GEHILFEN_ERSCHAFFEN_UEBERSCHRIFT,
+               TXT_PERSONAL_MAENNLICH + 28);
   d2_SetForm(win, 2);
-  v = io_PrintText(0x4133);
+  v = io_PrintText(TXT_MN_GEHILFEN_ERSCHAFFEN_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
   d2_ClickedId = -1;
@@ -1442,9 +1458,9 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
   sv_OpenWindowFrame(d2_LastWindow, 0x70f, 0x741);
   d2_SetForm(win, 3);
   if (type->kind == 0x1f)
-    io_PrintText(0x421e);
+    io_PrintText(TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_UEBERSCHRIFT);
   else
-    io_PrintText(0x4128);
+    io_PrintText(TXT_MN_ZUTATEN_SUCHEN_UEBERSCHRIFT);
   sv_OpenPlayerBar(rec, 0);
   ai_InitProductionTables();
   d2_CentreViewWindows(win);
@@ -1487,18 +1503,28 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
       d2_SetObjEnabled(id, 1);
       if (type->kind == 0x1f) {
         if (counts[i] == 1)
-          txt_Format(line, 0x421f, 0x22d, kinds[i] * 2 + 0x9a8);
+          txt_Format(line, TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_SUCHEN,
+                     TXT_PERSONAL_MAENNLICH + 32,
+                     kinds[i] * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         else if (counts[i] > 1)
-          txt_Format(line, 0x4220, counts[i], 0x22d, kinds[i] * 2 + 0x9a8);
+          txt_Format(line, TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_SUCHEN + 1, counts[i],
+                     TXT_PERSONAL_MAENNLICH + 32,
+                     kinds[i] * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         else
-          txt_Format(line, (intptr_t)"%s", kinds[i] * 2 + 0x9a8);
+          txt_Format(line, (intptr_t)"%s",
+                     kinds[i] * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       } else {
         if (counts[i] == 1)
-          txt_Format(line, 0x4129, 0x228, kinds[i] * 2 + 0x9a8);
+          txt_Format(line, TXT_MN_ZUTATEN_SUCHEN_SUCHEN,
+                     TXT_PERSONAL_MAENNLICH + 27,
+                     kinds[i] * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         else if (counts[i] > 1)
-          txt_Format(line, 0x412a, counts[i], 0x228, kinds[i] * 2 + 0x9a8);
+          txt_Format(line, TXT_MN_ZUTATEN_SUCHEN_SUCHEN + 1, counts[i],
+                     TXT_PERSONAL_MAENNLICH + 27,
+                     kinds[i] * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         else
-          txt_Format(line, (intptr_t)"%s", kinds[i] * 2 + 0x9a8);
+          txt_Format(line, (intptr_t)"%s",
+                     kinds[i] * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       }
       d2_SetCaption(id, line);
     }
@@ -1570,7 +1596,8 @@ void ai_GraveFogWindow(AIBLD *rec) {
   int k;
   int cost;
 
-  txt_Format(buf, 0x40c8, 0x40b6);
+  txt_Format(buf, TXT_MN_NEBEL_DES_GRAUENS_EVENT_NOT_READY,
+             TXT_MN_NEBEL_DES_GRAUENS_UEBERSCHRIFT);
   if (he_FindEvent(2, 0, 0x90, 3, rec->id) != 0) {
     snd_QueueVoice(-1, 0, "_NACHRICHTEN_FRIEDHOF_14", 0, 100);
     sv_MessageBox((intptr_t)buf, 0);
@@ -1595,7 +1622,8 @@ void ai_GraveFogWindow(AIBLD *rec) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x40b7, 0x40b6, target->owner, target);
+  io_PrintText(TXT_MN_NEBEL_DES_GRAUENS_MENUE,
+               TXT_MN_NEBEL_DES_GRAUENS_UEBERSCHRIFT, target->owner, target);
   factor1 = d2_WinOpenSlider(100, 0xa0, 0xc8, 0, 2, 0x7b, 0x82, d2_LastWindow);
   d2_SetObjValue(factor1, 0, 2, 0);
   d2_SetSliderFlags(factor1, 0x82);
@@ -1612,7 +1640,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
              txt_Ptrs[TXT_MN_NEBEL_DES_GRAUENS_CHOICE_INTENSITAET + 1],
              txt_Ptrs[TXT_MN_NEBEL_DES_GRAUENS_CHOICE_INTENSITAET + 2]);
   d2_SetForm(win, 2);
-  k = io_PrintText(0x40be);
+  k = io_PrintText(TXT_MN_NEBEL_DES_GRAUENS_CMD);
   btnOrder = d2_GetWinObj(win, 2, k);
   btnLeave = d2_GetWinObj(win, 2, k + 1);
   d2_ClickedId = -1;
@@ -1620,8 +1648,8 @@ void ai_GraveFogWindow(AIBLD *rec) {
     d2_SetForm(win, 3);
     io_PrintText((intptr_t)"$C");
     cost = (d2_GetObjValue(factor2) + 2) * (d2_GetObjValue(factor1) + 2);
-    io_PrintText(0x40b9);
-    io_PrintText(0x40ba, cost);
+    io_PrintText(TXT_MN_NEBEL_DES_GRAUENS_MENUE + 2);
+    io_PrintText(TXT_MN_NEBEL_DES_GRAUENS_MENUE + 3, cost);
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
     } else if (d2_ClickedId != -1) {
@@ -1695,12 +1723,12 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x40ce, 0x40cc);
+  io_PrintText(TXT_MN_SEANCE_MENUE, TXT_MN_SEANCE_UEBERSCHRIFT);
   d2_SetForm(win, 2);
-  btn1 = d2_GetWinObj(win, 2, io_PrintText(0x40cf, 4));
-  btn2 = d2_GetWinObj(win, 2, io_PrintText(0x40d0, 6));
-  btn3 = d2_GetWinObj(win, 2, io_PrintText(0x40d1, 8));
-  btnCancel = d2_GetWinObj(win, 2, io_PrintText(0x40d2));
+  btn1 = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_SEANCE_CMD, 4));
+  btn2 = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_SEANCE_CMD + 1, 6));
+  btn3 = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_SEANCE_CMD + 2, 8));
+  btnCancel = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_SEANCE_CMD + 3));
   d2_ClickedId = -1;
   do {
     if (dm_L.rup != 0) {
@@ -1879,16 +1907,17 @@ void ai_SeanceGhost(AIBLD *rec, GVSEANCE *ev) {
     for (i = 0; i < cnt; i++)
       cm_SendProofExecuted(ids[i], ai_Chars[ai_PlayerId].netId);
     he_SetLifeByAge(&ai_Chars[ai_PlayerId], 1);
-    io_PrintText(0x40ef, 0x40cc, accuser->id);
+    io_PrintText(TXT_MN_SEANCE_SEANCE_1_RES, TXT_MN_SEANCE_UEBERSCHRIFT,
+                 accuser->id);
     snd_QueueVoice(voice, 0, "GEIST_KOMMT", util_Random(8), 0xfa);
   } else if (mode == 1) {
     r = util_Random(0x200);
     n = (r + 0x200) << 5;
     cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, n);
-    io_PrintText(0x40f0, 0x40cc, n);
+    io_PrintText(TXT_MN_SEANCE_SEANCE_1_RES + 1, TXT_MN_SEANCE_UEBERSCHRIFT, n);
     snd_QueueVoice(voice, 0, "GEIST_KOMMT", util_Random(8), 0xfa);
   } else {
-    io_PrintText(0x40d3, 0x40cc);
+    io_PrintText(TXT_MN_SEANCE_FAILED, TXT_MN_SEANCE_UEBERSCHRIFT);
     snd_QueueVoice(voice, 0, "GEIST_KOMMT_NICHT", util_Random(8), 0xfa);
   }
   do {
@@ -1945,10 +1974,11 @@ void ai_SeanceSacrifice(AIBLD *rec, GVSEANCE *ev) {
   d2_SetForm(win, 1);
   if (mode == 0) {
     snd_QueueVoice(voice, 0, "GEIST_KOMMT", util_Random(8), 0xfa);
-    io_PrintText(0x40f1, 0x40cc, amount);
+    io_PrintText(TXT_MN_SEANCE_SEANCE_2_RES, TXT_MN_SEANCE_UEBERSCHRIFT,
+                 amount);
   } else {
     snd_QueueVoice(voice, 0, "GEIST_KOMMT_NICHT", util_Random(8), 0xfa);
-    io_PrintText(0x40d3, 0x40cc);
+    io_PrintText(TXT_MN_SEANCE_FAILED, TXT_MN_SEANCE_UEBERSCHRIFT);
   }
   do {
     if (dm_L.rup != 0)
@@ -2023,16 +2053,17 @@ void ai_SeanceGift(AIBLD *rec, GVSEANCE *ev) {
     cm_SendExSellObject(ai_Chars[ai_PlayerId].netId, -1, item, 1, ai_OwnPlayer,
                         0);
     he_SetLifeByAge(&ai_Chars[ai_PlayerId], 2);
-    io_PrintText(0x40f2, 0x40cc, item * 2 + 0x9a8);
+    io_PrintText(TXT_MN_SEANCE_SEANCE_3_RES, TXT_MN_SEANCE_UEBERSCHRIFT,
+                 item * 2 + 0x9a8);
     snd_PlayVoice(voice, 0, "GEIST_KOMMT", util_Random(8));
   } else if (mode == 1) {
     r = util_Random(0x400);
     n = (r + 1000) << 5;
     cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, n);
-    io_PrintText(0x40f3, 0x40cc, n);
+    io_PrintText(TXT_MN_SEANCE_SEANCE_3_RES + 1, TXT_MN_SEANCE_UEBERSCHRIFT, n);
     snd_PlayVoice(voice, 0, "GEIST_KOMMT", util_Random(8));
   } else {
-    io_PrintText(0x40d3, 0x40cc);
+    io_PrintText(TXT_MN_SEANCE_FAILED, TXT_MN_SEANCE_UEBERSCHRIFT);
     snd_PlayVoice(voice, 0, "GEIST_KOMMT_NICHT", util_Random(8));
   }
   do {
@@ -2097,7 +2128,7 @@ void ai_GraveSeance(AIBLD *rec) {
     w.entry = e;
     w.size = e->size;
     w.index = gv_EntryIndex(rec->yard, e);
-    txt_Format(line, 0x4107, ai_GraveNames[e->size]);
+    txt_Format(line, TXT_MN_LIEGEPLAN_UEBERSCHRIFT + 1, ai_GraveNames[e->size]);
     if (ai_GraveDetailOpen(&w, txt_Ptrs[TXT_MN_SEANCE_UEBERSCHRIFT]) == 0) {
       sv_CameraFollow();
       return;
@@ -2277,9 +2308,12 @@ void ai_GraveHauntContact(AIBLD *rec) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  slider = d2_GetWinObj(win, 1, io_PrintText(0x4098, 0x4097, p->id, p->id));
+  slider =
+      d2_GetWinObj(win, 1,
+                   io_PrintText(TXT_MN_HEIMSUCHUNG_MENUE,
+                                TXT_MN_HEIMSUCHUNG_UEBERSCHRIFT, p->id, p->id));
   d2_SetForm(win, 2);
-  k = io_PrintText(0x4099);
+  k = io_PrintText(TXT_MN_HEIMSUCHUNG_CMD);
   btnPay = d2_GetWinObj(win, 2, k);
   btnLeave = d2_GetWinObj(win, 2, k + 1);
   d2_SetObjValue(slider, 4, 0xc, 4);
@@ -2384,9 +2418,10 @@ void ai_GraveAgeContact(AIBLD *rec) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x40a4, 0x40a3, p->id, 4);
+  io_PrintText(TXT_MN_ALTERN_LASSEN_ACTION, TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT,
+               p->id, 4);
   d2_SetForm(win, 2);
-  k = io_PrintText(0x40a5);
+  k = io_PrintText(TXT_MN_ALTERN_LASSEN_CMD);
   btnPay = d2_GetWinObj(win, 2, k);
   btnLeave = d2_GetWinObj(win, 2, k + 1);
   d2_ClickedId = -1;
@@ -2440,7 +2475,7 @@ void ai_GraveAgeContact(AIBLD *rec) {
             while (id != -1 && cm_GetSlotState(id) == 0)
               sv_RunFrame(0, 0x20007);
             sv_FrameMask = 0x677c7;
-            txt_Format(line, 0x40a7, f->id);
+            txt_Format(line, TXT_MN_ALTERN_LASSEN_FEEDBACK, f->id);
             sv_MessageBox((intptr_t)line, 0);
             sv_PopRequest = 1;
           }
@@ -2481,7 +2516,7 @@ void ai_GraveRentContact(AIBLD *rec) {
     w.entry = e;
     w.size = e->size;
     w.index = gv_EntryIndex(rec->yard, e);
-    txt_Format(line, 0x4107, ai_GraveNames[e->size]);
+    txt_Format(line, TXT_MN_LIEGEPLAN_UEBERSCHRIFT + 1, ai_GraveNames[e->size]);
     if (ai_GraveDetailOpen(&w, line) == 0)
       return;
     ai_GraveDetailButtons(rec, &w);
@@ -2539,9 +2574,10 @@ void ai_GraveInsuranceContact(AIBLD *rec) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x40f6, 0x40f5, 0x228);
+  io_PrintText(TXT_MN_VERSICHERUNG_MENUE, TXT_MN_VERSICHERUNG_UEBERSCHRIFT,
+               TXT_PERSONAL_MAENNLICH + 27);
   d2_SetForm(win, 2);
-  i = io_PrintText(0x40f7);
+  i = io_PrintText(TXT_MN_VERSICHERUNG_CMD);
   btnTake = d2_GetWinObj(win, 2, i);
   btnLeave = d2_GetWinObj(win, 2, i + 1);
   d2_ClickedId = -1;
@@ -2653,7 +2689,7 @@ int ai_UpgradeWorkerSend(AIBLD *rec, AICHAR *ch, int sel) {
   char line[0x400];
   AIOBJ *obj;
 
-  txt_Format(line, 0x413a, ch->id);
+  txt_Format(line, TXT_MN_GEHILFEN_VERBESSERN_ACTION, ch->id);
   if (sv_MessageBox((intptr_t)line, 1) != 0) {
     obj = gm_Query(rec->objList, 1, 0, 0x211);
     memset(&msg, 0, sizeof(msg));
@@ -2699,13 +2735,13 @@ void ai_UpgradeWorkerWindow(AIBLD *rec) {
   if (sv_CheckCharacterFlag(rec) != 0)
     return;
   if (gm_AllowAll == 0 && n != 2) {
-    txt_Format(line, 0x413b);
+    txt_Format(line, TXT_MN_GEHILFEN_VERBESSERN_FEEDBACK);
     sv_MessageBox((intptr_t)line, 4);
     sv_CameraFollow();
     return;
   }
   if (he_FindEvent(2, 0, 0x8f, 3, rec->id) != 0) {
-    txt_Format(line, 0x413c);
+    txt_Format(line, TXT_MN_GEHILFEN_VERBESSERN_FEEDBACK + 1);
     sv_MessageBox((intptr_t)line, 4);
     sv_CameraFollow();
     return;
@@ -2716,9 +2752,10 @@ void ai_UpgradeWorkerWindow(AIBLD *rec) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(0x4138);
+  io_PrintText(TXT_MN_GEHILFEN_VERBESSERN_UEBERSCHRIFT);
   d2_SetForm(win, 3);
-  n = io_PrintText(0x4139, 0x228);
+  n = io_PrintText(TXT_MN_GEHILFEN_VERBESSERN_MENUE,
+                   TXT_PERSONAL_MAENNLICH + 27);
   btn1 = d2_GetWinObj(win, 3, n);
   btn2 = d2_GetWinObj(win, 3, n + 1);
   btn4 = d2_GetWinObj(win, 3, n + 2);

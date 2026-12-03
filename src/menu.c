@@ -166,7 +166,7 @@ int ai_FilePickWindow(unsigned mask, int flags, char *caption, char *dir,
   direct = flags & 1;
   if (direct == 0) {
     d2_SetForm(win, 3);
-    okBtn = d2_GetWinObj(win, 3, io_PrintText(0x1ccc));
+    okBtn = d2_GetWinObj(win, 3, io_PrintText(TXT_OPTIONEN_FILESELECTOR_NEW0));
     d2_SetForm(win, 0);
     input = d2_GetWinObj(win, 0, 0);
     d2_SetObjValue(input, txt_Ptrs[TXT_OPTIONEN_FILESELECTOR_NEW1]);
@@ -502,9 +502,11 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
     d2_Wins[d2_LastWindow].font = 0x54;
     d2_Wins[d2_LastWindow].mt = 0;
     sprintf(timebuf, "%i%c", hdr.worth, 0x11);
-    io_PrintText(0x1cc5, hdr.player, hdr.time.year + 0x578, hdr.time.hour,
-                 hdr.time.min % 0x3c);
-    io_PrintText(0x1cc6, (hdr.char09 ? 0x11e : 0x114) + hdr.char0d,
+    io_PrintText(TXT_OPTIONEN_LOAD_GAME_SLOT_INFO, hdr.player,
+                 hdr.time.year + 0x578, hdr.time.hour, hdr.time.min % 0x3c);
+    io_PrintText(TXT_OPTIONEN_LOAD_GAME_SLOT_INFO + 1,
+                 (hdr.char09 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
+                     hdr.char0d,
                  hdr.charText1, (hdr.char09 ? 0x18f : 0x130) + hdr.char164,
                  (hdr.char09 ? 0x27b : 0x253) + hdr.char166, timebuf,
                  txt_Ptrs[TXT_OPTIONEN_STUFEN_SCHWIERIGKEIT + hdr.difficulty]);
@@ -534,7 +536,7 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
     d2_CreateChildWindow(0xa4, 0x18, d2_LastWindowPtr->w - 0xb0, 0x60, 0x10,
                          d2_LastWindow);
     d2_Wins[d2_LastWindow].font = 0x54;
-    io_PrintText(0x1cc7);
+    io_PrintText(TXT_OPTIONEN_LOAD_GAME_SLOT_INFO_LEER);
   }
 }
 /* 0x5d4080, the load-game window (558 B): opens the form "menu\loadgame_new" (d2_OpenForm), places
@@ -568,7 +570,7 @@ int ai_LoadGameWindow(void) {
   sv_FitForm(d2_LastWindow);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(0, 2);
-  io_PrintText(0x1c57);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT);
   d2_SetForm(0, 0);
   sv_CreateScrollButtons(0x214, 0x168, d2_LastWindow, d2_GetViewWin(win, 1),
                          0x82, &down, &up, &bar);
@@ -629,7 +631,7 @@ int ai_JoinGameWindow(void) {
   sv_FitForm(d2_LastWindow);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(0, 2);
-  io_PrintText(0x1c57);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT);
   d2_SetForm(0, 0);
   sv_CreateScrollButtons(0x214, 0x168, d2_LastWindow, d2_GetViewWin(win, 1),
                          0x82, &down, &up, &bar);
@@ -1475,7 +1477,7 @@ void ai_OptionsMenu(void) {
         d2_SetViewEnabled(wnd, 0);
         txt_Format(
             text,
-            0x1ca4); /* 0x1ca4: the "leave the game?" text of the text table */
+            TXT_OPTIONEN_VERLASSEN); /* 0x1ca4: the "leave the game?" text of the text table */
         if (ai_MessageBox((intptr_t)text, 1) != 0) {
           int r = cm_SendPlayerId();
           if (r != -1) {
@@ -1561,7 +1563,7 @@ int ai_SaveOptionWindow(int *image) {
   sv_FitForm(d2_LastWindow);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(0, 2);
-  io_PrintText(0x1c58);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT + 1);
   d2_SetForm(0, 0);
   sv_CreateScrollButtons(0x214, 0x168, d2_LastWindow, d2_GetViewWin(win, 1),
                          0x82, &down, &up, &bar);
@@ -1640,7 +1642,7 @@ int ai_SaveNameWindow(int *image) {
   sv_FitForm(d2_LastWindow);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(0, 2);
-  io_PrintText(0x1c58);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT + 1);
   d2_SetForm(0, 0);
   sv_CreateScrollButtons(0x214, 0x168, d2_LastWindow, d2_GetViewWin(win, 1),
                          0x82, &down, &up, &bar);
@@ -1719,7 +1721,7 @@ void ai_OptionsGfxScreen(void) {
   sv_FitForm(d2_LastWindow);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(form, 2);
-  io_PrintText(0x1c5a);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT + 3);
   d2_SetForm(form, 1);
   res = d2_GetWinObj(form, 1, 0);
   obj1 = d2_GetWinObj(form, 1, 1);
@@ -1854,7 +1856,7 @@ void ai_OptionsSfxScreen(void) {
   sv_FitForm(d2_LastWindow);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(form, 2);
-  io_PrintText(0x1c5b);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT + 4);
   d2_SetForm(form, 1);
   master = d2_GetWinObj(form, 1, 0);
   sfx = d2_GetWinObj(form, 1, 1);
@@ -1951,7 +1953,7 @@ void ai_OptionsGameScreen(void) {
   sv_FitForm(d2_LastWindow);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(form, 2);
-  io_PrintText(0x1c59);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT + 2);
   d2_SetForm(form, 1);
   speed = d2_GetWinObj(form, 1, 0);
   mouse = d2_GetWinObj(form, 1, 1);
@@ -2102,7 +2104,7 @@ void ai_CreditsScreen(void) {
   d2_ShowPicture(0x7ad);
   bar = d2_CreateWindow(100, 0, 600, d2_ScreenH, 0x10);
   d2_PlaceWindowScaled(bar, 1);
-  io_PrintText(0x2004);
+  io_PrintText(TXT_CREDITS);
   d2_LastWindowPtr->scrollY = -d2_ScreenH;
   frames = 0;
   d2_CutsceneActive = 1;
@@ -2254,11 +2256,13 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
   d2_CentreViewWindows(wnd);
   sv_ReleaseNamePlates();
   d2_SetForm(wnd, 1);
-  io_PrintText(0x4227);
-  io_PrintText(0x422b, req->id, count, 0x422c, req->id, 1);
+  io_PrintText(TXT_MN_PLAUSCH_HALTEN_UEBERSCHRIFT);
+  io_PrintText(TXT_MN_PLAUSCH_HALTEN_ACTION, req->id, count,
+               TXT_MN_PLAUSCH_HALTEN_BEWEISE, req->id, 1);
   d2_SetForm(wnd, 2);
-  obj = d2_GetWinObj(wnd, 2, io_PrintText((intptr_t)"%ia[%s]$N", 0x422d));
-  io_PrintText((intptr_t)"%in[%s]", 0x422e);
+  obj = d2_GetWinObj(
+      wnd, 2, io_PrintText((intptr_t)"%ia[%s]$N", TXT_MN_PLAUSCH_HALTEN_CMD));
+  io_PrintText((intptr_t)"%in[%s]", TXT_MN_PLAUSCH_HALTEN_CMD + 1);
   if (found == 0 || count == 0)
     d2_SetObjEnabled(obj, 0);
   pump = sv_RunFrame(ai_TailorChatWindow, 0x67fff);
@@ -2272,10 +2276,10 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
         cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -1);
         cm_SendMoneyDelta(req->netId, -1);
         cm_SendSetField(rec->netId, 0x1cc, 4, 0x20000, 0);
-        txt_Format(buf, 0x422f, req->id);
+        txt_Format(buf, TXT_MN_PLAUSCH_HALTEN_EVENT_SPIELER, req->id);
         he_ShowNews(ai_Chars[ai_PlayerId].netId, -1, buf, 0, 0x5ec, 0);
         if (req->kind == 6 || req->kind == 7) {
-          txt_Format(buf, 0x4230, ai_PlayerId, 1);
+          txt_Format(buf, TXT_MN_PLAUSCH_HALTEN_EVENT_OPFER, ai_PlayerId, 1);
           he_ShowNews(req->netId, -1, buf, 0, 0x5ec, "_NACHRICHTEN_NEU_15");
         }
         sv_PopRequest = 3;
@@ -2533,7 +2537,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
       refresh = 0;
       d2_SetForm(form, 1);
       io_PrintText((intptr_t)"$C");
-      io_PrintText(0x41b2);
+      io_PrintText(TXT_MN_BLUTRACHE_UEBERSCHRIFT);
       total = 0;
       for (i = 0; i < 5; i++) {
         row = &rows[i];
@@ -2562,7 +2566,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
       }
       d2_SetForm(form, 2);
       io_PrintText((intptr_t)"$C", total);
-      io_PrintText(0x41b6, total);
+      io_PrintText(TXT_MN_BLUTRACHE_APCOST, total);
       d2_SetObjEnabled(ids[0], rows[0].rec != 0 && total != 0);
     }
     if (dm_L.rup != 0) {
@@ -2572,7 +2576,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], total) == 1) {
           AICHAR *av = rows[0].rec;
 
-          txt_Format(msg, 0x41bf, av->id);
+          txt_Format(msg, TXT_MN_BLUTRACHE_EVENT_TAETER, av->id);
           k = 0;
           for (i = 1; i < 5; i++) {
             if (rows[i].rec != 0) {
@@ -2586,7 +2590,8 @@ void ai_BloodRevengeWindow(AIBLD *building) {
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -total);
           cm_SendSetField(ai_Chars[ai_PlayerId].netId, 0x1cc, 4, 8, 0);
           ai_GypsyDeliveryText(av, k, chosen);
-          txt_Format(msg, 0x41b9, 0x41b2);
+          txt_Format(msg, TXT_MN_BLUTRACHE_EVENT,
+                     TXT_MN_BLUTRACHE_UEBERSCHRIFT);
           sv_MessageBox((intptr_t)msg, 0);
           sv_PopRequest = 1;
         }
@@ -2700,12 +2705,15 @@ void ai_CurseWindow(AIBLD *building) {
     if (v >= limit)
       v = limit;
     d2_SetObjValue(slider, 0, limit, v, 1);
-    txt_Format(text, v + 0x41d0, target->id);
+    txt_Format(text, v + TXT_MN_FLUCH_WIRKEN_FLUECHE_TEXT, target->id);
     d2_SetForm(form, 1);
     io_PrintText((intptr_t)"$C");
-    io_PrintText(0x41d6, 0x41c1, v + 0x41c4, text);
+    io_PrintText(TXT_MN_FLUCH_WIRKEN_FLUCH_MENUE,
+                 TXT_MN_FLUCH_WIRKEN_UEBERSCHRIFT,
+                 v + TXT_MN_FLUCH_WIRKEN_FLUECHE_HEAD, text);
     if (ai_PlayerId != building->owner)
-      io_PrintText(0x41d7, (v > 1 ? v : 1) * 32000);
+      io_PrintText(TXT_MN_FLUCH_WIRKEN_FLUCH_MENUE + 1,
+                   (v > 1 ? v : 1) * 32000);
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
     } else if (d2_ClickedId != -1) {
@@ -2727,7 +2735,7 @@ void ai_CurseWindow(AIBLD *building) {
           memcpy(&msg.time, &ai_Time, sizeof(AITIME));
           msg.arg[1] = target->netId;
           cm_SendLongMessage(&msg);
-          txt_Format(text, 0x41da, 0x41c1);
+          txt_Format(text, TXT_MN_FLUCH_WIRKEN_EVENT, 0x41c1);
           sprintf(name, "_WAHRSAGERIN_FLUCH_0%d", v);
           snd_PlayVoice(-7, 0, name, -1);
           sv_MessageBox((intptr_t)text, 0);
@@ -2809,16 +2817,21 @@ void ai_CurseTargetWindow(AIBLD *building) {
       io_PrintText((intptr_t)"$C");
       if (ev != 0) {
         if (ev->stage == 0)
-          io_PrintText(0x41f8, 0x41f4, ev->trialCaseLevel + 0x41fb, &when);
+          io_PrintText(TXT_MN_THEATERSTUECK_BEREITS_ANGEWENDET,
+                       TXT_MN_THEATERSTUECK_UEBERSCHRIFT,
+                       ev->trialCaseLevel + TXT_MN_THEATERSTUECK_HEAD, &when);
         else
-          io_PrintText(0x41f9, 0x41f4);
+          io_PrintText(TXT_MN_THEATERSTUECK_BEREITS_ANGEWENDET + 1,
+                       TXT_MN_THEATERSTUECK_UEBERSCHRIFT);
       } else {
         value = d2_GetObjValue(victim);
         if (value < 4)
           cls = 2;
         else
           cls = (value >= 7) + 3;
-        io_PrintText(0x41f5, 0x41f4, cls, value + 0x41fb, &when);
+        io_PrintText(TXT_MN_THEATERSTUECK_MENUE,
+                     TXT_MN_THEATERSTUECK_UEBERSCHRIFT, cls,
+                     value + TXT_MN_THEATERSTUECK_HEAD, &when);
       }
       d2_SetObjEnabled(ids[0], ev == 0);
       d2_SetObjEnabled(ids[1], ev == 0);
@@ -2906,7 +2919,8 @@ void ai_HomageWindow(AIBLD *building) {
     value = d2_GetObjValue(slider);
     d2_SetForm(form, 1);
     io_PrintText((intptr_t)"$C");
-    io_PrintText(0x420a, 0x4207, target->id, value);
+    io_PrintText(TXT_MN_EHRERBIETUNG_ACTION, TXT_MN_EHRERBIETUNG_UEBERSCHRIFT,
+                 target->id, value);
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
     } else if (d2_ClickedId != -1) {
@@ -2917,7 +2931,7 @@ void ai_HomageWindow(AIBLD *building) {
           cm_SendRelations(ai_Chars[ai_PlayerId].netId, target->netId,
                            value * 5, 1);
           if (target->kind == 6 || target->kind == 7) {
-            txt_Format(text, 0x420e, ai_PlayerId);
+            txt_Format(text, TXT_MN_EHRERBIETUNG_EVENT_OPFER, ai_PlayerId);
             he_ShowNews(target->netId, -1, text, 0, 0x5f0,
                         "_NACHRICHTEN_ZIGEUNER_04");
           }
@@ -2955,7 +2969,7 @@ void ai_GypsyBeggingWindow(AIBLD *building) {
   sv_FitForm(d2_LastWindow);
   d2_SetForm(form, 1);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(0x41e7, 0x41e6, 0xed6);
+  io_PrintText(TXT_MN_BETTELN_MENUE, TXT_MN_BETTELN_UEBERSCHRIFT, 0xed6);
   d2_SetForm(form, 3);
   sv_ButtonRow(d2_LastWindow, 0, ids, 2, txt_Ptrs[TXT_MN_BETTELN_CMD],
                txt_Ptrs[TXT_MN_BETTELN_CMD + 1]);
