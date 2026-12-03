@@ -27,7 +27,7 @@ to Zig they call the Zig API, and the C layer is deleted.
 
 `zig build test` runs the Zig half's unit tests on the host (64-bit, so tests cannot call into the C half),
 and the zio tests: `zio.zig` with `std.testing.allocator` (leaks fail) and `include/zio.h` as `vfs.c` calls
-it, tested for what the game relies on, with the install's saves and archives (`-Dgame-dir`).
+it, tested for what the game relies on, all in memory (no files, no install).
 
 The entry point stays the C `WinMain`, which is why the Zig half is an object and not the exe's root module.
 

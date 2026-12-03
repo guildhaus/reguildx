@@ -154,15 +154,12 @@ pub fn build(b: *std.Build) void {
     // The zio tests (the compression the game uses): zio.zig with std.testing.allocator (leaks fail), and
     // include/zio.h (zio_c.zig) as the game calls it. On Windows they run as the game's own 32-bit target.
     const zio_target = if (b.graph.host.result.os.tag == .windows) target else b.graph.host;
-    const zio_options = b.addOptions();
-    zio_options.addOption([]const u8, "game_dir", game_dir);
     const zio_mod = b.createModule(.{
         .root_source_file = b.path("tests/zio_test.zig"),
         .target = zio_target,
         .optimize = optimize,
         .link_libc = true,
     });
-    zio_mod.addOptions("options", zio_options);
     zio_mod.addImport("game", b.createModule(.{ // the Zig half: zio.zig, and zio_c.zig's zio_* exports
         .root_source_file = b.path("src/zig/root.zig"),
         .target = zio_target,
@@ -170,9 +167,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     }));
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
-    const zio_run = b.addRunArtifact(zio_test);
-    zio_run.has_side_effects = true; // reads the game install's saves and archives (-Dgame-dir)
-    test_step.dependOn(&zio_run.step);
+    test_step.dependOn(&b.addRunArtifact(zio_test).step);
 }
 
 /// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item (BUILDING.md).

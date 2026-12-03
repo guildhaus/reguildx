@@ -1,11 +1,3 @@
-//! zio on std.compress.flate: the compression the game uses, without zlib. Gzip files (saves; any other file
-//! reads as it is), zip archives (Resources/*.bin) and an in-memory inflate (a save received over the
-//! network).
-//!
-//! This is the Zig side: it takes an Allocator and a File (what zio needs of a file: read at an offset, write,
-//! size) from its caller, and opens nothing itself. The C side, include/zio.h, is zio_c.zig: it opens the
-//! game's files by path and picks the allocator. tests/zio_test.zig checks both.
-
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const flate = std.compress.flate;
@@ -13,18 +5,15 @@ const Reader = std.Io.Reader;
 const Writer = std.Io.Writer;
 const Crc32 = std.hash.Crc32;
 
-// ---- File -----------------------------------------------------------------------------------------------------
-
-/// A file as zio needs it, from whoever opened it (as std.mem.Allocator: a pointer and its functions).
-/// Offsets and sizes are 32-bit: zip archives without zip64, and the game's files are far smaller.
+/// A file opened by the caller; zio never closes it. Offsets are 32-bit: no zip64.
 pub const File = struct {
     ptr: *anyopaque,
     vtable: *const VTable,
 
     pub const VTable = struct {
-        /// Up to buf.len bytes at offset: how many, 0 at the end.
+        /// 0 at the end.
         readAt: *const fn (ptr: *anyopaque, offset: u32, buf: []u8) error{ReadFailed}!usize,
-        /// Appends all of bytes (a file written is written from its start).
+        /// Appends.
         write: *const fn (ptr: *anyopaque, bytes: []const u8) error{WriteFailed}!void,
         size: *const fn (ptr: *anyopaque) error{ReadFailed}!u32,
     };
@@ -33,7 +22,7 @@ pub const File = struct {
         return f.vtable.readAt(f.ptr, offset, buf);
     }
 
-    /// All of buf, from offset: error.ReadFailed also when the file ends first.
+    /// error.ReadFailed also when the file ends first.
     pub fn readAll(f: File, offset: u32, buf: []u8) error{ReadFailed}!void {
         var i: usize = 0;
         while (i < buf.len) {
@@ -52,7 +41,6 @@ pub const File = struct {
     }
 };
 
-/// A Reader over a File, from `offset`, for at most `left` bytes.
 const FileIn = struct {
     file: File,
     offset: u32,
@@ -83,7 +71,6 @@ const FileIn = struct {
     }
 };
 
-/// A Writer into a File.
 const FileOut = struct {
     file: File,
     writer: Writer,
@@ -111,7 +98,7 @@ const FileOut = struct {
     }
 };
 
-/// Reads up to buf.len bytes: fewer at the end of the stream, or on an error (then `failed` is set).
+/// Fewer than buf.len at the end, or on an error, which sets `failed`.
 fn readInto(r: *Reader, buf: []u8, failed: *bool) usize {
     var i: usize = 0;
     while (i < buf.len) {
@@ -128,21 +115,17 @@ fn readInto(r: *Reader, buf: []u8, failed: *bool) usize {
     return i;
 }
 
-// ---- gzip files ---------------------------------------------------------------------------------------------
-
-/// zlib's gzip header (gzio.c): no flags, no time, OS 0x0b (Win32), as the original wrote its saves
+/// As the original wrote its saves: no flags, no time, OS Win32.
 const gz_header = [10]u8{ 0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0x0b };
 
-/// A gzip file, read or written. Read, a file that is not gzip reads as it is. As zlib's gzio, a failure
-/// sticks: every call after it fails too.
+/// A gzip file, read or written. A file that is not gzip reads as it is. As zlib's gzio, a failure sticks:
+/// every call after it fails too.
 pub const Gz = struct {
     gpa: Allocator,
     file: File,
-    /// the uncompressed position
-    pos: u32 = 0,
+    pos: u32 = 0, // uncompressed
     failed: bool = false,
     kind: union(enum) {
-        /// read as it is (not gzip)
         plain,
         inflate: *Inflate,
         deflate: *Deflate,
@@ -155,7 +138,7 @@ pub const Gz = struct {
     const Inflate = struct {
         window: [flate.max_window_len]u8,
         dec: flate.Decompress,
-        /// of what was inflated, for the trailer (Decompress reads it, but does not check it)
+        // Decompress reads the trailer, but does not check it
         crc: Crc32,
         size: u32,
 
@@ -175,7 +158,6 @@ pub const Gz = struct {
         size: u32,
     };
 
-    /// Reads (a file that is not gzip as it is), or writes from the file's start.
     pub fn open(gpa: Allocator, file: File, how: Mode) error{ OutOfMemory, ReadFailed, WriteFailed }!*Gz {
         const gz = try gpa.create(Gz);
         gz.* = .{ .gpa = gpa, .file = file };
@@ -192,7 +174,6 @@ pub const Gz = struct {
                 d.comp = try flate.Compress.init(&d.out.writer, &d.window, .raw, .default);
             },
             .read => {
-                // gzip by its magic; anything else (a shorter file too) reads as it is
                 const magic = gz.in.reader.peek(2) catch |err| switch (err) {
                     error.EndOfStream => return gz,
                     error.ReadFailed => return error.ReadFailed,
@@ -211,8 +192,7 @@ pub const Gz = struct {
         return if (gz.kind == .deflate) .write else .read;
     }
 
-    /// Reads up to buf.len bytes: how many, 0 at the end. As gzio, the read that meets an error returns what
-    /// it got (it may be fewer than buf.len before the end), and the error comes with the next one.
+    /// 0 at the end. The read that meets an error returns what it got; the error comes with the next one.
     pub fn read(gz: *Gz, buf: []u8) error{ReadFailed}!usize {
         std.debug.assert(gz.mode() == .read);
         if (gz.failed) return error.ReadFailed;
@@ -234,8 +214,8 @@ pub const Gz = struct {
         gz.pos +%= @truncate(bytes.len);
     }
 
-    /// Moves to an uncompressed position. Reading: anywhere (a backward seek starts over), not past the end;
-    /// writing: only forward (zeros are written).
+    /// Reading: anywhere up to the end (backward inflates again from the start). Writing: only forward, with
+    /// zeros.
     pub fn seekTo(gz: *Gz, to: u32) error{SeekFailed}!void {
         if (gz.failed) return error.SeekFailed;
         switch (gz.kind) {
@@ -248,7 +228,7 @@ pub const Gz = struct {
                 gz.in = .init(gz.file, &gz.in_buf, to, std.math.maxInt(u32));
                 gz.pos = to;
             },
-            .inflate => { // backward starts over, then the bytes in between are inflated and dropped
+            .inflate => {
                 if (to < gz.pos) gz.rewind();
                 var skip: [0x1000]u8 = undefined;
                 while (gz.pos < to) {
@@ -259,13 +239,12 @@ pub const Gz = struct {
         }
     }
 
-    /// The uncompressed position; null after a failure.
+    /// null after a failure.
     pub fn tell(gz: *const Gz) ?u32 {
         return if (gz.failed) null else gz.pos;
     }
 
-    /// Ends the file (a written one gets its trailer) and frees it, also when it fails: then an earlier call
-    /// failed, or the end could not be written. The file under it is the caller's to close.
+    /// Frees also when it fails.
     pub fn close(gz: *Gz) error{ ReadFailed, WriteFailed }!void {
         defer gz.destroy();
         const m = gz.mode();
@@ -283,7 +262,6 @@ pub const Gz = struct {
         try d.out.writer.flush();
     }
 
-    /// Reads up to buf.len bytes of what the file holds: fewer at its end, or on an error (then `failed`).
     fn readSome(gz: *Gz, buf: []u8) usize {
         const n = switch (gz.kind) {
             .plain => readInto(&gz.in.reader, buf, &gz.failed),
@@ -291,7 +269,7 @@ pub const Gz = struct {
                 const n = readInto(&inf.dec.reader, buf, &gz.failed);
                 inf.crc.update(buf[0..n]);
                 inf.size +%= @intCast(n);
-                if (n < buf.len and !gz.failed) { // the end: the trailer must match
+                if (n < buf.len and !gz.failed) { // at the end
                     const t = inf.dec.container_metadata.gzip;
                     if (t.crc != inf.crc.final() or t.count != inf.size) gz.failed = true;
                 }
@@ -303,7 +281,6 @@ pub const Gz = struct {
         return n;
     }
 
-    /// Back to the start of a file read.
     fn rewind(gz: *Gz) void {
         gz.in = .init(gz.file, &gz.in_buf, 0, std.math.maxInt(u32));
         if (gz.kind == .inflate) gz.kind.inflate.init(&gz.in.reader);
@@ -321,35 +298,28 @@ pub const Gz = struct {
     }
 };
 
-// ---- zip archives -------------------------------------------------------------------------------------------
-
-/// A zip archive (one disk, no zip64, stored or deflated entries), with a current entry, which can be opened
-/// and read. As minizip's unzip, which the game's file system was written against.
+/// A zip archive (one disk, no zip64, stored or deflated entries) as minizip's unzip: a current entry, which
+/// can be opened and read.
 pub const Zip = struct {
     gpa: Allocator,
     file: File,
-    /// what is before the archive in the file (central directory offsets do not count it)
+    /// the bytes before the archive, which its offsets do not count
     base: u32,
-    /// the central directory: where (without base) and how many entries
     cd_start: u32,
     count: u32,
-    /// the current entry: its central record's position (without base) and index, and the record
+    /// the current entry's central record and its index
     pos: u32,
     num: u32,
     ok: bool = false,
     cur: Central = undefined,
-    /// the open entry, if any (the buffers stay for the next one)
     open_: bool = false,
     entry: ?*Entry = null,
 
-    /// An entry's position in the archive, to make it current again without walking to it.
     pub const Pos = struct { pos: u32, num: u32 };
 
-    /// The current entry.
     pub const Info = struct {
         size: u32,
-        /// DOS date and time (date in the high half)
-        dos_date: u32,
+        dos_date: u32, // date in the high half
     };
 
     const Central = struct {
@@ -376,9 +346,9 @@ pub const Zip = struct {
         failed: bool,
     };
 
-    /// Opens an archive; its first entry is current.
+    /// The first entry is current.
     pub fn open(gpa: Allocator, file: File) error{ OutOfMemory, ReadFailed, NotZip }!*Zip {
-        // the end of central directory record, in the last 64K + 22 bytes (it ends with a comment of up to 64K)
+        // the end of central directory record is in the last 22 bytes + a comment of up to 64K
         const size = try file.size();
         if (size < 22) return error.NotZip;
         const tail_len = @min(size, 0xffff + 22);
@@ -397,7 +367,7 @@ pub const Zip = struct {
         const count = std.mem.readInt(u16, end[10..12], .little);
         const cd_size = std.mem.readInt(u32, end[12..16], .little);
         const cd_start = std.mem.readInt(u32, end[16..20], .little);
-        if (disk != 0 or cd_disk != 0 or on_disk != count) return error.NotZip; // one disk only
+        if (disk != 0 or cd_disk != 0 or on_disk != count) return error.NotZip;
         if (@as(u64, cd_start) + cd_size > end_pos) return error.NotZip;
 
         const zip = try gpa.create(Zip);
@@ -410,23 +380,21 @@ pub const Zip = struct {
             .pos = cd_start,
             .num = 0,
         };
-        if (count > 0) zip.readCurrent() catch {}; // the first entry; without it, current() is null
+        if (count > 0) zip.readCurrent() catch {};
         return zip;
     }
 
-    /// Closes the archive and its open entry. The file under it is the caller's to close.
     pub fn close(zip: *Zip) void {
         if (zip.entry) |e| zip.gpa.destroy(e);
         zip.gpa.destroy(zip);
     }
 
-    /// The current entry, null when there is none (an empty archive, or its record could not be read).
     pub fn current(zip: *const Zip) ?Info {
         if (!zip.ok) return null;
         return .{ .size = zip.cur.usize, .dos_date = zip.cur.dos_date };
     }
 
-    /// The current entry's name, cut to buf.len.
+    /// Cut to buf.len.
     pub fn name(zip: *Zip, buf: []u8) error{ NoEntry, ReadFailed }![]u8 {
         if (!zip.ok) return error.NoEntry;
         const n = @min(zip.cur.name_len, buf.len);
@@ -434,7 +402,6 @@ pub const Zip = struct {
         return buf[0..n];
     }
 
-    /// Makes the next entry current.
     pub fn next(zip: *Zip) error{ EndOfList, ReadFailed, NotZip }!void {
         if (!zip.ok or zip.num + 1 >= zip.count) return error.EndOfList;
         zip.pos +%= 46 + @as(u32, zip.cur.name_len) + zip.cur.extra_len + zip.cur.comment_len;
@@ -442,13 +409,12 @@ pub const Zip = struct {
         try zip.readCurrent();
     }
 
-    /// The current entry's position, for setPos; null without one, or while an entry is open.
+    /// null also while an entry is open.
     pub fn getPos(zip: *const Zip) ?Pos {
         if (!zip.ok or zip.open_) return null;
         return .{ .pos = zip.pos, .num = zip.num };
     }
 
-    /// Makes the entry at a position from getPos current (not while an entry is open).
     pub fn setPos(zip: *Zip, p: Pos) error{ EntryOpen, ReadFailed, NotZip }!void {
         if (zip.open_) return error.EntryOpen;
         zip.pos = p.pos;
@@ -456,7 +422,7 @@ pub const Zip = struct {
         try zip.readCurrent();
     }
 
-    /// Opens the current entry for reading, from its start (an entry already open is closed first).
+    /// Closes an open entry first.
     pub fn openEntry(zip: *Zip) error{ NoEntry, Unsupported, NotZip, ReadFailed, OutOfMemory }!void {
         if (!zip.ok) return error.NoEntry;
         if (zip.open_) zip.closeEntry() catch {};
@@ -482,8 +448,7 @@ pub const Zip = struct {
         zip.open_ = true;
     }
 
-    /// Reads up to buf.len bytes of the open entry: how many, 0 at its end. Damaged data, or an archive that
-    /// ends early or cannot be read: error.DataError, from then on.
+    /// 0 at the entry's end. After error.DataError, every read fails.
     pub fn read(zip: *Zip, buf: []u8) error{ NoEntryOpen, DataError }!usize {
         if (!zip.open_) return error.NoEntryOpen;
         const e = zip.entry.?;
@@ -501,12 +466,11 @@ pub const Zip = struct {
         return n;
     }
 
-    /// The position in the open entry; null without one.
     pub fn tell(zip: *const Zip) ?u32 {
         return if (zip.open_) zip.entry.?.total else null;
     }
 
-    /// Closes the open entry. As minizip, the CRC is checked only for an entry read to its end.
+    /// As minizip, the CRC is checked only for an entry read to its end.
     pub fn closeEntry(zip: *Zip) error{ NoEntryOpen, CrcMismatch }!void {
         if (!zip.open_) return error.NoEntryOpen;
         zip.open_ = false;
@@ -514,7 +478,6 @@ pub const Zip = struct {
         if (e.total == zip.cur.usize and e.crc.final() != zip.cur.crc) return error.CrcMismatch;
     }
 
-    /// Reads the current entry's central record.
     fn readCurrent(zip: *Zip) error{ ReadFailed, NotZip }!void {
         zip.ok = false;
         var h: [46]u8 = undefined;
@@ -546,9 +509,7 @@ pub const Zip = struct {
     }
 };
 
-// ---- in-memory inflate --------------------------------------------------------------------------------------
-
-/// An inflate stream over raw deflate data in memory, which must stay until close.
+/// Raw deflate data in memory, which must stay until close.
 pub const Mem = struct {
     gpa: Allocator,
     in: Reader,
@@ -565,7 +526,7 @@ pub const Mem = struct {
         return m;
     }
 
-    /// Inflates up to buf.len bytes: how many (fewer at the end of the data, or on damaged data).
+    /// Fewer than buf.len at the end, and on damaged data.
     pub fn read(m: *Mem, buf: []u8) usize {
         if (m.failed) return 0;
         return readInto(&m.dec.reader, buf, &m.failed);
