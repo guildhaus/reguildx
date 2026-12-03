@@ -12,6 +12,10 @@ pub const zio = @import("zio.zig");
 pub const form = @import("form.zig");
 /// Patches to .form files (tools/form.zig).
 pub const form_patch = @import("form_patch.zig");
+/// Zip archives, written (the game reads them through zio.zig).
+pub const zip = @import("zip.zig");
+/// The archives made of assets/ (tools/form.zig).
+pub const assets = @import("assets.zig");
 
 comptime {
     _ = @import("zio_c.zig");
@@ -23,4 +27,6 @@ test {
     _ = @import("zio_c.zig");
     _ = @import("form.zig");
     _ = @import("form_patch.zig");
+    _ = @import("zip.zig");
+    _ = @import("assets.zig");
 }

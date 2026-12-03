@@ -4,11 +4,7 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
-pub const Entry = struct {
-    /// as stored, with forward slashes (e.g. "Menu/OPTIONS_GAME.form")
-    name: []const u8,
-    data: []const u8,
-};
+pub const Entry = @import("assets").zip.Entry;
 
 /// Every file of the archive at `path`, in the archive's order; allocated in `arena`.
 pub fn readAll(io: Io, arena: Allocator, dir: Io.Dir, path: []const u8) ![]Entry {

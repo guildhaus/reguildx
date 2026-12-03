@@ -138,15 +138,15 @@ pub fn build(b: *std.Build) void {
     b.step("cdb", "write compile_commands.json and .zed/settings.json (editors; BUILDING.md)").dependOn(&cdb_run.step);
 
     // ---- form: the .form files as ZON (tools/form.zig) ----------------------------------------------------------
-    // form_patch.zig with form.zig, from the Zig half (the game will patch at start too)
-    const form_mod = b.createModule(.{ .root_source_file = b.path("src/zig/form_patch.zig"), .target = b.graph.host, .optimize = .debug });
+    // assets.zig with form_patch.zig, form.zig and zip.zig, from the Zig half (the game will patch at start too)
+    const assets_mod = b.createModule(.{ .root_source_file = b.path("src/zig/assets.zig"), .target = b.graph.host, .optimize = .debug });
     const form_tool = b.addExecutable(.{
         .name = "form",
         .root_module = b.createModule(.{
             .root_source_file = b.path("tools/form.zig"),
             .target = b.graph.host,
             .optimize = .debug,
-            .imports = &.{.{ .name = "form_patch", .module = form_mod }},
+            .imports = &.{.{ .name = "assets", .module = assets_mod }},
         }),
     });
     const form_run = b.addRunArtifact(form_tool);
@@ -159,6 +159,15 @@ pub fn build(b: *std.Build) void {
     forms_run.addDirectoryArg(b.graph.path(.install_prefix, "forms"));
     forms_run.has_side_effects = true;
     b.step("forms", "unpack the install's forms as ZON into <prefix>/forms").dependOn(&forms_run.step);
+
+    // ---- assets: the patches in assets/ applied to the install's archives, as <prefix>/assets/forms.bin5 ---------
+    const pack_run = b.addRunArtifact(form_tool);
+    pack_run.addArgs(&.{ "pack", b.pathJoin(&.{ game_dir, "Resources" }) });
+    pack_run.addDirectoryArg(b.path("assets"));
+    for (listAssets(b, "assets")) |f| pack_run.addFileInput(b.path(f));
+    const packed_dir = pack_run.addOutputDirectoryArg("assets");
+    const install_assets = b.addInstallDirectory(.{ .source_dir = packed_dir, .install_dir = .prefix, .install_subdir = "assets" });
+    b.step("assets", "apply assets/ to the install's archives: <prefix>/assets/forms.bin5").dependOn(&install_assets.step);
 
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
@@ -216,6 +225,28 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
         "-Wno-incompatible-function-pointer-types",
     }) catch @panic("OOM");
     return flags.items;
+}
+
+/// Every file under `sub_path` (a directory argument alone is not hashed: each file is an input of its own).
+fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
+    const io = b.graph.io;
+    const full = b.root.joinString(b.graph.arena, sub_path) catch @panic("OOM");
+    var dir = std.Io.Dir.cwd().openDir(io, full, .{ .iterate = true }) catch |err|
+        std.debug.panic("cannot open {s}: {t}", .{ sub_path, err });
+    defer dir.close(io);
+    // as listCSources: a file added or removed in any folder re-runs the configuration
+    b.dependOnDirectoryContents(b.path(sub_path));
+    var files: std.ArrayList([]const u8) = .empty;
+    var walker = dir.walk(b.graph.arena) catch @panic("OOM");
+    while (walker.next(io) catch |err| std.debug.panic("cannot list {s}: {t}", .{ sub_path, err })) |entry| {
+        const path = b.pathJoin(&.{ sub_path, entry.path });
+        switch (entry.kind) {
+            .directory => b.dependOnDirectoryContents(b.path(path)),
+            .file => files.append(b.graph.arena, path) catch @panic("OOM"),
+            else => {},
+        }
+    }
+    return files.items;
 }
 
 /// Every .c file directly in `sub_path`: a C file moved to Zig is simply deleted, no list to keep.

@@ -50,7 +50,8 @@ tools\bootstrap.cmd
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
-.toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack, patch)
+.toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack, patch, pack)
+.toolchain\zig\zig build assets                       :: assets/ applied to the install: zig-out/assets/forms.bin5
 ```
 
 ## Forms
@@ -65,6 +66,13 @@ A change to a form is a patch (`src/zig/form_patch.zig`), not a copy of the form
 the form it changes, and windows and items are named by index (`.@"13"`). A window's fields replace the
 original's, an item is replaced whole, an index one past the end appends.
 `zig build form -- patch <original.form> <patch.zon> <out.form>` applies one.
+
+The repository's patches are in `assets/`, a folder per archive: `assets/forms/Menu/OPTIONS_GAME.zon` patches
+`Menu/OPTIONS_GAME.form` of `forms.bin*` (the highest-ranking archive that holds it, `.bin5` over `.bin0` over
+`.bin`, names ignoring case as the game does). `zig build assets` applies them to the install's archives and
+zips the results as `zig-out/assets/forms.bin5` (`src/zig/assets.zig`, `src/zig/zip.zig`), which the game's vfs
+prefers to the originals: its entries carry the latest date a zip can hold. It re-runs when a file under
+`assets/` changes. Only `forms/` and form patches so far.
 
 | option | default |
 |---|---|

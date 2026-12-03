@@ -1,0 +1,11 @@
+// The options menu's game page: a row for the intro-movie toggle below the last one.
+.{
+    .original = "2c892a047bb341d2eb0b721d4980ba37144624e201220f14cb6b18a3d091e0ae",
+    .windows = .{
+        .@"1" = .{
+            .items = .{
+                .@"13" = .{ .slider = .{ .x = 208, .y = 328, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+            },
+        },
+    },
+}

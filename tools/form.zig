@@ -4,11 +4,13 @@
 //!   form unpack <archive> <dir>           every form of an archive (forms.bin0), as <dir>/<entry>.zon
 //!   form encode <in.zon> <out.form>
 //!   form patch <original.form> <patch.zon> <out.form>
+//!   form pack <Resources> <assets> <out dir>    the archives assets/ makes of the install's (forms.bin5)
 //!
 //! A decoded form starts with comments naming its source and the SHA-256 of its bytes (a patch's `.original`).
 
 const std = @import("std");
-const form_patch = @import("form_patch");
+const assets = @import("assets");
+const form_patch = assets.form_patch;
 const form = form_patch.form;
 const archive = @import("archive.zig");
 const Io = std.Io;
@@ -37,6 +39,7 @@ pub fn main(init: std.process.Init) !void {
         };
         return writeFile(io, cwd, args[4], bytes);
     }
+    if (args.len == 5 and std.mem.eql(u8, args[1], "pack")) return pack(init, args[2], args[3], args[4]);
     if (args.len != 4) fatal("{s}", .{usage});
     const cmd, const in, const out = .{ args[1], args[2], args[3] };
 
@@ -72,6 +75,52 @@ pub fn main(init: std.process.Init) !void {
         };
         try writeFile(io, cwd, out, bytes);
     } else fatal("{s}", .{usage});
+}
+
+/// Every file under `assets_path` a patch, the archives of the install's `resources` they name the originals;
+/// writes assets.pack's archives to `out`.
+fn pack(init: std.process.Init, resources: []const u8, assets_path: []const u8, out: []const u8) !void {
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const cwd = Dir.cwd();
+
+    var patches: std.ArrayList(assets.Patch) = .empty;
+    var bases: std.ArrayList([]const u8) = .empty;
+    var dir = cwd.openDir(io, assets_path, .{ .iterate = true }) catch |err| fatal("cannot open {s}: {t}", .{ assets_path, err });
+    defer dir.close(io);
+    var walker = try dir.walk(arena);
+    while (try walker.next(io)) |e| {
+        if (e.kind != .file) continue;
+        const name = try std.mem.replaceOwned(u8, arena, e.path, "\\", "/");
+        if (std.mem.indexOfScalar(u8, name, '/')) |slash| try bases.append(arena, name[0..slash]);
+        const path = try std.fmt.allocPrint(arena, "{s}/{s}", .{ assets_path, name });
+        const source = dir.readFileAllocOptions(io, e.path, arena, .unlimited, .of(u8), 0) catch |err| fatal("cannot read {s}: {t}", .{ path, err });
+        try patches.append(arena, .{ .name = name, .path = path, .source = source });
+    }
+
+    // the archives the folders name (each read once)
+    var originals: std.ArrayList(assets.Archive) = .empty;
+    var res = cwd.openDir(io, resources, .{ .iterate = true }) catch |err| fatal("cannot open {s}: {t}", .{ resources, err });
+    defer res.close(io);
+    var it = res.iterate();
+    while (try it.next(io)) |e| {
+        if (e.kind != .file) continue;
+        for (bases.items) |base| {
+            if (assets.rank(e.name, base) == null) continue;
+            const path = try std.fs.path.join(arena, &.{ resources, e.name });
+            const entries = archive.readAll(io, arena, cwd, path) catch |err| fatal("cannot read the archive {s}: {t}", .{ path, err });
+            try originals.append(arena, .{ .name = try arena.dupe(u8, e.name), .entries = entries });
+            break;
+        }
+    }
+
+    var message: []const u8 = "";
+    const outputs = assets.pack(init.gpa, arena, originals.items, patches.items, &message) catch |err| switch (err) {
+        error.Invalid => fatal("{s}", .{message}),
+        else => |e| return e,
+    };
+    try cwd.createDirPath(io, out);
+    for (outputs) |o| try writeFile(io, cwd, try std.fs.path.join(arena, &.{ out, o.name }), o.data);
 }
 
 fn decodeToZon(arena: Allocator, name: []const u8, bytes: []const u8) ![]const u8 {
