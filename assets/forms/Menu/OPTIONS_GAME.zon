@@ -1,10 +1,27 @@
-// The options menu's game page: a row for the intro-movie toggle below the last one.
+// The options menu's game page: a row for the intro-movie toggle. The frame cannot grow (sv_FitForm sizes it to
+// its picture), so the rows move up instead: the gap under the first row shrinks from 48 to 24 px, as above the
+// other divider, and the new row takes the 24 px that frees.
 .{
     .original = "2c892a047bb341d2eb0b721d4980ba37144624e201220f14cb6b18a3d091e0ae",
     .windows = .{
+        // the rows; item 0 stays at y 8
         .@"1" = .{
             .items = .{
-                .@"13" = .{ .slider = .{ .x = 208, .y = 328, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"1" = .{ .slider = .{ .x = 208, .y = 48, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"2" = .{ .slider = .{ .x = 208, .y = 72, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"3" = .{ .slider = .{ .x = 208, .y = 96, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"4" = .{ .slider = .{ .x = 208, .y = 120, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"5" = .{ .slider = .{ .x = 208, .y = 184, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"6" = .{ .slider = .{ .x = 208, .y = 208, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                // the dividers
+                .@"7" = .{ .picture = .{ .x = 72, .y = 32, .pic = "_TOOL_TIP_BIG+1", .type = 5, .kind = 1 } },
+                .@"8" = .{ .picture = .{ .x = 72, .y = 168, .pic = "_TOOL_TIP_BIG+1", .type = 5, .kind = 1 } },
+                .@"9" = .{ .slider = .{ .x = 208, .y = 144, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"10" = .{ .slider = .{ .x = 208, .y = 232, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"11" = .{ .slider = .{ .x = 208, .y = 256, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                .@"12" = .{ .slider = .{ .x = 208, .y = 280, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
+                // new: the intro movies
+                .@"13" = .{ .slider = .{ .x = 208, .y = 304, .pic = "_SLIDER_GOLD_WAAGERECHT", .length = 140, .flags = 2 } },
             },
         },
     },
