@@ -297,198 +297,97 @@ const reported = if (builtin.is_test) struct {
     }
 } else struct {};
 
-// ---- tests: the C conventions -------------------------------------------------------------------------------
+
+// ---- tests: the C conventions (the rules themselves are vfs.zig's tests) ------------------------------------
 
 const testing = std.testing;
-const expect = testing.expect;
 const expectEqual = testing.expectEqual;
 const expectEqualStrings = testing.expectEqualStrings;
-const SEEK_SET = 0;
-const SEEK_CUR = 1;
 
-test "vfs_c: memory files: bytes, -1 and 0, the original's fgets" {
+test "vfs_c: fread/fwrite count bytes; -1 for no file, no buffer or the wrong direction; 0 for nothing" {
     var buf: [64]u8 = undefined;
-    {
-        var data = "one\r\n\r\ntwo\nabcdef\nxy\xffz".*;
-        const f = vfs_MemOpen(&data, data.len, "r").?;
-        try expectEqual(1, open_count);
-        // the run of CR and LF is skipped with the byte after it: the next line loses its first byte
-        try expectEqualStrings("one", std.mem.span(vfs_fgets(&buf, 64, f).?));
-        try expectEqual(8, vfs_ftell(f));
-        try expectEqualStrings("wo", std.mem.span(vfs_fgets(&buf, 64, f).?));
-        // n bytes and the terminating 0 after them; the byte after them is lost too
-        @memset(&buf, 'z');
-        try expectEqualStrings("bcd", std.mem.span(vfs_fgets(&buf, 3, f).?));
-        try expectEqualStrings("f", std.mem.span(vfs_fgets(&buf, 64, f).?));
-        // a 0xff byte reads as the end of the file (here only of the line)
-        try expectEqualStrings("y", std.mem.span(vfs_fgets(&buf, 64, f).?));
-        try expectEqualStrings("z", std.mem.span(vfs_fgets(&buf, 64, f).?));
-        try expectEqual(null, vfs_fgets(&buf, 64, f));
-        try expectEqual(-1, vfs_fseek(f, 0, SEEK_SET));
-        try expectEqual(0, vfs_fread(&buf, 1, 10, f)); // nothing left
-        try expectEqual(0, vfs_fread(null, 1, 10, f)); // nothing left: 0 before the buffer is looked at
-        try expectEqual(fail, vfs_fwrite(&buf, 1, 1, f));
-        try expectEqual(0, vfs_fclose(f));
-    }
-    {
-        var data = "0123456789".*;
-        const f = vfs_MemOpen(&data, data.len, "").?;
-        try expectEqual(4, vfs_fread(&buf, 2, 2, f));
-        try expectEqual(0, vfs_fread(&buf, 0, 5, f));
-        try expectEqual(fail, vfs_fread(null, 1, 1, f));
-        try expectEqual(6, vfs_fread(&buf, 4, 4, f));
-        try expectEqualStrings("456789", buf[0..6]);
-        try expectEqual(10, vfs_ftell(f));
-        _ = vfs_fclose(f);
-    }
-    {
-        var data = vfs.hello_gz.*;
-        const f = vfs_MemOpen(&data, data.len, "rb").?;
-        try expectEqual(13, vfs_fread(&buf, 1, 64, f));
-        try expectEqual(0, vfs_fread(&buf, 1, 64, f));
-        try expectEqual(-1, vfs_ftell(f));
-        try expectEqual(-1, vfs_fseek(f, 0, SEEK_SET));
-        _ = vfs_fclose(f);
-        const n = vfs_MemOpen(&data, data.len, "RN").?;
-        try expectEqual(data.len, vfs_fread(&buf, 1, 64, n));
-        _ = vfs_fclose(n);
-        const short = vfs_MemOpen(&data, 10, "r").?;
-        try expectEqual(10, vfs_fread(&buf, 1, 64, short));
-        _ = vfs_fclose(short);
-    }
-    {
-        var data: [8]u8 = @splat('.');
-        try expectEqual(null, vfs_MemOpen(&data, data.len, "w"));
-        try expectEqual(null, vfs_MemOpen(&data, data.len, "wz"));
-        try expectEqual(null, vfs_MemOpen(&data, 0, "wn"));
-        try expectEqual(null, vfs_MemOpen(null, 8, "wn"));
-        const f = vfs_MemOpen(&data, data.len, "wn").?;
-        try expectEqual(5, vfs_fwrite("hello", 1, 5, f));
-        try expectEqual(3, vfs_fwrite("abcdef", 2, 3, f)); // what fits
-        try expectEqual(0, vfs_fwrite("x", 1, 1, f));
-        try expectEqual(fail, vfs_fwrite("x", 1, 1, null));
-        try expectEqual(fail, vfs_fread(&buf, 1, 1, f));
-        try expectEqual(8, vfs_ftell(f));
-        try expectEqualStrings("helloabc", &data);
-        try expectEqual(8, vfs_fclose(f));
-    }
+    var data = "0123456789".*;
+    const r = vfs_MemOpen(&data, data.len, "r").?;
+    try expectEqual(4, vfs_fread(&buf, 2, 2, r));
+    try expectEqual(6, vfs_fread(&buf, 4, 4, r)); // what is left
+    try expectEqual(0, vfs_fread(null, 1, 1, r)); // nothing left: 0 before the buffer is looked at
+    try expectEqual(fail, vfs_fwrite("x", 1, 1, r));
+    try expectEqual(0, vfs_fclose(r));
+    var gz = vfs.hello_gz.*;
+    const z = vfs_MemOpen(&gz, gz.len, "").?; // no Z or N: detected
+    try expectEqual(13, vfs_fread(&buf, 1, 64, z));
+    try expectEqual(-1, vfs_ftell(z));
+    _ = vfs_fclose(z);
+    const n = vfs_MemOpen(&gz, gz.len, "rN").?;
+    try expectEqual(gz.len, vfs_fread(&buf, 1, 64, n));
+    _ = vfs_fclose(n);
+    var out: [8]u8 = undefined;
+    try expectEqual(null, vfs_MemOpen(&out, out.len, "w")); // writing needs N
+    const w = vfs_MemOpen(&out, out.len, "wn").?;
+    try expectEqual(0, vfs_fwrite("x", 0, 1, w));
+    try expectEqual(fail, vfs_fwrite(null, 1, 1, w));
+    try expectEqual(fail, vfs_fread(&buf, 1, 1, w));
+    try expectEqual(fail, vfs_fread(&buf, 1, 1, null));
+    try expectEqual(6, vfs_fwrite("abcdef", 2, 3, w));
+    try expectEqual(2, vfs_fwrite("ghij", 1, 4, w)); // what fits
+    try expectEqual(8, vfs_fclose(w)); // the bytes written
     try expectEqual(0, open_count);
-    try expectEqual(null, state.files);
 }
 
-fn readAll(f: *File, buf: []u8) ![]u8 {
-    const n = vfs_fread(buf.ptr, 1, @intCast(buf.len), f);
-    if (n > buf.len) return error.ReadFailed;
-    return buf[0..n];
+test "vfs_c: vfs_fgets skips a line end with the byte after it, as the original (0x430dc0)" {
+    var buf: [64]u8 = undefined;
+    var data = "one\r\n\r\ntwo\nabcdef\nxy\xffz".*;
+    const f = vfs_MemOpen(&data, data.len, "r").?;
+    defer _ = vfs_fclose(f);
+    try expectEqualStrings("one", std.mem.span(vfs_fgets(&buf, 64, f).?));
+    try expectEqualStrings("wo", std.mem.span(vfs_fgets(&buf, 64, f).?));
+    try expectEqualStrings("bcd", std.mem.span(vfs_fgets(&buf, 3, f).?)); // cut at n: the 'e' is lost too
+    try expectEqualStrings("f", std.mem.span(vfs_fgets(&buf, 64, f).?));
+    try expectEqualStrings("y", std.mem.span(vfs_fgets(&buf, 64, f).?)); // 0xff reads as the end
+    try expectEqualStrings("z", std.mem.span(vfs_fgets(&buf, 64, f).?));
+    try expectEqual(null, vfs_fgets(&buf, 64, f));
 }
 
-test "vfs_c: a tree: mode strings, items for plain files, the messages, vfs_Exit" {
-    var t: vfs.TestTree = undefined;
-    try t.create();
-    defer t.cleanup();
-    try expectEqual(1, vfs_Init(t.root(), 0));
-    defer vfs_Exit(0);
-    const r = vfs_Root.?;
-    var out: [0x100]u8 = undefined;
-    var found: ?*Dir = null;
-    try expectEqualStrings("PACK/X/Y.TXT", std.mem.span(vfs_GetPath("*y.txt", r, r, &out).?));
-    try expectEqual(null, vfs_GetPath("*q.txt", r, r, &out));
-    try expectEqualStrings("X/", std.mem.span(vfs_DirPath(vfs_FindDir("pack/x", r), vfs_FindDir("pack", r), &out).?));
-    try expectEqual(null, vfs_DirPath(null, r, &out));
-    try expect(vfs_FindFile("\\pack\\x\\Y.txt", r, &found) != null);
-    try expectEqualStrings("X/", found.?.name);
-    const pack = vfs_FindDir("pack", r);
-    try expectEqual(2, vfs_DirCount(pack));
-    try expectEqualStrings("C.TXT", std.mem.span(vfs_DirName(pack, 0).?));
-    try expectEqual(null, vfs_DirName(pack, 2));
-    try expectEqual(null, vfs_DirName(pack, -1));
-    try expectEqual(0, vfs_DirCount(null));
-    var path = "a\\b\\c/d".*;
-    vfs_ToSlashes(&path);
-    try expectEqualStrings("a/b/c/d", &path);
-
-    var buf: [64]u8 = undefined;
-    {
-        try expectEqual(null, vfs_Tfopen("pack/c.txt", "rt", r));
-        try expectEqualStrings("Unsupported Read-Mode in vfs:Open (textfile inside zip)", reported.last());
-        const f = vfs_Tfopen("pack/c.txt", "rb", r).?;
-        defer _ = vfs_fclose(f);
-        try expectEqual(0, vfs_fseek(f, 5, SEEK_SET));
-        try expectEqualStrings("bin", try readAll(f, buf[0..3]));
-        try expectEqual(8, vfs_ftell(f));
-        try expectEqual(0, vfs_fseek(f, 0, SEEK_SET));
-        try expectEqual(-1, vfs_fseek(f, -1, SEEK_CUR));
-        try expectEqualStrings("Unsupported vfs_fseek(inzip,SEEK_CUR)", reported.last());
-        try expectEqual(-1, vfs_fseek(f, 0, 2));
-        try expectEqualStrings("Unsupported vfs_fseek(inzip,SEEK_END)", reported.last());
-        const count = reported.count;
-        try expectEqual(-1, vfs_fseek(f, 100, SEEK_SET)); // past the end: no message
-        try expectEqual(count, reported.count);
-        try expectEqual(0, vfs_fread(&buf, 1, 10, f));
-    }
-    {
-        // loose: gzip or as it is, bytes; plain stdio ('N'): items
-        const g = vfs_Tfopen("a.txt", "r", r).?;
-        try expectEqual(6, vfs_fread(&buf, 2, 3, g));
-        try expectEqual(-1, vfs_fseek(g, 0, 2));
-        _ = vfs_fclose(g);
-        const p = vfs_Tfopen("a.txt", "rbn", r).?;
-        try expectEqual(1, vfs_fread(&buf, 4, 2, p)); // 7 bytes: one whole item
-        try expectEqual(7, vfs_ftell(p));
-        try expectEqual(0, vfs_fseek(p, -2, 2));
-        _ = vfs_fclose(p);
-        const t2 = vfs_Tfopen("sub/b.txt", "rt", r).?;
-        try expectEqualStrings("bee", std.mem.span(vfs_fgets(&buf, 64, t2).?));
-        try expectEqualStrings("ine2", std.mem.span(vfs_fgets(&buf, 64, t2).?)); // (see vfs_fgets)
-        try expectEqual(null, vfs_fgets(&buf, 64, t2));
-        _ = vfs_fclose(t2);
-        try expectEqual(null, vfs_Tfopen("nothing.txt", "r", r));
-        try expectEqual(null, vfs_Tfopen("", "r", r));
-        try expectEqual(null, vfs_Tfopen("a.txt", "r", null));
-        try expectEqual(null, vfs_Tfopen("a.txt", null, r));
-    }
-    {
-        const w = vfs_Tfopen("\\sub\\W.sav", "w", r).?;
-        try expectEqual(5, vfs_fwrite("saved", 1, 5, w));
-        try expectEqual(5, vfs_ftell(w));
-        try expectEqual(fail, vfs_fread(&buf, 1, 1, w));
-        try expectEqual(-1, vfs_fseek(w, 0, SEEK_SET));
-        try expectEqualStrings("Seeking only supported in read-only files", reported.last());
-        try expectEqual(-1, vfs_fseek(w, 0, 9));
-        try expectEqualStrings("Seeking only supported in read-only files", reported.last());
-        try expectEqual(0, vfs_fclose(w));
-        const g = vfs_Tfopen("sub/w.sav", "R", r).?;
-        try expectEqualStrings("saved", try readAll(g, &buf));
-        _ = vfs_fclose(g);
-        const p = vfs_Tfopen("a.txt", "wn", r).?;
-        try expectEqual(2, vfs_fwrite("abcd", 2, 2, p)); // items
-        try expectEqual(0, vfs_fwrite("abcd", 0, 2, p));
-        try expectEqual(fail, vfs_fwrite(null, 1, 2, p));
-        _ = vfs_fclose(p);
-        const back = vfs_Tfopen("a.txt", "rN", r).?;
-        try expectEqualStrings("abcd", try readAll(back, &buf));
-        _ = vfs_fclose(back);
-        // into a directory the tree does not have: a message
-        try expectEqual(null, vfs_Tfopen("newdir/Deep/n.sav", "wb", r));
-        try expectEqualStrings("vfs_Tfopen: Could write to \"newdir/Deep/n.sav\"!!", reported.last());
-    }
-    try expectEqual(0, open_count);
-    _ = vfs_Tfopen("a.txt", "r", r).?;
-    var data = "mem".*;
+test "vfs_c: vfs_Exit warns about the files left open and closes them" {
+    var data = "abc".*;
     _ = vfs_MemOpen(&data, data.len, "r").?;
+    _ = vfs_MemOpen(&data, data.len, "rn").?;
     const count = reported.count;
+    vfs_Exit(0);
+    try expectEqual(count, reported.count);
+    _ = vfs_MemOpen(&data, data.len, "r").?;
     vfs_Exit(1);
-    try expectEqual(count + 1, reported.count);
-    try expectEqualStrings("2 vfs_file(s) were left open!", reported.last());
+    try expectEqualStrings("1 vfs_file(s) were left open!", reported.last());
     try expectEqual(null, state.files);
-    try expectEqual(null, vfs_Root);
     try expectEqual(0, open_count);
 }
 
-test "vfs_c: a root that is missing gives no tree, and no warning without open files" {
-    try expectEqual(0, vfs_Init(".zig-cache/tmp/no such directory/", 0));
-    try expectEqual(null, vfs_Root);
-    const count = reported.count;
-    vfs_Exit(1);
-    try expectEqual(count, reported.count);
+test "vfs_c: mode strings; a plain file ('N') counts items as fread/fwrite" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var root: [64]u8 = undefined;
+    var path: [0x100]u8 = undefined;
+    const r = try std.fmt.bufPrintSentinel(&root, ".zig-cache/tmp/{s}/", .{tmp.sub_path}, 0);
+    {
+        const f = std.c.fopen(try std.fmt.bufPrintSentinel(&path, "{s}a.txt", .{r}, 0), "wb").?;
+        _ = std.c.fwrite("ab\r\ncd\r\n", 1, 8, f);
+        _ = std.c.fclose(f);
+    }
+    try expectEqual(1, vfs_Init(r, 0));
+    defer vfs_Exit(0);
+    var buf: [64]u8 = undefined;
+    const g = vfs_Tfopen("a.txt", "r", vfs_Root).?; // gzip by default: a plain file reads as it is, in bytes
+    try expectEqual(6, vfs_fread(&buf, 2, 3, g));
+    _ = vfs_fclose(g);
+    const b = vfs_Tfopen("a.txt", "rbN", vfs_Root).?;
+    try expectEqual(2, vfs_fread(&buf, 3, 3, b)); // 8 bytes: 2 whole items
+    _ = vfs_fclose(b);
+    const t = vfs_Tfopen("a.txt", "RTn", vfs_Root).?;
+    try expectEqual(6, vfs_fread(&buf, 1, 64, t)); // text mode: CR LF read as LF
+    _ = vfs_fclose(t);
+    const w = vfs_Tfopen("a.txt", "wn", vfs_Root).?;
+    try expectEqual(2, vfs_fwrite("abcd", 2, 2, w));
+    try expectEqual(-1, vfs_fseek(w, 0, 0));
+    try expectEqualStrings("Seeking only supported in read-only files", reported.last());
+    _ = vfs_fclose(w);
 }

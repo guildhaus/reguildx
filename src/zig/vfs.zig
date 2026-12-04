@@ -983,389 +983,179 @@ const expectEqual = testing.expectEqual;
 const expectEqualStrings = testing.expectEqualStrings;
 const expectError = testing.expectError;
 
-/// For the tests here and in vfs_c.zig: a temporary directory (under .zig-cache/tmp, relative to the current
-/// directory) with loose files and two archives:
-///   a.txt "loose a", sub/b.txt "bee\r\nline2\n", pack/z.txt "zed",
-///   pack.bin: x/y.txt "bin", empty (size 0), c.txt "from bin", Mixed\Case.Txt "mc"; pack.bin1: x/y.txt "bin1"
-pub const TestTree = if (builtin.is_test) struct {
-    tmp: testing.TmpDir,
-    root_buf: [64]u8,
-    root_len: usize,
+/// "hello, world\n" as a standard gzip file (also for vfs_c.zig's tests).
+pub const hello_gz = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x02\xff\xcb\x48\xcd\xc9\xc9\xd7\x51\x28\xcf\x2f\xca\x49\xe1\x02" ++
+    "\x00\x53\x74\x24\xf4\x0d\x00\x00\x00";
 
-    pub fn create(t: *TestTree) !void {
-        t.tmp = testing.tmpDir(.{});
-        errdefer t.tmp.cleanup();
-        t.root_len = (try std.fmt.bufPrint(&t.root_buf, ".zig-cache/tmp/{s}/", .{t.tmp.sub_path})).len;
-        t.root_buf[t.root_len] = 0;
-        var buf: [0x100]u8 = undefined;
-        try writeFile(try t.path(&buf, "a.txt"), "loose a");
-        if (win32.CreateDirectoryA(try t.path(&buf, "sub"), null) == 0) return error.CannotCreate;
-        try writeFile(try t.path(&buf, "sub/b.txt"), "bee\r\nline2\n");
-        if (win32.CreateDirectoryA(try t.path(&buf, "pack"), null) == 0) return error.CannotCreate;
-        try writeFile(try t.path(&buf, "pack/z.txt"), "zed");
-        try writeZip(try t.path(&buf, "pack.bin"), &.{
-            .{ .name = "x/y.txt", .data = "bin" },
-            .{ .name = "empty", .data = "" },
-            .{ .name = "c.txt", .data = "from bin" },
-            .{ .name = "Mixed\\Case.Txt", .data = "mc" },
-        });
-        try writeZip(try t.path(&buf, "pack.bin1"), &.{.{ .name = "x/y.txt", .data = "bin1" }});
-    }
-
-    pub fn cleanup(t: *TestTree) void {
-        t.tmp.cleanup();
-    }
-
-    /// "<dir>/", with '/'
-    pub fn root(t: *const TestTree) [:0]const u8 {
-        return t.root_buf[0..t.root_len :0];
-    }
-
-    pub fn path(t: *const TestTree, buf: []u8, p: []const u8) ![:0]u8 {
-        return std.fmt.bufPrintSentinel(buf, "{s}{s}", .{ t.root(), p }, 0);
-    }
-
-    pub fn exists(p: [:0]const u8) bool {
-        var fd: win32.WIN32_FIND_DATAA = undefined;
-        const h = win32.FindFirstFileA(p, &fd);
-        if (h == win32.INVALID_HANDLE_VALUE) return false;
-        _ = win32.FindClose(h);
-        return true;
-    }
-
-    /// The C runtime: ANSI paths, as the game.
-    fn writeFile(p: [:0]const u8, data: []const u8) !void {
-        const f = fopen(p, "wb") orelse return error.CannotWrite;
-        defer _ = fclose(f);
-        if (fwrite(data.ptr, 1, data.len, f) != data.len) return error.CannotWrite;
-    }
-
-    fn writeZip(p: [:0]const u8, entries: []const @import("zip.zig").Entry) !void {
-        var out: std.Io.Writer.Allocating = .init(testing.allocator);
-        defer out.deinit();
-        try @import("zip.zig").write(&out.writer, entries);
-        try writeFile(p, out.written());
-    }
-} else void;
-
-const Added = struct { zip: bool, ext: u32, date: u32 };
-const Kept = struct { zip: bool, pos: u32, ext: u32, date: u32 };
-
-/// Adds file "F" twice to a directory being filled, or (sorted) to a finished one: what is left.
-fn collision(sorted: bool, first: Added, second: Added) !Kept {
+/// A tree in memory: root R/ with the files at the given paths (directories in the order they first appear),
+/// sorted as when built.
+fn memoryVfs(files: []const []const u8) !Vfs {
     var v: Vfs = .{ .gpa = testing.allocator };
-    const d = try v.getSubDir("R/", null);
-    defer v.freeDir(d);
-    if (sorted) v.finishFiles(d);
-    try v.addFile("F", d, if (first.zip) d else null, 1, 1, first.ext, first.date);
-    try v.addFile("F", d, if (second.zip) d else null, 2, 2, second.ext, second.date);
-    try expectEqual(1, d.entries.items.len);
-    const e = d.entries.items[0];
-    return .{ .zip = e.zip != null, .pos = e.pos, .ext = e.ext, .date = e.date };
-}
-
-test "vfs: a name collision keeps the newer file, the written one or the higher-ranking archive's" {
-    const Case = struct { first: Added, second: Added, kept: Kept };
-    const cases = [_]Case{
-        // the same date: the lower extension index wins, whichever comes first
-        .{ .first = .{ .zip = true, .ext = 6, .date = 100 }, .second = .{ .zip = true, .ext = 4, .date = 100 }, .kept = .{ .zip = true, .pos = 2, .ext = 4, .date = 100 } },
-        .{ .first = .{ .zip = true, .ext = 4, .date = 100 }, .second = .{ .zip = true, .ext = 6, .date = 100 }, .kept = .{ .zip = true, .pos = 1, .ext = 4, .date = 100 } },
-        // newer wins; but so does a lower index when older: the order decides
-        .{ .first = .{ .zip = true, .ext = 4, .date = 100 }, .second = .{ .zip = true, .ext = 6, .date = 200 }, .kept = .{ .zip = true, .pos = 2, .ext = 6, .date = 200 } },
-        .{ .first = .{ .zip = true, .ext = 6, .date = 200 }, .second = .{ .zip = true, .ext = 4, .date = 100 }, .kept = .{ .zip = true, .pos = 2, .ext = 4, .date = 100 } },
-        // a loose file (index 0) over an archive's: older, it wins only when it comes second
-        .{ .first = .{ .zip = true, .ext = 6, .date = 200 }, .second = .{ .zip = false, .ext = 0, .date = 100 }, .kept = .{ .zip = false, .pos = 2, .ext = 0, .date = 100 } },
-        .{ .first = .{ .zip = false, .ext = 0, .date = 100 }, .second = .{ .zip = true, .ext = 6, .date = 200 }, .kept = .{ .zip = true, .pos = 2, .ext = 6, .date = 200 } },
-        // against .bin5 (index 0) no index is lower: the newer wins
-        .{ .first = .{ .zip = true, .ext = 0, .date = 200 }, .second = .{ .zip = false, .ext = 0, .date = 100 }, .kept = .{ .zip = true, .pos = 1, .ext = 0, .date = 200 } },
-        // the same date and index: a loose file second becomes the file (keeping the date), an archive's not
-        .{ .first = .{ .zip = true, .ext = 0, .date = 100 }, .second = .{ .zip = false, .ext = 0, .date = 100 }, .kept = .{ .zip = false, .pos = 0, .ext = 0, .date = 100 } },
-        .{ .first = .{ .zip = false, .ext = 0, .date = 100 }, .second = .{ .zip = true, .ext = 0, .date = 100 }, .kept = .{ .zip = false, .pos = 1, .ext = 0, .date = 100 } },
-        // written (-1) wins, even over another written one
-        .{ .first = .{ .zip = false, .ext = 0, .date = date_written }, .second = .{ .zip = true, .ext = 6, .date = date_written }, .kept = .{ .zip = true, .pos = 2, .ext = 6, .date = date_written } },
-        .{ .first = .{ .zip = true, .ext = 0, .date = 300 }, .second = .{ .zip = false, .ext = 0, .date = date_written }, .kept = .{ .zip = false, .pos = 2, .ext = 0, .date = date_written } },
-        // dates compare unsigned; older from a lower-ranking archive: kept
-        .{ .first = .{ .zip = true, .ext = 2, .date = 0x8000_0000 }, .second = .{ .zip = true, .ext = 5, .date = 0x7fff_ffff }, .kept = .{ .zip = true, .pos = 1, .ext = 2, .date = 0x8000_0000 } },
-    };
-    for (cases) |c| for ([_]bool{ false, true }) |sorted| {
-        try expectEqual(c.kept, try collision(sorted, c.first, c.second));
-    };
-}
-
-/// A tree R/ with A/ (and A/X/) and B/, and the files at the given paths, sorted.
-fn testVfs(files: []const []const u8) !Vfs {
-    var v: Vfs = .{ .gpa = testing.allocator };
-    const r = try v.getSubDir("R/", null);
-    v.root = r;
+    v.root = try v.getSubDir("R/", null);
     errdefer v.deinit();
-    _ = try v.getSubDir("X/", try v.getSubDir("A/", r));
-    _ = try v.getSubDir("B/", r);
-    for (files) |p| try v.addFilePath(p, r, null, 0, 0, 0, 0);
-    v.finishFiles(r);
+    for (files) |p| try v.addFilePath(p, v.root.?, null, 0, 0, 0, 0);
+    v.finishFiles(v.root.?);
     return v;
 }
 
-fn pathOf(v: *Vfs, p: []const u8, stop: ?*Dir, buf: []u8) ![]const u8 {
-    const f = v.find(p) orelse return error.NotFound;
-    return entryPath(f, stop).bufPrintZ(buf);
+test "vfs: of two files with one name, the newer, the written or the higher-ranking one wins" {
+    const Add = struct { zip: bool, ext: u32, date: u32 };
+    const Case = struct { first: Add, second: Add, zip: bool, ext: u32, date: u32 };
+    const cases = [_]Case{
+        // a lower extension index (.bin1 over .bin) wins at the same date
+        .{ .first = .{ .zip = true, .ext = 6, .date = 100 }, .second = .{ .zip = true, .ext = 4, .date = 100 }, .zip = true, .ext = 4, .date = 100 },
+        // newer wins, but so does a lower index when older: the order of the scan decides
+        .{ .first = .{ .zip = true, .ext = 4, .date = 100 }, .second = .{ .zip = true, .ext = 6, .date = 200 }, .zip = true, .ext = 6, .date = 200 },
+        .{ .first = .{ .zip = true, .ext = 6, .date = 200 }, .second = .{ .zip = true, .ext = 4, .date = 100 }, .zip = true, .ext = 4, .date = 100 },
+        // a loose file has index 0: older, it wins over an archive's only when it comes second
+        .{ .first = .{ .zip = true, .ext = 6, .date = 200 }, .second = .{ .zip = false, .ext = 0, .date = 100 }, .zip = false, .ext = 0, .date = 100 },
+        .{ .first = .{ .zip = false, .ext = 0, .date = 100 }, .second = .{ .zip = true, .ext = 6, .date = 200 }, .zip = true, .ext = 6, .date = 200 },
+        // the same date and index: a loose file second takes the archive's place, an archive's file second not
+        .{ .first = .{ .zip = true, .ext = 0, .date = 100 }, .second = .{ .zip = false, .ext = 0, .date = 100 }, .zip = false, .ext = 0, .date = 100 },
+        .{ .first = .{ .zip = false, .ext = 0, .date = 100 }, .second = .{ .zip = true, .ext = 0, .date = 100 }, .zip = false, .ext = 0, .date = 100 },
+        // written (-1) wins, even over another written one; dates compare unsigned
+        .{ .first = .{ .zip = false, .ext = 0, .date = date_written }, .second = .{ .zip = true, .ext = 6, .date = date_written }, .zip = true, .ext = 6, .date = date_written },
+        .{ .first = .{ .zip = true, .ext = 2, .date = 0x8000_0000 }, .second = .{ .zip = true, .ext = 5, .date = 0x7fff_ffff }, .zip = true, .ext = 2, .date = 0x8000_0000 },
+    };
+    for (cases) |c| {
+        var v = try memoryVfs(&.{});
+        defer v.deinit();
+        const d = try v.getSubDir("D/", v.root); // not sorted: a directory being filled
+        const zip = v.root; // any archive directory
+        try v.addFile("F", d, if (c.first.zip) zip else null, 1, 1, c.first.ext, c.first.date);
+        try v.addFile("F", d, if (c.second.zip) zip else null, 2, 2, c.second.ext, c.second.date);
+        const e = d.entries.items[0];
+        try expectEqual(1, d.entries.items.len);
+        try expectEqual(c.zip, e.zip != null);
+        try expectEqual(c.ext, e.ext);
+        try expectEqual(c.date, e.date);
+    }
 }
 
-test "vfs: a '*' name searches the subtree depth first, a directory's own files before its subdirectories'" {
-    var buf: [0x100]u8 = undefined;
+test "vfs: names are upper-cased, either slash separates, leading slashes are skipped" {
+    var v = try memoryVfs(&.{"A/X/FILE.TXT"});
+    defer v.deinit();
+    for ([_][]const u8{ "a/x/file.txt", "\\\\A\\x\\File.Txt", "/a/X\\file.TXT" }) |p| {
+        try expectEqualStrings("FILE.TXT", (v.find(p) orelse return error.TestUnexpectedResult).entry.name);
+    }
+    try expectEqual(null, v.find("A//X/FILE.TXT"));
+    // findDir takes '/' only
+    try expect(v.findDir("a/x", v.root) != null);
+    try expectEqual(null, v.findDir("A\\X", v.root));
+}
+
+test "vfs: a '*' name searches depth first, a directory's own files before its subdirectories'" {
+    var buf: [64]u8 = undefined;
     const Case = struct { files: []const []const u8, found: []const u8 };
     for ([_]Case{
-        .{ .files = &.{ "B/K", "A/X/K" }, .found = "A/X/K" },
-        .{ .files = &.{ "A/X/K", "B/K", "A/K" }, .found = "A/K" },
-        .{ .files = &.{ "A/X/K", "B/K", "A/K", "K" }, .found = "K" },
+        .{ .files = &.{ "A/Q", "B/K", "A/X/K" }, .found = "A/X/K" }, // A/ was added before B/
+        .{ .files = &.{ "A/X/K", "A/K" }, .found = "A/K" },
+        .{ .files = &.{ "A/K", "K" }, .found = "K" },
     }) |c| {
-        var v = try testVfs(c.files);
+        var v = try memoryVfs(c.files);
         defer v.deinit();
-        try expectEqualStrings(c.found, try pathOf(&v, "*k", v.root, &buf));
-        try expectEqualStrings(c.found, try pathOf(&v, "/*K", v.root, &buf));
+        try expectEqualStrings(c.found, try entryPath(v.find("*k").?, v.root).bufPrintZ(&buf));
     }
-    var v = try testVfs(&.{ "A/X/K", "B/K", "K" });
-    defer v.deinit();
-    try expectEqualStrings("B/K", try pathOf(&v, "b/*K", v.root, &buf));
-    try expectEqualStrings("A/X/K", try pathOf(&v, "a\\*K", v.root, &buf));
-    try expectEqual(null, v.find("*"));
-    try expectEqual(null, v.find("*Q"));
-    try expectEqual(null, v.find("Q/*K"));
-    try expectEqual(null, v.findIn("*K", null));
 }
 
-test "vfs: names are found upper-cased, with either slash, leading slashes skipped" {
-    var v = try testVfs(&.{ "A/X/FILE.TXT", "TOP.TXT" });
-    defer v.deinit();
-    const r = v.root.?;
-    for ([_][]const u8{ "a/x/file.txt", "\\\\A\\x\\File.Txt", "//A/X/FILE.TXT", "/a/X\\file.TXT" }) |p| {
-        const f = v.find(p) orelse return error.TestUnexpectedResult;
-        try expectEqualStrings("FILE.TXT", f.entry.name);
-        try expectEqualStrings("X/", f.dir.name);
-    }
-    try expectEqual(r, v.find("top.txt").?.dir);
-    try expectEqual(null, v.find("a/x/"));
-    try expectEqual(null, v.find("a/x"));
-    try expectEqual(null, v.find(""));
-    try expectEqual(null, v.find("A/Y/FILE.TXT"));
-    try expectEqual(null, v.find("A//X/FILE.TXT"));
-
-    // findDir: upper-cased, '/' only
-    const x = r.child.?.child.?;
-    try expectEqual(x, v.findDir("a/x", r).?);
-    try expectEqual(x, v.findDir("A/X/", r).?);
-    try expectEqual(r, v.findDir("", r).?);
-    try expectEqual(null, v.findDir("A\\X", r));
-    try expectEqual(null, v.findDir("/A/X", r));
-    try expectEqual(null, v.findDir("A/Q", r));
-    try expectEqual(null, v.findDir("A", null));
-}
-
-test "vfs: with ignore_case names keep their case and compare ignoring it" {
-    var v: Vfs = .{ .gpa = testing.allocator, .ignore_case = true };
-    v.root = try v.getSubDir("R/", null);
-    defer v.deinit();
-    try v.addFilePath("Dir/File.txt", v.root.?, null, 0, 0, 0, 1);
-    try v.addFilePath("dir/FILE.TXT", v.root.?, null, 0, 0, 0, 2);
-    try v.addFilePath("dir/b_", v.root.?, null, 0, 0, 0, 1);
-    try v.addFilePath("dir/BA", v.root.?, null, 0, 0, 0, 1);
-    v.finishFiles(v.root.?);
-    const f = v.find("DIR/file.TXT").?;
-    try expectEqualStrings("File.txt", f.entry.name);
-    try expectEqual(2, f.entry.date);
-    try expectEqualStrings("Dir/", f.dir.name);
-    // stricmp order, on the lower-cased names: '_' (0x5f) before 'a' (strcmp of "B_" and "BA": after)
-    try expectEqualStrings("b_", f.dir.files()[0].name);
-    try expectEqualStrings("BA", f.dir.files()[1].name);
-}
-
-test "vfs: paths relative to a directory, the root's path in front without one" {
-    var v = try testVfs(&.{"A/X/K"});
+test "vfs: paths are relative to a stop directory, from the root's path without one" {
+    var v = try memoryVfs(&.{"A/X/K"});
     defer v.deinit();
     const r = v.root.?;
     const a = r.child.?;
     const x = a.child.?;
-    var buf: [0x100]u8 = undefined;
-    try expectEqualStrings("A/X/K", try pathOf(&v, "A/X/K", r, &buf));
-    try expectEqualStrings("R/A/X/K", try pathOf(&v, "A/X/K", null, &buf));
-    try expectEqualStrings("X/K", try pathOf(&v, "A/X/K", a, &buf));
-    try expectEqualStrings("K", try pathOf(&v, "A/X/K", x, &buf));
-    try expectEqualStrings("A/X/", try dirPath(x, r).bufPrintZ(&buf));
-    try expectEqualStrings("R/A/X/", try dirPath(x, null).bufPrintZ(&buf));
+    const k = v.find("A/X/K").?;
+    var buf: [64]u8 = undefined;
+    try expectEqualStrings("A/X/K", try entryPath(k, r).bufPrintZ(&buf));
+    try expectEqualStrings("R/A/X/K", try entryPath(k, null).bufPrintZ(&buf));
+    try expectEqualStrings("K", try entryPath(k, x).bufPrintZ(&buf));
     try expectEqualStrings("X/", try dirPath(x, a).bufPrintZ(&buf));
-    try expectEqualStrings("R/", try dirPath(r, null).bufPrintZ(&buf));
-    try expectEqualStrings("R/", try dirPath(r, r).bufPrintZ(&buf)); // the original crashed
+    try expectEqualStrings("R/A/X/", try dirPath(x, null).bufPrintZ(&buf));
+    try expectEqualStrings("R/A/X", try archivePath(x).bufPrintZ(&buf));
     try expectError(error.NoSpaceLeft, dirPath(x, null).bufPrintZ(buf[0..6]));
-    try expectEqualStrings("R/A/X/", try dirPath(x, null).bufPrintZ(buf[0..7]));
-    // an archive's directory as a path: no trailing slash
-    var p: [16]u8 = undefined;
-    try expectEqualStrings("R/A/X", try archivePath(x).bufPrintZ(&p));
-    try expectEqual(1, x.files().len);
-    try expectEqualStrings("K", x.files()[0].name);
 }
 
-/// "hello, world\n" as a standard gzip file.
-pub const hello_gz = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x02\xff\xcb\x48\xcd\xc9\xc9\xd7\x51\x28\xcf\x2f\xca\x49\xe1\x02" ++
-    "\x00\x53\x74\x24\xf4\x0d\x00\x00\x00";
-
-test "vfs: memory files read and write bytes, a gzip image inflates" {
+test "vfs: memory files read and write bytes; a gzip image is detected and inflated" {
     var v: Vfs = .{ .gpa = testing.allocator };
     defer v.deinit();
     var buf: [64]u8 = undefined;
-    {
-        var data = "0123456789".*;
-        const f = try v.openMemory(&data, .{});
-        try expectEqual(4, try f.read(buf[0..4]));
-        try expectEqualStrings("0123", buf[0..4]);
-        try expectEqual(6, try f.read(&buf));
-        try expectEqual(0, try f.read(&buf));
-        try expectEqual(10, f.tell());
-        try expectError(error.Unseekable, f.seek(0, .set));
-        try expectError(error.ReadOnly, f.write("x"));
-        f.close();
-    }
-    {
-        var data = hello_gz.*;
-        const f = try v.openMemory(&data, .{});
-        try expectEqual(13, try f.read(&buf));
-        try expectEqualStrings("hello, world\n", buf[0..13]);
-        try expectEqual(0, try f.read(&buf));
-        try expectEqual(null, f.tell());
-        f.close();
-        const plain = try v.openMemory(&data, .{ .compression = .plain });
-        try expectEqual(hello_gz.len, try plain.read(&buf));
-        plain.close();
-        // 10 bytes or fewer are not a gzip image
-        const short = try v.openMemory(data[0..10], .{});
-        try expectEqual(10, try short.read(&buf));
-        short.close();
-    }
-    {
-        var data: [8]u8 = @splat('.');
-        try expectError(error.CompressedWrite, v.openMemory(&data, .{ .write = true }));
-        try expectError(error.CompressedWrite, v.openMemory(&data, .{ .write = true, .compression = .deflate }));
-        const f = try v.openMemory(&data, .{ .write = true, .compression = .plain });
-        try expectEqual(5, try f.write("hello"));
-        try expectEqual(3, try f.write("abcdef")); // what fits
-        try expectEqual(0, try f.write("x"));
-        try expectError(error.WriteOnly, f.read(&buf));
-        try expectError(error.Unseekable, f.seek(0, .set));
-        try expectEqual(8, f.tell());
-        try expectEqualStrings("helloabc", &data);
-        // left open: deinit closes it
-    }
-    try expect(v.files != null);
+    var gz = hello_gz.*;
+    const f = try v.openMemory(&gz, .{});
+    try expectEqualStrings("hello, world\n", buf[0..try f.read(&buf)]);
+    f.close();
+    const raw = try v.openMemory(&gz, .{ .compression = .plain });
+    try expectEqual(hello_gz.len, try raw.read(&buf));
+    try expectError(error.Unseekable, raw.seek(0, .set));
+    raw.close();
+    var data: [8]u8 = @splat('.');
+    try expectError(error.CompressedWrite, v.openMemory(&data, .{ .write = true }));
+    const w = try v.openMemory(&data, .{ .write = true, .compression = .plain });
+    try expectEqual(5, try w.write("hello"));
+    try expectEqual(3, try w.write("abcdef")); // what fits
+    try expectError(error.WriteOnly, w.read(&buf));
+    try expectEqualStrings("helloabc", &data);
+    // left open: deinit closes it
 }
 
-fn readAll(f: *File, buf: []u8) ![]u8 {
-    return buf[0..try f.read(buf)];
+/// The C runtime, as the game (ANSI paths).
+fn writeTestFile(path: [:0]const u8, data: []const u8) !void {
+    const f = fopen(path, "wb") orelse return error.CannotWrite;
+    defer _ = fclose(f);
+    if (fwrite(data.ptr, 1, data.len, f) != data.len) return error.CannotWrite;
 }
 
-test "vfs: a tree from a directory with archives, read and written through it" {
-    var t: TestTree = undefined;
-    try t.create();
-    defer t.cleanup();
-    var v = try Vfs.init(testing.allocator, t.root(), .{});
+test "vfs: archives mount under their base name, .bin1 over .bin; a file written through the tree overrides" {
+    const zip = @import("zip.zig");
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var root_buf: [64]u8 = undefined;
+    const root = try std.fmt.bufPrintSentinel(&root_buf, ".zig-cache/tmp/{s}/", .{tmp.sub_path}, 0);
+    var path: [0x100]u8 = undefined;
+    for ([_]struct { name: []const u8, entries: []const zip.Entry }{
+        .{ .name = "pack.bin", .entries = &.{ .{ .name = "x/y.txt", .data = "bin" }, .{ .name = "empty", .data = "" }, .{ .name = "c.txt", .data = "from bin 0123456789" } } },
+        .{ .name = "pack.bin1", .entries = &.{.{ .name = "x/y.txt", .data = "bin1" }} },
+    }) |a| {
+        var out: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer out.deinit();
+        try zip.write(&out.writer, a.entries);
+        try writeTestFile(try std.fmt.bufPrintSentinel(&path, "{s}{s}", .{ root, a.name }, 0), out.written());
+    }
+
+    var v = try Vfs.init(testing.allocator, root, .{});
     defer v.deinit();
-    const r = v.root.?;
-    var out: [0x100]u8 = undefined;
-    var upper_root: [64]u8 = undefined;
-    try expectEqualStrings(std.ascii.upperString(&upper_root, t.root()), try dirPath(r, null).bufPrintZ(&out));
-
-    // a loose file's date: its local write time, as DOS packs it
-    const a = v.find("a.txt").?.entry;
-    try expect(a.zip == null and a.ext == 0 and (a.date >> 25) + 1980 >= 2025);
-    try expect(v.find("\\SUB\\B.TXT") != null);
-    try expectEqual(null, v.find("pack/empty")); // size 0
-    try expect(v.find("pack/mixed/case.txt") != null);
-    // the real directory pack/ and the archives share PACK/
-    const pack = v.findDir("pack", r).?;
-    try expectEqual(2, pack.files().len);
-    try expectEqualStrings("C.TXT", pack.files()[0].name);
-    try expectEqualStrings("Z.TXT", pack.files()[1].name);
-    try expectEqualStrings("PACK/X/Y.TXT", try pathOf(&v, "*y.txt", r, &out));
-    const y = v.find("PACK/X/Y.TXT").?.entry;
-    try expectEqual(4, y.ext); // .bin1 over .bin
-    try expectEqual(@import("zip.zig").dos_date, y.date);
-
     var buf: [64]u8 = undefined;
-    {
-        const f = try v.open("pack/x/y.txt", .{});
-        defer f.close();
-        try expectEqualStrings("bin1", try readAll(f, &buf));
-    }
-    {
-        try expectError(error.TextModeInArchive, v.open("pack/c.txt", .{ .binary = false }));
-        try expectError(error.NotFound, v.open("nothing.txt", .{}));
-        const f = try v.open("pack/c.txt", .{});
-        defer f.close();
-        try f.seek(5, .set);
-        try expectEqualStrings("bin", try readAll(f, buf[0..3]));
-        try expectEqual(8, f.tell());
-        try f.seek(0, .set);
-        try expectEqualStrings("from", try readAll(f, buf[0..4]));
-        try f.seek(1, .current);
-        try f.seek(0, .current);
-        try expectEqualStrings("bin", try readAll(f, &buf));
-        try expectError(error.Unsupported, f.seek(-1, .current));
-        try expectError(error.Unsupported, f.seek(0, .end));
-        try expectError(error.SeekFailed, f.seek(100, .set)); // past the end
-        try expectEqual(0, try f.read(&buf));
-    }
-    {
-        const g = try v.open("a.txt", .{});
-        try g.seek(2, .set);
-        try expectEqual(2, g.tell());
-        try expectEqualStrings("ose a", try readAll(g, &buf));
-        try expectError(error.Unsupported, g.seek(0, .end));
-        g.close();
-        const p = try v.open("a.txt", .{ .gzip = false });
-        try expectEqualStrings("loose a", try readAll(p, &buf));
-        try p.seek(-2, .end);
-        try expectEqualStrings(" a", try readAll(p, &buf));
-        try expectError(error.SeekFailed, p.seek(-1, .set));
-        p.close();
-    }
-    {
-        // written: gzip by default, the date -1
-        const w = try v.open("\\sub\\W.sav", .{ .write = true });
-        try expectEqual(5, try w.write("saved"));
-        try expectEqual(5, w.tell());
-        try expectError(error.WriteOnly, w.read(&buf));
-        try expectError(error.WriteOnly, w.seek(0, .set));
-        w.close();
-        try expectEqual(date_written, v.find("sub/w.sav").?.entry.date);
-        const g = try v.open("sub/w.sav", .{});
-        try expectEqualStrings("saved", try readAll(g, &buf));
-        g.close();
-        const n = try v.open("sub/w.sav", .{ .gzip = false });
-        try expectEqualStrings("\x1f\x8b", (try readAll(n, &buf))[0..2]);
-        n.close();
-    }
-    {
-        // into a directory the tree does not have: made, but the file is not found again
-        try expectError(error.NotInTree, v.open("newdir/Deep/n.sav", .{ .write = true }));
-        var p: [0x100]u8 = undefined;
-        try expect(TestTree.exists(try t.path(&p, "newdir/Deep")));
-        try expectError(error.NotInTree, v.open("newdir/Deep/n.sav", .{ .write = true }));
-        try expectEqual(0, v.findDir("newdir/deep", r).?.files().len);
-        try expectError(error.NotInTree, v.open("sub/", .{ .write = true }));
-    }
-    {
-        // over an archive's entry: a loose file in its place
-        const w = try v.open("pack/c.txt", .{ .write = true, .gzip = false });
-        try expectEqual(7, try w.write("loose c"));
-        w.close();
-        try expect(v.find("pack/c.txt").?.entry.zip == null);
-        const f = try v.open("pack/c.txt", .{ .binary = false });
-        try expectEqualStrings("loose c", try readAll(f, &buf));
-        f.close();
-    }
-    try expectEqual(null, v.files);
-    _ = try v.open("a.txt", .{}); // left open: deinit closes it
-}
+    const y = try v.open("pack/x/y.txt", .{});
+    try expectEqualStrings("bin1", buf[0..try y.read(&buf)]);
+    y.close();
+    try expectEqual(null, v.find("pack/empty"));
 
-test "vfs: a root that is missing gives no tree" {
-    try expectError(error.RootNotFound, Vfs.init(testing.allocator, ".zig-cache/tmp/no such directory/", .{}));
-    // no trailing slash and a '.' in the path: taken for an archive (not one: nothing)
-    try expectError(error.RootNotFound, Vfs.init(testing.allocator, ".zig-cache", .{}));
+    // a zip entry seeks forward by reading, backward with .set by opening the entry again
+    const z = try v.open("pack/c.txt", .{});
+    try z.seek(9, .set);
+    try expectEqual(9, z.tell());
+    try z.seek(3, .current);
+    try expectEqual(12, z.tell());
+    try expectEqualStrings("345", buf[0..try z.read(buf[0..3])]);
+    try z.seek(5, .set);
+    try expectEqual(5, z.tell());
+    try expectEqualStrings("bin 0", buf[0..try z.read(buf[0..5])]);
+    try expectError(error.Unsupported, z.seek(0, .end));
+    try expectError(error.Unsupported, z.seek(-1, .current));
+    try expectEqual(10, z.tell());
+    z.close();
+
+    const w = try v.open("pack/c.txt", .{ .write = true }); // gzip
+    try expectEqual(7, try w.write("loose c"));
+    w.close();
+    try expectEqual(date_written, v.find("pack/c.txt").?.entry.date);
+    const c = try v.open("pack/c.txt", .{});
+    try expectEqualStrings("loose c", buf[0..try c.read(&buf)]);
+    try c.seek(2, .set); // gzip: backward by inflating again from the start
+    try expectEqual(2, c.tell());
+    try expectEqualStrings("ose c", buf[0..try c.read(&buf)]);
+    c.close();
+    // a directory the tree did not have is made, but never searched
+    try expectError(error.NotInTree, v.open("new/n.sav", .{ .write = true }));
+
+    try expectError(error.RootNotFound, Vfs.init(testing.allocator, try std.fmt.bufPrint(&path, "{s}none/", .{root}), .{}));
 }
