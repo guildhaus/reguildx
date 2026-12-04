@@ -1,4 +1,4 @@
-//! The game's .bin archives (plain zips, see vfs_AddZip in src/vfs.c), read whole into memory.
+//! The game's .bin archives (plain zips, see addZip in src/zig/vfs.zig), read whole into memory.
 
 const std = @import("std");
 const Io = std.Io;

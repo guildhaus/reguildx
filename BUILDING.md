@@ -20,15 +20,16 @@ callers link to it unchanged, through the same `include/` prototype. Zig code ca
 declarations (or `@cImport` of an `include/` header).
 
 A unit with more to it than a few functions gets a Zig API of its own, and its exports become a thin C layer
-next to it: `src/zig/zio.zig` takes an `Allocator` and its files from the caller, returns errors and uses
-slices; `src/zig/zio_c.zig` is `include/zio.h`, and only it touches the C runtime (it opens files by path
-and allocates with `std.heap.c_allocator`) and maps errors to the C half's codes. When the C callers move
-to Zig they call the Zig API, and the C layer is deleted.
+next to it: `src/zig/vfs.zig` (the virtual file system) is a `Vfs` value with an `Allocator`, returns errors,
+uses slices and counts bytes, and calls `src/zig/zio.zig` (the compression, which takes its files from the
+caller); `src/zig/vfs_c.zig` is `include/vfs.h`: the game's one `Vfs` with `std.heap.c_allocator`, the C
+half's mode strings and return codes, the original's quirks of the C interface, and the messages
+(`err_Message`). When the C callers move to Zig they call the Zig API, and the C layer is deleted.
 
-`zig build test` runs the Zig half's unit tests on the host (64-bit, so tests cannot call into the C half),
-and the zio tests: `zio.zig` with `std.testing.allocator` (leaks fail) and `include/zio.h` as `vfs.c` calls
-it, tested for what the game relies on, all in memory (no files, no install), and `tools/stage.zig`'s tests
-(the `game.ini` rewrite), in memory too.
+`zig build test` runs the Zig half's unit tests on the host (64-bit, so tests cannot call into the C half;
+the vfs's run on Windows only, on a tree they write to a temporary directory under `.zig-cache/tmp`), the zio
+tests: `zio.zig` with `std.testing.allocator` (leaks fail), tested for what the game relies on, all in memory
+(no files, no install), and `tools/stage.zig`'s tests (the `game.ini` rewrite), in memory too.
 
 The entry point stays the C `WinMain`, which is why the Zig half is an object and not the exe's root module.
 

@@ -176,7 +176,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/zig/root.zig"),
             .target = b.graph.host,
             .optimize = optimize,
-            .link_libc = true, // the thin C layers (zio_c.zig: stdio, malloc)
+            .link_libc = true, // vfs.zig and vfs_c.zig: stdio, malloc
         }),
     });
     const test_step = b.step("test", "run the Zig half's unit tests, the zio tests and the tools' tests");
@@ -184,20 +184,18 @@ pub fn build(b: *std.Build) void {
     const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });
     test_step.dependOn(&b.addRunArtifact(stage_test).step);
 
-    // The zio tests (the compression the game uses): zio.zig with std.testing.allocator (leaks fail), and
-    // include/zio.h (zio_c.zig) as the game calls it. On Windows they run as the game's own 32-bit target.
+    // The zio tests (the compression the game uses): zio.zig with std.testing.allocator (leaks fail). On Windows
+    // they run as the game's own 32-bit target.
     const zio_target = if (b.graph.host.result.os.tag == .windows) target else b.graph.host;
     const zio_mod = b.createModule(.{
         .root_source_file = b.path("tests/zio_test.zig"),
         .target = zio_target,
         .optimize = optimize,
-        .link_libc = true,
     });
-    zio_mod.addImport("game", b.createModule(.{ // the Zig half: zio.zig, and zio_c.zig's zio_* exports
-        .root_source_file = b.path("src/zig/root.zig"),
+    zio_mod.addImport("zio", b.createModule(.{
+        .root_source_file = b.path("src/zig/zio.zig"),
         .target = zio_target,
         .optimize = optimize,
-        .link_libc = true,
     }));
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     test_step.dependOn(&b.addRunArtifact(zio_test).step);

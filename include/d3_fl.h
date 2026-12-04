@@ -395,7 +395,7 @@ typedef struct
     __asm rep movsb                                                 \
 }
 /* clang-format on */
-extern struct VFSDIR *vfs_Root;        /* 0x6333fc, vfs.c */
+extern struct VFSDIR *vfs_Root;        /* 0x6333fc, vfs.zig */
 D3FLMAP *d3fl_LoadMap(D3FLDESC *desc); /* 0x442390 */
 struct TSTEXTURE *tex_GetFrame(
     int index,

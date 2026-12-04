@@ -54,7 +54,7 @@ int txt_ReloadTextFile(char *name);         /* 0x42e360, leaked name */
 int txt_LoadTextFile(char *name);           /* 0x42e530, leaked name */
 int txt_FindKey(char *key);                 /* 0x42e770 */
 
-/* The virtual file system (vfs.c); the file handle is a VFSFILE * there. */
+/* The virtual file system (src/zig/vfs.zig); the file handle is a VFSFILE * there. */
 extern struct VFSDIR *vfs_Root; /* 0x6333fc */
 struct VFSDIR;
 struct VFSFILE *vfs_Tfopen(char *name, char *mode,

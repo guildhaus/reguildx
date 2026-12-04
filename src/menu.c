@@ -78,7 +78,7 @@ int sprintf(char *buf, const char *fmt,
 
 int ai_ListFiles(char *dirPath, const char *ext, FILEREC *records) {
   VFSDIR *dir;
-  VFSENTRY *entry;
+  const char *name;
   char foundExt[0x20];
   char *dot;
   char *out;
@@ -90,16 +90,16 @@ int ai_ListFiles(char *dirPath, const char *ext, FILEREC *records) {
     return 0;
   count = 0;
   i = 0;
-  if (i < dir->nentries) {
+  if (i < vfs_DirCount(dir)) {
     out = records->name;
     do {
-      entry = &dir->entries[i];
-      dot = strrchr(entry->name, '.');
+      name = vfs_DirName(dir, i);
+      dot = strrchr(name, '.');
       if (dot != 0)
         strncpy(foundExt, dot, 0x20);
       if (strcmpi(foundExt, ext) == 0) {
-        strcpy(out, entry->name);
-        sprintf(out + 0x100, "%s/%s", dirPath, entry->name);
+        strcpy(out, name);
+        sprintf(out + 0x100, "%s/%s", dirPath, name);
         dot = strrchr(out, '.');
         if (dot != 0)
           *dot = '\0';
@@ -107,7 +107,7 @@ int ai_ListFiles(char *dirPath, const char *ext, FILEREC *records) {
         out += sizeof(FILEREC);
       }
       i++;
-    } while (i < dir->nentries);
+    } while (i < vfs_DirCount(dir));
   }
   return count;
 }

@@ -2,12 +2,18 @@
 //!
 //! A unit's `export fn`s keep the C names, calling convention and types (c_int, c_ulong, [*c]T ...) so the
 //! remaining C callers link to them unchanged. Where a unit has a Zig API of its own, the exports are a thin
-//! layer next to it (zio.zig and zio_c.zig), which goes once its C callers have moved too. Declarations of C
-//! functions and data the Zig code calls go next to their use (`extern fn`), or through `@cImport` of an
-//! include/ header.
+//! layer next to it (vfs_c.zig next to vfs.zig), which goes once its C callers have moved too; Zig callers use
+//! the Zig API (vfs.zig uses zio.zig). Declarations of C functions and data the Zig code calls go next to their
+//! use (`extern fn`), or through `@cImport` of an include/ header.
 
-/// The compression (tests/zio_test.zig uses it directly).
+const builtin = @import("builtin");
+
+/// The compression (vfs.zig; tests/zio_test.zig tests it).
 pub const zio = @import("zio.zig");
+/// The virtual file system, and vfs_c.zig its vfs_* for the C half (include/vfs.h). It scans directories with
+/// Win32, so a test run on another host leaves it out.
+pub const vfs = if (builtin.os.tag == .windows) @import("vfs.zig") else struct {};
+const vfs_c = if (builtin.os.tag == .windows) @import("vfs_c.zig") else struct {};
 /// The .form files of the 2D GUI (tools/form.zig).
 pub const form = @import("form.zig");
 /// Patches to .form files (tools/form.zig).
@@ -18,13 +24,14 @@ pub const zip = @import("zip.zig");
 pub const assets = @import("assets.zig");
 
 comptime {
-    _ = @import("zio_c.zig");
+    _ = vfs_c;
 }
 
 test {
     @import("std").testing.refAllDecls(@This());
     _ = @import("zio.zig");
-    _ = @import("zio_c.zig");
+    _ = vfs;
+    _ = vfs_c;
     _ = @import("form.zig");
     _ = @import("form_patch.zig");
     _ = @import("zip.zig");

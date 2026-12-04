@@ -38,9 +38,9 @@ struct D3FLMAP *d3io_ReadFloor(void *f, unsigned int version); /* 0x44b920 */
 
 /* --- 0x44be60..0x44cd40 (worker d3io): scene / group loading, stock objects --- */
 extern char d3io_StockPath[];                             /* 0x633a00 */
-struct VFSDIR *vfs_FindDir(char *path, struct VFSDIR *d); /* 0x42f7e0, vfs.c */
+struct VFSDIR *vfs_FindDir(char *path, struct VFSDIR *d); /* 0x42f7e0, vfs.zig */
 char *vfs_GetPath(char *name, struct VFSDIR *d, struct VFSDIR *stop,
-                  char *out); /* 0x42fca0, vfs.c */
+                  char *out); /* 0x42fca0, vfs.zig */
 
 void d3io_SetStockDir(char *path);           /* 0x44c510 */
 char *d3io_StockFile(char *name, char *ext); /* 0x44c530 */
@@ -65,8 +65,8 @@ D3OBJECT *d3_CloneObject(D3OBJECT *src); /* 0x43d180, d3_engine.c */
 char d3_LoadScene(char *name, void *f, D3IOPROGRESS progress); /* 0x44be60 */
 struct VFSDIR;
 struct VFSFILE *vfs_Tfopen(char *name, char *mode,
-                           struct VFSDIR *dir); /* 0x430470, vfs.c */
-int vfs_fclose(struct VFSFILE *f);              /* 0x430aa0, vfs.c */
+                           struct VFSDIR *dir); /* 0x430470, vfs.zig */
+int vfs_fclose(struct VFSFILE *f);              /* 0x430aa0, vfs.zig */
 D3OBJECT *d3_LoadGroup(char *name, void *f, D3OBJECT *parent); /* 0x44c3f0 */
 
 /* declared in other units' headers before (moved to the owner) */

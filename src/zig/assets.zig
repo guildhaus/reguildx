@@ -1,7 +1,7 @@
 //! The repository's assets/ folder, made into archives the game loads over its own. A folder under assets/ is
 //! an archive's base name and holds patches to its entries: assets/forms/Menu/OPTIONS_GAME.zon patches
 //! Menu/OPTIONS_GAME.form of forms.bin*. The patched entries go into forms.bin5, which the game's vfs prefers to
-//! the originals (src/vfs.c, zip.dos_date). Only forms/ and its form patches so far.
+//! the originals (src/zig/vfs.zig, zip.dos_date). Only forms/ and its form patches so far.
 
 const std = @import("std");
 pub const form_patch = @import("form_patch.zig");
