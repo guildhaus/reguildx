@@ -39,7 +39,7 @@ pub const Vfs = struct {
     /// did: error.RootNotFound.
     pub fn load(v: *Vfs, root_path: []const u8) InitError!void {
         std.debug.assert(v.root == null);
-        v.root = try v.addDir(root_path, null) orelse return error.RootNotFound;
+        v.root = try v.addRoot(root_path) orelse return error.RootNotFound;
     }
 
     pub fn deinit(v: *Vfs) void {
@@ -336,72 +336,56 @@ pub const Vfs = struct {
         }
     }
 
-    /// Without a parent it makes the root, named with the whole path, and sorts the tree.
+    /// Named with the whole path.
+    fn addRoot(v: *Vfs, path: []const u8) Allocator.Error!?*Dir {
+        const slashed = try v.gpa.dupe(u8, path);
+        defer v.gpa.free(slashed);
+        toSlashes(slashed);
+        if (looksLikeArchive(slashed)) return null;
+        const root = try v.addDir(slashed, null) orelse return null;
+        v.finishFiles(root);
+        return root;
+    }
+
+    /// The files of a directory are added in the order FindFirstFile/FindNextFile give them.
     fn addDir(v: *Vfs, path: []const u8, parent: ?*Dir) Allocator.Error!?*Dir {
         const gpa = v.gpa;
-        var dir: std.ArrayList(u8) = .empty;
-        defer dir.deinit(gpa);
-        try dir.appendSlice(gpa, path);
-        v.upperCase(dir.items);
-        if (parent == null) toSlashes(dir.items);
-        if (std.mem.lastIndexOfScalar(u8, dir.items, '.')) |dot| {
-            const last = if (dir.items.len > 0) dir.items[dir.items.len - 1] else 0;
-            if (dir.items.len <= 1 or (last != '/' and last != '\\')) {
-                const p = parent orelse return null;
-                for (exts, 0..) |x, i| {
-                    if (v.eql(dir.items[dot..], x)) try v.addZip(dir.items, p, @intCast(i));
-                }
-                return null;
-            }
-        }
-        if (dir.items.len == 0 or dir.items[dir.items.len - 1] != '/') try dir.append(gpa, '/');
-        const dir_len = dir.items.len;
-        try dir.appendSlice(gpa, "*\x00");
-        var fd: win32.WIN32_FIND_DATAA = undefined;
-        const h = win32.FindFirstFileA(@ptrCast(dir.items.ptr), &fd);
-        dir.shrinkRetainingCapacity(dir_len);
-        if (h == win32.INVALID_HANDLE_VALUE) return null;
-        defer _ = win32.FindClose(h);
-        const dpath = dir.items;
+        var dpath: std.ArrayList(u8) = .empty;
+        defer dpath.deinit(gpa);
+        try dpath.appendSlice(gpa, path);
+        v.upperCase(dpath.items);
+        if (!std.mem.endsWith(u8, dpath.items, "/")) try dpath.append(gpa, '/');
 
-        const name: []const u8 = if (parent != null) name: {
-            const i = std.mem.lastIndexOfScalar(u8, dpath[0 .. dpath.len - 1], '/') orelse break :name "";
-            break :name dpath[i + 1 ..];
-        } else dpath;
-        const d = try v.getSubDir(name, parent);
-
+        var scan = try DirScan.open(gpa, dpath.items) orelse return null;
+        defer scan.close();
+        const d = try v.getSubDir(if (parent != null) lastComponent(dpath.items) else dpath.items, parent);
         var buf: std.ArrayList(u8) = .empty;
         defer buf.deinit(gpa);
-        while (true) {
-            const fname = std.mem.sliceTo(&fd.cFileName, 0);
-            if (!std.mem.eql(u8, fname, ".") and !std.mem.eql(u8, fname, "..")) {
-                buf.clearRetainingCapacity();
-                if (fd.dwFileAttributes & win32.FILE_ATTRIBUTE_DIRECTORY != 0) {
-                    try buf.appendSlice(gpa, dpath);
-                    try buf.appendSlice(gpa, fname);
-                    try buf.append(gpa, '/');
-                    _ = try v.addDir(buf.items, d);
-                } else {
-                    try buf.appendSlice(gpa, dpath);
-                    try buf.appendSlice(gpa, fname);
-                    const file = buf.items[dpath.len..];
-                    v.upperCase(file);
-                    var archive = false;
-                    if (std.mem.lastIndexOfScalar(u8, file, '.')) |dot| {
-                        for (exts) |x| {
-                            if (v.eql(file[dot..], x)) {
-                                _ = try v.addDir(buf.items, d);
-                                archive = true;
-                            }
-                        }
-                    }
-                    if (!archive) try v.addFile(file, d, null, 0, 0, 0, dosDate(fd.ftLastWriteTime));
-                }
-            }
-            if (win32.FindNextFileA(h, &fd) == 0) break;
-        }
-        if (parent == null) v.finishFiles(d);
+        while (scan.next()) |fd| try v.addScanned(d, dpath.items, fd, &buf);
         return d;
+    }
+
+    fn addScanned(v: *Vfs, d: *Dir, dpath: []const u8, fd: *const win32.WIN32_FIND_DATAA, buf: *std.ArrayList(u8)) Allocator.Error!void {
+        buf.clearRetainingCapacity();
+        try buf.appendSlice(v.gpa, dpath);
+        try buf.appendSlice(v.gpa, std.mem.sliceTo(&fd.cFileName, 0));
+        if (fd.dwFileAttributes & win32.FILE_ATTRIBUTE_DIRECTORY != 0) {
+            try buf.append(v.gpa, '/');
+            _ = try v.addDir(buf.items, d);
+            return;
+        }
+        const file = buf.items[dpath.len..];
+        v.upperCase(file);
+        if (v.archiveRank(file)) |rank| return v.addZip(buf.items, d, rank);
+        try v.addFile(file, d, null, 0, 0, 0, dosDate(fd.ftLastWriteTime));
+    }
+
+    fn archiveRank(v: *const Vfs, name: []const u8) ?u32 {
+        const dot = std.mem.lastIndexOfScalar(u8, name, '.') orelse return null;
+        for (exts, 0..) |x, i| {
+            if (v.eql(name[dot..], x)) return @intCast(i);
+        }
+        return null;
     }
 
     /// Entries of size 0 are left out.
@@ -563,7 +547,7 @@ pub fn dirPath(d: *Dir, stop: ?*Dir) Path {
 
 /// The archive's real path without its extension.
 fn archivePath(d: *Dir) Path {
-    return .{ .from = d, .stop = null, .a = d.name[0 .. d.name.len -| 1] };
+    return .{ .from = d, .stop = null, .a = d.name[0..d.name.len -| 1] };
 }
 
 fn strupr(s: []u8) void {
@@ -577,6 +561,48 @@ fn toSlashes(s: []u8) void {
 fn toBackslashes(s: []u8) void {
     std.mem.replaceScalar(u8, s, '/', '\\');
 }
+
+/// As the original: a '.' anywhere, not only in the last component.
+fn looksLikeArchive(path: []const u8) bool {
+    return std.mem.indexOfScalar(u8, path, '.') != null and !std.mem.endsWith(u8, path, "/");
+}
+
+/// With its trailing '/'.
+fn lastComponent(dir_path: []const u8) []const u8 {
+    const i = std.mem.lastIndexOfScalar(u8, dir_path[0 .. dir_path.len - 1], '/') orelse return "";
+    return dir_path[i + 1 ..];
+}
+
+/// The entries of a directory, without "." and "..".
+const DirScan = struct {
+    handle: win32.HANDLE,
+    data: win32.WIN32_FIND_DATAA,
+    started: bool = false,
+
+    fn open(gpa: Allocator, dir_path: []const u8) Allocator.Error!?DirScan {
+        const pattern = try std.mem.concatWithSentinel(gpa, u8, &.{ dir_path, "*" }, 0);
+        defer gpa.free(pattern);
+        var scan: DirScan = .{ .handle = undefined, .data = undefined };
+        scan.handle = win32.FindFirstFileA(pattern, &scan.data);
+        if (scan.handle == win32.INVALID_HANDLE_VALUE) return null;
+        return scan;
+    }
+
+    fn next(scan: *DirScan) ?*const win32.WIN32_FIND_DATAA {
+        while (true) {
+            if (scan.started) {
+                if (win32.FindNextFileA(scan.handle, &scan.data) == 0) return null;
+            }
+            scan.started = true;
+            const name = std.mem.sliceTo(&scan.data.cFileName, 0);
+            if (!std.mem.eql(u8, name, ".") and !std.mem.eql(u8, name, "..")) return &scan.data;
+        }
+    }
+
+    fn close(scan: *DirScan) void {
+        _ = win32.FindClose(scan.handle);
+    }
+};
 
 fn dosDate(ft: win32.FILETIME) u32 {
     var local: win32.FILETIME = .{ .dwLowDateTime = 0, .dwHighDateTime = 0 };
@@ -736,7 +762,7 @@ pub const File = struct {
             },
             .stdio => |fp| {
                 const off = std.math.cast(c_long, offset) orelse return error.SeekFailed;
-                if (fseek(fp, off, @intFromEnum(whence)) != 0) return error.SeekFailed;
+                if (fseek(fp, off, @backingInt(whence)) != 0) return error.SeekFailed;
             },
             .mem, .inflate => unreachable,
         }
@@ -765,7 +791,7 @@ pub const File = struct {
 };
 
 comptime {
-    std.debug.assert(@intFromEnum(Whence.set) == 0 and @intFromEnum(Whence.current) == 1 and @intFromEnum(Whence.end) == 2);
+    std.debug.assert(@backingInt(Whence.set) == 0 and @backingInt(Whence.current) == 1 and @backingInt(Whence.end) == 2);
 }
 
 fn zipSkip(zip: *zio.Zip, n: i64) File.SeekError!void {
