@@ -127,7 +127,7 @@ typedef struct
 typedef struct
     AIBOOKMARK { /* 0xc bytes, a building bookmark on a function key (ai_Bookmarks) */
   unsigned char
-      key; /* 0x0, the key code kb_Last answers (0x3b + i: F1 .. F10, 0x57: F11) */
+      key; /* 0x0, the key code dii_Last answers (0x3b + i: F1 .. F10, 0x57: F11) */
   int building; /* 0x4, the building id (its +1), -1 = none */
   int object; /* 0x8, the id of the building's main object (its +2), -1 = none */
 } AIBOOKMARK;
@@ -159,7 +159,7 @@ extern TUTRUN
 extern int ai_TutorialOn;      /* 0x6f265c, the tutorial runs */
 extern int ai_TutorialRunning; /* 0x6f2660, its state machine advances */
 extern TUTSTATE
-    ai_TutorialState; /* 0x6fa060, the tutorial state record ai_Tutorial points to */
+    ai_TutorialStateRec; /* 0x6fa060, the tutorial state record ai_Tutorial points to */
 int ai_TutorialTick(
     void); /* 0x575860, the tutorial's tick: runs its state machine */
 void ai_TutorialMarkerUpdate(

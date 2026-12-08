@@ -70,7 +70,7 @@ int d3t_PlaceObject(D3OBJECT *camera, float px, float py, float pz, float dx,
   D3VECTOR dir;
   D3PATH *anim;
 
-  if (d3t_CamMoving && d3_Camera == camera)
+  if (d3t_CamMoving && d3_pCamera == camera)
     return 0;
   D3_ZERO(&af, sizeof(af));
   af.b[1] |= 0x14;
@@ -89,8 +89,8 @@ int d3t_PlaceObject(D3OBJECT *camera, float px, float py, float pz, float dx,
     d3_UnwrapAngles(&camera->rotation, &dir, &rot, &dir);
     d3_SetObjectRot(camera, &rot);
   }
-  if (camera == d3_Camera) {
-    d3t_PlaceAngles = dir;
+  if (camera == d3_pCamera) {
+    d3t_PlaceAngs = dir;
     d3t_PlaceTarget.x = px;
     d3t_PlaceTarget.y = py;
     d3t_PlaceTarget.z = pz;
@@ -109,7 +109,7 @@ int d3t_PlaceObject(D3OBJECT *camera, float px, float py, float pz, float dx,
   keys[1].pos.z = rel.z;
   keys[0].time = unk;
   anim = d3anim_CreatePath(camera, af, 2, keys);
-  if (camera == d3_Camera) {
+  if (camera == d3_pCamera) {
     d3t_CamMoving = 1;
     d3t_CamMove = anim;
     anim->flags.b[1] |= 8;
@@ -126,7 +126,7 @@ int d3t_PlaceObjectV(D3OBJECT *camera, D3VECTOR *pos, D3VECTOR *dir, int unk,
 /* 0x4118a0, places the camera at the pose a zoom target object stores (its 0x5c position and 0x90 angles) */
 
 int d3t_PlaceAtObject(D3OBJECT *obj, int unk) {
-  return d3t_PlaceObjectV(d3_Camera, &obj->savedPos, &obj->savedRot, unk, 8);
+  return d3t_PlaceObjectV(d3_pCamera, &obj->savedPos, &obj->savedRot, unk, 8);
 }
 /* 0x4118d0, d3_FindObject callback: keeps the object whose name matches (case-insensitive) and stops the search */
 
@@ -148,7 +148,7 @@ D3OBJECT *d3t_FindObject(char *name, char flags) {
   return d3t_FoundObject;
 }
 /* 0x411960, starts the animation <name> on obj: an already loaded one by its base name, else the file
-   <d3io_StockDir><name>.oam. */
+   <d3io_StockDirectory><name>.oam. */
 
 int d3t_PlayAnim(D3OBJECT *obj, char *name, unsigned int flags) {
   char msg[512];
@@ -178,7 +178,7 @@ int d3t_PlayAnim(D3OBJECT *obj, char *name, unsigned int flags) {
   af.b[8] |= 2;
   if (obj->material && d3anim_StartAnim(&obj->material->surf[0], base, af))
     return 1;
-  sprintf(msg, "%s%s.oam", d3io_StockDir, name);
+  sprintf(msg, "%s%s.oam", d3io_StockDirectory, name);
   anim = d3_LoadObjectAnim(msg, obj, 1);
   if (!anim)
     return 0;
@@ -223,15 +223,15 @@ int d3t_ReleaseObjectTextures(D3OBJECT *obj) {
 int d3t_FindFreeScene(void) {
   int i;
   for (i = 0; i < D3_MAX_SCENES; i++) {
-    if (!d3_Scenes[i].loaded && !d3_Scenes[i].dirty)
+    if (!d3_Scenes_afa5[i].loaded && !d3_Scenes_afa5[i].dirty)
       return i;
   }
   return -1;
 }
-/* 0x411be0, the index of scene in d3_Scenes, -1 when it is not in the array */
+/* 0x411be0, the index of scene in d3_Scenes_afa5, -1 when it is not in the array */
 
 int d3t_SceneIndex(D3SCENE *scene) {
-  int i = ((char *)scene - (char *)d3_Scenes) / sizeof(D3SCENE);
+  int i = ((char *)scene - (char *)d3_Scenes_afa5) / sizeof(D3SCENE);
   if (i < 0 || i > D3_MAX_SCENES - 1)
     i = -1;
   return i;
@@ -242,7 +242,7 @@ void d3t_UpdateCamera(void) {
   if (d3t_CamMove) {
     d3t_CamMoving = 1;
     if (d3t_CamMove->flags.b[1] & 0x20) {
-      d3anim_FreePath(d3_Camera);
+      d3anim_FreePath(d3_pCamera);
       d3t_CamMoving = 0;
       d3t_CamMove = 0;
     }
@@ -259,7 +259,7 @@ int d3t_GetHeightRange(D3OBJECT *obj, float *lo, float *hi) {
   *hi = 0.0f;
   *lo = 0.0f;
   if (obj->type == 4) {
-    d3_UpdateWorldMatrix(obj, d3_Camera, 0);
+    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
     v = d3_GetBoxVerts(obj, obj->info, &obj->material->worldMatrix);
     if (v) {
       *lo = v->y;
@@ -650,31 +650,31 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
     return 1;
   }
   q.obj = obj;
-  pos.x = d3_Camera->pos.x;
-  pos.y = d3_Camera->pos.y;
-  pos.z = d3_Camera->pos.z;
-  rot.x = d3_Camera->rotation.x;
-  rot.y = d3_Camera->rotation.y;
-  rot.z = d3_Camera->rotation.z;
-  d3_SetObjectPosXYZ(d3_Camera, 0, 0, 0);
-  d3_SetObjectRotXYZ(d3_Camera, 0, 0, 0);
+  pos.x = d3_pCamera->pos.x;
+  pos.y = d3_pCamera->pos.y;
+  pos.z = d3_pCamera->pos.z;
+  rot.x = d3_pCamera->rotation.x;
+  rot.y = d3_pCamera->rotation.y;
+  rot.z = d3_pCamera->rotation.z;
+  d3_SetObjectPosXYZ(d3_pCamera, 0, 0, 0);
+  d3_SetObjectRotXYZ(d3_pCamera, 0, 0, 0);
   if (d3t_GetHeightRange(obj, &q.lo0, &q.hi0)) {
-    d3_SetObjectPos(d3_Camera, &pos.v);
-    d3_SetObjectRot(d3_Camera, &rot);
+    d3_SetObjectPos(d3_pCamera, &pos.v);
+    d3_SetObjectRot(d3_pCamera, &rot);
     if (parent)
       d3_SetParent(obj, parent);
     return 1;
   }
   q.t = (q.hi0 - q.lo0) * 0.1f + q.lo0;
   if (d3t_GetFootprint(obj, q.t, &q.c0.v, &q.c1.v, &q.c2.v, &q.c3.v)) {
-    d3_SetObjectPos(d3_Camera, &pos.v);
-    d3_SetObjectRot(d3_Camera, &rot);
+    d3_SetObjectPos(d3_pCamera, &pos.v);
+    d3_SetObjectRot(d3_pCamera, &rot);
     if (parent)
       d3_SetParent(obj, parent);
     return 1;
   }
-  d3_SetObjectPos(d3_Camera, &pos.v);
-  d3_SetObjectRot(d3_Camera, &rot);
+  d3_SetObjectPos(d3_pCamera, &pos.v);
+  d3_SetObjectRot(d3_pCamera, &rot);
   if (d3_Terrain) {
     if (d3t_GetQuadRange(d3_Terrain, &q.lo, &q.hi, &q.c0.v, &q.c1.v, &q.c2.v,
                          &q.c3.v)) {
@@ -705,14 +705,14 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
   q.b.x = max(max(max(q.c0.x, q.c1.x), q.c2.x), q.c3.x);
   q.b.y = q.hi0;
   q.b.z = max(max(max(q.c0.z, q.c1.z), q.c2.z), q.c3.z);
-  pos.x = d3_Camera->pos.x;
-  pos.y = d3_Camera->pos.y;
-  pos.z = d3_Camera->pos.z;
-  rot.x = d3_Camera->rotation.x;
-  rot.y = d3_Camera->rotation.y;
-  rot.z = d3_Camera->rotation.z;
-  d3_SetObjectPosXYZ(d3_Camera, 0, 0, 0);
-  d3_SetObjectRotXYZ(d3_Camera, 0, 0, 0);
+  pos.x = d3_pCamera->pos.x;
+  pos.y = d3_pCamera->pos.y;
+  pos.z = d3_pCamera->pos.z;
+  rot.x = d3_pCamera->rotation.x;
+  rot.y = d3_pCamera->rotation.y;
+  rot.z = d3_pCamera->rotation.z;
+  d3_SetObjectPosXYZ(d3_pCamera, 0, 0, 0);
+  d3_SetObjectRotXYZ(d3_pCamera, 0, 0, 0);
   {
     D3OBJECT *o;
     int r = 1;
@@ -722,8 +722,8 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
         r &= d3t_QueryHeight(&q, o);
       o = o->next;
     } while (o);
-    d3_SetObjectPos(d3_Camera, &pos.v);
-    d3_SetObjectRot(d3_Camera, &rot);
+    d3_SetObjectPos(d3_pCamera, &pos.v);
+    d3_SetObjectRot(d3_pCamera, &rot);
     if (!r || d3_Terrain)
       goto found;
   }
@@ -765,17 +765,17 @@ void d3t_GetObjectBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
 
   if (!obj->info)
     return;
-  pos.x = d3_Camera->pos.x;
-  pos.y = d3_Camera->pos.y;
-  pos.z = d3_Camera->pos.z;
-  rot.x = d3_Camera->rotation.x;
-  rot.y = d3_Camera->rotation.y;
-  rot.z = d3_Camera->rotation.z;
-  d3_SetObjectPosXYZ(d3_Camera, 0, 0, 0);
-  d3_SetObjectRotXYZ(d3_Camera, 0, 0, 0);
+  pos.x = d3_pCamera->pos.x;
+  pos.y = d3_pCamera->pos.y;
+  pos.z = d3_pCamera->pos.z;
+  rot.x = d3_pCamera->rotation.x;
+  rot.y = d3_pCamera->rotation.y;
+  rot.z = d3_pCamera->rotation.z;
+  d3_SetObjectPosXYZ(d3_pCamera, 0, 0, 0);
+  d3_SetObjectRotXYZ(d3_pCamera, 0, 0, 0);
   d3_TransformSurf(obj);
   d3_UpdateObject(obj, 1);
-  d3_UpdateWorldMatrix(obj, d3_Camera, 1);
+  d3_UpdateWorldMatrix(obj, d3_pCamera, 1);
   v = obj->info->keys + obj->info->nkeys;
   mn->x = v->x;
   mn->y = v->y;
@@ -793,8 +793,8 @@ void d3t_GetObjectBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
   }
   for (child = obj->child; child; child = child->next)
     d3t_GetBounds(mn, mx, child);
-  d3_SetObjectPos(d3_Camera, &pos.v);
-  d3_SetObjectRot(d3_Camera, &rot);
+  d3_SetObjectPos(d3_pCamera, &pos.v);
+  d3_SetObjectRot(d3_pCamera, &rot);
 }
 /* 0x413310, bounding box of obj alone with the camera at the origin */
 
@@ -806,14 +806,14 @@ void d3t_GetMeshBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
 
   if (!obj->info)
     return;
-  pos.x = d3_Camera->pos.x;
-  pos.y = d3_Camera->pos.y;
-  pos.z = d3_Camera->pos.z;
-  rot.x = d3_Camera->rotation.x;
-  rot.y = d3_Camera->rotation.y;
-  rot.z = d3_Camera->rotation.z;
-  d3_SetObjectPosXYZ(d3_Camera, 0, 0, 0);
-  d3_SetObjectRotXYZ(d3_Camera, 0, 0, 0);
+  pos.x = d3_pCamera->pos.x;
+  pos.y = d3_pCamera->pos.y;
+  pos.z = d3_pCamera->pos.z;
+  rot.x = d3_pCamera->rotation.x;
+  rot.y = d3_pCamera->rotation.y;
+  rot.z = d3_pCamera->rotation.z;
+  d3_SetObjectPosXYZ(d3_pCamera, 0, 0, 0);
+  d3_SetObjectRotXYZ(d3_pCamera, 0, 0, 0);
   d3_TransformSurf(obj);
   d3_UpdateObject(obj, 1);
   v = obj->info->keys + obj->info->nkeys;
@@ -831,8 +831,8 @@ void d3t_GetMeshBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
     mx->y = max(mx->y, v->y);
     mx->z = max(mx->z, v->z);
   }
-  d3_SetObjectPos(d3_Camera, &pos.v);
-  d3_SetObjectRot(d3_Camera, &rot);
+  d3_SetObjectPos(d3_pCamera, &pos.v);
+  d3_SetObjectRot(d3_pCamera, &rot);
 }
 /* 0x4134a0, on: sets every vertex color of obj to grey, off: lets 0x453280 restore them */
 
@@ -964,19 +964,19 @@ int d3t_MoveCameraPath(int time, int n, ...) {
         keys[k].rot.x = o->savedRot.x;
         keys[k].rot.y = o->savedRot.y;
         keys[k].rot.z = o->savedRot.z;
-        keys[k].pos.x -= d3_Camera->pos.x;
-        keys[k].pos.y -= d3_Camera->pos.y;
-        keys[k].pos.z -= d3_Camera->pos.z;
-        keys[k].rot.x -= d3_Camera->rotation.x;
-        keys[k].rot.y -= d3_Camera->rotation.y;
-        keys[k].rot.z -= d3_Camera->rotation.z;
+        keys[k].pos.x -= d3_pCamera->pos.x;
+        keys[k].pos.y -= d3_pCamera->pos.y;
+        keys[k].pos.z -= d3_pCamera->pos.z;
+        keys[k].rot.x -= d3_pCamera->rotation.x;
+        keys[k].rot.y -= d3_pCamera->rotation.y;
+        keys[k].rot.z -= d3_pCamera->rotation.z;
       }
       keys[k - 1].time = step;
       k++;
     }
   }
   keys[k].time = 0;
-  d3t_CamMove = d3anim_CreatePath(d3_Camera, af, count + 1, keys);
+  d3t_CamMove = d3anim_CreatePath(d3_pCamera, af, count + 1, keys);
   d3t_CamMoving = 1;
   return 1;
 }
@@ -1061,13 +1061,13 @@ D3TRAIN *d3t_CreateRain(int count) {
   rain->time34 = d3_Time;
   rain->time38 = d3_Time;
   rain->time3c = d3_Time;
-  if (d3_Camera) {
-    rain->campos.x = d3_Camera->rotation.x;
-    rain->campos.y = d3_Camera->rotation.y;
-    rain->campos.z = d3_Camera->rotation.z;
-    rain->cam04c.x = d3_Camera->pos.x;
-    rain->cam04c.y = d3_Camera->pos.y;
-    rain->cam04c.z = d3_Camera->pos.z;
+  if (d3_pCamera) {
+    rain->campos.x = d3_pCamera->rotation.x;
+    rain->campos.y = d3_pCamera->rotation.y;
+    rain->campos.z = d3_pCamera->rotation.z;
+    rain->cam04c.x = d3_pCamera->pos.x;
+    rain->cam04c.y = d3_pCamera->pos.y;
+    rain->cam04c.z = d3_pCamera->pos.z;
   }
   if (count < 1)
     count = 1;
@@ -1167,52 +1167,52 @@ void d3t_UpdateRain(D3TRAIN *rain, float dt) {
   D3TRAINDROP *drop;
   int i;
 
-  d.x = rain->campos.x - d3_Camera->rotation.x;
-  d.y = rain->campos.y - d3_Camera->rotation.y;
-  d.z = rain->campos.z - d3_Camera->rotation.z;
+  d.x = rain->campos.x - d3_pCamera->rotation.x;
+  d.y = rain->campos.y - d3_pCamera->rotation.y;
+  d.z = rain->campos.z - d3_pCamera->rotation.z;
   d3_MatFromAngles(&d.v, &m);
-  rain->campos.x = d3_Camera->rotation.x;
-  rain->campos.y = d3_Camera->rotation.y;
-  rain->campos.z = d3_Camera->rotation.z;
+  rain->campos.x = d3_pCamera->rotation.x;
+  rain->campos.y = d3_pCamera->rotation.y;
+  rain->campos.z = d3_pCamera->rotation.z;
   o.x = 0.0f * m._11 + 0.0f * m._21 + 2.5f * m._31;
   o.y = 0.0f * m._12 + 0.0f * m._22 + 2.5f * m._32;
 
-  ex = rain->cam04c.x - d3_Camera->pos.x;
-  ey = rain->cam04c.y - d3_Camera->pos.y;
-  ez = rain->cam04c.z - d3_Camera->pos.z;
-  move.x = ex * d3_Camera->matrix._11 + ey * d3_Camera->matrix._21 +
-           ez * d3_Camera->matrix._31;
-  move.y = ex * d3_Camera->matrix._12 + ey * d3_Camera->matrix._22 +
-           ez * d3_Camera->matrix._32;
-  move.z = ex * d3_Camera->matrix._13 + ey * d3_Camera->matrix._23 +
-           ez * d3_Camera->matrix._33;
+  ex = rain->cam04c.x - d3_pCamera->pos.x;
+  ey = rain->cam04c.y - d3_pCamera->pos.y;
+  ez = rain->cam04c.z - d3_pCamera->pos.z;
+  move.x = ex * d3_pCamera->matrix._11 + ey * d3_pCamera->matrix._21 +
+           ez * d3_pCamera->matrix._31;
+  move.y = ex * d3_pCamera->matrix._12 + ey * d3_pCamera->matrix._22 +
+           ez * d3_pCamera->matrix._32;
+  move.z = ex * d3_pCamera->matrix._13 + ey * d3_pCamera->matrix._23 +
+           ez * d3_pCamera->matrix._33;
   move.x *= 0.0025f;
   move.y *= 0.0025f;
   move.z *= 0.0025f;
-  rain->cam04c.x = d3_Camera->pos.x;
-  rain->cam04c.y = d3_Camera->pos.y;
-  rain->cam04c.z = d3_Camera->pos.z;
+  rain->cam04c.x = d3_pCamera->pos.x;
+  rain->cam04c.y = d3_pCamera->pos.y;
+  rain->cam04c.z = d3_pCamera->pos.z;
 
   wx = rain->windx;
   wz = rain->windz;
-  wind.x = wx * d3_Camera->matrix._11 + 0.0f * d3_Camera->matrix._21 +
-           wz * d3_Camera->matrix._31;
-  wind.y = wx * d3_Camera->matrix._12 + 0.0f * d3_Camera->matrix._22 +
-           wz * d3_Camera->matrix._32;
-  wind.z = wx * d3_Camera->matrix._13 + 0.0f * d3_Camera->matrix._23 +
-           wz * d3_Camera->matrix._33;
-  fall.x = 0.0f * d3_Camera->matrix._11 + -0.75f * d3_Camera->matrix._21 +
-           0.0f * d3_Camera->matrix._31;
-  fall.y = 0.0f * d3_Camera->matrix._12 + -0.75f * d3_Camera->matrix._22 +
-           0.0f * d3_Camera->matrix._32;
-  fall.z = 0.0f * d3_Camera->matrix._13 + -0.75f * d3_Camera->matrix._23 +
-           0.0f * d3_Camera->matrix._33;
+  wind.x = wx * d3_pCamera->matrix._11 + 0.0f * d3_pCamera->matrix._21 +
+           wz * d3_pCamera->matrix._31;
+  wind.y = wx * d3_pCamera->matrix._12 + 0.0f * d3_pCamera->matrix._22 +
+           wz * d3_pCamera->matrix._32;
+  wind.z = wx * d3_pCamera->matrix._13 + 0.0f * d3_pCamera->matrix._23 +
+           wz * d3_pCamera->matrix._33;
+  fall.x = 0.0f * d3_pCamera->matrix._11 + -0.75f * d3_pCamera->matrix._21 +
+           0.0f * d3_pCamera->matrix._31;
+  fall.y = 0.0f * d3_pCamera->matrix._12 + -0.75f * d3_pCamera->matrix._22 +
+           0.0f * d3_pCamera->matrix._32;
+  fall.z = 0.0f * d3_pCamera->matrix._13 + -0.75f * d3_pCamera->matrix._23 +
+           0.0f * d3_pCamera->matrix._33;
 
-  hw = (d3_Viewport.right - d3_Viewport.left) >> 1;
-  hh = (d3_Viewport.bottom - d3_Viewport.top) >> 1;
+  hw = (d3engine_ViewportInfo.right - d3engine_ViewportInfo.left) >> 1;
+  hh = (d3engine_ViewportInfo.bottom - d3engine_ViewportInfo.top) >> 1;
   size = hw > hh ? hw : hh;
-  cx = d3_Viewport.left + hw;
-  cy = d3_Viewport.top + hh;
+  cx = d3engine_ViewportInfo.left + hw;
+  cy = d3engine_ViewportInfo.top + hh;
 
   drop = rain->drops;
   for (i = 0; i < rain->count; drop++, i++) {
@@ -1321,10 +1321,10 @@ void d3t_DrawRain(D3TRAIN *rain) {
   n = 0;
   drop = rain->drops;
   for (i = 0; i < rain->count; drop++, i++) {
-    if (drop->sx1 >= d3_Viewport.left && drop->sx1 < d3_Viewport.right &&
-        drop->sx2 >= d3_Viewport.left && drop->sx2 < d3_Viewport.right &&
-        drop->sy1 >= d3_Viewport.top && drop->sy1 < d3_Viewport.bottom &&
-        drop->sy2 >= d3_Viewport.top && drop->sy2 < d3_Viewport.bottom) {
+    if (drop->sx1 >= d3engine_ViewportInfo.left && drop->sx1 < d3engine_ViewportInfo.right &&
+        drop->sx2 >= d3engine_ViewportInfo.left && drop->sx2 < d3engine_ViewportInfo.right &&
+        drop->sy1 >= d3engine_ViewportInfo.top && drop->sy1 < d3engine_ViewportInfo.bottom &&
+        drop->sy2 >= d3engine_ViewportInfo.top && drop->sy2 < d3engine_ViewportInfo.bottom) {
       depth = (1.0f - drop->pos.z) * 0.025f;
       VertBuff[n].sx = drop->sx1;
       VertBuff[n].sy = drop->sy1;
@@ -1403,13 +1403,13 @@ D3TSNOW *d3t_CreateSnow(int count) {
   snow->time64 = d3_Time;
   snow->time68 = d3_Time;
   snow->time6c = d3_Time;
-  if (d3_Camera) {
-    snow->campos.x = d3_Camera->rotation.x;
-    snow->campos.y = d3_Camera->rotation.y;
-    snow->campos.z = d3_Camera->rotation.z;
-    snow->cam04c.x = d3_Camera->pos.x;
-    snow->cam04c.y = d3_Camera->pos.y;
-    snow->cam04c.z = d3_Camera->pos.z;
+  if (d3_pCamera) {
+    snow->campos.x = d3_pCamera->rotation.x;
+    snow->campos.y = d3_pCamera->rotation.y;
+    snow->campos.z = d3_pCamera->rotation.z;
+    snow->cam04c.x = d3_pCamera->pos.x;
+    snow->cam04c.y = d3_pCamera->pos.y;
+    snow->cam04c.z = d3_pCamera->pos.z;
   }
   if (count < 1)
     count = 1;
@@ -1449,7 +1449,7 @@ void d3t_FreeSnow(D3TSNOW *snow) {
       mem_Free(snow->flakes);
       snow->flakes = 0;
     }
-    tex = d3_Textures;
+    tex = tst_Textures;
     for (i = 0; i < d3_TexCount; tex++, i++) {
       if (tex->refs > 0 && strnicmp("DC_", tex->name, 3) == 0 &&
           !(tex->bits & 2)) {
@@ -1461,8 +1461,8 @@ void d3t_FreeSnow(D3TSNOW *snow) {
     }
     d3fl_Flush();
     for (s = 0; s < D3_MAX_SCENES; s++) {
-      if (s != d3_CurrentScene && d3_Scenes[s].first && d3_Scenes[s].map)
-        d3fl_ReloadTextures(d3_Scenes[s].map);
+      if (s != d3_CurrentScene && d3_Scenes_afa5[s].first && d3_Scenes_afa5[s].map)
+        d3fl_ReloadTextures(d3_Scenes_afa5[s].map);
     }
     if (d3_Terrain)
       d3fl_ReloadTextures(d3_Terrain);
@@ -1542,55 +1542,55 @@ void d3t_UpdateSnow(D3TSNOW *snow, float dt) {
   D3TSNOWFLAKE *flake;
   int i;
 
-  d.x = snow->campos.x - d3_Camera->rotation.x;
-  d.y = snow->campos.y - d3_Camera->rotation.y;
-  d.z = snow->campos.z - d3_Camera->rotation.z;
+  d.x = snow->campos.x - d3_pCamera->rotation.x;
+  d.y = snow->campos.y - d3_pCamera->rotation.y;
+  d.z = snow->campos.z - d3_pCamera->rotation.z;
   d3_MatFromAngles(&d.v, &m);
-  snow->campos.x = d3_Camera->rotation.x;
-  snow->campos.y = d3_Camera->rotation.y;
-  snow->campos.z = d3_Camera->rotation.z;
+  snow->campos.x = d3_pCamera->rotation.x;
+  snow->campos.y = d3_pCamera->rotation.y;
+  snow->campos.z = d3_pCamera->rotation.z;
   o.x = 0.0f * m._11 + 0.0f * m._21 + 1.9f * m._31;
   o.y = 0.0f * m._12 + 0.0f * m._22 + 1.9f * m._32;
 
-  ex = snow->cam04c.x - d3_Camera->pos.x;
-  ey = snow->cam04c.y - d3_Camera->pos.y;
-  ez = snow->cam04c.z - d3_Camera->pos.z;
-  move.x = ex * d3_Camera->matrix._11 + ey * d3_Camera->matrix._21 +
-           ez * d3_Camera->matrix._31;
-  move.y = ex * d3_Camera->matrix._12 + ey * d3_Camera->matrix._22 +
-           ez * d3_Camera->matrix._32;
-  move.z = ex * d3_Camera->matrix._13 + ey * d3_Camera->matrix._23 +
-           ez * d3_Camera->matrix._33;
+  ex = snow->cam04c.x - d3_pCamera->pos.x;
+  ey = snow->cam04c.y - d3_pCamera->pos.y;
+  ez = snow->cam04c.z - d3_pCamera->pos.z;
+  move.x = ex * d3_pCamera->matrix._11 + ey * d3_pCamera->matrix._21 +
+           ez * d3_pCamera->matrix._31;
+  move.y = ex * d3_pCamera->matrix._12 + ey * d3_pCamera->matrix._22 +
+           ez * d3_pCamera->matrix._32;
+  move.z = ex * d3_pCamera->matrix._13 + ey * d3_pCamera->matrix._23 +
+           ez * d3_pCamera->matrix._33;
   move.x *= 0.0025f;
   move.y *= 0.0025f;
   move.z *= 0.0025f;
-  snow->cam04c.x = d3_Camera->pos.x;
-  snow->cam04c.y = d3_Camera->pos.y;
-  snow->cam04c.z = d3_Camera->pos.z;
+  snow->cam04c.x = d3_pCamera->pos.x;
+  snow->cam04c.y = d3_pCamera->pos.y;
+  snow->cam04c.z = d3_pCamera->pos.z;
 
   wx = snow->windx;
   wz = snow->windz;
   /* @original: ((double)wx): the parenthesised cast leaves a no-code copy behind wx's fld st(1) that takes the
      latency off fld -> fmul; without it the fstp of move.z is issued one slot early, ahead of the cam04c.x store */
-  wind.x = ((double)wx) * d3_Camera->matrix._11 + 0.0f * d3_Camera->matrix._21 +
-           wz * d3_Camera->matrix._31;
-  wind.y = wx * d3_Camera->matrix._12 + 0.0f * d3_Camera->matrix._22 +
-           wz * d3_Camera->matrix._32;
-  wind.z = wx * d3_Camera->matrix._13 + 0.0f * d3_Camera->matrix._23 +
-           wz * d3_Camera->matrix._33;
+  wind.x = ((double)wx) * d3_pCamera->matrix._11 + 0.0f * d3_pCamera->matrix._21 +
+           wz * d3_pCamera->matrix._31;
+  wind.y = wx * d3_pCamera->matrix._12 + 0.0f * d3_pCamera->matrix._22 +
+           wz * d3_pCamera->matrix._32;
+  wind.z = wx * d3_pCamera->matrix._13 + 0.0f * d3_pCamera->matrix._23 +
+           wz * d3_pCamera->matrix._33;
   gy = -1.0f;
-  fall.x = 0.0f * d3_Camera->matrix._11 + gy * d3_Camera->matrix._21 +
-           0.0f * d3_Camera->matrix._31;
-  fall.y = 0.0f * d3_Camera->matrix._12 + gy * d3_Camera->matrix._22 +
-           0.0f * d3_Camera->matrix._32;
-  fall.z = 0.0f * d3_Camera->matrix._13 + gy * d3_Camera->matrix._23 +
-           0.0f * d3_Camera->matrix._33;
+  fall.x = 0.0f * d3_pCamera->matrix._11 + gy * d3_pCamera->matrix._21 +
+           0.0f * d3_pCamera->matrix._31;
+  fall.y = 0.0f * d3_pCamera->matrix._12 + gy * d3_pCamera->matrix._22 +
+           0.0f * d3_pCamera->matrix._32;
+  fall.z = 0.0f * d3_pCamera->matrix._13 + gy * d3_pCamera->matrix._23 +
+           0.0f * d3_pCamera->matrix._33;
 
-  hw = (d3_Viewport.right - d3_Viewport.left) >> 1;
-  hh = (d3_Viewport.bottom - d3_Viewport.top) >> 1;
+  hw = (d3engine_ViewportInfo.right - d3engine_ViewportInfo.left) >> 1;
+  hh = (d3engine_ViewportInfo.bottom - d3engine_ViewportInfo.top) >> 1;
   size = hw > hh ? hw : hh;
-  cx = d3_Viewport.left + hw;
-  cy = d3_Viewport.top + hh;
+  cx = d3engine_ViewportInfo.left + hw;
+  cy = d3engine_ViewportInfo.top + hh;
 
   flake = snow->flakes;
   for (i = 0; i < snow->count; flake++, i++) {
@@ -1673,8 +1673,8 @@ void d3t_DrawSnow(D3TSNOW *Snow) {
   n = 0;
   flake = Snow->flakes;
   for (i = 0; i < Snow->count; flake++, i++) {
-    if (flake->sx1 >= d3_Viewport.left && flake->sx2 < d3_Viewport.right &&
-        flake->sy1 >= d3_Viewport.top && flake->sy2 < d3_Viewport.bottom) {
+    if (flake->sx1 >= d3engine_ViewportInfo.left && flake->sx2 < d3engine_ViewportInfo.right &&
+        flake->sy1 >= d3engine_ViewportInfo.top && flake->sy2 < d3engine_ViewportInfo.bottom) {
       depth = (1.0f - flake->pos.z) * 0.025f;
       VertBuff[n].sx = (flake->sx2 + flake->sx1) * 0.5f;
       VertBuff[n].sy = flake->sy1;
@@ -1721,6 +1721,18 @@ void d3t_DrawSnow(D3TSNOW *Snow) {
   d3_EndScene();
 }
 
+/* unlinked, removed by /OPT:REF: the first user of the doubles 255.0 and 0.002 (d3_tools' literals between
+   d3t_UpdateSnow's and d3t_EmitterCB's; their first surviving users are d3_engine / ai): the alpha 0..255 of an
+   effect fading in over 500 ms since start */
+
+unsigned char d3t_FadeInAlpha(unsigned long start) {
+  double a;
+
+  a = (int)(d3_Time - start) * 0.002;
+  if (a > 1.0)
+    a = 1.0;
+  return (unsigned char)(a * 255.0);
+}
 /* Random value in [-r, r]. The inner cast keeps the 1/RAND_MAX multiply ahead of (r + r). */
 #define D3T_RAND(r) ((float)((float)rand() / RAND_MAX) * ((r) + (r)) - (r))
 
@@ -1841,6 +1853,19 @@ D3PARTSYS *d3t_CreateEmitter(D3OBJECT *obj, char *tex, char flag,
     }
   }
   return ps;
+}
+/* unlinked, removed by /OPT:REF: the first user of 0.59f, 4.0f, 1.5f and the doubles 4.0, 0.25, 2/7 (d3_tools'
+   literals between d3t_EmitterCB's and d3t_BloodCB's; their first surviving users are d3_interface, am,
+   d3t_BloodCB, d3t_EarthCB, d3_light, cm_AddFighter): scales an emitter's effect parameters (d3t_CreateEmitter's
+   a..d, the flake size and the bounce radius) by f */
+
+void d3t_ScaleEmitter(D3PARTSYS *ps, float f) {
+  ps->v10.x = (float)(ps->v10.x * f * 0.2857142857142857);
+  ps->v10.y = (float)(ps->v10.y * f * 0.25);
+  ps->v10.w = (float)(ps->v10.w * f * 4.0);
+  ps->size = ps->size * f * 1.5f;
+  ps->v00.w = ps->v00.w * f * 4.0f;
+  ps->v10.z = ps->v10.z * 0.59f;
 }
 /* 0x415bb0, callback of d3t_CreateBlood */
 
@@ -2203,13 +2228,13 @@ D3PARTSYS *d3t_CreateEarth(void *parent, D3VECTOR *pos, int count, float size,
 
 /* Software mipmap chains of the snow texture, levels 1x1..256x256 (index = log2 size), built by
    d3t_CreateSnowMipmaps and freed by d3t_FreeSnowMipmaps. */
-extern D3RECT d3_Viewport;
-DDSURFACEDESC2 d3t_SnowMip8[9];   /* 0x14661c0, 8-bit palettized */
+extern D3RECT d3engine_ViewportInfo;
+DDSURFACEDESC2 d3t_SnowMip8_arr[9];   /* 0x14661c0, 8-bit palettized */
 D3VECTOR d3t_PlaceTarget;         /* 0x1466620, camera target position */
-D3VECTOR d3t_PlaceAngles;         /* 0x1466630, camera target angles */
+D3VECTOR d3t_PlaceAngs;         /* 0x1466630, camera target angles */
 DDSURFACEDESC2 d3t_SnowDither[9]; /* 0x1466640, 8-bit blurred noise */
-DDSURFACEDESC2 d3t_SnowMip16[9];  /* 0x1466aa0 */
-DDSURFACEDESC2 d3t_SnowMip32[9];  /* 0x1466f00 */
+DDSURFACEDESC2 d3t_SnowMipMap16[9];  /* 0x1466aa0 */
+DDSURFACEDESC2 d3t_SnowMipMap32[9];  /* 0x1466f00 */
 
 #define D3_MASK_RED                                                            \
   0xff0000u /* red channel of the X8R8G8B8 snow surfaces below */
@@ -2242,13 +2267,13 @@ void d3t_CreateSnowMipmaps(void) {
 #line 3749
       D3DCHECK(snow_tex->surf->lpVtbl->Lock(snow_tex->surf, 0, &snow_ddsd, DDLOCK_WAIT|DDLOCK_READONLY, NULL));
       /* clang-format on */
-      if (!d3d_hr) {
+      if (!d3d_hr_ayu7) {
         if (snow_ddsd.ddpfPixelFormat.dwFlags & DDPF_PALETTEINDEXED8) {
           /* clang-format off */
 #line 3758
           D3DCHECK(snow_tex->surf->lpVtbl->GetPalette(snow_tex->surf, &lppal));
           /* clang-format on */
-          if (d3d_hr) {
+          if (d3d_hr_ayu7) {
             /* clang-format off */
 #line 3762
             D3DCHECK(snow_tex->surf->lpVtbl->Unlock(snow_tex->surf, NULL));
@@ -2289,84 +2314,84 @@ void d3t_CreateSnowMipmaps(void) {
       return;
   }
 
-  d3t_SnowMip8[8].dwSize = sizeof(DDSURFACEDESC2);
-  d3t_SnowMip8[8].dwWidth = 256;
-  d3t_SnowMip8[8].dwHeight = 256;
-  d3t_SnowMip8[8].ddpfPixelFormat.dwSize = sizeof(DDPIXELFORMAT);
-  d3t_SnowMip8[8].ddpfPixelFormat.dwFlags = DDPF_PALETTEINDEXED8;
-  d3t_SnowMip8[8].ddpfPixelFormat.dwFourCC = 0;
-  d3t_SnowMip8[8].ddpfPixelFormat.dwRGBBitCount = 8;
-  d3t_SnowMip8[8].ddpfPixelFormat.dwRBitMask = 0;
-  d3t_SnowMip8[8].ddpfPixelFormat.dwGBitMask = 0;
-  d3t_SnowMip8[8].ddpfPixelFormat.dwBBitMask = 0;
-  d3t_SnowMip8[8].ddpfPixelFormat.dwRGBAlphaBitMask = 0;
-  d3t_SnowMip8[8].lPitch = 256;
-  d3t_SnowMip8[8].lpSurface = mem_Alloc(256 * 256, "d3t:SnowMipMap8");
-  if (!d3t_SnowMip8[8].lpSurface)
+  d3t_SnowMip8_arr[8].dwSize = sizeof(DDSURFACEDESC2);
+  d3t_SnowMip8_arr[8].dwWidth = 256;
+  d3t_SnowMip8_arr[8].dwHeight = 256;
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwSize = sizeof(DDPIXELFORMAT);
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwFlags = DDPF_PALETTEINDEXED8;
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwFourCC = 0;
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwRGBBitCount = 8;
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwRBitMask = 0;
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwGBitMask = 0;
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwBBitMask = 0;
+  d3t_SnowMip8_arr[8].ddpfPixelFormat.dwRGBAlphaBitMask = 0;
+  d3t_SnowMip8_arr[8].lPitch = 256;
+  d3t_SnowMip8_arr[8].lpSurface = mem_Alloc(256 * 256, "d3t:SnowMipMap8");
+  if (!d3t_SnowMip8_arr[8].lpSurface)
     return;
-  surf_Blit(&d3t_SnowMip8[8], pal, &snow_ddsd, pal);
+  surf_Blit(&d3t_SnowMip8_arr[8], pal, &snow_ddsd, pal);
   for (i = 0; i < 8; i++) {
-    d3t_SnowMip8[i].dwSize = sizeof(DDSURFACEDESC2);
-    d3t_SnowMip8[i].dwWidth = 1 << i;
-    d3t_SnowMip8[i].dwHeight = 1 << i;
-    d3t_SnowMip8[i].ddpfPixelFormat = d3t_SnowMip8[8].ddpfPixelFormat;
-    d3t_SnowMip8[i].lPitch = d3t_SnowMip8[i].dwWidth;
-    d3t_SnowMip8[i].lpSurface =
-        mem_Alloc(d3t_SnowMip8[i].lPitch * d3t_SnowMip8[i].dwHeight, "d3t:SnowMipMap8");
-    if (!d3t_SnowMip8[i].lpSurface)
+    d3t_SnowMip8_arr[i].dwSize = sizeof(DDSURFACEDESC2);
+    d3t_SnowMip8_arr[i].dwWidth = 1 << i;
+    d3t_SnowMip8_arr[i].dwHeight = 1 << i;
+    d3t_SnowMip8_arr[i].ddpfPixelFormat = d3t_SnowMip8_arr[8].ddpfPixelFormat;
+    d3t_SnowMip8_arr[i].lPitch = d3t_SnowMip8_arr[i].dwWidth;
+    d3t_SnowMip8_arr[i].lpSurface =
+        mem_Alloc(d3t_SnowMip8_arr[i].lPitch * d3t_SnowMip8_arr[i].dwHeight, "d3t:SnowMipMap8");
+    if (!d3t_SnowMip8_arr[i].lpSurface)
       return;
-    surf_ScaleBlit(&d3t_SnowMip8[i], &d3t_SnowMip8[8]);
+    surf_ScaleBlit(&d3t_SnowMip8_arr[i], &d3t_SnowMip8_arr[8]);
   }
 
-  d3t_SnowMip16[8].dwSize = sizeof(DDSURFACEDESC2);
-  d3t_SnowMip16[8].dwWidth = 256;
-  d3t_SnowMip16[8].dwHeight = 256;
-  d3t_SnowMip16[8].ddpfPixelFormat = d3d_UsedTexFormat.pf2;
-  d3t_SnowMip16[8].lPitch = 256 * 2;
-  d3t_SnowMip16[8].lpSurface = mem_Alloc(256 * 256 * 2, "d3t:SnowMipMap16");
-  if (!d3t_SnowMip16[8].lpSurface)
+  d3t_SnowMipMap16[8].dwSize = sizeof(DDSURFACEDESC2);
+  d3t_SnowMipMap16[8].dwWidth = 256;
+  d3t_SnowMipMap16[8].dwHeight = 256;
+  d3t_SnowMipMap16[8].ddpfPixelFormat = d3d_UsedTexFormat.pf2;
+  d3t_SnowMipMap16[8].lPitch = 256 * 2;
+  d3t_SnowMipMap16[8].lpSurface = mem_Alloc(256 * 256 * 2, "d3t:SnowMipMap16");
+  if (!d3t_SnowMipMap16[8].lpSurface)
     return;
-  surf_Blit(&d3t_SnowMip16[8], pal, &snow_ddsd, pal);
+  surf_Blit(&d3t_SnowMipMap16[8], pal, &snow_ddsd, pal);
   for (i = 0; i < 8; i++) {
-    d3t_SnowMip16[i].dwSize = sizeof(DDSURFACEDESC2);
-    d3t_SnowMip16[i].dwWidth = 1 << i;
-    d3t_SnowMip16[i].dwHeight = 1 << i;
-    d3t_SnowMip16[i].ddpfPixelFormat = d3t_SnowMip16[8].ddpfPixelFormat;
-    d3t_SnowMip16[i].lPitch = d3t_SnowMip16[i].dwWidth * 2;
-    d3t_SnowMip16[i].lpSurface =
-        mem_Alloc(d3t_SnowMip16[i].lPitch * d3t_SnowMip16[i].dwHeight, "d3t:SnowMipMap16");
-    if (!d3t_SnowMip16[i].lpSurface)
+    d3t_SnowMipMap16[i].dwSize = sizeof(DDSURFACEDESC2);
+    d3t_SnowMipMap16[i].dwWidth = 1 << i;
+    d3t_SnowMipMap16[i].dwHeight = 1 << i;
+    d3t_SnowMipMap16[i].ddpfPixelFormat = d3t_SnowMipMap16[8].ddpfPixelFormat;
+    d3t_SnowMipMap16[i].lPitch = d3t_SnowMipMap16[i].dwWidth * 2;
+    d3t_SnowMipMap16[i].lpSurface =
+        mem_Alloc(d3t_SnowMipMap16[i].lPitch * d3t_SnowMipMap16[i].dwHeight, "d3t:SnowMipMap16");
+    if (!d3t_SnowMipMap16[i].lpSurface)
       return;
-    surf_ScaleBlit(&d3t_SnowMip16[i], &d3t_SnowMip16[8]);
+    surf_ScaleBlit(&d3t_SnowMipMap16[i], &d3t_SnowMipMap16[8]);
   }
 
-  d3t_SnowMip32[8].dwSize = sizeof(DDSURFACEDESC2);
-  d3t_SnowMip32[8].dwWidth = 256;
-  d3t_SnowMip32[8].dwHeight = 256;
-  d3t_SnowMip32[8].ddpfPixelFormat.dwSize = sizeof(DDPIXELFORMAT);
-  d3t_SnowMip32[8].ddpfPixelFormat.dwFlags = DDPF_RGB;
-  d3t_SnowMip32[8].ddpfPixelFormat.dwFourCC = 0;
-  d3t_SnowMip32[8].ddpfPixelFormat.dwRGBBitCount = 32;
-  d3t_SnowMip32[8].ddpfPixelFormat.dwRBitMask = D3_MASK_RED;
-  d3t_SnowMip32[8].ddpfPixelFormat.dwGBitMask = 0xff00;
-  d3t_SnowMip32[8].ddpfPixelFormat.dwBBitMask = 0xff;
-  d3t_SnowMip32[8].ddpfPixelFormat.dwRGBAlphaBitMask = 0;
-  d3t_SnowMip32[8].lPitch = 256 * 4;
-  d3t_SnowMip32[8].lpSurface = mem_Alloc(256 * 256 * 4, "d3t:SnowMipMap32");
-  if (!d3t_SnowMip32[8].lpSurface)
+  d3t_SnowMipMap32[8].dwSize = sizeof(DDSURFACEDESC2);
+  d3t_SnowMipMap32[8].dwWidth = 256;
+  d3t_SnowMipMap32[8].dwHeight = 256;
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwSize = sizeof(DDPIXELFORMAT);
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwFlags = DDPF_RGB;
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwFourCC = 0;
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwRGBBitCount = 32;
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwRBitMask = D3_MASK_RED;
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwGBitMask = 0xff00;
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwBBitMask = 0xff;
+  d3t_SnowMipMap32[8].ddpfPixelFormat.dwRGBAlphaBitMask = 0;
+  d3t_SnowMipMap32[8].lPitch = 256 * 4;
+  d3t_SnowMipMap32[8].lpSurface = mem_Alloc(256 * 256 * 4, "d3t:SnowMipMap32");
+  if (!d3t_SnowMipMap32[8].lpSurface)
     return;
-  surf_Blit(&d3t_SnowMip32[8], pal, &snow_ddsd, pal);
+  surf_Blit(&d3t_SnowMipMap32[8], pal, &snow_ddsd, pal);
   for (i = 0; i < 8; i++) {
-    d3t_SnowMip32[i].dwSize = sizeof(DDSURFACEDESC2);
-    d3t_SnowMip32[i].dwWidth = 1 << i;
-    d3t_SnowMip32[i].dwHeight = 1 << i;
-    d3t_SnowMip32[i].ddpfPixelFormat = d3t_SnowMip32[8].ddpfPixelFormat;
-    d3t_SnowMip32[i].lPitch = d3t_SnowMip32[i].dwWidth * 4;
-    d3t_SnowMip32[i].lpSurface =
-        mem_Alloc(d3t_SnowMip32[i].lPitch * d3t_SnowMip32[i].dwHeight, "d3t:SnowMipMap32");
-    if (!d3t_SnowMip32[i].lpSurface)
+    d3t_SnowMipMap32[i].dwSize = sizeof(DDSURFACEDESC2);
+    d3t_SnowMipMap32[i].dwWidth = 1 << i;
+    d3t_SnowMipMap32[i].dwHeight = 1 << i;
+    d3t_SnowMipMap32[i].ddpfPixelFormat = d3t_SnowMipMap32[8].ddpfPixelFormat;
+    d3t_SnowMipMap32[i].lPitch = d3t_SnowMipMap32[i].dwWidth * 4;
+    d3t_SnowMipMap32[i].lpSurface =
+        mem_Alloc(d3t_SnowMipMap32[i].lPitch * d3t_SnowMipMap32[i].dwHeight, "d3t:SnowMipMap32");
+    if (!d3t_SnowMipMap32[i].lpSurface)
       return;
-    surf_ScaleBlit(&d3t_SnowMip32[i], &d3t_SnowMip32[8]);
+    surf_ScaleBlit(&d3t_SnowMipMap32[i], &d3t_SnowMipMap32[8]);
   }
 
   if (snow_tex) {
@@ -2477,7 +2502,7 @@ D3OBJECT *d3t_CreateSunRays(void) {
 
   light = d3_FindObject(0, 8, 0, "pLicht");
   d3t_SunRays = d3_CreateObject(
-      0, D3T_VSET(pos.v, d3_Camera->pos.x, d3_Camera->pos.y, d3_Camera->pos.z),
+      0, D3T_VSET(pos.v, d3_pCamera->pos.x, d3_pCamera->pos.y, d3_pCamera->pos.z),
       D3T_VSET(rot, 0.0f, light->rotation.y, 0.0f), "sonnenstrahlen");
   d3t_SunRays->stateFlags |= 0xc;
   d3t_SunRays->objectFlags &= ~2;
@@ -2505,10 +2530,10 @@ void d3t_UpdateSunRays(D3OBJECT *obj) {
   D3TEXFLAGS f;
   float d, a, s1, s2, fade;
 
-  if (!obj || !obj->info || !d3_Camera)
+  if (!obj || !obj->info || !d3_pCamera)
     return;
   if (!d3_VecEqual(
-          D3T_VSET(pos.v, d3_Camera->pos.x, d3_Camera->pos.y, d3_Camera->pos.z),
+          D3T_VSET(pos.v, d3_pCamera->pos.x, d3_pCamera->pos.y, d3_pCamera->pos.z),
           &obj->pos, 0.0001f))
     d3_SetObjectPos(obj, &pos.v);
   light = d3_FindObject(0, 8, 0, "pLicht");
@@ -2520,13 +2545,13 @@ void d3t_UpdateSunRays(D3OBJECT *obj) {
       d3_SetObjectRot(obj, D3T_VSET(rot, 0.0f, d, 0.0f));
     }
   }
-  a = (float)fmod(obj->rotation.y - d3_Camera->rotation.y, 6.2831855f);
+  a = (float)fmod(obj->rotation.y - d3_pCamera->rotation.y, 6.2831855f);
   if (a < 0.0f)
     a += 6.2831855f;
   a = (float)fmod(a, 6.2831855f);
   s1 = d3t_SmoothStep(1.0995574f, 3.1415927f,
                       a > 3.1415927f ? 3.1415927f - (a - 3.1415927f) : a);
-  a = (float)fmod(d3_Camera->rotation.x, 6.2831855f);
+  a = (float)fmod(d3_pCamera->rotation.x, 6.2831855f);
   a = (float)fmod(a, 6.2831855f);
   s2 = d3t_SmoothStep(-1.1780972f, 0.0f, a);
   if (d3t_SunFade == 1) {
@@ -2570,16 +2595,16 @@ void d3t_RemoveSunRays(D3OBJECT *obj) {
 void d3t_FreeSnowMipmaps(void) {
   int i;
   for (i = 0; i < 9; i++) {
-    mem_Free(d3t_SnowMip8[i].lpSurface);
-    d3t_SnowMip8[i].lpSurface = 0;
+    mem_Free(d3t_SnowMip8_arr[i].lpSurface);
+    d3t_SnowMip8_arr[i].lpSurface = 0;
   }
   for (i = 0; i < 9; i++) {
-    mem_Free(d3t_SnowMip16[i].lpSurface);
-    d3t_SnowMip16[i].lpSurface = 0;
+    mem_Free(d3t_SnowMipMap16[i].lpSurface);
+    d3t_SnowMipMap16[i].lpSurface = 0;
   }
   for (i = 0; i < 9; i++) {
-    mem_Free(d3t_SnowMip32[i].lpSurface);
-    d3t_SnowMip32[i].lpSurface = 0;
+    mem_Free(d3t_SnowMipMap32[i].lpSurface);
+    d3t_SnowMipMap32[i].lpSurface = 0;
   }
   for (i = 0; i < 9; i++) {
     mem_Free(d3t_SnowDither[i].lpSurface);

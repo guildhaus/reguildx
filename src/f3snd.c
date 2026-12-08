@@ -182,7 +182,7 @@ void snd_UpdateQueue(void) {
    spelling: without it VC6 folds both constants into one) */
 #define SND_RAINVOL(x, d) ((int)((float)((x) * 88.9f) / (d)))
 
-/* 0x4c0470, the rain sounds by the rain level d3t_Rain->count (near / far loops louder the lower / higher the camera
+/* 0x4c0470, the rain sounds by the rain level d3t_RainCur->count (near / far loops louder the lower / higher the camera
    is above the ground, drops "Tropfen_s"), then now and then a gust ("Boehe_*", chance and interval by season from
    the table 0x602ba8); everything stops without a scene, with sound off or when the season changed */
 void snd_UpdateRain(void) {
@@ -198,8 +198,8 @@ void snd_UpdateRain(void) {
   int k;
 
   if (d3_Terrain == 0 || snd_AmbientOn == 0 ||
-      snd_Season != gm_ClockSeason(&ai_Time)) {
-    snd_Season = gm_ClockSeason(&ai_Time);
+      snd_Season != gm_ClockSeason(&ai_Time_rec)) {
+    snd_Season = gm_ClockSeason(&ai_Time_rec);
     SND_STOP(snd_RainHeavyFar);
     SND_STOP(snd_RainHeavyNear);
     SND_STOP(snd_RainMediumFar);
@@ -210,9 +210,9 @@ void snd_UpdateRain(void) {
     return;
   }
   w = 0;
-  f = d3_Camera->pos.y - d3t_GetMeanHeight(&d3_Camera->pos);
-  memcpy(&snd_TimeCopy, &ai_Time, 14);
-  if (d3t_Rain == 0 || (n = d3t_Rain->count) == 0) {
+  f = d3_pCamera->pos.y - d3t_GetMeanHeight(&d3_pCamera->pos);
+  memcpy(&snd_TimeCopy, &ai_Time_rec, 14);
+  if (d3t_RainCur == 0 || (n = d3t_RainCur->count) == 0) {
     SND_STOP(snd_RainHeavyFar);
     SND_STOP(snd_RainHeavyNear);
     SND_STOP(snd_RainMediumFar);
@@ -343,8 +343,8 @@ void snd_UpdateAnimals(void) {
   if (d3_Terrain != 0 && snd_AmbientOn != 0) {
     n = 0;
     t = F3SND_TIME;
-    if (snd_AnimalSeason != gm_ClockSeason(&ai_Time)) {
-      snd_AnimalSeason = gm_ClockSeason(&ai_Time);
+    if (snd_AnimalSeason != gm_ClockSeason(&ai_Time_rec)) {
+      snd_AnimalSeason = gm_ClockSeason(&ai_Time_rec);
       if (snd_Locusts != 0) {
         sb_Stop(snd_Locusts, 0);
         snd_Locusts->delay = 0;
@@ -356,10 +356,10 @@ void snd_UpdateAnimals(void) {
         snd_LocustsPerm = 0;
       }
     }
-    h = (2000.0f - d3_Camera->pos.y - d3t_GetMeanHeight(&d3_Camera->pos)) *
+    h = (2000.0f - d3_pCamera->pos.y - d3t_GetMeanHeight(&d3_pCamera->pos)) *
         0.0005f;
-    if (d3t_Rain != 0)
-      n = d3t_Rain->count;
+    if (d3t_RainCur != 0)
+      n = d3t_RainCur->count;
     if (t - snd_Animals[snd_AnimalSeason][0].last >
             rand() % 2000 + snd_Animals[snd_AnimalSeason][0].interval &&
         n < 0x15e) {
@@ -479,8 +479,8 @@ void snd_UpdateAnimals(void) {
     }
   } else {
     t = F3SND_TIME;
-    if (snd_AnimalSeason != gm_ClockSeason(&ai_Time))
-      snd_AnimalSeason = gm_ClockSeason(&ai_Time);
+    if (snd_AnimalSeason != gm_ClockSeason(&ai_Time_rec))
+      snd_AnimalSeason = gm_ClockSeason(&ai_Time_rec);
     SND_STOPLOG(snd_LocustsPerm, "hpLocustsPerm stopped, reason: !(boden && "
                                  "snd_AmbientActive) ! Handlevalue is %x");
     SND_STOPLOG(snd_Locusts, "hpLocusts stopped, reason: !(boden && "
@@ -492,7 +492,7 @@ void snd_UpdateAnimals(void) {
     snd_Animals[snd_AnimalSeason][4].last = t;
   }
   if (ai_PlayerBuilding != 0 && snd_AmbientOn != 0) {
-    bt = &ai_BTypes[ai_PlayerBuilding->type];
+    bt = &ai_BTypesPtr[ai_PlayerBuilding->type];
     panel = sv_PanelShown;
     if (bt->kind == 0x16 && panel != 0 && panel->type == 0x120) {
       int c;
@@ -560,8 +560,8 @@ void snd_EnterBuilding(void) {
   if (b == 0 && (b = ai_FallbackBuilding) == 0)
     return;
   k = 0;
-  kind = ai_BTypes[b->type].kind;
-  season = gm_ClockSeason(&ai_Time);
+  kind = ai_BTypesPtr[b->type].kind;
+  season = gm_ClockSeason(&ai_Time_rec);
   i = snd_FindActiveTrack();
   if (i >= 0) {
     snd_LocationTracks[i].active = 0;
@@ -637,7 +637,7 @@ void snd_PlayOutdoorTrack(void) {
   int r;
   char *t;
 
-  season = gm_ClockSeason(&ai_Time);
+  season = gm_ClockSeason(&ai_Time_rec);
   i = snd_FindActiveTrack();
   if (i >= 0) {
     snd_LocationTracks[i].prio -= 0x1e;
@@ -762,10 +762,10 @@ void snd_UpdateMusic(void) {
   t = F3SND_TIME;
   if (ai_GameState == 0 || !(snd_MusicVolume > 0.0f))
     return;
-  if (snd_MusicSeason != gm_ClockSeason(&ai_Time)) {
+  if (snd_MusicSeason != gm_ClockSeason(&ai_Time_rec)) {
     if (snd_MusicSeason != 0) {
       i = snd_FindTrackKind(0x2694);
-      snd_MusicSeason = gm_ClockSeason(&ai_Time);
+      snd_MusicSeason = gm_ClockSeason(&ai_Time_rec);
       if (i >= 0) {
         if (snd_LocationTracks[i].active != 0) {
           sprintf(snd_MusicLog,
@@ -786,7 +786,7 @@ void snd_UpdateMusic(void) {
                   snd_TrackHandles.current->name);
       }
     } else {
-      snd_MusicSeason = gm_ClockSeason(&ai_Time);
+      snd_MusicSeason = gm_ClockSeason(&ai_Time_rec);
     }
     return;
   }
@@ -817,7 +817,7 @@ void snd_UpdateMusic(void) {
            b2 != 0 && snd_TrackBuilding != b2 ||
            ai_PlayerBuilding == 0 && b2 == 0 && snd_TrackBuilding != 0)) &&
         (snd_TrackRoom == room || snd_TrackBuilding == 0 ||
-         ai_BTypes[snd_TrackBuilding->type].kind != 2))
+         ai_BTypesPtr[snd_TrackBuilding->type].kind != 2))
       return;
     i = snd_FindActiveTrack();
     snd_TrackBuilding = ai_PlayerBuilding;
@@ -828,7 +828,7 @@ void snd_UpdateMusic(void) {
     if (util_Random(0x80) < prio) {
       k = 0;
       if (snd_TrackBuilding != 0)
-        kind = ai_BTypes[snd_TrackBuilding->type].kind;
+        kind = ai_BTypesPtr[snd_TrackBuilding->type].kind;
       else
         kind = 0x2694;
       while (snd_LocationTracks[i].kinds[k] != 0 &&
@@ -946,7 +946,7 @@ struct SBSAMPLE *snd_FindVoiceSample(int id, struct SBBANK *bank, char *text,
     else if (id == -6)
       strcpy(sfx, "_HS");
     else if (id == -8)
-      sfx[0] = ch_EmptyName[0];
+      strcpy(sfx, "");
     sprintf(buf, "%s%s", text, sfx);
     isvar = sb_IsVariation(bank, buf);
     if (var >= 0 && isvar == 0) {
@@ -1026,9 +1026,9 @@ void snd_LoadBuildingVoices(AIBLD *b) {
   char click[0x100];
   char *t;
 
-  greet[0] = ch_EmptyName[0];
+  strcpy(greet, "");
   memset(greet + 1, 0, sizeof(greet) - 1);
-  t = (char *)ai_BTypes + b->type * 0x24d;
+  t = (char *)ai_BTypesPtr + b->type * 0x24d;
   if (*t == 4) {
     strcpy(order, "ARBEITER_KOMMENTARE_BEFEHL_DIEBE.sbf");
     strcpy(click, "ARBEITER_KOMMENTARE_KLICK_DIEBE.sbf");
@@ -1104,185 +1104,6 @@ void snd_UnloadBuildingVoices(void) {
   if (snd_VoiceBankGreeting != 0) {
     sb_UnloadSampleBank(snd_VoiceBankGreeting);
     snd_VoiceBankGreeting = 0;
-  }
-}
-/* 0x4c2c70, a click comment of the character c (half the time a click noise; never for the building kind
-   0x14): plays one of the worker banks loaded by snd_LoadBuildingVoices */
-
-void snd_PlayWorkerClick(AICHAR *c) {
-  int r;
-
-  r = util_Random(2);
-  if (c->kind == 0x14)
-    r = 0;
-  if (snd_VoiceBankClick != 0 && r == 0) {
-    snd_PlayVoice(c->id, snd_VoiceBankClick, "_ARBEITER_KOMMENTARE_KLICK", -1);
-    return;
-  }
-  if (snd_VoiceBankNoise != 0 && r == 1)
-    snd_PlayVoice(c->id, snd_VoiceBankNoise, "_ARBEITER_KOMMENTARE_KLICK", -1);
-}
-/* 0x4c2ce0, plays the click comment of the first selected character (walks the selected flag +0x188 of the
-   ai_Chars records, the same click snd_PlayWorkerClick plays on a click of that character) */
-
-void snd_PlaySelectedClick(void) {
-  int i;
-  unsigned char *p;
-
-  for (i = 0, p = &ai_Chars[0].selected;
-       (intptr_t)p < (intptr_t)&ai_Chars[0x300].selected; p += 0x21c, i++) {
-    if (*p != 0) {
-      snd_PlayWorkerClick(&ai_Chars[i]);
-      return;
-    }
-  }
-}
-/* 0x4c2d20, now and then (40% of the calls) a comment of the selected workers (ai_SceneChars[0x20]) about
-   their favour with the player: the average gm_Liking favour over the selected workers selects the text
-   ("SCHLECHTE_GUNST" < 0x32, "MITTLERE_GUNST" < 0x4b, "GUTE_GUNST" above), spoken by the more numerous
-   sex (w / m, the last selected woman / man), -5 (a neutral voice) when the preferred one is missing */
-
-void snd_PlayFavourComment(void) {
-  AICHAR *c;
-  int w;
-  int m;
-  int f;
-  int men;
-  int women;
-  int i;
-
-  women = 0;
-  men = 0;
-  w = 0xffff;
-  m = 0xffff;
-  f = 0;
-  if (util_RandomF() > 0.4)
-    return;
-  if (snd_VoiceBankOrders == 0)
-    snd_VoiceBankOrders =
-        snd_LoadVoiceBank("ARBEITER_KOMMENTARE_BEFEHL_HANDWERK.sbf", 0);
-  for (i = 0; i < 0x20; i++) {
-    c = ai_SceneChars[i];
-    if (c != 0 && c->selected != 0) {
-      if (c->sex == 0) {
-        men++;
-        m = c->id;
-        f += gm_Liking(ai_PlayerId, m, 1);
-      } else {
-        women++;
-        w = c->id;
-        f += gm_Liking(ai_PlayerId, w, 1);
-      }
-    }
-  }
-  if (men + women != 0)
-    f /= men + women;
-  if (f < 0x32)
-    f = 0;
-  else if (f < 0x4b)
-    f = 1;
-  else if (f > 0x4b)
-    f = 2;
-  if (men < women && (w != 0xffff || m != 0xffff)) {
-    if (w == 0xffff)
-      return;
-    if (f == 0)
-      snd_PlayVoice(w, snd_VoiceBankOrders, "SCHLECHTE_GUNST", -1);
-    else if (f == 1)
-      snd_PlayVoice(w, snd_VoiceBankOrders, "MITTLERE_GUNST", -1);
-    else if (f >= 2)
-      snd_PlayVoice(w, snd_VoiceBankOrders, "GUTE_GUNST", -1);
-    return;
-  }
-  if (m == 0xffff) {
-    m = -5;
-    f = 1;
-  }
-  if (f == 0)
-    snd_PlayVoice(m, snd_VoiceBankOrders, "SCHLECHTE_GUNST", -1);
-  else if (f == 1)
-    snd_PlayVoice(m, snd_VoiceBankOrders, "MITTLERE_GUNST", -1);
-  else if (f >= 2)
-    snd_PlayVoice(m, snd_VoiceBankOrders, "GUTE_GUNST", -1);
-}
-/* 0x4c2f30, plays the greeting of the character a's building: the player's favour for the building's owner
-   (gm_Liking / 33) picks "_SCHLECHTE_GUNST" (0), "_MITTLERE_GUNST" (1) or "_GUTE_GUNST" (2 and up); with the
-   building's goods list empty (AIRECIPE.count 0) the variation is 3, else the random r. a is the character's
-   scene record (CHARACTER). */
-
-void ai_FavourComment(CHARACTER *a) {
-  int x;
-  AIRECIPE out;
-  unsigned int r;
-  AICHAR *c;
-  AIBLD *g;
-  int level;
-
-  x = 0;
-  r = util_Random(3);
-  c = (AICHAR *)a->obj->owner;
-  if (c == 0)
-    return;
-  g = c->bld;
-  level = (int)gm_Liking((unsigned short)ai_PlayerId, g->owner, 1) / 33;
-  /* the three building kinds with their own goods list, all others the generic one */
-  if (g->type == 0x20 || g->type == 0x1f || g->type == 0x1e) {
-    if (gm_BuildingGoodsList17(g, &out, 0)) {
-      if (out.count == 0)
-        x = 1;
-    }
-  } else {
-    if (gm_BuildingGoodsList(g, &out, 0)) {
-      if (out.count == 0)
-        x = 1;
-    }
-  }
-  if (level == 0) {
-    if (x)
-      snd_PlayVoice(c->id, snd_VoiceBankGreeting, "_SCHLECHTE_GUNST", 3);
-    else
-      snd_PlayVoice(c->id, snd_VoiceBankGreeting, "_SCHLECHTE_GUNST", r);
-  } else if (level == 1) {
-    if (x)
-      snd_PlayVoice(c->id, snd_VoiceBankGreeting, "_MITTLERE_GUNST", 3);
-    else
-      snd_PlayVoice(c->id, snd_VoiceBankGreeting, "_MITTLERE_GUNST", r);
-  } else if (level >= 2) {
-    if (x)
-      snd_PlayVoice(c->id, snd_VoiceBankGreeting, "_GUTE_GUNST", 3);
-    else
-      snd_PlayVoice(c->id, snd_VoiceBankGreeting, "_GUTE_GUNST", r);
-  }
-}
-/* 0x4c30e0, starts the market ambience ("Athmo_Marktplatz_Mono_4Bit") at the market building's object:
-   attaches it as the ambient track (volume 0x7f, range 2200.0), holds and plays it; does nothing when a
-   track is already playing or the building has no object */
-
-void snd_StartMarketAmbience(void) {
-  struct D3OBJECT *o;
-  struct SBSAMPLE *smp;
-
-  if (snd_AmbientTrack == 0) {
-    o = ai_MarketBuilding->object;
-    if (o != 0) {
-      smp = sb_GetSample(0, "Athmo_Marktplatz_Mono_4Bit");
-      snd_AmbientTrack = d3snd_Attach(smp, o, 0x7f, 2200.0f);
-      if (snd_AmbientTrack != 0) {
-        d3snd_SetHold(snd_AmbientTrack, 1);
-        d3snd_Play(snd_AmbientTrack, 0, 0, 0);
-      }
-    }
-  }
-}
-/* 0x4c3140, stops the market ambience: releases the hold, stops and detaches the ambient track, clears the
-   handle */
-
-void snd_StopMarketAmbience(void) {
-  if (snd_AmbientTrack != 0) {
-    d3snd_SetHold(snd_AmbientTrack, 0);
-    d3snd_Stop(snd_AmbientTrack, 1);
-    d3snd_Detach(snd_AmbientTrack);
-    snd_AmbientTrack = 0;
   }
 }
 
@@ -1552,5 +1373,5 @@ struct SBBANK *snd_VoiceBankGreeting = 0; /* 0x6f0ccc, voice bank: greeting */
 /* ai_Selected (0x770d08): ai_Chars[0].selected, read as the AICHAR field (data_views.h has no view of it) */
 SNDRAIN
 snd_Rain; /* 0xf81240, the rain sounds' state: one common of 72 bytes (tools/exe/commongaps.py: the copy of
-             ai_Time, 14 bytes, starts the f3snd group 32-aligned at 0xf81240 and each loop handle lies 8 after
+             ai_Time_rec, 14 bytes, starts the f3snd group 32-aligned at 0xf81240 and each loop handle lies 8 after
              the previous one, with no reader between them; 4-byte commons would be packed) */

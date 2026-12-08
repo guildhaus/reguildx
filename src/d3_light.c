@@ -198,7 +198,7 @@ char d3_LightApply(D3OBJECT *obj, D3LCTX *set) {
         break;
     if (i < set->count) {
       if (obj->kind == 1) {
-        d3_WorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_Camera, 1, &m);
+        d3_WorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_pCamera, 1, &m);
         sc = 20.0f / info->mesh->radius;
         acc.y = info->mesh->cy;
         for (j = i; j < set->count; j++) {
@@ -280,7 +280,7 @@ char d3_LightAddObject(D3OBJECT *obj, D3LCTX2 *ctx) {
   int n, i, idx;
 
   if (info) {
-    d3_PointToRef(obj, d3_Camera, &obj->pos, &obj->cam);
+    d3_PointToRef(obj, d3_pCamera, &obj->pos, &obj->cam);
     obj->radius2 = (d3_LightRadiusMargin + info->mesh->radius) *
                    (d3_LightRadiusMargin + info->mesh->radius);
     n = 0;
@@ -394,7 +394,7 @@ char d3_LightAttach(D3OBJECT *light, D3OBJECT *obj) {
   ctx.normals = (obj->state >> 5) & 1;
   d3_LightRemoveRecords(light, obj);
   if (light->power != 0.0) {
-    d3_PointToRef(light, d3_Camera, &light->pos, &light->cam);
+    d3_PointToRef(light, d3_pCamera, &light->pos, &light->cam);
     light->radius2 = light->range * light->range;
     d3_LightAddObject(obj, &ctx);
   }
@@ -448,7 +448,7 @@ void d3_LightPrepare(D3OBJECT *obj) {
     if (!obj->info)
       return;
   }
-  d3_PointToRef(obj, d3_Camera, &obj->pos, &obj->cam);
+  d3_PointToRef(obj, d3_pCamera, &obj->pos, &obj->cam);
   if (obj->info->mesh)
     r = obj->info->mesh->GetRadius(obj, obj->info);
   obj->radius2 = r * r;
@@ -517,10 +517,10 @@ void d3_SetVertexColors(D3OBJECT *obj, D3SURF *s, char on, D3TEXFLAGS fl) {
 char d3_LightCollectCB(D3OBJECT *obj, D3LCTX *ctx) {
   if (!ctx->list) {
     obj->light->on = 0;
-    d3_PointToRef(obj, d3_Camera, &obj->pos, &obj->cam);
+    d3_PointToRef(obj, d3_pCamera, &obj->pos, &obj->cam);
     if (obj->type == 7) {
       if (obj->power != 0.0 && !(obj->objectFlags & 0x10)) {
-        d3_DirToRef(obj, d3_Camera, &d3_ZAxis.v, &obj->light->dir);
+        d3_DirToRef(obj, d3_pCamera, &d3_ZAxis.v, &obj->light->dir);
         ctx->count++;
         obj->light->on = 1;
       }
@@ -653,7 +653,7 @@ void d3_RelightObjectFrame(D3OBJECT *obj, struct D3ANIMFRAME *frame) {
     }
     info = obj->info;
     d3_Busy++;
-    d3_PointToRef(obj, d3_Camera, &obj->pos, &obj->cam);
+    d3_PointToRef(obj, d3_pCamera, &obj->pos, &obj->cam);
     if (frame)
       d3_LightRadiusMargin = frame->radius;
     else
@@ -742,36 +742,15 @@ done:
   d3_Busy--;
 }
 
-/* 0x453920, fills d3fl_Shade with 1 - 2/pi * acos(i / 1024) and sets the per-frame light key
- * budgets for lights that are culled (out of view) and for the ones that pass the clip test */
-void d3_ShadeInit(unsigned int visible_budget, unsigned int culled_budget) {
-  int i;
-
-  for (i = 0; i < 0x400; i++)
-    d3fl_Shade[i] = 1.0f - (float)acos(i * 0.0009765625f) * 0.63661975f;
-  d3_LightKeyBudgetVisible = visible_budget;
-  d3_LightKeyBudgetCulled = culled_budget;
-  d3_LightKeysVisible = 0;
-  d3_LightKeysCulled = 0;
-  d3_LightGeneration = 0;
-}
-/* 0x453990, clears the light key budgets and the per-frame key counters and resets the lightmap generation */
-
-void d3_ShadeReset(void) {
-  d3_LightKeyBudgetCulled = 0;
-  d3_LightKeyBudgetVisible = 0;
-  d3_LightKeysVisible = 0;
-  d3_LightKeysCulled = 0;
-  d3_LightGeneration = 0;
-}
 unsigned int d3_LightKeyBudgetCulled =
     128; /* 0x5fcc6c, the per-frame light key budget of the culled lights (d3_ShadeInit) */
 unsigned int d3_LightKeyBudgetVisible =
     512; /* 0x5fcc70, the same for the visible lights */
 float d3if_Gray =
     200.0f; /* 0x5fcc74, 0.3 r + 0.59 g + 0.11 b of the ambient colour */
-D3VECTOR d3_AmbientColor = {
-    200.0f, 200.0f, 200.0f}; /* 0x5fcc78, the ambient colour (r, g, b) */
+D3VECTOR4 d3_AmbientColor = {
+    200.0f, 200.0f, 200.0f, 0.0f}; /* 0x5fcc78, the ambient colour (r, g, b; the engine's 16-byte vector: its
+                                      zero w is the 4 bytes before d3_light's strings) */
 int d3_Busy = 0; /* 0x633b04, nesting guard of d3_Render/d3_Animate */
 unsigned int d3_LightKeysCulled =
     0; /* 0x633b08, light keys this frame spent on culled lights */

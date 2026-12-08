@@ -77,7 +77,6 @@ extern int
     snd_AmbientSaved; /* 0x6f0b78, 1 while the ambient flag is off and saved (0x4c23f0) */
 extern unsigned int snd_AmbientOnSaved; /* 0x6f0b64, the saved snd_AmbientOn */
 extern char snd_MusicLog[];             /* 0x6f0860, a debug text */
-extern char ch_EmptyName[];             /* 0x631090, "" */
 extern struct SBBANK *
     snd_VoiceBankOrders; /* 0x6f0cbc, voice bank: orders (snd_LoadBuildingVoices) */
 extern struct SBBANK
@@ -123,12 +122,12 @@ extern unsigned char snd_AmbientOn; /* 0x6f0b60, 1: ambient sounds on */
 extern int snd_Season;              /* 0x6f0b8c, the season */
 extern unsigned int snd_LastGust;   /* 0x6f0b90, time of the last gust */
 #include "ai_types.h"               /* AITIME */
-extern AITIME ai_Time;              /* 0x770ae0, the game clock */
+extern AITIME ai_Time_rec;              /* 0x770ae0, the game clock */
 extern struct D3TRAIN
-    *d3t_Rain; /* 0x760618, the rain system (its count: the rain level) */
+    *d3t_RainCur; /* 0x760618, the rain system (its count: the rain level) */
 extern struct SBBANK *snd_Bank; /* 0x6f2404, the sample bank */
 typedef struct SNDRAIN {        /* 0x48 bytes, snd_UpdateRain's state */
-  AITIME time;                  /* 0x00, a copy of ai_Time (14 bytes) */
+  AITIME time;                  /* 0x00, a copy of ai_Time_rec (14 bytes) */
   struct {
     int unread;
     struct SBSAMPLE *smp;

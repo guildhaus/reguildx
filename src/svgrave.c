@@ -37,7 +37,7 @@ extern GAPDATA full_data_602568[];
 #include "f3init_types.h"
 extern GAPDATA full_data_6024f8[];
 
-extern float d3s_QuadUV[6];
+extern float d3s_QuadUVArr[6];
 extern GAPDATA full_data_5fea38[];
 
 extern GAPDATA full_data_5f36e0[];
@@ -300,24 +300,24 @@ void ai_GraveSizeButtons(AIBLD *rec, GVWIN *w) {
   io_PrintText((intptr_t)"$C");
   for (i = 0; i < 4; i++) {
     w->sizeBtns[i] = d2_WinOpenPic(i * 0x6c + 6, 0, ai_GravePics[i], w->sizes);
-    d2_Objs[w->sizeBtns[i]].interactive = 1;
-    d2_Objs[w->sizeBtns[i]].style = 3;
-    d2_Objs[w->sizeBtns[i]].user = &ai_Goods[ai_GraveGoods[i]];
+    d2_Objs_ptr[w->sizeBtns[i]].interactive = 1;
+    d2_Objs_ptr[w->sizeBtns[i]].style = 3;
+    d2_Objs_ptr[w->sizeBtns[i]].user = &ai_Goods[ai_GraveGoods[i]];
   }
   d2_SetObjEnabled(w->sizeBtns[1], yard->open[1]);
   d2_SetObjEnabled(w->sizeBtns[2], yard->open[2]);
   d2_SetObjEnabled(w->sizeBtns[3], yard->open[3]);
   if (w->size == 3 && yard->open[3] == 1)
-    d2_Objs[w->sizeBtns[3]].highlighted = 1;
+    d2_Objs_ptr[w->sizeBtns[3]].highlighted = 1;
   else if (w->size == 2 && yard->open[2] == 1)
-    d2_Objs[w->sizeBtns[2]].highlighted = 1;
+    d2_Objs_ptr[w->sizeBtns[2]].highlighted = 1;
   else if (w->size == 1 && yard->open[1] == 1)
-    d2_Objs[w->sizeBtns[1]].highlighted = 1;
+    d2_Objs_ptr[w->sizeBtns[1]].highlighted = 1;
   else {
-    d2_Objs[w->sizeBtns[0]].highlighted = 1;
+    d2_Objs_ptr[w->sizeBtns[0]].highlighted = 1;
     w->size = 0;
   }
-  d2_Objs[w->sizeBtns[w->size]].checked = 1;
+  d2_Objs_ptr[w->sizeBtns[w->size]].checked = 1;
 }
 
 /* 0x5828c0, the grave list of the graveyard contact window: rec = the graveyard building, w = the window (its list and
@@ -339,7 +339,7 @@ void ai_GraveList(AIBLD *rec, GVWIN *w, int sel) {
 
   saved = 0;
   if (sel == w->size)
-    saved = d2_Wins[w->list].scrollY;
+    saved = d2_WinsTbl[w->list].scrollY;
   d2_SetForm(w->win, 2);
   io_PrintText((intptr_t)"$C");
   d2_SetForm(w->win, 4);
@@ -361,8 +361,8 @@ void ai_GraveList(AIBLD *rec, GVWIN *w, int sel) {
             d2_WinOpenPic(1, n * 0x35 + 2, ai_GravePicsAlt[w->size], w->list);
       if (he_HasGraveWork(rec, e->size, row->index) != 0)
         d2_WinOpenPic(0xf, n * 0x35 + 9, 0x7de, w->list);
-      d2_Objs[row->btn].interactive = 1;
-      d2_Objs[row->btn].style = 3;
+      d2_Objs_ptr[row->btn].interactive = 1;
+      d2_Objs_ptr[row->btn].style = 3;
       e = gv_FindEntry(0, rec, e, 0, w->size);
       n++;
       row++;
@@ -370,8 +370,8 @@ void ai_GraveList(AIBLD *rec, GVWIN *w, int sel) {
   }
   if (w->sel >= n)
     w->sel = 0;
-  d2_Objs[w->sel].highlighted = 1;
-  d2_Objs[w->rows[w->sel].btn].checked = 1;
+  d2_Objs_ptr[w->sel].highlighted = 1;
+  d2_Objs_ptr[w->rows[w->sel].btn].checked = 1;
   if (n < 0x10) {
     row = w->rows;
     for (i = n; i < 0x10; i++) {
@@ -381,8 +381,8 @@ void ai_GraveList(AIBLD *rec, GVWIN *w, int sel) {
       row[i].btn = -1;
     }
   }
-  d2_Wins[w->list].scrollY = saved;
-  d2_Wins[w->list].visible = 0x35;
+  d2_WinsTbl[w->list].scrollY = saved;
+  d2_WinsTbl[w->list].visible = 0x35;
   d2_ScrollWindow(w->list);
 }
 
@@ -435,14 +435,14 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
   }
   w->slider = -1;
   if (clicked == w->sel)
-    saved = d2_Wins[w->detail].scrollY;
+    saved = d2_WinsTbl[w->detail].scrollY;
   d2_SetForm(w->win, 3);
   io_PrintText((intptr_t)"$C");
   d2_SetForm(w->win, 5);
   io_PrintText((intptr_t)"$C");
   d2_SetForm(w->win, 7);
   io_PrintText((intptr_t)"$C");
-  sv_CreateScrollButtons(0, 0, w->detailScroll, w->detail, d2_Wins[w->detail].h,
+  sv_CreateScrollButtons(0, 0, w->detailScroll, w->detail, d2_WinsTbl[w->detail].h,
                          &up, &down, &bar);
   d2_SetForm(w->win, 3);
   for (i = 0; i < n; i++) {
@@ -450,35 +450,35 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
     char line2[0x100];
 
     item = &items[i];
-    x = (d2_Wins[w->detail].w - d2_Pics[0x6c7].w) / 2;
+    x = (d2_WinsTbl[w->detail].w - d2_Pics[0x6c7].w) / 2;
     item->btn =
-        d2_WinOpenPic(x, d2_Wins[w->detail].h * i + 2, 0x6c7, w->detail);
-    item->btn = d2_WinOpenPic(x + 2, d2_Wins[w->detail].h * i + 4,
+        d2_WinOpenPic(x, d2_WinsTbl[w->detail].h * i + 2, 0x6c7, w->detail);
+    item->btn = d2_WinOpenPic(x + 2, d2_WinsTbl[w->detail].h * i + 4,
                               item->grave->icon, w->detail);
-    d2_Objs[item->btn].interactive = flag == 0;
-    d2_Objs[item->btn].style = 3;
+    d2_Objs_ptr[item->btn].interactive = flag == 0;
+    d2_Objs_ptr[item->btn].style = 3;
     ai_GraveDeadName(item->grave, buf);
     ai_GraveDeadDescription(item->grave, line2);
-    y = d2_Wins[w->detail].h * i + 0x38;
+    y = d2_WinsTbl[w->detail].h * i + 0x38;
     k = d2_CreateWinText(0, y, buf, w->detail);
-    d2_Objs[k].centred = 1;
-    d2_Objs[k].w = d2_Wins[w->detail].w;
+    d2_Objs_ptr[k].centred = 1;
+    d2_Objs_ptr[k].w = d2_WinsTbl[w->detail].w;
     d2_SetObjFont(k, 0x54);
     y += 0xd;
     k = d2_CreateWinText(0, y, line2, w->detail);
-    d2_Objs[k].centred = 1;
-    d2_Objs[k].w = d2_Wins[w->detail].w;
+    d2_Objs_ptr[k].centred = 1;
+    d2_Objs_ptr[k].w = d2_WinsTbl[w->detail].w;
     d2_SetObjFont(k, 0x54);
     y += 0x12;
     for (k = 0; k < 5; k++, y += 0xd) {
       txt_Format(buf, (intptr_t)"%s:", TXT_TALENTE + k);
       x = d2_CreateWinText(0x28, y, buf, w->detail);
-      d2_Objs[x].w = 300;
+      d2_Objs_ptr[x].w = 300;
       d2_SetObjFont(x, 0x54);
       sv_ValueBar(0xa0, y, items[i].grave->traits[k], 0x4df);
     }
   }
-  d2_Wins[w->detail].scrollY = saved;
+  d2_WinsTbl[w->detail].scrollY = saved;
   d2_SetForm(w->win, 7);
   io_PrintText((intptr_t)"$C");
   if (e->id == -1) {
@@ -510,13 +510,13 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
     io_PrintText((intptr_t)"$7<$R%s$0<$4>$L%s$A$0>", TXT_MN_GRAVES_STATUS, buf);
     if (flag == 1) {
       w->slider =
-          d2_WinCreateSlider((d2_Wins[d2_LastWindow].w - 0xb4) / 2,
-                             d2_Wins[d2_LastWindow].h - 0x21, 0xbf,
+          d2_WinCreateSlider((d2_WinsTbl[d2_LastWindow].w - 0xb4) / 2,
+                             d2_WinsTbl[d2_LastWindow].h - 0x21, 0xbf,
                              txt_Ptrs[TXT_X_CHOOSE_GRAVE], d2_LastWindow);
       d2_SetObjWidth(w->slider, 0xb4);
     }
   }
-  d2_Wins[w->detail].scrollY = saved;
+  d2_WinsTbl[w->detail].scrollY = saved;
   d2_ScrollWindow(w->detail);
 }
 /* 0x5830f0, the name line of a dead person in a grave (ai_GraveDetail, ai_RentGraveDetail): his office (v2c,
@@ -629,7 +629,7 @@ void ai_GraveWindow(GVPICK *out, AIBLD *rec, char *title, int flag,
   ai_GraveSizeButtons(rec, pw);
   ai_GraveList(rec, pw, -1);
   ai_GraveDetail(rec, pw, -1, flag);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     redraw = 0;
     handled = 0;
@@ -639,7 +639,7 @@ void ai_GraveWindow(GVPICK *out, AIBLD *rec, char *title, int flag,
       redraw = 7;
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       for (i = 0; !handled && i < 4; i++) {
         if (d2_PointerObj == pw->sizeBtns[i] && i != pw->size) {
           pw->size = i;
@@ -753,46 +753,46 @@ void ai_RentGraveDetail(GVDETAILWIN *w) {
     w->items[i].id = -1;
     w->items[i].btn = -1;
   }
-  saved = d2_Wins[w->list].scrollY;
+  saved = d2_WinsTbl[w->list].scrollY;
   d2_SetForm(w->win, 2);
   io_PrintText((intptr_t)"$C");
   d2_SetForm(w->win, 3);
   io_PrintText((intptr_t)"$C");
   d2_SetForm(w->win, 5);
   io_PrintText((intptr_t)"$C");
-  sv_CreateScrollButtons(0, 0, w->scroll, w->list, d2_Wins[w->list].h, &up,
+  sv_CreateScrollButtons(0, 0, w->scroll, w->list, d2_WinsTbl[w->list].h, &up,
                          &down, &bar);
   d2_SetForm(w->win, 2);
   for (i = 0; i < n; i++) {
     item = &w->items[i];
-    x = (d2_Wins[w->list].w - d2_Pics[0x6c7].w) / 2;
-    item->btn = d2_WinOpenPic(x, d2_Wins[w->list].h * i + 2, 0x6c7, w->list);
-    item->btn = d2_WinOpenPic(x + 2, d2_Wins[w->list].h * i + 4,
+    x = (d2_WinsTbl[w->list].w - d2_Pics[0x6c7].w) / 2;
+    item->btn = d2_WinOpenPic(x, d2_WinsTbl[w->list].h * i + 2, 0x6c7, w->list);
+    item->btn = d2_WinOpenPic(x + 2, d2_WinsTbl[w->list].h * i + 4,
                               item->grave->icon, w->list);
-    d2_Objs[item->btn].interactive = 1;
-    d2_Objs[item->btn].style = 3;
+    d2_Objs_ptr[item->btn].interactive = 1;
+    d2_Objs_ptr[item->btn].style = 3;
     ai_GraveDeadName(item->grave, buf);
     ai_GraveDeadDescription(item->grave, line2);
-    y = d2_Wins[w->list].h * i + 0x38;
+    y = d2_WinsTbl[w->list].h * i + 0x38;
     k = d2_CreateWinText(0, y, buf, w->list);
-    d2_Objs[k].centred = 1;
-    d2_Objs[k].w = d2_Wins[w->list].w;
+    d2_Objs_ptr[k].centred = 1;
+    d2_Objs_ptr[k].w = d2_WinsTbl[w->list].w;
     d2_SetObjFont(k, 0x54);
     y += 0xd;
     k = d2_CreateWinText(0, y, line2, w->list);
-    d2_Objs[k].centred = 1;
-    d2_Objs[k].w = d2_Wins[w->list].w;
+    d2_Objs_ptr[k].centred = 1;
+    d2_Objs_ptr[k].w = d2_WinsTbl[w->list].w;
     d2_SetObjFont(k, 0x54);
     y += 0x12;
     for (k = 0; k < 5; k++, y += 0xd) {
       txt_Format(buf, (intptr_t)"%s:", TXT_TALENTE + k);
       x = d2_CreateWinText(0x28, y, buf, w->list);
-      d2_Objs[x].w = 300;
+      d2_Objs_ptr[x].w = 300;
       d2_SetObjFont(x, 0x54);
       sv_ValueBar(0xa0, y, item->grave->traits[k], 0x4df);
     }
   }
-  d2_Wins[w->list].scrollY = saved;
+  d2_WinsTbl[w->list].scrollY = saved;
   d2_SetForm(w->win, 5);
   io_PrintText((intptr_t)"$C");
   txt_Format(buf, (intptr_t)"%1N3", ai_Chars[ai_PlayerId].id);
@@ -850,29 +850,29 @@ void ai_GraveSizeButtonsAt(AIBLD *rec, int win, int section, int *btns,
   io_PrintText((intptr_t)"$C");
   for (i = 0; i < 4; i++) {
     btns[i] = d2_WinOpenPic(i * 0x6c + 6, 0, ai_GravePics[i], d2_LastWindow);
-    d2_Objs[btns[i]].interactive = 1;
-    d2_Objs[btns[i]].style = 3;
-    d2_Objs[btns[i]].user = &ai_Goods[ai_GraveGoods[i]];
+    d2_Objs_ptr[btns[i]].interactive = 1;
+    d2_Objs_ptr[btns[i]].style = 3;
+    d2_Objs_ptr[btns[i]].user = &ai_Goods[ai_GraveGoods[i]];
   }
   d2_SetObjEnabled(btns[1], yard->open[1]);
   d2_SetObjEnabled(btns[2], yard->open[2]);
   d2_SetObjEnabled(btns[3], yard->open[3]);
   if (*selp == 3 && yard->open[3] == 1)
-    d2_Objs[btns[3]].highlighted = 1;
+    d2_Objs_ptr[btns[3]].highlighted = 1;
   else if (*selp == 2 && yard->open[2] == 1)
-    d2_Objs[btns[2]].highlighted = 1;
+    d2_Objs_ptr[btns[2]].highlighted = 1;
   else if (*selp == 1 && yard->open[1] == 1)
-    d2_Objs[btns[1]].highlighted = 1;
+    d2_Objs_ptr[btns[1]].highlighted = 1;
   else {
-    d2_Objs[btns[0]].highlighted = 1;
+    d2_Objs_ptr[btns[0]].highlighted = 1;
     *selp = 0;
   }
-  d2_Objs[btns[*selp]].checked = 1;
+  d2_Objs_ptr[btns[*selp]].checked = 1;
 }
 
 /* 0x583de0, the confirmation window of a grave release (272 B): rec / a / b are passed on to
    gv_OrderSetGraveHolder; the form "Locations\Friedhof\Friedhof" (d2_OpenForm (0, 0), the pointer sprite off,
-   centred, fitted), the texts 0x410f / 0x410e and the two entries 0x4111 / +1 (d2_GetWinObj), d2_ClickedId
+   centred, fitted), the texts 0x410f / 0x410e and the two entries 0x4111 / +1 (d2_GetWinObj), d2_ClickId
    cleared; the pump loop (this window, 0x677c7): a right button release (dm_L.rup) or the second entry sets
    sv_PopRequest, the first sets the grave holder (0, rec, a, b) and returns 1; the close of the window, the result */
 int ai_GraveFreeConfirm(AIBLD *rec, int a, unsigned char b) {
@@ -895,11 +895,11 @@ int ai_GraveFreeConfirm(AIBLD *rec, int a, unsigned char b) {
   v = io_PrintText(TXT_MN_LIEGEPLAN_LOESCHEN_CMD);
   b1 = d2_GetWinObj(win, 2, v);
   b2 = d2_GetWinObj(win, 2, v + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   for (;;) {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == b1) {
         gv_OrderSetGraveHolder(0, rec, a, b);
         done = 1;
@@ -929,7 +929,7 @@ int ai_GraveSizeEnable(AIBLD *rec, int from, unsigned char entry, int *btns,
   first = -1;
   for (i = 0; i < from + 1; i++) {
     d2_SetObjEnabled(btns[i], 0);
-    d2_Objs[btns[i]].checked = 0;
+    d2_Objs_ptr[btns[i]].checked = 0;
   }
   for (i = from + 1; i < 4; i++) {
     if (gv_SizeOpen(rec->yard, i)) {
@@ -939,12 +939,12 @@ int ai_GraveSizeEnable(AIBLD *rec, int from, unsigned char entry, int *btns,
         first = i;
     } else {
       d2_SetObjEnabled(btns[i], 0);
-      d2_Objs[btns[i]].checked = 0;
+      d2_Objs_ptr[btns[i]].checked = 0;
     }
   }
-  if (d2_Objs[btns[*selp]].clickDisabled && first != -1) {
+  if (d2_Objs_ptr[btns[*selp]].clickDisabled && first != -1) {
     *selp = first;
-    d2_Objs[btns[first]].checked = 1;
+    d2_Objs_ptr[btns[first]].checked = 1;
   }
   return any;
 }
@@ -983,11 +983,11 @@ int ai_GraveMoveConfirm(AIBLD *rec, int from, unsigned char entry, int to) {
   v = io_PrintText(TXT_MN_LIEGEPLAN_UMBETTEN_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
         if (cost == 0 ||
             sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer)) {
@@ -1017,7 +1017,7 @@ int ai_GraveMoveConfirm(AIBLD *rec, int from, unsigned char entry, int to) {
    "Locations\Friedhof\RentAGrave" (d2_OpenForm (0, 0), the pointer sprite off, centred, fitted), the texts 0x4113
    (0x4112) and "%ia[%s]" (0x4119) in the third section, the four size buttons ai_GraveSizeButtonsAt (rec, window,
    2, the buttons, the selection), the confirm enabled by ai_GraveSizeEnable (rec, a, b, the buttons, the
-   selection), d2_ClickedId cleared; the pump loop (this window, 0x677c7): a right button release (dm_L.rup) sets
+   selection), d2_ClickId cleared; the pump loop (this window, 0x677c7): a right button release (dm_L.rup) sets
    sv_PopRequest; the confirm disables the window, ai_GraveMoveConfirm (rec, a, b, the selection) == 1 -> 1 and
    sv_PopRequest, the window enabled again; a clicked button != the selection -> the selection, the buttons and the
    confirm redone; the close of the window, the result */
@@ -1045,11 +1045,11 @@ int ai_GraveMoveWindow(AIBLD *rec, int a, unsigned char b) {
   i = io_PrintText((intptr_t)"%ia[%s]", TXT_MN_LIEGEPLAN_BUTTONBAR + 2);
   btn = d2_GetWinObj(win, 3, i);
   d2_SetObjEnabled(btn, ai_GraveSizeEnable(rec, a, b, btns, &sel));
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   for (;;) {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btn) {
         d2_SetViewEnabled(win, 0);
         if (ai_GraveMoveConfirm(rec, a, b, sel) == 1) {
@@ -1090,11 +1090,11 @@ void ai_GraveDetailButtons(AIBLD *rec, GVDETAILWIN *w) {
   move = btns[1];
   if (w->entry->size == 3)
     d2_SetObjEnabled(move, 0);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == first) {
         d2_SetViewEnabled(w->win, 0);
         if (ai_GraveFreeConfirm(rec, w->size, w->index) == 1)
@@ -1147,11 +1147,11 @@ int ai_GraveRentConfirm(AIBLD *rec, int size) {
   v = io_PrintText(TXT_MN_LIEGEPLAN_MIETEN_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
         if (cost == 0 ||
             sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer)) {
@@ -1181,7 +1181,7 @@ int ai_GraveRentConfirm(AIBLD *rec, int size) {
 /* 0x5847a0, the rent-a-grave selection window (340 B): rec = the record; the form
    "Locations\Friedhof\RentAGrave" (d2_OpenForm (0, 0), the pointer sprite off, centred, fitted), the texts 0x410a
    / 0x4108 and "%ia[%s]" (0x4117) in the third section, the four size buttons ai_GraveSizeButtonsAt (rec, window,
-   2, the buttons, the selection), d2_ClickedId cleared; the pump loop (this window, 0x677c7): a right button
+   2, the buttons, the selection), d2_ClickId cleared; the pump loop (this window, 0x677c7): a right button
    release (dm_L.rup) sets sv_PopRequest; the confirm disables the window, ai_GraveRentConfirm (rec, the selection)
    == 1 -> sv_PopRequest, the window enabled again; a clicked button != the selection -> the selection and the
    buttons redone; the close of the window */
@@ -1205,11 +1205,11 @@ void ai_RentGraveSelect(AIBLD *rec) {
   d2_SetForm(win, 3);
   i = io_PrintText((intptr_t)"%ia[%s]", TXT_MN_LIEGEPLAN_BUTTONBAR);
   btn = d2_GetWinObj(win, 3, i);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   for (;;) {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btn) {
         d2_SetViewEnabled(win, 0);
         if (ai_GraveRentConfirm(rec, sel) == 1)
@@ -1268,11 +1268,11 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
   v = io_PrintText(TXT_MN_GRABPFLEGE_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
         c = 0;
         for (i = 0; i < 0x300; i++) {
@@ -1289,7 +1289,7 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
           msg.flags = 1;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time;
+          msg.time = ai_Time_rec;
           msg.graveWork.size = pick->size;
           msg.graveWork.index = pick->index;
           msg.ids[0] = c->netId;
@@ -1356,11 +1356,11 @@ int ai_GraveRaiseHelper(AIBLD *rec, GVPICK *pick) {
   v = io_PrintText(TXT_MN_GEHILFEN_ERSCHAFFEN_CMD);
   yes = d2_GetWinObj(win, 2, v);
   no = d2_GetWinObj(win, 2, v + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
         if (pick->grave->id == -1) {
           sv_PopRequest = 1;
@@ -1421,7 +1421,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
 
   kinds[2] = 0x227;
   res = gm_Query(rec->objList, 2, 6, 0, 0x2a);
-  type = &ai_BTypes[rec->type];
+  type = &ai_BTypesPtr[rec->type];
   if (type->kind == 0x1f) {
     kinds[0] = 0x293;
     kinds[1] = 0x294;
@@ -1465,15 +1465,15 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
   ai_InitProductionTables();
   d2_CentreViewWindows(win);
   d2_SetForm(win, 2);
-  x = d2_Wins[d2_LastWindow].w / 2 - 0xa8;
+  x = d2_WinsTbl[d2_LastWindow].w / 2 - 0xa8;
   for (i = 0; i < n; i++) {
     id = d2_WinOpenPic(x + 0x28, i * 0x50 + 0x19, kinds[i] + 0xdf,
                        d2_LastWindow);
-    d2_Objs[id].interactive = 1;
-    d2_Objs[id].style = 3;
-    d2_Objs[id].captionX = 100;
-    d2_Objs[id].captionY = 0x10;
-    d2_Objs[id].font = 0x54;
+    d2_Objs_ptr[id].interactive = 1;
+    d2_Objs_ptr[id].style = 3;
+    d2_Objs_ptr[id].captionX = 100;
+    d2_Objs_ptr[id].captionY = 0x10;
+    d2_Objs_ptr[id].font = 0x54;
     d2_SetCaption(id, txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * kinds[i]]);
     btns[i] = id;
     d2_SetObjEnabled(id, 1);
@@ -1528,7 +1528,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
       }
       d2_SetCaption(id, line);
     }
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       sel = -1;
       for (i = 0; i < n; i++) {
         if (btns[i] == d2_PointerObj) {
@@ -1544,7 +1544,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
         msg.flags = 1;
         msg.to = ai_Chars[rec->owner].netId;
         msg.fromId = rec->id;
-        msg.time = ai_Time;
+        msg.time = ai_Time_rec;
         msg.itemId = kinds[sel];
         k = 0;
         for (j = 0; j < 0x300 && k < 4; j++) {
@@ -1643,7 +1643,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
   k = io_PrintText(TXT_MN_NEBEL_DES_GRAUENS_CMD);
   btnOrder = d2_GetWinObj(win, 2, k);
   btnLeave = d2_GetWinObj(win, 2, k + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     d2_SetForm(win, 3);
     io_PrintText((intptr_t)"$C");
@@ -1652,7 +1652,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
     io_PrintText(TXT_MN_NEBEL_DES_GRAUENS_MENUE + 3, cost);
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnOrder) {
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], cost) == 1) {
           memset(&msg, 0, sizeof(msg));
@@ -1660,7 +1660,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
           msg.flags = 2;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time;
+          msg.time = ai_Time_rec;
           msg.arg[1] = d2_GetObjValue(factor1);
           msg.arg[2] = d2_GetObjValue(factor2);
           msg.arg[0] = target->id;
@@ -1729,11 +1729,11 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   btn2 = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_SEANCE_CMD + 1, 6));
   btn3 = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_SEANCE_CMD + 2, 8));
   btnCancel = d2_GetWinObj(win, 2, io_PrintText(TXT_MN_SEANCE_CMD + 3));
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnCancel) {
         sv_PopRequest = 1;
       } else {
@@ -1900,7 +1900,7 @@ void ai_SeanceGhost(AIBLD *rec, GVSEANCE *ev) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   d2_SetForm(win, 1);
   voice = snd_VoiceVariant(ev->grave.id, ev->grave.sex);
   if (mode == 0) {
@@ -1959,7 +1959,7 @@ void ai_SeanceSacrifice(AIBLD *rec, GVSEANCE *ev) {
     msg.type = 0x8e;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.fromId = rec->id;
-    msg.time = ai_Time;
+    msg.time = ai_Time_rec;
     msg.flags = 1;
     msg.arg[0] = amount;
     cm_SendLongMessage(&msg);
@@ -1970,7 +1970,7 @@ void ai_SeanceSacrifice(AIBLD *rec, GVSEANCE *ev) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   d2_SetForm(win, 1);
   if (mode == 0) {
     snd_QueueVoice(voice, 0, "GEIST_KOMMT", util_Random(8), 0xfa);
@@ -2047,7 +2047,7 @@ void ai_SeanceGift(AIBLD *rec, GVSEANCE *ev) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   d2_SetForm(win, 1);
   if (mode == 0) {
     cm_SendExSellObject(ai_Chars[ai_PlayerId].netId, -1, item, 1, ai_OwnPlayer,
@@ -2083,11 +2083,11 @@ int ai_SeancePick(AIBLD *rec, GVDETAILWIN *w, GVSEANCE *out) {
   int i;
 
   r = 0;
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       for (i = 0; i < 8; i++) {
         if (d2_PointerObj == w->items[i].btn) {
           w->selected = i;
@@ -2246,19 +2246,19 @@ void ai_GraveyardContact(AIBLD *rec) {
       if ((ai_BuildingPerms & 0x80) && ai_ClickedObject == c_mieten)
         ai_GraveRentContact(rec);
     } else if (gm_AllowAll != 0) {
-      if (kb_Last == 0x1e)
+      if (dii_Last == 0x1e)
         ai_GraveAgeContact(rec);
-      else if (kb_Last == 0x2f)
+      else if (dii_Last == 0x2f)
         ai_GraveInsuranceContact(rec);
-      else if (kb_Last == 0x22)
+      else if (dii_Last == 0x22)
         ai_GraveFogWindow(rec);
-      else if (kb_Last == 0x23)
+      else if (dii_Last == 0x23)
         ai_GraveHauntContact(rec);
-      else if (kb_Last == 0x19)
+      else if (dii_Last == 0x19)
         ai_GraveCareContact(rec);
-      else if (kb_Last == 0x16)
+      else if (dii_Last == 0x16)
         ai_GraveRentContact(rec);
-      else if (kb_Last == 0x11)
+      else if (dii_Last == 0x11)
         ai_GraveHelperContact(rec);
     }
     ai_TradeContactChecks();
@@ -2317,11 +2317,11 @@ void ai_GraveHauntContact(AIBLD *rec) {
   btnPay = d2_GetWinObj(win, 2, k);
   btnLeave = d2_GetWinObj(win, 2, k + 1);
   d2_SetObjValue(slider, 4, 0xc, 4);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnPay) {
         poor = 0;
         n = d2_GetObjValue(slider);
@@ -2343,7 +2343,7 @@ void ai_GraveHauntContact(AIBLD *rec) {
           msg.arg[3] = n;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time;
+          msg.time = ai_Time_rec;
           msg.arg[1] = p->netId;
           msg.arg[2] = f->netId;
           msg.ids[0] = f->netId;
@@ -2424,13 +2424,13 @@ void ai_GraveAgeContact(AIBLD *rec) {
   k = io_PrintText(TXT_MN_ALTERN_LASSEN_CMD);
   btnPay = d2_GetWinObj(win, 2, k);
   btnLeave = d2_GetWinObj(win, 2, k + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     AIMSG msg;
 
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnPay) {
         poor = 0;
         f = 0;
@@ -2453,7 +2453,7 @@ void ai_GraveAgeContact(AIBLD *rec) {
             msg.arg[3] = 4;
             msg.to = ai_Chars[rec->owner].netId;
             msg.fromId = rec->id;
-            msg.time = ai_Time;
+            msg.time = ai_Time_rec;
             msg.arg[2] = f->netId;
             msg.ids[0] = f->netId;
             msg.arg[1] = p->netId;
@@ -2580,11 +2580,11 @@ void ai_GraveInsuranceContact(AIBLD *rec) {
   i = io_PrintText(TXT_MN_VERSICHERUNG_CMD);
   btnTake = d2_GetWinObj(win, 2, i);
   btnLeave = d2_GetWinObj(win, 2, i + 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnTake) {
         f = 0;
         for (i = 0; i < 0x300; i++) {
@@ -2601,7 +2601,7 @@ void ai_GraveInsuranceContact(AIBLD *rec) {
           msg.flags = 1;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
-          msg.time = ai_Time;
+          msg.time = ai_Time_rec;
           msg.arg[0] = f->netId;
           msg.ids[0] = f->netId;
           cm_SendLongMessage(&msg);
@@ -2697,7 +2697,7 @@ int ai_UpgradeWorkerSend(AIBLD *rec, AICHAR *ch, int sel) {
     msg.flags = 1;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.fromId = rec->id;
-    msg.time = ai_Time;
+    msg.time = ai_Time_rec;
     if (obj != 0)
       msg.arg[2] = obj->objId;
     else
@@ -2731,7 +2731,7 @@ void ai_UpgradeWorkerWindow(AIBLD *rec) {
   int sel;
 
   f = 0;
-  n = gm_ClockSeason(&ai_Time);
+  n = gm_ClockSeason(&ai_Time_rec);
   if (sv_CheckCharacterFlag(rec) != 0)
     return;
   if (gm_AllowAll == 0 && n != 2) {
@@ -2783,7 +2783,7 @@ void ai_UpgradeWorkerWindow(AIBLD *rec) {
       else
         d2_SetObjEnabled(btn4, 1);
     }
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       if (d2_PointerObj == btn1)
         sel = 1;
       else if (d2_PointerObj == btn2)
@@ -2835,7 +2835,7 @@ void ai_GraveyardFogContact(AIBLD *rec) {
 
 /* 0x587b70, the permission bits of the class 0x1d buildings, the graveyard (201 B), called from f3gm.c 0x50359b
    (gm_PermissionBits): ch = the character, b = the building record, x = the picked object or 0. bldg = the
-   building kind's record (ai_BTypes + kind * 0x24d); v = the job of the character in the kind
+   building kind's record (ai_BTypesPtr + kind * 0x24d); v = the job of the character in the kind
    (gm_TitleJob, gm_BuildingJob). The mask 0x81, 0x10bd when the building's masterId is the character; x of the
    prototypes 0x211 / 0x205 clears bit 0. When the building's owner is the character: 0x4461 set and, when one of
    the six job bytes at bldg + 0x223 is v (a 0 byte ends the scan), 0x2200; x of the prototype 0x21b -> 0x5000.
@@ -2846,7 +2846,7 @@ int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
   int f;
   int i;
 
-  bldg = &ai_BTypes[b->type];
+  bldg = &ai_BTypesPtr[b->type];
   v = gm_TitleJob(ch->id, gm_BuildingJob((unsigned char)bldg->kind));
   f = 0x81;
   if (b->masterId == ch->id)
@@ -2889,7 +2889,7 @@ void ai_EndCharExtra(AICHAR *ch, int f) {
 }
 /* 0x587c90, the graveyard idle-chatter tick (the argument is not used): at most every 0x1194 ms of d3_Time
    (ai_GraveChatterAt the last run), and unless gm_AllowAll only with a 10% chance; collects the scene characters
-   (ai_SceneChars) of the kind 0x14 whose model stands in d3_DefaultScene, picks one (x) and, with more than one,
+   (ai_SceneCharsEntries) of the kind 0x14 whose model stands in d3_DefaultScene, picks one (x) and, with more than one,
    a second different one (y) at random, and runs the script "locations\friedhof\gespraeche.esc" with
    (x's model, a, b): a / b the speaker's line set, netId % 3, or 3 + (netId & 1) for sex 1; b = -1 without y */
 
@@ -2914,7 +2914,7 @@ void ai_GraveyardChatter(AIBLD *unused) {
   ai_GraveChatterAt = d3_Time;
   if (gm_AllowAll == 0 && util_RandomF() < 0.9f)
     return;
-  for (slot = ai_SceneChars; (int)slot < (int)(ai_SceneChars + 0x20); slot++) {
+  for (slot = ai_SceneCharsEntries; (int)slot < (int)(ai_SceneCharsEntries + 0x20); slot++) {
     c = *slot;
     if (c != 0 && c->kind == 0x14 && c->scene != 0 &&
         (void *)c->scene->scene == (void *)d3_DefaultScene)

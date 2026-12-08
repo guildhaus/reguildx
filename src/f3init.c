@@ -35,11 +35,11 @@ struct D3SM;
 #include "ai_char.h" /* AICHAR (ai_Chars) */
 extern AICHAR
     ai_Chars[768]; /* 0x770b80, the characters (ai.h is not included here) */
-extern AISTORE gm_Offers[]; /* 0x7e4b20 */
+extern AISTORE gm_Offers_xx7[]; /* 0x7e4b20 */
 
 #include "amt_types.h" /* AMTREC, AMTKIND: the office and office kind records (amt_GetOffice / amt_GetKind) */
 
-/* the player record view (ai.h's AIFIN, 0xac bytes, gm_PlayerRecords): the camera fields this unit reads */
+/* the player record view (ai.h's AIFIN, 0xac bytes, gm_PlayerRecsArr): the camera fields this unit reads */
 
 /* stdlib min / max (the body ai.h defines; f3init does not include ai.h yet) */
 #ifndef min
@@ -68,7 +68,7 @@ typedef struct INIT_TORCHLIST {
 #define INIT_PROTO_OBJECT                                                      \
   0x1000000u /* D3OBJECT.pickId: an index into the object prototypes ai_Goods */
 #define INIT_PROTO_BUILDING                                                    \
-  0x2000000u /* D3OBJECT.pickId: an index into the building prototypes ai_BTypes */
+  0x2000000u /* D3OBJECT.pickId: an index into the building prototypes ai_BTypesPtr */
 #define INIT_KONTOR_BUILDING                                                   \
   0x47 /* the building prototype index the special name "KONTOR" maps to */
 #define INIT_PROTO_MASK                                                               \
@@ -100,8 +100,8 @@ unsigned gm_PermissionBits(
 
 struct D3SCENE;
 extern int sv_FrameMask; /* 0x760638 */
-extern short d2_ScreenW; /* 0xfb9072 */
-extern short d2_ScreenH; /* 0xfb9070 */
+extern short d2_ScreenWidth; /* 0xfb9072 */
+extern short d2_ScreenHVar; /* 0xfb9070 */
 struct D2FADE;
 struct D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
                             unsigned int flags);
@@ -119,8 +119,8 @@ int d2_ClearSurface(struct D2SURF *surf);              /* 0x4796c0, gfx.c */
 void gm_RandomMarketShake(int unk);
 /* 0x4ff450, f3gm.c */ /* the original pushes the player at both call sites; the function does not use it */
 extern char *cm_FieldObject; /* 0xa68d2c */
-extern int ai_Opponents
-    []; /* 0x75e160, the difficulty level 0 .. 4 of each opponent (the seven globals ai_Opponents .. opponent_g of the options 0x5d4c70 / 0x5d5640 and of the selection menu 0x537040) */
+extern int ai_Rivals
+    []; /* 0x75e160, the difficulty level 0 .. 4 of each opponent (the seven globals ai_Rivals .. opponent_g of the options 0x5d4c70 / 0x5d5640 and of the selection menu 0x537040) */
 void cm_BeginSendGroup(void); /* 0x4c3b30 */
 void cm_EndSendGroup(void);   /* 0x4c3b40 */
 int cm_SendGroupState();      /* 0x4c3b50 */
@@ -259,17 +259,16 @@ signed char init_ObjectUniverse
     [0x2dc]; /* 0x76faa0, the universe of each object prototype's scene (-1 = not loaded) */
 struct SBSAMPLE *init_TownSounds
     [16]; /* 0x76fd80, the handles of the town's sounds (16 at most), stopped by */
-AIBLD *ai_SceneBuilding; /* 0x76fdc0 */
+AIBLD *ai_pSceneBldg; /* 0x76fdc0 */
 /* 0x50a810, f3gm.c: the first kind 6 / 7 / 1 / 2 character with a job whose master is m */
 void amt_InitTable(void);  /* 0x4e5cd0, amt.h */
 int cm_SendMessage10(unsigned char n, int b, void *p,
                      short d);     /* 0x4c45c0, cm.h */
 void gm_SyncMarket(unsigned p);    /* 0x4fec10, f3gm.c */
-void ai_MsgNoOp(struct AICHAR *c); /* 0x4b70f0 */
-void init_RoomNoOp(
-    void); /* unlinked, folded into ai_MsgNoOp (below init_ShowBuildingScene) */
-void init_NoRoomNoOp(
-    void); /* unlinked, folded into ai_MsgNoOp (below init_ShowBuildingScene) */
+static void init_RoomNoOp(
+    void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene) */
+static void init_NoRoomNoOp(
+    void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene) */
 struct G15PLANT;
 void ai_FavourComment(CHARACTER *a);
 
@@ -317,7 +316,7 @@ int init_SceneNameToPrototype(D3OBJECT *o) {
   if (strcmpi(head, "gb") != 0)
     return 0;
   for (i = 0; i < 0xca78 / 0x24d; i++) {
-    if (strcmpi(rest, ai_BTypes[i].name) == 0) {
+    if (strcmpi(rest, ai_BTypesPtr[i].name) == 0) {
       o->pickId = i | INIT_PROTO_BUILDING;
       return 1;
     }
@@ -347,7 +346,7 @@ void init_HookObject(D3OBJECT *o, void *p, int kind) {
 
   switch (kind) {
   case 2:
-    b = (char *)ai_BTypes + (unsigned)((AIBLD *)p)->type * 0x24d;
+    b = (char *)ai_BTypesPtr + (unsigned)((AIBLD *)p)->type * 0x24d;
     sprintf(o->name, "gb_%s", b + 1);
     ((AIBLD *)p)->object = o;
     if (*b != 10) {
@@ -407,9 +406,9 @@ void init_FreeScenes(void) {
   } while (i < 0x22);
   i = 0;
   do {
-    if (d3_Scenes[i].hmap != 0) {
-      d3sm_Destroy(d3_Scenes[i].hmap);
-      d3_Scenes[i].hmap = 0;
+    if (d3_Scenes_afa5[i].hmap != 0) {
+      d3sm_Destroy(d3_Scenes_afa5[i].hmap);
+      d3_Scenes_afa5[i].hmap = 0;
     }
     i++;
   } while (i < D3_MAX_SCENES);
@@ -440,11 +439,11 @@ void init_AllocSceneBuilding(D3OBJECT *o) {
           u = strrchr(o->name, '_') + 1;
           strcpy(tail, u);
           for (i = 1; i < 4; i++) {
-            if (ai_PlayerSlots[i].name[0] == 0)
+            if (ai_PlayerSlotsArr[i].name[0] == 0)
               break;
-            if (stricmp(tail, ai_PlayerSlots[i].name) == 0) {
+            if (stricmp(tail, ai_PlayerSlotsArr[i].name) == 0) {
               b->playerSlot = i;
-              strcpy(b->name, ai_PlayerSlots[i].name);
+              strcpy(b->name, ai_PlayerSlotsArr[i].name);
               break;
             }
           }
@@ -539,7 +538,7 @@ void init_LoadObjectScene(int n) {
   changed = 0;
   if (ai_GameState != 0 && !(ai_FrameWait > 0)) {
     fl = sv_FrameMask & 0xfffffff7 | 0x100080;
-    bx = d2_StartFade(0, 0, (int)d2_ScreenW, (int)d2_ScreenH, "BLACK", 0x32, 1);
+    bx = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0x32, 1);
     k = (unsigned char)bx->flags;
     while ((k & 4) == 0) {
       sv_RunFrame(0, fl);
@@ -571,7 +570,7 @@ void init_LoadObjectScene(int n) {
     if ((ai_GameFlags & 8) != 0 && changed)
       tb_SetFunctionOff(sv_UpdateClock, 0);
     return;
-  } else if (d3_Scenes[init_ObjectUniverse[n]].dirty != 0) {
+  } else if (d3_Scenes_afa5[init_ObjectUniverse[n]].dirty != 0) {
     uni = init_ObjectUniverse[n];
     d3if_SelectScene(uni, 0);
     sprintf(buf, "scenes/*ob_%s.ed3", p + 1);
@@ -588,7 +587,7 @@ void init_LoadObjectScene(int n) {
       /* the original compares the walk pointer as an int (jl): a plain pointer compare would be jb */
       for (q = ch_List; (int)q < (int)(ch_List + INIT_CHARACTER_COUNT); q++) {
         o = *q;
-        if (o != 0 && o->scene == &d3_Scenes[uni]) {
+        if (o != 0 && o->scene == &d3_Scenes_afa5[uni]) {
           if (d3_VecEqual(&o->pos, &d3_Origin.v, 0.5f) != 0) {
             if ((o->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
@@ -605,7 +604,7 @@ void init_LoadObjectScene(int n) {
           }
         }
       }
-      d3_Scenes[init_ObjectUniverse[n]].dirty = 0;
+      d3_Scenes_afa5[init_ObjectUniverse[n]].dirty = 0;
       d3if_SelectScene(save, 0);
     }
   }
@@ -620,7 +619,7 @@ int init_BuildingKindName(int k, char *out) {
   int off;
   char c;
 
-  t = ((char *)ai_BTypes)[k + k * 0x24c];
+  t = ((char *)ai_BTypesPtr)[k + k * 0x24c];
   if (t == 0x1d) {
     strcpy(out, "FRIEDHOF");
     return 1;
@@ -629,7 +628,7 @@ int init_BuildingKindName(int k, char *out) {
     strcpy(out, "ZIGEUNERLAGER");
     return 1;
   }
-  s = (char *)ai_BTypes + k + k * 0x24c + 1;
+  s = (char *)ai_BTypesPtr + k + k * 0x24c + 1;
   off = out - s;
   do {
     c = *s;
@@ -668,12 +667,12 @@ void init_LoadBuildingScene(int k) {
     tb_SetFunctionOff(sv_UpdateClock, 1);
     changed = 1;
   }
-  slot = init_BuildingUniverse + ai_BTypes[k].kind;
+  slot = init_BuildingUniverse + ai_BTypesPtr[k].kind;
   if (*slot == -1) {
     if (ai_GameState != 0 &&
         (ai_FrameWait <= 0 || sv_QuickJump.panelFlag != 0)) {
       fl = sv_FrameMask & 0xfffffff7 | 0x80;
-      bx = d2_StartFade(0, 0, (int)d2_ScreenW, (int)d2_ScreenH, "BLACK", 0x32,
+      bx = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0x32,
                         1);
       n = (unsigned char)bx->flags;
       while ((n & 4) == 0) {
@@ -709,14 +708,14 @@ void init_LoadBuildingScene(int k) {
       return;
     }
   } else {
-    if (d3_Scenes[*slot].dirty == 0) {
+    if (d3_Scenes_afa5[*slot].dirty == 0) {
       if ((ai_GameFlags & 8) != 0 && changed)
         tb_SetFunctionOff(sv_UpdateClock, 0);
       return;
     }
     if (ai_GameState != 0 && !(ai_FrameWait > 0)) {
       fl = sv_FrameMask & 0xfffffff7 | 0x80;
-      bx = d2_StartFade(0, 0, (int)d2_ScreenW, (int)d2_ScreenH, "BLACK", 0x32,
+      bx = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0x32,
                         1);
       n = (unsigned char)bx->flags;
       while ((n & 4) == 0) {
@@ -747,7 +746,7 @@ void init_LoadBuildingScene(int k) {
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       for (q = ch_List; (int)q < (int)(ch_List + INIT_CHARACTER_COUNT); q++) {
         co = *q;
-        if (co != 0 && co->scene == &d3_Scenes[cls]) {
+        if (co != 0 && co->scene == &d3_Scenes_afa5[cls]) {
           if (d3_VecEqual(&co->pos, &d3_Origin.v, 0.5f) != 0) {
             if ((co->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
@@ -764,7 +763,7 @@ void init_LoadBuildingScene(int k) {
           }
         }
       }
-      d3_Scenes[*slot].dirty = 0;
+      d3_Scenes_afa5[*slot].dirty = 0;
       d3if_SelectScene(save, 0);
     }
   }
@@ -864,7 +863,7 @@ void init_StartNewGame(int unused) {
    list holds m free object prototypes; its caller 0x511400 (at 0x511547) clears the prototypes the existing characters already
    use): per opponent a prototype prm is taken from the list (an entry of 0 is skipped, the walk starts at a
    random index, steps by 1 or 3 and clears the entry it uses), the opponent's character record is created as
-   message 0xb kind 5 (0x4c4650, money 0x10), its difficulty k is ai_Opponents[i] (0 .. 4) and it is paid with the
+   message 0xb kind 5 (0x4c4650, money 0x10), its difficulty k is ai_Rivals[i] (0 .. 4) and it is paid with the
    difficulty's price[k] (500 / 750 / 1000 / 20000 / 40000) through the player factor (0x4c4880), plus a
    random 5000 .. 9999 when init_BonusStart is set. After the group came through, the five skill bytes at +0x80 of every
    created record are moved by the difficulty's delta[k] (-31 / -21 / 0 / +42 / +84, the upper clamp
@@ -907,7 +906,7 @@ void init_CreateOpponents(int n, int m, int *list) {
     }
     ids[i] = cm_SendCreateCharacter(5, -1, -1, 0x10, -1, prm, 0, 2);
     cm_SendMoveGoods(-2, -1, ai_OwnPlayer,
-                     gm_PlayerFactor(price[ai_Opponents[i]], ai_OwnPlayer));
+                     gm_PlayerFactor(price[ai_Rivals[i]], ai_OwnPlayer));
     if (init_BonusStart != 0)
       cm_SendMoveGoods(-2, -1, ai_OwnPlayer,
                        gm_PlayerFactor(util_Random(5000) + 5000, ai_OwnPlayer));
@@ -921,11 +920,11 @@ void init_CreateOpponents(int n, int m, int *list) {
   cm_BeginSendGroup();
   for (i = 0; i < n; i++) {
     pc = (AICHAR *)cm_GetSlotValue(ids[i]);
-    if (ai_Opponents[i] != 2) {
+    if (ai_Rivals[i] != 2) {
       cm_BeginFieldBlock(pc, pc->netId);
       for (j = 0; j < 5; j++) {
         unsigned char b;
-        v = pc->skills[j] + delta[ai_Opponents[i]];
+        v = pc->skills[j] + delta[ai_Rivals[i]];
         v = (int)(252.0f < v ? 252.0f : v);
         b = v < 0 ? 0 : v;
         cm_AddFieldValue(1, 1, (char *)&pc->skills[j] - cm_FieldObject, &b);
@@ -1332,7 +1331,7 @@ void init_StockMarketStalls(void) {
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlots[owner].import[i] != 0)
+        if (ai_PlayerSlotsArr[owner].import[i] != 0)
           n++;
       }
       cm_BeginFieldBlock(st, st->objId);
@@ -1341,10 +1340,10 @@ void init_StockMarketStalls(void) {
       cm_AddFieldDelta(4, 1, (char *)&st->count - cm_FieldObject, &n);
       cm_SendFieldDeltas();
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlots[owner].import[i] != 0) {
-          cm_SendExSellObject(st->objId, -1, ai_PlayerSlots[owner].import[i], 1,
+        if (ai_PlayerSlotsArr[owner].import[i] != 0) {
+          cm_SendExSellObject(st->objId, -1, ai_PlayerSlotsArr[owner].import[i], 1,
                               ai_OwnPlayer, 0);
-          cm_SendExSellObject(-1, st->objId, ai_PlayerSlots[owner].import[i], 1,
+          cm_SendExSellObject(-1, st->objId, ai_PlayerSlotsArr[owner].import[i], 1,
                               ai_OwnPlayer, 0);
         }
       }
@@ -1353,7 +1352,7 @@ void init_StockMarketStalls(void) {
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlots[owner].export[i] != 0)
+        if (ai_PlayerSlotsArr[owner].export[i] != 0)
           n++;
       }
       cm_BeginFieldBlock(st, st->objId);
@@ -1362,10 +1361,10 @@ void init_StockMarketStalls(void) {
       cm_AddFieldDelta(4, 1, (char *)&st->count - cm_FieldObject, &n);
       cm_SendFieldDeltas();
       for (i = 0; i < 0x10; i++) {
-        if (ai_PlayerSlots[owner].export[i] != 0) {
-          cm_SendExSellObject(st->objId, -1, ai_PlayerSlots[owner].export[i], 1,
+        if (ai_PlayerSlotsArr[owner].export[i] != 0) {
+          cm_SendExSellObject(st->objId, -1, ai_PlayerSlotsArr[owner].export[i], 1,
                               ai_OwnPlayer, 0);
-          cm_SendExSellObject(-1, st->objId, ai_PlayerSlots[owner].export[i], 1,
+          cm_SendExSellObject(-1, st->objId, ai_PlayerSlotsArr[owner].export[i], 1,
                               ai_OwnPlayer, 0);
         }
       }
@@ -1391,7 +1390,7 @@ void init_Betrieb(AIBLD *b) {
   AIGOOD *g;
 
   cls = gm_BuildingClass(b->type);
-  p = (char *)ai_BTypes + (unsigned)b->type * 0x24d;
+  p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   if (cls != 1 && cls != 4)
     return;
   o1 = gm_Query(b->objList, 1, 0, 0xff);
@@ -1453,7 +1452,7 @@ void init_OpenBuilding(AIBLD *b) {
   AIOBJ *ent;
 
   gm_BuildingClass(b->type);
-  p = (unsigned char *)ai_BTypes + (unsigned)b->type * 0x24d;
+  p = (unsigned char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   k = *p;
   if (k == 9) {
     cm_SendExSellObject(b->id, -1, 0x136, 1, ai_OwnPlayer, 0);
@@ -2256,9 +2255,9 @@ void init_OpenTown(void) {
     do {
       if (ok)
         break;
-      b = &ai_Blds[k];
+      b = &ai_lpBuildings[k];
       if (b->type != 0 && b->owner == 0xffff) {
-        cl = &ai_BTypes[b->type];
+        cl = &ai_BTypesPtr[b->type];
         for (j = 0; j < 6; j++) {
           if (cl->jobs[j] != 0 && cl->jobs[j] == c->jobId) {
             h = cm_SendOwnership(b->id, c->netId, c->netId);
@@ -2343,11 +2342,11 @@ void init_OpenTown(void) {
       v = v * 2;
       cm_AddFieldDelta(4, 1, 0x69, &v);
       cm_SendFieldDeltas();
-      cl = &ai_BTypes[b->type];
+      cl = &ai_BTypesPtr[b->type];
       cm_SendOwnership(b->id, ai_PlayerChar->netId, ai_PlayerChar->netId);
-      cm_SendMessage3d(b, 1, ai_BTypes[b->type].title2, cl->jobs[0]);
-      cm_SendMessage3d(b, 0, ai_BTypes[b->type].title, 0);
-      cm_SendMessage3d(b, 0, ai_BTypes[b->type].title, 0);
+      cm_SendMessage3d(b, 1, ai_BTypesPtr[b->type].title2, cl->jobs[0]);
+      cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
+      cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
       cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
       cnt[i]++;
     }
@@ -2355,22 +2354,22 @@ void init_OpenTown(void) {
   main_SetLoadProgress(0, 0x5f);
   b = gm_BuildQuery(2, 4, 0xffff, 5, 0x10);
   if (b != 0) {
-    h = cm_SendMessage3d(b, 2, ai_BTypes[b->type].title2, 0x2d);
+    h = cm_SendMessage3d(b, 2, ai_BTypesPtr[b->type].title2, 0x2d);
     while (cm_GetSlotState(h) == 0)
       sv_PumpNet();
     hc = cm_GetSlotValue(h);
     cm_SendOwnership(b->id, hc->netId, hc->netId);
-    cm_SendMessage3d(b, 0, ai_BTypes[b->type].title, 0);
-    cm_SendMessage3d(b, 0, ai_BTypes[b->type].title2, 0);
+    cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
+    cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title2, 0);
     cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
     cnt[0x10]++;
   }
   if (init_AiTown != 0) {
     nch = 0;
     for (k = 0; k < 0x100; k++) {
-      b = &ai_Blds[k];
+      b = &ai_lpBuildings[k];
       if (b->type != 0 && b->owner == 0xffff) {
-        cl = &ai_BTypes[b->type];
+        cl = &ai_BTypesPtr[b->type];
         bk = cl->kind;
         if (cls[bk] == 1 && cnt[bk] < 2) {
           int w = 0;
@@ -2382,7 +2381,7 @@ void init_OpenTown(void) {
               break;
             }
           }
-          h = cm_SendMessage3d(b, 2, ai_BTypes[b->type].title2, w);
+          h = cm_SendMessage3d(b, 2, ai_BTypesPtr[b->type].title2, w);
           while (cm_GetSlotState(h) == 0)
             sv_PumpNet();
           hc = cm_GetSlotValue(h);
@@ -2447,8 +2446,8 @@ void init_OpenTown(void) {
   for (k = 0; k < 0x100; k++) {
     unsigned short o;
 
-    b = &ai_Blds[k];
-    cl = &ai_BTypes[b->type];
+    b = &ai_lpBuildings[k];
+    cl = &ai_BTypesPtr[b->type];
     o = b->owner;
     if (o != 0xffff && (cls[cl->kind] == 2 || cls[cl->kind] == 1) &&
         (ai_Chars[o].kind == 5 || ai_Chars[o].kind == 4)) {
@@ -2461,8 +2460,8 @@ void init_OpenTown(void) {
             cm_SendMessage3d(b, 0, cl->title, 0);
           }
         }
-        cm_SendMessage3d(b, 1, ai_BTypes[b->type].title2,
-                         ai_BTypes[b->type].jobs[0]);
+        cm_SendMessage3d(b, 1, ai_BTypesPtr[b->type].title2,
+                         ai_BTypesPtr[b->type].jobs[0]);
         cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
         init_Betrieb(b);
       }
@@ -2478,9 +2477,9 @@ void init_OpenTown(void) {
   }
   /* @original a disabled check of the opened buildings. Its text is ours, not recovered: the original function
      holds statements that leave no code. Their IL is counted in C2's symbol ids, and the id of the induction
-     temporary of the building walk above orders the base and index of its ai_Blds access (the rule in
+     temporary of the building walk above orders the base and index of its ai_lpBuildings access (the rule in
      notes/vc6-matching.md, "Operand order of commutative ops"). Without about this much disabled text that walk
-     compiles to [iv + ai_Blds]; the original has [ai_Blds + iv]. */
+     compiles to [iv + ai_lpBuildings]; the original has [ai_lpBuildings + iv]. */
   if (0) {
     char old[0x22] = {0, 0, 3, 0, 1, 1, 0, 1, 1, 1, 0, 2, 2, 2, 1, 0, 2,
                       1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 3, 3, 1, 0, 1, 1, 0};
@@ -2489,10 +2488,10 @@ void init_OpenTown(void) {
       n = 0;
       m = 0;
       for (k = 0; k < 0x100; k++) {
-        b = &ai_Blds[k];
-        if (b->type == 0 || ai_BTypes[b->type].kind != i)
+        b = &ai_lpBuildings[k];
+        if (b->type == 0 || ai_BTypesPtr[b->type].kind != i)
           continue;
-        if (b->masterId != 0xffff && ai_Blds[b->masterId].type == 0)
+        if (b->masterId != 0xffff && ai_lpBuildings[b->masterId].type == 0)
           sprintf(buf260, "building %d: master %d is gone", b->id, b->masterId);
         if (b->owner == 0xffff)
           m++;
@@ -2502,8 +2501,8 @@ void init_OpenTown(void) {
                  ai_Chars[b->owner].kind == 7)
           n++;
         for (j = 0; j < 6; j++) {
-          if (ai_BTypes[b->type].jobs[j] != 0 && b->owner != 0xffff &&
-              ai_BTypes[b->type].jobs[j] == ai_Chars[b->owner].jobId)
+          if (ai_BTypesPtr[b->type].jobs[j] != 0 && b->owner != 0xffff &&
+              ai_BTypesPtr[b->type].jobs[j] == ai_Chars[b->owner].jobId)
             break;
         }
         if (j == 6 && b->owner != 0xffff)
@@ -2541,7 +2540,7 @@ void init_OpenTown(void) {
   }
   if (ai_MissionMode == 5) {
     AIMSG m2;
-    AITIME *clock = &ai_Time;
+    AITIME *clock = &ai_Time_rec;
 
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].kind == 6)
@@ -2616,37 +2615,37 @@ void init_LoadSiteScene(char *name) {
   if (list.n != 0) {
     o = list.obj[0];
     if (strnicmp(name, "bk_", 3) == 0 || strnicmp(name, "!bk_", 4) == 0) {
-      for (i = 0; i < ai_NBauplaetze; i++) {
+      for (i = 0; i < ai_NSites; i++) {
         if (strcmpi(name, ai_Bauplaetze[i].name) == 0)
           break;
       }
-      if (i >= ai_NBauplaetze) {
+      if (i >= ai_NSites) {
         d3_MatIdentity(&cam);
         box = o->info->mesh->GetBox(o, o->info, &cam);
         ai_Bauplaetze =
-            (G15BK *)realloc(ai_Bauplaetze, (ai_NBauplaetze * 3 + 3) * 0x20);
-        strcpy(ai_Bauplaetze[ai_NBauplaetze].name, name);
-        ai_Bauplaetze[ai_NBauplaetze].x0 = box[0].x;
-        ai_Bauplaetze[ai_NBauplaetze].y0 = box[0].y;
-        ai_Bauplaetze[ai_NBauplaetze].z0 = box[0].z;
-        ai_Bauplaetze[ai_NBauplaetze].x1 = box[0].x;
-        ai_Bauplaetze[ai_NBauplaetze].y1 = box[0].y;
-        ai_Bauplaetze[ai_NBauplaetze].z1 = box[0].z;
+            (G15BK *)realloc(ai_Bauplaetze, (ai_NSites * 3 + 3) * 0x20);
+        strcpy(ai_Bauplaetze[ai_NSites].name, name);
+        ai_Bauplaetze[ai_NSites].x0 = box[0].x;
+        ai_Bauplaetze[ai_NSites].y0 = box[0].y;
+        ai_Bauplaetze[ai_NSites].z0 = box[0].z;
+        ai_Bauplaetze[ai_NSites].x1 = box[0].x;
+        ai_Bauplaetze[ai_NSites].y1 = box[0].y;
+        ai_Bauplaetze[ai_NSites].z1 = box[0].z;
         for (i = 1; i < 8; i++) {
-          ai_Bauplaetze[ai_NBauplaetze].x0 =
-              min(box[i].x, ai_Bauplaetze[ai_NBauplaetze].x0);
-          ai_Bauplaetze[ai_NBauplaetze].y0 =
-              min(box[i].y, ai_Bauplaetze[ai_NBauplaetze].y0);
-          ai_Bauplaetze[ai_NBauplaetze].z0 =
-              min(box[i].z, ai_Bauplaetze[ai_NBauplaetze].z0);
-          ai_Bauplaetze[ai_NBauplaetze].x1 =
-              max(box[i].x, ai_Bauplaetze[ai_NBauplaetze].x1);
-          ai_Bauplaetze[ai_NBauplaetze].y1 =
-              max(box[i].y, ai_Bauplaetze[ai_NBauplaetze].y1);
-          ai_Bauplaetze[ai_NBauplaetze].z1 =
-              max(box[i].z, ai_Bauplaetze[ai_NBauplaetze].z1);
+          ai_Bauplaetze[ai_NSites].x0 =
+              min(box[i].x, ai_Bauplaetze[ai_NSites].x0);
+          ai_Bauplaetze[ai_NSites].y0 =
+              min(box[i].y, ai_Bauplaetze[ai_NSites].y0);
+          ai_Bauplaetze[ai_NSites].z0 =
+              min(box[i].z, ai_Bauplaetze[ai_NSites].z0);
+          ai_Bauplaetze[ai_NSites].x1 =
+              max(box[i].x, ai_Bauplaetze[ai_NSites].x1);
+          ai_Bauplaetze[ai_NSites].y1 =
+              max(box[i].y, ai_Bauplaetze[ai_NSites].y1);
+          ai_Bauplaetze[ai_NSites].z1 =
+              max(box[i].z, ai_Bauplaetze[ai_NSites].z1);
         }
-        ai_NBauplaetze++;
+        ai_NSites++;
       }
     }
     for (i = 0; i < list.n; i++) {
@@ -2741,13 +2740,13 @@ int init_InitTown(char *city) {
   }
   cm_EndSendGroup();
   i = 1;
-  p = &ai_PlayerSlots[1];
+  p = &ai_PlayerSlotsArr[1];
   do {
     if (p->moneyGood != 0)
       cm_SendMoveGoods(ai_PlayerChar->netId, -1, i, 200000000);
     p++;
     i++;
-  } while ((intptr_t)&p->moneyGood < (intptr_t)&ai_PlayerSlots[4].moneyGood);
+  } while ((intptr_t)&p->moneyGood < (intptr_t)&ai_PlayerSlotsArr[4].moneyGood);
   init_CreateOpeningObjects();
   cm_BeginSendGroup();
   init_StockMarketStalls();
@@ -2764,14 +2763,14 @@ int init_InitTown(char *city) {
   }
   gm_UpdatePlayers();
   i = 0;
-  pc = ai_PlayerSlots;
+  pc = ai_PlayerSlotsArr;
   do {
     if (pc->name[0] == 0)
       break;
     gm_InitPlayerRecord(i);
     pc++;
     i++;
-  } while ((intptr_t)pc < (intptr_t)&ai_PlayerSlots[4]);
+  } while ((intptr_t)pc < (intptr_t)&ai_PlayerSlotsArr[4]);
   cm_BeginSendGroup();
   gm_SyncMarket(ai_OwnPlayer);
   cm_EndSendGroup();
@@ -2806,7 +2805,7 @@ void init_ShowStatus(intptr_t t) {
 
 /* 0x510e50, the start of a network game for the joining or hosting player (strings "%s/AUGSBURG.NET", "scenes/*network.ed3", "\\game.INI", section "Network"): waits for the flags in 0x6f2594 (1 = host, 4 = ready), loads the city file `name` (default "gamedata/cities/AUGSBURG.NET"), writes the player names to game.INI, registers the player profile (0x4c46d0), sets up the network scene, gives each player slot its start objects (0x4fec10 / 0x4ff450). Returns 1 when the city could not be loaded, 2 when 0x520b80 fails, else 0.
    The remaining difference is the frame (0x310 against the original's 0x384): 0x74 bytes of locals are missing, every local below ini is shifted. */
-extern unsigned ai_MissionSeed;      /* 0x75e120 */
+extern unsigned ai_nSeedMission;      /* 0x75e120 */
 extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924 */
 
 /* 0x510e50, starts a network game: waits for the session flags (cm_NetFlags), the host sends the city file
@@ -2844,7 +2843,7 @@ int init_StartNetworkGame(char *name) {
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_RECIEVE]);
   if (ls_ReceiveGame() == 0)
     return 2;
-  GetModuleFileNameA(main_Instance, ini, 0x104);
+  GetModuleFileNameA(main_pInstance, ini, 0x104);
   strcpy(strrchr(ini, '\\'), "\\game.INI");
   saved = d3_CurrentScene;
   d2_CutsceneActive = 0;
@@ -2856,10 +2855,10 @@ int init_StartNetworkGame(char *name) {
   d3if_Reset();
   d3if_SelectScene(saved, 0);
   d2_SetViewEnabled(init_StatusForm, 1);
-  WritePrivateProfileStringA("Network", "Name", init_PlayerProfile.firstName,
+  WritePrivateProfileStringA("Network", "Name", init_PlayerProfileData.firstName,
                              ini);
   WritePrivateProfileStringA("Network", "Familienname",
-                             init_PlayerProfile.familyName, ini);
+                             init_PlayerProfileData.familyName, ini);
   d2_ClearSurface(d2_ScreenSurf);
   s = util_Random(2);
   d2_ShowPicture((s != 1 ? 3 : 0) + 0x78e);
@@ -2868,19 +2867,19 @@ int init_StartNetworkGame(char *name) {
     args[0] = ai_NumPlayers;
     cm_SendExSysMessage(6, args);
   }
-  h = cm_SendMessage0c(0xffff, 0xffff, init_PlayerProfile.status,
-                       init_PlayerProfile.job, init_PlayerProfile.coat + 0x59a,
-                       init_PlayerProfile.sex, init_PlayerProfile.faith,
-                       init_PlayerProfile.firstName,
-                       init_PlayerProfile.familyName);
+  h = cm_SendMessage0c(0xffff, 0xffff, init_PlayerProfileData.status,
+                       init_PlayerProfileData.job, init_PlayerProfileData.coat + 0x59a,
+                       init_PlayerProfileData.sex, init_PlayerProfileData.faith,
+                       init_PlayerProfileData.firstName,
+                       init_PlayerProfileData.familyName);
   while (h == -1) {
     sv_PumpMessages();
     sv_PumpNet();
     h = cm_SendMessage0c(
-        0xffff, 0xffff, init_PlayerProfile.status, init_PlayerProfile.job,
-        init_PlayerProfile.coat + 0x59a, init_PlayerProfile.sex,
-        init_PlayerProfile.faith, init_PlayerProfile.firstName,
-        init_PlayerProfile.familyName);
+        0xffff, 0xffff, init_PlayerProfileData.status, init_PlayerProfileData.job,
+        init_PlayerProfileData.coat + 0x59a, init_PlayerProfileData.sex,
+        init_PlayerProfileData.faith, init_PlayerProfileData.firstName,
+        init_PlayerProfileData.familyName);
   }
   r = cm_GetSlotState(h);
   while (r == 0) {
@@ -2892,8 +2891,8 @@ int init_StartNetworkGame(char *name) {
   if ((cm_NetFlags & 1) != 0) {
     ai_MissionMode = -1;
     args[0] = 0xffffffff;
-    ai_MissionSeed = timeGetTime();
-    args[1] = ai_MissionSeed;
+    ai_nSeedMission = timeGetTime();
+    args[1] = ai_nSeedMission;
     cm_SendExSysMessage(9, args);
   }
   while (ai_MissionMode == -2) {
@@ -2902,7 +2901,7 @@ int init_StartNetworkGame(char *name) {
   }
   if (ai_MissionMode != -1) {
     if (ai_MissionMode != 5)
-      ai_MissionSeed = timeGetTime();
+      ai_nSeedMission = timeGetTime();
     ai_NewRandomMission(ch->netId, (int)ai_MissionMode, 1);
   }
   if (main_MoneyCheat != 0)
@@ -2926,7 +2925,7 @@ int init_StartNetworkGame(char *name) {
   if (flags != 0) {
     init_FillMarkets(ai_OwnPlayer);
     for (i = 0; i < 4; i++) {
-      if (ai_PlayerSlots[i].name[0] == 0)
+      if (ai_PlayerSlotsArr[i].name[0] == 0)
         break;
       gm_SyncMarket(i);
       gm_RandomMarketShake(i);
@@ -3001,7 +3000,7 @@ int init_SetupNewGame(int n) {
   AIBLD *b;
   int *pi;
 
-  if (net_Conn.s == -1) {
+  if (net_Conn_rec.s == -1) {
     t = timeGetTime();
     srand(t);
   }
@@ -3019,7 +3018,7 @@ int init_SetupNewGame(int n) {
       i++;
     } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
   }
-  if ((int)ai_PlayerSlots[n].maxPlayers - ai_NumPlayers > 0) {
+  if ((int)ai_PlayerSlotsArr[n].maxPlayers - ai_NumPlayers > 0) {
     tab[0] = 0x18;
     tab[1] = 0x27;
     tab[2] = 0x33;
@@ -3047,7 +3046,7 @@ int init_SetupNewGame(int n) {
         p += 0x21c;
       } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
     }
-    init_CreateOpponents((int)ai_PlayerSlots[n].maxPlayers - ai_NumPlayers, 8,
+    init_CreateOpponents((int)ai_PlayerSlotsArr[n].maxPlayers - ai_NumPlayers, 8,
                          tab);
   }
   init_OpenTown();
@@ -3116,7 +3115,7 @@ char init_TownBuildingHook(D3OBJECT *o, void *ctx) {
   if (strncmp(o->name, "gb_", 3) != 0)
     return 1;
   if (o->pickBytes[3] == 2)
-    p = (char *)ai_BTypes + (o->pickId & INIT_PROTO_MASK) * 0x24d;
+    p = (char *)ai_BTypesPtr + (o->pickId & INIT_PROTO_MASK) * 0x24d;
   else
     p = 0;
   if (p == 0) {
@@ -3186,14 +3185,14 @@ void init_NameBuildings(void) {
 
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    if (ai_BTypes[b->type].kind != 0x1c)
-      b->name[0] = ch_EmptyName[0];
+    if (ai_BTypesPtr[b->type].kind != 0x1c)
+      strcpy(b->name, "");
     b = gm_BuildNext();
   }
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (ai_BTypes[b->type].kind != 0x1c) {
+    if (ai_BTypesPtr[b->type].kind != 0x1c) {
       cnt = 0;
-      b->name[0] = ch_EmptyName[0];
+      strcpy(b->name, "");
       for (i = 0; i < 0xc; i++) {
         src = txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (i + b->type * 0xe)];
         if (*src != 0) {
@@ -3202,7 +3201,7 @@ void init_NameBuildings(void) {
 
           strcpy(one,
                  txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + (i + b->type * 0xe)]);
-          bl = ai_Blds;
+          bl = ai_lpBuildings;
           for (j = 0; j < 0x100; j++, bl++) {
             if (bl->type != 0 && strcmp(bl->name, one) == 0)
               break;
@@ -3237,7 +3236,7 @@ void init_LocalData(void) {
   if ((ai_GameFlags & 0x40) == 0) {
     gm_UpdatePlayers();
     for (i = 0; i < 4; i++) {
-      if (ai_PlayerSlots[i].name[0] == 0)
+      if (ai_PlayerSlotsArr[i].name[0] == 0)
         break;
       gm_InitPlayerRecord(i);
     }
@@ -3280,7 +3279,7 @@ void init_FillMarkets(int p) {
   AIOBJ *m;
 
   i = 0x55;
-  g = &gm_StockBlocks[p].goods[0];
+  g = &gm_StockBlocks_abu7[p].goods[0];
   do {
     pr = (char *)ai_Goods + g->item * 0x41;
     m = gm_FindMarketObject(g->item);
@@ -3312,20 +3311,20 @@ void init_GiveFirstPlayerBuildings(void) {
       break;
     c += 1;
   }
-  b = ai_Blds;
+  b = ai_lpBuildings;
   while (1) {
     if (b->type != 0 &&
         ((gm_BuildingClass(b->type) == 1 || gm_BuildingClass(b->type) == 4 ||
           gm_BuildingClass(b->type) == 2 ||
-          ((k = ai_BTypes[b->type].kind) == 0x13 || k == 4)) ||
+          ((k = ai_BTypesPtr[b->type].kind) == 0x13 || k == 4)) ||
          (k == 0x10 || (k == 5 || k == 9))) &&
-        ai_BTypes[b->type].kind != 0xb) {
+        ai_BTypesPtr[b->type].kind != 0xb) {
       int v = 64000;
       cm_BeginFieldBlock(b, b->id);
       cm_AddFieldDelta(4, 1, (char *)&b->budget - cm_FieldObject, &v);
       cm_SendFieldDeltas();
       cm_SendOwnership(b->id, c->netId, c->netId);
-      cm_SendMessage3d(b, 1, 0, ai_BTypes[b->type].jobs[0]);
+      cm_SendMessage3d(b, 1, 0, ai_BTypesPtr[b->type].jobs[0]);
       cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
     }
     b += 1;
@@ -3347,8 +3346,8 @@ int init_ObjectSceneUniverse(AIOBJ *p) {
     if (uni == -1)
       return -1;
     init_ObjectUniverse[p->type] = uni;
-    d3_Scenes[uni].dirty = 1;
-    strcpy(d3_Scenes[uni].name, (char *)ai_Goods + p->type * 0x41 + 1);
+    d3_Scenes_afa5[uni].dirty = 1;
+    strcpy(d3_Scenes_afa5[uni].name, (char *)ai_Goods + p->type * 0x41 + 1);
   }
   return init_ObjectUniverse[p->type];
 }
@@ -3358,15 +3357,15 @@ int init_BuildingSceneUniverse(AIBLD *b) {
   unsigned k;
   int uni;
 
-  k = ai_BTypes[b->type].kind;
+  k = ai_BTypesPtr[b->type].kind;
   if (init_BuildingUniverse[k] == -1) {
     if (b != ai_FallbackBuilding && b->type != 0x1e) {
       uni = d3t_FindFreeScene();
       if (uni == -1)
         return -1;
       init_BuildingUniverse[k] = uni;
-      d3_Scenes[uni].dirty = 1;
-      strcpy(d3_Scenes[uni].name, (char *)ai_BTypes + b->type * 0x24d + 1);
+      d3_Scenes_afa5[uni].dirty = 1;
+      strcpy(d3_Scenes_afa5[uni].name, (char *)ai_BTypesPtr + b->type * 0x24d + 1);
     } else
       init_LoadBuildingScene(b->type);
   }
@@ -3379,7 +3378,7 @@ extern unsigned char init_TextureSet; /* 0x6f1c24 */
    object of the object prototypes (kind byte +0x4b = 1) with its instance record and shows / hides it.
    An object whose goods class is none of 2 / 0x1d / 0x21 / 6 and that has an instance in the scene list: with a
    parent of the object prototypes it is shown only when the parent has an instance too, and a building part is then
-   hidden when a part of the same class precedes it in the scene building's part list (ai_BTypes +0x22 / +0x23) or
+   hidden when a part of the same class precedes it in the scene building's part list (ai_BTypesPtr +0x22 / +0x23) or
    comes after the parent's; without a parent (or with another parent) it is hidden behind later parts of its class.
    A class 2 / 0x21 / 6 object takes its instance from the scene building (gm_Query 2, 6), its mask 1 when the player
    may use it (gm_PermissionBits 0x4000); an object without an instance is hidden (classes 0x1d / 0x21 excepted).
@@ -3401,7 +3400,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
   rec = 0;
   id = o->pickId & INIT_PROTO_MASK;
   kind = o->pickBytes[3];
-  base = ai_SceneObject != 0 ? ai_SceneObject->list : ai_SceneBuilding->objList;
+  base = ai_SceneObject != 0 ? ai_SceneObject->list : ai_pSceneBldg->objList;
   if (kind == 1) {
     g = (char *)ai_Goods + id * 0x41;
     if (g[0] != 2 && g[0] != 0x1d && g[0] != 0x21 && g[0] != 6 &&
@@ -3428,7 +3427,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
                 if (a != b) {
                   ia = -1;
                   ib = -1;
-                  bt = &ai_BTypes[ai_SceneBuilding->type];
+                  bt = &ai_BTypesPtr[ai_pSceneBldg->type];
                   for (i = 0; i < bt->nslots; i++) {
                     if ((bt->objs[i] & 0x7fff) != 0) {
                       if (a == (bt->objs[i] & 0x7fff))
@@ -3483,12 +3482,12 @@ void init_SyncSceneObjects(D3OBJECT *o) {
         }
       }
     } else if (g[0] != 0x1d &&
-               (rec = gm_Query(ai_SceneBuilding->objList, 2, 6, 0, id)) != 0) {
+               (rec = gm_Query(ai_pSceneBldg->objList, 2, 6, 0, id)) != 0) {
       d3if_ShowTree(o, 1);
       o->owner = rec;
       if (g[0] == 6 || g[0] == 2) {
         if (ai_FallbackBuilding != 0) {
-          if (gm_PermissionBits(ai_PlayerId, ai_SceneBuilding, rec, 0) & 0x4000)
+          if (gm_PermissionBits(ai_PlayerId, ai_pSceneBldg, rec, 0) & 0x4000)
             o->mask = 1;
         } else {
           o->mask = 0;
@@ -3509,7 +3508,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
       if (o->info == 0)
         d3_InflateObject(o);
       if (o->material != 0 &&
-          d3t_GetBoundingSphere(o, d3_Camera, &center.v, &radius) != 0) {
+          d3t_GetBoundingSphere(o, d3_pCamera, &center.v, &radius) != 0) {
         fx = (int)(radius * 1.5);
         sc = evt_Load("Effekte/upgrade2.esc");
         if (sc != 0)
@@ -3523,7 +3522,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
     i = gm_FindObjectProto(o->name + 6);
     if (i != -1) {
       if (ai_Goods[i].type == 2) {
-        s = gm_Query(ai_SceneBuilding->objList, 1, 0, i);
+        s = gm_Query(ai_pSceneBldg->objList, 1, 0, i);
         if (s != 0)
           d3if_ShowTree(o, 0);
         else
@@ -3555,7 +3554,7 @@ void init_LoadTypeBScene(void) {
     init_BuildingSceneUniverse(b);
 }
 /* 0x5124f0, loads the shopping script of the building b for the character of b's master (gm_FindCharacterByMaster)
-   when it is among the scene characters ai_SceneChars with its byte +8 above 1 and, with an object o, its model
+   when it is among the scene characters ai_SceneCharsEntries with its byte +8 above 1 and, with an object o, its model
    belongs to o's group (+0x30): "%slocations\%s\Einkauf_%s.esc" in the script folder evt_Path with the name of b's
    type for a home, else of o's prototype. When the file exists, an earlier script of the character's model (+0x28)
    is stopped, the new one runs with the model and ai_FavourComment, the script records the model and its id goes to
@@ -3578,7 +3577,7 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
   for (i = 0; i < 0x20; i++) {
     if (w != 0)
       break;
-    c = ai_SceneChars[i];
+    c = ai_SceneCharsEntries[i];
     if (c != 0 && c == m)
       w = c;
   }
@@ -3586,7 +3585,7 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
       (o == 0 || w->scene->scriptGroup == o->objId)) {
     goods = 0;
     if (gm_IsHomeType(b) != 0)
-      name = (char *)&ai_BTypes[b->type];
+      name = (char *)&ai_BTypesPtr[b->type];
     else
       goods = (char *)ai_Goods + o->type * 0x41;
     if (goods == 0)
@@ -3677,7 +3676,7 @@ void init_PlayTownSound(char *name, int volume, int delay) {
 
 void init_PlayGraveyardSound(AIBLD *bld) {
 
-  gm_ClockSeason(&ai_Time);
+  gm_ClockSeason(&ai_Time_rec);
   if (bld != 0) {
     if (gm_IsHomeType(bld) != 0 && bld->mainRoom == 0xfd && bld->type == 0x1e)
       init_PlayTownSound("AesteKnacken_s", 0x50, 8000);
@@ -3710,7 +3709,7 @@ void init_SetSeasonTextures(void) {
   char *nm, *u;
   char a[0x80], b[0x80];
 
-  season = gm_ClockSeason(&ai_Time);
+  season = gm_ClockSeason(&ai_Time_rec);
   if (d3_Terrain == 0)
     return;
   if (season == 3) {
@@ -3863,7 +3862,7 @@ char init_BuildingTextureSetHook(D3OBJECT *o, void *ctx) {
   int n, i;
   int st;
 
-  p = (char *)ai_BTypes + (unsigned)*b * 0x24d;
+  p = (char *)ai_BTypesPtr + (unsigned)*b * 0x24d;
   n = (unsigned char)p[0x247] - 1;
   if (*p == 2)
     n++;
@@ -3888,7 +3887,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
   CHARACTER *ch;
   INIT_ANIMSET *r;
 
-  cls = (unsigned char *)&ai_BTypes[b->type];
+  cls = (unsigned char *)&ai_BTypesPtr[b->type];
   for (idx = 0; init_ClassAnims[idx].kind != 0; idx++)
     if (init_ClassAnims[idx].kind == *cls)
       break;
@@ -3912,7 +3911,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
 }
 /* 0x513050, enters the scene of the building b (init_ShowBuildingScene): the room object o (the slot of b's object
    list, or 0xfd = the building's own scene) selects the universe (init_ObjectUniverse / init_BuildingUniverse),
-   the scene object ai_SceneObject / the building ai_SceneBuilding are set, the detail tree "ordner_DETAILS" is
+   the scene object ai_SceneObject / the building ai_pSceneBldg are set, the detail tree "ordner_DETAILS" is
    shown, the group / dialog state (ch_CurrentGroup / evt_NoGroup) and the fog / light / season defaults are set
    (d3o_FogScale = 1.0, d3_LightKeyBudgetVisible = 0x800, init_TextureSet = season), the scene callbacks are
    registered for home-type buildings (init_PlantTextureSetHook / init_TextureSetHook, mask 0xc0), for the gates
@@ -3929,12 +3928,12 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
   unsigned short proto;
   char *p;
 
-  season = gm_ClockSeason(&ai_Time);
+  season = gm_ClockSeason(&ai_Time_rec);
   cls = gm_BuildingClass(b->type);
-  p = (char *)ai_BTypes + (unsigned)b->type * 0x24d;
+  p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   o = gm_Query(b->objList, 1, 0, slot);
   if (o == 0 || (proto = o->type) == 0xfd) {
-    uni = init_BuildingUniverse[ai_BTypes[b->type].kind];
+    uni = init_BuildingUniverse[ai_BTypesPtr[b->type].kind];
     ai_SceneObject = 0;
     init_NoRoomNoOp();
   } else {
@@ -3975,7 +3974,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     }
     if (b->type == 0x1e && slot == 0xfd)
       veg_ShowPlants(b->plants);
-    ai_SceneBuilding = b;
+    ai_pSceneBldg = b;
     sv_CollectGroupCharacters(b);
     d3_ForEachObject2(d3_DefaultScene, 0, 0x1e0, init_SyncSceneObjects);
     d3_ForEachObject2(d3_DefaultScene, 0, 0x20, init_GateObjectHook);
@@ -4026,11 +4025,12 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
 }
 /* unlinked: an empty no-argument call of the valid-room branch of init_ShowBuildingScene; LINK folds it (/OPT:ICF)
    into ai_MsgNoOp, 0x4b70f0, where both of the original's calls point. A distinct symbol, as the original keeps the
-   two calls apart (one symbol in both arms is merged into one call) */
-void init_RoomNoOp(void) {}
+   two calls apart (one symbol in both arms is merged into one call). static: LINK 6 folds a static COMDAT only with
+   static ones, and the exe's 0x4b70f0 is a second `ret` beside d3io_NoopCallback */
+static void init_RoomNoOp(void) {}
 
 /* unlinked: the same for the other branch of init_ShowBuildingScene (folded into ai_MsgNoOp, 0x4b70f0) */
-void init_NoRoomNoOp(void) {}
+static void init_NoRoomNoOp(void) {}
 /* 0x513400, finishes the scene of the building b (init_FinishBuildingScene): one of the "contact_EINKAUF*" shop
    counter dummies ("contact_EINKAUF", then _METALL / _SKRIPTE / _HOLZ / _STEIN) is shown for the local player and
    its state (+0x224) set, else the shopping script of the building is loaded (init_LoadShopScript, also for the
@@ -4042,7 +4042,7 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
   D3OBJECT *d;
   char *p;
 
-  p = (char *)ai_BTypes + (unsigned)b->type * 0x24d;
+  p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   if (o == 0)
     o = gm_Query(b->objList, 2, 6, 0, 0xfd);
   d = d3_FindObject(0, 0xa0, 0, "contact_EINKAUF");
@@ -4086,7 +4086,7 @@ void init_SetDetailLevel(D3FLMAP *s, char f) {
   oldlvl = s->lod;
   size = d3fl_DetailScale << d3fl_DetailSizeShift;
   if (d3_CurrentScene == 0) {
-    if (s->size == 0x40 || ai_MapSize >= 0x780)
+    if (s->size == 0x40 || ai_MapSz >= 0x780)
       set = 2;
     else
       set = ai_GfxFloorLod;
@@ -4155,16 +4155,16 @@ void init_AfterTownLoad(void) {
   D3EVENT *events;
   int phase;
 
-  phase = gm_ClockSeason(&ai_Time);
+  phase = gm_ClockSeason(&ai_Time_rec);
   if (d3_CurrentScene == 0) {
     cam = gm_PlayerRecord(&ai_Chars[(unsigned short)ai_PlayerId]);
     if (cam == 0 || cam->camAngle == -1.0f) {
       sv_PlaceCamera(0.33f);
     } else {
-      d3_SetObjectPos(d3_Camera, &cam->camPos.v);
+      d3_SetObjectPos(d3_pCamera, &cam->camPos.v);
       sv_PlaceCamera(cam->camAngle);
-      d3_Camera->rotation.y = cam->camRot.y;
-      d3_SetObjectRot(d3_Camera, &d3_Camera->rotation);
+      d3_pCamera->rotation.y = cam->camRot.y;
+      d3_SetObjectRot(d3_pCamera, &d3_pCamera->rotation);
     }
     c = ai_Chars;
     do {
@@ -4202,7 +4202,7 @@ void init_AfterTownLoad(void) {
     d3_FogByDistance = 1;
     evt_NoGroup = 0;
     d3o_FogScale = 1.0f - (float)(ai_GfxFog.word & 0xff) * 0.01f;
-    sv_UpdateSkyPhase(&ai_Time);
+    sv_UpdateSkyPhase(&ai_Time_rec);
     if (d3if_TexturesEvicted != 0) {
       d3if_Prerender(0);
       return;
@@ -4250,8 +4250,8 @@ int init_LoadCityINI(char *city, int slot) {
   int i;
 
   if (slot == 0)
-    memset(ai_PlayerSlots, 0, sizeof ai_PlayerSlots);
-  s = &ai_PlayerSlots[slot];
+    memset(ai_PlayerSlotsArr, 0, sizeof ai_PlayerSlotsArr);
+  s = &ai_PlayerSlotsArr[slot];
   sprintf(ini, "%s%s/%s.ini", main_GfxPath, main_CitiesDir, city);
   GetPrivateProfileStringA("A - ALLGEMEIN", "Stadtname", "Unknown", val, 0x100,
                            ini);

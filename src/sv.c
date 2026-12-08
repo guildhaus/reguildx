@@ -3,7 +3,7 @@
    0x531670, main.c's program level code. Names are ours.
    Open: the start and the end rest on the .data order only.
    Open: head: d2.h is included (the d2 records through the SV* views with their
-   byte offsets and sv_D2Objs = d2_Objs as D2OBJ *), with gfx.h, cm.h, rt.h, lc.h (the ai_ panels), anm.h, f3snd.h, sblib.h, menu.h (the option / save screens,
+   byte offsets and sv_D2Objs = d2_Objs_ptr as D2OBJ *), with gfx.h, cm.h, rt.h, lc.h (the ai_ panels), anm.h, f3snd.h, sblib.h, menu.h (the option / save screens,
    the wind update), sv_t.h and mission.h.
    Calls whose argument count differs from the definition (read the original's pushes): sb_PlaySample (sblib.h:
    6 calls to re-grade).
@@ -54,10 +54,10 @@ extern int hst_KeyNext;
 
 extern GAPDATA full_data_623240[];
 extern int ai_PermsDirty;
-extern float d3s_QuadUV[6];
+extern float d3s_QuadUVArr[6];
 
 extern GAPDATA full_data_602568[];
-extern char cm_ChatLog[2048];
+extern char cm_ChatLogList[2048];
 
 extern int main_Inactive;
 
@@ -69,13 +69,13 @@ struct
 extern int di_Absolute, di_MinX, di_MinY, di_MaxX,
     di_MaxY; /* 0x5f3240, 0x6310b0, 0x6310b4, 0x5f3238, 0x5f323c (di_input.c) */
 /* clang-format off */
-#define sv_D2Objs d2_Objs  /* 0xf8f080, the typed view d2.h gives it (D2OBJ *) */
+#define sv_D2Objs d2_Objs_ptr  /* 0xf8f080, the typed view d2.h gives it (D2OBJ *) */
 /* clang-format on */
 
 extern struct D2SURF *sv_GroundplanSurf,
     *sv_GroundplanView; /* 0x6f22c4, 0x6f22c8 */
 /* the object / character record fields sv.c reads (AIBLD / AICHAR in ai.h; ai.h cannot be included here: its
-   declarations of ai_Time / ai_Chars / ai_BTypes / ai_Blds clash with gv.h's char views). Views, as gv.h's ORDCHAR was */
+   declarations of ai_Time_rec / ai_Chars / ai_BTypesPtr / ai_lpBuildings clash with gv.h's char views). Views, as gv.h's ORDCHAR was */
 #pragma pack(push, 1)
 typedef struct
     SVPLATE {    /* 200 bytes, a name plate record: the object it belongs to */
@@ -88,7 +88,7 @@ typedef struct
       [0x80]; /* +0x48, the plate's text, the hover caption (sv_HoverPick) */
 } SVPLATE;
 #pragma pack(pop)
-extern SVPLATE sv_NamePlates[0x20];
+extern SVPLATE sv_NameLabelsData[0x20];
 
 #include "io_text.h"
 #include "ls.h"
@@ -142,11 +142,11 @@ void sv_UpdateFramesPerTick(void) {
   sv_TickFrames = 0;
 }
 /* 0x520ee0, registers sv_UpdateFramesPerTick as the tick callback (the period 0x47) and clears the selection flags
-   sv_SelectionFlags (one byte per character) and the bomb records cm_Bombs */
+   sv_SelectionFlagsTab (one byte per character) and the bomb records cm_Bombs */
 
 void sv_InitTick(void) {
   tb_OpenFunction(sv_UpdateFramesPerTick, 0x47);
-  memset(sv_SelectionFlags, 0, sizeof sv_SelectionFlags);
+  memset(sv_SelectionFlagsTab, 0, sizeof sv_SelectionFlagsTab);
   memset(cm_Bombs, 0, sizeof cm_Bombs);
 }
 /* 0x520f10, unregisters the tick callback */
@@ -159,13 +159,13 @@ void sv_ResetScreenClip(void) {
   d2_SetPointerSprite(0, 0);
   d2_ClearPointerItems();
   di_ClearButtons();
-  sv_SetStatusText(ch_EmptyName);
-  d2_CopyCaption(ch_EmptyName);
+  sv_SetStatusText("");
+  d2_CopyCaption("");
   di_Absolute = 1;
   di_MinX = 0;
   di_MinY = 0;
-  di_MaxX = d2_ScreenW - 8;
-  di_MaxY = (int)d2_ScreenH;
+  di_MaxX = d2_ScreenWidth - 8;
+  di_MaxY = (int)d2_ScreenHVar;
 }
 /* 0x520f90, checks that the object o has room for n slots (+0x194); otherwise a message box with the text 0x74 (n); 1 when ok */
 
@@ -269,7 +269,7 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
   if (win->nobjs > 0) {
     do {
       k = win->objs[i];
-      if (d2_Objs[k].type != 0x40) {
+      if (d2_Objs_ptr[k].type != 0x40) {
         d2_RadioAdd(idx, k);
         win = d2_LastWindowPtr;
       }
@@ -287,10 +287,10 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
     d2_MenuNavigate(idx);
     if (flags & 0x40)
       d2_RaiseViewWindows(form);
-    if (d2_ClickedId == 0 && d2_HitWindow == scene) {
-      ret = d2_Radios[idx].sel + 1;
+    if (d2_ClickId == 0 && d2_HitWindow == scene) {
+      ret = d2_arRadios[idx].sel + 1;
       sv_PopRequest = 1;
-    } else if ((d2_ClickedId == 1 && d2_HitWindow == scene) || kb_Last == 1) {
+    } else if ((d2_ClickId == 1 && d2_HitWindow == scene) || dii_Last == 1) {
       ret = 0;
       sv_PopRequest = 1;
     }
@@ -337,7 +337,7 @@ int sv_MessageBoxGreen(intptr_t a, intptr_t b, unsigned flags) {
   i = 0;
   while (i < win->nobjs) {
     k = win->objs[i];
-    if (d2_Objs[k].type != 0x40) {
+    if (d2_Objs_ptr[k].type != 0x40) {
       d2_RadioAdd(idx, k);
       win = d2_LastWindowPtr;
     }
@@ -353,14 +353,14 @@ int sv_MessageBoxGreen(intptr_t a, intptr_t b, unsigned flags) {
     d2_MenuNavigate(idx);
     if ((flags & 0x40) != 0)
       d2_RaiseViewWindows(form);
-    if (d2_ClickedId != 0) {
-      if (d2_ClickedId == 1 || kb_Last == 1) {
+    if (d2_ClickId != 0) {
+      if (d2_ClickId == 1 || dii_Last == 1) {
         sv_PopRequest = 1;
         ret = 0;
       }
     } else {
       sv_PopRequest = 1;
-      ret = d2_Radios[idx].sel + 1;
+      ret = d2_arRadios[idx].sel + 1;
     }
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
@@ -408,7 +408,7 @@ int sv_MessageBoxYesNo(intptr_t text, unsigned flags) {
   win = d2_LastWindowPtr;
   while (i < win->nobjs) {
     w = win->objs[i];
-    if (d2_Objs[w].type != 0x40) {
+    if (d2_Objs_ptr[w].type != 0x40) {
       d2_RadioAdd(idx, w);
       win = d2_LastWindowPtr;
     }
@@ -424,8 +424,8 @@ int sv_MessageBoxYesNo(intptr_t text, unsigned flags) {
     d2_MenuNavigate(idx);
     if ((flags & 0x40) != 0)
       d2_RaiseViewWindows(form);
-    if (d2_ClickedId != 0) {
-      if (d2_ClickedId == 1) {
+    if (d2_ClickId != 0) {
+      if (d2_ClickId == 1) {
         sv_PopRequest = 1;
         ret = 0;
       }
@@ -478,7 +478,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
   if (sv_QuickJump.panelFlag != 0)
     return;
   if (!(ai_PlayerId == 0xffff || ai_Chars[ai_PlayerId].heldRounds == 0 ||
-        (bt = &ai_BTypes[o->type])->kind == 6 ||
+        (bt = &ai_BTypesPtr[o->type])->kind == 6 ||
         (bt->kind == 4 && o->ownerNetId == ai_Chars[ai_PlayerId].netId)))
     return;
   if (ai_PlayerBuilding != 0)
@@ -514,7 +514,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
       sv_QuickJump.panelFlag = 0;
       ai_FrameWait = 0;
       w = init_ObjectSceneUniverse(sv_QuickJump.record);
-      if (d3_Scenes[w].dirty != 0)
+      if (d3_Scenes_afa5[w].dirty != 0)
         init_LoadObjectScene(sv_QuickJump.record->type);
       sv_PanelShown = old;
       sv_QuickJump.panelFlag = 1;
@@ -563,8 +563,8 @@ void sv_SceneLoadProgress(int kind, int cur, int total) {
   if (sv_LoadSlider == -1) {
     d2_CutsceneActive = 1;
     sv_LoadFrame = 0;
-    h = d2_OpenSlider((int)(d3_ViewW * 0.5f + d3_ViewX - 205.0f),
-                      d2_ScreenH - 0x40, 0x190, 0, 0x190, 0x83, 0x42);
+    h = d2_OpenSlider((int)(d3_ViewW_afi5 * 0.5f + d3_ViewX_py9 - 205.0f),
+                      d2_ScreenHVar - 0x40, 0x190, 0, 0x190, 0x83, 0x42);
     sv_LoadSlider = h;
     d2_SetObjValue(h, 0, 0x190, 0);
     d2_BlitPart(0, 0, d2_BackSurf->w, d2_BackSurf->h, d2_ScreenSurf, 0, 0,
@@ -617,8 +617,8 @@ void sv_BuildScreenLayout(int s) {
   D2SURF desc;
   int *q;
 
-  d2_SetClipRect(0, 0, (int)d2_ScreenW, (int)d2_ScreenH);
-  sv_AdvanceHit = d2_AddHitRect(d2_ScreenW - 0x50, 0x11, 0x30, 0x30, 0);
+  d2_SetClipRect(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar);
+  sv_AdvanceHit = d2_AddHitRect(d2_ScreenWidth - 0x50, 0x11, 0x30, 0x30, 0);
   sv_BarWindow = d2_CreateWindow(4, 10, 0x288, 0x30, 0);
   d2_PlaceWindowScaled(sv_BarWindow, 1);
   if (sv_ViewShape != 0) {
@@ -639,21 +639,21 @@ void sv_BuildScreenLayout(int s) {
     d2_ClearSurface(d2_BackSurf);
     d2_UnlockSurface(d2_BackSurf);
   }
-  q = sv_GroundplanButtons;
+  q = sv_GroundplanButtonsData;
   for (i = 0xf; i != 0; i--)
     *q++ = -1;
-  d2_DirtyRect.right = sv_ViewRectRight;
-  d2_DirtyRect.left = sv_ViewRectLeft;
-  d2_DirtyRect.top = sv_ViewRectTop;
+  d2_rRectDirty.right = sv_ViewRectRight;
+  d2_rRectDirty.left = sv_ViewRectLeft;
+  d2_rRectDirty.top = sv_ViewRectTop;
   memset(&desc, 0, sizeof(desc));
   sv_PanelPic = s;
-  d2_DirtyRect.bottom = sv_ViewRectBottom;
+  d2_rRectDirty.bottom = sv_ViewRectBottom;
   desc.w = 0x68;
   desc.h = 0x6e;
   sv_GroundplanView = d2_MakeSurface(&desc, 3);
   d2_ClearSurface(sv_GroundplanView);
   sv_BarToggle = d2_CreatePicObj(0x286, 0x23c, 0x544);
-  d2_Objs[sv_BarToggle].interactive = 1;
+  d2_Objs_ptr[sv_BarToggle].interactive = 1;
   d2_EnableObject(sv_BarToggle, 0);
 }
 /* 0x522040, the image number of the panel for the player's group (0x6f3668, or when 0: the kind number 0x504ad0 of the first player character): 0x534 (1, 2, 10), 0x538 (3, 4), 0x53c (0xb, 0xc, 6), 0x540 (5, 7, 8, 9); 0x534 else */
@@ -694,7 +694,7 @@ int sv_PanelImage(void) {
 }
 /* 0x522100, enables (n != 0) or disables (n == 0) the panel widgets: sv_PanelEnabled = n, the building panel
    view (sv_PanelForm, twice, around the event bar via he_SetBarEnabled), the player bar's buttons and its window
-   object (d2_Wins[sv_BarWindow].parent), the toggle button (off, never on), the city panel's icons and money
+   object (d2_WinsTbl[sv_BarWindow].parent), the toggle button (off, never on), the city panel's icons and money
    text, and the 0x10 groundplan buttons. */
 void sv_SetPanelEnabled(int n) {
   int *q;
@@ -730,13 +730,13 @@ void sv_SetPanelEnabled(int n) {
   if (sv_PanelMoneyText != -1)
     d2_EnableObject(sv_PanelMoneyText, n);
   if (sv_BarWindow != -1)
-    d2_EnableObject(d2_Wins[sv_BarWindow].parent, n);
-  q = sv_GroundplanButtons;
+    d2_EnableObject(d2_WinsTbl[sv_BarWindow].parent, n);
+  q = sv_GroundplanButtonsData;
   do {
     if (*q != -1)
       d2_EnableObject(*q, n);
     q++;
-  } while ((intptr_t)q < (intptr_t)&sv_GroundplanButtons[15]);
+  } while ((intptr_t)q < (intptr_t)&sv_GroundplanButtonsData[15]);
 }
 /* 0x522280, closes the panel widgets (0x46e710, id := -1) and hides the rest */
 
@@ -796,14 +796,14 @@ void sv_ClosePanelWidgets(void) {
 void sv_DestroyScreen(void) {
   int *q;
 
-  q = sv_GroundplanButtons;
+  q = sv_GroundplanButtonsData;
   do {
     if (*q != -1) {
       d2_RemoveObj(*q);
       *q = -1;
     }
     q++;
-  } while ((intptr_t)q < (intptr_t)&sv_GroundplanButtons[15]);
+  } while ((intptr_t)q < (intptr_t)&sv_GroundplanButtonsData[15]);
   if (sv_GroundplanSurf != 0) {
     d2_FreeSurface(sv_GroundplanSurf);
     sv_GroundplanSurf = 0;
@@ -832,7 +832,7 @@ void sv_DestroyScreen(void) {
   sv_PanelRebuild = 1;
 }
 
-/* 0x479150, with d2.h's prototype (the 9 pushes of 0x522b38 agree: push 1, d2_ScreenSurf, 0x5b, d2_ScreenW - 0x6e, view, h, w, 0, 0) */
+/* 0x479150, with d2.h's prototype (the 9 pushes of 0x522b38 agree: push 1, d2_ScreenSurf, 0x5b, d2_ScreenWidth - 0x6e, view, h, w, 0, 0) */
 extern int sv_ResearchClass, sv_ScreenDirty; /* 0x6f233c, 0x6f2358 */
 int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */
 struct D2SURF;
@@ -848,7 +848,7 @@ extern float gm_DayStartHours[], gm_DayEndHours[];    /* 0x617830 / 0x617840 */
    geldleihe / lagerhaus / kirche / stadtwache / the name / handwerksbetrieb); copies it into sv_GroundplanView,
    then reads the cell map <name>_C.bmp: a white pixel marks a cell, the pixel right of it one of the 15
    sv_GroundplanColours, the n-th colour the n-th good of the building's type (kinds 2 / 6, its slot list) or
-   the n-th offered object (type kind 2); one picture button per cell into sv_GroundplanButtons */
+   the n-th offered object (type kind 2); one picture button per cell into sv_GroundplanButtonsData */
 void sv_LoadGroundplan(void) {
   AIBLD *b;
   AIBTYPE *bt;
@@ -871,48 +871,48 @@ void sv_LoadGroundplan(void) {
     d2_FreeSurface(sv_GroundplanSurf);
     sv_GroundplanSurf = 0;
   }
-  bt = &ai_BTypes[b->type];
-  sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_GfxDir, bt->name);
+  bt = &ai_BTypesPtr[b->type];
+  sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_szGfxDir, bt->name);
   sv_GroundplanSurf = d2_LoadBmpSurface(name);
   if (sv_GroundplanSurf == 0) {
     cls = gm_BuildingClass(b->type);
     if (cls == 1) {
       if (bt->kind == 0x16)
-        sprintf(name, "%sbmp\\groundplans\\riss_wirtshaus.bmp", d2_GfxDir);
+        sprintf(name, "%sbmp\\groundplans\\riss_wirtshaus.bmp", d2_szGfxDir);
       else if (bt->kind == 0x0e)
-        sprintf(name, "%sbmp\\groundplans\\riss_parfuemerie.bmp", d2_GfxDir);
+        sprintf(name, "%sbmp\\groundplans\\riss_parfuemerie.bmp", d2_szGfxDir);
       else if (bt->kind == 8)
-        sprintf(name, "%sbmp\\groundplans\\riss_tinkturei.bmp", d2_GfxDir);
+        sprintf(name, "%sbmp\\groundplans\\riss_tinkturei.bmp", d2_szGfxDir);
       else {
-        sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_GfxDir, bt->name);
+        sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_szGfxDir, bt->name);
         sv_GroundplanSurf = d2_LoadBmpSurface(name);
         if (sv_GroundplanSurf != 0)
           goto loaded;
         sprintf(name, "%sbmp\\groundplans\\riss_handwerksbetrieb.bmp",
-                d2_GfxDir);
+                d2_szGfxDir);
       }
     } else if (cls == 3) {
       if (bt->kind == 0x0f)
-        sprintf(name, "%sbmp\\groundplans\\riss_rathaus.bmp", d2_GfxDir);
+        sprintf(name, "%sbmp\\groundplans\\riss_rathaus.bmp", d2_szGfxDir);
       else if (bt->kind == 1)
         sprintf(name, "%sbmp\\groundplans\\Riss_Arbeiterunterkunft.bmp",
-                d2_GfxDir);
+                d2_szGfxDir);
     } else if (cls == 5)
-      sprintf(name, "%sbmp\\groundplans\\riss_zunfthaus.bmp", d2_GfxDir);
+      sprintf(name, "%sbmp\\groundplans\\riss_zunfthaus.bmp", d2_szGfxDir);
     else if (bt->kind == 5)
-      sprintf(name, "%sbmp\\groundplans\\riss_geldleihe.bmp", d2_GfxDir);
+      sprintf(name, "%sbmp\\groundplans\\riss_geldleihe.bmp", d2_szGfxDir);
     else if (bt->kind == 9)
-      sprintf(name, "%sbmp\\groundplans\\riss_lagerhaus.bmp", d2_GfxDir);
+      sprintf(name, "%sbmp\\groundplans\\riss_lagerhaus.bmp", d2_szGfxDir);
     else if (bt->kind == 7)
-      sprintf(name, "%sbmp\\groundplans\\riss_kirche.bmp", d2_GfxDir);
+      sprintf(name, "%sbmp\\groundplans\\riss_kirche.bmp", d2_szGfxDir);
     else if (bt->kind == 0x13)
-      sprintf(name, "%sbmp\\groundplans\\riss_stadtwache.bmp", d2_GfxDir);
+      sprintf(name, "%sbmp\\groundplans\\riss_stadtwache.bmp", d2_szGfxDir);
     else {
-      sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_GfxDir, bt->name);
+      sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_szGfxDir, bt->name);
       sv_GroundplanSurf = d2_LoadBmpSurface(name);
       if (sv_GroundplanSurf != 0)
         goto loaded;
-      sprintf(name, "%sbmp\\groundplans\\riss_handwerksbetrieb.bmp", d2_GfxDir);
+      sprintf(name, "%sbmp\\groundplans\\riss_handwerksbetrieb.bmp", d2_szGfxDir);
     }
     if (sv_GroundplanSurf == 0) {
       sv_GroundplanSurf = d2_LoadBmpSurface(name);
@@ -975,8 +975,8 @@ loaded:
         }
       }
       if (obj != 0 && (pic = gm_GoodPicture(obj)) != -1) {
-        sv_GroundplanButtons[n] =
-            d2_CreatePicObj(d2_ScreenW + x - 0x7e, y + 0x4c, pic);
+        sv_GroundplanButtonsData[n] =
+            d2_CreatePicObj(d2_ScreenWidth + x - 0x7e, y + 0x4c, pic);
         n++;
       }
     }
@@ -1011,9 +1011,9 @@ void sv_UpdateGroundplan(unsigned flags) {
     sv_GroundplanBuilding = ai_PlayerBuilding;
     sv_GroundplanRoom = sv_PanelShown;
     for (i = 0; i < 15; i++) {
-      if (sv_GroundplanButtons[i] != -1) {
-        d2_RemoveObj(sv_GroundplanButtons[i]);
-        sv_GroundplanButtons[i] = -1;
+      if (sv_GroundplanButtonsData[i] != -1) {
+        d2_RemoveObj(sv_GroundplanButtonsData[i]);
+        sv_GroundplanButtonsData[i] = -1;
       }
     }
     if (ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0)
@@ -1021,22 +1021,22 @@ void sv_UpdateGroundplan(unsigned flags) {
     sv_GroundplanScene = d3_CurrentScene;
   }
   if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0) {
-    strcpy(name, ai_PlayerSlots[ai_OwnPlayer].name);
+    strcpy(name, ai_PlayerSlotsArr[ai_OwnPlayer].name);
     strupr(name);
     sprintf(path, "_STADTWAPPEN_%s", name);
     pic = d2_FindPic(path);
     if (pic == -1)
       pic = d2_FindPic("_STADTWAPPEN_BERLIN");
     shape = d2_GetPic(pic); /* sets d2_PicShift */
-    d2_DrawShape(d2_ScreenW - 0x6e, 0x5b, d2_ScreenSurf, shape,
+    d2_DrawShape(d2_ScreenWidth - 0x6e, 0x5b, d2_ScreenSurf, shape,
                  d2_PicShift + 1);
   } else {
     if (sv_GroundplanView != 0)
       d2_BlitPartMode(0, 0, sv_GroundplanView->w, sv_GroundplanView->h,
-                      sv_GroundplanView, d2_ScreenW - 0x6e, 0x5b, d2_ScreenSurf,
+                      sv_GroundplanView, d2_ScreenWidth - 0x6e, 0x5b, d2_ScreenSurf,
                       1);
     if (flags & 0x2000) {
-      x = dm_L.x - d2_ScreenW + 0x72;
+      x = dm_L.x - d2_ScreenWidth + 0x72;
       y = dm_L.y - 0x59;
       if (sv_GroundplanSurf != 0 && x >= 0 && x < sv_GroundplanSurf->w &&
           y >= 0 && y < sv_GroundplanSurf->h) {
@@ -1050,7 +1050,7 @@ void sv_UpdateGroundplan(unsigned flags) {
           b = ai_PlayerBuilding;
           if (b != 0) {
             obj = 0;
-            bt = &ai_BTypes[b->type];
+            bt = &ai_BTypesPtr[b->type];
             cnt = 0;
             if (bt->kind == 2) {
               for (obj = gm_Query(b->objList, 1, 4, 2); obj != 0;
@@ -1087,7 +1087,7 @@ void sv_UpdateGroundplan(unsigned flags) {
           }
           b = ai_FallbackBuilding;
           if (b != 0) {
-            bt = &ai_BTypes[b->type];
+            bt = &ai_BTypesPtr[b->type];
             obj = 0;
             cnt = 0;
             for (slot = 0; slot < 0x40; slot++) {
@@ -1112,7 +1112,7 @@ void sv_UpdateGroundplan(unsigned flags) {
               if (gm_PermissionBits(ai_PlayerId, ai_FallbackBuilding, obj, 0) &
                   0x4000)
                 sv_SelectPanelObject(ai_FallbackBuilding, obj->objId,
-                                     ch_EmptyName);
+                                     "");
             } else if (obj != 0)
               d2_CopyCaption(txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * obj->id]);
           }
@@ -1215,113 +1215,113 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
     }
     sv_ButtonFamilyTree =
         d2_WinOpenPic(0x10, 8, ai_Chars[ai_PlayerId].ref54, sv_BarWindow);
-    d2_Objs[sv_ButtonFamilyTree].style = 0x43;
-    d2_Objs[sv_ButtonFamilyTree].interactive = 1;
+    d2_Objs_ptr[sv_ButtonFamilyTree].style = 0x43;
+    d2_Objs_ptr[sv_ButtonFamilyTree].interactive = 1;
     sv_ButtonCompare = d2_WinOpenPic(0x23a, 0xd, 0x522, sv_BarWindow);
-    d2_Objs[sv_ButtonCompare].style = 0x43;
-    d2_Objs[sv_ButtonCompare].interactive = 1;
+    d2_Objs_ptr[sv_ButtonCompare].style = 0x43;
+    d2_Objs_ptr[sv_ButtonCompare].interactive = 1;
     sv_ButtonPrivileges =
-        d2_CreateWinText(0x39, 0xd, ch_EmptyName, sv_BarWindow);
-    d2_Objs[sv_ButtonPrivileges].style = 0x43;
-    d2_Objs[sv_ButtonPrivileges].interactive = 1;
-    d2_Objs[sv_ButtonPrivileges].font = 0x55;
+        d2_CreateWinText(0x39, 0xd, "", sv_BarWindow);
+    d2_Objs_ptr[sv_ButtonPrivileges].style = 0x43;
+    d2_Objs_ptr[sv_ButtonPrivileges].interactive = 1;
+    d2_Objs_ptr[sv_ButtonPrivileges].font = 0x55;
     sv_ButtonPlayerStats =
-        d2_CreatePicObj(d2_ScreenW - 0x8d, d2_ScreenH - 0x73, 0x583);
-    d2_Objs[sv_ButtonPlayerStats].style = 0x43;
-    d2_Objs[sv_ButtonPlayerStats].interactive = 1;
+        d2_CreatePicObj(d2_ScreenWidth - 0x8d, d2_ScreenHVar - 0x73, 0x583);
+    d2_Objs_ptr[sv_ButtonPlayerStats].style = 0x43;
+    d2_Objs_ptr[sv_ButtonPlayerStats].interactive = 1;
     sv_ButtonMessages =
-        d2_CreatePicObj(d2_ScreenW - 0x57, d2_ScreenH - 0x4f, 0x7d9);
-    d2_Objs[sv_ButtonMessages].style = 3;
-    d2_Objs[sv_ButtonMessages].interactive = 1;
+        d2_CreatePicObj(d2_ScreenWidth - 0x57, d2_ScreenHVar - 0x4f, 0x7d9);
+    d2_Objs_ptr[sv_ButtonMessages].style = 3;
+    d2_Objs_ptr[sv_ButtonMessages].interactive = 1;
     sv_ButtonInventory =
-        d2_CreatePicObj(d2_ScreenW - 0x2a, d2_ScreenH - 0x66, 0x584);
-    d2_Objs[sv_ButtonInventory].style = 0x43;
-    d2_Objs[sv_ButtonInventory].interactive = 1;
-    sv_PanelBuildingIcon = d2_CreatePicObj(d2_ScreenW - 0x4a, 0xd6, 0x585);
-    d2_Objs[sv_PanelBuildingIcon].style = 0x43;
-    d2_Objs[sv_PanelBuildingIcon].interactive = 1;
-    sv_PanelCompass = d2_CreatePicObj(d2_ScreenW - 0x48, 0xd7, 0x551);
-    d2_Objs[sv_PanelCompass].style = 0x43;
-    d2_Objs[sv_PanelCompass].interactive = 1;
-    d2_Objs[sv_PanelCompass].type = 8;
+        d2_CreatePicObj(d2_ScreenWidth - 0x2a, d2_ScreenHVar - 0x66, 0x584);
+    d2_Objs_ptr[sv_ButtonInventory].style = 0x43;
+    d2_Objs_ptr[sv_ButtonInventory].interactive = 1;
+    sv_PanelBuildingIcon = d2_CreatePicObj(d2_ScreenWidth - 0x4a, 0xd6, 0x585);
+    d2_Objs_ptr[sv_PanelBuildingIcon].style = 0x43;
+    d2_Objs_ptr[sv_PanelBuildingIcon].interactive = 1;
+    sv_PanelCompass = d2_CreatePicObj(d2_ScreenWidth - 0x48, 0xd7, 0x551);
+    d2_Objs_ptr[sv_PanelCompass].style = 0x43;
+    d2_Objs_ptr[sv_PanelCompass].interactive = 1;
+    d2_Objs_ptr[sv_PanelCompass].type = 8;
     sv_PanelMoneyText =
-        d2_CreateScreenText(d2_ScreenW - 0x6a, d2_ScreenH - 0x7e, ch_EmptyName);
-    d2_Objs[sv_PanelMoneyText].centred = 1;
-    d2_Objs[sv_PanelMoneyText].font = 0x54;
-    d2_Objs[sv_PanelMoneyText].w = 0x6b;
-    d2_Objs[sv_PanelMoneyText].h = 0x20;
+        d2_CreateScreenText(d2_ScreenWidth - 0x6a, d2_ScreenHVar - 0x7e, "");
+    d2_Objs_ptr[sv_PanelMoneyText].centred = 1;
+    d2_Objs_ptr[sv_PanelMoneyText].font = 0x54;
+    d2_Objs_ptr[sv_PanelMoneyText].w = 0x6b;
+    d2_Objs_ptr[sv_PanelMoneyText].h = 0x20;
   } else {
     /* the texts of the six plates come from the text lists 0x1441ec8 .. 0x1441ee0 (or are cleared) */
     if (ai_OptionPanelHelp.byte[0] != 0) {
       if (sv_ButtonFamilyTree != -1)
-        strcpy(d2_Objs[sv_ButtonFamilyTree].caption,
+        strcpy(d2_Objs_ptr[sv_ButtonFamilyTree].caption,
                txt_Ptrs[TXT_PANEL_ROLLOVER_STAMMBAUM]);
       if (sv_ButtonCompare != -1)
-        strcpy(d2_Objs[sv_ButtonCompare].caption,
+        strcpy(d2_Objs_ptr[sv_ButtonCompare].caption,
                txt_Ptrs[TXT_PANEL_ROLLOVER_PUNKTE]);
       if (sv_ButtonPrivileges != -1)
-        strcpy(d2_Objs[sv_ButtonPrivileges].caption,
+        strcpy(d2_Objs_ptr[sv_ButtonPrivileges].caption,
                txt_Ptrs[TXT_PANEL_ROLLOVER_PRIVILEGIEN]);
       if (sv_ButtonPlayerStats != -1)
-        strcpy(d2_Objs[sv_ButtonPlayerStats].caption,
+        strcpy(d2_Objs_ptr[sv_ButtonPlayerStats].caption,
                txt_Ptrs[TXT_PANEL_ROLLOVER_FINANZEN]);
       if (sv_ButtonInventory != -1)
-        strcpy(d2_Objs[sv_ButtonInventory].caption,
+        strcpy(d2_Objs_ptr[sv_ButtonInventory].caption,
                txt_Ptrs[TXT_PANEL_ROLLOVER_INVENTAR]);
       if (sv_PanelCompass != -1)
-        strcpy(d2_Objs[sv_PanelCompass].caption,
+        strcpy(d2_Objs_ptr[sv_PanelCompass].caption,
                txt_Ptrs[TXT_PANEL_ROLLOVER_KARTE]);
     } else {
       if (sv_ButtonFamilyTree != -1)
-        d2_Objs[sv_ButtonFamilyTree].caption[0] = ch_EmptyName[0];
+        strcpy(d2_Objs_ptr[sv_ButtonFamilyTree].caption, "");
       if (sv_ButtonCompare != -1)
-        d2_Objs[sv_ButtonCompare].caption[0] = ch_EmptyName[0];
+        strcpy(d2_Objs_ptr[sv_ButtonCompare].caption, "");
       if (sv_ButtonPrivileges != -1)
-        d2_Objs[sv_ButtonPrivileges].caption[0] = ch_EmptyName[0];
+        strcpy(d2_Objs_ptr[sv_ButtonPrivileges].caption, "");
       if (sv_ButtonPlayerStats != -1)
-        d2_Objs[sv_ButtonPlayerStats].caption[0] = ch_EmptyName[0];
+        strcpy(d2_Objs_ptr[sv_ButtonPlayerStats].caption, "");
       if (sv_ButtonInventory != -1)
-        d2_Objs[sv_ButtonInventory].caption[0] = ch_EmptyName[0];
+        strcpy(d2_Objs_ptr[sv_ButtonInventory].caption, "");
       if (sv_PanelCompass != -1)
-        d2_Objs[sv_PanelCompass].caption[0] = ch_EmptyName[0];
+        strcpy(d2_Objs_ptr[sv_PanelCompass].caption, "");
     }
     sv_UpdateGroundplan(b);
     d2_SetFont(0x55);
-    gm_ClockToDate(&ai_Time, &t);
+    gm_ClockToDate(&ai_Time_rec, &t);
     if (ls_GetLanguage() == 2) {
       sprintf(buf, "%s A.D.%i", txt_Ptrs[TXT_JAHRESZEITEN + gm_Season(&t)],
               t.year);
-      d2_DrawText(d2_Wins[sv_BarWindow].x + 0x181, 0x17, d2_ScreenSurf, buf, 0);
+      d2_DrawText(d2_WinsTbl[sv_BarWindow].x + 0x181, 0x17, d2_ScreenSurf, buf, 0);
     } else {
       sprintf(buf, "%s A.D.%i", txt_Ptrs[TXT_JAHRESZEITEN + gm_Season(&t)],
               t.year);
-      d2_DrawText(d2_Wins[sv_BarWindow].x + 0x195, 0x17, d2_ScreenSurf, buf, 0);
+      d2_DrawText(d2_WinsTbl[sv_BarWindow].x + 0x195, 0x17, d2_ScreenSurf, buf, 0);
     }
-    h = (int)((ai_Time.min % 0x3c) * 0.8);
+    h = (int)((ai_Time_rec.min % 0x3c) * 0.8);
     shape = d2_GetPic(0x581);
-    d2_DrawShape(d2_ScreenW - 0x50, 0x11, d2_ScreenSurf, shape, h);
-    d2_AddDirty(d2_ScreenW - 0x50, 0x11, d2_ShpW, d2_ShpH);
-    h = (int)((float)((ai_Time.hour * 0x3c + ai_Time.min) * 4.0) / 60.0) % 0x30;
+    d2_DrawShape(d2_ScreenWidth - 0x50, 0x11, d2_ScreenSurf, shape, h);
+    d2_AddDirty(d2_ScreenWidth - 0x50, 0x11, d2_ShpW, d2_ShpH);
+    h = (int)((float)((ai_Time_rec.hour * 0x3c + ai_Time_rec.min) * 4.0) / 60.0) % 0x30;
     shape = d2_GetPic(0x582);
-    d2_DrawShape(d2_ScreenW - 0x50, 0x11, d2_ScreenSurf, shape, h);
-    d2_AddDirty(d2_ScreenW - 0x50, 0x11, d2_ShpW, d2_ShpH);
+    d2_DrawShape(d2_ScreenWidth - 0x50, 0x11, d2_ScreenSurf, shape, h);
+    d2_AddDirty(d2_ScreenWidth - 0x50, 0x11, d2_ShpW, d2_ShpH);
     if (d2_HitUnderPointer == sv_AdvanceHit) {
-      sprintf(buf, "%02i:%02i", ai_Time.hour, ai_Time.min);
+      sprintf(buf, "%02i:%02i", ai_Time_rec.hour, ai_Time_rec.min);
       d2_SetFont(0x54);
-      d2_DrawTextBox(d2_ScreenW - 0x50, 2, 0x2e, 0x14, d2_ScreenSurf, buf,
+      d2_DrawTextBox(d2_ScreenWidth - 0x50, 2, 0x2e, 0x14, d2_ScreenSurf, buf,
                      0x28);
-      d2_AddDirty(d2_ScreenW - 0x50, 2, d2_TextDrawnW, d2_TextDrawnH);
+      d2_AddDirty(d2_ScreenWidth - 0x50, 2, d2_TextDrawnW, d2_TextDrawnH);
       d2_SetFont(0x55);
     }
     if (ai_FallbackBuilding == 0 && ai_PlayerBuilding == 0 &&
         sv_PanelCompass != -1 && sv_PanelBuildingIcon != -1) {
       d2_EnableObject(sv_PanelBuildingIcon, 0);
       d2_EnableObject(sv_PanelCompass, 1);
-      h = (int)((float)fmod(d3_Camera->rotation.y, 6.2831853f) * 0.15915494f *
+      h = (int)((float)fmod(d3_pCamera->rotation.y, 6.2831853f) * 0.15915494f *
                     48.0 +
                 48.5) %
           0x30;
-      d2_Objs[sv_PanelCompass].input = h;
+      d2_Objs_ptr[sv_PanelCompass].input = h;
     } else {
       if (sv_PanelBuildingIcon != -1)
         d2_EnableObject(sv_PanelBuildingIcon, 1);
@@ -1335,34 +1335,34 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       d2_SetObjText(sv_ButtonPrivileges, buf);
     }
     sprintf(buf, "%i", ai_Chars[ai_PlayerId].money);
-    d2_DrawText(d2_Wins[sv_BarWindow].x + 0x23a, 0x17, d2_ScreenSurf, buf, 0);
+    d2_DrawText(d2_WinsTbl[sv_BarWindow].x + 0x23a, 0x17, d2_ScreenSurf, buf, 0);
     if (sv_ButtonCompare != -1)
-      d2_MoveObj(d2_Wins[sv_BarWindow].x + (short)d2_TextDrawnW + 0x23d, 0x18,
+      d2_MoveObj(d2_WinsTbl[sv_BarWindow].x + (short)d2_TextDrawnW + 0x23d, 0x18,
                  sv_ButtonCompare);
     if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0) {
       if (sv_ButtonCityStats == -1) {
-        strcpy(name, ai_PlayerSlots[ai_OwnPlayer].name);
+        strcpy(name, ai_PlayerSlotsArr[ai_OwnPlayer].name);
         strupr(name);
         sprintf(arms, "_STADTWAPPEN_%s", name);
         pic = d2_FindPic(arms);
         if (pic != -1)
-          sv_ButtonCityStats = d2_CreatePicObj(d2_ScreenW - 0x6e, 0x5b, pic);
+          sv_ButtonCityStats = d2_CreatePicObj(d2_ScreenWidth - 0x6e, 0x5b, pic);
         else
-          sv_ButtonCityStats = d2_CreatePicObj(d2_ScreenW - 0x6e, 0x5b, 0x5b1);
-        d2_Objs[sv_ButtonCityStats].style = 0x43;
-        d2_Objs[sv_ButtonCityStats].interactive = 1;
+          sv_ButtonCityStats = d2_CreatePicObj(d2_ScreenWidth - 0x6e, 0x5b, 0x5b1);
+        d2_Objs_ptr[sv_ButtonCityStats].style = 0x43;
+        d2_Objs_ptr[sv_ButtonCityStats].interactive = 1;
       }
       if (ai_OptionPanelHelp.byte[0] != 0) {
         if (sv_ButtonCityStats != -1)
-          strcpy(d2_Objs[sv_ButtonCityStats].caption,
+          strcpy(d2_Objs_ptr[sv_ButtonCityStats].caption,
                  txt_Ptrs[TXT_PANEL_ROLLOVER_STADTWAPPEN]);
       } else if (sv_ButtonCityStats != -1)
-        d2_Objs[sv_ButtonCityStats].caption[0] = ch_EmptyName[0];
+        strcpy(d2_Objs_ptr[sv_ButtonCityStats].caption, "");
       d2_SetFont(0x56);
-      strcpy(name, ai_PlayerSlots[ai_OwnPlayer].townName);
-      d2_DrawTextBox(d2_ScreenW - 0x70, 0x5d, 0x68, 0x14, d2_ScreenSurf, name,
+      strcpy(name, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
+      d2_DrawTextBox(d2_ScreenWidth - 0x70, 0x5d, 0x68, 0x14, d2_ScreenSurf, name,
                      8);
-      d2_AddDirty(d2_ScreenW - 0x70, 0x5d, d2_TextDrawnW, d2_TextDrawnH);
+      d2_AddDirty(d2_ScreenWidth - 0x70, 0x5d, d2_TextDrawnW, d2_TextDrawnH);
     } else if (sv_ButtonCityStats != -1) {
       d2_RemoveObj(sv_ButtonCityStats);
       sv_ButtonCityStats = -1;
@@ -1392,13 +1392,13 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
     }
   }
   if (sv_ButtonFamilyTree != -1 &&
-      d2_Objs[sv_ButtonFamilyTree].pic != ai_Chars[ai_PlayerId].ref54) {
+      d2_Objs_ptr[sv_ButtonFamilyTree].pic != ai_Chars[ai_PlayerId].ref54) {
     d2_RemoveObj(sv_ButtonFamilyTree);
     sv_ButtonFamilyTree = -1;
     sv_ButtonFamilyTree =
         d2_WinOpenPic(0x10, 8, ai_Chars[ai_PlayerId].ref54, sv_BarWindow);
-    d2_Objs[sv_ButtonFamilyTree].style = 3;
-    d2_Objs[sv_ButtonFamilyTree].interactive = 1;
+    d2_Objs_ptr[sv_ButtonFamilyTree].style = 3;
+    d2_Objs_ptr[sv_ButtonFamilyTree].interactive = 1;
   }
   if (he_BarShown >= 0) {
     if (he_LastSlot > 3) {
@@ -1407,30 +1407,30 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       d2_EnableObject(sv_BarToggle, 0);
       sv_BarMoved = 0;
     }
-    if (d2_ClickedId != -1 && d2_PointerObj == sv_BarToggle)
+    if (d2_ClickId != -1 && d2_PointerObj == sv_BarToggle)
       sv_BarMoved = sv_BarMoved == 0;
     if (sv_BarSlots != he_LastSlot ||
-        (d2_ClickedId != -1 && d2_PointerObj == sv_BarToggle)) {
+        (d2_ClickId != -1 && d2_PointerObj == sv_BarToggle)) {
       if (sv_BarMoved != 0) {
-        d2_SetForm(he_BarView, 0);
-        win = &d2_Wins[d2_LastWindow];
-        d2_MoveObj(d2_ScreenW - (he_LastSlot << 5) - 0x1d, win->y, win->parent);
-        d2_MoveObj(d2_ScreenW - (he_LastSlot << 5) - 0x4d, d2_ScreenH - 0x21,
+        d2_SetForm(he_BarView_val, 0);
+        win = &d2_WinsTbl[d2_LastWindow];
+        d2_MoveObj(d2_ScreenWidth - (he_LastSlot << 5) - 0x1d, win->y, win->parent);
+        d2_MoveObj(d2_ScreenWidth - (he_LastSlot << 5) - 0x4d, d2_ScreenHVar - 0x21,
                    sv_BarToggle);
       } else {
-        d2_SetForm(he_BarView, 0);
-        win = &d2_Wins[d2_LastWindow];
-        d2_MoveObj(d2_ScreenW - 0x7d, win->y, win->parent);
-        d2_MoveObj(d2_ScreenW - 0xad, d2_ScreenH - 0x21, sv_BarToggle);
+        d2_SetForm(he_BarView_val, 0);
+        win = &d2_WinsTbl[d2_LastWindow];
+        d2_MoveObj(d2_ScreenWidth - 0x7d, win->y, win->parent);
+        d2_MoveObj(d2_ScreenWidth - 0xad, d2_ScreenHVar - 0x21, sv_BarToggle);
       }
       sv_BarSlots = he_LastSlot;
     }
     if (sv_BarMoved != 0) {
-      d2_SetClipRect(0, 0, d2_ScreenW - 0x8c, d2_ScreenH);
+      d2_SetClipRect(0, 0, d2_ScreenWidth - 0x8c, d2_ScreenHVar);
       shape = d2_GetPic(sv_PanelPic + 3);
-      d2_DrawShape(d2_ScreenW - (he_LastSlot << 5) - 0x37, d2_ScreenH - 0x37,
+      d2_DrawShape(d2_ScreenWidth - (he_LastSlot << 5) - 0x37, d2_ScreenHVar - 0x37,
                    d2_ScreenSurf, shape, 0);
-      d2_SetClipRect(0, 0, d2_ScreenW, d2_ScreenH);
+      d2_SetClipRect(0, 0, d2_ScreenWidth, d2_ScreenHVar);
     }
   }
 }
@@ -1447,11 +1447,11 @@ void sv_RedrawScreen(void) {
   }
   d2_BlitPart(0, 0, d2_BackSurf->w, d2_BackSurf->h, d2_ScreenSurf, 0, 0,
               d2_BackSurf);
-  r = d2_StartFade(0, 0, (int)d2_ScreenW, (int)d2_ScreenH, "BLACK", 0, 1);
+  r = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0, 1);
   sv_RunFrame(0, 0x1c6);
   d2_ReleaseFade(r);
   d2_PlaceWindow(sv_BarWindow, 1);
-  d2_BlitPart(0, 0, (int)d2_ScreenW, (int)d2_ScreenH, d2_BackSurf, 0, 0,
+  d2_BlitPart(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, d2_BackSurf, 0, 0,
               d2_ScreenSurf);
 }
 /* 0x524100, enters the character c (index) into the first free (-1) of the 8 member slots of the group record
@@ -1521,7 +1521,7 @@ void sv_CountGroupMembers(AIJOB *g) {
     if (*p != -1) {
       c = gm_FindChar(*p);
       if (c != 0 && c->bld != 0) {
-        b = &ai_BTypes[c->bld->type];
+        b = &ai_BTypesPtr[c->bld->type];
         if (c->title == b->title) {
           g->rank1Count++;
         } else if (c->title == b->title2) {
@@ -1566,16 +1566,16 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
   if (o == 0)
     o = ch->bld;
   if (it != 0) {
-    bt = &ai_BTypes[o->type];
+    bt = &ai_BTypesPtr[o->type];
     if (it->type != 0xfd)
       w = init_ObjectSceneUniverse(it);
     else
       w = init_BuildingSceneUniverse(o);
-    k = gm_ClockSeason(&ai_Time);
-    if ((((float)ai_Time.hour < gm_DayEndHours[k] &&
-          gm_DayStartHours[k] <= (float)ai_Time.hour) ||
+    k = gm_ClockSeason(&ai_Time_rec);
+    if ((((float)ai_Time_rec.hour < gm_DayEndHours[k] &&
+          gm_DayStartHours[k] <= (float)ai_Time_rec.hour) ||
          bt->kind == 4 || bt->kind == 0x13 || bt->kind == 0x1d) &&
-        w >= 0 && ch->scene != 0 && &d3_Scenes[w] != ch->scene->scene) {
+        w >= 0 && ch->scene != 0 && &d3_Scenes_afa5[w] != ch->scene->scene) {
       msg = (char *)ch_AddAction(ch->scene, 0x33, w, o->id, it->objId);
       strcpy(msg + 0x70, "sv_ChangePlayerHE");
       msg = (char *)ch_AddAction(ch->scene, 0x39, w);
@@ -1606,28 +1606,28 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
       if (ch->scene != 0 && ch->scene->scriptId != -1)
         evt_Stop(evt_FindById(ch->scene->scriptId));
       if (old->stage < 3) {
-        old->end = ai_Time;
+        old->end = ai_Time_rec;
         old->stage = -1;
       }
       break;
     case 0x14:
       sv_CountGroupMembers(old);
       if (sv_UsedGroupSlots(old) <= 0) {
-        old->end = ai_Time;
+        old->end = ai_Time_rec;
         cm_SendExSetHE(-1, old);
       }
       break;
     case 0x15:
       sv_CountGroupMembers(old);
       if (sv_UsedGroupSlots(old) <= 0) {
-        old->end = ai_Time;
+        old->end = ai_Time_rec;
         cm_SendExSetHE(-1, old);
       }
       break;
     case 0x8c:
       sv_CountGroupMembers(old);
       if (sv_UsedGroupSlots(old) <= 0) {
-        old->end = ai_Time;
+        old->end = ai_Time_rec;
         cm_SendExSetHE(-1, old);
       }
       break;
@@ -1727,13 +1727,13 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
   D3VECTOR4 pos;
 
   r = 650.0f;
-  if (ai_BTypes[o->type].kind == 10)
+  if (ai_BTypesPtr[o->type].kind == 10)
     r = 1950.0f;
   dst = g->sceneObj;
   if (o->object != 0) {
     if (dst == 0)
       return 0;
-    if (dst->scene == &d3_Scenes[0]) {
+    if (dst->scene == &d3_Scenes_afa5[0]) {
       door = d3_FindObject((o)->object, 0x100, 0, "dummy_TUER");
       if (door != 0)
         d3_PointToWorld(door, &door->pos, &pos.v);
@@ -1804,11 +1804,11 @@ void sv_UpdateMemberList(AIBLD *g) {
 
   if (sv_PlayerBarForm == -1)
     return;
-  bt = &ai_BTypes[g->type];
+  bt = &ai_BTypesPtr[g->type];
   d2_SetForm(sv_PlayerBarForm, 1);
   d2_ClearPointerItems();
   for (n = 0; n < 0x20; n++) {
-    r = &sv_MemberRows[n];
+    r = &sv_MemberLines_list[n];
     if (r->chr != 0xffff &&
         (ai_Chars[r->chr].scene == 0 || ai_Chars[r->chr].health == 0)) {
       if (r->icon[0] != -1) {
@@ -1848,50 +1848,50 @@ void sv_UpdateMemberList(AIBLD *g) {
         continue;
     }
     for (n = 0; n < 0x20; n++)
-      if (sv_MemberRows[n].chr == i)
+      if (sv_MemberLines_list[n].chr == i)
         break;
     if (n < 0x20)
       continue;
     for (n = 0; n < 0x20; n++)
-      if (sv_MemberRows[n].chr == 0xffff)
+      if (sv_MemberLines_list[n].chr == 0xffff)
         break;
     if (n > 0x20)
       break;
     io_CharacterName(i, 1, 1, name);
     d2_SetForm(sv_PlayerBarForm, 1);
     y = n * 0x4e;
-    sv_MemberRows[n].frame = d2_WinOpenPic(6, y, 0x5dc, d2_LastWindow);
-    sv_MemberRows[n].check =
+    sv_MemberLines_list[n].frame = d2_WinOpenPic(6, y, 0x5dc, d2_LastWindow);
+    sv_MemberLines_list[n].check =
         d2_WinOpenPic(8, y + 0x11, ai_Chars[i].picture, d2_LastWindow);
-    sv_MemberRows[n].text =
-        d2_CreateWinText(0, y + 4, ch_EmptyName, d2_LastWindow);
-    sv_D2Objs[sv_MemberRows[n].text].centred = 1;
-    sv_D2Objs[sv_MemberRows[n].text].w = 0x5f;
-    sv_D2Objs[sv_MemberRows[n].check].checkable = 1;
-    sv_D2Objs[sv_MemberRows[n].check].user = &ai_Chars[i];
-    if (sv_MemberRows[n].window != -1) {
-      d2_RemoveWindow(sv_MemberRows[n].window);
-      sv_MemberRows[n].window = -1;
+    sv_MemberLines_list[n].text =
+        d2_CreateWinText(0, y + 4, "", d2_LastWindow);
+    sv_D2Objs[sv_MemberLines_list[n].text].centred = 1;
+    sv_D2Objs[sv_MemberLines_list[n].text].w = 0x5f;
+    sv_D2Objs[sv_MemberLines_list[n].check].checkable = 1;
+    sv_D2Objs[sv_MemberLines_list[n].check].user = &ai_Chars[i];
+    if (sv_MemberLines_list[n].window != -1) {
+      d2_RemoveWindow(sv_MemberLines_list[n].window);
+      sv_MemberLines_list[n].window = -1;
     }
-    sv_MemberRows[n].chr = i;
-    sv_MemberRows[n].cleared1c = 0;
+    sv_MemberLines_list[n].chr = i;
+    sv_MemberLines_list[n].cleared1c = 0;
     if (bt->kind == 0x10 || bt->kind == 0x13 || bt->kind == 4) {
       d2_SetForm(sv_PlayerBarForm, 1);
-      sv_MemberRows[n].window =
+      sv_MemberLines_list[n].window =
           d2_CreateChildWindow(6, y + 0x3f, 0x50, 0xf, 0, d2_LastWindow);
       d2_WinOpenPic(4, 1, 0x5df, d2_LastWindow);
-      sv_DrawBalanceBar(0x10, 4, &ai_Chars[sv_MemberRows[n].chr], 2, 0x4f1);
+      sv_DrawBalanceBar(0x10, 4, &ai_Chars[sv_MemberLines_list[n].chr], 2, 0x4f1);
       d2_WinOpenPic(0x28, 1, 0x5e0, d2_LastWindow);
-      sv_DrawBalanceBar(0x34, 4, &ai_Chars[sv_MemberRows[n].chr], 3, 0x4f1);
+      sv_DrawBalanceBar(0x34, 4, &ai_Chars[sv_MemberLines_list[n].chr], 3, 0x4f1);
     }
     if (ai_Chars[i].selected != 0)
-      d2_SetObjValue(sv_MemberRows[n].check, 1);
+      d2_SetObjValue(sv_MemberLines_list[n].check, 1);
     else
-      d2_SetObjValue(sv_MemberRows[n].check, 0);
+      d2_SetObjValue(sv_MemberLines_list[n].check, 0);
   }
   for (n = 0; n < 0x20; n++) {
-    r = &sv_MemberRows[n];
-    if (d2_ClickedId != -1 && r->chr != 0xffff && d2_PointerObj == r->check) {
+    r = &sv_MemberLines_list[n];
+    if (d2_ClickId != -1 && r->chr != 0xffff && d2_PointerObj == r->check) {
       if (sv_D2Objs[r->check].checked != 0) {
         ai_Chars[r->chr].selected = 1;
         snd_PlayWorkerClick(&ai_Chars[r->chr]);
@@ -1906,94 +1906,94 @@ void sv_UpdateMemberList(AIBLD *g) {
       d2_SetObjEnabled(r->check, 0);
   }
   for (n = 0; n < 0x20; n++) {
-    if (sv_MemberRows[n].chr == 0xffff)
+    if (sv_MemberLines_list[n].chr == 0xffff)
       continue;
-    if ((&ai_Chars[sv_MemberRows[n].chr])->selected != 0) {
-      d2_AddPointerItem(sv_D2Objs[sv_MemberRows[n].check].pic, 1);
-      d2_SetObjValue(sv_MemberRows[n].check, 1);
+    if ((&ai_Chars[sv_MemberLines_list[n].chr])->selected != 0) {
+      d2_AddPointerItem(sv_D2Objs[sv_MemberLines_list[n].check].pic, 1);
+      d2_SetObjValue(sv_MemberLines_list[n].check, 1);
     } else
-      d2_SetObjValue(sv_MemberRows[n].check, 0);
+      d2_SetObjValue(sv_MemberLines_list[n].check, 0);
     im1 = -1;
-    if (sv_MemberRows[n].icon[0] != -1) {
-      d2_RemoveObj(sv_MemberRows[n].icon[0]);
-      sv_MemberRows[n].icon[0] = -1;
+    if (sv_MemberLines_list[n].icon[0] != -1) {
+      d2_RemoveObj(sv_MemberLines_list[n].icon[0]);
+      sv_MemberLines_list[n].icon[0] = -1;
     }
-    if (sv_MemberRows[n].icon[1] != -1) {
-      d2_RemoveObj(sv_MemberRows[n].icon[1]);
-      sv_MemberRows[n].icon[1] = -1;
+    if (sv_MemberLines_list[n].icon[1] != -1) {
+      d2_RemoveObj(sv_MemberLines_list[n].icon[1]);
+      sv_MemberLines_list[n].icon[1] = -1;
     }
     d2_SetForm(sv_PlayerBarForm, 1);
-    if (sv_MemberRows[n].text != -1) {
-      sprintf(text, "%s %i%%", (&ai_Chars[sv_MemberRows[n].chr])->name,
-              (int)(gm_HealthRatio(&ai_Chars[sv_MemberRows[n].chr]) * 100.0));
-      d2_SetObjText(sv_MemberRows[n].text, text);
-      sv_D2Objs[sv_MemberRows[n].text].w = 0x5f;
+    if (sv_MemberLines_list[n].text != -1) {
+      sprintf(text, "%s %i%%", (&ai_Chars[sv_MemberLines_list[n].chr])->name,
+              (int)(gm_HealthRatio(&ai_Chars[sv_MemberLines_list[n].chr]) * 100.0));
+      d2_SetObjText(sv_MemberLines_list[n].text, text);
+      sv_D2Objs[sv_MemberLines_list[n].text].w = 0x5f;
     }
-    cnt = sv_CharStateIcons(&ai_Chars[sv_MemberRows[n].chr], im);
+    cnt = sv_CharStateIcons(&ai_Chars[sv_MemberLines_list[n].chr], im);
     if (cnt == 0)
       continue;
     if (cnt > 1)
       im1 = im[1];
     im0 = im[0];
     if (im0 != -1) {
-      if (sv_MemberRows[n].icon[0] == -1) {
+      if (sv_MemberLines_list[n].icon[0] == -1) {
         if (im0 >= 0xdf && im0 <= 0x3bb)
-          sv_MemberRows[n].icon[0] = d2_WinOpenPicStyled(
+          sv_MemberLines_list[n].icon[0] = d2_WinOpenPicStyled(
               0x38, n * 0x4e + 0x10, im0, d2_LastWindow, -2);
         else
-          sv_MemberRows[n].icon[0] =
+          sv_MemberLines_list[n].icon[0] =
               d2_WinOpenPic(0x38, n * 0x4e + 0x10, im0, d2_LastWindow);
-      } else if (im0 != sv_D2Objs[sv_MemberRows[n].icon[0]].pic) {
-        d2_RemoveObj(sv_MemberRows[n].icon[0]);
-        sv_MemberRows[n].icon[0] = -1;
+      } else if (im0 != sv_D2Objs[sv_MemberLines_list[n].icon[0]].pic) {
+        d2_RemoveObj(sv_MemberLines_list[n].icon[0]);
+        sv_MemberLines_list[n].icon[0] = -1;
         if (im0 >= 0xdf && im0 <= 0x3bb)
-          sv_MemberRows[n].icon[0] = d2_WinOpenPicStyled(
+          sv_MemberLines_list[n].icon[0] = d2_WinOpenPicStyled(
               0x38, n * 0x4e + 0x10, im0, d2_LastWindow, -2);
         else
-          sv_MemberRows[n].icon[0] =
+          sv_MemberLines_list[n].icon[0] =
               d2_WinOpenPic(0x38, n * 0x4e + 0x10, im0, d2_LastWindow);
       }
     }
     if (im1 != -1) {
-      if (sv_MemberRows[n].icon[1] == -1) {
+      if (sv_MemberLines_list[n].icon[1] == -1) {
         if (im1 >= 0xdf && im1 <= 0x3bb)
-          sv_MemberRows[n].icon[1] = d2_WinOpenPicStyled(
+          sv_MemberLines_list[n].icon[1] = d2_WinOpenPicStyled(
               0x38, n * 0x4e + 0x28, im1, d2_LastWindow, -2);
         else
-          sv_MemberRows[n].icon[1] =
+          sv_MemberLines_list[n].icon[1] =
               d2_WinOpenPic(0x38, n * 0x4e + 0x28, im1, d2_LastWindow);
-      } else if (im1 != sv_D2Objs[sv_MemberRows[n].icon[1]].pic) {
-        d2_RemoveObj(sv_MemberRows[n].icon[1]);
-        sv_MemberRows[n].icon[1] = -1;
+      } else if (im1 != sv_D2Objs[sv_MemberLines_list[n].icon[1]].pic) {
+        d2_RemoveObj(sv_MemberLines_list[n].icon[1]);
+        sv_MemberLines_list[n].icon[1] = -1;
         if (im1 != 0) /* the original tests im1 != 0 here, not the range */
-          sv_MemberRows[n].icon[1] = d2_WinOpenPicStyled(
+          sv_MemberLines_list[n].icon[1] = d2_WinOpenPicStyled(
               0x38, n * 0x4e + 0x28, im1, d2_LastWindow, -2);
         else
-          sv_MemberRows[n].icon[1] =
+          sv_MemberLines_list[n].icon[1] =
               d2_WinOpenPic(0x38, n * 0x4e + 0x28, im1, d2_LastWindow);
       }
     }
   }
   for (n = 0; n < 0x20; n++) {
-    if (sv_MemberRows[n].chr != 0xffff) {
-      i = (&ai_Chars[sv_MemberRows[n].chr])->selected != 0;
-      sv_MemberRows[n].selected = i;
-      sv_D2Objs[sv_MemberRows[n].check].checked = i;
-      sv_D2Objs[sv_MemberRows[n].check].highlighted = i;
+    if (sv_MemberLines_list[n].chr != 0xffff) {
+      i = (&ai_Chars[sv_MemberLines_list[n].chr])->selected != 0;
+      sv_MemberLines_list[n].selected = i;
+      sv_D2Objs[sv_MemberLines_list[n].check].checked = i;
+      sv_D2Objs[sv_MemberLines_list[n].check].highlighted = i;
     }
   }
-  if (d2_ClickedId == 0x51d) {
+  if (d2_ClickId == 0x51d) {
     for (n = 0; n < 0x20; n++)
-      if (sv_MemberRows[n].selected != 0)
-        sv_MoveToGroup(g, 0, sv_MemberRows[n].chr, 0);
+      if (sv_MemberLines_list[n].selected != 0)
+        sv_MoveToGroup(g, 0, sv_MemberLines_list[n].chr, 0);
     sv_ClearSelection();
   }
-  if (sv_SelectedChar != 0 && sv_SelectedChar->selected == 0)
-    sv_SelectedChar = 0;
+  if (sv_SelectedChrPtr != 0 && sv_SelectedChrPtr->selected == 0)
+    sv_SelectedChrPtr = 0;
 }
 
 extern OPTIONBYTES ai_GfxResolution; /* 0x6f2f94, the player bar variant */
-/* ai_MapRefs: view of d3_Scenes (tools/data_views.py) */
+/* ai_MapRefs: view of d3_Scenes_afa5 (tools/data_views.py) */
 const int sv_PhaseMinutes[24] = {
     390, 510, 630,  1050, 1170, 1290, 300, 420, 540, 1140, 1260, 1380, 420,
     540, 660, 1020, 1140, 1260, 480,  600, 690, 960, 1020, 1140}; /* 0x5eeab8 */
@@ -2021,39 +2021,39 @@ void sv_OpenPlayerBar(AIBLD *a, char k) {
     return;
   sv_PlayerBarKind = k;
   if (ai_GfxResolution.byte[0] == 0)
-    sv_PlayerBarForm = d2_OpenForm(d2_ScreenW - 0x68, 0x106, "Misc\\PlayerBar");
+    sv_PlayerBarForm = d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "Misc\\PlayerBar");
   else
     sv_PlayerBarForm =
-        d2_OpenForm(d2_ScreenW - 0x68, 0x106, "Misc\\PlayerBar_1");
+        d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "Misc\\PlayerBar_1");
   d2_SetForm(sv_PlayerBarForm, 1);
   s = d2_LastWindow;
   d2_SetForm(sv_PlayerBarForm, 2);
   f = d2_GetWinObj(sv_PlayerBarForm, 2, 0);
-  d2_Objs[f].style = 3;
-  d2_Wins[d2_LastWindow].btnup = f;
-  d2_Objs[f].winIndex = s;
+  d2_Objs_ptr[f].style = 3;
+  d2_WinsTbl[d2_LastWindow].btnup = f;
+  d2_Objs_ptr[f].winIndex = s;
   f = d2_GetWinObj(sv_PlayerBarForm, 2, 1);
-  d2_Objs[f].style = 3;
-  d2_Wins[d2_LastWindow].btndown = f;
-  d2_Objs[f].winIndex = s;
-  d2_Wins[s].visible = 0x4e;
+  d2_Objs_ptr[f].style = 3;
+  d2_WinsTbl[d2_LastWindow].btndown = f;
+  d2_Objs_ptr[f].winIndex = s;
+  d2_WinsTbl[s].visible = 0x4e;
   if (sv_PlayerBarForm != -1) {
     if (sv_PanelForm != -1)
       d2_SetViewEnabled(sv_PanelForm, 0);
     d2_SetForm(sv_PlayerBarForm, 1);
     for (i = 0; i < 0x20; i++) {
-      sv_MemberRows[i].check = -1;
-      sv_MemberRows[i].icon[0] = -1;
-      sv_MemberRows[i].icon[1] = -1;
-      sv_MemberRows[i].chr = 0xffff;
-      sv_MemberRows[i].text = -1;
-      sv_MemberRows[i].window = -1;
-      sv_MemberRows[i].cleared1c = 0;
+      sv_MemberLines_list[i].check = -1;
+      sv_MemberLines_list[i].icon[0] = -1;
+      sv_MemberLines_list[i].icon[1] = -1;
+      sv_MemberLines_list[i].chr = 0xffff;
+      sv_MemberLines_list[i].text = -1;
+      sv_MemberLines_list[i].window = -1;
+      sv_MemberLines_list[i].cleared1c = 0;
     }
     d2_SetForm(sv_PlayerBarForm, 2);
     f = d2_WinOpenPicStyled(0x11, 4, 0x51d, d2_LastWindow, -2);
-    d2_Objs[f].interactive = 1;
-    d2_Objs[f].style = 3;
+    d2_Objs_ptr[f].interactive = 1;
+    d2_Objs_ptr[f].style = 3;
     for (i = 0; i < 768; i++)
       if (ai_Chars[i].selected != 0 && ai_Chars[i].jobId != 0)
         ai_Chars[i].selected = 0;
@@ -2084,13 +2084,13 @@ extern SVSKYKEY sv_SkyKeysAlt
 extern SVSKYKEY sv_SkyKeysWinter[7]; /* 0x623d30, the keys in winter weather */
 extern SVSKYKEY sv_SkyKeysWinterAlt[7]; /* 0x623da0 */
 /* 0x525490, the d3_ForEachObject callback over the sky scene's lights: copies the colours of the first 6 keys from the sky table
-   (by sv_WinterWeather and the light's objectFlags 0x10) into the light's keys; returns 1 (go on) */
+   (by sv_WinterWx_idx and the light's objectFlags 0x10) into the light's keys; returns 1 (go on) */
 
 char sv_SetSkyLightColors(D3OBJECT *o, void *ctx) {
   SVSKYKEY *t;
   int i;
 
-  if (sv_WinterWeather == 0)
+  if (sv_WinterWx_idx == 0)
     t = (o->objectFlags & 0x10) ? sv_SkyKeysAlt : sv_SkyKeys;
   else
     t = (o->objectFlags & 0x10) ? sv_SkyKeysWinterAlt : sv_SkyKeysWinter;
@@ -2116,13 +2116,13 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
 
   gm_ClockToDate(t, &date);
   season = sv_ClockSeason(t);
-  sv_CloudChance = ai_PlayerSlots[ai_OwnPlayer].rainChance[season];
-  sv_SeasonClimate = ai_PlayerSlots[ai_OwnPlayer].snowChance[season];
+  sv_CloudChance = ai_PlayerSlotsArr[ai_OwnPlayer].rainChance[season];
+  sv_SeasonClimate = ai_PlayerSlotsArr[ai_OwnPlayer].snowChance[season];
   if (reroll != 0) {
     if (season == 3) {
-      sv_WinterWeather = (util_Random(100) < sv_CloudChance / 2) + 1;
+      sv_WinterWx_idx = (util_Random(100) < sv_CloudChance / 2) + 1;
     } else
-      sv_WinterWeather = 0;
+      sv_WinterWx_idx = 0;
     for (i = 0; i < 24; i++)
       sv_Weather.clouds[i] = 0;
     for (i = 0; i < 24; i++) {
@@ -2136,7 +2136,7 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
         sv_Weather.clouds[i] = (sv_Weather.clouds[i] & 1) + 0x95;
       else
         sv_Weather.clouds[i] = 0;
-      if (sv_WinterWeather == 0 && (int)sv_Weather.clouds[i] >= 999)
+      if (sv_WinterWx_idx == 0 && (int)sv_Weather.clouds[i] >= 999)
         sv_Weather.storm[i] = util_Random(3);
       else
         sv_Weather.storm[i] = 0;
@@ -2149,70 +2149,70 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
       ang = (float)(util_RandomF() * step + ang);
     }
   }
-  ai_InitWind(season, ai_Time.year, sv_Weather.windX, sv_Weather.windY);
+  ai_InitWind(season, ai_Time_rec.year, sv_Weather.windX, sv_Weather.windY);
   sv_Weather.thunderStart = 0;
   sv_Weather.thunderLen = 0;
-  sv_WeatherHour = -1;
+  sv_WeatherHourState = -1;
   mx = 0;
   for (i = 0; i < 24; i++)
     if (mx <= (int)sv_Weather.clouds[i])
       mx = sv_Weather.clouds[i];
-  if (sv_WinterWeather != 0) {
-    if (sv_WinterWeather == 1) {
-      if (d3t_Rain != 0) {
-        d3t_DeleteRain(d3t_Rain);
-        d3t_Rain = 0;
+  if (sv_WinterWx_idx != 0) {
+    if (sv_WinterWx_idx == 1) {
+      if (d3t_RainCur != 0) {
+        d3t_DeleteRain(d3t_RainCur);
+        d3t_RainCur = 0;
       }
-    } else if (d3t_Rain == 0)
-      d3t_Rain = d3t_CreateRain(mx);
-    if (d3t_Snow == 0)
-      d3t_Snow = d3t_CreateSnow(mx);
-    d3t_SetSnow(d3t_Snow, 2, 0, 0, 3, 0xff);
-    d3t_SetSnow(d3t_Snow, 1, 0, 0);
+    } else if (d3t_RainCur == 0)
+      d3t_RainCur = d3t_CreateRain(mx);
+    if (d3t_SnowfallCurrent == 0)
+      d3t_SnowfallCurrent = d3t_CreateSnow(mx);
+    d3t_SetSnow(d3t_SnowfallCurrent, 2, 0, 0, 3, 0xff);
+    d3t_SetSnow(d3t_SnowfallCurrent, 1, 0, 0);
   } else {
-    if (d3t_Snow != 0) {
-      d3t_FreeSnow(d3t_Snow);
-      d3t_Snow = 0;
+    if (d3t_SnowfallCurrent != 0) {
+      d3t_FreeSnow(d3t_SnowfallCurrent);
+      d3t_SnowfallCurrent = 0;
     }
-    if (d3t_Rain == 0)
-      d3t_Rain = d3t_CreateRain(mx);
-    d3t_SetRain(d3t_Rain, 1, 0, 0);
+    if (d3t_RainCur == 0)
+      d3t_RainCur = d3t_CreateRain(mx);
+    d3t_SetRain(d3t_RainCur, 1, 0, 0);
   }
   if (d3_Sky == 0)
     d3_Sky = d3sky_Create(-0.95f, -0.2f, 600.0f);
   for (i = 0; i < 6; i++) {
-    if (d3_SkyLayers[i] != 0) {
-      d3sky_DeleteLayer(d3_Sky, d3_SkyLayers[i]);
-      d3_SkyLayers[i] = 0;
+    if (d3_SkyLevelsTable[i] != 0) {
+      d3sky_DeleteLayer(d3_Sky, d3_SkyLevelsTable[i]);
+      d3_SkyLevelsTable[i] = 0;
     }
   }
   flags.all = 0xff;
   flags.b[2] = 0;
-  d3_SkyLayers[0] = d3sky_CreateLayer(
+  d3_SkyLevelsTable[0] = d3sky_CreateLayer(
       d3_Sky, 0, sv_SkyFair[0].name, flags, sv_SkyFair[0].scale, 0,
       sv_SkyFair[0].vscale, sv_SkyFair[0].voffset);
-  d3sky_SetLayerSpeed(d3_Sky, d3_SkyLayers[0], 0);
+  d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[0], 0);
   flags.all = 0;
   flags.b[2] = 0;
-  d3_SkyLayers[1] = d3sky_CreateLayer(
+  d3_SkyLevelsTable[1] = d3sky_CreateLayer(
       d3_Sky, 0, sv_SkyFair[1].name, flags, sv_SkyFair[1].scale, 0,
       sv_SkyFair[1].vscale, sv_SkyFair[1].voffset);
-  d3sky_SetLayerSpeed(d3_Sky, d3_SkyLayers[1], 0);
+  d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[1], 0);
   flags.all = 0;
   flags.b[2] = 0;
-  d3_SkyLayers[2] = d3sky_CreateLayer(
+  d3_SkyLevelsTable[2] = d3sky_CreateLayer(
       d3_Sky, 0, sv_SkyHeavy[2].name, flags, sv_SkyHeavy[2].scale, 0,
       sv_SkyHeavy[2].vscale, sv_SkyHeavy[2].voffset);
-  d3sky_SetLayerSpeed(d3_Sky, d3_SkyLayers[2], 0);
+  d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[2], 0);
   scene = d3_CurrentScene;
   for (i = 0; i < 64; i++) {
-    if (d3_Scenes[i].map != 0) {
+    if (d3_Scenes_afa5[i].map != 0) {
       d3if_SelectScene(i, 1);
       sv_UpdateSkyColors();
     }
   }
   d3if_SelectScene(scene, 1);
-  sv_SkyPhase = -100;
+  sv_SkyStepValue = -100;
   sv_LampSwitches = 0;
   sv_UpdateSkyPhase(t);
 }
@@ -2236,7 +2236,7 @@ void sv_UpdateSkyColors(void) {
   if (d3_DefaultScene->map == 0)
     return;
   d3_ForEachObject(d3_DefaultScene, 0, 8, sv_SetSkyLightColors, 0);
-  p = sv_WinterWeather == 0 ? sv_LevelAmbient : sv_LevelAmbientWinter;
+  p = sv_WinterWx_idx == 0 ? sv_LevelAmbient : sv_LevelAmbientWinter;
   for (i = 0; i < 7; i++) {
     d3_DefaultScene->levels[i].amb.x = p[i].amb.x;
     d3_DefaultScene->levels[i].amb.y = p[i].amb.y;
@@ -2244,9 +2244,9 @@ void sv_UpdateSkyColors(void) {
     d3_AmbientColor.x = p[i].amb.x;
     d3_AmbientColor.y = p[i].amb.y;
     d3_AmbientColor.z = p[i].amb.z;
-    d3if_Levels[i].amb.x = p[i].amb.x;
-    d3if_Levels[i].amb.y = p[i].amb.y;
-    d3if_Levels[i].amb.z = p[i].amb.z;
+    d3i_Levels_arr[i].amb.x = p[i].amb.x;
+    d3i_Levels_arr[i].amb.y = p[i].amb.y;
+    d3i_Levels_arr[i].amb.z = p[i].amb.z;
   }
 }
 /* 0x525a00, fills the day phases sv_DayPhases (hour, minute, second of the day) from the start minutes of the season of the
@@ -2315,9 +2315,9 @@ void sv_UpdateSkyPhase(AITIME *t) {
         500;
   else
     k = 600;
-  if (d3_SkyLayers[2] != 0)
-    a = d3_SkyLayers[2]->alpha * 0.003921569f;
-  if (d3_Scenes[d3_CurrentScene].map != 0 &&
+  if (d3_SkyLevelsTable[2] != 0)
+    a = d3_SkyLevelsTable[2]->alpha * 0.003921569f;
+  if (d3_Scenes_afa5[d3_CurrentScene].map != 0 &&
       (unsigned)d3_Time <
           (unsigned)(sv_Weather.thunderStart + sv_Weather.thunderLen)) {
     d3_SetFogSet(0, 2, 1.0f);
@@ -2329,23 +2329,23 @@ void sv_UpdateSkyPhase(AITIME *t) {
     sv_ThunderFog = 0;
   }
   sc = d3_CurrentScene;
-  if (((fabs(sv_SkyScale - 1.0f) < 0.1 && abs(sv_SkyPhase - k) < 10) &&
-       sv_SkyScene == d3_CurrentScene) ||
+  if (((fabs(sv_SkyScaleVar - 1.0f) < 0.1 && abs(sv_SkyStepValue - k) < 10) &&
+       sv_SkyWorld_ptr == d3_CurrentScene) ||
       d3t_CamMove != 0) {
     d3_SetFogSet(0, 1, a);
     return;
   }
-  if (fabs(sv_SkyScale - 1.0f) > 0.2 || abs(sv_SkyPhase - k) >= 100)
+  if (fabs(sv_SkyScaleVar - 1.0f) > 0.2 || abs(sv_SkyStepValue - k) >= 100)
     changed = 1;
   else
-    changed = sv_SkyScene != d3_CurrentScene;
-  sv_SkyScene = d3_CurrentScene;
-  sv_SkyPhase = k;
-  sv_SkyScale = 1.0f;
+    changed = sv_SkyWorld_ptr != d3_CurrentScene;
+  sv_SkyWorld_ptr = d3_CurrentScene;
+  sv_SkyStepValue = k;
+  sv_SkyScaleVar = 1.0f;
   frac = k * 0.01;
   k = (int)frac;
   d = k % 7;
-  if (sv_LampPhase != d && d3_Scenes[sc].map != 0) {
+  if (sv_LampPhase != d && d3_Scenes_afa5[sc].map != 0) {
     if (d >= 0 && sv_LampSwitches == 0) {
       d3_ForEachObject(d3_DefaultScene, 0, 6, sv_SetLampRamp, 0);
       sv_LampSwitches++;
@@ -2370,7 +2370,7 @@ extern float sv_CameraHeightNear, sv_CameraAngleNear, sv_CameraHeightFar,
 
 /* 0x525dd0, in scene 0 sets both camera blend factors to f and places the camera: its height is the near / far height blended by
    f over the terrain's mean height under it, its x angle the near / far angle blended by f; stores the camera's rotation and
-   position as the view (sv_ViewRot / sv_ViewPos) */
+   position as the view (sv_ViewRotEntries / sv_CamPos_arr) */
 void sv_PlaceCamera(float f) {
   D3VECTOR4 pos;
   D3VECTOR rot;
@@ -2380,26 +2380,26 @@ void sv_PlaceCamera(float f) {
     return;
   sv_CameraHeightFactor = f;
   sv_CameraAngleFactor = f;
-  h = d3t_GetMeanHeight(&d3_Camera->pos);
-  pos.x = d3_Camera->pos.x;
-  pos.y = d3_Camera->pos.y;
-  pos.z = d3_Camera->pos.z;
+  h = d3t_GetMeanHeight(&d3_pCamera->pos);
+  pos.x = d3_pCamera->pos.x;
+  pos.y = d3_pCamera->pos.y;
+  pos.z = d3_pCamera->pos.z;
   pos.y = (float)((sv_CameraHeightFar - sv_CameraHeightNear) *
                       sv_CameraHeightFactor +
                   sv_CameraHeightNear + h);
-  d3_SetObjectPos(d3_Camera, &pos.v);
-  rot.x = d3_Camera->rotation.x;
-  rot.y = d3_Camera->rotation.y;
-  rot.z = d3_Camera->rotation.z;
+  d3_SetObjectPos(d3_pCamera, &pos.v);
+  rot.x = d3_pCamera->rotation.x;
+  rot.y = d3_pCamera->rotation.y;
+  rot.z = d3_pCamera->rotation.z;
   rot.x = (sv_CameraAngleFar - sv_CameraAngleNear) * sv_CameraAngleFactor +
           sv_CameraAngleNear;
-  d3_SetObjectRot(d3_Camera, &rot);
-  sv_ViewRot.x = d3_Camera->rotation.x;
-  sv_ViewRot.y = d3_Camera->rotation.y;
-  sv_ViewRot.z = d3_Camera->rotation.z;
-  sv_ViewPos.x = d3_Camera->pos.x;
-  sv_ViewPos.y = d3_Camera->pos.y;
-  sv_ViewPos.z = d3_Camera->pos.z;
+  d3_SetObjectRot(d3_pCamera, &rot);
+  sv_ViewRotEntries.x = d3_pCamera->rotation.x;
+  sv_ViewRotEntries.y = d3_pCamera->rotation.y;
+  sv_ViewRotEntries.z = d3_pCamera->rotation.z;
+  sv_CamPos_arr.x = d3_pCamera->pos.x;
+  sv_CamPos_arr.y = d3_pCamera->pos.y;
+  sv_CamPos_arr.z = d3_pCamera->pos.z;
 }
 /* 0x525ee0, eases the camera's height toward the wanted one (the near / far height blended by sv_CameraHeightFactor over the
    terrain's mean height, against the camera's height with its offset): more than 5 off, a fifteenth of the difference per call,
@@ -2409,23 +2409,23 @@ void sv_EaseCameraHeight(void) {
   float d, step;
   D3VECTOR4 pos;
 
-  if (d3_Camera == 0)
+  if (d3_pCamera == 0)
     return;
-  d = d3t_GetMeanHeight(&d3_Camera->pos);
+  d = d3t_GetMeanHeight(&d3_pCamera->pos);
   d = (sv_CameraHeightFar - sv_CameraHeightNear) * sv_CameraHeightFactor +
-      sv_CameraHeightNear + d - (d3_Camera->posOffset.y + d3_Camera->pos.y);
+      sv_CameraHeightNear + d - (d3_pCamera->posOffset.y + d3_pCamera->pos.y);
   if (5.0 < fabs(d)) {
     step = d * 0.06666667f;
     if (step > 0.0f)
       step = step < 10.0f ? step : 10.0f;
     else if (step < 0.0f)
       step = step > -10.0f ? step : -10.0f;
-    pos.x = d3_Camera->pos.x;
-    pos.y = d3_Camera->pos.y;
-    pos.z = d3_Camera->pos.z;
+    pos.x = d3_pCamera->pos.x;
+    pos.y = d3_pCamera->pos.y;
+    pos.z = d3_pCamera->pos.z;
     pos.y = pos.y + step;
     if (d3t_CamMove == 0)
-      d3_SetObjectPos(d3_Camera, &pos.v);
+      d3_SetObjectPos(d3_pCamera, &pos.v);
     sv_CameraHeightStep = step;
     return;
   }
@@ -2434,7 +2434,7 @@ void sv_EaseCameraHeight(void) {
 /* 0x525ff0, the mouse at the screen border moves the camera to one of its preset views: the border states sv_BorderViewX /
    sv_BorderViewY (-1, 0, 1) step by the mouse position against the window di_MinX .. di_MaxX / di_MinY .. di_MaxY (x: left
    views[3], right views[4]; y: above views[1], below views[2]; both 0: the saved view savedPos / savedRot), a view whose position
-   is all zero is not set; the view is stored (sv_ViewPos / sv_ViewRot) and the camera moved there (d3t_PlaceObjectV), then
+   is all zero is not set; the view is stored (sv_CamPos_arr / sv_ViewRotEntries) and the camera moved there (d3t_PlaceObjectV), then
    sv_BorderMoved holds until the mouse is back inside the window */
 void sv_BorderCameraView(void) {
   int left, right, top, bottom;
@@ -2482,59 +2482,59 @@ void sv_BorderCameraView(void) {
     sv_BorderViewX = 0;
   }
   if (sv_BorderViewX == -1) {
-    if (d3_VecEqual(&d3_Camera->views[3].pos, &none.v, 0.2f) != 0)
+    if (d3_VecEqual(&d3_pCamera->views[3].pos, &none.v, 0.2f) != 0)
       return;
-    pos.x = d3_Camera->views[3].pos.x;
-    pos.y = d3_Camera->views[3].pos.y;
-    pos.z = d3_Camera->views[3].pos.z;
-    dir.x = d3_Camera->views[3].dir.x;
-    dir.y = d3_Camera->views[3].dir.y;
-    dir.z = d3_Camera->views[3].dir.z;
+    pos.x = d3_pCamera->views[3].pos.x;
+    pos.y = d3_pCamera->views[3].pos.y;
+    pos.z = d3_pCamera->views[3].pos.z;
+    dir.x = d3_pCamera->views[3].dir.x;
+    dir.y = d3_pCamera->views[3].dir.y;
+    dir.z = d3_pCamera->views[3].dir.z;
   } else if (sv_BorderViewX == 0 && sv_BorderViewY == 0) {
-    pos.x = d3_Camera->savedPos.x;
-    pos.y = d3_Camera->savedPos.y;
-    pos.z = d3_Camera->savedPos.z;
-    dir.x = d3_Camera->savedRot.x;
-    dir.y = d3_Camera->savedRot.y;
-    dir.z = d3_Camera->savedRot.z;
+    pos.x = d3_pCamera->savedPos.x;
+    pos.y = d3_pCamera->savedPos.y;
+    pos.z = d3_pCamera->savedPos.z;
+    dir.x = d3_pCamera->savedRot.x;
+    dir.y = d3_pCamera->savedRot.y;
+    dir.z = d3_pCamera->savedRot.z;
   } else if (sv_BorderViewX == 1) {
-    if (d3_VecEqual(&d3_Camera->views[4].pos, &none.v, 0.2f) != 0)
+    if (d3_VecEqual(&d3_pCamera->views[4].pos, &none.v, 0.2f) != 0)
       return;
-    pos.x = d3_Camera->views[4].pos.x;
-    pos.y = d3_Camera->views[4].pos.y;
-    pos.z = d3_Camera->views[4].pos.z;
-    dir.x = d3_Camera->views[4].dir.x;
-    dir.y = d3_Camera->views[4].dir.y;
-    dir.z = d3_Camera->views[4].dir.z;
+    pos.x = d3_pCamera->views[4].pos.x;
+    pos.y = d3_pCamera->views[4].pos.y;
+    pos.z = d3_pCamera->views[4].pos.z;
+    dir.x = d3_pCamera->views[4].dir.x;
+    dir.y = d3_pCamera->views[4].dir.y;
+    dir.z = d3_pCamera->views[4].dir.z;
   } else if (sv_BorderViewY == -1) {
-    if (d3_VecEqual(&d3_Camera->views[1].pos, &none.v, 0.2f) != 0)
+    if (d3_VecEqual(&d3_pCamera->views[1].pos, &none.v, 0.2f) != 0)
       return;
-    pos.x = d3_Camera->views[1].pos.x;
-    pos.y = d3_Camera->views[1].pos.y;
-    pos.z = d3_Camera->views[1].pos.z;
-    dir.x = d3_Camera->views[1].dir.x;
-    dir.y = d3_Camera->views[1].dir.y;
-    dir.z = d3_Camera->views[1].dir.z;
+    pos.x = d3_pCamera->views[1].pos.x;
+    pos.y = d3_pCamera->views[1].pos.y;
+    pos.z = d3_pCamera->views[1].pos.z;
+    dir.x = d3_pCamera->views[1].dir.x;
+    dir.y = d3_pCamera->views[1].dir.y;
+    dir.z = d3_pCamera->views[1].dir.z;
   } else if (sv_BorderViewY == 1) {
-    if (d3_VecEqual(&d3_Camera->views[2].pos, &none.v, 0.2f) != 0)
+    if (d3_VecEqual(&d3_pCamera->views[2].pos, &none.v, 0.2f) != 0)
       return;
-    pos.x = d3_Camera->views[2].pos.x;
-    pos.y = d3_Camera->views[2].pos.y;
-    pos.z = d3_Camera->views[2].pos.z;
-    dir.x = d3_Camera->views[2].dir.x;
-    dir.y = d3_Camera->views[2].dir.y;
-    dir.z = d3_Camera->views[2].dir.z;
+    pos.x = d3_pCamera->views[2].pos.x;
+    pos.y = d3_pCamera->views[2].pos.y;
+    pos.z = d3_pCamera->views[2].pos.z;
+    dir.x = d3_pCamera->views[2].dir.x;
+    dir.y = d3_pCamera->views[2].dir.y;
+    dir.z = d3_pCamera->views[2].dir.z;
   }
-  sv_ViewPos.x = pos.x;
-  sv_ViewPos.y = pos.y;
-  sv_ViewPos.z = pos.z;
-  sv_ViewRot.x = dir.x;
-  sv_ViewRot.y = dir.y;
-  sv_ViewRot.z = dir.z;
-  d3anim_FreePath(d3_Camera);
+  sv_CamPos_arr.x = pos.x;
+  sv_CamPos_arr.y = pos.y;
+  sv_CamPos_arr.z = pos.z;
+  sv_ViewRotEntries.x = dir.x;
+  sv_ViewRotEntries.y = dir.y;
+  sv_ViewRotEntries.z = dir.z;
+  d3anim_FreePath(d3_pCamera);
   d3t_CamMoving = 0;
   d3t_CamMove = 0;
-  d3t_PlaceObjectV(d3_Camera, &pos.v, &dir.v, ai_CameraStep, 8);
+  d3t_PlaceObjectV(d3_pCamera, &pos.v, &dir.v, ai_CameraStep, 8);
   sv_BorderMoved = 1;
 }
 /* 0x5263a0, one frame of the camera scroll by the screen border (a 0x40-pixel zone of the mouse window) or the
@@ -2677,14 +2677,14 @@ int sv_ScrollCamera(void) {
         sv_ScrollVelY = 0.0f;
     }
   }
-  if (d3_Camera != 0 && (sv_ScrollVelX != 0.0f || sv_ScrollVelY != 0.0f)) {
+  if (d3_pCamera != 0 && (sv_ScrollVelX != 0.0f || sv_ScrollVelY != 0.0f)) {
     if (ai_FallbackBuilding != 0)
       dt *= 0.5;
     else if (ai_PlayerBuilding != 0)
       dt *= 0.25;
     k = (float)(sv_ScrollSpeed * dt *
                 (sv_CameraHeightFactor * 1.5 + 0.6000000238418579));
-    d3_MatTranspose(&d3_Camera->matrix, &right);
+    d3_MatTranspose(&d3_pCamera->matrix, &right);
     v.x = sv_ScrollVelX * k * 1.1;
     v.y = sv_ScrollVelY * k * 1.1;
     fwd.x = right._11 * ax[0] + right._21 * ax[1] + right._31 * ax[2];
@@ -2708,9 +2708,9 @@ int sv_ScrollCamera(void) {
       fwd.z = v.y * cos(a) - v.x * sin(a);
     }
     fwd.y = 0.0f;
-    dst.x = fwd.x + d3_Camera->pos.x;
-    dst.y = d3_Camera->pos.y;
-    dst.z = fwd.z + d3_Camera->pos.z;
+    dst.x = fwd.x + d3_pCamera->pos.x;
+    dst.y = d3_pCamera->pos.y;
+    dst.z = fwd.z + d3_pCamera->pos.z;
     if (d3_VecEqual(&sv_ScrollLastMove.v, &dst.v, 0.1f) == 0) {
       hm = d3_DefaultScene->hmap;
       if (hm != 0) { /* clamped to the height map, 20 cells in */
@@ -2729,7 +2729,7 @@ int sv_ScrollCamera(void) {
             hi); /* z runs from the far edge (a negative cell): hi is the lower bound */
         dst.z = min(dst.z, lo);
       }
-      d3_SetObjectPos(d3_Camera, &dst.v);
+      d3_SetObjectPos(d3_pCamera, &dst.v);
       moved = 1;
     }
     sv_ScrollLastMove.x = fwd.x;
@@ -2747,20 +2747,24 @@ extern int sv_MouseDragOn, sv_ZoomTurnOn, sv_MouseCamActive, sv_DragStartX,
     sv_ZoomStartY; /* 0x6f23b8, 0x6f23a0, 0x6f23a4, 0x6f2398, 0x6f239c, 0x6f1c88, 0x6f1c48, 0x6f1c50, 0x6f1c40, 0x6f1c84, 0x6f2298, 0x6f2290, 0x6f1c8c */
 extern float sv_ZoomStartHeight, sv_ZoomStartAngle, sv_ZoomStartTurn,
     sv_ZoomBaseY;                /* 0x6f23a8, 0x6f23ac, 0x6f23b0, 0x6f23b4 */
+/* the zoom start copies of the height / angle factor as dwords: @original sv_MouseCamera copies them with mov and
+   reads the copies back from memory (fmul [0x6f23a8], fld [0x6f23ac] at 0x526e00 / 0x526e2a); a float copy is
+   forwarded and reads the factors instead */
+#define sv_ZoomStartHeightW (*(int *)&sv_ZoomStartHeight)     /* 0x6f23a8 */
+#define sv_CameraHeightFactorW (*(int *)&sv_CameraHeightFactor) /* 0x6f22d4 */
+#define sv_ZoomStartAngleW (*(int *)&sv_ZoomStartAngle)       /* 0x6f23ac */
+#define sv_CameraAngleFactorW (*(int *)&sv_CameraAngleFactor)   /* 0x6f22d8 */
 
 /* the player's camera record gets the camera's position and rotation */
 #define SV_CAMREC(r)                                                           \
   do {                                                                         \
-    (r)->camPos.x = d3_Camera->pos.x;                                          \
-    (r)->camPos.y = d3_Camera->pos.y;                                          \
-    (r)->camPos.z = d3_Camera->pos.z;                                          \
-    (r)->camRot.x = d3_Camera->rotation.x;                                     \
-    (r)->camRot.y = d3_Camera->rotation.y;                                     \
-    (r)->camRot.z = d3_Camera->rotation.z;                                     \
+    (r)->camPos.x = d3_pCamera->pos.x;                                          \
+    (r)->camPos.y = d3_pCamera->pos.y;                                          \
+    (r)->camPos.z = d3_pCamera->pos.z;                                          \
+    (r)->camRot.x = d3_pCamera->rotation.x;                                     \
+    (r)->camRot.y = d3_pCamera->rotation.y;                                     \
+    (r)->camRot.z = d3_pCamera->rotation.z;                                     \
   } while (0)
-
-static const float sv_ZoomPixelsPerUnit =
-    -666.6667f; /* 0x5eeb78, .rdata: -1 / 0.0015, the mouse y pixels per unit of the zoom / angle factor (the original loads it from memory, it is not folded) */
 
 /* 0x526cf0, the camera by the mouse. The right button frees the mouse (the clip window opened to +-32000, the
    cursor put back on release). With both buttons the drag zooms (the height factor, 0.0015 per pixel of y and 5
@@ -2769,7 +2773,6 @@ static const float sv_ZoomPixelsPerUnit =
    the height map 20 cells in. The wheel alone zooms by 0.1 a notch. Each change goes into the player's camera
    record. Returns the activity: sv_MouseCamActive - wheel down + wheel up + sv_ZoomTurnOn */
 int sv_MouseCamera(void) {
-  short my;
   D3OBJECT *cam;
   AIFIN *rec;
   float z, f2, ang, lo, hi;
@@ -2781,21 +2784,16 @@ int sv_MouseCamera(void) {
   D3VECTOR4 fwd;
   D3VECTOR4 v;
   D3SM *hm; /* the scene's height map */
-  const float *ax = (const float *)&d3_ZAxis;
 
   if (d3t_CamMoving != 0)
     return 0;
-  my = dm_P.y;
-  cam = d3_Camera;
-  if (dm_L.rhold == 0) {
-  chk:
-    if (dm_L.ldown != 0 && dm_L.rhold != 0)
-      goto go;
-  } else {
+  if (dm_L.rhold != 0) {
     if (sv_MouseDragOn ==
         0) { /* the first frame of the right button: free the mouse */
-      sv_DragLastX = sv_DragStartX = dm_L.x;
-      sv_DragLastY = sv_DragStartY = dm_L.y;
+      sv_DragStartX = dm_L.x;
+      sv_DragStartY = dm_L.y;
+      sv_DragLastX = dm_L.x;
+      sv_DragLastY = dm_L.y;
       sv_SavedMaxX = di_MaxX;
       sv_MouseDragOn = 1;
       di_Absolute = 0;
@@ -2807,76 +2805,81 @@ int sv_MouseCamera(void) {
       di_MinX = -32000;
       di_MinY = -32000;
     }
-    if (dm_L.ldown != 0) {
-      if (sv_ZoomTurnOn == 0) {
-        sv_ZoomTurnOn = 1; /* the zoom / turn starts: its start values */
-        sv_ZoomStartHeight = sv_CameraHeightFactor;
-        sv_ZoomStartX = dm_P.x;
-        sv_ZoomStartY = my;
-        sv_ZoomStartAngle = sv_CameraAngleFactor;
-        sv_ZoomBaseY =
-            cam->pos.y -
-            ((sv_CameraHeightFar - sv_CameraHeightNear) * sv_ZoomStartHeight +
-             sv_CameraAngleNear);
-        di_MaxY =
-            sv_ZoomStartY -
-            (int)((1.0 - sv_ZoomStartAngle) *
-                  sv_ZoomPixelsPerUnit); /* the drag range of the angle 0 .. 1 at 0.0015 per pixel */
-        di_MinY =
-            sv_ZoomStartY - (int)(-sv_ZoomStartAngle * sv_ZoomPixelsPerUnit);
-        sv_ZoomStartTurn = cam->rotation.y;
-      }
-      goto chk;
+    if (dm_L.ldown != 0 && sv_ZoomTurnOn == 0) {
+      sv_ZoomTurnOn = 1; /* the zoom / turn starts: its start values */
+      sv_ZoomStartX = dm_P_rec.x;
+      sv_ZoomStartY = dm_P_rec.y;
+      sv_ZoomStartHeightW = sv_CameraHeightFactorW;
+      sv_ZoomBaseY =
+          d3_pCamera->pos.y -
+          ((sv_CameraHeightFar - sv_CameraHeightNear) * sv_ZoomStartHeight +
+           sv_CameraAngleNear);
+      sv_ZoomStartAngleW = sv_CameraAngleFactorW;
+      di_MaxY =
+          sv_ZoomStartY -
+          (int)((float)(1.0 - sv_ZoomStartAngle) *
+                -666.6667f); /* the drag range of the angle 0 .. 1 at 0.0015 per pixel (-1 / 0.0015; a float
+                                product: fmul dword of the literal 0x5eeb78, sv_MouseCamera's own) */
+      /* @original: fld; fchs; fmul (0x526e41): the negation in parentheses; without them C1 folds
+         ZSY - (int)(-a * b) into ZSY + (int)(a * b) */
+      di_MinY =
+          sv_ZoomStartY - (int)((-sv_ZoomStartAngle) * -666.6667f);
+      sv_ZoomStartTurn = d3_pCamera->rotation.y;
     }
   }
-  if (sv_ZoomTurnOn != 0) {
-    sv_ZoomTurnOn = 0;
-    sv_DragLastY = (int)my;
-    di_MaxX = 32000;
-    di_MaxY = 32000;
-    sv_DragLastX = (int)dm_P.x;
-    di_MinX = -32000;
-    di_MinY = -32000;
-    sv_ZoomStartHeight =
-        (sv_DragLastY - sv_ZoomStartY) * 0.004 + sv_ZoomStartHeight;
+  if (dm_L.ldown == 0 || dm_L.rhold == 0) {
+    if (sv_ZoomTurnOn != 0) {
+      sv_ZoomTurnOn = 0;
+      sv_ZoomStartHeight =
+          (dm_P_rec.y - sv_ZoomStartY) * 0.004 + sv_ZoomStartHeight;
+      sv_DragLastY = (int)dm_P_rec.y;
+      di_MaxX = 32000;
+      di_MaxY = 32000;
+      sv_DragLastX = (int)dm_P_rec.x;
+      di_MinX = -32000;
+      di_MinY = -32000;
+    }
+    if (dm_L.rhold == 0 && sv_MouseDragOn != 0) {
+      di_MaxX = sv_SavedMaxX;
+      di_MaxY = sv_SavedMaxY;
+      di_MinX = sv_SavedMinX;
+      di_MinY = sv_SavedMinY;
+      di_Absolute = 1;
+      sv_MouseDragOn = 0;
+      di_SetMousePos(sv_DragStartX, sv_DragStartY);
+      sv_DragStartX = 0;
+      sv_DragStartY = 0;
+      sv_ZoomTurnOn = 0;
+      return 0;
+    }
   }
-  if (dm_L.rhold == 0 && sv_MouseDragOn != 0) {
-    di_MaxY = sv_SavedMaxY;
-    di_MinX = sv_SavedMinX;
-    di_MaxX = sv_SavedMaxX;
-    di_MinY = sv_SavedMinY;
-    di_Absolute = 1;
-    sv_MouseDragOn = 0;
-    di_SetMousePos(sv_DragStartX, sv_DragStartY);
-    sv_DragStartX = 0;
-    sv_DragStartY = 0;
-    sv_ZoomTurnOn = 0;
-    return 0;
-  }
-go:
-  cam = d3_Camera;
+  cam = d3_pCamera;
   if (cam != 0) {
     if (dm_L.rhold != 0 && dm_L.ldown != 0 &&
         sv_ZoomTurnOn != 0) { /* both buttons: zoom and turn by the drag */
-      f2 = ((dm_L.wup - dm_L.wdown) * 5.0f + my - sv_ZoomStartY) * 0.0015f;
-      sv_CameraHeightFactor = sv_ZoomStartHeight + f2;
+      f2 = ((dm_L.wup - dm_L.wdown) * 5.0f + dm_P_rec.y - sv_ZoomStartY) * 0.0015f;
+      z = sv_ZoomStartHeight + f2;
+      sv_CameraHeightFactor = z;
       zpos.x = cam->pos.x;
       zpos.y = cam->pos.y;
       zpos.z = cam->pos.z;
       zpos.y =
-          (sv_CameraHeightFar - sv_CameraHeightNear) * sv_CameraHeightFactor +
+          (sv_CameraHeightFar - sv_CameraHeightNear) * z +
           sv_ZoomBaseY;
-      sv_CameraAngleFactor = f2 + sv_ZoomStartAngle;
+      ang = f2 + sv_ZoomStartAngle;
+      sv_CameraAngleFactor = ang;
       zrot.x = cam->rotation.x;
       zrot.y = cam->rotation.y;
       zrot.z = cam->rotation.z;
-      zrot.x = (sv_CameraAngleFar - sv_CameraAngleNear) * sv_CameraAngleFactor +
-               sv_CameraAngleNear;
-      zrot.y = sv_ZoomStartTurn - (dm_P.x - sv_ZoomStartX) * 0.0035f;
+      /* @original: the whole sum in parentheses: its fstp and the fstp st(0) of ang come before the
+         d3_VecEqual pushes (0x527068) */
+      zrot.x = ((sv_CameraAngleFar - sv_CameraAngleNear) * ang +
+                sv_CameraAngleNear);
+      zrot.y = sv_ZoomStartTurn - (dm_P_rec.x - sv_ZoomStartX) * 0.0035f;
       if (d3_VecEqual(&cam->pos, &zpos.v, 0.1f) == 0 ||
-          d3_VecEqual(&d3_Camera->rotation, &zrot, 0.001f) == 0) {
-        d3_SetObjectPos(d3_Camera, &zpos.v);
-        d3_SetObjectRot(d3_Camera, &zrot);
+          d3_VecEqual(&d3_pCamera->rotation, &zrot, 0.001f) == 0) {
+        d3_SetObjectPos(d3_pCamera, &zpos.v);
+        d3_SetObjectRot(d3_pCamera, &zrot);
         rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
         if (rec != 0) {
           rec->camAngle = sv_CameraAngleFactor;
@@ -2884,49 +2887,58 @@ go:
         }
       }
     }
-    cam = d3_Camera;
+    cam = d3_pCamera;
     if (cam != 0) {
       if (sv_ZoomTurnOn == 0 &&
           dm_L.wup - dm_L.wdown != 0) { /* the wheel: the zoom by 0.1 a notch */
-        z = sv_CameraHeightFactor =
-            (dm_L.wup - dm_L.wdown) * 0.1f + sv_CameraHeightFactor;
-        z = z > 1.0 ? 1.0 : z;
-        z = z < 0.0 ? 0.0 : z;
-        sv_PlaceCamera(z);
+        /* @original: the clamp to 0 .. 1 nested into the argument: both compares are fld st(0); fcomp
+           (0x5271bb / 0x5271d4), two statements give fcom */
+        sv_PlaceCamera(
+            (z = (z = sv_CameraHeightFactor =
+                      (dm_L.wup - dm_L.wdown) * 0.1f + sv_CameraHeightFactor) > 1.0
+                     ? 1.0
+                     : z) < 0.0
+                ? 0.0
+                : z);
         rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
         if (rec != 0) {
           rec->camAngle = sv_CameraAngleFactor;
           SV_CAMREC(rec);
         }
       }
-      cam = d3_Camera;
+      cam = d3_pCamera;
       if (cam != 0 && dm_L.rhold != 0 &&
           dm_L.ldown == 0) { /* the right button alone: drag the map */
-        d3_MatTranspose(&d3_Camera->matrix, &right);
+        d3_MatTranspose(&d3_pCamera->matrix, &right);
         k = ai_OptionScrollSpeed * (1.0 / 16.5);
-        v.x = (dm_P.x - sv_DragLastX) * k;
-        v.y = -(dm_P.y - sv_DragLastY) * k;
-        fwd.x = right._11 * ax[0] + right._21 * ax[1] + right._31 * ax[2];
-        fwd.z = right._13 * ax[0] + right._23 * ax[1] + right._33 * ax[2];
+        v.x = (dm_P_rec.x - sv_DragLastX) * k;
+        v.y = -(float)(dm_P_rec.y - sv_DragLastY) * k;
+        fwd.x = right._11 * d3_ZAxis.x + right._21 * d3_ZAxis.y +
+                right._31 * d3_ZAxis.z;
+        fwd.z = right._13 * d3_ZAxis.x + right._23 * d3_ZAxis.y +
+                right._33 * d3_ZAxis.z;
         fwd.y = 0.0f;
+        /* @original: each arm first sets dst to the move in view space (dead: dst is the target below), dst.x in
+           each arm as sv_ScrollCamera */
         if ((float)sqrt(fwd.x * fwd.x + fwd.z * fwd.z) <
             0.1f) { /* the view looks straight down: the matrix rows (0x527386) */
+          dst.x = v.x;
           dst.y = v.y;
           dst.z = 0.0f;
           fwd.x = 0.0f * right._31 + v.x * right._11 + v.y * right._21;
           fwd.z = 0.0f * right._33 + v.x * right._13 + v.y * right._23;
         } else { /* else rotated by the view's heading */
           ang = -d3_VecAngle2(&d3_ZAxis.v, &fwd.v);
+          dst.x = v.x;
           dst.y = 0.0f;
           dst.z = v.y;
           fwd.x = v.x * cos(ang) + v.y * sin(ang);
           fwd.z = v.y * cos(ang) - v.x * sin(ang);
         }
-        dst.x = v.x;
         fwd.y = 0.0f;
-        dst.x = fwd.x + d3_Camera->pos.x;
-        dst.y = d3_Camera->pos.y;
-        dst.z = fwd.z + d3_Camera->pos.z;
+        dst.x = fwd.x + d3_pCamera->pos.x;
+        dst.y = d3_pCamera->pos.y;
+        dst.z = fwd.z + d3_pCamera->pos.z;
         if (d3_VecEqual(&sv_DragLastPos.v, &dst.v, 0.1f) == 0) {
           hm = d3_DefaultScene->hmap;
           if (hm != 0) { /* clamped to the height map, 20 cells in */
@@ -2944,7 +2956,7 @@ go:
                 max(dst.z, hi); /* z runs from the far edge (a negative cell) */
             dst.z = min(dst.z, lo);
           }
-          d3_SetObjectPos(d3_Camera, &dst.v);
+          d3_SetObjectPos(d3_pCamera, &dst.v);
           rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
           if (rec != 0)
             SV_CAMREC(rec);
@@ -2952,8 +2964,8 @@ go:
         sv_DragLastPos.x = dst.x;
         sv_DragLastPos.y = dst.y;
         sv_DragLastPos.z = dst.z;
-        sv_DragLastX = (int)dm_P.x;
-        sv_DragLastY = (int)dm_P.y;
+        sv_DragLastX = (int)dm_P_rec.x;
+        sv_DragLastY = (int)dm_P_rec.y;
         sv_MouseCamActive = 1;
       }
     }
@@ -2964,12 +2976,12 @@ go:
    scroll (sv_ScrollCamera, unless the right button is held; its result is sv_CameraScrolled), the mouse control (unless bit
    0x8000 of sv_FrameMask), the height easing (sv_CameraEaseOn and key 0xf up) and, when the camera scrolled at the base frame
    without a selected building, the player's camera record (position, rotation, angle factor); then the camera's rotation and
-   position become the view (sv_ViewRot / sv_ViewPos). Returns sv_CameraScrolled. Without a camera it puts the mouse back to
+   position become the view (sv_ViewRotEntries / sv_CamPos_arr). Returns sv_CameraScrolled. Without a camera it puts the mouse back to
    the absolute screen window once and returns 0 */
 int sv_UpdateCamera(void) {
   AIFIN *rec;
 
-  if (d3_Camera != 0 && tb_Paused == 0) {
+  if (d3_pCamera != 0 && tb_Paused == 0) {
     if (sv_BandActive == 0 && ai_DragWindow == -1) {
       if (dm_L.rhold == 0)
         sv_CameraScrolled = sv_ScrollCamera();
@@ -2983,12 +2995,12 @@ int sv_UpdateCamera(void) {
         SV_CAMREC(rec);
         rec->camAngle = sv_CameraAngleFactor;
       }
-      sv_ViewRot.x = d3_Camera->rotation.x;
-      sv_ViewRot.y = d3_Camera->rotation.y;
-      sv_ViewRot.z = d3_Camera->rotation.z;
-      sv_ViewPos.x = d3_Camera->pos.x;
-      sv_ViewPos.y = d3_Camera->pos.y;
-      sv_ViewPos.z = d3_Camera->pos.z;
+      sv_ViewRotEntries.x = d3_pCamera->rotation.x;
+      sv_ViewRotEntries.y = d3_pCamera->rotation.y;
+      sv_ViewRotEntries.z = d3_pCamera->rotation.z;
+      sv_CamPos_arr.x = d3_pCamera->pos.x;
+      sv_CamPos_arr.y = d3_pCamera->pos.y;
+      sv_CamPos_arr.z = d3_pCamera->pos.z;
     }
     return sv_CameraScrolled;
   }
@@ -2996,8 +3008,8 @@ int sv_UpdateCamera(void) {
   if (di_Absolute == 0) {
     di_MinX = 0;
     di_MinY = 0;
-    di_MaxX = d2_ScreenW - 8;
-    di_MaxY = d2_ScreenH;
+    di_MaxX = d2_ScreenWidth - 8;
+    di_MaxY = d2_ScreenHVar;
     di_Absolute = 1;
     di_SetMousePos((int)dm_L.x, (int)dm_L.x);
   }
@@ -3005,8 +3017,8 @@ int sv_UpdateCamera(void) {
 }
 /* 0x527840, moves the camera (animated, d3t_PlaceObjectV) to 600 units back along its view from the building
    b's 3D object, like sv_CameraToObject: the move takes the camera step ai_CameraStep scaled by the distance
-   (0.0005 per unit), at least one step and at most three; the stored view sv_ViewPos / sv_ViewRot and the
-   player's camera record get the target position, b becomes sv_SelectedObject */
+   (0.0005 per unit), at least one step and at most three; the stored view sv_CamPos_arr / sv_ViewRotEntries and the
+   player's camera record get the target position, b becomes sv_PickedObject */
 
 void sv_FlyCameraToObject(AIBLD *b) {
   D3VECTOR4 pos;  /* the target camera position (a padded vector) */
@@ -3027,7 +3039,7 @@ void sv_FlyCameraToObject(AIBLD *b) {
 
   obj = b->object;
   d3t_GetHeightRange(obj, &lo, &hi);
-  d3_MatTranspose(&d3_Camera->matrix, &rot);
+  d3_MatTranspose(&d3_pCamera->matrix, &rot);
   vx = ax[0] * -600.0f;
   vy = ax[1] * -600.0f;
   vz = ax[2] * -600.0f;
@@ -3046,14 +3058,14 @@ void sv_FlyCameraToObject(AIBLD *b) {
   h = back.y / ((hi - lo) * 0.5f + up.y);
   pos.x = pos.x - (h * back.x - back.x * 1.8);
   pos.z = pos.z - (h * back.z - back.z * 1.8);
-  dir.x = d3_Camera->rotation.x;
-  dir.y = d3_Camera->rotation.y;
-  dir.z = d3_Camera->rotation.z;
-  d3anim_FreePath(d3_Camera);
+  dir.x = d3_pCamera->rotation.x;
+  dir.y = d3_pCamera->rotation.y;
+  dir.z = d3_pCamera->rotation.z;
+  d3anim_FreePath(d3_pCamera);
   d3t_CamMove = 0;
   d3t_CamMoving = 0;
   t = d3t_GetMeanHeight(&pos.v);
-  cam = d3_Camera;
+  cam = d3_pCamera;
   pos.y = (sv_CameraHeightFar - sv_CameraHeightNear) * sv_CameraHeightFactor +
           sv_CameraHeightNear + t;
   dx = pos.x - cam->pos.x;
@@ -3064,12 +3076,12 @@ void sv_FlyCameraToObject(AIBLD *b) {
         0.0005f; /* the steps for the distance */
   d3t_PlaceObjectV(cam, &pos.v, &dir,
                    (int)min(ai_CameraStep * 3, max(step, len)), 0x68);
-  sv_ViewRot.x = dir.x;
-  sv_ViewRot.y = dir.y;
-  sv_ViewRot.z = dir.z;
-  sv_ViewPos.x = pos.x;
-  sv_ViewPos.y = pos.y;
-  sv_ViewPos.z = pos.z;
+  sv_ViewRotEntries.x = dir.x;
+  sv_ViewRotEntries.y = dir.y;
+  sv_ViewRotEntries.z = dir.z;
+  sv_CamPos_arr.x = pos.x;
+  sv_CamPos_arr.y = pos.y;
+  sv_CamPos_arr.z = pos.z;
   rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
   if (rec != 0) {
     rec->camPos.x = pos.x;
@@ -3079,7 +3091,7 @@ void sv_FlyCameraToObject(AIBLD *b) {
     rec->camRot.y = dir.y;
     rec->camRot.z = dir.z;
   }
-  sv_SelectedObject = b;
+  sv_PickedObject = b;
   sv_SelectedModel = b->object;
 }
 
@@ -3087,7 +3099,7 @@ int stricmp();                   /* 0x5eaa30 (_strcmpi) */
 
 /* 0x527bb0, puts the camera directly 600 units back along its view from the building b's 3D object (its centre,
    the terrain's mean height plus the zoom height, pulled in by the object's height range): the stored view
-   sv_ViewPos / sv_ViewRot and the player's camera record get the new position, b becomes sv_SelectedObject;
+   sv_CamPos_arr / sv_ViewRotEntries and the player's camera record get the new position, b becomes sv_PickedObject;
    sv_FlyCameraToObject does the same with an animated move */
 void sv_CameraToObject(AIBLD *b) {
   D3VECTOR4 pos;  /* the new camera position (a padded vector) */
@@ -3106,7 +3118,7 @@ void sv_CameraToObject(AIBLD *b) {
 
   obj = b->object;
   d3t_GetHeightRange(obj, &lo, &hi);
-  d3_MatTranspose(&d3_Camera->matrix, &rot);
+  d3_MatTranspose(&d3_pCamera->matrix, &rot);
   vx = ax[0] * -600.0f;
   vy = ax[1] * -600.0f;
   vz = ax[2] * -600.0f;
@@ -3125,23 +3137,23 @@ void sv_CameraToObject(AIBLD *b) {
   h = back.y / ((hi - lo) * 0.5f + up.y);
   pos.x = pos.x - (h * back.x - back.x * 1.8);
   pos.z = pos.z - (h * back.z - back.z * 1.8);
-  dir.x = d3_Camera->rotation.x;
-  dir.y = d3_Camera->rotation.y;
-  dir.z = d3_Camera->rotation.z;
-  d3anim_FreePath(d3_Camera);
+  dir.x = d3_pCamera->rotation.x;
+  dir.y = d3_pCamera->rotation.y;
+  dir.z = d3_pCamera->rotation.z;
+  d3anim_FreePath(d3_pCamera);
   d3t_CamMove = 0;
   d3t_CamMoving = 0;
   t = d3t_GetMeanHeight(&pos.v);
   pos.y = (sv_CameraHeightFar - sv_CameraHeightNear) * sv_CameraHeightFactor +
           sv_CameraHeightNear + t;
-  sv_ViewRot.x = dir.x;
-  sv_ViewRot.y = dir.y;
-  sv_ViewRot.z = dir.z;
-  sv_ViewPos.x = pos.x;
-  sv_ViewPos.z = pos.z;
-  sv_ViewPos.y = pos.y;
-  d3_SetObjectPos(d3_Camera, &pos.v);
-  d3_SetObjectRot(d3_Camera, &dir);
+  sv_ViewRotEntries.x = dir.x;
+  sv_ViewRotEntries.y = dir.y;
+  sv_ViewRotEntries.z = dir.z;
+  sv_CamPos_arr.x = pos.x;
+  sv_CamPos_arr.z = pos.z;
+  sv_CamPos_arr.y = pos.y;
+  d3_SetObjectPos(d3_pCamera, &pos.v);
+  d3_SetObjectRot(d3_pCamera, &dir);
   rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
   if (rec != 0) {
     rec->camPos.x = pos.x;
@@ -3151,7 +3163,7 @@ void sv_CameraToObject(AIBLD *b) {
     rec->camRot.y = dir.y;
     rec->camRot.z = dir.z;
   }
-  sv_SelectedObject = b;
+  sv_PickedObject = b;
   sv_SelectedModel = b->object;
 }
 /* 0x527e90, moves the camera (animated, d3t_PlaceObjectV) to 600 units back along its view from the 3D object
@@ -3173,7 +3185,7 @@ void sv_FlyCameraToModel(D3OBJECT *m) {
   float vx, vy, vz; /* the view axis (0, 0, 1) scaled to -600 */
 
   d3t_GetHeightRange(m, &lo, &hi);
-  d3_MatTranspose(&d3_Camera->matrix, &rot);
+  d3_MatTranspose(&d3_pCamera->matrix, &rot);
   vx = ax[0] * -600.0f;
   vy = ax[1] * -600.0f;
   vz = ax[2] * -600.0f;
@@ -3193,14 +3205,14 @@ void sv_FlyCameraToModel(D3OBJECT *m) {
   h = back.y / ((hi - lo) * 0.5f + up.y);
   pos.x = pos.x - (h * back.x - back.x * 1.8);
   pos.z = pos.z - (h * back.z - back.z * 1.8);
-  dir.x = d3_Camera->rotation.x;
-  dir.y = d3_Camera->rotation.y;
-  dir.z = d3_Camera->rotation.z;
-  d3anim_FreePath(d3_Camera);
+  dir.x = d3_pCamera->rotation.x;
+  dir.y = d3_pCamera->rotation.y;
+  dir.z = d3_pCamera->rotation.z;
+  d3anim_FreePath(d3_pCamera);
   d3t_CamMove = 0;
   d3t_CamMoving = 0;
   t = d3t_GetMeanHeight(&pos.v);
-  cam = d3_Camera;
+  cam = d3_pCamera;
   pos.y = (sv_CameraHeightFar - sv_CameraHeightNear) * sv_CameraHeightFactor +
           sv_CameraHeightNear + t;
   dx = pos.x - cam->pos.x;
@@ -3212,11 +3224,11 @@ void sv_FlyCameraToModel(D3OBJECT *m) {
   d3t_PlaceObjectV(cam, &pos.v, &dir,
                    (int)min(ai_CameraStep * 3, max(step, len)), 0x68);
 }
-/* 0x528140, moves the camera (0x411680) to the stored view (sv_ViewPos / sv_ViewRot) with the step ai_CameraStep / 8 */
+/* 0x528140, moves the camera (0x411680) to the stored view (sv_CamPos_arr / sv_ViewRotEntries) with the step ai_CameraStep / 8 */
 
 void sv_MoveCameraToView(void) {
-  d3t_PlaceObject(d3_Camera, sv_ViewPos.x, sv_ViewPos.y, sv_ViewPos.z,
-                  sv_ViewRot.x, sv_ViewRot.y, sv_ViewRot.z, ai_CameraStep, 8);
+  d3t_PlaceObject(d3_pCamera, sv_CamPos_arr.x, sv_CamPos_arr.y, sv_CamPos_arr.z,
+                  sv_ViewRotEntries.x, sv_ViewRotEntries.y, sv_ViewRotEntries.z, ai_CameraStep, 8);
 }
 /* 0x528180, the d3_ForEachObject callback of 0x5282f0 over the model parts of the building b: for the part named
    "dummy_FAHNE" it creates the banner object "sp_WIMPEL" in b's model scene at the dummy's world position, turned by pi
@@ -3334,8 +3346,8 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
   EVTSCRIPT *e;
   D3VECTOR4 pos;
 
-  season = gm_ClockSeason(&ai_Time);
-  if (ai_BTypes[b->type].kind != 7 && b->object != 0) {
+  season = gm_ClockSeason(&ai_Time_rec);
+  if (ai_BTypesPtr[b->type].kind != 7 && b->object != 0) {
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].health > 0 && ai_Chars[i].id != 0xffff &&
           ai_Chars[i].kind != 10 && ai_Chars[i].bld == b &&
@@ -3344,8 +3356,8 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
         if (job == 0 || job->argc8 == 0) {
           if (b->smokeEffect != -1)
             return;
-          if (!((float)ai_Time.hour >= gm_DayStartHours[season] &&
-                (float)ai_Time.hour < gm_DayEndHours[season]))
+          if (!((float)ai_Time_rec.hour >= gm_DayStartHours[season] &&
+                (float)ai_Time_rec.hour < gm_DayEndHours[season]))
             return;
           scene = d3_CurrentScene;
           d3if_SelectScene(0, 1);
@@ -3455,7 +3467,7 @@ int sv_AddPanelButton(int x, int y, char *text) {
 
   w = d2_WinCreateSlider(x + 3, y, 0xc5, text, d2_LastWindow);
   d2_SetObjFont(w, 0x54);
-  d2_Objs[w].centred = 1;
+  d2_Objs_ptr[w].centred = 1;
   d2_SetObjWidth(w, 0x60);
   return w;
 }
@@ -3477,7 +3489,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
   if (sv_PanelForm != -1)
     return;
   sv_PanelForm =
-      d2_OpenForm(d2_ScreenW - 0x68, 0x106, "panel\\infopanel_gebaeude");
+      d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_gebaeude");
   d2_SetForm(sv_PanelForm, 1);
   if (b->type != 0x47) {
     io_CharacterNameMarkup(b->owner, 2, 1, name);
@@ -3488,14 +3500,14 @@ void sv_OpenBuildingPanel(AIBLD *b) {
       io_PrintText((intptr_t)"$Z%s$A%s", name, b->type * 0xe + 0x48e);
   } else {
     io_PrintText((intptr_t)"$Z%s$A%s", TXT_GEB_KONTOR_NAME,
-                 ai_PlayerSlots[b->playerSlot].name);
+                 ai_PlayerSlotsArr[b->playerSlot].name);
   }
   d2_SetForm(sv_PanelForm, 0);
-  sv_PanelBldPic = d2_WinOpenPic((d2_Wins[d2_LastWindow].w - 0x30) >> 1, 0x48,
+  sv_PanelBldPic = d2_WinOpenPic((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1, 0x48,
                                  b->type + 0x427, d2_LastWindow);
-  d2_Objs[sv_PanelBldPic].interactive = 1;
+  d2_Objs_ptr[sv_PanelBldPic].interactive = 1;
   if (b->owner != 0xffff && b->owner != ai_PlayerChar->id)
-    d2_Objs[sv_PanelBldPic].user = &ai_Chars[b->owner];
+    d2_Objs_ptr[sv_PanelBldPic].user = &ai_Chars[b->owner];
   if (b->type == 0x47 || b->type == 0x1d || b->type == 0x57)
     sv_PanelHealthBar = -1;
   else {
@@ -3506,7 +3518,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
   if ((b->flags5a & 1) == 0 && b->type != 0x47 && b->type != 0x1d &&
       b->type != 0x57) {
     cls = gm_BuildingClass(b->type);
-    bt = &ai_BTypes[b->type];
+    bt = &ai_BTypesPtr[b->type];
     perm = gm_PermissionBits(ai_PlayerId, b, 0, 0);
     if (b->owner != ai_PlayerId && b->masterId != ai_PlayerId &&
         (perm & 0x10) == 0)
@@ -3545,7 +3557,7 @@ void sv_OpenItemPanel(AIOBJ *p) {
   if (sv_PanelForm == -1 && (p->type < 0x92 || p->type > 0x97) &&
       p->type != 0x2db) {
     sv_PanelForm =
-        d2_OpenForm(d2_ScreenW - 0x68, 0x106, "panel\\infopanel_gebaeude");
+        d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_gebaeude");
     d2_SetForm(sv_PanelForm, 1);
     if (ai_PlayerBuilding != 0)
       b = ai_PlayerBuilding;
@@ -3563,7 +3575,7 @@ void sv_OpenItemPanel(AIOBJ *p) {
     } else
       io_PrintText((intptr_t)"$Z%s", p->type * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     d2_SetForm(sv_PanelForm, 0);
-    d2_Objs[d2_WinOpenPic(((d2_Wins[d2_LastWindow].w - 0x30) >> 1) - 1, 0x48,
+    d2_Objs_ptr[d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) - 1, 0x48,
                           p->type + 0xdf, d2_LastWindow)]
         .interactive = 1;
     g = &ai_Goods[p->type];
@@ -3597,13 +3609,13 @@ void sv_OpenCartPanel(AIOBJ *c) {
   if (owner == 0)
     return;
   sv_PanelForm =
-      d2_OpenForm(d2_ScreenW - 0x68, 0x106, "panel\\infopanel_transporter");
+      d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_transporter");
   d2_SetForm(sv_PanelForm, 1);
   io_PrintText((intptr_t)"$Z%2N1$A%s", owner->id,
                c->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   d2_SetForm(sv_PanelForm, 0);
-  x = ((d2_Wins[d2_LastWindow].w - 0x30) >> 1) - 1;
-  d2_Objs[d2_WinOpenPic(x, 0x30, c->id + 0xdf, d2_LastWindow)].interactive = 1;
+  x = ((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) - 1;
+  d2_Objs_ptr[d2_WinOpenPic(x, 0x30, c->id + 0xdf, d2_LastWindow)].interactive = 1;
   if (owner->id == ai_PlayerId)
     sv_PanelCartBtn = sv_AddPanelButton(x, 0xac, txt_Ptrs[TXT_ROUTING_TITLE]);
   sv_PanelHealthBar =
@@ -3635,7 +3647,7 @@ void sv_OpenDefaultPanel(void) {
   if (ai_FallbackBuilding == 0) {
     if (ai_PlayerBuilding == 0) {
       sv_PanelForm =
-          d2_OpenForm(d2_ScreenW - 0x68, 0x106, "panel\\infopanel_standard");
+          d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_standard");
       d2_SetForm(sv_PanelForm, 0);
       sv_PanelBuildBtn =
           sv_AddPanelButton(0, 0x8c, txt_Ptrs[TXT_INFOPANEL_BAUEN]);
@@ -3646,7 +3658,7 @@ void sv_OpenDefaultPanel(void) {
   } else if (ai_FallbackBuilding->owner == (unsigned short)ai_PlayerId) {
     level = gm_BuildingLevel(ai_FallbackBuilding);
     sv_PanelForm =
-        d2_OpenForm(d2_ScreenW - 0x68, 0x106, "panel\\infopanel_gebaeude");
+        d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_gebaeude");
     d2_SetForm(sv_PanelForm, 0);
     d2_SetForm(sv_PanelForm, 1);
     io_CharacterNameMarkup(ai_FallbackBuilding->owner, 2, 1, name);
@@ -3654,7 +3666,7 @@ void sv_OpenDefaultPanel(void) {
                  ai_FallbackBuilding->type * 0xe + 0x48e,
                  ai_FallbackBuilding->name);
     d2_SetForm(sv_PanelForm, 0);
-    d2_WinOpenPic(((d2_Wins[d2_LastWindow].w - 0x30) >> 1) - 1, 0x4c,
+    d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) - 1, 0x4c,
                   ai_FallbackBuilding->type + 0x427, d2_LastWindow);
     sv_PanelHealthBar =
         d2_WinOpenSlider(0x15, 0x7a, 0x30, 0, 100, 0x75, 0x442, d2_LastWindow);
@@ -3684,7 +3696,7 @@ void sv_OpenPersonPanel(AICHAR *c) {
   if (sv_PanelForm != -1)
     return;
   sv_PanelForm =
-      d2_OpenForm(d2_ScreenW - 0x68, 0x106, "panel\\infopanel_personen");
+      d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "panel\\infopanel_personen");
   d2_SetForm(sv_PanelForm, 1);
   if (c == 0 || ai_SelectedCount >= 2) {
     sprintf(text, "%i %s", ai_SelectedCount, txt_Ptrs[TXT_SEL_ARBEITER]);
@@ -3698,7 +3710,7 @@ void sv_OpenPersonPanel(AICHAR *c) {
     io_CharacterNameMarkup(c->id, 1, 4, text);
     io_PrintText((intptr_t)"%s %i%%", text, health);
     d2_SetForm(sv_PanelForm, 0);
-    x = (d2_Wins[d2_LastWindow].w - 0x30) >> 1;
+    x = (d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1;
     sv_PanelHealthBar =
         d2_WinOpenSlider(0x18, 0x6c, 0x30, 0, 100, 0x75, 0x442, d2_LastWindow);
     d2_SetObjValue(sv_PanelHealthBar, -127, 0x7f, opinion);
@@ -3714,11 +3726,11 @@ void sv_OpenPersonPanel(AICHAR *c) {
     }
   }
   d2_SetForm(sv_PanelForm, 0);
-  x = (d2_Wins[d2_LastWindow].w - 0x30) >> 1;
+  x = (d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1;
   if (c != 0) {
     sv_PanelPortrait = d2_WinOpenPic(x, 0x38, c->picture, d2_LastWindow);
-    d2_Objs[sv_PanelPortrait].user = c;
-    d2_Objs[sv_PanelPortrait].interactive = 1;
+    d2_Objs_ptr[sv_PanelPortrait].user = c;
+    d2_Objs_ptr[sv_PanelPortrait].interactive = 1;
     return;
   }
   d2_WinOpenPic(x, 0x38, 0x521, d2_LastWindow);
@@ -3732,7 +3744,7 @@ void sv_OpenPersonPanel(AICHAR *c) {
     }
 
 /* 0x529380, the per-frame refresh of the open info panel (sv_PanelForm). For the selected building
-   (sv_SelectedObject with its health bar and picture): the title as sv_OpenBuildingPanel writes it, the level
+   (sv_PickedObject with its health bar and picture): the title as sv_OpenBuildingPanel writes it, the level
    bar, and the progress of its current job on the picture (sv_PanelBldPic fillFraction: the job found by
    he_FindEvent for the flags5a bits 4 (0x1c), 1 (0xd: argc8 / workTotal, at least 0.01, 0.05 without a job),
    0x40 (0x1e), 0x80 (0x1f); the time from start to end against the time from start to now) with the busy
@@ -3763,41 +3775,41 @@ void sv_RefreshPanel(void) {
   prog = 0.0f;
   if (sv_PanelForm == -1)
     return;
-  if (sv_SelectedObject != 0 && sv_PanelHealthBar != -1 &&
+  if (sv_PickedObject != 0 && sv_PanelHealthBar != -1 &&
       sv_PanelBldPic != -1) {
-    level = gm_BuildingLevel(sv_SelectedObject);
+    level = gm_BuildingLevel(sv_PickedObject);
     d2_SetForm(sv_PanelForm, 1);
     io_PrintText((intptr_t)"$C");
-    if (sv_SelectedObject->type != 0x47) {
-      io_CharacterNameMarkup(sv_SelectedObject->owner, 2, 1, text);
-      if (sv_SelectedObject->name[0] != 0)
+    if (sv_PickedObject->type != 0x47) {
+      io_CharacterNameMarkup(sv_PickedObject->owner, 2, 1, text);
+      if (sv_PickedObject->name[0] != 0)
         io_PrintText((intptr_t)"$Z%s$A%s$A>%s<", text,
-                     sv_SelectedObject->type * 0xe + 0x48e,
-                     sv_SelectedObject->name);
+                     sv_PickedObject->type * 0xe + 0x48e,
+                     sv_PickedObject->name);
       else
         io_PrintText((intptr_t)"$Z%s$A%s", text,
-                     sv_SelectedObject->type * 0xe + 0x48e);
+                     sv_PickedObject->type * 0xe + 0x48e);
     } else {
       io_PrintText((intptr_t)"$Z%s$A%s", TXT_GEB_KONTOR_NAME,
-                   ai_PlayerSlots[sv_SelectedObject->playerSlot].name);
+                   ai_PlayerSlotsArr[sv_PickedObject->playerSlot].name);
     }
     d2_SetObjValue(sv_PanelHealthBar, 0, 100, level);
-    fl = sv_SelectedObject->flags5aw;
+    fl = sv_PickedObject->flags5aw;
     if ((fl & 4) != 0) {
-      j = he_FindEvent(2, 0, 0x1c, 3, sv_SelectedObject->id);
+      j = he_FindEvent(2, 0, 0x1c, 3, sv_PickedObject->id);
       if (j == 0)
         return;
       total = (float)gm_MinutesBetween(&j->start, &j->end8f);
-      d2_Objs[sv_PanelBldPic].fillFraction =
-          (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+      d2_Objs_ptr[sv_PanelBldPic].fillFraction =
+          (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
       if (sv_PanelWidgets[0] == -1) {
         d2_SetForm(sv_PanelForm, 0);
         sv_PanelWidgets[0] =
-            d2_WinOpenPic(((d2_Wins[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
+            d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
                           0x4ff, d2_LastWindow);
       }
     } else if ((fl & 1) != 0) {
-      j = he_FindEvent(2, 0, 0xd, 3, sv_SelectedObject->id);
+      j = he_FindEvent(2, 0, 0xd, 3, sv_PickedObject->id);
       prog = 0.05f;
       if (j != 0) {
         if (j->stage >= 4)
@@ -3806,35 +3818,35 @@ void sv_RefreshPanel(void) {
         if (sv_PanelWidgets[0] == -1) {
           d2_SetForm(sv_PanelForm, 0);
           sv_PanelWidgets[0] =
-              d2_WinOpenPic(((d2_Wins[d2_LastWindow].w - 0x30) >> 1) + 0x2f,
+              d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) + 0x2f,
                             0x4c, 0x4ff, d2_LastWindow);
         }
       }
-      d2_Objs[sv_PanelBldPic].fillFraction = prog;
+      d2_Objs_ptr[sv_PanelBldPic].fillFraction = prog;
     } else if ((fl & 0x40) != 0) {
-      j = he_FindEvent(2, 0, 0x1e, 3, sv_SelectedObject->id);
+      j = he_FindEvent(2, 0, 0x1e, 3, sv_PickedObject->id);
       if (j == 0)
         return;
       total = (float)gm_MinutesBetween(&j->start, &j->end);
-      d2_Objs[sv_PanelBldPic].fillFraction =
-          (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+      d2_Objs_ptr[sv_PanelBldPic].fillFraction =
+          (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
       if (sv_PanelWidgets[0] == -1) {
         d2_SetForm(sv_PanelForm, 0);
         sv_PanelWidgets[0] =
-            d2_WinOpenPic(((d2_Wins[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
+            d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
                           0x4ff, d2_LastWindow);
       }
     } else if ((fl & 0x80) != 0) {
-      j = he_FindEvent(2, 0, 0x1f, 3, sv_SelectedObject->id);
+      j = he_FindEvent(2, 0, 0x1f, 3, sv_PickedObject->id);
       if (j == 0)
         return;
       total = (float)gm_MinutesBetween(&j->start, &j->end);
-      d2_Objs[sv_PanelBldPic].fillFraction =
-          (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+      d2_Objs_ptr[sv_PanelBldPic].fillFraction =
+          (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
       if (sv_PanelWidgets[0] == -1) {
         d2_SetForm(sv_PanelForm, 0);
         sv_PanelWidgets[0] =
-            d2_WinOpenPic(((d2_Wins[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
+            d2_WinOpenPic(((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1) + 0x2f, 0x4c,
                           0x4ff, d2_LastWindow);
       }
     } else {
@@ -3845,8 +3857,8 @@ void sv_RefreshPanel(void) {
     }
     return;
   }
-  if (sv_SelectedChar != 0) {
-    c = sv_SelectedChar;
+  if (sv_SelectedChrPtr != 0) {
+    c = sv_SelectedChrPtr;
     if (ai_SelectedCount < 2 && c != 0) {
       d2_SetForm(sv_PanelForm, 1);
       n = (int)(gm_HealthRatio(c) * 100.0);
@@ -3860,8 +3872,8 @@ void sv_RefreshPanel(void) {
     }
     SV_CLEAR_PANEL_WIDGETS(i)
     d2_SetForm(sv_PanelForm, 0);
-    x = (d2_Wins[d2_LastWindow].w - 0x30) >> 1;
-    n = sv_CharStateIcons(sv_SelectedChar, icons);
+    x = (d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1;
+    n = sv_CharStateIcons(sv_SelectedChrPtr, icons);
     for (i = 0; i < n; i++) {
       icon = icons[i];
       if (icon >= 0xdf && icon < 0x3bb)
@@ -3879,18 +3891,18 @@ void sv_RefreshPanel(void) {
       if (kind == 0x8f) {
         total = (float)gm_MinutesBetween(&j->start, &j->end8f);
         if (total != 0.0f)
-          prog = (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+          prog = (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
       } else if (kind == 0x16) {
         total = (float)gm_MinutesBetween(&j->start, &j->end8f);
         if (total != 0.0f)
-          prog = (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+          prog = (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
       } else if (kind == 0x40) {
         if (j->stage < 2)
           prog = 0.01f;
         else if (j->stage == 2) {
           total = (float)gm_MinutesBetween(&j->start, &j->end);
           if (total != 0.0f)
-            prog = (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+            prog = (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
         }
       } else if (kind == 0x61) {
         from = &j->start61;
@@ -3898,14 +3910,14 @@ void sv_RefreshPanel(void) {
         gm_AddTime(&t, 8, 0, 0);
         total = (float)gm_MinutesBetween(from, &t);
         if (total != 0.0f)
-          prog = (float)gm_MinutesBetween(from, &ai_Time) / total;
+          prog = (float)gm_MinutesBetween(from, &ai_Time_rec) / total;
       } else if (kind == 0x43) {
         from = &j->start;
         t = *from;
         gm_AddTime(&t, 0x18, 0, 0);
         total = (float)gm_MinutesBetween(from, &t);
         if (total != 0.0f)
-          prog = (float)gm_MinutesBetween(from, &ai_Time) / total;
+          prog = (float)gm_MinutesBetween(from, &ai_Time_rec) / total;
       } else if (kind == 0x62) {
         if (j->stage < 4)
           prog = 0.01f;
@@ -3915,7 +3927,7 @@ void sv_RefreshPanel(void) {
           gm_AddTime(&t, 0x60, 0, 0);
           total = (float)gm_MinutesBetween(from, &t);
           if (total != 0.0f)
-            prog = (float)gm_MinutesBetween(from, &ai_Time) / total;
+            prog = (float)gm_MinutesBetween(from, &ai_Time_rec) / total;
         }
       } else if (kind == 0x65) {
         if (j->stage < 2)
@@ -3926,7 +3938,7 @@ void sv_RefreshPanel(void) {
           gm_AddTime(&t, 0x18, 0, 0);
           total = (float)gm_MinutesBetween(from, &t);
           if (total != 0.0f)
-            prog = (float)gm_MinutesBetween(from, &ai_Time) / total;
+            prog = (float)gm_MinutesBetween(from, &ai_Time_rec) / total;
         }
       } else if (kind == 0x48) {
         if (j->stage < 1)
@@ -3934,38 +3946,38 @@ void sv_RefreshPanel(void) {
         else if (j->stage == 1) {
           total = (float)gm_MinutesBetween(&j->start, &j->end48);
           if (total != 0.0f)
-            prog = (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+            prog = (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
         }
       } else if (kind == 0x6c) {
         total = (float)gm_MinutesBetween(&j->start, &j->end6c);
         if (total != 0.0f)
-          prog = (float)gm_MinutesBetween(&j->start, &ai_Time) / total;
+          prog = (float)gm_MinutesBetween(&j->start, &ai_Time_rec) / total;
       }
-      d2_Objs[sv_PanelPortrait].fillFraction = prog;
+      d2_Objs_ptr[sv_PanelPortrait].fillFraction = prog;
     } else if (sv_PanelPortrait != -1)
-      d2_Objs[sv_PanelPortrait].fillFraction = 0;
+      d2_Objs_ptr[sv_PanelPortrait].fillFraction = 0;
     return;
   }
-  if (sv_PanelCartWin == -1 || sv_SelectedItem == 0) {
+  if (sv_PanelCartWin == -1 || sv_SelectedItemObj == 0) {
     SV_CLEAR_PANEL_WIDGETS(i)
     return;
   }
   SV_CLEAR_PANEL_WIDGETS(i)
-  if (sv_SelectedItem == 0 || ai_Goods[sv_SelectedItem->id].type != 0x1d)
+  if (sv_SelectedItemObj == 0 || ai_Goods[sv_SelectedItemObj->id].type != 0x1d)
     return;
-  if (sv_PanelCartBtn != -1 && d2_ClickedId != -1 &&
+  if (sv_PanelCartBtn != -1 && d2_ClickId != -1 &&
       d2_PointerObj == sv_PanelCartBtn && (sv_FrameMask & 0x2000) != 0)
-    rt_EditCartRoute(sv_SelectedItem);
+    rt_EditCartRoute(sv_SelectedItemObj);
   if (sv_PanelHealthBar != -1)
-    d2_SetObjValue(sv_PanelHealthBar, 0, 100, sv_SelectedItem->fill);
+    d2_SetObjValue(sv_PanelHealthBar, 0, 100, sv_SelectedItemObj->fill);
   d2_SetForm(sv_PanelForm, 2);
   SV_CLEAR_PANEL_WIDGETS(i)
   d2_RemoveWindowObjects(d2_LastWindow, 1);
-  if (sv_SelectedItem->job24 != 0 &&
-      (bld = gm_BuildQuery(1, 1, sv_SelectedItem->job24->cartBld)) != 0)
+  if (sv_SelectedItemObj->job24 != 0 &&
+      (bld = gm_BuildQuery(1, 1, sv_SelectedItemObj->job24->cartBld)) != 0)
     io_PrintText((intptr_t)"$Y$Z%s",
                  bld->type * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME);
-  load = gm_Query(sv_SelectedItem->list, 1, 0, 0x1dd);
+  load = gm_Query(sv_SelectedItemObj->list, 1, 0, 0x1dd);
   if (load == 0)
     return;
   goods = gm_Query(load->list, 1, 5);
@@ -3979,9 +3991,9 @@ void sv_RefreshPanel(void) {
     *q = d2_WinOpenPicStyled(x, 0x28, goods->id + 0xdf, d2_LastWindow, -2);
     sprintf(amount, "%i", gm_ListAmount(load, goods));
     o = d2_CreateWinText(x - 2, 0x1c, amount, d2_LastWindow);
-    d2_Objs[o].interactive = 1;
-    d2_Objs[o].centred = 1;
-    d2_Objs[o].w = 0x20;
+    d2_Objs_ptr[o].interactive = 1;
+    d2_Objs_ptr[o].centred = 1;
+    d2_Objs_ptr[o].w = 0x20;
     goods = gm_QueryNext();
     x += 0x20;
     q++;
@@ -4043,13 +4055,13 @@ void sv_UpdatePanel(void) {
     return;
   if (ai_GameState == 0)
     return;
-  if (sv_SelectedObject != 0 &&
-      gm_Query(sv_SelectedObject->objList, 2, 6, 0, 0x2a) == 0 &&
-      gm_Query(sv_SelectedObject->objList, 2, 6, 0, 0x116) == 0)
+  if (sv_PickedObject != 0 &&
+      gm_Query(sv_PickedObject->objList, 2, 6, 0, 0x2a) == 0 &&
+      gm_Query(sv_PickedObject->objList, 2, 6, 0, 0x116) == 0)
     d2_SetObjEnabled(sv_PanelTransportBtn, 0);
   else
     d2_SetObjEnabled(sv_PanelTransportBtn, 1);
-  if ((sv_FrameMask & 0x2000) != 0 && d2_ClickedId != -1 &&
+  if ((sv_FrameMask & 0x2000) != 0 && d2_ClickId != -1 &&
       sv_PanelActionBtn != -1 && d2_PointerObj == sv_PanelActionBtn) {
     if (ai_PlayerBuilding != 0)
       perms = gm_PermissionBits(ai_PlayerId, ai_PlayerBuilding, 0, 0);
@@ -4062,9 +4074,9 @@ void sv_UpdatePanel(void) {
         perms = gm_PermissionBits(ai_PlayerId, 0, room, 0);
       }
     } else {
-      if (sv_SelectedObject == 0)
+      if (sv_PickedObject == 0)
         goto refresh;
-      perms = gm_PermissionBits(ai_PlayerId, sv_SelectedObject, 0, 0);
+      perms = gm_PermissionBits(ai_PlayerId, sv_PickedObject, 0, 0);
     }
     sv_PanelPerms = perms;
     if (ai_PlayerBuilding != 0 && (sv_PanelPerms & 0x10) != 0)
@@ -4073,21 +4085,21 @@ void sv_UpdatePanel(void) {
       ai_BuildingWindow(ai_FallbackBuilding);
     else if (ai_FallbackBuilding != 0 && (sv_PanelPerms & 0x10) != 0)
       ai_TechTreeWindow(ai_FallbackBuilding, sv_PanelShown->type);
-    else if (sv_SelectedObject != 0) {
-      cls = gm_BuildingClass(sv_SelectedObject->type);
-      sv_PanelPerms = gm_PermissionBits(ai_PlayerId, sv_SelectedObject, 0, 0);
+    else if (sv_PickedObject != 0) {
+      cls = gm_BuildingClass(sv_PickedObject->type);
+      sv_PanelPerms = gm_PermissionBits(ai_PlayerId, sv_PickedObject, 0, 0);
       if ((cls == 3 || cls == 5) && (sv_PanelPerms & 0x10) != 0)
-        ai_ManagedBuildingWindow(sv_SelectedObject);
+        ai_ManagedBuildingWindow(sv_PickedObject);
       else
-        ai_BuildingWindow(sv_SelectedObject);
+        ai_BuildingWindow(sv_PickedObject);
     }
-  } else if (d2_ClickedId != -1) {
+  } else if (d2_ClickId != -1) {
     if (sv_PanelTransportBtn != -1 && d2_PointerObj == sv_PanelTransportBtn &&
         (sv_FrameMask & 0x2000) != 0) {
-      sel = sv_SelectedObject;
+      sel = sv_PickedObject;
       if (sel != 0 && sel->type != 0x47) {
         cls = gm_BuildingClass(sel->type);
-        bt = &ai_BTypes[sel->type];
+        bt = &ai_BTypesPtr[sel->type];
         if ((cls == 1 || cls == 2 || cls == 4 || cls == 7 || cls == 8 ||
              bt->kind == 0x10 || bt->kind == 0x1e) &&
             ai_RunAllows(0x400) == 1) {
@@ -4095,7 +4107,7 @@ void sv_UpdatePanel(void) {
           ai_CampaignStep(0x12, sel, 0, 0);
           ai_TransportWindow(sel, 1);
           ai_CampaignStep(0x12, sel, 1, 0);
-          sv_SelectedObject = sel;
+          sv_PickedObject = sel;
           sv_ResetScreenClip();
         }
       }
@@ -4105,35 +4117,35 @@ void sv_UpdatePanel(void) {
       st.mode = 0;
       st.option14 = 4;
       ai_CampaignStep(0xf, 0, 0, 0);
-      ai_AmountMenu(&st, ch_EmptyName, ch_EmptyName, sv_PickNothing);
+      ai_AmountMenu(&st, "", "", sv_PickNothing);
       ai_CampaignStep(0xf, 0, 1, 0);
     }
   }
 refresh:
   sv_RefreshPanel();
-  if (sv_SelectedObject == sv_ShownObject &&
+  if (sv_PickedObject == sv_ShownObject &&
       ai_FallbackBuilding == sv_ShownFallback &&
       ai_PlayerBuilding == sv_ShownBuilding &&
-      (int)sv_PanelShown == sv_ShownRoom && sv_SelectedItem == sv_ShownItem &&
-      sv_SelectedChar == sv_ShownChar && sv_OtherSelected == sv_ShownOther &&
+      (int)sv_PanelShown == sv_ShownRoom && sv_SelectedItemObj == sv_ShownItem &&
+      sv_SelectedChrPtr == sv_ShownChar && sv_OtherSelected == sv_ShownOther &&
       ai_SelectedCount == sv_ShownCount && sv_PanelRebuild == 0)
     return;
   sv_PanelRebuild = 0;
   sv_ClosePanel();
-  if (sv_SelectedItem != 0 && ai_Goods[sv_SelectedItem->id].type == 0x1d &&
-      ai_SelectedCount == 0 && sv_SelectedChar == 0)
-    sv_OpenCartPanel(sv_SelectedItem);
+  if (sv_SelectedItemObj != 0 && ai_Goods[sv_SelectedItemObj->id].type == 0x1d &&
+      ai_SelectedCount == 0 && sv_SelectedChrPtr == 0)
+    sv_OpenCartPanel(sv_SelectedItemObj);
   else if (sv_SelectedModel == 0 && sv_OtherSelected == 0 &&
            ai_SelectedCount == 0) {
-    if (sv_PanelShown == 0 && sv_SelectedChar == 0)
+    if (sv_PanelShown == 0 && sv_SelectedChrPtr == 0)
       sv_OpenDefaultPanel();
   } else if (ai_SelectedCount != 0) {
-    if (sv_SelectedChar != sv_ShownChar || sv_ShownCount != ai_SelectedCount) {
+    if (sv_SelectedChrPtr != sv_ShownChar || sv_ShownCount != ai_SelectedCount) {
       if (ai_SelectedCount > 1)
         sv_OpenPersonPanel(0);
       else {
-        sv_OpenPersonPanel(sv_SelectedChar);
-        sv_ShownChar = sv_SelectedChar;
+        sv_OpenPersonPanel(sv_SelectedChrPtr);
+        sv_ShownChar = sv_SelectedChrPtr;
         sv_RefreshPanel();
       }
     }
@@ -4142,30 +4154,30 @@ refresh:
   sv_ShownCount = ai_SelectedCount;
   if (sv_SelectedModel == 0 && ai_FallbackBuilding == 0 &&
       ai_PlayerBuilding == 0) {
-    sv_ShownItem = sv_SelectedItem;
+    sv_ShownItem = sv_SelectedItemObj;
     sv_ShownFallback = 0;
     sv_ShownBuilding = 0;
     sv_ShownModel = 0;
     sv_ShownRoom = (int)sv_PanelShown;
-    sv_ShownChar = sv_SelectedChar;
-    sv_ShownObject = sv_SelectedObject;
+    sv_ShownChar = sv_SelectedChrPtr;
+    sv_ShownObject = sv_PickedObject;
     return;
   }
   sv_ShownFallback = ai_FallbackBuilding;
   sv_ShownBuilding = ai_PlayerBuilding;
   sv_ShownRoom = (int)sv_PanelShown;
-  sv_ShownChar = sv_SelectedChar;
-  sv_ShownItem = sv_SelectedItem;
-  sv_ShownObject = sv_SelectedObject;
-  if ((sv_SelectedItem != 0 || sv_PanelShown != 0) && sv_PanelForm == -1) {
+  sv_ShownChar = sv_SelectedChrPtr;
+  sv_ShownItem = sv_SelectedItemObj;
+  sv_ShownObject = sv_PickedObject;
+  if ((sv_SelectedItemObj != 0 || sv_PanelShown != 0) && sv_PanelForm == -1) {
     sv_ShownFallback = ai_FallbackBuilding;
     sv_ShownBuilding = ai_PlayerBuilding;
     sv_ShownModel = sv_SelectedModel;
     sv_ShownRoom = (int)sv_PanelShown;
-    if (sv_SelectedItem != 0) {
+    if (sv_SelectedItemObj != 0) {
       sv_ShownModel = sv_SelectedModel;
-      sv_ShownItem = sv_SelectedItem;
-      sv_OpenItemPanel(sv_SelectedItem);
+      sv_ShownItem = sv_SelectedItemObj;
+      sv_OpenItemPanel(sv_SelectedItemObj);
       sv_RefreshPanel();
     } else if (sv_PanelShown != 0) {
       sv_ShownRoom = (int)sv_PanelShown;
@@ -4174,7 +4186,7 @@ refresh:
     }
     return;
   }
-  if (sv_SelectedObject == 0 && ai_FallbackBuilding == 0) {
+  if (sv_PickedObject == 0 && ai_FallbackBuilding == 0) {
     sv_ShownModel = 0;
     return;
   }
@@ -4182,9 +4194,9 @@ refresh:
   sv_ShownFallback = ai_FallbackBuilding;
   sv_ShownBuilding = ai_PlayerBuilding;
   sv_ShownModel = sv_SelectedModel;
-  sv_ShownObject = sv_SelectedObject;
-  if (sv_SelectedObject != 0)
-    b = sv_SelectedObject;
+  sv_ShownObject = sv_PickedObject;
+  if (sv_PickedObject != 0)
+    b = sv_PickedObject;
   else if (ai_FallbackBuilding != 0)
     b = ai_FallbackBuilding;
   sv_OpenBuildingPanel(b);
@@ -4199,7 +4211,7 @@ refresh:
    with flag 1 and the permission 0x800 the text 0x414c and look 0x2e); the selected, permitted building gets look
    0xb. A "contact_gate_<goods>" object of the player's / fallback building resolves to that goods item (or the
    item 0xfd), a "tp_TUER" door to its building's name, any other object to its name plate; the caption goes to
-   d2_CaptionCopy and the picked object is kept in sv_HoverLast */
+   d2_TitleCopyArr and the picked object is kept in sv_HoverLast */
 void sv_HoverPick(void) {
   D3OBJECT *o;
   AIBLD *b;
@@ -4223,8 +4235,8 @@ void sv_HoverPick(void) {
       ai_PickedObject = d3if_Pick((float)dm_L.x, (float)dm_L.y, 0x40, 1);
   }
   if (ai_PickedObject == 0) {
-    if (d2_PointerObj == -1 || (d2_Objs[d2_PointerObj].style & 0x40) == 0)
-      d2_CaptionCopy[0] = 0;
+    if (d2_PointerObj == -1 || (d2_Objs_ptr[d2_PointerObj].style & 0x40) == 0)
+      d2_TitleCopyArr[0] = 0;
     if (d2_PointerSprite != -1) {
       d2_FreeAnim(d2_PointerSprite);
       d2_PointerSprite = -1;
@@ -4264,12 +4276,12 @@ void sv_HoverPick(void) {
         n = sv_HoverItem->id;
         g = &ai_Goods[n];
         if ((g->type == 6 || g->type == 2) && (sv_PanelPerms & 0x4000) != 0) {
-          sprintf(d2_CaptionCopy, "%s %s",
+          sprintf(d2_TitleCopyArr, "%s %s",
                   txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + n * 2],
                   txt_Ptrs[TXT_CURSORTEXT]);
           d2_PointerLook = 0xb;
         } else {
-          sprintf(d2_CaptionCopy, "%s",
+          sprintf(d2_TitleCopyArr, "%s",
                   txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + n * 2]);
           d2_PointerLook = 0x16;
         }
@@ -4282,10 +4294,10 @@ void sv_HoverPick(void) {
       b = sv_HoverBuilding;
       if (b != 0 && (b->flags5a & 1) == 0) {
         if (b->name[0] != 0)
-          sprintf(d2_CaptionCopy, "%s >%s<",
+          sprintf(d2_TitleCopyArr, "%s >%s<",
                   txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14], b->name);
         else
-          strcpy(d2_CaptionCopy,
+          strcpy(d2_TitleCopyArr,
                  txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14]);
       }
       sv_HoverBldPerms = sv_PanelPerms;
@@ -4294,11 +4306,11 @@ void sv_HoverPick(void) {
       ai_PickedChar = ai_PickedObject->owner;
       sv_PanelPerms = gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
       if (ai_PickedChar != 0) {
-        io_CharacterName(ai_PickedChar->id, 1, 4, d2_CaptionCopy);
+        io_CharacterName(ai_PickedChar->id, 1, 4, d2_TitleCopyArr);
         if (ai_PickedChar->title == 0x1c &&
             (ai_PickedChar->flags1b4 & 1) != 0 &&
             (sv_PanelPerms & 0x800) != 0 && d3_CurrentScene != 0) {
-          txt_Format(d2_CaptionCopy, TXT_NEV_GEHILFE_PRUEGEL,
+          txt_Format(d2_TitleCopyArr, TXT_NEV_GEHILFE_PRUEGEL,
                      ai_PickedChar->id);
           d2_PointerLook = 0x2e;
         }
@@ -4306,9 +4318,9 @@ void sv_HoverPick(void) {
       sv_HoverCharPerms = sv_PanelPerms;
       break;
     default:
-      d2_CaptionCopy[0] = 0;
+      d2_TitleCopyArr[0] = 0;
     }
-    if (sv_SelectedObject != 0 && sv_HoverBuilding == sv_SelectedObject &&
+    if (sv_PickedObject != 0 && sv_HoverBuilding == sv_PickedObject &&
         (sv_HoverBldPerms & 1) != 0 && (sv_HoverBuilding->flags5a & 1) == 0)
       d2_PointerLook = 0xb;
     b = ai_FallbackBuilding;
@@ -4335,16 +4347,16 @@ void sv_HoverPick(void) {
           if (sv_HoverContact->id == 0xfd) {
             if (sv_PanelShown != 0)
               sprintf(
-                  d2_CaptionCopy, "%s %s",
+                  d2_TitleCopyArr, "%s %s",
                   txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + sv_PanelShown->type * 2],
                   txt_Ptrs[TXT_CURSORTEXT + 1]);
             else
-              sprintf(d2_CaptionCopy, "%s %s",
+              sprintf(d2_TitleCopyArr, "%s %s",
                       txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14],
                       txt_Ptrs[TXT_CURSORTEXT + 1]);
           } else
             sprintf(
-                d2_CaptionCopy, "%s %s",
+                d2_TitleCopyArr, "%s %s",
                 txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + sv_HoverContact->id * 2],
                 txt_Ptrs[TXT_CURSORTEXT]);
         } else
@@ -4356,24 +4368,24 @@ void sv_HoverPick(void) {
       if ((sv_PanelPerms & 1) != 0) {
         d2_PointerLook = 0xb;
         if (b->name[0] != 0)
-          sprintf(d2_CaptionCopy, "%s >%s< %s",
+          sprintf(d2_TitleCopyArr, "%s >%s< %s",
                   txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14], b->name,
                   txt_Ptrs[TXT_CURSORTEXT]);
         else
-          sprintf(d2_CaptionCopy, "%s %s",
+          sprintf(d2_TitleCopyArr, "%s %s",
                   txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14],
                   txt_Ptrs[TXT_CURSORTEXT]);
       } else if (b->name[0] != 0)
-        sprintf(d2_CaptionCopy, "%s >%s<",
+        sprintf(d2_TitleCopyArr, "%s >%s<",
                 txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14], b->name);
       else
-        strcpy(d2_CaptionCopy,
+        strcpy(d2_TitleCopyArr,
                txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14]);
     } else {
       for (n = 0; n < 0x20; n++)
-        if (sv_NamePlates[n].obj == o) {
-          strcpy(d2_CaptionCopy, sv_NamePlates[n].text);
-          d2_PointerLook = sv_NamePlates[n].look;
+        if (sv_NameLabelsData[n].obj == o) {
+          strcpy(d2_TitleCopyArr, sv_NameLabelsData[n].text);
+          d2_PointerLook = sv_NameLabelsData[n].look;
         }
     }
     if (d2_PointerSprite != -1) {
@@ -4391,8 +4403,8 @@ void sv_ResetSelection(void) {
   AIBLD *b;
   AIOBJ *o;
 
-  sv_SelectedItem = 0;
-  sv_SelectedObject = 0;
+  sv_SelectedItemObj = 0;
+  sv_PickedObject = 0;
   sv_SelectedExtra = 0;
   sv_SelectedModel = 0;
   if (ai_PlayerBuilding == 0) {
@@ -4420,7 +4432,7 @@ void sv_ClearSelection(void) {
   unsigned char *q;
 
   q = &ai_Chars[0].selected;
-  sv_SelectedChar = 0;
+  sv_SelectedChrPtr = 0;
   sv_SelectedModel = 0;
   do {
     *q = 0;
@@ -4444,13 +4456,13 @@ void sv_HandleObjects(void) {
   found = 0;
   door = 0;
   cls = 0;
-  sv_ClickedBuilding = 0;
-  sv_ClickedItem = 0;
+  sv_ClickedBuildingObj = 0;
+  sv_ClickedItemCurrent = 0;
   ai_ClickedObject = 0;
-  sv_ClickedChar = 0;
+  sv_ClickedCharCurrent = 0;
   sv_ClickedContact = 0;
-  if (sv_SelectedChar != 0 && sv_SelectedChar->selected == 0)
-    sv_SelectedChar = 0;
+  if (sv_SelectedChrPtr != 0 && sv_SelectedChrPtr->selected == 0)
+    sv_SelectedChrPtr = 0;
   if (sv_QuickJump.panelFlag != 0) {
     subj = ai_PlayerBuilding != 0 ? ai_PlayerBuilding : ai_FallbackBuilding;
     if (subj == sv_QuickJump.object &&
@@ -4492,10 +4504,10 @@ void sv_HandleObjects(void) {
        d2_HitUnderPointer == -1) ||
       found != 0) {
     if (ai_PickedObject != 0) {
-      sv_ClickedBuilding = sv_HoverBuilding;
-      sv_ClickedItem = sv_HoverItem;
+      sv_ClickedBuildingObj = sv_HoverBuilding;
+      sv_ClickedItemCurrent = sv_HoverItem;
       ai_ClickedObject = ai_PickedObject;
-      sv_ClickedChar = ai_PickedChar;
+      sv_ClickedCharCurrent = ai_PickedChar;
       sv_ClickedContact = sv_HoverContact;
       if (sv_HoverItem != 0)
         cls = &ai_Goods[sv_HoverItem->id];
@@ -4518,7 +4530,7 @@ void sv_HandleObjects(void) {
         if ((perms & 0x800) != 0 && (ai_PickedChar->title != 0x1c ||
                                      (ai_PickedChar->flags1b4 & 1) == 0)) {
           ai_Chars[ai_PickedChar->id].selected = 1;
-          sv_SelectedChar = ai_PickedChar;
+          sv_SelectedChrPtr = ai_PickedChar;
           sv_PanelCartChar = (int)ai_Chars[ai_PickedChar->id].scene;
           ai_SelectedCount = 1;
           snd_PlayWorkerClick(ai_PickedChar);
@@ -4526,10 +4538,10 @@ void sv_HandleObjects(void) {
         sv_PanelCartChar = (int)ai_Chars[ai_PickedChar->id].scene;
       }
       if (ai_SelectedCount == 0 && sv_OtherSelected == 0 &&
-          sv_HoverBuilding != 0 && sv_SelectedItem == 0)
+          sv_HoverBuilding != 0 && sv_SelectedItemObj == 0)
         sv_SelectedModel = ai_PickedObject;
-      sv_SelectedObject = sv_HoverBuilding;
-      sv_SelectedItem = sv_HoverItem;
+      sv_PickedObject = sv_HoverBuilding;
+      sv_SelectedItemObj = sv_HoverItem;
       if (sv_HoverBuilding != 0)
         sv_SelectedModel = ai_PickedObject;
       if (sv_HoverItem != 0) {
@@ -4542,14 +4554,14 @@ void sv_HandleObjects(void) {
       sv_ResetSelection();
   }
 }
-/* 0x52b2a0, collects into ai_SceneChars the characters whose scene character (AICHAR.model, its +0x2c) belongs to the
+/* 0x52b2a0, collects into ai_SceneCharsEntries the characters whose scene character (AICHAR.model, its +0x2c) belongs to the
    building b (b == 0: the ones in no building, -1), at most 31; past the eighth one of a building the scene character
    is hidden */
 void sv_CollectGroupCharacters(AIBLD *b) {
   int n, i;
   AICHAR *c;
 
-  memset(ai_SceneChars, 0, sizeof(ai_SceneChars));
+  memset(ai_SceneCharsEntries, 0, sizeof(ai_SceneCharsEntries));
   if (b != 0) {
     n = 0;
     for (i = 0; i < 768; i++) {
@@ -4557,7 +4569,7 @@ void sv_CollectGroupCharacters(AIBLD *b) {
         return;
       c = &ai_Chars[i];
       if (c->scene != 0 && c->scene->group == b->id) {
-        ai_SceneChars[n++] = c;
+        ai_SceneCharsEntries[n++] = c;
         if (n > 8)
           ch_SetVisible(c->scene, 0);
       }
@@ -4568,7 +4580,7 @@ void sv_CollectGroupCharacters(AIBLD *b) {
       if (n >= 31)
         return;
       if (ai_Chars[i].scene != 0 && ai_Chars[i].scene->group == -1)
-        ai_SceneChars[n++] = &ai_Chars[i];
+        ai_SceneCharsEntries[n++] = &ai_Chars[i];
     }
   }
 }
@@ -4597,13 +4609,13 @@ int sv_RegisterActivity(int kind, char *name, int dayOnly, int icon,
 int sv_ActivityName(AICHAR *c, AIBLD *b, char *out) {
   int season, i;
 
-  season = gm_ClockSeason(&ai_Time);
+  season = gm_ClockSeason(&ai_Time_rec);
   for (i = 0; sv_Activities[i].kind != 0; i++) {
     if (sv_Activities[i].kind == c->jobKind) {
       if ((c->flags1cc & (1 << 24)) == 0 && c->bld == b &&
           (sv_Activities[i].dayOnly == 0 ||
-           ((float)ai_Time.hour < gm_DayEndHours[season] &&
-            gm_DayStartHours[season] <= (float)ai_Time.hour))) {
+           ((float)ai_Time_rec.hour < gm_DayEndHours[season] &&
+            gm_DayStartHours[season] <= (float)ai_Time_rec.hour))) {
         strcpy(out, sv_Activities[i].name);
         return 1;
       }
@@ -4631,7 +4643,7 @@ EVTSCRIPT *sv_StartPoseScript(AICHAR *a, char *name) {
   return script;
 }
 
-/* 0x52b500, runs the location scripts of the characters in ai_SceneChars that stand in the building a (their scene
+/* 0x52b500, runs the location scripts of the characters in ai_SceneCharsEntries that stand in the building a (their scene
    character's group is a's id, alive, in the default scene): a character gets the script of its activity
    (sv_ActivityName) or of its role ("besucher" for a visitor of a type 0x16 building's room 0x120, "bewohner" at
    home, "meister" / "pause" / "faulenzen" for an idle one at work), loaded from
@@ -4656,7 +4668,7 @@ void sv_RunLocationScripts(AIBLD *a) {
   cls = 0;
   if (sv_PanelShown != 0 && sv_PanelShown->type != 0xfd)
     cls = &ai_Goods[sv_PanelShown->type];
-  kind = &ai_BTypes[a->type];
+  kind = &ai_BTypesPtr[a->type];
   if (d3_Time > sv_SceneEventTime + 500) {
     if (d3_DefaultScene != 0 && d3_DefaultScene->events != 0 &&
         d3_DefaultScene->events[6].fn != 0)
@@ -4664,9 +4676,9 @@ void sv_RunLocationScripts(AIBLD *a) {
                                     d3_DefaultScene->events[6].name, 0);
     sv_SceneEventTime = d3_Time;
   }
-  season = gm_ClockSeason(&ai_Time);
+  season = gm_ClockSeason(&ai_Time_rec);
   for (i = 0; i < 0x20; i++) {
-    c = ai_SceneChars[i];
+    c = ai_SceneCharsEntries[i];
     if (c == 0 || c->scene == 0 || c->scene->group != a->id || c->health <= 0 ||
         c->scene->scene != d3_DefaultScene)
       continue;
@@ -4727,7 +4739,7 @@ void sv_RunLocationScripts(AIBLD *a) {
       for (n = 0; n < 8; n++)
         used[n] = 1;
       for (j = 0; j < 0x20; j++) {
-        e = ai_SceneChars[j];
+        e = ai_SceneCharsEntries[j];
         if (e != 0 && e->scene != 0 && e->scene->scriptId != -1 &&
             (s = evt_FindById(e->scene->scriptId)) != 0 &&
             (r = strstr(s->name, name)) != 0) {
@@ -4764,7 +4776,7 @@ void sv_RunLocationScripts(AIBLD *a) {
     ok = 0;
     if (c->bld != a || c->scene == 0 || c->scene->scriptId == -1)
       continue;
-    if (c->jobKind == 0 || (float)ai_Time.hour > gm_DayEndHours[season])
+    if (c->jobKind == 0 || (float)ai_Time_rec.hour > gm_DayEndHours[season])
       ok = 1;
     if ((c->job != 0 && c->job->kind == 4 && c->job->argc8 != 0) || ok) {
       ok = 0;
@@ -4797,7 +4809,7 @@ void sv_RunFramesUntilStopped(int id) {
   }
 }
 /* 0x52bbc0, sends the selected characters of the first selected one's group job ('C') to the clicked building
-   (sv_ClickedBuilding): a member already belonging to it is moved in at once (sv_MoveToGroup, its actions stopped and
+   (sv_ClickedBuildingObj): a member already belonging to it is moved in at once (sv_MoveToGroup, its actions stopped and
    a goto message to the building's room object 0x146), the others (up to four) are collected into one 'C' message to
    the player with the clicked and the owning building's ids; each leaves the job's member slots and the selection.
    The job is announced (cm_SendExSetHE) afterwards */
@@ -4828,12 +4840,12 @@ void sv_SendSelectedToBuilding(void) {
         kind = 'C';
         job = c->job;
         if (c->job->kind == 'C') {
-          if (c->bld != sv_ClickedBuilding) {
+          if (c->bld != sv_ClickedBuildingObj) {
             msg.type = 'C';
             msg.flags = 2;
             msg.to = ai_Chars[ai_PlayerId].netId;
             owner = c->bld;
-            msg.arg[0] = sv_ClickedBuilding->id;
+            msg.arg[0] = sv_ClickedBuildingObj->id;
             msg.arg[1] = owner->id;
             *out++ = c->netId;
             n++;
@@ -4846,22 +4858,22 @@ void sv_SendSelectedToBuilding(void) {
               }
             }
           } else {
-            room = gm_Query(sv_ClickedBuilding->objList, 1, 0, 0x146);
+            room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, 0x146);
             for (k = 0; k < 4; k++) {
               if (job->members[k] == c->netId) {
                 job->members[k] = -1;
                 break;
               }
             }
-            sv_MoveToGroup(sv_ClickedBuilding, 0, c->id, 0);
+            sv_MoveToGroup(sv_ClickedBuildingObj, 0, c->id, 0);
             cm_SendChrStop(c->netId);
-            cm_SendChrGotoBuilding(c->netId, sv_ClickedBuilding->id,
+            cm_SendChrGotoBuilding(c->netId, sv_ClickedBuildingObj->id,
                                    room->objId, 0, 0, 0);
           }
         }
       }
     } else if (kind == 'C' && c->bld == owner && c->job == job) {
-      if (c->bld != sv_ClickedBuilding) {
+      if (c->bld != sv_ClickedBuildingObj) {
         *out = c->netId;
         n++;
         out++;
@@ -4874,16 +4886,16 @@ void sv_SendSelectedToBuilding(void) {
         if (n > 3)
           done = 1;
       } else {
-        room = gm_Query(sv_ClickedBuilding->objList, 1, 0, 0x146);
+        room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, 0x146);
         for (k = 0; k < 4; k++) {
           if (job->members[k] == c->netId) {
             job->members[k] = -1;
             break;
           }
         }
-        sv_MoveToGroup(sv_ClickedBuilding, 0, c->id, 0);
+        sv_MoveToGroup(sv_ClickedBuildingObj, 0, c->id, 0);
         cm_SendChrStop(c->netId);
-        cm_SendChrGotoBuilding(c->netId, sv_ClickedBuilding->id, room->objId, 0,
+        cm_SendChrGotoBuilding(c->netId, sv_ClickedBuildingObj->id, room->objId, 0,
                                0, 0);
       }
     }
@@ -4894,6 +4906,8 @@ void sv_SendSelectedToBuilding(void) {
   if (msg.type != 0)
     cm_SendLongMessage(&msg);
 }
+/* @original: a test with two equal arms (sv_HandleSelectionMouse): VC6 merges the arms and drops the test */
+#define SV_ARMS(test, body) if (test) { body } else { body }
 /* 0x52bec0, the selection's mouse handling (every frame): a held left button ends a rubber band (sv_EndBand) or,
    with the right button up, starts one in the player's own building (sv_StartBand). With characters selected a
    release sends them: with nothing clicked to the map cell under the pointer (d3sm_Pick on the default scene's
@@ -4901,7 +4915,7 @@ void sv_SendSelectedToBuilding(void) {
    the cell itself), each through cm_SendChrWalkTo after leaving its group and stopping its script; with a clicked
    contact the selected scene characters to it (cm_SendChrStop, cm_SendChrUseGates of the current building and the
    contact's room); with a clicked building through sv_SendSelectedToBuilding. Then it rebuilds the selection
-   state: the grey look of the characters whose flag changed, sv_SelectedChar, ai_SelectedCount and the pointer
+   state: the grey look of the characters whose flag changed, sv_SelectedChrPtr, ai_SelectedCount and the pointer
    items of those in their own building; a right release drops the selection */
 void sv_HandleSelectionMouse(void) {
   D3SM *map;
@@ -4914,74 +4928,24 @@ void sv_HandleSelectionMouse(void) {
   cx = -1;
   cy = -1;
   map = d3_DefaultScene->hmap;
-  /* @original: equal-arm trees (the tests merge with their jcc after allocation, no code) whose leaves repeat
-     the load: each surviving leaf block counts the load's references in the priority. This one lifts b (esi) above
-     cell, so b is assigned before the bulk split that cell's ebx starts (journal sv_HandleSelectionMouse s71) */
+  /* @original: SV_ARMS trees (equal arms: the tests merge with their jcc after allocation, no code) whose leaves
+     repeat the load. Each surviving leaf block counts the load's references in the priority, and each block a
+     value lives through unreferenced costs it priority. The first tree lifts b (esi) above cell, so b is assigned
+     before the bulk split that cell's ebx starts; the two together lower the constant zero's last piece below the
+     constant 1's, so the 1 takes ebp and the zero ebx (journal sv_HandleSelectionMouse s71, s74) */
   if (ai_PlayerBuilding != 0) {
-    if ((int)ai_PlayerBuilding > (int)&ai_Chars[1]) {
-      if ((int)ai_PlayerBuilding > (int)sv_SelectionFlags) {
-        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        } else {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        }
-      } else {
-        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        } else {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        }
-      }
-    } else {
-      if ((int)ai_PlayerBuilding > (int)sv_SelectionFlags) {
-        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        } else {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        }
-      } else {
-        if ((int)ai_PlayerBuilding > (int)ai_Chars) {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        } else {
-          if ((int)ai_PlayerBuilding > (int)ai_SceneChars) {
-            b = ai_PlayerBuilding;
-          } else {
-            b = ai_PlayerBuilding;
-          }
-        }
-      }
-    }
+    SV_ARMS((int)ai_PlayerBuilding > (int)&ai_Chars[1],
+    SV_ARMS((int)ai_PlayerBuilding > (int)sv_SelectionFlagsTab,
+    SV_ARMS((int)ai_PlayerBuilding > (int)ai_Chars,
+    SV_ARMS((int)ai_PlayerBuilding > (int)ai_SceneCharsEntries,
+    SV_ARMS((int)ai_PlayerBuilding > (int)&ai_Chars[2],
+            b = ai_PlayerBuilding;)))))
+  } else if (ai_FallbackBuilding != 0) {
+    SV_ARMS((int)ai_FallbackBuilding > (int)&ai_Chars[1],
+    SV_ARMS((int)ai_FallbackBuilding > (int)sv_SelectionFlagsTab,
+    SV_ARMS((int)ai_FallbackBuilding > (int)ai_Chars,
+            b = ai_FallbackBuilding;)))
   }
-  else if (ai_FallbackBuilding != 0)
-    b = ai_FallbackBuilding;
   if (dm_L.lhold == 0 && sv_BandActive != 0) {
     snd_PlaySelectedClick();
     sv_EndBand();
@@ -4992,7 +4956,7 @@ void sv_HandleSelectionMouse(void) {
       sv_StartBand();
   } else if (ai_SelectedCount != 0) {
     if (sv_ClickedContact == 0 && ai_ClickedObject == 0 &&
-        sv_ClickedItem == 0 && sv_ClickedBuilding == 0 && map != 0 && b != 0 &&
+        sv_ClickedItemCurrent == 0 && sv_ClickedBuildingObj == 0 && map != 0 && b != 0 &&
         dm_L.lup != 0 && d2_HitWindow == -1) {
       i = 0;
       for (j = 0; j < 768; j++) {
@@ -5036,29 +5000,12 @@ void sv_HandleSelectionMouse(void) {
       if (d3_FindObject(ai_ClickedObject, 0x100, 0, name) == 0)
         strcpy(name, ai_ClickedObject->name);
       for (j = 0; j < 0x20; j++) {
-        /* @original: equal arms as above: they lift the strength-reduced &ai_SceneChars[j] (edi) above cell and
-           b, so it is assigned before the bulk split; b then takes ebx and t ebp */
-        if ((int)&ai_SceneChars[j] > (int)ai_SceneChars) {
-          if ((int)&ai_SceneChars[j] > (int)ai_Chars) {
-            if ((int)&ai_SceneChars[j] > (int)sv_SelectionFlags) {
-              c = ai_SceneChars[j];
-            } else {
-              c = ai_SceneChars[j];
-            }
-          } else {
-            if ((int)&ai_SceneChars[j] > (int)sv_SelectionFlags) {
-              c = ai_SceneChars[j];
-            } else {
-              c = ai_SceneChars[j];
-            }
-          }
-        } else {
-          if ((int)&ai_SceneChars[j] > (int)ai_Chars) {
-            c = ai_SceneChars[j];
-          } else {
-            c = ai_SceneChars[j];
-          }
-        }
+        /* @original: equal arms as above: they lift the strength-reduced &ai_SceneCharsEntries[j] (edi) between cell
+           and b, so it is assigned after the bulk split and before b: b then takes ebx and t ebp, the zero's piece
+           is left without a register and is split again in front of the name block (the `push 0`) */
+        SV_ARMS((int)&ai_SceneCharsEntries[j] > (int)ai_SceneCharsEntries,
+        SV_ARMS((int)&ai_SceneCharsEntries[j] > (int)ai_Chars,
+                c = ai_SceneCharsEntries[j];))
         b = 0;
         if (c != 0 && c->selected != 0) {
           cm_SendChrStop(c->netId);
@@ -5081,7 +5028,7 @@ void sv_HandleSelectionMouse(void) {
       sv_ClearSelection();
       sv_ClickedContact = 0;
     }
-    if (sv_ClickedBuilding != 0)
+    if (sv_ClickedBuildingObj != 0)
       sv_SendSelectedToBuilding();
   }
   ai_SelectedCount = 0;
@@ -5089,7 +5036,7 @@ void sv_HandleSelectionMouse(void) {
   for (j = 0; j < 768; j++) {
     c = &ai_Chars[j];
     if (c->scene != 0) {
-      if (c->selected != sv_SelectionFlags[j] && c->scene->flags.fading == 0) {
+      if (c->selected != sv_SelectionFlagsTab[j] && c->scene->flags.fading == 0) {
         if (c->selected != 0)
           d3t_SetGrey(c->scene->obj, 1);
         else
@@ -5097,7 +5044,7 @@ void sv_HandleSelectionMouse(void) {
       }
       if (c->selected != 0) {
         if (ai_SelectedCount == 0)
-          sv_SelectedChar = c;
+          sv_SelectedChrPtr = c;
         ai_SelectedCount++;
         if (c->bld != 0 && c->bld->id == c->scene->group &&
             (ai_FallbackBuilding != 0 ||
@@ -5105,7 +5052,7 @@ void sv_HandleSelectionMouse(void) {
           d2_AddPointerItem(c->picture, 1);
       }
     }
-    sv_SelectionFlags[j] = c->selected;
+    sv_SelectionFlagsTab[j] = c->selected;
   }
   if (dm_L.rup != 0 && ai_SelectedCount != 0)
     sv_ClearSelection();
@@ -5129,20 +5076,20 @@ void sv_MarkMasterCarts(void) {
     }
   }
 }
-/* 0x52c4a0, releases the speech bubble of the object o (the ch field of its sv_Bubbles record) */
+/* 0x52c4a0, releases the speech bubble of the object o (the ch field of its sv_BubblesArray record) */
 
 void sv_ReleaseBubble(int o) {
   int i;
 
   for (i = 0; i < 0x40; i++) {
-    if ((int)sv_Bubbles[i].ch == o) {
-      sv_Bubbles[i].ch = 0;
+    if ((int)sv_BubblesArray[i].ch == o) {
+      sv_BubblesArray[i].ch = 0;
       return;
     }
   }
 }
 /* 0x52c4e0, shows a speech bubble over the character ch (only one of the current scene, and one bubble per character): the text id
-   text, or the own text name, goes into a free sv_Bubbles record, else into the last one stamped before now; ch's delete
+   text, or the own text name, goes into a free sv_BubblesArray record, else into the last one stamped before now; ch's delete
    callback becomes sv_ReleaseBubble */
 
 void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
@@ -5152,11 +5099,11 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
   if (ch == 0 || ch->scene != d3_DefaultScene)
     return;
   for (i = 0; i < 0x40; i++) {
-    if (sv_Bubbles[i].ch == ch)
+    if (sv_BubblesArray[i].ch == ch)
       return;
   }
   for (i = 0; i < 0x40; i++) {
-    if (sv_Bubbles[i].ch == 0)
+    if (sv_BubblesArray[i].ch == 0)
       break;
   }
   if (i >= 0x40) {
@@ -5164,13 +5111,13 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
 
     i = -1;
     for (j = 0; j < 0x40; j++) {
-      if (sv_Bubbles[j].time < now)
+      if (sv_BubblesArray[j].time < now)
         i = j;
     }
     if (i == -1)
       return;
   }
-  b = &sv_Bubbles[i];
+  b = &sv_BubblesArray[i];
   b->time = d3_Time;
   b->ch = ch;
   b->text = text;
@@ -5210,7 +5157,7 @@ void sv_SpeakPicked(void) {
   else if (ai_FallbackBuilding != 0)
     b = ai_FallbackBuilding;
   if (b != 0)
-    cls = &ai_BTypes[b->type];
+    cls = &ai_BTypesPtr[b->type];
   if (ai_PickedChar != 0)
     gm_PermissionBits(ai_PlayerId, 0, 0, ai_PickedChar);
   if (ai_PickedChar != 0)
@@ -5279,7 +5226,7 @@ void sv_SpeakPicked(void) {
           break;
         case 0x14:
           if (c->bld != 0) {
-            if (ai_BTypes[c->bld->type].kind == ' ')
+            if (ai_BTypesPtr[c->bld->type].kind == ' ')
               txt_Format(
                   text,
                   util_Random(3) +
@@ -5373,7 +5320,7 @@ void sv_SpeakPicked(void) {
           break;
         case 0x8c:
           if (c->bld != 0) {
-            cls = &ai_BTypes[c->bld->type];
+            cls = &ai_BTypesPtr[c->bld->type];
             if (cls->kind == 0x1d)
               txt_Format(text,
                          util_Random(3) +
@@ -5451,16 +5398,16 @@ void sv_DrawBubbles(void) {
   D3RECT box;
 
   for (i = 0; i < 0x40; i++) {
-    if (sv_Bubbles[i].ch != 0 && d3_Time > sv_Bubbles[i].time + 300u)
-      sv_Bubbles[i].ch = 0;
+    if (sv_BubblesArray[i].ch != 0 && d3_Time > sv_BubblesArray[i].time + 300u)
+      sv_BubblesArray[i].ch = 0;
   }
   d2_SetFont(0x54);
   for (i = 0; i < 0x40; i++) {
-    ch = sv_Bubbles[i].ch;
-    if (ch == 0 || sv_Bubbles[i].ch->obj->scene != d3_DefaultScene)
+    ch = sv_BubblesArray[i].ch;
+    if (ch == 0 || sv_BubblesArray[i].ch->obj->scene != d3_DefaultScene)
       continue;
-    if (sv_Bubbles[i].ch->obj->type != 1) {
-      if (d3if_ScreenBox(sv_Bubbles[i].ch->obj, &box) == 0)
+    if (sv_BubblesArray[i].ch->obj->type != 1) {
+      if (d3if_ScreenBox(sv_BubblesArray[i].ch->obj, &box) == 0)
         continue;
     } else {
       low = ch->lowPolyBody;
@@ -5469,11 +5416,11 @@ void sv_DrawBubbles(void) {
     }
     y = box.top - 0x40;
     x = (box.right - box.left) / 2 - 0x50 + box.left;
-    if (sv_Bubbles[i].name[0] != 0)
-      d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf, sv_Bubbles[i].name, 0x28);
+    if (sv_BubblesArray[i].name[0] != 0)
+      d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf, sv_BubblesArray[i].name, 0x28);
     else
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
-                     txt_Ptrs[sv_Bubbles[i].text], 0x28);
+                     txt_Ptrs[sv_BubblesArray[i].text], 0x28);
     d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
   }
 }
@@ -5538,7 +5485,7 @@ found:
     d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
   }
 }
-/* 0x52d1e0, draws the text of every name plate (sv_NamePlates) above the screen box of its object (one with mesh data
+/* 0x52d1e0, draws the text of every name plate (sv_NameLabelsData) above the screen box of its object (one with mesh data
    or of type 0), then the names of the contact gates of the current scene (sv_DrawGateName)
    (the null test reads the plate's obj again, not the local: VC6 then walks the plates by obj, as the original) */
 
@@ -5549,12 +5496,12 @@ void sv_DrawNamePlates(void) {
 
   d2_SetFont(0x54);
   for (i = 0; i < 0x20; i++) {
-    o = sv_NamePlates[i].obj;
-    if (sv_NamePlates[i].obj != 0 && (o->info != 0 || o->type == 0) &&
+    o = sv_NameLabelsData[i].obj;
+    if (sv_NameLabelsData[i].obj != 0 && (o->info != 0 || o->type == 0) &&
         d3if_ScreenBox(o, &box) != 0) {
       y = box.top;
       x = (box.right - box.left) / 2 - 0x50 + box.left;
-      d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf, sv_NamePlates[i].text,
+      d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf, sv_NameLabelsData[i].text,
                      0x28);
       d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
     }
@@ -5641,54 +5588,54 @@ void sv_DrawBorderArrows(void) {
   pic = d2_GetPic(0x52c);
   if (sv_BorderViewX == -1) {
     right = 1;
-    if (d3_VecEqual(&d3_Camera->views[4].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[4].pos, &d3_Origin.v, 0.2f) == 0)
       right = 2;
   } else if (sv_BorderViewX == 1) {
     left = 1;
-    if (d3_VecEqual(&d3_Camera->views[3].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[3].pos, &d3_Origin.v, 0.2f) == 0)
       left = 2;
   } else if (sv_BorderViewX == 0) {
-    if (d3_VecEqual(&d3_Camera->views[3].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[3].pos, &d3_Origin.v, 0.2f) == 0)
       left = 1;
-    if (d3_VecEqual(&d3_Camera->views[4].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[4].pos, &d3_Origin.v, 0.2f) == 0)
       right = 1;
   }
   if (sv_BorderViewY == -1) {
     bottom = 1;
-    if (d3_VecEqual(&d3_Camera->views[1].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[1].pos, &d3_Origin.v, 0.2f) == 0)
       bottom = 2;
   } else if (sv_BorderViewY == 1) {
     top = 1;
-    if (d3_VecEqual(&d3_Camera->views[2].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[2].pos, &d3_Origin.v, 0.2f) == 0)
       top = 2;
   } else if (sv_BorderViewY == 0) {
-    if (d3_VecEqual(&d3_Camera->views[1].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[1].pos, &d3_Origin.v, 0.2f) == 0)
       bottom = 1;
-    if (d3_VecEqual(&d3_Camera->views[2].pos, &d3_Origin.v, 0.2f) == 0)
+    if (d3_VecEqual(&d3_pCamera->views[2].pos, &d3_Origin.v, 0.2f) == 0)
       top = 1;
   }
   d2_SetClipRect(0, 0, d2_ScreenSurf->w, d2_ScreenSurf->h);
   if (bottom == 2)
-    d2_DrawShape(d2_HalfScreenW - 0x10, d2_ScreenH - 0x20, d2_ScreenSurf, pic,
+    d2_DrawShape(d2_HalfScreenW - 0x10, d2_ScreenHVar - 0x20, d2_ScreenSurf, pic,
                  0);
   else if (bottom == 1)
-    d2_DrawShape(d2_HalfScreenW - 0x10, d2_ScreenH - 0x20, d2_ScreenSurf, pic,
+    d2_DrawShape(d2_HalfScreenW - 0x10, d2_ScreenHVar - 0x20, d2_ScreenSurf, pic,
                  1);
   if (left == 2)
     d2_DrawShape(4, d2_HalfScreenH, d2_ScreenSurf, pic, 2);
   else if (left == 1)
     d2_DrawShape(4, d2_HalfScreenH, d2_ScreenSurf, pic, 3);
   if (right == 2)
-    d2_DrawShape(d2_ScreenW - 0x96, d2_HalfScreenH, d2_ScreenSurf, pic, 4);
+    d2_DrawShape(d2_ScreenWidth - 0x96, d2_HalfScreenH, d2_ScreenSurf, pic, 4);
   else if (right == 1)
-    d2_DrawShape(d2_ScreenW - 0x96, d2_HalfScreenH, d2_ScreenSurf, pic, 5);
+    d2_DrawShape(d2_ScreenWidth - 0x96, d2_HalfScreenH, d2_ScreenSurf, pic, 5);
   if (top == 2)
     d2_DrawShape(d2_HalfScreenW - 0x10, 0x38, d2_ScreenSurf, pic, 6);
   else if (top == 1)
     d2_DrawShape(d2_HalfScreenW - 0x10, 0x38, d2_ScreenSurf, pic, 7);
 }
 /* 0x52d7a0, per frame: ends a running camera placement (d3t_CamMove), the camera put straight onto the stored view
-   (sv_ViewPos / sv_ViewRot) when the placement was heading there; outside a nested frame (or after that) a camera
+   (sv_CamPos_arr / sv_ViewRotEntries) when the placement was heading there; outside a nested frame (or after that) a camera
    off the stored view is moved back to it (sv_MoveCameraToView) and the focus object released (its event 3); in a
    nested frame the camera returns once the frame depth reaches sv_FocusDepth again, which releases the focus
    object too; then the selection is reset when an item is selected */
@@ -5699,22 +5646,22 @@ void sv_CameraFollow(void) {
 
   placed = 0;
   if (d3t_CamMove != 0) {
-    if (d3_VecEqual(&d3t_PlaceTarget, &sv_ViewPos.v, 0.1f) != 0) {
-      d3anim_FreePath(d3_Camera);
+    if (d3_VecEqual(&d3t_PlaceTarget, &sv_CamPos_arr.v, 0.1f) != 0) {
+      d3anim_FreePath(d3_pCamera);
       d3t_CamMove = 0;
       d3t_CamMoving = 0;
       placed = 1;
-      d3_SetObjectPos(d3_Camera, &sv_ViewPos.v);
-      d3_SetObjectRot(d3_Camera, &sv_ViewRot.v);
+      d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
+      d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);
     } else {
-      d3anim_FreePath(d3_Camera);
+      d3anim_FreePath(d3_pCamera);
       d3t_CamMove = 0;
       d3t_CamMoving = 0;
     }
   }
   if (sv_FrameDepth <= sv_FrameBase || placed) {
-    if ((d3_VecEqual(&d3_Camera->rotation, &sv_ViewRot.v, 0.1f) == 0 ||
-         d3_VecEqual(&d3_Camera->pos, &sv_ViewPos.v, 0.1f) == 0) &&
+    if ((d3_VecEqual(&d3_pCamera->rotation, &sv_ViewRotEntries.v, 0.1f) == 0 ||
+         d3_VecEqual(&d3_pCamera->pos, &sv_CamPos_arr.v, 0.1f) == 0) &&
         !placed) {
       sv_MoveCameraToView();
       if (sv_FocusObject != 0) {
@@ -5733,10 +5680,10 @@ void sv_CameraFollow(void) {
         ev[3].fn(sv_FocusObject, 3, ev[3].name, 0);
       sv_FocusObject = 0;
     }
-    if (sv_SelectedItem != 0)
+    if (sv_SelectedItemObj != 0)
       sv_ResetSelection();
   }
-  if (sv_SelectedItem != 0)
+  if (sv_SelectedItemObj != 0)
     sv_ResetSelection();
 }
 
@@ -5763,10 +5710,10 @@ void sv_HandleRightClick(unsigned fl) {
   bld = 0;
   if (dm_L.rup != 0 &&
       (sv_Frames[sv_FrameDepth].cb != ai_GameFrame || ai_SelectedCount != 0 ||
-       sv_SelectedItem != 0 || sv_SelectedChar != 0 || sv_SelectedObject != 0))
+       sv_SelectedItemObj != 0 || sv_SelectedChrPtr != 0 || sv_PickedObject != 0))
     sb_PlaySample(snd_SystemBank, "MausclickRechts_s_01", 1, 0x3f, 0x7f, 0, 0);
   if (he_ActiveSlot != 0) {
-    if (dm_L.rup == 0 && kb_Last != 0x1c)
+    if (dm_L.rup == 0 && dii_Last != 0x1c)
       return;
     job = he_ActiveSlot->ev;
     if (job != 0 &&
@@ -5777,18 +5724,18 @@ void sv_HandleRightClick(unsigned fl) {
     else
       he_ActivateSlot(0);
     di_ClearEvents(0x10);
-    if (kb_Last == 0x1c)
-      kb_Last = 0;
+    if (dii_Last == 0x1c)
+      dii_Last = 0;
     return;
   }
   if (dm_L.rup != 0 && d2_PointerObj != -1) {
     for (i = 0; i < 16; i++) {
       /* @original the slot's address is tested for null (a test VC6 keeps only when s
          is not the expression the other operands use) */
-      s = &he_EventSlots[i];
-      if (he_EventSlots[i].obj != -1 && s != 0 &&
-          d2_PointerObj == d2_Objs[he_EventSlots[i].obj].id) {
-        he_EventSlots[i].ev->stage = -1;
+      s = &he_EventSlots_tbl[i];
+      if (he_EventSlots_tbl[i].obj != -1 && s != 0 &&
+          d2_PointerObj == d2_Objs_ptr[he_EventSlots_tbl[i].obj].id) {
+        he_EventSlots_tbl[i].ev->stage = -1;
         he_SlotConfirmed = 0;
         di_ClearButtons();
         break;
@@ -5799,7 +5746,7 @@ void sv_HandleRightClick(unsigned fl) {
     goto done;
   ai_HandleMapKey();
   anm_Update();
-  if (dm_L.rup != 0 && sv_SelectedObject != 0 &&
+  if (dm_L.rup != 0 && sv_PickedObject != 0 &&
       sv_Frames[sv_FrameDepth].cb == ai_GameFrame)
     sv_ResetSelection();
   else {
@@ -5809,8 +5756,8 @@ void sv_HandleRightClick(unsigned fl) {
         sb_PlaySample(snd_RoomBank, "RaumWechseln_s", 1, 0x3f, 0x7f, 0, 0);
         ai_PlayerBuilding->mainRoom = sv_ClickedContact->id;
         sv_PopRequest = sv_FrameDepth - sv_FrameBase + 1;
-        d3_SetObjectPos(d3_Camera, &sv_ViewPos.v);
-        d3_SetObjectRot(d3_Camera, &sv_ViewRot.v);
+        d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
+        d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);
         sv_BorderViewX = 0;
         sv_BorderViewY = 0;
       }
@@ -5818,14 +5765,14 @@ void sv_HandleRightClick(unsigned fl) {
                sv_ClickedContact != 0 && ai_SelectedCount == 0 &&
                sv_OtherSelected == 0) {
       sv_PopRequest = sv_FrameDepth - sv_FrameBase + 1;
-      d3_SetObjectPos(d3_Camera, &sv_ViewPos.v);
-      d3_SetObjectRot(d3_Camera, &sv_ViewRot.v);
+      d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
+      d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);
       sv_BorderViewX = 0;
       sv_BorderViewY = 0;
     }
     if (dm_L.rup != 0 && (sv_OtherSelected != 0 ||
-                          (sv_SelectedItem != 0 &&
-                           ai_Goods[sv_SelectedItem->id].type == 0x1d))) {
+                          (sv_SelectedItemObj != 0 &&
+                           ai_Goods[sv_SelectedItemObj->id].type == 0x1d))) {
       sv_ResetSelection();
       di_ClearEvents(0x10);
     }
@@ -5840,15 +5787,15 @@ void sv_HandleRightClick(unsigned fl) {
     if (d3t_CamMove != 0) {
       if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0)
         goto done;
-      if (d3_VecEqual(&d3t_PlaceTarget, &sv_ViewPos.v, 0.1f) != 0) {
-        d3anim_FreePath(d3_Camera);
+      if (d3_VecEqual(&d3t_PlaceTarget, &sv_CamPos_arr.v, 0.1f) != 0) {
+        d3anim_FreePath(d3_pCamera);
         d3t_CamMove = 0;
         d3t_CamMoving = 0;
         placed = 1;
-        d3_SetObjectPos(d3_Camera, &sv_ViewPos.v);
-        d3_SetObjectRot(d3_Camera, &sv_ViewRot.v);
+        d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
+        d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);
       } else {
-        d3anim_FreePath(d3_Camera);
+        d3anim_FreePath(d3_pCamera);
         d3t_CamMove = 0;
         d3t_CamMoving = 0;
       }
@@ -5868,8 +5815,8 @@ void sv_HandleRightClick(unsigned fl) {
         sv_FocusObject = 0;
       }
       sv_ResetSelection();
-    } else if (d3_VecEqual(&d3_Camera->rotation, &sv_ViewRot.v, 0.1f) == 0 &&
-               d3_VecEqual(&d3_Camera->pos, &sv_ViewPos.v, 0.1f) == 0 &&
+    } else if (d3_VecEqual(&d3_pCamera->rotation, &sv_ViewRotEntries.v, 0.1f) == 0 &&
+               d3_VecEqual(&d3_pCamera->pos, &sv_CamPos_arr.v, 0.1f) == 0 &&
                !placed) {
       /* the camera is off the stored view: back to it */
       if (ai_PlayerBuilding != 0 || ai_FallbackBuilding != 0)
@@ -5885,7 +5832,7 @@ void sv_HandleRightClick(unsigned fl) {
       /* the camera is at the stored view: leave the room, or the building */
       if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0 &&
           sv_PanelShown == 0) {
-        if (sv_FrameDepth == sv_FrameBase && sv_SelectedItem != 0)
+        if (sv_FrameDepth == sv_FrameBase && sv_SelectedItemObj != 0)
           sv_ResetSelection();
         goto done;
       }
@@ -5916,8 +5863,8 @@ void sv_HandleRightClick(unsigned fl) {
       sv_PopRequest = 1;
       if (ai_PlayerBuilding != 0 && sv_PanelShown == 0)
         ai_PlayerBuilding = 0;
-      d3_SetObjectPos(d3_Camera, &sv_ViewPos.v);
-      d3_SetObjectRot(d3_Camera, &sv_ViewRot.v);
+      d3_SetObjectPos(d3_pCamera, &sv_CamPos_arr.v);
+      d3_SetObjectRot(d3_pCamera, &sv_ViewRotEntries.v);
       sv_BorderViewX = 0;
       sv_BorderViewY = 0;
     }
@@ -5953,23 +5900,23 @@ done:
 extern unsigned char sv_MenuOpen;
 extern char d3d_ZEnabled;
 
-/* 0x52e050, draws the hint text (d2_CaptionCopy) at the mouse position when it is not empty and the option
+/* 0x52e050, draws the hint text (d2_TitleCopyArr) at the mouse position when it is not empty and the option
    ai_GameSwitches byte 2 (show_cursor_txt) is set */
 void sv_DrawHint(void) {
-  if (d2_CaptionCopy[0] != 0 && ai_GameSwitches.byte[2] != 0) {
+  if (d2_TitleCopyArr[0] != 0 && ai_GameSwitches.byte[2] != 0) {
     d2_SetFont(0x54);
-    d2_DrawTextBox(d2_MouseX - 0x36, d2_MouseY + 0x34, 0xa0, 0x60,
-                   d2_ScreenSurf, d2_CaptionCopy, 0xa8);
+    d2_DrawTextBox(d2_iMouseX - 0x36, gfx_MouseY_val + 0x34, 0xa0, 0x60,
+                   d2_ScreenSurf, d2_TitleCopyArr, 0xa8);
     d2_AddDirty(d2_TextLeft, d2_TextTop, d2_TextDrawnW, d2_TextDrawnH);
   }
 }
-/* 0x52e0c0, draws the status line sv_StatusText (font 0x53, 600 wide, centred, at y 505 (the 0x8000 frame mask) or
+/* 0x52e0c0, draws the status line sv_StatusTextArr (font 0x53, 600 wide, centred, at y 505 (the 0x8000 frame mask) or
    575 scaled by d2_ScreenScale) and clears it 350 ms after sv_SetStatusText set it */
 
 void sv_DrawStatusText(void) {
   int x, y;
 
-  if (sv_StatusText[0] != 0) {
+  if (sv_StatusTextArr[0] != 0) {
     d2_SetFont(0x53);
     if ((sv_FrameMask & 0x8000) != 0) {
       x = d2_HalfScreenW - 300;
@@ -5978,37 +5925,37 @@ void sv_DrawStatusText(void) {
       x = d2_HalfScreenW - 300;
       y = (int)(d2_ScreenScale * 575.0f);
     }
-    d2_DrawTextBox(x, y, 600, 0x18, d2_ScreenSurf, sv_StatusText, 0x28);
+    d2_DrawTextBox(x, y, 600, 0x18, d2_ScreenSurf, sv_StatusTextArr, 0x28);
     d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
     if (d3_Time >= sv_StatusTime + 0x15e)
-      sv_StatusText[0] = 0;
+      sv_StatusTextArr[0] = 0;
   }
 }
-/* 0x52e170, clears the name plate records sv_NamePlates */
+/* 0x52e170, clears the name plate records sv_NameLabelsData */
 
 void sv_ClearNamePlates(void) {
   SVPLATE *p;
 
-  p = sv_NamePlates;
+  p = sv_NameLabelsData;
   do {
     p->obj = 0;
     p++;
-  } while ((int)p < (int)(sv_NamePlates + 0x20));
+  } while ((int)p < (int)(sv_NameLabelsData + 0x20));
 }
 /* 0x52e190, releases the name plates: the objects lose their pick mask (D3OBJECT.mask, which sv_RegisterNamePlate sets to 1), the records are cleared */
 
 void sv_ReleaseNamePlates(void) {
   SVPLATE *p;
 
-  p = sv_NamePlates;
+  p = sv_NameLabelsData;
   do {
     if (p->obj != 0)
       p->obj->mask = 0;
     p->obj = 0;
     p++;
-  } while ((int)p < (int)(sv_NamePlates + 0x20));
+  } while ((int)p < (int)(sv_NameLabelsData + 0x20));
 }
-/* 0x52e1c0, registers the name plate of the object called name (sv_NamePlates, 0x20 records): an existing plate of that
+/* 0x52e1c0, registers the name plate of the object called name (sv_NameLabelsData, 0x20 records): an existing plate of that
    name is kept, else the first free record gets the object (d3t_FindObject), the pointer look and the text; the
    object becomes pickable (mask 1). Returns the object, 0 when it is not found or all records are used (the
    "RegisterStatusText()" message is formatted but not shown) */
@@ -6018,36 +5965,36 @@ D3OBJECT *sv_RegisterNamePlate(char *name, char *text, int look) {
   char msg[0x100];
 
   for (i = 0; i < 0x20; i++) {
-    if (sv_NamePlates[i].obj != 0 && strcmp(sv_NamePlates[i].name, name) == 0) {
-      sv_NamePlates[i].obj->mask = 1;
-      return sv_NamePlates[i].obj;
+    if (sv_NameLabelsData[i].obj != 0 && strcmp(sv_NameLabelsData[i].name, name) == 0) {
+      sv_NameLabelsData[i].obj->mask = 1;
+      return sv_NameLabelsData[i].obj;
     }
   }
   for (i = 0; i < 0x20; i++) {
-    if (sv_NamePlates[i].obj == 0)
+    if (sv_NameLabelsData[i].obj == 0)
       break;
   }
   if (i >= 0x20) {
     sprintf(msg, "RegisterStatusText(): Too many Objects:%s", name);
     return 0;
   }
-  sv_NamePlates[i].obj = d3t_FindObject(name, 2);
-  if (sv_NamePlates[i].obj == 0) {
+  sv_NameLabelsData[i].obj = d3t_FindObject(name, 2);
+  if (sv_NameLabelsData[i].obj == 0) {
     sprintf(msg, "RegisterStatusText(): Object not found: %s", name);
     return 0;
   }
-  sv_NamePlates[i].look = look;
-  strncpy(sv_NamePlates[i].text, text, 0x80);
-  strncpy(sv_NamePlates[i].name, name, 0x40);
-  sv_NamePlates[i].text[0x7f] = 0;
-  sv_NamePlates[i].name[0x3f] = 0;
-  sv_NamePlates[i].obj->mask = 1;
-  return sv_NamePlates[i].obj;
+  sv_NameLabelsData[i].look = look;
+  strncpy(sv_NameLabelsData[i].text, text, 0x80);
+  strncpy(sv_NameLabelsData[i].name, name, 0x40);
+  sv_NameLabelsData[i].text[0x7f] = 0;
+  sv_NameLabelsData[i].name[0x3f] = 0;
+  sv_NameLabelsData[i].obj->mask = 1;
+  return sv_NameLabelsData[i].obj;
 }
-/* 0x52e330, sets the status line text sv_StatusText and its time stamp sv_StatusTime (d3_Time) */
+/* 0x52e330, sets the status line text sv_StatusTextArr and its time stamp sv_StatusTime (d3_Time) */
 
 void sv_SetStatusText(char *s) {
-  strcpy(sv_StatusText, s);
+  strcpy(sv_StatusTextArr, s);
   sv_StatusTime = d3_Time;
 }
 /* 0x52e350, creates n buttons (d2_WinCreateSlider kind 0xbf, font 0x53) in a row in the window f at the height y, the
@@ -6062,7 +6009,7 @@ void sv_ButtonRow(int f, int y, int *out, int n, ...) {
   va_list ap;
 
   wmax = 0;
-  win = &d2_Wins[f];
+  win = &d2_WinsTbl[f];
   va_start(ap, n);
   for (i = 0; i < n; i++) {
     s = va_arg(ap, char *);
@@ -6086,7 +6033,7 @@ void sv_ButtonRow(int f, int y, int *out, int n, ...) {
   for (i = 0; i < n; i++, x += step) {
     id = d2_WinCreateSlider(x - wmax / 2, y, 0xbf, labels[i], f);
     out[i] = id;
-    d2_Objs[id].font = 0x53;
+    d2_Objs_ptr[id].font = 0x53;
     d2_SetObjWidth(id, wmax);
   }
 }
@@ -6102,7 +6049,7 @@ void sv_TabButtonRow(int f, int y, int *out, int n, ...) {
   va_list ap;
 
   wmax = 0;
-  win = &d2_Wins[f];
+  win = &d2_WinsTbl[f];
   va_start(ap, n);
   for (i = 0; i < n; i++) {
     s = va_arg(ap, char *);
@@ -6126,12 +6073,12 @@ void sv_TabButtonRow(int f, int y, int *out, int n, ...) {
   for (i = 0; i < n; i++, x += step) {
     id = d2_WinCreateSlider(x - wmax / 2, y, 0xc5, labels[i], f);
     out[i] = id;
-    d2_Objs[id].font = 0x54;
+    d2_Objs_ptr[id].font = 0x54;
     d2_SetObjWidth(id, wmax);
   }
 }
 
-/* 0x52e600, on != 0: disables (D2OBJ.disabled) every used d2 object that draws into an active, enabled view (d2_Views)
+/* 0x52e600, on != 0: disables (D2OBJ.disabled) every used d2 object that draws into an active, enabled view (d2_Views_jzo5)
    and is not disabled yet, remembering it in sv_DisabledWidgets; on == 0: enables the remembered objects again */
 void sv_DisableVisibleWidgets(int on) {
   D2VIEW *v;
@@ -6141,10 +6088,10 @@ void sv_DisableVisibleWidgets(int on) {
   if (on != 0) {
     sv_DisabledCount = 0;
     for (k = 0; k < 0x30; k++) {
-      if (d2_Views[k].active != 0 && d2_Views[k].enabled != 0) {
-        v = &d2_Views[k];
+      if (d2_Views_jzo5[k].active != 0 && d2_Views_jzo5[k].enabled != 0) {
+        v = &d2_Views_jzo5[k];
         for (i = 0; i < 0x300; i++) {
-          o = &d2_Objs[i];
+          o = &d2_Objs_ptr[i];
           if (o->type != 0 && o->buf == v && o->disabled == 0) {
             sv_DisabledWidgets[sv_DisabledCount++] = i;
             o->disabled = 1;
@@ -6155,7 +6102,7 @@ void sv_DisableVisibleWidgets(int on) {
     return;
   }
   for (i = 0; i < sv_DisabledCount; i++)
-    d2_Objs[sv_DisabledWidgets[i]].disabled = 0;
+    d2_Objs_ptr[sv_DisabledWidgets[i]].disabled = 0;
 }
 /* 0x52e6d0, puts the frame pictures into the building window f (ai_ProductionWindow, ai_TradeSearchWindow, ..): the
    title c at (0xb, 9) (0: the current building's kind picture 0x427 + type, 0x520 without a building), the kind
@@ -6192,10 +6139,10 @@ void sv_OpenWindowFrame(int f, int b, int c) {
     d2_WinOpenPic(0x1f7, 0x43, 0x73e, f);
     d2_WinOpenPic(0, 0x1a8, 0x73c, f);
   }
-  d2_Wins[d2_LastWindow].padl = 0x18;
-  d2_Wins[d2_LastWindow].padt = 0x18;
-  d2_Wins[d2_LastWindow].padr = 0x18;
-  d2_Wins[d2_LastWindow].padb = 0x18;
+  d2_WinsTbl[d2_LastWindow].padl = 0x18;
+  d2_WinsTbl[d2_LastWindow].padt = 0x18;
+  d2_WinsTbl[d2_LastWindow].padr = 0x18;
+  d2_WinsTbl[d2_LastWindow].padb = 0x18;
 }
 /* 0x52e860, gives the window g scroll controls in the window f: the up button (picture 3) at (x, y) and the down button
    (picture 4) at (x, y + 0x2a), both style 3, interactive, owned by g, and the empty text between them (font 0x54,
@@ -6207,25 +6154,25 @@ int sv_CreateScrollButtons(int x, int y, int f, int g, int step, int *down,
   D2WIN *w;
   int id;
 
-  w = &d2_Wins[g];
+  w = &d2_WinsTbl[g];
   id = d2_WinOpenPic(x, y, 3, f);
   *up = id;
-  d2_Wins[f].btnup = id;
-  d2_Objs[*up].interactive = 1;
-  d2_Objs[*up].style = 3;
+  d2_WinsTbl[f].btnup = id;
+  d2_Objs_ptr[*up].interactive = 1;
+  d2_Objs_ptr[*up].style = 3;
   id = d2_WinOpenPic(x, y + 0x2a, 4, f);
   *down = id;
-  d2_Wins[f].btndown = id;
-  d2_Objs[*down].interactive = 1;
-  d2_Objs[*down].style = 3;
-  d2_Objs[*down].winIndex = g;
-  d2_Objs[*up].winIndex = g;
-  id = d2_CreateWinText(x - 0x13, y + 0x19, ch_EmptyName, f);
+  d2_WinsTbl[f].btndown = id;
+  d2_Objs_ptr[*down].interactive = 1;
+  d2_Objs_ptr[*down].style = 3;
+  d2_Objs_ptr[*down].winIndex = g;
+  d2_Objs_ptr[*up].winIndex = g;
+  id = d2_CreateWinText(x - 0x13, y + 0x19, "", f);
   *bar = id;
-  d2_Wins[f].bar = id;
-  d2_Objs[*bar].font = 0x54;
-  d2_Objs[*bar].centred = 1;
-  d2_Objs[*bar].w = 0x30;
+  d2_WinsTbl[f].bar = id;
+  d2_Objs_ptr[*bar].font = 0x54;
+  d2_Objs_ptr[*bar].centred = 1;
+  d2_Objs_ptr[*bar].w = 0x30;
   w->scrollY = 0;
   w->visible = step;
   return 1;
@@ -6234,13 +6181,13 @@ int sv_CreateScrollButtons(int x, int y, int f, int g, int step, int *down,
    (bgpic != -1) the form takes the picture's w / h and the borders 0x18 / 0x18 / 0x1b / 0xb */
 
 void sv_FitForm(int f) {
-  if (d2_Wins[f].bgpic != -1) {
-    d2_Wins[f].w = d2_Pics[d2_Wins[f].bgpic].w;
-    d2_Wins[f].h = d2_Pics[d2_Wins[f].bgpic].h;
-    d2_Wins[f].padl = 0x18;
-    d2_Wins[f].padt = 0x18;
-    d2_Wins[f].padr = 0x1b;
-    d2_Wins[f].padb = 0xb;
+  if (d2_WinsTbl[f].bgpic != -1) {
+    d2_WinsTbl[f].w = d2_Pics[d2_WinsTbl[f].bgpic].w;
+    d2_WinsTbl[f].h = d2_Pics[d2_WinsTbl[f].bgpic].h;
+    d2_WinsTbl[f].padl = 0x18;
+    d2_WinsTbl[f].padt = 0x18;
+    d2_WinsTbl[f].padr = 0x1b;
+    d2_WinsTbl[f].padb = 0xb;
   }
 }
 /* 0x52eaa0, draws the value as a row of picture tiles at (x, y) in the window d2_LastWindow: n = value / 21 (one
@@ -6312,28 +6259,28 @@ void sv_DrawBalanceBar(int x, int y, AICHAR *c, int skill, int k) {
       d2_WinOpenPic(i * w + x, y, k + 1, d2_LastWindow);
   }
 }
-/* 0x52ee50, starts the rubber band selection (sv_BandActive = 1): both corners of sv_Band are the mouse position
-   dm_L clamped to the view rectangle d3_Viewport (right / bottom exclusive). */
+/* 0x52ee50, starts the rubber band selection (sv_BandActive = 1): both corners of sv_StripEntries are the mouse position
+   dm_L clamped to the view rectangle d3engine_ViewportInfo (right / bottom exclusive). */
 
 void sv_StartBand(void) {
   int x, y;
 
-  x = min(max(d3_Viewport.left, dm_L.x), d3_Viewport.right - 1);
-  y = min(max(d3_Viewport.top, dm_L.y), d3_Viewport.bottom - 1);
-  sv_Band.x0 = x;
-  sv_Band.x1 = x;
+  x = min(max(d3engine_ViewportInfo.left, dm_L.x), d3engine_ViewportInfo.right - 1);
+  y = min(max(d3engine_ViewportInfo.top, dm_L.y), d3engine_ViewportInfo.bottom - 1);
+  sv_StripEntries.x0 = x;
+  sv_StripEntries.x1 = x;
   sv_BandActive = 1;
-  sv_Band.y0 = y;
-  sv_Band.y1 = y;
+  sv_StripEntries.y0 = y;
+  sv_StripEntries.y1 = y;
 }
 /* 0x52eed0, ends the rubber band selection */
 
 void sv_EndBand(void) { sv_BandActive = 0; }
-/* 0x52eee0, during the rubber band: moves sv_Band's mouse corner (clamped to d3_Viewport like sv_StartBand) and
-   selects the characters of ai_SceneChars the band holds: a live character the player may select
+/* 0x52eee0, during the rubber band: moves sv_StripEntries's mouse corner (clamped to d3engine_ViewportInfo like sv_StartBand) and
+   selects the characters of ai_SceneCharsEntries the band holds: a live character the player may select
    (gm_PermissionBits 0x800) whose body stands in d3_DefaultScene and has mesh data; its screen position is the
    centre of the body's first 8 transformed vertices (the bounding box corners, camera space) projected with
-   d3_ScaleX / d3_ScaleY around d3_CenterX / d3_CenterY (the 1 / z truncated to an int, as the original does).
+   d3_ScaleXVal / d3e_ScaleY around d3_XCenter / d3_flCentreY (the 1 / z truncated to an int, as the original does).
    @original: three compiler-steering quirks give the original's `mov ecx,[eax+0x1cc] .. mov eax,ecx; mov ecx,8;
    mov eax,[eax]` (all three leave no code; journal sv_UpdateBand):
    - n holds the surface handle and then the vertex count (`v = (D3VERTEX *)n; n = 8; v = *v`): VC6 keeps the
@@ -6352,14 +6299,14 @@ void sv_UpdateBand(void) {
 
   if (sv_BandActive == 0)
     return;
-  sv_Band.x1 = min(max(d3_Viewport.left, dm_L.x), d3_Viewport.right - 1);
-  sv_Band.y1 = min(max(d3_Viewport.top, dm_L.y), d3_Viewport.bottom - 1);
-  left = min(sv_Band.x0, sv_Band.x1);
-  top = min(sv_Band.y0, sv_Band.y1);
-  right = max(sv_Band.x0, sv_Band.x1);
-  bottom = max(sv_Band.y0, sv_Band.y1);
+  sv_StripEntries.x1 = min(max(d3engine_ViewportInfo.left, dm_L.x), d3engine_ViewportInfo.right - 1);
+  sv_StripEntries.y1 = min(max(d3engine_ViewportInfo.top, dm_L.y), d3engine_ViewportInfo.bottom - 1);
+  left = min(sv_StripEntries.x0, sv_StripEntries.x1);
+  top = min(sv_StripEntries.y0, sv_StripEntries.y1);
+  right = max(sv_StripEntries.x0, sv_StripEntries.x1);
+  bottom = max(sv_StripEntries.y0, sv_StripEntries.y1);
   for (i = 0; i < 0x20; i++) {
-    c = ai_SceneChars[i];
+    c = ai_SceneCharsEntries[i];
     if (c == 0 || c->health == 0)
       continue;
     bits = gm_PermissionBits(ai_PlayerId, 0, 0, c);
@@ -6386,8 +6333,8 @@ void sv_UpdateBand(void) {
     p.y *= 0.125;
     p.z *= 0.125;
     iz = (int)(1.0 / p.z);
-    sx = (int)(d3_ScaleX * iz * p.x + d3_CenterX);
-    sy = (int)(d3_ScaleY * iz * p.y + d3_CenterY);
+    sx = (int)(d3_ScaleXVal * iz * p.x + d3_XCenter);
+    sy = (int)(d3e_ScaleY * iz * p.y + d3_flCentreY);
     if (sx >= left && sx <= right && sy >= top && sy <= bottom)
       c->selected = 1;
   }
@@ -6404,14 +6351,14 @@ void sv_UpdateBandLed(void) {
 
   if (sv_BandActive == 0)
     return;
-  sv_Band.x1 = min(max(d3_Viewport.left, dm_L.x), d3_Viewport.right - 1);
-  sv_Band.y1 = min(max(d3_Viewport.top, dm_L.y), d3_Viewport.bottom - 1);
-  left = min(sv_Band.x0, sv_Band.x1);
-  top = min(sv_Band.y0, sv_Band.y1);
-  right = max(sv_Band.x0, sv_Band.x1);
-  bottom = max(sv_Band.y0, sv_Band.y1);
+  sv_StripEntries.x1 = min(max(d3engine_ViewportInfo.left, dm_L.x), d3engine_ViewportInfo.right - 1);
+  sv_StripEntries.y1 = min(max(d3engine_ViewportInfo.top, dm_L.y), d3engine_ViewportInfo.bottom - 1);
+  left = min(sv_StripEntries.x0, sv_StripEntries.x1);
+  top = min(sv_StripEntries.y0, sv_StripEntries.y1);
+  right = max(sv_StripEntries.x0, sv_StripEntries.x1);
+  bottom = max(sv_StripEntries.y0, sv_StripEntries.y1);
   for (i = 0; i < 0x20; i++) {
-    c = ai_SceneChars[i];
+    c = ai_SceneCharsEntries[i];
     if (c == 0 || c->health == 0)
       continue;
     bits = ai_LedSelectBits(ai_PlayerId, c);
@@ -6439,31 +6386,31 @@ void sv_UpdateBandLed(void) {
     p.y *= 0.125;
     p.z *= 0.125;
     iz = (int)(1.0 / p.z);
-    sx = (int)(d3_ScaleX * iz * p.x + d3_CenterX);
-    sy = (int)(d3_ScaleY * iz * p.y + d3_CenterY);
+    sx = (int)(d3_ScaleXVal * iz * p.x + d3_XCenter);
+    sy = (int)(d3e_ScaleY * iz * p.y + d3_flCentreY);
     if (sx >= left && sx <= right && sy >= top && sy <= bottom)
       c->selected = 1;
   }
 }
 
-/* 0x52f2c0, draws the rubber band rectangle (four dd_Line in colour -1) between the corners of sv_Band while
+/* 0x52f2c0, draws the rubber band rectangle (four dd_Line in colour -1) between the corners of sv_StripEntries while
    sv_BandActive is set */
 void sv_DrawRubberBand(void) {
   if (sv_BandActive != 0) {
-    dd_Line(sv_Band.x0, sv_Band.y0, sv_Band.x1, sv_Band.y0, -1);
-    dd_Line(sv_Band.x1, sv_Band.y0, sv_Band.x1, sv_Band.y1 + 1, -1);
-    dd_Line(sv_Band.x1, sv_Band.y1, sv_Band.x0, sv_Band.y1, -1);
-    dd_Line(sv_Band.x0, sv_Band.y1, sv_Band.x0, sv_Band.y0, -1);
+    dd_Line(sv_StripEntries.x0, sv_StripEntries.y0, sv_StripEntries.x1, sv_StripEntries.y0, -1);
+    dd_Line(sv_StripEntries.x1, sv_StripEntries.y0, sv_StripEntries.x1, sv_StripEntries.y1 + 1, -1);
+    dd_Line(sv_StripEntries.x1, sv_StripEntries.y1, sv_StripEntries.x0, sv_StripEntries.y1, -1);
+    dd_Line(sv_StripEntries.x0, sv_StripEntries.y1, sv_StripEntries.x0, sv_StripEntries.y0, -1);
   }
 }
 /* 0x52f340, the page keys of the book: the button 0x767 turns forward (sv_BookForward), 0x768 backward (sv_BookBack) */
 
 void sv_BookKeys(SVBOOK *bk) {
-  if (d2_ClickedId == 0x767) {
+  if (d2_ClickId == 0x767) {
     sv_BookForward(bk);
     return;
   }
-  if (d2_ClickedId == 0x768)
+  if (d2_ClickId == 0x768)
     sv_BookBack(bk);
 }
 /* 0x52f360, opens a book: the model named model (d3t_FindObject), or, given the scene object name at, a copy of it
@@ -6556,6 +6503,20 @@ void sv_CloseBook(SVBOOK *bk) {
     sb_PlaySample(snd_BookBank, "Zuklappen_s", 1, 0x3f, 0x7f, 0, 0);
   }
 }
+/* unlinked, removed by /OPT:REF: the first user of the double 1.47 (sv's literal between sv_UpdateBand's 0.125 and
+   sv_AdvanceGame's 0.00625f; its first surviving user is he_b): tilts the model of the open book bk up, its rotation
+   about x lifted by 1.47 */
+
+void sv_TiltBook(SVBOOK *bk) {
+  D3VECTOR rot;
+
+  if (bk != 0) {
+    rot.x = (float)(bk->obj->rotation.x + 1.47);
+    rot.y = bk->obj->rotation.y;
+    rot.z = bk->obj->rotation.z;
+    d3_SetObjectRot(bk->obj, &rot);
+  }
+}
 /* 0x52f600, the per frame update of an open book: disables the page views outside the shown pair (page, page + 1),
    turns the book on a click (dm_L.lup) on its backward / forward button, redraws one page of the shown pair (the
    one sv_BookPhase picks; the phase flips every frame). */
@@ -6632,7 +6593,7 @@ int sv_TurnBook(SVBOOK *bk, signed char dir) {
       d2_SetViewTextures(bk->views[pg], top, bottom);
       d2_EnableViewObjects(bk->views[pg], 1);
     } else {
-      d2_SetViewTextures(bk->views[pg], ch_EmptyName, ch_EmptyName);
+      d2_SetViewTextures(bk->views[pg], "", "");
       d2_EnableViewObjects(bk->views[pg], 0);
     }
   }
@@ -6690,8 +6651,8 @@ void sv_ScrollFormAnimate(void) {
     f = ((d2_LastWindowPtr->scrollY) / 6) % 0xc;
     if (f < 0)
       f = 0;
-    d2_Objs[sv_ScrollEndTop].input = f;
-    d2_Objs[sv_ScrollEndBottom].input = f;
+    d2_Objs_ptr[sv_ScrollEndTop].input = f;
+    d2_Objs_ptr[sv_ScrollEndBottom].input = f;
   }
 }
 /* 0x52fb50, requests popping the frame stack down to the frame whose callback is cb: sets sv_PopRequest to its distance from the top sv_FrameDepth (nothing when cb is not on the stack) */
@@ -6706,20 +6667,20 @@ void sv_PopTo(void (*cb)()) {
     }
   }
 }
-/* 0x52fb80, pumps the messages of the game window main_Window (reading them into sv_Message): WM_QUIT sets main_QuitProgram; returns 1 */
+/* 0x52fb80, pumps the messages of the game window main_Window (reading them into sv_MessageTbl): WM_QUIT sets main_QuitProgram; returns 1 */
 
 int sv_PumpMessages(void) {
   int r;
 
-  r = PeekMessageA(&sv_Message, main_Window, 0, 0, 0);
+  r = PeekMessageA(&sv_MessageTbl, main_Window, 0, 0, 0);
   while (r != 0) {
-    if (GetMessageA(&sv_Message, main_Window, 0, 0) == 0)
+    if (GetMessageA(&sv_MessageTbl, main_Window, 0, 0) == 0)
       main_QuitProgram = 1;
     else {
-      TranslateMessage(&sv_Message);
-      DispatchMessageA(&sv_Message);
+      TranslateMessage(&sv_MessageTbl);
+      DispatchMessageA(&sv_MessageTbl);
     }
-    r = PeekMessageA(&sv_Message, main_Window, 0, 0, 0);
+    r = PeekMessageA(&sv_MessageTbl, main_Window, 0, 0, 0);
   }
   return 1;
 }
@@ -6764,7 +6725,7 @@ void sv_BroadcastText(unsigned fl, char *t) {
     sv_SetStatusText(t);
     sv_RunFrame(0, fl);
   }
-  sv_SetStatusText(ch_EmptyName);
+  sv_SetStatusText("");
 }
 /* 0x52fd80, like 0x52fcf0 with the key mask 0x60d360 | 0x210000 and no clearing of the status line */
 
@@ -6788,13 +6749,13 @@ void sv_PumpNet(void) {
   cm_ExecCommands();
 }
 typedef struct
-    SVCHATMSG { /* 0x80 bytes, the data of message 0x4b (cm_SendChat; cm.c's handler appends text to cm_ChatLog) */
+    SVCHATMSG { /* 0x80 bytes, the data of message 0x4b (cm_SendChat; cm.c's handler appends text to cm_ChatLogList) */
   int to[8];    /* +0x00, the netIds of the checked recipients (AICHAR.netId) */
   char text[0x60]; /* +0x20, "$<colour>FF " + the typed line + "$A" */
 } SVCHATMSG;
 
 /* 0x52fe10, the chat console form "misc\chatconsole", also its own sv_RunFrame callback: one recipient button per human player (AICHAR.kind 7, the portrait ref54,
-   the state kept in sv_ChatRecipients), the chat log cm_ChatLog and an input line; Enter or the send button sends the line coloured by the player's ref54
+   the state kept in sv_ChatRecipients), the chat log cm_ChatLogList and an input line; Enter or the send button sends the line coloured by the player's ref54
    to the checked players (cm_SendChat) and closes the form, the right button or Escape closes it */
 void sv_ChatConsole(void) {
   int ids[8];
@@ -6818,8 +6779,8 @@ void sv_ChatConsole(void) {
     if (ai_Chars[k].kind == 7) {
       w = d2_WinOpenPic(i * 0x30 + 100, 4, ai_Chars[k].ref54, d2_LastWindow);
       ids[i] = w;
-      d2_Objs[w].checkable = 1;
-      d2_Objs[w].user = &ai_Chars[k];
+      d2_Objs_ptr[w].checkable = 1;
+      d2_Objs_ptr[w].user = &ai_Chars[k];
       d2_SetObjValue(w, sv_ChatRecipients[i]);
       i++;
     }
@@ -6829,25 +6790,25 @@ void sv_ChatConsole(void) {
   d2_SetObjFont(w, 0x54);
   d2_SetForm(f, 2);
   ed = d2_GetWinObj(
-      f, 2, io_PrintText(TXT_OPTIONEN_NETZWERK_CHAT_NACHRICHT, ch_EmptyName));
+      f, 2, io_PrintText(TXT_OPTIONEN_NETZWERK_CHAT_NACHRICHT, ""));
   d2_SetObjMax(ed, 0x60);
   while (sv_RunFrame(sv_ChatConsole, 0x657c7) != 0) {
     d2_SetForm(f, 1);
     io_PrintText((intptr_t)"$C");
-    io_PrintText((intptr_t)cm_ChatLog);
-    if (dm_L.rup != 0 || kb_Last == 1)
+    io_PrintText((intptr_t)cm_ChatLogList);
+    if (dm_L.rup != 0 || dii_Last == 1)
       sv_PopRequest = 1;
     d2_FocusInput(ed);
-    if ((d2_ClickedId != -1 || kb_Last == 0x1c) &&
-        (d2_PointerObj == w || kb_Last == 0x1c)) {
+    if ((d2_ClickId != -1 || dii_Last == 0x1c) &&
+        (d2_PointerObj == w || dii_Last == 0x1c)) {
       for (i = 0; i < 8; i++) {
         if (ids[i] != -1 && d2_GetObjValue(ids[i]) != 0)
-          msg.to[i] = ((AICHAR *)d2_Objs[ids[i]].user)->netId;
+          msg.to[i] = ((AICHAR *)d2_Objs_ptr[ids[i]].user)->netId;
       }
       sprintf(msg.text, "$%iFF ", ai_Chars[ai_PlayerId].ref54 - 0x59a);
       strcat(msg.text, (char *)d2_GetObjValue(ed));
       strcat(msg.text, "$A");
-      d2_SetObjValue(ed, ch_EmptyName);
+      d2_SetObjValue(ed, "");
       cm_SendChat(&msg);
       sv_PopRequest = 1;
     }
@@ -6857,7 +6818,7 @@ void sv_ChatConsole(void) {
       sv_ChatRecipients[i] = d2_GetObjValue(ids[i]);
   }
   d2_CloseView(f);
-  kb_Last = 0;
+  dii_Last = 0;
 }
 /* 0x530100, shows / hides the quick chat strip "misc\quickchat" (sv_QuickChatForm) with the chat log: visible while a chat line is fresh (sv_ChatTime + 0x23a ms)
    and the chat console sv_ChatConsole is not the top frame */
@@ -6876,7 +6837,7 @@ void sv_UpdateQuickChat(void) {
   if (sv_QuickChatForm != -1) {
     d2_SetForm(sv_QuickChatForm, 0);
     io_PrintText((intptr_t)"$C");
-    io_PrintText((intptr_t)cm_ChatLog);
+    io_PrintText((intptr_t)cm_ChatLogList);
   }
 }
 
@@ -6895,91 +6856,91 @@ void sv_UpdateWeather(void) {
   int c, k;
   SVSKYREC *sky;
   /* clang-format off */
-  struct D3TRAIN *rain = d3t_Rain;  /* @original: unused; naming d3t_Rain before sv_WeatherHour
+  struct D3TRAIN *rain = d3t_RainCur;  /* @original: unused; naming d3t_RainCur before sv_WeatherHourState
                                                          makes VC6 reload it first after the rain call (esi before ecx) */
   /* clang-format on */
 
-  sv_WeatherHour = ai_Time.hour;
-  if (d3t_Snow != 0)
-    d3t_SetSnow(d3t_Snow, 1, 1, sv_Weather.clouds[sv_WeatherHour], 1000);
-  if (d3t_Rain != 0) {
-    if (d3t_Snow != 0) {
-      if (sv_Weather.clouds[sv_WeatherHour] & 1)
-        d3t_SetRain(d3t_Rain, 1, 1, (int)sv_Weather.clouds[sv_WeatherHour] / 5,
+  sv_WeatherHourState = ai_Time_rec.hour;
+  if (d3t_SnowfallCurrent != 0)
+    d3t_SetSnow(d3t_SnowfallCurrent, 1, 1, sv_Weather.clouds[sv_WeatherHourState], 1000);
+  if (d3t_RainCur != 0) {
+    if (d3t_SnowfallCurrent != 0) {
+      if (sv_Weather.clouds[sv_WeatherHourState] & 1)
+        d3t_SetRain(d3t_RainCur, 1, 1, (int)sv_Weather.clouds[sv_WeatherHourState] / 5,
                     1000);
       else
-        d3t_SetRain(d3t_Rain, 1, 1, 0, 1000);
+        d3t_SetRain(d3t_RainCur, 1, 1, 0, 1000);
     } else
-      d3t_SetRain(d3t_Rain, 1, 1, sv_Weather.clouds[sv_WeatherHour], 1000);
+      d3t_SetRain(d3t_RainCur, 1, 1, sv_Weather.clouds[sv_WeatherHourState], 1000);
   }
-  wx = sv_Weather.windX[sv_WeatherHour];
-  wy = sv_Weather.windY[sv_WeatherHour];
-  c = sv_Weather.clouds[(sv_WeatherHour + 23) % 24];
-  if (c <= (int)sv_Weather.clouds[sv_WeatherHour])
-    c = sv_Weather.clouds[sv_WeatherHour];
-  if (c <= (int)sv_Weather.clouds[(sv_WeatherHour + 1) % 24])
-    c = sv_Weather.clouds[(sv_WeatherHour + 1) % 24];
-  if (d3t_Snow != 0)
-    d3t_SetSnow(d3t_Snow, 1, 2, (int)(-wx * (double)c * 2.0),
+  wx = sv_Weather.windX[sv_WeatherHourState];
+  wy = sv_Weather.windY[sv_WeatherHourState];
+  c = sv_Weather.clouds[(sv_WeatherHourState + 23) % 24];
+  if (c <= (int)sv_Weather.clouds[sv_WeatherHourState])
+    c = sv_Weather.clouds[sv_WeatherHourState];
+  if (c <= (int)sv_Weather.clouds[(sv_WeatherHourState + 1) % 24])
+    c = sv_Weather.clouds[(sv_WeatherHourState + 1) % 24];
+  if (d3t_SnowfallCurrent != 0)
+    d3t_SetSnow(d3t_SnowfallCurrent, 1, 2, (int)(-wx * (double)c * 2.0),
                 (int)(-wy * (double)c * 2.0), 1000);
-  if (d3t_Rain != 0)
-    d3t_SetRain(d3t_Rain, 1, 2, (int)(-wx * (double)c * 0.5),
+  if (d3t_RainCur != 0)
+    d3t_SetRain(d3t_RainCur, 1, 2, (int)(-wx * (double)c * 0.5),
                 (int)(-wy * (double)c * 0.5), 1000);
   if (d3_Sky != 0) {
     w = (float)(sqrt(wy * wy + wx * wx) * (c + 0x96) * 0.125);
-    if (d3_SkyLayers[1]->alpha == 0) {
+    if (d3_SkyLevelsTable[1]->alpha == 0) {
       if (c < 0x32) {
         k = util_Random(4);
-        if (strcmpi(d3_SkyLayers[1]->t->name, sv_SkyFair[k].name) == 0)
+        if (strcmpi(d3_SkyLevelsTable[1]->t->name, sv_SkyFair[k].name) == 0)
           k++;
         sky = &sv_SkyFair[k];
       } else if (c < 0x96) {
         k = util_Random(3);
-        if (strcmpi(d3_SkyLayers[1]->t->name, sv_SkyMedium[k].name) == 0)
+        if (strcmpi(d3_SkyLevelsTable[1]->t->name, sv_SkyMedium[k].name) == 0)
           k++;
         sky = &sv_SkyMedium[k];
       } else {
         k = util_Random(2);
-        if (strcmpi(d3_SkyLayers[1]->t->name, sv_SkyHeavy[k].name) == 0)
+        if (strcmpi(d3_SkyLevelsTable[1]->t->name, sv_SkyHeavy[k].name) == 0)
           k++;
         sky = &sv_SkyHeavy[k];
       }
-      d3sky_SetLayerTex(d3_SkyLayers[1], sky->name);
-      d3_SkyLayers[1]->scale = sky->scale;
-      d3_SkyLayers[1]->vscale = sky->vscale;
-      d3_SkyLayers[1]->voffset = sky->voffset;
-      d3sky_FadeLayer(d3_Sky, d3_SkyLayers[1], 0xff, 1500.0f);
+      d3sky_SetLayerTex(d3_SkyLevelsTable[1], sky->name);
+      d3_SkyLevelsTable[1]->scale = sky->scale;
+      d3_SkyLevelsTable[1]->vscale = sky->vscale;
+      d3_SkyLevelsTable[1]->voffset = sky->voffset;
+      d3sky_FadeLayer(d3_Sky, d3_SkyLevelsTable[1], 0xff, 1500.0f);
     }
-    if (d3_SkyLayers[1]->alpha == 0xff) {
+    if (d3_SkyLevelsTable[1]->alpha == 0xff) {
       if (c < 0x32) {
         k = util_Random(4);
-        if (strcmpi(d3_SkyLayers[0]->t->name, sv_SkyFair[k].name) == 0)
+        if (strcmpi(d3_SkyLevelsTable[0]->t->name, sv_SkyFair[k].name) == 0)
           k++;
         sky = &sv_SkyFair[k];
       } else if (c < 0x96) {
         k = util_Random(3);
-        if (strcmpi(d3_SkyLayers[0]->t->name, sv_SkyMedium[k].name) == 0)
+        if (strcmpi(d3_SkyLevelsTable[0]->t->name, sv_SkyMedium[k].name) == 0)
           k++;
         sky = &sv_SkyMedium[k];
       } else {
         k = util_Random(2);
-        if (strcmpi(d3_SkyLayers[0]->t->name, sv_SkyHeavy[k].name) == 0)
+        if (strcmpi(d3_SkyLevelsTable[0]->t->name, sv_SkyHeavy[k].name) == 0)
           k++;
         sky = &sv_SkyHeavy[k];
       }
-      d3sky_SetLayerTex(d3_SkyLayers[0], sky->name);
-      d3_SkyLayers[0]->scale = sky->scale;
-      d3_SkyLayers[0]->vscale = sky->vscale;
-      d3_SkyLayers[0]->voffset = sky->voffset;
-      d3sky_FadeLayer(d3_Sky, d3_SkyLayers[1], 0, 1500.0f);
+      d3sky_SetLayerTex(d3_SkyLevelsTable[0], sky->name);
+      d3_SkyLevelsTable[0]->scale = sky->scale;
+      d3_SkyLevelsTable[0]->vscale = sky->vscale;
+      d3_SkyLevelsTable[0]->voffset = sky->voffset;
+      d3sky_FadeLayer(d3_Sky, d3_SkyLevelsTable[1], 0, 1500.0f);
     }
-    d3sky_SetLayerSpeed(d3_Sky, d3_SkyLayers[0], w * 0.75);
-    d3sky_SetLayerSpeed(d3_Sky, d3_SkyLayers[1], w);
+    d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[0], w * 0.75);
+    d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[1], w);
     if (c == 0)
-      d3sky_FadeLayer(d3_Sky, d3_SkyLayers[2], 0, 2500.0f);
+      d3sky_FadeLayer(d3_Sky, d3_SkyLevelsTable[2], 0, 2500.0f);
     else
-      d3sky_FadeLayer(d3_Sky, d3_SkyLayers[2], (c << 6) / 1000 + 0x60, 1000.0f);
-    d3sky_SetLayerSpeed(d3_Sky, d3_SkyLayers[2], w * 1.5);
+      d3sky_FadeLayer(d3_Sky, d3_SkyLevelsTable[2], (c << 6) / 1000 + 0x60, 1000.0f);
+    d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[2], w * 1.5);
   }
 }
 /* 0x530670, the weather of a frame (sv_RunFrame): draws the rain / snow emitters; in a stormy hour (sv_Weather.storm) a thunder now and then (1 in 300 frames, at storm 3
@@ -6987,32 +6948,32 @@ void sv_UpdateWeather(void) {
    o'clock past its 30th minute, the sun rays (3 in 8) and their hour sv_SunRaysHour; past the 30th minute of a later hour they fade out */
 
 void sv_WeatherFrame(void) {
-  if (d3t_Rain != 0)
-    d3t_DrawRain(d3t_Rain);
-  if (d3t_Snow != 0)
-    d3t_DrawSnow(d3t_Snow);
-  if (sv_Weather.storm[ai_Time.hour] != 0 &&
+  if (d3t_RainCur != 0)
+    d3t_DrawRain(d3t_RainCur);
+  if (d3t_SnowfallCurrent != 0)
+    d3t_DrawSnow(d3t_SnowfallCurrent);
+  if (sv_Weather.storm[ai_Time_rec.hour] != 0 &&
       (util_Random(300) == 0 ||
-       (sv_Weather.storm[ai_Time.hour] == 3 && util_Random(100) == 0))) {
+       (sv_Weather.storm[ai_Time_rec.hour] == 3 && util_Random(100) == 0))) {
     sv_Weather.thunderStart = d3_Time;
     sv_Weather.thunderLen = util_Random(8) + 8;
     sb_PlaySample(snd_ThunderBank, "DonnerMittel_s", 1, 0x3f,
                   (int)(init_SoundVolume * 127.0f), 0, 0);
   }
   if (d3_CurrentScene == 0) {
-    if (ai_Time.hour >= 11 && ai_Time.hour <= 17 &&
-        sv_Weather.clouds[ai_Time.hour - 1] != 0 &&
-        sv_Weather.clouds[ai_Time.hour] == 0 && ai_Time.min > 30) {
+    if (ai_Time_rec.hour >= 11 && ai_Time_rec.hour <= 17 &&
+        sv_Weather.clouds[ai_Time_rec.hour - 1] != 0 &&
+        sv_Weather.clouds[ai_Time_rec.hour] == 0 && ai_Time_rec.min > 30) {
       /* the hour store in both arms (tail-merged) gives the original's registers: the hour in ecx,
          sv_SunRaysHour in eax */
       if (util_Random(0x80) > 0x60 && d3t_SunRays == 0) {
         d3t_CreateSunRays();
-        sv_SunRaysHour = ai_Time.hour;
+        sv_SunRaysHour = ai_Time_rec.hour;
       } else
-        sv_SunRaysHour = ai_Time.hour;
+        sv_SunRaysHour = ai_Time_rec.hour;
     }
-    if (sv_SunRaysHour != -1 && ai_Time.hour > sv_SunRaysHour &&
-        ai_Time.min > 30) {
+    if (sv_SunRaysHour != -1 && ai_Time_rec.hour > sv_SunRaysHour &&
+        ai_Time_rec.min > 30) {
       if (d3t_SunRays != 0)
         d3t_FadeOutSunRays(d3t_SunRays, 1);
       sv_SunRaysHour = -1;
@@ -7039,7 +7000,7 @@ void sv_AdvanceGame(void) {
     d2_CentreViewWindows(f);
     io_PrintText(TXT_RUNDEN_ENDE + 1);
     while (sv_RunFrame(sv_AdvanceGame, mask) != 0) {
-      if (kb_Last != 0 || dm_L.lup != 0 || dm_L.rup != 0)
+      if (dii_Last != 0 || dm_L.lup != 0 || dm_L.rup != 0)
         sv_PopRequest = 1;
     }
     cm_SpeedFactor = (float)(sp * 0.00625f + 0.25);
@@ -7050,7 +7011,7 @@ void sv_AdvanceGame(void) {
   }
 }
 /* 0x530900, sets the screen centre 0xf8f08c / 0xf8f088: with mask bit 0x40 the centre of the 3D viewport
-   (d3_ViewW * 0.5f + d3_ViewX, d3_ViewH * 0.5f + d3_ViewY), shifted by -6 / +10 screen-scale pixels while the
+   (d3_ViewW_afi5 * 0.5f + d3_ViewX_py9, d3_ViewHeight * 0.5f + d3_ViewY_fz7), shifted by -6 / +10 screen-scale pixels while the
    left button is held (mask bit 0x100); else half the screen size (0xfb9072 / 0xfb9070). Read from
    0x530900..0x530992: the two floats at 0xfe73c8 / 0xfe73c4 times the 0.5f at 0x5eb7ac, plus the view origins
    0xfe73a8 / 0xfc5328, and the 6.0f (0x5ebb1c) / 10.0f (0x5ebb68) terms times d2_ScreenScale (0x5fe708) in
@@ -7060,17 +7021,17 @@ void sv_SetScreenCenter(unsigned fl) {
   if ((fl & 0x40) != 0) {
     if ((fl & 0x100) != 0) {
       d2_HalfScreenW =
-          (int)(d3_ViewW * 0.5f + d3_ViewX - d2_ScreenScale * 6.0f);
+          (int)(d3_ViewW_afi5 * 0.5f + d3_ViewX_py9 - d2_ScreenScale * 6.0f);
       d2_HalfScreenH =
-          (int)(d3_ViewH * 0.5f + d2_ScreenScale * 10.0f + d3_ViewY);
+          (int)(d3_ViewHeight * 0.5f + d2_ScreenScale * 10.0f + d3_ViewY_fz7);
     } else {
-      d2_HalfScreenW = (int)(d3_ViewW * 0.5f + d3_ViewX);
-      d2_HalfScreenH = (int)(d3_ViewH * 0.5f + d3_ViewY);
+      d2_HalfScreenW = (int)(d3_ViewW_afi5 * 0.5f + d3_ViewX_py9);
+      d2_HalfScreenH = (int)(d3_ViewHeight * 0.5f + d3_ViewY_fz7);
     }
     return;
   }
-  d2_HalfScreenW = d2_ScreenW >> 1;
-  d2_HalfScreenH = d2_ScreenH >> 1;
+  d2_HalfScreenW = d2_ScreenWidth >> 1;
+  d2_HalfScreenH = d2_ScreenHVar >> 1;
 }
 
 /* 0x5309a0, "MASTER": one frame of the game screen loop, called by every screen with its own callback (the top of the callback stack 0x75f780, 8 bytes per entry, depth 0x6f229c; 0 = nothing to register) and the
@@ -7144,19 +7105,19 @@ l64:
     if ((mask & 0x100) != 0)
       he_PickActiveEvent();
     he_RunQuickList();
-    if (net_Conn.s == (unsigned)-1 &&
-        (unsigned)d3_Time > (unsigned)cm_NextNetStep && ai_GameState != 0)
-      cm_SendTime(&ai_TimeCopy);
+    if (net_Conn_rec.s == (unsigned)-1 &&
+        (unsigned)d3_Time > (unsigned)cm_nStepNextNet && ai_GameState != 0)
+      cm_SendTime(&ai_TimeCopyRec);
     if ((mask & 0x10000) == 0 && ai_GameState != 0 &&
         sv_QuickJump.panelFlag == 0 && cm_UpdateParties() != 0 &&
         sv_Advancing != 0)
       sv_PopRequest = 1;
   }
-  if ((mask & 0x20000) != 0 && (unsigned)d3_Time > (unsigned)cm_NextNetStep) {
+  if ((mask & 0x20000) != 0 && (unsigned)d3_Time > (unsigned)cm_nStepNextNet) {
     cm_FlushSendQueue();
     cm_ReceiveMessages();
     cm_ExecCommands();
-    cm_NextNetStep = d3_Time + 7;
+    cm_nStepNextNet = d3_Time + 7;
   }
   if (r == 0 || sv_QuickJump.panelFlag != 0)
     ai_FrameWait++;
@@ -7166,9 +7127,9 @@ l64:
       ((mask & 0x80) == 0 || (d2_FlushDirty(), ai_FrameWait == 0)) &&
       (mask & 0x40) != 0 && sv_WorldOn != 0) {
     if ((mask & 0x10000) == 0 && (mask & 0x40000) != 0)
-      sv_UpdateSkyPhase(&ai_Time);
+      sv_UpdateSkyPhase(&ai_Time_rec);
     if (d3_CurrentScene == 0)
-      d3q_Mark(d3_QuadTree, d3_Camera, d3_FrameCount);
+      d3q_Mark(d3_QuadTree, d3_pCamera, d3_FrameCount);
     d3t_UpdateCamera();
     d3if_ClearView();
   }
@@ -7194,7 +7155,7 @@ l64:
     ch_Update();
     ch_SyncObjectOffsets();
   }
-  if ((mask & 0x4000) != 0 && ai_Time.hour != sv_WeatherHour)
+  if ((mask & 0x4000) != 0 && ai_Time_rec.hour != sv_WeatherHourState)
     sv_UpdateWeather();
   if (main_WeatherSound != 0)
     snd_UpdateRain();
@@ -7228,8 +7189,8 @@ l64:
     if ((mask & 0x10) == 0) {
       if (dm_L.rhold != 0)
         goto l2;
-      if (d2_PointerObj == -1 || (d2_Objs[d2_PointerObj].style & 0x40) == 0)
-        d2_CopyCaption(ch_EmptyName);
+      if (d2_PointerObj == -1 || (d2_Objs_ptr[d2_PointerObj].style & 0x40) == 0)
+        d2_CopyCaption("");
       ai_PickedObject = 0;
       sv_HoverItem = 0;
       if (u5 == 0)
@@ -7259,8 +7220,8 @@ l2:
     d2_FinishFades();
   di_PollMouse();
   if (di_Absolute != 0) {
-    d2_MouseX = dm_P.x;
-    d2_MouseY = dm_P.y;
+    d2_iMouseX = dm_P_rec.x;
+    gfx_MouseY_val = dm_P_rec.y;
   }
   sv_SetScreenCenter(mask);
   if (ai_FrameWait == 0 && (mask & 0x80) != 0) {
@@ -7289,7 +7250,7 @@ l2:
     }
     dd_Flip();
   }
-  if (kb_Last == 1 && (mask & 0x2000) != 0) {
+  if (dii_Last == 1 && (mask & 0x2000) != 0) {
     master = (float)ai_SoundOptions.masterVolume * (1.0f / 127.0f);
     msx_SetVolume(
         (int)((float)ai_SoundOptions.msxVolume * master * (1.0f / 3.0f)));
@@ -7302,11 +7263,11 @@ l2:
   }
   sv_UpdateQuickChat();
   if (ai_GameState != 0) {
-    if ((ai_GameFlags & 4) != 0 && d2_FocusedInput == 0 && kb_Last == 0x1c &&
+    if ((ai_GameFlags & 4) != 0 && d2_FocusedInput == 0 && dii_Last == 0x1c &&
         (mask & 0x2000) != 0)
       sv_ChatConsole();
     if (ai_GameState != 0) {
-      if ((kb_Last == 0xcf ||
+      if ((dii_Last == 0xcf ||
            (dm_L.lup != 0 && d2_HitUnderPointer == sv_AdvanceHit)) &&
           (mask & 0x10000) == 0 && sv_Advancing == 0 &&
           (ai_GameFlags & 4) == 0) {
@@ -7319,7 +7280,7 @@ l2:
       }
       if (ai_GameState != 0) {
         if (sv_MenuOpen == 0 && (ai_GameFlags & 4) == 0 && u5 == 0 &&
-            kb_Last == '9')
+            dii_Last == '9')
           ai_PauseGame();
         if (ai_GameState != 0 && (mask & 0x300000) == 0)
           ai_SpeedKeys();
@@ -7331,14 +7292,14 @@ l2:
     if (ai_GameState != 0)
       ai_SlotKeys();
     if (ai_PlayerId == 0xffff || ai_Chars[ai_PlayerId].health <= 0) {
-      if (d2_ClickedId != -1 && (d2_PointerObj == sv_ButtonPrivileges ||
+      if (d2_ClickId != -1 && (d2_PointerObj == sv_ButtonPrivileges ||
                                  d2_PointerObj == sv_ButtonCompare ||
                                  d2_PointerObj == sv_ButtonInventory ||
                                  d2_PointerObj == sv_ButtonPlayerStats ||
                                  d2_PointerObj == sv_ButtonCityStats ||
                                  d2_PointerObj == sv_ButtonFamilyTree))
         sv_SetStatusText(txt_Ptrs[TXT_ABOUT_TO_DIE]);
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == sv_ButtonPrivileges)
         ai_PrivilegesPanel();
       else if (d2_PointerObj == sv_ButtonCompare)
@@ -7369,7 +7330,7 @@ l2:
       }
       goto l444;
     }
-    if (net_Conn.s != (unsigned)-1 || ai_Time.hour < 0x17)
+    if (net_Conn_rec.s != (unsigned)-1 || ai_Time_rec.hour < 0x17)
       goto l444;
     if (main_DayEnding == 0)
       goto l3f5;
@@ -7409,19 +7370,19 @@ l473:
   return r;
 }
 /* 0x5315c0, a callback of the screens' wait loop 0x42ea10: adds the game seconds of one clock update (ai_OptionSpeed
-   scaled by main_ClockScale) in hours / minutes / seconds to the clock copy ai_TimeCopy (gm_AddTime); nothing in the
+   scaled by main_ClockScale) in hours / minutes / seconds to the clock copy ai_TimeCopyRec (gm_AddTime); nothing in the
    day phase 0x17 and later unless bit 7 of ai_GameFlags is set; a start Ghidra merged into sv_RunFrame (0x5309a0) */
 
 void sv_UpdateClock(void) {
   int t, h, m;
 
-  if ((ai_TimeCopy.hour >= 0x17 || ai_Time.hour >= 0x17) &&
+  if ((ai_TimeCopyRec.hour >= 0x17 || ai_Time_rec.hour >= 0x17) &&
       (ai_GameFlags & 0x80) == 0)
     return;
   t = (int)(((float)ai_OptionSpeed * 0.00625f + 0.5) * main_ClockScale);
   h = t / 3600;
   m = (t - h * 3600) / 60;
-  gm_AddTime(&ai_TimeCopy, h, m, t - (m + h * 60) * 60);
+  gm_AddTime(&ai_TimeCopyRec, h, m, t - (m + h * 60) * 60);
 }
 
 int sv_UnreadData[3] = {
@@ -7526,7 +7487,7 @@ SVSKYKEY sv_SkyKeysAlt[7] = {
     {{133.0f, 112.0f, 255.0f}, 472.0f}, {{111.0f, 141.0f, 181.0f}, 453.0f},
     {{187.0f, 211.0f, 154.0f}, 370.0f}, {{255.0f, 194.0f, 117.0f}, 511.0f},
     {{255.0f, 175.0f, 58.0f}, 414.0f},  {{204.0f, 192.0f, 181.0f}, 419.0f},
-    {{133.0f, 112.0f, 255.0f}, 0.0f}}; /* 0x623c50, the same for the lights with objectFlags 0x10 */
+    {{133.0f, 112.0f, 255.0f}, 472.0f}}; /* 0x623c50, the same for the lights with objectFlags 0x10 */
 SVLEVELCOLOR sv_LevelAmbient[7] = {
     {{26.0f, 15.0f, 71.0f}, 0.0f}, {{23.0f, 34.0f, 55.0f}, 0.0f},
     {{68.0f, 51.0f, 43.0f}, 0.0f}, {{99.0f, 78.0f, 40.0f}, 0.0f},
@@ -7553,7 +7514,7 @@ int sv_LoadSlider =
 int sv_PanelEnabled = 1;     /* 0x623e88 */
 int sv_GroundplanScene = -1; /* 0x623e8c */
 int sv_BarSlots =
-    -1; /* 0x623e90, the slot count he_BarView (the player bar) was laid out for: sv_UpdateCityPanel lays it out again when it differs from he_LastSlot, -1: no layout yet */
+    -1; /* 0x623e90, the slot count he_BarView_val (the player bar) was laid out for: sv_UpdateCityPanel lays it out again when it differs from he_LastSlot, -1: no layout yet */
 float sv_DayPhaseFrac = 0.5f; /* 0x623e94 */
 int sv_PickX =
     -1; /* 0x623e98, the pointer x of the last hover pick (sv_HoverPick) */
@@ -7593,7 +7554,7 @@ int sv_SavedMinX = 0;  /* 0x6f1c84 */
 int sv_DragLastX = 0;  /* 0x6f1c88 */
 int sv_ZoomStartY = 0; /* 0x6f1c8c */
 unsigned short sv_DisabledWidgets[0x300] = {
-    0}; /* 0x6f1c90, the d2 objects sv_DisableVisibleWidgets disabled (one per d2_Objs record at most) */
+    0}; /* 0x6f1c90, the d2 objects sv_DisableVisibleWidgets disabled (one per d2_Objs_ptr record at most) */
 int sv_ZoomStartX = 0; /* 0x6f2290 */
 D3OBJECT *sv_ShownModel =
     0; /* 0x6f2294, sv_SelectedModel when sv_UpdatePanel last built the panel */
@@ -7674,7 +7635,7 @@ int sv_ScreenDirty = 0;                  /* 0x6f2358 */
 struct AIBLD *sv_GroundplanBuilding = 0; /* 0x6f235c */
 struct AIOBJ *sv_GroundplanRoom = 0;     /* 0x6f2360 */
 int sv_BarMoved =
-    0; /* 0x6f2364, 1 when the player bar (he_BarView) is moved left of the panel edge: the sv_BarToggle click toggles it, he_LastSlot > 3 clears it, and the bar and its button take the further-left position */
+    0; /* 0x6f2364, 1 when the player bar (he_BarView_val) is moved left of the panel edge: the sv_BarToggle click toggles it, he_LastSlot > 3 clears it, and the bar and its button take the further-left position */
 char sv_PlayerBarKind = 0;     /* 0x6f2368 */
 int sv_DayPhase = 0;           /* 0x6f236c */
 int sv_ThunderFog = 0;         /* 0x6f2370 */
@@ -7700,13 +7661,13 @@ struct AIBLD *sv_ShownBuilding =
 struct AIBLD *sv_ShownFallback =
     0; /* 0x6f23c0, ai_FallbackBuilding when sv_UpdatePanel last built the panel */
 struct AIBLD *sv_ShownObject =
-    0; /* 0x6f23c4, sv_SelectedObject when sv_UpdatePanel last built the panel */
+    0; /* 0x6f23c4, sv_PickedObject when sv_UpdatePanel last built the panel */
 int sv_ShownRoom =
     0; /* 0x6f23c8, sv_PanelShown when sv_UpdatePanel last built the panel */
 AIOBJ *sv_ShownItem =
-    0; /* 0x6f23cc, sv_SelectedItem when sv_UpdatePanel last built the panel */
+    0; /* 0x6f23cc, sv_SelectedItemObj when sv_UpdatePanel last built the panel */
 struct AICHAR *sv_ShownChar =
-    0; /* 0x6f23d0, sv_SelectedChar when sv_UpdatePanel last built the panel */
+    0; /* 0x6f23d0, sv_SelectedChrPtr when sv_UpdatePanel last built the panel */
 int sv_ShownOther =
     0; /* 0x6f23d4, sv_OtherSelected when sv_UpdatePanel last built the panel */
 int sv_ShownCount =
@@ -7728,48 +7689,48 @@ int sv_UnreadBss8 =
     0; /* 0x6f23f4, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 SVQUICKJUMP
 sv_QuickJump; /* 0x75e8c0, the info panel's flag (sv_QuickJump.panelFlag) and pending quick jump (sv_quickjump.h) */
-unsigned char sv_SelectionFlags
+unsigned char sv_SelectionFlagsTab
     [0x300]; /* 0x75e920, the mirror of the character selection flags (byte i per character of ai_Chars) */
-int sv_SkyScene; /* 0x75ec20 */
-MSG sv_Message; /* 0x75ec40, the window message sv_PumpMessages reads (PeekMessageA / GetMessageA) */
-AIOBJ *sv_SelectedItem; /* 0x75ec5c */
+int sv_SkyWorld_ptr; /* 0x75ec20 */
+MSG sv_MessageTbl; /* 0x75ec40, the window message sv_PumpMessages reads (PeekMessageA / GetMessageA) */
+AIOBJ *sv_SelectedItemObj; /* 0x75ec5c */
 SVACTIVITY sv_Activities
     [0x30]; /* 0x75ec80, the character activities the he.c scripts register (sv_RegisterActivity) */
 SVMEMBERROW
-sv_MemberRows[0x20]; /* 0x75f280, the member panel: the member list rows */
+sv_MemberLines_list[0x20]; /* 0x75f280, the member panel: the member list rows */
 SVFRAME sv_Frames
     [0x80]; /* 0x75f780, the frame stack, indexed by sv_FrameDepth (sv_RunFrame pushes and pops it) */
 D3VECTOR4
-sv_ViewPos; /* 0x75fb80, the stored camera position (a padded vector): set by the camera moves, restored when the player leaves a building */
-D3VECTOR4 sv_ViewRot; /* 0x75fb90, its rotation (D3OBJECT.rotation) */
-float sv_SkyScale;    /* 0x760420 */
-SVBAND sv_Band; /* 0x760440, the rubber band: sv_BandActive and its corners */
-int sv_Season; /* 0x760454, the season of the game clock (sv_ClockSeason's result), stored by main_EndRound / main_GameLoop (sv.c itself never reads it) */
+sv_CamPos_arr; /* 0x75fb80, the stored camera position (a padded vector): set by the camera moves, restored when the player leaves a building */
+D3VECTOR4 sv_ViewRotEntries; /* 0x75fb90, its rotation (D3OBJECT.rotation) */
+float sv_SkyScaleVar;    /* 0x760420 */
+SVBAND sv_StripEntries; /* 0x760440, the rubber band: sv_BandActive and its corners */
+int sv_SeasonState; /* 0x760454, the season of the game clock (sv_ClockSeason's result), stored by main_EndRound / main_GameLoop (sv.c itself never reads it) */
 struct AIBLD *
-    sv_ClickedBuilding; /* 0x760458, sv_HoverBuilding at the last click (sv_HandleObjects) */
-AIOBJ *sv_ClickedItem;         /* 0x76045c, sv_HoverItem at the last click */
-struct AICHAR *sv_ClickedChar; /* 0x760460, ai_PickedChar at the last click */
-int sv_SkyPhase;               /* 0x760464 */
+    sv_ClickedBuildingObj; /* 0x760458, sv_HoverBuilding at the last click (sv_HandleObjects) */
+AIOBJ *sv_ClickedItemCurrent;         /* 0x76045c, sv_HoverItem at the last click */
+struct AICHAR *sv_ClickedCharCurrent; /* 0x760460, ai_PickedChar at the last click */
+int sv_SkyStepValue;               /* 0x760464 */
 SVCLIMATE
-sv_Climate; /* 0x760480, sv_CloudChance, sv_SeasonClimate (0x760484) and sv_Weather (0x760488) */
-int sv_WinterWeather;     /* 0x760610 */
-int sv_WeatherHour;       /* 0x760614 */
-struct D3TSNOW *d3t_Snow; /* 0x76061c, the snow system (d3t_CreateSnow) */
-struct D3SKYLAYER *d3_SkyLayers
+sv_ClimateArr; /* 0x760480, sv_CloudChance, sv_SeasonClimate (0x760484) and sv_Weather (0x760488) */
+int sv_WinterWx_idx;     /* 0x760610 */
+int sv_WeatherHourState;       /* 0x760614 */
+struct D3TSNOW *d3t_SnowfallCurrent; /* 0x76061c, the snow system (d3t_CreateSnow) */
+struct D3SKYLAYER *d3_SkyLevelsTable
     [6]; /* 0x760620, the sky layer handles: sv creates 0 .. 2, sv and main_EndGame delete all six */
 SVPLATE
-sv_NamePlates[0x20];     /* 0x760640, the name plate records (200 bytes each) */
-char sv_StatusText[128]; /* 0x761f40, the status line text */
-SVBUBBLE sv_Bubbles[0x40];      /* 0x761fc0, the 64 speech bubble records */
-struct AICHAR *sv_SelectedChar; /* 0x7662c0 */
-int sv_GroundplanButtons[15];   /* 0x7662e0, 15 widget ids */
-int sv_SelectedExtra; /* 0x76631c, a fourth selection word, cleared with sv_SelectedItem / sv_SelectedObject / sv_SelectedModel (its only use; name and int type are a guess) */
-struct AIBLD *sv_SelectedObject; /* 0x75ec60 */
-char cm_ChatLog[2048];           /* 0x75fba0 */
-struct AICHAR *ai_SceneChars
+sv_NameLabelsData[0x20];     /* 0x760640, the name plate records (200 bytes each) */
+char sv_StatusTextArr[128]; /* 0x761f40, the status line text */
+SVBUBBLE sv_BubblesArray[0x40];      /* 0x761fc0, the 64 speech bubble records */
+struct AICHAR *sv_SelectedChrPtr; /* 0x7662c0 */
+int sv_GroundplanButtonsData[15];   /* 0x7662e0, 15 widget ids */
+int sv_SelectedExtra; /* 0x76631c, a fourth selection word, cleared with sv_SelectedItemObj / sv_PickedObject / sv_SelectedModel (its only use; name and int type are a guess) */
+struct AIBLD *sv_PickedObject; /* 0x75ec60 */
+char cm_ChatLogList[2048];           /* 0x75fba0 */
+struct AICHAR *ai_SceneCharsEntries
     [32]; /* 0x7603a0 .. INIT_WINDOWS_END: the characters of the current scene (cm.c 0x4cf000 updates them each tick) */
 struct D3TRAIN *
-    d3t_Rain; /* 0x760618, the rain system (d3t_CreateRain; its count is the rain level) */
+    d3t_RainCur; /* 0x760618, the rain system (d3t_CreateRain; its count is the rain level) */
 int sv_FrameMask; /* 0x760638 */
 /* unlinked: the item button's amount-menu pick callback (sv_UpdatePanel), which picks nothing (returns 0); LINK
    folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in sv_UpdatePanel points */

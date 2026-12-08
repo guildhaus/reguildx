@@ -27,6 +27,7 @@
 #include "gfx.h"
 #include "d3_pose.h"
 #include "d3.h"
+#include "anm.h" /* d3_GetHeightAt, d3_PointToWorld: a route point on the terrain */
 
 int rt_MarkGroup = -1; /* 0x602a90 */
 struct D2SURF *rt_MapSaved =
@@ -166,9 +167,9 @@ int rt_PutRouteMark(LCMAPWIN *win, int cart, RTPOINT *list, RTPOINT *p) {
   int o;
   int index;
 
-  hmap = d3_Scenes[0].hmap;
-  originX = ai_PlayerSlots[ai_OwnPlayer].townX;
-  originY = ai_PlayerSlots[ai_OwnPlayer].townY;
+  hmap = d3_Scenes_afa5[0].hmap;
+  originX = ai_PlayerSlotsArr[ai_OwnPlayer].townX;
+  originY = ai_PlayerSlotsArr[ai_OwnPlayer].townY;
   b = gm_FindBuildingById(p->buildingId);
   if (b == 0)
     return -1;
@@ -180,7 +181,7 @@ int rt_PutRouteMark(LCMAPWIN *win, int cart, RTPOINT *list, RTPOINT *p) {
   o = d2_WinOpenPic((int)mark.x - 0x20, (int)mark.y - 0x20, index + 0x7bb,
                     win->screen);
   rt_Marks[rt_MarkCount].obj = o;
-  d2_Objs[o].checkable = 1;
+  d2_Objs_ptr[o].checkable = 1;
   if (rt_MarkGroup == -1)
     rt_MarkGroup = d2_CreateRadioGroup(1, rt_Marks[rt_MarkCount].obj);
   else
@@ -219,7 +220,7 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
   int o;
 
   ret = def;
-  t = &ai_BTypes[b->type];
+  t = &ai_BTypesPtr[b->type];
   w = d2_OpenForm(0, 0, "misc\\routing_choose_good_enhanced");
   d2_CentreViewWindows(w);
   d2_SetForm(w, 4);
@@ -235,15 +236,15 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
           o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, item->id + 0xdf,
                             d2_LastWindow);
           objs[n] = o;
-          d2_Objs[o].interactive = 1;
-          d2_Objs[o].style = 3;
-          d2_Objs[o].icon = 0x525;
+          d2_Objs_ptr[o].interactive = 1;
+          d2_Objs_ptr[o].style = 3;
+          d2_Objs_ptr[o].icon = 0x525;
           gm_KindObjs[n] = item->id;
           n++;
         }
       }
     }
-    gm_KindObjCount = (unsigned short)n;
+    gm_KindObjNum = (unsigned short)n;
   } else if (t->kind == 9) {
     store = gm_Query(b->objList, 2, 0, 0x116, 6);
     n = 0;
@@ -254,47 +255,47 @@ int rt_ChooseGoodsDialog(AIBLD *b, int x, int def) {
           o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, item->id + 0xdf,
                             d2_LastWindow);
           objs[n] = o;
-          d2_Objs[o].interactive = 1;
-          d2_Objs[o].style = 3;
-          d2_Objs[o].icon = 0x525;
+          d2_Objs_ptr[o].interactive = 1;
+          d2_Objs_ptr[o].style = 3;
+          d2_Objs_ptr[o].icon = 0x525;
           gm_KindObjs[n] = item->id;
           n++;
         }
       }
     }
-    gm_KindObjCount = (unsigned short)n;
+    gm_KindObjNum = (unsigned short)n;
   } else {
     gm_BuildKindObjects(b);
     store = gm_Query(b->objList, 2, 0, 0xff, 6);
     n = 0;
-    for (i = 0; i < gm_KindObjCount; i++) {
+    for (i = 0; i < gm_KindObjNum; i++) {
       item = gm_Query(store->list, 1, 0, gm_KindObjs[n]);
       if (item != 0 && item->count > 1) {
         o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, gm_KindObjs[n] + 0xdf,
                           d2_LastWindow);
         objs[n] = o;
-        d2_Objs[o].interactive = 1;
-        d2_Objs[o].style = 0x23;
-        d2_Objs[o].icon = 0x525;
-        d2_Objs[o].captionX = 4;
-        d2_Objs[o].captionY = 0xf;
-        sprintf(d2_Objs[o].caption, "%s",
+        d2_Objs_ptr[o].interactive = 1;
+        d2_Objs_ptr[o].style = 0x23;
+        d2_Objs_ptr[o].icon = 0x525;
+        d2_Objs_ptr[o].captionX = 4;
+        d2_Objs_ptr[o].captionY = 0xf;
+        sprintf(d2_Objs_ptr[o].caption, "%s",
                 txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * gm_KindObjs[n]]);
         n++;
       }
     }
-    gm_KindObjCount = (unsigned short)n;
+    gm_KindObjNum = (unsigned short)n;
   }
   gm_KindObjs[n] = 0;
   o = d2_WinOpenPic(n % 4 * 0x40 + 7, n / 4 * 0x40 + 7, 0x527, d2_LastWindow);
   objs[n] = o;
-  d2_Objs[o].interactive = 1;
-  d2_Objs[o].style = 3;
+  d2_Objs_ptr[o].interactive = 1;
+  d2_Objs_ptr[o].style = 3;
   while (sv_RunFrame(rt_ChooseGoodsDialog, 0x657c7)) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (d2_ClickedId != -1) {
-      for (i = 0; i < gm_KindObjCount + 1; i++) {
+    if (d2_ClickId != -1) {
+      for (i = 0; i < gm_KindObjNum + 1; i++) {
         if (d2_PointerObj == objs[i]) {
           ret = gm_KindObjs[i];
           sv_PopRequest = 1;
@@ -341,19 +342,19 @@ int rt_ChooseRouteGood(int x, RTPOINT *p) {
   for (i = 0; i < n; i++) {
     o = d2_WinOpenPic(i % 4 << 6, i / 4 << 6, goods[i] + 0xdf, d2_LastWindow);
     objs[i] = o;
-    d2_Objs[o].interactive = 1;
-    d2_Objs[o].style = 3;
-    d2_Objs[o].icon = 0x525;
+    d2_Objs_ptr[o].interactive = 1;
+    d2_Objs_ptr[o].style = 3;
+    d2_Objs_ptr[o].icon = 0x525;
   }
   goods[i] = 0;
   o = d2_WinOpenPic(i % 4 * 0x40 + 7, i / 4 * 0x40 + 7, 0x527, d2_LastWindow);
   objs[i] = o;
-  d2_Objs[o].interactive = 1;
-  d2_Objs[o].style = 3;
+  d2_Objs_ptr[o].interactive = 1;
+  d2_Objs_ptr[o].style = 3;
   while (sv_RunFrame(rt_ChooseRouteGood, 0x657c7)) {
-    if (dm_L.rup != 0 || ret != 0 || d2_ClickedId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || ret != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
       sv_PopRequest = 1;
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       for (i = 0; i < n + 1; i++) {
         if (d2_PointerObj == objs[i]) {
           ret = goods[i];
@@ -413,21 +414,21 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
     o = sv_AddPanelButton(0, y,
                           txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MARKTSTAND + i]);
     tabs[i] = o;
-    d2_Objs[o].user = gm_Query(b->objList, 2, 6, 0, kinds[i]);
+    d2_Objs_ptr[o].user = gm_Query(b->objList, 2, 6, 0, kinds[i]);
     d2_RadioAdd(g, o);
   }
   d2_RadioSelect(g, 0);
   d2_ClearInput();
   for (;;) {
-    if (dm_L.rup != 0 || ret != 0 || d2_ClickedId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || ret != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
       sv_PopRequest = 1;
-    if (d2_Radios[g].sel != last || first) {
+    if (d2_arRadios[g].sel != last || first) {
       d2_SetForm(w, 2);
       d2_RemoveWindowObjects(d2_GetViewWin(w, 2), 0);
       for (i = 0; i < 0x30; i++)
         objs[i] = -1;
       n = 0;
-      s = d2_Objs[tabs[d2_Radios[g].sel]].user;
+      s = d2_Objs_ptr[tabs[d2_arRadios[g].sel]].user;
       if (s != 0)
         s = gm_Query(s->list, 1, 0, 0xff);
       else
@@ -437,9 +438,9 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
           o = d2_WinOpenPic(n % 4 << 6, n / 4 << 6, e->id + 0xdf,
                             d2_LastWindow);
           objs[n] = o;
-          d2_Objs[o].interactive = 1;
-          d2_Objs[o].style = 3;
-          d2_Objs[o].icon = 0x525;
+          d2_Objs_ptr[o].interactive = 1;
+          d2_Objs_ptr[o].style = 3;
+          d2_Objs_ptr[o].icon = 0x525;
           goods[n] = e->id;
         }
       }
@@ -448,11 +449,11 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
                         d2_LastWindow);
       objs[n] = o;
       first = 0;
-      d2_Objs[o].interactive = 1;
-      d2_Objs[o].style = 3;
-      last = d2_Radios[g].sel;
+      d2_Objs_ptr[o].interactive = 1;
+      d2_Objs_ptr[o].style = 3;
+      last = d2_arRadios[g].sel;
     }
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       for (i = 0; i < 0x30; i++) {
         if (d2_PointerObj == objs[i]) {
           ret = goods[i];
@@ -497,10 +498,10 @@ int rt_OpenSlotControls(AIOBJ *cart, AIOBJ *a, int good, int k, int x, int y,
   out[0] = -1;
   out[1] = o;
   out[2] = s;
-  d2_Objs[o].style = 0x22;
-  d2_Objs[o].captionX = 4;
-  d2_Objs[o].captionY = 0xf;
-  sprintf(d2_Objs[o].caption, "%s",
+  d2_Objs_ptr[o].style = 0x22;
+  d2_Objs_ptr[o].captionX = 4;
+  d2_Objs_ptr[o].captionY = 0xf;
+  sprintf(d2_Objs_ptr[o].caption, "%s",
           txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * good]);
   return o;
 }
@@ -565,7 +566,7 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
   if (cart == 0 || bld == 0)
     return;
   d2_EnableViewObjects(win->view, 0);
-  t = &ai_BTypes[bld->type];
+  t = &ai_BTypesPtr[bld->type];
   w = d2_OpenForm(0, 0, "misc/routing_edit_point");
   d2_CentreViewWindows(w);
   v2 = d2_GetViewWin(w, 2);
@@ -591,12 +592,12 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
   }
   d2_WinOpenPic(0x6e, 0x1a, cart->id + 0x4ae, v2);
   o = d2_CreateWinText(0x6e, 2, txt_Ptrs[TXT_ROUTING_TITLE + 1], v2);
-  d2_Objs[o].centred = 1;
-  d2_Objs[o].w = 0xcd;
+  d2_Objs_ptr[o].centred = 1;
+  d2_Objs_ptr[o].w = 0xcd;
   d2_WinOpenPic(0x6e, 0x88, cart->id + 0x4ae, v2);
   o = d2_CreateWinText(0x6e, 0x70, txt_Ptrs[TXT_ROUTING_TITLE + 2], v2);
-  d2_Objs[o].centred = 1;
-  d2_Objs[o].w = 0xcd;
+  d2_Objs_ptr[o].centred = 1;
+  d2_Objs_ptr[o].w = 0xcd;
   if (n > 0) {
     offs[0] = 0x51;
     offs[1] = 0;
@@ -611,16 +612,16 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
       x = offs[(cart->id - 0x134) * 3 + i] + 0x6e;
       o = d2_WinOpenPic(x, 0x22, 0x525, v2);
       objs1[i] = o;
-      d2_Objs[o].interactive = 1;
-      d2_Objs[o].style = 3;
+      d2_Objs_ptr[o].interactive = 1;
+      d2_Objs_ptr[o].style = 3;
       o = d2_WinOpenPic(x, 0x90, 0x525, v2);
       objs2[i] = o;
-      d2_Objs[o].interactive = 1;
-      d2_Objs[o].style = 3;
+      d2_Objs_ptr[o].interactive = 1;
+      d2_Objs_ptr[o].style = 3;
     }
   }
   while (sv_RunFrame(rt_EditPointDialog, 0x657c7)) {
-    if (dm_L.rup != 0 || d2_ClickedId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
       sv_PopRequest = 1;
     if (rt_EditRoute == 0 || del == -1 || rt_PointCount(rt_EditRoute) > 1)
       d2_SetObjEnabled(del, 1);
@@ -649,7 +650,7 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
         d2_SetObjValue(unloadCtls[i][2], 0, a,
                        d2_GetObjValue(unloadCtls[i][1]));
     }
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       kind = 0;
       for (i = 0; i < 3; i++) {
         if (objs1[i] != -1 && objs1[i] == d2_PointerObj) {
@@ -755,13 +756,13 @@ void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
              txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 3],
              txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 4]);
   while (sv_RunFrame(rt_CartSettingsDialog, 0x657c7)) {
-    if (dm_L.rup != 0 || d2_ClickedId != -1 && d2_PointerObj == ok)
+    if (dm_L.rup != 0 || d2_ClickId != -1 && d2_PointerObj == ok)
       sv_PopRequest = 1;
     d2_SetForm(w, 4);
     io_PrintText(c->patrolOn + (TXT_ROUTING_SETTINGS_ACTIVE + 2));
     d2_SetCaption(toggle,
                   txt_Ptrs[TXT_ROUTING_SETTINGS_ACTIVE_BUTTONS + c->patrolOn]);
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       if (d2_PointerObj == renew) {
         int i;
 
@@ -780,7 +781,7 @@ void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
         d2_RadioSelect(rt_MarkGroup, 0);
         sv_PopRequest = 2;
       }
-      if (d2_ClickedId != -1 && d2_PointerObj == toggle) {
+      if (d2_ClickId != -1 && d2_PointerObj == toggle) {
         unsigned char v;
 
         v = c->patrolOn == 0;
@@ -807,7 +808,7 @@ void rt_SetMarkPic(RTMARK *m) {
   int n;
 
   n = rt_PointIndex(rt_EditRoute, m->p);
-  if (d2_Objs[m->obj].pic != n + 0x7bb)
+  if (d2_Objs_ptr[m->obj].pic != n + 0x7bb)
     d2_SetObjPic(m->obj, n + 0x7bb);
 }
 /* 0x4bf3b0, 0x4bf360 for each mark */
@@ -852,11 +853,11 @@ void rt_HighlightRoute(RTPOINT *p, LCMAPWIN *m) {
     mk = &m->marks[i];
     if (mk->bld != 0) {
       if (mk->bld != rt_PickedBuilding) {
-        d2_Objs[mk->ctrl].style |= 1;
-        d2_Objs[mk->ctrl].highlighted = 0;
+        d2_Objs_ptr[mk->ctrl].style |= 1;
+        d2_Objs_ptr[mk->ctrl].highlighted = 0;
       } else {
-        d2_Objs[mk->ctrl].style &= ~1;
-        d2_Objs[mk->ctrl].highlighted = 1;
+        d2_Objs_ptr[mk->ctrl].style &= ~1;
+        d2_Objs_ptr[mk->ctrl].highlighted = 1;
       }
     }
   }
@@ -866,8 +867,8 @@ void rt_HighlightRoute(RTPOINT *p, LCMAPWIN *m) {
     do {
       for (i = 0, mk = m->marks; i < m->nMarks; i++, mk++) {
         if (mk->bld != 0 && mk->bld->id == q->buildingId) {
-          d2_Objs[m->marks[i].ctrl].highlighted = 1;
-          d2_Objs[m->marks[i].ctrl].style &= ~1;
+          d2_Objs_ptr[m->marks[i].ctrl].highlighted = 1;
+          d2_Objs_ptr[m->marks[i].ctrl].style &= ~1;
           *f++ = m->marks[i].bld;
           break;
         }
@@ -941,12 +942,12 @@ void rt_EditCartRoute(AIOBJ *c) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     ai_MapScrollEnabled = d2_FocusedInput == 0;
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       if (d2_PointerObj == settings)
         rt_CartSettingsDialog(c, &m);
       else if (d2_PointerObj == edit) {
-        if (rt_MarkGroup != -1 && d2_Radios[rt_MarkGroup].sel != -1)
-          rt_EditPointDialog(rt_Marks[d2_Radios[rt_MarkGroup].sel].p, &m);
+        if (rt_MarkGroup != -1 && d2_arRadios[rt_MarkGroup].sel != -1)
+          rt_EditPointDialog(rt_Marks[d2_arRadios[rt_MarkGroup].sel].p, &m);
       } else if (d2_PointerObj == add && rt_PickedBuilding != 0) {
         q = rt_AddPoint(rt_EditRoute);
         q->buildingId = rt_PickedBuilding->id;
@@ -1004,210 +1005,4 @@ void rt_EditCartRoute(AIOBJ *c) {
     rt_MarkGroup = -1;
   }
   rt_FreePoints(rt_EditRoute);
-}
-/* 0x4bfa40, cart c unloads at its current route point (c->unk2d): the goods of the point's unloadSlots slots go from the
-   cart into the building's stock (market 0x1c: its stock 0x1db, warehouse 10: 0x500ec0), bought by player pl at
-   the building's price when it is not the cart owner's */
-
-void rt_UnloadAtPoint(AIOBJ *c, char pl) {
-  RTPOINT *q;
-  AIBLD *b;
-  char *t;
-  AICHAR *o;
-  AIOBJ *st;
-  AIOBJ *g;
-  int *s;
-  int k;
-  int n;
-  int price;
-  AIRECIPE ci;
-  AIRECIPE bi;
-
-  if (c->route == 0)
-    return;
-  q = rt_PointAt(c->route, c->routeIdx);
-  b = gm_FindBuildingById(q->buildingId);
-  if (b == 0)
-    return;
-  t = (char *)ai_BTypes + b->type * 0x24d;
-  if (*t != 10 && *t != 0x1c && !gm_BuildingGoodsList(b, &bi, 0))
-    return;
-  o = gm_ObjectBuildingOwner(c);
-  if (!gm_StallGoodsList(c, &ci))
-    return;
-  s = q->unloadSlots;
-  for (k = 3; k != 0; k--) {
-    if (s[0] != 0) {
-      if (*t == 10)
-        st = gm_FindMarketObject(s[0]);
-      else if (*t == 0x1c)
-        st = gm_Query(b->objList, 2, 0, 0x1db, 6);
-      else
-        st = bi.stall;
-      g = gm_Query(ci.stall->list, 1, 0, s[0]);
-      if (g != 0) {
-        n = s[1];
-        if (n >= gm_ListAmount(ci.stall, g))
-          n = gm_ListAmount(ci.stall, g);
-        n = gm_FreeCapacity(st, s[0], n);
-        if (n > 0) {
-          price = 0;
-          if ((short)b->owner != (short)o->id) {
-            if (*t == 10)
-              price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 1.1f);
-            else
-              price =
-                  (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * b->priceFactor);
-          }
-          if (gm_CharCurrency(o, pl) >= price * n)
-            cm_SendExSellObject(st->objId, ci.stall->objId, s[0], n, pl, price);
-        }
-      }
-    }
-    s += 2;
-  }
-}
-/* 0x4bfc60, cart c loads at its current route point: the goods of the point's loadSlots slots go from the building's
-   stock (warehouse kind 10: gm_FindMarketObject, market 0x1c: its stock 0x1dc, else gm_BuildingGoodsList's) into the
-   cart, as much as the building holds and the cart takes; bought by player pl at the building's price (1.1 times the
-   goods price at a warehouse or market) when the building is not the cart owner's, with a news to the owner when pl
-   cannot afford it */
-
-void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
-  RTPOINT *q;
-  AICHAR *o;
-  AIBLD *b;
-  AIBTYPE *t;
-  AIOBJ *st;
-  AIOBJ *g;
-  int *s;
-  int k;
-  int n;
-  int price;
-  AIRECIPE bi = {0};
-  char name[0x80];
-  AIRECIPE ci = {0};
-  char buf[0x400];
-
-  if (c->route == 0)
-    return;
-  q = rt_PointAt(c->route, c->routeIdx);
-  o = gm_ObjectBuildingOwner(c);
-  b = gm_FindBuildingById(q->buildingId);
-  if (b == 0)
-    return;
-  t = &ai_BTypes[b->type];
-  if (t->kind != 10 && t->kind != 0x1c && !gm_BuildingGoodsList(b, &bi, 0) ||
-      !gm_StallGoodsList(c, &ci))
-    return;
-  s = q->loadSlots;
-  for (k = 3; k != 0; k--) {
-    if (s[0] != 0) {
-      price = 0;
-      if (t->kind == 10)
-        st = gm_FindMarketObject(s[0]);
-      else if (t->kind == 0x1c)
-        st = gm_Query(b->objList, 2, 0, 0x1dc, 6);
-      else
-        st = bi.stall;
-      g = gm_Query(st->list, 1, 0, s[0]);
-      if (g != 0) {
-        n = s[1];
-        if (n >= gm_ListAmount(st, g))
-          n = gm_ListAmount(st, g);
-        n = gm_FreeCapacity(ci.stall, s[0], n);
-        if (b->owner != o->id) {
-          if (t->kind == 10)
-            price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 1.1f);
-          else if (t->kind == 0x1c)
-            price = (int)(gm_GoodsPrice(g->id, b->playerSlot) * 1.1f);
-          else
-            price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * b->priceFactor);
-        }
-        if (n > 0) {
-          if (gm_CharCurrency(o, pl) < n * price) {
-            io_TownDisplayName(ai_PlayerSlots[pl].name, name);
-            txt_Format(buf, TXT_ROUTE_CITY_NO_MONEY, name, 0xc14, name, pl);
-            he_ShowNews(o->netId, -1, buf, 0, 0x5ef, ch_EmptyName);
-          }
-          cm_SendExSellObject(ci.stall->objId, st->objId, s[0], n, pl, price);
-        }
-      }
-    }
-    s += 2;
-  }
-}
-/* 0x4bff40, saves the routes of all carts (0x4ffe90(0, 2, 7, 4, 0x1d)): the number of points, then each point */
-
-int rt_SaveRoutes(void *f) {
-  AIOBJ *c;
-  RTPOINT *q;
-  int n;
-
-  n = 0;
-  for (c = gm_Query(0, 2, 7, 4, 0x1d); c != 0; c = gm_QueryNext()) {
-    if (c->route != 0)
-      n += rt_PointCount(c->route);
-  }
-  if (vfs_fwrite(&n, 4, 1, f) <= 0)
-    return 0;
-  for (c = gm_Query(0, 2, 7, 4, 0x1d); c != 0; c = gm_QueryNext()) {
-    if (c->route != 0) {
-      for (q = c->route; q != 0; q = q->next) {
-        if (vfs_fwrite(&q->cartId, 4, 1, f) <= 0)
-          return 0;
-        if (vfs_fwrite(&q->buildingId, 4, 1, f) <= 0)
-          return 0;
-        if (vfs_fwrite(q->loadSlots, 0x18, 1, f) <= 0)
-          return 0;
-        if (vfs_fwrite(q->unloadSlots, 0x18, 1, f) <= 0)
-          return 0;
-      }
-    }
-  }
-  return 1;
-}
-/* 0x4c0040, "rt_load": reads the route points of a saved game from f (a count, then per point its cartId,
-   buildingId, loadSlots, unloadSlots) and rebuilds each cart's route from the consecutive points with its id;
-   returns 0 on a read error */
-
-int rt_LoadRoutes(void *f) {
-  RTPOINT *buf;
-  RTPOINT *r;
-  RTPOINT *q;
-  AIOBJ *c;
-  int i;
-  int n;
-
-  if (!ls_Read(&n, 4, 1, f))
-    return 0;
-  buf = mem_Alloc(n << 6, "rt_load");
-  for (i = 0; i < n; i++) {
-    if (!ls_Read(&buf[i].cartId, 4, 1, f))
-      return 0;
-    if (!ls_Read(&buf[i].buildingId, 4, 1, f))
-      return 0;
-    if (!ls_Read(buf[i].loadSlots, 0x18, 1, f))
-      return 0;
-    if (!ls_Read(buf[i].unloadSlots, 0x18, 1, f))
-      return 0;
-  }
-  for (i = 0; i < n;) {
-    r = &buf[i];
-    c = gm_FindObjectInst(r->cartId);
-    c->route = 0;
-    do {
-      q = rt_AddPoint(c->route);
-      if (c->route == 0)
-        c->route = q;
-      q->buildingId = r->buildingId;
-      q->cartId = r->cartId;
-      memcpy(q->loadSlots, r->loadSlots, sizeof(q->loadSlots));
-      memcpy(q->unloadSlots, r->unloadSlots, sizeof(q->unloadSlots));
-      i++;
-      r = i < n ? &buf[i] : 0;
-    } while (r != 0 && c->objId == r->cartId);
-  }
-  mem_Free(buf);
-  return 1;
 }

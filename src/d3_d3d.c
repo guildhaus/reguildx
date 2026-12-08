@@ -34,7 +34,7 @@ extern D3DTEXFMTCTX d3d_UsedTexFormat;
 #include "err.h"
 #include "mem.h"
 #include "ts_texture.h"
-extern char dd_RBits, dd_GBits, dd_BBits;  /* 0x1463570, 0x1463580, 0x1464fbd, @original why: d3d_EnumTextureFormatsCallback (byte-matched) sign-extends them (movsx) where dd_vesa.c defines and d3_engine.c reads them unsigned char; header drift, dd_vesa.h no longer declares them */
+extern char dd_BitsR, dd_cGBits, dd_BBitsVal;  /* 0x1463570, 0x1463580, 0x1464fbd, @original why: d3d_EnumTextureFormatsCallback (byte-matched) sign-extends them (movsx) where dd_vesa.c defines and d3_engine.c reads them unsigned char; header drift, dd_vesa.h no longer declares them */
 extern unsigned char d3_MipSkip;
 
 /* 0x4359f0, picks the texture formats closest to the wanted bit depths. */
@@ -79,7 +79,7 @@ HRESULT CALLBACK d3d_EnumTextureFormatsCallback(LPDDPIXELFORMAT pf, LPVOID lpctx
                && pf->dwRBitMask + pf->dwGBitMask + pf->dwBBitMask
                   > ctx->pf2.dwRBitMask + ctx->pf2.dwGBitMask + ctx->pf2.dwBBitMask
                && !d3d_UsedTexFormat.exact) {
-            if (r == dd_RBits && g == dd_GBits && b == dd_BBits)
+            if (r == dd_BitsR && g == dd_cGBits && b == dd_BBitsVal)
                 d3d_UsedTexFormat.exact = 1;
             D3_COPY(&ctx->pf2, pf, sizeof(DDPIXELFORMAT));
         }
@@ -137,18 +137,18 @@ char d3d_Init(int bitplanes, HWND wnd, int unk) {
 #line 228
     D3DCHECK(dd_DD->lpVtbl->QueryInterface(dd_DD, &IID_IDirect3D3, &d3d_D3D));
     /* clang-format on */
-    if (!d3d_hr) {
-      d3d_NumDevices = 0;
+    if (!d3d_hr_ayu7) {
+      d3d_NumDevs_cnt = 0;
       /* clang-format off */
 #line 233
       D3DCHECK(d3d_D3D->lpVtbl->EnumDevices(d3d_D3D, d3d_EnumDeviceCallback, (void *)bitplanes));
-      if (!d3d_hr && d3d_NumDevices) {
-          for (sel = 0; sel < d3d_NumDevices; sel++)
-              if (!(d3d_Devices[sel].info.software))
+      if (!d3d_hr_ayu7 && d3d_NumDevs_cnt) {
+          for (sel = 0; sel < d3d_NumDevs_cnt; sel++)
+              if (!(d3d_DevsTbl[sel].info.software))
                   break;
-          if (sel >= d3d_NumDevices)
+          if (sel >= d3d_NumDevs_cnt)
               sel = 0;
-          if (d3d_NumDevices > 1) {
+          if (d3d_NumDevs_cnt > 1) {
               ask = 1;
               again = 0;
               for (;;) {
@@ -157,8 +157,8 @@ char d3d_Init(int bitplanes, HWND wnd, int unk) {
                   h = reg_OpenKey("dd_vesa", 1);
                   if (h != (HKEY)-1) {
                       if (reg_GetString(h, "d3d_Guid", guidstr) && dd_StringToGuid(guidstr, &guid)) {
-                          for (i = 0; i < d3d_NumDevices; i++) {
-                              if (!memcmp(&guid, &d3d_Devices[i].Guid, sizeof(GUID))) {
+                          for (i = 0; i < d3d_NumDevs_cnt; i++) {
+                              if (!memcmp(&guid, &d3d_DevsTbl[i].Guid, sizeof(GUID))) {
                                   ask = 0;
                                   sel = i;
                               }
@@ -172,7 +172,7 @@ char d3d_Init(int bitplanes, HWND wnd, int unk) {
                   again = 1;
               }
           }
-          D3_COPY_TO(offset d3d_UsedCard, &d3d_Devices[sel], sizeof(D3DCARD));
+          D3_COPY_TO(offset d3d_UsedCard, &d3d_DevsTbl[sel], sizeof(D3DCARD));
         /* clang-format on */
         d3d_Mipmaps = d3d_UsedCard.info.maxMipFilter > 1;
         d3d_ZBufferCaps = (d3d_UsedCard.info.software) ? 0x800 : 0x6000;
@@ -195,10 +195,10 @@ void d3d_Clear(D3RECT *r) {
     if (dd_BackBuffer && !dd_Cleared)
       fl |= D3DCLEAR_TARGET;
     if (fl) {
-      mr.x1 = d3_Viewport.left;
-      mr.y1 = d3_Viewport.top;
-      mr.x2 = d3_Viewport.right;
-      mr.y2 = d3_Viewport.bottom;
+      mr.x1 = d3engine_ViewportInfo.left;
+      mr.y1 = d3engine_ViewportInfo.top;
+      mr.x2 = d3engine_ViewportInfo.right;
+      mr.y2 = d3engine_ViewportInfo.bottom;
       /* clang-format off */
 #line 325
             D3DCHECK(d3d_Viewport->lpVtbl->Clear2(d3d_Viewport, 1, &mr, fl, d3_fog_color.col, 1.0f, 0));
@@ -257,45 +257,45 @@ char d3d_CreateDevice(DWORD texbpp, DWORD fourcc, DWORD texbpp2, DWORD zbpp) {
     ddsd.dwSize = sizeof(ddsd);
     ddsd.ddsCaps.dwCaps = d3d_ZBufferCaps | DDSCAPS_ZBUFFER;
     ddsd.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
-    ddsd.dwWidth = dd_Width;
-    ddsd.dwHeight = dd_Height;
+    ddsd.dwWidth = dd_WVar;
+    ddsd.dwHeight = dd_HVal;
     D3_COPY(&ddsd.ddpfPixelFormat, offset d3d_UsedZBufferFormat.pf, sizeof(DDPIXELFORMAT));
 #line 405
     D3DCHECK(dd_DD->lpVtbl->CreateSurface(dd_DD, &ddsd, &d3d_ZBuffer, NULL));
     /* clang-format on */
-    if (d3d_hr)
+    if (d3d_hr_ayu7)
       return 0;
     dd_SetSurfaceName(d3d_ZBuffer, "d3d_ZBuffer", 0);
     /* clang-format off */
 #line 409
     D3DCHECK(dd_BackBuffer->lpVtbl->AddAttachedSurface(dd_BackBuffer, d3d_ZBuffer));
     /* clang-format on */
-    if (d3d_hr)
+    if (d3d_hr_ayu7)
       return 0;
   }
   /* clang-format off */
 #line 413
   D3DCHECK(d3d_D3D->lpVtbl->CreateDevice(d3d_D3D, &d3d_UsedCard.Guid, dd_BackBuffer, &d3d_Device, NULL));
   /* clang-format on */
-  if (d3d_hr)
+  if (d3d_hr_ayu7)
     return 0;
   /* clang-format off */
 #line 417
   D3DCHECK(d3d_D3D->lpVtbl->CreateViewport(d3d_D3D, &d3d_Viewport, NULL));
   /* clang-format on */
-  if (d3d_hr)
+  if (d3d_hr_ayu7)
     return 0;
   /* clang-format off */
 #line 420
   D3DCHECK(d3d_Device->lpVtbl->AddViewport(d3d_Device, d3d_Viewport));
   /* clang-format on */
-  if (d3d_hr)
+  if (d3d_hr_ayu7)
     return 0;
   /* clang-format off */
 #line 423
   D3DCHECK(d3d_Device->lpVtbl->SetCurrentViewport(d3d_Device, d3d_Viewport));
   /* clang-format on */
-  if (d3d_hr)
+  if (d3d_hr_ayu7)
     return 0;
   for (i = 0; i < 3; i++) {
     d3d_PrecacheBuffer[i].sx = (float)i;
@@ -337,10 +337,10 @@ void d3d_SetConfig(D3DCONFIG *c) {
     /* clang-format off */
 #line 515
     D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ZENABLE, d3d_UsedCard.info.zmode));
-    if (d3d_Config.fillmode != c->fillmode)
+    if (d3d_Cfg.fillmode != c->fillmode)
         D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_FILLMODE, c->fillmode));
     /* clang-format on */
-    if (d3d_Config.mipfilter != c->mipfilter) {
+    if (d3d_Cfg.mipfilter != c->mipfilter) {
       mipfilter = d3d_UsedCard.info.maxMipFilter;
       if (c->mipfilter < mipfilter)
         mipfilter = c->mipfilter;
@@ -349,7 +349,7 @@ void d3d_SetConfig(D3DCONFIG *c) {
       D3DCHECK(d3d_Device->lpVtbl->SetTextureStageState(d3d_Device, 0, D3DTSS_MIPFILTER, mipfilter));
       /* clang-format on */
     }
-    if (d3d_Config.perspective != c->perspective) {
+    if (d3d_Cfg.perspective != c->perspective) {
       if ((d3d_UsedCard.info.perspective) && c->perspective) {
         /* clang-format off */
 #line 530
@@ -362,7 +362,7 @@ void d3d_SetConfig(D3DCONFIG *c) {
         /* clang-format on */
       }
     }
-    if (d3d_Config.filter != c->filter && (d3d_UsedCard.info.bilinear)) {
+    if (d3d_Cfg.filter != c->filter && (d3d_UsedCard.info.bilinear)) {
       if (c->filter) {
         /* clang-format off */
 #line 539
@@ -377,7 +377,7 @@ void d3d_SetConfig(D3DCONFIG *c) {
         /* clang-format on */
       }
     }
-    if (d3d_Config.antialias != c->antialias && (d3d_UsedCard.info.antialias)) {
+    if (d3d_Cfg.antialias != c->antialias && (d3d_UsedCard.info.antialias)) {
       if (c->antialias) {
         /* clang-format off */
 #line 552
@@ -390,16 +390,16 @@ void d3d_SetConfig(D3DCONFIG *c) {
         /* clang-format on */
       }
     }
-    if (d3d_Config.dither != c->dither && (d3d_UsedCard.info.dither))
+    if (d3d_Cfg.dither != c->dither && (d3d_UsedCard.info.dither))
     /* clang-format off */
 #line 558
     D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_DITHERENABLE, c->dither));
     /* clang-format on */
-    if (d3d_Config.subpixel != c->subpixel && (d3d_UsedCard.info.subpixel))
+    if (d3d_Cfg.subpixel != c->subpixel && (d3d_UsedCard.info.subpixel))
     /* clang-format off */
 #line 561
     D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_SUBPIXEL, c->subpixel));
-D3_COPY_AT(offset d3d_Config, c, sizeof(D3DCONFIG));
+D3_COPY_AT(offset d3d_Cfg, c, sizeof(D3DCONFIG));
     /* clang-format on */
   } else {
     /* clang-format off */
@@ -475,7 +475,7 @@ D3_COPY_AT(offset d3d_Config, c, sizeof(D3DCONFIG));
 #line 617
             D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_SUBPIXEL, c->subpixel));
         d3d_StatesSet = 1;
-        D3_COPY_AT(offset d3d_Config, c, sizeof(D3DCONFIG));
+        D3_COPY_AT(offset d3d_Cfg, c, sizeof(D3DCONFIG));
     }
 }
 /* 0x436de0, sets the viewport and the projection; both are cached. */
@@ -560,22 +560,22 @@ void d3d_Exit(void) {
       D3DCHECK(dd_BackBuffer->lpVtbl->DeleteAttachedSurface(dd_BackBuffer, 0, d3d_ZBuffer));
       /* clang-format on */
     }
-    dd_Ref = d3d_ZBuffer->lpVtbl->Release(d3d_ZBuffer);
+    ddvesa_RefCount = d3d_ZBuffer->lpVtbl->Release(d3d_ZBuffer);
     d3d_ZBuffer = 0;
   }
   if (d3d_Viewport) {
     /* clang-format off */
 #line 742
         D3DCHECK(d3d_Device->lpVtbl->DeleteViewport(d3d_Device, d3d_Viewport));
-        dd_Ref = d3d_Viewport->lpVtbl->Release(d3d_Viewport);
+        ddvesa_RefCount = d3d_Viewport->lpVtbl->Release(d3d_Viewport);
         d3d_Viewport = 0;
     }
     if (d3d_Device) {
-        dd_Ref = d3d_Device->lpVtbl->Release(d3d_Device);
+        ddvesa_RefCount = d3d_Device->lpVtbl->Release(d3d_Device);
         d3d_Device = 0;
     }
     if (d3d_D3D) {
-        dd_Ref = d3d_D3D->lpVtbl->Release(d3d_D3D);
+        ddvesa_RefCount = d3d_D3D->lpVtbl->Release(d3d_D3D);
         d3d_D3D = 0;
     }
     d3d_ZEnabled = 0;
@@ -663,11 +663,11 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
   if (!d3d_Mipmaps)
       mips = 0;
   if (*surf) {
-      dd_Ref = (*surf)->lpVtbl->Release(*surf);
+      ddvesa_RefCount = (*surf)->lpVtbl->Release(*surf);
       *surf = 0;
   }
   if (*surftext) {
-      dd_Ref = (*surftext)->lpVtbl->Release(*surftext);
+      ddvesa_RefCount = (*surftext)->lpVtbl->Release(*surftext);
       *surftext = 0;
   }
   D3_ZERO(pal, sizeof(pal));
@@ -740,7 +740,7 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
     D3DCHECK(stretcht->lpVtbl->Lock(stretcht, 0, &dest, DDLOCK_WAIT | DDLOCK_NOSYSLOCK | DDLOCK_WRITEONLY, NULL));
     surf_ScaleBlit(&dest, &loadddsd);
     D3DCHECK(loadt->lpVtbl->Unlock(loadt, NULL));
-    dd_Ref = loadt->lpVtbl->Release(loadt);
+    ddvesa_RefCount = loadt->lpVtbl->Release(loadt);
     loadt = stretcht;
     D3_COPY3(&loadddsd, &dest, sizeof(loadddsd));
     /* clang-format on */
@@ -796,7 +796,7 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
       D3DCHECK(dd_DD->lpVtbl->CreatePalette(dd_DD, DDPCAPS_8BIT | DDPCAPS_ALLOW256 | DDPCAPS_ALPHA, adw, &Palette, NULL));
       D3DCHECK(texture->lpVtbl->SetPalette(texture, Palette));
       /* clang-format on */
-      dd_Ref = Palette->lpVtbl->Release(Palette);
+      ddvesa_RefCount = Palette->lpVtbl->Release(Palette);
       Palette = 0;
     } else
       ddk.dwColorSpaceHighValue = ddk.dwColorSpaceLowValue =
@@ -816,12 +816,12 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
       D3DCHECK(texture->lpVtbl->SetColorKey(texture, DDCKEY_SRCBLT, &ddk));
       D3DCHECK(loadt->lpVtbl->Lock(loadt, NULL, &loadddsd, DDLOCK_WAIT | DDLOCK_NOSYSLOCK | DDLOCK_READONLY, NULL));
       /* clang-format on */
-      if (!d3d_hr) {
+      if (!d3d_hr_ayu7) {
         /* clang-format off */
 #line 977
         D3DCHECK(texture->lpVtbl->Lock(texture, NULL, &ddsd, DDLOCK_WAIT | DDLOCK_NOSYSLOCK | DDLOCK_WRITEONLY, NULL));
         /* clang-format on */
-        if (!d3d_hr) {
+        if (!d3d_hr_ayu7) {
           surf_Blit(&ddsd, 0, &loadddsd, adw);
           /* clang-format off */
 #line 981
@@ -839,7 +839,7 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
       /* clang-format off */
 #line 992
       D3DCHECK(texture->lpVtbl->GetAttachedSurface(texture, &ddscaps2, &texture));
-      if (!d3d_hr)
+      if (!d3d_hr_ayu7)
           texture->lpVtbl->Release(texture);
       for (i = 1; i < levels; i++) {
           LPDIRECTDRAWSURFACE4 tempt;
@@ -863,12 +863,12 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
 #line 1016
         D3DCHECK(loadt->lpVtbl->Lock(loadt, NULL, &loadddsd, DDLOCK_WAIT | DDLOCK_NOSYSLOCK | DDLOCK_READONLY, NULL));
         /* clang-format on */
-        if (!d3d_hr) {
+        if (!d3d_hr_ayu7) {
           /* clang-format off */
 #line 1019
           D3DCHECK(tempt->lpVtbl->Lock(tempt, NULL, &tempddsd, DDLOCK_WAIT | DDLOCK_NOSYSLOCK | DDLOCK_WRITEONLY, NULL));
           /* clang-format on */
-          if (!d3d_hr) {
+          if (!d3d_hr_ayu7) {
             surf_ScaleBlit(&tempddsd, &loadddsd);
             /* clang-format off */
 #line 1023
@@ -895,12 +895,12 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
           D3DCHECK(texture->lpVtbl->SetColorKey(texture, DDCKEY_SRCBLT, &ddk));
           D3DCHECK(texture->lpVtbl->Lock(texture, NULL, &ddsd, DDLOCK_WAIT | DDLOCK_NOSYSLOCK | DDLOCK_WRITEONLY, NULL));
           /* clang-format on */
-          if (!d3d_hr) {
+          if (!d3d_hr_ayu7) {
             /* clang-format off */
 #line 1036
             D3DCHECK(tempt->lpVtbl->Lock(tempt, NULL, &tempddsd, DDLOCK_WAIT | DDLOCK_NOSYSLOCK | DDLOCK_READONLY, NULL));
             /* clang-format on */
-            if (!d3d_hr) {
+            if (!d3d_hr_ayu7) {
               surf_Blit(&ddsd, 0, &tempddsd, adw);
               /* clang-format off */
 #line 1040
@@ -913,7 +913,7 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
             /* clang-format on */
           }
         }
-        dd_Ref = tempt->lpVtbl->Release(tempt);
+        ddvesa_RefCount = tempt->lpVtbl->Release(tempt);
         tempt = 0;
         if (i < levels - 1) {
           ddscaps2.dwCaps = DDSCAPS_TEXTURE | DDSCAPS_MIPMAP;
@@ -921,7 +921,7 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
 #line 1054
           D3DCHECK(texture->lpVtbl->GetAttachedSurface(texture, &ddscaps2, &texture));
           /* clang-format on */
-          if (!d3d_hr)
+          if (!d3d_hr_ayu7)
             texture->lpVtbl->Release(texture);
         }
       }
@@ -934,14 +934,14 @@ void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
        counts as a reference to each escaped local in scope, loadt before texture; this one stands
        behind loadt's last load, so loadt reaches the final count first and stays ahead, and the
        density sort then puts texture at [ebp-4] and loadt at [ebp-8]. With the plain
-       `dd_Ref = loadt->lpVtbl->Release(loadt);` loadt's load is the last reference, texture is
+       `ddvesa_RefCount = loadt->lpVtbl->Release(loadt);` loadt's load is the last reference, texture is
        ahead and the two slots come out swapped. The block must stand before the store (behind it
        the store no longer moves between the epilogue's pops) and outside the block of namebuf /
        num / ddscaps2 (it would count for them too). */
     ULONG ref = loadt->lpVtbl->Release(loadt);
 
     __asm { d3d_loadt_released: }
-    dd_Ref = ref;
+    ddvesa_RefCount = ref;
   }
 }
 /* 0x438180, gives a palettized surface and its mip levels the palette and the color key. */
@@ -980,7 +980,7 @@ void d3d_SetSurfacePalette(DDSURFACEDESC2 *desc, LPDIRECTDRAWSURFACE4 surf,
       D3DCHECK(dd_DD->lpVtbl->CreatePalette(dd_DD, DDPCAPS_8BIT | DDPCAPS_ALLOW256 | DDPCAPS_ALPHA, adw, &Palette, NULL));
       D3DCHECK(surf->lpVtbl->SetPalette(surf, Palette));
       /* clang-format on */
-      dd_Ref = Palette->lpVtbl->Release(Palette);
+      ddvesa_RefCount = Palette->lpVtbl->Release(Palette);
     }
     while (surf) {
       /* clang-format off */
@@ -1019,11 +1019,11 @@ void d3d_CreateTexture(DWORD size, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf
     int m;
 
     if (*surf) {
-        dd_Ref = (*surf)->lpVtbl->Release(*surf);
+        ddvesa_RefCount = (*surf)->lpVtbl->Release(*surf);
         *surf = 0;
     }
     if (*surftext) {
-        dd_Ref = (*surftext)->lpVtbl->Release(*surftext);
+        ddvesa_RefCount = (*surftext)->lpVtbl->Release(*surftext);
         *surftext = 0;
     }
     if (!d3d_Mipmaps)
@@ -1067,154 +1067,10 @@ void d3d_CreateTexture(DWORD size, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf
   D3DCHECK((*surf)->lpVtbl->QueryInterface(*surf, &IID_IDirect3DTexture2, (LPVOID *) surftext));
   /* clang-format on */
 }
-/* 0x4385a0, d3.h: d3_BeginScene */
-
-void d3_BeginScene(unsigned char fog, DWORD fogcol, unsigned char zbuffer) {
-  /* clang-format off */
-#line 1227
-  D3DCHECK(d3d_Device->lpVtbl->BeginScene(d3d_Device));
-  D3DCHECK(d3d_Device->lpVtbl->SetTexture(d3d_Device, 0, NULL));
-  D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ALPHAREF, 0xbf));
-  D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ALPHAFUNC, D3DCMP_GREATER));
-  /* clang-format on */
-  if (fog) {
-    /* clang-format off */
-#line 1233
-    D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_FOGCOLOR, fogcol));
-    /* clang-format on */
-  }
-  /* clang-format off */
-#line 1234
-  D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_FOGENABLE, fog));
-#line 1236
-  D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ZENABLE, zbuffer ? d3d_UsedCard.info.zmode : D3DZB_FALSE));
-  D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ZWRITEENABLE, zbuffer && !d3d_balpha));
-  /* clang-format on */
-  d3d_zbuffer = zbuffer;
-  d3d_fog = fog;
-}
-/* 0x438780, d3.h: d3_EndScene */
-
-void d3_EndScene(void) {
-#ifdef REA_FRAME_DUMP
-  int rd_n;
-#endif
-  /* clang-format off */
-#line 1264
-  D3DCHECK(d3d_Device->lpVtbl->EndScene(d3d_Device));
-/* clang-format on */
-#ifdef REA_FRAME_DUMP
-  /* debug build (dd_vesa.h): while dump.trigger holds a count > 0, dump the back buffer after every scene */
-  REA_DUMP_TRIGGER(rd_n);
-  if (rd_n > 0)
-    REA_DUMP_BACKBUFFER("scene");
-#endif
-}
-/* 0x4387b0, d3.h: d3_SetBlendState; alpha blending (balpha), additive blending (glow), color key. */
-
-void d3_SetBlendState(unsigned char balpha, unsigned char glow,
-                      unsigned char colorkey) {
-  if (balpha || glow) {
-    if (!d3d_balpha) {
-      /* clang-format off */
-#line 1285
-      D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ZBIAS, 16));
-      /* clang-format on */
-      if (d3d_zbuffer) {
-        /* clang-format off */
-#line 1287
-        D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ZWRITEENABLE, FALSE));
-        /* clang-format on */
-      }
-      /* clang-format off */
-#line 1288
-      D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ALPHABLENDENABLE, TRUE));
-      /* clang-format on */
-      if (d3d_UsedCard.info.stippled) {
-        /* clang-format off */
-#line 1290
-        D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_STIPPLEDALPHA, TRUE));
-        /* clang-format on */
-      }
-      d3d_balpha = 1;
-    }
-    if (glow) {
-      if (!d3d_glow) {
-        /* clang-format off */
-#line 1295
-        D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_DESTBLEND, d3d_UsedCard.info.glow_destblend));
-        D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_SRCBLEND, d3d_UsedCard.info.glow_srcblend));
-        /* clang-format on */
-        if (d3d_fog) {
-          /* clang-format off */
-#line 1298
-          D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_FOGENABLE, FALSE));
-          /* clang-format on */
-        }
-        d3d_glow = 1;
-      }
-    } else {
-      /* clang-format off */
-#line 1303
-      D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_DESTBLEND, d3d_UsedCard.info.trans_destblend));
-      D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_SRCBLEND, d3d_UsedCard.info.trans_srcblend));
-      /* clang-format on */
-      if (d3d_fog) {
-        /* clang-format off */
-#line 1306
-        D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_FOGENABLE, TRUE));
-        /* clang-format on */
-      }
-      d3d_glow = 0;
-    }
-  } else if (d3d_balpha) {
-    /* clang-format off */
-#line 1312
-    D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ZBIAS, 0));
-    /* clang-format on */
-    if (d3d_zbuffer) {
-      /* clang-format off */
-#line 1314
-      D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ZWRITEENABLE, TRUE));
-      /* clang-format on */
-    }
-    /* clang-format off */
-#line 1315
-    D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ALPHABLENDENABLE, FALSE));
-    /* clang-format on */
-    if (d3d_UsedCard.info.stippled) {
-      /* clang-format off */
-#line 1317
-      D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_STIPPLEDALPHA, FALSE));
-      /* clang-format on */
-    }
-    /* clang-format off */
-#line 1318
-    D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_DESTBLEND, D3DBLEND_ZERO));
-    D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_SRCBLEND, D3DBLEND_ONE));
-    /* clang-format on */
-    d3d_balpha = 0;
-    d3d_glow = 0;
-  }
-  if (colorkey != d3d_colorkey) {
-    /* clang-format off */
-#line 1324
-    D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_COLORKEYENABLE, colorkey));
-    /* clang-format on */
-    d3d_colorkey = colorkey;
-  }
-  if ((colorkey && !d3d_balpha) != d3d_alphatest) {
-    /* clang-format off */
-#line 1329
-    D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_ALPHATESTENABLE, colorkey && !d3d_balpha));
-    /* clang-format on */
-    d3d_alphatest = colorkey && !d3d_balpha;
-  }
-}
 
 extern int d3d_ZBufferCaps;
 extern D3DZBUFCTX d3d_UsedZBufferFormat;
-extern D3DCONFIG d3d_Config;
+extern D3DCONFIG d3d_Cfg;
 extern D3DCARD d3d_UsedCard;
 extern D3DTLVERTEX d3d_PrecacheBuffer[3];
 DWORD d3d_MinMipSize = 4; /* 0x5f942c, smallest mip dimension kept (4) */
@@ -1247,7 +1103,7 @@ char d3d_Mipmaps =
     0; /* 0x633434, mipmapping usable: d3d_UsedCard.info.maxMipFilter > 1 */
 int d3d_ZBufferCaps; /* 0xfe7608, memory caps for the z buffer surface: */
 D3DZBUFCTX d3d_UsedZBufferFormat; /* 0xfe7620 */
-D3DCONFIG d3d_Config;             /* 0xfe7670 */
+D3DCONFIG d3d_Cfg;             /* 0xfe7670 */
 D3DCARD d3d_UsedCard;             /* 0xfe7680 */
 /* 0xfe79c0, the 0x50-byte texture-format context the callback fills (its fields are the d3_TexFormat*
    names ts_texture.c used to define separately). */

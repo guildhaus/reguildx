@@ -102,7 +102,7 @@ struct D3OBJECT {
       union {
         unsigned int
             pickId; /* 0x48, the game record the object stands for: 0x1000000 | an object
-                       prototype (ai_Goods), 0x2000000 | a building type (ai_BTypes; f3init's
+                       prototype (ai_Goods), 0x2000000 | a building type (ai_BTypesPtr; f3init's
                        init_SceneNameToPrototype), a character's body its AICHAR id | 0x3000000
                        (ls_ReadSceneRecords) */
         signed char pickBytes
@@ -342,7 +342,7 @@ typedef struct
     struct D3BGFVERT *src; /* 0x48, the stock object's point (D3BGF.vtx) */
     float *
         srcPos; /* the same as its six floats (d3s.c: a shadow mesh point's position in
-                   d3s_Verts, as D3BGF.verts) */
+                   d3s_lpVerts, as D3BGF.verts) */
   };
   union {
     signed char
@@ -367,7 +367,7 @@ D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, struct D3SURF *info,
 typedef struct
     D3TRI { /* 0x28 bytes, a triangle of a mesh (D3SURF.tris), a particle or a mirror copy */
   D3VERTEX *v[3];
-  void *clip; /* 0x0c, &d3_ClipInfo[clip code] */
+  void *clip; /* 0x0c, &d3engine_ClipInfo_tbl[clip code] */
   union {
     struct D3BGFPOLY *src; /* 0x10, the stock object's polygon */
     float *
@@ -461,20 +461,20 @@ struct TSTEXTURE; /* a texture slot (ts_texture.h), what tex_Load returns */
 }
 /* clang-format on */
 
-extern D3SCENE d3_Scenes[D3_MAX_SCENES]; /* 0xfd7ba0 */
+extern D3SCENE d3_Scenes_afa5[D3_MAX_SCENES]; /* 0xfd7ba0 */
 extern D3SCENE *d3_DefaultScene;         /* 0x5fb5b0 */
 extern int d3_CurrentScene;              /* 0x633444 */
-extern D3OBJECT *d3_Camera;              /* 0xfc2dec */
-extern D3RECT d3_Viewport;               /* 0xfc2930 */
+extern D3OBJECT *d3_pCamera;              /* 0xfc2dec */
+extern D3RECT d3engine_ViewportInfo;               /* 0xfc2930 */
 extern volatile unsigned long
     d3_Time; /* 0x6333cc, milliseconds; re-read at every use */
 extern struct IDirect3DDevice3 *d3d_Device; /* 0x633418 */
-extern long d3d_hr; /* 0x14661a4, result of the last checked D3D call */
+extern long d3d_hr_ayu7; /* 0x14661a4, result of the last checked D3D call */
 
 /* Checked D3D call; the original passes __FILE__, __LINE__ and the call text. Callers pin __LINE__
    with #line so the pushed line number matches the original. */
 #define D3DCHECK(call)                                                         \
-  if ((d3d_hr = (call)) != 0)                                                  \
+  if ((d3d_hr_ayu7 = (call)) != 0)                                                  \
   d3d_Error(__FILE__, __LINE__, #call)
 
 typedef char (*D3OBJECTCB)(D3OBJECT *obj, void *ctx);
@@ -623,7 +623,7 @@ typedef struct D3ANIMSLOT { /* 0x7c bytes */
 typedef struct D3BGFPOLY { /* 0x38 bytes, D3BGF::polys */
   float uv[3][2];          /* 0x00 */
   int v[3];                /* 0x18, vertex indices */
-  int tex;                 /* 0x24, index into d3_Textures or -1 */
+  int tex;                 /* 0x24, index into tst_Textures or -1 */
   int mat; /* 0x28, material index: the slot in the stock object's texture set (D3SURF.texHandles) */
   D3VECTOR
   n; /* 0x2c, the face normal (d3_MirBeginFrame turns it into the mirror plane) (d3_TriNormal of its three vertices, summed into the vertex normals, d3_io_fl.c) */
@@ -661,7 +661,7 @@ typedef struct D3BGF D3BGF;
 struct
     D3BGF { /* 0x20c bytes, a loaded mesh ("d3_io:LoadAGI_obj"): a stock object, the mesh driver
                of the surfaces that show it (D3SURF.mesh);
-               the loaded ones are linked between the sentinels d3_StockListStart and d3_StockListEnd */
+               the loaded ones are linked between the sentinels d3engine_ListStockStart and d3_LstEndStock */
   char name[0x40];
   union {
     float *
@@ -700,8 +700,8 @@ struct
   struct D3VERTEX *(*GetBox)(struct D3OBJECT *obj, struct D3SURF *info,
                              struct D3MATRIX *m);                /* 0x1f4 */
   float (*GetRadius)(struct D3OBJECT *obj, struct D3SURF *info); /* 0x1f8 */
-  D3BGF *next;    /* 0x1fc, the stock object list: towards d3_StockListEnd */
-  D3BGF *prev;    /* 0x200, towards the head sentinel d3_StockListStart */
+  D3BGF *next;    /* 0x1fc, the stock object list: towards d3_LstEndStock */
+  D3BGF *prev;    /* 0x200, towards the head sentinel d3engine_ListStockStart */
   char *texnames; /* 0x204, ntex names of 0x40 bytes */
   unsigned char
       nattach; /* 0x208, the attachment points in use (d3_FindBGF stores the low byte of their count) */
@@ -818,12 +818,12 @@ struct D3ANIMSLOT *d3anim_StartAnim(struct D3SURF *ctl, char *name,
 struct D3PATH *d3_LoadObjectAnim(char *file, struct D3OBJECT *obj,
                                  char reload); /* 0x44e2e0 */
 extern struct VFSDIR *
-    d3io_StockDir; /* 0xfba940, the stock object directory (d3io_SetStockDir, d3_int_io.c) */
+    d3io_StockDirectory; /* 0xfba940, the stock object directory (d3io_SetStockDir, d3_int_io.c) */
 char *util_BaseName(
     char *
         path); /* 0x401040, strips the extension in place, returns the file name */
 extern D3VECTOR d3t_PlaceTarget;     /* 0x1466620, camera target position */
-extern D3VECTOR d3t_PlaceAngles;     /* 0x1466630, camera target angles */
+extern D3VECTOR d3t_PlaceAngs;     /* 0x1466630, camera target angles */
 void d3anim_FreePath(D3OBJECT *obj); /* 0x433b10 */
 char d3if_Delete(D3OBJECT *obj);     /* 0x447190, d3_interface.h */
 struct D3OBJECT *d3_FindObject(struct D3OBJECT *a, int flags,
@@ -849,7 +849,7 @@ void d3_EndScene(void);                        /* 0x438780 */
 
 struct TSTEXTURE;
 extern struct TSTEXTURE
-    *d3_Textures; /* 0xfb9074, the texture slots (ts_texture.h's TSTEXTURE) */
+    *tst_Textures; /* 0xfb9074, the texture slots (ts_texture.h's TSTEXTURE) */
 extern unsigned int d3_TexCount; /* 0xfb9084 */
 extern struct D3FLMAP
     *d3_Terrain; /* 0x633738, d3_fl.c: the current terrain map */
@@ -982,7 +982,7 @@ struct D3PARTSYS { /* 0x31c bytes */
   };
   int count;             /* 0xd0 */
   struct TSTEXTURE *tex; /* 0xd4 */
-  int texindex;          /* 0xd8, index into d3_Textures */
+  int texindex;          /* 0xd8, index into tst_Textures */
   D3VERTEX
   *points;      /* 0xdc, 4 D3VERTEX per particle ("d3_par:ParticlePoints") */
   D3TRI *polys; /* 0xe0, 2 D3TRI per particle ("d3_par:ParticlePolys") */

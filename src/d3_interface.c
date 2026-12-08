@@ -4,7 +4,8 @@
 #line 1 "D:\\develop\\Units\\d3\\d3_interface.c"
 /* d3_interface.c -- "D:\develop\Units\d3\d3_interface.c" (string at 0x5fbd94): the engine's object API
    (creating, deleting, showing objects) and the scene switch. Starts at 0x446e10 (after the d3_fl TU,
-   whose last function is d3fl_SetShift at 0x446dc0) and ends at 0x44aa10.
+   whose last function is d3fl_SetShift at 0x446dc0) and ends before 0x44a2c0 (the scene writer after it is
+   d3_wr_io.c).
    Functions are kept in their original order. Names are ours.
    @named_by leaked
    @boundary plausible */
@@ -277,7 +278,7 @@ void d3if_Reset(void) {
   int i;
   D3LIGHTSET *l;
 
-  while (d3_TopFirst != &d3_ObjEnd)
+  while (d3_TopFirst != &d3engine_ObjEnd)
     d3_DisposeObject(d3_TopFirst);
   while (d3_ParHead != &d3_ParEnd)
     par_Delete(d3_ParHead);
@@ -293,8 +294,8 @@ void d3if_Reset(void) {
     mem_Free(d3_DefaultScene->events);
     d3_DefaultScene->events = 0;
   }
-  d3_TopFirst = &d3_ObjEnd;
-  d3_TopLast = &d3_TopHead;
+  d3_TopFirst = &d3engine_ObjEnd;
+  d3_TopLast = &d3e_TopHead_rec;
   d3_SunColor.x = 0;
   d3_SunColor.y = 0;
   d3_SunColor.z = 0;
@@ -308,13 +309,13 @@ void d3if_Reset(void) {
     d3if_Fog[i].start = 0;
   }
   for (i = 0; i < 7; i++) {
-    d3if_Levels[i].amb.x = d3_AmbientColor.x;
-    d3if_Levels[i].amb.y = d3_AmbientColor.y;
-    d3if_Levels[i].amb.z = d3_AmbientColor.z;
-    d3if_Levels[i].sun.x = d3_SunColor.x;
-    d3if_Levels[i].sun.y = d3_SunColor.y;
-    d3if_Levels[i].sun.z = d3_SunColor.z;
-    D3_COPY(d3if_Levels[i].fog, offset d3if_Fog, sizeof(d3if_Levels[i].fog));
+    d3i_Levels_arr[i].amb.x = d3_AmbientColor.x;
+    d3i_Levels_arr[i].amb.y = d3_AmbientColor.y;
+    d3i_Levels_arr[i].amb.z = d3_AmbientColor.z;
+    d3i_Levels_arr[i].sun.x = d3_SunColor.x;
+    d3i_Levels_arr[i].sun.y = d3_SunColor.y;
+    d3i_Levels_arr[i].sun.z = d3_SunColor.z;
+    D3_COPY(d3i_Levels_arr[i].fog, offset d3if_Fog, sizeof(d3i_Levels_arr[i].fog));
   }
   d3if_MegaCam = 0;
   d3if_CamSeite = 0;
@@ -324,11 +325,11 @@ void d3if_Reset(void) {
   d3_SceneFlags = 0;
   d3if_SceneState0 = 4;
   d3if_SceneState1 = 0xf;
-  d3_Scenes[d3_CurrentScene].last = 0;
-  d3_Scenes[d3_CurrentScene].first = 0;
-  d3_Scenes[d3_CurrentScene].dirty = 0;
-  d3_Scenes[d3_CurrentScene].loaded = 0;
-  d3_Scenes[d3_CurrentScene].name[0] = 0;
+  d3_Scenes_afa5[d3_CurrentScene].last = 0;
+  d3_Scenes_afa5[d3_CurrentScene].first = 0;
+  d3_Scenes_afa5[d3_CurrentScene].dirty = 0;
+  d3_Scenes_afa5[d3_CurrentScene].loaded = 0;
+  d3_Scenes_afa5[d3_CurrentScene].name[0] = 0;
 }
 /* 0x4475f0, initializes an empty scene: its first object is a camera ("MegaCam") */
 
@@ -347,12 +348,12 @@ char d3if_InitScene(D3SCENE *s) {
     s->camrot.z = 0;
     d3_SetObjectRot(cam, &s->camrot);
     cam->scene = s;
-    cam->next = &d3_ObjEnd;
-    cam->prev = &d3_TopHead;
+    cam->next = &d3engine_ObjEnd;
+    cam->prev = &d3e_TopHead_rec;
     cam->state |= 3;
     s->first = s->last = s->cam = cam;
     s->parHead = &d3_ParEnd;
-    s->parTail = &d3if_ParList;
+    s->parTail = &d3if_ParLst;
     s->hardware = d3_Hardware;
     s->sceneFlags = 0;
     s->amb.x = 200.0f;
@@ -412,7 +413,7 @@ void d3if_Prerender(char map) {
   unsigned int i;
 
   for (i = 0; i < d3_TexCount; i++)
-    d3_Textures[i].bits &= 0x7f;
+    tst_Textures[i].bits &= 0x7f;
   d3d_Device->lpVtbl->BeginScene(d3d_Device);
   d3_ForEachObject2(d3_DefaultScene, 0, 0x40, d3if_PrecacheCB);
   if (d3_Terrain && map)
@@ -434,81 +435,81 @@ char d3if_SelectScene(int index, char keep) {
       d3_Mirror.obj = 0;
       d3_Mirror.info = 0;
     }
-    d3_Scenes[d3_CurrentScene].first = d3_TopFirst;
-    d3_Scenes[d3_CurrentScene].last = d3_TopLast;
-    if (d3_Scenes[d3_CurrentScene].first == &d3_ObjEnd &&
-        d3_Scenes[d3_CurrentScene].last == &d3_ObjEnd) {
-      d3_Scenes[d3_CurrentScene].last = 0;
-      d3_Scenes[d3_CurrentScene].first = 0;
+    d3_Scenes_afa5[d3_CurrentScene].first = d3_TopFirst;
+    d3_Scenes_afa5[d3_CurrentScene].last = d3_TopLast;
+    if (d3_Scenes_afa5[d3_CurrentScene].first == &d3engine_ObjEnd &&
+        d3_Scenes_afa5[d3_CurrentScene].last == &d3engine_ObjEnd) {
+      d3_Scenes_afa5[d3_CurrentScene].last = 0;
+      d3_Scenes_afa5[d3_CurrentScene].first = 0;
     }
-    d3_Scenes[d3_CurrentScene].parHead = d3_ParHead;
-    d3_Scenes[d3_CurrentScene].parTail = d3_ParTail;
-    if (d3_Scenes[d3_CurrentScene].parHead == &d3_ParEnd &&
-        d3_Scenes[d3_CurrentScene].parTail == &d3_ParEnd) {
-      d3_Scenes[d3_CurrentScene].parTail = 0;
-      d3_Scenes[d3_CurrentScene].parHead = 0;
+    d3_Scenes_afa5[d3_CurrentScene].parHead = d3_ParHead;
+    d3_Scenes_afa5[d3_CurrentScene].parTail = d3_ParTail;
+    if (d3_Scenes_afa5[d3_CurrentScene].parHead == &d3_ParEnd &&
+        d3_Scenes_afa5[d3_CurrentScene].parTail == &d3_ParEnd) {
+      d3_Scenes_afa5[d3_CurrentScene].parTail = 0;
+      d3_Scenes_afa5[d3_CurrentScene].parHead = 0;
     }
-    d3_Scenes[d3_CurrentScene].map = d3_Terrain;
-    d3_Scenes[d3_CurrentScene].sky = d3_Sky;
-    d3_Scenes[d3_CurrentScene].sceneFlags = d3_SceneFlags;
-    d3_Scenes[d3_CurrentScene].amb.x = d3_AmbientColor.x;
-    d3_Scenes[d3_CurrentScene].amb.y = d3_AmbientColor.y;
-    d3_Scenes[d3_CurrentScene].amb.z = d3_AmbientColor.z;
-    d3_Scenes[d3_CurrentScene].sun.x = d3_SunColor.x;
-    d3_Scenes[d3_CurrentScene].sun.y = d3_SunColor.y;
-    d3_Scenes[d3_CurrentScene].sun.z = d3_SunColor.z;
-    D3_COPY(d3_Scenes[d3_CurrentScene].levels, offset d3if_Levels,
-            sizeof(d3_Scenes[d3_CurrentScene].levels));
-    d3_Scenes[d3_CurrentScene].fog.col.col = d3_fog_color.col;
-    d3_Scenes[d3_CurrentScene].fog.start = d3_FogStart1;
-    d3_Scenes[d3_CurrentScene].fog.end = d3_FogEnd2;
-    D3_COPY(d3_Scenes[d3_CurrentScene].fogs, offset d3if_Fog,
-            sizeof(d3_Scenes[d3_CurrentScene].fogs));
-    d3_Scenes[d3_CurrentScene].state0 = d3if_SceneState0;
-    d3_Scenes[d3_CurrentScene].state1 = d3if_SceneState1;
-    d3_Scenes[d3_CurrentScene].hardware = d3_Hardware;
+    d3_Scenes_afa5[d3_CurrentScene].map = d3_Terrain;
+    d3_Scenes_afa5[d3_CurrentScene].sky = d3_Sky;
+    d3_Scenes_afa5[d3_CurrentScene].sceneFlags = d3_SceneFlags;
+    d3_Scenes_afa5[d3_CurrentScene].amb.x = d3_AmbientColor.x;
+    d3_Scenes_afa5[d3_CurrentScene].amb.y = d3_AmbientColor.y;
+    d3_Scenes_afa5[d3_CurrentScene].amb.z = d3_AmbientColor.z;
+    d3_Scenes_afa5[d3_CurrentScene].sun.x = d3_SunColor.x;
+    d3_Scenes_afa5[d3_CurrentScene].sun.y = d3_SunColor.y;
+    d3_Scenes_afa5[d3_CurrentScene].sun.z = d3_SunColor.z;
+    D3_COPY(d3_Scenes_afa5[d3_CurrentScene].levels, offset d3i_Levels_arr,
+            sizeof(d3_Scenes_afa5[d3_CurrentScene].levels));
+    d3_Scenes_afa5[d3_CurrentScene].fog.col.col = d3_fog_color.col;
+    d3_Scenes_afa5[d3_CurrentScene].fog.start = d3_FogBegin1;
+    d3_Scenes_afa5[d3_CurrentScene].fog.end = d3_FogEnd2_ay6;
+    D3_COPY(d3_Scenes_afa5[d3_CurrentScene].fogs, offset d3if_Fog,
+            sizeof(d3_Scenes_afa5[d3_CurrentScene].fogs));
+    d3_Scenes_afa5[d3_CurrentScene].state0 = d3if_SceneState0;
+    d3_Scenes_afa5[d3_CurrentScene].state1 = d3if_SceneState1;
+    d3_Scenes_afa5[d3_CurrentScene].hardware = d3_Hardware;
     cam = d3if_MegaCam;
-    d3_Scenes[d3_CurrentScene].cam = cam;
+    d3_Scenes_afa5[d3_CurrentScene].cam = cam;
     if (cam) {
-      d3_Scenes[d3_CurrentScene].campos.x = cam->pos.x;
-      d3_Scenes[d3_CurrentScene].campos.y = cam->pos.y;
-      d3_Scenes[d3_CurrentScene].campos.z = cam->pos.z;
-      d3_Scenes[d3_CurrentScene].camrot.x = cam->rotation.x;
-      d3_Scenes[d3_CurrentScene].camrot.y = cam->rotation.y;
-      d3_Scenes[d3_CurrentScene].camrot.z = cam->rotation.z;
+      d3_Scenes_afa5[d3_CurrentScene].campos.x = cam->pos.x;
+      d3_Scenes_afa5[d3_CurrentScene].campos.y = cam->pos.y;
+      d3_Scenes_afa5[d3_CurrentScene].campos.z = cam->pos.z;
+      d3_Scenes_afa5[d3_CurrentScene].camrot.x = cam->rotation.x;
+      d3_Scenes_afa5[d3_CurrentScene].camrot.y = cam->rotation.y;
+      d3_Scenes_afa5[d3_CurrentScene].camrot.z = cam->rotation.z;
     }
-    if (!d3_Scenes[index].first)
-      d3if_InitScene(&d3_Scenes[index]);
-    d3_TopFirst = d3_Scenes[index].first;
-    d3_Camera = 0;
-    d3_TopLast = d3_Scenes[index].last;
-    d3_ParHead = d3_Scenes[index].parHead;
-    d3_ParTail = d3_Scenes[index].parTail;
-    d3_Terrain = d3_Scenes[index].map;
-    d3_Sky = d3_Scenes[index].sky;
-    d3if_SceneState0 = d3_Scenes[index].state0;
-    d3if_SceneState1 = d3_Scenes[index].state1;
-    d3_SceneFlags = d3_Scenes[index].sceneFlags;
-    d3_AmbientColor.x = d3_Scenes[index].amb.x;
-    d3_AmbientColor.y = d3_Scenes[index].amb.y;
-    d3_AmbientColor.z = d3_Scenes[index].amb.z;
-    d3_SunColor.x = d3_Scenes[index].sun.x;
-    d3_SunColor.y = d3_Scenes[index].sun.y;
-    d3_SunColor.z = d3_Scenes[index].sun.z;
+    if (!d3_Scenes_afa5[index].first)
+      d3if_InitScene(&d3_Scenes_afa5[index]);
+    d3_TopFirst = d3_Scenes_afa5[index].first;
+    d3_pCamera = 0;
+    d3_TopLast = d3_Scenes_afa5[index].last;
+    d3_ParHead = d3_Scenes_afa5[index].parHead;
+    d3_ParTail = d3_Scenes_afa5[index].parTail;
+    d3_Terrain = d3_Scenes_afa5[index].map;
+    d3_Sky = d3_Scenes_afa5[index].sky;
+    d3if_SceneState0 = d3_Scenes_afa5[index].state0;
+    d3if_SceneState1 = d3_Scenes_afa5[index].state1;
+    d3_SceneFlags = d3_Scenes_afa5[index].sceneFlags;
+    d3_AmbientColor.x = d3_Scenes_afa5[index].amb.x;
+    d3_AmbientColor.y = d3_Scenes_afa5[index].amb.y;
+    d3_AmbientColor.z = d3_Scenes_afa5[index].amb.z;
+    d3_SunColor.x = d3_Scenes_afa5[index].sun.x;
+    d3_SunColor.y = d3_Scenes_afa5[index].sun.y;
+    d3_SunColor.z = d3_Scenes_afa5[index].sun.z;
     d3if_Gray = d3_AmbientColor.x * 0.3f + d3_AmbientColor.y * 0.59f +
                 d3_AmbientColor.z * 0.11f;
-    D3_COPY_TO(offset d3if_Fog, d3_Scenes[index].fogs,
-               sizeof(d3_Scenes[index].fogs));
-    D3_COPY_TO(offset d3if_Levels, d3_Scenes[index].levels,
-               sizeof(d3_Scenes[index].levels));
+    D3_COPY_TO(offset d3if_Fog, d3_Scenes_afa5[index].fogs,
+               sizeof(d3_Scenes_afa5[index].fogs));
+    D3_COPY_TO(offset d3i_Levels_arr, d3_Scenes_afa5[index].levels,
+               sizeof(d3_Scenes_afa5[index].levels));
     d3_CurrentScene = index;
-    d3_DefaultScene = &d3_Scenes[index];
-    if (d3if_LastMegaCam == d3if_MegaCam)
-      d3if_LastMegaCam = d3_Scenes[index].cam;
-    d3if_MegaCam = d3_Scenes[index].cam;
+    d3_DefaultScene = &d3_Scenes_afa5[index];
+    if (d3if_LastMegaCamPtr == d3if_MegaCam)
+      d3if_LastMegaCamPtr = d3_Scenes_afa5[index].cam;
+    d3if_MegaCam = d3_Scenes_afa5[index].cam;
     if (d3if_MegaCam) {
-      d3_SetObjectPos(d3if_MegaCam, &d3_Scenes[index].campos);
-      d3_SetObjectRot(d3if_MegaCam, &d3_Scenes[index].camrot);
+      d3_SetObjectPos(d3if_MegaCam, &d3_Scenes_afa5[index].campos);
+      d3_SetObjectRot(d3if_MegaCam, &d3_Scenes_afa5[index].camrot);
       d3_SetCamera(d3if_MegaCam);
     }
     if (!keep) {
@@ -523,17 +524,17 @@ char d3if_SelectScene(int index, char keep) {
         d3sm_Destroy(d3sm_Shadow);
         d3sm_Shadow = 0;
       }
-      d3_SortPtr = d3_SortBuf;
-      d3_SortCount = 0;
-      d3_SetFog(d3_Scenes[index].fog.start, d3_Scenes[index].fog.end,
-                d3_Scenes[index].fog.col.c);
+      d3_SortPtr = d3_SortBuffer;
+      d3_SortCount_cnt = 0;
+      d3_SetFog(d3_Scenes_afa5[index].fog.start, d3_Scenes_afa5[index].fog.end,
+                d3_Scenes_afa5[index].fog.col.c);
     }
   }
   if (!keep) {
     d3if_TexturesEvicted = 0;
     if (d3_Hardware && d3d_D3D && d3_Busy <= 0 &&
         (d3if_SceneSwitches++ & 0xf) == 0 &&
-        (d3d_hr = d3d_D3D->lpVtbl->EvictManagedTextures(d3d_D3D)) != 0)
+        (d3d_hr_ayu7 = d3d_D3D->lpVtbl->EvictManagedTextures(d3d_D3D)) != 0)
       d3d_Error(__FILE__, 682,
                 "d3d_D3D->lpVtbl->EvictManagedTextures(d3d_D3D)");
     d3if_TexturesEvicted = 1;
@@ -549,10 +550,10 @@ char d3if_ClearScene(int index) {
   char ret = 0;
   if (index >= 0 && index < 0x40) {
     if (index != d3_CurrentScene) {
-      if (d3_Scenes[index].first) {
+      if (d3_Scenes_afa5[index].first) {
         cur = d3_CurrentScene;
         d3if_SelectScene(index, 1);
-        while (d3_TopFirst != &d3_ObjEnd)
+        while (d3_TopFirst != &d3engine_ObjEnd)
           d3_DisposeObject(d3_TopFirst);
         while (d3_ParHead != &d3_ParEnd)
           par_Delete(d3_ParHead);
@@ -564,9 +565,9 @@ char d3if_ClearScene(int index) {
           d3sky_Destroy(d3_Sky);
           d3_Sky = 0;
         }
-        if (d3_Scenes[index].events) {
-          mem_Free(d3_Scenes[index].events);
-          d3_Scenes[index].events = 0;
+        if (d3_Scenes_afa5[index].events) {
+          mem_Free(d3_Scenes_afa5[index].events);
+          d3_Scenes_afa5[index].events = 0;
         }
         d3_SceneFlags = 0;
         d3if_MegaCam = 0;
@@ -610,16 +611,16 @@ char d3if_MoveObject(D3OBJECT *obj, D3SCENE *from, D3SCENE *to) {
     from->parHead = d3_ParHead;
     from->parTail = d3_ParTail;
   }
-  for (o = from->first; o != &d3_ObjEnd; o = o->next)
+  for (o = from->first; o != &d3engine_ObjEnd; o = o->next)
     if (o == obj)
       break;
   if (o != obj)
     return 0;
-  if (obj->prev == &d3_TopHead)
+  if (obj->prev == &d3e_TopHead_rec)
     from->first = obj->next;
   else
     obj->prev->next = obj->next;
-  if (obj->next == &d3_ObjEnd)
+  if (obj->next == &d3engine_ObjEnd)
     from->last = obj->prev;
   else
     obj->next->prev = obj->prev;
@@ -639,7 +640,7 @@ char d3if_MoveObject(D3OBJECT *obj, D3SCENE *from, D3SCENE *to) {
     to->parTail = d3_ParTail;
   } else if (!to->first)
     d3if_InitScene(to);
-  obj->next = &d3_ObjEnd;
+  obj->next = &d3engine_ObjEnd;
   o = to->last;
   o->next = obj;
   obj->prev = o;
@@ -699,7 +700,7 @@ char d3if_DrawSprite(TSTEXTURE *t, int x, int y, float angle, float sx,
   h = d3d_ViewH;
   vx = d3d_ViewX;
   vy = d3d_ViewY;
-  d3d_SetViewport((float)dd_Width, (float)dd_Height, 0, 0, d3d_Near, d3d_Far);
+  d3d_SetViewport((float)dd_WVar, (float)dd_HVal, 0, 0, d3d_Near, d3d_Far);
   d3_BeginScene(0, 0, 0);
   D3_ZERO(TurboBuffer, sizeof TurboBuffer);
   /* clang-format off */
@@ -766,9 +767,9 @@ char d3if_PickCB(D3OBJECT *obj, D3IFPICK *p) {
   if (!d3_GetBounds(obj, p->cam, &pos.v, &r))
     return 1;
   f = 1.0f / pos.z;
-  r = d3_ScaleX * f * r;
-  x = d3_ScaleX * pos.x * f + p->dx;
-  y = d3_ScaleY * pos.y * f + p->dy;
+  r = d3_ScaleXVal * f * r;
+  x = d3_ScaleXVal * pos.x * f + p->dx;
+  y = d3e_ScaleY * pos.y * f + p->dy;
   hit = &p->hits[obj->type];
   d = x * x + y * y;
   if (d < hit->dist && (float)sqrt(d) < r) {
@@ -791,10 +792,10 @@ D3OBJECT *d3if_Pick(float x, float y, int flags, int mask) {
     p.hits[i].dist = 1e10f;
     p.hits[i].obj = 0;
   }
-  p.dx = d3_CenterX - x;
-  p.cam = d3_Camera;
+  p.dx = d3_XCenter - x;
+  p.cam = d3_pCamera;
   p.mask = mask;
-  p.dy = d3_CenterY - y;
+  p.dy = d3_flCentreY - y;
   d3_ForEachObject(d3_DefaultScene, 0, flags, (D3OBJECTCB)d3if_PickCB, &p);
   for (i = 0; i < 9; i++)
     if (p.hits[i].obj && p.hits[i].dist < best) {
@@ -815,11 +816,11 @@ char d3if_ScreenBox(D3OBJECT *obj, D3RECT *r) {
 
   if (r && obj) {
     if (obj->type == 0) {
-      d3_PointToRef(obj, d3_Camera, &obj->pos, &v.v);
+      d3_PointToRef(obj, d3_pCamera, &obj->pos, &v.v);
       f = 1.0f / v.z;
-      x = d3_ScaleX * v.x * f + d3_CenterX;
-      y = d3_ScaleY * v.y * f + d3_CenterY;
-      s = d3_ScaleX * obj->radius * f * 0.5f;
+      x = d3_ScaleXVal * v.x * f + d3_XCenter;
+      y = d3e_ScaleY * v.y * f + d3_flCentreY;
+      s = d3_ScaleXVal * obj->radius * f * 0.5f;
       r->left = (int)(x - s);
       r->right = (int)(x + s);
       r->top = (int)(y - s);
@@ -828,7 +829,7 @@ char d3if_ScreenBox(D3OBJECT *obj, D3RECT *r) {
     }
     if (obj->material && !(obj->material->flags & 0x40) && (info = obj->info) &&
         info->mesh) {
-      d3_UpdateWorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_Camera, 0);
+      d3_UpdateWorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_pCamera, 0);
       b = info->mesh->GetBox(obj, info, &obj->material->cameraMatrix);
       r->top = 0x10000;
       r->left = 0x10000;
@@ -836,17 +837,17 @@ char d3if_ScreenBox(D3OBJECT *obj, D3RECT *r) {
       r->right = -0x10000;
       for (i = 0; i < 8; i++) {
         f = 1.0f / b[i].z;
-        x = d3_ScaleX * b[i].x * f + d3_CenterX;
+        x = d3_ScaleXVal * b[i].x * f + d3_XCenter;
         r->left = min(r->left, (int)x);
         r->right = max(r->right, (int)x);
-        y = d3_ScaleY * b[i].y * f + d3_CenterY;
+        y = d3e_ScaleY * b[i].y * f + d3_flCentreY;
         r->top = min(r->top, (int)y);
         r->bottom = max(r->bottom, (int)y);
       }
-      r->left = max(r->left, d3_Viewport.left);
-      r->right = min(r->right, d3_Viewport.right - 1);
-      r->top = max(r->top, d3_Viewport.top);
-      r->bottom = min(r->bottom, d3_Viewport.bottom - 1);
+      r->left = max(r->left, d3engine_ViewportInfo.left);
+      r->right = min(r->right, d3engine_ViewportInfo.right - 1);
+      r->top = max(r->top, d3engine_ViewportInfo.top);
+      r->bottom = min(r->bottom, d3engine_ViewportInfo.bottom - 1);
       return 1;
     }
   }
@@ -884,10 +885,10 @@ void d3if_CreateCameras(void) {
 void d3if_ClearView(void) {
   if (d3_EngineReady && d3_Busy <= 0) {
     if (d3_Hardware) {
-      d3d_Clear(&d3_Viewport);
+      d3d_Clear(&d3engine_ViewportInfo);
     } else {
       if (!dd_Cleared)
-        dd_Clear(&d3_Viewport, GetBValue(d3_fog_color.col),
+        dd_Clear(&d3engine_ViewportInfo, GetBValue(d3_fog_color.col),
                  GetGValue(d3_fog_color.col), GetRValue(d3_fog_color.col));
     }
     d3_Frame(0x40, 1, 1);
@@ -967,8 +968,8 @@ char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c) {
                 c->v[0].y = t->v[i]->y;
                 c->v[0].z = t->v[i]->z;
               }
-              if (dd_Width - x + y - 1 <
-                  c->pt[1].y - c->pt[1].x + dd_Width - 1) {
+              if (dd_WVar - x + y - 1 <
+                  c->pt[1].y - c->pt[1].x + dd_WVar - 1) {
                 c->pt[1].y = y;
                 c->pt[1].x = x;
                 c->uv[1][0] = t->src->uv[i][0];
@@ -977,8 +978,8 @@ char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c) {
                 c->v[1].y = t->v[i]->y;
                 c->v[1].z = t->v[i]->z;
               }
-              if (dd_Height - y + x - 1 <
-                  c->pt[2].x - c->pt[2].y + dd_Height - 1) {
+              if (dd_HVal - y + x - 1 <
+                  c->pt[2].x - c->pt[2].y + dd_HVal - 1) {
                 c->pt[2].x = x;
                 c->pt[2].y = y;
                 c->uv[2][0] = t->src->uv[i][0];
@@ -988,8 +989,8 @@ char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c) {
                 c->v[2].z = t->v[i]->z;
               }
               p = &c->pt[3];
-              if (dd_Height - y - x + dd_Width - 2 <
-                  dd_Height - p->y - p->x + dd_Width - 2) {
+              if (dd_HVal - y - x + dd_WVar - 2 <
+                  dd_HVal - p->y - p->x + dd_WVar - 2) {
                 p->x = x;
                 p->y = y;
                 c->uv[3][0] = t->src->uv[i][0];
@@ -1016,56 +1017,54 @@ char d3_ScreenToUV(float sx, float sy, D3OBJECT *obj, void *tex, float *outu,
                    float *outv) {
   D3CORNERCTX c;
   float mn[2];
-  float best
-      [3]; /* the smallest |u| + |v| (ic), the largest |u| + |v| (ib), the largest |v| - |u| (ia) */
-  D3VECTOR4 a, b, d, h, p, td;
-  float nx, ny, nz, den, t, s, m, r, f;
+  float lo, hi, diag; /* the smallest |u| + |v| (ic), the largest |u| + |v| (ib), the largest |v| - |u| (ia) */
+  D3VECTOR4 a, b, d, h, o, p, td;
+  float nx, ny, nz, den, t, s, m, r;
+  double f;
   int i, j, ia, ib, ic, id;
 
   if (tex) {
     c.tex = tex;
     c.pt[3].x = 0;
-    c.pt[3].y = 0;
-    c.pt[2].x = dd_Width - 1;
-    c.pt[2].y = 0;
+    c.pt[2].x = dd_WVar - 1;
     c.pt[1].x = 0;
-    c.pt[1].y = dd_Height - 1;
-    c.pt[0].x = dd_Width - 1;
-    c.pt[0].y = dd_Height - 1;
+    c.pt[0].x = dd_WVar - 1;
+    c.pt[3].y = 0;
+    c.pt[2].y = 0;
+    c.pt[1].y = dd_HVal - 1;
+    c.pt[0].y = dd_HVal - 1;
     c.found = 0;
     d3_ForEachObject(d3_DefaultScene, obj, 0x40, (D3OBJECTCB)d3_CornerCB, &c);
     if (c.found) {
       mn[0] = 1e10f;
       mn[1] = 1e10f;
       for (i = 0; i < 4; i++) {
-        if (c.uv[i][0] <= mn[0])
-          mn[0] = c.uv[i][0];
-        if (c.uv[i][1] <= mn[1])
-          mn[1] = c.uv[i][1];
+        mn[0] = min(mn[0], c.uv[i][0]);
+        mn[1] = min(mn[1], c.uv[i][1]);
       }
       for (i = 0; i < 4; i++) {
         for (j = 0; j < 2; j++)
           c.uv[i][j] = c.uv[i][j] - mn[j];
         c.uv[i][1] = 1.0f - c.uv[i][1];
       }
-      ic = ib = ia = -1;
-      best[0] = 1e10f;
-      best[1] = -1e10f;
-      best[2] = -1e10f;
+      lo = 1e10f;
+      hi = -1e10f;
+      diag = -1e10f;
+      ia = ib = ic = -1;
       for (i = 0; i < 4; i++) {
-        f = (float)fabs(c.uv[i][1]) - (float)fabs(c.uv[i][0]);
-        if (best[2] < f) {
+        f = fabs(c.uv[i][1]) - fabs(c.uv[i][0]);
+        if (f > diag) {
           ia = i;
-          best[2] = f;
+          diag = f;
         }
-        f = (float)fabs(c.uv[i][0]) + (float)fabs(c.uv[i][1]);
-        if (best[1] < f) {
+        f = fabs(c.uv[i][0]) + fabs(c.uv[i][1]);
+        if (f > hi) {
           ib = i;
-          best[1] = f;
+          hi = f;
         }
-        if (f < best[0]) {
+        if (f < lo) {
           ic = i;
-          best[0] = f;
+          lo = f;
         }
       }
       if (ia != -1 && ib != -1 && ic != -1 && ia != ib && ia != ic &&
@@ -1084,15 +1083,22 @@ char d3_ScreenToUV(float sx, float sy, D3OBJECT *obj, void *tex, float *outu,
         nx = b.z * a.y - b.y * a.z;
         ny = b.x * a.z - b.z * a.x;
         nz = b.y * a.x - b.x * a.y;
-        d.x = sx - d3_CenterX;
-        d.y = -(sy - d3_CenterY);
-        d.z = d3_ScaleX;
+        o.x = 0.0f; /* the eye: the view ray starts at the origin */
+        o.y = 0.0f;
+        o.z = 0.0f;
+        d.x = sx - d3_XCenter;
+        d.y = -(sy - d3_flCentreY);
+        d.z = d3_ScaleXVal;
         den = d.z * nz + d.y * ny + d.x * nx;
         if (1e-07f < fabs(den)) {
-          t = (nz * p.z + ny * p.y + nx * p.x + (nz + ny + nx) * 0.0f) / den;
+          t = ((nz * p.z + ny * p.y + nx * p.x) + (nz * o.z + ny * o.y + nx * o.x)) / den;
           td.x = t * d.x;
           td.y = t * d.y;
           td.z = t * d.z;
+          /* the hit point o + t * d (o is zero: VC6 folds each sum to a float copy, which shapes the x87 code) */
+          td.x = td.x + o.x;
+          td.y = td.y + o.y;
+          td.z = td.z + o.z;
           h.x = p.x - td.x;
           h.y = p.y - td.y;
           h.z = p.z - td.z;
@@ -1118,11 +1124,14 @@ char d3_ScreenToUV(float sx, float sy, D3OBJECT *obj, void *tex, float *outu,
             nz = b.y * a.x - b.x * a.y;
             den = d.z * nz + d.y * ny + d.x * nx;
             if (1e-07f < fabs(den)) {
-              t = (nz * p.z + ny * p.y + nx * p.x + (nz + ny + nx) * 0.0f) /
+              t = ((nz * p.z + ny * p.y + nx * p.x) + (nz * o.z + ny * o.y + nx * o.x)) /
                   den;
               td.x = t * d.x;
               td.y = t * d.y;
               td.z = t * d.z;
+              td.x = td.x + o.x;
+              td.y = td.y + o.y;
+              td.z = td.z + o.z;
               h.x = p.x - td.x;
               h.y = p.y - td.y;
               h.z = p.z - td.z;
@@ -1144,13 +1153,8 @@ char d3_ScreenToUV(float sx, float sy, D3OBJECT *obj, void *tex, float *outu,
             }
           } else {
             if (r >= 0.0f && r <= 1.0f && s >= 0.0f && s <= 1.0f) {
-              *outu =
-                  ((float)fabs(c.uv[ib][0]) - (float)fabs(c.uv[ia][0])) * r +
-                  (float)fabs(c.uv[ia][0]);
-              *outv =
-                  1.0 -
-                  (((float)fabs(c.uv[ic][1]) - (float)fabs(c.uv[ia][1])) * s +
-                   (float)fabs(c.uv[ia][1]));
+              *outu = (float)((fabs(c.uv[ib][0]) - fabs(c.uv[ia][0])) * r + fabs(c.uv[ia][0]));
+              *outv = 1.0 - ((fabs(c.uv[ic][1]) - fabs(c.uv[ia][1])) * s + fabs(c.uv[ia][1]));
               return 1;
             }
           }
@@ -1406,26 +1410,26 @@ char d3_SetLightSet(unsigned int set, float t, float scale, char calc) {
       d3_ForEachObject(d3_DefaultScene, 0, 8, (D3OBJECTCB)d3_ScaleLightCB,
                        &scale);
     n = (set + 1) % 7;
-    d.x = d3if_Levels[n].amb.x - d3if_Levels[set].amb.x;
-    d.y = d3if_Levels[n].amb.y - d3if_Levels[set].amb.y;
-    d.z = d3if_Levels[n].amb.z - d3if_Levels[set].amb.z;
-    d3_AmbientColor.x = d.x * t + d3if_Levels[set].amb.x;
-    d3_AmbientColor.y = d.y * t + d3if_Levels[set].amb.y;
-    d3_AmbientColor.z = d.z * t + d3if_Levels[set].amb.z;
+    d.x = d3i_Levels_arr[n].amb.x - d3i_Levels_arr[set].amb.x;
+    d.y = d3i_Levels_arr[n].amb.y - d3i_Levels_arr[set].amb.y;
+    d.z = d3i_Levels_arr[n].amb.z - d3i_Levels_arr[set].amb.z;
+    d3_AmbientColor.x = d.x * t + d3i_Levels_arr[set].amb.x;
+    d3_AmbientColor.y = d.y * t + d3i_Levels_arr[set].amb.y;
+    d3_AmbientColor.z = d.z * t + d3i_Levels_arr[set].amb.z;
     d3_AmbientColor.x *= scale;
     d3_AmbientColor.y *= scale;
     d3_AmbientColor.z *= scale;
     d3if_Gray = d3_AmbientColor.x * 0.3f + d3_AmbientColor.y * 0.59f +
                 d3_AmbientColor.z * 0.11f;
-    d.x = d3if_Levels[n].sun.x - d3if_Levels[set].sun.x;
-    d.y = d3if_Levels[n].sun.y - d3if_Levels[set].sun.y;
-    d.z = d3if_Levels[n].sun.z - d3if_Levels[set].sun.z;
-    d3_SunColor.x = d.x * t + d3if_Levels[set].sun.x;
-    d3_SunColor.y = d.y * t + d3if_Levels[set].sun.y;
-    d3_SunColor.z = d.z * t + d3if_Levels[set].sun.z;
+    d.x = d3i_Levels_arr[n].sun.x - d3i_Levels_arr[set].sun.x;
+    d.y = d3i_Levels_arr[n].sun.y - d3i_Levels_arr[set].sun.y;
+    d.z = d3i_Levels_arr[n].sun.z - d3i_Levels_arr[set].sun.z;
+    d3_SunColor.x = d.x * t + d3i_Levels_arr[set].sun.x;
+    d3_SunColor.y = d.y * t + d3i_Levels_arr[set].sun.y;
+    d3_SunColor.z = d.z * t + d3i_Levels_arr[set].sun.z;
     u = 1.0f - t;
     for (j = 0; j < 6; j++) {
-      D3FOGSET *a = &d3if_Levels[set].fog[j], *b = &d3if_Levels[n].fog[j];
+      D3FOGSET *a = &d3i_Levels_arr[set].fog[j], *b = &d3i_Levels_arr[n].fog[j];
       d3if_Fog[j].col.c.r = (int)(a->col.c.r * u + b->col.c.r * t);
       d3if_Fog[j].col.c.g = (int)(a->col.c.g * u + b->col.c.g * t);
       d3if_Fog[j].col.c.b = (int)(a->col.c.b * u + b->col.c.b * t);
@@ -1469,213 +1473,19 @@ char d3_SetFogSet(unsigned int a, unsigned int b, float t) {
   }
   return 0;
 }
-/* 0x44a2c0, writes obj (if it is saved: objectFlags bit 1), then its first saved child and its next saved
-   sibling, recursively ("wr_object"); the mirror of rd_object (d3_int_io.c). Floats go out with bio_wr_i as
-   their bit patterns (the ...Bits union members). */
+/* unlinked, removed by /OPT:REF: the first user of 256.0f and 100.0f (d3_interface's literals after
+   d3_ScreenToUV's 1e-7, before d3_io_t's -pi/2; their first surviving users are he and d2): the end of the
+   current fog in percent of the 256 units the fog sets reach at most */
 
-void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
-  char buf[256];
-  char *p;
-  D3OBJECT *c;
-  int type, i;
+int d3_FogEndPercent(void) {
+  float end;
 
-  bio_wr_c(f, obj->objectFlags >> 1 & 1);
-  if (obj->objectFlags & 2) {
-    type = obj->type;
-    if (type == 1 && (type = obj->type0, obj->name[0] == '!'))
-      bio_wr_s(f, obj->name + 1);
-    else
-      bio_wr_s(f, obj->name);
-    bio_wr_i(f, (int)obj->owner);
-    bio_wr_i(f, obj->kind);
-    bio_wr_i(f, type);
-    bio_wr_c(f, obj->type == 1);
-    switch (type) {
-    case 1:
-    case 4:
-      bio_wr_c(f, obj->state >> 7);
-      bio_wr_c(f, obj->state >> 5 & 1);
-      bio_wr_c(f, obj->objectFlags >> 2 & 1);
-      bio_wr_c(f, obj->stateFlags >> 2 & 3);
-      bio_wr_c(f, obj->stateFlags >> 4 & 1);
-      bio_wr_c(f, obj->stateFlags >> 5 & 1);
-      bio_wr_c(f, obj->stateFlags >> 6 & 1);
-      bio_wr_i(f, obj->meshMode);
-      if (obj->material) {
-        bio_wr_i(f, obj->material->nsurf);
-        if (obj->material->nsurf > 0) {
-          strcpy(buf, obj->material->surf[0].mesh->name);
-          p = strrchr(buf, '_');
-          if (p && strlen(p) == 2 && isdigit(p[1]))
-            *p = 0;
-          bio_wr_s(f, buf);
-        }
-      } else
-        bio_wr_i(f, 0);
-    case 2:
-    case 3:
-      bio_wr_v3(f, &obj->pos);
-      bio_wr_v3(f, &obj->rotation);
-      bio_wr_c(f, obj->objectFlags & 1);
-      if (obj->objectFlags & 1) {
-        bio_wr_v3(f, &obj->savedPos);
-        bio_wr_v3(f, &obj->savedRot);
-      }
-      for (i = 0; i < 10; i++) {
-        bio_wr_v3(f, &obj->views[i].pos);
-        bio_wr_v3(f, &obj->views[i].dir);
-      }
-      break;
-    case 0:
-      bio_wr_c(f, obj->objectFlags & 1);
-      bio_wr_i(f, obj->radiusBits);
-      bio_wr_v3(f, &obj->pos);
-      bio_wr_v3(f, &obj->savedPos);
-      bio_wr_v3(f, &obj->savedRot);
-      break;
-    case 5:
-    case 6:
-    case 7:
-    case 8:
-      bio_wr_c(f, obj->state >> 5 & 1);
-      bio_wr_c(f, obj->objectFlags >> 4 & 1);
-      bio_wr_i(f, obj->rangeBits);
-      bio_wr_i(f, obj->powerBits);
-      bio_wr_i(f, obj->attenBits);
-      bio_wr_v3(f, &obj->lightColor);
-      bio_wr_v3(f, &obj->pos);
-      bio_wr_v3(f, &obj->rotation);
-      bio_wr_i(f, obj->light->flickerBits);
-      bio_wr_i(f, obj->light->interval);
-      for (i = 0; i < 7; i++) {
-        bio_wr_i(f, obj->light->keys[i].rangeBits);
-        bio_wr_i(f, obj->light->keys[i].intensityBits);
-        bio_wr_i(f, obj->light->keys[i].attenBits);
-        bio_wr_v3(f, &obj->light->keys[i].color);
-        bio_wr_v3(f, &obj->light->keys[i].pos);
-        bio_wr_v3(f, &obj->light->keys[i].rot);
-        bio_wr_i(f, obj->light->keys[i].flickerBits);
-        bio_wr_i(f, obj->light->keys[i].interval);
-      }
-      break;
-    default:
-      err_Message("Unknown Object-Type in wr_object()!");
-    }
-  }
-  for (c = obj->child; c; c = c->next)
-    if (c->objectFlags & 2)
-      break;
-  bio_wr_c(f, c != 0);
-  if (c)
-    d3_WriteObject(f, c);
-  for (c = obj->next; c; c = c->next)
-    if ((c->state & 1) != 1 && (c->objectFlags & 2))
-      break;
-  bio_wr_c(f, c != 0);
-  if (c)
-    d3_WriteObject(f, c);
-  d3e_SaveEvents(f, obj->events);
-}
-/* 0x44a770, writes the terrain map of the scene */
-
-void d3_WriteMap(VFSFILE *f, D3FLMAP *map) {
-  int i;
-
-  bio_wr_s(f, map->name);
-  if (map->name[0]) {
-    bio_wr_i(f, map->size);
-    bio_wr_array(f, map->size, map->size, map->height);
-    bio_wr_array(f, map->size << 2, map->size, map->lightofs);
-    bio_wr_c(f, map->water != 0);
-    if (map->water) {
-      bio_wr_i(f, map->nregions);
-      if (map->nregions > 0)
-        bio_wr_array(f, map->size, map->size, map->water);
-      for (i = 0; i < map->nregions; i++) {
-        if (map->regions[i].tex) {
-          bio_wr_s(f, map->regions[i].tex->name);
-          bio_wr_c(f, 0);
-          bio_wr_c(f, ((unsigned char *)map->regions[i].tex)[0x72] & 0xf);
-          bio_wr_c(f, map->regions[i].tex->bits & 1);
-        } else {
-          bio_wr_s(f, ch_EmptyName);
-          bio_wr_c(f, 0);
-          bio_wr_c(f, 0);
-          bio_wr_c(f, 0);
-        }
-        bio_wr_c(f, map->regions[i].flags.b[0]);
-        bio_wr_c(f, map->regions[i].flags.b[1]);
-        bio_wr_c(f, map->regions[i].flags.b[2] & 1);
-        bio_wr_c(f, map->regions[i].flags.b[2] >> 1 & 1);
-        bio_wr_i(f, map->regions[i].f14Bits);
-        bio_wr_i(f, map->regions[i].scrollSpeedUBits);
-        bio_wr_i(f, map->regions[i].scrollSpeedVBits);
-        bio_wr_v4(f, map->regions[i].speed);
-        bio_wr_v4(f, map->regions[i].amp);
-        bio_wr_i(f, map->regions[i].water);
-      }
-    }
-  } else
-    bio_wr_c(f, 0);
-  bio_wr_s(f, map->texname);
-  if (map->texname[0])
-    bio_wr_array(f, map->size, map->size, map->types);
-  for (i = 0; i < 8; i++)
-    bio_wr_s(f, map->typenames[i]);
-  bio_wr_i(f, map->scaleBits);
-  bio_wr_i(f, map->hscaleBits);
-  bio_wr_v3(f, &map->orgx);
-}
-/* 0x44a9e0, maps a scene file version (d3_SaveScene writes 0x3a6c00bb) to a format level 0 / 4 / 6 / 7;
-   presumably used by the scene loader after this range */
-
-int d3_SceneVersion(unsigned int version) {
-  if (version >= 0x3a6c00ba)
-    return 7;
-  if (version >= 0x3a6c00a5)
-    return 6;
-  return version < 0x3a6c00a1 ? 0 : 4;
-}
-/* 0x44aa10, writes the scene (into f, or into the new file name) */
-
-void d3_SaveScene(char *name, VFSFILE *f) {
-  VFSFILE *out;
-  D3OBJECT *o;
-  int i, k, n;
-
-  out = f;
-  if (f || (out = vfs_Tfopen(name, "wb", vfs_Root))) {
-    bio_wr_i(out, 0x3a6c00bb);
-    bio_wr_s(out, d3if_MegaCam->name);
-    bio_wr_f(out, d3if_Gray);
-    bio_wr_v3(out, &d3_AmbientColor);
-    bio_wr_v3(out, &d3_SunColor);
-    bio_wr_i(out, d3_DefaultScene->mapSize);
-    bio_wr_i(out, d3_fog_color.col);
-    bio_wr_f(out, d3_FogStart1);
-    bio_wr_f(out, d3_FogEnd2);
-    for (k = 0; k < 7; k++) {
-      bio_wr_v3(out, &d3if_Levels[k].amb);
-      bio_wr_v3(out, &d3if_Levels[k].sun);
-      for (i = 0; i < 6; i++) {
-        bio_wr_i(out, d3if_Levels[k].fog[i].col.col);
-        bio_wr_f(out, d3if_Levels[k].fog[i].start);
-        bio_wr_f(out, d3if_Levels[k].fog[i].end);
-      }
-    }
-    n = 0;
-    for (o = d3_TopFirst; o != &d3_ObjEnd; o = d3_NextGroup(o))
-      n++;
-    bio_wr_i(out, n);
-    for (o = d3_TopFirst; o != &d3_ObjEnd; o = d3_NextGroup(o))
-      d3_WriteObject(out, o);
-    bio_wr_c(out, d3_Terrain != 0);
-    if (d3_Terrain)
-      d3_WriteMap(out, d3_Terrain);
-    d3e_SaveEvents(out, d3_DefaultScene->events);
-    if (!f)
-      vfs_fclose(out);
-  }
+  if (d3o_FogSet < 0)
+    return 100;
+  end = d3if_Fog[d3o_FogSet].end * d3o_FogScale;
+  if (end > 256.0f)
+    end = 256.0f;
+  return (int)(end * 100.0f) / 256;
 }
 
 /* d3if_SceneState0 / d3if_SceneState1 are defined in d3_engine.c, after d3_DefaultD3DConfig (0x5fb5c0 /
@@ -1702,11 +1512,11 @@ unsigned int d3if_SceneSwitches =
 int d3if_UnreadTail =
     0; /* 0x6339e0, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 D3PARTSYS
-d3if_ParList; /* 0xfb95e0, the default scene's particle list head node (d3_ParHead is its next field) */
+d3if_ParLst; /* 0xfb95e0, the default scene's particle list head node (d3_ParHead is its next field) */
 D3OBJECT *
-    d3if_LastMegaCam; /* 0xfba944 (own object: d3io_StockDir is a 4-byte pointer) */
+    d3if_LastMegaCamPtr; /* 0xfba944 (own object: d3io_StockDirectory is a 4-byte pointer) */
 D3FOGSET d3if_Fog[6];         /* 0xfba960 */
-D3LIGHTSET d3if_Levels[7];    /* 0xfba9c0 */
+D3LIGHTSET d3i_Levels_arr[7];    /* 0xfba9c0 */
 D3MIRROR d3_Mirror;           /* 0xfb9900 (d3_Unkfb9900.. in d3_engine.h) */
 float d3fl_Shade[1024];       /* 0xfb9940, sun shade by -cos(angle) * 1023 */
-struct VFSDIR *d3io_StockDir; /* 0xfba940, the stock object directory */
+struct VFSDIR *d3io_StockDirectory; /* 0xfba940, the stock object directory */

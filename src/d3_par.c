@@ -22,24 +22,24 @@
 #include "d3_pose.h"
 
 /* 0x455630, empties the default scene's particle list (the head d3_ParHead becomes the end marker d3_ParEnd,
-   the tail d3_ParTail the head node d3if_ParList) and sets the two quad UV tables */
+   the tail d3_ParTail the head node d3if_ParLst) and sets the two quad UV tables */
 void par_Init(void) {
   d3_ParHead = &d3_ParEnd;
   d3_ParEnd.next = 0;
-  d3if_ParList.prev = 0;
-  d3_ParTail = &d3if_ParList;
-  d3_ParUV0[0] = 0.0f;
-  d3_ParUV0[1] = 0.0f;
-  d3_ParUV0[2] = 1.0f;
-  d3_ParUV0[3] = 1.0f;
-  d3_ParUV0[4] = 0.0f;
-  d3_ParUV0[5] = 1.0f;
-  d3_ParUV1[0] = 0.0f;
-  d3_ParUV1[1] = 0.0f;
-  d3_ParUV1[2] = 1.0f;
-  d3_ParUV1[3] = 0.0f;
-  d3_ParUV1[4] = 1.0f;
-  d3_ParUV1[5] = 1.0f;
+  d3if_ParLst.prev = 0;
+  d3_ParTail = &d3if_ParLst;
+  d3_ParUv0[0] = 0.0f;
+  d3_ParUv0[1] = 0.0f;
+  d3_ParUv0[2] = 1.0f;
+  d3_ParUv0[3] = 1.0f;
+  d3_ParUv0[4] = 0.0f;
+  d3_ParUv0[5] = 1.0f;
+  d3_ParticleUV1[0] = 0.0f;
+  d3_ParticleUV1[1] = 0.0f;
+  d3_ParticleUV1[2] = 1.0f;
+  d3_ParticleUV1[3] = 0.0f;
+  d3_ParticleUV1[4] = 1.0f;
+  d3_ParticleUV1[5] = 1.0f;
 }
 /* 0x4556b0, deletes every particle system of the default scene (from the head until the end marker) */
 
@@ -53,7 +53,7 @@ void par_DeleteAll(void) {
 void par_Unlink(D3PARTSYS *ps) {
   D3SCENE *s = ps->obj.scene;
 
-  if (ps->prev == &d3if_ParList)
+  if (ps->prev == &d3if_ParLst)
     s->parHead = ps->next;
   else
     ps->prev->next = ps->next;
@@ -114,7 +114,7 @@ D3PARTSYS *par_Create(int count, char *tex, D3TEXFLAGS flags, float size,
       tex_Reload(h, 0);
       ps = mem_Alloc(0x31c, "d3_par:ParticleSystem");
       ps->tex = h;
-      ps->texindex = ((char *)h - (char *)d3_Textures) >> 7;
+      ps->texindex = ((char *)h - (char *)tst_Textures) >> 7;
       ps->count = count;
       ps->size = size;
       ps->callback = cb;
@@ -199,9 +199,9 @@ void par_Draw(D3PARTSYS *ps) {
   D3TRI *t1;
 
   if (ps->callback && ps->callback(ps, d3_Time)) {
-    d3_TriCount += ps->count * 2;
-    d3_VertCount += ps->count * 4;
-    d3_WorldMatrix(&ps->obj, (ps->obj.state & 0x80) ? 0 : d3_Camera, 0, &m);
+    d3_TriCnt_val += ps->count * 2;
+    d3_VertexCount += ps->count * 4;
+    d3_WorldMatrix(&ps->obj, (ps->obj.state & 0x80) ? 0 : d3_pCamera, 0, &m);
     for (i = 0; i < ps->count; i++) {
       p = &ps->particles[i];
       vis = 0;
@@ -215,23 +215,23 @@ void par_Draw(D3PARTSYS *ps) {
         c.z = (m._13 * p->pos.x) + m._33 * p->pos.z + m._23 * p->pos.y + m._43;
         rz = 1.0f / c.z;
         d3_Dist2 = c.x * c.x + c.y * c.y + c.z * c.z;
-        fog = (unsigned char)(d3_Dist2 > d3_FogStart2
+        fog = (unsigned char)(d3_Dist2 > d3e_FogBegin2
                                   ? 255.0 - min(255.0,
-                                                (sqrt(d3_Dist2) - d3_FogStart) *
-                                                    d3_FogScale)
+                                                (sqrt(d3_Dist2) - d3_FogBegin_val) *
+                                                    d3_FogFactor)
                                   : 255.0);
-        if (!(d3_MinZ < c.z))
-          d3_MinZ = c.z;
-        if (!(d3_MaxZ > c.z))
-          d3_MaxZ = c.z;
+        if (!(d3_MinZ_val < c.z))
+          d3_MinZ_val = c.z;
+        if (!(d3_fZMax > c.z))
+          d3_fZMax = c.z;
         vis = 1;
-        sx = c.x * (d3_ScaleX * rz) + d3_CenterX;
-        sy = c.y * (d3_ScaleY * rz) + d3_CenterY;
-        hw = (d3_ScaleX * rz) * half;
-        hh = -((d3_ScaleY * rz) * half);
-        if (sx - hw >= d3_Viewport.right || sx + hw < d3_Viewport.left ||
-            sy - hh >= d3_Viewport.bottom || sy + hh < d3_Viewport.top ||
-            c.z >= d3_ZFar || c.z < d3_ZNear)
+        sx = c.x * (d3_ScaleXVal * rz) + d3_XCenter;
+        sy = c.y * (d3e_ScaleY * rz) + d3_flCentreY;
+        hw = (d3_ScaleXVal * rz) * half;
+        hh = -((d3e_ScaleY * rz) * half);
+        if (sx - hw >= d3engine_ViewportInfo.right || sx + hw < d3engine_ViewportInfo.left ||
+            sy - hh >= d3engine_ViewportInfo.bottom || sy + hh < d3engine_ViewportInfo.top ||
+            c.z >= d3_flFarZ || c.z < d3_fZNear)
           vis = 0;
       }
       t1 = t + 1;
@@ -247,13 +247,13 @@ void par_Draw(D3PARTSYS *ps) {
         t[0].v[0] = v;
         t[0].v[1] = v1;
         t[0].v[2] = v2;
-        t[0].uv = d3_ParUV0;
+        t[0].uv = d3_ParUv0;
         t[0].tex = tex;
         t1->v[0] =
             v; /* through t1: needed for VC6's order (the tex test after this store) */
         t[1].v[1] = v3;
         t[1].v[2] = v1;
-        t[1].uv = d3_ParUV1;
+        t[1].uv = d3_ParticleUV1;
         t[1].tex = tex;
         if (tex && (tex->flags.b[2] & 1)) {
           col.c.r = p->r * p->a >> 8;
@@ -273,20 +273,20 @@ void par_Draw(D3PARTSYS *ps) {
         v->z = c.z;
         v->x = c.x - half;
         v->y = c.y + half;
-        PAR_VF(v)->l = PAR_VF(v2)->l = v->sx < d3_Viewport.left;
-        PAR_VF(v)->r = PAR_VF(v2)->r = v->sx >= d3_Viewport.right;
-        PAR_VF(v)->t = PAR_VF(v3)->t = v->sy < d3_Viewport.top;
-        PAR_VF(v)->b = PAR_VF(v3)->b = v->sy >= d3_Viewport.bottom;
+        PAR_VF(v)->l = PAR_VF(v2)->l = v->sx < d3engine_ViewportInfo.left;
+        PAR_VF(v)->r = PAR_VF(v2)->r = v->sx >= d3engine_ViewportInfo.right;
+        PAR_VF(v)->t = PAR_VF(v3)->t = v->sy < d3engine_ViewportInfo.top;
+        PAR_VF(v)->b = PAR_VF(v3)->b = v->sy >= d3engine_ViewportInfo.bottom;
         v1->sx = sx + hw;
         v1->sy = sy + hh;
         v1->rhw = rz;
         v1->z = c.z;
         v1->x = c.x + half;
         v1->y = c.y - half;
-        PAR_VF(v1)->l = PAR_VF(v3)->l = v1->sx < d3_Viewport.left;
-        PAR_VF(v1)->r = PAR_VF(v3)->r = v1->sx >= d3_Viewport.right;
-        PAR_VF(v1)->t = PAR_VF(v2)->t = v1->sy < d3_Viewport.top;
-        PAR_VF(v1)->b = PAR_VF(v2)->b = v1->sy >= d3_Viewport.bottom;
+        PAR_VF(v1)->l = PAR_VF(v3)->l = v1->sx < d3engine_ViewportInfo.left;
+        PAR_VF(v1)->r = PAR_VF(v3)->r = v1->sx >= d3engine_ViewportInfo.right;
+        PAR_VF(v1)->t = PAR_VF(v2)->t = v1->sy < d3engine_ViewportInfo.top;
+        PAR_VF(v1)->b = PAR_VF(v2)->b = v1->sy >= d3engine_ViewportInfo.bottom;
         v2->sx = sx - hw;
         v2->sy = sy + hh;
         v2->rhw = rz;
@@ -301,20 +301,20 @@ void par_Draw(D3PARTSYS *ps) {
         v3->z = c.z;
       }
     }
-    n = min(ps->count * 2, d3_Cfg.maxpolys - (int)d3_SortCount);
+    n = min(ps->count * 2, d3engine_CfgInfo.maxpolys - (int)d3_SortCount_cnt);
     if (d3_Hardware) {
       for (t = ps->polys; n > 0; n--, t++) {
         if (t->flags & 0x80) {
           TSTEXTURE *tt = t->tex;
           d3_SortPtr->item = t;
           if (tt) {
-            d3_SortPtr->key = (tt - d3_Textures) + 0x8000;
+            d3_SortPtr->key = (tt - tst_Textures) + 0x8000;
             tt->stamp = d3_FrameCount;
           } else
             d3_SortPtr->key = 0;
           t->clip = &d3_ClipNone;
           d3_SortPtr++;
-          d3_SortCount++;
+          d3_SortCount_cnt++;
         }
       }
     } else {
@@ -330,9 +330,9 @@ void par_Draw(D3PARTSYS *ps) {
           d3_SortPtr->item = t;
           t->clip = &d3_ClipNone;
           d3_SortPtr->key =
-              (unsigned long)((d3_InvZFar * 16777216.0f) * t->v[0]->z * 3.0);
+              (unsigned long)((d3_flInvFarZ * 16777216.0f) * t->v[0]->z * 3.0);
           d3_SortPtr++;
-          d3_SortCount++;
+          d3_SortCount_cnt++;
         }
       }
     }
@@ -841,6 +841,6 @@ D3PARTSYS *par_CreateEmitter(int parent, const D3VECTOR *pos, int count,
   return ps;
 }
 
-float d3_ParUV0[6];  /* 0xfb95a0, (0,0) (1,1) (0,1) */
-float d3_ParUV1[6];  /* 0xfb95c0, (0,0) (1,0) (1,1) */
+float d3_ParUv0[6];  /* 0xfb95a0, (0,0) (1,1) (0,1) */
+float d3_ParticleUV1[6];  /* 0xfb95c0, (0,0) (1,0) (1,1) */
 D3PARTSYS d3_ParEnd; /* 0xfb9280, particle system list end marker */

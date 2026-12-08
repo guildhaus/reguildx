@@ -60,7 +60,7 @@ extern GAPDATA full_data_602568[];
 #include "f3init_types.h"
 extern GAPDATA full_data_6024f8[];
 
-extern float d3s_QuadUV[6];
+extern float d3s_QuadUVArr[6];
 extern GAPDATA full_data_5fea38[];
 
 extern GAPDATA full_data_5f36e0[];
@@ -73,7 +73,6 @@ extern GAPDATA full_data_623594[];
 
 extern GAPDATA full_data_62a634[];
 
-extern const float gm_MoodRanges[476];
 
 void ai_TutorialHideText2();
 void ai_TutorialProgressSlider();
@@ -91,7 +90,7 @@ struct SBSAMPLE;
    in the original. A load through that pointer (not the fixed address) is what the unit's functions compile to,
    and the full link relocates the initializer, so the record is ours and no neighbour is touched. */
 TUTSTATE *const ai_Tutorial =
-    &ai_TutorialState; /* 0x5eec60, the pointer to the tutorial state record */
+    &ai_TutorialStateRec; /* 0x5eec60, the pointer to the tutorial state record */
 const int ai_TutorialConst5 =
     5; /* 0x5eec64, the tutorial object's second named constant (after ai_Tutorial, before its literal 400.0f); no reader in the surviving code (name from the value: its meaning is open) */
 typedef struct SHOTENTRY { /* 0x10 bytes */
@@ -118,10 +117,12 @@ TUTRUN *(*ai_TutorialChapterInit[5])(void) = {
     ai_TutorialInitChapter4,
     ai_TutorialInitChapter5}; /* 0x6291a0, the chapter chain builders the start appends for every chapter played */
 /* clang-format off */
-char *ai_TutorialStateNames[18] = {  /* 0x6291b4, the names of the tutorial's 18 states (the FT* strings 0x6291fc.. in reverse order); no reader in the image (its users were removed); the name is ours */
+char *ai_TutorialStateNames[13] = {  /* 0x6291b4, the names of the tutorial's 13 states (the FT* strings 0x6291fc.. in reverse order); no reader in the image (its users were removed); the name is ours. Two objects, not one char *[18]: a 72-byte array would be 8-aligned, the original's starts at 4 mod 8 */
     "FTDisabled", "FTStart", "FTViewing", "FTReviewing", "FTIdle", "FTBeginScript", "FTIdleScript", "FTEndScript",
-    "FTRemind", "FTPartialSuccsess", "FTBeginSuccsess", "FTSuccsess", "FTEndSuccsess", "FTNoBezierAnim",
-    "FTBezierAnimOff", "FTBezierStartDelay", "FTBezierAnimating", "FTBezierEndDelay"
+    "FTRemind", "FTPartialSuccsess", "FTBeginSuccsess", "FTSuccsess", "FTEndSuccsess"
+};
+char *ai_TutorialBezierNames[5] = {  /* 0x6291e8, the names of the tutorial camera's bezier animation states; no reader in the image; the name is ours */
+    "FTNoBezierAnim", "FTBezierAnimOff", "FTBezierStartDelay", "FTBezierAnimating", "FTBezierEndDelay"
 };
 /* clang-format on */
 struct SBBANK *ai_TutorialBanks[6] = {
@@ -408,7 +409,7 @@ int ai_TutorialTick(void) {
     ai_Tutorial->run = ai_Tutorial->run->next;
     ai_Tutorial->state = 1;
     ai_Tutorial->next = 1;
-    sv_SetStatusText(ch_EmptyName);
+    sv_SetStatusText("");
     return 0;
   }
   return 0;
@@ -607,7 +608,7 @@ int ai_QueryDefault(TUTEVENT *args) {
   if (args->event != 0x1a || !args->obj)
     return 1;
   bld = args->obj;
-  if (ai_BTypes[bld->type].kind == 0x12 && sv_PanelShown->type == 0x74)
+  if (ai_BTypesPtr[bld->type].kind == 0x12 && sv_PanelShown->type == 0x74)
     return 0;
   return 1;
 }
@@ -617,12 +618,12 @@ int ai_QueryDefault(TUTEVENT *args) {
 
 int ai_QueryBuilding0f(TUTEVENT *args) {
   if (args->event == 0x19 && args->obj) {
-    if (ai_BTypes[((AIBLD *)args->obj)->type].kind == 0xf && args->arg == 0x10e)
+    if (ai_BTypesPtr[((AIBLD *)args->obj)->type].kind == 0xf && args->arg == 0x10e)
       return 1;
     return 0;
   }
   if (args->event == 0x1a && args->obj) {
-    if (ai_BTypes[((AIBLD *)args->obj)->type].kind == 0xf &&
+    if (ai_BTypesPtr[((AIBLD *)args->obj)->type].kind == 0xf &&
         sv_PanelShown->type == 0x10e)
       return 0;
     return 1;
@@ -634,7 +635,7 @@ int ai_QueryBuilding0f(TUTEVENT *args) {
 
 int ai_QueryChapter2Step3(TUTEVENT *args) {
   if (args->event == 0x19 && args->obj &&
-      ai_BTypes[((AIBLD *)args->obj)->type].kind == 0xf && args->arg == 0x110)
+      ai_BTypesPtr[((AIBLD *)args->obj)->type].kind == 0xf && args->arg == 0x110)
     return 1;
   return 0;
 }
@@ -650,7 +651,7 @@ int ai_QueryChapter2Step4(TUTEVENT *p) {
 
 int ai_QueryChapter2Step5(TUTEVENT *args) {
   if (args->event == 0x19 && args->obj &&
-      ai_BTypes[((AIBLD *)args->obj)->type].kind != 0xf)
+      ai_BTypesPtr[((AIBLD *)args->obj)->type].kind != 0xf)
     return 0;
   return 1;
 }
@@ -661,7 +662,7 @@ int ai_QueryChapter2Step6(TUTEVENT *args) {
   AIBTYPE *type;
 
   if (args->event == 0x19 && args->obj) {
-    type = &ai_BTypes[((AIBLD *)args->obj)->type];
+    type = &ai_BTypesPtr[((AIBLD *)args->obj)->type];
     if (type->kind != 0xf && type->kind != 2)
       return 0;
   }
@@ -674,7 +675,7 @@ int ai_QueryChapter2Step7(TUTEVENT *args) {
   AIBTYPE *type;
 
   if (args->event == 0x19 && args->obj) {
-    type = &ai_BTypes[((AIBLD *)args->obj)->type];
+    type = &ai_BTypesPtr[((AIBLD *)args->obj)->type];
     if (type->kind != 0xf && type->kind != 2 && type->kind != 0x12)
       return 0;
   }
@@ -721,7 +722,7 @@ int ai_StepChapter1Step10(TUTEVENT *p) {
   AIBTYPE *type;
 
   if (p->event == 0xd && p->obj) {
-    type = &ai_BTypes[((AIBLD *)p->obj)->type];
+    type = &ai_BTypesPtr[((AIBLD *)p->obj)->type];
     if (type->kind == 0xa) {
       ai_Tutorial->state = 0xb;
       ai_Tutorial->next = 0xb;
@@ -819,7 +820,7 @@ int ai_StepChapter2Step5(TUTEVENT *p) {
     if (ai_Tutorial->next != 4)
       goto next;
     b = p->obj;
-    if (ai_BTypes[b->type].kind != 0xd)
+    if (ai_BTypesPtr[b->type].kind != 0xd)
       goto fail;
     ai_Tutorial->state = 0xa;
     ai_Tutorial->next = 0xa;
@@ -831,7 +832,7 @@ next:
     if (!p->obj)
       goto fail;
     b = p->obj;
-    if (ai_BTypes[b->type].kind != 0xd)
+    if (ai_BTypesPtr[b->type].kind != 0xd)
       goto fail;
     ai_Tutorial->state = 0xb;
     ai_Tutorial->next = 0xb;
@@ -851,7 +852,7 @@ void ai_HookChapter2Step5(int arg) {
     return;
   r = gm_BuildQuery(1, 5, 0xa);
   if (r)
-    sv_SelectPanelObject(r, -1, ch_EmptyName);
+    sv_SelectPanelObject(r, -1, "");
 }
 /* 0x576ab0, the kinds 0x19 / 0x1a with a record whose word is 0x13: the kind 0x19 only in the pending state 4
    (state 0xa), the kind 0x1a in any state (state 0xb); else 3 */
@@ -904,7 +905,7 @@ int ai_StepChapter4Step2(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind != 0x12)
+    if (ai_BTypesPtr[kind].kind != 0x12)
       return 3;
     if (((AIBLD *)p->obj)->owner != ai_PlayerId)
       return 3;
@@ -921,7 +922,7 @@ int ai_StepChapter4Step2(TUTEVENT *p) {
   if (p->event != 0x10 || !p->obj)
     return 3;
   kind = ((AIBLD *)p->obj)->type;
-  if (ai_BTypes[kind].kind != 0x12)
+  if (ai_BTypesPtr[kind].kind != 0x12)
     return 3;
   if (((AIBLD *)p->obj)->owner != ai_PlayerId)
     return 3;
@@ -945,7 +946,7 @@ int ai_QueryChapter4Step2(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind == 0x12 &&
+    if (ai_BTypesPtr[kind].kind == 0x12 &&
         ((AIBLD *)p->obj)->owner == ai_PlayerId &&
         (p->arg == 0xc || p->arg == 0x1df))
       return 1;
@@ -964,7 +965,7 @@ int ai_StepChapter4Step4(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind != 0x12)
+    if (ai_BTypesPtr[kind].kind != 0x12)
       return 3;
     if (((AIBLD *)p->obj)->owner != ai_PlayerId)
       return 3;
@@ -981,7 +982,7 @@ int ai_StepChapter4Step4(TUTEVENT *p) {
   if (p->event != 0x11 || !p->obj)
     return 3;
   kind = ((AIBLD *)p->obj)->type;
-  if (ai_BTypes[kind].kind != 0x12)
+  if (ai_BTypesPtr[kind].kind != 0x12)
     return 3;
   if (((AIBLD *)p->obj)->owner != ai_PlayerId)
     return 3;
@@ -1005,7 +1006,7 @@ int ai_QueryChapter4Step4(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind == 0x12 &&
+    if (ai_BTypesPtr[kind].kind == 0x12 &&
         ((AIBLD *)p->obj)->owner == ai_PlayerId &&
         (p->arg == 0x79 || p->arg == 0x7a || p->arg == 0x78))
       return 1;
@@ -1021,7 +1022,7 @@ int ai_StepChapter4Step5(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind != 2)
+    if (ai_BTypesPtr[kind].kind != 2)
       return 3;
     if (((AIBLD *)p->obj)->owner != ai_PlayerId)
       return 3;
@@ -1038,7 +1039,7 @@ int ai_StepChapter4Step5(TUTEVENT *p) {
   if (p->event != 0x10 || !p->obj)
     return 3;
   kind = ((AIBLD *)p->obj)->type;
-  if (ai_BTypes[kind].kind != 2)
+  if (ai_BTypesPtr[kind].kind != 2)
     return 3;
   if (((AIBLD *)p->obj)->owner != ai_PlayerId)
     return 3;
@@ -1062,7 +1063,7 @@ int ai_QueryChapter4Step5(TUTEVENT *p) {
 
   if (p->event == 0x2b && p->obj) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind == 2 && ((AIBLD *)p->obj)->owner == ai_PlayerId &&
+    if (ai_BTypesPtr[kind].kind == 2 && ((AIBLD *)p->obj)->owner == ai_PlayerId &&
         (p->arg == 5 || p->arg == 2 || p->arg == 0xd || p->arg == 8))
       return 1;
   }
@@ -1111,7 +1112,7 @@ void ai_HookChapter3Step2(int end) {
       if (!he_FigureContact(chr, &x, &y))
         return;
       cm_RequestChrMoveToUniverse(chr->netId, x, y, "dummy_EINGANG");
-      cm_RequestChrMove(chr->netId, x, y, ch_EmptyName);
+      cm_RequestChrMove(chr->netId, x, y, "");
       return;
     }
   }
@@ -1129,7 +1130,7 @@ int ai_QueryChapter3Step6(TUTEVENT *p) {
   }
   if (ai_Tutorial->goalDone >= 1 && p->obj && p->event == 0x24) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind == 0xa) {
+    if (ai_BTypesPtr[kind].kind == 0xa) {
       ai_Tutorial->goalDone = 2;
       return 1;
     }
@@ -1203,7 +1204,7 @@ int ai_QueryChapter3Step8(TUTEVENT *p) {
   }
   if (ai_Tutorial->goalDone >= 2 && p->obj && p->event == 0x24) {
     kind = ((AIBLD *)p->obj)->type;
-    if (ai_BTypes[kind].kind == 0x12 &&
+    if (ai_BTypesPtr[kind].kind == 0x12 &&
         ((AIBLD *)p->obj)->owner == ai_PlayerId) {
       ai_Tutorial->goalDone = 3;
       return 1;
@@ -1272,7 +1273,7 @@ void ai_HookChapter3Intro(int arg) {
     return;
   if (ai_PlayerBuilding) {
     kind = ai_PlayerBuilding->type;
-    if (ai_BTypes[kind].kind == 0x12)
+    if (ai_BTypesPtr[kind].kind == 0x12)
       return;
   }
   r = gm_BuildQuery(1, 5, 0x12);
@@ -1281,7 +1282,7 @@ void ai_HookChapter3Intro(int arg) {
   q = gm_Query(r->objList, 1, 0, 0x74);
   if (!q)
     return;
-  sv_SelectPanelObject(r, q->objId, ch_EmptyName);
+  sv_SelectPanelObject(r, q->objId, "");
 }
 /* 0x577540, when `arg` is 0 and the building 0x6f2308 is not already of the table byte 0x2: finds a record
    (0x501190 (2, 5, 2, 4, player) with the player word 0x6f25b8), picks 0x4ffe90 (r+0x5d, 1, 0, 0x13) and passes
@@ -1296,7 +1297,7 @@ void ai_HookChapter5Intro(int arg) {
     return;
   if (ai_PlayerBuilding) {
     kind = ai_PlayerBuilding->type;
-    if (ai_BTypes[kind].kind == 2)
+    if (ai_BTypesPtr[kind].kind == 2)
       return;
   }
   r = gm_BuildQuery(2, 5, 2, 4, ai_PlayerId);
@@ -1305,7 +1306,7 @@ void ai_HookChapter5Intro(int arg) {
   q = gm_Query(r->objList, 1, 0, 0x13);
   if (!q)
     return;
-  sv_SelectPanelObject(r, q->objId, ch_EmptyName);
+  sv_SelectPanelObject(r, q->objId, "");
 }
 /* 0x5775c0, the run hook of the run record FTInitChapter5Step4: at the run's start (end 0) sends two messages for
    the player's character - cm_SendSetField (netId, 0x1c8, 4, 0x4000, 0) and cm_SendMoveGoodsUnchecked (netId, -1,
@@ -1369,7 +1370,7 @@ void ai_HookChapter5Step6(int end) {
   party.kind = 1;
   party.flags = 0xa0;
   party.thing = -1;
-  party.time = ai_Time;
+  party.time = ai_Time_rec;
   cm_SendNewParty(&party);
 }
 
@@ -1474,7 +1475,7 @@ int ai_TutorialIntroAnswered(void) {
   if (!ai_Tutorial->host->slot)
     return -4;
   if (he_ActiveSlot->ev && he_ActiveSlot->ev->kind == 0x87) {
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       if (d2_PointerObj == ai_Tutorial->continueObj) {
         if (ai_Tutorial->voice) {
           if (sb_IsPlaying(ai_Tutorial->voice))
@@ -1483,7 +1484,7 @@ int ai_TutorialIntroAnswered(void) {
         }
         return 1;
       }
-    } else if (kb_Last == 0x1c) {
+    } else if (dii_Last == 0x1c) {
       if (ai_Tutorial->voice) {
         if (sb_IsPlaying(ai_Tutorial->voice))
           sb_Stop(ai_Tutorial->voice, 0);
@@ -1503,7 +1504,7 @@ void ai_TutorialShowText(void) {
     return;
   if (!ai_Tutorial->run->text1)
     return;
-  sv_SetStatusText(ch_EmptyName);
+  sv_SetStatusText("");
   d2_SetForm(ai_Tutorial->text1Win, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(ai_Tutorial->run->text1);
@@ -1534,7 +1535,7 @@ void ai_TutorialShowText2(void) {
     return;
   if (!ai_Tutorial->run->text2)
     return;
-  sv_SetStatusText(ch_EmptyName);
+  sv_SetStatusText("");
   d2_SetForm(ai_Tutorial->text2Win, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(ai_Tutorial->run->text2);
@@ -1574,7 +1575,7 @@ void ai_TutorialOpenProgress(void) {
   d2_SetForm(ai_Tutorial->progressForm, 0);
   i = d2_LastWindow;
   ai_Tutorial->progressSlider = d2_WinOpenSlider(
-      d2_Wins[i].w / 2 - 0xc8, 5, 0x190, 0, 0x190, 0x75, 0x42, i);
+      d2_WinsTbl[i].w / 2 - 0xc8, 5, 0x190, 0, 0x190, 0x75, 0x42, i);
 }
 /* 0x577d60, releases the tutorial progress form (36 B, a Ghidra-missed start after 0x577cd0's nop fill): nothing
    while progressForm is -1; else the view is closed (0x4758f0) and progressForm reset to -1 */
@@ -1683,13 +1684,13 @@ int ai_TutorialStepForm(void) {
     ai_Tutorial->run->stepShown();
   return 0;
 }
-/* 0x5780e0, predicate (49 B): -4 without the gate 0x6f265c; 0 while the input is idle (d2_ClickedId == -1) or
+/* 0x5780e0, predicate (49 B): -4 without the gate 0x6f265c; 0 while the input is idle (d2_ClickId == -1) or
    the clicked object (d2_PointerObj) is not the open step form's control (stepControl); 1 when it is */
 
 int ai_TutorialStepClicked(void) {
   if (!ai_TutorialOn)
     return -4;
-  if (d2_ClickedId != -1 && d2_PointerObj == ai_Tutorial->stepControl)
+  if (d2_ClickId != -1 && d2_PointerObj == ai_Tutorial->stepControl)
     return 1;
   return 0;
 }
@@ -1822,2795 +1823,11 @@ void ai_TutorialStop(void) {
   ai_TutorialOn = 0;
   ai_TutorialRunning = 0;
 }
-/* 0x578440, frees the tutorial record chain (82 B, recursive): nothing for a null record; else its next record,
-   then its step table (steps) and marker table (marks) (mem_Free, both cleared) and then the record itself */
 
-void ai_TutorialFreeRuns(TUTRUN *rec) {
-  if (!rec)
-    return;
-  if (rec->next)
-    ai_TutorialFreeRuns(rec->next);
-  if (rec->steps) {
-    mem_Free(rec->steps);
-    rec->steps = 0;
-  }
-  if (rec->marks) {
-    mem_Free(rec->marks);
-    rec->marks = 0;
-  }
-  mem_Free(rec);
-}
-/* 0x5784a0, allocates the run record of the tutorial's main intro ("FTInitMainIntro"): 0 when that fails (the
-   chain freed: nothing); else the zeroed record as the run 0 'INTR' of the mode 4 with the text 0x3f24 and the
-   voice "TUTORIAL_MAIN_INTRO", no text windows, the tail of 0x8e ms and the goal state 0xb; its voice bank
-   "TUTORIAL_INTRO_OUTRO.sbf" is loaded into ai_TutorialBanks[0]; the record */
-
-TUTRUN *ai_TutorialInitMainIntro(void) {
-  TUTRUN *rec;
-
-  rec = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitMainIntro");
-  if (!rec) {
-    ai_TutorialFreeRuns(0);
-    return 0;
-  }
-  AI_ZERO_AT(rec, sizeof(TUTRUN));
-  rec->id = 0;
-  rec->tag = 'INTR';
-  rec->mode = 4;
-  rec->mainText = TXT_TUTORIAL_MAIN_INTRO;
-  rec->mainVoice = "TUTORIAL_MAIN_INTRO";
-  rec->text1 = 0;
-  rec->text1Voice = 0;
-  rec->text2 = 0;
-  rec->text2Voice = 0;
-  rec->text1Time = -1;
-  rec->tail2Time = 0x8e;
-  rec->hook = 0;
-  rec->stepHook = 0;
-  rec->goal = 0;
-  rec->tailTime = 0;
-  rec->goalState = 0xb;
-  rec->allowMask = 0;
-  rec->allowMask2 = 0;
-  rec->next = 0;
-  ai_TutorialBanks[0] = snd_LoadVoiceBank("TUTORIAL_INTRO_OUTRO.sbf", 0);
-  return rec;
-}
-/* 0x578570, builds the run chain of the tutorial's chapter 1 (ai_TutorialChapterInit[0]): eleven run records
-   (the intro 'ntr1', the steps 'c1sA' .. 'c1sJ', the outro 'utr1'), each allocated under its "FTInitChapter1*"
-   tag, zeroed and filled with its texts / voices ("CHAPTER_1_*"), times, callbacks, goal and allow masks, and
-   linked through next; the voice bank "TUTORIAL_CHAPTER_1.sbf" is loaded into ai_TutorialBanks[1]. The first
-   record, or 0 after a failed allocation (the records built so far freed) */
-
-TUTRUN *ai_TutorialInitChapter1(void) {
-  TUTRUN *head;
-  TUTRUN *r;
-
-  head = 0;
-  r = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Intro");
-  if (!r)
-    goto fail;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'ntr1';
-  r->mode = 0;
-  r->mainText = TXT_CHAPTER_1_INTRO;
-  r->mainVoice = "CHAPTER_1_INTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0;
-  r->allowMask2 = 0;
-  r->next = 0;
-  head = r;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step1");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sA';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_1_A_MAIN;
-  r->mainVoice = "CHAPTER_1_A_MAIN";
-  r->text1 = TXT_CHAPTER_1_A_REMIND;
-  r->text1Voice = "CHAPTER_1_A_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_1_A_DONE;
-  r->voice = "CHAPTER_1_A_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x163;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0x16;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step3");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sC';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_1_C_MAIN;
-  r->mainVoice = "CHAPTER_1_C_MAIN";
-  r->text1 = TXT_CHAPTER_1_C_REMIND;
-  r->text1Voice = "CHAPTER_1_C_REMIND";
-  r->text2 = TXT_CHAPTER_1_C_AUX;
-  r->text2Voice = "Chapter_1_C_Aux";
-  r->statusText = TXT_CHAPTER_1_C_DONE;
-  r->voice = "CHAPTER_1_C_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 6;
-  r->tailTime = 0x2148;
-  r->goalState = 9;
-  r->allowMask = 1;
-  r->allowMask2 = 0;
-  r->text2Goal = 7;
-  r->stepCount = 0;
-  r->stepShown = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step4");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sD';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_1_D_MAIN;
-  r->mainVoice = "CHAPTER_1_D_MAIN";
-  r->text1 = TXT_CHAPTER_1_D_REMIND;
-  r->text1Voice = "CHAPTER_1_D_REMIND";
-  r->text2 = TXT_CHAPTER_1_D_AUX;
-  r->text2Voice = "Chapter_1_D_Aux";
-  r->statusText = TXT_CHAPTER_1_D_DONE;
-  r->voice = "CHAPTER_1_D_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 8;
-  r->tailTime = 0x2148;
-  r->goalState = 9;
-  r->allowMask = 3;
-  r->allowMask2 = 0;
-  r->text2Goal = 9;
-  r->stepCount = 0;
-  r->stepShown = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step5");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sE';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_1_E_MAIN;
-  r->mainVoice = "CHAPTER_1_E_MAIN";
-  r->text1 = TXT_CHAPTER_1_E_REMIND;
-  r->text1Voice = "CHAPTER_1_E_REMIND";
-  r->text2 = TXT_CHAPTER_1_E_AUX;
-  r->text2Voice = "Chapter_1_E_Aux";
-  r->statusText = TXT_CHAPTER_1_E_DONE;
-  r->voice = "CHAPTER_1_E_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = ai_StepChapter1Step5;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 9;
-  r->allowMask = 7;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step6");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sF';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_1_F_MAIN;
-  r->mainVoice = "CHAPTER_1_F_MAIN";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = 0x429;
-  r->tail2Time = 0x47;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 3;
-  r->tailTime = 0x47;
-  r->goalState = 0xb;
-  r->allowMask = 7;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step7");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sG';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_1_G_MAIN;
-  r->mainVoice = "CHAPTER_1_G_MAIN";
-  r->text1 = TXT_CHAPTER_1_G_REMIND;
-  r->text1Voice = "CHAPTER_1_G_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_1_G_DONE;
-  r->voice = "CHAPTER_1_G_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0xc;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x17;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step8");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sH';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_1_H_MAIN;
-  r->mainVoice = "CHAPTER_1_H_MAIN";
-  r->text1 = TXT_CHAPTER_1_H_REMIND;
-  r->text1Voice = "CHAPTER_1_H_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_1_H_DONE;
-  r->voice = "CHAPTER_1_H_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0x13;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x817;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step9");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sI';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_1_I_MAIN;
-  r->mainVoice = "CHAPTER_1_I_MAIN";
-  r->text1 = TXT_CHAPTER_1_I_REMIND;
-  r->text1Voice = "CHAPTER_1_I_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_1_I_DONE;
-  r->voice = "CHAPTER_1_I_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0x14;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x1817;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Step10");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c1sJ';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_1_J_MAIN;
-  r->mainVoice = "CHAPTER_1_J_MAIN";
-  r->text1 = TXT_CHAPTER_1_J_REMIND;
-  r->text1Voice = "CHAPTER_1_J_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_1_J_DONE;
-  r->voice = "CHAPTER_1_J_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x163;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = ai_StepChapter1Step10;
-  r->goal = 0xd;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x1837;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter1Outro");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'utr1';
-  r->mode = 3;
-  r->mainText = TXT_CHAPTER_1_OUTRO;
-  r->mainVoice = "CHAPTER_1_OUTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x163;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x1837;
-  r->allowMask2 = 0;
-  r->next = 0;
-  ai_TutorialBanks[1] = snd_LoadVoiceBank("TUTORIAL_CHAPTER_1.sbf", 0);
-  return head;
-fail:
-  ai_TutorialFreeRuns(head);
-  return 0;
-}
-/* 0x578e40, builds the run chain of the tutorial's chapter 2 (ai_TutorialChapterInit[1]): nine run records (the
-   intro 'ntr2', the steps 'c2sA' .. 'c2sG' with their hooks and step callbacks, the outro 'utr2'), each
-   allocated under its "FTInitChapter2*" tag, zeroed and filled with its texts / voices ("CHAPTER_2_*"), times,
-   callbacks, goal and allow masks, and linked through next; the voice bank "TUTORIAL_CHAPTER_2.sbf" is loaded
-   into ai_TutorialBanks[2]. The first record, or 0 after a failed allocation (the records built so far freed) */
-
-TUTRUN *ai_TutorialInitChapter2(void) {
-  TUTRUN *head;
-  TUTRUN *r;
-
-  head = 0;
-  r = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Intro");
-  if (!r)
-    goto fail;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'ntr2';
-  r->mode = 0;
-  r->mainText = TXT_CHAPTER_2_INTRO;
-  r->mainVoice = "CHAPTER_2_INTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x1837;
-  r->allowMask2 = 0;
-  r->next = 0;
-  head = r;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Step1");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'c2sA';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_2_A_MAIN;
-  r->mainVoice = "CHAPTER_2_A_MAIN";
-  r->text1 = TXT_CHAPTER_2_A_REMIND;
-  r->text1Voice = "CHAPTER_2_A_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_2_A_DONE;
-  r->voice = "CHAPTER_2_A_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_TutorialQueryDefault;
-  r->hook = 0;
-  r->stepHook = ai_StepChapter2Step1;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x1837;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Step2");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'c2sB';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_2_B_MAIN;
-  r->mainVoice = "CHAPTER_2_B_MAIN";
-  r->text1 = TXT_CHAPTER_2_B_REMIND;
-  r->text1Voice = "CHAPTER_2_B_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_2_B_DONE;
-  r->voice = "CHAPTER_2_B_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->query = ai_QueryBuilding0f;
-  r->hook = ai_HookChapter2Step2;
-  r->stepHook = ai_StepChapter2Step2;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Step3");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'c2sC';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_2_C_MAIN;
-  r->mainVoice = "CHAPTER_2_C_MAIN";
-  r->text1 = TXT_CHAPTER_2_C_REMIND;
-  r->text1Voice = "CHAPTER_2_C_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_2_C_DONE;
-  r->voice = "CHAPTER_2_C_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_QueryChapter2Step3;
-  r->hook = 0;
-  r->stepHook = ai_StepChapter2Step3;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0xe00;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Step4");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'c2sD';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_2_C1_MAIN;
-  r->mainVoice = "CHAPTER_2_C1_MAIN";
-  r->text1 = TXT_CHAPTER_2_C1_REMIND;
-  r->text1Voice = "CHAPTER_2_C1_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_2_C1_DONE;
-  r->voice = "CHAPTER_2_C1_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->hook = 0;
-  r->query = ai_QueryChapter2Step4;
-  r->stepHook = ai_StepChapter2Step4;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e00;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Step5");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'c2sE';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_2_D_MAIN;
-  r->mainVoice = "CHAPTER_2_D_MAIN";
-  r->text1 = TXT_CHAPTER_2_D_REMIND;
-  r->text1Voice = "CHAPTER_2_D_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_2_D_DONE;
-  r->voice = "CHAPTER_2_D_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_QueryChapter2Step5;
-  r->hook = ai_HookChapter2Step5;
-  r->stepHook = ai_StepChapter2Step5;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e00;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Step6");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'c2sF';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_2_E_MAIN;
-  r->mainVoice = "CHAPTER_2_E_MAIN";
-  r->text1 = TXT_CHAPTER_2_E_REMIND;
-  r->text1Voice = "CHAPTER_2_E_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_2_E_DONE;
-  r->voice = "CHAPTER_2_E_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_QueryChapter2Step6;
-  r->hook = ai_HookChapter2Step5;
-  r->stepHook = ai_StepChapter2Step6;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e00;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Step7");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'c2sG';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_2_F_MAIN;
-  r->mainVoice = "CHAPTER_2_F_MAIN";
-  r->text1 = TXT_CHAPTER_2_F_REMIND;
-  r->text1Voice = "CHAPTER_2_F_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_QueryChapter2Step7;
-  r->hook = 0;
-  r->stepHook = ai_StepChapter2Step7;
-  r->goal = 1;
-  r->tailTime = 0x429;
-  r->goalState = 0xa;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e00;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Outro");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 2;
-  r->tag = 'utr2';
-  r->mode = 3;
-  r->mainText = TXT_CHAPTER_2_OUTRO;
-  r->mainVoice = "CHAPTER_2_OUTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x163;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e00;
-  r->next = 0;
-  ai_TutorialBanks[2] = snd_LoadVoiceBank("TUTORIAL_CHAPTER_2.sbf", 0);
-  return head;
-fail:
-  ai_TutorialFreeRuns(head);
-  return 0;
-}
-
-/* 0x579570, builds the run chain of the tutorial's chapter 3 (ai_TutorialChapterInit[2]): ten run records (the
-   intro 'ntr3', the steps 'c3s1' .. 'c3sA', the outro 'utr3'), each allocated under its "FTInitChapter3*" tag
-   (the intro under the copy-pasted "FTInitChapter2Intro"), zeroed and filled with its texts / voices
-   ("CHAPTER_3_*"), times, callbacks, goal and allow masks, and linked through next. The steps 1, 2, 4 and 6 get
-   a step table ("FTInitScriptChapter3Step*"), the steps 2, 6, 8 and 10 the position marker's path
-   ("FTInitAnimChapter3Step*"), whose points depend on the screen width (800, 1024, else). The voice bank
-   "TUTORIAL_CHAPTER_3.sbf" is loaded into ai_TutorialBanks[3]. The first record, or 0 after a failed allocation
-   (the records built so far freed) */
-
-TUTRUN *ai_TutorialInitChapter3(void) {
-  TUTRUN *head;
-  TUTRUN *r;
-
-  head = 0;
-  r = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter2Intro");
-  if (!r)
-    goto fail;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'ntr3';
-  r->mode = 0;
-  r->mainText = TXT_CHAPTER_3_INTRO;
-  r->mainVoice = "CHAPTER_3_INTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x8e;
-  r->hook = ai_HookChapter3Intro;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e00;
-  r->next = 0;
-  head = r;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step1");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3s1';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_3_A_MAIN;
-  r->mainVoice = "CHAPTER_3_A_MAIN";
-  r->text1 = TXT_CHAPTER_3_A_REMIND;
-  r->text1Voice = "CHAPTER_3_A_REMIND";
-  r->statusText = TXT_CHAPTER_3_A_DONE;
-  r->voice = "CHAPTER_3_A_DONE";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->query = ai_QueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0x1d;
-  r->tailTime = 0x58c;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e10;
-  r->text2Goal = 0;
-  r->stepCount = 3;
-  r->stepShown = 0;
-  r->steps =
-      (TUTSTEP *)mem_Alloc(3 * sizeof(TUTSTEP), "FTInitScriptChapter3Step1");
-  if (!r->steps)
-    goto fail;
-  r->steps[0].delay = 0x2c6;
-  r->steps[0].kind = 1;
-  r->steps[0].text = TXT_CHAPTER_3_A_STEP_RIGHT;
-  r->steps[0].voice = "CHAPTER_3_A_STEP_RIGHT";
-  r->steps[1].delay = 0x2c6;
-  r->steps[1].kind = 0;
-  r->steps[1].text = TXT_CHAPTER_3_A_STEP_LEFT;
-  r->steps[1].voice = "CHAPTER_3_A_STEP_LEFT";
-  r->steps[2].delay = 0x2c6;
-  r->steps[2].kind = 2;
-  r->steps[2].text = TXT_CHAPTER_3_A_STEP_TOP;
-  r->steps[2].voice = "CHAPTER_3_A_STEP_TOP";
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step2");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3s2';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_3_B_MAIN;
-  r->mainVoice = "CHAPTER_3_B_MAIN";
-  r->text1 = TXT_CHAPTER_3_B_REMIND;
-  r->text1Voice = "CHAPTER_3_B_REMIND";
-  r->text2 = TXT_CHAPTER_3_B_STEP_AUX;
-  r->text2Voice = "Chapter_3_B_Step_Aux";
-  r->statusText = TXT_CHAPTER_3_B_DONE;
-  r->voice = "CHAPTER_3_B_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->hook = ai_HookChapter3Step2;
-  r->stepHook = 0;
-  r->query = ai_QueryChapter3Step2;
-  r->goal = 0x1f;
-  r->tailTime = 0x58c;
-  r->goalState = 9;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e30;
-  r->text2Goal = 0x20;
-  r->stepCount = 2;
-  r->stepShown = 0;
-  r->steps =
-      (TUTSTEP *)mem_Alloc(2 * sizeof(TUTSTEP), "FTInitScriptChapter3Step2");
-  if (!r->steps)
-    goto fail;
-  r->steps[0].delay = 0x2c6;
-  r->steps[0].kind = 1;
-  r->steps[0].text = TXT_CHAPTER_3_B_STEP_RIGHT;
-  r->steps[0].voice = "CHAPTER_3_B_STEP_RIGHT";
-  r->steps[1].delay = 0x2c6;
-  r->steps[1].kind = 0;
-  r->steps[1].text = TXT_CHAPTER_3_B_STEP_LEFT;
-  r->steps[1].voice = "CHAPTER_3_B_STEP_LEFT";
-  r->markCount = 1;
-  r->marks =
-      (TUTMARK *)mem_Alloc(1 * sizeof(TUTMARK), "FTInitAnimChapter3Step2");
-  if (!r->marks)
-    goto fail;
-  if (d2_ScreenW == 0x320) {
-    r->marks[0].from[0] = 695.0f;
-    r->marks[0].from[1] = 300.0f;
-    r->marks[0].ctrl1[0] = 626.0f;
-    r->marks[0].ctrl1[1] = 400.0f;
-    r->marks[0].ctrl2[0] = 366.0f;
-    r->marks[0].ctrl2[1] = 380.0f;
-    r->marks[0].to[0] = 376.0f;
-    r->marks[0].to[1] = 289.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[0].from[0] = 920.0f;
-    r->marks[0].from[1] = 300.0f;
-    r->marks[0].ctrl1[0] = 846.0f;
-    r->marks[0].ctrl1[1] = 440.0f;
-    r->marks[0].ctrl2[0] = 516.0f;
-    r->marks[0].ctrl2[1] = 450.0f;
-    r->marks[0].to[0] = 480.0f;
-    r->marks[0].to[1] = 375.0f;
-  } else {
-    r->marks[0].from[0] = 1026.0f;
-    r->marks[0].from[1] = 320.0f;
-    r->marks[0].ctrl1[0] = 986.0f;
-    r->marks[0].ctrl1[1] = 440.0f;
-    r->marks[0].ctrl2[0] = 656.0f;
-    r->marks[0].ctrl2[1] = 600.0f;
-    r->marks[0].to[0] = 526.0f;
-    r->marks[0].to[1] = 440.0f;
-  }
-  r->marks[0].wait = 35.0f;
-  r->marks[0].travel = 142.0f;
-  r->marks[0].rest = 71.0f;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step4");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3s4';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_3_D_MAIN;
-  r->mainVoice = "CHAPTER_3_D_MAIN";
-  r->text1 = TXT_CHAPTER_3_D_REMIND;
-  r->text1Voice = "CHAPTER_3_D_REMIND";
-  r->text2 = TXT_CHAPTER_3_D_AUX;
-  r->text2Voice = "Chapter_3_D_Aux";
-  r->statusText = TXT_CHAPTER_3_D_DONE;
-  r->voice = "CHAPTER_3_D_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->query = ai_QueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0x21;
-  r->tailTime = 0x58c;
-  r->goalState = 0xa;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1e70;
-  r->text2Goal = 0x22;
-  r->stepCount = 3;
-  r->stepShown = ai_StepShownChapter3Step4;
-  r->steps =
-      (TUTSTEP *)mem_Alloc(3 * sizeof(TUTSTEP), "FTInitScriptChapter3Step4");
-  if (!r->steps)
-    goto fail;
-  r->steps[0].delay = 0x2c6;
-  r->steps[0].kind = 1;
-  r->steps[0].text = TXT_CHAPTER_3_D_STEP_RIGHT;
-  r->steps[0].voice = "CHAPTER_3_D_STEP_RIGHT";
-  r->steps[1].delay = 0x2c6;
-  r->steps[1].kind = 0;
-  r->steps[1].text = TXT_CHAPTER_3_D_STEP_LEFT;
-  r->steps[1].voice = "CHAPTER_3_D_STEP_LEFT";
-  r->steps[2].delay = 0x2c6;
-  r->steps[2].kind = 0;
-  r->steps[2].text = TXT_CHAPTER_3_D_STEP_NEXT_LEFT;
-  r->steps[2].voice = "CHAPTER_3_D_STEP_NEXT_LEFT";
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step6");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3s6';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_3_E_MAIN;
-  r->mainVoice = "CHAPTER_3_E_MAIN";
-  r->text1 = TXT_CHAPTER_3_E_REMIND;
-  r->text1Voice = "CHAPTER_3_E_REMIND";
-  r->text2 = TXT_CHAPTER_3_E_STEP_AUX;
-  r->text2Voice = "Chapter_3_E_Step_Aux";
-  r->statusText = TXT_CHAPTER_3_E_DONE;
-  r->voice = "CHAPTER_3_E_DONE";
-  r->text1Time = 0x58c;
-  r->tail2Time = 0xd5;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->query = ai_QueryChapter3Step6;
-  r->goal = 0x23;
-  r->tailTime = 0x58c;
-  r->goalState = 9;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1f70;
-  r->text2Goal = 0x24;
-  r->stepCount = 3;
-  r->stepShown = 0;
-  r->steps =
-      (TUTSTEP *)mem_Alloc(3 * sizeof(TUTSTEP), "FTInitScriptChapter3Step6");
-  if (!r->steps)
-    goto fail;
-  r->steps[0].delay = 0x2c6;
-  r->steps[0].kind = 1;
-  r->steps[0].text = TXT_CHAPTER_3_E_STEP_RIGHT;
-  r->steps[0].voice = "CHAPTER_3_E_STEP_RIGHT";
-  r->steps[1].delay = 0x2c6;
-  r->steps[1].kind = 0;
-  r->steps[1].text = TXT_CHAPTER_3_E_STEP_LEFT;
-  r->steps[1].voice = "CHAPTER_3_E_STEP_LEFT";
-  r->steps[2].delay = 0x2c6;
-  r->steps[2].kind = 0;
-  r->steps[2].text = TXT_CHAPTER_3_E_STEP_TOP;
-  r->steps[2].voice = "CHAPTER_3_E_STEP_TOP";
-  r->markCount = 2;
-  r->markPick = ai_MarkerChapter3Step6;
-  r->marks =
-      (TUTMARK *)mem_Alloc(2 * sizeof(TUTMARK), "FTInitAnimChapter3Step6");
-  if (!r->marks)
-    goto fail;
-  if (d2_ScreenW == 0x320) {
-    r->marks[0].from[0] = 136.0f;
-    r->marks[0].from[1] = 430.0f;
-    r->marks[0].ctrl1[0] = 336.0f;
-    r->marks[0].ctrl1[1] = 450.0f;
-    r->marks[0].ctrl2[0] = 466.0f;
-    r->marks[0].ctrl2[1] = 270.0f;
-    r->marks[0].to[0] = 465.0f;
-    r->marks[0].to[1] = 195.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[0].from[0] = 250.0f;
-    r->marks[0].from[1] = 515.0f;
-    r->marks[0].ctrl1[0] = 466.0f;
-    r->marks[0].ctrl1[1] = 540.0f;
-    r->marks[0].ctrl2[0] = 566.0f;
-    r->marks[0].ctrl2[1] = 380.0f;
-    r->marks[0].to[0] = 575.0f;
-    r->marks[0].to[1] = 275.0f;
-  } else {
-    r->marks[0].from[0] = 306.0f;
-    r->marks[0].from[1] = 580.0f;
-    r->marks[0].ctrl1[0] = 456.0f;
-    r->marks[0].ctrl1[1] = 600.0f;
-    r->marks[0].ctrl2[0] = 616.0f;
-    r->marks[0].ctrl2[1] = 520.0f;
-    r->marks[0].to[0] = 626.0f;
-    r->marks[0].to[1] = 350.0f;
-  }
-  r->marks[0].wait = 35.0f;
-  r->marks[0].travel = 142.0f;
-  r->marks[0].rest = 71.0f;
-  if (d2_ScreenW == 0x320) {
-    r->marks[1].from[0] = 465.0f;
-    r->marks[1].from[1] = 195.0f;
-    r->marks[1].ctrl1[0] = 286.0f;
-    r->marks[1].ctrl1[1] = 290.0f;
-    r->marks[1].ctrl2[0] = 406.0f;
-    r->marks[1].ctrl2[1] = 530.0f;
-    r->marks[1].to[0] = 115.0f;
-    r->marks[1].to[1] = 510.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[1].from[0] = 575.0f;
-    r->marks[1].from[1] = 275.0f;
-    r->marks[1].ctrl1[0] = 436.0f;
-    r->marks[1].ctrl1[1] = 340.0f;
-    r->marks[1].ctrl2[0] = 536.0f;
-    r->marks[1].ctrl2[1] = 620.0f;
-    r->marks[1].to[0] = 226.0f;
-    r->marks[1].to[1] = 594.0f;
-  } else {
-    r->marks[1].from[0] = 626.0f;
-    r->marks[1].from[1] = 350.0f;
-    r->marks[1].ctrl1[0] = 476.0f;
-    r->marks[1].ctrl1[1] = 390.0f;
-    r->marks[1].ctrl2[0] = 596.0f;
-    r->marks[1].ctrl2[1] = 660.0f;
-    r->marks[1].to[0] = 286.0f;
-    r->marks[1].to[1] = 650.0f;
-  }
-  r->marks[1].wait = 35.0f;
-  r->marks[1].travel = 142.0f;
-  r->marks[1].rest = 71.0f;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step7");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3s7';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_3_F_MAIN;
-  r->mainVoice = "CHAPTER_3_F_MAIN";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = 0x58c;
-  r->tail2Time = 0x47;
-  r->query = ai_QueryDefault;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 3;
-  r->tailTime = 0x1aa;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step8");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3s8';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_3_G_MAIN;
-  r->mainVoice = "CHAPTER_3_G_MAIN";
-  r->text1 = TXT_CHAPTER_3_G_REMIND;
-  r->text1Voice = "CHAPTER_3_G_REMIND";
-  r->text2 = TXT_CHAPTER_3_G_STEP_AUX;
-  r->text2Voice = "Chapter_3_G_Step_Aux";
-  r->statusText = TXT_CHAPTER_3_G_DONE;
-  r->voice = "CHAPTER_3_G_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->query = ai_QueryChapter3Step8;
-  r->goal = 0x17;
-  r->tailTime = 0x58c;
-  r->goalState = 9;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1f70;
-  r->text2Goal = 0x24;
-  r->stepCount = 0;
-  r->stepShown = 0;
-  r->markCount = 5;
-  r->markPick = ai_MarkerChapter3Step8;
-  r->marks =
-      (TUTMARK *)mem_Alloc(5 * sizeof(TUTMARK), "FTInitAnimChapter3Step8");
-  if (!r->marks)
-    goto fail;
-  if (d2_ScreenW == 0x320) {
-    r->marks[0].from[0] = 465.0f;
-    r->marks[0].from[1] = 195.0f;
-    r->marks[0].ctrl1[0] = 536.0f;
-    r->marks[0].ctrl1[1] = 440.0f;
-    r->marks[0].ctrl2[0] = 356.0f;
-    r->marks[0].ctrl2[1] = 420.0f;
-    r->marks[0].to[0] = 140.0f;
-    r->marks[0].to[1] = 170.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[0].from[0] = 575.0f;
-    r->marks[0].from[1] = 275.0f;
-    r->marks[0].ctrl1[0] = 486.0f;
-    r->marks[0].ctrl1[1] = 390.0f;
-    r->marks[0].ctrl2[0] = 496.0f;
-    r->marks[0].ctrl2[1] = 560.0f;
-    r->marks[0].to[0] = 245.0f;
-    r->marks[0].to[1] = 255.0f;
-  } else {
-    r->marks[0].from[0] = 626.0f;
-    r->marks[0].from[1] = 350.0f;
-    r->marks[0].ctrl1[0] = 406.0f;
-    r->marks[0].ctrl1[1] = 290.0f;
-    r->marks[0].ctrl2[0] = 176.0f;
-    r->marks[0].ctrl2[1] = 290.0f;
-    r->marks[0].to[0] = 126.0f;
-    r->marks[0].to[1] = 180.0f;
-  }
-  r->marks[0].wait = 35.0f;
-  r->marks[0].travel = 142.0f;
-  r->marks[0].rest = 71.0f;
-  if (d2_ScreenW == 0x320) {
-    r->marks[1].from[0] = 75.0f;
-    r->marks[1].from[1] = 170.0f;
-    r->marks[1].ctrl1[0] = 206.0f;
-    r->marks[1].ctrl1[1] = 300.0f;
-    r->marks[1].ctrl2[0] = 426.0f;
-    r->marks[1].ctrl2[1] = 260.0f;
-    r->marks[1].to[0] = 465.0f;
-    r->marks[1].to[1] = 195.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[1].from[0] = 180.0f;
-    r->marks[1].from[1] = 255.0f;
-    r->marks[1].ctrl1[0] = 226.0f;
-    r->marks[1].ctrl1[1] = 390.0f;
-    r->marks[1].ctrl2[0] = 566.0f;
-    r->marks[1].ctrl2[1] = 380.0f;
-    r->marks[1].to[0] = 575.0f;
-    r->marks[1].to[1] = 275.0f;
-  } else {
-    r->marks[1].from[0] = 226.0f;
-    r->marks[1].from[1] = 320.0f;
-    r->marks[1].ctrl1[0] = 276.0f;
-    r->marks[1].ctrl1[1] = 410.0f;
-    r->marks[1].ctrl2[0] = 626.0f;
-    r->marks[1].ctrl2[1] = 450.0f;
-    r->marks[1].to[0] = 626.0f;
-    r->marks[1].to[1] = 340.0f;
-  }
-  r->marks[1].wait = 35.0f;
-  r->marks[1].travel = 142.0f;
-  r->marks[1].rest = 71.0f;
-  if (d2_ScreenW == 0x320) {
-    r->marks[2].from[0] = 465.0f;
-    r->marks[2].from[1] = 195.0f;
-    r->marks[2].ctrl1[0] = 286.0f;
-    r->marks[2].ctrl1[1] = 290.0f;
-    r->marks[2].ctrl2[0] = 406.0f;
-    r->marks[2].ctrl2[1] = 530.0f;
-    r->marks[2].to[0] = 115.0f;
-    r->marks[2].to[1] = 510.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[2].from[0] = 575.0f;
-    r->marks[2].from[1] = 275.0f;
-    r->marks[2].ctrl1[0] = 436.0f;
-    r->marks[2].ctrl1[1] = 340.0f;
-    r->marks[2].ctrl2[0] = 536.0f;
-    r->marks[2].ctrl2[1] = 620.0f;
-    r->marks[2].to[0] = 226.0f;
-    r->marks[2].to[1] = 594.0f;
-  } else {
-    r->marks[2].from[0] = 626.0f;
-    r->marks[2].from[1] = 350.0f;
-    r->marks[2].ctrl1[0] = 476.0f;
-    r->marks[2].ctrl1[1] = 390.0f;
-    r->marks[2].ctrl2[0] = 596.0f;
-    r->marks[2].ctrl2[1] = 660.0f;
-    r->marks[2].to[0] = 286.0f;
-    r->marks[2].to[1] = 650.0f;
-  }
-  r->marks[2].wait = 35.0f;
-  r->marks[2].travel = 142.0f;
-  r->marks[2].rest = 71.0f;
-  if (d2_ScreenW == 0x320) {
-    r->marks[3].from[0] = 700.0f;
-    r->marks[3].from[1] = 310.0f;
-    r->marks[3].ctrl1[0] = 700.0f;
-    r->marks[3].ctrl1[1] = 310.0f;
-    r->marks[3].ctrl2[0] = 700.0f;
-    r->marks[3].ctrl2[1] = 310.0f;
-    r->marks[3].to[0] = 700.0f;
-    r->marks[3].to[1] = 310.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[3].from[0] = 924.0f;
-    r->marks[3].from[1] = 310.0f;
-    r->marks[3].ctrl1[0] = 924.0f;
-    r->marks[3].ctrl1[1] = 310.0f;
-    r->marks[3].ctrl2[0] = 924.0f;
-    r->marks[3].ctrl2[1] = 310.0f;
-    r->marks[3].to[0] = 924.0f;
-    r->marks[3].to[1] = 310.0f;
-  } else {
-    r->marks[3].from[0] = 560.0f;
-    r->marks[3].from[1] = 420.0f;
-    r->marks[3].ctrl1[0] = 710.0f;
-    r->marks[3].ctrl1[1] = 370.0f;
-    r->marks[3].ctrl2[0] = 860.0f;
-    r->marks[3].ctrl2[1] = 320.0f;
-    r->marks[3].to[0] = 1020.0f;
-    r->marks[3].to[1] = 310.0f;
-  }
-  r->marks[3].wait = 0.0f;
-  r->marks[3].travel = 7.0f;
-  r->marks[3].rest = 21.0f;
-  if (d2_ScreenW == 0x320) {
-    r->marks[4].from[0] = 700.0f;
-    r->marks[4].from[1] = 280.0f;
-    r->marks[4].ctrl1[0] = 700.0f;
-    r->marks[4].ctrl1[1] = 280.0f;
-    r->marks[4].ctrl2[0] = 700.0f;
-    r->marks[4].ctrl2[1] = 280.0f;
-    r->marks[4].to[0] = 700.0f;
-    r->marks[4].to[1] = 280.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[4].from[0] = 924.0f;
-    r->marks[4].from[1] = 280.0f;
-    r->marks[4].ctrl1[0] = 924.0f;
-    r->marks[4].ctrl1[1] = 280.0f;
-    r->marks[4].ctrl2[0] = 924.0f;
-    r->marks[4].ctrl2[1] = 280.0f;
-    r->marks[4].to[0] = 924.0f;
-    r->marks[4].to[1] = 280.0f;
-  } else {
-    r->marks[4].from[0] = 560.0f;
-    r->marks[4].from[1] = 420.0f;
-    r->marks[4].ctrl1[0] = 710.0f;
-    r->marks[4].ctrl1[1] = 370.0f;
-    r->marks[4].ctrl2[0] = 860.0f;
-    r->marks[4].ctrl2[1] = 320.0f;
-    r->marks[4].to[0] = 1020.0f;
-    r->marks[4].to[1] = 280.0f;
-  }
-  r->marks[4].wait = 0.0f;
-  r->marks[4].travel = 7.0f;
-  r->marks[4].rest = 21.0f;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step9");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3s9';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_3_H_MAIN;
-  r->mainVoice = "CHAPTER_3_H_MAIN";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->query = ai_TutorialQueryDefault;
-  r->text1Time = 0x429;
-  r->tail2Time = 0x47;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 3;
-  r->tailTime = 0x163;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Step10");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'c3sA';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_3_I_MAIN;
-  r->mainVoice = "CHAPTER_3_I_MAIN";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = TXT_CHAPTER_3_I_STEP_AUX;
-  r->text2Voice = "Chapter_3_I_Step_Aux";
-  r->statusText = TXT_CHAPTER_3_I_DONE;
-  r->voice = "CHAPTER_3_I_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->query = ai_QueryChapter3Step10;
-  r->goal = 0x12;
-  r->tailTime = 0x58c;
-  r->goalState = 9;
-  r->allowMask = 0x5c37;
-  r->allowMask2 = 0x1e70;
-  r->text2Goal = 0x26;
-  r->stepCount = 0;
-  r->stepShown = 0;
-  r->markCount = 1;
-  r->marks =
-      (TUTMARK *)mem_Alloc(1 * sizeof(TUTMARK), "FTInitAnimChapter3Step8");
-  if (!r->marks)
-    goto fail;
-  if (d2_ScreenW == 0x320) {
-    r->marks[0].from[0] = 465.0f;
-    r->marks[0].from[1] = 195.0f;
-    r->marks[0].ctrl1[0] = 456.0f;
-    r->marks[0].ctrl1[1] = 300.0f;
-    r->marks[0].ctrl2[0] = 216.0f;
-    r->marks[0].ctrl2[1] = 280.0f;
-    r->marks[0].to[0] = 166.0f;
-    r->marks[0].to[1] = 170.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[0].from[0] = 575.0f;
-    r->marks[0].from[1] = 275.0f;
-    r->marks[0].ctrl1[0] = 566.0f;
-    r->marks[0].ctrl1[1] = 370.0f;
-    r->marks[0].ctrl2[0] = 346.0f;
-    r->marks[0].ctrl2[1] = 410.0f;
-    r->marks[0].to[0] = 280.0f;
-    r->marks[0].to[1] = 255.0f;
-  } else {
-    r->marks[0].from[0] = 626.0f;
-    r->marks[0].from[1] = 350.0f;
-    r->marks[0].ctrl1[0] = 636.0f;
-    r->marks[0].ctrl1[1] = 430.0f;
-    r->marks[0].ctrl2[0] = 376.0f;
-    r->marks[0].ctrl2[1] = 440.0f;
-    r->marks[0].to[0] = 336.0f;
-    r->marks[0].to[1] = 320.0f;
-  }
-  r->marks[0].wait = 35.0f;
-  r->marks[0].travel = 170.0f;
-  r->marks[0].rest = 106.0f;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter3Outro");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'utr3';
-  r->mode = 3;
-  r->mainText = TXT_CHAPTER_3_OUTRO;
-  r->mainVoice = "CHAPTER_3_OUTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x163;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  ai_TutorialBanks[3] = snd_LoadVoiceBank("TUTORIAL_CHAPTER_3.sbf", 0);
-  return head;
-fail:
-  ai_TutorialFreeRuns(head);
-  return 0;
-}
-/* 0x57aa80, builds the run chain of the tutorial's chapter 4 (ai_TutorialChapterInit[3]): five run records (the
-   intro 'ntr4', the steps 'c4s4', 'c4s2', 'c4s5' with the hook ai_HookChapter4Step and their step callbacks,
-   the outro 'utr4'), each allocated under its "FTInitChapter4*" tag (shifted by one: the intro's successor is
-   allocated as "FTInitChapter4Step4" and so on), zeroed and filled with its texts / voices ("CHAPTER_4_*"),
-   times, callbacks, goal and allow masks, and linked through next. The ids are copy-pasted (the intro 3, the
-   steps 1, the outro 4). The voice bank "TUTORIAL_CHAPTER_4.sbf" is loaded into ai_TutorialBanks[4]. The first
-   record, or 0 after a failed allocation (the records built so far freed) */
-
-TUTRUN *ai_TutorialInitChapter4(void) {
-  TUTRUN *head;
-  TUTRUN *r;
-
-  head = 0;
-  r = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter4Intro");
-  if (!r)
-    goto fail;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 3;
-  r->tag = 'ntr4';
-  r->mode = 0;
-  r->mainText = TXT_CHAPTER_4_INTRO;
-  r->mainVoice = "CHAPTER_4_INTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x8e;
-  r->hook = ai_HookChapter3Intro;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x5837;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  head = r;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter4Step4");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c4s4';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_4_D_MAIN;
-  r->mainVoice = "CHAPTER_4_D_MAIN";
-  r->text1 = TXT_CHAPTER_4_D_REMIND;
-  r->text1Voice = "CHAPTER_4_D_REMIND";
-  r->text2 = TXT_CHAPTER_4_D_AUX;
-  r->text2Voice = "Chapter_4_D_Aux";
-  r->statusText = TXT_CHAPTER_4_D_DONE;
-  r->voice = "CHAPTER_4_D_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->hook = ai_HookChapter4Step;
-  r->query = ai_QueryChapter4Step4;
-  r->stepHook = ai_StepChapter4Step4;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x5a37;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter4Step2");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c4s2';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_4_B_MAIN;
-  r->mainVoice = "CHAPTER_4_B_MAIN";
-  r->text1 = TXT_CHAPTER_4_B_REMIND;
-  r->text1Voice = "CHAPTER_4_B_REMIND";
-  r->text2 = TXT_CHAPTER_4_B_AUX;
-  r->text2Voice = "Chapter_4_B_Aux";
-  r->statusText = TXT_CHAPTER_4_B_DONE;
-  r->voice = "CHAPTER_4_B_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->hook = ai_HookChapter4Step;
-  r->stepHook = ai_StepChapter4Step2;
-  r->query = ai_QueryChapter4Step2;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x5b77;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter4Step5");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 1;
-  r->tag = 'c4s5';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_4_E_MAIN;
-  r->mainVoice = "CHAPTER_4_E_MAIN";
-  r->text1 = TXT_CHAPTER_4_E_REMIND;
-  r->text1Voice = "CHAPTER_4_E_REMIND";
-  r->text2 = TXT_CHAPTER_4_E_AUX;
-  r->text2Voice = "Chapter_4_E_Aux";
-  r->statusText = TXT_CHAPTER_4_E_DONE;
-  r->voice = "CHAPTER_4_E_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->hook = ai_HookChapter4Step;
-  r->query = ai_QueryChapter4Step5;
-  r->stepHook = ai_StepChapter4Step5;
-  r->goal = 1;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x5f77;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter4Outro");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 4;
-  r->tag = 'utr4';
-  r->mode = 3;
-  r->mainText = TXT_CHAPTER_4_OUTRO;
-  r->mainVoice = "CHAPTER_4_OUTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x163;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x1837;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  ai_TutorialBanks[4] = snd_LoadVoiceBank("TUTORIAL_CHAPTER_4.sbf", 0);
-  return head;
-fail:
-  ai_TutorialFreeRuns(head);
-  return 0;
-}
-/* 0x57aeb0, builds the run chain of the tutorial's chapter 5 (ai_TutorialChapterInit[4]): eight run records (the
-   intro 'ntr5', the steps 'c5s1', 'c5s3', 'c5s2' twice (the second with the C1 texts), 'c5s4', 'c5s5' and the
-   closing 'c5s6' with the id 6), each allocated under its "FTInitChapter5*" tag (shifted by one: a record's
-   successor is allocated under the name of the next step, some names twice), zeroed and filled with its texts /
-   voices ("CHAPTER_5_*"), times, callbacks, goal and allow masks, and linked through next. The first 'c5s2'
-   gets the position marker's two paths ("FTInitAnimChapter5Step2"), whose points depend on the screen width
-   (800, 1024, else). The voice bank "TUTORIAL_CHAPTER_5.sbf" is loaded into ai_TutorialBanks[5]. The first
-   record, or 0 after a failed allocation (the records built so far freed) */
-
-TUTRUN *ai_TutorialInitChapter5(void) {
-  TUTRUN *head;
-  TUTRUN *r;
-
-  head = 0;
-  r = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Intro");
-  if (!r)
-    goto fail;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 5;
-  r->tag = 'ntr5';
-  r->mode = 0;
-  r->mainText = TXT_CHAPTER_5_INTRO;
-  r->mainVoice = "CHAPTER_5_INTRO";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = -1;
-  r->tail2Time = 0x8e;
-  r->hook = ai_HookChapter5Intro;
-  r->stepHook = 0;
-  r->goal = 0;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x5f77;
-  r->allowMask2 = 0x1f70;
-  r->next = 0;
-  head = r;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Step1");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 5;
-  r->tag = 'c5s1';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_5_B_MAIN;
-  r->mainVoice = "CHAPTER_5_B_MAIN";
-  r->text1 = TXT_CHAPTER_5_B_REMIND;
-  r->text1Voice = "CHAPTER_5_B_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_5_B_DONE;
-  r->voice = "CHAPTER_5_B_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x163;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0x2c;
-  r->tailTime = 0x1aa;
-  r->goalState = 0xb;
-  r->allowMask = 0x1877;
-  r->allowMask2 = 0x1f78;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Step3");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 5;
-  r->tag = 'c5s3';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_5_D_MAIN;
-  r->mainVoice = "CHAPTER_5_D_MAIN";
-  r->text1 = TXT_CHAPTER_5_D_REMIND;
-  r->text1Voice = "CHAPTER_5_D_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_5_D_DONE;
-  r->voice = "CHAPTER_5_D_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->hook = 0;
-  r->stepHook = 0;
-  r->goal = 0xf;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x18f7;
-  r->allowMask2 = 0x1f78;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Step2");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 5;
-  r->tag = 'c5s2';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_5_C_MAIN;
-  r->mainVoice = "CHAPTER_5_C_MAIN";
-  r->text1 = TXT_CHAPTER_5_C_REMIND;
-  r->text1Voice = "CHAPTER_5_C_REMIND";
-  r->text2 = TXT_CHAPTER_5_C_STEP_AUX;
-  r->text2Voice = "Chapter_5_C_Step_Aux";
-  r->statusText = TXT_CHAPTER_5_C_DONE;
-  r->voice = "CHAPTER_5_C_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->stepHook = 0;
-  r->hook = ai_HookChapter5Step2;
-  r->query = ai_QueryChapter5Step2;
-  r->goal = 0x17;
-  r->tailTime = 0x58c;
-  r->goalState = 9;
-  r->allowMask = 0x1877;
-  r->text2Goal = 0x29;
-  r->stepCount = 0;
-  r->stepShown = 0;
-  r->markCount = 2;
-  r->markPick = ai_MarkerChapter5Step2;
-  r->marks =
-      (TUTMARK *)mem_Alloc(2 * sizeof(TUTMARK), "FTInitAnimChapter5Step2");
-  if (!r->marks)
-    goto fail;
-  if (d2_ScreenW == 0x320) {
-    r->marks[0].from[0] = 140.0f;
-    r->marks[0].from[1] = 170.0f;
-    r->marks[0].ctrl1[0] = 250.0f;
-    r->marks[0].ctrl1[1] = 290.0f;
-    r->marks[0].ctrl2[0] = 450.0f;
-    r->marks[0].ctrl2[1] = 290.0f;
-    r->marks[0].to[0] = 600.0f;
-    r->marks[0].to[1] = 305.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[0].from[0] = 250.0f;
-    r->marks[0].from[1] = 255.0f;
-    r->marks[0].ctrl1[0] = 400.0f;
-    r->marks[0].ctrl1[1] = 400.0f;
-    r->marks[0].ctrl2[0] = 600.0f;
-    r->marks[0].ctrl2[1] = 450.0f;
-    r->marks[0].to[0] = 710.0f;
-    r->marks[0].to[1] = 390.0f;
-  } else {
-    r->marks[0].from[0] = 626.0f;
-    r->marks[0].from[1] = 350.0f;
-    r->marks[0].ctrl1[0] = 636.0f;
-    r->marks[0].ctrl1[1] = 430.0f;
-    r->marks[0].ctrl2[0] = 376.0f;
-    r->marks[0].ctrl2[1] = 440.0f;
-    r->marks[0].to[0] = 336.0f;
-    r->marks[0].to[1] = 320.0f;
-  }
-  r->marks[0].wait = 35.0f;
-  r->marks[0].travel = 177.0f;
-  r->marks[0].rest = 106.0f;
-  if (d2_ScreenW == 0x320) {
-    r->marks[1].from[0] = 700.0f;
-    r->marks[1].from[1] = 310.0f;
-    r->marks[1].ctrl1[0] = 700.0f;
-    r->marks[1].ctrl1[1] = 310.0f;
-    r->marks[1].ctrl2[0] = 700.0f;
-    r->marks[1].ctrl2[1] = 310.0f;
-    r->marks[1].to[0] = 700.0f;
-    r->marks[1].to[1] = 310.0f;
-  } else if (d2_ScreenW == 0x400) {
-    r->marks[1].from[0] = 924.0f;
-    r->marks[1].from[1] = 310.0f;
-    r->marks[1].ctrl1[0] = 924.0f;
-    r->marks[1].ctrl1[1] = 310.0f;
-    r->marks[1].ctrl2[0] = 924.0f;
-    r->marks[1].ctrl2[1] = 310.0f;
-    r->marks[1].to[0] = 924.0f;
-    r->marks[1].to[1] = 310.0f;
-  } else {
-    r->marks[1].from[0] = 560.0f;
-    r->marks[1].from[1] = 420.0f;
-    r->marks[1].ctrl1[0] = 710.0f;
-    r->marks[1].ctrl1[1] = 370.0f;
-    r->marks[1].ctrl2[0] = 860.0f;
-    r->marks[1].ctrl2[1] = 320.0f;
-    r->marks[1].to[0] = 1020.0f;
-    r->marks[1].to[1] = 310.0f;
-  }
-  r->marks[1].wait = 0.0f;
-  r->marks[1].travel = 7.0f;
-  r->marks[1].rest = 21.0f;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Step2");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 5;
-  r->tag = 'c5s2';
-  r->mode = 2;
-  r->mainText = TXT_CHAPTER_5_C1_MAIN;
-  r->mainVoice = "CHAPTER_5_C1_MAIN";
-  r->text1 = TXT_CHAPTER_5_C1_REMIND;
-  r->text1Voice = "CHAPTER_5_C1_REMIND";
-  r->text2 = TXT_CHAPTER_5_C1_STEP_AUX;
-  r->text2Voice = "Chapter_5_C1_Step_Aux";
-  r->statusText = TXT_CHAPTER_5_C1_DONE;
-  r->voice = "CHAPTER_5_C1_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->stepHook = 0;
-  r->goal = 0x14;
-  r->tailTime = 0x2148;
-  r->goalState = 9;
-  r->allowMask = 0x1877;
-  r->text2Goal = 0x2d;
-  r->stepCount = 0;
-  r->stepShown = 0;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Step4");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 5;
-  r->tag = 'c5s4';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_5_E_MAIN;
-  r->mainVoice = "CHAPTER_5_E_MAIN";
-  r->text1 = TXT_CHAPTER_5_E_REMIND;
-  r->text1Voice = "CHAPTER_5_E_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_5_E_DONE;
-  r->voice = "CHAPTER_5_E_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0x163;
-  r->hook = ai_HookChapter5Step4;
-  r->stepHook = 0;
-  r->goal = 0x2e;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x18f7;
-  r->allowMask2 = 0x3f78;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Step5");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 5;
-  r->tag = 'c5s5';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_5_F_MAIN;
-  r->mainVoice = "CHAPTER_5_F_MAIN";
-  r->text1 = TXT_CHAPTER_5_F_REMIND;
-  r->text1Voice = "CHAPTER_5_F_REMIND";
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->statusText = TXT_CHAPTER_5_F_DONE;
-  r->voice = "CHAPTER_5_F_DONE";
-  r->text1Time = 0x429;
-  r->tail2Time = 0xd5;
-  r->hook = ai_HookChapter5Step5;
-  r->stepHook = 0;
-  r->goal = 0x2f;
-  r->tailTime = 0x2148;
-  r->goalState = 0xa;
-  r->allowMask = 0x18f7;
-  r->allowMask2 = 0xbf78;
-  r->next = 0;
-  r->next = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitChapter5Step5");
-  if (!r->next)
-    goto fail;
-  r = r->next;
-  AI_ZERO_AT(r, sizeof(TUTRUN));
-  r->id = 6;
-  r->tag = 'c5s6';
-  r->mode = 1;
-  r->mainText = TXT_CHAPTER_5_G_MAIN;
-  r->mainVoice = "CHAPTER_5_G_MAIN";
-  r->text1 = 0;
-  r->text1Voice = 0;
-  r->text2 = 0;
-  r->text2Voice = 0;
-  r->text1Time = 0x429;
-  r->tail2Time = 0x8e;
-  r->hook = ai_HookChapter5Step6;
-  r->stepHook = 0;
-  r->goal = 0x30;
-  r->tailTime = 0;
-  r->goalState = 0xb;
-  r->allowMask = 0x18f7;
-  r->allowMask2 = 0xbf78;
-  r->next = 0;
-  ai_TutorialBanks[5] = snd_LoadVoiceBank("TUTORIAL_CHAPTER_5.sbf", 0);
-  return head;
-fail:
-  ai_TutorialFreeRuns(head);
-  return 0;
-}
-/* 0x57b750, allocates the run record of the tutorial's main outro ("FTInitMainOutro"): 0 when that fails (the
-   chain freed: nothing); else the zeroed record as the run 7 'OUTR' of the mode 5 with the text 0x3f27 and the
-   voice "TUTORIAL_MAIN_OUTRO", no text windows, no tail, the goal state 0xb and every action but the bit 3
-   allowed; the record (its voices are in the main intro's bank) */
-
-TUTRUN *ai_TutorialInitMainOutro(void) {
-  TUTRUN *rec;
-
-  rec = (TUTRUN *)mem_Alloc(sizeof(TUTRUN), "FTInitMainOutro");
-  if (!rec) {
-    ai_TutorialFreeRuns(0);
-    return 0;
-  }
-  AI_ZERO_AT(rec, sizeof(TUTRUN));
-  rec->id = 7;
-  rec->tag = 'OUTR';
-  rec->mode = 5;
-  rec->mainText = TXT_TUTORIAL_MAIN_OUTRO;
-  rec->mainVoice = "TUTORIAL_MAIN_OUTRO";
-  rec->text1 = 0;
-  rec->text1Voice = 0;
-  rec->text2 = 0;
-  rec->text2Voice = 0;
-  rec->text1Time = -1;
-  rec->tail2Time = 0;
-  rec->hook = 0;
-  rec->stepHook = 0;
-  rec->goal = 0;
-  rec->tailTime = 0;
-  rec->goalState = 0xb;
-  rec->allowMask = ~8;
-  rec->next = 0;
-  return rec;
-}
-/* 0x57b810, a cubic Bezier of two floats (134 B): u = 1.0f (0x5eb780) - t, out[0] / out[1] =
-   u^3 * a + 3 * u * t * (u * b + t * c) + t^3 * d for the components +0 / +4 of the float vectors a, b, c, d;
-   `t` is the fifth argument (a float on the stack), `out` the sixth. The term nesting is the original's FP stack
-   (u * b + t * c scaled by 3 * u * t) */
-
-void ai_TutorialBezier(float *a, float *b, float *c, float *d, float t,
-                       float *out) {
-  float u;
-  float u3;
-  float t3;
-
-  u = 1.0f - t;
-  u3 = u * u * u;
-  t3 = t * t * t;
-  out[0] = u3 * a[0] + (u * b[0] + t * c[0]) * u * t * 3.0f + t3 * d[0];
-  out[1] = u3 * a[1] + (u * b[1] + t * c[1]) * u * t * 3.0f + t3 * d[1];
-}
-
+/* dcp unit split: the declarations that moved to tutchap (copies: drop what sv_t does not use) */
 struct AICHAR;
 struct G9REC;
 struct VFSFILE;
-
-/* 0x57b8a0, moves the tutorial's position marker along the run's paths (TUTRUN.marks), once per frame: nothing
-   while the tutorial is off or the run has no paths. `mode` is the caller's; the run's markPick (when set)
-   answers the path for it: -1 and below hides the marker (mode 2), another valid path than the current one
-   restarts the marker on it (phase 2). The shown marker is raised and enabled while its frame depth is the
-   current one. Mode 0 places it at the path's start (created as the picture 0x1d when there is none) and waits
-   (phase 2); mode 1 runs the phases: 2 waits `wait` ms at the start, 3 moves along the Bezier for `travel` ms,
-   4 rests `rest` ms at the end and starts over; mode 2 removes it (phase 1) */
-
-void ai_TutorialMarkerUpdate(int mode) {
-  int pick;
-  TUTMARK *m;
-  float t;
-  float pos[2];
-
-  if (!ai_TutorialOn)
-    return;
-  if (!ai_Tutorial->run->marks)
-    return;
-  if (ai_Tutorial->run->markCount < 1)
-    return;
-  if (ai_Tutorial->run->markPick) {
-    pick = ai_Tutorial->run->markPick(mode);
-    if (pick <= -1) {
-      mode = 2;
-    } else if (pick >= 0 && pick < ai_Tutorial->run->markCount &&
-               pick != ai_Tutorial->markerStep) {
-      ai_Tutorial->markerPhase = 2;
-      ai_Tutorial->markerAt = d3_Time;
-      ai_Tutorial->markerStep = pick;
-    }
-  }
-  if (ai_Tutorial->markerObj != -1) {
-    d2_RaiseObject(ai_Tutorial->markerObj);
-    if (ai_Tutorial->markerDepth != sv_FrameDepth)
-      d2_EnableObject(ai_Tutorial->markerObj, 0);
-    else
-      d2_EnableObject(ai_Tutorial->markerObj, 1);
-  }
-  if (mode == 0) {
-    ai_Tutorial->markerDepth = sv_FrameDepth;
-    ai_Tutorial->markerAt = d3_Time;
-    ai_Tutorial->markerPhase = 2;
-    if (ai_Tutorial->markerObj == -1) {
-      m = &ai_Tutorial->run->marks[ai_Tutorial->markerStep];
-      ai_Tutorial->markerObj =
-          d2_CreatePicObj((int)m->from[0], (int)m->from[1], 0x1d);
-    }
-    m = &ai_Tutorial->run->marks[ai_Tutorial->markerStep];
-    d2_MoveObj((int)m->from[0], (int)m->from[1], ai_Tutorial->markerObj);
-  } else if (mode == 1) {
-    if (ai_Tutorial->markerPhase == 2) {
-      if ((float)ai_Tutorial->markerAt +
-              ai_Tutorial->run->marks[ai_Tutorial->markerStep].wait >
-          (float)(unsigned)d3_Time)
-        return;
-      ai_Tutorial->markerPhase = 3;
-      ai_Tutorial->markerAt = d3_Time;
-    }
-    if (ai_Tutorial->markerPhase == 3) {
-      m = &ai_Tutorial->run->marks[ai_Tutorial->markerStep];
-      if ((float)ai_Tutorial->markerAt + m->travel > (float)(unsigned)d3_Time) {
-        t = (float)(d3_Time - ai_Tutorial->markerAt) / m->travel;
-        ai_TutorialBezier(m->from, m->ctrl1, m->ctrl2, m->to, t, pos);
-        d2_MoveObj((int)pos[0], (int)pos[1], ai_Tutorial->markerObj);
-        return;
-      }
-      ai_Tutorial->markerPhase = 4;
-      ai_Tutorial->markerAt = d3_Time;
-      m = &ai_Tutorial->run->marks[ai_Tutorial->markerStep];
-      d2_MoveObj((int)m->to[0], (int)m->to[1], ai_Tutorial->markerObj);
-    }
-    if (ai_Tutorial->markerPhase == 4) {
-      if ((float)ai_Tutorial->markerAt +
-              ai_Tutorial->run->marks[ai_Tutorial->markerStep].rest >
-          (float)(unsigned)d3_Time)
-        return;
-      ai_Tutorial->markerPhase = 2;
-      ai_Tutorial->markerAt = d3_Time;
-      m = &ai_Tutorial->run->marks[ai_Tutorial->markerStep];
-      d2_MoveObj((int)m->from[0], (int)m->from[1], ai_Tutorial->markerObj);
-      return;
-    }
-  } else if (mode == 2) {
-    if (ai_Tutorial->markerObj != -1)
-      d2_RemoveObj(ai_Tutorial->markerObj);
-    ai_Tutorial->markerObj = -1;
-    ai_Tutorial->markerPhase = 1;
-  }
-}
-
-/* 0x57bc30, the tutorial character: sets init_PlayerProfile to the tutorial player - the tools 0x4b / 0x18, the
-   status 0x10, the job 0x33, the coat 0x59a, sex 0 / faith 0, the model id of "patrizier_MANN2" (gm_HeadIconNumber
-   + 0x639), the default first / family name (texts 0x3f22 / 0x3f23) and the talents of the job */
-void ai_SetupTutorialPlayer(void) {
-  JOBTALENTS t;
-
-  init_PlayerProfile.tool1 = 0x4b;
-  init_PlayerProfile.tool2 = 0x18;
-  init_PlayerProfile.job = 0x33;
-  init_PlayerProfile.status = 0x10;
-  init_PlayerProfile.coat = 0x59a;
-  init_PlayerProfile.sex = 0;
-  init_PlayerProfile.faith = 0;
-  init_PlayerProfile.modelId = gm_HeadIconNumber("patrizier_MANN2") + 0x639;
-  strcpy(init_PlayerProfile.firstName, txt_Ptrs[TXT_TUTORIAL_CHR_NAME]);
-  strcpy(init_PlayerProfile.familyName, txt_Ptrs[TXT_TUTORIAL_CHR_NAME + 1]);
-  t = gm_GetJobTalents(init_PlayerProfile.job);
-  memcpy(init_PlayerProfile.talents, t.skills, 5);
-}
-
-/* 0x57bce0, the tutorial's chapter chooser: opens the form "tutorial\CHOOSE_tutorial" centred, writes its title
-   (text 0x3f1a) into control 1 and into control 2 five checkboxes for the chapters (texts 0x3f1b ..), each
-   checked as ai_TutorialChapterOn says, then the buttons start (0x3f20) and back (0x3f21). The frame pump runs
-   it (mask 0x86): start is enabled only while a chapter is checked; the right mouse button, the escape key or
-   the control 1 close the window; back closes it, start closes it and stores the checkboxes into
-   ai_TutorialChapterOn. 1 when start was clicked with a chapter checked (the tutorial starts), else 0 */
-int ai_TutorialWindow(void) {
-  int start;
-  int result;
-  int back;
-  int ids[5];
-  int i;
-  /* @original n's initializer emits no code; with it VC6 keeps the original's two counters in the
-     chapter scan (edx for i, esi for n, cmp edx,5) instead of merging them into one */
-  int n = 0;
-  int id;
-
-  result = 0;
-  id = d2_OpenForm(0, 0, "tutorial\\CHOOSE_tutorial");
-  d2_CentreViewWindows(id);
-  d2_SetForm(id, 1);
-  io_PrintText((intptr_t)"$Z%s", TXT_TUTORIAL_MAIN_MENU + 1);
-  d2_SetForm(id, 2);
-  for (i = 0; i < 5; i++) {
-    ids[i] = d2_GetWinObj(
-        id, 2, io_PrintText((intptr_t)"%ia[%s]$N", TXT_TUTORIAL_MENU + i));
-    d2_Objs[ids[i]].checkable = 1;
-    d2_Objs[ids[i]].checked = ai_TutorialChapterOn[i];
-    d2_Objs[ids[i]].style &= ~2;
-  }
-  start = d2_GetWinObj(
-      id, 2, io_PrintText((intptr_t)"%ia[%s]$N", TXT_TUTORIAL_MENU + 5));
-  back = d2_GetWinObj(
-      id, 2, io_PrintText((intptr_t)"%ia[%s]$N", TXT_TUTORIAL_MENU + 6));
-  d2_SetForm(id, 2);
-  while (sv_RunFrame(ai_TutorialWindow, 0x86) != 0) {
-    for (i = 0, n = 0; i < 5; i++) {
-      if (d2_Objs[ids[i]].checked != 0) {
-        d2_SetObjEnabled(start, 1);
-        break;
-      }
-      n++;
-    }
-    if (n == 5)
-      d2_SetObjEnabled(start, 0);
-    if (dm_L.rup != 0 || kb_Last == 1 || d2_ClickedId == 1)
-      sv_PopRequest = 1;
-    if (d2_ClickedId != -1) {
-      if (d2_PointerObj == back) {
-        sv_PopRequest = 1;
-      } else if (d2_PointerObj == start) {
-        sv_PopRequest = 1;
-        n = 0;
-        for (i = 0; i < 5; i++) {
-          if (d2_Objs[ids[i]].checked != 0) {
-            n++;
-            ai_TutorialChapterOn[i] = 1;
-          } else {
-            ai_TutorialChapterOn[i] = 0;
-          }
-        }
-        if (n != 0)
-          result = 1;
-      }
-    }
-  }
-  d2_CloseView(id);
-  return result;
-}
-
-/* 0x57bf00, the alchemist's candidates window of the alchemist object obj ("Locations\Domizil\Alchemistry1"):
-   the walk steps in use (ahm_WalkStep 0 .. 2) are the candidates; none: the green message box (title text
-   0x4039) with the text 0x404a about the own player. Else per candidate a selectable portrait (a radio group;
-   the portrait picture 0x639 + one of the two picture words +0x34 / +0x38 of the name record 0x52, alternating)
-   with its name (the first and last name texts 0x417a + x / 0x4193 + y), its four attribute bars (labels 0x4172
-   .. 0x4175), the texts 0x403f (attr[4]), 0x4040 (its ahm_StepValue) and 0x4041 (the object name of grid id),
-   100 pixels apart; the buttons 0x4042 (hire: enabled while a candidate is selected) and 0x4043 (back). Hire
-   hands the selected candidate to ai_AlchemistHire and closes the window when that succeeds; back or the right
-   mouse button close it. The camera follows again at the end */
-void ai_AlchemistCandidates(AIBLD *obj) {
-  int t;
-  int i;
-  int n;
-  GMHEAD *rec;
-  AHMSTEP *step;
-  AHMSTEP *steps[3];
-  int values[3];
-  /* the window ids as one record (the original's frame has it in one piece, with three words this function
-     never stores to: spare1 .. spare3). @original: valueY, the y of the value text 0x4040, is a field of it too:
-     a field is not copied into its one use, so the original has its own temporary for it, picked before the
-     text buffer's address (lea eax,[esi-0xe] / lea ecx,line; a plain `y - 0xe` swaps the two registers) */
-  struct {
-    int form;
-    int spare1;
-    int win2;
-    int spare2;
-    int win3;
-    int valueY;
-    int spare3;
-    int group;
-    int portraits[3];
-  } w;
-  char line[0x100];
-  char msg[0x400];
-  int y;
-  int py;
-  int j;
-  int hire;
-  int back;
-  int *pp;
-  AHMSTEP **sp;
-
-  n = 0;
-  steps[0] = 0;
-  steps[1] = 0;
-  steps[2] = 0;
-  rec = gm_NameRecord(0, 0x52);
-  for (i = 0; i < 3; i++) {
-    step = ahm_WalkStep(i);
-    if (step->on != 0) {
-      steps[n] = step;
-      values[n] = ahm_StepValue(step);
-      n++;
-    }
-  }
-  if (n == 0) {
-    txt_Format(msg, TXT_MN_ALCHIMISTENVERTRAG_NOT_POSSIBLE,
-               ai_PlayerSlots[ai_OwnPlayer].name);
-    sv_MessageBoxGreen(
-        (intptr_t)txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT],
-        (intptr_t)msg, 0);
-    sv_CameraFollow();
-    return;
-  }
-  w.form = d2_OpenForm(0, 0, "Locations\\Domizil\\Alchemistry1");
-  d2_SetPointerSprite(0, 0);
-  d2_CentreViewWindows(w.form);
-  d2_SetForm(w.form, 0);
-  sv_FitForm(d2_LastWindow);
-  d2_SetForm(w.form, 1);
-  d2_SetForm(w.form, 2);
-  w.win2 = d2_LastWindow;
-  d2_SetForm(w.form, 3);
-  w.win3 = d2_LastWindow;
-  d2_SetForm(w.form, 1);
-  io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT);
-  d2_SetForm(w.form, 2);
-  w.group = d2_CreateRadioGroup(0);
-  for (i = 0, pp = w.portraits, sp = steps; i < n; i++, pp++, sp++) {
-    y = i * 0x64 + 0x31;
-    py = y - 0x19;
-    *pp = d2_WinOpenPic(5, py, 0x6c7, w.win2);
-    *pp = d2_WinOpenPic(7, py + 2, rec->heads[i % 2] + 0x639, w.win2);
-    d2_Objs[*pp].interactive = 1;
-    d2_RadioAdd(w.group, *pp);
-    step = *sp;
-    txt_Format(line, (intptr_t)"%s %s", txt_Ptrs[TXT_AHM_VN_BEGIN + step->x],
-               txt_Ptrs[TXT_AHM_NN_BEGIN + step->y]);
-    t = d2_CreateWinText(0, y - 0x30, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w;
-    d2_Objs[t].centred = 1;
-    d2_SetObjFont(t, 0x54);
-    txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME]);
-    t = d2_CreateWinText(0x50, y - 0x1a, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w - 0x50;
-    d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, y - 0x1a, step->grid.plr.attr[0], 0x4df);
-    txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 1]);
-    t = d2_CreateWinText(0x50, y - 0xd, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w - 0x50;
-    d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, y - 0xd, step->grid.plr.attr[1], 0x4df);
-    txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 2]);
-    t = d2_CreateWinText(0x50, y, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w - 0x50;
-    d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, y, step->grid.plr.attr[2], 0x4df);
-    txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 3]);
-    t = d2_CreateWinText(0x50, y + 0xd, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w - 0x50;
-    d2_SetObjFont(t, 0x54);
-    sv_ValueBar(0x8c, y + 0xd, step->grid.plr.attr[3], 0x4df);
-    txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH, step->grid.plr.attr[4]);
-    t = d2_CreateWinText(0xfa, y - 0x1b, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w - 0xfa;
-    txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH + 1, ahm_StepValue(step));
-    w.valueY = y - 0xe;
-    t = d2_CreateWinText(0xfa, w.valueY, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w - 0xfa;
-    txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH + 2,
-               step->grid.plr.id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-    t = d2_CreateWinText(0xfa, y - 1, line, w.win2);
-    d2_Objs[t].w = d2_Wins[w.win2].w - 0xfa;
-  }
-  {
-    int buttons[2];
-    d2_SetForm(w.form, 3);
-    sv_ButtonRow(w.win3, 0, buttons, 2,
-                 txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_EMPLOY],
-                 txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_EMPLOY + 1]);
-    hire = buttons[0];
-    back = buttons[1];
-  }
-  d2_ClickedId = -1;
-  do {
-    d2_SetObjEnabled(hire, d2_Radios[w.group].sel != -1 && i != 0 ? 1 : 0);
-    if (dm_L.rup != 0) {
-      sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
-      if (d2_PointerObj == hire) {
-        for (j = 0; j < 3; j++)
-          if (d2_Radios[w.group].sel == j &&
-              ai_AlchemistHire(obj, steps[j], values[j]))
-            sv_PopRequest = 1;
-      } else if (d2_PointerObj == back) {
-        sv_PopRequest = 1;
-      }
-    }
-  } while (sv_RunFrame(ai_AlchemistCandidates, 0x677c7));
-  d2_RadioClear(w.group);
-  d2_CloseView(w.form);
-  sv_CameraFollow();
-}
-
-/* 0x57c560, hires the alchemist candidate step for the alchemist object obj at the price value: 0 when the
-   player cannot pay it (sv_CheckGoodAmount), when the object already has an owner (the message text 0x4048)
-   or when the confirmation (text 0x4044 with the candidate's first and last name) is declined. Else the
-   creation is posted (ahm_SendCreateAlchemist) and its slot awaited (the frame pump while cm_GetSlotState
-   is 0); a slot that did not end in state 1 answers 0. On success the step is cleared, the price moved from
-   the player (cm_SendMoveGoods) and 1 answered */
-int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
-  char text[0x200];
-  AICHAR *owner;
-  int slot;
-
-  owner = ahm_OwnerChar(obj);
-  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], value, ai_OwnPlayer)) {
-    if (owner) {
-      sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_MISC], 0x100);
-    } else {
-      txt_Format(text, TXT_MN_ALCHIMISTENVERTRAG_EINSTELLEN,
-                 txt_Ptrs[TXT_AHM_VN_BEGIN + step->x],
-                 txt_Ptrs[TXT_AHM_NN_BEGIN + step->y]);
-      if (sv_MessageBox((intptr_t)text, 1)) {
-        slot = ahm_SendCreateAlchemist(obj, step);
-        while (slot != -1 && !cm_GetSlotState(slot))
-          sv_RunFrame(0, 0x20007);
-        if (cm_GetSlotState(slot) == 1) {
-          ahm_ClearStep(step);
-          cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
-                           value);
-          return 1;
-        }
-      }
-    }
-  }
-  return 0;
-}
-
-/* 0x57c690, the alchemist's research window of the alchemist object obj ("Locations\Domizil\Alchemistry2"):
-   without an owning character only the text 0x4051 (0x182); else the places of the record at +0x65 as
-   selectable pictures (ai_ResearchSlots; rebuilt, keeping the selection, when the research state changed or
-   0x32 ms passed), a progress slider and a text for the running research (ahm_ResearchState 1: text 0x404b,
-   2: 0x404c with the recipe's name, 3: 0x404d with the share's name), and two buttons (texts 0x4053, 0x4054).
-   The second (0x4054) is enabled while a place is selected and no research runs; it hands the selected place to
-   ai_AlchemistSendRecipeResearch when ahm_RandomRecipe gives the owner a recipe, else the message 0x41b0. The first (0x4053) is enabled
-   while no research runs and calls ai_AlchemistSendResearchStart. The right mouse button closes the window; the camera follows
-   again at the end */
-void ai_AlchemistResearchWindow(AIBLD *obj) {
-  char msg[0x100];
-  char line[0x100];
-  struct
-  { /* the window's ids, one record in the original's frame (as ai_AlchemistWindow's w) */
-    int form;
-    int win2;    /* section 2's window */
-    int other;   /* the button with the text 0x4053 (row[0]) */
-    int start;   /* the button with the text 0x4054 (row[1]) */
-    int group;   /* the radio group of the place pictures */
-    int pics[6]; /* the place pictures */
-  } w;
-  AHMREC *rec;
-  AICHAR *owner;
-  int *pic;
-  AHMSLOT *slot;
-  int n;
-  int x;
-  int y;
-  int k;
-  int pid;
-  int t;
-  int u; /* the first place loop's texts (the rebuild loop uses t) */
-
-  int state;
-  int lastState;
-  unsigned lastClock;
-  int sel;
-  int a;
-  float f;
-  int slider;
-  int j;
-
-  owner = ahm_OwnerChar(obj);
-  rec = obj->ahm;
-  lastState = ahm_ResearchState(obj, &a, &f, 0);
-  lastClock = d3_Time;
-  d2_ClickedId = -1;
-  w.form = d2_OpenForm(0, 0, "Locations\\Domizil\\Alchemistry2");
-  d2_SetPointerSprite(0, 0);
-  d2_CentreViewWindows(w.form);
-  d2_SetForm(w.form, 0);
-  sv_FitForm(d2_LastWindow);
-  d2_SetForm(w.form, 2);
-  w.win2 = d2_LastWindow;
-  d2_SetForm(w.form, 1);
-  io_PrintText(TXT_MN_REZEPTBUCH_UEBERSCHRIFT);
-  if (owner == 0) {
-    d2_SetForm(w.form, 2);
-    io_PrintText(TXT_MN_REZEPTBUCH_KEINE_REZEPTE + 1, 0x182);
-    do {
-      if (dm_L.rup != 0)
-        sv_PopRequest = 1;
-    } while (sv_RunFrame(ai_AlchemistResearchWindow, 0x677c7));
-    d2_CloseView(w.form);
-    return;
-  }
-  {
-    int row[2];
-    d2_SetForm(w.form, 3);
-    sv_ButtonRow(d2_LastWindow, 0, row, 2, txt_Ptrs[TXT_MN_REZEPTBUCH_CMD],
-                 txt_Ptrs[TXT_MN_REZEPTBUCH_CMD + 1]);
-    w.other = row[0];
-    w.start = row[1];
-    d2_SetForm(w.form, 2);
-    io_PrintText((intptr_t)"$C");
-  }
-  w.group = d2_CreateRadioGroup(0);
-  n = 0;
-  slot = rec->slots;
-  pic = w.pics;
-  for (k = 0; k < 6; k++, slot++) {
-    if (slot->id == 0)
-      continue;
-    x = (n & 1) * 240 + 10;
-    y = n / 2 * 80 + 10;
-    pid = d2_WinOpenPic(x, y, slot->id + 0xdf, w.win2);
-    *pic = pid;
-    d2_Objs[pid].interactive = 1;
-    d2_Objs[pid].user = &ai_Goods[slot->id];
-    d2_RadioAdd(w.group, pid);
-    txt_Format(msg, (intptr_t)"%s", slot->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-    u = d2_CreateWinText(x + 0x3c, y + 5, msg, w.win2);
-    d2_Objs[u].w = d2_Wins[w.win2].w / 2 - 10;
-    d2_SetObjFont(u, 0x54);
-    sv_ValueBar(x + 0x3c, y + 0x19, (int)(slot->v * 252.0f), 0x4df);
-    n++;
-    pic++;
-  }
-  do {
-    state = ahm_ResearchState(obj, &a, &f, 0);
-    d2_SetForm(w.form, 4);
-    io_PrintText((intptr_t)"$C");
-    if (state != 0) {
-      slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 300) / 2, 0x12, 300, 0,
-                                100, 0x75, 0x42, d2_LastWindow);
-      if (state == 1)
-        txt_Format(msg, TXT_AHM_STATUS);
-      else if (state == 2)
-        txt_Format(msg, TXT_AHM_STATUS + 1, a * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-      else if (state == 3)
-        txt_Format(msg, TXT_AHM_STATUS + 2, a + TXT_AHM_ATTRIBNAME);
-      t = d2_CreateWinText(0, 0, msg, d2_LastWindow);
-      d2_Objs[t].w = d2_LastWindowPtr->w;
-      d2_Objs[t].centred = 1;
-      d2_SetObjFont(t, 0x54);
-      d2_SetObjValue(slider, 0, 100, (int)(f * 100.0f));
-    }
-    d2_SetObjEnabled(
-        w.start, d2_Radios[w.group].sel != -1 && n != 0 && state == 0 ? 1 : 0);
-    d2_SetObjEnabled(w.other, state == 0);
-    if (state != lastState || d3_Time > lastClock + 0x32) {
-      sel = d2_Radios[w.group].sel;
-      lastClock = d3_Time;
-      lastState = state;
-      d2_RadioClear(w.group);
-      d2_SetForm(w.form, 2);
-      io_PrintText((intptr_t)"$C");
-      w.group = d2_CreateRadioGroup(0);
-      n = 0;
-      slot = rec->slots;
-      pic = w.pics;
-      for (k = 0; k < 6; k++, slot++) {
-        if (slot->id == 0)
-          continue;
-        x = (n & 1) * 240 + 10;
-        y = n / 2 * 80 + 10;
-        pid = d2_WinOpenPic(x, y, slot->id + 0xdf, w.win2);
-        *pic = pid;
-        d2_Objs[pid].interactive = 1;
-        d2_Objs[pid].user = &ai_Goods[slot->id];
-        d2_RadioAdd(w.group, pid);
-        txt_Format(line, (intptr_t)"%s",
-                   slot->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-        t = d2_CreateWinText(x + 0x3c, y + 5, line, w.win2);
-        d2_Objs[t].w = d2_Wins[w.win2].w / 2 - 10;
-        d2_SetObjFont(t, 0x54);
-        sv_ValueBar(x + 0x3c, y + 0x19, (int)(slot->v * 252.0f), 0x4df);
-        n++;
-        pic++;
-      }
-      d2_Radios[w.group].sel = sel;
-      d2_MenuNavigate(w.group);
-    }
-    if (dm_L.rup != 0) {
-      sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
-      if (d2_PointerObj == w.start) {
-        for (j = 0; j < 6; j++) {
-          if (d2_Radios[w.group].sel == j) {
-            if (ahm_RandomRecipe(owner))
-              ai_AlchemistSendRecipeResearch(obj, rec, j);
-            else
-              sv_MessageBox((intptr_t)txt_Ptrs[TXT_AHM_REZEPTE_VOLL], 0);
-          }
-        }
-      } else if (d2_PointerObj == w.other) {
-        ai_AlchemistSendResearchStart(obj, rec);
-      }
-    }
-  } while (sv_RunFrame(ai_AlchemistResearchWindow, 0x677c7));
-  d2_RadioClear(w.group);
-  d2_CloseView(w.form);
-  sv_CameraFollow();
-}
-/* 0x57cde0, starts the research of the place slot of the alchemist object obj (record rec) with the message 0x96
-   (cm_SendLongMessage; from the building, to the owner character's netId, the game clock, flags 1, arg[0] the
-   record's id, arg[1] the place's id, arg[4] a random duration 1000 .. 66535); 0 when a research already runs
-   (ahm_ResearchState), else 1 */
-int ai_AlchemistSendRecipeResearch(AIBLD *obj, AHMREC *rec, int slot) {
-  AIMSG msg;
-  int a;
-  float f;
-
-  if (ahm_ResearchState(obj, &a, &f, 0) != 0)
-    return 0;
-  memset(&msg, 0, sizeof(msg));
-  msg.type = 0x96;
-  msg.flags = 1;
-  msg.to = ai_Chars[obj->owner].netId;
-  msg.fromId = obj->id;
-  msg.time = ai_Time;
-  msg.arg[1] = rec->slots[slot].id;
-  msg.arg[0] = rec->id;
-  msg.arg[4] = util_Random(0x5a0) + 1000;
-  cm_SendLongMessage(&msg);
-  return 1;
-}
-/* 0x57ced0, starts the alchemist object obj's own research (record rec) with the message 0x95 (cm_SendLongMessage;
-   the 0x57cde0 shape without a place: arg[0] and arg[3] the record's id, no random duration); 0 when a research
-   already runs (ahm_ResearchState), else 1 */
-int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
-  AIMSG msg;
-  int a;
-  float f;
-
-  if (ahm_ResearchState(obj, &a, &f, 0) != 0)
-    return 0;
-  memset(&msg, 0, sizeof(msg));
-  msg.type = 0x95;
-  msg.flags = 1;
-  msg.to = ai_Chars[obj->owner].netId;
-  msg.fromId = obj->id;
-  msg.time = ai_Time;
-  msg.arg[0] = rec->id;
-  msg.arg[3] = rec->id;
-  cm_SendLongMessage(&msg);
-  return 1;
-}
-
-/* 0x57cf90, the alchemist's window of the alchemist object obj ("Locations\Domizil\Alchemistry3"): without an
-   owning character only the text 0x4051 (0x182); else the character panel (ai_AlchemistPanel; rebuilt when the
-   research state changed or 0x32 ms passed, the character still existing: gone, the window closes), the
-   research slider and text as in ai_AlchemistResearchWindow, and the buttons: a click on one of the four share
-   bars opens the skill window ai_AlchemistTrainShareWindow (obj, record, the bar), the extra button ai_AlchemistFundWindow and the button
-   with the text 0x4049 ai_AlchemistRescheduleWindow (whose answer closes the window); the form is disabled meanwhile. The right
-   mouse button closes the window; the camera follows again at the end */
-void ai_AlchemistWindow(AIBLD *obj) {
-  char msg[0x100];
-  char line[0x100];
-  struct
-  { /* the window's nine object ids, all -1 at the start (one record in the original's frame) */
-    int form;
-    int win2;    /* section 2's window */
-    int slider;  /* the panel's value slider */
-    int back;    /* the button with the text 0x4049 */
-    int extra;   /* the fund button */
-    int bars[4]; /* the four share bars */
-  } w;
-  AHMREC *rec;
-  AICHAR *owner;
-  int state;
-  int lastState;
-  unsigned lastClock;
-  int a;
-  float f;
-  int t;
-  int u; /* the first character panel's texts (the rebuilt panel in the loop uses t) */
-  int j;
-
-  int *pb;
-
-  owner = ahm_OwnerChar(obj);
-  rec = obj->ahm;
-  lastState = ahm_ResearchState(obj, &a, &f, 0);
-  lastClock = d3_Time;
-  /* @original a disabled trace of the record and the research state. Its text is ours, not recovered: the
-     original function holds statements that leave no code. Their IL is counted in C2's symbol ids (C1's
-     expression temporaries and one id per string literal or global met before d2_Objs), and those ids order
-     the base and index of the first panel's d2_Objs[u] stores (the rule in notes/vc6-matching.md, "Operand
-     order of commutative ops"). Without about this much disabled text the stores compile to [u*0x5c +
-     d2_Objs]; the original has [d2_Objs + u*0x5c] there and the loop's panel keeps [t*0x5c + d2_Objs]. */
-  if (0) {
-    io_PrintText((intptr_t)"alchemist %d", rec->id);
-    io_PrintText((intptr_t)"owner %d", owner != 0 ? owner->id : -1);
-    io_PrintText((intptr_t)"value %d", (int)(rec->value * 100.0f));
-    for (j = 0; j < 4; j++)
-      io_PrintText((intptr_t)"share %d: %d", j, rec->share[j]);
-    io_PrintText((intptr_t)"state %d", lastState);
-    io_PrintText((intptr_t)"recipe %d", a);
-    io_PrintText((intptr_t)"progress %d", (int)(f * 100.0f));
-    io_PrintText((intptr_t)"clock %u", lastClock);
-    io_PrintText((intptr_t)"form %d", w.form);
-    io_PrintText((intptr_t)"pointer %d", d2_PointerObj);
-    io_PrintText((intptr_t)"%s",
-                 txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT]);
-  }
-  d2_ClickedId = -1;
-  memset(&w, 0xff, sizeof(w));
-  w.form = d2_OpenForm(0, 0, "Locations\\Domizil\\Alchemistry3");
-  d2_SetPointerSprite(0, 0);
-  d2_CentreViewWindows(w.form);
-  d2_SetForm(w.form, 0);
-  sv_FitForm(d2_LastWindow);
-  d2_SetForm(w.form, 2);
-  w.win2 = d2_LastWindow;
-  d2_SetForm(w.form, 1);
-  io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT);
-  if (owner == 0) {
-    d2_SetForm(w.form, 2);
-    io_PrintText(TXT_MN_REZEPTBUCH_KEINE_REZEPTE + 1, 0x182);
-    do {
-      if (dm_L.rup != 0)
-        sv_PopRequest = 1;
-    } while (sv_RunFrame(ai_AlchemistResearchWindow, 0x677c7));
-    d2_CloseView(w.form);
-    return;
-  }
-  d2_SetForm(w.form, 2);
-  d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x18, 0x1e, 0x6c7, w.win2);
-  d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, owner->picture, w.win2);
-  w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32, 0,
-                              100, 0x75, 0x42, d2_LastWindow);
-  d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
-  txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
-  u = d2_CreateWinText(0, 0, line, w.win2);
-  d2_Objs[u].w = d2_Wins[w.win2].w;
-  d2_Objs[u].centred = 1;
-  d2_SetObjFont(u, 0x53);
-  txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH, owner->age);
-  u = d2_CreateWinText(0x12c, 0x64, line, w.win2);
-  d2_SetObjFont(u, 0x53);
-  d2_Objs[u].centred = 1;
-  d2_Objs[u].w = 0xc8;
-  txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH + 1, ahm_ObjectValue(obj));
-  u = d2_CreateWinText(0x12c, 0x82, line, w.win2);
-  d2_SetObjFont(u, 0x53);
-  d2_Objs[u].centred = 1;
-  d2_Objs[u].w = 0xc8;
-  txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME]);
-  w.extra = d2_WinCreateSlider(0x14a, 0xbe, 0xc5,
-                               txt_Ptrs[TXT_DOMIZIL_PRAEMIE_ZAHLEN], w.win2);
-  d2_SetObjWidth(w.extra, d2_Wins[w.win2].w / 3 - 0x14);
-  d2_SetObjFont(w.extra, 0x54);
-  txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME]);
-  w.bars[0] = d2_WinCreateSlider(10, 0x64, 0xc5, line, w.win2);
-  d2_SetObjWidth(w.bars[0], d2_Wins[w.win2].w / 3 - 0x14);
-  d2_SetObjFont(w.bars[0], 0x54);
-  sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0x68, rec->share[0], 0x4df);
-  txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 1]);
-  w.bars[1] = d2_WinCreateSlider(10, 0x82, 0xc5, line, w.win2);
-  d2_SetObjWidth(w.bars[1], d2_Wins[w.win2].w / 3 - 0x14);
-  d2_SetObjFont(w.bars[1], 0x54);
-  sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0x86, rec->share[1], 0x4df);
-  txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 2]);
-  w.bars[2] = d2_WinCreateSlider(10, 0xa0, 0xc5, line, w.win2);
-  d2_SetObjWidth(w.bars[2], d2_Wins[w.win2].w / 3 - 0x14);
-  d2_SetObjFont(w.bars[2], 0x54);
-  sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0xa4, rec->share[2], 0x4df);
-  txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 3]);
-  w.bars[3] = d2_WinCreateSlider(10, 0xbe, 0xc5, line, w.win2);
-  d2_SetObjWidth(w.bars[3], d2_Wins[w.win2].w / 3 - 0x14);
-  d2_SetObjFont(w.bars[3], 0x54);
-  sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0xc2, rec->share[3], 0x4df);
-  d2_SetForm(w.form, 3);
-  w.back =
-      d2_GetWinObj(w.form, 3, io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_CMD_FIRE));
-  do {
-    state = ahm_ResearchState(obj, &a, &f, 0);
-    d2_SetForm(w.form, 4);
-    io_PrintText((intptr_t)"$C");
-    if (state != 0) {
-      int prog;
-
-      prog = d2_WinOpenSlider((d2_LastWindowPtr->w - 300) / 2, 0x12, 300, 0,
-                              100, 0x75, 0x42, d2_LastWindow);
-      if (state == 1)
-        txt_Format(msg, TXT_AHM_STATUS);
-      else if (state == 2)
-        txt_Format(msg, TXT_AHM_STATUS + 1, a * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-      else if (state == 3)
-        txt_Format(msg, TXT_AHM_STATUS + 2, a + TXT_AHM_ATTRIBNAME);
-      t = d2_CreateWinText(0, 0, msg, d2_LastWindow);
-      d2_Objs[t].w = d2_LastWindowPtr->w;
-      d2_Objs[t].centred = 1;
-      d2_SetObjFont(t, 0x54);
-      d2_SetObjValue(prog, 0, 100, (int)(f * 100.0f));
-    }
-    if (state != lastState || d3_Time > lastClock + 0x32) {
-      owner = ahm_OwnerChar(obj);
-      if (owner == 0) {
-        sv_PopRequest = 1;
-        sv_RunFrame(ai_AlchemistWindow, 0x20007);
-        d2_CloseView(w.form);
-        return;
-      }
-      d2_SetForm(w.form, 2);
-      io_PrintText((intptr_t)"$C");
-      d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x18, 0x1e, 0x6c7, w.win2);
-      d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, owner->picture,
-                    w.win2);
-      w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32,
-                                  0, 100, 0x75, 0x42, d2_LastWindow);
-      d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
-      txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
-      t = d2_CreateWinText(0, 0, line, w.win2);
-      d2_Objs[t].w = d2_Wins[w.win2].w;
-      d2_Objs[t].centred = 1;
-      d2_SetObjFont(t, 0x53);
-      txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH, owner->age);
-      t = d2_CreateWinText(0x12c, 0x64, line, w.win2);
-      d2_SetObjFont(t, 0x53);
-      d2_Objs[t].centred = 1;
-      d2_Objs[t].w = 0xc8;
-      txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH + 1,
-                 ahm_ObjectValue(obj));
-      t = d2_CreateWinText(0x12c, 0x82, line, w.win2);
-      d2_SetObjFont(t, 0x53);
-      d2_Objs[t].centred = 1;
-      d2_Objs[t].w = 0xc8;
-      txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME]);
-      w.extra = d2_WinCreateSlider(
-          0x14a, 0xbe, 0xc5, txt_Ptrs[TXT_DOMIZIL_PRAEMIE_ZAHLEN], w.win2);
-      d2_SetObjWidth(w.extra, d2_Wins[w.win2].w / 3 - 0x14);
-      d2_SetObjFont(w.extra, 0x54);
-      txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME]);
-      w.bars[0] = d2_WinCreateSlider(10, 0x64, 0xc5, line, w.win2);
-      d2_SetObjWidth(w.bars[0], d2_Wins[w.win2].w / 3 - 0x14);
-      d2_SetObjFont(w.bars[0], 0x54);
-      sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0x68, rec->share[0], 0x4df);
-      txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 1]);
-      w.bars[1] = d2_WinCreateSlider(10, 0x82, 0xc5, line, w.win2);
-      d2_SetObjWidth(w.bars[1], d2_Wins[w.win2].w / 3 - 0x14);
-      d2_SetObjFont(w.bars[1], 0x54);
-      sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0x86, rec->share[1], 0x4df);
-      txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 2]);
-      w.bars[2] = d2_WinCreateSlider(10, 0xa0, 0xc5, line, w.win2);
-      d2_SetObjWidth(w.bars[2], d2_Wins[w.win2].w / 3 - 0x14);
-      d2_SetObjFont(w.bars[2], 0x54);
-      sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0xa4, rec->share[2], 0x4df);
-      txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME + 3]);
-      w.bars[3] = d2_WinCreateSlider(10, 0xbe, 0xc5, line, w.win2);
-      d2_SetObjWidth(w.bars[3], d2_Wins[w.win2].w / 3 - 0x14);
-      d2_SetObjFont(w.bars[3], 0x54);
-      sv_ValueBar(d2_Wins[w.win2].w / 3 + 10, 0xc2, rec->share[3], 0x4df);
-    }
-    if (dm_L.rup != 0) {
-      sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
-      for (j = 0, pb = w.bars; j < 4; j++, pb++) {
-        if (*pb == d2_PointerObj) {
-          d2_SetViewEnabled(w.form, 0);
-          ai_AlchemistTrainShareWindow(obj, rec, j);
-          d2_SetViewEnabled(w.form, 1);
-          d2_PointerObj = -1;
-        }
-      }
-      if (d2_PointerObj == w.extra) {
-        d2_SetViewEnabled(w.form, 0);
-        ai_AlchemistFundWindow(obj, rec);
-        d2_SetViewEnabled(w.form, 1);
-      } else if (d2_PointerObj == w.back) {
-        d2_SetViewEnabled(w.form, 0);
-        if (ai_AlchemistRescheduleWindow(obj, rec))
-          sv_PopRequest = 1;
-        d2_SetViewEnabled(w.form, 1);
-      }
-    }
-  } while (sv_RunFrame(ai_AlchemistWindow, 0x677c7));
-  d2_CloseView(w.form);
-  sv_CameraFollow();
-}
-/* 0x57dc50, the share research window of the alchemist object obj (record rec) for the share idx ("Locations\Domizil\skill"):
-   the share's name (text idx + 0x4172) and description (idx + 0x4176) and, while no research runs (ahm_ResearchState)
-   and the share is not the fourth, the question 0x4046; the first answer posts the message 0x97 (cm_SendLongMessage:
-   from the building, to the owner character, the game clock, arg[0] the record's id, arg[1] the share, arg[4] a
-   random duration 1000 .. 66535) and closes the window; the second answer and the right mouse button close it.
-   Answers 1 */
-int ai_AlchemistTrainShareWindow(AIBLD *obj, AHMREC *rec, int idx) {
-
-  int win;
-  int a;
-  float b;
-  int t1;
-  int t2;
-  int ok;
-
-  ok = 1;
-  if (ahm_ResearchState(obj, &a, &b, 0) != 0)
-    ok = 0;
-  if (idx == 3)
-    ok = 0;
-  win = d2_OpenForm(0, 0, "Locations\\Domizil\\skill");
-  d2_SetPointerSprite(0, 0);
-  d2_CentreViewWindows(win);
-  d2_SetForm(win, 0);
-  sv_FitForm(d2_LastWindow);
-  d2_SetForm(win, 1);
-  io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_STUDY_SKILL, idx + TXT_AHM_ATTRIBNAME);
-  io_PrintText(idx + TXT_AHM_ATTRIBTEXT);
-  if (ok)
-    io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_STUDY_SKILL + 1, 0x182);
-  d2_SetForm(win, 2);
-  a = io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_STUDY_SKILL + 2);
-  t1 = d2_GetWinObj(win, 2, a);
-  t2 = d2_GetWinObj(win, 2, a + 1);
-  d2_SetObjEnabled(t1, ok);
-  d2_ClickedId = -1;
-  for (;;) {
-    if (dm_L.rup != 0) {
-      sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
-      if (d2_PointerObj == t1) {
-        AIMSG msg;
-
-        memset(&msg, 0, sizeof(msg));
-        msg.type = 0x97;
-        msg.flags = 1;
-        msg.to = ai_Chars[obj->owner].netId;
-        msg.fromId = obj->id;
-        msg.time = ai_Time;
-        msg.arg[0] = rec->id;
-        msg.arg[4] = util_Random(0x5a0) + 1000;
-        msg.arg[1] = idx;
-        cm_SendLongMessage(&msg);
-        sv_PopRequest = 1;
-      } else if (d2_PointerObj == t2) {
-        sv_PopRequest = 1;
-      }
-    }
-    if (sv_RunFrame(ai_AlchemistTrainShareWindow, 0x677c7) == 0) {
-      d2_CloseView(win);
-      return 1;
-    }
-  }
-}
-/* 0x57de60, the money window of the alchemist object obj ("Locations\\Domizil\\skill"; rec is not read): the
-   object's value (ahm_ObjectValue) and its tenth, the share 3 of the owning character (ahm_Share; no owner
-   answers 0 at once), the text 0x403a with an input field (d2_GetWinObj) set to the range tenth .. value with
-   the tenth preset, each converted to the player's money (gm_ConvertMoney), and the answers 0x403b. The first answer takes the field's amount (gm_PlayerFactor) from
-   the player's character when sv_CheckGoodAmount agrees: the value is raised by amount / object value * share
-   * 0.75 (ahm_SendAddValue, the float passed by value), the amount is moved from the player (cm_SendMoveGoods)
-   and the window closes with the answer 1; the second answer and the right mouse button close it. The window
-   closes with 0 when the owner is gone */
-int ai_AlchemistFundWindow(AIBLD *obj, AHMREC *rec) {
-  AICHAR *owner;
-  int win;
-  int points;
-  int tenth;
-  float share;
-  int field;
-  int ok;
-  int cancel;
-  int v;
-  int done;
-
-  done = 0;
-  points = ahm_ObjectValue(obj);
-  tenth = points / 10;
-  owner = ahm_OwnerChar(obj);
-  if (!owner)
-    return 0;
-  share = ahm_Share(owner, 3);
-  win = d2_OpenForm(0, 0, "Locations\\Domizil\\skill");
-  d2_SetPointerSprite(0, 0);
-  d2_CentreViewWindows(win);
-  d2_SetForm(win, 0);
-  sv_FitForm(d2_LastWindow);
-  d2_SetForm(win, 1);
-  v = io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_PRAEMIE, 0x182, ai_OwnPlayer);
-  field = d2_GetWinObj(win, 1, v);
-  d2_SetObjValue(field, gm_ConvertMoney(tenth, ai_OwnPlayer),
-                 gm_ConvertMoney(points, ai_OwnPlayer),
-                 gm_ConvertMoney(tenth, ai_OwnPlayer));
-  d2_SetForm(win, 2);
-  v = io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_PRAEMIE + 1);
-  ok = d2_GetWinObj(win, 2, v);
-  cancel = d2_GetWinObj(win, 2, v + 1);
-  d2_ClickedId = -1;
-  do {
-    owner = ahm_OwnerChar(obj);
-    if (!owner) {
-      sv_PopRequest = 1;
-      sv_RunFrame(ai_AlchemistFundWindow, 0x20007);
-      d2_CloseView(win);
-      return 0;
-    }
-    if (dm_L.rup != 0) {
-      sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
-      if (d2_PointerObj == ok) {
-        v = gm_PlayerFactor(d2_GetObjValue(field), ai_OwnPlayer);
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], v, ai_OwnPlayer)) {
-          ahm_SendAddValue(owner, (float)v / (float)points * share * 0.75f);
-          done = 1;
-          sv_PopRequest = 1;
-          cm_SendMoveGoods(owner->netId, ai_Chars[ai_PlayerId].netId,
-                           ai_OwnPlayer, v);
-        }
-      } else if (d2_PointerObj == cancel) {
-        sv_PopRequest = 1;
-      }
-    }
-  } while (sv_RunFrame(ai_AlchemistFundWindow, 0x677c7));
-  d2_CloseView(win);
-  return done;
-}
-/* 0x57e0e0, the dismissal window of the alchemist object obj ("Locations\\Domizil\\skill"; rec is not read): no
-   owning character answers 0 at once; else the question 0x403d and the answers 0x403e. The first answer reschedules
-   the object's research (ahm_RescheduleResearch) and deletes the alchemist (ahm_SendDelete) and closes the window
-   with the answer 1; the second answer and the right mouse button close it. The window closes with 0 when the
-   owner is gone */
-int ai_AlchemistRescheduleWindow(AIBLD *obj, AHMREC *rec) {
-  AICHAR *owner;
-  int win;
-  int ok;
-  int cancel;
-  int v;
-  int done;
-
-  done = 0;
-  owner = ahm_OwnerChar(obj);
-  if (!owner)
-    return 0;
-  win = d2_OpenForm(0, 0, "Locations\\Domizil\\skill");
-  d2_SetPointerSprite(0, 0);
-  d2_CentreViewWindows(win);
-  d2_SetForm(win, 0);
-  sv_FitForm(d2_LastWindow);
-  d2_SetForm(win, 1);
-  io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_ENTLASSEN, 0x182);
-  d2_SetForm(win, 2);
-  v = io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_ENTLASSEN + 1);
-  ok = d2_GetWinObj(win, 2, v);
-  cancel = d2_GetWinObj(win, 2, v + 1);
-  d2_ClickedId = -1;
-  do {
-    owner = ahm_OwnerChar(obj);
-    if (!owner) {
-      sv_PopRequest = 1;
-      sv_RunFrame(ai_AlchemistRescheduleWindow, 0x20007);
-      d2_CloseView(win);
-      return 0;
-    }
-    if (dm_L.rup != 0) {
-      sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
-      if (d2_PointerObj == ok) {
-        done = 1;
-        ahm_RescheduleResearch(obj);
-        ahm_SendDelete(owner);
-        sv_PopRequest = 1;
-      } else if (d2_PointerObj == cancel) {
-        sv_PopRequest = 1;
-      }
-    }
-  } while (sv_RunFrame(ai_AlchemistRescheduleWindow, 0x677c7));
-  d2_CloseView(win);
-  return done;
-}
 
 /* dcp unit split: the declarations that moved to svcannon (copies: drop what sv_t does not use) */
 typedef struct
@@ -4711,7 +1928,7 @@ int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
 char ai_ShotCallbackArg
     [0x40]; /* 0x6fa020, the argument gv_SetEffectCallback stores with the shot callback ai_ShotTableStore (ai_CannonScene); never read by the code, its type is unknown; it runs to the tutorial state record at 0x6fa060 */
 TUTSTATE
-ai_TutorialState; /* 0x6fa060, the tutorial state record ai_Tutorial points to (the tutorial code reads it through ai_Tutorial); its last read field is progressSlider at +0x6c, the 0x10 bytes to he_OptionsPath at 0x6fa0e0 stay unowned */
+ai_TutorialStateRec; /* 0x6fa060, the tutorial state record ai_Tutorial points to (the tutorial code reads it through ai_Tutorial); its last read field is progressSlider at +0x6c, the 0x10 bytes to he_OptsPathArr at 0x6fa0e0 stay unowned */
 
 /* dcp unit split: the functions of svgrave the rest of sv_t uses */
 void ai_GraveDeadName(GVGRAVE *e, char *out);

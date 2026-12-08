@@ -11,9 +11,9 @@
 #include <strmif.h>
 #include <control.h>
 #include <evcode.h>
+#include <uuids.h>
 #include "mov.h"
 
-extern char ch_EmptyName[]; /* 0x631090, the shared empty string "" (ch.c) */
 
 /* 0x422c90, window procedure of a movie window: closes the movie on WM_DESTROY, stops and closes it on
    space/escape, and closes it when its graph reports EC_COMPLETE */
@@ -52,7 +52,7 @@ LRESULT CALLBACK mov_WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 int mov_Init(void) {
   CoInitialize(NULL);
-  mov_NextId = 666;
+  mov_NxtId = 666;
   mov_Class = 0;
   return 1;
 }
@@ -95,14 +95,14 @@ int mov_Open(char *file, HWND hwnd, HINSTANCE hinst, int x, int y, int w, int h,
         mov_Class = RegisterClassEx(&wc);
       }
       if (flags & MOV_FULL) {
-        hwnd = CreateWindowEx(WS_EX_TOPMOST, "MOVIEWNDCLASS", ch_EmptyName,
+        hwnd = CreateWindowEx(WS_EX_TOPMOST, "MOVIEWNDCLASS", "",
                               WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0,
                               0, GetSystemMetrics(SM_CXSCREEN),
                               GetSystemMetrics(SM_CYSCREEN), NULL, NULL, hinst,
                               NULL);
         ShowCursor(FALSE);
       } else
-        hwnd = CreateWindowEx(WS_EX_TOPMOST, "MOVIEWNDCLASS", ch_EmptyName,
+        hwnd = CreateWindowEx(WS_EX_TOPMOST, "MOVIEWNDCLASS", "",
                               WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                               CW_USEDEFAULT, CW_USEDEFAULT, NULL, NULL, hinst,
                               NULL);
@@ -114,7 +114,7 @@ int mov_Open(char *file, HWND hwnd, HINSTANCE hinst, int x, int y, int w, int h,
         strcpy(m->file, file);
         m->hwnd = hwnd;
         m->flags = flags;
-        if (FAILED(CoCreateInstance(&CLSID_FilgraphManager, NULL,
+        if (FAILED(CoCreateInstance(&CLSID_FilterGraph, NULL,
                                     CLSCTX_INPROC_SERVER, &IID_IGraphBuilder,
                                     (void **)&m->graph))) {
           mov_Release(m);
@@ -229,8 +229,8 @@ int mov_Open(char *file, HWND hwnd, HINSTANCE hinst, int x, int y, int w, int h,
           mov_Free(m);
           return 0;
         }
-        m->id = mov_NextId;
-        id = mov_NextId++;
+        m->id = mov_NxtId;
+        id = mov_NxtId++;
         if (flags & MOV_NOTIFY)
           m->event->lpVtbl->SetNotifyWindow(m->event, (OAHWND)hwnd,
                                             WM_GRAPHNOTIFY, id);
@@ -403,4 +403,4 @@ MOVIE *mov_FindWnd(HWND hwnd) {
 
 MOVIE *mov_List = 0; /* 0x6323a4 */
 ATOM mov_Class;      /* 0x14613f8 */
-int mov_NextId;      /* 0x14613fc */
+int mov_NxtId;      /* 0x14613fc */

@@ -5,10 +5,10 @@
    Open: the 0x21c character record is untyped; the name builders read it as unsigned char at raw offsets
    (0x9, 0xd, 0x164.., 0x166; 0x1cc through gv.h's AICHAR).
    Open: not included yet (dcp headers conflicts io_text HEADER): d2.h; held by an own copy of the owner's
-   declaration: d2_Objs.
+   declaration: d2_Objs_ptr.
    unit of rea 8cef7d5b (src/game/io_text.c); boundaries in decl/text.dcl */
 #include "d2_types.h"
-extern D2WIN d2_Wins[];
+extern D2WIN d2_WinsTbl[];
 #include "txt_views.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,11 +83,11 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
   unsigned char *rec;
   unsigned v;
 
-  A[0] = ch_EmptyName[0];
+  A[0] = ""[0]; /* VC6's own lowering of `char A[0x100] = "";`: the initializer form swaps one register pair below */
   memset(A + 1, 0, 0xff);
-  C[0] = ch_EmptyName[0];
+  C[0] = ""[0];
   memset(C + 1, 0, 0xff);
-  B[0] = ch_EmptyName[0];
+  B[0] = ""[0];
   memset(B + 1, 0, 0xff);
   if (id < 0 || id == 0xffff) {
     strcpy(out, txt_Ptrs[TXT_MN_PERSONALBUCH_NIEMAND]);
@@ -101,7 +101,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
   if ((char *)rec == (char *)ai_PlayerChar) {
-    strcpy(out, ai_PlayerSlots[ai_OwnPlayer].name);
+    strcpy(out, ai_PlayerSlotsArr[ai_OwnPlayer].name);
     if (c == 2)
       strcat(out, "'s");
     return 1;
@@ -300,17 +300,14 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
    does: the "%s'" / "%ss" sprintf, then the append). */
 int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
                            char *out) {
-  char A[0x100], B[0x100], C[0x100];
+  char A[0x100] = "";
+  char C[0x100] = "";
+  char B[0x100] = "";
   char tmp[0x21c];
   unsigned char *rec;
   unsigned int v;
 
-  A[0] = ch_EmptyName[0];
-  memset(A + 1, 0, 0xff);
-  C[0] = ch_EmptyName[0];
-  memset(C + 1, 0, 0xff);
-  B[0] = ch_EmptyName[0];
-  memset(B + 1, 0, 0xff);
+
   if (id < 0 || id >= 0x300) {
     strcpy(out, txt_Ptrs[TXT_NIEMAND]);
     return 0;
@@ -323,7 +320,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
   if ((char *)rec == (char *)ai_PlayerChar) {
-    strcpy(out, ai_PlayerSlots[ai_OwnPlayer].name);
+    strcpy(out, ai_PlayerSlotsArr[ai_OwnPlayer].name);
     if (c == 2)
       strcat(out, "s");
     return 1;
@@ -513,7 +510,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
 }
 
 extern int d2_LastWindow; /* 0x6ed938, the current text window */
-extern D2OBJ *d2_Objs;    /* 0xf8f080, d2.c (d2.h) */
+extern D2OBJ *d2_Objs_ptr;    /* 0xf8f080, d2.c (d2.h) */
 /* ---- the text engine (0x515960 .. 0x519010) ---- */
 void d2_DrawAll(void);           /* 0x46e150 */
 void d2_DrawWindow(int win,
@@ -524,6 +521,10 @@ void d2_RedrawView(int view);        /* 0x474e80 */
 extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924, the screen surface (d2.c) */
 void gm_FormatAmount(int v, unsigned char k, char *out); /* 0x508a80 */
 int ls_GetLanguage(); /* 0x5190a0, the language number */
+/* @original why: io_PrintText computes the window's byte offset once, before its first test, keeps it in a slot
+   over the whole loop and addresses every field as [o + d2_WinsTbl.field] (as d2_CreateScrollButtons, d2.c);
+   a D2WIN * adds the base, the index form d2_WinsTbl[win] factors args[n] into (win * 0xf1 + n) * 4. */
+#define D2WOP(o) ((D2WIN *)((char *)d2_WinsTbl + (o)))
 
 /* 0x515960, the text engine: prints the text fmt (a literal or an id of txt_Ptrs below 0x4800) with the arguments of its tokens ("%" "$" "{" + an optional digit + a letter) appended to the text of the current window d2_LastWindow and redraws the window (or its view; "%X" redraws all). Returns the window's object count (nobjs: the index the object of this text's "%ia" gets, the redraw has created it before the caller's d2_GetWinObj), -1 when the texts are not loaded, the window is not active, or the text is missing / too long.
    The tokens: "%s" / "%S" a text id (or a string above 0x4800) whose grammar field dig (or 1) is taken when the text has a gender in txt_Random; after "%u" / "%U" / "%b" / "%B" / "%e" / "%E" (gcase 1 .. 6: the article tables txt_Ptrs[TXT_UNBESTIMMTER_ARTIKEL / TXT_BESTIMMTER_ARTIKEL / TXT_POSSESIVPRONOMEN_2TER_FALL_PLURAL + gender], the even ones capitalised in German) the article goes in front, with a number found before the token ("3 %us") moved between them; the scan restarts at the substitution, so a substituted text's own tokens are expanded too ("%ia[Weiter]"). "$S" is ten blanks, "%G" a good's name (and ">variant<"), "%N" a character name (io_CharacterName, dig the case, the digit after N the kind), "%T" an amount (gm_FormatAmount), "%D" a clock as "<season> <year>", "%i" a number with a '.' between the thousands ("%Ni" zero padded to N; a count other than 1 makes the next "%s" plural), "%I" a number without dots, "%f" a double ("%Nf<p>"), "%a" a number followed by 0x14, "%w" the city name of a player, "{r<group><n>}" one of the next n texts of the random group, "%v" / "%vv" skips an argument, "%%" the char 0x16. "%ii" / "%ic" / "%ib" / "%ia" / "%in" / "%it", "%l" / "%t" and "%m" / "%mt" / "%mb" keep their argument (or -1) in the window's argument table args for the redraw (the icons and buttons of the text); "$C" clears the window's text and that table and removes its objects; "%W" flushes the text so far and switches the form (d2_SetForm(dig, n)). Every other '$' / '%' command ("$A", "$Z", "$R", "$L", "$Y", "$[", "$]" ...) stays in the text for the window's text drawing. */
@@ -538,12 +539,20 @@ int io_PrintText(intptr_t fmt, ...) {
   char goodname[0x100];
   char digits1[0x40], digits2[0x40], digits3[0x40];
   va_list ap;
-  D2WIN *w; /* the window d2_LastWindow on entry */
+  int woff; /* the byte offset of the window d2_LastWindow on entry (D2WOP) */
+  /* @original why: every args store goes through this pointer (argp = ..->args; argp[nargs] = v), assigned anew
+     at each store: a store through a pointer variable may alias anything (buf[pos + 1] and d2_LastWindow are
+     reloaded after it, as in the original), the same store spelled on d2_WinsTbl itself aliases nothing. */
+  int *argp;
   int pos, dig, st, toklen, i, k, n, len, v;
+  int cnt; /* "%i": the digits written since the last dot */
+  int grp; /* "{r}": the random group */
   intptr_t id; /* a text id, or the address of a string (above 0x4800) */
   int gcase, gender, plural, redraw, drawall;
   char code, c;
   char *s, *art, *p;
+  char *wtext; /* "%W": the window's text */
+  char *rtext; /* "{r}": the text picked */
   unsigned char *good;
   D2VIEW *ctrl; /* the drawing buffer of the window's object (a view) */
   int saved, ret;
@@ -553,10 +562,10 @@ int io_PrintText(intptr_t fmt, ...) {
   gcase = 0;
   gender = 0;
   plural = 0;
-  if (txt_Loaded == 0)
+  if (txt_LoadVal == 0)
     return -1;
-  w = &d2_Wins[d2_LastWindow];
-  if (w->active == 0)
+  woff = d2_LastWindow * (int)sizeof(D2WIN);
+  if (D2WOP(woff)->active == 0)
     return -1;
   va_start(ap, fmt);
   memset(buf, 0, sizeof(buf));
@@ -582,10 +591,10 @@ int io_PrintText(intptr_t fmt, ...) {
       switch (code) {
       case 'C':
         pos++;
-        memset(w->text, 0, 0x80);
-        w->nargs = 0;
-        memset(w->args, 0, sizeof(w->args));
-        d2_RemoveWindowObjects(w->id, 0);
+        memset(D2WOP(woff)->text, 0, 0x80);
+        D2WOP(woff)->nargs = 0;
+        memset(D2WOP(woff)->args, 0, sizeof(D2WOP(woff)->args));
+        d2_RemoveWindowObjects(D2WOP(woff)->id, 0);
         break;
       case 'S':
       case 's':
@@ -595,7 +604,11 @@ int io_PrintText(intptr_t fmt, ...) {
           break;
         }
         gender = 0xff;
-        if (buf[pos - 1] != '{') {
+        if (buf[pos - 1] == '{') {
+          pos++;
+          break;
+        }
+        {
           pos++;
           id = va_arg(ap, intptr_t);
           if (id > 0x4800) {
@@ -620,6 +633,8 @@ int io_PrintText(intptr_t fmt, ...) {
               return -1;
             st = pos - toklen;
             memmove(&buf[st + strlen(s)], &buf[pos], strlen(buf) + 2 - pos);
+            memcpy(&buf[st], s, strlen(s));
+            pos = st;
           } else {
             /* a number right before the token (only blanks between) goes between the article and
                the word */
@@ -689,23 +704,30 @@ int io_PrintText(intptr_t fmt, ...) {
             st = pos - toklen;
             memmove(&buf[st + strlen(tmp)], &buf[pos],
                     strlen(buf) - pos + toklen);
+            memcpy(&buf[st], tmp, strlen(tmp));
             gcase = 0;
-            s = tmp;
+            pos = st;
           }
-          memcpy(&buf[st], s, strlen(s));
           plural = 0;
-          pos = st;
           break;
         }
-        /* "{s": falls through */
       case 'F':
         pos++;
         break;
       case 'l':
-      case 't':
-        w->args[w->nargs] = va_arg(ap, intptr_t);
+        /* 'l' and 't' (as "%u" / "%U", "%b" / "%B", "%e" / "%E") are written out twice: VC6 merges the
+           copies into one code, but each counts in the register priorities and the frame slot weights */
+        argp = D2WOP(woff)->args;
+        argp[D2WOP(woff)->nargs] = va_arg(ap, intptr_t);
         redraw = 1;
-        w->nargs++;
+        D2WOP(woff)->nargs++;
+        pos++;
+        break;
+      case 't':
+        argp = D2WOP(woff)->args;
+        argp[D2WOP(woff)->nargs] = va_arg(ap, intptr_t);
+        redraw = 1;
+        D2WOP(woff)->nargs++;
         pos++;
         break;
       case 'T':
@@ -722,7 +744,7 @@ int io_PrintText(intptr_t fmt, ...) {
            name (the text pairs from txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME]) */
         strcpy(tmp, txt_Field(
                         txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME +
-                                 ai_PlayerSlots[va_arg(ap, int)].moneyGood * 2],
+                                 ai_PlayerSlotsArr[va_arg(ap, int)].moneyGood * 2],
                         1, 8));
         memmove(&buf[pos - 1 + strlen(tmp)], &buf[pos + 1],
                 strlen(buf) + 1 - pos);
@@ -732,40 +754,52 @@ int io_PrintText(intptr_t fmt, ...) {
         c = buf[pos + 1];
         if (c == 'i' || c == 'c' || c == 'b' || c == 'a' || c == 'n' ||
             c == 't') {
-          if (w->nargs > 0x40) {
+          if (D2WOP(woff)->nargs > 0x40) {
             err_Message("io_Text(): too many icons before redraw!");
             pos += 2;
             break;
           }
-          w->args[w->nargs] = -1;
+          argp = D2WOP(woff)->args;
+          argp[D2WOP(woff)->nargs] = -1;
           if (buf[pos + 1] == 'a') {
-            if (d2_Wins[d2_LastWindow].font == 0x53 ||
-                d2_Wins[d2_LastWindow].font == 0x55)
-              w->args[w->nargs] = -1;
-            else
-              w->args[w->nargs] = -1;
+            if (d2_WinsTbl[d2_LastWindow].font == 0x53 ||
+                d2_WinsTbl[d2_LastWindow].font == 0x55) {
+              argp = D2WOP(woff)->args;
+              argp[D2WOP(woff)->nargs] = -1;
+            } else {
+              argp = D2WOP(woff)->args;
+              argp[D2WOP(woff)->nargs] = -1;
+            }
           } else if (buf[pos + 1] == 'n') {
-            if (d2_Wins[d2_LastWindow].font == 0x53 ||
-                d2_Wins[d2_LastWindow].font == 0x55)
-              w->args[w->nargs] = -1;
-            else
-              w->args[w->nargs] = -1;
+            if (d2_WinsTbl[d2_LastWindow].font == 0x53 ||
+                d2_WinsTbl[d2_LastWindow].font == 0x55) {
+              argp = D2WOP(woff)->args;
+              argp[D2WOP(woff)->nargs] = -1;
+            } else {
+              argp = D2WOP(woff)->args;
+              argp[D2WOP(woff)->nargs] = -1;
+            }
           } else if (buf[pos + 1] == 't') {
-            if (d2_Wins[d2_LastWindow].font == 0x53 ||
-                d2_Wins[d2_LastWindow].font == 0x55)
-              w->args[w->nargs] = 0;
-            else
-              w->args[w->nargs] = 5;
+            if (d2_WinsTbl[d2_LastWindow].font == 0x53 ||
+                d2_WinsTbl[d2_LastWindow].font == 0x55) {
+              argp = D2WOP(woff)->args;
+              argp[D2WOP(woff)->nargs] = 0;
+            } else {
+              argp = D2WOP(woff)->args;
+              argp[D2WOP(woff)->nargs] = 5;
+            }
           } else {
-            w->args[w->nargs] = va_arg(ap, int);
+            argp = D2WOP(woff)->args;
+            argp[D2WOP(woff)->nargs] = va_arg(ap, int);
           }
           redraw = 1;
-          w->nargs++;
+          D2WOP(woff)->nargs++;
           pos += 2;
           break;
         }
         if (dig != -1) {
-          /* zero padded to dig places, then the dots: tmp -> fmtbuf backwards */
+          /* zero padded to dig places, then the dots: tmp -> fmtbuf backwards (n reads, i writes: n is
+             the same variable as the digit run of "%s", which decides its frame slot) */
           itoa(dig, num, 10);
           strcpy(fmtbuf, "%0");
           strcat(fmtbuf, num);
@@ -774,14 +808,14 @@ int io_PrintText(intptr_t fmt, ...) {
           if (v > 1 || v == 0)
             plural = 2;
           sprintf(tmp, fmtbuf, v);
-          k = -1;
+          cnt = -1;
           len = strlen(tmp) / 3 + strlen(tmp);
-          n = len;
-          for (i = strlen(tmp); i >= 0; i--) {
-            fmtbuf[n--] = tmp[i];
-            if (i != 0 && k > 0 && (k + 1) % 3 == 0)
-              fmtbuf[n--] = '.';
-            k++;
+          i = len;
+          for (n = strlen(tmp); n >= 0; n--) {
+            fmtbuf[i--] = tmp[n];
+            if (n != 0 && cnt > 0 && (cnt + 1) % 3 == 0)
+              fmtbuf[i--] = '.';
+            cnt++;
           }
           fmtbuf[len] = 0;
           memmove(&buf[pos + strlen(fmtbuf) - 3], &buf[pos],
@@ -793,14 +827,14 @@ int io_PrintText(intptr_t fmt, ...) {
           if (v > 1 || v == 0)
             plural = 2;
           sprintf(fmtbuf, "%i", v);
-          k = -1;
+          cnt = -1;
           len = (strlen(fmtbuf) - 1) / 3 + strlen(fmtbuf);
-          n = len;
-          for (i = strlen(fmtbuf); i >= 0; i--) {
-            tmp[n--] = fmtbuf[i];
-            if (i != 0 && k > 0 && (k + 1) % 3 == 0)
-              tmp[n--] = '.';
-            k++;
+          i = len;
+          for (n = strlen(fmtbuf); n >= 0; n--) {
+            tmp[i--] = fmtbuf[n];
+            if (n != 0 && cnt > 0 && (cnt + 1) % 3 == 0)
+              tmp[i--] = '.';
+            cnt++;
           }
           tmp[len] = 0;
           memmove(&buf[pos - 1 + strlen(tmp)], &buf[pos + 1],
@@ -810,8 +844,9 @@ int io_PrintText(intptr_t fmt, ...) {
         break;
       case 'I':
         if (dig != -1) {
+          v = va_arg(ap, int);
           sprintf(fmtbuf, "%0%ii", dig);
-          sprintf(tmp, fmtbuf, va_arg(ap, int));
+          sprintf(tmp, fmtbuf, v);
           memmove(&buf[pos + strlen(tmp) - 3], &buf[pos],
                   strlen(buf) + 1 - pos);
           memcpy(&buf[pos - 2], tmp, strlen(tmp));
@@ -867,18 +902,22 @@ int io_PrintText(intptr_t fmt, ...) {
         pos++;
         redraw = 1;
         if (buf[pos] == 't') {
-          w->args[w->nargs] = va_arg(ap, int);
-          w->nargs++;
-          w->args[w->nargs] = va_arg(ap, int);
-          w->nargs++;
+          argp = D2WOP(woff)->args;
+          argp[D2WOP(woff)->nargs] = va_arg(ap, int);
+          D2WOP(woff)->nargs++;
+          argp = D2WOP(woff)->args;
+          argp[D2WOP(woff)->nargs] = va_arg(ap, int);
+          D2WOP(woff)->nargs++;
           pos++;
         } else if (buf[pos] == 'b') {
-          w->args[w->nargs] = -1;
-          w->nargs++;
+          argp = D2WOP(woff)->args;
+          argp[D2WOP(woff)->nargs] = -1;
+          D2WOP(woff)->nargs++;
           pos++;
         } else {
-          w->args[w->nargs] = -1;
-          w->nargs++;
+          argp = D2WOP(woff)->args;
+          argp[D2WOP(woff)->nargs] = -1;
+          D2WOP(woff)->nargs++;
         }
         break;
       case 'X':
@@ -894,72 +933,93 @@ int io_PrintText(intptr_t fmt, ...) {
         k = buf[pos + 1] - '0';
         if (k <= 0 || k >= 9)
           k = -1;
-        p = d2_Wins[d2_LastWindow].text;
-        if (strlen(p) + strlen(buf) < 0x17cf) {
-          strncat(p, buf, pos);
-          strcat(d2_Wins[d2_LastWindow].text, " ");
-          d2_Wins[d2_LastWindow].drawFrames = 2;
+        wtext = d2_WinsTbl[d2_LastWindow].text;
+        if (strlen(wtext) + strlen(buf) < 0x17cf) {
+          strncat(wtext, buf, pos);
+          strcat(d2_WinsTbl[d2_LastWindow].text, " ");
+          d2_WinsTbl[d2_LastWindow].drawFrames = 2;
         }
         memmove(buf, &buf[pos + 2], strlen(buf) - pos);
         buf[strlen(buf) - pos] = 0;
         d2_SetForm(dig, k);
-        if (k == -1) {
+        if (k != -1)
+          pos += 2;
+        else
           pos++;
-          break;
-        }
-        pos += 2;
         break;
       case 'u':
         gcase = 1;
-        st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
         memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
         pos = st - 1;
         break;
       case 'U':
         gcase = 2;
-        st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
         memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
         pos = st - 1;
         break;
       case 'b':
-        st = pos - ((dig != -1) + 1);
-        if (buf[st] != '%') {
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
+        if (buf[st] == '%') {
+          gcase = 3;
+          memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
+          pos = st - 1;
+        } else
           pos++;
-          break;
-        }
-        gcase = 3;
-        memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
-        pos = st - 1;
         break;
       case 'B':
-        st = pos - ((dig != -1) + 1);
-        if (buf[st] != '%') {
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
+        if (buf[st] == '%') {
+          gcase = 4;
+          memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
+          pos = st - 1;
+        } else
           pos++;
-          break;
-        }
-        gcase = 4;
-        memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
-        pos = st - 1;
         break;
       case 'e':
         gcase = 5;
-        if (buf[pos + 1] == ' ') {
-          st = pos - ((dig != -1) + 1);
-          memmove(&buf[st], &buf[pos + 1], strlen(buf) + 2 - pos);
-        } else {
-          st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        if (buf[pos + 1] != ' ') {
+          st = pos - toklen;
           memmove(&buf[st], &buf[pos + 2], strlen(buf) + 2 - pos);
+        } else {
+          st = pos - toklen;
+          memmove(&buf[st], &buf[pos + 1], strlen(buf) + 2 - pos);
         }
         pos = st - 1;
         break;
       case 'E':
         gcase = 6;
-        if (buf[pos + 1] == ' ') {
-          st = pos - ((dig != -1) + 1);
-          memmove(&buf[st], &buf[pos + 1], strlen(buf) + 2 - pos);
-        } else {
-          st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        if (buf[pos + 1] != ' ') {
+          st = pos - toklen;
           memmove(&buf[st], &buf[pos + 2], strlen(buf) + 2 - pos);
+        } else {
+          st = pos - toklen;
+          memmove(&buf[st], &buf[pos + 1], strlen(buf) + 2 - pos);
         }
         pos = st - 1;
         break;
@@ -990,11 +1050,11 @@ int io_PrintText(intptr_t fmt, ...) {
       case 'r':
         /* "{r<group><n>}": a random one of the n texts of txt_Random group 9 + group from this text on */
         if (code == 'r') {
+          grp = 0;
           memset(rnum, 0, sizeof(rnum));
-          k = 0;
           v = buf[pos + 1] - '1';
           if (v >= 0 && v <= 9)
-            k = v + 9;
+            grp = v + 9;
           len = pos + 3;
           while (isdigit(buf[len++]))
             ;
@@ -1002,19 +1062,19 @@ int io_PrintText(intptr_t fmt, ...) {
           strncpy(rnum, &buf[pos + 3], len);
           n = atoi(rnum);
           for (i = (int)fmt; i < txt_Count; i++) {
-            if (txt_Random[i] == k)
+            if (txt_Random[i] == grp)
               break;
           }
-          if (i >= txt_Count) {
-            err_Message("io_Text(): Missing Random-Text (e.g. {r1})...");
+          if (i < txt_Count) {
+            rtext = txt_Ptrs[i + util_Random(n)];
+            if (rtext != 0) {
+              memmove(&buf[pos - len + strlen(rtext) - 5], &buf[pos],
+                      strlen(buf) + len - pos + 5);
+              memcpy(&buf[pos - 1], rtext, strlen(rtext));
+            }
             break;
           }
-          p = txt_Ptrs[i + util_Random(n)];
-          if (p == 0)
-            break;
-          memmove(&buf[pos - len + strlen(p) - 5], &buf[pos],
-                  strlen(buf) + len - pos + 5);
-          memcpy(&buf[pos - 1], p, strlen(p));
+          err_Message("io_Text(): Missing Random-Text (e.g. {r1})...");
         }
         break;
       case 'D':
@@ -1033,8 +1093,8 @@ int io_PrintText(intptr_t fmt, ...) {
         if (id > 0x4800) {
           s = (char *)id;
         } else {
-          gender = txt_Random[id];
           s = txt_Ptrs[id];
+          gender = txt_Random[id];
         }
         if (dig != -1) {
           s = txt_Field(s, dig, 4);
@@ -1086,8 +1146,8 @@ int io_PrintText(intptr_t fmt, ...) {
         else
           memmove(&buf[pos + strlen(tmp) - 2], &buf[pos],
                   strlen(buf) + 2 - pos);
-        gcase = 0;
         memcpy(&buf[pos - 2], tmp, strlen(tmp));
+        gcase = 0;
         pos -= 2;
         break;
       case '%':
@@ -1097,15 +1157,15 @@ int io_PrintText(intptr_t fmt, ...) {
       }
     }
   }
-  if (strlen(d2_Wins[d2_LastWindow].text) + strlen(buf) > 0x17cf)
+  if (strlen(d2_WinsTbl[d2_LastWindow].text) + strlen(buf) > 0x17cf)
     return -1;
-  strcat(d2_Wins[d2_LastWindow].text, buf);
-  d2_Wins[d2_LastWindow].drawFrames = 2;
-  ret = d2_Wins[d2_LastWindow].nobjs;
+  strcat(d2_WinsTbl[d2_LastWindow].text, buf);
+  d2_WinsTbl[d2_LastWindow].drawFrames = 2;
+  ret = d2_WinsTbl[d2_LastWindow].nobjs;
   if (redraw && !drawall) {
     saved = d2_LayoutMode;
     d2_LayoutMode = 1;
-    ctrl = d2_Objs[d2_Wins[d2_LastWindow].parent].buf;
+    ctrl = d2_Objs_ptr[d2_WinsTbl[d2_LastWindow].parent].buf;
     if (ctrl != 0) {
       if (ctrl->loaded != 0)
         d2_RedrawView(ctrl->id);
@@ -1139,7 +1199,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
   va_list ap;
   int pos, dig, st, toklen, i, k, n, len, v;
   intptr_t id; /* a text id, or the address of a string (above 0x4800) */
-  int gcase, gender, plural;
+  int gcase, gender, plural, prec;
   char code, c;
   char *s, *art, *p;
   unsigned char *good;
@@ -1147,7 +1207,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
   gcase = 0;
   gender = 0;
   plural = 0;
-  if (txt_Loaded == 0)
+  if (txt_LoadVal == 0)
     return;
   va_start(ap, id0);
   memset(buf, 0, sizeof(buf));
@@ -1206,76 +1266,76 @@ void txt_Format(char *out, intptr_t id0, ...) {
           memmove(&buf[st + strlen(s)], &buf[pos], strlen(buf) + 2 - pos);
           memcpy(&buf[st], s, strlen(s));
           pos = st;
-          break;
-        }
-        /* a number right before the token (only blanks between) goes between the article and the word */
-        for (i = pos - toklen - 1; i >= 0; i--) {
-          if (isdigit(buf[i]))
-            break;
-          if (buf[i] != ' ') {
-            i = -1;
-            break;
+        } else {
+          /* a number right before the token (only blanks between) goes between the article and the word */
+          for (i = pos - toklen - 1; i >= 0; i--) {
+            if (isdigit(buf[i]))
+              break;
+            if (buf[i] != ' ') {
+              i = -1;
+              break;
+            }
           }
-        }
-        if (gcase == 1 || gcase == 2) {
-          if (buf[pos - 1] == 's' && plural == 0)
-            art =
-                txt_Field(txt_Ptrs[gender + TXT_UNBESTIMMTER_ARTIKEL], dig, 4);
-          else
-            art =
-                txt_Field(txt_Ptrs[gender + TXT_UNBESTIMMTER_ARTIKEL], dig, 8);
-          if (i <= -1) {
-            sprintf(tmp, "%s %s", art, s);
-          } else {
-            n = io_TrailingDigits(buf, i, digits1);
-            sprintf(tmp, "%s %s %s", art, digits1, s);
-            toklen = pos - n;
+          if (gcase == 1 || gcase == 2) {
+            if (buf[pos - 1] == 's' && plural == 0)
+              art =
+                  txt_Field(txt_Ptrs[gender + TXT_UNBESTIMMTER_ARTIKEL], dig, 4);
+            else
+              art =
+                  txt_Field(txt_Ptrs[gender + TXT_UNBESTIMMTER_ARTIKEL], dig, 8);
+            if (i <= -1) {
+              sprintf(tmp, "%s %s", art, s);
+            } else {
+              n = io_TrailingDigits(buf, i, digits1);
+              sprintf(tmp, "%s %s %s", art, digits1, s);
+              toklen = pos - n;
+            }
+            if (ls_GetLanguage() == 0 && gcase == 2)
+              tmp[0] = toupper(tmp[0]);
           }
-          if (ls_GetLanguage() == 0 && gcase == 2)
-            tmp[0] = toupper(tmp[0]);
-        }
-        if (gcase == 3 || gcase == 4) {
-          if (buf[pos - 1] == 's' && plural == 0)
-            art = txt_Field(txt_Ptrs[gender + TXT_BESTIMMTER_ARTIKEL], dig, 4);
-          else
-            art = txt_Field(txt_Ptrs[gender + TXT_BESTIMMTER_ARTIKEL], dig, 8);
-          if (i <= -1) {
-            sprintf(tmp, "%s %s", art, s);
-          } else {
-            n = io_TrailingDigits(buf, i, digits2);
-            sprintf(tmp, "%s %s %s", art, digits2, s);
-            toklen = pos - n;
+          if (gcase == 3 || gcase == 4) {
+            if (buf[pos - 1] == 's' && plural == 0)
+              art = txt_Field(txt_Ptrs[gender + TXT_BESTIMMTER_ARTIKEL], dig, 4);
+            else
+              art = txt_Field(txt_Ptrs[gender + TXT_BESTIMMTER_ARTIKEL], dig, 8);
+            if (i <= -1) {
+              sprintf(tmp, "%s %s", art, s);
+            } else {
+              n = io_TrailingDigits(buf, i, digits2);
+              sprintf(tmp, "%s %s %s", art, digits2, s);
+              toklen = pos - n;
+            }
+            if (ls_GetLanguage() == 0 && gcase == 4)
+              tmp[0] = toupper(tmp[0]);
           }
-          if (ls_GetLanguage() == 0 && gcase == 4)
-            tmp[0] = toupper(tmp[0]);
-        }
-        if (gcase == 5 || gcase == 6) {
-          if (buf[pos - 1] == 's' && plural == 0)
-            art = txt_Field(
-                txt_Ptrs[gender + TXT_POSSESIVPRONOMEN_2TER_FALL_PLURAL], dig,
-                4);
-          else
-            art = txt_Field(
-                txt_Ptrs[gender + TXT_POSSESIVPRONOMEN_2TER_FALL_PLURAL], dig,
-                8);
-          if (i <= -1) {
-            sprintf(tmp, "%s %s", art, s);
-          } else {
-            n = io_TrailingDigits(buf, i, digits3);
-            sprintf(tmp, "%s %s %s", art, digits3, s);
-            toklen = pos - n;
+          if (gcase == 5 || gcase == 6) {
+            if (buf[pos - 1] == 's' && plural == 0)
+              art = txt_Field(
+                  txt_Ptrs[gender + TXT_POSSESIVPRONOMEN_2TER_FALL_PLURAL], dig,
+                  4);
+            else
+              art = txt_Field(
+                  txt_Ptrs[gender + TXT_POSSESIVPRONOMEN_2TER_FALL_PLURAL], dig,
+                  8);
+            if (i <= -1) {
+              sprintf(tmp, "%s %s", art, s);
+            } else {
+              n = io_TrailingDigits(buf, i, digits3);
+              sprintf(tmp, "%s %s %s", art, digits3, s);
+              toklen = pos - n;
+            }
+            if (ls_GetLanguage() == 0 && gcase == 6)
+              tmp[0] = toupper(tmp[0]);
           }
-          if (ls_GetLanguage() == 0 && gcase == 6)
-            tmp[0] = toupper(tmp[0]);
+          if (strlen(tmp) + pos > 0x17cb)
+            return;
+          st = pos - toklen;
+          memmove(&buf[st + strlen(tmp)], &buf[pos], strlen(buf) + 2 - pos);
+          memcpy(&buf[st], tmp, strlen(tmp));
+          gcase = 0;
+          plural = 0;
+          pos = st;
         }
-        if (strlen(tmp) + pos > 0x17cb)
-          return;
-        st = pos - toklen;
-        memmove(&buf[st + strlen(tmp)], &buf[pos], strlen(buf) + 2 - pos);
-        memcpy(&buf[st], tmp, strlen(tmp));
-        gcase = 0;
-        plural = 0;
-        pos = st;
         break;
       case 'i':
         c = buf[pos + 1];
@@ -1304,7 +1364,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
                   strlen(buf) + 1 - pos);
           memcpy(&buf[pos - 1], tmp, strlen(tmp));
         }
-        break;
+        continue;
       case 'I':
         if (dig != -1) {
           /* zero padded to dig places, then the dots: tmp -> fmtbuf backwards */
@@ -1335,12 +1395,18 @@ void txt_Format(char *out, intptr_t id0, ...) {
           v = va_arg(ap, int);
           if (v > 1 || v == 0)
             plural = 1;
-          if (v < 0)
+          /* @original: k / len written in both arms (VC6 cross-jumps them back into one copy): the strlen
+             code makes each arm use every register, so the arms stay out of v's bulk-split region and
+             reload v from its slot */
+          if (v < 0) {
             sprintf(fmtbuf, "%i", -v);
-          else
+            k = -1;
+            len = (strlen(fmtbuf) - 1) / 3 + strlen(fmtbuf);
+          } else {
             sprintf(fmtbuf, "%i", v);
-          k = -1;
-          len = (strlen(fmtbuf) - 1) / 3 + strlen(fmtbuf);
+            k = -1;
+            len = (strlen(fmtbuf) - 1) / 3 + strlen(fmtbuf);
+          }
           n = len;
           for (i = strlen(fmtbuf); i >= 0; i--) {
             tmp[n--] = fmtbuf[i];
@@ -1348,10 +1414,11 @@ void txt_Format(char *out, intptr_t id0, ...) {
               tmp[n--] = '.';
             k++;
           }
-          tmp[len] = 0;
           if (v >= 0) {
+            tmp[len] = 0;
             strcpy(sign, tmp);
           } else {
+            tmp[len] = 0;
             strcpy(sign + 1, tmp);
             sign[0] = '-';
           }
@@ -1373,7 +1440,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
            name (the text pairs from txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME]) */
         strcpy(tmp, txt_Field(
                         txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME +
-                                 ai_PlayerSlots[va_arg(ap, int)].moneyGood * 2],
+                                 ai_PlayerSlotsArr[va_arg(ap, int)].moneyGood * 2],
                         1, 8));
         memmove(&buf[pos - 1 + strlen(tmp)], &buf[pos + 1],
                 strlen(buf) + 1 - pos);
@@ -1381,20 +1448,22 @@ void txt_Format(char *out, intptr_t id0, ...) {
         break;
       case 'f':
         /* "%f<p>" / "%<w>f<p>": p decimals (1 .. 8, else 0), w the zero padded width */
-        k = buf[pos + 1] - '0';
-        if (k > 0 && k < 9)
+        prec = buf[pos + 1] - '0';
+        if (prec > 0 && prec < 9)
           pos++;
         else
-          k = 0;
+          prec = 0;
         if (dig != -1) {
           itoa(dig, num, 10);
           strcpy(fmtbuf, "%0");
           strcat(fmtbuf, num);
-          itoa(k, num, 10);
+          itoa(prec, num, 10);
           strcat(fmtbuf, ".");
           strcat(fmtbuf, num);
           strcat(fmtbuf, "f");
-          sprintf(tmp, fmtbuf, va_arg(ap, double));
+          /* @original: the parenthesised va_arg adds one scheduling node, so the block's 81-node cut
+             falls before sprintf's add esp, which then sinks behind the next strlen's setup */
+          sprintf(tmp, fmtbuf, (va_arg(ap, double)));
           if (strlen(tmp) + pos > 0x17cb)
             return;
           pos++;
@@ -1402,7 +1471,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
                   strlen(buf) + 1 - pos);
           memcpy(&buf[pos - 4], tmp, strlen(tmp));
         } else {
-          itoa(k, num, 10);
+          itoa(prec, num, 10);
           strcpy(fmtbuf, "%.");
           strcat(fmtbuf, num);
           strcat(fmtbuf, "f");
@@ -1425,41 +1494,64 @@ void txt_Format(char *out, intptr_t id0, ...) {
         break;
       case 'u':
         gcase = 1;
-        st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
         memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
         pos = st - 1;
         break;
       case 'U':
         gcase = 2;
-        st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
         memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
         pos = st - 1;
         break;
       case 'b':
         gcase = 3;
-        st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
         memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
         pos = st - 1;
         break;
       case 'B':
-        st = pos - ((dig != -1) + 1);
-        if (buf[st] != '%') {
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
+        if (buf[st] == '%') {
+          gcase = 4;
+          memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
+          pos = st - 1;
+        } else
           pos++;
-          break;
-        }
-        gcase = 4;
-        memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
-        pos = st - 1;
         break;
       case 'e':
         gcase = 5;
-        st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
         memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
         pos = st - 1;
         break;
       case 'E':
         gcase = 6;
-        st = pos - ((dig != -1) + 1);
+        if (dig != -1)
+          toklen = 2;
+        else
+          toklen = 1;
+        st = pos - toklen;
         memmove(&buf[st], &buf[pos + 1], strlen(buf) - pos);
         pos = st - 1;
         break;
@@ -1502,8 +1594,8 @@ void txt_Format(char *out, intptr_t id0, ...) {
         if (id > 0x4800) {
           s = (char *)id;
         } else {
-          gender = txt_Random[id];
           s = txt_Ptrs[id];
+          gender = txt_Random[id];
         }
         if (dig == -1) {
           toklen = 2;
@@ -1526,66 +1618,66 @@ void txt_Format(char *out, intptr_t id0, ...) {
                   strlen(buf) + 2 - pos);
           memcpy(&buf[st], goodname, strlen(goodname));
           pos = st;
-          break;
-        }
-        for (i = pos - toklen - 1; i >= 0; i--) {
-          if (isdigit(buf[i]))
-            break;
-          if (buf[i] != ' ') {
-            i = -1;
-            break;
+        } else {
+          for (i = pos - toklen - 1; i >= 0; i--) {
+            if (isdigit(buf[i]))
+              break;
+            if (buf[i] != ' ') {
+              i = -1;
+              break;
+            }
           }
-        }
-        if (gcase == 1 || gcase == 2) {
-          art = txt_Field(txt_Ptrs[gender + TXT_UNBESTIMMTER_ARTIKEL], dig, 4);
-          if (i <= -1) {
-            sprintf(tmp, "%s %s", art, goodname);
-          } else {
-            n = io_TrailingDigits(buf, i, digits4);
-            sprintf(tmp, "%s %s %s", art, digits4, goodname);
-            toklen = pos - n;
+          if (gcase == 1 || gcase == 2) {
+            art = txt_Field(txt_Ptrs[gender + TXT_UNBESTIMMTER_ARTIKEL], dig, 4);
+            if (i <= -1) {
+              sprintf(tmp, "%s %s", art, goodname);
+            } else {
+              n = io_TrailingDigits(buf, i, digits4);
+              sprintf(tmp, "%s %s %s", art, digits4, goodname);
+              toklen = pos - n;
+            }
+            if (ls_GetLanguage() == 0 && gcase == 2)
+              tmp[0] = toupper(tmp[0]);
           }
-          if (ls_GetLanguage() == 0 && gcase == 2)
-            tmp[0] = toupper(tmp[0]);
-        }
-        if (gcase == 3 || gcase == 4) {
-          art = txt_Field(txt_Ptrs[gender + TXT_BESTIMMTER_ARTIKEL], dig, 4);
-          if (i <= -1) {
-            sprintf(tmp, "%s %s", art, goodname);
-          } else {
-            n = io_TrailingDigits(buf, i, digits5);
-            sprintf(tmp, "%s %s %s", art, digits5, goodname);
-            toklen = pos - n;
+          if (gcase == 3 || gcase == 4) {
+            art = txt_Field(txt_Ptrs[gender + TXT_BESTIMMTER_ARTIKEL], dig, 4);
+            if (i <= -1) {
+              sprintf(tmp, "%s %s", art, goodname);
+            } else {
+              n = io_TrailingDigits(buf, i, digits5);
+              sprintf(tmp, "%s %s %s", art, digits5, goodname);
+              toklen = pos - n;
+            }
+            if (ls_GetLanguage() == 0 && gcase == 4)
+              tmp[0] = toupper(tmp[0]);
           }
-          if (ls_GetLanguage() == 0 && gcase == 4)
-            tmp[0] = toupper(tmp[0]);
-        }
-        if (gcase == 5 || gcase == 6) {
-          art = txt_Field(
-              txt_Ptrs[gender + TXT_POSSESIVPRONOMEN_2TER_FALL_PLURAL], dig, 4);
-          if (i <= -1) {
-            sprintf(tmp, "%s %s", art, goodname);
-          } else {
-            n = io_TrailingDigits(buf, i, digits6);
-            sprintf(tmp, "%s %s %s", art, digits6, goodname);
-            toklen = pos - n;
+          if (gcase == 5 || gcase == 6) {
+            art = txt_Field(
+                txt_Ptrs[gender + TXT_POSSESIVPRONOMEN_2TER_FALL_PLURAL], dig, 4);
+            if (i <= -1) {
+              sprintf(tmp, "%s %s", art, goodname);
+            } else {
+              n = io_TrailingDigits(buf, i, digits6);
+              sprintf(tmp, "%s %s %s", art, digits6, goodname);
+              toklen = pos - n;
+            }
+            if (ls_GetLanguage() == 0 && gcase == 6)
+              tmp[0] = toupper(tmp[0]);
           }
-          if (ls_GetLanguage() == 0 && gcase == 6)
-            tmp[0] = toupper(tmp[0]);
+          if (strlen(tmp) + pos > 0x17cb)
+            return;
+          st = pos - toklen;
+          memmove(&buf[st + strlen(tmp)], &buf[pos], strlen(buf) + 2 - pos);
+          memcpy(&buf[st], tmp, strlen(tmp));
+          gcase = 0;
+          pos = st;
         }
-        if (strlen(tmp) + pos > 0x17cb)
-          return;
-        st = pos - toklen;
-        memmove(&buf[st + strlen(tmp)], &buf[pos], strlen(buf) + 2 - pos);
-        memcpy(&buf[st], tmp, strlen(tmp));
-        gcase = 0;
-        pos = st;
         break;
       case 'r':
         /* "{r<group><n>}": a random one of the n texts of txt_Random group 9 + group from this text on */
         if (code == 'r') {
-          memset(rnum, 0, sizeof(rnum));
           k = 0;
+          memset(rnum, 0, sizeof(rnum));
           v = buf[pos + 1] - '1';
           if (v >= 0 && v <= 9)
             k = v + 9;
@@ -1599,16 +1691,15 @@ void txt_Format(char *out, intptr_t id0, ...) {
             if (txt_Random[i] == k)
               break;
           }
-          if (i >= txt_Count) {
+          if (i < txt_Count) {
+            p = txt_Ptrs[i + util_Random(n)];
+            if (p != 0) {
+              memmove(&buf[pos - len + strlen(p) - 5], &buf[pos],
+                      strlen(buf) + len - pos + 5);
+              memcpy(&buf[pos - 1], p, strlen(p));
+            }
+          } else
             err_Message("io_Text(): Missing Random-Text (e.g. {r1})...");
-            break;
-          }
-          p = txt_Ptrs[i + util_Random(n)];
-          if (p == 0)
-            break;
-          memmove(&buf[pos - len + strlen(p) - 5], &buf[pos],
-                  strlen(buf) + len - pos + 5);
-          memcpy(&buf[pos - 1], p, strlen(p));
         }
         break;
       case '%':

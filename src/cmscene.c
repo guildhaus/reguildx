@@ -2,13 +2,14 @@
    execution, wedding, birth, auction, the scene loop (cm_ExecCutscene), the message box. Split from cmfight (data
    layout s12): its own .data block cm_DialogFrameFlags 0x60d360 .. cm_DialogLength after the fight strings, then its
    string run (first user cm_DrawFightTime 0x4d8b50); its .bss 0x6f0d68..; its common group 0x925510..0x930380
-   (cm_SavedScene .. cm_OrderChances; cm_OrderTicks, read only by cmorders' cm_RunCutOrders, lies inside it). The first
+   (cm_StoredScene .. cm_OrderChancesTbl; cm_OrderTicksVal, read only by cmorders' cm_RunCutOrders, lies inside it). The first
    function is bounded only: after cm_FightLoop 0x4d88c0 (the last user of the fight strings), at or before
    cm_DrawFightTime; cm_FightMember / cm_ClearSceneChars (0x4d8b10 / 0x4d8b30, no strings or .data) stay with
    cm_FightLoop (now cmorders; bprobe at all three points: only cm_RunBirth, a draft, changes).
-   Open: data: 0x60d38c / 0x60d3a0 (cm_RunAuction's "handwerker3_MANN" / "buerger2_MANN") are the original's
-   string literals in cm's data block: the code inline-copies from them, and naming them as arrays makes VC6
-   copy byte-wise (cm_RunAuction shape -> draft), so they stay gap bytes.
+   0x60d38c / 0x60d3a0 (cm_RunAuction's "handwerker3_MANN" / "buerger2_MANN") are string literals of a removed
+   function between cm_DrawFightTime and cm_RunCouncilSession (cm_RandomCitizenModel); its two literals and its own
+   symbol shift the front end's symbol count for every later function by 3, which flips cm_RunCouncilSession /
+   cm_RunTrial (s16); "rt.h" in the head region (cmscene calls rt's functions) brings the count back (s19).
    unit 0x004d8b50..0x004e58e0; boundaries in decl/text.dcl */
 #include "d2_types.h"
 #include "txt_views.h"
@@ -87,6 +88,7 @@ extern GAPDATA full_data_602568[];
 #include "gv.h"
 #include "poker.h"
 #include "gfx.h"
+#include "rt.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -111,7 +113,7 @@ typedef struct
   int values[1];         /* 0x04, the values */
 } CMFIELD;
 typedef struct
-    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of cm_Grenades */
+    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of cm_GrenadesArr */
   D3OBJECT *obj; /* the object "ob_BOMBE", 0 = a free slot */
   D3PATH *anim;  /* 0x04, its flight path (d3anim_CreatePath) */
   int x, y;      /* 0x08, the target cell */
@@ -126,25 +128,25 @@ int cm_SceneDuration = 10;    /* 0x60d364 */
 int cm_TextBox = -1;          /* 0x60d368 */
 int cm_SceneEnterScript = -1; /* 0x60d36c, -1 or the object waited for ( */
 int cm_DuelVariantCount =
-    1; /* 0x60d370, the number of duel variants in cm_DuelVariants (cm_DuelInitVariants) */
+    1; /* 0x60d370, the number of duel variants in cm_VariantsDuel (cm_DuelInitVariants) */
 int cm_DialogLength = 1; /* 0x60d374 */
-int cm_SavedScene;       /* 0x925510 */
-G28REC cm_Parties[96];   /* 0x925520 */
+int cm_StoredScene;       /* 0x925510 */
+G28REC cm_Parties_arr[96];   /* 0x925520 */
 AICHAR *
-    cm_DuelRight; /* 0x92bca0, the right duellist: cm_RunDuel's copy of its character record */
-AICHAR *cm_DuelLeft; /* 0x92bca4, the left duellist (the copy) */
-int cm_DuelVariants
+    cm_DuelRightPtr; /* 0x92bca0, the right duellist: cm_RunDuel's copy of its character record */
+AICHAR *cm_DuelLeftPtr; /* 0x92bca4, the left duellist (the copy) */
+int cm_VariantsDuel
     [128]; /* 0x92bcc0, the shuffled order of the duel variants (gm_Shuffled fills it) */
-int cm_OrderTicks;                   /* 0x92bec0 */
-unsigned short cm_DisabledObjs[768]; /* 0x92bee0 */
-unsigned int cut_RandState; /* 0x92c4e0, the random seed of the scenes */
-CMKIND cm_Kinds
+int cm_OrderTicksVal;                   /* 0x92bec0 */
+unsigned short cm_DisabledObjsArr[768]; /* 0x92bee0 */
+unsigned int cut_RandomState; /* 0x92c4e0, the random seed of the scenes */
+CMKIND cm_KindsArr
     [12]; /* 0x92c500, the scene kind table: run, callbacks, flag, check (cm_RegisterSceneKind) */
 char cm_SceneState[1152];     /* 0x92c600 */
 CHARACTER *cm_SceneChars[16]; /* 0x92ca80 */
-int cm_SavedNoGroup;          /* 0x92cac0 */
+int cmscene_SavedGroupNo;          /* 0x92cac0 */
 CMCUTINFO cm_CutInfos[16];    /* 0x92cae0 */
-float cm_OrderChances[0xb4];  /* 0x9300a0 */
+float cm_OrderChancesTbl[0xb4];  /* 0x9300a0 */
 int cm_TallyNo =
     0; /* 0x6f0d68, the "no" pictures of the deposition tally (cm_TallyStack's stack 1) */
 int cm_TallyYes =
@@ -176,7 +178,7 @@ unsigned char cm_DuelLeftRollWon =
 unsigned char cm_DuelRightRollWon =
     0; /* 0x6f0dad, the right duellist won the roll round: the left one's shot does less damage */
 int cm_DuelVariantPos =
-    0; /* 0x6f0db0, the cursor into cm_DuelVariants (cm_DuelVariant advances it) */
+    0; /* 0x6f0db0, the cursor into cm_VariantsDuel (cm_DuelVariant advances it) */
 struct D3SKYLAYER *cm_SkyLayer = 0; /* 0x6f0db4 */
 struct D3SKY *cm_SceneSky = 0;      /* 0x6f0db8 */
 struct D3TRAIN *cm_SceneRain = 0;   /* 0x6f0dbc */
@@ -247,6 +249,18 @@ void cm_TallyStack(int a, int b, int c) {
     cm_TallyAbstain++;
   }
 }
+/* unlinked, removed by /OPT:REF: the first user of "handwerker3_MANN" and "buerger2_MANN" (cmscene's strings
+   right after cm_DrawFightTime's "%2i : %2i : %3i ms", before cm_RunCouncilSession's "cutscenes\sitzungen\.."; their
+   only surviving user is cm_RunAuction, which picks the same models for its unnamed bidders): the model name of a
+   scene extra into buf (k < 0: drawn). The body is ours */
+void cm_RandomCitizenModel(char *buf, int k) {
+  if (k < 0)
+    k = cm_Random(2);
+  if (k == 1)
+    strcpy(buf, "buerger2_MANN");
+  else
+    strcpy(buf, "handwerker3_MANN");
+}
 /* 0x4d8e20, plays a council session (the run function of scene kind 1; a: its party record, saved on entry and put back at
    the end). For each of the six columns of offices (6 .. 1: the sittings Wohnsitz, Kirche, Rat, Diebe, Wache, Zunft) it takes
    the offices amt_GetColumnOffices gives; a column that is not decided yet is only elected (amt_ElectOffices, on the host).
@@ -315,7 +329,7 @@ void cm_RunCouncilSession(G28REC *a) {
         nh++;
       }
     }
-    sv_SyncText(ch_EmptyName);
+    sv_SyncText("");
     if (amt_IsColumnDecided(kind) == 0) {
       if (a->host == ai_Chars[ai_PlayerId].netId)
         amt_ElectOffices(kind, n, offices);
@@ -349,7 +363,7 @@ void cm_RunCouncilSession(G28REC *a) {
       a->members[m] = -1;
       cm_CutInfos[m].playerId = -1;
     }
-    sv_SyncText(ch_EmptyName);
+    sv_SyncText("");
     view = d2_OpenForm(0, 0, "cutscenes\\sitzung_main");
     d2_SetViewEnabled(view, 0);
     d2_PlaceMainWindow(view, 3);
@@ -377,9 +391,9 @@ void cm_RunCouncilSession(G28REC *a) {
         cm_StartEventArg("cutscenes\\sitzungen\\sitzungen_create_2.esc", name);
       }
       txt_Format(name, (intptr_t)"cutscenes\\sitzungen\\%s", fly[k]);
-      cm_WaitEvent(cm_StartEventArg(name, ch_EmptyName));
+      cm_WaitEvent(cm_StartEventArg(name, ""));
       loaded = 1;
-      sv_SyncText(ch_EmptyName);
+      sv_SyncText("");
     }
     for (j = 0; j < n && left != 0; j++) {
       tally[0] = 0;
@@ -449,7 +463,7 @@ void cm_RunCouncilSession(G28REC *a) {
         c = gm_FindChar(s->playerId);
         tally[s->session.answer]++;
         d2_SetForm(view, 0);
-        d2_Objs[holderRows[i].ctl[0]].highlighted = 1;
+        d2_Objs_ptr[holderRows[i].ctl[0]].highlighted = 1;
         io_PrintText((intptr_t)"$C");
         io_PrintText(TXT_ABSETZUNG_ABSTIMMEN_NPC, c->id);
         cm_RunSceneTicks(0x3e8);
@@ -489,7 +503,7 @@ void cm_RunCouncilSession(G28REC *a) {
           cm_TallyStack(d2_LastWindow, 0, 2);
         }
         cm_RunSceneTicks(0xfa0);
-        d2_Objs[holderRows[i].ctl[0]].highlighted = 0;
+        d2_Objs_ptr[holderRows[i].ctl[0]].highlighted = 0;
         cm_RunSceneTicks(0x3e8);
       }
       if (tally[0] > tally[1]) {
@@ -551,7 +565,7 @@ void cm_RunCouncilSession(G28REC *a) {
       d2_CloseView(viewTop);
       d2_CloseView(viewBottom);
       cm_RunSceneTicks(0x3e8);
-      sv_SyncText(ch_EmptyName);
+      sv_SyncText("");
     }
 
     /* the elections */
@@ -576,9 +590,9 @@ void cm_RunCouncilSession(G28REC *a) {
         cm_StartEventArg("cutscenes\\sitzungen\\sitzungen_create_2.esc", name2);
       }
       txt_Format(name2, (intptr_t)"cutscenes\\sitzungen\\%s", fly[k]);
-      cm_WaitEvent(cm_StartEventArg(name2, ch_EmptyName));
+      cm_WaitEvent(cm_StartEventArg(name2, ""));
       loaded = 1;
-      sv_SyncText(ch_EmptyName);
+      sv_SyncText("");
     }
     for (j = 0; j < n && left != 0; j++) {
       votes[0] = 0;
@@ -659,7 +673,7 @@ void cm_RunCouncilSession(G28REC *a) {
       if (napp == 1) {
         /* a single applicant takes the office */
         cm_QueueVoice(-8, bankElect, "_ERGEBNIS", 0, 100);
-        d2_Objs[applicantRows[0].ctl[0]].highlighted = 1;
+        d2_Objs_ptr[applicantRows[0].ctl[0]].highlighted = 1;
         d2_SetForm(view, 0);
         io_PrintText((intptr_t)"$C");
         io_PrintText(TXT_AMTSWAHL_ERGEBNIS_NUR_EIN_BEWERBER, applicants[0]->id,
@@ -679,7 +693,7 @@ void cm_RunCouncilSession(G28REC *a) {
         io_PrintText((intptr_t)"$C");
         io_PrintText(TXT_AMTSWAHL_ERGEBNIS_KEINE_ERNENNER_VORHANDEN);
         cm_RunSceneTicks(0x3e8);
-        d2_Objs[applicantRows[r].ctl[0]].highlighted = 1;
+        d2_Objs_ptr[applicantRows[r].ctl[0]].highlighted = 1;
         io_PrintText(TXT_AMTSWAHL_ERGEBNIS_KEINE_ERNENNER_VORHANDEN + 1,
                      applicants[r]->id);
         cm_RunSceneTicks(0xfa0);
@@ -700,20 +714,20 @@ void cm_RunCouncilSession(G28REC *a) {
           if (s->session.answer != -1) {
             for (e = 0; e < napp; e++) {
               if (elect.ids[e] == s->session.answer) {
-                d2_Objs[holderRows[i].ctl[0]].highlighted = 1;
+                d2_Objs_ptr[holderRows[i].ctl[0]].highlighted = 1;
                 d2_SetForm(view, 0);
                 io_PrintText((intptr_t)"$C");
                 io_PrintText(TXT_AMTSWAHL_ABSTIMMEN_NPC, holders[i]->id);
                 votes[e]++;
                 cm_RunSceneTicks(0x3e8);
-                d2_Objs[applicantRows[e].ctl[0]].highlighted = 1;
+                d2_Objs_ptr[applicantRows[e].ctl[0]].highlighted = 1;
                 d2_SetForm(viewLeft, e + 1);
                 cm_StackPicture(e + 1, &applicantRows[e]);
                 d2_SetForm(view, 0);
                 io_PrintText(TXT_AMTSWAHL_ABSTIMMEN_NPC + 1, applicants[e]->id);
                 cm_RunSceneTicks(0xfa0);
-                d2_Objs[holderRows[i].ctl[0]].highlighted = 0;
-                d2_Objs[applicantRows[e].ctl[0]].highlighted = 0;
+                d2_Objs_ptr[holderRows[i].ctl[0]].highlighted = 0;
+                d2_Objs_ptr[applicantRows[e].ctl[0]].highlighted = 0;
                 break;
               }
             }
@@ -733,7 +747,7 @@ void cm_RunCouncilSession(G28REC *a) {
         }
         if (tie == 0) {
           if (win != -1) {
-            d2_Objs[applicantRows[win].ctl[0]].highlighted = 1;
+            d2_Objs_ptr[applicantRows[win].ctl[0]].highlighted = 1;
             cm_QueueVoice(-8, bankElect, "_ERGEBNIS", 3, 100);
             d2_SetForm(view, 0);
             io_PrintText((intptr_t)"$C");
@@ -761,7 +775,7 @@ void cm_RunCouncilSession(G28REC *a) {
           io_PrintText((intptr_t)"$C");
           io_PrintText(TXT_AMTSWAHL_ERGEBNIS_PATT);
           cm_RunSceneTicks(0x3e8);
-          d2_Objs[applicantRows[win].ctl[0]].highlighted = 1;
+          d2_Objs_ptr[applicantRows[win].ctl[0]].highlighted = 1;
           io_PrintText(TXT_AMTSWAHL_ERGEBNIS_PATT + 1, applicants[win]->id);
           cm_RunSceneTicks(0xfa0);
           if (a->host == ai_Chars[ai_PlayerId].netId) {
@@ -778,13 +792,13 @@ void cm_RunCouncilSession(G28REC *a) {
       d2_CloseView(viewLeft);
       d2_CloseView(viewBottom);
       cm_RunSceneTicks(0x3e8);
-      sv_SyncText(ch_EmptyName);
+      sv_SyncText("");
     }
     if (loaded != 0) {
       cm_FadeToBlack();
       cm_RunSceneTicks(0x3e8);
       cm_WaitEventFull(cm_StartEventArg(
-          "cutscenes\\sitzungen\\sitzungen_exit.esc", ch_EmptyName));
+          "cutscenes\\sitzungen\\sitzungen_exit.esc", ""));
       cm_LeaveEventScene();
     }
     d2_CloseView(view);
@@ -817,11 +831,11 @@ int cm_AskDeposeVote(AICHAR *a, AICHAR *b, AICHAR *c, int *out) {
                          0x75, 0x42, d2_LastWindow);
   cm_DialogTimer(dlg, 0x5dc, 1);
   r = ai_TrustedOfTwo(a, b, c, tmp);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   while (sv_RunFrame(cm_AskDeposeVote, cm_DialogFrameFlags) != 0) {
     if (cm_DialogTimer(dlg, 0, 0) == 0)
       sv_PopRequest = 1;
-    else if (d2_ClickedId != -1) {
+    else if (d2_ClickId != -1) {
       r = 0;
       sv_PopRequest = 1;
       if (d2_PointerObj != b1)
@@ -877,11 +891,11 @@ int cm_AskElectVote(unsigned char office, AICHAR *b, int *ids, int *click) {
   dlg = d2_WinOpenSlider((d2_LastWindowPtr->w - 300) / 2 - 8, 8, 300, 0, 100,
                          0x75, 0x42, d2_LastWindow);
   cm_DialogTimer(dlg, 0x5dc, 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   while (sv_RunFrame(cm_AskDeposeVote, cm_DialogFrameFlags) != 0) {
     if (cm_DialogTimer(dlg, 0, 0) == 0)
       sv_PopRequest = 1;
-    else if (d2_ClickedId != -1) {
+    else if (d2_ClickId != -1) {
       for (i = 0; i < n; i++) {
         if (d2_PointerObj == btn[i]) {
           res = cand[i]->netId;
@@ -919,7 +933,7 @@ void cm_SessionAskPlayer(CMCUTINFO *r, CMSESSIONREQ *m) {
     res = cm_AskDeposeVote(c, holder, challenger, &click);
     r->session.click = click;
     r->session.answer = res;
-    sprintf(r->text, ch_EmptyName);
+    sprintf(r->text, "");
   } else {
     if (m->mode != 2)
       return;
@@ -928,7 +942,7 @@ void cm_SessionAskPlayer(CMCUTINFO *r, CMSESSIONREQ *m) {
     res = cm_AskElectVote(m->office, c, m->ids, &click);
     r->session.click = click;
     r->session.answer = res;
-    sprintf(r->text, ch_EmptyName);
+    sprintf(r->text, "");
   }
 }
 /* 0x4dae90, the session member callback for the other characters (cm_RunSceneParty, scene kind 1), as cm_SessionAskPlayer but the
@@ -954,7 +968,7 @@ void cm_SessionAskAI(CMCUTINFO *r, CMSESSIONREQ *m) {
     res = ai_TrustedOfTwo(c, holder, challenger, &click);
     r->session.click = click;
     r->session.answer = res;
-    sprintf(r->text, ch_EmptyName);
+    sprintf(r->text, "");
   } else {
     if (m->mode != 2)
       return;
@@ -963,7 +977,7 @@ void cm_SessionAskAI(CMCUTINFO *r, CMSESSIONREQ *m) {
     res = ai_TrustedOfFour(m->office, c, m->ids, &click);
     r->session.click = click;
     r->session.answer = res;
-    sprintf(r->text, ch_EmptyName);
+    sprintf(r->text, "");
   }
 }
 /* 0x4daf80, the check function of the trial (scene kind 2, run function 0x4db700) for its party p: the six participants
@@ -1070,28 +1084,28 @@ int cm_CheckTrial(G28REC *p) {
     if (c0->kind == 6 || c0->kind == 7) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_ANKLAEGER, c1->id);
       strcat(msg, intro);
-      cm_SendPartyNote(c0, p, msg, ch_EmptyName);
+      cm_SendPartyNote(c0, p, msg, "");
     }
     if (c1->kind == 6 || c1->kind == 7) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_ANGEKLAGTER, c0->id);
       strcat(msg, intro);
-      cm_SendPartyNote(c1, p, msg, ch_EmptyName);
+      cm_SendPartyNote(c1, p, msg, "");
     }
     if (c2->kind == 6 || c2->kind == 7) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_RICHTER, c0->id, c1->id);
       strcat(msg, intro);
-      cm_SendPartyNote(c2, p, msg, ch_EmptyName);
+      cm_SendPartyNote(c2, p, msg, "");
     }
     txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_BEISITZER, c0->id, c1->id);
     strcat(msg, intro);
     if (c3->kind == 6 || c3->kind == 7)
-      cm_SendPartyNote(c3, p, msg, ch_EmptyName);
+      cm_SendPartyNote(c3, p, msg, "");
     if (c4->kind == 6 || c4->kind == 7)
-      cm_SendPartyNote(c4, p, msg, ch_EmptyName);
+      cm_SendPartyNote(c4, p, msg, "");
     if (c5 != 0 && (c5->kind == 6 || c5->kind == 7)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_FOLTERKNECHT, c0->id, c1->id);
       strcat(msg, intro);
-      cm_SendPartyNote(c5, p, msg, ch_EmptyName);
+      cm_SendPartyNote(c5, p, msg, "");
     }
     return 1;
   }
@@ -1273,11 +1287,11 @@ void cm_RunTrial(G28REC *m) {
   cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer1.esc", "2");
   cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer2.esc", "2");
   cm_WaitEvent(
-      cm_StartEventArg("cutscenes\\prozess\\prozess-intro.esc", ch_EmptyName));
+      cm_StartEventArg("cutscenes\\prozess\\prozess-intro.esc", ""));
 
   /* the judge opens the session */
   cm_StartEventArg("cutscenes\\prozess\\prozess-richter-reden.esc",
-                   ch_EmptyName);
+                   "");
   cm_SetViewEnabled(cm_TextBox, 1);
   d2_SetForm(cm_TextBox, 0);
   io_PrintText(TXT_PROZESS_1 + 3);
@@ -1345,7 +1359,7 @@ void cm_RunTrial(G28REC *m) {
 
   /* the plea of the accused */
   cm_StartEventArg("cutscenes\\prozess\\prozess-richter-reden.esc",
-                   ch_EmptyName);
+                   "");
   io_PrintText(TXT_PROZESS_3, c1->id, ncrimes);
   h = cm_PlayVoice(c2->id, bankTrial, "_PROZESS_NEU", (c1->sex != 0) + 2);
   CM_WAIT_VOICE(h);
@@ -1384,7 +1398,7 @@ void cm_RunTrial(G28REC *m) {
   cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer1.esc", "1");
   cm_StartEventArg("cutscenes\\prozess\\prozess-beisitzer2.esc", "1");
   cm_StartEventArg("cutscenes\\prozess\\prozess-richter-reden.esc", "1");
-  cm_StartEventArg("cutscenes\\prozess\\prozess-richter.esc", ch_EmptyName);
+  cm_StartEventArg("cutscenes\\prozess\\prozess-richter.esc", "");
 
   /* the torture */
   if (plan.mode == 1) {
@@ -1394,7 +1408,7 @@ void cm_RunTrial(G28REC *m) {
     io_PrintText(TXT_PROZESS_4, c0->id, c1->id, plan.rating30);
     cm_WaitTicks(4);
     ev = cm_StartEventArg("cutscenes\\prozess\\prozess-folter-1.esc",
-                          ch_EmptyName);
+                          "");
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
     cm_SetViewEnabled(cm_TextBox, 0);
@@ -1417,11 +1431,11 @@ void cm_RunTrial(G28REC *m) {
       cm_WaitTicks(1);
       io_PrintText((intptr_t)"$C");
       ev = cm_StartEventArg("cutscenes\\prozess\\prozess-folter-3.esc",
-                            ch_EmptyName);
+                            "");
       plan.tortured = 1;
     } else {
       ev = cm_StartEventArg("cutscenes\\prozess\\prozess-folter-2.esc",
-                            ch_EmptyName);
+                            "");
       io_PrintText(TXT_PROZESS_4_NO);
       plan.tortured = 0;
     }
@@ -1506,7 +1520,7 @@ void cm_RunTrial(G28REC *m) {
       cm_SetViewEnabled(cm_TextBox, 0);
       d2_SetForm(cm_TextBox, 0);
       io_PrintText((intptr_t)"$C");
-      ev = cm_StartEventArg(path, ch_EmptyName);
+      ev = cm_StartEventArg(path, "");
       cm_WaitTicks(5);
       cm_SetViewEnabled(cm_TextBox, 1);
       d2_SetForm(cm_TextBox, 0);
@@ -1558,7 +1572,7 @@ void cm_RunTrial(G28REC *m) {
       plan.score *= 1.1f;
     }
     cm_WaitTicks(4);
-    ev = cm_StartEventArg("cutscenes\\prozess\\folterexit.esc", ch_EmptyName);
+    ev = cm_StartEventArg("cutscenes\\prozess\\folterexit.esc", "");
     if (ev != 0)
       cm_WaitEvent(ev);
     if (cm_SkipEvents == 0 && scene != -1)
@@ -1573,7 +1587,7 @@ void cm_RunTrial(G28REC *m) {
   if (plan.tortured != 0) {
     bankV = cm_LoadVoiceBank("PROZESS_6_FOLTERERGEBNIS.sbf", 0);
     cm_StartEventArg("cutscenes\\prozess\\prozess-richter-reden.esc",
-                     ch_EmptyName);
+                     "");
     if (confessed != 0) {
       cm_QueueVoice(c2->id, bankV, "_PROZESS_6_FOLTERERGEBNIS", 0, 100);
       io_PrintText(TXT_PROZESS_6_FOLTERERGEBNIS, c1->id,
@@ -1590,7 +1604,7 @@ void cm_RunTrial(G28REC *m) {
   bank6 = cm_LoadVoiceBank("PROZESS_6_ANKUENDIGUNG.sbf", 0);
   cm_QueueVoice(c2->id, bank6, "_PROZESS_6_ANKUENDIGUNG", 0, 0);
   cm_StartEventArg("cutscenes\\prozess\\prozess-richter-reden.esc",
-                   ch_EmptyName);
+                   "");
   d2_SetForm(cm_TextBox, 0);
   io_PrintText((intptr_t)"$C");
   io_PrintText(TXT_PROZESS_6_ANKUENDIGUNG);
@@ -1604,7 +1618,7 @@ void cm_RunTrial(G28REC *m) {
   for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[2]; i++)
     ;
   bankE = cm_LoadVoiceBank("PROZESS_6_ABSTIMMUNG_ERGEBNISSE.sbf", 0);
-  cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-3.esc", ch_EmptyName);
+  cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-3.esc", "");
   cm_SetViewEnabled(cm_TextBox, 1);
   d2_SetForm(cm_TextBox, 0);
   io_PrintText((intptr_t)"$C");
@@ -1624,7 +1638,7 @@ void cm_RunTrial(G28REC *m) {
 
     vote = cm_CutInfos[i + 1].session.answer;
     cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-1.esc",
-                     ch_EmptyName);
+                     "");
     d2_SetForm(cm_TextBox, 0);
     assessor = gm_FindChar(plan.ids[3]);
     io_PrintText((intptr_t)"$N");
@@ -1643,7 +1657,7 @@ void cm_RunTrial(G28REC *m) {
 
     vote = cm_CutInfos[i + 2].session.answer;
     cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-2.esc",
-                     ch_EmptyName);
+                     "");
     d2_SetForm(cm_TextBox, 0);
     assessor = gm_FindChar(plan.ids[4]);
     io_PrintText((intptr_t)"$N");
@@ -1666,9 +1680,9 @@ void cm_RunTrial(G28REC *m) {
     bankV = cm_LoadVoiceBank("PROZESS_7_STRAFEN.sbf", 0);
     plan.mode = 5;
     cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-3.esc",
-                     ch_EmptyName);
+                     "");
     cm_StartEventArg("cutscenes\\prozess\\prozess-richter-reden.esc",
-                     ch_EmptyName);
+                     "");
     cm_SetViewEnabled(cm_TextBox, 0);
     cm_RunSceneParty(m, &plan);
     for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[2]; i++)
@@ -1719,7 +1733,7 @@ void cm_RunTrial(G28REC *m) {
                   c1->sex == 1, 100);
     cm_QueueVoice(c2->id, bank8, "_PROZESS_8", ((c0->sex == 1) & 1) + 2, 200);
     cm_StartEventArg("cutscenes\\prozess\\prozess-abstimmen-3.esc",
-                     ch_EmptyName);
+                     "");
     cm_SetViewEnabled(cm_TextBox, 1);
     d2_SetForm(cm_TextBox, 0);
     io_PrintText((intptr_t)"$C");
@@ -1749,9 +1763,9 @@ void cm_RunTrial(G28REC *m) {
   }
   cm_FadeToBlack();
   cm_WaitEvent(
-      cm_StartEventArg("cutscenes\\prozess\\prozess-ende.esc", ch_EmptyName));
+      cm_StartEventArg("cutscenes\\prozess\\prozess-ende.esc", ""));
   cm_WaitEvent(
-      cm_StartEventArg("cutscenes\\prozess\\prozess-exit.esc", ch_EmptyName));
+      cm_StartEventArg("cutscenes\\prozess\\prozess-exit.esc", ""));
   if (sound != 0)
     msx_StopAmbient(sound);
   cm_EndSpecialTrack();
@@ -1787,11 +1801,11 @@ void cm_RunTrial(G28REC *m) {
   while (sv_RunFrame(cm_TrialAskPlayer, cm_DialogFrameFlags) != 0) {           \
     if (cm_DialogTimer(dlg, 0, 0) == 0)                                        \
       sv_PopRequest = 1;                                                       \
-    else if (d2_ClickedId != -1) {                                             \
+    else if (d2_ClickId != -1) {                                             \
       sv_PopRequest = 1;                                                       \
-      if (d2_ClickedId == 1)                                                   \
+      if (d2_ClickId == 1)                                                   \
         (r)->session.answer = (yes);                                           \
-      else if (d2_ClickedId == 0)                                              \
+      else if (d2_ClickId == 0)                                              \
         (r)->session.answer = (no);                                            \
     }                                                                          \
   }
@@ -1829,7 +1843,7 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
     d2_PlaceMainWindow(view, 3);
     d2_SetForm(view, 0);
     io_PrintText(TXT_PROZESS_3 + 2, c->id);
-    d2_ClickedId = -1;
+    d2_ClickId = -1;
     r->session.answer = 0;
     dlg = CUT_BOX();
     cm_DialogTimer(dlg, 0x5dc, 1);
@@ -1843,7 +1857,7 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
     d2_PlaceMainWindow(view, 3);
     d2_SetForm(view, 0);
     io_PrintText(TXT_PROZESS_4 + 1, c->id, accused->id);
-    d2_ClickedId = -1;
+    d2_ClickId = -1;
     r->session.answer = 0;
     dlg = CUT_BOX();
     cm_DialogTimer(dlg, 0x5dc, 1);
@@ -1865,14 +1879,14 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
                        (unsigned char)prices[k] * sum);
       btn[i] = d2_GetWinObj(view, 0, t);
     }
-    d2_ClickedId = -1;
+    d2_ClickId = -1;
     r->session.answer = order[cm_Random(3)];
     dlg = CUT_BOX();
     cm_DialogTimer(dlg, 0x5dc, 1);
     while (sv_RunFrame(cm_TrialAskPlayer, cm_DialogFrameFlags) != 0) {
       if (cm_DialogTimer(dlg, 0, 0) == 0)
         sv_PopRequest = 1;
-      else if (d2_ClickedId != -1) {
+      else if (d2_ClickId != -1) {
         for (i = 0; i < 3; i++)
           if (d2_PointerObj == btn[i]) {
             r->session.answer = order[i];
@@ -1890,18 +1904,18 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
     d2_PlaceMainWindow(view, 3);
     d2_SetForm(view, 0);
     io_PrintText(TXT_PROZESS_5_FOLTER0 + 2, c->id, accused->id, accused->id);
-    d2_ClickedId = -1;
+    d2_ClickId = -1;
     r->session.answer = 0;
     dlg = CUT_BOX();
     cm_DialogTimer(dlg, 0x5dc, 1);
     while (sv_RunFrame(cm_TrialAskPlayer, cm_DialogFrameFlags) != 0) {
       if (cm_DialogTimer(dlg, 0, 0) == 0)
         sv_PopRequest = 1;
-      else if (d2_ClickedId != -1) {
+      else if (d2_ClickId != -1) {
         sv_PopRequest = 1;
-        if (d2_ClickedId == 1)
+        if (d2_ClickId == 1)
           r->session.answer = 0;
-        else if (d2_ClickedId == 0) {
+        else if (d2_ClickId == 0) {
           r->session.answer = 1;
           cm_SendRelations(c->netId, accused->netId, 0x23, 1);
         }
@@ -1916,7 +1930,7 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
     d2_PlaceMainWindow(view, 3);
     d2_SetForm(view, 0);
     io_PrintText(TXT_PROZESS_5_FOLTER2_WEITER + 2, c->id);
-    d2_ClickedId = -1;
+    d2_ClickId = -1;
     r->session.answer = 0;
     dlg = CUT_BOX();
     cm_DialogTimer(dlg, 0x5dc, 1);
@@ -1933,7 +1947,7 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
     io_PrintText(TXT_PROZESS_6_ABSTIMMUNG_SPIELER, c->id);
     io_PrintText(TXT_PROZESS_6_ABSTIMMUNG_SPIELER + 1);
     io_PrintText(TXT_PROZESS_6_ABSTIMMUNG_SPIELER + 2);
-    d2_ClickedId = -1;
+    d2_ClickId = -1;
     r->session.answer = 1;
     dlg = CUT_BOX();
     cm_DialogTimer(dlg, 0x5dc, 1);
@@ -1966,13 +1980,13 @@ void cm_TrialAskPlayer(CMCUTINFO *r, AIPLAN *m) {
       r->session.answer = rank + 2;
     else
       r->session.answer = rank;
-    d2_ClickedId = -1;
+    d2_ClickId = -1;
     dlg = CUT_BOX();
     cm_DialogTimer(dlg, 0x5dc, 1);
     while (sv_RunFrame(cm_TrialAskPlayer, cm_DialogFrameFlags) != 0) {
       if (cm_DialogTimer(dlg, 0, 0) == 0)
         sv_PopRequest = 1;
-      else if (d2_ClickedId != -1) {
+      else if (d2_ClickId != -1) {
         sv_PopRequest = 1;
         if (d2_PointerObj == sel[0])
           r->session.answer = rank;
@@ -2072,21 +2086,21 @@ int cm_DuelSinkDown(AICHAR *c, int dmg) {
   }
   return 0;
 }
-/* 0x4de5e0, starts the duel's variant order: gm_Shuffled (0x505ca0) fills cm_DuelVariants with 0 .. n - 1, the count and
+/* 0x4de5e0, starts the duel's variant order: gm_Shuffled (0x505ca0) fills cm_VariantsDuel with 0 .. n - 1, the count and
    the cursor are set */
 
 void cm_DuelInitVariants(int n) {
-  gm_Shuffled(n, cm_DuelVariants);
+  gm_Shuffled(n, cm_VariantsDuel);
   cm_DuelVariantCount = n;
   cm_DuelVariantPos = 0;
 }
-/* 0x4de610, the next duel variant: the cursor's entry of cm_DuelVariants modulo n, the cursor advanced */
+/* 0x4de610, the next duel variant: the cursor's entry of cm_VariantsDuel modulo n, the cursor advanced */
 
 int cm_DuelVariant(int n) {
   int i, r;
 
   i = cm_DuelVariantPos % cm_DuelVariantCount;
-  r = cm_DuelVariants[i] % n;
+  r = cm_VariantsDuel[i] % n;
   cm_DuelVariantPos = cm_DuelVariantPos + 1;
   return r;
 }
@@ -2111,22 +2125,22 @@ void cm_DuelShotAction(CHACTION *a) {
   acc = acc * 0.8;
   if (ai_InventoryHas(sh, 0x16f) != 0)
     acc = (float)(acc * 1.5);
-  if ((sh == cm_DuelLeft && cm_DuelRightInsultWon != 0) ||
-      (sh == cm_DuelRight && cm_DuelLeftInsultWon != 0))
+  if ((sh == cm_DuelLeftPtr && cm_DuelRightInsultWon != 0) ||
+      (sh == cm_DuelRightPtr && cm_DuelLeftInsultWon != 0))
     acc = (float)(acc * 0.66);
   if ((float)cm_RandomFloat() < acc)
     hit = 1;
   else
     hit = 0;
   if (hit) {
-    if ((sh == cm_DuelLeft && cm_DuelRightRollWon != 0) ||
-        (sh == cm_DuelRight && cm_DuelLeftRollWon != 0))
+    if ((sh == cm_DuelLeftPtr && cm_DuelRightRollWon != 0) ||
+        (sh == cm_DuelRightPtr && cm_DuelLeftRollWon != 0))
       dmg = cm_Random(0xf) + 5;
     else
       dmg = cm_Random(0x1e) + 0xf;
     if (ai_InventoryHas(tg, 0x2b5) != 0)
       dmg = (int)(dmg * 0.75f);
-    if (tg == cm_DuelLeft)
+    if (tg == cm_DuelLeftPtr)
       cm_DuelScore[0] += dmg;
     else
       cm_DuelScore[1] += dmg;
@@ -2194,7 +2208,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_ERFOLG, a->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_ERFOLG + 1, a->id);
-      if (a == cm_DuelLeft)
+      if (a == cm_DuelLeftPtr)
         cm_DuelLeftRollWon = 1;
       else
         cm_DuelRightRollWon = 1;
@@ -2225,7 +2239,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_ERFOLG, b->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_ERFOLG + 1, b->id);
-      if (a == cm_DuelLeft)
+      if (a == cm_DuelLeftPtr)
         cm_DuelLeftInsultWon = 1;
       else
         cm_DuelRightInsultWon = 1;
@@ -2277,7 +2291,7 @@ void cm_DuelOutcome(G28REC *m) {
       else
         txt = TXT_DUELL_AMT_VERLOREN_REPLACE;
       txt_Format(buf, TXT_DUELL_AMT_VERLOREN, w->id, txt);
-      he_ShowNews(c->netId, -1, buf, 0, 0x5fe, ch_EmptyName);
+      he_ShowNews(c->netId, -1, buf, 0, 0x5fe, "");
     }
   }
 }
@@ -2330,7 +2344,7 @@ void cm_RunDuel(G28REC *m) {
     cm_LoadEventScene(sc[v]);
     cm_DuelInitVariants(10);
     cm_ApplySeason();
-    k = gm_ClockSeason(&ai_Time);
+    k = gm_ClockSeason(&ai_Time_rec);
     if (k == 3)
       k = 0;
     else if (k == 0 || k == 2)
@@ -2354,8 +2368,8 @@ void cm_RunDuel(G28REC *m) {
   b = gm_FindChar(m->members[1]);
   ca = *a;
   cb = *b;
-  cm_DuelLeft = &ca;
-  cm_DuelRight = &cb;
+  cm_DuelLeftPtr = &ca;
+  cm_DuelRightPtr = &cb;
   cm_DuelScore[0] = 0;
   cm_DuelScore[1] = 0;
   gm_CreateCharModel(&ca, d3_CurrentScene, 0, 0, 0, "dummy_DUELLANT_A_ENTRY");
@@ -2528,7 +2542,7 @@ void cm_RunDuel(G28REC *m) {
             else
               txt = TXT_DUELL_AMT_VERLOREN_REPLACE;
             txt_Format(text, TXT_DUELL_AMT_VERLOREN, w->id, txt);
-            he_ShowNews(c->netId, -1, text, 0, 0x5fe, ch_EmptyName);
+            he_ShowNews(c->netId, -1, text, 0, 0x5fe, "");
           }
         }
       }
@@ -2590,13 +2604,13 @@ int cm_DuelAftermath(G28REC *m) {
     if (a->kind == 6 || a->kind == 7) {
       txt_Format(buf, TXT_CUTSCENES_MB_DUELL_BETEILIGTE, b->id);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_DUELL_DORTHIN]);
-      cm_SendPartyNote(a, m, buf, ch_EmptyName);
+      cm_SendPartyNote(a, m, buf, "");
       flag = 1;
     }
     if (b->kind == 6 || b->kind == 7) {
       txt_Format(buf, TXT_CUTSCENES_MB_DUELL_BETEILIGTE, a->id);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_DUELL_DORTHIN]);
-      cm_SendPartyNote(b, m, buf, ch_EmptyName);
+      cm_SendPartyNote(b, m, buf, "");
       flag = 1;
     }
     if (flag != 0) {
@@ -2629,16 +2643,16 @@ void cm_DuelRoundDialog(CMCUTINFO *r, G28REC *m) {
   d2_SetForm(view, 0);
   io_PrintText(TXT_DUELL_INTRO_C2_BETRUEGEN, cm_CutChar->id);
   r->duel.round = 0;
-  r->text[0] = ch_EmptyName[0];
+  strcpy(r->text, "");
   dlg = CUT_BOX();
   cm_DialogTimer(dlg, cm_SceneDuration * 0x4b, 1);
   while (sv_RunFrame(cm_DuelRoundDialog, cm_DialogFrameFlags) != 0) {
     if (cm_DialogTimer(dlg, 0, 0) == 0)
       sv_PopRequest = 1;
-    if (d2_ClickedId == 0) {
+    if (d2_ClickId == 0) {
       r->duel.round = 1;
       sv_PopRequest = 1;
-    } else if (d2_ClickedId == 1) {
+    } else if (d2_ClickId == 1) {
       r->duel.round = 0;
       sv_PopRequest = 1;
     }
@@ -2665,12 +2679,12 @@ void cm_DuelChooseRound(CMCUTINFO *r, G28REC *m) {
   roll = d2_GetWinObj(view, 0, first + 1);
   shot = d2_GetWinObj(view, 0, first + 2);
   r->duel.round = 4;
-  r->text[0] = ch_EmptyName[0];
+  strcpy(r->text, "");
   dlg = CUT_BOX();
   cm_DialogTimer(dlg, cm_SceneDuration * 0x4b, 1);
   while (sv_RunFrame(cm_DuelChooseRound, cm_DialogFrameFlags) != 0) {
     cm_UpdateDamagePops();
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       if (d2_PointerObj == insult)
         r->duel.round = 2;
       else if (d2_PointerObj == roll)
@@ -2743,13 +2757,13 @@ int cm_ExecutionAftermath(G28REC *m) {
     if (c->kind == 6 || c->kind == 7) {
       txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_OPFER);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_HINRICHTUNG_DORTHIN]);
-      cm_SendPartyNote(c, m, buf, ch_EmptyName);
+      cm_SendPartyNote(c, m, buf, "");
     }
     txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_HISTORIE, c->id);
     for (i = 1; i < m->used; i++) {
       o = gm_FindChar(m->members[i]);
       if (o != 0 && (o->kind == 6 || o->kind == 7))
-        cm_SendPartyNote(o, m, buf, ch_EmptyName);
+        cm_SendPartyNote(o, m, buf, "");
     }
   } else {
     c = gm_FindChar(m->members[0]);
@@ -2759,7 +2773,7 @@ int cm_ExecutionAftermath(G28REC *m) {
     for (i = 1; i < m->used; i++) {
       o = gm_FindChar(m->members[i]);
       if (o != 0 && (o->kind == 6 || o->kind == 7))
-        cm_SendPartyNote(o, m, buf, ch_EmptyName);
+        cm_SendPartyNote(o, m, buf, "");
     }
   }
   return 1;
@@ -2815,32 +2829,32 @@ void cm_RunExecution(G28REC *m) {
   sprintf(end, "%s", CUT_NAMEREC(p3) + 4);
   cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-create.esc", buf);
   cm_WaitEvent(cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-intro.esc",
-                                ch_EmptyName));
+                                ""));
   if (m->host == ai_Chars[ai_PlayerId].netId)
     gm_AddHealth(v->id, (int)-(v->f01c + 5.0f));
   switch (m->variant) {
   case 0:
     cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-kopf.esc",
-                     ch_EmptyName);
+                     "");
     break;
   case 1:
   case 2:
     cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-galgen.esc",
-                     ch_EmptyName);
+                     "");
     break;
   case 3:
     cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-shaufen.esc",
-                     ch_EmptyName);
+                     "");
     break;
   case 4:
     cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-kanone.esc",
-                     ch_EmptyName);
+                     "");
     break;
   }
   cm_RunSceneTicks(dur[m->variant]);
   cm_FadeToBlack();
   cm_WaitEvent(cm_StartEventArg("cutscenes\\hinrichtung\\hinrichtung-exit.esc",
-                                ch_EmptyName));
+                                ""));
   if (w != 0)
     cm_StopSceneRain();
   cm_DestroySceneSky();
@@ -2913,7 +2927,7 @@ int cm_EndWedding(void *arg) {
   if (s->scene != -1)
     cm_StopScript(s->scene);
   s->scene =
-      cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-exit.esc", ch_EmptyName);
+      cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-exit.esc", "");
   cm_WaitEvent(s->scene);
   s->scene = -1;
   s->view = -1;
@@ -2983,9 +2997,9 @@ int cm_RunWedding(G28REC *m) {
   d2_SetViewEnabled(st.view, 0);
   st.scene = cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-create.esc", buf);
   st.scene =
-      cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-intro.esc", ch_EmptyName);
+      cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-intro.esc", "");
   st.scene = cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-reden1.esc",
-                              ch_EmptyName);
+                              "");
   WED_STEP(0x5dc);
   d2_SetViewEnabled(st.view, 1);
   d2_SetForm(st.view, 0);
@@ -2999,7 +3013,7 @@ int cm_RunWedding(G28REC *m) {
   WED_STEP(0x3e8);
 
   st.scene = cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-reden2.esc",
-                              ch_EmptyName);
+                              "");
   d2_SetForm(st.view, 0);
   d2_SetViewEnabled(st.view, 1);
   io_PrintText(TXT_CUT_HEIRAT + 3, a->id, b->id);
@@ -3017,7 +3031,7 @@ int cm_RunWedding(G28REC *m) {
   WED_WAIT();
 
   st.scene = cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-reden3.esc",
-                              ch_EmptyName);
+                              "");
   d2_SetViewEnabled(st.view, 0);
   d2_SetForm(st.view, 0);
   io_PrintText((intptr_t)"$C");
@@ -3039,7 +3053,7 @@ int cm_RunWedding(G28REC *m) {
   WED_WAIT();
 
   st.scene = cm_StartEventArg("cutscenes\\hochzeit\\hochzeit-reden4.esc",
-                              ch_EmptyName);
+                              "");
   d2_SetForm(st.view, 0);
   io_PrintText(TXT_CUT_HEIRAT + 4);
   WED_VOICE("_HOCHZEIT_NEU_MAIN_04");
@@ -3068,7 +3082,7 @@ int cm_CheckBirth(G28REC *m) {
       if (a->kind == 6 || a->kind == 7) {
         txt_Format(buf, TXT_CUTSCENES_MB_GEBURT);
         strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_GEBURT_DORTHIN]);
-        cm_SendPartyNote(a, m, buf, ch_EmptyName);
+        cm_SendPartyNote(a, m, buf, "");
       }
       return 1;
     }
@@ -3139,7 +3153,7 @@ void cm_RunBirth(G28REC *m) {
   d2_SetObjMax(box, 0xf);
   d2_FocusInput(box);
   do {
-    if (kb_Last == 0x1c || d2_FocusedInput == 0) {
+    if (dii_Last == 0x1c || d2_FocusedInput == 0) {
       strcpy(name, (char *)d2_GetObjValue(box));
       if (name[0] != 0)
         break;
@@ -3169,7 +3183,7 @@ int cm_DeathSceneCheck(G28REC *m) {
   return 1;
 }
 /* 0x4e1250, a death (the scene callback of the death event, kind 8) of m->members[0]: the light set by the hour (the
-   first of the hours 8 / 10 / 12 / 15 / 18 / 20 above ai_Time.hour, 6 after 20), the track "AmKuehlenGrabe", the sample
+   first of the hours 8 / 10 / 12 / 15 / 18 / 20 above ai_Time_rec.hour, 6 after 20), the track "AmKuehlenGrabe", the sample
    bank "tod.sbf", the scene "Tod.ed3" with the sky "Sky_Schoen_02" and "cutscenes\\tod\\enter_TOD.esc"; unless a click ends
    a pause: the voices "_TOD_HS" 0, 2 .. 6 queued with their delays, then the fog faded in over 0x339 ticks; the bells
    "GLOCKEN_r". Then: with an adult relative (gm_HasAdultRelative) the player whose person (flags +0x1cc: 1 without 2) may
@@ -3192,7 +3206,7 @@ void cm_RunDeath(G28REC *m) {
   cm_DialogFrameFlags = 0x702c6;
   d2_CutsceneActive = 1;
   for (i = 0; i < 6; i++) {
-    if (ai_Time.hour < hours[i]) {
+    if (ai_Time_rec.hour < hours[i]) {
       stage = i;
       break;
     }
@@ -3203,7 +3217,7 @@ void cm_RunDeath(G28REC *m) {
   cm_CreateSceneSky("Sky_Schoen_02");
   d3_SetLightSet(stage, 0, 1.0f, 1);
   d3_SetFogSet(0, 0, 0);
-  sc = cm_StartEventArg("cutscenes\\tod\\enter_TOD.esc", ch_EmptyName);
+  sc = cm_StartEventArg("cutscenes\\tod\\enter_TOD.esc", "");
   rc = cm_RunSceneTicksOrClick(0xbb8, 0, 0);
   if (rc == 0) {
     cm_QueueVoice(-8, bank, "_TOD_HS", 0, 0);
@@ -3309,7 +3323,7 @@ void cm_RunBankruptcy(G28REC *m) {
   cm_DialogFrameFlags = 0x702c6;
   d2_CutsceneActive = 1;
   for (i = 0; i < 6; i++) {
-    if (ai_Time.hour < hours[i]) {
+    if (ai_Time_rec.hour < hours[i]) {
       stage = i;
       break;
     }
@@ -3382,7 +3396,7 @@ int cm_CheckAuction(G28REC *m) {
   for (i = 0; i < m->used; i++) {
     p = gm_FindChar(m->members[i]);
     if (p != 0 && (p->kind == 6 || p->kind == 7))
-      cm_SendPartyNote(p, m, buf, ch_EmptyName);
+      cm_SendPartyNote(p, m, buf, "");
   }
   return 1;
 }
@@ -3429,7 +3443,7 @@ void cm_RunAuction(G28REC *m) {
   cm_PlaySpecialTrack(0);
   if (b == 0)
     return;
-  t = &ai_BTypes[b->type];
+  t = &ai_BTypesPtr[b->type];
   if (t->kind == 0xb)
     sprintf(kindName, "%s", "WALDSTUECK");
   else if (t->kind == 0xd)
@@ -3513,9 +3527,9 @@ void cm_RunAuction(G28REC *m) {
       persons[i] = 0;
   }
   behavior = cm_StartEventArg("cutscenes\\auktion\\behavior_auktionator.esc",
-                              ch_EmptyName);
+                              "");
   enter = cm_StartEventArg("cutscenes\\auktion\\Enterfly_auktion.esc",
-                           ch_EmptyName);
+                           "");
   sprintf(buf, "_VERSTEIGERUNG_INTRO_%s_00", voice);
   cm_QueueVoice(-7, bankIntro, buf, -1, 0);
   sprintf(buf, "_VERSTEIGERUNG_INTRO_%s", kindName);
@@ -3574,7 +3588,7 @@ void cm_RunAuction(G28REC *m) {
     int price, year;
 
     price = req.bids[best];
-    year = ai_Time.year;
+    year = ai_Time_rec.year;
     cm_QueueVoice(speaker, bankBids, "_VERSTEIGERUNG_GEBOTE", 6, 200);
     d2_SetForm(form, 0);
     w = chars[best];
@@ -3614,7 +3628,7 @@ void cm_RunAuction(G28REC *m) {
   }
   cm_QueueVoice(speaker, bankBids, "_VERSTEIGERUNG_GEBOTE", 8, 0x1f4);
   cm_WaitEvent(
-      cm_StartEventArg("cutscenes\\auktion\\Auktion_Outro.esc", ch_EmptyName));
+      cm_StartEventArg("cutscenes\\auktion\\Auktion_Outro.esc", ""));
   d2_CloseView(form);
   cm_FadeToBlack();
   cm_StopScript(behavior);
@@ -3661,7 +3675,7 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, CMAUCTION *m) {
     return;
   view = d2_OpenForm(0, 0, "cutscenes\\pacht");
   d2_PlaceMainWindow(view, 3);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   d2_SetForm(view, 0);
   t = io_PrintText(TXT_CUT_PACHT_MENU, ai_OwnPlayer);
   io_PrintText(TXT_CUT_PACHT_MENU + 1);
@@ -3669,15 +3683,15 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, CMAUCTION *m) {
   d2_SetObjValue(box, lo, hi, lo);
   dlg = CUT_BOX();
   cm_DialogTimer(dlg, 0x5dc, 1);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   while (sv_RunFrame(cm_AuctionAskPlayer, cm_DialogFrameFlags) != 0) {
     if (cm_DialogTimer(dlg, 0, 0) == 0)
       sv_PopRequest = 1;
-    else if (d2_ClickedId != -1) {
+    else if (d2_ClickId != -1) {
       sv_PopRequest = 1;
-      if (d2_ClickedId == 1)
+      if (d2_ClickId == 1)
         ; /* passes */
-      else if (d2_ClickedId == 0) {
+      else if (d2_ClickId == 0) {
         r->session.click = 1;
         r->session.answer = gm_PlayerFactor(d2_GetObjValue(box), ai_OwnPlayer);
       }
@@ -3762,7 +3776,7 @@ void cm_RunSale(G28REC *m) {
 }
 
 #define G27_FRAME(a, b)                                                        \
-  d2_BlitPart(0, 0, (short)d2_ScreenW, (short)d2_ScreenH, (a), 0, 0, (b))
+  d2_BlitPart(0, 0, (short)d2_ScreenWidth, (short)d2_ScreenHVar, (a), 0, 0, (b))
 /* 0x4e2910, shows the scene of the object o (a building record) for the place id: when o is the current building
    (ai_PlayerBuilding / ai_FallbackBuilding) and its main room is that id, only the frozen screen is drawn (the party's
    window flag 0x20) and the screen fades to black; else the place of the id in o's object list (gm_Query) gets its
@@ -3787,7 +3801,7 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
     if (cm_SceneFade != 0) {
       d2_ReleaseFade(cm_SceneFade);
       cm_SceneFade = 0;
-      d2_StartFade(0, 0, (short)d2_ScreenW, (short)d2_ScreenH, "BLACK", 0x5a,
+      d2_StartFade(0, 0, (short)d2_ScreenWidth, (short)d2_ScreenHVar, "BLACK", 0x5a,
                    0xa);
     }
     return;
@@ -3796,18 +3810,18 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
     if (gm_IsHomeType(o) == 0) {
       if (init_ObjectUniverse[id] != -2) {
         if (init_ObjectUniverse[id] == -1 ||
-            d3_Scenes[init_ObjectUniverse[id]].dirty != 0)
+            d3_Scenes_afa5[init_ObjectUniverse[id]].dirty != 0)
           init_LoadObjectScene(id);
         d3if_SelectScene(init_ObjectUniverse[id], 0);
         init_ShowBuildingScene(b, id);
       }
     } else {
-      k = (unsigned char)ai_BTypes[b->type].kind;
+      k = (unsigned char)ai_BTypesPtr[b->type].kind;
       if (init_BuildingUniverse[k] != 0) {
         if (init_BuildingUniverse[k] == -1 ||
-            d3_Scenes[init_BuildingUniverse[k]].dirty != 0)
+            d3_Scenes_afa5[init_BuildingUniverse[k]].dirty != 0)
           init_LoadBuildingScene(k);
-        k = (unsigned char)ai_BTypes[b->type].kind;
+        k = (unsigned char)ai_BTypesPtr[b->type].kind;
         d3if_SelectScene(init_BuildingUniverse[k], 0);
         init_ShowBuildingScene(b, 0xfd);
       }
@@ -3827,7 +3841,7 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
   if (cm_SceneFade != 0) {
     d2_ReleaseFade(cm_SceneFade);
     cm_SceneFade = 0;
-    d2_StartFade(0, 0, (short)d2_ScreenW, (short)d2_ScreenH, "BLACK", 0x5a,
+    d2_StartFade(0, 0, (short)d2_ScreenWidth, (short)d2_ScreenHVar, "BLACK", 0x5a,
                  0xa);
   }
 }
@@ -3989,7 +4003,7 @@ void cm_LoadEventScene(char *name) {
     sv_RunFrame(0, 0x86);
     G27_FRAME(d2_BackSurf, d2_ScreenSurf);
   }
-  if (gm_ClockSeason(&ai_Time) == 3)
+  if (gm_ClockSeason(&ai_Time_rec) == 3)
     sv_UpdateSkyColors();
   k = cm_SceneDepth + 1;
   evt_NoGroup = -2;
@@ -4004,13 +4018,13 @@ void cm_LoadEventScene(char *name) {
     d2_ReleaseFade(cm_SceneFade);
     cm_SceneFade = 0;
   }
-  d2_StartFade(0, 0, (short)d2_ScreenW, (short)d2_ScreenH, "BLACK", 0x5a, 0xa);
+  d2_StartFade(0, 0, (short)d2_ScreenWidth, (short)d2_ScreenHVar, "BLACK", 0x5a, 0xa);
 }
 /* 0x4e3060, fades the screen to black ("BLACK", 0x5a ticks) and waits until the fade has reached its end flag (+0 & 4) */
 
 int cm_FadeToBlack(void) {
   if (cm_SkipEvents == 0) {
-    cm_SceneFade = d2_StartFade(0, 0, d2_ScreenW, d2_ScreenH, "BLACK", 0x5a, 1);
+    cm_SceneFade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 1);
     if (!(cm_SceneFade->flags & 4)) {
       do {
         sv_RunFrame(0, cm_DialogFrameFlags | 0x80);
@@ -4058,7 +4072,7 @@ void cm_LeaveEventScene(void) {
     d3sm_Destroy(d3_DefaultScene->hmap);
     d3_DefaultScene->hmap = 0;
   }
-  d3anim_FreePath(d3_Camera);
+  d3anim_FreePath(d3_pCamera);
   d3t_CamMove = 0;
   d3t_CamMoving = 0;
   d3if_Reset();
@@ -4236,7 +4250,7 @@ void cm_EndSpecialTrack(void) {
 /* 0x4e3650, sets the object tables 0x5fb5b0 up with the two 0xc0 byte callbacks 0x512de0 / 0x512e40 (0x438e60) after 0x4fe350, then 0x5128d0 */
 
 void cm_ApplySeason(void) {
-  gm_ClockSeason(&ai_Time);
+  gm_ClockSeason(&ai_Time_rec);
   d3_ForEachObject2(d3_DefaultScene, 0, 0xc0, init_PlantTextureSetHook);
   d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
                     (void (*)(D3OBJECT *))init_TextureSetHook);
@@ -4321,9 +4335,9 @@ int cm_PrevPartyMember(G28REC *party, int n) {
 }
 /* 0x4e3830, runs the scene party m for the scene context ctx: the party's cutscene records are reset (cm_ResetCutInfos),
    the owner announces the scene ("cut_type:%i", message 0x11). In the local run (ai_GameFlags & 8) every member's callback
-   of the scene kind (cm_Kinds[].askPlayer for a player's character, kind 6, .askOther for the others) fills his record and its
+   of the scene kind (cm_KindsArr[].askPlayer for a player's character, kind 6, .askOther for the others) fills his record and its
    text is shown. In the net run (& 4) the records are sent as the long message with cm_RequestSendCutInfo: with the kind's
-   flag cm_Kinds[].allAtOnce 1 the owner answers for the computer members, then each player for his own character, all at once;
+   flag cm_KindsArr[].allAtOnce 1 the owner answers for the computer members, then each player for his own character, all at once;
    with 0 the members answer one after the other (a member once the one before him has answered, the owner the computer
    ones), until cm_PartyAnswered. The counter cm_ScenePartyRuns grows by one per run; the random seed is kept */
 
@@ -4347,7 +4361,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
     if (cm_SkipEvents == 0)
       sv_SyncText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SYNC]);
   }
-  sv_SetStatusText(ch_EmptyName);
+  sv_SetStatusText("");
   if (ai_GameFlags & 8) {
     for (i = 0; i < party->used; i++) {
       cm_PartyTurn = i;
@@ -4361,9 +4375,9 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
       if (cm_CutChar->kind == 6) {
         cm_SceneDeadline = cm_SceneTicks + cm_SceneDuration;
         cm_SceneTimedOut = 0;
-        cm_Kinds[party->kind].askPlayer(&cm_CutInfos[i], ctx);
+        cm_KindsArr[party->kind].askPlayer(&cm_CutInfos[i], ctx);
       } else {
-        cb = cm_Kinds[party->kind].askOther;
+        cb = cm_KindsArr[party->kind].askOther;
         if (cb != 0)
           cb(&cm_CutInfos[i], ctx);
       }
@@ -4373,7 +4387,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
     }
   } else if (ai_GameFlags & 4) {
     cm_CutChar = &ai_Chars[ai_PlayerId];
-    if (cm_Kinds[party->kind].allAtOnce == 1) {
+    if (cm_KindsArr[party->kind].allAtOnce == 1) {
       if (party->host == ai_Chars[ai_PlayerId].netId) {
         /* the owner answers for the computer members */
         for (i = 0; i < party->used; i++) {
@@ -4390,7 +4404,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
             continue;
           r = cm_CutInfos[i];
           cm_CutChar = c;
-          cb = cm_Kinds[party->kind].askOther;
+          cb = cm_KindsArr[party->kind].askOther;
           if (cb != 0)
             cb(&r, ctx);
           r.valid = 1;
@@ -4412,7 +4426,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           r = cm_CutInfos[i];
           cm_SceneDeadline = cm_SceneTicks + cm_SceneDuration;
           cm_SceneTimedOut = 0;
-          cm_Kinds[party->kind].askPlayer(&r, ctx);
+          cm_KindsArr[party->kind].askPlayer(&r, ctx);
           r.valid = 1;
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
@@ -4427,7 +4441,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
         sv_SetStatusText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT]);
         sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
       }
-    } else if (cm_Kinds[party->kind].allAtOnce == 0) {
+    } else if (cm_KindsArr[party->kind].allAtOnce == 0) {
       /* one after the other: the player's character answers once the member before him has */
       me = -1;
       prev = -1;
@@ -4452,7 +4466,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           cm_ShowPartyTexts(party);
           cm_SceneDeadline = cm_SceneTicks + cm_SceneDuration;
           cm_SceneTimedOut = 0;
-          cm_Kinds[party->kind].askPlayer(&r, ctx);
+          cm_KindsArr[party->kind].askPlayer(&r, ctx);
           r.valid = 1;
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
@@ -4475,7 +4489,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
             next = cm_CutInfos[i];
             cm_PartyTurn = i;
             cm_CutChar = c;
-            cb = cm_Kinds[party->kind].askOther;
+            cb = cm_KindsArr[party->kind].askOther;
             if (cb != 0)
               cb(&next, ctx);
             next.valid = 1;
@@ -4523,7 +4537,7 @@ int cm_ResumeSceneChars(void) {
    or 0x4e4870 says so in the net run); unless skipped, fades to "BLACK", keeps the camera, the fog and the dirty rect,
    starts the scene timer 0x4e3210, disables the shown d2 objects and for a cinemascope party (flags 0x20) narrows the
    viewport to the letterbox. Opens the scene window "cutscenes\\announcement" (the trial: "cutscenes\\prozess_main"),
-   seeds the random numbers with m->seed and calls the run function of the kind (cm_Kinds[].run); then restores all of it,
+   seeds the random numbers with m->seed and calls the run function of the kind (cm_KindsArr[].run); then restores all of it,
    fades in again, and the owner gives every member's character back its scene party field (+0x20c = -1, a field
    message) */
 
@@ -4547,12 +4561,12 @@ void cm_ExecCutscene(G28REC *m) {
   panel = 0;
   sprintf(buf, "Exec Cutscene(Mainfunc start) <Type = %i> <id = %i",
           party->kind, party->id);
-  rect[2] = d2_DirtyRect.right;
-  rect[0] = d2_DirtyRect.left;
-  rect[1] = d2_DirtyRect.top;
-  rect[3] = d2_DirtyRect.bottom;
-  cm_SavedScene = d3_CurrentScene;
-  cm_SavedNoGroup = evt_NoGroup;
+  rect[2] = d2_rRectDirty.right;
+  rect[0] = d2_rRectDirty.left;
+  rect[1] = d2_rRectDirty.top;
+  rect[3] = d2_rRectDirty.bottom;
+  cm_StoredScene = d3_CurrentScene;
+  cmscene_SavedGroupNo = evt_NoGroup;
   cm_ScenePartyRuns = 0;
   cm_InitDamagePops();
   /* clang-format off */
@@ -4596,15 +4610,15 @@ void cm_ExecCutscene(G28REC *m) {
   }
   if (cm_SkipEvents == 0) {
     fl = (sv_FrameMask & ~8) | 0x10080;
-    cm_SceneFade = d2_StartFade(0, 0, d2_ScreenW, d2_ScreenH, "BLACK", 0x5a, 1);
+    cm_SceneFade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 1);
     while ((cm_SceneFade->flags & 4) == 0)
       sv_RunFrame(0, fl);
-    pos[0] = sv_ViewPos.x;
-    pos[1] = sv_ViewPos.y;
-    pos[2] = sv_ViewPos.z;
-    rot[0] = sv_ViewRot.x;
-    rot[1] = sv_ViewRot.y;
-    rot[2] = sv_ViewRot.z;
+    pos[0] = sv_CamPos_arr.x;
+    pos[1] = sv_CamPos_arr.y;
+    pos[2] = sv_CamPos_arr.z;
+    rot[0] = sv_ViewRotEntries.x;
+    rot[1] = sv_ViewRotEntries.y;
+    rot[2] = sv_ViewRotEntries.z;
     if (ai_GameFlags & 8)
       cm_PauseSceneChars();
     tb_OpenFunction(cm_SceneTick, 0x46);
@@ -4617,11 +4631,11 @@ void cm_ExecCutscene(G28REC *m) {
     sv_ClearSelection();
     d2_ClearPointerItems();
     sv_ResetScreenClip();
-    d2_CaptionCopy[0] = 0;
+    d2_TitleCopyArr[0] = 0;
     for (i = 0, shown = 0; i < 0x300; i++) {
-      if (d2_Objs[i].type != 0 && d2_Objs[i].disabled == 0) {
-        cm_DisabledObjs[shown] = i;
-        d2_Objs[i].disabled = 1;
+      if (d2_Objs_ptr[i].type != 0 && d2_Objs_ptr[i].disabled == 0) {
+        cm_DisabledObjsArr[shown] = i;
+        d2_Objs_ptr[i].disabled = 1;
         shown++;
       }
     }
@@ -4630,13 +4644,13 @@ void cm_ExecCutscene(G28REC *m) {
     if (party->flags & 0x20) {
       /* the cinemascope letterbox: 75 (scaled) lines off the top and the bottom */
       cm_DialogFrameFlags &= ~0x100;
-      d3_SetViewport((float)d2_ScreenW, d2_ScreenH - d2_ScreenScale * 150.0f, 0,
-                     75.0f * d2_ScreenScale, d3_ZNear, d3_ZFar, d3_ScaleX,
-                     d2_ScreenW, d2_ScreenH);
-      d2_DirtyRect.right = 0;
-      d2_DirtyRect.left = d2_ScreenW;
-      d2_DirtyRect.top = (int)(d2_ScreenScale * 75.0f);
-      d2_DirtyRect.bottom = (int)(d2_ScreenH - d2_ScreenScale * 75.0f);
+      d3_SetViewport((float)d2_ScreenWidth, d2_ScreenHVar - d2_ScreenScale * 150.0f, 0,
+                     75.0f * d2_ScreenScale, d3_fZNear, d3_flFarZ, d3_ScaleXVal,
+                     d2_ScreenWidth, d2_ScreenHVar);
+      d2_rRectDirty.right = 0;
+      d2_rRectDirty.left = d2_ScreenWidth;
+      d2_rRectDirty.top = (int)(d2_ScreenScale * 75.0f);
+      d2_rRectDirty.bottom = (int)(d2_ScreenHVar - d2_ScreenScale * 75.0f);
       if (sv_PanelEnabled != 0) {
         sv_SetPanelEnabled(0);
         panel = 1;
@@ -4659,7 +4673,7 @@ void cm_ExecCutscene(G28REC *m) {
   cut_RandSeed(party->seed);
   sprintf(buf, "Exec Cutscene(Mainfunc) <Type = %i>", party->kind);
   cm_CurrentFight = party;
-  cm_Kinds[party->kind].run(party);
+  cm_KindsArr[party->kind].run(party);
   d2_CloseView(party->window);
   cm_TextBox = savedBox;
   if (cm_SkipEvents == 0) {
@@ -4670,31 +4684,31 @@ void cm_ExecCutscene(G28REC *m) {
     cm_SceneDuration = 10;
     tb_CloseFunction(cm_SceneTick);
     for (i = 0; i < shown; i++)
-      d2_Objs[cm_DisabledObjs[i]].disabled = 0;
+      d2_Objs_ptr[cm_DisabledObjsArr[i]].disabled = 0;
     if ((party->flags & 0x20) &&
         (!(party->flags & 0x40) || (party->flags & 1))) {
       d3_SetViewport((float)(sv_ViewRectRight - sv_ViewRectLeft),
                      (float)(sv_ViewRectBottom - sv_ViewRectTop),
-                     (float)sv_ViewRectLeft, (float)sv_ViewRectTop, d3_ZNear,
-                     d3_ZFar, d3_ScaleX, d2_ScreenW, d2_ScreenH);
-      d2_DirtyRect.right = rect[2];
-      d2_DirtyRect.left = rect[0];
-      d2_DirtyRect.top = rect[1];
-      d2_DirtyRect.bottom = rect[3];
+                     (float)sv_ViewRectLeft, (float)sv_ViewRectTop, d3_fZNear,
+                     d3_flFarZ, d3_ScaleXVal, d2_ScreenWidth, d2_ScreenHVar);
+      d2_rRectDirty.right = rect[2];
+      d2_rRectDirty.left = rect[0];
+      d2_rRectDirty.top = rect[1];
+      d2_rRectDirty.bottom = rect[3];
       if (panel != 0 && !(party->flags & 0x40)) {
         sv_SetPanelEnabled(1);
         sv_RedrawScreen();
       }
     }
-    d3if_SelectScene(cm_SavedScene, 0);
+    d3if_SelectScene(cm_StoredScene, 0);
     if (d3_Sky != 0)
       d3sky_Init(d3_Sky, 1);
-    sv_ViewPos.x = pos[0];
-    sv_ViewPos.y = pos[1];
-    sv_ViewPos.z = pos[2];
-    sv_ViewRot.x = rot[0];
-    sv_ViewRot.y = rot[1];
-    sv_ViewRot.z = rot[2];
+    sv_CamPos_arr.x = pos[0];
+    sv_CamPos_arr.y = pos[1];
+    sv_CamPos_arr.z = pos[2];
+    sv_ViewRotEntries.x = rot[0];
+    sv_ViewRotEntries.y = rot[1];
+    sv_ViewRotEntries.z = rot[2];
     d3_SetFogSet(0, 1, 0);
     d3_FogByDistance = savedFog;
     cm_SpeedFactor = savedSpeed;
@@ -4705,7 +4719,7 @@ void cm_ExecCutscene(G28REC *m) {
     if (cm_SceneFade != 0) {
       d2_ReleaseFade(cm_SceneFade);
       cm_SceneFade = 0;
-      d2_StartFade(0, 0, d2_ScreenW, d2_ScreenH, "BLACK", 0x5a, 10);
+      d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 10);
     }
   }
   cm_ResetCutInfos(party);
@@ -4734,7 +4748,7 @@ void cm_ExecCutscene(G28REC *m) {
     }
   }
   cm_CurrentFight = 0;
-  evt_NoGroup = cm_SavedNoGroup;
+  evt_NoGroup = cmscene_SavedGroupNo;
 }
 /* 0x4e4870, 1 when the character id is one of the scene party m's members and still exists */
 
@@ -4876,10 +4890,10 @@ int cm_CutsceneReady(G28REC *party) {
     sv_PumpNet();
   return cm_GetSlotState(h) != 2;
 }
-/* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties (used, not flags 1 / 4): a party without an owner
+/* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties_arr (used, not flags 1 / 4): a party without an owner
    gets the player's character in the local run (or cm_NetFlags & 8); within the hour before its time the owner asks
    cm_CutsceneReady (-1: again in 5 minutes, 0: in 30, from 22 o'clock on 9 hours later) and the kind's check
-   (cm_Kinds[].check; 0 cancels the party, message 0x58). Once its time has come the party is done when it has no check, when
+   (cm_KindsArr[].check; 0 cancels the party, message 0x58). Once its time has come the party is done when it has no check, when
    the player's character is a member of it running in its own party (flags 0x80) or owns it with flags 2; else it is
    dropped (cm_ClearParty). A done party within its hour runs (cm_ExecCutscene) and is dropped */
 
@@ -4889,7 +4903,7 @@ int cm_UpdateParties(void) {
   int i, k;
 
   for (i = 0; i < 96; i++) {
-    p = &cm_Parties[i];
+    p = &cm_Parties_arr[i];
     if (p->used == 0 || (p->flags & 5))
       continue;
     soon = p->time;
@@ -4897,7 +4911,7 @@ int cm_UpdateParties(void) {
     if (p->host == -1 && ((cm_NetFlags & 8) || (ai_GameFlags & 8)))
       p->host = ai_Chars[ai_PlayerId].netId;
     if (ai_Chars[ai_PlayerId].netId == p->host && p->state == 0 &&
-        gm_CompareTime(&ai_Time, &soon) > 0) {
+        gm_CompareTime(&ai_Time_rec, &soon) > 0) {
       k = cm_CutsceneReady(p);
       if (k == -1) {
         gm_AddTime(&p->time, 0, 5, 0);
@@ -4911,14 +4925,14 @@ int cm_UpdateParties(void) {
           gm_AddTime(&p->time, 9, 0, 0);
         continue;
       }
-      if (cm_Kinds[p->kind].check != 0 && cm_Kinds[p->kind].check(p) == 0) {
+      if (cm_KindsArr[p->kind].check != 0 && cm_KindsArr[p->kind].check(p) == 0) {
         cm_SendCancelParty(p->id);
         continue;
       }
     }
-    if (cm_Kinds[p->kind].check == 0 && gm_CompareTime(&ai_Time, &p->time) > 0)
+    if (cm_KindsArr[p->kind].check == 0 && gm_CompareTime(&ai_Time_rec, &p->time) > 0)
       p->done = 1;
-    if (gm_CompareTime(&ai_Time, &p->time) > 0 && p->done == 0) {
+    if (gm_CompareTime(&ai_Time_rec, &p->time) > 0 && p->done == 0) {
       if (cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, p) != 0 &&
           (p->flags & 0x80)) {
         if (ai_Chars[ai_PlayerId].partyId == p->id)
@@ -4928,7 +4942,7 @@ int cm_UpdateParties(void) {
       else
         cm_ClearParty(p->id);
     }
-    if (gm_CompareTime(&ai_Time, &soon) > 0 && p->done != 0) {
+    if (gm_CompareTime(&ai_Time_rec, &soon) > 0 && p->done != 0) {
       sv_QuickJump.panelFlag = 0;
       cm_ExecCutscene(p);
       cm_ClearParty(p->id);
@@ -4944,10 +4958,10 @@ G28REC *cm_FirstPendingParty(void) {
 
   best = (unsigned int)-1;
   for (i = 0; i < 96; i++) {
-    if (cm_Parties[i].used != 0 && cm_Parties[i].id != -1 &&
-        (cm_Parties[i].flags & 1) != 0 &&
-        best >= (unsigned int)cm_Parties[i].id)
-      best = cm_Parties[i].id;
+    if (cm_Parties_arr[i].used != 0 && cm_Parties_arr[i].id != -1 &&
+        (cm_Parties_arr[i].flags & 1) != 0 &&
+        best >= (unsigned int)cm_Parties_arr[i].id)
+      best = cm_Parties_arr[i].id;
   }
   if (best != (unsigned int)-1)
     return cm_PartyById(best);
@@ -4986,9 +5000,9 @@ G28REC *cm_FindPartyOfKind(int a, int b) {
   int i;
 
   for (i = 0; i < 96; i++) {
-    if (cm_Parties[i].used != 0 && cm_Parties[i].kind == a &&
-        cm_Parties[i].thing == b)
-      return &cm_Parties[i];
+    if (cm_Parties_arr[i].used != 0 && cm_Parties_arr[i].kind == a &&
+        cm_Parties_arr[i].thing == b)
+      return &cm_Parties_arr[i];
   }
   return 0;
 }
@@ -4998,8 +5012,8 @@ G28REC *cm_PartyById(int id) {
   int i;
 
   for (i = 0; i < 96; i++) {
-    if (cm_Parties[i].used != 0 && cm_Parties[i].id == id)
-      return &cm_Parties[i];
+    if (cm_Parties_arr[i].used != 0 && cm_Parties_arr[i].id == id)
+      return &cm_Parties_arr[i];
   }
   return 0;
 }
@@ -5014,15 +5028,15 @@ CMCUTINFO *cm_CutInfoById(int id) {
   }
   return 0;
 }
-/* 0x4e5120, the first free scene party record of cm_Parties (id -1), 0 without; cm_AllocParty stores a
+/* 0x4e5120, the first free scene party record of cm_Parties_arr (id -1), 0 without; cm_AllocParty stores a
    new party there */
 
 G28REC *cm_FreePartySlot(void) {
   int i;
 
   for (i = 0; i < 96; i++) {
-    if (cm_Parties[i].id == -1)
-      return &cm_Parties[i];
+    if (cm_Parties_arr[i].id == -1)
+      return &cm_Parties_arr[i];
   }
   return 0;
 }
@@ -5104,7 +5118,7 @@ int cm_RemovePartyMember(int id, int who) {
 void cut_RandSeed(unsigned int seed) {
   char buf[0x40];
 
-  cut_RandState = seed;
+  cut_RandomState = seed;
   sprintf(buf, "cut_randseed: %i", seed);
 }
 /* 0x4e52c0, the seed (logged "cut_getrandseed: %i") */
@@ -5112,8 +5126,8 @@ void cut_RandSeed(unsigned int seed) {
 unsigned int cut_GetRandSeed(void) {
   char buf[0x40];
 
-  sprintf(buf, "cut_getrandseed: %i", cut_RandState);
-  return cut_RandState;
+  sprintf(buf, "cut_getrandseed: %i", cut_RandomState);
+  return cut_RandomState;
 }
 /* 0x4e52f0, a random number below n (logged "cut_rnd: %i"), 0 for n == 0 */
 
@@ -5122,19 +5136,31 @@ unsigned int cm_Random(unsigned int n) {
 
   if (n == 0)
     return 0;
-  cut_RandState = cut_RandState * 0x41c64e6d + 0x3039;
-  sprintf(buf, "cut_rnd: %i", (cut_RandState >> 16) % 0x7fffu);
-  return ((cut_RandState >> 16) % 0x7fffu) % n;
+  cut_RandomState = cut_RandomState * 0x41c64e6d + 0x3039;
+  sprintf(buf, "cut_rnd: %i", (cut_RandomState >> 16) % 0x7fffu);
+  return ((cut_RandomState >> 16) % 0x7fffu) % n;
 }
 /* 0x4e5360, a random float in [0, 1) (logged "cut_rndfloat: %f") */
 
 double cm_RandomFloat(void) {
   char buf[0x40];
 
-  cut_RandState = cut_RandState * 0x41c64e6d + 0x3039;
+  cut_RandomState = cut_RandomState * 0x41c64e6d + 0x3039;
   sprintf(buf, "cut_rndfloat: %f",
-          (float)((cut_RandState >> 16) % 0x7fffu) * 3.0518509e-5f);
-  return (float)((cut_RandState >> 16) % 0x7fffu) * 3.0518509e-5f;
+          (float)((cut_RandomState >> 16) % 0x7fffu) * 3.0518509e-5f);
+  return (float)((cut_RandomState >> 16) % 0x7fffu) * 3.0518509e-5f;
+}
+/* unlinked, removed by /OPT:REF: the first user of "pfl_", "vg_" and "!vg_" (cmscene's strings after
+   cm_RandomFloat's, before cm_MessageBox's; their first surviving users are f3init's scene callbacks): 1 when
+   obj is a plant or vegetation object of the scene that hangs on no per-vertex-lit parent (as ai_VgFilter tests
+   it). The body is ours; its size class (raw 112 bytes) belongs to the /OPT:ICF survivor fit
+   (notes/vc6-data.md, "Whole-exe: ICF survivors (s18)") */
+
+int cm_IsVegetation(D3OBJECT *o) {
+  if (o->parent != 0 && o->parent->kind == 1)
+    return 0;
+  return strncmp(o->name, "pfl_", 4) == 0 || strncmp(o->name, "vg_", 3) == 0 ||
+         strncmp(o->name, "!vg_", 4) == 0;
 }
 /* 0x4e53e0, the progress of the dialog dlg: with c set the clock 0x6333cc and the duration a are stored (and the window cleared, 0x475e40);
    else the left percent of the duration is the value; the slider (0x475cb0, 0 .. 100) is set to it, returned */
@@ -5191,7 +5217,7 @@ int cm_MessageBox(intptr_t id, int flags) {
   radio = d2_CreateRadioGroup(0);
   for (i = 0; i < d2_LastWindowPtr->nobjs; i++) {
     k = d2_LastWindowPtr->objs[i];
-    if (d2_Objs[k].type != 0x40)
+    if (d2_Objs_ptr[k].type != 0x40)
       d2_RadioAdd(radio, k);
   }
   d2_RadioSelect(radio, 0);
@@ -5204,10 +5230,10 @@ int cm_MessageBox(intptr_t id, int flags) {
     d2_MenuNavigate(radio);
     if (flags & 0x40)
       d2_RaiseViewWindows(win);
-    if (d2_ClickedId == 0 && d2_HitWindow == textwin) {
-      ret = d2_Radios[radio].sel + 1;
+    if (d2_ClickId == 0 && d2_HitWindow == textwin) {
+      ret = d2_arRadios[radio].sel + 1;
       sv_PopRequest = 1;
-    } else if (d2_ClickedId == 1 && d2_HitWindow == textwin || kb_Last == 1) {
+    } else if (d2_ClickId == 1 && d2_HitWindow == textwin || dii_Last == 1) {
       ret = 0;
       sv_PopRequest = 1;
     }
@@ -5228,11 +5254,11 @@ int cm_MessageBox(intptr_t id, int flags) {
 
 void cm_RegisterSceneKind(int kind, void (*run)(), void (*cb4)(), void (*cb8)(),
                           int (*check)(), char flag) {
-  cm_Kinds[kind].run = run;
-  cm_Kinds[kind].askPlayer = cb4;
-  cm_Kinds[kind].askOther = cb8;
-  cm_Kinds[kind].check = check;
-  cm_Kinds[kind].allAtOnce = flag;
+  cm_KindsArr[kind].run = run;
+  cm_KindsArr[kind].askPlayer = cb4;
+  cm_KindsArr[kind].askOther = cb8;
+  cm_KindsArr[kind].check = check;
+  cm_KindsArr[kind].allAtOnce = flag;
 }
 /* 0x4e5770, the init of the scene code: the party records are cleared (id -1) and the scene kinds are registered: 0 the picture show (0x4e0010), 1 the council
    votes (0x4d8e20), 2 the trial (0x4db700), 3 the fight (0x4d63e0), 4 the duel, 5 the execution, 6 the wedding, 7 the birth, 8 the death, 9 the bankruptcy, 10
@@ -5241,9 +5267,9 @@ void cm_RegisterSceneKind(int kind, void (*run)(), void (*cb4)(), void (*cb8)(),
 void cm_InitScenes(void) {
   int i;
 
-  memset(cm_Parties, 0, 0x6780);
+  memset(cm_Parties_arr, 0, 0x6780);
   for (i = 0; i < 96; i++)
-    cm_Parties[i].id = -1;
+    cm_Parties_arr[i].id = -1;
   cm_RegisterSceneKind(0, cm_RunPictureShow, d3io_NoopCallback, 0, 0, 0);
   cm_RegisterSceneKind(1, cm_RunCouncilSession, cm_SessionAskPlayer,
                        cm_SessionAskAI, 0, 0);

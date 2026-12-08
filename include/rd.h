@@ -29,7 +29,7 @@ typedef struct
 #include "rd_types.h" /* G15BK, G15PLANT */
 
 typedef struct G15ROAD { /* 0x1020 bytes, rd_Road */
-  struct D3FLMAP *map;   /* 0x00, the town's terrain map (d3_Scenes[0].map) */
+  struct D3FLMAP *map;   /* 0x00, the town's terrain map (d3_Scenes_afa5[0].map) */
   struct D3SM
       *grid; /* 0x04, d3sm_Create's grid: its entries' type 6 / 0xb is a road */
   int simple; /* 0x08, the ground type "EINFACHER_WEG" (2 if none) */
@@ -54,7 +54,7 @@ extern G15ROAD rd_Road; /* 0xf81300 */
 
 extern G15TREE veg_Types[]; /* 0x602860 */
 extern int veg_NextId;      /* 0x6f0748, the next plant id */
-extern char ai_DataPath[];  /* 0x75dca0, the data path */
+extern char ai_aDataPathname[];  /* 0x75dca0, the data path */
 extern struct D3FLMAP
     *d3_Terrain; /* 0x633738, d3_fl.c: the current terrain map */
 

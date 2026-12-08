@@ -36,7 +36,7 @@ typedef struct
                 object starts with the active flag */
   int active; /* +0x00, sv_BandActive: 1 while the band is dragged */
   int x0,
-      y0; /* +0x04, the corner where the band started (the mouse at the start, clamped to d3_Viewport) */
+      y0; /* +0x04, the corner where the band started (the mouse at the start, clamped to d3engine_ViewportInfo) */
   int x1, y1; /* +0x0c, the corner at the mouse (not ordered against x0 / y0) */
 } SVBAND;
 
@@ -59,7 +59,7 @@ typedef struct
 } SVBOOK;
 
 typedef struct
-    SVBUBBLE { /* 0x10c bytes, a speech bubble over a character (sv_Bubbles) */
+    SVBUBBLE { /* 0x10c bytes, a speech bubble over a character (sv_BubblesArray) */
   int text;    /* +0x000, the txt_Ptrs id shown when name is empty */
   int time;    /* +0x004, d3_Time when it was shown (freed 300 ms later) */
   struct CHARACTER *ch; /* +0x008, the character it belongs to, 0 = free */

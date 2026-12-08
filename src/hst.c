@@ -1034,7 +1034,7 @@ int ai_CommandFest(G12ROW *row, int slot, char *fmt) {
     /* clang-format off */
     msg.thiefClass = 0;     /* @original a byte store at 0x58 (the field's name is the thief message's) */
     /* clang-format on */
-    msg.time = ai_Time;
+    msg.time = ai_Time_rec;
     msg.time.hour = 12;
     msg.time.min = 0;
     cm_SendLongMessage(&msg);
@@ -1050,7 +1050,7 @@ int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
 
   memset(&msg, 0, sizeof(msg));
   msg.type = 0x7f;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.fromId = -1;
   msg.time.hour = 8;
   msg.time.min = 0;
@@ -1076,7 +1076,7 @@ int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
   msg.fromId = -1;
   msg.flags = 1;
   msg.car = 1;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1097,7 +1097,7 @@ int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
   msg.car = -1;
   msg.flags = 1;
   msg.word9c = 1000;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.time.hour = 7;
   cm_SendLongMessage(&msg);
   return 1;
@@ -1115,7 +1115,7 @@ int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
   msg.car = -1;
   msg.flags = 2;
   msg.word9c = 1000;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.time.hour = 16;
   cm_SendLongMessage(&msg);
   return 1;
@@ -1343,7 +1343,7 @@ int ai_CommandExecution(G12ROW *row, int k, char *fmt) {
       party.members[i] = -1;
     party.used = (unsigned char)n;
     party.flags = 0x22;
-    party.time = ai_Time;
+    party.time = ai_Time_rec;
     gm_AddTime(&party.time, 0x18, 0, 0);
     party.time.hour = 10;
     cm_SendNewParty(&party);
@@ -1482,8 +1482,8 @@ int ai_CommandLawChange(G12ROW *row, int slot, char *fmt) {
    Match-base session: the name array order {KATHOLISCH, EVANGELISCH} (the original copies KATHOLISCH from
    ds:0x601c20 into the lower slot [esp+0x14], so the KATHOLISCH word counts the 1s), the float product
    (float)cnt * p (the original's fild + fimul, an integer imul has no fimul and grows the frame by 8), the
-   d1-before-d2 declaration order, the two zero stores as memset of a 4-byte buffer, and msg.time = ai_Time
-   (byte-identical to msg.time = ai_Time) are the fixes; 165 -> 6 differing
+   d1-before-d2 declaration order, the two zero stores as memset of a 4-byte buffer, and msg.time = ai_Time_rec
+   (byte-identical to msg.time = ai_Time_rec) are the fixes; 165 -> 6 differing
    instructions. Q1 has evidence, Q2..Q7 pass.
    */
 
@@ -1559,7 +1559,7 @@ int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
   msg.flags = 2;
   msg.car = n;
   msg.n = m;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1577,7 +1577,7 @@ int ai_CommandRiot(G12ROW *row, int slot, char *fmt) {
   msg.fromId = -1;
   msg.flags = 1;
   msg.car = 0;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1607,7 +1607,7 @@ int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt) {
   msg.fromId = -1;
   msg.flags = 2;
   msg.car = 4;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.time.hour = 8;
   msg.time.min = 0;
   cm_SendLongMessage(&msg);
@@ -1657,12 +1657,12 @@ int ai_CommandDemand(G12ROW *row, int slot, char *fmt) {
     switch (j) {
     case 0:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks[ai_OwnPlayer].goods[i];
+        p = &gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
         if (p->item != 0 && p->amount != 0) {
           AIWEAPON *r = ai_FindWeaponRecord(p->item);
 
           if (r != 0 && r->id != 0) {
-            e = gm_StockBlocks[ai_OwnPlayer].goods[i];
+            e = gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
             e.mean = (f + 1.0f) * e.demand;
             e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
             cm_SendGoodsRecord(&e, ai_OwnPlayer);
@@ -1672,7 +1672,7 @@ int ai_CommandDemand(G12ROW *row, int slot, char *fmt) {
       break;
     case 1:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks[ai_OwnPlayer].goods[i];
+        p = &gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
         if (p->item != 0 && p->amount != 0 && ai_Goods[p->item].type == 8) {
           e = *p;
           e.mean = (f + 1.0f) * e.demand;
@@ -1683,7 +1683,7 @@ int ai_CommandDemand(G12ROW *row, int slot, char *fmt) {
       break;
     case 2:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks[ai_OwnPlayer].goods[i];
+        p = &gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
         if (p->item != 0 && p->amount != 0 && ai_Goods[p->item].type == 0x20) {
           e = *p;
           e.mean = (f + 1.0f) * e.demand;
@@ -1704,7 +1704,7 @@ int ai_CommandMercenariesPlunder(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i;
 
-  t = ai_Time;
+  t = ai_Time_rec;
   memset(&msg, 0, sizeof(msg));
   t.min = 0;
   for (i = 0; i < 0x300; i++) {
@@ -1729,7 +1729,7 @@ int ai_CommandMercenariesMaraud(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i;
 
-  t = ai_Time;
+  t = ai_Time_rec;
   memset(&msg, 0, sizeof(msg));
   t.min = 0;
   for (i = 0; i < 0x300; i++) {
@@ -1785,7 +1785,7 @@ int ai_CommandViewDonation(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i, n;
 
-  t = ai_Time;
+  t = ai_Time_rec;
   t.hour = 12;
   t.min = 0;
   n = 0;
@@ -1811,7 +1811,7 @@ int ai_CommandParticipation(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
   int i, n;
 
-  t = ai_Time;
+  t = ai_Time_rec;
   t.hour = 10;
   t.min = 0;
   n = 0;
@@ -1854,10 +1854,10 @@ int ai_CommandParticipation(G12ROW *row, int slot, char *fmt) {
 extern int hst_KeyFirst;
 extern int hst_KeyLast;
 extern int hst_KeyNext;
-extern char hst_Key[0x20];
+extern char hst_KeyArray[0x20];
 int hst_ParseDate(int k, int mode, int *year, char *name); /* 0x4b2ed0 */
 
-/* 0x4b1a20, the KOMMENTARE text command (callback 0x601b50[24], name 0x601070[24]): looks for the key hst_Key in
+/* 0x4b1a20, the KOMMENTARE text command (callback 0x601b50[24], name 0x601070[24]): looks for the key hst_KeyArray in
    the list from hst_KeyNext on (entries of 6, up to today); found: sends message 0x52 with its index */
 int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
@@ -1871,7 +1871,7 @@ int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
       (hst_KeyNext < hst_KeyFirst || hst_KeyNext >= hst_KeyLast))
     return 0;
   AI_ZERO(key, 16);
-  G12_COPY(key, hst_Key, strlen(hst_Key));
+  G12_COPY(key, hst_KeyArray, strlen(hst_KeyArray));
   AI_ZERO(name, 16);
   if (!hst_ParseDate(pos, 4, day, name))
     return 0;
@@ -1887,7 +1887,7 @@ int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
       cm_SendLongMessage(&msg);
       return 1;
     }
-    if (day[0] > ai_Time.year)
+    if (day[0] > ai_Time_rec.year)
       break;
     pos += 6;
     if (!hst_ParseDate(pos, 4, day, name))
@@ -1912,7 +1912,7 @@ int ai_CommandPlague(G12ROW *row, int slot, char *fmt) {
   msg.car = n;
   msg.fromId = -1;
   msg.flags = 2;
-  msg.time = ai_Time;
+  msg.time = ai_Time_rec;
   msg.time.hour = 11;
   cm_SendLongMessage(&msg);
   return 1;
@@ -1966,16 +1966,16 @@ void hst_LoadPlayerTexts(void) {
   }
   hst_TextFirst = -1;
   hst_TextLast = -1;
-  sprintf(path, "historie\\text_H_%s", ai_PlayerSlots[ai_OwnPlayer].name);
-  if (txt_Files[txt_FindFile(path)].buf == 0 && !txt_ReloadTextFile(path)) {
+  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_OwnPlayer].name);
+  if (txt_FilesTbl[txt_FindFile(path)].buf == 0 && !txt_ReloadTextFile(path)) {
     hst_TextsOn = 0;
     return;
   }
   k = txt_FindFile(path);
-  hst_TextFirst = txt_Files[k].first;
-  hst_TextLast = txt_Files[k].last;
-  hst_TextCurrent = txt_Files[k].first;
-  G12_ZERO_G(hst_Key, 16);
+  hst_TextFirst = txt_FilesTbl[k].first;
+  hst_TextLast = txt_FilesTbl[k].last;
+  hst_TextCurrent = txt_FilesTbl[k].first;
+  G12_ZERO_G(hst_KeyArray, 16);
   hst_KeyFirst = -1;
   hst_KeyLast = -1;
 }
@@ -1993,7 +1993,7 @@ void hst_ResetPlayerTexts(void) {
       hst_Lists[i].e[j].token = 0xffff;
     }
   }
-  sprintf(path, "historie\\text_H_%s", ai_PlayerSlots[ai_OwnPlayer].name);
+  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_OwnPlayer].name);
   txt_FreeFile(path);
   hst_TextFirst = -1;
   hst_TextLast = -1;
@@ -2029,8 +2029,8 @@ void hst_ResetLists(void) {
     }
   }
   for (i = 0; i < 0x80; i++) {
-    if (strnicmp(txt_Files[i].name, "historie\\", 9) == 0)
-      txt_FreeFile(txt_Files[i].name);
+    if (strnicmp(txt_FilesTbl[i].name, "historie\\", 9) == 0)
+      txt_FreeFile(txt_FilesTbl[i].name);
   }
 }
 /* 0x4b1f90, switches the history texts on / off */
@@ -2046,7 +2046,7 @@ int hst_ParseText_Fake_1st_Pass(char *out, int k) {
 
   open = 0;
   hash = 0;
-  if (!txt_Loaded)
+  if (!txt_LoadVal)
     return 0;
   AI_ZERO(buf, 0x17d0);
   if (k < 0x4800) {
@@ -2221,9 +2221,10 @@ int hst_ParseContext(char *src, char *out, G12ROW *ctx) {
   return r;
 }
 
-char hst_ListModes[2][5] = {
+char hst_ListModes[3][5] = {
     "_SET",
-    "_USE"}; /* 0x601b00, the modes of a list reference: "_SET", "_USE" */
+    "_USE"}; /* 0x601b00, the modes of a list reference: "_SET", "_USE"; three rows as hst_Modes (the original's
+                zeros up to hst_TokenCallbacks 0x601b10 are initialised .data, so they belong to this object) */
 /* clang-format off */
 #define hst_ListModeSet (*(int *)((char *)&hst_ListModes + 0x0))  /* 0x601b00, hst_ListModes[0] ("_SET") as one dword; @original why: the
 readers compare a label's 4-byte tag with the first four characters of the 5-byte mode strings (one dword load each, the
@@ -2242,7 +2243,7 @@ G12ROW *hst_ParseCommandline_1st_Pass(int k) {
   int set, n;
 
   set = 0;
-  if (!txt_Loaded)
+  if (!txt_LoadVal)
     return 0;
   AI_ZERO(buf.text, 0x17d0);
   AI_ZERO(err, 0x100);
@@ -2343,7 +2344,7 @@ int hst_ParseCommandline_2nd_Pass(int k) {
   int started, slot, n, i;
 
   row = 0;
-  if (!txt_Loaded)
+  if (!txt_LoadVal)
     return 0;
   AI_ZERO(buf, 0x17d0);
   AI_ZERO(word, 0x100);
@@ -2572,7 +2573,7 @@ void hst_ParseText_Real(char *out, int k) {
 
   open = 0;
   hash = 0;
-  if (!txt_Loaded)
+  if (!txt_LoadVal)
     return;
   AI_ZERO(buf, 0x17d0);
   if (k < 0x4800) {
@@ -2656,7 +2657,7 @@ void hst_ParseText_Real(char *out, int k) {
 
 /* 0x4b2ed0, leaked name (its message): text k is a date "DD.MM.YYYY..." (DD / MM 00: unknown); *year = YYYY -
    1400; mode 4: name = the text, mode 2: name = "<town>, d <month> y" (as far as known); mode 1: the first 10
-   characters become the key hst_Key. The date is read into a GMDATE record (the original's 12-byte frame slot
+   characters become the key hst_KeyArray. The date is read into a GMDATE record (the original's 12-byte frame slot
    next to buf; day and month stay in memory, the year in a register) */
 int hst_ParseDate(int k, int mode, int *year, char *name) {
   char buf[0x17d0];
@@ -2666,7 +2667,7 @@ int hst_ParseDate(int k, int mode, int *year, char *name) {
   int yr;
 
   known = 0;
-  if (!txt_Loaded || hst_TextFirst == -1)
+  if (!txt_LoadVal || hst_TextFirst == -1)
     return 0;
   AI_ZERO(buf, 0x17d0);
   AI_ZERO(tmp, 16);
@@ -2709,23 +2710,23 @@ int hst_ParseDate(int k, int mode, int *year, char *name) {
     switch (known) {
     case 0:
       txt_Format(name, (intptr_t)"%s, %i %s %i",
-                 ai_PlayerSlots[ai_OwnPlayer].townName, date.day,
+                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.day,
                  date.month + 0x4f, date.year);
       break;
     case 1:
       txt_Format(name, (intptr_t)"%s, %s %i",
-                 ai_PlayerSlots[ai_OwnPlayer].townName, date.month + 0x4f,
+                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.month + 0x4f,
                  date.year);
       break;
     case 2:
       txt_Format(name, (intptr_t)"%s, %i",
-                 ai_PlayerSlots[ai_OwnPlayer].townName, date.year);
+                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.year);
       break;
     }
   }
   if (mode & 1) {
-    G12_ZERO_G(hst_Key, 16);
-    G12_COPY2_G(hst_Key, buf, 10);
+    G12_ZERO_G(hst_KeyArray, 16);
+    G12_COPY2_G(hst_KeyArray, buf, 10);
   }
   return 1;
 }
@@ -2743,7 +2744,7 @@ int hst_NextEvent(char *name, char *out) {
       hst_TextsOn = 0;
       return 4;
     }
-    d = ai_Time.year - year[0];
+    d = ai_Time_rec.year - year[0];
     if (d == 1) {
       r = d;
       hst_ParseText_Real(out, hst_TextCurrent + 1);
@@ -2762,7 +2763,7 @@ int hst_NextEvent(char *name, char *out) {
   return r;
 }
 
-extern D2WIN d2_Wins[];                   /* 0xf8f120 */
+extern D2WIN d2_WinsTbl[];                   /* 0xf8f120 */
 
 /* 0x4b3350, the history dialog: shows the events of last year (0x4b3280) one after the other */
 void hst_LastYearDialog(void) {
@@ -2782,16 +2783,16 @@ void hst_LastYearDialog(void) {
   d2_SetForm(view, 2);
   io_PrintText(TXT_H_CMD_WEITER);
   d2_CreateScrollButtons(-1, -1, d2_LastWindow, win, 0x767);
-  vis = &d2_Wins[win].visible;
+  vis = &d2_WinsTbl[win].visible;
   *vis = 0x18;
   d2_SetForm(view, 1);
   io_PrintText((intptr_t)"$C%s", text);
   d2_SetForm(view, 3);
   io_PrintText((intptr_t)"$C$Z$[%s$]", name);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     sv_ScrollFormAnimate();
-    if (d2_ClickedId == 0) {
+    if (d2_ClickId == 0) {
       AI_ZERO(text, 0x1fb8);
       AI_ZERO(name, 0x100);
       if (hst_NextEvent(name, text) != 1) {
@@ -2826,7 +2827,7 @@ int hst_NextEventCmd(char *name, char *out, int cmd) {
       hst_TextsOn = r; /* 0: the texts end at an entry without a date */
       return 4;
     }
-    d = ai_Time.year - year[0];
+    d = ai_Time_rec.year - year[0];
     if (d == 1) {
       r = d;
       if (!hst_ParseEventText(out, hst_TextCurrent, cmd))
@@ -2864,16 +2865,16 @@ void hst_LastYearCmdDialog(int cmd) {
   d2_SetForm(view, 2);
   io_PrintText(TXT_H_CMD_WEITER);
   d2_CreateScrollButtons(-1, -1, d2_LastWindow, win, 0x767);
-  vis = &d2_Wins[win].visible;
+  vis = &d2_WinsTbl[win].visible;
   *vis = 0x18;
   d2_SetForm(view, 1);
   io_PrintText((intptr_t)"$C%s", text);
   d2_SetForm(view, 3);
   io_PrintText((intptr_t)"$C$Z$[%s$]", name);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     sv_ScrollFormAnimate();
-    if (d2_ClickedId == 0) {
+    if (d2_ClickId == 0) {
       AI_ZERO(text, 0x1fb8);
       AI_ZERO(name, 0x100);
       if (hst_NextEventCmd(name, text, cmd) != 1) {
@@ -2900,16 +2901,16 @@ void hst_LastYearCmdDialog(int cmd) {
 void hst_YearlyHistory(int cmd) {
   int msg[0x1f];
 
-  if ((cm_NetFlags & 8) || net_Conn.s == -1) {
+  if ((cm_NetFlags & 8) || net_Conn_rec.s == -1) {
     msg[0] = GetTickCount();
     cm_SendExSysMessage(5, msg);
   }
   while (hst_SeedPending != 0) {
-    if (net_Conn.closed != 0)
+    if (net_Conn_rec.closed != 0)
       return;
     sv_PumpNet();
   }
-  if (net_Conn.closed == 0 && hst_TextsOn != 0) {
+  if (net_Conn_rec.closed == 0 && hst_TextsOn != 0) {
     if (hst_TextsOn == 1)
       hst_LastYearDialog();
     else if (hst_TextsOn == 2)
@@ -2917,6 +2918,6 @@ void hst_YearlyHistory(int cmd) {
   }
 }
 
-char hst_Key[0x20];  /* 0xf83520, the key to look for */
+char hst_KeyArray[0x20];  /* 0xf83520, the key to look for */
 G12ROW hst_Lists[4]; /* 0xf83540 */
 int hst_SeedPending; /* 0xf83650 */

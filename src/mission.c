@@ -7,7 +7,7 @@
    ai_CountMissionEvent and the completion flag of he.c 0x56ce40). AIFIN.missionMoney (ai.h) holds the five saved
    money statistics of the player record the money conditions read (no writer in the build).
    Open: not included yet (dcp headers conflicts mission HEADER): d2.h; held by own declarations that differ
-   from the owner's: d2_Radios.
+   from the owner's: d2_arRadios.
    unit of rea 8cef7d5b (src/game/unk_4b39f0.c); boundaries in decl/text.dcl */
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,11 +33,11 @@ int ai_ClearMissions(void) {
   memset(ai_Missions, 0, sizeof(ai_Missions));
   return 1;
 }
-/* 0x4b3a10, a random number below n (LCG ai_MissionSeed) */
+/* 0x4b3a10, a random number below n (LCG ai_nSeedMission) */
 
 unsigned int ai_MissionRandom(unsigned int n) {
-  ai_MissionSeed = ai_MissionSeed * 0x41c64e6d + 0x3039;
-  return (*((unsigned short *)&ai_MissionSeed + 1) % 0x7fffu) % n;
+  ai_nSeedMission = ai_nSeedMission * 0x41c64e6d + 0x3039;
+  return (*((unsigned short *)&ai_nSeedMission + 1) % 0x7fffu) % n;
 }
 /* 0x4b3a50, the running mission of the character c (its owner is c's netId) */
 
@@ -56,7 +56,7 @@ void ai_RestartMission(AICHAR *c) {
   G13MIS *e = ai_FindOwnerMission(c);
 
   if (e != 0) {
-    e->time = ai_Time;
+    e->time = ai_Time_rec;
     e->v18 = 0;
     e->progress = 0;
     e->fulfilled = 0;
@@ -250,9 +250,9 @@ int ai_MissionOfferDialog(int type, int id) {
   sprintf(name, "_AUFTRAEGE_VERGABE_HS_%.2d", t->offerSpeech);
   snd = snd_PlayVoice(-7, 0, name, -1);
   while (sv_RunFrame(ai_MissionOfferDialog, id)) {
-    if (dm_L.rup != 0 || d2_ClickedId == 1)
+    if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
-    if (d2_ClickedId == 0) {
+    if (d2_ClickId == 0) {
       r = 1;
       sv_PopRequest = 1;
     }
@@ -271,7 +271,7 @@ typedef struct G13RADIO { /* 0x8c bytes, d2.h's D2RADIO */
   int objs[0x20]; /* 0x0c */
 } G13RADIO;
 
-extern G13RADIO d2_Radios[8]; /* 0xfa5aa0 */
+extern G13RADIO d2_arRadios[8]; /* 0xfa5aa0 */
 void d2_CreateScrollButtons(int x, int y, int win, int obj,
                             int pic);       /* 0x472270 */
 
@@ -295,16 +295,16 @@ int ai_ChooseMissionType(int kind) {
   for (t = ai_FindMissionType(kind, 0); t != 0;
        t = ai_FindMissionType(kind, t)) {
     o = d2_GetWinObj(view, 2, io_PrintText((intptr_t)"%ia[%s]$N", t->text));
-    d2_Objs[o].user = t;
+    d2_Objs_ptr[o].user = t;
     d2_RadioAdd(g, o);
   }
   while (sv_RunFrame(ai_ChooseMissionType, 0x1c6)) {
     d2_MenuNavigate(g);
-    if (dm_L.rup != 0 || kb_Last == 1 || d2_ClickedId == 1)
+    if (dm_L.rup != 0 || dii_Last == 1 || d2_ClickId == 1)
       sv_PopRequest = 1;
-    if (d2_ClickedId != -1 && d2_Radios[g].sel != -1 &&
-        d2_PointerObj == d2_Radios[g].objs[d2_Radios[g].sel]) {
-      t = (G13TYPE *)d2_Objs[d2_Radios[g].objs[d2_Radios[g].sel]].user;
+    if (d2_ClickId != -1 && d2_arRadios[g].sel != -1 &&
+        d2_PointerObj == d2_arRadios[g].objs[d2_arRadios[g].sel]) {
+      t = (G13TYPE *)d2_Objs_ptr[d2_arRadios[g].objs[d2_arRadios[g].sel]].user;
       if (ai_MissionOfferDialog(t->type, sv_FrameMask)) {
         chosen = t->type;
         sv_PopRequest = 1;
@@ -345,11 +345,11 @@ int ai_ChooseMission(void) {
   d2_RadioAdd(g, d2_GetWinObj(view, 0, text));
   while (sv_RunFrame(ai_ChooseMission, sv_FrameMask)) {
     d2_MenuNavigate(g);
-    if (dm_L.rup != 0 || kb_Last == 1 || d2_ClickedId == 1) {
+    if (dm_L.rup != 0 || dii_Last == 1 || d2_ClickId == 1) {
       r = 0xff;
       sv_PopRequest = 1;
     }
-    if (d2_ClickedId == 0) {
+    if (d2_ClickId == 0) {
       if (d2_PointerObj == o0) {
         ai_MissionMode = -1;
         r = 0;
@@ -422,7 +422,7 @@ int ai_ChooseMissionFrom(int n) {
   d2_RadioSelect(g, sel);
   while (sv_RunFrame(ai_ChooseMission, sv_FrameMask)) {
     d2_MenuNavigate(g);
-    if (d2_ClickedId == 0) {
+    if (d2_ClickId == 0) {
       if (d2_PointerObj == o6) {
         ai_MissionMode = -1;
         r = 0xff;
@@ -536,14 +536,14 @@ int ai_CondOldBuilding(AICHAR *c, G13TYPE *t) {
 
   for (b = gm_BuildQuery(2, 4, c->id, 5, 2); b != 0; b = gm_BuildNext()) {
     if (b->type >= 5 && b->ownerNetId == c->netId &&
-        gm_MinutesBetween(&b->created, &ai_Time) > t->threshold)
+        gm_MinutesBetween(&b->created, &ai_Time_rec) > t->threshold)
       return 1;
   }
   return 0;
 }
 /* 0x4b4760, mission condition: c has three buildings of the building type of its job (gm_BuildingTypeOfJob
    of AICHAR.jobId +0x164) that stock every needed good of their type's list (AIBTYPE.slot +0x23 of the
-   0x24d-byte records at ai_BTypes, bit 15 = flag) */
+   0x24d-byte records at ai_BTypesPtr, bit 15 = flag) */
 
 int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
   AIBLD *b;
@@ -557,7 +557,7 @@ int ai_HasThreeStockedBuildings(AICHAR *c, G13TYPE *t) {
   for (b = gm_BuildQuery(2, 4, c->id, 5, k); n < 3 && b != 0;
        b = gm_BuildNext()) {
     ok = 1;
-    bt = &ai_BTypes[b->type];
+    bt = &ai_BTypesPtr[b->type];
     for (j = 0; j < 0x40 && bt->slot[j] != 0; j++) {
       if (!gm_Query(b->objList, 2, 6, 0, bt->slot[j] & 0x7fff)) {
         ok = 0;
@@ -756,7 +756,7 @@ struct ORDSTATS;
 int ai_CondRatingBaseTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
   ORDSTATS e;
 
-  if (ai_Time.year < 10)
+  if (ai_Time_rec.year < 10)
     return 0;
   ord_GetStatistics(&e);
   if (t->goal < e.base)
@@ -896,10 +896,10 @@ int ai_TimedCondition(G13MIS *m, int ok, int min) {
   if (ok) {
     if (m->time.year == 0 && m->time.hour == 0 && m->time.min == 0 &&
         m->time.sec == 0) {
-      m->time.year = ai_Time.year;
-      gm_SetTime(&m->time, ai_Time.hour, ai_Time.min, ai_Time.sec);
+      m->time.year = ai_Time_rec.year;
+      gm_SetTime(&m->time, ai_Time_rec.hour, ai_Time_rec.min, ai_Time_rec.sec);
     }
-    return gm_MinutesBetween(&m->time, &ai_Time) >= min;
+    return gm_MinutesBetween(&m->time, &ai_Time_rec) >= min;
   }
   m->time.year = 0;
   gm_SetTime(&m->time, 0, 0, 0);
@@ -987,7 +987,7 @@ void ai_MissionInfoDialog(int type, int id) {
   while (sv_RunFrame(ai_MissionInfoDialog, id)) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (d2_ClickedId == 0)
+    if (d2_ClickId == 0)
       sv_PopRequest = 1;
   }
   if (view != -1)
@@ -1002,7 +1002,7 @@ void ai_MissionInfoDialog(int type, int id) {
     if (sb_IsPlaying(snd)) {                                                   \
       do {                                                                     \
         sv_RunFrame(0, (id) | 0x80);                                           \
-        if (d2_ClickedId != -1 && d2_PointerObj == (ok)) {                     \
+        if (d2_ClickId != -1 && d2_PointerObj == (ok)) {                     \
           if (sb_IsPlaying(snd))                                               \
             sb_Stop(snd, 1);                                                   \
           break;                                                               \
@@ -1015,7 +1015,7 @@ void ai_MissionInfoDialog(int type, int id) {
     unsigned long _start = d3_Time;                                            \
     while (_start + 0xfa > d3_Time) {                                          \
       sv_RunFrame(0, (id) | 0x80);                                             \
-      if (d2_ClickedId != -1 && d2_PointerObj == (ok))                         \
+      if (d2_ClickId != -1 && d2_PointerObj == (ok))                         \
         break;                                                                 \
     }                                                                          \
   }
@@ -1084,7 +1084,7 @@ void ai_MissionEndDialog(int id) {
   while (sv_RunFrame(ai_MissionEndDialog, id)) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    else if (d2_ClickedId == 0)
+    else if (d2_ClickId == 0)
       sv_PopRequest = 1;
   }
   d2_CloseView(view);
@@ -1129,9 +1129,9 @@ void ai_MissionCompleteDialog(int id) {
                     io_PrintText(TXT_M5_MASTER + 2, TXT_M5_SPIEL_ENDE + 1));
   o3 = d2_GetWinObj(view, 1,
                     io_PrintText(TXT_M5_MASTER + 2, TXT_M5_SPIEL_ENDE + 2));
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       if (d2_PointerObj == o1) {
         nm = ai_NewRandomMission(c->netId, ai_MissionMode, 1);
         msg1[0] = c->netId;
@@ -1211,10 +1211,10 @@ void ai_MissionNextDialog(int id) {
                     io_PrintText(TXT_M5_MASTER + 2, TXT_M5_SPIEL_ENDE + 1));
   o3 = d2_GetWinObj(view, 1,
                     io_PrintText(TXT_M5_MASTER + 2, TXT_M5_SPIEL_ENDE + 2));
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   flags = id | 0x80;
   do {
-    if (d2_ClickedId != -1) {
+    if (d2_ClickId != -1) {
       if (d2_PointerObj == o1) {
         again = 1;
         sv_PopRequest = 1;
@@ -1278,7 +1278,7 @@ void ai_MissionResultDialog(int id) {
   ai_MissionSuccessDialog(t, id);
   d2_SetForm(view, 1);
   io_PrintText(TXT_M5_MASTER + 1, c->id);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (ai_MissionPartner == -1) {
       if (ai_GameOver)
@@ -1309,7 +1309,7 @@ void ai_MissionPartnerDialog(int id) {
   d2_CentreViewWindows(view);
   d2_SetForm(view, 1);
   io_PrintText(TXT_M5_SLAVE, c->id, c->id);
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   do {
     if (ai_MissionPartner == -1) {
       r = (ai_GameOver != 0) + 1;
@@ -1384,63 +1384,13 @@ void ai_MissionCompleteSingle(int id) {
    it (ai_MissionPartner), 0x4b60f0 for the others */
 
 void ai_MissionCompleteSequence(int id) {
-  if (net_Conn.s != -1) {
+  if (net_Conn_rec.s != -1) {
     if (ai_Chars[ai_PlayerId].netId == ai_MissionPartner)
       ai_MissionCompleteByMode(id);
     else
       ai_MissionResultByMode(id);
   } else
     ai_MissionCompleteSingle(id);
-}
-
-/* 0x4b62e0, saves the mission kind and the running missions to f */
-int ai_SaveMissions(void *f) {
-  int i;
-
-  if (f == 0)
-    return 0;
-  if (vfs_fwrite(&ai_MissionMode, 1, 1, f) == -1)
-    return 0;
-  for (i = 0; i < 0x80; i++) {
-    if (vfs_fwrite(&ai_Missions[i].type, 4, 1, f) == -1)
-      return 0;
-    if (vfs_fwrite(&ai_Missions[i].owner, 4, 1, f) == -1)
-      return 0;
-    if (vfs_fwrite(&ai_Missions[i].time, 0x0e, 1, f) == -1)
-      return 0;
-    if (vfs_fwrite(&ai_Missions[i].v18, 4, 1, f) == -1)
-      return 0;
-    if (vfs_fwrite(&ai_Missions[i].progress, 4, 1, f) == -1)
-      return 0;
-    if (vfs_fwrite(&ai_Missions[i].fulfilled, 1, 1, f) == -1)
-      return 0;
-  }
-  return 1;
-}
-
-/* 0x4b63b0, loads the mission kind and the running missions from f (cf. 0x4b62e0) */
-int ai_LoadMissions(void *f) {
-  int i;
-
-  if (f == 0)
-    return 0;
-  if (!ls_Read(&ai_MissionMode, 1, 1, f))
-    return 0;
-  for (i = 0; i < 0x80; i++) {
-    if (!ls_Read(&ai_Missions[i].type, 4, 1, f))
-      return 0;
-    if (!ls_Read(&ai_Missions[i].owner, 4, 1, f))
-      return 0;
-    if (!ls_Read(&ai_Missions[i].time, 0x0e, 1, f))
-      return 0;
-    if (!ls_Read(&ai_Missions[i].v18, 4, 1, f))
-      return 0;
-    if (!ls_Read(&ai_Missions[i].progress, 4, 1, f))
-      return 0;
-    if (!ls_Read(&ai_Missions[i].fulfilled, 1, 1, f))
-      return 0;
-  }
-  return 1;
 }
 
 G13MIS ai_Missions[0x80]; /* 0xf82320 */

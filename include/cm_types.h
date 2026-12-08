@@ -1,5 +1,5 @@
-/* The message records of cm's rings cm_SendRing / cm_RecvPool (G17MSG) and cm_SendStates (G17STAT) and the
-   network game record cm_NetGame (udp_types.h's UDPSERVER) and the crime record CRIME (ai_Crimes), for the units that declare them without the rest of cm.h:
+/* The message records of cm's rings cm_SendRing / cm_RxPoolArr (G17MSG) and cm_TxStates_tbl (G17STAT) and the
+   network game record cm_GameNet (udp_types.h's UDPSERVER) and the crime record CRIME (ai_Crimes), for the units that declare them without the rest of cm.h:
    types only. cm.h includes it. */
 #ifndef CM_TYPES_H
 #define CM_TYPES_H
@@ -387,7 +387,7 @@ typedef struct
 typedef struct
     CRIME { /* 0x2d bytes, a crime record of ai_Crimes (message 0x22, "cm_ExAddStraftat"; saved by gv_WriteCrimes) */
   int id;   /* 0x00, ai_NextCrimeId at the record's creation, -1 when free */
-  AITIME time; /* 0x04, the game time of the crime (ai_Time) */
+  AITIME time; /* 0x04, the game time of the crime (ai_Time_rec) */
   int victim;  /* 0x12, the victim's netId ("opfer") */
   int culprit; /* 0x16, the culprit's netId ("taeter"), -1 when free */
   short count; /* 0x1a, counts down to the record's retirement (0x4f37e0) */
@@ -489,7 +489,7 @@ typedef char cm_AssertCMSESSIONREQ[sizeof(CMSESSIONREQ) == 0x1c ? 1 : -1];
 
 typedef struct
     G17CUTMSG { /* 8 bytes, the data of message 0x26 ("cm_ExSendCutInfo", handler 0x4c9170; the
-                   record itself follows as the joined long message cm_LongMsg) */
+                   record itself follows as the joined long message cm_LongMessage_arr) */
   int playerId; /* 0x00, the player whose cutscene record (CMCUTINFO.playerId) it is */
   int fightId; /* 0x04, the fight it belongs to (*cm_CurrentFight) */
 } G17CUTMSG;
@@ -587,7 +587,7 @@ typedef struct
     G17RELMSG { /* 0x18 bytes, the data of message 0x1b (cm_SendRelations, its handler 0x4c8240) */
   int from;     /* 0x00, the character (netId) whose relation changes */
   int to;       /* 0x04, the character (netId) it is towards */
-  int delta;    /* 0x08, added to ai_Relations[from][to] (kinds 0..2) */
+  int delta;    /* 0x08, added to f3gmt_Relations_tbl[from][to] (kinds 0..2) */
   int kind; /* 0x0c, 0..2 add delta (1 also to the memory, 2 clears it), 3 scales the
                memory of everyone towards `to`, 4 drifts all relations */
   float scale; /* 0x10, ai_DifficultyScale (kind 3) */
@@ -605,13 +605,13 @@ typedef struct
 
 typedef struct
     G17ROUTEMSG { /* 8 bytes, the data of message 0x68 (cm_SendSetRoute, its handler 0x4cd220); the route
-                     points (rt.h RTPOINT, 0x40 bytes each) follow as the joined long message cm_LongMsg */
+                     points (rt.h RTPOINT, 0x40 bytes each) follow as the joined long message cm_LongMessage_arr */
   int objId;      /* 0x00, the cart (AIOBJ.objId, gm_FindObjectInst) */
   int count;      /* 0x04, the points */
 } G17ROUTEMSG;
 
 typedef struct
-    CMLOBBYPLAYER { /* 0x57 bytes, a player of the network lobby: the 8 records of cm_LobbyPlayers,
+    CMLOBBYPLAYER { /* 0x57 bytes, a player of the network lobby: the 8 records of cm_LobbyPlayersArr,
                        sent whole by the lobby messages of type 0x5f (kinds 2 and 4) */
   int id; /* 0x00, the player's net id (cm_LobbyPlayerId for this player), 0: a free record */
   int ready; /* 0x04, 1: ready to start (kind 1; cm_LobbyAllReady counts them) */
@@ -644,7 +644,7 @@ typedef struct
   int kind; /* 0x00, 0 the player list, 1 ready, 2 join, 3 leave, 4 a changed player, 5 (0x4cd820), 6 chat */
   union {
     unsigned int list
-        [9]; /* 0x04, kind 0: the count, then the eight player ids (cm_LobbyList) */
+        [9]; /* 0x04, kind 0: the count, then the eight player ids (cm_LobbyLst) */
     struct G17LOBBYSTATE {
       int id;    /* 0x04, the player */
       int value; /* 0x08, kind 1: the ready flag (CMLOBBYPLAYER.ready); kind 3: 1 sets cm_LobbyClosed */
@@ -663,7 +663,7 @@ typedef struct
 
 typedef struct
     G17LOADSIZEMSG { /* 4 bytes, the data of message 8 (cm_SendLoadSize, its handler 0x4c6a90) */
-  int size; /* 0x00, the size of the load buffer mem_Alloc gets (cm_LoadSize) */
+  int size; /* 0x00, the size of the load buffer mem_Alloc gets (cm_dwLoadSize) */
 } G17LOADSIZEMSG;
 
 typedef struct
@@ -879,7 +879,7 @@ typedef struct
     G17FIELDS fields;              /* 0x10, messages 0x16 / 0x17 / 0x18 */
     G17SETFIELDMSG setField;       /* 0x10, message 0x19 */
     G17FLOATDELTAMSG floatDelta;   /* 0x10, message 0x1a */
-    int nextEventId; /* 0x10, message 0x1c: the next event id the client adopts (ai_NextEventId); its long message is in cm_LongMsg */
+    int nextEventId; /* 0x10, message 0x1c: the next event id the client adopts (ai_NextEventId); its long message is in cm_LongMessage_arr */
     G17SETHEMSG setHE;               /* 0x10, message 0x1d */
     AITIME time;                     /* 0x10, message 0x1e */
     G17KILLMSG kill;                 /* 0x10, message 0x21 */
@@ -931,7 +931,7 @@ typedef struct
 } G17MSG;
 
 typedef struct
-    G17STAT { /* 10 bytes, cm_SendStates[]: the state of a sent message */
+    G17STAT { /* 10 bytes, cm_TxStates_tbl[]: the state of a sent message */
   unsigned char state; /* 0x00, 0 sent, 1 free, 2 failed */
   unsigned char
       kind; /* 0x01, what value holds: 0 nothing, 1 a character, 2 a building */
@@ -946,7 +946,7 @@ typedef struct
 
 typedef struct
     CMJOIN { /* 0x30 bytes at 0x9367a0 (cm_JoinChar, after the 8 records of
-                cm_LobbyPlayers): the character of a joined saved game, from its LSHDR
+                cm_LobbyPlayersArr): the character of a joined saved game, from its LSHDR
                 (main_JoinNetworkGame) */
   char text1[0x10]; /* 0x00, LSHDR.charText1 */
   char text2[0x10]; /* 0x10, LSHDR.charText2 */
@@ -968,7 +968,7 @@ typedef struct G28REC {
   char pad10[4];
   int thing; /* 0x14; of a fight the defender's building: its type picks the scenario, its role
                 the defender voices */
-  AITIME time;         /* 0x18, when it takes place (ai_Time plus some hours) */
+  AITIME time;         /* 0x18, when it takes place (ai_Time_rec plus some hours) */
   unsigned char flags; /* 0x26 */
   char pad27;
   int state; /* 0x28, 0: the owner still asks cm_CutsceneReady before its time (cm_UpdateParties;
@@ -1027,7 +1027,7 @@ typedef struct G28REC {
 } G28REC;
 typedef char cm_AssertG28REC[sizeof(G28REC) == 0x114 ? 1 : -1];
 
-/* a scene kind (cm_Kinds, 0x92c500, 12 of 0x14 bytes, filled by cm_RegisterSceneKind); the functions are old-style
+/* a scene kind (cm_KindsArr, 0x92c500, 12 of 0x14 bytes, filled by cm_RegisterSceneKind); the functions are old-style
    function pointers: the kinds' functions take their own record types (G28REC * or the fight's view, the ask callbacks'
    context CMSESSIONREQ *, AIPLAN *, CMAUCTION * ..), the dispatch passes the party and the context through */
 typedef struct CMKIND {

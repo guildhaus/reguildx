@@ -1,7 +1,7 @@
 /* lobby.c -- the network lobby (0x589f10 .. 0x58bbd0): the "menu\netlobby" screen lobby_Screen, its
    form parts (lobby_Add* / lobby_Show*), the player / city and profession pickers (Menu\CHOOSEPLAYER,
    Menu\CHOOSEPROFESSION) and this player's lobby record lobby_Player (CMLOBBYPLAYER, cm_types.h) with the
-   "Network" profile of ai_OptionsFile; the lobby messages go through cm.c's cm_Lobby* API.
+   "Network" profile of ai_OptionsFileArray; the lobby messages go through cm.c's cm_Lobby* API.
    Name unknown (@named_by -). Start: the previous unit ends with "gamedata/screenshots/gilde%04i.bmp" 0x62aa58,
    then the globals 0x62aa7c .. 0x62aa88 open this unit's .data block, whose first literal "menu\netlobby" is
    used by 0x589f10 (code seam at the nop fill 0x589f08). End: the literals climb through 0x58ba70; the next block
@@ -30,7 +30,7 @@ void lobby_Nothing(
     void); /* unlinked, defined at the end of the unit (an empty body above its callers would let VC6 drop the calls) */
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
-extern char ai_OptionsFile[288];
+extern char ai_OptionsFileArray[288];
 extern GAPDATA full_data_602568[];
 extern GAPDATA full_data_6230f8[];
 extern GAPDATA full_data_623108[];
@@ -71,7 +71,7 @@ int lobby_ChatShown =
     0; /* 0x6f2680, the chat line count the chat box last showed (lobby_ShowChat grows the box and takes the frame's count when lobby_ChatNewest exceeds it) */
 int lobby_ChatNewest =
     0; /* 0x6f2684, the chat lines of the frame: lobby_ShowChat counts the records as it prints them, then copies it into lobby_ChatShown */
-int lobby_ChatTo; /* 0x6f5e00, the id of the player the chat lines go to (the selected list line), -1: everybody */
+int lobby_ToChat; /* 0x6f5e00, the id of the player the chat lines go to (the selected list line), -1: everybody */
 CMLOBBYPLAYER
 lobby_Player; /* 0x6f5e20, this player's record as sent to the lobby (join / change) */
 CMLOBBYPLAYER *
@@ -80,17 +80,17 @@ int lobby_Rows
     [8]; /* 0x6f5e80, the text control of each line of the player list */
 int lobby_MyRow; /* 0x6f5ea0, the player list line of this player */
 int *
-    lobby_State; /* 0x6f5ea4, cm's lobby state (cm_LobbyState): [1] a lobby message came in */
+    lobby_StatePtr; /* 0x6f5ea4, cm's lobby state (cm_LobbyState): [1] a lobby message came in */
 
 /* 0x589f10, the network lobby screen: clears this player's record lobby_Player, fills it from the "Network"
    profile (or from the joined saved game's character), joins the lobby (cm_LobbyJoin) and fetches the player
    list; without a lobby state or an own record it shows the message box text 0x87 until a right click or
    escape. Then it opens "menu\netlobby" with its chat input, buttons, city, own player and player list and runs
-   the frame loop: enter toggles the chat input and sends the typed line to lobby_ChatTo (0: everybody), the
+   the frame loop: enter toggles the chat input and sends the typed line to lobby_ToChat (0: everybody), the
    ready button toggles ready, the character button (when not ready) runs the player and profession pickers and
    sends the changed record, a click on a player line selects it as the chat target, the leave button leaves
    (returns -1, as does a lost connection); all players ready pops the screen. On leaving it writes the own
-   record back to init_PlayerProfile and the "Network" profile. */
+   record back to init_PlayerProfileData and the "Network" profile. */
 int lobby_Screen(void) {
   char buf[256];
   char text[256];
@@ -107,14 +107,14 @@ int lobby_Screen(void) {
   cm_LobbyClearChat();
   AI_ZERO_AT(offset lobby_Player, 0x57);
   lobby_List = 0;
-  lobby_ChatTo = -1;
-  lobby_State = cm_LobbyState();
-  if (lobby_State == 0) {
+  lobby_ToChat = -1;
+  lobby_StatePtr = cm_LobbyState();
+  if (lobby_StatePtr == 0) {
     win = d2_OpenForm(0, 0, "misc\\Messagebox_NONE_PERGA");
     d2_CentreViewWindows(win);
     io_PrintText(TXT_NET_ERROR);
-    d2_ClickedId = -1;
-    while (dm_L.rup == 0 && kb_Last != 1) {
+    d2_ClickId = -1;
+    while (dm_L.rup == 0 && dii_Last != 1) {
       if (sv_RunFrame(lobby_Screen, 0x24087) != 0)
         continue;
       d2_CloseView(win);
@@ -125,20 +125,20 @@ int lobby_Screen(void) {
     return 0;
   }
   GetPrivateProfileStringA("Network", "Name", "Vorname", lobby_Player.firstName,
-                           0x20, ai_OptionsFile);
+                           0x20, ai_OptionsFileArray);
   GetPrivateProfileStringA("Network", "Familienname", "Nachname",
-                           lobby_Player.familyName, 0x20, ai_OptionsFile);
+                           lobby_Player.familyName, 0x20, ai_OptionsFileArray);
   lobby_Player.coat =
-      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFile);
+      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFileArray);
   lobby_Player.sex = (unsigned char)GetPrivateProfileIntA(
-      "Network", "Geschlecht", 0, ai_OptionsFile);
+      "Network", "Geschlecht", 0, ai_OptionsFileArray);
   lobby_Player.faith = (unsigned char)GetPrivateProfileIntA(
-      "Network", "Glauben", 0, ai_OptionsFile);
+      "Network", "Glauben", 0, ai_OptionsFileArray);
   lobby_Player.job = (unsigned char)GetPrivateProfileIntA("Network", "Beruf", 0,
-                                                          ai_OptionsFile);
+                                                          ai_OptionsFileArray);
   slot = gm_TitleGroup(lobby_Player.job);
   lobby_Player.job = gm_TitleNumber(slot, 1);
-  init_PlayerProfile.status = 0x10;
+  init_PlayerProfileData.status = 0x10;
   lobby_Player.status = 0x10;
   lobby_Player.reserved = -1;
   lobby_Player.talents[0] = 0x5a;
@@ -146,7 +146,7 @@ int lobby_Screen(void) {
   lobby_Player.talents[2] = 0x78;
   lobby_Player.talents[3] = 0x46;
   lobby_Player.talents[4] = 0x5a;
-  if (cm_NetGame.flags == 0x7f) {
+  if (cm_GameNet.flags == 0x7f) {
     lobby_Player.job = (unsigned char)cm_JoinChar.char164;
     lobby_Player.sex = (unsigned char)cm_JoinChar.char09;
     lobby_Player.faith = (unsigned char)cm_JoinChar.char0c;
@@ -175,8 +175,8 @@ int lobby_Screen(void) {
     win = d2_OpenForm(0, 0, "misc\\Messagebox_NONE_PERGA");
     d2_CentreViewWindows(win);
     io_PrintText(TXT_NET_ERROR);
-    d2_ClickedId = -1;
-    while (dm_L.rup == 0 && kb_Last != 1) {
+    d2_ClickId = -1;
+    while (dm_L.rup == 0 && dii_Last != 1) {
       if (sv_RunFrame(lobby_Screen, 0x24087) != 0)
         continue;
       d2_CloseView(win);
@@ -198,37 +198,37 @@ int lobby_Screen(void) {
   input = d2_GetWinObj(lobby_Form, 0, 0);
   d2_SetObjMax(input, 0x40);
   state = 0;
-  d2_SetObjValue(input, ch_EmptyName);
-  d2_Objs[input].w = 0x26c;
-  d2_Inputs[d2_Objs[input].input].flags |= 0x200;
-  d2_Inputs[d2_Objs[input].input].w = 0x26c;
-  d2_Inputs[d2_Objs[input].input].maxw = 0x26c;
-  d2_ClickedId = -1;
+  d2_SetObjValue(input, "");
+  d2_Objs_ptr[input].w = 0x26c;
+  d2_Inputs_arr[d2_Objs_ptr[input].input].flags |= 0x200;
+  d2_Inputs_arr[d2_Objs_ptr[input].input].w = 0x26c;
+  d2_Inputs_arr[d2_Objs_ptr[input].input].maxw = 0x26c;
+  d2_ClickId = -1;
   do {
     if (state == 0) {
       if (d2_FocusedInput != 0)
         state = 1;
-      else if (kb_Last == 0x1c) {
+      else if (dii_Last == 0x1c) {
         d2_FocusInput(input);
         state = 1;
       }
-    } else if (d2_FocusedInput == 0 || kb_Last == 0x1c) {
+    } else if (d2_FocusedInput == 0 || dii_Last == 0x1c) {
       state = 0;
       strcpy(name, (char *)d2_GetObjValue(input));
-      d2_SetObjValue(input, ch_EmptyName);
+      d2_SetObjValue(input, "");
       if (strlen(name) != 0) {
-        if (lobby_ChatTo != -1)
-          cm_LobbySendChat(lobby_ChatTo, name);
+        if (lobby_ToChat != -1)
+          cm_LobbySendChat(lobby_ToChat, name);
         else
           cm_LobbySendChat(0, name);
       }
     }
-    if (net_Conn.s == -1) {
+    if (net_Conn_rec.s == -1) {
       ret = -1;
       sv_PopRequest = 1;
     } else if (cm_LobbyAllReady() != 0) {
       sv_PopRequest = 1;
-    } else if (d2_ClickedId != -1) {
+    } else if (d2_ClickId != -1) {
       if (d2_PointerObj == lobby_LeaveButton) {
         slot = cm_LobbyLeave();
         while (cm_GetSlotState(slot) == 0)
@@ -239,7 +239,7 @@ int lobby_Screen(void) {
         slot = cm_LobbySetReady(lobby_Me->ready == 0);
         while (cm_GetSlotState(slot) == 0)
           sv_PumpNet();
-        d2_Objs[lobby_Buttons[0]].checked = lobby_Me->ready;
+        d2_Objs_ptr[lobby_Buttons[0]].checked = lobby_Me->ready;
         if (cm_LobbyAllReady() != 0)
           sv_PopRequest = 1;
       } else if (d2_PointerObj == lobby_Buttons[1]) {
@@ -247,19 +247,19 @@ int lobby_Screen(void) {
           slot = cm_LobbySetReady(0);
           while (cm_GetSlotState(slot) == 0)
             sv_PumpNet();
-          d2_Objs[lobby_Buttons[0]].checked = lobby_Me->ready;
+          d2_Objs_ptr[lobby_Buttons[0]].checked = lobby_Me->ready;
         }
         if (lobby_Me->ready == 0 && lobby_ChoosePlayer(0x24087, 1) != 0) {
-          strcpy(lobby_Player.firstName, init_PlayerProfile.firstName);
-          strcpy(lobby_Player.familyName, init_PlayerProfile.familyName);
-          lobby_Player.coat = init_PlayerProfile.coat - 0x59a;
-          lobby_Player.sex = init_PlayerProfile.sex;
-          lobby_Player.faith = init_PlayerProfile.faith;
+          strcpy(lobby_Player.firstName, init_PlayerProfileData.firstName);
+          strcpy(lobby_Player.familyName, init_PlayerProfileData.familyName);
+          lobby_Player.coat = init_PlayerProfileData.coat - 0x59a;
+          lobby_Player.sex = init_PlayerProfileData.sex;
+          lobby_Player.faith = init_PlayerProfileData.faith;
           slot = cm_LobbyUpdatePlayer(&lobby_Player);
           while (cm_GetSlotState(slot) == 0)
             sv_PumpNet();
           if (lobby_ChooseProfession(0x24087) != 0) {
-            lobby_Player.job = init_PlayerProfile.job;
+            lobby_Player.job = init_PlayerProfileData.job;
             slot = cm_LobbyUpdatePlayer(&lobby_Player);
             while (cm_GetSlotState(slot) == 0)
               sv_PumpNet();
@@ -270,25 +270,25 @@ int lobby_Screen(void) {
         sel = -1;
         for (i = 0; i < lobby_List[0]; i++) {
           if (i != lobby_MyRow && d2_PointerObj == lobby_Rows[i]) {
-            d2_Objs[lobby_Rows[i]].checked =
-                d2_Objs[lobby_Rows[i]].checked == 0;
+            d2_Objs_ptr[lobby_Rows[i]].checked =
+                d2_Objs_ptr[lobby_Rows[i]].checked == 0;
             sel = i;
-            if (d2_Objs[lobby_Rows[i]].checked != 0)
-              lobby_ChatTo = lobby_List[i + 1];
+            if (d2_Objs_ptr[lobby_Rows[i]].checked != 0)
+              lobby_ToChat = lobby_List[i + 1];
             else
-              lobby_ChatTo = -1;
+              lobby_ToChat = -1;
             break;
           }
         }
         if (sel >= 0) {
           for (i = 0; i < lobby_List[0]; i++)
             if (sel != i)
-              d2_Objs[lobby_Rows[i]].checked = 0;
+              d2_Objs_ptr[lobby_Rows[i]].checked = 0;
         }
       }
     }
-    d2_ClickedId = -1;
-    if (lobby_State[1] != 0) {
+    d2_ClickId = -1;
+    if (lobby_StatePtr[1] != 0) {
       if (cm_LobbyAllReady() != 0)
         sv_PopRequest = 1;
       else {
@@ -299,30 +299,30 @@ int lobby_Screen(void) {
         lobby_ShowMyPlayer();
         lobby_ShowPlayers();
         lobby_ShowChat();
-        lobby_State[1] = 0;
+        lobby_StatePtr[1] = 0;
       }
     }
   } while (sv_RunFrame(lobby_Screen, 0x24087) != 0);
   d2_CloseView(lobby_Form);
-  init_PlayerProfile.status = 0x12;
-  init_PlayerProfile.job = lobby_Me->job;
-  init_PlayerProfile.sex = lobby_Me->sex;
-  init_PlayerProfile.faith = lobby_Me->faith;
-  init_PlayerProfile.coat = lobby_Me->coat;
-  strcpy(init_PlayerProfile.familyName, lobby_Me->familyName);
-  strcpy(init_PlayerProfile.firstName, lobby_Me->firstName);
-  WritePrivateProfileStringA("Network", "Name", init_PlayerProfile.firstName,
-                             ai_OptionsFile);
+  init_PlayerProfileData.status = 0x12;
+  init_PlayerProfileData.job = lobby_Me->job;
+  init_PlayerProfileData.sex = lobby_Me->sex;
+  init_PlayerProfileData.faith = lobby_Me->faith;
+  init_PlayerProfileData.coat = lobby_Me->coat;
+  strcpy(init_PlayerProfileData.familyName, lobby_Me->familyName);
+  strcpy(init_PlayerProfileData.firstName, lobby_Me->firstName);
+  WritePrivateProfileStringA("Network", "Name", init_PlayerProfileData.firstName,
+                             ai_OptionsFileArray);
   WritePrivateProfileStringA("Network", "Familienname",
-                             init_PlayerProfile.familyName, ai_OptionsFile);
-  sprintf(text, "%d", init_PlayerProfile.coat);
-  WritePrivateProfileStringA("Network", "Wappen", text, ai_OptionsFile);
-  sprintf(text, "%d", init_PlayerProfile.sex);
-  WritePrivateProfileStringA("Network", "Geschlecht", text, ai_OptionsFile);
-  sprintf(text, "%d", init_PlayerProfile.faith);
-  WritePrivateProfileStringA("Network", "Glauben", text, ai_OptionsFile);
-  sprintf(text, "%d", init_PlayerProfile.job);
-  WritePrivateProfileStringA("Network", "Beruf", text, ai_OptionsFile);
+                             init_PlayerProfileData.familyName, ai_OptionsFileArray);
+  sprintf(text, "%d", init_PlayerProfileData.coat);
+  WritePrivateProfileStringA("Network", "Wappen", text, ai_OptionsFileArray);
+  sprintf(text, "%d", init_PlayerProfileData.sex);
+  WritePrivateProfileStringA("Network", "Geschlecht", text, ai_OptionsFileArray);
+  sprintf(text, "%d", init_PlayerProfileData.faith);
+  WritePrivateProfileStringA("Network", "Glauben", text, ai_OptionsFileArray);
+  sprintf(text, "%d", init_PlayerProfileData.job);
+  WritePrivateProfileStringA("Network", "Beruf", text, ai_OptionsFileArray);
   lobby_Nothing();
   return ret;
 }
@@ -331,7 +331,7 @@ char *itoa(int, char *, int);
 char *strupr(char *);
 
 /* 0x58a940, adds the lobby form's buttons: row 4 (sv_ButtonRow) the ready and character buttons into
-   lobby_Buttons, row 8 the leave button; in the single-player mode (cm_NetGame.flags 0x7f) the character button
+   lobby_Buttons, row 8 the leave button; in the single-player mode (cm_GameNet.flags 0x7f) the character button
    is not clickable */
 void lobby_AddButtons(void) {
   d2_SetForm(lobby_Form, 4);
@@ -340,8 +340,8 @@ void lobby_AddButtons(void) {
   d2_SetForm(lobby_Form, 8);
   sv_ButtonRow(d2_LastWindow, 0, &lobby_LeaveButton, 1,
                txt_Ptrs[TXT_LOBBY_BUTTONS + 2]);
-  if (cm_NetGame.flags == 0x7f)
-    d2_Objs[lobby_Buttons[1]].clickDisabled = 1;
+  if (cm_GameNet.flags == 0x7f)
+    d2_Objs_ptr[lobby_Buttons[1]].clickDisabled = 1;
 }
 /* 0x58a9d0, adds the scroll buttons of the lobby's chat: the window of the form's part 5 scrolled by the
    buttons sv_CreateScrollButtons makes in part 6 (its p5 0x35); nothing while the form is not open */
@@ -375,26 +375,26 @@ void lobby_ShowCity(void) {
   io_PrintText((intptr_t)"$C");
   /* @original: both arms are the same code (each with its own players read: the callee-saved pushes stay
      in the prologue) */
-  if (cm_NetGame.flags == 0x3f) {
-    strcpy(name, cm_NetGame.info.game.name);
-    strcpy(city, cm_NetGame.info.game.name);
+  if (cm_GameNet.flags == 0x3f) {
+    strcpy(name, cm_GameNet.info.game.name);
+    strcpy(city, cm_GameNet.info.game.name);
     strupr(name);
-    players = cm_NetGame.info.game.players;
+    players = cm_GameNet.info.game.players;
   } else {
-    strcpy(name, cm_NetGame.info.game.name);
-    strcpy(city, cm_NetGame.info.game.name);
+    strcpy(name, cm_GameNet.info.game.name);
+    strcpy(city, cm_GameNet.info.game.name);
     strupr(name);
-    players = cm_NetGame.info.game.players;
+    players = cm_GameNet.info.game.players;
   }
   sprintf(pic, "_STADTWAPPEN_%s", name);
   obj = d2_FindPic(pic);
   if (obj == -1)
     obj = d2_FindPic("_STADTWAPPEN_BERLIN");
   obj = d2_WinOpenPic(5, 5, obj, d2_LastWindow);
-  x = d2_Objs[obj].w + 0xf;
+  x = d2_Objs_ptr[obj].w + 0xf;
   obj = d2_CreateWinText(x, 0x19, city, d2_LastWindow);
   sprintf(name, "%s: %d", txt_Ptrs[TXT_LOBBY_CITY_INFO + 2], players);
-  d2_CreateWinText(x, d2_Objs[obj].h + 0x1b, name, d2_LastWindow);
+  d2_CreateWinText(x, d2_Objs_ptr[obj].h + 0x1b, name, d2_LastWindow);
 }
 /* 0x58aba0, the current player's info window (384 B): the coat of the player's lobby record, control 3 of the
    lobby form and the chart picture of the coat (5, 10); below the picture the honour title of the sex with the
@@ -415,7 +415,7 @@ void lobby_ShowMyPlayer(void) {
   d2_SetForm(lobby_Form, 3);
   io_PrintText((intptr_t)"$C");
   id = d2_WinOpenPic(5, 10, lobby_Player.coat + 0x59a, d2_LastWindow);
-  x = d2_Objs[id].w + 0xf;
+  x = d2_Objs_ptr[id].w + 0xf;
   if (lobby_Player.sex == 0)
     u = txt_Ptrs[TXT_TITEL_MAENNLICH + 1];
   else
@@ -423,7 +423,7 @@ void lobby_ShowMyPlayer(void) {
   sprintf(text, "%s %s %s", u, lobby_Player.firstName, lobby_Player.familyName);
   y = 10;
   id = d2_CreateWinText(x, y, text, d2_LastWindow);
-  dy = d2_Objs[id].h + 2;
+  dy = d2_Objs_ptr[id].h + 2;
   y += dy;
   if (lobby_Player.sex == 1)
     u = txt_Ptrs[TXT_BERUFE_WEIBLICH + lobby_Player.job];
@@ -486,22 +486,22 @@ void lobby_ShowPlayers(void) {
     sprintf(text, "%s %s %s ", u, p->firstName, p->familyName);
     if (p->ready != 0)
       strcat(text, txt_Ptrs[TXT_LOBBY_READY]);
-    d2_CreateWinText(d2_Objs[id].w + 10, y, text, d2_LastWindow);
-    y = y + 5 + d2_Objs[id].h;
+    d2_CreateWinText(d2_Objs_ptr[id].w + 10, y, text, d2_LastWindow);
+    y = y + 5 + d2_Objs_ptr[id].h;
     lobby_Rows[i] = id;
     if (p == lobby_Me) {
       lobby_MyRow = i;
     } else {
-      d2_Objs[id].interactive = 1;
-      d2_Objs[id].style = 3;
+      d2_Objs_ptr[id].interactive = 1;
+      d2_Objs_ptr[id].style = 3;
     }
-    if (lobby_ChatTo == p->id)
-      d2_Objs[id].checked = 1;
+    if (lobby_ToChat == p->id)
+      d2_Objs_ptr[id].checked = 1;
   }
 }
 
 /* 0x58af50, the choose-player window "Menu\CHOOSEPLAYER" of the network lobby: loads the "Network" profile
-   (name, family name, coat of arms, sex, faith) into init_PlayerProfile, shows the two name inputs, the sex
+   (name, family name, coat of arms, sex, faith) into init_PlayerProfileData, shows the two name inputs, the sex
    and faith button rows and the eight coats of arms (the ones other lobby players hold are disabled), then
    steps through them (state 0 .. 5: Enter takes a name, a click a button, the coat ends it; escape, a right
    click or the exit button go one step back or leave); writes the profile back and returns 1 when the player
@@ -536,18 +536,18 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   ret = 0;
   state = 0;
   GetPrivateProfileStringA("Network", "Name", "Vorname",
-                           init_PlayerProfile.firstName, 0x20, ai_OptionsFile);
+                           init_PlayerProfileData.firstName, 0x20, ai_OptionsFileArray);
   GetPrivateProfileStringA("Network", "Familienname", "Nachname",
-                           init_PlayerProfile.familyName, 0x20, ai_OptionsFile);
-  init_PlayerProfile.coat =
-      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFile) + 0x59a;
-  init_PlayerProfile.sex =
-      GetPrivateProfileIntA("Network", "Geschlecht", 0, ai_OptionsFile);
-  init_PlayerProfile.faith =
-      GetPrivateProfileIntA("Network", "Glauben", 0, ai_OptionsFile);
+                           init_PlayerProfileData.familyName, 0x20, ai_OptionsFileArray);
+  init_PlayerProfileData.coat =
+      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFileArray) + 0x59a;
+  init_PlayerProfileData.sex =
+      GetPrivateProfileIntA("Network", "Geschlecht", 0, ai_OptionsFileArray);
+  init_PlayerProfileData.faith =
+      GetPrivateProfileIntA("Network", "Glauben", 0, ai_OptionsFileArray);
   win = d2_OpenForm(0, 0, "Menu\\CHOOSEPLAYER");
   d2_CentreViewWindows(win);
-  io_TownDisplayName(cm_NetGame.info.game.name, town);
+  io_TownDisplayName(cm_GameNet.info.game.name, town);
   d2_SetForm(win, 1);
   io_PrintText(TXT_M0_PERSOENLICH_VORNAME, town);
   firstIn = d2_GetWinObj(win, 1,
@@ -573,73 +573,73 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   faith1 = row[1];
   d2_SetForm(win, 5);
   io_PrintText(TXT_M0_PERSOENLICH_WAPPEN);
-  perRow = (d2_Wins[d2_LastWindow].w - 0x20) / 0x30;
+  perRow = (d2_WinsTbl[d2_LastWindow].w - 0x20) / 0x30;
   coatGroup = d2_CreateRadioGroup(0);
   for (i = 0; i < 8; i++) {
     id = d2_WinOpenPic((i % perRow) * 0x30 + 0x50, (i / perRow) * 0x30 + 0x20,
                        i + 0x59a, d2_LastWindow);
     coats[i] = id;
-    d2_Objs[id].checkable = 1;
-    d2_Objs[id].checked = 0;
-    d2_Objs[id].highlighted = 0;
-    d2_Objs[id].greyed = 1;
-    d2_Objs[id].style = 3;
+    d2_Objs_ptr[id].checkable = 1;
+    d2_Objs_ptr[id].checked = 0;
+    d2_Objs_ptr[id].highlighted = 0;
+    d2_Objs_ptr[id].greyed = 1;
+    d2_Objs_ptr[id].style = 3;
     d2_RadioAdd(coatGroup, id);
   }
   d2_SetForm(win, 6);
   exitBtn = d2_GetWinObj(win, 6, io_PrintText(TXT_BUTTON_ZURUECK));
-  d2_SetObjValue(firstIn, init_PlayerProfile.firstName);
-  d2_SetObjValue(familyIn, init_PlayerProfile.familyName);
+  d2_SetObjValue(firstIn, init_PlayerProfileData.firstName);
+  d2_SetObjValue(familyIn, init_PlayerProfileData.familyName);
   for (i = 0; i < 8; i++)
-    if (d2_Objs[coats[i]].pic == init_PlayerProfile.coat) {
+    if (d2_Objs_ptr[coats[i]].pic == init_PlayerProfileData.coat) {
       d2_RadioSelect(coatGroup, i);
       break;
     }
   d2_SetObjMax(firstIn, 0xc);
   d2_SetObjMax(familyIn, 0xc);
   sexGroup = d2_CreateRadioGroup(2, male, female);
-  d2_RadioSelect(sexGroup, init_PlayerProfile.sex);
+  d2_RadioSelect(sexGroup, init_PlayerProfileData.sex);
   faithGroup = d2_CreateRadioGroup(2, faith0, faith1);
-  d2_RadioSelect(faithGroup, init_PlayerProfile.faith);
+  d2_RadioSelect(faithGroup, init_PlayerProfileData.faith);
   d2_ClearInput();
-  kb_Last = 0;
+  dii_Last = 0;
   /* the coats of arms the other lobby players hold cannot be taken */
   for (i = 0; i < 8; i++)
-    d2_Objs[coats[i]].clickDisabled = 0;
+    d2_Objs_ptr[coats[i]].clickDisabled = 0;
   for (i = 1; i < 9; i++) {
     if (lobby_List[i] == 0)
       continue;
     p = cm_LobbyFindPlayer(lobby_List[i]);
     if (p == 0 || p->id == 0 || p == lobby_Me)
       continue;
-    d2_Objs[coats[p->coat]].clickDisabled = 1;
-    if (d2_Objs[coats[p->coat]].checked != 0) {
-      d2_Objs[coats[p->coat]].checked = 0;
-      d2_Objs[coats[lobby_Me->coat]].checked = 1;
+    d2_Objs_ptr[coats[p->coat]].clickDisabled = 1;
+    if (d2_Objs_ptr[coats[p->coat]].checked != 0) {
+      d2_Objs_ptr[coats[p->coat]].checked = 0;
+      d2_Objs_ptr[coats[lobby_Me->coat]].checked = 1;
     }
   }
   do {
-    if (lobby_State[1] != 0) {
+    if (lobby_StatePtr[1] != 0) {
       /* a lobby message came in: fetch the player list again */
-      lobby_State[1] = 0;
+      lobby_StatePtr[1] = 0;
       h = cm_LobbyRequestList();
       while (cm_GetSlotState(h) == 0)
         sv_PumpNet();
       lobby_List = cm_LobbyPlayerList();
       for (i = 0; i < 8; i++)
-        d2_Objs[coats[i]].clickDisabled = 0;
+        d2_Objs_ptr[coats[i]].clickDisabled = 0;
       for (i = 0; i < 8; i++) {
         if (lobby_List[i + 1] == 0)
           continue;
         p = cm_LobbyFindPlayer(lobby_List[i + 1]);
         if (p == 0 || p->id == 0 || p == lobby_Me)
           continue;
-        d2_Objs[coats[p->coat]].clickDisabled = 1;
-        d2_Objs[coats[p->coat]].checked = 0;
+        d2_Objs_ptr[coats[p->coat]].clickDisabled = 1;
+        d2_Objs_ptr[coats[p->coat]].checked = 0;
       }
     }
-    if (dm_L.rup != 0 || (d2_ClickedId != -1 && d2_PointerObj == exitBtn) ||
-        kb_Last == 1) {
+    if (dm_L.rup != 0 || (d2_ClickId != -1 && d2_PointerObj == exitBtn) ||
+        dii_Last == 1) {
       /* back one step, or leave from the first */
       if (state == 0) {
         sv_PopRequest = 1;
@@ -663,68 +663,68 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
       redraw = 0;
     }
     if (state == 0) {
-      if (kb_Last == 0x1c) {
-        strcpy(init_PlayerProfile.firstName, (char *)d2_GetObjValue(firstIn));
+      if (dii_Last == 0x1c) {
+        strcpy(init_PlayerProfileData.firstName, (char *)d2_GetObjValue(firstIn));
         state = 1;
         redraw = 1;
-        kb_Last = 0;
+        dii_Last = 0;
       }
     } else if (state == 1) {
-      if (kb_Last == 0x1c) {
-        strcpy(init_PlayerProfile.familyName, (char *)d2_GetObjValue(familyIn));
+      if (dii_Last == 0x1c) {
+        strcpy(init_PlayerProfileData.familyName, (char *)d2_GetObjValue(familyIn));
         state = 2;
         redraw = 1;
-        kb_Last = 0;
+        dii_Last = 0;
       }
     } else if (state == 2) {
       d2_MenuNavigate(sexGroup);
-      if (d2_ClickedId != -1) {
+      if (d2_ClickId != -1) {
         if (d2_PointerObj == male) {
-          init_PlayerProfile.sex = 0;
+          init_PlayerProfileData.sex = 0;
           state = 3;
           redraw = 1;
         } else if (d2_PointerObj == female) {
-          init_PlayerProfile.sex = 1;
+          init_PlayerProfileData.sex = 1;
           state = 3;
           redraw = 1;
         }
       }
     } else if (state == 3) {
       d2_MenuNavigate(faithGroup);
-      if (d2_ClickedId != -1) {
+      if (d2_ClickId != -1) {
         if (d2_PointerObj == faith1) {
-          init_PlayerProfile.faith = 1;
+          init_PlayerProfileData.faith = 1;
           state = 4;
           redraw = 1;
         } else if (d2_PointerObj == faith0) {
-          init_PlayerProfile.faith = 0;
+          init_PlayerProfileData.faith = 0;
           state = 4;
           redraw = 1;
         }
       }
     } else if (state == 4) {
       d2_MenuNavigate(coatGroup);
-      if (kb_Last == 0x1c) {
+      if (dii_Last == 0x1c) {
         state = 5;
         redraw = 1;
       }
-      if (d2_ClickedId >= 0x59a && d2_ClickedId < 0x5a2) {
+      if (d2_ClickId >= 0x59a && d2_ClickId < 0x5a2) {
         /* a coat was clicked: clear the others */
         for (i = 0; i < 8; i++) {
-          if (&d2_Objs[coats[i]] != d2_ClickedObj) {
-            d2_Objs[coats[i]].checked = 0;
-            d2_Objs[coats[i]].highlighted = 0;
-            d2_Objs[coats[i]].greyed = 1;
+          if (&d2_Objs_ptr[coats[i]] != d2_ClickObj) {
+            d2_Objs_ptr[coats[i]].checked = 0;
+            d2_Objs_ptr[coats[i]].highlighted = 0;
+            d2_Objs_ptr[coats[i]].greyed = 1;
           }
         }
         state++;
       }
     } else if (state == 5) {
-      init_PlayerProfile.tool1 = 0;
-      init_PlayerProfile.tool2 = 0;
-      init_PlayerProfile.status = 0x12;
-      init_PlayerProfile.coat =
-          d2_Objs[d2_Radios[coatGroup].objs[d2_Radios[coatGroup].sel]].pic;
+      init_PlayerProfileData.tool1 = 0;
+      init_PlayerProfileData.tool2 = 0;
+      init_PlayerProfileData.status = 0x12;
+      init_PlayerProfileData.coat =
+          d2_Objs_ptr[d2_arRadios[coatGroup].objs[d2_arRadios[coatGroup].sel]].pic;
       /* both arms are 1 in the original too: it keeps the test of ai_MissionMode and the load of b
          and then stores 1 either way */
       if (ai_MissionMode == -1 || b)
@@ -738,23 +738,23 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   d2_RadioClear(faithGroup);
   d2_RadioClear(coatGroup);
   d2_CloseView(win);
-  WritePrivateProfileStringA("Network", "Name", init_PlayerProfile.firstName,
-                             ai_OptionsFile);
+  WritePrivateProfileStringA("Network", "Name", init_PlayerProfileData.firstName,
+                             ai_OptionsFileArray);
   WritePrivateProfileStringA("Network", "Familienname",
-                             init_PlayerProfile.familyName, ai_OptionsFile);
-  itoa(init_PlayerProfile.coat - 0x59a, num, 10);
-  WritePrivateProfileStringA("Network", "Wappen", num, ai_OptionsFile);
-  itoa(init_PlayerProfile.sex, num, 10);
-  WritePrivateProfileStringA("Network", "Geschlecht", num, ai_OptionsFile);
-  itoa(init_PlayerProfile.faith, num, 10);
-  WritePrivateProfileStringA("Network", "Glauben", num, ai_OptionsFile);
+                             init_PlayerProfileData.familyName, ai_OptionsFileArray);
+  itoa(init_PlayerProfileData.coat - 0x59a, num, 10);
+  WritePrivateProfileStringA("Network", "Wappen", num, ai_OptionsFileArray);
+  itoa(init_PlayerProfileData.sex, num, 10);
+  WritePrivateProfileStringA("Network", "Geschlecht", num, ai_OptionsFileArray);
+  itoa(init_PlayerProfileData.faith, num, 10);
+  WritePrivateProfileStringA("Network", "Glauben", num, ai_OptionsFileArray);
   return ret;
 }
 /* 0x58b880, the choose-profession window (496 B): opens "Menu\CHOOSEPROFESSION" with its text and a radio
    group of eleven profession buttons (the kinds 1 .. 7, 0xb, 0xd .. 0xf) at (i % 3) * 0x60 + 100,
    ((i / 3) * 5 + 5) * 0x10, each the picture kind + 0x5a1 captioned with the profession name, interactive,
    style 3; the frame loop navigates the radio group and a click on one of the buttons stores its
-   gm_TitleNumber into init_PlayerProfile.job, raises sv_PopRequest and returns 1 */
+   gm_TitleNumber into init_PlayerProfileData.job, raises sv_PopRequest and returns 1 */
 
 int lobby_ChooseProfession(int param) {
   int ids[22];
@@ -785,20 +785,20 @@ int lobby_ChooseProfession(int param) {
     id = d2_WinOpenPic((i % 3) * 0x60 + 100, ((i / 3) * 5 + 5) * 0x10,
                        ids[i] + 0x5a1, d2_LastWindow);
     ids[i + 0xb] = id;
-    d2_Objs[id].interactive = 1;
-    d2_Objs[id].style = 3;
-    strcpy(d2_Objs[id].caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + ids[i]]);
-    d2_Objs[id].capfont = 0x56;
+    d2_Objs_ptr[id].interactive = 1;
+    d2_Objs_ptr[id].style = 3;
+    strcpy(d2_Objs_ptr[id].caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + ids[i]]);
+    d2_Objs_ptr[id].capfont = 0x56;
     d2_RadioAdd(obj, id);
   }
-  d2_ClickedId = -1;
+  d2_ClickId = -1;
   if (sv_RunFrame(lobby_ChooseProfession, param)) {
     do {
       d2_MenuNavigate(obj);
-      if (d2_ClickedId != -1) {
+      if (d2_ClickId != -1) {
         for (i = 0; i < 0xb; i++) {
           if (d2_PointerObj == ids[i + 0xb]) {
-            init_PlayerProfile.job = gm_TitleNumber(ids[i], 1);
+            init_PlayerProfileData.job = gm_TitleNumber(ids[i], 1);
             sv_PopRequest = 1;
             ret = 1;
             break;
@@ -827,7 +827,7 @@ void lobby_ShowChat(void) {
   id = -1;
   p = cm_LobbyChatFirst();
   d2_SetForm(lobby_Form, 5);
-  height = d2_Wins[d2_LastWindow].contentHeight;
+  height = d2_WinsTbl[d2_LastWindow].contentHeight;
   io_PrintText((intptr_t)"$C");
   lobby_ChatNewest = 0;
   while (p != 0) {
@@ -848,11 +848,11 @@ void lobby_ShowChat(void) {
     p = cm_LobbyChatNextLine();
   }
   if (lobby_ChatNewest > lobby_ChatShown && id >= 0 &&
-      height > d2_Wins[d2_LastWindow].h) {
+      height > d2_WinsTbl[d2_LastWindow].h) {
     lobby_ChatShown = lobby_ChatNewest;
-    d2_Wins[d2_LastWindow].contentHeight = height + 0x18;
-    d2_Wins[d2_LastWindow].scrollY =
-        d2_Wins[d2_LastWindow].contentHeight - d2_Wins[d2_LastWindow].h;
+    d2_WinsTbl[d2_LastWindow].contentHeight = height + 0x18;
+    d2_WinsTbl[d2_LastWindow].scrollY =
+        d2_WinsTbl[d2_LastWindow].contentHeight - d2_WinsTbl[d2_LastWindow].h;
     d2_ScrollWindow(d2_LastWindow);
   }
 }

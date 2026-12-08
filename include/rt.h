@@ -19,9 +19,9 @@ typedef struct RTMARK { /* 8 bytes, rt_Marks[8] */
 extern RTMARK rt_Marks[8];         /* 0xf812a0 */
 extern int rt_MarkCount;           /* 0x6f0750, the marks used */
 extern unsigned char ai_OwnPlayer; /* 0x6f1bc5, the player */
-extern D2OBJ *d2_Objs;             /* 0xf8f080, 0x2ec bytes each (d2.c) */
+extern D2OBJ *d2_Objs_ptr;             /* 0xf8f080, 0x2ec bytes each (d2.c) */
 
-extern int d2_ClickedId;  /* 0xf8a668 */
+extern int d2_ClickId;  /* 0xf8a668 */
 extern int d2_LastWindow; /* 0x6ed938, window created last */
 
 extern RTPOINT *rt_EditRoute; /* 0x6f0758, the route being edited */
@@ -33,7 +33,6 @@ extern struct D2SURF
 extern struct D2SURF *rt_MapSurface;    /* 0x6f26ac, the screen surface */
 extern int ai_MapScrollEnabled;         /* 0x62c26c */
 extern struct D2INPUT *d2_FocusedInput; /* 0x6ed9dc (as d2.h / cm.h) */
-extern char ch_EmptyName[];             /* 0x631090 */
 extern int rt_MarkGroup; /* 0x602a90, a d2 radio group (-1: none) */
 
 void d3_PointToWorld(struct D3OBJECT *obj, struct D3VECTOR *in,

@@ -18,6 +18,7 @@
 #include "mem.h"
 #include "ts_texture.h"
 #include "vfs.h"
+#include "d3_int_io.h" /* the scene file reader next to this loader: rd_object, bio_rd_c / bio_rd_v3 */
 
 /* 0x450860, loads a mesh from its fast chunk file (the cache the BGF loader looks in first); returns 0 when
    there is none */
@@ -128,7 +129,7 @@ D3BGF *d3_FindBGF(char *path, char *name, char *texnames, int ntexsets,
           if (!kept)
             strcpy(m->texnames + off2, mt.name[1]);
         }
-        idx = tex ? (int)(((char *)tex - (char *)d3_Textures) >> 7) : -1;
+        idx = tex ? (int)(((char *)tex - (char *)tst_Textures) >> 7) : -1;
         for (j = 0; j < m->npolys; j++)
           if (m->polys[j].mat == cnt)
             m->polys[j].tex = idx;

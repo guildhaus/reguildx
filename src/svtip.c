@@ -30,7 +30,7 @@ extern GAPDATA full_data_602568[];
 #include "f3init_types.h"
 extern GAPDATA full_data_6024f8[];
 
-extern float d3s_QuadUV[6];
+extern float d3s_QuadUVArr[6];
 extern GAPDATA full_data_5fea38[];
 
 extern GAPDATA full_data_5f36e0[];
@@ -287,9 +287,9 @@ float util_RandomF();
 int ai_DragWindow =
     -1; /* 0x62a8cc, the tooltip view the right-button tooltip handler 0x587e00 opens (-1 = none; sv.c reads it): the first of the .data block before ai_DragObj */
 int ai_DragObj =
-    -1; /* 0x62a8d0, the right-held d2 object (d2_RightHeldObj) whose tooltip ai_DragWindow shows, -1 = none */
+    -1; /* 0x62a8d0, the right-held d2 object (d2_RightHeldObjectVal) whose tooltip ai_DragWindow shows, -1 = none */
 int ai_DragViewWin =
-    -1; /* 0x62a8d4, the first window of the tooltip view ai_DragWindow (d2_Views[].wins[0]), -1 = none */
+    -1; /* 0x62a8d4, the first window of the tooltip view ai_DragWindow (d2_Views_jzo5[].wins[0]), -1 = none */
 struct D3OBJECT *ai_DragPicked =
     0; /* 0x6f266c, the picked object (ai_PickedObject) the tooltip was last opened for, 0 = none */
 int ai_DragCutscene =
@@ -301,12 +301,12 @@ int svg_UnreadBss =
 AIBOOKMARK ai_Bookmarks
     [11]; /* 0x6f5ec0, the function-key building bookmarks (ai_BookmarksInit sets the keys F1 .. F11) */
 
-/* 0x587e00, the right-button tooltip handler: while the right button holds a d2 object (d2_RightHeldObj) it shows
+/* 0x587e00, the right-button tooltip handler: while the right button holds a d2 object (d2_RightHeldObjectVal) it shows
    the tooltip view ai_DragWindow for it. Releasing the button (or a picked object losing the right button) closes
    the view and puts the pointer back in place. A newly picked world object (ai_PickedObject, with the right
    button held) shows the hovered item (sv_HoverItem) or, without one, the object's help tooltip. A new held
-   object is classified by its user record (D2OBJ.user): a character (ai_Chars), a building (ai_Blds: its type),
-   a building type (ai_BTypes), an object (ai_Objects: its goods item) or a goods item (ai_Goods); without a user
+   object is classified by its user record (D2OBJ.user): a character (ai_Chars), a building (ai_lpBuildings: its type),
+   a building type (ai_BTypesPtr), an object (ai_Objects: its goods item) or a goods item (ai_Goods); without a user
    record the object id itself, 0xdf .. 0x426 a goods item, 0x427 .. 0x47e a building type. The old view is
    closed and the tooltip of the kind opened (items of the types 0x20 / 0x17 / 0x25 / 0x27 the item tooltip,
    others the upgrade tooltip); while a view is up it is raised and d2_CutsceneActive is kept set */
@@ -322,7 +322,7 @@ void ai_HandleItemDrag(void) {
   bkind = 0;
   ch = 0;
   sel = 0;
-  if ((d2_RightHeldObj == -1 && ai_DragObj != -1) ||
+  if ((d2_RightHeldObjectVal == -1 && ai_DragObj != -1) ||
       (ai_DragPicked != 0 && dm_L.rhold == 0 && ai_DragWindow != -1)) {
     d2_CloseView(ai_DragWindow);
     ai_DragPicked = 0;
@@ -333,7 +333,7 @@ void ai_HandleItemDrag(void) {
     sel = 0;  /* @original: a dead reset, stored to sel's frame slot (still 0 here) */
     /* clang-format on */
     di_Absolute = 1;
-    di_SetMousePos(d2_MouseX, d2_MouseY);
+    di_SetMousePos(d2_iMouseX, gfx_MouseY_val);
   }
   if (ai_PickedObject != 0 && ai_DragPicked != ai_PickedObject &&
       dm_L.rhold != 0) {
@@ -346,8 +346,8 @@ void ai_HandleItemDrag(void) {
     ai_DragPicked = ai_PickedObject;
     ai_DragObj = -1;
   }
-  if (d2_RightHeldObj != -1 && d2_RightHeldObj != ai_DragObj) {
-    user = d2_Objs[d2_PointerObj].user;
+  if (d2_RightHeldObjectVal != -1 && d2_RightHeldObjectVal != ai_DragObj) {
+    user = d2_Objs_ptr[d2_PointerObj].user;
     if (user != 0) {
       if ((char *)user >= (char *)&ai_Chars[0] &&
           (char *)user <
@@ -355,18 +355,18 @@ void ai_HandleItemDrag(void) {
         ch = user;
         if (ch->id == 0xffff)
           ch = 0;
-      } else if ((char *)user >= (char *)ai_Blds &&
+      } else if ((char *)user >= (char *)ai_lpBuildings &&
                  (char *)user <
-                     (char *)&ai_Blds
-                         [0x100]) { /* ai_Blds[0x100]: one past the table */
+                     (char *)&ai_lpBuildings
+                         [0x100]) { /* ai_lpBuildings[0x100]: one past the table */
         bkind = ((AIBLD *)user)->type;
         if (bkind >= 0x58)
           bkind = 0;
-      } else if ((char *)user >= (char *)ai_BTypes &&
+      } else if ((char *)user >= (char *)ai_BTypesPtr &&
                  (char *)user <
-                     (char *)&ai_BTypes
-                         [0x58]) { /* ai_BTypes[0x58]: one past the table */
-        bkind = (AIBTYPE *)user - ai_BTypes;
+                     (char *)&ai_BTypesPtr
+                         [0x58]) { /* ai_BTypesPtr[0x58]: one past the table */
+        bkind = (AIBTYPE *)user - ai_BTypesPtr;
       } else if (
           (char *)user >= (char *)ai_Objects &&
           (char *)user <
@@ -382,10 +382,10 @@ void ai_HandleItemDrag(void) {
         item = (AIGOOD *)user - ai_Goods;
       }
     } else {
-      if (d2_RightHeldObj >= 0xdf && d2_RightHeldObj < 0x427)
-        item = d2_RightHeldObj - 0xdf;
-      else if (d2_RightHeldObj >= 0x427 && d2_RightHeldObj < 0x47f)
-        bkind = d2_RightHeldObj - 0x427;
+      if (d2_RightHeldObjectVal >= 0xdf && d2_RightHeldObjectVal < 0x427)
+        item = d2_RightHeldObjectVal - 0xdf;
+      else if (d2_RightHeldObjectVal >= 0x427 && d2_RightHeldObjectVal < 0x47f)
+        bkind = d2_RightHeldObjectVal - 0x427;
     }
     ai_DragPicked = 0;
   }
@@ -410,8 +410,8 @@ void ai_HandleItemDrag(void) {
       ai_DragWindow = ai_OpenCharTooltip(ch);
     }
     if (ai_DragWindow != -1) {
-      ai_DragObj = d2_RightHeldObj;
-      ai_DragViewWin = d2_Views[ai_DragWindow].wins[0];
+      ai_DragObj = d2_RightHeldObjectVal;
+      ai_DragViewWin = d2_Views_jzo5[ai_DragWindow].wins[0];
       if (dm_L.rhold != 0)
         di_Absolute = 0;
     } else {
@@ -435,7 +435,7 @@ tail:
 
 char *strupr(char *);
 
-/* 0x588160, opens the tooltip view of the building type idx (ai_BTypes): the form "ToolTip\ToolTip_Gebaeude",
+/* 0x588160, opens the tooltip view of the building type idx (ai_BTypesPtr): the form "ToolTip\ToolTip_Gebaeude",
    centred; section 1 the type's name (text idx * 0xe + 0x48e), for a kind other than 0xa through the text 0x27
    with the type's level as a roman numeral; section 2 the type's picture (object id idx + 0x427) and the text
    idx * 0xe + 0x48f; for a kind other than 0xa section 3 the level (text 0x2a), the cost for the player's
@@ -445,7 +445,7 @@ int ai_OpenBuildingTooltip(int idx) {
   AIBTYPE *bt;
   int view;
 
-  bt = ai_BTypes + idx;
+  bt = ai_BTypesPtr + idx;
   view = d2_OpenForm(0, 0, "ToolTip\\ToolTip_Gebaeude");
   d2_CentreViewWindows(view);
   d2_SetForm(0, 1);
@@ -472,7 +472,7 @@ int ai_OpenBuildingTooltip(int idx) {
    centred and kept left of the screen's right edge; section 2 the item's picture (object id idx + 0xdf) and
    its description (text idx * 2 + 0x9a9), section 1 its name (idx * 2 + 0x9a8), section 3 the byte +0x40
    (text 0x21) or the player's price (text 0x1f); section 4 of the view the base price (text 0x20) or, in a
-   building (ai_PlayerBuilding, ai_FallbackBuilding, sv_SelectedObject), the price over the building's staff
+   building (ai_PlayerBuilding, ai_FallbackBuilding, sv_PickedObject), the price over the building's staff
    factor (gm_StaffFactor of its workers other than the master, plus the master's skill byte / 1008, text 0x22);
    then the list: the goods it is made of with their amounts (section 4, text 0x25), the guild-house buildings
    that make it (gm_BuildingItemGroups, section 3, text 0x26), for the item types 0x17 / 0x25 the buildings that use the
@@ -501,9 +501,9 @@ int ai_OpenItemTooltip(int idx) {
   else
     view = d2_OpenForm(0, 0, "ToolTip\\ToolTip_Objekte_Handelsgut");
   d2_CentreViewWindows(view);
-  win = &d2_Wins[d2_Views[view].wins[0]];
-  if (win->x + win->w > d2_ScreenW - 0x10)
-    d2_MoveObj(d2_ScreenW - win->w - 0x10, win->y, win->parent);
+  win = &d2_WinsTbl[d2_Views_jzo5[view].wins[0]];
+  if (win->x + win->w > d2_ScreenWidth - 0x10)
+    d2_MoveObj(d2_ScreenWidth - win->w - 0x10, win->y, win->parent);
   d2_SetForm(0, 2);
   d2_WinOpenPic(0, 0, idx + 0xdf, d2_LastWindow);
   io_PrintText(idx * 2 + TXT_OBJ_KEIN_OBJEKT_HILFE);
@@ -520,7 +520,7 @@ int ai_OpenItemTooltip(int idx) {
   if (bld == 0) {
     bld = ai_FallbackBuilding;
     if (bld == 0)
-      bld = sv_SelectedObject;
+      bld = sv_PickedObject;
   }
   d2_SetForm(view, 4);
   if (bld == 0) {
@@ -641,7 +641,7 @@ int ai_OpenItemTooltip(int idx) {
    "ToolTip\ToolTip_Objekte_Upgrades", centred and kept left of the screen's right edge; section 2 the item's
    picture (object id idx + 0xdf) and description (text idx * 2 + 0x9a9), section 1 its name (idx * 2 + 0x9a8),
    section 3 the byte +0x40 (text 0x21) or the price scaled by the difficulty (0.5 + ai_Difficulty / 4, text
-   0x23) and the work time (text 0x20). In a building (ai_PlayerBuilding, ai_FallbackBuilding, sv_SelectedObject)
+   0x23) and the work time (text 0x20). In a building (ai_PlayerBuilding, ai_FallbackBuilding, sv_PickedObject)
    and for an item type other than 2 / 6: when the building's type lists the item among its objects, the
    object's effect (text 0x24) by its class: 3 "+%a" (text 0xf9e), 0x24 "+%i" (text 0xfe0), else "%i%%" (text
    class * 2 + 0xf98), with the object's value; returns the view */
@@ -660,9 +660,9 @@ int ai_OpenUpgradeTooltip(int idx) {
     return -1;
   view = d2_OpenForm(0, 0, "ToolTip\\ToolTip_Objekte_Upgrades");
   d2_CentreViewWindows(view);
-  win = &d2_Wins[d2_Views[view].wins[0]];
-  if (win->x + win->w > d2_ScreenW - 0x10)
-    d2_MoveObj(d2_ScreenW - win->w - 0x10, win->y, win->parent);
+  win = &d2_WinsTbl[d2_Views_jzo5[view].wins[0]];
+  if (win->x + win->w > d2_ScreenWidth - 0x10)
+    d2_MoveObj(d2_ScreenWidth - win->w - 0x10, win->y, win->parent);
   d2_SetForm(0, 2);
   d2_WinOpenPic(0, 0, idx + 0xdf, d2_LastWindow);
   io_PrintText(idx * 2 + TXT_OBJ_KEIN_OBJEKT_HILFE);
@@ -682,11 +682,11 @@ int ai_OpenUpgradeTooltip(int idx) {
   if (bld == 0) {
     bld = ai_FallbackBuilding;
     if (bld == 0)
-      bld = sv_SelectedObject;
+      bld = sv_PickedObject;
   }
   if (bld != 0) {
     if (item->type != 2 && item->type != 6) {
-      bt = ai_BTypes + bld->type;
+      bt = ai_BTypesPtr + bld->type;
       for (i = 0; i < 0x40; i++) {
         if ((bt->objs[i] & 0x7fff) == idx) {
           cls = bt->objClass[i];
@@ -1001,7 +1001,7 @@ void ai_ValidateBookmarks(void) {
   }
 }
 
-/* 0x5894d0, the bookmark keys (151 B): on a key (kb_Last) without the left shift held (kb_Down[0x2a]), the
+/* 0x5894d0, the bookmark keys (151 B): on a key (dii_Last) without the left shift held (kb_Down[0x2a]), the
    first bookmark of that key still set after ai_ValidateBookmarks selects its building and object (or -1) in
    the panel (sv_SelectPanelObject) */
 void ai_SelectBookmark(void) {
@@ -1009,18 +1009,18 @@ void ai_SelectBookmark(void) {
   AIOBJ *o;
   int i;
 
-  if (kb_Last == 0 || kb_Down[0x2a] != 0)
+  if (dii_Last == 0 || kb_Down[0x2a] != 0)
     return;
   for (i = 0; i < 11; i++) {
-    if (ai_Bookmarks[i].key == kb_Last && kb_Down[0x2a] == 0) {
+    if (ai_Bookmarks[i].key == dii_Last && kb_Down[0x2a] == 0) {
       ai_ValidateBookmarks();
       if (ai_Bookmarks[i].building != -1) {
         b = gm_FindBuildingById(ai_Bookmarks[i].building);
         o = gm_FindObjectInst(ai_Bookmarks[i].object);
         if (o != 0)
-          sv_SelectPanelObject(b, o->objId, ch_EmptyName);
+          sv_SelectPanelObject(b, o->objId, "");
         else
-          sv_SelectPanelObject(b, -1, ch_EmptyName);
+          sv_SelectPanelObject(b, -1, "");
         return;
       }
     }
@@ -1049,7 +1049,7 @@ void ai_SetBookmark(int idx) {
       else
         o = gm_Query(a->objList, 2, 6, 0, 0xfd);
     } else {
-      a = sv_SelectedObject;
+      a = sv_PickedObject;
       if (a == 0)
         a = ai_MarketBuilding;
       o = 0;
@@ -1114,12 +1114,12 @@ void ai_BookmarkWindow(void) {
     if (rebuild) {
       d2_SetForm(view, 1);
       if (group != -1) {
-        sel = d2_Radios[group].sel;
+        sel = d2_arRadios[group].sel;
         d2_RadioClear(group);
       }
       d2_RemoveWindowObjects(d2_LastWindow, 1);
       group = d2_CreateRadioGroup(0);
-      d2_Radios[group].flags = 1;
+      d2_arRadios[group].flags = 1;
       for (i = 0; i < 11; i++) {
         b = 0;
         o = 0;
@@ -1133,44 +1133,44 @@ void ai_BookmarkWindow(void) {
           d2_WinOpenPic(0x60, i * 0x38, b->type + 0x427, d2_LastWindow);
           txt_Format(line, (intptr_t)"%2N8~ %1G", b->owner, b);
           t = d2_CreateWinText(0x9c, i * 0x38 + 9, line, d2_LastWindow);
-          d2_Objs[t].w = 0x80;
-          d2_Objs[t].font = 0x54;
+          d2_Objs_ptr[t].w = 0x80;
+          d2_Objs_ptr[t].font = 0x54;
         } else {
           t = d2_CreateWinText(0x60, i * 0x38 + 9,
                                txt_Ptrs[TXT_HTK_NICHT_BELEGT], d2_LastWindow);
-          d2_Objs[t].font = 0x53;
+          d2_Objs_ptr[t].font = 0x53;
         }
         if (o != 0 && o->id != 0xfd) {
           d2_WinOpenPic(0x128, i * 0x38, o->id + 0xdf, d2_LastWindow);
           txt_Format(line, (intptr_t)"%1s",
                      o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           t = d2_CreateWinText(0x164, i * 0x38 + 0x12, line, d2_LastWindow);
-          d2_Objs[t].w = 0x80;
-          d2_Objs[t].font = 0x54;
+          d2_Objs_ptr[t].w = 0x80;
+          d2_Objs_ptr[t].font = 0x54;
         }
       }
       d2_RadioSelect(group, sel);
       rebuild = 0;
     }
-    if (dm_L.rup != 0 || kb_Last == 0x58 || kb_Last == 1)
+    if (dm_L.rup != 0 || dii_Last == 0x58 || dii_Last == 1)
       sv_PopRequest = 1;
-    if (d2_ClickedId != -1) {
-      if (d2_PointerObj == buttons[1] && d2_Radios[group].sel != -1) {
-        ai_ClearBookmark(&ai_Bookmarks[d2_Radios[group].sel]);
+    if (d2_ClickId != -1) {
+      if (d2_PointerObj == buttons[1] && d2_arRadios[group].sel != -1) {
+        ai_ClearBookmark(&ai_Bookmarks[d2_arRadios[group].sel]);
         rebuild = 1;
       }
-      if (d2_PointerObj == buttons[0] && d2_Radios[group].sel != -1) {
-        ai_SetBookmark(d2_Radios[group].sel);
+      if (d2_PointerObj == buttons[0] && d2_arRadios[group].sel != -1) {
+        ai_SetBookmark(d2_arRadios[group].sel);
         rebuild = 1;
       }
     }
     d2_MenuNavigate(group);
-    if (d2_Radios[group].sel != -1 &&
-        ai_Bookmarks[d2_Radios[group].sel].building != -1)
+    if (d2_arRadios[group].sel != -1 &&
+        ai_Bookmarks[d2_arRadios[group].sel].building != -1)
       d2_SetObjEnabled(buttons[1], 1);
     else
       d2_SetObjEnabled(buttons[1], 0);
-    if (d2_Radios[group].sel == -1)
+    if (d2_arRadios[group].sel == -1)
       d2_SetObjEnabled(buttons[0], 0);
     else
       d2_SetObjEnabled(buttons[0], 1);
@@ -1230,15 +1230,15 @@ void ai_SaveScreenshot(void) {
   unsigned char *img;
   int n;
 
-  sv_SetStatusText(ch_EmptyName);
+  sv_SetStatusText("");
   sv_RunFrame(0, sv_FrameMask);
   n = ai_ScreenshotCount++;
   sprintf(name, "gamedata/screenshots/gilde%04i.bmp", n);
-  img = (unsigned char *)mem_Alloc(d2_ScreenW * d2_ScreenH * 3, "f3_sv_t:d");
+  img = (unsigned char *)mem_Alloc(d2_ScreenWidth * d2_ScreenHVar * 3, "f3_sv_t:d");
   dd_Lock();
-  d2_Convert16ToRgb(0, 0, d2_ScreenW, d2_ScreenH, dd_Surface, 0, 0, img);
+  d2_Convert16ToRgb(0, 0, d2_ScreenWidth, d2_ScreenHVar, dd_lpSurface, 0, 0, img);
   dd_Unlock();
-  bmp_Save24(name, d2_ScreenW, d2_ScreenH, img);
+  bmp_Save24(name, d2_ScreenWidth, d2_ScreenHVar, img);
   mem_Free(img);
   sv_SetStatusText(txt_Ptrs[TXT_SCREENSHOT]);
 }
@@ -1249,15 +1249,15 @@ void ai_SaveScreenshot(void) {
 void ai_SlotKeys(void) {
   int i;
 
-  if (kb_Last == 0)
+  if (dii_Last == 0)
     return;
   if (sv_QuickJump.panelFlag == 1)
     return;
-  if (kb_Last == 0x58)
+  if (dii_Last == 0x58)
     ai_BookmarkWindow();
   ai_SelectBookmark();
   for (i = 0; i < 11; i++) {
-    if (ai_Bookmarks[i].key == kb_Last && kb_Down[0x2a] != 0)
+    if (ai_Bookmarks[i].key == dii_Last && kb_Down[0x2a] != 0)
       ai_SetBookmark(i);
   }
 }
@@ -1266,30 +1266,30 @@ void ai_Quicksave(void);
 void ai_ApplyOptions();
 
 /* 0x589cf0, the speed keys each frame (264 B): the game speed ai_OptionSpeed in steps of 40, v = (int)(speed / 40 +
-   0.5f); kb_Last 0 = none and the panel flag sv_QuickJump.panelFlag == 1 return at once; the key 0x1f takes a screenshot
+   0.5f); dii_Last 0 = none and the panel flag sv_QuickJump.panelFlag == 1 return at once; the key 0x1f takes a screenshot
    (0x589bc0), the key 0x10 runs ai_Quicksave while d2_FocusedInput is 0 and sv_FrameMask has no 0x10000; then the
    ai_GameFlags byte: bit 2 (the network game) - with bit 0x10 (the host) the keys 0x4e / 0x4a only raise / lower
    cm_SpeedLevel (cm_RaiseSpeedLevel / cm_LowerSpeedLevel), without it they show the status text TXT_NET_GAME_SPEED;
    without bit 2 they raise / lower and step the speed between 0 and 4 * 40 by 40, then ai_ApplyOptions applies it
-   (kb_Last is read once more after each call) */
+   (dii_Last is read once more after each call) */
 void ai_SpeedKeys(void) {
   unsigned char key;
   unsigned char fl;
   int v;
 
   v = (int)((float)(ai_OptionSpeed / 40) + 0.5f);
-  key = kb_Last;
+  key = dii_Last;
   if (key == 0)
     return;
   if (sv_QuickJump.panelFlag == 1)
     return;
   if (key == 0x1f) {
     ai_SaveScreenshot();
-    key = kb_Last;
+    key = dii_Last;
   }
   if (key == 0x10 && d2_FocusedInput == 0 && (sv_FrameMask & 0x10000) == 0) {
     ai_Quicksave();
-    key = kb_Last;
+    key = dii_Last;
   }
   fl = ai_GameFlags;
   if ((fl & 4) == 0) {
@@ -1300,7 +1300,7 @@ void ai_SpeedKeys(void) {
         ai_OptionSpeed = v * 40;
         ai_ApplyOptions();
       }
-      key = kb_Last;
+      key = dii_Last;
     }
     if (key == 0x4a) {
       cm_LowerSpeedLevel();
@@ -1367,7 +1367,7 @@ void ai_BookmarksPreset(void) {
   n = 3;
   b = gm_BuildQuery(1, 4, i);
   while (b != 0) {
-    if (ai_BTypes[b->type].kind != 2)
+    if (ai_BTypesPtr[b->type].kind != 2)
       ai_BookmarkSetBuilding(n++, b);
     b = gm_BuildNext();
   }

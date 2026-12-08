@@ -23,7 +23,7 @@ typedef struct D3TSNOWFLAKE { /* 0x28 bytes */
 } D3TSNOWFLAKE;
 
 typedef struct
-    D3TSNOW { /* 0x94 bytes, the snow system (d3t_CreateSnow; sv.c's d3t_Snow) */
+    D3TSNOW { /* 0x94 bytes, the snow system (d3t_CreateSnow; sv.c's d3t_SnowfallCurrent) */
   int count;
   int capacity;
   int oldcount;
@@ -53,7 +53,7 @@ typedef struct D3TRAINDROP { /* 0x28 bytes */
 } D3TRAINDROP;
 
 typedef struct
-    D3TRAIN { /* 0x60 bytes, the rain system (d3t_CreateRain; sv.c's d3t_Rain) */
+    D3TRAIN { /* 0x60 bytes, the rain system (d3t_CreateRain; sv.c's d3t_RainCur) */
   int count;
   int capacity; /* allocated drops */
   int oldcount; /* count fade: oldcount -> newcount over time30..time34 */
@@ -100,7 +100,7 @@ int d3t_FindFreeScene(
     void); /* 0x411bb0, the index of a scene slot that is neither loaded nor dirty, or -1 */
 int d3t_SceneIndex(
     struct D3SCENE *
-        scene); /* 0x411be0, the index of scene in d3_Scenes, -1 when it is not in the array */
+        scene); /* 0x411be0, the index of scene in d3_Scenes_afa5, -1 when it is not in the array */
 void d3t_UpdateCamera(
     void); /* 0x411c10, per frame: ends a finished camera move and keeps the sun rays on the */
 int d3t_GetHeightRange(

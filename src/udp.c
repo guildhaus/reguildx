@@ -4,6 +4,7 @@
    Functions are kept in their original order. Names are ours.
    unit of rea 8cef7d5b (src/game/udp.c); boundaries in decl/text.dcl */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <winsock2.h>
 #include "udp.h"
@@ -32,7 +33,7 @@
 /* clang-format on */
 
 static SOCKET udp_Socket = INVALID_SOCKET; /* 0x5f10f8 */
-struct sockaddr_in udp_Bcast;              /* 0x14eaae0 */
+struct sockaddr_in udp_Broadcast;              /* 0x14eaae0 */
 struct sockaddr_in udp_Local;              /* 0x14eaaf0 */
 
 /* 0x401d50, opens the udp socket once (WSAStartup 2, a broadcast datagram socket): binds the local address
@@ -60,9 +61,9 @@ void udp_Init(u_short port) {
       udp_Local.sin_addr.s_addr = htonl(INADDR_ANY);
       udp_Local.sin_port = htons(0);
       bind(udp_Socket, (struct sockaddr *)&udp_Local, sizeof(udp_Local));
-      udp_Bcast.sin_family = AF_INET;
-      udp_Bcast.sin_addr.s_addr = htonl(INADDR_BROADCAST);
-      udp_Bcast.sin_port = htons(port);
+      udp_Broadcast.sin_family = AF_INET;
+      udp_Broadcast.sin_addr.s_addr = htonl(INADDR_BROADCAST);
+      udp_Broadcast.sin_port = htons(port);
     }
   }
 }
@@ -78,8 +79,8 @@ void udp_Exit(void) {
 
 void udp_Send(char *buf, int len) {
   if (udp_Socket != INVALID_SOCKET)
-    sendto(udp_Socket, buf, len, 0, (struct sockaddr *)&udp_Bcast,
-           sizeof(udp_Bcast));
+    sendto(udp_Socket, buf, len, 0, (struct sockaddr *)&udp_Broadcast,
+           sizeof(udp_Broadcast));
 }
 /* 0x401ea0, collects the servers that answer on port within timeout ms; returns their count */
 
@@ -148,5 +149,27 @@ int udp_FindServers(u_short port, DWORD timeout, UDPSERVER *list, int max) {
   }
   closesocket(s);
   WSACleanup();
+  return n;
+}
+/* unlinked, removed by /OPT:REF: the first rand call of the game (LIBC's rand.obj, loaded after udp's fprintf,
+   before ch's sprintf): a tag for a server query, random and different per socket. The body is ours; its size class (raw 16, 2 relocations) belongs to the /OPT:ICF survivor fit (notes/vc6-data.md, s19) */
+int udp_Query(void) {
+  return rand() + udp_Socket;
+}
+/* unlinked, removed by /OPT:REF: IAT order (WS2_32: one import pulled after udp's WSAGetLastError and after this
+   unit's first gethostbyname, before net's getsockopt; notes/vc6-data.md, s28). Which import (gethostname) and
+   the body are ours: the addresses of this host. Its size class (raw >= 96) belongs to the /OPT:ICF survivor fit */
+int udp_LocalAddresses(unsigned long *out, int max) {
+  char name[0x100];
+  struct hostent *he;
+  int n;
+
+  if (gethostname(name, sizeof(name)))
+    return 0;
+  he = gethostbyname(name);
+  if (!he)
+    return 0;
+  for (n = 0; n < max && he->h_addr_list[n]; n++)
+    out[n] = *(unsigned long *)he->h_addr_list[n];
   return n;
 }

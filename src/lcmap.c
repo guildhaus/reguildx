@@ -38,13 +38,13 @@ extern float gm_DayStartHours[];
 extern float gm_DayEndHours[];
 #include "d2_types.h"
 
-extern D2VIEW d2_Views[];
-extern D2WIN d2_Wins[];
+extern D2VIEW d2_Views_jzo5[];
+extern D2WIN d2_WinsTbl[];
 
 extern int di_MaxX;
 extern int di_MinX;
 extern int d3t_BoxCornerIdx;   /* 0x5f3418 (d3_tools.c) */
-extern int gm_TreeNodeCount;
+extern int gm_CntNodeTree;
 
 extern GAPDATA full_data_602568[];
 extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
@@ -53,7 +53,6 @@ extern int ai_DebugHotkeys; /* 0x6f2450, a debug switch (no writer in the exe): 
 
 extern int ai_PermsDirty;
 
-extern char ch_EmptyName[1];
 
 #include "ai_types.h"
 
@@ -268,13 +267,13 @@ void ai_MapCellToScreen(LCMAPMARK *m, int originX, int originY) {
   float edgeX;
   float edgeY;
 
-  half = (d3_Scenes[0].hmap)->size * 0.5;
+  half = (d3_Scenes_afa5[0].hmap)->size * 0.5;
   x = (m->cellX - half) * ai_MapCellScale;
   /* clang-format off */
   y = (m->cellZ - (double)half) * ai_MapCellScale;    /* @original y alone is taken in double (half popped by fisubr) */
   /* clang-format on */
-  edgeX = fabs(x) / (ai_MapSize * 0.5f);
-  edgeY = fabs(y) / (ai_MapHeight * 0.5f);
+  edgeX = fabs(x) / (ai_MapSz * 0.5f);
+  edgeY = fabs(y) / (ai_HMap * 0.5f);
   if (x < 0.0f)
     edgeX = x - edgeX * 51.0f;
   else
@@ -283,8 +282,8 @@ void ai_MapCellToScreen(LCMAPMARK *m, int originX, int originY) {
     edgeY = y - edgeY * 51.0f;
   else
     edgeY = edgeY * 51.0f + y;
-  m->x = originX + ai_MapSize * 0.5f + edgeX;
-  m->y = ai_MapHeight * 0.5f + originY + edgeY;
+  m->x = originX + ai_MapSz * 0.5f + edgeX;
+  m->y = ai_HMap * 0.5f + originY + edgeY;
 }
 
 /* 0x5a6c40, the four control pictures of the map window (102 B): on the screen window at (0, 0) the picture
@@ -331,9 +330,9 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   int j;
   int n;
 
-  hm = d3_Scenes[0].hmap;
-  originX = ai_PlayerSlots[ai_OwnPlayer].townX;
-  originY = ai_PlayerSlots[ai_OwnPlayer].townY;
+  hm = d3_Scenes_afa5[0].hmap;
+  originX = ai_PlayerSlotsArr[ai_OwnPlayer].townX;
+  originY = ai_PlayerSlotsArr[ai_OwnPlayer].townY;
   for (i = 0; i < 0x100; i++) {
     m->marks[i].ctrl = -1;
     m->marks[i].bld = 0;
@@ -371,7 +370,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
       continue;
     }
     d2_LastWindow = m->screen;
-    d2_LastWindowPtr = &d2_Wins[d2_LastWindow];
+    d2_LastWindowPtr = &d2_WinsTbl[d2_LastWindow];
     /* the products nested as written: unnested, VC6 factors them into (dir * K + 0.5) * size * scale */
     if (m->marks[i].bld->type == 'G') {
       x = (int)((((float)dirs[m->marks[i].bld->side][0] * hm->size) *
@@ -394,21 +393,21 @@ void ai_BuildTownMap(LCMAPWIN *m) {
     }
     m->marks[i].ctrl =
         d2_WinOpenPic(x, y, m->marks[i].bld->type + 0x47f, d2_LastWindow);
-    d2_Objs[m->marks[i].ctrl].interactive = 1;
-    d2_Objs[m->marks[i].ctrl].style = 0x43;
-    d2_Objs[m->marks[i].ctrl].capfont = 0x56;
-    x -= d2_Objs[m->marks[i].ctrl].w / 2;
-    y -= d2_Objs[m->marks[i].ctrl].h / 2;
+    d2_Objs_ptr[m->marks[i].ctrl].interactive = 1;
+    d2_Objs_ptr[m->marks[i].ctrl].style = 0x43;
+    d2_Objs_ptr[m->marks[i].ctrl].capfont = 0x56;
+    x -= d2_Objs_ptr[m->marks[i].ctrl].w / 2;
+    y -= d2_Objs_ptr[m->marks[i].ctrl].h / 2;
     m->marks[i].cellX = x;
     m->marks[i].cellZ = y;
     d2_MoveObj(d2_LastWindowPtr->x + x, d2_LastWindowPtr->y + y,
                m->marks[i].ctrl);
     if (m->marks[i].bld->type == 'G') {
-      strcpy(d2_Objs[m->marks[i].ctrl].caption,
-             ai_PlayerSlots[m->marks[i].bld->playerSlot].name);
+      strcpy(d2_Objs_ptr[m->marks[i].ctrl].caption,
+             ai_PlayerSlotsArr[m->marks[i].bld->playerSlot].name);
     } else {
       ai_FormatCityName((int)m->marks[i].bld,
-                        d2_Objs[m->marks[i].ctrl].caption);
+                        d2_Objs_ptr[m->marks[i].ctrl].caption);
     }
     if (m->marks[i].bld->owner != 0xffff) {
       owner = &ai_Chars[m->marks[i].bld->owner];
@@ -429,35 +428,35 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   }
 
   d2_LastWindow = m->screen;
-  d2_LastWindowPtr = win = &d2_Wins[d2_LastWindow];
+  d2_LastWindowPtr = win = &d2_WinsTbl[d2_LastWindow];
   for (i = 0; i < m->nMarks; i++) {
     x = (int)m->marks[i].x;
     y = (int)m->marks[i].y;
     if (m->marks[i].ctrl == -1) {
       m->marks[i].ctrl =
           d2_WinOpenPic(x, y, m->marks[i].bld->type + 0x47f, d2_LastWindow);
-      d2_Objs[m->marks[i].ctrl].interactive = 1;
-      d2_Objs[m->marks[i].ctrl].captionX = -1;
-      d2_Objs[m->marks[i].ctrl].captionY = -1;
-      d2_Objs[m->marks[i].ctrl].style = 0x43;
-      d2_Objs[m->marks[i].ctrl].capfont = 0x56;
+      d2_Objs_ptr[m->marks[i].ctrl].interactive = 1;
+      d2_Objs_ptr[m->marks[i].ctrl].captionX = -1;
+      d2_Objs_ptr[m->marks[i].ctrl].captionY = -1;
+      d2_Objs_ptr[m->marks[i].ctrl].style = 0x43;
+      d2_Objs_ptr[m->marks[i].ctrl].capfont = 0x56;
       if (m->marks[i].bld->type == 'G') {
-        strcpy(d2_Objs[m->marks[i].ctrl].caption,
-               ai_PlayerSlots[m->marks[i].bld->playerSlot].name);
+        strcpy(d2_Objs_ptr[m->marks[i].ctrl].caption,
+               ai_PlayerSlotsArr[m->marks[i].bld->playerSlot].name);
       } else {
         ai_FormatCityName((int)m->marks[i].bld,
-                          d2_Objs[m->marks[i].ctrl].caption);
+                          d2_Objs_ptr[m->marks[i].ctrl].caption);
       }
-      x -= d2_Objs[m->marks[i].ctrl].w / 2;
-      y -= d2_Objs[m->marks[i].ctrl].h / 2;
+      x -= d2_Objs_ptr[m->marks[i].ctrl].w / 2;
+      y -= d2_Objs_ptr[m->marks[i].ctrl].h / 2;
       m->marks[i].cellX = x;
       m->marks[i].cellZ = y;
       d2_MoveObj(d2_LastWindowPtr->x + x, d2_LastWindowPtr->y + y,
                  m->marks[i].ctrl);
       if (ai_PassesMapPickFilter(&ai_Chars[ai_PlayerId], &m->req,
                                  m->marks[i].bld) == 0) {
-        d2_Objs[m->marks[i].ctrl].interactive = 0;
-        d2_Objs[m->marks[i].ctrl].style = 0;
+        d2_Objs_ptr[m->marks[i].ctrl].interactive = 0;
+        d2_Objs_ptr[m->marks[i].ctrl].style = 0;
       }
     }
   }
@@ -477,7 +476,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
     saved = d3_CurrentScene;
     d3if_SelectScene(0, 1);
     d2_LastWindow = m->screen;
-    d2_LastWindowPtr = &d2_Wins[d2_LastWindow];
+    d2_LastWindowPtr = &d2_WinsTbl[d2_LastWindow];
     for (i = 0; i < 0x10; i++)
       m->spotCtrls[i] = -1;
     n = 0;
@@ -493,10 +492,10 @@ void ai_BuildTownMap(LCMAPWIN *m) {
         x = (int)tmp.x;
         y = (int)tmp.y;
         i = d2_WinOpenPic(x, y, 0x550, d2_LastWindow);
-        d2_Objs[i].interactive = 1;
-        d2_Objs[i].style = 0x43;
-        d2_Objs[i].capfont = 0x56;
-        d2_Objs[i].user = obj;
+        d2_Objs_ptr[i].interactive = 1;
+        d2_Objs_ptr[i].style = 0x43;
+        d2_Objs_ptr[i].capfont = 0x56;
+        d2_Objs_ptr[i].user = obj;
         m->spotCtrls[n++] = i;
       }
     }
@@ -518,14 +517,14 @@ void ai_BuildTownMap(LCMAPWIN *m) {
         x = (int)tmp.x;
         y = (int)tmp.y;
         *ctl = d2_WinOpenPic(x, y, 0x54f, d2_LastWindow);
-        d2_Objs[*ctl].interactive = 1;
-        d2_Objs[*ctl].style = 0x43;
+        d2_Objs_ptr[*ctl].interactive = 1;
+        d2_Objs_ptr[*ctl].style = 0x43;
       }
     }
   }
 
   /* scrolled to the player's building */
-  obj = d3_Camera;
+  obj = d3_pCamera;
   if ((bld = ai_PlayerBuilding) == 0 && (bld = ai_FallbackBuilding) == 0 &&
       obj == 0)
     return;
@@ -538,14 +537,14 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   tmp.cellZ = y;
   ai_MapCellToScreen(&tmp, originX, originY);
   d2_LastWindow = m->screen;
-  x = (int)tmp.x - d2_Wins[d2_LastWindow].w / 2;
-  y = (int)tmp.y - d2_Wins[d2_LastWindow].h / 2;
+  x = (int)tmp.x - d2_WinsTbl[d2_LastWindow].w / 2;
+  y = (int)tmp.y - d2_WinsTbl[d2_LastWindow].h / 2;
   x = x < 0 ? 0 : x;
-  if (ai_MapSize - 0x200 < x)
-    x = ai_MapSize - 0x200;
+  if (ai_MapSz - 0x200 < x)
+    x = ai_MapSz - 0x200;
   y = y < 0 ? 0 : y;
-  if (ai_MapHeight - 0x168 < y)
-    y = ai_MapHeight - 0x168;
+  if (ai_HMap - 0x168 < y)
+    y = ai_HMap - 0x168;
   win->scrollX = x;
   win->scrollY = y;
   d2_ScrollWindow(win->id);
@@ -592,10 +591,10 @@ int ai_OpenTownMap(LCMAPWIN *m) {
 }
 
 /* 0x5a79e0, drags the town map window win with the right mouse button: when the drag begins the mouse bounds
-   (di_MinX .. di_MaxY) and the window's scroll are kept and the bounds narrowed to the map (ai_MapSize x
-   ai_MapHeight less the 0x200 x 0x168 window) around the start position; while it is held the scroll follows the
-   relative mouse position dm_P; on release the bounds come back and the pointer is put back at d2_MouseX /
-   d2_MouseY. Returns 1 when the scroll changed */
+   (di_MinX .. di_MaxY) and the window's scroll are kept and the bounds narrowed to the map (ai_MapSz x
+   ai_HMap less the 0x200 x 0x168 window) around the start position; while it is held the scroll follows the
+   relative mouse position dm_P_rec; on release the bounds come back and the pointer is put back at d2_iMouseX /
+   gfx_MouseY_val. Returns 1 when the scroll changed */
 int ai_DragTownMap(D2WIN *win) {
   float dx;
   int changed;
@@ -616,9 +615,9 @@ int ai_DragTownMap(D2WIN *win) {
       ai_DragSavedMinX = di_MinX;
       ai_DragSavedMinY = di_MinY;
       di_MinX = ai_DragStartX - ai_DragScrollX;
-      di_MaxX = ai_MapSize - ai_DragScrollX + ai_DragStartX - 0x200;
+      di_MaxX = ai_MapSz - ai_DragScrollX + ai_DragStartX - 0x200;
       di_MinY = ai_DragStartY - ai_DragScrollY;
-      di_MaxY = ai_MapHeight - ai_DragScrollY + ai_DragStartY - 0x168;
+      di_MaxY = ai_HMap - ai_DragScrollY + ai_DragStartY - 0x168;
     }
   } else if (ai_Dragging != 0) {
     di_MaxX = ai_DragSavedMaxX;
@@ -628,14 +627,14 @@ int ai_DragTownMap(D2WIN *win) {
     ai_DragStartY = 0;
     di_MinY = ai_DragSavedMinY;
     di_Absolute = 1;
-    di_SetMousePos(d2_MouseX, d2_MouseY);
+    di_SetMousePos(d2_iMouseX, gfx_MouseY_val);
     ai_Dragging = 0;
     return 0;
   }
   if (dm_L.rhold != 0) {
-    dx = (float)(dm_P.x - ai_DragStartX);
+    dx = (float)(dm_P_rec.x - ai_DragStartX);
     x = (int)dx;
-    dx = (float)(dm_P.y - ai_DragStartY);
+    dx = (float)(dm_P_rec.y - ai_DragStartY);
     y = (int)dx;
     if (win->scrollX != x + ai_DragScrollX ||
         win->scrollY != ai_DragScrollY + y)
@@ -647,8 +646,8 @@ int ai_DragTownMap(D2WIN *win) {
 }
 
 /* 0x5a7bc0, scrolls the town map window win by 10 pixels when the pointer (dm_L) reaches the mouse bounds (di_MinX ..
-   di_MaxY) or by the arrow keys (up, down, left, right: DIK 0xc8, 0xd0, 0xcb, 0xcd), clamped to the map (ai_MapSize x
-   ai_MapHeight less the 0x200 x 0x168 window); the new scroll is kept in ai_MapScrollX / Y. Returns 1 when it
+   di_MaxY) or by the arrow keys (up, down, left, right: DIK 0xc8, 0xd0, 0xcb, 0xcd), clamped to the map (ai_MapSz x
+   ai_HMap less the 0x200 x 0x168 window); the new scroll is kept in ai_MapScrollX / Y. Returns 1 when it
    changed */
 int ai_ScrollTownMap(D2WIN *win) {
   int y;
@@ -674,11 +673,11 @@ int ai_ScrollTownMap(D2WIN *win) {
   else if (kb_Down[0xcd])
     ai_MapScrollX += 10;
   ai_MapScrollX = ai_MapScrollX < 0 ? 0 : ai_MapScrollX;
-  if (ai_MapSize - 0x200 < ai_MapScrollX)
-    ai_MapScrollX = ai_MapSize - 0x200;
+  if (ai_MapSz - 0x200 < ai_MapScrollX)
+    ai_MapScrollX = ai_MapSz - 0x200;
   ai_MapScrollY = y < 0 ? 0 : y;
-  if (ai_MapHeight - 0x168 < ai_MapScrollY)
-    ai_MapScrollY = ai_MapHeight - 0x168;
+  if (ai_HMap - 0x168 < ai_MapScrollY)
+    ai_MapScrollY = ai_HMap - 0x168;
   if (ai_MapScrollX != win->scrollX || ai_MapScrollY != win->scrollY) {
     win->scrollX = ai_MapScrollX;
     win->scrollY = ai_MapScrollY;
@@ -718,20 +717,20 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
   int i;
   unsigned char kind;
 
-  hm = d3_Scenes[0].hmap;
-  originX = ai_PlayerSlots[ai_OwnPlayer].townX;
-  originY = ai_PlayerSlots[ai_OwnPlayer].townY;
+  hm = d3_Scenes_afa5[0].hmap;
+  originX = ai_PlayerSlotsArr[ai_OwnPlayer].townX;
+  originY = ai_PlayerSlotsArr[ai_OwnPlayer].townY;
   d2_LastWindow = m->screen;
-  d2_LastWindowPtr = &d2_Wins[m->screen];
+  d2_LastWindowPtr = &d2_WinsTbl[m->screen];
   win = d2_LastWindowPtr;
   if (ai_MapScrollEnabled != 0) {
     m->scrolled = 0;
-    m->scrolled = ai_DragTownMap(&d2_Wins[m->screen]);
-    m->scrolled |= ai_ScrollTownMap(&d2_Wins[m->screen]);
+    m->scrolled = ai_DragTownMap(&d2_WinsTbl[m->screen]);
+    m->scrolled |= ai_ScrollTownMap(&d2_WinsTbl[m->screen]);
     if (m->scrolled != 0)
       m->scrollTime = d3_Time;
   }
-  if (d2_RightHeldObj != -1 && d3_Time > m->scrollTime + 0x4b &&
+  if (d2_RightHeldObjectVal != -1 && d3_Time > m->scrollTime + 0x4b &&
       dm_L.rhold != 0 && ai_DragWindow == -1) {
     for (i = 0; i < m->nMarks; i++) {
       if (d2_PointerObj != -1 && d2_PointerObj == m->marks[i].ctrl &&
@@ -745,15 +744,15 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
     ch = ch_List[i];
     if (ch == 0)
       continue;
-    if (ch->scene == &d3_Scenes[0]) {
+    if (ch->scene == &d3_Scenes_afa5[0]) {
       d3_PointToWorld(ch->obj, &ch->obj->pos, &pos.v);
-      half = (d3_Scenes[0].hmap)->size * 0.5;
+      half = (d3_Scenes_afa5[0].hmap)->size * 0.5;
       x = ((pos.x - hm->origin.x) / hm->cell.x - half) * ai_MapCellScale;
       /* clang-format off */
       y = ((pos.z - hm->origin.z) / hm->cell.z - (double)half) * ai_MapCellScale;   /* @original y alone in double (half popped by fsubrp) */
       /* clang-format on */
-      edgeX = fabs(x) / (ai_MapSize * 0.5f);
-      edgeY = fabs(y) / (ai_MapHeight * 0.5f);
+      edgeX = fabs(x) / (ai_MapSz * 0.5f);
+      edgeY = fabs(y) / (ai_HMap * 0.5f);
       if (x < 0.0f)
         edgeX = x - edgeX * 51.0f;
       else
@@ -762,8 +761,8 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
         edgeY = y - edgeY * 51.0f;
       else
         edgeY = edgeY * 51.0f + y;
-      px = (int)((float)(ai_MapSize / 2) + originX + edgeX);
-      py = (int)((float)(ai_MapHeight / 2) + originY + edgeY);
+      px = (int)((float)(ai_MapSz / 2) + originX + edgeX);
+      py = (int)((float)(ai_HMap / 2) + originY + edgeY);
       if (m->controls[i] == -1) {
         if (ch->obj->type != 1 || ch->transport != 0) {
           if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
@@ -784,28 +783,28 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
                                            d2_LastWindowPtr->y + py, pic);
           if (m->controls[i] == -1)
             continue;
-          d2_Objs[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
-          d2_Objs[m->controls[i]].clipx1 =
+          d2_Objs_ptr[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
+          d2_Objs_ptr[m->controls[i]].clipx1 =
               d2_LastWindowPtr->w + d2_LastWindowPtr->x;
-          d2_Objs[m->controls[i]].clipy0 = d2_LastWindowPtr->y;
-          d2_Objs[m->controls[i]].clipy1 =
+          d2_Objs_ptr[m->controls[i]].clipy0 = d2_LastWindowPtr->y;
+          d2_Objs_ptr[m->controls[i]].clipy1 =
               d2_LastWindowPtr->h + d2_LastWindowPtr->y;
-          d2_Objs[m->controls[i]].buf = &d2_Views[m->view];
+          d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
         }
       } else if (ch->obj->type != 1 || ch->transport != 0) {
         d2_MoveObj(d2_LastWindowPtr->x - d2_LastWindowPtr->scrollx + px,
                    d2_LastWindowPtr->y - win->scrolly + py, m->controls[i]);
-        d2_Objs[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
-        d2_Objs[m->controls[i]].clipx1 =
+        d2_Objs_ptr[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
+        d2_Objs_ptr[m->controls[i]].clipx1 =
             d2_LastWindowPtr->w + d2_LastWindowPtr->x;
-        d2_Objs[m->controls[i]].clipy0 = d2_LastWindowPtr->y;
-        d2_Objs[m->controls[i]].clipy1 =
+        d2_Objs_ptr[m->controls[i]].clipy0 = d2_LastWindowPtr->y;
+        d2_Objs_ptr[m->controls[i]].clipy1 =
             d2_LastWindowPtr->h + d2_LastWindowPtr->y;
       }
     }
   removed:
     if (m->controls[i] != -1 &&
-        (ch->obj->type == 1 || ch->scene != &d3_Scenes[0]) &&
+        (ch->obj->type == 1 || ch->scene != &d3_Scenes_afa5[0]) &&
         ch->transport == 0) {
       d2_RemoveObj(m->controls[i]);
       m->controls[i] = -1;
@@ -1252,7 +1251,7 @@ int ai_LoadSettings(VFSFILE *f) {
 }
 /* 0x5a8b80, the news of an indulgence purchase with two values (123 B): for the owner character of the kinds
    6 / 7 the text 0x20b6 (0x20b7 when the owner's kind byte +0xc is 0, else 0x20b8 / 0x20b9 by the clock
-   ai_Time.year > 0x74) with the buyer's id, the building, the amount and the owner's share into ai_NewsText, shown
+   ai_Time_rec.year > 0x74) with the buyer's id, the building, the amount and the owner's share into ai_NewsText, shown
    to the owner's netId (he_ShowNews, kind 0x5ff); nothing for another owner kind */
 
 void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
@@ -1265,10 +1264,10 @@ void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
     if (owner->faith == 0)
       text = 0x20b7;
     else
-      text = (0x75 <= ai_Time.year) + 0x20b8;
+      text = (0x75 <= ai_Time_rec.year) + 0x20b8;
     txt_Format(ai_NewsText, TXT_MESSAGES_ABLASS, buyer->id, bld, amount, share,
                text);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ff, ch_EmptyName);
+    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ff, "");
   }
 }
 /* 0x5a8c00, the news of a payment to a building's owner (79 B): for an owner character of the kinds 6 / 7 the
@@ -1282,7 +1281,7 @@ void ai_ShowPaymentNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld) {
   owner = ownerRec;
   if (owner->kind == 6 || owner->kind == 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_BEICHTE, buyer->id, bld);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ec, ch_EmptyName);
+    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ec, "");
   }
 }
 /* 0x5a8c50, the news of a purchase in a building (84 B): for the building owner of the kinds 6 / 7 the text
@@ -1296,7 +1295,7 @@ void ai_ShowPurchaseNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
   owner = ownerRec;
   if (owner->kind == 6 || owner->kind == 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_DUNKLE_ECKE, buyer->id, bld, value);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ff, ch_EmptyName);
+    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ff, "");
   }
 }
 /* 0x5a8cb0, the news an office's new owner gets about its holder (74 B, a reasoned guess at the text's meaning):
@@ -1310,7 +1309,7 @@ void ai_ShowOfficeNews(AICHAR *holder, AICHAR *ownerRec) {
   owner = ownerRec;
   if (owner->kind == 6 || owner->kind == 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_ABSETZUNG, holder->id);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fd, ch_EmptyName);
+    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fd, "");
   }
 }
 /* 0x5a8d00, the tribute event's news that it has to wait (64 B, a Ghidra-missed start, called from 0x544070;
@@ -1324,7 +1323,7 @@ void ai_ShowTributeDelayedNews(AICHAR *rec) {
   c = rec;
   if (c->kind == 6 || c->kind == 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_KEIN_PLATZ);
-    he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5ec, ch_EmptyName);
+    he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
   }
 }
 /* 0x5a8d40, the tribute collector's news (31 B, a reasoned guess at the text's meaning): for a character of the
@@ -1338,7 +1337,7 @@ void ai_ShowTributeCollectNews(AICHAR *rec) {
   c = rec;
   if (c->kind == 6 || c->kind == 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_OPFER);
-    he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5fb, ch_EmptyName);
+    he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
 }
 /* 0x5a8d80, the tribute collector's two messages (133 B, a Ghidra-missed start from 0x544070; a reasoned guess at
@@ -1354,11 +1353,11 @@ void ai_ShowTributeClaimNews(AICHAR *collectorRec, AICHAR *payerRec) {
   payer = payerRec;
   if (collector->kind == 6 || collector->kind != 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_SCHUTZKREUZ);
-    he_ShowNews(collector->netId, -1, ai_NewsText, 0, 0x5fb, ch_EmptyName);
+    he_ShowNews(collector->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
   if (payer->kind == 6 || payer->kind != 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_ABGERISSEN, collector->id);
-    he_ShowNews(payer->netId, -1, ai_NewsText, 0, 0x5fb, ch_EmptyName);
+    he_ShowNews(payer->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
 }
 /* 0x5a8e10, the tavern helper's news (201 B, a reasoned guess at the texts' meaning): the helper gets the text
@@ -1377,7 +1376,7 @@ void ai_ShowTavernHelperNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   helper = helperRec;
   if (helper->kind == 6 || helper->kind == 7) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_OPFER, owner->id, bld);
-    he_ShowNews(helper->netId, -1, ai_NewsText, 0, 0x5fb, ch_EmptyName);
+    he_ShowNews(helper->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
   txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_ALLE, bld, owner->id,
              (owner->sex != 0) + 0x20c3, helper->id);
@@ -1385,7 +1384,7 @@ void ai_ShowTavernHelperNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   do {
     c = (AICHAR *)(p - 2);
     if (c != owner && c != helper && (c->kind == 6 || c->kind == 7))
-      he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5ec, ch_EmptyName);
+      he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
     p += 0x21c;
   } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
 }
@@ -1406,7 +1405,7 @@ void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
                util_Random(3) + (p->sex != 0 ? TXT_DYNASTY_PEACE_FEMALE
                                              : TXT_DYNASTY_PEACE_MALE),
                p->id, util_Random(3) + 0x1336,
-               ai_PlayerSlots[ai_OwnPlayer].name);
+               ai_PlayerSlotsArr[ai_OwnPlayer].name);
     he_ShowNews(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }
@@ -1464,7 +1463,7 @@ void ai_ShowCharacterNews(AICHAR *cRec, char *text) {
   if (c->id != ai_PlayerId) {
     txt_Format(ai_NewsText, TXT_MESSAGES_GESETZ, c->id, text);
     he_ShowNews(ai_Chars[ai_PlayerId].netId, -1, ai_NewsText, 0, 0x605,
-                ch_EmptyName);
+                "");
   }
 }
 /* 0x5a9170, tells a player character about another character (74 B): for a kind 6 / 7 character the text 0x20c6
@@ -1551,20 +1550,20 @@ void ai_SendSwapText(AICHAR *cRec, AICHAR *o1Rec, AICHAR *o2Rec) {
   if (o1->kind == 6) {
     txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_OPFER,
                c->id, o2->id);
-    he_ShowNews(o1->netId, -1, ai_NewsText, 0, 0x5fd, ch_EmptyName);
+    he_ShowNews(o1->netId, -1, ai_NewsText, 0, 0x5fd, "");
     return;
   }
   if (o2->kind == 6) {
     txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_OPFER,
                c->id, o1->id);
-    he_ShowNews(o2->netId, -1, ai_NewsText, 0, 0x5fd, ch_EmptyName);
+    he_ShowNews(o2->netId, -1, ai_NewsText, 0, 0x5fd, "");
     return;
   }
   if (c->kind != 6) {
     txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_ANDERE,
                c->id, o1->id, o2->id);
     he_ShowNews(ai_Chars[ai_PlayerId].netId, -1, ai_NewsText, 0, 0x5fe,
-                ch_EmptyName);
+                "");
   }
 }
 /* 0x5a9430, tells a character that its evidence against a culprit is void (61 B): the text 0x1747 with the
@@ -1577,7 +1576,7 @@ void ai_ShowEvidenceVoidNews(AICHAR *toldRec, AICHAR *culpritRec) {
   told = toldRec;
   culprit = culpritRec;
   txt_Format(ai_NewsText, TXT_MN_BEWEISE_SICHTEN_TIMEOUT, culprit->id);
-  he_ShowNews(told->netId, -1, ai_NewsText, 0, 0x5fa, ch_EmptyName);
+  he_ShowNews(told->netId, -1, ai_NewsText, 0, 0x5fa, "");
 }
 /* 0x5a9470, the gypsys' delivery news (536 B): for one to three target characters to[0 .. n - 1], the news 0x41bf
    naming the sender from is shown to each target of the kinds 6 / 7 ("_NACHRICHTEN_ZIGEUNER_06"); then the
@@ -1639,7 +1638,7 @@ void ai_TellGraveNeglect(AICHAR *plRec, int bld) {
   pl = plRec;
   if (pl->kind == 6 || pl->kind == 7) {
     txt_Format(ai_NewsText, TXT_NEV_GRAB_ZUSTAND, bld);
-    he_ShowNews(pl->netId, -1, ai_NewsText, 0, 0x5fc, ch_EmptyName);
+    he_ShowNews(pl->netId, -1, ai_NewsText, 0, 0x5fc, "");
   }
 }
 /* 0x5a96e0, the news of a grave sale to the graveyard's owner (159 B): for an owner of the kinds 6 / 7, the text
@@ -1676,7 +1675,7 @@ void ai_TellGravesPaid(AICHAR *plRec, int bld, int paid, int sum) {
   if (pl->kind == 6 || pl->kind == 7) {
     txt_Format(ai_NewsText, TXT_NEV_GRAB_RENT_LONGER_COMMON, bld, paid,
                (paid != 1) + 0x4152, sum);
-    he_ShowNews(pl->netId, -1, ai_NewsText, 0, 0x5fc, ch_EmptyName);
+    he_ShowNews(pl->netId, -1, ai_NewsText, 0, 0x5fc, "");
   }
 }
 /* 0x5a97e0, the news of a grave lease extended, to the graveyard's owner (159 B, he_AnswerGraveLease): as
@@ -1698,7 +1697,7 @@ void ai_ShowGraveOrderExtended(AICHAR *owner, AICHAR *lessee, int bld, int size,
                ai_GraveNames[size], bld, price, share);
     break;
   }
-  he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fc, ch_EmptyName);
+  he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fc, "");
 }
 /* 0x5a9880, the news of a grave order cancelled, to the graveyard's owner (139 B, he_AnswerGraveLease): as
    ai_ShowGraveOrderExtended with the text 0x4150: the character's id, the graveyard bld and the grave size's
@@ -1719,7 +1718,7 @@ void ai_ShowGraveOrderCancelled(AICHAR *owner, AICHAR *lessee, int bld,
                ai_GraveNames[size], bld);
     break;
   }
-  he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fc, ch_EmptyName);
+  he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fc, "");
 }
 /* 0x5a9910, the haunting text of a grave owner's event 0x88 to its victim (124 B, he_RunHaunting): the
    character's id (twice) and the event's end time around a random variant of the text 0x409c .. 0x409e in
@@ -1806,132 +1805,6 @@ void ai_GraveyardMessagePlain(AICHAR *toRec, AICHAR *workerRec,
              TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->bld,
              other->id);
   he_ShowNews(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
-}
-
-/* 0x5a9b50, the Domizil message of a finished research (108 B): for a kind 6 / 7 character the text 0x4074 with
-   the researcher's name and family (+0x30 / +0x40) and the name of its study (0x4172 + kind) into ai_NewsText,
-   then the quick-jump message 0x5ec to its netId with its building's id (+0x16c, +1), the object's id (+2) and
-   the sound "_NACHRICHTEN_DOMIZIL_03"; he_RunTrainShare sends it when the research event 0x97 hands the result over */
-
-void ai_DomizilMessageResearch(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
-                               int kind) {
-  AICHAR *to;
-  AICHAR *c;
-
-  to = toRec;
-  if (to->kind != 6 && to->kind != 7)
-    return;
-  c = cRec;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ATTR_VERBESSERT, c->name,
-             c->family, kind + 0x4172);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->bld->id,
-                         obj->objId, 0, "_NACHRICHTEN_DOMIZIL_03");
-}
-/* 0x5a9bc0, the Domizil message of a researched kind (110 B): as ai_DomizilMessageResearch with the text 0x4075
-   and the kind text 0x9a8 + 2 * kind in place of the study name; he_LabIncident sends it when the research event
-   0x98 sets the kind's place value */
-
-void ai_DomizilMessageResearchKind(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
-                                   int kind) {
-  AICHAR *to;
-  AICHAR *c;
-
-  to = toRec;
-  if (to->kind != 6 && to->kind != 7)
-    return;
-  c = cRec;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_REZ_VERBESSERT, c->name,
-             c->family, kind * 2 + 0x9a8);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->bld->id,
-                         obj->objId, 0, "_NACHRICHTEN_DOMIZIL_03");
-}
-
-/* 0x5a9c30, the Domizil message of the character c to `to` (108 B): for a kind 6 / 7 character the text 0x4077
-   (c's name, its family, 0x9a8 + 2 * level) into ai_NewsText, then the quick-jump message 0x5ec to to->netId with
-   the id of c's building, the object's id and the sound "_NACHRICHTEN_DOMIZIL_01" */
-
-void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
-  if (to->kind != 6 && to->kind != 7)
-    return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ERFUNDEN, c->name,
-             c->family, level * 2 + 0x9a8);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, c->bld->id,
-                         obj->objId, 0, "_NACHRICHTEN_DOMIZIL_01");
-}
-/* 0x5a9ca0, the Domizil news _NACHRICHTEN_DOMIZIL_04 of the building bld to the character to (98 B): for a
-   kind 6 / 7 character, the text 0x407a with the first and family names of c and bld as its third argument
-   (the original pushes the record pointer), then the quick-jump message 0x5ec with the building's id
-   (he_LabIncident case 2 sends it after the building's level +0x5c fell) */
-
-void ai_DomizilMessage04(AICHAR *to, AICHAR *c, AIBLD *bld) {
-  if (to->kind != 6 && to->kind != 7)
-    return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_GEB_SCHADEN, c->first,
-             c->family, bld);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_04");
-}
-/* 0x5a9d00, the Domizil message of the age research (94 B): for a kind 6 / 7 character the text 0x407b with the
-   character's name and family (+0x30 / +0x40) into ai_NewsText, then the quick-jump message 0x5ec to its netId
-   with its building's id (+1) and the sound "_NACHRICHTEN_DOMIZIL_04"; he_LabIncident sends it for the pick that
-   sets the character's life by age (he_SetLifeByAge) */
-
-void ai_DomizilMessageAge(AICHAR *toRec, AICHAR *cRec, AIBLD *bldRec) {
-  AICHAR *to;
-  AICHAR *c;
-  AIBLD *bld;
-
-  to = toRec;
-  if (to->kind != 6 && to->kind != 7)
-    return;
-  c = cRec;
-  bld = bldRec;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_VERLETZUNG, c->name,
-             c->family);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_04");
-}
-/* 0x5a9d60, the Domizil message of a task (114 B): for a kind 6 / 7 character the text 0x407c with the
-   character's name and family (+0x30 / +0x40), the building and the task kind text 0x9a8 + 2 * the object's
-   type id into ai_NewsText, then the quick-jump message 0x5ec to its netId with the building's id (+1), the
-   object's id (+2) and the sound "_NACHRICHTEN_DOMIZIL_04"; he_Unk56e070's pick 1 sets the task's +0x1c /
-   +0x20 fields and sends it */
-
-void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
-  if (to->kind != 6 && to->kind != 7)
-    return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE, c->name,
-             c->family, bld, obj->id * 2 + 0x9a8);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id,
-                         obj->objId, 0, "_NACHRICHTEN_DOMIZIL_04");
-}
-/* 0x5a9dd0, the Domizil message of a place's lowered value (98 B): for a kind 6 / 7 character the text 0x407f
-   with the character's name and family (+0x30 / +0x40) and the place's goods name text 0x9a8 + 2 * id into
-   ai_NewsText, then the quick-jump message 0x5ec to its netId with the building's id (+1) and the sound
-   "_NACHRICHTEN_DOMIZIL_04"; he_LabIncident's pick 4 sends it after ahm_SendSetPlaceValue lowered the place's value */
-
-void ai_DomizilMessagePlace(AICHAR *to, AICHAR *c, AIBLD *bld, int placeId) {
-  if (to->kind != 6 && to->kind != 7)
-    return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_REZEPT_VERLUST, c->name,
-             c->family, placeId * 2 + 0x9a8);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_04");
-}
-/* 0x5a9e40, the Domizil message 12 (76 B): the text 0x4070 with the building and the text 0x4071 + level into
-   ai_NewsText, then the quick-jump message 0x5ec to the character's netId (+4) with the building's id (+1) and
-   the sound "_NACHRICHTEN_DOMIZIL_12"; no kind 6 / 7 test like the other Domizil messages (gv_EffectNotifyOwner
-   sends it only for a kind 6 character, level 0 / 1 / 2 by the effect's mode and value) */
-
-void ai_DomizilMessage12(AICHAR *chRec, AIBLD *bldRec, int level) {
-  AICHAR *ch;
-  AIBLD *bld;
-
-  ch = chRec;
-  bld = bldRec;
-  txt_Format(ai_NewsText, TXT_MN_KANONE_FEEDBACK_OPFER, bld, level + 0x4071);
-  he_MessageBoxQuickjump(ch->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_12");
 }
 
 /* the unit's data in the original's order. .rdata: its named constants 0x5eed18 .. 0x5eed88 (after lc.c's literals,

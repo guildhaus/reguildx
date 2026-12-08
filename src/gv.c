@@ -17,7 +17,7 @@
    The laws and crimes (gv_Decisions, ai_Crimes, ai_Evidence, the sentences, the rank check) are gs.c's, the
    graveyard grave.c's; this unit keeps their record types (gv.h).
    Open: gv_EvidenceSlot still reads ai_Evidence (cm.c, the int pairs) through raw offsets.
-   Open: some functions index ai_PlayerSlots with the stride 0x5e8 where gv_ReserveGrave shows 0x2f4 (GMPLAYERSLOT).
+   Open: some functions index ai_PlayerSlotsArr with the stride 0x5e8 where gv_ReserveGrave shows 0x2f4 (GMPLAYERSLOT).
    Open: head: cm.h redeclares gv functions (gv_GrowGraveyard as struct GVYARD *); cm.c cannot include gv.h yet (two
    calls conflict: gv_CrimeText, gv_PassSentence).
    The effect slots' parts are SHOTREC (shot_types.h), the cannon balls gv_StartShot takes from GVSHOTMSG.shot.
@@ -410,7 +410,7 @@ int gv_ReadEffects(struct VFSFILE *f, int v) {
   }
   return 1;
 }
-/* 0x4eddf0, resets the effect slots gv_Effects: all zero, then id -1 and the floats f08 / f0c / f10 = 1.0; gv_LastTime := ai_Time;
+/* 0x4eddf0, resets the effect slots gv_Effects: all zero, then id -1 and the floats f08 / f0c / f10 = 1.0; gv_LastTime := ai_Time_rec;
    clears the cannon scene state (8 ints from gv_Cannon.bld) and sets gv_Cannon.bld to -1 */
 
 void unk_ResetEffectSlots(void) {
@@ -423,7 +423,7 @@ void unk_ResetEffectSlots(void) {
     gv_Effects[i].f0c = 1.0f;
     gv_Effects[i].f10 = 1.0f;
   }
-  gv_LastTime = ai_Time;
+  gv_LastTime = ai_Time_rec;
   memset(&gv_Cannon.bld, 0, 0x20);
   gv_Cannon.bld = -1;
 }
@@ -506,10 +506,10 @@ void gv_UpdateEffects(void) {
   int i, j;
   int idle;
 
-  dt = gm_MinutesBetween(&gv_LastTime, &ai_Time);
+  dt = gm_MinutesBetween(&gv_LastTime, &ai_Time_rec);
   if (dt < 0)
     dt = 0;
-  gv_LastTime = ai_Time;
+  gv_LastTime = ai_Time_rec;
   scene = d3_CurrentScene;
   step = (float)dt * 0.016666668f;
   step = step * 0.1f;
@@ -586,7 +586,7 @@ void gv_UpdateEffects(void) {
   }
   d3if_SelectScene(scene, 1);
 }
-/* 0x4ee360, the explosion of a cannon ball that landed (gv_UpdateEffects): finds the buildings (ai_Blds) whose box (d3t_GetMeshBounds
+/* 0x4ee360, the explosion of a cannon ball that landed (gv_UpdateEffects): finds the buildings (ai_lpBuildings) whose box (d3t_GetMeshBounds
    around the world position) holds the ball's position (mode 1, weight 1 / (1 + 0.005 d)) or lies within twice a tenth of its energy
    of it (mode 2, weight 1 / (1 + (0.0002 d + 0.005) d)); of those with energy * weight > 100 the 3 strongest go to the records of out
    (the strength / 100, up to 100); starts the smoke, earth and explosion particles at the ball (bigger when a building was hit) and
@@ -626,7 +626,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
     mode = 0;
     sel = -1;
     margin = shot->energy * 0.1f;
-    bld = &ai_Blds[i];
+    bld = &ai_lpBuildings[i];
     if (bld->id != -1 && bld->type != 0 && bld->object != 0) {
       d3_PointToWorld(bld->object, &bld->object->pos, &pos.v);
       dx = c.x - pos.x;
@@ -748,7 +748,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
         else
           msg.to = ai_Chars[hit->owner].netId;
         msg.fromId = hit->id;
-        msg.time = ai_Time;
+        msg.time = ai_Time_rec;
         msg.flags = 2;
         msg.arg[0] = hit->id;
         msg.arg[1] = (int)arg->recs[i].value;
@@ -989,114 +989,6 @@ float gv_SalvoCharge(int a, int b, int c) {
     t = t * 0.5f;
   }
   return sum;
-}
-/* 0x4ef000, the stats of the cannon kind n (clamped 0 .. 4) into out (am.h G9KIND): the kind, the level the building
-   needs (kind + 2, ai_AimCannon), and for the salvos of i = 1 .. 3 balls lo[i - 1] = 500 * 32 * i * t and hi[i - 1] =
-   700 * 32 * i * t as ints, t = n * 0.25 + 1 (the products go through v: in one expression VC6 folds 500 * 32) */
-
-void gv_CannonKind(int n, G9KIND *out) {
-  float a, v;
-  int kind, i;
-
-  kind = max(min(n, 4), 0);
-  out->kind = kind;
-  out->level = kind + 2;
-  for (i = 1; i <= 3; i++) {
-    a = (float)i * ((float)kind * 0.25f + 1.0f);
-    v = 500.0f * a;
-    out->lo[i - 1] = (int)(v * 32.0f);
-    v = a * 700.0f;
-    out->hi[i - 1] = (int)(v * 32.0f);
-  }
-}
-/* 0x4ef090, prices a cannon salvo for the character o: the cannon kind a (clamped 0 .. 4) gives the level *n = a + 2 it needs,
-   the cost *price = (2 * b + 500) * (a * 0.25 + 1) * d * 32 from the strength b (0 .. 100) and the balls d (1 .. 3);
-   1 when o's money reaches *n and its inventory's worth (gm_SumListAmounts) covers the cost */
-
-int gv_CannonCost(AICHAR *o, int a, int b, int d, int *n, int *price) {
-  AICHAR *ch = o;
-  int kind, lvl, balls;
-  float fl;
-
-  kind = max(min(a, 4), 0);
-  lvl = max(min(b, 100), 0);
-  balls = max(min(d, 3), 1);
-  *n = kind + 2;
-  fl = (float)lvl;
-  *price =
-      (int)((fl + fl + 500.0f) * ((float)kind * 0.25f + 1.0f) * balls * 32.0f);
-  if (ch->money >= *n &&
-      gm_SumListAmounts(ch->inventory, ai_OwnPlayer) >= *price)
-    return 1;
-  return 0;
-}
-/* 0x4ef170, the cannon the building o has by the items in its object list (gm_Query(objList, 2, 6, 0, id)): *balls = 2 with item
-   0x265, else 1 with 0x263, else 0 (the salvo has *balls + 1 balls, am.c 0x4a67a0); *kind = 4 with 0x264, 3 with 0x262, 2 with
-   0x25e, 1 with 0x25a, else 0 (the cannon kind of gv_CannonKind / gv_CannonCost) */
-
-void gv_BuildingCannon(AIBLD *o, unsigned *balls, unsigned *kind) {
-  AIBLD *bld = o;
-
-  *kind = 0;
-  *balls = 0;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x265) != 0)
-    *balls = 2;
-  else
-    *balls = (gm_Query(bld->objList, 2, 6, 0, 0x263) != 0);
-  if (gm_Query(bld->objList, 2, 6, 0, 0x264) != 0) {
-    *kind = 4;
-    return;
-  }
-  if (gm_Query(bld->objList, 2, 6, 0, 0x262) != 0) {
-    *kind = 3;
-    return;
-  }
-  if (gm_Query(bld->objList, 2, 6, 0, 0x25e) != 0) {
-    *kind = 2;
-    return;
-  }
-  *kind = (gm_Query(bld->objList, 2, 6, 0, 0x25a) != 0);
-}
-/* 0x4ef260, the scatter of the building o's cannon (am.c 0x4a6ae0 passes them to ai_ScatterShot): *spread = 0.02 and
-   *speedSpread = 0.2 (0.017 / 0.17 with item 0x25c in its object list), minus 0.003 / 0.03 with item 0x25f and
-   minus 0.004 / 0.04 with item 0x260 */
-
-void gv_CannonScatter(AIBLD *o, float *spread, float *speedSpread) {
-  AIBLD *bld = o;
-  float x, y;
-
-  x = 0.02f;
-  y = 0.2f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x25c) != 0) {
-    x = 0.0169999991f; /* the original's constant is 0x3c8b4395, one ulp below 0.017f */
-    y = 0.17f;
-  }
-  if (gm_Query(bld->objList, 2, 6, 0, 0x25f) != 0) {
-    x = x - 0.003f;
-    y = y - 0.03f;
-  }
-  if (gm_Query(bld->objList, 2, 6, 0, 0x260) != 0) {
-    x = x - 0.004f;
-    y = y - 0.04f;
-  }
-  *spread = x;
-  *speedSpread = y;
-}
-/* 0x4ef330, a factor of the object o: 1.0 (1.05 with item 0x259), plus 0.05 with item 0x25b and plus 0.05 with item 0x261 */
-
-float gv_CannonItemFactor(AIBLD *o) {
-  AIBLD *bld;
-  float x;
-
-  bld = o;
-  x = 1.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x259) != 0)
-    x = 1.05f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x25b) != 0)
-    x = x + 0.05f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x261) != 0)
-    return x + 0.05f;
-  return x;
 }
 
 /* the cannon kinds' balls (5 records, 0x5edfe0..0x5ee01c: this unit's first .rdata, before the literals of
@@ -1909,7 +1801,7 @@ GVAVATAR gv_Avatars[0x20] = {
       82, 0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
      0}}; /* 0x60f310 */
 AITIME gv_LastTime = {
-    0}; /* 0x6f0e38, the game time ai_Time of the last effect step (gv_UpdateEffects) */
+    0}; /* 0x6f0e38, the game time ai_Time_rec of the last effect step (gv_UpdateEffects) */
 GVEFFARG gv_EffectArgs[8] = {
     0}; /* 0x6f0e48, the argument of each effect slot's default callback */
 GVEFFECT gv_Effects[8] = {0}; /* 0x6f1008, 8 slots of */

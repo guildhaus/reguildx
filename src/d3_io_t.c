@@ -30,7 +30,7 @@
 /* 0x44c510, sets the directory the stock objects are searched in */
 
 void d3io_SetStockDir(char *path) {
-  d3io_StockDir = vfs_FindDir(path, vfs_Root);
+  d3io_StockDirectory = vfs_FindDir(path, vfs_Root);
 }
 /* 0x44c530, finds the file of a stock object ("*" name ext) in the stock directory */
 
@@ -40,14 +40,14 @@ char *d3io_StockFile(char *name, char *ext) {
   strcpy(buf, "*");
   strcat(buf, name);
   strcat(buf, ext);
-  return vfs_GetPath(buf, d3io_StockDir, vfs_Root, d3io_StockPath);
+  return vfs_GetPath(buf, d3io_StockDirectory, vfs_Root, d3io_StockPath);
 }
 /* 0x44c5d0, the loaded stock object of that name */
 
 D3BGF *d3io_FindStock(char *name) {
   D3BGF *s;
 
-  for (s = d3_StockListStart.next; s != &d3_StockListEnd; s = s->next)
+  for (s = d3engine_ListStockStart.next; s != &d3_LstEndStock; s = s->next)
     if (!strnicmp(name, s->name, 0x3f))
       return s;
   return 0;
@@ -95,8 +95,8 @@ void d3io_AttachStock(D3OBJECT *obj, D3SURF *surf, char *name) {
       }
       tri->flags = 0;
       if (tri->src->tex >= 0) {
-        tex = d3_Textures + tri->src->tex;
-        tri->tex = d3_Textures + tri->src->tex;
+        tex = tst_Textures + tri->src->tex;
+        tri->tex = tst_Textures + tri->src->tex;
         if (tex->flags.b[0] < 0xff || (tex->flags.b[2] & 3)) {
           col.c.a = tex->flags.b[0];
           if (tex->flags.b[2] & 1) {
@@ -257,7 +257,7 @@ void d3iot_DeleteStockObject(D3BGF *m) {
     for (i = z; i < m->npolys; i++) {
       t = m->polys[i].tex;
       if (t != -1 && !used[t]) {
-        tex_Release(&d3_Textures[t]);
+        tex_Release(&tst_Textures[t]);
         used[m->polys[i].tex] = 1;
       }
     }
@@ -365,6 +365,29 @@ void d3iot_Finish(D3BGF *m, char bounds) {
   d3iot_CalcBounds(m);
   if (bounds)
     d3_CalcNormals(m);
+}
+/* unlinked, removed by /OPT:REF: the first user of ".TXS" and ".BGF" (d3_io_t's strings after
+   d3iot_DeleteStockObject's tag, before d3iot_LoadTexSet's; d3iot_LoadTexSet / d3iot_LoadBGF alone put them behind
+   their own tags) and the game's perror call (LIBC's perror.obj, whose text /OPT:REF drops: it loads syserr.obj,
+   the error texts _sys_errlist / _sys_nerr the original holds with no reader, after acos's common.obj): 1 when the
+   mesh name.BGF and its texture set name.TXS both exist, a missing file reported on stderr */
+
+int d3iot_MeshFilesExist(char *name) {
+  char path[0x100];
+
+  strcpy(path, name);
+  strcat(path, ".BGF");
+  if (!file_Exists(path)) {
+    perror(path);
+    return 0;
+  }
+  strcpy(path, name);
+  strcat(path, ".TXS");
+  if (!file_Exists(path)) {
+    perror(path);
+    return 0;
+  }
+  return 1;
 }
 /* 0x44d1f0, reads the texture set (.TXS) of a mesh: w x h names of 0x40 bytes */
 
@@ -594,7 +617,7 @@ D3BGF *d3iot_LoadBGF(char *path, char *name, char *texnames, int ntexsets,
             tex = tex_Load(m->texnames + i * 0x40, fl.f,
                            (((desc.mats[i].c3 << 4 | desc.mats[i].c6) * 2 | desc.mats[i].c5) * 2) | 1,
                            desc.mats[i].c8 << 4 | desc.mats[i].c9);
-          mi = tex ? tex - d3_Textures : -1;
+          mi = tex ? tex - tst_Textures : -1;
           for (j = 0; j < m->npolys; j++) {
             if (!used[j] && m->polys[j].mat == i) {
               m->polys[j].tex = mi;
@@ -636,6 +659,16 @@ float d3iot_GetRadius(D3OBJECT *obj, D3SURF *info) {
     return info->mesh->radius;
   return 0.0f;
 }
+/* unlinked, removed by /OPT:REF: the first user of 512.0f and 0.0015625f (d3_io_t's literals after d3iot_LoadBGF's
+   -pi/2, before d3_io_a's data; their first surviving users are f3gmt and he): the part of a 640-pixel wide
+   screen the mesh behind info covers at dist (512: the projection's focal length). Its size class (raw 64..144)
+   belongs to the /OPT:ICF survivor fit (notes/vc6-data.md, s29) */
+
+float d3iot_ScreenSize(D3SURF *info, float dist) {
+  if (!info || dist <= 0)
+    return 0;
+  return d3iot_GetRadius(0, info) * 512.0f / dist * 0.0015625f;
+}
 /* 0x44df40, loads an object file (name + ".bgf") and links it into the stock list */
 
 D3BGF *d3io_LoadObjectFile(char *name, char *file) {
@@ -670,9 +703,9 @@ D3BGF *d3io_LoadObjectFile(char *name, char *file) {
         mem_Free(keep);
     }
     if (obj != 0) {
-      obj->prev = d3_StockListEnd.prev;
-      d3_StockListEnd.prev = obj;
-      obj->next = &d3_StockListEnd;
+      obj->prev = d3_LstEndStock.prev;
+      d3_LstEndStock.prev = obj;
+      obj->next = &d3_LstEndStock;
       obj->prev->next = obj;
     }
   }
@@ -795,7 +828,7 @@ D3PATH *d3_LoadObjectAnim(char *file, D3OBJECT *obj, char reload) {
   return p;
 }
 /* 0x44e4a0, loads an animation stream "animations/" + name and links it into the animation list, before its
-   end sentinel d3anim_Tail */
+   end sentinel d3anim_Last */
 
 D3ANIMDATA *d3_LoadAnimStream(char *name, char *file, char unk) {
   char buf[256];
@@ -810,12 +843,22 @@ D3ANIMDATA *d3_LoadAnimStream(char *name, char *file, char unk) {
   }
   a = d3_LoadBinaryAnimStream(buf, file, unk);
   if (a != 0) {
-    a->prev = d3anim_Tail.prev;
-    d3anim_Tail.prev = a;
-    a->next = &d3anim_Tail;
+    a->prev = d3anim_Last.prev;
+    d3anim_Last.prev = a;
+    a->next = &d3anim_Last;
     a->prev->next = a;
   }
   return a;
+}
+/* unlinked, removed by /OPT:REF: the first user of "FULLSCREEN" and "DIRECTWINDOW" (the last strings of d3_io_t's
+   run; their first surviving user is WinMain): the display mode a text names, 1 a window, 3 full screen, 0 none */
+
+int d3io_ScreenMode(char *s) {
+  if (strstr(s, "DIRECTWINDOW") != 0)
+    return 1;
+  if (strstr(s, "FULLSCREEN") != 0)
+    return 3;
+  return 0;
 }
 
 D3IOLOD d3io_Lod = {2}; /* 0x5fbf78, which stock object LODs are loaded */
