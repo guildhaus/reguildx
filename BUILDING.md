@@ -211,5 +211,14 @@ SDL3's. SDL3 pins a window that is not resizable to its own size, which would ke
 `WM_GETMINMAXINFO` without those limits. Input (DirectInput), timing and the movie window (`mov.c`) are not
 SDL3's yet.
 
+`FULLSCREEN` is a borderless window over the display (SDL3's full screen on the desktop's display mode), not the
+original's exclusive mode: the Direct3D 8 device is always windowed (`main_OpenScreen`), its back buffer the
+screen mode's size in the desktop's format (the original's full screen took a 16-bit mode), and `dd_Flip`
+presents it into the largest rectangle of the window that keeps its shape (`sdl3_GetPresentRect`; in a window,
+all of the client area). The bars around it are painted black by the window's `WM_PAINT`. A destination
+rectangle needs a copied back buffer: the swap chain is `D3DSWAPEFFECT_COPY` with one back buffer (the original's
+`DISCARD` with two). Input keeps the full screen's DirectInput setup (exclusive, the mouse relative, the game's
+own pointer), which does not depend on the window's size.
+
 The build links SDL3 dynamically through the package's import library, and `zig build stage` copies `SDL3.dll`
 next to the exe. A static SDL3 (built by zig) can replace the package later without changing the code.

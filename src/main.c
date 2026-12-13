@@ -512,10 +512,10 @@ int main_OpenScreen(int m) {
     w = rc.right - rc.left;
     h = rc.bottom - rc.top;
   }
+  /* the full screen window keeps SDL3's size, the display's (the original made it topmost at the mode's size, the
+     device's exclusive mode filled the screen) */
   if (m != MAIN_MODE_FULLSCREEN)
     SetWindowPos(main_Window, 0, abs(x - w) / 2, abs(y - h) / 2, w, h, 0);
-  else
-    SetWindowPos(main_Window, HWND_TOPMOST, abs(x - w) / 2, abs(y - h) / 2, w, h, 0);
   sv_PumpMessages();
   cfg.w = ai_ScreenModeW;
   cfg.h = ai_ScreenModeH;
@@ -540,8 +540,12 @@ int main_OpenScreen(int m) {
   cfg.zf = 12000.0f;
   d3io_Lod.all = 2;
   cfg.scale = (float)(512.0 / (640.0 / (double)cfg.w));
-  d8_EnumAdapters(ai_ScreenModeW, ai_ScreenModeH, m == 1);
-  if (d8_CreateDevice(main_Window, main_PickMode, m == 1, 1) == 0) {
+  /* the device is always windowed (the original's full screen took the display into the mode exclusively): the
+     back buffer is the mode's size in the desktop's format, and dd_Flip scales it into the window, full screen
+     with bars (sdl3_GetPresentRect) */
+  d8_EnumAdapters(ai_ScreenModeW, ai_ScreenModeH, 1);
+  /* one back buffer (triple 0, the original's 1): dd_Flip's rectangle needs a copied back buffer (D3DSWAPEFFECT_COPY) */
+  if (d8_CreateDevice(main_Window, main_PickMode, 1, 0) == 0) {
     err_Message("D3D8.1 failed!");
     d8_FreeAdapters();
     mem_Exit();
@@ -849,9 +853,7 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
     nh = ai_ScreenModeH - rc.bottom + h;
     MoveWindow(main_Window, abs(w - nw) / 2, abs(h - nh) / 2, nw, nh, 1);
     SetWindowPos(main_Window, 0, 0, 0, 0, 0, 3);
-  } else
-    SetWindowPos(main_Window, HWND_TOPMOST, 0, 0, GetSystemMetrics(SM_CXSCREEN),
-                 GetSystemMetrics(SM_CYSCREEN), 0);
+  } /* the full screen window is SDL3's borderless one over the display (the original's topmost screen-sized popup) */
   return 1;
 }
 /* 0x532700, starts a city game: the scene / lists are reset, the town `name` is initialised, the city file "gamedata/cities/<name>.CTY" (".NET" for a network game: net != 0) is written through ls_SaveGame

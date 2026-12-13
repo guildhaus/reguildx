@@ -22,6 +22,7 @@
 #include "mem.h"
 #include "reg.h"
 #include "txt.h"
+#include "sdl3_platform.h" /* dd_Flip: sdl3_GetPresentRect */
 
 /* the D3_COPY of d3_d3d.h with the destination named directly in the asm and the source through a temp */
 #define D8_COPY_LABEL(n) D8_COPY_CAT(d8_copy_tail, n)
@@ -259,7 +260,9 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
     d8_PresParams.BackBufferCount = triple + 1;
     d8_PresParams.Flags = 0;
     d8_PresParams.BackBufferFormat = mode.Format;
-    d8_PresParams.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    /* COPY: dd_Flip presents into a rectangle of the window (sdl3_GetPresentRect), which Direct3D allows only for a
+       copied back buffer, and only one (main_OpenScreen asks for no triple buffering); the original's DISCARD */
+    d8_PresParams.SwapEffect = D3DSWAPEFFECT_COPY;
     d8_PresParams.FullScreen_RefreshRateInHz = 0;
     d8_PresParams.FullScreen_PresentationInterval = 0;
     hw = d8_Adapters[adapter].caps.MaxActiveLights >= 8 &&
@@ -683,9 +686,13 @@ void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g, unsigned char *b) 
     *r = (unsigned char)(c >> 8);
   }
 }
-/* tl:0x419950, presents the back buffer */
+/* tl:0x419950, presents the back buffer: into the window's frame rectangle (sdl3_GetPresentRect: all of the client
+   area in a window, scaled with bars in the full screen's; the original presented to the whole window) */
 void dd_Flip(void) {
-  d8_Device->lpVtbl->Present(d8_Device, NULL, NULL, d8_DevWindow, NULL);
+  RECT dst;
+
+  sdl3_GetPresentRect(d8_PresParams.BackBufferWidth, d8_PresParams.BackBufferHeight, &dst);
+  d8_Device->lpVtbl->Present(d8_Device, NULL, &dst, d8_DevWindow, NULL);
 }
 
 /* unlinked, removed by /OPT:REF: the image's Rich header counts Implib700 25.9210 x6, the descriptor and null thunk

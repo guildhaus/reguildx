@@ -23,16 +23,53 @@ void main_ActivateApp(int active);
 void sfx_Reacquire(struct SFXDRIVER *d, void *hwnd, unsigned int msg);
 
 static SDL_Window *sdl3_Window = NULL;
+static HWND sdl3_Hwnd = 0;
 static WNDPROC sdl3_SdlWndProc = NULL; /* SDL's window procedure, behind sdl3_WndProc */
+static RECT sdl3_PresentRect;           /* where the last frame went in the client area (sdl3_GetPresentRect) */
+
+/* the client area around sdl3_PresentRect (all of it before the first frame) painted black: the bars of a frame
+   that does not fill the window (the full screen's, a 4:3 mode on a wide monitor). Direct3D's Present draws only its
+   rectangle, and SDL3's window class has no background brush */
+static void sdl3_PaintBars(HWND hwnd, HDC dc) {
+  RECT c, r;
+  HBRUSH black;
+
+  GetClientRect(hwnd, &c);
+  black = (HBRUSH)GetStockObject(BLACK_BRUSH);
+  if (IsRectEmpty(&sdl3_PresentRect)) {
+    FillRect(dc, &c, black);
+    return;
+  }
+  SetRect(&r, c.left, c.top, c.right, sdl3_PresentRect.top); /* above */
+  FillRect(dc, &r, black);
+  SetRect(&r, c.left, sdl3_PresentRect.bottom, c.right, c.bottom); /* below */
+  FillRect(dc, &r, black);
+  SetRect(&r, c.left, sdl3_PresentRect.top, sdl3_PresentRect.left, sdl3_PresentRect.bottom); /* left */
+  FillRect(dc, &r, black);
+  SetRect(&r, sdl3_PresentRect.right, sdl3_PresentRect.top, c.right, sdl3_PresentRect.bottom); /* right */
+  FillRect(dc, &r, black);
+}
 
 /* SDL3 pins a window that is not resizable to its own size (WM_GETMINMAXINFO's track sizes), so the game's
    MoveWindow / SetWindowPos (main_CreateWindow, main_OpenScreen: the client area of the screen mode) would move the
    window but not size it. The message is sent, not posted (SDL's message hook does not see it): the window is
    subclassed and answers it without the limits; SDL takes the new size from WM_WINDOWPOSCHANGED as for any other
-   size change. Everything else goes to SDL. */
+   size change. WM_PAINT paints the bars around the frame (sdl3_PaintBars; the frame itself is Direct3D's), which
+   SDL3 would only validate. Everything else goes to SDL. */
 static LRESULT CALLBACK sdl3_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-  if (msg == WM_GETMINMAXINFO)
+  PAINTSTRUCT ps;
+
+  switch (msg) {
+  case WM_GETMINMAXINFO:
     return 0;
+  case WM_ERASEBKGND:
+    return 1;
+  case WM_PAINT:
+    BeginPaint(hwnd, &ps);
+    sdl3_PaintBars(hwnd, ps.hdc);
+    EndPaint(hwnd, &ps);
+    return 0;
+  }
   return CallWindowProcW(sdl3_SdlWndProc, hwnd, msg, wparam, lparam);
 }
 
@@ -63,9 +100,9 @@ HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, i
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y);
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, w);
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, h);
-  /* the full screen mode's topmost popup (WS_POPUP, WS_EX_TOPMOST) */
-  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, fullscreen != 0);
-  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, fullscreen != 0);
+  /* the full screen mode: SDL3's borderless full screen window on the desktop's display mode (no mode set; the
+     original took the display into an exclusive mode) */
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen != 0);
   sdl3_Window = SDL_CreateWindowWithProperties(props);
   SDL_DestroyProperties(props);
   if (sdl3_Window == NULL) {
@@ -77,6 +114,8 @@ HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, i
     sdl3_DestroyWindow();
     return 0;
   }
+  sdl3_Hwnd = hwnd;
+  SetRectEmpty(&sdl3_PresentRect);
   sdl3_SdlWndProc = (WNDPROC)SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)sdl3_WndProc);
   SDL_SetWindowsMessageHook(sdl3_MessageHook, NULL);
   return hwnd;
@@ -94,6 +133,7 @@ void sdl3_DestroyWindow(void) {
     SDL_DestroyWindow(sdl3_Window);
     sdl3_Window = NULL;
   }
+  sdl3_Hwnd = 0;
   SDL_Quit();
 }
 
@@ -117,4 +157,32 @@ int sdl3_PumpEvents(void) {
     }
   }
   return 1;
+}
+
+void sdl3_GetPresentRect(int w, int h, RECT *dst) {
+  RECT c;
+  int cw, ch, dw, dh;
+
+  GetClientRect(sdl3_Hwnd, &c);
+  cw = c.right - c.left;
+  ch = c.bottom - c.top;
+  if (w <= 0 || h <= 0 || cw <= 0 || ch <= 0) {
+    *dst = c;
+    return;
+  }
+  /* the largest w x h shape in the client area: full height (bars left and right) or full width (above and
+     below) */
+  if ((long long)cw * h > (long long)ch * w) {
+    dh = ch;
+    dw = (int)((long long)w * ch / h);
+  } else {
+    dw = cw;
+    dh = (int)((long long)h * cw / w);
+  }
+  SetRect(dst, (cw - dw) / 2, (ch - dh) / 2, (cw - dw) / 2 + dw, (ch - dh) / 2 + dh);
+  if (!EqualRect(dst, &sdl3_PresentRect)) {
+    /* a new frame shape (the first frame, a new screen mode or window size): the bars painted again */
+    sdl3_PresentRect = *dst;
+    InvalidateRect(sdl3_Hwnd, NULL, FALSE);
+  }
 }
