@@ -1487,7 +1487,13 @@ typedef struct D3ANIMBOX {
    Draft: 6 bytes, base and index of the frames' loads in the first box loop in the other order. The d3 polish pass
    tried (= control or worse): every f / i / j / k assignment of the three box loops (64) and of the frame loop's
    four inner loops (54); struct copies of min / max (D3VECTOR) and a frame pointer in the first / last box loop;
-   0..63 dummy externs in front (not declaration-set sensitive). */
+   0..63 dummy externs in front (not declaration-set sensitive). Round 12 (c2ids): the sum is [index + load] with
+   the load `a->frames` (base temp 0x3cc, hash 7) and the index the strength-reduced offset 0x807 (hash 0x1c0); the
+   exe's own copy of this loop has the index at 0x800 exactly (hash 0, the image's order there too): ours has 7
+   more strength-reduction / copy temporaries (804 against the exe's 797), from the TL's points / indices loops.
+   The load would also lead with the base temp's id & 3 != 0 (one to three VN entries more or fewer before
+   `a->frames`), but the alloc sizes' spellings (36), the frame pointer forms and a D3TRI view of the indices
+   move neither count. */
 void d3anim_CalculateAnimNormals(D3ANIMDATA *a, D3BGF *mesh) {
   D3VECTOR4 *points;
   D3VECTOR4 *normals;
@@ -1771,9 +1777,16 @@ typedef struct D3ANIMVERT {
    + 0x60]` beside the store into S / B) and multiplies the blend weight by the temporary after
    d3anim_BlendWeights (tl:0x42f02e `fld [w]; fmul [esp + 0x60]`): the twelve scalars. f2 is computed after f1's
    six products (tl:0x42ef5d loads nextFrame there), and the point loops read m->points[i] per component
-   (tl:0x42f32a reloads m->points each time). Draft at the image's size (raw 6 bytes short; was 0xd0): the frame
-   layout, the slot loop's base (slot + 4 in the image, slot + 0x40 in ours) and the point loops' registers
-   differ. */
+   (tl:0x42f32a reloads m->points each time).
+   Read from the image (round 15): every weight product loads the weight first (tl:0x42eeaf `fld [esi + 0x3c];
+   fmul [ebx + 0x14]`, tl:0x42f02e `fld [w]; fmul [tmp]`), as d3_TransformVerts' `(sl->weight) * s1.x`: the
+   parenthesised member / element is the first operand; the radius test keeps *radius when it is larger
+   (tl:0x42f122 `fcomp [ecx]; test ah, 5; jp`: max(*radius, ..)); the copy loops step v and uv before j
+   (tl:0x42f664); the point loops read repeat[i] through a copy made in each case's preheader (tl:0x42f1c5 `mov
+   [esp + 0x3c], ecx` from the parameter). Draft (4119 bytes against the image's 4127): left are the slot loop's
+   base (slot + 4 in the image, slot + 0x40 in ours: c2base puts it on nextFrame only when nextFrame has more uses
+   than the weight's 13, which the image's reloads of the weight exclude), S and B in the other order in the frame
+   (equal counts, the unstable sort) and the operand order of the point sums. */
 void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
   D3ANIMSLOT *main, *sl;
   D3ANIMFRAME *f1, *f2;
@@ -1797,57 +1810,57 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
     if (sl->data && sl->weight != 0.0f) {
       k = main != sl ? n : 0;
       f1 = &sl->data->frames[sl->frame];
-      sx1 = sl->weight * f1->scale.x;
+      sx1 = (sl->weight) * f1->scale.x;
       S[k][0] = sx1;
-      sy1 = sl->weight * f1->scale.y;
+      sy1 = (sl->weight) * f1->scale.y;
       S[k][1] = sy1;
-      sz1 = sl->weight * f1->scale.z;
+      sz1 = (sl->weight) * f1->scale.z;
       S[k][2] = sz1;
-      bx1 = sl->weight * f1->base.x;
+      bx1 = (sl->weight) * f1->base.x;
       B[k][0] = bx1;
-      by1 = sl->weight * f1->base.y;
+      by1 = (sl->weight) * f1->base.y;
       B[k][1] = by1;
-      bz1 = sl->weight * f1->base.z;
+      bz1 = (sl->weight) * f1->base.z;
       B[k][2] = bz1;
       f2 = &sl->data->frames[sl->nextFrame];
-      sx2 = sl->weight * f2->scale.x;
+      sx2 = (sl->weight) * f2->scale.x;
       S[k][3] = sx2;
-      sy2 = sl->weight * f2->scale.y;
+      sy2 = (sl->weight) * f2->scale.y;
       S[k][4] = sy2;
-      sz2 = sl->weight * f2->scale.z;
+      sz2 = (sl->weight) * f2->scale.z;
       S[k][5] = sz2;
-      bx2 = sl->weight * f2->base.x;
+      bx2 = (sl->weight) * f2->base.x;
       B[k][3] = bx2;
-      by2 = sl->weight * f2->base.y;
+      by2 = (sl->weight) * f2->base.y;
       B[k][4] = by2;
-      bz2 = sl->weight * f2->base.z;
+      bz2 = (sl->weight) * f2->base.z;
       B[k][5] = bz2;
       d3anim_BlendWeights(sl, &w[k][1], &w[k][0]);
-      S[k][0] = w[k][0] * sx1;
-      S[k][1] = w[k][0] * sy1;
-      S[k][2] = w[k][0] * sz1;
-      B[k][0] = w[k][0] * bx1;
-      B[k][1] = w[k][0] * by1;
-      B[k][2] = w[k][0] * bz1;
-      S[k][3] = w[k][1] * sx2;
-      S[k][4] = w[k][1] * sy2;
-      S[k][5] = w[k][1] * sz2;
-      B[k][3] = w[k][1] * bx2;
-      B[k][4] = w[k][1] * by2;
-      B[k][5] = w[k][1] * bz2;
+      S[k][0] = (w[k][0]) * sx1;
+      S[k][1] = (w[k][0]) * sy1;
+      S[k][2] = (w[k][0]) * sz1;
+      B[k][0] = (w[k][0]) * bx1;
+      B[k][1] = (w[k][0]) * by1;
+      B[k][2] = (w[k][0]) * bz1;
+      S[k][3] = (w[k][1]) * sx2;
+      S[k][4] = (w[k][1]) * sy2;
+      S[k][5] = (w[k][1]) * sz2;
+      B[k][3] = (w[k][1]) * bx2;
+      B[k][4] = (w[k][1]) * by2;
+      B[k][5] = (w[k][1]) * bz2;
       pk[k][0] = f1->packed;
       pk[k][1] = f2->packed;
       nm[k][0] = f1->normals;
       nm[k][1] = f2->normals;
       if (radius)
-        *radius = max(max(f1->radius, f2->radius), *radius);
+        *radius = max(*radius, max(f1->radius, f2->radius));
       if (k > 0)
         n++;
     }
   }
   switch (n) {
   case 3:
-    for (i = 0; i < s->nkeys; i++, repeat++) {
+    for (i = 0; i < s->nkeys; i++) {
       first = v;
       v->x = pk[0][0][i * 3] * S[0][0] + pk[0][1][i * 3] * S[0][3] + pk[1][0][i * 3] * S[1][0] +
              pk[1][1][i * 3] * S[1][3] + pk[2][0][i * 3] * S[2][0] + pk[2][1][i * 3] * S[2][3] + m->points[i].x +
@@ -1861,13 +1874,13 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
       v->nx = D3ANIM_N(nm[0][0], nm[0][1], i * 3, w[0][0], w[0][1]);
       v->ny = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 1, w[0][0], w[0][1]);
       v->nz = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 2, w[0][0], w[0][1]);
-      if (*repeat > 0) {
+      if (repeat[i] > 0) {
         v->u = uv[0];
         v->v = uv[1];
         uv += 2;
       }
       v++;
-      for (j = 1; j < *repeat; j++, v++, uv += 2) {
+      for (j = 1; j < repeat[i]; v++, uv += 2, j++) {
         v->x = first->x;
         v->y = first->y;
         v->z = first->z;
@@ -1880,7 +1893,7 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
     }
     break;
   case 2:
-    for (i = 0; i < s->nkeys; i++, repeat++) {
+    for (i = 0; i < s->nkeys; i++) {
       first = v;
       v->x = pk[0][0][i * 3] * S[0][0] + pk[0][1][i * 3] * S[0][3] + pk[1][0][i * 3] * S[1][0] +
              pk[1][1][i * 3] * S[1][3] + m->points[i].x + B[0][0] + B[0][3] + B[1][0] + B[1][3];
@@ -1891,13 +1904,13 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
       v->nx = D3ANIM_N(nm[0][0], nm[0][1], i * 3, w[0][0], w[0][1]);
       v->ny = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 1, w[0][0], w[0][1]);
       v->nz = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 2, w[0][0], w[0][1]);
-      if (*repeat > 0) {
+      if (repeat[i] > 0) {
         v->u = uv[0];
         v->v = uv[1];
         uv += 2;
       }
       v++;
-      for (j = 1; j < *repeat; j++, v++, uv += 2) {
+      for (j = 1; j < repeat[i]; v++, uv += 2, j++) {
         v->x = first->x;
         v->y = first->y;
         v->z = first->z;
@@ -1910,7 +1923,7 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
     }
     break;
   case 1:
-    for (i = 0; i < s->nkeys; i++, repeat++) {
+    for (i = 0; i < s->nkeys; i++) {
       first = v;
       v->x = pk[0][0][i * 3] * S[0][0] + pk[0][1][i * 3] * S[0][3] + m->points[i].x + B[0][0] + B[0][3];
       v->y = pk[0][0][i * 3 + 1] * S[0][1] + pk[0][1][i * 3 + 1] * S[0][4] + m->points[i].y + B[0][1] + B[0][4];
@@ -1918,13 +1931,13 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
       v->nx = D3ANIM_N(nm[0][0], nm[0][1], i * 3, w[0][0], w[0][1]);
       v->ny = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 1, w[0][0], w[0][1]);
       v->nz = D3ANIM_N(nm[0][0], nm[0][1], i * 3 + 2, w[0][0], w[0][1]);
-      if (*repeat > 0) {
+      if (repeat[i] > 0) {
         v->u = uv[0];
         v->v = uv[1];
         uv += 2;
       }
       v++;
-      for (j = 1; j < *repeat; j++, v++, uv += 2) {
+      for (j = 1; j < repeat[i]; v++, uv += 2, j++) {
         v->x = first->x;
         v->y = first->y;
         v->z = first->z;
@@ -1946,7 +1959,12 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
    image's 0 exit joins the animated mesh's return (tl:0x42ff09) and the stock mesh's return is a tail of its own,
    ours joins the stock mesh's; the animMesh loads into eax then esi. Tried: early returns (152), the stock mesh
    returned in the block (152 / 212), the tests merged into one `!active || !(mesh = ..)` return (166), the anim
-   mesh in a second local, `*(int *)radius = 0` */
+   mesh in a second local, `*(int *)radius = 0`. Round 15: the image's joins come with one `return
+   s->mesh->dxMesh` after the active block and the anim block leaving by `goto` to the final `return mesh` (84:
+   joins as the image, but mesh, 0 included, sits in esi throughout; the image keeps it in eax and copies to esi,
+   tl:0x42fed5); a second local for the calls coalesces with it (84) or brings back ours (70); the anim block
+   returning itself, `return 0`, mesh = 0 set late or in an else, or one negated test: 152..215 (the 0 becomes an
+   immediate and gets its own epilogue). */
 ID3DXMesh *d3anim_GetMesh(D3SURF *s, float *radius) {
   ID3DXMesh *mesh = 0;
   D3BGF *m;

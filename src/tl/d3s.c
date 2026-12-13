@@ -190,8 +190,13 @@ void d3s_SpanMark(int u, int step, int fill, int n, unsigned char *dst, D3SMENTR
 void d3s_LeftEdgeColor(int a, int b);
 
 /* tl:0x44b840, a shadow triangle (the exe's, tl:0x45a2e0): edges from the three points p (x, y pairs), colours c;
-   the span buffer is the whole map (the spans get the row). Draft (896 bytes, the room): ebx and ebp hold minY
-   and the point pointer the other way round, and the frame slots of the second run differ; not chased. */
+   the span buffer is the whole map (the spans get the row). The exe's @original spellings (src/d3s.c) hold here
+   too: the top row written out again in the left n and as DrawSpans' argument (y computed in minY's ebp,
+   tl:0x44bab2) and `y += n;` at the head of both arms. Draft (round 16, 780 -> 154): t stays in eax over the
+   corner lookups in the image (tl:0x44b9bb mov ecx,eax; d = t stored per arm, tl:0x44b9d6 / 0x44b9e2), ours
+   reloads t and VC6 merges the two `d = t` stores into one in front of the test; the second count lands in ebx
+   (tl:0x44bb4e), ours eax. Ruled out: the order of the arms' statements, `d = l = t`, another variable for the
+   second count, DrawSpans in both arms. */
 void d3s_ShadowTriangle(float *p, unsigned char *c, unsigned char *dst, int pitch, unsigned char flags,
                         D3SMENTRY *base, int radius) {
   int i, t, b, d, e, y, n, l;
@@ -260,15 +265,19 @@ void d3s_ShadowTriangle(float *p, unsigned char *c, unsigned char *dst, int pitc
           d3s_SpanRow_asu2 = base;
           d3s_ShadowRadVar = radius;
           left = d3s_EdgeYTbl[b] < d3s_EdgeYTbl[e];
-          n = ((left ? d3s_EdgeYTbl[b] + 0xffff : d3s_EdgeYTbl[e] + 0xffff) >> 16) - y;
-          d3s_DrawSpans(n, pitch, flags, 1, y);
+          if (left)
+            n = (d3s_EdgeYTbl[b] + 0xffff >> 16) - (minY + 0xffff >> 16);
+          else
+            n = (d3s_EdgeYTbl[e] + 0xffff >> 16) - y;
+          d3s_DrawSpans(n, pitch, flags, 1, minY + 0xffff >> 16);
           if (d3s_EdgeYTbl[b] != d3s_EdgeYTbl[e]) {
-            y += n;
             if (left) {
+              y += n;
               d3s_LeftEdgeColor(b, e);
               i = (d3s_EdgeYTbl[e] + 0xffff >> 16) - (d3s_EdgeYTbl[b] + 0xffff >> 16);
             } else {
-              d3s_RightEdge(e, b);
+              d3s_RightEdge(e, b); /* before y += n (round 18, climb.py: 154 -> 126; ours) */
+              y += n;
               i = (d3s_EdgeYTbl[b] + 0xffff >> 16) - (d3s_EdgeYTbl[e] + 0xffff >> 16);
             }
             d3s_DrawSpans(i, pitch, flags, 0, y);
@@ -947,114 +956,53 @@ char d3s_AddShadow(D3MESHSUB *slot, D3FLMAP *grid) {
 }
 /* tl:0x44d3d0, the terrain patch under rect (map points, every step-th: the coarsest level of detail of its
    tiles) as vertices of the terrain's height and an index list; the triangles of a cell split along the diagonal
-   the terrain's division map (divide) gives. Returns the triangles. Open (draft, 517 bytes; 593 before a
-   move-one-statement round put the texture coordinates first and idx[4] second): the image keeps step in edi, the
-   index pointer in rect's argument slot and the running x / u / z / v in the FPU (0x30 bytes of locals to our
-   0x28). */
+   the terrain's division map (divide) gives. Returns the triangles. Read from the image (round 16): v, idx and
+   ntris are cleared after nx / nz (tl:0x44d404; idx then takes rect's argument slot, tl:0x44d40a); v is cleared
+   again after the vertex buffer's Unlock (tl:0x44d59e, as in d3s_MeshFromMap); the height is converted before
+   v->x is stored (fild, then `fld st(2)` for xc, tl:0x44d511: a float temporary, ours h); the vertex fields in
+   struct order; the corner indices written out as k * (nx + 1) + i and (k + 1) * (nx + 1) + i (the image
+   multiplies them per row after the row's nx > 0 guard, tl:0x44d5dd..0x44d5f2, and tests the diagonal with
+   `test byte, 0x80`, tl:0x44d5f5); idx[0..5] in order; `idx += 6; ntris += 2;` in both arms (ntris added in
+   memory per cell, tl:0x44d677). The frame is 0x30 bytes of locals: v, ntris, nx, nz, then dx / hs / dz at
+   [esp+0x20..0x28] (tl:0x44d48d, 0x44d489, 0x44d496) with [esp+0x2c] unreferenced, and x / y at [esp+0x30] /
+   [esp+0x34] (tl:0x44d4bd, 0x44d4ca) with [esp+0x38..0x3c] unreferenced: two arrays of four floats, the same
+   cell / origin triples d3s_MeshFromMap takes as pointers. cell[4] / org[4] are ours (their names and the
+   fourth element); as plain floats the frame was 0x24. Open (draft): the head schedules &v's push after the
+   clears in the image (tl:0x44d41c), ours before them. */
 
 int d3s_TerrainShadowMesh(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, D3FLMAP *g, int step,
                           int *rect, float *uv, unsigned long color) {
-  D3SVERTEX *v = 0;
-  WORD *idx = 0;
+  D3SVERTEX *v;
+  WORD *idx;
   unsigned char *row;
-  float fs, dx, dz, hs, x, y0, z, u, w;
-  int nx, nz, i, k, xi, zi, a, b, ntris = 0;
+  float fs, cell[4], org[4], z, u, w, h;
+  int nx, nz, i, k, xi, zi, ntris;
 
   nx = (rect[1] - rect[0]) / step;
   nz = (rect[3] - rect[2]) / step;
+  v = 0;
+  idx = 0;
+  ntris = 0;
   vb->lpVtbl->Lock(vb, 0, (nz + 1) * (nx + 1) * sizeof(D3SVERTEX), (BYTE **)&v, D3DLOCK_DISCARD);
   ib->lpVtbl->Lock(ib, 0, nz * nx * 6 * sizeof(WORD), (BYTE **)&idx, D3DLOCK_DISCARD);
   if (v && idx) {
     fs = (float)step;
-    dx = fs * g->scale;
-    hs = g->hscale;
-    dz = fs * g->negScale;
+    cell[0] = fs * g->scale;
+    cell[1] = g->hscale;
+    cell[2] = fs * g->negScale;
     uv[1] *= fs;
     uv[3] *= fs;
-    x = rect[0] * dx + g->orgx;
-    y0 = g->orgy + 0.5f;
-    z = rect[2] * dz + g->orgz;
+    org[0] = rect[0] * cell[0] + g->orgx;
+    org[1] = g->orgy + 0.5f;
+    z = rect[2] * cell[2] + g->orgz;
     w = uv[2];
     for (zi = rect[2]; zi <= rect[3]; zi += step) {
-      float xc = x;
+      float xc = org[0];
       u = uv[0];
       for (xi = rect[0]; xi <= rect[1]; xi += step) {
-        v->v = w;
-        v->u = u;
+        h = g->height[g->size * zi + xi];
         v->x = xc;
-        v->y = g->height[g->size * zi + xi] * hs + y0;
-        v->z = z;
-        v->color = color;
-        xc += dx;
-        u += uv[1];
-        v++;
-      }
-      z += dz;
-      w += uv[3];
-    }
-    vb->lpVtbl->Unlock(vb);
-    row = g->divide[step >> 1] + rect[2] / step * g->size / step + rect[0] / step;
-    for (k = 0; k < nz; k++) {
-      for (i = 0; i < nx; i++) {
-        a = k * (nx + 1);
-        b = (k + 1) * (nx + 1);
-        if (row[i] & 0x80) {
-          idx[0] = i + a;
-          idx[4] = i + a + 1;
-          idx[1] = i + a + 1;
-          idx[2] = i + b;
-          idx[3] = i + b;
-          idx[5] = i + b + 1;
-        } else {
-          idx[0] = i + b;
-          idx[1] = i + a;
-          idx[2] = i + b + 1;
-          idx[3] = i + b + 1;
-          idx[4] = i + a;
-          idx[5] = i + a + 1;
-        }
-        ntris += 2;
-        idx += 6;
-      }
-      row += g->size / step;
-    }
-    ib->lpVtbl->Unlock(ib);
-    idx = 0;
-  }
-  if (v)
-    vb->lpVtbl->Unlock(vb);
-  if (idx)
-    ib->lpVtbl->Unlock(ib);
-  return ntris;
-}
-/* tl:0x44d700, the patch of a height map (the shadow map's, d3sm) under rect as vertices and an index list,
-   leaving out the triangles whose corners differ by more than 25 world units in height. Returns the triangles. Open
-   (draft, 166 bytes; 436 before a move-one-statement round put v->y first and idx[1] first): the triangles' tests
-   are the image's, the frame is not: the image has 0x20 bytes of locals to our 0x18 and keeps idx in rect's
-   argument slot (tl:0x44d71c) and the limit in cell's. */
-
-int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *rect, int stride,
-                    unsigned char *map, float *origin, float *cell, float *uv, unsigned long color) {
-  D3SVERTEX *v = 0;
-  WORD *idx = 0;
-  float x, y0, z, u, w;
-  int nx, nz, i, k, zi, lim, ha, hb, hc, hd, ntris = 0;
-
-  nx = rect[1] - rect[0];
-  nz = rect[3] - rect[2];
-  vb->lpVtbl->Lock(vb, 0, (nz + 1) * (nx + 1) * sizeof(D3SVERTEX), (BYTE **)&v, D3DLOCK_DISCARD);
-  ib->lpVtbl->Lock(ib, 0, nz * nx * 6 * sizeof(WORD), (BYTE **)&idx, D3DLOCK_DISCARD);
-  if (v && idx) {
-    x = rect[0] * cell[0] + origin[0];
-    y0 = (d3d_ZEnabled ? 2.5f : 1.5f) + origin[1];
-    z = rect[2] * cell[2] + origin[2];
-    w = uv[2];
-    for (zi = rect[2]; zi <= rect[3]; zi++) {
-      float xc = x;
-      u = uv[0];
-      for (i = rect[0]; i <= rect[1]; i++) {
-        v->y = map[zi * stride + i] * cell[1] + y0;
-        v->x = xc;
+        v->y = h * cell[1] + org[1];
         v->z = z;
         v->color = color;
         v->u = u;
@@ -1068,6 +1016,93 @@ int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *
     }
     vb->lpVtbl->Unlock(vb);
     v = 0;
+    row = g->divide[step >> 1] + rect[2] / step * g->size / step + rect[0] / step;
+    for (k = 0; k < nz; k++) {
+      for (i = 0; i < nx; i++) {
+        if (row[i] & 0x80) {
+          idx[0] = k * (nx + 1) + i;
+          idx[1] = k * (nx + 1) + i + 1;
+          idx[2] = (k + 1) * (nx + 1) + i;
+          idx[3] = (k + 1) * (nx + 1) + i;
+          idx[4] = k * (nx + 1) + i + 1;
+          idx[5] = (k + 1) * (nx + 1) + i + 1;
+          idx += 6;
+          ntris += 2;
+        } else {
+          idx[0] = (k + 1) * (nx + 1) + i;
+          idx[1] = k * (nx + 1) + i;
+          idx[2] = (k + 1) * (nx + 1) + i + 1;
+          idx[3] = (k + 1) * (nx + 1) + i + 1;
+          idx[4] = k * (nx + 1) + i;
+          idx[5] = k * (nx + 1) + i + 1;
+          idx += 6;
+          ntris += 2;
+        }
+      }
+      row += g->size / step;
+    }
+    ib->lpVtbl->Unlock(ib);
+    idx = 0;
+  }
+  if (v)
+    vb->lpVtbl->Unlock(vb);
+  if (idx)
+    ib->lpVtbl->Unlock(ib);
+  return ntris;
+}
+/* tl:0x44d700, the patch of a height map (the shadow map's, d3sm) under rect as vertices and an index list,
+   leaving out the triangles whose corners differ by more than 25 world units in height. Returns the triangles.
+   Read from the image (round 16): v, idx and ntris are cleared after nx / nz (tl:0x44d70b, idx then takes rect's
+   argument slot, tl:0x44d71c); the height is converted before v->x is stored (fild, then `fld st(2)` for xc,
+   tl:0x44d813: a float temporary on the FPU stack, ours h); idx[0] before idx[1] (tl:0x44d959). The frame is
+   0x20 bytes of locals: v, ntris, nx, nz, the start x (tl:0x44d7a5, [esp+0x20]) and y (tl:0x44d7c7, [esp+0x24]),
+   then two slots nothing references ([esp+0x28], [esp+0x2c]). org[4] is ours: the minimal local that gives x and y
+   that layout (as plain floats x takes origin's dead argument slot and the frame is 0x14; a dead `x = 0` at the
+   top, block-scoped x / y0, float[2] / float[3] / D3DVECTOR did not move it). Open (draft): the image loads rect[0]
+   / rect[2] into edx / ecx and clears before subtracting (tl:0x44d70b..0x44d726), and keeps nx + 1 in edx
+   with `inc` in the first triangle (tl:0x44d94a, ours `lea`, 2 bytes longer). */
+
+int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *rect, int stride,
+                    unsigned char *map, float *origin, float *cell, float *uv, unsigned long color) {
+  D3SVERTEX *v;
+  WORD *idx;
+  float org[4], z, u, w, h;
+  int nx, nz, i, k, zi, lim, ha, hb, hc, hd, ntris;
+
+  /* round 18 (climb.py, ours): v = 0 first and the parenthesised cell[2] below take this draft from 374 to
+     253 differing bytes (both change the IL C2 sees); neither is proven by the image */
+  v = 0;
+  nx = rect[1] - rect[0];
+  nz = rect[3] - rect[2];
+  idx = 0;
+  ntris = 0;
+  vb->lpVtbl->Lock(vb, 0, (nz + 1) * (nx + 1) * sizeof(D3SVERTEX), (BYTE **)&v, D3DLOCK_DISCARD);
+  ib->lpVtbl->Lock(ib, 0, nz * nx * 6 * sizeof(WORD), (BYTE **)&idx, D3DLOCK_DISCARD);
+  if (v && idx) {
+    org[0] = rect[0] * cell[0] + origin[0];
+    org[1] = (d3d_ZEnabled ? 2.5f : 1.5f) + origin[1];
+    z = rect[2] * cell[2] + origin[2];
+    w = uv[2];
+    for (zi = rect[2]; zi <= rect[3]; zi++) {
+      float xc = org[0];
+      u = uv[0];
+      for (i = rect[0]; i <= rect[1]; i++) {
+        h = map[zi * stride + i];
+        v->x = xc;
+        v->y = h * cell[1] + org[1];
+        v->z = z;
+        v->color = color;
+        v->u = u;
+        v->v = w;
+        xc += cell[0];
+        u += uv[1];
+        v++;
+      }
+      z += (cell[2]);
+      w += uv[3];
+    }
+    vb->lpVtbl->Unlock(vb);
+    v = 0;
     lim = (int)(25.0f / cell[1]);
     for (k = 0; k < nz; k++) {
       for (i = 0; i < nx; i++) {
@@ -1075,8 +1110,8 @@ int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *
         hb = map[(rect[2] + k) * stride + rect[0] + i + 1];
         hc = map[(rect[2] + k + 1) * stride + rect[0] + i];
         if (abs(ha - hb) <= lim && abs(ha - hc) <= lim && abs(hb - hc) <= lim) {
-          idx[1] = k * (nx + 1) + i + 1;
           idx[0] = k * (nx + 1) + i;
+          idx[1] = k * (nx + 1) + i + 1;
           idx[2] = (k + 1) * (nx + 1) + i;
           idx += 3;
           ntris++;
@@ -1102,10 +1137,16 @@ int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *
 }
 /* tl:0x44da90, projects the mesh's box along the light onto the ground at height y, fits the shadow's rectangle to
    the terrain (or the shadow map) and renders the mesh, flattened by D3DXMatrixShadow and seen from above, into the
-   slot's texture. Open (draft):
-   ours has 4 bytes more of locals (0x108 to the image's 0x104: x0 / x1 / z0 / z1, surf, level, fsize, pos, lv,
-   tex, point, normal, vp, plane, ms, mt at tl:0x10..0x114) and keeps ldir in ebx where the image has ebp; without
-   the size local, without s, or with the clamps inline it stays the same. */
+   slot's texture. Read from the image (round 16): z0 / z1 through min / max (the fld / fstp copies after `fld
+   [v+8]; fcomp z0; and eax,0x4100; je`, tl:0x44dc12), x0 / x1 as `if (!(..))` (mov copies, tl:0x44dc3e); the
+   render part re-reads slot->tex (tl:0x44df71, 0x44e23d, 0x44e269), only the mipmap call uses the tex read at the
+   top (tl:0x44e389); vp's Width before Height, X / Y stored after MaxZ, Y first (tl:0x44e235..0x44e256); the
+   subsets counted unsigned (jb, tl:0x44e357: s reused); surf a block local of the render part (it shares
+   tl:0x20 with slot->iz0's spill, tl:0x44ddbc; frame 0x104, was 0x108). Open (draft): the t arm's allocation:
+   the image spills slot->iz0's CSE to 0x20 with a piece in ebx (zero re-made at tl:0x44df34) and keeps cz0 in
+   memory (tl:0x44ddf9), ours re-reads slot->iz0 and keeps cz0 in ebp; then the scheduling of the slot->x0..y
+   stores and of lv's copy. Earlier: ldir in ebx where the image has ebp; without the size local, without s, or
+   with the clamps inline it stayed the same. */
 
 void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t, D3VECTOR *ldir, D3VECTOR *lpos,
                  D3OBJECT *light, D3MESHSUB *slot, float y) {
@@ -1117,7 +1158,6 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t, D3VECTOR
   D3DXPLANE plane;
   D3DXMATRIX ms, mt;
   D3DVIEWPORT8 vp;
-  IDirect3DSurface8 *surf;
   ID3DXMesh *dx;
   float f, x0, x1, z0, z1, fsize;
   int i, k, size, mh, m, level;
@@ -1153,8 +1193,8 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t, D3VECTOR
         v->y = pos.y * f + lpos->y;
         v->z = f * pos.z + lpos->z;
       }
-      if (!(z0 < v->z)) z0 = v->z;
-      if (!(z1 > v->z)) z1 = v->z;
+      z0 = min(z0, v->z);
+      z1 = max(z1, v->z);
       if (!(x0 < v->x)) x0 = v->x;
       if (!(x1 > v->x)) x1 = v->x;
     }
@@ -1237,56 +1277,56 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t, D3VECTOR
   slot->z0 = z0;
   slot->z1 = z1;
   slot->y = y;
-  if (slot->simple)
-    return;
-  fsize = (float)tex->size;
-  point.x = 0;
-  point.y = y;
-  point.z = 0;
-  normal.x = 0;
-  normal.y = 1.0f;
-  normal.z = 0;
-  D3DXPlaneFromPointNormal(&plane, &point, &normal);
-  if (light->objectFlags & D3OF_KEEPDIR) {
-    lv.x = -ldir->x;
-    lv.y = -ldir->y;
-    lv.z = -ldir->z;
-    lv.w = 0;
-  } else {
-    lv.x = lpos->x;
-    lv.y = lpos->y;
-    lv.z = lpos->z;
-    lv.w = 1.0f;
+  if (!slot->simple) {
+    IDirect3DSurface8 *surf;
+    fsize = (float)slot->tex->size;
+    point.x = 0;
+    point.y = y;
+    point.z = 0;
+    normal.x = 0;
+    normal.y = 1.0f;
+    normal.z = 0;
+    D3DXPlaneFromPointNormal(&plane, &point, &normal);
+    if (light->objectFlags & D3OF_KEEPDIR) {
+      lv.x = -ldir->x;
+      lv.y = -ldir->y;
+      lv.z = -ldir->z;
+      lv.w = 0;
+    } else {
+      lv.x = lpos->x;
+      lv.y = lpos->y;
+      lv.z = lpos->z;
+      lv.w = 1.0f;
+    }
+    D3DXMatrixShadow(&ms, &lv, &plane);
+    D3DXMatrixMultiply(&ms, (D3DXMATRIX *)&obj->material->worldMatrix, &ms);
+    D3DXMatrixTranslation(&mt, 0, -y - 1.0f, 0);
+    D3DXMatrixMultiply(&ms, &ms, &mt);
+    D3DXMatrixRotationX(&mt, -1.57079637f);
+    D3DXMatrixMultiply(&ms, &ms, &mt);
+    vp.Height = vp.Width = (DWORD)fsize;
+    vp.MinZ = 0;
+    vp.MaxZ = 1.0f;
+    vp.X = vp.Y = 0;
+    slot->tex->d3dtex->lpVtbl->GetSurfaceLevel(slot->tex->d3dtex, 0, &surf);
+    level = 0;
+    for (s = d3s_TextureSizeVar; s != slot->tex->size; s *= 2)
+      level++;
+    if (d3s_RenderSurf[level]->lpVtbl->BeginScene(d3s_RenderSurf[level], surf, &vp) >= 0) {
+      d8_Device->lpVtbl->SetTransform(d8_Device, D3DTS_WORLD, &ms);
+      D3DXMatrixOrthoOffCenterLH(&mt, x0, x1, z0, z1, 0.5f, 1.5f);
+      d8_Device->lpVtbl->SetTransform(d8_Device, D3DTS_PROJECTION, &mt);
+      d8_Device->lpVtbl->Clear(d8_Device, 0, 0, D3DCLEAR_TARGET, 0, 1.0f, 0);
+      dx = d3anim_GetMesh(mesh, 0);
+      for (s = 0; s < mesh->mesh->ntex; s++)
+        dx->lpVtbl->DrawSubset(dx, s);
+      d3s_RenderSurf[level]->lpVtbl->EndScene(d3s_RenderSurf[level]);
+    }
+    d8_RefCount = surf->lpVtbl->Release(surf);
+    surf = 0;
+    if (slot->cache->flag)
+      d3d_BuildMipmaps(tex->d3dtex);
   }
-  D3DXMatrixShadow(&ms, &lv, &plane);
-  D3DXMatrixMultiply(&ms, (D3DXMATRIX *)&obj->material->worldMatrix, &ms);
-  D3DXMatrixTranslation(&mt, 0, -y - 1.0f, 0);
-  D3DXMatrixMultiply(&ms, &ms, &mt);
-  D3DXMatrixRotationX(&mt, -1.57079637f);
-  D3DXMatrixMultiply(&ms, &ms, &mt);
-  vp.X = 0;
-  vp.Y = 0;
-  vp.Width = vp.Height = (DWORD)fsize;
-  vp.MinZ = 0;
-  vp.MaxZ = 1.0f;
-  tex->d3dtex->lpVtbl->GetSurfaceLevel(tex->d3dtex, 0, &surf);
-  level = 0;
-  for (s = d3s_TextureSizeVar; s != tex->size; s *= 2)
-    level++;
-  if (d3s_RenderSurf[level]->lpVtbl->BeginScene(d3s_RenderSurf[level], surf, &vp) >= 0) {
-    d8_Device->lpVtbl->SetTransform(d8_Device, D3DTS_WORLD, &ms);
-    D3DXMatrixOrthoOffCenterLH(&mt, x0, x1, z0, z1, 0.5f, 1.5f);
-    d8_Device->lpVtbl->SetTransform(d8_Device, D3DTS_PROJECTION, &mt);
-    d8_Device->lpVtbl->Clear(d8_Device, 0, 0, D3DCLEAR_TARGET, 0, 1.0f, 0);
-    dx = d3anim_GetMesh(mesh, 0);
-    for (i = 0; i < mesh->mesh->ntex; i++)
-      dx->lpVtbl->DrawSubset(dx, i);
-    d3s_RenderSurf[level]->lpVtbl->EndScene(d3s_RenderSurf[level]);
-  }
-  d8_RefCount = surf->lpVtbl->Release(surf);
-  surf = 0;
-  if (slot->cache->flag)
-    d3d_BuildMipmaps(tex->d3dtex);
 }
 void d3s_DrawObject(D3OBJECT *obj);
 

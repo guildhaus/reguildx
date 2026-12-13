@@ -1076,7 +1076,11 @@ int d2_WinOpenSlider(int x, int y, int len, int p4, int p5, int pic,
    take frame 6's size when the bank has one, else the thumb's (3); no dirty rectangles; the vertical slider draws
    only its track. Draft (tails, noted): VC6 hoists spr0->h and the frame 0 (`push ecx`) above the greyed test where
    the image pushes 0 and loads spr0->h in each arm (+0x942); operand / load order in the arrows' x sums and in the
-   vertical loops' y (fild / imul order, +0x10de); every spelling of the sums tried compiles the same */
+   vertical loops' y (fild / imul order, +0x10de); every spelling of the sums tried compiles the same. Round 13:
+   the image's greyed arm takes spr0->h in eax and copies it to ecx (tl:0x45bbfd mov ecx, eax), its plain arm in
+   ecx: the arms start differently, so no head merge; ours picks ecx in both (the scratch rover one step apart)
+   and VC6 hoists the common head. The masked compare shows no statement of the image's missing: the 11 bytes
+   are such copies (also tl:0x45c2e3) and load orders */
 void d2_DrawSlider(int id, D2SURF *surf) {
   D2OBJ *w;
   D2SHP *spr0, *spr1, *spr3, *spr6;
@@ -2555,9 +2559,14 @@ int d2_TextWidth(char *text, int font) {
    glyph 0 */
 /* tl:0x45ec70, the TL's: flag 0x20 skips two more objects; "$[" and "$]" draw glyphs 0 and 1 of the headline
    picture of the current font (d2_TextCursorPic's slot, see d2_Open); a coloured piece in font 0x55 / 0x56 is drawn
-   in 0x53 / 0x54; "$H" draws mode 3 alone; each letter drawn brings the next quad forward (d2_QuadZ). Draft: the
-   image stores -1 into the frame slot it later gives the headline picture (tl:0x45ec93) and computes the in-loop
-   start from a dword load (tl:0x45ee04); an init of gfont, glyph or c to -1 tried (the frame grows by 4) */
+   in 0x53 / 0x54; "$H" draws mode 3 alone; each letter drawn brings the next quad forward (d2_QuadZ). The image
+   stores -1 at tl:0x45ec93 into [esp + 0x2c] with two pushes pending: frame offset 0x24, font's slot (tl:0x45eef1
+   stores d2_CurrentFont at [esp + 0x34] with four pushed), so font = -1 at the top; the in-loop start reads
+   w->flags as a dword (tl:0x45ee04 mov eax, [ebp + 0x14]; movsx esi, al): saved = w->flags again. Draft (round 13:
+   1444 -> 1109, the first 0x188 bytes equal, raw 1536 vs 1483): the image keeps the segment offset j * 0x10c in edi
+   through the segment loop's head (k#338 in c2trace, ours in memory with sav 0) and y in memory, ours y in edi
+   (y#6, lines of the obstacle test and the glyph draw); y + d2_FontHeight_val operand orders and the obstacle loop
+   as a plain while tried */
 void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
                      int flags, int x, int right) {
   D2WIN *w;
@@ -2573,6 +2582,7 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
   total = 0;
   extra = 0;
   hl = 0;
+  font = -1;
   w = &d2_WinsTbl[win];
   gap = d2_SpaceWidth;
   savedflags = w->flags;
@@ -2606,11 +2616,12 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
     for (j = 0; j < d2_TextSegCount; j++) {
       skip = 0;
       glyph = -1;
-      if ((signed char)w->flags & 8)
+      saved = w->flags;
+      if ((signed char)saved & 8)
         start = 1;
       else
         start = 0;
-      if (w->flags & 0x20)
+      if (saved & 0x20)
         start += 2;
       if (d2_TextSegs_tbl[j].text[0] == '$') {
         switch (d2_TextSegs_tbl[j].text[1]) {
@@ -3030,7 +3041,11 @@ void d2_LayoutButtons(int win) {
    test, `test al, 0x20`); with both tests on (signed char)w->flags ours loads the byte once (mov al), not the
    dword; the test's spellings tried (a local, ?:, != 0, a shift, int / unsigned char casts) compile worse or the
    same. A copy of the flags in the int k gets the dword load (7 bytes) but is ours alone, not kept. Left besides:
-   ecx / edx swapped in the object walk's first compare (tl:0x460fef). */
+   ecx / edx swapped in the object walk's first compare (tl:0x460fef). Round 12: a flags copy in any int local
+   (k, t, h, xx, yy, id: if form; ?: changes the code) gives the dword load, 7 bytes left; with it `id += o->w` /
+   `id = id + o->w` give the walk's registers (o->x in ecx, the sum into it) but fold the o->w load (`add ecx,
+   [eax + 0x18]`, 2 bytes shorter; the image loads it into edx first). o->w through a local, the compare on
+   another variable (xx, yy, t, h, k) and the sum's term orders: = control. */
 
 void d2_DrawWindowText(D2SURF *surf, int win) {
   char tmp1[256];
@@ -3497,12 +3512,15 @@ void d2_DrawWindowText(D2SURF *surf, int win) {
               }
             }
             w->nlines = w->firstline + nlines;
-            if ((signed char)w->flags & 8)
+            /* the flags through the int k: the image loads them once as a dword (tl:0x460f98, movsx ecx, al
+               / test al, 0x20); ours (round 18, kept as the closer form: 8 -> 7 bytes) */
+            k = w->flags;
+            if ((signed char)k & 8)
               i = 1;
             else
               i = 0;
 /* tl:0x460fac: the scroll bar's two buttons are skipped too */
-            if ((signed char)w->flags & 0x20)
+            if ((signed char)k & 0x20)
               i += 2;
             for (; i < w->nobjs; i++) {
               o = &d2_Objs_ptr[w->objs[i]];
@@ -3833,7 +3851,10 @@ int pic;
    in a stack slot (0x60 bytes of locals), ours the index in ebp and flags reloaded (0x5c); the declaration order,
    win->flags in the last tests and one index variable for the scan tried. c2trace (round 5): `C2HACK=_j:-6` gives
    the image's allocation (flags in ebx, the 0 in ebp, i in memory), so j's priority (42) must drop to 37 or less;
-   return -1 forms, i after j, i alone, a window pointer for j and the ANSI definition changed nothing */
+   return -1 forms, i after j, i alone, a window pointer for j and the ANSI definition changed nothing; round 13
+   (c2trace: i folds into j, {ebx ebp esi} go to win 957, j 42, const 0 41, flags 38 lost): the window and the
+   tests through i, d2_LastWindow / input through j, int flags, win->flags & 1 for the alpha test and surf2 without
+   the surf local all compile the same */
 int d2_CreateWindow(x, y, w, h, flags)
 int x, y, w;
 int h;
@@ -4652,16 +4673,21 @@ void d2_RaiseViewWindows(int v) {
 /* 0x4741f0, loads the form file x (forms\x.form) as a view: one window per record, the items (pictures, texts,
    inputs, sliders) become objects; the view is moved to (x, y) unless one of them is 0 and kept inside the screen;
    returns the number of the view, or -1 */
-/* tl:0x463d60. Draft: register allocation from the version-0 parent on (tl:0x463f8e: the original keeps the parent
-   in esi, ours in ecx, and the rest of the loop follows); reading the parent once for both tests tried (the frame
-   shrinks by 8) */
+/* tl:0x463d60, the TL's: a picture item is opened with whatever d2_FindPic returns (tl:0x46426a..0x46428f: no -1
+   test between the call and d2_WinOpenPic, the exe's has one); the version-0 font: the image tests fnt and lays the
+   movsx arm first (tl:0x46453c je / movsx eax, ax / jmp), so fnt != 0 is the if; the move at the end runs when x
+   OR y is set (tl:0x464618 jne past the y test into the d2_MoveObj call); the version-0 parent read twice as the
+   version-2 one (one load, kept in esi). Draft (round 13: 4 bytes): the four SIB stores d2_Objs_ptr[o].checkable /
+   interactive (tl:0x4642b2.. [edx + ecx + 0x58]: the global first; ours the o * 0xbc temporary first). Its
+   temporary's id (rank 0xde behind the first, d2_Objs_ptr's id 0x2f) needs (id & 0x3ff) <= 0x17, which no C1
+   block count gives together with the parent sum's order (c2ids: the ranks lie 0xb6 apart) */
 int d2_OpenForm(int x, int y, char *name) {
   char buf[0x100] = "";
   char msg[0x100];
   char hdr[5];
   unsigned char fl;
   void *f;
-  int n, ver, view, i, k, win, pw, o, pic, idx;
+  int n, ver, view, i, k, win, pw, o, idx;
   D2WIN *ww, *pww;
   D2FORMH *r;
 
@@ -4700,9 +4726,8 @@ int d2_OpenForm(int x, int y, char *name) {
     r = &d2_Forms2[i].h;
     if (ver == 0) {
       r = &d2_Forms0[i].h;
-      idx = d2_Forms0[i].parent;
-      if (idx != 0) {
-        pw = d2_Views_jzo5[view].wins[idx - 1];
+      if (d2_Forms0[i].parent != 0) {
+        pw = d2_Views_jzo5[view].wins[d2_Forms0[i].parent - 1];
         pww = &d2_WinsTbl[pw];
       }
     } else if (ver == 2) {
@@ -4745,10 +4770,11 @@ int d2_OpenForm(int x, int y, char *name) {
         ww->bgpic = d2_FindPic(r2->pic);
         d2_AddRefcount(ww->bgpic);
       }
-/* tl:0x4641aa: the image stores left, top, right, bottom */
+/* tl:0x4641aa: the image stores left, top, right, bottom; the statements in the exe's order (left, right, top,
+   bottom) are the ones VC6 schedules so */
       ww->ml = r2->m[0];
-      ww->mt = r2->m[2];
       ww->mr = r2->m[1];
+      ww->mt = r2->m[2];
       ww->mb = r2->m[3];
       if (ww->flags & 4) {
         idx = d2_FindPic(r2->frame);
@@ -4761,8 +4787,8 @@ int d2_OpenForm(int x, int y, char *name) {
     win = d2_Views_jzo5[view].wins[i];
     d2_Views_jzo5[view].nwins++;
     for (k = 0; k < r->n; k++) {
-      if (r->type[k] < 0x40 && (pic = d2_FindPic(r->name[k])) != -1) {
-        o = d2_WinOpenPic(r->ix[k], r->iy[k], pic, win);
+      if (r->type[k] < 0x40) {
+        o = d2_WinOpenPic(r->ix[k], r->iy[k], d2_FindPic(r->name[k]), win);
         if (r->kind[k] == 0x12) {
           d2_Objs_ptr[o].checkable = 1;
           d2_Objs_ptr[o].interactive = 0;
@@ -4813,10 +4839,10 @@ int d2_OpenForm(int x, int y, char *name) {
       ww->mt = r0->m[2];
       ww->mb = r0->m[3];
       fnt = (short)r0->font;
-      if (fnt == 0)
-        ww->font = d2_FindPic("_FONT");
-      else
+      if (fnt != 0)
         ww->font = fnt;
+      else
+        ww->font = d2_FindPic("_FONT");
       if (r0->bgpic > 0)
         ww->bgpic = r0->bgpic;
     }
@@ -4829,31 +4855,20 @@ int d2_OpenForm(int x, int y, char *name) {
   d2_FullFormPath = 0;
   strcpy(d2_Views_jzo5[view].pad22c, name);
   ww = &d2_WinsTbl[d2_Views_jzo5[view].wins[0]];
-  if (x != 0 && y != 0)
+  if (x != 0 || y != 0)
     d2_MoveObj(x, y, ww->parent);
   if (ww->x + ww->w > d2_ScreenWidth)
     d2_MoveObj(d2_ScreenWidth - ww->w, ww->y, ww->parent);
-  /* @original dead code, no instruction: VC6 orders the tail strcpy's [esi+eax] by the hash of its temporaries'
-     ids, and these 2 x 34 sums move the optimizer's ids into the original's window (C1 id blocks) */
+  /* ours, dead code, no instruction: VC6 orders the commutative operands of a sum by a hash of their symbol /
+     temporary ids (vc6-matching, "The hash in a commutative operand's sort key"); this sum's C1 temporaries (one
+     block of 32 ids each, 30 blocks with it, 27 without) put the version-0 parent's index sum (tl:0x463faa lea
+     edx, [esi + ecx]) and the tail strcpy's [ecx + esi] (tl:0x4645ea) into the image's order: sums of 9 to 24+
+     terms do, 0 to 8 do not */
   if (0) {
-    n = d2_Views_jzo5[view + 0].wins[i + 0] + d2_Views_jzo5[view + 1].wins[i + 1] + d2_Views_jzo5[view + 2].wins[i + 2] + d2_Views_jzo5[view + 3].wins[i + 3] +
-        d2_Views_jzo5[view + 4].wins[i + 4] + d2_Views_jzo5[view + 5].wins[i + 5] + d2_Views_jzo5[view + 6].wins[i + 6] + d2_Views_jzo5[view + 7].wins[i + 7] +
-        d2_Views_jzo5[view + 8].wins[i + 8] + d2_Views_jzo5[view + 9].wins[i + 9] + d2_Views_jzo5[view + 10].wins[i + 10] + d2_Views_jzo5[view + 11].wins[i + 11] +
-        d2_Views_jzo5[view + 12].wins[i + 12] + d2_Views_jzo5[view + 13].wins[i + 13] + d2_Views_jzo5[view + 14].wins[i + 14] + d2_Views_jzo5[view + 15].wins[i + 15] +
-        d2_Views_jzo5[view + 16].wins[i + 16] + d2_Views_jzo5[view + 17].wins[i + 17] + d2_Views_jzo5[view + 18].wins[i + 18] + d2_Views_jzo5[view + 19].wins[i + 19] +
-        d2_Views_jzo5[view + 20].wins[i + 20] + d2_Views_jzo5[view + 21].wins[i + 21] + d2_Views_jzo5[view + 22].wins[i + 22] + d2_Views_jzo5[view + 23].wins[i + 23] +
-        d2_Views_jzo5[view + 24].wins[i + 24] + d2_Views_jzo5[view + 25].wins[i + 25] + d2_Views_jzo5[view + 26].wins[i + 26] + d2_Views_jzo5[view + 27].wins[i + 27] +
-        d2_Views_jzo5[view + 28].wins[i + 28] + d2_Views_jzo5[view + 29].wins[i + 29] + d2_Views_jzo5[view + 30].wins[i + 30] + d2_Views_jzo5[view + 31].wins[i + 31] +
-        d2_Views_jzo5[view + 32].wins[i + 32] + d2_Views_jzo5[view + 33].wins[i + 33];
-    n = d2_Views_jzo5[view + 1].wins[i + 0] + d2_Views_jzo5[view + 2].wins[i + 1] + d2_Views_jzo5[view + 3].wins[i + 2] + d2_Views_jzo5[view + 4].wins[i + 3] +
-        d2_Views_jzo5[view + 5].wins[i + 4] + d2_Views_jzo5[view + 6].wins[i + 5] + d2_Views_jzo5[view + 7].wins[i + 6] + d2_Views_jzo5[view + 8].wins[i + 7] +
-        d2_Views_jzo5[view + 9].wins[i + 8] + d2_Views_jzo5[view + 10].wins[i + 9] + d2_Views_jzo5[view + 11].wins[i + 10] + d2_Views_jzo5[view + 12].wins[i + 11] +
-        d2_Views_jzo5[view + 13].wins[i + 12] + d2_Views_jzo5[view + 14].wins[i + 13] + d2_Views_jzo5[view + 15].wins[i + 14] + d2_Views_jzo5[view + 16].wins[i + 15] +
-        d2_Views_jzo5[view + 17].wins[i + 16] + d2_Views_jzo5[view + 18].wins[i + 17] + d2_Views_jzo5[view + 19].wins[i + 18] + d2_Views_jzo5[view + 20].wins[i + 19] +
-        d2_Views_jzo5[view + 21].wins[i + 20] + d2_Views_jzo5[view + 22].wins[i + 21] + d2_Views_jzo5[view + 23].wins[i + 22] + d2_Views_jzo5[view + 24].wins[i + 23] +
-        d2_Views_jzo5[view + 25].wins[i + 24] + d2_Views_jzo5[view + 26].wins[i + 25] + d2_Views_jzo5[view + 27].wins[i + 26] + d2_Views_jzo5[view + 28].wins[i + 27] +
-        d2_Views_jzo5[view + 29].wins[i + 28] + d2_Views_jzo5[view + 30].wins[i + 29] + d2_Views_jzo5[view + 31].wins[i + 30] + d2_Views_jzo5[view + 32].wins[i + 31] +
-        d2_Views_jzo5[view + 33].wins[i + 32] + d2_Views_jzo5[view + 34].wins[i + 33];
+    n = d2_Views_jzo5[view + 0].wins[i + 0] + d2_Views_jzo5[view + 1].wins[i + 1] + d2_Views_jzo5[view + 2].wins[i + 2] +
+        d2_Views_jzo5[view + 3].wins[i + 3] + d2_Views_jzo5[view + 4].wins[i + 4] + d2_Views_jzo5[view + 5].wins[i + 5] +
+        d2_Views_jzo5[view + 6].wins[i + 6] + d2_Views_jzo5[view + 7].wins[i + 7] + d2_Views_jzo5[view + 8].wins[i + 8] +
+        d2_Views_jzo5[view + 9].wins[i + 9];
   }
   return view;
 }

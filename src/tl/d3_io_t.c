@@ -258,9 +258,17 @@ void d3iot_DeleteStockObject(D3BGF *m) {
 /* 0x44ce40, radius and bounding box (8 corners appended to the vertices) of a mesh */
 
 /* tl:0x440970, the TL's: the radius from the largest squared length (one sqrt), and at the end the radius around
-   the box's centre (radiusAdd tl:0x1dc) 
-   Draft: the sum of squares' x87 order in the first loop (the image accumulates in place) and a register after it.
-   mn.y cleared before the diagonal: a move-one-statement round (845 -> 756). */
+   the box's centre (radiusAdd tl:0x1dc).
+   Read from the image (round 15): radius and diagonal are the sqrt of the LAST vertex's squared length d, not of
+   the maximum r (tl:0x4409c4: `fstp st(0); fld [esp + 0x2c]; fsqrt`, r on the stack is dropped, d's home
+   reloaded; with no vertices d is read uninitialised). The first loop's sum starts with z * z in z's own register
+   and adds x * x before y * y (tl:0x440993 `fld st(2); fmulp st(3), st`): only `d = z * z; d += x * x + y * y;`
+   gives it (one expression in any order, three `+=`, parentheses: 280..294). The last loop has its own
+   nverts > 0 test on a reload of nverts (tl:0x440c5a, tl:0x440cf4 `jle`). mn.y cleared with mn.x and mn.z.
+   The vertex test is written `0 < n` (round 18, climb.py: ours, the only spelling found): with `n > 0` the
+   `pop ebx` after the box loop (tl:0x440abc) came after corner 5's stores and the esp offsets between them
+   differed (276 bytes); v0[n * 6] / D3BGF_CORNER(m, 0)->x / m->verts[n * 6] for the first corner, a block around
+   the loop and n reread for the last loop had not moved it. */
 void d3iot_CalcBounds(D3BGF *m) {
   float r, d, dz, z1;
   float *v, *v0;
@@ -272,17 +280,18 @@ void d3iot_CalcBounds(D3BGF *m) {
   if (n > 0) {
     v = m->verts;
     for (i = n; i; i--) {
-      d = v[2] * v[2] + v[0] * v[0] + v[1] * v[1];
+      d = v[2] * v[2];
+      d += v[0] * v[0] + v[1] * v[1];
       if (d > r)
         r = d;
       v += 6;
     }
   }
-  m->radius = m->diagonal = (float)sqrt(r);
+  m->radius = m->diagonal = (float)sqrt(d);
   m->cx = 0.0f;
   m->cy = 0.0f;
   m->cz = 0.0f;
-  if (n > 0) {
+  if (0 < n) { /* the constant first (round 18, climb.py): see above */
     mx.x = -1e10f;
     z1 = -1e10f;
     mx.y = -1e10f;
@@ -330,10 +339,10 @@ void d3iot_CalcBounds(D3BGF *m) {
     mx.x -= mn.x;
     mx.y -= mn.y;
     dz = z1 - mn.z;
-    mn.y = 0.0f;
     d = (float)sqrt(dz * dz + mx.y * mx.y + mx.x * mx.x);
     m->diagonal = d;
     mn.x = 0.0f;
+    mn.y = 0.0f;
     mn.z = 0.0f;
     for (i = 8; i; i--) {
       mn.x += v[0];
@@ -346,13 +355,17 @@ void d3iot_CalcBounds(D3BGF *m) {
     m->cz = mn.z * 0.125f;
   }
   r = 0.0f;
-  for (i = n, v = m->verts; i; i--, v += 6) {
-    mx.x = v[0] - m->cx;
-    mx.y = v[1] - m->cy;
-    dz = v[2] - m->cz;
-    d = dz * dz + mx.y * mx.y + mx.x * mx.x;
-    if (d > r)
-      r = d;
+  if (m->nverts > 0) {
+    v = m->verts;
+    for (i = m->nverts; i; i--) {
+      mx.x = v[0] - m->cx;
+      mx.y = v[1] - m->cy;
+      dz = v[2] - m->cz;
+      d = dz * dz + mx.y * mx.y + mx.x * mx.x;
+      if (d > r)
+        r = d;
+      v += 6;
+    }
   }
   m->radiusAdd = (float)sqrt(r);
 }
@@ -419,8 +432,12 @@ void d3iot_Finish(D3BGF *m, char bounds) {
 /* tl:0x440fd0, an animated mesh's points repeated per distinct uv ("d3io:GenerateVertexExpandedMesh(PointRef)"):
    per point the poly corners that use it (corner | 0x40000000; a corner whose uv equals an earlier one's within
    0.0001 loses the bit), then per point one copy per kept corner: its uv (expUV), the copies (repeat) and the polys'
-   indices moved to them (expIndices); nexpVerts the copies in all (at least nverts) 
-   Draft: 0x10 longer, stack slots and registers in the corner loops. */
+   indices moved to them (expIndices); nexpVerts the copies in all (at least nverts).
+   Both walks over the points take each point's refs row by index, r = &refs[i * max] (the image keeps r in ebx
+   through the corner loops and reloads r[0] from it, tl:0x4411b0 `mov ecx, [ebx]`; a pointer stepped by max
+   spills and puts the function 0x10 over its room). Draft (24 bytes, the image's size): frame slots only; the
+   image gives refs the slot after max (tl:0x4410da `mov [esp + 0x18], ebx`) and cnt shares it (tl:0x440ff6, three arguments pushed),
+   ours puts refs above the corner loops' pointers. */
 void d3iot_ExpandVerts(D3BGF *m) {
   int *cnt, *refs, *r;
   int max, nexp, n, i, j, b, k, e, p, c, p2, c2;
@@ -447,7 +464,8 @@ void d3iot_ExpandVerts(D3BGF *m) {
       refs[m->polys[i].v[k] * max]++;
     }
   nexp = 0;
-  for (i = 0, r = refs; i < m->nverts; i++, r += max) {
+  for (i = 0; i < m->nverts; i++) {
+    r = &refs[i * max];
     nexp += r[0];
     for (j = 0; j < r[0]; j++) {
       p = (r[j + 1] & 0x3ffffff) / 3;
@@ -472,11 +490,13 @@ void d3iot_ExpandVerts(D3BGF *m) {
   m->expUV = mem_Alloc(nexp * 8, "d3io:StockObjectUV");
   m->repeat = mem_Alloc(m->nverts * 4, "d3io:StockObjectVertexRepeat");
   n = 0;
-  for (i = 0, r = refs; i < m->nverts; i++, r += max)
-    for (j = 0; j < r[0]; j++) {
-      p = (r[j + 1] & 0x3ffffff) / 3;
-      c = (r[j + 1] & 0x3ffffff) % 3;
-      if (r[j + 1] & 0x40000000) {
+  for (i = 0; i < m->nverts; i++) {
+    r = &refs[i * max];
+    /* b counts this loop, not j (round 18, climb.py: 24 -> 12 differing bytes; ours) */
+    for (b = 0; b < r[0]; b++) {
+      p = (r[b + 1] & 0x3ffffff) / 3;
+      c = (r[b + 1] & 0x3ffffff) % 3;
+      if (r[b + 1] & 0x40000000) {
         ((int *)m->expUV)[n * 2] = *(int *)&m->polys[p].uv[c][0];
         ((int *)m->expUV)[n * 2 + 1] = *(int *)&m->polys[p].uv[c][1];
         if (m->repeat[i] > 0)
@@ -493,6 +513,7 @@ void d3iot_ExpandVerts(D3BGF *m) {
         n++;
       }
     }
+  }
   m->nexpVerts = nexp;
   mem_Free(refs);
 }
@@ -624,8 +645,14 @@ void d3iot_LoadTexSet(char *name, char **out, int *w, int *h) {
 }
 
 /* 0x44d330, loads a BGF mesh (or finds it among the loaded ones).
-   tl:0x441920: the TL's sets the animated flag (D3BGF.tlflags 2) from the weld test or the file's flag01. Draft
-   (tl): the same size and calls; registers differ from +0x84 (the weld byte in the parameter slot, ebx / edi). */
+   tl:0x441920: the TL's sets the animated flag (D3BGF.tlflags 2) from the weld test or the file's flag01. The two
+   d3_FindBGF lookups each return through their own `if (m)` block as in the exe's (tl:0x4419a2 `jne` into the
+   second copy behind its `mov [ebp - 0xc], edi`: VC6 merged the equal tails). bv.x's products are written
+   s2 * t2 first (tl:0x441c7d `fld [ebp + 0xc]; fmul st, st(1)`; the exe's spelling gives the other order with
+   the TL's ids). Draft, 1 byte: the reorder loop's `cmp [ebx + edx + 0x28], ecx` (tl:0x442030, desc.polys + the
+   strength-reduced offset), ours [edx + ebx]: the offset's optimizer temporary (id 0x81d, hash 0x740) sorts
+   above desc.polys (id 0x1a, 0x340); the image's order needs it at 0x800..0x80c, 17..29 value numbers fewer
+   (c2ids). Not it: the exe's `t2 = (s1 * ..) + (c1 * ..)`, `* -1.0`, the flag as a bit field. */
 
 D3BGF *d3iot_LoadBGF(char *path, char *name, char *texnames, int ntexsets,
                      int ntex) {
@@ -645,10 +672,13 @@ D3BGF *d3iot_LoadBGF(char *path, char *name, char *texnames, int ntexsets,
     /* the TL's (tl:0x441970): a mesh whose points are not welded is animated (D3BGF.tlflags 2, d3iot_Finish) */
     weld = d3_BGFCanWeld(buf);
     m = d3_FindBGF(buf, name, texnames, ntexsets, ntex);
-    if (!m) {
-      d3_AddFLChunk(buf, weld);
-      m = d3_FindBGF(buf, name, texnames, ntexsets, ntex);
+    if (m) {
+      m->tlflags ^= ((!weld << 1) ^ m->tlflags) & 2;
+      d3iot_Finish(m, 0);
+      return m;
     }
+    d3_AddFLChunk(buf, weld);
+    m = d3_FindBGF(buf, name, texnames, ntexsets, ntex);
     if (m) {
       m->tlflags ^= ((!weld << 1) ^ m->tlflags) & 2;
       d3iot_Finish(m, 0);
@@ -702,7 +732,7 @@ D3BGF *d3iot_LoadBGF(char *path, char *name, char *texnames, int ntexsets,
           t1 = (c1 * desc.pts[k * 6 + 1]) - (s1 * desc.pts[k * 6 + 2]);
           t2 = c1 * desc.pts[k * 6 + 2];
           t2 += s1 * desc.pts[k * 6 + 1];
-          bv.x = v.x * c2 + s2 * t2;
+          bv.x = s2 * t2 + v.x * c2;
           bv.z = (t2 * c2) - (v.x * s2);
           bv.x = bv.x * -1.0f;
           m->verts[k * 6] = c2 * bv.x + bv.z * s2;
