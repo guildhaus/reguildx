@@ -1,14 +1,13 @@
 /* sdl3_movie.c -- the movies (mov.c's mov_Play: the intro's logos, intro.mpg, outro.mpg) in the game window.
 
-   The original rendered them through DirectShow into a full screen window of their own (MOVIEWNDCLASS, topmost).
-   Here pl_mpeg (third_party/pl_mpeg) decodes the MPEG-1 system stream (MPEG-1 video, MP2 audio):
+   pl_mpeg (third_party/pl_mpeg) decodes the MPEG-1 system stream (MPEG-1 video, MP2 audio):
    - the video is drawn into the game window with GDI, kept in its shape and centred, with black bars around it
-     (sdl3_GetPresentRect; the original stretched it over the whole screen). GDI because the intro plays before the
+     (sdl3_GetPresentRect). GDI because the intro plays before the
      Direct3D device exists and the outro while it does: the device is always windowed, so its Present and GDI
      draw into the same window
    - the audio goes to an SDL3 audio stream on the default playback device
    - the clock is the wall clock: pl_mpeg decodes up to the time since the start, the audio a lead ahead of it
-   - Space or Escape skips the movie, as the movie window's WM_KEYDOWN did; closing the window skips it and quits
+   - Space or Escape skips the movie; closing the window skips it and quits
    The window's events go on to the game as in sv_PumpMessages (sdl3_HandleEvent). */
 #include <stdio.h> /* pl_mpeg.h names FILE */
 #include "sdl3_internal.h"

@@ -1,18 +1,17 @@
 /* sdl3_platform.c -- the game window and its event loop on SDL3 (include/sdl3_platform.h).
 
    SDL3 owns the window and pumps its messages; the game keeps its Win32 handle (main_Window) for Direct3D 8,
-   DirectDraw, DirectInput, DirectSound and its own window calls (SetWindowPos, GetClientRect, ...). What the
-   original's window procedure (main_WindowProc, 0x531780 / tl:0x51fb20) did with the window's messages:
+   DirectDraw, DirectSound and its own window calls (SetWindowPos, GetClientRect, ...). What the game takes from
+   the window:
 
-   - the window closed (SDL_EVENT_QUIT / SDL_EVENT_WINDOW_CLOSE_REQUESTED): main_QuitProgram, as WM_CLOSE's
-     PostQuitMessage and sv_PumpMessages's WM_QUIT did
-   - WM_ACTIVATEAPP: main_ActivateApp (pause, input and sound released / reacquired, the screen restored, the
-     TL's lost device reset), from SDL3's focus events (SDL_EVENT_WINDOW_FOCUS_GAINED / _LOST). The game window is
-     the program's only one (the movies play in it, sdl3_movie.c), so its focus is the program's activation
+   - the window closed (SDL_EVENT_QUIT / SDL_EVENT_WINDOW_CLOSE_REQUESTED): main_QuitProgram
+   - its focus gained / lost (SDL_EVENT_WINDOW_FOCUS_GAINED / _LOST): main_ActivateApp (pause, input and sound
+     released / reacquired, the screen restored, the TL's lost device reset). The game window is the program's only
+     one (the movies play in it, sdl3_movie.c), so its focus is the program's activation
+   - the keyboard and the mouse: sdl3_input.c
    - the sound drivers' posted 0x7e7 (sfx_ReacquireAll): taken from SDL's message loop by the Windows message hook,
      sfx_Reacquire
-   - WM_PAINT, WM_ERASEBKGND (the exe repainted the screen surface, the TL cleared it), WM_MOUSEWHEEL and
-     WM_POWERBROADCAST (the suspend query): SDL3's own handling */
+   - WM_PAINT: the black bars around the frame (sdl3_WndProc) */
 #include <windows.h>
 #include <SDL3/SDL.h>
 #define SDL_MAIN_HANDLED /* SDL_SetMainReady only: WinMain stays the game's */
@@ -103,8 +102,7 @@ HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, i
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y);
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, w);
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, h);
-  /* the full screen mode: SDL3's borderless full screen window on the desktop's display mode (no mode set; the
-     original took the display into an exclusive mode) */
+  /* the full screen mode: SDL3's borderless full screen window on the desktop's display mode (no mode set) */
   SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen != 0);
   sdl3_Window = SDL_CreateWindowWithProperties(props);
   SDL_DestroyProperties(props);

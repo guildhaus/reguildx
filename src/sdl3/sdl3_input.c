@@ -1,21 +1,20 @@
-/* sdl3_input.c -- the keyboard and the mouse on SDL3: what di_input.c read from its DirectInput devices.
+/* sdl3_input.c -- the keyboard and the mouse on SDL3, read by di_input.c.
 
-   di_input.c keeps the game's input logic (the button timing, the event queue, the key repeat) and reads records
-   in DirectInput's buffered shape from here:
-   - keys: the DirectInput key code (DIK_*, the PC's set 1 scan code, 0x80 for the extended keys) of SDL's scan
-     code, pressed or released. A key held repeats in di_input.c, not here (SDL's repeats are dropped)
+   di_input.c keeps the game's input logic (the button timing, the event queue, the key repeat) and reads buffered
+   records from here:
+   - keys: the DIK scan code (the PC's set 1 scan code, 0x80 for the extended keys) of SDL's scan code, pressed or
+     released. A key held repeats in di_input.c, not here (SDL's repeats are dropped)
    - the mouse: DIMOFS_X / _Y / _Z (0, 4, 8) with a movement, DIMOFS_BUTTON0..2 (0xc..0xe) with 0x80 pressed or 0
-     released. The wheel gives 120 a notch as DirectInput's did
-   The full screen's mouse was DirectInput's exclusive one: relative raw movement, no cursor. That is SDL3's relative
-   mouse mode while the mouse is taken (sdl3_InputMouse). The window's mouse (di_Init's flags 4) followed the cursor;
-   its position (sdl3_GetMousePos) is the cursor's in the frame's coordinates, the bars and the scaling of the
-   full screen's frame taken out.
+     released. The wheel gives 120 a notch
+   The full screen's mouse is SDL3's relative mouse mode while the mouse is taken (sdl3_InputMouse): relative raw
+   movement, no cursor. The window's mouse (di_Init's flags 4) follows the cursor; its position (sdl3_GetMousePos)
+   is the cursor's in the frame's coordinates, the bars and the scaling of the full screen's frame taken out.
    A device taken (acquired) gets the presses; a release of a key or button the game saw pressed always comes, so
    nothing stays held when the window loses the focus (SDL releases everything then). */
 #include "sdl3_internal.h"
 #include "sdl3_platform.h"
 
-#define SDL3_INPUT_QUEUE 128 /* records per device, as di_Init's DIPROP_BUFFERSIZE */
+#define SDL3_INPUT_QUEUE 128 /* records per device */
 
 typedef struct SDL3INREC {
   unsigned int ofs;
@@ -33,7 +32,7 @@ static unsigned char sdl3_KeyHeld[256]; /* DIK codes whose press went to the gam
 static unsigned char sdl3_ButtonHeld[3];
 static float sdl3_RelX, sdl3_RelY, sdl3_Wheel; /* the fractions not given yet */
 
-/* SDL's scan code (USB usage) -> the DirectInput key code; 0 for the keys DirectInput had no code for */
+/* SDL's scan code (USB usage) -> the DIK scan code; 0 for the keys without one */
 static unsigned char sdl3_DikOfScancode(SDL_Scancode sc) {
   static const unsigned char letters[26] = {
       0x1e, 0x30, 0x2e, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32, /* A .. M */
@@ -124,7 +123,7 @@ static unsigned char sdl3_DikOfScancode(SDL_Scancode sc) {
 }
 
 static void sdl3_Push(SDL3INQUEUE *q, unsigned int ofs, int data) {
-  if (q->count == SDL3_INPUT_QUEUE) /* full: dropped, as DirectInput's buffer overflowed */
+  if (q->count == SDL3_INPUT_QUEUE) /* full: dropped */
     return;
   q->rec[(q->head + q->count) % SDL3_INPUT_QUEUE].ofs = ofs;
   q->rec[(q->head + q->count) % SDL3_INPUT_QUEUE].data = data;
@@ -213,7 +212,7 @@ void sdl3_InputEvent(const SDL_Event *e) {
   }
 }
 
-/* SDL's queued input events, before a device is read: DirectInput buffered without the game's message loop */
+/* SDL's queued input events, before a device is read: the records come without the game's message loop */
 static void sdl3_PumpInput(void) {
   SDL_Event ev[32];
   int i, n;

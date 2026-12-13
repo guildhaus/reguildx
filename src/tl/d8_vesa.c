@@ -1,14 +1,6 @@
-/* d8_vesa.c -- the TL's display layer (GildeGold_TL.exe), the Direct3D 8 counterpart of dd_vesa.c: the adapters
-   and their display modes (Direct3DCreate8), the adapter / mode dialog of d8_resource.dll with the choice kept as
-   "d8_Guid" / "d8_Mode" under "d8_vesa", the device, the gamma ramp, a vertex buffer of lines (dd_Line) and the
-   pixel format helpers. The name is the image's own: "Too many lines in dd_Line(): Increase dd_MAX_LINES in
-   d8_vesa.c!" (tl:0x622778). Code tl:0x417fe0..0x419969 (between d3_snd and qnt), .data tl:0x622698..0x622805,
-   .rdata tl:0x615a68..0x615b33, .bss tl:0x65f0f0..0x65f123, its commons tl:0x1473628..0x147376f. It holds what the
-   exe's dd_vesa and dd_color (our split of Dd_vesa.c) held: dd_RGB, dd_SplitRGB and dd_Line are here.
-   Names are ours but for dd_Line / dd_BeginLines / dd_EndLines / dd_MAX_LINES (the messages); the exe's names are
-   kept where the TL function does the exe's job (dd_GuidToString unchanged, dd_StringToGuid, dd_Exit, dd_Flip,
-   dd_RGB, dd_SplitRGB). The commons are named in C1's bucket order (notes/vc6-data.md): d8_RefCount 27,
-   d8_DevType 61, d8_DevWindow 102, d8_D3DCaps 204, d8_PresParams 295, d8_DisplayMode 661. */
+/* d8_vesa.c -- the display layer on Direct3D 8: the adapters and their display modes, the adapter / mode dialog of
+   d8_resource.dll with the choice kept as "d8_Guid" / "d8_Mode" under "d8_vesa", the device, the gamma ramp, a
+   vertex buffer of lines (dd_Line) and the pixel format helpers (dd_RGB, dd_SplitRGB). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,9 +14,9 @@
 #include "mem.h"
 #include "reg.h"
 #include "txt.h"
-#include "sdl3_platform.h" /* dd_Flip: sdl3_GetPresentRect */
+#include "sdl3_platform.h"
 
-/* the D3_COPY of d3_d3d.h with the destination named directly in the asm and the source through a temp */
+/* copies size bytes from src to var */
 #define D8_COPY_LABEL(n) D8_COPY_CAT(d8_copy_tail, n)
 #define D8_COPY_CAT(a, b) a##b
 /* clang-format off */
@@ -47,32 +39,28 @@
 }
 /* clang-format on */
 
-/* .data tl:0x622698 */
-static int d8_LastAdapter = -1;                     /* tl:0x622698, the dialog's adapter whose modes are listed */
-static int dd_NumLineVerts = -1;                    /* tl:0x62269c, -1 outside dd_BeginLines .. dd_EndLines */
-static float d8_GammaGain[3] = {1.0f, 1.0f, 1.0f};  /* tl:0x6226a0 */
-static float d8_Gamma[3] = {1.0f, 1.0f, 1.0f};      /* tl:0x6226ac */
+static int d8_LastAdapter = -1;                     /* the dialog's adapter whose modes are listed */
+static int dd_NumLineVerts = -1;                    /* -1 outside dd_BeginLines .. dd_EndLines */
+static float d8_GammaGain[3] = {1.0f, 1.0f, 1.0f};
+static float d8_Gamma[3] = {1.0f, 1.0f, 1.0f};
 
-/* .rdata tl:0x615a68: the names and bits of D3DFMT_R8G8B8 (20) .. D3DFMT_A2B10G10R10 (31), D3DFMT_A8 without */
 static const char d8_FormatNames[12][12] = {"R8G8B8",   "A8R8G8B8", "X8R8G8B8", "R5G6B5",
                                             "X1R5G5B5", "A1R5G5B5", "A4R4G4B4", "R3G3B2",
                                             "",         "A8R3G3B2", "X4R4G4B4", "A2B10G10R10"};
-static const UINT d8_FormatBitCounts[12] = {24, 32, 32, 16, 16, 16, 16, 8, 0, 16, 16, 32}; /* tl:0x615af8 */
+static const UINT d8_FormatBitCounts[12] = {24, 32, 32, 16, 16, 16, 16, 8, 0, 16, 16, 32};
 
-/* .bss tl:0x65f0f0 (= 0 keeps the declaration order) */
-static D8ADAPTER *d8_Adapters = NULL;         /* tl:0x65f0f0 */
-static HWND d8_ModeCombo = NULL;              /* tl:0x65f0f4, dialog item 103 */
-static HWND d8_AdapterCombo = NULL;           /* tl:0x65f0f8, dialog item 102 */
-LPDIRECT3D8 d8_D3D = NULL;                    /* tl:0x65f0fc */
-LPDIRECT3DDEVICE8 d8_Device = NULL;           /* tl:0x65f100 */
-static LPD3DXFONT d8_Font = NULL;             /* tl:0x65f104 */
-static UINT d8_NumAdapters = 0;               /* tl:0x65f108 */
-static char d8_ModeByCaller = 0;              /* tl:0x65f10c, the dialog picks the adapter only */
-static D8LINEVERTEX *dd_LineVerts = NULL;     /* tl:0x65f110, locked by dd_BeginLines */
-static LPDIRECT3DVERTEXBUFFER8 dd_LineBuffer = NULL; /* tl:0x65f114 */
-static float d8_GammaOffset[3] = {0};         /* tl:0x65f118 */
+static D8ADAPTER *d8_Adapters = NULL;
+static HWND d8_ModeCombo = NULL;              /* dialog item 103 */
+static HWND d8_AdapterCombo = NULL;           /* dialog item 102 */
+LPDIRECT3D8 d8_D3D = NULL;
+LPDIRECT3DDEVICE8 d8_Device = NULL;
+static LPD3DXFONT d8_Font = NULL;
+static UINT d8_NumAdapters = 0;
+static char d8_ModeByCaller = 0;              /* the dialog picks the adapter only */
+static D8LINEVERTEX *dd_LineVerts = NULL;     /* locked by dd_BeginLines */
+static LPDIRECT3DVERTEXBUFFER8 dd_LineBuffer = NULL;
+static float d8_GammaOffset[3] = {0};
 
-/* commons tl:0x1473628 */
 ULONG d8_RefCount;
 D3DDEVTYPE d8_DevType;
 HWND d8_DevWindow;
@@ -80,12 +68,12 @@ D3DCAPS8 d8_D3DCaps;
 D3DPRESENT_PARAMETERS d8_PresParams;
 D3DDISPLAYMODE d8_DisplayMode;
 
-/* tl:0x417fe0, frees every adapter (d8_EnumAdapters runs the same loop in its own code) */
+/* frees every adapter */
 void d8_FreeAdapters(void) {
   while (d8_NumAdapters > 0)
     d8_RemoveAdapter(0);
 }
-/* tl:0x418000, frees adapter i and its modes and closes the gap */
+/* frees adapter i and its modes and closes the gap */
 void d8_RemoveAdapter(UINT i) {
   mem_Free(d8_Adapters[i].modes);
   d8_Adapters[i].modes = NULL;
@@ -98,7 +86,7 @@ void d8_RemoveAdapter(UINT i) {
     d8_Adapters = NULL;
   }
 }
-/* tl:0x4180c0, lists the adapters with their HAL caps and the display modes of at least w x h that the HAL
+/* lists the adapters with their HAL caps and the display modes of at least w x h that the HAL
    renders (windowed: in the desktop's format), each with a depth format if the HAL has no hidden surface removal
    (RefreshRate: D32, D24X8 or D16); drops duplicates, sorts the modes and drops the adapters without one */
 UINT d8_EnumAdapters(UINT w, UINT h, unsigned char windowed) {
@@ -150,9 +138,6 @@ UINT d8_EnumAdapters(UINT w, UINT h, unsigned char windowed) {
                                                             d8_Adapters[a].modes[m].Format,
                                                             d8_Adapters[a].modes[m].Format, D3DFMT_D24X8) >= 0)
               d8_Adapters[a].modes[m].RefreshRate = D3DFMT_D24X8;
-            /* the original's test (tl:0x418457 jge -> keep, tl:0x41847f jge -> remove): D16 is kept when the
-               format check succeeds or the depth-stencil match fails. Its block order (keep first, remove after)
-               is still open: this form lays them out the other way round */
             else if (d8_D3D->lpVtbl->CheckDeviceFormat(d8_D3D, a, D3DDEVTYPE_HAL, d8_Adapters[a].modes[m].Format,
                                                        D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, D3DFMT_D16) >= 0 ||
                      d8_D3D->lpVtbl->CheckDepthStencilMatch(d8_D3D, a, D3DDEVTYPE_HAL,
@@ -184,7 +169,7 @@ UINT d8_EnumAdapters(UINT w, UINT h, unsigned char windowed) {
   }
   return d8_NumAdapters;
 }
-/* tl:0x418610, qsort order of the modes: width, height, bits per pixel */
+/* qsort order of the modes: width, height, bits per pixel */
 int __cdecl d8_CompareModes(const void *a, const void *b) {
   const D3DDISPLAYMODE *ma = a, *mb = b;
 
@@ -200,19 +185,16 @@ int __cdecl d8_CompareModes(const void *a, const void *b) {
     return -1;
   return d8_FormatBits(ma->Format) > d8_FormatBits(mb->Format);
 }
-/* tl:0x418690, bits per pixel of a display format (0 if unknown) */
+/* bits per pixel of a display format (0 if unknown) */
 UINT d8_FormatBits(D3DFORMAT fmt) {
   if (fmt >= D3DFMT_R8G8B8 && fmt <= D3DFMT_A2B10G10R10)
     return d8_FormatBitCounts[fmt - D3DFMT_R8G8B8];
   return 0;
 }
-/* tl:0x4186b0, creates d8_Device on the adapter and mode of the settings (the dialog asks until there are some):
+/* creates d8_Device on the adapter and mode of the settings (the dialog asks until there are some):
    pick chooses the mode among the adapter's (windowed play), else the mode nearest the stored one; hardware
    vertex processing (pure) if the HAL has 8 lights, else hardware, else software; with triple buffering each
-   creation is tried twice (D3D corrects BackBufferCount when it fails). Draft: the image keeps wnd in ebx, pick in
-   edi, &d8_Adapters[adapter] in edi and sel in memory (frame 0x1c); ours puts wnd in edi and spills (frame 0x20).
-   The gotos give the image's jumps to the copy (tl:0x418a08) and its size. The order of the d8_PresParams stores
-   is the one five move-one-statement rounds found (804 -> 517) */
+   creation is tried twice (D3D corrects BackBufferCount when it fails) */
 char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsigned char windowed, unsigned char triple) {
   D3DDISPLAYMODE mode;
   int adapter;
@@ -261,7 +243,7 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
     d8_PresParams.Flags = 0;
     d8_PresParams.BackBufferFormat = mode.Format;
     /* COPY: dd_Flip presents into a rectangle of the window (sdl3_GetPresentRect), which Direct3D allows only for a
-       copied back buffer, and only one (main_OpenScreen asks for no triple buffering); the original's DISCARD */
+       copied back buffer, and only one (main_OpenScreen asks for no triple buffering) */
     d8_PresParams.SwapEffect = D3DSWAPEFFECT_COPY;
     d8_PresParams.FullScreen_RefreshRateInHz = 0;
     d8_PresParams.FullScreen_PresentationInterval = 0;
@@ -310,7 +292,7 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
   }
   return d8_Device != NULL;
 }
-/* tl:0x418ac0, the adapter / mode dialog (resource 101 in d8_resource.dll); 1 if it was shown */
+/* the adapter / mode dialog (resource 101 in d8_resource.dll); 1 if it was shown */
 char d8_DeviceDialog(int unused, HWND parent) {
   HINSTANCE lib;
 
@@ -321,7 +303,7 @@ char d8_DeviceDialog(int unused, HWND parent) {
   }
   return 0;
 }
-/* tl:0x418b00, adapter (102) and mode (103) selection; the choice is stored as "d8_Guid" / "d8_Mode" */
+/* adapter (102) and mode (103) selection; the choice is stored as "d8_Guid" / "d8_Mode" */
 BOOL CALLBACK d8_DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
   char str[0x100];
   char buf[0x200];
@@ -402,13 +384,13 @@ BOOL CALLBACK d8_DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
   }
   return 0;
 }
-/* tl:0x418f00, the name of a display format (NULL if unknown) */
+/* the name of a display format (NULL if unknown) */
 char *d8_FormatName(D3DFORMAT fmt) {
   if (fmt >= D3DFMT_R8G8B8 && fmt <= D3DFMT_A2B10G10R10)
     return (char *)d8_FormatNames[fmt - D3DFMT_R8G8B8];
   return NULL;
 }
-/* tl:0x418f20, for the "d8_Guid" setting (dd_vesa's, unchanged) */
+/* for the "d8_Guid" setting */
 char *dd_GuidToString(GUID *guid, char *s) {
   char *ret = NULL;
 
@@ -420,7 +402,7 @@ char *dd_GuidToString(GUID *guid, char *s) {
   }
   return ret;
 }
-/* tl:0x418f90, for the "d8_Mode" setting: width x height x format x depth format */
+/* for the "d8_Mode" setting: width x height x format x depth format */
 char *d8_ModeToString(D3DDISPLAYMODE *mode, char *s) {
   char *ret = NULL;
 
@@ -430,7 +412,7 @@ char *d8_ModeToString(D3DDISPLAYMODE *mode, char *s) {
   }
   return ret;
 }
-/* tl:0x418fd0, reads "d8_Guid" / "d8_Mode": the adapter's index (-1 if none matches) and its mode; 1 if both */
+/* reads "d8_Guid" / "d8_Mode": the adapter's index (-1 if none matches) and its mode; 1 if both */
 char d8_LoadSettings(int *adapter, D3DDISPLAYMODE *mode) {
   HKEY cfg;
   GUID g;
@@ -455,7 +437,7 @@ char d8_LoadSettings(int *adapter, D3DDISPLAYMODE *mode) {
   }
   return found;
 }
-/* tl:0x4190e0, parses "xxxxxxxx-xxxx-xxxx-xxxxxxxxxxxxxxxx" into guid: 1 if all eleven fields were read */
+/* parses "xxxxxxxx-xxxx-xxxx-xxxxxxxxxxxxxxxx" into guid: 1 if all eleven fields were read */
 char dd_StringToGuid(char *s, GUID *guid) {
   int d1, d2, d3;
   int b0, b1, b2, b3, b4, b5, b6, b7;
@@ -478,7 +460,7 @@ char dd_StringToGuid(char *s, GUID *guid) {
   }
   return ok;
 }
-/* tl:0x4191b0, parses a "d8_Mode" setting */
+/* parses a "d8_Mode" setting */
 char d8_StringToMode(char *s, D3DDISPLAYMODE *mode) {
   char ok = 0;
 
@@ -488,7 +470,7 @@ char d8_StringToMode(char *s, D3DDISPLAYMODE *mode) {
   }
   return ok;
 }
-/* tl:0x4191f0, releases the font, the device and Direct3D */
+/* releases the font, the device and Direct3D */
 void dd_Exit(void) {
   d8_InvalidateObjects();
   if (d8_Font) {
@@ -504,14 +486,14 @@ void dd_Exit(void) {
     d8_D3D = NULL;
   }
 }
-/* tl:0x419250, starts collecting lines: locks the line vertex buffer */
+/* starts collecting lines: locks the line vertex buffer */
 void dd_BeginLines(void) {
   if (dd_NumLineVerts != -1)
     err_Message("Missing dd_EndLines!");
   dd_NumLineVerts = 0;
   dd_LineBuffer->lpVtbl->Lock(dd_LineBuffer, 0, 0, (BYTE **)&dd_LineVerts, D3DLOCK_DISCARD);
 }
-/* tl:0x419290, adds a screen space line */
+/* adds a screen space line */
 void dd_Line(int x0, int y0, int x1, int y1, DWORD color) {
   if (dd_NumLineVerts == -1)
     err_Message("dd_Line called w/o dd_BeginLines!");
@@ -531,7 +513,7 @@ void dd_Line(int x0, int y0, int x1, int y1, DWORD color) {
   } else
     err_Message("Too many lines in dd_Line(): Increase dd_MAX_LINES in d8_vesa.c!");
 }
-/* tl:0x4193a0, draws the collected lines */
+/* draws the collected lines */
 void dd_EndLines(void) {
   if (dd_NumLineVerts == -1)
     err_Message("dd_EndLines called w/o dd_BeginLines!");
@@ -547,7 +529,7 @@ void dd_EndLines(void) {
   }
   dd_NumLineVerts = -1;
 }
-/* tl:0x419460, before a Reset: the objects of the default pool go */
+/* before a Reset: the objects of the default pool go */
 void d8_InvalidateObjects(void) {
   if (d8_Font)
     d8_Font->lpVtbl->OnLostDevice(d8_Font);
@@ -556,7 +538,7 @@ void d8_InvalidateObjects(void) {
     dd_LineBuffer = NULL;
   }
 }
-/* tl:0x419490, resets the device with d8_PresParams; 1 on success */
+/* resets the device with d8_PresParams; 1 on success */
 char d8_Reset(void) {
   HRESULT hr = E_FAIL;
 
@@ -564,7 +546,7 @@ char d8_Reset(void) {
     hr = d8_Device->lpVtbl->Reset(d8_Device, &d8_PresParams);
   return hr == D3D_OK;
 }
-/* tl:0x4194c0, sets the gamma ramp's offset, gain and gamma of each channel */
+/* sets the gamma ramp's offset, gain and gamma of each channel */
 void d8_SetGamma(float *offset, float *gain, float *gamma) {
   int i;
 
@@ -575,7 +557,7 @@ void d8_SetGamma(float *offset, float *gain, float *gamma) {
   }
   d8_ApplyGamma();
 }
-/* tl:0x419510, the gamma ramp from d8_GammaOffset / d8_GammaGain / d8_Gamma */
+/* the gamma ramp from d8_GammaOffset / d8_GammaGain / d8_Gamma */
 void d8_ApplyGamma(void) {
   D3DGAMMARAMP ramp;
   double e0, e1, e2;
@@ -593,7 +575,7 @@ void d8_ApplyGamma(void) {
   }
   d8_Device->lpVtbl->SetGammaRamp(d8_Device, 0, &ramp);
 }
-/* tl:0x4196e0, after a Reset or the creation: the font, the line vertex buffer, the gamma ramp */
+/* after a Reset or the creation: the font, the line vertex buffer, the gamma ramp */
 void d8_RestoreObjects(void) {
   if (!d8_Font)
     D3DXCreateFont(d8_Device, (HFONT)GetStockObject(ANSI_VAR_FONT), &d8_Font);
@@ -604,7 +586,7 @@ void d8_RestoreObjects(void) {
                                         D3DPOOL_DEFAULT, &dd_LineBuffer);
   d8_ApplyGamma();
 }
-/* tl:0x419740, the device's TestCooperativeLevel (E_FAIL without a device) */
+/* the device's TestCooperativeLevel (E_FAIL without a device) */
 HRESULT d8_TestCooperativeLevel(void) {
   HRESULT hr = E_FAIL;
 
@@ -612,7 +594,7 @@ HRESULT d8_TestCooperativeLevel(void) {
     hr = d8_Device->lpVtbl->TestCooperativeLevel(d8_Device);
   return hr;
 }
-/* tl:0x419760, packs r/g/b into the display format (-1 if it is none of the four) */
+/* packs r/g/b into the display format (-1 if it is none of the four) */
 DWORD dd_RGB(unsigned char r, unsigned char g, unsigned char b) {
   DWORD c = 0xffffffff;
 
@@ -626,7 +608,7 @@ DWORD dd_RGB(unsigned char r, unsigned char g, unsigned char b) {
     c = (b << 24) | (g << 16) | (r << 8);
   return c;
 }
-/* tl:0x419810, splits the packed color c of the display format into r / g / b */
+/* splits the packed color c of the display format into r / g / b */
 void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g, unsigned char *b) {
   if (d8_DisplayMode.Format == D3DFMT_R5G6B5) {
     DWORD col = c;
@@ -686,8 +668,8 @@ void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g, unsigned char *b) 
     *r = (unsigned char)(c >> 8);
   }
 }
-/* tl:0x419950, presents the back buffer: into the window's frame rectangle (sdl3_GetPresentRect: all of the client
-   area in a window, scaled with bars in the full screen's; the original presented to the whole window) */
+/* presents the back buffer: into the window's frame rectangle (sdl3_GetPresentRect: all of the client
+   area in a window, scaled with bars in the full screen's) */
 void dd_Flip(void) {
   RECT dst;
 
@@ -695,39 +677,27 @@ void dd_Flip(void) {
   d8_Device->lpVtbl->Present(d8_Device, NULL, &dst, d8_DevWindow, NULL);
 }
 
-/* unlinked, removed by /OPT:REF: the image's Rich header counts Implib700 25.9210 x6, the descriptor and null thunk
-   members of three import libraries (d3d8, dinput8, ddraw); without a DirectDraw reference our link loads four.
-   So the TL's code named a DDRAW.dll function that /OPT:REF removed with its import (the image imports nothing
-   from DDRAW.dll). Which function, where and its body are ours: the exe's dd_EnumDrivers (src/dd_vesa.c) reduced
-   to its import (ddraw.h and d3d8.h do not compile together, hence the declaration) */
+/* not called; it keeps DDRAW.dll among the imports (ddraw.h and d3d8.h do not compile together, hence the
+   declaration) */
 HRESULT WINAPI DirectDrawEnumerateA(LPVOID callback, LPVOID context);
 int dd_EnumDrivers(void) {
   return DirectDrawEnumerateA(NULL, NULL) == 0;
 }
 
-/* STUB, not in the image (it goes when the TL's other units are reconstructed): what the exe's code still left in
-   the TL's sources names of the exe's DirectDraw layer, so that the TL links: src/tl/d3_engine.c (dd_LockNoWait,
-   dd_Unlock), d3_interface (d3d_Error, d3d_hr_ayu7, dd_WVar / dd_HVal) and d2 (dd_Page, dd_StridePixelsVal).
-   Defined here, after the real code and data, so that nothing of d8_vesa moves: each datum tentative (a common that
-   /OPT:REF drops with the unlinked code naming it: d8_vesa's .bss ends with d8_Device's block, tl:0x65f128 is qnt's),
-   each function the minimum. The TL's own code calls none of it (tl:0x417fe0..0x419969 is above). */
+/* stubs: names of the exe's DirectDraw layer that the TL's sources still use (src/tl/d3_engine.c, d3_interface,
+   d2), so that the TL links; nothing calls them */
 long d3d_hr_ayu7;
 int dd_WVar, dd_HVal, dd_Page, dd_StridePixelsVal;
-int d8_StubCalls; /* each stub stores its own number, so that /OPT:ICF folds none with the image's functions */
+int d8_StubCalls;
 void d3d_Error(char *file, int line, char *call) { d8_StubCalls = 1; }
 char dd_LockNoWait(void) { return d8_StubCalls = 9; }
 void dd_Unlock(void) { d8_StubCalls = 17; }
 
-/* STUB, not in the image: the exe's software lighting (d3_light.c; the TL lights through Direct3D 8, src/tl/d3_light.c)
-   that the exe's code left in d3_interface still names until the TL's versions of its callers are reconstructed */
+/* stub: the exe's software lighting, still named by d3_interface */
 char d3_LightRemoveRecords(void *obj, void *src) { return d8_StubCalls = 64; }
 
-/* STUB, not in the image: the exe's floor texture cache (d3_fl.c; the TL draws the ground as meshes, src/tl/d3_fl.c)
-   that the exe's code left in src/tl/d3_engine.c still names (init_SetDetailLevel tl:0x501850 calls d3fl_SetShift
-   only) */
+/* stub: the exe's floor texture cache, still named by src/tl/d3_engine.c */
 void d3fl_Flush(void) { d8_StubCalls = 68; }
 
-/* STUB, not in the image: the exe's Direct3D 6 part of d3_d3d that the TL's d3_d3d (src/tl/d3_d3d.c) has not (the
-   TL's device is d8_vesa's); the exe's code left in d3_interface (d3d_D3D, d3d_Device) still names them until the
-   TL's versions of their callers are reconstructed */
+/* stub: the exe's Direct3D 6 device, still named by d3_interface */
 void *d3d_D3D, *d3d_Device;

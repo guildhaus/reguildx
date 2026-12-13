@@ -198,7 +198,7 @@ void main_PaintWindow(HWND wnd, int x, int y, char *text, int len, COLORREF col)
 #endif
   EndPaint(wnd, &ps);
 }
-/* 0x531670, destroys the game window (SDL3's; the original also unregistered its class "Die Gilde") */
+/* 0x531670, destroys the game window (sdl3_DestroyWindow) */
 
 void main_DestroyWindow(void) {
   sdl3_DestroyWindow();
@@ -260,11 +260,10 @@ void main_Exit(void) {
     main_SetScreenSaver(1);
 }
 
-/* 0x531780's WM_ACTIVATEAPP (the window procedure of "Die Gilde" in the original; the window is SDL3's now, and
-   the subclassed SDL3 window procedure passes WM_ACTIVATEAPP on): on activation the screen is restored (after the flip waits)
-   and input and sound are reacquired; on deactivation everything is released, the game paused and the window sent
-   to the bottom of the z order. The surfaces are read from their globals at every use, like the original. The
-   window procedure's other messages are SDL3's (close, paint, power) or gone with the Win32 window */
+/* 0x531780's WM_ACTIVATEAPP, called on the game window's focus gained / lost (sdl3_platform.c): on activation the
+   screen is restored (after the flip waits) and input and sound are reacquired; on deactivation everything is
+   released, the game paused and the window sent to the bottom of the z order. The surfaces are read from their
+   globals at every use, like the original. */
 #ifdef DCP_TARGET_tl
 /* the TL's device reset path (d8_vesa.h, d3_engine.c, d2.c, shp.c, d3_tools.c: main.c is on the exe's <d3d.h>) */
 long d8_TestCooperativeLevel(void); /* tl:0x419740 (HRESULT) */
@@ -278,7 +277,7 @@ void d2_ResetRenderTarget(void);    /* tl:0x469270 */
 int d2_ExitShapes(void);            /* tl:0x46b4a0 */
 int d2_ResetShapes(void);           /* tl:0x46be40 */
 void d2_HidePicture(void);          /* tl:0x45d790 */
-/* tl:0x51fb20's WM_ACTIVATEAPP, the TL's: on activation a lost device (neither E_FAIL nor D3D_OK from
+/* tl:0x51fb20's WM_ACTIVATEAPP, the TL's, called on the game window's focus gained / lost: on activation a lost device (neither E_FAIL nor D3D_OK from
    TestCooperativeLevel) is waited for until it can be reset (D3DERR_DEVICENOTRESET, 250 ms steps), then everything
    in the default pool is released, the device reset (d3_ResetDevice) and the buffers made again */
 void main_ActivateApp(int active) {
@@ -313,9 +312,8 @@ void main_ActivateApp(int active) {
       sfx_ReleaseAll();
       tb_Paused = 1;
     }
-    /* the original's flags were 3 (SWP_NOSIZE | SWP_NOMOVE), inside WM_ACTIVATEAPP while the system activated the
-       other window. SDL3's focus event comes after the switch, when SetWindowPos without SWP_NOACTIVATE (0x10)
-       would activate the game window again and undo the Alt+Tab */
+    /* SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE: the focus event comes after the switch to the other window, which
+       activating the game window again would undo */
     SetWindowPos(main_Window, HWND_BOTTOM, 0, 0, 0, 0, 0x13);
   }
 }
@@ -453,13 +451,14 @@ int main_PickMode(int n, MAINMODE *modes) {
 
 /* 0x531c50, opens the 3D / 2D screen for the display mode m (3 and 4 = full screen windows, topmost): picks a supported resolution (0 = 800x600, 1 = 1024x768, 2 = 1152x864: the chosen one is
    kept when its mode exists, else the first of the others that does), sizes and centres the window on the work area, fills the video record (the DXT1 texture format 0x31545844, the screen size,
-   the Gfx/TextureDivider key, the view scale 512 / (640 / width)) for d3_Init, starts the input (full screen mode 3: exclusive keyboard), sets the directories ("animations/", "objects/",
+   the Gfx/TextureDivider key, the view scale 512 / (640 / width)) for d3_Init, starts the input, sets the directories ("animations/", "objects/",
    "groups/", "scripts/", "forms\\") and opens the 2D layer with "gilde_add_on_<language>.gfx"; returns 1 on success.
    @original w and h are only set when AdjustWindowRectEx succeeds; on its failure the original reads them unset (VC6 packed both into
    ex's stack slot, so the code loads the window exstyle twice there) */
 #ifdef DCP_TARGET_tl
 int main_GetScreenSaver(void);
-/* tl:0x520050, the TL's: no resolution check (dd_CheckModes); the window is topmost for the full screen (m 0), the
+/* tl:0x520050, the TL's: no resolution check (dd_CheckModes); a window is sized to the mode (the full screen's keeps
+   the display's size), the
    video record is the TL's (no triple, no hi-colour tables; the windowed flag where the exe's has d3d); the device is
    made by d8_EnumAdapters / d8_CreateDevice (the mode main_PickMode chooses; "D3D8.1 failed!" ends the program), and
    for the full screen the screen saver is switched off.
@@ -513,8 +512,7 @@ int main_OpenScreen(int m) {
     w = rc.right - rc.left;
     h = rc.bottom - rc.top;
   }
-  /* the full screen window keeps SDL3's size, the display's (the original made it topmost at the mode's size, the
-     device's exclusive mode filled the screen) */
+  /* the full screen window keeps the display's size */
   if (m != MAIN_MODE_FULLSCREEN)
     SetWindowPos(main_Window, 0, abs(x - w) / 2, abs(y - h) / 2, w, h, 0);
   sv_PumpMessages();
@@ -541,11 +539,10 @@ int main_OpenScreen(int m) {
   cfg.zf = 12000.0f;
   d3io_Lod.all = 2;
   cfg.scale = (float)(512.0 / (640.0 / (double)cfg.w));
-  /* the device is always windowed (the original's full screen took the display into the mode exclusively): the
-     back buffer is the mode's size in the desktop's format, and dd_Flip scales it into the window, full screen
-     with bars (sdl3_GetPresentRect) */
+  /* the device is always windowed: the back buffer is the mode's size in the desktop's format, and dd_Flip scales
+     it into the window, full screen with bars (sdl3_GetPresentRect) */
   d8_EnumAdapters(ai_ScreenModeW, ai_ScreenModeH, 1);
-  /* one back buffer (triple 0, the original's 1): dd_Flip's rectangle needs a copied back buffer (D3DSWAPEFFECT_COPY) */
+  /* one back buffer (triple 0): dd_Flip's rectangle needs a copied back buffer (D3DSWAPEFFECT_COPY) */
   if (d8_CreateDevice(main_Window, main_PickMode, 1, 0) == 0) {
     err_Message("D3D8.1 failed!");
     d8_FreeAdapters();
@@ -566,7 +563,7 @@ int main_OpenScreen(int m) {
         main_SetScreenSaver(0);
     }
     di_Init(main_Window, main_pInstance, 1);
-    kb_SetBase(0x50);
+    di_SetMouseSpeed(80);
   } else
     di_Init(main_Window, main_pInstance, 6);
   ai_ApplyOptions();
@@ -696,7 +693,7 @@ int main_OpenScreen(int m) {
       ;
     if (cfg.mode == 3) {
       di_Init(main_Window, main_pInstance, 1);
-      kb_SetBase(0x50);
+      di_SetMouseSpeed(80);
     } else
       di_Init(main_Window, main_pInstance, 6);
     ai_ApplyOptions();
@@ -819,9 +816,9 @@ int main_OpenEngine(void) {
   sv_PumpMessages();
   return 1;
 }
-/* 0x5324f0, creates and shows the game window, SDL3's (sdl3_CreateWindow; the original registered the window class
-   "Die Gilde" with main_WindowProc): title " <version text>" built by main_BuildVersionString into the program's
-   version buffer at ls_stPathSave + 0x120; a full screen topmost borderless window for the full screen mode, else a
+/* 0x5324f0, creates and shows the game window (sdl3_CreateWindow): title " <version text>" built by
+   main_BuildVersionString into the program's version buffer at ls_stPathSave + 0x120; a borderless window over the
+   display for the full screen mode, else a
    captioned window that is resized so its client area is ai_ScreenModeW x ai_ScreenModeH and centred on the work
    area; returns 1 on success */
 
@@ -841,7 +838,7 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
     w = work.right;
     h = work.bottom;
   }
-  /* its Win32 handle: everything below and the rest of the game use it as the original's window */
+  /* its Win32 handle: everything below and the rest of the game use it */
   main_Window = sdl3_CreateWindow(title, mode == MAIN_MODE_FULLSCREEN, work.left, work.top, w, h);
   if (main_Window == 0)
     return 0;
@@ -854,7 +851,7 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
     nh = ai_ScreenModeH - rc.bottom + h;
     MoveWindow(main_Window, abs(w - nw) / 2, abs(h - nh) / 2, nw, nh, 1);
     SetWindowPos(main_Window, 0, 0, 0, 0, 0, 3);
-  } /* the full screen window is SDL3's borderless one over the display (the original's topmost screen-sized popup) */
+  }
   return 1;
 }
 /* 0x532700, starts a city game: the scene / lists are reset, the town `name` is initialised, the city file "gamedata/cities/<name>.CTY" (".NET" for a network game: net != 0) is written through ls_SaveGame
@@ -5671,7 +5668,7 @@ int snd_SfxEnabled =
 int main_WeatherSound =
     0; /* 0x6f2580, the "weather" key of [Sound] (WinMain): the rain / weather sounds play */
 int main_Inactive =
-    0; /* 0x6f2584, 1 while the app is deactivated (WM_ACTIVATEAPP) */
+    0; /* 0x6f2584, 1 while the app is deactivated (main_ActivateApp) */
 HWND main_Window = 0;     /* 0x6f2588, the game window ("Die Gilde") */
 char main_ScreenOpen = 0; /* 0x6f258c, the video mode is open ( */
 int ai_CurrentPlayer =

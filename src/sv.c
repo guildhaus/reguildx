@@ -7124,8 +7124,7 @@ void sv_PopTo(void (*cb)()) {
     }
   }
 }
-/* 0x52fb80, pumps the game window's events: SDL3's event loop (sdl3_PumpEvents; the original's PeekMessageA /
-   GetMessageA loop on main_Window, WM_QUIT setting main_QuitProgram); returns 1 */
+/* 0x52fb80, pumps the game window's events (sdl3_PumpEvents); returns 1 */
 
 int sv_PumpMessages(void) { return sdl3_PumpEvents(); }
 
