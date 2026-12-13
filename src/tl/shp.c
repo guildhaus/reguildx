@@ -29,13 +29,13 @@ typedef struct D2VERTEX {
   float u, v;
 } D2VERTEX;
 
-/* ours, for clang (the zig build): d3.h declares it with the exe's parameters (as src/tl/d3_fl.c does it) */
+/* d3.h (through shp.h) declares it with the exe's parameters */
 #define d3_SetBlendState d3_SetBlendState_exe
 #include "shp.h"
+#undef d3_SetBlendState
 #include "shp_bank.h"
 #include "d3.h"
 #include "d3_interface.h"
-#undef d3_SetBlendState
 
 typedef struct D2SHPCOORD { /* where a part of a shape lies in a texture (12 bytes, "shape_u_coords") */
   float u, v;               /* 0x00, the part's top left corner in the texture, 0..1 */

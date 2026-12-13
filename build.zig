@@ -80,10 +80,7 @@ pub fn build(b: *std.Build) void {
 
     // GildeGold_TL.exe: Direct3D 8 (mingw's d3d8 / dinput8) and D3DX 8, a static library of the DirectX 8.1 SDK
     // (-Ddxsdk81: its lib/d3dx8.lib; include/dx8/d3dx8.h declares the part the TL uses)
-    // MSVC accepts the two calls without a declaration in sight that the TL's sources make (d2_LockSurface in
-    // src/tl/surface.c, d3_DirToWorld in src/tl/d3s.c; pointer arguments): clang only with this
-    const tl_flags = concat(b, &.{ c_flags, &.{"-Wno-implicit-function-declaration"} });
-    const tl_mod = cModule(b, target, tl_flags, tl_sources, tl_macros);
+    const tl_mod = cModule(b, target, c_flags, tl_sources, tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
     tl_mod.addObject(zig_obj);
     // a copy with the VC6 CodeView sections marked for removal (tools/coff_nodebug.zig: lld cannot read them)
@@ -145,7 +142,7 @@ pub fn build(b: *std.Build) void {
     // each file once, with the first artifact's macros that compiles it: the exe's, then the TL's and the server's own
     const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const []const u8 }{
         .{ .macros = exe_macros, .sources = exe_sources, .includes = &.{} },
-        .{ .macros = tl_macros, .sources = tl_sources, .includes = &.{ "-Iinclude/dx8", "-Wno-implicit-function-declaration" } },
+        .{ .macros = tl_macros, .sources = tl_sources, .includes = &.{"-Iinclude/dx8"} },
         .{ .macros = server_macros, .sources = &server_sources, .includes = &.{} },
     };
     for (cdb_groups) |g| {

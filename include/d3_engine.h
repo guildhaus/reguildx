@@ -378,16 +378,22 @@ char d3d_CreateDevice(DWORD texbpp, DWORD fourcc, DWORD texbpp2,
 struct D3DCONFIG;
 void d3d_SetConfig(struct D3DCONFIG *c); /* 0x436560, d3_d3d.c */
 void d3d_SetWBuffer(char w);             /* 0x437060, d3_d3d.c */
-#ifndef DCP_TARGET_tl /* the TL's is in ts_texture.h */
+#ifdef DCP_TARGET_tl
+/* the TL's tex_Init (count, mips) is ts_texture.h's; here the exe's declaration stays under another name (the
+   idiom of src/tl/d3_fl.c) because its count is part of the TL's declaration set: the TL's two-parameter form in
+   its place (k = -4) dropped d3anim_CreatePath, main_RoundReport and ai_TutorialInitChapter2, and of the dummy
+   counts 0..63 in its place only k = 0 kept every byte item (notes/vc6-matching.md, "Declaration counts") */
+#define tex_Init tex_Init_exe
+#endif
 void tex_Init(int count, int maxhicol, int mips,
               unsigned int cache); /* 0x45fa80, ts_texture.c */
-#endif
+#undef tex_Init
 void d3sky_InitColors(void);       /* 0x45dae0, d3_sky.c */
 void d3fl_Init(unsigned int n, unsigned int detail, char mips,
                char b); /* 0x43fe00, d3_fl.c */
-#ifdef DCP_TARGET_tl /* the TL's sixth parameter is a char (src/tl/d3s.c) */
-void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache, int age, char mips, char alpha,
-                    int mapsize); /* 0x45ad80 */
+#ifdef DCP_TARGET_tl /* the TL's sixth is the alpha wish (src/tl/d3s.c) */
+void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache,
+                    int age, char mips, char alpha, int mapsize); /* tl:0x44bf10 */
 #else
 void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache,
                     int age, char mips, int polys, int mapsize); /* 0x45ad80 */
