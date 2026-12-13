@@ -1,7 +1,7 @@
 struct VFSFILE;
 /* txt.c -- text file definitions (txt_*): loads the game's text tables from a definition file.
    Original file name unknown; leaked names are the strings "txt_ParseRandomText" and "txt_OpenText".
-   Starts at 0x42c3b0, after the sound output (sfx.c) and the mss32 import thunk at 0x42c3a0.
+   Starts at 0x42c3b0, after the sound output (sfx.c).
    Names are ours except those two. */
 #ifndef UNK_42C3B0_H
 #define UNK_42C3B0_H

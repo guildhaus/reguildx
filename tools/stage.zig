@@ -1,7 +1,7 @@
 //! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built TL exe> <built server.dll> <assets dir> [file...]`.
 //!
-//! The install is never written: its folders are linked (junctions on Windows), its ini / dll / asi files copied
-//! once. Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
+//! The install is never written: its folders are linked (junctions on Windows), its ini / dll files copied
+//! once (not the Miles Sound System's: the game's sound is SDL3's). Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
 //! (copied where that fails), its gamedata copied once (the game writes saves, screenshots, city files and
 //! gamedata/ai there), and the assets output's *.bin5 copied in. game.ini is the run's own copy: the game's options
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
@@ -17,7 +17,14 @@ const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
 
 /// the install's loose files copied into the run directory (once)
-const copied = [_][]const u8{ ".ini", ".dll", ".asi", ".as6", ".def", ".sdb", ".info" };
+const copied = [_][]const u8{ ".ini", ".dll", ".def", ".sdb", ".info" };
+/// of those, the Miles Sound System's, which the game no longer loads (its .asi / .as6 decoders are not copied)
+const not_copied = [_][]const u8{"mss32.dll"};
+
+fn notCopied(name: []const u8) bool {
+    for (not_copied) |n| if (std.ascii.eqlIgnoreCase(name, n)) return true;
+    return false;
+}
 
 /// in <run dir>/Resources: marks the folder as staged (a real Resources without it is refused) and lists the
 /// *.bin5 files staging copied from the assets output, the only ones it removes
@@ -53,7 +60,7 @@ pub fn main(init: std.process.Init) !void {
             },
             // its loose files, copied once (the run keeps its own game.ini)
             .file => for (copied) |ext| {
-                if (std.ascii.endsWithIgnoreCase(entry.name, ext) and !exists(io, run, entry.name)) {
+                if (std.ascii.endsWithIgnoreCase(entry.name, ext) and !notCopied(entry.name) and !exists(io, run, entry.name)) {
                     try Dir.copyFile(game, entry.name, run, entry.name, io, .{});
                     break;
                 }
