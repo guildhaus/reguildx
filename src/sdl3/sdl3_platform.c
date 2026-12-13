@@ -7,9 +7,8 @@
    - the window closed (SDL_EVENT_QUIT / SDL_EVENT_WINDOW_CLOSE_REQUESTED): main_QuitProgram, as WM_CLOSE's
      PostQuitMessage and sv_PumpMessages's WM_QUIT did
    - WM_ACTIVATEAPP: main_ActivateApp (pause, input and sound released / reacquired, the screen restored, the
-     TL's lost device reset), from the subclassed window procedure. Not SDL3's focus events: those come for any
-     other window too, the game's own movie windows (mov.c) among them, and a deactivation sends the window to the
-     bottom of the z order, where the full screen window stayed after the intro
+     TL's lost device reset), from SDL3's focus events (SDL_EVENT_WINDOW_FOCUS_GAINED / _LOST). The game window is
+     the program's only one (the movies play in it, sdl3_movie.c), so its focus is the program's activation
    - the sound drivers' posted 0x7e7 (sfx_ReacquireAll): taken from SDL's message loop by the Windows message hook,
      sfx_Reacquire
    - WM_PAINT, WM_ERASEBKGND (the exe repainted the screen surface, the TL cleared it), WM_MOUSEWHEEL and
@@ -19,13 +18,14 @@
 #define SDL_MAIN_HANDLED /* SDL_SetMainReady only: WinMain stays the game's */
 #include <SDL3/SDL_main.h>
 #include "sdl3_platform.h"
+#include "sdl3_internal.h"
 
 extern int main_QuitProgram;
 void main_ActivateApp(int active);
 void sfx_Reacquire(struct SFXDRIVER *d, void *hwnd, unsigned int msg);
 
-static SDL_Window *sdl3_Window = NULL;
-static HWND sdl3_Hwnd = 0;
+SDL_Window *sdl3_Window = NULL;
+HWND sdl3_Hwnd = 0;
 static WNDPROC sdl3_SdlWndProc = NULL; /* SDL's window procedure, behind sdl3_WndProc */
 static RECT sdl3_PresentRect;           /* where the last frame went in the client area (sdl3_GetPresentRect) */
 
@@ -57,8 +57,7 @@ static void sdl3_PaintBars(HWND hwnd, HDC dc) {
    window but not size it. The message is sent, not posted (SDL's message hook does not see it): the window is
    subclassed and answers it without the limits; SDL takes the new size from WM_WINDOWPOSCHANGED as for any other
    size change. WM_PAINT paints the bars around the frame (sdl3_PaintBars; the frame itself is Direct3D's), which
-   SDL3 would only validate. WM_ACTIVATEAPP (the program activated / deactivated, sent) is the game's
-   main_ActivateApp, then SDL's. Everything else goes to SDL. */
+   SDL3 would only validate. Everything else goes to SDL. */
 static LRESULT CALLBACK sdl3_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
   PAINTSTRUCT ps;
 
@@ -72,9 +71,6 @@ static LRESULT CALLBACK sdl3_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
     sdl3_PaintBars(hwnd, ps.hdc);
     EndPaint(hwnd, &ps);
     return 0;
-  case WM_ACTIVATEAPP:
-    main_ActivateApp(wparam != 0);
-    break;
   }
   return CallWindowProcW(sdl3_SdlWndProc, hwnd, msg, wparam, lparam);
 }
@@ -143,19 +139,28 @@ void sdl3_DestroyWindow(void) {
   SDL_Quit();
 }
 
+void sdl3_HandleEvent(const SDL_Event *e) {
+  switch (e->type) {
+  case SDL_EVENT_QUIT:
+  case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+    main_QuitProgram = 1;
+    break;
+  case SDL_EVENT_WINDOW_FOCUS_GAINED:
+    main_ActivateApp(1);
+    break;
+  case SDL_EVENT_WINDOW_FOCUS_LOST:
+    main_ActivateApp(0);
+    break;
+  default:
+    break;
+  }
+}
+
 int sdl3_PumpEvents(void) {
   SDL_Event e;
 
-  while (SDL_PollEvent(&e)) {
-    switch (e.type) {
-    case SDL_EVENT_QUIT:
-    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-      main_QuitProgram = 1;
-      break;
-    default:
-      break;
-    }
-  }
+  while (SDL_PollEvent(&e))
+    sdl3_HandleEvent(&e);
   return 1;
 }
 
@@ -185,4 +190,10 @@ void sdl3_GetPresentRect(int w, int h, RECT *dst) {
     sdl3_PresentRect = *dst;
     InvalidateRect(sdl3_Hwnd, NULL, FALSE);
   }
+}
+
+void sdl3_ClearFrame(void) {
+  SetRectEmpty(&sdl3_PresentRect);
+  if (sdl3_Hwnd != 0)
+    RedrawWindow(sdl3_Hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
 }

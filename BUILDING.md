@@ -204,12 +204,20 @@ step of moving the platform layer to SDL3. The window's Win32 handle is `main_Wi
 DirectInput, DirectSound and the game's own window calls use it as the original's window. `main_CreateWindow`
 and `main_DestroyWindow` (`main.c`) and `sv_PumpMessages` (`sv.c`) call it. Of the original's window procedure
 (`main_WindowProc`) what still matters is reached from SDL3's events: the window closed sets `main_QuitProgram`,
-`WM_ACTIVATEAPP` (the program, not a window, activated or deactivated: SDL3's focus events would also fire for the game's own movie windows) calls `main_ActivateApp`, and the sound drivers' posted message
+the window's focus gained or lost (the original's `WM_ACTIVATEAPP`: the game window is the program's only one)
+calls `main_ActivateApp`, and the sound drivers' posted message
 `0x7e7` is taken through SDL's Windows message hook (`sfx_Reacquire`); paint, erase and power messages are
 SDL3's. SDL3 pins a window that is not resizable to its own size, which would keep the game's `MoveWindow` /
 `SetWindowPos` (the screen mode's client area) from sizing it: the window is subclassed to answer
-`WM_GETMINMAXINFO` without those limits. Input (DirectInput), timing and the movie window (`mov.c`) are not
-SDL3's yet.
+`WM_GETMINMAXINFO` without those limits. Input (DirectInput) and timing are not SDL3's yet.
+
+The movies (the intro's, the outro) play in the game window, not in DirectShow's full screen window of their own:
+`mov.c` keeps the game's calls (`mov_Open` / `mov_Play`) and `src/sdl3/sdl3_movie.c` plays the file.
+[pl_mpeg](https://github.com/phoboslab/pl_mpeg) (`third_party/pl_mpeg`, MIT, one header, compiled by
+`third_party/pl_mpeg/pl_mpeg.c`) decodes the MPEG-1 system stream. The video is drawn with GDI, centred in the
+window with its shape kept and black bars around it (the original stretched it over the screen). GDI works
+because the intro plays before the Direct3D device exists and the outro while it does, and the device is always
+windowed. The audio goes to an SDL3 audio stream. Space or Escape skips the movie, as before.
 
 `FULLSCREEN` is a borderless window over the display (SDL3's full screen on the desktop's display mode), not the
 original's exclusive mode: the Direct3D 8 device is always windowed (`main_OpenScreen`), its back buffer the

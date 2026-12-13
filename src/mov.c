@@ -1,5 +1,10 @@
 /* mov.c -- original file name unknown ("MOVIEWNDCLASS").
-   Movie playback through DirectShow: a filter graph renders the file into an own or a given window.
+   Movie playback. The original built a DirectShow filter graph per movie and rendered it into a window of its own
+   (MOV_FULL: a topmost full screen popup) or a given one; space / escape or the graph's EC_COMPLETE closed it.
+   The movies now play in the game window (sdl3_PlayMovie, src/sdl3/sdl3_movie.c: pl_mpeg, SDL3's audio, the same
+   keys): mov_Open only checks the file and records it, mov_Play plays it to its end. The window, position and
+   flags of mov_Open are kept for the callers and not used: the movie is centred in the game window with its shape
+   kept, the original's MOV_FILL (what the game passes) stretched it over the screen.
    Extent in GildeGold.exe (inferred, not proven): 0x422c90..0x423770.
    Functions are kept in their original order. Names are ours.
    unit of rea 8cef7d5b (src/game/mov.c); boundaries in decl/text.dcl */
@@ -7,331 +12,73 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
-#include <objbase.h>
-#include <strmif.h>
-#include <control.h>
-#include <evcode.h>
-#include <uuids.h>
 #include "mov.h"
+#include "sdl3_platform.h"
 
-
-/* 0x422c90, window procedure of a movie window: closes the movie on WM_DESTROY, stops and closes it on
-   space/escape, and closes it when its graph reports EC_COMPLETE */
-LRESULT CALLBACK mov_WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-  MOVIE *m;
-  long p1, p2;
-
-  switch (msg) {
-  case WM_DESTROY:
-    m = mov_FindWnd(hwnd);
-    if (m)
-      mov_Close(m->id);
-    break;
-  case WM_KEYDOWN:
-    if (wp == VK_SPACE || wp == VK_ESCAPE) {
-      m = mov_FindWnd(hwnd);
-      if (m) {
-        m->control->lpVtbl->Stop(m->control);
-        mov_Close(m->id);
-        DestroyWindow(hwnd);
-      }
-    }
-    break;
-  case WM_GRAPHNOTIFY:
-    if (mov_GetEvent(lp, &p1, &p2) == EC_COMPLETE) {
-      mov_Close(lp);
-      DestroyWindow(hwnd);
-    }
-    break;
-  default:
-    return DefWindowProc(hwnd, msg, wp, lp);
-  }
-  return 0;
-}
-/* 0x422d60, initializes COM for the movie module, resets the id counter and the window class; returns 1 */
+/* 0x422d60, resets the id counter (the original also initialized COM and forgot the window class); returns 1 */
 
 int mov_Init(void) {
-  CoInitialize(NULL);
   mov_NxtId = 666;
-  mov_Class = 0;
   return 1;
 }
-/* 0x422d90, releases and frees every movie of the list, then uninitializes COM */
+/* 0x422d90, frees every movie of the list (the original then uninitialized COM) */
 
 void mov_Exit(void) {
-  while (mov_List) {
-    mov_Release(mov_List);
+  while (mov_List)
     mov_Free(mov_List);
-  }
-  CoUninitialize();
 }
-/* 0x422dc0, opens a movie file into the given window or a new own one (full screen with MOV_FULL),
-   builds its DirectShow graph and places the video window by the fill / aspect / center flags; returns
-   the movie's id, 0 on failure (the movie is released and freed) */
+/* 0x422dc0, opens a movie file: the movie's id, 0 when the file does not open (the original also failed when its
+   DirectShow graph could not be built) */
 
 int mov_Open(char *file, HWND hwnd, HINSTANCE hinst, int x, int y, int w, int h,
              unsigned int flags) {
-  RECT r;
-  long vw, vh;
-  RECT cr;
-  char buf[256];
-  WCHAR wfile[MAX_PATH + 1];
   FILE *f;
   MOVIE *m;
-  int id = 0;
 
+  (void)hwnd;
+  (void)hinst;
+  (void)x;
+  (void)y;
+  (void)w;
+  (void)h;
   f = fopen(file, "rb");
-  if (f) {
-    fclose(f);
-    if (hwnd == NULL) {
-      if (mov_Class == 0) {
-        WNDCLASSEX wc = {0};
-        wc.cbSize = sizeof(WNDCLASSEX);
-        wc.hbrBackground = NULL;
-        wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-        wc.lpfnWndProc = mov_WndProc;
-        wc.lpszClassName = "MOVIEWNDCLASS";
-        wc.hInstance = hinst;
-        mov_Class = RegisterClassEx(&wc);
-      }
-      if (flags & MOV_FULL) {
-        hwnd = CreateWindowEx(WS_EX_TOPMOST, "MOVIEWNDCLASS", "",
-                              WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0,
-                              0, GetSystemMetrics(SM_CXSCREEN),
-                              GetSystemMetrics(SM_CYSCREEN), NULL, NULL, hinst,
-                              NULL);
-        ShowCursor(FALSE);
-      } else
-        hwnd = CreateWindowEx(WS_EX_TOPMOST, "MOVIEWNDCLASS", "",
-                              WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
-                              CW_USEDEFAULT, CW_USEDEFAULT, NULL, NULL, hinst,
-                              NULL);
-      flags |= MOV_OWNWND;
-    }
-    if (IsWindow(hwnd)) {
-      m = mov_Alloc();
-      if (m) {
-        strcpy(m->file, file);
-        m->hwnd = hwnd;
-        m->flags = flags;
-        if (FAILED(CoCreateInstance(&CLSID_FilterGraph, NULL,
-                                    CLSCTX_INPROC_SERVER, &IID_IGraphBuilder,
-                                    (void **)&m->graph))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (FAILED(m->graph->lpVtbl->QueryInterface(m->graph, &IID_IBasicVideo,
-                                                    (void **)&m->video))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (FAILED(m->graph->lpVtbl->QueryInterface(m->graph, &IID_IBasicAudio,
-                                                    (void **)&m->audio))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (FAILED(m->graph->lpVtbl->QueryInterface(
-                m->graph, &IID_IMediaControl, (void **)&m->control))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (FAILED(m->graph->lpVtbl->QueryInterface(
-                m->graph, &IID_IMediaEventEx, (void **)&m->event))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        MultiByteToWideChar(CP_ACP, MB_COMPOSITE, file, strlen(file) + 1, wfile,
-                            MAX_PATH);
-        if (FAILED(m->graph->lpVtbl->RenderFile(m->graph, wfile, NULL))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (FAILED(m->graph->lpVtbl->QueryInterface(m->graph, &IID_IVideoWindow,
-                                                    (void **)&m->window))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (FAILED(m->window->lpVtbl->put_Owner(m->window, (OAHWND)m->hwnd))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (FAILED(m->window->lpVtbl->put_WindowStyle(m->window, WS_CHILD))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        if (flags & MOV_FILL) {
-          GetClientRect(hwnd, &r);
-          if (flags & MOV_ASPECT) {
-            if (FAILED(m->video->lpVtbl->GetVideoSize(m->video, &vw, &vh))) {
-              mov_Release(m);
-              mov_Free(m);
-              return 0;
-            }
-            h = (int)((float)((r.right - r.left) * vh) / vw);
-            r.top = (r.bottom - r.top >> 1) - (h >> 1);
-            r.bottom = r.top + h;
-          }
-        } else if (w && h) {
-          if (!(flags & MOV_ASPECT)) {
-            r.left = x;
-            r.top = y;
-            r.right = x + w;
-            r.bottom = y + h;
-            if (flags & MOV_CENTER) {
-              GetClientRect(hwnd, &cr);
-              r.left = (cr.right - cr.left >> 1) - (r.right - r.left >> 1);
-              r.top = (cr.bottom - cr.top >> 1) - (r.bottom - r.top >> 1);
-            }
-          } else {
-            if (FAILED(m->video->lpVtbl->GetVideoSize(m->video, &vw, &vh))) {
-              mov_Release(m);
-              mov_Free(m);
-              return 0;
-            }
-            h = (int)((float)(vh * w) / vw);
-            if (flags & MOV_CENTER) {
-              GetClientRect(hwnd, &cr);
-              r.left = (cr.right - cr.left >> 1) - (w >> 1);
-              r.top = (cr.bottom - cr.top >> 1) - (h >> 1);
-              r.bottom = r.top + h;
-              r.right = r.left + w;
-            } else {
-              r.left = x;
-              r.top = y;
-              r.right = x + w;
-              r.bottom = y + h;
-            }
-          }
-        } else {
-          GetClientRect(hwnd, &r);
-          if (FAILED(m->video->lpVtbl->GetVideoSize(m->video, &vw, &vh))) {
-            mov_Release(m);
-            mov_Free(m);
-            return 0;
-          }
-          r.left = (r.right - r.left >> 1) - (vw >> 1);
-          r.top = (r.bottom - r.top >> 1) - (vh >> 1);
-          r.right = r.left + vw;
-          r.bottom = r.top + vh;
-        }
-        if (FAILED(m->window->lpVtbl->SetWindowPosition(
-                m->window, r.left, r.top, r.right - r.left, r.bottom - r.top))) {
-          mov_Release(m);
-          mov_Free(m);
-          return 0;
-        }
-        m->id = mov_NxtId;
-        id = mov_NxtId++;
-        if (flags & MOV_NOTIFY)
-          m->event->lpVtbl->SetNotifyWindow(m->event, (OAHWND)hwnd,
-                                            WM_GRAPHNOTIFY, id);
-        m->window->lpVtbl->SetWindowForeground(m->window, -1);
-        m->window->lpVtbl->put_BackgroundPalette(m->window, 0);
-      }
-    } else
-      sprintf(buf,
-              "hwnd ung\xfc"
-              "ltig !\nfilename: %s\nHWND:%d",
-              file, hwnd);
-  }
-  return id;
+  if (f == NULL)
+    return 0;
+  fclose(f);
+  if (strlen(file) >= sizeof(m->file))
+    return 0;
+  m = mov_Alloc();
+  if (m == NULL)
+    return 0;
+  strcpy(m->file, file);
+  m->flags = flags;
+  m->id = mov_NxtId++;
+  return m->id;
 }
-/* 0x423390, shows the movie window and runs its graph; for an own window it pumps the window's messages
-   until the window is destroyed and returns 1, otherwise it returns whether Run succeeded */
+/* 0x423390, plays the movie in the game window until its end, space / escape or the window closed, then closes it
+   (the original's own window was destroyed at the end, closing the movie); 1, 0 when no movie has that id */
 
 int mov_Play(int id) {
-  MSG msg;
-  MOVIE *m;
-  HRESULT hr;
-
-  m = mov_Find(id);
-  if (m) {
-    ShowWindow(m->hwnd, SW_SHOW);
-    BringWindowToTop(m->hwnd);
-    SetWindowPos(m->hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-    UpdateWindow(m->hwnd);
-    hr = m->control->lpVtbl->Run(m->control);
-    if (m->flags & MOV_OWNWND) {
-      for (;;) {
-        if (PeekMessage(&msg, m->hwnd, 0, 0, PM_NOREMOVE)) {
-          if (!GetMessage(&msg, m->hwnd, 0, 0))
-            break;
-          TranslateMessage(&msg);
-          DispatchMessage(&msg);
-          if (msg.message == WM_DESTROY)
-            break;
-        } else {
-          if (!IsWindow(m->hwnd))
-            break;
-          Sleep(100);
-        }
-      }
-      return 1;
-    }
-    return SUCCEEDED(hr);
-  }
-  return 0;
-}
-/* 0x4234a0, returns the next event of the movie's graph with its two parameters, stopping after EC_COMPLETE
-   or 0x0e; 0 when no movie has that id or no event is left */
-
-long mov_GetEvent(int id, long *p1, long *p2) {
-  long ev;
   MOVIE *m;
 
   m = mov_Find(id);
-  ev = 0;
-  if (m) {
-    while (SUCCEEDED(m->event->lpVtbl->GetEvent(m->event, &ev, p1, p2, 0))) {
-      m->event->lpVtbl->FreeEventParams(m->event, ev, *p1, *p2);
-      if (ev == EC_COMPLETE || ev == 0x0e)
-        break;
-    }
-  }
-  return ev;
+  if (m == NULL)
+    return 0;
+  sdl3_PlayMovie(m->file);
+  mov_Close(id);
+  return 1;
 }
-/* 0x423530, releases and frees the movie; returns 0 when no movie has that id */
+/* 0x423530, frees the movie; returns 0 when no movie has that id */
 
 int mov_Close(int id) {
   MOVIE *m;
 
   m = mov_Find(id);
   if (m) {
-    mov_Release(m);
     mov_Free(m);
     return 1;
   }
   return 0;
-}
-
-#define MOV_RELEASE(p)                                                         \
-  if (p) {                                                                     \
-    (p)->lpVtbl->Release(p);                                                   \
-    (p) = NULL;                                                                \
-  }
-
-/* 0x423560, releases every COM interface of the movie */
-void mov_Release(MOVIE *m) {
-  MOV_RELEASE(m->iface[3]);
-  MOV_RELEASE(m->iface[4]);
-  MOV_RELEASE(m->iface[2]);
-  MOV_RELEASE(m->iface[1]);
-  MOV_RELEASE(m->iface[0]);
-  MOV_RELEASE(m->video);
-  MOV_RELEASE(m->audio);
-  MOV_RELEASE(m->window);
-  MOV_RELEASE(m->control);
-  MOV_RELEASE(m->event);
-  MOV_RELEASE(m->graph);
 }
 /* 0x423660, allocates a zeroed MOVIE and appends it to mov_List; NULL when malloc fails */
 
@@ -385,22 +132,6 @@ MOVIE *mov_Find(int id) {
   }
   return found;
 }
-/* 0x423740, finds the movie that was opened with the given window; NULL when there is none */
-
-MOVIE *mov_FindWnd(HWND hwnd) {
-  MOVIE *m = mov_List, *found = NULL;
-
-  if (m != NULL) {
-    do {
-      if (m->hwnd == hwnd)
-        break;
-      m = m->next;
-    } while (m != NULL);
-    found = m;
-  }
-  return found;
-}
 
 MOVIE *mov_List = 0; /* 0x6323a4 */
-ATOM mov_Class;      /* 0x14613f8 */
-int mov_NxtId;      /* 0x14613fc */
+int mov_NxtId;       /* 0x14613fc */

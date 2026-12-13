@@ -17,8 +17,6 @@
 #include "he.h"
 #include "sfx.h"
 #include <objbase.h>
-#include <strmif.h>
-#include <control.h>
 #include "f3gm.h"
 #include "mov.h"
 #include "txt.h"

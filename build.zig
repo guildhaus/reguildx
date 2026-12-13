@@ -57,7 +57,7 @@ pub fn build(b: *std.Build) void {
     const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items });
     // the window and its event loop on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through its import
     // library (staged next to the exe)
-    const sdl3_sources: []const []const u8 = &.{"src/sdl3/sdl3_platform.c"};
+    const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c" };
     const sdl3_include = b.pathJoin(&.{ sdl3_arch, "include" });
     const sdl3_lib = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" });
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
@@ -75,6 +75,8 @@ pub fn build(b: *std.Build) void {
     tl_mod.addIncludePath(.{ .cwd_relative = sdl3_include });
     tl_mod.addObjectFile(.{ .cwd_relative = sdl3_lib });
     tl_mod.addObject(zig_obj);
+    // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
+    tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
     // a copy with the VC6 CodeView sections marked for removal (tools/coff_nodebug.zig: lld cannot read them)
     const coff_nodebug = b.addExecutable(.{
         .name = "coff_nodebug",
@@ -371,7 +373,7 @@ fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, flags: []const []con
 fn addGuidLibs(b: *std.Build, mod: *std.Build.Module) void {
     mod.addCSourceFiles(.{
         .root = b.graph.path(.zig_lib, "libc/mingw/libsrc"),
-        .files = &.{ "dxguid.c", "strmiids.c" },
+        .files = &.{"dxguid.c"},
     });
 }
 

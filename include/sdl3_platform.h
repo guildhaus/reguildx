@@ -17,12 +17,19 @@ HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, i
 /* destroys the window and shuts SDL3 down */
 void sdl3_DestroyWindow(void);
 
-/* sv_PumpMessages: SDL3's events; the window closed sets main_QuitProgram (WM_ACTIVATEAPP, the program activated /
-   deactivated, calls main_ActivateApp from the window procedure); returns 1 */
+/* sv_PumpMessages: SDL3's events; the window closed sets main_QuitProgram, its focus gained / lost calls
+   main_ActivateApp (the original's WM_ACTIVATEAPP); returns 1 */
 int sdl3_PumpEvents(void);
 
 /* where a w x h frame goes in the window's client area (dd_Flip's Present): as large as it fits with its shape kept,
    centred, the rest black bars (painted by the window); the whole client area when it is w x h (the windowed mode) */
 void sdl3_GetPresentRect(int w, int h, RECT *dst);
+
+/* the frame forgotten and the whole client area painted black (a movie's end) */
+void sdl3_ClearFrame(void);
+
+/* mov_Play: plays an MPEG-1 movie in the game window until its end, Space / Escape or the window closed; 0 when the
+   file does not open as a movie (src/sdl3/sdl3_movie.c) */
+int sdl3_PlayMovie(const char *file);
 
 #endif
