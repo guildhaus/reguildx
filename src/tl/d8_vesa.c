@@ -683,21 +683,3 @@ HRESULT WINAPI DirectDrawEnumerateA(LPVOID callback, LPVOID context);
 int dd_EnumDrivers(void) {
   return DirectDrawEnumerateA(NULL, NULL) == 0;
 }
-
-/* stubs: names of the exe's DirectDraw layer that the TL's sources still use (src/tl/d3_engine.c, d3_interface,
-   d2), so that the TL links; nothing calls them */
-long d3d_hr_ayu7;
-int dd_WVar, dd_HVal, dd_Page, dd_StridePixelsVal;
-int d8_StubCalls;
-void d3d_Error(char *file, int line, char *call) { d8_StubCalls = 1; }
-char dd_LockNoWait(void) { return d8_StubCalls = 9; }
-void dd_Unlock(void) { d8_StubCalls = 17; }
-
-/* stub: the exe's software lighting, still named by d3_interface */
-char d3_LightRemoveRecords(void *obj, void *src) { return d8_StubCalls = 64; }
-
-/* stub: the exe's floor texture cache, still named by src/tl/d3_engine.c */
-void d3fl_Flush(void) { d8_StubCalls = 68; }
-
-/* stub: the exe's Direct3D 6 device, still named by d3_interface */
-void *d3d_D3D, *d3d_Device;

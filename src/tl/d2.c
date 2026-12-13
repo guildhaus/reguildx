@@ -30,10 +30,6 @@ void d2_DrawNothing(
     void *
         data); /* unlinked, defined at the end of the unit (an empty body above its callers would let VC6 drop the calls) */
 
-#ifdef REA_FRAME_DUMP
-#include "rea_dump.h" /* debug build: REA_DUMP_TRACE */
-
-#endif
 #include "data_views.h"
 #include "ch.h"
 #include "d3_interface.h"
@@ -73,10 +69,6 @@ typedef struct {
   int MultiSampleType;
   UINT Width, Height;
 } D2SURFDESC8;
-struct D2QUAD *d2_QueueQuad(int x, int y, int w, int h, struct IDirect3DTexture8 *tex, RECT *src); /* tl:0x46af70 */
-void d2_SetQuadColour(struct D2QUAD *q, unsigned char r, unsigned char g, unsigned char b); /* tl:0x46a990 */
-int d2_InitShapes(void);           /* tl:0x46b490, shp.c */
-int d2_ExitShapes(void);           /* tl:0x46b4a0, shp.c */
 int d2_InitRenderTarget(void);     /* tl:0x469210, surface.c */
 void d2_ReleaseRenderTarget(void); /* tl:0x469240, surface.c */
 void d2_HidePicture(void);         /* tl:0x45d790, below */
@@ -232,7 +224,7 @@ char d2_szGfxDir[256]; /* 0xf8ef80, the game root path */
 int d2_HelpX;    /* 0xfa5f00 */
 int d2_HelpY;    /* 0xfa5f04 */
 D3RECT
-d2_rRectDirty; /* 0xfb9060, the rectangle d2_AddDirty tests against (one memset clears it) */
+d2_rRectDirty; /* 0xfb9060, the rectangle the exe's d2_AddDirty tests against (one memset clears it) */
 
 /* 0x4687a0, drops the picture that was used longest ago (not locked, not in use); 0 if there is none */
 
@@ -483,40 +475,9 @@ int d2_AddToWin(int obj, int win) {
 /* the TL's is empty: sv_RunFrame calls the empty functions' ICF survivor here (tl:0x51efea, the image's
    d3t_InflateObjectTree) */
 void d2_FlushDirty(void) {}
-/* 0x468eb0, adds a rectangle (clipped, x made even) to the dirty list of the current page */
-
-void d2_AddDirty(int x, int y, int w, int h) {
-  int i = dd_Page;
-  int n = d2_DirtyCount[i];
-  D2RECT **dp;
-
-  if (n < 0x300) {
-    if (x > d2_ClipRight)
-      x = d2_ClipRight;
-    if (x & 1) {
-      x--;
-      w = (w + 2) & ~1;
-    }
-    if (y + h > d2_ClipBottom)
-      h = d2_ClipBottom - y;
-    if (x + w > d2_ClipRight)
-      w = d2_ClipRight - x;
-    if (y < d2_ClipTop)
-      y = d2_ClipTop;
-    if (x < d2_ClipLeft)
-      x = d2_ClipLeft;
-    if (0 < w && 0 < h &&
-        (y <= d2_rRectDirty.top || y + h >= d2_rRectDirty.bottom ||
-         x <= d2_rRectDirty.left || x + w >= d2_rRectDirty.right)) {
-      dp = &d2_Dirty[dd_Page];
-      (*dp)[n].x = x;
-      (*dp)[n].y = y;
-      (*dp)[n].w = w;
-      (*dp)[n].h = h;
-      d2_DirtyCount[i]++;
-    }
-  }
-}
+/* not in the TL: the exe's d2_AddDirty (0x468eb0) is not in the image, and the TL has no page counter for it to
+   index d2_Dirty with (the exe's dd_Page; cm_DrawFightTime marks no rectangle, tl:0x4c6f63). Its data stay:
+   the image holds d2_Dirty (tl:0x71b89c, d2_Open allocates and d2_Exit frees it) and d2_rRectDirty (tl:0xfe58e0) */
 /* 0x468fb0, adds a rectangle (clipped, x made even) to the shapes of a buffer */
 
 void d2_AddShape(int x, int y, int w, int h, D2VIEW *buf) {
@@ -1655,7 +1616,7 @@ void d2_MenuNavigate(menu) int menu;
         d2_PointerMoved = 0;
     }
   }
-  if (dii_Last == 0xc8 || (dm_L.wup != 0 && d2_PointerWinVisible == -1)) {
+  if (dii_Last == DIK_UP || (dm_L.wup != 0 && d2_PointerWinVisible == -1)) {
     sel--;
     d2_PointerMoved = 0;
     d2_LastPointerX = dm_L.x;
@@ -1668,7 +1629,7 @@ void d2_MenuNavigate(menu) int menu;
 /* tl:0x45d0a1: in double */
       di_SetMousePos((int)(o->w * 0.5 + o->x), (int)(o->h * 0.5 + o->y));
     }
-  } else if (dii_Last == 0xd0 ||
+  } else if (dii_Last == DIK_DOWN ||
              (dm_L.wdown != 0 && d2_PointerWinVisible == -1)) {
     sel++;
     d2_PointerMoved = 0;
@@ -1689,7 +1650,7 @@ void d2_MenuNavigate(menu) int menu;
     sel = sel % d2_arRadios[menu].n;
     if (sel != d2_arRadios[menu].sel || d2_PointerMoved == 0)
       d2_RadioSelect(menu, sel);
-    if (dii_Last == 0x1c) {
+    if (dii_Last == DIK_RETURN) {
       dm_L.lclick = 1;
       dii_Last = 0;
       id = d2_arRadios[menu].objs[sel];
@@ -1924,64 +1885,8 @@ void d2_HidePicture(void) {
   d2_BackgroundPic = -1;
   d2_BackgroundTex = 0;
 }
-/* 0x46d040, draws a picture (or a frame of one) at x, y on a surface */
-
-void d2_DrawPic(int x, int y, int pic, D2SURF *surf) {
-  int sel, type, t;
-  void *data = 0;
-
-  if (pic > d2_NPics)
-    return;
-  sel = -1;
-  t = d2_Pics[pic].type;
-  if ((t == 5 || t == 8) && d2_Pics[pic].offset == 0) {
-    if (d2_Pics[d2_Pics[pic].base].data == 0)
-      data = d2_GetPic(pic);
-    sel = pic;
-    pic = d2_Pics[pic].base;
-  } else {
-    if (d2_Pics[pic].data == 0)
-      data = d2_GetPic(pic);
-  }
-  if (d2_Pics[pic].flags & 2)
-    pic += d2_PicBase;
-  if (data == 0)
-    data = d2_Pics[pic].data;
-  if (sel == -1)
-    type = d2_Pics[pic].type;
-  else
-    type = d2_Pics[sel].type;
-  if (d2_LockSurface(surf) == 0)
-    return;
-#ifdef REA_FRAME_DUMP
-  REA_DUMP_TRACE((rd_f, "%u DrawPic %d type=%d at %d,%d %dx%d sel=%d\n",
-                  GetTickCount(), pic, type, x, y, d2_Pics[pic].w,
-                  d2_Pics[pic].h, sel));
-#endif
-  switch (type) {
-  case 1:
-  case 4:
-    /* @original: a test of x with identical arms (VC6 merges them and drops the compare; its
-       reference of x alone makes y the candidate created first, so x takes esi) */
-    if (x < 0)
-      d2_DrawShape((short)x, (short)y, surf, data, 0);
-    else
-      d2_DrawShape((short)x, (short)y, surf, data, 0);
-    break;
-  case 0x11:
-    d2_DrawNothing(x, y, surf, data);
-    break;
-  case 5:
-  case 8:
-    if (sel != -1)
-      d2_DrawShape((short)x, (short)y, surf, data, (char)(sel - pic));
-    else
-      d2_DrawShape((short)x, (short)y, surf, data, 0);
-    break;
-  }
-  d2_AddDirty((short)x, (short)y, d2_Pics[pic].w, d2_Pics[pic].h);
-  d2_UnlockSurface(surf);
-}
+/* not in the TL: the exe's d2_DrawPic (0x46d040, the only caller of d2_AddDirty here) is not in the image and
+   no TL code calls it */
 /* 0x46d220, draws the caption of an object (style bit 4: below it, bit 0x20: with a sprite behind) */
 
 void d2_DrawObjCaption(D2OBJ *o) {
@@ -3659,10 +3564,11 @@ void d2_DrawWindowBackground(D2WIN *w, D2SURF *surf) {
    first, tl:0x4619a4 ..; tools/c2dag/c2ids.py --keys). The side loop counts with the object loop's i and the top
    pieces' loop with k: with k for the sides sh * k ranks k first (ours `imul edx, ecx` into k's register, the
    image `mov eax, ecx` hoisted above the arm test, tl:0x461b4f) and the k == n - 1 arm's second call was
-   cross-jumped into the last arm's (32 bytes short). Draft at the room (1888): the code is the image's, the
-   small slots are permuted (the image: saved with the two frame loops' counter at [esp+0x10], tl:0x461af6 /
-   0x461a27, sw 0x14, sh 0x1c, n in win's and sh * i in surf's dead slot; ours the side counter in surf's slot
-   with pw, sh * i with k). */
+   cross-jumped into the last arm's (32 bytes short). The image keeps saved with the two frame loops' counter at
+   [esp+0x10] (tl:0x461af6 / 0x461a27): round 18 (climb.py) counts both frame loops with saved itself (its
+   value is restored to d2_LayoutMode above and dead here), the plain border's side loop with ph, and writes
+   the plain border's arm first (the condition negated): 31 -> 4 differing bytes, kept as the closer form. Left
+   (draft, 4 bytes): two loads at the side loop's head in the other order (tl:0x461b0c). */
 void d2_DrawWindow(win, surf) int win;
 D2SURF *surf;
 {
@@ -3738,36 +3644,7 @@ D2SURF *surf;
     if ((w->flags & 4) && d2_LayoutMode == 0) {
       pic = d2_GetPic(w->frame);
       p = w->frame;
-      if (p != d2_WinBorderPic && p != d2_WinBorderPergaPic) {
-        pw = d2_Pics[p].w;
-        ph = d2_Pics[p].h;
-        d2_DrawShape(w->x, w->y, surf, pic, 0);
-        d2_DrawShape(w->x - pw + w->w, w->y, surf, pic, 1);
-        d2_DrawShape(w->x, w->y - ph + w->h, surf, pic, 2);
-        d2_DrawShape(w->x - pw + w->w, w->y - ph + w->h, surf, pic, 3);
-        sw = d2_Pics[w->frame + 4].w;
-        sh = d2_Pics[w->frame + 4].h;
-        n = (w->w - pw * 2) / sw;
-        for (k = 0; k < n; k++) {
-          d2_DrawShape(w->x + sw * k + pw, w->y + 10, surf, pic, k % 4 + 4);
-          d2_DrawShape(w->x + sw * k + pw, w->y - sh + w->h - 11, surf, pic, k % 4 + 4);
-        }
-        sw = d2_Pics[w->frame + 10].w;
-        sh = d2_Pics[w->frame + 10].h;
-        n = (w->h - ph * 2) / sh;
-        for (i = 0; i < n; i++) {
-          if (i == 0) {
-            d2_DrawShape(w->x + 10, w->y + ph, surf, pic, 8);
-            d2_DrawShape(w->x - sw + w->w - 10, w->y + ph, surf, pic, 8);
-          } else if (i == n - 1) {
-            d2_DrawShape(w->x + 10, w->y + sh * i + ph, surf, pic, 9);
-            d2_DrawShape(w->x - sw + w->w - 10, w->y + sh * i + ph, surf, pic, 9);
-          } else {
-            d2_DrawShape(w->x + 10, w->y + sh * i + ph, surf, pic, i % 4 + 10);
-            d2_DrawShape(w->x - sw + w->w - 10, w->y + sh * i + ph, surf, pic, (i - 1) % 4 + 10);
-          }
-        }
-      } else {
+      if (!(p != d2_WinBorderPic && p != d2_WinBorderPergaPic)) {
         d2_DrawShape(w->x, w->y, surf, pic, 0);
         d2_DrawShape(w->w - 8 + w->x, w->y, surf, pic, 1);
         d2_DrawShape(w->x, w->h - 8 + w->y, surf, pic, 2);
@@ -3778,15 +3655,44 @@ D2SURF *surf;
           d2_DrawShape(w->x + 8 + i * 8, w->h - 8 + w->y, surf, pic, 8);
         }
         n = (w->h - 0x10) >> 3;
-        for (i = 0; i < n; i++) {
-          d2_DrawShape(w->x, w->y + 8 + i * 8, surf, pic, 0xb);
-          d2_DrawShape(w->w - 8 + w->x, w->y + 8 + i * 8, surf, pic, 0xd);
+        for (ph = 0; ph < n; ph++) {
+          d2_DrawShape(w->x, w->y + 8 + ph * 8, surf, pic, 0xb);
+          d2_DrawShape(w->w - 8 + w->x, w->y + 8 + ph * 8, surf, pic, 0xd);
         }
         if (w->flags & 0x8000) {
           d2_DrawShape(w->x - 2, w->y - 2, surf, pic, 0x10);
           d2_DrawShape(w->w - 6 + w->x, w->y - 2, surf, pic, 0x10);
           d2_DrawShape(w->x - 2, w->h - 6 + w->y, surf, pic, 0x10);
           d2_DrawShape(w->w - 6 + w->x, w->h - 6 + w->y, surf, pic, 0x10);
+        }
+      } else {
+        pw = d2_Pics[p].w;
+        ph = d2_Pics[p].h;
+        d2_DrawShape(w->x, w->y, surf, pic, 0);
+        d2_DrawShape(w->x - pw + w->w, w->y, surf, pic, 1);
+        d2_DrawShape(w->x, w->y - ph + w->h, surf, pic, 2);
+        d2_DrawShape(w->x - pw + w->w, w->y - ph + w->h, surf, pic, 3);
+        sw = d2_Pics[w->frame + 4].w;
+        sh = d2_Pics[w->frame + 4].h;
+        n = (w->w - pw * 2) / sw;
+        for (saved = 0; saved < n; saved++) {
+          d2_DrawShape(w->x + sw * saved + pw, w->y + 10, surf, pic, saved % 4 + 4);
+          d2_DrawShape(w->x + sw * saved + pw, w->y - sh + w->h - 11, surf, pic, saved % 4 + 4);
+        }
+        sw = d2_Pics[w->frame + 10].w;
+        sh = d2_Pics[w->frame + 10].h;
+        n = (w->h - ph * 2) / sh;
+        for (saved = 0; saved < n; saved++) {
+          if (saved == 0) {
+            d2_DrawShape(w->x + 10, w->y + ph, surf, pic, 8);
+            d2_DrawShape(w->x - sw + w->w - 10, w->y + ph, surf, pic, 8);
+          } else if (saved == n - 1) {
+            d2_DrawShape(w->x + 10, w->y + sh * saved + ph, surf, pic, 9);
+            d2_DrawShape(w->x - sw + w->w - 10, w->y + sh * saved + ph, surf, pic, 9);
+          } else {
+            d2_DrawShape(w->x + 10, w->y + sh * saved + ph, surf, pic, saved % 4 + 10);
+            d2_DrawShape(w->x - sw + w->w - 10, w->y + sh * saved + ph, surf, pic, (saved - 1) % 4 + 10);
+          }
         }
       }
     }
@@ -5519,42 +5425,8 @@ void d2_SetObjFont(int obj, int font) {
     break;
   }
 }
-/* 0x476110, one step of the dissolve of a picture onto the screen */
-
-void d2_DissolveStep(D2DISSOLVE *d) {
-  int i;
-  unsigned short *dst;
-
-  if (d != 0 && d->mask != 0) {
-    d->step += 8;
-#ifdef REA_FRAME_DUMP
-    REA_DUMP_TRACE((rd_f, "%u Dissolve step=%d %dx%d at %d,%d pitchpix=%d\n",
-                    GetTickCount(), d->step, d->w, d->h, d->x, d->y,
-                    dd_StridePixelsVal));
-#endif
-    if (d->step <= 0xff) {
-/* no d2_SetBlitParams in the TL (src/tl/shp.c); this function is not in its image */
-    } else {
-      for (i = 0; i < d->h; i++) {
-        dst = d2_ScreenSurf->bits + (d->y + i) * dd_StridePixelsVal + d->x;
-        memcpy(dst, (unsigned short *)d->src + d->w * i, d->w * 2);
-      }
-    }
-    if (d->step > 0x120) {
-      if (d->mask != 0) {
-        mem_Free(d->mask);
-        d->mask = 0;
-      }
-      if (d->src != 0) {
-        mem_Free(d->src);
-        d->src = 0;
-      }
-      d2_RemoveObj(d->obj);
-      mem_Free(d);
-      d2_CurrentDissolve_idx = 0;
-    }
-  }
-}
+/* not in the TL: the exe's d2_DissolveStep (0x476110, it copies to the screen with the exe's dd_StridePixelsVal)
+   is not in the image and no TL code calls it */
 /* 0x476220, plots a point (pen size 0, 1 or 2) on the paintbox of the current window */
 
 void d2_Plot(int x, int y, unsigned char r, unsigned char g, unsigned char b) {
@@ -5779,9 +5651,6 @@ void d2_DrawFades(void) {
 
   for (i = 0; i < 0x20; i++)
     if (d2_FadingsArray[i] != 0) {
-#ifdef REA_FRAME_DUMP
-      REA_DUMP_TRACE((rd_f, "%u Fade %d\n", GetTickCount(), i));
-#endif
       d2_DrawFade(d2_FadingsArray[i], d2_ScreenSurf);
     }
 }

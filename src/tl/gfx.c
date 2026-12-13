@@ -24,9 +24,6 @@
 #include "dd_vesa.h"
 #include "gfx.h"
 #include "shp_bank.h"
-#ifdef REA_FRAME_DUMP
-#include "rea_dump.h" /* debug build: REA_DUMP_TRACE */
-#endif
 #include "data_views.h"
 #include "d3_io_a.h"
 #include "f3init.h"
@@ -459,13 +456,13 @@ void d2_InputKey(void) {
   if (dii_Last == 0)
     return;
   switch (dii_Last) {
-  case 0xe:
+  case DIK_BACK:
     len = strlen(D2CUR->text);
     if (len > 0)
       D2CUR->text[len - 1] = 0;
     dii_Last = 0;
     break;
-  case 0x1c:
+  case DIK_RETURN:
     d2_Objs_ptr[D2CUR->obj].highlighted = 0;
     d2_FocusedInput = 0;
     d2_ClickUsed = 0;
@@ -474,23 +471,23 @@ void d2_InputKey(void) {
       d2_TextCursorSprite = -1;
     }
     break;
-  case 1:
-  case 0x3b:
-  case 0x3c:
-  case 0x3d:
-  case 0x3e:
-  case 0x3f:
-  case 0x40:
-  case 0x41:
-  case 0x42:
-  case 0x43:
-  case 0x44:
-  case 0x57:
-  case 0x58:
+  case DIK_ESCAPE:
+  case DIK_F1:
+  case DIK_F2:
+  case DIK_F3:
+  case DIK_F4:
+  case DIK_F5:
+  case DIK_F6:
+  case DIK_F7:
+  case DIK_F8:
+  case DIK_F9:
+  case DIK_F10:
+  case DIK_F11:
+  case DIK_F12:
     break;
-  case 0xf:
+  case DIK_TAB:
     w = d2_Objs_ptr[D2CUR->obj].win;
-    if (kb_Down[0x36] == 0 && kb_Down[0x2a] == 0) {
+    if (kb_Down[DIK_RSHIFT] == 0 && kb_Down[DIK_LSHIFT] == 0) {
       if (gfx_FocusObjIdx >= w->nobjs - 1)
         gfx_FocusObjIdx = -1;
       for (i = gfx_FocusObjIdx + 1; i < w->nobjs; i++) {
@@ -535,8 +532,8 @@ void d2_InputKey(void) {
     break;
   default:
     if (D2CUR->flags & 2) {
-      if (dii_Last < 2 || dii_Last > 0xb || kb_Down[0x36] != 0 ||
-          kb_Down[0x2a] != 0)
+      if (dii_Last < DIK_1 || dii_Last > DIK_0 || kb_Down[DIK_RSHIFT] != 0 ||
+          kb_Down[DIK_LSHIFT] != 0)
         break;
       itoa(D2CUR->value, D2CUR->text, 10);
     }
@@ -547,7 +544,7 @@ void d2_InputKey(void) {
       max = D2CUR->ndigits;
     if (len < max &&
         (D2CUR->maxw == 0 || d2_XCursorText <= D2CUR->x + D2CUR->maxw)) {
-      if (kb_Down[0x36] == 0 && kb_Down[0x2a] == 0)
+      if (kb_Down[DIK_RSHIFT] == 0 && kb_Down[DIK_LSHIFT] == 0)
         D2CUR->text[len] = kb_FindKey(0, 0, 0, dii_Last);
       else
         D2CUR->text[len] = kb_FindKey(1, 0, 0, dii_Last);
@@ -979,3 +976,52 @@ int d2_TextCursorSprite =
 /* unlinked: an empty function; LINK folds it (/OPT:ICF) into d3io_NoopCallback, 0x44ee40, where the original's call
    of it in d2_MouseUpdate (a dragged scroll bar moved the window's text: the window index pushed) points */
 void d2_ScrolledNotify(int win) {}
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 28's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place (after d2_ScrolledNotify, the unit's last
+   function) are ours, the minimum that has the fitted key (176, 17):
+   23 stores through p, 17 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_gfx_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  p[12] = a;
+  p[13] = a;
+  p[14] = a;
+  p[15] = a;
+  p[16] = a;
+  p[17] = a;
+  p[18] = a;
+  p[19] = a;
+  p[20] = a;
+  p[21] = a;
+  p[22] = a;
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+  gm_GoodBld[3] = a;
+  gm_GoodBld[4] = a;
+  gm_GoodBld[5] = a;
+  gm_GoodBld[6] = a;
+  gm_GoodBld[7] = a;
+  gm_GoodBld[8] = a;
+  gm_GoodBld[9] = a;
+  gm_GoodBld[10] = a;
+  gm_GoodBld[11] = a;
+  gm_GoodBld[12] = a;
+  gm_GoodBld[13] = a;
+  gm_GoodBld[14] = a;
+  gm_GoodBld[15] = a;
+  gm_GoodBld[16] = a;
+}

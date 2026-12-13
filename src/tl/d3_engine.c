@@ -457,10 +457,12 @@ D3SURF *d3_SelectSurf(D3OBJECT *obj) {
    matrices, clips its box (d3_ClipObject) and keeps the box's corners and centre in the surf for the lights. A mesh
    already clipped this frame counts as culled. Returns the mesh's clip code (0x40 culled). The TL draws nothing
    here: d3_DrawObject draws the visible ones. The centre's zeros are stored from the register that holds 0
-   (tl:0x43177d, as int stores; float stores of 0 take an immediate). Open (draft): the image pushes ebp after the
-   surf test (tl:0x4316e0), ours at the entry (tried: m in the block, its assignment moved, declaration orders, the
-   surf test as a guard around the rest (349 / 373), a move-one-statement round (80 at best), the dummy-extern sweep
-   (not declaration-set sensitive)). */
+   (tl:0x43177d, as int stores; float stores of 0 take an immediate). The frame-stamp case is the first arm of an
+   if / else-if, not a return of its own: the function has the surf test's return and one final return, so ebp
+   (first used behind the surf test) is pushed there (tl:0x4316e0) and VC6 duplicates the short final return into
+   the stamp arm (tl:0x43173b). The y sum's member read is parenthesised (round 21, climb.py): the z sum's two loads
+   tie on their address temporaries' keys (both id & 3 == 3) and the image loads pts[8].z first (tl:0x4317cf);
+   the paren moves the strength-reduced pts[i].z address temporary 0x20f -> 0x216 (c2ids --keys), below pts[8].z. */
 
 char d3_DrawObjectCB(D3OBJECT *obj) {
   D3SURF *s;
@@ -482,9 +484,7 @@ char d3_DrawObjectCB(D3OBJECT *obj) {
     obj->bits.dirty = 0;
     if (m->frameStamp == d3_FrameCount) {
       m->flags |= 0x40;
-      return m->flags;
-    }
-    if (dirty || obj->bits.reclip) {
+    } else if (dirty || obj->bits.reclip) {
       d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
       m->flags = d3_ClipObject(obj, s, &obj->material->cameraMatrix);
       *(int *)&s->pts[8].x = 0;
@@ -495,7 +495,7 @@ char d3_DrawObjectCB(D3OBJECT *obj) {
         s->pts[i].y = s->box[i].y;
         s->pts[i].z = s->box[i].z;
         s->pts[8].x += s->pts[i].x;
-        s->pts[8].y += s->pts[i].y;
+        s->pts[8].y += (s->pts[i].y);
         s->pts[8].z += s->pts[i].z;
       }
       s->pts[8].x *= 0.125f;
@@ -513,18 +513,19 @@ char d3_DrawObjectCB(D3OBJECT *obj) {
    its stock object is a mirror. Counts the points and triangles. Returns 1. Names are ours. Open (draft, 6 bytes):
    the image keeps s->mesh in eax and obj->material in edx from tl:0x431899 and so reads s->mesh once for the loop;
    ours swaps the two and reloads it (tried: the radius / scale statements swapped, a mesh or material local, the
-   loop's start, declaration orders). */
+   loop's start, declaration orders). Byte since round 20 (climb.py): r declared in the drawing block. */
 
 char d3_DrawObject(D3OBJECT *obj, void *unused) {
   D3SURF *s = obj->info;
   ID3DXMesh *mesh;
-  float r, scale;
+  float scale;
   D3RENDERREC *rec, *prev;
   TSTEXTURE *tex;
   char lit;
   int i;
 
   if (s->mesh && s->mesh->dxMesh && obj->material) {
+    float r;
     mesh = d3anim_GetMesh(s, &r);
     prev = 0;
     lit = 0;
@@ -1486,44 +1487,9 @@ char d3_GetBounds(D3OBJECT *obj, D3OBJECT *camera, D3VECTOR *center,
   }
   return ok;
 }
-/* 0x43da00, d3_ForEachObject2 callback: the inverse of d3_InflateObject, frees the geometry (keys and
-   triangles) it built for every surface; a visible surface is faded out through d3_SetObjectAlpha first. */
-
-void d3_DeflateObject(D3OBJECT *obj) {
-  char any;
-  D3TEXFLAGS f;
-  int i;
-
-  if (obj && obj->material) {
-    any = 0;
-    for (i = 0; i <= 3; i++) {
-      if (obj->material->surf[i].nkeys > 0) {
-        any = 1;
-        if (obj->material->surf[i].flags.f.b[0] < 0xff ||
-            (obj->material->surf[i].flags.f.b[2] & 1)) {
-          memset(&f, 0, sizeof(f));
-          f.b[2] &= 0xfe;
-          f.b[0] = 0xff;
-          d3_SetObjectAlpha(obj, &obj->material->surf[i], f);
-        }
-        obj->material->surf[i].ntris = 0;
-        obj->material->surf[i].nkeys = 0;
-        if (obj->material->surf[i].keys) {
-          mem_Free(obj->material->surf[i].keys);
-          obj->material->surf[i].keys = 0;
-        }
-        if (obj->material->surf[i].tris) {
-          mem_Free(obj->material->surf[i].tris);
-          obj->material->surf[i].tris = 0;
-        }
-      }
-    }
-    obj->info = 0;
-    if (any)
-      d3_ForEachObject(d3_DefaultScene, 0, 0x86,
-                       (D3OBJECTCB)d3_LightRemoveRecords, obj);
-  }
-}
+/* not in the TL: the exe's d3_DeflateObject (0x43da00, it passes the exe's software lighting
+   d3_LightRemoveRecords to d3_ForEachObject) is not in the image; the TL deflates no object (d3_DeflateScene
+   below) */
 /* tl:0x433780, unloads the scene data and sets d3_SceneFlags to flags: the terrain's tiles are freed
    (d3fl_FreeTiles), with flag 2 after a call of the image's survivor of the empty functions (tl:0x413700, named
    d3t_InflateObjectTree in addrs/tl.txt; which empty function the source called is not known); the TL deflates no object
@@ -1900,15 +1866,16 @@ void d3sky_CreateBuffers(D3SKY *s); /* tl:0x44f1d0, d3_sky.c */
    relighting each scene's terrain; returns 0 when the device is still not usable. The name is ours
    The restore runs under `if (d8_TestCooperativeLevel() == 0)` with the `return 0` after it: the image's failure
    exit is the last block (tl:0x4341f1 jne to tl:0x43428d), which gives the image's size.
-   Draft: the image keeps 0 in ebx (cmp eax, ebx for the pointer tests, mov [esi + 0x268], ebx, push ebx for
-   d3d_SetConfig, mov al, bl for the 0 returned), ours tests with test eax, eax. c2trace gives const#0 ebx (13
-   refs, savings 1), but the register never materialises in ours (tried: a local 0 for the store, a char result
-   variable, `ok = 0; if (..) { ..; ok = 1; } return ok;`) */
+   The result is a char local set to 0 at the top and to 1 at the end of the restore (round 21): its 0 web is the
+   image's ebx from the entry (tl:0x434123 xor ebx, ebx before the first call), which the pointer tests (cmp eax,
+   ebx), the animMesh store, d3d_SetConfig's push and the failure return (mov al, bl, tl:0x43428e) share; with
+   `return 0` / `return 1` the 0 is a plain constant and every test is test eax, eax. */
 
 char d3_ResetDevice(void) {
   D3BGF *m;
   int cur;
   int i;
+  char ret = 0;
 
   par_FreeBuffers();
   for (m = d3engine_ListStockStart.next; m != &d3_LstEndStock; m = m->next) {
@@ -1959,9 +1926,9 @@ char d3_ResetDevice(void) {
     }
     d3if_SelectScene(cur, 1);
     d3_LightInvalidate(1);
-    return 1;
+    ret = 1;
   }
-  return 0;
+  return ret;
 }
 /* unlinked, removed by /OPT:REF: the first user of 40.0f in the TL's d3_engine (tl:0x615b98, the unit's last
    literal, after d3_ClipBox's 1e10f; its first surviving users are game units, tl:0x48215f). What it did is not

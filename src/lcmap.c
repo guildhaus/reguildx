@@ -694,13 +694,13 @@ int ai_ScrollTownMap(D2WIN *win) {
     y -= 10;
   else if (dm_L.y >= di_MaxY)
     y += 10;
-  if (kb_Down[0xc8])
+  if (kb_Down[DIK_UP])
     y -= 10;
-  else if (kb_Down[0xd0])
+  else if (kb_Down[DIK_DOWN])
     y += 10;
-  else if (kb_Down[0xcb])
+  else if (kb_Down[DIK_LEFT])
     ai_MapScrollX -= 10;
-  else if (kb_Down[0xcd])
+  else if (kb_Down[DIK_RIGHT])
     ai_MapScrollX += 10;
   ai_MapScrollX = ai_MapScrollX < 0 ? 0 : ai_MapScrollX;
   if (ai_MapSz - 0x200 < ai_MapScrollX)
@@ -884,19 +884,19 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
       m->controls[i] = -1;
     }
   }
-  if (kb_Down[0xc8] != 0) { /* DIK_UP */
+  if (kb_Down[DIK_UP] != 0) {
     d2_ScrollWindowBy(0, -4, d2_LastWindow);
     return;
   }
-  if (kb_Down[0xd0] != 0) { /* DIK_DOWN */
+  if (kb_Down[DIK_DOWN] != 0) {
     d2_ScrollWindowBy(0, 4, d2_LastWindow);
     return;
   }
-  if (kb_Down[0xcb] != 0) { /* DIK_LEFT */
+  if (kb_Down[DIK_LEFT] != 0) {
     d2_ScrollWindowBy(-4, 0, d2_LastWindow);
     return;
   }
-  if (kb_Down[0xcd] != 0) /* DIK_RIGHT */
+  if (kb_Down[DIK_RIGHT] != 0)
     d2_ScrollWindowBy(4, 0, d2_LastWindow);
 }
 
@@ -1928,3 +1928,17 @@ char ai_NewsText[1024] = {
     0}; /* 0x6f26c8, the shared text buffer of the unit's news messages: txt_Format writes the text into it, he_ShowNews shows it */
 char ai_NewsSecond[1176] = {
     0}; /* 0x6f2ac8, the second text buffer of the news messages that append a part (txt_Format into it, strcat onto ai_NewsText); its size is the room up to ai_InvChar */
+#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 28's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place (after ai_GraveyardMessagePlain, the unit's last
+   function) are ours, the minimum that has the fitted key (32, 3):
+   3 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_lcmap_1(int *p, int a) {
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+}
+#endif

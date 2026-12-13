@@ -3,6 +3,7 @@
 #define DI_INPUT_H
 
 #include <windows.h>
+#include "dik.h"
 
 /* dm_rS the current state, dm_L the one the game reads (di_GetMouse), dm_P_rec the previous one, diinput_Q_arr
    the event queue */
@@ -24,6 +25,7 @@ extern DIMOUSEST dm_L;
 extern DIMOUSEST dm_rS;
 extern DIMOUSEST dm_P_rec;
 extern DIMOUSEST diinput_Q_arr[32];
+/* the key codes are DIK scan codes (dik.h): kb_Down / kb_Hit_str are indexed by them */
 extern unsigned char kb_Down[512];
 extern unsigned char kb_Hit_str[512];
 extern volatile int tb_Calls;
@@ -48,7 +50,7 @@ void di_GetMouse(void);
 void di_ClearEvents(unsigned char mask);
 
 extern int di_Absolute;
-extern unsigned char dii_Last;
+extern unsigned char dii_Last; /* the DIK scan code of the last key pressed, 0 for none */
 extern int di_GuiClick;
 extern int di_MaxY;
 extern int di_MinY;

@@ -13,6 +13,7 @@
    nothing stays held when the window loses the focus (SDL releases everything then). */
 #include "sdl3_internal.h"
 #include "sdl3_platform.h"
+#include "dik.h"
 
 #define SDL3_INPUT_QUEUE 128 /* records per device */
 
@@ -35,89 +36,91 @@ static float sdl3_RelX, sdl3_RelY, sdl3_Wheel; /* the fractions not given yet */
 /* SDL's scan code (USB usage) -> the DIK scan code; 0 for the keys without one */
 static unsigned char sdl3_DikOfScancode(SDL_Scancode sc) {
   static const unsigned char letters[26] = {
-      0x1e, 0x30, 0x2e, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32, /* A .. M */
-      0x31, 0x18, 0x19, 0x10, 0x13, 0x1f, 0x14, 0x16, 0x2f, 0x11, 0x2d, 0x15, 0x2c  /* N .. Z */
+      DIK_A, DIK_B, DIK_C, DIK_D, DIK_E, DIK_F, DIK_G, DIK_H, DIK_I, DIK_J, DIK_K, DIK_L, DIK_M,
+      DIK_N, DIK_O, DIK_P, DIK_Q, DIK_R, DIK_S, DIK_T, DIK_U, DIK_V, DIK_W, DIK_X, DIK_Y, DIK_Z,
   };
-  static const unsigned char keypad[10] = {0x4f, 0x50, 0x51, 0x4b, 0x4c, 0x4d, 0x47, 0x48, 0x49, 0x52}; /* KP 1..9, 0 */
+  static const unsigned char digits[10] = {DIK_1, DIK_2, DIK_3, DIK_4, DIK_5, DIK_6, DIK_7, DIK_8, DIK_9, DIK_0};
+  static const unsigned char keypad[10] = {DIK_NUMPAD1, DIK_NUMPAD2, DIK_NUMPAD3, DIK_NUMPAD4, DIK_NUMPAD5,
+                                           DIK_NUMPAD6, DIK_NUMPAD7, DIK_NUMPAD8, DIK_NUMPAD9, DIK_NUMPAD0};
 
   if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z)
     return letters[sc - SDL_SCANCODE_A];
   if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_0)
-    return (unsigned char)(0x02 + (sc - SDL_SCANCODE_1)); /* 1..9, 0: 0x02..0x0b */
+    return digits[sc - SDL_SCANCODE_1];
   if (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F10)
-    return (unsigned char)(0x3b + (sc - SDL_SCANCODE_F1));
+    return (unsigned char)(DIK_F1 + (sc - SDL_SCANCODE_F1));
   if (sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_0)
     return keypad[sc - SDL_SCANCODE_KP_1];
   switch (sc) {
-  case SDL_SCANCODE_ESCAPE: return 0x01;
-  case SDL_SCANCODE_MINUS: return 0x0c;
-  case SDL_SCANCODE_EQUALS: return 0x0d;
-  case SDL_SCANCODE_BACKSPACE: return 0x0e;
-  case SDL_SCANCODE_TAB: return 0x0f;
-  case SDL_SCANCODE_LEFTBRACKET: return 0x1a;
-  case SDL_SCANCODE_RIGHTBRACKET: return 0x1b;
-  case SDL_SCANCODE_RETURN: return 0x1c;
-  case SDL_SCANCODE_LCTRL: return 0x1d;
-  case SDL_SCANCODE_SEMICOLON: return 0x27;
-  case SDL_SCANCODE_APOSTROPHE: return 0x28;
-  case SDL_SCANCODE_GRAVE: return 0x29;
-  case SDL_SCANCODE_LSHIFT: return 0x2a;
-  case SDL_SCANCODE_BACKSLASH: return 0x2b;
-  case SDL_SCANCODE_NONUSHASH: return 0x2b;
-  case SDL_SCANCODE_COMMA: return 0x33;
-  case SDL_SCANCODE_PERIOD: return 0x34;
-  case SDL_SCANCODE_SLASH: return 0x35;
-  case SDL_SCANCODE_RSHIFT: return 0x36;
-  case SDL_SCANCODE_KP_MULTIPLY: return 0x37;
-  case SDL_SCANCODE_LALT: return 0x38;
-  case SDL_SCANCODE_SPACE: return 0x39;
-  case SDL_SCANCODE_CAPSLOCK: return 0x3a;
-  case SDL_SCANCODE_NUMLOCKCLEAR: return 0x45;
-  case SDL_SCANCODE_SCROLLLOCK: return 0x46;
-  case SDL_SCANCODE_KP_MINUS: return 0x4a;
-  case SDL_SCANCODE_KP_PLUS: return 0x4e;
-  case SDL_SCANCODE_KP_PERIOD: return 0x53;
-  case SDL_SCANCODE_NONUSBACKSLASH: return 0x56; /* DIK_OEM_102, the key left of Z of the ISO keyboards */
-  case SDL_SCANCODE_F11: return 0x57;
-  case SDL_SCANCODE_F12: return 0x58;
-  case SDL_SCANCODE_F13: return 0x64;
-  case SDL_SCANCODE_F14: return 0x65;
-  case SDL_SCANCODE_F15: return 0x66;
-  case SDL_SCANCODE_INTERNATIONAL2: return 0x70; /* DIK_KANA */
-  case SDL_SCANCODE_INTERNATIONAL1: return 0x73; /* DIK_ABNT_C1 */
-  case SDL_SCANCODE_INTERNATIONAL4: return 0x79; /* DIK_CONVERT */
-  case SDL_SCANCODE_INTERNATIONAL5: return 0x7b; /* DIK_NOCONVERT */
-  case SDL_SCANCODE_INTERNATIONAL3: return 0x7d; /* DIK_YEN */
-  case SDL_SCANCODE_KP_EQUALS: return 0x8d;
-  case SDL_SCANCODE_MEDIA_PREVIOUS_TRACK: return 0x90;
-  case SDL_SCANCODE_MEDIA_NEXT_TRACK: return 0x99;
-  case SDL_SCANCODE_KP_ENTER: return 0x9c;
-  case SDL_SCANCODE_RCTRL: return 0x9d;
-  case SDL_SCANCODE_MUTE: return 0xa0;
-  case SDL_SCANCODE_MEDIA_PLAY_PAUSE: return 0xa2;
-  case SDL_SCANCODE_MEDIA_STOP: return 0xa4;
-  case SDL_SCANCODE_VOLUMEDOWN: return 0xae;
-  case SDL_SCANCODE_VOLUMEUP: return 0xb0;
-  case SDL_SCANCODE_KP_COMMA: return 0xb3;
-  case SDL_SCANCODE_KP_DIVIDE: return 0xb5;
-  case SDL_SCANCODE_PRINTSCREEN: return 0xb7; /* DIK_SYSRQ */
-  case SDL_SCANCODE_RALT: return 0xb8;
-  case SDL_SCANCODE_PAUSE: return 0xc5;
-  case SDL_SCANCODE_HOME: return 0xc7;
-  case SDL_SCANCODE_UP: return 0xc8;
-  case SDL_SCANCODE_PAGEUP: return 0xc9;
-  case SDL_SCANCODE_LEFT: return 0xcb;
-  case SDL_SCANCODE_RIGHT: return 0xcd;
-  case SDL_SCANCODE_END: return 0xcf;
-  case SDL_SCANCODE_DOWN: return 0xd0;
-  case SDL_SCANCODE_PAGEDOWN: return 0xd1;
-  case SDL_SCANCODE_INSERT: return 0xd2;
-  case SDL_SCANCODE_DELETE: return 0xd3;
-  case SDL_SCANCODE_LGUI: return 0xdb;
-  case SDL_SCANCODE_RGUI: return 0xdc;
-  case SDL_SCANCODE_APPLICATION: return 0xdd;
-  case SDL_SCANCODE_POWER: return 0xde;
-  case SDL_SCANCODE_SLEEP: return 0xdf;
+  case SDL_SCANCODE_ESCAPE: return DIK_ESCAPE;
+  case SDL_SCANCODE_MINUS: return DIK_MINUS;
+  case SDL_SCANCODE_EQUALS: return DIK_EQUALS;
+  case SDL_SCANCODE_BACKSPACE: return DIK_BACK;
+  case SDL_SCANCODE_TAB: return DIK_TAB;
+  case SDL_SCANCODE_LEFTBRACKET: return DIK_LBRACKET;
+  case SDL_SCANCODE_RIGHTBRACKET: return DIK_RBRACKET;
+  case SDL_SCANCODE_RETURN: return DIK_RETURN;
+  case SDL_SCANCODE_LCTRL: return DIK_LCONTROL;
+  case SDL_SCANCODE_SEMICOLON: return DIK_SEMICOLON;
+  case SDL_SCANCODE_APOSTROPHE: return DIK_APOSTROPHE;
+  case SDL_SCANCODE_GRAVE: return DIK_GRAVE;
+  case SDL_SCANCODE_LSHIFT: return DIK_LSHIFT;
+  case SDL_SCANCODE_BACKSLASH: return DIK_BACKSLASH;
+  case SDL_SCANCODE_NONUSHASH: return DIK_BACKSLASH;
+  case SDL_SCANCODE_COMMA: return DIK_COMMA;
+  case SDL_SCANCODE_PERIOD: return DIK_PERIOD;
+  case SDL_SCANCODE_SLASH: return DIK_SLASH;
+  case SDL_SCANCODE_RSHIFT: return DIK_RSHIFT;
+  case SDL_SCANCODE_KP_MULTIPLY: return DIK_MULTIPLY;
+  case SDL_SCANCODE_LALT: return DIK_LMENU;
+  case SDL_SCANCODE_SPACE: return DIK_SPACE;
+  case SDL_SCANCODE_CAPSLOCK: return DIK_CAPITAL;
+  case SDL_SCANCODE_NUMLOCKCLEAR: return DIK_NUMLOCK;
+  case SDL_SCANCODE_SCROLLLOCK: return DIK_SCROLL;
+  case SDL_SCANCODE_KP_MINUS: return DIK_SUBTRACT;
+  case SDL_SCANCODE_KP_PLUS: return DIK_ADD;
+  case SDL_SCANCODE_KP_PERIOD: return DIK_DECIMAL;
+  case SDL_SCANCODE_NONUSBACKSLASH: return DIK_OEM_102;
+  case SDL_SCANCODE_F11: return DIK_F11;
+  case SDL_SCANCODE_F12: return DIK_F12;
+  case SDL_SCANCODE_F13: return DIK_F13;
+  case SDL_SCANCODE_F14: return DIK_F14;
+  case SDL_SCANCODE_F15: return DIK_F15;
+  case SDL_SCANCODE_INTERNATIONAL2: return DIK_KANA;
+  case SDL_SCANCODE_INTERNATIONAL1: return DIK_ABNT_C1;
+  case SDL_SCANCODE_INTERNATIONAL4: return DIK_CONVERT;
+  case SDL_SCANCODE_INTERNATIONAL5: return DIK_NOCONVERT;
+  case SDL_SCANCODE_INTERNATIONAL3: return DIK_YEN;
+  case SDL_SCANCODE_KP_EQUALS: return DIK_NUMPADEQUALS;
+  case SDL_SCANCODE_MEDIA_PREVIOUS_TRACK: return DIK_PREVTRACK;
+  case SDL_SCANCODE_MEDIA_NEXT_TRACK: return DIK_NEXTTRACK;
+  case SDL_SCANCODE_KP_ENTER: return DIK_NUMPADENTER;
+  case SDL_SCANCODE_RCTRL: return DIK_RCONTROL;
+  case SDL_SCANCODE_MUTE: return DIK_MUTE;
+  case SDL_SCANCODE_MEDIA_PLAY_PAUSE: return DIK_PLAYPAUSE;
+  case SDL_SCANCODE_MEDIA_STOP: return DIK_MEDIASTOP;
+  case SDL_SCANCODE_VOLUMEDOWN: return DIK_VOLUMEDOWN;
+  case SDL_SCANCODE_VOLUMEUP: return DIK_VOLUMEUP;
+  case SDL_SCANCODE_KP_COMMA: return DIK_NUMPADCOMMA;
+  case SDL_SCANCODE_KP_DIVIDE: return DIK_DIVIDE;
+  case SDL_SCANCODE_PRINTSCREEN: return DIK_SYSRQ;
+  case SDL_SCANCODE_RALT: return DIK_RMENU;
+  case SDL_SCANCODE_PAUSE: return DIK_PAUSE;
+  case SDL_SCANCODE_HOME: return DIK_HOME;
+  case SDL_SCANCODE_UP: return DIK_UP;
+  case SDL_SCANCODE_PAGEUP: return DIK_PRIOR;
+  case SDL_SCANCODE_LEFT: return DIK_LEFT;
+  case SDL_SCANCODE_RIGHT: return DIK_RIGHT;
+  case SDL_SCANCODE_END: return DIK_END;
+  case SDL_SCANCODE_DOWN: return DIK_DOWN;
+  case SDL_SCANCODE_PAGEDOWN: return DIK_NEXT;
+  case SDL_SCANCODE_INSERT: return DIK_INSERT;
+  case SDL_SCANCODE_DELETE: return DIK_DELETE;
+  case SDL_SCANCODE_LGUI: return DIK_LWIN;
+  case SDL_SCANCODE_RGUI: return DIK_RWIN;
+  case SDL_SCANCODE_APPLICATION: return DIK_APPS;
+  case SDL_SCANCODE_POWER: return DIK_POWER;
+  case SDL_SCANCODE_SLEEP: return DIK_SLEEP;
   default: return 0;
   }
 }
