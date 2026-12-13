@@ -64,7 +64,7 @@ pub fn main(init: std.process.Init) !void {
 
     try stageResources(arena, io, game, run, run_path, assets_path);
 
-    try copyIfDifferent(arena, io, tl_path, run, "GildeGold_TL.exe");
+    try copyIfDifferent(arena, io, tl_path, run, "reguildx.exe");
     for (args[6..]) |extra| try copyIfDifferent(arena, io, extra, run, std.fs.path.basename(extra));
     {
         var server = try openOwnDir(io, run, "server", try std.fs.path.join(arena, &.{ run_path, "server" }));

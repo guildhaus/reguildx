@@ -313,7 +313,10 @@ void main_ActivateApp(int active) {
       sfx_ReleaseAll();
       tb_Paused = 1;
     }
-    SetWindowPos(main_Window, HWND_BOTTOM, 0, 0, 0, 0, 3);
+    /* the original's flags were 3 (SWP_NOSIZE | SWP_NOMOVE), inside WM_ACTIVATEAPP while the system activated the
+       other window. SDL3's focus event comes after the switch, when SetWindowPos without SWP_NOACTIVATE (0x10)
+       would activate the game window again and undo the Alt+Tab */
+    SetWindowPos(main_Window, HWND_BOTTOM, 0, 0, 0, 0, 0x13);
   }
 }
 #endif

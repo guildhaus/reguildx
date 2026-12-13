@@ -44,7 +44,8 @@ pub fn build(b: *std.Build) void {
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
     // ---- the C half: two artifacts, one source tree ------------------------------------------------------
-    // GildeGold_TL.exe (the game on Direct3D 8: the units in src/, a file in src/tl/ in place of its namesake) and
+    // reguildx.exe (the original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/, a file in src/tl/ in
+    // place of its namesake) and
     // server.dll (the network game's host: src/srv/ and some of the game's units). The sources tell them apart by
     // DCP_TARGET_tl / _server, as upstream's build defines them; upstream's third, GildeGold.exe (DirectDraw /
     // Direct3D 6, DCP_TARGET_exe), is not built.
@@ -68,7 +69,7 @@ pub fn build(b: *std.Build) void {
     dlltool.addArg("-l");
     const mss32_lib = dlltool.addOutputFileArg("libmss32.a");
 
-    // GildeGold_TL.exe: Direct3D 8 (mingw's d3d8 / dinput8) and D3DX 8, a static library of the DirectX 8.1 SDK
+    // reguildx.exe: Direct3D 8 (mingw's d3d8) and D3DX 8, a static library of the DirectX 8.1 SDK
     // (-Ddxsdk81: its lib/d3dx8.lib; include/dx8/d3dx8.h declares the part the TL uses)
     const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }), tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
@@ -97,7 +98,9 @@ pub fn build(b: *std.Build) void {
     tl_mod.addObjectFile(mss32_lib);
     for ([_][]const u8{ "d3d8", "ddraw", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         tl_mod.linkSystemLibrary(lib, .{});
-    const tl = b.addExecutable(.{ .name = "reguildx_tl", .root_module = tl_mod });
+    // not named GildeGold_TL.exe: GOG's install registers a compatibility database ("GOG.com The Guild") that gives
+    // any GildeGold.exe / GildeGold_TL.exe Windows' IgnoreAltTab fix, which blocks Alt+Tab
+    const tl = b.addExecutable(.{ .name = "reguildx", .root_module = tl_mod });
     tl.subsystem = .windows;
     // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
     tl.linker_dynamicbase = false;
@@ -116,7 +119,7 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(server);
 
-    b.step("tl", "build GildeGold_TL.exe only (zig-out/bin/reguildx_tl.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
+    b.step("tl", "build the game only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
     b.step("server", "build server.dll only (zig-out/bin/server.dll)").dependOn(&b.addInstallArtifact(server, .{}).step);
 
     // ---- cdb: compile_commands.json for clangd, and Zed's settings (BUILDING.md) ------------------------------
@@ -200,14 +203,14 @@ pub fn build(b: *std.Build) void {
     stage.dependOn(b.getInstallStep());
 
     // ---- run: stage, then start the staged game in its run directory (`zig build run -- DIRECTWINDOW`) --------
-    const game = std.Build.Step.Run.create(b, "run GildeGold_TL.exe");
-    game.addFileArg(run_dir.path(b, "GildeGold_TL.exe"));
+    const game = std.Build.Step.Run.create(b, "run reguildx.exe");
+    game.addFileArg(run_dir.path(b, "reguildx.exe"));
     game.addPassthruArgs();
     game.setCwd(run_dir);
     game.expectExitCode(1); // a normal quit exits with 1
     game.has_side_effects = true;
     game.step.dependOn(stage);
-    b.step("run", "stage, then start the game (GildeGold_TL.exe; arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
+    b.step("run", "stage, then start the game (reguildx.exe; arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
 
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};

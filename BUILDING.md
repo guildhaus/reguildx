@@ -10,11 +10,13 @@ of the DirectX 8.1 SDK.
 
 One source tree, two artifacts (upstream's CMake build is not used here):
 
-- `reguildx_tl.exe`, the game (`GildeGold_TL.exe`, the Direct3D 8 build): every `.c` file directly in `src/` but
+- `reguildx.exe`, the game (the original's `GildeGold_TL.exe`, the Direct3D 8 build): every `.c` file directly in `src/` but
   the server's own (`lb.c`, `server_main.c`), a file in `src/tl/` in place of its namesake in `src/` (`d8_vesa.c`
   added), without `dd_vesa`, `d3_shade`, `dd_color`, `surf` and `shp_asm`, plus `src/sdl3/` (the window, see
   SDL3 below). `DCP_TARGET_tl`. `src/tl/d8_vesa.c` still stubs a few functions of upstream's DirectDraw layer
-  that units not yet reconstructed call.
+  that units not yet reconstructed call. Not named `GildeGold_TL.exe`: GOG's install registers a Windows
+  compatibility database ("GOG.com The Guild", `C:\Windows\AppPatch\CustomSDB`) that gives every exe of that
+  name (and `GildeGold.exe`) the `IgnoreAltTab` fix, wherever it is, and Alt+Tab would not work.
 - `server.dll`, the network game's host: `src/srv/` and some of the game's units (`server_sources` in
   `build.zig`), exports `Init` and `Exit` (`src/server.def`). `DCP_TARGET_server`. Its vfs is the Zig half's, as
   the game's.
@@ -81,9 +83,9 @@ the pinned version and checksum are at the top of `tools/bootstrap.ps1`. Delete 
 
 ```bat
 tools\bootstrap.cmd
-.toolchain\zig\zig build                              :: -> zig-out/bin/reguildx_tl.exe, server.dll (+ .pdb)
+.toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe, server.dll (+ .pdb)
 .toolchain\zig\zig build stage                        :: and the assets, and stage zig-out/run
-.toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there (GildeGold_TL.exe)
+.toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there (reguildx.exe)
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests, stage's tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
@@ -130,7 +132,7 @@ directory is on another volume), its `gamedata` copied once (delete `Resources/g
 the `*.bin5` of `zig build assets` copied in (`stage` builds them). `Resources/.staged` marks the folder as
 staging's and lists those `*.bin5`, the only files staging removes. A `Resources` junction left by earlier
 stagings is replaced (the link removed, never what it points to); a `Resources` folder without `.staged` is
-refused. The built binaries go into the run directory: `GildeGold_TL.exe`, `SDL3.dll` and
+refused. The built binaries go into the run directory: `reguildx.exe`, `SDL3.dll` and
 `server/server.dll` (`server` is the run's own folder the same way, holding only the built dll). The run directory's `game.ini` is its own copy: the options menu's settings are kept, staging only
 sets `GfxPath` to `<run>\Resources\`, and the window mode comes from the command line (`DIRECTWINDOW` or
 `FULLSCREEN`, which override the ini's `Bildmodus`). Delete the file for a fresh copy of the install's.
