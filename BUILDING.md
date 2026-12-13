@@ -202,13 +202,13 @@ follow-up step:
 ## SDL3
 
 The game window and its event loop are SDL3's: `src/sdl3/sdl3_platform.c` (`include/sdl3_platform.h`), the first
-step of moving the platform layer to SDL3. The window's Win32 handle is `main_Window`, so Direct3D 8,
-DirectSound and the game's own window calls use it as the original's window. `main_CreateWindow`
+step of moving the platform layer to SDL3. The window's Win32 handle is `main_Window`, so Direct3D 8
+and the game's own window calls use it as the original's window. `main_CreateWindow`
 and `main_DestroyWindow` (`main.c`) and `sv_PumpMessages` (`sv.c`) call it. Of the original's window procedure
 (`main_WindowProc`) what still matters is reached from SDL3's events: the window closed sets `main_QuitProgram`,
 the window's focus gained or lost (the original's `WM_ACTIVATEAPP`: the game window is the program's only one)
-calls `main_ActivateApp`, and the sound drivers' posted message
-`0x7e7` is taken through SDL's Windows message hook (`sfx_Reacquire`); paint, erase and power messages are
+calls `main_ActivateApp`, and the sound's posted message
+`0x7e7` (an output that did not resume) is taken through SDL's Windows message hook (`sfx_Reacquire`); paint, erase and power messages are
 SDL3's. SDL3 pins a window that is not resizable to its own size, which would keep the game's `MoveWindow` /
 `SetWindowPos` (the screen mode's client area) from sizing it: the window is subclassed to answer
 `WM_GETMINMAXINFO` without those limits. Timing is not SDL3's yet.
@@ -228,6 +228,18 @@ The movies (the intro's, the outro) play in the game window, not in DirectShow's
 window with its shape kept and black bars around it (the original stretched it over the screen). GDI works
 because the intro plays before the Direct3D device exists and the outro while it does, and the device is always
 windowed. The audio goes to an SDL3 audio stream. Space or Escape skips the movie, as before.
+
+Sound is SDL3's, not the Miles Sound System's (`mss32.dll` is no longer loaded): `sfx.c` keeps the game's outputs,
+samples and streams (`msx.c` plays the music and ambient tracks through it, `sblib.c` the sample banks) and
+`src/sdl3/sdl3_sound.c` mixes them. Each output (the samples', the music's, the ambience's) is a mixer on an SDL3
+audio stream of the default playback device, in float stereo at its rate, filled by SDL3's callback; SDL3 converts
+and mixes the outputs. Volumes, pans and loop counts are Miles' (0..127, pan 64 centred, loop count 0 for ever),
+and so are the statuses the game tests (2 done, 4 playing). A sample's file image (a bank entry: WAV, mostly IMA
+ADPCM, decoded by SDL3, or MP3) is decoded and converted when it is set; a stream's file (the `msx` MP3s) is
+decoded while it plays, with a seek table for `msx`'s resumed tracks.
+[dr_mp3](https://github.com/mackron/dr_libs) (`third_party/dr_mp3`, public domain or MIT-0, one header, compiled by
+`third_party/dr_mp3/dr_mp3.c`) decodes the MP3s. The game inactive pauses the outputs (the original released
+Miles' driver), active resumes them.
 
 `FULLSCREEN` is a borderless window over the display (SDL3's full screen on the desktop's display mode), not the
 original's exclusive mode: the Direct3D 8 device is always windowed (`main_OpenScreen`), its back buffer the

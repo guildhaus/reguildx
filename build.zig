@@ -56,18 +56,12 @@ pub fn build(b: *std.Build) void {
 
     const tl_sources = tlSources(b, gameSources(b));
     const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items });
-    // the window and its event loop on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through its import
-    // library (staged next to the exe)
-    const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c" };
+    // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
+    // its import library (staged next to the exe)
+    const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c" };
     const sdl3_include = b.pathJoin(&.{ sdl3_arch, "include" });
     const sdl3_lib = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" });
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
-
-    // Miles Sound System: no import library ships with it; build one from the definition file.
-    const dlltool = b.addSystemCommand(&.{ b.graph.zig_exe, "dlltool", "-m", "i386", "-d" });
-    dlltool.addFileArg(b.path("third_party/mss32/mss32.def"));
-    dlltool.addArg("-l");
-    const mss32_lib = dlltool.addOutputFileArg("libmss32.a");
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8) and D3DX 8, a static library of the DirectX 8.1 SDK
     // (-Ddxsdk81: its lib/d3dx8.lib; include/dx8/d3dx8.h declares the part the TL uses)
@@ -78,6 +72,8 @@ pub fn build(b: *std.Build) void {
     tl_mod.addObject(zig_obj);
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
+    // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
+    tl_mod.addCSourceFiles(.{ .root = b.path("third_party/dr_mp3"), .files = &.{"dr_mp3.c"}, .flags = &.{"-std=gnu17"} });
     // a copy with the VC6 CodeView sections marked for removal (tools/coff_nodebug.zig: lld cannot read them)
     const coff_nodebug = b.addExecutable(.{
         .name = "coff_nodebug",
@@ -95,7 +91,6 @@ pub fn build(b: *std.Build) void {
     _ = no_libs.add("liblibci.a", "!<arch>\n");
     tl_mod.addLibraryPath(no_libs.getDirectory());
     addGuidLibs(b, tl_mod);
-    tl_mod.addObjectFile(mss32_lib);
     for ([_][]const u8{ "d3d8", "ddraw", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         tl_mod.linkSystemLibrary(lib, .{});
     // not named GildeGold_TL.exe: GOG's install registers a compatibility database ("GOG.com The Guild") that gives

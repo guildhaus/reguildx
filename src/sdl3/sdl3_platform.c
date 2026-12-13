@@ -1,7 +1,7 @@
 /* sdl3_platform.c -- the game window and its event loop on SDL3 (include/sdl3_platform.h).
 
    SDL3 owns the window and pumps its messages; the game keeps its Win32 handle (main_Window) for Direct3D 8,
-   DirectDraw, DirectSound and its own window calls (SetWindowPos, GetClientRect, ...). What the game takes from
+   DirectDraw and its own window calls (SetWindowPos, GetClientRect, ...). What the game takes from
    the window:
 
    - the window closed (SDL_EVENT_QUIT / SDL_EVENT_WINDOW_CLOSE_REQUESTED): main_QuitProgram
@@ -9,7 +9,7 @@
      released / reacquired, the screen restored, the TL's lost device reset). The game window is the program's only
      one (the movies play in it, sdl3_movie.c), so its focus is the program's activation
    - the keyboard and the mouse: sdl3_input.c
-   - the sound drivers' posted 0x7e7 (sfx_ReacquireAll): taken from SDL's message loop by the Windows message hook,
+   - the sound's posted 0x7e7 (sfx_ReacquireAll: an output that did not resume): taken from SDL's message loop by the Windows message hook,
      sfx_Reacquire
    - WM_PAINT: the black bars around the frame (sdl3_WndProc) */
 #include <windows.h>
@@ -75,7 +75,7 @@ static LRESULT CALLBACK sdl3_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
   return CallWindowProcW(sdl3_SdlWndProc, hwnd, msg, wparam, lparam);
 }
 
-/* SDL's message loop, before a message is dispatched: the sound drivers' reacquire message */
+/* SDL's message loop, before a message is dispatched: the sound's reacquire message */
 static bool SDLCALL sdl3_MessageHook(void *userdata, MSG *msg) {
   (void)userdata;
   if (msg->message == SDL3_MSG_SFX_REACQUIRE) {

@@ -1,5 +1,5 @@
 /* sdl3_platform.h -- the game window and its event loop on SDL3 (src/sdl3/sdl3_platform.c). The window's Win32
-   handle is main_Window, which Direct3D 8, DirectDraw, DirectSound and the game's own window calls use. No SDL
+   handle is main_Window, which Direct3D 8, DirectDraw and the game's own window calls use. No SDL
    types here: main.c and sv.c include it without SDL's headers. */
 #ifndef SDL3_PLATFORM_H
 #define SDL3_PLATFORM_H
@@ -31,6 +31,68 @@ void sdl3_ClearFrame(void);
 /* mov_Play: plays an MPEG-1 movie in the game window until its end, Space / Escape or the window closed; 0 when the
    file does not open as a movie (src/sdl3/sdl3_movie.c) */
 int sdl3_PlayMovie(const char *file);
+
+/* the sound (src/sdl3/sdl3_sound.c), sfx.c's outputs, samples and streams: a mixer per output, each on an SDL3
+   audio stream of the default playback device. Volumes 0..127 (linear), pans 0..127 (64 centred), loop counts 0
+   for ever, else the number of plays. A sample plays a WAV or MP3 file image from memory (decoded when it is set), a
+   stream a WAV or MP3 file, decoded while it plays. */
+
+struct SDL3SOUND;  /* an output */
+struct SDL3SAMPLE; /* a sample of an output */
+struct SDL3STREAM; /* a stream of an output */
+
+/* the statuses of a sample or stream (the values the game tests) */
+#define SDL3_SOUND_DONE 2    /* not started, or played to its end */
+#define SDL3_SOUND_PLAYING 4
+#define SDL3_SOUND_STOPPED 8 /* stopped or paused where it is */
+
+/* SDL3's audio started / shut down (every output closed first) */
+int sdl3_SoundStartup(void);
+void sdl3_SoundShutdown(void);
+/* an output mixing at rate Hz (stereo), playing; NULL when there is no playback device */
+struct SDL3SOUND *sdl3_SoundOpen(int rate);
+/* closes the output with its samples and streams */
+void sdl3_SoundClose(struct SDL3SOUND *out);
+/* the output's volume, which scales its samples' and streams' */
+void sdl3_SoundSetVolume(struct SDL3SOUND *out, int vol);
+/* the output paused (the game inactive) or playing again; 0 when it cannot be resumed */
+int sdl3_SoundPause(struct SDL3SOUND *out, int pause);
+
+/* a sample of the output (done, without a file); NULL when out of memory */
+struct SDL3SAMPLE *sdl3_SampleAlloc(struct SDL3SOUND *out);
+void sdl3_SampleRelease(struct SDL3SAMPLE *s);
+/* the sample's file dropped and its volume, pan and loop count back to 127, 64 and 1 */
+void sdl3_SampleInit(struct SDL3SAMPLE *s);
+/* the sample's file: an image of size bytes, a WAV (PCM, ADPCM) or an MP3 by type's extension (".wav" / ".mp3");
+   decoded at once, the image not kept. 0 when it does not decode */
+int sdl3_SampleSetFile(struct SDL3SAMPLE *s, const char *type, const void *image, int size);
+/* played from its start */
+void sdl3_SampleStart(struct SDL3SAMPLE *s);
+/* playing on where it was stopped (from its start when done) */
+void sdl3_SampleResume(struct SDL3SAMPLE *s);
+/* ended: done */
+void sdl3_SampleEnd(struct SDL3SAMPLE *s);
+void sdl3_SampleSetVolume(struct SDL3SAMPLE *s, int vol);
+void sdl3_SampleSetPan(struct SDL3SAMPLE *s, int pan);
+void sdl3_SampleSetLoopCount(struct SDL3SAMPLE *s, int count);
+int sdl3_SampleStatus(struct SDL3SAMPLE *s);
+
+/* a stream of the output on a file (a WAV or an MP3 by its extension, the game's ANSI path), stopped at its
+   start; NULL when the file does not open or decode */
+struct SDL3STREAM *sdl3_StreamOpen(struct SDL3SOUND *out, const char *file);
+void sdl3_StreamClose(struct SDL3STREAM *st);
+/* played from its start */
+void sdl3_StreamStart(struct SDL3STREAM *st);
+/* paused where it is (pause != 0) or playing on from there */
+void sdl3_StreamPause(struct SDL3STREAM *st, int pause);
+void sdl3_StreamSetVolume(struct SDL3STREAM *st, int vol);
+void sdl3_StreamSetLoopCount(struct SDL3STREAM *st, int count);
+/* moved to ms from the start (played to its end: stopped there) */
+void sdl3_StreamSetPos(struct SDL3STREAM *st, int ms);
+int sdl3_StreamStatus(struct SDL3STREAM *st);
+/* where it plays and how long it is, in ms */
+int sdl3_StreamPos(struct SDL3STREAM *st);
+int sdl3_StreamLength(struct SDL3STREAM *st);
 
 /* the keyboard and the mouse (src/sdl3/sdl3_input.c), read by di_input.c as buffered records */
 
