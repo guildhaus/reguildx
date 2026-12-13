@@ -1,31 +1,25 @@
 /* di_input.c -- original file name unknown: see include/di_input.h. Names are ours.
-   unit of rea 8cef7d5b (src/game/di_input.c); boundaries in decl/text.dcl */
-#ifdef DCP_TARGET_tl
-/* the TL creates DirectInput 8 (DirectInput8Create, version 0x800 at 0x4104a4) */
-#define DIRECTINPUT_VERSION 0x0800
-#endif
+   unit of rea 8cef7d5b (src/game/di_input.c); boundaries in decl/text.dcl
+
+   The original read a DirectInput mouse and keyboard (the TL DirectInput 8, the exe 7): buffered records of 0x80
+   each, the full screen's mouse exclusive (relative, no cursor) and its keyboard exclusive, the window's
+   nonexclusive and in the background. The devices are SDL3's now (src/sdl3/sdl3_input.c): the same records
+   (DirectInput's key codes, the mouse's axis / button offsets) from SDL3's events, the full screen's mouse in SDL3's
+   relative mode, the window's cursor in the frame's coordinates. The game's logic on them is the original's. */
 #include <stdio.h>
 #include <stdarg.h>
 #include <windows.h>
-#include <dinput.h>
 #include "di_input.h"
+#include "sdl3_platform.h"
 #include "tb.h"
-#ifdef DCP_TARGET_tl
-/* the device methods the unit calls sit at the same vtable slots in IDirectInputDevice8 */
-#define LPDIRECTINPUT LPDIRECTINPUT8
-#define LPDIRECTINPUTDEVICE LPDIRECTINPUTDEVICE8
-#endif
 
 int kb_Base = 0x200; /* 0x5f3234 */
 int di_MaxX = 790;   /* 0x5f3238 mouse limits (as in the exe image) */
 int di_MaxY = 599;   /* 0x5f323c */
 int di_Absolute = 1; /* 0x5f3240 mouse position from GetCursorPos */
-extern LPDIRECTINPUT di_Main_hz6;
-extern LPDIRECTINPUTDEVICE di_MouseData;
-extern LPDIRECTINPUTDEVICE di_Kbd;
-extern HANDLE di_Event;
 extern HWND di_Hwnd;
 extern HINSTANCE di_InstData;
+static int di_Open; /* di_Init .. di_Exit: the original's devices existed (0x1467360 / 0x14673cc not 0) */
 unsigned int kb_RepeatTime = 0; /* 0x631098 */
 int di_UnreadBss[5] = {
     0}; /* 0x63109c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
@@ -47,37 +41,25 @@ union {
   unsigned char b;
 } kb_RepeatKey = {0};            /* 0x6310e0 */
 HWND di_Hwnd;                    /* 0x146735c */
-LPDIRECTINPUTDEVICE di_MouseData;    /* 0x1467360 */
 HINSTANCE di_InstData;              /* 0x1467364 */
 DIMOUSEST dm_L;                  /* 0x1467380 */
-LPDIRECTINPUTDEVICE di_Kbd; /* 0x14673cc */
 DIMOUSEST dm_rS;                  /* 0x14673e0 */
 DIMOUSEST diinput_Q_arr[32];              /* 0x1467440 */
 unsigned short kb_Map_tbl[512];      /* 0x1467dc0 */
 unsigned char kb_Down[512];      /* 0x14681c0 */
 DIMOUSEST dm_P_rec;                  /* 0x14683c0 */
-HANDLE di_Event;                 /* 0x146840c */
 unsigned char dii_Last;           /* 0x1468410 */
-LPDIRECTINPUT di_Main_hz6;           /* 0x1468414 */
 unsigned char kb_Hit_str[512];   /* 0x1468420 */
 
-/* 0x4104e0, fill kb_Map_tbl[256] with the VkKeyScan / MapVirtualKey code of every character, 0xffff when no key; always returns 1 */
+/* 0x4104e0, fill kb_Map_tbl[256] with the key of every character: its DirectInput code | 0x100 shift | 0x200 ctrl |
+   0x400 alt (AltGr), 0xffff when no key types it; always returns 1. The original asked VkKeyScan / MapVirtualKey,
+   SDL3's keymap now (sdl3_KeyOfChar) */
 
 int kb_BuildMap(void) {
   int i;
-  unsigned int v;
-  SHORT s;
 
-  for (i = 0; i < 256; i++) {
-    s = VkKeyScan((CHAR)i);
-    v = s;
-    if (v != 0xffffffff) {
-      if ((v & 0xff00) == 0x600)
-        v = 0x400 | (v & 0xff);
-      kb_Map_tbl[i] = ((MapVirtualKey(v & 0xff, 0) ^ v) & 0xff) ^ v;
-    } else
-      kb_Map_tbl[i] = 0xffff;
-  }
+  for (i = 0; i < 256; i++)
+    kb_Map_tbl[i] = sdl3_KeyOfChar((unsigned char)i);
   return 1;
 }
 /* 0x410560, keyboard scan code of a character with the shift / ctrl / alt modifiers; the numpad scan codes map to the main row ('0'..'9', '-' 0x2d, '+' 0x2b), 0 when no key matches */
@@ -181,154 +163,49 @@ void di_Error(int unk, int hr, char *fmt, ...) {
   p = buf + wsprintf(buf, fmt, ap);
   wsprintf(p, "\n\nError = %08x", hr);
 }
-/* 0x410710, acquire (on) or unacquire the mouse device; 0 when there is no device or Acquire fails */
+/* 0x410710, acquire (on) or unacquire the mouse; 0 when there is no device. The full screen's (di_Init's flags
+   without 4) is SDL3's relative mouse while acquired */
 
 int di_AcquireMouse(int on) {
-  if (!di_MouseData)
+  if (!di_Open)
     return 0;
-  if (on) {
-    if (di_MouseData->lpVtbl->Acquire(di_MouseData) < 0)
-      return 0;
-  } else
-    di_MouseData->lpVtbl->Unacquire(di_MouseData);
+  sdl3_InputMouse(on, (di_Flags & 4) == 0);
   return 1;
 }
-/* 0x410740, acquire (on) or unacquire the keyboard device; 0 when there is no device or Acquire fails */
+/* 0x410740, acquire (on) or unacquire the keyboard; 0 when there is no device */
 
 int di_AcquireKeyboard(int on) {
-  if (!di_Kbd)
+  if (!di_Open)
     return 0;
-  if (on) {
-    if (di_Kbd->lpVtbl->Acquire(di_Kbd) < 0)
-      return 0;
-  } else
-    di_Kbd->lpVtbl->Unacquire(di_Kbd);
+  sdl3_InputKeyboard(on);
   return 1;
 }
-/* 0x410770 */
+/* 0x410770, opens the mouse and the keyboard and acquires them, builds the character map; flags 1 the full screen
+   (the original's exclusive keyboard), 2 the mouse in the background, 4 the mouse follows the cursor (the window).
+   The original created DirectInput's devices with buffers of 0x80 records and the cooperative levels of the flags
+   (the full screen's keyboard exclusive, which kept Alt+Tab from the system); SDL3's input has no setup of its
+   own. Returns 1 */
 
 int di_Init(HWND hwnd, HINSTANCE hinst, unsigned int flags) {
-  HRESULT hr;
-  DIPROPDWORD dp;
-
   di_InstData = hinst;
   di_Flags = flags;
   di_Hwnd = hwnd;
-#ifdef DCP_TARGET_tl
-  /* tl:0x4104b6, through the DINPUT8 import thunk 0x605590 */
-  hr = DirectInput8Create(hinst, 0x800, &IID_IDirectInput8, (void **)&di_Main_hz6, NULL);
-#else
-  hr = DirectInputCreate(hinst, 0x700, &di_Main_hz6, NULL);
-#endif
-  if (hr < 0) {
-    if (hr == 0x80070481) {
-      di_Error(0, hr, "DirectInputCreate-BetadiVersion");
-      return 0;
-    }
-    if (hr == 0x80070057) {
-      di_Error(0, hr, "DirectInputCreate-Invalidparam");
-      return 0;
-    }
-    if (hr == 0x8007047e) {
-      di_Error(0, hr, "DirectInputCreate-OldVersion");
-      return 0;
-    }
-    if (hr == 0x8007000e)
-      di_Error(0, hr, "DirectInputCreate-OutOfMemory");
-    return 0;
-  }
-  hr = di_Main_hz6->lpVtbl->CreateDevice(di_Main_hz6, &GUID_SysMouse, &di_MouseData, NULL);
-  if (hr < 0) {
-    di_Error(0, hr, "CreateDevice(SysMouse)");
-    return 0;
-  }
-  hr = di_MouseData->lpVtbl->SetDataFormat(di_MouseData, &c_dfDIMouse);
-  if (hr < 0) {
-    di_Error(0, hr, "SetDataFormat(SysMouse, dfDIMouse)");
-    return 0;
-  }
-  if (flags & 2)
-    hr = di_MouseData->lpVtbl->SetCooperativeLevel(di_MouseData, hwnd, 0xa);
-  else
-    hr = di_MouseData->lpVtbl->SetCooperativeLevel(di_MouseData, hwnd, 5);
-  if (hr != 0) {
-    if (hr == 0x80070057)
-      di_Error(0, hr, "SetCooperativeLevel(SysMouse):InvalidParam");
-    else if (hr == 0x80070015)
-      di_Error(0, hr, "SetCooperativeLevel(SysMouse):DIERR_NOTINITIALIZED ");
-    else
-      di_Error(0, hr, "SetCooperativeLevel(SysMouse):Unknown-error");
-  }
-  hr = di_MouseData->lpVtbl->SetEventNotification(di_MouseData, NULL);
-  if (hr != 0) {
-    di_Error(0, hr, "SetEventNotification(SysMouse)");
-    return 0;
-  }
-  dp.diph.dwSize = sizeof(DIPROPDWORD);
-  dp.diph.dwHeaderSize = sizeof(DIPROPHEADER);
-  dp.diph.dwObj = 0;
-  dp.diph.dwHow = DIPH_DEVICE;
-  dp.dwData = 0x80;
-  hr = di_MouseData->lpVtbl->SetProperty(di_MouseData, DIPROP_BUFFERSIZE, &dp.diph);
-  if (hr < 0) {
-    di_Error(0, hr, "Set buffer size(SysMouse)");
-    return 0;
-  }
+  di_Open = 1;
   di_AcquireMouse(1);
   dm_rS.x = 200;
   dm_rS.y = 200;
   dm_rS.z = 0;
-  hr = di_Main_hz6->lpVtbl->CreateDevice(di_Main_hz6, &GUID_SysKeyboard, &di_Kbd,
-                                     NULL);
-  if (hr < 0) {
-    di_Error(0, hr, "CreateDevice(GUID_SysKeyboard)");
-    return 0;
-  }
-  hr = di_Kbd->lpVtbl->SetDataFormat(di_Kbd, &c_dfDIKeyboard);
-  if (hr < 0) {
-    di_Error(0, hr, "SetDataFormat(&c_dfDIKeyboard)");
-    return 0;
-  }
-  if (flags & 1)
-    hr = di_Kbd->lpVtbl->SetCooperativeLevel(di_Kbd, hwnd, 0x15);
-  else
-    hr = di_Kbd->lpVtbl->SetCooperativeLevel(di_Kbd, hwnd, 0xa);
-  if (hr != 0)
-    return 0;
-  dp.diph.dwSize = sizeof(DIPROPDWORD);
-  dp.diph.dwHeaderSize = sizeof(DIPROPHEADER);
-  dp.diph.dwObj = 0;
-  dp.diph.dwHow = DIPH_DEVICE;
-  dp.dwData = 0x80;
-  hr = di_Kbd->lpVtbl->SetProperty(di_Kbd, DIPROP_BUFFERSIZE,
-                                        &dp.diph);
-  if (hr < 0)
-    return 0;
   di_AcquireKeyboard(1);
   kb_BuildMap();
   return 1;
 }
-/* 0x410a50, unacquire and release the keyboard, mouse and DirectInput objects, close di_Event, clear di_Hwnd */
+/* 0x410a50, unacquire and close the keyboard and the mouse, clear di_Hwnd */
 
 void di_Exit(void) {
   di_Hwnd = 0;
   di_AcquireKeyboard(0);
   di_AcquireMouse(0);
-  if (di_Kbd) {
-    di_Kbd->lpVtbl->Release(di_Kbd);
-    di_MouseData = 0;
-  } else if (di_MouseData) {
-    di_MouseData->lpVtbl->Release(di_MouseData);
-    di_MouseData = 0;
-  }
-  if (di_Main_hz6) {
-    di_Main_hz6->lpVtbl->Release(di_Main_hz6);
-    di_Main_hz6 = 0;
-  }
-  if (di_Event) {
-    CloseHandle(di_Event);
-    di_Event = 0;
-  }
+  di_Open = 0;
 }
 /* 0x410ac0: button state machine (press timing, hold, double click) and event queue */
 
@@ -468,15 +345,15 @@ void di_SwapButtons(void) {
 /* 0x410f20, drain the buffered mouse events into dm_rS (axes, wheel, buttons), clamp to the mouse limits, follow the cursor when di_Flags has bit 2, then di_UpdateButtons */
 
 void di_PollMouse(void) {
-  DWORD count = 1;
-  DIDEVICEOBJECTDATA od;
-  POINT pt;
+  unsigned int ofs;
+  int data;
+  int px, py;
   int v;
 
   dm_rS.dx = 0;
   dm_rS.dy = 0;
   dm_rS.dz = 0;
-  if (di_MouseData == 0)
+  if (!di_Open)
     return;
   while (1) {
     dm_rS.lclick = 0;
@@ -488,20 +365,19 @@ void di_PollMouse(void) {
     dm_rS.mup = 0;
     dm_rS.wdown = 0;
     dm_rS.wup = 0;
-    v = di_MouseData->lpVtbl->GetDeviceData(di_MouseData, sizeof(od), &od, &count, 0);
-    if (v < 0 || count == 0)
+    if (!sdl3_ReadMouse(&ofs, &data))
       break;
-    switch (od.dwOfs) {
+    switch (ofs) {
     case 0:
-      dm_rS.dx = (int)((float)(kb_Base * 0.00390625f) * (int)od.dwData);
+      dm_rS.dx = (int)((float)(kb_Base * 0.00390625f) * data);
       dm_rS.x += dm_rS.dx;
       break;
     case 4:
-      dm_rS.dy = (int)((float)(kb_Base * 0.00390625f) * (int)od.dwData);
+      dm_rS.dy = (int)((float)(kb_Base * 0.00390625f) * data);
       dm_rS.y += dm_rS.dy;
       break;
     case 8:
-      v = (kb_Base * (int)od.dwData) >> 8;
+      v = (kb_Base * data) >> 8;
       if (v > 0)
         dm_rS.wup = 1;
       else if (v < 0)
@@ -512,7 +388,7 @@ void di_PollMouse(void) {
       break;
     case 0xc:
 
-      if (od.dwData & 0x80) {
+      if (data & 0x80) {
         dm_rS.ldown = 1;
         dm_rS.lup = 0;
         if (dm_L.rhold == 0)
@@ -520,7 +396,7 @@ void di_PollMouse(void) {
         di_SwapButtons();
         di_UpdateButtons();
       }
-      if ((od.dwData & 0x80) == 0) {
+      if ((data & 0x80) == 0) {
         dm_rS.lup = 1;
         dm_rS.ldown = 0;
         di_SwapButtons();
@@ -529,14 +405,14 @@ void di_PollMouse(void) {
       break;
     case 0xd:
 
-      if (od.dwData & 0x80) {
+      if (data & 0x80) {
         dm_rS.rdown = 1;
         dm_rS.rup = 0;
         dm_rS.rclick = 1;
         di_SwapButtons();
         di_UpdateButtons();
       }
-      if ((od.dwData & 0x80) == 0) {
+      if ((data & 0x80) == 0) {
         dm_rS.rup = 1;
         dm_rS.rdown = 0;
         di_SwapButtons();
@@ -545,14 +421,14 @@ void di_PollMouse(void) {
       break;
     case 0xe:
 
-      if (od.dwData & 0x80) {
+      if (data & 0x80) {
         dm_rS.mdown = 1;
         dm_rS.mup = 0;
         dm_rS.mclick = 1;
         di_SwapButtons();
         di_UpdateButtons();
       }
-      if ((od.dwData & 0x80) == 0) {
+      if ((data & 0x80) == 0) {
         dm_rS.mup = 1;
         dm_rS.mdown = 0;
         di_SwapButtons();
@@ -570,45 +446,36 @@ void di_PollMouse(void) {
   if (dm_rS.y > di_MaxY)
     dm_rS.y = di_MaxY;
   if (di_Flags & 4) {
-    GetCursorPos(&pt);
-    ScreenToClient(di_Hwnd, &pt);
+    /* the original's GetCursorPos / ScreenToClient (the client area: the frame) */
+    sdl3_GetMousePos(&px, &py);
     if (di_Absolute == 0) {
-      dm_rS.x += pt.x - dm_L.x;
-      dm_rS.y += pt.y - dm_L.y;
-      pt.x = dm_L.x;
-      pt.y = dm_L.y;
-      ClientToScreen(di_Hwnd, &pt);
-      SetCursorPos(pt.x, pt.y);
+      dm_rS.x += px - dm_L.x;
+      dm_rS.y += py - dm_L.y;
+      sdl3_WarpMouse(dm_L.x, dm_L.y);
       di_UpdateButtons();
       return;
     }
-    dm_rS.x = max(di_MinX, min(pt.x, di_MaxX));
-    dm_rS.y = max(di_MinY, min(pt.y, di_MaxY));
+    dm_rS.x = max(di_MinX, min(px, di_MaxX));
+    dm_rS.y = max(di_MinY, min(py, di_MaxY));
   }
   di_UpdateButtons();
 }
 /* 0x4112e0, drain the buffered keyboard events into kb_Down / kb_Hit_str, remember the last key and repeat it while it is held */
 
 void di_PollKeyboard(void) {
-  DWORD count;
-  DIDEVICEOBJECTDATA od;
-  int hr;
+  unsigned char key;
+  int down;
 
   dii_Last = 0;
-  while (1) {
-    count = 1;
-    hr = di_Kbd->lpVtbl->GetDeviceData(di_Kbd, sizeof(od), &od,
-                                            &count, 0);
-    if (hr < 0 || count == 0)
-      break;
-    if (od.dwData & 0x80) {
+  while (di_Open && sdl3_ReadKey(&key, &down)) {
+    if (down) {
       if (di_Disabled == 0) {
-        dii_Last = (unsigned char)od.dwOfs;
+        dii_Last = key;
         kb_Down[dii_Last] = 1;
       }
     } else if (di_Disabled == 0) {
-      kb_Down[od.dwOfs] = 0;
-      kb_Hit_str[od.dwOfs] = 1;
+      kb_Down[key] = 0;
+      kb_Hit_str[key] = 1;
     }
   }
   if (dii_Last != 0) {
@@ -627,7 +494,8 @@ void di_PollKeyboard(void) {
     }
   }
 }
-/* 0x4113f0, set the mouse position in dm_P_rec, dm_rS and dm_L and on the cursor when not absolute */
+/* 0x4113f0, set the mouse position in dm_P_rec, dm_rS and dm_L and on the cursor when not absolute (the original's
+   SetCursorPos took the frame's point for the screen's; the cursor goes to the frame's point) */
 
 void di_SetMousePos(int x, int y) {
   dm_P_rec.x = (short)x;
@@ -637,7 +505,7 @@ void di_SetMousePos(int x, int y) {
   dm_L.x = dm_P_rec.x;
   dm_L.y = dm_P_rec.y;
   if (di_Absolute == 0)
-    SetCursorPos(x, y);
+    sdl3_WarpMouse(x, y);
 }
 /* 0x411440: latch the next queued mouse event into dm_L */
 

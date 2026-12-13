@@ -28,6 +28,7 @@ SDL_Window *sdl3_Window = NULL;
 HWND sdl3_Hwnd = 0;
 static WNDPROC sdl3_SdlWndProc = NULL; /* SDL's window procedure, behind sdl3_WndProc */
 static RECT sdl3_PresentRect;           /* where the last frame went in the client area (sdl3_GetPresentRect) */
+static int sdl3_FrameW, sdl3_FrameH;    /* and its size */
 
 /* the client area around sdl3_PresentRect (all of it before the first frame) painted black: the bars of a frame
    that does not fill the window (the full screen's, a 4:3 mode on a wide monitor). Direct3D's Present draws only its
@@ -140,6 +141,7 @@ void sdl3_DestroyWindow(void) {
 }
 
 void sdl3_HandleEvent(const SDL_Event *e) {
+  sdl3_InputEvent(e);
   switch (e->type) {
   case SDL_EVENT_QUIT:
   case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -185,11 +187,19 @@ void sdl3_GetPresentRect(int w, int h, RECT *dst) {
     dh = (int)((long long)h * cw / w);
   }
   SetRect(dst, (cw - dw) / 2, (ch - dh) / 2, (cw - dw) / 2 + dw, (ch - dh) / 2 + dh);
+  sdl3_FrameW = w;
+  sdl3_FrameH = h;
   if (!EqualRect(dst, &sdl3_PresentRect)) {
     /* a new frame shape (the first frame, a new screen mode or window size): the bars painted again */
     sdl3_PresentRect = *dst;
     InvalidateRect(sdl3_Hwnd, NULL, FALSE);
   }
+}
+
+void sdl3_GetFrame(RECT *r, int *w, int *h) {
+  *r = sdl3_PresentRect;
+  *w = sdl3_FrameW;
+  *h = sdl3_FrameH;
 }
 
 void sdl3_ClearFrame(void) {

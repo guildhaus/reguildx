@@ -201,7 +201,7 @@ follow-up step:
 
 The game window and its event loop are SDL3's: `src/sdl3/sdl3_platform.c` (`include/sdl3_platform.h`), the first
 step of moving the platform layer to SDL3. The window's Win32 handle is `main_Window`, so Direct3D 8,
-DirectInput, DirectSound and the game's own window calls use it as the original's window. `main_CreateWindow`
+DirectSound and the game's own window calls use it as the original's window. `main_CreateWindow`
 and `main_DestroyWindow` (`main.c`) and `sv_PumpMessages` (`sv.c`) call it. Of the original's window procedure
 (`main_WindowProc`) what still matters is reached from SDL3's events: the window closed sets `main_QuitProgram`,
 the window's focus gained or lost (the original's `WM_ACTIVATEAPP`: the game window is the program's only one)
@@ -209,7 +209,15 @@ calls `main_ActivateApp`, and the sound drivers' posted message
 `0x7e7` is taken through SDL's Windows message hook (`sfx_Reacquire`); paint, erase and power messages are
 SDL3's. SDL3 pins a window that is not resizable to its own size, which would keep the game's `MoveWindow` /
 `SetWindowPos` (the screen mode's client area) from sizing it: the window is subclassed to answer
-`WM_GETMINMAXINFO` without those limits. Input (DirectInput) and timing are not SDL3's yet.
+`WM_GETMINMAXINFO` without those limits. Timing is not SDL3's yet.
+
+Input is SDL3's: `src/sdl3/sdl3_input.c` turns SDL3's keyboard and mouse events into the records DirectInput's
+buffered devices gave (`DIK_*` scan codes, `DIMOFS_*` offsets, 0x80 for a key or button down), so `di_input.c`
+reads them as before and the game's key codes, `kb_Down` and `kb_Map_tbl` stay. The full screen's mouse is SDL3's
+relative mode (the original's exclusive, relative mouse with the game's own pointer); in a window the pointer
+follows the system cursor, mapped from the window into the frame. The keyboard is never grabbed, so Alt+Tab
+works (the original's exclusive keyboard kept it from the system). `kb_BuildMap` asks SDL3 for the key of each
+character (`sdl3_KeyOfChar`, the original's `VkKeyScan`).
 
 The movies (the intro's, the outro) play in the game window, not in DirectShow's full screen window of their own:
 `mov.c` keeps the game's calls (`mov_Open` / `mov_Play`) and `src/sdl3/sdl3_movie.c` plays the file.
@@ -225,8 +233,7 @@ screen mode's size in the desktop's format (the original's full screen took a 16
 presents it into the largest rectangle of the window that keeps its shape (`sdl3_GetPresentRect`; in a window,
 all of the client area). The bars around it are painted black by the window's `WM_PAINT`. A destination
 rectangle needs a copied back buffer: the swap chain is `D3DSWAPEFFECT_COPY` with one back buffer (the original's
-`DISCARD` with two). Input keeps the full screen's DirectInput setup (exclusive, the mouse relative, the game's
-own pointer), which does not depend on the window's size.
+`DISCARD` with two).
 
 The build links SDL3 dynamically through the package's import library, and `zig build stage` copies `SDL3.dll`
 next to the exe. A static SDL3 (built by zig) can replace the package later without changing the code.

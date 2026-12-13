@@ -1,12 +1,12 @@
 /* di_input.c -- original file name unknown: registry helpers ("Software\Ahead Entertainment\"), the
-   keyboard scan code map and DirectInput (mouse device 0x1467360, keyboard device 0x14673cc). Starts at
+   keyboard scan code map and DirectInput (mouse device 0x1467360, keyboard device 0x14673cc; SDL3's input now,
+   src/sdl3/sdl3_input.c). Starts at
    0x4103a0 (after the sound command registration, sndc.c) and ends at 0x411680 (d3_tools.c).
    Names are ours. */
 #ifndef UNK_4103A0_H
 #define UNK_4103A0_H
 
 #include <windows.h>
-#include <dinput.h>
 
 /* DirectInput mouse state, 0x4c bytes: the working state dm_rS (0x14673e0), the latched state dm_L
    (0x1467380), the previous state dm_P_rec (0x14683c0) and the 32-entry event queue diinput_Q_arr (0x1467440). */
@@ -55,7 +55,7 @@ int di_AcquireKeyboard(int on);                 /* 0x410740 */
 int di_Init(
     HWND hwnd, HINSTANCE hinst,
     unsigned int
-        flags); /* 0x410770, flags 1 kbd exclusive, 2 mouse background, 4 cursor */
+        flags); /* 0x410770, flags 1 full screen (the original's exclusive keyboard), 2 mouse background, 4 cursor */
 void di_Exit(void);                      /* 0x410a50 */
 void di_UpdateButtons(void);             /* 0x410ac0 */
 void di_SwapButtons(void);               /* 0x410ed0 */

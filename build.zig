@@ -57,7 +57,7 @@ pub fn build(b: *std.Build) void {
     const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items });
     // the window and its event loop on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through its import
     // library (staged next to the exe)
-    const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c" };
+    const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c" };
     const sdl3_include = b.pathJoin(&.{ sdl3_arch, "include" });
     const sdl3_lib = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" });
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
@@ -95,7 +95,7 @@ pub fn build(b: *std.Build) void {
     tl_mod.addLibraryPath(no_libs.getDirectory());
     addGuidLibs(b, tl_mod);
     tl_mod.addObjectFile(mss32_lib);
-    for ([_][]const u8{ "d3d8", "dinput8", "ddraw", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
+    for ([_][]const u8{ "d3d8", "ddraw", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         tl_mod.linkSystemLibrary(lib, .{});
     const tl = b.addExecutable(.{ .name = "reguildx_tl", .root_module = tl_mod });
     tl.subsystem = .windows;

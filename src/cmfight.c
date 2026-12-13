@@ -1551,7 +1551,7 @@ char cm_OrderClick(CMCUTINFO *rec, AICHAR *c) {
     if (sel != 0) {
       if (sel->kind == 2) {
         o = sel->owner;
-        if (cm_OtherBuilding(c, o) != 0 || kb_Down[DIK_RSHIFT] != 0) {
+        if (cm_OtherBuilding(c, o) != 0 || kb_Down[0x36] != 0 /* DIK_RSHIFT */) {
           if (cm_OrderAttack(rec, c, o, 0, 0) != -1)
             ret = 1;
         }
