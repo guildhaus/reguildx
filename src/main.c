@@ -179,7 +179,10 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
    dd_vesa's CreateCompatibleDC, before this unit's UnregisterClassA and GetStockObject; notes/vc6-data.md, s28).
    Which six imports and the body are ours: paints text into the window's update region. The six parameters
    are part of main_RoundReport's tie-break (s21): with two to five it is 2 bytes off; its size class (raw 160..192)
-   belongs to the /OPT:ICF survivor fit (s29) */
+   belongs to the /OPT:ICF survivor fit (s29). The TL's form paints no text: the TL image's hint/name strings
+   (.idata$6, LINK's pull order) put SetTextColor and SetBkMode after LIBCMT's imports, pulled by D3DX8's font code,
+   not in the game's GDI32 batch after GetStockObject, so no game object of the TL names them; and its Rich header
+   counts one import member fewer (Import0 x224) than this function with TextOutA gives (x225) */
 void main_PaintWindow(HWND wnd, int x, int y, char *text, int len, COLORREF col) {
   PAINTSTRUCT ps;
 
@@ -189,9 +192,11 @@ void main_PaintWindow(HWND wnd, int x, int y, char *text, int len, COLORREF col)
     len = strlen(text);
   BeginPaint(wnd, &ps);
   FillRect(ps.hdc, &ps.rcPaint, (HBRUSH)(COLOR_WINDOW + 1));
+#ifndef DCP_TARGET_tl
   SetBkMode(ps.hdc, TRANSPARENT);
   SetTextColor(ps.hdc, col);
   TextOutA(ps.hdc, x, y, text, len);
+#endif
   EndPaint(wnd, &ps);
 }
 /* 0x531670, destroys the game window and unregisters its class "Die Gilde" */
@@ -558,8 +563,7 @@ int main_GetScreenSaver(void);
    video record is the TL's (no triple, no hi-colour tables; the windowed flag where the exe's has d3d); the device is
    made by d8_EnumAdapters / d8_CreateDevice (the mode main_PickMode chooses; "D3D8.1 failed!" ends the program), and
    for the full screen the screen saver is switched off.
-   Draft: scheduling of the second fill: the image stores cfg.w / cfg.d3d / texShift and the views before the pushes
-   of d8_EnumAdapters' arguments and the rest after them (ours in another order) */
+   The second fill's order is the image's store schedule (cfg.d3d first, shadowSize before texParam, zbpp last). */
 int main_OpenScreen(int m) {
   char path[260];
   RECT work;
@@ -618,21 +622,21 @@ int main_OpenScreen(int m) {
   cfg.h = ai_ScreenModeH;
   cfg.viewW = (float)ai_ScreenModeW;
   cfg.viewH = (float)ai_ScreenModeH;
-  cfg.shadowSize = 0x20;
-  cfg.zbpp = 0x20;
+  cfg.d3d = m == 1;
   cfg.texShift = main_TextureDivider;
   cfg.bpp = 0x10;
   cfg.mode = 0;
-  cfg.d3d = m == 1;
   cfg.viewX = 0.0f;
   cfg.viewY = 0.0f;
   cfg.flFlag = 1;
   cfg.flShift = 0;
   cfg.flArg = 0;
+  cfg.shadowSize = 0x20;
   cfg.texParam = 8;
   cfg.texbpp = 0x31545844;
   cfg.maxpolys = 64000;
   cfg.texcount = 0x1000;
+  cfg.zbpp = 0x20;
   cfg.zn = 4.0f;
   cfg.zf = 12000.0f;
   d3io_Lod.all = 2;
@@ -1186,8 +1190,6 @@ int d2_RemoveWindowObjects();
    "Host" option) and its record into cm_GameNet and, for a saved game, the city, the save name and the joined
    character cm_JoinChar from the save's header (as main_JoinNetworkGame); btn[2] opens main_EnterHostAddress.
    Returns 1 when a game was chosen. */
-/* tl:0x521130, draft: register allocation (ebx / ebp / edi rotated) and the server list rows indexed by the row
-   (esp + eax + ..) where ours walks pointers; the calls and constants are the image's */
 int main_SearchNetworkGame(int saved) {
   LSHDR joined; /* the header of the chosen saved game */
   char name[0x80];
@@ -1268,7 +1270,11 @@ int main_SearchNetworkGame(int saved) {
           if (h == -1)
             h = d2_FindPic("_STADTWAPPEN_BERLIN");
           d2_SetForm(f, 2);
+#ifdef DCP_TARGET_tl /* the TL's y is the rows' induction variable (tl:0x521532 add esi,0x80: i * 128 is strength-reduced, i << 7 is not) */
+          y = i * 128;
+#else
           y = i << 7;
+#endif
           obj = d2_WinOpenPic(8, y, h, d2_LastWindow);
           ent[i][0] = obj;
           d2_Objs_ptr[obj].interactive = 1;
@@ -1892,30 +1898,37 @@ int main_ChooseTalents(void) {
       if (again) {
         d2_SetForm(f, 1);
         io_PrintText((intptr_t)"$C$A");
+#ifdef DCP_TARGET_tl /* the TL counts the rows with i and derives the row's y w from it (tl:0x522ad1 xor esi,esi;
+                        w strength-reduced, i the index) */
+        for (i = 0; i < 5; i++) {
+          w = i * 0x25 + 0x1c;
+          io_PrintText((intptr_t)"%s:$N", i + TXT_TALENTE);
+          sv_ValueBar(0xd2, w, fam.talent[i], 0x4d9);
+          btn[i * 2] = d2_WinOpenPic(d2_LastWindowPtr->w - 0x2c, w, 0x519, d2_LastWindow);
+          d2_Objs_ptr[btn[i * 2]].interactive = 1;
+          d2_Objs_ptr[btn[i * 2]].style = 3;
+          btn[i * 2 + 1] = d2_WinOpenPic(d2_LastWindowPtr->w - 0x18, w, 0x51a, d2_LastWindow);
+          d2_Objs_ptr[btn[i * 2 + 1]].interactive = 1;
+          d2_Objs_ptr[btn[i * 2 + 1]].style = 3;
+        }
+#else
         i = 0;
         w = 0x1c;
         do {
           io_PrintText((intptr_t)"%s:$N", i + TXT_TALENTE);
           sv_ValueBar(0xd2, w, fam.talent[i], 0x4d9);
-#ifdef DCP_TARGET_tl /* tl:0x522b12: the row's y is w */
-          btn[i * 2] = d2_WinOpenPic(d2_LastWindowPtr->w - 0x2c, w, 0x519, d2_LastWindow);
-#else
           btn[i * 2] = d2_WinOpenPic(d2_LastWindowPtr->w - 0x2c,
                                      i * 0x25 + 0x1c, 0x519, d2_LastWindow);
-#endif
           d2_Objs_ptr[btn[i * 2]].interactive = 1;
           d2_Objs_ptr[btn[i * 2]].style = 3;
-#ifdef DCP_TARGET_tl
-          btn[i * 2 + 1] = d2_WinOpenPic(d2_LastWindowPtr->w - 0x18, w, 0x51a, d2_LastWindow);
-#else
           btn[i * 2 + 1] = d2_WinOpenPic(d2_LastWindowPtr->w - 0x18,
                                          i * 0x25 + 0x1c, 0x51a, d2_LastWindow);
-#endif
           d2_Objs_ptr[btn[i * 2 + 1]].interactive = 1;
           d2_Objs_ptr[btn[i * 2 + 1]].style = 3;
           w += 0x25;
           i++;
         } while (w < 0xd5);
+#endif
         io_PrintText(TXT_M0_PERSOENLICH_CHARAKTER_TALENTE + 1);
         sv_ValueBar(0xd2, 0xec, pts, 0x4d9);
         sel = d2_GetWinObj(
@@ -2355,6 +2368,65 @@ int main_ChooseFamily(int unused) {
     d2_ReleaseFade(fade);
   return ret;
 }
+#ifdef DCP_TARGET_tl
+/* tl:0x524540, lobby.c's choose-profession window (the exe's 0x58b880): the TL keeps it here, before
+   main_ChoosePlayer, the first user of "Menu\\CHOOSEPROFESSION" */
+int lobby_ChooseProfession(int param) {
+  int ids[22];
+  int win;
+  int obj;
+  int ret;
+  int i;
+  int id;
+
+  ret = 0;
+  ids[0] = 1;
+  ids[1] = 2;
+  ids[2] = 3;
+  ids[3] = 4;
+  ids[4] = 5;
+  ids[5] = 6;
+  ids[6] = 7;
+  ids[7] = 0xb;
+  ids[8] = 0xd;
+  ids[9] = 0xe;
+  ids[10] = 0xf;
+  win = d2_OpenForm(0, 0, "Menu\\CHOOSEPROFESSION");
+  d2_CentreViewWindows(win);
+  d2_SetForm(win, 0);
+  io_PrintText(TXT_M0_PERSOENLICH_BERUF);
+  obj = d2_CreateRadioGroup(0);
+  for (i = 0; i < 0xb; i++) {
+    id = d2_WinOpenPic((i % 3) * 0x60 + 100, ((i / 3) * 5 + 5) * 0x10,
+                       ids[i] + 0x5a1, d2_LastWindow);
+    ids[i + 0xb] = id;
+    d2_Objs_ptr[id].interactive = 1;
+    d2_Objs_ptr[id].style = 3;
+    strcpy(d2_Objs_ptr[id].caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + ids[i]]);
+    d2_Objs_ptr[id].capfont = 0x56;
+    d2_RadioAdd(obj, id);
+  }
+  d2_ClickId = -1;
+  if (sv_RunFrame(lobby_ChooseProfession, param)) {
+    do {
+      d2_MenuNavigate(obj);
+      if (d2_ClickId != -1) {
+        for (i = 0; i < 0xb; i++) {
+          if (d2_PointerObj == ids[i + 0xb]) {
+            init_PlayerProfileData.job = gm_TitleNumber(ids[i], 1);
+            sv_PopRequest = 1;
+            ret = 1;
+            break;
+          }
+        }
+      }
+    } while (sv_RunFrame(lobby_ChooseProfession, param));
+  }
+  d2_RadioClear(obj);
+  d2_CloseView(win);
+  return ret;
+}
+#else
 /* unlinked, removed by /OPT:REF: the first user of "Menu\CHOOSEPROFESSION" (main's string after the family
    dummies "dummy_GROSSVATER_VAETERLICH", before "Menu\CHOOSEPLAYER"; its first surviving user is
    lobby_ChooseProfession): opens the profession form centred with its heading */
@@ -2368,6 +2440,7 @@ int main_OpenProfessionForm(void) {
   io_PrintText(TXT_M0_PERSOENLICH_BERUF);
   return win;
 }
+#endif
 /* 0x5361d0, the player setup of a network game ("Menu\CHOOSEPLAYER"; mask for the frame loop 0x5309a0, flag = quit on the first escape / enter at stage 0): reads the saved values from game.INI ([Network] Name,
    Familienname, Wappen (+ 0x59a), Geschlecht, Glauben), then six stages (stage): 0 first name edit, 1 family name edit (enter = next), 2 sex (two buttons, byte 0x75e5a8), 3 faith (two buttons, byte 0x75e5a9), 4 the coat
    of arms (eight objects 0x59a .. 0x5a1 in a list; click = next), 5 done (0x75e5a4 = the chosen coat object id, 0x75e5a2 = 0x12); the character record 0x75e5a0 holds the names at +0xa (0x75e5aa) / +0x2a (0x75e5ca).
@@ -2874,7 +2947,7 @@ void main_ChooseOpponents(int n) {
    selection main_ChooseOpponents (diff of the picked city); returns 1 when a game was set up (the second parameter is the host flag, the first unused) */
 
 int main_ChooseCity(int unused, int host) {
-  int ret, cap, n, i, k, f1, f2, ok, opp, out[2], w, ht;
+  int ret, cap, n, i, k, f1, f2, ok, opp, out[2];
   VFSFILE *f;
   D3OBJECT *tower, *last, *sel, *h;
   D3OBJECT *cityobj[64];
@@ -2941,9 +3014,7 @@ int main_ChooseCity(int unused, int host) {
     tower = d3_CreateObject(0, &pos.v, &rot, "sp_STADTTURM");
     tower->objectFlags |= D3OF_SHADOWCASTER;
     tower->stateFlags = (tower->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
-#ifndef DCP_TARGET_tl /* the TL has no software relighting (the hardware lights) */
     d3_RelightObject(tower);
-#endif
     d3t_PlayAnim(tower, "sonstiges\\wimpel_STADTTURM.baf", 1);
   }
   d3if_Show(sel, 0);
@@ -2955,15 +3026,8 @@ int main_ChooseCity(int unused, int host) {
   d2_PlaceViewWindows(f1, 1);
   d2_SetForm(f1, 0);
   io_PrintText(TXT_M0_STADT);
-#ifdef DCP_TARGET_tl /* tl:0x525b94: the screen size read from the globals at each use */
   d3_SetViewport((float)d2_ScreenWidth, (float)d2_ScreenHVar, 0.0f, 0.0f, d3_fZNear, d3_flFarZ, d3_ScaleXVal,
                  d2_ScreenWidth, d2_ScreenHVar);
-#else
-  ht = d2_ScreenHVar;
-  w = d2_ScreenWidth;
-  d3_SetViewport((float)w, (float)ht, 0.0f, 0.0f, d3_fZNear, d3_flFarZ, d3_ScaleXVal,
-                 w, ht);
-#endif
   f2 = d2_OpenForm(0, 0, "Menu\\CHOOSECITY");
   d2_PlaceMainWindow(f2, 3);
   d2_PlaceViewWindows(f2, 1);

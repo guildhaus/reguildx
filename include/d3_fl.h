@@ -64,7 +64,12 @@ typedef struct
   int idx;     /* first point */
   int y;
   int x0, x1;
+#ifdef DCP_TARGET_tl
+  unsigned char flag; /* 0x10, the region (0xff: none yet); tl: unsigned (d3fl_WaterPoint's cmp with the -1 in al,
+                         tl:0x434d71) */
+#else
   signed char flag; /* 0x10 */
+#endif
   char pad11[0x3];
 } D3FLWREG;
 
@@ -482,8 +487,12 @@ typedef struct
   float uv[6];
 } D3FLTRIUV;
 extern D3VECTOR4 d3_AmbientColor; /* 0x5fcc78, ambient light color */
+#ifdef DCP_TARGET_tl
+extern D3VECTOR4 d3_SunColor; /* tl:0x6619e4 (16 bytes before d3_Busy, as the TL's other engine vectors) */
+#else
 extern D3VECTOR
     d3_SunColor; /* 0x633b1c, the sun colour, added to the ambient colour */
+#endif
 void d3fl_Draw(D3FLMAP *map, char water); /* 0x4439e0 */
 
 /* ---- 0x446990..0x446e10 (was unk_446990.h) ---- */

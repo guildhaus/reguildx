@@ -26,9 +26,6 @@
 #include "d3.h"
 void cm_SceneNothing(
     void); /* unlinked, defined at the end of the unit (an empty body above its callers would let VC6 drop the calls) */
-#ifdef DCP_TARGET_tl
-void d2_HidePicture(void); /* tl:0x45d790, d2.c */
-#endif
 
 struct D3SKYLAYER;
 struct D3SKY;
@@ -257,14 +254,19 @@ void cm_TallyStack(int a, int b, int c) {
 /* unlinked, removed by /OPT:REF: the first user of "handwerker3_MANN" and "buerger2_MANN" (cmscene's strings
    right after cm_DrawFightTime's "%2i : %2i : %3i ms", before cm_RunCouncilSession's "cutscenes\sitzungen\.."; their
    only surviving user is cm_RunAuction, which picks the same models for its unnamed bidders): the model name of a
-   scene extra into buf (k < 0: drawn). The body is ours */
+   scene extra into buf (k < 0: drawn). The body is ours; its spelling (the model through one local) is chosen for the
+   declaration count of what follows it: with it cm_RunTrial (tl:0x4c9a20, a reload order at +0x16ac that follows
+   the ordinals mod 64) is byte in the TL, the exe is equal either way */
 void cm_RandomCitizenModel(char *buf, int k) {
+  char *name;
+
   if (k < 0)
     k = cm_Random(2);
   if (k == 1)
-    strcpy(buf, "buerger2_MANN");
+    name = "buerger2_MANN";
   else
-    strcpy(buf, "handwerker3_MANN");
+    name = "handwerker3_MANN";
+  strcpy(buf, name);
 }
 /* 0x4d8e20, plays a council session (the run function of scene kind 1; a: its party record, saved on entry and put back at
    the end). For each of the six columns of offices (6 .. 1: the sittings Wohnsitz, Kirche, Rat, Diebe, Wache, Zunft) it takes
@@ -4652,8 +4654,25 @@ void cm_ExecCutscene(G28REC *m) {
     sv_ClearSelection();
     d2_ClearPointerItems();
     sv_ResetScreenClip();
+#ifdef DCP_TARGET_tl
+    /* @original a disabled trace of the scene's start. Its text is ours, not recovered: the TL image addresses
+       the loop below as [index + d2_Objs_ptr] (tl:0x4d253c, the exe [d2_Objs_ptr + index]), which needs about
+       two blocks of C1 ids more in front of it (the rule in notes/vc6-matching.md, "Operand order of
+       commutative ops"); statements that leave no code are where the TL's text had them. */
+    if (0) {
+      sprintf(buf, "cutscene: flags %x, members %d, camera %f %f %f, rotation %f %f %f", party->flags,
+              party->used, pos[0], pos[1], pos[2], rot[0], rot[1], rot[2]);
+      for (i = 0; i < party->used; i++) {
+        c = gm_FindChar(party->members[i]);
+        sprintf(buf, "cutscene member %d: %d (%s)", i, party->members[i], c != 0 ? c->name : "-");
+      }
+      for (i = 0; i < 0x300; i++)
+        if (d2_Objs_ptr[i].type != 0)
+          sprintf(buf, "cutscene: object %d, type %d, disabled %d", i, d2_Objs_ptr[i].type,
+                  d2_Objs_ptr[i].disabled);
+    }
+#endif
     d2_TitleCopyArr[0] = 0;
-    /* tl: open (polish), the image addresses [index + d2_Objs_ptr] where ours has [d2_Objs_ptr + index] (tl:0x4d253c) */
     for (i = 0, shown = 0; i < 0x300; i++) {
       if (d2_Objs_ptr[i].type != 0 && d2_Objs_ptr[i].disabled == 0) {
         cm_DisabledObjsArr[shown] = i;

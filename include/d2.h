@@ -42,8 +42,12 @@ typedef struct
   };
   char pad103;
   int flags; /* 0x104, 0x40: coloured */
+#ifdef DCP_TARGET_tl
+  int w; /* 0x108, a dword (d2_DrawTextLine tl:0x45ecdd) */
+#else
   short w;   /* 0x108, width */
   char pad10a[2];
+#endif
 } D2SEG;
 
 /* data */
@@ -211,10 +215,12 @@ extern D2WIN *d2_LastWindowPtr;   /* 0x6ed980, window created last */
 extern int d2_WindowsOpen;        /* 0x6ed9b4, windows open */
 extern int d2_TextSegFlags;       /* 0x6ed9c0, flags of the next text piece */
 extern D2FADE *d2_FadingsArray[32];      /* 0xf8f0a0, fades (d2_StartFade) */
-extern int
-    cm_iXCellPick; /* 0xfa5f00, text layout x, running x of the piece being laid out */
-extern int
-    cm_CellZPick; /* 0xfa5f04, text layout y, top of the line being laid out */
+/* d2's two helper ints (tentative in d2.c, among d2's commons; the names are ours, chosen for their place in the
+   common order): the window text layout's running x / line top (d2_DrawWindowText), the TL slider's tile counts
+   (horizontal / vertical, d2_DrawSlider tl:0x45b2a0), the fight orders' cell pick (cmfight / cmorders pass their
+   addresses to d3_GetHeightAt) */
+extern int d2_HelpX; /* 0xfa5f00 (tl:0xfd2480) */
+extern int d2_HelpY; /* 0xfa5f04 (tl:0xfd2484) */
 extern float d2_ScreenScale; /* 0x5fe708, screen width / 800 */
 extern int
     d2_PixelFormat; /* 0x5fe720, display colour format code copied from dd_PixelFormat (888 / 565 / 555) */
@@ -379,14 +385,27 @@ int d2_CreatePicObj(
     int pic); /* 0x46cd80, d2_OpenPic (short x, y: callers add in 16 bits and push unextended) */
 #endif
 void d2_ShowPicture(int pic); /* 0x46cfd0 */
+#ifdef DCP_TARGET_tl
+void d2_HidePicture(void); /* tl:0x45d790, the background picture off */
+#endif
 void d2_DrawPic(int x, int y, int pic,
                 D2SURF *surf);         /* 0x46d040, draws a picture */
 void d2_DrawObjCaption(D2OBJ *o);      /* 0x46d220, draws a caption */
+#ifdef DCP_TARGET_tl
+void d2_DrawObjects(int); /* tl:0x45d900 (sv_RunFrame passes 0 for its world frames) */
+#else
 void d2_DrawObjects(void);             /* 0x46d3d0, draws all objects */
+#endif
 void d2_DrawAll(void);                 /* 0x46e150 */
+#ifdef DCP_TARGET_tl /* tl:0x45e430 / tl:0x45e6d0 read the coordinates as dwords */
+int d2_FindWindowAt(int x, int y); /* tl:0x45e430 */
+int d2_HitTestViews(int x, int y); /* tl:0x45e4e0 */
+int d2_HitTest(int x, int y);      /* tl:0x45e6d0 */
+#else
 int d2_FindWindowAt(short x, short y); /* 0x46e190 */
 int d2_HitTestViews(int x, int y);     /* 0x46e260 */
 int d2_HitTest(short x, short y);      /* 0x46e460 */
+#endif
 void d2_ClearScreen(void);             /* 0x46e990 */
 void d2_DrawTextLine(
     int a, int y, D2SURF *surf, int win, char nojustify, int flags, int x,
@@ -408,8 +427,12 @@ void d2_CreateScrollButtons(int x, int y, int win, int obj,
 int d2_CreateWindow();  /* 0x472390, creates a window, its index; -1 none free, 0 no surface. @original why: d2.c defines it K&R style (short x, y, w; int h; unsigned int flags); every caller, d2.c's own after the definition too, pushes promoted ints (movsx; byte-matched d2_CreateChildWindow) */
 /* clang-format on */
 void d2_ScrollWindowBy(int a, int b, int win); /* 0x472760, scrolls a window */
+#ifdef DCP_TARGET_tl
+void d2_ResizeWindow(int w, int h, int win); /* tl:0x4623d0, the size as dwords */
+#else
 void d2_ResizeWindow(short w, short h,
                      int win); /* 0x472800, resizes a window */
+#endif
 void d2_FinishFades(void);     /* 0x472a60 */
 #ifdef DCP_TARGET_tl
 int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
@@ -455,8 +478,12 @@ int d2_CreateScreenText(int x, int y,
 int d2_CreateScreenText(short x, short y,
                         char *text); /* 0x473860, text label on the screen */
 #endif
+#ifdef DCP_TARGET_tl
+int d2_CreateWinCaption(int x, int y, char *text, int win); /* tl:0x463350 */
+#else
 int d2_CreateWinCaption(short x, short y, char *text,
                         int win); /* 0x473980, caption object on a window */
+#endif
 void d2_ReplaceInputText(int obj, char *text); /* 0x473b30 */
 int d2_Open(int unk, int w, int h, char *dir,
             char *file); /* 0x473c10, init: allocations, reads the gfx file */

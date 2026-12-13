@@ -299,7 +299,10 @@ void ts_LoadAnim(TSTEXTURE *tex, TSFLAGS flags, unsigned char opts,
 /* tl:0x451560, loads a texture or adds a reference to it; a loaded texture with other parameters is
    shared through an alias slot. The TL keeps the file's format: DXT1, DXT3 for a "_NM" texture, and the
    colour key flags.b[1]. Open: the two inline strcpy of the file path store through [edx + eax] in the image
-   ([eax + edx] here and in the exe's tex_Load); the local order, ok / path declared first: no change */
+   ([eax + edx] here and in the exe's tex_Load); the local order, ok / path declared first: no change. The d3 polish
+   pass tried (= control): int / unsigned / long / short for h, w, bpp, i, ok; char / int for f69 .. f0 (char moves
+   other code, int all of it); 5..40 dead `if (0) strcpy(copy, name)`; the else arm's four stores in all orders;
+   ts_AllocSlot after the copies; 0..63 dummy externs in front (no declaration set flips it) */
 
 TSTEXTURE *tex_Load(char *name, TSFLAGS flags, unsigned char opts,
                     unsigned char fmt) {
@@ -589,9 +592,8 @@ char tex_SetFormat(TSTEXTURE *tex, int format) {
   return 0;
 }
 /* tl:0x452080, creates an empty texture slot (name, size, flags) with its D3D8 texture in format (usage passed
-   through). Open (draft): the image loads format into edi and the flags into eax after the size product and stores
-   refs / group before the bitfields; 34 orders of the stores (colour key, format, refs / group / anim placed
-   early or late) gave 136 .. 162 differing, none closer */
+   through); the texture pointer cleared first (a move-one-statement round: that one statement moves every store
+   of the block into the image's order) */
 
 TSTEXTURE *tex_Create(char *name, int size, int format, int usage,
                       TSFLAGS flags, unsigned char f0, unsigned char f6a,
@@ -604,13 +606,13 @@ TSTEXTURE *tex_Create(char *name, int size, int format, int usage,
     return 0;
   D3_ZERO_AT(tex, sizeof(tex));
   strncpy(tex->name, name, 0x3f);
+  tex->d3dtex = 0;
   tex->size = size;
   tex->origsize = size;
   tex->mask = size * size - 1 | size - 1;
   tex->flags = flags;
   tex->colorkey = flags.b[1] << 16 | flags.b[1] << 8 | flags.b[1];
   tex->format = format;
-  tex->d3dtex = 0;
   tex->src = 0;
   tex->wrap = f0;
   tex->f6a = f6a;

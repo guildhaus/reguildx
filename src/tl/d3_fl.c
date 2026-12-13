@@ -76,13 +76,12 @@ void d3fl_FreeTiles(D3FLMAP *map) {
     }
 }
 /* tl:0x434740, creates the tiles' D3D resources: a water tile's dynamic vertex buffer and the type meshes with
-   their index (and blend attribute) buffers, then fills the vertices (d3fl_MakeLight) 
-   Draft: two stack slots swapped (ebp-8 / -0xc), 9 bytes. */
+   their index (and blend attribute) buffers, then fills the vertices (d3fl_MakeLight). The attribute pointer a is
+   a block local (its slot below the layer pointer's, ebp-0xc, tl:0x4348d7). */
 void d3fl_Inflate(D3FLMAP *map) {
   D3FLTILE *t;
   D3FLLAYER *l;
   void *p;
-  DWORD *a;
   int i, j, k;
 
   for (j = 0; j < 8; j++)
@@ -115,6 +114,8 @@ void d3fl_Inflate(D3FLMAP *map) {
           D3FL_COPY_TO(p, l->blendIdx, l->nBlendFaces * 3 * sizeof(WORD));
           l->blend->lpVtbl->UnlockIndexBuffer(l->blend);
           if (l->blendAttr) {
+            DWORD *a;
+
             l->blend->lpVtbl->LockAttributeBuffer(l->blend, D3DLOCK_DISCARD, &a);
             D3FL_COPY_TO(a, l->blendAttr, l->nBlendFaces * sizeof(DWORD));
             l->blend->lpVtbl->UnlockAttributeBuffer(l->blend);
@@ -140,8 +141,6 @@ void d3fl_Exit(void) {
    its water data), the height / type / water / light / uv arrays, the regions' textures and the divide arrays,
    then the map itself */
 void d3fl_FreeMap(D3FLMAP *map) {
-  D3FLTILE *t;
-  D3FLLAYER *l;
   int i, j, k;
 
   for (i = 0; i < 8; i++)
@@ -149,49 +148,48 @@ void d3fl_FreeMap(D3FLMAP *map) {
       tex_Release(map->tex[i]);
   for (j = 0; j < 8; j++)
     for (i = 0; i < 8; i++) {
-      t = &map->tiles[j][i];
-      if (t->water) {
-        mem_Free(t->wregions);
-        t->wregions = 0;
-        mem_Free(t->wtregs);
-        t->wtregs = 0;
-        if (t->wib) {
-          d8_RefCount = t->wib->lpVtbl->Release(t->wib);
-          t->wib = 0;
+      if (map->tiles[j][i].water) {
+        mem_Free(map->tiles[j][i].wregions);
+        map->tiles[j][i].wregions = 0;
+        mem_Free(map->tiles[j][i].wtregs);
+        map->tiles[j][i].wtregs = 0;
+        if (map->tiles[j][i].wib) {
+          d8_RefCount = map->tiles[j][i].wib->lpVtbl->Release(map->tiles[j][i].wib);
+          map->tiles[j][i].wib = 0;
         }
-        if (t->wvb) {
-          d8_RefCount = t->wvb->lpVtbl->Release(t->wvb);
-          t->wvb = 0;
+        if (map->tiles[j][i].wvb) {
+          d8_RefCount = map->tiles[j][i].wvb->lpVtbl->Release(map->tiles[j][i].wvb);
+          map->tiles[j][i].wvb = 0;
         }
       }
-      for (k = 0, l = t->layers; k < 8; k++, l++) {
-        if (l->unique) {
-          d8_RefCount = l->unique->lpVtbl->Release(l->unique);
-          l->unique = 0;
+      for (k = 0; k < 8; k++) {
+        if (map->tiles[j][i].layers[k].unique) {
+          d8_RefCount = map->tiles[j][i].layers[k].unique->lpVtbl->Release(map->tiles[j][i].layers[k].unique);
+          map->tiles[j][i].layers[k].unique = 0;
         }
-        if (l->blend) {
-          d8_RefCount = l->blend->lpVtbl->Release(l->blend);
-          l->blend = 0;
+        if (map->tiles[j][i].layers[k].blend) {
+          d8_RefCount = map->tiles[j][i].layers[k].blend->lpVtbl->Release(map->tiles[j][i].layers[k].blend);
+          map->tiles[j][i].layers[k].blend = 0;
         }
-        if (l->uniqueVerts) {
-          mem_Free(l->uniqueVerts);
-          l->uniqueVerts = 0;
+        if (map->tiles[j][i].layers[k].uniqueVerts) {
+          mem_Free(map->tiles[j][i].layers[k].uniqueVerts);
+          map->tiles[j][i].layers[k].uniqueVerts = 0;
         }
-        if (l->blendVerts) {
-          mem_Free(l->blendVerts);
-          l->blendVerts = 0;
+        if (map->tiles[j][i].layers[k].blendVerts) {
+          mem_Free(map->tiles[j][i].layers[k].blendVerts);
+          map->tiles[j][i].layers[k].blendVerts = 0;
         }
-        if (l->uniqueIdx) {
-          mem_Free(l->uniqueIdx);
-          l->uniqueIdx = 0;
+        if (map->tiles[j][i].layers[k].uniqueIdx) {
+          mem_Free(map->tiles[j][i].layers[k].uniqueIdx);
+          map->tiles[j][i].layers[k].uniqueIdx = 0;
         }
-        if (l->blendIdx) {
-          mem_Free(l->blendIdx);
-          l->blendIdx = 0;
+        if (map->tiles[j][i].layers[k].blendIdx) {
+          mem_Free(map->tiles[j][i].layers[k].blendIdx);
+          map->tiles[j][i].layers[k].blendIdx = 0;
         }
-        if (l->blendAttr) {
-          mem_Free(l->blendAttr);
-          l->blendAttr = 0;
+        if (map->tiles[j][i].layers[k].blendAttr) {
+          mem_Free(map->tiles[j][i].layers[k].blendAttr);
+          map->tiles[j][i].layers[k].blendAttr = 0;
         }
       }
     }
@@ -252,8 +250,8 @@ void d3fl_Fill(unsigned char *map, int size, int x, int y, unsigned char from,
   if (y - 1 >= 0 && map[(y - 1) * size + x] == from)
     d3fl_Fill(map, size, x, y - 1, from, to);
 }
-/* tl:0x434d30, the index of a tile's water point at x, y in its vertex buffer, or -1 
-   Draft: the image compares the region's byte with al (-1 in eax), 27 bytes after it. */
+/* tl:0x434d30, the index of a tile's water point at x, y in its vertex buffer, or -1; a row's region byte still
+   0xff gets flag (unsigned: the compare takes the -1 of idx in al) */
 
 int d3fl_WaterPoint(D3FLTILE *t, int x, int y, char flag) {
   int idx = -1;
@@ -262,7 +260,7 @@ int d3fl_WaterPoint(D3FLTILE *t, int x, int y, char flag) {
   if (t && t->wregions) {
     for (r = t->wregions; r->y >= 0; r++)
       if (y == r->y && x >= r->x0 && x <= r->x1) {
-        if (r->flag == -1)
+        if (r->flag == 0xff)
           r->flag = flag;
         idx = r->idx - r->x0 + x;
         break;
@@ -301,7 +299,11 @@ char d3fl_SameType(D3FLMAP *map, int x, int y, int n) {
   return 1;
 }
 /* tl:0x434e90, the divide maps: per map quad, which diagonal splits it (bit 7) and whether all its
-   corners have the same tile type (bit 6); then the height range of each tile */
+   corners have the same tile type (bit 6); then the height range of each tile.
+   Draft (tl, 28 bytes): the level loop's divide store after d3fl_SameType (tl:0x43505a) takes its registers in
+   the other order. The d3 polish pass swept the exe's dead probe blocks below: the first block's product lines
+   70..94 and the second block's 0..40 (only the present 82 + 1 keep the layout; nothing reaches the image's
+   order); 0..63 dummy externs: no change */
 
 void d3fl_MakeDivide(D3FLMAP *map) {
   unsigned char step[3] = {1, 2, 4};
@@ -519,8 +521,11 @@ void d3fl_MakeDivide(D3FLMAP *map) {
    byte; random texture coordinates inside the tile, "d3fl:TexUVs") and triangles of its cells: the cells with that
    type at all four corners (unique) and those with it at one to three corners (blend). blendVerts is freed
    twice, as in the image (tl:0x43560c / 0x435628). 
-   Draft: structure as the image (allocations, rand calls and frees in order); ebx = 0 is held in the image,
-   the stack slots and the corner blocks' order differ. */
+   The corner tests index map->types per row (tl:0x4353f3 / 0x435731: the row below recomputed as (y + 1) *
+   size + x, the row's first byte a CSE in a frame slot), no cell pointer.
+   The layer's counts are cleared nBlendVerts first (tl:0x4355eb, the chain written from nUniqueFaces).
+   Draft: structure as the image (allocations, rand calls and frees in order); ours holds 0 in ebx (the image
+   none, R spilled and reloaded around the frees at tl:0x4355ff), the stack slots differ. */
 
 void d3fl_BuildLayers(D3FLMAP *map) {
   D3FLLAYER *R;
@@ -560,9 +565,10 @@ void d3fl_BuildLayers(D3FLMAP *map) {
         for (y = map->n * ty; y < min(map->size - 1, (ty + 1) * map->n); y++)
           for (x = map->n * tx; x < min(map->size - 1, (tx + 1) * map->n); x++)
             for (k = 0, m = mask; k < 8; k++, m >>= 1) {
-              c = &map->types[y * map->size + x];
-              if ((c[0] == k || c[1] == k || c[map->size] == k || c[map->size + 1] == k) &&
-                  (c[0] != k || c[1] != k || c[map->size] != k || c[map->size + 1] != k)) {
+              if ((map->types[y * map->size + x] == k || map->types[y * map->size + x + 1] == k ||
+                   map->types[(y + 1) * map->size + x] == k || map->types[(y + 1) * map->size + x + 1] == k) &&
+                  (map->types[y * map->size + x] != k || map->types[y * map->size + x + 1] != k ||
+                   map->types[(y + 1) * map->size + x] != k || map->types[(y + 1) * map->size + x + 1] != k)) {
                 ovr[(y - map->n * ty) * map->n + x - map->n * tx] |= 0x10;
                 if ((m & 1) == 1)
                   ovr[(y - map->n * ty) * map->n + x - map->n * tx]++;
@@ -592,7 +598,7 @@ void d3fl_BuildLayers(D3FLMAP *map) {
       for (k = 0; k < 8; k++) {
         R = &map->tiles[ty][tx].layers[k];
         nblend = nunique = 0;
-        R->nBlendVerts = R->nUniqueVerts = R->nBlendFaces = R->nUniqueFaces = 0;
+        R->nUniqueFaces = R->nBlendFaces = R->nUniqueVerts = R->nBlendVerts = 0;
         if (R->uniqueVerts) {
           mem_Free(R->uniqueVerts);
           R->uniqueVerts = 0;
@@ -621,11 +627,12 @@ void d3fl_BuildLayers(D3FLMAP *map) {
         D3_ZERO_AT(mat, map->n * map->n);
         for (y = map->n * ty; y < min(map->size - 1, (ty + 1) * map->n); y++)
           for (x = map->n * tx; x < min(map->size - 1, (tx + 1) * map->n); x++) {
-            c = &map->types[y * map->size + x];
-            if (c[0] == k && c[1] == k && c[map->size] == k && c[map->size + 1] == k) {
+            if (map->types[y * map->size + x] == k && map->types[y * map->size + x + 1] == k &&
+                map->types[(y + 1) * map->size + x] == k && map->types[(y + 1) * map->size + x + 1] == k) {
               mat[(y - map->n * ty) * map->n + x - map->n * tx] = 1;
               nunique++;
-            } else if (c[0] == k || c[1] == k || c[map->size] == k || c[map->size + 1] == k) {
+            } else if (map->types[y * map->size + x] == k || map->types[y * map->size + x + 1] == k ||
+                       map->types[(y + 1) * map->size + x] == k || map->types[(y + 1) * map->size + x + 1] == k) {
               mat[(y - map->n * ty) * map->n + x - map->n * tx] = 2;
               nblend++;
             }
@@ -1001,11 +1008,7 @@ void d3fl_PrepareWater(D3FLMAP *map) {
             f.all = 0;
             f.b[0] = 0xac;
             if (tex = tex_Load("EF_WASS_06A_2T_W_AN0", f, 0, 0))
-#ifdef DCP_TARGET_tl
               tex_Reload(tex);
-#else
-              tex_Reload(tex, 0);
-#endif
           }
           for (j = first; j < map->nregions; j++) {
             regs[j].tex = regs[j].tex2 = tex;
@@ -1114,7 +1117,8 @@ void d3fl_PrepareWater(D3FLMAP *map) {
                 k = cmask[(y & map->mask) * map->size + (x & map->mask)];
                 if (!seen[k]) {
                   seen[k] = 1;
-                  if (k < 0xff)
+                  /* unsigned: jae at tl:0x437340 */
+                  if ((unsigned)k < 0xff)
                     n++;
                 }
               }
@@ -1127,7 +1131,9 @@ void d3fl_PrepareWater(D3FLMAP *map) {
               t->wtregs = mem_Alloc(n * sizeof(D3FLTREG), "d3fl:TileRegions");
             nidx = 0;
             t->wib->lpVtbl->Lock(t->wib, 0, 0, (BYTE **)&ip, 0);
-            for (reg = 0, n = 0; reg < 256; reg++)
+            /* the regions below 0xff (cmask's no-water mark): the row offset stops at
+               0x156a8 = 0xff * 0x158 (tl:0x4376ef) */
+            for (reg = 0, n = 0; reg < 0xff; reg++)
               if (seen[reg]) {
                 start = nidx;
                 vmin = 0x40000000;
@@ -1169,7 +1175,7 @@ void d3fl_PrepareWater(D3FLMAP *map) {
             pos = 0;
             r = t->wregions;
             while (r->y != -1)
-              if (r->flag == -1) {
+              if (r->flag == 0xff) {
                 sprintf(msg,
                         "PrepareFloorWater: removed region @ %i:[%i - %i] idx "
                         "%i (hsize = %i)",
@@ -1317,15 +1323,15 @@ char d3fl_LightCB(D3OBJECT *obj, void *ctx) {
     lv = map->light[idx];                                                      \
     f = (lv & 0x7f) * 2.0f;                                                    \
     if (lv & 0x80) {                                                           \
-      d3fl_FtoI2(f * map->ambient[0] + d3_AmbientColor.x + d3_SunColor.x,     \
+      d3fl_FtoI2((f * map->ambient[0] + d3_AmbientColor.x) + d3_SunColor.x,   \
                  (int *)&rc);                                                  \
       if (rc > 0xff)                                                           \
         rc = 0xff;                                                             \
-      d3fl_FtoI2(f * map->ambient[1] + d3_AmbientColor.y + d3_SunColor.y,     \
+      d3fl_FtoI2((f * map->ambient[1] + d3_AmbientColor.y) + d3_SunColor.y,   \
                  (int *)&gc);                                                  \
       if (gc > 0xff)                                                           \
         gc = 0xff;                                                             \
-      d3fl_FtoI2(f * map->ambient[2] + d3_AmbientColor.z + d3_SunColor.z,     \
+      d3fl_FtoI2((f * map->ambient[2] + d3_AmbientColor.z) + d3_SunColor.z,   \
                  (int *)&bc);                                                  \
       if (bc > 0xff)                                                           \
         bc = 0xff;                                                             \
@@ -1344,7 +1350,11 @@ char d3fl_LightCB(D3OBJECT *obj, void *ctx) {
 
 /* tl:0x437af0, the light map: bit 7 = lit by a point light (d3fl_LightCB), bits 0..6 = sun shade by the
    terrain normal; then the vertices of the tiles' type meshes 
-   Draft: 0x20 longer, the frame is 0x14 larger in the image; slots and the vertex loops' registers differ. */
+   The lit color sums are parenthesized (f * ambient + AmbientColor) + SunColor: the image adds AmbientColor first
+   and hoists that common head of both arms above the bit 7 test (tl:0x437e40 fadd AmbientColor before the jns); the
+   bare sum ranks SunColor first and leaves the head in the arms (0x20 longer, d3fl_DrawWater's vertex loop 0x10).
+   Draft at the image's size (raw 10 longer): the frame is 0x14 larger in the image; slots and the vertex loops'
+   registers differ. */
 
 void d3fl_MakeLight(D3FLMAP *map) {
   D3FLLIGHTCTX ctx;
@@ -1741,7 +1751,7 @@ void d3fl_DrawWater(D3FLMAP *map, D3FLTILE *t) {
       p.y = map->zAxisY * fy;
       p.z = map->negScale * fy;
       f = (float)r->x0;
-      reg = &map->regions[(unsigned char)r->flag];
+      reg = &map->regions[r->flag];
       p.x = map->scale * f + p.x;
       p.y = map->xAxisY * f + p.y;
       p.z = map->xAxisZ * f + p.z;
@@ -1771,13 +1781,13 @@ void d3fl_DrawWater(D3FLMAP *map, D3FLTILE *t) {
           l = map->light[idx];
           f = (l & 0x7f) * 2.0f;
           if (l & 0x80) {
-            d3fl_FtoI2(f * map->ambient[0] + d3_AmbientColor.x + d3_SunColor.x, (int *)&rc);
+            d3fl_FtoI2((f * map->ambient[0] + d3_AmbientColor.x) + d3_SunColor.x, (int *)&rc);
             if (rc > 0xff)
               rc = 0xff;
-            d3fl_FtoI2(f * map->ambient[1] + d3_AmbientColor.y + d3_SunColor.y, (int *)&gc);
+            d3fl_FtoI2((f * map->ambient[1] + d3_AmbientColor.y) + d3_SunColor.y, (int *)&gc);
             if (gc > 0xff)
               gc = 0xff;
-            d3fl_FtoI2(f * map->ambient[2] + d3_AmbientColor.z + d3_SunColor.z, (int *)&bc);
+            d3fl_FtoI2((f * map->ambient[2] + d3_AmbientColor.z) + d3_SunColor.z, (int *)&bc);
             if (bc > 0xff)
               bc = 0xff;
           } else {
@@ -1836,7 +1846,10 @@ void d3fl_DrawWaters(D3FLMAP *map, char animate) {
   d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZBIAS, 16);
 }
 /* tl:0x439a10, d3_Render's: puts the map axes into camera space, culls the tiles against the view (lodLevel 0:
-   culled, 1: visible) and counts their meshes' triangles and vertices; returns the number of visible tiles */
+   culled, 1: visible) and counts their meshes' triangles and vertices; returns the number of visible tiles. The
+   distance through a float local d (the image pops c before the store, tl:0x439cb7). Open (21 bytes): the image
+   issues the prologue's push edi and n = 0 after the first product (tl:0x439a33); n = 0 at every statement of the
+   head and the subtractions' loads parenthesized (27 rows) did not move them */
 
 int d3fl_Prepare(D3FLMAP *map) {
   D3OBJECT *cam;
@@ -1847,6 +1860,7 @@ int d3fl_Prepare(D3FLMAP *map) {
   int i, k, n = 0;
   float dx0, dy0, dz0;
   D3VECTOR4 c;
+  float d;
 
   cam = d3_pCamera;
   dx0 = map->orgx - cam->pos.x;
@@ -1887,7 +1901,8 @@ int d3fl_Prepare(D3FLMAP *map) {
         t->center.x = c.x;
         t->center.y = c.y;
         t->center.z = c.z;
-        t->centerDist = (float)sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
+        d = (float)sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
+        t->centerDist = d;
       }
       for (k = 0, l = t->layers; k < 8; k++, l++) {
         if (l->blend) {
@@ -1912,12 +1927,13 @@ int d3fl_Prepare(D3FLMAP *map) {
 }
 /* tl:0x439dc0, d3_Render's: draws the visible tiles' meshes in the map's world transform, type by type: first the
    cells of one type opaque, then the blend meshes of the tiles' base types opaque with the vertices' alpha, then the
-   other blend meshes blended without z writes (subset 1 a second time) */
+   other blend meshes blended without z writes (subset 1 a second time). The third pass's own counter n gives its
+   [edi + esi] addresses (tl:0x439fe1) */
 
 void d3fl_DrawTiles(D3FLMAP *map) {
   D3DXMATRIX m;
   D3FLTILE *t;
-  unsigned int k;
+  unsigned int k, n;
   int i, j;
 
   if (d3_pCamera) {
@@ -1951,17 +1967,17 @@ void d3fl_DrawTiles(D3FLMAP *map) {
       }
     d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZWRITEENABLE, FALSE);
     d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_DESTBLEND, D3DBLEND_ONE);
-    for (k = 0; k < 8; k++)
-      if (map->tex[k]) {
-        d8_Device->lpVtbl->SetTexture(d8_Device, 0, (IDirect3DBaseTexture8 *)map->tex[k]->d3dtex);
+    for (n = 0; n < 8; n++)
+      if (map->tex[n]) {
+        d8_Device->lpVtbl->SetTexture(d8_Device, 0, (IDirect3DBaseTexture8 *)map->tex[n]->d3dtex);
         for (j = 0; j < 8; j++)
           for (i = 0; i < 8; i++) {
             t = &map->tiles[j][i];
-            if (t->lodLevel > 0 && t->layers[k].blend) {
-              if (t->layers[k].mode != 1)
-                t->layers[k].blend->lpVtbl->DrawSubset(t->layers[k].blend, 0);
-              if (t->layers[k].blendAdd > 0)
-                t->layers[k].blend->lpVtbl->DrawSubset(t->layers[k].blend, 1);
+            if (t->lodLevel > 0 && t->layers[n].blend) {
+              if (t->layers[n].mode != 1)
+                t->layers[n].blend->lpVtbl->DrawSubset(t->layers[n].blend, 0);
+              if (t->layers[n].blendAdd > 0)
+                t->layers[n].blend->lpVtbl->DrawSubset(t->layers[n].blend, 1);
             }
           }
       }
@@ -2043,12 +2059,12 @@ char map_Pick(D3FLMAP *map, D3VECTOR *pos, char lod, int *px, int *py,
 }
 /* tl:0x43a430, the map point nearest to the screen position x, y within r pixels (weighted by depth), projected
    through the map's world transform: returns its map position as y << 16 | x and its screen position in out, or
-   -1 
-   Draft: 63 bytes from +0x20e (the depth weight's registers). */
+   -1. The projected point w is a block local of the inner loop (the *h load ahead of its stores: w has not
+   escaped yet, tl:0x43a63e); dy before dx, h stepped before i. */
 
 int map_PickScreen(D3FLMAP *map, int x, int y, float r, D3VECTOR *out) {
   D3DXMATRIX m, ident;
-  D3DXVECTOR3 s, w;
+  D3DXVECTOR3 s;
   D3VECTOR4 p, q;
   unsigned char *h;
   int tx, ty, i, j, ret;
@@ -2078,15 +2094,17 @@ int map_PickScreen(D3FLMAP *map, int x, int y, float r, D3VECTOR *out) {
           q.x = p.x;
           q.y = p.y;
           q.z = p.z;
-          for (i = 0; i < map->n; i++, h++) {
+          for (i = 0; i < map->n; h++, i++) {
+            D3DXVECTOR3 w;
+
             w.x = q.x;
-            w.z = q.z;
             w.y = *h * map->hscale + q.y;
+            w.z = q.z;
             D3DXVec3Project(&s, &w, &d3d_Viewport, &d3d_Projection, &ident, &m);
             if (s.x >= d3d_Viewport.X && s.x <= d3d_Viewport.X + d3d_Viewport.Width && s.y >= d3d_Viewport.Y &&
                 s.y <= d3d_Viewport.Y + d3d_Viewport.Height && s.z >= 0.0f && s.z < 1.0f) {
-              dx = x - s.x;
               dy = y - s.y;
+              dx = x - s.x;
               d = dx * dx + dy * dy;
               if (d < r2) {
                 f = (float)sqrt(d) / r * (s.z / d3_fZMax);
@@ -2118,22 +2136,12 @@ int map_Region(D3FLMAP *map, int x, int y) {
   if (x > 0 && y > 0 && x < map->size && y < map->size)
     for (r = map->tiles[y / map->n][x / map->n].wregions; r && r->y >= 0; r++)
       if (y == r->y && x >= r->x0 && x <= r->x1)
-        return (unsigned char)r->flag;
+        return r->flag;
   return -1;
 }
 
-/* unlinked, removed by /OPT:REF: the first user of 6.0f (d3_fl's literal between d3fl_UpdateTiles' 16.0f and
-   d3fl_FarDist's 1e10; its first surviving user is am): 1 when the map point under pos lies in a water region
-   and its ground is more than 6 units below level */
-
-char map_UnderWater(D3FLMAP *map, D3VECTOR *pos, float level) {
-  int x, y;
-  float h;
-
-  if (!map_Pick(map, pos, 1, &x, &y, &h))
-    return 0;
-  return map_Region(map, x, y) > 0 && h + 6.0f < level;
-}
+/* the exe's map_UnderWater (unlinked, the first user of 6.0f there) is not in the TL's unit: the TL's d3_fl literals
+   go from 16.0f to the double 1e10 (tl:0x615be0) without it; 6.0f lies at tl:0x617054, a game unit's */
 /* tl:0x43a910, distance along the view rays to the edge of the map volume (4 planes through the corners) */
 float d3fl_FarDist(D3FLMAP *map, D3VECTOR *pos, D3MATRIX *m) {
   D3VECTOR4 pl[4];

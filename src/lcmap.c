@@ -307,6 +307,9 @@ void ai_PlaceMapControls(int screen, int id) {
    the request filter (ai_PassesMapPickFilter) is greyed out; then the crests. With the flag 4 the ambush spots
    (picture 0x550) and with 8 the building placement sites (0x54f) are added; the window scrolls to the player's
    building (else the fallback building, else the camera), clamped to the map. */
+/* Open (tl): 1 byte, the base / index order of one store at tl:+0x972 (an optimizer temp whose id would have to
+   sort below the global's, (id & 0x3ff) < 0x17); disabled trace lines move it only in steps of 32 ids (1..39
+   lines tried); not declaration-set sensitive (0..63 externs). */
 void ai_BuildTownMap(LCMAPWIN *m) {
   struct D3SM *hm;
   int x;
@@ -774,10 +777,10 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
       py = (int)((float)(ai_HMap / 2) + originY + edgeY);
       if (m->controls[i] == -1) {
         if (ch->obj->type != 1 || ch->transport != 0) {
-#ifdef DCP_TARGET_tl /* the TL creates the mark in each branch (tl:0x595f31 / 0x596050), no shared pic.
-   Open (tl): our compile cross-jumps the two branches' tails into one (ours +0x331 jmp); the TL's second branch
-   schedules its first clip store differently (tl:0x59605f), so the tails stay apart. Also m in ebp, not edi (prologue
-   tl:0x595c0d). Tried: the combined condition, gotos in the second branch. */
+#ifdef DCP_TARGET_tl /* the TL creates the mark in each branch (tl:0x595f31 / 0x596050), no shared pic. The
+   second branch's picture goes through pic (tl:0x59603a: the scratch rover one step on, so its first clip store
+   loads d2_LastWindowPtr ahead of the index, tl:0x596065) and the two tails stay apart; with the picture inline in
+   both our compile cross-jumped the tails (219 bytes short). */
           if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
             bld = owner->bld;
             if (bld == 0 || bld->owner == 0xffff)
@@ -801,7 +804,8 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
             kind = rec->kind;
             if (kind != 6 && kind != 7 && kind != 5)
               goto removed;
-            m->controls[i] = d2_CreatePicObj(d2_LastWindowPtr->x + px, d2_LastWindowPtr->y + py, rec->ref54 - 0x53);
+            pic = rec->ref54 - 0x53;
+            m->controls[i] = d2_CreatePicObj(d2_LastWindowPtr->x + px, d2_LastWindowPtr->y + py, pic);
             if (m->controls[i] == -1)
               continue;
             d2_Objs_ptr[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
@@ -810,7 +814,6 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
             d2_Objs_ptr[m->controls[i]].clipy1 = d2_LastWindowPtr->h + d2_LastWindowPtr->y;
             d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
           }
-        }
 #else
           if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
             bld = owner->bld;
@@ -837,11 +840,16 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
           d2_Objs_ptr[m->controls[i]].clipy1 =
               d2_LastWindowPtr->h + d2_LastWindowPtr->y;
           d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
-        }
 #endif
+        }
       } else if (ch->obj->type != 1 || ch->transport != 0) {
+#ifdef DCP_TARGET_tl /* the scroll offsets as dwords (tl:0x596140 sub ecx, dword [edx+0x258]) */
+        d2_MoveObj(d2_LastWindowPtr->x - d2_LastWindowPtr->scrollX + px,
+                   d2_LastWindowPtr->y - win->scrollY + py, m->controls[i]);
+#else
         d2_MoveObj(d2_LastWindowPtr->x - d2_LastWindowPtr->scrollx + px,
                    d2_LastWindowPtr->y - win->scrolly + py, m->controls[i]);
+#endif
         d2_Objs_ptr[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
         d2_Objs_ptr[m->controls[i]].clipx1 =
             d2_LastWindowPtr->w + d2_LastWindowPtr->x;

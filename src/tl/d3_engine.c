@@ -110,6 +110,7 @@ void d3_LightSetup(float r, float scale, D3VECTOR4 *pts, D3MATRIX *posm, D3MATRI
 extern D3OBJECT *d3l_Visible;                     /* tl:0x661a0c, d3_light */
 ID3DXMesh *d3anim_GetMesh(D3SURF *s, float *radius); /* tl:0x42fe50, d3_anim */
 void d3fl_Init(char mips, char shift);           /* tl:0x434990, d3_fl */
+void tex_Init(int count, int mips);              /* tl:0x450f90, ts_texture */
 int d3fl_Prepare(struct D3FLMAP *map);            /* tl:0x439a10, d3_fl */
 void d3fl_DrawTiles(struct D3FLMAP *map);         /* tl:0x439dc0, d3_fl */
 void d3fl_DrawWaters(struct D3FLMAP *map, char water); /* tl:0x439930, d3_fl */
@@ -233,81 +234,6 @@ char d3_ForEachObject2(D3SCENE *scene, D3OBJECT *obj, unsigned int mask,
   return 1;
 }
 
-/* 0x438f60, projects the visible vertices of a mesh to the screen, sets fog and flat colors, and
-culls back faces. */
-void d3_ProjectMesh(D3OBJECT *obj) {
-  unsigned int n = obj->info->nkeys;
-  unsigned int i;
-  D3VERTEX *v;
-  D3TRI *t;
-  D3VERTEX *v0, *v1, *v2;
-  float rhw;
-  unsigned long col;
-
-  if (d3_Hardware) {
-    if (d3_FogOn) {
-      for (i = 0, v = obj->info->keys; i < n; i++, v++) {
-        if (v->flags & 0x80) {
-          rhw = 1.0f / v->z;
-          v->sx = d3_ScaleXVal * v->x * rhw + d3_XCenter;
-          v->sy = d3e_ScaleY * v->y * rhw + d3_flCentreY;
-          v->color = v->specular;
-          v->rhw = rhw;
-          d3_Dist2 = (double)v->x * v->x + v->y * v->y + (double)v->z * v->z;
-          v->fog = (unsigned char)(d3_Dist2 > d3e_FogBegin2
-                                       ? 255.0 - min(255.0, (sqrt(d3_Dist2) -
-                                                             d3_FogBegin_val) *
-                                                                d3_FogFactor)
-                                       : 255.0);
-        }
-      }
-    } else {
-      for (i = 0, v = obj->info->keys; i < n; i++, v++) {
-        if (v->flags & 0x80) {
-          rhw = 1.0f / v->z;
-          v->sx = d3_ScaleXVal * v->x * rhw + d3_XCenter;
-          v->sy = d3e_ScaleY * v->y * rhw + d3_flCentreY;
-          v->color = v->specular;
-          v->rhw = rhw;
-        }
-      }
-    }
-    if (obj->type >= 5) {
-      if (obj->type == 8)
-        col = 0x1f1fff;
-      else
-        col = D3DCOLOR_XRGB((unsigned char)obj->lightColor.x,
-                       (unsigned char)obj->lightColor.y,
-                       (unsigned char)obj->lightColor.z);
-      for (i = 0, v = obj->info->keys; i < n; i++, v++)
-        v->color = col;
-    }
-  } else {
-    for (i = 0, v = obj->info->keys; i < n; i++, v++) {
-      if (v->flags & 0x80) {
-        rhw = 1.0f / v->z;
-        v->c.r = v->s.r >> 2;
-        v->sx = d3_ScaleXVal * v->x * rhw + d3_XCenter;
-        v->sy = d3e_ScaleY * v->y * rhw + d3_flCentreY;
-        v->rhw = rhw;
-      }
-    }
-  }
-  n = obj->info->ntris;
-  for (i = 0, t = obj->info->tris; i < n; i++, t++) {
-    if (t->flags & 0x80) {
-      v0 = t->v[0];
-      v1 = t->v[1];
-      v2 = t->v[2];
-      if (t->flags & 0x10)
-        t->flags |= 0x40;
-      else if (((double)v0->sx - v1->sx) * ((double)v0->sy - v2->sy) <
-                   (v0->sx - v2->sx) * (v0->sy - v1->sy) &&
-               !(t->drawFlags & 4))
-        t->flags &= 0x7f;
-    }
-  }
-}
 /* 0x4391d0, sets up the view frustum planes (d3_Planes), the corner directions (d3engine_Frustum) and the
    plane lists of the 64 clip codes (d3engine_ClipInfo_tbl).
    */
@@ -485,137 +411,8 @@ unsigned char d3_ClipObject(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
   }
   return d3_ClipBox(box, &obj->material->zMin, &obj->material->zMax);
 }
-/* 0x439a60, clips the vertices of a mesh against the planes selected in mask and marks the triangles
-   (and their vertices) that are not completely outside one plane as visible. */
 
-void d3_ClipMesh(D3CLIP mask, D3VERTEX *v, int nverts, D3TRI *t, int ntris) {
-  D3CLIP *c;
-  D3VERTEX *v0, *v1, *v2;
-  int i;
 
-  for (i = 0; i < nverts; i++) {
-    c = &v[i].clip;
-    c->raw = 0;
-    if (mask.left)
-      c->left =
-          d3_Planes[0].x * v[i].x + d3_Planes[0].z * v[i].z < d3_Planes[0].w;
-    if (mask.right)
-      c->right =
-          d3_Planes[1].x * v[i].x + d3_Planes[1].z * v[i].z < d3_Planes[1].w;
-    if (mask.top)
-      c->top =
-          d3_Planes[2].z * v[i].z + d3_Planes[2].y * v[i].y < d3_Planes[2].w;
-    if (mask.bottom)
-      c->bottom =
-          d3_Planes[3].z * v[i].z + d3_Planes[3].y * v[i].y < d3_Planes[3].w;
-    if (mask.znear)
-      c->znear = v[i].z < d3_fZNear;
-    if (mask.zfar)
-      c->zfar = v[i].z > d3_flFarZ;
-  }
-  for (i = 0; i < ntris; i++) {
-    t[i].flags = 0;
-    if (t[i].v[0] && !(t[i].drawFlags & 2)) {
-      v0 = t[i].v[0];
-      v1 = t[i].v[1];
-      v2 = t[i].v[2];
-      if (!((unsigned char)v0->flags & (unsigned char)v1->flags &
-            (unsigned char)v2->flags & 0x3f)) {
-        t[i].flags = ((unsigned char)v0->flags | (unsigned char)v1->flags |
-                      (unsigned char)v2->flags) &
-                         0x3f |
-                     0x80;
-        v0->rawFlags |= 0x80;
-        v1->rawFlags |= 0x80;
-        v2->rawFlags |= 0x80;
-      }
-    }
-  }
-}
-
-__inline void d3_FtoI2(float f, int *dst){
-    /* clang-format off */
-    __asm fld f
-    __asm mov edx, dst
-    __asm fistp dword ptr [edx]
-    /* clang-format on */
-}
-
-/* 0x439c90, clips the polygon in d3_ClipLstArr[0] (d3_ClipIn vertices) at the planes of info
-(Sutherland-Hodgman); returns the vertex list of the result, d3_ClipOut vertices. */
-D3VERTEX **d3_ClipPoly(D3CLIPINFO *info) {
-  D3VERTEX **in, **out;
-  D3VERTEX *a, *b;
-  D3VERTEX *pool;
-  D3VECTOR4 *p;
-  unsigned int i, j;
-  int ins, ins1;
-  float d0, d1, t;
-  D3VECTOR4 d;
-  float df;
-  int c;
-
-  d3_ClipOut = 0;
-  if (!((int)info->plane | info->n | (int)info))
-    return 0;
-  pool = d3_aClipPool;
-  for (j = 0; j < info->n; j++) {
-    d3_ClipOut = 0;
-    p = &info->plane[j];
-    in = d3_ClipLstArr[j & 1];
-    a = in[0];
-    d0 = a->z * p->z + a->y * p->y + a->x * p->x;
-    in[d3_ClipIn] = a;
-    out = d3_ClipLstArr[(j - 1) & 1];
-    ins = 1;
-    if (!(d0 >= p->w))
-      ins = 0;
-    for (i = 0; i < d3_ClipIn; i++, in++) {
-      a = in[0];
-      b = in[1];
-      d1 = (b->x * p->x) + b->y * p->y + b->z * p->z;
-      ins1 = d1 >= p->w;
-      if (ins) {
-        *out++ = a;
-        d3_ClipOut++;
-      }
-      if (ins != ins1) {
-        t = (p->w - d0) / (d1 - d0);
-        d.x = b->x - a->x;
-        d.y = b->y - a->y;
-        d.z = b->z - a->z;
-        d.w = b->u - a->u;
-        pool->x = (d.x * t) + a->x;
-        pool->y = (d.y * t) + a->y;
-        pool->z = (d.z * t) + a->z;
-        pool->u = (d.w * t) + a->u;
-        pool->v = ((b->v - a->v) * t) + a->v;
-        d.x = (float)(b->col[0] - a->col[0]);
-        d.y = (float)(b->col[1] - a->col[1]);
-        d.z = (float)(b->col[2] - a->col[2]);
-        d.w = (float)(b->col[3] - a->col[3]);
-        df = (float)(b->fog - a->fog);
-        d3_FtoI2(d.x * t + a->col[0], &c);
-        pool->col[0] = (unsigned char)c;
-        d3_FtoI2(d.y * t + a->col[1], &c);
-        pool->col[1] = (unsigned char)c;
-        d3_FtoI2(d.z * t + a->col[2], &c);
-        pool->col[2] = (unsigned char)c;
-        d3_FtoI2(d.w * t + a->col[3], &c);
-        pool->col[3] = (unsigned char)c;
-        d3_FtoI2(df * t + a->fog, &c);
-        pool->fog = (unsigned char)c;
-        *out++ = pool;
-        d3_ClipOut++;
-        pool++;
-      }
-      ins = ins1;
-      d0 = d1;
-    }
-    d3_ClipIn = d3_ClipOut;
-  }
-  return d3_ClipLstArr[j & 1];
-}
 /* 0x43a000, the surface (level of detail) to draw: from the distance to the camera, or fixed by
    flags bits 4-5. */
 
@@ -661,7 +458,9 @@ D3SURF *d3_SelectSurf(D3OBJECT *obj) {
    already clipped this frame counts as culled. Returns the mesh's clip code (0x40 culled). The TL draws nothing
    here: d3_DrawObject draws the visible ones. The centre's zeros are stored from the register that holds 0
    (tl:0x43177d, as int stores; float stores of 0 take an immediate). Open (draft): the image pushes ebp after the
-   surf test (tl:0x4316e0), ours at the entry (tried: m in the block, its assignment moved, declaration orders). */
+   surf test (tl:0x4316e0), ours at the entry (tried: m in the block, its assignment moved, declaration orders, the
+   surf test as a guard around the rest (349 / 373), a move-one-statement round (80 at best), the dummy-extern sweep
+   (not declaration-set sensitive)). */
 
 char d3_DrawObjectCB(D3OBJECT *obj) {
   D3SURF *s;
@@ -823,156 +622,6 @@ void d3_SetFog(float start, float end, D3COLOR color) { /* tl:0x431b70: on every
   d3_FogOn = on;
   d3_fog_color.c = color;
 }
-/* 0x43b080, software rendering: draws the sorted triangles back to front, clipping the ones that cross
-   a frustum plane into fans; a triangle whose clip info is the mirror outline's (D3CLIPINFO.mirror) always
-   goes through d3_ClipPoly and its winding test is flipped. */
-
-void d3_DrawSortedSW(void) {
-  int i;
-  int mode;
-  D3TRI *t;
-  D3CLIPINFO *clip;
-  float *uv;
-  TSTEXTURE *tex;
-  unsigned char wrap;
-  D3VERTEX **v;
-  unsigned int k;
-  float rhw;
-  D3TRI tri;
-  float tuv[14];
-  D3VERTEX *p;
-
-  d3_TexSwitches_val = 0;
-  dd_LockNoWait();
-  for (i = d3_SortCount_cnt - 1; i >= 0; i--) {
-    mode = 4;
-    t = d3_SortBuffer[i].item;
-    wrap = 0;
-    tex = t->tex;
-    clip = t->clip;
-    uv = t->uv;
-    if (tex) {
-      if (tex->flags.b[0] - (tex->flags.b[2] & 1) <
-          0xff) /* tex_Load's flags: b[0] the alpha */
-        mode = 3;
-      wrap = tex->wrap;
-    }
-    p = t->v[0];
-    if (!((p->flags | t->v[1]->flags | t->v[2]->flags) & 0x3f) &&
-        !clip->mirror) {
-      if (wrap) {
-        p = t->v[0];
-        uv[0] = p->tu;
-        uv[1] = p->tv;
-        p = t->v[1];
-        uv[2] = p->tu;
-        uv[3] = p->tv;
-        p = t->v[2];
-        uv[4] = p->tu;
-        uv[5] = p->tv;
-      }
-      d3_TriangleFuncs[mode](t);
-    } else {
-      d3_ClipLstArr[0][0] = t->v[0];
-      d3_ClipLstArr[0][1] = t->v[1];
-      d3_ClipLstArr[0][2] = t->v[2];
-      if (wrap) {
-        p = t->v[0];
-        p->u = p->tu;
-        p->v = p->tv;
-        p = t->v[1];
-        p->u = p->tu;
-        p->v = p->tv;
-        p = t->v[2];
-        p->u = p->tu;
-        p->v = p->tv;
-      } else {
-        p = t->v[0];
-        p->u = uv[0];
-        p->v = uv[1];
-        p = t->v[1];
-        p->u = uv[2];
-        p->v = uv[3];
-        p = t->v[2];
-        p->u = uv[4];
-        p->v = uv[5];
-      }
-      d3_ClipIn = 3;
-      v = d3_ClipPoly(clip);
-      if (d3_ClipOut >= 3) {
-        d3_ClipExtraTris += d3_ClipOut - 3;
-        for (k = 0; k < d3_ClipOut; k++) {
-          p = v[k];
-          if (!(p->flags & 0x80)) {
-            rhw = 1.0f / p->z;
-            p->sx = d3_ScaleXVal * rhw * p->x + d3_XCenter;
-            p->sy = d3e_ScaleY * p->y * rhw + d3_flCentreY;
-          }
-        }
-        D3_COPY(&tri, t, sizeof(tri));
-        p = v[0];
-        tri.v[0] = p;
-        tri.uv = tuv;
-        tuv[0] = p->u;
-        tuv[1] = p->v;
-        for (k = 0; k < d3_ClipOut - 2; k++) {
-          p = v[k + 1];
-          tri.v[1] = p;
-          tuv[2] = p->u;
-          tuv[3] = p->v;
-          p = v[k + 2];
-          tri.v[2] = p;
-          tuv[4] = p->u;
-          tuv[5] = p->v;
-          d3_TriangleFuncs[mode](&tri);
-        }
-      }
-    }
-  }
-  dd_Unlock();
-}
-/* 0x43b300, sorts the n entries of d3_SortBuffer by key (radix sort on the low two or all four bytes,
-   ping-ponging through d3engine_SortTmpPtr). */
-
-void d3_RadixSort(unsigned int n, unsigned char twobytes) {
-  if (n > 1) {
-    d3_RadixSrc_tz8 = d3_SortBuffer;
-    d3_lpDstRadix = d3engine_SortTmpPtr;
-    D3_ZERO_AT(offset d3_RadixCnt, 0x400);
-    D3E_RADIX(n, 0);
-    d3_RadixSrc_tz8 = d3engine_SortTmpPtr;
-    d3_lpDstRadix = d3_SortBuffer;
-    D3_ZERO_AT(offset d3_RadixCnt, 0x400);
-    D3E_RADIX(n, 1);
-    if (!twobytes) {
-      d3_RadixSrc_tz8 = d3_SortBuffer;
-      d3_lpDstRadix = d3engine_SortTmpPtr;
-      D3_ZERO_AT(offset d3_RadixCnt, 0x400);
-      D3E_RADIX(n, 2);
-      d3_RadixSrc_tz8 = d3engine_SortTmpPtr;
-      d3_lpDstRadix = d3_SortBuffer;
-      D3_ZERO_AT(offset d3_RadixCnt, 0x400);
-      D3E_RADIX(n, 3);
-    }
-  }
-}
-/* 0x43b600, draws the sort buffer: sorts it back to front, calls the D3D or the software draw and
-   resets the frame counters (sort buffer, triangle / vertex counts). */
-
-void d3_DrawSorted(void) {
-  d3_ClipExtraTris = 0;
-  if (d3_Hardware) {
-    d3_RadixSort(d3_SortCount_cnt, 1);
-  } else {
-    d3_RadixSort(d3_SortCount_cnt, 0);
-    d3_DrawSortedSW();
-  }
-  d3_SortCount_cnt = 0;
-  d3_TriCnt_val = 0;
-  d3_VertexCount = 0;
-  d3_DrawnVerts_ari3 = 0;
-  d3_SortPtr = d3_SortBuffer;
-}
 /* 0x43b670, d3_ForEachObject callback of d3_UpdateObject: marks an object for an update. */
 
 char d3_MarkDirtyCB(D3OBJECT *obj, unsigned char full) { /* tl:0x431c60, the TL's flag bits */
@@ -1073,9 +722,8 @@ extern float d3e_Aspect; /* tl:0xfe7918, below */
 
 void d3_SetViewport(float w, float h, float x, float y, float zn, float zf,
                     float scale, int a, int b) { /* tl:0x431ee0, no d3_ViewBottomEffect_val / d3_flViewZScale / cleared flags; the
-                                    projection goes to the device (d3d_SetViewport) after the frustum. Open: the image
-                                    stores d3e_Aspect and loads it again (fstp / fld at +0x13f), ours keeps it (fst);
-                                    tried: a cast, a chained assignment, double constants, the factors swapped */
+                                    projection goes to the device (d3d_SetViewport) after the frustum; scale stored
+                                    after the aspect (the store between moves the whole store block) */
   int left, top, right, bottom;
   float hw, hh;
 
@@ -1093,10 +741,10 @@ void d3_SetViewport(float w, float h, float x, float y, float zn, float zf,
     d3_HalfH_val = hh = h * 0.5f;
     d3_ViewX_py9 = x;
     d3_ViewY_fz7 = y;
-    d3_ScaleXVal = scale;
     d3_flCentreY = hh + y;
     d3_flInvFarZ = 1.0f / zf;
     d3e_Aspect = b * 4.0f / (a * 3.0f);
+    d3_ScaleXVal = scale;
     d3e_ScaleY = d3e_Aspect * scale * -1.0f;
     left = (int)(x + 0.5f);
     top = (int)(y + 0.5f);
@@ -1114,72 +762,23 @@ void d3_SetViewport(float w, float h, float x, float y, float zn, float zf,
     d3_UpdateAll(0);
   }
 }
-/* 0x43bb70, switches the hardware renderer on / off: switching on flushes the texture cache and
-   re-inits the sky; when the mode changed it updates all objects, reloads the textures and the lights. */
-
-void d3_SetHardwareMode(int on) {
-  int old = d3_Hardware;
-
-  if (d3_D3DActive && on) {
-    d3_Hardware = 1;
-    if (d3_EngineReady)
-      d3_ForEachObject2(d3_DefaultScene, 0, 0x40, d3s_FreeShadows);
-    d3fl_Flush();
-    if (d3_Sky)
-      d3sky_Init(d3_Sky, 1);
-  } else
-    d3_Hardware = 0;
-  if (old != d3_Hardware && d3_EngineReady) {
-    d3_UpdateAll(0);
-    tex_ReloadAll(0);
-    d3_LightInvalidate(1);
-  }
-}
-/* 0x43bc20, starts the engine: copies the configuration, sets the display mode (and Direct3D), allocates
-   the sort buffers and the shadow object, sets the viewport and fills the noise table; clears
-   d3engine_CfgInfo.maxhicol and the write-only flags. unk is the instance, handed to dd_Init / d3d_Init / dd_SetMode. */
+/* tl:0x432100, starts the engine: copies the configuration (clipping the view to the screen), sets up the object,
+   stock and animation lists, the lights (at most 8, the device's MaxActiveLights), textures, render states, terrain,
+   shadows and sky, then the viewport, and clears the scenes. The TL's form: the device is d8_vesa's (no dd_Init /
+   d3d_Init / dd_SetMode, no sort buffers, no noise table); wnd and unk are not read. */
 
 char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
-  int i, k, n;
-  unsigned char x, y, c;
+  DWORD lights;
 
-  d3_D3DActive = 0;
   d3_EditorMode = 0;
   D3E_COPY_AT(offset d3engine_CfgInfo, cfg, sizeof(D3INITCFG));
   if (d3engine_CfgInfo.viewW + d3engine_CfgInfo.viewX > (float)d3engine_CfgInfo.w)
     d3engine_CfgInfo.viewW = (float)d3engine_CfgInfo.w - d3engine_CfgInfo.viewX;
   if (d3engine_CfgInfo.viewH + d3engine_CfgInfo.viewY > (float)d3engine_CfgInfo.h)
     d3engine_CfgInfo.viewH = (float)d3engine_CfgInfo.h - d3engine_CfgInfo.viewY;
-  if ((d3engine_CfgInfo.mode == 0 || d3engine_CfgInfo.mode == 2 || d3engine_CfgInfo.mode == 4) && d3engine_CfgInfo.d3d)
-    d3engine_CfgInfo.d3d = 0;
-  if (d3engine_CfgInfo.mode) {
-    if (!dd_Init(d3engine_CfgInfo.mode, d3engine_CfgInfo.bpp, wnd, unk))
-      return 0;
-    if (d3engine_CfgInfo.d3d)
-      d3_D3DActive = d3d_Init(d3engine_CfgInfo.bpp, wnd, unk);
-    else
-      d3_D3DActive = 0;
-  }
-  if (!dd_SetMode(d3engine_CfgInfo.w, d3engine_CfgInfo.h, d3engine_CfgInfo.bpp, d3engine_CfgInfo.mode, wnd, unk,
-                  0)) /* the TL's D3INITCFG has no triple (include/d3_engine.h); d3_Init's TL form tl:0x432100 is not written */
-    return 0;
-  for (i = 0; i < 128; i++)
-    d3_aClipPool[i].flags &= 0x7f;
   d3_ClipNone = 6;
   d3_ClipFlagA = 0;
   d3_ClipFlagB = 0;
-  dd_SetClipRect((int)d3engine_CfgInfo.viewX, (int)d3engine_CfgInfo.viewY,
-                 (int)(d3engine_CfgInfo.viewW + d3engine_CfgInfo.viewX - 1.0f),
-                 (int)(d3engine_CfgInfo.viewH + d3engine_CfgInfo.viewY - 1.0f));
-  d3_TriangleFuncs[0] = d3io_NoopCallback;
-  d3_TriangleFuncs[1] = d3io_NoopCallback;
-  d3_TriangleFuncs[3] = d3io_NoopCallback;
-  d3_TriangleFuncs[2] = d3io_NoopCallback;
-  d3_TriangleFuncs[4] = d3io_NoopCallback;
-  d3_TriangleFuncs[5] = d3io_NoopCallback;
-  d3_SortBuffer = mem_Alloc(d3engine_CfgInfo.maxpolys * sizeof(D3SORTENT), "d3:PolyList1");
-  d3engine_SortTmpPtr = mem_Alloc(d3engine_CfgInfo.maxpolys * sizeof(D3SORTENT), "d3:PolyList2");
-  d3_SortPtr = d3_SortBuffer;
   d3_SortCount_cnt = 0;
   d3engine_ObjEnd.flags |= D3OF_F3;
   d3e_TopHead_rec.flags |= D3OF_F3;
@@ -1197,30 +796,19 @@ char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
   d3engine_First.next = &d3anim_Last;
   d3anim_Last.prev = &d3engine_First;
   d3io_StockDirectory = 0;
-  d3_ShadeInit(0x200, 1);
+  lights = d8_D3DCaps.MaxActiveLights;
+  if (lights > 8)
+    lights = 8;
+  d3_ShadeInit(0x200, lights);
   d3_FrameCount = 0;
-#ifdef _MSC_VER
-  tex_Init(d3engine_CfgInfo.texcount, 0, d3engine_CfgInfo.texParam, 0x40);
-#else /* ours, for clang (the zig build): the TL's tex_Init takes (count, mips) (ts_texture.h, tl:0x450f90) and reads
-         the first two of the four arguments the call above pushes */
-  tex_Init(d3engine_CfgInfo.texcount, 0);
-#endif
-  if (d3_D3DActive) {
-    d3_D3DActive = d3d_CreateDevice(
-        8, d3engine_CfgInfo.texbpp, dd_BitsR + dd_cGBits + dd_BBitsVal, d3engine_CfgInfo.zbpp);
-    if (d3_D3DActive) {
-      d3d_SetConfig(&d3_DefaultD3DConfig);
-      d3d_SetWBuffer(1);
-      d3_fog_color.col = 0;
-      d3_MipSkip = d3engine_CfgInfo.texShift;
-    }
-  }
+  tex_Init(d3engine_CfgInfo.texcount, d3engine_CfgInfo.texParam);
+  d3d_SetConfig(&d3_DefaultD3DConfig);
+  d3d_SetWBuffer(1);
+  d3_fog_color.col = 0;
+  d3_MipSkip = d3engine_CfgInfo.texShift;
   d3fl_Init(d3engine_CfgInfo.flArg, d3engine_CfgInfo.flFlag);
-  /* the TL's shadows (src/tl/d3s.c): 0x100 cache entries, the texture format with alpha (tl:0x4322c8); no
-     shadow object follows (tl:0x4322df) */
   d3_InitShadows(d3engine_CfgInfo.shadowSize, 0x80, 0x100, 0x20, 0, 1, 0x20);
   d3sky_InitColors();
-  d3_SetHardwareMode(d3_D3DActive);
   d3_EngineReady = 1;
   d3_SetViewport(d3engine_CfgInfo.viewW, d3engine_CfgInfo.viewH, d3engine_CfgInfo.viewX, d3engine_CfgInfo.viewY,
                  d3engine_CfgInfo.zn, d3engine_CfgInfo.zf, d3engine_CfgInfo.scale, d3engine_CfgInfo.w, d3engine_CfgInfo.h);
@@ -1228,20 +816,6 @@ char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
   d3engine_XAngleHalf = (float)atan2(d3_WHalf, d3_ScaleXVal);
   d3_YAngHalf = (float)atan2(d3_HalfH_val, d3e_ScaleY);
   D3_ZERO_AT(offset d3_Scenes_afa5, sizeof(d3_Scenes_afa5));
-  for (i = 0; i < 256; i++)
-    for (k = 0; k < 256; k++)
-      d3_Noise_aho5[i][k] = rand() * 256 / RAND_MAX;
-  for (n = 15; n; n--) {
-    for (i = 0; i < 256; i++) {
-      for (k = 0; k < 256; k++) {
-        x = rand() * 256 / RAND_MAX;
-        y = rand() * 256 / RAND_MAX;
-        c = d3_Noise_aho5[x][y];
-        d3_Noise_aho5[x][y] = d3_Noise_aho5[i][k];
-        d3_Noise_aho5[i][k] = c;
-      }
-    }
-  }
   par_Init();
   return 1;
 }
@@ -1313,8 +887,9 @@ void d3_Shutdown(void) { /* tl:0x4323a0: no shadow object, mirror or sort buffer
 /* tl:0x4325a0 (the exe's 0x43c4e0), applies the graphics options. The TL's form: the shadow maps of every
    scene are freed and the render targets rebuilt at the new shadow size (min(size, d3s_MaxTextureSz); size 0
    switches the object shadows off), the mip mode (a) is set, a changed texture shift (c) reloads the textures;
-   the texture detail (b) is not used. Draft: the image walks the scenes by a byte offset (esi 0 .. 0xf700, jb),
-   ours by a pointer; the order of the pops at the end. */
+   the texture detail (b) is not used. The scene counter is unsigned (the image walks the scenes by a byte offset,
+   esi 0 .. 0xf700, jb; a signed one gives a pointer and jl); the maximum is read before d3s_ReleaseTargets
+   (tl:0x4325e7) and the size clamped with min(max, size). */
 
 void d3s_ReleaseTargets(void); /* tl:0x44c3d0, d3s.c */
 void d3s_FreeAll(void);        /* tl:0x44c420, d3s.c */
@@ -1324,7 +899,8 @@ extern unsigned int d3s_MaxTextureSz;   /* tl:0xfe5a3c, d3s.c */
 void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c, unsigned int size,
                              void (*progress)(int, int, int)) {
   int cur = d3_CurrentScene;
-  int i;
+  unsigned int i;
+  unsigned int max;
 
   d3s_FreeAll();
   for (i = 0; i < D3_MAX_SCENES; i++) {
@@ -1334,11 +910,10 @@ void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c, 
     }
   }
   d3if_SelectScene(cur, 1);
+  max = d3s_MaxTextureSz;
   d3s_ReleaseTargets();
-  d3s_TextureSizeVar = d3s_MaxTextureSz;
   d3d_Cfg.shadows = size > 0;
-  if (size <= d3s_MaxTextureSz)
-    d3s_TextureSizeVar = size;
+  d3s_TextureSizeVar = min(max, size);
   d3s_CreateTargets();
   d3fl_SetMips(a);
   if (d3_MipSkip != c) {
@@ -1536,23 +1111,6 @@ void d3_SetCamera(D3OBJECT *obj) {
     d3_UpdateAll(0);
   }
 }
-/* 0x43cc10, (re)allocates the mesh data of info from its counts: ntris D3TRIs and nkeys + 8 D3MESHKEYs
-   (the last 8 are the bounding box corners that follow the keys); the previous blocks are freed. */
-
-void d3_AllocObjectPolys(D3SURF *info) {
-  if (info->nkeys && info->ntris) {
-    if (info->tris) {
-      mem_Free(info->tris);
-      info->tris = 0;
-    }
-    info->tris = mem_Alloc(info->ntris * 0x28, "d3:AllocObjectPolys");
-    if (info->keys) {
-      mem_Free(info->keys);
-      info->keys = 0;
-    }
-    info->keys = mem_Alloc((info->nkeys + 8) * 0x50, "d3:AllocObjectPoints");
-  }
-}
 /* 0x43cc90, tl:0x432ba0, frees one surface of a mesh: fades the surface out through d3_SetObjectAlpha (alpha 0xff, not
    modulated) while it is still visible, then frees the keys, the triangles, the texture handles and the
    three texture names. */
@@ -1656,12 +1214,10 @@ void d3_InitObject(D3OBJECT *obj) {
   obj->parent = 0;
   obj->sound = 0;
   /* tl: d3_InitObject tl:0x432d80 keeps mirrored (objectFlags & 0x78) and sets no b5 (the TL has none); the
-     objectFlags mask first gives the TL's load order (state, stateFlags, objectFlags) */
+     objectFlags mask first gives the TL's load order (state, stateFlags, objectFlags); the four bytes as masks (no
+     bitfield writes) give the keys loop's address order (tl:0x432e70, [eax + ebx - 4]) */
   obj->objectFlags &= D3OF_SHADOWFAKE | D3OF_MIRRORED | D3OF_ALPHAALIAS | D3OF_S0;
-  obj->stateBits.vertexColors = 0;
-  obj->stateBits.transient = 0;
-  obj->stateBits.blocked = 0;
-  obj->stateBits.s5 = 0;
+  obj->stateFlags &= ~(D3OF_TRANSIENT | D3OF_BLOCKED | D3OF_S5);
   obj->state = obj->state & 8 | D3OF_SCENESAVED | D3OF_RECLIP | 5;
   obj->flags &= ~D3OF_LOD;
   obj->type = 1;
@@ -1792,9 +1348,10 @@ D3OBJECT *d3_CloneObject(D3OBJECT *src) {
 
 void d3_SetObjectAlpha(D3OBJECT *obj, D3SURF *info, D3TEXFLAGS f) {
   /* tl:0x433300: the TL swaps the surf's texture set (texHandles, mesh->ntex of them, the second half keeping
-     the same) instead of each triangle's texture, and sets no vertex colours. Open: register choice in the loops
-     (the image keeps the texture in eax and the mesh in edx / ecx); tried a chained store in both orders and a
-     temporary */
+     the same) instead of each triangle's texture, and sets no vertex colours. The handle goes through t before
+     the call: t is an allocation candidate that prefers eax (the call's result is copied into it), so the
+     handle's load takes eax; written as the argument it was an expression temporary the rover put in ecx
+     (c2scr.py). */
   D3SURF *s = info;
   int i;
   TSTEXTURE *t;
@@ -1807,7 +1364,8 @@ void d3_SetObjectAlpha(D3OBJECT *obj, D3SURF *info, D3TEXFLAGS f) {
       s->flags.f.b[0] = 0xff;
       for (i = 0; i < s->mesh->ntex; i++)
       {
-        t = tex_ReleaseAlias(s->texHandles[i], 1);
+        t = s->texHandles[i];
+        t = tex_ReleaseAlias(t, 1);
         s->texHandles[s->mesh->ntex + i] = t;
         s->texHandles[i] = t;
       }
@@ -1817,7 +1375,8 @@ void d3_SetObjectAlpha(D3OBJECT *obj, D3SURF *info, D3TEXFLAGS f) {
       obj->objectFlags |= D3OF_ALPHAALIAS;
       for (i = 0; i < s->mesh->ntex; i++)
       {
-        t = tex_AliasForFlags(s->texHandles[i], f, 1);
+        t = s->texHandles[i];
+        t = tex_AliasForFlags(t, f, 1);
         s->texHandles[s->mesh->ntex + i] = t;
         s->texHandles[i] = t;
       }
@@ -1868,28 +1427,6 @@ char d3_AttachToBone(D3OBJECT *obj, char *name) {
     }
   }
   return 0;
-}
-/* 0x43d7c0, switches the object to the surface of its current level of detail, transforms it with the
-   mesh driver and marks the object dirty. */
-
-void d3_TransformSurf(D3OBJECT *obj) {
-  D3SURF *info;
-  D3MATRIX buf;
-
-  info = d3_SelectSurf(obj);
-  if (info) {
-    if (info != obj->info)
-      obj->info = info;
-    d3_WorldMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 0, &buf);
-    d3_TransformVerts(obj, info, &buf); /* tl: no D3BGF Transform (include/d3.h); the TL's call here is open */
-    obj->state |= 4;
-  }
-}
-/* 0x43d840, transforms every mesh object (type 4, the 0x40 type mask) of the default scene through
-   d3_TransformSurf. */
-
-void d3_TransformMeshes(void) {
-  d3_ForEachObject2(d3_DefaultScene, 0, 0x40, d3_TransformSurf);
 }
 /* 0x43d860, bounding sphere of an object relative to camera. */
 
@@ -2361,9 +1898,12 @@ void d3sky_CreateBuffers(D3SKY *s); /* tl:0x44f1d0, d3_sky.c */
    lives in D3DPOOL_DEFAULT (the particles' vertex buffer, the stock objects' animated meshes, every scene's
    terrain tiles, sky buffers and shadows, the shadow targets), resets the device (d8_Reset) and creates them again,
    relighting each scene's terrain; returns 0 when the device is still not usable. The name is ours
+   The restore runs under `if (d8_TestCooperativeLevel() == 0)` with the `return 0` after it: the image's failure
+   exit is the last block (tl:0x4341f1 jne to tl:0x43428d), which gives the image's size.
    Draft: the image keeps 0 in ebx (cmp eax, ebx for the pointer tests, mov [esi + 0x268], ebx, push ebx for
-   d3d_SetConfig, mov al, bl for the 0 returned), ours tests with test eax, eax (tried: a local 0 for the store,
-   a char result variable) */
+   d3d_SetConfig, mov al, bl for the 0 returned), ours tests with test eax, eax. c2trace gives const#0 ebx (13
+   refs, savings 1), but the register never materialises in ours (tried: a local 0 for the store, a char result
+   variable, `ok = 0; if (..) { ..; ok = 1; } return ok;`) */
 
 char d3_ResetDevice(void) {
   D3BGF *m;
@@ -2397,31 +1937,36 @@ char d3_ResetDevice(void) {
   d3s_ReleaseTargets();
   d8_InvalidateObjects();
   d8_Reset();
-  if (d8_TestCooperativeLevel() != 0)
-    return 0;
-  d8_RestoreObjects();
-  d3d_SetConfig(0);
-  par_CreateBuffers();
-  if (d3_Terrain != 0)
-    d3fl_Inflate(d3_Terrain);
-  if (d3_Sky != 0)
-    d3sky_CreateBuffers(d3_Sky);
-  d3s_CreateTargets();
-  for (i = 0; i < D3_MAX_SCENES; i++) {
-    if (i != cur) {
-      d3if_SelectScene(i, 1);
-      if (d3_Terrain != 0) {
-        d3fl_Inflate(d3_Terrain);
-        d3_LightInvalidate(1);
+  if (d8_TestCooperativeLevel() == 0) {
+    d8_RestoreObjects();
+    d3d_SetConfig(0);
+    par_CreateBuffers();
+    if (d3_Terrain != 0)
+      d3fl_Inflate(d3_Terrain);
+    if (d3_Sky != 0)
+      d3sky_CreateBuffers(d3_Sky);
+    d3s_CreateTargets();
+    for (i = 0; i < D3_MAX_SCENES; i++) {
+      if (i != cur) {
+        d3if_SelectScene(i, 1);
+        if (d3_Terrain != 0) {
+          d3fl_Inflate(d3_Terrain);
+          d3_LightInvalidate(1);
+        }
+        if (d3_Sky != 0)
+          d3sky_CreateBuffers(d3_Sky);
       }
-      if (d3_Sky != 0)
-        d3sky_CreateBuffers(d3_Sky);
     }
+    d3if_SelectScene(cur, 1);
+    d3_LightInvalidate(1);
+    return 1;
   }
-  d3if_SelectScene(cur, 1);
-  d3_LightInvalidate(1);
-  return 1;
+  return 0;
 }
+/* unlinked, removed by /OPT:REF: the first user of 40.0f in the TL's d3_engine (tl:0x615b98, the unit's last
+   literal, after d3_ClipBox's 1e10f; its first surviving users are game units, tl:0x48215f). What it did is not
+   known: the function, its name and its place after d3_ResetDevice are ours, the minimal user of the literal */
+float d3_Unlinked40(void) { return 40.0f; }
 /* 0x5eba80, per triangle vertex i: [i][0] the next vertex, [i][1] the previous one (the edge opposite i);
    d3s.c and d3_sm.c read it, its .rdata lies between vfs.c's and d3_fl.c's, among this unit's constants */
 const int d3_TriEdge[3][2] = {{1, 2}, {2, 0}, {0, 1}};
@@ -2441,20 +1986,22 @@ int d3_FrameCount = 0; /* 0x63343c */
 int d3_UnreadBss1 =
     0; /* 0x633440, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d3_CurrentScene = 0;  /* 0x633444 */
-D3OBJECT *d3s_Object = 0; /* 0x633448, object the shadow polygons go to */
-int d3_MirrorObject =
-    0; /* 0x63344c, the object the frame's mirror was built for (0 none) */
-unsigned char d3_Hardware = 0; /* 0x633450 */
+D3OBJECT *d3_pCamera = 0; /* tl:0x661334, the camera object (the exe's is a common, 0xfc2dec) */
 unsigned char d3_EngineReady =
-    0; /* 0x633451, engine up: set at the end of d3_Init, cleared in d3_Shutdown */
-unsigned int d3_ClipOut = 0;    /* 0x633454, vertices in the clipped polygon */
-unsigned int d3_ClipIn = 0;     /* 0x633458, vertices in the polygon to clip */
-unsigned char d3_D3DActive = 0; /* 0x63345c, a Direct3D device was created */
+    0; /* tl:0x661338, engine up: set at the end of d3_Init, cleared in d3_Shutdown */
 unsigned char d3_NoTextures =
-    0; /* 0x63345d, textures off (ecmd.c's ocmd_SetNoTextures; d3_DrawSortedD3D tests the byte) */
+    0; /* tl:0x661339, textures off (ecmd.c's ocmd_SetNoTextures; the TL's d3_Render tests the byte) */
 int d3_UnreadBss2[3] = {
-    0}; /* 0x633460, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
-int d3_ClipExtraTris = 0;       /* 0x63346c */
+    0}; /* tl:0x66133c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
+int d3_ClipExtraTris = 0;       /* tl:0x661348, unread in the TL (the software clipper is the exe's) */
+/* the exe's d3s_Object, d3_Hardware, d3_ClipOut / d3_ClipIn and d3_D3DActive (0x633448 .. 0x63345c) are not in the
+   TL's block (d3_pCamera, d3_EngineReady, d3_NoTextures follow d3_CurrentScene): only this file's unlinked software
+   paths name the four, tentative here, so /OPT:REF drops them; d3_MirrorObject is a common in the TL (tl:0xfe7f28) */
+int d3_MirrorObject;
+unsigned char d3_Hardware;
+unsigned int d3_ClipOut;
+unsigned int d3_ClipIn;
+unsigned char d3_D3DActive;
 int d3_StatPolys = 0;           /* 0x633470, frame statistics */
 int d3_StatTris = 0;            /* 0x633474 */
 int d3_StatShadowTris = 0;      /* 0x633478 */
@@ -2504,7 +2051,6 @@ float d3_flInvFarZ;                /* 0xfc2dd4, 1 / d3_flFarZ */
 float d3_flEndFog;                 /* 0xfc2dd8 */
 float d3_flViewZScale;             /* 0xfc2ddc */
 D3SORTENT *d3_SortBuffer;           /* 0xfc2de0 */
-D3OBJECT *d3_pCamera;             /* 0xfc2dec, the camera object */
 int d3engine_ScreenH_val;                  /* 0xfc2df0 */
 int d3_ScreenW_ey6;                  /* 0xfc2df4 */
 D3BGF

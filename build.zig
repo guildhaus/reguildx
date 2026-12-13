@@ -315,7 +315,7 @@ const server_only = [_][]const u8{ "src/lb.c", "src/server_main.c" };
 /// The exe's units the TL does without (upstream's CMakeLists.txt, the TL's units): dd_vesa (src/tl/d8_vesa.c in its
 /// place), d3_shade (d3_light's in the TL), dd_color (d8_vesa's), surf and shp_asm (DirectDraw surface scaling and the
 /// 8-bit shape blitters: no code, data or caller in the TL).
-const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/surf.c", "src/shp_asm.c" };
+const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/shp_asm.c" };
 
 /// GildeGold.exe: every .c file directly in src/ but the server's own (a C file moved to Zig is simply deleted).
 fn exeSources(b: *std.Build) []const []const u8 {

@@ -165,10 +165,6 @@ extern float d3d_ViewX;      /* 0x5f9438 */
 extern float d3d_ViewY;      /* 0x5f943c */
 extern float d3d_Near;       /* 0x5f9440, last projection set */
 extern float d3d_Far;        /* 0x5f9444 */
-#ifdef DCP_TARGET_tl
-extern float d3d_Fov;    /* tl:0x624f08, the last projection set (src/tl/d3_d3d.c) */
-extern float d3d_Aspect; /* tl:0x624f0c */
-#endif
 extern unsigned char
     d3d_zbuffer; /* 0x5f9448, z buffer enabled (render state cache) */
 extern unsigned char

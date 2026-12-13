@@ -271,6 +271,9 @@ int gm_LoadTables(char *root) {
   int i, n, cnt, id;
   unsigned short u;
   AIGOOD *g;
+#ifdef DCP_TARGET_tl
+  unsigned char *ext;
+#endif
 
   /* every stock block: its header from the player slot (+0x68, +0xb8) and the factors 1000, its records from the template */
   for (i = 0; i < 5; i++) {
@@ -320,7 +323,16 @@ int gm_LoadTables(char *root) {
           cnt++;
       }
     }
+#ifdef DCP_TARGET_tl /* the TL's adds through the field's address, loaded and stored by one register
+                        (lea eax, [edi + edx + 0x21] at tl:0x4ec991); the exe's addresses it twice
+                        (0x4fe7b0, 0x4fe7c2). Ours: the pointer local; the plain += gives the image's code
+                        only at a few declaration counts in front (3, 5, 12 .. of 64, the TL's headers
+                        differ), the pointer at most of them (not 5, 8 of 0 .. 12) */
+    ext = &ai_BTypesPtr[i].extensions;
+    *ext += cnt;
+#else
     ai_BTypesPtr[i].extensions += cnt;
+#endif
   }
   util_Randomize();
   return 0;

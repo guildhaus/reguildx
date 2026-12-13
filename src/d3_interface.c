@@ -28,7 +28,13 @@
 #include "d3_mir.h"
 #undef d3_MirDrawObject
 #undef d3_MirBeginFrame
+#ifdef DCP_TARGET_tl /* d3_d3d.h declares the exe's viewport object; the TL's d3d_Viewport is a D3DVIEWPORT8 (below) */
+#define d3d_Viewport d3d_Viewport_exe
+#endif
 #include "d3_d3d.h"
+#ifdef DCP_TARGET_tl
+#undef d3d_Viewport
+#endif
 #include "d3_fl.h"
 #include "d3_interface.h"
 #include "bio.h"
@@ -49,6 +55,24 @@
 #include "mem.h"
 #include "ts_texture.h"
 #include "d3_pose.h"
+#ifdef DCP_TARGET_tl
+#include "d8_com.h" /* d3if_PrecacheCB's PreLoad */
+/* what the TL's d3_ScreenToUV / d3_CornerCB use of <d3d8.h> and <d3dx8math.h>, which do not compile beside the
+   exe's <d3d.h> (dd_vesa_types.h, ts_texture.h): d8_vesa.h's D3DDISPLAYMODE d8_DisplayMode (tl:0x1473760), the
+   TL's viewport and projection (src/tl/d3_d3d.c), D3DX's projections and d3anim_WriteVerts (src/tl/d3_anim.c) */
+extern struct { UINT Width, Height, RefreshRate; int Format; } d8_DisplayMode;
+extern struct { DWORD X, Y, Width, Height; float MinZ, MaxZ; } d3d_Viewport; /* tl:0xff7ae0 */
+extern D3MATRIX d3d_Projection;                                               /* tl:0xff7b00 */
+D3VECTOR *__stdcall D3DXVec3Project(D3VECTOR *out, const D3VECTOR *v, const void *viewport, const D3MATRIX *proj,
+                                    const D3MATRIX *view, const D3MATRIX *world);
+D3VECTOR *__stdcall D3DXVec3TransformCoord(D3VECTOR *out, const D3VECTOR *v, const D3MATRIX *m);
+typedef struct D3ANIMVERT { /* an animated mesh vertex (src/tl/d3_anim.c) */
+  float x, y, z;
+  float nx, ny, nz;
+  float u, v;
+} D3ANIMVERT;
+void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius); /* tl:0x42ee30 */
+#endif
 /* clang-format off */
 void dd_Clear(D3RECT *rect, unsigned char r, unsigned char g, unsigned char b);  /* 0x41e100, @original: dd_vesa.c defines it with (RECT *, int r, int g, int b) and this unit does not include dd_vesa.h; it passes the fog colour's bytes unwidened (mov cl,al / mov al,ah / mov dl,[..]; push) and its D3RECT viewport */
 /* clang-format on */
@@ -109,8 +133,12 @@ char d3if_SelectTextureSet(D3OBJECT *obj, D3SURF *surf, unsigned char set,
   struct TSTEXTURE *tex;
   char *name;
   unsigned char opts, fmt;
+#ifdef DCP_TARGET_tl
+  char buf1[256];
+#else
   char buf1[256], buf2[256];
   int j, replaced;
+#endif
   D3BGF *ops;
 
   if (!obj || !obj->material || !surf)
@@ -138,15 +166,18 @@ char d3if_SelectTextureSet(D3OBJECT *obj, D3SURF *surf, unsigned char set,
         tex_GetParams(old, &opts, &fmt);
         tex = tex_Load(name, old->flags, opts, fmt);
         if (tex) {
+#ifdef DCP_TARGET_tl /* tl:0x43ae80: the texture goes into both halves of the part's handle table, no triangle
+                        is touched (the TL draws the part's mesh with its handles) */
+          if (reload)
+            tex_Reload(tex);
+          ((struct TSTEXTURE **)surf->texHandles)[i] = tex;
+          ((struct TSTEXTURE **)surf->texHandles)[ops->ntex + i] = tex;
+#else
           D3TRI *t;
 
           replaced = 0;
           if (reload)
-#ifdef DCP_TARGET_tl
-            tex_Reload(tex);
-#else
             tex_Reload(tex, 0);
-#endif
           ((struct TSTEXTURE **)surf->texHandles)[i] = tex;
           t = surf->tris;
           for (j = 0; j < surf->ntris; j++, t++)
@@ -159,6 +190,7 @@ char d3if_SelectTextureSet(D3OBJECT *obj, D3SURF *surf, unsigned char set,
                 buf2,
                 "SelectTextureSet: no polys w/ %s found to replace w/ %s in %s",
                 old->name, name, obj->name);
+#endif
           tex_Release(old);
         } else {
           sprintf(buf1,
@@ -279,9 +311,7 @@ char d3if_Reload(D3OBJECT *obj, char *name) {
     tex_ReloadAll(0, 0);
 #endif
     if (obj->material && obj->material->surf[0].mesh) {
-#ifndef DCP_TARGET_tl /* the TL's (tl:0x43b1e0) does not relight (the hardware lights) */
       d3_RelightObject(obj);
-#endif
       return 1;
     }
   }
@@ -410,6 +440,20 @@ char d3if_InitScene(D3SCENE *s) {
   return 0;
 }
 
+#ifdef DCP_TARGET_tl
+void d3if_PrecacheCB(D3OBJECT *obj);
+
+/* tl:0x43b680, the TL's d3if_Prerender: clears the slots' precached bit (0x40) and precaches; no scene, no map
+   prerender. The TL has it before d3if_PrecacheCB (tl:0x43b6c0), the exe after (0x447800 / 0x447860) */
+void d3if_Prerender(char map) {
+  unsigned int i;
+
+  for (i = 0; i < d3_TexCount; i++)
+    tst_Textures[i].bits &= 0xbf;
+  d3_ForEachObject2(d3_DefaultScene, 0, 0x40, d3if_PrecacheCB);
+}
+#endif
+
 /* 0x447800, d3_ForEachObject2 callback: precaches the textures of the object's mesh */
 void d3if_PrecacheCB(D3OBJECT *obj) {
   D3SURF *info;
@@ -420,9 +464,14 @@ void d3if_PrecacheCB(D3OBJECT *obj) {
   if (info && info->mesh) {
     n = info->mesh->ntex;
     tex = info->texHandles;
-#ifndef DCP_TARGET_tl /* tl:0x43b6c0, open: the TL's preloads each texture not yet precached (tl:0x54 bit 0x40) through
-                         IDirect3DBaseTexture8::PreLoad (vtable 0x24), which needs <d3d8.h> in this unit (it includes
-                         <d3d.h> through dd_vesa_types.h) */
+#ifdef DCP_TARGET_tl /* tl:0x43b6c0, the TL's: preloads each texture not yet precached (the slot's bit 0x40, cleared by
+                        d3if_Prerender) through IDirect3DResource8::PreLoad (include/d8_com.h) */
+    for (i = 0; i < n; i++)
+      if (tex[i] && tex[i]->d3dtex && !(tex[i]->bits & 0x40)) {
+        ((D8RES *)tex[i]->d3dtex)->lpVtbl->PreLoad((D8RES *)tex[i]->d3dtex);
+        tex[i]->bits |= 0x40;
+      }
+#else
     for (i = 0; i < n; i++)
       if (tex[i] && tex[i]->d3dtex && !tex[i]->precached) {
         d3d_PrecacheTexture(tex[i]->d3dtex);
@@ -431,17 +480,12 @@ void d3if_PrecacheCB(D3OBJECT *obj) {
 #endif
   }
 }
+#ifndef DCP_TARGET_tl
 /* 0x447860, precaches the textures of all objects (inside Begin/EndScene) and prerenders the map */
 
 void d3if_Prerender(char map) {
   unsigned int i;
 
-#ifdef DCP_TARGET_tl
-  /* tl:0x43b680, the TL's: clears the slots' precached bit (0x40) and precaches; no scene, no map prerender */
-  for (i = 0; i < d3_TexCount; i++)
-    tst_Textures[i].bits &= 0xbf;
-  d3_ForEachObject2(d3_DefaultScene, 0, 0x40, d3if_PrecacheCB);
-#else
   for (i = 0; i < d3_TexCount; i++)
     tst_Textures[i].bits &= 0x7f;
   d3d_Device->lpVtbl->BeginScene(d3d_Device);
@@ -449,8 +493,8 @@ void d3if_Prerender(char map) {
   if (d3_Terrain && map)
     d3fl_Prerender(d3_Terrain);
   d3d_Device->lpVtbl->EndScene(d3d_Device);
-#endif
 }
+#endif
 /* 0x4478e0, makes scene `index` the current one: saves the engine's global state into the old scene and
    loads the new scene's; with `keep` the objects, sky and map of the old state stay as they are */
 
@@ -460,12 +504,14 @@ char d3if_SelectScene(int index, char keep) {
   if (index >= 0x40)
     return 0;
   if (index != d3_CurrentScene) {
+#ifndef DCP_TARGET_tl /* tl:0x43b720: the TL has no mirror planes */
     if (!keep && d3_Mirror.obj && d3_Mirror.planes) {
       mem_Free(d3_Mirror.planes);
       d3_Mirror.planes = 0;
       d3_Mirror.obj = 0;
       d3_Mirror.info = 0;
     }
+#endif
     d3_Scenes_afa5[d3_CurrentScene].first = d3_TopFirst;
     d3_Scenes_afa5[d3_CurrentScene].last = d3_TopLast;
     if (d3_Scenes_afa5[d3_CurrentScene].first == &d3engine_ObjEnd &&
@@ -559,19 +605,24 @@ char d3if_SelectScene(int index, char keep) {
         d3sm_Destroy(d3sm_Shadow);
         d3sm_Shadow = 0;
       }
+#ifndef DCP_TARGET_tl /* the TL has no sort buffer (tl:0x43bbb4 resets the count only) */
       d3_SortPtr = d3_SortBuffer;
+#endif
       d3_SortCount_cnt = 0;
       d3_SetFog(d3_Scenes_afa5[index].fog.start, d3_Scenes_afa5[index].fog.end,
                 d3_Scenes_afa5[index].fog.col.c);
     }
   }
   if (!keep) {
+#ifndef DCP_TARGET_tl /* tl:0x43bbc6 / 0x43bbda: the TL evicts no textures here (Direct3D 8 manages them) and
+                         only sets the flag */
     d3if_TexturesEvicted = 0;
     if (d3_Hardware && d3d_D3D && d3_Busy <= 0 &&
         (d3if_SceneSwitches++ & 0xf) == 0 &&
         (d3d_hr_ayu7 = d3d_D3D->lpVtbl->EvictManagedTextures(d3d_D3D)) != 0)
       d3d_Error(__FILE__, 682,
                 "d3d_D3D->lpVtbl->EvictManagedTextures(d3d_D3D)");
+#endif
     d3if_TexturesEvicted = 1;
   }
   return 1;
@@ -693,6 +744,7 @@ char d3if_MoveObject(D3OBJECT *obj, D3SCENE *from, D3SCENE *to) {
   }
   return 1;
 }
+#ifndef DCP_TARGET_tl /* the TL defines both in shp.c (tl:0x46bdd0 / 0x46be20) */
 /* 0x4481e0, releases a sprite texture */
 
 void d3if_FreeSprite(struct TSTEXTURE *t) {
@@ -708,13 +760,6 @@ struct TSTEXTURE *d3if_LoadSprite(char *name, char glow) {
   memset(&f, 0, sizeof f);
   f.bits.alpha = 0x7f;
   f.bits.glow = glow;
-#ifdef DCP_TARGET_tl
-  /* the TL's (tl:0x46bdd0) asks no device or card */
-  t = tex_Load(name, f.raw, 0, 0);
-  if (t)
-    tex_Reload(t);
-  return t;
-#else
   if (d3d_Device && (d3d_UsedCard.info.alphablend)) {
     t = tex_Load(name, f.raw, 0, 0);
     if (t)
@@ -722,11 +767,13 @@ struct TSTEXTURE *d3if_LoadSprite(char *name, char glow) {
     return t;
   }
   return 0;
-#endif
 }
+#endif
 
 #define D3D_VERTEX_STRUCT D3DFVF_TLVERTEX
 
+#ifndef DCP_TARGET_tl /* the TL has no d3if_DrawSprite: its d3_interface holds neither its 255.0 nor its D3DCHECK
+                         texts, and the TL's d2 does not call it */
 /* 0x448270, draws sprite `t` centred at screen position x, y, rotated by `angle`, scaled by sx, sy, with
    alpha 0..1, over the whole screen */
 char d3if_DrawSprite(TSTEXTURE *t, int x, int y, float angle, float sx,
@@ -747,12 +794,7 @@ char d3if_DrawSprite(TSTEXTURE *t, int x, int y, float angle, float sx,
   h = d3d_ViewH;
   vx = d3d_ViewX;
   vy = d3d_ViewY;
-#ifdef DCP_TARGET_tl /* ours, for clang (the zig build): the TL's d3d_SetViewport sets the projection too; this keeps
-                       the current one (not TL code: the TL's d3if_DrawSprite is not reconstructed) */
-  d3d_SetViewport(d3d_Fov, d3d_Aspect, (float)dd_WVar, (float)dd_HVal, 0, 0, d3d_Near, d3d_Far);
-#else
   d3d_SetViewport((float)dd_WVar, (float)dd_HVal, 0, 0, d3d_Near, d3d_Far);
-#endif
   d3_BeginScene(0, 0, 0);
   D3_ZERO(TurboBuffer, sizeof TurboBuffer);
   /* clang-format off */
@@ -802,14 +844,11 @@ char d3if_DrawSprite(TSTEXTURE *t, int x, int y, float angle, float sx,
   D3DCHECK(d3d_Device->lpVtbl->DrawPrimitive(d3d_Device, D3DPT_TRIANGLEFAN, D3D_VERTEX_STRUCT, (void*) &TurboBuffer, 4, D3DDP_WAIT));
   /* clang-format on */
   d3_EndScene();
-#ifdef DCP_TARGET_tl
-  d3d_SetViewport(d3d_Fov, d3d_Aspect, w, h, vx, vy, d3d_Near, d3d_Far);
-#else
   d3d_SetViewport(w, h, vx, vy, d3d_Near, d3d_Far);
-#endif
   d3_Busy--;
   return 1;
 }
+#endif
 /* 0x448540, d3_ForEachObject callback of d3if_Pick: keeps, per object type, the object whose projected
    bounding sphere contains the point and whose centre is nearest to it */
 
@@ -991,6 +1030,7 @@ float d3_YawTo(D3OBJECT *obj, const D3VECTOR *p) {
     ang = -ang;
   return ang;
 }
+#ifndef DCP_TARGET_tl /* the TL's d3_CornerCB follows d3_ScreenToUV (tl:0x43cd80) */
 /* 0x448c20, callback of d3_Unk448e60: of all polygons textured with ctx->tex it remembers the vertex nearest
    to each of the four screen corners (by the sum / difference of x and y), with its uv
    */
@@ -1070,6 +1110,9 @@ char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c) {
   }
   return 1;
 }
+#else
+char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c); /* tl:0x43cd80, below */
+#endif
 /* 0x448e60, the texture coordinates at a screen point: of the polygons of `obj` textured with `tex` it takes the
    four vertices nearest to the screen corners (d3_CornerCB), picks three of them by their (normalized) uv and
    intersects the view ray through (sx, sy) with the plane of the triangle, once for each of the two triangles
@@ -1089,6 +1132,15 @@ char d3_ScreenToUV(float sx, float sy, D3OBJECT *obj, void *tex, float *outu,
   if (tex) {
     c.tex = tex;
     c.pt[3].x = 0;
+#ifdef DCP_TARGET_tl /* tl:0x43c608, the display mode's size */
+    c.pt[2].x = d8_DisplayMode.Width - 1;
+    c.pt[1].x = 0;
+    c.pt[0].x = d8_DisplayMode.Width - 1;
+    c.pt[3].y = 0;
+    c.pt[2].y = 0;
+    c.pt[1].y = d8_DisplayMode.Height - 1;
+    c.pt[0].y = d8_DisplayMode.Height - 1;
+#else
     c.pt[2].x = dd_WVar - 1;
     c.pt[1].x = 0;
     c.pt[0].x = dd_WVar - 1;
@@ -1096,6 +1148,7 @@ char d3_ScreenToUV(float sx, float sy, D3OBJECT *obj, void *tex, float *outu,
     c.pt[2].y = 0;
     c.pt[1].y = dd_HVal - 1;
     c.pt[0].y = dd_HVal - 1;
+#endif
     c.found = 0;
     d3_ForEachObject(d3_DefaultScene, obj, 0x40, (D3OBJECTCB)d3_CornerCB, &c);
     if (c.found) {
@@ -1227,6 +1280,126 @@ char d3_ScreenToUV(float sx, float sy, D3OBJECT *obj, void *tex, float *outu,
   }
   return 0;
 }
+#ifdef DCP_TARGET_tl
+/* tl:0x43cd80, the TL's d3_CornerCB (pushed by d3_ScreenToUV tl:0x43c64f; it follows d3_ScreenToUV in the image): the
+   TL keeps no transformed points of its own, so the callback makes them: with the world matrix current
+   (d3_UpdateWorldMatrix) each point of the stock object goes through the camera matrix (D3DXVec3TransformCoord) and
+   to the screen (D3DXVec3Project with the TL's viewport and projection), an animated surf's points as
+   d3anim_WriteVerts writes them, projected by d3_ScaleXVal / d3e_ScaleY; then of all polys of the texture's
+   material it keeps the points nearest to the screen's corners as the exe's (the display mode's size, compared
+   unsigned), their uv from the stock object's uvs and their camera space position. The image indexes the points by
+   the poly's index doubled (add edi, edi at tl:0x43d0c3; the camera point at 2k + 1, tl:0x43d119), hence k.
+   Draft (312 bytes, raw 3 short of the image's 1379; round 9 from 1356 / +32): the image's frame 0x78 holds x and y
+   in slots of their own (tl:0x43d0d6 / 0x43d0eb); with `x = y = 0` at the top (dead, no code) they no longer
+   share the dead parameter slots of obj and c. The projection's parentheses give the image's products
+   (ScaleXVal * w first, w popped last, tl:0x43cfbd); the stock points' copy reads x through the indexed
+   point and y, z through its address (tl:0x43cfec mov ecx, [edx + ebx]; lea eax, [edx + ebx]): a matching
+   trick, the plain struct copy and the three indexed fields give other code. Open: the slots of t, x, y (the
+   image 0x24 / 0x1c / 0x20, ours 0x20 / 0x24 / 0x1c; declaration order is no lever), the first test's loads,
+   the base / index order of the uv reads. */
+char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c) {
+  D3BGF *m;
+  D3MATRIX ident;
+  D3VECTOR v;
+  D3VECTOR *pts; /* two per point ("!d3:TransformedPoints"): on the screen (z unused) and in camera space */
+  D3ANIMVERT *verts;
+  int *repeat;
+  int i, j, k, t, x, y;
+  float w;
+
+  x = y = 0;
+  if (obj->material && obj->info && (m = obj->info->mesh) != 0) {
+    for (t = 0; t < m->ntex; t++)
+      if (m->textures[t] == c->tex)
+        break;
+    if (t < m->ntex) {
+      ident._12 = ident._13 = ident._14 = ident._21 = ident._23 = ident._24 = ident._31 = ident._32 = ident._34 =
+          ident._41 = ident._42 = ident._43 = 0.0f;
+      ident._11 = ident._22 = ident._33 = ident._44 = 1.0f;
+      d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+      pts = mem_Alloc(m->nverts * 2 * sizeof(D3VECTOR), "!d3:TransformedPoints");
+      if (obj->info->active && (m->tlflags & 2)) {
+        verts = mem_Alloc(m->nverts * sizeof(D3ANIMVERT), "!d3int:GetTextureBBoxVertices");
+        repeat = mem_Alloc(m->nverts * sizeof(int), "!d3int:GetTextureBBoxRepeat");
+        for (i = 0; i < m->nverts; i++)
+          repeat[i] = 1;
+        d3anim_WriteVerts(obj->info, repeat, verts, 0);
+        mem_Free(repeat);
+        for (i = 0; i < m->nverts; i++) {
+          v.x = verts[i].x;
+          v.y = verts[i].y;
+          v.z = verts[i].z;
+          D3DXVec3TransformCoord(&pts[i * 2 + 1], &v, &obj->material->cameraMatrix);
+          w = 1.0f / pts[i * 2 + 1].z;
+          pts[i * 2].x = (d3_ScaleXVal * w) * pts[i * 2 + 1].x + d3_XCenter;
+          pts[i * 2].y = (d3e_ScaleY * pts[i * 2 + 1].y) * w + d3_flCentreY;
+        }
+        mem_Free(verts);
+      } else {
+        for (i = 0; i < m->nverts; i++) {
+          D3VECTOR *p = &m->points[i];
+
+          v.x = m->points[i].x;
+          v.y = p->y;
+          v.z = p->z;
+          D3DXVec3Project(&pts[i * 2], &v, &d3d_Viewport, &d3d_Projection, &ident,
+                          &obj->material->cameraMatrix);
+          D3DXVec3TransformCoord(&pts[i * 2 + 1], &v, &obj->material->cameraMatrix);
+        }
+      }
+      for (i = 0; i < m->npolys; i++) {
+        if (m->materials[i] == t) {
+          c->found = 1;
+          for (j = 0; j < 3; j++) {
+            k = m->indices[i * 3 + j] * 2;
+            x = (int)pts[k].x;
+            y = (int)pts[k].y;
+            if (y + x < c->pt[0].y + c->pt[0].x) {
+              c->pt[0].x = x;
+              c->pt[0].y = y;
+              c->uv[0][0] = m->uvs[i * 6 + j * 2];
+              c->uv[0][1] = m->uvs[i * 6 + j * 2 + 1];
+              c->v[0].x = pts[k + 1].x;
+              c->v[0].y = pts[k + 1].y;
+              c->v[0].z = pts[k + 1].z;
+            }
+            if (d8_DisplayMode.Width - x + y - 1 < c->pt[1].y - c->pt[1].x + d8_DisplayMode.Width - 1) {
+              c->pt[1].x = x;
+              c->pt[1].y = y;
+              c->uv[1][0] = m->uvs[i * 6 + j * 2];
+              c->uv[1][1] = m->uvs[i * 6 + j * 2 + 1];
+              c->v[1].x = pts[k + 1].x;
+              c->v[1].y = pts[k + 1].y;
+              c->v[1].z = pts[k + 1].z;
+            }
+            if (d8_DisplayMode.Height - y + x - 1 < c->pt[2].x - c->pt[2].y + d8_DisplayMode.Height - 1) {
+              c->pt[2].x = x;
+              c->pt[2].y = y;
+              c->uv[2][0] = m->uvs[i * 6 + j * 2];
+              c->uv[2][1] = m->uvs[i * 6 + j * 2 + 1];
+              c->v[2].x = pts[k + 1].x;
+              c->v[2].y = pts[k + 1].y;
+              c->v[2].z = pts[k + 1].z;
+            }
+            if (d8_DisplayMode.Height - y - x + d8_DisplayMode.Width - 2 <
+                d8_DisplayMode.Height - c->pt[3].y - c->pt[3].x + d8_DisplayMode.Width - 2) {
+              c->pt[3].x = x;
+              c->pt[3].y = y;
+              c->uv[3][0] = m->uvs[i * 6 + j * 2];
+              c->uv[3][1] = m->uvs[i * 6 + j * 2 + 1];
+              c->v[3].x = pts[k + 1].x;
+              c->v[3].y = pts[k + 1].y;
+              c->v[3].z = pts[k + 1].z;
+            }
+          }
+        }
+      }
+      mem_Free(pts);
+    }
+  }
+  return 1;
+}
+#endif
 /* 0x4495f0, callback of d3_FindObject: sets ctx->found to the first object that matches */
 
 char d3_FindObjectCB(D3OBJECT *obj, void *arg) {
@@ -1457,8 +1630,9 @@ char d3_SetLightKeyCB(D3OBJECT *obj, float *time) {
 }
 /* 0x449de0, sets the day-time light set `set` blended towards the next one by t (0..1): the lights,
    the ambient colour (times scale), the sun colour, the fog sets and the sky colour.
-   tl:0x43daf0: no grey of the ambient colour. Draft (tl): d3_SunColor is the stub in src/tl/d8_vesa.c (the image's
-   tl:0x6619e4, layout), and the sky colour's n / set take the other registers (esi / edi). */
+   tl:0x43daf0: no grey of the ambient colour. Draft (tl): the sky colour's n / set take the other registers (esi /
+   edi) and the two factors the other slots; the terms' order in the source (set * u first, u * set) changes no
+   code. */
 
 char d3_SetLightSet(unsigned int set, float t, float scale, char calc) {
   float time, u;
@@ -1561,11 +1735,16 @@ int d3o_LightSet = -1; /* 0x5fbcfc, the current light set */
 int d3o_FogSet = -1;   /* 0x5fbd00, the current fog set */
 float d3o_FogScale =
     1.0f; /* 0x5fbd04, the factor d3_SetFogSet scales the fog distances by (1 - the fog option %; f3init, cm, menu set it) */
+#ifdef DCP_TARGET_tl /* tl:0x661630 (8-aligned after d3_fl's d3fl_LightMargin, tl:0x661628) up to d3if_CamOben
+                        tl:0x661798: 8 bytes more than the exe's */
+unsigned char d3if_UnreadHead[360] = {0};
+#else
 unsigned char d3if_UnreadHead[352] = {
     0}; /* 0x633758, the start of d3_interface's .bss (8-aligned after d3_fl's last byte
            0x633751) up to d3if_CamOben: no surviving instruction or pointer reads it,
            so it is data of d3_interface functions the linker removed (a unit's .bss
            outlives /OPT:REF; layout, extent and type unknown: one unread byte block) */
+#endif
 D3OBJECT *d3if_CamOben = 0;  /* 0x6338b8 */
 D3OBJECT *d3if_CamVorne = 0; /* 0x6338bc */
 D3OBJECT *d3if_CamSeite = 0; /* 0x6338c0 */

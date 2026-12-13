@@ -700,8 +700,12 @@ extern struct AICHAR *
     cm_CutChar; /* 0x6f0d74, the character the player commands in the running cut scene */
 
 void cm_DrawScrollArrows(void); /* 0x4cf370 */
+#ifdef DCP_TARGET_tl
+int d2_DrawShape(int x, int y, D2SURF *surf, struct D2BANK *pic, int i); /* tl:0x46bb70 */
+#else
 int d2_DrawShape(int x, int y, D2SURF *surf, struct D2BANK *pic,
                  unsigned char i);                   /* 0x47c6f0 */
+#endif
 void d2_SetClipRect(int x0, int y0, int x1, int y1); /* 0x47cb40 */
 extern const struct D3VECTOR4 d3_Origin; /* 0x5ebba4, (0, 0, 0), d3_vec.c */
 extern float d2_ScreenScale;             /* 0x5fe708 */
@@ -912,8 +916,8 @@ void cm_FightFrame(struct CMCUTINFO *r);        /* 0x4d6970 */
 void cm_BuildFightUI(
     struct CMCUTINFO *a);    /* 0x4d6a50, a: the member record, unused */
 void cm_CloseFightUI(void);  /* 0x4d6b70 */
-extern int cm_iXCellPick;     /* 0xfa5f00 */
-extern int cm_CellZPick;     /* 0xfa5f04 */
+extern int d2_HelpX;     /* 0xfa5f00, d2's helper ints (include/d2.h) */
+extern int d2_HelpY;     /* 0xfa5f04 */
 extern int cm_SceneDeadline; /* 0x6f0d84 */
 extern int cm_SceneTicks;    /* 0x6f0d80 */
 extern int cm_SceneTimedOut; /* 0x6f0d88 */

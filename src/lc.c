@@ -2081,7 +2081,9 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   int ok;
   int i;
 
+#ifndef DCP_TARGET_tl
   hmap = d3_DefaultScene->hmap;
+#endif
   model = 0;
   result = 0;
   color = 0;
@@ -2090,6 +2092,9 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   sel = 0;
   cur = 0;
   best = 1e+09f;
+#ifdef DCP_TARGET_tl /* the TL reads the height map after the defaults (tl:0x57e079, behind mov eax,1) */
+  hmap = d3_DefaultScene->hmap;
+#endif
   firstPick = 1;
   if (ai_BTypesPtr[kind].kind == 2) {
     for (b = (unsigned char *)gm_BuildQuery(2, 4, ai_PlayerId, 5, 2); b != 0;
@@ -2305,9 +2310,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
           d3_SetObjectPos(model, &pos.v);
           d3t_DropObject(model, 1, 0);
         }
-#ifndef DCP_TARGET_tl /* the TL's (tl:0x57e8fe) does not relight the model (the hardware lights) */
         d3_RelightObject(model);
-#endif
         v.x = model->rotation.x;
         v.y = model->rotation.y;
         v.z = model->rotation.z;
@@ -7587,7 +7590,9 @@ typedef struct
    0x18cf (pay back, enabled while a row is selected); a new credit opens ai_NewCreditWindow, a payback
    ai_RepayLoan of the selected row's loan, either rebuilds the list */
 
-/* Open (tl): registers and one stack slot (win at esp+0x34 in the TL, tl:0x5891e8); logic equal. */
+/* Open (tl): registers and one stack slot (win at esp+0x34 in the TL, tl:0x5891e8); logic equal. The TL has win in
+   ebp, rebuild in edi, n in ebx (ours edi, ebx, ebp). Tried (polish pass): the declaration orders, the orders of the
+   first assignments, rebuild != 0, rowH before rowW; not declaration-set sensitive (0..63 externs). */
 void ai_CreditListWindow(AIBLD *bank) {
   int radio;
   int n;

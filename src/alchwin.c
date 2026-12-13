@@ -322,7 +322,10 @@ int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
    The second (0x4054) is enabled while a place is selected and no research runs; it hands the selected place to
    ai_AlchemistSendRecipeResearch when ahm_RandomRecipe gives the owner a recipe, else the message 0x41b0. The first (0x4053) is enabled
    while no research runs and calls ai_AlchemistSendResearchStart. The right mouse button closes the window; the camera follows
-   again at the end */
+   again at the end. x / y are each place loop's own (ours, from the TL's frame): with them at function scope the
+   TL's build gives the frame 0x260 against the TL image's 0x25c (the TL's spill of slot->id for &ai_Goods[..] gets a
+   slot of its own instead of sharing x + 0x3c's), and the code is otherwise the same; the exe's code is byte
+   either way */
 void ai_AlchemistResearchWindow(AIBLD *obj) {
   char msg[0x100];
   char line[0x100];
@@ -340,8 +343,6 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
   int *pic;
   AHMSLOT *slot;
   int n;
-  int x;
-  int y;
   int k;
   int pid;
   int t;
@@ -395,6 +396,8 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
   slot = rec->slots;
   pic = w.pics;
   for (k = 0; k < 6; k++, slot++) {
+    int x;
+    int y;
     if (slot->id == 0)
       continue;
     x = (n & 1) * 240 + 10;
@@ -446,6 +449,8 @@ void ai_AlchemistResearchWindow(AIBLD *obj) {
       slot = rec->slots;
       pic = w.pics;
       for (k = 0; k < 6; k++, slot++) {
+        int x;
+        int y;
         if (slot->id == 0)
           continue;
         x = (n & 1) * 240 + 10;
@@ -540,6 +545,11 @@ int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
    bars opens the skill window ai_AlchemistTrainShareWindow (obj, record, the bar), the extra button ai_AlchemistFundWindow and the button
    with the text 0x4049 ai_AlchemistRescheduleWindow (whose answer closes the window); the form is disabled meanwhile. The right
    mouse button closes the window; the camera follows again at the end */
+/* Open (tl): 2 bytes, the base / index order of the research text's two d2_Objs_ptr[t] stores (tl:0x56bc69,
+   [ecx + eax] / [edx + eax] where ours has [eax + ecx] / [eax + edx]): its loop temp (c2ids: temp#3c2, key 1f080)
+   sorts after d2_Objs_ptr. Longer disabled traces (1..39 lines) move it only together with the rebuilt panel's and
+   the first panel's stores (from 22 lines the rebuilt panel's flips, from 33 the first panel's); t block-scoped
+   changes nothing. */
 void ai_AlchemistWindow(AIBLD *obj) {
   char msg[0x100];
   char line[0x100];
@@ -559,9 +569,10 @@ void ai_AlchemistWindow(AIBLD *obj) {
   unsigned lastClock;
   int a;
   float f;
-  int t;
-  int u; /* the first character panel's texts (the rebuilt panel in the loop uses t) */
+  int t; /* the research text */
+  int u; /* the first character panel's texts */
   int j;
+  int r; /* the rebuilt panel's texts: its own slot (tl:0x56bdb7 stores it at esp+0x3c, the research text at esp+0x14) */
 
   int *pb;
 
@@ -698,21 +709,21 @@ void ai_AlchemistWindow(AIBLD *obj) {
                                   0, 100, 0x75, 0x42, d2_LastWindow);
       d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
       txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
-      t = d2_CreateWinText(0, 0, line, w.win2);
-      d2_Objs_ptr[t].w = d2_WinsTbl[w.win2].w;
-      d2_Objs_ptr[t].centred = 1;
-      d2_SetObjFont(t, 0x53);
+      r = d2_CreateWinText(0, 0, line, w.win2);
+      d2_Objs_ptr[r].w = d2_WinsTbl[w.win2].w;
+      d2_Objs_ptr[r].centred = 1;
+      d2_SetObjFont(r, 0x53);
       txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH, owner->age);
-      t = d2_CreateWinText(0x12c, 0x64, line, w.win2);
-      d2_SetObjFont(t, 0x53);
-      d2_Objs_ptr[t].centred = 1;
-      d2_Objs_ptr[t].w = 0xc8;
+      r = d2_CreateWinText(0x12c, 0x64, line, w.win2);
+      d2_SetObjFont(r, 0x53);
+      d2_Objs_ptr[r].centred = 1;
+      d2_Objs_ptr[r].w = 0xc8;
       txt_Format(line, TXT_MN_ALCHIMISTENVERTRAG_GESUCH + 1,
                  ahm_ObjectValue(obj));
-      t = d2_CreateWinText(0x12c, 0x82, line, w.win2);
-      d2_SetObjFont(t, 0x53);
-      d2_Objs_ptr[t].centred = 1;
-      d2_Objs_ptr[t].w = 0xc8;
+      r = d2_CreateWinText(0x12c, 0x82, line, w.win2);
+      d2_SetObjFont(r, 0x53);
+      d2_Objs_ptr[r].centred = 1;
+      d2_Objs_ptr[r].w = 0xc8;
       txt_Format(line, (intptr_t)"%s", txt_Ptrs[TXT_AHM_ATTRIBNAME]);
       w.extra = d2_WinCreateSlider(
           0x14a, 0xbe, 0xc5, txt_Ptrs[TXT_DOMIZIL_PRAEMIE_ZAHLEN], w.win2);

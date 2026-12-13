@@ -64,6 +64,242 @@ char d3s_Enabled;                  /* tl:0xfe5a40 */
 unsigned char d3s_ShadowMips;      /* tl:0xfe5a41, mip flag of the cached shadow textures */
 ID3DXRenderToSurface *d3s_RenderSurf[3]; /* tl:0xfe5a50, one per texture size (d3s_TextureSizeVar times 1, 2, 4) */
 unsigned int d3s_TextureSizeVar;   /* tl:0xfe5a5c */
+int d3s_ShadowRadVar;               /* tl:0xfe5a60, the radius of the marked circle around each shadow pixel */
+D3SMENTRY *d3s_SpanRow_asu2;       /* tl:0xfe5a64, the span buffer (the whole map: the spans get the row) */
+
+/* the exe's rasterizer state (src/tl/d3_engine.c) */
+extern int d3e_EdgeXArray[4], d3s_EdgeYTbl[4], d3s_CEdge[3];
+extern int d3e_SlopeL_val, d3e_SlopeR, d3engine_SlopeC_val, d3s_nXL, d3s_XRVal, d3s_CL_ps7, d3s_Area_kz7;
+extern int d3s_SpanLength;
+extern unsigned char *d3s_Dst;
+
+/* the TL's shadow map rasterizer, tl:0x44b450..0x44bcf0: what is left of the exe's span and triangle rasterizer
+   (the shadow textures are Direct3D's now), d3sm_ShadowCB's (tl:0x44fa90) only. The image computes the slopes
+   without the exe's inline assembly: the short edges' (x[b] - x[a] * q) >> 14 as it stands (the exe's
+   d3s_MulShr14 of the difference, the TL's precedence), the long edges' in 64 bits (_allmul / _alldiv). The
+   spans keep the brightest value per pixel and mark a diamond of radius cells around the span's first pixel in
+   the whole map (the row passed down, no widening of the rows above and below). Names are the exe's; the three
+   span functions' are ours. */
+
+/* float to int with fistp (current rounding mode), the exe's (tl:0x44ba62: fld, mov edx, fistp [edx]) */
+__inline void d3s_FtoI(int *dst, float f) {
+  /* clang-format off */
+    __asm fld f
+    __asm mov edx, dst
+    __asm fistp dword ptr [edx]
+  /* clang-format on */
+}
+
+/* tl:0x44b450, x slope (d3e_SlopeR) and the x at the first pixel row of the edge from vertex a to vertex b */
+void d3s_RightEdge(int a, int b) {
+  int dy = d3s_EdgeYTbl[b] - d3s_EdgeYTbl[a];
+
+  if (dy < 0x10000)
+    d3e_SlopeR = d3e_EdgeXArray[b] - d3e_EdgeXArray[a] * (0x40000000 / dy) >> 14;
+  else
+    d3e_SlopeR = (int)(((__int64)d3e_EdgeXArray[b] - d3e_EdgeXArray[a]) * 0x10000 / dy);
+  d3s_XRVal = d3e_EdgeXArray[a] + ((((d3s_EdgeYTbl[a] + 0xffff) & ~0xffff) - d3s_EdgeYTbl[a]) * d3e_SlopeR >> 16);
+}
+
+typedef void (*D3SSPANFN)(int u, int step, int fill, int n, unsigned char *dst, D3SMENTRY *row, int x, int y,
+                          int w, int radius);
+void d3s_SpanFillMark(int u, int step, int fill, int n, unsigned char *dst, D3SMENTRY *row, int x, int y, int w,
+                      int radius);
+void d3s_SpanFill(int u, int step, int fill, int n, unsigned char *dst, D3SMENTRY *row, int x, int y, int w,
+                  int radius);
+void d3s_SpanMark(int u, int step, int fill, int n, unsigned char *dst, D3SMENTRY *row, int x, int y, int w,
+                  int radius);
+
+/* tl:0x44b4f0, steps down the rows of a triangle along the edges d3s_nXL / d3s_XRVal and hands each span to the
+   span function of the flags (2: the value, 5: the marks, 0xb for the border when 1 is clear) */
+void d3s_DrawSpans(int rows, int w, unsigned char flags, char top, int y0) {
+  int x0, row, fill;
+  char marked;
+  D3SSPANFN span;
+
+  fill = 0;
+  marked = (flags & 5) != 0;
+  if (marked && !(flags & 1))
+    fill = 0xb;
+  if (marked) {
+    if (flags & 2)
+      span = d3s_SpanFillMark;
+    else
+      span = d3s_SpanMark;
+  } else
+    span = d3s_SpanFill;
+  for (row = 0; row < rows; row++) {
+    x0 = d3s_nXL + 0xffff >> 16;
+    if ((d3s_SpanLength = (d3s_XRVal + 0xffff >> 16) - x0) > 0)
+      span(d3s_CL_ps7 + (((x0 << 16) - d3s_nXL) * d3s_Area_kz7 >> 16), d3s_Area_kz7, fill, d3s_SpanLength,
+           d3s_Dst + x0, d3s_SpanRow_asu2, x0, row + y0, w, d3s_ShadowRadVar);
+    d3s_nXL += d3e_SlopeL_val;
+    d3s_XRVal += d3e_SlopeR;
+    d3s_CL_ps7 += d3engine_SlopeC_val;
+    d3s_Dst += w;
+  }
+}
+
+/* tl:0x44b620, the span's value (u's integer part, not stepped) where it is the brightest, and for each such
+   pixel the diamond of radius cells around (x, y) marked fill */
+void d3s_SpanFillMark(int u, int step, int fill, int n, unsigned char *dst, D3SMENTRY *row, int x, int y, int w,
+                      int radius) {
+  int i, yy, xx, d;
+  unsigned char v;
+
+  for (i = 0; i < n; i++, dst++) {
+    v = u >> 16;
+    if (v >= *dst) {
+      *dst = v;
+      for (yy = max(0, y - radius); yy <= min(w - 1, y + radius); yy++) {
+        d = radius - abs(y - yy);
+        for (xx = max(0, x - d); xx <= min(w - 1, x + d); xx++)
+          row[yy * w + xx].type = fill;
+      }
+    }
+  }
+}
+
+/* tl:0x44b720, the span's value where it is the brightest (the value in a byte local of the loop: dst in eax, the
+   value in ecx as in the image) */
+void d3s_SpanFill(int u, int step, int fill, int n, unsigned char *dst, D3SMENTRY *row, int x, int y, int w,
+                  int radius) {
+  int i;
+  unsigned char c;
+
+  for (i = 0; i < n; i++, dst++) {
+    c = (unsigned char)(u >> 16);
+    if (c >= *dst)
+      *dst = c;
+  }
+}
+
+/* tl:0x44b740, the marks of d3s_SpanFillMark without the value */
+void d3s_SpanMark(int u, int step, int fill, int n, unsigned char *dst, D3SMENTRY *row, int x, int y, int w,
+                  int radius) {
+  int i, yy, xx, d;
+
+  for (i = 0; i < n; i++, dst++) {
+    if ((unsigned char)(u >> 16) >= *dst) {
+      for (yy = max(0, y - radius); yy <= min(w - 1, y + radius); yy++) {
+        d = radius - abs(y - yy);
+        for (xx = max(0, x - d); xx <= min(w - 1, x + d); xx++)
+          row[yy * w + xx].type = fill;
+      }
+    }
+  }
+}
+
+void d3s_LeftEdgeColor(int a, int b);
+
+/* tl:0x44b840, a shadow triangle (the exe's, tl:0x45a2e0): edges from the three points p (x, y pairs), colours c;
+   the span buffer is the whole map (the spans get the row). Draft (896 bytes, the room): ebx and ebp hold minY
+   and the point pointer the other way round, and the frame slots of the second run differ; not chased. */
+void d3s_ShadowTriangle(float *p, unsigned char *c, unsigned char *dst, int pitch, unsigned char flags,
+                        D3SMENTRY *base, int radius) {
+  int i, t, b, d, e, y, n, l;
+  int minY;
+  int left;
+  float area;
+
+  minY = pitch << 16;
+  t = -1;
+  if (p[0] * p[5] + ((p[2] * p[1] + (p[3] * p[4] - p[2] * p[5])) - p[0] * p[3]) - p[4] * p[1] > 0.0) {
+    for (i = 0; i < 3; i++) {
+      d3e_EdgeXArray[i] = (int)(p[4 - i * 2] * 65536.0f);
+      d3s_EdgeYTbl[i] = (int)(p[5 - i * 2] * 65536.0f);
+      d3s_CEdge[i] = c[2 - i] << 16;
+      if (d3s_EdgeYTbl[i] <= minY) {
+        minY = d3s_EdgeYTbl[i];
+        t = i;
+      }
+    }
+  } else {
+    for (i = 0; i < 3; i++) {
+      d3e_EdgeXArray[i] = (int)(p[i * 2] * 65536.0f);
+      d3s_EdgeYTbl[i] = (int)(p[i * 2 + 1] * 65536.0f);
+      d3s_CEdge[i] = c[i] << 16;
+      if (d3s_EdgeYTbl[i] <= minY) {
+        minY = d3s_EdgeYTbl[i];
+        t = i;
+      }
+    }
+  }
+  if (t != -1) {
+    if (base == 0)
+      flags &= 2;
+    if (dst == 0)
+      flags &= 5;
+    if (flags != 0) {
+      e = d3_TriEdge[t][0];
+      if (d3s_EdgeYTbl[e] == minY) {
+        l = t;
+        b = d3_TriEdge[t][1];
+        d = e;
+        e = d3_TriEdge[e][0];
+      } else {
+        l = d3_TriEdge[t][1];
+        if (d3s_EdgeYTbl[l] == minY) {
+          d = t;
+          b = d3_TriEdge[l][1];
+        } else {
+          b = l;
+          d = t;
+          l = t;
+        }
+      }
+      area = (p[0] - p[2]) * (p[5] - p[3]) - (p[4] - p[2]) * (p[1] - p[3]);
+      if (area == 0.0f)
+        d3s_Area_kz7 = 0;
+      else
+        d3s_FtoI(&d3s_Area_kz7, 65536.0f / area *
+                                    ((float)(c[0] - c[1]) * (p[5] - p[3]) - (float)(c[2] - c[1]) * (p[1] - p[3])));
+      if (d3s_EdgeYTbl[b] - d3s_EdgeYTbl[l] > 0) {
+        d3s_LeftEdgeColor(l, b);
+        if (d3s_EdgeYTbl[e] - d3s_EdgeYTbl[d] > 0) {
+          d3s_RightEdge(d, e);
+          y = minY + 0xffff >> 16;
+          d3s_Dst = dst + y * pitch;
+          d3s_SpanRow_asu2 = base;
+          d3s_ShadowRadVar = radius;
+          left = d3s_EdgeYTbl[b] < d3s_EdgeYTbl[e];
+          n = ((left ? d3s_EdgeYTbl[b] + 0xffff : d3s_EdgeYTbl[e] + 0xffff) >> 16) - y;
+          d3s_DrawSpans(n, pitch, flags, 1, y);
+          if (d3s_EdgeYTbl[b] != d3s_EdgeYTbl[e]) {
+            y += n;
+            if (left) {
+              d3s_LeftEdgeColor(b, e);
+              i = (d3s_EdgeYTbl[e] + 0xffff >> 16) - (d3s_EdgeYTbl[b] + 0xffff >> 16);
+            } else {
+              d3s_RightEdge(e, b);
+              i = (d3s_EdgeYTbl[b] + 0xffff >> 16) - (d3s_EdgeYTbl[e] + 0xffff >> 16);
+            }
+            d3s_DrawSpans(i, pitch, flags, 0, y);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* tl:0x44bbc0, as d3s_RightEdge for the left edge with a second interpolated value (d3s_CEdge, slope
+   d3engine_SlopeC_val, start d3s_CL_ps7) */
+void d3s_LeftEdgeColor(int a, int b) {
+  int dy = d3s_EdgeYTbl[b] - d3s_EdgeYTbl[a];
+  int q, d;
+
+  if (dy < 0x10000) {
+    q = 0x40000000 / dy;
+    d3e_SlopeL_val = d3e_EdgeXArray[b] - d3e_EdgeXArray[a] * q >> 14;
+    d3engine_SlopeC_val = d3s_CEdge[b] - d3s_CEdge[a] * q >> 14;
+  } else {
+    d3e_SlopeL_val = (int)(((__int64)d3e_EdgeXArray[b] - d3e_EdgeXArray[a]) * 0x10000 / dy);
+    d3engine_SlopeC_val = (int)(((__int64)d3s_CEdge[b] - d3s_CEdge[a]) * 0x10000 / dy);
+  }
+  d = ((d3s_EdgeYTbl[a] + 0xffff) & 0xffff0000) - d3s_EdgeYTbl[a];
+  d3s_nXL = d3e_EdgeXArray[a] + (d * d3e_SlopeL_val >> 16);
+  d3s_CL_ps7 = d3s_CEdge[a] + (d * d3engine_SlopeC_val >> 16);
+}
 
 /* tl:0x44bcf0, allocates n shadow texture cache entries */
 
@@ -556,10 +792,9 @@ int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *
 
 /* tl:0x44cdf0, fills the buffers of slot with the ground under its shadow texture: the terrain patch (or the shadow
    map's) under the texture's rectangle, or a plain quad for a simple shadow; the colour is the light's (dimmed by
-   its power where the texture has no alpha). Returns whether there are triangles. Open (draft, 1333 bytes):
-   the image keeps the colour in slot's argument slot and slot in esi from the start, and builds the texture's
-   half texel from tex->size as an unsigned 64-bit fild; the code paths are the image's, the register and stack
-   assignment is not yet. */
+   its power where the texture has no alpha). Returns whether there are triangles. The clamped corners divide in
+   double (tl:0x44cfcd / 0x44cfef fdiv dword [fw] / [fh]): with both float divisions VC6 shares one reciprocal 1 / fw
+   (1 / fh) between them; 1 - 2 half is a (lifted) local. */
 
 char d3s_AddShadow(D3MESHSUB *slot, D3FLMAP *grid) {
   D3OBJECT *light;
@@ -578,7 +813,8 @@ char d3s_AddShadow(D3MESHSUB *slot, D3FLMAP *grid) {
     return 0;
   light = slot->light;
   if (!d3s_HasAlpha) {
-    a = light->power * 0.5f * (1.0f / 255.0f);
+    a = light->power * 0.5f;
+    a *= 1.0f / 255.0f;
     col.c.r = (unsigned char)((255.0f - light->lightColor.x) * a);
     col.c.g = (unsigned char)((255.0f - light->lightColor.y) * a);
     col.c.b = (unsigned char)((255.0f - light->lightColor.z) * a);
@@ -603,18 +839,19 @@ char d3s_AddShadow(D3MESHSUB *slot, D3FLMAP *grid) {
     half = 0.5f / slot->tex->size;
     u0 = half;
     v0 = 1.0f - half;
+    a = 1.0f - (half + half);
     fw = (float)(x1 - x0);
-    du = (1.0f - (half + half)) / fw;
+    du = a / fw;
     fh = (float)(z1 - z0);
-    dv = -((1.0f - (half + half)) / fh);
+    dv = -(a / fh);
     if (x0 < 0) {
-      u0 = -x0 / fw;
+      u0 = (double)-x0 / fw;
       x0 = 0;
     }
     if (x1 >= slot->size)
       x1 = slot->size - 1;
     if (z0 < 0) {
-      v0 = z0 / fh;
+      v0 = (double)z0 / fh;
       z0 = 0;
     }
     if (z1 >= slot->size)
@@ -712,9 +949,10 @@ char d3s_AddShadow(D3MESHSUB *slot, D3FLMAP *grid) {
 }
 /* tl:0x44d3d0, the terrain patch under rect (map points, every step-th: the coarsest level of detail of its
    tiles) as vertices of the terrain's height and an index list; the triangles of a cell split along the diagonal
-   the terrain's division map (divide) gives. Returns the triangles. Open (draft, 593 bytes):
-   the image keeps step in edi, the index pointer in rect's argument slot and the running x / u / z / v in the FPU
-   (0x30 bytes of locals to our 0x28). */
+   the terrain's division map (divide) gives. Returns the triangles. Open (draft, 517 bytes; 593 before a
+   move-one-statement round put the texture coordinates first and idx[4] second): the image keeps step in edi, the
+   index pointer in rect's argument slot and the running x / u / z / v in the FPU (0x30 bytes of locals to our
+   0x28). */
 
 int d3s_TerrainShadowMesh(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, D3FLMAP *g, int step,
                           int *rect, float *uv, unsigned long color) {
@@ -743,12 +981,12 @@ int d3s_TerrainShadowMesh(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib,
       float xc = x;
       u = uv[0];
       for (xi = rect[0]; xi <= rect[1]; xi += step) {
+        v->v = w;
+        v->u = u;
         v->x = xc;
         v->y = g->height[g->size * zi + xi] * hs + y0;
         v->z = z;
         v->color = color;
-        v->u = u;
-        v->v = w;
         xc += dx;
         u += uv[1];
         v++;
@@ -764,10 +1002,10 @@ int d3s_TerrainShadowMesh(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib,
         b = (k + 1) * (nx + 1);
         if (row[i] & 0x80) {
           idx[0] = i + a;
+          idx[4] = i + a + 1;
           idx[1] = i + a + 1;
           idx[2] = i + b;
           idx[3] = i + b;
-          idx[4] = i + a + 1;
           idx[5] = i + b + 1;
         } else {
           idx[0] = i + b;
@@ -793,8 +1031,9 @@ int d3s_TerrainShadowMesh(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib,
 }
 /* tl:0x44d700, the patch of a height map (the shadow map's, d3sm) under rect as vertices and an index list,
    leaving out the triangles whose corners differ by more than 25 world units in height. Returns the triangles. Open
-   (draft, 436 bytes): the triangles' tests are the image's, the register and stack assignment is not yet (the image
-   keeps the limit in cell's argument slot). */
+   (draft, 166 bytes; 436 before a move-one-statement round put v->y first and idx[1] first): the triangles' tests
+   are the image's, the frame is not: the image has 0x20 bytes of locals to our 0x18 and keeps idx in rect's
+   argument slot (tl:0x44d71c) and the limit in cell's. */
 
 int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *rect, int stride,
                     unsigned char *map, float *origin, float *cell, float *uv, unsigned long color) {
@@ -816,8 +1055,8 @@ int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *
       float xc = x;
       u = uv[0];
       for (i = rect[0]; i <= rect[1]; i++) {
-        v->x = xc;
         v->y = map[zi * stride + i] * cell[1] + y0;
+        v->x = xc;
         v->z = z;
         v->color = color;
         v->u = u;
@@ -838,8 +1077,8 @@ int d3s_MeshFromMap(IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, int *
         hb = map[(rect[2] + k) * stride + rect[0] + i + 1];
         hc = map[(rect[2] + k + 1) * stride + rect[0] + i];
         if (abs(ha - hb) <= lim && abs(ha - hc) <= lim && abs(hb - hc) <= lim) {
-          idx[0] = k * (nx + 1) + i;
           idx[1] = k * (nx + 1) + i + 1;
+          idx[0] = k * (nx + 1) + i;
           idx[2] = (k + 1) * (nx + 1) + i;
           idx += 3;
           ntris++;
