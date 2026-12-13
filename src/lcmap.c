@@ -555,6 +555,14 @@ void ai_BuildTownMap(LCMAPWIN *m) {
    the control bar ai_PlaceMapControls the request's own base id or by the flags 0x727 (4), 0x72b (2), 0x723 (1 or 8
    with a title) or 0x71f; form 1 shows the title, flag 0x10 form 2. Returns the view */
 int ai_OpenTownMap(LCMAPWIN *m) {
+#ifdef DCP_TARGET_tl /* the TL keeps the background tile: the map picture goes to the map window (tl:0x595826) */
+  m->view = d2_OpenForm(0, 0, "Misc\\Landkarte2");
+  d2_PlaceMainWindow(m->view, 3);
+  d2_SetForm(m->view, 0);
+  m->screen = d2_CreateChildWindow(0x4a, 0x4c, 0x206, 0x164, 0, d2_LastWindow);
+  d2_LastWindow = m->screen;
+  d2_LastWindowPtr->bgImage = rt_MapSurface;
+#else
   m->tile = d2_BackgroundTile;
   d2_BackgroundTile = rt_MapSurface;
   m->view = d2_OpenForm(0, 0, "Misc\\Landkarte2");
@@ -563,6 +571,7 @@ int ai_OpenTownMap(LCMAPWIN *m) {
   m->screen = d2_CreateChildWindow(0x4a, 0x4c, 0x206, 0x164, 0, d2_LastWindow);
   d2_LastWindow = m->screen;
   d2_LastWindowPtr->tileBackground = 1;
+#endif
   d2_SetForm(m->view, 0);
   if (m->req.option4c == 0) {
     if (m->flags & 4)
@@ -765,6 +774,44 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
       py = (int)((float)(ai_HMap / 2) + originY + edgeY);
       if (m->controls[i] == -1) {
         if (ch->obj->type != 1 || ch->transport != 0) {
+#ifdef DCP_TARGET_tl /* the TL creates the mark in each branch (tl:0x595f31 / 0x596050), no shared pic.
+   Open (tl): our compile cross-jumps the two branches' tails into one (ours +0x331 jmp); the TL's second branch
+   schedules its first clip store differently (tl:0x59605f), so the tails stay apart. Also m in ebp, not edi (prologue
+   tl:0x595c0d). Tried: the combined condition, gotos in the second branch. */
+          if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
+            bld = owner->bld;
+            if (bld == 0 || bld->owner == 0xffff)
+              goto removed;
+            kind = ai_Chars[bld->owner].kind;
+            if (kind != 6 && kind != 7 && kind != 5)
+              goto removed;
+            m->controls[i] = d2_CreatePicObj(d2_LastWindowPtr->x + px, d2_LastWindowPtr->y + py,
+                                             ai_Chars[bld->owner].ref54 - 0x53);
+            if (m->controls[i] == -1)
+              continue;
+            d2_Objs_ptr[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
+            d2_Objs_ptr[m->controls[i]].clipx1 = d2_LastWindowPtr->w + d2_LastWindowPtr->x;
+            d2_Objs_ptr[m->controls[i]].clipy0 = d2_LastWindowPtr->y;
+            d2_Objs_ptr[m->controls[i]].clipy1 = d2_LastWindowPtr->h + d2_LastWindowPtr->y;
+            d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
+          } else if (ch->obj->owner != 0 && ch->transport != 0) {
+            rec = gm_ObjectBuildingOwner(ch->obj->owner);
+            if (rec == 0)
+              goto removed;
+            kind = rec->kind;
+            if (kind != 6 && kind != 7 && kind != 5)
+              goto removed;
+            m->controls[i] = d2_CreatePicObj(d2_LastWindowPtr->x + px, d2_LastWindowPtr->y + py, rec->ref54 - 0x53);
+            if (m->controls[i] == -1)
+              continue;
+            d2_Objs_ptr[m->controls[i]].clipx0 = d2_LastWindowPtr->x;
+            d2_Objs_ptr[m->controls[i]].clipx1 = d2_LastWindowPtr->w + d2_LastWindowPtr->x;
+            d2_Objs_ptr[m->controls[i]].clipy0 = d2_LastWindowPtr->y;
+            d2_Objs_ptr[m->controls[i]].clipy1 = d2_LastWindowPtr->h + d2_LastWindowPtr->y;
+            d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
+          }
+        }
+#else
           if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
             bld = owner->bld;
             if (bld == 0 || bld->owner == 0xffff)
@@ -791,6 +838,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
               d2_LastWindowPtr->h + d2_LastWindowPtr->y;
           d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
         }
+#endif
       } else if (ch->obj->type != 1 || ch->transport != 0) {
         d2_MoveObj(d2_LastWindowPtr->x - d2_LastWindowPtr->scrollx + px,
                    d2_LastWindowPtr->y - win->scrolly + py, m->controls[i]);
@@ -833,7 +881,9 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
 void ai_CloseMapWindow(LCMAPWIN *m) {
   int i;
 
+#ifndef DCP_TARGET_tl /* the TL's ai_OpenTownMap keeps the background tile (tl:0x5962c7) */
   d2_BackgroundTile = m->tile;
+#endif
   d2_CloseView(m->view);
   for (i = 0; i < 0x300; i++) {
     if (m->controls[i] != -1) {

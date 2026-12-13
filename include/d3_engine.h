@@ -77,11 +77,15 @@ void d3fl_SetMips(
 void d3fl_SetDetail(
     unsigned int
         n); /* 0x43f8a0, d3_fl.c (takes unsigned int; the 0x43c4e0 caller pushes an int) */
+#ifdef DCP_TARGET_tl
+void tex_ReloadAll(void (*cb)(int, int, int)); /* tl:0x451f50, the TL's has no keep */
+#else
 void tex_ReloadAll(
     char keep,
     void (*cb)(
         int, int,
         int)); /* 0x461090, ts_texture.c: void tex_ReloadAll(char, void (*)(int, int, int)) */
+#endif
 void d3fl_FreeTiles(struct D3FLMAP *map); /* 0x441db0, d3_fl.c */
 
 /* d3_engine.c functions referenced before their definition */
@@ -157,8 +161,13 @@ extern float
     d3_flViewZScale; /* 0xfc2ddc, 1.0 from d3_SetViewport (reasoned guess: a z scale; no reader) */
 extern char dd_Cleared;  /* 0x631222, dd_vesa.c */
 extern char dd_ZCleared; /* 0x631223, dd_vesa.c */
+#ifdef DCP_TARGET_tl
+void d3d_SetViewport(float fov, float aspect, float w, float h, float x, float y, float zn,
+                     float zf); /* tl:0x430310, the TL's sets the projection too */
+#else
 void d3d_SetViewport(float w, float h, float x, float y, float zn,
                      float zf); /* 0x436de0 */
+#endif
 void d3_SetupFrustum(
     void); /* 0x4391d0, sets d3_Planes / d3engine_Frustum / d3engine_ClipInfo_tbl from the viewport */
 
@@ -300,11 +309,16 @@ typedef struct
   unsigned int w, h; /* screen size */
   int bpp;           /* 0x08 */
   int mode;          /* 0x0c, dd mode, 0: none */
-  int d3d;           /* 0x10, use Direct3D */
+  int d3d;           /* 0x10, use Direct3D (tl: the windowed flag, main_OpenScreen tl:0x520251) */
+#ifndef DCP_TARGET_tl /* tl: 0x58 bytes, no triple and no maxhicol (main_OpenScreen tl:0x520050 fills w .. scale at
+                         esp + 0x28 .. 0x7c) */
   int triple; /* 0x14, dd_SetMode's last argument (d3_Init reads its low byte) */
+#endif
   int maxpolys; /* 0x18, sort buffer entries (the draw functions clip to it) */
   int texcount; /* 0x1c */
+#ifndef DCP_TARGET_tl
   int maxhicol; /* 0x20 */
+#endif
   int texParam; /* 0x24, tex_Init's 3rd argument */
   int zbpp;     /* 0x28 */
   int texbpp;   /* 0x2c */
@@ -364,13 +378,20 @@ char d3d_CreateDevice(DWORD texbpp, DWORD fourcc, DWORD texbpp2,
 struct D3DCONFIG;
 void d3d_SetConfig(struct D3DCONFIG *c); /* 0x436560, d3_d3d.c */
 void d3d_SetWBuffer(char w);             /* 0x437060, d3_d3d.c */
+#ifndef DCP_TARGET_tl /* the TL's is in ts_texture.h */
 void tex_Init(int count, int maxhicol, int mips,
               unsigned int cache); /* 0x45fa80, ts_texture.c */
+#endif
 void d3sky_InitColors(void);       /* 0x45dae0, d3_sky.c */
 void d3fl_Init(unsigned int n, unsigned int detail, char mips,
                char b); /* 0x43fe00, d3_fl.c */
+#ifdef DCP_TARGET_tl /* the TL's sixth parameter is a char (src/tl/d3s.c) */
+void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache, int age, char mips, char alpha,
+                    int mapsize); /* 0x45ad80 */
+#else
 void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache,
                     int age, char mips, int polys, int mapsize); /* 0x45ad80 */
+#endif
 void par_Init(void);           /* 0x455630, d3_par.c */
 extern int d3_TextureBytes_az7;    /* 0xfc2dc0, texture bytes used this frame */
 extern float d3_ZScale_jsu7;        /* 0xfc532c */

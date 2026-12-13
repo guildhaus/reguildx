@@ -72,7 +72,11 @@ void cm_SendProofExecuted(
     int character); /* 0x4c4ed0, cm.c: message 0x24, the pair (character,
              record) into the executed table 0x91b6e0 */
 int d2_GetObjValue(int obj);
+#ifdef DCP_TARGET_tl
+int d2_CreateWinText(int x, int y, char *text, int win);
+#else
 int d2_CreateWinText(short x, short y, char *text, int win);
+#endif
 void d2_SetObjText(int obj, char *text);
 char *itoa(int, char *, int); /* 0x5e56c4, the library's integer to text (base 10 here) */
 void d2_SetObjFont(int obj, int font); /* 0x4760b0 */
@@ -90,20 +94,35 @@ void d2_SetObjMax(int obj, int v); /* 0x475f40 */
 extern D2WIN d2_WinsTbl[];            /* 0xf8f120, d2.h: D2WIN d2_WinsTbl[0x61] */
 void d2_PlaceWindowScaled(int win, int flags); /* 0x475730, d2.c */
 int d2_RemoveWindow(int win);                  /* 0x472ce0, d2.c */
+#ifdef DCP_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+extern int d2_ScreenWidth; /* 0xfb9072, d2.h */
+extern int d2_ScreenHVar; /* 0xfb9070, d2.h */
+#else
 extern short d2_ScreenWidth; /* 0xfb9072, d2.h */
 extern short d2_ScreenHVar; /* 0xfb9070, d2.h */
+#endif
 D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
                      unsigned int flags); /* 0x4767d0, d2.h */
 void d2_ReleaseFade(D2FADE *f);           /* 0x476860, d2.h */
 void d2_ClearScreen(void);                /* 0x46e990, d2.h */
 void d2_ShowPicture(int pic);             /* 0x46cfd0, d2.h */
 void d2_FocusInput(int obj);  /* 0x478320 */
+#ifdef DCP_TARGET_tl
+int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
+                         int win); /* 0x472aa0, d2.h */
+#else
 int d2_CreateChildWindow(short x, short y, short w, short h, unsigned int flags,
                          int win); /* 0x472aa0, d2.h */
+#endif
 int d2_WinOpenRaw(int x, int y, int w, int h, void *src,
                   int win); /* 0x46c390, d2.h */
+#ifdef DCP_TARGET_tl
+int d2_WinOpenPic(int x, int y, int pic,
+                  int win); /* 0x4731d0, d2.h: creates a picture object */
+#else
 int d2_WinOpenPic(short x, short y, int pic,
                   int win); /* 0x4731d0, d2.h: creates a picture object */
+#endif
 void d2_EnableObject(
     int obj,
     int on); /* 0x475aa0, d2.h: enables / disables an object and its items */
@@ -672,8 +691,13 @@ void ai_PokerWindow2(void) {
   sv_ButtonRow(d2_LastWindow, 0, ids, 1,
                txt_Ptrs[TXT_MN_KARTENSPIEL_GEWINNPLAN_BUTTON]);
   d2_SetForm(form, 2);
+#ifdef DCP_TARGET_tl /* tl:0x5c9159: the width is read before the window is kept */
+  w = d2_WinsTbl[d2_LastWindow].w - 0xd2;
+  win = d2_LastWindow;
+#else
   win = d2_LastWindow;
   w = d2_WinsTbl[d2_LastWindow].w - 0xd2;
+#endif
   d2_SetForm(form, 4);
   sv_CreateScrollButtons(0, 0, d2_LastWindow, win, 0x35, &c, &b, &a);
   d2_SetForm(form, 2);

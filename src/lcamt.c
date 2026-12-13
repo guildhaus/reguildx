@@ -469,10 +469,15 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
     memset(ctrls, -1, max * 4);
   }
   n = 0;
+#ifdef DCP_TARGET_tl /* the TL steps the row's y by 0x40 (tl:0x5ab3dc), not n << 6 */
+  y = 0;
+#endif
   for (bld = gm_BuildQuery(1, 4, ch->id); bld != 0; bld = gm_BuildNext()) {
     if ((bld->flags5a & 1) == 0) {
       value = gm_EquipmentValue(bld, bld->level);
+#ifndef DCP_TARGET_tl
       y = n << 6;
+#endif
       pic = d2_WinOpenPic(0x20, y, bld->type + 0x427, d2_LastWindow);
       txt_Format(text, (intptr_t)"%G", bld);
       d2_CreateWinText(0x80, y, text, d2_LastWindow);
@@ -485,6 +490,9 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
         ctrls[n] = pic;
       }
       n++;
+#ifdef DCP_TARGET_tl
+      y += 0x40;
+#endif
     }
   }
   return n;
@@ -2895,7 +2903,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   d2_SetForm(win, 2);
   io_PrintText((intptr_t)"$C$A");
   on = set.flags & 1;
-  text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_AKTIV, 0, charId,
+  text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_AKTIV, D2CLICK_TEXT, charId,
                       on + TXT_MN_MEISTERBRIEF_MENU_AKTIV_FREIGABE);
   ctrl = d2_GetWinObj(win, 2, text);
   checks[0] = ctrl;
@@ -2906,19 +2914,19 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   type = &ai_BTypesPtr[bld->type];
   if (type->kind != 5) {
     on = (set.flags >> 1) & 1;
-    text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_PERSONAL, 0, charId,
+    text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_PERSONAL, D2CLICK_TEXT, charId,
                         on + (TXT_MN_MEISTERBRIEF_MENU_PERSONAL + 1));
     ctrl = d2_GetWinObj(win, 2, text);
     checks[1] = ctrl;
     d2_SetObjValue(ctrl, on);
     on = (set.flags >> 2) & 1;
-    text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_KARREN, 0, charId,
+    text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_KARREN, D2CLICK_TEXT, charId,
                         on + (TXT_MN_MEISTERBRIEF_MENU_KARREN + 1));
     ctrl = d2_GetWinObj(win, 2, text);
     checks[2] = ctrl;
     d2_SetObjValue(ctrl, on);
     on = (set.flags >> 3) & 1;
-    text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_UPGRADES, 0, charId,
+    text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_UPGRADES, D2CLICK_TEXT, charId,
                         on + (TXT_MN_MEISTERBRIEF_MENU_UPGRADES + 1));
     ctrl = d2_GetWinObj(win, 2, text);
     checks[3] = ctrl;
@@ -4014,12 +4022,19 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
         for (i = 0; i < 2; i++) {
           if (row[i].id == 0xffff)
             break;
+#ifdef DCP_TARGET_tl /* the TL passes the dword (tl:0x5b25ca) */
+          row[i].ctrl = d2_WinOpenPic(siblingX[i], 0x96, 0x5db, d2_LastWindow);
+          row[i].x = w / 2 + siblingX[i];
+          row[i].y = 0x96;
+          d2_WinOpenPic(siblingX[i] + 2, row[i].y + 2, ai_Chars[row[i].id].picture, d2_LastWindow);
+#else
           t = siblingX[i];
           row[i].ctrl = d2_WinOpenPic(t, 0x96, 0x5db, d2_LastWindow);
           row[i].x = w / 2 + t;
           row[i].y = 0x96;
           d2_WinOpenPic(t + 2, row[i].y + 2, ai_Chars[row[i].id].picture,
                         d2_LastWindow);
+#endif
           d2_Objs_ptr[row[i].ctrl].style = 3;
           d2_Objs_ptr[row[i].ctrl].user = &ai_Chars[row[i].id];
         }
@@ -4075,12 +4090,19 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
           for (i = 0; i < 5; i++) {
             if (children[i].id == 0xffff)
               break;
+#ifdef DCP_TARGET_tl /* the TL passes the dword (tl:0x5b25ca) */
+            children[i].ctrl = d2_WinOpenPic(oddX[i], 0x122, 0x5db, d2_LastWindow);
+            children[i].x = w / 2 + oddX[i];
+            children[i].y = 0x122;
+            d2_WinOpenPic(oddX[i] + 2, children[i].y + 2, ai_Chars[children[i].id].picture, d2_LastWindow);
+#else
             t = oddX[i];
             children[i].ctrl = d2_WinOpenPic(t, 0x122, 0x5db, d2_LastWindow);
             children[i].x = w / 2 + t;
             children[i].y = 0x122;
             d2_WinOpenPic(t + 2, children[i].y + 2, ai_Chars[children[i].id].picture,
                           d2_LastWindow);
+#endif
             d2_Objs_ptr[children[i].ctrl].style = 3;
             d2_Objs_ptr[children[i].ctrl].user = &ai_Chars[children[i].id];
           }
@@ -4092,12 +4114,19 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
           for (i = 0; i < 4; i++) {
             if (children[i].id == 0xffff)
               break;
+#ifdef DCP_TARGET_tl /* the TL passes the dword (tl:0x5b25ca) */
+            children[i].ctrl = d2_WinOpenPic(evenX[i], 0x122, 0x5db, d2_LastWindow);
+            children[i].x = w / 2 + evenX[i];
+            children[i].y = 0x122;
+            d2_WinOpenPic(evenX[i] + 2, children[i].y + 2, ai_Chars[children[i].id].picture, d2_LastWindow);
+#else
             t = evenX[i];
             children[i].ctrl = d2_WinOpenPic(t, 0x122, 0x5db, d2_LastWindow);
             children[i].x = w / 2 + t;
             children[i].y = 0x122;
             d2_WinOpenPic(t + 2, children[i].y + 2, ai_Chars[children[i].id].picture,
                           d2_LastWindow);
+#endif
             d2_Objs_ptr[children[i].ctrl].style = 3;
             d2_Objs_ptr[children[i].ctrl].user = &ai_Chars[children[i].id];
           }
@@ -4236,6 +4265,7 @@ void ai_ShowMissions(int owner);
    powerFlags has 0x20) and with it the profession choice for a jobless child (no event 0x5e and f020 at most the
    age + 4) or the university for one with a profession that has not studied (powerFlags 0x10000), and for the
    player's own character the missions button when it has missions. The right button closes it. */
+/* Open (tl): two swapped loads at +0xaf5 (ebp / esi from esp+0x34 / esp+0x14, tl:0x5b3ae5). */
 void ai_CharInfoPanel(AICHAR *chr, int other) {
   int win;
   int y;
@@ -4389,7 +4419,11 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
     row++;
     y += 0x18;
     txt_Format(text, TXT_TALENTE + i);
+#ifdef DCP_TARGET_tl /* tl:0x5b3472: from y (lea ecx, [ebx - 1]) */
+    d2_CreateWinText(10, y - 1, text, d2_LastWindow);
+#else
     d2_CreateWinText(10, row * 0x18 + 1, text, d2_LastWindow);
+#endif
     sv_DrawBalanceBar(0xaf, y, chr, i, 0x4e5);
   }
   row++;
@@ -4766,7 +4800,7 @@ int ai_CourtshipConfirm(AICHAR *ch) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         memset(&msg, 0, sizeof(msg));
         msg.type = 0x41;
         msg.flags = 2;
@@ -5205,6 +5239,7 @@ void ai_PlotCombinedChart(ORDSTATS stats, int width, int height) {
    base chart returned and its half) on the right, and along the bottom one tick per round back from the game clock
    ai_Time_rec, a longer tick and the year at each round in the first month of a year. The pen size is restored */
 
+/* Open (tl): registers: the chart's x - 0x37 in edi via lea (tl:0x5b584d), ours add ebp, -0x37. */
 void ai_DrawStatisticsCharts(unsigned short flags, ORDSTATS stats, int win) {
   unsigned char old;
   int top;
@@ -5373,7 +5408,7 @@ void ai_CityStatsPanel(void) {
   d2_SetForm(win, 4);
   for (i = 0; i < 5; i++) {
     checked = (ai_StatsChartFlags & (1 << i)) != 0;
-    obj = d2_WinOpenPic(5, i * 30 + 5, 0, d2_LastWindow);
+    obj = d2_WinOpenPic(5, i * 30 + 5, D2PIC_BLANK, d2_LastWindow);
     ids[i] = obj;
     txt_Format(buf, i + TXT_STADTINFOS_REICHTUM_INFOS_CONTROLS);
     d2_CreateWinText(0x19, i * 30 + 4, buf, d2_LastWindow);
@@ -5771,7 +5806,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         if (sv_CheckMoney(ch, 8) != 0 &&
             sv_CheckGoodAmount(ch, price, ai_OwnPlayer) != 0) {
           cm_SendMoneyDelta(ch->netId, -8);
@@ -5843,7 +5878,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
   ret = 0;
   do {
     if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         if (held >= (int)(util_Random(8))) {
           due = ai_Time_rec;
           gm_AddTime(&due, 0x60, 0, 0);
@@ -6048,7 +6083,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
           text2 = util_Random(9) + 0x1d76;
           text1 = util_Random(9) + TXT_PA_BELEIDIGUNG_GELEGENHEIT;
@@ -6156,7 +6191,7 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
           cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -2);
           memset(&msg, 0, sizeof(msg));
@@ -6336,7 +6371,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
       if (dm_L.rup)
         sv_PopRequest = 1;
       if (d2_ClickId != -1) {
-        if (d2_ClickId == 0) {
+        if (d2_ClickId == D2CLICK_TEXT) {
           if (sv_CheckMoney(me, 2) != 0) {
             if (rec.valueText == 2) {
               v = 1;
@@ -6505,7 +6540,7 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
     d2_ClickId = -1;
     do {
       if (d2_ClickId != -1) {
-        if (d2_ClickId == 0) {
+        if (d2_ClickId == D2CLICK_TEXT) {
           if (sv_CheckMoney(me, 4) != 0) {
             cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
             cm_SendMoneyDelta(me->netId, -4);
@@ -6565,7 +6600,7 @@ int ai_BewitchWindow(AICHAR *ch, int n) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         amount = d2_GetObjValue(slider);
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], amount) != 0) {
           gain = ai_RelationGain(&ai_Chars[ai_PlayerId], ch, amount);
@@ -7680,7 +7715,7 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
     d2_ClickId = -1;
     do {
       if (d2_ClickId != -1) {
-        if (d2_ClickId == 0) {
+        if (d2_ClickId == D2CLICK_TEXT) {
           if (sv_CheckMoney(ch, 4) != 0) {
             cm_SendMoneyDelta(ch->netId, 0xfffffffc);
             ai_Miracle(ch, util_Random(6));

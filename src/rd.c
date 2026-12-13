@@ -25,7 +25,7 @@
 #include "lc.h"
 #include "ch.h"
 
-/* 0x4bc5a0, the vegetation type with id type, 0 if none */
+/* 0x4bc5a0, server:0x100139a0, the vegetation type with id type, 0 if none */
 
 G15TREE *veg_FindType(int type) {
   int i;
@@ -36,7 +36,7 @@ G15TREE *veg_FindType(int type) {
   }
   return 0;
 }
-/* 0x4bc5f0, the plant at cell x / z, 0 if none */
+/* 0x4bc5f0, server:0x100139f0, the plant at cell x / z, 0 if none */
 
 G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z) {
   int i;
@@ -47,6 +47,7 @@ G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z) {
   }
   return 0;
 }
+#ifndef DCP_TARGET_server /* server.dll has no lookup of a plant by its 3D object or id */
 /* 0x4bc640, the plant with 3D object obj, 0 if none */
 
 G15PLANT *veg_FindPlantObject(G15PLANT *p, D3OBJECT *obj) {
@@ -69,7 +70,8 @@ G15PLANT *veg_FindPlantId(G15PLANT *p, int id) {
   }
   return 0;
 }
-/* 0x4bc6a0, the plant whose area (size cells around it) covers cell x / z, 0 if none */
+#endif
+/* 0x4bc6a0, server:0x10013a40, the plant whose area (size cells around it) covers cell x / z, 0 if none */
 
 G15PLANT *veg_FindPlantArea(G15PLANT *p, int x, int z) {
   int i;
@@ -85,7 +87,7 @@ G15PLANT *veg_FindPlantArea(G15PLANT *p, int x, int z) {
   }
   return 0;
 }
-/* 0x4bc710, 1 if a plant of size cells fits at x / z (a free record, no plant there or in the area) */
+/* 0x4bc710, server:0x10013ab0, 1 if a plant of size cells fits at x / z (a free record, no plant there or in the area) */
 
 int veg_Fits(G15PLANT *p, int x, int z, int size) {
   int free;
@@ -108,7 +110,7 @@ int veg_Fits(G15PLANT *p, int x, int z, int size) {
   }
   return 1;
 }
-/* 0x4bc7c0, sets the plant at x / z (a new record if none) to type (0 removes it); fall: autumn model
+/* 0x4bc7c0, server:0x10013b60, sets the plant at x / z (a new record if none) to type (0 removes it); fall: autumn model
    @original the free-record search leaves with goto add and tests i >= 0x40 after the loop (always true there):
    that test puts the not-found return 0 after the pops as in the original */
 
@@ -135,6 +137,15 @@ add:
 found:
   q = &p[i];
   q->type = type;
+#ifdef DCP_TARGET_server
+  if (fall == 0) { /* the server keeps no models */
+    q->fallId = -1;
+    if (type != 0)
+      q->state = 1;
+    else
+      q->state = -1;
+  }
+#else
   if (fall == 0) {
     q->fallId = -1;
     if (type != 0)
@@ -153,6 +164,7 @@ found:
     }
     veg_LoadModel(q, fall);
   }
+#endif
   q->x = x;
   q->z = z;
   if (t != 0)
@@ -161,6 +173,7 @@ found:
     q->size = 0;
   return q;
 }
+#ifndef DCP_TARGET_server /* server.dll grows, loads, shows and hides no plant models */
 /* 0x4bc8d0, the plants grow one state (their objects are rebuilt by 0x4bcb90) */
 
 void veg_GrowPlants(G15PLANT *p) {
@@ -235,7 +248,9 @@ void veg_LoadModel(G15PLANT *q, int fall) {
     pos.z += (tr->height[q->z * tr->size + q->x] * tr->yAxisZ);
     d3_SetObjectPos(o, &pos.v);
   }
+#ifndef DCP_TARGET_tl /* no software relighting in the TL */
   d3_RelightObjects(o);
+#endif
 }
 /* 0x4bcb90, shows the plants (loading missing models) */
 
@@ -267,6 +282,7 @@ void veg_HidePlants(G15PLANT *p) {
       d3if_ShowTree(p[i].obj, 0);
   }
 }
+#endif
 /* unlinked, removed by /OPT:REF: the first user of "!bk_" and "bk_" (rd's strings after the vegetation's
    "pfl_%s_0%i.ogr", before rd_BuildRoad's; their first surviving user is f3init's site scan): 1 when obj is a
    building site, its name "bk_..." or "!bk_..." */
@@ -278,5 +294,12 @@ int rd_IsBauplatz(struct D3OBJECT *obj) {
 G15TREE veg_Types[] = {{439, "TANNE", 3, 1, 4, 0},
                        {440, "BUCHE", 5, 1, 4, 0},
                        {441, "EICHE", 5, 2, 8, 0},
-                       {0, "", 0, 1, 0, 0}}; /* 0x602860 */
-int veg_NextId = 0;                          /* 0x6f0748, the next plant id */
+                       {0, "", 0, 1, 0, 0}}; /* 0x602860, server:0x1002aac0 */
+int veg_NextId = 0;                          /* 0x6f0748, server:0x10031ffc, the next plant id */
+#ifdef DCP_TARGET_server
+/* the number of building sites (the exe's rdroad.c, split from rd, defines it with ai_Bauplaetze): the server's
+   common group of an object between f3gm and ls holds it, at 0x101db034 right after f3gm's ai_Goods and before
+   ls's ls_LoadedHeader; rd, whose exe copy (rd + rdroad) owns the building sites, is that object (lb has no
+   tie to them); ls reads it */
+int ai_NSites; /* server:0x101db034 */
+#endif

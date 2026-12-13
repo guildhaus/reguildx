@@ -39,6 +39,13 @@ struct D3OBJECT;
 #include "d3_pose.h"
 #include "d3_vtx.h"
 #include "ch.h"
+#ifdef DCP_TARGET_tl
+#include "d8_com.h"
+
+/* tl:0x65efd4 / 0x65efd8, the vertex buffers rain and snow are drawn through (d3t_CreateWeatherBuffers; ours) */
+D8COM *d3t_RainVB = 0;
+D8COM *d3t_SnowVB = 0;
+#endif
 
 int d3t_CamMoving = 0;                /* 0x6310e4 */
 D3PATH *d3t_CamMove = 0;              /* 0x6310e8, running camera animation */
@@ -280,11 +287,48 @@ int d3t_GetFootprint(D3OBJECT *obj, float t, D3VECTOR *c0, D3VECTOR *c1,
   D3VECTOR4 v;
   float mn[4];
   float mx[4];
+#ifdef DCP_TARGET_tl
+  D3BGF *m;
+  D3VECTOR *p;
+#else
   D3VERTEX *k;
+#endif
   int i, j;
 
   if (obj->type != 4)
     return 1;
+#ifdef DCP_TARGET_tl
+  /* tl:0x411a4b, the TL's: the stock object's points (D3BGF tl:0x27c) whose world height (the world matrix's
+     second column) is up to t. Draft: obj stays in ebx (the image: edi), the image multiplies y*_22 first (any
+     order written gives z*_32 first), and the image's j loop indexes the stack arrays by j*4 */
+  if (!(obj->stateFlags & D3OF_WORLDCURRENT))
+    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+  m = obj->info->mesh;
+  p = m->points;
+  for (i = 0; i < m->nverts; p++, i++) {
+    if (p->y * obj->material->worldMatrix._22 + p->z * obj->material->worldMatrix._32 +
+            p->x * obj->material->worldMatrix._12 + obj->material->worldMatrix._42 <=
+        t) {
+      mn[0] = m->points[i].x;
+      mn[1] = m->points[i].y;
+      mn[2] = m->points[i].z;
+      mx[0] = m->points[i].x;
+      mx[1] = m->points[i].y;
+      mx[2] = m->points[i].z;
+      break;
+    }
+  }
+  for (p = &m->points[i]; i < m->nverts; i++, p++) {
+    if (p->y * obj->material->worldMatrix._22 + p->z * obj->material->worldMatrix._32 +
+            p->x * obj->material->worldMatrix._12 + obj->material->worldMatrix._42 <=
+        t) {
+      for (j = 0; j < 3; j++) {
+        mn[j] = min(mn[j], p->e[j]);
+        mx[j] = max(mx[j], p->e[j]);
+      }
+    }
+  }
+#else
   d3_TransformSurf(obj);
   k = obj->info->keys;
   for (i = 0; i < obj->info->nkeys; k++, i++) {
@@ -306,6 +350,7 @@ int d3t_GetFootprint(D3OBJECT *obj, float t, D3VECTOR *c0, D3VECTOR *c1,
       }
     }
   }
+#endif
   v.x = mn[0];
   v.y = mn[1];
   v.z = mn[2];
@@ -547,6 +592,19 @@ float d3t_GetMeanHeight(D3VECTOR *pos) {
 }
 /* 0x412640, does the triangle's bounding box overlap the box a..b in x/z and reach below b.y? */
 
+#ifdef DCP_TARGET_tl
+/* tl:0x4123b0, the TL's: the three points given (the stock object's points, transformed by d3t_QueryHeight) */
+
+int d3t_InTriBox(D3VECTOR *p0, D3VECTOR *p1, D3VECTOR *p2, D3VECTOR *a, D3VECTOR *b) {
+  D3VECTOR4 mn, mx;
+
+  mn.x = min(min(p0->x, p1->x), p2->x);
+  mn.y = min(min(p0->y, p1->y), p2->y);
+  mn.z = min(min(p0->z, p1->z), p2->z);
+  mx.x = max(max(p0->x, p1->x), p2->x);
+  mx.y = max(max(p0->y, p1->y), p2->y);
+  mx.z = max(max(p0->z, p1->z), p2->z);
+#else
 int d3t_InTriBox(D3VERTEX **tri, D3VECTOR *a, D3VECTOR *b) {
   D3VECTOR4 mn, mx;
 
@@ -556,6 +614,7 @@ int d3t_InTriBox(D3VERTEX **tri, D3VECTOR *a, D3VECTOR *b) {
   mx.x = max(max(tri[0]->x, tri[1]->x), tri[2]->x);
   mx.y = max(max(tri[0]->y, tri[1]->y), tri[2]->y);
   mx.z = max(max(tri[0]->z, tri[1]->z), tri[2]->z);
+#endif
   if (mx.x < a->x || mn.x > b->x || mn.y > b->y || mx.z < a->z || mn.z > b->z)
     return 0;
   return 1;
@@ -574,6 +633,74 @@ typedef struct D3HQUERY {   /* height query over a box */
   char pad74[0x4];
 } D3HQUERY;
 
+#ifdef DCP_TARGET_tl
+/* tl:0x412560, the TL's: the box from the stock object's GetBox, the triangles from its points (transformed by the
+   world matrix into "!d3t:Vertices") and indices. The image allocates nverts bytes and walks nverts triangles
+   (D3BGF tl:0x44 both times, tl:0x4126f6 / tl:0x4127ac); kept. Draft: 5 bytes, base and index of the index loads
+   in the lo / hi updates in the other order. */
+int d3t_QueryHeight(D3HQUERY *q, D3OBJECT *obj) {
+  D3VECTOR4 mx, mn;
+  D3VERTEX *v;
+  D3BGF *m;
+  D3VECTOR *pts;
+  D3OBJECT *child;
+  int i, r = 1;
+
+  if (obj->type == 4) {
+    if (!obj->info)
+      return r;
+    if (!(obj->stateFlags & D3OF_WORLDCURRENT))
+      d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+    v = obj->info->mesh->GetBox(obj, obj->info, &obj->material->worldMatrix);
+    mn.x = v->x;
+    mn.y = v->y;
+    mn.z = v->z;
+    mx.x = v->x;
+    mx.y = v->y;
+    mx.z = v->z;
+    for (i = 1, v++; i < 8; i++, v++) {
+      mn.x = min(mn.x, v->x);
+      mn.y = min(mn.y, v->y);
+      mn.z = min(mn.z, v->z);
+      mx.x = max(mx.x, v->x);
+      mx.y = max(mx.y, v->y);
+      mx.z = max(mx.z, v->z);
+    }
+    if (mn.x < q->b.x && q->a.x < mx.x && q->b.y > mn.y && q->b.z > mn.z &&
+        q->a.z < mx.z) {
+      m = obj->info->mesh;
+      pts = mem_Alloc(m->nverts, "!d3t:Vertices");
+      for (i = 0; i < m->nverts; i++) {
+        pts[i].x = m->points[i].z * obj->material->worldMatrix._31 +
+                   m->points[i].y * obj->material->worldMatrix._21 +
+                   obj->material->worldMatrix._11 * m->points[i].x + obj->material->worldMatrix._41;
+        pts[i].y = m->points[i].z * obj->material->worldMatrix._32 +
+                   m->points[i].y * obj->material->worldMatrix._22 +
+                   obj->material->worldMatrix._12 * m->points[i].x + obj->material->worldMatrix._42;
+        pts[i].z = m->points[i].z * obj->material->worldMatrix._33 +
+                   m->points[i].y * obj->material->worldMatrix._23 +
+                   obj->material->worldMatrix._13 * m->points[i].x + obj->material->worldMatrix._43;
+      }
+      for (i = 0; i < m->nverts; i++) {
+        if (d3t_InTriBox(&pts[m->indices[i * 3]], &pts[m->indices[i * 3 + 1]], &pts[m->indices[i * 3 + 2]], &q->a,
+                         &q->b)) {
+          q->lo = min(q->lo, pts[m->indices[i * 3]].y);
+          q->lo = min(q->lo, pts[m->indices[i * 3 + 1]].y);
+          q->lo = min(q->lo, pts[m->indices[i * 3 + 2]].y);
+          q->hi = max(q->hi, pts[m->indices[i * 3]].y);
+          q->hi = max(q->hi, pts[m->indices[i * 3 + 1]].y);
+          q->hi = max(q->hi, pts[m->indices[i * 3 + 2]].y);
+        }
+      }
+      mem_Free(pts);
+    }
+    r = 0;
+  }
+  for (child = obj->child; child; child = child->next)
+    r &= d3t_QueryHeight(q, child);
+  return r;
+}
+#else
 /* 0x412800, widens q->lo/hi by the triangles of obj and its children that lie in the box;
    returns 0 if any mesh was examined */
 int d3t_QueryHeight(D3HQUERY *q, D3OBJECT *obj) {
@@ -623,6 +750,7 @@ int d3t_QueryHeight(D3HQUERY *q, D3OBJECT *obj) {
     r &= d3t_QueryHeight(q, child);
   return r;
 }
+#endif
 
 /* inlined into d3t_DropObject; written out there, the walk keeps o in a different register */
 static __inline D3OBJECT *d3t_FirstSibling(D3OBJECT *o) {
@@ -632,11 +760,14 @@ static __inline D3OBJECT *d3t_FirstSibling(D3OBJECT *o) {
 }
 
 /* 0x412a70, sets obj on the ground (the terrain map and all other meshes under its footprint);
-   top picks the highest instead of the lowest height found. Returns 0 if obj was moved. */
+   top picks the highest instead of the lowest height found. Returns 0 if obj was moved.
+   tl:0x412960, the TL's: the camera is not moved to the origin (the TL's bounds are in world space). */
 int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
   D3HQUERY q;
+#ifndef DCP_TARGET_tl
   D3VECTOR rot;
   D3VECTOR4 pos;
+#endif
   D3OBJECT *parent;
 
   if (parent = obj->parent) {
@@ -650,6 +781,7 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
     return 1;
   }
   q.obj = obj;
+#ifndef DCP_TARGET_tl
   pos.x = d3_pCamera->pos.x;
   pos.y = d3_pCamera->pos.y;
   pos.z = d3_pCamera->pos.z;
@@ -658,23 +790,30 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
   rot.z = d3_pCamera->rotation.z;
   d3_SetObjectPosXYZ(d3_pCamera, 0, 0, 0);
   d3_SetObjectRotXYZ(d3_pCamera, 0, 0, 0);
+#endif
   if (d3t_GetHeightRange(obj, &q.lo0, &q.hi0)) {
+#ifndef DCP_TARGET_tl
     d3_SetObjectPos(d3_pCamera, &pos.v);
     d3_SetObjectRot(d3_pCamera, &rot);
+#endif
     if (parent)
       d3_SetParent(obj, parent);
     return 1;
   }
   q.t = (q.hi0 - q.lo0) * 0.1f + q.lo0;
   if (d3t_GetFootprint(obj, q.t, &q.c0.v, &q.c1.v, &q.c2.v, &q.c3.v)) {
+#ifndef DCP_TARGET_tl
     d3_SetObjectPos(d3_pCamera, &pos.v);
     d3_SetObjectRot(d3_pCamera, &rot);
+#endif
     if (parent)
       d3_SetParent(obj, parent);
     return 1;
   }
+#ifndef DCP_TARGET_tl
   d3_SetObjectPos(d3_pCamera, &pos.v);
   d3_SetObjectRot(d3_pCamera, &rot);
+#endif
   if (d3_Terrain) {
     if (d3t_GetQuadRange(d3_Terrain, &q.lo, &q.hi, &q.c0.v, &q.c1.v, &q.c2.v,
                          &q.c3.v)) {
@@ -705,6 +844,7 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
   q.b.x = max(max(max(q.c0.x, q.c1.x), q.c2.x), q.c3.x);
   q.b.y = q.hi0;
   q.b.z = max(max(max(q.c0.z, q.c1.z), q.c2.z), q.c3.z);
+#ifndef DCP_TARGET_tl
   pos.x = d3_pCamera->pos.x;
   pos.y = d3_pCamera->pos.y;
   pos.z = d3_pCamera->pos.z;
@@ -713,6 +853,7 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
   rot.z = d3_pCamera->rotation.z;
   d3_SetObjectPosXYZ(d3_pCamera, 0, 0, 0);
   d3_SetObjectRotXYZ(d3_pCamera, 0, 0, 0);
+#endif
   {
     D3OBJECT *o;
     int r = 1;
@@ -722,8 +863,10 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
         r &= d3t_QueryHeight(&q, o);
       o = o->next;
     } while (o);
+#ifndef DCP_TARGET_tl
     d3_SetObjectPos(d3_pCamera, &pos.v);
     d3_SetObjectRot(d3_pCamera, &rot);
+#endif
     if (!r || d3_Terrain)
       goto found;
   }
@@ -731,6 +874,93 @@ int d3t_DropObject(D3OBJECT *obj, int maponly, int top) {
     d3_SetParent(obj, parent);
   return 1;
 }
+#ifdef DCP_TARGET_tl
+/* tl:0x412de0, the TL's: the box's corners from the stock object's GetBox (d3_GetBoxVerts) after the world matrix;
+   the camera is not moved (no software transform) */
+
+void d3t_GetBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
+  D3VERTEX *v;
+  D3OBJECT *child;
+  int i;
+
+  if (!obj->info)
+    return;
+  if (!(obj->stateFlags & D3OF_WORLDCURRENT))
+    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+  v = obj->info->mesh->GetBox(obj, obj->info, &obj->material->worldMatrix);
+  if (v) {
+    for (i = 0; i < 8; i++, v++) {
+      mn->x = min(mn->x, v->x);
+      mn->y = min(mn->y, v->y);
+      mn->z = min(mn->z, v->z);
+      mx->x = max(mx->x, v->x);
+      mx->y = max(mx->y, v->y);
+      mx->z = max(mx->z, v->z);
+    }
+  }
+  for (child = obj->child; child; child = child->next)
+    d3t_GetBounds(mn, mx, child);
+}
+/* tl:0x412f10, bounding box of obj and its children (the TL's: the world box, no camera at the origin) */
+
+void d3t_GetObjectBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
+  D3VERTEX *v;
+  D3OBJECT *child;
+  int i;
+
+  if (!obj->info)
+    return;
+  if (!(obj->stateFlags & D3OF_WORLDCURRENT))
+    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+  v = obj->info->mesh->GetBox(obj, obj->info, &obj->material->worldMatrix);
+  if (v) {
+    mn->x = v->x;
+    mn->y = v->y;
+    mn->z = v->z;
+    mx->x = v->x;
+    mx->y = v->y;
+    mx->z = v->z;
+    for (i = 1, v++; i < 8; i++, v++) {
+      mn->x = min(mn->x, v->x);
+      mn->y = min(mn->y, v->y);
+      mn->z = min(mn->z, v->z);
+      mx->x = max(mx->x, v->x);
+      mx->y = max(mx->y, v->y);
+      mx->z = max(mx->z, v->z);
+    }
+  }
+  for (child = obj->child; child; child = child->next)
+    d3t_GetBounds(mn, mx, child);
+}
+/* tl:0x413060, bounding box of obj alone (the TL's: the world box) */
+
+void d3t_GetMeshBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
+  D3VERTEX *v;
+  int i;
+
+  if (!obj->info)
+    return;
+  if (!(obj->stateFlags & D3OF_WORLDCURRENT))
+    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+  v = obj->info->mesh->GetBox(obj, obj->info, &obj->material->worldMatrix);
+  if (v) {
+    mn->x = v->x;
+    mn->y = v->y;
+    mn->z = v->z;
+    mx->x = v->x;
+    mx->y = v->y;
+    mx->z = v->z;
+    for (i = 1, v++; i < 8; i++, v++) {
+      mn->x = min(mn->x, v->x);
+      mn->y = min(mn->y, v->y);
+      mn->z = min(mn->z, v->z);
+      mx->x = max(mx->x, v->x);
+      mx->y = max(mx->y, v->y);
+      mx->z = max(mx->z, v->z);
+    }
+  }
+}
+#else
 /* 0x413040, widens mn/mx by the bounding boxes of obj and its children */
 
 void d3t_GetBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
@@ -834,6 +1064,25 @@ void d3t_GetMeshBounds(D3VECTOR *mn, D3VECTOR *mx, D3OBJECT *obj) {
   d3_SetObjectPos(d3_pCamera, &pos.v);
   d3_SetObjectRot(d3_pCamera, &rot);
 }
+#endif
+#ifdef DCP_TARGET_tl
+/* tl:0x413190, the TL's: the colour goes to the surf (D3SURF.color, ARGB with full alpha), the vertices are not
+   touched; black means lit (d3t_SetGrey's off). */
+
+void d3t_SetColor(D3OBJECT *obj, unsigned char r, unsigned char g,
+                  unsigned char b) {
+  if (obj && obj->info)
+    obj->info->color = 0xff000000 | (r << 16) | (g << 8) | b;
+}
+/* tl:0x4131e0 (after d3t_SetColor in the TL), grey (0x80) or lit */
+
+void d3t_SetGrey(D3OBJECT *obj, int on) {
+  if (on)
+    d3t_SetColor(obj, 0x80, 0x80, 0x80);
+  else
+    d3t_SetColor(obj, 0, 0, 0);
+}
+#else
 /* 0x4134a0, on: sets every vertex color of obj to grey, off: lets 0x453280 restore them */
 
 void d3t_SetGrey(D3OBJECT *obj, int on) {
@@ -850,10 +1099,10 @@ void d3t_SetGrey(D3OBJECT *obj, int on) {
           tri->v[j]->base.b = 0x80;
         }
       }
-      obj->stateFlags |= 2;
+      obj->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
       obj->state |= 4;
     } else {
-      obj->stateFlags &= ~2;
+      obj->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
       d3_RelightObject(obj);
       obj->state |= 4;
     }
@@ -868,7 +1117,7 @@ void d3t_SetColor(D3OBJECT *obj, unsigned char r, unsigned char g,
 
   if (obj && obj->info) {
     if (!r && !g && !b) {
-      obj->stateFlags &= ~2;
+      obj->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
       d3_RelightObject(obj);
       obj->state |= 4;
     } else {
@@ -880,11 +1129,12 @@ void d3t_SetColor(D3OBJECT *obj, unsigned char r, unsigned char g,
           tri->v[j]->base.b = b;
         }
       }
-      obj->stateFlags |= 2;
+      obj->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
       obj->state |= 4;
     }
   }
 }
+#endif
 /* 0x413620, object walk callback: d3t_SetColor with an r/g/b triple */
 
 char d3t_SetColorCB(D3OBJECT *obj, void *rgb) {
@@ -957,7 +1207,7 @@ int d3t_MoveCameraPath(int time, int n, ...) {
   k = 1;
   for (i = 0; i < count; i++) {
     if (o = objs[i]) {
-      if (o->objectFlags & 1) {
+      if (o->D3OF_SAVEDPOSE_B & D3OF_SAVEDPOSE) {
         keys[k].pos.x = o->savedPos.x;
         keys[k].pos.y = o->savedPos.y;
         keys[k].pos.z = o->savedPos.z;
@@ -1028,12 +1278,20 @@ D3PATH *d3t_MoveObjectPath(D3OBJECT *obj, int time, int n, D3OBJECT **path) {
 
 /* 0x413b00, inflates obj's geometry (d3_InflateObject) and then every object of its child chain
    (obj->child and the child's siblings), recursively; used after a model is loaded. */
+#ifndef DCP_TARGET_tl
 void d3t_InflateObjectTree(D3OBJECT *obj) {
   D3OBJECT *c;
   d3_InflateObject(obj);
   for (c = obj->child; c; c = c->next)
     d3t_InflateObjectTree(c);
 }
+#else
+/* The TL's is empty: tl:0x413700 is a lone `ret` at its place (d3t_MoveObjectPath ends tl:0x4136ff, d3t_CreateRain
+   starts tl:0x413710), the /OPT:ICF survivor that main_Init's callback, gm_ReleaseCharacter and the TL's other empty
+   functions reach (17 calls); the TL builds no software geometry (no d3_InflateObject in its d3_engine). */
+void d3t_InflateObjectTree(D3OBJECT *obj) {
+}
+#endif
 /* 0x413b30, allocates and initialises the rain system for count drops: the D3TRAIN and its drop
    list, the counts, wind vectors and times from d3_Time, the saved camera pose, and per drop a random
    position in [-1,1], tail length 0.25..0.5 and wind / fall scales 0.25..0.3; 0 on allocation failure. */
@@ -1271,7 +1529,12 @@ void d3t_UpdateRain(D3TRAIN *rain, float dt) {
 }
 /* 0x414590, per frame: eases count and wind toward their targets over time30..time34 / time38..time3c,
    advances the drops (d3t_UpdateRain) and draws every fully visible drop as a line from head to tail
-   (D3DPT_LINELIST, at most 128 vertices per batch) tinted by a count-based fade; no-op without drops. */
+   (D3DPT_LINELIST, at most 128 vertices per batch) tinted by a count-based fade; no-op without drops. 
+   tl:0x414170, open (the TL's form is not written): the TL's draws through a vertex buffer of its own (tl:0x65efd4,
+   created by tl:0x416480 / released by tl:0x416440 around the device reset, main_WindowProc tl:0x51fbfc /
+   tl:0x51fc24; the snow's at tl:0x65efd8): no viewport test, SetVertexShader(XYZRHW | DIFFUSE), Lock(DISCARD),
+   x / y / depth / rhw 1 / colour per point, DrawPrimitive(LINELIST, 0, n / 2) per 128 points. It needs <d3d8.h>
+   in this unit, which includes <d3d.h> through dd_vesa.h and ts_texture.h (a TL copy of the unit would do). */
 
 void d3t_DrawRain(D3TRAIN *rain) {
   D3DTLVERTEX VertBuff[128];
@@ -1431,7 +1694,11 @@ D3TSNOW *d3t_CreateSnow(int count) {
   flags.b[2] |= 2;
   snow->Texture = tex_Load("Schneeflocke", flags, 0, 0);
   if (snow->Texture)
+#ifdef DCP_TARGET_tl
+    tex_Reload(snow->Texture);
+#else
     tex_Reload(snow->Texture, 0);
+#endif
   return snow;
 }
 /* 0x414b50, frees the snow system: the flake list and texture, then resets the "DC_" textures'
@@ -1449,6 +1716,8 @@ void d3t_FreeSnow(D3TSNOW *snow) {
       mem_Free(snow->flakes);
       snow->flakes = 0;
     }
+#ifndef DCP_TARGET_tl /* the TL's d3t_FreeSnow (tl:0x4146c0) frees the flakes and the record only: no "DC_"
+                         texture reset, no texture flush, no tile-map reload (its slot has no filebpp / reserved) */
     tex = tst_Textures;
     for (i = 0; i < d3_TexCount; tex++, i++) {
       if (tex->refs > 0 && strnicmp("DC_", tex->name, 3) == 0 &&
@@ -1466,6 +1735,7 @@ void d3t_FreeSnow(D3TSNOW *snow) {
     }
     if (d3_Terrain)
       d3fl_ReloadTextures(d3_Terrain);
+#endif
     mem_Free(snow);
   }
 }
@@ -1666,8 +1936,13 @@ void d3t_DrawSnow(D3TSNOW *Snow) {
   d3_BeginScene(0, 0, 1);
   d3_SetBlendState(1, 1, 0);
   /* clang-format off */
+#ifdef DCP_TARGET_tl /* the TL's TSTEXTURE has no surftext (include/ts_texture.h); this function's TL form is not placed yet */
+#line 2942
+  D3DCHECK(d3d_Device->lpVtbl->SetTexture(d3d_Device, 0, (void *)Snow->Texture->d3dtex));
+#else
 #line 2942
   D3DCHECK(d3d_Device->lpVtbl->SetTexture(d3d_Device, 0, Snow->Texture->surftext));
+#endif
   /* clang-format on */
 
   n = 0;
@@ -2238,6 +2513,29 @@ DDSURFACEDESC2 d3t_SnowMipMap32[9];  /* 0x1466f00 */
 
 #define D3_MASK_RED                                                            \
   0xff0000u /* red channel of the X8R8G8B8 snow surfaces below */
+#ifdef DCP_TARGET_tl
+/* tl:0x416440 (TL only), releases the rain's and the snow's vertex buffers (before a device reset, main_WindowProc
+   tl:0x51fbfc; d3t_FreeSnowMipmaps). The name is ours */
+void d3t_ReleaseWeatherBuffers(void) {
+  if (d3t_RainVB != 0) {
+    d8_RefCount = d3t_RainVB->lpVtbl->Release(d3t_RainVB);
+    d3t_RainVB = 0;
+  }
+  if (d3t_SnowVB != 0) {
+    d8_RefCount = d3t_SnowVB->lpVtbl->Release(d3t_SnowVB);
+    d3t_SnowVB = 0;
+  }
+}
+/* tl:0x416480 (TL only), creates them: 0xa00 bytes of XYZRHW | DIFFUSE points for the rain's lines, 0x1500 bytes of
+   XYZRHW | DIFFUSE | TEX1 for the snow (write only, dynamic, the default pool; after a device reset, main_WindowProc
+   tl:0x51fc24; d3t_CreateSnowMipmaps). The name is ours */
+void d3t_CreateWeatherBuffers(void) {
+  d8_Device->lpVtbl->CreateVertexBuffer(d8_Device, 0xa00, 0x208, 0x44, 0, &d3t_RainVB);
+  d8_Device->lpVtbl->CreateVertexBuffer(d8_Device, 0x1500, 0x208, 0x144, 0, &d3t_SnowVB);
+}
+/* tl:0x4164c0, the TL's: no software mipmaps, the weather's vertex buffers (main_OpenEngine tl:0x520793) */
+void d3t_CreateSnowMipmaps(void) { d3t_CreateWeatherBuffers(); }
+#else
 /* 0x416980. Level 8 of each chain is converted from the texture "snow_256_ns" (or from an empty
    256x256 image if it can't be locked), the smaller levels are scaled down from it.
    Each level's lPitch is read back from dwWidth and its allocation from lPitch * dwHeight: those field
@@ -2258,8 +2556,16 @@ void d3t_CreateSnowMipmaps(void) {
   snow_tex = tex_Load("snow_256_ns", flags, 0, 0);
   lppal = 0;
   if (snow_tex) {
+#ifndef DCP_TARGET_tl /* the TL's texture manager has no tex_SetHiColor (src/tl/ts_texture.c); this function's TL form is
+                         not placed yet */
     tex_SetHiColor(snow_tex, 1);
+#endif
+#ifdef DCP_TARGET_tl
+    tex_Reload(snow_tex);
+#else
     tex_Reload(snow_tex, 0);
+#endif
+#ifndef DCP_TARGET_tl /* the TL's TSTEXTURE has no surf (include/ts_texture.h); this function's TL form is not placed yet */
     if (snow_tex->surf) {
       D3_ZERO(&snow_ddsd, sizeof(snow_ddsd));
       snow_ddsd.dwSize = sizeof(snow_ddsd);
@@ -2295,6 +2601,7 @@ void d3t_CreateSnowMipmaps(void) {
       tex_Release(snow_tex);
       snow_tex = 0;
     }
+#endif
   }
   if (!snow_tex) {
     snow_ddsd.dwSize = sizeof(snow_ddsd);
@@ -2395,10 +2702,12 @@ void d3t_CreateSnowMipmaps(void) {
   }
 
   if (snow_tex) {
+#ifndef DCP_TARGET_tl /* the TL's TSTEXTURE has no surf (include/ts_texture.h); this function's TL form is not placed yet */
     /* clang-format off */
 #line 3894
     D3DCHECK(snow_tex->surf->lpVtbl->Unlock(snow_tex->surf, NULL));
     /* clang-format on */
+#endif
     tex_Release(snow_tex);
   } else {
     mem_Free(snow_ddsd.lpSurface);
@@ -2469,6 +2778,7 @@ void d3t_CreateSnowMipmaps(void) {
   }
   mem_Free(tmp);
 }
+#endif
 
 /* Sun rays ("sonnenstrahlen"): a camera-attached object pointing at the light "pLicht", faded in
    and out over 500 ms. */
@@ -2504,11 +2814,11 @@ D3OBJECT *d3t_CreateSunRays(void) {
   d3t_SunRays = d3_CreateObject(
       0, D3T_VSET(pos.v, d3_pCamera->pos.x, d3_pCamera->pos.y, d3_pCamera->pos.z),
       D3T_VSET(rot, 0.0f, light->rotation.y, 0.0f), "sonnenstrahlen");
-  d3t_SunRays->stateFlags |= 0xc;
-  d3t_SunRays->objectFlags &= ~2;
+  d3t_SunRays->stateFlags |= D3OF_TRANSIENT;
+  d3t_SunRays->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   d3t_SunRays->kind = 5;
   d3t_SunRays->mask = 1;
-  d3t_SunRays->flags &= ~4;
+  d3t_SunRays->flags &= ~D3OF_INQUAD;
   d3t_FadeInSunRays(d3t_SunRays);
   d3t_UpdateSunRays(d3t_SunRays);
   return d3t_SunRays;
@@ -2560,7 +2870,11 @@ void d3t_UpdateSunRays(D3OBJECT *obj) {
       d3t_SunFade = 0;
   } else if (d3t_SunFade == -1) {
     fade = 1.0f - ((float)d3_Time - d3t_SunFadeStart) * 0.002f;
+#ifdef DCP_TARGET_tl
+    if (fade <= 0.0) { /* tl:0x416865: compared with a double */
+#else
     if (fade <= 0.0f) {
+#endif
       d3t_SunFade = 0;
       d3t_RemoveSunRays(obj);
       d3t_SunRays = 0;
@@ -2592,6 +2906,10 @@ void d3t_RemoveSunRays(D3OBJECT *obj) {
 /* 0x4175c0, frees the surfaces of the four software snow mipmap chains (8/16/32-bit and the dither noise,
    levels 1x1..256x256) and clears their pointers */
 
+#ifdef DCP_TARGET_tl
+/* tl:0x416940, the TL's: releases the weather's vertex buffers (main_ShutdownScreen tl:0x51fa5c) */
+void d3t_FreeSnowMipmaps(void) { d3t_ReleaseWeatherBuffers(); }
+#else
 void d3t_FreeSnowMipmaps(void) {
   int i;
   for (i = 0; i < 9; i++) {
@@ -2611,3 +2929,4 @@ void d3t_FreeSnowMipmaps(void) {
     d3t_SnowDither[i].lpSurface = 0;
   }
 }
+#endif

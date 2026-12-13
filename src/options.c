@@ -68,7 +68,11 @@ void cm_SendProofExecuted(
     int character); /* 0x4c4ed0, cm.c: message 0x24, the pair (character,
              record) into the executed table 0x91b6e0 */
 int d2_GetObjValue(int obj);
+#ifdef DCP_TARGET_tl
+int d2_CreateWinText(int x, int y, char *text, int win);
+#else
 int d2_CreateWinText(short x, short y, char *text, int win);
+#endif
 void d2_SetObjText(int obj, char *text);
 char *itoa(int, char *, int); /* 0x5e56c4, the library's integer to text (base 10 here) */
 void d2_SetObjFont(int obj, int font); /* 0x4760b0 */
@@ -102,20 +106,35 @@ extern D2WIN d2_WinsTbl[]; /* 0xf8f120, d2.h: D2WIN d2_WinsTbl[0x61] */
 int d2_CreateWindow(); /* 0x472390, d2.c; @original why: d2_CreateWindow is a K&R definition, the original's calls push movsx-promoted ints (byte-matched d2_CreateChildWindow) */
 void d2_PlaceWindowScaled(int win, int flags); /* 0x475730, d2.c */
 int d2_RemoveWindow(int win);                  /* 0x472ce0, d2.c */
+#ifdef DCP_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+extern int d2_ScreenWidth; /* 0xfb9072, d2.h */
+extern int d2_ScreenHVar; /* 0xfb9070, d2.h */
+#else
 extern short d2_ScreenWidth; /* 0xfb9072, d2.h */
 extern short d2_ScreenHVar; /* 0xfb9070, d2.h */
+#endif
 D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
                      unsigned int flags); /* 0x4767d0, d2.h */
 void d2_ReleaseFade(D2FADE *f);           /* 0x476860, d2.h */
 void d2_ClearScreen(void);                /* 0x46e990, d2.h */
 void d2_ShowPicture(int pic);             /* 0x46cfd0, d2.h */
 void d2_FocusInput(int obj);  /* 0x478320 */
+#ifdef DCP_TARGET_tl
+int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
+                         int win); /* 0x472aa0, d2.h */
+#else
 int d2_CreateChildWindow(short x, short y, short w, short h, unsigned int flags,
                          int win); /* 0x472aa0, d2.h */
+#endif
 int d2_WinOpenRaw(int x, int y, int w, int h, void *src,
                   int win); /* 0x46c390, d2.h */
+#ifdef DCP_TARGET_tl
+int d2_WinOpenPic(int x, int y, int pic,
+                  int win); /* 0x4731d0, d2.h: creates a picture object */
+#else
 int d2_WinOpenPic(short x, short y, int pic,
                   int win); /* 0x4731d0, d2.h: creates a picture object */
+#endif
 void d2_EnableObject(
     int obj,
     int on); /* 0x475aa0, d2.h: enables / disables an object and its items */
@@ -134,9 +153,15 @@ extern D3SCENE d3_Scenes_afa5[];         /* 0xfd7ba0 */
 void d3_ReloadMeshes(unsigned int mask, int type,
                      void (*progress)(int a, int i,
                                       int n)); /* 0x43e090, d3_engine.c */
+#ifdef DCP_TARGET_tl
+void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c, unsigned int size,
+                             void (*progress)(int, int, int)); /* tl:0x4325a0, src/tl/d3_engine.c */
+void d8_SetGamma(float *offset, float *gain, float *gamma);    /* tl:0x4194c0, d8_vesa.c */
+#else
 void d3_ApplyGraphicsOptions(unsigned char a, unsigned char b, unsigned char c,
                              unsigned char mode,
                              void (*progress)(int, int, int)); /* 0x43c4e0 */
+#endif
 void d3_SetRLights(unsigned char on);   /* 0x43e180, d3_engine.c */
 struct D3FLMAP;
 typedef union INIT_LOD {
@@ -162,6 +187,83 @@ int ai_MessageBox(intptr_t text, int flags);
    (ai_GfxCameraLimits) is copied to sv_CameraHeightNear .. sv_CameraAngleFar, the game state re-places the
    camera, the mipmaps follow the floor setting and the scene is selected around the build-site check and the
    red lights */
+#ifdef DCP_TARGET_tl
+/* tl:0x5c3800, the TL's form: the shadow size goes to d3_ApplyGraphicsOptions (changed * size, which rebuilds
+   the shadow maps there) instead of the object shadow reset here, and at the end the screen tuning (brightness,
+   contrast, gamma: ai_ScreenTuning) is applied through d8_SetGamma. */
+void ai_ApplyGfxOptions(void) {
+  unsigned char level, changed;
+  unsigned size;
+  int lod, scene, i;
+  CHARACTER *c;
+  float offset[3], gain[3], gamma[3];
+  float base;
+
+  lod = 0;
+  level = ai_GfxShadowDetail;
+  changed = 0;
+  size = d3s_TextureSizeVar;
+  if (level == 0) {
+    changed = 0;
+    ch_ShadowEnabled = 1;
+    size = 0x20;
+  } else if (level == 1) {
+    ch_ShadowEnabled = 1;
+    size = 0x20;
+    changed = 1;
+  } else if (level == 2) {
+    ch_ShadowEnabled = 0;
+    size = 0x40;
+    changed = 1;
+  }
+  init_SetDetailLevel(ai_MapRefs, 0);
+  if (ai_GfxLodHandling == 0)
+    lod = 2;
+  else if (ai_GfxLodHandling == 1)
+    lod = 4;
+  if (lod != (int)d3io_Lod.all) {
+    scene = d3_CurrentScene;
+    d3io_Lod.all = lod;
+    d3if_SelectScene(0, 0);
+    d3_ReloadMeshes(0x40, 3, 0);
+    d3if_SelectScene(scene, 0);
+  }
+  d3_ApplyGraphicsOptions(ai_GfxFloor, 0, 2 - ai_GfxTextureScale, changed * size, 0);
+  if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0)
+    d3o_FogScale = 1.0 - ai_GfxFog.byte[0] * 0.01;
+  for (i = 0; i < 0x300; i++) {
+    c = ch_List[i];
+    if (c != 0 && c->scene == d3_Scenes_afa5)
+      c->obj->objectFlags =
+          ((ch_ShadowEnabled << D3OF_SIMPLESHADOW_SH ^ c->obj->objectFlags) & D3OF_SIMPLESHADOW) ^
+          c->obj->objectFlags;
+  }
+  ch_SetLowPoly(ai_GfxCharDetail);
+  sv_CameraHeightNear = sv_CameraLimits[ai_GfxCameraLimits * 2];
+  sv_CameraAngleNear = sv_CameraLimits[ai_GfxCameraLimits * 2 + 1];
+  sv_CameraHeightFar = sv_CameraLimits[ai_GfxCameraLimits * 2 + 6];
+  sv_CameraAngleFar = sv_CameraLimits[ai_GfxCameraLimits * 2 + 7];
+  if (ai_GameState != 0)
+    sv_PlaceCamera(sv_CameraAngleFactor);
+  if (d3fl_Mips != (char)ai_GfxFloor)
+    d3fl_SetMips(ai_GfxFloor);
+  scene = d3_CurrentScene;
+  d3if_SelectScene(0, 1);
+  ai_CheckBuildSites();
+  if (ai_GfxDetail == 0)
+    d3_SetRLights(0);
+  else
+    d3_SetRLights(1);
+  d3if_SelectScene(scene, 1);
+  base = (ai_ScreenTuning[3] + 0.5f) * 0.5f;
+  for (i = 0; i < 3; i++) {
+    offset[i] = base + ai_ScreenTuning[i] - 0.5f;
+    gain[i] = ai_ScreenTuning[7] * ai_ScreenTuning[4 + i];
+    gamma[i] = ai_ScreenTuning[11] * ai_ScreenTuning[8 + i];
+  }
+  d8_SetGamma(offset, gain, gamma);
+}
+#else
 void ai_ApplyGfxOptions(void) {
   unsigned char level, changed;
   unsigned size;
@@ -212,7 +314,7 @@ void ai_ApplyGfxOptions(void) {
     c = ch_List[i];
     if (c != 0 && c->scene == d3_Scenes_afa5)
       c->obj->objectFlags =
-          ((ch_ShadowEnabled << 3 ^ c->obj->objectFlags) & 8) ^
+          ((ch_ShadowEnabled << D3OF_SIMPLESHADOW_SH ^ c->obj->objectFlags) & D3OF_SIMPLESHADOW) ^
           c->obj->objectFlags;
   }
   ch_SetLowPoly(ai_GfxCharDetail);
@@ -233,6 +335,7 @@ void ai_ApplyGfxOptions(void) {
     d3_SetRLights(1);
   d3if_SelectScene(scene, 1);
 }
+#endif
 /* 0x5d5e90, applies the option values to the run time (117 B): the game speed factor cm_SpeedFactor
    from the "speed" option (ai_OptionSpeed * 0.00625 + 0.25; in a network game (ai_GameFlags & 4) from
    the shared speed level cm_SpeedLevel: (level * 0.25 + 0.5) * 0.8), the input base kb_SetBase
@@ -267,6 +370,101 @@ void ai_ApplyVolumes(void) {
   snd_VoiceVolume = (float)ai_SoundOptions.voiceVolume * (1.0f / 127.0f);
   snd_MusicVolume = (float)(ai_SoundOptions.msxFreq & 0xff) * 0.25f;
 }
+#ifdef DCP_TARGET_tl
+/* tl:0x5c3bb0 (TL only), the screen tuning screen "menu\options_advance_gfx", opened from the graphics options
+   screen: twelve sliders of the view 1 for ai_ScreenTuning (brightness, contrast and gamma, each r, g, b with
+   the labels txt 0x3fe5 .. 0x3fe7 and the overall value; the controls 0 .. 2 / 9, 3 .. 5 / 10, 6 .. 8 / 11).
+   While the left button is down the slider values are previewed through d8_SetGamma; the first button of the
+   row stores them (* 0.01) and writes the INI. ai_ApplyGfxOptions then applies the stored values (it also
+   undoes the preview after a cancel). The heading is txt 0x3fe0 (no name in txt_views.h). */
+void ai_OptionsTuningScreen(void) {
+  unsigned mask;
+  int form, apply, i;
+  int ids[4];
+  int okId, cancelId;
+  int bright[4], contrast[4], gamma[4];
+  float offset[3], gain[3], gam[3];
+
+  apply = 0;
+  mask = sv_FrameMask & 0xffffdfff;
+  form = d2_OpenForm(0, 0, "menu\\options_advance_gfx");
+  sv_SetScreenCenter(mask);
+  d2_PlaceViewWindows(form, 1);
+  d2_PlaceMainWindow(form, 2);
+  d2_SetForm(form, 0);
+  sv_FitForm(d2_LastWindow);
+  d2_SetForm(form, 2);
+  io_PrintText((intptr_t)"$Z$[");
+  io_PrintText(0x3fe0);
+  io_PrintText((intptr_t)"$]");
+  d2_SetPointerSprite(0, 0);
+  d2_SetForm(form, 3);
+  sv_ButtonRow(d2_LastWindow, 0, ids, 2, txt_Ptrs[TXT_OPTIONEN_BUTTONS],
+               txt_Ptrs[TXT_OPTIONEN_BUTTONS + 1]);
+  okId = ids[0];
+  cancelId = ids[1];
+  bright[0] = d2_GetWinObj(form, 1, 0);
+  bright[1] = d2_GetWinObj(form, 1, 1);
+  bright[2] = d2_GetWinObj(form, 1, 2);
+  bright[3] = d2_GetWinObj(form, 1, 9);
+  contrast[0] = d2_GetWinObj(form, 1, 3);
+  contrast[1] = d2_GetWinObj(form, 1, 4);
+  contrast[2] = d2_GetWinObj(form, 1, 5);
+  contrast[3] = d2_GetWinObj(form, 1, 10);
+  gamma[0] = d2_GetWinObj(form, 1, 6);
+  gamma[1] = d2_GetWinObj(form, 1, 7);
+  gamma[2] = d2_GetWinObj(form, 1, 8);
+  gamma[3] = d2_GetWinObj(form, 1, 11);
+  for (i = 0; i < 3; i++) {
+    d2_SetObjValue(bright[i], -50, 50, (int)(ai_ScreenTuning[i] * 100.0f));
+    d2_SetSliderFlags(bright[i], 0x82);
+    d2_SetLabel(bright[i], txt_Ptrs[0x3fe5 + i]);
+    d2_SetObjValue(contrast[i], 0, 200, (int)(ai_ScreenTuning[4 + i] * 100.0f));
+    d2_SetSliderFlags(contrast[i], 0x82);
+    d2_SetLabel(contrast[i], txt_Ptrs[0x3fe5 + i]);
+    d2_SetObjValue(gamma[i], 50, 600, (int)(ai_ScreenTuning[8 + i] * 100.0f));
+    d2_SetSliderFlags(gamma[i], 0x82);
+    d2_SetLabel(gamma[i], txt_Ptrs[0x3fe5 + i]);
+  }
+  d2_SetObjValue(bright[3], 0, 100, (int)(ai_ScreenTuning[3] * 100.0f));
+  d2_SetObjValue(contrast[3], 0, 150, (int)(ai_ScreenTuning[7] * 100.0f));
+  d2_SetObjValue(gamma[3], 0, 150, (int)(ai_ScreenTuning[11] * 100.0f));
+  while (sv_RunFrame(ai_OptionsTuningScreen, mask) != 0) {
+    if (dm_L.rup != 0 || dii_Last == 1)
+      sv_PopRequest = 1;
+    if (d2_ClickId != -1) {
+      if (d2_PointerObj == okId) {
+        apply = 1;
+        sv_PopRequest = 1;
+      } else if (d2_PointerObj == cancelId)
+        sv_PopRequest = 1;
+    }
+    if (dm_L.ldown != 0) {
+      for (i = 0; i < 3; i++) {
+        offset[i] = (float)(d2_GetObjValue(bright[i]) + 50) * ((float)d2_GetObjValue(bright[3]) + 50.0f) *
+                        0.0001f -
+                    0.5f;
+        gain[i] = (float)d2_GetObjValue(contrast[i]) * (float)d2_GetObjValue(contrast[3]) * 0.0001f;
+        gam[i] = (float)d2_GetObjValue(gamma[i]) * (float)d2_GetObjValue(gamma[3]) * 0.0001f;
+      }
+      d8_SetGamma(offset, gain, gam);
+    }
+  }
+  if (apply != 0) {
+    for (i = 0; i < 3; i++) {
+      ai_ScreenTuning[i] = d2_GetObjValue(bright[i]) * 0.01f;
+      ai_ScreenTuning[4 + i] = d2_GetObjValue(contrast[i]) * 0.01f;
+      ai_ScreenTuning[8 + i] = d2_GetObjValue(gamma[i]) * 0.01f;
+    }
+    ai_ScreenTuning[3] = d2_GetObjValue(bright[3]) * 0.01f;
+    ai_ScreenTuning[7] = d2_GetObjValue(contrast[3]) * 0.01f;
+    ai_ScreenTuning[11] = d2_GetObjValue(gamma[3]) * 0.01f;
+    ai_SaveOptions();
+  }
+  ai_ApplyGfxOptions();
+  d2_CloseView(form);
+}
+#endif
 /* 0x5d5fd0, the graphics options screen "menu\options_gfx" 0x62daf8 (1454 B): opens the form, fills its nine controls
    of the view 1 (0 the resolution list, 1 .. 3 the detail / shadow / texture lists, 4 .. 6 the floor options, 7 the fog
    slider (shown as 100 - the stored fog), 8 the last list) from the option bytes (ai_GfxResolution, ai_GfxDetail,
@@ -281,6 +479,137 @@ void ai_ApplyVolumes(void) {
    @original without the 1024x768 mode the resolution default is dflt, never assigned: the original reads an
    uninitialised stack slot there. */
 
+#ifdef DCP_TARGET_tl
+/* tl:0x5c40b0, the TL's form: no check of the display modes (the resolution list always has three entries), the
+   floor lod control is disabled, and a third button "Gamma" opens the screen tuning (ai_OptionsTuningScreen). */
+void ai_OptionsGfxScreen(void) {
+  unsigned mask;
+  int form, apply;
+  int res, obj1, obj2, obj3, obj4, obj5, obj6, obj8, obj7;
+  int ids[4];
+  int okId, cancelId, gammaId;
+
+  apply = 0;
+  mask = sv_FrameMask & 0xffffdfff;
+  form = d2_OpenForm(0, 0, "menu\\options_gfx");
+  sv_SetScreenCenter(mask);
+  d2_PlaceViewWindows(form, 1);
+  d2_PlaceMainWindow(form, 2);
+  d2_SetForm(form, 0);
+  sv_FitForm(d2_LastWindow);
+  d2_SetPointerSprite(0, 0);
+  d2_SetForm(form, 2);
+  io_PrintText(TXT_OPTIONEN_UEBERSCHRIFT + 3);
+  d2_SetForm(form, 1);
+  res = d2_GetWinObj(form, 1, 0);
+  obj1 = d2_GetWinObj(form, 1, 1);
+  obj2 = d2_GetWinObj(form, 1, 2);
+  obj3 = d2_GetWinObj(form, 1, 3);
+  obj4 = d2_GetWinObj(form, 1, 4);
+  obj5 = d2_GetWinObj(form, 1, 5);
+  d2_EnableObject(obj3, 0);
+  obj6 = d2_GetWinObj(form, 1, 6);
+  obj7 = d2_GetWinObj(form, 1, 7);
+  obj8 = d2_GetWinObj(form, 1, 8);
+  d2_SetObjValue(res, 0, 2, ai_GfxResolution.word & 0xff);
+  d2_SetSliderFlags(res, 0x82);
+  d2_SetLabel(res, txt_Ptrs[TXT_OPTIONEN_GFX]);
+  d2_SetList(res, 3, txt_Ptrs[TXT_OPTIONEN_STUFEN_RES],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN_RES + 1],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN_RES + 2]);
+  d2_SetObjValue(obj1, 0, 2, ai_GfxDetail);
+  d2_SetSliderFlags(obj1, 0x82);
+  d2_SetLabel(obj1, txt_Ptrs[TXT_OPTIONEN_GFX + 1]);
+  d2_SetList(obj1, 3, txt_Ptrs[TXT_OPTIONEN_STUFEN],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 1],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 2]);
+  d2_SetObjValue(obj2, 0, 2, ai_GfxTextureScale);
+  d2_SetSliderFlags(obj2, 0x82);
+  d2_SetLabel(obj2, txt_Ptrs[TXT_OPTIONEN_GFX + 2]);
+  d2_SetList(obj2, 3, txt_Ptrs[TXT_OPTIONEN_STUFEN],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 1],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 2]);
+  d2_SetObjValue(obj3, 0, 2, ai_GfxFloorLod);
+  d2_SetSliderFlags(obj3, 0x82);
+  d2_SetLabel(obj3, txt_Ptrs[TXT_OPTIONEN_GFX + 3]);
+  d2_SetList(obj3, 3, txt_Ptrs[TXT_OPTIONEN_STUFEN],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 1],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 2]);
+  d2_SetObjValue(obj4, 0, 1, ai_GfxFloor);
+  d2_SetSliderFlags(obj4, 0x82);
+  d2_SetLabel(obj4, txt_Ptrs[TXT_OPTIONEN_GFX + 4]);
+  d2_SetList(obj4, 2, txt_Ptrs[TXT_OPTIONEN_STUFEN_AN_AUS],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN_AN_AUS + 1]);
+  d2_SetObjValue(obj5, 0, 1, ai_GfxLodHandling);
+  d2_SetSliderFlags(obj5, 0x82);
+  d2_SetLabel(obj5, txt_Ptrs[TXT_OPTIONEN_GFX + 5]);
+  d2_SetList(obj5, 2, txt_Ptrs[TXT_OPTIONEN_STUFEN],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 2]);
+  d2_SetObjValue(obj6, 0, 2, ai_GfxShadowDetail);
+  d2_SetSliderFlags(obj6, 0x82);
+  d2_SetLabel(obj6, txt_Ptrs[TXT_OPTIONEN_GFX + 6]);
+  d2_SetList(obj6, 3, txt_Ptrs[TXT_OPTIONEN_STUFEN],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 1],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 2]);
+  d2_SetObjValue(obj7, 0x32, 100, 100 - (ai_GfxFog.word & 0xff));
+  d2_SetSliderFlags(obj7, 0x882);
+  d2_SetLabel(obj7, txt_Ptrs[TXT_OPTIONEN_GFX + 7]);
+  d2_SetObjValue(obj8, 0, 2, ai_GfxCameraLimits);
+  d2_SetSliderFlags(obj8, 0x82);
+  d2_SetLabel(obj8, txt_Ptrs[TXT_OPTIONEN_GFX + 8]);
+  d2_SetList(obj8, 3, txt_Ptrs[TXT_OPTIONEN_STUFEN],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 1],
+             txt_Ptrs[TXT_OPTIONEN_STUFEN + 2]);
+  if (ai_GameState != 0)
+    d2_EnableObject(res, 0);
+  d2_SetForm(form, 3);
+  sv_ButtonRow(d2_LastWindow, 0, ids, 3, txt_Ptrs[TXT_OPTIONEN_BUTTONS],
+               txt_Ptrs[TXT_OPTIONEN_BUTTONS + 1], "Gamma");
+  gammaId = ids[2];
+  okId = ids[0];
+  cancelId = ids[1];
+  while (sv_RunFrame(ai_OptionsGfxScreen, mask) != 0) {
+    if (dm_L.rup != 0 || dii_Last == 1)
+      sv_PopRequest = 1;
+    if (d2_ClickId != -1) {
+      if (d2_PointerObj == okId) {
+        apply = 1;
+        sv_PopRequest = 1;
+      } else if (d2_PointerObj == cancelId)
+        sv_PopRequest = 1;
+      else if (d2_PointerObj == gammaId) {
+        d2_SetViewEnabled(form, 0);
+        ai_OptionsTuningScreen();
+        d2_SetViewEnabled(form, 1);
+        d2_EnableObject(obj3, 0);
+        if (ai_GameState != 0)
+          d2_EnableObject(res, 0);
+      }
+    }
+  }
+  if (apply != 0) {
+    ai_GfxDetail = d2_GetObjValue(obj1);
+    ai_GfxTextureScale = d2_GetObjValue(obj2);
+    ai_GfxLodHandling = d2_GetObjValue(obj5);
+    ai_GfxShadowDetail = d2_GetObjValue(obj6);
+    ai_GfxFloor = d2_GetObjValue(obj4);
+    ai_GfxCameraLimits = d2_GetObjValue(obj8);
+    ai_GfxFloorLod = d2_GetObjValue(obj3);
+    ai_GfxFog.byte[0] = 100 - d2_GetObjValue(obj7);
+    ai_SaveOptions();
+    ai_ApplyGfxOptions();
+  }
+  if (d2_GetObjValue(res) != (ai_GfxResolution.word & 0xff) && apply != 0) {
+    ai_GfxResolution.byte[0] = d2_GetObjValue(res);
+    ai_SaveOptions();
+    ai_LeaveGame = 0;
+    ai_GameOver = 1;
+    main_ScreenRestart = 1;
+    ai_LoadOptions();
+  }
+  d2_CloseView(form);
+}
+#else
 void ai_OptionsGfxScreen(void) {
   unsigned mask;
   int form, apply, mode;
@@ -405,6 +734,7 @@ void ai_OptionsGfxScreen(void) {
   }
   d2_CloseView(form);
 }
+#endif
 /* 0x5d6580, the sound options screen "menu\options_sfx" 0x62db1c (974 B): the same window family as
    0x5d5fd0. Fills five controls of the view 1 from ai_SoundOptions: four volume sliders (0 .. 0x7f: master, sfx, msx,
    speech) and the msx_freq list (5 items), then pumps the screen (sv_RunFrame, this function as the callback): a click or the
@@ -695,7 +1025,11 @@ int ai_MenuButton(int row, char *text, int win) {
 void ai_LeaveGameScreen(void) {
   D2FADE *fade;
   int flags;
+#ifdef DCP_TARGET_tl /* tl:0x5c510e: the TL's screen size is an int (whole dword loads) */
+  int w, h;
+#else
   short w, h;
+#endif
 
   flags = (sv_FrameMask & ~0x2000) | 0x100000;
   fade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x1e, 1);
@@ -757,6 +1091,57 @@ void ai_ResumeGameScreen(void) {
    source desc carries the display masks dd_dwRMask / ddvesa_MaskG / dd_BMaskVar, both descs are 16 bpp) and the
    buffer is freed. Void; when the surface does not lock it returns early. */
 
+#ifdef DCP_TARGET_tl
+struct D2SURF *d2_MakeSurface(struct D2SURF *desc, int flags); /* tl:0x468e70, surface.c */
+int d2_FreeSurface(struct D2SURF *s);                          /* tl:0x468330, d2.c */
+void d2_BlitPart(int sx, int sy, int w, int h, struct D2SURF *src, int x, int y,
+                 struct D2SURF *dst); /* tl:0x4689d0 */
+long __stdcall D3DXLoadSurfaceFromSurface(void *dst, void *dstPal, const RECT *dstRect, void *src, void *srcPal,
+                                          const RECT *srcRect, unsigned long filter,
+                                          unsigned long colorKey); /* tl:0x5d919c, d3dx8 */
+extern struct {
+  unsigned int width, height, refresh;
+  int format;
+} d8_DisplayMode; /* tl:0x1473760, a D3DDISPLAYMODE (d8_vesa.h; this unit is without <d3d8.h>) */
+/* tl:0x5c5270, the TL's form: the screen is copied into a surface of the display format, its middle (the
+   bands of 0x40 lines at the top and bottom and 0xa0 columns at the right left out) scaled into a 0xa0 x 0x78
+   R5G6B5 surface by D3DXLoadSurfaceFromSurface (triangle filter), and that copied into ai_ScrImage_arr. */
+void ai_Screenshot(void) {
+  D2SURF desc;
+  RECT src, dst;
+  D2SURF *shot, *screen;
+  int i, x, y;
+
+  memset(&desc, 0, sizeof(desc));
+  desc.w = 0xa0;
+  desc.h = 0x78;
+  desc.format = 0x17; /* D3DFMT_R5G6B5 */
+  shot = d2_MakeSurface(&desc, 0);
+  memset(&desc, 0, sizeof(desc));
+  desc.w = d2_ScreenWidth;
+  desc.h = d2_ScreenHVar;
+  desc.format = d8_DisplayMode.format;
+  screen = d2_MakeSurface(&desc, 0);
+  src.left = 0;
+  src.top = 0x40;
+  src.right = d2_ScreenWidth - 0xa0;
+  src.bottom = d2_ScreenHVar - 0x40;
+  dst.left = 0;
+  dst.right = 0xa0;
+  dst.top = 0;
+  dst.bottom = 0x78;
+  d2_BlitPart(0, 0, d2_ScreenWidth, d2_ScreenHVar, d2_ScreenSurf, 0, 0, screen);
+  D3DXLoadSurfaceFromSurface(shot->surf, 0, &dst, screen->surf, 0, &src, 4, 0xff000000);
+  d2_LockSurface(shot);
+  i = 0;
+  for (y = 0; y < 0x78; y++)
+    for (x = 0; x < 0xa0; x++)
+      ai_ScrImage_arr[i++] = shot->bits[y * shot->pitch + x];
+  d2_UnlockSurface(shot);
+  d2_FreeSurface(shot);
+  d2_FreeSurface(screen);
+}
+#else
 void ai_Screenshot(void) {
   DDSURFACEDESC2 src, dst;
   unsigned short *buf;
@@ -801,6 +1186,7 @@ void ai_Screenshot(void) {
   surf_ScaleBlit(&dst, &src);
   mem_Free(buf);
 }
+#endif
 /* 0x5d7320, loads the loading screen image (275 B): opens path (vfs_Tfopen, "rb", vfs_Root), reads
    0xe100 bytes (ls_Read 0x51c920, 0x78 x 0xa0 RGB triples) and converts them to the 16-bit pixels of
    ai_ScrImage_arr 0x766320 (dd_RGB, the pixel index runs across both loops), then frees the buffer and

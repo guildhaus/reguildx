@@ -36,7 +36,7 @@ void d3_EnvMapCoords(D3OBJECT *obj, D3SURF *part) {
         break;
     }
     if (i < n) {
-      d3_WorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_pCamera, 1, &m);
+      d3_WorldMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 1, &m);
       slot = d3anim_GetMainSlot(part);
       if (slot && (fr = &slot->data->frames[slot->frame]) != 0) {
         v = part->keys;
@@ -166,7 +166,7 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
     float w;
 
     if (ctl->active) {
-      if (obj->objectFlags & 0x20) {
+      if (obj->objectFlags & D3OF_SHADOWFAKE) {
         for (t = info->keys; t < info->keys + info->nkeys; t++) {
           w = (t->src->x + t->x) * m->_14 + (t->src->y + t->y) * m->_24 +
               (t->src->z + t->z) * m->_34 + m->_44;
@@ -197,7 +197,7 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
           t->y /= w;
         }
       }
-    } else if (obj->objectFlags & 0x20) {
+    } else if (obj->objectFlags & D3OF_SHADOWFAKE) {
       for (t = info->keys; t < info->keys + info->nkeys; t++) {
         w = t->src->x * m->_14 + t->src->y * m->_24 + t->src->z * m->_34 + m->_44;
         t->x = t->src->x * m->_11 + t->src->y * m->_21 + t->src->z * m->_31 + m->_41;
@@ -290,7 +290,7 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
       }
     }
     i = 0;
-    if (obj->objectFlags & 0x20) {
+    if (obj->objectFlags & D3OF_SHADOWFAKE) {
       v = info->keys;
       if (0 < info->nkeys) {
         do {
@@ -333,7 +333,7 @@ void d3_TransformVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *m) {
   } else {
     v = info->keys;
     i = 0;
-    if (obj->objectFlags & 0x20) {
+    if (obj->objectFlags & D3OF_SHADOWFAKE) {
       if (0 < info->nkeys) {
         do {
           sp = v->src;
@@ -373,7 +373,7 @@ void d3_TransformNormals(D3OBJECT *obj, D3SURF *info) {
   D3BGFVERT *n;
   int i;
 
-  d3_WorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_pCamera, 0, &m);
+  d3_WorldMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 0, &m);
   v = info->keys;
   for (i = 0; i < info->nkeys; i++, v++) {
     n = v->src;
@@ -392,10 +392,12 @@ void d3_FrameNormals(D3OBJECT *obj, D3SURF *info, D3ANIMFRAME *f) {
   int i;
 
   if (!f) {
+#ifndef DCP_TARGET_tl /* the TL's D3BGF has no TransformNormals (include/d3.h); the TL's step here is open */
     info->mesh->TransformNormals(obj, info);
+#endif
     return;
   }
-  d3_WorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_pCamera, 1, &m);
+  d3_WorldMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 1, &m);
   v = info->keys;
   for (i = 0; i < info->nkeys; i++, v++) {
     x = (f->normals[i * 3] - 128.0f) * 0.007843138f;
@@ -410,6 +412,87 @@ void d3_FrameNormals(D3OBJECT *obj, D3SURF *info, D3ANIMFRAME *f) {
    from the corners of the source (no animation) or of the union of the boxes of the key frames in use.
    Returns the corners (0 if the mesh has no vertices). info is a D3SURF (d3_anim.h) here. */
 
+#ifdef DCP_TARGET_tl
+/* tl:0x44b0d0, the TL's: the box's corners go to the surf's box (D3SURF tl:0x000, d3_DrawObjectCB reads them); a
+   running animation's box covers both key frames of each slot (frame and nextFrame), else the stock object's box
+   (D3BGF.box, d3iot_Finish).
+   Draft: the image pushes esi after the nkeys test (one byte later), the rest follows. */
+D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *mat) {
+#define XFORM(d, s, m)                                                         \
+  ((d)->x = ((s)->x) * (m)->_11 + ((s)->y) * (m)->_21 + ((s)->z) * (m)->_31 +  \
+            (m)->_41,                                                          \
+   (d)->y = ((s)->x) * (m)->_12 + ((s)->y) * (m)->_22 + ((s)->z) * (m)->_32 +  \
+            (m)->_42,                                                          \
+   (d)->z = ((s)->x) * (m)->_13 + ((s)->y) * (m)->_23 + ((s)->z) * (m)->_33 +  \
+            (m)->_43)
+  D3SURF *ctl = info;
+  D3MATRIX *m = mat;
+  D3VECTOR4 mn, mx;
+  D3VECTOR4 c[8];
+  D3ANIMFRAME *fr;
+  int i;
+
+  if (info->nkeys == 0)
+    return 0;
+  if (ctl->active) {
+    mn.x = 1e10f;
+    mn.y = 1e10f;
+    mn.z = 1e10f;
+    mx.x = -1e10f;
+    mx.y = -1e10f;
+    mx.z = -1e10f;
+    for (i = 0; i < 3; i++) {
+      if (ctl->slots[i].data) {
+        fr = &ctl->slots[i].data->frames[ctl->slots[i].frame];
+        mn.x = min(mn.x, fr->min.x);
+        mn.y = min(mn.y, fr->min.y);
+        mn.z = min(mn.z, fr->min.z);
+        mx.x = max(mx.x, fr->max.x);
+        mx.y = max(mx.y, fr->max.y);
+        mx.z = max(mx.z, fr->max.z);
+        fr = &ctl->slots[i].data->frames[ctl->slots[i].nextFrame];
+        mn.x = min(mn.x, fr->min.x);
+        mn.y = min(mn.y, fr->min.y);
+        mn.z = min(mn.z, fr->min.z);
+        mx.x = max(mx.x, fr->max.x);
+        mx.y = max(mx.y, fr->max.y);
+        mx.z = max(mx.z, fr->max.z);
+      }
+    }
+    c[0].x = mn.x;
+    c[0].y = mn.y;
+    c[0].z = mn.z;
+    c[1].x = mx.x;
+    c[1].y = mn.y;
+    c[1].z = mn.z;
+    c[2].x = mn.x;
+    c[2].y = mx.y;
+    c[2].z = mn.z;
+    c[3].x = mx.x;
+    c[3].y = mx.y;
+    c[3].z = mn.z;
+    c[4].x = mn.x;
+    c[4].y = mn.y;
+    c[4].z = mx.z;
+    c[5].x = mx.x;
+    c[5].y = mn.y;
+    c[5].z = mx.z;
+    c[6].x = mn.x;
+    c[6].y = mx.y;
+    c[6].z = mx.z;
+    c[7].x = mx.x;
+    c[7].y = mx.y;
+    c[7].z = mx.z;
+    for (i = 0; i < 8; i++)
+      XFORM(&info->box[i], &c[i], m);
+    return info->box;
+  }
+  for (i = 0; i < 8; i++)
+    XFORM(&info->box[i], &info->mesh->box[i], m);
+  return info->box;
+#undef XFORM
+}
+#else
 D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *mat) {
 /* d = s * m for a point (row vector, w = 1); the parenthesised components give VC6's operand order */
 #define XFORM(d, s, m)                                                         \
@@ -493,3 +576,4 @@ D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *mat) {
   }
 #undef XFORM
 }
+#endif

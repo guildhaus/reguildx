@@ -77,7 +77,7 @@ extern char hst_KeyArray
 #include "hmt.h"
 #include "d3_anim.h"
 
-/* he_EventTop: view of ai_NextEventId (tools/data_views.py) */
+/* he_EventTop: view of ai_EventId (tools/data_views.py) */
 extern AIJOB he_Evts
     [0x400]; /* 0x6fab40, the 0x400 event records (ls.h cannot see AIJOB) */
 
@@ -128,7 +128,7 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
     return 0;
   }
   vfs_fwrite(&ai_NextObjectId, 4, 1, f);
-  vfs_fwrite(&ai_NextEventId, 4, 1, f);
+  vfs_fwrite(&ai_EventId, 4, 1, f);
   vfs_fwrite(&ai_Time_rec, 0xe, 1, f);
   vfs_fwrite(&ai_OwnPlayer, 1, 1, f);
   vfs_fwrite(&ai_PlayerChar->netId, 4, 1, f);
@@ -1213,7 +1213,7 @@ int ls_LoadGame(char *name, int kind) {
   init_FreeScenes();
   if (ls_ReadSaveHeader(h, &ls_LoadedHeader) == 0 ||
       ls_LoadedHeader.version > 0x1005a || ls_LoadedHeader.version < 0x10026 ||
-      !LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_NextEventId, 4) ||
+      !LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_EventId, 4) ||
       !LS_RD(&ai_Time_rec, 0xe) || !LS_RD(&ai_OwnPlayer, 1) ||
       !LS_RD(&ai_PlayerChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
       !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
@@ -1389,7 +1389,9 @@ int ls_LoadScene(VFSFILE *f) {
   d3if_SelectScene(0, 0);
   if (d3_Terrain != 0) {
     d3_Terrain->lod = init_Detail;
+#ifndef DCP_TARGET_tl /* no floor cache in the TL */
     d3fl_SetDetail(0x80);
+#endif
   }
   d3_ForEachObject2(d3_DefaultScene, 0, 0x1c0,
                     (void (*)(D3OBJECT *))ls_HookBuildingCB);
@@ -1437,7 +1439,7 @@ char ls_HookBuildingCB(D3OBJECT *o) {
 /* 0x51d530, scene callback: clears the flag 4 of the object's flags (D3OBJECT 0x213); returns 1 */
 
 char ls_ClearObjectFlag(D3OBJECT *o) {
-  o->flags &= ~4;
+  o->flags &= ~D3OF_INQUAD;
   return 1;
 }
 /* 0x51d550, reads the buildings ai_lpBuildings from the save file f (the counterpart of ls_WriteBuildings): for each of n
@@ -2539,7 +2541,7 @@ int ls_ReceiveGame(void) {
   ls_ReadSaveHeader(h, &hdr);
   if ((hdr.flags & 2) == 0 || hdr.version > 0x1005a)
     LS_LOADFAIL
-  if (!LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_NextEventId, 4) ||
+  if (!LS_RD(&ai_NextObjectId, 4) || !LS_RD(&ai_EventId, 4) ||
       !LS_RD(&ai_Time_rec, 0xe) || !LS_RD(&ai_OwnPlayer, 1) ||
       !LS_RD(&ai_PlayerChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
       !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))

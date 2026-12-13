@@ -6,6 +6,22 @@
 #include "d3.h"       /* D3RECT and the D3 records */
 #include "d3_types.h" /* D3COLOR */
 #include <windows.h>  /* Win32 types */
+#if defined(DCP_TARGET_tl) && defined(_D3D8_H_)
+/* a TL unit on <d3d8.h> (src/tl/d3_d3d.c, src/tl/d3_engine.c): the TL's render options only */
+
+typedef struct D3DCONFIG { /* 8 bytes (d3d_SetConfig copies 8 into d3d_Cfg) */
+  unsigned char antialias : 1;
+  unsigned char filter : 1; /* bit 1, bilinear (d3d_SetConfig) */
+  unsigned char shadows
+      : 3; /* bits 2 .. 4: object shadows on (d3_Render tests 0x1c, tl:0x433b9e; d3_ApplyGraphicsOptions
+              stores the count's > 0 there, tl:0x4325f9) */
+  unsigned char unk5 : 3;
+  char pad01[3];
+  int fillmode; /* 0x04 */
+} D3DCONFIG;
+
+extern D3DCONFIG d3d_Cfg; /* tl:0xff7ad0 */
+#else
 #include <d3d.h>      /* Direct3D / DirectDraw types */
 
 /* D3_COPY (src named directly in the asm) and D3_COPY_LABEL are in d3.h; these are its other operand shapes. */
@@ -149,6 +165,10 @@ extern float d3d_ViewX;      /* 0x5f9438 */
 extern float d3d_ViewY;      /* 0x5f943c */
 extern float d3d_Near;       /* 0x5f9440, last projection set */
 extern float d3d_Far;        /* 0x5f9444 */
+#ifdef DCP_TARGET_tl
+extern float d3d_Fov;    /* tl:0x624f08, the last projection set (src/tl/d3_d3d.c) */
+extern float d3d_Aspect; /* tl:0x624f0c */
+#endif
 extern unsigned char
     d3d_zbuffer; /* 0x5f9448, z buffer enabled (render state cache) */
 extern unsigned char
@@ -191,11 +211,17 @@ void d3d_DrawTriangles(int vbh, D3DTLVERTEX *buf, DWORD num); /* 0x436510 */
 void d3d_Exit(void);                                          /* 0x4370e0 */
 int d3d_GetVertexBuffer(D3DTLVERTEX **buf, int *n);           /* 0x4364f0 */
 char d3d_Init(int bitplanes, HWND wnd, int unk);              /* 0x435d70 */
+#ifdef DCP_TARGET_tl /* the TL's, as d3_engine.h's */
+void d3d_SetViewport(float fov, float aspect, float w, float h, float x, float y, float zn,
+                     float zf); /* tl:0x430310 */
+#else
 void d3d_SetViewport(float w, float h, float x, float y, float zn,
                      float zf); /* 0x436de0 */
+#endif
 void d3d_SetWBuffer(char w);    /* 0x437060 */
 void d3d_BuildMipmaps(LPDIRECTDRAWSURFACE4 tex,
                       DDSURFACEDESC2 *ddsd);    /* 0x4371d0 */
 void d3d_PrecacheTexture(LPDIRECT3DTEXTURE2 t); /* 0x4360e0 */
+#endif /* DCP_TARGET_tl && _D3D8_H_ */
 
 #endif

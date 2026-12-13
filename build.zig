@@ -19,6 +19,7 @@ pub fn build(b: *std.Build) void {
     const fix_16bpp = b.option(bool, "fix-16bpp", "16-bit back buffer in a window (dd_vesa)") orelse false;
     const frame_dump = b.option(bool, "frame-dump", "frame dumps (dd_vesa, d3_d3d, shp, gfx, d2)") orelse false;
     const debt_warnings = b.option(bool, "debt-warnings", "show the ~410 loose-typing warnings of the decompilation") orelse false;
+    const dxsdk81 = b.option([]const u8, "dxsdk81", "the DirectX 8.1 SDK (the TL links its d3dx8.lib)") orelse "C:/Tools/DXSDK81";
     const game_dir = b.option([]const u8, "game-dir", "the game install (never written)") orelse
         "C:/Program Files/GOG Galaxy/Games/The Guild Gold";
     const run_dir: std.Build.LazyPath = if (b.option([]const u8, "run-dir", "the run directory staged by `zig build stage` (default: <prefix>/run)")) |dir|
@@ -38,56 +39,94 @@ pub fn build(b: *std.Build) void {
     // make zig's start code add its own.
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
-    // ---- the C half ---------------------------------------------------------------------------------------
-    const exe_mod = b.createModule(.{
-        .target = target,
-        // C is always -O2, whatever the Zig half's mode: helpers declared plain `__inline` in a header (d3_FtoI,
-        // d3s_MulShr16, ...) have no out-of-line definition, so they link only when every call is inlined. And
-        // zig's safe/debug modes would add UBSan traps, which decompiled C trips.
-        .optimize = .fast,
-        .link_libc = true,
-        .strip = false,
-        .sanitize_c = .off,
-        .stack_protector = false,
-    });
-    const c_sources = listCSources(b, "src");
+    // ---- the C half: three artifacts, one source tree ----------------------------------------------------
+    // GildeGold.exe (DirectDraw / Direct3D 6), GildeGold_TL.exe (the same game on Direct3D 8: src/tl/ replaces
+    // some of the exe's units) and server.dll (the network game's host: src/srv/ and some of the exe's units). The
+    // sources tell them apart by DCP_TARGET_exe / _tl / _server, as upstream's build defines them.
     const c_flags = cFlags(b, debt_warnings);
-    // NAME=value, for the build and the compilation database alike
-    var c_macros: std.ArrayList([]const u8) = .empty;
-    // The game was written against the DirectX 6/7 SDK: DirectInputCreate is gone from the default (8) dinput.h.
-    c_macros.append(b.graph.arena, "DIRECTINPUT_VERSION=0x0700") catch @panic("OOM");
-    if (fix_16bpp) c_macros.append(b.graph.arena, "REA_FIX_16BPP=1") catch @panic("OOM");
-    if (frame_dump) c_macros.append(b.graph.arena, "REA_FRAME_DUMP=1") catch @panic("OOM");
+    var rea_macros: std.ArrayList([]const u8) = .empty;
+    if (fix_16bpp) rea_macros.append(b.graph.arena, "REA_FIX_16BPP=1") catch @panic("OOM");
+    if (frame_dump) rea_macros.append(b.graph.arena, "REA_FRAME_DUMP=1") catch @panic("OOM");
 
-    exe_mod.addIncludePath(b.path("include"));
-    exe_mod.addCSourceFiles(.{ .root = b.path("src"), .files = c_sources, .flags = c_flags });
-    for (c_macros.items) |m| {
-        const eq = std.mem.indexOfScalar(u8, m, '=').?;
-        exe_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
-    }
-
-    exe_mod.addObject(zig_obj);
-
-    // GUID-only libraries mingw ships as source: zig has their sources but no prebuilt archive.
-    exe_mod.addCSourceFiles(.{
-        .root = b.graph.path(.zig_lib, "libc/mingw/libsrc"),
-        .files = &.{ "dxguid.c", "strmiids.c" },
+    const exe_sources = exeSources(b);
+    const tl_sources = tlSources(b, exe_sources);
+    const exe_macros = concat(b, &.{
+        // The exe was written against the DirectX 6/7 SDK: DirectInputCreate is gone from the default (8) dinput.h.
+        // (The TL's di_input.c asks for 8 itself.)
+        &.{ "DCP_TARGET_exe=1", "DIRECTINPUT_VERSION=0x0700" },
+        rea_macros.items,
     });
+    const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items });
+    const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
 
     // Miles Sound System: no import library ships with it; build one from the definition file.
     const dlltool = b.addSystemCommand(&.{ b.graph.zig_exe, "dlltool", "-m", "i386", "-d" });
     dlltool.addFileArg(b.path("third_party/mss32/mss32.def"));
     dlltool.addArg("-l");
-    exe_mod.addObjectFile(dlltool.addOutputFileArg("libmss32.a"));
+    const mss32_lib = dlltool.addOutputFileArg("libmss32.a");
 
+    // GildeGold.exe
+    const exe_mod = cModule(b, target, c_flags, exe_sources, exe_macros);
+    exe_mod.addObject(zig_obj);
+    addGuidLibs(b, exe_mod);
+    exe_mod.addObjectFile(mss32_lib);
     for ([_][]const u8{ "ddraw", "dinput", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         exe_mod.linkSystemLibrary(lib, .{});
-
     const exe = b.addExecutable(.{ .name = "reguildx", .root_module = exe_mod });
     exe.subsystem = .windows;
     // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
     exe.linker_dynamicbase = false;
     b.installArtifact(exe);
+
+    // GildeGold_TL.exe: Direct3D 8 (mingw's d3d8 / dinput8) and D3DX 8, a static library of the DirectX 8.1 SDK
+    // (-Ddxsdk81: its lib/d3dx8.lib; include/dx8/d3dx8.h declares the part the TL uses)
+    // MSVC accepts the two calls without a declaration in sight that the TL's sources make (d2_LockSurface in
+    // src/tl/surface.c, d3_DirToWorld in src/tl/d3s.c; pointer arguments): clang only with this
+    const tl_flags = concat(b, &.{ c_flags, &.{"-Wno-implicit-function-declaration"} });
+    const tl_mod = cModule(b, target, tl_flags, tl_sources, tl_macros);
+    tl_mod.addIncludePath(b.path("include/dx8"));
+    tl_mod.addObject(zig_obj);
+    // a copy with the VC6 CodeView sections marked for removal (tools/coff_nodebug.zig: lld cannot read them)
+    const coff_nodebug = b.addExecutable(.{
+        .name = "coff_nodebug",
+        .root_module = b.createModule(.{ .root_source_file = b.path("tools/coff_nodebug.zig"), .target = b.graph.host, .optimize = .debug }),
+    });
+    const nodebug_run = b.addRunArtifact(coff_nodebug);
+    nodebug_run.addFileArg(.{ .cwd_relative = b.pathJoin(&.{ dxsdk81, "lib", "d3dx8.lib" }) });
+    tl_mod.addObjectFile(nodebug_run.addOutputFileArg("d3dx8.lib"));
+    // the VC6 runtime pieces d3dx8.lib needs that mingw-w64 has not
+    tl_mod.addCSourceFiles(.{ .root = b.path("third_party/d3dx8"), .files = &.{"vc6_crt.c"}, .flags = &.{"-std=gnu17"} });
+    // d3dx8.lib's objects name uuid.lib (zig links mingw's uuid already) and VC6's libci.lib (iostreams, nothing of
+    // it used) as default libraries: empty archives under those names satisfy the linker's search
+    const no_libs = b.addWriteFiles();
+    _ = no_libs.add("libuuid.a", "!<arch>\n");
+    _ = no_libs.add("liblibci.a", "!<arch>\n");
+    tl_mod.addLibraryPath(no_libs.getDirectory());
+    addGuidLibs(b, tl_mod);
+    tl_mod.addObjectFile(mss32_lib);
+    for ([_][]const u8{ "d3d8", "dinput8", "ddraw", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
+        tl_mod.linkSystemLibrary(lib, .{});
+    const tl = b.addExecutable(.{ .name = "reguildx_tl", .root_module = tl_mod });
+    tl.subsystem = .windows;
+    tl.linker_dynamicbase = false;
+    b.installArtifact(tl);
+
+    // server.dll: exports Init and Exit (src/server.def). The vfs is the Zig half's, as in the exe.
+    const server_mod = cModule(b, target, c_flags, &server_sources, server_macros);
+    server_mod.addObject(zig_obj);
+    for ([_][]const u8{ "ws2_32", "winmm", "user32", "kernel32" }) |lib|
+        server_mod.linkSystemLibrary(lib, .{});
+    const server = b.addLibrary(.{
+        .name = "server",
+        .linkage = .dynamic,
+        .root_module = server_mod,
+        .win32_module_definition = b.path("src/server.def"),
+    });
+    b.installArtifact(server);
+
+    b.step("exe", "build GildeGold.exe only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(exe, .{}).step);
+    b.step("tl", "build GildeGold_TL.exe only (zig-out/bin/reguildx_tl.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
+    b.step("server", "build server.dll only (zig-out/bin/server.dll)").dependOn(&b.addInstallArtifact(server, .{}).step);
 
     // ---- cdb: compile_commands.json for clangd, and Zed's settings (BUILDING.md) ------------------------------
     const cdb_tool = b.addExecutable(.{
@@ -103,9 +142,19 @@ pub fn build(b: *std.Build) void {
     cdb_run.addDirectoryArg(b.path("."));
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
-    for (c_macros.items) |m| cdb_run.addArg(b.fmt("-D{s}", .{m}));
-    cdb_run.addArg("--");
-    for (c_sources) |f| cdb_run.addArg(b.fmt("src/{s}", .{f}));
+    // each file once, with the first artifact's macros that compiles it: the exe's, then the TL's and the server's own
+    const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const []const u8 }{
+        .{ .macros = exe_macros, .sources = exe_sources, .includes = &.{} },
+        .{ .macros = tl_macros, .sources = tl_sources, .includes = &.{ "-Iinclude/dx8", "-Wno-implicit-function-declaration" } },
+        .{ .macros = server_macros, .sources = &server_sources, .includes = &.{} },
+    };
+    for (cdb_groups) |g| {
+        cdb_run.addArg("--group");
+        cdb_run.addArgs(g.includes);
+        for (g.macros) |m| cdb_run.addArg(b.fmt("-D{s}", .{m}));
+        cdb_run.addArg("--");
+        cdb_run.addArgs(g.sources);
+    }
     cdb_run.has_side_effects = true;
     b.step("cdb", "write compile_commands.json and .zed/settings.json (editors; BUILDING.md)").dependOn(&cdb_run.step);
 
@@ -183,6 +232,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });
     test_step.dependOn(&b.addRunArtifact(stage_test).step);
+    const coff_test = b.addTest(.{ .name = "coff_nodebug_test", .filters = test_filters, .root_module = coff_nodebug.root_module });
+    test_step.dependOn(&b.addRunArtifact(coff_test).step);
 
     // The zio tests (the compression the game uses): zio.zig with std.testing.allocator (leaks fail). On Windows
     // they run as the game's own 32-bit target.
@@ -199,7 +250,6 @@ pub fn build(b: *std.Build) void {
     }));
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     test_step.dependOn(&b.addRunArtifact(zio_test).step);
-
 }
 
 /// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item (BUILDING.md).
@@ -248,7 +298,93 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
     return files.items;
 }
 
-/// Every .c file directly in `sub_path`: a C file moved to Zig is simply deleted, no list to keep.
+/// server.dll's units (upstream's CMakeLists.txt's SERVER_UNITS, in its order), but for those the Zig half replaces
+/// (vfs.c and zlib: the vfs is src/zig/vfs.zig, the compression src/zig/zio.zig) and src/srv/compress.c (zlib's
+/// compress2, kept upstream for the byte match: nothing calls it).
+const server_sources = [_][]const u8{
+    "src/srv/udp.c",     "src/err.c",         "src/mem.c",         "src/net.c",    "src/tr.c",
+    "src/server_main.c", "src/srv/srv_net.c", "src/srv/amt.c",     "src/srv/ai.c", "src/srv/ahm.c",
+    "src/ahm_net.c",     "src/srv/gv.c",      "src/srv/cmfight.c", "src/srv/cm.c", "src/srv/grave.c",
+    "src/srv/gs.c",      "src/srv/hmt.c",     "src/srv/ls.c",      "src/lb.c",     "src/rd.c",
+    "src/srv/f3gm.c",    "src/srv/f3gmt.c",
+};
+
+/// The server's units directly in src/ that are not the exe's.
+const server_only = [_][]const u8{ "src/lb.c", "src/server_main.c" };
+
+/// The exe's units the TL does without (upstream's CMakeLists.txt, the TL's units): dd_vesa (src/tl/d8_vesa.c in its
+/// place), d3_shade (d3_light's in the TL), dd_color (d8_vesa's), surf and shp_asm (DirectDraw surface scaling and the
+/// 8-bit shape blitters: no code, data or caller in the TL).
+const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/surf.c", "src/shp_asm.c" };
+
+/// GildeGold.exe: every .c file directly in src/ but the server's own (a C file moved to Zig is simply deleted).
+fn exeSources(b: *std.Build) []const []const u8 {
+    var files: std.ArrayList([]const u8) = .empty;
+    for (listCSources(b, "src")) |f| {
+        if (!contains(&server_only, f)) files.append(b.graph.arena, f) catch @panic("OOM");
+    }
+    return files.items;
+}
+
+/// GildeGold_TL.exe: the exe's units, a file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c),
+/// without tl_dropped.
+fn tlSources(b: *std.Build, exe_sources: []const []const u8) []const []const u8 {
+    const tl_own = listCSources(b, "src/tl");
+    var files: std.ArrayList([]const u8) = .empty;
+    for (exe_sources) |f| {
+        if (contains(&tl_dropped, f)) continue;
+        const name = std.fs.path.basename(f);
+        const replaced = for (tl_own) |t| {
+            if (std.mem.eql(u8, std.fs.path.basename(t), name)) break t;
+        } else f;
+        files.append(b.graph.arena, replaced) catch @panic("OOM");
+    }
+    for (tl_own) |t| {
+        if (!contains(files.items, t)) files.append(b.graph.arena, t) catch @panic("OOM");
+    }
+    return files.items;
+}
+
+fn contains(list: []const []const u8, s: []const u8) bool {
+    for (list) |x| if (std.mem.eql(u8, x, s)) return true;
+    return false;
+}
+
+fn concat(b: *std.Build, lists: []const []const []const u8) []const []const u8 {
+    return std.mem.concat(b.graph.arena, []const u8, lists) catch @panic("OOM");
+}
+
+/// A C module of the game: the C half's settings, its sources (paths from the project root) and macros (NAME=value).
+fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, flags: []const []const u8, sources: []const []const u8, macros: []const []const u8) *std.Build.Module {
+    const mod = b.createModule(.{
+        .target = target,
+        // C is always -O2, whatever the Zig half's mode: helpers declared plain `__inline` in a header (d3_FtoI,
+        // d3s_MulShr16, ...) have no out-of-line definition, so they link only when every call is inlined. And
+        // zig's safe/debug modes would add UBSan traps, which decompiled C trips.
+        .optimize = .fast,
+        .link_libc = true,
+        .strip = false,
+        .sanitize_c = .off,
+        .stack_protector = false,
+    });
+    mod.addIncludePath(b.path("include"));
+    mod.addCSourceFiles(.{ .root = b.path("."), .files = sources, .flags = flags });
+    for (macros) |m| {
+        const eq = std.mem.indexOfScalar(u8, m, '=').?;
+        mod.addCMacro(m[0..eq], m[eq + 1 ..]);
+    }
+    return mod;
+}
+
+/// GUID-only libraries mingw ships as source: zig has their sources but no prebuilt archive.
+fn addGuidLibs(b: *std.Build, mod: *std.Build.Module) void {
+    mod.addCSourceFiles(.{
+        .root = b.graph.path(.zig_lib, "libc/mingw/libsrc"),
+        .files = &.{ "dxguid.c", "strmiids.c" },
+    });
+}
+
+/// Every .c file directly in `sub_path`, as paths from the project root, sorted.
 fn listCSources(b: *std.Build, sub_path: []const u8) []const []const u8 {
     // The configuration is cached: without this, a .c file added or removed (a unit moved to Zig) keeps the
     // stale list until build.zig itself changes.
@@ -262,7 +398,7 @@ fn listCSources(b: *std.Build, sub_path: []const u8) []const []const u8 {
     var it = dir.iterate();
     while (it.next(io) catch |err| std.debug.panic("cannot list {s}: {t}", .{ sub_path, err })) |entry| {
         if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".c"))
-            files.append(b.graph.arena, b.dupe(entry.name)) catch @panic("OOM");
+            files.append(b.graph.arena, b.fmt("{s}/{s}", .{ sub_path, entry.name })) catch @panic("OOM");
     }
     std.mem.sort([]const u8, files.items, {}, struct {
         fn lt(_: void, x: []const u8, y: []const u8) bool {

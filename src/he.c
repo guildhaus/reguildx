@@ -376,7 +376,11 @@ int he_FreeOldestSlot(void) {
    nor freed by he_FreeOldestSlot): the slot's picture object (pic, at 32 * the slot index) and its event window, the view
    form opened at (x, y); the slot is kept in the event's slot field; 0 */
 
+#ifdef DCP_TARGET_tl
+int he_OpenEventSlot(AIJOB *job, short x, short y, char *form, int pic) {
+#else
 int he_OpenEventSlot(AIJOB *job, int x, int y, char *form, int pic) {
+#endif
   int i;
 
   if ((job->opts & 8) == 0) {
@@ -682,7 +686,7 @@ int sprintf(char *buf, const char *fmt, ...);
 
 /* 0x53e040, creates the event record of the message `m`: its type needs both an alloc and a run handler (< 0xa7) and its
    receiver `to` (unless -1) must be a character; takes the first free of the 0x400 records he_Evts (raising
-   he_EventTop), copies the message into it (the character's index and netId, the new event id ai_NextEventId, the
+   he_EventTop), copies the message into it (the character's index and netId, the new event id ai_EventId, the
    words, the time, the flags, the ids and the arguments 0x58.. to 0xac..), lists it in he_QuickList when it is
    shown in the event bar (flags 8, he_QuickTop), calls the alloc handler and counts it (he_EventCnt); 0 when it
    cannot */
@@ -722,8 +726,8 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
       he_QuickTop = j;
   }
   ev->kind = msg->type;
-  ev->id = ai_NextEventId;
-  ai_NextEventId++;
+  ev->id = ai_EventId;
+  ai_EventId++;
   ev->from = msg->fromId;
   for (k = 0; k < 0xc; k++)
     ev->words14[k] = (&msg->nIds)[k]; /* the message words +0x10..+0x3f */
@@ -936,9 +940,9 @@ D3OBJECT *he_CreateGfxObject(HEGFXINFO *e, char *name, D3OBJECT *obj) {
   e->obj = o;
   e->parent = obj;
   if (o != 0) {
-    o->objectFlags &= ~2;
-    o->stateFlags |= 0xc;
-    o->flags &= ~4;
+    o->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
+    o->stateFlags |= D3OF_TRANSIENT;
+    o->flags &= ~D3OF_INQUAD;
     o->kind = 5;
     alpha.all = 0;
     alpha.b[2] = 1;
@@ -2473,9 +2477,11 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
                          0);
 }
 /* 0x541a50, the run handler of the event types 0x29 / 0x2f / 0x25: sets the event's end clock (AIJOB.end) to
-   ai_Time_rec, so it is due at once */
-
+   ai_Time_rec, so it is due at once. The TL defines it in he_person (tl:0x5318e0, before he_RunMasterExam; the TL's
+   he_CharIllness tl:0x52fdf0 ends at he_AllocStammtisch tl:0x530070) */
+#ifndef DCP_TARGET_tl
 void he_RunDueNow(AIJOB *ev) { ev->end = ai_Time_rec; }
+#endif
 
 /* dcp unit split: the declarations that moved to he_person (copies: drop what he does not use) */
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);

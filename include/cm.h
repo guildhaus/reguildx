@@ -163,7 +163,7 @@ int amt_CheckOfficeMessage(struct AMTMSG *m); /* 0x4e6710 */
 extern signed char
     f3gmt_Relations_tbl[0x300][0x300]; /* 0x7e5360, relations between the characters */
 extern signed char ai_RelationMem_arr[0x300][0x300]; /* 0x889f80 */
-extern int ai_NextEventId;                          /* 0x6f2618 */
+extern int ai_EventId;                          /* 0x6f2618 */
 int he_IsMessageKindFiltered(int id);               /* 0x575640 */
 struct AIJOB *he_CreateEvent(struct AIMSG *msg);    /* 0x53e040, AIMSG * */
 struct AIJOB *he_FindEvent(int n, ...); /* 0x53e400, ai.h: AIJOB * */
@@ -206,9 +206,24 @@ float gm_ItemPrice(int item, unsigned char n);    /* 0x5087f0 */
 struct AIBLD *gm_ObjectBuilding(struct AIOBJ *o); /* 0x50a0f0 */
 void util_Seed(unsigned int seed);                /* 0x42ec90, tr.c */
 extern int cm_NetFlags;                           /* 0x6f2594, flags */
+#ifdef DCP_TARGET_server
+extern char *cm_LoadBuf; /* server:0x101db140 */
+/* the server keeps the save game it passes on in one record (server:0x101db6a0, server_main.c), its size and
+   received count are those ls reads */
+typedef struct SRVLOAD {
+  unsigned size;       /* +0x00, the save game's size */
+  unsigned received;   /* +0x04, bytes received of it */
+  unsigned sendPos[8]; /* +0x08, per connection: bytes sent, -1: not started */
+  char *buf;           /* +0x28, the buffer ("srv_LoadBuf") */
+} SRVLOAD;
+extern SRVLOAD srv_Load;
+#define cm_dwLoadSize srv_Load.size
+#define cm_LoadReceived srv_Load.received
+#else
 extern unsigned cm_dwLoadSize;     /* 0xa68d28, size of the load buffer */
 extern char *cm_LoadBuf;         /* 0xf31140, the load buffer ("cm_LoadBuf") */
 extern unsigned cm_LoadReceived; /* 0xf81220, bytes in it */
+#endif
 extern struct AICHAR *ai_PlayerChar; /* 0x6f1bf8, the player's character */
 
 int cm_MessageSize(G17MSG *m);            /* 0x4c3180 */
@@ -651,7 +666,11 @@ void cm_UpdateCharInfoWins(struct CMCUTINFO *a);                /* 0x4ced80 */
 struct D3OBJECT;
 struct D3RECT;
 char d3if_ScreenBox(struct D3OBJECT *obj, struct D3RECT *r); /* 0x4486e0 */
+#ifdef DCP_TARGET_tl
+int d2_WinOpenPic(int x, int y, int pic, int win);       /* 0x4731d0 */
+#else
 int d2_WinOpenPic(short x, short y, int pic, int win);       /* 0x4731d0 */
+#endif
 void d2_SetObjValue(int obj, ...);                           /* 0x475cb0 */
 extern int d2_LastWindow;                                    /* 0x6ed938 */
 extern int cm_SkipEvents;                                    /* 0x6f0d8c */
@@ -661,8 +680,16 @@ void cm_ShowDamage(struct AICHAR *c, int v, int kind); /* 0x4cedc0 */
 void cm_UpdateDamagePops(void);                        /* 0x4cee20 */
 void cm_InitDamagePops(void);                          /* 0x4cef80 */
 void cm_ClearDamagePops(void);                         /* 0x4cefa0 */
+#ifdef DCP_TARGET_tl
+void d2_MoveObj(int x, int y, int obj);            /* 0x46cda0 */
+#else
 void d2_MoveObj(short x, short y, int obj);            /* 0x46cda0 */
+#endif
+#ifdef DCP_TARGET_tl
+int d2_CreateScreenText(int x, int y, char *text); /* 0x473860 */
+#else
 int d2_CreateScreenText(short x, short y, char *text); /* 0x473860 */
+#endif
 void d2_CloseView(int view);                           /* 0x4758f0 */
 extern int cm_FightView;                               /* 0x60cb60 */
 extern G18POP cm_DamagePops_arr[16];                       /* 0x9304c0 */
@@ -680,8 +707,13 @@ extern const struct D3VECTOR4 d3_Origin; /* 0x5ebba4, (0, 0, 0), d3_vec.c */
 extern float d2_ScreenScale;             /* 0x5fe708 */
 extern struct D2SURF
     *d2_ScreenSurf;      /* 0x6ed924, the screen surface (d2.c defines it) */
+#ifdef DCP_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+extern int d2_ScreenHVar; /* 0xfb9070 */
+extern int d2_ScreenWidth; /* 0xfb9072 */
+#else
 extern short d2_ScreenHVar; /* 0xfb9070 */
 extern short d2_ScreenWidth; /* 0xfb9072 */
+#endif
 
 struct D3OBJECT *d3if_Pick(float x, float y, int mask, int one); /* 0x448630 */
 struct D3SM;
@@ -698,10 +730,23 @@ void d2_ScaleObject(int obj, int a);        /* 0x475e80 */
 void d2_AddPointerItem(int id, int amount); /* 0x476b90 */
 void d2_ClearPointerItems(void);            /* 0x476c70 */
 extern int d2_ClickId;                    /* 0xf8a668 */
+/* d2.h's D2CLICK_TEXT (the text link click id) for the units that see d2_ClickId only here (a macro, no
+   declaration) */
+#ifndef D2CLICK_TEXT
+#ifdef DCP_TARGET_tl
+#define D2CLICK_TEXT 2
+#else
+#define D2CLICK_TEXT 0
+#endif
+#endif
 extern CMPORTRAIT cm_arPortraits[6];          /* 0x930400 */
 extern D2OBJ *d2_Objs_ptr; /* 0xf8f080, 0x2ec bytes each (d2.c) */
 
+#ifdef DCP_TARGET_tl
+int d2_CreateWinText(int x, int y, char *text, int win); /* 0x473650 */
+#else
 int d2_CreateWinText(short x, short y, char *text, int win); /* 0x473650 */
+#endif
 
 struct SBSAMPLE *snd_QueueVoice(int id, struct SBBANK *bank, char *text,
                                 int var, unsigned int delay); /* 0x4c27d0 */
@@ -890,7 +935,11 @@ void cm_SendPartyNote(struct AICHAR *a, G28REC *b, char *text,
 
 void gm_ChangeBuildingState(struct AIBLD *b, int d); /* 0x50cad0 */
 
+#ifdef DCP_TARGET_tl
+int d2_OpenForm(int x, int y, char *name); /* 0x4741f0 */
+#else
 int d2_OpenForm(short x, short y, char *name); /* 0x4741f0 */
+#endif
 int d2_SetForm(int view, int n);               /* 0x475f70 */
 int d2_GetWinObj(int view, int idx, int k);    /* 0x475b80 */
 int io_PrintText(intptr_t fmt, ...);           /* 0x515960 */

@@ -3,7 +3,37 @@
 The game builds with [Zig](https://ziglang.org) (`build.zig`), targeting 32-bit Windows (`x86-windows-gnu`).
 Zig is the whole toolchain: it compiles the Zig and the C, links with its bundled lld, and brings the
 mingw-w64 headers, CRT and DirectX import libraries, so no Visual Studio, Windows SDK or DirectX SDK is
-needed. It also cross-compiles from Linux or macOS.
+needed for the game and the server. It also cross-compiles from Linux or macOS. The TL (below) links one library
+of the DirectX 8.1 SDK.
+
+## Artifacts
+
+One source tree, three artifacts, as upstream builds them (upstream's CMake build is not used here):
+
+- `reguildx.exe`, the game (`GildeGold.exe`): every `.c` file directly in `src/` but the server's own
+  (`lb.c`, `server_main.c`). `DCP_TARGET_exe`.
+- `reguildx_tl.exe`, the Direct3D 8 build (`GildeGold_TL.exe`): the exe's units, a file in `src/tl/` in place of
+  its namesake in `src/` (`d8_vesa.c` added), without `dd_vesa`, `d3_shade`, `dd_color`, `surf` and `shp_asm`.
+  `DCP_TARGET_tl`. Upstream's TL is unfinished: `src/tl/d8_vesa.c` stubs the exe's DirectDraw layer that units not
+  yet reconstructed still call, so it links but does not run as a game yet.
+- `server.dll`, the network game's host: `src/srv/` and some of the exe's units (`server_sources` in `build.zig`),
+  exports `Init` and `Exit` (`src/server.def`). `DCP_TARGET_server`. Its vfs is the Zig half's, as the exe's.
+
+`zig build exe`, `zig build tl` and `zig build server` build one of them; `zig build` all three.
+
+The TL needs D3DX 8, which was a static library of the DirectX 8.1 SDK (`d3dx8.lib`) and is in neither mingw-w64
+nor zig. The TL links the SDK's library (`-Ddxsdk81`), so **the TL, unlike the exe and the server, needs the
+DirectX 8.1 SDK's `lib/d3dx8.lib`**. Around it:
+
+- `include/dx8/d3dx8.h`: the part of D3DX 8 the TL calls, declared as the SDK does (mingw-w64 has no D3DX 8
+  headers); `include/dx8/d3d8.h`: mingw-w64's `d3d8.h` under the SDK's include guard `_D3D8_H_`, which the TL's
+  headers test. Only the TL has `include/dx8` on its include path.
+- `third_party/d3dx8/vc6_crt.c`: the Visual C++ 6 runtime pieces the library needs and mingw-w64 lacks
+  (`operator new` / `delete`, the vector constructor iterators, `__aullshr`, `__alloca_probe`, `__except_list`,
+  `_fltused`).
+- `tools/coff_nodebug.zig`: the build links a copy of the library with its VC6 CodeView sections marked for
+  removal (lld cannot read them and warns for each object, which fails zig's link), and empty `libuuid.a` /
+  `liblibci.a` for the library's default-library directives.
 
 ## C and Zig
 
@@ -36,6 +66,7 @@ The entry point stays the C `WinMain`, which is why the Zig half is an object an
 ## Requirements
 
 - Zig 0.17.1
+- for the TL only: the DirectX 8.1 SDK's `lib/d3dx8.lib` (`-Ddxsdk81`)
 
 On Windows, `tools\bootstrap.cmd` installs the pinned version into `.toolchain/zig` in the repository
 (gitignored). It needs no admin rights and changes nothing outside the repository (no `PATH`, no
@@ -46,7 +77,7 @@ the pinned version and checksum are at the top of `tools/bootstrap.ps1`. Delete 
 
 ```bat
 tools\bootstrap.cmd
-.toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe (+ .pdb)
+.toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe, reguildx_tl.exe, server.dll (+ .pdb)
 .toolchain\zig\zig build stage                        :: and the assets, and stage zig-out/run
 .toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
@@ -82,6 +113,7 @@ prefers to the originals: its entries carry the latest date a zip can hold. It r
 | `-Dframe-dump` | off: frame dumps (`REA_FRAME_DUMP`) |
 | `-Ddebt-warnings` | off: show the ~410 loose-typing warnings (see below) |
 | `-Doptimize` | `safe`: the Zig half's mode (`debug`, `safe`, `fast`, `small`). The C half is always `-O2`: helpers declared plain `__inline` in headers (`d3_FtoI`, `d3s_MulShr16`, ...) have no out-of-line definition and link only when inlined, and Zig's safe/debug C modes would add UBSan traps |
+| `-Ddxsdk81` | `C:/Tools/DXSDK81`: the DirectX 8.1 SDK, whose `lib/d3dx8.lib` the TL links |
 | `-Dgame-dir` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
 | `-Drun-dir` | `run` under the prefix (`-p`, default `zig-out`) |
 | `-Dtest-filter` | none: `zig build test` runs only the tests whose name contains it (repeatable) |

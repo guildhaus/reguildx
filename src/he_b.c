@@ -976,7 +976,7 @@ void he_RunNewOccurrenceMsg(AIJOB *ev) {
     return;
   case 1:
     if (gfx_ClickedForm == ev->slot->win && d2_ClickId != -1 &&
-        d2_ClickId == 0) {
+        d2_ClickId == D2CLICK_TEXT) {
       he_ReleaseSlot(ev);
       he_FreeEvent(ev);
     }
@@ -1428,11 +1428,11 @@ void he_ShowConstruction(AIJOB *ev) {
                      &list);
     for (i = 0; i < list.count; i++) {
       o = list.items[i];
-      if (o->kind != 5 || (o->flags & 4)) {
+      if (o->kind != 5 || (o->flags & D3OF_INQUAD)) {
         o->kind = 5;
-        if ((list.items[i]->flags & 4) && d3_QuadTree != 0)
+        if ((list.items[i]->flags & D3OF_INQUAD) && d3_QuadTree != 0)
           d3q_RemoveObject(list.items[i], d3_QuadTree);
-        list.items[i]->flags &= ~4;
+        list.items[i]->flags &= ~D3OF_INQUAD;
       }
     }
     d3if_ShowTree(obj, 0);
@@ -1443,11 +1443,11 @@ void he_ShowConstruction(AIJOB *ev) {
                      &list);
     for (i = 0; i < list.count; i++) {
       o = list.items[i];
-      if (o->kind != 5 || (o->flags & 4)) {
-        if ((o->flags & 4) && d3_QuadTree != 0)
+      if (o->kind != 5 || (o->flags & D3OF_INQUAD)) {
+        if ((o->flags & D3OF_INQUAD) && d3_QuadTree != 0)
           d3q_RemoveObject(o, d3_QuadTree);
         list.items[i]->kind = 5;
-        list.items[i]->flags &= ~4;
+        list.items[i]->flags &= ~D3OF_INQUAD;
       }
       n = 0;
       list.items[i]->mask = 0;
@@ -1607,7 +1607,8 @@ D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
   }
   d3_SetObjectPos(obj, pos);
   d3_SetObjectRot(obj, rot);
-  obj->objectFlags = obj->objectFlags & ~4 | 2;
+  obj->flagBits.shadowCaster = 0;
+  obj->flagBits.sceneSaved = 1;
   sprintf(obj->name, "he_%i", ev->id);
   obj = d3_LoadGroup(model, 0, 0);
   if (obj == 0) {
@@ -1624,7 +1625,9 @@ D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
     obj->pos.z = pos->z;
   }
   d3if_ShowTree(obj, 0);
+#ifndef DCP_TARGET_tl /* no software relighting in the TL */
   d3_RelightObjects(obj);
+#endif
   ev->constructStage = -1;
   ev->constructScript = -1;
   he_ShowConstruction(ev);
@@ -1932,7 +1935,7 @@ void he_RunConstruction(AIJOB *e) {
       }
       if (scene != 0) {
         d3t_InflateObjectTree(bld->object);
-        bld->object->flags |= 4;
+        bld->object->flags |= D3OF_INQUAD;
       }
       he_ShowConstruction(e);
       if (bld->object != 0) {
@@ -1955,8 +1958,10 @@ void he_RunConstruction(AIJOB *e) {
           ai_Chars[bld->owner].kind == 7)
         sv_CreateBanners(bld);
       ai_CheckBuildSites();
+#ifndef DCP_TARGET_tl /* no deflated objects in the TL */
       if (bld->object->info == 0)
         d3_InflateObject(bld->object);
+#endif
       if (bld->object->material != 0 &&
           d3t_GetBoundingSphere(bld->object, d3_pCamera, &center.v, &radius) !=
               0) {
@@ -2119,6 +2124,10 @@ void he_RunMissionCheck(AIJOB *e) {
     break;
   }
 }
+#ifdef DCP_TARGET_tl
+/* tl:0x55b650, he_secret.c's he_FreeEventNow (exe 0x56f040) at this place in the TL: frees the event it is handed */
+void he_FreeEventNow(AIJOB *r) { he_FreeEvent(r); }
+#endif
 /* 0x56d050, registers the event types of the construction / production group (called by 0x53d4b0): the alloc / run pairs of 3, 4, 5, 8, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0x4c, 0x4d and the type texts of 3, 4, 8, 9; 0 = ok, 1 = a registration failed */
 
 int he_RegisterEventTypes03(void) {

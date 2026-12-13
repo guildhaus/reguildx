@@ -123,11 +123,28 @@ void cm_SendProofExecuted(
     int character); /* 0x4c4ed0, cm.c: message 0x24, the pair (character,
              record) into the executed table 0x91b6e0 */
 int d2_GetObjValue(int obj);
+#ifdef DCP_TARGET_tl
+int d2_CreateWinText(int x, int y, char *text, int win);
+#else
 int d2_CreateWinText(short x, short y, char *text, int win);
+#endif
 void d2_SetObjText(int obj, char *text);
 char *itoa(int, char *, int); /* 0x5e56c4, the library's integer to text (base 10 here) */
 void d2_SetObjFont(int obj, int font); /* 0x4760b0 */
+#ifdef DCP_TARGET_tl /* d2.h's D2CLICK_TEXT (this unit does not include d2.h): the id of a plain text link */
+#define D2CLICK_TEXT 2
+#else
+#define D2CLICK_TEXT 0
+#endif
 
+/* The file and save slot rows hand d2_CreateWinText / d2_CreateChildWindow their y and width as shorts: the TL
+   computes them in 16 bits and sign-extends them for its int parameters (ai_FilePickWindow tl:0x5c1211,
+   ai_FillSaveSlots tl:0x5c17b3 and its three other rows); the exe's parameters are shorts. */
+#ifdef DCP_TARGET_tl
+#define MENU_SHORT(v) ((short)(v))
+#else
+#define MENU_SHORT(v) (v)
+#endif
 /* 0x5d34b0, the file selector window "menu\fileselector": lists the files of dir with the extension ext
    (ai_ListFiles, up to 32) under the caption, with their count. With bit 0 of flags a click on a file writes
    "<dir>\<name><ext>" into out and returns 1; without it the click puts the name into the name input
@@ -173,7 +190,7 @@ int ai_FilePickWindow(unsigned mask, int flags, char *caption, char *dir,
   }
   d2_SetForm(win, 1);
   for (i = 0; i < n; i++) {
-    ctrl = d2_CreateWinText(0, i * 0x18, recs[i].name, d2_LastWindow);
+    ctrl = d2_CreateWinText(0, MENU_SHORT(i * 0x18), recs[i].name, d2_LastWindow);
     recs[i].ctrl = ctrl;
     d2_Objs_ptr[ctrl].interactive = 1;
     d2_Objs_ptr[recs[i].ctrl].centred = 1;
@@ -264,7 +281,7 @@ int ai_MessageBox(intptr_t text, int flags) {
     d2_MenuNavigate(list);
     if ((flags & 0x40) != 0)
       d2_RaiseViewWindows(win);
-    if (d2_ClickId != 0) {
+    if (d2_ClickId != D2CLICK_TEXT) {
       if (d2_ClickId == 1) {
         sv_PopRequest = 1;
         ret = 0;
@@ -354,8 +371,13 @@ int d2_CreateWindow(); /* 0x472390, d2.c; @original why: d2_CreateWindow is a K&
 /* clang-format on */
 void d2_PlaceWindowScaled(int win, int flags); /* 0x475730, d2.c */
 int d2_RemoveWindow(int win);                  /* 0x472ce0, d2.c */
+#ifdef DCP_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+extern int d2_ScreenWidth; /* 0xfb9072, d2.h */
+extern int d2_ScreenHVar; /* 0xfb9070, d2.h */
+#else
 extern short d2_ScreenWidth; /* 0xfb9072, d2.h */
 extern short d2_ScreenHVar; /* 0xfb9070, d2.h */
+#endif
 D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
                      unsigned int flags); /* 0x4767d0, d2.h */
 void d2_ReleaseFade(D2FADE *f);           /* 0x476860, d2.h */
@@ -363,12 +385,22 @@ void d2_ClearScreen(void);                /* 0x46e990, d2.h */
 void d2_ShowPicture(int pic);             /* 0x46cfd0, d2.h */
 void d2_FocusInput(int obj);  /* 0x478320 */
 
+#ifdef DCP_TARGET_tl
+int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
+                         int win); /* 0x472aa0, d2.h */
+#else
 int d2_CreateChildWindow(short x, short y, short w, short h, unsigned int flags,
                          int win); /* 0x472aa0, d2.h */
+#endif
 int d2_WinOpenRaw(int x, int y, int w, int h, void *src,
                   int win); /* 0x46c390, d2.h */
+#ifdef DCP_TARGET_tl
+int d2_WinOpenPic(int x, int y, int pic,
+                  int win); /* 0x4731d0, d2.h: creates a picture object */
+#else
 int d2_WinOpenPic(short x, short y, int pic,
                   int win); /* 0x4731d0, d2.h: creates a picture object */
+#endif
 void d2_EnableObject(
     int obj,
     int on); /* 0x475aa0, d2.h: enables / disables an object and its items */
@@ -471,7 +503,7 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
       continue;
     d2_SetForm(view, form);
     slots[slot].win = d2_CreateChildWindow(
-        0, slot * 0x82, d2_LastWindowPtr->w - 0x10, 0x82, 0x10, d2_LastWindow);
+        0, MENU_SHORT(slot * 0x82), MENU_SHORT(d2_LastWindowPtr->w - 0x10), 0x82, 0x10, d2_LastWindow);
     d2_WinsTbl[slots[slot].win].font = 0x54;
     slots[slot].obj = d2_CreateWinText(0xa8, -2, hdr.title, d2_LastWindow);
     d2_SetObjFont(slots[slot].obj, 0x53);
@@ -497,7 +529,7 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
     d2_Objs_ptr[slots[slot].obj].interactive = 1;
     d2_Objs_ptr[slots[slot].obj].w = d2_LastWindowPtr->w - 0xa0;
     d2_Objs_ptr[slots[slot].obj].style = 3;
-    d2_CreateChildWindow(0xa4, 0x12, d2_LastWindowPtr->w - 0xb0, 0x6e, 0x10,
+    d2_CreateChildWindow(0xa4, 0x12, MENU_SHORT(d2_LastWindowPtr->w - 0xb0), 0x6e, 0x10,
                          d2_LastWindow);
     d2_WinsTbl[d2_LastWindow].font = 0x54;
     d2_WinsTbl[d2_LastWindow].mt = 0;
@@ -523,7 +555,7 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
     d2_SetForm(view, form);
     slots[slot].used = 0;
     slots[slot].win = d2_CreateChildWindow(
-        0, slot * 0x82, d2_LastWindowPtr->w - 0x10, 0x78, 0x10, d2_LastWindow);
+        0, MENU_SHORT(slot * 0x82), MENU_SHORT(d2_LastWindowPtr->w - 0x10), 0x78, 0x10, d2_LastWindow);
     d2_WinsTbl[slots[slot].win].font = 0x54;
     slots[slot].obj =
         d2_CreateWinText(0xa8, 0, slots[slot].req.name, d2_LastWindow);
@@ -533,7 +565,7 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
     d2_Objs_ptr[slots[slot].obj].interactive = 1;
     d2_Objs_ptr[slots[slot].obj].w = d2_LastWindowPtr->w - 0xa0;
     d2_Objs_ptr[slots[slot].obj].style = 3;
-    d2_CreateChildWindow(0xa4, 0x18, d2_LastWindowPtr->w - 0xb0, 0x60, 0x10,
+    d2_CreateChildWindow(0xa4, 0x18, MENU_SHORT(d2_LastWindowPtr->w - 0xb0), 0x60, 0x10,
                          d2_LastWindow);
     d2_WinsTbl[d2_LastWindow].font = 0x54;
     io_PrintText(TXT_OPTIONEN_LOAD_GAME_SLOT_INFO_LEER);

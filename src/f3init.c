@@ -100,8 +100,13 @@ unsigned gm_PermissionBits(
 
 struct D3SCENE;
 extern int sv_FrameMask; /* 0x760638 */
+#ifdef DCP_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+extern int d2_ScreenWidth; /* 0xfb9072 */
+extern int d2_ScreenHVar; /* 0xfb9070 */
+#else
 extern short d2_ScreenWidth; /* 0xfb9072 */
 extern short d2_ScreenHVar; /* 0xfb9070 */
+#endif
 struct D2FADE;
 struct D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
                             unsigned int flags);
@@ -266,9 +271,9 @@ int cm_SendMessage10(unsigned char n, int b, void *p,
                      short d);     /* 0x4c45c0, cm.h */
 void gm_SyncMarket(unsigned p);    /* 0x4fec10, f3gm.c */
 static void init_RoomNoOp(
-    void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene) */
+    void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene); tl:0x5015e0 */
 static void init_NoRoomNoOp(
-    void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene) */
+    void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene); tl:0x501650 */
 struct G15PLANT;
 void ai_FavourComment(CHARACTER *a);
 
@@ -545,7 +550,9 @@ void init_LoadObjectScene(int n) {
       k = (unsigned char)bx->flags;
     }
     d2_ReleaseFade(bx);
+#ifndef DCP_TARGET_tl /* the TL's does not clear the screen here (tl:0x4fb9f5) */
     d2_ClearScreen();
+#endif
     cb = sv_SceneLoadProgress;
   }
   if ((ai_GameFlags & 8) != 0 && tb_IsFunctionOff(sv_UpdateClock) == 0) {
@@ -679,7 +686,9 @@ void init_LoadBuildingScene(int k) {
         sv_RunFrame(0, fl);
         n = (unsigned char)bx->flags;
       }
+#ifndef DCP_TARGET_tl /* the TL's does not clear the screen here */
       d2_ClearScreen();
+#endif
       d2_ReleaseFade(bx);
       cb = sv_SceneLoadProgress;
     }
@@ -722,7 +731,9 @@ void init_LoadBuildingScene(int k) {
         sv_RunFrame(0, fl);
         n = (unsigned char)bx->flags;
       }
+#ifndef DCP_TARGET_tl /* the TL's does not clear the screen here */
       d2_ClearScreen();
+#endif
       d2_ReleaseFade(bx);
       cb = sv_SceneLoadProgress;
     }
@@ -3121,14 +3132,14 @@ char init_TownBuildingHook(D3OBJECT *o, void *ctx) {
   if (p == 0) {
     if (strstr(o->name, "_TOR_") != 0)
       return 1;
-    o->stateFlags = (o->stateFlags & 0xf7) | 4;
+    o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
     return 1;
   }
   if (*p != 0x1f) {
-    o->stateFlags = (o->stateFlags & 0xf7) | 4;
+    o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
     return 1;
   }
-  o->stateFlags = o->stateFlags | 0xc;
+  o->stateFlags = o->stateFlags | D3OF_TRANSIENT;
   return 1;
 }
 /* 0x511790, prepares the town scene: the flag 4 on every building scene object of the class 6, the hook 0x511700 on all "gb_" objects, the torches (0x5116b0), and the scene's tree is rebuilt */
@@ -3141,7 +3152,7 @@ void init_PrepareTownScene(void) {
   while (b != 0) {
     o = b->object;
     if (o != 0) {
-      o->stateFlags = (o->stateFlags & 0xf7) | 4;
+      o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
       sv_UpdateChimneySmoke(b);
     }
     b = gm_BuildNext();
@@ -3158,7 +3169,7 @@ int init_FlagTreeObject(D3OBJECT *o) {
 
   t = o->kind;
   if (t == 3 || t == 4 || t == 1 || t == 0)
-    o->flags |= 4;
+    o->flags |= D3OF_INQUAD;
   return t;
 }
 /* 0x511840, frees and re-creates the quad tree 0x6f1c28 from the scene's objects (0x511810) */
@@ -3505,8 +3516,10 @@ void init_SyncSceneObjects(D3OBJECT *o) {
       D3VECTOR4 center;
       float radius;
 
+#ifndef DCP_TARGET_tl /* no deflated objects in the TL (tl:0x500522) */
       if (o->info == 0)
         d3_InflateObject(o);
+#endif
       if (o->material != 0 &&
           d3t_GetBoundingSphere(o, d3_pCamera, &center.v, &radius) != 0) {
         fx = (int)(radius * 1.5);
@@ -3648,7 +3661,7 @@ void init_SoundObjectHook(D3OBJECT *o) {
 void init_GateObjectHook(D3OBJECT *o) {
   if (strstr(o->name, "gate") != 0) {
     o->mask = 1;
-    o->objectFlags &= 0xfe;
+    o->D3OF_SAVEDPOSE_B &= ~D3OF_SAVEDPOSE;
     return;
   }
   o->mask = 0;
@@ -4027,10 +4040,51 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
    into ai_MsgNoOp, 0x4b70f0, where both of the original's calls point. A distinct symbol, as the original keeps the
    two calls apart (one symbol in both arms is merged into one call). static: LINK 6 folds a static COMDAT only with
    static ones, and the exe's 0x4b70f0 is a second `ret` beside d3io_NoopCallback */
+#ifdef DCP_TARGET_tl
+/* the TL's hardware lights (src/tl/d3_light.c) */
+extern D3VECTOR4 d3_DiffuseColor; /* tl:0x6264a4 */
+extern D3VECTOR4 d3l_AttenConst;  /* tl:0x6264b4 */
+extern D3VECTOR4 d3l_AttenScale;  /* tl:0x6264c4 */
+extern float d3l_DirScale;        /* tl:0x6264d4 */
+extern float d3l_PointScale;      /* tl:0x6264d8 */
+
+/* tl:0x5015e0, the TL's body: the light of a room scene (the material's diffuse colour 1 / 0.9 / 1, the point lights'
+   attenuation, the directional and point light scales); the exe's is empty (software relighting). The name is the
+   exe's */
+static void init_RoomNoOp(void) {
+  d3_DiffuseColor.x = 1.0f;
+  d3_DiffuseColor.y = 0.9f;
+  d3_DiffuseColor.z = 1.0f;
+  d3l_AttenConst.x = 0.0f;
+  d3l_AttenConst.y = 0.001f;
+  d3l_AttenConst.z = 1.0f;
+  d3l_AttenScale.x = 0.001f;
+  d3l_AttenScale.y = 0.001f;
+  d3l_AttenScale.z = 1.0f;
+  d3l_DirScale = 1.2e-05f;
+  d3l_PointScale = 0.064962998f;
+}
+
+/* tl:0x501650, the same for the building's own scene and the town (init_AfterTownLoad): diffuse 1 / 1 / 1 */
+static void init_NoRoomNoOp(void) {
+  d3_DiffuseColor.x = 1.0f;
+  d3_DiffuseColor.y = 1.0f;
+  d3_DiffuseColor.z = 1.0f;
+  d3l_AttenConst.x = 0.0f;
+  d3l_AttenConst.y = 0.001f;
+  d3l_AttenConst.z = 1.0f;
+  d3l_AttenScale.x = 0.001f;
+  d3l_AttenScale.y = 0.001f;
+  d3l_AttenScale.z = 1.0f;
+  d3l_DirScale = 1.1e-05f;
+  d3l_PointScale = 0.008f;
+}
+#else
 static void init_RoomNoOp(void) {}
 
 /* unlinked: the same for the other branch of init_ShowBuildingScene (folded into ai_MsgNoOp, 0x4b70f0) */
 static void init_NoRoomNoOp(void) {}
+#endif
 /* 0x513400, finishes the scene of the building b (init_FinishBuildingScene): one of the "contact_EINKAUF*" shop
    counter dummies ("contact_EINKAUF", then _METALL / _SKRIPTE / _HOLZ / _STEIN) is shown for the local player and
    its state (+0x224) set, else the shopping script of the building is loaded (init_LoadShopScript, also for the
@@ -4075,6 +4129,47 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
 }
 /* 0x513590, sets the detail level of the scene s (its D3FLMAP.lod bitfield: 4 = high, 2 = middle, 1 = low) from the setting byte 0x6f35c8 + 2 and the frame limits, and tells the renderer (0x43f8a0 the size 0x80 / 0x40, 0x446dc0 the level); the flag f forces the update */
 
+#ifdef DCP_TARGET_tl
+/* the TL's (tl:0x501850): no floor cache, so no d3fl_SetDetail and no cache size (a) to compare. Open: the image
+   lays out the set-2 block first (the size / map test jumps straight to it, ai_GfxFloorLod 2 joins it); a ternary,
+   a switch, the set-2 test first and the tests without set did not give that order */
+void init_SetDetailLevel(D3FLMAP *s, char f) {
+  int lvl, oldlvl;
+  char set;
+
+  lvl = 0;
+  if (s == 0)
+    return;
+  oldlvl = s->lod;
+  if (d3_CurrentScene == 0) {
+    if (s->size == 0x40 || ai_MapSz >= 0x780)
+      set = 2;
+    else
+      set = ai_GfxFloorLod;
+    if (set == 0) {
+      lvl = 4;
+      s->lod = 4;
+      init_Detail = 4;
+    } else if (set == 1) {
+      lvl = 2;
+      s->lod = 2;
+      init_Detail = 2;
+    } else if (set == 2) {
+      lvl = 1;
+      s->lod = 1;
+      init_Detail = 1;
+    }
+  } else if (ai_GfxFloorLod == 2) {
+    lvl = 1;
+    s->lod = 1;
+  } else {
+    lvl = 2;
+    s->lod = 2;
+  }
+  if (oldlvl != s->lod || f != 0)
+    d3fl_SetShift(s, lvl >> 1, 1);
+}
+#else
 void init_SetDetailLevel(D3FLMAP *s, char f) {
   int a, lvl, size, oldlvl;
   char set;
@@ -4120,6 +4215,7 @@ void init_SetDetailLevel(D3FLMAP *s, char f) {
   if (oldlvl != s->lod || f != 0)
     d3fl_SetShift(s, lvl >> 1, 1);
 }
+#endif
 /* 0x5136b0, leaves the town scene (a building is entered): unregisters the sound hooks (0x5127c0), stops the town
    sounds (0x512890), restores the frame limits, stops the shop script (init_ShopScript, whose scene object runs to
    its end) and clears the scene callbacks and the current group */
@@ -4191,6 +4287,9 @@ void init_AfterTownLoad(void) {
     d3_ForEachObject2(d3_DefaultScene, 0, 0xe0, init_PlantTextureSetHook);
     d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
                       (void (*)(D3OBJECT *))init_TextureSetHook);
+#ifdef DCP_TARGET_tl
+    init_NoRoomNoOp(); /* the town's light (tl:0x501b55) */
+#endif
     if (d3_DefaultScene != 0) {
       events = d3_DefaultScene->events;
 

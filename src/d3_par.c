@@ -111,7 +111,11 @@ D3PARTSYS *par_Create(int count, char *tex, D3TEXFLAGS flags, float size,
   if (size > 0.0 && (unsigned)count > 0) {
     h = tex_Load(tex, flags, 0, 0);
     if (h) {
+#ifdef DCP_TARGET_tl
+      tex_Reload(h);
+#else
       tex_Reload(h, 0);
+#endif
       ps = mem_Alloc(0x31c, "d3_par:ParticleSystem");
       ps->tex = h;
       ps->texindex = ((char *)h - (char *)tst_Textures) >> 7;
@@ -151,7 +155,7 @@ D3PARTSYS *par_Create(int count, char *tex, D3TEXFLAGS flags, float size,
           j += sizeof(D3PARTICLE);
         } while (i < ps->count);
       }
-      ps->obj.flags |= 8;
+      ps->obj.flags |= D3OF_F3;
       d3_InitObject(&ps->obj);
       ps->obj.parent = parent;
       ps->obj.scene = d3_DefaultScene;
@@ -201,7 +205,7 @@ void par_Draw(D3PARTSYS *ps) {
   if (ps->callback && ps->callback(ps, d3_Time)) {
     d3_TriCnt_val += ps->count * 2;
     d3_VertexCount += ps->count * 4;
-    d3_WorldMatrix(&ps->obj, (ps->obj.state & 0x80) ? 0 : d3_pCamera, 0, &m);
+    d3_WorldMatrix(&ps->obj, (ps->obj.state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 0, &m);
     for (i = 0; i < ps->count; i++) {
       p = &ps->particles[i];
       vis = 0;
@@ -309,7 +313,9 @@ void par_Draw(D3PARTSYS *ps) {
           d3_SortPtr->item = t;
           if (tt) {
             d3_SortPtr->key = (tt - tst_Textures) + 0x8000;
+#ifndef DCP_TARGET_tl /* the TL's TSTEXTURE has no stamp (include/ts_texture.h); this function's TL form is not placed yet */
             tt->stamp = d3_FrameCount;
+#endif
           } else
             d3_SortPtr->key = 0;
           t->clip = &d3_ClipNone;

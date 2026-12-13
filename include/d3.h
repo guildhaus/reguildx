@@ -25,6 +25,57 @@ struct D3OBJECT;
 struct D3OBJECT;
 
 typedef struct D3OBJECT D3OBJECT;
+#ifdef DCP_TARGET_tl
+typedef struct D3OBJBITS { /* tl: D3OBJECT's four flag bytes tl:0x214..0x217 (state, objectFlags, stateFlags,
+                              flags) as one run of bits (D3OBJECT.bits / flagBits / stateBits). The TL has no
+                              b4 / b5 (normals) of the exe's state, so every later bit sits two places lower
+                              and crosses into the byte before where the exe's byte had it: the exe's
+                              objectFlags 1 / 2 are the TL's state 0x40 / 0x80, stateFlags 1 / 2 its
+                              objectFlags 0x40 / 0x80, flags 1 / 2 its stateFlags 0x40 / 0x80. Evidence: the
+                              scene reader rd_object tl:0x43e890 stores b7 as state 0x20, reads the exe's b5
+                              and drops it, stores shadowCaster as objectFlags 1, transient as stateFlags 3,
+                              blocked / s5 / s6 as 4 / 8 / 0x10; d3_InitObject tl:0x432d80 (state & 8 | 0x95:
+                              top, dirty, reclip, sceneSaved set), d3_UpdateWorldMatrix tl:0x431350 (state 0x20,
+                              stateFlags 0x20 / 0x40), d3_MarkDirtyCB tl:0x431c60. That VC6 packs unsigned char
+                              bitfields this way (a 1-bit field fills the byte before it starts the next) suggests
+                              the original's one bitfield struct over the four bytes; ours gives every bit of the four bytes a
+                              member (the two-bit transient and lod one each), the unknown ones f4..f7; the
+                              mask-form sites use the D3OF_ names below. Declarations: 30 members, the tags and
+                              the union's three views net k = -2 against the exe's views; declscan (N dummies
+                              behind D3OBJECT) held everything byte at k = -2 / -1 only (notes/vc6-matching.md,
+                              "Declaration counts"); how the unknown flags bits are cut is the freedom used. */
+  unsigned char top : 1;          /* state 1 */
+  unsigned char linked : 1;       /* 2 */
+  unsigned char dirty : 1;        /* 4 */
+  unsigned char drawDirty : 1;    /* 8 */
+  unsigned char reclip : 1;       /* 0x10, the exe's state 0x40 */
+  unsigned char b7 : 1;           /* 0x20, the exe's state 0x80: no camera transform */
+  unsigned char savedPose : 1;    /* 0x40, the exe's objectFlags 1 */
+  unsigned char sceneSaved : 1;   /* 0x80, the exe's objectFlags 2 */
+  unsigned char shadowCaster : 1; /* objectFlags 1 (exe 4) */
+  unsigned char simpleShadow : 1; /* 2 (exe 8) */
+  unsigned char keepDir : 1;      /* 4 (exe 0x10) */
+  unsigned char shadowFake : 1;   /* 8 (exe 0x20) */
+  unsigned char mirrored : 1;     /* 0x10 (exe 0x40) */
+  unsigned char alphaAlias : 1;   /* 0x20 (exe 0x80) */
+  unsigned char s0 : 1;           /* 0x40, the exe's stateFlags 1 */
+  unsigned char vertexColors : 1; /* 0x80, the exe's stateFlags 2 */
+  unsigned char transient : 2;    /* stateFlags 3 (exe 0xc) */
+  unsigned char blocked : 1;      /* 4 (exe 0x10) */
+  unsigned char s5 : 1;           /* 8 (exe 0x20) */
+  unsigned char s6 : 1;           /* 0x10 (exe 0x40) */
+  unsigned char worldCurrent : 1; /* 0x20 (exe 0x80) */
+  unsigned char camCurrent : 1;   /* 0x40, the exe's flags 1 */
+  unsigned char shadowVisible : 1; /* 0x80, the exe's flags 2 */
+  unsigned char inQuad : 1;       /* flags 1 (exe 4) */
+  unsigned char f3 : 1;           /* 2 (exe 8) */
+  unsigned char lod : 2;          /* 0xc (exe 0x30) */
+  unsigned char f4 : 1;           /* 0x10 (exe 0x40), no reader known */
+  unsigned char f5 : 1;           /* 0x20 (exe 0x80), no reader known */
+  unsigned char f6 : 1;           /* 0x40, the two bits the shift frees, no reader known */
+  unsigned char f7 : 1;           /* 0x80 */
+} D3OBJBITS;
+#else
 typedef struct D3OBJBITS { /* D3OBJECT::state as bitfields (D3OBJECT.bits) */
   unsigned char top : 1;   /* starts a group in a top-level list */
   unsigned char linked : 1;
@@ -37,6 +88,7 @@ typedef struct D3OBJBITS { /* D3OBJECT::state as bitfields (D3OBJECT.bits) */
       : 1; /* 0x40, d3_DrawObjectCB clips the object anew and sets its info */
   unsigned char b7 : 1;
 } D3OBJBITS;
+#endif
 typedef struct
     D3LIGHTKEY { /* 0x38 bytes, one of the 7 day-time keys of a light (d3_SetLightKey blends two) */
   D3VECTOR pos;  /* 0x00, relative to the light's parent */
@@ -68,14 +120,20 @@ typedef struct
   D3LIGHTKEY keys[7]; /* 0x000 */
   D3VECTOR dir;       /* 0x188, direction in camera space (type 7) */
   unsigned long time; /* 0x194, last flicker step (d3_Time) */
+#ifndef DCP_TARGET_tl /* tl: no list (the TL lights through Direct3D 8: d3_LightSet tl:0x446d30) */
   struct D3LREC *
       list; /* 0x198, the lit vertex records (d3_light.h); cleared in d3_InitObject */
+#endif
   union {
-    float flicker; /* 0x19c, 0.3 from d3_InitObject, else the scene file's */
+    float flicker; /* 0x19c (tl:0x198), 0.3 from d3_InitObject, else the scene file's */
     int flickerBits; /* the same bits as an int (the scene file's bio_wr_i, d3_WriteObject) */
   };
   unsigned int
-      interval; /* 0x1a0, 15 from d3_InitObject, else the scene file's */
+      interval; /* 0x1a0 (tl:0x19c), 15 from d3_InitObject, else the scene file's */
+#ifdef DCP_TARGET_tl
+  float level; /* tl:0x1a0, the current flicker factor (d3_LightFlicker tl:0x4464c0), 1.0 from d3_SpawnObject
+                  tl:0x432697; d3_LightSet tl:0x446d30 scales a point light by it */
+#endif
   float
       phase; /* 0x1a4, added to the day time by d3_SetLightKey: the random -0.9 .. 0.9 a lamp
                 gets from sv_SetLampRamp */
@@ -170,6 +228,12 @@ struct D3OBJECT {
   D3LIGHTINFO *light; /* 0x1e8, the light record of the object types >= 5 */
   struct D3MESH *
       material; /* 0x1ec, the mesh: its surfaces (levels of detail) and their animations */
+#ifdef DCP_TARGET_tl
+  struct D3OBJECT *nextLight; /* tl: 0x1f0, a field the TL inserts here (every later field is 4 bytes further in
+                                 the TL: next tl:0x1f4 in d3_NextGroup tl:0x430ae0, state tl:0x214, owner tl:0x204):
+                                 the link of the lists d3_LightCollectCB tl:0x446920 sorts the frame's objects and
+                                 lights into */
+#endif
   D3OBJECT *next;   /* 0x1f0, sibling list */
   D3OBJECT *prev;   /* 0x1f4 */
   D3OBJECT *parent; /* 0x1f8, set with d3_SetParent */
@@ -180,6 +244,20 @@ struct D3OBJECT {
       flagObj; /* 0x204, the flag put up at the object (cm.c: the escape flag at a fight's dummy) */
   D3SCENE *scene;        /* 0x208 */
   struct D3SOUND *sound; /* 0x20c, set by d3snd_Attach */
+#ifdef DCP_TARGET_tl
+  union { /* tl: 0x214, the four flag bytes and their bits as one run (D3OBJBITS); no mirBits (the TL has no
+             d3_MirDrawObject) */
+    struct {
+      unsigned char state;       /* tl:0x214 */
+      unsigned char objectFlags; /* tl:0x215 */
+      unsigned char stateFlags;  /* tl:0x216 */
+      unsigned char flags;       /* tl:0x217 */
+    };
+    struct D3OBJBITS bits;
+    struct D3OBJBITS flagBits;
+    struct D3OBJBITS stateBits;
+  };
+#else
   union {
     unsigned char
         state; /* 0x210, object state bits: 1 = starts an object group, 2 = linked, 4 = dirty,
@@ -232,10 +310,14 @@ struct D3OBJECT {
     } stateBits;
   };
   unsigned char flags; /* 0x213 */
+#endif
+#ifndef DCP_TARGET_tl
   int meshMode; /* 0x214, reasoned guess at the meaning: 0 from d3_InitObject, 3 for the
                    shadow_fake object (d3_Init), 4 once d3io_AttachStock adds a level-of-detail
                    surface, else the scene file's value for the mesh types 1 / 4 (rd_object /
                    d3_WriteObject); no reader in the original's code besides the writer */
+#endif /* the TL has no meshMode: tl:0x218 is type (ch_FindNear, d3_SetLightKey), d3_InitObject tl:0x432d80 clears
+          no field between flags and type */
   int type; /* 0x218, 4 = mesh */
   int type0; /* 0x21c, the object's real type: d3if_Show saves it there while it hides
                 the object as type 1, and the spawn sets it */
@@ -244,6 +326,87 @@ struct D3OBJECT {
                (d3if_PickCB: p->mask && !(obj->mask & p->mask)); 1 for the sun rays,
                -1 / 0 from the loader */
 };
+
+/* D3OBJECT's flag bits by name for the sites that use masks on the four bytes (state, objectFlags, stateFlags,
+   flags): D3OF_x is the bit's mask in its byte. Six bits sit in another byte in the TL (D3OBJBITS above): for
+   them D3OF_x_B names the byte. D3OF_x_SH is a bit's shift in its byte where a site shifts it. Macros only: the
+   exe's and the server's sites compile as before. */
+#ifdef DCP_TARGET_tl
+#define D3OF_RECLIP 0x10        /* state */
+#define D3OF_NOCAMERA 0x20      /* state: no camera transform (bits.b7) */
+#define D3OF_SAVEDPOSE 0x40     /* state */
+#define D3OF_SAVEDPOSE_B state
+#define D3OF_SCENESAVED 0x80    /* state */
+#define D3OF_SCENESAVED_B state
+#define D3OF_SHADOWCASTER 1     /* objectFlags */
+#define D3OF_SHADOWCASTER_SH 0
+#define D3OF_SIMPLESHADOW 2     /* objectFlags */
+#define D3OF_SIMPLESHADOW_SH 1
+#define D3OF_KEEPDIR 4          /* objectFlags */
+#define D3OF_SHADOWFAKE 8       /* objectFlags */
+#define D3OF_MIRRORED 0x10      /* objectFlags */
+#define D3OF_ALPHAALIAS 0x20    /* objectFlags */
+#define D3OF_S0 0x40            /* objectFlags */
+#define D3OF_S0_B objectFlags
+#define D3OF_VERTEXCOLORS 0x80  /* objectFlags */
+#define D3OF_VERTEXCOLORS_B objectFlags
+#define D3OF_TRANSIENT 3        /* stateFlags, two bits */
+#define D3OF_TRANSIENT_SH 0
+#define D3OF_TRANSIENT1 1       /* stateFlags, transient's low bit */
+#define D3OF_TRANSIENT2 2       /* stateFlags, transient's high bit */
+#define D3OF_BLOCKED 4          /* stateFlags */
+#define D3OF_S5 8               /* stateFlags */
+#define D3OF_S6 0x10            /* stateFlags */
+#define D3OF_WORLDCURRENT 0x20  /* stateFlags */
+#define D3OF_CAMCURRENT 0x40    /* stateFlags */
+#define D3OF_CAMCURRENT_B stateFlags
+#define D3OF_SHADOWVISIBLE 0x80 /* stateFlags */
+#define D3OF_SHADOWVISIBLE_B stateFlags
+#define D3OF_SHADOWVISIBLE_SH 7
+#define D3OF_INQUAD 1           /* flags */
+#define D3OF_F3 2               /* flags */
+#define D3OF_LOD 0xc            /* flags, two bits */
+#define D3OF_LOD_SH 2
+#else
+#define D3OF_B4 0x10            /* state */
+#define D3OF_NORMALS 0x20       /* state: vertex normals (bits.b5) */
+#define D3OF_NORMALS_SH 5
+#define D3OF_RECLIP 0x40        /* state */
+#define D3OF_NOCAMERA 0x80      /* state: no camera transform (bits.b7) */
+#define D3OF_SAVEDPOSE 1        /* objectFlags */
+#define D3OF_SAVEDPOSE_B objectFlags
+#define D3OF_SCENESAVED 2       /* objectFlags */
+#define D3OF_SCENESAVED_B objectFlags
+#define D3OF_SHADOWCASTER 4     /* objectFlags */
+#define D3OF_SHADOWCASTER_SH 2
+#define D3OF_SIMPLESHADOW 8     /* objectFlags */
+#define D3OF_SIMPLESHADOW_SH 3
+#define D3OF_KEEPDIR 0x10       /* objectFlags */
+#define D3OF_SHADOWFAKE 0x20    /* objectFlags */
+#define D3OF_MIRRORED 0x40      /* objectFlags */
+#define D3OF_ALPHAALIAS 0x80    /* objectFlags */
+#define D3OF_S0 1               /* stateFlags */
+#define D3OF_S0_B stateFlags
+#define D3OF_VERTEXCOLORS 2     /* stateFlags */
+#define D3OF_VERTEXCOLORS_B stateFlags
+#define D3OF_TRANSIENT 0xc      /* stateFlags, two bits */
+#define D3OF_TRANSIENT_SH 2
+#define D3OF_TRANSIENT1 4       /* stateFlags, transient's low bit */
+#define D3OF_TRANSIENT2 8       /* stateFlags, transient's high bit */
+#define D3OF_BLOCKED 0x10       /* stateFlags */
+#define D3OF_S5 0x20            /* stateFlags */
+#define D3OF_S6 0x40            /* stateFlags */
+#define D3OF_WORLDCURRENT 0x80  /* stateFlags */
+#define D3OF_CAMCURRENT 1       /* flags */
+#define D3OF_CAMCURRENT_B flags
+#define D3OF_SHADOWVISIBLE 2    /* flags */
+#define D3OF_SHADOWVISIBLE_B flags
+#define D3OF_SHADOWVISIBLE_SH 1
+#define D3OF_INQUAD 4           /* flags */
+#define D3OF_F3 8               /* flags */
+#define D3OF_LOD 0x30           /* flags, two bits */
+#define D3OF_LOD_SH 4
+#endif
 
 typedef union D3CLIP { /* clip code of a point or a box */
   unsigned char raw; /* the code as a whole: cleared, and | / & of two codes */
@@ -685,33 +848,93 @@ struct
     int radiusBits; /* 0x1d4, the same as the fast chunk writes it (bio_wr_i, d3_AddFLChunk) */
   };
   float diagonal; /* 0x1d8 */
+#ifdef DCP_TARGET_tl
+  /* tl: the TL's D3BGF is 0x2a4 bytes (d3_AddFLChunk tl:0x445890 allocates 0x2a4): a float here (refs tl:0x1e0 in
+     d3io_ReleaseObject tl:0x4428e0, ntex tl:0x1e4 / nsets tl:0x1e8 in d3iot_LoadBGF tl:0x441920 and d3_FindBGF
+     tl:0x444e70): the radius around the box's centre (d3iot_CalcBounds tl:0x440d3f), added to the radius
+     d3anim_GetMesh gives (d3_DrawObject tl:0x4318a9, d3_MirDrawObject tl:0x447948): the radius of the box the
+     lights are ranked for */
+  float radiusAdd;
+#endif
   int refs;       /* 0x1dc */
   int ntex;       /* 0x1e0 */
   int nsets;      /* 0x1e4, texture sets of the name table */
   void (*Release)(
       D3BGF *
           m); /* 0x1e8, the stock object's callbacks (d3io_LoadObjectFile): d3iot_DeleteStockObject */
+#ifndef DCP_TARGET_tl
+  /* tl: the TL's d3io_LoadObjectFile tl:0x442580 sets three callbacks only, Release tl:0x1ec (tl:0x440800),
+     GetBox tl:0x1f0 (d3_GetBoxVerts tl:0x44b0d0) and GetRadius tl:0x1f4 (d3iot_GetRadius tl:0x442560); next
+     tl:0x1f8 / prev tl:0x1fc there: the TL's D3BGF has no TransformNormals and Transform (the hardware T&L) */
   void (*TransformNormals)(
       struct D3OBJECT *obj,
       struct D3SURF
           *info); /* 0x1ec, the normals of a mesh without key frames */
   void (*Transform)(struct D3OBJECT *obj, struct D3SURF *info,
                     struct D3MATRIX *m); /* 0x1f0 */
+#endif
   struct D3VERTEX *(*GetBox)(struct D3OBJECT *obj, struct D3SURF *info,
                              struct D3MATRIX *m);                /* 0x1f4 */
   float (*GetRadius)(struct D3OBJECT *obj, struct D3SURF *info); /* 0x1f8 */
   D3BGF *next;    /* 0x1fc, the stock object list: towards d3_LstEndStock */
   D3BGF *prev;    /* 0x200, towards the head sentinel d3engine_ListStockStart */
   char *texnames; /* 0x204, ntex names of 0x40 bytes */
+#ifdef DCP_TARGET_tl
+  /* tl:0x204..0x2a0, the TL's own (texnames tl:0x200): what d3iot_Finish tl:0x440d50 and its callees tl:0x440fd0 /
+     tl:0x4414a0 build, named from their allocation tags ("d3io:StockObject..") */
+  D3VECTOR box[8]; /* tl:0x204, the box's corners (d3iot_Finish copies them from behind the points) */
+  struct ID3DXMesh *dxMesh;   /* tl:0x264, the D3DX mesh (d3iot_Finish stores the result of d3iot_CreateMesh
+                                tl:0x4414a0); d3_DrawObject draws its subsets, one per texture */
+  struct ID3DXMesh *animMesh; /* tl:0x268, cleared by d3iot_Finish: the copy an animated surf's points are written
+                                into (d3anim_GetMesh tl:0x42fe50 makes it, flag 2) */
+  float plane[4];            /* tl:0x26c, the mirror's plane (flag 4): D3DXPlaneNormalize(tl:0x26c, tl:0x26c) in
+                                d3iot_Finish, reflected by d3_MirRender tl:0x4476a0 */
+  D3VECTOR *points;          /* tl:0x27c, "d3io:StockObjectVertices": the points' positions (d3iot_CreateMesh) */
+  unsigned short *indices;   /* tl:0x280, "d3io:Indices": the polys' point indices */
+  struct TSTEXTURE **textures; /* tl:0x284, "d3io:StockObjectTextures": per texture the first poly's (d3iot_Finish),
+                                  d3io_AttachStock tl:0x440280 reads it */
+  unsigned long *materials;  /* tl:0x288, "d3io:StockObjectMaterials": the polys' mat (the attribute buffer) */
+  float *uvs;                /* tl:0x28c, "d3io:StockObjectUVs": the polys' uv (6 floats each) */
+  int nexpVerts;             /* tl:0x290, the points with one copy per uv (d3iot_ExpandVerts tl:0x440fd0, flag 2) */
+  float *expUV;              /* tl:0x294, "d3io:StockObjectUV": their uv (2 floats each) */
+  unsigned short *expIndices; /* tl:0x298, "d3io:StockObjectIndices": the polys' indices into them */
+  int *repeat;               /* tl:0x29c, "d3io:StockObjectVertexRepeat": the copies of each point */
+#endif
   unsigned char
-      nattach; /* 0x208, the attachment points in use (d3_FindBGF stores the low byte of their count) */
+      nattach; /* 0x208 (tl: 0x2a0, d3_FindBGF tl:0x444e70), the attachment points in use (d3_FindBGF stores the
+                  low byte of their count) */
+#ifndef DCP_TARGET_tl
   char pad209[3];
+#else
+  unsigned char tlflags; /* tl:0x2a1, flag bits (d3iot_Finish tl:0x440d50 sets 4, d3iot_LoadBGF tl:0x441920 reads
+                            and writes it): 2 animated points (d3anim_GetMesh), 4 a mirror (d3_DrawObject tl:0x431885,
+                            d3_MirRender tl:0x4476d2) */
+  char pad2a2[2];
+#endif
 };
 
 struct
-    D3SURF { /* 0x198 bytes, a surface of a mesh (one level of detail) with its own geometry */
+    D3SURF { /* 0x198 bytes (tl: 0x4a4), a surface of a mesh (one level of detail) with its own geometry */
+#ifdef DCP_TARGET_tl
+  /* tl: the TL's D3SURF is 0x4a4 bytes (d3_AddObjectDrawData tl:0x432eb0 steps by 0x4a4): nkeys tl:0x310, ntris
+     tl:0x314, mesh tl:0x318, texHandles tl:0x31c, owner tl:0x320 (d3_FreeSurf tl:0x432ba0, d3_InitSurf tl:0x432d20),
+     color tl:0x324, slots tl:0x328, flags tl:0x49c. Before nkeys: the box's eight corners as the stock object's GetBox leaves
+     them (camera space, 0x50 bytes each) and pts, their positions and centre (d3_DrawObjectCB tl:0x4316a0 copies
+     and averages them; d3_LightSetup tl:0x446a70 ranks the lights by them, d3_Render tl:0x433d3e). keys / tris are
+     ours (the exe's sources still use them): no TL code read so far touches them (d3_InitSurf / d3_FreeSurf neither
+     clear nor free them, the TL's d3sm_ShadowCB tl:0x44fa90 reads the points through mesh). */
+  union {
+    struct {
+      D3VERTEX *keys;
+      D3TRI *tris;
+    };
+    D3VERTEX box[8]; /* tl:0x000 */
+  };
+  D3VECTOR4 pts[9]; /* tl:0x280, the box's corners and (pts[8]) its centre */
+#else
   D3VERTEX *keys; /* 0x00, the points, followed by the 8 bounding box corners */
   D3TRI *tris;    /* 0x04 */
+#endif
   int nkeys;      /* 0x08 */
   int ntris;      /* 0x0c */
   struct D3BGF *
@@ -720,6 +943,10 @@ struct
       *texHandles; /* 0x14, the surf's textures (mesh->ntex of them) */
   D3OBJECT *
       owner; /* 0x18, the object whose mesh this surf belongs to (set by d3_InitSurf) */
+#ifdef DCP_TARGET_tl
+  unsigned long color; /* tl:0x324, the surf's vertex colour (ARGB, d3t_SetColor tl:0x413190; 0 = lit), cleared
+                         first by d3_InitSurf tl:0x432d20 */
+#endif
   D3ANIMSLOT
   slots[3]; /* 0x1c, the three vertex animation slots (d3anim_StartAnim) */
   union {
@@ -735,8 +962,13 @@ struct
 };
 
 typedef struct
-    D3MESHSUB { /* 0x80 bytes, the shadow of one light (d3s.c), 4 per mesh */
+    D3MESHSUB { /* 0x80 bytes (tl: 0x9c), the shadow of one light (d3s.c), 4 per mesh */
   struct TSTEXTURE *tex; /* 0x00 */
+#ifdef DCP_TARGET_tl
+  /* tl: the TL's D3MESHSUB is 0x9c bytes (d3_AddObjectDrawData tl:0x432eb0 steps by 0x9c): the shadow's colour
+     before light, its vertex and index buffers and counts before simple (the TL's d3s tl:0x44bd50..0x44e5c0) */
+  unsigned long color; /* tl:0x04, the vertex colour of the shadow (d3s_AddShadow tl:0x44cecc) */
+#endif
   D3OBJECT *light;       /* 0x04 */
   struct D3SCENT *cache; /* 0x08, the cached shadow texture (d3s.h) */
   unsigned char *map;    /* 0x0c, height map data */
@@ -752,12 +984,21 @@ typedef struct
   float y;                /* 0x58, ground height */
   int ix0, ix1, iz0, iz1; /* 0x5c, in map cells */
   int bz0, bx0, bz1, bx1; /* 0x6c, in 8x8 blocks; bz0 -1 = none */
+#ifndef DCP_TARGET_tl
   unsigned char simple;   /* 0x7c */
   char pad7d[0x3];
+#else
+  struct IDirect3DVertexBuffer8 *vb; /* tl:0x80, the shadow's quad or terrain patch (d3s_AddShadow tl:0x44cdf0) */
+  struct IDirect3DIndexBuffer8 *ib;  /* tl:0x84 */
+  int maxVerts, maxTris;             /* tl:0x88, what the buffers hold */
+  int ntris, nverts;                 /* tl:0x90, what d3s_DrawObject (tl:0x44e4e0) draws */
+  unsigned char simple;              /* tl:0x98 */
+  char pad99[0x3];
+#endif
 } D3MESHSUB;
 
 typedef struct
-    D3MESH { /* 0x970 bytes, what D3OBJECT::material points to ("d3:AddObjectDrawData") */
+    D3MESH { /* 0x970 bytes (tl: 0x1640), what D3OBJECT::material points to ("d3:AddObjectDrawData") */
   void (*freeCallback)(
       D3OBJECT *
           obj); /* 0x000, optional object callback, called before the mesh is freed
@@ -788,12 +1029,21 @@ typedef struct
       groundOffset; /* 0x954, offset added to the mesh's ground height (d3s_GetGround) */
   float
       lightScale; /* 0x958, light brightness scale (ch.c: 1.8 for characters) */
+#ifndef DCP_TARGET_tl
   unsigned int lightGeneration; /* 0x95c */
   struct D3VERTEX
       *mirrorPoints; /* 0x960, mirrored point array ("d3_mir:MirroredPoints") */
   struct D3TRI
       *mirrorPolys; /* 0x964, mirrored polygon array ("d3_mir:MirroredPolys") */
   D3SURF *mirrorSource; /* 0x968, the surf the mirror copy was made from */
+#else
+  /* tl: the TL's D3MESH is 0x1640 bytes ("d3:AddObjectDrawData" tl:0x432eb0): surf tl:0xf4, sub tl:0x1384,
+     groundOffset tl:0x15f4, lightScale tl:0x15f8, nsurf tl:0x163c, flags tl:0x163d. The 0x40 bytes between are a
+     matrix (tl:0x447830 builds it with D3DXMatrixMultiply from worldMatrix): no room for lightGeneration and the
+     mirror copy, which the TL does not have (d3_AddObjectDrawData, d3_DisposeObject tl:0x4327e0 and
+     d3if_SelectTextureSet tl:0x43ae80 neither clear nor free them; the image has no "d3_mir:" string). */
+  D3MATRIX unk15fc; /* tl:0x15fc, its meaning open */
+#endif
   unsigned char nsurf;  /* 0x96c */
   unsigned char
       flags; /* 0x96d, 0x40 = no vertex animation (d3anim_StepObject) */
@@ -861,7 +1111,11 @@ struct TSTEXTURE *tex_Load(
 void d3_SetObjectAlpha(D3OBJECT *obj, struct D3SURF *info,
                        D3TEXFLAGS f); /* 0x43d430, f.b[0] = alpha */
 struct TSTEXTURE;
+#ifdef DCP_TARGET_tl
+void tex_Reload(struct TSTEXTURE *tex); /* tl:0x451e40, the TL's has no keep */
+#else
 void tex_Reload(struct TSTEXTURE *tex, char keep); /* 0x460e50 */
+#endif
 struct TSTEXTURE;
 void tex_Release(struct TSTEXTURE *tex); /* 0x45fbc0 */
 struct TSTEXTURE;
@@ -941,6 +1195,13 @@ struct D3PARTSYS { /* 0x31c bytes */
         lasttime; /* an emitter's d3_Time of its last callback; a repeated time is skipped */
   };
   D3PARTICLE *particles; /* 0x28 */
+#ifdef DCP_TARGET_tl /* tl: points / polys right after particles, the emitter's bytes and count / tex / texindex 8
+                        further (par_Delete tl:0x447cd0 frees tl:0x2c / 0x30 and reads tex at tl:0xdc,
+                        par_CreateEmitter tl:0x449d10 copies the template from tl:0x34 and reads tl:0xd5), size and
+                        obj where the exe has them */
+  struct TSTEXTURE **texs; /* tl:0x2c, "d3_par:TexIndices": each live particle's texture (par_Draw tl:0x447ff0) */
+  D3PARTICLE **live;        /* tl:0x30, "d3_par:PartIndices": the live particles */
+#endif
   union {                /* 0x2c..0xd0 */
     D3EMITTERCFG
     cfg; /* an emitter's parameters: the template par_CreateEmitter copies in */
@@ -983,9 +1244,11 @@ struct D3PARTSYS { /* 0x31c bytes */
   int count;             /* 0xd0 */
   struct TSTEXTURE *tex; /* 0xd4 */
   int texindex;          /* 0xd8, index into tst_Textures */
+#ifndef DCP_TARGET_tl
   D3VERTEX
   *points;      /* 0xdc, 4 D3VERTEX per particle ("d3_par:ParticlePoints") */
   D3TRI *polys; /* 0xe0, 2 D3TRI per particle ("d3_par:ParticlePolys") */
+#endif
   float size;   /* 0xe4, initial particle size */
   D3OBJECT
   obj; /* 0xe8, the embedded object (0x228 bytes, up to 0x310): par_Create sets its

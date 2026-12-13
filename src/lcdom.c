@@ -336,7 +336,7 @@ int ai_AskBonusAmount(void) {
   d2_SetObjValue(ctrl, 10, v / 32, 10);
   d2_CentreViewWindows(win);
   while (sv_RunFrame(ai_AskBonusAmount, mask) != 0) {
-    if (d2_ClickId != 0) {
+    if (d2_ClickId != D2CLICK_TEXT) {
       if (d2_ClickId == 1 || dii_Last == 1) {
         sv_PopRequest = 1;
         ret = 0;
@@ -425,8 +425,12 @@ void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
 
   bt = &ai_BTypesPtr[ch->bld->type];
   d2_SetForm(row->view, 3);
+#ifdef DCP_TARGET_tl /* the TL passes the row's dwords */
+  row->icon = d2_WinOpenPic(row->x + 2, row->y, ch->picture, d2_LastWindow);
+#else
   row->icon = d2_WinOpenPic((short)row->x + 2, (short)row->y, ch->picture,
                             d2_LastWindow);
+#endif
   io_CharacterName(ch->id, 1, 1, text);
   d2_SetObjText(row->text, text);
   d2_Objs_ptr[row->text].centred = 1;
@@ -538,6 +542,9 @@ void ai_FillVacantPersonnelRow(AIBLD *bld, G9DOMIZILROW *row, int kind,
    runs (AIOBJ.job24's cartBld), or without a job the building it stands at (the market for a 'D' building);
    a destination other than bld gets a button (picture 5, its user record the building) captioned 0x1a3d */
 
+/* Open (tl): registers only: the TL keeps i in ebx (also the 0 of ai_BldCartCount = 0, tl:0x5986bc), the 0x78 row
+   step in edi and dest in esi; ours i in esi, the step in ebx, dest in edi. Tried: i = 0 before the count's store
+   (breaks the clamp's eax reuse). */
 void ai_ShowBldCarts(SVBOOK *book, AIBLD *bld) {
   int heads[4];
   char text[512];
@@ -753,7 +760,9 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   if (bt->kind != 5 && bt->kind != 9) {
     d2_SetForm(book->views[0], 3);
     ai_CreatePersonnelRow(d2_LastWindowPtr->w / 2 - 0x18, 0x20, &masterRow);
-    i = d2_CreateWinText(masterRow.x - 0x38, masterRow.y - 0x20,
+    /* the casts: tl:0x598d92 (x read as a word) / 0x598d9a (the sum sign-extended); no-ops under the exe's short
+       parameters */
+    i = d2_CreateWinText((short)masterRow.x - 0x38, (short)(masterRow.y - 0x20),
                          txt_Ptrs[TXT_MN_PERSONALBUCH_STATISTIK + 3],
                          d2_LastWindow);
     d2_Objs_ptr[i].centred = 1;
@@ -1174,6 +1183,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
    fire the message 0x31 after the question 0x1a36, promotion the message 0x32 (refused with 0x1a27 below
    four years of service). At the end the radio group is cleared, the book closed and the camera follows */
 
+/* Open (tl): one byte: the inlined strcpy's store operand order (tl:0x59a938 [eax + edx] vs ours [edx + eax]). */
 void ai_MercenaryBook(AIBLD *bld, char *model) {
   int *vp;
   int pg;
@@ -1401,9 +1411,13 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
       if (c != 0) {
         if (rows[i].icon == -1) {
           d2_SetForm(rows[i].view, 3);
+#ifdef DCP_TARGET_tl /* the TL passes the row's dwords (tl:0x59a783 / 0x59a786) */
+          rows[i].icon = d2_WinOpenPic(rows[i].x + 0x1a, rows[i].y, c->picture, d2_LastWindow);
+#else
           rows[i].icon =
               d2_WinOpenPic((short)rows[i].x + 0x1a, (short)rows[i].y,
                             c->picture, d2_LastWindow);
+#endif
           io_CharacterName(c->id, 1, 1, nameText);
           d2_SetObjText(rows[i].text, nameText);
           d2_Objs_ptr[rows[i].text].centred = 1;
@@ -1585,7 +1599,7 @@ int ai_AskHelperBonus(void) {
   d2_SetObjValue(ctrl, 10, v / 32, 10);
   d2_CentreViewWindows(win);
   while (sv_RunFrame(ai_AskHelperBonus, mask) != 0) {
-    if (d2_ClickId != 0) {
+    if (d2_ClickId != D2CLICK_TEXT) {
       if (d2_ClickId == 1 || dii_Last == 1) {
         sv_PopRequest = 1;
         ret = 0;
@@ -1925,9 +1939,13 @@ void ai_HelperBook(AIBLD *bld, char *model) {
       if (c != 0) {
         if (rows[i].icon == -1) {
           d2_SetForm(rows[i].view, 3);
+#ifdef DCP_TARGET_tl /* the TL passes the row's dwords (tl:0x59a783 / 0x59a786) */
+          rows[i].icon = d2_WinOpenPic(rows[i].x + 0x1a, rows[i].y, c->picture, d2_LastWindow);
+#else
           rows[i].icon =
               d2_WinOpenPic((short)rows[i].x + 0x1a, (short)rows[i].y,
                             c->picture, d2_LastWindow);
+#endif
           io_CharacterName(c->id, 1, 1, nameText);
           d2_SetObjText(rows[i].text, nameText);
           d2_Objs_ptr[rows[i].text].centred = 1;
@@ -2069,7 +2087,7 @@ void ai_BuyCartWindow(AIBLD *bld) {
       for (k = 0; k < 3; k++)
         if (d2_PointerObj == ids[k])
           kind = k;
-    } else if (d2_ClickId == 0 && d2_PointerObj == buyButton) {
+    } else if (d2_ClickId == D2CLICK_TEXT && d2_PointerObj == buyButton) {
       item = kind + 0x134;
       price = (int)gm_ItemPrice(item, 100);
       if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) !=
@@ -2519,6 +2537,8 @@ typedef struct
    carts (gm_ItemPrice of the cart * 0.008 per missing percent, the message 0x10), the others buy or sell
    carts; 0x527 empties the goods back. sv_PendingMoney follows the goods total (ai_TransportGoodsTotal). */
 
+/* Open (tl): stack slots and registers through the function (a local at esp+0x18 in the TL, 0x1c ours, tl:0x59d150;
+   one more stored local at +0xbba); no structural difference found. */
 int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   AIOBJ *stall = 0;
   AIOBJ *marketObj = 0;
@@ -3359,7 +3379,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       }
     }
 
-    if (d2_ClickId != 0) {
+    if (d2_ClickId != D2CLICK_TEXT) {
       /* 0x527 empties the picked goods back */
       if (d2_ClickId == 0x527 &&
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MB_WEGWERFEN],
@@ -3594,6 +3614,10 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
    flags 0xb, d2_ConvertRgbTo16), ai_MapSz / ai_HMap take the size and ai_MapCellScale the pixels per
    map cell: 7.5, 5.33 for a map narrower than 0x780; the bitmap is freed */
 
+/* Open (tl): the TL's form is not written: it frees the old map picture first (tl:0x59ffd2: the TL-only
+   tl:0x469c50 (picture, 0), unnamed), then makes rt_MapSurface a shape of the whole bitmap (tl:0x5a0038,
+   d2_GrabShape tl:0x46a630 (0, 0, w, h, bmp, 0x100): one dword where ours passes two chars) instead of a 16-bit
+   surface; it waits for the TL's d2 shape functions (shp, the renderer). */
 void ai_LoadTownMap(void) {
   char path[0x104];
   D2SURF *bmp;
@@ -4172,7 +4196,7 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
     }
     if (dm_L.rup != 0 && d2_FocusedInput == 0)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       if (canTrain) {
         cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -(int)price);
         msg.flags = 1;
@@ -4296,7 +4320,7 @@ int ai_SabotageCallback(AICHAR *ch, AIBLD *target) {
   while (sv_RunFrame(ai_SabotageCallback, 0x677c7) != 0) {
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0 && ok != -1 && d2_PointerObj == ok) {
+    if (d2_ClickId == D2CLICK_TEXT && ok != -1 && d2_PointerObj == ok) {
       buf.msg.type = 0x19;
       buf.msg.to = ai_Chars[ai_PlayerId].netId;
       buf.msg.fromId = ai_PlayerBuilding->id;
@@ -4325,6 +4349,7 @@ int ai_SabotageCallback(AICHAR *ch, AIBLD *target) {
    the player has the price, tells it with the text 0x42bf and closes; the second button (0x42ba), a right click or
    an empty pick close it. Returns 1 once the espionage was ordered, else 0 */
 
+/* Open (tl): registers: the TL saves ebp at the window's start (tl:0x5a1ac7) and keeps the view there, ours in edi. */
 int ai_EspionageAmountCB(AICHAR *ch, int unused) {
   int ordered;
   int running;
@@ -4496,7 +4521,7 @@ int ai_BeatingCallback(AICHAR *ch, int n) {
   while (sv_RunFrame(ai_BeatingCallback, 0x677c7) != 0) {
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0 && ok != -1 && d2_PointerObj == ok) {
+    if (d2_ClickId == D2CLICK_TEXT && ok != -1 && d2_PointerObj == ok) {
       buf.msg.type = 0x1a;
       buf.msg.to = ai_Chars[ai_PlayerId].netId;
       buf.msg.fromId = ai_PlayerBuilding->id;
@@ -5018,7 +5043,7 @@ int ai_PamphletAmountCB(AICHAR *ch, int unused) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         gm_BuildQuery(1, 5, 10);
         msg.type = 0x35;
         msg.to = ai_Chars[ai_PlayerId].netId;
@@ -5218,7 +5243,7 @@ void ai_BardWindow(void) {
     if (dm_L.rup != 0) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         hmt_ApplyRecord(&ai_Chars[ai_PlayerId], price, ev->bardRec);
         bought = 1;
         sv_PopRequest = 1;
@@ -5614,7 +5639,7 @@ void ai_SellBuildingWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       memset(&msg, 0, sizeof(msg));
       msg.type = 0x1b;
       msg.fromId = -1;
@@ -5776,7 +5801,7 @@ void ai_WithdrawSaleWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       if (d2_PointerObj == withdraw) {
         cm_SendSetField(bld->id, 0x5a, 2, 0, 2);
         he_FreeEvent(ev);
@@ -6124,7 +6149,7 @@ void ai_BuyBuildingOfferWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       if (sv_CheckGoodAmount(
               &ai_Chars[ai_PlayerId],
               gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer),
@@ -6196,7 +6221,7 @@ void ai_TechEffectsWindow(AIBLD *bld) {
   for (i = 0; order[i] != 0; i++) {
     skill = order[i];
     if (gm_BuildingKindSkill(bld->type, skill) != 0) {
-      pic = d2_WinOpenPic(0, n * step + top, 0, d2_LastWindow);
+      pic = d2_WinOpenPic(0, n * step + top, D2PIC_BLANK, d2_LastWindow);
       pics[i] = pic;
       d2_Objs_ptr[pic].style = 3;
       d2_Objs_ptr[pic].font = 0x55;
@@ -6294,7 +6319,7 @@ void ai_FireFightingWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       cost = 1;
       if (d2_PointerObj == low) {
         chance = 0.2f;
@@ -6955,8 +6980,13 @@ void ob_HandleBepflanzung(AIBLD *bld) {
   pick.y = 0.0f;
   pick.z = 0.0f;
   pick.w = 0;
+#ifdef DCP_TARGET_tl /* tl:0x5a75cc: x is cleared before z */
+  x = 0;
+  z = 0;
+#else
   z = 0;
   x = 0;
+#endif
   ok = 1;
   ground = 0;
   plants = bld->plants;
@@ -7015,7 +7045,9 @@ void ob_HandleBepflanzung(AIBLD *bld) {
         ok = 1;
       else
         ok = 0;
+#ifndef DCP_TARGET_tl /* the TL does not relight (the hardware lights; tl:0x5a78b5 / 0x5a7a14) */
       d3_RelightObject(model);
+#endif
     }
     if (ok)
       d3t_SetTreeColor(model, 0, 0, 0);
@@ -7040,7 +7072,9 @@ void ob_HandleBepflanzung(AIBLD *bld) {
           above.z = pos.z;
           d3_SetObjectPos(obj, &above.v);
           d3t_PlaceObjectV(obj, &pos.v, &obj->rotation, 0x32, 0x20);
+#ifndef DCP_TARGET_tl /* the TL does not relight (the hardware lights; tl:0x5a78b5 / 0x5a7a14) */
           d3_RelightObject(obj);
+#endif
         }
       }
     }
@@ -7081,9 +7115,9 @@ void ob_HandleBepflanzung(AIBLD *bld) {
         tf.all = 0;
         tf.b[2] = 1;
         tf.b[0] = 0xdc;
-        model->stateFlags &= ~2;
+        model->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
         d3_SetAlpha(model, &tf);
-        model->stateFlags |= 2;
+        model->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
       }
       last = sel;
     }
@@ -7179,7 +7213,7 @@ void ai_GelageWindow(AIBLD *bld) {
                                 ai_OwnPlayer)),
       100);
   while (sv_RunFrame(ai_GelageWindow, 0x677c7) != 0) {
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       if (ok != -1 && d2_PointerObj == ok) {
         cost = gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer);
         memset(&msg, 0, sizeof(msg));
@@ -7478,7 +7512,7 @@ int ai_UseGoodWindow(AIOBJ *o) {
         used = 0;
       }
       if (d2_ClickId != -1) {
-        if (d2_ClickId == 0) {
+        if (d2_ClickId == D2CLICK_TEXT) {
           used = 1;
           sv_PopRequest = 1;
         } else if (d2_ClickId == 1 && !(ai_GameFlags & 0x80)) {
@@ -8193,6 +8227,8 @@ void ai_TrainingWindow(AIBLD *bld) {
 }
 /* 0x5bc0f0, the release of the picture 0x6f26ac (32 B): 0x478fc0 frees it, the id is reset */
 
+/* Open (tl): the TL frees the map picture with the TL-only tl:0x469c50 (picture, 0) (tl:0x5a9f3c), not
+   d2_FreeSurface; waits for that function (see ai_LoadTownMap). */
 void ai_FreePicture(void) {
   if (rt_MapSurface != 0)
     d2_FreeSurface(rt_MapSurface);
@@ -8259,7 +8295,7 @@ void ai_ChooseCoatOfArms(void) {
       d2_SetObjEnabled(ok, 1);
     else
       d2_SetObjEnabled(ok, 0);
-    if (d2_ClickId == 0 && d2_arRadios[group].sel != -1) {
+    if (d2_ClickId == D2CLICK_TEXT && d2_arRadios[group].sel != -1) {
       ch = &ai_Chars[ai_PlayerId];
       value = d2_arRadios[group].sel + 0x59a;
       taken = 0;

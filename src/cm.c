@@ -1060,7 +1060,7 @@ int cm_CheckGroup(G17MSG *grp) {
   p->type = 2;
   return 1;
 }
-/* 0x4c4450, resolves the ids -2 / -3 / -4 */
+/* 0x4c4450, resolves the ids -2 / -3 / -4 (the last character, building and object a message created) */
 
 int cm_ResolveId(int a, int id) {
   if (id == -2)
@@ -2522,8 +2522,9 @@ int cm_CheckCutsceneReady(G17MSG *m) {
    group end, 7 a part of a split message): nothing to do, s->state = 1; 1 for any other type */
 
 int cm_ExNothing(G17MSG *m, G17STAT *s) {
-  if (m->type != 0 && m->type != 5 && m->type != 6 && m->type != 7)
+  if (m->type != 0 && m->type != 5 && m->type != 6 && m->type != 7) {
     return 1;
+  }
   if (s != 0)
     s->state = 1;
   return 0;
@@ -2665,7 +2666,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
     r = gm_FindChar(ai_Chars[k].relatives[1]);
     if (r != 0)
       strncpy(r->family, m->named.family, 0x10);
-    t->camAngle = -1.0f;
+    t->camAngle = -1.0f; /* the server has no camera */
   }
   ai_Chars[k].ref54 = m->named.ref54;
   ai_Chars[k].faith = m->named.b00c;
@@ -3514,7 +3515,7 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
     }
     if (s == 0 && (msg.flags & 2))
       msg.flags = (msg.flags & ~2) | 4;
-    ai_NextEventId = m->nextEventId;
+    ai_EventId = m->nextEventId;
   }
   if (msg.type == 0x11 && he_IsMessageKindFiltered(msg.arg[0]) != 0)
     return 0;
@@ -4831,8 +4832,10 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
         if (d3_QuadTree != 0)
           d3q_RemoveObject(b->object, d3_QuadTree);
         d3if_Delete(b->object);
+#ifndef DCP_TARGET_tl /* no deflated objects in the TL */
         if (o->info == 0)
           d3_InflateObject(o);
+#endif
         if (o->material != 0) {
           if (d3t_GetBoundingSphere(o, d3_pCamera, &v.v, &radius) != 0) {
             size = (int)(radius * 1.8);
@@ -4862,7 +4865,9 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
           key = (float)sv_DayPhase + sv_DayPhaseFrac;
           d3_ForEachObject(d3_DefaultScene, b->object, 0x21e,
                            (D3OBJECTCB)d3_SetLightKeyCB, &key);
+#ifndef DCP_TARGET_tl /* no software relighting in the TL */
           d3_RelightObjects(b->object);
+#endif
           if (b->smokeEffect != -1) {
             sc = evt_FindById(b->smokeEffect);
             if (sc != 0)
@@ -5071,8 +5076,10 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
     c->scene->obj = t;
     c->scene->obj->owner = owner;
     c->scene->obj->pickId = 0x3000000;
+#ifndef DCP_TARGET_tl /* no software relighting in the TL */
     d3_RelightObject(c->scene->obj);
-    c->scene->obj->stateFlags = (c->scene->obj->stateFlags & 0xf7) | 4;
+#endif
+    c->scene->obj->stateFlags = (c->scene->obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
     c->scene->obj->kind = 2;
     strcpy(buf, m->model.name);
     p = strrchr(buf, '_');
@@ -6066,7 +6073,9 @@ found:
 /* 0x4cce00, the handler table's entry for message 0x5f, the network lobby: the body is cm_ExLobby (0x4cd870), which
    VC6 reaches with a tail jump */
 
-int cm_ExLobbyMessage(G17MSG *m, G17STAT *s) { return cm_ExLobby(m, s); }
+int cm_ExLobbyMessage(G17MSG *m, G17STAT *s) {
+  return cm_ExLobby(m, s);
+}
 /* 0x4cce10, handler of message 0x60, the grave order m->data (a GVORDER): in a net game its objId is the server's
    ai_NextObjectId, otherwise its seed is filled with rand(); the order's type 0 .. 6 picks gv_BuryCharacter ..
    gv_AddNewDead (gv.h); returns their result, -1 for an unknown type; s->state 2, then 1 when the order succeeded */
@@ -6376,7 +6385,7 @@ int cm_LeftPlayerId = -1;       /* 0x60bd94, = -1 */
 int cm_ExAccept(
     G17MSG *m,
     G17STAT *
-        s); /* the unlinked handler of type 2 at the end (ai_AlwaysTrue in the exe) */
+        s); /* the unlinked handler of type 2 at the end (ai_AlwaysTrue in the exe; the server's follows cm_ExNothing) */
 int cm_CheckNothing(
     G17MSG *m); /* the unlinked check at the end (sv_ReturnZero in the exe) */
 int (*cm_Handlers[0x6a])(G17MSG *m, G17STAT *s) = {
@@ -6555,7 +6564,7 @@ unsigned int cm_FirstSeqGroup;  /* 0xf8121c */
 unsigned
     cm_dwLoadSize; /* 0xa68d28, the received bytes and the expected length (compared unsigned */
 int cm_TailSeqNo;           /* 0xf81168 .. */
-unsigned cm_LoadReceived; /* 0xf81220 / */
+unsigned cm_LoadReceived; /* 0xf81220 */
 
 /* unlinked: the handler of message type 2, which returns 1; LINK folds it (/OPT:ICF) into
    ai_AlwaysTrue, 0x4a8c10, where the original's cm_Handlers[2] points */

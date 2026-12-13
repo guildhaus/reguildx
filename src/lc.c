@@ -722,6 +722,8 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
    fill fraction and its amount); then the amount text: without a picked input the texts 0xb8 / 0xba / 0xbb by
    mode, with one it highlights it and prints the batch (0xc1 / 0xc2 in the language's word order), the amount of
    the input a run takes (0xc3 / 0xc4) and what is missing (0xc5 / 0xc6). Removes the columns from ncols up to 16 */
+/* Open (tl): registers / scheduling only (ours one byte longer at +0x77e: lea edx, [esi + eax] vs the TL's add eax,
+   esi, and the d2_Objs_ptr loads after it). */
 void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
                           int mode) {
   AIBLD *bld;
@@ -2036,6 +2038,8 @@ struct D3OBJECT;
    ai_ObjectAngle; green 0x40c040 on a site, red 0xc04040 off it), and a left release on a site asks the
    confirmation (text 0x17ef: the cost, the name, AIBTYPE.v243); returns the chosen site object and copies the
    picked model name names[idx] to out (out = "" and 0 when none was chosen) */
+/* Open (tl): scheduling of the head: the TL loads hmap after the pushes and the kind's byte into dl before its
+   compare with 2 (tl:0x57e0ba mov dl; cmp dl, 2), ours compares memory (3 bytes shorter); the rest is that shift. */
 D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   char names[128][0x60];  /* the model files of the kind found in the vfs */
   char text[0x400];       /* the confirmation text */
@@ -2144,7 +2148,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
       flags[i] = d3_LoadGroup(flagPath, 0, 0);
       d3t_InflateObjectTree(flags[i]);
       d3_SetObjectPos(flags[i], &pos.v);
-      flags[i]->objectFlags &= ~2;
+      flags[i]->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
       tf.all = 0;
       tf.b[2] = 1;
       tf.b[0] = 0x80;
@@ -2194,7 +2198,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
           } while (i < count);
           return 0;
         }
-        model->objectFlags &= ~2;
+        model->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
         d3_SetObjectPos(model, &pos.v);
         d3t_DropObject(model, 1, 0);
         cur = ai_FindNearestObject((float *)&pos, sites);
@@ -2271,19 +2275,19 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
       if (model != 0 && f < 90.0f) {
         D3TEXFLAGS tf; /* the model half transparent, once per model */
 
-        model->stateFlags &= ~2;
+        model->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
         tf.all = 0;
         tf.b[2] = 1;
         tf.b[0] = 0xdd;
         d3_SetObjectAlpha(model, model->info, tf);
         if (ok) {
-          model->stateFlags |= 2;
+          model->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
           if (color != 1) {
             d3t_SetTreeColor(model, 0x40, 0xc0, 0x40);
             color = 1;
           }
         } else {
-          model->stateFlags |= 2;
+          model->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
           if (color != 2) {
             d3t_SetTreeColor(model, 0xc0, 0x40, 0x40);
             color = 2;
@@ -2301,7 +2305,9 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
           d3_SetObjectPos(model, &pos.v);
           d3t_DropObject(model, 1, 0);
         }
+#ifndef DCP_TARGET_tl /* the TL's (tl:0x57e8fe) does not relight the model (the hardware lights) */
         d3_RelightObject(model);
+#endif
         v.x = model->rotation.x;
         v.y = model->rotation.y;
         v.z = model->rotation.z;
@@ -5663,7 +5669,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
   }
   while (sv_RunFrame(ai_MasterExamWindow, 0x677c7) != 0) {
     if (d2_ClickId != -1 && served >= 1.0) {
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         if (ch->money < 4) {
           txt_Format(text, TXT_FEEDBACK_KEINE_AP, 4);
           sv_MessageBox((intptr_t)text, 4);
@@ -5734,8 +5740,8 @@ void ai_SuicideWindow(AIBLD *bld) {
   while (sv_RunFrame(ai_SuicideWindow, 0x677c7) != 0) {
     if (dm_L.rup != 0 || kb_Down[1] != 0)
       sv_PopRequest = 1;
-    else if (d2_ClickId == 0) {
-      relatives = d2_ClickId;
+    else if (d2_ClickId == D2CLICK_TEXT) {
+      relatives = 0;
       if (gm_HasAdultRelative(ch, &relatives) != 0)
         gm_AddHealth(ch->id, -0x7d0);
       else {
@@ -6268,7 +6274,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
   io_PrintText(TXT_WS_CONTINUE);
   d2_ClickId = -1;
   do {
-    if (d2_ClickId == 0)
+    if (d2_ClickId == D2CLICK_TEXT)
       sv_PopRequest = 1;
   } while (sv_RunFrame(ai_TavernDiceWindow, 0x777c7) != 0);
   if (ai_Chars[ai_PlayerId].health == 0)
@@ -6579,7 +6585,7 @@ void ai_StammtischJoinWindow(AIBLD *bld, AIOBJ *table) {
     } else if (d2_ClickId != -1 && d2_PointerObj == ctl && mode == 3) {
       char text[0x200] = "";
 
-      if (d2_ClickId == 0) {
+      if (d2_ClickId == D2CLICK_TEXT) {
         msg.op = 0x6a6f696e; /* 'join' */
         msg.charId = ai_Chars[ai_PlayerId].netId;
         msg.bldId = bld->id;
@@ -7113,6 +7119,7 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
     d3t_PlaceAtObject(table, ai_CameraStep);
 }
 
+#ifndef DCP_TARGET_tl /* the TL defines it in main.c (tl:0x5252c0, between main_ChooseHistory and main_CharacterIntro) */
 /* 0x59a2c0, creates the city point object of a town (256 B): the name "dummy_<CITY>" (the uppercase city via
    _strupr, sprintf 0x5de652) looked up by 0x449690 (0, 0x140, 0); its position (obj->pos) copied by 0x458a20
    into the vector v and the object "sp_STADTPUNKT_K" created there (0x446e10, the origin 0x5ebba4); kind 4,
@@ -7134,12 +7141,13 @@ D3OBJECT *ai_CreateCityPoint(char *city) {
   obj = d3_CreateObject(0, &v.v, &d3_Origin.v, "sp_STADTPUNKT_K");
   obj->kind = 4;
   obj->mask = 1;
-  obj->objectFlags |= 4;
-  obj->stateFlags = (obj->stateFlags & 0xf7) | 4;
+  obj->objectFlags |= D3OF_SHADOWCASTER;
+  obj->stateFlags = (obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
   d3_RelightObject(obj);
   d3t_PlayAnim(obj, "sonstiges\\STADTPUNKT_ANM_K.baf", 1);
   return obj;
 }
+#endif
 /* 0x59a3c0, the city map screen of the market hall's map table (416 B): creates the city point objects of the
    other players (the player slots 1 .. 3, each slot's name at +0, 0x59a2c0) and names them "stadt_%s" over
    the object name (registered by 0x52e1c0); the frame pump 0x5309a0 (0x59a3c0, 0x677d7) refreshes the plates,
@@ -7409,7 +7417,7 @@ void ai_WineCellarWindow(void) {
   while (sv_RunFrame(ai_WineCellarWindow, 0x677c7) != 0) {
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       slider = gm_PlayerFactor(d2_GetObjValue(ctl), ai_OwnPlayer);
       if (cellar < slider)
         cm_SendMoveGoods(sv_PanelShown->objId, ai_Chars[ai_PlayerId].netId,
@@ -7492,7 +7500,7 @@ void ai_NewCreditWindow(AIBLD *bank) {
   while (sv_RunFrame(ai_NewCreditWindow, 0x677c7) != 0) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       for (i = 0; i < 3; i++) {
         if (rows[i].offer.amount != 0 && d2_PointerObj == rows[i].obj) {
           memset(&msg, 0, sizeof(msg));
@@ -7579,6 +7587,7 @@ typedef struct
    0x18cf (pay back, enabled while a row is selected); a new credit opens ai_NewCreditWindow, a payback
    ai_RepayLoan of the selected row's loan, either rebuilds the list */
 
+/* Open (tl): registers and one stack slot (win at esp+0x34 in the TL, tl:0x5891e8); logic equal. */
 void ai_CreditListWindow(AIBLD *bank) {
   int radio;
   int n;
@@ -7699,7 +7708,7 @@ void ai_CreditListWindow(AIBLD *bank) {
       else
         d2_SetObjEnabled(repayCtl, 0);
     }
-    if (d2_ClickId != -1 && d2_ClickId == 0) {
+    if (d2_ClickId != -1 && d2_ClickId == D2CLICK_TEXT) {
       if (d2_PointerObj == newCtl && newCtl != -1) {
         d2_SetViewEnabled(win, 0);
         ai_NewCreditWindow(bank);
@@ -7825,7 +7834,7 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
       sv_PopRequest = 1;
     sv_PendingMoney =
         stock - gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_OwnPlayer);
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       value = gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_OwnPlayer);
       if (stock < value)
         cm_SendMoveGoods(bank->id, ai_Chars[bank->owner].netId, ai_OwnPlayer,
@@ -7945,7 +7954,7 @@ void ai_CreditGiverWindow(AIBLD *bank) {
       }
       rebuild = 0;
     }
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       if (d2_PointerObj == release) {
         ai_CreditReleaseWindow(bank);
       } else {
@@ -8113,6 +8122,49 @@ int ai_FillExchangeRows(AIOBJ *list, LCEXCHROW *rows, int view, int form,
 /* 0x59c450, shows the rows of the money lender's exchange window that hold a good (594 B), at most 16, 0x4c apart in
    the form view / form: the good's icon (an input icon 0x82 with input, else a clickable picture), below it a centred
    text with the good's name ("%S") and under that one with the name of the row's player slot */
+#ifdef DCP_TARGET_tl /* the TL places every row at y (tl:0x58a4d4, 0x58a53f) */
+void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
+  char text[0x80];
+  int i;
+  int y;
+
+  i = 0;
+  for (y = 0; y < 0x4c0; y += 0x4c) {
+    if (rows[i].good == 0)
+      return;
+    d2_SetForm(view, form);
+    if (input != 0) {
+      rows[i].icon =
+          d2_WinOpenInputIcon((d2_LastWindowPtr->w - 0x30) >> 1, y,
+                              rows[i].good + 0xdf, 0x82, d2_LastWindow);
+    } else {
+      rows[i].icon = d2_WinOpenPic((d2_LastWindowPtr->w - 0x30) >> 1, y,
+                                   rows[i].good + 0xdf, d2_LastWindow);
+      d2_Objs_ptr[rows[i].icon].interactive = 1;
+    }
+    d2_Objs_ptr[rows[i].icon].textShadow = 1;
+    rows[i].text =
+        d2_CreateWinText((d2_LastWindowPtr->w - 0xbe) >> 1, y + 0x30,
+                         "", d2_LastWindow);
+    txt_Format(text, (intptr_t)"%S",
+               txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * rows[i].good]);
+    d2_SetObjText(rows[i].text, text);
+    d2_SetObjFont(rows[i].icon, 0x54);
+    d2_SetObjFont(rows[i].text, 0x54);
+    d2_Objs_ptr[rows[i].text].centred = 1;
+    d2_Objs_ptr[rows[i].text].w = 0xbe;
+    rows[i].name =
+        d2_CreateWinText((d2_LastWindowPtr->w - 0xbe) >> 1, y + 0x3f,
+                         "", d2_LastWindow);
+    txt_Format(text, (intptr_t)"%s", ai_PlayerSlotsArr[rows[i].player].name);
+    d2_SetObjText(rows[i].name, text);
+    d2_SetObjFont(rows[i].name, 0x54);
+    d2_Objs_ptr[rows[i].name].centred = 1;
+    d2_Objs_ptr[rows[i].name].w = 0xbe;
+    i++;
+  }
+}
+#else
 void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
   char text[0x80];
   int i;
@@ -8154,6 +8206,7 @@ void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
     i++;
   }
 }
+#endif
 /* 0x59c6b0, the index of the clicked record of the money lender's exchange list: while the latched left click
    (dm_L.lclick) is down it returns the first of the 16 records (7 ints each) whose control (+0) is the clicked
    control d2_PointerObj, else -1 */
@@ -8488,7 +8541,7 @@ void ai_ExchangeFeesWindow(AIBLD *bank) {
     }
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       int fee = d2_GetObjValue(feeCtl);
       int exchange = d2_GetObjValue(exchangeCtl);
       cm_BeginFieldBlock(bank, bank->id);
@@ -8524,7 +8577,7 @@ int ai_MoneyMessengerWindow(AIBLD *bank, int good, int amount,
   while (sv_RunFrame(ai_MoneyMessengerWindow, 0x677c7) != 0) {
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       value = gm_CurrencyFactor(amount, good);
       fee = value * 0.03;
       fee = __max(fee, gm_CurrencyFactor(1, good));
@@ -8712,7 +8765,7 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
         d2_ScrollWindowBy(0, 0x4c, d2_LastWindow);
       }
     }
-    if (d2_ClickId == 0) {
+    if (d2_ClickId == D2CLICK_TEXT) {
       if (d2_PointerObj == feesButton)
         ai_ExchangeFeesWindow(bank);
       else if (d2_PointerObj == exchangeButton)
@@ -9346,6 +9399,12 @@ void ai_EnterOwnBuilding(AIBLD *b) {
     d3if_SelectScene(universe, 0);
     d3_InflateScene(3);
     if (d3_Terrain != 0) {
+#ifdef DCP_TARGET_tl /* tl:0x58cf65: the TL keeps no floor cache, no d3fl_SetDetail */
+      if (ai_GfxFloorLod == 2)
+        d3_Terrain->lod = 1;
+      else
+        d3_Terrain->lod = 2;
+#else
       if (ai_GfxFloorLod == 2) {
         d3_Terrain->lod = 1;
         d3fl_SetDetail(0x40);
@@ -9353,6 +9412,7 @@ void ai_EnterOwnBuilding(AIBLD *b) {
         d3_Terrain->lod = 2;
         d3fl_SetDetail(0x40);
       }
+#endif
     }
     init_ShowBuildingScene(ai_FallbackBuilding, room->type);
     init_FinishBuildingScene(ai_FallbackBuilding, room);

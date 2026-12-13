@@ -916,7 +916,7 @@ void he_RunPlunderOffer(AIJOB *e) {
     id = d2_ClickId;
     if (id == -1)
       return;
-    if (id == 0) {
+    if (id == D2CLICK_TEXT) {
       he_PlunderTakePrice(d->plunderDealDeal, &ai_Chars[ai_PlayerId]);
       he_ReleaseSlot(e);
       he_FreeEvent(e);
@@ -1780,7 +1780,7 @@ void he_RunGraveLease(AIJOB *ev) {
     id = d2_ClickId;
     if (id == -1)
       return;
-    if (id == 0) {
+    if (id == D2CLICK_TEXT) {
       he_AnswerGraveLease(ev);
       he_ReleaseSlot(ev);
       he_FreeEvent(ev);
@@ -1914,6 +1914,10 @@ void he_RunGraveyardWorkers(AIJOB *e) {
     break;
   }
 }
+#ifdef DCP_TARGET_tl
+/* tl:0x5615d0, he_c.c's he_AllocDueIsStart (exe 0x55e3a0) at this place in the TL: the due clock is the start clock */
+void he_AllocDueIsStart(AIJOB *ev) { ev->end = ev->start; }
+#endif
 /* 0x572fd0, the run handler of the graveyard worker's theft 0x94 (he_RunGraveyardWorkers posts its message for a
    worker without a job whose owner's opinion beat a random draw; arg[0], here AIJOB.graveTheftWorker, is his netId):
    -2 / -1 free the event. Stage 0: a missing worker or one without a building ends it, and so does an owner's

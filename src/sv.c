@@ -287,7 +287,7 @@ int sv_MessageBox(intptr_t text, unsigned flags) {
     d2_MenuNavigate(idx);
     if (flags & 0x40)
       d2_RaiseViewWindows(form);
-    if (d2_ClickId == 0 && d2_HitWindow == scene) {
+    if (d2_ClickId == D2CLICK_TEXT && d2_HitWindow == scene) {
       ret = d2_arRadios[idx].sel + 1;
       sv_PopRequest = 1;
     } else if ((d2_ClickId == 1 && d2_HitWindow == scene) || dii_Last == 1) {
@@ -315,8 +315,13 @@ int sv_MessageBoxGreen(intptr_t a, intptr_t b, unsigned flags) {
   D2WIN *win;
 
   t0 = d3_Time;
+#ifdef DCP_TARGET_tl /* tl:0x50f698 stores bar first */
+  bar = -1;
+  ret = 0;
+#else
   ret = 0;
   bar = -1;
+#endif
   if (sv_MessageBoxGreenOpen != 0)
     return 0;
   mask = sv_FrameMask & 0xffffffc7;
@@ -353,7 +358,7 @@ int sv_MessageBoxGreen(intptr_t a, intptr_t b, unsigned flags) {
     d2_MenuNavigate(idx);
     if ((flags & 0x40) != 0)
       d2_RaiseViewWindows(form);
-    if (d2_ClickId != 0) {
+    if (d2_ClickId != D2CLICK_TEXT) {
       if (d2_ClickId == 1 || dii_Last == 1) {
         sv_PopRequest = 1;
         ret = 0;
@@ -424,7 +429,7 @@ int sv_MessageBoxYesNo(intptr_t text, unsigned flags) {
     d2_MenuNavigate(idx);
     if ((flags & 0x40) != 0)
       d2_RaiseViewWindows(form);
-    if (d2_ClickId != 0) {
+    if (d2_ClickId != D2CLICK_TEXT) {
       if (d2_ClickId == 1) {
         sv_PopRequest = 1;
         ret = 0;
@@ -793,6 +798,8 @@ void sv_ClosePanelWidgets(void) {
 /* 0x5223c0, destroys the screen: the widgets of the table 0x7662e0, the groundplan views 0x6f22c4 / 0x6f22c8 (0x478fc0), the background 0x6f22c0, the button 0x6238a4, the strips 0x623850 / 0x623840, the panel
    widgets (0x522280), 0x529fb0, and sets the flag 0x6237cc */
 
+/* tl:0x510630: the TL form is not written: it frees sv_ViewShape and two more shapes (tl:0x71d790 .. 0x71d798)
+   through shp's TL shape release tl:0x469c50 (unplaced, with shp's other TL shape functions). */
 void sv_DestroyScreen(void) {
   int *q;
 
@@ -1436,6 +1443,17 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
 }
 /* 0x524010, redraws the whole screen: the background view 0x6ed924 is filled (0x46d040), the panel 0x522f10 (1, 0) built into it, the view blitted (0x479480) to 0x6ed92c, a black clip rectangle ("BLACK") over the
    whole screen shown for one message round (0x5309a0 (0, 0x1c6)), the strip 0x623840 shown (0x4756b0) and the background copied back */
+#ifdef DCP_TARGET_tl
+void sv_SetScreenCenter(unsigned fl);
+/* tl:0x5121e0, the TL's form: the screen is cleared and the city panel drawn, one frame is pumped through
+   sv_SetScreenCenter(0x140) and the bar window placed; no panel picture, back surface copy or fade. */
+void sv_RedrawScreen(void) {
+  d2_ClearSurface(d2_ScreenSurf);
+  sv_UpdateCityPanel(1, 0);
+  sv_SetScreenCenter(0x140);
+  d2_PlaceWindow(sv_BarWindow, 1);
+}
+#else
 void sv_RedrawScreen(void) {
   D2FADE *r;
 
@@ -1454,6 +1472,7 @@ void sv_RedrawScreen(void) {
   d2_BlitPart(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, d2_BackSurf, 0, 0,
               d2_ScreenSurf);
 }
+#endif
 /* 0x524100, enters the character c (index) into the first free (-1) of the 8 member slots of the group record
    g, unless he is a member already; a member slot holds the character's AICHAR.netId */
 
@@ -2091,9 +2110,9 @@ char sv_SetSkyLightColors(D3OBJECT *o, void *ctx) {
   int i;
 
   if (sv_WinterWx_idx == 0)
-    t = (o->objectFlags & 0x10) ? sv_SkyKeysAlt : sv_SkyKeys;
+    t = (o->objectFlags & D3OF_KEEPDIR) ? sv_SkyKeysAlt : sv_SkyKeys;
   else
-    t = (o->objectFlags & 0x10) ? sv_SkyKeysWinterAlt : sv_SkyKeysWinter;
+    t = (o->objectFlags & D3OF_KEEPDIR) ? sv_SkyKeysWinterAlt : sv_SkyKeysWinter;
   for (i = 0; i < 6; i++) {
     o->light->keys[i].color.x = t[i].rgb[0];
     o->light->keys[i].color.y = t[i].rgb[1];
@@ -3257,8 +3276,8 @@ char sv_CreateBannerCB(D3OBJECT *part, AIBLD *b) {
       o->kind = 4;
     }
     d3t_PlayAnim(o, "sonstiges\\sp_WIMPEL.baf", 1);
-    o->stateFlags = (o->stateFlags & 0xf7) | 0x44;
-    o->objectFlags &= 0xfd;
+    o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_S6 | D3OF_TRANSIENT1;
+    o->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   }
   return 1;
 }
@@ -4514,7 +4533,7 @@ void sv_HandleObjects(void) {
       if (strcmp(ai_PickedObject->name, "tp_TUER") == 0 ||
           (cls != 0 && cls->type == 6) || sv_HoverContact != 0)
         door = 1;
-      if ((ai_PickedObject->objectFlags & 1) != 0 && door == 0) {
+      if ((ai_PickedObject->D3OF_SAVEDPOSE_B & D3OF_SAVEDPOSE) != 0 && door == 0) {
         d3t_PlaceAtObject(ai_PickedObject, ai_CameraStep);
         sv_FocusObject = ai_PickedObject;
         if (ai_PickedObject != 0 && ai_PickedObject->events != 0 &&
@@ -6001,6 +6020,8 @@ void sv_SetStatusText(char *s) {
    labels are the n string arguments; every button is as wide as the widest label + 0x20, the ids go to out[]. The
    buttons are spread evenly over the window's width, or, when they do not fit, put side by side 8 apart and centred */
 
+/* tl:0x51c350, draft: the TL keeps wmax in ecx across the width step (ours reloads it from the frame); the code
+   is otherwise the exe's. */
 void sv_ButtonRow(int f, int y, int *out, int n, ...) {
   char labels[0x20][0x40];
   D2WIN *win;
@@ -6441,7 +6462,9 @@ SVBOOK *sv_OpenBook(char *model, char *at, signed char n, ...) {
   } else {
     bk->hidden = 0;
   }
-  bk->obj->state &= ~0x20;
+#ifndef DCP_TARGET_tl /* the TL has no normals bit (include/d3.h D3OBJBITS); sv_OpenBook tl:0x51d530 differs here */
+  bk->obj->state &= ~D3OF_NORMALS;
+#endif
   d3_RelightObject(bk->obj);
   bk->npages = n;
   bk->page = 0;
@@ -6473,6 +6496,8 @@ SVBOOK *sv_OpenBook(char *model, char *at, signed char n, ...) {
    when it had one), clears and closes the npages page views, removes the two buttons, restores the w-buffer state
    (the zbuffer of the opening) and plays the closing sound "Zuklappen_s"; frees the record */
 
+/* tl:0x51d820: the TL form is not written: before the copy is deleted it gives each texture handle of the book's
+   surface back the texture it had (where it is a page's view texture: D2VIEW pageTex, tl:0x51d887 .. 0x51d8d6). */
 void sv_CloseBook(SVBOOK *bk) {
   int i, *p;
 

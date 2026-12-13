@@ -81,7 +81,11 @@ D3OBJECT *d3_CreateObject(D3OBJECT *a, const D3VECTOR *pos, const D3VECTOR *rot,
           tex = (struct TSTEXTURE **)obj->material->surf[i].texHandles;
           for (; n > 0; n--, tex++)
             if (*tex)
+#ifdef DCP_TARGET_tl
+              tex_Reload(*tex);
+#else
               tex_Reload(*tex, 0);
+#endif
         }
       }
       d3_SetObjectPos(obj, pos);
@@ -114,6 +118,7 @@ char d3if_SelectTextureSet(D3OBJECT *obj, D3SURF *surf, unsigned char set,
   if (set == surf->texSet)
     return 1;
   obj->state |= 4;
+#ifndef DCP_TARGET_tl /* the TL's D3MESH has no mirror copy (d3.h; d3if_SelectTextureSet tl:0x43ae80) */
   obj->material->mirrorSource = 0;
   if (obj->material->mirrorPoints) {
     mem_Free(obj->material->mirrorPoints);
@@ -123,6 +128,7 @@ char d3if_SelectTextureSet(D3OBJECT *obj, D3SURF *surf, unsigned char set,
     mem_Free(obj->material->mirrorPolys);
     obj->material->mirrorPolys = 0;
   }
+#endif
   ops = surf->mesh;
   if (set < ops->nsets) {
     for (i = 0; i < ops->ntex; i++) {
@@ -136,7 +142,11 @@ char d3if_SelectTextureSet(D3OBJECT *obj, D3SURF *surf, unsigned char set,
 
           replaced = 0;
           if (reload)
+#ifdef DCP_TARGET_tl
+            tex_Reload(tex);
+#else
             tex_Reload(tex, 0);
+#endif
           ((struct TSTEXTURE **)surf->texHandles)[i] = tex;
           t = surf->tris;
           for (j = 0; j < surf->ntris; j++, t++)
@@ -263,9 +273,15 @@ char d3if_Reload(D3OBJECT *obj, char *name) {
     d3_FreeMesh(obj);
     d3io_LoadObject(name, name);
     d3_AttachMesh(obj, 0, name);
+#ifdef DCP_TARGET_tl
+    tex_ReloadAll(0);
+#else
     tex_ReloadAll(0, 0);
+#endif
     if (obj->material && obj->material->surf[0].mesh) {
+#ifndef DCP_TARGET_tl /* the TL's (tl:0x43b1e0) does not relight (the hardware lights) */
       d3_RelightObject(obj);
+#endif
       return 1;
     }
   }
@@ -299,7 +315,9 @@ void d3if_Reset(void) {
   d3_SunColor.x = 0;
   d3_SunColor.y = 0;
   d3_SunColor.z = 0;
+#ifndef DCP_TARGET_tl /* the TL keeps no grey of the ambient colour (the software lighting's) */
   d3if_Gray = 200.0f;
+#endif
   d3_AmbientColor.x = 200.0f;
   d3_AmbientColor.y = 200.0f;
   d3_AmbientColor.z = 200.0f;
@@ -354,7 +372,9 @@ char d3if_InitScene(D3SCENE *s) {
     s->first = s->last = s->cam = cam;
     s->parHead = &d3_ParEnd;
     s->parTail = &d3if_ParLst;
+#ifndef DCP_TARGET_tl /* no hardware in the TL's D3SCENE (include/d3_types.h) */
     s->hardware = d3_Hardware;
+#endif
     s->sceneFlags = 0;
     s->amb.x = 200.0f;
     s->amb.y = 200.0f;
@@ -400,11 +420,15 @@ void d3if_PrecacheCB(D3OBJECT *obj) {
   if (info && info->mesh) {
     n = info->mesh->ntex;
     tex = info->texHandles;
+#ifndef DCP_TARGET_tl /* tl:0x43b6c0, open: the TL's preloads each texture not yet precached (tl:0x54 bit 0x40) through
+                         IDirect3DBaseTexture8::PreLoad (vtable 0x24), which needs <d3d8.h> in this unit (it includes
+                         <d3d.h> through dd_vesa_types.h) */
     for (i = 0; i < n; i++)
       if (tex[i] && tex[i]->d3dtex && !tex[i]->precached) {
         d3d_PrecacheTexture(tex[i]->d3dtex);
         tex[i]->precached = 1;
       }
+#endif
   }
 }
 /* 0x447860, precaches the textures of all objects (inside Begin/EndScene) and prerenders the map */
@@ -412,6 +436,12 @@ void d3if_PrecacheCB(D3OBJECT *obj) {
 void d3if_Prerender(char map) {
   unsigned int i;
 
+#ifdef DCP_TARGET_tl
+  /* tl:0x43b680, the TL's: clears the slots' precached bit (0x40) and precaches; no scene, no map prerender */
+  for (i = 0; i < d3_TexCount; i++)
+    tst_Textures[i].bits &= 0xbf;
+  d3_ForEachObject2(d3_DefaultScene, 0, 0x40, d3if_PrecacheCB);
+#else
   for (i = 0; i < d3_TexCount; i++)
     tst_Textures[i].bits &= 0x7f;
   d3d_Device->lpVtbl->BeginScene(d3d_Device);
@@ -419,6 +449,7 @@ void d3if_Prerender(char map) {
   if (d3_Terrain && map)
     d3fl_Prerender(d3_Terrain);
   d3d_Device->lpVtbl->EndScene(d3d_Device);
+#endif
 }
 /* 0x4478e0, makes scene `index` the current one: saves the engine's global state into the old scene and
    loads the new scene's; with `keep` the objects, sky and map of the old state stay as they are */
@@ -467,7 +498,9 @@ char d3if_SelectScene(int index, char keep) {
             sizeof(d3_Scenes_afa5[d3_CurrentScene].fogs));
     d3_Scenes_afa5[d3_CurrentScene].state0 = d3if_SceneState0;
     d3_Scenes_afa5[d3_CurrentScene].state1 = d3if_SceneState1;
+#ifndef DCP_TARGET_tl
     d3_Scenes_afa5[d3_CurrentScene].hardware = d3_Hardware;
+#endif
     cam = d3if_MegaCam;
     d3_Scenes_afa5[d3_CurrentScene].cam = cam;
     if (cam) {
@@ -496,8 +529,10 @@ char d3if_SelectScene(int index, char keep) {
     d3_SunColor.x = d3_Scenes_afa5[index].sun.x;
     d3_SunColor.y = d3_Scenes_afa5[index].sun.y;
     d3_SunColor.z = d3_Scenes_afa5[index].sun.z;
+#ifndef DCP_TARGET_tl
     d3if_Gray = d3_AmbientColor.x * 0.3f + d3_AmbientColor.y * 0.59f +
                 d3_AmbientColor.z * 0.11f;
+#endif
     D3_COPY_TO(offset d3if_Fog, d3_Scenes_afa5[index].fogs,
                sizeof(d3_Scenes_afa5[index].fogs));
     D3_COPY_TO(offset d3i_Levels_arr, d3_Scenes_afa5[index].levels,
@@ -586,7 +621,9 @@ char d3if_ClearScene(int index) {
 char d3if_MoveCB(D3OBJECT *obj, D3IFMOVE *m) {
   D3PARTSYS *p, *next;
 
+#ifndef DCP_TARGET_tl /* the TL's (tl:0x43bd00) keeps no light records (the hardware lights) */
   d3_ForEachObject(m->from, 0, 7, (D3OBJECTCB)d3_LightRemoveRecords, obj);
+#endif
   obj->scene = m->to;
   for (p = m->from->parHead; p != &d3_ParEnd; p = next) {
     next = p->next;
@@ -645,7 +682,9 @@ char d3if_MoveObject(D3OBJECT *obj, D3SCENE *from, D3SCENE *to) {
   o->next = obj;
   obj->prev = o;
   to->last = obj;
+#ifndef DCP_TARGET_tl /* the TL's (tl:0x43bd50) builds no geometry (the stock object's D3DX mesh is drawn) */
   d3_InflateObject(obj);
+#endif
   if (to == d3_DefaultScene) {
     d3_TopFirst = to->first;
     d3_TopLast = to->last;
@@ -669,6 +708,13 @@ struct TSTEXTURE *d3if_LoadSprite(char *name, char glow) {
   memset(&f, 0, sizeof f);
   f.bits.alpha = 0x7f;
   f.bits.glow = glow;
+#ifdef DCP_TARGET_tl
+  /* the TL's (tl:0x46bdd0) asks no device or card */
+  t = tex_Load(name, f.raw, 0, 0);
+  if (t)
+    tex_Reload(t);
+  return t;
+#else
   if (d3d_Device && (d3d_UsedCard.info.alphablend)) {
     t = tex_Load(name, f.raw, 0, 0);
     if (t)
@@ -676,6 +722,7 @@ struct TSTEXTURE *d3if_LoadSprite(char *name, char glow) {
     return t;
   }
   return 0;
+#endif
 }
 
 #define D3D_VERTEX_STRUCT D3DFVF_TLVERTEX
@@ -700,12 +747,22 @@ char d3if_DrawSprite(TSTEXTURE *t, int x, int y, float angle, float sx,
   h = d3d_ViewH;
   vx = d3d_ViewX;
   vy = d3d_ViewY;
+#ifdef DCP_TARGET_tl /* ours, for clang (the zig build): the TL's d3d_SetViewport sets the projection too; this keeps
+                       the current one (not TL code: the TL's d3if_DrawSprite is not reconstructed) */
+  d3d_SetViewport(d3d_Fov, d3d_Aspect, (float)dd_WVar, (float)dd_HVal, 0, 0, d3d_Near, d3d_Far);
+#else
   d3d_SetViewport((float)dd_WVar, (float)dd_HVal, 0, 0, d3d_Near, d3d_Far);
+#endif
   d3_BeginScene(0, 0, 0);
   D3_ZERO(TurboBuffer, sizeof TurboBuffer);
   /* clang-format off */
+#ifdef DCP_TARGET_tl /* the TL's TSTEXTURE has no surftext (include/ts_texture.h); this function's TL form is not placed yet */
+#line 973
+  D3DCHECK(d3d_Device->lpVtbl->SetTexture(d3d_Device, 0, (void *)t->d3dtex));
+#else
 #line 973
   D3DCHECK(d3d_Device->lpVtbl->SetTexture(d3d_Device, 0, t->surftext));
+#endif
   /* clang-format on */
   d3_SetBlendState(t->flags.b[0] < 0xff, t->flags.b[2] & 1,
                    (t->flags.b[2] >> 1) & 1);
@@ -745,7 +802,11 @@ char d3if_DrawSprite(TSTEXTURE *t, int x, int y, float angle, float sx,
   D3DCHECK(d3d_Device->lpVtbl->DrawPrimitive(d3d_Device, D3DPT_TRIANGLEFAN, D3D_VERTEX_STRUCT, (void*) &TurboBuffer, 4, D3DDP_WAIT));
   /* clang-format on */
   d3_EndScene();
+#ifdef DCP_TARGET_tl
+  d3d_SetViewport(d3d_Fov, d3d_Aspect, w, h, vx, vy, d3d_Near, d3d_Far);
+#else
   d3d_SetViewport(w, h, vx, vy, d3d_Near, d3d_Far);
+#endif
   d3_Busy--;
   return 1;
 }
@@ -829,7 +890,7 @@ char d3if_ScreenBox(D3OBJECT *obj, D3RECT *r) {
     }
     if (obj->material && !(obj->material->flags & 0x40) && (info = obj->info) &&
         info->mesh) {
-      d3_UpdateWorldMatrix(obj, (obj->state & 0x80) ? 0 : d3_pCamera, 0);
+      d3_UpdateWorldMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 0);
       b = info->mesh->GetBox(obj, info, &obj->material->cameraMatrix);
       r->top = 0x10000;
       r->left = 0x10000;
@@ -866,17 +927,17 @@ void d3if_CreateCameras(void) {
     d3_SetObjectPosXYZ(d3if_CamOben, 0, 256.0f, 0);
     d3_SetObjectRotXYZ(d3if_CamOben, -1.57079637f, 0, 0);
     d3_LinkTop(d3if_CamOben);
-    d3if_CamOben->objectFlags &= 0xfd;
+    d3if_CamOben->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
     d3if_CamVorne = d3_SpawnObject(3, "Vorne");
     d3_SetObjectPosXYZ(d3if_CamVorne, 0, 0, -256.0f);
     d3_SetObjectRotXYZ(d3if_CamVorne, 0, 0, 0);
     d3_LinkTop(d3if_CamVorne);
-    d3if_CamVorne->objectFlags &= 0xfd;
+    d3if_CamVorne->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
     d3if_CamSeite = d3_SpawnObject(3, "Seite");
     d3_SetObjectPosXYZ(d3if_CamSeite, 256.0f, 0, 0);
     d3_SetObjectRotXYZ(d3if_CamSeite, 0, 1.57079637f, 0);
     d3_LinkTop(d3if_CamSeite);
-    d3if_CamSeite->objectFlags &= 0xfd;
+    d3if_CamSeite->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   }
 }
 /* 0x448a50, clears the viewport (and refreshes the screen) when the scene wants it: with the fog colour
@@ -884,6 +945,7 @@ void d3if_CreateCameras(void) {
 
 void d3if_ClearView(void) {
   if (d3_EngineReady && d3_Busy <= 0) {
+#ifndef DCP_TARGET_tl /* the TL's (tl:0x43c460) only draws the frame (the device clears) */
     if (d3_Hardware) {
       d3d_Clear(&d3engine_ViewportInfo);
     } else {
@@ -891,6 +953,7 @@ void d3if_ClearView(void) {
         dd_Clear(&d3engine_ViewportInfo, GetBValue(d3_fog_color.col),
                  GetGValue(d3_fog_color.col), GetRValue(d3_fog_color.col));
     }
+#endif
     d3_Frame(0x40, 1, 1);
   }
 }
@@ -1393,7 +1456,9 @@ char d3_SetLightKeyCB(D3OBJECT *obj, float *time) {
   return 1;
 }
 /* 0x449de0, sets the day-time light set `set` blended towards the next one by t (0..1): the lights,
-   the ambient colour (times scale), the sun colour, the fog sets and the sky colour */
+   the ambient colour (times scale), the sun colour, the fog sets and the sky colour.
+   tl:0x43daf0: no grey of the ambient colour. Draft (tl): d3_SunColor is the stub in src/tl/d8_vesa.c (the image's
+   tl:0x6619e4, layout), and the sky colour's n / set take the other registers (esi / edi). */
 
 char d3_SetLightSet(unsigned int set, float t, float scale, char calc) {
   float time, u;
@@ -1419,8 +1484,10 @@ char d3_SetLightSet(unsigned int set, float t, float scale, char calc) {
     d3_AmbientColor.x *= scale;
     d3_AmbientColor.y *= scale;
     d3_AmbientColor.z *= scale;
+#ifndef DCP_TARGET_tl
     d3if_Gray = d3_AmbientColor.x * 0.3f + d3_AmbientColor.y * 0.59f +
                 d3_AmbientColor.z * 0.11f;
+#endif
     d.x = d3i_Levels_arr[n].sun.x - d3i_Levels_arr[set].sun.x;
     d.y = d3i_Levels_arr[n].sun.y - d3i_Levels_arr[set].sun.y;
     d.z = d3i_Levels_arr[n].sun.z - d3i_Levels_arr[set].sun.z;
