@@ -169,9 +169,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "rmsg.h"
 #include "d3_fl.h"
 #include "rt.h"   /* d2_OpenForm, d2_SetObjValue, d2_RadioAdd ..: the form calls of the round report and the dialogs */
-#ifdef REA_SDL3
-#include "sdl3_platform.h" /* -Dsdl3: the window and its message loop */
-#endif
+#include "sdl3_platform.h" /* the window and its event loop */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -202,15 +200,10 @@ void main_PaintWindow(HWND wnd, int x, int y, char *text, int len, COLORREF col)
 #endif
   EndPaint(wnd, &ps);
 }
-/* 0x531670, destroys the game window and unregisters its class "Die Gilde" */
+/* 0x531670, destroys the game window (SDL3's; the original also unregistered its class "Die Gilde") */
 
 void main_DestroyWindow(void) {
-#ifdef REA_SDL3 /* the window is SDL3's (src/sdl3/sdl3_platform.c) */
   sdl3_DestroyWindow();
-#else
-  DestroyWindow(main_Window);
-  UnregisterClassA("Die Gilde", (HINSTANCE)main_pInstance);
-#endif
 }
 /* 0x531690, shuts the screen / render side down: closes the video mode flag, marks the d2 layer active, frees the item
    list surfaces, saves the options, exits the 2D layer, deselects the scene, frees the snow mipmaps and shuts the 3D
@@ -269,10 +262,11 @@ void main_Exit(void) {
     main_SetScreenSaver(1);
 }
 
-/* 0x531780, the window procedure of "Die Gilde": WM_DESTROY / WM_CLOSE post the quit message, WM_PAINT / WM_MOUSEWHEEL validate the window, WM_SYSCOLORCHANGE revalidates and repaints the screen
-   (d2_BlitPart copies the back surface 0x6ed92c onto the screen surface 0x6ed924) when both surfaces are set, WM_ACTIVATEAPP restores the screen and reacquires the sound on activation (after
-   the flip waits) and releases everything on deactivation (window to the bottom of the z order), 0x218 with wparam 0 answers the magic 0x424d5144 ("DQMB"), 0x7e7 reacquires the sound;
-   everything else goes to DefWindowProc. The surfaces are read from their globals at every use, like the original */
+/* 0x531780's WM_ACTIVATEAPP (the window procedure of "Die Gilde" in the original; the window is SDL3's now, and
+   sdl3_PumpEvents calls this on focus gained / lost): on activation the screen is restored (after the flip waits)
+   and input and sound are reacquired; on deactivation everything is released, the game paused and the window sent
+   to the bottom of the z order. The surfaces are read from their globals at every use, like the original. The
+   window procedure's other messages are SDL3's (close, paint, power) or gone with the Win32 window */
 #ifdef DCP_TARGET_tl
 /* the TL's device reset path (d8_vesa.h, d3_engine.c, d2.c, shp.c, d3_tools.c: main.c is on the exe's <d3d.h>) */
 long d8_TestCooperativeLevel(void); /* tl:0x419740 (HRESULT) */
@@ -286,145 +280,43 @@ void d2_ResetRenderTarget(void);    /* tl:0x469270 */
 int d2_ExitShapes(void);            /* tl:0x46b4a0 */
 int d2_ResetShapes(void);           /* tl:0x46be40 */
 void d2_HidePicture(void);          /* tl:0x45d790 */
-/* tl:0x51fb20, the TL's: WM_SYSCOLORCHANGE clears the screen surface; on activation a lost device (neither E_FAIL nor
-   D3D_OK from TestCooperativeLevel) is waited for until it can be reset (D3DERR_DEVICENOTRESET, 250 ms steps), then
-   everything in the default pool is released, the device reset (d3_ResetDevice) and the buffers made again */
-LRESULT CALLBACK main_WindowProc(HWND hwnd, UINT msg, WPARAM wparam,
-                                 LPARAM lparam) {
-  switch (msg) {
-  case 0x2:
-  case 0x10:
-    PostQuitMessage(0);
-    return 0;
-  case 0xf:
-    ValidateRect(hwnd, 0);
-    return 0;
-  case 0x14:
-    ValidateRect(hwnd, 0);
-    if (d2_ScreenSurf != 0)
-      d2_ClearSurface(d2_ScreenSurf);
-    return 1;
-  case 0x1c:
-    if (wparam != 0) {
-      if (main_Inactive != 0) {
-        if (main_ScreenOpen != 0) {
-          if (d8_TestCooperativeLevel() != E_FAIL && d8_TestCooperativeLevel() != 0) {
-            while (d8_TestCooperativeLevel() != (long)0x88760869) /* D3DERR_DEVICENOTRESET */
-              Sleep(250);
-            d3t_ReleaseWeatherBuffers();
-            d2_LostScreenSurface();
-            d2_LostRenderTarget();
-            d2_ExitShapes();
-            d3_ResetDevice();
-            d2_ResetShapes();
-            d2_ResetRenderTarget();
-            d2_ResetScreenSurface();
-            d3t_CreateWeatherBuffers();
-          }
-          tb_Paused = 0;
-          sfx_ReacquireAll(hwnd, 0x7e7);
-          di_AcquireMouse(1);
-          di_AcquireKeyboard(1);
+/* tl:0x51fb20's WM_ACTIVATEAPP, the TL's: on activation a lost device (neither E_FAIL nor D3D_OK from
+   TestCooperativeLevel) is waited for until it can be reset (D3DERR_DEVICENOTRESET, 250 ms steps), then everything
+   in the default pool is released, the device reset (d3_ResetDevice) and the buffers made again */
+void main_ActivateApp(int active) {
+  if (active != 0) {
+    if (main_Inactive != 0) {
+      if (main_ScreenOpen != 0) {
+        if (d8_TestCooperativeLevel() != E_FAIL && d8_TestCooperativeLevel() != 0) {
+          while (d8_TestCooperativeLevel() != (long)0x88760869) /* D3DERR_DEVICENOTRESET */
+            Sleep(250);
+          d3t_ReleaseWeatherBuffers();
+          d2_LostScreenSurface();
+          d2_LostRenderTarget();
+          d2_ExitShapes();
+          d3_ResetDevice();
+          d2_ResetShapes();
+          d2_ResetRenderTarget();
+          d2_ResetScreenSurface();
+          d3t_CreateWeatherBuffers();
         }
-        main_Inactive = 0;
-        return 0;
+        tb_Paused = 0;
+        sfx_ReacquireAll(main_Window, SDL3_MSG_SFX_REACQUIRE);
+        di_AcquireMouse(1);
+        di_AcquireKeyboard(1);
       }
-    } else {
-      if (main_Inactive != 1) {
-        main_Inactive = 1;
-        if (main_ScreenOpen != 0) {
-          di_AcquireMouse(0);
-          di_AcquireKeyboard(0);
-          sfx_ReleaseAll();
-          tb_Paused = 1;
-        }
-        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, 3);
-        return 0;
-      }
+      main_Inactive = 0;
     }
-    return 0;
-  case 0x20a:
-    ValidateRect(hwnd, 0);
-    return 1;
-  case 0x218:
-    if (wparam == 0)
-      return 0x424d5144;
-    break;
-  case 0x7e7:
-    sfx_Reacquire((SFXDRIVER *)wparam, hwnd, 0x7e7);
-    return 0;
-  }
-  return DefWindowProcA(hwnd, msg, wparam, lparam);
-}
-#else
-LRESULT CALLBACK main_WindowProc(HWND hwnd, UINT msg, WPARAM wparam,
-                                 LPARAM lparam) {
-  switch (msg) {
-  case 0x2:
-  case 0x10:
-    PostQuitMessage(0);
-    return 0;
-  case 0xf:
-    ValidateRect(hwnd, 0);
-    return 0;
-  case 0x14:
-    ValidateRect(hwnd, 0);
-    if (d2_ScreenSurf != 0 && d2_BackSurf != 0)
-      d2_BlitPart(0, 0, d2_ScreenSurf->w, d2_ScreenSurf->h, d2_BackSurf, 0, 0,
-                  d2_ScreenSurf);
-    return 1;
-  case 0x1c:
-    if (wparam != 0) {
-      if (main_Inactive != 0) {
-        if (main_ScreenOpen != 0) {
-          while (dd_Restore() == 0)
-            ;
-          while (d3_Hardware != 0 && d3d_Restore() == 0)
-            ;
-          d2_FlushDirty();
-          if (d2_LockSurface(d2_ScreenSurf) != 0) {
-            d2_BlitPart(0, 0, d2_ScreenSurf->w, d2_ScreenSurf->h, d2_BackSurf,
-                        0, 0, d2_ScreenSurf);
-            d2_DrawObjects();
-            d2_UnlockSurface(d2_ScreenSurf);
-            dd_Flip();
-            d2_BlitPart(0, 0, d2_ScreenSurf->w, d2_ScreenSurf->h, d2_BackSurf,
-                        0, 0, d2_ScreenSurf);
-          }
-          tb_Paused = 0;
-          sfx_ReacquireAll(hwnd, 0x7e7);
-          di_AcquireMouse(1);
-          di_AcquireKeyboard(1);
-        }
-        main_Inactive = 0;
-        return 0;
-      }
-    } else {
-      if (main_Inactive != 1) {
-        main_Inactive = 1;
-        if (main_ScreenOpen != 0) {
-          di_AcquireMouse(0);
-          di_AcquireKeyboard(0);
-          sfx_ReleaseAll();
-          tb_Paused = 1;
-        }
-        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, 3);
-        return 0;
-      }
+  } else if (main_Inactive != 1) {
+    main_Inactive = 1;
+    if (main_ScreenOpen != 0) {
+      di_AcquireMouse(0);
+      di_AcquireKeyboard(0);
+      sfx_ReleaseAll();
+      tb_Paused = 1;
     }
-    return 0;
-  case 0x20a:
-    ValidateRect(hwnd, 0);
-    return 1;
-  case 0x218:
-    if (wparam == 0)
-      return 0x424d5144;
-    break;
-  case 0x7e7:
-    sfx_Reacquire((SFXDRIVER *)wparam, hwnd, 0x7e7);
-    return 0;
+    SetWindowPos(main_Window, HWND_BOTTOM, 0, 0, 0, 0, 3);
   }
-  return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 #endif
 
@@ -922,56 +814,30 @@ int main_OpenEngine(void) {
   sv_PumpMessages();
   return 1;
 }
-/* 0x5324f0, registers the window class "Die Gilde" (the window procedure main_WindowProc, the icon 0x65, the arrow cursor, a black brush) and creates and shows the game window (title " <version text>"
-   built by main_BuildVersionString into the program's version buffer at ls_stPathSave + 0x120; a full screen topmost popup for the mode 3, else a captioned window that is resized so its client area is
-   ai_ScreenModeW x ai_ScreenModeH and centred on the work area); returns 1 on success */
+/* 0x5324f0, creates and shows the game window, SDL3's (sdl3_CreateWindow; the original registered the window class
+   "Die Gilde" with main_WindowProc): title " <version text>" built by main_BuildVersionString into the program's
+   version buffer at ls_stPathSave + 0x120; a full screen topmost borderless window for the full screen mode, else a
+   captioned window that is resized so its client area is ai_ScreenModeW x ai_ScreenModeH and centred on the work
+   area; returns 1 on success */
 
 int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
-  WNDCLASSA wc;
   RECT rc, work;
   char title[0x80];
-  DWORD style, exs;
   int w, h, nw, nh;
 
-  memset(&wc, 0, sizeof(wc));
-  wc.style = 0;
-  wc.lpfnWndProc = main_WindowProc;
-  wc.cbClsExtra = 0;
-  wc.cbWndExtra = 0;
-  wc.hInstance = inst;
-  wc.hIcon = LoadIconA(inst, (LPCSTR)0x65);
-  wc.hCursor = LoadCursorA(0, IDC_ARROW);
-  wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-  wc.lpszMenuName = 0;
-  wc.lpszClassName = "Die Gilde";
-#ifndef REA_SDL3 /* SDL3 registers its own window class */
-  if (RegisterClassA(&wc) == 0)
-    return 0;
-#endif
   main_BuildVersionString(ls_stPathSave.version);
   sprintf(title, " %s", ls_stPathSave.version);
   SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
   w = work.right - work.left;
   h = work.bottom - work.top;
   if (mode == MAIN_MODE_FULLSCREEN) {
-    style = WS_POPUP | WS_VISIBLE | 0x12000000;
-    exs = WS_EX_TOPMOST;
     work.top = 0;
     work.left = 0;
     w = work.right;
     h = work.bottom;
-  } else {
-    style = 0x6000000;
-    exs = 0;
   }
-#ifdef REA_SDL3 /* an SDL3 window, its Win32 handle kept: everything below and the rest of the game use it as before */
-  (void)style;
-  (void)exs;
+  /* its Win32 handle: everything below and the rest of the game use it as the original's window */
   main_Window = sdl3_CreateWindow(title, mode == MAIN_MODE_FULLSCREEN, work.left, work.top, w, h);
-#else
-  main_Window = CreateWindowExA(exs, "Die Gilde", title, style, work.left,
-                                work.top, w, h, 0, 0, inst, 0);
-#endif
   if (main_Window == 0)
     return 0;
   ShowWindow(main_Window, SW_SHOW);

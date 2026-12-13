@@ -20,7 +20,6 @@ pub fn build(b: *std.Build) void {
     const frame_dump = b.option(bool, "frame-dump", "frame dumps (dd_vesa, d3_d3d, shp, gfx, d2)") orelse false;
     const debt_warnings = b.option(bool, "debt-warnings", "show the ~410 loose-typing warnings of the decompilation") orelse false;
     const dxsdk81 = b.option([]const u8, "dxsdk81", "the DirectX 8.1 SDK (the TL links its d3dx8.lib)") orelse "C:/Tools/DXSDK81";
-    const sdl3 = b.option(bool, "sdl3", "the TL's window and message loop on SDL3 (REA_SDL3, src/sdl3/)") orelse false;
     const sdl3_dir = b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: .toolchain/sdl3, tools/bootstrap)") orelse
         (b.root.joinString(b.graph.arena, ".toolchain/sdl3") catch @panic("OOM"));
     // the package's 32-bit half: include/, lib/libSDL3.dll.a, bin/SDL3.dll
@@ -44,25 +43,23 @@ pub fn build(b: *std.Build) void {
     // make zig's start code add its own.
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
-    // ---- the C half: three artifacts, one source tree ----------------------------------------------------
-    // GildeGold.exe (DirectDraw / Direct3D 6), GildeGold_TL.exe (the same game on Direct3D 8: src/tl/ replaces
-    // some of the exe's units) and server.dll (the network game's host: src/srv/ and some of the exe's units). The
-    // sources tell them apart by DCP_TARGET_exe / _tl / _server, as upstream's build defines them.
+    // ---- the C half: two artifacts, one source tree ------------------------------------------------------
+    // GildeGold_TL.exe (the game on Direct3D 8: the units in src/, a file in src/tl/ in place of its namesake) and
+    // server.dll (the network game's host: src/srv/ and some of the game's units). The sources tell them apart by
+    // DCP_TARGET_tl / _server, as upstream's build defines them; upstream's third, GildeGold.exe (DirectDraw /
+    // Direct3D 6, DCP_TARGET_exe), is not built.
     const c_flags = cFlags(b, debt_warnings);
     var rea_macros: std.ArrayList([]const u8) = .empty;
     if (fix_16bpp) rea_macros.append(b.graph.arena, "REA_FIX_16BPP=1") catch @panic("OOM");
     if (frame_dump) rea_macros.append(b.graph.arena, "REA_FRAME_DUMP=1") catch @panic("OOM");
 
-    const exe_sources = exeSources(b);
-    const tl_sources = tlSources(b, exe_sources);
-    const exe_macros = concat(b, &.{
-        // The exe was written against the DirectX 6/7 SDK: DirectInputCreate is gone from the default (8) dinput.h.
-        // (The TL's di_input.c asks for 8 itself.)
-        &.{ "DCP_TARGET_exe=1", "DIRECTINPUT_VERSION=0x0700" },
-        rea_macros.items,
-    });
-    const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items, if (sdl3) &.{"REA_SDL3=1"} else &.{} });
-    const tl_sdl3_sources: []const []const u8 = if (sdl3) &.{"src/sdl3/sdl3_platform.c"} else &.{};
+    const tl_sources = tlSources(b, gameSources(b));
+    const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items });
+    // the window and its event loop on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through its import
+    // library (staged next to the exe)
+    const sdl3_sources: []const []const u8 = &.{"src/sdl3/sdl3_platform.c"};
+    const sdl3_include = b.pathJoin(&.{ sdl3_arch, "include" });
+    const sdl3_lib = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" });
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
 
     // Miles Sound System: no import library ships with it; build one from the definition file.
@@ -71,29 +68,12 @@ pub fn build(b: *std.Build) void {
     dlltool.addArg("-l");
     const mss32_lib = dlltool.addOutputFileArg("libmss32.a");
 
-    // GildeGold.exe
-    const exe_mod = cModule(b, target, c_flags, exe_sources, exe_macros);
-    exe_mod.addObject(zig_obj);
-    addGuidLibs(b, exe_mod);
-    exe_mod.addObjectFile(mss32_lib);
-    for ([_][]const u8{ "ddraw", "dinput", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
-        exe_mod.linkSystemLibrary(lib, .{});
-    const exe = b.addExecutable(.{ .name = "reguildx", .root_module = exe_mod });
-    exe.subsystem = .windows;
-    // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
-    exe.linker_dynamicbase = false;
-    b.installArtifact(exe);
-
     // GildeGold_TL.exe: Direct3D 8 (mingw's d3d8 / dinput8) and D3DX 8, a static library of the DirectX 8.1 SDK
     // (-Ddxsdk81: its lib/d3dx8.lib; include/dx8/d3dx8.h declares the part the TL uses)
-    const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, tl_sdl3_sources }), tl_macros);
+    const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }), tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
-    // -Dsdl3: the window and the message loop on SDL3 (src/sdl3/), linked to SDL3.dll through the package's import
-    // library (staged next to the exe)
-    if (sdl3) {
-        tl_mod.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "include" }) });
-        tl_mod.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" }) });
-    }
+    tl_mod.addIncludePath(.{ .cwd_relative = sdl3_include });
+    tl_mod.addObjectFile(.{ .cwd_relative = sdl3_lib });
     tl_mod.addObject(zig_obj);
     // a copy with the VC6 CodeView sections marked for removal (tools/coff_nodebug.zig: lld cannot read them)
     const coff_nodebug = b.addExecutable(.{
@@ -117,10 +97,11 @@ pub fn build(b: *std.Build) void {
         tl_mod.linkSystemLibrary(lib, .{});
     const tl = b.addExecutable(.{ .name = "reguildx_tl", .root_module = tl_mod });
     tl.subsystem = .windows;
+    // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
     tl.linker_dynamicbase = false;
     b.installArtifact(tl);
 
-    // server.dll: exports Init and Exit (src/server.def). The vfs is the Zig half's, as in the exe.
+    // server.dll: exports Init and Exit (src/server.def). The vfs is the Zig half's, as in the game.
     const server_mod = cModule(b, target, c_flags, &server_sources, server_macros);
     server_mod.addObject(zig_obj);
     for ([_][]const u8{ "ws2_32", "winmm", "user32", "kernel32" }) |lib|
@@ -133,7 +114,6 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(server);
 
-    b.step("exe", "build GildeGold.exe only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(exe, .{}).step);
     b.step("tl", "build GildeGold_TL.exe only (zig-out/bin/reguildx_tl.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
     b.step("server", "build server.dll only (zig-out/bin/server.dll)").dependOn(&b.addInstallArtifact(server, .{}).step);
 
@@ -151,13 +131,9 @@ pub fn build(b: *std.Build) void {
     cdb_run.addDirectoryArg(b.path("."));
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
-    // each file once, with the first artifact's macros that compiles it: the exe's, then the TL's and the server's own
+    // each file once, with the first artifact's macros that compiles it: the TL's, then the server's own
     const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const []const u8 }{
-        .{ .macros = exe_macros, .sources = exe_sources, .includes = &.{} },
-        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, tl_sdl3_sources }), .includes = if (sdl3)
-            concat(b, &.{ &.{"-Iinclude/dx8"}, &.{b.fmt("-I{s}", .{b.pathJoin(&.{ sdl3_arch, "include" })})} })
-        else
-            &.{"-Iinclude/dx8"} },
+        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ "-Iinclude/dx8", b.fmt("-I{s}", .{sdl3_include}) } },
         .{ .macros = server_macros, .sources = &server_sources, .includes = &.{} },
     };
     for (cdb_groups) |g| {
@@ -212,33 +188,24 @@ pub fn build(b: *std.Build) void {
     const stage_run = b.addRunArtifact(stager);
     stage_run.addArg(game_dir);
     stage_run.addDirectoryArg(run_dir);
-    stage_run.addArtifactArg(exe);
     stage_run.addArtifactArg(tl);
     stage_run.addArtifactArg(server);
     stage_run.addDirectoryArg(packed_dir);
-    if (sdl3) stage_run.addFileArg(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "bin", "SDL3.dll" }) });
+    stage_run.addFileArg(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "bin", "SDL3.dll" }) });
     stage_run.has_side_effects = true;
     const stage = b.step("stage", "build, then stage the run directory (links to the install, its own Resources and game.ini)");
     stage.dependOn(&stage_run.step);
     stage.dependOn(b.getInstallStep());
 
     // ---- run: stage, then start the staged game in its run directory (`zig build run -- DIRECTWINDOW`) --------
-    const game = std.Build.Step.Run.create(b, "run GildeGold.exe");
-    game.addFileArg(run_dir.path(b, "GildeGold.exe"));
+    const game = std.Build.Step.Run.create(b, "run GildeGold_TL.exe");
+    game.addFileArg(run_dir.path(b, "GildeGold_TL.exe"));
     game.addPassthruArgs();
     game.setCwd(run_dir);
     game.expectExitCode(1); // a normal quit exits with 1
     game.has_side_effects = true;
     game.step.dependOn(stage);
-    b.step("run", "stage, then start the game (arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
-
-    const game_tl = std.Build.Step.Run.create(b, "run GildeGold_TL.exe");
-    game_tl.addFileArg(run_dir.path(b, "GildeGold_TL.exe"));
-    game_tl.addPassthruArgs();
-    game_tl.setCwd(run_dir);
-    game_tl.has_side_effects = true;
-    game_tl.step.dependOn(stage);
-    b.step("run-tl", "stage, then start the TL game (GildeGold_TL.exe; arguments after --)").dependOn(&game_tl.step);
+    b.step("run", "stage, then start the game (GildeGold_TL.exe; arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
 
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
@@ -332,16 +299,17 @@ const server_sources = [_][]const u8{
     "src/srv/f3gm.c",    "src/srv/f3gmt.c",
 };
 
-/// The server's units directly in src/ that are not the exe's.
+/// The server's units directly in src/ that are not the game's.
 const server_only = [_][]const u8{ "src/lb.c", "src/server_main.c" };
 
-/// The exe's units the TL does without (upstream's CMakeLists.txt, the TL's units): dd_vesa (src/tl/d8_vesa.c in its
+/// The units directly in src/ the TL does without (upstream's CMakeLists.txt, the TL's units): dd_vesa (src/tl/d8_vesa.c in its
 /// place), d3_shade (d3_light's in the TL), dd_color (d8_vesa's), surf and shp_asm (DirectDraw surface scaling and the
 /// 8-bit shape blitters: no code, data or caller in the TL).
 const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/shp_asm.c" };
 
-/// GildeGold.exe: every .c file directly in src/ but the server's own (a C file moved to Zig is simply deleted).
-fn exeSources(b: *std.Build) []const []const u8 {
+/// The game's units: every .c file directly in src/ but the server's own (a C file moved to Zig is simply deleted);
+/// tlSources puts src/tl/'s in place of their namesakes.
+fn gameSources(b: *std.Build) []const []const u8 {
     var files: std.ArrayList([]const u8) = .empty;
     for (listCSources(b, "src")) |f| {
         if (!contains(&server_only, f)) files.append(b.graph.arena, f) catch @panic("OOM");
@@ -349,12 +317,12 @@ fn exeSources(b: *std.Build) []const []const u8 {
     return files.items;
 }
 
-/// GildeGold_TL.exe: the exe's units, a file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c),
+/// GildeGold_TL.exe: the game's units, a file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c),
 /// without tl_dropped.
-fn tlSources(b: *std.Build, exe_sources: []const []const u8) []const []const u8 {
+fn tlSources(b: *std.Build, game_sources: []const []const u8) []const []const u8 {
     const tl_own = listCSources(b, "src/tl");
     var files: std.ArrayList([]const u8) = .empty;
-    for (exe_sources) |f| {
+    for (game_sources) |f| {
         if (contains(&tl_dropped, f)) continue;
         const name = std.fs.path.basename(f);
         const replaced = for (tl_own) |t| {

@@ -29,9 +29,7 @@ struct VFSDIR;
 #include <mmsystem.h>
 #include <d3d.h>
 #include "gv.h"
-#ifdef REA_SDL3
-#include "sdl3_platform.h" /* -Dsdl3: the window and its message loop */
-#endif
+#include "sdl3_platform.h" /* the window and its event loop */
 #include "d3.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -7126,27 +7124,10 @@ void sv_PopTo(void (*cb)()) {
     }
   }
 }
-/* 0x52fb80, pumps the messages of the game window main_Window (reading them into sv_MessageTbl): WM_QUIT sets main_QuitProgram; returns 1 */
+/* 0x52fb80, pumps the game window's events: SDL3's event loop (sdl3_PumpEvents; the original's PeekMessageA /
+   GetMessageA loop on main_Window, WM_QUIT setting main_QuitProgram); returns 1 */
 
-int sv_PumpMessages(void) {
-  int r;
-
-#ifdef REA_SDL3 /* SDL3's event loop (src/sdl3/sdl3_platform.c) */
-  (void)r;
-  return sdl3_PumpEvents();
-#endif
-  r = PeekMessageA(&sv_MessageTbl, main_Window, 0, 0, 0);
-  while (r != 0) {
-    if (GetMessageA(&sv_MessageTbl, main_Window, 0, 0) == 0)
-      main_QuitProgram = 1;
-    else {
-      TranslateMessage(&sv_MessageTbl);
-      DispatchMessageA(&sv_MessageTbl);
-    }
-    r = PeekMessageA(&sv_MessageTbl, main_Window, 0, 0, 0);
-  }
-  return 1;
-}
+int sv_PumpMessages(void) { return sdl3_PumpEvents(); }
 
 int cm_FlushSendQueue();                              /* 0x4c3680 */
 int cm_ReceiveMessages();                             /* 0x4c3fd0 */
@@ -8244,7 +8225,6 @@ sv_QuickJump; /* 0x75e8c0, the info panel's flag (sv_QuickJump.panelFlag) and pe
 unsigned char sv_SelectionFlagsTab
     [0x300]; /* 0x75e920, the mirror of the character selection flags (byte i per character of ai_Chars) */
 int sv_SkyWorld_ptr; /* 0x75ec20 */
-MSG sv_MessageTbl; /* 0x75ec40, the window message sv_PumpMessages reads (PeekMessageA / GetMessageA) */
 AIOBJ *sv_SelectedItemObj; /* 0x75ec5c */
 SVACTIVITY sv_Activities
     [0x30]; /* 0x75ec80, the character activities the he.c scripts register (sv_RegisterActivity) */

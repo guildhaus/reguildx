@@ -8,21 +8,24 @@ of the DirectX 8.1 SDK.
 
 ## Artifacts
 
-One source tree, three artifacts, as upstream builds them (upstream's CMake build is not used here):
+One source tree, two artifacts (upstream's CMake build is not used here):
 
-- `reguildx.exe`, the game (`GildeGold.exe`): every `.c` file directly in `src/` but the server's own
-  (`lb.c`, `server_main.c`). `DCP_TARGET_exe`.
-- `reguildx_tl.exe`, the Direct3D 8 build (`GildeGold_TL.exe`): the exe's units, a file in `src/tl/` in place of
-  its namesake in `src/` (`d8_vesa.c` added), without `dd_vesa`, `d3_shade`, `dd_color`, `surf` and `shp_asm`.
-  `DCP_TARGET_tl`. Upstream's TL is unfinished: `src/tl/d8_vesa.c` stubs the exe's DirectDraw layer that units not
-  yet reconstructed still call, so it links but does not run as a game yet.
-- `server.dll`, the network game's host: `src/srv/` and some of the exe's units (`server_sources` in `build.zig`),
-  exports `Init` and `Exit` (`src/server.def`). `DCP_TARGET_server`. Its vfs is the Zig half's, as the exe's.
+- `reguildx_tl.exe`, the game (`GildeGold_TL.exe`, the Direct3D 8 build): every `.c` file directly in `src/` but
+  the server's own (`lb.c`, `server_main.c`), a file in `src/tl/` in place of its namesake in `src/` (`d8_vesa.c`
+  added), without `dd_vesa`, `d3_shade`, `dd_color`, `surf` and `shp_asm`, plus `src/sdl3/` (the window, see
+  SDL3 below). `DCP_TARGET_tl`. `src/tl/d8_vesa.c` still stubs a few functions of upstream's DirectDraw layer
+  that units not yet reconstructed call.
+- `server.dll`, the network game's host: `src/srv/` and some of the game's units (`server_sources` in
+  `build.zig`), exports `Init` and `Exit` (`src/server.def`). `DCP_TARGET_server`. Its vfs is the Zig half's, as
+  the game's.
 
-`zig build exe`, `zig build tl` and `zig build server` build one of them; `zig build` all three.
+Upstream also builds `GildeGold.exe` (DirectDraw / Direct3D 6, `DCP_TARGET_exe`); this build does not. Its code
+is still in the tree (the units the TL replaces or drops, the `DCP_TARGET_exe` branches).
+
+`zig build tl` and `zig build server` build one of them; `zig build` both.
 
 The TL needs D3DX 8, which was a static library of the DirectX 8.1 SDK (`d3dx8.lib`) and is in neither mingw-w64
-nor zig. The TL links the SDK's library (`-Ddxsdk81`), so **the TL, unlike the exe and the server, needs the
+nor zig. The TL links the SDK's library (`-Ddxsdk81`), so **the TL, unlike the server, needs the
 DirectX 8.1 SDK's `lib/d3dx8.lib`**. Around it:
 
 - `include/dx8/d3dx8.h`: the part of D3DX 8 the TL calls, declared as the SDK does (mingw-w64 has no D3DX 8
@@ -67,7 +70,7 @@ The entry point stays the C `WinMain`, which is why the Zig half is an object an
 
 - Zig 0.17.1
 - for the TL only: the DirectX 8.1 SDK's `lib/d3dx8.lib` (`-Ddxsdk81`)
-- for `-Dsdl3` only: SDL3's MinGW development package (`tools\bootstrap.cmd` installs it into `.toolchain/sdl3`)
+- SDL3's MinGW development package (`tools\bootstrap.cmd` installs it into `.toolchain/sdl3`)
 
 On Windows, `tools\bootstrap.cmd` installs the pinned version into `.toolchain/zig` in the repository
 (gitignored). It needs no admin rights and changes nothing outside the repository (no `PATH`, no
@@ -78,10 +81,9 @@ the pinned version and checksum are at the top of `tools/bootstrap.ps1`. Delete 
 
 ```bat
 tools\bootstrap.cmd
-.toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe, reguildx_tl.exe, server.dll (+ .pdb)
+.toolchain\zig\zig build                              :: -> zig-out/bin/reguildx_tl.exe, server.dll (+ .pdb)
 .toolchain\zig\zig build stage                        :: and the assets, and stage zig-out/run
-.toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there
-.toolchain\zig\zig build run-tl -- DIRECTWINDOW       :: the same with the TL exe (GildeGold_TL.exe)
+.toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there (GildeGold_TL.exe)
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests, stage's tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
@@ -116,7 +118,6 @@ prefers to the originals: its entries carry the latest date a zip can hold. It r
 | `-Ddebt-warnings` | off: show the ~410 loose-typing warnings (see below) |
 | `-Doptimize` | `safe`: the Zig half's mode (`debug`, `safe`, `fast`, `small`). The C half is always `-O2`: helpers declared plain `__inline` in headers (`d3_FtoI`, `d3s_MulShr16`, ...) have no out-of-line definition and link only when inlined, and Zig's safe/debug C modes would add UBSan traps |
 | `-Ddxsdk81` | `C:/Tools/DXSDK81`: the DirectX 8.1 SDK, whose `lib/d3dx8.lib` the TL links |
-| `-Dsdl3` | off: the TL's window and message loop on SDL3 (`REA_SDL3`, see below) |
 | `-Dsdl3-dir` | `.toolchain/sdl3`: SDL3's MinGW development package (its `i686-w64-mingw32` half) |
 | `-Dgame-dir` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
 | `-Drun-dir` | `run` under the prefix (`-p`, default `zig-out`) |
@@ -129,13 +130,10 @@ directory is on another volume), its `gamedata` copied once (delete `Resources/g
 the `*.bin5` of `zig build assets` copied in (`stage` builds them). `Resources/.staged` marks the folder as
 staging's and lists those `*.bin5`, the only files staging removes. A `Resources` junction left by earlier
 stagings is replaced (the link removed, never what it points to); a `Resources` folder without `.staged` is
-refused. All three built binaries go into the run directory: `GildeGold.exe`, `GildeGold_TL.exe` and
+refused. The built binaries go into the run directory: `GildeGold_TL.exe`, `SDL3.dll` and
 `server/server.dll` (`server` is the run's own folder the same way, holding only the built dll). The run directory's `game.ini` is its own copy: the options menu's settings are kept, staging only
 sets `GfxPath` to `<run>\Resources\`, and the window mode comes from the command line (`DIRECTWINDOW` or
-`FULLSCREEN`, which override the ini's `Bildmodus`). Delete the file for a fresh copy of the install's. On
-current Windows, DirectDraw only reports 16-bit display modes under the `DWM8And16BitMitigation`
-compatibility layer, and without it the game exits during start-up. Staging sets it for the staged exe
-(HKCU, `reg add`).
+`FULLSCREEN`, which override the ini's `Bildmodus`). Delete the file for a fresh copy of the install's.
 
 Debug info: the C half's DWARF is kept in the exe (GDB), and a PDB is written next to it (Visual
 Studio, WinDbg, RemedyBG, RAD Debugger). The Zig half's debug info is in the PDB only (Zig emits CodeView
@@ -199,18 +197,19 @@ follow-up step:
   checking; it misbehaves silently, not at compile time.
 - Asm that reads registers left over by its caller (`d2_ShpDarken16`'s `edx`/`esi`).
 
-## SDL3 (`-Dsdl3`)
+## SDL3
 
-The first step of moving the platform layer to SDL3, on the TL only so far. `src/sdl3/sdl3_platform.c`
-(`include/sdl3_platform.h`) creates the game window with SDL3 and runs its event loop; the window's Win32 handle
-stays `main_Window`, so Direct3D 8, DirectInput, DirectSound and the game's own window calls use it unchanged.
-`main.c` (`main_CreateWindow`, `main_DestroyWindow`) and `sv.c` (`sv_PumpMessages`) call it under `REA_SDL3`, and
-SDL3's events become calls of the game's `main_WindowProc`: the window closed sets `main_QuitProgram`, focus
-gained / lost is its `WM_ACTIVATEAPP`, and the sound drivers' posted message `0x7e7` is taken through SDL's
-Windows message hook. SDL3 pins a window that is not resizable to its own size, which would keep the game's
-`MoveWindow` / `SetWindowPos` (the screen mode's client area) from sizing it: the window is subclassed to answer
-`WM_GETMINMAXINFO` without those limits. Input (DirectInput), timing and the movie window (`mov.c`) are not SDL3's
-yet.
+The game window and its event loop are SDL3's: `src/sdl3/sdl3_platform.c` (`include/sdl3_platform.h`), the first
+step of moving the platform layer to SDL3. The window's Win32 handle is `main_Window`, so Direct3D 8,
+DirectInput, DirectSound and the game's own window calls use it as the original's window. `main_CreateWindow`
+and `main_DestroyWindow` (`main.c`) and `sv_PumpMessages` (`sv.c`) call it. Of the original's window procedure
+(`main_WindowProc`) what still matters is reached from SDL3's events: the window closed sets `main_QuitProgram`,
+focus gained / lost calls `main_ActivateApp` (its `WM_ACTIVATEAPP`), and the sound drivers' posted message
+`0x7e7` is taken through SDL's Windows message hook (`sfx_Reacquire`); paint, erase and power messages are
+SDL3's. SDL3 pins a window that is not resizable to its own size, which would keep the game's `MoveWindow` /
+`SetWindowPos` (the screen mode's client area) from sizing it: the window is subclassed to answer
+`WM_GETMINMAXINFO` without those limits. Input (DirectInput), timing and the movie window (`mov.c`) are not
+SDL3's yet.
 
 The build links SDL3 dynamically through the package's import library, and `zig build stage` copies `SDL3.dll`
-next to the exes. A static SDL3 (built by zig) can replace the package later without changing the code.
+next to the exe. A static SDL3 (built by zig) can replace the package later without changing the code.

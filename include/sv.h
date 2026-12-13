@@ -363,7 +363,6 @@ extern SVQUICKJUMP sv_QuickJump; /* 0x75e8c0 */
 extern unsigned char
     sv_SelectionFlagsTab[0x300]; /* 0x75e920, one selection byte per character */
 extern int sv_SkyWorld_ptr;       /* 0x75ec20 */
-extern MSG sv_MessageTbl; /* 0x75ec40, the window message sv_PumpMessages reads */
 extern struct AIOBJ *sv_SelectedItemObj;   /* 0x75ec5c */
 extern SVACTIVITY sv_Activities[0x30];  /* 0x75ec80 */
 extern SVMEMBERROW sv_MemberLines_list[0x20]; /* 0x75f280, the member list rows */

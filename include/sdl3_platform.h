@@ -1,11 +1,13 @@
-/* sdl3_platform.h -- the game window and its message loop on SDL3 (src/sdl3/sdl3_platform.c; -Dsdl3, REA_SDL3,
-   the TL only so far). The window's Win32 handle stays main_Window, so Direct3D 8, DirectInput, DirectSound and
-   the rest of the game use it unchanged; SDL3's events are turned into calls of the game's own main_WindowProc.
-   No SDL types here: main.c and sv.c include it without SDL's headers. */
+/* sdl3_platform.h -- the game window and its event loop on SDL3 (src/sdl3/sdl3_platform.c). The window's Win32
+   handle is main_Window, so Direct3D 8, DirectDraw, DirectInput, DirectSound and the game's own window calls use
+   it as the original's window. No SDL types here: main.c and sv.c include it without SDL's headers. */
 #ifndef SDL3_PLATFORM_H
 #define SDL3_PLATFORM_H
 
 #include <windows.h>
+
+/* the message the sound drivers post to the window to be reacquired (sfx_ReacquireAll's, wparam the driver) */
+#define SDL3_MSG_SFX_REACQUIRE 0x7e7
 
 /* initialises SDL3's video and creates the game window: a borderless always-on-top window for the full screen
    mode, else a captioned one, at (x, y), w x h (main_CreateWindow sizes it to the client area afterwards); its
@@ -15,8 +17,8 @@ HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, i
 /* destroys the window and shuts SDL3 down */
 void sdl3_DestroyWindow(void);
 
-/* sv_PumpMessages's loop: SDL3's events, the window closed sets main_QuitProgram, focus gained / lost is the
-   game's WM_ACTIVATEAPP; returns 1 */
+/* sv_PumpMessages: SDL3's events; the window closed sets main_QuitProgram, focus gained / lost calls
+   main_ActivateApp; returns 1 */
 int sdl3_PumpEvents(void);
 
 #endif

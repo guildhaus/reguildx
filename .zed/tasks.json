@@ -24,13 +24,6 @@
     "reveal": "always"
   },
   {
-    "label": "zig build run-tl -- DIRECTWINDOW (TL exe, play options)",
-    "command": "$ZED_WORKTREE_ROOT/.toolchain/zig/zig.exe",
-    "args": ["build", "run-tl", "-Dfix-16bpp", "-Dframe-dump", "-p", "zig-out/play", "--", "DIRECTWINDOW"],
-    "cwd": "$ZED_WORKTREE_ROOT",
-    "reveal": "always"
-  },
-  {
     "label": "zig build test",
     "command": "$ZED_WORKTREE_ROOT/.toolchain/zig/zig.exe",
     "args": ["build", "test", "--summary", "all"],

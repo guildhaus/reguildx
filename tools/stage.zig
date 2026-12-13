@@ -1,4 +1,4 @@
-//! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built exe> <built TL exe> <built server.dll> <assets dir> [file...]`.
+//! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built TL exe> <built server.dll> <assets dir> [file...]`.
 //!
 //! The install is never written: its folders are linked (junctions on Windows), its ini / dll / asi files copied
 //! once. Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
@@ -7,7 +7,7 @@
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
 //! staging rewrites only its GfxPath (to <run dir>\Resources\). server is the run's own folder too, with the built
 //! server.dll (the install's holds nothing else). Delete <run dir>/game.ini for a fresh copy,
-//! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll for -Dsdl3) are copied
+//! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll) are copied
 //! next to the exes.
 
 const std = @import("std");
@@ -28,8 +28,8 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len < 7) fatal("usage: stage <game dir> <run dir> <exe> <TL exe> <server.dll> <assets dir> [file...]", .{});
-    const game_path, const run_arg, const exe_path, const tl_path, const server_path, const assets_path = .{ args[1], args[2], args[3], args[4], args[5], args[6] };
+    if (args.len < 6) fatal("usage: stage <game dir> <run dir> <TL exe> <server.dll> <assets dir> [file...]", .{});
+    const game_path, const run_arg, const tl_path, const server_path, const assets_path = .{ args[1], args[2], args[3], args[4], args[5] };
 
     const cwd = Dir.cwd();
     var game = cwd.openDir(io, game_path, .{ .iterate = true }) catch |err|
@@ -39,7 +39,7 @@ pub fn main(init: std.process.Init) !void {
 
     var run = try cwd.createDirPathOpen(io, run_arg, .{});
     defer run.close(io);
-    // absolute: the compatibility layer is keyed by the exe's full path
+    // absolute: the links' and GfxPath's
     const run_path = try cwd.realPathFileAlloc(io, run_arg, arena);
 
     var it = game.iterate();
@@ -64,9 +64,8 @@ pub fn main(init: std.process.Init) !void {
 
     try stageResources(arena, io, game, run, run_path, assets_path);
 
-    try copyIfDifferent(arena, io, exe_path, run, "GildeGold.exe");
     try copyIfDifferent(arena, io, tl_path, run, "GildeGold_TL.exe");
-    for (args[7..]) |extra| try copyIfDifferent(arena, io, extra, run, std.fs.path.basename(extra));
+    for (args[6..]) |extra| try copyIfDifferent(arena, io, extra, run, std.fs.path.basename(extra));
     {
         var server = try openOwnDir(io, run, "server", try std.fs.path.join(arena, &.{ run_path, "server" }));
         defer server.close(io);
@@ -82,10 +81,6 @@ pub fn main(init: std.process.Init) !void {
     };
     const new_ini = try setIniValue(arena, ini, "General", "GfxPath", gfx_path);
     if (!std.mem.eql(u8, ini, new_ini)) try run.writeFile(io, .{ .sub_path = "game.ini", .data = new_ini });
-
-    // current Windows reports 16-bit display modes only under this compatibility layer (else the game exits at
-    // start)
-    if (builtin.os.tag == .windows) try setCompatLayer(arena, io, try std.fs.path.join(arena, &.{ run_path, "GildeGold.exe" }));
 }
 
 /// <run>/Resources as a real folder: the install's archives linked, its folders (gamedata) copied once, the
@@ -287,19 +282,6 @@ fn copyIfDifferent(arena: Allocator, io: Io, src_path: []const u8, dest_dir: Dir
     else |_|
         false;
     if (!same) try Dir.copyFile(cwd, src_path, dest_dir, dest_name, io, .{});
-}
-
-fn setCompatLayer(arena: Allocator, io: Io, exe_path: []const u8) !void {
-    const key = "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers";
-    const layers = "DWM8And16BitMitigation HIGHDPIAWARE";
-    const exe = try std.mem.replaceOwned(u8, arena, exe_path, "/", "\\");
-    const q = try std.process.run(arena, io, .{ .argv = &.{ "reg", "query", key, "/v", exe } });
-    if (q.term.success() and std.mem.indexOf(u8, q.stdout, layers) != null) return;
-    const r = try std.process.run(arena, io, .{ .argv = &.{ "reg", "add", key, "/v", exe, "/t", "REG_SZ", "/d", layers, "/f" } });
-    if (r.term.success())
-        std.log.info("compatibility layer set: {s} -> {s}", .{ exe, layers })
-    else
-        std.log.warn("could not set the compatibility layer for {s}", .{exe});
 }
 
 fn fatal(comptime fmt: []const u8, args: anytype) noreturn {

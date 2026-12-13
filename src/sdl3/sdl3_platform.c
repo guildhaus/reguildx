@@ -1,29 +1,26 @@
-/* sdl3_platform.c -- the game window and its message loop on SDL3 (-Dsdl3, REA_SDL3; include/sdl3_platform.h).
+/* sdl3_platform.c -- the game window and its event loop on SDL3 (include/sdl3_platform.h).
 
    SDL3 owns the window and pumps its messages; the game keeps its Win32 handle (main_Window) for Direct3D 8,
-   DirectInput, DirectSound and its own window calls (SetWindowPos, GetClientRect, ...), and its window procedure
-   main_WindowProc stays the one place that reacts to the window:
+   DirectDraw, DirectInput, DirectSound and its own window calls (SetWindowPos, GetClientRect, ...). What the
+   original's window procedure (main_WindowProc, 0x531780 / tl:0x51fb20) did with the window's messages:
 
    - the window closed (SDL_EVENT_QUIT / SDL_EVENT_WINDOW_CLOSE_REQUESTED): main_QuitProgram, as WM_CLOSE's
      PostQuitMessage and sv_PumpMessages's WM_QUIT did
-   - focus gained / lost: main_WindowProc's WM_ACTIVATEAPP (pause, input and sound released / reacquired, the
-     TL's lost device reset)
-   - the sound drivers' posted 0x7e7 (sfx_ReacquireAll): taken from SDL's message loop by the Windows message hook
-     and handed to main_WindowProc
-
-   WM_ERASEBKGND (the TL clears the screen surface) and WM_POWERBROADCAST (the suspend query) are not passed on:
-   SDL3 handles both itself. */
+   - focus gained / lost: main_ActivateApp, its WM_ACTIVATEAPP (pause, input and sound released / reacquired, the
+     screen restored, the TL's lost device reset)
+   - the sound drivers' posted 0x7e7 (sfx_ReacquireAll): taken from SDL's message loop by the Windows message hook,
+     sfx_Reacquire
+   - WM_PAINT, WM_ERASEBKGND (the exe repainted the screen surface, the TL cleared it), WM_MOUSEWHEEL and
+     WM_POWERBROADCAST (the suspend query): SDL3's own handling */
 #include <windows.h>
 #include <SDL3/SDL.h>
 #define SDL_MAIN_HANDLED /* SDL_SetMainReady only: WinMain stays the game's */
 #include <SDL3/SDL_main.h>
 #include "sdl3_platform.h"
 
-extern HWND main_Window;
 extern int main_QuitProgram;
-LRESULT CALLBACK main_WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
-
-#define SDL3_MSG_SFX_REACQUIRE 0x7e7 /* main_WindowProc's: sfx_Reacquire(wparam) */
+void main_ActivateApp(int active);
+void sfx_Reacquire(struct SFXDRIVER *d, void *hwnd, unsigned int msg);
 
 static SDL_Window *sdl3_Window = NULL;
 static WNDPROC sdl3_SdlWndProc = NULL; /* SDL's window procedure, behind sdl3_WndProc */
@@ -39,11 +36,11 @@ static LRESULT CALLBACK sdl3_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
   return CallWindowProcW(sdl3_SdlWndProc, hwnd, msg, wparam, lparam);
 }
 
-/* SDL's message loop, before a message is dispatched: the game's own posted messages go to its window procedure */
+/* SDL's message loop, before a message is dispatched: the sound drivers' reacquire message */
 static bool SDLCALL sdl3_MessageHook(void *userdata, MSG *msg) {
   (void)userdata;
   if (msg->message == SDL3_MSG_SFX_REACQUIRE) {
-    main_WindowProc(msg->hwnd, msg->message, msg->wParam, msg->lParam);
+    sfx_Reacquire((struct SFXDRIVER *)msg->wParam, msg->hwnd, SDL3_MSG_SFX_REACQUIRE);
     return false;
   }
   return true;
@@ -110,10 +107,10 @@ int sdl3_PumpEvents(void) {
       main_QuitProgram = 1;
       break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
-      main_WindowProc(main_Window, WM_ACTIVATEAPP, 1, 0);
+      main_ActivateApp(1);
       break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-      main_WindowProc(main_Window, WM_ACTIVATEAPP, 0, 0);
+      main_ActivateApp(0);
       break;
     default:
       break;

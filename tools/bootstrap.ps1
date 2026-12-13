@@ -2,7 +2,7 @@
 #
 #   .toolchain/zig          zig.exe: the build (build.zig), its compiler for Zig and C, and the linker
 #   .toolchain/zls          zls.exe: the Zig language server for the editor, matching that zig
-#   .toolchain/sdl3         SDL3's MinGW development package (-Dsdl3): headers, import library, SDL3.dll
+#   .toolchain/sdl3         SDL3's MinGW development package: headers, import library, SDL3.dll (the games' window)
 #
 #   tools\bootstrap.cmd                 # or: powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 #
