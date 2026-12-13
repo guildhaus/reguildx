@@ -1,4 +1,4 @@
-//! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built exe> <built TL exe> <built server.dll> <assets dir>`.
+//! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built exe> <built TL exe> <built server.dll> <assets dir> [file...]`.
 //!
 //! The install is never written: its folders are linked (junctions on Windows), its ini / dll / asi files copied
 //! once. Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
@@ -7,7 +7,8 @@
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
 //! staging rewrites only its GfxPath (to <run dir>\Resources\). server is the run's own folder too, with the built
 //! server.dll (the install's holds nothing else). Delete <run dir>/game.ini for a fresh copy,
-//! <run dir>/Resources/gamedata for a fresh gamedata.
+//! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll for -Dsdl3) are copied
+//! next to the exes.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -27,7 +28,7 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len != 7) fatal("usage: stage <game dir> <run dir> <exe> <TL exe> <server.dll> <assets dir>", .{});
+    if (args.len < 7) fatal("usage: stage <game dir> <run dir> <exe> <TL exe> <server.dll> <assets dir> [file...]", .{});
     const game_path, const run_arg, const exe_path, const tl_path, const server_path, const assets_path = .{ args[1], args[2], args[3], args[4], args[5], args[6] };
 
     const cwd = Dir.cwd();
@@ -65,6 +66,7 @@ pub fn main(init: std.process.Init) !void {
 
     try copyIfDifferent(arena, io, exe_path, run, "GildeGold.exe");
     try copyIfDifferent(arena, io, tl_path, run, "GildeGold_TL.exe");
+    for (args[7..]) |extra| try copyIfDifferent(arena, io, extra, run, std.fs.path.basename(extra));
     {
         var server = try openOwnDir(io, run, "server", try std.fs.path.join(arena, &.{ run_path, "server" }));
         defer server.close(io);

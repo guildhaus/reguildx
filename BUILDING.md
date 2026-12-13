@@ -67,6 +67,7 @@ The entry point stays the C `WinMain`, which is why the Zig half is an object an
 
 - Zig 0.17.1
 - for the TL only: the DirectX 8.1 SDK's `lib/d3dx8.lib` (`-Ddxsdk81`)
+- for `-Dsdl3` only: SDL3's MinGW development package (`tools\bootstrap.cmd` installs it into `.toolchain/sdl3`)
 
 On Windows, `tools\bootstrap.cmd` installs the pinned version into `.toolchain/zig` in the repository
 (gitignored). It needs no admin rights and changes nothing outside the repository (no `PATH`, no
@@ -115,6 +116,8 @@ prefers to the originals: its entries carry the latest date a zip can hold. It r
 | `-Ddebt-warnings` | off: show the ~410 loose-typing warnings (see below) |
 | `-Doptimize` | `safe`: the Zig half's mode (`debug`, `safe`, `fast`, `small`). The C half is always `-O2`: helpers declared plain `__inline` in headers (`d3_FtoI`, `d3s_MulShr16`, ...) have no out-of-line definition and link only when inlined, and Zig's safe/debug C modes would add UBSan traps |
 | `-Ddxsdk81` | `C:/Tools/DXSDK81`: the DirectX 8.1 SDK, whose `lib/d3dx8.lib` the TL links |
+| `-Dsdl3` | off: the TL's window and message loop on SDL3 (`REA_SDL3`, see below) |
+| `-Dsdl3-dir` | `.toolchain/sdl3`: SDL3's MinGW development package (its `i686-w64-mingw32` half) |
 | `-Dgame-dir` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
 | `-Drun-dir` | `run` under the prefix (`-p`, default `zig-out`) |
 | `-Dtest-filter` | none: `zig build test` runs only the tests whose name contains it (repeatable) |
@@ -195,3 +198,19 @@ follow-up step:
   example `d2_PlaceMainWindow` relied on a tail jump to forward an undeclared argument). Each needs
   checking; it misbehaves silently, not at compile time.
 - Asm that reads registers left over by its caller (`d2_ShpDarken16`'s `edx`/`esi`).
+
+## SDL3 (`-Dsdl3`)
+
+The first step of moving the platform layer to SDL3, on the TL only so far. `src/sdl3/sdl3_platform.c`
+(`include/sdl3_platform.h`) creates the game window with SDL3 and runs its event loop; the window's Win32 handle
+stays `main_Window`, so Direct3D 8, DirectInput, DirectSound and the game's own window calls use it unchanged.
+`main.c` (`main_CreateWindow`, `main_DestroyWindow`) and `sv.c` (`sv_PumpMessages`) call it under `REA_SDL3`, and
+SDL3's events become calls of the game's `main_WindowProc`: the window closed sets `main_QuitProgram`, focus
+gained / lost is its `WM_ACTIVATEAPP`, and the sound drivers' posted message `0x7e7` is taken through SDL's
+Windows message hook. SDL3 pins a window that is not resizable to its own size, which would keep the game's
+`MoveWindow` / `SetWindowPos` (the screen mode's client area) from sizing it: the window is subclassed to answer
+`WM_GETMINMAXINFO` without those limits. Input (DirectInput), timing and the movie window (`mov.c`) are not SDL3's
+yet.
+
+The build links SDL3 dynamically through the package's import library, and `zig build stage` copies `SDL3.dll`
+next to the exes. A static SDL3 (built by zig) can replace the package later without changing the code.

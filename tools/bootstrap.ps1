@@ -2,6 +2,7 @@
 #
 #   .toolchain/zig          zig.exe: the build (build.zig), its compiler for Zig and C, and the linker
 #   .toolchain/zls          zls.exe: the Zig language server for the editor, matching that zig
+#   .toolchain/sdl3         SDL3's MinGW development package (-Dsdl3): headers, import library, SDL3.dll
 #
 #   tools\bootstrap.cmd                 # or: powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 #
@@ -31,6 +32,14 @@ $tools = @(
     url     = 'https://builds.zigtools.org/zls-x86_64-windows-0.17.0.zip'
     sha256  = 'b0e557b13032322f530a818ea4eb899a51a2e738808397a8cf3868fd56b73972'
     check   = 'zls.exe'
+  },
+  @{
+    # SDL3's MinGW development package: headers, import library and SDL3.dll (the build uses i686-w64-mingw32)
+    name    = 'sdl3'
+    version = '3.4.22'
+    url     = 'https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-mingw.zip'
+    sha256  = '18ae5d4d6fd5ee3d2f1b1333d317f849a3e0ac4dc1c607e2d8adc20a652ad24f'
+    check   = 'i686-w64-mingw32/bin/SDL3.dll'
   }
 )
 

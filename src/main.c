@@ -169,6 +169,9 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "rmsg.h"
 #include "d3_fl.h"
 #include "rt.h"   /* d2_OpenForm, d2_SetObjValue, d2_RadioAdd ..: the form calls of the round report and the dialogs */
+#ifdef REA_SDL3
+#include "sdl3_platform.h" /* -Dsdl3: the window and its message loop */
+#endif
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -202,8 +205,12 @@ void main_PaintWindow(HWND wnd, int x, int y, char *text, int len, COLORREF col)
 /* 0x531670, destroys the game window and unregisters its class "Die Gilde" */
 
 void main_DestroyWindow(void) {
+#ifdef REA_SDL3 /* the window is SDL3's (src/sdl3/sdl3_platform.c) */
+  sdl3_DestroyWindow();
+#else
   DestroyWindow(main_Window);
   UnregisterClassA("Die Gilde", (HINSTANCE)main_pInstance);
+#endif
 }
 /* 0x531690, shuts the screen / render side down: closes the video mode flag, marks the d2 layer active, frees the item
    list surfaces, saves the options, exits the 2D layer, deselects the scene, frees the snow mipmaps and shuts the 3D
@@ -937,8 +944,10 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
   wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
   wc.lpszMenuName = 0;
   wc.lpszClassName = "Die Gilde";
+#ifndef REA_SDL3 /* SDL3 registers its own window class */
   if (RegisterClassA(&wc) == 0)
     return 0;
+#endif
   main_BuildVersionString(ls_stPathSave.version);
   sprintf(title, " %s", ls_stPathSave.version);
   SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
@@ -955,8 +964,14 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
     style = 0x6000000;
     exs = 0;
   }
+#ifdef REA_SDL3 /* an SDL3 window, its Win32 handle kept: everything below and the rest of the game use it as before */
+  (void)style;
+  (void)exs;
+  main_Window = sdl3_CreateWindow(title, mode == MAIN_MODE_FULLSCREEN, work.left, work.top, w, h);
+#else
   main_Window = CreateWindowExA(exs, "Die Gilde", title, style, work.left,
                                 work.top, w, h, 0, 0, inst, 0);
+#endif
   if (main_Window == 0)
     return 0;
   ShowWindow(main_Window, SW_SHOW);

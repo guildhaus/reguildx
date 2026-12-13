@@ -20,6 +20,11 @@ pub fn build(b: *std.Build) void {
     const frame_dump = b.option(bool, "frame-dump", "frame dumps (dd_vesa, d3_d3d, shp, gfx, d2)") orelse false;
     const debt_warnings = b.option(bool, "debt-warnings", "show the ~410 loose-typing warnings of the decompilation") orelse false;
     const dxsdk81 = b.option([]const u8, "dxsdk81", "the DirectX 8.1 SDK (the TL links its d3dx8.lib)") orelse "C:/Tools/DXSDK81";
+    const sdl3 = b.option(bool, "sdl3", "the TL's window and message loop on SDL3 (REA_SDL3, src/sdl3/)") orelse false;
+    const sdl3_dir = b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: .toolchain/sdl3, tools/bootstrap)") orelse
+        (b.root.joinString(b.graph.arena, ".toolchain/sdl3") catch @panic("OOM"));
+    // the package's 32-bit half: include/, lib/libSDL3.dll.a, bin/SDL3.dll
+    const sdl3_arch = b.pathJoin(&.{ sdl3_dir, "i686-w64-mingw32" });
     const game_dir = b.option([]const u8, "game-dir", "the game install (never written)") orelse
         "C:/Program Files/GOG Galaxy/Games/The Guild Gold";
     const run_dir: std.Build.LazyPath = if (b.option([]const u8, "run-dir", "the run directory staged by `zig build stage` (default: <prefix>/run)")) |dir|
@@ -56,7 +61,8 @@ pub fn build(b: *std.Build) void {
         &.{ "DCP_TARGET_exe=1", "DIRECTINPUT_VERSION=0x0700" },
         rea_macros.items,
     });
-    const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items });
+    const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items, if (sdl3) &.{"REA_SDL3=1"} else &.{} });
+    const tl_sdl3_sources: []const []const u8 = if (sdl3) &.{"src/sdl3/sdl3_platform.c"} else &.{};
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
 
     // Miles Sound System: no import library ships with it; build one from the definition file.
@@ -80,8 +86,14 @@ pub fn build(b: *std.Build) void {
 
     // GildeGold_TL.exe: Direct3D 8 (mingw's d3d8 / dinput8) and D3DX 8, a static library of the DirectX 8.1 SDK
     // (-Ddxsdk81: its lib/d3dx8.lib; include/dx8/d3dx8.h declares the part the TL uses)
-    const tl_mod = cModule(b, target, c_flags, tl_sources, tl_macros);
+    const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, tl_sdl3_sources }), tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
+    // -Dsdl3: the window and the message loop on SDL3 (src/sdl3/), linked to SDL3.dll through the package's import
+    // library (staged next to the exe)
+    if (sdl3) {
+        tl_mod.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "include" }) });
+        tl_mod.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" }) });
+    }
     tl_mod.addObject(zig_obj);
     // a copy with the VC6 CodeView sections marked for removal (tools/coff_nodebug.zig: lld cannot read them)
     const coff_nodebug = b.addExecutable(.{
@@ -142,7 +154,10 @@ pub fn build(b: *std.Build) void {
     // each file once, with the first artifact's macros that compiles it: the exe's, then the TL's and the server's own
     const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const []const u8 }{
         .{ .macros = exe_macros, .sources = exe_sources, .includes = &.{} },
-        .{ .macros = tl_macros, .sources = tl_sources, .includes = &.{"-Iinclude/dx8"} },
+        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, tl_sdl3_sources }), .includes = if (sdl3)
+            concat(b, &.{ &.{"-Iinclude/dx8"}, &.{b.fmt("-I{s}", .{b.pathJoin(&.{ sdl3_arch, "include" })})} })
+        else
+            &.{"-Iinclude/dx8"} },
         .{ .macros = server_macros, .sources = &server_sources, .includes = &.{} },
     };
     for (cdb_groups) |g| {
@@ -201,6 +216,7 @@ pub fn build(b: *std.Build) void {
     stage_run.addArtifactArg(tl);
     stage_run.addArtifactArg(server);
     stage_run.addDirectoryArg(packed_dir);
+    if (sdl3) stage_run.addFileArg(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "bin", "SDL3.dll" }) });
     stage_run.has_side_effects = true;
     const stage = b.step("stage", "build, then stage the run directory (links to the install, its own Resources and game.ini)");
     stage.dependOn(&stage_run.step);

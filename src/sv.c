@@ -29,6 +29,9 @@ struct VFSDIR;
 #include <mmsystem.h>
 #include <d3d.h>
 #include "gv.h"
+#ifdef REA_SDL3
+#include "sdl3_platform.h" /* -Dsdl3: the window and its message loop */
+#endif
 #include "d3.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -7128,6 +7131,10 @@ void sv_PopTo(void (*cb)()) {
 int sv_PumpMessages(void) {
   int r;
 
+#ifdef REA_SDL3 /* SDL3's event loop (src/sdl3/sdl3_platform.c) */
+  (void)r;
+  return sdl3_PumpEvents();
+#endif
   r = PeekMessageA(&sv_MessageTbl, main_Window, 0, 0, 0);
   while (r != 0) {
     if (GetMessageA(&sv_MessageTbl, main_Window, 0, 0) == 0)
