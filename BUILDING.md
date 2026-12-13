@@ -204,7 +204,7 @@ step of moving the platform layer to SDL3. The window's Win32 handle is `main_Wi
 DirectInput, DirectSound and the game's own window calls use it as the original's window. `main_CreateWindow`
 and `main_DestroyWindow` (`main.c`) and `sv_PumpMessages` (`sv.c`) call it. Of the original's window procedure
 (`main_WindowProc`) what still matters is reached from SDL3's events: the window closed sets `main_QuitProgram`,
-focus gained / lost calls `main_ActivateApp` (its `WM_ACTIVATEAPP`), and the sound drivers' posted message
+`WM_ACTIVATEAPP` (the program, not a window, activated or deactivated: SDL3's focus events would also fire for the game's own movie windows) calls `main_ActivateApp`, and the sound drivers' posted message
 `0x7e7` is taken through SDL's Windows message hook (`sfx_Reacquire`); paint, erase and power messages are
 SDL3's. SDL3 pins a window that is not resizable to its own size, which would keep the game's `MoveWindow` /
 `SetWindowPos` (the screen mode's client area) from sizing it: the window is subclassed to answer

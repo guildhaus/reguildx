@@ -6,8 +6,10 @@
 
    - the window closed (SDL_EVENT_QUIT / SDL_EVENT_WINDOW_CLOSE_REQUESTED): main_QuitProgram, as WM_CLOSE's
      PostQuitMessage and sv_PumpMessages's WM_QUIT did
-   - focus gained / lost: main_ActivateApp, its WM_ACTIVATEAPP (pause, input and sound released / reacquired, the
-     screen restored, the TL's lost device reset)
+   - WM_ACTIVATEAPP: main_ActivateApp (pause, input and sound released / reacquired, the screen restored, the
+     TL's lost device reset), from the subclassed window procedure. Not SDL3's focus events: those come for any
+     other window too, the game's own movie windows (mov.c) among them, and a deactivation sends the window to the
+     bottom of the z order, where the full screen window stayed after the intro
    - the sound drivers' posted 0x7e7 (sfx_ReacquireAll): taken from SDL's message loop by the Windows message hook,
      sfx_Reacquire
    - WM_PAINT, WM_ERASEBKGND (the exe repainted the screen surface, the TL cleared it), WM_MOUSEWHEEL and
@@ -55,7 +57,8 @@ static void sdl3_PaintBars(HWND hwnd, HDC dc) {
    window but not size it. The message is sent, not posted (SDL's message hook does not see it): the window is
    subclassed and answers it without the limits; SDL takes the new size from WM_WINDOWPOSCHANGED as for any other
    size change. WM_PAINT paints the bars around the frame (sdl3_PaintBars; the frame itself is Direct3D's), which
-   SDL3 would only validate. Everything else goes to SDL. */
+   SDL3 would only validate. WM_ACTIVATEAPP (the program activated / deactivated, sent) is the game's
+   main_ActivateApp, then SDL's. Everything else goes to SDL. */
 static LRESULT CALLBACK sdl3_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
   PAINTSTRUCT ps;
 
@@ -69,6 +72,9 @@ static LRESULT CALLBACK sdl3_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
     sdl3_PaintBars(hwnd, ps.hdc);
     EndPaint(hwnd, &ps);
     return 0;
+  case WM_ACTIVATEAPP:
+    main_ActivateApp(wparam != 0);
+    break;
   }
   return CallWindowProcW(sdl3_SdlWndProc, hwnd, msg, wparam, lparam);
 }
@@ -145,12 +151,6 @@ int sdl3_PumpEvents(void) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
       main_QuitProgram = 1;
-      break;
-    case SDL_EVENT_WINDOW_FOCUS_GAINED:
-      main_ActivateApp(1);
-      break;
-    case SDL_EVENT_WINDOW_FOCUS_LOST:
-      main_ActivateApp(0);
       break;
     default:
       break;

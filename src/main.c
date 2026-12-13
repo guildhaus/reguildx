@@ -263,7 +263,7 @@ void main_Exit(void) {
 }
 
 /* 0x531780's WM_ACTIVATEAPP (the window procedure of "Die Gilde" in the original; the window is SDL3's now, and
-   sdl3_PumpEvents calls this on focus gained / lost): on activation the screen is restored (after the flip waits)
+   the subclassed SDL3 window procedure passes WM_ACTIVATEAPP on): on activation the screen is restored (after the flip waits)
    and input and sound are reacquired; on deactivation everything is released, the game paused and the window sent
    to the bottom of the z order. The surfaces are read from their globals at every use, like the original. The
    window procedure's other messages are SDL3's (close, paint, power) or gone with the Win32 window */

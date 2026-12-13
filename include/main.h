@@ -54,7 +54,7 @@ void main_DestroyWindow(void);   /* 0x531670 */
 void main_ShutdownScreen(void);  /* 0x531690 */
 void main_ShutdownModules(void); /* 0x5316d0 */
 void main_Exit(void);            /* 0x531750, the exit handler */
-void main_ActivateApp(int active); /* 0x531780's WM_ACTIVATEAPP: focus gained / lost (sdl3_PumpEvents) */
+void main_ActivateApp(int active); /* 0x531780's WM_ACTIVATEAPP: the program activated / deactivated (sdl3_platform.c's window procedure) */
 void main_BuildVersionString(char *out);
 unsigned main_CreateMutex(void **mutex); /* 0x531b50 */
 void main_SetScreenSaver(unsigned on);   /* 0x531b80 */

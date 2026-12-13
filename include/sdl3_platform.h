@@ -17,8 +17,8 @@ HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, i
 /* destroys the window and shuts SDL3 down */
 void sdl3_DestroyWindow(void);
 
-/* sv_PumpMessages: SDL3's events; the window closed sets main_QuitProgram, focus gained / lost calls
-   main_ActivateApp; returns 1 */
+/* sv_PumpMessages: SDL3's events; the window closed sets main_QuitProgram (WM_ACTIVATEAPP, the program activated /
+   deactivated, calls main_ActivateApp from the window procedure); returns 1 */
 int sdl3_PumpEvents(void);
 
 /* where a w x h frame goes in the window's client area (dd_Flip's Present): as large as it fits with its shape kept,
