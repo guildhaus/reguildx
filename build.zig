@@ -198,6 +198,8 @@ pub fn build(b: *std.Build) void {
     stage_run.addArg(game_dir);
     stage_run.addDirectoryArg(run_dir);
     stage_run.addArtifactArg(exe);
+    stage_run.addArtifactArg(tl);
+    stage_run.addArtifactArg(server);
     stage_run.addDirectoryArg(packed_dir);
     stage_run.has_side_effects = true;
     const stage = b.step("stage", "build, then stage the run directory (links to the install, its own Resources and game.ini)");
@@ -213,6 +215,14 @@ pub fn build(b: *std.Build) void {
     game.has_side_effects = true;
     game.step.dependOn(stage);
     b.step("run", "stage, then start the game (arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
+
+    const game_tl = std.Build.Step.Run.create(b, "run GildeGold_TL.exe");
+    game_tl.addFileArg(run_dir.path(b, "GildeGold_TL.exe"));
+    game_tl.addPassthruArgs();
+    game_tl.setCwd(run_dir);
+    game_tl.has_side_effects = true;
+    game_tl.step.dependOn(stage);
+    b.step("run-tl", "stage, then start the TL game (GildeGold_TL.exe; arguments after --)").dependOn(&game_tl.step);
 
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};

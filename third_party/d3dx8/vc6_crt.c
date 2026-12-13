@@ -66,7 +66,7 @@ __asm__(".intel_syntax noprefix\n"
         ".globl __alloca_probe\n"
         "__alloca_probe:\n"
         "  push ecx\n"
-        "  lea ecx, [esp + 8]\n"
+        "  lea ecx, [esp + 4]\n" /* the return address' slot: it moves down with the stack, and ret pops it */
         "  sub ecx, eax\n"
         "  sbb eax, eax\n"
         "  not eax\n"

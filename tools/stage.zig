@@ -1,11 +1,12 @@
-//! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built exe> <assets dir>`.
+//! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built exe> <built TL exe> <built server.dll> <assets dir>`.
 //!
 //! The install is never written: its folders are linked (junctions on Windows), its ini / dll / asi files copied
 //! once. Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
 //! (copied where that fails), its gamedata copied once (the game writes saves, screenshots, city files and
 //! gamedata/ai there), and the assets output's *.bin5 copied in. game.ini is the run's own copy: the game's options
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
-//! staging rewrites only its GfxPath (to <run dir>\Resources\). Delete <run dir>/game.ini for a fresh copy,
+//! staging rewrites only its GfxPath (to <run dir>\Resources\). server is the run's own folder too, with the built
+//! server.dll (the install's holds nothing else). Delete <run dir>/game.ini for a fresh copy,
 //! <run dir>/Resources/gamedata for a fresh gamedata.
 
 const std = @import("std");
@@ -26,8 +27,8 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len != 5) fatal("usage: stage <game dir> <run dir> <exe> <assets dir>", .{});
-    const game_path, const run_arg, const exe_path, const assets_path = .{ args[1], args[2], args[3], args[4] };
+    if (args.len != 7) fatal("usage: stage <game dir> <run dir> <exe> <TL exe> <server.dll> <assets dir>", .{});
+    const game_path, const run_arg, const exe_path, const tl_path, const server_path, const assets_path = .{ args[1], args[2], args[3], args[4], args[5], args[6] };
 
     const cwd = Dir.cwd();
     var game = cwd.openDir(io, game_path, .{ .iterate = true }) catch |err|
@@ -43,8 +44,8 @@ pub fn main(init: std.process.Init) !void {
     var it = game.iterate();
     while (try it.next(io)) |entry| {
         switch (entry.kind) {
-            // the install's folders, linked (Resources is the run's own, below)
-            .directory => if (!std.ascii.eqlIgnoreCase(entry.name, "Resources") and !exists(io, run, entry.name)) {
+            // the install's folders, linked (Resources and server are the run's own, below)
+            .directory => if (!contains(&.{ "Resources", "server" }, entry.name) and !exists(io, run, entry.name)) {
                 const target = try std.fs.path.join(arena, &.{ game_path, entry.name });
                 const link = try std.fs.path.join(arena, &.{ run_path, entry.name });
                 try linkDir(arena, io, target, link);
@@ -63,6 +64,12 @@ pub fn main(init: std.process.Init) !void {
     try stageResources(arena, io, game, run, run_path, assets_path);
 
     try copyIfDifferent(arena, io, exe_path, run, "GildeGold.exe");
+    try copyIfDifferent(arena, io, tl_path, run, "GildeGold_TL.exe");
+    {
+        var server = try openOwnDir(io, run, "server", try std.fs.path.join(arena, &.{ run_path, "server" }));
+        defer server.close(io);
+        try copyIfDifferent(arena, io, server_path, server, "server.dll");
+    }
 
     // the game's asset root, and where it writes through the vfs
     const gfx_path = try std.mem.concat(arena, u8, &.{ try std.mem.replaceOwned(u8, arena, run_path, "/", "\\"), "\\Resources\\" });
@@ -88,7 +95,7 @@ fn stageResources(arena: Allocator, io: Io, game: Dir, run: Dir, run_path: []con
     const game_res_path = try game.realPathFileAlloc(io, "Resources", arena);
     const res_path = try std.fs.path.join(arena, &.{ run_path, "Resources" });
 
-    var res = try openResources(io, run, res_path);
+    var res = try openOwnDir(io, run, "Resources", res_path);
     defer res.close(io);
 
     var assets = Dir.cwd().openDir(io, assets_path, .{ .iterate = true }) catch |err|
@@ -145,30 +152,32 @@ fn stageResources(arena: Allocator, io: Io, game: Dir, run: Dir, run_path: []con
     if (!std.mem.eql(u8, old, list.items)) try res.writeFile(io, .{ .sub_path = marker, .data = list.items });
 }
 
-/// Opens <run>/Resources, made a real folder with the marker. Earlier stagings linked it to the install: that
-/// link is removed as a link, never by deleting through it (which would delete the install's files).
-fn openResources(io: Io, run: Dir, res_path: []const u8) !Dir {
-    if (run.statFile(io, "Resources", .{ .follow_symlinks = false })) |st| switch (st.kind) {
+/// Opens <run>/<name> (Resources, server), made a real folder with the marker. Earlier stagings linked it to the
+/// install: that link is removed as a link, never by deleting through it (which would delete the install's files).
+fn openOwnDir(io: Io, run: Dir, name: []const u8, res_path: []const u8) !Dir {
+    if (run.statFile(io, name, .{ .follow_symlinks = false })) |st| switch (st.kind) {
         .sym_link => {
             var buf: [Dir.max_path_bytes]u8 = undefined;
-            const n = run.readLink(io, "Resources", &buf) catch |err|
+            const n = run.readLink(io, name, &buf) catch |err|
                 fatal("{s} is a reparse point but not a link ({t}): remove it by hand", .{ res_path, err });
             // a directory link is removed as a directory, which removes the link itself (never recursive)
-            if (builtin.os.tag == .windows) try run.deleteDir(io, "Resources") else try run.deleteFile(io, "Resources");
+            if (builtin.os.tag == .windows) try run.deleteDir(io, name) else try run.deleteFile(io, name);
             std.log.info("removed the link {s} -> {s}", .{ res_path, buf[0..n] });
         },
         .directory => {
-            run.access(io, "Resources/" ++ marker, .{}) catch
+            var dir = try run.openDir(io, name, .{ .iterate = true });
+            errdefer dir.close(io);
+            dir.access(io, marker, .{}) catch
                 fatal("{s} is a folder staging did not make (no {s}): move it away", .{ res_path, marker });
-            return run.openDir(io, "Resources", .{ .iterate = true });
+            return dir;
         },
         else => fatal("{s} is not a folder: move it away", .{res_path}),
     } else |err| switch (err) {
         error.FileNotFound => {},
         else => |e| return e,
     }
-    try run.createDir(io, "Resources", .default_dir);
-    var res = try run.openDir(io, "Resources", .{ .iterate = true });
+    try run.createDir(io, name, .default_dir);
+    var res = try run.openDir(io, name, .{ .iterate = true });
     errdefer res.close(io);
     try res.writeFile(io, .{ .sub_path = marker, .data = marker_header });
     return res;

@@ -80,6 +80,7 @@ tools\bootstrap.cmd
 .toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe, reguildx_tl.exe, server.dll (+ .pdb)
 .toolchain\zig\zig build stage                        :: and the assets, and stage zig-out/run
 .toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there
+.toolchain\zig\zig build run-tl -- DIRECTWINDOW       :: the same with the TL exe (GildeGold_TL.exe)
 .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests, stage's tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
@@ -125,7 +126,8 @@ directory is on another volume), its `gamedata` copied once (delete `Resources/g
 the `*.bin5` of `zig build assets` copied in (`stage` builds them). `Resources/.staged` marks the folder as
 staging's and lists those `*.bin5`, the only files staging removes. A `Resources` junction left by earlier
 stagings is replaced (the link removed, never what it points to); a `Resources` folder without `.staged` is
-refused. The run directory's `game.ini` is its own copy: the options menu's settings are kept, staging only
+refused. All three built binaries go into the run directory: `GildeGold.exe`, `GildeGold_TL.exe` and
+`server/server.dll` (`server` is the run's own folder the same way, holding only the built dll). The run directory's `game.ini` is its own copy: the options menu's settings are kept, staging only
 sets `GfxPath` to `<run>\Resources\`, and the window mode comes from the command line (`DIRECTWINDOW` or
 `FULLSCREEN`, which override the ini's `Bildmodus`). Delete the file for a fresh copy of the install's. On
 current Windows, DirectDraw only reports 16-bit display modes under the `DWM8And16BitMitigation`
