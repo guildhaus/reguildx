@@ -3,8 +3,7 @@
 The game builds with [Zig](https://ziglang.org) (`build.zig`), targeting 32-bit Windows (`x86-windows-gnu`).
 Zig is the whole toolchain: it compiles the Zig and the C, links with its bundled lld, and brings the
 mingw-w64 headers, CRT and DirectX import libraries, so no Visual Studio, Windows SDK or DirectX SDK is
-needed for the game and the server. It also cross-compiles from Linux or macOS. The TL (below) links one library
-of the DirectX 8.1 SDK.
+needed for the game and the server. It also cross-compiles from Linux or macOS.
 
 ## Artifacts
 
@@ -26,19 +25,37 @@ is still in the tree (the units the TL replaces or drops, the `DCP_TARGET_exe` b
 
 `zig build tl` and `zig build server` build one of them; `zig build` both.
 
-The TL needs D3DX 8, which was a static library of the DirectX 8.1 SDK (`d3dx8.lib`) and is in neither mingw-w64
-nor zig. The TL links the SDK's library (`-Ddxsdk81`), so **the TL, unlike the server, needs the
-DirectX 8.1 SDK's `lib/d3dx8.lib`**. Around it:
+## D3DX
 
-- `include/dx8/d3dx8.h`: the part of D3DX 8 the TL calls, declared as the SDK does (mingw-w64 has no D3DX 8
-  headers); `include/dx8/d3d8.h`: mingw-w64's `d3d8.h` under the SDK's include guard `_D3D8_H_`, which the TL's
-  headers test. Only the TL has `include/dx8` on its include path.
-- `third_party/d3dx8/vc6_crt.c`: the Visual C++ 6 runtime pieces the library needs and mingw-w64 lacks
-  (`operator new` / `delete`, the vector constructor iterators, `__aullshr`, `__alloca_probe`, `__except_list`,
-  `_fltused`).
-- `tools/coff_nodebug.zig`: the build links a copy of the library with its VC6 CodeView sections marked for
-  removal (lld cannot read them and warns for each object, which fails zig's link), and empty `libuuid.a` /
-  `liblibci.a` for the library's default-library directives.
+The TL calls D3DX 8, which was a static library of the DirectX 8.1 SDK (`d3dx8.lib`, built with Visual C++ 6) and
+is in neither mingw-w64 nor zig. The part the game calls is Zig instead, so the SDK is not needed:
+
+- `include/dx8/d3dx8.h`: that part of D3DX 8, declared as the SDK does (names, types, values, `WINAPI`, the COM
+  interfaces' vtable order); `include/dx8/d3d8.h`: mingw-w64's `d3d8.h` under the SDK's include guard `_D3D8_H_`,
+  which the TL's headers test. Only the TL has `include/dx8` on its include path. The C sources call D3DX as
+  before.
+- `src/zig/d3dx8.zig`: the exports and objects (`ID3DXMesh`, `ID3DXRenderToSurface`, `ID3DXFont`, `ID3DXBuffer`),
+  an object of its own linked into the TL only. It sees `d3dx8.h` and `d3d8.h` through the build's translate-c
+  (`src/zig/d3dx8_c.h`), and locks the surfaces and buffers for the work in `src/zig/d3dx/`, which does not touch
+  Direct3D and is tested on the host (`zig build test`): `math.zig` (matrices, vectors, planes), `image.zig` (the
+  pixel formats, D3DX's triangle filter, the colour key, box-filtered mip levels), `dxt.zig` (DXT1/3/5),
+  `bmp.zig` (the textures' files) and `mesh.zig` (welding, adjacency, the attribute sort and table).
+
+Compared with the SDK's library on the game's call patterns (its own textures, the shapes' surface copies, the
+meshes, render-to-surface; a throwaway harness on a Direct3D 8 device linked against each): the math agrees to
+float rounding; uncompressed textures, their scaling and mip levels to 1 of 255; render-to-surface, `DrawSubset`
+and the saved screenshot exactly. What differs:
+
+- DXT: another encoder, as close to the source as the SDK's (a mean of 13.4 per pixel against the uncompressed
+  image for both on DXT1), closer on the mip levels, which are filtered before compression rather than from the
+  compressed level above.
+- 16-bit formats are rounded, not dithered (D3DX_FILTER_DITHER, the default filter's, is left out): within one
+  step of the SDK's.
+- `D3DXWeldVertices` merges every pair of equal vertices (the SDK's only those on faces sharing an edge): fewer
+  vertices, the same faces.
+- Left out because the game does not use them: other image file formats than BMP, palettes, cube and volume
+  textures, `CloneMesh` / `CloneMeshFVF` to another vertex format, point representatives, the font's drawing
+  (the game makes a font but never draws with it). They return `E_NOTIMPL`.
 
 ## C and Zig
 
@@ -64,14 +81,14 @@ half's mode strings and return codes, the original's quirks of the C interface, 
 `zig build test` runs the Zig half's unit tests on the host (64-bit, so tests cannot call into the C half;
 the vfs's run on Windows only, on a tree they write to a temporary directory under `.zig-cache/tmp`), the zio
 tests: `zio.zig` with `std.testing.allocator` (leaks fail), tested for what the game relies on, all in memory
-(no files, no install), and `tools/stage.zig`'s tests (the `game.ini` rewrite), in memory too.
+(no files, no install), D3DX's (`src/zig/d3dx/`, on the host, with `std.testing.allocator`), and
+`tools/stage.zig`'s tests (the `game.ini` rewrite), in memory too.
 
 The entry point stays the C `WinMain`, which is why the Zig half is an object and not the exe's root module.
 
 ## Requirements
 
 - Zig 0.17.1
-- for the TL only: the DirectX 8.1 SDK's `lib/d3dx8.lib` (`-Ddxsdk81`)
 - SDL3's MinGW development package (`tools\bootstrap.cmd` installs it into `.toolchain/sdl3`)
 - the decoders' headers, `pl_mpeg.h` and `dr_mp3.h` (`tools\bootstrap.cmd` downloads them, pinned to a commit and
   checked by SHA-256, into `.toolchain/pl_mpeg` and `.toolchain/dr_mp3`)
@@ -88,7 +105,7 @@ tools\bootstrap.cmd
 .toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe, server.dll (+ .pdb)
 .toolchain\zig\zig build stage                        :: and the assets, and stage zig-out/run
 .toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there (reguildx.exe)
-.toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests, stage's tests
+.toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests, D3DX's, stage's tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
 .toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack, patch, pack)
 .toolchain\zig\zig build assets                       :: assets/ applied to the install: zig-out/assets/forms.bin5
@@ -118,7 +135,6 @@ prefers to the originals: its entries carry the latest date a zip can hold. It r
 |---|---|
 | `-Ddebt-warnings` | off: show the ~410 loose-typing warnings (see below) |
 | `-Doptimize` | `safe`: the Zig half's mode (`debug`, `safe`, `fast`, `small`). The C half is always `-O2`: helpers declared plain `__inline` in headers (`d3_FtoI`, `d3s_MulShr16`, ...) have no out-of-line definition and link only when inlined, and Zig's safe/debug C modes would add UBSan traps |
-| `-Ddxsdk81` | `C:/Tools/DXSDK81`: the DirectX 8.1 SDK, whose `lib/d3dx8.lib` the TL links |
 | `-Dsdl3-dir` | `.toolchain/sdl3`: SDL3's MinGW development package (its `i686-w64-mingw32` half) |
 | `-Dgame-dir` | `C:/Program Files/GOG Galaxy/Games/The Guild Gold` (the install, never written) |
 | `-Drun-dir` | `run` under the prefix (`-p`, default `zig-out`) |

@@ -17,7 +17,6 @@ pub fn build(b: *std.Build) void {
     const optimize = b.option(std.builtin.OptimizeMode, "optimize", "the Zig half's optimization mode (default: safe)") orelse .safe;
 
     const debt_warnings = b.option(bool, "debt-warnings", "show the ~410 loose-typing warnings of the decompilation") orelse false;
-    const dxsdk81 = b.option([]const u8, "dxsdk81", "the DirectX 8.1 SDK (the TL links its d3dx8.lib)") orelse "C:/Tools/DXSDK81";
     const sdl3_dir = b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: .toolchain/sdl3, tools/bootstrap)") orelse
         (b.root.joinString(b.graph.arena, ".toolchain/sdl3") catch @panic("OOM"));
     // the package's 32-bit half: include/, lib/libSDL3.dll.a, bin/SDL3.dll
@@ -62,34 +61,29 @@ pub fn build(b: *std.Build) void {
     };
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
 
-    // reguildx.exe: Direct3D 8 (mingw's d3d8) and D3DX 8, a static library of the DirectX 8.1 SDK
-    // (-Ddxsdk81: its lib/d3dx8.lib; include/dx8/d3dx8.h declares the part the TL uses)
+    // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
+    // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
     const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }), tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
     tl_mod.addIncludePath(.{ .cwd_relative = sdl3_include });
     for (decoder_includes) |dir| tl_mod.addIncludePath(.{ .cwd_relative = dir });
     tl_mod.addObjectFile(.{ .cwd_relative = sdl3_lib });
     tl_mod.addObject(zig_obj);
+    // D3DX: its own object, the game's only (the server has no Direct3D); it sees d3dx8.h and d3d8.h translated
+    const d3dx_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/d3dx8_c.h"), .target = target, .optimize = optimize });
+    d3dx_c.addIncludePath(b.path("include/dx8"));
+    const d3dx_obj = b.addObject(.{ .name = "reguildx_d3dx8", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/zig/d3dx8.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "d3dx8_c", .module = d3dx_c.createModule() }},
+    }) });
+    tl_mod.addObject(d3dx_obj);
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/dr_mp3"), .files = &.{"dr_mp3.c"}, .flags = &.{"-std=gnu17"} });
-    // a copy with the VC6 CodeView sections marked for removal (tools/coff_nodebug.zig: lld cannot read them)
-    const coff_nodebug = b.addExecutable(.{
-        .name = "coff_nodebug",
-        .root_module = b.createModule(.{ .root_source_file = b.path("tools/coff_nodebug.zig"), .target = b.graph.host, .optimize = .debug }),
-    });
-    const nodebug_run = b.addRunArtifact(coff_nodebug);
-    nodebug_run.addFileArg(.{ .cwd_relative = b.pathJoin(&.{ dxsdk81, "lib", "d3dx8.lib" }) });
-    tl_mod.addObjectFile(nodebug_run.addOutputFileArg("d3dx8.lib"));
-    // the VC6 runtime pieces d3dx8.lib needs that mingw-w64 has not
-    tl_mod.addCSourceFiles(.{ .root = b.path("third_party/d3dx8"), .files = &.{"vc6_crt.c"}, .flags = &.{"-std=gnu17"} });
-    // d3dx8.lib's objects name uuid.lib (zig links mingw's uuid already) and VC6's libci.lib (iostreams, nothing of
-    // it used) as default libraries: empty archives under those names satisfy the linker's search
-    const no_libs = b.addWriteFiles();
-    _ = no_libs.add("libuuid.a", "!<arch>\n");
-    _ = no_libs.add("liblibci.a", "!<arch>\n");
-    tl_mod.addLibraryPath(no_libs.getDirectory());
     addGuidLibs(b, tl_mod);
     for ([_][]const u8{ "d3d8", "ddraw", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         tl_mod.linkSystemLibrary(lib, .{});
@@ -218,12 +212,17 @@ pub fn build(b: *std.Build) void {
             .link_libc = true, // vfs.zig and vfs_c.zig: stdio, malloc
         }),
     });
-    const test_step = b.step("test", "run the Zig half's unit tests, the zio tests and the tools' tests");
+    const test_step = b.step("test", "run the Zig half's unit tests, the zio tests, D3DX's and the tools' tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });
     test_step.dependOn(&b.addRunArtifact(stage_test).step);
-    const coff_test = b.addTest(.{ .name = "coff_nodebug_test", .filters = test_filters, .root_module = coff_nodebug.root_module });
-    test_step.dependOn(&b.addRunArtifact(coff_test).step);
+    // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's target only
+    const d3dx_test = b.addTest(.{
+        .name = "d3dx_test",
+        .filters = test_filters,
+        .root_module = b.createModule(.{ .root_source_file = b.path("src/zig/d3dx/d3dx.zig"), .target = b.graph.host, .optimize = optimize }),
+    });
+    test_step.dependOn(&b.addRunArtifact(d3dx_test).step);
 
     // The zio tests (the compression the game uses): zio.zig with std.testing.allocator (leaks fail). On Windows
     // they run as the game's own 32-bit target.
