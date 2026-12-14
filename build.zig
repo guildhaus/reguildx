@@ -100,8 +100,11 @@ pub fn build(b: *std.Build) void {
     tl.linker_dynamicbase = false;
     b.installArtifact(tl);
 
-    // server.dll: exports Init and Exit (src/server.def). The vfs is the Zig half's, as in the game.
+    // server.dll: exports Init and Exit (src/server.def). The vfs is the Zig half's, as in the game; SDL3 the game's
+    // SDL3.dll (the game loads the server into its own process).
     const server_mod = cModule(b, target, c_flags, &server_sources, server_macros);
+    server_mod.addIncludePath(sdl3_include);
+    server_mod.addObjectFile(sdl3_lib);
     server_mod.addObject(zig_obj);
     for ([_][]const u8{ "ws2_32", "winmm", "user32", "kernel32" }) |lib|
         server_mod.linkSystemLibrary(lib, .{});
@@ -137,7 +140,7 @@ pub fn build(b: *std.Build) void {
     // each file once, with the first artifact's macros that compiles it: the TL's, then the server's own
     const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const std.Build.LazyPath }{
         .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, decoder_includes[0], decoder_includes[1] } },
-        .{ .macros = server_macros, .sources = &server_sources, .includes = &.{} },
+        .{ .macros = server_macros, .sources = &server_sources, .includes = &.{sdl3_include} },
     };
     for (cdb_groups) |g| {
         cdb_run.addArg("--group");
