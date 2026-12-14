@@ -40,9 +40,9 @@ pub fn main(init: std.process.Init) !void {
 
     const cwd = Dir.cwd();
     var game = cwd.openDir(io, game_path, .{ .iterate = true }) catch |err|
-        fatal("cannot open the game install '{s}' ({t}): pass -Dgame-dir=<install>", .{ game_path, err });
+        fatal("cannot open the game install '{s}' ({t}): run tools\\bootstrap.cmd <install>", .{ game_path, err });
     defer game.close(io);
-    game.access(io, "GildeGold.exe", .{}) catch fatal("no GildeGold.exe in '{s}' (pass -Dgame-dir=<install>)", .{game_path});
+    game.access(io, "GildeGold.exe", .{}) catch fatal("no GildeGold.exe in '{s}' (run tools\\bootstrap.cmd <install>)", .{game_path});
 
     var run = try cwd.createDirPathOpen(io, run_arg, .{});
     defer run.close(io);

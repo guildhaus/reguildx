@@ -1,4 +1,4 @@
-// zig build steps with the bootstrap's zig (BUILDING.md); task: spawn runs them.
+// zig build steps with the bootstrap's zig (README.md); task: spawn runs them.
 // The tagged ones replace the Zig extension's gutter tasks (the same tags, which call a `zig` from PATH).
 [
   {

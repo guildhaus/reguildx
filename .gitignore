@@ -4,3 +4,4 @@
 /compile_commands.json
 /.zed/settings.json
 /.toolchain/
+/zig-pkg/

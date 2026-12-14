@@ -1,0 +1,25 @@
+.{
+    .name = .reguildx,
+    .version = "0.0.0",
+    .fingerprint = 0x2eb6a7fba33415e0,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .sdl3 = .{
+            .url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-mingw.zip",
+            .hash = "N-V-__8AAFB_LQEUkNyiNHyXNgJPTB9hVJsn2Xn67P4KTGeu",
+        },
+        .pl_mpeg = .{
+            .url = "https://github.com/phoboslab/pl_mpeg/archive/c871f2be022ece7ef4f64230b4fb8e1fb9eb6023.tar.gz",
+            .hash = "N-V-__8AALCIAgB4Qox9C4wcjHXNYu70bdzbzRTle3bAn0c9",
+        },
+        .dr_libs = .{
+            .url = "https://github.com/mackron/dr_libs/archive/dfbebc36e7a17a0f9511798c1bd77d96f0e74413.tar.gz",
+            .hash = "N-V-__8AAOM1GwBuN-Hmn39XgJrgp7gWL2F7pQKt-UnM-7OJ",
+        },
+        .zls = .{
+            .url = "https://builds.zigtools.org/zls-x86_64-windows-0.17.0.zip",
+            .hash = "N-V-__8AAE5JAQEFYJjcQnWw0S53xXJZFbV8BcEL9sjqy773",
+        },
+    },
+    .paths = .{""},
+}

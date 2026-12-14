@@ -1,0 +1,22 @@
+# reguildx
+
+## Setup
+
+Windows only, with The Guild Gold installed. From the repository root, with the path of your install:
+
+```bat
+tools\bootstrap.cmd "C:\Program Files\GOG Galaxy\Games\The Guild Gold"
+```
+
+This installs the pinned Zig into `.toolchain/zig` and saves the game's path in `.toolchain/game-dir` (no admin
+rights, nothing outside the repository; the install is only read).
+
+## Build
+
+```bat
+.toolchain\zig\zig build                       :: zig-out/bin/reguildx.exe, server.dll
+.toolchain\zig\zig build run -- DIRECTWINDOW   :: stage into zig-out/run and start windowed
+.toolchain\zig\zig build test                  :: unit tests
+```
+
+To use another install, run the bootstrap again with its path.

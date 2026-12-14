@@ -1,4 +1,4 @@
-//! The build: `zig build` (see BUILDING.md).
+//! The build: `zig build` (see README.md).
 //!
 //! The game is C (src/*.c) being moved to Zig (src/zig/) a piece at a time. Both are compiled by the same
 //! zig and linked into one exe:
@@ -17,12 +17,20 @@ pub fn build(b: *std.Build) void {
     const optimize = b.option(std.builtin.OptimizeMode, "optimize", "the Zig half's optimization mode (default: safe)") orelse .safe;
 
     const debt_warnings = b.option(bool, "debt-warnings", "show the ~410 loose-typing warnings of the decompilation") orelse false;
-    const sdl3_dir = b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: .toolchain/sdl3, tools/bootstrap)") orelse
-        (b.root.joinString(b.graph.arena, ".toolchain/sdl3") catch @panic("OOM"));
+    // SDL3's MinGW development package: build.zig.zon's, or another one
+    const sdl3_dir: std.Build.LazyPath = if (b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: build.zig.zon's)")) |dir|
+        b.graph.cwdRelativePath(dir)
+    else
+        b.dependency("sdl3", .{}).path("");
     // the package's 32-bit half: include/, lib/libSDL3.dll.a, bin/SDL3.dll
-    const sdl3_arch = b.pathJoin(&.{ sdl3_dir, "i686-w64-mingw32" });
-    const game_dir = b.option([]const u8, "game-dir", "the game install (never written)") orelse
-        "C:/Program Files/GOG Galaxy/Games/The Guild Gold";
+    const sdl3_arch = sdl3_dir.path(b, "i686-w64-mingw32");
+    // the game install tools/bootstrap saved (never written); only forms, assets, stage and run need it
+    const game_dir_opt = savedGameDir(b);
+    const game_dir = game_dir_opt orelse "";
+    const no_game_dir: ?*std.Build.Step = if (game_dir_opt == null)
+        &b.addFail("no game install: run `tools\\bootstrap.cmd <path to The Guild Gold>`").step
+    else
+        null;
     const run_dir: std.Build.LazyPath = if (b.option([]const u8, "run-dir", "the run directory staged by `zig build stage` (default: <prefix>/run)")) |dir|
         b.graph.cwdRelativePath(dir)
     else
@@ -52,22 +60,19 @@ pub fn build(b: *std.Build) void {
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe)
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c" };
-    const sdl3_include = b.pathJoin(&.{ sdl3_arch, "include" });
-    const sdl3_lib = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" });
-    // the decoders' headers (pl_mpeg.h, dr_mp3.h), pinned and downloaded by tools/bootstrap into .toolchain
-    const decoder_includes: []const []const u8 = &.{
-        b.root.joinString(b.graph.arena, ".toolchain/pl_mpeg") catch @panic("OOM"),
-        b.root.joinString(b.graph.arena, ".toolchain/dr_mp3") catch @panic("OOM"),
-    };
+    const sdl3_include = sdl3_arch.path(b, "include");
+    const sdl3_lib = sdl3_arch.path(b, "lib/libSDL3.dll.a");
+    // the decoders' headers (pl_mpeg.h, dr_mp3.h): their repositories at a pinned commit, build.zig.zon's
+    const decoder_includes = [_]std.Build.LazyPath{ b.dependency("pl_mpeg", .{}).path(""), b.dependency("dr_libs", .{}).path("") };
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
     const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }), tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
-    tl_mod.addIncludePath(.{ .cwd_relative = sdl3_include });
-    for (decoder_includes) |dir| tl_mod.addIncludePath(.{ .cwd_relative = dir });
-    tl_mod.addObjectFile(.{ .cwd_relative = sdl3_lib });
+    tl_mod.addIncludePath(sdl3_include);
+    for (decoder_includes) |dir| tl_mod.addIncludePath(dir);
+    tl_mod.addObjectFile(sdl3_lib);
     tl_mod.addObject(zig_obj);
     // D3DX: its own object, the game's only (the server has no Direct3D); it sees d3dx8.h and d3d8.h translated
     const d3dx_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/d3dx8_c.h"), .target = target, .optimize = optimize });
@@ -111,7 +116,7 @@ pub fn build(b: *std.Build) void {
     b.step("tl", "build the game only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
     b.step("server", "build server.dll only (zig-out/bin/server.dll)").dependOn(&b.addInstallArtifact(server, .{}).step);
 
-    // ---- cdb: compile_commands.json for clangd, and Zed's settings (BUILDING.md) ------------------------------
+    // ---- cdb: compile_commands.json for clangd, and Zed's settings ----------------------------------------------
     const cdb_tool = b.addExecutable(.{
         .name = "cdb",
         .root_module = b.createModule(.{
@@ -123,22 +128,26 @@ pub fn build(b: *std.Build) void {
     const cdb_run = b.addRunArtifact(cdb_tool);
     cdb_run.addArg(b.graph.zig_exe);
     cdb_run.addDirectoryArg(b.path("."));
+    // build.zig.zon's ZLS for the editor, matching this zig (only fetched on Windows, the package's host)
+    if (b.graph.host.result.os.tag == .windows) {
+        if (b.lazyDependency("zls", .{})) |zls| cdb_run.addFileArg(zls.path("zls.exe"));
+    } else cdb_run.addArg("-");
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
     // each file once, with the first artifact's macros that compiles it: the TL's, then the server's own
-    const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const []const u8 }{
-        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ "-Iinclude/dx8", b.fmt("-I{s}", .{sdl3_include}), b.fmt("-I{s}", .{decoder_includes[0]}), b.fmt("-I{s}", .{decoder_includes[1]}) } },
+    const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const std.Build.LazyPath }{
+        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, decoder_includes[0], decoder_includes[1] } },
         .{ .macros = server_macros, .sources = &server_sources, .includes = &.{} },
     };
     for (cdb_groups) |g| {
         cdb_run.addArg("--group");
-        cdb_run.addArgs(g.includes);
+        for (g.includes) |dir| cdb_run.addPrefixedDirectoryArg("-I", dir);
         for (g.macros) |m| cdb_run.addArg(b.fmt("-D{s}", .{m}));
         cdb_run.addArg("--");
         cdb_run.addArgs(g.sources);
     }
     cdb_run.has_side_effects = true;
-    b.step("cdb", "write compile_commands.json and .zed/settings.json (editors; BUILDING.md)").dependOn(&cdb_run.step);
+    b.step("cdb", "write compile_commands.json and .zed/settings.json (editors)").dependOn(&cdb_run.step);
 
     // ---- form: the .form files as ZON (tools/form.zig) ----------------------------------------------------------
     // assets.zig with form_patch.zig, form.zig and zip.zig, from the Zig half (the game will patch at start too)
@@ -161,6 +170,7 @@ pub fn build(b: *std.Build) void {
     forms_run.addArgs(&.{ "unpack", b.pathJoin(&.{ game_dir, "Resources", "forms.bin0" }) });
     forms_run.addDirectoryArg(b.graph.path(.install_prefix, "forms"));
     forms_run.has_side_effects = true;
+    if (no_game_dir) |fail| forms_run.step.dependOn(fail);
     b.step("forms", "unpack the install's forms as ZON into <prefix>/forms").dependOn(&forms_run.step);
 
     // ---- assets: the patches in assets/ applied to the install's archives, as <prefix>/assets/forms.bin5 ---------
@@ -168,6 +178,7 @@ pub fn build(b: *std.Build) void {
     pack_run.addArgs(&.{ "pack", b.pathJoin(&.{ game_dir, "Resources" }) });
     pack_run.addDirectoryArg(b.path("assets"));
     for (listAssets(b, "assets")) |f| pack_run.addFileInput(b.path(f));
+    if (no_game_dir) |fail| pack_run.step.dependOn(fail);
     const packed_dir = pack_run.addOutputDirectoryArg("assets");
     const install_assets = b.addInstallDirectory(.{ .source_dir = packed_dir, .install_dir = .prefix, .install_subdir = "assets" });
     b.step("assets", "apply assets/ to the install's archives: <prefix>/assets/forms.bin5").dependOn(&install_assets.step);
@@ -185,7 +196,7 @@ pub fn build(b: *std.Build) void {
     stage_run.addArtifactArg(tl);
     stage_run.addArtifactArg(server);
     stage_run.addDirectoryArg(packed_dir);
-    stage_run.addFileArg(.{ .cwd_relative = b.pathJoin(&.{ sdl3_arch, "bin", "SDL3.dll" }) });
+    stage_run.addFileArg(sdl3_arch.path(b, "bin/SDL3.dll"));
     stage_run.has_side_effects = true;
     const stage = b.step("stage", "build, then stage the run directory (links to the install, its own Resources and game.ini)");
     stage.dependOn(&stage_run.step);
@@ -241,7 +252,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(zio_test).step);
 }
 
-/// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item (BUILDING.md).
+/// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item.
 fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
     var flags: std.ArrayList([]const u8) = .empty;
     flags.appendSlice(b.graph.arena, &.{
@@ -262,6 +273,23 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
         "-Wno-incompatible-function-pointer-types",
     }) catch @panic("OOM");
     return flags.items;
+}
+
+/// The game install tools/bootstrap saved in .toolchain/game-dir, if any.
+fn savedGameDir(b: *std.Build) ?[]const u8 {
+    const sub_path = ".toolchain/game-dir";
+    // re-configure when the file comes or goes (a missing file cannot be a dependency itself) or changes
+    b.dependOnDirectoryContents(b.path(".toolchain"));
+    const full = b.root.joinString(b.graph.arena, sub_path) catch @panic("OOM");
+    const text = std.Io.Dir.cwd().readFileAlloc(b.graph.io, full, b.graph.arena, .limited(4096)) catch |err| switch (err) {
+        error.FileNotFound => return null,
+        else => std.debug.panic("cannot read {s}: {t}", .{ sub_path, err }),
+    };
+    b.dependOnFileContents(b.path(sub_path));
+    const bom = "\xef\xbb\xbf";
+    const no_bom = if (std.mem.startsWith(u8, text, bom)) text[bom.len..] else text;
+    const dir = std.mem.trim(u8, no_bom, " \t\r\n");
+    return if (dir.len == 0) null else dir;
 }
 
 /// Every file under `sub_path` (a directory argument alone is not hashed: each file is an input of its own).
