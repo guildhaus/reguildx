@@ -79,13 +79,9 @@ extern unsigned char *d3s_Dst;
    the whole map (the row passed down, no widening of the rows above and below). Names are the exe's; the three
    span functions' are ours. */
 
-/* float to int with fistp (current rounding mode), the exe's (tl:0x44ba62: fld, mov edx, fistp [edx]) */
+/* float to int in the current rounding mode (the original's fistp), the exe's (tl:0x44ba62: fld, mov edx, fistp [edx]) */
 __inline void d3s_FtoI(int *dst, float f) {
-  /* clang-format off */
-    __asm fld f
-    __asm mov edx, dst
-    __asm fistp dword ptr [edx]
-  /* clang-format on */
+  *dst = (int)lrintf(f);
 }
 
 /* tl:0x44b450, x slope (d3e_SlopeR) and the x at the first pixel row of the edge from vertex a to vertex b */

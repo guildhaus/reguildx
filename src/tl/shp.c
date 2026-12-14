@@ -590,7 +590,7 @@ D2BANK *d2_LoadBank(D2FILEBANK *f) {
       d2_BankAddShape(s, b);
       for (i = 0; i < s->ncoords; i++)
         if (s->coords[i].surf == 0) {
-          __asm int 3
+          __debugbreak();
         }
       d2_FreeSurface(tmp);
     }
@@ -662,7 +662,7 @@ D2BANK *d2_LoadBank(D2FILEBANK *f) {
     }
   }
   if (b->n != f->n) {
-    __asm int 3
+    __debugbreak();
     err_Message("Invalid shapebank created...");
   }
   return b;

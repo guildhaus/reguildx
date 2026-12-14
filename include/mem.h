@@ -5,47 +5,11 @@
 #ifndef UNK_4223C0_H
 #define UNK_4223C0_H
 
-/* The engine's inline-asm clear (see D3_ZERO in d3.h), here with the destination temp declared first:
-   that decides which of the two temps is stored first. */
-/* clang-format off */
-#define MEM_ZERO(dst, size) {                                       \
-    void *_zp = (dst); int _zn = (size);                            \
-    __asm mov edi, _zp                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* The engine's clear (see D3_ZERO in d3.h; the original's was inline asm). */
+#define MEM_ZERO(dst, size) { memset((dst), 0, (size)); }
 
-/* Same, naming two variables directly (no temps; both must be plain variables). */
-/* clang-format off */
-#define MEM_ZERO_VAR(dst, size) {                                   \
-    __asm mov edi, dst                                              \
-    __asm mov ebx, size                                             \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* Same, for plain variables. */
+#define MEM_ZERO_VAR(dst, size) { memset((void *)(dst), 0, (size)); }
 
 typedef struct
     MEMGROUP {     /* 0x28 bytes, statistics of one tag prefix ("group:") */

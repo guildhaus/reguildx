@@ -800,7 +800,7 @@ int main_OpenEngine(void) {
     sv_RunFrame(0, 0x24087);
   d2_ReleaseFade(fade);
   D3_ZERO_AT(
-      offset init_PlayerProfileData,
+      &init_PlayerProfileData,
       0x8c); /* the original's inline-asm clear (it makes the ebp frame) */
   main_ScreenOpen = 1;
   evt_Init();
@@ -1408,7 +1408,7 @@ void main_Menue(void) {
                  d3_flFarZ, d3_ScaleXVal, d2_ScreenWidth, d2_ScreenHVar);
   sv_FrameBase = sv_FrameDepth + 1;
   ai_GameFlags = 0;
-  D3_ZERO_AT(offset init_PlayerProfileData,
+  D3_ZERO_AT(&init_PlayerProfileData,
              0x8c); /* the profile and the bytes after it up to 0x75e62c */
   d2_rRectDirty.left = d2_ScreenWidth;
   d2_CutsceneActive = 0;

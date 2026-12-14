@@ -1112,20 +1112,20 @@ void d3_RadixSort(unsigned int n, unsigned char twobytes) {
   if (n > 1) {
     d3_RadixSrc_tz8 = d3_SortBuffer;
     d3_lpDstRadix = d3engine_SortTmpPtr;
-    D3_ZERO_AT(offset d3_RadixCnt, 0x400);
+    D3_ZERO_AT(&d3_RadixCnt, 0x400);
     D3E_RADIX(n, 0);
     d3_RadixSrc_tz8 = d3engine_SortTmpPtr;
     d3_lpDstRadix = d3_SortBuffer;
-    D3_ZERO_AT(offset d3_RadixCnt, 0x400);
+    D3_ZERO_AT(&d3_RadixCnt, 0x400);
     D3E_RADIX(n, 1);
     if (!twobytes) {
       d3_RadixSrc_tz8 = d3_SortBuffer;
       d3_lpDstRadix = d3engine_SortTmpPtr;
-      D3_ZERO_AT(offset d3_RadixCnt, 0x400);
+      D3_ZERO_AT(&d3_RadixCnt, 0x400);
       D3E_RADIX(n, 2);
       d3_RadixSrc_tz8 = d3engine_SortTmpPtr;
       d3_lpDstRadix = d3_SortBuffer;
-      D3_ZERO_AT(offset d3_RadixCnt, 0x400);
+      D3_ZERO_AT(&d3_RadixCnt, 0x400);
       D3E_RADIX(n, 3);
     }
   }
@@ -1326,7 +1326,7 @@ char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
 
   d3_D3DActive = 0;
   d3_EditorMode = 0;
-  D3E_COPY_AT(offset d3engine_CfgInfo, cfg, sizeof(D3INITCFG));
+  D3E_COPY_AT(&d3engine_CfgInfo, cfg, sizeof(D3INITCFG));
   if (d3engine_CfgInfo.viewW + d3engine_CfgInfo.viewX > (float)d3engine_CfgInfo.w)
     d3engine_CfgInfo.viewW = (float)d3engine_CfgInfo.w - d3engine_CfgInfo.viewX;
   if (d3engine_CfgInfo.viewH + d3engine_CfgInfo.viewY > (float)d3engine_CfgInfo.h)
@@ -1414,7 +1414,7 @@ char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
   d3_CurrentScene = 0;
   d3engine_XAngleHalf = (float)atan2(d3_WHalf, d3_ScaleXVal);
   d3_YAngHalf = (float)atan2(d3_HalfH_val, d3e_ScaleY);
-  D3_ZERO_AT(offset d3_Scenes_afa5, sizeof(d3_Scenes_afa5));
+  D3_ZERO_AT(&d3_Scenes_afa5, sizeof(d3_Scenes_afa5));
   for (i = 0; i < 256; i++)
     for (k = 0; k < 256; k++)
       d3_Noise_aho5[i][k] = rand() * 256 / RAND_MAX;

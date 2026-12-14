@@ -577,7 +577,7 @@ void ch_ActWalkCells(CHACTION *a) {
         }
         a->u.walk.path = mem_Alloc(0x200, "ch_t:waypoints");
         if (!a->u.walk.path)
-            __asm int 3
+            __debugbreak();
         a->u.walk.pathLen = 0x100;
         a->u.walk.cur = 0;
         a->u.walk.prevCell = -1;
@@ -1170,7 +1170,7 @@ CHACTION *ch_AddAction(CHARACTER *ch, unsigned int type, ...) {
     a->started = 0;
     if (type == 0x33) {
         if (a->args[1] != -1 && a->args[2] == -1)
-            __asm int 3
+            __debugbreak();
         if (!a->args[0] && a->args[1] != -1 || a->args[0] && a->args[1] == -1) {
             ch_RemoveAction(a);
             return 0;

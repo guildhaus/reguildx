@@ -35,69 +35,12 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* the clock's hour as am.h / cm.h / amt.h declare it: a view of gv.h's ai_Time_rec (0x770ae0 + 4), so it is not
    an object of its own in the data area */
 
-/* the engine's generic unaligned block copy (D3_COPY in d3.h, which needs the DirectX headers): size and
-   destination through temps, the source named directly in the asm (0x4f9190 copies the record 0x91b480) */
-#define ORD_CAT(a, b) a##b
-#define ORD_LABEL(name, n) ORD_CAT(name, n)
-/* clang-format off */
-#define ORD_COPY(dst, src, size) {                                  \
-    int _cn = (size); void *_cd = (dst);                            \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, src                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle ORD_LABEL(ord_copy_tail, __LINE__)                    \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm ORD_LABEL(ord_copy_tail, __LINE__): add ecx, ebx          \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
-/* both operands through temps (0x4f9220 copies the local record into the message out) */
-/* clang-format off */
-#define ORD_COPY3(dst, src, size) {                                 \
-    int _cn = (size); void *_cs = (src); void *_cd = (dst);         \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle ORD_LABEL(ord_copy3_tail, __LINE__)                   \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm ORD_LABEL(ord_copy3_tail, __LINE__): add ecx, ebx         \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
-/* both operands named directly in the asm (0x4f9710 copies the message into the record 0x91b480) */
-/* clang-format off */
-#define ORD_COPY_AT(dvar, svar, size) {                             \
-    int _cn = (size);                                               \
-    __asm mov edi, dvar                                             \
-    __asm mov esi, svar                                             \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle ORD_LABEL(ord_copyat_tail, __LINE__)                  \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm ORD_LABEL(ord_copyat_tail, __LINE__): add ecx, ebx        \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* the engine's copy (D3_COPY in d3.h; 0x4f9190 copies the record 0x91b480) */
+#define ORD_COPY(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
+/* the same with both operands expressions (0x4f9220 copies the local record into the message out) */
+#define ORD_COPY3(dst, src, size) { memcpy((dst), (src), (size)); }
+/* the same with both operands plain variables (0x4f9710 copies the message into the record 0x91b480) */
+#define ORD_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
 
 /* the statistics record views of 0x4f9020 (unit-private: gv.h's AICHAR is the shared character view) */
 typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */

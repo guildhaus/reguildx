@@ -1258,13 +1258,13 @@ void ch_CheckQueue(CHARACTER *ch, CHACTION *a) {
 
     if (a != CH_ACTIONS(ch)) {
         if (!a->prev)
-            __asm int 3
+            __debugbreak();
         if (a->next && a->next->prev != a)
-            __asm int 3
+            __debugbreak();
     }
     for (p = CH_ACTIONS(ch); p; p = p->next)
         if (p->next && p->next->ch != ch)
-            __asm int 3
+            __debugbreak();
   /* clang-format on */
 }
 /* 0x4048b0, queues action type before the action "before"; the action's arguments follow */
@@ -3038,7 +3038,7 @@ int ch_PathToTarget(CHACTION *a) {
     }
     a->u.walk.path = mem_Alloc(ch_Path.count * 2, "ch_t:waypoints");
     if (!a->u.walk.path)
-        __asm int 3
+        __debugbreak();
     a->u.walk.pathLen = ch_ThinPath(ch, &ch_Path, a->u.walk.path, h);
     t = a->u.walk.target;
     a->u.walk.cur = 0;

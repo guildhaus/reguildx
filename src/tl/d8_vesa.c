@@ -17,27 +17,7 @@
 #include "sdl3_platform.h"
 
 /* copies size bytes from src to var */
-#define D8_COPY_LABEL(n) D8_COPY_CAT(d8_copy_tail, n)
-#define D8_COPY_CAT(a, b) a##b
-/* clang-format off */
-#define D8_COPY_TO(var, src, size) {                                \
-    int _cn = (size); void *_cs = (src);                            \
-    __asm mov edi, var                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D8_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D8_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+#define D8_COPY_TO(var, src, size) { memcpy((void *)(var), (src), (size)); }
 
 static int d8_LastAdapter = -1;                     /* the dialog's adapter whose modes are listed */
 static int dd_NumLineVerts = -1;                    /* -1 outside dd_BeginLines .. dd_EndLines */
@@ -282,10 +262,10 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
     return 0;
   ok:
     if (d8_Device) {
-      D8_COPY_TO(offset d8_D3DCaps, &d8_Adapters[adapter].caps, sizeof(D3DCAPS8));
+      D8_COPY_TO(&d8_D3DCaps, &d8_Adapters[adapter].caps, sizeof(D3DCAPS8));
       if (d8_D3DCaps.MaxActiveLights < 8)
         d8_D3DCaps.MaxActiveLights = 8;
-      D8_COPY_TO(offset d8_DisplayMode, &mode, sizeof(D3DDISPLAYMODE));
+      D8_COPY_TO(&d8_DisplayMode, &mode, sizeof(D3DDISPLAYMODE));
       d8_DevType = D3DDEVTYPE_HAL;
       d8_RestoreObjects();
     }
@@ -611,57 +591,13 @@ DWORD dd_RGB(unsigned char r, unsigned char g, unsigned char b) {
 /* splits the packed color c of the display format into r / g / b */
 void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g, unsigned char *b) {
   if (d8_DisplayMode.Format == D3DFMT_R5G6B5) {
-    DWORD col = c;
-    unsigned char rr = 0, gg = 0, bb = 0;
-    /* clang-format off */
-    __asm {
-      pusha
-      xor ebx, ebx
-      xor eax, eax
-      mov bx, word ptr col
-      mov ax, bx
-      and ax, 0xf800
-      shr ax, 11
-      mov rr, al
-      mov ax, bx
-      and ax, 0x7e0
-      shr ax, 5
-      mov gg, al
-      mov ax, bx
-      and ax, 0x1f
-      mov bb, al
-      popa
-    }
-    /* clang-format on */
-    *r = rr << 3;
-    *g = gg << 2;
-    *b = bb << 3;
+    *r = (unsigned char)(((c >> 11) & 0x1f) << 3);
+    *g = (unsigned char)(((c >> 5) & 0x3f) << 2);
+    *b = (unsigned char)((c & 0x1f) << 3);
   } else if (d8_DisplayMode.Format == D3DFMT_X1R5G5B5) {
-    DWORD col = c;
-    unsigned char rr = 0, gg = 0, bb = 0;
-    /* clang-format off */
-    __asm {
-      pusha
-      xor ebx, ebx
-      xor eax, eax
-      mov bx, word ptr col
-      mov ax, bx
-      and ax, 0x7c00
-      shr ax, 10
-      mov rr, al
-      mov ax, bx
-      and ax, 0x3e0
-      shr ax, 5
-      mov gg, al
-      mov ax, bx
-      and ax, 0x1f
-      mov bb, al
-      popa
-    }
-    /* clang-format on */
-    *r = rr << 3;
-    *g = gg << 3;
-    *b = bb << 3;
+    *r = (unsigned char)(((c >> 10) & 0x1f) << 3);
+    *g = (unsigned char)(((c >> 5) & 0x1f) << 3);
+    *b = (unsigned char)((c & 0x1f) << 3);
   } else if (d8_DisplayMode.Format == D3DFMT_A8R8G8B8 || d8_DisplayMode.Format == D3DFMT_X8R8G8B8) {
     *b = (unsigned char)(c >> 24);
     *g = (unsigned char)(c >> 16);

@@ -576,53 +576,13 @@ void d3_PointToWorld(
 
 struct TSTEXTURE; /* a texture slot (ts_texture.h), what tex_Load returns */
 
-/* Inline-asm clear used all over the engine (284 copies): byte stores up to dword alignment,
-   then dwords, then the remaining bytes. */
+/* The clear used all over the engine (284 copies; the original's was inline asm: byte stores up to dword
+   alignment, then dwords, then the remaining bytes). D3_ZERO_CAT pastes labels for the exe's asm (d3_engine.h). */
 #define D3_ZERO_CAT(a, b) a##b
-#define D3_ZERO_LABEL(n)                                                       \
-  D3_ZERO_CAT(                                                                 \
-      d3_zero_tail,                                                            \
-      n) /* unique per line, so D3_ZERO can be used twice in one function */
-/* clang-format off */
-#define D3_ZERO(dst, size) {                                        \
-    int _zn = (size); void *_zp = (dst);                            \
-    __asm mov edi, _zp                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                                        \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                            \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+#define D3_ZERO(dst, size) { memset((dst), 0, (size)); }
 
-/* Same with the destination named directly in the asm (a plain variable, e.g. a global): no pointer temp. */
-/* clang-format off */
-#define D3_ZERO_AT(var, size) {                                     \
-    int _zn = (size);                                               \
-    __asm mov edi, var                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                                        \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                            \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* Same with a pointer variable or `&global` as the destination (the original named it in the asm). */
+#define D3_ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
 extern D3SCENE d3_Scenes_afa5[D3_MAX_SCENES]; /* 0xfd7ba0 */
 extern D3SCENE *d3_DefaultScene;         /* 0x5fb5b0 */
@@ -1267,29 +1227,9 @@ void d3_Normalize(D3VECTOR *v);   /* 0x454560 */
 void *mem_Alloc(int size, char *tag); /* 0x4223c0 */
 void mem_Free(void *p);               /* 0x422620 */
 
-/* Inline-asm copy, the counterpart of D3_ZERO (dd_vesa.c): size and destination go through temps (which
-   VC6 puts into dead parameter slots), the source is named directly in the asm. */
+/* The copy, the counterpart of D3_ZERO (the original's was inline asm, the source named in it). */
 #ifndef D3_COPY
-#define D3_COPY_LABEL(n) D3_ZERO_CAT(d3_copy_tail, n)
-/* clang-format off */
-#define D3_COPY(dst, src, size) {                                   \
-    int _cn = (size); void *_cd = (dst);                            \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, src                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+#define D3_COPY(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
 #endif
 
 extern unsigned char

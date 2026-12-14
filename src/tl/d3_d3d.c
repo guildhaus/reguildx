@@ -15,27 +15,8 @@
 #include "mem.h"
 #include "vfs.h"
 
-/* d3_d3d.h's D3_COPY_AT (that header needs <d3d.h>) */
-/* Same with both operands named directly in the asm. */
-/* clang-format off */
-#define D3_COPY_AT(dvar, svar, size) {                              \
-    int _cn = (size);                                               \
-    __asm mov edi, dvar                                             \
-    __asm mov esi, svar                                             \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* d3_d3d.h's D3_COPY_AT (there for the exe only) */
+#define D3_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
 
 DWORD d3d_MinMipSize = 4; /* tl:0x624eec, the exe's datum; no instruction of the TL reads it */
 float d3d_ViewW = -1.0f;  /* tl:0x624ef0, the last viewport set, -1 = none */
@@ -133,7 +114,7 @@ void d3d_SetConfig(D3DCONFIG *c) {
   m._44 = 1.0f;
   d8_Device->lpVtbl->SetTransform(d8_Device, D3DTS_TEXTURE0, &m);
   if (c)
-    D3_COPY_AT(offset d3d_Cfg, c, sizeof(D3DCONFIG));
+    D3_COPY_AT(&d3d_Cfg, c, sizeof(D3DCONFIG));
 }
 /* tl:0x430310, sets the viewport (w x h at x, y) and the projection (field of view, aspect, near and far plane);
    both are cached */

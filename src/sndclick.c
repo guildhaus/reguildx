@@ -12,34 +12,8 @@
 /* d3_Time * 13, spelled so that the volatile is read three times */
 #define F3SND_TIME ((d3_Time << 3) + (d3_Time << 2) + d3_Time)
 
-/* The engine's inline-asm fill (as D3FL_FILL in d3_fl.h): size and value through temps (declared in
-   this order), the destination named directly in the asm. */
-#define F3SND_CAT(a, b) a##b
-#define F3SND_LABEL(n) F3SND_CAT(f3snd_fill_tail, n)
-/* clang-format off */
-#define F3SND_FILL(dvar, val, size) {                               \
-    int _fn = (size); int _fv = (val);                              \
-    __asm mov edi, dvar                                             \
-    __asm mov eax, _fv                                              \
-    __asm mov ebx, _fn                                              \
-    __asm mov ah, al                                                \
-    __asm shl eax, 16                                               \
-    __asm mov ecx, eax                                              \
-    __asm shr ecx, 16                                               \
-    __asm add eax, ecx                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle F3SND_LABEL(__LINE__)                                 \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm F3SND_LABEL(__LINE__): add ecx, ebx                       \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* The engine's byte fill (as D3FL_FILL in d3_fl.h). */
+#define F3SND_FILL(dvar, val, size) { memset((void *)(dvar), (val), (size)); }
 /* stdlib min / max (the body ai.h defines too) */
 #ifndef min
 #define min(a, b) (((a) < (b)) ? (a) : (b))

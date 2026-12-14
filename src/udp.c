@@ -9,28 +9,8 @@
 #include <winsock2.h>
 #include "udp.h"
 
-/* the engine's inline-asm clear (D3_ZERO_AT in d3.h, which needs the DirectX headers) */
-#define ZERO_CAT(a, b) a##b
-#define ZERO_LABEL(n) ZERO_CAT(zero_tail, n)
-/* clang-format off */
-#define ZERO_AT(var, size) {                                        \
-    int _zn = (size);                                               \
-    __asm mov edi, var                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle ZERO_LABEL(__LINE__)                                  \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm ZERO_LABEL(__LINE__): add ecx, ebx                        \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* the engine's clear (D3_ZERO_AT in d3.h) */
+#define ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
 static SOCKET udp_Socket = INVALID_SOCKET; /* 0x5f10f8 */
 struct sockaddr_in udp_Broadcast;              /* 0x14eaae0 */

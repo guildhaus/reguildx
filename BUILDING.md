@@ -189,8 +189,9 @@ checkout, adding or removing C files or changing flags, then editor: restart lan
 
 Committed:
 
-- `.clangd`: clangd's own settings. The MS-style `__asm` blocks are errors to clangd (it has no x86
-  assembler): that diagnostic is suppressed, and the error limit is off so they do not end the others.
+- `.clangd`: clangd's own settings. The MS-style `__asm` blocks of the units the TL build does not compile
+  are errors to clangd (it has no x86 assembler): that diagnostic is suppressed, and the error limit is off
+  so they do not end the others.
 - `.zed/tasks.json`: `zig build`, `run` windowed (`zig-out/play`, `DIRECTWINDOW`) and
   fullscreen (plain, `zig-out/plain`, `FULLSCREEN`), `test` and `cdb` with the bootstrap's zig, from
   task: spawn. The ones tagged `zig-test`, `zig-build-run` and `zig-run` take the place of the Zig
@@ -202,9 +203,12 @@ Committed:
 The first port kept the MSVC 6 dialect alive with compiler switches. Removing each of these is a
 follow-up step:
 
-- `-fms-extensions`: `__declspec`, MS-style `__asm { }` blocks and the `i64` literal suffix (`shp.c`,
-  `shp_asm.c`, `d2.c` / `d3_engine.c` fill macros, ...). Replacing them with C makes the code portable
-  beyond x86.
+- `-fms-extensions`: `__declspec`, `__debugbreak` and the `i64` literal suffix. No built unit has an
+  MS-style `__asm` block any more: the original's inline-asm copy / zero / fill macros are `memset` /
+  `memcpy`, its `fistp` conversions `lrintf`. The flag still admits `__asm` (clang's `-fno-asm-blocks` does
+  not turn it off), so nothing enforces this. The units the TL build replaces (`dd_vesa.c`, `dd_color.c`,
+  `shp_asm.c`, and `d3s.c`, `d3_anim.c`, `d3_d3d.c`, `d3_engine.c`, `d3_fl.c`, `shp.c` outside `src/tl/`)
+  keep their asm.
 - `-Wno-error=incompatible-pointer-types`: 4 COM out-parameters passed as `void **` (`d3_d3d.c`,
   `Dd_vesa.c`).
 - `-Wno-error=return-mismatch`: upstream keeps a bare `return;` in an `int` function where it matches the
@@ -212,13 +216,14 @@ follow-up step:
 - Together with `incompatible-function-pointer-types` (232) and `deprecated-non-prototype`
   (175) these are ~410 warnings, hidden unless `REGUILDX_DEBT_WARNINGS=ON`.
 - `-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks`: type punning and other UB assumed safe.
-- `-fno-auto-import`: needed because the asm blocks use every register.
+- `-fno-auto-import`: extern data is addressed directly (no `.refptr` indirection; no data comes from a DLL).
 - `--disable-dynamicbase`: fixed image base until the code is known to be ASLR-clean.
 - About 230 function-pointer cast macros (`#define f ((type (*)(...))g)`, most marked `@original`) call
   a function through a prototype other than its own. Some depended on MSVC 6 code generation (for
   example `d2_PlaceMainWindow` relied on a tail jump to forward an undeclared argument). Each needs
   checking; it misbehaves silently, not at compile time.
-- Asm that reads registers left over by its caller (`d2_ShpDarken16`'s `edx`/`esi`).
+- Asm that reads registers left over by its caller (`d2_ShpDarken16`'s `edx`/`esi`, in `shp_asm.c`, which
+  the TL build does not compile).
 
 ## SDL3
 

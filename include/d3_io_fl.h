@@ -15,67 +15,14 @@ int d3_FLChunkSize(D3BGF *m, D3BGFDESC *d); /* 0x451180 */
 
 /* 0x451250 d3_AddFLChunk (was unk_451250.h, worker mesh) */
 
-/* D3_ZERO (d3.h) with destination and size both named directly in the asm */
-/* clang-format off */
-#define D3FL_ZERO_AT(var, size) {                                   \
-    __asm mov edi, var                                              \
-    __asm mov ebx, size                                             \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* D3_ZERO (d3.h) */
+#define D3FL_ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
-/* D3_COPY (d3.h) with the destination temp declared before the size temp */
-/* clang-format off */
-#define D3FL_COPY(dst, src, size) {                                 \
-    void *_cd = (dst); int _cn = (size);                            \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, src                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* D3_COPY (d3.h) */
+#define D3FL_COPY(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
 
-/* the same with size, src and dst through temps, declared in this order (D3E_COPY3 in d3_engine.h) */
-/* clang-format off */
-#define D3FL_COPY3(dst, src, size) {                                \
-    int _cn = (size); void *_cs = (src); void *_cd = (dst);         \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* the same (D3E_COPY3 in d3_engine.h) */
+#define D3FL_COPY3(dst, src, size) { memcpy((dst), (src), (size)); }
 
 /* declared in other units' headers before (moved to the owner) */
 void d3_AddFLChunk(char *path, char weld); /* 0x451250 */

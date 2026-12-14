@@ -7,6 +7,7 @@ struct
 #ifndef D3_ENGINE_H
 #define D3_ENGINE_H
 #include <windows.h> /* HWND (d3_Init) */
+#include <math.h>    /* lrintf (d3_FtoI) */
 #include "d3.h"      /* the D3 records and typedefs this header names */
 struct D3SOUND;
 
@@ -225,17 +226,17 @@ void dd_Exit(void);                  /* 0x41be00, dd_vesa.c */
 extern float d3_MinZ_val; /* 0xfc5344 */
 extern float d3_fZMax; /* 0xfc5338 */
 
-/* Inline-asm byte fill: value and size through temps (declared in this order), dst named directly. */
-/* clang-format off */
-#define D3E_FILL(dvar, val, size) {                                 int _fv = (val); int _fn = (size);                              __asm mov edi, dvar                                             __asm mov eax, _fv                                              __asm mov ebx, _fn                                              __asm mov ah, al                                                __asm shl eax, 16                                               __asm mov ecx, eax                                              __asm shr ecx, 16                                               __asm add eax, ecx                                              __asm lea ecx, [edi+edi*2]                                      __asm and ecx, 3                                                __asm sub ebx, ecx                                              __asm jle D3_COPY_LABEL(__LINE__)                               __asm rep stosb                                                 __asm mov ecx, ebx                                              __asm and ebx, 3                                                __asm shr ecx, 2                                                __asm rep stosd                                                 __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     __asm rep stosb                                             }
-/* clang-format on */
+/* Byte fill (the original's was inline asm). */
+#define D3E_FILL(dvar, val, size) { memset((void *)(dvar), (val), (size)); }
 
+#ifndef DCP_TARGET_tl /* the exe's d3_engine.c */
 #define D3E_LBL(name, n) D3_ZERO_CAT(name, n)
 /* One pass of the radix sort (inline asm): sorts n D3SORTENTs from d3_RadixSrc_tz8 into d3_lpDstRadix by key byte b;
    d3_RadixCnt must be zero. */
 /* clang-format off */
 #define D3E_RADIX(n, b) {                                           int _rb = (b);                                                  __asm mov ecx, n                                                __asm mov edi, _rb                                              __asm xor eax, eax                                              __asm mov esi, d3_RadixSrc_tz8                                      __asm add esi, edi                                              __asm D3E_LBL(d3_rx1_, __LINE__): mov al, [esi]                 __asm lea ebx, d3_RadixCnt[eax*4]                             __asm inc dword ptr [ebx]                                       __asm add esi, 8                                                __asm dec ecx                                                   __asm jne D3E_LBL(d3_rx1_, __LINE__)                            __asm mov ecx, 0xff                                             __asm lea ebx, d3_RadixCnt                                    __asm D3E_LBL(d3_rx2_, __LINE__): mov eax, [ebx]                __asm add [ebx+4], eax                                          __asm add ebx, 4                                                __asm dec ecx                                                   __asm jne D3E_LBL(d3_rx2_, __LINE__)                            __asm mov ecx, n                                                __asm dec ecx                                                   __asm mov esi, d3_RadixSrc_tz8                                      __asm mov edx, esi                                              __asm add esi, edi                                              __asm mov edi, d3_lpDstRadix                                      __asm xor eax, eax                                              __asm D3E_LBL(d3_rx3_, __LINE__): mov al, [esi+ecx*8]           __asm lea ebx, d3_RadixCnt[eax*4]                             __asm dec dword ptr [ebx]                                       __asm mov ebx, [ebx]                                            __asm mov eax, [edx+ecx*8]                                      __asm mov [edi+ebx*8], eax                                      __asm mov eax, [edx+ecx*8+4]                                    __asm mov [edi+ebx*8+4], eax                                    __asm xor eax, eax                                              __asm dec ecx                                                   __asm jns D3E_LBL(d3_rx3_, __LINE__)                        }
 /* clang-format on */
+#endif
 
 extern int d3_ObjectsTested; /* 0x633494, objects tested / drawn */
 extern int d3_ObjectsDrawn;  /* 0x633498 */
@@ -262,19 +263,13 @@ void d3_MirBeginFrame(D3OBJECT *obj,
                       struct D3MIRROR *m); /* 0x4554b0, d3_mir.h */
 void d3_ProjectMesh(D3OBJECT *obj);        /* 0x438f60 */
 
-/* float to int with fistp (current rounding mode) */
+/* float to int in the current rounding mode (the original's fistp) */
 __inline void d3_FtoI(int *dst, float f){
-    /* clang-format off */
-    __asm fld f
-    __asm mov edx, dst
-    __asm fistp dword ptr [edx]
-    /* clang-format on */
+  *dst = (int)lrintf(f);
 }
 
-/* Inline-asm copy with size, src and dst through temps, declared in this order (as D3_COPY3 in d3_d3d.h). */
-/* clang-format off */
-#define D3E_COPY3(dst, src, size) {                                 int _cn = (size); void *_cs = (src); void *_cd = (dst);         __asm mov edi, _cd                                              __asm mov esi, _cs                                              __asm mov ebx, _cn                                              __asm lea ecx, [edi+edi*2]                                      __asm and ecx, 3                                                __asm sub ebx, ecx                                              __asm jle D3_COPY_LABEL(__LINE__)                               __asm rep movsb                                                 __asm mov ecx, ebx                                              __asm and ebx, 3                                                __asm shr ecx, 2                                                __asm rep movsd                                                 __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     __asm rep movsb                                             }
-/* clang-format on */
+/* Copy (as D3_COPY3 in d3_d3d.h). */
+#define D3E_COPY3(dst, src, size) { memcpy((dst), (src), (size)); }
 
 /* ---- round 3 (worker d3_left) ---- */
 typedef struct
@@ -410,8 +405,7 @@ int d3d_GetVertexBuffer(struct _D3DTLVERTEX **buf,
                         int *n); /* 0x4364f0, d3_d3d.c */
 void d3d_DrawTriangles(int vbh, struct _D3DTLVERTEX *buf,
                        DWORD num); /* 0x436510, d3_d3d.c */
-#endif
-/* Inline asm: one transformed vertex from a D3VERTEX and a texture coordinate pair (u, v at uv). */
+/* Inline asm (the exe's d3_engine.c): one transformed vertex from a D3VERTEX and a texture coordinate pair (u, v at uv). */
 /* clang-format off */
 #define D3E_TLV(dst, src, uv) {                                     \
     void *_tu = (uv); void *_ts = (src); void *_td = (dst);         \
@@ -501,29 +495,12 @@ void d3d_DrawTriangles(int vbh, struct _D3DTLVERTEX *buf,
     __asm fstp dword ptr [edi+0x8]                                  \
 }
 /* clang-format on */
+#endif
 D3OBJECT *d3_SpawnObject(int type, char *name); /* 0x43c570 */
 void d3_AllocObjectPolys(D3SURF *info);         /* 0x43cc10 */
 void d3_AddObjectDrawData(D3OBJECT *obj);       /* 0x43cfb0 */
-/* Inline-asm copy with both operands named directly in the asm (D3_COPY_AT in d3_d3d.h). */
-/* clang-format off */
-#define D3E_COPY_AT(dvar, svar, size) {                             \
-    int _cn = (size);                                               \
-    __asm mov edi, dvar                                             \
-    __asm mov esi, svar                                             \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* Copy (D3_COPY_AT in d3_d3d.h). */
+#define D3E_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
 
 /* ---- round 3, worker d3_engine2 (0x43e090..0x43eab0) ---- */
 extern int d3_Busy; /* 0x633b04, nesting guard of d3_Render/d3_Animate */

@@ -288,25 +288,7 @@ int d3_FLChunkSize(D3BGF *m, D3BGFDESC *d) {
 }
 
 /* 0x451250: the fast-load chunk writer (was unk_451250.c, worker mesh) */
-/* clang-format off */
-#define D3_COPY_AT(dvar, svar, size) {                              \
-    int _cn = (size);                                               \
-    __asm mov edi, dvar                                             \
-    __asm mov esi, svar                                             \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+#define D3_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
 
 /* 0x451250, loads the BGF file path, cleans it up as d3iot_LoadBGF does and appends the converted mesh to
    the file as a fast-load chunk (0x2d ... 0x2f)

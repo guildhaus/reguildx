@@ -778,7 +778,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         if (n >= 0 && n < CH_MAX) {
             c = ch_List[n];
             if (mem_IsValid(c) == 0)
-                __asm int 3
+                __debugbreak();
             if (c != 0 && c->obj->owner != 0) {
                 flag = a->type;
                 rec = *a;

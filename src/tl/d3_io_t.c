@@ -59,25 +59,7 @@ D3BGF *d3io_FindStock(char *name) {
    key, the texture set; counts the surface (unless it is the shadow surface 3) */
 
 /* the copy of d3io_AttachStock: size, src and dst through temps (d3_d3d.h's D3_COPY3) */
-/* clang-format off */
-#define D3IOT_COPY3(dst, src, size) {                           \
-    int _cn = (size); void *_cs = (src); void *_cd = (dst);     \
-    __asm mov edi, _cd                                          \
-    __asm mov esi, _cs                                          \
-    __asm mov ebx, _cn                                          \
-    __asm lea ecx, [edi+edi*2]                                  \
-    __asm and ecx, 3                                            \
-    __asm sub ebx, ecx                                          \
-    __asm jle D3_COPY_LABEL(__LINE__)                           \
-    __asm rep movsb                                             \
-    __asm mov ecx, ebx                                          \
-    __asm and ebx, 3                                            \
-    __asm shr ecx, 2                                            \
-    __asm rep movsd                                             \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                 \
-    __asm rep movsb                                             \
-}
-/* clang-format on */
+#define D3IOT_COPY3(dst, src, size) { memcpy((dst), (src), (size)); }
 
 /* tl:0x440280, the TL's: no points or triangles of its own (the stock object's D3DX mesh is drawn); the surf's
    texture set is the stock object's texture list (textures, d3iot_Finish), referenced, followed by a copy of it

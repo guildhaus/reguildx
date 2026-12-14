@@ -134,26 +134,8 @@ typedef struct TSTEXTURE { /* 0x80 bytes, d3_TexCount of them at tst_Textures */
 } TSTEXTURE;
 #endif
 
-/* Inline-asm copy in the style of D3_ZERO (d3.h), both pointers named directly in the asm. */
-/* clang-format off */
-#define D3_COPY_AT(dst, src, size) {                                \
-    int _cn = (size);                                               \
-    __asm mov edi, dst                                              \
-    __asm mov esi, src                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* Copy as D3_COPY (d3.h; the original's was inline asm), both operands pointer variables or `&global`. */
+#define D3_COPY_AT(dst, src, size) { memcpy((void *)(dst), (void *)(src), (size)); }
 
 typedef struct TSHICOL { /* 0x308 bytes, ts_HiColCount of them at ts_HighColour */
   unsigned short

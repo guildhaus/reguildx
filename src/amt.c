@@ -54,7 +54,7 @@ typedef struct
 void amt_InitTable(void) {
   int i;
 
-  AI_ZERO_AT(offset amt_Table_tbl, 0x3f0);
+  AI_ZERO_AT(&amt_Table_tbl, 0x3f0);
   for (i = 0; i < 42; i++) {
     amt_Table_tbl[i].idx = i;
     amt_Table_tbl[i].owner = -1;

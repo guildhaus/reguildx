@@ -105,7 +105,7 @@ int lobby_Screen(void) {
 
   ret = 0;
   cm_LobbyClearChat();
-  AI_ZERO_AT(offset lobby_Player, 0x57);
+  AI_ZERO_AT(&lobby_Player, 0x57);
   lobby_List = 0;
   lobby_ToChat = -1;
   lobby_StatePtr = cm_LobbyState();

@@ -28,26 +28,8 @@ unsigned int d3anim_CacheMax = 4194304; /* tl:0x624d3c, bytes */
 
 ID3DXMesh *d3anim_CreateAnimMesh(D3BGF *m); /* tl:0x42e9d0 */
 
-/* the copy of d3anim_CreateAnimMesh: dst named in the asm, src and size through temps (as d3_d3d.h's D3_COPY_TO) */
-/* clang-format off */
-#define D3ANIM_COPY_TO(var, src, size) {                            \
-    int _cn = (size); void *_cs = (src);                            \
-    __asm mov edi, var                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* the copy of d3anim_CreateAnimMesh (as d3_d3d.h's D3_COPY_TO) */
+#define D3ANIM_COPY_TO(var, src, size) { memcpy((void *)(var), (src), (size)); }
 
 /* tl:0x42a8b0, applies the root motion between two key frames: adds the frames' move delta (flags bit 0), in
    object space, to the object position, and the turn delta (flags bit 1) to its rotation. No return value */
@@ -1109,33 +1091,9 @@ D3ANIMDATA *d3_FindAnim(char *name) {
       return a;
   return 0;
 }
-/* The copy of the morph frames' vertex arrays: bytes up to the next dword boundary, dwords, the rest (inlined at
-   its four calls; the original has no function for it). A macro as the unit's other copies are written (D3_COPY in
-   d3.h, D3PATH_COPY in d3_anim.h, D3ANIM_COPY_TO above): size, source and destination through temps, in this order
-   (the other orders change d3anim_CreateMorphAnim's code). The exe's src/d3_anim.c has it as a static __inline
-   function (ours): the same code, but one function's declarations more in front of the morph, which the exe's
-   count needs and the TL's does not (round 23, notes/tl-layout-deferred.md: with the function the TL's
-   d3anim_CreateMorphAnim is 8 bytes off, two parameter reloads in the other order). */
-/* clang-format off */
-#define D3ANIM_COPY3_LABEL(n) D3_ZERO_CAT(d3anim_copy_tail, n)
-#define D3ANIM_COPY3(dst, src, len) {                               \
-    int _cn = (len); void *_cs = (src); void *_cd = (dst);          \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3ANIM_COPY3_LABEL(__LINE__)                          \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3ANIM_COPY3_LABEL(__LINE__): add ecx, ebx                \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* The copy of the morph frames' vertex arrays (inline asm at its four calls in the original; the original has no
+   function for it). */
+#define D3ANIM_COPY3(dst, src, len) { memcpy((dst), (src), (len)); }
 
 /* tl:0x42d1a0, creates a two-frame morph animation from frame (of mesh) to dframe, or to the shape of dmesh;
    bone transforms are matched by name. For a target mesh the packed (byte) positions are rebuilt: the per-vertex

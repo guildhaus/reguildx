@@ -6028,7 +6028,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
     gm_BuildingGoodsList(ch->bld, &stA, 0);
     for (k = 0; k < ai_CountCarts; k++) {
         if (nB > 3)
-            __asm int 3
+            __debugbreak();
         car = ai_Carts[k];
         if (car->fill < 0x21) {
             memset(&msg, 0, sizeof(msg));

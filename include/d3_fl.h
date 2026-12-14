@@ -280,90 +280,22 @@ char map_Pick(D3FLMAP *map, D3VECTOR *pos, char lod, int *x, int *y,
               float *h);         /* 0x4463b0 */
 extern const D3VECTOR4 d3_ZAxis; /* 0x5ebb74, (0, 0, 1) */
 extern float d3fl_Shade[1024];   /* 0xfb9940, sun shade by -cos(angle) * 1023 */
-/* float to int with fistp (current rounding mode), as d3_FtoI in d3_engine.h */
+/* float to int in the current rounding mode (the original's fistp), as d3_FtoI in d3_engine.h */
 __inline void d3fl_FtoI(int *dst, float f) {
-  /* clang-format off */
-    __asm fld f
-    __asm mov edx, dst
-    __asm fistp dword ptr [edx]
-  /* clang-format on */
+  *dst = (int)lrintf(f);
 }
 __inline void d3fl_FtoI2(float f, int *dst) {
-  /* clang-format off */
-    __asm fld f
-    __asm mov edx, dst
-    __asm fistp dword ptr [edx]
-  /* clang-format on */
+  *dst = (int)lrintf(f);
 }
 struct TSTEXTURE *tex_Find(char *name); /* 0x45f980, ts_texture.c  */
 struct TSTEXTURE;
 void tex_AddRef(struct TSTEXTURE *tex, char all); /* 0x4601b0, ts_texture.c */
-/* Inline-asm fill in the style of D3_ZERO (d3.h): size and value through temps (declared in this order),
-   the destination named directly in the asm (as D3E_FILL in d3_engine.h). */
-/* clang-format off */
-#define D3FL_FILL(dvar, val, size) {                                \
-    int _fn = (size); int _fv = (val);                              \
-    __asm mov edi, dvar                                             \
-    __asm mov eax, _fv                                              \
-    __asm mov ebx, _fn                                              \
-    __asm mov ah, al                                                \
-    __asm shl eax, 16                                               \
-    __asm mov ecx, eax                                              \
-    __asm shr ecx, 16                                               \
-    __asm add eax, ecx                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
-/* Inline-asm copy with the destination named directly in the asm, size and source through temps
-   (as D3_COPY_TO in d3_d3d.h). */
-/* clang-format off */
-#define D3FL_COPY_TO(var, src, size) {                              \
-    int _cn = (size); void *_cs = (src);                            \
-    __asm mov edi, var                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* The same with a plain variable as the source, read by the asm itself (no copy local: the variable stays in
-   its own slot; d3fl_Draw's left and bottom edges). */
-#define D3FL_COPY_CV(var, src, size) {                          \
-    int _cn = (size);                                           \
-    __asm mov edi, var                                          \
-    __asm mov esi, src                                          \
-    __asm mov ebx, _cn                                          \
-    __asm lea ecx, [edi+edi*2]                                  \
-    __asm and ecx, 3                                            \
-    __asm sub ebx, ecx                                          \
-    __asm jle D3_COPY_LABEL(__LINE__)                           \
-    __asm rep movsb                                             \
-    __asm mov ecx, ebx                                          \
-    __asm and ebx, 3                                            \
-    __asm shr ecx, 2                                            \
-    __asm rep movsd                                             \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                 \
-    __asm rep movsb                                             \
-}
-/* clang-format on */
+/* Byte fill (as D3E_FILL in d3_engine.h). */
+#define D3FL_FILL(dvar, val, size) { memset((void *)(dvar), (val), (size)); }
+/* Copy (as D3_COPY_TO in d3_d3d.h). */
+#define D3FL_COPY_TO(var, src, size) { memcpy((void *)(var), (src), (size)); }
+/* The same with a plain variable as the source (d3fl_Draw's left and bottom edges). */
+#define D3FL_COPY_CV(var, src, size) { memcpy((void *)(var), (void *)(src), (size)); }
 extern unsigned int d3fl_Count; /* 0x633744 */
 extern D3FLCACHE *d3fl_Cache;   /* 0x63374c */
 extern unsigned int
@@ -433,26 +365,8 @@ typedef struct
   D3FLREGION *regions;     /* 0xa0 */
   char typenames[8][0x40]; /* 0xa4, floor textures */
 } D3FLDESC;
-/* Inline-asm copy with size, source and destination through temps */
-/* clang-format off */
-#define D3FL_COPY(dst, src, size) {                                 \
-    int _cn = (size); void *_cs = (src); void *_cd = (dst);         \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* Copy (as D3_COPY3 in d3_d3d.h) */
+#define D3FL_COPY(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
 extern struct VFSDIR *vfs_Root;        /* 0x6333fc, vfs.zig */
 D3FLMAP *d3fl_LoadMap(D3FLDESC *desc); /* 0x442390 */
 struct TSTEXTURE *tex_GetFrame(

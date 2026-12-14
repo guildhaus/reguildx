@@ -151,44 +151,7 @@ char dd_SetSurfaceName(LPDIRECTDRAWSURFACE4 surf, char *data,
                        char unk); /* 0x41eb00 */
 #endif
 
-/* D3_ZERO and D3_COPY with the destination and the size named directly in the asm (plain variables or globals,
-   no temps); used where the original keeps the pointer and size in memory across a loop. */
-#define DD_ZERO_LABEL(n) D3_ZERO_CAT(dd_zero_tail, n)
-/* clang-format off */
-#define DD_ZERO(dst, size) {                                        \
-    __asm mov edi, dst                                              \
-    __asm mov ebx, size                                             \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle DD_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm DD_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
-#define DD_COPY_LABEL(n) D3_ZERO_CAT(dd_copy_tail, n)
-/* clang-format off */
-#define DD_COPY(dst, src, size) {                                   \
-    __asm mov edi, dst                                              \
-    __asm mov esi, src                                              \
-    __asm mov ebx, size                                             \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle DD_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm DD_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* D3_ZERO and D3_COPY (d3.h), for plain variables or globals. */
+#define DD_ZERO(dst, size) { memset((void *)(dst), 0, (size)); }
+#define DD_COPY(dst, src, size) { memcpy((void *)(dst), (void *)(src), (size)); }
 #endif

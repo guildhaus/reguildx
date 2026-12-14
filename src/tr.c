@@ -50,7 +50,7 @@ void tr_shutdown(void) {
     tr_Table = NULL;
   } else
     /* clang-format off */
-    __asm int 3
+    __debugbreak();
   /* clang-format on */
 }
 #endif

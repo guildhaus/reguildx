@@ -34,28 +34,8 @@ typedef unsigned int SOCKET; /* <winsock.h>, for net.h (as ai.c) */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-/* AI_ZERO_AT with the destination local assigned inside: @original the token callbacks store the size temp
-   (0x200) before n1 = buf and read both slots into edi / ebx (ai_TokenRandomChurchProfession, byte) */
-/* clang-format off */
-#define AI_ZERO_BUF(var, dst, size) {                               \
-    int _zn = (size);                                               \
-    var = (int)(dst);                                               \
-    __asm mov edi, var                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* AI_ZERO_AT with the destination local assigned inside (the token callbacks' n1 = buf) */
+#define AI_ZERO_BUF(var, dst, size) { var = (int)(dst); memset((void *)(var), 0, (size)); }
 /* a list reference's mode ("_SET" / "_USE") is its four characters, which the parser compares as one dword */
 typedef union HST_MODE {
   char text[4]; /* the characters, without the terminator */
@@ -635,27 +615,7 @@ int ai_TokenMoney(int mode, G12ROW *row, int k, char *fmt, char *out) {
     v = gm_GetWorth(c->id);
     n1 = 0x200;
     n2 = (int)buf;
-    /* @original the engine's clear (AI_ZERO) with both operands named in the asm: the original reads
-       edi and ebx straight from the n2 / n1 slots, no _zp / _zn temporaries */
-    /* clang-format off */
-    __asm {
-        mov edi, n2
-        mov ebx, n1
-        xor eax, eax
-        lea ecx, [edi+edi*2]
-        and ecx, 3
-        sub ebx, ecx
-        jle tail
-        rep stosb
-        mov ecx, ebx
-        and ebx, 3
-        shr ecx, 2
-        rep stosd
-    tail:
-        add ecx, ebx
-        rep stosb
-    }
-    /* clang-format on */
+    memset((void *)n2, 0, n1);
     ai_SplitTokenFormat(fmt, buf, &n1, &n2);
     n1 = atoi(fmt + n1);
     txt_Format(out, (intptr_t)buf,
@@ -1830,26 +1790,8 @@ int ai_CommandParticipation(G12ROW *row, int slot, char *fmt) {
   return 1;
 }
 
-/* G12_COPY: AI_ZERO's copy twin (inline rep movsb / movsd from a global) */
-/* clang-format off */
-#define G12_COPY(dst, src, size) {                                  \
-    int _cn = (size); void *_cp = (dst);                            \
-    __asm mov edi, _cp                                              \
-    __asm mov esi, OFFSET src                                       \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* G12_COPY: AI_ZERO's copy twin, from a global */
+#define G12_COPY(dst, src, size) { memcpy((dst), &(src), (size)); }
 
 extern int hst_KeyFirst;
 extern int hst_KeyLast;
@@ -1941,10 +1883,8 @@ int ai_CommandInventoryPlus(G12ROW *row, int k, char *fmt) {
   return 0;
 }
 
-/* G12_ZERO_G: AI_ZERO on a global (its address as an immediate) */
-/* clang-format off */
-#define G12_ZERO_G(dst, size) {                                         int _zn = (size);                                                   __asm mov edi, OFFSET dst                                           __asm mov ebx, _zn                                                  __asm xor eax, eax                                                  __asm lea ecx, [edi+edi*2]                                          __asm and ecx, 3                                                    __asm sub ebx, ecx                                                  __asm jle AI_ZERO_LABEL(__LINE__)                                   __asm rep stosb                                                     __asm mov ecx, ebx                                                  __asm and ebx, 3                                                    __asm shr ecx, 2                                                    __asm rep stosd                                                     __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                         __asm rep stosb                                                 }
-/* clang-format on */
+/* G12_ZERO_G: AI_ZERO on a global */
+#define G12_ZERO_G(dst, size) { memset(&(dst), 0, (size)); }
 
 int hst_TextFirst = -1;        /* 0x601058, first text of the history file */
 int hst_TextLast = -1;         /* 0x60105c, last text of the history file */
@@ -2431,25 +2371,7 @@ int hst_ParseCommandline_2nd_Pass(int k) {
 }
 
 /* G12_COPY_P: G12_COPY from a pointer variable */
-/* clang-format off */
-#define G12_COPY_P(dst, src, size) {                                \
-    int _cn = (size); void *_cp = (dst);                            \
-    __asm mov edi, _cp                                              \
-    __asm mov esi, src                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+#define G12_COPY_P(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
 
 /* 0x4b28d0, leaked name (its message): replaces in src (in place) every word "_NAME-...-n" (two dashes, then
    digits) by its replacement (hst_ParseContext), with the list of the "[_SET_n" / "[_USE_n" prefix of text k. s, the output
@@ -2625,35 +2547,13 @@ void hst_ParseText_Real(char *out, int k) {
 }
 
 /* G12_COPY2: G12_COPY with destination and source in variables */
-/* clang-format off */
-#define G12_COPY2(dst, src, size) {                                 \
-    int _cn = (size); void *_cs = (src); void *_cp = (dst);         \
-    __asm mov edi, _cp                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+#define G12_COPY2(dst, src, size) { memcpy((dst), (src), (size)); }
 
-/* G12_COPY2 into a pointer variable: the destination is read by the asm itself (mov edi, dst) */
-/* clang-format off */
-#define G12_COPY2_V(dst, src, size) {                                   int _cn = (size); void *_cs = (src);                                __asm mov edi, dst                                                  __asm mov esi, _cs                                                  __asm mov ebx, _cn                                                  __asm lea ecx, [edi+edi*2]                                          __asm and ecx, 3                                                    __asm sub ebx, ecx                                                  __asm jle AI_ZERO_LABEL(__LINE__)                                   __asm rep movsb                                                     __asm mov ecx, ebx                                                  __asm and ebx, 3                                                    __asm shr ecx, 2                                                    __asm rep movsd                                                     __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                         __asm rep movsb                                                 }
-/* clang-format on */
+/* G12_COPY2 into a pointer variable */
+#define G12_COPY2_V(dst, src, size) { memcpy((void *)(dst), (src), (size)); }
 
-/* G12_COPY2 into a global: the destination is the symbol itself (mov edi, OFFSET dst) */
-/* clang-format off */
-#define G12_COPY2_G(dst, src, size) {                                   int _cn = (size); void *_cs = (src);                                __asm mov edi, OFFSET dst                                           __asm mov esi, _cs                                                  __asm mov ebx, _cn                                                  __asm lea ecx, [edi+edi*2]                                          __asm and ecx, 3                                                    __asm sub ebx, ecx                                                  __asm jle AI_ZERO_LABEL(__LINE__)                                   __asm rep movsb                                                     __asm mov ecx, ebx                                                  __asm and ebx, 3                                                    __asm shr ecx, 2                                                    __asm rep movsd                                                     __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                         __asm rep movsb                                                 }
-/* clang-format on */
+/* G12_COPY2 into a global */
+#define G12_COPY2_G(dst, src, size) { memcpy(&(dst), (src), (size)); }
 
 /* 0x4b2ed0, leaked name (its message): text k is a date "DD.MM.YYYY..." (DD / MM 00: unknown); *year = YYYY -
    1400; mode 4: name = the text, mode 2: name = "<town>, d <month> y" (as far as known); mode 1: the first 10

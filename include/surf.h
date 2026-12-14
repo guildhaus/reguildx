@@ -7,27 +7,8 @@
 #include <windows.h> /* Win32 types */
 #include <ddraw.h>   /* DDSURFACEDESC2 */
 
-/* Inline-asm copy in the style of D3_ZERO: byte moves up to dword alignment of dst, dwords, bytes.
-   n must be a plain variable. */
-/* clang-format off */
-#define SURF_COPY(dst, src, n) {                                    \
-    void *_cs = (src); void *_cd = (dst);                           \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, n                                                \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* Copy as D3_COPY (d3.h; the original's was inline asm). */
+#define SURF_COPY(dst, src, n) { memcpy((dst), (src), (n)); }
 
 #ifndef DCP_TARGET_tl /* surf.c is the exe's (DirectDraw surfaces); the TL has neither it nor a caller */
 void surf_Scale8(DDSURFACEDESC2 *dst, DDSURFACEDESC2 *src);   /* 0x41ebc0 */

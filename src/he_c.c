@@ -1339,7 +1339,7 @@ void he_TransportStadtStadt(AIJOB *ev) {
                         txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + to->type * 14]);
         }
     } else {
-        __asm int 3                                     /* the original traps here and repeats the query */
+        __debugbreak();                                     /* the original traps here and repeats the query */
         gm_Query(0, 2, 7, 1, t->transportCart);
     }
   /* clang-format on */

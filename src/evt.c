@@ -101,7 +101,7 @@ EVTVAR *evt_AddLocal(EVTSCRIPT *sc, int type, int count, char *name) {
             else if (type == 6)
                 size = 0x60;
             else
-                __asm int 3
+                __debugbreak();
             v = (EVTVAR *)sc->sp;
             v->count = count;
             v->local = 1;
@@ -727,7 +727,7 @@ EVTVAR *evt_NewVar(EVTSCRIPT *sc, int type, int count) {
     else if (type == 7)
         size = 4;
     else
-        __asm int 3
+        __debugbreak();
     sc->vars[sc->nvars].type = type;
     sc->vars[sc->nvars].data.p = mem_Alloc(size * count, "evt:var");
     memset(sc->vars[sc->nvars].data.p, 0, size * count);
@@ -761,7 +761,7 @@ int evt_Declare(EVTSCRIPT *sc, int type) {
                     v = evt_NewVar(sc, type, 1);
                     strcpy(v->name, name);
                 } else
-                    __asm int 3
+                    __debugbreak();
                 evt_GetToken(evt_Cur->pc, &t);
                 if (t.type == EVT_INT) {
                     *v->data.i = t.u.i;

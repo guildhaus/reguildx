@@ -772,7 +772,7 @@ char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
   DWORD lights;
 
   d3_EditorMode = 0;
-  D3E_COPY_AT(offset d3engine_CfgInfo, cfg, sizeof(D3INITCFG));
+  D3E_COPY_AT(&d3engine_CfgInfo, cfg, sizeof(D3INITCFG));
   if (d3engine_CfgInfo.viewW + d3engine_CfgInfo.viewX > (float)d3engine_CfgInfo.w)
     d3engine_CfgInfo.viewW = (float)d3engine_CfgInfo.w - d3engine_CfgInfo.viewX;
   if (d3engine_CfgInfo.viewH + d3engine_CfgInfo.viewY > (float)d3engine_CfgInfo.h)
@@ -816,7 +816,7 @@ char d3_Init(D3INITCFG *cfg, HWND wnd, int unk) {
   d3_CurrentScene = 0;
   d3engine_XAngleHalf = (float)atan2(d3_WHalf, d3_ScaleXVal);
   d3_YAngHalf = (float)atan2(d3_HalfH_val, d3e_ScaleY);
-  D3_ZERO_AT(offset d3_Scenes_afa5, sizeof(d3_Scenes_afa5));
+  D3_ZERO_AT(&d3_Scenes_afa5, sizeof(d3_Scenes_afa5));
   par_Init();
   return 1;
 }

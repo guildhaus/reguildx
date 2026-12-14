@@ -32,46 +32,11 @@ typedef struct D3MIRROR { /* d3_Mirror (0xfb9900), the mirror of the frame */
   D3MIRFLAGS flags; /* 0x28 */
 } D3MIRROR;
 
-/* Inline-asm copy as D3_COPY3 (d3_d3d.h): size, src and dst through temps, declared in this order. */
-/* clang-format off */
-#define D3M_COPY(dst, src, size) {                              \
-    int _cn = (size); void *_cs = (src); void *_cd = (dst);     \
-    __asm mov edi, _cd                                          \
-    __asm mov esi, _cs                                          \
-    __asm mov ebx, _cn                                          \
-    __asm lea ecx, [edi+edi*2]                                  \
-    __asm and ecx, 3                                            \
-    __asm sub ebx, ecx                                          \
-    __asm jle D3_COPY_LABEL(__LINE__)                           \
-    __asm rep movsb                                             \
-    __asm mov ecx, ebx                                          \
-    __asm and ebx, 3                                            \
-    __asm shr ecx, 2                                            \
-    __asm rep movsd                                             \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                 \
-    __asm rep movsb                                             \
-}
-/* clang-format on */
+/* Copy as D3_COPY3 (d3_d3d.h). */
+#define D3M_COPY(dst, src, size) { memcpy((dst), (src), (size)); }
 
-/* Inline-asm clear as D3_ZERO (d3.h) with the destination and the size named directly in the asm. */
-/* clang-format off */
-#define D3M_ZERO_VAR(dst, size) {                                   \
-    __asm mov edi, dst                                              \
-    __asm mov ebx, size                                             \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm D3_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* Clear as D3_ZERO (d3.h). */
+#define D3M_ZERO_VAR(dst, size) { memset((void *)(dst), 0, (size)); }
 
 extern D3MIRROR d3_Mirror; /* 0xfb9900 (d3_Unkfb9900.. in d3_engine.h) */
 

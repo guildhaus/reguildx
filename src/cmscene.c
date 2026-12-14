@@ -4593,7 +4593,7 @@ void cm_ExecCutscene(G28REC *m) {
   cm_ScenePartyRuns = 0;
   cm_InitDamagePops();
   /* clang-format off */
-  AI_ZERO_AT(offset cm_SceneState, 0x480);  /* @vc6 clang's MS asm cannot take the offset of an incomplete array */
+  AI_ZERO_AT(&cm_SceneState, 0x480);
   /* clang-format on */
   cm_SkipEvents = 0;
   party->flags |= 4;

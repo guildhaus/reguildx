@@ -67,27 +67,8 @@ char d3anim_MapBones(D3OBJECT *obj);  /* 0x4319e0 */
 void d3anim_PoseBones(D3OBJECT *obj); /* 0x431ae0 */
 
 /* Object path animations: D3PATH / D3PATHKEY in d3.h (D3ANIMKEY there is the same key as d3anim_CreatePath takes it). */
-/* Inline-asm copy as D3_COPY (d3.h), with the destination temp declared (and stored) first. */
-/* clang-format off */
-#define D3PATH_COPY(dst, src, size) {                               \
-    void *_cd = (dst); int _cn = (size);                            \
-    __asm mov edi, _cd                                              \
-    __asm mov esi, src                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3PATH_COPY_LABEL(__LINE__)                           \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3PATH_COPY_LABEL(__LINE__): add ecx, ebx                 \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
-#define D3PATH_COPY_LABEL(n) D3_ZERO_CAT(d3path_copy_tail, n)
+/* The copy as D3_COPY (d3.h). */
+#define D3PATH_COPY(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
 
 void d3path_Tangents(D3PATHKEY *k0, D3PATHKEY *k1,
                      D3PATHKEY *k2); /* 0x432530 */

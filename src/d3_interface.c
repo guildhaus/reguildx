@@ -354,7 +354,7 @@ void d3if_Reset(void) {
     d3i_Levels_arr[i].sun.x = d3_SunColor.x;
     d3i_Levels_arr[i].sun.y = d3_SunColor.y;
     d3i_Levels_arr[i].sun.z = d3_SunColor.z;
-    D3_COPY(d3i_Levels_arr[i].fog, offset d3if_Fog, sizeof(d3i_Levels_arr[i].fog));
+    D3_COPY(d3i_Levels_arr[i].fog, &d3if_Fog, sizeof(d3i_Levels_arr[i].fog));
   }
   d3if_MegaCam = 0;
   d3if_CamSeite = 0;
@@ -526,12 +526,12 @@ char d3if_SelectScene(int index, char keep) {
     d3_Scenes_afa5[d3_CurrentScene].sun.x = d3_SunColor.x;
     d3_Scenes_afa5[d3_CurrentScene].sun.y = d3_SunColor.y;
     d3_Scenes_afa5[d3_CurrentScene].sun.z = d3_SunColor.z;
-    D3_COPY(d3_Scenes_afa5[d3_CurrentScene].levels, offset d3i_Levels_arr,
+    D3_COPY(d3_Scenes_afa5[d3_CurrentScene].levels, &d3i_Levels_arr,
             sizeof(d3_Scenes_afa5[d3_CurrentScene].levels));
     d3_Scenes_afa5[d3_CurrentScene].fog.col.col = d3_fog_color.col;
     d3_Scenes_afa5[d3_CurrentScene].fog.start = d3_FogBegin1;
     d3_Scenes_afa5[d3_CurrentScene].fog.end = d3_FogEnd2_ay6;
-    D3_COPY(d3_Scenes_afa5[d3_CurrentScene].fogs, offset d3if_Fog,
+    D3_COPY(d3_Scenes_afa5[d3_CurrentScene].fogs, &d3if_Fog,
             sizeof(d3_Scenes_afa5[d3_CurrentScene].fogs));
     d3_Scenes_afa5[d3_CurrentScene].state0 = d3if_SceneState0;
     d3_Scenes_afa5[d3_CurrentScene].state1 = d3if_SceneState1;
@@ -570,9 +570,9 @@ char d3if_SelectScene(int index, char keep) {
     d3if_Gray = d3_AmbientColor.x * 0.3f + d3_AmbientColor.y * 0.59f +
                 d3_AmbientColor.z * 0.11f;
 #endif
-    D3_COPY_TO(offset d3if_Fog, d3_Scenes_afa5[index].fogs,
+    D3_COPY_TO(&d3if_Fog, d3_Scenes_afa5[index].fogs,
                sizeof(d3_Scenes_afa5[index].fogs));
-    D3_COPY_TO(offset d3i_Levels_arr, d3_Scenes_afa5[index].levels,
+    D3_COPY_TO(&d3i_Levels_arr, d3_Scenes_afa5[index].levels,
                sizeof(d3_Scenes_afa5[index].levels));
     d3_CurrentScene = index;
     d3_DefaultScene = &d3_Scenes_afa5[index];

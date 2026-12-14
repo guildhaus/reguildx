@@ -3000,11 +3000,6 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
     case 10:
       v = 1;
     out:
-      /* @original: a label-only asm block (a scheduling barrier) behind case 10 with the gotos of 0x17 and
-         1/3/f: their after-switch reload + obj test is laid out here, behind `mov ebp, 1`, not behind
-         0x17's `v = 0x52f1` (FUN_10713812 moves the reload chain behind the first jmp to it). 0x1b/0x1d
-         stay a plain break: the jump table numbers the break target's entry last. */
-      __asm { pbx: }
       break;
     case 0x1b:
     case 0x1d:

@@ -7,6 +7,7 @@ struct D3SURF;
 #ifndef UNK_451E80_H
 #define UNK_451E80_H
 #include "d3.h" /* the D3 records and typedefs this header names */
+#include <math.h> /* lrintf (d3l_FtoI2) */
 
 typedef struct
     D3LHIT { /* 8 bytes: a lit vertex and the light's contribution (only c.r in grey mode) */
@@ -46,13 +47,9 @@ extern float
 extern D3VECTOR4 d3_AmbientColor; /* 0x5fcc78, ambient light colour */
 extern const D3VECTOR4 d3_ZAxis; /* 0x5ebb74, (0, 0, 1) */
 
-/* float to int with fistp (current rounding mode), as d3_FtoI in d3_engine.h but float first */
+/* float to int in the current rounding mode (the original's fistp), as d3_FtoI in d3_engine.h but float first */
 __inline void d3l_FtoI2(float f, int *dst) {
-  /* clang-format off */
-    __asm fld f
-    __asm mov edx, dst
-    __asm fistp dword ptr [edx]
-  /* clang-format on */
+  *dst = (int)lrintf(f);
 }
 
 void d3_LightResetVertexColors(D3OBJECT *obj); /* 0x451e80, callback */

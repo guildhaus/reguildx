@@ -367,7 +367,7 @@ int he_FreeOldestSlot(void) {
   }
   if (bi != -1) {
     /* clang-format off */
-    __asm int 3
+    __debugbreak();
     /* clang-format on */
   }
   return bi;
@@ -408,12 +408,12 @@ int he_OpenEventSlot(AIJOB *job, int x, int y, char *form, int pic) {
   d2_SetViewEnabled(job->slot->win, 0);
   if (job->slot->obj == -1) {
     /* clang-format off */
-    __asm int 3
+    __debugbreak();
     /* clang-format on */
   }
   if (job->slot->win == -1) {
     /* clang-format off */
-    __asm int 3
+    __debugbreak();
     /* clang-format on */
   }
   return 0;
@@ -433,7 +433,7 @@ void he_ReleaseSlot(AIJOB *job) {
     job->slot->obj = -1;
   } else {
     /* clang-format off */
-    __asm int 3
+    __debugbreak();
     /* clang-format on */
   }
   if (job->slot->win != -1) {
@@ -458,7 +458,7 @@ void he_ReleaseSlot(AIJOB *job) {
         he_EventSlots_tbl[i + 1].win = -1;
         if (he_EventSlots_tbl[i].obj == -1 && he_EventSlots_tbl[i].ev != 0) {
           /* clang-format off */
-          __asm int 3
+          __debugbreak();
           /* clang-format on */
         }
       }

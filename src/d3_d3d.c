@@ -90,7 +90,7 @@ HRESULT CALLBACK d3d_EnumTextureFormatsCallback(LPDDPIXELFORMAT pf, LPVOID lpctx
 
 void d3d_FindTextureFormats(DWORD bpp, DWORD fourcc, DWORD bpp2)
 {
-    D3_ZERO_AT(offset d3d_UsedTexFormat, sizeof(d3d_UsedTexFormat));
+    D3_ZERO_AT(&d3d_UsedTexFormat, sizeof(d3d_UsedTexFormat));
   /* clang-format on */
   d3d_UsedTexFormat.bpp = bpp;
   d3d_UsedTexFormat.fourcc = fourcc;
@@ -169,7 +169,7 @@ char d3d_Init(int bitplanes, HWND wnd, int unk) {
                   again = 1;
               }
           }
-          D3_COPY_TO(offset d3d_UsedCard, &d3d_DevsTbl[sel], sizeof(D3DCARD));
+          D3_COPY_TO(&d3d_UsedCard, &d3d_DevsTbl[sel], sizeof(D3DCARD));
         /* clang-format on */
         d3d_Mipmaps = d3d_UsedCard.info.maxMipFilter > 1;
         d3d_ZBufferCaps = (d3d_UsedCard.info.software) ? 0x800 : 0x6000;
@@ -256,7 +256,7 @@ char d3d_CreateDevice(DWORD texbpp, DWORD fourcc, DWORD texbpp2, DWORD zbpp) {
     ddsd.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
     ddsd.dwWidth = dd_WVar;
     ddsd.dwHeight = dd_HVal;
-    D3_COPY(&ddsd.ddpfPixelFormat, offset d3d_UsedZBufferFormat.pf, sizeof(DDPIXELFORMAT));
+    D3_COPY(&ddsd.ddpfPixelFormat, &d3d_UsedZBufferFormat.pf, sizeof(DDPIXELFORMAT));
 #line 405
     D3DCHECK(dd_DD->lpVtbl->CreateSurface(dd_DD, &ddsd, &d3d_ZBuffer, NULL));
     /* clang-format on */
@@ -396,7 +396,7 @@ void d3d_SetConfig(D3DCONFIG *c) {
     /* clang-format off */
 #line 561
     D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_SUBPIXEL, c->subpixel));
-D3_COPY_AT(offset d3d_Cfg, c, sizeof(D3DCONFIG));
+D3_COPY_AT(&d3d_Cfg, c, sizeof(D3DCONFIG));
     /* clang-format on */
   } else {
     /* clang-format off */
@@ -472,7 +472,7 @@ D3_COPY_AT(offset d3d_Cfg, c, sizeof(D3DCONFIG));
 #line 617
             D3DCHECK(d3d_Device->lpVtbl->SetRenderState(d3d_Device, D3DRENDERSTATE_SUBPIXEL, c->subpixel));
         d3d_StatesSet = 1;
-        D3_COPY_AT(offset d3d_Cfg, c, sizeof(D3DCONFIG));
+        D3_COPY_AT(&d3d_Cfg, c, sizeof(D3DCONFIG));
     }
 }
 /* 0x436de0, sets the viewport and the projection; both are cached. */

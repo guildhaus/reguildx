@@ -28,49 +28,11 @@ struct G9REC;
 
 typedef char ai_AssertAIACT[sizeof(AIACT) == 0x94 ? 1 : -1];
 
-/* The engine's inline-asm clear (d3.h D3_ZERO), byte stores up to dword alignment, dwords, the rest. */
-#define AI_ZERO_CAT(a, b) a##b
-#define AI_ZERO_LABEL(n) AI_ZERO_CAT(ai_zero_tail, n)
-/* clang-format off */
-#define AI_ZERO(dst, size) {                                        \
-    int _zn = (size); void *_zp = (dst);                            \
-    __asm mov edi, _zp                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* The engine's clear (d3.h D3_ZERO; the original's was inline asm). */
+#define AI_ZERO(dst, size) { memset((dst), 0, (size)); }
 
-/* the same with the destination named in the asm (a local or `offset name`): no pointer temporary */
-/* clang-format off */
-#define AI_ZERO_AT(var, size) {                                     \
-    int _zn = (size);                                               \
-    __asm mov edi, var                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* the same with a pointer variable or `&global` as the destination */
+#define AI_ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
 int ai_RegisterGraveActions(int a);                   /* 0x490c10 */
 int ai_DecideLawSeverity(AICHAR *p, int a, int *out); /* 0x490e00, decision 0 */

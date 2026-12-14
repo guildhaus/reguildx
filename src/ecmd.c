@@ -762,7 +762,7 @@ int ocmd_CreateEmitter(int *a, int *count, int *parent, int *size, char **tex,
                        int *f0, int *f1) {
   OCMDTEXFLAGS flags;
 
-  D3_ZERO_AT(offset d3_EmitterCfg, sizeof(d3_EmitterCfg));
+  D3_ZERO_AT(&d3_EmitterCfg, sizeof(d3_EmitterCfg));
   d3_EmitterCfg.type = *a;
   d3_EmitterCfg.f34 = 10.0f;
   d3_EmitterCfg.f38 = 50.0f;

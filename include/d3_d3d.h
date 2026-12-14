@@ -7,49 +7,12 @@
 #include "d3_types.h" /* D3COLOR */
 #include <windows.h>  /* Win32 types */
 
-/* D3_COPY (src named directly in the asm) and D3_COPY_LABEL are in d3.h; these are its other operand shapes. */
+/* Copies with the other operand shapes of the original's inline asm (D3_COPY in d3.h): a pointer variable or
+   `&global` as the destination. */
+#define D3_COPY_TO(var, src, size) { memcpy((void *)(var), (src), (size)); }
 
-/* Same with the destination named directly in the asm (e.g. offset global) and src through a temp. */
-/* clang-format off */
-#define D3_COPY_TO(var, src, size) {                                \
-    int _cn = (size); void *_cs = (src);                            \
-    __asm mov edi, var                                              \
-    __asm mov esi, _cs                                              \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
-
-/* Same with both operands through temps (size, src, dst in this order). */
-/* clang-format off */
-#define D3_COPY3(dst, src, size) {                              \
-    int _cn = (size); void *_cs = (src); void *_cd = (dst);     \
-    __asm mov edi, _cd                                          \
-    __asm mov esi, _cs                                          \
-    __asm mov ebx, _cn                                          \
-    __asm lea ecx, [edi+edi*2]                                  \
-    __asm and ecx, 3                                            \
-    __asm sub ebx, ecx                                          \
-    __asm jle D3_COPY_LABEL(__LINE__)                           \
-    __asm rep movsb                                             \
-    __asm mov ecx, ebx                                          \
-    __asm and ebx, 3                                            \
-    __asm shr ecx, 2                                            \
-    __asm rep movsd                                             \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                 \
-    __asm rep movsb                                             \
-}
-/* clang-format on */
+/* Same with both operands expressions. */
+#define D3_COPY3(dst, src, size) { memcpy((dst), (src), (size)); }
 
 
 #ifdef DCP_TARGET_tl
@@ -72,26 +35,8 @@ extern D3DVIEWPORT8 d3d_Viewport; /* tl:0xff7ae0 */
 #else
 #include <d3d.h>      /* Direct3D / DirectDraw types */
 
-/* Same with both operands named directly in the asm. */
-/* clang-format off */
-#define D3_COPY_AT(dvar, svar, size) {                              \
-    int _cn = (size);                                               \
-    __asm mov edi, dvar                                             \
-    __asm mov esi, svar                                             \
-    __asm mov ebx, _cn                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle D3_COPY_LABEL(__LINE__)                               \
-    __asm rep movsb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep movsd                                                 \
-    __asm D3_COPY_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep movsb                                                 \
-}
-/* clang-format on */
+/* Same with both operands pointer variables or `&global`. */
+#define D3_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
 
 typedef struct
     D3DCONFIG { /* 12 bytes, render options; d3d_Cfg holds the ones set */

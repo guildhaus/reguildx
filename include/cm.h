@@ -1238,48 +1238,10 @@ extern unsigned short cm_DisabledObjsArr[];  /* 0x92bee0 */
 void d2_SetPointerSprite(int a, int pic); /* 0x476f80 */
 
 /* copy of am.h's AI_ZERO (the headers do not compile together) */
-/* The engine's inline-asm clear (d3.h D3_ZERO), byte stores up to dword alignment, dwords, the rest. */
-#define AI_ZERO_CAT(a, b) a##b
-#define AI_ZERO_LABEL(n) AI_ZERO_CAT(ai_zero_tail, n)
-/* clang-format off */
-#define AI_ZERO(dst, size) {                                        \
-    int _zn = (size); void *_zp = (dst);                            \
-    __asm mov edi, _zp                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* The engine's clear (d3.h D3_ZERO; the original's was inline asm). */
+#define AI_ZERO(dst, size) { memset((dst), 0, (size)); }
 
-/* the same with the destination named in the asm (a global: use `offset name`) */
-/* clang-format off */
-#define AI_ZERO_AT(var, size) {                                     \
-    int _zn = (size);                                               \
-    __asm mov edi, var                                              \
-    __asm mov ebx, _zn                                              \
-    __asm xor eax, eax                                              \
-    __asm lea ecx, [edi+edi*2]                                      \
-    __asm and ecx, 3                                                \
-    __asm sub ebx, ecx                                              \
-    __asm jle AI_ZERO_LABEL(__LINE__)                               \
-    __asm rep stosb                                                 \
-    __asm mov ecx, ebx                                              \
-    __asm and ebx, 3                                                \
-    __asm shr ecx, 2                                                \
-    __asm rep stosd                                                 \
-    __asm AI_ZERO_LABEL(__LINE__): add ecx, ebx                     \
-    __asm rep stosb                                                 \
-}
-/* clang-format on */
+/* the same with a pointer variable or `&global` as the destination */
+#define AI_ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
 #endif
