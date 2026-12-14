@@ -90,7 +90,7 @@ pub fn build(b: *std.Build) void {
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/dr_mp3"), .files = &.{"dr_mp3.c"}, .flags = &.{"-std=gnu17"} });
     addGuidLibs(b, tl_mod);
-    for ([_][]const u8{ "d3d8", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
+    for ([_][]const u8{ "d3d8", "uuid", "ole32", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         tl_mod.linkSystemLibrary(lib, .{});
     // not named GildeGold_TL.exe: GOG's install registers a compatibility database ("GOG.com The Guild") that gives
     // any GildeGold.exe / GildeGold_TL.exe Windows' IgnoreAltTab fix, which blocks Alt+Tab
@@ -106,7 +106,7 @@ pub fn build(b: *std.Build) void {
     server_mod.addIncludePath(sdl3_include);
     server_mod.addObjectFile(sdl3_lib);
     server_mod.addObject(zig_obj);
-    for ([_][]const u8{ "ws2_32", "winmm", "user32", "kernel32" }) |lib|
+    for ([_][]const u8{ "ws2_32", "user32", "kernel32" }) |lib|
         server_mod.linkSystemLibrary(lib, .{});
     const server = b.addLibrary(.{
         .name = "server",
