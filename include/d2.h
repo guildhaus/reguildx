@@ -10,6 +10,7 @@ struct D2BANK;
 
 struct IDirectDrawSurface4; /* <ddraw.h>, for the surface prototypes below */
 struct _DDSURFACEDESC2;
+struct _D3DSURFACE_DESC; /* <d3d8.h>, the TL's d2_GetSurfaceDesc */
 #include "d2_types.h"
 
 typedef struct D2PICHDR11 { /* start of the data of a type 0x11 picture */
@@ -302,9 +303,13 @@ int d2_ClearRect(int x, int y, int w, int h,
 void d2_DrawRectOutline(int x, int y, int w, int h, unsigned char r,
                         unsigned char g, unsigned char b,
                         D2SURF *surf); /* 0x479bf0, outline of w x h */
+#ifdef DCP_TARGET_tl
+int d2_GetSurfaceDesc(D2SURF *surf, struct _D3DSURFACE_DESC *desc); /* tl:0x468470, level 0 of the surface's texture */
+#else
 int d2_GetSurfaceDesc(
     D2SURF *surf,
     struct _DDSURFACEDESC2 *desc); /* 0x479120, 0x7c byte surface desc */
+#endif
 
 /* d2.c */
 int d2_FreeOldest(void);                                   /* 0x4687a0 */

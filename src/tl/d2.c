@@ -45,7 +45,8 @@ void d2_DrawNothing(
 #include "ts_texture.h"
 #include "vfs.h"
 #include "shp.h"
-#include "d8_com.h"
+#include "d8_vesa.h"
+#include "d3_d3d.h" /* d3d_Viewport */
 extern int d2_ShapeDXT5;           /* tl:0x62810c, shp.c */
 extern int d2_ShapeFormat;         /* tl:0x628108, shp.c */
 extern int d2_ShapeMaxTile;        /* tl:0x628110, shp.c */
@@ -53,37 +54,9 @@ extern int d2_QuadZ;               /* tl:0x71b928, shp.c */
 extern char d2_TexPow2;            /* tl:0x6280d0, surface.c */
 extern char d2_TexSquare;          /* tl:0x6280d1, surface.c */
 extern int d2_MaxTexSize;          /* tl:0x6280d4, surface.c */
-/* d8_vesa.h's D3DCAPS8 d8_D3DCaps (tl:0x1473640), its first 0x60 bytes: d2.c cannot include <d3d8.h> (see
-   d8_DisplayMode below) */
-extern struct {
-  DWORD pad00[15];
-  DWORD TextureCaps; /* 0x3c */
-  DWORD pad40[6];
-  DWORD MaxTextureWidth, MaxTextureHeight; /* 0x58 / 0x5c */
-} d8_D3DCaps;
-/* D3DSURFACE_DESC, what the TL's d2_GetSurfaceDesc (surface.c) fills */
-typedef struct {
-  int Format, Type;
-  DWORD Usage;
-  int Pool;
-  UINT Size;
-  int MultiSampleType;
-  UINT Width, Height;
-} D2SURFDESC8;
 int d2_InitRenderTarget(void);     /* tl:0x469210, surface.c */
 void d2_ReleaseRenderTarget(void); /* tl:0x469240, surface.c */
 void d2_HidePicture(void);         /* tl:0x45d790, below */
-typedef struct {
-  DWORD X, Y, Width, Height;
-  float MinZ, MaxZ;
-} D2VIEWPORT8; /* <d3d8.h>'s D3DVIEWPORT8 (d2.c is on the exe's <d3d.h>) */
-typedef struct {
-  LONG x1, y1, x2, y2;
-} D2RECT8;                      /* <d3d8.h>'s D3DRECT */
-extern D2VIEWPORT8 d3d_Viewport; /* tl:0xff7ae0, src/tl/d3_d3d.c */
-/* d8_vesa.h's D3DDISPLAYMODE d8_DisplayMode (tl:0x1473760): d2.c cannot include <d3d8.h> beside the exe's <d3d.h>
-   (ts_texture.h) */
-extern struct { UINT Width, Height, RefreshRate; int Format; } d8_DisplayMode;
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 extern struct D3OBJECT *d3s_Lights[4];
@@ -371,7 +344,7 @@ void d2_Exit(void) {
     }
   }
   if (d2_ScreenSurf != 0) {
-    d8_RefCount = ((D8COM *)d2_ScreenSurf->surf)->lpVtbl->Release((D8COM *)d2_ScreenSurf->surf);
+    d8_RefCount = d2_ScreenSurf->surf->lpVtbl->Release(d2_ScreenSurf->surf);
     d2_ScreenSurf->surf = 0;
     d2_FreeSurface(d2_ScreenSurf);
     d2_ScreenSurf = 0;
@@ -1939,7 +1912,7 @@ void d2_DrawObjects(int full) {
   D2BANK *pic;
   int i, x, y, x0, x1, y0, y1, yy, mode, font, tx, ty, tw, th;
   float scale, scale5;
-  D2VIEWPORT8 vp;
+  D3DVIEWPORT8 vp;
 
   i = 0;
   d2_PendingCaptionWin = 0;
@@ -1955,7 +1928,7 @@ void d2_DrawObjects(int full) {
   if (full)
     d8_Device->lpVtbl->Clear(d8_Device, 0, NULL, 1, 0, 1.0f, 0);
   else {
-    D2RECT8 rects[2];
+    D3DRECT rects[2];
     DWORD n = 0;
 
 
@@ -4415,7 +4388,7 @@ void d2_ReplaceInputText(int obj, char *text) {
    offset from the default font to it) */
 int d2_Open(int hwnd, int w, int h, char *dir, char *file) {
   D2SURF desc;
-  D2SURFDESC8 sd;
+  D3DSURFACE_DESC sd;
   char path[256];
   char line[256];
   char name[256];
@@ -4533,7 +4506,7 @@ int d2_Open(int hwnd, int w, int h, char *dir, char *file) {
   d2_ScreenSurf = d2_MakeSurface(&desc, 4);
   if (!d2_ScreenSurf)
     return 0;
-  d2_GetSurfaceDesc(d2_ScreenSurf, (struct _DDSURFACEDESC2 *)&sd);
+  d2_GetSurfaceDesc(d2_ScreenSurf, &sd);
   if (d2_LockSurface(d2_ScreenSurf)) {
     d2_ClearSurface(d2_ScreenSurf);
     d2_UnlockSurface(d2_ScreenSurf);
@@ -5687,7 +5660,7 @@ void d2_FinishFades(void) {
    main_WindowProc tl:0x51fc01). The names of the pair are ours */
 
 void d2_LostScreenSurface(void) {
-  d8_RefCount = ((D8COM *)d2_ScreenSurf->surf)->lpVtbl->Release((D8COM *)d2_ScreenSurf->surf);
+  d8_RefCount = d2_ScreenSurf->surf->lpVtbl->Release(d2_ScreenSurf->surf);
   d2_ScreenSurf->surf = 0;
 }
 /* tl:0x4663a0 (TL only), takes the device's back buffer as the screen surface's again (after a device reset,

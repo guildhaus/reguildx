@@ -1278,7 +1278,7 @@ void d3t_UpdateRain(D3TRAIN *rain, float dt) {
    tl:0x51fbfc / tl:0x51fc24): returns without it, no viewport test, the TL's d3_SetBlendState (alpha 0x80),
    SetVertexShader(XYZRHW | DIFFUSE), Lock(DISCARD) at the start of each batch, x / y / depth / rhw 1 / colour per
    point (the colour by <d3d8types.h>'s D3DCOLOR_RGBA: the 0xff masks at tl:0x4142f5 / 0x414305),
-   DrawPrimitive(LINELIST, 0, n / 2) per 128 points. The Direct3D 8 calls go through include/d8_com.h. */
+   DrawPrimitive(LINELIST, 0, n / 2) per 128 points. */
 
 void d3t_DrawRain(D3TRAIN *rain) {
   D3DTLVERTEX VertBuff[128];

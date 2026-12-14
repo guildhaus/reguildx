@@ -405,10 +405,12 @@ extern float d3_ZOffsetVal;          /* 0xfc7b64 */
 extern float d3_UOfs_ati5, d3engine_VOfsVar; /* 0xfe73ac, 0xfc26ec */
 extern float ts_ScrollV[32], ts_ScrollUTbl[32]; /* 0xfb9120, 0xfb90a0 */
 /* 0x63345d: the first byte of d3_NoTextures (d3.h), read as a byte */
+#ifndef DCP_TARGET_tl /* the exe's (Direct3D 6's transformed vertices) */
 int d3d_GetVertexBuffer(struct _D3DTLVERTEX **buf,
                         int *n); /* 0x4364f0, d3_d3d.c */
 void d3d_DrawTriangles(int vbh, struct _D3DTLVERTEX *buf,
                        DWORD num); /* 0x436510, d3_d3d.c */
+#endif
 /* Inline asm: one transformed vertex from a D3VERTEX and a texture coordinate pair (u, v at uv). */
 /* clang-format off */
 #define D3E_TLV(dst, src, uv) {                                     \

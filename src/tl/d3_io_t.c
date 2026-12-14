@@ -11,6 +11,7 @@
 #include <string.h>
 #include <math.h>
 #include <windows.h>
+#include <d3dx8.h>
 #include "d8_vesa.h" /* the TL's stock objects build D3DX meshes (d3iot_Finish) */
 #include "d3.h"
 #include "d3_engine.h"

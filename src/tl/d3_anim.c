@@ -10,6 +10,7 @@
 #include <math.h>
 #include <string.h>
 #include <windows.h>
+#include <d3dx8.h>
 #include "d8_vesa.h"
 #include "d3.h"
 #include "d3_anim.h"

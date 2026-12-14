@@ -265,8 +265,8 @@ void main_Exit(void) {
    released, the game paused and the window sent to the bottom of the z order. The surfaces are read from their
    globals at every use, like the original. */
 #ifdef DCP_TARGET_tl
-/* the TL's device reset path (d8_vesa.h, d3_engine.c, surface.c, shp.c: main.c is on the exe's <d3d.h> and does not
-   include shp.h; d2.h / d3_tools.h declare the screen surface's and the weather's) */
+/* the TL's device reset path (d8_vesa.h, d3_engine.c, surface.c, shp.c: main.c includes neither d8_vesa.h nor
+   shp.h; d2.h / d3_tools.h declare the screen surface's and the weather's) */
 long d8_TestCooperativeLevel(void); /* tl:0x419740 (HRESULT) */
 char d3_ResetDevice(void);          /* tl:0x434120 */
 void d2_LostRenderTarget(void);     /* tl:0x469260 */
@@ -405,7 +405,8 @@ int sv_PumpMessages();
 #define MAIN_MODE_FULLSCREEN 3
 #endif
 #ifdef DCP_TARGET_tl
-/* d8_vesa.h's (main.c is on the exe's <d3d.h>); pick's n is an int here as main_PickMode's (d8_vesa.h: UINT) */
+/* d8_vesa.h's, not included: pick's n is an int here as main_PickMode's (d8_vesa.h: UINT), whose loop compares
+   it signed */
 typedef struct MAINMODE { /* <d3d8.h>'s D3DDISPLAYMODE */
   UINT Width, Height, RefreshRate;
   int Format;

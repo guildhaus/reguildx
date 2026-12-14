@@ -8,6 +8,7 @@
 /* clang-format on */
 #include <stdio.h>
 #include <windows.h>
+#include <d3dx8.h>
 #include "d8_vesa.h"
 #include "d3.h"
 #include "d3_d3d.h" /* the TL's D3DCONFIG */

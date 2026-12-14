@@ -28,13 +28,7 @@
 #include "d3_mir.h"
 #undef d3_MirDrawObject
 #undef d3_MirBeginFrame
-#ifdef DCP_TARGET_tl /* d3_d3d.h declares the exe's viewport object; the TL's d3d_Viewport is a D3DVIEWPORT8 (below) */
-#define d3d_Viewport d3d_Viewport_exe
-#endif
 #include "d3_d3d.h"
-#ifdef DCP_TARGET_tl
-#undef d3d_Viewport
-#endif
 #include "d3_fl.h"
 #include "d3_interface.h"
 #include "bio.h"
@@ -56,12 +50,9 @@
 #include "ts_texture.h"
 #include "d3_pose.h"
 #ifdef DCP_TARGET_tl
-#include "d8_com.h" /* d3if_PrecacheCB's PreLoad */
-/* what the TL's d3_ScreenToUV / d3_CornerCB use of <d3d8.h> and <d3dx8math.h>, which do not compile beside the
-   exe's <d3d.h> (dd_vesa_types.h, ts_texture.h): d8_vesa.h's D3DDISPLAYMODE d8_DisplayMode (tl:0x1473760), the
-   TL's viewport and projection (src/tl/d3_d3d.c), D3DX's projections and d3anim_WriteVerts (src/tl/d3_anim.c) */
-extern struct { UINT Width, Height, RefreshRate; int Format; } d8_DisplayMode;
-extern struct { DWORD X, Y, Width, Height; float MinZ, MaxZ; } d3d_Viewport; /* tl:0xff7ae0 */
+#include "d8_vesa.h" /* d8_DisplayMode */
+/* what the TL's d3_ScreenToUV / d3_CornerCB use besides: the TL's projection (src/tl/d3_d3d.c), D3DX's projections
+   on the game's vector and matrix (<d3dx8math.h>'s with D3VECTOR / D3MATRIX) and d3anim_WriteVerts (src/tl/d3_anim.c) */
 extern D3MATRIX d3d_Projection;                                               /* tl:0xff7b00 */
 D3VECTOR *__stdcall D3DXVec3Project(D3VECTOR *out, const D3VECTOR *v, const void *viewport, const D3MATRIX *proj,
                                     const D3MATRIX *view, const D3MATRIX *world);
@@ -465,10 +456,10 @@ void d3if_PrecacheCB(D3OBJECT *obj) {
     n = info->mesh->ntex;
     tex = info->texHandles;
 #ifdef DCP_TARGET_tl /* tl:0x43b6c0, the TL's: preloads each texture not yet precached (the slot's bit 0x40, cleared by
-                        d3if_Prerender) through IDirect3DResource8::PreLoad (include/d8_com.h) */
+                        d3if_Prerender) through IDirect3DResource8::PreLoad */
     for (i = 0; i < n; i++)
       if (tex[i] && tex[i]->d3dtex && !(tex[i]->bits & 0x40)) {
-        ((D8RES *)tex[i]->d3dtex)->lpVtbl->PreLoad((D8RES *)tex[i]->d3dtex);
+        tex[i]->d3dtex->lpVtbl->PreLoad(tex[i]->d3dtex);
         tex[i]->bits |= 0x40;
       }
 #else

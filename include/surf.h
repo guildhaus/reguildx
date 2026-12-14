@@ -29,6 +29,7 @@
 }
 /* clang-format on */
 
+#ifndef DCP_TARGET_tl /* surf.c is the exe's (DirectDraw surfaces); the TL has neither it nor a caller */
 void surf_Scale8(DDSURFACEDESC2 *dst, DDSURFACEDESC2 *src);   /* 0x41ebc0 */
 void surf_Shrink16(DDSURFACEDESC2 *dst, DDSURFACEDESC2 *src); /* 0x41ec50 */
 void surf_Shrink24(DDSURFACEDESC2 *dst, DDSURFACEDESC2 *src); /* 0x41ee70 */
@@ -51,5 +52,6 @@ void surf_Blit(
     DDSURFACEDESC2 *dst, PALETTEENTRY *dstpal, DDSURFACEDESC2 *src,
     PALETTEENTRY *
         srcpal); /* 0x4205c0, copies a same-size src surface into dst, converting the pixel format */
+#endif
 
 #endif

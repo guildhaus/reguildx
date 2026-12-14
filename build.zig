@@ -85,7 +85,7 @@ pub fn build(b: *std.Build) void {
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/dr_mp3"), .files = &.{"dr_mp3.c"}, .flags = &.{"-std=gnu17"} });
     addGuidLibs(b, tl_mod);
-    for ([_][]const u8{ "d3d8", "ddraw", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
+    for ([_][]const u8{ "d3d8", "uuid", "ole32", "winmm", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         tl_mod.linkSystemLibrary(lib, .{});
     // not named GildeGold_TL.exe: GOG's install registers a compatibility database ("GOG.com The Guild") that gives
     // any GildeGold.exe / GildeGold_TL.exe Windows' IgnoreAltTab fix, which blocks Alt+Tab
@@ -304,7 +304,7 @@ const server_only = [_][]const u8{ "src/lb.c", "src/server_main.c" };
 /// The units directly in src/ the TL does without (upstream's CMakeLists.txt, the TL's units): dd_vesa (src/tl/d8_vesa.c in its
 /// place), d3_shade (d3_light's in the TL), dd_color (d8_vesa's), surf and shp_asm (DirectDraw surface scaling and the
 /// 8-bit shape blitters: no code, data or caller in the TL).
-const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/shp_asm.c" };
+const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/surf.c", "src/shp_asm.c" };
 
 /// The game's units: every .c file directly in src/ but the server's own (a C file moved to Zig is simply deleted);
 /// tlSources puts src/tl/'s in place of their namesakes.

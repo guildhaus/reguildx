@@ -8,6 +8,7 @@
 #include <math.h>
 #include <string.h>
 #include <windows.h>
+#include <d3dx8.h>
 #include "d8_vesa.h"
 /* d3.h declares it with the exe's parameters */
 #define d3_SetBlendState d3_SetBlendState_exe

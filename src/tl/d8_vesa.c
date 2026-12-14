@@ -676,10 +676,3 @@ void dd_Flip(void) {
   sdl3_GetPresentRect(d8_PresParams.BackBufferWidth, d8_PresParams.BackBufferHeight, &dst);
   d8_Device->lpVtbl->Present(d8_Device, NULL, &dst, d8_DevWindow, NULL);
 }
-
-/* not called; it keeps DDRAW.dll among the imports (ddraw.h and d3d8.h do not compile together, hence the
-   declaration) */
-HRESULT WINAPI DirectDrawEnumerateA(LPVOID callback, LPVOID context);
-int dd_EnumDrivers(void) {
-  return DirectDrawEnumerateA(NULL, NULL) == 0;
-}

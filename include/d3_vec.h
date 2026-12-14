@@ -35,8 +35,7 @@ void d3_MatInverse(D3MATRIX *src, D3MATRIX *dst);   /* 0x454070, inverse */
 /* The TL has no d3_MatMul43 / d3_MatTranspose / d3_MatInverse (d3_mat's code tl:0x4473c0..0x4476a0): its callers
    call D3DX8's D3DXMatrixMultiply / Transpose / Inverse (d3_WorldToParent tl: Inverse with a null determinant, then
    Transpose and Multiply; their dispatchers in addrs/tl.txt). The prototypes as the DirectX 8.1 SDK's d3dx8math.h
-   has them, with D3MATRIX for D3DXMATRIX (the SDK header does not compile beside the DX 6.1 d3d.h, see
-   d3_MatIdentity below). Ours: the exe's names stay at the call sites as macros with the exe's argument order.
+   has them, with D3MATRIX for D3DXMATRIX, for the units without <d3dx8.h> (they work on the game's D3MATRIX). Ours: the exe's names stay at the call sites as macros with the exe's argument order.
    Declarations: these three stand for the exe's three (17 each way, k = 0: D3DXMatrixTranspose's parameters are
    unnamed for that; declscan here held everything byte only at k = 0 of -6 .. +11, he_ReleaseEvents aside, an ICF
    item); d3_pose.h drops its redeclaration of d3_MatMul43. */
@@ -59,7 +58,7 @@ void d3_MatIdentity(D3MATRIX *m);                   /* 0x454510, identity */
 /* The TL has no d3_MatIdentity function (d3_mat's code tl:0x4473c0..0x4476a0 lacks it, as d3_MatMul43,
    d3_MatTranspose and d3_MatInverse): its callers write the identity inline in D3DXMatrixIdentity's order
    (d3_MakeBasis tl:0x4470e0 +0x187: _43 .. _12 = 0 right to left, then _44, _33, _22, _11 = 1), the DirectX 8.1
-   SDK's d3dx8math.inl inline. The SDK header does not compile beside the DX 6.1 d3d.h, hence its body here. */
+   SDK's d3dx8math.inl inline, here on the game's D3MATRIX. */
 static __inline D3MATRIX *d3_MatIdentity(D3MATRIX *pOut) {
   pOut->_12 = pOut->_13 = pOut->_14 = pOut->_21 = pOut->_23 = pOut->_24 = pOut->_31 = pOut->_32 = pOut->_34 =
       pOut->_41 = pOut->_42 = pOut->_43 = 0.0f;

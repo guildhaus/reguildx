@@ -78,9 +78,8 @@ unsigned long ts_LastClock;
 void *tst_Pal;
 int ts_Mips = 8; /* tl:0x6265e4 */
 
-/* the D3D8 texture's Release (IUnknown's third slot): d3d8.h does not compile beside the d3d.h this unit's headers
-   need, so the call goes through IUnknown's view; the bytes are the interface call's */
-#define TS_RELEASE(t) ((IUnknown *)(t))->lpVtbl->Release((IUnknown *)(t))
+/* the D3D8 texture's Release */
+#define TS_RELEASE(t) (t)->lpVtbl->Release(t)
 
 /* tl:0x450e60, the TL's ts_CreateSurface: creates tex's D3D8 texture in format (usage passed through), mips from
    ts_Mips unless tex->nomip */

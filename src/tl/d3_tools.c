@@ -44,11 +44,22 @@ struct D3OBJECT;
 #include "d3_pose.h"
 #include "d3_vtx.h"
 #include "ch.h"
-#include "d8_com.h"
+#include "d8_vesa.h"
+
+/* the transformed points rain and snow write into their vertex buffers (ours) */
+typedef struct D3TPTVERTEX { /* 20 bytes, D3DFVF_XYZRHW | D3DFVF_DIFFUSE (0x44) */
+  float x, y, z, rhw;
+  DWORD color;
+} D3TPTVERTEX;
+typedef struct D3TTEXVERTEX { /* 28 bytes, D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1 (0x144) */
+  float x, y, z, rhw;
+  DWORD color;
+  float tu, tv;
+} D3TTEXVERTEX;
 
 /* tl:0x65efd4 / 0x65efd8, the vertex buffers rain and snow are drawn through (d3t_CreateWeatherBuffers; ours) */
-D8RES *d3t_RainVB = 0;
-D8RES *d3t_SnowVB = 0;
+IDirect3DVertexBuffer8 *d3t_RainVB = 0;
+IDirect3DVertexBuffer8 *d3t_SnowVB = 0;
 void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
                       unsigned char twosided); /* tl:0x4307d0, src/tl/d3_scene.c */
 
@@ -1242,10 +1253,10 @@ void d3t_UpdateRain(D3TRAIN *rain, float dt) {
    tl:0x51fbfc / tl:0x51fc24): returns without it, no viewport test, the TL's d3_SetBlendState (alpha 0x80),
    SetVertexShader(XYZRHW | DIFFUSE), Lock(DISCARD) at the start of each batch, x / y / depth / rhw 1 / colour per
    point (the colour by <d3d8types.h>'s D3DCOLOR_RGBA: the 0xff masks at tl:0x4142f5 / 0x414305),
-   DrawPrimitive(LINELIST, 0, n / 2) per 128 points. The Direct3D 8 calls go through include/d8_com.h. */
+   DrawPrimitive(LINELIST, 0, n / 2) per 128 points. */
 
 void d3t_DrawRain(D3TRAIN *rain) {
-  D8PTVERTEX *v;
+  D3TPTVERTEX *v;
   int i, n, total, left, done;
   float dt, fade, depth;
   D3DCOLOR color;
@@ -1286,15 +1297,15 @@ void d3t_DrawRain(D3TRAIN *rain) {
   d3_BeginScene(0, 0, 0);
   d3_SetBlendState(0x80, 0, 0, 0, 0);
   d8_Device->lpVtbl->SetVertexShader(d8_Device, 0x44); /* D3DFVF_XYZRHW | D3DFVF_DIFFUSE */
-  d8_Device->lpVtbl->SetStreamSource(d8_Device, 0, d3t_RainVB, sizeof(D8PTVERTEX));
+  d8_Device->lpVtbl->SetStreamSource(d8_Device, 0, d3t_RainVB, sizeof(D3TPTVERTEX));
   fade = 1.0f - rain->count * 0.0005f;
-  color = D8COLOR_RGBA((int)(96.0f * fade), (int)(128.0f * fade), (int)(128.0f * fade), 0x80);
+  color = D3DCOLOR_RGBA((int)(96.0f * fade), (int)(128.0f * fade), (int)(128.0f * fade), 0x80);
 
   n = 0;
   drop = rain->drops;
   for (i = 0; i < rain->count; drop++, i++) {
     if (n == 0)
-      d3t_RainVB->lpVtbl->Lock(d3t_RainVB, 0, 0, &v, 0x2000); /* D3DLOCK_DISCARD */
+      d3t_RainVB->lpVtbl->Lock(d3t_RainVB, 0, 0, (BYTE **)&v, 0x2000); /* D3DLOCK_DISCARD */
     depth = (1.0f - drop->pos.z) * 0.025f;
     v[n].x = drop->sx1;
     v[n].y = drop->sy1;
@@ -1575,7 +1586,7 @@ void d3t_UpdateSnow(D3TSNOW *snow, float dt) {
    points per flake, DrawPrimitive(TRIANGLELIST, 0, n / 3) per 192 points. */
 
 void d3t_DrawSnow(D3TSNOW *Snow) {
-  D8TEXVERTEX *v;
+  D3TTEXVERTEX *v;
   int i, n, total, left, done;
   float dt, depth;
   D3TSNOWFLAKE *flake;
@@ -1613,14 +1624,14 @@ void d3t_DrawSnow(D3TSNOW *Snow) {
   d3_BeginScene(0, 0, 0);
   d3_SetBlendState(0x7f, 1, 0, 0, 0);
   d8_Device->lpVtbl->SetVertexShader(d8_Device, 0x144); /* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1 */
-  d8_Device->lpVtbl->SetStreamSource(d8_Device, 0, d3t_SnowVB, sizeof(D8TEXVERTEX));
+  d8_Device->lpVtbl->SetStreamSource(d8_Device, 0, d3t_SnowVB, sizeof(D3TTEXVERTEX));
   d8_Device->lpVtbl->SetTexture(d8_Device, 0, Snow->Texture->d3dtex);
 
   n = 0;
   flake = Snow->flakes;
   for (i = 0; i < Snow->count; flake++, i++) {
     if (n == 0)
-      d3t_SnowVB->lpVtbl->Lock(d3t_SnowVB, 0, 0, &v, 0x2000); /* D3DLOCK_DISCARD */
+      d3t_SnowVB->lpVtbl->Lock(d3t_SnowVB, 0, 0, (BYTE **)&v, 0x2000); /* D3DLOCK_DISCARD */
     depth = (1.0f - flake->pos.z) * 0.025f;
     v[n].x = (flake->sx2 + flake->sx1) * 0.5f;
     v[n].y = flake->sy1;
@@ -2155,15 +2166,9 @@ D3PARTSYS *d3t_CreateEarth(void *parent, D3VECTOR *pos, int count, float size,
   return ps;
 }
 
-/* Software mipmap chains of the snow texture, levels 1x1..256x256 (index = log2 size), built by
-   d3t_CreateSnowMipmaps and freed by d3t_FreeSnowMipmaps. */
 extern D3RECT d3engine_ViewportInfo;
-DDSURFACEDESC2 d3t_SnowMip8_arr[9];   /* 0x14661c0, 8-bit palettized */
 D3VECTOR d3t_PlaceTarget;         /* 0x1466620, camera target position */
 D3VECTOR d3t_PlaceAngs;         /* 0x1466630, camera target angles */
-DDSURFACEDESC2 d3t_SnowDither[9]; /* 0x1466640, 8-bit blurred noise */
-DDSURFACEDESC2 d3t_SnowMipMap16[9];  /* 0x1466aa0 */
-DDSURFACEDESC2 d3t_SnowMipMap32[9];  /* 0x1466f00 */
 
 #define D3_MASK_RED                                                            \
   0xff0000u /* red channel of the X8R8G8B8 snow surfaces below */

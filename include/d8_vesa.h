@@ -1,10 +1,8 @@
-/* d8_vesa.h -- the display layer on Direct3D 8 (src/tl/d8_vesa.c). Needs the DirectX 8.1 SDK's <d3d8.h> and
-   <d3dx8.h>. */
+/* d8_vesa.h -- the display layer on Direct3D 8 (src/tl/d8_vesa.c). */
 #ifndef D8_VESA_H
 #define D8_VESA_H
 #include <windows.h>
 #include <d3d8.h>
-#include <d3dx8.h>
 
 typedef struct D8ADAPTER { /* one per adapter of d8_Adapters */
   D3DADAPTER_IDENTIFIER8 id; /* the dialog lists Description, Driver and DriverVersion */

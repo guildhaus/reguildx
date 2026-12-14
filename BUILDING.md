@@ -23,6 +23,13 @@ One source tree, two artifacts (upstream's CMake build is not used here):
 Upstream also builds `GildeGold.exe` (DirectDraw / Direct3D 6, `DCP_TARGET_exe`); this build does not. Its code
 is still in the tree (the units the TL replaces or drops, the `DCP_TARGET_exe` branches).
 
+The TL has no DirectDraw and no Direct3D 6: it neither links `ddraw` nor sees DirectX 6's headers, and every unit can
+include `<d3d8.h>`. Upstream's shared units include `<d3d.h>` and `<ddraw.h>` for both targets; on the TL's include
+path `include/dx8/d3d.h` stands for `<d3d8.h>` (the types the game's headers share with Direct3D: `D3DVECTOR`,
+`D3DMATRIX`, `D3DCOLOR`, ...) and `include/dx8/ddraw.h` declares nothing, so a DirectDraw name in a TL unit does not
+compile. The shared headers keep their DirectDraw and Direct3D 6 declarations to the exe (`#ifndef DCP_TARGET_tl`:
+`dd_vesa.h`, `dd_vesa_types.h`, `d3_d3d.h`, `d3_engine.h`, `ts_texture.h`, `surf.h`, `d2.h`'s `d2_GetSurfaceDesc`).
+
 `zig build tl` and `zig build server` build one of them; `zig build` both.
 
 ## D3DX
@@ -31,8 +38,7 @@ The TL calls D3DX 8, which was a static library of the DirectX 8.1 SDK (`d3dx8.l
 is in neither mingw-w64 nor zig. The part the game calls is Zig instead, so the SDK is not needed:
 
 - `include/dx8/d3dx8.h`: that part of D3DX 8, declared as the SDK does (names, types, values, `WINAPI`, the COM
-  interfaces' vtable order); `include/dx8/d3d8.h`: mingw-w64's `d3d8.h` under the SDK's include guard `_D3D8_H_`,
-  which the TL's headers test. Only the TL has `include/dx8` on its include path. The C sources call D3DX as
+  interfaces' vtable order), on mingw-w64's `d3d8.h`. Only the TL has `include/dx8` on its include path. The C sources call D3DX as
   before.
 - `src/zig/d3dx8.zig`: the exports and objects (`ID3DXMesh`, `ID3DXRenderToSurface`, `ID3DXFont`, `ID3DXBuffer`),
   an object of its own linked into the TL only. It sees `d3dx8.h` and `d3d8.h` through the build's translate-c

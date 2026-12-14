@@ -1,5 +1,6 @@
 /* dd_vesa_types.h -- the records and mode numbers of the DirectDraw display layer (dd_vesa.h), for the units
-   that use them without its functions (d3_interface.c reads d3d_UsedCard's D3DCARD). Needs <windows.h> and <d3d.h>. */
+   that use them without its functions (d3_interface.c reads d3d_UsedCard's D3DCARD). Needs <windows.h> and <d3d.h>;
+   the TL's has no D3DCARD (no DirectX 6). */
 #ifndef DD_VESA_TYPES_H
 #define DD_VESA_TYPES_H
 #include <windows.h> /* Win32 types */
@@ -55,6 +56,7 @@ typedef struct
   int maxMipFilter; /* 0x28, highest D3DTSS_MIPFILTER value the card supports */
 } D3DCARDINFO;
 
+#ifndef DCP_TARGET_tl /* the TL enumerates Direct3D 8 adapters (src/tl/d8_vesa.c, D8ADAPTER) */
 typedef struct
     D3DCARD { /* 0x338 bytes, one Direct3D device: 8 at d3d_DevsTbl (d3d_EnumDeviceCallback),
                  the one in use copied to d3d_UsedCard (d3_d3d.c) */
@@ -64,5 +66,6 @@ typedef struct
   D3DDEVICEDESC caps; /* 0x210, hardware or HEL description */
   D3DCARDINFO info;   /* 0x30c */
 } D3DCARD;
+#endif
 
 #endif

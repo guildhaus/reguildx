@@ -42,6 +42,7 @@ struct VFSDIR;
 
 /* engine globals used here */
 extern unsigned char d3_MipSkip;
+#ifndef DCP_TARGET_tl /* the exe's texture surfaces (DirectDraw, Direct3D 6); the TL's slot holds a Direct3D 8 texture */
 /* 0xfe79c0 is one 0x50-byte D3DTEXFMTCTX (d3d_UsedTexFormat, d3_d3d.c).  The names below were
    separate definitions in this unit; they are its fields (pf at +0x08, bpp2 at +0x28, pf2 at
    +0x2c, same at +0x4d) and must not claim the block again. */
@@ -60,12 +61,15 @@ void d3d_CreateTexture(DWORD size, DDPIXELFORMAT *pf,
                        unsigned char mips); /* 0x4383d0 */
 void d3d_SetSurfacePalette(DDSURFACEDESC2 *desc, LPDIRECTDRAWSURFACE4 surf,
                            DWORD n, const BYTE *pal); /* 0x438180 */
+#endif
 char file_Exists(char *path);                         /* 0x401090, bio.c */
 unsigned int util_Hash(unsigned char *buf, unsigned int len); /* 0x401000 */
 
+#ifndef DCP_TARGET_tl
 void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
                      LPDIRECT3DTEXTURE2 *surftext, unsigned char mips, DWORD w,
                      DWORD h, int bpp);     /* 0x437390 */
+#endif
 void ts_SyncAliases(TSTEXTURE *tex);        /* 0x460de0 */
 void tex_Reload(TSTEXTURE *tex, char keep); /* 0x460e50 */
 TSTEXTURE *tex_CreateAlias(TSTEXTURE *src, TSFLAGS flags,
@@ -76,7 +80,9 @@ struct TSTEXTURE *tex_Load(char *name, TSFLAGS flags, unsigned char opts,
 
 extern int ts_ReloadDone;
 extern int ts_UnreadBss;
+#ifndef DCP_TARGET_tl
 extern TSCACHE *ts_Cache;
+#endif
 extern TSTEXTURE *tst_Textures;
 extern unsigned int ts_MaxHiCol_val;
 extern unsigned int ts_CacheUsed_val;

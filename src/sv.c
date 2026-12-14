@@ -130,7 +130,7 @@ extern SVPLATE sv_NameLabelsData[0x20];
 #include "f3snd.h"
 #include "sblib.h"
 #ifdef DCP_TARGET_tl
-#include "d8_com.h" /* d8_Device (sv_RunFrame's SetViewport) */
+#include "d8_vesa.h" /* d8_Device (sv_RunFrame's SetViewport), d8_DisplayMode */
 #endif
 #include "d2.h"
 #include "rt.h"
@@ -668,9 +668,7 @@ lend:
    the groundplan surface sv_GroundplanView (d2_MakeSurface, 0x68 x 0x6e). */
 
 #ifdef DCP_TARGET_tl
-/* d8_vesa.h's D3DDISPLAYMODE (sv.c includes the exe's <d3d.h>); d2_LoadPicData / d2_DecodeShape32 / d2_QueueQuad
-   are d2.h's / shp.h's */
-extern struct { UINT Width, Height, RefreshRate; int Format; } d8_DisplayMode;
+/* d2_LoadPicData / d2_DecodeShape32 / d2_QueueQuad are d2.h's / shp.h's */
 extern struct D2SHP *sv_CornerShape, *sv_BarShape;
 extern int sv_BarX[3];
 extern unsigned char ai_GfxResolution; /* tl:0x71e46c, read as a byte object (as main.c's) */
@@ -6522,7 +6520,7 @@ void sv_EndBand(void) { sv_BandActive = 0; }
      so the handle takes ecx, and give c the references that keep it in esi against sx. */
 
 #ifdef DCP_TARGET_tl
-/* <d3dx8math.h>'s D3DXVec3Project (the SDK header does not compile beside the exe's <d3d.h>) and the TL's projection
+/* <d3dx8math.h>'s D3DXVec3Project on the game's vector and matrix (D3VECTOR / D3MATRIX) and the TL's projection
    (src/tl/d3_d3d.c) */
 D3VECTOR *__stdcall D3DXVec3Project(D3VECTOR *out, const D3VECTOR *v, const void *viewport, const D3MATRIX *proj,
                                     const D3MATRIX *view, const D3MATRIX *world);
@@ -7708,7 +7706,7 @@ l2:
     sv_DrawStatusText();
     sv_DrawPanelPointer();
     d2_FlushQuads(0, 0, 0);
-    d8_Device->lpVtbl->SetViewport(d8_Device, (void *)&d3d_Viewport);
+    d8_Device->lpVtbl->SetViewport(d8_Device, &d3d_Viewport);
     d2_EndFrame();
   } else if (sv_QuickJump.panelFlag != 0)
     d2_FinishFades();
