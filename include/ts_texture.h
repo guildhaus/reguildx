@@ -135,7 +135,7 @@ typedef struct TSTEXTURE { /* 0x80 bytes, d3_TexCount of them at tst_Textures */
 #endif
 
 /* Copy as D3_COPY (d3.h; the original's was inline asm), both operands pointer variables or `&global`. */
-#define D3_COPY_AT(dst, src, size) { memcpy((void *)(dst), (void *)(src), (size)); }
+#define D3_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
 
 typedef struct TSHICOL { /* 0x308 bytes, ts_HiColCount of them at ts_HighColour */
   unsigned short

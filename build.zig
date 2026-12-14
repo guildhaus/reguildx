@@ -246,11 +246,10 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
     var flags: std.ArrayList([]const u8) = .empty;
     flags.appendSlice(b.graph.arena, &.{
         "-std=gnu17",
-        "-fms-extensions", // __declspec, MS-style __asm { } blocks, the i64 literal suffix
         "-fno-strict-aliasing", // the code type-puns
         "-fwrapv", // and relies on wrapping arithmetic
         "-fno-delete-null-pointer-checks",
-        "-fno-auto-import", // extern data is addressed directly (the asm blocks need every register)
+        "-fno-auto-import", // extern data is addressed directly (no .refptr indirection: no data comes from a DLL)
         // Loose typing MSVC 6 accepted with a warning; modern clang rejects it by default.
         "-Wno-error=incompatible-pointer-types",
         "-Wno-error=return-mismatch",

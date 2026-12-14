@@ -203,12 +203,13 @@ Committed:
 The first port kept the MSVC 6 dialect alive with compiler switches. Removing each of these is a
 follow-up step:
 
-- `-fms-extensions`: `__declspec`, `__debugbreak` and the `i64` literal suffix. No built unit has an
-  MS-style `__asm` block any more: the original's inline-asm copy / zero / fill macros are `memset` /
-  `memcpy`, its `fistp` conversions `lrintf`. The flag still admits `__asm` (clang's `-fno-asm-blocks` does
-  not turn it off), so nothing enforces this. The units the TL build replaces (`dd_vesa.c`, `dd_color.c`,
+- MS-style `__asm` blocks: none in the built units, which compile without `-fms-extensions` (an
+  `__asm` block is an error there). The original's inline-asm copy / zero / fill macros are `memset` /
+  `memcpy`, its `fistp` conversions `lrintf`. The units the TL build replaces (`dd_vesa.c`, `dd_color.c`,
   `shp_asm.c`, and `d3s.c`, `d3_anim.c`, `d3_d3d.c`, `d3_engine.c`, `d3_fl.c`, `shp.c` outside `src/tl/`)
-  keep their asm.
+  keep their asm. Left of the MSVC dialect: `GAPDATA`'s `__declspec(align(1))` (ignored, with a warning:
+  1 is a byte array's alignment anyway) and the `i64` suffix of the unused `HE_WALK_BUILDINGS` copies in
+  the other `he*.c` units.
 - `-Wno-error=incompatible-pointer-types`: 4 COM out-parameters passed as `void **` (`d3_d3d.c`,
   `Dd_vesa.c`).
 - `-Wno-error=return-mismatch`: upstream keeps a bare `return;` in an `int` function where it matches the
