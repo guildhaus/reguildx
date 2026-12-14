@@ -258,6 +258,11 @@ static void SDLCALL sdl3_SoundMix(void *userdata, SDL_AudioStream *stream, int a
 }
 
 int sdl3_SoundStartup(void) {
+  /* many of the banks' IMA ADPCM WAVs end in a partial block, and a few (the menu click "MausclickLinks_s_01") are
+     shorter than one: SDL3 drops such a block by default, leaving them clipped or silent, so they are decoded to
+     the frame (dropframe) and cut where their fact chunk says they end, as Miles played them */
+  SDL_SetHint(SDL_HINT_WAVE_TRUNCATION, "dropframe");
+  SDL_SetHint(SDL_HINT_WAVE_FACT_CHUNK, "truncate");
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
     return 0;
   sdl3_SoundLock = SDL_CreateMutex();
