@@ -12,7 +12,7 @@
 #include <stdio.h> /* pl_mpeg.h names FILE */
 #include "sdl3_internal.h"
 #include "sdl3_platform.h"
-#include "../../third_party/pl_mpeg/pl_mpeg.h"
+#include "pl_mpeg.h" /* .toolchain/pl_mpeg (tools/bootstrap) */
 
 extern int main_QuitProgram;
 

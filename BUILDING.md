@@ -73,6 +73,8 @@ The entry point stays the C `WinMain`, which is why the Zig half is an object an
 - Zig 0.17.1
 - for the TL only: the DirectX 8.1 SDK's `lib/d3dx8.lib` (`-Ddxsdk81`)
 - SDL3's MinGW development package (`tools\bootstrap.cmd` installs it into `.toolchain/sdl3`)
+- the decoders' headers, `pl_mpeg.h` and `dr_mp3.h` (`tools\bootstrap.cmd` downloads them, pinned to a commit and
+  checked by SHA-256, into `.toolchain/pl_mpeg` and `.toolchain/dr_mp3`)
 
 On Windows, `tools\bootstrap.cmd` installs the pinned version into `.toolchain/zig` in the repository
 (gitignored). It needs no admin rights and changes nothing outside the repository (no `PATH`, no
@@ -223,8 +225,8 @@ character (`sdl3_KeyOfChar`, the original's `VkKeyScan`).
 
 The movies (the intro's, the outro) play in the game window, not in DirectShow's full screen window of their own:
 `mov.c` keeps the game's calls (`mov_Open` / `mov_Play`) and `src/sdl3/sdl3_movie.c` plays the file.
-[pl_mpeg](https://github.com/phoboslab/pl_mpeg) (`third_party/pl_mpeg`, MIT, one header, compiled by
-`third_party/pl_mpeg/pl_mpeg.c`) decodes the MPEG-1 system stream. The video is drawn with GDI, centred in the
+[pl_mpeg](https://github.com/phoboslab/pl_mpeg) (MIT, one header in `.toolchain/pl_mpeg` from `tools\bootstrap.cmd`,
+compiled by `third_party/pl_mpeg/pl_mpeg.c`) decodes the MPEG-1 system stream. The video is drawn with GDI, centred in the
 window with its shape kept and black bars around it (the original stretched it over the screen). GDI works
 because the intro plays before the Direct3D device exists and the outro while it does, and the device is always
 windowed. The audio goes to an SDL3 audio stream. Space or Escape skips the movie, as before.
@@ -237,8 +239,8 @@ and mixes the outputs. Volumes and pans are 0..127 (pan 64 centred), a loop coun
 for ever, and the statuses the game tests are 2 done, 4 playing. A sample's file image (a bank entry: WAV, mostly IMA
 ADPCM, decoded by SDL3, or MP3) is decoded and converted when it is set; a stream's file (the `msx` MP3s) is
 decoded while it plays, with a seek table for `msx`'s resumed tracks.
-[dr_mp3](https://github.com/mackron/dr_libs) (`third_party/dr_mp3`, public domain or MIT-0, one header, compiled by
-`third_party/dr_mp3/dr_mp3.c`) decodes the MP3s. The game inactive pauses the outputs, active resumes them.
+[dr_mp3](https://github.com/mackron/dr_libs) (public domain or MIT-0, one header in `.toolchain/dr_mp3` from
+`tools\bootstrap.cmd`, compiled by `third_party/dr_mp3/dr_mp3.c`) decodes the MP3s. The game inactive pauses the outputs, active resumes them.
 
 `FULLSCREEN` is a borderless window over the display (SDL3's full screen on the desktop's display mode), not the
 original's exclusive mode: the Direct3D 8 device is always windowed (`main_OpenScreen`), its back buffer the

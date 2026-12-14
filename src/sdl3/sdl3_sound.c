@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include "sdl3_internal.h"
 #include "sdl3_platform.h"
-#include "../../third_party/dr_mp3/dr_mp3.h"
+#include "dr_mp3.h" /* .toolchain/dr_mp3 (tools/bootstrap) */
 
 #define SDL3_SOUND_CHUNK 1024     /* frames mixed at a time */
 #define SDL3_SOUND_SEEK_POINTS 4096 /* at most, one a second of an MP3 stream */

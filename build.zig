@@ -61,6 +61,11 @@ pub fn build(b: *std.Build) void {
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c" };
     const sdl3_include = b.pathJoin(&.{ sdl3_arch, "include" });
     const sdl3_lib = b.pathJoin(&.{ sdl3_arch, "lib", "libSDL3.dll.a" });
+    // the decoders' headers (pl_mpeg.h, dr_mp3.h), pinned and downloaded by tools/bootstrap into .toolchain
+    const decoder_includes: []const []const u8 = &.{
+        b.root.joinString(b.graph.arena, ".toolchain/pl_mpeg") catch @panic("OOM"),
+        b.root.joinString(b.graph.arena, ".toolchain/dr_mp3") catch @panic("OOM"),
+    };
     const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8) and D3DX 8, a static library of the DirectX 8.1 SDK
@@ -68,6 +73,7 @@ pub fn build(b: *std.Build) void {
     const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }), tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
     tl_mod.addIncludePath(.{ .cwd_relative = sdl3_include });
+    for (decoder_includes) |dir| tl_mod.addIncludePath(.{ .cwd_relative = dir });
     tl_mod.addObjectFile(.{ .cwd_relative = sdl3_lib });
     tl_mod.addObject(zig_obj);
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
@@ -133,7 +139,7 @@ pub fn build(b: *std.Build) void {
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
     // each file once, with the first artifact's macros that compiles it: the TL's, then the server's own
     const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const []const u8 }{
-        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ "-Iinclude/dx8", b.fmt("-I{s}", .{sdl3_include}) } },
+        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ "-Iinclude/dx8", b.fmt("-I{s}", .{sdl3_include}), b.fmt("-I{s}", .{decoder_includes[0]}), b.fmt("-I{s}", .{decoder_includes[1]}) } },
         .{ .macros = server_macros, .sources = &server_sources, .includes = &.{} },
     };
     for (cdb_groups) |g| {
