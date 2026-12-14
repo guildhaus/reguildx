@@ -88,7 +88,6 @@ tools\bootstrap.cmd
 .toolchain\zig\zig build                              :: -> zig-out/bin/reguildx.exe, server.dll (+ .pdb)
 .toolchain\zig\zig build stage                        :: and the assets, and stage zig-out/run
 .toolchain\zig\zig build run -- DIRECTWINDOW          :: stage, then start the game there (reguildx.exe)
-.toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump -p zig-out/play   :: the play options, own prefix
 .toolchain\zig\zig build test                         :: the Zig half's unit tests, the zio tests, stage's tests
 .toolchain\zig\zig build forms                        :: the install's forms as ZON in zig-out/forms, to read
 .toolchain\zig\zig build form -- encode <in.zon> <out.form>   :: the form tool (also decode, unpack, patch, pack)
@@ -117,8 +116,6 @@ prefers to the originals: its entries carry the latest date a zip can hold. It r
 
 | option | default |
 |---|---|
-| `-Dfix-16bpp` | off: 16-bit back buffer in a window (`REA_FIX_16BPP`) |
-| `-Dframe-dump` | off: frame dumps (`REA_FRAME_DUMP`) |
 | `-Ddebt-warnings` | off: show the ~410 loose-typing warnings (see below) |
 | `-Doptimize` | `safe`: the Zig half's mode (`debug`, `safe`, `fast`, `small`). The C half is always `-O2`: helpers declared plain `__inline` in headers (`d3_FtoI`, `d3s_MulShr16`, ...) have no out-of-line definition and link only when inlined, and Zig's safe/debug C modes would add UBSan traps |
 | `-Ddxsdk81` | `C:/Tools/DXSDK81`: the DirectX 8.1 SDK, whose `lib/d3dx8.lib` the TL links |
@@ -161,7 +158,7 @@ checkout, adding or removing C files or changing flags, then editor: restart lan
   plain clang, since clangd cannot ask `zig.exe` for its headers and clang does not parse zig's target
   name: target `i386-unknown-windows-gnu`, zig's system headers (`-nostdinc`, `-isystem`), the macros
   zig's driver adds (`zig cc -###`), then the build's flags and macros. They describe the build without
-  options (`zig build cdb -Dfix-16bpp -Dframe-dump` for the play variant).
+  options.
 - `.zed/settings.json`: ZLS and zig from `.toolchain` (ZLS takes only an absolute `zig_exe_path`, and
   without a pinned binary the extension downloads the latest ZLS), clangd without automatic `#include`
   insertion (include order matters here), and `zig-out` (its run directories link into the game install)
@@ -172,7 +169,7 @@ Committed:
 
 - `.clangd`: clangd's own settings. The MS-style `__asm` blocks are errors to clangd (it has no x86
   assembler): that diagnostic is suppressed, and the error limit is off so they do not end the others.
-- `.zed/tasks.json`: `zig build`, `run` windowed (play options, `zig-out/play`, `DIRECTWINDOW`) and
+- `.zed/tasks.json`: `zig build`, `run` windowed (`zig-out/play`, `DIRECTWINDOW`) and
   fullscreen (plain, `zig-out/plain`, `FULLSCREEN`), `test` and `cdb` with the bootstrap's zig, from
   task: spawn. The ones tagged `zig-test`, `zig-build-run` and `zig-run` take the place of the Zig
   extension's gutter run buttons, which call a `zig` from `PATH`: a test runs through `zig build test

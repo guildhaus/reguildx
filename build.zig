@@ -16,8 +16,6 @@ pub fn build(b: *std.Build) void {
     // The Zig half's mode. Default safe: it keeps its safety checks (bounds, overflow) at full speed.
     const optimize = b.option(std.builtin.OptimizeMode, "optimize", "the Zig half's optimization mode (default: safe)") orelse .safe;
 
-    const fix_16bpp = b.option(bool, "fix-16bpp", "16-bit back buffer in a window (dd_vesa)") orelse false;
-    const frame_dump = b.option(bool, "frame-dump", "frame dumps (dd_vesa, d3_d3d, shp, gfx, d2)") orelse false;
     const debt_warnings = b.option(bool, "debt-warnings", "show the ~410 loose-typing warnings of the decompilation") orelse false;
     const dxsdk81 = b.option([]const u8, "dxsdk81", "the DirectX 8.1 SDK (the TL links its d3dx8.lib)") orelse "C:/Tools/DXSDK81";
     const sdl3_dir = b.option([]const u8, "sdl3-dir", "SDL3's MinGW development package (default: .toolchain/sdl3, tools/bootstrap)") orelse
@@ -50,12 +48,8 @@ pub fn build(b: *std.Build) void {
     // DCP_TARGET_tl / _server, as upstream's build defines them; upstream's third, GildeGold.exe (DirectDraw /
     // Direct3D 6, DCP_TARGET_exe), is not built.
     const c_flags = cFlags(b, debt_warnings);
-    var rea_macros: std.ArrayList([]const u8) = .empty;
-    if (fix_16bpp) rea_macros.append(b.graph.arena, "REA_FIX_16BPP=1") catch @panic("OOM");
-    if (frame_dump) rea_macros.append(b.graph.arena, "REA_FRAME_DUMP=1") catch @panic("OOM");
-
     const tl_sources = tlSources(b, gameSources(b));
-    const tl_macros = concat(b, &.{ &.{"DCP_TARGET_tl=1"}, rea_macros.items });
+    const tl_macros: []const []const u8 = &.{"DCP_TARGET_tl=1"};
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe)
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c" };

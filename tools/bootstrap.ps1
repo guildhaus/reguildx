@@ -115,4 +115,4 @@ foreach ($t in $tools) {
 
 Write-Host ''
 Write-Host 'Done. Build with:'
-Write-Host '  .toolchain\zig\zig build stage -Dfix-16bpp -Dframe-dump'
+Write-Host '  .toolchain\zig\zig build stage'

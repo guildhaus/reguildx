@@ -9,9 +9,9 @@
     "reveal": "always"
   },
   {
-    "label": "zig build run -- DIRECTWINDOW (play options)",
+    "label": "zig build run -- DIRECTWINDOW",
     "command": "$ZED_WORKTREE_ROOT/.toolchain/zig/zig.exe",
-    "args": ["build", "run", "-Dfix-16bpp", "-Dframe-dump", "-p", "zig-out/play", "--", "DIRECTWINDOW"],
+    "args": ["build", "run", "-p", "zig-out/play", "--", "DIRECTWINDOW"],
     "cwd": "$ZED_WORKTREE_ROOT",
     "reveal": "always",
     "tags": ["zig-build-run"]
