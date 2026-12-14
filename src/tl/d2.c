@@ -1015,7 +1015,21 @@ int d2_WinOpenSlider(int x, int y, int len, int p4, int p5, int pic,
    the image's greyed arm takes spr0->h in eax and copies it to ecx (tl:0x45bbfd mov ecx, eax), its plain arm in
    ecx: the arms start differently, so no head merge; ours picks ecx in both (the scratch rover one step apart)
    and VC6 hoists the common head. The masked compare shows no statement of the image's missing: the 11 bytes
-   are such copies (also tl:0x45c2e3) and load orders */
+   are such copies (also tl:0x45c2e3) and load orders. Round 43: the vertical loops' y is the image's
+   `fild w->h; fsub pos; fisub spr0->h; fiadd (spr1->h * k + w->y)` (tl:0x45c3bb) with the float part
+   parenthesised; the function is 4688 against its room 4704 until the greyed arm's head (+0x942) is found: the
+   image evaluates the subtrahends of `(spr3->h - spr0->h) / 2` and `(spr3->w - spr1->w) / 2` first (the
+   eviction `mov ecx, eax`, tl:0x45bbfd; tl:0x45c3cd), ours the minuends; no spelling, cast or declaration
+   order found gives that order (notes/tl-layout-deferred.md, round 43). Round 45 (tools/c1ids): every
+   remaining difference is an operand order decided by the residues (id & 3) of field-address temporaries; the
+   oracle (C2's hash hooked) gives the image's bytes under five residue relations. `x = w->x;` before the three
+   clip / hit tests and `(flen = (float)len) - pos1` move the value-number walk so that four of them hold (2257 ->
+   554, size back at the room); round 46: the spr1->w / spr3->w pair of the vertical loops and the w->y / w->h
+   pair need two more walk entries anywhere between w->x's and spr3->h's first entries, or the equivalent; the
+   `(float)` around the quotient in the first pos1 arm's tile count and in n (one cvt entry each: c1ids solve,
+   code-neutral otherwise) gives the image's bytes. Ours: the image only shows the operand orders; the same cast
+   in the other pos1 arm instead is byte too, the cast on every tile count is not (notes/tl-layout-deferred.md,
+   round 46) */
 void d2_DrawSlider(int id, D2SURF *surf) {
   D2OBJ *w;
   D2SHP *spr0, *spr1, *spr3, *spr6;
@@ -1024,7 +1038,7 @@ void d2_DrawSlider(int id, D2SURF *surf) {
   int len, value, max, min, range;
   float flen, pos1, pos2, t;
   int hilo = 0, hihi = 0;
-  int k, n, mx, ip, dy, tx, ty, tw, x1, y1;
+  int k, n, mx, ip, dy, tx, ty, tw, x, x1, y1;
   unsigned char color;
   struct D2QUAD *q;
   unsigned char rgb[3];
@@ -1055,9 +1069,9 @@ void d2_DrawSlider(int id, D2SURF *surf) {
   if (pos2 > 0.0f && pos2 < 1.0f)
     pos2 = 1.0f;
   if (flags & 2) {
-    d2_SetClipRect(w->x, surf->top, spr0->w + w->x + len, surf->bottom);
-    flen = (float)len;
-    if (flen - pos1 > 0.0f && !(flags & 8)) {
+    x = w->x;
+    d2_SetClipRect(x, surf->top, spr0->w + x + len, surf->bottom);
+    if ((flen = (float)len) - pos1 > 0.0f && !(flags & 8)) {
       d2_HelpX = (int)(flen / spr1->w + 1.0f);
       if (max == min)
         d2_HelpX = 1;
@@ -1085,7 +1099,7 @@ void d2_DrawSlider(int id, D2SURF *surf) {
         if (!(flags & 8)) {
           d2_SetClipRect(spr0->w + w->x, surf->top,
                          (int)(spr0->w + w->x + pos1), surf->bottom);
-          d2_HelpX = (int)(pos1 / spr1->w + 1.0f);
+          d2_HelpX = (int)((float)(pos1 / spr1->w) + 1.0f);
           if (w->clickDisabled) {
             for (k = 0; k < d2_HelpX; k++)
               d2_DrawShapeMode2(spr1->w * k + spr0->w + w->x,
@@ -1138,9 +1152,10 @@ void d2_DrawSlider(int id, D2SURF *surf) {
                        (int)pos1, w->h, d2_BackgroundTile->tex, 0);
       if (q)
         d2_SetQuadColour(q, rgb[0], rgb[1], rgb[2]);
-      d2_SetClipRect(w->x, surf->top, spr0->w + w->x + len, surf->bottom);
+      x = w->x;
+      d2_SetClipRect(x, surf->top, spr0->w + x + len, surf->bottom);
       if (!(flags & 8)) {
-        n = (int)(flen / spr1->w + 1.0f);
+        n = (int)((float)(flen / spr1->w) + 1.0f);
         for (k = 0; k < n; k++)
           d2_DrawShape(spr1->w * k + spr0->w + w->x,
                        (spr3->h - spr1->h) / 2 + w->y, surf, sprites, 1);
@@ -1159,9 +1174,10 @@ void d2_DrawSlider(int id, D2SURF *surf) {
           else if (mx >= w->w - spr6->w + w->x && mx < w->w + w->x)
             hihi = 1;
         } else {
-          if (mx >= w->x && mx < spr3->w + w->x)
+          x = w->x;
+          if (mx >= x && mx < spr3->w + x)
             hilo = 1;
-          else if (mx >= w->w - spr3->w + w->x && mx < w->w + w->x)
+          else if (mx >= w->w - spr3->w + x && mx < w->w + x)
             hihi = 1;
         }
       }
@@ -1278,7 +1294,7 @@ void d2_DrawSlider(int id, D2SURF *surf) {
       d2_HelpY = (int)(pos2 / spr1->h + 1.0f);
       for (k = 0; k < d2_HelpY; k++)
         d2_DrawShape((spr3->w - spr1->w) / 2 + w->x,
-                     (int)(w->h - pos2 - spr0->h + (spr1->h * k + w->y)), surf,
+                     (int)((w->h - pos2 - spr0->h) + (spr1->h * k + w->y)), surf,
                      sprites, 4);
     }
     if (pos1 > 0.0f) {
@@ -1287,7 +1303,7 @@ void d2_DrawSlider(int id, D2SURF *surf) {
       d2_HelpY = (int)(pos1 / spr1->h + 1.0f);
       for (k = 0; k < d2_HelpY; k++)
         d2_DrawShape((spr3->w - spr1->w) / 2 + w->x,
-                     (int)(w->h - pos1 - spr0->h + (spr1->h * k + w->y)), surf,
+                     (int)((w->h - pos1 - spr0->h) + (spr1->h * k + w->y)), surf,
                      sprites, 1);
     }
   }
@@ -2441,19 +2457,20 @@ int d2_TextWidth(char *text, int font) {
    in 0x53 / 0x54; "$H" draws mode 3 alone; each letter drawn brings the next quad forward (d2_QuadZ). The image
    stores -1 at tl:0x45ec93 into [esp + 0x2c] with two pushes pending: frame offset 0x24, font's slot (tl:0x45eef1
    stores d2_CurrentFont at [esp + 0x34] with four pushed), so font = -1 at the top; the in-loop start reads
-   w->flags as a dword (tl:0x45ee04 mov eax, [ebp + 0x14]; movsx esi, al): saved = w->flags again. Draft (round 13:
-   1444 -> 1109, the first 0x188 bytes equal, raw 1536 vs 1483): the image keeps the segment offset j * 0x10c in edi
-   through the segment loop's head (k#338 in c2trace, ours in memory with sav 0) and y in memory, ours y in edi
-   (y#6, lines of the obstacle test and the glyph draw); y + d2_FontHeight_val operand orders and the obstacle loop
-   as a plain while tried */
+   w->flags as a dword (tl:0x45ee04 mov eax, [ebp + 0x14]; movsx esi, al): saved = w->flags again. The per-piece
+   resets skip = 0 / glyph = -1 stand behind start (round 46): the image reads text[0] into al and schedules the two
+   stores around the compare (tl:0x45ee17 mov al, [edi + d2_TextSegs_tbl]; mov [esp + 0x58], 0; cmp al, 0x24;
+   mov [esp + 0x60], -1); in front of start they gave another allocation (the segment offset j * 0x10c in memory
+   with savings 0 instead of edi through the head, 48 bytes over the room) */
 void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
                      int flags, int x, int right) {
   D2WIN *w;
   D2OBJ *o;
   D2SHP *g;
   D2BANK *gfont;
-  int (*draw)(int, int, void *, void *, unsigned char); /* unsigned char: an int glyph grows the draft by 16 bytes; the int shape functions cast at the assignments */
-  int pos, sw, gap, extra, saved, total, start, glyph, i, j, k, hl, savedflags, font;
+  int (*draw)(int, int, D2SURF *, D2BANK *, int); /* the glyph an int: the image zero-extends c for draw too
+                                                    (tl:0x45f102 and esi, 0xff; tl:0x45f12e push esi) */
+  int pos, gap, extra, saved, total, start, glyph, i, j, k, hl, savedflags, font;
   char skip;
   unsigned char
       c; /* a glyph byte: the original zero-extends it into d2_GetFrame's index */
@@ -2493,8 +2510,6 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
     else if (saved & 0x100)
       pos = x + (right - (d2_TextSegCount - 1) * gap - total - x) / 2;
     for (j = 0; j < d2_TextSegCount; j++) {
-      skip = 0;
-      glyph = -1;
       saved = w->flags;
       if ((signed char)saved & 8)
         start = 1;
@@ -2502,6 +2517,8 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
         start = 0;
       if (saved & 0x20)
         start += 2;
+      skip = 0;
+      glyph = -1;
       if (d2_TextSegs_tbl[j].text[0] == '$') {
         switch (d2_TextSegs_tbl[j].text[1]) {
         case 'T':
@@ -2524,14 +2541,14 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
       }
       if (d2_TextSegs_tbl[j].flags & 0x40) {
         d2_SetTextColour(d2_TextSegs_tbl[j].r, d2_TextSegs_tbl[j].g, d2_TextSegs_tbl[j].b);
-        draw = (int (*)(int, int, void *, void *, unsigned char))d2_DrawShapeMode5;
+        draw = d2_DrawShapeMode5;
         font = d2_CurrentFont;
         if (d2_CurrentFont == 0x55)
           d2_SetFont(0x53);
         else if (d2_CurrentFont == 0x56)
           d2_SetFont(0x54);
       } else
-        draw = (int (*)(int, int, void *, void *, unsigned char))d2_DrawShape;
+        draw = d2_DrawShape;
       if (!skip) {
         for (k = start; k < w->nobjs; k++) {
           o = &d2_Objs_ptr[w->objs[k]];
@@ -2550,6 +2567,8 @@ void d2_DrawTextLine(int a, int y, D2SURF *surf, int win, char nojustify,
           if (d2_DrawShape(pos, y, surf, gfont, glyph))
             pos += g->adv + d2_LetterGap;
         } else {
+          /* the image reads the segment's text indexed at every use and calls strlen in each loop test,
+             compared signed (tl:0x45f032 test ecx, ecx; jle, tl:0x45f0c4 cmp ebp, ecx; jl) */
           if (hl) {
             for (i = 0; i < (int)strlen(d2_TextSegs_tbl[j].text); i++) {
               c = d2_TextSegs_tbl[j].text[i];
@@ -3541,8 +3560,9 @@ void d2_DrawWindowBackground(D2WIN *w, D2SURF *surf) {
    cross-jumped into the last arm's (32 bytes short). The image keeps saved with the two frame loops' counter at
    [esp+0x10] (tl:0x461af6 / 0x461a27): round 18 (climb.py) counts both frame loops with saved itself (its
    value is restored to d2_LayoutMode above and dead here), the plain border's side loop with ph, and writes
-   the plain border's arm first (the condition negated): 31 -> 4 differing bytes, kept as the closer form. Left
-   (draft, 4 bytes): two loads at the side loop's head in the other order (tl:0x461b0c). */
+   the plain border's arm first (the condition negated): 31 -> 4 differing bytes, kept as the closer form. The
+   last 4 bytes, two loads at the side loop's head in the other order (tl:0x461b0c), go with an earlier reference
+   of n (round 41, below). */
 void d2_DrawWindow(win, surf) int win;
 D2SURF *surf;
 {
@@ -3553,6 +3573,10 @@ D2SURF *surf;
   char buf[32];
   void *pic;
 
+  /* OURS (round 41): a dead store, not the original's text; it leaves no code. Without it the side loop's head
+     loads its two operands in the other order (tl:0x461b0c: the image `mov eax, [esp + 0x48]` after the other
+     load); an earlier reference of n gives the image's order (a sweep over every local: only n does it). */
+  if (0) n = 0;
   if (w->active) {
     saved = d2_LayoutMode;
     i = 0;
@@ -3734,30 +3758,35 @@ int pic;
    return -1 forms, i after j, i alone, a window pointer for j and the ANSI definition changed nothing; round 13
    (c2trace: i folds into j, {ebx ebp esi} go to win 957, j 42, const 0 41, flags 38 lost): the window and the
    tests through i, d2_LastWindow / input through j, int flags, win->flags & 1 for the alpha test and surf2 without
-   the surf local all compile the same */
+   the surf local all compile the same. Round 44: the scan is the image's (tl:0x461f8f..0x461fc4): the counter j in
+   eax and the exhausted loop falls straight into a `return -1` copy (pop; or eax, -1; ret, tl:0x461fad), the
+   found path tests the index against -1 and stores it ([esp + 0x10], tl:0x461fbb). That is `i = -1; for (j ..)
+   if (!active) { i = j; break; } if (i == -1) return -1;` (VC6 threads the exhausted edge, where i is the
+   constant -1, through the test); ours `j = -1; .. j = ob; .. i = j; if (j == -1) return j;` kept one test for
+   both paths (850 -> 718). Left: i and j fold into one candidate (the image: j eax in the scan, i in its slot and
+   edi from tl:0x462270 on); the field stores' scratch registers (tl:0x461fcd..) */
 int d2_CreateWindow(x, y, w, h, flags)
 int x, y, w;
 int h;
 unsigned int flags;
 {
   D2SURF desc;
-  int i, j, ob; /* ob doubles as the index of the free-slot scan */
+  int i, j, ob;
   D2WIN *win;
   D2SURF *surf;
 
   d2_WindowsOpen++;
   if (d2_WindowsOpen > 0x60)
     d2_WindowsOpen = 1;
-  j = -1;
-  for (ob = 0; ob < 0x60; ob++) {
-    if (!d2_WinsTbl[ob].active) {
-      j = ob;
+  i = -1;
+  for (j = 0; j < 0x60; j++) {
+    if (!d2_WinsTbl[j].active) {
+      i = j;
       break;
     }
   }
-  i = j;
-  if (j == -1)
-    return j;
+  if (i == -1)
+    return -1;
   win = &d2_WinsTbl[j];
   win->x = x;
   win->y = y;
@@ -3848,6 +3877,12 @@ unsigned int flags;
   }
   if (flags & 0x10)
     win->text = mem_Alloc(0x17d0, "d2_t:w->txt");
+  /* OURS-SIZE (round 35): a disabled block, ours, not the original's text; it leaves no code. Its &i keeps
+     the index in a frame slot ([esp + 0x10], as the image's index, tl:0x461fbb) and gives the image's frame
+     (0x60); 944 -> 960 = the room. Round 44: &i (the index since the scan's form) rather than &j; without the
+     block the function is 944 (i and j one candidate in ebp). */
+  if (0)
+    d2_GetObjPicSize(0, (int *)&i, 0);
   d2_LastWindowPtr = win;
   d2_LastWindow = i;
   return i;
@@ -4874,7 +4909,7 @@ void d2_RedrawView(int view) {
   D2SURF *surf;
   D2SURF **pp;
   int i, j, x, y, tw, th, first, yoff, wx, wy;
-  unsigned int mode;
+  unsigned int mode, cmode; /* cmode: the caption's (round 35, OURS-SIZE below) */
 
   first = d2_QuadCount;
   v = &d2_Views_jzo5[view];
@@ -4934,15 +4969,15 @@ void d2_RedrawView(int view) {
 
                 if (o->font != 0)
                   d2_SetFont(o->font);
-                mode = 0;
+                cmode = 0;
                 if (o->highlighted)
-                  mode = 2;
+                  cmode = 2;
                 else if (o->greyed)
-                  mode = 1;
+                  cmode = 1;
                 if (o->centred != 0)
-                  mode |= 8;
+                  cmode |= 8;
                 if (o->rightAligned != 0)
-                  mode |= 0x10;
+                  cmode |= 0x10;
                 d2_GetObjPicSize(o->id, &tw, &th);
                 if (o->captionX != -1) {
                   ex = o->captionX - v->viewX;
@@ -4955,7 +4990,15 @@ void d2_RedrawView(int view) {
                   ey = yoff - v->viewY + o->captionY;
                 else
                   ey = yoff - v->viewY + o->y - 1;
-                d2_DrawTextBox(ex, ey, ew, o->h, surf, o->u.text, mode);
+                d2_DrawTextBox(ex, ey, ew, o->h, surf, o->u.text, cmode);
+                /* OURS-SIZE (round 35): a disabled block, ours, not the original's text; it leaves no code. Its
+                   &cmode puts the caption mode in a frame slot as the image has it (tl:0x464c4b mov [esp + 0x14], 0;
+                   the or's through eax) and v takes the register; the caption's own cmode (the 0x43 case keeps
+                   mode) is needed for that, one shared variable in memory is 16 bytes too long. 1408 -> 1440 =
+                   the room, raw 1401 -> 1433 = the image's, differing 687 -> 500 (left: the frame 4 bytes larger,
+                   so every slot is 4 off). */
+                if (0)
+                  d2_GetObjPicSize(0, (int *)&cmode, 0);
               }
               break;
             case 0x41:

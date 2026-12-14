@@ -271,6 +271,27 @@ int d3fl_WaterPoint(D3FLTILE *t, int x, int y, char flag) {
 }
 /* tl:0x434d90, linear ramp from v0 at p[a] to v1 at p[b] */
 
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place (between d3fl_WaterPoint and d3fl_Ramp) are ours, the
+   minimum that has the fitted key (64, 1): 12 stores through p, 1 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_d3_fl_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  gm_GoodBld[0] = a;
+}
 void d3fl_Ramp(unsigned char *p, int a, int b, unsigned char v0,
                unsigned char v1) {
   float step = (float)(v1 - v0) / (b - a);
@@ -541,9 +562,15 @@ void d3fl_MakeDivide(D3FLMAP *map) {
    references than the jitter locals and follows them; i is stepped first, so it reaches its count before m and
    takes k's slot ahead of it), and the blend pass's own idx / xlim / ylim (bidx, bxlim,
    bylim); nunique / nblend are cleared beside the count chain (tl:0x4355e5).
-   Draft: the mask loop's head (the image keeps mask in memory and reloads it into eax at the back edge,
-   tl:0x43531f; ours holds a piece in edi: 2 bytes), m / bestmask and two row temporaries in other slots, the vertex sums' operand
-   order (tl:0x4359a9 / 0x4360b7). */
+   The mask search runs its body under `if (m == 0)` (round 41): with `if (m) continue;` the edge of the continue
+   is the loop step's first predecessor, the step joins the loop head's allocation region and mask keeps one
+   register piece (edi) over head and step; with the body nested the step joins the cost test's region, mask is
+   cut there and lives in memory at the step, its head piece in eax with the reload on the back edge (tl:0x43531f,
+   the `jmp` over it at tl:0x43531d) as in the image.
+   Draft: m / bestmask and two row temporaries in other slots (tl:0x4353c9 [ebp - 0x4c], tl:0x43530c
+   [ebp - 0x20]), the (n + 1) temporary of the vertex sums in edx where the image has ecx (tl:0x4359a9 /
+   0x4360b7; pass 1 assigns it among six candidates of equal priority), v10 in ecx in the blend pass where the
+   image keeps it in memory (ours reloads it at +0xfe9, before tl:0x4361f7). */
 
 void d3fl_BuildLayers(D3FLMAP *map) {
   D3FLLAYER *R;
@@ -576,35 +603,35 @@ void d3fl_BuildLayers(D3FLMAP *map) {
         for (m = mask, k = 0; m > 0; m >>= 1, k++)
           if ((m & 1) == 1 && !map->tex[k])
             break;
-        if (m)
-          continue;
-        D3_ZERO_AT(ovr, map->n * map->n);
-        for (y = map->n * ty; y < min(map->size - 1, (ty + 1) * map->n); y++)
-          for (x = map->n * tx; x < min(map->size - 1, (tx + 1) * map->n); x++)
-            for (i = 0, m = mask; i < 8; i++, m >>= 1) {
-              if ((map->types[y * map->size + x] == i || map->types[y * map->size + x + 1] == i ||
-                   map->types[(y + 1) * map->size + x] == i || map->types[(y + 1) * map->size + x + 1] == i) &&
-                  (map->types[y * map->size + x] != i || map->types[y * map->size + x + 1] != i ||
-                   map->types[(y + 1) * map->size + x] != i || map->types[(y + 1) * map->size + x + 1] != i)) {
-                ovr[(y - map->n * ty) * map->n + x - map->n * tx] |= 0x10;
-                if ((m & 1) == 1)
-                  ovr[(y - map->n * ty) * map->n + x - map->n * tx]++;
+        if (m == 0) {
+          D3_ZERO_AT(ovr, map->n * map->n);
+          for (y = map->n * ty; y < min(map->size - 1, (ty + 1) * map->n); y++)
+            for (x = map->n * tx; x < min(map->size - 1, (tx + 1) * map->n); x++)
+              for (i = 0, m = mask; i < 8; i++, m >>= 1) {
+                if ((map->types[y * map->size + x] == i || map->types[y * map->size + x + 1] == i ||
+                     map->types[(y + 1) * map->size + x] == i || map->types[(y + 1) * map->size + x + 1] == i) &&
+                    (map->types[y * map->size + x] != i || map->types[y * map->size + x + 1] != i ||
+                     map->types[(y + 1) * map->size + x] != i || map->types[(y + 1) * map->size + x + 1] != i)) {
+                  ovr[(y - map->n * ty) * map->n + x - map->n * tx] |= 0x10;
+                  if ((m & 1) == 1)
+                    ovr[(y - map->n * ty) * map->n + x - map->n * tx]++;
+                }
               }
-            }
-        cost = 0;
-        for (y = 0; y < map->n && cost < 0x40000000; y++)
-          for (x = 0, c = &ovr[y * map->n]; x < map->n; x++, c++)
-            if ((*c & 0x10) == 0x10) {
-              if (!(*c & 0xf)) {
-                cost = 0x40000000;
-                break;
+          cost = 0;
+          for (y = 0; y < map->n && cost < 0x40000000; y++)
+            for (x = 0, c = &ovr[y * map->n]; x < map->n; x++, c++)
+              if ((*c & 0x10) == 0x10) {
+                if (!(*c & 0xf)) {
+                  cost = 0x40000000;
+                  break;
+                }
+                cost += (*c & 0xf) - 1;
               }
-              cost += (*c & 0xf) - 1;
-            }
-        if (cost < bestcost) {
-          bestcost = cost;
-          bestmask = mask;
-          D3FL_COPY_CV(best, ovr, map->n * map->n);
+          if (cost < bestcost) {
+            bestcost = cost;
+            bestmask = mask;
+            D3FL_COPY_CV(best, ovr, map->n * map->n);
+          }
         }
       }
       for (k = 0; k < 8; k++)
@@ -861,7 +888,7 @@ void d3fl_BuildLayers(D3FLMAP *map) {
 /* tl:0x436740, finds the water tile type ("WASSER"), builds the water height map, its regions and the water
    strips of the tiles, their index buffers (the triangles region by region, "d3fl:TileRegions") and the size of
    their vertex buffers (d3fl_Inflate creates them) 
-   Draft: 0x10 longer than the image; before the TL tile part (from +0xc80) stack slots only. Round 14: the
+   Draft: 0x10 longer than the image until round 35 (now at its room with the OURS-SIZE mn below); before the TL tile part (from +0xc80) stack slots only. Round 14: the
    diagonals loop's `(j + 1) & map->mask` (j + 1 first in the image) wants the optimizer's first id one C1 block
    later (0x7c0), which breaks the mask loop's orders (51 masked hunks): the two windows exclude each other. The
    tile part's extra bytes are allocation: ours keeps t in ebx in both arms of the TileRegions alloc (a jmp over
@@ -881,7 +908,7 @@ void d3fl_PrepareWater(D3FLMAP *map) {
   int oldn, i, j, x, y, k, x0, x1, y1, np, npoly, first, left, pos;
   int n, reg, nidx, start, vmin, vmax, i0, i1, i2;
   unsigned char found, in, instrip, v, h0, h1, q;
-  int tx, ty;
+  int tx, ty, mn; /* mn: ours, OURS-SIZE (round 35) */
 
   oldn = map->nregions;
   map->nregions = 0;
@@ -1070,24 +1097,31 @@ void d3fl_PrepareWater(D3FLMAP *map) {
       for (j = 0; j < 8; j++)
         for (i = 0; i < 8; i++)
           if (map->tiles[j][i].water) {
+            /* OURS-SIZE (round 35): mn, ours: a copy of map->n read by the strips' allocation and the strip
+               loop's tests up to the instrip start (the rest reads map->n). The image keeps map->n's CSE in one
+               slot ([ebp - 0x1c], tl:0x43718b) where ours stored it in two; with mn the function reaches its
+               room (4560 -> 4544; raw 4550 -> 4530, the image's 4535; relocations unchanged), differing
+               3328 -> 2845. mn through the whole tile part, or from y1 on, is 16 bytes short; fewer uses keep
+               the 4560. */
+            mn = map->n;
             t = &map->tiles[j][i];
             if (!t->wregions)
-              t->wregions = mem_Alloc(map->n * map->n / 2 * sizeof(D3FLWREG),
+              t->wregions = mem_Alloc(mn * mn / 2 * sizeof(D3FLWREG),
                                       "d3_fl:Water(strips)");
             r = t->wregions;
             np = 0;
             npoly = 0;
-            y1 = j == 7 ? map->size - 4 : (j + 1) * map->n;
-            for (y = map->n * j; y <= y1; y++) {
+            y1 = j == 7 ? map->size - 4 : (j + 1) * mn;
+            for (y = mn * j; y <= y1; y++) {
               instrip = 0;
-              x1 = i == 7 ? map->size - 4 : (i + 1) * map->n;
-              for (x = map->n * i; x <= x1; x++) {
+              x1 = i == 7 ? map->size - 4 : (i + 1) * mn;
+              for (x = mn * i; x <= x1; x++) {
                 k = (y & map->mask) * map->size + (x & map->mask);
                 if (!instrip) {
                   if (map->water[k] > 0 &&
-                      ((y < (j + 1) * map->n && x < (i + 1) * map->n &&
+                      ((y < (j + 1) * mn && x < (i + 1) * mn &&
                         cmask[k] < 0xff) ||
-                       (y > map->n * j && cmask[k - map->size] < 0xff) ||
+                       (y > mn * j && cmask[k - map->size] < 0xff) ||
                        (x > map->n * i && cmask[k - 1] < 0xff))) {
                     instrip = 1;
                     r->y = y;

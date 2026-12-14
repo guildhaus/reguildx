@@ -380,6 +380,70 @@ void d2_BlitPart(int sx, int sy, int w, int h, D2SURF *src, int x, int y, D2SURF
   d2_BlitPartMode(sx, sy, w, h, src, x, y, dst, 0);
 }
 
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place (between d2_BlitPart and d2_BlitPartFromDD) are ours, the
+   minimum that has the fitted key (240, 22): 34 stores through p, 22 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_surface_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  p[12] = a;
+  p[13] = a;
+  p[14] = a;
+  p[15] = a;
+  p[16] = a;
+  p[17] = a;
+  p[18] = a;
+  p[19] = a;
+  p[20] = a;
+  p[21] = a;
+  p[22] = a;
+  p[23] = a;
+  p[24] = a;
+  p[25] = a;
+  p[26] = a;
+  p[27] = a;
+  p[28] = a;
+  p[29] = a;
+  p[30] = a;
+  p[31] = a;
+  p[32] = a;
+  p[33] = a;
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+  gm_GoodBld[3] = a;
+  gm_GoodBld[4] = a;
+  gm_GoodBld[5] = a;
+  gm_GoodBld[6] = a;
+  gm_GoodBld[7] = a;
+  gm_GoodBld[8] = a;
+  gm_GoodBld[9] = a;
+  gm_GoodBld[10] = a;
+  gm_GoodBld[11] = a;
+  gm_GoodBld[12] = a;
+  gm_GoodBld[13] = a;
+  gm_GoodBld[14] = a;
+  gm_GoodBld[15] = a;
+  gm_GoodBld[16] = a;
+  gm_GoodBld[17] = a;
+  gm_GoodBld[18] = a;
+  gm_GoodBld[19] = a;
+  gm_GoodBld[20] = a;
+  gm_GoodBld[21] = a;
+}
 /* tl:0x468a10, blits the part (sx, sy, w, h) of the Direct3D texture img to (x, y) of surf through a D2SURF that
    wraps img (the d2 views' texture uploads call it); 1 on success */
 int d2_BlitPartFromDD(int sx, int sy, int w, int h, LPDIRECT3DTEXTURE8 img, int x, int y, D2SURF *surf) {
@@ -527,15 +591,12 @@ void d2_SetSurfaceClip(int x, int y, int w, int h, D2SURF *surf) {
 /* tl:0x468e70, creates a surface of the description desc; flags 1: the screen's format, 4: wraps desc->surf,
    0x10: a render target, 0x20: an image surface (else a managed texture). Its texture is a power of two (and
    square) where the card needs it (d2_TexPow2 / d2_TexSquare), a render target always square.
-   Open: tw / th are esi / edi in the image, swapped in ours (declaration orders, loop and square forms tried).
-   The d3 polish pass: `tw = th = max(tw, th)` (and every ternary of it) gives the image's registers with the
-   test the other way (3 bytes: jle / mov th, tw where the image has jg / mov tw, th, tl:0x468f7b); the pow2
-   blocks th first with the inits swapped 11; `th = tw = max(..)`, `tw <<= 1`, k for the second loop = control.
-   Trace (round 4): tw and th tie at priority 70 (c2trace); the tie goes to the higher key of C2's def walk
-   (C2TRACE_KEY=1: blocks forward, each from its last tuple back), i.e. to the variable whose last definition
-   stands in the later block: th (`th = tw;` behind the if, key 0x69; tw's `tw = th;` 0x68). The image's code
-   keeps `th = tw` last, so its tw wins by something else (one priority point more, or a def of tw the
-   image does not show); none of 10 square-block forms gives it with the image's jg. */
+   tw / th are esi / edi in the image (tl:0x468f24 mov esi, edx; mov edi, ebx): the two tie at priority 70 and
+   tw has to win (round 4's trace; hksweep round 46: `C2HACK=_tw:20` alone gives the image's whole skeleton).
+   th's doubling written `th <<= 1` (tw's stays `tw *= 2`) gives it (round 46, dcp try; same code). Ours: the
+   image shows only the shift, not the spelling; the mixed spelling is what fits. `tw <<= 1`, `tw += tw`,
+   self-assignments and dead blocks do not (they leave the tie as it is), and round 4's square-block and loop
+   forms did not either. */
 D2SURF *d2_MakeSurface(D2SURF *desc, int flags) {
   D2SURF *s;
   int fmt;
@@ -583,7 +644,7 @@ D2SURF *d2_MakeSurface(D2SURF *desc, int flags) {
     }
     th = 1 << (n - 1);
     if (th < s->h)
-      th *= 2;
+      th <<= 1;
   }
   if (d2_TexSquare || (flags & 0x10)) {
     if (tw <= th)
