@@ -535,8 +535,10 @@ D2BANK *d2_LoadBank(D2FILEBANK *f) {
       s->coords[0].v = 0;
       s->tile = tile;
       memset(&desc, 0, sizeof(desc));
-      desc.w = tile > fs->w ? tile : fs->w;
-      desc.h = tile > fs->h ? tile : fs->h;
+      /* the whole tile grid: the copies below take tile-sized squares, the last column / row past the shape's edge.
+         The original sized it max(tile, w) x max(tile, h), enough only where the card rounded it to a power of two */
+      desc.w = nx * tile > fs->w ? nx * tile : fs->w;
+      desc.h = ny * tile > fs->h ? ny * tile : fs->h;
       desc.format = D3DFMT_A8R8G8B8;
       tmp = d2_MakeSurface(&desc, 0x20);
       d2_LockSurface(tmp);
