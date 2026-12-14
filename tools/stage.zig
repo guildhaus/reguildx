@@ -1,7 +1,7 @@
 //! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built TL exe> <built server.dll> <assets dir> [file...]`.
 //!
 //! The install is never written: its folders are linked (junctions on Windows), its ini / dll files copied
-//! once (not the Miles Sound System's: the game's sound is SDL3's). Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
+//! once. Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
 //! (copied where that fails), its gamedata copied once (the game writes saves, screenshots, city files and
 //! gamedata/ai there), and the assets output's *.bin5 copied in. game.ini is the run's own copy: the game's options
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
@@ -18,7 +18,7 @@ const Allocator = std.mem.Allocator;
 
 /// the install's loose files copied into the run directory (once)
 const copied = [_][]const u8{ ".ini", ".dll", ".def", ".sdb", ".info" };
-/// of those, the Miles Sound System's, which the game no longer loads (its .asi / .as6 decoders are not copied)
+/// of those, the ones the game does not load
 const not_copied = [_][]const u8{"mss32.dll"};
 
 fn notCopied(name: []const u8) bool {

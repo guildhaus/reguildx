@@ -229,17 +229,16 @@ window with its shape kept and black bars around it (the original stretched it o
 because the intro plays before the Direct3D device exists and the outro while it does, and the device is always
 windowed. The audio goes to an SDL3 audio stream. Space or Escape skips the movie, as before.
 
-Sound is SDL3's, not the Miles Sound System's (`mss32.dll` is no longer loaded): `sfx.c` keeps the game's outputs,
+Sound is SDL3's: `sfx.c` keeps the game's outputs,
 samples and streams (`msx.c` plays the music and ambient tracks through it, `sblib.c` the sample banks) and
 `src/sdl3/sdl3_sound.c` mixes them. Each output (the samples', the music's, the ambience's) is a mixer on an SDL3
 audio stream of the default playback device, in float stereo at its rate, filled by SDL3's callback; SDL3 converts
-and mixes the outputs. Volumes, pans and loop counts are Miles' (0..127, pan 64 centred, loop count 0 for ever),
-and so are the statuses the game tests (2 done, 4 playing). A sample's file image (a bank entry: WAV, mostly IMA
+and mixes the outputs. Volumes and pans are 0..127 (pan 64 centred), a loop count 0 plays
+for ever, and the statuses the game tests are 2 done, 4 playing. A sample's file image (a bank entry: WAV, mostly IMA
 ADPCM, decoded by SDL3, or MP3) is decoded and converted when it is set; a stream's file (the `msx` MP3s) is
 decoded while it plays, with a seek table for `msx`'s resumed tracks.
 [dr_mp3](https://github.com/mackron/dr_libs) (`third_party/dr_mp3`, public domain or MIT-0, one header, compiled by
-`third_party/dr_mp3/dr_mp3.c`) decodes the MP3s. The game inactive pauses the outputs (the original released
-Miles' driver), active resumes them.
+`third_party/dr_mp3/dr_mp3.c`) decodes the MP3s. The game inactive pauses the outputs, active resumes them.
 
 `FULLSCREEN` is a borderless window over the display (SDL3's full screen on the desktop's display mode), not the
 original's exclusive mode: the Direct3D 8 device is always windowed (`main_OpenScreen`), its back buffer the
