@@ -41,6 +41,32 @@ static D8LINEVERTEX *dd_LineVerts = NULL;     /* locked by dd_BeginLines */
 static LPDIRECT3DVERTEXBUFFER8 dd_LineBuffer = NULL;
 static float d8_GammaOffset[3] = {0};
 
+/* dd_Flip's sharp scaling (d8_PresentScaled), the port's: all of it in the default pool, freed before a Reset */
+typedef struct D8SCALERVERTEX { /* D3DFVF_XYZRHW | D3DFVF_TEX1 */
+  float x, y, z, rhw, u, v;
+} D8SCALERVERTEX;
+static LPDIRECT3DTEXTURE8 d8_ScalerSrc = NULL;       /* a copy of the back buffer */
+static LPDIRECT3DTEXTURE8 d8_ScalerUp = NULL;        /* d8_ScalerSrc blown up by a whole factor, point sampled */
+static LPDIRECT3DSWAPCHAIN8 d8_ScalerChain = NULL;   /* the window's client area size: what is presented */
+static DWORD d8_ScalerBlock = 0;                     /* a state block: the game's states kept over the passes */
+static UINT d8_ScalerW, d8_ScalerH, d8_ScalerUpW, d8_ScalerUpH, d8_ScalerCW, d8_ScalerCH;
+static char d8_ScalerFailed = 0;                     /* Direct3D refused a step: Present's stretch until a Reset */
+
+static void d8_FreeScaler(void) {
+  if (d8_ScalerSrc)
+    d8_ScalerSrc->lpVtbl->Release(d8_ScalerSrc);
+  if (d8_ScalerUp)
+    d8_ScalerUp->lpVtbl->Release(d8_ScalerUp);
+  if (d8_ScalerChain)
+    d8_ScalerChain->lpVtbl->Release(d8_ScalerChain);
+  if (d8_ScalerBlock && d8_Device)
+    d8_Device->lpVtbl->DeleteStateBlock(d8_Device, d8_ScalerBlock);
+  d8_ScalerSrc = NULL;
+  d8_ScalerUp = NULL;
+  d8_ScalerChain = NULL;
+  d8_ScalerBlock = 0;
+}
+
 ULONG d8_RefCount;
 D3DDEVTYPE d8_DevType;
 HWND d8_DevWindow;
@@ -231,12 +257,14 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
          (d8_Adapters[adapter].caps.VertexProcessingCaps & D3DVTXPCAPS_DIRECTIONALLIGHTS) &&
          (d8_Adapters[adapter].caps.VertexProcessingCaps & D3DVTXPCAPS_POSITIONALLIGHTS);
     d8_Device = NULL;
+    /* no D3DCREATE_PUREDEVICE (the original's first two tries had it): dd_Flip's scaling passes keep the game's
+       states in a state block, which a pure device cannot capture */
     if (hw) {
-      d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_PUREDEVICE, &d8_PresParams, &d8_Device);
+      d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
       if (d8_Device)
         goto ok;
       if (triple) {
-        d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_PUREDEVICE, &d8_PresParams, &d8_Device);
+        d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
         if (d8_Device)
           goto ok;
       }
@@ -517,6 +545,8 @@ void d8_InvalidateObjects(void) {
     d8_RefCount = dd_LineBuffer->lpVtbl->Release(dd_LineBuffer);
     dd_LineBuffer = NULL;
   }
+  d8_FreeScaler();
+  d8_ScalerFailed = 0; /* a new device state: the scaling tried again */
 }
 /* resets the device with d8_PresParams; 1 on success */
 char d8_Reset(void) {
@@ -604,11 +634,196 @@ void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g, unsigned char *b) 
     *r = (unsigned char)(c >> 8);
   }
 }
-/* presents the back buffer: into the window's frame rectangle (sdl3_GetPresentRect: all of the client
-   area in a window, scaled with bars in the full screen's) */
+/* draws tex (tw x th) over the rectangle x, y, w, h of the render target with the filter f; the -0.5 puts texel
+   centres on pixel centres */
+static void d8_ScalerQuad(LPDIRECT3DTEXTURE8 tex, float x, float y, float w, float h, D3DTEXTUREFILTERTYPE f) {
+  LPDIRECT3DDEVICE8 d = d8_Device;
+  D8SCALERVERTEX v[4] = {{x - 0.5f, y - 0.5f, 0.0f, 1.0f, 0.0f, 0.0f},
+                         {x + w - 0.5f, y - 0.5f, 0.0f, 1.0f, 1.0f, 0.0f},
+                         {x - 0.5f, y + h - 0.5f, 0.0f, 1.0f, 0.0f, 1.0f},
+                         {x + w - 0.5f, y + h - 0.5f, 0.0f, 1.0f, 1.0f, 1.0f}};
+
+  d->lpVtbl->SetTexture(d, 0, (LPDIRECT3DBASETEXTURE8)tex);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_MINFILTER, f);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_MAGFILTER, f);
+  d->lpVtbl->DrawPrimitiveUP(d, D3DPT_TRIANGLESTRIP, 2, v, sizeof(D8SCALERVERTEX));
+}
+
+/* (re)creates what the scaling needs for a frame of w x h scaled by m into a client area of cw x ch; 0 if
+   Direct3D refused something */
+static int d8_ScalerPrepare(UINT w, UINT h, UINT m, UINT cw, UINT ch) {
+  LPDIRECT3DDEVICE8 d = d8_Device;
+  D3DFORMAT fmt = d8_PresParams.BackBufferFormat;
+  D3DPRESENT_PARAMETERS pp;
+
+  if (d8_ScalerBlock == 0 && d->lpVtbl->CreateStateBlock(d, D3DSBT_ALL, &d8_ScalerBlock) != D3D_OK) {
+    d8_ScalerBlock = 0;
+    return 0;
+  }
+  if (d8_ScalerSrc == NULL || d8_ScalerW != w || d8_ScalerH != h) {
+    if (d8_ScalerSrc)
+      d8_ScalerSrc->lpVtbl->Release(d8_ScalerSrc);
+    d8_ScalerSrc = NULL;
+    if (d->lpVtbl->CreateTexture(d, w, h, 1, D3DUSAGE_RENDERTARGET, fmt, D3DPOOL_DEFAULT, &d8_ScalerSrc) != D3D_OK)
+      return 0;
+    d8_ScalerW = w;
+    d8_ScalerH = h;
+  }
+  if (m > 1 && (d8_ScalerUp == NULL || d8_ScalerUpW != w * m || d8_ScalerUpH != h * m)) {
+    if (d8_ScalerUp)
+      d8_ScalerUp->lpVtbl->Release(d8_ScalerUp);
+    d8_ScalerUp = NULL;
+    if (d->lpVtbl->CreateTexture(d, w * m, h * m, 1, D3DUSAGE_RENDERTARGET, fmt, D3DPOOL_DEFAULT, &d8_ScalerUp) !=
+        D3D_OK)
+      return 0;
+    d8_ScalerUpW = w * m;
+    d8_ScalerUpH = h * m;
+  }
+  if (d8_ScalerChain == NULL || d8_ScalerCW != cw || d8_ScalerCH != ch) {
+    if (d8_ScalerChain)
+      d8_ScalerChain->lpVtbl->Release(d8_ScalerChain);
+    d8_ScalerChain = NULL;
+    memset(&pp, 0, sizeof pp);
+    pp.BackBufferWidth = cw;
+    pp.BackBufferHeight = ch;
+    pp.BackBufferFormat = fmt;
+    pp.BackBufferCount = 1;
+    pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    pp.hDeviceWindow = d8_DevWindow;
+    pp.Windowed = TRUE;
+    if (d->lpVtbl->CreateAdditionalSwapChain(d, &pp, &d8_ScalerChain) != D3D_OK)
+      return 0;
+    d8_ScalerCW = cw;
+    d8_ScalerCH = ch;
+  }
+  return 1;
+}
+
+/* the scaled frame presented through d8_ScalerChain: the back buffer copied to d8_ScalerSrc, blown up with point
+   sampling to the smallest whole multiple m that covers dst (d8_ScalerUp), and that drawn into dst with bilinear
+   filtering. Each frame pixel so becomes an even block, blended only where a block edge falls inside a window pixel;
+   a dst that is an exact multiple (or no larger than the frame) is a single pass. The game's states (a state block),
+   render target and depth surface are put back after. 0 if any step failed (nothing presented). */
+static int d8_PresentScaled(const RECT *dst) {
+  LPDIRECT3DDEVICE8 d = d8_Device;
+  LPDIRECT3DSURFACE8 bb = NULL, rt = NULL, ds = NULL, s = NULL;
+  RECT c;
+  UINT w = d8_PresParams.BackBufferWidth, h = d8_PresParams.BackBufferHeight, cw, ch, dw, dh, m, mh;
+  POINT origin = {0, 0};
+  int ok = 0, scene;
+
+  GetClientRect(d8_DevWindow, &c);
+  cw = (UINT)(c.right - c.left);
+  ch = (UINT)(c.bottom - c.top);
+  dw = (UINT)(dst->right - dst->left);
+  dh = (UINT)(dst->bottom - dst->top);
+  if (cw == 0 || ch == 0 || dw == 0 || dh == 0)
+    return 1; /* minimised: nothing to show */
+  m = (dw + w - 1) / w;
+  mh = (dh + h - 1) / h;
+  if (mh > m)
+    m = mh;
+  while (m > 1 && (w * m > d8_D3DCaps.MaxTextureWidth || h * m > d8_D3DCaps.MaxTextureHeight))
+    m--;
+  if (dw == w * m && dh == h * m)
+    m = 1; /* an exact multiple: point sampling straight into dst */
+  if (!d8_ScalerPrepare(w, h, m, cw, ch))
+    return 0;
+
+  d->lpVtbl->CaptureStateBlock(d, d8_ScalerBlock);
+  d->lpVtbl->GetRenderTarget(d, &rt);
+  if (d->lpVtbl->GetDepthStencilSurface(d, &ds) != D3D_OK)
+    ds = NULL;
+  if (d->lpVtbl->GetBackBuffer(d, 0, D3DBACKBUFFER_TYPE_MONO, &bb) != D3D_OK)
+    goto done;
+  d8_ScalerSrc->lpVtbl->GetSurfaceLevel(d8_ScalerSrc, 0, &s);
+  if (s == NULL || d->lpVtbl->CopyRects(d, bb, NULL, 0, s, &origin) != D3D_OK)
+    goto done;
+  s->lpVtbl->Release(s);
+  s = NULL;
+
+  scene = d->lpVtbl->BeginScene(d) == D3D_OK; /* already in one when it fails */
+  d->lpVtbl->SetVertexShader(d, D3DFVF_XYZRHW | D3DFVF_TEX1);
+  d->lpVtbl->SetPixelShader(d, 0);
+  d->lpVtbl->SetRenderState(d, D3DRS_ZENABLE, FALSE);
+  d->lpVtbl->SetRenderState(d, D3DRS_ZWRITEENABLE, FALSE);
+  d->lpVtbl->SetRenderState(d, D3DRS_ALPHABLENDENABLE, FALSE);
+  d->lpVtbl->SetRenderState(d, D3DRS_ALPHATESTENABLE, FALSE);
+  d->lpVtbl->SetRenderState(d, D3DRS_STENCILENABLE, FALSE);
+  d->lpVtbl->SetRenderState(d, D3DRS_FOGENABLE, FALSE);
+  d->lpVtbl->SetRenderState(d, D3DRS_LIGHTING, FALSE);
+  d->lpVtbl->SetRenderState(d, D3DRS_CULLMODE, D3DCULL_NONE);
+  d->lpVtbl->SetRenderState(d, D3DRS_FILLMODE, D3DFILL_SOLID);
+  d->lpVtbl->SetRenderState(d, D3DRS_COLORWRITEENABLE, 0xf);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_TEXCOORDINDEX, 0);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+  d->lpVtbl->SetTextureStageState(d, 0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+  d->lpVtbl->SetTextureStageState(d, 1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+  d->lpVtbl->SetTextureStageState(d, 1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+  d->lpVtbl->SetTexture(d, 1, NULL);
+
+  if (m > 1) { /* the point-sampled blow-up */
+    d8_ScalerUp->lpVtbl->GetSurfaceLevel(d8_ScalerUp, 0, &s);
+    if (s == NULL || d->lpVtbl->SetRenderTarget(d, s, NULL) != D3D_OK)
+      goto end_scene;
+    d8_ScalerQuad(d8_ScalerSrc, 0.0f, 0.0f, (float)(w * m), (float)(h * m), D3DTEXF_POINT);
+    s->lpVtbl->Release(s);
+    s = NULL;
+  }
+  d8_ScalerChain->lpVtbl->GetBackBuffer(d8_ScalerChain, 0, D3DBACKBUFFER_TYPE_MONO, &s);
+  if (s == NULL || d->lpVtbl->SetRenderTarget(d, s, NULL) != D3D_OK)
+    goto end_scene;
+  d->lpVtbl->Clear(d, 0, NULL, D3DCLEAR_TARGET, 0xff000000, 1.0f, 0); /* the bars */
+  if (m > 1)
+    d8_ScalerQuad(d8_ScalerUp, (float)dst->left, (float)dst->top, (float)dw, (float)dh, D3DTEXF_LINEAR);
+  else
+    d8_ScalerQuad(d8_ScalerSrc, (float)dst->left, (float)dst->top, (float)dw, (float)dh,
+                  dw >= w && dw % w == 0 && dh % h == 0 ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+  ok = 1;
+end_scene:
+  d->lpVtbl->SetTexture(d, 0, NULL);
+  if (scene)
+    d->lpVtbl->EndScene(d);
+done:
+  if (s)
+    s->lpVtbl->Release(s);
+  if (bb)
+    bb->lpVtbl->Release(bb);
+  if (rt) {
+    d->lpVtbl->SetRenderTarget(d, rt, ds);
+    rt->lpVtbl->Release(rt);
+  }
+  if (ds)
+    ds->lpVtbl->Release(ds);
+  d->lpVtbl->ApplyStateBlock(d, d8_ScalerBlock); /* after the render target: it also brings the viewport back */
+  if (ok) {
+    HRESULT hr = d8_ScalerChain->lpVtbl->Present(d8_ScalerChain, NULL, NULL, NULL, NULL);
+
+    /* a lost device is the game's to handle (d8_TestCooperativeLevel, then a Reset), not a refusal */
+    if (hr != D3D_OK && hr != D3DERR_DEVICELOST)
+      ok = 0;
+  }
+  return ok;
+}
+
+/* presents the back buffer into the window's frame rectangle (sdl3_GetPresentRect: as large as it fits, bars
+   around it): scaled sharply (d8_PresentScaled) or, when Direct3D refuses that, stretched by Present (driver
+   filtered) from then on until the next Reset */
 void dd_Flip(void) {
   RECT dst;
 
   sdl3_GetPresentRect(d8_PresParams.BackBufferWidth, d8_PresParams.BackBufferHeight, &dst);
+  if (!d8_ScalerFailed) {
+    if (d8_PresentScaled(&dst))
+      return;
+    d8_ScalerFailed = 1;
+    d8_FreeScaler();
+  }
   d8_Device->lpVtbl->Present(d8_Device, NULL, &dst, d8_DevWindow, NULL);
 }

@@ -21,10 +21,9 @@ void sdl3_DestroyWindow(void);
    main_ActivateApp; returns 1 */
 int sdl3_PumpEvents(void);
 
-/* where a w x h frame goes in the window's client area (dd_Flip's Present): the largest whole multiple of w x h that
-   fits (k x k window pixels per frame pixel; shrunk with its shape kept when the client area is smaller than the
-   frame), centred, the rest black bars (painted by the window); the whole client area when it is w x h (the windowed
-   mode) */
+/* where a w x h frame goes in the window's client area (dd_Flip's Present): as large as it fits with its shape kept,
+   centred, the rest black bars (painted by the window); the whole client area when it is w x h (the windowed mode).
+   dd_Flip scales the frame into it sharply (point sampled to a whole multiple, then bilinear down) */
 void sdl3_GetPresentRect(int w, int h, RECT *dst);
 
 /* the frame forgotten and the whole client area painted black (a movie's end) */
