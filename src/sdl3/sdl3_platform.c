@@ -166,7 +166,7 @@ int sdl3_PumpEvents(void) {
 
 void sdl3_GetPresentRect(int w, int h, RECT *dst) {
   RECT c;
-  int cw, ch, dw, dh;
+  int cw, ch, dw, dh, k;
 
   GetClientRect(sdl3_Hwnd, &c);
   cw = c.right - c.left;
@@ -175,9 +175,14 @@ void sdl3_GetPresentRect(int w, int h, RECT *dst) {
     *dst = c;
     return;
   }
-  /* the largest w x h shape in the client area: full height (bars left and right) or full width (above and
-     below) */
-  if ((long long)cw * h > (long long)ch * w) {
+  /* the largest whole multiple of w x h in the client area, so every frame pixel covers k x k window pixels
+     (no uneven columns / rows); a client area smaller than the frame shrinks it, shape kept: full height (bars
+     left and right) or full width (above and below) */
+  k = cw / w < ch / h ? cw / w : ch / h;
+  if (k >= 1) {
+    dw = w * k;
+    dh = h * k;
+  } else if ((long long)cw * h > (long long)ch * w) {
     dh = ch;
     dw = (int)((long long)w * ch / h);
   } else {
