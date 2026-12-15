@@ -540,7 +540,7 @@ int main_OpenScreen(int m) {
   /* the device is always windowed: the back buffer is the mode's size in the desktop's format, and dd_Flip scales
      it into the window, full screen with bars (sdl3_GetPresentRect) */
   d8_EnumAdapters(ai_ScreenModeW, ai_ScreenModeH, 1);
-  /* one back buffer (triple 0): dd_Flip's rectangle needs a copied back buffer (D3DSWAPEFFECT_COPY) */
+  /* one back buffer (triple 0): dd_Flip's rectangle needs a copied back buffer (D3DSWAPEFFECT_COPY_VSYNC) */
   if (d8_CreateDevice(main_Window, main_PickMode, 1, 0) == 0) {
     err_Message("D3D8.1 failed!");
     d8_FreeAdapters();

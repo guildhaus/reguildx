@@ -254,8 +254,11 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
     d8_PresParams.Flags = 0;
     d8_PresParams.BackBufferFormat = mode.Format;
     /* COPY: dd_Flip presents into a rectangle of the window (sdl3_GetPresentRect), which Direct3D allows only for a
-       copied back buffer, and only one (main_OpenScreen asks for no triple buffering) */
-    d8_PresParams.SwapEffect = D3DSWAPEFFECT_COPY;
+       copied back buffer, and only one (main_OpenScreen asks for no triple buffering). _VSYNC: a windowed device
+       ignores the presentation interval, and the frame rate must stay at the display's as the original's
+       exclusive mode (D3DPRESENT_INTERVAL_DEFAULT) kept it: frame-counted motion (the credits' scroll,
+       ai_CreditsScreen) runs at the original's speed only then */
+    d8_PresParams.SwapEffect = D3DSWAPEFFECT_COPY_VSYNC;
     d8_PresParams.FullScreen_RefreshRateInHz = 0;
     d8_PresParams.FullScreen_PresentationInterval = 0;
     hw = d8_Adapters[adapter].caps.MaxActiveLights >= 8 &&
@@ -724,7 +727,7 @@ static int d8_ScalerPrepare(UINT w, UINT h, UINT m, UINT cw, UINT ch, int src) {
     pp.BackBufferHeight = ch;
     pp.BackBufferFormat = fmt;
     pp.BackBufferCount = 1;
-    pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    pp.SwapEffect = D3DSWAPEFFECT_COPY_VSYNC; /* the frame rate held at the display's (d8_CreateDevice) */
     pp.hDeviceWindow = d8_DevWindow;
     pp.Windowed = TRUE;
     if (d->lpVtbl->CreateAdditionalSwapChain(d, &pp, &d8_ScalerChain) != D3D_OK)
