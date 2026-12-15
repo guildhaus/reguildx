@@ -149,12 +149,6 @@ UINT d8_EnumAdapters(UINT w, UINT h, unsigned char windowed) {
                                                             d8_Adapters[a].modes[m].Format,
                                                             d8_Adapters[a].modes[m].Format, D3DFMT_D24X8) >= 0)
               d8_Adapters[a].modes[m].RefreshRate = D3DFMT_D24X8;
-            /* the original's test (tl:0x418457 jge -> keep, tl:0x41847f jge -> remove): D16 is kept when the
-               format check succeeds or the depth-stencil match fails. The keep block lies before the remove
-               block (tl:0x418481 keep, tl:0x41849a remove): the format test's jump edge must lead to the match
-               test and the match test's to the remove block, which only a goto into the keep arm gives (the `||`
-               jumps into the keep block first and lays it out last; negated, nested and two-copy forms too,
-               rounds 44 / 66). OURS-FIT: the goto is ours, the flow graph the image's */
             else if (d8_D3D->lpVtbl->CheckDeviceFormat(d8_D3D, a, D3DDEVTYPE_HAL, d8_Adapters[a].modes[m].Format,
                                                        D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, D3DFMT_D16) >= 0) {
             d16:
@@ -217,7 +211,8 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
   D3DDISPLAYMODE mode;
   int adapter;
   int best, d;
-  UINT i, sel;
+  UINT i;
+  int sel;
   char hw;
 
   d8_DevWindow = wnd;
@@ -233,8 +228,9 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
     }
     if (pick) {
       sel = pick(d8_Adapters[adapter].nModes, d8_Adapters[adapter].modes);
-      if ((int)sel < 0 || (int)sel >= (int)d8_Adapters[adapter].nModes)
+      if (sel < 0 || sel >= (int)d8_Adapters[adapter].nModes)
         return 0;
+      mode = d8_Adapters[adapter].modes[sel];
     } else {
       best = 0x40000000;
       for (i = 0; i < d8_Adapters[adapter].nModes; i++) {
@@ -248,26 +244,26 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
             break;
         }
       }
+      mode = d8_Adapters[adapter].modes[sel];
     }
-    mode = d8_Adapters[adapter].modes[sel];
+    d8_PresParams.BackBufferCount = triple + 1;
+    d8_PresParams.BackBufferFormat = mode.Format;
     d8_PresParams.BackBufferWidth = mode.Width;
-    d8_PresParams.MultiSampleType = D3DMULTISAMPLE_NONE;
-    d8_PresParams.hDeviceWindow = wnd;
-    d8_PresParams.Windowed = windowed;
-    d8_PresParams.EnableAutoDepthStencil = mode.RefreshRate != 0;
     d8_PresParams.BackBufferHeight = mode.Height;
     d8_PresParams.AutoDepthStencilFormat = mode.RefreshRate;
-    d8_PresParams.BackBufferCount = triple + 1;
+    d8_PresParams.EnableAutoDepthStencil = mode.RefreshRate != 0;
     d8_PresParams.Flags = 0;
-    d8_PresParams.BackBufferFormat = mode.Format;
+    d8_PresParams.FullScreen_PresentationInterval = 0;
+    d8_PresParams.FullScreen_RefreshRateInHz = 0;
+    d8_PresParams.hDeviceWindow = wnd;
+    d8_PresParams.MultiSampleType = D3DMULTISAMPLE_NONE;
     /* COPY: dd_Flip presents into a rectangle of the window (sdl3_GetPresentRect), which Direct3D allows only for a
        copied back buffer, and only one (main_OpenScreen asks for no triple buffering). _VSYNC: a windowed device
        ignores the presentation interval, and the frame rate must stay at the display's as the original's
        exclusive mode (D3DPRESENT_INTERVAL_DEFAULT) kept it: frame-counted motion (the credits' scroll,
        ai_CreditsScreen) runs at the original's speed only then */
     d8_PresParams.SwapEffect = D3DSWAPEFFECT_COPY_VSYNC;
-    d8_PresParams.FullScreen_RefreshRateInHz = 0;
-    d8_PresParams.FullScreen_PresentationInterval = 0;
+    d8_PresParams.Windowed = windowed;
     hw = d8_Adapters[adapter].caps.MaxActiveLights >= 8 &&
          (d8_Adapters[adapter].caps.VertexProcessingCaps & D3DVTXPCAPS_DIRECTIONALLIGHTS) &&
          (d8_Adapters[adapter].caps.VertexProcessingCaps & D3DVTXPCAPS_POSITIONALLIGHTS);
@@ -276,34 +272,21 @@ char d8_CreateDevice(HWND wnd, int (*pick)(UINT n, D3DDISPLAYMODE *modes), unsig
        states in a state block, which a pure device cannot capture */
     if (hw) {
       d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
-      if (d8_Device)
-        goto ok;
-      if (triple) {
+      if (!d8_Device && triple)
         d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
-        if (d8_Device)
-          goto ok;
+      if (!d8_Device) {
+        d8_PresParams.BackBufferCount = triple + 1;
+        d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
+        if (!d8_Device && triple)
+          d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
       }
+    }
+    if (!d8_Device) {
       d8_PresParams.BackBufferCount = triple + 1;
-      d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
-      if (d8_Device)
-        goto ok;
-      if (triple) {
-        d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
-        if (d8_Device)
-          goto ok;
-      }
-    }
-    d8_PresParams.BackBufferCount = triple + 1;
-    d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
-    if (d8_Device)
-      goto ok;
-    if (triple) {
       d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
-      if (d8_Device)
-        goto ok;
+      if (!d8_Device && triple)
+        d8_D3D->lpVtbl->CreateDevice(d8_D3D, adapter, D3DDEVTYPE_HAL, wnd, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &d8_PresParams, &d8_Device);
     }
-    return 0;
-  ok:
     if (d8_Device) {
       D8_COPY_TO(&d8_D3DCaps, &d8_Adapters[adapter].caps, sizeof(D3DCAPS8));
       if (d8_D3DCaps.MaxActiveLights < 8)
