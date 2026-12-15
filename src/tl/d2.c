@@ -2935,15 +2935,10 @@ void d2_LayoutButtons(int win) {
    or button), l, m / mt (inputs), t (text of an input); the arguments of i, l, m, t come from w->args.
    The TL's (tl:0x45fc20): no frame inset, 12 pixels kept for a scroll bar, no '$' case, the headline glyph's width
    for $[ / $], colour 2 0x60 0x60 0xdc, the scroll bar's buttons skipped in the object walk, the int d2_MoveObj.
-   Draft (tl:0x460f98): 8 bytes. The image loads w->flags once as a dword (`movsx ecx, al` for the signed byte
-   test, `test al, 0x20`); with both tests on (signed char)w->flags ours loads the byte once (mov al), not the
-   dword; the test's spellings tried (a local, ?:, != 0, a shift, int / unsigned char casts) compile worse or the
-   same. A copy of the flags in the int k gets the dword load (7 bytes) but is ours alone, not kept. Left besides:
-   ecx / edx swapped in the object walk's first compare (tl:0x460fef). Round 12: a flags copy in any int local
-   (k, t, h, xx, yy, id: if form; ?: changes the code) gives the dword load, 7 bytes left; with it `id += o->w` /
-   `id = id + o->w` give the walk's registers (o->x in ecx, the sum into it) but fold the o->w load (`add ecx,
-   [eax + 0x18]`, 2 bytes shorter; the image loads it into edx first). o->w through a local, the compare on
-   another variable (xx, yy, t, h, k) and the sum's term orders: = control. */
+   The image loads w->flags once as a dword (tl:0x460f98, `movsx ecx, al` for the signed byte test, `test al,
+   0x20`): with both tests on (signed char)w->flags ours loads the byte (mov al); a copy of the flags in the int k
+   gives the dword load (round 18, kept below). The object walk's hit test (tl:0x460fef..0x461017) sums o->x + o->w
+   into the register holding the o->x it compared (ecx) from o->w loaded into edx first; see the comment there. */
 
 void d2_DrawWindowText(D2SURF *surf, int win) {
   char tmp1[256];
@@ -3423,8 +3418,17 @@ void d2_DrawWindowText(D2SURF *surf, int win) {
             for (; i < w->nobjs; i++) {
               o = &d2_Objs_ptr[w->objs[i]];
               while (!o->hidden && width + d2_HelpX > (id = o->x)) {
-/* tl:0x460fff: the TL adds o->w to the o->x it compared (mov edx, [o + 0x18] / add) */
-                id = o->x + o->w;
+/* tl:0x460fff: the TL adds o->w to the o->x it compared: `mov edx, [o + 0x18]; add ecx, edx`, ecx the o->x of the
+   compare. The image proves that order and the unfolded load, not the spelling. `id += o->w` (the exe's) gives
+   the registers but loads o->w inside the add (C2's read-modify-write split makes `mov edx, [o + 0x18]` and puts
+   it back after scheduling: FUN_107164e2 / FUN_10717557 merge a split load into the very next instruction);
+   `o->x + o->w` sorts the field load first (a load outranks the o->x temporary in the commutative key) and adds
+   into it (`mov ecx, [o + 0x18]; add ecx, edx`). OURS-FIT (round 84): a zero test of o->w whose arms are both
+   o->w makes it a temporary of its own: o->x is the add's first operand, the load stays in edx (no code for the
+   test). `v != 0 ? v : v`, `!v ? v : v` do the same; `v ? v : 0`, the test on the whole sum and the ternary as
+   the FIRST term make this function byte too but d2_DrawWindow falls (fild / fdivp for its fidiv, tl:0x461875);
+   casts, volatile, locals, parentheses, labels, self stores and dead copies of o->w change nothing. */
+                id = o->x + (o->w ? o->w : o->w);
                 if (d2_HelpX >= id ||
                     d2_FontHeight_val + d2_HelpY <= o->y ||
                     d2_HelpY >= o->h + o->y)
@@ -3751,20 +3755,17 @@ int pic;
 }
 /* 0x472390, creates a window; returns its index, -1 if there is no free one, 0 if a surface could not be made */
 
-/* tl:0x461f70: x, y, w read as dwords. Draft: register allocation; the original keeps flags in ebx and the index
-   in a stack slot (0x60 bytes of locals), ours the index in ebp and flags reloaded (0x5c); the declaration order,
-   win->flags in the last tests and one index variable for the scan tried. c2trace (round 5): `C2HACK=_j:-6` gives
-   the image's allocation (flags in ebx, the 0 in ebp, i in memory), so j's priority (42) must drop to 37 or less;
-   return -1 forms, i after j, i alone, a window pointer for j and the ANSI definition changed nothing; round 13
-   (c2trace: i folds into j, {ebx ebp esi} go to win 957, j 42, const 0 41, flags 38 lost): the window and the
-   tests through i, d2_LastWindow / input through j, int flags, win->flags & 1 for the alpha test and surf2 without
-   the surf local all compile the same. Round 44: the scan is the image's (tl:0x461f8f..0x461fc4): the counter j in
-   eax and the exhausted loop falls straight into a `return -1` copy (pop; or eax, -1; ret, tl:0x461fad), the
-   found path tests the index against -1 and stores it ([esp + 0x10], tl:0x461fbb). That is `i = -1; for (j ..)
-   if (!active) { i = j; break; } if (i == -1) return -1;` (VC6 threads the exhausted edge, where i is the
-   constant -1, through the test); ours `j = -1; .. j = ob; .. i = j; if (j == -1) return j;` kept one test for
-   both paths (850 -> 718). Left: i and j fold into one candidate (the image: j eax in the scan, i in its slot and
-   edi from tl:0x462270 on); the field stores' scratch registers (tl:0x461fcd..) */
+/* tl:0x461f70: x, y, w read as dwords. The scan is the exe's (src/d2.c): `j = -1; for (ob ..) if (!active) { j =
+   ob; break; } i = j; if (j == -1) return j;` (tl:0x461f8f..0x461fc4). The field stores are in declaration order
+   x, y, w, h, flags (tl:0x461fea..0x462008) and drawFrames is stored before parent and backgroundState
+   (tl:0x462221..0x46223b).
+   The image's allocation (flags ebx, the zero ebp, j in its slot; ours otherwise ranks j above both, c2prio
+   explain, round 61) needs x to be a register candidate referenced twice in the block from `win = ..` to
+   `if (flags & 4)`, and the second reference leaves no instruction (tl:0x461fea..0x461fee is the one load and
+   store of x). What the original wrote there is not known. OURS-FIT (round 62): `x ? x : x` in the store; the
+   zero test and the equal arms reach the allocator and are merged away after it (no code). Removed before
+   allocation and so without effect: x = x, (void)x, `if (0)` uses, identity arithmetic, a second store, dead
+   stores, `x ? x : 0`, `x > 0 ? x : x` (round 61 / 62). */
 int d2_CreateWindow(x, y, w, h, flags)
 int x, y, w;
 int h;
@@ -3778,17 +3779,18 @@ unsigned int flags;
   d2_WindowsOpen++;
   if (d2_WindowsOpen > 0x60)
     d2_WindowsOpen = 1;
-  i = -1;
-  for (j = 0; j < 0x60; j++) {
-    if (!d2_WinsTbl[j].active) {
-      i = j;
+  j = -1;
+  for (ob = 0; ob < 0x60; ob++) {
+    if (!d2_WinsTbl[ob].active) {
+      j = ob;
       break;
     }
   }
-  if (i == -1)
-    return -1;
+  i = j;
+  if (j == -1)
+    return j;
   win = &d2_WinsTbl[j];
-  win->x = x;
+  win->x = x ? x : x; /* OURS-FIT (round 62): see above */
   win->y = y;
   win->w = w;
   win->h = h;
@@ -3852,9 +3854,9 @@ unsigned int flags;
   d2_Objs_ptr[ob].drawFrames = 2;
   d2_Objs_ptr[ob].data = win;
   d2_Objs_ptr[ob].win = 0;
+  win->drawFrames = 2;
   win->parent = ob;
   win->backgroundState = 1;
-  win->drawFrames = 2;
   win->bgpic = -1;
   win->font = d2_DefaultFont;
 /* the TL's D2WIN has none of the three (include/d2_types.h) */
@@ -3877,12 +3879,6 @@ unsigned int flags;
   }
   if (flags & 0x10)
     win->text = mem_Alloc(0x17d0, "d2_t:w->txt");
-  /* OURS-SIZE (round 35): a disabled block, ours, not the original's text; it leaves no code. Its &i keeps
-     the index in a frame slot ([esp + 0x10], as the image's index, tl:0x461fbb) and gives the image's frame
-     (0x60); 944 -> 960 = the room. Round 44: &i (the index since the scan's form) rather than &j; without the
-     block the function is 944 (i and j one candidate in ebp). */
-  if (0)
-    d2_GetObjPicSize(0, (int *)&i, 0);
   d2_LastWindowPtr = win;
   d2_LastWindow = i;
   return i;
@@ -4592,17 +4588,20 @@ void d2_RaiseViewWindows(int v) {
    test between the call and d2_WinOpenPic, the exe's has one); the version-0 font: the image tests fnt and lays the
    movsx arm first (tl:0x46453c je / movsx eax, ax / jmp), so fnt != 0 is the if; the move at the end runs when x
    OR y is set (tl:0x464618 jne past the y test into the d2_MoveObj call); the version-0 parent read twice as the
-   version-2 one (one load, kept in esi). Draft (round 13: 4 bytes): the four SIB stores d2_Objs_ptr[o].checkable /
-   interactive (tl:0x4642b2.. [edx + ecx + 0x58]: the global first; ours the o * 0xbc temporary first). Its
-   temporary's id (rank 0xde behind the first, d2_Objs_ptr's id 0x2f) needs (id & 0x3ff) <= 0x17, which no C1
-   block count gives together with the parent sum's order (c2ids: the ranks lie 0xb6 apart) */
+   version-2 one (one load, kept in esi). Draft (round 86: 4 bytes): the four SIB stores d2_Objs_ptr[pic].checkable /
+   interactive (tl:0x4642b2.. [edx + ecx + 0x58]: the global first; ours the pic * 0x2f4 temporary first). That
+   temporary (Qp, 0x4be) needs (id & 0x3ff) <= 0x17 against d2_Objs_ptr's 0x2f, the text item's (0x4ce) > 0x17,
+   and view * 0xaf (B, 0x408) must stay below both reloaded parent loads (0x85d version 2, 0x90e version 0):
+   with the walk's distances that needs a uniform shift of -0xab..-0xb6 AND the version-0 load 0x59..0x105
+   entries nearer the version-2 one (checked: that map compiles to the image); no code-neutral spelling found
+   moves them (notes/tl-layout-deferred.md, round 86) */
 int d2_OpenForm(int x, int y, char *name) {
   char buf[0x100] = "";
   char msg[0x100];
   char hdr[5];
   unsigned char fl;
   void *f;
-  int n, ver, view, i, k, win, pw, o, idx;
+  int n, ver, view, i, k, win, pw, o, pic, idx;
   D2WIN *ww, *pww;
   D2FORMH *r;
 
@@ -4703,16 +4702,20 @@ int d2_OpenForm(int x, int y, char *name) {
     d2_Views_jzo5[view].nwins++;
     for (k = 0; k < r->n; k++) {
       if (r->type[k] < 0x40) {
-        o = d2_WinOpenPic(r->ix[k], r->iy[k], d2_FindPic(r->name[k]), win);
+        /* @original a second index variable: the image adds d2_Objs_ptr first in these four stores (tl:0x4642b2
+           [edx + ecx + 0x58]) and second in the text item's two (tl:0x46439f [edi + edx + 8]); VC6 makes one
+           CSE temporary per expression text, so with o in both they share one id and one order. Which branch had
+           the other name is ours (pic, declared by the exe's copy; idx in the text branch compiles alike) */
+        pic = d2_WinOpenPic(r->ix[k], r->iy[k], d2_FindPic(r->name[k]), win);
         if (r->kind[k] == 0x12) {
-          d2_Objs_ptr[o].checkable = 1;
-          d2_Objs_ptr[o].interactive = 0;
+          d2_Objs_ptr[pic].checkable = 1;
+          d2_Objs_ptr[pic].interactive = 0;
         }
         if (r->kind[k] == 8) {
-          d2_Objs_ptr[o].checkable = 0;
-          d2_Objs_ptr[o].interactive = 1;
+          d2_Objs_ptr[pic].checkable = 0;
+          d2_Objs_ptr[pic].interactive = 1;
         }
-        d2_Objs_ptr[o].buf = &d2_Views_jzo5[view];
+        d2_Objs_ptr[pic].buf = &d2_Views_jzo5[view];
       }
       if (r->type[k] == 0x43 && strcmp(r->name[k], "") != 0) {
         idx = txt_FindKey(r->name[k]);
@@ -4898,32 +4901,36 @@ void d2_FillViewTextures(int view, char *tex1, char *tex2) {
 /* tl:0x464990, the TL's: the view is drawn in two 256-pixel halves, each onto its render target (viewSurf, then
    texSurf, each first filled from its texture), the windows and objects moved up by 256 for the second; no shape
    rectangles; the quads queued since the call are flushed into each target. The clip's left edge is max(0, clipx0)
-   (tl:0x464b28 setl; the top edge max(.., 0), setle). Draft (raw 25 short): the caption mode lives in a frame slot
-   in the image (tl:0x464c4b mov [esp + 0x14], 0; or al, 8 through eax), ours in ebp, and the image holds v in ebp;
-   tried: mode as int / unsigned char / block locals per case, ex / ey / ew at function level, the declaration
-   order. Also stack slots (the image's frame keeps yoff at [esp + 0x18]). */
+   (tl:0x464b28 setl; the top edge max(.., 0), setle). The halves are counted by k with yoff = -0x100 * k (round 65):
+   the image's yoff is the strength-reduced induction variable of that product (tl:0x464e87 sub edi, 0x100; cmp edi,
+   -0x200, the counter gone), which is why yoff is the first term of every sum it is in (tl:0x464a6b lea ecx, [edi +
+   esi]; the caption's and the slider's yoff - viewY first); a yoff variable stepped by itself sorts last. The texture
+   pointer tp = &v->viewTex + k and the do-while are ours (OURS-FIT): of the forms tried only this pair gives the o->x
+   address temporary an id = 0 mod 4, which puts tw first in the caption's tw - viewX + o->x + 6 (tl:0x464cc9); the
+   for loop over (&v->viewSurf)[k] / (&v->viewTex)[k] is the image but for that sum. */
 void d2_RedrawView(int view) {
   D2VIEW *v;
   D2OBJ *o;
   D2WIN *w;
   D2SURF *surf;
-  D2SURF **pp;
-  int i, j, x, y, tw, th, first, yoff, wx, wy;
-  unsigned int mode, cmode; /* cmode: the caption's (round 35, OURS-SIZE below) */
+  D2SURF **tp;
+  int i, j, k, x, y, tw, th, first, yoff, wx, wy;
+  unsigned int mode;
 
   first = d2_QuadCount;
   v = &d2_Views_jzo5[view];
   if (v->active != 0 && v->loaded != 0) {
     d2_RestoreShapes(v);
-    yoff = 0;
-    pp = &v->viewTex;
+    k = 0;
     do {
-      surf = pp[-2];
+      yoff = -0x100 * k;
+      tp = &v->viewTex + k;
+      surf = tp[-2];
       if (!(surf->makeFlags & 0x10)) {
         err_Message("Invalid form surface flags nicht da.... blah");
         return;
       }
-      d2_BlitPartFromDD(0, 0, (*pp)->w, (*pp)->h, (*pp)->tex, 0, 0, surf);
+      d2_BlitPartFromDD(0, 0, (*tp)->w, (*tp)->h, (*tp)->tex, 0, 0, surf);
       for (i = 0; i < v->nwins; i++) {
         int win = v->wins[i];
 
@@ -4969,15 +4976,15 @@ void d2_RedrawView(int view) {
 
                 if (o->font != 0)
                   d2_SetFont(o->font);
-                cmode = 0;
+                mode = 0;
                 if (o->highlighted)
-                  cmode = 2;
+                  mode = 2;
                 else if (o->greyed)
-                  cmode = 1;
+                  mode = 1;
                 if (o->centred != 0)
-                  cmode |= 8;
+                  mode |= 8;
                 if (o->rightAligned != 0)
-                  cmode |= 0x10;
+                  mode |= 0x10;
                 d2_GetObjPicSize(o->id, &tw, &th);
                 if (o->captionX != -1) {
                   ex = o->captionX - v->viewX;
@@ -4990,15 +4997,7 @@ void d2_RedrawView(int view) {
                   ey = yoff - v->viewY + o->captionY;
                 else
                   ey = yoff - v->viewY + o->y - 1;
-                d2_DrawTextBox(ex, ey, ew, o->h, surf, o->u.text, cmode);
-                /* OURS-SIZE (round 35): a disabled block, ours, not the original's text; it leaves no code. Its
-                   &cmode puts the caption mode in a frame slot as the image has it (tl:0x464c4b mov [esp + 0x14], 0;
-                   the or's through eax) and v takes the register; the caption's own cmode (the 0x43 case keeps
-                   mode) is needed for that, one shared variable in memory is 16 bytes too long. 1408 -> 1440 =
-                   the room, raw 1401 -> 1433 = the image's, differing 687 -> 500 (left: the frame 4 bytes larger,
-                   so every slot is 4 off). */
-                if (0)
-                  d2_GetObjPicSize(0, (int *)&cmode, 0);
+                d2_DrawTextBox(ex, ey, ew, o->h, surf, o->u.text, mode);
               }
               break;
             case 0x41:
@@ -5038,11 +5037,10 @@ void d2_RedrawView(int view) {
         }
       }
       d2_FlushQuads(first, d2_RenderTarget, surf);
-      yoff -= 0x100;
-      pp++;
-    } while (yoff > -0x200);
+    } while (++k < 2);
   }
 }
+
 /* 0x4754d0, sets D2OBJ::clickDisabled of every object on the windows of a view */
 
 void d2_EnableViewObjects(int view, int on) {

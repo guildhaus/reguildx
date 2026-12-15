@@ -552,25 +552,37 @@ void d3fl_MakeDivide(D3FLMAP *map) {
    byte ptr [..], 0; jns` at tl:0x435e2a / 0x43660a, a signed `< 0` gives jge); the texture coordinates are
    stored through map->lightofs read again per store (`mov reg, [esi + 0x20]` at tl:0x435a6f), no local; the
    jitter term is ((float)rand() / RAND_MAX) * ju * 2 (fmul 1/32767, fmul ju, fadd st(0), st at tl:0x435a4f; without
-   the parentheses VC6 folds 2 / RAND_MAX into one constant); the overdraw loop's m is stored before its counter
-   (tl:0x4353c9, either init order); the mode loop indexes layers[k] like the loop before it (the image keeps
-   the first loop's start address for it: `mov eax, ecx` at tl:0x435582); the blend part sets nv before
-   blendAdd (tl:0x435f02); a base type's added cell sets attr[0] before attr[1] (tl:0x4365d6).
+   the parentheses VC6 folds 2 / RAND_MAX into one constant); the mode loop indexes layers[k] like the loop
+   before it (the image keeps the first loop's start address for it: `mov eax, ecx` at tl:0x435582); the blend
+   part sets nv before blendAdd (tl:0x435f02); a base type's added cell sets attr[0] before attr[1] (tl:0x4365d6).
    The image's frame (round 22) says which values are separate variables: the unique and the blend vertex
    counts (n, nb: tl:0x43581d at [ebp - 0x20] with v00, tl:0x435f09 at [ebp - 0x3c]), the vertex index of each
-   pass (nv, nbv), the overdraw loop's type counter (i, k's slot [ebp - 0x34], tl:0x4353cc: k then has fewer
-   references than the jitter locals and follows them; i is stepped first, so it reaches its count before m and
-   takes k's slot ahead of it), and the blend pass's own idx / xlim / ylim (bidx, bxlim,
-   bylim); nunique / nblend are cleared beside the count chain (tl:0x4355e5).
+   pass (nv, nbv), the overdraw loop's type counter (i, k's slot [ebp - 0x34], tl:0x4353cc), and the blend pass's
+   own idx / xlim / ylim (bidx, bxlim, bylim); nunique / nblend are cleared beside the count chain, nblend's slot
+   first (tl:0x4355e5 [ebp - 0x44], 0x4355e8 [ebp - 0x1c]: `nunique = nblend = 0`).
+   The overdraw loop's rows (round 58) are a counter of their own (u): its row temporaries take other slots than
+   the cell loop's (tl:0x4353e2 [ebp - 0x58] / 0x4353e5 [ebp - 0x50] against tl:0x435713 [ebp - 0x50] / 0x43571d
+   [ebp - 0x58]), so the two loops' (row + x) address and type byte are four temporaries, not two shared ones
+   (with y in both loops c2frame lists them as one pair, count 5 / 4, in [ebp - 0x20] / [ebp - 0x14]). The name
+   u is ours; the cost loop's y / x are code-neutral either way. m is set and stepped before i (m at
+   [ebp - 0x4c] with idx, tl:0x4353c9 / 0x435497; i in k's slot): with i first, i reaches its count (4) first,
+   takes [ebp - 0x4c] and m goes to k's slot. The unique pass steps idx in both arms of the diagonal test (the
+   tail merge joins the two `add 6`; c2frame counts both, so idx lists ahead of m and opens [ebp - 0x4c] for it;
+   the blend pass's single `bidx += 6` is neutral).
    The mask search runs its body under `if (m == 0)` (round 41): with `if (m) continue;` the edge of the continue
    is the loop step's first predecessor, the step joins the loop head's allocation region and mask keeps one
    register piece (edi) over head and step; with the body nested the step joins the cost test's region, mask is
    cut there and lives in memory at the step, its head piece in eax with the reload on the back edge (tl:0x43531f,
    the `jmp` over it at tl:0x43531d) as in the image.
-   Draft: m / bestmask and two row temporaries in other slots (tl:0x4353c9 [ebp - 0x4c], tl:0x43530c
-   [ebp - 0x20]), the (n + 1) temporary of the vertex sums in edx where the image has ecx (tl:0x4359a9 /
-   0x4360b7; pass 1 assigns it among six candidates of equal priority), v10 in ecx in the blend pass where the
-   image keeps it in memory (ours reloads it at +0xfe9, before tl:0x4361f7). */
+   Draft (registers only, every frame slot the image's): the (n + 1) temporary of the vertex sums in edx where
+   the image has ecx (tl:0x4359a9 / 0x4360b7), v10 in ecx in the blend pass where the image keeps it in memory
+   (ours reloads it at +0xfe9, before tl:0x4361f7). Probes (round 58): n+1 above the v00 / v10 def pieces of the
+   later passes and the blend v10 piece unprofitable give the image's whole register skeleton; no source form
+   found (notes/tl-layout-deferred.md, round 58). Round 59 measured the three decisions (tools/c2dag/c2prio.py
+   race): n+1's priority (ours 1536 = 3 references * 2 * P 8 * w 32, from pass 1) must lie in 2560..4095 in the
+   unique pass and in 3200..3599 in the blend pass (7 references at P 8 = 3584 is in both), and the blend v10
+   piece's savings (192) must be 0; no single other queue insert of the 549 matters. No spelling of the two
+   sums gives n+1 another reference count with this code (notes, round 59). */
 
 void d3fl_BuildLayers(D3FLMAP *map) {
   D3FLLAYER *R;
@@ -579,7 +591,7 @@ void d3fl_BuildLayers(D3FLMAP *map) {
   WORD *idx, *bidx;
   DWORD *attr;
   unsigned char *c;
-  int x, y, tx, ty, i, k, m, mask, bestmask, cost, bestcost;
+  int x, y, u, tx, ty, i, k, m, mask, bestmask, cost, bestcost;
   int nunique, nblend, nv, n, nb, nbv, xlim, ylim, bxlim, bylim, v00, v10;
   float ju, jv, jbu, jbv;
 
@@ -605,16 +617,16 @@ void d3fl_BuildLayers(D3FLMAP *map) {
             break;
         if (m == 0) {
           D3_ZERO_AT(ovr, map->n * map->n);
-          for (y = map->n * ty; y < min(map->size - 1, (ty + 1) * map->n); y++)
+          for (u = map->n * ty; u < min(map->size - 1, (ty + 1) * map->n); u++)
             for (x = map->n * tx; x < min(map->size - 1, (tx + 1) * map->n); x++)
-              for (i = 0, m = mask; i < 8; i++, m >>= 1) {
-                if ((map->types[y * map->size + x] == i || map->types[y * map->size + x + 1] == i ||
-                     map->types[(y + 1) * map->size + x] == i || map->types[(y + 1) * map->size + x + 1] == i) &&
-                    (map->types[y * map->size + x] != i || map->types[y * map->size + x + 1] != i ||
-                     map->types[(y + 1) * map->size + x] != i || map->types[(y + 1) * map->size + x + 1] != i)) {
-                  ovr[(y - map->n * ty) * map->n + x - map->n * tx] |= 0x10;
+              for (m = mask, i = 0; i < 8; m >>= 1, i++) {
+                if ((map->types[u * map->size + x] == i || map->types[u * map->size + x + 1] == i ||
+                     map->types[(u + 1) * map->size + x] == i || map->types[(u + 1) * map->size + x + 1] == i) &&
+                    (map->types[u * map->size + x] != i || map->types[u * map->size + x + 1] != i ||
+                     map->types[(u + 1) * map->size + x] != i || map->types[(u + 1) * map->size + x + 1] != i)) {
+                  ovr[(u - map->n * ty) * map->n + x - map->n * tx] |= 0x10;
                   if ((m & 1) == 1)
-                    ovr[(y - map->n * ty) * map->n + x - map->n * tx]++;
+                    ovr[(u - map->n * ty) * map->n + x - map->n * tx]++;
                 }
               }
           cost = 0;
@@ -641,7 +653,7 @@ void d3fl_BuildLayers(D3FLMAP *map) {
           map->tiles[ty][tx].layers[k].mode = (m & 1) == 1 ? 1 : 2;
       for (k = 0; k < 8; k++) {
         R = &map->tiles[ty][tx].layers[k];
-        nblend = nunique = 0;
+        nunique = nblend = 0;
         R->nUniqueFaces = R->nBlendFaces = R->nUniqueVerts = R->nBlendVerts = 0;
         if (R->uniqueVerts) {
           mem_Free(R->uniqueVerts);
@@ -758,6 +770,7 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   idx[3] = vmap[v10];
                   idx[4] = vmap[v00 + 1];
                   idx[5] = vmap[v10 + 1];
+                  idx += 6;
                 } else {
                   idx[0] = vmap[v10];
                   idx[1] = vmap[v00];
@@ -765,8 +778,8 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   idx[3] = vmap[v10 + 1];
                   idx[4] = vmap[v00];
                   idx[5] = vmap[v00 + 1];
+                  idx += 6;
                 }
-                idx += 6;
                 R->nUniqueFaces += 2;
               }
           R->nUniqueVerts = nv;
@@ -887,12 +900,10 @@ void d3fl_BuildLayers(D3FLMAP *map) {
 }
 /* tl:0x436740, finds the water tile type ("WASSER"), builds the water height map, its regions and the water
    strips of the tiles, their index buffers (the triangles region by region, "d3fl:TileRegions") and the size of
-   their vertex buffers (d3fl_Inflate creates them) 
-   Draft: 0x10 longer than the image until round 35 (now at its room with the OURS-SIZE mn below); before the TL tile part (from +0xc80) stack slots only. Round 14: the
-   diagonals loop's `(j + 1) & map->mask` (j + 1 first in the image) wants the optimizer's first id one C1 block
-   later (0x7c0), which breaks the mask loop's orders (51 masked hunks): the two windows exclude each other. The
-   tile part's extra bytes are allocation: ours keeps t in ebx in both arms of the TileRegions alloc (a jmp over
-   the reload), the image reloads it once at the join (tl:0x4373c1). No meaning difference found. */
+   their vertex buffers (d3fl_Inflate creates them). The exe's d3fl_PrepareWater (src/d3_fl.c) with the software
+   renderer's points and polygons replaced by the index buffer; the TL's new locals are block locals of the tile
+   block, the region loops count rows with j and columns with i like the rest of the function (round 57: the
+   evidence at each place). */
 
 void d3fl_PrepareWater(D3FLMAP *map) {
   char msg[256];
@@ -903,12 +914,10 @@ void d3fl_PrepareWater(D3FLMAP *map) {
   D3FLTILE *t;
   D3FLWREG *r;
   D3TEXFLAGS f;
-  WORD *ip;
   unsigned char seen[256];
   int oldn, i, j, x, y, k, x0, x1, y1, np, npoly, first, left, pos;
-  int n, reg, nidx, start, vmin, vmax, i0, i1, i2;
   unsigned char found, in, instrip, v, h0, h1, q;
-  int tx, ty, mn; /* mn: ours, OURS-SIZE (round 35) */
+  int tx, ty;
 
   oldn = map->nregions;
   map->nregions = 0;
@@ -1027,19 +1036,22 @@ void d3fl_PrepareWater(D3FLMAP *map) {
       /* regions: connected quads with water at all four corners */
       cmask = mem_Alloc(map->size * map->size, "d3_fl:Water(CalcRegions)");
       D3FL_FILL(cmask, 0xff, map->size * map->size);
-      for (i = 0; i < map->size - 1; i++)
-        for (j = 0; j < map->size - 1; j++) {
-          if (cmask[map->size * i + j] == 0xff &&
-              map->water[map->size * i + j] > 0 &&
-              map->water[(i + 1) * map->size + j] > 0 &&
-              map->water[map->size * i + j + 1] > 0 &&
-              map->water[(i + 1) * map->size + j + 1] > 0)
-            cmask[map->size * i + j] = 0xfe;
+      /* rows j, columns i (the exe's loops count rows with i): the walk entries of these counters put the
+         t->wtregs load's address temporary at the image's residue, which orders `[edi + edx]` in the
+         TileRegions stores (tl:0x43768b, 0x4376a8, 0x4376c1, 0x4376d6) */
+      for (j = 0; j < map->size - 1; j++)
+        for (i = 0; i < map->size - 1; i++) {
+          if (cmask[map->size * j + i] == 0xff &&
+              map->water[map->size * j + i] > 0 &&
+              map->water[(j + 1) * map->size + i] > 0 &&
+              map->water[map->size * j + i + 1] > 0 &&
+              map->water[(j + 1) * map->size + i + 1] > 0)
+            cmask[map->size * j + i] = 0xfe;
         }
-      for (i = 0; i < map->size - 1; i++)
-        for (j = 0; j < map->size - 1; j++)
-          if (cmask[map->size * i + j] == 0xfe)
-            d3fl_Fill(cmask, map->size, j, i, 0xfe, map->nregions++);
+      for (j = 0; j < map->size - 1; j++)
+        for (i = 0; i < map->size - 1; i++)
+          if (cmask[map->size * j + i] == 0xfe)
+            d3fl_Fill(cmask, map->size, i, j, 0xfe, map->nregions++);
       if (map->nregions != oldn) {
         regs = mem_Alloc(map->nregions * sizeof(D3FLREGION),
                          "d3_fl:Water(Regions)");
@@ -1097,31 +1109,32 @@ void d3fl_PrepareWater(D3FLMAP *map) {
       for (j = 0; j < 8; j++)
         for (i = 0; i < 8; i++)
           if (map->tiles[j][i].water) {
-            /* OURS-SIZE (round 35): mn, ours: a copy of map->n read by the strips' allocation and the strip
-               loop's tests up to the instrip start (the rest reads map->n). The image keeps map->n's CSE in one
-               slot ([ebp - 0x1c], tl:0x43718b) where ours stored it in two; with mn the function reaches its
-               room (4560 -> 4544; raw 4550 -> 4530, the image's 4535; relocations unchanged), differing
-               3328 -> 2845. mn through the whole tile part, or from y1 on, is 16 bytes short; fewer uses keep
-               the 4560. */
-            mn = map->n;
+            /* @original block locals (the TL's additions to the exe's function). ip's address goes to Lock:
+               declared at function scope its slot conflicts with every other local, while the image's
+               [ebp - 0x24] holds ip, h0 and regs (tl:0x4373c6, 0x436ac6, 0x436ff5); with the ints here too the
+               seen loop's row bound and column start get the image's slots ([ebp - 8] / [ebp - 0x2c],
+               tl:0x4372f4 / 0x437302). */
+            WORD *ip;
+            int n, reg, nidx, start, vmin, vmax, i0, i1, i2;
+
             t = &map->tiles[j][i];
             if (!t->wregions)
-              t->wregions = mem_Alloc(mn * mn / 2 * sizeof(D3FLWREG),
+              t->wregions = mem_Alloc(map->n * map->n / 2 * sizeof(D3FLWREG),
                                       "d3_fl:Water(strips)");
             r = t->wregions;
             np = 0;
             npoly = 0;
-            y1 = j == 7 ? map->size - 4 : (j + 1) * mn;
-            for (y = mn * j; y <= y1; y++) {
+            y1 = j == 7 ? map->size - 4 : (j + 1) * map->n;
+            for (y = map->n * j; y <= y1; y++) {
               instrip = 0;
-              x1 = i == 7 ? map->size - 4 : (i + 1) * mn;
-              for (x = mn * i; x <= x1; x++) {
+              x1 = i == 7 ? map->size - 4 : (i + 1) * map->n;
+              for (x = map->n * i; x <= x1; x++) {
                 k = (y & map->mask) * map->size + (x & map->mask);
                 if (!instrip) {
                   if (map->water[k] > 0 &&
-                      ((y < (j + 1) * mn && x < (i + 1) * mn &&
+                      ((y < (j + 1) * map->n && x < (i + 1) * map->n &&
                         cmask[k] < 0xff) ||
-                       (y > mn * j && cmask[k - map->size] < 0xff) ||
+                       (y > map->n * j && cmask[k - map->size] < 0xff) ||
                        (x > map->n * i && cmask[k - 1] < 0xff))) {
                     instrip = 1;
                     r->y = y;
@@ -1279,42 +1292,6 @@ void d3fl_PrepareWater(D3FLMAP *map) {
       mem_Free(map->water);
       map->water = 0;
     }
-  }
-  /* @original a disabled smoothing pass and strip check. Its text is ours, not recovered: the original
-     function holds statements that leave no code, and C1 counts their expression temporaries. 51 or 52
-     blocks of 32 C1 temporaries (ours without this block: 45) put the optimizer's first id at 0x700 / 0x720:
-     that orders the mask loop's `(x + 1) & map->mask`, `(y - 1) & map->mask` and `(y + 1) & map->mask`
-     against the map->mask load as the original does (index first at writes 3, 5 and 8: the load's hash
-     keeps only the id & 3 of the map + 0xc temporary, the index temporaries' ids must lie past 0x300 mod
-     0x400; c2ids.py --keys), together with the x - 1 temporary staying below it. Lines removed or added here
-     that change the block count move those writes again. */
-  if (0) {
-    /* smooth the water heights inside the water */
-    for (y = 1; y < map->size - 1; y++)
-      for (x = 1; x < map->size - 1; x++) {
-        k = map->size * y + x;
-        if (map->water[k] > 0 && map->water[k] < 0xff)
-          map->water[k] = (map->water[k - 1] + map->water[k + 1] +
-                           map->water[k - map->size] + map->water[k + map->size]) / 4;
-      }
-    for (y = 1; y < map->size - 1; y++)
-      for (x = 1; x < map->size - 1; x++) {
-        k = map->size * y + x;
-        if (map->water[k] > 0 && map->water[k] < 0xff)
-          map->water[k] = (map->water[k - map->size - 1] + map->water[k - map->size + 1] +
-                           map->water[k + map->size - 1] + map->water[k + map->size + 1]) / 4;
-      }
-    /* the strips against the point counts */
-    for (j = 0; j < 8; j++)
-      for (i = 0; i < 8; i++)
-        if (map->tiles[j][i].water) {
-          t = &map->tiles[j][i];
-          np = 0;
-          for (r = t->wregions; r->y >= 0; r++)
-            np += r->x1 - r->x0 + 1;
-          if (np != t->nwpoints)
-            sprintf(msg, "PrepareFloorWater: tile %i:%i has %i points (%i)", i, j, np, t->nwpoints);
-        }
   }
   map->dirty = 1;
 }
@@ -1921,9 +1898,10 @@ void d3fl_DrawWaters(D3FLMAP *map, char animate) {
 }
 /* tl:0x439a10, d3_Render's: puts the map axes into camera space, culls the tiles against the view (lodLevel 0:
    culled, 1: visible) and counts their meshes' triangles and vertices; returns the number of visible tiles. The
-   distance through a float local d (the image pops c before the store, tl:0x439cb7). Open (21 bytes): the image
-   issues the prologue's push edi and n = 0 after the first product (tl:0x439a33); n = 0 at every statement of the
-   head and the subtractions' loads parenthesized (27 rows) did not move them */
+   distance through a float local d (the image pops c before the store, tl:0x439cb7). The map origin relative to
+   the camera goes through the vector c as well (ours; the exe's d3fl_Draw has three float locals): the members of
+   one local make the first product's fld st(2) wait for the last subtraction (latency 3, not the stack order's 1),
+   and the prologue's push edi and n = 0 fill that gap in front of it as in the image (tl:0x439a33; round 78) */
 
 int d3fl_Prepare(D3FLMAP *map) {
   D3OBJECT *cam;
@@ -1932,17 +1910,16 @@ int d3fl_Prepare(D3FLMAP *map) {
   D3VERTEX *box;
   unsigned int x, y;
   int i, k, n = 0;
-  float dx0, dy0, dz0;
   D3VECTOR4 c;
   float d;
 
   cam = d3_pCamera;
-  dx0 = map->orgx - cam->pos.x;
-  dy0 = map->orgy - cam->pos.y;
-  dz0 = map->orgz - cam->pos.z;
-  d3fl_OrgRec.v.e[0] = dx0 * cam->matrix._11 + dy0 * cam->matrix._21 + dz0 * cam->matrix._31;
-  d3fl_OrgRec.v.e[1] = dx0 * cam->matrix._12 + dy0 * cam->matrix._22 + dz0 * cam->matrix._32;
-  d3fl_OrgRec.v.e[2] = dx0 * cam->matrix._13 + dy0 * cam->matrix._23 + dz0 * cam->matrix._33;
+  c.x = map->orgx - cam->pos.x;
+  c.y = map->orgy - cam->pos.y;
+  c.z = map->orgz - cam->pos.z;
+  d3fl_OrgRec.v.e[0] = c.x * cam->matrix._11 + c.y * cam->matrix._21 + c.z * cam->matrix._31;
+  d3fl_OrgRec.v.e[1] = c.x * cam->matrix._12 + c.y * cam->matrix._22 + c.z * cam->matrix._32;
+  d3fl_OrgRec.v.e[2] = c.x * cam->matrix._13 + c.y * cam->matrix._23 + c.z * cam->matrix._33;
   d3fl_AxisX_rec.v.e[0] = map->scale * cam->matrix._11 + map->xAxisY * cam->matrix._21 + map->xAxisZ * cam->matrix._31;
   d3fl_AxisX_rec.v.e[1] = map->scale * cam->matrix._12 + map->xAxisY * cam->matrix._22 + map->xAxisZ * cam->matrix._32;
   d3fl_AxisX_rec.v.e[2] = map->scale * cam->matrix._13 + map->xAxisY * cam->matrix._23 + map->xAxisZ * cam->matrix._33;
