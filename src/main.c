@@ -5431,12 +5431,14 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     main_Exit();
     return 0;
   }
-  if (main_ShowIntro != 0)
-    main_PlayIntroMovies();
+  /* the intro after main_OpenScreen, the port's (the original plays it before): the movies are shown through the
+     Direct3D device (dd_PresentImage), which main_OpenScreen creates */
   if (main_OpenScreen(mode) == 0) {
     main_Exit();
     return 0;
   }
+  if (main_ShowIntro != 0)
+    main_PlayIntroMovies();
   if (main_OpenEngine() == 0) {
     main_Exit();
     return 0;
