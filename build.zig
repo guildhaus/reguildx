@@ -59,7 +59,7 @@ pub fn build(b: *std.Build) void {
     const tl_macros: []const []const u8 = &.{"DCP_TARGET_tl=1"};
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe)
-    const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c", "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c" };
+    const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c", "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" };
     const sdl3_include = sdl3_arch.path(b, "include");
     const sdl3_lib = sdl3_arch.path(b, "lib/libSDL3.dll.a");
     // the decoders' headers (pl_mpeg.h, dr_mp3.h): their repositories at a pinned commit, build.zig.zon's
@@ -102,7 +102,7 @@ pub fn build(b: *std.Build) void {
 
     // server.dll: exports Init and Exit (src/server.def). The vfs is the Zig half's, as in the game; SDL3 the game's
     // SDL3.dll (the game loads the server into its own process).
-    const server_mod = cModule(b, target, c_flags, concat(b, &.{ &server_sources, &.{ "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c" } }), server_macros);
+    const server_mod = cModule(b, target, c_flags, concat(b, &.{ &server_sources, &.{ "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" } }), server_macros);
     server_mod.addIncludePath(sdl3_include);
     server_mod.addObjectFile(sdl3_lib);
     server_mod.addObject(zig_obj);
@@ -262,6 +262,9 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
         "-std=gnu17",
         "-includesdl3_time.h", // Win32's clock, sleeps and multimedia timer on SDL3
         "-includesdl3_thread.h", // Win32's threads and critical sections on SDL3
+        "-includesdl3_string.h", // the MS C runtime's itoa, stricmp, strupr and wsprintfA
+        "-includesdl3_profile.h", // Win32's INI files on C stdio
+        "-includesdl3_message.h", // Win32's message box on SDL3
         "-fno-strict-aliasing", // the code type-puns
         "-fwrapv", // and relies on wrapping arithmetic
         "-fno-delete-null-pointer-checks",
