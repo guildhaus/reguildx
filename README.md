@@ -1,5 +1,7 @@
 # reguildx
 
+A port of "The Guild Gold" thats built on the decompilation project [reguild](https://github.com/guildhaus/reguild). It fixes bugs, adds improvements and provides a modern build toolchain.
+
 ## Setup
 
 Windows only, with The Guild Gold installed. From the repository root, with the path of your install:
