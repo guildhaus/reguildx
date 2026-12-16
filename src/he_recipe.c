@@ -74,7 +74,7 @@ typedef struct
   AIJOB *ev;    /* 0x8, the attack event */
   AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
-typedef union HESOLDMSG { /* the data of the sys message 4 he_RunSale sends: an hour from now as AITIME, of
+typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
                              original's order) */
   AITIME due;
@@ -148,7 +148,7 @@ int he_RegisterEventTypeA2();
 #include "mission.h"
 #include "rmsg.h"
 #define HE_BARD_MARK                                                           \
-  0x68427244 /* 'DrBh': he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
+  'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
@@ -165,7 +165,7 @@ typedef struct
   0x700408 /* the partner-chain flags the plunder event's victim search passes \
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
-  0x66675073 /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+  'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
 /* dcp unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
@@ -180,7 +180,7 @@ int sprintf(char *buf, const char *fmt, ...);
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);
 void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowTavernHelperNews(struct AICHAR *param_1, struct AICHAR *param_2,
+void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
                              int param_3);
 unsigned int ai_MarriageTest(int param_1, int param_2);
 void gm_ChangeRelationToJobs(unsigned short a, int b);
@@ -263,13 +263,13 @@ void he_RunAlchemistDay(AIJOB *ev);
 
 /* 0x56d220, registers the research event types 0x95 .. 0x98 (called by 0x53d4b0) and the texts of 0x95 / 0x96; 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypes95(void) {
-  if (he_SetEventHandlers(0x95, he_AllocRecipeResearch, he_RunRecipeResearch) ==
+  if (he_SetEventHandlers(HE_ALCHIMIST_NEUES_REZEPT, he_AllocRecipeResearch, he_RunRecipeResearch) ==
       0) {
-    if (he_SetEventHandlers(0x96, he_AllocResearchRecipe,
+    if (he_SetEventHandlers(HE_ALCHIMIST_REZEPT_VERBESSERN, he_AllocResearchRecipe,
                             he_RunResearchRecipe) == 0) {
-      if (he_SetEventHandlers(0x97, he_AllocTrainShare, he_RunTrainShare) ==
+      if (he_SetEventHandlers(HE_ALCHIMIST_TRAINIEREN, he_AllocTrainShare, he_RunTrainShare) ==
           0) {
-        if (he_SetEventHandlers(0x98, he_AllocAlchemistDay,
+        if (he_SetEventHandlers(HE_ALCHIMIST_LABOR, he_AllocAlchemistDay,
                                 he_RunAlchemistDay) == 0) {
           sv_RegisterActivity(0x95, "erforschen", 1, 0x500, -1);
           sv_RegisterActivity(0x96, "erforschen", 1, 0x500, -1);
@@ -307,7 +307,7 @@ void he_AllocRecipeResearch(AIJOB *e) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      sv_MoveToGroup(c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, 0x24b),
+      sv_MoveToGroup(c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER),
                      c->id, e);
       snd_PlayFavourComment();
       return;
@@ -343,7 +343,7 @@ void he_RunRecipeResearch(AIJOB *e) {
   if (!((float)ai_Time_rec.hour >= gm_DayEndHours[season] ||
         (float)ai_Time_rec.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
-      o = gm_Query((void *)c->bld->objList, 2, 6, 0, 0x24b);
+      o = gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->netId);
       if (to != 0)
         ai_DomizilMessage(to, c, o, r->recipeRecipe);
@@ -393,7 +393,7 @@ void he_AllocResearchRecipe(AIJOB *e) {
         gm_AddTime(&e->end, 0, 5, 0);
         e->stage = 0;
         sv_MoveToGroup(c->bld,
-                       gm_Query((void *)c->bld->objList, 2, 6, 0, 0x24b), c->id,
+                       gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id,
                        e);
         snd_PlayFavourComment();
         return;
@@ -437,7 +437,7 @@ void he_RunResearchRecipe(AIJOB *e) {
         return;
       }
       if (e->stage == 1) {
-        o = gm_Query((void *)c->bld->objList, 2, 6, 0, 0x24b);
+        o = gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
         to = gm_FindChar(e->netId);
         if (to != 0)
           ai_DomizilMessageResearchKind(to, c, o, r->ahmResearchId);
@@ -486,7 +486,7 @@ void he_AllocTrainShare(AIJOB *e) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      sv_MoveToGroup(c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, 0x24b),
+      sv_MoveToGroup(c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER),
                      c->id, e);
       snd_PlayFavourComment();
       return;
@@ -522,7 +522,7 @@ void he_RunTrainShare(AIJOB *e) {
   if (!((float)ai_Time_rec.hour >= gm_DayEndHours[season] ||
         (float)ai_Time_rec.hour < gm_DayStartHours[season])) {
     if (e->stage == 1) {
-      o = gm_Query((void *)c->bld->objList, 2, 6, 0, 0x24b);
+      o = gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
       to = gm_FindChar(e->netId);
       if (to != 0)
         ai_DomizilMessageResearch(to, c, o, r->ahmResearchId);
@@ -678,7 +678,7 @@ void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
   float v;
 
   bt = &ai_BTypesPtr[b->type];
-  if (bt->kind == 0x1e) {
+  if (bt->kind == gt_DOMIZIL) {
     int possible[5];
 
     for (i = 0; i < 5; i++)
@@ -695,13 +695,13 @@ void he_LabIncident(AICHAR *c, AIJOB *ev, AIBLD *b, int state) {
         }
       }
     }
-    task[0] = gm_Query(b->objList, 2, 6, 0, 0x24b);
+    task[0] = gm_Query(b->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER);
     if (task[0] != 0 && task[0]->lab.broken == 0)
       possible[1] = 1;
-    task[1] = gm_Query(b->objList, 2, 6, 0, 0x256);
+    task[1] = gm_Query(b->objList, 2, 6, 0, ob_KANONENTURM);
     if (task[1] != 0 && task[1]->lab.broken == 0)
       possible[1] = 1;
-    task[2] = gm_Query(b->objList, 2, 6, 0, 0x266);
+    task[2] = gm_Query(b->objList, 2, 6, 0, ob_GEHEIMKABINETT);
     if (task[2] != 0 && task[2]->lab.broken == 0)
       possible[1] = 1;
     pick = util_Random(4) + 1;

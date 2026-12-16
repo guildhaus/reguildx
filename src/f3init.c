@@ -376,8 +376,8 @@ void init_HookObject(D3OBJECT *o, void *p, int kind) {
 /* 0x50d460, marks every scene universe as not loaded; returns 0 */
 
 char init_ResetSceneUniverses(void) {
-  memset(init_ObjectUniverse, -1, 0x2dc);
-  memset(init_BuildingUniverse, -1, 0x22);
+  memset(init_ObjectUniverse, -1, sizeof(init_ObjectUniverse));
+  memset(init_BuildingUniverse, -1, sizeof(init_BuildingUniverse));
   return 0;
 }
 /* 0x50d490, frees the loaded scenes of the objects and building classes and the height maps of the 64 scenes */
@@ -860,7 +860,7 @@ void init_StartNewGame(int unused) {
   do {
     rec[i] = cm_SendCreateCharacter(0xb, -1, -1, util_Random(8) + 0x10, -1, 0,
                                     0x13, 0);
-    cm_SendExSellObject(-2, -1, 0x154, 1, ai_OwnPlayer, 0);
+    cm_SendExSellObject(-2, -1, ob_DOLCH, 1, ai_OwnPlayer, 0);
     i++;
   } while (i < 8);
   cm_EndSendGroup();
@@ -1242,37 +1242,37 @@ void init_CreateOpeningObjects(void) {
   do {
     b = gm_BuildQuery(1, 0, t);
     while (b != 0) {
-      o1 = gm_Query(b->objList, 1, 0, 0xff);
-      o2 = gm_Query(b->objList, 1, 0, 0xfe);
+      o1 = gm_Query(b->objList, 1, 0, ob_POTENTIAL);
+      o2 = gm_Query(b->objList, 1, 0, ob_ROHSTOFFVORKOMMEN);
       if (o1 == 0)
-        o1 = gm_CreateObject(b->id, 0xff, 1);
+        o1 = gm_CreateObject(b->id, ob_POTENTIAL, 1);
       if (o2 == 0)
-        o2 = gm_CreateObject(b->id, 0xfe, 1);
+        o2 = gm_CreateObject(b->id, ob_ROHSTOFFVORKOMMEN, 1);
       for (i = 0; i < 8; i++)
         goods[i] = 0;
       switch (t) {
       case 0x1e:
-        goods[1] = 0x1b8;
-        goods[0] = 0x1b7;
-        goods[2] = 0x1b9;
+        goods[1] = ob_BUCHE;
+        goods[0] = ob_KIEFER;
+        goods[2] = ob_EICHE;
         break;
       case 0x1f:
-        goods[1] = 0x1bb;
-        goods[0] = 0x1ba;
-        goods[2] = 0x1bc;
+        goods[1] = ob_GRANIT_ROH;
+        goods[0] = ob_LEHM;
+        goods[2] = ob_SCHIEFER_ROH;
         break;
       case 0x20:
-        goods[1] = 0x1bf;
-        goods[0] = 0x1bd;
-        goods[2] = 0x1be;
-        goods[3] = 0x1c0;
+        goods[1] = ob_GOLDERZ_ROH;
+        goods[0] = ob_EISENERZ_ROH;
+        goods[2] = ob_SILBERERZ_ROH;
+        goods[3] = ob_EDELSTEINE_ROH;
         break;
       }
       i = 0;
       do {
         g = goods[i];
         if (g != 0) {
-          if (b->type == 0x1e) {
+          if (b->type == gb_WALDSTUECK) {
             cm_SendExSellObject(o1->objId, -1, g, 2, ai_OwnPlayer, 0);
           } else {
             cm_SendExSellObject(o1->objId, -1, g, 2 - (i != 0), ai_OwnPlayer,
@@ -1283,32 +1283,32 @@ void init_CreateOpeningObjects(void) {
             }
           }
           switch (g) {
-          case 0x1bd:
-            k = 0x1d0;
+          case ob_EISENERZ_ROH:
+            k = ob_EISEN;
             break;
-          case 0x1bf:
-            k = 0x1d2;
+          case ob_GOLDERZ_ROH:
+            k = ob_GOLD;
             break;
-          case 0x1be:
-            k = 0x1d1;
+          case ob_SILBERERZ_ROH:
+            k = ob_SILBER;
             break;
-          case 0x1c0:
-            k = 0x1d3;
+          case ob_EDELSTEINE_ROH:
+            k = ob_EDELSTEIN;
             break;
-          case 0x1b7:
-            k = 0x1ca;
+          case ob_KIEFER:
+            k = ob_KIEFERNBRETT;
             break;
-          case 0x1b8:
-            k = 0x1cb;
+          case ob_BUCHE:
+            k = ob_BUCHENBRETT;
             break;
-          case 0x1b9:
-            k = 0x1cc;
+          case ob_EICHE:
+            k = ob_EICHENBRETT;
             break;
-          case 0x1bb:
-            k = 0x1ce;
+          case ob_GRANIT_ROH:
+            k = ob_GRANIT;
             break;
-          case 0x1bc:
-            k = 0x1cf;
+          case ob_SCHIEFER_ROH:
+            k = ob_SCHIEFER;
             break;
           default:
             goto next;
@@ -1338,7 +1338,7 @@ void init_StockMarketStalls(void) {
   b = gm_BuildQuery(1, 0, INIT_KONTOR_BUILDING);
   while (b != 0) {
     owner = b->playerSlot;
-    st = gm_Query(b->objList, 2, 0, 0x1db, 6);
+    st = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
@@ -1359,7 +1359,7 @@ void init_StockMarketStalls(void) {
         }
       }
     }
-    st = gm_Query(b->objList, 2, 0, 0x1dc, 6);
+    st = gm_Query(b->objList, 2, 0, ob_EXPORTLAGER, 6);
     if (st != 0) {
       n = 0;
       for (i = 0; i < 0x10; i++) {
@@ -1404,7 +1404,7 @@ void init_Betrieb(AIBLD *b) {
   p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   if (cls != 1 && cls != 4)
     return;
-  o1 = gm_Query(b->objList, 1, 0, 0xff);
+  o1 = gm_Query(b->objList, 1, 0, ob_POTENTIAL);
   if (o1 == 0)
     return;
   st = gm_Query(o1->list, 1, 5);
@@ -1466,12 +1466,12 @@ void init_OpenBuilding(AIBLD *b) {
   p = (unsigned char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   k = *p;
   if (k == 9) {
-    cm_SendExSellObject(b->id, -1, 0x136, 1, ai_OwnPlayer, 0);
+    cm_SendExSellObject(b->id, -1, ob_KARREN_GROSS, 1, ai_OwnPlayer, 0);
     v = gm_PlayerFactor(500, ai_OwnPlayer);
     ch = &ai_Chars[b->owner];
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer, v);
   } else if (k != 4 && k != 0x10 && k != 0x13) {
-    cm_SendExSellObject(b->id, -1, 0x134, 1, ai_OwnPlayer, 0);
+    cm_SendExSellObject(b->id, -1, ob_KARREN, 1, ai_OwnPlayer, 0);
   }
   k = *p;
   if (k != 9) {
@@ -2321,18 +2321,18 @@ void init_OpenTown(void) {
         if (r == 0)
           r = gm_NearestFreeBuilding(q, 5);
       } else {
-        r = gm_BuildQuery(2, 0, 4, 4, 0xffff);
+        r = gm_BuildQuery(2, 0, gb_HAUS, 4, 0xffff);
         if (r == 0)
-          r = gm_BuildQuery(2, 0, 5, 4, 0xffff);
+          r = gm_BuildQuery(2, 0, gb_BUERGERHAUS, 4, 0xffff);
       }
     } else if (q != 0) {
       r = gm_NearestFreeBuilding(q, 5);
       if (r == 0)
         r = gm_NearestFreeBuilding(q, 4);
     } else {
-      r = gm_BuildQuery(2, 0, 5, 4, 0xffff);
+      r = gm_BuildQuery(2, 0, gb_BUERGERHAUS, 4, 0xffff);
       if (r == 0)
-        r = gm_BuildQuery(2, 0, 4, 4, 0xffff);
+        r = gm_BuildQuery(2, 0, gb_HAUS, 4, 0xffff);
     }
     if (r == 0)
       break;
@@ -2342,7 +2342,7 @@ void init_OpenTown(void) {
       sv_PumpNet();
   }
   main_SetLoadProgress(0, 0x5a);
-  for (i = 0xb; i <= 0xd; i++) {
+  for (i = gt_WALDSTUECK; i <= gt_MINE; i++) {
     b = gm_BuildQuery(2, 4, 0xffff, 5, i);
     if (b != 0) {
       int v;
@@ -2358,12 +2358,12 @@ void init_OpenTown(void) {
       cm_SendMessage3d(b, 1, ai_BTypesPtr[b->type].title2, cl->jobs[0]);
       cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
       cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
-      cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
       cnt[i]++;
     }
   }
   main_SetLoadProgress(0, 0x5f);
-  b = gm_BuildQuery(2, 4, 0xffff, 5, 0x10);
+  b = gm_BuildQuery(2, 4, 0xffff, 5, gt_RAEUBERLAGER);
   if (b != 0) {
     h = cm_SendMessage3d(b, 2, ai_BTypesPtr[b->type].title2, 0x2d);
     while (cm_GetSlotState(h) == 0)
@@ -2372,7 +2372,7 @@ void init_OpenTown(void) {
     cm_SendOwnership(b->id, hc->netId, hc->netId);
     cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
     cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title2, 0);
-    cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
+    cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
     cnt[0x10]++;
   }
   if (init_AiTown != 0) {
@@ -2403,16 +2403,16 @@ void init_OpenTown(void) {
             ch2[nch] = hc;
             nch++;
           }
-          if (cl->kind != 9 && cl->kind != 5) {
-            if (cl->kind == 4 || cl->kind == 0x10 || cl->kind == 0x13) {
+          if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
+            if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
               cm_SendMessage3d(b, 0, cl->title, 0);
               cm_SendMessage3d(b, 0, cl->title2, 0);
             } else {
               cm_SendMessage3d(b, 0, cl->title, 0);
             }
           }
-          cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
-          if (cl->kind == 5)
+          cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
+          if (cl->kind == gt_GELDLEIHE)
             cm_SendMoveGoods(hc->netId, -1, ai_OwnPlayer,
                              gm_PlayerFactor(6000, ai_OwnPlayer));
           init_Betrieb(b);
@@ -2436,9 +2436,9 @@ void init_OpenTown(void) {
         if (r == 0)
           r = gm_NearestFreeBuilding(q, 4);
       } else {
-        r = gm_BuildQuery(2, 0, 5, 4, 0xffff);
+        r = gm_BuildQuery(2, 0, gb_BUERGERHAUS, 4, 0xffff);
         if (r == 0)
-          r = gm_BuildQuery(2, 0, 4, 4, 0xffff);
+          r = gm_BuildQuery(2, 0, gb_HAUS, 4, 0xffff);
       }
       if (r == 0)
         break;
@@ -2463,8 +2463,8 @@ void init_OpenTown(void) {
     if (o != 0xffff && (cls[cl->kind] == 2 || cls[cl->kind] == 1) &&
         (ai_Chars[o].kind == 5 || ai_Chars[o].kind == 4)) {
       if (init_AiTown != 0) {
-        if (cl->kind != 9 && cl->kind != 5) {
-          if (cl->kind == 4 || cl->kind == 0x10 || cl->kind == 0x13) {
+        if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
+          if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
             cm_SendMessage3d(b, 0, cl->title, 0);
             cm_SendMessage3d(b, 0, cl->title2, 0);
           } else {
@@ -2473,7 +2473,7 @@ void init_OpenTown(void) {
         }
         cm_SendMessage3d(b, 1, ai_BTypesPtr[b->type].title2,
                          ai_BTypesPtr[b->type].jobs[0]);
-        cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
         init_Betrieb(b);
       }
     } else if (cls[cl->kind] == 0 && o == 0xffff) {
@@ -2534,11 +2534,11 @@ void init_OpenTown(void) {
   ord_UpdateStatistics();
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    if (b->masterId == 0xffff && b->type != 'E' && b->type != 'D' &&
-        b->type != 'F') {
+    if (b->masterId == 0xffff && b->type != gb_TRANSPORT_UMLAND && b->type != gb_TRANSPORT_STADT &&
+        b->type != gb_TRANSPORT_FERN) {
       AIMSG m2;
 
-      m2.type = 0x1b;
+      m2.type = HE_GEB_VERKAUFEN;
       m2.to = ai_PlayerChar->netId;
       m2.fromId = -1;
       m2.flags = 2;
@@ -2558,7 +2558,7 @@ void init_OpenTown(void) {
         break;
     }
     memset(&m2, 0, sizeof(m2));
-    m2.type = 0x4c;
+    m2.type = HE_MISSION_SUPERVISOR;
     m2.to = ai_Chars[i].netId;
     m2.fromId = ai_Chars[i].netId;
     m2.nIds = 0;
@@ -2570,7 +2570,7 @@ void init_OpenTown(void) {
   he_PostEvent6d();
   he_PostEvent6b();
   he_PostEvent7a();
-  he_PostEvent2b();
+  he_PostChurchServices();
   for (i = 0; i < 0x2ff; i++) {
     c = &ai_Chars[i];
     if (c->kind == 6 || c->kind == 7 || c->kind == 5 || c->kind == 3 ||
@@ -2767,7 +2767,7 @@ int init_InitTown(char *city) {
     sv_PumpNet();
     i = cm_SendGroupState();
   }
-  h = gm_BuildQuery(1, 5, 0x1c);
+  h = gm_BuildQuery(1, 5, gt_KONTOR);
   while (h != 0) {
     gm_AssignBuilding(h, ai_PlayerChar->id, ai_PlayerChar->id);
     h = gm_BuildNext();
@@ -3063,7 +3063,7 @@ int init_SetupNewGame(int n) {
   init_OpenTown();
   b = gm_FirstBuilding(1);
   if (b != 0) {
-    o = gm_Query(b->objList, 2, 6, 0, 0x115);
+    o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
     if (o != 0)
       cm_SendMoveGoodsUnchecked(o->objId, -1, ai_OwnPlayer, 480000);
   }
@@ -3196,12 +3196,12 @@ void init_NameBuildings(void) {
 
   b = gm_BuildQuery(1, 6);
   while (b != 0) {
-    if (ai_BTypesPtr[b->type].kind != 0x1c)
+    if (ai_BTypesPtr[b->type].kind != gt_KONTOR)
       strcpy(b->name, "");
     b = gm_BuildNext();
   }
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (ai_BTypesPtr[b->type].kind != 0x1c) {
+    if (ai_BTypesPtr[b->type].kind != gt_KONTOR) {
       cnt = 0;
       strcpy(b->name, "");
       for (i = 0; i < 0xc; i++) {
@@ -3327,16 +3327,16 @@ void init_GiveFirstPlayerBuildings(void) {
     if (b->type != 0 &&
         ((gm_BuildingClass(b->type) == 1 || gm_BuildingClass(b->type) == 4 ||
           gm_BuildingClass(b->type) == 2 ||
-          ((k = ai_BTypesPtr[b->type].kind) == 0x13 || k == 4)) ||
-         (k == 0x10 || (k == 5 || k == 9))) &&
-        ai_BTypesPtr[b->type].kind != 0xb) {
+          ((k = ai_BTypesPtr[b->type].kind) == 0x13 || k == gt_DIEBESGILDE)) ||
+         (k == gt_RAEUBERLAGER || (k == gt_GELDLEIHE || k == gt_LAGERHAUS))) &&
+        ai_BTypesPtr[b->type].kind != gt_WALDSTUECK) {
       int v = 64000;
       cm_BeginFieldBlock(b, b->id);
       cm_AddFieldDelta(4, 1, (char *)&b->budget - cm_FieldObject, &v);
       cm_SendFieldDeltas();
       cm_SendOwnership(b->id, c->netId, c->netId);
       cm_SendMessage3d(b, 1, 0, ai_BTypesPtr[b->type].jobs[0]);
-      cm_SendExSellObject(b->id, -1, 0x135, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
     }
     b += 1;
   }
@@ -3370,7 +3370,7 @@ int init_BuildingSceneUniverse(AIBLD *b) {
 
   k = ai_BTypesPtr[b->type].kind;
   if (init_BuildingUniverse[k] == -1) {
-    if (b != ai_FallbackBuilding && b->type != 0x1e) {
+    if (b != ai_FallbackBuilding && b->type != gb_WALDSTUECK) {
       uni = d3t_FindFreeScene();
       if (uni == -1)
         return -1;
@@ -3562,7 +3562,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
 void init_LoadTypeBScene(void) {
   AIBLD *b;
 
-  b = gm_BuildQuery(1, 5, 0xb);
+  b = gm_BuildQuery(1, 5, gt_WALDSTUECK);
   if (b != 0)
     init_BuildingSceneUniverse(b);
 }
@@ -3691,7 +3691,7 @@ void init_PlayGraveyardSound(AIBLD *bld) {
 
   gm_ClockSeason(&ai_Time_rec);
   if (bld != 0) {
-    if (gm_IsHomeType(bld) != 0 && bld->mainRoom == 0xfd && bld->type == 0x1e)
+    if (gm_IsHomeType(bld) != 0 && bld->mainRoom == ob_AUSSEN_RAUM && bld->type == gb_WALDSTUECK)
       init_PlayTownSound("AesteKnacken_s", 0x50, 8000);
   }
 }
@@ -3932,6 +3932,47 @@ void init_SetCharacterAnimations(AIBLD *b) {
    building / of its person are shown and the characters near it placed (at most 4, or 8 for the class 0x16;
    ch_List first, then the models of the ai_Chars records) */
 
+#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between init_SetCharacterAnimations and init_ShowBuildingScene), the minimum that has the fitted key (144, 16):
+   14 stores through p, 16 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_f3init_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  p[12] = a;
+  p[13] = a;
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+  gm_GoodBld[3] = a;
+  gm_GoodBld[4] = a;
+  gm_GoodBld[5] = a;
+  gm_GoodBld[6] = a;
+  gm_GoodBld[7] = a;
+  gm_GoodBld[8] = a;
+  gm_GoodBld[9] = a;
+  gm_GoodBld[10] = a;
+  gm_GoodBld[11] = a;
+  gm_GoodBld[12] = a;
+  gm_GoodBld[13] = a;
+  gm_GoodBld[14] = a;
+  gm_GoodBld[15] = a;
+}
+#endif
 void init_ShowBuildingScene(AIBLD *b, int slot) {
   AIOBJ *o, *cart;
   CHARACTER *t;
@@ -3985,7 +4026,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
                         (void (*)(D3OBJECT *))init_TextureSetHook);
     }
-    if (b->type == 0x1e && slot == 0xfd)
+    if (b->type == gb_WALDSTUECK && slot == 0xfd)
       veg_ShowPlants(b->plants);
     ai_pSceneBldg = b;
     sv_CollectGroupCharacters(b);
@@ -4098,7 +4139,7 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
 
   p = (char *)ai_BTypesPtr + (unsigned)b->type * 0x24d;
   if (o == 0)
-    o = gm_Query(b->objList, 2, 6, 0, 0xfd);
+    o = gm_Query(b->objList, 2, 6, 0, ob_AUSSEN_RAUM);
   d = d3_FindObject(0, 0xa0, 0, "contact_EINKAUF");
   if (d == 0)
     d = d3_FindObject(0, 0xa0, 0, "contact_EINKAUF_METALL");
@@ -4332,7 +4373,7 @@ int init_ParseNumberList(char *s, int *out, int n) {
   c = strchr(s, ',');
   if (0 < n) {
     do {
-      memset(buf, 0, 0x100);
+      memset(buf, 0, sizeof(buf));
       strncpy(buf, s, c - s);
       out[cnt] = atoi(buf);
       cnt++;
@@ -4363,35 +4404,35 @@ int init_LoadCityINI(char *city, int slot) {
     memset(ai_PlayerSlotsArr, 0, sizeof ai_PlayerSlotsArr);
   s = &ai_PlayerSlotsArr[slot];
   sprintf(ini, "%s%s/%s.ini", main_GfxPath, main_CitiesDir, city);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "Stadtname", "Unknown", val, 0x100,
+  GetPrivateProfileStringA("A - ALLGEMEIN", "Stadtname", "Unknown", val, sizeof(val),
                            ini);
   strcpy(s->name, val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "KartenPosition", "0,0", val, 0x100,
+  GetPrivateProfileStringA("A - ALLGEMEIN", "KartenPosition", "0,0", val, sizeof(val),
                            ini);
   init_ParseNumberList(val, &s->mapX, 2);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "Glaube", "0", val, 0x100, ini);
+  GetPrivateProfileStringA("A - ALLGEMEIN", "Glaube", "0", val, sizeof(val), ini);
   s->faith = atoi(val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "HistorieStart", "1400", val, 0x100,
+  GetPrivateProfileStringA("A - ALLGEMEIN", "HistorieStart", "1400", val, sizeof(val),
                            ini);
   s->historyStart = atoi(val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "HistorieEnde", "1400", val, 0x100,
+  GetPrivateProfileStringA("A - ALLGEMEIN", "HistorieEnde", "1400", val, sizeof(val),
                            ini);
   s->historyEnd = atoi(val);
   GetPrivateProfileStringA("A - ALLGEMEIN", "Waehrung", "ob_GOLDGULDEN", val,
-                           0x100, ini);
+                           sizeof(val), ini);
   s->moneyGood = gm_FindObjectProto(val + 3);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "Land", "0", val, 0x100, ini);
+  GetPrivateProfileStringA("A - ALLGEMEIN", "Land", "0", val, sizeof(val), ini);
   s->land = atoi(val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "Sprache", "0", val, 0x100, ini);
+  GetPrivateProfileStringA("A - ALLGEMEIN", "Sprache", "0", val, sizeof(val), ini);
   s->language = atoi(val);
-  GetPrivateProfileStringA("A - ALLGEMEIN", "KartenOffset", "0, 0", val, 0x100,
+  GetPrivateProfileStringA("A - ALLGEMEIN", "KartenOffset", "0, 0", val, sizeof(val),
                            ini);
   init_ParseNumberList(val, &s->townX, 2);
   if (slot == 0) {
     int n;
 
     n = 0;
-    GetPrivateProfileStringA("A - ALLGEMEIN", "NachbarStadt", "", val, 0x100,
+    GetPrivateProfileStringA("A - ALLGEMEIN", "NachbarStadt", "", val, sizeof(val),
                              ini);
     for (p = strtok(val, ","); p != 0 && n < 8; n++) {
       while (*p == ' ')
@@ -4402,33 +4443,33 @@ int init_LoadCityINI(char *city, int slot) {
     for (i = 0; i < n; i++)
       init_LoadCityINI(buf + i * 0x40, i + 1);
   }
-  GetPrivateProfileStringA("A - ALLGEMEIN", "MaxPlayer", "4", val, 0x100, ini);
+  GetPrivateProfileStringA("A - ALLGEMEIN", "MaxPlayer", "4", val, sizeof(val), ini);
   s->maxPlayers = atoi(val);
   for (i = 0; i < 10; i++) {
     sprintf(buf, "Einwohner_%i", i);
-    GetPrivateProfileStringA("A - EINWOHNER", buf, "1400,0", val, 0x100, ini);
+    GetPrivateProfileStringA("A - EINWOHNER", buf, "1400,0", val, sizeof(val), ini);
     init_ParseNumberList(val, nums, 2);
     s->inhabitants[i].year = nums[0];
     s->inhabitants[i].value = nums[1];
   }
   for (i = 0; i < 10; i++) {
     sprintf(buf, "Prunk_%i", i);
-    GetPrivateProfileStringA("A - PRUNK", buf, "1400,0", val, 0x100, ini);
+    GetPrivateProfileStringA("A - PRUNK", buf, "1400,0", val, sizeof(val), ini);
     init_ParseNumberList(val, nums, 2);
     s->splendour[i].year = nums[0];
     s->splendour[i].value = nums[1];
   }
   GetPrivateProfileStringA("B - WETTER", "Regenwahrscheinlichkeit", "0,0,0,0",
-                           val, 0x100, ini);
+                           val, sizeof(val), ini);
   init_ParseNumberList(val, s->rainChance, 4);
   GetPrivateProfileStringA("B - WETTER", "Schneewahrscheinlichkeit", "0,0,0,0",
-                           val, 0x100, ini);
+                           val, sizeof(val), ini);
   init_ParseNumberList(val, s->snowChance, 4);
   GetPrivateProfileStringA("B - WETTER", "Zufrierenwahrscheinlichkeit", "0",
-                           val, 0x100, ini);
+                           val, sizeof(val), ini);
   s->freezeChance = atoi(val);
   GetPrivateProfileStringA("C - PRIVILEGIEN", "Privilegien",
-                           "0,0,0,0,0,0,0,0,0,0,0", val, 0x100, ini);
+                           "0,0,0,0,0,0,0,0,0,0,0", val, sizeof(val), ini);
   init_ParseNumberList(val, nums, 11);
   for (i = 0; i < 11; i++)
     s->privileges[i] = nums[i];
@@ -4438,7 +4479,7 @@ int init_LoadCityINI(char *city, int slot) {
     for (k = 0; k < 8; k++) {
       i = 0;
       sprintf(buf, "Umland%i", k);
-      GetPrivateProfileStringA("E - UMLAND", buf, "", val, 0x100, ini);
+      GetPrivateProfileStringA("E - UMLAND", buf, "", val, sizeof(val), ini);
       p = strtok(val, ",");
       for (; p != 0 && i < 10; i++) {
         while (*p == ' ')
@@ -4454,28 +4495,28 @@ int init_LoadCityINI(char *city, int slot) {
     }
   }
   GetPrivateProfileStringA("F - GESETZE", "Verfassungsgesetze", "0,0,0,0", val,
-                           0x100, ini);
+                           sizeof(val), ini);
   init_ParseNumberList(val, s->constitutionLaws, 12);
   GetPrivateProfileStringA("F - GESETZE", "Finanzgesetze", "0,0,0,0", val,
-                           0x100, ini);
+                           sizeof(val), ini);
   init_ParseNumberList(val, s->financeLaws, 12);
-  GetPrivateProfileStringA("F - GESETZE", "Strafgesetze", "0,0,0,0", val, 0x100,
+  GetPrivateProfileStringA("F - GESETZE", "Strafgesetze", "0,0,0,0", val, sizeof(val),
                            ini);
   init_ParseNumberList(val, s->penalLaws, 12);
   GetPrivateProfileStringA("F - GESETZE", "Gildengesetze", "0,0,0,0", val,
-                           0x100, ini);
+                           sizeof(val), ini);
   init_ParseNumberList(val, s->guildLaws, 12);
   GetPrivateProfileStringA("F - GESETZE", "Kirchengesetze", "0,0,0,0", val,
-                           0x100, ini);
+                           sizeof(val), ini);
   init_ParseNumberList(val, s->churchLaws, 12);
   GetPrivateProfileStringA("F - GESETZE", "DiebeRaeubergesetze", "0,0,0,0", val,
-                           0x100, ini);
+                           sizeof(val), ini);
   init_ParseNumberList(val, s->thiefLaws, 12);
   {
     char sep[] = ",";
 
     i = 0;
-    GetPrivateProfileStringA("KONTOR", "Import", "", val, 0x100, ini);
+    GetPrivateProfileStringA("KONTOR", "Import", "", val, sizeof(val), ini);
     p = strtok(val, sep);
     for (; p != 0 && i < 16; i++) {
       while (isspace(*p))
@@ -4488,7 +4529,7 @@ int init_LoadCityINI(char *city, int slot) {
     char sep[] = ",";
 
     i = 0;
-    GetPrivateProfileStringA("KONTOR", "Export", "", val, 0x100, ini);
+    GetPrivateProfileStringA("KONTOR", "Export", "", val, sizeof(val), ini);
     p = strtok(val, sep);
     for (; p != 0 && i < 16; i++) {
       while (isspace(*p))

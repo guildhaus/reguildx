@@ -74,7 +74,7 @@ typedef struct
   AIJOB *ev;    /* 0x8, the attack event */
   AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
-typedef union HESOLDMSG { /* the data of the sys message 4 he_RunSale sends: an hour from now as AITIME, of
+typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
                              original's order) */
   AITIME due;
@@ -148,7 +148,7 @@ int he_RegisterEventTypeA2();
 #include "mission.h"
 #include "rmsg.h"
 #define HE_BARD_MARK                                                           \
-  0x68427244 /* 'DrBh': he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
+  'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
@@ -165,7 +165,7 @@ typedef struct
   0x700408 /* the partner-chain flags the plunder event's victim search passes \
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
-  0x66675073 /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+  'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
 /* dcp unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
@@ -180,7 +180,7 @@ int sprintf(char *buf, const char *fmt, ...);
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);
 void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowTavernHelperNews(struct AICHAR *param_1, struct AICHAR *param_2,
+void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
                              int param_3);
 unsigned int ai_MarriageTest(int param_1, int param_2);
 void gm_ChangeRelationToJobs(unsigned short a, int b);
@@ -370,7 +370,7 @@ void he_RunGraveyardTheft(AIJOB *ev);
 
 /* 0x573260, registers the event type 0xa2 (called by 0x53d4b0): the pair (0x573280, 0x5732d0); 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypeA2(void) {
-  return he_SetEventHandlers(0xa2, he_AllocCouncil, he_RunCouncil) != 0;
+  return he_SetEventHandlers(HE_HANSE_POLITIK, he_AllocCouncil, he_RunCouncil) != 0;
 }
 /* 0x573280, the alloc of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (AIJOB.opts & 4) or
    while the hour (ai_Time_rec.hour) is 0xa or less; else the due clock AIJOB.end = now + 24 hours (0x4fe140), its hour 0xa,

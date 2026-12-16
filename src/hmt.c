@@ -154,11 +154,11 @@ int hmt_CreateBinaryFile(void) {
   GetModuleFileNameA(main_pInstance, path, 0x104);
   strrchr(path, '\\')[1] = 0;
   strcat(path, "historical.ini");
-  GetPrivateProfileStringA("main", "kcnt", "", buf, 0x100, path);
+  GetPrivateProfileStringA("main", "kcnt", "", buf, sizeof(buf), path);
   h.nk = atoi(buf);
   if (h.nk <= 0)
     return -1;
-  GetPrivateProfileStringA("main", "pcnt", "", buf, 0x100, path);
+  GetPrivateProfileStringA("main", "pcnt", "", buf, sizeof(buf), path);
   h.np = atoi(buf);
   if (h.np <= 0)
     return -1;
@@ -174,25 +174,25 @@ int hmt_CreateBinaryFile(void) {
   for (i = 0; i < h.nk; i++) {
     h.k[i].idx = n++;
     sprintf(sec, "k_%i", i);
-    GetPrivateProfileStringA(sec, "begin", "-1", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "begin", "-1", buf, sizeof(buf), path);
     h.k[i].begin = atoi(buf);
-    GetPrivateProfileStringA(sec, "vname", "", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "vname", "", buf, sizeof(buf), path);
     strncpy(h.k[i].vname, buf, 0xf);
-    GetPrivateProfileStringA(sec, "nname", "", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "nname", "", buf, sizeof(buf), path);
     strncpy(h.k[i].nname, buf, 0xf);
-    GetPrivateProfileStringA(sec, "end", "-1", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "end", "-1", buf, sizeof(buf), path);
     h.k[i].end = atoi(buf);
   }
   for (i = 0; i < h.np; i++) {
     h.p[i].idx = n++;
     sprintf(sec, "p_%i", i);
-    GetPrivateProfileStringA(sec, "begin", "-1", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "begin", "-1", buf, sizeof(buf), path);
     h.p[i].begin = atoi(buf);
-    GetPrivateProfileStringA(sec, "vname", "", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "vname", "", buf, sizeof(buf), path);
     strncpy(h.p[i].vname, buf, 0xf);
-    GetPrivateProfileStringA(sec, "nname", "", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "nname", "", buf, sizeof(buf), path);
     strncpy(h.p[i].nname, buf, 0xf);
-    GetPrivateProfileStringA(sec, "end", "-1", buf, 0x100, path);
+    GetPrivateProfileStringA(sec, "end", "-1", buf, sizeof(buf), path);
     h.p[i].end = atoi(buf);
   }
   if (hmt_WriteBinaryFile(&h) != 0)
@@ -220,7 +220,7 @@ int hmt_WriteBinaryFile(HMTFILE *h) {
   VFSFILE *f;
   int i;
 
-  magic = 0x68466153;
+  magic = 'hFaS';
   f = vfs_Tfopen("/gamedata/ai/historical.dfn", "wb", vfs_Root);
   if (f != 0) {
     if (HMT_FW(&magic, 4, 1, f) && HMT_FW(&h->np, 4, 1, f) &&
@@ -275,11 +275,11 @@ int hmt_ReadBinaryFile(HMTFILE *h) {
   VFSFILE *f;
   int i;
 
-  magic = 0x68466153;
+  magic = 'hFaS';
   f = vfs_Tfopen("/gamedata/ai/historical.dfn", "rb", vfs_Root);
   i = 0;
   if (f != 0) {
-    if (HMT_FR(&magic, 4, 1, f) && magic == 0x68466153 &&
+    if (HMT_FR(&magic, 4, 1, f) && magic == 'hFaS' &&
         HMT_FR(&h->np, 4, 1, f) && HMT_FR(&h->nk, 4, 1, f) && h->np > 0 &&
         h->nk > 0) {
       if (h->k != 0) {
@@ -520,7 +520,7 @@ void hmt_Election(void) {
           cm_SendSetField(c->netId, 0x1cc, 4, office, 0);
           if (c->kind == 6 || c->kind == 7) {
             txt_Format(text, TXT_NEW_AMT_ANNOUNCE,
-                       (c->sex ? 0x27b : 0x253) + type);
+                       (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + type);
             he_ShowNews(c->netId, -1, text, 0, 0x5fd, "_NACHRICHTEN_NEU_14");
           }
         }
@@ -625,7 +625,7 @@ void hmt_DecideElection(void) {
           if (win->kind == 6 || win->kind == 7 || win->kind == 5) {
             AIMSG msg;
 
-            msg.type = 0xa5;
+            msg.type = HE_REICHSAMT_VERGABE;
             msg.to = win->netId;
             msg.time = ai_Time_rec;
             msg.fromId = -1;
@@ -736,9 +736,9 @@ void hmt_FillCouncils(void) {
 int hmt_Load(void *f, int version) {
   int ok = 0;
 
-  if (ls_Read(&hmt_CurrentPerson, 4, 1, f) && ls_Read(&hmt_Person, 4, 1, f) &&
-      ls_Read(&hmt_CurrentEvent, 4, 1, f) && ls_Read(&hmt_Event, 4, 1, f) &&
-      ls_Read(&hmt_PendingElection, 4, 1, f))
+  if (ls_Read(&hmt_CurrentPerson, sizeof(hmt_CurrentPerson), 1, f) && ls_Read(&hmt_Person, sizeof(hmt_Person), 1, f) &&
+      ls_Read(&hmt_CurrentEvent, sizeof(hmt_CurrentEvent), 1, f) && ls_Read(&hmt_Event, sizeof(hmt_Event), 1, f) &&
+      ls_Read(&hmt_PendingElection, sizeof(hmt_PendingElection), 1, f))
     ok = 1;
   if (!ok) {
     hmt_CurrentPerson = -1;

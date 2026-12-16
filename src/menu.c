@@ -96,7 +96,7 @@ int ai_ListFiles(char *dirPath, const char *ext, FILEREC *records) {
       name = vfs_DirName(dir, i);
       dot = strrchr(name, '.');
       if (dot != 0)
-        strncpy(foundExt, dot, 0x20);
+        strncpy(foundExt, dot, sizeof(foundExt));
       if (strcmpi(foundExt, ext) == 0) {
         strcpy(out, name);
         sprintf(out + 0x100, "%s/%s", dirPath, name);
@@ -536,15 +536,15 @@ void ai_FillSaveSlots(int view, int form, SAVESLOTVIEW *slots, FILEREC *files,
     io_PrintText(TXT_OPTIONEN_LOAD_GAME_SLOT_INFO + 1,
                  (hdr.char09 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
                      hdr.char0d,
-                 hdr.charText1, (hdr.char09 ? 0x18f : 0x130) + hdr.char164,
-                 (hdr.char09 ? 0x27b : 0x253) + hdr.char166, timebuf,
+                 hdr.charText1, (hdr.char09 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) + hdr.char164,
+                 (hdr.char09 ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + hdr.char166, timebuf,
                  txt_Ptrs[TXT_OPTIONEN_STUFEN_SCHWIERIGKEIT + hdr.difficulty]);
   }
-  memset(ai_ScrImage_arr, 0, 0x9600);
+  memset(ai_ScrImage_arr, 0, sizeof(ai_ScrImage_arr));
   for (i = 0; i < 0x10; i++) {
     if (slots[i].win != -1)
       continue;
-    memset(&req, 0, 0x210);
+    memset(&req, 0, sizeof(req));
     sprintf(req.name, txt_Ptrs[TXT_OPTIONEN_LOAD_GAME_SLOT_INFO_LEER + 1], i);
     slot = ai_RegisterSaveSlot(0x10, slots, i, &req);
     if (slot == -1)
@@ -793,7 +793,7 @@ int ai_SaveOptionWindow(int *image) {
                   (intptr_t)txt_Ptrs[TXT_OPTIONEN_SAVE_GAME_OVERWRITE],
                   0x101) != 0) {
             sprintf(name, "Gamedata/saves/GILDE_SAVEGAME_%i.SAV", i);
-            memcpy(ai_ScrImage_arr, image, 0x9600);
+            memcpy(ai_ScrImage_arr, image, sizeof(ai_ScrImage_arr));
             ls_SaveSlot = i;
             view = sv_OpenMessageBox(
                 (intptr_t)txt_Ptrs[TXT_OPTIONEN_SAVE_GAME_WARTEN], 0);
@@ -1089,7 +1089,7 @@ void ai_LoadOptions(void) {
   v = GetPrivateProfileIntA("Game", "show_geb_info", 1, ai_OptionsFileArray);
   ai_GameSwitches.byte[3] = v;
   ai_GameSwitches.byte[0] = 0;
-  GetPrivateProfileStringA("Game", "stadt", "Augsburg", ai_TownName, 0x40,
+  GetPrivateProfileStringA("Game", "stadt", "Augsburg", ai_TownName, sizeof(ai_TownName),
                            ai_OptionsFileArray);
   v = GetPrivateProfileIntA("Game", "historie", 0, ai_OptionsFileArray);
   ai_OptionHistorie = v;

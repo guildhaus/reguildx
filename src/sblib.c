@@ -111,7 +111,7 @@ void sb_Exit(void) {
 
 void sb_Update(void) {
   int i, done;
-  unsigned int now, el, fl;
+  unsigned int now, el;
   SBSAMPLE *s;
 
   if (!sb_Driver)
@@ -138,15 +138,14 @@ void sb_Update(void) {
                 sfx_SetSampleVolume(
                     s->handle, (int)((float)(s->fadestart - now + sb_FadeTime) /
                                      sb_FadeTime * s->volume));
-            } else if (s->flags & 2) {
-              sfx_EndSample(s->handle);
-              /* the original stores the flags twice; the volatile store keeps VC6 from merging them */
-              fl = s->flags | 8;
-              s->volatileFlags = fl;
-              s->fadestart = 0;
-              s->flags = fl & ~3;
             } else {
-              sfx_SetSampleVolume(s->handle, s->volume);
+              /* the fade ends: VC6 copies the shared tail into both branches, so the stop branch stores
+                 flags twice (0x425e6e, 0x425e73) */
+              if (s->flags & 2) {
+                sfx_EndSample(s->handle);
+                s->flags |= 8;
+              } else
+                sfx_SetSampleVolume(s->handle, s->volume);
               s->flags &= ~3;
               s->fadestart = 0;
             }
@@ -474,7 +473,7 @@ int sb_LoadEntry(SBBANK *bank, SBENTRY *e) {
     if (f) {
       if (fseek(f, e->offset, SEEK_SET) == 0) {
         if (e->type == 1) {
-          if (fread(&hdr, 12, 1, f) == 1) {
+          if (fread(&hdr, sizeof(hdr), 1, f) == 1) {
             if (sb_Mem - sb_Used < hdr.len + 12)
               sb_FreeMemory(hdr.len + 12);
             p = d = mem_Alloc(hdr.len + 12, "sb_LoadEntry");
@@ -497,7 +496,7 @@ int sb_LoadEntry(SBBANK *bank, SBENTRY *e) {
           } else
             ret = -1;
           e->data = p;
-        } else if (e->type == 2 && fread(&vhdr, 12, 1, f) == 1) {
+        } else if (e->type == 2 && fread(&vhdr, sizeof(vhdr), 1, f) == 1) {
           if (sb_Mem - sb_Used < vhdr.len + 12)
             ret = sb_FreeMemory(vhdr.len + 12);
           p = v = mem_Alloc(vhdr.len + 12, "sb_LoadEntry");
@@ -557,8 +556,8 @@ SBBANK *sb_LoadSampleBank(char *name, int preload) {
       if (fread(&hdr, sizeof(SBBANK), 1, f) == 1 &&
           (bank = mem_Alloc(hdr.count * sizeof(SBENTRY) + sizeof(SBBANK),
                             "sb_LoadSampleBank")) != NULL) {
-        strncpy(bank->name, hdr.name, 50);
-        strncpy(bank->path, path, 256);
+        strncpy(bank->name, hdr.name, sizeof(bank->name));
+        strncpy(bank->path, path, sizeof(bank->path));
         bank->count = hdr.count;
         bank->next = NULL;
         bank->entries = (SBENTRY *)(bank + 1);

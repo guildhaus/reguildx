@@ -582,7 +582,7 @@ int ai_TokenBestInn(int mode, G12ROW *row, int k, char *fmt, char *out) {
     if (pick == 0)
       return 0;
   } else {
-    for (b = gm_BuildQuery(1, 5, 0x16); b != 0; b = gm_BuildNext()) {
+    for (b = gm_BuildQuery(1, 5, gt_WIRTSHAUS); b != 0; b = gm_BuildNext()) {
       v = gm_EquipmentValue(b, b->level);
       if (v > best) {
         pick = b;
@@ -639,7 +639,7 @@ int ai_TokenCityTreasury(int mode, G12ROW *row, int k, char *fmt, char *out) {
   b = gm_FirstBuilding(1);
   if (b == 0)
     return 0;
-  o = gm_Query(b->objList, 2, 6, 0, 0x115);
+  o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
   if (o == 0)
     return 0;
   for (o = gm_Query(o->list, 1, 5); o != 0; o = gm_QueryNext()) {
@@ -987,7 +987,7 @@ int ai_CommandFest(G12ROW *row, int slot, char *fmt) {
     return 0;
   if (atoi(fmt + 1) > 0) {
     memset(&msg, 0, sizeof(msg));
-    msg.type = 0x53;
+    msg.type = HE_EVT_STADTFEST;
     msg.to = ai_PlayerChar->netId;
     msg.fromId = -1;
     msg.flags = 1;
@@ -1009,7 +1009,7 @@ int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
   int i;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x7f;
+  msg.type = HE_MEISTER_PRUEFUNG_ANGEBOT;
   msg.time = ai_Time_rec;
   msg.fromId = -1;
   msg.time.hour = 8;
@@ -1031,7 +1031,7 @@ int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x7d;
+  msg.type = HE_AUFRUHR;
   msg.to = ai_PlayerChar->netId;
   msg.fromId = -1;
   msg.flags = 1;
@@ -1051,7 +1051,7 @@ int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x4e;
+  msg.type = HE_EVT_GROSS_BRAND;
   msg.to = ai_PlayerChar->netId;
   msg.fromId = -1;
   msg.car = -1;
@@ -1069,7 +1069,7 @@ int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x50;
+  msg.type = HE_EVT_WIRBELSTURM;
   msg.to = ai_PlayerChar->netId;
   msg.fromId = -1;
   msg.car = -1;
@@ -1110,7 +1110,7 @@ int ai_CommandCityTreasury(G12ROW *row, int slot, char *fmt) {
       bld = gm_FirstBuilding(1);
       if (bld == 0)
         return 0;
-      o = gm_Query(bld->objList, 2, 6, 0, 0x115);
+      o = gm_Query(bld->objList, 2, 6, 0, ob_STADTKASSE);
       if (o == 0)
         return 0;
       for (g = gm_Query(o->list, 1, 5); g != 0; g = gm_QueryNext()) {
@@ -1144,7 +1144,7 @@ int ai_CommandWealthTax(G12ROW *row, int slot, char *fmt) {
   bld = gm_FirstBuilding(1);
   if (bld == 0)
     return 0;
-  o = gm_Query(bld->objList, 2, 6, 0, 0x115);
+  o = gm_Query(bld->objList, 2, 6, 0, ob_STADTKASSE);
   if (o == 0)
     return 0;
   if (*fmt != '-')
@@ -1512,7 +1512,7 @@ int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
     return 1;
   m = max(min(m, n / 3), 1);
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x81;
+  msg.type = HE_BEKEHRUNG;
   msg.to = ai_PlayerChar->netId;
   msg.ch = rel;
   msg.fromId = -1;
@@ -1532,7 +1532,7 @@ int ai_CommandRiot(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x7d;
+  msg.type = HE_AUFRUHR;
   msg.to = ai_PlayerChar->netId;
   msg.fromId = -1;
   msg.flags = 1;
@@ -1562,7 +1562,7 @@ int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt) {
     amt_SendOfficeMessage(o.idx, 0, 0, 4, 0xff);
   atoi(fmt + 1);
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x80;
+  msg.type = HE_VERZOEGERUNG;
   msg.to = ai_PlayerChar->netId;
   msg.fromId = -1;
   msg.flags = 2;
@@ -1671,7 +1671,7 @@ int ai_CommandMercenariesPlunder(G12ROW *row, int slot, char *fmt) {
     if (ai_IsLivingPlayer((unsigned short)i)) {
       memset(&msg, 0, sizeof(msg));
       t.hour = i % 4 + 10;
-      msg.type = 0x57;
+      msg.type = HE_EVT_SOELDNER_PLUENDERN;
       msg.to = ai_Chars[i].netId;
       msg.fromId = ai_Chars[i].netId;
       msg.flags = 1;
@@ -1696,7 +1696,7 @@ int ai_CommandMercenariesMaraud(G12ROW *row, int slot, char *fmt) {
     if (ai_IsLivingPlayer((unsigned short)i)) {
       memset(&msg, 0, sizeof(msg));
       t.hour = i % 4 + 13;
-      msg.type = 0x58;
+      msg.type = HE_EVT_SOELDNER_MARODIEREN;
       msg.to = ai_Chars[i].netId;
       msg.fromId = ai_Chars[i].netId;
       msg.flags = 1;
@@ -1727,7 +1727,7 @@ int ai_CommandRemoteTradeRaider(G12ROW *row, int slot, char *fmt) {
   n = atoi(p);
   if (n > 0) {
     memset(&msg, 0, sizeof(msg));
-    msg.type = 0x51;
+    msg.type = HE_EVT_RAUBRITTER;
     msg.to = ai_PlayerChar->netId;
     msg.fromId = -1;
     msg.flags = 0x12;
@@ -1752,7 +1752,7 @@ int ai_CommandViewDonation(G12ROW *row, int slot, char *fmt) {
   for (i = 0; i < 0x300 && n < 8; i++) {
     if (ai_IsLivingHuman((unsigned short)i)) {
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x54;
+      msg.type = HE_EVT_SPENDE;
       msg.to = ai_Chars[i].netId;
       msg.fromId = ai_Chars[i].netId;
       msg.flags = 9;
@@ -1778,7 +1778,7 @@ int ai_CommandParticipation(G12ROW *row, int slot, char *fmt) {
   for (i = 0; i < 0x300 && n < 8; i++) {
     if (ai_IsLivingHuman((unsigned short)i)) {
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x55;
+      msg.type = HE_EVT_BETEILIGUNG_MSG;
       msg.to = ai_Chars[i].netId;
       msg.fromId = ai_Chars[i].netId;
       msg.flags = 9;
@@ -1821,7 +1821,7 @@ int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
     if (memcmp(key, name, strlen(name)) == 0) {
       hst_KeyNext = pos + 6;
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x52;
+      msg.type = HE_EVT_KOMMENTARE;
       msg.to = ai_PlayerChar->netId;
       msg.car = pos - hst_KeyFirst;
       msg.fromId = -1;
@@ -1849,7 +1849,7 @@ int ai_CommandPlague(G12ROW *row, int slot, char *fmt) {
   n = atoi(fmt + 1);
   n = max(min(10, n), 1);
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x59;
+  msg.type = HE_EVT_PEST;
   msg.to = ai_PlayerChar->netId;
   msg.car = n;
   msg.fromId = -1;
@@ -2611,11 +2611,11 @@ int hst_ParseDate(int k, int mode, int *year, char *name) {
     case 0:
       txt_Format(name, (intptr_t)"%s, %i %s %i",
                  ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.day,
-                 date.month + 0x4f, date.year);
+                 date.month + (TXT_MONATSNAMEN - 1), date.year);
       break;
     case 1:
       txt_Format(name, (intptr_t)"%s, %s %i",
-                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.month + 0x4f,
+                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.month + (TXT_MONATSNAMEN - 1),
                  date.year);
       break;
     case 2:

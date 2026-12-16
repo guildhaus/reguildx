@@ -127,18 +127,18 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
     ls_IdsToRefs();
     return 0;
   }
-  vfs_fwrite(&ai_NextObjectId, 4, 1, f);
-  vfs_fwrite(&ai_EventId, 4, 1, f);
-  vfs_fwrite(&ai_Time_rec, 0xe, 1, f);
+  vfs_fwrite(&ai_NextObjectId, sizeof(ai_NextObjectId), 1, f);
+  vfs_fwrite(&ai_EventId, sizeof(ai_EventId), 1, f);
+  vfs_fwrite(&ai_Time_rec, sizeof(ai_Time_rec), 1, f);
   vfs_fwrite(&ai_OwnPlayer, 1, 1, f);
-  vfs_fwrite(&ai_PlayerChar->netId, 4, 1, f);
-  vfs_fwrite(&ai_NextCharNumber, 4, 1, f);
-  vfs_fwrite(&ai_NextPlayerNumber, 4, 1, f);
-  vfs_fwrite(&ai_CharCount, 4, 1, f);
-  vfs_fwrite(&ls_SpareInt, 4, 1, f);
+  vfs_fwrite(&ai_PlayerChar->netId, sizeof(ai_PlayerChar->netId), 1, f);
+  vfs_fwrite(&ai_NextCharNumber, sizeof(ai_NextCharNumber), 1, f);
+  vfs_fwrite(&ai_NextPlayerNumber, sizeof(ai_NextPlayerNumber), 1, f);
+  vfs_fwrite(&ai_CharCount, sizeof(ai_CharCount), 1, f);
+  vfs_fwrite(&ls_SpareInt, sizeof(ls_SpareInt), 1, f);
   vfs_fwrite(&ai_UpdateInfo, sizeof(AIUPDATE), 1, f); /* 0xf89580 */
-  vfs_fwrite(&ai_NextPartyId, 4, 1, f);
-  vfs_fwrite(&ai_NextCrimeId, 4, 1, f);
+  vfs_fwrite(&ai_NextPartyId, sizeof(ai_NextPartyId), 1, f);
+  vfs_fwrite(&ai_NextCrimeId, sizeof(ai_NextCrimeId), 1, f);
 #define LS_STEP(fn)                                                            \
   if (fn(f) == 0) {                                                            \
     vfs_fclose(f);                                                             \
@@ -207,7 +207,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   shot = (unsigned char *)mem_Alloc(0xe100, "ls:tmp");
   version = 0x1005a;
   ls_Version = 0x1005a;
-  if (vfs_fwrite(&version, 4, 1, f) <= 0)
+  if (vfs_fwrite(&version, sizeof(version), 1, f) <= 0)
     return 0;
   if (vfs_fwrite(&flags, 1, 1, f) <= 0)
     return 0;
@@ -217,15 +217,15 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   hdr.playerWords[1] = slot->mapY;
   hdr.playerByte = slot->maxPlayers;
   hdr.players = ai_NumPlayers;
-  if (vfs_fwrite(hdr.player, 0x20, 1, f) <= 0)
+  if (vfs_fwrite(hdr.player, sizeof(hdr.player), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(hdr.playerWords, 8, 1, f) <= 0)
+  if (vfs_fwrite(hdr.playerWords, sizeof(hdr.playerWords), 1, f) <= 0)
     return 0;
   if (vfs_fwrite(&hdr.playerByte, 1, 1, f) <= 0)
     return 0;
   if (vfs_fwrite(&hdr.players, 1, 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&ai_Time_rec, 0xe, 1, f) <= 0)
+  if (vfs_fwrite(&ai_Time_rec, sizeof(ai_Time_rec), 1, f) <= 0)
     return 0;
   if (ai_PlayerId != 0xffff) {
     if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x30, 0x10, 1, f) <= 0)
@@ -243,12 +243,12 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0xd, 1, 1, f) <= 0)
       return 0;
     worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_OwnPlayer);
-    if (vfs_fwrite(&worth, 4, 1, f) <= 0)
+    if (vfs_fwrite(&worth, sizeof(worth), 1, f) <= 0)
       return 0;
     if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 9, 1, 1, f) <= 0)
       return 0;
   } else {
-    if (vfs_fwrite(noText, 0x10, 1, f) <= 0)
+    if (vfs_fwrite(noText, sizeof(noText), 1, f) <= 0)
       return 0;
     if (vfs_fwrite(&noJob, 1, 1, f) <= 0)
       return 0;
@@ -256,7 +256,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
       return 0;
     if (vfs_fwrite(&noByteD, 1, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&worth, 4, 1, f) <= 0)
+    if (vfs_fwrite(&worth, sizeof(worth), 1, f) <= 0)
       return 0;
     if (vfs_fwrite(&noByte9, 1, 1, f) <= 0)
       return 0;
@@ -269,14 +269,14 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     ref = ai_FallbackBuilding->id;
   else
     ref = -1;
-  vfs_fwrite(&ref, 4, 1, f);
+  vfs_fwrite(&ref, sizeof(ref), 1, f);
   if (sv_PanelShown != 0)
     ref = sv_PanelShown->objId;
   else
     ref = -1;
-  vfs_fwrite(&ref, 4, 1, f);
+  vfs_fwrite(&ref, sizeof(ref), 1, f);
   for (i = 0; i < 8; i++)
-    vfs_fwrite(&cm_SaveAcks[i][1], 4, 1, f);
+    vfs_fwrite(&cm_SaveAcks[i][1], sizeof(cm_SaveAcks[i][1]), 1, f);
   for (y = 0; y < 0x78; y++) {
     for (x = 0; x < 0xa0; x++) {
       dd_SplitRGB(ai_ScrImage_arr[k], shot + k * 3, shot + k * 3 + 1,
@@ -288,7 +288,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     return 0;
   if (shot != 0)
     mem_Free(shot);
-  vfs_fwrite(&ai_Difficulty, 4, 1, f);
+  vfs_fwrite(&ai_Difficulty, sizeof(ai_Difficulty), 1, f);
   vfs_fwrite(ls_stPathSave.path, 0x60, 1, f);
   return 1;
 }
@@ -443,7 +443,7 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(&b->flags5aw, 2)
       LS_W(&b->level, 1)
       c = b->type;
-      if (c == 0x1e) {
+      if (c == gb_WALDSTUECK) {
         for (j = 0; j < 0x40; j++) {
           LS_W(&b->plants[j].id, 4)
           LS_W(&b->plants[j].bldId, 4)
@@ -454,10 +454,10 @@ int ls_WriteBuildings(VFSFILE *f) {
           LS_W(&b->plants[j].size, 1)
           LS_W(&b->plants[j].state, 1)
         }
-      } else if (c == 'H' || c == 'I' || c == 'J') {
+      } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
         if (gv_WriteGraveyard(f, b) == 0)
           return 0;
-      } else if (c == 'K' || c == 'L' || c == 'M') {
+      } else if (c == gb_DOMIZIL || c == gb_BURG || c == gb_SCHLOSS) {
         if (ahm_WriteRecord(f, b) == 0)
           return 0;
       } else {
@@ -824,7 +824,7 @@ int ls_WritePlayerSlots(VFSFILE *f) {
   GMBLOCK *b;
 
   n = 0x55;
-  if (vfs_fwrite(&n, 4, 1, f) <= 0)
+  if (vfs_fwrite(&n, sizeof(n), 1, f) <= 0)
     return 0;
   for (n = 0; n < 5; n++) {
     b = &gm_StockBlocks_abu7[n];
@@ -1069,7 +1069,7 @@ int ls_WriteParties(VFSFILE *f) {
       LS_W(&p->thing, 4)
       LS_W(&p->flags, 1)
       LS_W(&p->used, 1)
-      if (vfs_fwrite(p->members, 4, 0x10, f) <= 0)
+      if (vfs_fwrite(p->members, sizeof(int), 0x10, f) <= 0)
         return 0;
       LS_W(&p->offerKind, 1)
       LS_W(&p->eventId, 0x98)
@@ -1488,8 +1488,8 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->flags5aw, 2)
     LS_R(&b->level, 1)
     c = b->type;
-    if (c == 0x1e) {
-      b->plants = mem_Alloc(0x600, "f3g:PlantMap");
+    if (c == gb_WALDSTUECK) {
+      b->plants = mem_Alloc(0x40 * sizeof(G15PLANT), "f3g:PlantMap");
       for (j = 0; j < 0x40; j++) {
         LS_R(&b->plants[j].id, 4)
         LS_R(&b->plants[j].bldId, 4)
@@ -1501,7 +1501,7 @@ int ls_ReadBuildings(VFSFILE *f) {
         LS_R(&b->plants[j].state, 1)
         b->plants[j].obj = 0;
       }
-    } else if (c == 'H' || c == 'I' || c == 'J') {
+    } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
       if (ls_Version >= 0x10047) {
         if (gv_ReadGraveyard((void *)f, b) == 0)
           return 0;
@@ -1509,13 +1509,13 @@ int ls_ReadBuildings(VFSFILE *f) {
         LS_R(b->kindData, 0x30)
         b->yard = gv_AllocGraveyard(b);
       }
-    } else if (c == 'K' || c == 'L' || c == 'M') {
+    } else if (c == gb_DOMIZIL || c == gb_BURG || c == gb_SCHLOSS) {
       if (ls_Version >= 0x10049) {
         if (ahm_ReadRecord((void *)f, b) == 0)
           return 0;
       } else {
         LS_R(b->kindData, 0x30)
-        b->ahm = (struct AHMREC *)mem_Alloc(0x3c, "AHM_INFO");
+        b->ahm = (struct AHMREC *)mem_Alloc(sizeof(AHMREC), "AHM_INFO");
         b->ahm->id = -1;
       }
     } else {
@@ -1524,7 +1524,7 @@ int ls_ReadBuildings(VFSFILE *f) {
     if (ls_Version >= 0x10043) {
       LS_R(&b->workSet, 0x10)
     } else {
-      memset(&b->workSet, 0, 0x10);
+      memset(&b->workSet, 0, sizeof(b->workSet));
       b->workSet.target = -1;
       b->workSet.flags |= 1;
     }
@@ -1788,7 +1788,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       bld = gm_BuildQuery(1, 1, ch->group);
       if (bld != 0) {
         part = gm_Query(bld->objList, 2, 6, 1, ch->scriptGroup);
-        if (part != 0 && part->id != 0xfd)
+        if (part != 0 && part->id != ob_AUSSEN_RAUM)
           uni = init_ObjectSceneUniverse(part);
         else
           uni = init_BuildingSceneUniverse(bld);
@@ -1842,11 +1842,11 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         init_HookObject(ch->obj, o, 1);
         sprintf(ch->obj->name, "sp_%i", o->objId);
         o->sceneObj = ch;
-        if (o->id == 0x134)
+        if (o->id == ob_KARREN)
           cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_klein");
-        else if (o->id == 0x135)
+        else if (o->id == ob_KARREN_MITTEL)
           cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_mittel");
-        else if (o->id == 0x136)
+        else if (o->id == ob_KARREN_GROSS)
           cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_GROSS");
         else
           cart = 0;
@@ -1920,7 +1920,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         bld = gm_BuildQuery(1, 1, a->args[1]);
         if (bld != 0) {
           part = gm_Query(bld->objList, 2, 6, 1, a->args[2]);
-          if (part != 0 && part->id != 0xfd)
+          if (part != 0 && part->id != ob_AUSSEN_RAUM)
             uni = init_ObjectSceneUniverse(part);
           else
             uni = init_BuildingSceneUniverse(bld);
@@ -2166,10 +2166,10 @@ int ls_ReadEventTables(VFSFILE *f) {
         if (ls_Read(tb, rec->textSize, 1, f) == 0)
           return 0;
       }
-      if (rec->kind == 0xc) {
+      if (rec->kind == HE_OBJEKT_BAUEN) {
         LS_R(&rec->u, size2)
         rec->alwin = (char *)mem_Alloc(0x58, "f3_alwin_t:d");
-      } else if (rec->kind == 0xd) {
+      } else if (rec->kind == HE_GEBAEUDE_BAUEN) {
         LS_R(&rec->u, size2)
         rec->idbc = -1;
         if (rec->stage == 6)
@@ -2226,7 +2226,7 @@ int ls_ReadParties(VFSFILE *f) {
     LS_R(&r->flags, 1)
     LS_R(&r->used, 1)
     if (ls_Version >= 0x10059) {
-      if (ls_Read(r->members, 4, 0x10, f) == 0)
+      if (ls_Read(r->members, sizeof(int), 0x10, f) == 0)
         return 0;
     } else {
       if (ls_Read(tmp, 0x40, 0x10, f) == 0)
@@ -2239,7 +2239,7 @@ int ls_ReadParties(VFSFILE *f) {
     if (ls_Version >= 0x1003f) {
       LS_R(&r->time, 0xe)
     } else {
-      memcpy(&r->time, &ai_Time_rec, 0xe);
+      memcpy(&r->time, &ai_Time_rec, sizeof(r->time));
       gm_AddTime(&r->time, i + 1, 0, 0);
     }
     if (ls_Version >= 0x10040) {
@@ -2324,7 +2324,7 @@ int ls_ReadMessageQueues(VFSFILE *f) {
 int ls_ReadEnvironment(VFSFILE *f) {
   int i;
 
-  if (ls_Read(&sv_WinterWx_idx, 4, 1, f) == 0)
+  if (ls_Read(&sv_WinterWx_idx, sizeof(sv_WinterWx_idx), 1, f) == 0)
     return 0;
   for (i = 0; i < 24; i++) {
     LS_R(&sv_Weather.clouds[i], 4)
@@ -2348,7 +2348,7 @@ int ls_FixupAfterLoad(void) {
   ai_PlayerChar = gm_FindChar((int)ai_PlayerChar);
   if (ai_PlayerChar == 0)
     return 0;
-  ai_MarketBuilding = gm_BuildQuery(1, 5, 10);
+  ai_MarketBuilding = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
   if (ls_Version >= 0x10017) {
     for (i = 0; i < 8; i++)
       ai_KindBChars[i] = gm_FindChar((int)ai_KindBChars[i]);
@@ -2413,38 +2413,38 @@ int ls_FixupAfterLoad(void) {
   for (j = he_Evts; (intptr_t)j < (intptr_t)&he_Evts[0x400]; j++) {
     if (j->kind == 0)
       continue;
-    if (j->kind == 0x29 || j->kind == 0x2d || j->kind == 0x2f ||
-        j->kind == 0x11 || j->kind == 0x25 || j->kind == 5 || j->kind == 10 ||
-        j->kind == 0x26 || (j->opts & 8) != 0) {
+    if (j->kind == HE_STAMMTISCH_MSG || j->kind == HE_DROHEN_MSG || j->kind == HE_ANSCHWAERZEN_MSG ||
+        j->kind == HE_MESSAGEBOX || j->kind == HE_MEISTER_PRUEFUNG_MSG || j->kind == HE_PRODUKTION_FERTIG_MSG || j->kind == HE_NEUE_VORKOMMEN_SUCHEN_MSG ||
+        j->kind == HE_MEISTER_BESTANDEN || (j->opts & 8) != 0) {
       v = j->stage;
       if (v != 0) {
         j->stage = 0;
         ai_GameState = 2;
-        if (j->kind == 0x11)
+        if (j->kind == HE_MESSAGEBOX)
           j->modes &= 0xef;
         he_aRunHandlers[(unsigned char)j->kind](j);
         ai_GameState = 0;
         j->stage = v;
       }
     }
-    if (j->kind == 0xc) {
+    if (j->kind == HE_OBJEKT_BAUEN) {
       /* nothing (the original tests the kind 0xc first and leaves it alone) */
-    } else if (j->kind == 0xd) {
+    } else if (j->kind == HE_GEBAEUDE_BAUEN) {
       AIBLD *bld; /* the building under construction */
 
       gm_FindById(&bld, 0, 0, j->constructBld);
       if (bld != 0)
         he_ShowConstruction(j);
-    } else if (j->kind == 0xf) {
+    } else if (j->kind == HE_TRANSPORT) {
       o = gm_FindObjectInst(j->from);
       if (o != 0)
         o->job24 = j;
-    } else if (j->kind == 0x78) {
+    } else if (j->kind == HE_SENSENMANN) {
       j->argc8 = 0;
       j->wordcc = 0;
-    } else if (j->kind == 0x76) {
+    } else if (j->kind == HE_EFFEKT) {
       j->effectObj = 0;
-    } else if (j->kind == 0x14) {
+    } else if (j->kind == HE_KRAEUTER_SAMMELN) {
       sv_CountGroupMembers(j);
       j->groupSize = (unsigned char)(j->rank1Count + j->rank2Count);
     }

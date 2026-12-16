@@ -440,7 +440,7 @@ void cm_RunCouncilSession(G28REC *a) {
       io_PrintText((intptr_t)"$C");
       io_PrintText(TXT_ABSETZUNG_UEBERSCHRIFT);
       io_PrintText(TXT_ABSETZUNG_INTRO, kind + TXT_KAMMER_PRAEP_DATIV,
-                   kind + 0x12bb, challenger->id, holder->id);
+                   kind + TXT_KAMMER_NAME_DATIV, challenger->id, holder->id);
       cm_RunSceneTicks(0x9c4);
       d2_SetForm(viewBottom, 0);
       d2_RemoveWindowObjects(d2_LastWindow, 1);
@@ -660,7 +660,7 @@ void cm_RunCouncilSession(G28REC *a) {
       io_PrintText((intptr_t)"$C");
       io_PrintText(TXT_AMTSWAHL_UEBERSCHRIFT);
       io_PrintText(TXT_AMTSWAHL_INTRO, kind + TXT_KAMMER_PRAEP_DATIV,
-                   kind + 0x12bb, offices[j].kind + 0x253);
+                   kind + TXT_KAMMER_NAME_DATIV, offices[j].kind + TXT_AEMTER_MAENNLICH);
       for (i = 0; i < napp; i++)
         io_PrintText(TXT_AMTSWAHL_LISTE_NPCENTSCHEID, applicants[i]->id,
                      applicants[i]->id);
@@ -1018,7 +1018,7 @@ int cm_CheckTrial(G28REC *p) {
   else if (c0->heldRounds != 0) {
     held = c0;
     code = 7;
-    for (ev = he_FindEvent(1, 0, 0x3d); ev != 0; ev = he_NextEvent())
+    for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
       if (ev->ownerCh == c0->netId) {
         code = 6;
         break;
@@ -1031,7 +1031,7 @@ int cm_CheckTrial(G28REC *p) {
     else if (c0->heldRounds != 0) {
       held = c0;
       code = 7;
-      for (ev = he_FindEvent(1, 0, 0x3d); ev != 0; ev = he_NextEvent())
+      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
         if (ev->ownerCh == c0->netId) {
           code = 6;
           break;
@@ -1045,7 +1045,7 @@ int cm_CheckTrial(G28REC *p) {
     else if (c2->heldRounds != 0) {
       held = c2;
       code = 7;
-      for (ev = he_FindEvent(1, 0, 0x3d); ev != 0; ev = he_NextEvent())
+      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
         if (ev->ownerCh == c2->netId) {
           code = 6;
           break;
@@ -1059,7 +1059,7 @@ int cm_CheckTrial(G28REC *p) {
     else if (c3->heldRounds != 0) {
       held = c3;
       code = 7;
-      for (ev = he_FindEvent(1, 0, 0x3d); ev != 0; ev = he_NextEvent())
+      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
         if (ev->ownerCh == c3->netId) {
           code = 6;
           break;
@@ -1073,7 +1073,7 @@ int cm_CheckTrial(G28REC *p) {
     else if (c4->heldRounds != 0) {
       held = c4;
       code = 7;
-      for (ev = he_FindEvent(1, 0, 0x3d); ev != 0; ev = he_NextEvent())
+      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
         if (ev->ownerCh == c4->netId) {
           code = 6;
           break;
@@ -1087,7 +1087,7 @@ int cm_CheckTrial(G28REC *p) {
     else if (c5->heldRounds != 0) {
       held = c5;
       code = 7;
-      for (ev = he_FindEvent(1, 0, 0x3d); ev != 0; ev = he_NextEvent())
+      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
         if (ev->ownerCh == c5->netId) {
           code = 6;
           break;
@@ -1503,7 +1503,7 @@ void cm_RunTrial(G28REC *m) {
       cm_SetViewEnabled(cm_TextBox, 1);
       d2_SetForm(cm_TextBox, 0);
       io_PrintText((intptr_t)"$C");
-      io_PrintText(TXT_PROZESS_5 + 3, c0->id, 0xb20 + sel * 2);
+      io_PrintText(TXT_PROZESS_5 + 3, c0->id, TXT_OBJ_DAUMENSCHRAUBEN_NAME + sel * 2);
       cm_WaitTicks(4);
       d2_SetForm(cm_TextBox, 0);
       io_PrintText((intptr_t)"$C");
@@ -1767,7 +1767,7 @@ void cm_RunTrial(G28REC *m) {
   if (m->host == ai_Chars[ai_PlayerId].netId) {
     if (plan.tortured != 0 && plan.penalty < 0.0f)
       gm_AddHealth(c1->id, (int)plan.penalty);
-    if (ai_InventoryHas(c1, 0x22e) != 0) {
+    if (ai_InventoryHas(c1, ob_NEKROMANTENROBE) != 0) {
       cm_SendRelations(c1->netId, c2->netId, -26, 1);
       cm_SendRelations(c0->netId, c2->netId, 26, 1);
       cm_SendRelations(c1->netId, c3->netId, -26, 1);
@@ -2138,7 +2138,7 @@ void cm_DuelShotAction(CHACTION *a) {
   acc = (float)gm_GetSkill(sh, 3);
   gm_GetSkill(tg, 3);
   acc = acc * 0.8;
-  if (ai_InventoryHas(sh, 0x16f) != 0)
+  if (ai_InventoryHas(sh, ob_DARTAGNANS_DUFT) != 0)
     acc = (float)(acc * 1.5);
   if ((sh == cm_DuelLeftPtr && cm_DuelRightInsultWon != 0) ||
       (sh == cm_DuelRightPtr && cm_DuelLeftInsultWon != 0))
@@ -2153,7 +2153,7 @@ void cm_DuelShotAction(CHACTION *a) {
       dmg = cm_Random(0xf) + 5;
     else
       dmg = cm_Random(0x1e) + 0xf;
-    if (ai_InventoryHas(tg, 0x2b5) != 0)
+    if (ai_InventoryHas(tg, ob_WAFFENROCK) != 0)
       dmg = (int)(dmg * 0.75f);
     if (tg == cm_DuelLeftPtr)
       cm_DuelScore[0] += dmg;
@@ -3459,11 +3459,11 @@ void cm_RunAuction(G28REC *m) {
   if (b == 0)
     return;
   t = &ai_BTypesPtr[b->type];
-  if (t->kind == 0xb)
+  if (t->kind == gt_WALDSTUECK)
     sprintf(kindName, "%s", "WALDSTUECK");
-  else if (t->kind == 0xd)
+  else if (t->kind == gt_MINE)
     sprintf(kindName, "%s", "MINE");
-  else if (t->kind == 0xc)
+  else if (t->kind == gt_STEINBRUCH)
     sprintf(kindName, "%s", "STEINBRUCH");
   else
     return;
@@ -3487,11 +3487,11 @@ void cm_RunAuction(G28REC *m) {
   cm_LoadEventScene("Versteigerung.ed3");
   o = d3_FindObject(0, 0x40, 0, "ub_STAFELEI");
   if (o != 0) {
-    if (t->kind == 0xb)
+    if (t->kind == gt_WALDSTUECK)
       d3if_SelectTextureSet(o, o->info, 0, 1);
-    else if (t->kind == 0xc)
+    else if (t->kind == gt_STEINBRUCH)
       d3if_SelectTextureSet(o, o->info, 1, 1);
-    else if (t->kind == 0xd)
+    else if (t->kind == gt_MINE)
       d3if_SelectTextureSet(o, o->info, 2, 1);
   }
   /* the auctioneer */
@@ -3622,7 +3622,7 @@ void cm_RunAuction(G28REC *m) {
       cm_SendFieldDeltas();
       cm_SendOwnership(b->id, ai_PlayerChar->netId, w->netId);
       first = gm_FirstBuilding(1);
-      q = gm_Query(first->objList, 2, 6, 0, 0x115);
+      q = gm_Query(first->objList, 2, 6, 0, ob_STADTKASSE);
       if (w == holder)
         cm_SendMoveGoodsUnchecked(q->objId, w->netId, 0,
                                   (int)(req.bids[best] * 0.9f));
@@ -3840,7 +3840,7 @@ void cm_ShowObjectScene(AIBLD *o, int id) {
           init_LoadBuildingScene(k);
         k = (unsigned char)ai_BTypesPtr[b->type].kind;
         d3if_SelectScene(init_BuildingUniverse[k], 0);
-        init_ShowBuildingScene(b, 0xfd);
+        init_ShowBuildingScene(b, ob_AUSSEN_RAUM);
       }
     }
   }
@@ -4831,7 +4831,7 @@ void cm_SendPartyNote(AICHAR *a, G28REC *b, char *text, char *extra) {
   int len;
 
   memset(&note.head, 0, sizeof(note.head));
-  note.head.type = 0x11;
+  note.head.type = HE_MESSAGEBOX;
   note.head.fromId = -1;
   note.head.flags = 9;
   note.head.to = a->netId;
@@ -4851,7 +4851,7 @@ void cm_SendPartyNote(AICHAR *a, G28REC *b, char *text, char *extra) {
         if (o != 0)
           note.head.arg[2] = o->objId;
       } else {
-        o = gm_Query(bld->objList, 1, 0, 0xfd);
+        o = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
         if (o != 0)
           note.head.arg[2] = o->objId;
       }
@@ -5100,7 +5100,7 @@ G28REC *cm_AllocParty(void *src) {
 
   r = cm_FreePartySlot();
   if (r != 0) {
-    memcpy(r, src, 0x114);
+    memcpy(r, src, sizeof(G28REC));
     r->id = ai_NextPartyId;
     if (r->b31 == 0)
       r->b31 = 8;
@@ -5114,7 +5114,7 @@ void cm_ClearParty(int id) {
 
   r = cm_PartyById(id);
   if (r != 0) {
-    memset(r, 0, 0x114);
+    memset(r, 0, sizeof(G28REC));
     r->id = -1;
   }
 }
@@ -5320,7 +5320,7 @@ void cm_RegisterSceneKind(int kind, void (*run)(), void (*cb4)(), void (*cb8)(),
 void cm_InitScenes(void) {
   int i;
 
-  memset(cm_Parties_arr, 0, 0x6780);
+  memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
   for (i = 0; i < 96; i++)
     cm_Parties_arr[i].id = -1;
   cm_RegisterSceneKind(0, cm_RunPictureShow, d3io_NoopCallback, 0, 0, 0);

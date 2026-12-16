@@ -1133,10 +1133,10 @@ int cm_SendMessage10(unsigned char n, int b, void *p, short d) {
   m.build.owner = b;
   m.build.flags = d;
   if (p != 0) {
-    memcpy(m.build.block, p, 0x30);
+    memcpy(m.build.block, p, sizeof(m.build.block));
     m.build.hasBlock = 1;
   } else {
-    memset(m.build.block, 0, 0x30);
+    memset(m.build.block, 0, sizeof(m.build.block));
     m.build.hasBlock = 0;
   }
   return cm_QueueSend(&m);
@@ -1174,8 +1174,8 @@ int cm_SendMessage0c(int a, int b, short c, unsigned char d, int e,
   m.named.ref54 = e;
   m.named.a8 = f;
   m.named.b00c = g;
-  strncpy(m.named.first, s1, 0x10);
-  strncpy(m.named.family, s2, 0x10);
+  strncpy(m.named.first, s1, sizeof(m.named.first));
+  strncpy(m.named.family, s2, sizeof(m.named.family));
   return cm_QueueSend(&m);
 }
 /* 0x4c4770, message 0xd */
@@ -1260,51 +1260,6 @@ int cm_SendCartRoute(int a, int b, int c) {
 }
 /* 0x4c4960, message 0x14 */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between cm_SendCartRoute and cm_SendRemoveGoods) are ours, the
-   minimum that has the fitted key (192, 32): 3 stores through p, 32 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_cm_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-  gm_GoodBld[22] = a;
-  gm_GoodBld[23] = a;
-  gm_GoodBld[24] = a;
-  gm_GoodBld[25] = a;
-  gm_GoodBld[26] = a;
-  gm_GoodBld[27] = a;
-  gm_GoodBld[28] = a;
-  gm_GoodBld[29] = a;
-  gm_GoodBld[30] = a;
-  gm_GoodBld[31] = a;
-}
-#endif
 void cm_SendRemoveGoods(int a, int b) {
   G17MSG m;
 
@@ -1676,7 +1631,7 @@ int cm_SendChrGotoBuilding(int id, int bld, int c, const char *s, int f,
     b = gm_FindBuildingById(bld);
     if (b != 0) {
       if (gm_IsHomeType(b) != 0) {
-        o = gm_Query(b->objList, 1, 0, 0xfd);
+        o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
         if (o != 0)
           m.go.objId = o->objId;
       } else {
@@ -1867,6 +1822,74 @@ void cm_SendUpdateSmoke(int a) {
 /* 0x4c5870, queues the message 0x43 with a character's netId (sent after its skills were raised: he_RunTraining,
    the trial step picks of lc; reasoned, the receiver not read) */
 
+#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between cm_SendUpdateSmoke and cm_SendSkillsChanged), the minimum that has the fitted key (256, 32):
+   25 stores through p, 32 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_cm_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  p[12] = a;
+  p[13] = a;
+  p[14] = a;
+  p[15] = a;
+  p[16] = a;
+  p[17] = a;
+  p[18] = a;
+  p[19] = a;
+  p[20] = a;
+  p[21] = a;
+  p[22] = a;
+  p[23] = a;
+  p[24] = a;
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+  gm_GoodBld[3] = a;
+  gm_GoodBld[4] = a;
+  gm_GoodBld[5] = a;
+  gm_GoodBld[6] = a;
+  gm_GoodBld[7] = a;
+  gm_GoodBld[8] = a;
+  gm_GoodBld[9] = a;
+  gm_GoodBld[10] = a;
+  gm_GoodBld[11] = a;
+  gm_GoodBld[12] = a;
+  gm_GoodBld[13] = a;
+  gm_GoodBld[14] = a;
+  gm_GoodBld[15] = a;
+  gm_GoodBld[16] = a;
+  gm_GoodBld[17] = a;
+  gm_GoodBld[18] = a;
+  gm_GoodBld[19] = a;
+  gm_GoodBld[20] = a;
+  gm_GoodBld[21] = a;
+  gm_GoodBld[22] = a;
+  gm_GoodBld[23] = a;
+  gm_GoodBld[24] = a;
+  gm_GoodBld[25] = a;
+  gm_GoodBld[26] = a;
+  gm_GoodBld[27] = a;
+  gm_GoodBld[28] = a;
+  gm_GoodBld[29] = a;
+  gm_GoodBld[30] = a;
+  gm_GoodBld[31] = a;
+}
+#endif
 void cm_SendSkillsChanged(int a) {
   G17MSG m;
 
@@ -2221,91 +2244,6 @@ int cm_SendCreateAlchemist(void *p) {
 }
 /* 0x4c61b0, message 100 (0x18 bytes of p) */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between cm_SendCreateAlchemist and cm_SendCommand) are ours, the
-   minimum that has the fitted key (368, 9): 66 stores through p, 9 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_cm_2(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  p[25] = a;
-  p[26] = a;
-  p[27] = a;
-  p[28] = a;
-  p[29] = a;
-  p[30] = a;
-  p[31] = a;
-  p[32] = a;
-  p[33] = a;
-  p[34] = a;
-  p[35] = a;
-  p[36] = a;
-  p[37] = a;
-  p[38] = a;
-  p[39] = a;
-  p[40] = a;
-  p[41] = a;
-  p[42] = a;
-  p[43] = a;
-  p[44] = a;
-  p[45] = a;
-  p[46] = a;
-  p[47] = a;
-  p[48] = a;
-  p[49] = a;
-  p[50] = a;
-  p[51] = a;
-  p[52] = a;
-  p[53] = a;
-  p[54] = a;
-  p[55] = a;
-  p[56] = a;
-  p[57] = a;
-  p[58] = a;
-  p[59] = a;
-  p[60] = a;
-  p[61] = a;
-  p[62] = a;
-  p[63] = a;
-  p[64] = a;
-  p[65] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-}
-#endif
 int cm_SendCommand(void *p) {
   G17MSG m;
 
@@ -2400,52 +2338,6 @@ int cm_CheckMoveGoods(G17MSG *m) {
 /* 0x4c63e0, check of message 0x11 (trade): 1 if the seller lacks the goods or the money, the buyer lacks room or
    cannot pay */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between cm_CheckMoveGoods and cm_CheckSellObject) are ours, the
-   minimum that has the fitted key (192, 31): 5 stores through p, 31 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_cm_3(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-  gm_GoodBld[22] = a;
-  gm_GoodBld[23] = a;
-  gm_GoodBld[24] = a;
-  gm_GoodBld[25] = a;
-  gm_GoodBld[26] = a;
-  gm_GoodBld[27] = a;
-  gm_GoodBld[28] = a;
-  gm_GoodBld[29] = a;
-  gm_GoodBld[30] = a;
-}
-#endif
 int cm_CheckSellObject(G17MSG *m) {
   AIBLD *b;
   AIOBJ *o;
@@ -2482,7 +2374,7 @@ int cm_CheckSellObject(G17MSG *m) {
       else
         r = 0;
     } else if (o != 0) {
-      if (o->type == 0x2a || o->type == 0x116 || o->type == 0x1dd) {
+      if (o->type == ob_LAGERFLAECHE || o->type == ob_LAGERFLAECHE_ALLGEMEIN || o->type == ob_LAGERFLAECHE_TRANSPORT) {
         if (gm_FreeCapacity(o, m->sell.item, m->sell.count) < m->sell.count)
           return 1;
       }
@@ -2613,17 +2505,17 @@ int cm_CheckDarkCorner(G17MSG *m) {
   AIOBJ *o;
   int i;
 
-  if (m->script.op == 0x636c6572) { /* 'cler' */
+  if (m->script.op == 'cler') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b != 0) {
-      o = gm_Query(b->objList, 2, 6, 0, 0x12c);
+      o = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0)
         return ai_Time_rec.year - o->cornerYear <= 1;
     }
-  } else if (m->script.op == 0x62757920) { /* 'buy ' */
+  } else if (m->script.op == 'buy ') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b != 0) {
-      o = gm_Query(b->objList, 2, 6, 0, 0x12c);
+      o = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0) {
         for (i = 0; i < 3; i++)
           if (o->recs[i] == m->script.offer)
@@ -2646,7 +2538,7 @@ int cm_CheckTableRequest(G17MSG *m) {
 
   if (m->table.op == 'join') {
     b = gm_BuildQuery(1, 1, m->table.bldId);
-    if (b != 0 && (t = gm_Query(b->objList, 2, 6, 0, 0x12d)) != 0) {
+    if (b != 0 && (t = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH)) != 0) {
       for (i = 0; i < 4; i++)
         if (t->seats[i] == m->table.charId)
           return 1;
@@ -2658,7 +2550,7 @@ int cm_CheckTableRequest(G17MSG *m) {
     }
   } else if (m->table.op == 'leav') {
     b = gm_BuildQuery(1, 1, m->table.bldId);
-    if (b != 0 && (t = gm_Query(b->objList, 2, 6, 0, 0x12d)) != 0) {
+    if (b != 0 && (t = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH)) != 0) {
       for (i = 0; i < 4; i++)
         if (t->seats[i] == m->table.charId)
           break;
@@ -2673,7 +2565,7 @@ int cm_CheckTableRequest(G17MSG *m) {
       if (c != 0 && c != ai_PlayerChar && c->health != 0 && c->kind != 0xf)
         return 1;
     }
-    return gm_Query(b->objList, 2, 6, 0, 0x12d) == 0;
+    return gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH) == 0;
   }
   return 1;
 }
@@ -2767,7 +2659,7 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
   cm_LastBuildingId = b->id;
   b->flags5aw = m->build.flags;
   if (m->build.hasBlock != 0)
-    memcpy(b->kindData, m->build.block, 0x30);
+    memcpy(b->kindData, m->build.block, sizeof(b->kindData));
   if (s != 0) {
     s->state = 1;
     s->kind = 2;
@@ -2832,16 +2724,16 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   if (k == 0xffff)
     return 1;
   cm_LastCharId = ai_Chars[k].netId;
-  strncpy(ai_Chars[k].first, m->named.first, 0x10);
+  strncpy(ai_Chars[k].first, m->named.first, sizeof(ai_Chars[k].first));
   c = &ai_Chars[k];
   t = gm_PlayerRecord(c);
   if (t != 0) {
     t->w00 = ai_Chars[k].w050;
-    strncpy(t->family, m->named.family, 0x10);
-    strncpy(ai_Chars[k].family, m->named.family, 0x10);
+    strncpy(t->family, m->named.family, sizeof(t->family));
+    strncpy(ai_Chars[k].family, m->named.family, sizeof(ai_Chars[k].family));
     r = gm_FindChar(ai_Chars[k].relatives[1]);
     if (r != 0)
-      strncpy(r->family, m->named.family, 0x10);
+      strncpy(r->family, m->named.family, sizeof(r->family));
     t->camAngle = -1.0f; /* the server has no camera */
   }
   ai_Chars[k].ref54 = m->named.ref54;
@@ -2993,8 +2885,8 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       else
         r1 = 0;
     } else if (y != 0) {
-      if (y->type == 0x2a || y->type == 0x1db || y->type == 0x1dc ||
-          y->type == 0x116 || y->type == 0x1dd)
+      if (y->type == ob_LAGERFLAECHE || y->type == ob_IMPORTLAGER || y->type == ob_EXPORTLAGER ||
+          y->type == ob_LAGERFLAECHE_ALLGEMEIN || y->type == ob_LAGERFLAECHE_TRANSPORT)
         ys = y;
       p = &y->list;
       r1 = gm_ObjectBuildingOwner(y);
@@ -3040,10 +2932,10 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       else
         r2 = 0;
     } else if (y != 0) {
-      if (y->type == 0x2a || y->type == 0x1db || y->type == 0x1dc ||
-          y->type == 0x116)
+      if (y->type == ob_LAGERFLAECHE || y->type == ob_IMPORTLAGER || y->type == ob_EXPORTLAGER ||
+          y->type == ob_LAGERFLAECHE_ALLGEMEIN)
         y2 = y;
-      if ((y2 != 0 || y->type == 0x1dd) &&
+      if ((y2 != 0 || y->type == ob_LAGERFLAECHE_TRANSPORT) &&
           gm_FreeCapacity(y, m->sell.item, m->sell.count) < m->sell.count)
         return 1;
       q = &y->list;
@@ -3078,12 +2970,12 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (m->sell.price != 0) {
     GMSTOCK *g;
 
-    if (y2 == 0 && y != 0 && y->type == 0x1dd) {
+    if (y2 == 0 && y != 0 && y->type == ob_LAGERFLAECHE_TRANSPORT) {
       g = gm_FindGoods(ai_OwnPlayer, m->sell.item);
       if (g != 0)
         g->daily[2] += m->sell.count;
     }
-    if (ys != 0 && ys->type == 0x1dd) {
+    if (ys != 0 && ys->type == ob_LAGERFLAECHE_TRANSPORT) {
       g = gm_FindGoods(ai_OwnPlayer, m->sell.item);
       if (g != 0)
         g->daily[3] += m->sell.count;
@@ -3102,9 +2994,9 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (m->sell.price != 0) {
       gm_AddObjekt(r1->netId, ai_PlayerSlotsArr[m->sell.player].moneyGood,
                    m->sell.count * m->sell.price);
-      if (ys != 0 && ys->type == 0x1db)
+      if (ys != 0 && ys->type == ob_IMPORTLAGER)
         r1->v1a4 += m->sell.count * m->sell.price;
-      else if (ys != 0 && ys->type == 0x1dc)
+      else if (ys != 0 && ys->type == ob_EXPORTLAGER)
         r1->v1a0 += m->sell.count * m->sell.price;
       else
         r1->wage += m->sell.count * m->sell.price;
@@ -3136,7 +3028,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       gd = &ai_Goods[m->sell.item];
       o2->count++;
       if ((gd->type == 0x17 || gd->type == 0x25) &&
-          (y2->type == 0x2a || y2->type == 0x116) && r2 != 0 &&
+          (y2->type == ob_LAGERFLAECHE || y2->type == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
           (r2->kind == 6 || r2->kind == 7))
         o2->reserve = 4;
     }
@@ -3145,19 +3037,19 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (m->sell.price != 0 && r2 != 0) {
       gm_TakeObjekt(r2->netId, ai_PlayerSlotsArr[m->sell.player].moneyGood,
                     m->sell.count * m->sell.price);
-      if (y2 != 0 && y2->type == 0x1db)
+      if (y2 != 0 && y2->type == ob_IMPORTLAGER)
         r2->v1a0 += m->sell.count * m->sell.price;
-      else if (y2 != 0 && y2->type == 0x1dc)
+      else if (y2 != 0 && y2->type == ob_EXPORTLAGER)
         r2->v1a4 += m->sell.count * m->sell.price;
       else
         r2->spent198 += m->sell.count * m->sell.price;
     }
   }
-  if (ys != 0 && (ys->type == 0x2a || ys->type == 0x116) && r1 != 0 &&
+  if (ys != 0 && (ys->type == ob_LAGERFLAECHE || ys->type == ob_LAGERFLAECHE_ALLGEMEIN) && r1 != 0 &&
       m->sell.price != 0 && r1->id == ai_PlayerId) {
     x1 = gm_FindBuildingById(ys->ownerId);
     if (x1 != 0) {
-      txt_Format(buf, TXT_FEEDBACK_VERKAUF_IN_BETRIEB, x1->type * 14 + 0x48e,
+      txt_Format(buf, TXT_FEEDBACK_VERKAUF_IN_BETRIEB, x1->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME,
                  m->sell.price);
       sv_SetStatusText(buf);
       sb_PlaySample(0, "RollenKurz_s_01", 1, 0x3f, 0x7f, 0, 0);
@@ -3196,7 +3088,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   m->make.objId = cm_ResolveId((int)m, m->make.objId);
   if (gm_FindById(0, &y, 0, m->make.objId) == 0)
     return 1;
-  if (y->type != 0x2a && y->type != 0x116)
+  if (y->type != ob_LAGERFLAECHE && y->type != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
   r = gm_ObjectBuildingOwner(y);
   if (r == 0)
@@ -3249,10 +3141,10 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
         s->kind = 6;
       return 1;
     }
-    if (y->type == 0x2a)
+    if (y->type == ob_LAGERFLAECHE)
       o->count++;
     if ((g->type == 0x17 || g->type == 0x25) &&
-        (y->type == 0x2a || y->type == 0x116) && (r->kind == 6 || r->kind == 7))
+        (y->type == ob_LAGERFLAECHE || y->type == ob_LAGERFLAECHE_ALLGEMEIN) && (r->kind == 6 || r->kind == 7))
       o->reserve = 4;
   }
   v = (int)(gm_ItemPrice(m->make.item, 100) * n);
@@ -3335,7 +3227,7 @@ int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
   m->removeGoods.objId = cm_ResolveId((int)m, m->removeGoods.objId);
   if (gm_FindById(0, &y, 0, m->removeGoods.objId) == 0)
     return 1;
-  if (y->type != 0x2a && y->type != 0x116)
+  if (y->type != ob_LAGERFLAECHE && y->type != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
   o = gm_Query(y->list, 1, 0, m->removeGoods.item);
   if (o == 0)
@@ -3693,12 +3585,12 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
       msg.flags = (msg.flags & ~2) | 4;
     ai_EventId = m->nextEventId;
   }
-  if (msg.type == 0x11 && he_IsMessageKindFiltered(msg.arg[0]) != 0)
+  if (msg.type == HE_MESSAGEBOX && he_IsMessageKindFiltered(msg.arg[0]) != 0)
     return 0;
   ev = he_CreateEvent(&msg);
   if (ev == 0)
     return 1;
-  if (ev->kind == 0x11) {
+  if (ev->kind == HE_MESSAGEBOX) {
     t1 = (char *)&cm_LongMessage_arr[0xf8];
     if (ev->modes & 0x10) {
       t2 = t1 + strlen(t1) + 1;
@@ -3741,7 +3633,7 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
   ev->end = m->setHE.end;
   ev->clock60 = m->setHE.clock60;
   ev->stage = (signed char)m->setHE.kind;
-  memcpy(ev->tail, cm_LongMessage_arr, 0xa0);
+  memcpy(ev->tail, cm_LongMessage_arr, sizeof(ev->tail));
   if (s != 0) {
     s->state = 1;
     s->kind = 4;
@@ -3766,7 +3658,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     }
     if (cm_RunCharacters)
       ai_UpdateNeeds();
-    memset(&ai_Watch, 0, 0xb00);
+    memset(&ai_Watch, 0, sizeof(ai_Watch));
     if (cm_RunCharacters) {
       ai_TradeMsgCount = 0;
       for (c = ai_Chars; (intptr_t)c < (intptr_t)&ai_Chars[0x300]; c++) {
@@ -3845,7 +3737,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
         if (o != 0)
           init_ShowBuildingScene(b, o->id);
         else
-          init_ShowBuildingScene(b, 0xfd);
+          init_ShowBuildingScene(b, ob_AUSSEN_RAUM);
       }
       break;
     case 5:
@@ -4019,7 +3911,7 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
       pos.y = b->object->pos.y;
       pos.z = b->object->pos.z;
     }
-    for (j = he_FindEvent(1, 0, 0x18); j != 0; j = he_NextEvent()) {
+    for (j = he_FindEvent(1, 0, HE_SPIONAGE); j != 0; j = he_NextEvent()) {
       if (j->id4 == ai_Crimes[slot].culprit) {
         if (gv_AddEvidence(rec->id, ai_Chars[j->chr].netId) == 0)
           break;
@@ -4130,7 +4022,7 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
   CMNEWPARTYMSG *d;
   int ret = 0;
 
-  memcpy(buf, cm_LongMessage_arr, 0x114);
+  memcpy(buf, cm_LongMessage_arr, sizeof(buf));
   d = &m->newParty;
   if (net_Conn_rec.s != -1)
     ai_NextPartyId = d->partyId;
@@ -4161,7 +4053,7 @@ int cm_ExAllocCutscene(G17MSG *m, G17STAT *s) {
   char buf[0x114];
   G28REC *o;
 
-  memcpy(buf, cm_LongMessage_arr, 0x114);
+  memcpy(buf, cm_LongMessage_arr, sizeof(buf));
   o = cm_AllocParty(buf);
   if (o == 0) {
     err_Message("cm_ExAllocCutscene(): Cutscene-Queue is full!");
@@ -4247,18 +4139,6 @@ int cm_ExRemoveOwned(G17MSG *m, G17STAT *s) {
    the plant felled with that id is put back (its object rebuilt, fallId -1). The state 1 (2: nothing set), kind
    5, the plant */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between cm_ExRemoveOwned and cm_ExSetPlant) are ours, the
-   minimum that has the fitted key (16, 2): 2 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_cm_4(int *p, int a) {
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-}
-#endif
 int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
   char r = 2;
   int fits = 0;
@@ -4331,7 +4211,7 @@ int cm_ExCreateSermon(G17MSG *m, G17STAT *s) {
     ai_NextObjectId = m->obj.objectId;
   k = cm_ResolveId((int)m, m->obj.owner);
   m->obj.owner = k;
-  o = gm_CreateObject(k, 0x1b5, 1);
+  o = gm_CreateObject(k, ob_THEMA_PREDIGT, 1);
   if (o == 0)
     return 1;
   cm_LastObjectId = o->objId;
@@ -4445,11 +4325,11 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
     if (q == 0)
       return 3;
   }
-  if (q != 0 && q->id != 0xfd)
+  if (q != 0 && q->id != ob_AUSSEN_RAUM)
     k = init_ObjectSceneUniverse(q);
   else if (b != 0 && gm_IsHomeType(b) != 0) {
     k = init_BuildingSceneUniverse(b);
-    q = gm_Query(b->objList, 1, 0, 0xfd);
+    q = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
   } else
     k = 0;
   if (k >= 0) {
@@ -4591,7 +4471,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   p = ch_FindByName(buf);
   if (p == 0)
     return 1;
-  from = gm_BuildQuery(1, 0, 0x44);
+  from = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
   if (m->go.bldId != -1) {
     to = gm_BuildQuery(1, 1, m->go.bldId);
     if (to == 0)
@@ -4646,10 +4526,10 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       return 0;
     if (p->scriptGroup != -1) {
       q = gm_Query(cb->objList, 1, 1, p->scriptGroup);
-      if (q != 0 && q->id != 0xfd) {
+      if (q != 0 && q->id != ob_AUSSEN_RAUM) {
         g = &ai_Goods[q->id];
         sprintf(gate, "dummy_gate_ob_%s", strupr(g->name));
-        q2 = gm_Query(cb->objList, 1, 0, 0xfd);
+        q2 = gm_Query(cb->objList, 1, 0, ob_AUSSEN_RAUM);
         k = init_BuildingSceneUniverse(cb);
         if (k >= 0 && q2 != 0) {
           ch_StandUp(p, "sitzend/aufstehen");
@@ -4763,7 +4643,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     if (m->go.noObject == 0) {
       q = gm_Query(to->objList, 1, 1, m->go.objId);
       if (q == 0)
-        q = gm_Query(to->objList, 1, 0, 0xfd);
+        q = gm_Query(to->objList, 1, 0, ob_AUSSEN_RAUM);
       if (q == 0) {
         i = init_BuildingSceneUniverse(to);
         if (i >= 0) {
@@ -4775,7 +4655,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           }
           ch_AddAction(p, 0x38, 1);
         }
-      } else if (q->id == 0xfd) {
+      } else if (q->id == ob_AUSSEN_RAUM) {
         if (to->id != p->group) {
           k = init_BuildingSceneUniverse(to);
           if (k < 0)
@@ -4852,8 +4732,8 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
   if (p->scriptGroup != -1)
     r = gm_Query(b->objList, 1, 1, p->scriptGroup);
   else
-    r = gm_Query(b->objList, 1, 0, 0xfd);
-  if (q->id == 0xfd) {
+    r = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
+  if (q->id == ob_AUSSEN_RAUM) {
     k = init_BuildingSceneUniverse(b);
     sprintf(gate2, "dummy_gate_ob_AUSSEN_RAUM");
   } else {
@@ -4929,7 +4809,7 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
   c = gm_FindChar(m->home.charId);
   if (c == 0 && m->home.charId != -1)
     return 1;
-  if (ai_BTypesPtr[b->type].kind == 1) {
+  if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG) {
     ord_GetKindRecord(b->type, &kind);
     if (b->residents >= kind.residents)
       return 1;
@@ -4937,7 +4817,7 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
   }
   o = c->bld2;
   if (o != 0) {
-    if (ai_BTypesPtr[o->type].kind == 1 && o->residents > 0)
+    if (ai_BTypesPtr[o->type].kind == gt_PERSONALWOHNUNG && o->residents > 0)
       o->residents--;
   }
   c->bld2 = b;
@@ -4980,13 +4860,13 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   b->level = b->level + (100 - b->level) / 2;
   gm_SetCapacities(b);
   gm_StockBuildingObjects(b);
-  if (t->kind == 0x1d)
+  if (t->kind == gt_FRIEDHOF)
     gv_GrowGraveyard(b);
   strcpy(name, "gb_");
   strcat(name, ai_BTypesPtr[b->type].name);
   strupr(name + 2);
   for (i = 0; i < 4; i++) {
-    if (t->kind == 0x21) {
+    if (t->kind == gt_STATUE) {
       if (ai_Chars[b->owner].sex == 1)
         sprintf(path, "%sgebaeude/*%s_A.ogr", ai_aDataPathname, name);
       else
@@ -5203,7 +5083,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   } else {
     w = cm_CharWeapon(c);
     if (w->id == 0) {
-      gm_CreateObject(c->netId, 0x154, 1);
+      gm_CreateObject(c->netId, ob_DOLCH, 1);
       cm_UpdateHandObject(c);
     }
   }
@@ -5297,7 +5177,7 @@ int cm_ExGoodsRecord(G17MSG *m, G17STAT *s) {
   r = gm_FindGoods(m->goods.player, m->goods.item);
   if (r == 0)
     return 1;
-  memcpy(r, &m->data[1], 0x80);
+  memcpy(r, &m->data[1], sizeof(GMSTOCK));
   if (s != 0) {
     s->state = 1;
     s->kind = 0;
@@ -5822,11 +5702,11 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  if (m->script.op == 0x636c6572) { /* 'cler' */
+  if (m->script.op == 'cler') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, 0x12c);
+    q = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
     if (ai_Time_rec.year - q->cornerYear > 1) {
@@ -5836,14 +5716,14 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
       q->cornerYear = ai_Time_rec.year - 1;
     } else
       return 1;
-  } else if (m->script.op == 0x62757920) { /* 'buy ' */
+  } else if (m->script.op == 'buy ') {
     c = gm_FindChar(m->script.netId);
     if (c == 0)
       return 1;
     b = gm_BuildQuery(1, 1, m->script.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, 0x12c);
+    q = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
     k = m->script.offer;
@@ -5878,11 +5758,11 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  if (m->table.op == 0x6a6f696e) { /* 'join' */
+  if (m->table.op == 'join') {
     b = gm_BuildQuery(1, 1, m->table.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, 0x12d);
+    q = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     for (i = 0; i < 4; i++) {
@@ -5902,11 +5782,11 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     q->seats[j] = m->table.charId;
     return 0;
   }
-  if (m->table.op == 0x6c656176) { /* 'leav' */
+  if (m->table.op == 'leav') {
     b = gm_BuildQuery(1, 1, m->table.bldId);
     if (b == 0)
       return 1;
-    q = gm_Query(b->objList, 2, 6, 0, 0x12d);
+    q = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     for (j = 0; j < 4; j++) {
@@ -5922,7 +5802,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     q->seats[j] = -1;
     return 0;
   }
-  if (m->table.op == 0x636c6572) { /* 'cler' */
+  if (m->table.op == 'cler') {
     b = gm_BuildQuery(1, 1, m->table.bldId);
     if (b == 0)
       return 1;
@@ -5932,7 +5812,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
           ch->kind != 0xf)
         return 1;
     }
-    q = gm_Query(b->objList, 2, 6, 0, 0x12d);
+    q = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     if (s != 0) {
@@ -6228,13 +6108,13 @@ int cm_ExSpyReport(G17MSG *m, G17STAT *s) {
   b = gm_FindBuildingById(m->spy.bldId);
   if (b == 0)
     return 1;
-  q = gm_Query(b->objList, 1, 0, 0xca);
+  q = gm_Query(b->objList, 1, 0, ob_WEIHPLAKETTE_1);
   while (q != 0) {
     if (q->report.bld == a->id)
       goto found;
     q = gm_QueryNext();
   }
-  q = gm_CreateObject(b->id, 0xca, 1);
+  q = gm_CreateObject(b->id, ob_WEIHPLAKETTE_1, 1);
   if (q == 0)
     return 1;
   cm_LastObjectId = q->objId;
@@ -6458,9 +6338,9 @@ int cm_ExEffect(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  if (m->effect.tag == 0x6154436e)
+  if (m->effect.tag == 'aTCn')
     r = gv_ReserveEffect(m->effect.effectId);
-  else if (m->effect.tag == 0x6454436e)
+  else if (m->effect.tag == 'dTCn')
     r = gv_StopEffect(m->effect.effectId);
   else
     return -1;

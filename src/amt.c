@@ -1650,6 +1650,67 @@ int amt_CheckOfficeColumns(void) {
    column is held by one. Returns 1 when the column is decided (the council session 0x4d8e20 runs amt_ElectOffices when it is 0). The tail keeps the
    original's `if ((char)f & 2) return 1;` spelling: VC6 compiles it to movsx / and 2 / shr 1, `(f & 2) != 0` to shr / and (notes/vc6-matching.md) */
 
+#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between amt_CheckOfficeColumns and amt_IsColumnDecided), the minimum that has the fitted key (208, 14):
+   36 stores through p, 14 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_amt_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  p[12] = a;
+  p[13] = a;
+  p[14] = a;
+  p[15] = a;
+  p[16] = a;
+  p[17] = a;
+  p[18] = a;
+  p[19] = a;
+  p[20] = a;
+  p[21] = a;
+  p[22] = a;
+  p[23] = a;
+  p[24] = a;
+  p[25] = a;
+  p[26] = a;
+  p[27] = a;
+  p[28] = a;
+  p[29] = a;
+  p[30] = a;
+  p[31] = a;
+  p[32] = a;
+  p[33] = a;
+  p[34] = a;
+  p[35] = a;
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+  gm_GoodBld[3] = a;
+  gm_GoodBld[4] = a;
+  gm_GoodBld[5] = a;
+  gm_GoodBld[6] = a;
+  gm_GoodBld[7] = a;
+  gm_GoodBld[8] = a;
+  gm_GoodBld[9] = a;
+  gm_GoodBld[10] = a;
+  gm_GoodBld[11] = a;
+  gm_GoodBld[12] = a;
+  gm_GoodBld[13] = a;
+}
+#endif
 int amt_IsColumnDecided(int col) {
   unsigned int f;
   AMTREC list[6];
@@ -1844,7 +1905,7 @@ void amt_ElectDeputies(void) {
   j = 0;
   n = 0;
   total = 0;
-  it = gm_BuildQuery(1, 5, 4);
+  it = gm_BuildQuery(1, 5, gt_DIEBESGILDE);
   while (it != 0 && n < 16) {
     id = it->owner;
     if (id != 0xffff && id != ai_PlayerChar->id && (it->flags5a & 1) == 0) {
@@ -1864,7 +1925,7 @@ void amt_ElectDeputies(void) {
     }
     it = gm_BuildNext();
   }
-  it = gm_BuildQuery(1, 5, 0x10);
+  it = gm_BuildQuery(1, 5, gt_RAEUBERLAGER);
   while (it != 0 && n < 16) {
     id = it->owner;
     if (id != 0xffff && id != ai_PlayerChar->id && (it->flags5a & 1) == 0) {
@@ -1975,7 +2036,7 @@ void amt_ElectKind22(void) {
   j = 0;
   n = 0;
   total = 0;
-  it = gm_BuildQuery(1, 5, 7);
+  it = gm_BuildQuery(1, 5, gt_KIRCHE);
   if (it == 0)
     return;
   do {
@@ -2065,19 +2126,19 @@ void amt_CalcZuenfte(unsigned int kind) {
     k2 = 0x17;
     lo = 0x22;
     hi = 0x27;
-    bld = 0x38;
+    bld = gb_HANDWERKSHAUS_PARFUMEURE;
   } else if (kind == 0x1f) {
     k1 = 0x12;
     k2 = 0x18;
     lo = 0x2e;
     hi = 0x33;
-    bld = 0x3b;
+    bld = gb_HANDWERKSHAUS_SCHMIEDE;
   } else if (kind == 0x20) {
     k1 = 0x14;
     k2 = 0x19;
     lo = 0x3a;
     hi = 0x3f;
-    bld = 0x3e;
+    bld = gb_HANDWERKSHAUS_STEINMETZ;
   } else {
     if (kind != 0x21)
       return;
@@ -2085,7 +2146,7 @@ void amt_CalcZuenfte(unsigned int kind) {
     k2 = 0x1a;
     lo = 0x40;
     hi = 0x45;
-    bld = 0x41;
+    bld = gb_HANDWERKSHAUS_TISCHLER;
   }
   memset(cand, 0, sizeof(cand));
   n = 0;
@@ -2145,7 +2206,7 @@ void amt_CalcZuenfte(unsigned int kind) {
       strcat(gb, t->name);
       strupr(gb + 2);
       sprintf(name, "%sgebaeude/*%s.ogr", ai_aDataPathname, gb);
-      m.type = 0xd;
+      m.type = HE_GEBAEUDE_BAUEN;
       m.to = ai_PlayerChar->netId;
       m.fromId = -1;
       m.time = ai_Time_rec;
@@ -2260,7 +2321,7 @@ void amt_CheckOffices(void) {
         sv_PumpNet();
     }
   }
-  if (he_FindEvent(1, 0, 0x80) == 0) {
+  if (he_FindEvent(1, 0, HE_VERZOEGERUNG) == 0) {
     amt_CalcZuenfte(0x1e);
     amt_CalcZuenfte(0x1f);
     amt_CalcZuenfte(0x20);
@@ -2276,7 +2337,7 @@ int amt_HasTownObject(int k) {
   int v;
   AIBLD *it;
 
-  if (he_FindEvent(1, 0, 0x80) != 0) {
+  if (he_FindEvent(1, 0, HE_VERZOEGERUNG) != 0) {
     amt_CalcZuenfte(0x1e);
     amt_CalcZuenfte(0x1f);
     amt_CalcZuenfte(0x20);
@@ -2473,14 +2534,14 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m) {
                 r = util_Random(3);
                 if (m->b == 1) {
                   txt_Format(buf, r + TXT_ZM_PREIS_MB_ERHOEHUNG_GERUECHT,
-                             m->a + 0x1648);
+                             m->a + TXT_ZM_PREIS_BERUFSGRUPPEN);
                   txt_Format(msg, TXT_ZM_PREIS_MB_ERHOEHUNG, buf,
-                             id * 2 + 0x9a8, id2 * 2 + 0x9a8);
+                             id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, id2 * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
                 } else {
                   txt_Format(buf, r + TXT_ZM_PREIS_MB_PREISVERFALL_GERUECHT,
-                             m->a + 0x1648);
+                             m->a + TXT_ZM_PREIS_BERUFSGRUPPEN);
                   txt_Format(msg, TXT_ZM_PREIS_MB_PREISVERFALL, buf,
-                             id * 2 + 0x9a8, id2 * 2 + 0x9a8);
+                             id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, id2 * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
                 }
                 for (i = 0; i < 768; i++) {
                   if ((ai_Chars[i].kind == 7 || ai_Chars[i].kind == 6) &&
@@ -2823,21 +2884,21 @@ int amt_SaveAemter(void *f) {
   count = 0x2a;
   if (f == 0)
     return 0;
-  if (vfs_fwrite(&count, 4, 1, f) == 0)
+  if (vfs_fwrite(&count, sizeof(count), 1, f) == 0)
     return 0;
   sprintf(buf, "amt_fio_SaveAemter(): count is %i", count);
   for (i = 0; i < 42; i++) {
     if (vfs_fwrite(&amt_Table_tbl[i].idx, 1, 1, f) == 0)
       return 0;
-    if (vfs_fwrite(&amt_Table_tbl[i].owner, 4, 1, f) == 0)
+    if (vfs_fwrite(&amt_Table_tbl[i].owner, sizeof(amt_Table_tbl[i].owner), 1, f) == 0)
       return 0;
     if (vfs_fwrite(&amt_Table_tbl[i].kind, 1, 1, f) == 0)
       return 0;
-    if (vfs_fwrite(&amt_Table_tbl[i].cnt, 4, 1, f) == 0)
+    if (vfs_fwrite(&amt_Table_tbl[i].cnt, sizeof(amt_Table_tbl[i].cnt), 1, f) == 0)
       return 0;
     if (vfs_fwrite(&amt_Table_tbl[i].state, 1, 1, f) == 0)
       return 0;
-    if (vfs_fwrite(&amt_Table_tbl[i].x14, 4, 1, f) == 0)
+    if (vfs_fwrite(&amt_Table_tbl[i].x14, sizeof(amt_Table_tbl[i].x14), 1, f) == 0)
       return 0;
   }
   return 1;
@@ -2854,7 +2915,7 @@ int amt_LoadAemter(void *f, int version) {
   amt_InitTable();
   if (f == 0)
     return 0;
-  if (ls_Read(&count, 4, 1, f) == 0)
+  if (ls_Read(&count, sizeof(count), 1, f) == 0)
     return 0;
   if (count != expect) {
     sprintf(buf, "amt_fio_LoadAemter(): count read is %i, expected %i", count,
@@ -2864,15 +2925,15 @@ int amt_LoadAemter(void *f, int version) {
   for (i = 0; i < expect; i++) {
     if (ls_Read(&amt_Table_tbl[i].idx, 1, 1, f) == 0)
       return 0;
-    if (ls_Read(&amt_Table_tbl[i].owner, 4, 1, f) == 0)
+    if (ls_Read(&amt_Table_tbl[i].owner, sizeof(amt_Table_tbl[i].owner), 1, f) == 0)
       return 0;
     if (ls_Read(&amt_Table_tbl[i].kind, 1, 1, f) == 0)
       return 0;
-    if (ls_Read(&amt_Table_tbl[i].cnt, 4, 1, f) == 0)
+    if (ls_Read(&amt_Table_tbl[i].cnt, sizeof(amt_Table_tbl[i].cnt), 1, f) == 0)
       return 0;
     if (ls_Read(&amt_Table_tbl[i].state, 1, 1, f) == 0)
       return 0;
-    if (ls_Read(&amt_Table_tbl[i].x14, 4, 1, f) == 0)
+    if (ls_Read(&amt_Table_tbl[i].x14, sizeof(amt_Table_tbl[i].x14), 1, f) == 0)
       return 0;
   }
   return 1;

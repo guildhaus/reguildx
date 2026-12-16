@@ -406,7 +406,7 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
     return -4;
   if ((entry->mask & ch->goodsMask) != 0)
     return -5;
-  use->effect = (use->obj->id != 0x175 || util_RandomF() >= 0.66) ? 1 : 0;
+  use->effect = (use->obj->id != ob_LEBENSELEXIR || util_RandomF() >= 0.66) ? 1 : 0;
   if (entry->use != 0)
     ret = entry->use(ch, use);
   else
@@ -520,7 +520,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
 
       id = &bld->id;
       msg.to = ch->netId;
-      msg.type = 0x76;
+      msg.type = HE_EFFEKT;
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 10;
@@ -548,7 +548,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
 
       id = &bld->id;
       msg.to = ch->netId;
-      msg.type = 0x76;
+      msg.type = HE_EFFEKT;
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 10;
@@ -560,7 +560,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
           4, 1,
           (unsigned short)((char *)&use->obj->placeBldId - cm_FieldObject), id);
       cm_SendFieldDeltas();
-      if (ai_InventoryHas(&ai_Chars[bld->owner], 0x2c4) == 0 ||
+      if (ai_InventoryHas(&ai_Chars[bld->owner], ob_ANTIDOT) == 0 ||
           util_RandomF() > 0.75f)
         gm_CatchDisease(&ai_Chars[bld->owner], 0, 0);
       if (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 7) {
@@ -610,7 +610,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
 
         D3_ZERO(&msg, sizeof(msg));
         msg.to = ch->netId;
-        msg.type = 0x76;
+        msg.type = HE_EFFEKT;
         msg.fromId = -1;
         msg.time = ai_Time_rec;
         msg.flags = 10;
@@ -626,7 +626,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
         AIMSG msg;
 
         msg.to = ch->netId;
-        msg.type = 0x77;
+        msg.type = HE_HEIMSCHICKEN;
         msg.fromId = -1;
         msg.time = ai_Time_rec;
         msg.flags = 1;
@@ -658,7 +658,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
 
       D3_ZERO(&msg, sizeof(msg));
       msg.to = ch->netId;
-      msg.type = 0x76;
+      msg.type = HE_EFFEKT;
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 10;
@@ -674,7 +674,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
       AIMSG msg;
 
       msg.to = ch->netId;
-      msg.type = 0x77;
+      msg.type = HE_HEIMSCHICKEN;
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 1;
@@ -723,7 +723,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
     target = ai_AmountMenu(&cfg, text, 0, 0);
     if (target != 0) {
       AIMSG msg;
-      msg.type = 0x82;
+      msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
       msg.flags = 2;
@@ -743,7 +743,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
     target = gm_FindChar(use->target);
     if (target != 0) {
       AIMSG msg;
-      msg.type = 0x82;
+      msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
       msg.flags = 2;
@@ -793,7 +793,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
     target = ai_AmountMenu(&cfg, text, 0, 0);
     if (target != 0) {
       AIMSG msg;
-      msg.type = 0x82;
+      msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
       msg.flags = 2;
@@ -1032,7 +1032,7 @@ int ai_UseGoodRaiseRelation(AICHAR *ch, G8USE *use) {
       ret = 1;
   }
   if (target != 0) {
-    factor = ai_InventoryHas(ch, 0x2c5) != 0 ? 2 : 1;
+    factor = ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0 ? 2 : 1;
     cm_SendRelations(ch->netId, target->netId, factor * 25, 1);
     if (target->kind == 6 || target->kind == 7) {
       txt_Format(news, TXT_OBJ_SUB_MB_OPFER_GEDICHT_ERFOLG, ch->id);
@@ -1089,7 +1089,7 @@ int ai_QuarrelCallback(AICHAR *ch, G8USE *req) {
     if (a == 0 || b == 0)
       goto done;
   }
-  amount = (ai_InventoryHas(ch, 0x2c5) != 0 ? 2 : 1) * -40;
+  amount = (ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0 ? 2 : 1) * -40;
   cm_SendRelations(a->netId, b->netId, amount, 1);
   cm_SendRelations(b->netId, a->netId, amount, 1);
   if (a->kind == 6 || a->kind == 7) {
@@ -1129,7 +1129,7 @@ int ai_UseGoodTrialStep(AICHAR *ch, G8USE *use) {
   if (ch->kind == 6) {
     cm_SendSkillsChanged(ch->netId);
     txt_Format(text, TXT_OBJ_SUB_FB_ERFOLG,
-               use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, found + 0x16b7);
+               use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, found + TXT_TALENTE);
     ai_UseObjPanel(text);
   }
   return 1;
@@ -1174,7 +1174,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
     target = gm_FindChar(use->target);
   }
   if (target != 0) {
-    level = ai_InventoryHas(ch, 0x2c5) != 0 ? 2 : 1;
+    level = ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0 ? 2 : 1;
     id = util_Random(0x300);
     for (n = 0x300; n != 0; n--, id = (id + 1) % 0x300) {
       if (id != target->id && id != ch->id && ai_Chars[id].id != 0xffff &&
@@ -1262,8 +1262,8 @@ int ai_UseGoodTwoTrialSteps(AICHAR *ch, G8USE *use) {
   if (ch->kind == 6) {
     cm_SendSkillsChanged(ch->netId);
     txt_Format(text, TXT_OBJ_SUB_FB_ERFOLG,
-               use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, second + 0x16b7,
-               first + 0x16b7);
+               use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, second + TXT_TALENTE,
+               first + TXT_TALENTE);
     ai_UseObjPanel(text);
   }
   return 1;
@@ -1388,7 +1388,7 @@ done:
 int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
   AIJOB *ev;
 
-  ev = he_FindEvent(1, 0, 0x35);
+  ev = he_FindEvent(1, 0, HE_PAMPHLET);
   while (ev != 0) {
     if ((int)ch->netId == ev->idbc) {
       ai_ShowTributeClaimNews(ch, &ai_Chars[ev->chr]);
@@ -1583,7 +1583,7 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
       return 0;
   }
   owner = &ai_Chars[bld->owner];
-  store = gm_Query(bld->objList, 2, 6, 0, 0x2a);
+  store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
   if (store != 0) {
     gm_Query(store->list, 1, 5);
     for (item = gm_Query(store->list, 1, 5); item != 0; item = gm_QueryNext()) {
@@ -1765,7 +1765,7 @@ int ai_UseGoodHoldRound(AICHAR *ch, G8USE *use) {
   }
   if (target == 0)
     return 0;
-  if (ai_InventoryHas(target, 0x2c4) == 0 || util_RandomF() > 0.75f)
+  if (ai_InventoryHas(target, ob_ANTIDOT) == 0 || util_RandomF() > 0.75f)
     cm_SendMessage5b(target->netId, 1, 0);
   use->handled = 1;
   if (ch->kind == 6) {
@@ -1852,7 +1852,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
     target = ai_AmountMenu(&cfg, text, 0, 0);
     if (target != 0) {
       AIMSG msg;
-      msg.type = 0x82;
+      msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
       msg.flags = 2;
@@ -1875,7 +1875,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
     target = gm_FindChar(use->target);
     if (target != 0) {
       AIMSG msg;
-      msg.type = 0x82;
+      msg.type = HE_TALENT_BONUS;
       msg.to = target->netId;
       msg.fromId = -1;
       msg.flags = 2;
@@ -1935,7 +1935,7 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
       goto done;
     ret = 1;
   }
-  twice = ai_InventoryHas(ch, 0x2c5) != 0;
+  twice = ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0;
   n = 0;
   for (i = 0; i < 0x1d; i++) {
     if (gv_Decisions[i].valueText == 2 && (char)gv_Decisions[i].rule != 0 &&
@@ -2009,7 +2009,7 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
       goto done;
     ret = 1;
   }
-  twice = ai_InventoryHas(ch, 0x2c5) != 0;
+  twice = ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0;
   for (i = 0; i < 0x1d; i++) {
     if (gv_Decisions[i].valueText == 2 && (char)gv_Decisions[i].rule != 0 &&
         gv_Decisions[i].cur != 0)
@@ -2082,7 +2082,7 @@ int ai_UseEventGood(AICHAR *ch, G8USE *use) {
   AIMSG msg;
 
   msg.to = ch->netId;
-  msg.type = 0xa4;
+  msg.type = HE_EREIGNIS_WARE;
   msg.fromId = -1;
   msg.time = ai_Time_rec;
   msg.flags = 1;
@@ -2153,7 +2153,7 @@ int ai_UseGoodPettyLoss(AICHAR *ch, G8USE *use) {
   {
     AIMSG msg;
 
-    msg.type = 0xa3;
+    msg.type = HE_KLEINER_VERLUST;
     msg.to = target->netId;
     msg.fromId = -1;
     msg.time = ai_Time_rec;
@@ -2188,7 +2188,7 @@ int ai_UseGoodSkillBonus(AICHAR *ch, G8USE *use) {
     } skill;
   } m;
 
-  m.msg.type = 0x82;
+  m.msg.type = HE_TALENT_BONUS;
   m.msg.to = ch->netId;
   m.msg.fromId = -1;
   m.msg.flags = 2;
@@ -2198,7 +2198,7 @@ int ai_UseGoodSkillBonus(AICHAR *ch, G8USE *use) {
   m.skill.bonus2 = 1.0f / 6.0f;
   m.skill.hours = 0x18;
   cm_SendLongMessage(&m.msg);
-  m.msg.type = 0x82;
+  m.msg.type = HE_TALENT_BONUS;
   m.msg.to = ch->netId;
   m.msg.fromId = -1;
   m.msg.flags = 2;

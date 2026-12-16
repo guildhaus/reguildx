@@ -459,7 +459,7 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
   ORDINITMSG m;
 
   ORD_COPY(&m, &ord_MessageRecord, 0x24);
-  m.tag = 0x696e6974;
+  m.tag = 'init';
   m.record.enabled = a;
   m.record.count = 0;
   m.record.time = ai_Time_rec.year;
@@ -582,8 +582,8 @@ int ord_HandleMessageRecord(ORDINITMSG *m) {
   case 0x6473626c: /* 'dsbl' */
     ord_MessageRecord.enabled = 0;
     break;
-  case 0x696e6974: /* 'init' */
-  case 0x73657420: /* 'set ' */
+  case 'init':
+  case 'set ':
     ORD_COPY_AT(&ord_MessageRecord, m, 0x24);
     break;
   default:

@@ -76,7 +76,7 @@ typedef struct
   AIJOB *ev;    /* 0x8, the attack event */
   AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
-typedef union HESOLDMSG { /* the data of the sys message 4 he_RunSale sends: an hour from now as AITIME, of
+typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
                              original's order) */
   AITIME due;
@@ -157,7 +157,7 @@ int gm_SumListMoney(
     void *
         list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocTheft pushes only the list */
 #define HE_BARD_MARK                                                           \
-  0x68427244 /* 'DrBh': he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
+  'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
@@ -174,7 +174,7 @@ typedef struct
   0x700408 /* the partner-chain flags the plunder event's victim search passes \
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
-  0x66675073 /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+  'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
 /* dcp unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
@@ -239,8 +239,8 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
   }
   switch (cmd) {
   case 'exec':
-    amt = (int)(gm_GoodsPrice(0x17a, ai_OwnPlayer) +
-                gm_GoodsPrice(0x179, ai_OwnPlayer));
+    amt = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_OwnPlayer) +
+                gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_OwnPlayer));
     total = 0;
     txt_Format(big, TXT_MN_STAMMTISCH_MB_MBER_EXEC, inn, amt);
     for (j = 0; j < n; j++) {
@@ -380,7 +380,7 @@ void he_RunStammtisch(AIJOB *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  table = gm_Query(bld->objList, 2, 6, 0, 0x12d);
+  table = gm_Query(bld->objList, 2, 6, 0, ob_STAMMTISCH);
   if (table == 0) {
     gm_AddTime(&e->end, 0, 5, 0);
     cm_SendExSetHE(-1, e);
@@ -436,7 +436,7 @@ void he_RunStammtisch(AIJOB *e) {
 /* 0x542490, a Ghidra miss (disassembled): the event of the building `from`: sets its end clock to a day ahead at 7:00;
    with the building gone it is posted again (key -1), else a building without an object of kind 0x1b5 gets one
    (cm_SendObject1b5, its value all -1) and the event is posted (key 0) */
-void he_AllocTavern(AIJOB *e) {
+void he_AllocChurchService(AIJOB *e) {
   AIBLD *bld = 0;
   G17B7 v;
 
@@ -451,7 +451,7 @@ void he_AllocTavern(AIJOB *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  if (gm_Query(bld->objList, 1, 0, 0x1b5) == 0) {
+  if (gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT) == 0) {
     v.sermon.text1 = -1;
     v.sermon.text2 = -1;
     v.sermon.priest = -1;
@@ -461,16 +461,16 @@ void he_AllocTavern(AIJOB *e) {
   cm_SendExSetHE(0, e);
 }
 
-void ai_ShowTavernHelperNews(struct AICHAR *param_1, struct AICHAR *param_2,
+void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
                              int param_3);
 
-/* 0x542590, a Ghidra miss (disassembled): the run handler of the tavern event 0x2b of the building `from` (no owner:
-   again in a day at 7:00). Stage 0: an AI owner may hire a helper (ai_ChooseObjectTarget on the tavern's object
+/* 0x542590, a Ghidra miss (disassembled): the run handler of the church service event 0x2b (HE_GOTTESDIENST) of the building `from` (no owner:
+   again in a day at 7:00). Stage 0: an AI owner may hire a helper (ai_ChooseObjectTarget on the church's sermon object
    0x1b5), a player's helper is hired when the object says so (hired): then stage 1 in an hour, else again in a day.
-   Stage 1 waits 1 .. 2 hours. Stage 2: the hired helper is done: its news (ai_ShowTavernHelperNews), the object is
-   reset (no helper), and when the tavern pays out (gm_HandOutMoney) its owner gets the takings (the news 0x19a7 for a
+   Stage 1 waits 1 .. 2 hours. Stage 2: the hired helper is done: its news (ai_ShowSermonNews), the object is
+   reset (no helper), and when the service pays out (gm_HandOutMoney) its owner gets the takings (the news 0x19a7 for a
    player) and the building's field 0x69 the amount; again in a day at 7:00 */
-void he_RunTavern(AIJOB *e) {
+void he_RunChurchService(AIJOB *e) {
   AIBLD *bld = 0;
   AIOBJ *t;
   AICHAR *helper;
@@ -496,7 +496,7 @@ void he_RunTavern(AIJOB *e) {
     cm_SendExSetHE(0, e);
     return;
   }
-  t = gm_Query(bld->objList, 1, 0, 0x1b5);
+  t = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
   switch (e->stage) {
   case 0:
     if (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 7) {
@@ -542,7 +542,7 @@ void he_RunTavern(AIJOB *e) {
       helper = gm_FindChar(t->sermon.priest);
       if (helper != 0) {
         out.partner = helper;
-        ai_ShowTavernHelperNews(&ai_Chars[bld->owner], helper, (int)bld);
+        ai_ShowSermonNews(&ai_Chars[bld->owner], helper, (int)bld);
       }
       cm_BeginFieldBlock(t, t->objId);
       cm_AddFieldDelta(1, 1, 0x22, &no);
@@ -572,7 +572,7 @@ void he_RunTavern(AIJOB *e) {
    opts bit 2 is set it walks the other pending 0x2c offers of the same kind: an offer of the same figure only
    shows the news 0x1bbe and re-posts this event at once, an older one of another figure moves our clock to its
    time; at the end the offer is created (cm_SendHandOverCrimes, +0xd4) and the event posted */
-void he_AllocOffer(AIJOB *e) {
+void he_AllocTrial(AIJOB *e) {
   AIJOB *o2;
   AICHAR *q, *p;
   AIJOB *r;
@@ -588,7 +588,7 @@ void he_AllocOffer(AIJOB *e) {
   e->end = ai_Time_rec;
   fl = e->opts;
   if ((fl & 2) != 0) {
-    r = he_FindEvent(1, 0, 0x2c);
+    r = he_FindEvent(1, 0, HE_PROZESS);
     while (r != 0) {
       o2 = r;
       if (o2->id != e->id && o2->offerAt.kind == e->offerAt.kind) {
@@ -620,7 +620,7 @@ void he_AllocOffer(AIJOB *e) {
    (HS_12) when they are players, and the event goes on to stage 1. Refused: the suitor hears 0x1bbe and the event is
    posted again two minutes on. Stage 1 sends the wedding party (G28REC, kind 2, flags 0xa2, its 5 or 6 members, 45
    minutes from now, hosted by the player) and posts the event again */
-void he_RunWeddingOffer(AIJOB *e) {
+void he_RunTrial(AIJOB *e) {
   AICHAR *partner, *suitor, *g2, *g3, *g4, *g5;
   char ok;
   G28REC m;
@@ -713,7 +713,7 @@ void he_RunWeddingOffer(AIJOB *e) {
    0x175a) and reports the crime (gv_Accuse 0x13, 1, partner2, partner1) with the home building (AICHAR.bld2) id of
    partner2, else of partner1 */
 
-void he_AllocQuarrel(AIJOB *e) {
+void he_AllocThreat(AIJOB *e) {
   AICHAR *a, *b;
   AIBLD *t;
   int id;
@@ -752,7 +752,7 @@ void he_AllocQuarrel(AIJOB *e) {
 /* 0x543180, the run handler of the quarrel event 0x2e: tells partner2 (news 0x175d, message 0x5fa) when its option 2
    is set, then re-posts the event in one unit (stage 0 only); a missing partner ends it at the current time */
 
-void he_RunQuarrel(AIJOB *e) {
+void he_RunThreat(AIJOB *e) {
   AICHAR *a, *b;
   char buf[0x100];
 
@@ -794,7 +794,7 @@ void he_RunDueNow(AIJOB *ev) { ev->end = ai_Time_rec; }
    (d2_ClickId 0: passed, 1: failed) or for the due time (then stage 2). Stage 2 decides by chance
    (gm_Mix(who[1], who[0], 4) + a random 0 .. 1 below 1: failed). Passed: who[1] hears 0x1764 and the master's
    relation to the candidate drops by 20; failed: 0x1765 and who[1] and the candidate drop by 15 each way */
-void he_RunMasterExam(AIJOB *e) {
+void he_RunDenounceMsg(AIJOB *e) {
   AICHAR *p, *q, *r;
   float f;
   char buf[0x100];
@@ -885,7 +885,7 @@ void he_AllocFeast(AIJOB *e) {
       for (k = 4; k != 0; k--, pp++) {
         c = gm_FindChar(*pp);
         if (c != 0) {
-          msg.type = 0x36;
+          msg.type = HE_FEST_MSG;
           msg.to = c->netId;
           msg.fromId = -1;
           msg.arg[4] = 1;
@@ -926,7 +926,7 @@ void he_RunFeast(AIJOB *e) {
   if (e->opts & 4)
     return;
   gm_FindById(&bld, 0, 0, e->from);
-  if (bld != 0 && (table = gm_Query(bld->objList, 1, 0, 0x17)) == 0) {
+  if (bld != 0 && (table = gm_Query(bld->objList, 1, 0, ob_SALON)) == 0) {
     e->end = ai_Time_rec;
     cm_SendExSetHE(-1, e);
     return;
@@ -980,8 +980,8 @@ void he_RunFeast(AIJOB *e) {
 }
 
 #ifdef DCP_TARGET_tl
-/* tl:0x5320e0, he_StartExam (exe 0x552040) at this place in the TL */
-void he_StartExam(AIJOB *e) {
+/* tl:0x5320e0, he_AllocDueInTwo (exe 0x552040) at this place in the TL */
+void he_AllocDueInTwo(AIJOB *e) {
 
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 2, 0, 0);
@@ -997,7 +997,7 @@ void he_StartExam(AIJOB *e) {
    (then stage 2); stage 2 decides by ai_MasterExamPassed. Passed: the examiner hears 0x1785; failed: the candidate
    leaves the feast's guests (the table's field, or the feast event re-posted) and the examiner hears 0x1786; either
    only while the candidate is a guest. The text 0x1771 reads the owner of a null building: kept as the original */
-void he_RunFeastExam(AIJOB *e) {
+void he_RunFeastInvitation(AIJOB *e) {
   AIBLD *bld = 0;
   AIOBJ *table = 0;
   AIJOB *feast = 0;
@@ -1019,7 +1019,7 @@ void he_RunFeastExam(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    table = gm_Query(bld->objList, 1, 0, 0x17);
+    table = gm_Query(bld->objList, 1, 0, ob_SALON);
     if (table == 0 || bld->owner == 0xffff) {
       if (e->slot != 0)
         he_ReleaseSlot(e);
@@ -1034,7 +1034,7 @@ void he_RunFeastExam(AIJOB *e) {
       return;
     }
   } else if (e->examAt == 1) {
-    feast = he_FindEvent(2, 1, e->examFeast, 0, 0x37);
+    feast = he_FindEvent(2, 1, e->examFeast, 0, HE_FEST);
     if (feast == 0) {
       if (e->slot != 0)
         he_ReleaseSlot(e);
@@ -1177,7 +1177,7 @@ void he_RunFeastExam(AIJOB *e) {
    starts at a random one with a random stride, and the character's skill 4 is kept. A collector holding the good
    0x15c re-posts it and tells of the claim (ai_ShowTributeClaimNews), else ai_ShowTributeCollectNews and the event is
    posted with key 0 */
-void he_AllocTribute(AIJOB *e) {
+void he_AllocPamphlet(AIJOB *e) {
   AICHAR *coll;
   int n = 0;
 
@@ -1189,7 +1189,7 @@ void he_AllocTribute(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
-  if (he_FindEvent(1, 0, 0x35) != 0) {
+  if (he_FindEvent(1, 0, HE_PAMPHLET) != 0) {
     do
       n++;
     while (he_NextEvent() != 0);
@@ -1212,7 +1212,7 @@ void he_AllocTribute(AIJOB *e) {
   e->tributeStride = ai_CharWalkSteps[util_Random(0x10)];
   e->tributeSkill = gm_GetSkill(&ai_Chars[e->chr], 4);
   e->tributeLeft = 0x300;
-  if (ai_InventoryHas(coll, 0x15c) != 0) {
+  if (ai_InventoryHas(coll, ob_SCHUTZKREUZ) != 0) {
     e->end = ai_Time_rec;
     e->exSlot = cm_SendExSetHE(-1, e);
     ai_ShowTributeClaimNews(coll, &ai_Chars[e->chr]);
@@ -1231,7 +1231,7 @@ void he_AllocTribute(AIJOB *e) {
    collector gets the relation change 1 - 10 * gm_Mix2(tributeSkill, its skill 4) from him, doubled while the
    event's character holds the good 0x2c5. While tributeEnd is later than now the next round is due in an hour,
    else the event is re-posted a minute later */
-void he_RunTribute(AIJOB *ev) {
+void he_RunPamphlet(AIJOB *ev) {
   AIJOB *e = ev;
   AICHAR *coll, *owner;
   int mul, left, next, i, delta;
@@ -1253,7 +1253,7 @@ void he_RunTribute(AIJOB *ev) {
     return;
   }
   if (owner != 0)
-    mul = (ai_InventoryHas(owner, 0x2c5) != 0) + 1;
+    mul = (ai_InventoryHas(owner, ob_MAGISCHE_TINTE) != 0) + 1;
   left = e->tributeLeft;
   next = e->tributeNext;
   for (i = 0; left != 0 && i < 0x10;
@@ -1327,7 +1327,7 @@ void he_AllocCourtship(AIJOB *e) {
     cm_AddFieldDelta(4, 1, 0x5c, &none); /* b->relatives[0] = -1 */
     cm_SendFieldDeltas();
   }
-  for (r = he_FindEvent(1, 0, 0x41); r != 0; r = he_NextEvent()) {
+  for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
     if (r->partner2 == a->netId) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 2, 0);
@@ -1659,7 +1659,7 @@ void he_AllocPatrol(AIJOB *e) {
       break;
     p = b->object;
     if (p != 0 && b->id != target->id && b->id != e->patrolStart &&
-        b->type != 0x47) {
+        b->type != gb_KONTOR) {
       q = target->object;
       dx = p->pos.x - q->pos.x;
       dy = p->pos.y - q->pos.y;
@@ -1764,7 +1764,7 @@ void he_RunPatrol(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    o = gm_Query(b->objList, 1, 0, 0x146);
+    o = gm_Query(b->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
     paid = 0;
     sum = 0;
     for (i = 0; i < 4; i++) {
@@ -1970,7 +1970,7 @@ void he_RunRaid(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    o = gm_Query(home->objList, 1, 0, 0x146);
+    o = gm_Query(home->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
     for (i = 0; i < 8; i++) {
       if (e->ids[i] == -1)
         continue;
@@ -2017,7 +2017,7 @@ void he_RunRaid(AIJOB *e) {
     raider = &ai_Chars[e->chr];
     defence = (float)(gm_BuildingSkill(b, 5, 1) * 0.01 + 1.0);
     home = gm_BuildQuery(1, 1, e->raidStart);
-    o = gm_Query(home->objList, 1, 0, 0xca);
+    o = gm_Query(home->objList, 1, 0, ob_WEIHPLAKETTE_1);
     for (; o != 0; o = gm_QueryNext())
       if (o->reportBld == b->id)
         break;
@@ -2141,7 +2141,7 @@ void he_RunRaid(AIJOB *e) {
    relation to b gets 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
    random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag and
    cm_SendMoneyDelta(a, code) */
-void he_AllocFight(AIJOB *e) {
+void he_AllocBlackmail(AIJOB *e) {
   AICHAR *a, *b;
   char text[0x100];
   int pick[16];
@@ -2200,12 +2200,12 @@ void he_AllocFight(AIJOB *e) {
   cm_SendSetField(b->netId, 0x1c8, 4, 0x200, 0);
   cm_SendMoneyDelta(a->netId, code);
 }
-/* 0x546ef0, a Ghidra miss (disassembled): the run handler of the fight event 0x45 (he_AllocFight): at stage 2
+/* 0x546ef0, a Ghidra miss (disassembled): the run handler of the fight event 0x45 (he_AllocBlackmail): at stage 2
    (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200); with both found the outcome id3 tells:
    1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else a's relation to b drops by 0x68 and b hears
    0x1d5d, a player a's news 0x1d5c goes to b as well; the event ends in two minutes. Stage -1 / -2 (left) clears
    the flags (when started) and frees the event */
-void he_RunFight(AIJOB *e) {
+void he_RunBlackmail(AIJOB *e) {
   AICHAR *a, *b;
   char text[0x100];
 
@@ -2445,7 +2445,7 @@ void he_AllocInsult(AIJOB *e) {
     memset(&msg, 0, sizeof(msg));
     msg.to = b->netId;
     msg.fromId = b->netId;
-    msg.type = 0x46;
+    msg.type = HE_BELEIDIGUNG_MSG;
     msg.flags = 9;
     msg.arg[0] = e->id;
     gm_AddTime2(&msg.time, b->id, 6, 0, 0); /* the second argument unused */
@@ -2503,54 +2503,6 @@ void he_AllocInsult(AIJOB *e) {
   gm_AddTime(&e->end, 0, 2, 0);
   e->exSlot = cm_SendExSetHE(-1, e);
 }
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between he_AllocInsult and he_RunInsult) are ours, the
-   minimum that has the fitted key (160, 12): 26 stores through p, 12 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_he_person_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  p[25] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-}
-#endif
 /* 0x547ba0, a Ghidra miss (disassembled): the run handler of the insult event 0x47 (he_AllocInsult), once its cm
    slot is answered: stage 2 (the insulted challenged) posts a fight party of kind 4 between partner1 (a) and
    partner2 (b) half an hour from now (G28REC, held by the player's character, flags 0xa2); stages 2 and 1 (a
@@ -2674,12 +2626,12 @@ void he_RunGeselle(AIJOB *e) {
     he_FreeEvent(e);
   }
 }
-/* 0x548110, the alloc / start handler of the insult news event 0x4b (its run handler he_RunInsultNews): an event
+/* 0x548110, the alloc / start handler of the insult news event 0x4b (its run handler he_RunIntimidate): an event
    not started yet (opts 4 clear) gets the end clock 0x18 units ahead; once it is due (opts 2) both partners are
    looked up, a gone one ends it with the clock copied (posted -1), and for a player partner (kind 6 / 7) the news
    0x1d64 about partner1 goes to partner2's netId; the event is then posted (state 0) */
 
-void he_AllocInsultNews(AIJOB *e) {
+void he_AllocIntimidate(AIJOB *e) {
   char text[0x400];
   AICHAR *a, *b;
 
@@ -2714,7 +2666,7 @@ int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, int lo, float h
 /* 0x548230, the run handler of the insult news event (type 0x4b, whose start handler is 0x548110): a pending cm
    slot still in state 0 keeps it; a freed state (-2) ends it, a negative one frees it, and in state 0 with opts
    bit 2 it is posted again two minutes later (the end time = the clock now, cm_SendExSetHE) */
-void he_RunInsultNews(AIJOB *e) {
+void he_RunIntimidate(AIJOB *e) {
   int st;
 
   if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == 0)
@@ -2735,10 +2687,10 @@ void he_RunInsultNews(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x5482c0, the shared alloc / start handler of the event types 0x51 and 0x56 (the payment event, he_RunPayment):
+/* 0x5482c0, the shared alloc / start handler of the event types 0x51 and 0x56 (the payment event, he_RunInvestmentReturn):
    the end clock is the game time one day (0x18 hours) ahead */
 
-#ifndef DCP_TARGET_tl /* the TL defines it before he_RunPayment (tl:0x536fd0) */
+#ifndef DCP_TARGET_tl /* the TL defines it before he_RunInvestmentReturn (tl:0x536fd0) */
 void he_AllocNextDay(AIJOB *e) {
 
   e->end = ai_Time_rec;
@@ -2748,7 +2700,7 @@ void he_AllocNextDay(AIJOB *e) {
 /* 0x548300, the run handler of the countdown event 0x51 (he_AllocNextDay): while the stage is 0 it counts the
    event's byte +0xac down and returns; at 0 (or in the state -2) it frees the event */
 
-void he_RunCountdown(AIJOB *e) {
+void he_RunRobberKnights(AIJOB *e) {
   AIJOB *c = e;
 
   if (e->stage != -2) {
@@ -2780,10 +2732,10 @@ void he_RunComment(AIJOB *e) {
   if (e->stage == -2 || e->stage == 0)
     he_FreeEvent(e);
 }
-/* 0x5483a0, the alloc handler of the character payouts event 0x53 (he_RunCharPayouts): the word +0xb0 is -1, the
+/* 0x5483a0, the alloc handler of the character payouts event 0x53 (he_RunTownFestival): the word +0xb0 is -1, the
    end clock is the start clock with 2 .. 5 hours added, the stage is 0 */
 
-void he_AllocCharPayouts(AIJOB *e) {
+void he_AllocTownFestival(AIJOB *e) {
   AIJOB *f = e;
 
   f->festPayoutBld = -1;
@@ -2798,7 +2750,7 @@ void he_AllocCharPayouts(AIJOB *e) {
    2 .. 5 by the own player (cm_SendMoveGoodsUnchecked) and kinds 6 / 7 get the news 0x10c3 (the building, the
    amount); then frees the event */
 
-void he_RunCharPayouts(AIJOB *ev) {
+void he_RunTownFestival(AIJOB *ev) {
   char news[0x800];
   char line[0x200];
   AICHAR *c;
@@ -2816,7 +2768,7 @@ void he_RunCharPayouts(AIJOB *ev) {
     return;
   }
   txt_Format(news, TXT_H2_FEST, ai_PlayerSlotsArr[ai_OwnPlayer].townName,
-             util_Random(3) + 0x10c4);
+             util_Random(3) + TXT_H2_FEST_REPLACE);
   kinds.s.lo =
       (1 << 22) |
       (1
@@ -2850,7 +2802,7 @@ void he_RunCharPayouts(AIJOB *ev) {
    player's character and the event's character (cm_SendMoveGoods) and changes the character's relation to jobs by
    +8, no (1) by -6; both release the slot and free the event */
 
-void he_RunMasterExamFee(AIJOB *e) {
+void he_RunDonation(AIJOB *e) {
   int fee;
 
   if (e->stage == -1 || e->stage == -2) {
@@ -2894,10 +2846,10 @@ void he_RunMasterExamFee(AIJOB *e) {
     }
   }
 }
-/* 0x548750, the alloc handler of the master exam payment event 0x55 (he_RunMasterExamPay): the due (end) clock is
+/* 0x548750, the alloc handler of the master exam payment event 0x55 (he_RunInvestmentOffer): the due (end) clock is
    the start clock 3 hours ahead */
 
-void he_AllocMasterExamPay(AIJOB *e) {
+void he_AllocInvestmentOffer(AIJOB *e) {
 
   e->end = e->start;
   gm_AddTime(&e->end, 3, 0, 0);
@@ -2909,7 +2861,7 @@ void he_AllocMasterExamPay(AIJOB *e) {
    and the event's character (cm_SendMoveGoodsUnchecked) and posts the AI message 0x56 (flags 0x11) with it to the
    character, no (1) only ends it */
 
-void he_RunMasterExamPay(AIJOB *e) {
+void he_RunInvestmentOffer(AIJOB *e) {
   AIMSG m;
   int fee;
 
@@ -2952,7 +2904,7 @@ void he_RunMasterExamPay(AIJOB *e) {
         fee = e->examPayFee;
         cm_SendMoveGoodsUnchecked(ai_PlayerChar->netId, ai_Chars[e->chr].netId,
                                   ai_OwnPlayer, fee);
-        m.type = 0x56;
+        m.type = HE_EVT_BETEILIGUNG;
         m.fromId = -1;
         m.to = ai_Chars[e->chr].netId;
         m.flags = 0x11;
@@ -2984,7 +2936,7 @@ void he_AllocNextDay(AIJOB *e) {
    twice the amount (the news 0x10b5), else half of it (the news 0x10b6), both by cm_SendMoveGoods from the own
    player; then frees the event */
 
-void he_RunPayment(AIJOB *e) {
+void he_RunInvestmentReturn(AIJOB *e) {
   AIJOB *p = e;
   char text[0x418];
   int r;
@@ -3015,10 +2967,10 @@ void he_RunPayment(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x548b70, the alloc handler shared by the store sale event 0x57 (he_RunStoreSale) and the building decay event
-   0x58 (he_RunBuildingDecay): the due clock is the start clock, and on half of the calls it frees the event at once */
+/* 0x548b70, the alloc handler shared by the store sale event 0x57 (he_RunMercenaryPlunder) and the building decay event
+   0x58 (he_RunMercenaryMarauding): the due clock is the start clock, and on half of the calls it frees the event at once */
 
-#ifndef DCP_TARGET_tl /* the TL defines it before he_RunBuildingDecay (tl:0x537400) */
+#ifndef DCP_TARGET_tl /* the TL defines it before he_RunMercenaryMarauding (tl:0x537400) */
 void he_AllocRandomHalf(AIJOB *e) {
 
   e->end = e->start;
@@ -3033,7 +2985,7 @@ void he_AllocRandomHalf(AIJOB *e) {
    a character of kind 6 with a total gets the news 0x10b7 (the building, the total) in a quick-jump box; then frees
    the event */
 
-void he_RunStoreSale(AIJOB *e) {
+void he_RunMercenaryPlunder(AIJOB *e) {
   char text[0x418];
   char log[0x400];
   AIBLD *sel[16];
@@ -3058,7 +3010,7 @@ void he_RunStoreSale(AIJOB *e) {
     if (n >= 16)
       break;
     t = &ai_BTypesPtr[b->type];
-    if (gm_BuildingClass(b->type) == 1 || t->kind == 9)
+    if (gm_BuildingClass(b->type) == 1 || t->kind == gt_LAGERHAUS)
       sel[n++] = b;
   } while ((b = gm_BuildNext()) != 0);
   if (n == 0) {
@@ -3067,9 +3019,9 @@ void he_RunStoreSale(AIJOB *e) {
   }
   b = sel[util_Random(n)];
   if (b != 0) {
-    store = gm_Query(b->objList, 2, 6, 0, 0x2a);
+    store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
     if (store == 0)
-      store = gm_Query(b->objList, 2, 6, 0, 0x116);
+      store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (store != 0) {
       for (good = gm_Query(store->list, 1, 5); good != 0;
            good = gm_QueryNext()) {
@@ -3105,7 +3057,7 @@ void he_AllocRandomHalf(AIJOB *e) {
    (gm_ChangeBuildingState); a character of kind 6 gets the news 0x10b8 (the building) in a quick-jump box; then
    frees the event */
 
-void he_RunBuildingDecay(AIJOB *e) {
+void he_RunMercenaryMarauding(AIJOB *e) {
   char text[0x418];
   AIBLD *sel[16];
   int n = 0;
@@ -3142,10 +3094,10 @@ void he_RunBuildingDecay(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
-/* 0x548ef0, the alloc handler of the repost event 0x5a (he_RunRepostEvent): the due clock is the game time 0x60
+/* 0x548ef0, the alloc handler of the repost event 0x5a (he_RunPreventEscort): the due clock is the game time 0x60
    hours (four days) ahead */
 
-void he_AllocRepostEvent(AIJOB *e) {
+void he_AllocPreventEscort(AIJOB *e) {
 
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0x60, 0, 0);
@@ -3154,7 +3106,7 @@ void he_AllocRepostEvent(AIJOB *e) {
    0x548230: a freed state (-2) ends it, a negative one frees it, and in state 0 with opts bit 2 it is posted
    again two minutes later (the end time = the clock now, cm_SendExSetHE) */
 
-void he_RunRepostEvent(AIJOB *e) {
+void he_RunPreventEscort(AIJOB *e) {
   int st = e->stage;
 
   if (st < -2)
@@ -3338,8 +3290,8 @@ void he_RunOffspring(AIJOB *e) {
    running 0x5e event of its player (he_FindEvent (2, 0, 0x5e, 2, chr), skipping itself); none: the event starts
    in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed) */
 
-void he_StartTrialEvent(AIJOB *e) {
-  AIJOB *found = he_FindEvent(2, 0, 0x5e, 2, e->chr);
+void he_StartApprenticeship(AIJOB *e) {
+  AIJOB *found = he_FindEvent(2, 0, HE_BERUFSAUSBILDUNG, 2, e->chr);
 
   if (found != 0) {
     do {
@@ -3363,7 +3315,7 @@ void he_StartTrialEvent(AIJOB *e) {
    title group (gm_JobSlots) by 16 .. 31 each, gives the character the job and tells the teacher (the news 0x1a9c
    with the job title, the female forms 0x5f on); without the teacher it ends now */
 
-void he_RunTrialEvent(AIJOB *e) {
+void he_RunApprenticeship(AIJOB *e) {
   AIJOB *t = e;
   char text[0x100];
   AICHAR *c, *teacher;
@@ -3424,8 +3376,8 @@ void he_RunTrialEvent(AIJOB *e) {
    (he_FindEvent (2, 0, 0x5f, 2, chr), skipping itself); none: the event starts in state 0 with its step count
    cleared, else it ends at the clock now */
 
-void he_StartNextTrialStep(AIJOB *e) {
-  AIJOB *found = he_FindEvent(2, 0, 0x5f, 2, e->chr);
+void he_StartUniversity(AIJOB *e) {
+  AIJOB *found = he_FindEvent(2, 0, HE_UNI, 2, e->chr);
 
   if (found != 0) {
     do {
@@ -3448,7 +3400,7 @@ void he_StartNextTrialStep(AIJOB *e) {
    teacher (the news 0x1a9f), counts the course in the teacher's player record and ends the event now; without
    the teacher it ends now */
 
-void he_RunTrialSteps(AIJOB *e) {
+void he_RunUniversity(AIJOB *e) {
   AIJOB *t = e;
   char text[0x100];
   AICHAR *c, *teacher;
@@ -3511,7 +3463,7 @@ void he_StartTraining(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  found = he_FindEvent(2, 2, e->chr, 0, 0x60);
+  found = he_FindEvent(2, 2, e->chr, 0, HE_TALENT_SPIELER);
   if (found != 0) {
     do {
       if (found != e) {
@@ -3567,7 +3519,7 @@ void he_RunTraining(AIJOB *e) {
       level = (int)((cur + rise) * (1.0f / 42.0f));
       if (level > (int)(cur * (1.0f / 42.0f))) {
         MEM_ZERO(&msg, sizeof(msg));
-        msg.type = 0x6a;
+        msg.type = HE_AMT_VERGABE;
         msg.to = c->netId;
         msg.fromId = -1;
         msg.time = ai_Time_rec;
@@ -3604,7 +3556,7 @@ void he_BeginPlague(AIJOB *e) {
   i = util_Random(0x100);
   do {
     b = &ai_lpBuildings[i];
-    if (ai_BTypesPtr[b->type].kind == 7) {
+    if (ai_BTypesPtr[b->type].kind == gt_KIRCHE) {
       p->plagueWalk = util_Random(0x100);
       p->plagueStep = ai_RandomStrides[util_Random(0x10)];
       D3_ZERO(&msg, sizeof(msg));
@@ -3615,7 +3567,7 @@ void he_BeginPlague(AIJOB *e) {
       msg.plague.step = p->plagueStep;
       msg.plague.left = p->plagueLeft;
       msg.fromId = -1;
-      msg.type = 0x78;
+      msg.type = HE_SENSENMANN;
       msg.flags = 9;
       msg.time = ai_Time_rec;
       for (i = 0; i < 768; i++) {
@@ -3655,7 +3607,7 @@ void he_StartPlague(AIJOB *e) {
 
   if ((e->opts & 4) != 0)
     return;
-  found = he_FindEvent(1, 0, 0x59);
+  found = he_FindEvent(1, 0, HE_EVT_PEST);
   while (found != 0) {
     if (found != e) {
       e->end = ai_Time_rec;
@@ -3963,11 +3915,11 @@ void he_RunGang(AIJOB *e) {
       return;
     b = gm_BuildQuery(1, 1, g->gangTargets[idx]);
     n = 0;
-    pick.kinds[0] = 10;
-    pick.kinds[1] = 5;
-    pick.kinds[2] = 7;
-    pick.kinds[3] = 0x16;
-    pick.kinds[4] = 0xf;
+    pick.kinds[0] = gt_MARKTPLATZ;
+    pick.kinds[1] = gt_GELDLEIHE;
+    pick.kinds[2] = gt_KIRCHE;
+    pick.kinds[3] = gt_WIRTSHAUS;
+    pick.kinds[4] = gt_RATHAUS;
     kind = pick.kinds[util_Random(5)];
     if (b != 0) {
       lvl = (int)(member->skills[2] * (1.0f / 42.0f) + 1.0f);
@@ -4014,7 +3966,7 @@ void he_RunGang(AIJOB *e) {
     }
     o = gm_BuildQuery(1, 5, kind);
     if (o == 0)
-      o = gm_BuildQuery(1, 5, 10);
+      o = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
     else {
       do {
         if (n >= 4)
@@ -4238,7 +4190,7 @@ void he_RunProtection(AIJOB *e) {
       AIMSG msg;
 
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x63;
+      msg.type = HE_SCHUTZGELD_MSG;
       msg.to = ai_Chars[owner].netId;
       msg.fromId = b->id;
       msg.flags = 9;
@@ -4429,7 +4381,7 @@ void he_RunAudit(AIJOB *e) {
    the fight party (-1) and the gathering's dc, sets the start and due clocks to now, makes it due a minute later and
    posts it at once (cm_SendExSetHE 0, state 0, the slot in exSlot) */
 
-void he_StartGathering(AIJOB *e) {
+void he_StartCountryPatrol(AIJOB *e) {
   AIJOB *g = e;
 
   if ((e->opts & 4) == 0) {
@@ -4450,7 +4402,7 @@ void he_StartGathering(AIJOB *e) {
    in 30 minutes: the opponent's figures defend, ours raid, stage 3), else the figures idle about the place
    (he_CharacterBehavior) for ten minutes more. Stage 3 waits for the party's slot (stage 4 with its id, stage 5
    without), stage 4 waits until the party is over, stage 5 sends the figures home and ends the event */
-void he_RunGathering(AIJOB *e) {
+void he_RunCountryPatrol(AIJOB *e) {
   AIJOB *g = e;
   AIJOB *p, *q;
   AICHAR *c;
@@ -4514,7 +4466,7 @@ void he_RunGathering(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(5, e);
       return;
     }
-    q = he_FindEvent(1, 0, 0x48);
+    q = he_FindEvent(1, 0, HE_UEBERFALL);
     p = q;
     if (q != 0) {
       do {
@@ -4725,7 +4677,7 @@ void he_RunAccidentSim(AIJOB *e) {
 }
 /* 0x54c870, the allocation handler of the auction event 0x67: unless the event is paused (opts 4) its due clock is
    now plus a day at 9:00, and it is posted at once (cm_SendExSetHE 0, state 0, the slot in exSlot) */
-void he_StartAuctionEvent(AIJOB *e) {
+void he_StartLeaseAuction(AIJOB *e) {
 
   if ((e->opts & 4) == 0) {
     e->end = ai_Time_rec;
@@ -4741,7 +4693,7 @@ void he_StartAuctionEvent(AIJOB *e) {
    is due the next day at 13:30 (stage 1). Stage 1 invites as bidders up to 8 living player characters (kind 6 /
    7, not held, worth at least the price), then the 8 worthiest such characters of the kinds 3 .. 5, and posts the
    auction party (G28REC kind 10, cm_RunAuction) for 30 minutes from now when there is one; the event ends */
-void he_RunAuctionEvent(AIJOB *e) {
+void he_RunLeaseAuction(AIJOB *e) {
   AIJOB *a = e;
   AIBLD *b;
   int n, i, j, k, v, found;
@@ -4905,7 +4857,7 @@ void he_RunTitleCeremony(AIJOB *e) {
         io_PrintText(
             TXT_VERLEIHUNG_TITEL_ERHALTEN,
             ai_PlayerSlotsArr[ai_OwnPlayer].townName, &e->end, c->id,
-            (c->sex == 0 ? t->titleTitle + 0x114 : t->titleTitle + 0x11e));
+            (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH : t->titleTitle + TXT_TITEL_WEIBLICH));
       else {
         if (c->sex != 0)
           text = TXT_TITEL_WEIBLICH + 2;
@@ -5098,13 +5050,13 @@ void he_RunInnSim(AIJOB *e) {
   }
   D3_ZERO(inns, sizeof(inns));
   n = 0;
-  inns[0].inn = gm_BuildQuery(1, 5, 0x16);
+  inns[0].inn = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (inns[n].inn != 0 && n < 16) {
-    AIOBJ *bar = gm_Query((void *)inns[n].inn->objList, 2, 0, 0x2a, 6);
+    AIOBJ *bar = gm_Query((void *)inns[n].inn->objList, 2, 0, ob_LAGERFLAECHE, 6);
 
     if (bar != 0) {
-      inns[n].drink1 = gm_Query(bar->list, 1, 0, 0x179);
-      inns[n].drink2 = gm_Query(bar->list, 1, 0, 0x17a);
+      inns[n].drink1 = gm_Query(bar->list, 1, 0, ob_KOERNERMAHZEIT);
+      inns[n].drink2 = gm_Query(bar->list, 1, 0, ob_DUENNBIER);
     }
     n++;
     inns[n].inn = gm_BuildNext();
@@ -5116,8 +5068,8 @@ void he_RunInnSim(AIJOB *e) {
   for (i = first; i < end; i++) {
     if (he_FindGuestInn(&ai_Chars[i], inns, &idx) == 0)
       continue;
-    price1 = (int)(gm_GoodsPrice(0x179, ai_OwnPlayer) * 1.5);
-    price2 = (int)(gm_GoodsPrice(0x17a, ai_OwnPlayer) * 1.5);
+    price1 = (int)(gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_OwnPlayer) * 1.5);
+    price2 = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_OwnPlayer) * 1.5);
     guests = util_RandomInt(4) + 3;
     wealth = gm_GetGoodsValue(&ai_Chars[i]);
     lim = price1 > price2 ? price1 : price2;
@@ -5462,7 +5414,7 @@ void he_RunPopulation(AIJOB *e) {
     i = util_Random(0x100);
     while (found == 0 && n != 0) {
       b = &ai_lpBuildings[i];
-      if (ai_BTypesPtr[b->type].kind == 1 &&
+      if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG &&
           ord_GetKindRecord(b->type, &kind) != 0 &&
           (unsigned short)b->residents < kind.residents)
         found = 1;
@@ -5534,7 +5486,7 @@ void he_RunPopulation(AIJOB *e) {
       j = util_Random(0x100);
       while (found == 0 && n != 0) {
         b = &ai_lpBuildings[j];
-        if (ai_BTypesPtr[b->type].kind == 1 &&
+        if (ai_BTypesPtr[b->type].kind == gt_PERSONALWOHNUNG &&
             ord_GetKindRecord(b->type, &kind) != 0 &&
             (unsigned short)b->residents < kind.residents)
           found = 1;
@@ -5748,7 +5700,7 @@ void he_RunDiseaseSim(AIJOB *e) {
       risk = 0.0f;
       immunity = 0.0f;
       if (ai_Chars[cur].bld2 != 0) {
-        if (ai_BTypesPtr[ai_Chars[cur].bld2->type].kind == 2)
+        if (ai_BTypesPtr[ai_Chars[cur].bld2->type].kind == gt_WOHNUNG)
           immunity =
               20.0f * (gm_BuildingSkill(ai_Chars[cur].bld2, 8, 1) * 0.0125f);
         else
@@ -5756,7 +5708,7 @@ void he_RunDiseaseSim(AIJOB *e) {
               20.0f * (gm_BuildingSkill(ai_Chars[cur].bld2, 8, 1) * 0.02f);
       } else
         risk = (float)(25.0 - util_RandomF() * 20.0f * 0.5);
-      if (ai_InventoryHas(c, 0x2b3) != 0)
+      if (ai_InventoryHas(c, ob_WOLLUMHANG) != 0)
         risk *= 0.75f;
       if (roll < risk - immunity && gm_CatchDisease(c, &kind, &health) != 0) {
         b = ai_Chars[cur].bld;
@@ -5811,14 +5763,14 @@ void he_StartDarkCorner(AIJOB *e) {
   e->end = ai_Time_rec;
   e->start = ai_Time_rec;
   gm_AddTime(&e->end, 0, 1, 0);
-  for (o = he_FindEvent(1, 0, 0x74); o != 0; o = he_NextEvent()) {
+  for (o = he_FindEvent(1, 0, HE_DUNKLE_ECKE); o != 0; o = he_NextEvent()) {
     if (o->id != e->id && o->darkCornerVictim == d->darkCornerVictim) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
   }
   gm_FindById(&bld, 0, 0, d->darkCornerVictim);
-  if (bld == 0 || (jt = gm_Query(bld->objList, 2, 6, 0, 0x12c)) == 0) {
+  if (bld == 0 || (jt = gm_Query(bld->objList, 2, 6, 0, ob_DUNKLE_ECKE)) == 0) {
     e->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
@@ -5999,7 +5951,7 @@ void he_RunDarkCorner(AIJOB *e) {
       d->darkCornerLoot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
-      jt = gm_Query(bld->objList, 2, 6, 0, 0x12c);
+      jt = gm_Query(bld->objList, 2, 6, 0, ob_DUNKLE_ECKE);
       if (jt != 0) {
         cm_BeginFieldBlock(jt, jt->objId);
         for (k = 0; k < 3; k++)
@@ -6051,7 +6003,7 @@ void he_RunDarkCorner(AIJOB *e) {
       d->darkCornerLoot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
-      jt = gm_Query(bld->objList, 2, 6, 0, 0x12c);
+      jt = gm_Query(bld->objList, 2, 6, 0, ob_DUNKLE_ECKE);
       if (jt != 0) {
         cm_BeginFieldBlock(jt, jt->objId);
         for (k = 0; k < 3; k++)
@@ -6148,9 +6100,9 @@ void he_RunEffectEvent(AIJOB *e) {
     }
     scene = d3_CurrentScene;
     d3if_SelectScene(0, 1);
-    if (e->effectGood == 0x177)
+    if (e->effectGood == ob_KROETENSCHLEIM)
       e->effectObj = he_CreateSmokeEffect(bld);
-    else if (e->effectGood == 0x178)
+    else if (e->effectGood == ob_UNKENDUNK)
       e->effectObj = he_CreatePointsEffect(bld);
     d3if_SelectScene(scene, 1);
     e->stage = e->effectObj != 0 ? 1 : -1;
@@ -6190,7 +6142,7 @@ void he_StartSendHomeEvent(AIJOB *e) {
   G9DOMIZIL *goods;
 
   e->end = ai_Time_rec;
-  goods = ai_FindUsableGood(0x178);
+  goods = ai_FindUsableGood(ob_UNKENDUNK);
   if (goods != 0 && goods->minutes != 0) {
     e->homeUntil = ai_Time_rec;
     gm_AddTime(&e->homeUntil, 0, goods->minutes, 0);
@@ -6695,7 +6647,7 @@ void he_RunRanking(AIJOB *e) {
     head.size = 0xcf;
     for (i = 0; i < 5; i++) {
       txt_Format(tmp, (intptr_t)"%s", TXT_TALENTE + i);
-      strncpy(head.titles[i], tmp, 0x18);
+      strncpy(head.titles[i], tmp, sizeof(head.titles[i]));
       head.titles[i][0x17] = 0;
     }
     strcpy(head.player, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
@@ -6716,28 +6668,28 @@ void he_RunRanking(AIJOB *e) {
         line.player = 1;
       else
         line.player = 2;
-      memcpy(line.skills, c->skills, 5);
-      strncpy(line.name, c->name, 0x18);
+      memcpy(line.skills, c->skills, sizeof(line.skills));
+      strncpy(line.name, c->name, sizeof(line.name));
       line.name[0x17] = 0;
       txt_Format(tmp, (intptr_t)"%s",
                  (c->sex != 0 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
                      c->jobId);
-      strncpy(line.job, tmp, 0x20);
+      strncpy(line.job, tmp, sizeof(line.job));
       line.job[0x1f] = 0;
       txt_Format(tmp, (intptr_t)"%s",
                  (c->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
                      c->level);
-      strncpy(line.rank, tmp, 0x20);
+      strncpy(line.rank, tmp, sizeof(line.rank));
       line.job[0x1f] = 0; /* sic: the original ends job again, not rank */
       txt_Format(tmp, (intptr_t)"%s",
                  (c->sex != 0 ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) +
                      c->officeKind);
-      strncpy(line.office, tmp, 0x24);
+      strncpy(line.office, tmp, sizeof(line.office));
       line.office[0x23] = 0;
       txt_Format(tmp, (intptr_t)"%s",
                  (c->sex != 0 ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) +
                      c->secondOffice);
-      strncpy(line.office2, tmp, 0x24);
+      strncpy(line.office2, tmp, sizeof(line.office2));
       line.office2[0x23] = 0;
       udp_Send((char *)&line, line.size);
     }
@@ -6984,7 +6936,7 @@ void he_StepWalk(HEWALKSLOT *s) {
   s->state &= ~0x10;
   cm_SendChrStop(c->netId);
   if (util_RandomF() > 0.5f) {
-    AIBLD *e = gm_BuildQuery(1, 5, 0x16);
+    AIBLD *e = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
     int bldId, objId;
 
     n = 0;
@@ -7033,7 +6985,7 @@ void he_StepWalk(HEWALKSLOT *s) {
   s->target = b->id;
   s->stage++;
   bt = &ai_BTypesPtr[b->type];
-  if (bt->kind == 0x16 || bt->kind == 7 || bt->kind == 0xf)
+  if (bt->kind == gt_WIRTSHAUS || bt->kind == gt_KIRCHE || bt->kind == gt_RATHAUS)
     cm_SendChrGotoBuilding(s->chr, s->target, -1, 0, 0, "Sim Politicians");
   else
     cm_SendChrGotoBuilding(s->chr, s->target, -1, 0, 1, "Sim Politicians");
@@ -7180,17 +7132,17 @@ void he_RunSixGroupEvent(AIJOB *ev) {
   gm_AddTime(&ev->end, 1, 0, 0);
 }
 /* 0x552040, the stage-0 start handler of the exam events 0x7e (the master exam question, its run handler
-   he_RunExamQuestion) and 0x36 (the feast exam, he_RunFeastExam): the due clock is now + 2 hours and the stage 0.
-   The TL defines it before he_RunFeastExam (tl:0x5320e0) */
+   he_RunExamQuestion) and 0x36 (the feast exam, he_RunFeastInvitation): the due clock is now + 2 hours and the stage 0.
+   The TL defines it before he_RunFeastInvitation (tl:0x5320e0) */
 #ifndef DCP_TARGET_tl
-void he_StartExam(AIJOB *e) {
+void he_AllocDueInTwo(AIJOB *e) {
 
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 2, 0, 0);
   e->stage = 0;
 }
 #endif
-/* 0x552090, the run handler of the master exam question 0x7e (its alloc handler he_StartExam): the stages -1 / -2
+/* 0x552090, the run handler of the master exam question 0x7e (its alloc handler he_AllocDueInTwo): the stages -1 / -2
    free it (and its slot); stage 0 opens the slot "Berufe\Messagebox_Meisterpruefung" (none: the event is freed),
    centres it and prints the question 0x10b9 (the own player's name, the character), then waits in stage 1: past
    the due time, or on the second answer, it ends; the first answer marks the character's exam event (examId, found
@@ -7274,7 +7226,7 @@ void he_RunExamOffer(AIJOB *e) {
   }
   if (e->stage == 0) {
     memset(&m, 0, sizeof(m));
-    m.type = 0x7e;
+    m.type = HE_MEISTER_PRUEFUNG_FRAGE;
     m.fromId = -1;
     m.time = ai_Time_rec;
     m.to = e->examOfferChr;
@@ -7670,7 +7622,7 @@ void he_RunOfficeAward(AIJOB *e) {
       snd_QueueVoice(-7, 0, voice, 0, 100);
       snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
       io_PrintText(officeNews, addrNews, &a->awardWhen,
-                   c->sex == 0 ? 0x253 : a->awardOffice + 0x27b);
+                   c->sex == 0 ? TXT_AEMTER_MAENNLICH : a->awardOffice + TXT_AEMTER_WEIBLICH);
     } else {
       officeNews = 0;
       if (a->awardOffice == 0x25)
@@ -7680,7 +7632,7 @@ void he_RunOfficeAward(AIJOB *e) {
       else if (a->awardOffice == 0x23)
         officeNews = TXT_NEW_AMT_REICHSMARSCHALL + 1;
       io_PrintText(officeNews, c->id,
-                   c->sex == 0 ? 0x253 : a->awardOffice + 0x27b);
+                   c->sex == 0 ? TXT_AEMTER_MAENNLICH : a->awardOffice + TXT_AEMTER_WEIBLICH);
     }
     d2_SetForm(e->slot->win, 2);
     io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
@@ -7710,150 +7662,150 @@ void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
 
 /* 0x553060, registers the alloc / run handler pairs of the event types 0x22 .. 0xa5 (he_SetEventHandlers; the pair of a type is (alloc, run); 1 = a registration failed; 0x52b350 (type, 0, 0, 0x507 / 0x50e, -1) registers the message type of a few of them). The handlers above 0x553060 are the ones of this file; 0x56f040 is a forwarder to the free (0x53e1f0); the rest lives in the stretch 0x553880 .. 0x575700 (drafts to come) */
 int he_RegisterEventTypes22(void) {
-  if (he_SetEventHandlers(0x22, he_NoHandler, he_NoHandler) != 0)
+  if (he_SetEventHandlers(HE_SITZUNG, he_NoHandler, he_NoHandler) != 0)
     return 1;
-  if (he_SetEventHandlers(0x29, he_RunDueNow, he_FreeEventNow) != 0)
+  if (he_SetEventHandlers(HE_STAMMTISCH_MSG, he_RunDueNow, he_FreeEventNow) != 0)
     return 1;
-  if (he_SetEventHandlers(0x2a, he_AllocStammtisch, he_RunStammtisch) != 0)
+  if (he_SetEventHandlers(HE_STAMMTISCH, he_AllocStammtisch, he_RunStammtisch) != 0)
     return 1;
-  if (he_SetEventHandlers(0x2b, he_AllocTavern, he_RunTavern) != 0)
+  if (he_SetEventHandlers(HE_GOTTESDIENST, he_AllocChurchService, he_RunChurchService) != 0)
     return 1;
-  if (he_SetEventHandlers(0x2c, he_AllocOffer, he_RunWeddingOffer) != 0)
+  if (he_SetEventHandlers(HE_PROZESS, he_AllocTrial, he_RunTrial) != 0)
     return 1;
-  if (he_SetEventHandlers(0x2d, he_FreeEventNow, he_FreeEventNow) != 0)
+  if (he_SetEventHandlers(HE_DROHEN_MSG, he_FreeEventNow, he_FreeEventNow) != 0)
     return 1;
-  if (he_SetEventHandlers(0x2e, he_AllocQuarrel, he_RunQuarrel) != 0)
+  if (he_SetEventHandlers(HE_DROHEN, he_AllocThreat, he_RunThreat) != 0)
     return 1;
-  if (he_SetEventHandlers(0x2f, he_RunDueNow, he_RunMasterExam) != 0)
+  if (he_SetEventHandlers(HE_ANSCHWAERZEN_MSG, he_RunDueNow, he_RunDenounceMsg) != 0)
     return 1;
-  if (he_SetEventHandlers(0x30, he_FreeEventNow, he_FreeEventNow) != 0)
+  if (he_SetEventHandlers(HE_BUCH_SCHREIBEN, he_FreeEventNow, he_FreeEventNow) != 0)
     return 1;
-  if (he_SetEventHandlers(0x37, he_AllocFeast, he_RunFeast) != 0)
+  if (he_SetEventHandlers(HE_FEST, he_AllocFeast, he_RunFeast) != 0)
     return 1;
-  if (he_SetEventHandlers(0x36, he_StartExam, he_RunFeastExam) != 0)
+  if (he_SetEventHandlers(HE_FEST_MSG, he_AllocDueInTwo, he_RunFeastInvitation) != 0)
     return 1;
-  if (he_SetEventHandlers(0x35, he_AllocTribute, he_RunTribute) != 0)
+  if (he_SetEventHandlers(HE_PAMPHLET, he_AllocPamphlet, he_RunPamphlet) != 0)
     return 1;
-  if (he_SetEventHandlers(0x41, he_AllocCourtship, he_RunCourtship) != 0)
+  if (he_SetEventHandlers(HE_WERBUNG, he_AllocCourtship, he_RunCourtship) != 0)
     return 1;
-  if (he_SetEventHandlers(0x42, he_AllocRandomMessage, he_RunRandomMessage) !=
+  if (he_SetEventHandlers(HE_RANDOM_EVENT, he_AllocRandomMessage, he_RunRandomMessage) !=
       0)
     return 1;
-  if (he_SetEventHandlers(0x43, he_AllocPatrol, he_RunPatrol) != 0)
+  if (he_SetEventHandlers(HE_STREIFE, he_AllocPatrol, he_RunPatrol) != 0)
     return 1;
   sv_RegisterActivity(0x43, 0x0, 0x0, 0x507, -1);
-  if (he_SetEventHandlers(0x44, he_AllocRaid, he_RunRaid) != 0)
+  if (he_SetEventHandlers(HE_RAZZIA, he_AllocRaid, he_RunRaid) != 0)
     return 1;
-  if (he_SetEventHandlers(0x45, he_AllocFight, he_RunFight) != 0)
+  if (he_SetEventHandlers(HE_ERPRESSUNG, he_AllocBlackmail, he_RunBlackmail) != 0)
     return 1;
-  if (he_SetEventHandlers(0x46, he_AllocDuelChallenge, he_RunDuelChallenge) !=
+  if (he_SetEventHandlers(HE_BELEIDIGUNG_MSG, he_AllocDuelChallenge, he_RunDuelChallenge) !=
       0)
     return 1;
-  if (he_SetEventHandlers(0x47, he_AllocInsult, he_RunInsult) != 0)
+  if (he_SetEventHandlers(HE_BELEIDIGUNG, he_AllocInsult, he_RunInsult) != 0)
     return 1;
-  if (he_SetEventHandlers(0x4a, he_AllocGeselle, he_RunGeselle) != 0)
+  if (he_SetEventHandlers(HE_RANDOM_GESELLE, he_AllocGeselle, he_RunGeselle) != 0)
     return 1;
-  if (he_SetEventHandlers(0x4b, he_AllocInsultNews, he_RunInsultNews) != 0)
+  if (he_SetEventHandlers(HE_FURCHT_EINFLOESSEN, he_AllocIntimidate, he_RunIntimidate) != 0)
     return 1;
-  if (he_SetEventHandlers(0x51, he_AllocNextDay, he_RunCountdown) != 0)
+  if (he_SetEventHandlers(HE_EVT_RAUBRITTER, he_AllocNextDay, he_RunRobberKnights) != 0)
     return 1;
-  if (he_SetEventHandlers(0x52, he_AllocComment, he_RunComment) != 0)
+  if (he_SetEventHandlers(HE_EVT_KOMMENTARE, he_AllocComment, he_RunComment) != 0)
     return 1;
-  if (he_SetEventHandlers(0x53, he_AllocCharPayouts, he_RunCharPayouts) != 0)
+  if (he_SetEventHandlers(HE_EVT_STADTFEST, he_AllocTownFestival, he_RunTownFestival) != 0)
     return 1;
-  if (he_SetEventHandlers(0x54, he_AllocDueIsStart, he_RunMasterExamFee) != 0)
+  if (he_SetEventHandlers(HE_EVT_SPENDE, he_AllocDueIsStart, he_RunDonation) != 0)
     return 1;
-  if (he_SetEventHandlers(0x55, he_AllocMasterExamPay, he_RunMasterExamPay) !=
+  if (he_SetEventHandlers(HE_EVT_BETEILIGUNG_MSG, he_AllocInvestmentOffer, he_RunInvestmentOffer) !=
       0)
     return 1;
-  if (he_SetEventHandlers(0x56, he_AllocNextDay, he_RunPayment) != 0)
+  if (he_SetEventHandlers(HE_EVT_BETEILIGUNG, he_AllocNextDay, he_RunInvestmentReturn) != 0)
     return 1;
-  if (he_SetEventHandlers(0x57, he_AllocRandomHalf, he_RunStoreSale) != 0)
+  if (he_SetEventHandlers(HE_EVT_SOELDNER_PLUENDERN, he_AllocRandomHalf, he_RunMercenaryPlunder) != 0)
     return 1;
-  if (he_SetEventHandlers(0x58, he_AllocRandomHalf, he_RunBuildingDecay) != 0)
+  if (he_SetEventHandlers(HE_EVT_SOELDNER_MARODIEREN, he_AllocRandomHalf, he_RunMercenaryMarauding) != 0)
     return 1;
-  if (he_SetEventHandlers(0x5a, he_AllocRepostEvent, he_RunRepostEvent) != 0)
+  if (he_SetEventHandlers(HE_ESKORTE_VERHINDERN, he_AllocPreventEscort, he_RunPreventEscort) != 0)
     return 1;
-  if (he_SetEventHandlers(0x5b, he_AllocPunishment, he_RunFinePayment) != 0)
+  if (he_SetEventHandlers(HE_GELDSTRAFE, he_AllocPunishment, he_RunFinePayment) != 0)
     return 1;
-  if (he_SetEventHandlers(0x5c, he_AllocPunishment, he_RunPilloryPunishment) !=
+  if (he_SetEventHandlers(HE_PRANGER, he_AllocPunishment, he_RunPilloryPunishment) !=
       0)
     return 1;
-  if (he_SetEventHandlers(0x5d, he_AllocOffspring, he_RunOffspring) != 0)
+  if (he_SetEventHandlers(HE_NACHWUCHS, he_AllocOffspring, he_RunOffspring) != 0)
     return 1;
-  if (he_SetEventHandlers(0x5e, he_StartTrialEvent, he_RunTrialEvent) != 0)
+  if (he_SetEventHandlers(HE_BERUFSAUSBILDUNG, he_StartApprenticeship, he_RunApprenticeship) != 0)
     return 1;
-  if (he_SetEventHandlers(0x5f, he_StartNextTrialStep, he_RunTrialSteps) != 0)
+  if (he_SetEventHandlers(HE_UNI, he_StartUniversity, he_RunUniversity) != 0)
     return 1;
-  if (he_SetEventHandlers(0x60, he_StartTraining, he_RunTraining) != 0)
+  if (he_SetEventHandlers(HE_TALENT_SPIELER, he_StartTraining, he_RunTraining) != 0)
     return 1;
-  if (he_SetEventHandlers(0x59, he_StartPlague, he_RunPlague) != 0)
+  if (he_SetEventHandlers(HE_EVT_PEST, he_StartPlague, he_RunPlague) != 0)
     return 1;
-  if (he_SetEventHandlers(0x61, he_StartGang, he_RunGang) != 0)
+  if (he_SetEventHandlers(HE_TASCHENDIEB, he_StartGang, he_RunGang) != 0)
     return 1;
   sv_RegisterActivity(0x61, 0x0, 0x0, 0x507, -1);
-  if (he_SetEventHandlers(0x63, he_AllocProtectionAsk, he_RunProtectionAsk) !=
+  if (he_SetEventHandlers(HE_SCHUTZGELD_MSG, he_AllocProtectionAsk, he_RunProtectionAsk) !=
       0)
     return 1;
-  if (he_SetEventHandlers(0x62, he_StartProtection, he_RunProtection) != 0)
+  if (he_SetEventHandlers(HE_SCHUTZGELD, he_StartProtection, he_RunProtection) != 0)
     return 1;
   sv_RegisterActivity(0x62, 0x0, 0x0, 0x50e, -1);
-  if (he_SetEventHandlers(0x64, he_StartAudit, he_RunAudit) != 0)
+  if (he_SetEventHandlers(HE_BETRIEBS_PRUEFUNG, he_StartAudit, he_RunAudit) != 0)
     return 1;
   sv_RegisterActivity(0x64, 0x0, 0x0, 0x507, -1);
-  if (he_SetEventHandlers(0x65, he_StartGathering, he_RunGathering) != 0)
+  if (he_SetEventHandlers(HE_UMLAND_PATROL, he_StartCountryPatrol, he_RunCountryPatrol) != 0)
     return 1;
   sv_RegisterActivity(0x65, 0x0, 0x0, 0x507, -1);
-  if (he_SetEventHandlers(0x66, he_AllocSim, he_RunAccidentSim) != 0)
+  if (he_SetEventHandlers(HE_SIM_UNFALL, he_AllocSim, he_RunAccidentSim) != 0)
     return 1;
-  if (he_SetEventHandlers(0x67, he_StartAuctionEvent, he_RunAuctionEvent) != 0)
+  if (he_SetEventHandlers(HE_PACHT, he_StartLeaseAuction, he_RunLeaseAuction) != 0)
     return 1;
-  if (he_SetEventHandlers(0x68, he_StartInnSim, he_RunInnSim) != 0)
+  if (he_SetEventHandlers(HE_SIM_WIRTSHAUS, he_StartInnSim, he_RunInnSim) != 0)
     return 1;
-  if (he_SetEventHandlers(0x69, he_StartTitleCeremony, he_RunTitleCeremony) !=
+  if (he_SetEventHandlers(HE_TITEL_VERGABE, he_StartTitleCeremony, he_RunTitleCeremony) !=
       0)
     return 1;
-  if (he_SetEventHandlers(0x6a, he_StartSkillUp, he_RunSkillUp) != 0)
+  if (he_SetEventHandlers(HE_AMT_VERGABE, he_StartSkillUp, he_RunSkillUp) != 0)
     return 1;
-  if (he_SetEventHandlers(0x6b, he_StartBard, he_RunBard) != 0)
+  if (he_SetEventHandlers(HE_BARDE, he_StartBard, he_RunBard) != 0)
     return 1;
-  if (he_SetEventHandlers(0x6d, he_StartPopulation, he_RunPopulation) != 0)
+  if (he_SetEventHandlers(HE_SIM_EINWANDERUNG, he_StartPopulation, he_RunPopulation) != 0)
     return 1;
-  if (he_SetEventHandlers(0x6f, he_StartLover, he_RunLover) != 0)
+  if (he_SetEventHandlers(HE_GELIEBTE, he_StartLover, he_RunLover) != 0)
     return 1;
-  if (he_SetEventHandlers(0x70, he_AllocSim, he_RunDiseaseSim) != 0)
+  if (he_SetEventHandlers(HE_SIM_KRANKHEITEN, he_AllocSim, he_RunDiseaseSim) != 0)
     return 1;
-  if (he_SetEventHandlers(0x74, he_StartDarkCorner, he_RunDarkCorner) != 0)
+  if (he_SetEventHandlers(HE_DUNKLE_ECKE, he_StartDarkCorner, he_RunDarkCorner) != 0)
     return 1;
-  if (he_SetEventHandlers(0x76, he_StartEffectEvent, he_RunEffectEvent) != 0)
+  if (he_SetEventHandlers(HE_EFFEKT, he_StartEffectEvent, he_RunEffectEvent) != 0)
     return 1;
-  if (he_SetEventHandlers(0x77, he_StartSendHomeEvent, he_RunSendHomeEvent) !=
+  if (he_SetEventHandlers(HE_HEIMSCHICKEN, he_StartSendHomeEvent, he_RunSendHomeEvent) !=
       0)
     return 1;
-  if (he_SetEventHandlers(0x78, he_StartReaper, he_RunReaper) != 0)
+  if (he_SetEventHandlers(HE_SENSENMANN, he_StartReaper, he_RunReaper) != 0)
     return 1;
-  if (he_SetEventHandlers(0x79, he_StartRanking, he_RunRanking) != 0)
+  if (he_SetEventHandlers(HE_RANGLISTE, he_StartRanking, he_RunRanking) != 0)
     return 1;
-  if (he_SetEventHandlers(0x7a, he_StartWalk, he_RunWalk) != 0)
+  if (he_SetEventHandlers(HE_SPAZIERGANG, he_StartWalk, he_RunWalk) != 0)
     return 1;
-  if (he_SetEventHandlers(0x7b, he_FreeEventNow, he_FreeEventNow) != 0)
+  if (he_SetEventHandlers(HE_DUMMY_7B, he_FreeEventNow, he_FreeEventNow) != 0)
     return 1;
-  if (he_SetEventHandlers(0x7d, he_InitSixGroupEvent, he_RunSixGroupEvent) != 0)
+  if (he_SetEventHandlers(HE_AUFRUHR, he_InitSixGroupEvent, he_RunSixGroupEvent) != 0)
     return 1;
-  if (he_SetEventHandlers(0x7e, he_StartExam, he_RunExamQuestion) != 0)
+  if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG_FRAGE, he_AllocDueInTwo, he_RunExamQuestion) != 0)
     return 1;
-  if (he_SetEventHandlers(0x7f, he_StartExamOffer, he_RunExamOffer) != 0)
+  if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG_ANGEBOT, he_StartExamOffer, he_RunExamOffer) != 0)
     return 1;
-  if (he_SetEventHandlers(0x80, he_StartDue, he_RunDelay) != 0)
+  if (he_SetEventHandlers(HE_VERZOEGERUNG, he_StartDue, he_RunDelay) != 0)
     return 1;
-  if (he_SetEventHandlers(0x81, he_StartDue, he_RunConversion) != 0)
+  if (he_SetEventHandlers(HE_BEKEHRUNG, he_StartDue, he_RunConversion) != 0)
     return 1;
-  if (he_SetEventHandlers(0x82, he_StartSkillBonus, he_RunSkillBonus) != 0)
+  if (he_SetEventHandlers(HE_TALENT_BONUS, he_StartSkillBonus, he_RunSkillBonus) != 0)
     return 1;
-  if (he_SetEventHandlers(0x86, he_StartApplicants, he_RunApplicants) != 0)
+  if (he_SetEventHandlers(HE_BEWERBER, he_StartApplicants, he_RunApplicants) != 0)
     return 1;
-  if (he_SetEventHandlers(0x87, he_AllocTutorialIntro, he_RunTutorialIntro) !=
+  if (he_SetEventHandlers(HE_TUTORIAL_INTRO, he_AllocTutorialIntro, he_RunTutorialIntro) !=
       0)
     return 1;
-  return he_SetEventHandlers(0xa5, he_StartOfficeAward, he_RunOfficeAward) != 0;
+  return he_SetEventHandlers(HE_REICHSAMT_VERGABE, he_StartOfficeAward, he_RunOfficeAward) != 0;
 }

@@ -230,25 +230,6 @@ int gv_EntryIndex(GVYARD *g, GVENTRY *e) {
 }
 /* 0x4ef710, 1 when the entry b is held by the character a (GVENTRY.w08 == AICHAR.w050) and the holder is not 0x7fff */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between gv_EntryIndex and gv_EntryHeldBy) are ours, the
-   minimum that has the fitted key (64, 9): 9 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_grave_1(int *p, int a) {
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-}
-#endif
 int gv_EntryHeldBy(AICHAR *a, GVENTRY *e) {
   AICHAR *ch = a;
   unsigned short v;
@@ -348,7 +329,7 @@ GVGRAVE *gv_RandomGrave(AIBLD *bld) {
 
   bt = &ai_BTypesPtr[bld->type];
   g = bld->yard;
-  if (bt->kind == 0x1d && bt->cap247 >= 1 && bt->cap247 <= 3) {
+  if (bt->kind == gt_FRIEDHOF && bt->cap247 >= 1 && bt->cap247 <= 3) {
     n = gv_GraveCount(bld);
     i = util_Random(n);
     k = n;
@@ -374,7 +355,7 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
   int i, k, r;
 
   bt = &ai_BTypesPtr[bld->type];
-  if (bt->kind == 0x1d && bt->cap247 >= 1 && bt->cap247 <= 3) {
+  if (bt->kind == gt_FRIEDHOF && bt->cap247 >= 1 && bt->cap247 <= 3) {
     for (i = 0; i < n; i++) {
       e = gv_FindEntry(0, bld, 0, gv_EntryIsFree, 0);
       if (e == 0)
@@ -432,7 +413,7 @@ GVYARD *gv_AllocGraveyard(AIBLD *bld) {
   int i, ok;
 
   bt = &ai_BTypesPtr[bld->type];
-  if (bt->kind == 0x1d && bt->cap247 >= 1 && bt->cap247 <= 3) {
+  if (bt->kind == gt_FRIEDHOF && bt->cap247 >= 1 && bt->cap247 <= 3) {
     g = (GVYARD *)mem_Alloc(sizeof(GVYARD), "gv_AllocGraveyardField");
     if (g == 0)
       return 0;
@@ -560,7 +541,7 @@ GVYARD *gv_GrowGraveyard(AIBLD *bld) {
 
   old = bld->yard;
   bt = &ai_BTypesPtr[bld->type];
-  if (bt->kind == 0x1d && old != 0 && old->kind < 3 &&
+  if (bt->kind == gt_FRIEDHOF && old != 0 && old->kind < 3 &&
       bt->cap247 - old->kind == 1) {
     bld->yard = 0;
     nw = gv_AllocGraveyard(bld);
@@ -673,7 +654,7 @@ int gv_BuryCharacter(int *p) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = bld->yard;
   if (g == 0)
@@ -758,7 +739,7 @@ int gv_ReserveGrave(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (bld->yard == 0)
     return -3;
@@ -824,7 +805,7 @@ int gv_ExtendGrave(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = bld->yard;
   if (g == 0)
@@ -886,7 +867,7 @@ int gv_SetGraveHolder(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = bld->yard;
   if (g == 0)
@@ -939,7 +920,7 @@ int gv_OpenSize(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   g = bld->yard;
   if (g == 0)
@@ -1001,7 +982,7 @@ int gv_AdjustEntry(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (bld->yard == 0)
     return -3;
@@ -1042,7 +1023,7 @@ int gv_AddNewDead(GVORDER *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       (char *)&ai_Chars[bld->owner] == (char *)ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (bld->yard == 0)
     return -3;
@@ -1090,7 +1071,7 @@ int gv_MoveGrave(GVMOVE *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return -1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
   if (bld->yard == 0)
     return -3;
@@ -1184,7 +1165,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
   if (bld == 0 || bld->owner == 0xffff ||
       &ai_Chars[bld->owner] == ai_PlayerChar)
     return (unsigned)-1;
-  if (ai_BTypesPtr[bld->type].kind != 0x1d)
+  if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return (unsigned)-2;
   if (bld->yard == 0)
     return (unsigned)-3;
@@ -1344,19 +1325,19 @@ float gv_PreserveRate(AIBLD *bld) {
   int sum;
 
   sum = 0;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x1ff) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_STEINKREIS_DRUDENFUSS) != 0)
     sum = 10;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x202) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_FRIEDHOFSBANK) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x208) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_SANDUHR) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x20d) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_KAPELLENALTAR) != 0)
     sum += 15;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x214) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_BILDNIS_DES_LEBENS) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x216) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_BALSAMIERKIT) != 0)
     sum += 10;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x219) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_BLUME_IN_STEINMUND) != 0)
     sum += 15;
   return (float)sum * 0.0125f;
 }
@@ -1372,9 +1353,9 @@ int gv_WriteGraveyard(void *f, AIBLD *bld) {
   g = bld->yard;
   if (g == 0)
     return 0;
-  if (vfs_fwrite(&g->id, 4, 1, f) == 0)
+  if (vfs_fwrite(&g->id, sizeof(g->id), 1, f) == 0)
     return 0;
-  if (vfs_fwrite(&g->kind, 4, 1, f) == 0)
+  if (vfs_fwrite(&g->kind, sizeof(g->kind), 1, f) == 0)
     return 0;
   if (vfs_fwrite(&g->open[0], 1, 1, f) == 0)
     return 0;
@@ -1388,25 +1369,25 @@ int gv_WriteGraveyard(void *f, AIBLD *bld) {
   i = 0;
   if (gv_GraveTotals[g->kind] > 0) {
     do {
-      if (vfs_fwrite(&z->id, 4, 1, f) == 0)
+      if (vfs_fwrite(&z->id, sizeof(z->id), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(z->first, 0x10, 1, f) == 0)
+      if (vfs_fwrite(z->first, sizeof(z->first), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(z->family, 0x10, 1, f) == 0)
+      if (vfs_fwrite(z->family, sizeof(z->family), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(z->traits, 5, 1, f) == 0)
+      if (vfs_fwrite(z->traits, sizeof(z->traits), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->v2c, 4, 1, f) == 0)
+      if (vfs_fwrite(&z->v2c, sizeof(z->v2c), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->v30, 4, 1, f) == 0)
+      if (vfs_fwrite(&z->v30, sizeof(z->v30), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->nameId, 4, 1, f) == 0)
+      if (vfs_fwrite(&z->nameId, sizeof(z->nameId), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->sex, 4, 1, f) == 0)
+      if (vfs_fwrite(&z->sex, sizeof(z->sex), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->icon, 4, 1, f) == 0)
+      if (vfs_fwrite(&z->icon, sizeof(z->icon), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&z->year, 4, 1, f) == 0)
+      if (vfs_fwrite(&z->year, sizeof(z->year), 1, f) == 0)
         return 0;
       i++;
       z++;
@@ -1416,18 +1397,18 @@ int gv_WriteGraveyard(void *f, AIBLD *bld) {
   i = 0;
   if (gv_EntryTotals[g->kind] > 0) {
     do {
-      if (vfs_fwrite(&e->size, 4, 1, f) == 0)
+      if (vfs_fwrite(&e->size, sizeof(e->size), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&e->id, 4, 1, f) == 0)
+      if (vfs_fwrite(&e->id, sizeof(e->id), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&e->w08, 2, 1, f) == 0)
+      if (vfs_fwrite(&e->w08, sizeof(e->w08), 1, f) == 0)
         return 0;
-      if (vfs_fwrite(&e->until, 2, 1, f) == 0)
+      if (vfs_fwrite(&e->until, sizeof(e->until), 1, f) == 0)
         return 0;
       if (vfs_fwrite(&e->b0c, 1, 1, f) == 0)
         return 0;
       idx = e->grave - g->graves;
-      if (vfs_fwrite(&idx, 4, 1, f) == 0)
+      if (vfs_fwrite(&idx, sizeof(idx), 1, f) == 0)
         return 0;
       i++;
       e++;
@@ -1446,9 +1427,9 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
   g = gv_AllocGraveyard(o);
   if (g == 0)
     return 0;
-  if (ls_Read(&g->id, 4, 1, f) == 0)
+  if (ls_Read(&g->id, sizeof(g->id), 1, f) == 0)
     return 0;
-  if (ls_Read(&g->kind, 4, 1, f) == 0)
+  if (ls_Read(&g->kind, sizeof(g->kind), 1, f) == 0)
     return 0;
   if (ls_Read(&g->open[0], 1, 1, f) == 0)
     return 0;
@@ -1462,25 +1443,25 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
   i = 0;
   if (gv_GraveTotals[g->kind] > 0) {
     do {
-      if (ls_Read(&z->id, 4, 1, f) == 0)
+      if (ls_Read(&z->id, sizeof(z->id), 1, f) == 0)
         return 0;
-      if (ls_Read(z->first, 0x10, 1, f) == 0)
+      if (ls_Read(z->first, sizeof(z->first), 1, f) == 0)
         return 0;
-      if (ls_Read(z->family, 0x10, 1, f) == 0)
+      if (ls_Read(z->family, sizeof(z->family), 1, f) == 0)
         return 0;
-      if (ls_Read(z->traits, 5, 1, f) == 0)
+      if (ls_Read(z->traits, sizeof(z->traits), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->v2c, 4, 1, f) == 0)
+      if (ls_Read(&z->v2c, sizeof(z->v2c), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->v30, 4, 1, f) == 0)
+      if (ls_Read(&z->v30, sizeof(z->v30), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->nameId, 4, 1, f) == 0)
+      if (ls_Read(&z->nameId, sizeof(z->nameId), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->sex, 4, 1, f) == 0)
+      if (ls_Read(&z->sex, sizeof(z->sex), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->icon, 4, 1, f) == 0)
+      if (ls_Read(&z->icon, sizeof(z->icon), 1, f) == 0)
         return 0;
-      if (ls_Read(&z->year, 4, 1, f) == 0)
+      if (ls_Read(&z->year, sizeof(z->year), 1, f) == 0)
         return 0;
       i++;
       z++;
@@ -1490,17 +1471,17 @@ int gv_ReadGraveyard(void *f, AIBLD *o) {
   e = g->entries;
   if (gv_EntryTotals[g->kind] > 0) {
     do {
-      if (ls_Read(&e->size, 4, 1, f) == 0)
+      if (ls_Read(&e->size, sizeof(e->size), 1, f) == 0)
         return 0;
-      if (ls_Read(&e->id, 4, 1, f) == 0)
+      if (ls_Read(&e->id, sizeof(e->id), 1, f) == 0)
         return 0;
-      if (ls_Read(&e->w08, 2, 1, f) == 0)
+      if (ls_Read(&e->w08, sizeof(e->w08), 1, f) == 0)
         return 0;
-      if (ls_Read(&e->until, 2, 1, f) == 0)
+      if (ls_Read(&e->until, sizeof(e->until), 1, f) == 0)
         return 0;
       if (ls_Read(&e->b0c, 1, 1, f) == 0)
         return 0;
-      if (ls_Read(&idx, 4, 1, f) == 0)
+      if (ls_Read(&idx, sizeof(idx), 1, f) == 0)
         return 0;
       e->grave = g->graves + idx;
       e++;
@@ -1520,7 +1501,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
   int cnt;
 
   t = &ai_BTypesPtr[bld->type];
-  if (t->kind != 0x1d)
+  if (t->kind != gt_FRIEDHOF)
     return -1;
   if (bld->yard == 0)
     return -1;
@@ -1622,7 +1603,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
         memset(&m, 0, sizeof(m));
         m.to = c->netId;
         m.fromId = bld->id;
-        m.type = 0x92;
+        m.type = HE_GRABPACHT;
         m.time = ai_Time_rec;
         m.flags = 9;
         m.lease.bld = bld->id;
@@ -1733,7 +1714,7 @@ int gv_FindHeldEntry(void *a, AIBLD **o, GVENTRY **e) {
   *o = 0;
   *e = 0;
   for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
-    if (b->type != 0 && ai_BTypesPtr[b->type].kind == 0x1d) {
+    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF) {
       r = gv_FindEntry(a, b, 0, gv_EntryHeldBy, 0xff);
       if (r != 0) {
         *o = b;
@@ -1756,7 +1737,7 @@ int gv_FindReservedEntry(void *a, AIBLD **o, GVENTRY **e) {
   *o = 0;
   *e = 0;
   for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
-    if (b->type != 0 && ai_BTypesPtr[b->type].kind == 0x1d) {
+    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF) {
       r = gv_FindEntry(a, b, 0, gv_EntrySameId, 0xff);
       if (r != 0) {
         *o = b;
@@ -1774,13 +1755,13 @@ float gv_SeanceChance(AIBLD *o) {
   float x;
 
   x = 0.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x20f) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_SANDRELIEF) != 0)
     x = 30.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x21f) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_SCHUTZZEICHEN) != 0)
     x = x + 10.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x222) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_MECHANISCHER_GEIST) != 0)
     x = x + 15.0f;
-  if (gm_Query(bld->objList, 2, 6, 0, 0x223) != 0)
+  if (gm_Query(bld->objList, 2, 6, 0, ob_BILDNIS_DES_VATERS) != 0)
     x = x + 25.0f;
   x = x * 0.0125f;
   x = x *

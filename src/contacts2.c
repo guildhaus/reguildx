@@ -295,84 +295,6 @@ void ai_TailorContact(AIBLD *building, AIOBJ *arg) {
   sv_CameraFollow();
 }
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between ai_TailorContact and ai_ProductionContact) are ours, the
-   minimum that has the fitted key (304, 28): 40 stores through p, 28 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_contacts2_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  p[25] = a;
-  p[26] = a;
-  p[27] = a;
-  p[28] = a;
-  p[29] = a;
-  p[30] = a;
-  p[31] = a;
-  p[32] = a;
-  p[33] = a;
-  p[34] = a;
-  p[35] = a;
-  p[36] = a;
-  p[37] = a;
-  p[38] = a;
-  p[39] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-  gm_GoodBld[22] = a;
-  gm_GoodBld[23] = a;
-  gm_GoodBld[24] = a;
-  gm_GoodBld[25] = a;
-  gm_GoodBld[26] = a;
-  gm_GoodBld[27] = a;
-}
-#endif
 /* 0x5d8420, the contact listener of the production buildings (429 B): building the building record,
    arg the caller's argument. The contacts 0x52e1c0 are created on the flags 0x6f231c: bit 0x200
    -> contact_PRODUKTION_SCHNEIDER 0x62dc48 (0x144aa84, 0x13), contact_ROHSTOFFE_SUCHEN_SCHNEIDER
@@ -694,7 +616,7 @@ void ai_CurseWindow(AIBLD *building) {
             cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
                                       ai_OwnPlayer, (v > 1 ? v : 1) * 32000);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x9d;
+          msg.type = HE_ZIGEUNER_BESUCH;
           msg.fromId = -1;
           msg.flags = 2;
           msg.arg[0] = v;
@@ -702,7 +624,7 @@ void ai_CurseWindow(AIBLD *building) {
           memcpy(&msg.time, &ai_Time_rec, sizeof(AITIME));
           msg.arg[1] = target->netId;
           cm_SendLongMessage(&msg);
-          txt_Format(text, TXT_MN_FLUCH_WIRKEN_EVENT, 0x41c1);
+          txt_Format(text, TXT_MN_FLUCH_WIRKEN_EVENT, TXT_MN_FLUCH_WIRKEN_UEBERSCHRIFT);
           sprintf(name, "_WAHRSAGERIN_FLUCH_0%d", v);
           snd_PlayVoice(-7, 0, name, -1);
           sv_MessageBox((intptr_t)text, 0);
@@ -813,7 +735,7 @@ void ai_CurseTargetWindow(AIBLD *building) {
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], cls) == 1) {
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -cls);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0xa0;
+          msg.type = HE_PROZESS_SZENE;
           msg.flags = 2;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = building->id;
@@ -936,7 +858,7 @@ void ai_GypsyBeggingWindow(AIBLD *building) {
   sv_FitForm(d2_LastWindow);
   d2_SetForm(form, 1);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_MN_BETTELN_MENUE, TXT_MN_BETTELN_UEBERSCHRIFT, 0xed6);
+  io_PrintText(TXT_MN_BETTELN_MENUE, TXT_MN_BETTELN_UEBERSCHRIFT, TXT_OBJ_FLOETE_NAME);
   d2_SetForm(form, 3);
   sv_ButtonRow(d2_LastWindow, 0, ids, 2, txt_Ptrs[TXT_MN_BETTELN_CMD],
                txt_Ptrs[TXT_MN_BETTELN_CMD + 1]);
@@ -954,7 +876,7 @@ void ai_GypsyBeggingWindow(AIBLD *building) {
         }
         if (count != 0) {
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0xa1;
+          msg.type = HE_GAUKLER_VORSTELLUNG;
           msg.flags = 1;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = building->id;

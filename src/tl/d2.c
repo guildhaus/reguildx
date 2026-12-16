@@ -495,6 +495,72 @@ void d2_AddShape(int x, int y, int w, int h, D2VIEW *buf) {
 /* 0x4690b0, data of the picture idx, loading it if needed; a frame (type 5 or 8) of another picture gives
    the data of that picture and sets d2_PicShift to the distance of the two */
 
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between d2_AddShape and d2_GetPic), the minimum that has the fitted key (256, 31):
+   26 stores through p, 31 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_d2_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  p[12] = a;
+  p[13] = a;
+  p[14] = a;
+  p[15] = a;
+  p[16] = a;
+  p[17] = a;
+  p[18] = a;
+  p[19] = a;
+  p[20] = a;
+  p[21] = a;
+  p[22] = a;
+  p[23] = a;
+  p[24] = a;
+  p[25] = a;
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+  gm_GoodBld[3] = a;
+  gm_GoodBld[4] = a;
+  gm_GoodBld[5] = a;
+  gm_GoodBld[6] = a;
+  gm_GoodBld[7] = a;
+  gm_GoodBld[8] = a;
+  gm_GoodBld[9] = a;
+  gm_GoodBld[10] = a;
+  gm_GoodBld[11] = a;
+  gm_GoodBld[12] = a;
+  gm_GoodBld[13] = a;
+  gm_GoodBld[14] = a;
+  gm_GoodBld[15] = a;
+  gm_GoodBld[16] = a;
+  gm_GoodBld[17] = a;
+  gm_GoodBld[18] = a;
+  gm_GoodBld[19] = a;
+  gm_GoodBld[20] = a;
+  gm_GoodBld[21] = a;
+  gm_GoodBld[22] = a;
+  gm_GoodBld[23] = a;
+  gm_GoodBld[24] = a;
+  gm_GoodBld[25] = a;
+  gm_GoodBld[26] = a;
+  gm_GoodBld[27] = a;
+  gm_GoodBld[28] = a;
+  gm_GoodBld[29] = a;
+  gm_GoodBld[30] = a;
+}
 void *d2_GetPic(int idx) {
   int base;
 
@@ -1485,7 +1551,7 @@ int d2_OpenRaw(int x, int y, int w, int h, void *src) {
   D3_ZERO(&desc, sizeof(desc));
   desc.w = w;
   desc.h = h;
-  desc.format = 0x17; /* D3DFMT_R5G6B5 */
+  desc.format = D3DFMT_R5G6B5;
   d2_Objs_ptr[obj].u.raw = (unsigned short *)d2_MakeSurface(&desc, 0);
   s = (D2SURF *)d2_Objs_ptr[obj].u.raw;
   if (d2_LockSurface(s) != 0) {
@@ -1942,7 +2008,7 @@ void d2_DrawObjects(int full) {
   vp.MaxZ = 1.0f;
   d8_Device->lpVtbl->SetViewport(d8_Device, &vp);
   if (full)
-    d8_Device->lpVtbl->Clear(d8_Device, 0, NULL, 1, 0, 1.0f, 0);
+    d8_Device->lpVtbl->Clear(d8_Device, 0, NULL, D3DCLEAR_TARGET, 0, 1.0f, 0);
   else {
     D3DRECT rects[2];
     DWORD n = 0;
@@ -1963,7 +2029,7 @@ void d2_DrawObjects(int full) {
       n++;
     }
     if (n)
-      d8_Device->lpVtbl->Clear(d8_Device, n, rects, 1, 0, 1.0f, 0);
+      d8_Device->lpVtbl->Clear(d8_Device, n, rects, D3DCLEAR_TARGET, 0, 1.0f, 0);
   }
   if (d2_BackgroundTex) {
     d2_SetClipRect(0, 0, d2_ScreenWidth, d2_ScreenHVar);
@@ -2420,7 +2486,7 @@ void d2_RemoveObj(int obj) {
 
 /* tl:0x45eb70, the TL's: the device cleared, the background picture taken away */
 void d2_ClearScreen(void) {
-  d8_Device->lpVtbl->Clear(d8_Device, 0, NULL, 1, 0, 1.0f, 0);
+  d8_Device->lpVtbl->Clear(d8_Device, 0, NULL, D3DCLEAR_TARGET, 0, 1.0f, 0);
   if (d2_BackgroundTex)
     d2_HidePicture();
 }
@@ -4428,13 +4494,13 @@ int d2_Open(int hwnd, int w, int h, char *dir, char *file) {
   char *p;
 
   d2_MainWindow = 0;
-  d2_DrawOrder = mem_Alloc(0xc00, "d2:zorder");
-  d2_Objs_ptr = mem_Alloc(0x8dc00, "d2:obj");
-  d2_Pics = mem_Alloc(0x2a000, "d2:fileobj");
-  d2_Dirty[0] = mem_Alloc(0x3000, "d2:d2_RedrawInfo0");
-  d2_Dirty[1] = mem_Alloc(0x3000, "d2:d2_RedrawInfo1");
+  d2_DrawOrder = mem_Alloc(0x300 * sizeof(D2OBJ *), "d2:zorder");
+  d2_Objs_ptr = mem_Alloc(0x300 * sizeof(D2OBJ), "d2:obj");
+  d2_Pics = mem_Alloc(0x800 * sizeof(D2PIC), "d2:fileobj");
+  d2_Dirty[0] = mem_Alloc(0x300 * sizeof(D2RECT), "d2:d2_RedrawInfo0");
+  d2_Dirty[1] = mem_Alloc(0x300 * sizeof(D2RECT), "d2:d2_RedrawInfo1");
   d2_RedrawInfo2 = mem_Alloc(0x3000, "d2:d2_RedrawInfo2");
-  d2_Shapes = mem_Alloc(0x3c00, "d2:RedrawInfoVirtual");
+  d2_Shapes = mem_Alloc(0x300 * sizeof(D2SHAPE), "d2:RedrawInfoVirtual");
   d2_ShapeMaxTile = d8_D3DCaps.MaxTextureWidth;
   if (d8_D3DCaps.MaxTextureWidth >= d8_D3DCaps.MaxTextureHeight)
     d2_ShapeMaxTile = d8_D3DCaps.MaxTextureHeight;
@@ -4471,14 +4537,14 @@ int d2_Open(int hwnd, int w, int h, char *dir, char *file) {
     sprintf(msg, "Could not open graphicfile:%s", path);
     return 0;
   }
-  fread(&d2_NPics, 4, 1, d2_File);
+  fread(&d2_NPics, sizeof(d2_NPics), 1, d2_File);
   if (d2_NPics > 0x800) {
     fclose(d2_File);
     err_Message("d2_Open:Too many Objects in GFX-File...");
     return 0;
   }
   for (i = 0; i < d2_NPics; i++)
-    fread(&d2_Pics[i], 0x54, 1, d2_File);
+    fread(&d2_Pics[i], sizeof(d2_Pics[i]), 1, d2_File);
   fclose(d2_File);
   sprintf(path, "%sgfx\\no_compression.ini", dir);
   d2_File = fopen(path, "rt");
@@ -4588,13 +4654,21 @@ void d2_RaiseViewWindows(int v) {
    test between the call and d2_WinOpenPic, the exe's has one); the version-0 font: the image tests fnt and lays the
    movsx arm first (tl:0x46453c je / movsx eax, ax / jmp), so fnt != 0 is the if; the move at the end runs when x
    OR y is set (tl:0x464618 jne past the y test into the d2_MoveObj call); the version-0 parent read twice as the
-   version-2 one (one load, kept in esi). Draft (round 86: 4 bytes): the four SIB stores d2_Objs_ptr[pic].checkable /
-   interactive (tl:0x4642b2.. [edx + ecx + 0x58]: the global first; ours the pic * 0x2f4 temporary first). That
-   temporary (Qp, 0x4be) needs (id & 0x3ff) <= 0x17 against d2_Objs_ptr's 0x2f, the text item's (0x4ce) > 0x17,
-   and view * 0xaf (B, 0x408) must stay below both reloaded parent loads (0x85d version 2, 0x90e version 0):
-   with the walk's distances that needs a uniform shift of -0xab..-0xb6 AND the version-0 load 0x59..0x105
-   entries nearer the version-2 one (checked: that map compiles to the image); no code-neutral spelling found
-   moves them (notes/tl-layout-deferred.md, round 86) */
+   version-2 one (one load, kept in esi).
+   Byte since round 89. What the image proves is three operand orders, all decided by optimizer ids (C2 sorts a
+   sum's operands by (id & 0x3ff) << 6 for a temporary, id << 5 for a global): the four stores
+   d2_Objs_ptr[pic].checkable / interactive add the global first (tl:0x4642b2 [edx + ecx + 0x58]), the text
+   item's two add it second (tl:0x46439f [edi + edx + 8]), and both parent sums add view * 0xaf second
+   (tl:0x463fe4 add eax, ecx; tl:0x463faa lea edx, [esi + ecx]). With Qp / Qt the ids of pic * 0x2f4 / o * 0x2f4,
+   B of view * 0xaf and A1 / A2 of the version-2 / version-0 parent loads as the strength reducer re-expresses
+   them: (Qp & 0x3ff) <= 0x17 < (Qt & 0x3ff), (B & 0x3ff) < (A1 & 0x3ff), (A2 & 0x3ff), i.e. A2 - Qp <= 1023 - x
+   and A1 - B >= 1025 with x = Qp & 0x3ff in 8..23. Three things of ours meet them (OURS-FIT, each marked where
+   it stands; notes/tl-layout-deferred.md, round 89):
+   - the version records through casts of r, no D2FORM2 * / D2FORM0 * block locals: a copy local costs about
+     eight walk entries a field when C2 propagates it (105 here, all between Qp and A1), and A2 - Qp was 1104;
+   - five self-assignments in front of the parent object's store: 20 walk entries between B and Qp and 3
+     behind (A1 - B 1004 -> 1027, A2 - Qp 999 -> 1002), no instruction;
+   - the disabled sum at the end with 82 terms: the optimizer's first id 0x720, Qp 0x812 */
 int d2_OpenForm(int x, int y, char *name) {
   char buf[0x100] = "";
   char msg[0x100];
@@ -4620,13 +4694,13 @@ int d2_OpenForm(int x, int y, char *name) {
   hdr[4] = 0;
   ver = hdr[3] - '0';
   if (ver == 2) {
-    vfs_fread(&n, 4, 1, f);
-    vfs_fread(d2_Forms2, 0x101c, n, f);
+    vfs_fread(&n, sizeof(n), 1, f);
+    vfs_fread(d2_Forms2, sizeof(D2FORM2), n, f);
   } else {
     ver = 0;
     vfs_fseek(f, 0, 0);
-    vfs_fread(&n, 4, 1, f);
-    vfs_fread(d2_Forms0, 0xed4, n, f);
+    vfs_fread(&n, sizeof(n), 1, f);
+    vfs_fread(d2_Forms0, sizeof(D2FORM0), n, f);
   }
   vfs_fclose(f);
   for (i = 1; d2_Views_jzo5[i].nwins != 0; i++)
@@ -4674,29 +4748,36 @@ int d2_OpenForm(int x, int y, char *name) {
     }
     ww = &d2_WinsTbl[d2_Views_jzo5[view].wins[i]];
     if (ver == 2) {
-      D2FORM2 *r2 = (D2FORM2 *)r;
-
-      if (r2->font[0] != 0)
-        ww->font = d2_FindPic(r2->font);
+      if (((D2FORM2 *)r)->font[0] != 0)
+        ww->font = d2_FindPic(((D2FORM2 *)r)->font);
       else
         ww->font = d2_FindPic("_FONT");
-      if (r2->pic[0] != 0) {
-        ww->bgpic = d2_FindPic(r2->pic);
+      if (((D2FORM2 *)r)->pic[0] != 0) {
+        ww->bgpic = d2_FindPic(((D2FORM2 *)r)->pic);
         d2_AddRefcount(ww->bgpic);
       }
 /* tl:0x4641aa: the image stores left, top, right, bottom; the statements in the exe's order (left, right, top,
    bottom) are the ones VC6 schedules so */
-      ww->ml = r2->m[0];
-      ww->mr = r2->m[1];
-      ww->mt = r2->m[2];
-      ww->mb = r2->m[3];
+      ww->ml = ((D2FORM2 *)r)->m[0];
+      ww->mr = ((D2FORM2 *)r)->m[1];
+      ww->mt = ((D2FORM2 *)r)->m[2];
+      ww->mb = ((D2FORM2 *)r)->m[3];
       if (ww->flags & 4) {
-        idx = d2_FindPic(r2->frame);
+        idx = d2_FindPic(((D2FORM2 *)r)->frame);
         ww->frame = idx;
         if (idx == -1)
           ww->frame = d2_WinBorderPic;
       }
     }
+    /* OURS-FIT, no instruction (VC6 drops a store of the value just loaded): these five self-assignments are 20
+       entries of the optimizer's expression walk between view * 0xaf (the version-0 parent statement) and
+       pic * 0x2f4 and 3 behind it, which the two parent sums and the picture item's stores need (the function's
+       comment). What stood here in the original is not known */
+    d2_Objs_ptr[ww->parent].x = d2_Objs_ptr[ww->parent].x;
+    d2_Objs_ptr[ww->parent].y = d2_Objs_ptr[ww->parent].y;
+    d2_Objs_ptr[ww->parent].w = d2_Objs_ptr[ww->parent].w;
+    d2_Objs_ptr[ww->parent].h = d2_Objs_ptr[ww->parent].h;
+    ww->x = ww->x;
     d2_Objs_ptr[d2_WinsTbl[d2_Views_jzo5[view].wins[i]].parent].buf = &d2_Views_jzo5[view];
     win = d2_Views_jzo5[view].wins[i];
     d2_Views_jzo5[view].nwins++;
@@ -4749,20 +4830,19 @@ int d2_OpenForm(int x, int y, char *name) {
     } else
       ww->keyidx = -1;
     if (ver == 0) {
-      D2FORM0 *r0 = (D2FORM0 *)r;
       short fnt;
 
-      ww->ml = r0->m[0];
-      ww->mr = r0->m[1];
-      ww->mt = r0->m[2];
-      ww->mb = r0->m[3];
-      fnt = (short)r0->font;
+      ww->ml = ((D2FORM0 *)r)->m[0];
+      ww->mr = ((D2FORM0 *)r)->m[1];
+      ww->mt = ((D2FORM0 *)r)->m[2];
+      ww->mb = ((D2FORM0 *)r)->m[3];
+      fnt = (short)((D2FORM0 *)r)->font;
       if (fnt != 0)
         ww->font = fnt;
       else
         ww->font = d2_FindPic("_FONT");
-      if (r0->bgpic > 0)
-        ww->bgpic = r0->bgpic;
+      if (((D2FORM0 *)r)->bgpic > 0)
+        ww->bgpic = ((D2FORM0 *)r)->bgpic;
     }
   }
   d2_Views_jzo5[view].active = 1;
@@ -4777,16 +4857,52 @@ int d2_OpenForm(int x, int y, char *name) {
     d2_MoveObj(x, y, ww->parent);
   if (ww->x + ww->w > d2_ScreenWidth)
     d2_MoveObj(d2_ScreenWidth - ww->w, ww->y, ww->parent);
-  /* ours, dead code, no instruction: VC6 orders the commutative operands of a sum by a hash of their symbol /
-     temporary ids (vc6-matching, "The hash in a commutative operand's sort key"); this sum's C1 temporaries (one
-     block of 32 ids each, 30 blocks with it, 27 without) put the version-0 parent's index sum (tl:0x463faa lea
-     edx, [esi + ecx]) and the tail strcpy's [ecx + esi] (tl:0x4645ea) into the image's order: sums of 9 to 24+
-     terms do, 0 to 8 do not */
+  /* OURS-FIT (OURS-IDSHIFT), dead code, no instruction: VC6 orders the commutative operands of a sum by a hash of
+     their symbol / temporary ids (vc6-matching, "The hash in a commutative operand's sort key"); this sum's C1
+     temporaries come in blocks of 32 ids (about one block per two terms) and set the optimizer's first id: 0x720
+     with 81 to 83 terms (0x380 without the sum), which puts pic * 0x2f4 at 0x812 (& 0x3ff = 0x12, below
+     d2_Objs_ptr's 0x2f / 2) and with it every id-ordered sum of the function into the image's order (the function's
+     comment; tl:0x463faa, tl:0x463fe4, tl:0x4642b2, tl:0x46439f, the tail strcpy's [ecx + esi] at tl:0x4645ea) */
   if (0) {
     n = d2_Views_jzo5[view + 0].wins[i + 0] + d2_Views_jzo5[view + 1].wins[i + 1] + d2_Views_jzo5[view + 2].wins[i + 2] +
         d2_Views_jzo5[view + 3].wins[i + 3] + d2_Views_jzo5[view + 4].wins[i + 4] + d2_Views_jzo5[view + 5].wins[i + 5] +
         d2_Views_jzo5[view + 6].wins[i + 6] + d2_Views_jzo5[view + 7].wins[i + 7] + d2_Views_jzo5[view + 8].wins[i + 8] +
-        d2_Views_jzo5[view + 9].wins[i + 9];
+        d2_Views_jzo5[view + 9].wins[i + 9] + d2_Views_jzo5[view + 10].wins[i + 10] + d2_Views_jzo5[view + 11].wins[i + 11] +
+        d2_Views_jzo5[view + 12].wins[i + 12] + d2_Views_jzo5[view + 13].wins[i + 13] +
+        d2_Views_jzo5[view + 14].wins[i + 14] + d2_Views_jzo5[view + 15].wins[i + 15] +
+        d2_Views_jzo5[view + 16].wins[i + 16] + d2_Views_jzo5[view + 17].wins[i + 17] +
+        d2_Views_jzo5[view + 18].wins[i + 18] + d2_Views_jzo5[view + 19].wins[i + 19] +
+        d2_Views_jzo5[view + 20].wins[i + 20] + d2_Views_jzo5[view + 21].wins[i + 21] +
+        d2_Views_jzo5[view + 22].wins[i + 22] + d2_Views_jzo5[view + 23].wins[i + 23] +
+        d2_Views_jzo5[view + 24].wins[i + 24] + d2_Views_jzo5[view + 25].wins[i + 25] +
+        d2_Views_jzo5[view + 26].wins[i + 26] + d2_Views_jzo5[view + 27].wins[i + 27] +
+        d2_Views_jzo5[view + 28].wins[i + 28] + d2_Views_jzo5[view + 29].wins[i + 29] +
+        d2_Views_jzo5[view + 30].wins[i + 30] + d2_Views_jzo5[view + 31].wins[i + 31] +
+        d2_Views_jzo5[view + 32].wins[i + 32] + d2_Views_jzo5[view + 33].wins[i + 33] +
+        d2_Views_jzo5[view + 34].wins[i + 34] + d2_Views_jzo5[view + 35].wins[i + 35] +
+        d2_Views_jzo5[view + 36].wins[i + 36] + d2_Views_jzo5[view + 37].wins[i + 37] +
+        d2_Views_jzo5[view + 38].wins[i + 38] + d2_Views_jzo5[view + 39].wins[i + 39] +
+        d2_Views_jzo5[view + 40].wins[i + 40] + d2_Views_jzo5[view + 41].wins[i + 41] +
+        d2_Views_jzo5[view + 42].wins[i + 42] + d2_Views_jzo5[view + 43].wins[i + 43] +
+        d2_Views_jzo5[view + 44].wins[i + 44] + d2_Views_jzo5[view + 45].wins[i + 45] +
+        d2_Views_jzo5[view + 46].wins[i + 46] + d2_Views_jzo5[view + 47].wins[i + 47] +
+        d2_Views_jzo5[view + 48].wins[i + 48] + d2_Views_jzo5[view + 49].wins[i + 49] +
+        d2_Views_jzo5[view + 50].wins[i + 50] + d2_Views_jzo5[view + 51].wins[i + 51] +
+        d2_Views_jzo5[view + 52].wins[i + 52] + d2_Views_jzo5[view + 53].wins[i + 53] +
+        d2_Views_jzo5[view + 54].wins[i + 54] + d2_Views_jzo5[view + 55].wins[i + 55] +
+        d2_Views_jzo5[view + 56].wins[i + 56] + d2_Views_jzo5[view + 57].wins[i + 57] +
+        d2_Views_jzo5[view + 58].wins[i + 58] + d2_Views_jzo5[view + 59].wins[i + 59] +
+        d2_Views_jzo5[view + 60].wins[i + 60] + d2_Views_jzo5[view + 61].wins[i + 61] +
+        d2_Views_jzo5[view + 62].wins[i + 62] + d2_Views_jzo5[view + 63].wins[i + 63] +
+        d2_Views_jzo5[view + 64].wins[i + 64] + d2_Views_jzo5[view + 65].wins[i + 65] +
+        d2_Views_jzo5[view + 66].wins[i + 66] + d2_Views_jzo5[view + 67].wins[i + 67] +
+        d2_Views_jzo5[view + 68].wins[i + 68] + d2_Views_jzo5[view + 69].wins[i + 69] +
+        d2_Views_jzo5[view + 70].wins[i + 70] + d2_Views_jzo5[view + 71].wins[i + 71] +
+        d2_Views_jzo5[view + 72].wins[i + 72] + d2_Views_jzo5[view + 73].wins[i + 73] +
+        d2_Views_jzo5[view + 74].wins[i + 74] + d2_Views_jzo5[view + 75].wins[i + 75] +
+        d2_Views_jzo5[view + 76].wins[i + 76] + d2_Views_jzo5[view + 77].wins[i + 77] +
+        d2_Views_jzo5[view + 78].wins[i + 78] + d2_Views_jzo5[view + 79].wins[i + 79] +
+        d2_Views_jzo5[view + 80].wins[i + 80] + d2_Views_jzo5[view + 81].wins[i + 81];
   }
   return view;
 }
@@ -5602,7 +5718,7 @@ D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
   }
   if (i >= 0x20)
     return 0;
-  f = (D2FADE *)mem_Alloc(100, "d2:fadeinfo");
+  f = (D2FADE *)mem_Alloc(sizeof(D2FADE), "d2:fadeinfo");
   f->x = x;
   f->y = y;
   f->w = w;

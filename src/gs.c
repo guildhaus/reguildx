@@ -181,13 +181,13 @@ int gv_WriteCrimes(void *f) {
   evidence = 0;
   if (f == 0)
     return 0;
-  if (vfs_fwrite(&tag, 4, 1, f) == 0)
+  if (vfs_fwrite(&tag, sizeof(tag), 1, f) == 0)
     return 0;
   for (i = 0; i < 0x1d; i++) {
-    if (vfs_fwrite(&gv_Decisions[i].cur, 4, 1, f) == 0)
+    if (vfs_fwrite(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur), 1, f) == 0)
       return 0;
   }
-  if (vfs_fwrite(&ai_NextCrimeId, 4, 1, f) == (unsigned)-1)
+  if (vfs_fwrite(&ai_NextCrimeId, sizeof(ai_NextCrimeId), 1, f) == (unsigned)-1)
     return 0;
   for (i = 0; i < 0x200; i++) {
     if (ai_Crimes[i].id != -1)
@@ -197,37 +197,37 @@ int gv_WriteCrimes(void *f) {
     if (ai_Evidence[i][0] != -1 && ai_Evidence[i][1] != -1)
       evidence++;
   }
-  if (vfs_fwrite(&crimes, 4, 1, f) == (unsigned)-1)
+  if (vfs_fwrite(&crimes, sizeof(crimes), 1, f) == (unsigned)-1)
     return 0;
-  if (vfs_fwrite(&evidence, 4, 1, f) == (unsigned)-1)
+  if (vfs_fwrite(&evidence, sizeof(evidence), 1, f) == (unsigned)-1)
     return 0;
   for (i = 0; i < 0x200; i++) {
     if (ai_Crimes[i].id != -1) {
-      if (vfs_fwrite(&ai_Crimes[i].id, 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].id, sizeof(ai_Crimes[i].id), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].time, 0xe, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].time, sizeof(ai_Crimes[i].time), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].victim, 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].victim, sizeof(ai_Crimes[i].victim), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].culprit, 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].culprit, sizeof(ai_Crimes[i].culprit), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].count, 2, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].count, sizeof(ai_Crimes[i].count), 1, f) == (unsigned)-1)
         return 0;
       if (vfs_fwrite(&ai_Crimes[i].law, 1, 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].v1d, 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].v1d, sizeof(ai_Crimes[i].v1d), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].place, 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].place, sizeof(ai_Crimes[i].place), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Crimes[i].state, 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Crimes[i].state, sizeof(ai_Crimes[i].state), 1, f) == (unsigned)-1)
         return 0;
     }
   }
   for (i = 0; i < 0x800; i++) {
     if (ai_Evidence[i][0] != -1 && ai_Evidence[i][1] != -1) {
-      if (vfs_fwrite(&ai_Evidence[i][0], 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Evidence[i][0], sizeof(ai_Evidence[i][0]), 1, f) == (unsigned)-1)
         return 0;
-      if (vfs_fwrite(&ai_Evidence[i][1], 4, 1, f) == (unsigned)-1)
+      if (vfs_fwrite(&ai_Evidence[i][1], sizeof(ai_Evidence[i][1]), 1, f) == (unsigned)-1)
         return 0;
     }
   }
@@ -247,40 +247,40 @@ int gv_ReadCrimes(VFSFILE *f) {
   evidence = 0x200;
   if (f == 0)
     return 0;
-  if (ls_Read(&tag, 4, 1, f) == 0)
+  if (ls_Read(&tag, sizeof(tag), 1, f) == 0)
     return 0;
   if (tag != 0x1d)
     return 0;
   for (i = 0; i < 0x1d; i++) {
-    if (ls_Read(&gv_Decisions[i].cur, 4, 1, f) == 0)
+    if (ls_Read(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur), 1, f) == 0)
       return 0;
   }
-  if (ls_Read(&ai_NextCrimeId, 4, 1, f) == 0)
+  if (ls_Read(&ai_NextCrimeId, sizeof(ai_NextCrimeId), 1, f) == 0)
     return 0;
   if (ls_Version >= 0x10041) {
-    if (ls_Read(&crimes, 4, 1, f) == 0)
+    if (ls_Read(&crimes, sizeof(crimes), 1, f) == 0)
       return 0;
-    if (ls_Read(&evidence, 4, 1, f) == 0)
+    if (ls_Read(&evidence, sizeof(evidence), 1, f) == 0)
       return 0;
   }
   for (i = 0; i < crimes; i++) {
-    if (ls_Read(&ai_Crimes[i].id, 4, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].id, sizeof(ai_Crimes[i].id), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].time, 0xe, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].time, sizeof(ai_Crimes[i].time), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].victim, 4, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].victim, sizeof(ai_Crimes[i].victim), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].culprit, 4, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].culprit, sizeof(ai_Crimes[i].culprit), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].count, 2, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].count, sizeof(ai_Crimes[i].count), 1, f) == 0)
       return 0;
     if (ls_Read(&ai_Crimes[i].law, 1, 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].v1d, 4, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].v1d, sizeof(ai_Crimes[i].v1d), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].place, 4, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].place, sizeof(ai_Crimes[i].place), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Crimes[i].state, 4, 1, f) == 0)
+    if (ls_Read(&ai_Crimes[i].state, sizeof(ai_Crimes[i].state), 1, f) == 0)
       return 0;
   }
   for (; i < 0x200; i++) {
@@ -292,9 +292,9 @@ int gv_ReadCrimes(VFSFILE *f) {
   }
   memset(ai_Evidence, 0xff, sizeof(ai_Evidence));
   for (i = 0; i < evidence; i++) {
-    if (ls_Read(&ai_Evidence[i][0], 4, 1, f) == 0)
+    if (ls_Read(&ai_Evidence[i][0], sizeof(ai_Evidence[i][0]), 1, f) == 0)
       return 0;
-    if (ls_Read(&ai_Evidence[i][1], 4, 1, f) == 0)
+    if (ls_Read(&ai_Evidence[i][1], sizeof(ai_Evidence[i][1]), 1, f) == 0)
       return 0;
   }
   return 1;
@@ -307,7 +307,7 @@ float gv_SchoolLevelFactor(AICHAR *c) {
 
   best = 0;
   for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
-    if (b->type != 0 && b->owner == c->id && ai_BTypesPtr[b->type].kind == 7) {
+    if (b->type != 0 && b->owner == c->id && ai_BTypesPtr[b->type].kind == gt_KIRCHE) {
       v = gm_BuildingSkill(b, 10, 1);
       if (v == 0x4b)
         return 0.75f;
@@ -371,7 +371,7 @@ int gv_Accuse(int i, int v, int a, int b, int obj) {
   escape = gv_SchoolLevelFactor(culprit);
   if (util_RandomF() < escape)
     goto unreported;
-  if (ai_InventoryHas(culprit, 0x22a) != 0 && util_RandomF() > 0.5)
+  if (ai_InventoryHas(culprit, ob_SCHAEDELKERZE) != 0 && util_RandomF() > 0.5)
     goto unreported;
   m.time = ai_Time_rec;
   m.v1d = v;
@@ -403,13 +403,13 @@ int gv_TableRecordText(char *out, int i) {
     txt_Format(out, t + 1, t, rec.cur);
     break;
   case 1:
-    txt_Format(out, t + 1, t, rec.cur + 0x13dd);
+    txt_Format(out, t + 1, t, rec.cur + TXT_ANTRAEGE_METHODEN_NIVEAU_PARAS);
     break;
   case 2:
-    txt_Format(out, t + 1, t, rec.cur + 0x13e6);
+    txt_Format(out, t + 1, t, rec.cur + TXT_ANTRAEGE_METHODEN_JANEIN_PARAS);
     break;
   case 3:
-    txt_Format(out, t + 1, t, rec.cur + 0x13ec);
+    txt_Format(out, t + 1, t, rec.cur + TXT_ANTRAEGE_METHODEN_GLAUBEN_PARAS);
     break;
   default:
     r = 0;
@@ -438,10 +438,10 @@ int gv_CrimeTextLaw2to8(char *out, CRIME r, int mode) {
   case 2:
     if (r.time.year < 0x75)
       txt_Format(out, text + TXT_STADTGESETZE_STADTGLAUBEN_VORWURF, &r.time,
-                 r.v1d + 0x13f9);
+                 r.v1d + TXT_STADTGESETZE_EVANG_KATHOL);
     else
       txt_Format(out, text + TXT_STADTGESETZE_STADTGLAUBEN_VORWURF, &r.time,
-                 r.v1d + 0x13fb);
+                 r.v1d + TXT_STADTGESETZE_EVANG_KATHOL_1517);
     break;
   case 3:
     txt_Format(out, text + TXT_STADTGESETZE_BUECHER_UND_PAMPHLETE_VORWURF,
@@ -1216,7 +1216,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
   worth = gm_GetWorth(c->id);
   switch (a) {
   case 0:
-    m.type = 0x5c;
+    m.type = HE_PRANGER;
     m.flags = 1;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 1, 0, 0);
@@ -1227,7 +1227,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     cm_SendLongMessage(&m);
     break;
   case 1:
-    m.type = 0x5b;
+    m.type = HE_GELDSTRAFE;
     m.flags = 1;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 1, 0, 0);
@@ -1238,7 +1238,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     cm_SendLongMessage(&m);
     break;
   case 2:
-    m.type = 0x5c;
+    m.type = HE_PRANGER;
     m.flags = 1;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 1, 0, 0);
@@ -1249,7 +1249,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     cm_SendLongMessage(&m);
     break;
   case 3:
-    m.type = 0x5b;
+    m.type = HE_GELDSTRAFE;
     m.flags = 1;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 1, 0, 0);
@@ -1351,10 +1351,10 @@ void gv_CheckRankUp(unsigned i) {
   if (next > 10)
     next = 10;
   if (worth > gv_RankWorth[next] && rank == 1) {
-    bld = gm_BuildQuery(rank, 5, 0xf);
+    bld = gm_BuildQuery(rank, 5, gt_RATHAUS);
     if (bld == 0)
       return;
-    item = gm_Query(bld->objList, 2, 6, 0, 0x110);
+    item = gm_Query(bld->objList, 2, 6, 0, ob_RATHAUS_SEKRETARIAT);
     if (item == 0)
       return;
     cm_SendSetField(c->netId, 0x1c8, 4, 0x4000, 0);
@@ -1368,7 +1368,7 @@ void gv_CheckRankUp(unsigned i) {
     nb = rank + 1;
     if (c->kind == 6 || c->kind == 7) {
       AI_ZERO(&m, sizeof(m));
-      m.type = 0x69;
+      m.type = HE_TITEL_VERGABE;
       m.to = c->netId;
       m.fromId = -1;
       m.flags = 9;
@@ -1392,7 +1392,7 @@ void gv_CheckRankUp(unsigned i) {
       if ((ai_Chars[k].kind == 6 || ai_Chars[k].kind == 7) &&
           &ai_Chars[k] != c) {
         AI_ZERO(&m, sizeof(m));
-        m.type = 0x69;
+        m.type = HE_TITEL_VERGABE;
         m.to = ai_Chars[k].netId;
         m.fromId = -1;
         m.flags = 9;

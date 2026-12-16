@@ -93,21 +93,17 @@ extern D2COLKEY d2_Mode5Colour;
    d2_ShapeMaxTile; halved while it would stay three quarters empty and split is set), as many such textures as
    the parts fill and, for the rest (split), the plan of a smaller texture behind them; sizes gets each texture's
    size, *count their number. Always 1 */
-/* The smaller plan's copy (tl:0x4696cb): the image reads n once behind the recursive call (`mov eax, [n]`), copies
-   it to the rep count (`mov ecx, eax`, tl:0x4696da) and adds it to k ABOVE the rep movsd (`add ebp, eax`,
-   tl:0x4696e3), so the memcpy's store did not kill n although n's address went to the call. With the build's
-   options the store kills it (`add ebp, [n]` behind the rep movsd; 14 bytes), and no form of the two statements
-   gave the image (rounds 4, 12 and 70: a count local, a destination pointer taken first, k += n first, the
-   copy in the condition: 3 to 19 instructions; with the destination pointer taken first the allocator probe
-   `C2AVAILQ=8:2`, n without ecx, gave the image). OURS-FIT (round 70): `#pragma optimize("a", on)` for this one
-   function (assume no aliasing; "w" gives the same code) is the only form found that gives the image; the image
-   proves the missing kill, not the pragma. The functions behind it fall with "w" left on (d2_DecodeShape32 ..
-   d2_DrawTexNow, 9 of them), so it is not the object's option. */
-#pragma optimize("a", on)
+/* The smaller plan's count (tl:0x4696cb): the image reads it once behind the recursive call (`mov eax, [esp + 0x54]`),
+   copies it to the rep count (`mov ecx, eax`, tl:0x4696da) and adds it to k ABOVE the rep movsd (`add ebp, eax`,
+   tl:0x4696e3): the memcpy's store did not kill it. With the count in n (its address to the call) the store kills
+   n, and n is reloaded behind the rep movsd (`add ebp, [n]`, 14 bytes; rounds 4, 12, 70). Ours (round 90): the
+   count and the plan are locals of the block that makes the smaller plan; a store through a pointer fetched
+   before a block opened does not alias the block's locals (vc6-matching.md, he_PatrolStep), and the block local
+   takes n's dead home (`lea ecx, [esp + 0x40]` the same). The image proves the missing kill and the one slot, not
+   the names; round 70's `#pragma optimize("a", on)` gave the same code and is gone. */
 int d2_PlanTiles(int n, int w, int h, int *count, int *sizes, int split) {
   int big, k, area, i, p, nx, ny, per, rest;
   unsigned int t;
-  int more[8];
 
   if (w > h)
     big = w;
@@ -141,16 +137,17 @@ int d2_PlanTiles(int n, int w, int h, int *count, int *sizes, int split) {
   for (i = 0; i < k; i++)
     sizes[i] = p;
   if (k >= 1 && rest != 0 && n > per && split != 0) {
-    d2_PlanTiles(rest, w, h, &n, more, 0);
-    if (n > 0) {
-      memcpy(&sizes[k], more, n * 4);
-      k += n;
+    int nmore, more[8];
+
+    d2_PlanTiles(rest, w, h, &nmore, more, 0);
+    if (nmore > 0) {
+      memcpy(&sizes[k], more, nmore * 4);
+      k += nmore;
     }
   }
   *count = k;
   return 1;
 }
-#pragma optimize("", on)
 
 /* tl:0x469700, writes a 24 bit run-length shape of a shape file into a locked 32 bit (A8R8G8B8) surface at
    (x, y): the gaps transparent, the pixels opaque (the last pixel of a run half, and the first of a run of four or
@@ -275,95 +272,6 @@ D2SHP *d2_NewShape(int ntex, int ncoords) {
   return s;
 }
 
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between d2_NewShape and d2_BankAddShape) are ours, the
-   minimum that has the fitted key (384, 27): 54 stores through p, 27 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_shp_d3d_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  p[25] = a;
-  p[26] = a;
-  p[27] = a;
-  p[28] = a;
-  p[29] = a;
-  p[30] = a;
-  p[31] = a;
-  p[32] = a;
-  p[33] = a;
-  p[34] = a;
-  p[35] = a;
-  p[36] = a;
-  p[37] = a;
-  p[38] = a;
-  p[39] = a;
-  p[40] = a;
-  p[41] = a;
-  p[42] = a;
-  p[43] = a;
-  p[44] = a;
-  p[45] = a;
-  p[46] = a;
-  p[47] = a;
-  p[48] = a;
-  p[49] = a;
-  p[50] = a;
-  p[51] = a;
-  p[52] = a;
-  p[53] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-  gm_GoodBld[22] = a;
-  gm_GoodBld[23] = a;
-  gm_GoodBld[24] = a;
-  gm_GoodBld[25] = a;
-  gm_GoodBld[26] = a;
-}
 /* tl:0x469c10, appends a shape to a bank; its textures count one more shape */
 void d2_BankAddShape(D2SHP *s, D2BANK *bank) {
   int i;
@@ -1054,7 +962,9 @@ D2QUAD *d2_QueueAtlasQuad(float u, float v, int w, int h, D2SURF *surf, int x, i
 /* tl:0x46b440, creates the shapes' vertex buffer: 0x2a000 bytes of D2VERTEX (write only, dynamic, unclipped, the
    default pool); 1 when it was made */
 int d2_CreateShapeVB(void) {
-  return d8_Device->lpVtbl->CreateVertexBuffer(d8_Device, 0x2a000, 0x228, 0x144, 0, &d2_ShapeVB) >= 0;
+  return d8_Device->lpVtbl->CreateVertexBuffer(d8_Device, 0x2a000, D3DUSAGE_WRITEONLY | D3DUSAGE_DONOTCLIP | D3DUSAGE_DYNAMIC,
+                                               D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DPOOL_DEFAULT,
+                                               &d2_ShapeVB) >= 0;
 }
 /* tl:0x46b470, releases it; 1 when it is gone */
 int d2_ReleaseShapeVB(void) { return d2_ShapeVB->lpVtbl->Release(d2_ShapeVB) == 0; }
@@ -1113,8 +1023,8 @@ int d2_FlushQuads(int first, LPD3DXRENDERTOSURFACE rts, D2SURF *target) {
   }
   d2_ShapeVB->lpVtbl->Unlock(d2_ShapeVB);
   d2_BeginShapes();
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 0);
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, 0);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_FALSE);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, FALSE);
   d3_SetBlendState(0xff, 0, 0, 1, 1);
   if (d2_QuadCount != 0) {
     if (rts != 0) {
@@ -1126,7 +1036,7 @@ int d2_FlushQuads(int first, LPD3DXRENDERTOSURFACE rts, D2SURF *target) {
       vp.MinZ = 0.0f;
       if (rts->lpVtbl->BeginScene(rts, target->surf, &vp) < 0)
         goto out;
-      d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 0);
+      d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_FALSE);
     } else if (d8_Device->lpVtbl->BeginScene(d8_Device) < 0) {
       goto out;
     }
@@ -1145,15 +1055,15 @@ int d2_FlushQuads(int first, LPD3DXRENDERTOSURFACE rts, D2SURF *target) {
     }
     if (rts != 0) {
       rts->lpVtbl->EndScene(rts);
-      d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 1);
+      d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_TRUE);
     } else {
       d8_Device->lpVtbl->EndScene(d8_Device);
     }
   }
 out:
   d2_QuadCount = first;
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 1);
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, 1);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_TRUE);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, TRUE);
   d2_EndShapes();
   return 1;
 }
@@ -1195,15 +1105,15 @@ void d2_DrawQuadNow(int x, int y, int w, int h, LPDIRECT3DTEXTURE8 tex, float al
   memcpy(vb, q.v, sizeof(q.v));
   d2_ShapeVB->lpVtbl->Unlock(d2_ShapeVB);
   d2_BeginShapes();
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 0);
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, 0);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_FALSE);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, FALSE);
   d3_SetBlendState(0xfe, 0, 0, 1, 1);
   if (d8_Device->lpVtbl->BeginScene(d8_Device) >= 0) {
     d8_Device->lpVtbl->SetTexture(d8_Device, 0, (LPDIRECT3DBASETEXTURE8)tex);
     d8_Device->lpVtbl->DrawPrimitive(d8_Device, D3DPT_TRIANGLELIST, 0, 2);
     d8_Device->lpVtbl->EndScene(d8_Device);
   }
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, 1);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, TRUE);
   d2_QuadZ++;
 }
 
@@ -1229,16 +1139,16 @@ void d2_DrawTexNow(int x, int y, int w, int h, LPDIRECT3DTEXTURE8 tex, float alp
   d2_ShapeVB->lpVtbl->Unlock(d2_ShapeVB);
   d2_BeginShapes();
   d3_SetBlendState(0xfe, 0, 0, 1, 1);
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 0);
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, 0);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_FALSE);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, FALSE);
   if (d8_Device->lpVtbl->BeginScene(d8_Device) >= 0) {
     d8_Device->lpVtbl->SetTexture(d8_Device, 0, (LPDIRECT3DBASETEXTURE8)tex);
     d8_Device->lpVtbl->DrawPrimitive(d8_Device, D3DPT_TRIANGLELIST, 0, 2);
     d8_Device->lpVtbl->EndScene(d8_Device);
   }
   d2_QuadZ++;
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 1);
-  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, 1);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_TRUE);
+  d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_CLIPPING, TRUE);
 }
 
 /* tl:0x46bb30, draws a shape (surf: unused, the shape is queued) */
@@ -1265,15 +1175,6 @@ D2QUAD *d2_DrawShapeScaled(int x, int y, D2SURF *surf, D2BANK *bank, int i, floa
   return d2_DrawShp(x, y, bank->frames[i], scale, 200, 200, 200);
 }
 
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between d2_DrawShapeScaled and d2_DrawShapeScaledLit) are ours, the
-   minimum that has the fitted key (16, 1): 1 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_shp_d3d_2(int *p, int a) {
-  gm_GoodBld[0] = a;
-}
 /* tl:0x46bc50, draws shape i of a bank scaled, at full brightness when lit */
 int d2_DrawShapeScaledLit(int x, int y, D2SURF *surf, D2BANK *bank, int i, float scale, int lit) {
   D2QUAD *q;

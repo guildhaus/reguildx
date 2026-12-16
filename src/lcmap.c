@@ -344,14 +344,14 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   m->nMarks = 0;
 
   /* the player's buildings */
-  hall = gm_BuildQuery(2, 5, 9, 4, ai_PlayerId);
+  hall = gm_BuildQuery(2, 5, gt_LAGERHAUS, 4, ai_PlayerId);
   bld = gm_BuildQuery(1, 6);
   n = 0;
   while (bld != 0) {
     if (n >= 0x100)
       break;
-    if (bld->type != 'D' && bld->type != 'E' && (bld->flags5a & 1) == 0 &&
-        (bld->type != 'G' || hall != 0)) {
+    if (bld->type != gb_TRANSPORT_STADT && bld->type != gb_TRANSPORT_UMLAND && (bld->flags5a & 1) == 0 &&
+        (bld->type != gb_KONTOR || hall != 0)) {
       m->marks[n].bld = bld;
       n++;
     }
@@ -372,7 +372,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
     d2_LastWindow = m->screen;
     d2_LastWindowPtr = &d2_WinsTbl[d2_LastWindow];
     /* the products nested as written: unnested, VC6 factors them into (dir * K + 0.5) * size * scale */
-    if (m->marks[i].bld->type == 'G') {
+    if (m->marks[i].bld->type == gb_KONTOR) {
       x = (int)((((float)dirs[m->marks[i].bld->side][0] * hm->size) *
                  ai_MapCellScale) *
                     0.48f +
@@ -402,7 +402,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
     m->marks[i].cellZ = y;
     d2_MoveObj(d2_LastWindowPtr->x + x, d2_LastWindowPtr->y + y,
                m->marks[i].ctrl);
-    if (m->marks[i].bld->type == 'G') {
+    if (m->marks[i].bld->type == gb_KONTOR) {
       strcpy(d2_Objs_ptr[m->marks[i].ctrl].caption,
              ai_PlayerSlotsArr[m->marks[i].bld->playerSlot].name);
     } else {
@@ -440,7 +440,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
       d2_Objs_ptr[m->marks[i].ctrl].captionY = -1;
       d2_Objs_ptr[m->marks[i].ctrl].style = 0x43;
       d2_Objs_ptr[m->marks[i].ctrl].capfont = 0x56;
-      if (m->marks[i].bld->type == 'G') {
+      if (m->marks[i].bld->type == gb_KONTOR) {
         strcpy(d2_Objs_ptr[m->marks[i].ctrl].caption,
                ai_PlayerSlotsArr[m->marks[i].bld->playerSlot].name);
       } else {
@@ -1013,8 +1013,8 @@ G8SETTING *ai_FindSetting(int id) {
   return 0;
 }
 /* 0x5a84d0, the item group of a building (102 B): its type byte is looked up as the key of a group (a
-   G7GRP: the key byte and ten good ids) in the three special groups gm_SpecialItemGroups (the kinds ' ', 0x1e
-   and 0x1f) first, then in the 37 groups of gm_BuildingItemGroups; the group or 0 */
+   G7GRP: the key byte and ten good ids) in the three special groups gm_SpecialItemGroups (the kinds gb_MINE, gb_WALDSTUECK
+   and gb_STEINBRUCH) first, then in the 37 groups of gm_BuildingItemGroups; the group or 0 */
 
 const G7GRP *ai_FindItemGroup(AIBLD *bld) {
   char c;
@@ -1022,7 +1022,7 @@ const G7GRP *ai_FindItemGroup(AIBLD *bld) {
   int i;
 
   c = bld->type;
-  if (c == ' ' || c == 0x1e || c == 0x1f) {
+  if (c == gb_MINE || c == gb_WALDSTUECK || c == gb_STEINBRUCH) {
     i = 0;
     for (q = (unsigned char *)&gm_SpecialItemGroups[0].key;
          (intptr_t)q < (intptr_t)&gm_SpecialItemGroups[3].key; q += 0x15, i++)
@@ -1069,7 +1069,7 @@ void *ai_ProdSetting(AIBLD *bld) {
   if (ai_Settings == 0) {
     if (ai_FindItemGroup(bld) == 0)
       return 0;
-    rec = (G8SETTING *)mem_Alloc(0x4c, "hp_AddProdSetting");
+    rec = (G8SETTING *)mem_Alloc(sizeof(G8SETTING), "hp_AddProdSetting");
     if (rec != 0) {
       D3_ZERO_AT(rec, sizeof(G8SETTING));
       rec->bldId = bld->id;
@@ -1086,7 +1086,7 @@ void *ai_ProdSetting(AIBLD *bld) {
     return slots;
   if (ai_FindItemGroup(bld) == 0)
     return 0;
-  rec = (G8SETTING *)mem_Alloc(0x4c, "hp_AddProdSetting");
+  rec = (G8SETTING *)mem_Alloc(sizeof(G8SETTING), "hp_AddProdSetting");
   if (rec == 0)
     return 0;
   D3_ZERO_AT(rec, sizeof(G8SETTING));
@@ -1265,17 +1265,17 @@ int ai_SaveSettings(void *f) {
     s = s->next;
     n++;
   }
-  if (vfs_fwrite(&n, 4, 1, f) == 0)
+  if (vfs_fwrite(&n, sizeof(n), 1, f) == 0)
     return 0;
   for (s = ai_Settings; s != 0; s = s->next) {
-    if (vfs_fwrite(&s->bldId, 4, 1, f) == 0)
+    if (vfs_fwrite(&s->bldId, sizeof(s->bldId), 1, f) == 0)
       return 0;
-    if (vfs_fwrite(&s->seed, 4, 1, f) == 0)
+    if (vfs_fwrite(&s->seed, sizeof(s->seed), 1, f) == 0)
       return 0;
-    if (vfs_fwrite(&s->factor, 4, 1, f) == 0)
+    if (vfs_fwrite(&s->factor, sizeof(s->factor), 1, f) == 0)
       return 0;
     for (i = 0; i < 7; i++) {
-      if (vfs_fwrite(&s->slots[i].good, 4, 1, f) == 0)
+      if (vfs_fwrite(&s->slots[i].good, sizeof(s->slots[i].good), 1, f) == 0)
         return 0;
       if (vfs_fwrite(&s->slots[i].weight, 1, 1, f) == 0)
         return 0;
@@ -1295,10 +1295,10 @@ int ai_LoadSettings(VFSFILE *f) {
   int i;
 
   ai_FreeSettings();
-  if (ls_Read(&n, 4, 1, f) == 0)
+  if (ls_Read(&n, sizeof(n), 1, f) == 0)
     return 0;
   for (i = 0; i < n; i++) {
-    rec = (G8SETTING *)mem_Alloc(0x4c, "hp_LoadProdSetting");
+    rec = (G8SETTING *)mem_Alloc(sizeof(G8SETTING), "hp_LoadProdSetting");
     if (rec == 0) {
       ai_FreeSettings();
       return 0;
@@ -1310,13 +1310,13 @@ int ai_LoadSettings(VFSFILE *f) {
     ai_Settings = rec;
   }
   for (s = ai_Settings; s != 0; s = s->next) {
-    if (ls_Read(&s->bldId, 4, 1, f) == 0 || ls_Read(&s->seed, 4, 1, f) == 0 ||
-        ls_Read(&s->factor, 4, 1, f) == 0) {
+    if (ls_Read(&s->bldId, sizeof(s->bldId), 1, f) == 0 || ls_Read(&s->seed, sizeof(s->seed), 1, f) == 0 ||
+        ls_Read(&s->factor, sizeof(s->factor), 1, f) == 0) {
       ai_FreeSettings();
       return 0;
     }
     for (i = 0; i < 7; i++) {
-      if (ls_Read(&s->slots[i].good, 4, 1, f) == 0 ||
+      if (ls_Read(&s->slots[i].good, sizeof(s->slots[i].good), 1, f) == 0 ||
           ls_Read(&s->slots[i].weight, 1, 1, f) == 0) {
         ai_FreeSettings();
         return 0;
@@ -1436,13 +1436,13 @@ void ai_ShowTributeClaimNews(AICHAR *collectorRec, AICHAR *payerRec) {
     he_ShowNews(payer->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
 }
-/* 0x5a8e10, the tavern helper's news (201 B, a reasoned guess at the texts' meaning): the helper gets the text
+/* 0x5a8e10, the church service helper's news (texts TXT_MESSAGES_PREDIGT_*) (201 B, a reasoned guess at the texts' meaning): the helper gets the text
    0x20c1 with the owner's id and the building (event 0x5fb) when it is a kind 6 / 7 character; then the text
    0x20c2 with the building, the owner's id, the owner's sex variant (0x20c3 / 0x20c4, from the byte +9) and the
    helper's id goes to every other kind 6 / 7 character of the 0x300 ai_Chars records (event 0x5ec). Its only
-   caller is the tavern event's run handler (0x542590) when the tavern record's helper figure +0x1e is let go */
+   caller is the church service run handler (0x542590) when the sermon object's helper figure +0x1e is let go */
 
-void ai_ShowTavernHelperNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
+void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   AICHAR *owner;
   AICHAR *helper;
   AICHAR *c;
@@ -1455,7 +1455,7 @@ void ai_ShowTavernHelperNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
     he_ShowNews(helper->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
   txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_ALLE, bld, owner->id,
-             (owner->sex != 0) + 0x20c3, helper->id);
+             (owner->sex != 0) + TXT_MESSAGES_PREDIGT_ALLE_REPLACE, helper->id);
   p = (char *)&ai_Chars[0].kind;
   do {
     c = (AICHAR *)(p - 2);
@@ -1480,7 +1480,7 @@ void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
     txt_Format(ai_NewsText, TXT_DYNASTY_PEACE, c->id,
                util_Random(3) + (p->sex != 0 ? TXT_DYNASTY_PEACE_FEMALE
                                              : TXT_DYNASTY_PEACE_MALE),
-               p->id, util_Random(3) + 0x1336,
+               p->id, util_Random(3) + TXT_DYNASTY_PEACE_TEXT,
                ai_PlayerSlotsArr[ai_OwnPlayer].name);
     he_ShowNews(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
@@ -1750,7 +1750,7 @@ void ai_TellGravesPaid(AICHAR *plRec, int bld, int paid, int sum) {
   pl = plRec;
   if (pl->kind == 6 || pl->kind == 7) {
     txt_Format(ai_NewsText, TXT_NEV_GRAB_RENT_LONGER_COMMON, bld, paid,
-               (paid != 1) + 0x4152, sum);
+               (paid != 1) + (TXT_NEV_GRAB_RENT_LONGER_COMMON + 1), sum);
     he_ShowNews(pl->netId, -1, ai_NewsText, 0, 0x5fc, "");
   }
 }
@@ -1843,7 +1843,7 @@ void ai_TellGraveWorkFailure(AICHAR *chRec) {
   c = chRec;
   v = util_Random(3);
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_OPFER_ABWEHR,
-             (v & 0xffff) + 0x40a9);
+             (v & 0xffff) + TXT_MN_ALTERN_LASSEN_EVENT_OPFER_ALTER);
   he_ShowNews(c->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_FRIEDHOF_13");
 }
 /* 0x5a9a30, the graveyard news of the two characters worker / other to `to` (188 B): the text 0x40ad (0x40a3,
@@ -1858,7 +1858,7 @@ void ai_GraveyardMessage(AICHAR *to, AICHAR *worker, AICHAR *other,
              other->id);
   if (detail != 0) {
     txt_Format(ai_NewsSecond, TXT_MN_ALTERN_LASSEN_EVENT_ERFOLG_SELBST,
-               (worker->sex ? 0x230 : 0x20d) + worker->title);
+               (worker->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + worker->title);
     strcat(ai_NewsText, ai_NewsSecond);
   }
   he_ShowNews(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");

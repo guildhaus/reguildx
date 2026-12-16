@@ -111,7 +111,7 @@ unsigned ord_ApplyForOffice(AICHAR *c, ORDMSG *m) {
       r |= 2;
     } else if (m->kind == 1 && c->kind == 6) {
       found = 0;
-      ev = he_FindEvent(1, 0, 0x41);
+      ev = he_FindEvent(1, 0, HE_WERBUNG);
       while (ev != 0) {
         /* @original a null test the loop condition already decides: it leaves no code, but its return
            inside the loop keeps the callee-saved pushes in the prologue (VC6 no longer wraps esi around
@@ -208,7 +208,7 @@ int ord_AccusationOrder(AICHAR *c, ORDMSG *m) {
     return 1;
   if (c->officeKind == 0xd)
     return 1;
-  o = he_FindEvent(1, 0, 0x2c);
+  o = he_FindEvent(1, 0, HE_PROZESS);
   if (o != 0) {
     do {
       if (o->offerWho[0] == c->netId)
@@ -226,90 +226,6 @@ int ord_AccusationOrder(AICHAR *c, ORDMSG *m) {
 }
 /* 0x4f5190, an order handler (c, m; kinds 1 / 3): not for characters with the flag 0x100 of +0x1c8; kind 3 goes to 0x5c9550, kind 1 of a player writes the text 0x1d54; else 2 */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between ord_AccusationOrder and ord_BlackmailBuildingOrder) are ours, the
-   minimum that has the fitted key (336, 31): 43 stores through p, 31 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_ord_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  p[25] = a;
-  p[26] = a;
-  p[27] = a;
-  p[28] = a;
-  p[29] = a;
-  p[30] = a;
-  p[31] = a;
-  p[32] = a;
-  p[33] = a;
-  p[34] = a;
-  p[35] = a;
-  p[36] = a;
-  p[37] = a;
-  p[38] = a;
-  p[39] = a;
-  p[40] = a;
-  p[41] = a;
-  p[42] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-  gm_GoodBld[22] = a;
-  gm_GoodBld[23] = a;
-  gm_GoodBld[24] = a;
-  gm_GoodBld[25] = a;
-  gm_GoodBld[26] = a;
-  gm_GoodBld[27] = a;
-  gm_GoodBld[28] = a;
-  gm_GoodBld[29] = a;
-  gm_GoodBld[30] = a;
-}
-#endif
 int ord_BlackmailBuildingOrder(AICHAR *c, ORDMSG *m) {
   if (m->kind != 3 && m->kind != 1)
     return 1;
@@ -817,7 +733,7 @@ int ord_Job34Order(AICHAR *c, ORDMSG *m) {
   if (m->kind == 3 && c->kind == 6) {
     memset(buf, 0, sizeof buf);
     txt_Format(buf, TXT_PP_BILLIGES_RHETORIKTRAINING_HILFE,
-               (c->sex != 0 ? 0x29d : 0x275));
+               (c->sex != 0 ? (TXT_AEMTER_WEIBLICH + 34) : (TXT_AEMTER_MAENNLICH + 34)));
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1575,7 +1491,7 @@ int ord_Flag800Order2(AICHAR *c, ORDMSG *m) {
     return 1;
   if (m->kind == 3 && c->kind == 6) {
     txt_Format(buf, TXT_PP_MEISTERSCHLEICHER_HILFE,
-               (c->sex != 0 ? 0x2a0 : 0x278), 0x16b9);
+               (c->sex != 0 ? (TXT_AEMTER_WEIBLICH + 37) : (TXT_AEMTER_MAENNLICH + 37)), TXT_TALENTE + 2);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1619,7 +1535,7 @@ int ord_Flag200Order(AICHAR *c, ORDMSG *m) {
     txt_Format(
         buf, TXT_PP_HEERFUEHRER_HILFE,
         (c->sex != 0 ? TXT_AEMTER_WEIBLICH + 35 : TXT_AEMTER_MAENNLICH + 35),
-        0x16ba);
+        TXT_TALENTE + 3);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1663,7 +1579,7 @@ int ord_Flag400Order(AICHAR *c, ORDMSG *m) {
     txt_Format(
         buf, TXT_PP_MEISTERREDNER_HILFE,
         (c->sex != 0 ? TXT_AEMTER_WEIBLICH + 36 : TXT_AEMTER_MAENNLICH + 36),
-        0x16bb);
+        TXT_TALENTE + 4);
     ord_PrivilegeDialog(buf, 0, 0x657c7);
     return 2;
   }
@@ -1801,12 +1717,12 @@ int ord_PrivilegeDialog(char *text, int mode, int arg) {
    ai_RatingBase. No result. */
 
 void ord_ResetStatistics(void) {
-  memset(&ord_MessageRecord, 0, 0x24);
+  memset(&ord_MessageRecord, 0, sizeof(ord_MessageRecord));
   memset(gm_IncomeHistory, 0, sizeof(gm_IncomeHistory));
   memset(&gm_CharStatistics, 0, sizeof(gm_CharStatistics));
-  memset(ai_Grid, 0, 0x600);
-  memset(ord_StatisticsHistory_arr, 0, 0x140);
-  memset(&ord_StatisticsInfo, 0, 0x28);
+  memset(ai_Grid, 0, sizeof(ai_Grid));
+  memset(ord_StatisticsHistory_arr, 0, sizeof(ord_StatisticsHistory_arr));
+  memset(&ord_StatisticsInfo, 0, sizeof(ord_StatisticsInfo));
   ord_MessageRecord.enabled = -1;
   ai_RatingBase = 0;
 }

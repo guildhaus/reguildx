@@ -810,7 +810,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
   row->icons[1] = 0;
   if (ai_Chars[ai_PlayerId].sex != row->rec->sex &&
       (row->rec->flags1c8 & LC_LOVER_FLAG) != 0) {
-    for (ev = he_FindEvent(1, 0, 0x6f); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
       if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
           row->rec->netId == ev->partner2) {
         row->icons[1] = 0x6cc;
@@ -822,7 +822,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
   if (gv_HeldCrimeCount(row->rec->netId, ai_PlayerId) > 0) {
     row->icons[2] = 0x6cd;
   } else {
-    for (ev = he_FindEvent(1, 0, 0x18); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
       if (ev->chr == ai_PlayerId && row->rec->netId == ev->id4) {
         row->icons[2] = 0x6ce;
         break;
@@ -830,7 +830,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
     }
   }
   row->icons[3] = 0;
-  for (ev = he_FindEvent(1, 0, 0x45); ev != 0; ev = he_NextEvent()) {
+  for (ev = he_FindEvent(1, 0, HE_ERPRESSUNG); ev != 0; ev = he_NextEvent()) {
     if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
         row->rec->netId == ev->partner2) {
       row->icons[3] = 0x6cb;
@@ -1075,7 +1075,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         rows[i].icons[1] = 0;
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
             (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
-          for (ev = he_FindEvent(1, 0, 0x6f); ev != 0; ev = he_NextEvent()) {
+          for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
             if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
                 rows[i].rec->netId == ev->partner2) {
               rows[i].icons[1] = 0x6cc;
@@ -1087,7 +1087,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         if (gv_HeldCrimeCount(rows[i].rec->netId, ai_PlayerId) > 0) {
           rows[i].icons[2] = 0x6cd;
         } else {
-          for (ev = he_FindEvent(1, 0, 0x18); ev != 0; ev = he_NextEvent()) {
+          for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
             if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->id4) {
               rows[i].icons[2] = 0x6ce;
               break;
@@ -1095,7 +1095,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
           }
         }
         rows[i].icons[3] = 0;
-        for (ev = he_FindEvent(1, 0, 0x45); ev != 0; ev = he_NextEvent()) {
+        for (ev = he_FindEvent(1, 0, HE_ERPRESSUNG); ev != 0; ev = he_NextEvent()) {
           if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
               rows[i].rec->netId == ev->partner2) {
             rows[i].icons[3] = 0x6cb;
@@ -1213,7 +1213,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
       if (found || (c->w050 == me->w050 && c->generation == me->generation))
         cnt++;
     }
-    for (ev = he_FindEvent(1, 0, 0x41); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
       if (ev->partner1 == me->netId) {
         cnt++;
         break;
@@ -1260,7 +1260,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     }
   }
   if (n < max) {
-    for (ev = he_FindEvent(1, 0, 0x41); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
       if (ev->partner1 == me->netId) {
         c = gm_FindChar(ev->partner2);
         if (c != 0 && c->netId != me->relatives[0]) {
@@ -1412,7 +1412,7 @@ unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   AIJOB *ev;
 
   n = 0;
-  ev = he_FindEvent(1, 0, 0x6f);
+  ev = he_FindEvent(1, 0, HE_GELIEBTE);
   while (ev != 0 && n < 4) {
     if (ev->partner1 == me->netId) {
       c = gm_FindChar(ev->partner2);
@@ -1456,7 +1456,7 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   soonest = 200;
   n = 0;
   if (max == 0) {
-    for (ev = he_FindEvent(1, 0, 0x2c); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent()) {
       mine = 0;
       c = gm_FindChar(ev->offerWho[0]);
       if (c == 0)
@@ -1495,7 +1495,7 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     }
     return n;
   }
-  for (ev = he_FindEvent(1, 0, 0x2c); ev != 0; ev = he_NextEvent()) {
+  for (ev = he_FindEvent(1, 0, HE_PROZESS); ev != 0; ev = he_NextEvent()) {
     mine = 0;
     if (ev->offerAt.clock.year - ai_Time_rec.year > soonest)
       continue;
@@ -1570,7 +1570,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   count = 0;
   if (max == 0) {
     if ((me->flags1c8 & 0x400) != 0) {
-      for (ev = he_FindEvent(1, 0, 0x47); ev != 0; ev = he_NextEvent()) {
+      for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
         if (ev->partner1 == me->netId) {
           if (gm_FindChar(ev->partner2) != 0)
             count = 1;
@@ -1583,7 +1583,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
         }
       }
     }
-    for (ev = he_FindEvent(2, 2, me->id, 0, 0x18); ev != 0;
+    for (ev = he_FindEvent(2, 2, me->id, 0, HE_SPIONAGE); ev != 0;
          ev = he_NextEvent()) {
       if (gm_FindChar(ev->id4) != 0)
         count++;
@@ -1593,7 +1593,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   n = 0;
   c = 0;
   if ((me->flags1c8 & 0x400) != 0) {
-    for (ev = he_FindEvent(1, 0, 0x47); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
       if (ev->partner1 == me->netId) {
         c = gm_FindChar(ev->partner2);
         break;
@@ -1609,7 +1609,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     rows[0].x2c = 0;
     n = 1;
   }
-  for (ev = he_FindEvent(2, 2, me->id, 0, 0x18); ev != 0 && n < max;
+  for (ev = he_FindEvent(2, 2, me->id, 0, HE_SPIONAGE); ev != 0 && n < max;
        ev = he_NextEvent()) {
     c = gm_FindChar(ev->id4);
     if (c != 0) {
@@ -2423,7 +2423,7 @@ void ai_AmountListWindow(int kind) {
         rows[i].icons[1] = 0;
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
             (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
-          for (ev = he_FindEvent(1, 0, 0x6f); ev != 0; ev = he_NextEvent()) {
+          for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
             if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
                 rows[i].rec->netId == ev->partner2) {
               rows[i].icons[1] = 0x6cc;
@@ -2435,7 +2435,7 @@ void ai_AmountListWindow(int kind) {
         if (gv_HeldCrimeCount(rows[i].rec->netId, ai_PlayerId) > 0) {
           rows[i].icons[2] = 0x6cd;
         } else {
-          for (ev = he_FindEvent(1, 0, 0x18); ev != 0; ev = he_NextEvent()) {
+          for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
             if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->id4) {
               rows[i].icons[2] = 0x6ce;
               break;
@@ -2443,7 +2443,7 @@ void ai_AmountListWindow(int kind) {
           }
         }
         rows[i].icons[3] = 0;
-        for (ev = he_FindEvent(1, 0, 0x45); ev != 0; ev = he_NextEvent()) {
+        for (ev = he_FindEvent(1, 0, HE_ERPRESSUNG); ev != 0; ev = he_NextEvent()) {
           if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
               rows[i].rec->netId == ev->partner2) {
             rows[i].icons[3] = 0x6cb;
@@ -2698,7 +2698,7 @@ void ai_AgendaOfficeList(int kind) {
         continue;
       found = 0;
       shown |= 1;
-      io_PrintText(TXT_TAGESORDNUNG_ERNENNEN + 1, seats[i].kind + 0x253);
+      io_PrintText(TXT_TAGESORDNUNG_ERNENNEN + 1, seats[i].kind + TXT_AEMTER_MAENNLICH);
       count = 0;
       for (c = ai_Chars; (intptr_t)c < (intptr_t)&ai_Chars[0x300];
            c++) { /* a signed compare (jl) in the original */
@@ -2736,7 +2736,7 @@ void ai_AgendaOfficeList(int kind) {
     shown = m;
     io_PrintText(TXT_TAGESORDNUNG_ADDON);
     if (type != 0) {
-      io_PrintText(TXT_TAGESORDNUNG_ADDON + 1, type + 0x253);
+      io_PrintText(TXT_TAGESORDNUNG_ADDON + 1, type + TXT_AEMTER_MAENNLICH);
       for (i = 0; i < m; i++) {
         if (i == 0)
           io_PrintText((intptr_t)"$2A$Z%1N2", group[0]->id);
@@ -2912,7 +2912,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   checks[2] = -1;
   checks[3] = -1;
   type = &ai_BTypesPtr[bld->type];
-  if (type->kind != 5) {
+  if (type->kind != gt_GELDLEIHE) {
     on = (set.flags >> 1) & 1;
     text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_PERSONAL, D2CLICK_TEXT, charId,
                         on + (TXT_MN_MEISTERBRIEF_MENU_PERSONAL + 1));
@@ -2937,7 +2937,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
       io_PrintText(TXT_MN_MEISTERBRIEF_MENU_BUDGET, charId, ai_OwnPlayer));
   *budgetCtrl = ctrl;
   d2_SetObjValue(ctrl, 1000, 9000, *budget);
-  if (type->kind != 5 && setting != 0) {
+  if (type->kind != gt_GELDLEIHE && setting != 0) {
     io_PrintText(TXT_MEISTERBRIEF_SELLNIVEAU);
     ctrl = d2_WinOpenSlider(100, 300, 200, 0x32, 0x96, 0x7b, 0x1002,
                             d2_LastWindow);
@@ -3032,13 +3032,13 @@ void ai_MasterHireWindow(AIBLD *bld, int mode) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == hireButton) {
-        for (job = he_FindEvent(2, 0, 7, 3, bld->id); job != 0;
+        for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
              job = he_NextEvent())
           if (job->hireJob == 0)
             break;
         if (job == 0) {
           memset(&msg, 0, sizeof(msg));
-          msg.type = 7;
+          msg.type = HE_MEISTER_EINSTELLEN;
           msg.flags = 1;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = bld->id;
@@ -3300,7 +3300,7 @@ void ai_MasterLetterWindow(AIBLD *bld) {
   me = &ai_Chars[ai_PlayerId];
   type = &ai_BTypesPtr[bld->type];
   master = gm_FindCharacterByMaster(bld);
-  if (type->kind == 5 || type->kind == 9) {
+  if (type->kind == gt_GELDLEIHE || type->kind == gt_LAGERHAUS) {
     mode = 0x40;
   } else if (master != 0) {
     mode = 0x30;
@@ -3317,7 +3317,7 @@ void ai_MasterLetterWindow(AIBLD *bld) {
       }
     }
   }
-  for (job = he_FindEvent(2, 0, 7, 3, bld->id); job != 0;
+  for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
        job = he_NextEvent()) {
     if (job->hireJob == 0) {
       mode = 0x50;
@@ -3682,7 +3682,7 @@ AICHAR *ai_PickBuildingChar(AIBLD *bld, AMOUNTCFG *cfg, char *caption,
   if (bld->owner != 0xffff && bld->masterId != bld->owner)
     rows[n++].id = bld->owner;
   bt = &ai_BTypesPtr[bld->type];
-  if (bt->kind == 1 || bt->kind == 2) {
+  if (bt->kind == gt_PERSONALWOHNUNG || bt->kind == gt_WOHNUNG) {
     for (i = 0; i < 768; i++) {
       if (n >= 16)
         break;
@@ -3692,7 +3692,7 @@ AICHAR *ai_PickBuildingChar(AIBLD *bld, AMOUNTCFG *cfg, char *caption,
     }
   }
   if ((bt->kind > 3 && bt->kind < 10) || (bt->kind > 10 && bt->kind < 15) ||
-      bt->kind == 16 || (bt->kind > 17 && bt->kind < 23)) {
+      bt->kind == gt_RAEUBERLAGER || (bt->kind > 17 && bt->kind < 23)) {
     for (i = 0; i < 768; i++) {
       if (n >= 16)
         break;
@@ -4345,7 +4345,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
     io_PrintText((intptr_t)"$5<$R%s$0<$3>$L%s$A$0>",
                  TXT_SPIELERINFO_OPTIONSZEILE_LINKS_OBEN_1 + 5, text);
   } else {
-    ev = he_FindEvent(1, 0, 0x41);
+    ev = he_FindEvent(1, 0, HE_WERBUNG);
     while (ev != 0 && ev->partner1 != chr->netId)
       ev = he_NextEvent();
     if (ev != 0 && (betrothed = gm_FindChar(ev->partner2)) != 0) {
@@ -4483,7 +4483,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
         ai_Chars[ai_PlayerId].sex == 1 &&
             chr->relatives[2] == ai_Chars[ai_PlayerId].netId) {
       if (chr->jobId == 0) {
-        if (he_FindEvent(2, 2, chr->id, 0, 0x5e) == 0 &&
+        if (he_FindEvent(2, 2, chr->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
             chr->f020 <= chr->age + 4) {
           if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20) == 0) {
             txt_Format(text1, TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK, chr->id);
@@ -4775,7 +4775,7 @@ int ai_CourtshipConfirm(AICHAR *ch) {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
         memset(&msg, 0, sizeof(msg));
-        msg.type = 0x41;
+        msg.type = HE_WERBUNG;
         msg.flags = 2;
         msg.to = ai_Chars[ai_PlayerId].netId;
         msg.time = ai_Time_rec;
@@ -4895,7 +4895,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   state = 1;
   level = 0;
   partner = -1;
-  for (ev = he_FindEvent(1, 0, 0x41); ev != 0; ev = he_NextEvent()) {
+  for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
     if (ev->partner1 == ch->netId) {
       state = 2;
       partner = ev->partner2;
@@ -4914,7 +4914,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       AIMSG msg;
 
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x41;
+      msg.type = HE_WERBUNG;
       msg.flags = 2;
       msg.to = ch->netId;
       msg.fromId = ch->netId;
@@ -5531,7 +5531,7 @@ void ai_PrivilegesPanel(void) {
       next = d3_Time + 500;
       old = partner;
       if ((ai_Chars[ai_PlayerId].flags1c8 & 0x100) != 0 || partner != 0) {
-        for (job = he_FindEvent(1, 0, 0x45); job != 0; job = he_NextEvent()) {
+        for (job = he_FindEvent(1, 0, HE_ERPRESSUNG); job != 0; job = he_NextEvent()) {
           if (job->partner1 == ai_Chars[ai_PlayerId].netId)
             break;
         }
@@ -5857,7 +5857,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
           due = ai_Time_rec;
           gm_AddTime(&due, 0x60, 0, 0);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x45;
+          msg.type = HE_ERPRESSUNG;
           msg.to = me->netId;
           msg.fromId = me->netId;
           msg.flags = 2;
@@ -5936,7 +5936,7 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
       due = ai_Time_rec;
       gm_AddTime(&due, 0x60, 0, 0);
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x45;
+      msg.type = HE_ERPRESSUNG;
       msg.to = me->netId;
       msg.fromId = me->netId;
       msg.flags = 2;
@@ -6062,7 +6062,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
           text2 = util_Random(9) + 0x1d76;
           text1 = util_Random(9) + TXT_PA_BELEIDIGUNG_GELEGENHEIT;
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x47;
+          msg.type = HE_BELEIDIGUNG;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = ai_Chars[ai_PlayerId].netId;
           msg.flags = 2;
@@ -6115,7 +6115,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
       AIMSG msg;
 
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x47;
+      msg.type = HE_BELEIDIGUNG;
       msg.to = me->netId;
       msg.fromId = me->netId;
       msg.flags = 2;
@@ -6169,7 +6169,7 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
           cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -2);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x4b;
+          msg.type = HE_FURCHT_EINFLOESSEN;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = ai_Chars[ai_PlayerId].netId;
           msg.flags = 2;
@@ -6213,7 +6213,7 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
       AIMSG msg;
 
       memset(&msg, 0, sizeof(msg));
-      msg.type = 0x4b;
+      msg.type = HE_FURCHT_EINFLOESSEN;
       msg.to = me->netId;
       msg.fromId = me->netId;
       msg.flags = 2;
@@ -6304,14 +6304,14 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
     io_PrintText(TXT_NEV_GESETZESAENDERUNG);
     switch (rec.valueText) {
     case 0:
-      t = io_PrintText(TXT_ANTRAEGE_METHODEN_PROZENT, word, 0x13d3);
+      t = io_PrintText(TXT_ANTRAEGE_METHODEN_PROZENT, word, TXT_ANTRAEGE_METHODEN_PROZENT_INFINITIV);
       ctrl = d2_GetWinObj(win, 1, t);
       ctrl2 = d2_GetWinObj(win, 1, t + 1);
       d2_SetObjValue(ctrl, rec.min, rec.max, rec.cur);
       base = 0;
       break;
     case 1:
-      t = io_PrintText(TXT_ANTRAEGE_METHODEN_NIVEAU, word, 0x13dd,
+      t = io_PrintText(TXT_ANTRAEGE_METHODEN_NIVEAU, word, TXT_ANTRAEGE_METHODEN_NIVEAU_PARAS,
                        rec.cur + TXT_ANTRAEGE_METHODEN_NIVEAU_PARAS);
       ctrl = d2_GetWinObj(win, 1, t);
       ctrl2 = d2_GetWinObj(win, 1, t + 1);
@@ -6320,7 +6320,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
     case 2:
       ctrl = d2_GetWinObj(win, 1,
                           io_PrintText(TXT_ANTRAEGE_METHODEN_JANEIN, word, word,
-                                       0x13e7 - rec.cur));
+                                       (TXT_ANTRAEGE_METHODEN_JANEIN_PARAS + 1) - rec.cur));
       apply = 0;
       break;
     case 3:
@@ -6662,13 +6662,13 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     if (me->money < 4)
       return 0x20;
     memset(&msg, 0, sizeof(msg));
-    msg.type = 0x18;
+    msg.type = HE_SPIONAGE;
     msg.to = me->netId;
     msg.fromId = me->netId;
     msg.flags = 2;
     msg.time = ai_Time_rec;
     cm_SendMoneyDelta(me->netId, -4);
-    for (ev = he_FindEvent(1, 0, 0x18); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
       if (ev->id4 == me->netId) {
         ret |= 0x10;
         ev->end = ai_Time_rec;
@@ -6696,13 +6696,13 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
           txt_Format(text, TXT_PA_UNIQUE_GEGENSPIONAGE_MENU_JA_ERFOLG);
           p = text + strlen(text);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x18;
+          msg.type = HE_SPIONAGE;
           msg.to = me->netId;
           msg.fromId = me->netId;
           msg.flags = 2;
           msg.time = ai_Time_rec;
           cm_SendMoneyDelta(me->netId, -4);
-          for (ev = he_FindEvent(1, 0, 0x18); ev != 0; ev = he_NextEvent()) {
+          for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
             if (ev->id4 == me->netId) {
               caught |= 1;
               ev->end = ai_Time_rec;
@@ -7785,7 +7785,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
       if (dm_L.rup)
         sv_PopRequest = 1;
       if (dm_L.lclick && d2_PointerObj != -1) {
-        if (he_FindEvent(2, 2, ai_PlayerId, 0, 0x26) != 0) {
+        if (he_FindEvent(2, 2, ai_PlayerId, 0, HE_MEISTER_BESTANDEN) != 0) {
           int titles;
 
           if (ai_Chars[ai_PlayerId].sex)

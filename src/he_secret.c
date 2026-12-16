@@ -74,7 +74,7 @@ typedef struct
   AIJOB *ev;    /* 0x8, the attack event */
   AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
-typedef union HESOLDMSG { /* the data of the sys message 4 he_RunSale sends: an hour from now as AITIME, of
+typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
                              original's order) */
   AITIME due;
@@ -148,7 +148,7 @@ int he_RegisterEventTypeA2();
 #include "mission.h"
 #include "rmsg.h"
 #define HE_BARD_MARK                                                           \
-  0x68427244 /* 'DrBh': he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
+  'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
@@ -165,7 +165,7 @@ typedef struct
   0x700408 /* the partner-chain flags the plunder event's victim search passes \
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
-  0x66675073 /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+  'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
 /* dcp unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
@@ -180,7 +180,7 @@ int sprintf(char *buf, const char *fmt, ...);
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);
 void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowTavernHelperNews(struct AICHAR *param_1, struct AICHAR *param_2,
+void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
                              int param_3);
 unsigned int ai_MarriageTest(int param_1, int param_2);
 void gm_ChangeRelationToJobs(unsigned short a, int b);
@@ -294,9 +294,9 @@ void he_RunAlchemistDay(AIJOB *e);
 
 /* 0x56e400, registers the event types 0x99 .. 0x9b (called by 0x53d4b0): the pairs (0x56e460, 0x56e5b0), (0x56efc0, 0x56f040) and (0x56f050, 0x56f0b0); 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypes99(void) {
-  if (he_SetEventHandlers(0x99, he_AllocSecretRoom, he_RunSecretRoom) == 0) {
-    if (he_SetEventHandlers(0x9a, he_AllocEvent9a, he_FreeEventNow) == 0) {
-      if (he_SetEventHandlers(0x9b, he_AllocDomizilEvent, he_RunDomizilEvent) ==
+  if (he_SetEventHandlers(HE_GEHEIMRAUM, he_AllocSecretRoom, he_RunSecretRoom) == 0) {
+    if (he_SetEventHandlers(HE_GEHEIMRAUM_SPERRE, he_AllocEvent9a, he_FreeEventNow) == 0) {
+      if (he_SetEventHandlers(HE_DOMIZIL, he_AllocDomizilEvent, he_RunDomizilEvent) ==
           0)
         return 0;
     }
@@ -311,7 +311,7 @@ void he_AllocSecretRoom(AIJOB *e) {
 
   if (e->opts & 4)
     return;
-  for (r = he_FindEvent(1, 0, 0x99); r != 0; r = he_NextEvent()) {
+  for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM); r != 0; r = he_NextEvent()) {
     if (r != e && r->chr == e->chr)
       goto taken;
   }
@@ -571,7 +571,7 @@ void he_RunSecretRoom(AIJOB *e) {
       return;
     }
     caught = he_SecretRoomCatchSpy(
-        agent, e, he_FindEvent(2, 0, 0x18, 1, s->secretRoomSpyEvent));
+        agent, e, he_FindEvent(2, 0, HE_SPIONAGE, 1, s->secretRoomSpyEvent));
     if (caught == 0) {
       gm_AddTime(&e->end, 0, 6, 0);
       e->end = ai_Time_rec;
@@ -642,7 +642,7 @@ void he_RunDomizilEvent(AIJOB *e) {
 int he_EventOnBuilding(int owner) {
   AIJOB *r;
 
-  for (r = he_FindEvent(1, 0, 0x99); r != 0; r = he_NextEvent()) {
+  for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM); r != 0; r = he_NextEvent()) {
     if (r->secretRoomHome == owner)
       return 1;
   }
@@ -716,7 +716,7 @@ int he_SecretRoomAttack(AICHAR *a, AICHAR *b, int c) {
 int he_NoEvent9aFor(int bldId, AICHAR *c) {
   AIJOB *r;
 
-  for (r = he_FindEvent(1, 0, 0x9a); r != 0; r = he_NextEvent()) {
+  for (r = he_FindEvent(1, 0, HE_GEHEIMRAUM_SPERRE); r != 0; r = he_NextEvent()) {
     if (r->bldId == bldId && r->id2 == c->netId)
       return 0;
   }
@@ -728,7 +728,7 @@ int he_NoEvent9aFor(int bldId, AICHAR *c) {
 int he_NoEvent9bFor(AICHAR *a) {
   AIJOB *r;
 
-  for (r = he_FindEvent(1, 0, 0x9b); r != 0; r = he_NextEvent()) {
+  for (r = he_FindEvent(1, 0, HE_DOMIZIL); r != 0; r = he_NextEvent()) {
     if (r->partner1 == (int)a->netId)
       return 0;
   }
@@ -778,7 +778,7 @@ int he_SecretRoomDomizil(int bldId, AICHAR *victim) {
         he_ShowNews(victim->netId, -1, text, 1, 0x5fb,
                     "_NACHRICHTEN_DOMIZIL_09");
         memset(&msg, 0, sizeof(msg));
-        msg.type = 0x9b;
+        msg.type = HE_DOMIZIL;
         msg.to = owner->netId;
         msg.fromId = bldId;
         msg.arg[0] = victim->netId; /* the event's partner1 */
@@ -811,8 +811,8 @@ AIJOB *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   here.x = (body->pos.x);
   here.y = (body->pos.y);
   here.z = (body->pos.z);
-  he_FindEvent(1, 0, 0x18);
-  for (ev = he_FindEvent(1, 0, 0x18); ev != 0; ev = he_NextEvent()) {
+  he_FindEvent(1, 0, HE_SPIONAGE);
+  for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
     if (ev->stage == -1 || ev->stage == -2 || skip == ev->id)
       continue;
     if (ev->spyingVictim != per->netId)
@@ -852,7 +852,7 @@ int he_SecretRoomCatchSpy(AICHAR *agent, AIJOB *ev, AIJOB *spy) {
   D3VECTOR4 d, there;
   float dist, spyBonus, guard, skill;
 
-  if (spy == 0 || spy->kind != 0x18)
+  if (spy == 0 || spy->kind != HE_SPIONAGE)
     return -1;
   if ((unsigned int)s->secretRoomSpyEvent >= 0x14)
     return -1;

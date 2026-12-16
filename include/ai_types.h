@@ -3,6 +3,1047 @@
 #ifndef AI_TYPES_H
 #define AI_TYPES_H
 #include "d3_types.h" /* D3VECTOR */
+/* the object prototypes (the goods, rooms, carts, devices ..: an AIOBJ.id / ai_Goods index), one define per record
+   of Data/A_Obj.dat (0x2dc records of 0x41 bytes, gm_LoadTables; the record's index is the id). The names are the
+   game's own: "ob_" and the record's name (+0x01) upper-cased, as its scene objects ("ob_BOMBE", f3init.c), the
+   alchemist file ("ob_NULL", ahm.c) and the history scripts (ob_GOLDKETTE) write them; that the original's sources
+   had them as these defines is ours. They stand here and not in a header of their own: one more included file moves
+   VC6's code in units that do not use them (tutchap.c's ai_TutorialInitChapter3; a define costs nothing). */
+#define ob_NULL                             0x000
+#define ob_KANALISATION                     0x001
+#define ob_BRENNESSELN                      0x002
+#define ob_EISENTUER                        0x003
+#define ob_OFFENES_FEUER                    0x004
+#define ob_KAMIN                            0x005
+#define ob_VERTAEFELUNG                     0x006
+#define ob_TAPETEN                          0x007
+#define ob_PORTAL                           0x008
+#define ob_SEKRETARIAT                      0x009
+#define ob_WINTERGARTEN                     0x00a
+#define ob_PERSONALTRAKT                    0x00b
+#define ob_EINFRIEDUNG                      0x00c
+#define ob_RASEN                            0x00d
+#define ob_HECKEN                           0x00e
+#define ob_STATUEN                          0x00f
+#define ob_SPRINGBRUNNEN                    0x010
+#define ob_PAVILLON                         0x011
+#define ob_WOHN_UND_SCHLAFRAUM              0x012
+#define ob_ARBEITSZIMMER                    0x013
+#define ob_HINTERZIMMER                     0x014
+#define ob_BIBLIOTHEK                       0x015
+#define ob_WEINKELLER                       0x016
+#define ob_SALON                            0x017
+#define ob_MUSIKZIMMER                      0x018
+#define ob_STROHMATTE                       0x019
+#define ob_HOLZBETT                         0x01a
+#define ob_SCHREIBPULT                      0x01b
+#define ob_KERZE                            0x01c
+#define ob_OELLAMPE                         0x01d
+#define ob_SCRIPTORIUMSLEUCHTER             0x01e
+#define ob_LAGERHAUS_ARBEITSRAUM            0x01f
+#define ob_FLASCHENZUG                      0x020
+#define ob_PEITSCHE                         0x021
+#define ob_STOCK_MIT_KAROTTE                0x022
+#define ob_DEICHSEL_EINSPAENNIG             0x023
+#define ob_DEICHSEL_ZWEISPAENNIG            0x024
+#define ob_DEICHSEL_VIERSPAENNIG            0x025
+#define ob_AXTSTAENDER                      0x026
+#define ob_SAEGEWERK                        0x027
+#define ob_WURZELHACKE                      0x028
+#define ob_ZWEIMANNSAEGE                    0x029
+#define ob_LAGERFLAECHE                     0x02a
+#define ob_PLANE                            0x02b
+#define ob_ARBEITERHUETTE                   0x02c
+#define ob_VORARBEITERHUETTE                0x02d
+#define ob_GELDSCHRANK                      0x02e
+#define ob_STEINKARRE                       0x02f
+#define ob_BAUGERUEST                       0x030
+#define ob_HEBEKRAN                         0x031
+#define ob_PERSONALBUCH                     0x032
+#define ob_SOELDNERHUETTE                   0x033
+#define ob_ZIELSCHEIBE                      0x034
+#define ob_STROHPUPPE                       0x035
+#define ob_GRUBENBELEUCHTUNG                0x036
+#define ob_MINENSTOLLEN                     0x037
+#define ob_STUETZBALKEN                     0x038
+#define ob_GRUBENHUNDEKAEFIG                0x039
+#define ob_LORE                             0x03a
+#define ob_ZIEGELFORM                       0x03b
+#define ob_ZIEGELBRENNOFEN                  0x03c
+#define ob_KOELNISCHE_MARK                  0x03d
+#define ob_TALER                            0x03e
+#define ob_GULDEN                           0x03f
+#define ob_DUKAT                            0x040
+#define ob_PFUND_PFENNIGE                   0x041
+#define ob_LIVRE_TOURNOIS                   0x042
+#define ob_FRANC                            0x043
+#define ob_MARK_LUEBISCH                    0x044
+#define ob_PFUND                            0x045
+#define ob_FLORINT                          0x046
+#define ob_SOVEREIGN                        0x047
+#define ob_UNITE                            0x048
+#define ob_GUINEE                           0x049
+#define ob_LIRA_GROSSORUM                   0x04a
+#define ob_VENEZISCHER_DUKAT                0x04b
+#define ob_DOLLAR                           0x04c
+#define ob_DIEBESGILDE_GANGSYSTEM           0x04d
+#define ob_ABSTUETZBALKEN                   0x04e
+#define ob_VERMAUERUNG                      0x04f
+#define ob_HORCHPOSTEN                      0x050
+#define ob_TAEUSCHUNGS_TRUHE                0x051
+#define ob_ILLUSIONSWAND                    0x052
+#define ob_FALLE                            0x053
+#define ob_DIEBESGILDE_AUFENTHALTSRAUM      0x054
+#define ob_WEINFASS                         0x055
+#define ob_LAGERFEUER                       0x056
+#define ob_VORHANG_FUER_CHEF                0x057
+#define ob_MITARBEITER_DES_MONATS           0x058
+#define ob_SEKRETAER_AUFSATZ                0x059
+#define ob_DIEBES_BRIEFPAPIER               0x05a
+#define ob_INFORMATIONSPERGAMENT            0x05b
+#define ob_DIEBESGILDE_LAGERRAUM            0x05c
+#define ob_INNENRAUM_BRUNNEN                0x05d
+#define ob_HEILBRUNNEN                      0x05e
+#define ob_SCHATZTRUHE                      0x05f
+#define ob_DIEBESGILDE_TRAININGSRAUM        0x060
+#define ob_KUGEL_UND_PULVER_SAECKCHEN       0x061
+#define ob_PULVERFASS                       0x062
+#define ob_KOSTUEMTRUHE                     0x063
+#define ob_REGAL_GEDICHTBAENDE              0x064
+#define ob_DIEBESGILDE_GEFAENGNIS           0x065
+#define ob_PATRIZIERBETT                    0x066
+#define ob_WACHTISCH                        0x067
+#define ob_GITTER                           0x068
+#define ob_KETTENFESSEL                     0x069
+#define ob_FELDBETT                         0x06a
+#define ob_WASCHSCHUESSEL                   0x06b
+#define ob_FLUCHTGANG                       0x06c
+#define ob_MEISTERBRIEF                     0x06d
+#define ob_STROHLAGER                       0x06e
+#define ob_SCHILD_DIEBESGILDE               0x06f
+#define ob_SCHILD_GEFAENGNIS                0x070
+#define ob_SCHILD_LAGERHAUS                 0x071
+#define ob_SCHILD_STADTWACHE                0x072
+#define ob_SCHILD_SCHMIEDE                  0x073
+#define ob_SCHMIEDE_ARBEITSRAUM             0x074
+#define ob_AMBOSS                           0x075
+#define ob_SCHMIEDEHAMMER                   0x076
+#define ob_ESSE                             0x077
+#define ob_WASSERBOTTICH                    0x078
+#define ob_SCHUERZE                         0x079
+#define ob_ZANGE                            0x07a
+#define ob_GUSSFORM                         0x07b
+#define ob_GIESSKELLE                       0x07c
+#define ob_ENTGRATER                        0x07d
+#define ob_BESEN                            0x07e
+#define ob_BLASEBALG                        0x07f
+#define ob_SCHMIEDEOFEN                     0x080
+#define ob_EISENSCHWAMM                     0x081
+#define ob_EISENSCHNEIDER                   0x082
+#define ob_VERSIEGELER                      0x083
+#define ob_SCHILD_TISCHLER                  0x084
+#define ob_TISCHLEREI_ARBEITSRAUM           0x085
+#define ob_MESSER                           0x086
+#define ob_TISCHLERHAMMER                   0x087
+#define ob_SAEGE                            0x088
+#define ob_HOBEL                            0x089
+#define ob_LEIMTOPF                         0x08a
+#define ob_SCHRAUBZWINGE                    0x08b
+#define ob_HOBELBANK                        0x08c
+#define ob_ZOLLSTOCK                        0x08d
+#define ob_LOT                              0x08e
+#define ob_FEILE                            0x08f
+#define ob_MECHANISCHE_SAEGE                0x090
+#define ob_MARKTPLATZ_ARBEITSRAUM           0x091
+#define ob_MARKTSTAND_TISCHLER_SCHMIEDE     0x092
+#define ob_MARKTSTAND_STEINMETZ_WIRT        0x093
+#define ob_MARKTSTAND_PARFUM_KRAEUTER       0x094
+#define ob_MARKTSTAND_ROHSTOFFE             0x095
+#define ob_MARKTSTAND_IMPORTEUR             0x096
+#define ob_MARKTSTAND_KIRCHE                0x097
+#define ob_SCHWARZES_BRETT                  0x098
+#define ob_TRIBUENE                         0x099
+#define ob_SCHILD_STEINMETZ                 0x09a
+#define ob_STEINMETZ_ARBEITSRAUM            0x09b
+#define ob_HAMMER_UND_MEISSEL               0x09c
+#define ob_MAURERKELLE                      0x09d
+#define ob_LEITER                           0x09e
+#define ob_WASSEREIMER                      0x09f
+#define ob_SCHUBKARRE                       0x0a0
+#define ob_EISENBUERSTE                     0x0a1
+#define ob_DRAHTSAEGE                       0x0a2
+#define ob_KUEHLZUFLUSS                     0x0a3
+#define ob_SCHILD_GELDLEIHE                 0x0a4
+#define ob_GELDLEIHE_ARBEITSRAUM            0x0a5
+#define ob_FENSTERGITTER                    0x0a6
+#define ob_GARDINE                          0x0a7
+#define ob_BESUCHERSTUHL                    0x0a8
+#define ob_BESUCHERSESSEL                   0x0a9
+#define ob_WEINFLASCHE_UND_GLAESER          0x0aa
+#define ob_KASSE                            0x0ab
+#define ob_EISENSCHRANK                     0x0ac
+#define ob_WANDGEMAELDE                     0x0ad
+#define ob_RICHTSCHWERT                     0x0ae
+#define ob_RICHTAXT                         0x0af
+#define ob_GALGEN                           0x0b0
+#define ob_KREUZ                            0x0b1
+#define ob_SCHEITERHAUFEN                   0x0b2
+#define ob_EXEKUTIONSKANONE                 0x0b3
+#define ob_GUILLOTINE                       0x0b4
+#define ob_LOGE                             0x0b5
+#define ob_WAAGE                            0x0b6
+#define ob_GEFAENGNIS_WACHRAUM              0x0b7
+#define ob_GEFANGENENLITERATUR              0x0b8
+#define ob_KERKERPLAN                       0x0b9
+#define ob_GEFAENGNIS_ZELLE                 0x0ba
+#define ob_GEFAENGNIS_FOLTERKAMMER          0x0bb
+#define ob_DAUMENSCHRAUBEN                  0x0bc
+#define ob_SPANISCHE_STIEFEL                0x0bd
+#define ob_NEUNSCHWAENZIGE_PEITSCHE         0x0be
+#define ob_ESSE_UND_BRANDEISEN              0x0bf
+#define ob_EISWASSERTROPFER                 0x0c0
+#define ob_HAENGENDER_KAEFIG                0x0c1
+#define ob_STRECKBANK                       0x0c2
+#define ob_BRUNNENEIMER_NORMAL              0x0c3
+#define ob_BRUNNENEIMER_EISEN               0x0c4
+#define ob_SCHWEINEMAGEN                    0x0c5
+#define ob_KUHMAGEN                         0x0c6
+#define ob_BRUNNENSEIL                      0x0c7
+#define ob_BRUNNENKETTE                     0x0c8
+#define ob_HEILIGENFIGUR                    0x0c9
+#define ob_WEIHPLAKETTE_1                   0x0ca
+#define ob_WEIHPLAKETTE_2                   0x0cb
+#define ob_WEIHPLAKETTE_3                   0x0cc
+#define ob_WEIHPLAKETTE_4                   0x0cd
+#define ob_SCHILD_KRAEUTERLADEN             0x0ce
+#define ob_KRAEUTERLADEN_ARBEITSRAUM        0x0cf
+#define ob_KRAEUTERREGAL                    0x0d0
+#define ob_SCHWERER_VORHANG                 0x0d1
+#define ob_MEDIZINFAESSCHEN                 0x0d2
+#define ob_VITRINE                          0x0d3
+#define ob_TROCKENBUCH                      0x0d4
+#define ob_MOERSER_UND_STEMPEL              0x0d5
+#define ob_KRAEUTERLADEN_LABOR              0x0d6
+#define ob_GIFTFAESSCHEN                    0x0d7
+#define ob_SCHRAUBPRESSE                    0x0d8
+#define ob_SUDERHITZER                      0x0d9
+#define ob_CHEMIKALIENKASTEN                0x0da
+#define ob_DESTILLIERKOLBEN                 0x0db
+#define ob_GEHEIMFACH                       0x0dc
+#define ob_KRAEUTERLADEN_MODRIGER_KELLER    0x0dd
+#define ob_TEICH                            0x0de
+#define ob_FLIEGENGLAS                      0x0df
+#define ob_KLOAKENZUGANG                    0x0e0
+#define ob_PILZKULTUR                       0x0e1
+#define ob_DACHBALKEN                       0x0e2
+#define ob_TERRARIUM                        0x0e3
+#define ob_SCHILD_KIRCHE                    0x0e4
+#define ob_KIRCHE_ARBEITSRAUM               0x0e5
+#define ob_KATHEDRALE_ARBEITSRAUM           0x0e6
+#define ob_KIRCHENKREUZ                     0x0e7
+#define ob_SPENDENKAESTCHEN                 0x0e8
+#define ob_WEIHWASSERBECKEN                 0x0e9
+#define ob_HOLZBANK                         0x0ea
+#define ob_POLSTERBANK                      0x0eb
+#define ob_KANZEL                           0x0ec
+#define ob_ALTAR                            0x0ed
+#define ob_ORGEL                            0x0ee
+#define ob_LICHTGADEN                       0x0ef
+#define ob_KIRCHE_ALTARRAUM                 0x0f0
+#define ob_MARIENBILD                       0x0f1
+#define ob_KIRCHE_BEICHTSTUHLRAUM           0x0f2
+#define ob_KIRCHE_GLOCKENTURMRAUM           0x0f3
+#define ob_GLOCKE                           0x0f4
+#define ob_EISENAUFHAENGUNG                 0x0f5
+#define ob_GROSSE_GLOCKE                    0x0f6
+#define ob_KIRCHE_SCRIPTORIUM               0x0f7
+#define ob_BUCHVITRINE                      0x0f8
+#define ob_FARBENKASTEN                     0x0f9
+#define ob_SETZKASTEN                       0x0fa
+#define ob_MUSTERBUCH                       0x0fb
+#define ob_DRUCKERPRESSE                    0x0fc
+#define ob_AUSSEN_RAUM                      0x0fd
+#define ob_ROHSTOFFVORKOMMEN                0x0fe
+#define ob_POTENTIAL                        0x0ff
+#define ob_WILDSCHWEINSPIESS                0x100
+#define ob_RUMFASS                          0x101
+#define ob_AUSGUCK                          0x102
+#define ob_TARNUNG_ABZWEIGUNG               0x103
+#define ob_TARNUNG_TORBOGEN                 0x104
+#define ob_ABWEHRSTELLUNG                   0x105
+#define ob_AUSGUCK_UPGRADE                  0x106
+#define ob_CHEFZELT                         0x107
+#define ob_MASKE_DES_ZORRO                  0x108
+#define ob_RAEUBERZELT                      0x109
+#define ob_FLUCHTHUETTE                     0x10a
+#define ob_FLUCHTSEIL                       0x10b
+#define ob_SPROSSEN                         0x10c
+#define ob_RUTSCHE                          0x10d
+#define ob_RATHAUS_HALLE                    0x10e
+#define ob_MARMORWAPPEN                     0x10f
+#define ob_RATHAUS_SEKRETARIAT              0x110
+#define ob_GESETZBUCH_STRAFRECHT            0x111
+#define ob_GESETZBUCH_STEUERN               0x112
+#define ob_GESETZBUCH_VERFASSUNG            0x113
+#define ob_RATHAUS_SITZUNGSSAAL             0x114
+#define ob_STADTKASSE                       0x115
+#define ob_LAGERFLAECHE_ALLGEMEIN           0x116
+#define ob_SCHILD_PARFUMEUR                 0x117
+#define ob_PARFUMERIE_ARBEITSRAUM           0x118
+#define ob_PARFUMREGAL                      0x119
+#define ob_MISCHGEFAESS                     0x11a
+#define ob_MESSBECHER                       0x11b
+#define ob_MOERSER                          0x11c
+#define ob_SPATEL                           0x11d
+#define ob_PIPETTE                          0x11e
+#define ob_SCHILD_WIRTSHAUS                 0x11f
+#define ob_WIRTSHAUS_ARBEITSRAUM            0x120
+#define ob_URKUNDE_SCHANKRECHT              0x121
+#define ob_URKUNDE_BRAURECHT                0x122
+#define ob_URKUNDE_DESTILLIERRECHT          0x123
+#define ob_LANGE_TISCHE                     0x124
+#define ob_EINZELTISCHE                     0x125
+#define ob_STUEHLE                          0x126
+#define ob_SCHOENE_STUEHLE                  0x127
+#define ob_HOLZGESCHIRR                     0x128
+#define ob_EISENGESCHIRR                    0x129
+#define ob_SILBERGESCHIRR                   0x12a
+#define ob_SPIELTISCH                       0x12b
+#define ob_DUNKLE_ECKE                      0x12c
+#define ob_STAMMTISCH                       0x12d
+#define ob_WIRTSHAUS_KELLER                 0x12e
+#define ob_BIERFASS                         0x12f
+#define ob_WEINREGAL                        0x130
+#define ob_SCHNAPPSFAESSCHEN                0x131
+#define ob_BRAUANLAGE                       0x132
+#define ob_DESTILLIERANLAGE                 0x133
+#define ob_KARREN                           0x134
+#define ob_KARREN_MITTEL                    0x135
+#define ob_KARREN_GROSS                     0x136
+#define ob_ZUNFTHAUS_HALLE                  0x137
+#define ob_ZUNFTHAUS_SEKRETARIAT            0x138
+#define ob_ZUNFTHAUS_SITZUNGSSAAL           0x139
+#define ob_ZUNFTWAPPEN_PARFUMEURE           0x13a
+#define ob_ZUNFTWAPPEN_SCHMIEDE             0x13b
+#define ob_ZUNFTWAPPEN_STEINMETZ            0x13c
+#define ob_ZUNFTWAPPEN_TISCHLER             0x13d
+#define ob_ROTER_TEPPICH                    0x13e
+#define ob_SAEULEN                          0x13f
+#define ob_KARTENTISCH                      0x140
+#define ob_GESETZ                           0x141
+#define ob_ZUNFTKASSE                       0x142
+#define ob_ZUNFTVITRINE                     0x143
+#define ob_ZUNFTMEISTERBILD                 0x144
+#define ob_STADTWACHE_MANNSCHAFTSRAUM       0x145
+#define ob_STADTWACHE_WACHZIMMER            0x146
+#define ob_ZOLLKASSE                        0x147
+#define ob_ZOLLKASSE_MIT_GEHEIMFACH         0x148
+#define ob_SCHLACHTENGEMAELDE               0x149
+#define ob_WACHPLAN                         0x14a
+#define ob_SCHNAPPSVORRAT                   0x14b
+#define ob_STADTWACHE_WAFFENKAMMER          0x14c
+#define ob_SCHWERTERREGAL                   0x14d
+#define ob_PISTOLENREGAL                    0x14e
+#define ob_KUGELSAECKCHEN                   0x14f
+#define ob_PULVERFASS_2                     0x150
+#define ob_KANONENKUGELKISTE                0x151
+#define ob_KANONENHALTERUNG                 0x152
+#define ob_GITTERSTANGEN_FENSTER            0x153
+#define ob_DOLCH                            0x154
+#define ob_SILBERRING                       0x155
+#define ob_RAPIER                           0x156
+#define ob_SILBERKETTE                      0x157
+#define ob_GROSSSCHWERT                     0x158
+#define ob_GOLDKETTE                        0x159
+#define ob_GUERTEL_DER_METAPHYSIK           0x15a
+#define ob_GEHSTOCK                         0x15b
+#define ob_SCHUTZKREUZ                      0x15c
+#define ob_KAMM                             0x15d
+#define ob_PISTOLE                          0x15e
+#define ob_STAB_DES_EDELMANNS               0x15f
+#define ob_ARMBRUST                         0x160
+#define ob_SCHLEIFSTEIN                     0x161
+#define ob_STEINKREISEL                     0x162
+#define ob_STEINSOLDAT                      0x163
+#define ob_SCHIEFERTAFEL                    0x164
+#define ob_DIAMANT                          0x165
+#define ob_GLUECKSSTEIN                     0x166
+#define ob_GEDICHT                          0x167
+#define ob_UEBER_TALENTE_I                  0x168
+#define ob_HASSTIRADE                       0x169
+#define ob_BRIEF_AUS_ROM                    0x16a
+#define ob_LAGERPLAN                        0x16b
+#define ob_UEBER_TALENTE_II                 0x16c
+#define ob_BLUME_DER_ZWIETRACHT             0x16d
+#define ob_GIFTDOLCH                        0x16e
+#define ob_DARTAGNANS_DUFT                  0x16f
+#define ob_MOSCHUSDUFT                      0x170
+#define ob_HEILGENDUFT                      0x171
+#define ob_SCHATTENDOLCH                    0x172
+#define ob_AUSDAUERTRANK                    0x173
+#define ob_BOMBE                            0x174
+#define ob_LEBENSELEXIR                     0x175
+#define ob_TOPFGRANATE                      0x176
+#define ob_KROETENSCHLEIM                   0x177
+#define ob_UNKENDUNK                        0x178
+#define ob_KOERNERMAHZEIT                   0x179
+#define ob_DUENNBIER                        0x17a
+#define ob_STARKBIER                        0x17b
+#define ob_FAHNENBRAEU_PILSENER             0x17c
+#define ob_SCHAEDELBRAND                    0x17d
+#define ob_KRAEUTERSCHNAPPS                 0x17e
+#define ob_VERHANDELN_MUENZE                0x17f
+#define ob_VERHANDELN_MUENZSTAPEL           0x180
+#define ob_VERHANDELN_LEDERBEUTEL           0x181
+#define ob_VERHANDELN_DICKER_LEDERBEUTEL    0x182
+#define ob_VERHANDELN_EINFACHE_SCHATULLE    0x183
+#define ob_VERHANDELN_EDELSTEIN_SCHATULLE   0x184
+#define ob_HANDWERK_EINFACHER_HAMMER        0x185
+#define ob_HANDWERK_HOLZLINEAL              0x186
+#define ob_HANDWERK_LOT                     0x187
+#define ob_HANDWERK_SCHOENE_WAAGE           0x188
+#define ob_HANDWERK_EDLE_BAUSKIZZE          0x189
+#define ob_HANDWERK_VERZIERTER_ZIRKEL       0x18a
+#define ob_BNUN_SONNENSCHEIN                0x18b
+#define ob_BNUN_NACHMITTAG                  0x18c
+#define ob_BNUN_DAEMMERUNG                  0x18d
+#define ob_BNUN_REGEN_DAEMMERUNG            0x18e
+#define ob_BNUN_NACHT                       0x18f
+#define ob_BNUN_GEWITTER_NACHT              0x190
+#define ob_KAMPF_ROSTIGES_MESSER            0x191
+#define ob_KAMPF_DOLCH                      0x192
+#define ob_KAMPF_VERZIERTER_DOLCH           0x193
+#define ob_KAMPF_EINFACHES_SCHWERT          0x194
+#define ob_KAMPF_VERZIERTER_RAPIER          0x195
+#define ob_KAMPF_RAPIER_EDELSTEIN           0x196
+#define ob_RHETORIK_NIEMAND                 0x197
+#define ob_RHETORIK_EIN                     0x198
+#define ob_RHETORIK_DREI                    0x199
+#define ob_RHETORIK_EINIGE                  0x19a
+#define ob_RHETORIK_VIELE                   0x19b
+#define ob_RHETORIK_MASSEN                  0x19c
+#define ob_TALENTBUCH_VERHANDELN_1          0x19d
+#define ob_TALENTBUCH_VERHANDELN_2          0x19e
+#define ob_TALENTBUCH_VERHANDELN_3          0x19f
+#define ob_TALENTBUCH_HANDWERK_1            0x1a0
+#define ob_TALENTBUCH_HANDWERK_2            0x1a1
+#define ob_TALENTBUCH_HANDWERK_3            0x1a2
+#define ob_TALENTBUCH_BNUN_1                0x1a3
+#define ob_TALENTBUCH_BNUN_2                0x1a4
+#define ob_TALENTBUCH_BNUN_3                0x1a5
+#define ob_TALENTBUCH_KAMPF_1               0x1a6
+#define ob_TALENTBUCH_KAMPF_2               0x1a7
+#define ob_TALENTBUCH_KAMPF_3               0x1a8
+#define ob_TALENTBUCH_RHETORIK_1            0x1a9
+#define ob_TALENTBUCH_RHETORIK_2            0x1aa
+#define ob_TALENTBUCH_RHETORIK_3            0x1ab
+#define ob_AMTSTRAEGER                      0x1ac
+#define ob_RAT                              0x1ad
+#define ob_GESETZ_AENDERN                   0x1ae
+#define ob_MITGLIED_ANKLAGEN                0x1af
+#define ob_MITGLIED_ABSETZEN                0x1b0
+#define ob_AMT_NIEDERLEGEN                  0x1b1
+#define ob_AUSSCHUETTUNG_VORNEHMEN          0x1b2
+#define ob_FREIES_AMT                       0x1b3
+#define ob_BEWERBUNG_AMT                    0x1b4
+#define ob_THEMA_PREDIGT                    0x1b5
+#define ob_MANUSKRIPT                       0x1b6
+#define ob_KIEFER                           0x1b7
+#define ob_BUCHE                            0x1b8
+#define ob_EICHE                            0x1b9
+#define ob_LEHM                             0x1ba
+#define ob_GRANIT_ROH                       0x1bb
+#define ob_SCHIEFER_ROH                     0x1bc
+#define ob_EISENERZ_ROH                     0x1bd
+#define ob_SILBERERZ_ROH                    0x1be
+#define ob_GOLDERZ_ROH                      0x1bf
+#define ob_EDELSTEINE_ROH                   0x1c0
+#define ob_KROETENAUGE                      0x1c1
+#define ob_FLEDERMAUSBLUT                   0x1c2
+#define ob_SPINNENBEIN                      0x1c3
+#define ob_LAVENDEL                         0x1c4
+#define ob_JASMIN                           0x1c5
+#define ob_ROSE                             0x1c6
+#define ob_MOSCHUS                          0x1c7
+#define ob_GERSTE                           0x1c8
+#define ob_ROGGEN                           0x1c9
+#define ob_KIEFERNBRETT                     0x1ca
+#define ob_BUCHENBRETT                      0x1cb
+#define ob_EICHENBRETT                      0x1cc
+#define ob_ZIEGEL                           0x1cd
+#define ob_GRANIT                           0x1ce
+#define ob_SCHIEFER                         0x1cf
+#define ob_EISEN                            0x1d0
+#define ob_SILBER                           0x1d1
+#define ob_GOLD                             0x1d2
+#define ob_EDELSTEIN                        0x1d3
+#define ob_BESCHLAG                         0x1d4
+#define ob_ZAPFEN                           0x1d5
+#define ob_SCHLEIFPAPIER                    0x1d6
+#define ob_POLITUR                          0x1d7
+#define ob_FARBE                            0x1d8
+#define ob_WEINGEIST                        0x1d9
+#define ob_PAPIER                           0x1da
+#define ob_IMPORTLAGER                      0x1db
+#define ob_EXPORTLAGER                      0x1dc
+#define ob_LAGERFLAECHE_TRANSPORT           0x1dd
+#define ob_STOLPERSEIL                      0x1de
+#define ob_FENSTERLAEDEN                    0x1df
+#define ob_DORNENHECKE                      0x1e0
+#define ob_ROSENSTRAUCH                     0x1e1
+#define ob_FALLGRUBE                        0x1e2
+#define ob_ROSTNAEGEL                       0x1e3
+#define ob_TUERRIEGEL                       0x1e4
+#define ob_VERGISSMICH_KRAUT                0x1e5
+#define ob_DUFT_DER_WEITEN_WELT             0x1e6
+#define ob_HELLEBARDE_UND_SCHEMEL           0x1e7
+#define ob_HOLZSPLITTER                     0x1e8
+#define ob_INSTABILE_STEINHAUFEN            0x1e9
+#define ob_SCHARFE_EISENTEILE               0x1ea
+#define ob_KNOBLAUCHZEHEN                   0x1eb
+#define ob_GIFTSTRAUCH                      0x1ec
+#define ob_WACHHUND                         0x1ed
+#define ob_SCHWARZE_KATZE                   0x1ee
+#define ob_WACHHUNDTRAINING                 0x1ef
+#define ob_KATZENDRESSUR                    0x1f0
+#define ob_FINGER_DES_HERRN                 0x1f1
+#define ob_HANDWERKSSCHILD_FRIEDHOF         0x1f2
+#define ob_GRAEBERFELD                      0x1f3
+#define ob_STEINKREIS                       0x1f4
+#define ob_LIEGEPLAN                        0x1f5
+#define ob_GRABHUEGEL                       0x1f6
+#define ob_FRIEDHOFSHECKEN                  0x1f7
+#define ob_KOMPOSTHAUFEN                    0x1f8
+#define ob_GRAEBER_KLEIN                    0x1f9
+#define ob_FRIEDHOFSTOR                     0x1fa
+#define ob_ENGELSSTATUE                     0x1fb
+#define ob_GARGOYLENKOPF                    0x1fc
+#define ob_GRAEBER_MITTEL                   0x1fd
+#define ob_FRIEDHOFSSTATUEN                 0x1fe
+#define ob_STEINKREIS_DRUDENFUSS            0x1ff
+#define ob_KNORRIGER_BAUM                   0x200
+#define ob_GRUFT                            0x201
+#define ob_FRIEDHOFSBANK                    0x202
+#define ob_GEHILFENKONTROLLE                0x203
+#define ob_RUINEN                           0x204
+#define ob_FRIEDHOFSKAPELLE                 0x205
+#define ob_FRIEDHOFSSCHAUFEL_UND_EIMER      0x206
+#define ob_KNOCHENHAMMER                    0x207
+#define ob_SANDUHR                          0x208
+#define ob_SEZIERMESSER                     0x209
+#define ob_URNEN                            0x20a
+#define ob_OPFERSTEIN                       0x20b
+#define ob_IKONENSCHREIN                    0x20c
+#define ob_KAPELLENALTAR                    0x20d
+#define ob_ABGEHAENGTES_KREUZ               0x20e
+#define ob_SANDRELIEF                       0x20f
+#define ob_FRIEDHOFSLEUCHTER                0x210
+#define ob_NEKROMANTENTURM                  0x211
+#define ob_EXPERIMENTIERTISCH               0x212
+#define ob_LEDERGURTE                       0x213
+#define ob_BILDNIS_DES_LEBENS               0x214
+#define ob_GEWITTER_FOKUSSIERER             0x215
+#define ob_BALSAMIERKIT                     0x216
+#define ob_LIEBESGESTIRNE                   0x217
+#define ob_OKULAR                           0x218
+#define ob_BLUME_IN_STEINMUND               0x219
+#define ob_RABENFIGURINE                    0x21a
+#define ob_KRYPTA                           0x21b
+#define ob_SEANCEKREIS                      0x21c
+#define ob_KOHLEBECKEN                      0x21d
+#define ob_URNENREGAL                       0x21e
+#define ob_SCHUTZZEICHEN                    0x21f
+#define ob_SPINNENNETZ                      0x220
+#define ob_VERSTEINERTER_GEHILFE            0x221
+#define ob_MECHANISCHER_GEIST               0x222
+#define ob_BILDNIS_DES_VATERS               0x223
+#define ob_GEHEIMES_GRAB                    0x224
+#define ob_KNOCHEN                          0x225
+#define ob_SCHAEDEL                         0x226
+#define ob_LEICHENHEMD                      0x227
+#define ob_ECTOPLASMA                       0x228
+#define ob_KNOCHENARMREIF                   0x229
+#define ob_SCHAEDELKERZE                    0x22a
+#define ob_HEXERDOKUMENT_I                  0x22b
+#define ob_DUNKLER_VERFALL                  0x22c
+#define ob_HEXERDOKUMENT_II                 0x22d
+#define ob_NEKROMANTENROBE                  0x22e
+#define ob_STALLUNGEN                       0x22f
+#define ob_EISENTUEREN                      0x230
+#define ob_SPIESSE                          0x231
+#define ob_REGENTONNE                       0x232
+#define ob_WACHHAUS                         0x233
+#define ob_EISENBAENDER                     0x234
+#define ob_HOFBRUNNEN                       0x235
+#define ob_SCHLOSSFALLEN                    0x236
+#define ob_FUNDAMENTVERSTAERKUNG            0x237
+#define ob_ZISTERNE                         0x238
+#define ob_WEHRGANG                         0x239
+#define ob_MAUERVORBAUTEN                   0x23a
+#define ob_SCHAUFELAUFZUG                   0x23b
+#define ob_KONTOR                           0x23c
+#define ob_KAMINSTELLE                      0x23d
+#define ob_JOURNAL                          0x23e
+#define ob_DER_KNOGGE                       0x23f
+#define ob_STEINGEWICHTE_AM_BAND            0x240
+#define ob_WANNENBAD                        0x241
+#define ob_ERFOLGSCHART                     0x242
+#define ob_WAPPENSAMMLUNG                   0x243
+#define ob_EISENGEWICHTESTANGE              0x244
+#define ob_WANNENVORLEGER                   0x245
+#define ob_SCHIFFSMODELL_AUS_VENEDIG        0x246
+#define ob_KAMPFMASCHINE                    0x247
+#define ob_WANDTEPPICHE                     0x248
+#define ob_INTRIGENABWEHR_I_BIS_IV          0x249
+#define ob_DUFTOELZULEITUNG                 0x24a
+#define ob_ALCHIMISTENKAMMER                0x24b
+#define ob_ALCHIMISTENVERTRAG               0x24c
+#define ob_OHRENSESSEL                      0x24d
+#define ob_SCHUTZBRILLE                     0x24e
+#define ob_SCHMUSEKATZE                     0x24f
+#define ob_FUSSBANK                         0x250
+#define ob_VENTILKONSTRUKTION               0x251
+#define ob_SUESSWERKKISTE                   0x252
+#define ob_WASSERPFEIFE                     0x253
+#define ob_RAUCHABZUG                       0x254
+#define ob_ZUBERSPUELUNG                    0x255
+#define ob_KANONENTURM                      0x256
+#define ob_STEINKUGEL                       0x257
+#define ob_EINFACHE_KANONE                  0x258
+#define ob_SCHWARZPULVERLADUNG              0x259
+#define ob_EISENKUGEL                       0x25a
+#define ob_LANGES_ROHR                      0x25b
+#define ob_KIMME_UND_KORN                   0x25c
+#define ob_KANLLGASBEHAELTER                0x25d
+#define ob_SCHRAPPNELL                      0x25e
+#define ob_GEZOGENER_LAUF                   0x25f
+#define ob_FADENKREUZ                       0x260
+#define ob_MELONITLADUNG                    0x261
+#define ob_HUNDERT_PFUENDER                 0x262
+#define ob_DOPPELKANONE                     0x263
+#define ob_KARTAESCHE                       0x264
+#define ob_DREIFACHKANONE                   0x265
+#define ob_GEHEIMKABINETT                   0x266
+#define ob_TANZBAERENKAEFIG                 0x267
+#define ob_WEINVORRAT                       0x268
+#define ob_LEIER                            0x269
+#define ob_TANZBAER                         0x26a
+#define ob_SCHLINGENFALLE                   0x26b
+#define ob_LAGERFEUER_DER_ZIGEUNER          0x26c
+#define ob_GEDICHTLESUNG_TRIBUENE           0x26d
+#define ob_HUNDEZWINGER                     0x26e
+#define ob_INNEREIENFASS                    0x26f
+#define ob_HOCHSEIL                         0x270
+#define ob_TRAUMFAENGER                     0x271
+#define ob_NETZFALLE                        0x272
+#define ob_BALDACHIN                        0x273
+#define ob_STEIN_DER_STRAFE                 0x274
+#define ob_FRATZENGESICHTER                 0x275
+#define ob_AELTESTENWAGEN                   0x276
+#define ob_ZIGEUNERSCHATULLE                0x277
+#define ob_SIPPENTEPPICH                    0x278
+#define ob_BLUTDOLCH                        0x279
+#define ob_SIPPENBILDNIS                    0x27a
+#define ob_SIPPENCHRONIK                    0x27b
+#define ob_AELTESTENHAUT                    0x27c
+#define ob_GLASAUGE_AUF_PODEST              0x27d
+#define ob_SPUCKNAPF                        0x27e
+#define ob_ZIRKUSZELT                       0x27f
+#define ob_ZELTBUEHNE                       0x280
+#define ob_SCHMINKTOEPFE                    0x281
+#define ob_POKERTISCH                       0x282
+#define ob_JONGLIERBAELLE                   0x283
+#define ob_MANUSKRIPTSAMMLUNG               0x284
+#define ob_ZIGEUNER_SCHEMEL                 0x285
+#define ob_TASCHENSPIELERKASTEN             0x286
+#define ob_KOSTUEMFUNDUS                    0x287
+#define ob_LIEGEKISSEN                      0x288
+#define ob_BUECHERSTAPEL                    0x289
+#define ob_WAHRSAGERWAGEN                   0x28a
+#define ob_FEUERSTELLE                      0x28b
+#define ob_AUSGESTOPFTER_BAER               0x28c
+#define ob_GLASKUGEL                        0x28d
+#define ob_FAULIGES_GEBISS                  0x28e
+#define ob_STERNENKARTE                     0x28f
+#define ob_KRISTALLKUGEL                    0x290
+#define ob_KNOCHENFEUER                     0x291
+#define ob_GIFTDOLCHSAMMLUNG                0x292
+#define ob_WEIDENHOLZ                       0x293
+#define ob_HASE                             0x294
+#define ob_VOGELBEERE                       0x295
+#define ob_LEDER                            0x296
+#define ob_FLOETE                           0x297
+#define ob_WEIDENRUTE                       0x298
+#define ob_HYPNOSEPENDEL                    0x299
+#define ob_DORNROESCHENSPINDEL              0x29a
+#define ob_KRISTALLKUGEL_OBJEKT             0x29b
+#define ob_VOODOOPUPPE                      0x29c
+#define ob_SCHILD_SCHNEIDER                 0x29d
+#define ob_SCHNEIDEREI_ARBEITSRAUM          0x29e
+#define ob_KLEIDERSCHRANK                   0x29f
+#define ob_SICHEL                           0x2a0
+#define ob_SCHNITTMUSTERKATALOG             0x2a1
+#define ob_FINGERHUT                        0x2a2
+#define ob_SITZECKE                         0x2a3
+#define ob_ZUTATENREGAL                     0x2a4
+#define ob_WALKTROMMEL                      0x2a5
+#define ob_NADELKISSEN                      0x2a6
+#define ob_UMKLEIDEKABINE                   0x2a7
+#define ob_WEBSTUHL                         0x2a8
+#define ob_NAEHMASCHINE                     0x2a9
+#define ob_CATWALK                          0x2aa
+#define ob_ANZIEHPUPPE                      0x2ab
+#define ob_WEINREGAL_SCHNEIDER              0x2ac
+#define ob_SPIEGEL                          0x2ad
+#define ob_WOLLE                            0x2ae
+#define ob_FLACHS                           0x2af
+#define ob_PFLANZENFARBSTOFF                0x2b0
+#define ob_TUCH                             0x2b1
+#define ob_WARME_SOCKEN                     0x2b2
+#define ob_WOLLUMHANG                       0x2b3
+#define ob_LEDERWAMS                        0x2b4
+#define ob_WAFFENROCK                       0x2b5
+#define ob_GOLDGEWIRKTE_SCHAERPE            0x2b6
+#define ob_ZAUBERHUT                        0x2b7
+#define ob_TRAUMGIFT                        0x2b8
+#define ob_WAFFENGIFT                       0x2b9
+#define ob_TRUNK_DER_ARBEITSFREUDE          0x2ba
+#define ob_BRODEM_DER_VERGESSLICHKEIT       0x2bb
+#define ob_BRODEM_DER_BERSERKERWUT          0x2bc
+#define ob_BRODEM_DER_FAEULNIS              0x2bd
+#define ob_DUFT_DER_WILLFAEHRIGKEIT         0x2be
+#define ob_DUFT_DER_BLINDEN_EIFERSUCHT      0x2bf
+#define ob_DUFT_DER_MANIPULATION            0x2c0
+#define ob_SCHLAFTRUNK                      0x2c1
+#define ob_LAEHMUNGSGIFT                    0x2c2
+#define ob_ANGSTGIFT                        0x2c3
+#define ob_ANTIDOT                          0x2c4
+#define ob_MAGISCHE_TINTE                   0x2c5
+#define ob_TRUNK_DES_7_SINNS                0x2c6
+#define ob_HOLZSPLITTER_VOM_KREUZ_JESU      0x2c7
+#define ob_SIEBENMEILENSTIEFEL              0x2c8
+#define ob_RING_DER_NIBELUNGEN              0x2c9
+#define ob_SCHWURDOLCH_HERZOG_WIDUKINDS     0x2ca
+#define ob_SPEER_DES_HAGEN_VON_TRONJE       0x2cb
+#define ob_SIEGEL_DER_TEMPELHERREN          0x2cc
+#define ob_BUCH_DER_WEISHEITEN              0x2cd
+#define ob_EISENHANDSCHUH_DES_SHERIFFS      0x2ce
+#define ob_KRISTALLKUGEL_DER_HELLSICHT      0x2cf
+#define ob_KRIEGSBANNER_KARLS_DES_GROSSEN   0x2d0
+#define ob_DUELLPISTOLE_DES_HL_ZURRIO       0x2d1
+#define ob_AMULET_DER_INTUITION             0x2d2
+#define ob_CHARISMA_AMULET                  0x2d3
+#define ob_BALMUNG_SIEGFRIEDS_SCHWERT       0x2d4
+#define ob_RECHENSCHIEBER_VON_JACOB_FUGGER  0x2d5
+#define ob_TARNKAPPE_DER_NIBELUNGEN         0x2d6
+#define ob_REISSBRETT_DES_LEONARDO_DA_VINCI 0x2d7
+#define ob_AMULET_DES_GLUECKS               0x2d8
+#define ob_ROBE_DES_LEONARDO_DA_VINCI       0x2d9
+#define ob_STERN_VON_BETHLEHEM              0x2da
+#define ob_MARKTSTAND_OKKULT                0x2db
+/* the building types (AIBLD.type, an ai_BTypesPtr index), one define per record of Data/A_Geb.dat (0x58 records of
+   0x24d bytes, gm_LoadTables; the record's index is the type). The names are the game's own: "gb_" and the record's
+   name (+0x01) upper-cased, as the building scenes ("gb_%s", f3init.c's init_NameSceneObject; gb_SCHMIEDE ..) write
+   them; that the original's sources had them as these defines is ours. */
+#define gb_NULL                      0x00
+#define gb_ARBEITERUNTERKUNFT        0x01
+#define gb_ARBEITERUNTERKUNFT_MITTEL 0x02
+#define gb_ARBEITERUNTERKUNFT_GROSS  0x03
+#define gb_HAUS                      0x04
+#define gb_BUERGERHAUS               0x05
+#define gb_VILLA                     0x06
+#define gb_PALAZZO                   0x07
+#define gb_SCHOEPFSTELLE             0x08
+#define gb_BRUNNEN                   0x09
+#define gb_HEBEBRUNNEN               0x0a
+#define gb_SCHMUGGLERLOCH            0x0b
+#define gb_UNTERSCHLUPF              0x0c
+#define gb_DIEBESGILDE               0x0d
+#define gb_WECHSELSTUBE              0x0e
+#define gb_GELDLEIHE                 0x0f
+#define gb_BANKHAUS                  0x10
+#define gb_GEFAENGNIS                0x11
+#define gb_SCHULDTURM                0x12
+#define gb_KERKER                    0x13
+#define gb_KIRCHE                    0x14
+#define gb_DOM                       0x15
+#define gb_KATHEDRALE                0x16
+#define gb_TINKTUREI                 0x17
+#define gb_KRAEUTERLADEN             0x18
+#define gb_ALCHIMISTENSTUBE          0x19
+#define gb_LAGERSCHUPPEN             0x1a
+#define gb_LAGERHAUS                 0x1b
+#define gb_LAGERHALLE                0x1c
+#define gb_MARKTPLATZ                0x1d
+#define gb_WALDSTUECK                0x1e
+#define gb_STEINBRUCH                0x1f
+#define gb_MINE                      0x20
+#define gb_SIEDEREI                  0x21
+#define gb_DUFTWERKSTATT             0x22
+#define gb_PARFUMERIE                0x23
+#define gb_VERWALTUNGSHAUS           0x24
+#define gb_RATSSITZ                  0x25
+#define gb_RATHAUS                   0x26
+#define gb_RAUBRITTERFESTE           0x27
+#define gb_GALGENBERG                0x28
+#define gb_GIESSEREI                 0x29
+#define gb_SCHMIEDE                  0x2a
+#define gb_GOLDSCHMIEDE              0x2b
+#define gb_STADTWACHE_KLEIN          0x2c
+#define gb_STADTWACHE_MITTEL         0x2d
+#define gb_STADTWACHE_GROSS          0x2e
+#define gb_MAUREREI                  0x2f
+#define gb_STEINSCHNEIDEREI          0x30
+#define gb_STEINMETZHUETTE           0x31
+#define gb_TISCHLEREI                0x32
+#define gb_DRECHSLEREI               0x33
+#define gb_SAEGEWERK                 0x34
+#define gb_SCHAENKE                  0x35
+#define gb_WIRTSHAUS                 0x36
+#define gb_GASTHAUS                  0x37
+#define gb_HANDWERKSHAUS_PARFUMEURE  0x38
+#define gb_ZUNFTHAUS_PARFUMEURE      0x39
+#define gb_GILDENSITZ_PARFUMEURE     0x3a
+#define gb_HANDWERKSHAUS_SCHMIEDE    0x3b
+#define gb_ZUNFTHAUS_SCHMIEDE        0x3c
+#define gb_GILDENSITZ_SCHMIEDE       0x3d
+#define gb_HANDWERKSHAUS_STEINMETZ   0x3e
+#define gb_ZUNFTHAUS_STEINMETZ       0x3f
+#define gb_GILDENSITZ_STEINMETZ      0x40
+#define gb_HANDWERKSHAUS_TISCHLER    0x41
+#define gb_ZUNFTHAUS_TISCHLER        0x42
+#define gb_GILDENSITZ_TISCHLER       0x43
+#define gb_TRANSPORT_STADT           0x44
+#define gb_TRANSPORT_UMLAND          0x45
+#define gb_TRANSPORT_FERN            0x46
+#define gb_KONTOR                    0x47
+#define gb_TOTENFELD                 0x48
+#define gb_GOTTESACKER               0x49
+#define gb_FRIEDHOF                  0x4a
+#define gb_DOMIZIL                   0x4b
+#define gb_BURG                      0x4c
+#define gb_SCHLOSS                   0x4d
+#define gb_VAGABUNDENLAGER           0x4e
+#define gb_ZIGEUNERLAGER             0x4f
+#define gb_LAGER_DER_FAHRENSLEUTE    0x50
+#define gb_NAEHSTUBE                 0x51
+#define gb_SCHNEIDEREI               0x52
+#define gb_GEWANDSCHNEIDEREI         0x53
+#define gb_STATUE_KLEIN              0x54
+#define gb_STATUE_MITTEL             0x55
+#define gb_STATUE_GROSS              0x56
+#define gb_MARKTFLECK                0x57
+/* the building classes (AIBTYPE.kind, the byte +0x00 of an A_Geb.dat record: the sizes of one building share
+   it). The names are the game's: Text_D_Gebaeude.res lists them in this order (gt_ALLGEMEIN .. gt_SCHNEIDEREI,
+   each the class of the types named after it); that the sources had them as these defines is ours. */
+#define gt_ALLGEMEIN                 0x00
+#define gt_PERSONALWOHNUNG           0x01
+#define gt_WOHNUNG                   0x02
+#define gt_BRUNNEN                   0x03
+#define gt_DIEBESGILDE               0x04
+#define gt_GELDLEIHE                 0x05
+#define gt_GEFAENGNIS                0x06
+#define gt_KIRCHE                    0x07
+#define gt_KRAEUTERLADEN             0x08
+#define gt_LAGERHAUS                 0x09
+#define gt_MARKTPLATZ                0x0a
+#define gt_WALDSTUECK                0x0b
+#define gt_STEINBRUCH                0x0c
+#define gt_MINE                      0x0d
+#define gt_PARFUMERIE                0x0e
+#define gt_RATHAUS                   0x0f
+#define gt_RAEUBERLAGER              0x10
+#define gt_RICHTPLATZ                0x11
+#define gt_SCHMIEDE                  0x12
+#define gt_STADTWACHE                0x13
+#define gt_STEINMETZ                 0x14
+#define gt_TISCHLER                  0x15
+#define gt_WIRTSHAUS                 0x16
+#define gt_ZUNFTHAUS_PARFUMEURE      0x17
+#define gt_ZUNFTHAUS_SCHMIEDE        0x18
+#define gt_ZUNFTHAUS_STEINMETZ       0x19
+#define gt_ZUNFTHAUS_TISCHLER        0x1a
+#define gt_TRANSPORT                 0x1b
+#define gt_KONTOR                    0x1c /* ours: Text_D_Gebaeude.res has no gt_ name for the Kontor */
+#define gt_FRIEDHOF                  0x1d
+#define gt_DOMIZIL                   0x1e
+#define gt_ZIGEUNERLAGER             0x1f
+#define gt_SCHNEIDEREI               0x20
+#define gt_STATUE                    0x21 /* ours: no gt_ name for the statues either */
+/* the event types (AIMSG.type, copied into AIJOB.kind by he_CreateEvent; he_SetEventHandlers registers the
+   handlers of 0xa7 types). The names are the original's: the exe holds them as cm_EventNames (0x625820, he.c,
+   indexed by the type; cm.c sends cm_EventNames[ev->kind]), which suggests the sources had these defines (and
+   made the table from them); the defines themselves are ours. The types 0x73 .. 0xa6 (the add-on's) have no
+   name in the table: their names below are ours, made in the table's manner from what the handlers do (the game's
+   own words where it has them: "Dunkle Ecke", "Raubzug", "Sensenmann", "PAKT MIT DEM TOD", _H2_AUFRUHR). */
+#define HE_NULL                         0x00
+#define HE_HISTORIE                     0x01
+#define HE_UPGRADE_DUMMY                0x02
+#define HE_ABBAU                        0x03
+#define HE_PRODUKTION                   0x04
+#define HE_PRODUKTION_FERTIG_MSG        0x05
+#define HE_ARBEITER_EINSTELLEN          0x06
+#define HE_MEISTER_EINSTELLEN           0x07
+#define HE_VORKOMMEN_SUCHEN             0x08
+#define HE_NEUE_VORKOMMEN_SUCHEN        0x09
+#define HE_NEUE_VORKOMMEN_SUCHEN_MSG    0x0a
+#define HE_AI_WATCH_TRANSPORT           0x0b
+#define HE_OBJEKT_BAUEN                 0x0c
+#define HE_GEBAEUDE_BAUEN               0x0d
+#define HE_MAUER_BAUEN                  0x0e
+#define HE_TRANSPORT                    0x0f
+#define HE_REPARATUR                    0x10
+#define HE_MESSAGEBOX                   0x11
+#define HE_LAGERSLOTS_BAUEN             0x12
+#define HE_LAGER_ERWEITERN              0x13
+#define HE_KRAEUTER_SAMMELN             0x14
+#define HE_GETIER_FANGEN                0x15
+#define HE_SPIELER_TRAINIEREN           0x16
+#define HE_GEHEIM_TREFFEN               0x17
+#define HE_SPIONAGE                     0x18
+#define HE_SABOTAGE                     0x19
+#define HE_PRUEGEL                      0x1a
+#define HE_GEB_VERKAUFEN                0x1b
+#define HE_GEB_RENOVIEREN               0x1c
+#define HE_GEB_VERMIETEN_DUMMY          0x1d
+#define HE_GEB_UPGRADEN                 0x1e
+#define HE_GEB_RAUM_UPGRADEN            0x1f
+#define HE_GEB_ABREISSEN                0x20
+#define HE_GEB_KAUFANGEBOT              0x21
+#define HE_SITZUNG                      0x22
+#define HE_KREDIT                       0x23
+#define HE_MEISTER_PRUEFUNG             0x24
+#define HE_MEISTER_PRUEFUNG_MSG         0x25
+#define HE_MEISTER_BESTANDEN            0x26
+#define HE_GELDBOTE                     0x27
+#define HE_ERNTEN                       0x28
+#define HE_STAMMTISCH_MSG               0x29
+#define HE_STAMMTISCH                   0x2a
+#define HE_GOTTESDIENST                 0x2b
+#define HE_PROZESS                      0x2c
+#define HE_DROHEN_MSG                   0x2d
+#define HE_DROHEN                       0x2e
+#define HE_ANSCHWAERZEN_MSG             0x2f
+#define HE_BUCH_SCHREIBEN               0x30
+#define HE_ENTLASSEN                    0x31
+#define HE_BEFOERDERN                   0x32
+#define HE_PERSONAL_KUENDIGEN           0x33
+#define HE_PERSONAL_STEHLEN             0x34
+#define HE_PAMPHLET                     0x35
+#define HE_FEST_MSG                     0x36
+#define HE_FEST                         0x37
+#define HE_GELAGE                       0x38
+#define HE_KERKER_MEISTER_BESTECHEN     0x39
+#define HE_SIM_PERSONAL                 0x3a
+#define HE_MARKT_SUPERVISOR             0x3b
+#define HE_ENTFUEHREN                   0x3c
+#define HE_SPIELER_ENTFUEHRT            0x3d
+#define HE_LOESEGELD                    0x3e
+#define HE_EINBRUCH                     0x3f
+#define HE_GEB_SPIONAGE                 0x40
+#define HE_WERBUNG                      0x41
+#define HE_RANDOM_EVENT                 0x42
+#define HE_STREIFE                      0x43
+#define HE_RAZZIA                       0x44
+#define HE_ERPRESSUNG                   0x45
+#define HE_BELEIDIGUNG_MSG              0x46
+#define HE_BELEIDIGUNG                  0x47
+#define HE_UEBERFALL                    0x48
+#define HE_ANGRIFF                      0x49
+#define HE_RANDOM_GESELLE               0x4a
+#define HE_FURCHT_EINFLOESSEN           0x4b
+#define HE_MISSION_SUPERVISOR           0x4c
+#define HE_MISSION_DONE_MSG             0x4d
+#define HE_EVT_GROSS_BRAND              0x4e
+#define HE_EVT_BRAND                    0x4f
+#define HE_EVT_WIRBELSTURM              0x50
+#define HE_EVT_RAUBRITTER               0x51
+#define HE_EVT_KOMMENTARE               0x52
+#define HE_EVT_STADTFEST                0x53
+#define HE_EVT_SPENDE                   0x54
+#define HE_EVT_BETEILIGUNG_MSG          0x55
+#define HE_EVT_BETEILIGUNG              0x56
+#define HE_EVT_SOELDNER_PLUENDERN       0x57
+#define HE_EVT_SOELDNER_MARODIEREN      0x58
+#define HE_EVT_PEST                     0x59
+#define HE_ESKORTE_VERHINDERN           0x5a
+#define HE_GELDSTRAFE                   0x5b
+#define HE_PRANGER                      0x5c
+#define HE_NACHWUCHS                    0x5d
+#define HE_BERUFSAUSBILDUNG             0x5e
+#define HE_UNI                          0x5f
+#define HE_TALENT_SPIELER               0x60
+#define HE_TASCHENDIEB                  0x61
+#define HE_SCHUTZGELD                   0x62
+#define HE_SCHUTZGELD_MSG               0x63
+#define HE_BETRIEBS_PRUEFUNG            0x64
+#define HE_UMLAND_PATROL                0x65
+#define HE_SIM_UNFALL                   0x66
+#define HE_PACHT                        0x67
+#define HE_SIM_WIRTSHAUS                0x68
+#define HE_TITEL_VERGABE                0x69
+#define HE_AMT_VERGABE                  0x6a
+#define HE_BARDE                        0x6b
+#define HE_HEILEN                       0x6c
+#define HE_SIM_EINWANDERUNG             0x6d
+#define HE_INIT_BETRIEB                 0x6e
+#define HE_GELIEBTE                     0x6f
+#define HE_SIM_KRANKHEITEN              0x70
+#define HE_DIE_PLAYER                   0x71
+#define HE_KILL_PLAYER                  0x72
+#define HE_NACHTWAECHTER                0x73 /* ours: the night watchman (he_RunNightWatch) */
+#define HE_DUNKLE_ECKE                  0x74 /* ours: the "Dunkle Ecke" robbery (he_RunDarkCorner) */
+#define HE_RAUBZUG                      0x75 /* ours: the "Raubzug" robbery, the burglary's twin (he_RunRobbery) */
+#define HE_EFFEKT                       0x76 /* ours: a building effect: smoke / points (he_RunEffectEvent) */
+#define HE_HEIMSCHICKEN                 0x77 /* ours: sends the characters of a building home (he_RunSendHomeEvent) */
+#define HE_SENSENMANN                   0x78 /* ours: the reaper, "Sensenmann" (he_RunReaper) */
+#define HE_RANGLISTE                    0x79 /* ours: ranks the players hourly (he_RunRanking) */
+#define HE_SPAZIERGANG                  0x7a /* ours: a walk (he_RunWalk) */
+#define HE_DUMMY_7B                     0x7b /* ours: no handler of its own (he_FreeEventNow both); the game drops it */
+#define HE_TITEL_FRIST                  0x7c /* ours: the title period (he_RunTitleDue) */
+#define HE_AUFRUHR                      0x7d /* ours: riot / uprising: its news are the groups _H2_AUFRUHR / _H2_AUFSTAND (he_RunSixGroupEvent) */
+#define HE_MEISTER_PRUEFUNG_FRAGE       0x7e /* ours: the master exam question, "Berufe\Messagebox_Meisterpruefung" (he_RunExamQuestion) */
+#define HE_MEISTER_PRUEFUNG_ANGEBOT     0x7f /* ours: offers the master exam (he_RunExamOffer) */
+#define HE_VERZOEGERUNG                 0x80 /* ours: a delay of days (he_RunDelay) */
+#define HE_BEKEHRUNG                    0x81 /* ours: turns characters to the other faith (he_RunConversion) */
+#define HE_TALENT_BONUS                 0x82 /* ours: a skill bonus for a time (he_RunSkillBonus) */
+#define HE_TUTORIAL_HINWEIS             0x83 /* ours: the tutorial hints (he_RunHint) */
+#define HE_TIPP                         0x84 /* ours: the tips (he_RunTip) */
+#define HE_TUTORIAL_RUNDGANG            0x85 /* ours: the tutorial's building tour (he_RunTutorialBuildingTour) */
+#define HE_BEWERBER                     0x86 /* ours: the applicants for an office (he_RunApplicants) */
+#define HE_TUTORIAL_INTRO               0x87 /* ours: the tutorial intro (he_RunTutorialIntro) */
+#define HE_SPUK                         0x88 /* ours: the graveyard owner's haunting (he_RunHaunting) */
+#define HE_HAUCH_DES_VERFALLS           0x89 /* ours: the graveyard owner's "breath of decay" (he_RunDecay) */
+#define HE_PAKT_MIT_DEM_TOD             0x8a /* ours: the plunder, "PAKT MIT DEM TOD" (he_RunPlunder) */
+#define HE_PAKT_ANGEBOT                 0x8b /* ours: the plunder offer to a player victim (he_RunPlunderOffer) */
+#define HE_MEISTER_PRODUKTION           0x8c /* ours: a master's production at a graveyard / gypsy camp (he_RunMasterWork) */
+#define HE_GRABPFLEGE                   0x8d /* ours: the grave care job (he_RunGraveCare) */
+#define HE_PAKT_FRIST                   0x8e /* ours: due 72 hours on, a reasoned guess: the pact's due day (he_RunDeathDue) */
+#define HE_FRIEDHOF_TRAINIEREN          0x8f /* ours: the graveyard's training job (he_RunGraveTraining) */
+#define HE_TREFFEN                      0x90 /* ours: a meeting (he_RunMeeting) */
+#define HE_TREFFEN_SZENE                0x91 /* ours: the meeting's scene object (he_RunMeetingScene) */
+#define HE_GRABPACHT                    0x92 /* ours: the grave lease offer (he_RunGraveLease) */
+#define HE_FRIEDHOF_ARBEITER            0x93 /* ours: the graveyard workers' cycle (he_RunGraveyardWorkers) */
+#define HE_FRIEDHOF_DIEBSTAHL           0x94 /* ours: a graveyard worker's theft (he_RunGraveyardTheft) */
+#define HE_ALCHIMIST_NEUES_REZEPT       0x95 /* ours: the alchemist finds a recipe (he_RunRecipeResearch) */
+#define HE_ALCHIMIST_REZEPT_VERBESSERN  0x96 /* ours: the alchemist improves a recipe (he_RunResearchRecipe) */
+#define HE_ALCHIMIST_TRAINIEREN         0x97 /* ours: the alchemist's training (he_RunTrainShare) */
+#define HE_ALCHIMIST_LABOR              0x98 /* ours: the alchemist's laboratory day (he_RunAlchemistDay) */
+#define HE_GEHEIMRAUM                   0x99 /* ours: the secret room (he_RunSecretRoom) */
+#define HE_GEHEIMRAUM_SPERRE            0x9a /* ours: a 24-hour mark per building and character, in the secret room's unit; a guess (he_AllocEvent9a) */
+#define HE_DOMIZIL                      0x9b /* ours: the domicile news (he_RunDomizilEvent) */
+#define HE_DUMMY_9C                     0x9c /* ours: no handlers registered */
+#define HE_ZIGEUNER_BESUCH              0x9d /* ours: the gypsy's approach (he_RunGypsyApproach) */
+#define HE_ZIGEUNER_FLUCH               0x9e /* ours: the gypsy's curse (he_RunGypsyCurse) */
+#define HE_ZIGEUNER_TRAEGHEIT           0x9f /* ours: 24 hours of workshops at 0.9 of their rate, a gypsy curse (he_RunGypsySlowdown) */
+#define HE_PROZESS_SZENE                0xa0 /* ours: the trial scene (he_RunTrialScene) */
+#define HE_GAUKLER_VORSTELLUNG          0xa1 /* ours: a show of up to four figures (he_RunCircusShow) */
+#define HE_HANSE_POLITIK                0xa2 /* ours: the daily Hanseatic League politics (he_RunCouncil) */
+#define HE_KLEINER_VERLUST              0xa3 /* ours: a petty loss of money (he_RunPettyLoss) */
+#define HE_EREIGNIS_WARE                0xa4 /* ours: the event good's outcome (he_RunEventGood) */
+#define HE_REICHSAMT_VERGABE            0xa5 /* ours: the imperial office award (he_RunOfficeAward) */
+#define HE_STADTWACHE_STREIFE           0xa6 /* ours: the guard patrol (he_RunPatrolEvent) */
+
 #pragma pack(push, 2)
 typedef struct
     AITIME { /* 14 bytes: the game clock ai_Time_rec, the AI's last-run time ai_UpdateInfo.last,
@@ -492,7 +1533,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       int awardCh; /* 0xbc, the netId of the character who gets the office (gm_FindChar) */
       int awardOffice; /* 0xc0, the office kind 0x23 .. 0x25 (the voice and news by it) */
     };
-    struct {             /* of the sale event 2 (he_AllocSale / he_RunSale); the
+    struct {             /* of the sale event 2 (he_AllocObjectUpgrade / he_RunObjectUpgrade); the
                             building is AIJOB.from */
       char salePadac[2]; /* 0xac: AIJOB.orderGood */
       char salePadae[2];
@@ -507,7 +1548,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       int buyPrice; /* 0xb0, the price offered (paid with cm_SendMoveGoodsUnchecked) */
       int buyBuyer; /* 0xb4, the buyer's netId (gm_FindChar) */
     };
-    struct { /* of the event 0x24 (he_AllocDueIsStart / he_RunEvent24); the
+    struct { /* of the event 0x24 (he_AllocDueIsStart / he_RunMasterExam); the
                 character is AIJOB.ownerCh */
       char ev24Padac[0xc];
       int ev24DaysLeft; /* 0xb8, the runs left: counted down once per run, below 0 the event ends */
@@ -516,23 +1557,23 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
                             he_RunDismissal) */
       int dismissWorker; /* 0xac, the netId of the worker dismissed (gm_FindChar) */
     };
-    struct { /* of the kidnap event 0x3c (he_AllocEvent3c / he_RunKidnap) */
+    struct { /* of the kidnap event 0x3c (he_AllocKidnap / he_RunKidnap) */
       int kidnapVictim; /* 0xac, the netId of the victim (gm_FindChar) */
       int kidnapTarget; /* 0xb0, the id of the building the gang goes to for the victim */
       int kidnapGuild; /* 0xb4, the thieves' guild's id (gm_BuildQuery(1, 1, id)) */
     };
-    struct {        /* of the event 0x39 (he_AllocEvent39_3e / he_RunEvent39) */
+    struct {        /* of the event 0x39 (he_AllocBribeOrRansom / he_RunBribeJailer) */
       int bailHeld; /* 0xac, the netId of the held character (AICHAR.heldRounds) the payment frees */
       int bailPayer; /* 0xb0, the netId of the character asked to pay; kind 6 / 7 (a player) answers in
                     the message box, any other decides by gm_LikingChance */
       int bailAmount; /* 0xb4, the sum asked for */
     };
-    struct { /* of the event 0x38 (he_AllocEvent38 / he_RunEvent38); the
+    struct { /* of the event 0x38 (he_AllocCarousal / he_RunCarousal); the
                 building is AIJOB.from */
       int ev38Amount; /* 0xac, divided by gm_PlayerFactor (1000) and times 20: the relation change */
     };
-    struct { /* of the payment event 0x27 (he_AllocEvent27 /
-                he_RunEvent27); the building is AIJOB.bldId */
+    struct { /* of the payment event 0x27 (he_AllocMoneyMessenger /
+                he_RunMoneyMessenger); the building is AIJOB.bldId */
       char ev27Padac[0x4];
       char ev27Padb0[1]; /* 0xb0: AIJOB.payer */
       char ev27Padb1[3];
@@ -547,7 +1588,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
           examPassNewJob; /* 0xb1, the job it gets (cm_SendSetJob): job - 1; 0 until the first run sets both */
     };
     struct
-    { /* of the customers event 6 (he_AllocCustomersHire / he_RunCustomers);
+    { /* of the customers event 6 (he_AllocHire / he_RunHireWorker);
          the building is AIJOB.from */
       char customersPadac[1]; /* 0xac: AIJOB.hireTitle */
       char customersPadad[3];
@@ -557,8 +1598,8 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       int customersPerson; /* 0xe8, the netId of the spawned customer */
     };
     struct
-    { /* of the offer event 0x2c (the wedding offer: he_AllocOffer / he_RunWeddingOffer,
-         ai_FillWeddingTab) and the master exam event 0x2f (he_RunMasterExam keeps its
+    { /* of the offer event 0x2c (the wedding offer: he_AllocTrial / he_RunTrial,
+         ai_FillWeddingTab) and the master exam event 0x2f (he_RunDenounceMsg keeps its
          three characters in offerWho) */
       int offerWho
           [6]; /* 0xac, the netIds of the wedding: the suitor, the partner, then four guests, the
@@ -570,7 +1611,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       int offerHandle; /* 0xd4, the offer handle cm_SendHandOverCrimes gave (cm_GetSlotState asks it) */
     };
     struct
-    { /* of the hire event 7 (he_AllocCustomersHire / he_RunHire); the building
+    { /* of the hire event 7 (he_AllocHire / he_RunHireMaster); the building
          is AIJOB.from */
       unsigned char
           hireJob; /* 0xac, the index of the job in the building type's jobs[] (the message's
@@ -578,14 +1619,14 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
                   the running master hire by it) */
       char hirePadad[3];
       int hireCount
-          [1]; /* 0xb0, the hires left (he_RunCustomers' loops over one count) */
+          [1]; /* 0xb0, the hires left (he_RunHireWorker' loops over one count) */
       int hireTarget; /* 0xb4, the objId the hired character walks to; 0: the building's main room, -1: its 0xfd object */
       int hireSlot;   /* 0xb8, the spawn's send slot */
       int hirePerson; /* 0xbc, the netId of the hired character */
     };
     struct
     { /* of the research event 0xc (its alloc 0x56b380, run handler
-         he_RunResearch): a building orders the good it researches and hooks the object
+         he_RunBuildObject): a building orders the good it researches and hooks the object
          the order made */
       int researchBuyer; /* 0xac, the id of the building the good is ordered to (the message's buyer) */
       char researchPadb0[4];
@@ -708,7 +1749,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       AITIME
       studyUntil; /* 0xb8, the latest end: 6 units after the first due clock */
     };
-    struct { /* of the event type 0x17 (he_AllocEvent17 / he_RunEvent17) */
+    struct { /* of the event type 0x17 (he_AllocSecretMeeting / he_RunSecretMeeting) */
       char ev17Padac[0x8];
       AITIME
       ev17Due; /* 0xb4, the due clock the allocation handler copies to AIJOB.end */
@@ -806,12 +1847,12 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       int geselleSlot; /* 0xbc, the cm slot of the journeyman's creation (cm_SendMessage3d); its value
                       is the new character */
     };
-    struct { /* of the master exam payment event (he_RunMasterExamPay) */
+    struct { /* of the master exam payment event (he_RunInvestmentOffer) */
       char examPayPadac[0x4];
       int examPayFee; /* 0xb0, the fee the message box names (5% of the character's worth), paid on yes */
     };
     struct
-    { /* of the payment event 0x56 (its init 0x5482c0, run handler he_RunPayment) */
+    { /* of the payment event 0x56 (its init 0x5482c0, run handler he_RunInvestmentReturn) */
       unsigned char
           paymentWait; /* 0xac, the runs left before it pays, counted down */
       char paymentPadad[3];
@@ -820,7 +1861,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
     };
     struct
     { /* of the countdown event 0x51 (its init he_AllocNextDay, run
-         handler he_RunCountdown): counted down once per run, 0 frees the event */
+         handler he_RunRobberKnights): counted down once per run, 0 frees the event */
       unsigned char
           countdownRuns; /* 0xac, the runs left (the message's first word) */
     };
@@ -833,7 +1874,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
     };
     struct
     { /* of the festival payouts event 0x53 (the FEST text command
-         posts message 0x53; its init he_AllocCharPayouts, run handler he_RunCharPayouts) */
+         posts message 0x53; its init he_AllocTownFestival, run handler he_RunTownFestival) */
       char festPayoutPadac[0x4];
       int festPayoutBld; /* 0xb0, -1 at the init (reasoned: no building; the run handler picks one per
                         character and keeps no event-level word, so nothing reads it back) */
@@ -842,8 +1883,8 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       float
           offspringChance; /* 0xac, stage 0: the chance built up run by run; stage 1: the runs waited (to 3) */
     };
-    struct { /* of the trial event 0x5e (its alloc handler he_StartTrialEvent,
-                run handler he_RunTrialEvent) */
+    struct { /* of the trial event 0x5e (its alloc handler he_StartApprenticeship,
+                run handler he_RunApprenticeship) */
       int trialTeacher; /* 0xac, the netId of the character the trial is held with (gm_FindChar); the
                        rounds' cost goes to its AP events, the news 0x1a9c to it */
       unsigned char
@@ -852,18 +1893,18 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       char trialPadb1[3];
       int trialCost; /* 0xb4, the cost of a round (he_AddApEvent's cost, negated) */
       unsigned char
-          trialRounds; /* 0xb8, the round counter (he_StartTrialEvent clears it; 1 at the first
+          trialRounds; /* 0xb8, the round counter (he_StartApprenticeship clears it; 1 at the first
                       round, the third one moves the event to the state 1) */
     };
     struct { /* of the next trial step event 0x5f (its alloc handler
-                he_StartNextTrialStep, run handler he_RunTrialSteps) */
+                he_StartUniversity, run handler he_RunUniversity) */
       int trialStepTeacher; /* 0xac, the netId of the teaching character (gm_FindChar) */
       char trialStepPadb0[4];
       int trialStepCost; /* 0xb4, the cost of a step (he_AddApEvent's cost, negated) */
       unsigned char trialStepSkill
           [2]; /* 0xb8, the two skills each step raises (ai_ApplyTrialStep's index 0 .. 4) */
       unsigned char
-          trialSteps; /* 0xba, the steps taken (he_StartNextTrialStep clears it; 5 end it) */
+          trialSteps; /* 0xba, the steps taken (he_StartUniversity clears it; 5 end it) */
     };
     struct {                   /* of the training event 0x60 (its alloc handler
                                   he_StartTraining, run handler 0x549aa0) */
@@ -959,8 +2000,8 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       int auditHome;      /* 0xb4, the building the inspector goes back to */
       int auditHomeRoom;  /* 0xb8, the room object there */
     };
-    struct { /* of the patrol gathering event 0x65 (he_StartGathering /
-                he_RunGathering; its figures are AIJOB.ids[0..5]) */
+    struct { /* of the patrol gathering event 0x65 (he_StartCountryPatrol /
+                he_RunCountryPatrol; its figures are AIJOB.ids[0..5]) */
       char gatheringPlace
           [0x20]; /* 0xac, the name of the scene object the figures gather at; an event 0x48 of
                  another character at the same place is its opponent */
@@ -1016,14 +2057,14 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
           productionStaff; /* 0xd4, the workers' mean factor (health, skill, place), 1.0 at the allocation */
     };
     struct
-    { /* of the search event 8 (he_AllocSearchEvent / he_RunSearchEvent) */
+    { /* of the search event 8 (he_AllocDepositSearch / he_RunDepositSearch) */
       unsigned short
           searchGood; /* 0xac, the good searched for (an ai_Goods index) */
       char searchPadg[2];
       int searchBld;   /* 0xb0, the id of the building the workers belong to */
       int searchStore; /* 0xb4, the id of the object the found goods go to */
     };
-    struct { /* of the search event 9 (he_AllocSearch9 / he_RunSearch9) */
+    struct { /* of the search event 9 (he_AllocNewDepositSearch / he_RunNewDepositSearch) */
       int search9Bld; /* 0xac, the id of the building the workers belong to */
       int search9Source; /* 0xb0, the id of the object searched (its list holds the kind 0x17 goods) */
       int search9Store; /* 0xb4, the id of the object the found goods go to */
@@ -1129,8 +2170,8 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
       int routineStep; /* 0xb0, 3 at the allocation (reasoned: the unit's note calls it the routine step;
                       he_RunRoutine never reads it) */
     };
-    struct {          /* of the auction event 0x67 (he_StartAuctionEvent /
-                         he_RunAuctionEvent) */
+    struct {          /* of the auction event 0x67 (he_StartLeaseAuction /
+                         he_RunLeaseAuction) */
       int auctionBld; /* 0xac, the id of the building auctioned */
       int auctionPrice; /* 0xb0, the start price; a bidder must be worth at least as much */
     };
@@ -1449,7 +2490,7 @@ typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
   int upgradeSpent; /* 0x40, the money the record has paid for workshop upgrades (ai_BuyUpgrade) */
   int renovationSpent; /* 0x44, the money it has paid for renovations (ai_BuyUpgrade, am.c 0x497ee0) */
   int loansRepaid; /* 0x48, the loan sums the character has paid back at a money lender (ai_RepayLoan adds each) */
-  int customerPaid; /* 0x4c, the money its character's customers events cost (he_RunCustomers adds the
+  int customerPaid; /* 0x4c, the money its character's customers events cost (he_RunHireWorker adds the
                        cost; the round report prints it with text 0x201a as a cost and clears it) */
   int cartSpent; /* 0x50, the money the character has paid for new carts (lc.c ai_BuyCartWindow adds each price) */
   int buildPaid; /* 0x54, the money its character paid for new buildings (he_RunConstruction adds the
@@ -1466,7 +2507,7 @@ typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
       pokerChance; /* 0x60, the chance of sitting down to the gypsy poker game (ai_PokerGame: above a random
                       draw after 11 o'clock, then * 0.66 - 0.1); 1 at every round change and at a load
                       before version 0x10018 */
-  int taught; /* 0x64, the trial step courses its character finished as the teacher (he_RunTrialSteps
+  int taught; /* 0x64, the trial step courses its character finished as the teacher (he_RunUniversity
                  counts it; the save game keeps it from version 0x10014) */
   int saved68; /* 0x68, an int the save game keeps (from version 0x10014); no other reader known */
   int officeSentences; /* 0x6c, the sentences 4 / 6 / 8 its character passed as the judge of a trial on an
@@ -1504,8 +2545,8 @@ typedef struct
 #pragma pack(push, 1)
 typedef struct
     AISERMON { /* 7 bytes, a church's sermon settings: its sermon object's +0x1c (AIOBJ.sermon),
-                  sent whole as a G17B7 (cm_SendObject1b5, ai_SermonWindow); a tavern's object
-                  0x1b5 holds its hired helper here (he_AllocTavern / he_RunTavern: priest = the
+                  sent whole as a G17B7 (cm_SendObject1b5, ai_SermonWindow); the object
+                  holds its hired helper here (he_AllocChurchService / he_RunChurchService: priest = the
                   helper, enabled = hired) */
   signed char
       text1; /* 0x00, the sermon's first text 0x1990 + it (0 .. 7), -1: none */
@@ -1550,7 +2591,7 @@ typedef struct
   unsigned char
       fill; /* 0x12, how full the cart is in percent (msg.n = 100 - fill; below 0x21 a cart is free for a load, ai_MeisterTrade / ai_UnloadCarts) */
   signed char
-      flags13; /* 0x13, flags: 0x20 (the guard patrol 0xa6 skips such a cart), 0xa0 set on a sold object (he_RunSale) */
+      flags13; /* 0x13, flags: 0x20 (the guard patrol 0xa6 skips such a cart), 0xa0 set on a sold object (he_RunObjectUpgrade) */
   union {
     int unk14; /* 0x14, the object list it holds */
     struct AIOBJ *
@@ -1791,12 +2832,12 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
           unsigned char variant; /* 0x6d, a random text variant 0..0x1c */
         } pamphlet;
         struct
-        { /* the tavern message 0x2b (he_PostEvent2b, one per tavern building) */
+        { /* the church service message 0x2b (HE_GOTTESDIENST; he_PostChurchServices, one per church) */
           int pad58;
           unsigned char
               mode; /* 0x5c, posted 0; the event keeps it at +0xb0 (a reasoned guess: a mode byte, its
                        reader is not read yet) */
-        } tavern;
+        } service;
         struct
         { /* the grave lease offer 0x92 to a player (gv_GraveyardTurn; he_AnswerGraveLease answers it with gv_OrderExtendGrave) */
           int bld;             /* 0x58, the graveyard building's id */
@@ -1874,7 +2915,7 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
           AITIME due; /* 0x60, the answer is due: now + 2 hours */
         } exam;
         struct
-        { /* the AI message 0x56 of the master exam fee (he_RunMasterExamPay) */
+        { /* the AI message 0x56 of the master exam fee (he_RunInvestmentOffer) */
           unsigned char
               what; /* 0x58, 4 (reasoned: the kind of payment, its reader is not read yet) */
           char pad59[3];

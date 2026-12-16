@@ -302,7 +302,7 @@ void ai_BuyBuildingWindow(void) {
       for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
         if ((b->flags5a & 2) == 0)
           continue;
-        for (sale = he_FindEvent(1, 0, 0x1b); sale != 0; sale = he_NextEvent())
+        for (sale = he_FindEvent(1, 0, HE_GEB_VERKAUFEN); sale != 0; sale = he_NextEvent())
           if (sale->bldId == b->id)
             break;
         if (sale == 0)
@@ -349,7 +349,7 @@ void ai_GuildCashWindow(AIBLD *bld) {
   int money;
   int win;
 
-  room = gm_Query(bld->objList, 2, 6, 0, 0x115);
+  room = gm_Query(bld->objList, 2, 6, 0, ob_STADTKASSE);
   money = gm_SumListAmounts(room->list, ai_OwnPlayer);
   win = d2_OpenForm(0, 0, "locations\\zunfthaus\\gildenkasse");
   d2_CentreViewWindows(win);
@@ -444,7 +444,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
 
   me = &ai_Chars[ai_PlayerId];
   worth = gm_GetGoodsValue(me);
-  cash = gm_Query(b->objList, 2, 6, 0, 0x115);
+  cash = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
   bought = 0;
   if (worth < 16000) {
     char text[0x100];
@@ -472,7 +472,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
 
         i = 0;
         D3_ZERO(&msg, sizeof(msg));
-        msg.type = 0x69;
+        msg.type = HE_TITEL_VERGABE;
         msg.to = me->netId;
         msg.fromId = -1;
         msg.flags = 9;
@@ -492,7 +492,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
           if ((c->kind == 6 || c->kind == 7) && c != me) {
             D3_ZERO(&msg, sizeof(msg));
             msg.to = c->netId;
-            msg.type = 0x69;
+            msg.type = HE_TITEL_VERGABE;
             msg.fromId = -1;
             msg.flags = 9;
             msg.time = due;
@@ -797,16 +797,16 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
   payBtn = -1;
   text = 0;
   type = &ai_BTypesPtr[bld->type];
-  box = gm_Query(bld->objList, 2, 6, 0, 0x142);
+  box = gm_Query(bld->objList, 2, 6, 0, ob_ZUNFTKASSE);
   cash = gm_SumListAmounts(box->list, ai_OwnPlayer);
   worth = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
-  if (type->kind == 0x17 && ai_Chars[ai_PlayerId].secondOffice == 0x1e)
+  if (type->kind == gt_ZUNFTHAUS_PARFUMEURE && ai_Chars[ai_PlayerId].secondOffice == 0x1e)
     master = 1;
-  else if (type->kind == 0x18 && ai_Chars[ai_PlayerId].secondOffice == 0x1f)
+  else if (type->kind == gt_ZUNFTHAUS_SCHMIEDE && ai_Chars[ai_PlayerId].secondOffice == 0x1f)
     master = 1;
-  else if (type->kind == 0x19 && ai_Chars[ai_PlayerId].secondOffice == 0x20)
+  else if (type->kind == gt_ZUNFTHAUS_STEINMETZ && ai_Chars[ai_PlayerId].secondOffice == 0x20)
     master = 1;
-  else if (type->kind == 0x1a && ai_Chars[ai_PlayerId].secondOffice == 0x21)
+  else if (type->kind == gt_ZUNFTHAUS_TISCHLER && ai_Chars[ai_PlayerId].secondOffice == 0x21)
     master = 1;
   else
     master = 0;
@@ -983,7 +983,7 @@ void ai_GuildLevel1Window(AIBLD *building) {
     id = ai_Chars[ai_PlayerId].secondOffice + TXT_AEMTER_MAENNLICH;
   else
     id = ai_Chars[ai_PlayerId].secondOffice + TXT_AEMTER_WEIBLICH;
-  io_PrintText(TXT_ZM_PREIS_MENUE, id, 3, 0x1649);
+  io_PrintText(TXT_ZM_PREIS_MENUE, id, 3, TXT_ZM_PREIS_BERUFSGRUPPEN + 1);
   d2_SetForm(win, 4);
   sv_ButtonRow(d2_LastWindow, 0, buttons, 3, txt_Ptrs[TXT_ZM_PREIS_MENUE + 1],
                txt_Ptrs[TXT_ZM_PREIS_MENUE + 2],
@@ -1019,7 +1019,7 @@ void ai_GuildLevel1Window(AIBLD *building) {
               id = ai_Chars[ai_PlayerId].secondOffice + TXT_AEMTER_MAENNLICH;
             else
               id = ai_Chars[ai_PlayerId].secondOffice + TXT_AEMTER_WEIBLICH;
-            io_PrintText(TXT_ZM_PREIS_MENUE, id, 3, i + 0x1649);
+            io_PrintText(TXT_ZM_PREIS_MENUE, id, 3, i + (TXT_ZM_PREIS_BERUFSGRUPPEN + 1));
             break;
           }
         }
@@ -1098,7 +1098,7 @@ void ai_GuildLevel2RequestCB(int column) {
   else
     id = ai_Chars[ai_PlayerId].secondOffice + TXT_AEMTER_WEIBLICH;
   io_PrintText(TXT_ZM_POLITIK_SCHMIED_UND_TISCHLER_MENUE, id, 8,
-               column + 0x1663);
+               column + (TXT_ZM_POLITIK_POLITIK - 1));
   for (;;) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
@@ -1140,7 +1140,7 @@ void ai_GuildLevel3PowerCB(int column) {
     id = ai_Chars[ai_PlayerId].secondOffice + TXT_AEMTER_MAENNLICH;
   else
     id = ai_Chars[ai_PlayerId].secondOffice + TXT_AEMTER_WEIBLICH;
-  io_PrintText(TXT_ZM_POLITIK_STEINMETZ_MENUE, id, 8, column + 0x1663);
+  io_PrintText(TXT_ZM_POLITIK_STEINMETZ_MENUE, id, 8, column + (TXT_ZM_POLITIK_POLITIK - 1));
   for (;;) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
@@ -1299,7 +1299,7 @@ void ai_DonationWindow(AIBLD *bld) {
   cancelBtn = giveBtn = slider = -1;
   if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_PlayerId)
     return;
-  box = gm_Query(bld->objList, 2, 6, 0, 0xe8);
+  box = gm_Query(bld->objList, 2, 6, 0, ob_SPENDENKAESTCHEN);
   if (box == 0)
     return;
   total = (float)(max(gm_GetWorth(ai_PlayerId), 1) +
@@ -1410,7 +1410,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
       x = (200.0f - gm_Liking(ai_PlayerId, bld->owner, 1)) * 0.01f;
     price = (int)(guilt * x * worth);
     price = (int)min(max(price * 0.1, 3200.0), 320000.0);
-    if (ai_InventoryHas(&ai_Chars[ai_PlayerId], 0x2c6))
+    if (ai_InventoryHas(&ai_Chars[ai_PlayerId], ob_TRUNK_DES_7_SINNS))
       price /= 2;
   }
   win = d2_OpenForm(0, 0, "Locations\\Kirche\\Ablass2");
@@ -1500,7 +1500,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
     sv_FitForm(d2_LastWindow);
     d2_SetForm(win, 1);
     io_PrintText(TXT_MN_BESITZERTAUFE_MENU, me->id, price,
-                 (ai_Time_rec.year >= 0x75 ? 0x197c : 0x197a) - me->faith + 1);
+                 (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) - me->faith + 1);
     d2_SetForm(win, 2);
     textId = io_PrintText(TXT_MN_BESITZERTAUFE_MENU + 1);
     convertBtn = d2_GetWinObj(win, 2, textId);
@@ -1528,7 +1528,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
               }
             }
             txt_Format(buf, TXT_MN_BESITZERTAUFE_FB_ANDERE, me->id, bld,
-                       (ai_Time_rec.year >= 0x75 ? 0x197c : 0x197a) + faith);
+                       (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) + faith);
             for (i = 0; i < 768; i++) {
               c = &ai_Chars[i];
               if (c->netId != me->netId && (c->kind == 6 || c->kind == 7))
@@ -1805,7 +1805,7 @@ void ai_SermonWindow(AIBLD *bld) {
   payBtn = 0;
   if (bld == 0 || bld->owner == 0xffff || bld->owner != ai_PlayerId)
     return;
-  sermon = gm_Query(bld->objList, 1, 0, 0x1b5);
+  sermon = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
   if (sermon == 0) {
     settings.sermon.text1 = -1;
     settings.sermon.text2 = -1;
@@ -1817,14 +1817,14 @@ void ai_SermonWindow(AIBLD *bld) {
       cm_ExecCommands();
     }
   }
-  ev = he_FindEvent(2, 0, 0x2b, 3, bld->id);
+  ev = he_FindEvent(2, 0, HE_GOTTESDIENST, 3, bld->id);
   if (ev == 0) {
-    msg.type = 0x2b;
+    msg.type = HE_GOTTESDIENST;
     msg.time = ai_Time_rec;
     msg.flags = 2;
     msg.to = ai_PlayerChar->netId;
     msg.fromId = bld->id;
-    msg.tavern.mode = 0;
+    msg.service.mode = 0;
     slot = cm_SendLongMessage(&msg);
     while (slot != -1 && cm_GetSlotState(slot) == 0)
       sv_RunFrame(0, 0x677c7);
@@ -1850,7 +1850,7 @@ void ai_SermonWindow(AIBLD *bld) {
     if (d3_Time - lastTime > 100 && state != 3) {
       lastTime = d3_Time;
       changed = 1;
-      sermon = gm_Query(bld->objList, 1, 0, 0x1b5);
+      sermon = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
       if (sermon != 0 && bld->owner == ai_PlayerId) {
         if (sermon->sermon.enabled == 0) {
           state = 0;
@@ -1904,7 +1904,7 @@ void ai_SermonWindow(AIBLD *bld) {
         io_PrintText((intptr_t)"$C");
         io_PrintText(TXT_MN_GOTTESDIENST_INIT_KANZEL_THEMA_BESTIMMT, &ev->end,
                      sermon->sermon.text1 + TXT_MN_GOTTESDIENST_INIT_A,
-                     sermon->sermon.text2 + 0x1998, priest->id);
+                     sermon->sermon.text2 + TXT_MN_GOTTESDIENST_INIT_B, priest->id);
         row.x = d2_LastWindowPtr->w / 2 - d2_Pics[0x5da].w / 2;
         row.y = 0xc3;
         row.pickable = 1;
@@ -1949,7 +1949,7 @@ void ai_SermonWindow(AIBLD *bld) {
         cfg.classMask[1] = (unsigned int)(gypsyFilter >> 32);
         txt_Format(title, TXT_MN_GOTTESDIENST_INIT_KANZEL_KEIN_THEMA_JA);
         priest = ai_AmountMenu(&cfg, title, 0, 0);
-        sermon = gm_Query(bld->objList, 1, 0, 0x1b5);
+        sermon = gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT);
         if (priest != 0 && priest->netId != -1 && sermon != 0) {
           text1 = util_Random(8);
           text2 = util_Random(8);
@@ -2069,7 +2069,7 @@ void ai_ChurchListener(AIBLD *building, AIOBJ *room) {
                                txt_Ptrs[TXT_MN_BESITZERTAUFE_INFOZEILE], 0x16);
     }
     if (building->owner != ai_PlayerId && building->owner != 0xffff) {
-      confessionRoom = gm_Query(building->objList, 2, 6, 0, 0xf2);
+      confessionRoom = gm_Query(building->objList, 2, 6, 0, ob_KIRCHE_BEICHTSTUHLRAUM);
       if (confessionRoom != 0)
         beichtstuhl =
             sv_RegisterNamePlate("ob_KIRCHE_BEICHTSTUHLRAUM",
@@ -2138,7 +2138,7 @@ void ai_DungeonPlanWindow(AIBLD *bld) {
   int n = 0;
   int i;
 
-  room = gm_Query(bld->objList, 1, 0, 0xba);
+  room = gm_Query(bld->objList, 1, 0, ob_GEFAENGNIS_ZELLE);
   if (room == 0)
     return;
   win = d2_OpenForm(0, 0, "locations\\kerker\\kerkerplan");
@@ -2201,7 +2201,7 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
     sv_CameraFollow();
     return;
   }
-  if (he_FindEvent(2, 0, 0x39, 2, ai_PlayerId) != 0) {
+  if (he_FindEvent(2, 0, HE_KERKER_MEISTER_BESTECHEN, 2, ai_PlayerId) != 0) {
     txt_Format(buf, TXT_MN_KERKER_BESTECHEN_NOCH_NICHT, jailer->id);
     sv_MessageBox((intptr_t)buf, 0);
     sv_CameraFollow();
@@ -2223,7 +2223,7 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
     if (d2_ClickId != -1 && d2_PointerObj == bribeBtn) {
       AIMSG msg;
 
-      msg.type = 0x39;
+      msg.type = HE_KERKER_MEISTER_BESTECHEN;
       msg.to = jailer->netId;
       msg.fromId = -1;
       msg.flags = 9;

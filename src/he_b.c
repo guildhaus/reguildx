@@ -82,7 +82,7 @@ typedef struct
   AIJOB *ev;    /* 0x8, the attack event */
   AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
-typedef union HESOLDMSG { /* the data of the sys message 4 he_RunSale sends: an hour from now as AITIME, of
+typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
                              original's order) */
   AITIME due;
@@ -156,7 +156,7 @@ int he_RegisterEventTypeA2();
 #include "mission.h"
 #include "rmsg.h"
 #define HE_BARD_MARK                                                           \
-  0x68427244 /* 'DrBh': he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
+  'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
@@ -173,7 +173,7 @@ typedef struct
   0x700408 /* the partner-chain flags the plunder event's victim search passes \
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
-  0x66675073 /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+  'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
 /* dcp unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
@@ -188,7 +188,7 @@ int sprintf(char *buf, const char *fmt, ...);
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);
 void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowTavernHelperNews(struct AICHAR *param_1, struct AICHAR *param_2,
+void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
                              int param_3);
 unsigned int ai_MarriageTest(int param_1, int param_2);
 void gm_ChangeRelationToJobs(unsigned short a, int b);
@@ -262,7 +262,7 @@ void he_EndKind23Events(AICHAR *rec) {
   AICHAR *c = rec;
   AIJOB *e;
 
-  for (e = he_FindEvent(1, 0, 0x23); e != 0; e = he_NextEvent()) {
+  for (e = he_FindEvent(1, 0, HE_KREDIT); e != 0; e = he_NextEvent()) {
     if ((e->opts & 3) != 0 && e->loanPartner == c->netId)
       he_EndEventNow(e);
   }
@@ -275,7 +275,7 @@ float gm_MeanLiking(int c, int n, int *ids);
    the rate +0xc4 is (gm_MeanLiking (+8, 8, +0x8c) - 0.5) * 0.25 and the counter +0xc8 is 0; every character whose job +0x17c is
    this event joins the group of the building +0xb8; the next run is one minute ahead */
 
-void he_AllocIncomeEvent(AIJOB *e) {
+void he_AllocExtraction(AIJOB *e) {
   AIBLD *b;
   AICHAR *rec;
   double d;
@@ -296,7 +296,7 @@ void he_AllocIncomeEvent(AIJOB *e) {
   }
   gm_AddTime(&e->end, 0, 0, 1);
 }
-/* 0x568be0, the run handler of the running income event 3 (its alloc handler he_AllocIncomeEvent): without its
+/* 0x568be0, the run handler of the running income event 3 (its alloc handler he_AllocExtraction): without its
    building (incomeBld) every character on the event leaves the group and the event is freed. The building's owner
    counts unless it is the player's character. Stage 0 goes to 1. Stage 1 goes to 2 when no workers are left (the
    words +0x14 / +0x18); else the factor is 1 + 0.01 * the building's skill (gm_BuildingSkill); every 60 minutes
@@ -308,7 +308,7 @@ void he_AllocIncomeEvent(AIJOB *e) {
    news 0x1bb7 ("_NACHRICHTEN_HS_07"), the characters leave the group and the event is freed; clock60 takes the
    due clock, which moves 5 seconds on. Stage 2 goes back to 1 while workers are left, else the characters leave
    the building's group and the event is freed (stage -1 when the building is gone); -1 / -2 free it too */
-void he_RunIncomeEvent(AIJOB *ev) {
+void he_RunExtraction(AIJOB *ev) {
   AIBLD *bld;
   float factor;
   float amount;
@@ -534,40 +534,40 @@ void he_RunProduktion(AIJOB *ev) {
           if (gm_Query(store->list, 1, 0, p->productionGood) != 0 &&
               gm_FreeCapacity(store, p->productionGood, 1) == 0) {
             txt_Format(text, TXT_NEV_PRODUKTION_LAGERSLOT_VOLL, bld,
-                       p->productionGood * 2 + 0x9a8);
+                       p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             strcpy(name, "_NACHRICHTEN_HS_04");
           } else if (gm_FreeCapacity(store, p->productionGood, 1) == 0) {
             txt_Format(text, TXT_NEV_PRODUKTION_KEIN_SLOT_FREI, bld,
-                       p->productionGood * 2 + 0x9a8);
+                       p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             strcpy(name, "_NACHRICHTEN_HS_05");
           } else {
             if (cm_TxStates_tbl[p->productionSlot].kind != 8)
               goto wait;
             txt_Format(text, TXT_NEV_PRODUKTION_ROHSTOFF_FEHLT, bld,
-                       p->productionGood * 2 + 0x9a8);
-            if (bt->kind == 7)
+                       p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+            if (bt->kind == gt_KIRCHE)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_01");
-            else if (bt->kind == 8)
+            else if (bt->kind == gt_KRAEUTERLADEN)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_03");
-            else if (bt->kind == 0xb)
+            else if (bt->kind == gt_WALDSTUECK)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_05");
-            else if (bt->kind == 0xc)
+            else if (bt->kind == gt_STEINBRUCH)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_07");
-            else if (bt->kind == 0xd)
+            else if (bt->kind == gt_MINE)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_09");
-            else if (bt->kind == 0xe)
+            else if (bt->kind == gt_PARFUMERIE)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_11");
-            else if (bt->kind == 0x12)
+            else if (bt->kind == gt_SCHMIEDE)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_13");
-            else if (bt->kind == 0x14)
+            else if (bt->kind == gt_STEINMETZ)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_15");
-            else if (bt->kind == 0x15)
+            else if (bt->kind == gt_TISCHLER)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_17");
-            else if (bt->kind == 0x16)
+            else if (bt->kind == gt_WIRTSHAUS)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_19");
-            else if (bt->kind == 0x1e)
+            else if (bt->kind == gt_DOMIZIL)
               strcpy(name, "_NACHRICHTEN_DOMIZIL_02");
-            else if (bt->kind == 0x20 || bt->kind == 0x1f || bt->kind == 0x1d)
+            else if (bt->kind == gt_SCHNEIDEREI || bt->kind == gt_ZIGEUNERLAGER || bt->kind == gt_FRIEDHOF)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_20");
           }
           if (ai_Chars[bld->owner].kind == 6 ||
@@ -631,7 +631,7 @@ void he_RunProduktion(AIJOB *ev) {
           if (worker->flags1cc & 4)
             fv = ahm_PlaceFactor(worker, p->productionGood) * fv;
           sum +=
-              ai_InventoryHas(&ai_Chars[bld->owner], 0x2ba) ? fv * 1.25f : fv;
+              ai_InventoryHas(&ai_Chars[bld->owner], ob_TRUNK_DER_ARBEITSFREUDE) ? fv * 1.25f : fv;
         }
         n++;
       }
@@ -651,18 +651,18 @@ void he_RunProduktion(AIJOB *ev) {
          (bld->workRate - 2) * 0.1) *
         p->productionStaff;
     if (gm_FindById(0, &store, 0, p->productionStore) == 0 ||
-        (store->type != 0x2a && store->type != 0x116)) {
+        (store->type != ob_LAGERFLAECHE && store->type != ob_LAGERFLAECHE_ALLGEMEIN)) {
       he_FreeEvent(ev);
       return;
     }
     if (gm_Query(store->list, 1, 0, p->productionGood) != 0 &&
         gm_FreeCapacity(store, p->productionGood, 1) == 0) {
       txt_Format(text, TXT_NEV_PRODUKTION_LAGERSLOT_VOLL, bld,
-                 p->productionGood * 2 + 0x9a8);
+                 p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcpy(name, "_NACHRICHTEN_HS_04");
     } else if (gm_FreeCapacity(store, p->productionGood, 1) == 0) {
       txt_Format(text, TXT_NEV_PRODUKTION_KEIN_SLOT_FREI, bld,
-                 p->productionGood * 2 + 0x9a8);
+                 p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcpy(name, "_NACHRICHTEN_HS_05");
     } else {
       g = (&ai_Goods[p->productionGood]);
@@ -674,7 +674,7 @@ void he_RunProduktion(AIJOB *ev) {
         }
       }
       if (p->productionLacking != 0) {
-        box = he_FindEvent(2, 0, 0x11, 3, ev->id);
+        box = he_FindEvent(2, 0, HE_MESSAGEBOX, 3, ev->id);
         if (box != 0)
           he_FreeEvent(box);
         p->productionLacking = 0;
@@ -708,28 +708,28 @@ void he_RunProduktion(AIJOB *ev) {
       return;
     lacking:
       txt_Format(text, TXT_NEV_PRODUKTION_ROHSTOFF_FEHLT, bld,
-                 p->productionGood * 2 + 0x9a8);
-      if (bt->kind == 7)
+                 p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+      if (bt->kind == gt_KIRCHE)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_01");
-      else if (bt->kind == 8)
+      else if (bt->kind == gt_KRAEUTERLADEN)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_03");
-      else if (bt->kind == 0xb)
+      else if (bt->kind == gt_WALDSTUECK)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_05");
-      else if (bt->kind == 0xc)
+      else if (bt->kind == gt_STEINBRUCH)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_07");
-      else if (bt->kind == 0xd)
+      else if (bt->kind == gt_MINE)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_09");
-      else if (bt->kind == 0xe)
+      else if (bt->kind == gt_PARFUMERIE)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_11");
-      else if (bt->kind == 0x12)
+      else if (bt->kind == gt_SCHMIEDE)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_13");
-      else if (bt->kind == 0x14)
+      else if (bt->kind == gt_STEINMETZ)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_15");
-      else if (bt->kind == 0x15)
+      else if (bt->kind == gt_TISCHLER)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_17");
-      else if (bt->kind == 0x16)
+      else if (bt->kind == gt_WIRTSHAUS)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_19");
-      else if (bt->kind == 0x20 || bt->kind == 0x1f || bt->kind == 0x1d)
+      else if (bt->kind == gt_SCHNEIDEREI || bt->kind == gt_ZIGEUNERLAGER || bt->kind == gt_FRIEDHOF)
         strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_20");
     }
     mainObj = gm_BuildingMainObject(bld);
@@ -792,18 +792,18 @@ void he_RunProduktion(AIJOB *ev) {
 /* 0x56a100, the allocation handler of a search event 8 / 9: both clocks (end and clock60) start at the event's
    start clock, and the end is a random 0 .. 59 minutes later (kind 4) */
 
-void he_AllocSearchEvent(AIJOB *e) {
+void he_AllocDepositSearch(AIJOB *e) {
   e->end = e->start;
   e->clock60 = e->start;
   gm_AddTime(&e->end, 4, util_Random(0x3c), 0);
 }
-/* 0x56a170, the run handler of the search event 8 ("Suchen", he_AllocSearchEvent): stage 0 goes to 1; stage 1 frees
+/* 0x56a170, the run handler of the search event 8 ("Suchen", he_AllocDepositSearch): stage 0 goes to 1; stage 1 frees
    the event when no workers are left (the words +0x14 / +0x18), else waits for the due clock; then, with its building
    (else stage -1), the workers find (random(batch * 40) + batch * 40) times their number of the good (AIGOOD.batch),
    handed to the event's store (cm_SendExSellObject from nobody), the building's owner gets the news 0x1bb8
    ("_NACHRICHTEN_HS_08"), the workers join the building's group and the event is freed; -1 / -2 send the workers off
    and free it */
-void he_RunSearchEvent(AIJOB *ev) {
+void he_RunDepositSearch(AIJOB *ev) {
   AIJOB *s = ev;
   AIBLD *bld;
   char text[0x200];
@@ -855,13 +855,13 @@ void he_RunSearchEvent(AIJOB *ev) {
 /* 0x56a360, the allocation handler of the search event 9: both clocks (end and clock60) start at the event's start
    clock, and the end is 7 hours and a random 30 .. 59 minutes later */
 
-void he_AllocSearch9(AIJOB *e) {
+void he_AllocNewDepositSearch(AIJOB *e) {
   e->end = e->start;
   e->clock60 = e->start;
   gm_AddTime(&e->end, 7, util_Random(0x1e) + 0x1e, 0);
 }
 
-/* 0x56a3d0, the run handler of the search event 9 (the second "Suchen" activity, he_AllocSearch9): stage 0 goes to 1;
+/* 0x56a3d0, the run handler of the search event 9 (the second "Suchen" activity, he_AllocNewDepositSearch): stage 0 goes to 1;
    stage 1 frees the event when no workers are left (the words +0x14 / +0x18), else waits for the due clock; then,
    with its building (else stage -1), the first good of the kind 0x17 with a count of 1 in the source object's list
    (gm_Query key 4) is found: one more of it goes to the source, three of every good the building can make
@@ -869,7 +869,7 @@ void he_AllocSearch9(AIJOB *e) {
    (random(batch * 30) + batch * 30) times the workers of it to the event's store; the owner gets the news 0x1bb8
    ("_NACHRICHTEN_HS_08"). The workers join the building's group and the event is freed; -1 / -2 send the
    workers off and free it */
-void he_RunSearch9(AIJOB *ev) {
+void he_RunNewDepositSearch(AIJOB *ev) {
   AIJOB *s = ev;
   AIBLD *bld;
   AIOBJ *src;
@@ -971,7 +971,7 @@ void he_RunNewOccurrenceMsg(AIJOB *ev) {
     d2_SetForm(ev->slot->win, 0);
     io_PrintText((intptr_t)"HE_NEUE_VORKOMMEN_SUCHEN_MSG: Ich bin ein Bug !!! "
                            "%s gefunden!!",
-                 good * 2 + 0x9a8);
+                 good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     ev->stage++;
     return;
   case 1:
@@ -990,7 +990,7 @@ void he_AllocTrade(AIJOB *ev) {
   AIMSG msg;
   AIJOB *e2;
 
-  for (e2 = he_FindEvent(2, 0, 0xb, 3, ev->from); e2 != 0;
+  for (e2 = he_FindEvent(2, 0, HE_AI_WATCH_TRANSPORT, 3, ev->from); e2 != 0;
        e2 = he_NextEvent()) {
     if (e2->cart == p->cart && e2->id != ev->id) {
       he_FreeEvent(ev);
@@ -1003,7 +1003,7 @@ void he_AllocTrade(AIJOB *ev) {
   p->tradeMsgSlot = -1;
   gm_AddTime(&ev->end, 0, 1, 0);
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0xf;
+  msg.type = HE_TRANSPORT;
   msg.fromId = -1;
   msg.to = ai_Chars[ev->chr].netId;
   msg.flags = 2;
@@ -1089,7 +1089,7 @@ void he_RunTrade(AIJOB *ev) {
     goto done;
   if (bld == 0)
     goto done;
-  for (e = he_FindEvent(2, 0, 0xf, 2, ev->chr);; e = he_NextEvent()) {
+  for (e = he_FindEvent(2, 0, HE_TRANSPORT, 2, ev->chr);; e = he_NextEvent()) {
     if (e == 0)
       break;
     if (e->transportCart == t->cart)
@@ -1100,7 +1100,7 @@ void he_RunTrade(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  cargo = gm_Query(cart->list, 1, 0, 0x1dd);
+  cargo = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
   slots = cargo->lvl1c < 3 ? cargo->lvl1c : 3;
   found = 0;
   for (i = 0; found == 0 && i < slots; i++) {
@@ -1108,11 +1108,11 @@ void he_RunTrade(AIJOB *ev) {
       found = 1;
   }
   if (found == 0) {
-    if ((store = gm_Query(bld->objList, 2, 6, 0, 0x2a)) != 0) {
+    if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
       for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext())
         t->tradeMoveSlot = cm_SendExSellObject(
             store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
-    } else if ((store = gm_Query(bld->objList, 2, 6, 0, 0x116)) != 0) {
+    } else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) != 0) {
       for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext())
         t->tradeMoveSlot = cm_SendExSellObject(
             store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
@@ -1131,10 +1131,10 @@ void he_RunTrade(AIJOB *ev) {
       if (t->tradeSell[i] != 0 && t->tradeSellBld[i] == bld->id) {
         g = gm_Query(cargo->list, 1, 0, t->tradeSell[i]);
         if (g != 0) {
-          if (ai_BTypesPtr[bld->type].kind == 0xa)
+          if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
             store = gm_FindMarketObject(t->tradeSell[i]);
-          else if ((store = gm_Query(bld->objList, 2, 6, 0, 0x2a)) == 0)
-            store = gm_Query(bld->objList, 2, 6, 0, 0x116);
+          else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) == 0)
+            store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
           if (store != 0) {
             int have, put, price;
 
@@ -1165,15 +1165,15 @@ void he_RunTrade(AIJOB *ev) {
     }
     for (i = 0; i < slots; i++) {
       if (t->tradeBuy[i] != 0 && t->tradeBuyBld[i] == bld->id) {
-        if (ai_BTypesPtr[bld->type].kind == 0xa)
+        if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
           store = gm_FindMarketObject(t->tradeBuy[i]);
-        else if ((store = gm_Query(bld->objList, 2, 6, 0, 0x2a)) == 0)
-          store = gm_Query(bld->objList, 2, 6, 0, 0x116);
+        else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) == 0)
+          store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
         if (store != 0) {
           g = gm_Query(store->list, 1, 0, t->tradeBuy[i]);
           if (g == 0)
             continue;
-          if (ai_BTypesPtr[bld->type].kind == 0xa)
+          if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
             price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 1.1);
           else
             price =
@@ -1235,7 +1235,7 @@ void he_RunTrade(AIJOB *ev) {
     return;
   }
   memset(&m, 0, sizeof(m));
-  m.type = 0xf;
+  m.type = HE_TRANSPORT;
   m.fromId = -1;
   m.flags = 2;
   m.to = ai_Chars[ev->chr].netId;
@@ -1261,11 +1261,11 @@ wait:
 done:
   he_FreeEvent(ev);
 }
-/* 0x56b380, the allocation handler of the research event 0xc (he_RunResearch): both clocks (end and clock60) start
+/* 0x56b380, the allocation handler of the research event 0xc (he_RunBuildObject): both clocks (end and clock60) start
    at the event's start clock, the end is one minute later, and the order's countdown words (wbc, limit, rounds)
    are cleared */
 
-void he_AllocResearch(AIJOB *ev) {
+void he_AllocBuildObject(AIJOB *ev) {
   AIJOB *r = ev;
 
   ev->end = ev->start;
@@ -1282,7 +1282,7 @@ void he_AllocResearch(AIJOB *ev) {
    the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
    counted from now; stage 2 looks the object up each minute (gm_FindById) and at the end of the countdown hooks
    its scene object into the building (init_HookObject) and frees the event */
-void he_RunResearch(AIJOB *e) {
+void he_RunBuildObject(AIJOB *e) {
   AIJOB *r = e;
   AIOBJ *o;
 
@@ -1343,7 +1343,7 @@ void he_AllocGebaeudeBauen(AIJOB *e) {
   AIJOB *e2;
   int n, i, scene;
 
-  for (e2 = he_FindEvent(1, 0, 0xd); e2 != 0; e2 = he_NextEvent()) {
+  for (e2 = he_FindEvent(1, 0, HE_GEBAEUDE_BAUEN); e2 != 0; e2 = he_NextEvent()) {
     if (e2 != e && e2->stage < 5)
       goto done;
   }
@@ -1391,68 +1391,6 @@ void he_PlaceGebaeudeObject(struct D3OBJECT *o, AIJOB *ev) {
 }
 /* 0x56b750, scene callback: appends the object o to the list (0x40 entries, the count at +0x104); true while there is room */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between he_PlaceGebaeudeObject and he_CollectChild) are ours, the
-   minimum that has the fitted key (224, 12): 40 stores through p, 12 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_he_b_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  p[25] = a;
-  p[26] = a;
-  p[27] = a;
-  p[28] = a;
-  p[29] = a;
-  p[30] = a;
-  p[31] = a;
-  p[32] = a;
-  p[33] = a;
-  p[34] = a;
-  p[35] = a;
-  p[36] = a;
-  p[37] = a;
-  p[38] = a;
-  p[39] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-}
-#endif
 char he_CollectChild(int o, int *list) {
   list[list[0x41] + 1] = o;
   list[0x41]++;
@@ -2046,7 +1984,7 @@ void he_RunConstruction(AIJOB *e) {
             if ((ch->kind == 6 || ch->kind == 7) &&
                 ch->netId != ai_Chars[bld->owner].netId) {
               txt_Format(text, TXT_NEV_GEGNER_UPGRADE_NEUBAU, bld->owner,
-                         bld->type * 14 + 0x48e);
+                         bld->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME);
               he_MessageBoxQuickjump(ch->netId, -1, text, 0, 0x607, bld->id, -1,
                                      0, "_NACHRICHTEN_HS_50");
             }
@@ -2175,33 +2113,33 @@ void he_FreeEventNow(AIJOB *r) { he_FreeEvent(r); }
 /* 0x56d050, registers the event types of the construction / production group (called by 0x53d4b0): the alloc / run pairs of 3, 4, 5, 8, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0x4c, 0x4d and the type texts of 3, 4, 8, 9; 0 = ok, 1 = a registration failed */
 
 int he_RegisterEventTypes03(void) {
-  if (he_SetEventHandlers(3, he_AllocIncomeEvent, he_RunIncomeEvent) != 0)
+  if (he_SetEventHandlers(HE_ABBAU, he_AllocExtraction, he_RunExtraction) != 0)
     return 1;
   sv_RegisterActivity(3, "Abbau", 1, 0x501, 0xac);
-  if (he_SetEventHandlers(4, he_AllocProduktion, he_RunProduktion) != 0)
+  if (he_SetEventHandlers(HE_PRODUKTION, he_AllocProduktion, he_RunProduktion) != 0)
     return 1;
   sv_RegisterActivity(4, "Produktion", 1, 0x4ff, 0xac);
-  if (he_SetEventHandlers(5, he_FreeEventNow, he_NoHandlerB) != 0)
+  if (he_SetEventHandlers(HE_PRODUKTION_FERTIG_MSG, he_FreeEventNow, he_NoHandlerB) != 0)
     return 1;
-  if (he_SetEventHandlers(8, he_AllocSearchEvent, he_RunSearchEvent) != 0)
+  if (he_SetEventHandlers(HE_VORKOMMEN_SUCHEN, he_AllocDepositSearch, he_RunDepositSearch) != 0)
     return 1;
   sv_RegisterActivity(8, "Suchen", 1, 0x500, 0xac);
-  if (he_SetEventHandlers(9, he_AllocSearch9, he_RunSearch9) != 0)
+  if (he_SetEventHandlers(HE_NEUE_VORKOMMEN_SUCHEN, he_AllocNewDepositSearch, he_RunNewDepositSearch) != 0)
     return 1;
   sv_RegisterActivity(9, "Suchen", 1, 0x500, -1);
-  if (he_SetEventHandlers(10, he_NoHandlerB, he_RunNewOccurrenceMsg) != 0)
+  if (he_SetEventHandlers(HE_NEUE_VORKOMMEN_SUCHEN_MSG, he_NoHandlerB, he_RunNewOccurrenceMsg) != 0)
     return 1;
-  if (he_SetEventHandlers(0xb, he_AllocTrade, he_RunTrade) != 0)
+  if (he_SetEventHandlers(HE_AI_WATCH_TRANSPORT, he_AllocTrade, he_RunTrade) != 0)
     return 1;
-  if (he_SetEventHandlers(0xc, he_AllocResearch, he_RunResearch) != 0)
+  if (he_SetEventHandlers(HE_OBJEKT_BAUEN, he_AllocBuildObject, he_RunBuildObject) != 0)
     return 1;
-  if (he_SetEventHandlers(0xd, he_AllocGebaeudeBauen, he_RunConstruction) != 0)
+  if (he_SetEventHandlers(HE_GEBAEUDE_BAUEN, he_AllocGebaeudeBauen, he_RunConstruction) != 0)
     return 1;
-  if (he_SetEventHandlers(0xe, he_NoHandlerB, he_NoHandlerB) != 0)
+  if (he_SetEventHandlers(HE_MAUER_BAUEN, he_NoHandlerB, he_NoHandlerB) != 0)
     return 1;
-  if (he_SetEventHandlers(0x4c, he_AllocMissionCheck, he_RunMissionCheck) != 0)
+  if (he_SetEventHandlers(HE_MISSION_SUPERVISOR, he_AllocMissionCheck, he_RunMissionCheck) != 0)
     return 1;
-  if (he_SetEventHandlers(0x4d, he_FreeEventNow, he_NoHandlerB) != 0)
+  if (he_SetEventHandlers(HE_MISSION_DONE_MSG, he_FreeEventNow, he_NoHandlerB) != 0)
     return 1;
   return 0;
 }

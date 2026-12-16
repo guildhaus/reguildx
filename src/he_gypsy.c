@@ -74,7 +74,7 @@ typedef struct
   AIJOB *ev;    /* 0x8, the attack event */
   AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
-typedef union HESOLDMSG { /* the data of the sys message 4 he_RunSale sends: an hour from now as AITIME, of
+typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
                              original's order) */
   AITIME due;
@@ -148,7 +148,7 @@ int he_RegisterEventTypeA2();
 #include "mission.h"
 #include "rmsg.h"
 #define HE_BARD_MARK                                                           \
-  0x68427244 /* 'DrBh': he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
+  'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
@@ -165,7 +165,7 @@ typedef struct
   0x700408 /* the partner-chain flags the plunder event's victim search passes \
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
-  0x66675073 /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+  'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
 /* dcp unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
@@ -180,7 +180,7 @@ int sprintf(char *buf, const char *fmt, ...);
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);
 void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowTavernHelperNews(struct AICHAR *param_1, struct AICHAR *param_2,
+void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
                              int param_3);
 unsigned int ai_MarriageTest(int param_1, int param_2);
 void gm_ChangeRelationToJobs(unsigned short a, int b);
@@ -395,18 +395,18 @@ void he_RunCouncil(AIJOB *e);
    (he_AllocMeeting4, he_RunCircusShow), (he_AllocPettyLoss, he_RunPettyLoss) and (he_AllocEventGood, he_RunEventGood),
    then the type text 0x50f of 0xa1 (0x52b350); 0 = ok, 1 = a registration failed */
 int he_RegisterEventTypes9d(void) {
-  if (he_SetEventHandlers(0x9d, he_AllocGypsyApproach, he_RunGypsyApproach) ==
+  if (he_SetEventHandlers(HE_ZIGEUNER_BESUCH, he_AllocGypsyApproach, he_RunGypsyApproach) ==
       0) {
-    if (he_SetEventHandlers(0x9e, he_AllocGypsyCurse, he_RunGypsyCurse) == 0) {
-      if (he_SetEventHandlers(0x9f, he_AllocGypsySlowdown,
+    if (he_SetEventHandlers(HE_ZIGEUNER_FLUCH, he_AllocGypsyCurse, he_RunGypsyCurse) == 0) {
+      if (he_SetEventHandlers(HE_ZIGEUNER_TRAEGHEIT, he_AllocGypsySlowdown,
                               he_RunGypsySlowdown) == 0) {
-        if (he_SetEventHandlers(0xa0, he_AllocTrialScene, he_RunTrialScene) ==
+        if (he_SetEventHandlers(HE_PROZESS_SZENE, he_AllocTrialScene, he_RunTrialScene) ==
             0) {
-          if (he_SetEventHandlers(0xa1, he_AllocMeeting4, he_RunCircusShow) ==
+          if (he_SetEventHandlers(HE_GAUKLER_VORSTELLUNG, he_AllocMeeting4, he_RunCircusShow) ==
               0) {
-            if (he_SetEventHandlers(0xa3, he_AllocPettyLoss, he_RunPettyLoss) ==
+            if (he_SetEventHandlers(HE_KLEINER_VERLUST, he_AllocPettyLoss, he_RunPettyLoss) ==
                 0) {
-              if (he_SetEventHandlers(0xa4, he_AllocEventGood,
+              if (he_SetEventHandlers(HE_EREIGNIS_WARE, he_AllocEventGood,
                                       he_RunEventGood) == 0) {
                 sv_RegisterActivity(0xa1, 0, 0, 0x50f, -1);
                 return 0;
@@ -598,7 +598,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
   if (ch == 0)
     return;
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x33;
+  msg.type = HE_PERSONAL_KUENDIGEN;
   msg.to = per->netId;
   msg.fromId = ch->bld->id;
   msg.time = ai_Time_rec;
@@ -653,7 +653,7 @@ void he_GypsySwapSkills(AICHAR *pl, AICHAR *per) {
     strcpy(voice, "_NACHRICHTEN_ZIGEUNER_01");
   }
   txt_Format(what, TXT_MN_FLUCH_WIRKEN_EVENT_OPFER_FLUCH + 3,
-             loIdx + TXT_TALENTE, hiIdx + 0x16b7);
+             loIdx + TXT_TALENTE, hiIdx + TXT_TALENTE);
   txt_Format(text, fmt, what);
   he_ShowNews(per->netId, -1, text, 1, 0x5fb, voice);
 }
@@ -670,7 +670,7 @@ void he_GypsyCurse(AICHAR *pl, AICHAR *per) {
   int fmt;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x9e;
+  msg.type = HE_ZIGEUNER_FLUCH;
   msg.to = per->netId;
   msg.fromId = -1;
   msg.time = ai_Time_rec;
@@ -702,7 +702,7 @@ void he_GypsySlowdown(AICHAR *pl, AICHAR *per) {
   int fmt;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x9f;
+  msg.type = HE_ZIGEUNER_TRAEGHEIT;
   msg.to = per->netId;
   msg.fromId = -1;
   msg.time = ai_Time_rec;
@@ -810,7 +810,7 @@ void he_RunGypsySlowdown(AIJOB *e) {
 }
 /* 0x5740f0, 1 when the character `a` has an event of the type 0x9f (he_FindEvent (2, 0, 0x9f, 2, a->id)) */
 
-int he_HasEvent9f(AICHAR *a) { return he_FindEvent(2, 0, 0x9f, 2, a->id) != 0; }
+int he_HasEvent9f(AICHAR *a) { return he_FindEvent(2, 0, HE_ZIGEUNER_TRAEGHEIT, 2, a->id) != 0; }
 /* 0x574120, the alloc of the event 0xa0: nothing while paused (opts & 4); start and end = now; when gm_AllowAll is set
    the end moves 1 hour ahead, else 24 hours with the hour 0x13 + random (2); the minute 0 and the handler scheduled with 0 */
 
@@ -833,7 +833,7 @@ void he_AllocTrialScene(AIJOB *e) {
 /* 0x5741d0, the curse event 0xa0 the building `a` sent (he_FindEvent (2, 0, 0xa0, 3, a->id): its from id), 0 when none */
 
 AIJOB *ai_FindCurseEvent(AIBLD *a) {
-  return he_FindEvent(2, 0, 0xa0, 3, a->id);
+  return he_FindEvent(2, 0, HE_PROZESS_SZENE, 3, a->id);
 }
 /* 0x5741f0, the trial payment of the event 0xa0 (state 1 of he_RunTrialScene): the building from (gm_FindById) and the
    character netId (gm_FindChar) must exist. By the building's trial kind (gm_TrialBuildingKind) and the trial's level
@@ -930,7 +930,7 @@ void he_RunTrialScene(AIJOB *e) {
     grp = 0;
     bld = gm_FindBuildingById(e->from);
     if (bld != 0)
-      grp = gm_Query(bld->objList, 1, 0, 0x27f);
+      grp = gm_Query(bld->objList, 1, 0, ob_ZIRKUSZELT);
     gm_AddTime(&e->end, 2, 0, 0);
     if (grp != 0) {
       ch = &ai_Chars[bld->owner];
@@ -1365,7 +1365,7 @@ void he_EventGoodMoney(AICHAR *per) {
 void he_EventGoodRefund(AICHAR *per) {
   float f;
 
-  f = gm_GoodsPrice(0x2b7, ai_OwnPlayer);
+  f = gm_GoodsPrice(ob_ZAUBERHUT, ai_OwnPlayer);
   cm_SendMoveGoodsUnchecked(per->netId, -1, ai_OwnPlayer,
                             (int)((util_RandomF() * 2.0f + 1.0f) * f));
 }
@@ -1433,37 +1433,6 @@ int he_IsMessageKindFiltered(int id) {
    0x607 4, 0x608 8, 0x609 0x10, 0x60a 0x20, 0x60b 0x40, 0x60c 0x80, 0x60d 0x100): `on` 0 clears it, else sets it.
    The setter side of he_IsMessageKindFiltered; the jump table 0x575830. Ends 0x57582f, the table runs to 0x575854, fill to 0x575860 */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between he_IsMessageKindFiltered and he_SetMessageKindFiltered) are ours, the
-   minimum that has the fitted key (96, 5): 16 stores through p, 5 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_he_gypsy_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-}
-#endif
 void he_SetMessageKindFiltered(int id, int on) {
   switch (id) {
   case 0x605:

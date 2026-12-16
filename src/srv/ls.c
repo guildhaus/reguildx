@@ -240,8 +240,8 @@ int ls_ReadBuildings(VFSFILE *f) {
     LS_R(&b->flags5aw, 2)
     LS_R(&b->level, 1)
     c = b->type;
-    if (c == 0x1e) {
-      b->plants = mem_Alloc(0x600, "f3g:PlantMap");
+    if (c == gb_WALDSTUECK) {
+      b->plants = mem_Alloc(0x40 * sizeof(G15PLANT), "f3g:PlantMap");
       for (j = 0; j < 0x40; j++) {
         LS_R(&b->plants[j].id, 4)
         LS_R(&b->plants[j].bldId, 4)
@@ -253,7 +253,7 @@ int ls_ReadBuildings(VFSFILE *f) {
         LS_R(&b->plants[j].state, 1)
         b->plants[j].obj = 0;
       }
-    } else if (c == 'H' || c == 'I' || c == 'J') {
+    } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
       if (ls_Version >= 0x10047) {
         if (gv_ReadGraveyard((void *)f, b) == 0)
           return 0;
@@ -261,13 +261,13 @@ int ls_ReadBuildings(VFSFILE *f) {
         LS_R(b->kindData, 0x30)
         b->yard = gv_AllocGraveyard(b);
       }
-    } else if (c == 'K' || c == 'L' || c == 'M') {
+    } else if (c == gb_DOMIZIL || c == gb_BURG || c == gb_SCHLOSS) {
       if (ls_Version >= 0x10049) {
         if (ahm_ReadRecord((void *)f, b) == 0)
           return 0;
       } else {
         LS_R(b->kindData, 0x30)
-        b->ahm = (struct AHMREC *)mem_Alloc(0x3c, "AHM_INFO");
+        b->ahm = (struct AHMREC *)mem_Alloc(sizeof(AHMREC), "AHM_INFO");
         b->ahm->id = -1;
       }
     } else {
@@ -276,7 +276,7 @@ int ls_ReadBuildings(VFSFILE *f) {
     if (ls_Version >= 0x10043) {
       LS_R(&b->workSet, 0x10)
     } else {
-      memset(&b->workSet, 0, 0x10);
+      memset(&b->workSet, 0, sizeof(b->workSet));
       b->workSet.target = -1;
       b->workSet.flags |= 1;
     }
@@ -581,7 +581,7 @@ int ls_FixupAfterLoad(void) {
   ai_PlayerChar = gm_FindChar((int)ai_PlayerChar);
   if (ai_PlayerChar == 0)
     return 0;
-  ai_MarketBuilding = gm_BuildQuery(1, 5, 10);
+  ai_MarketBuilding = gm_BuildQuery(1, 5, gt_MARKTPLATZ);
   if (ls_Version >= 0x10017) {
     for (i = 0; i < 8; i++)
       ai_KindBChars[i] = gm_FindChar((int)ai_KindBChars[i]);

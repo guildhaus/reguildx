@@ -54,7 +54,7 @@
    AIJOB.plunder* (0x8a), AIJOB.plunderDeal* (0x8b), AIJOB.masterwork* (0x8c), AIJOB.graveCare* (0x8d), AIJOB.deathDue* (0x8e),
    AIJOB.graveTraining* (0x8f) and AIJOB.meeting* (0x90), AIJOB.meetScene* / EVTSCRIPT.tag (the meeting scene object 0x91), AIJOB.graveLease* (the grave
     lease answer 0x92), AIJOB.gypsy* (the gypsy approach 0x9d), AIJOB.curse* (the curse 0x9e), AIJOB.trialCase* (the trial 0xa0) and AIJOB.circus* (the circus show 0xa1), and over AIOBJ
-   the tavern's object 0x1b5 (AIOBJ.sermon: text1 / text2 / priest / enabled hold its hired helper); the hint table he_Hints_arr (0x6fa260, HEHINT), the tip
+   a church's sermon object 0x1b5 (ob_THEMA_PREDIGT, AIOBJ.sermon: text1 / text2 / priest / enabled hold its hired helper); the hint table he_Hints_arr (0x6fa260, HEHINT), the tip
    order he_TipOrder_gzu2 (0x6fa1e0) and the tip texts TXT_HINTS_D (0x1442430) are typed (the scene, voice and activity
    names are string literals of he / he_b, not objects). AIJOB's fields between
    0x14 and 0xac are named only as the message's words; a member added to AIJOB / AIMSG / G28REC can flip other
@@ -162,7 +162,7 @@ typedef struct
   AIJOB *ev;    /* 0x8, the attack event */
   AIJOB *found; /* 0xc, the watch event that saw it, 0 at the start */
 } HEDETECT;
-typedef union HESOLDMSG { /* the data of the sys message 4 he_RunSale sends: an hour from now as AITIME, of
+typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade sends: an hour from now as AITIME, of
                              which the building and the object overwrite the first 8 bytes (the
                              original's order) */
   AITIME due;
@@ -243,7 +243,7 @@ int gm_SumListMoney(
     void *
         list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocTheft pushes only the list */
 #define HE_BARD_MARK                                                           \
-  0x68427244 /* 'DrBh': he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
+  'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
   0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
@@ -260,7 +260,7 @@ typedef struct
   0x700408 /* the partner-chain flags the plunder event's victim search passes \
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
-  0x66675073 /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+  'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 /* 0x53d430, the allocation handler of an event of an unknown type (debug text only) */
 
 void he_AllocNone(AIJOB *e) {
@@ -282,7 +282,7 @@ void he_RunNone(AIJOB *e) {
 int he_InitEvents(void) {
   if (he_SetEventHandlers(0, he_AllocNone, he_RunNone) != 0)
     return 1;
-  if (he_SetEventHandlers(1, he_NoHandler, he_NoHandler) != 0)
+  if (he_SetEventHandlers(HE_HISTORIE, he_NoHandler, he_NoHandler) != 0)
     return 1;
   if (he_RegisterEventTypes22() != 0)
     return 1;
@@ -618,7 +618,7 @@ int he_ShowNews(int pid, int from, char *text, int tflags, int news,
   memset(&msg, 0, sizeof(msg));
   msg.to = pid;
   msg.fromId = from;
-  msg.type = 0x11;
+  msg.type = HE_MESSAGEBOX;
   msg.flags = 9;
   msg.arg[0] = news;
   msg.textFlags = fl;
@@ -646,7 +646,7 @@ void he_MessageBoxQuickjump(int pid, int from, char *text, int tflags, int news,
   unsigned char fl;
 
   memset(&msg, 0, sizeof(msg));
-  msg.type = 0x11;
+  msg.type = HE_MESSAGEBOX;
   msg.to = pid;
   msg.fromId = from;
   msg.flags = 9;
@@ -739,7 +739,7 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
   ev->exSlot = -1;
   for (k = 0; k < 8; k++)
     ev->ids[k] = msg->ids[k];
-  memcpy(ev->tail, msg->arg, 0xa0); /* the arguments 0x58..0xf8 */
+  memcpy(ev->tail, msg->arg, sizeof(ev->tail)); /* the arguments 0x58..0xf8 */
   he_AllocHandlersTbl[msg->type](ev);
   he_EventCnt++;
   return ev;
@@ -1040,37 +1040,37 @@ void he_AddEventGfxInfo(AIJOB *ev) {
   if (ev->gfx != 0)
     return;
   switch ((unsigned char)ev->kind) {
-  case 0x1b:
+  case HE_GEB_VERKAUFEN:
     b = gm_FindBuildingById(ev->bldId);
     if (b != 0)
       he_CreateGfxInfo(ev, "he_muenze", b->object);
     break;
-  case 0x1c:
+  case HE_GEB_RENOVIEREN:
     b = gm_FindBuildingById(ev->bldId);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_hammer_gold", b->object);
     break;
-  case 0x1e:
+  case HE_GEB_UPGRADEN:
     b = gm_FindBuildingById(ev->bldId);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_saege_hammer_gold", b->object);
     break;
-  case 0x1f:
+  case HE_GEB_RAUM_UPGRADEN:
     b = gm_FindBuildingById(ev->bldId);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_plus_hammer", b->object);
     break;
-  case 2:
+  case HE_UPGRADE_DUMMY:
     b = gm_FindBuildingById(ev->from);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_plus_hammer", b->object);
     break;
-  case 0x40:
+  case HE_GEB_SPIONAGE:
     b = gm_FindBuildingById(ev->bldId);
     if (b != 0 && b->object != 0 && ev->chr == ai_PlayerId)
       he_CreateGfxInfo(ev, "he_fernglas", b->object);
     break;
-  case 0x35:
+  case HE_PAMPHLET:
     ch = (unsigned short *)gm_FindChar(ev->idbc);
     if (ch != 0 && *ch == ai_PlayerId && d3_CurrentScene == 0) {
       o = d3_FindObject(0, 0x40, 0, "ob_SCHWARZES_BRETT");
@@ -1078,7 +1078,7 @@ void he_AddEventGfxInfo(AIJOB *ev) {
         he_CreateGfxInfo(ev, "he_ausrufezeichen", o);
     }
     break;
-  case 0x6b:
+  case HE_BARDE:
     if (ev->stage == 2 && d3_CurrentScene == 0 &&
         (ai_Chars[ai_PlayerId].flags1c8 & 0x20000) == 0) {
       o = d3_FindObject(0, 0x40, 0, "ob_TRIBUENE");
@@ -1086,12 +1086,12 @@ void he_AddEventGfxInfo(AIJOB *ev) {
         he_CreateGfxInfo(ev, "he_ausrufezeichen", o);
     }
     break;
-  case 0x1a:
+  case HE_PRUEGEL:
     b = gm_FindBuildingById(ev->bldd0);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_schlaege", b->object);
     break;
-  case 4:
+  case HE_PRODUKTION:
     if (ev->chr == ai_PlayerId && ev->argc8 != 0) {
       b = gm_FindBuildingById(ev->idbc);
       if (b != 0 && b->object != 0)
@@ -1144,30 +1144,30 @@ void he_RecheckEventPerson(AIJOB *ev) {
   if (ai_Chars[us].health > 0)
     return;
   switch ((unsigned char)ev->kind) {
-  case 0x16:
-  case 0x18:
-  case 0x19:
-  case 0x1a:
-  case 0x2d:
-  case 0x2e:
-  case 0x2f:
-  case 0x35:
-  case 0x36:
-  case 0x37:
-  case 0x38:
-  case 0x41:
-  case 0x45:
-  case 0x46:
-  case 0x47:
-  case 0x4a:
-  case 0x4b:
-  case 0x5e:
-  case 0x5f:
-  case 0x60:
-  case 0x69:
-  case 0x6a:
-  case 0x6f:
-  case 0x7e:
+  case HE_SPIELER_TRAINIEREN:
+  case HE_SPIONAGE:
+  case HE_SABOTAGE:
+  case HE_PRUEGEL:
+  case HE_DROHEN_MSG:
+  case HE_DROHEN:
+  case HE_ANSCHWAERZEN_MSG:
+  case HE_PAMPHLET:
+  case HE_FEST_MSG:
+  case HE_FEST:
+  case HE_GELAGE:
+  case HE_WERBUNG:
+  case HE_ERPRESSUNG:
+  case HE_BELEIDIGUNG_MSG:
+  case HE_BELEIDIGUNG:
+  case HE_RANDOM_GESELLE:
+  case HE_FURCHT_EINFLOESSEN:
+  case HE_BERUFSAUSBILDUNG:
+  case HE_UNI:
+  case HE_TALENT_SPIELER:
+  case HE_TITEL_VERGABE:
+  case HE_AMT_VERGABE:
+  case HE_GELIEBTE:
+  case HE_MEISTER_PRUEFUNG_FRAGE:
     break;
   default:
     return;
@@ -1345,29 +1345,29 @@ void he_PostEvent6b(void) { HE_ONCE(0x6b) }
 /* 0x53f100, posts the event 0x7a (once) */
 
 void he_PostEvent7a(void) { HE_ONCE(0x7a) }
-/* 0x53f190, posts the tavern event 0x2b for every building of kind 5 / 7 that has none yet (the message's fromId is the
+/* 0x53f190, posts the church service event 0x2b (HE_GOTTESDIENST) for every church (gt_KIRCHE) that has none yet (the message's fromId is the
    building); once one building has its event, the rest of the walk posts nothing */
-void he_PostEvent2b(void) {
+void he_PostChurchServices(void) {
   AIMSG m;
   int found = 0;
   AIJOB *ev;
   AIBLD *b;
 
   memset(&m, 0, sizeof(m));
-  for (b = gm_BuildQuery(1, 5, 7); b != 0; b = gm_BuildNext()) {
-    for (ev = he_FindEvent(1, 0, 0x2b); ev != 0; ev = he_NextEvent()) {
+  for (b = gm_BuildQuery(1, 5, gt_KIRCHE); b != 0; b = gm_BuildNext()) {
+    for (ev = he_FindEvent(1, 0, HE_GOTTESDIENST); ev != 0; ev = he_NextEvent()) {
       if (ev->from == b->id) {
         found = 1;
         break;
       }
     }
     if (!found) {
-      m.type = 0x2b;
+      m.type = HE_GOTTESDIENST;
       m.time = ai_Time_rec;
       m.flags = 2;
       m.to = ai_PlayerChar->netId;
       m.fromId = b->id;
-      m.tavern.mode = 0;
+      m.service.mode = 0;
       cm_SendLongMessage(&m);
     }
   }
@@ -1376,18 +1376,18 @@ void he_PostEvent2b(void) {
 void he_PostPlayerEvents86a2(void) {
   AIMSG m;
 
-  if (he_FindEvent(1, 0, 0x86) == 0) {
+  if (he_FindEvent(1, 0, HE_BEWERBER) == 0) {
     memset(&m, 0, sizeof(m));
-    m.type = 0x86;
+    m.type = HE_BEWERBER;
     m.to = ai_PlayerChar->netId;
     m.fromId = -1;
     m.flags = 2;
     m.time = ai_Time_rec;
     cm_SendLongMessage(&m);
   }
-  if (he_FindEvent(1, 0, 0xa2) == 0) {
+  if (he_FindEvent(1, 0, HE_HANSE_POLITIK) == 0) {
     memset(&m, 0, sizeof(m));
-    m.type = 0xa2;
+    m.type = HE_HANSE_POLITIK;
     m.to = ai_PlayerChar->netId;
     m.fromId = -1;
     m.flags = 2;
@@ -1401,13 +1401,13 @@ void he_PostWorkshopEvents98(void) {
   AIBLD *b;
   AICHAR *o;
 
-  for (b = gm_BuildQuery(1, 5, 0x1e); b != 0; b = gm_BuildNext()) {
+  for (b = gm_BuildQuery(1, 5, gt_DOMIZIL); b != 0; b = gm_BuildNext()) {
     AIMSG m;
 
-    if (he_FindEvent(2, 0, 0x98, 3, b->id) == 0 &&
+    if (he_FindEvent(2, 0, HE_ALCHIMIST_LABOR, 3, b->id) == 0 &&
         (o = ahm_OwnerChar(b)) != 0) {
       memset(&m, 0, sizeof(m));
-      m.type = 0x98;
+      m.type = HE_ALCHIMIST_LABOR;
       m.to = o->netId;
       m.fromId = b->id;
       m.flags = 2;
@@ -1426,17 +1426,17 @@ void he_InnStaffLeave(void) {
   int k;
   int *p;
 
-  f = gm_BuildQuery(1, 5, 0x16);
+  f = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (f != 0) {
-    r = gm_Query(f->objList, 1, 0, 0x120);
-    if (r != 0 && (r = gm_Query(r->list, 1, 0, 0x12d)) != 0) {
+    r = gm_Query(f->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
+    if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_STAMMTISCH)) != 0) {
       p = r->seats;
       for (k = 4; k != 0; k--) {
         if (*p != -1 &&
             ((o = gm_FindChar(*p)) == 0 || o->health == 0 || o->kind == 0xf)) {
           G17TABLEMSG arg;
 
-          arg.op = 0x6c656176;
+          arg.op = 'leav';
           arg.bldId = f->id;
           arg.charId = *p;
           cm_BeginGroup("stammtisch supervisor");
@@ -1456,15 +1456,15 @@ void he_ClearInnDarkCorner(void) {
   AIBLD *f;
   AIOBJ *r;
 
-  f = gm_BuildQuery(1, 5, 0x16);
+  f = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
   while (f != 0) {
-    r = gm_Query(f->objList, 1, 0, 0x120);
-    if (r != 0 && (r = gm_Query(r->list, 1, 0, 300)) != 0 &&
+    r = gm_Query(f->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
+    if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
         ai_Time_rec.year - r->cornerYear > 1) {
       int arg
           [5]; /* the 0x14-byte record cm_SendScriptMessage copies; arg[4] left unset */
 
-      arg[0] = 0x636c6572;
+      arg[0] = 'cler';
       arg[2] = f->id;
       arg[1] = -1;
       arg[3] = -1;
@@ -1741,7 +1741,7 @@ void he_SpawnFounders(void) {
         cnt[bt->kind]++;
         if (b->owner == 0xffff || b->owner == ai_PlayerChar->id)
           own[bt->kind]++;
-        else if (bt->kind == 7) {
+        else if (bt->kind == gt_KIRCHE) {
           if (ai_Chars[b->owner].faith == 0)
             n7a++;
           else
@@ -2027,7 +2027,7 @@ void he_SpawnFounders(void) {
         for (i = 0, b = ai_lpBuildings; i < 0x100; i++, b++) {
           if (b->type != 0) {
             bt = &ai_BTypesPtr[b->type];
-            if (bt->kind == 7 &&
+            if (bt->kind == gt_KIRCHE &&
                 (b->owner == 0xffff || b->owner == ai_PlayerChar->id)) {
               HE_OFFER_FOUND(7);
               break;
@@ -2144,10 +2144,10 @@ void he_PostEvent67(void) {
   int n, amt, pick;
 
   if (ai_Time_rec.year >= 8 && util_Random(4) == 0 &&
-      he_FindEvent(1, 0, 0x67) == 0) {
-    a = gm_BuildQuery(1, 0, 0x20);
-    b = gm_BuildQuery(1, 0, 0x1e);
-    c = gm_BuildQuery(1, 0, 0x1f);
+      he_FindEvent(1, 0, HE_PACHT) == 0) {
+    a = gm_BuildQuery(1, 0, gb_MINE);
+    b = gm_BuildQuery(1, 0, gb_WALDSTUECK);
+    c = gm_BuildQuery(1, 0, gb_STEINBRUCH);
     n = 0;
     if (a != 0 && a->owner == ai_PlayerChar->id)
       cand[n++] = a;
@@ -2161,7 +2161,7 @@ void he_PostEvent67(void) {
       f = cand[pick];
       amt = (int)((f->earnings + f->daySum) *
                   (((5 - dec.cur) * 0.1f + 0.7f) * 0.5f));
-      m.type = 0x67;
+      m.type = HE_PACHT;
       m.time = ai_Time_rec;
       m.to = ai_PlayerChar->netId;
       m.fromId = f->id;
@@ -2186,7 +2186,7 @@ void he_InnReport(void) {
   int none, noneW, guests, served;
   char buf1[512], buf2[512];
 
-  for (b = gm_BuildQuery(1, 5, 0x16); b != 0; b = gm_BuildNext()) {
+  for (b = gm_BuildQuery(1, 5, gt_WIRTSHAUS); b != 0; b = gm_BuildNext()) {
     owner = b->owner;
     if (owner != 0xffff && (b->flags5a & 1) == 0) {
       none = 0;
@@ -2218,7 +2218,7 @@ void he_InnReport(void) {
 /* 0x540fe0, the daily event checks */
 
 void he_DailyEventChecks(void) {
-  he_PostEvent2b();
+  he_PostChurchServices();
   he_PostPlayerEvents86a2();
   he_PostEvent67();
   he_ClearInnDarkCorner();
@@ -2231,7 +2231,7 @@ void he_DailyEventChecks(void) {
 void he_PostEvent3a(void) {
   AIMSG m;
 
-  m.type = 0x3a;
+  m.type = HE_SIM_PERSONAL;
   m.fromId = -1;
   m.flags = 1;
   m.to = ai_Chars[ai_PlayerId].netId;
@@ -2243,10 +2243,10 @@ void he_PostEvent3b(void) {
   AIMSG m;
   AIJOB *ev;
 
-  ev = he_FindEvent(1, 0, 0x3b);
+  ev = he_FindEvent(1, 0, HE_MARKT_SUPERVISOR);
   if (ev != 0)
     he_FreeEvent(ev);
-  m.type = 0x3b;
+  m.type = HE_MARKT_SUPERVISOR;
   m.fromId = -1;
   m.flags = 1;
   m.to = ai_Chars[ai_PlayerId].netId;
@@ -2260,10 +2260,10 @@ void he_PostEvent73(void) {
   AIMSG m;
   AIJOB *r;
 
-  r = he_FindEvent(1, 0, 0x73);
+  r = he_FindEvent(1, 0, HE_NACHTWAECHTER);
   if (r != 0)
     he_FreeEvent(r);
-  m.type = 0x73;
+  m.type = HE_NACHTWAECHTER;
   m.to = ai_PlayerChar->netId;
   m.fromId = -1;
   m.flags = 1;
@@ -2276,10 +2276,10 @@ void he_PostEventA6(void) {
   AIMSG m;
   AIJOB *ev;
 
-  ev = he_FindEvent(1, 0, 0xa6);
+  ev = he_FindEvent(1, 0, HE_STADTWACHE_STREIFE);
   if (ev != 0)
     he_FreeEvent(ev);
-  m.type = 0xa6;
+  m.type = HE_STADTWACHE_STREIFE;
   m.fromId = -1;
   m.flags = 1;
   m.to = ai_Chars[ai_PlayerId].netId;
@@ -2366,7 +2366,7 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
     if (c->scene != 0 && c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
     memset(&m, 0, sizeof(m));
-    m.type = 0x71;
+    m.type = HE_DIE_PLAYER;
     if (ev != 0)
       m.to = ai_Chars[ev->chr].netId;
     else
@@ -2441,7 +2441,7 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
                              0, 0);
     }
     memset(&m, 0, sizeof(m));
-    m.type = 0x71;
+    m.type = HE_DIE_PLAYER;
     if (ev != 0)
       m.to = ai_Chars[ev->chr].netId;
     else
@@ -2465,19 +2465,19 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Unfall");
     if (boss->kind != 6 && boss->kind != 7)
       return;
-    txt_Format(buf, TXT_NEV_ARBEITER_KRANK_GEHT, c->id, bld, disease + 0x1626);
+    txt_Format(buf, TXT_NEV_ARBEITER_KRANK_GEHT, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
     he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1, 0,
                            0);
     return;
   }
   if (boss->kind != 6 && boss->kind != 7)
     return;
-  txt_Format(buf, TXT_NEV_ARBEITER_KRANK, c->id, bld, disease + 0x1626);
+  txt_Format(buf, TXT_NEV_ARBEITER_KRANK, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
   he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1, 0,
                          0);
 }
 /* 0x541a50, the run handler of the event types 0x29 / 0x2f / 0x25: sets the event's end clock (AIJOB.end) to
-   ai_Time_rec, so it is due at once. The TL defines it in he_person (tl:0x5318e0, before he_RunMasterExam; the TL's
+   ai_Time_rec, so it is due at once. The TL defines it in he_person (tl:0x5318e0, before he_RunDenounceMsg; the TL's
    he_CharIllness tl:0x52fdf0 ends at he_AllocStammtisch tl:0x530070) */
 #ifndef DCP_TARGET_tl
 void he_RunDueNow(AIJOB *ev) { ev->end = ai_Time_rec; }
@@ -2487,7 +2487,7 @@ void he_RunDueNow(AIJOB *ev) { ev->end = ai_Time_rec; }
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);
 void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
-void ai_ShowTavernHelperNews(struct AICHAR *param_1, struct AICHAR *param_2,
+void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
                              int param_3);
 unsigned int ai_MarriageTest(int param_1, int param_2);
 void gm_ChangeRelationToJobs(unsigned short a, int b);

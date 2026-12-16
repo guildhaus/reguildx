@@ -207,6 +207,20 @@ int ai_DecideTwoNearChars(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 }
 /* 0x4a8d20, decide callback: p (money >= 3) picks a character within 32..49 units, into m (kind 7) */
 
+#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between ai_DecideTwoNearChars and ai_DecideNearChar), the minimum that has the fitted key (32, 3):
+   3 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_aip_1(int *p, int a) {
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+}
+#endif
 int ai_DecideNearChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
@@ -370,7 +384,7 @@ int ai_DecideSuitor(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   unsigned int fl;
 
   if (ai_Time_rec.year % 4 == p->netId % 4 && gm_FindChar(p->relatives[0]) == 0) {
-    for (r = he_FindEvent(1, 0, 0x41); r != 0; r = he_NextEvent()) {
+    for (r = he_FindEvent(1, 0, HE_WERBUNG); r != 0; r = he_NextEvent()) {
       if (r->partner2 == p->netId)
         return 0;
       if (r->partner1 == p->netId)
@@ -514,6 +528,35 @@ int ai_DecideFarChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 /* 0x4a9660, decide callback: p (not flagged 0x40000, money >= 8) picks a character within 18..33 units who
    holds an office, into m (kind 7) */
 
+#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between ai_DecideFarChar and ai_DecideCloseChar), the minimum that has the fitted key (80, 0):
+   19 stores through p */
+void icf_aip_2(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  p[7] = a;
+  p[8] = a;
+  p[9] = a;
+  p[10] = a;
+  p[11] = a;
+  p[12] = a;
+  p[13] = a;
+  p[14] = a;
+  p[15] = a;
+  p[16] = a;
+  p[17] = a;
+  p[18] = a;
+}
+#endif
 int ai_DecideCloseChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
@@ -641,7 +684,7 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   n2 = 0;
   ctx.partner = 0;
   if ((p->flags1c8 & 0x100) != 0) {
-    for (j = he_FindEvent(1, 0, 0x45); j != 0; j = he_NextEvent()) {
+    for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
       if (j->partner1 == p->netId) {
         ctx.partner = gm_FindChar(j->partner2);
         break;
@@ -774,7 +817,7 @@ int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
     if ((p->flags1c8 & 0x100) != 0 && in->arg == 4) {
-      for (j = he_FindEvent(1, 0, 0x45); j != 0; j = he_NextEvent()) {
+      for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
         if (j->partner1 == p->netId) {
           ctx.partner = gm_FindChar(j->partner2);
           goto found;
@@ -841,7 +884,7 @@ int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   n2 = 0;
   ctx.partner = 0;
   if ((p->flags1c8 & 0x100) != 0) {
-    for (j = he_FindEvent(1, 0, 0x45); j != 0; j = he_NextEvent()) {
+    for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
       if (j->partner1 == p->netId) {
         ctx.partner = gm_FindChar(j->partner2);
         break;
@@ -939,7 +982,7 @@ int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
     if ((p->flags1c8 & 0x100) != 0 && in->arg == 4) {
-      for (j = he_FindEvent(1, 0, 0x45); j != 0; j = he_NextEvent()) {
+      for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
         if (j->partner1 == p->netId) {
           ctx.partner = gm_FindChar(j->partner2);
           goto found;
@@ -1079,8 +1122,8 @@ int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
   o = gm_FindChar(m->ref);
   if (o == 0)
     return 0;
-  gm_BuildQuery(1, 5, 10);
-  msg.type = 0x35;
+  gm_BuildQuery(1, 5, gt_MARKTPLATZ);
+  msg.type = HE_PAMPHLET;
   msg.to = p->netId;
   msg.fromId = msg.to;
   msg.flags = 2;
@@ -1106,7 +1149,7 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
     return 0;
   cm_BeginGroup("aip_ExecDrohen");
   if (util_RandomF() + gm_Mix(p, o, 4) >= 1.0f) {
-    msg.type = 0x2e;
+    msg.type = HE_DROHEN;
     msg.to = o->netId;
     msg.fromId = -1;
     msg.flags = 2;
@@ -1128,7 +1171,7 @@ int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   msg.arg[1] = p->netId;
   msg.arg[0] = m->ref;
   msg.arg[2] = m->arg;
-  msg.type = 0x2f;
+  msg.type = HE_ANSCHWAERZEN_MSG;
   msg.fromId = -1;
   msg.flags = 1;
   msg.time = ai_Time_rec;
@@ -1156,9 +1199,9 @@ int ai_TrustedOfTwo(AICHAR *p, AICHAR *b, AICHAR *c, int *k) {
   wc = gm_GetSkill(c, 4);
   x1 = db * 0.66 + wb * 0.34;
   x2 = dc * 0.66 + wc * 0.34;
-  if (ai_InventoryHas(b, 0x2be) != 0)
+  if (ai_InventoryHas(b, ob_DUFT_DER_WILLFAEHRIGKEIT) != 0)
     db += 0.2f;
-  if (ai_InventoryHas(c, 0x2be) != 0)
+  if (ai_InventoryHas(c, ob_DUFT_DER_WILLFAEHRIGKEIT) != 0)
     dc += 0.2f;
   if (abs((int)(db - dc)) * 0.66 > abs((int)(wb - wc)) * 0.33)
     *k = 1;
@@ -1189,7 +1232,7 @@ int ai_TrustedOfFour(unsigned char k, AICHAR *p, int *ids, int *out) {
       sc[i] = -1000.0f;
     } else {
       sc[i] = gm_Liking(c[i]->id, p->id, 1) + f;
-      if (ai_InventoryHas(c[i], 0x2be) != 0)
+      if (ai_InventoryHas(c[i], ob_DUFT_DER_WILLFAEHRIGKEIT) != 0)
         sc[i] += 0.2f;
       if ((c[i]->flags1cc & AIPER_F1CC_DISTRUST) != 0)
         sc[i] -= 0.2f;
@@ -1235,12 +1278,12 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
   AIBLD *bld;
   AIOBJ *o, *o2;
 
-  for (bld = gm_BuildQuery(2, 4, p->id, 5, 0x16); bld != 0;
+  for (bld = gm_BuildQuery(2, 4, p->id, 5, gt_WIRTSHAUS); bld != 0;
        bld = gm_BuildNext()) {
     if (ai_BTypesPtr[bld->type].cap247 > 1 &&
-        (o = gm_Query(bld->objList, 1, 0, 0x120)) != 0 &&
-        (o2 = gm_Query(o->list, 1, 0, 300)) != 0 &&
-        he_FindEvent(2, 0, 0x74, 3, bld->id) == 0) {
+        (o = gm_Query(bld->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
+        (o2 = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
+        he_FindEvent(2, 0, HE_DUNKLE_ECKE, 3, bld->id) == 0) {
       a->kind = 4;
       a->ref = bld->id;
       b->kind = 1;
@@ -1257,7 +1300,7 @@ int ai_ExecMessage74(AICHAR *p, AIARG *a, AIARG *b) {
   AIMSG msg;
 
   AI_ZERO(&msg, sizeof(msg));
-  msg.type = 0x74;
+  msg.type = HE_DUNKLE_ECKE;
   msg.flags = 2;
   msg.to = p->netId;
   msg.fromId = a->ref;
@@ -1293,13 +1336,13 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
     money = gm_GetGoodsValue(p);
     memset(shops, 0, sizeof(shops));
     n = 0;
-    bld = gm_BuildQuery(1, 5, 0x16);
+    bld = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
     if (bld != 0) {
       do {
         if (bld->owner != 0xffff && bld->owner != p->id &&
             ai_BTypesPtr[bld->type].cap247 > 1 &&
-            (o = gm_Query(bld->objList, 1, 0, 0x120)) != 0 &&
-            (o = gm_Query(o->list, 1, 0, 300)) != 0) {
+            (o = gm_Query(bld->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
+            (o = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE)) != 0) {
           shops[n].bld = bld;
           shops[n].obj = o;
           n++;
@@ -1353,10 +1396,10 @@ int ai_ExecBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   bld = gm_BuildQuery(1, 1, b->ref);
   if (bld == 0)
     return 0;
-  o = gm_Query(bld->objList, 1, 0, 0x120);
+  o = gm_Query(bld->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
   if (o == 0)
     return 0;
-  o = gm_Query(o->list, 1, 0, 300);
+  o = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE);
   if (o == 0)
     return 0;
   i = 0;
@@ -1369,7 +1412,7 @@ int ai_ExecBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   } while (i < 3);
   if (i == 3)
     return 0;
-  rec[0] = 0x62757920; /* 'buy ' */
+  rec[0] = 'buy ';
   rec[2] = bld->id;
   rec[1] = p->netId;
   rec[3] = a->ref;
@@ -1415,8 +1458,8 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
     return 0;
   b = ai_lpBuildings;
   for (i = 0x100; i != 0; i--) {
-    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == 0x1f &&
-        gm_Query(b->objList, 2, 6, 0, 0x27c) != 0) {
+    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
+        gm_Query(b->objList, 2, 6, 0, ob_AELTESTENHAUT) != 0) {
       if (best == 0) {
         best = b;
         bestv = gm_BathObjectCount(b);
@@ -1519,8 +1562,8 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     return 0;
   b = ai_lpBuildings;
   for (i = 0x100; i != 0; i--) {
-    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == 0x1f &&
-        gm_Query(b->objList, 2, 6, 0, 0x28a) != 0) {
+    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
+        gm_Query(b->objList, 2, 6, 0, ob_WAHRSAGERWAGEN) != 0) {
       if (best == 0) {
         best = b;
         bestv = gm_CurseObjectCount(b);
@@ -1568,7 +1611,7 @@ int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.time = ai_Time_rec;
-  msg.type = 0x9d;
+  msg.type = HE_ZIGEUNER_BESUCH;
   msg.fromId = -1;
   msg.flags = 2;
   msg.arg[0] = m->ref2;
@@ -1596,7 +1639,7 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     for (i = 0x100; i != 0; i--) {
       if (b->type != 0 && b->owner == p->id) {
         bt = &ai_BTypesPtr[b->type];
-        if (bt->kind == 0x1f && gm_Query(b->objList, 2, 6, 0, 0x27f) != 0 &&
+        if (bt->kind == gt_ZIGEUNERLAGER && gm_Query(b->objList, 2, 6, 0, ob_ZIRKUSZELT) != 0 &&
             ai_FindCurseEvent(b) == 0) {
           if (best == 0) {
             k = bt->cap247 != 2 ? 4 : 7;
@@ -1646,7 +1689,7 @@ int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.fromId = m->ref;
-  msg.type = 0xa0;
+  msg.type = HE_PROZESS_SZENE;
   msg.time = ai_Time_rec;
   msg.flags = 2;
   msg.arg[0] = m->ref2;
@@ -1672,8 +1715,8 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
     return 0;
   b = ai_lpBuildings;
   for (i = 0; i < 0x100; i++, b++) {
-    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == 0x1f &&
-        gm_Query(b->objList, 2, 6, 0, 0x276) != 0) {
+    if (b->type != 0 && b->owner == p->id && ai_BTypesPtr[b->type].kind == gt_ZIGEUNERLAGER &&
+        gm_Query(b->objList, 2, 6, 0, ob_AELTESTENWAGEN) != 0) {
       flags = PARTNER_FLAGS_ANY;
       if (ai_PickPartnerChain(p, 1, (int *)&flags, 0.0f,
                               (float)util_Random(0x20) + 25.0f, &id) == 0)

@@ -344,14 +344,14 @@ AIOBJ *gm_HomeObject(AIBLD *bld) {
   char *type;
 
   type = (char *)ai_BTypesPtr + bld->type * 0x24d;
-  if (*type == 1)
-    o = gm_Query(bld->objList, 1, o, 0x12);
-  else if (*type == 2)
-    o = gm_Query(bld->objList, 1, 0, 0x13);
-  else if (*type == 0x1d)
-    o = gm_Query(bld->objList, 1, 0, 0xfd);
-  else if (*type == 0x16)
-    o = gm_Query(bld->objList, 1, 0, 0x120);
+  if (*type == gt_PERSONALWOHNUNG)
+    o = gm_Query(bld->objList, 1, o, ob_WOHN_UND_SCHLAFRAUM);
+  else if (*type == gt_WOHNUNG)
+    o = gm_Query(bld->objList, 1, 0, ob_ARBEITSZIMMER);
+  else if (*type == gt_FRIEDHOF)
+    o = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
+  else if (*type == gt_WIRTSHAUS)
+    o = gm_Query(bld->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
   return o;
 }
 

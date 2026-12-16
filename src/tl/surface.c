@@ -270,7 +270,7 @@ int d2_BlitPartD3D(int sx, int sy, int w, int h, D2SURF *src, int x, int y, D2SU
     d8_Device->lpVtbl->SetStreamSource(d8_Device, 0, d2_ShapeVB, 0x1c);
     d8_Device->lpVtbl->SetVertexShader(d8_Device, D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
     d3_SetBlendState(0xfe, 0, 0, 1, 1);
-    d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 0);
+    d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_FALSE);
     vp.Width = dst->texW;
     vp.Height = dst->texH;
     vp.X = 0;
@@ -278,13 +278,13 @@ int d2_BlitPartD3D(int sx, int sy, int w, int h, D2SURF *src, int x, int y, D2SU
     vp.MaxZ = 1.0f;
     vp.MinZ = 0.0f;
     if (d2_RenderTarget->lpVtbl->BeginScene(d2_RenderTarget, dst->surf, &vp) >= 0) {
-      d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 0);
+      d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_FALSE);
       d8_Device->lpVtbl->Clear(d8_Device, 0, NULL, D3DCLEAR_TARGET, 0xff, 1.0f, 0);
       d8_Device->lpVtbl->SetTexture(d8_Device, 0, (LPDIRECT3DBASETEXTURE8)src->tex);
       d8_Device->lpVtbl->DrawPrimitive(d8_Device, D3DPT_TRIANGLELIST, 0, 2);
       d2_RenderTarget->lpVtbl->EndScene(d2_RenderTarget);
     }
-    d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, 1);
+    d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_ZENABLE, D3DZB_TRUE);
     return 1;
   } else {
     LPDIRECT3DSURFACE8 ss, ds;
@@ -384,70 +384,6 @@ void d2_BlitPart(int sx, int sy, int w, int h, D2SURF *src, int x, int y, D2SURF
   d2_BlitPartMode(sx, sy, w, h, src, x, y, dst, 0);
 }
 
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between d2_BlitPart and d2_BlitPartFromDD) are ours, the
-   minimum that has the fitted key (240, 22): 34 stores through p, 22 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_surface_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  p[15] = a;
-  p[16] = a;
-  p[17] = a;
-  p[18] = a;
-  p[19] = a;
-  p[20] = a;
-  p[21] = a;
-  p[22] = a;
-  p[23] = a;
-  p[24] = a;
-  p[25] = a;
-  p[26] = a;
-  p[27] = a;
-  p[28] = a;
-  p[29] = a;
-  p[30] = a;
-  p[31] = a;
-  p[32] = a;
-  p[33] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-}
 /* tl:0x468a10, blits the part (sx, sy, w, h) of the Direct3D texture img to (x, y) of surf through a D2SURF that
    wraps img (the d2 views' texture uploads call it); 1 on success */
 int d2_BlitPartFromDD(int sx, int sy, int w, int h, LPDIRECT3DTEXTURE8 img, int x, int y, D2SURF *surf) {

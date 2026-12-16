@@ -639,6 +639,17 @@ void d3iot_LoadTexSet(char *name, char **out, int *w, int *h) {
    -32, measured) and the material loop counting with k (+4 value numbers)
    put it at 0x801 (round 45, c1ids solve). */
 
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between d3iot_LoadTexSet and d3iot_LoadBGF), the minimum that has the fitted key (16, 2):
+   2 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_d3_io_t_1(int *p, int a) {
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+}
 D3BGF *d3iot_LoadBGF(char *path, char *name, char *texnames, int ntexsets,
                      int ntex) {
   D3BGF *m = 0;
@@ -1010,7 +1021,7 @@ D3PATH *d3_LoadObjectAnim(char *file, D3OBJECT *obj, char reload) {
     f = vfs_Tfopen(path, "rb", vfs_Root);
     bio_rd_i(f, &magic);
     if (magic == 0x3a610001) {
-      p = mem_Alloc(0x44, "d3_io:ObjAnim");
+      p = mem_Alloc(sizeof(D3PATH), "d3_io:ObjAnim");
       bio_rd_i(f, &p->nkeys);
       bio_rd_i(f, &p->flags);
       p->flags.c5 = 0;

@@ -98,10 +98,10 @@ int gv_WriteAvatars(struct VFSFILE *f) {
   n = 0x20;
   if (f == 0)
     return 0;
-  if (vfs_fwrite(&n, 4, 1, f) == 0)
+  if (vfs_fwrite(&n, sizeof(n), 1, f) == 0)
     return 0;
   for (i = 0; i < n; i++) {
-    if (vfs_fwrite(&gv_Avatars[i].id, 4, 1, f) == 0)
+    if (vfs_fwrite(&gv_Avatars[i].id, sizeof(gv_Avatars[i].id), 1, f) == 0)
       return 0;
     if (vfs_fwrite(&gv_Avatars[i].used, 1, 1, f) == 0)
       return 0;
@@ -120,7 +120,7 @@ int gv_ReadAvatars(struct VFSFILE *f) {
 
   if (f == 0)
     return 0;
-  if (ls_Read(&n, 4, 1, f) == 0)
+  if (ls_Read(&n, sizeof(n), 1, f) == 0)
     return 0;
   if (n != 0x20)
     sprintf(buf, "Inconsisten Avatar count: <Expected: %i> <Found: %i>", 0x20,
@@ -128,7 +128,7 @@ int gv_ReadAvatars(struct VFSFILE *f) {
   for (i = 0; i < 0x20; i++)
     gv_Avatars[i].used = 0xff;
   for (i = 0; i < n; i++) {
-    if (ls_Read(&id, 4, 1, f) == 0)
+    if (ls_Read(&id, sizeof(id), 1, f) == 0)
       return 0;
     if (ls_Read(&used, 1, 1, f) == 0)
       return 0;
@@ -200,96 +200,96 @@ int gv_WriteEffects(struct VFSFILE *f) {
   GVEFFECT *e;
   SHOTREC *p;
 
-  if (vfs_fwrite(&gv_LastTime.year, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_LastTime.year, sizeof(gv_LastTime.year), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_LastTime.hour, 2, 1, f) <= 0)
+  if (vfs_fwrite(&gv_LastTime.hour, sizeof(gv_LastTime.hour), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_LastTime.min, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_LastTime.min, sizeof(gv_LastTime.min), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_LastTime.sec, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_LastTime.sec, sizeof(gv_LastTime.sec), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.bld, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_Cannon.bld, sizeof(gv_Cannon.bld), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.spare, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_Cannon.spare, sizeof(gv_Cannon.spare), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.camTarget, 12, 1, f) <= 0)
+  if (vfs_fwrite(&gv_Cannon.camTarget, sizeof(gv_Cannon.camTarget), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.sliderA, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_Cannon.sliderA, sizeof(gv_Cannon.sliderA), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.sliderB, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_Cannon.sliderB, sizeof(gv_Cannon.sliderB), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(&gv_Cannon.selected, 4, 1, f) <= 0)
+  if (vfs_fwrite(&gv_Cannon.selected, sizeof(gv_Cannon.selected), 1, f) <= 0)
     return 0;
   for (i = 0; i < 8; i++) {
     e = &gv_Effects[i];
-    if (vfs_fwrite(&e->id, 4, 1, f) <= 0)
+    if (vfs_fwrite(&e->id, sizeof(e->id), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&e->f08, 4, 1, f) <= 0)
+    if (vfs_fwrite(&e->f08, sizeof(e->f08), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&e->f0c, 4, 1, f) <= 0)
+    if (vfs_fwrite(&e->f0c, sizeof(e->f0c), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&e->f10, 4, 1, f) <= 0)
+    if (vfs_fwrite(&e->f10, sizeof(e->f10), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&e->f14, 4, 1, f) <= 0)
+    if (vfs_fwrite(&e->f14, sizeof(e->f14), 1, f) <= 0)
       return 0;
     p = &e->parts[0];
-    if (vfs_fwrite(&p->velStart, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->velStart, sizeof(p->velStart), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->vel, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->vel, sizeof(p->vel), 1, f) <= 0)
       return 0;
     if (vfs_fwrite(&p->posStart, 16, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->wind, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->wind, sizeof(p->wind), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->area, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->area, sizeof(p->area), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->mass, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->mass, sizeof(p->mass), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->energy, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->energy, sizeof(p->energy), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->state, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->state, sizeof(p->state), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->steps, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->steps, sizeof(p->steps), 1, f) <= 0)
       return 0;
     p = &e->parts[1];
-    if (vfs_fwrite(&p->velStart, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->velStart, sizeof(p->velStart), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->vel, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->vel, sizeof(p->vel), 1, f) <= 0)
       return 0;
     if (vfs_fwrite(&p->posStart, 16, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->wind, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->wind, sizeof(p->wind), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->area, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->area, sizeof(p->area), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->mass, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->mass, sizeof(p->mass), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->energy, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->energy, sizeof(p->energy), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->state, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->state, sizeof(p->state), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->steps, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->steps, sizeof(p->steps), 1, f) <= 0)
       return 0;
     p = &e->parts[2];
-    if (vfs_fwrite(&p->velStart, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->velStart, sizeof(p->velStart), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->vel, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->vel, sizeof(p->vel), 1, f) <= 0)
       return 0;
     if (vfs_fwrite(&p->posStart, 16, 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->wind, 16, 1, f) <= 0)
+    if (vfs_fwrite(&p->wind, sizeof(p->wind), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->area, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->area, sizeof(p->area), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->mass, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->mass, sizeof(p->mass), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->energy, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->energy, sizeof(p->energy), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->state, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->state, sizeof(p->state), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(&p->steps, 4, 1, f) <= 0)
+    if (vfs_fwrite(&p->steps, sizeof(p->steps), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(e->tail, 12, 1, f) <= 0)
+    if (vfs_fwrite(e->tail, sizeof(e->tail), 1, f) <= 0)
       return 0;
   }
   return 1;
@@ -304,105 +304,105 @@ int gv_ReadEffects(struct VFSFILE *f, int v) {
   GVEFFARG *q;
   SHOTREC *p;
 
-  if (ls_Read(&gv_LastTime.year, 4, 1, f) == 0)
+  if (ls_Read(&gv_LastTime.year, sizeof(gv_LastTime.year), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_LastTime.hour, 2, 1, f) == 0)
+  if (ls_Read(&gv_LastTime.hour, sizeof(gv_LastTime.hour), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_LastTime.min, 4, 1, f) == 0)
+  if (ls_Read(&gv_LastTime.min, sizeof(gv_LastTime.min), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_LastTime.sec, 4, 1, f) == 0)
+  if (ls_Read(&gv_LastTime.sec, sizeof(gv_LastTime.sec), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_Cannon.bld, 4, 1, f) == 0)
+  if (ls_Read(&gv_Cannon.bld, sizeof(gv_Cannon.bld), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_Cannon.spare, 4, 1, f) == 0)
+  if (ls_Read(&gv_Cannon.spare, sizeof(gv_Cannon.spare), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_Cannon.camTarget, 12, 1, f) == 0)
+  if (ls_Read(&gv_Cannon.camTarget, sizeof(gv_Cannon.camTarget), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_Cannon.sliderA, 4, 1, f) == 0)
+  if (ls_Read(&gv_Cannon.sliderA, sizeof(gv_Cannon.sliderA), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_Cannon.sliderB, 4, 1, f) == 0)
+  if (ls_Read(&gv_Cannon.sliderB, sizeof(gv_Cannon.sliderB), 1, f) == 0)
     return 0;
-  if (ls_Read(&gv_Cannon.selected, 4, 1, f) == 0)
+  if (ls_Read(&gv_Cannon.selected, sizeof(gv_Cannon.selected), 1, f) == 0)
     return 0;
   q = gv_EffectArgs;
   for (i = 0; i < 8; i++) {
     e = &gv_Effects[i];
-    if (ls_Read(&e->id, 4, 1, f) == 0)
+    if (ls_Read(&e->id, sizeof(e->id), 1, f) == 0)
       return 0;
-    if (ls_Read(&e->f08, 4, 1, f) == 0)
+    if (ls_Read(&e->f08, sizeof(e->f08), 1, f) == 0)
       return 0;
     if (v >= 0x10055) {
-      if (ls_Read(&e->f0c, 4, 1, f) == 0)
+      if (ls_Read(&e->f0c, sizeof(e->f0c), 1, f) == 0)
         return 0;
-      if (ls_Read(&e->f10, 4, 1, f) == 0)
+      if (ls_Read(&e->f10, sizeof(e->f10), 1, f) == 0)
         return 0;
     } else {
       e->f0c = 1.0f;
       e->f10 = 1.0f;
     }
-    if (ls_Read(&e->f14, 4, 1, f) == 0)
+    if (ls_Read(&e->f14, sizeof(e->f14), 1, f) == 0)
       return 0;
     p = &e->parts[0];
-    if (ls_Read(&p->velStart, 16, 1, f) == 0)
+    if (ls_Read(&p->velStart, sizeof(p->velStart), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->vel, 16, 1, f) == 0)
+    if (ls_Read(&p->vel, sizeof(p->vel), 1, f) == 0)
       return 0;
     if (ls_Read(&p->posStart, 16, 1, f) == 0)
       return 0;
-    if (ls_Read(&p->wind, 16, 1, f) == 0)
+    if (ls_Read(&p->wind, sizeof(p->wind), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->area, 4, 1, f) == 0)
+    if (ls_Read(&p->area, sizeof(p->area), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->mass, 4, 1, f) == 0)
+    if (ls_Read(&p->mass, sizeof(p->mass), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->energy, 4, 1, f) == 0)
+    if (ls_Read(&p->energy, sizeof(p->energy), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->state, 4, 1, f) == 0)
+    if (ls_Read(&p->state, sizeof(p->state), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->steps, 4, 1, f) == 0)
+    if (ls_Read(&p->steps, sizeof(p->steps), 1, f) == 0)
       return 0;
     p->time = d3_Time;
     p = &e->parts[1];
-    if (ls_Read(&p->velStart, 16, 1, f) == 0)
+    if (ls_Read(&p->velStart, sizeof(p->velStart), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->vel, 16, 1, f) == 0)
+    if (ls_Read(&p->vel, sizeof(p->vel), 1, f) == 0)
       return 0;
     if (ls_Read(&p->posStart, 16, 1, f) == 0)
       return 0;
-    if (ls_Read(&p->wind, 16, 1, f) == 0)
+    if (ls_Read(&p->wind, sizeof(p->wind), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->area, 4, 1, f) == 0)
+    if (ls_Read(&p->area, sizeof(p->area), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->mass, 4, 1, f) == 0)
+    if (ls_Read(&p->mass, sizeof(p->mass), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->energy, 4, 1, f) == 0)
+    if (ls_Read(&p->energy, sizeof(p->energy), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->state, 4, 1, f) == 0)
+    if (ls_Read(&p->state, sizeof(p->state), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->steps, 4, 1, f) == 0)
+    if (ls_Read(&p->steps, sizeof(p->steps), 1, f) == 0)
       return 0;
     p->time = d3_Time;
     p = &e->parts[2];
-    if (ls_Read(&p->velStart, 16, 1, f) == 0)
+    if (ls_Read(&p->velStart, sizeof(p->velStart), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->vel, 16, 1, f) == 0)
+    if (ls_Read(&p->vel, sizeof(p->vel), 1, f) == 0)
       return 0;
     if (ls_Read(&p->posStart, 16, 1, f) == 0)
       return 0;
-    if (ls_Read(&p->wind, 16, 1, f) == 0)
+    if (ls_Read(&p->wind, sizeof(p->wind), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->area, 4, 1, f) == 0)
+    if (ls_Read(&p->area, sizeof(p->area), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->mass, 4, 1, f) == 0)
+    if (ls_Read(&p->mass, sizeof(p->mass), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->energy, 4, 1, f) == 0)
+    if (ls_Read(&p->energy, sizeof(p->energy), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->state, 4, 1, f) == 0)
+    if (ls_Read(&p->state, sizeof(p->state), 1, f) == 0)
       return 0;
-    if (ls_Read(&p->steps, 4, 1, f) == 0)
+    if (ls_Read(&p->steps, sizeof(p->steps), 1, f) == 0)
       return 0;
     p->time = d3_Time;
-    if (ls_Read(e->tail, 12, 1, f) == 0)
+    if (ls_Read(e->tail, sizeof(e->tail), 1, f) == 0)
       return 0;
     e->arg = q;
     e->cb = gv_EffectNotifyOwner;
@@ -416,7 +416,7 @@ int gv_ReadEffects(struct VFSFILE *f, int v) {
 void unk_ResetEffectSlots(void) {
   int i;
 
-  memset(gv_Effects, 0, 0xb80);
+  memset(gv_Effects, 0, sizeof(gv_Effects));
   for (i = 0; i < 8; i++) {
     gv_Effects[i].id = -1;
     gv_Effects[i].f08 = 1.0f;
@@ -742,7 +742,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
       if (hit == 0)
         continue;
       if (arg->recs[i].mode == 1) {
-        msg.type = 0x4f;
+        msg.type = HE_EVT_BRAND;
         if (hit->owner == 0xffff)
           msg.to = ai_PlayerChar->netId;
         else
@@ -770,7 +770,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
 int gv_RequestEffectLoad(struct AIBLD *bld) {
   int m[2];
 
-  m[0] = 0x6154436e;
+  m[0] = 'aTCn';
   m[1] = bld->id;
   return cm_SendEffectLoad(m);
 }
@@ -1000,7 +1000,7 @@ const G9BALL ai_CannonBalls[5] = {
     {4200.0f, 7200.0f, 0.0799999982f},
     {4800.0f, 8600.0f, 0.0850000009f}}; /* 0x5edfe0 */
 GVAVATAR gv_Avatars[0x20] = {
-    {0x6d56656e,
+    {'mVen',
      "Maven",
      "of Reading",
      {64, 32, 96, 96, 64},
@@ -1025,7 +1025,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x6e524147,
+    {'nRAG',
      "Rangaroek",
      "Lhutien",
      {84, 10, 96, 64, 84},
@@ -1050,7 +1050,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {122, 105, 103, 101, 117, 110, 101, 114, 95, 77, 65, 78, 78, 0,
       0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
      0},
-    {0x73574e65,
+    {'sWNe',
      "Swine",
      "von Severing",
      {64, 128, 64, 32, 64},
@@ -1075,7 +1075,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x4445585f,
+    {'DEX_',
      "Dex",
      "Loomer",
      {128, 25, 64, 48, 40},
@@ -1100,7 +1100,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x5f4d4154,
+    {'_MAT',
      "Matti",
      "der Heilige",
      {32, 0, 64, 32, 128},
@@ -1150,7 +1150,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x7354674d,
+    {'sTgM',
      "Francois de",
      "Saint-Germain",
      {21, 0, 84, 21, 126},
@@ -1175,7 +1175,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x6d4c4d71,
+    {'mLMq',
      "Don Alfonso",
      "de Melmaque",
      {42, 0, 63, 84, 42},
@@ -1200,7 +1200,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x76465242,
+    {'vFRB',
      "Walther",
      "von F\374rstenberg",
      {42, 0, 21, 84, 105},
@@ -1225,7 +1225,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x72655243,
+    {'reRC',
      "Rowenna",
      "Eriksson",
      {63, 84, 21, 42, 42},
@@ -1250,7 +1250,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {90, 105, 103, 101, 117, 110, 101, 114, 105, 110, 95, 70, 82, 65,
       85, 0,   0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
      0},
-    {0x676c6442,
+    {'gldB',
      "Stefan",
      "Goldberg",
      {84, 84, 0, 42, 42},
@@ -1275,7 +1275,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 50, 95, 77, 65,
       78, 78, 0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
      0},
-    {0x41677043,
+    {'AgpC',
      "Boktorus",
      "Apagack",
      {0, 0, 126, 0, 126},
@@ -1300,7 +1300,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {114, 97, 101, 117, 98, 101, 114, 109, 101, 105, 115, 116, 101, 114,
       95,  83, 79,  76,  68, 65,  84,  0,   0,   0,   0,   -1,  -1},
      0},
-    {0x77644c66,
+    {'wdLf',
      "Cathringin",
      "Widolf",
      {105, 63, 0, 42, 42},
@@ -1325,7 +1325,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 105, 110, 51, 95,
       70, 82, 65,  85,  0,   0,   0,   0,   0,   0,   0,   -1,  -1},
      0},
-    {0x734e4842,
+    {'sNHB',
      "Eginhard",
      "Eisenheber",
      {84, 63, 0, 21, 84},
@@ -1350,7 +1350,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {119, 105, 114, 116, 51, 95, 77, 65, 78, 78, 0, 0,  0, 0,
       0,   0,   0,   0,   0,  0,  0,  0,  0,  0,  0, -1, -1},
      0},
-    {0x676c4467,
+    {'glDg',
      "Getrud",
      "Goldgier",
      {84, 84, 63, 0, 21},
@@ -1375,7 +1375,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {66, 117, 101, 114, 103, 101, 114, 105, 110, 51, 95, 70, 82, 65,
       85, 0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1},
      0},
-    {0x686c5654,
+    {'hlVT',
      "Marcus",
      "Helveticus",
      {84, 84, 21, 42, 21},
@@ -1400,7 +1400,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {98, 117, 101, 114, 103, 101, 114, 50, 95, 77, 65, 78, 78, 0,
       0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
      0},
-    {0x53666c73,
+    {'Sfls',
      "Darion",
      "Sturmfels",
      {0, 21, 42, 84, 105},
@@ -1425,7 +1425,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {98, 117, 101, 114, 103, 101, 114, 95, 77, 65, 78, 78, 0, 0,
       0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
      0},
-    {0x7263684c,
+    {'rchL',
      "Armand Jean",
      "de Richelieu",
      {42, 0, 84, 21, 105},
@@ -1450,7 +1450,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {97, 98, 116, 95, 75, 85, 84, 84, 69, 0, 0, 0,  0, 0,
       0,  0,  0,   0,  0,  0,  0,  0,  0,  0, 0, -1, -1},
      0},
-    {0x5350476c,
+    {'SPGl',
      "Sascha",
      "Spiegel",
      {84, 0, 42, 42, 84},
@@ -1475,7 +1475,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {100, 105, 101, 98, 95, 77, 65, 78, 78, 50, 0, 0,  0, 0,
       0,   0,   0,   0,  0,  0,  0,  0,  0,  0,  0, -1, -1},
      0},
-    {0x776c7453,
+    {'wltS',
      "Sarif",
      "Weltenstein",
      {42, 105, 42, 0, 63},
@@ -1500,7 +1500,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {80, 97, 116, 114, 105, 122, 105, 101, 114, 95, 77, 65, 78, 78,
       50, 0,  0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1},
      0},
-    {0x4c624c73,
+    {'LbLs',
      "Tirzah",
      "Liebenfels",
      {84, 105, 42, 0, 21},
@@ -1525,7 +1525,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {80, 97, 116, 114, 105, 122, 105, 101, 114, 105, 110, 95, 70, 82,
       65, 85, 0,   0,   0,   0,   0,   0,   0,   0,   0,   -1, -1},
      0},
-    {0x6c517545,
+    {'lQuE',
      "Kagaine G. J.",
      "Laque",
      {84, 0, 42, 84, 63},
@@ -1550,7 +1550,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {66, 117, 101, 114, 103, 101, 114, 105, 110, 95, 70, 82, 65, 85,
       0,  0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1},
      0},
-    {0x4d764c53,
+    {'MvLS',
      "Dorahn",
      "Mavelius",
      {84, 105, 0, 21, 42},
@@ -1575,7 +1575,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 95, 77, 65, 78,
       78, 0,  0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
      0},
-    {0x65537442,
+    {'eStB',
      "Ferrando",
      "Esteban",
      {42, 21, 105, 0, 84},
@@ -1600,7 +1600,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {100, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
       0,   0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x62524e6c,
+    {'bRNl',
      "Friedrich",
      "Bernoulli",
      {105, 21, 21, 0, 126},
@@ -1625,7 +1625,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {80, 114, 105, 101, 115, 116, 101, 114, 95, 75, 85, 84, 84, 69,
       0,  0,   0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
      0},
-    {0x42726252,
+    {'BrbR',
      "Bernhart",
      "Bierbrauer",
      {63, 42, 42, 21, 84},
@@ -1650,7 +1650,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {82, 97, 116, 115, 104, 101, 114, 114, 50, 95, 75, 85, 84, 84,
       69, 0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
      0},
-    {0x474d4c69,
+    {'GMLi',
      "Gimli",
      "Zwergenh\366h",
      {42, 21, 169, 84, 21},
@@ -1675,7 +1675,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 50, 95, 77, 65,
       78, 78, 0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
      0},
-    {0x67724d4e,
+    {'grMN',
      "Germanicus",
      "von Mailand",
      {21, 84, 21, 84, 42},
@@ -1700,7 +1700,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {98, 117, 101, 114, 103, 101, 114, 95, 77, 65, 78, 78, 0, 0,
       0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
      0},
-    {0x736e4874,
+    {'snHt',
      "Alchatron",
      "Eisenhart",
      {42, 84, 0, 126, 0},
@@ -1725,7 +1725,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {114, 97, 116, 115, 104, 101, 114, 114, 95, 83, 79, 76, 68, 65,
       84,  0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
      0},
-    {0x526d7352,
+    {'RmsR',
      "Gerhard",
      "Riemeister",
      {105, 84, 0, 21, 42},
@@ -1750,7 +1750,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {98, 117, 101, 114, 103, 101, 114, 51, 95, 68, 73, 67, 75, 69,
       82, 0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
      0},
-    {0x7244684d,
+    {'rDhM',
      "Johannes I.",
      "von R\374desheim",
      {84, 84, 21, 21, 42},
@@ -1775,7 +1775,7 @@ GVAVATAR gv_Avatars[0x20] = {
      {98, 97, 117, 101, 114, 95, 77, 65, 78, 78, 50, 0,  0, 0,
       0,  0,  0,   0,   0,   0,  0,  0,  0,  0,  0,  -1, -1},
      0},
-    {0x6d54416e,
+    {'mTAn',
      "Wotan",
      "von Meucheltann",
      {63, 21, 63, 21, 84},

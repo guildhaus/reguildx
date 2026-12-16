@@ -286,69 +286,6 @@ int txt_LoadIncludes(char *file) {
 /* 0x42cbc0, compiles the text files named in a definition file into <outputpath>\<name>.res files
    and optionally writes a C header with one #define per group. */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
-extern int gm_GoodBld[732]; /* f3gm's */
-/* removed by /OPT:REF, not in the image: one of round 39's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
-   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
-   image keeps. What this unit lost there is unknown: name, body and place (between txt_LoadIncludes and txt_OpenText) are ours, the
-   minimum that has the fitted key (256, 38): 15 stores through p, 38 into f3gm's gm_GoodBld (a DIR32 each) */
-void icf_txt_1(int *p, int a) {
-  p[0] = a;
-  p[1] = a;
-  p[2] = a;
-  p[3] = a;
-  p[4] = a;
-  p[5] = a;
-  p[6] = a;
-  p[7] = a;
-  p[8] = a;
-  p[9] = a;
-  p[10] = a;
-  p[11] = a;
-  p[12] = a;
-  p[13] = a;
-  p[14] = a;
-  gm_GoodBld[0] = a;
-  gm_GoodBld[1] = a;
-  gm_GoodBld[2] = a;
-  gm_GoodBld[3] = a;
-  gm_GoodBld[4] = a;
-  gm_GoodBld[5] = a;
-  gm_GoodBld[6] = a;
-  gm_GoodBld[7] = a;
-  gm_GoodBld[8] = a;
-  gm_GoodBld[9] = a;
-  gm_GoodBld[10] = a;
-  gm_GoodBld[11] = a;
-  gm_GoodBld[12] = a;
-  gm_GoodBld[13] = a;
-  gm_GoodBld[14] = a;
-  gm_GoodBld[15] = a;
-  gm_GoodBld[16] = a;
-  gm_GoodBld[17] = a;
-  gm_GoodBld[18] = a;
-  gm_GoodBld[19] = a;
-  gm_GoodBld[20] = a;
-  gm_GoodBld[21] = a;
-  gm_GoodBld[22] = a;
-  gm_GoodBld[23] = a;
-  gm_GoodBld[24] = a;
-  gm_GoodBld[25] = a;
-  gm_GoodBld[26] = a;
-  gm_GoodBld[27] = a;
-  gm_GoodBld[28] = a;
-  gm_GoodBld[29] = a;
-  gm_GoodBld[30] = a;
-  gm_GoodBld[31] = a;
-  gm_GoodBld[32] = a;
-  gm_GoodBld[33] = a;
-  gm_GoodBld[34] = a;
-  gm_GoodBld[35] = a;
-  gm_GoodBld[36] = a;
-  gm_GoodBld[37] = a;
-}
-#endif
 int txt_OpenText(char *file, int header) {
   int i;
   unsigned int col;
@@ -799,18 +736,18 @@ int txt_OpenText(char *file, int header) {
     }
     fseek(f, 0, SEEK_SET);
     i = txt_Count - first;
-    fwrite(&i, 4, 1, f);
-    fwrite(&txt_FilesTbl[fi].first, 4, 1, f);
-    fwrite(&txt_FilesTbl[fi].last, 4, 1, f);
+    fwrite(&i, sizeof(i), 1, f);
+    fwrite(&txt_FilesTbl[fi].first, sizeof(txt_FilesTbl[fi].first), 1, f);
+    fwrite(&txt_FilesTbl[fi].last, sizeof(txt_FilesTbl[fi].last), 1, f);
     for (i = first; i < txt_Count; i++) {
       off = txt_Ptrs[i] - txt_FilesTbl[fi].buf;
-      fwrite(&off, 4, 1, f);
+      fwrite(&off, sizeof(off), 1, f);
     }
     for (i = first; i < txt_Count; i++)
-      fwrite(txt_Keys[i], 0x50, 1, f);
+      fwrite(txt_Keys[i], sizeof(txt_Keys[i]), 1, f);
     for (i = first; i < txt_Count; i++)
       fwrite(&txt_Random[i], 1, 1, f);
-    fwrite(&txt_Size, 4, 1, f);
+    fwrite(&txt_Size, sizeof(txt_Size), 1, f);
     fwrite(txt_FilesTbl[fi].buf, txt_Size, 1, f);
     fclose(f);
     first = txt_Count;
@@ -907,16 +844,16 @@ int txt_ReloadTextFile(char *name) {
   if (!f)
     return 0;
   vfs_fseek(f, 0, SEEK_SET);
-  vfs_fread(&n, 4, 1, f);
-  vfs_fread(&txt_FilesTbl[fi].first, 4, 1, f);
-  vfs_fread(&txt_FilesTbl[fi].last, 4, 1, f);
+  vfs_fread(&n, sizeof(n), 1, f);
+  vfs_fread(&txt_FilesTbl[fi].first, sizeof(txt_FilesTbl[fi].first), 1, f);
+  vfs_fread(&txt_FilesTbl[fi].last, sizeof(txt_FilesTbl[fi].last), 1, f);
   offs = mem_Alloc(n * 4, "txt_txt:txt_ReloadTextFile:PointerTable");
   vfs_fread(offs, n * 4, 1, f);
   for (i = 0; i < n; i++)
-    vfs_fread(txt_Keys[txt_FilesTbl[fi].first + i], 0x50, 1, f);
+    vfs_fread(txt_Keys[txt_FilesTbl[fi].first + i], sizeof(txt_Keys[txt_FilesTbl[fi].first + i]), 1, f);
   for (i = 0; i < n; i++)
     vfs_fread(&txt_Random[txt_FilesTbl[fi].first + i], 1, 1, f);
-  vfs_fread(&size, 4, 1, f);
+  vfs_fread(&size, sizeof(size), 1, f);
   txt_FilesTbl[fi].buf = mem_Alloc(size, "txt_txt:txt_ReloadTextFile:Pointer");
   vfs_fread(txt_FilesTbl[fi].buf, size, 1, f);
   for (i = 0; i < n; i++)
@@ -948,16 +885,16 @@ int txt_LoadTextFile(char *name) {
   }
   vfs_fseek(f, 0, SEEK_SET);
   strcpy(txt_FilesTbl[fi].name, name);
-  vfs_fread(&n, 4, 1, f);
-  vfs_fread(&txt_FilesTbl[fi].first, 4, 1, f);
-  vfs_fread(&txt_FilesTbl[fi].last, 4, 1, f);
+  vfs_fread(&n, sizeof(n), 1, f);
+  vfs_fread(&txt_FilesTbl[fi].first, sizeof(txt_FilesTbl[fi].first), 1, f);
+  vfs_fread(&txt_FilesTbl[fi].last, sizeof(txt_FilesTbl[fi].last), 1, f);
   offs = mem_Alloc(n * 4, "txt_txt:txt_loadTextFile:PointerTable");
-  vfs_fread(offs, 4, n, f);
+  vfs_fread(offs, sizeof(int), n, f);
   for (i = 0; i < n; i++)
-    vfs_fread(txt_Keys[txt_FilesTbl[fi].first + i], 0x50, 1, f);
+    vfs_fread(txt_Keys[txt_FilesTbl[fi].first + i], sizeof(txt_Keys[txt_FilesTbl[fi].first + i]), 1, f);
   for (i = 0; i < n; i++)
     vfs_fread(&txt_Random[txt_FilesTbl[fi].first + i], 1, 1, f);
-  vfs_fread(&size, 4, 1, f);
+  vfs_fread(&size, sizeof(size), 1, f);
   txt_FilesTbl[fi].buf = mem_Alloc(size, "txt_txt:txt_loadTextFile:Pointer");
   vfs_fread(txt_FilesTbl[fi].buf, size, 1, f);
   for (i = 0; i < n; i++)

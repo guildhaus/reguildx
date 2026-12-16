@@ -449,7 +449,7 @@ int ai_OpenBuildingTooltip(int idx) {
   view = d2_OpenForm(0, 0, "ToolTip\\ToolTip_Gebaeude");
   d2_CentreViewWindows(view);
   d2_SetForm(0, 1);
-  if (bt->kind != 0xa)
+  if (bt->kind != gt_MARKTPLATZ)
     io_PrintText(TXT_TOOLTIP_GEBAEUDE_UEBERSCHRIFT,
                  idx * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME, roman[bt->cap247]);
   else
@@ -457,7 +457,7 @@ int ai_OpenBuildingTooltip(int idx) {
   d2_SetForm(0, 2);
   d2_WinOpenPic(0, 0, idx + 0x427, d2_LastWindow);
   io_PrintText(idx * 0xe + TXT_GEB_KEIN_GEBAEUDE_HILFE);
-  if (bt->kind != 0xa) {
+  if (bt->kind != gt_MARKTPLATZ) {
     d2_SetForm(0, 3);
     io_PrintText(TXT_TOOLTIP_GEBAEUDE_LEVEL, roman[bt->cap247]);
     io_PrintText(TXT_TOOLTIP_GEBAEUDE_KOSTENUNDBAUZEIT,
@@ -573,7 +573,7 @@ int ai_OpenItemTooltip(int idx) {
   slot = 0;
   for (i = 0; i < 37; i++) {
     for (k = 0; k < 10; k++) {
-      if (gm_BuildingItemGroups[i].items[k] == idx && idx != 0x1cd) {
+      if (gm_BuildingItemGroups[i].items[k] == idx && idx != ob_ZIEGEL) {
         d2_WinOpenPicStyled(6, slot * 0x16 + 0x28,
                             gm_BuildingItemGroups[i].key + 0x427, d2_LastWindow,
                             -2);
@@ -587,38 +587,38 @@ int ai_OpenItemTooltip(int idx) {
   if (item->type == 0x17 || item->type == 0x25) {
     /* @original: the two group tests are flag values ((..) != 0), not plain || tests: only the
        flag form lays their then-blocks inline behind the compare chain as the original does */
-    if ((idx == 0x225 || idx == 0x226 || idx == 0x227 || idx == 0x293 ||
-         idx == 0x294 || idx == 0x295) != 0) {
-      if ((idx == 0x225 || idx == 0x226 || idx == 0x227) != 0) {
-        list[0] = 0x48;
-        list[1] = 0x49;
-        list[2] = 0x4a;
+    if ((idx == ob_KNOCHEN || idx == ob_SCHAEDEL || idx == ob_LEICHENHEMD || idx == ob_WEIDENHOLZ ||
+         idx == ob_HASE || idx == ob_VOGELBEERE) != 0) {
+      if ((idx == ob_KNOCHEN || idx == ob_SCHAEDEL || idx == ob_LEICHENHEMD) != 0) {
+        list[0] = ob_UNITE;
+        list[1] = ob_GUINEE;
+        list[2] = ob_LIRA_GROSSORUM;
         n = 3;
-      } else if (idx == 0x293 || idx == 0x294 || idx == 0x295) {
-        list[0] = 0x4e;
-        list[1] = 0x4f;
-        list[2] = 0x50;
+      } else if (idx == ob_WEIDENHOLZ || idx == ob_HASE || idx == ob_VOGELBEERE) {
+        list[0] = ob_ABSTUETZBALKEN;
+        list[1] = ob_VERMAUERUNG;
+        list[2] = ob_HORCHPOSTEN;
         n = 3;
       }
-    } else if ((idx == 0x1c1 || idx == 0x1c2 || idx == 0x1c3) != 0) {
-      list[0] = 0x18;
-      list[1] = 0x19;
+    } else if ((idx == ob_KROETENAUGE || idx == ob_FLEDERMAUSBLUT || idx == ob_SPINNENBEIN) != 0) {
+      list[0] = ob_MUSIKZIMMER;
+      list[1] = ob_STROHMATTE;
       n = 2;
-    } else if (idx != 0x1c7 && (idx == 0x1c4 || idx == 0x1c5 || idx == 0x1c6 ||
-                                idx == 0x2af || idx == 0x2b0)) {
-      list[0] = 0x1e;
+    } else if (idx != ob_MOSCHUS && (idx == ob_LAVENDEL || idx == ob_JASMIN || idx == ob_ROSE ||
+                                idx == ob_FLACHS || idx == ob_PFLANZENFARBSTOFF)) {
+      list[0] = ob_SCRIPTORIUMSLEUCHTER;
       n = 1;
     } else if ((idx >= 0x1d0 && idx <= 0x1d2) ||
                (idx >= 0x1bd && idx <= 0x1c0)) {
-      list[0] = 0x20;
+      list[0] = ob_FLASCHENZUG;
       n = 1;
     } else if ((idx >= 0x1b7 && idx <= 0x1b9) ||
                (idx >= 0x1ca && idx <= 0x1cc)) {
-      list[0] = 0x1e;
+      list[0] = ob_SCRIPTORIUMSLEUCHTER;
       n = 1;
-    } else if ((idx >= 0x1cd && idx <= 0x1cf) || idx == 0x1ba ||
+    } else if ((idx >= 0x1cd && idx <= 0x1cf) || idx == ob_LEHM ||
                (idx >= 0x1bb && idx <= 0x1bc)) {
-      list[0] = 0x1f;
+      list[0] = ob_LAGERHAUS_ARBEITSRAUM;
       n = 1;
     }
   }
@@ -628,10 +628,10 @@ int ai_OpenItemTooltip(int idx) {
     io_PrintText((intptr_t)"%s$N", id * 0xe + TXT_GEB_KEIN_GEBAEUDE_NAME);
     slot++;
   }
-  if (!(idx == 0x1c1 || idx == 0x1c2 || idx == 0x1c3 ||
-        (idx != 0x1c7 && (idx == 0x1c4 || idx == 0x1c5 || idx == 0x1c6 ||
-                          idx == 0x2af || idx == 0x2b0))) ||
-      idx == 0x1c7) {
+  if (!(idx == ob_KROETENAUGE || idx == ob_FLEDERMAUSBLUT || idx == ob_SPINNENBEIN ||
+        (idx != ob_MOSCHUS && (idx == ob_LAVENDEL || idx == ob_JASMIN || idx == ob_ROSE ||
+                          idx == ob_FLACHS || idx == ob_PFLANZENFARBSTOFF))) ||
+      idx == ob_MOSCHUS) {
     if (item->type == 0x17 || item->type == 0x25) {
       d2_WinOpenPicStyled(6, slot * 0x16 + 0x28, 0x444, d2_LastWindow, -2);
       io_PrintText((intptr_t)"%s$N", TXT_GEB_MARKTPLATZ_NAME);
@@ -836,7 +836,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
     if (p != 0 && p->health > 0) {
       io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 1, p->id);
     } else {
-      for (ev = he_FindEvent(1, 0, 0x41); ev != 0; ev = he_NextEvent()) {
+      for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
         if (ev->partner1 == c->netId)
           break;
       }
@@ -924,7 +924,7 @@ void ai_CharInfoWindow(AICHAR *ch) {
   if (p != 0 && p->health > 0) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_STAND + 1, p->id);
   } else {
-    for (ev = he_FindEvent(1, 0, 0x41); ev != 0; ev = he_NextEvent()) {
+    for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
       if (ev->partner1 == c->netId)
         break;
     }
@@ -1052,7 +1052,7 @@ void ai_SetBookmark(int idx) {
       if (sv_PanelShown != 0)
         o = sv_PanelShown;
       else
-        o = gm_Query(a->objList, 2, 6, 0, 0xfd);
+        o = gm_Query(a->objList, 2, 6, 0, ob_AUSSEN_RAUM);
     } else {
       a = sv_PickedObject;
       if (a == 0)
@@ -1067,9 +1067,9 @@ void ai_SetBookmark(int idx) {
     ai_Bookmarks[idx].building = a->id;
     ai_Bookmarks[idx].object = -1;
   }
-  if (o != 0 && o->id != 0xfd)
+  if (o != 0 && o->id != ob_AUSSEN_RAUM)
     txt_Format(buf, (intptr_t)"%s = %G, %s", idx + TXT_HTK_TASTEN, a,
-               o->id * 2 + 0x9a8);
+               o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   else
     txt_Format(buf, (intptr_t)"%s = %G", idx + TXT_HTK_TASTEN, a);
   sv_SetStatusText(buf);
@@ -1145,7 +1145,7 @@ void ai_BookmarkWindow(void) {
                                txt_Ptrs[TXT_HTK_NICHT_BELEGT], d2_LastWindow);
           d2_Objs_ptr[t].font = 0x53;
         }
-        if (o != 0 && o->id != 0xfd) {
+        if (o != 0 && o->id != ob_AUSSEN_RAUM) {
           d2_WinOpenPic(0x128, i * 0x38, o->id + 0xdf, d2_LastWindow);
           txt_Format(line, (intptr_t)"%1s",
                      o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -1192,14 +1192,14 @@ int ai_SaveBookmarks(VFSFILE *fh) {
   int i;
 
   n = 0xb;
-  if (vfs_fwrite(&n, 4, 1, fh) <= 0)
+  if (vfs_fwrite(&n, sizeof(n), 1, fh) <= 0)
     return 0;
   for (i = 0; i < n; i++) {
     if (vfs_fwrite(&ai_Bookmarks[i].key, 1, 1, fh) <= 0)
       return 0;
-    if (vfs_fwrite(&ai_Bookmarks[i].building, 4, 1, fh) <= 0)
+    if (vfs_fwrite(&ai_Bookmarks[i].building, sizeof(ai_Bookmarks[i].building), 1, fh) <= 0)
       return 0;
-    if (vfs_fwrite(&ai_Bookmarks[i].object, 4, 1, fh) <= 0)
+    if (vfs_fwrite(&ai_Bookmarks[i].object, sizeof(ai_Bookmarks[i].object), 1, fh) <= 0)
       return 0;
   }
   return 1;
@@ -1212,14 +1212,14 @@ int ai_LoadBookmarks(VFSFILE *fh) {
   int i;
 
   n = 0;
-  if (ls_Read(&n, 4, 1, fh) == 0)
+  if (ls_Read(&n, sizeof(n), 1, fh) == 0)
     return 0;
   for (i = 0; i < n; i++) {
     if (ls_Read(&ai_Bookmarks[i].key, 1, 1, fh) == 0)
       return 0;
-    if (ls_Read(&ai_Bookmarks[i].building, 4, 1, fh) == 0)
+    if (ls_Read(&ai_Bookmarks[i].building, sizeof(ai_Bookmarks[i].building), 1, fh) == 0)
       return 0;
-    if (ls_Read(&ai_Bookmarks[i].object, 4, 1, fh) == 0)
+    if (ls_Read(&ai_Bookmarks[i].object, sizeof(ai_Bookmarks[i].object), 1, fh) == 0)
       return 0;
   }
   return 1;
@@ -1355,7 +1355,7 @@ void ai_BookmarkSetBuilding(int i, AIBLD *b) {
   AIOBJ *o;
 
   o = 0;
-  if (b->type != 0x1d) {
+  if (b->type != gb_MARKTPLATZ) {
     o = gm_BuildingMainObject(b);
     if (o == 0)
       o = gm_GetGebaeudeHauptraum(b);
@@ -1381,7 +1381,7 @@ void ai_BookmarksPreset(void) {
   }
   n = 1;
   ai_BookmarkSetBuilding(0, ai_MarketBuilding);
-  b = gm_BuildQuery(1, 5, 0xf);
+  b = gm_BuildQuery(1, 5, gt_RATHAUS);
   if (b != 0)
     ai_BookmarkSetBuilding(n++, b);
   b = ai_Chars[i].bld2;
@@ -1390,7 +1390,7 @@ void ai_BookmarksPreset(void) {
   n = 3;
   b = gm_BuildQuery(1, 4, i);
   while (b != 0) {
-    if (ai_BTypesPtr[b->type].kind != 2)
+    if (ai_BTypesPtr[b->type].kind != gt_WOHNUNG)
       ai_BookmarkSetBuilding(n++, b);
     b = gm_BuildNext();
   }

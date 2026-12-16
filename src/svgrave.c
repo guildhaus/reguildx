@@ -539,10 +539,10 @@ void ai_GraveDeadDescription(GVGRAVE *g, char *out) {
   if (g->v30 && g->nameId) {
     if (g->sex == 0)
       txt_Format(out, (intptr_t)"%s, %s", g->v30 + TXT_TITEL_MAENNLICH,
-                 g->nameId + 0x130);
+                 g->nameId + TXT_BERUFE_MAENNLICH);
     else
       txt_Format(out, (intptr_t)"%s, %s", g->v30 + TXT_TITEL_WEIBLICH,
-                 g->nameId + 0x18f);
+                 g->nameId + TXT_BERUFE_WEIBLICH);
   } else if (g->v30) {
     if (g->sex == 0)
       txt_Format(out, (intptr_t)"%s", g->v30 + TXT_TITEL_MAENNLICH);
@@ -1261,7 +1261,7 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  io_PrintText(TXT_MN_GRABPFLEGE_MENUE, TXT_MN_GRABPFLEGE_UEBERSCHRIFT, 0x228);
+  io_PrintText(TXT_MN_GRABPFLEGE_MENUE, TXT_MN_GRABPFLEGE_UEBERSCHRIFT, TXT_PERSONAL_MAENNLICH + 27);
   d2_SetForm(win, 2);
   v = io_PrintText(TXT_MN_GRABPFLEGE_CMD);
   yes = d2_GetWinObj(win, 2, v);
@@ -1283,7 +1283,7 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_FRIEDHOF_NIEMAND_SELEKTIERT], 0);
         } else {
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x8d;
+          msg.type = HE_GRABPFLEGE;
           msg.flags = 1;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
@@ -1417,30 +1417,30 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
   int h;
   int x;
 
-  kinds[2] = 0x227;
-  res = gm_Query(rec->objList, 2, 6, 0, 0x2a);
+  kinds[2] = ob_LEICHENHEMD;
+  res = gm_Query(rec->objList, 2, 6, 0, ob_LAGERFLAECHE);
   type = &ai_BTypesPtr[rec->type];
-  if (type->kind == 0x1f) {
-    kinds[0] = 0x293;
-    kinds[1] = 0x294;
+  if (type->kind == gt_ZIGEUNERLAGER) {
+    kinds[0] = ob_WEIDENHOLZ;
+    kinds[1] = ob_HASE;
     n = 2;
     if (type->cap247 >= 2) {
-      kinds[2] = 0x295;
+      kinds[2] = ob_VOGELBEERE;
       n = 3;
     }
   } else {
-    kinds[0] = 0x225;
-    kinds[1] = 0x226;
+    kinds[0] = ob_KNOCHEN;
+    kinds[1] = ob_SCHAEDEL;
     n = 2;
     if (type->cap247 >= 2) {
-      kinds[2] = 0x227;
+      kinds[2] = ob_LEICHENHEMD;
       n = 3;
     }
   }
   if (sv_CheckCharacterFlag(rec) != 0)
     return;
   memset(counts, 0, sizeof(counts));
-  for (job = he_FindEvent(2, 0, 0x8c, 3, rec->id); job != 0;
+  for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, rec->id); job != 0;
        job = he_NextEvent()) {
     for (i = 0; i < 3; i++) {
       if (job->u.w.lo == kinds[i]) {
@@ -1455,7 +1455,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
   d2_SetForm(win, 0);
   sv_OpenWindowFrame(d2_LastWindow, 0x70f, 0x741);
   d2_SetForm(win, 3);
-  if (type->kind == 0x1f)
+  if (type->kind == gt_ZIGEUNERLAGER)
     io_PrintText(TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_UEBERSCHRIFT);
   else
     io_PrintText(TXT_MN_ZUTATEN_SUCHEN_UEBERSCHRIFT);
@@ -1483,7 +1483,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
     ai_UpdateProdGoodsList(rec, res);
     ai_LayoutProdGoodsList(win, 1, 0, rec);
     memset(counts, 0, sizeof(counts));
-    for (job = he_FindEvent(2, 0, 0x8c, 3, rec->id); job != 0;
+    for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, rec->id); job != 0;
          job = he_NextEvent()) {
       for (i = 0; i < 3; i++) {
         if (job->u.w.lo == kinds[i]) {
@@ -1499,7 +1499,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
 
       id = btns[i];
       d2_SetObjEnabled(id, 1);
-      if (type->kind == 0x1f) {
+      if (type->kind == gt_ZIGEUNERLAGER) {
         if (counts[i] == 1)
           txt_Format(line, TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_SUCHEN,
                      TXT_PERSONAL_MAENNLICH + 32,
@@ -1538,7 +1538,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
         AIMSG msg;
 
         memset(&msg, 0, sizeof(msg));
-        msg.type = 0x8c;
+        msg.type = HE_MEISTER_PRODUKTION;
         msg.flags = 1;
         msg.to = ai_Chars[rec->owner].netId;
         msg.fromId = rec->id;
@@ -1596,7 +1596,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
 
   txt_Format(buf, TXT_MN_NEBEL_DES_GRAUENS_EVENT_NOT_READY,
              TXT_MN_NEBEL_DES_GRAUENS_UEBERSCHRIFT);
-  if (he_FindEvent(2, 0, 0x90, 3, rec->id) != 0) {
+  if (he_FindEvent(2, 0, HE_TREFFEN, 3, rec->id) != 0) {
     snd_QueueVoice(-1, 0, "_NACHRICHTEN_FRIEDHOF_14", 0, 100);
     sv_MessageBox((intptr_t)buf, 0);
     return;
@@ -1654,7 +1654,7 @@ void ai_GraveFogWindow(AIBLD *rec) {
       if (d2_PointerObj == btnOrder) {
         if (sv_CheckMoney(&ai_Chars[ai_PlayerId], cost) == 1) {
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x90;
+          msg.type = HE_TREFFEN;
           msg.flags = 2;
           msg.to = ai_Chars[ai_PlayerId].netId;
           msg.fromId = rec->id;
@@ -1954,7 +1954,7 @@ void ai_SeanceSacrifice(AIBLD *rec, GVSEANCE *ev) {
         min(max((int)(gm_GetWorth(ai_PlayerId) * 0.25f), 0x27100), 0xc3500);
     cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, amount);
     memset(&msg, 0, sizeof(msg));
-    msg.type = 0x8e;
+    msg.type = HE_PAKT_FRIST;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.fromId = rec->id;
     msg.time = ai_Time_rec;
@@ -2012,21 +2012,21 @@ void ai_SeanceGift(AIBLD *rec, GVSEANCE *ev) {
   voice = snd_VoiceVariant(ev->grave.id, ev->grave.sex);
   script = ai_SeanceRitual(rec, ev);
   memset(gifts, 0, sizeof(gifts));
-  gifts[0].item = 0x2b8;
-  gifts[1].item = 0x2bb;
-  gifts[2].item = 0x2bc;
-  gifts[3].item = 0x2bf;
-  gifts[4].item = 0x2c2;
-  gifts[5].item = 0x2c3;
-  gifts[6].item = 0x2bd;
-  gifts[7].item = 0x2c1;
-  gifts[8].item = 0x2c4;
-  gifts[9].item = 0x2c5;
-  gifts[10].item = 0x2c6;
-  gifts[11].item = 0x2ba;
-  gifts[12].item = 0x2c0;
-  gifts[13].item = 0x2be;
-  gifts[14].item = 0x2b9;
+  gifts[0].item = ob_TRAUMGIFT;
+  gifts[1].item = ob_BRODEM_DER_VERGESSLICHKEIT;
+  gifts[2].item = ob_BRODEM_DER_BERSERKERWUT;
+  gifts[3].item = ob_DUFT_DER_BLINDEN_EIFERSUCHT;
+  gifts[4].item = ob_LAEHMUNGSGIFT;
+  gifts[5].item = ob_ANGSTGIFT;
+  gifts[6].item = ob_BRODEM_DER_FAEULNIS;
+  gifts[7].item = ob_SCHLAFTRUNK;
+  gifts[8].item = ob_ANTIDOT;
+  gifts[9].item = ob_MAGISCHE_TINTE;
+  gifts[10].item = ob_TRUNK_DES_7_SINNS;
+  gifts[11].item = ob_TRUNK_DER_ARBEITSFREUDE;
+  gifts[12].item = ob_DUFT_DER_MANIPULATION;
+  gifts[13].item = ob_DUFT_DER_WILLFAEHRIGKEIT;
+  gifts[14].item = ob_WAFFENGIFT;
   ai_FindWantedItems(&ai_Chars[ai_PlayerId], 0xf, gifts, st);
   if ((st[0] == 6 && st[2] == 0) || st[1] == 0xf) {
     mode = 1;
@@ -2052,7 +2052,7 @@ void ai_SeanceGift(AIBLD *rec, GVSEANCE *ev) {
                         0);
     he_SetLifeByAge(&ai_Chars[ai_PlayerId], 2);
     io_PrintText(TXT_MN_SEANCE_SEANCE_3_RES, TXT_MN_SEANCE_UEBERSCHRIFT,
-                 item * 2 + 0x9a8);
+                 item * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
     snd_PlayVoice(voice, 0, "GEIST_KOMMT", util_Random(8));
   } else if (mode == 1) {
     r = util_Random(0x400);
@@ -2336,7 +2336,7 @@ void ai_GraveHauntContact(AIBLD *rec) {
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_FRIEDHOF_NIEMAND_SELEKTIERT], 0);
         } else if (poor == 0) {
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x88;
+          msg.type = HE_SPUK;
           msg.flags = 2;
           msg.arg[3] = n;
           msg.to = ai_Chars[rec->owner].netId;
@@ -2446,7 +2446,7 @@ void ai_GraveAgeContact(AIBLD *rec) {
                           0);
           } else {
             memset(&msg, 0, sizeof(msg));
-            msg.type = 0x89;
+            msg.type = HE_HAUCH_DES_VERFALLS;
             msg.flags = 1;
             msg.arg[3] = 4;
             msg.to = ai_Chars[rec->owner].netId;
@@ -2595,7 +2595,7 @@ void ai_GraveInsuranceContact(AIBLD *rec) {
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_FRIEDHOF_NIEMAND_SELEKTIERT], 0);
         } else {
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x8a;
+          msg.type = HE_PAKT_MIT_DEM_TOD;
           msg.flags = 1;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
@@ -2689,9 +2689,9 @@ int ai_UpgradeWorkerSend(AIBLD *rec, AICHAR *ch, int sel) {
 
   txt_Format(line, TXT_MN_GEHILFEN_VERBESSERN_ACTION, ch->id);
   if (sv_MessageBox((intptr_t)line, 1) != 0) {
-    obj = gm_Query(rec->objList, 1, 0, 0x211);
+    obj = gm_Query(rec->objList, 1, 0, ob_NEKROMANTENTURM);
     memset(&msg, 0, sizeof(msg));
-    msg.type = 0x8f;
+    msg.type = HE_FRIEDHOF_TRAINIEREN;
     msg.flags = 1;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.fromId = rec->id;
@@ -2738,7 +2738,7 @@ void ai_UpgradeWorkerWindow(AIBLD *rec) {
     sv_CameraFollow();
     return;
   }
-  if (he_FindEvent(2, 0, 0x8f, 3, rec->id) != 0) {
+  if (he_FindEvent(2, 0, HE_FRIEDHOF_TRAINIEREN, 3, rec->id) != 0) {
     txt_Format(line, TXT_MN_GEHILFEN_VERBESSERN_FEEDBACK + 1);
     sv_MessageBox((intptr_t)line, 4);
     sv_CameraFollow();
@@ -2849,7 +2849,7 @@ int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
   f = 0x81;
   if (b->masterId == ch->id)
     f = 0x10bd;
-  if (x != 0 && (x->type == 0x211 || x->type == 0x205))
+  if (x != 0 && (x->type == ob_NEKROMANTENTURM || x->type == ob_FRIEDHOFSKAPELLE))
     f &= ~1;
   if (b->owner == ch->id) {
     f |= 0x4461;
@@ -2862,7 +2862,7 @@ int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
       }
     }
   }
-  if (x != 0 && x->type == 0x21b)
+  if (x != 0 && x->type == ob_KRYPTA)
     f |= 0x5000;
   if (gm_AllowAll != 0)
     return -1;

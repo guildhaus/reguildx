@@ -85,7 +85,7 @@ int ai_FindMasterBuilding(AICHAR *p, int *out) {
     ai_PlayerCountYear = ai_Time_rec.year;
   }
   if (p->kind != 3) {
-    bld = (int)gm_BuildQuery(2, 5, 0x1e, 4, p->id);
+    bld = (int)gm_BuildQuery(2, 5, gt_DOMIZIL, 4, p->id);
     if (out)
       *out = bld;
     if (bld)
@@ -105,7 +105,7 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
   int cost, lim, m, t;
 
   if (ai_FindMasterBuilding(p, (int *)&bld) && !b && (a == 0x40 || a == 0) &&
-      !he_FindEvent(2, 0, 0xd, 2, p->id)) {
+      !he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 2, p->id)) {
     if (bld) {
       t = bld->type;
       if ((unsigned char)ai_BTypesPtr[t].level >= 3)
@@ -166,7 +166,7 @@ int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
 
   if (s2->kind == 4) {
     memset(&msg, 0, sizeof(msg));
-    msg.type = 0x1e;
+    msg.type = HE_GEB_UPGRADEN;
     msg.to = p->netId;
     msg.fromId = s2->ref;
     msg.flags = 1;
@@ -197,10 +197,10 @@ int ai_DecideSecretRoom(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     return 0;
   if (a != 0x41 && a != 0)
     return 0;
-  bld = gm_BuildQuery(2, 5, 0x1e, 4, p->id);
+  bld = gm_BuildQuery(2, 5, gt_DOMIZIL, 4, p->id);
   if (!bld)
     return 0;
-  if (!gm_Query(bld->objList, 2, 6, 0, 0x266)) {
+  if (!gm_Query(bld->objList, 2, 6, 0, ob_GEHEIMKABINETT)) {
     s1.kind = 2;
     s1.ref = 0x266;
     s1.arg = 1;
@@ -405,7 +405,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   gm_SendMoneyDelta(p->netId, -16);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
-  msg.type = 0x99;
+  msg.type = HE_GEHEIMRAUM;
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
   msg.flags = 2;
@@ -447,7 +447,7 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   gm_SendMoneyDelta(p->netId, -(int)s1->arg);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
-  msg.type = 0x99;
+  msg.type = HE_GEHEIMRAUM;
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
   msg.flags = 2;
@@ -490,7 +490,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   gm_SendMoneyDelta(p->netId, -(int)s1->arg);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
-  msg.type = 0x99;
+  msg.type = HE_GEHEIMRAUM;
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
   msg.flags = 2;
@@ -531,7 +531,7 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   msg.fromId = s1->ref2;
   msg.time = ai_Time_rec;
   msg.dst[2] = s2->arg2;
-  msg.type = 0x99;
+  msg.type = HE_GEHEIMRAUM;
   msg.flags = 2;
   msg.ch = -1;
   msg.dst[0] = -1;
@@ -563,10 +563,10 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     return 0;
   if (a != 0x42 && a != 0)
     return 0;
-  bld = gm_BuildQuery(2, 5, 0x1e, 4, p->id);
+  bld = gm_BuildQuery(2, 5, gt_DOMIZIL, 4, p->id);
   if (!bld)
     return 0;
-  if (!gm_Query(bld->objList, 2, 6, 0, 0x256)) {
+  if (!gm_Query(bld->objList, 2, 6, 0, ob_KANONENTURM)) {
     s1.kind = 2;
     s1.ref = 0x256;
     s1.arg = 1;
@@ -623,7 +623,7 @@ int ai_FindOwnBuilding(AICHAR *p, AIBLD **out) {
   AIBLD *b;
 
   if (p->kind != 3) {
-    b = gm_BuildQuery(2, 5, 0x21, 4, p->id);
+    b = gm_BuildQuery(2, 5, gt_STATUE, 4, p->id);
     if (out)
       *out = b;
     if (b)
@@ -648,7 +648,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return 0;
   if (a != 0x43 && a != 0)
     return 0;
-  if (he_FindEvent(2, 0, 0xd, 2, p->id))
+  if (he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 2, p->id))
     return 0;
   if (bl) {
     if ((unsigned char)ai_BTypesPtr[bl->type].level >= 3 || (bl->flags5a & 0x41))
@@ -702,7 +702,7 @@ int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2) {
 
   if (s2->kind == 4) {
     memset(&msg, 0, sizeof(msg));
-    msg.type = 0x1e;
+    msg.type = HE_GEB_UPGRADEN;
     msg.to = p->netId;
     msg.fromId = s2->ref;
     msg.flags = 1;
@@ -727,21 +727,21 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (b || (a != 0x48 && a != 0))
     goto fail;
   memset(rec, 0, sizeof(rec));
-  rec[0].item = 0x2b8;
-  rec[1].item = 0x2bb;
-  rec[2].item = 0x2bc;
-  rec[3].item = 0x2bf;
-  rec[4].item = 0x2c2;
-  rec[5].item = 0x2c3;
-  rec[6].item = 0x2bd;
-  rec[7].item = 0x2c1;
-  rec[8].item = 0x2c4;
-  rec[9].item = 0x2c5;
-  rec[10].item = 0x2c6;
-  rec[11].item = 0x2ba;
-  rec[12].item = 0x2c0;
-  rec[13].item = 0x2be;
-  rec[14].item = 0x2b9;
+  rec[0].item = ob_TRAUMGIFT;
+  rec[1].item = ob_BRODEM_DER_VERGESSLICHKEIT;
+  rec[2].item = ob_BRODEM_DER_BERSERKERWUT;
+  rec[3].item = ob_DUFT_DER_BLINDEN_EIFERSUCHT;
+  rec[4].item = ob_LAEHMUNGSGIFT;
+  rec[5].item = ob_ANGSTGIFT;
+  rec[6].item = ob_BRODEM_DER_FAEULNIS;
+  rec[7].item = ob_SCHLAFTRUNK;
+  rec[8].item = ob_ANTIDOT;
+  rec[9].item = ob_MAGISCHE_TINTE;
+  rec[10].item = ob_TRUNK_DES_7_SINNS;
+  rec[11].item = ob_TRUNK_DER_ARBEITSFREUDE;
+  rec[12].item = ob_DUFT_DER_MANIPULATION;
+  rec[13].item = ob_DUFT_DER_WILLFAEHRIGKEIT;
+  rec[14].item = ob_WAFFENGIFT;
   ai_FindWantedItems(p, 15, rec, st);
   if (st[0] == 6 && !st[2])
     goto fail;
@@ -841,9 +841,9 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
       return 0x48;
     }
     if (s1->arg2 == 2 && s2->kind == 4) {
-      bl = gm_BuildQuery(2, 1, s2->ref2, 5, 0x1e);
+      bl = gm_BuildQuery(2, 1, s2->ref2, 5, gt_DOMIZIL);
       if (bl) {
-        o = gm_Query(bl->objList, 2, 6, 0, 0x2a);
+        o = gm_Query(bl->objList, 2, 6, 0, ob_LAGERFLAECHE);
         if (o) {
           q = gm_Query(o->list, 2, 6, 0, s1->ref);
           if (q && q->count > 1) {
@@ -934,6 +934,38 @@ int ai_RegisterBuildingActions(int a) {
 #undef AM_WRITE
 #undef AM_READ
 
+#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between ai_RegisterBuildingActions and ai_SeanceDecide), the minimum that has the fitted key (112, 14):
+   7 stores through p, 14 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_am_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  p[2] = a;
+  p[3] = a;
+  p[4] = a;
+  p[5] = a;
+  p[6] = a;
+  gm_GoodBld[0] = a;
+  gm_GoodBld[1] = a;
+  gm_GoodBld[2] = a;
+  gm_GoodBld[3] = a;
+  gm_GoodBld[4] = a;
+  gm_GoodBld[5] = a;
+  gm_GoodBld[6] = a;
+  gm_GoodBld[7] = a;
+  gm_GoodBld[8] = a;
+  gm_GoodBld[9] = a;
+  gm_GoodBld[10] = a;
+  gm_GoodBld[11] = a;
+  gm_GoodBld[12] = a;
+  gm_GoodBld[13] = a;
+}
+#endif
 /* unlinked: the "Use Seance" decide callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterGraveActions points */
 int ai_SeanceDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) { return 0; }

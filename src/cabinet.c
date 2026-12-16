@@ -328,7 +328,7 @@ void ai_CabinetSpyWindow(AIBLD *rec) {
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_OwnPlayer, amount);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x99;
+          msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
           msg.arg[2] = -1;
           msg.arg[3] = -1;
@@ -450,7 +450,7 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
                                     ai_OwnPlayer, cost[i]);
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x99;
+          msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
           msg.arg[3] = -1;
           msg.arg[4] = 2;
@@ -566,7 +566,7 @@ void ai_CabinetSpyByMoney(AIBLD *rec) {
             ai_CanSpyOn(rec) != 0) {
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x99;
+          msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
           msg.arg[3] = -1;
           msg.arg[4] = 1;
@@ -678,7 +678,7 @@ void ai_CabinetIntrigueWindow(AIBLD *rec) {
                                     ai_OwnPlayer, price);
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -0x10);
           memset(&msg, 0, sizeof(msg));
-          msg.type = 0x99;
+          msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
           msg.to = ai_Chars[rec->owner].netId;
           msg.fromId = rec->id;
@@ -811,7 +811,7 @@ void ai_UnlockRoomWindow(AIBLD *rec, AIOBJ *room) {
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE_ACTION, 0x4171,
+  io_PrintText(TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE_ACTION, TXT_AHM,
                price);
   d2_SetForm(win, 2);
   k = io_PrintText(TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE_CMD);
