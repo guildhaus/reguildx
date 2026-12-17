@@ -1,13 +1,4 @@
-/* surface.c (GildeGold_TL.exe) -- the TL's surfaces of the 2D layer (GFX.C's surface part), tl:0x467fd0..0x469280
-   (between gfx and shp). The Direct3D 8 build keeps a surface as a texture (or an image surface) of its own
-   D2SURF of 0x5c bytes (include/d2_types.h, DCP_TARGET_tl): locked through LockRect, blitted by CopyRects or, into a
-   render target, by drawing a textured quad through D3DX's render-to-surface. Of the exe's functions
-   (src/surface.c) d2_SetColour, d2_ConvertRgbTo16, d2_Convert16ToRgb, d2_BlitPartToDD, d2_CopySurface,
-   d2_PutPixel, d2_PutPixelClipped and d2_DrawRectOutline are not in the image; the rest is here in the image's order
-   (d2_MakeSurface after d2_SetSurfaceClip, d2_ClearRect behind it), each as the TL has it (tl: address at each),
-   with the TL's own functions among them. Names are ours, as in src/surface.c.
-   .data tl:0x6280d0 (d2_TexPow2 .. d2_MaxTexSize, then the literals "tmp" and "gfx:gfx_CreateSurface:s"), .bss
-   tl:0x71b90c (d2_RenderTarget). */
+/* surface.c -- src/surface.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -533,7 +524,7 @@ void d2_SetSurfaceClip(int x, int y, int w, int h, D2SURF *surf) {
    square) where the card needs it (d2_TexPow2 / d2_TexSquare), a render target always square.
    tw / th are esi / edi in the image (tl:0x468f24 mov esi, edx; mov edi, ebx): the two tie at priority 70 and
    tw has to win (round 4's trace; hksweep round 46: `C2HACK=_tw:20` alone gives the image's whole skeleton).
-   th's doubling written `th <<= 1` (tw's stays `tw *= 2`) gives it (round 46, dcp try; same code). Ours: the
+   th's doubling written `th <<= 1` (tw's stays `tw *= 2`) gives it (round 46, tried; same code). Ours: the
    image shows only the shift, not the spelling; the mixed spelling is what fits. `tw <<= 1`, `tw += tw`,
    self-assignments and dead blocks do not (they leave the tie as it is), and round 4's square-block and loop
    forms did not either. */

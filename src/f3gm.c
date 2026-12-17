@@ -1,28 +1,5 @@
-/* f3gm -- the character income / statistics screen, the character names and heads, the richest character, homes,
-   character creation, the icon names and the character count (0x4f9e30 .. 0x4fe140), and in front of them the
-   kind record copy and the grid statistics 0x4f8890 .. 0x4f9e30 (moved from ord: gm_FindHome is compiled
-   knowing ord_GetKindRecord, its kind records do not escape); the name is the old whole
-   unit's, the allocation tags "f3_gm:" are f3gmt's. Its .data block is the head tables gm_BoyHead 0x6118a8 ..
-   gm_BirthChance with its strings 0x61774c .. 0x617818 ("misc\statistics_taxes" ..), its .rdata literals end at
-   0x5ee158, its .bss is 0x6f1b90 .. 0x6f1bb4; f3gmt (0x4fe140, the game clock and the tables) follows.
-   Several Open lines below were written for the whole unit and now concern f3gmt's functions.
-   Open: many callees are still declared K&R in this file (amt_HasTownObject must stay K&R: the typed prototype
-   costs gm_Unk4fa4b0 a byte).
-   gm_GetWorth is int in every header.
-   Open: gm_IsBankrupt calls ai_LiquidateAssets (0x5b92e0: netId, character, amount, message) without a prototype;
-   its definition in lc.c is still a one-parameter skeleton.
-   Open: ai.h is not includable here, so the character / building / object records are read through gv.h's views
-   AICHAR / AIBLD / AIOBJ, the job record as ai_types.h's AIJOB, the crime records ai_Crimes (cm_types.h CRIME,
-   0x200 of them), the goods prototypes through AIGOOD (AIGOOD, GM_GOOD), the goods records of the
-   stock blocks as gm_StockBlocks_abu7[p] (GMBLOCK / GMSTOCK, f3gm_types.h; f3init.c / hst.c / ls.c use them too),
-   the building types as ai_BTypesPtr[k] (AIBTYPE, ai_bld.h; older functions still by
-   byte offset), the kind 0x23 (loan) events as AIJOB, or by byte offset (the rest, GM_GOODS).
-   Open: gm_QueryNext returns unsigned short * in every header though the cursor is an AIOBJ *.
-   Open: not included yet (dcp headers conflicts f3gm HEADER): ai.h anm.h cm.h d3_interface.h d3_tools.h
-   gfx.h hmt.h hst.h rt.h d3_pose.h mission.h; held by own declarations that differ from the owner's:
-   gm_MinutesBetween, gm_ClockSeason, gm_CompareTime; calls whose argument count differs from the
-   definition (read the original's pushes): gm_Liking.
-   unit of rea 8cef7d5b (src/game/f3gm.c); boundaries in decl/text.dcl */
+/* f3gm.c -- The character income and statistics screen, character names and heads, homes, character creation and the
+   grid statistics. */
 struct CHARACTER;
 struct CHTRANSPORT;
 struct AICHAR;
@@ -155,11 +132,11 @@ extern GMHEAD gm_OwnNameHeadsTbl [8];
 extern AIGRID ai_Grid[8][8];
 extern GMCHARSTATS gm_CharStatistics;
 
-/* dcp unit split: the declarations of ord before the moved functions */
+/* unit split: the declarations of ord before the moved functions */
 #define ORD_CELLS                                                              \
   ((AIGRID *)ai_Grid) /* the grid as flat cells (row y, column x = y * 8 + x) */
 
-/* dcp unit split: the definitions of ord the functions of f3gm use */
+/* unit split: the definitions of ord the functions of f3gm use */
 int ord_GetGridCell(struct D3VECTOR *p, int *x, int *y);
 
 float
@@ -2344,6 +2321,20 @@ int cm_SendCreateCharacter(unsigned char a, int b, int c, unsigned short d,
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
 int cm_SendNewParty(void *p);                /* 0x4c4fa0 */
 
+#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
+extern int gm_GoodBld[732]; /* f3gm's */
+/* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
+   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
+   image keeps. What this unit lost there is unknown: name, body and place are ours
+   (between gm_AddHealth and gm_PartnerStep), the minimum that has the fitted key (32, 1):
+   2 stores through p, 1 into f3gm's gm_GoodBld (a DIR32 each) */
+void icf_f3gm_1(int *p, int a) {
+  p[0] = a;
+  p[1] = a;
+  gm_GoodBld[0] = a;
+}
+#endif
 /* 0x4fccc0, the birth step of the character c, a woman (sex 1, kind below 10, alive, b1b1 0, no flag 0x40000)
    with the partner o: a pregnancy above 1.0 is reset below 0 and, with the partner there, a child (kind 8) of
    the two is created at the house of the father or the mother; when one of the parents is a player (kind 6 / 7)
@@ -2944,7 +2935,7 @@ extern int gm_ClassBuildingTbl[32];
 extern int gm_GoodBld[732];
 void util_Randomize();                /* 0x42ec80 */
 
-/* dcp unit split: the functions of f3gmt the rest of f3gm uses */
+/* unit split: the functions of f3gmt the rest of f3gm uses */
 void gm_SyncMarket(unsigned p);
 int gm_GoodsDemand(int p, int i); /* 0x4ff8c0 */
 int gm_GoodsStock(int p, int i); /* 0x4ff950 */
@@ -2953,7 +2944,7 @@ int gm_ListBuildingsOfType(unsigned t, int *out);
 int gm_CharSumAmounts(struct AICHAR *c); /* 0x509eb0 */
 unsigned gm_TreeNodeRank(int p);
 int gm_LayoutTree(struct AIBLD *bld, struct AIOBJ *item, int w, int h);
-/* dcp unit split: the declarations that moved to f3gmt (copies: drop what f3gm does not use) */
+/* unit split: the declarations that moved to f3gmt (copies: drop what f3gm does not use) */
 extern int f3gm_ObjectCount; /* 0x6f1bdc */
 void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char k); /* 0x4c5710 */
 void cm_SendGoodsRecord(void *p, unsigned char k);         /* 0x4c56d0 */

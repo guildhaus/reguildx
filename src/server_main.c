@@ -1,10 +1,5 @@
-/* server_main.c -- original file name unknown.
-   server.dll's own code: DllMain, the exports Init (starts the server thread) and Exit (ends it), the thread that
-   announces the game by UDP, accepts up to eight TCP connections, passes the host's save game to the others and
-   then runs the game clock and relays the clients' messages (cm.c's records G17MSG, its handlers cm_Handlers).
-   Extent in server.dll: 0x10008cb0..0x1000a3c0; GildeGold.exe has none of it.
-   Functions are kept in their original order. Names are ours (srv_ after the tag "srv_LoadBuf").
-   boundaries in decl/text.dcl */
+/* server_main.c -- server.dll: DllMain, Init / Exit, and the server thread that announces the game, accepts
+   connections, distributes the save game and relays messages. */
 #include <stdio.h>
 #include <string.h>
 #include <process.h>
@@ -889,7 +884,7 @@ int srv_NextId = 0;               /* server:0x1003126c, the id of the last conne
 int srv_Quit = 0;                 /* server:0x10031270 */
 /* the commons (C1 bucket in parentheses): their order in the image's common group is C1's bucket order of the
    original's names, which are unknown; ours are chosen so that the buckets ascend in the image's address order
-   (dcp data commons; ai_NextEventId, bucket 0, and srv_Thread / srv_Clients / .. could not follow srv_Port) */
+   (data commons; ai_NextEventId, bucket 0, and srv_Thread / srv_Clients / .. could not follow srv_Port) */
 char srv_IniName[0x104];       /* server:0x101db580 (43), <dll dir>\game.ini */
 SRVLOAD srv_Load;              /* server:0x101db6a0 (45), the save game passed on (cm.h) */
 unsigned int srv_Listener;     /* server:0x101db6cc (154), the listening socket */

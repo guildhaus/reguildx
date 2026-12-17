@@ -1,5 +1,4 @@
-/* townwin: the functions 0x0059f9a0..0x005a3f10 of the original, split from lc
-   unit 0x0059f9a0..0x005a3f10, named by guess; boundaries in decl/text.dcl */
+/* townwin.c -- Town windows: buildings, the town hall and offices, the guilds, the church and the dungeon. */
 #define GAPDATA __declspec(align(1)) unsigned char
 
 /* lc.c --the production / trade windows and the tavern / location / money lender / Rathaus windows
@@ -161,7 +160,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* dcp unit split: the declarations of lc before the moved functions */
+/* unit split: the declarations of lc before the moved functions */
 struct D3VECTOR;
 void gm_FormatAmount(
     int v, unsigned char k,
@@ -257,7 +256,7 @@ typedef struct
   int flags; /* 0xc, its flags5aw when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 
-/* dcp unit split: the definitions of lc the functions of townwin use */
+/* unit split: the definitions of lc the functions of townwin use */
 void ai_LayoutProdGoodsList(int view, int part, int pointer, AIBLD *bld);
 void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input, unsigned char side, AIBLD *bld);
 void lc_PlayerInJail(void);

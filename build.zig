@@ -52,11 +52,11 @@ pub fn build(b: *std.Build) void {
     // reguildx.exe (the original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/, a file in src/tl/ in
     // place of its namesake) and
     // server.dll (the network game's host: src/srv/ and some of the game's units). The sources tell them apart by
-    // DCP_TARGET_tl / _server, as upstream's build defines them; upstream's third, GildeGold.exe (DirectDraw /
-    // Direct3D 6, DCP_TARGET_exe), is not built.
+    // REGUILD_TARGET_tl / _server, as upstream's build defines them; upstream's third, GildeGold.exe (DirectDraw /
+    // Direct3D 6, REGUILD_TARGET_exe), is not built.
     const c_flags = cFlags(b, debt_warnings);
     const tl_sources = tlSources(b, gameSources(b));
-    const tl_macros: []const []const u8 = &.{"DCP_TARGET_tl=1"};
+    const tl_macros: []const []const u8 = &.{"REGUILD_TARGET_tl=1"};
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe)
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c", "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" };
@@ -64,7 +64,7 @@ pub fn build(b: *std.Build) void {
     const sdl3_lib = sdl3_arch.path(b, "lib/libSDL3.dll.a");
     // the decoders' headers (pl_mpeg.h, dr_mp3.h): their repositories at a pinned commit, build.zig.zon's
     const decoder_includes = [_]std.Build.LazyPath{ b.dependency("pl_mpeg", .{}).path(""), b.dependency("dr_libs", .{}).path("") };
-    const server_macros: []const []const u8 = &.{"DCP_TARGET_server=1"};
+    const server_macros: []const []const u8 = &.{"REGUILD_TARGET_server=1"};
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)

@@ -1,5 +1,4 @@
-/* rdroad: the functions 0x004bcc20..0x004bd950 of the original, split from rd
-   unit 0x004bcc20..0x004bd950, named by guess; boundaries in decl/text.dcl */
+/* rdroad.c -- Roads and building sites. */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -183,7 +182,7 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
     }
   }
   if ((d3_Scenes_afa5[0].sceneFlags & 2) == 0)
-#ifdef DCP_TARGET_tl /* the TL leaves the division to the game frame (tl:0x4ab746; ai_GameFrame tl:0x57f686) */
+#ifdef REGUILD_TARGET_tl /* the TL leaves the division to the game frame (tl:0x4ab746; ai_GameFrame tl:0x57f686) */
     init_TerrainDivide = 1;
 #else
     d3fl_MakeDivide(rd_Road.map);

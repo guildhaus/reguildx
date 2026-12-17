@@ -1,5 +1,4 @@
-/* he_grave: the functions 0x0056f980..0x00573260 of the original, split from he_b
-   unit 0x0056f980..0x00573260, named by guess; boundaries in decl/text.dcl */
+/* he_grave.c -- Graveyard and meeting events: haunting, decay, plunder, grave care and leases, meetings. */
 struct AHMSLOT;
 struct D3SM;
 struct SBBANK;
@@ -167,7 +166,7 @@ typedef struct
 #define HE_MEET_MARK                                                           \
   'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
-/* dcp unit split: the declarations of he before the moved functions */
+/* unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
 #include <math.h>
 /* clang-format off */
@@ -247,7 +246,7 @@ int gm_LevelPayout(int v, int kind);
 struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
 float gm_TitlePeriodServed(int n, struct AITIME *out);
 
-/* dcp unit split: the declarations of he_b before the moved functions */
+/* unit split: the declarations of he_b before the moved functions */
 float gm_MeanLiking(int c, int n, int *ids);
 int he_HasEvent9f(AICHAR *a);
 struct D3OBJECT *
@@ -306,7 +305,7 @@ void he_RunGraveyardWorkers(struct AIJOB *ev);    /* 0x572bf0 */
 void he_RunGraveyardTheft(struct AIJOB *ev);      /* 0x572fd0 */
 void he_RunGraveLease(struct AIJOB *ev);          /* 0x572a50 */
 
-/* dcp unit split: the definitions of he_b the functions of he_grave use */
+/* unit split: the definitions of he_b the functions of he_grave use */
 void he_AllocRecipeResearch(AIJOB *e);
 void he_RunRecipeResearch(AIJOB *e);
 void he_AllocResearchRecipe(AIJOB *e);
@@ -1914,7 +1913,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
     break;
   }
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* tl:0x5615d0, he_c.c's he_AllocDueIsStart (exe 0x55e3a0) at this place in the TL: the due clock is the start clock */
 void he_AllocDueIsStart(AIJOB *ev) { ev->end = ev->start; }
 #endif

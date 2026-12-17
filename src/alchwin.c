@@ -1,5 +1,4 @@
-/* alchwin: the functions 0x0057bf00..0x0057e230 of the original, split from sv_t
-   unit 0x0057bf00..0x0057e230, named by guess; boundaries in decl/text.dcl */
+/* alchwin.c -- The alchemist windows: candidates, hiring, research, funding and training shares. */
 struct AHMSTEP;
 struct D3SKY;
 #include "d2_types.h"
@@ -119,7 +118,7 @@ extern SHOTRESULT ai_ShotTable [3];
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* dcp unit split: the declarations of sv_t before the moved functions */
+/* unit split: the declarations of sv_t before the moved functions */
 void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
@@ -161,7 +160,7 @@ void ai_AlchemistCandidates(AIBLD *obj) {
   char line[0x100];
   char msg[0x400];
   int y;
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
   int py;
 #endif
   int j;
@@ -206,7 +205,7 @@ void ai_AlchemistCandidates(AIBLD *obj) {
   io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT);
   d2_SetForm(w.form, 2);
   w.group = d2_CreateRadioGroup(0);
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   /* The TL's rows: the same positions as the exe's, but every y but the third attribute row's is written from
      the row index (i * 0x64 + k), not from y; y = i * 0x64 + 0x31 is read only by that row's label and bar.
      Evidence (tl:0x56a570): the image's strength-reduced base is y itself (esi = 0x31 at tl:0x56a6b8, every
@@ -617,7 +616,7 @@ int ai_AlchemistSendResearchStart(AIBLD *obj, AHMREC *rec) {
    which puts u on the wrong side), so a code-neutral VN shift of +0x11..0x1c before t (with +2 blocks) or
    -4..-0xf (with +3 blocks) is needed; 15 spellings of the panel and state code left the VN count unchanged
    (a switch for the state chain changes it, and the code). */
-#ifdef DCP_TARGET_tl /* the TL's original differs from the exe's here (exetldiff: b 143, the frame 4 bytes larger,
+#ifdef REGUILD_TARGET_tl /* the TL's original differs from the exe's here (exetldiff: b 143, the frame 4 bytes larger,
    tl:0x56b5ec); the TL form below is byte, the exe's copy goes to 3 with it */
 void ai_AlchemistWindow(AIBLD *obj) {
   int n;

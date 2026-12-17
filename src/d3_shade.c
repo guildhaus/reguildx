@@ -1,5 +1,4 @@
-/* d3_shade: the functions 0x00453920..0x004539b0 of the original, split from d3_light
-   unit 0x00453920..0x004539b0, named by guess; boundaries in decl/text.dcl */
+/* d3_shade.c -- Shading tables. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -19,7 +18,7 @@
 #include "d3_vtx.h"
 #include "ts_texture.h"
 
-/* dcp unit split: the definitions of d3_light the functions of d3_shade use */
+/* unit split: the definitions of d3_light the functions of d3_shade use */
 extern unsigned int d3_LightKeyBudgetCulled;
 extern unsigned int d3_LightKeyBudgetVisible;
 extern unsigned int d3_LightKeysCulled;

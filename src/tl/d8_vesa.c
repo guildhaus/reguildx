@@ -1,6 +1,5 @@
-/* d8_vesa.c -- the display layer on Direct3D 8: the adapters and their display modes, the adapter / mode dialog of
-   d8_resource.dll with the choice kept as "d8_Guid" / "d8_Mode" under "d8_vesa", the device, the gamma ramp, a
-   vertex buffer of lines (dd_Line) and the pixel format helpers (dd_RGB, dd_SplitRGB). */
+/* d8_vesa.c -- The Direct3D 8 display: adapters and display modes, the adapter dialog, the device, the gamma ramp,
+   line drawing and pixel formats. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

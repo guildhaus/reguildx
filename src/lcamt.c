@@ -1,21 +1,5 @@
-/* lcamt -- the special-amount lists and the panels after them (0x5bd060 .. 0x5d33b0), split from lc; the name is
-   ours. The row helpers (ai_AmountLimit, the text controls, ai_ShowWindowRow, the loan / building rows), the
-   special-amount list and tabbed window (ai_AmountTabs: ai_Fill*Tab / ai_Show*Tab), the amount menus, the master
-   letter and work settings, the law book, the statistics charts and panels (ai_CityStatsPanel), the privilege,
-   espionage, interrogation and courtship asks, and the use callbacks of the Domizil table (ai_UseGood*).
-   Boundary: lc's .data strings end with 0x5bcc70's 0x62d134; this object's plain .data block starts with
-   ai_AmountTabs 0x62d148, its .bss with ai_StatsChartFlags 0x6f2f88 (after lc's 0x6f2f84), its .rdata with the named
-   int ai_AmountTabCount 0x5eede0 after lc's literal 128.0 (named constants come first in an object). The first
-   function is a reasoned guess: 0x5bd060 is the first after the stats panel 0x5bcc70 (lc's last string user) and
-   below 0x5bd470 (the first user of this object's .data); ai_CityStatsPanel's dword load of the short
-   ai_StatsChartFlags shows this unit defines it.
-   Open: layout: the first function within (0x5bcc70, 0x5bd470]: none of 0x5bd060 .. 0x5bd330 has data of its own (only
-   0x5bd250's pooled svgrave string); bprobe at 0x5bd0c0 .. 0x5bd470 drops no byte function (ai_CharInfoPanel and
-   ai_ChangeProfessionWindow move one instruction further away when the helpers are unknown: weak, for 0x5bd060).
-   The callers do not decide: ai_CentredText only from this unit, ai_AmountLimit / ai_ShowWindowRow / ai_ShowBuildingRows
-   only from lc / lcdom, the text controls from both.
-   Open: the head declarations are lc.c's as the split copied them (types, views, prototypes); trim them to what
-   the unit uses once lc.h / lcamt.h carry the shared ones. */
+/* lcamt.c -- Special-amount lists and panels: amount menus, master letters, the law book, statistics charts and
+   requests. */
 #define GAPDATA __declspec(align(1)) unsigned char
 
 struct SBSAMPLE;
@@ -146,7 +130,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* dcp unit split: the declarations of lc before the moved functions */
+/* unit split: the declarations of lc before the moved functions */
 struct D3VECTOR;
 void gm_FormatAmount(
     int v, unsigned char k,
@@ -319,7 +303,7 @@ typedef struct
   int window; /* 0x08, the row's child window (font 0x54) */
 } LCTRAINROW;
 
-/* dcp unit split: the definitions of lc the functions of lcamt use */
+/* unit split: the definitions of lc the functions of lcamt use */
 void ai_Top5Window(void);
 G8SLOT *ai_FindSettingSlots(int bldId);
 void *ai_ProdSetting(AIBLD *bld);
@@ -469,13 +453,13 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
     memset(ctrls, -1, max * 4);
   }
   n = 0;
-#ifdef DCP_TARGET_tl /* the TL steps the row's y by 0x40 (tl:0x5ab3dc), not n << 6 */
+#ifdef REGUILD_TARGET_tl /* the TL steps the row's y by 0x40 (tl:0x5ab3dc), not n << 6 */
   y = 0;
 #endif
   for (bld = gm_BuildQuery(1, 4, ch->id); bld != 0; bld = gm_BuildNext()) {
     if ((bld->flags5a & 1) == 0) {
       value = gm_EquipmentValue(bld, bld->level);
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
       y = n << 6;
 #endif
       pic = d2_WinOpenPic(0x20, y, bld->type + 0x427, d2_LastWindow);
@@ -490,7 +474,7 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
         ctrls[n] = pic;
       }
       n++;
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
       y += 0x40;
 #endif
     }
@@ -4392,7 +4376,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
     row++;
     y += 0x18;
     txt_Format(text, TXT_TALENTE + i);
-#ifdef DCP_TARGET_tl /* tl:0x5b3472: from y (lea ecx, [ebx - 1]) */
+#ifdef REGUILD_TARGET_tl /* tl:0x5b3472: from y (lea ecx, [ebx - 1]) */
     d2_CreateWinText(10, y - 1, text, d2_LastWindow);
 #else
     d2_CreateWinText(10, row * 0x18 + 1, text, d2_LastWindow);
@@ -7734,7 +7718,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
   int obj;
   int cost;
 
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   /* OURS (round 40): a dead store, not the original's text; it leaves no code. Without it the TL loads the
      parameter m one instruction early (tl:0x5bb135 `mov ebx, [esp + 0x630]` after
      `mov edi, [esp + 0x24]` in the image): a tie the TL's declaration set decides; group or obj do the same.

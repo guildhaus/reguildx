@@ -1,14 +1,4 @@
-/* he_b.c -- the second object of the event system (0x568aa0..0x575860): the alloc / run handlers of the running
-   income 3, the production, the searches 8 / 9, trade 0xb, research 0xc and construction 0xd events, the alchemist
-   events 0x95 .. 0x98, the secret room 0x99 .. 0x9b, the graveyard and meeting events 0x88 .. 0x94, the gypsy /
-   curse / trial / circus events 0x9d .. 0xa4 and the message filter. The records and views are he.c's (he.h).
-   Its .data block starts with he_BuildingModels 0x627e98, right after he's last strings (0x568310's "Trainieren",
-   "Heilen"): a plain datum after literals, a new object; its strings follow from 0x628a28 ("_NACHRICHTEN_HS_07",
-   0x568be0's). The first function lies in 0x568310 (exclusive) .. 0x568be0; 0x568aa0 is a guess (the first after
-   he's registration function). The name is ours.
-   Open: the first function (bprobe: he_RunProduktion 122 -> 28 for any split from 0x568220 to 0x569210, no other change).
-   Open: head: the prototypes of this unit's functions still sit in he.h (scattered among he's).
-   split from he (rea 8cef7d5b, src/game/he.c); boundaries in decl/text.dcl */
+/* he_b.c -- Event handlers: income, production, searches, trade, research and construction events. */
 struct AHMSLOT;
 struct D3SM;
 struct SBBANK;
@@ -175,7 +165,7 @@ typedef struct
 #define HE_MEET_MARK                                                           \
   'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
-/* dcp unit split: the declarations of he before the moved functions */
+/* unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
 #include <math.h>
 /* clang-format off */
@@ -1940,7 +1930,7 @@ void he_RunConstruction(AIJOB *e) {
           ai_Chars[bld->owner].kind == 7)
         sv_CreateBanners(bld);
       ai_CheckBuildSites();
-#ifndef DCP_TARGET_tl /* no deflated objects in the TL */
+#ifndef REGUILD_TARGET_tl /* no deflated objects in the TL */
       if (bld->object->info == 0)
         d3_InflateObject(bld->object);
 #endif
@@ -2106,7 +2096,7 @@ void he_RunMissionCheck(AIJOB *e) {
     break;
   }
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* tl:0x55b650, he_secret.c's he_FreeEventNow (exe 0x56f040) at this place in the TL: frees the event it is handed */
 void he_FreeEventNow(AIJOB *r) { he_FreeEvent(r); }
 #endif
@@ -2153,7 +2143,7 @@ void he_RunTrainShare(AIJOB *ev);
 void he_AllocAlchemistDay(AIJOB *ev);
 void he_RunAlchemistDay(AIJOB *ev);
 
-/* dcp unit split: the declarations that moved to he_recipe (copies: drop what he_b does not use) */
+/* unit split: the declarations that moved to he_recipe (copies: drop what he_b does not use) */
 void snd_PlayFavourComment(void);
 void ai_DomizilMessage(struct AICHAR *to, struct AICHAR *c, struct AIOBJ *obj,
                        int level);
@@ -2202,7 +2192,7 @@ void he_RunGraveyardWorkers(struct AIJOB *ev);    /* 0x572bf0 */
 void he_RunGraveyardTheft(struct AIJOB *ev);      /* 0x572fd0 */
 void he_RunGraveLease(struct AIJOB *ev);          /* 0x572a50 */
 
-/* dcp unit split: the declarations that moved to he_grave (copies: drop what he_b does not use) */
+/* unit split: the declarations that moved to he_grave (copies: drop what he_b does not use) */
 void ai_HauntingText(struct AICHAR *param_1, struct AICHAR *param_2,
                      struct AITIME *param_3); /* 0x5a9910 */
 void ai_TellGraveWorkSuccess(struct AICHAR *param_1); /* 0x5a9990 */
@@ -2220,7 +2210,7 @@ void ai_ShowGraveOrderCancelled(struct AICHAR *param_1, struct AICHAR *param_2,
                                 int param_3, int param_4); /* 0x5a9880 */
 void he_AnswerGraveLease(struct AIJOB *ev); /* 0x5728d0 */
 void he_ExamCancelled(struct AIJOB *ev);    /* 0x5729c0 */
-/* dcp unit split: the functions of he_grave the rest of he_b uses */
+/* unit split: the functions of he_grave the rest of he_b uses */
 void he_PlunderTakePrice(int *a, AICHAR *c);
 void he_PlunderFailNews(int *a, AICHAR *c);
 void he_AnswerGraveLease(AIJOB *e);
@@ -2229,7 +2219,7 @@ void he_ExamCancelled(AIJOB *e);
 void he_AllocCouncil(struct AIJOB *ev); /* 0x573280 */
 void he_RunCouncil(struct AIJOB *ev);   /* 0x5732d0 */
 
-/* dcp unit split: the declarations that moved to he_council (copies: drop what he_b does not use) */
+/* unit split: the declarations that moved to he_council (copies: drop what he_b does not use) */
 void hmt_Update();           /* 0x4ace40, hmt_Update */
 void hmt_Begin();            /* 0x4ad0a0, hmt_Begin */
 void hmt_Election();         /* 0x4ad1c0, hmt_Election */
@@ -2251,7 +2241,7 @@ void he_RunPettyLoss(struct AIJOB *ev);       /* 0x5751e0 */
 void he_AllocEventGood(struct AIJOB *ev);     /* 0x575320 */
 void he_RunEventGood(struct AIJOB *ev);       /* 0x5753a0 */
 
-/* dcp unit split: the declarations that moved to he_gypsy (copies: drop what he_b does not use) */
+/* unit split: the declarations that moved to he_gypsy (copies: drop what he_b does not use) */
 void he_GypsyApproach(struct AICHAR *pl, struct AICHAR *per,
                       int a);        /* 0x5736d0 */
 void he_GypsyFee(AICHAR *pl, int a); /* 0x573e30 */
@@ -2267,7 +2257,7 @@ ai_RandomDomizilGoodNotIn(int param_1, unsigned short *param_2); /* 0x5a9e90 */
 void he_GiveDomizilGood(AICHAR *per); /* 0x575430 */
 void he_EventGoodMoney(AICHAR *per);  /* 0x575540 */
 void he_EventGoodRefund(AICHAR *per); /* 0x575570 */
-/* dcp unit split: the functions of he_gypsy the rest of he_b uses */
+/* unit split: the functions of he_gypsy the rest of he_b uses */
 void he_GypsyApproach(AICHAR *pl, AICHAR *per, int a);
 void he_GypsyDisease(AICHAR *pl, AICHAR *per);
 void he_GypsyRumour(AICHAR *pl, AICHAR *per);

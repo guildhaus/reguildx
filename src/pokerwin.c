@@ -1,9 +1,4 @@
-/* pokerwin -- the gypsy's poker windows (0x5d9de0 .. 0x5dbc10), split from menu; the name is ours.
-   Start: this object's plain .data block ai_PokerUi 0x62dda0 follows menu's last string (ai_GypsyProductionContact's
-   "contact_ZUTATEN_SUCHEN_ZIGEUNER" 0x62dd7c); its first reader ai_OpenPokerWindow. Its common group is ai_PokerState
-   (0x6f3500, between shot's ai_EffectState 0x6f3300 and menu's ai_Options 0x6f35c0: the groups in reverse link order).
-   bprobe at 0x5d9c30 / 0x5d9de0 / 0x5d9f50: no change.
-   unit 0x005d9de0..0x005dbc10; boundaries in decl/text.dcl */
+/* pokerwin.c -- The gypsy's poker windows. */
 #include "txt_views.h"
 #include <windows.h>
 #include <ddraw.h>
@@ -62,7 +57,7 @@ extern struct D2WIN *
 int sprintf(char *buf, const char *fmt,
             ...); /* 0x5de652, the CRT's sprintf (no CRT symbol available) */
 
-/* dcp unit split: the declarations of menu before the moved functions */
+/* unit split: the declarations of menu before the moved functions */
 int d2_GetWinObj(int view, int idx, int k);
 int d2_GetViewWin(
     int view,
@@ -72,7 +67,7 @@ void cm_SendProofExecuted(
     int character); /* 0x4c4ed0, cm.c: message 0x24, the pair (character,
              record) into the executed table 0x91b6e0 */
 int d2_GetObjValue(int obj);
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 int d2_CreateWinText(int x, int y, char *text, int win);
 #else
 int d2_CreateWinText(short x, short y, char *text, int win);
@@ -94,7 +89,7 @@ void d2_SetObjMax(int obj, int v); /* 0x475f40 */
 extern D2WIN d2_WinsTbl[];            /* 0xf8f120, d2.h: D2WIN d2_WinsTbl[0x61] */
 void d2_PlaceWindowScaled(int win, int flags); /* 0x475730, d2.c */
 int d2_RemoveWindow(int win);                  /* 0x472ce0, d2.c */
-#ifdef DCP_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+#ifdef REGUILD_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
 extern int d2_ScreenWidth; /* 0xfb9072, d2.h */
 extern int d2_ScreenHVar; /* 0xfb9070, d2.h */
 #else
@@ -107,7 +102,7 @@ void d2_ReleaseFade(D2FADE *f);           /* 0x476860, d2.h */
 void d2_ClearScreen(void);                /* 0x46e990, d2.h */
 void d2_ShowPicture(int pic);             /* 0x46cfd0, d2.h */
 void d2_FocusInput(int obj);  /* 0x478320 */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
                          int win); /* 0x472aa0, d2.h */
 #else
@@ -116,7 +111,7 @@ int d2_CreateChildWindow(short x, short y, short w, short h, unsigned int flags,
 #endif
 int d2_WinOpenRaw(int x, int y, int w, int h, void *src,
                   int win); /* 0x46c390, d2.h */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 int d2_WinOpenPic(int x, int y, int pic,
                   int win); /* 0x4731d0, d2.h: creates a picture object */
 #else

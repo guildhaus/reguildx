@@ -1,8 +1,4 @@
-/* amt.c -- the offices ("Aemter": the office table 0x925120 and its code; name from the tags "amt_calc_zuenfte()" 0x60f11c and
-   "amt_fio_LoadAemter" 0x60f174), starts at 0x4e5cd0 (the init of the table; the cut_ code of cm.c ends with the debug dump 0x4e5bf0).
-   The unit's .data starts at 0x60ec90 (a float table, first user 0x4e60b0). The end at 0x4eaa50, where ahm.c's
-   building code and .data start, rests on subject and .data order only. Names are ours.
-   unit of rea 8cef7d5b (src/game/amt.c); boundaries in decl/text.dcl */
+/* amt.c -- Offices and guilds. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1650,10 +1646,10 @@ int amt_CheckOfficeColumns(void) {
    column is held by one. Returns 1 when the column is decided (the council session 0x4d8e20 runs amt_ElectOffices when it is 0). The tail keeps the
    original's `if ((char)f & 2) return 1;` spelling: VC6 compiles it to movsx / and 2 / shr 1, `(f & 2) != 0` to shr / and (notes/vc6-matching.md) */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
    relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
    image keeps. What this unit lost there is unknown: name, body and place are ours
    (between amt_CheckOfficeColumns and amt_IsColumnDecided), the minimum that has the fitted key (208, 14):

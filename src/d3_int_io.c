@@ -1,8 +1,4 @@
-/* d3_int_io.c -- scene file reader ("d3_int_io:" allocation tag, "rd_object()" in an error message): the object
-   tree (0x44abb0) and the floor (0x44b920). Its own TU (see d3_obj.c). The next function,
-   d3_LoadScene (0x44be60), calls both; d3_LoadGroup (0x44c3f0) ends it (the stock-object functions after it
-   are d3_io_t's). Names are ours except rd_object.
-   unit of rea 8cef7d5b (src/game/d3_int_io.c); boundaries in decl/text.dcl */
+/* d3_int_io.c -- Scene file reader: the object tree and the floor. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -108,7 +104,7 @@ D3OBJECT *rd_object(void *f, D3OBJECT *parent, unsigned int version,
         bio_rd_c(f, &c);
         obj->bits.b7 = c;
         bio_rd_c(f, &c);
-#ifndef DCP_TARGET_tl /* the TL has no b5 (normals) bit: it reads the byte and drops it (include/d3.h D3OBJBITS) */
+#ifndef REGUILD_TARGET_tl /* the TL has no b5 (normals) bit: it reads the byte and drops it (include/d3.h D3OBJBITS) */
         obj->bits.b5 = c;
 #endif
         if (version >= 0x3a6c000d) {
@@ -132,7 +128,7 @@ D3OBJECT *rd_object(void *f, D3OBJECT *parent, unsigned int version,
           }
         }
         bio_rd_i(f, &n);
-#ifndef DCP_TARGET_tl /* the TL's D3OBJECT has no meshMode (include/d3.h) */
+#ifndef REGUILD_TARGET_tl /* the TL's D3OBJECT has no meshMode (include/d3.h) */
         obj->meshMode = n;
 #endif
         bio_rd_i(f, &n);
@@ -201,7 +197,7 @@ D3OBJECT *rd_object(void *f, D3OBJECT *parent, unsigned int version,
       case 7:
       case 8:
         bio_rd_c(f, &c);
-#ifndef DCP_TARGET_tl /* the TL has no b5 (normals) bit: it reads the byte and drops it (include/d3.h D3OBJBITS) */
+#ifndef REGUILD_TARGET_tl /* the TL has no b5 (normals) bit: it reads the byte and drops it (include/d3.h D3OBJBITS) */
         obj->bits.b5 = c;
 #endif
         if (version >= 0x3a6c00a8) {
@@ -303,7 +299,7 @@ D3OBJECT *rd_object(void *f, D3OBJECT *parent, unsigned int version,
       }
       d3_SetObjectRot(obj, &obj->rotation);
       d3_SetObjectPos(obj, &obj->pos);
-#ifndef DCP_TARGET_tl /* the TL has no b5 bit; rd_object tl:0x43f31a sets sceneSaved right after d3_SetObjectPos */
+#ifndef REGUILD_TARGET_tl /* the TL has no b5 bit; rd_object tl:0x43f31a sets sceneSaved right after d3_SetObjectPos */
       if (obj->kind == 1)
         obj->bits.b5 = 0;
 #endif
@@ -351,7 +347,7 @@ D3OBJECT *rd_object(void *f, D3OBJECT *parent, unsigned int version,
             cnt = ops->ntex;
             for (n = 0; n < cnt; n++)
               if (tex[n])
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
                 tex_Reload(tex[n]);
 #else
                 tex_Reload(tex[n], 0);
@@ -405,7 +401,7 @@ D3FLMAP *d3io_ReadFloor(void *f, unsigned int version) {
               fl.s.b0 = 0x7f;
               tex = tex_Load(name, fl.f, (c2 & 0xf) << 2 | c3 & 1, 0);
               if (tex)
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
                 tex_Reload(tex);
 #else
                 tex_Reload(tex, 0);
@@ -529,7 +525,7 @@ char d3_LoadScene(char *name, void *f, D3IOPROGRESS progress) {
         bio_rd_s(in, cam);
         bio_rd_i(in, &t);
         bio_rd_v3(in, &v);
-#ifndef DCP_TARGET_tl /* d3_LoadScene tl:0x43fae0: the grey level is read and dropped (the TL has no software lighting) */
+#ifndef REGUILD_TARGET_tl /* d3_LoadScene tl:0x43fae0: the grey level is read and dropped (the TL has no software lighting) */
         d3if_Gray = t;
 #endif
         d3_AmbientColor.x = v.x;
@@ -634,7 +630,7 @@ char d3_LoadScene(char *name, void *f, D3IOPROGRESS progress) {
         d3_DefaultScene->mapSize = d3_Terrain ? 0x80 : 0x40;
       if (d3_Terrain)
         d3_DefaultScene->map = d3_Terrain;
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
       tex_ReloadAll(progress);
 #else
       tex_ReloadAll(0, progress);

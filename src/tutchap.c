@@ -1,5 +1,4 @@
-/* tutchap: the functions 0x00578440..0x0057bf00 of the original, split from sv_t
-   unit 0x00578440..0x0057bf00, named by guess; boundaries in decl/text.dcl */
+/* tutchap.c -- The tutorial chapters. */
 struct AHMSTEP;
 struct D3SKY;
 #include "d2_types.h"
@@ -122,10 +121,10 @@ extern SHOTRESULT ai_ShotTable [3];
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* dcp unit split: the declarations of sv_t before the moved functions */
+/* unit split: the declarations of sv_t before the moved functions */
 void ai_TutorialStop();
 
-/* dcp unit split: the definitions of sv_t the functions of tutchap use */
+/* unit split: the definitions of sv_t the functions of tutchap use */
 int ai_QueryChapter3Step2(TUTEVENT *p);
 
 /* 0x578440, frees the tutorial record chain (82 B, recursive): nothing for a null record; else its next record,
@@ -763,7 +762,7 @@ TUTRUN *ai_TutorialInitChapter3(void) {
   TUTRUN *head;
   TUTRUN *r;
 
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   /* OURS (round 40): a dead store, not the original's text; it leaves no code. The TL's tie-break case of the
      sv_t chapters (notes/vc6-matching.md, "Tie-break sensitive functions"): with the TL's declaration set alone
      60 bytes from tl:0x56841b on came out in another order; this earlier reference of head gives the image's. The

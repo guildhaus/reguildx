@@ -10,7 +10,7 @@
 /* Copy as D3_COPY (d3.h; the original's was inline asm). */
 #define SURF_COPY(dst, src, n) { memcpy((dst), (src), (n)); }
 
-#ifndef DCP_TARGET_tl /* surf.c is the exe's (DirectDraw surfaces); the TL has neither it nor a caller */
+#ifndef REGUILD_TARGET_tl /* surf.c is the exe's (DirectDraw surfaces); the TL has neither it nor a caller */
 void surf_Scale8(DDSURFACEDESC2 *dst, DDSURFACEDESC2 *src);   /* 0x41ebc0 */
 void surf_Shrink16(DDSURFACEDESC2 *dst, DDSURFACEDESC2 *src); /* 0x41ec50 */
 void surf_Shrink24(DDSURFACEDESC2 *dst, DDSURFACEDESC2 *src); /* 0x41ee70 */

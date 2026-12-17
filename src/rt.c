@@ -1,7 +1,4 @@
-/* rt.c -- routing: route point lists ("rt_point"), the routing dialogs ("misc\routing_choose_good_enhanced",
-   "misc/routing_edit_point", "misc\routing_settings"), "rt_load". Start: its .data block 0x602a90 begins with a -1
-   global right after rd.c's literals. Names are ours.
-   unit of rea 8cef7d5b (src/game/rt.c); boundaries in decl/text.dcl */
+/* rt.c -- Routes: route point lists and the routing dialogs. */
 #include "d2_types.h"
 #include "txt_views.h"
 #include <stdio.h>
@@ -85,9 +82,9 @@ void rt_FreePoints(RTPOINT *p) {
 }
 /* 0x4bda00, a copy of list p */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
    relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
    image keeps. What this unit lost there is unknown: name, body and place are ours
    (between rt_FreePoints and rt_CopyPoints), the minimum that has the fitted key (224, 15):
@@ -973,7 +970,7 @@ void rt_EditCartRoute(AIOBJ *c) {
   strcpy(m.name, txt_Ptrs[TXT_ROUTING_TITLE]);
   ai_OpenTownMap(&m);
   ai_BuildTownMap(&m);
-#ifndef DCP_TARGET_tl /* the TL's keeps no copy of the map (tl:0x4ada1e); rt_MapSaved stays, unread */
+#ifndef REGUILD_TARGET_tl /* the TL's keeps no copy of the map (tl:0x4ada1e); rt_MapSaved stays, unread */
   rt_MapSaved = d2_CopySurface(rt_MapSurface);
 #endif
   rt_MarkCount = 0;
@@ -1059,7 +1056,7 @@ void rt_EditCartRoute(AIOBJ *c) {
     cm_SendFieldValues();
   }
   ai_CloseMapWindow(&m);
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
   if (rt_MapSaved != 0) {
     d2_BlitPart(0, 0, rt_MapSurface->w, rt_MapSurface->h, rt_MapSaved, 0, 0,
                 rt_MapSurface);

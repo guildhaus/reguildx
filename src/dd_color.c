@@ -1,5 +1,4 @@
-/* dd_color: the functions 0x0041e670..0x0041ebc0 of the original, split from dd_vesa
-   unit 0x0041e670..0x0041ebc0, named by guess; boundaries in decl/text.dcl */
+/* dd_color.c -- DirectDraw colour helpers: colour tables and masks, line drawing and surface unlocking. */
 #line 1 "D:\\develop\\Units\\dd_vesa\\Dd_vesa.c"
 /* dd_vesa.c -- D:\develop\Units\dd_vesa\Dd_vesa.c (leaked assert path), the DirectDraw display layer:
    driver and device enumeration (with a selection dialog from d3_resource.dll), mode setup in a window,
@@ -31,7 +30,7 @@
    error text); joined: the .data block starts with dd_vesa's -1 at 0x5f3c48, then d3d_Error's texts, then the
    Dd_vesa.c path 0x5f65e0 (one block). */
 
-/* dcp unit split: the declarations of dd_vesa before the moved functions */
+/* unit split: the declarations of dd_vesa before the moved functions */
 __inline char dd_CpuHasMMX(void) {
     __asm {
         pushfd
@@ -54,7 +53,7 @@ __inline char dd_CpuHasMMX(void) {
     }
 }
 
-/* dcp unit split: the definitions of dd_vesa the functions of dd_color use */
+/* unit split: the definitions of dd_vesa the functions of dd_color use */
 extern long d3d_hr_ayu7;
 
 /* 0x41e670, packs r/g/b into the current display's pixel format */

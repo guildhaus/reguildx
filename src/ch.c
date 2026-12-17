@@ -1,10 +1,4 @@
-/* ch.c -- original file name unknown: characters (ch_* error strings): animation slots and morphs, the
-   action queue and its callbacks, path search and walking. Extent in GildeGold.exe: 0x402140 (right after
-   the UDP code; its .data starts at 0x5f1120 with the animation path) .. 0x40b580.
-   Functions are kept in their original order. Names are ours.
-   cm_SpeedFactor (0x5f1290, the game speed factor) is defined here under cm's name.
-   Open: not included yet (dcp headers conflicts ch HEADER): sv.h.
-   unit of rea 8cef7d5b (src/game/ch.c); boundaries in decl/text.dcl */
+/* ch.c -- Characters: animation slots and morphs, the action queue and its callbacks, path search and walking. */
 #include <stdio.h>
 #include <stdarg.h>
 #include <math.h>
@@ -233,7 +227,7 @@ void ch_SetVisible(CHARACTER *ch, int show) {
 }
 /* 0x402540, inflates the models of a character and its parts (each not loaded yet) */
 
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* the TL's (ours: its calls taken out, the tests kept) compiles to a bare ret that /OPT:ICF folds into the empty
    functions' survivor; that its body is not empty in C shows in its callers, which keep the call (an empty one VC6
    drops) and keep eax / ecx over it (ch_ReleaseSit tl:0x405723) */
@@ -491,7 +485,7 @@ void ch_SetLowPoly(unsigned char mode) {
 /* unlinked: returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's call in
    ch_SetLowPoly points (0x402b6b: push esi; call). The name is a guess from the call site: it would create the
    missing low-poly body before ch_UpdateLowPoly shows it. The TL's sits after ch_UpdateLowPoly (below) */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 int ch_CreateLowPolyBody(CHARACTER *ch) { return 0; }
 #endif
 /* 0x402ba0, ch_Updatelowpoly: shows the body or the low-poly body and keeps the latter in sync */
@@ -610,7 +604,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
   if (ch->lowPolyBody->type != 1)
     d3if_Show(ch->lowPolyBody, 0);
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* the TL's ch_CreateLowPolyBody (see above): the TL image keeps this copy of its /OPT:ICF group at 0x402da0, between
    ch_UpdateLowPoly (0x402910) and ch_CreateMesh (0x402db0), so the TL's ch.c defines it here (round 39) */
 int ch_CreateLowPolyBody(CHARACTER *ch) { return 0; }

@@ -1,5 +1,4 @@
-/* cabinet: the functions 0x00580fe0..0x00582730 of the original, split from svcannon
-   unit 0x00580fe0..0x00582730, named by guess; boundaries in decl/text.dcl */
+/* cabinet.c -- The cabinet's spy and intrigue windows and the alchemist, cannon and cabinet room contacts. */
 struct AHMSTEP;
 struct D3SKY;
 #include "d2_types.h"
@@ -122,17 +121,17 @@ extern const float ai_CannonSwitchDist;
 #include "sv_quickjump.h" /* SVQUICKJUMP: sv_QuickJump.panelFlag */
 #include "gfx.h"
 
-/* dcp unit split: the declarations of sv_t before the moved functions */
+/* unit split: the declarations of sv_t before the moved functions */
 void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
 struct VFSFILE;
 
-/* dcp unit split: the definitions of sv_t the functions of svcannon use */
+/* unit split: the definitions of sv_t the functions of svcannon use */
 void ai_AlchemistResearchWindow(struct AIBLD *obj);
 void ai_AlchemistWindow(struct AIBLD *obj);
 
-/* dcp unit split: the declarations of svcannon before the moved functions */
+/* unit split: the declarations of svcannon before the moved functions */
 typedef struct
     CANNONSCENE { /* 0x104 bytes (0xe4 cleared), the scene struct of ai_CannonScene (the other cannon functions still address it by byte offset) */
   D3VECTOR
@@ -231,7 +230,7 @@ float ai_CannonPitchRatio(CANNONSCENE *sc);
 void ai_ShotTableReset();
 struct SBBANK;
 
-/* dcp unit split: the definitions of svcannon the functions of cabinet use */
+/* unit split: the definitions of svcannon the functions of cabinet use */
 void ai_CannonScene(AIBLD *rec);
 void ai_CannonAim(CANNONSCENE *sc, float dt);
 void ai_CannonAxes(CANNONSCENE *sc);

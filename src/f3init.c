@@ -1,11 +1,5 @@
-/* f3init.c -- the game initialisation of the town (0x50d100 ..): tag "f3_init:" ("f3_init:Gebaeude des Typs %s allokiert", 0x622ecc) and "init_" in the error strings ("init_LoadObjektScene:", "init_LoadGebaeudeScene:", "init_LocalData()"). The scene object names ("ob_NAME" / "gb_NAME" with the variant suffixes "_A" .. "_H") are mapped to the object / building prototypes, the object and building scenes "scenes/*ob_%s.ed3" / "scenes/*gb_%s.ed3" are loaded into universes of their own (tables 0x76faa0 per object prototype, 0x76fa60 per building class), the start objects are placed. The .data of this unit starts at 0x61adf8 (right after f3gm's last string 0x61ade0): its initialised globals (0x61adf8 / 0x61ae00 and the table of 19 records of 0x6c4 bytes at 0x61ae08) come first, then its strings from "KONTOR" (0x622e94) on. The unit ends at 0x5142e0, where io_text.c's text builders start. Names are ours.
-   Open: type debt - local canonical prototypes for ai.h / amt.h / rd.h, which do not compile into this unit (gv.h
-   conflicts; the scene objects are D3OBJECT, the scene characters ch.h's CHARACTER, the characters AICHAR, the
-   buildings and objects AIBLD / AIOBJ, the player record ai_types.h's AIFIN).
-   Open: not included yet (dcp headers conflicts f3init HEADER): ai.h amt.h cm.h d2.h f3snd.h gfx.h hmt.h hst.h
-   mission.h rmsg.h; held by own copies of the owners' prototypes (amt_GetKind, amt_GetOffice, amt_GetFirstOffice
-   take the AMTREC / AMTKIND of amt_types.h).
-   unit of rea 8cef7d5b (src/game/f3init.c); boundaries in decl/text.dcl */
+/* f3init.c -- Town initialisation: maps the scene objects to object and building prototypes, loads their scenes and
+   places the start objects. */
 struct VFSENTRY;
 struct D3OBJECT;
 struct D3SURF;
@@ -100,7 +94,7 @@ unsigned gm_PermissionBits(
 
 struct D3SCENE;
 extern int sv_FrameMask; /* 0x760638 */
-#ifdef DCP_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+#ifdef REGUILD_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
 extern int d2_ScreenWidth; /* 0xfb9072 */
 extern int d2_ScreenHVar; /* 0xfb9070 */
 #else
@@ -550,7 +544,7 @@ void init_LoadObjectScene(int n) {
       k = (unsigned char)bx->flags;
     }
     d2_ReleaseFade(bx);
-#ifndef DCP_TARGET_tl /* the TL's does not clear the screen here (tl:0x4fb9f5) */
+#ifndef REGUILD_TARGET_tl /* the TL's does not clear the screen here (tl:0x4fb9f5) */
     d2_ClearScreen();
 #endif
     cb = sv_SceneLoadProgress;
@@ -686,7 +680,7 @@ void init_LoadBuildingScene(int k) {
         sv_RunFrame(0, fl);
         n = (unsigned char)bx->flags;
       }
-#ifndef DCP_TARGET_tl /* the TL's does not clear the screen here */
+#ifndef REGUILD_TARGET_tl /* the TL's does not clear the screen here */
       d2_ClearScreen();
 #endif
       d2_ReleaseFade(bx);
@@ -731,7 +725,7 @@ void init_LoadBuildingScene(int k) {
         sv_RunFrame(0, fl);
         n = (unsigned char)bx->flags;
       }
-#ifndef DCP_TARGET_tl /* the TL's does not clear the screen here */
+#ifndef REGUILD_TARGET_tl /* the TL's does not clear the screen here */
       d2_ClearScreen();
 #endif
       d2_ReleaseFade(bx);
@@ -3516,7 +3510,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
       D3VECTOR4 center;
       float radius;
 
-#ifndef DCP_TARGET_tl /* no deflated objects in the TL (tl:0x500522) */
+#ifndef REGUILD_TARGET_tl /* no deflated objects in the TL (tl:0x500522) */
       if (o->info == 0)
         d3_InflateObject(o);
 #endif
@@ -3932,10 +3926,10 @@ void init_SetCharacterAnimations(AIBLD *b) {
    building / of its person are shown and the characters near it placed (at most 4, or 8 for the class 0x16;
    ch_List first, then the models of the ai_Chars records) */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
    relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
    image keeps. What this unit lost there is unknown: name, body and place are ours
    (between init_SetCharacterAnimations and init_ShowBuildingScene), the minimum that has the fitted key (144, 16):
@@ -4081,7 +4075,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
    into ai_MsgNoOp, 0x4b70f0, where both of the original's calls point. A distinct symbol, as the original keeps the
    two calls apart (one symbol in both arms is merged into one call). static: LINK 6 folds a static COMDAT only with
    static ones, and the exe's 0x4b70f0 is a second `ret` beside d3io_NoopCallback */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* the TL's hardware lights (src/tl/d3_light.c) */
 extern D3VECTOR4 d3_DiffuseColor; /* tl:0x6264a4 */
 extern D3VECTOR4 d3l_AttenConst;  /* tl:0x6264b4 */
@@ -4170,7 +4164,7 @@ void init_FinishBuildingScene(AIBLD *b, AIOBJ *o) {
 }
 /* 0x513590, sets the detail level of the scene s (its D3FLMAP.lod bitfield: 4 = high, 2 = middle, 1 = low) from the setting byte 0x6f35c8 + 2 and the frame limits, and tells the renderer (0x43f8a0 the size 0x80 / 0x40, 0x446dc0 the level); the flag f forces the update */
 
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* the TL's (tl:0x501850): no floor cache, so no d3fl_SetDetail and no cache size (a) to compare. The image lays out
    the set-2 arm right behind the size / map tests (`je` from the size test, `jl` past it from the map test,
    tl:0x50188b) and the chain's `set == 2` test jumps back to it (`jne join; jmp`, tl:0x5018e0): the walk reached
@@ -4339,7 +4333,7 @@ void init_AfterTownLoad(void) {
     d3_ForEachObject2(d3_DefaultScene, 0, 0xe0, init_PlantTextureSetHook);
     d3_ForEachObject2(d3_DefaultScene, 0, 0xc0,
                       (void (*)(D3OBJECT *))init_TextureSetHook);
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
     init_NoRoomNoOp(); /* the town's light (tl:0x501b55) */
 #endif
     if (d3_DefaultScene != 0) {

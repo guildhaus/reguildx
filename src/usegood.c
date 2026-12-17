@@ -1,5 +1,4 @@
-/* usegood: the functions 0x005cf820..0x005d33b0 of the original, split from lcamt
-   unit 0x005cf820..0x005d33b0, named by guess; boundaries in decl/text.dcl */
+/* usegood.c -- The use callbacks of goods and the trial steps. */
 #define GAPDATA __declspec(align(1)) unsigned char
 
 struct SBSAMPLE;
@@ -131,7 +130,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* dcp unit split: the declarations of lc before the moved functions */
+/* unit split: the declarations of lc before the moved functions */
 struct D3VECTOR;
 void gm_FormatAmount(
     int v, unsigned char k,
@@ -304,7 +303,7 @@ typedef struct
   int window; /* 0x08, the row's child window (font 0x54) */
 } LCTRAINROW;
 
-/* dcp unit split: the definitions of lc the functions of lcamt use */
+/* unit split: the definitions of lc the functions of lcamt use */
 void ai_Top5Window(void);
 G8SLOT *ai_FindSettingSlots(int bldId);
 void *ai_ProdSetting(AIBLD *bld);
@@ -315,7 +314,7 @@ void ai_ShowTributeClaimNews(struct AICHAR *collectorRec,
                              struct AICHAR *payerRec);
 G9DOMIZIL *ai_FindUsableGoodIndex(int id, int *index);
 
-/* dcp unit split: the declarations of lcamt before the moved functions */
+/* unit split: the declarations of lcamt before the moved functions */
 int amt_HasColumn7Holder();
 typedef struct
     AIAMOUNTTAB { /* 0x14 bytes, one tab of the special-amount list window's tab table:
@@ -352,7 +351,7 @@ void ai_ShowMissions(int owner);
 struct AICHAR;
 struct ORDSTATS;
 
-/* dcp unit split: the definitions of lcamt the functions of usegood use */
+/* unit split: the definitions of lcamt the functions of usegood use */
 struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text);
 struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt, int (*pick)(AICHAR *, int));
 extern AIAMOUNTTAB ai_AmountTabs[8];
@@ -762,7 +761,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
   }
   return 0;
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* tl:0x5be140, the use callback of the Domizil good 0x17c, which has no effect of its own and returns 1: the TL's
    image holds `mov eax, 1; ret` here between ai_UseGoodWeakenSkills (0x17b) and ai_UseGoodWeakenSkills2 (0x17d), the
    survivor of the `return 1` fold group (/OPT:ICF) that ai_RegisterBaseActions stores and ai_DecideLeisureAction

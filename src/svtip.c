@@ -1,9 +1,4 @@
-/* svtip -- the right-button tooltips (ai_HandleItemDrag 0x587e00 ..), the character info window, the function-key
-   bookmarks, the screenshot and the slot / speed keys (0x587e00 .. 0x589f10), split from svgrave; the name is ours.
-   Start: this object's plain .data block ai_DragWindow / ai_DragObj / ai_DragViewWin 0x62a8cc (all -1) follows
-   svgrave's last string ("locations\friedhof\gespraeche.esc" 0x62a8a8, ai_GraveyardChatter); its first reader is
-   ai_HandleItemDrag. Its .bss ai_DragPicked 0x6f266c .. 0x6f267c, its common group ai_Bookmarks 0x6f5ec0.
-   unit 0x00587e00..0x00589f10; boundaries in decl/text.dcl */
+/* svtip.c -- Right-button tooltips, the character info window, bookmarks, screenshots and the slot and speed keys. */
 struct AHMSTEP;
 struct D3SKY;
 #include "d2_types.h"
@@ -117,7 +112,7 @@ extern SHOTRESULT ai_ShotTable[3];
 #include "sv_quickjump.h" /* SVQUICKJUMP: sv_QuickJump.panelFlag */
 #include "gfx.h"
 
-/* dcp unit split: the declarations of sv_t before the moved functions */
+/* unit split: the declarations of sv_t before the moved functions */
 void ai_TutorialStop();
 struct AICHAR;
 struct G9REC;
@@ -216,7 +211,7 @@ struct SBBANK;
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 
-/* dcp unit split: the definitions of sv_t the functions of svgrave use */
+/* unit split: the definitions of sv_t the functions of svgrave use */
 void ai_AlchemistResearchWindow(struct AIBLD *obj);
 void ai_AlchemistWindow(struct AIBLD *obj);
 void ai_ShotTableReset(void);
@@ -224,7 +219,7 @@ extern const int ai_GravePics[4];
 extern const int ai_GravePicsAlt[4];
 extern const int ai_GraveGoods[4];
 
-/* dcp unit split: the declarations of svgrave before the moved functions */
+/* unit split: the declarations of svgrave before the moved functions */
 typedef struct GVROW {
   int btn;        /* 0x00, its button object, -1: an unused row */
   GVENTRY *entry; /* 0x04, the grave entry, 0: unused */
@@ -558,7 +553,7 @@ int ai_OpenItemTooltip(int idx) {
   /* @original: the same statements in both arms of a compare on slot; VC6 merges the arms and drops the
      compare after register allocation (no code), but the extra blocks lower idx's priority below the
      in[] loop's pointer, which then gets ebp as in the original (idx esi up to here, ebp from the reload) */
-#ifdef DCP_TARGET_tl /* the TL: the plain statements (tl:0x576ae7, no store of slot behind the loop) */
+#ifdef REGUILD_TARGET_tl /* the TL: the plain statements (tl:0x576ae7, no store of slot behind the loop) */
   d2_SetForm(0, 3);
   io_PrintText(TXT_TOOLTIP_OBJEKTE_HERSTELLER);
 #else
@@ -1230,7 +1225,7 @@ void dd_Unlock();
 /* 0x589bc0, takes a screenshot (198 B): clears the status line and draws a frame (sv_RunFrame with no handler),
    then copies the screen surface (dd_Lock, d2_Convert16ToRgb) into a 24-bit image and saves it as
    gamedata/screenshots/gilde%04i.bmp with the next number of ai_ScreenshotCount; the status line text 0x42fd */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 HRESULT WINAPI D3DXSaveSurfaceToFileA(LPCSTR file, int format, struct IDirect3DSurface8 *surf, const void *pal,
                                       const RECT *rect); /* <d3dx8tex.h> */
 

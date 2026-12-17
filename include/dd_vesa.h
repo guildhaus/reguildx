@@ -14,13 +14,13 @@ extern HWND dd_DevCombo;  /* 0x6311f8, Direct3D device list in the dialog */
 extern HWND dd_DrvCombo;  /* 0x6311fc, DirectDraw driver list */
 extern int dd_LastDriver; /* 0x5f3c48, initialized to -1 */
 
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 extern LPDIRECTDRAW dd_DDBase;             /* 0x631200 */
 extern LPDIRECTDRAW4 dd_DD;                /* 0x631204 */
 extern LPDIRECTDRAWSURFACE4 dd_BackBuffer; /* 0x631208 */
 #endif
 extern int dd_Page;                        /* 0x63120c, toggled by every flip */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 extern LPDIRECTDRAWSURFACE4 dd_FrontBuffer; /* 0x631210 */
 extern LPDIRECTDRAWCLIPPER lpClipper;       /* 0x631214 */
 extern LPDIRECT3D3
@@ -59,7 +59,7 @@ extern unsigned int dd_BitMaskColor;      /* 0x14635a8 */
 extern int ddvesa_Mode_val;                       /* 0x14635ac, DD_GDI.. */
 extern int dd_NumberDevices;                 /* 0x14635b0 */
 extern RECT ddv_ClipRectData;                  /* 0x14635c0 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 extern D3DCARD d3d_DevsTbl[8];            /* 0x14635e0 */
 #endif
 extern int dd_LockedBytesVar;                  /* 0x1464fa0 */
@@ -83,13 +83,13 @@ void d3_InitKeyCodes(unsigned char *p); /* 0x418ce0 */
 
 char dd_Restore(void); /* 0x41bdd0 */
 void dd_Exit(void);    /* 0x41be00 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 BOOL WINAPI dd_EnumDriverCallback(GUID *guid, LPSTR desc, LPSTR name,
                                   LPVOID ctx, HMONITOR mon); /* 0x41bf80 */
 void d3d_GetDeviceInfo(D3DDEVICEDESC *caps, D3DCARD *card);  /* 0x41c080 */
 #endif
 DWORD dd_BppToDDBD(int bpp);                                 /* 0x41c420 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 HRESULT WINAPI d3d_EnumDeviceCallback(GUID *guid, LPSTR desc, LPSTR name,
                                       LPD3DDEVICEDESC hw, LPD3DDEVICEDESC hel,
                                       LPVOID ctx); /* 0x41c460 */
@@ -98,20 +98,20 @@ char *dd_GuidToString(GUID *guid, char *s);        /* 0x41c6f0 */
 char dd_StringToGuid(char *s, GUID *guid);         /* 0x41c760 */
 BOOL CALLBACK dd_DlgProc(HWND dlg, UINT msg, WPARAM wp,
                          LPARAM lp); /* 0x41c830 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 void dd_DeviceDialog(int bpp, int unused, HWND parent, char flag,
                      LPDIRECT3D3 d3d3);                        /* 0x41cf60 */
 #endif
 char dd_Init(int mode, int bpp, HWND parent, int unk);         /* 0x41cfb0 */
 void dd_SetClipRect(int left, int top, int right, int bottom); /* 0x41d190 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 HRESULT WINAPI dd_EnumVideoModesCallback(LPDDSURFACEDESC2 ddsd,
                                          LPVOID ctx);      /* 0x41d1c0 */
 #endif
 char dd_CheckModes(int mode, int bpp, HWND parent, int c); /* 0x41d230 */
 char dd_SetMode(int xres, int yres, int bpp, int mode, HWND wnd, int notused,
                 char triple);                    /* 0x41d2e0 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 void *dd_LockSurface(LPDIRECTDRAWSURFACE4 surf); /* 0x41ddb0 */
 void *dd_LockSurfaceFlags(LPDIRECTDRAWSURFACE4 surf,
                           DWORD flags); /* 0x41de30 */
@@ -119,7 +119,7 @@ void *dd_LockSurfaceFlags(LPDIRECTDRAWSURFACE4 surf,
 char dd_Lock(void);                     /* 0x41dec0 */
 char dd_LockNoWait(void);               /* 0x41df80 */
 void dd_Unlock(void);                   /* 0x41e050 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 char dd_FillSurface(LPDIRECTDRAWSURFACE4 surf, RECT *rect,
                     DWORD color); /* 0x41e0a0 */
 #endif
@@ -129,12 +129,12 @@ void dd_Flip(void);   /* 0x41e390 */
 DWORD dd_RGB(unsigned char r, unsigned char g, unsigned char b); /* 0x41e670 */
 void dd_SplitRGB(DWORD c, unsigned char *r, unsigned char *g,
                  unsigned char *b);                            /* 0x41e6d0 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 void dd_ReleaseSurface(LPDIRECTDRAWSURFACE4 surf);             /* 0x41e720 */
 void dd_UnlockSurface(LPDIRECTDRAWSURFACE4 surf);              /* 0x41e740 */
 #endif
 void dd_DrawLine16(int x0, int y0, int x1, int y1, int color); /* 0x41e760 */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 void dd_Line(int x0, int y0, int x1, int y1, DWORD color);     /* src/tl/d8_vesa.c's (d8_vesa.h) */
 #else
 void dd_Line(int x0, int y0, int x1, int y1, int color);       /* 0x41e8f0 */
@@ -146,7 +146,7 @@ void dd_GetMaskShifts(DWORD rmask, DWORD gmask, DWORD bmask,
                       unsigned char *bshift); /* 0x41e920 */
 void dd_MakeColorTables(DWORD rmask, DWORD gmask, DWORD bmask,
                         DWORD *tab); /* 0x41ea20 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 char dd_SetSurfaceName(LPDIRECTDRAWSURFACE4 surf, char *data,
                        char unk); /* 0x41eb00 */
 #endif

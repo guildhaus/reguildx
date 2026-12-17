@@ -56,7 +56,7 @@ typedef struct
   int maxMipFilter; /* 0x28, highest D3DTSS_MIPFILTER value the card supports */
 } D3DCARDINFO;
 
-#ifndef DCP_TARGET_tl /* the TL enumerates Direct3D 8 adapters (src/tl/d8_vesa.c, D8ADAPTER) */
+#ifndef REGUILD_TARGET_tl /* the TL enumerates Direct3D 8 adapters (src/tl/d8_vesa.c, D8ADAPTER) */
 typedef struct
     D3DCARD { /* 0x338 bytes, one Direct3D device: 8 at d3d_DevsTbl (d3d_EnumDeviceCallback),
                  the one in use copied to d3d_UsedCard (d3_d3d.c) */

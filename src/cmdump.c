@@ -1,5 +1,4 @@
-/* cmdump: the functions 0x004e58e0..0x004e5cd0 of the original, split from cm
-   unit 0x004e58e0..0x004e5cd0, named by guess; boundaries in decl/text.dcl */
+/* cmdump.c -- Debug dump of a person's data. */
 #include "d2_types.h"
 #include "txt_views.h"
 #include <stdio.h>
@@ -95,7 +94,7 @@ typedef struct
   int x, y;      /* 0x08, the target cell */
 } CMGRENADE;
 
-/* dcp unit split: the declarations of cm before the moved functions */
+/* unit split: the declarations of cm before the moved functions */
 
 char ai_CharKindNames[10][24] = {
     "DUMMY_NPC",   "MEISTER_NPC",  "POLITICIAN_NPC", "AI_NPC",

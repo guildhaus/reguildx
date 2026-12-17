@@ -1,14 +1,4 @@
-/* aip.c -- the AI's decide / eval / execute callbacks of the social actions (0x4a8760..0x4ac140): partners and
-   acquaintances, the leisure and visit actions (tables ai_LeisureActions 0x600e10, ai_VisitActions 0x600e5c), the
-   "aip_Exec*" private actions, "buy dunkle ecke" and actions 0x44..0x47 (registration 0x4abed0, the last function).
-   Its .data block starts with ai_LeisureActions right after poker's strings (a plain datum after literals: a new
-   object), then its strings ("NPC %s <%i> wählt %s", "prva_*", "aip_Exec*" .. "Blutrache", 0x600e68..0x600f60).
-   The first function is a guess within 0x4a7140 (poker's last string user) .. 0x4a9a00 (ai_LeisureActions' first
-   user), at the change from the card game to the AI callbacks; the name is ours, after the original's "aip_" strings.
-   Open: the first function (bprobe: no function changes at 0x4a86f0, 0x4a8760, 0x4a8a50, 0x4a9a00).
-   Open: the callbacks take the character as AICHAR (am.h) or AICHAR (ai.h, preferred: it names the fields);
-   the two views wait for the am.h / ai.h unification (am.c's Open line).
-   split from poker (rea 8cef7d5b, src/game/unk_4a7140.c); boundaries in decl/text.dcl */
+/* aip.c -- The AI's social actions: partners and acquaintances, leisure, visits and private actions. */
 #include "txt_views.h"
 #include <math.h>
 #include <stdio.h>
@@ -207,10 +197,10 @@ int ai_DecideTwoNearChars(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 }
 /* 0x4a8d20, decide callback: p (money >= 3) picks a character within 32..49 units, into m (kind 7) */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
    relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
    image keeps. What this unit lost there is unknown: name, body and place are ours
    (between ai_DecideTwoNearChars and ai_DecideNearChar), the minimum that has the fitted key (32, 3):
@@ -528,9 +518,9 @@ int ai_DecideFarChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 /* 0x4a9660, decide callback: p (not flagged 0x40000, money >= 8) picks a character within 18..33 units who
    holds an office, into m (kind 7) */
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
    relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
    image keeps. What this unit lost there is unknown: name, body and place are ours
    (between ai_DecideFarChar and ai_DecideCloseChar), the minimum that has the fitted key (80, 0):

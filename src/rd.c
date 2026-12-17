@@ -1,8 +1,4 @@
-/* rd.c -- tag "rd_" (rd_AllBauplatzToSupermap, rd_GetBKSize in its error texts): the vegetation map and the roads.
-   Start: veg_FindType 0x4bc5a0, the first reader of this obj's plain block veg_Types (.data 0x602860). The animal
-   place helpers 0x4bc2e0.. (rd_DoorPos ..) are anm.c's: "dummy_TUER" (0x602854) stands before veg_Types, in anm's
-   string run (data layout s11). Names are ours.
-   unit of rea 8cef7d5b (src/game/rd.c); boundaries in decl/text.dcl */
+/* rd.c -- The vegetation map and roads. */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -47,7 +43,7 @@ G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z) {
   }
   return 0;
 }
-#ifndef DCP_TARGET_server /* server.dll has no lookup of a plant by its 3D object or id */
+#ifndef REGUILD_TARGET_server /* server.dll has no lookup of a plant by its 3D object or id */
 /* 0x4bc640, the plant with 3D object obj, 0 if none */
 
 G15PLANT *veg_FindPlantObject(G15PLANT *p, D3OBJECT *obj) {
@@ -137,7 +133,7 @@ add:
 found:
   q = &p[i];
   q->type = type;
-#ifdef DCP_TARGET_server
+#ifdef REGUILD_TARGET_server
   if (fall == 0) { /* the server keeps no models */
     q->fallId = -1;
     if (type != 0)
@@ -173,7 +169,7 @@ found:
     q->size = 0;
   return q;
 }
-#ifndef DCP_TARGET_server /* server.dll grows, loads, shows and hides no plant models */
+#ifndef REGUILD_TARGET_server /* server.dll grows, loads, shows and hides no plant models */
 /* 0x4bc8d0, the plants grow one state (their objects are rebuilt by 0x4bcb90) */
 
 void veg_GrowPlants(G15PLANT *p) {
@@ -294,7 +290,7 @@ G15TREE veg_Types[] = {{ob_KIEFER, "TANNE", 3, 1, 4, 0},
                        {ob_EICHE, "EICHE", 5, 2, 8, 0},
                        {0, "", 0, 1, 0, 0}}; /* 0x602860, server:0x1002aac0 */
 int veg_NextId = 0;                          /* 0x6f0748, server:0x10031ffc, the next plant id */
-#ifdef DCP_TARGET_server
+#ifdef REGUILD_TARGET_server
 /* the number of building sites (the exe's rdroad.c, split from rd, defines it with ai_Bauplaetze): the server's
    common group of an object between f3gm and ls holds it, at 0x101db034 right after f3gm's ai_Goods and before
    ls's ls_LoadedHeader; rd, whose exe copy (rd + rdroad) owns the building sites, is that object (lb has no

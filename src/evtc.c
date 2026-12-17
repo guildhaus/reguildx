@@ -1,8 +1,4 @@
-/* evtc.c -- original file name unknown: script commands ("CallUserFunction(): Invalid userfunction").
-   Extent in GildeGold.exe (inferred): starts at 0x40b580 right after the character code (ch.c)
-   and ends at 0x40ba08 with the command registration evtc_Register. Functions are kept in their original
-   order. Names are ours.
-   unit of rea 8cef7d5b (src/game/evtc.c); boundaries in decl/text.dcl */
+/* evtc.c -- Script commands. */
 #include <stdlib.h>
 #include <string.h>
 #include "evtc.h"
@@ -34,7 +30,7 @@ int evtc_RunScript(char **name) {
 }
 /* 0x40b610, the same with two arguments */
 
-#ifndef DCP_TARGET_tl /* the TL defines it before evtc_StopScript (tl:0x40b3b0) */
+#ifndef REGUILD_TARGET_tl /* the TL defines it before evtc_StopScript (tl:0x40b3b0) */
 int evtc_RunScript2(char **name, int *a, int *b) {
   EVTSCRIPT *sc = evt_Load(*name);
 
@@ -60,7 +56,7 @@ int evtc_RunScript1(char **name, int *a) {
   evt_RunScriptArgs(sc, 1, *a);
   return (int)sc;
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* tl:0x40b3b0, evtc_RunScript2 at this place in the TL */
 int evtc_RunScript2(char **name, int *a, int *b) {
   EVTSCRIPT *sc = evt_Load(*name);

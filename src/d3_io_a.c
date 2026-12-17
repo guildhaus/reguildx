@@ -1,9 +1,4 @@
-/* d3_io_a.c -- AGI / AGF text model reader ("d3_io_a:" allocation tags): line handlers that fill a reader
-   context (materials, points, polygons). Extent in GildeGold.exe: 0x44e570 (right after the object /
-   animation loaders of d3_io_t.c) .. 0x44eea0, where the binary reader d3_io_b.c follows. Two objects: the
-   .data strings of agi_Kind ("ANIM", "LOCAL" 0x5fc6e4..) close this unit's string run, and d3_io_b.c's
-   handler tables (0x5fc6f8) start a new plain .data block after them. Names are ours.
-   unit of rea 8cef7d5b (src/game/d3_io_a.c); boundaries in decl/text.dcl */
+/* d3_io_a.c -- AGI / AGF text model reader. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +24,7 @@ const char agi_SepQuote[4] = "\""; /* 0x5ebb5c */
    handler: identical to d3_io_b.c's bgi_NextMat, so /OPT:ICF keeps one body for both, in the exe bgi_NextMat's
    (0x44f000, the table points there), in the TL this unit's (tl:0x442d10, right after agi_CheckBitmap; the TL's
    table points there). The names are ours. */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 void agi_NextMat(void *unused, AGICTX *c);
 #define AGI_NEXTMAT agi_NextMat
 #else
@@ -113,7 +108,7 @@ int agi_CheckBitmap(char *name, char report) {
   }
   return 1;
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* the materials' "*DONE*" handler: the next material. The TL image has it at tl:0x442d10 between agi_CheckBitmap
    and agi_Bitmap0 (`mov eax, [esp + 8]; inc dword [eax + 8]; ret`, AGICTX.cur), the /OPT:ICF survivor that
    agi_TabMat (tl:0x625af0 + 0x10) and d3_io_b's table reach; the name is ours. The exe's image cannot show it (its

@@ -1,13 +1,5 @@
-/* main.c -- the program level code (0x531670 .. 0x53d430), tag "main_" (0x624a8c ..): the window class
-   "Die Gilde", the single instance mutex, the version string, engine start / stop, the main menu, the
-   network and character creation dialogs, the round loop. Its strings (0x62493c ..) follow sv.c's last one
-   ("MASTER(): .." 0x624534); he.c starts at 0x53d430.
-   Open: data: 0x624e20 .. 0x624ef0, the model names main_ChooseModel's tables copy (byte-matched as string
-   literals of its initializers; the gap block still covers them, with "Sky_Mittel_02" at 0x624ef0 after them)
-   Open: data: 0x62489c ai_NumPlayers (mission.c) lies between main's data and is read as a dword and 0xff here
-   (ai_NumPlayersW): owner main or mission
-   Open: 0x534040 is out of address order.
-   unit of rea 8cef7d5b (src/game/main.c); boundaries in decl/text.dcl */
+/* main.c -- Program level code: the main window, engine start and stop, the main menu, network and character creation
+   dialogs, the round loop. */
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>
@@ -191,7 +183,7 @@ void main_PaintWindow(HWND wnd, int x, int y, char *text, int len, COLORREF col)
     len = strlen(text);
   BeginPaint(wnd, &ps);
   FillRect(ps.hdc, &ps.rcPaint, (HBRUSH)(COLOR_WINDOW + 1));
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
   SetBkMode(ps.hdc, TRANSPARENT);
   SetTextColor(ps.hdc, col);
   TextOutA(ps.hdc, x, y, text, len);
@@ -216,7 +208,7 @@ void main_ShutdownScreen(void) {
   d3if_SelectScene(0, 1);
   d3t_FreeSnowMipmaps();
   d3_Shutdown();
-#ifdef DCP_TARGET_tl /* tl:0x51fa66: the TL closes the display here (d8_vesa) */
+#ifdef REGUILD_TARGET_tl /* tl:0x51fa66: the TL closes the display here (d8_vesa) */
   dd_Exit();
 #endif
   di_Exit();
@@ -264,7 +256,7 @@ void main_Exit(void) {
    screen is restored (after the flip waits) and input and sound are reacquired; on deactivation everything is
    released, the game paused and the window sent to the bottom of the z order. The surfaces are read from their
    globals at every use, like the original. */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* the TL's device reset path (d8_vesa.h, d3_engine.c, surface.c, shp.c: main.c includes neither d8_vesa.h nor
    shp.h; d2.h / d3_tools.h declare the screen surface's and the weather's) */
 long d8_TestCooperativeLevel(void); /* tl:0x419740 (HRESULT) */
@@ -340,7 +332,7 @@ void main_BuildVersionString(char *out) {
     if (strcmp(tok[0], months[i]) == 0)
       break;
   }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   sprintf(out, "Die Gilde - Gold Edition - 2.06"); /* tl:0x51fe85 */
 #else
   sprintf(out, "Europa 1400 - Gold Edition - 2.06");
@@ -360,8 +352,8 @@ unsigned main_CreateMutex(void **mutex) {
 }
 /* 0x531b80, switches the screen saver (SPI_SETSCREENSAVEACTIVE 0x11) on / off */
 
-void main_SetScreenSaver(unsigned on) { SystemParametersInfoA(0x11, on, 0, 2); }
-#ifdef DCP_TARGET_tl
+void main_SetScreenSaver(unsigned on) { SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, on, 0, SPIF_SENDWININICHANGE); }
+#ifdef REGUILD_TARGET_tl
 /* tl:0x51fef0 (TL only), whether the screen saver is on (SPI_GETSCREENSAVEACTIVE 0x10); main_OpenScreen keeps it in
    main_ScreenSaverOff and switches it off for the full screen. The name is ours */
 
@@ -399,12 +391,12 @@ void main_ShutdownEngine(void) {
 }
 
 int sv_PumpMessages();
-#ifdef DCP_TARGET_tl /* the screen mode that makes a full screen window: the TL's is 0 (main_CreateWindow tl:0x520966, main_OpenScreen tl:0x5201ba) */
+#ifdef REGUILD_TARGET_tl /* the screen mode that makes a full screen window: the TL's is 0 (main_CreateWindow tl:0x520966, main_OpenScreen tl:0x5201ba) */
 #define MAIN_MODE_FULLSCREEN 0
 #else
 #define MAIN_MODE_FULLSCREEN 3
 #endif
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* d8_vesa.h's, not included: pick's n is an int here as main_PickMode's (d8_vesa.h: UINT), whose loop compares
    it signed */
 typedef struct MAINMODE { /* <d3d8.h>'s D3DDISPLAYMODE */
@@ -453,7 +445,7 @@ int main_PickMode(int n, MAINMODE *modes) {
    "groups/", "scripts/", "forms\\") and opens the 2D layer with "gilde_add_on_<language>.gfx"; returns 1 on success.
    @original w and h are only set when AdjustWindowRectEx succeeds; on its failure the original reads them unset (VC6 packed both into
    ex's stack slot, so the code loads the window exstyle twice there) */
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 int main_GetScreenSaver(void);
 /* tl:0x520050, the TL's: no resolution check (dd_CheckModes); a window is sized to the mode (the full screen's keeps
    the display's size), the
@@ -929,7 +921,7 @@ int main_HostNetworkGame(void) {
   char c;
 
   if (main_PlayerCountDialog() != 0) {
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
     d2_HidePicture(); /* tl: the background picture (d2.c) */
 #else
     main_Nothing();
@@ -1149,7 +1141,7 @@ int main_SearchNetworkGame(int saved) {
           if (h == -1)
             h = d2_FindPic("_STADTWAPPEN_BERLIN");
           d2_SetForm(f, 2);
-#ifdef DCP_TARGET_tl /* the TL's y is the rows' induction variable (tl:0x521532 add esi,0x80: i * 128 is strength-reduced, i << 7 is not) */
+#ifdef REGUILD_TARGET_tl /* the TL's y is the rows' induction variable (tl:0x521532 add esi,0x80: i * 128 is strength-reduced, i << 7 is not) */
           y = i * 128;
 #else
           y = i << 7;
@@ -1467,7 +1459,7 @@ void main_Menue(void) {
     if (dm_L.lclick != 0 && d2_PointerObj != -1) {
       if (d2_PointerObj == bnew) {
         d2_EnableObject(win, 0);
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
         d2_HidePicture(); /* tl: the background picture (d2.c) */
 #else
         main_Nothing();
@@ -1777,7 +1769,7 @@ int main_ChooseTalents(void) {
       if (again) {
         d2_SetForm(f, 1);
         io_PrintText((intptr_t)"$C$A");
-#ifdef DCP_TARGET_tl /* the TL counts the rows with i and derives the row's y w from it (tl:0x522ad1 xor esi,esi;
+#ifdef REGUILD_TARGET_tl /* the TL counts the rows with i and derives the row's y w from it (tl:0x522ad1 xor esi,esi;
                         w strength-reduced, i the index) */
         for (i = 0; i < 5; i++) {
           w = i * 0x25 + 0x1c;
@@ -2247,7 +2239,7 @@ int main_ChooseFamily(int unused) {
     d2_ReleaseFade(fade);
   return ret;
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* tl:0x524540, lobby.c's choose-profession window (the exe's 0x58b880): the TL keeps it here, before
    main_ChoosePlayer, the first user of "Menu\\CHOOSEPROFESSION" */
 int lobby_ChooseProfession(int param) {
@@ -2671,7 +2663,7 @@ int main_ShowTableCity(int win, D3VECTOR *pos, char *name) {
   d3t_PlayAnim(o, "sonstiges\\wimpel_STADTTURM.baf", 1);
   return d2_GetWinObj(win, 0, io_PrintText((intptr_t)"%ia[%s]", name));
 }
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* tl:0x5252c0, ai_CreateCityPoint as the TL has it (247 B): in main's code between main_ChooseHistory and
    main_CharacterIntro (the exe's is lc's, 0x59a2c0); the TL's ai_MapTableScreen (tl:0x588423) and main_ChooseCity
    call it here. As lc's but without relighting the object (the hardware lights) */
@@ -3096,7 +3088,7 @@ void main_CloseLoadingScreen(void) {
   while ((fade->flags & 4) == 0)
     sv_RunFrame(0, mask);
   d2_CloseView(init_StatusForm);
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   d2_HidePicture(); /* tl: the background picture (d2.c) */
 #else
   main_Nothing();
@@ -3563,7 +3555,7 @@ void main_EndRound(void) {
     while ((fade->flags & 4) == 0)
       sv_RunFrame(0, sv_FrameMask | 0x80);
     sv_DestroyScrollForm();
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
     d2_HidePicture(); /* tl: the background picture (d2.c) */
 #else
     main_Nothing();

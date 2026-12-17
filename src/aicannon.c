@@ -1,5 +1,4 @@
-/* aicannon: the functions 0x004a66f0..0x004a7140 of the original, split from amt_ai
-   unit 0x004a66f0..0x004a7140, named by guess; boundaries in decl/text.dcl */
+/* aicannon.c -- The AI's cannon aiming and firing. */
 #include "txt_views.h"
 #include <stdio.h>
 #include <string.h>
@@ -68,7 +67,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 #define AI_CHF_STAMMTISCH                                                      \
   0x2000000 /* flags1c8 bit ai_ExecuteStammtisch sets after a regulars' table decision; ai_DecideStammtisch skips a character that has it */
 
-/* dcp unit split: the declarations of am before the moved functions */
+/* unit split: the declarations of am before the moved functions */
 #undef AM_WRITE
 #undef AM_READ
 

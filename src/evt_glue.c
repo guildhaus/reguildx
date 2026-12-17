@@ -1,5 +1,4 @@
-/* evt_glue: the functions 0x0042b410..0x0042b720 of the original, split from evt
-   unit 0x0042b410..0x0042b720, named by guess; boundaries in decl/text.dcl */
+/* evt_glue.c -- Event script loading, starting and command import. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +21,7 @@
 #include "mem.h"
 #include "vfs.h"
 
-/* dcp unit split: the definitions of evt the functions of evt_glue use */
+/* unit split: the definitions of evt the functions of evt_glue use */
 extern int evt_NoGroup;
 
 /* 0x42b410, frees sc's variable data, includes, variable and function tables, source, lines and stack, zeroes the slot and sets id -1; returns 0 for a null script, else 1 */

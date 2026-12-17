@@ -26,7 +26,7 @@ float d3_Hermite(float p0, float p1, float m0, float m1,
                  float t); /* 0x453e20 */
 int d3_VecEqual(const struct D3VECTOR *a, const struct D3VECTOR *b,
                 float eps);                                /* 0x453e80 */
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 void d3_MatMul43(D3MATRIX *a, D3MATRIX *b, D3MATRIX *out); /* 0x453ee0 */
 
 void d3_MatTranspose(D3MATRIX *src, D3MATRIX *dst); /* 0x454040, transpose */
@@ -34,7 +34,7 @@ void d3_MatInverse(D3MATRIX *src, D3MATRIX *dst);   /* 0x454070, inverse */
 #else
 /* The TL has no d3_MatMul43 / d3_MatTranspose / d3_MatInverse (d3_mat's code tl:0x4473c0..0x4476a0): its callers
    call D3DX8's D3DXMatrixMultiply / Transpose / Inverse (d3_WorldToParent tl: Inverse with a null determinant, then
-   Transpose and Multiply; their dispatchers in addrs/tl.txt). The prototypes as the DirectX 8.1 SDK's d3dx8math.h
+   Transpose and Multiply; their dispatchers are named so in the TL's address table). The prototypes as the DirectX 8.1 SDK's d3dx8math.h
    has them, with D3MATRIX for D3DXMATRIX, for the units without <d3dx8.h> (they work on the game's D3MATRIX). Ours: the exe's names stay at the call sites as macros with the exe's argument order.
    Declarations: these three stand for the exe's three (17 each way, k = 0: D3DXMatrixTranspose's parameters are
    unnamed for that; declscan here held everything byte only at k = 0 of -6 .. +11, he_ReleaseEvents aside, an ICF
@@ -52,7 +52,7 @@ D3MATRIX *__stdcall D3DXMatrixInverse(D3MATRIX *pOut, float *pDeterminant, const
 #define d3_MatInverse(src, dst) D3DXMatrixInverse((D3DXMATRIX *)(dst), 0, (D3DXMATRIX *)(src))
 #endif
 #endif
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 void d3_MatIdentity(D3MATRIX *m);                   /* 0x454510, identity */
 #else
 /* The TL has no d3_MatIdentity function (d3_mat's code tl:0x4473c0..0x4476a0 lacks it, as d3_MatMul43,

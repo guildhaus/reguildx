@@ -1,18 +1,5 @@
-/* ai.c -- the AI unit (0x47d9e0..0x48e070): the character update (needs / mood, 0x47dab0), the partner search
-   and the per-frame loop over the 768 characters (0x47e560), the dispatcher that runs a master's evaluation by
-   building kind (0x47e990), and the masters' evaluations: the production masters (0x47edb0, 0x47f700, 0x4801f0,
-   the graveyard 0x483fc0 and the gypsy camp 0x484a60), ai_CalcMeisterWache (0x480e70), ai_CalcAngriff (0x4817a0), ai_CalcMeisterDiebe (0x481ef0),
-   ai_CalcMeisterRaeuber (0x482f00), the bank master (0x4836a0), the entry / slot tables (0x4854f0 .. 0x487ea0),
-   the purchases and the order dispatcher (0x487fb0 .. 0x489870), ai_MeisterBewaffnen (0x489a70),
-   ai_MeisterCollectTrans (0x489cb0), ai_MeisterTrade / ai_MeisterTradeAllgemein (0x48a4d0, 0x48bc80) and
-   ai_MeisterTradeFernEinkauf (0x48d010, 0x48d810). Module tag "ai_" (messages "ai_Calc...(): ...").
-   TU evidence: the unit's .data starts at 0x5fef04 (0x5fef00 belongs to the blit code before it) and its string
-   literals 0x5fef0c..0x5ffd18 follow the function order without a new data block; 0x5ffd1c starts the next obj.
-   Names are ours except the ones taken from the strings.
-   Open: ai_types.h's AIMSG / AIJOB declarations are shared with sv_t.c, whose tutorial builders flip their VC6
-   tie-break when a member is added (debt ai_TutorialInitChapter2, ai_TutorialInitChapter3; d3_CloneObject moves too); ai_CalcMeisterFernhaendler's slot match
-   was lost the same way (debt, to AIMSG.payment).
-   unit of rea 8cef7d5b (src/game/ai.c); boundaries in decl/text.dcl */
+/* ai.c -- The AI: character needs and moods, the partner search, the per-frame character loop and the masters'
+   evaluations by building kind. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1394,7 +1381,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   int r;
   unsigned char kind;
 
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   /* OURS (round 40): a dead store, not the original's text; it leaves no code. The TL's ai has another
      declaration set than the exe's, and with it alone gx / gy's slots and their stores of 8 came out swapped
      (tl:0x46f566, 0x46f5df, 0x46f601: the image keeps gx at [esp + 0x14], gy at [esp + 0x10]); an earlier
@@ -1896,7 +1883,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   AIMSG msg;
   char buf[1024];
 
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   /* OURS (round 40): a dead store, not the original's text; it leaves no code. The same declaration-set case as
      ai_CalcMeisterWache's gx above (tl:0x4706c6, 0x470799, 0x4708ad: the grid walks' two slots and their address
      pushes swapped without it); found by a sweep, measured with Wache's store in place (alone it is i, bb, v or
@@ -2476,7 +2463,7 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
         return;
       ai_BuySlots(obj, ch, 0x14);
       ai_BuyCapacity(obj, ch, 0x32);
-#ifdef DCP_TARGET_tl /* the TL's frame has ok and obj the other way round (tl:0x471f28 / 0x471f52): the flag
+#ifdef REGUILD_TARGET_tl /* the TL's frame has ok and obj the other way round (tl:0x471f28 / 0x471f52): the flag
                         first, its references counted ahead of the walk's pointer */
       ok = 1;
       it = ai_Objects;

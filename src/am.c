@@ -1,12 +1,4 @@
-/* am.c -- the AI upgrade decisions and the law callbacks, 0x48e070..0x492fd0: the masters' building upgrade
-   ("building_upgrade" 0x5ffd20) decide / execute / eval callbacks of the action kinds 0x40..0x42 and the decision
-   callbacks of the AI decision table gv_Decisions (gs.c, AIDEC.fn). Starts with its first global ai_PlayerCountYear
-   (-1 at 0x5ffd1c) right after the AI unit's strings; its strings end at 0x5ffdb4 and its literals (0x5ecec0..0x5ecf18)
-   precede amr.c's named constants ag_Pairs.. (the AI actions with the am_RegisterMethod tag are amr.c; the name am
-   stays here with am.h). Names are ours.
-   Open: am.h keeps the joined parts' character views (AICHAR / AICHAR / AICHAR / AICHAR / AICHAR), and duplicate callee prototypes / cast macros; they need unifying with ai.h's types.
-   Open: not included yet (dcp headers conflicts am HEADER): txt.h.
-   unit of rea 8cef7d5b (src/game/am.c); boundaries in decl/text.dcl */
+/* am.c -- The AI's building upgrade decisions and the callbacks of the AI decision table. */
 #include "txt_views.h"
 #include <stdio.h>
 #include <string.h>
@@ -930,14 +922,14 @@ int ai_RegisterBuildingActions(int a) {
   return am_RegisterMethod(&act, a) != 0;
 }
 
-/* dcp unit split: the declarations that moved to amr (copies: drop what am does not use) */
+/* unit split: the declarations that moved to amr (copies: drop what am does not use) */
 #undef AM_WRITE
 #undef AM_READ
 
-#ifdef DCP_TARGET_tl /* the TL's version of this unit */
+#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
-   (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
+   (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
    relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
    image keeps. What this unit lost there is unknown: name, body and place are ours
    (between ai_RegisterBuildingActions and ai_SeanceDecide), the minimum that has the fitted key (112, 14):

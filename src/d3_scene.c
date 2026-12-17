@@ -1,5 +1,4 @@
-/* d3_scene: the functions 0x004385a0..0x00438c30 of the original, split from d3_d3d
-   unit 0x004385a0..0x00438c30, named by guess; boundaries in decl/text.dcl */
+/* d3_scene.c -- Begin / end of a scene and the blend state. */
 /* clang-format off */
 #line 1 "D:\\develop\\Units\\d3\\d3_d3d.c"
 /* d3_d3d.c -- original path D:\develop\Units\d3\d3_d3d.c
@@ -35,7 +34,7 @@ extern D3DTEXFMTCTX d3d_UsedTexFormat;
 extern char dd_BitsR, dd_cGBits, dd_BBitsVal;  /* 0x1463570, 0x1463580, 0x1464fbd, @original why: d3d_EnumTextureFormatsCallback (byte-matched) sign-extends them (movsx) where dd_vesa.c defines and d3_engine.c reads them unsigned char; header drift, dd_vesa.h no longer declares them */
 extern unsigned char d3_MipSkip;
 
-/* dcp unit split: the definitions of d3_d3d the functions of d3_scene use */
+/* unit split: the definitions of d3_d3d the functions of d3_scene use */
 extern struct IDirect3DDevice3 *d3d_Device;
 
 /* 0x4385a0, d3.h: d3_BeginScene */

@@ -1,12 +1,4 @@
-/* d3s.c (GildeGold_TL.exe) -- the TL's d3s (tl:0x44bcf0..0x44e5c0, between d3_quad and d3_sky): src/d3s.c with the
-   shadows rendered by Direct3D 8. Of the exe's span and triangle rasterizer only the shadow map's part is in the image,
-   before this unit's start (tl:0x44b450..0x44bcf0, seven functions after d3_GetBoxVerts; d3s_ShadowTriangle's TL form
-   tl:0x44b840 is called by d3sm_ShadowCB tl:0x44fa90; not written yet): the TL renders an
-   object's D3DX mesh, flattened onto the ground plane by D3DXMatrixShadow, into a cached shadow texture through an
-   ID3DXRenderToSurface per texture size (d3s_ShadowSurf), and each shadow slot (D3MESHSUB) keeps its own vertex and
-   index buffer for the quad or terrain patch the texture lies on. The lights come from d3_light's shadow light
-   list (d3l_ShadowLights), the objects from its visible and culled lists. The texture cache, the shadow slots'
-   bookkeeping and the projection of the bounds are the exe's. Names are ours. */
+/* d3s.c -- src/d3s.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -971,7 +963,7 @@ char d3s_AddShadow(D3MESHSUB *slot, D3FLMAP *grid) {
    cell / origin triples d3s_MeshFromMap takes as pointers. cell[4] / org[4] are ours (their names and the
    fourth element); as plain floats the frame was 0x24. m = nx + 1 (round 67, d3s_MeshFromMap's cause: a
    register value in the head, `lea ecx, [ebx + 1]` tl:0x44d3ff, propagated into the loops; with (nx + 1) the
-   head's scratch registers and the clears' order differed, dcp 53 -> 1). The vertex loop counts with i, as
+   head's scratch registers and the clears' order differed, 53 differences -> 1). The vertex loop counts with i, as
    d3s_MeshFromMap's does (round 88; ours had a separate xi): the image's diagonal test is `test byte ptr [ebx +
    eax], 0x80` (tl:0x44d5f5, row in ebx, i in eax), the sum row + i with row first, i.e. row's symbol id above i's
    (both are symbols, key 0x10000 | id << 5, ids by first mention). With xi, i was first mentioned in the cell

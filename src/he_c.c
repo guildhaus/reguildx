@@ -1,5 +1,5 @@
-/* he_c: the functions 0x005538b0..0x00568aa0 of the original, split from he
-   unit 0x005538b0..0x00568aa0, named by guess; boundaries in decl/text.dcl */
+/* he_c.c -- Event handlers: upgrades, hiring, transports, cart repair, message boxes, slot orders and herb gathering.
+   */
 struct AHMSLOT;
 struct D3SM;
 struct SBBANK;
@@ -176,7 +176,7 @@ typedef struct
 #define HE_MEET_MARK                                                           \
   'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
-/* dcp unit split: the declarations of he before the moved functions */
+/* unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
 #include <math.h>
 void he_AllocDueIsStart(AIJOB *ev);
@@ -249,7 +249,7 @@ int ai_TutorialTick();
 int ai_TutorialCloseIntro();
 void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
 
-/* dcp unit split: the definitions of he the functions of he_c use */
+/* unit split: the definitions of he the functions of he_c use */
 void he_RunDueNow(AIJOB *ev);
 
 /* 0x5538b0, ends every started event (opts & 3) the character p (its AICHAR record, by its netId; nothing for a
@@ -588,7 +588,7 @@ void he_RunObjectUpgrade(AIJOB *e) {
   }
 }
 
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
 /* tl:0x542950, he_AllocHire at this place in the TL */
 void he_AllocHire(AIJOB *ev) {
   ev->end = ev->start;
@@ -723,7 +723,7 @@ void he_RunHireWorker(AIJOB *e) {
 /* 0x554820, the allocation handler of the customers / hire events (6 / 7): the due clock is the start clock,
    posted 0xf minutes later */
 
-#ifndef DCP_TARGET_tl /* the TL defines it before he_RunHireWorker (tl:0x542950) */
+#ifndef REGUILD_TARGET_tl /* the TL defines it before he_RunHireWorker (tl:0x542950) */
 void he_AllocHire(AIJOB *ev) {
   ev->end = ev->start;
   gm_AddTime(&ev->end, 0, 0xf, 0);
@@ -4835,7 +4835,7 @@ void he_RunWorkerQuits(AIJOB *ev) {
 }
 /* 0x55e3a0, the allocation handler of the events 0x24, 0x34, 0x54 and 0x94: the due clock is the start clock */
 
-#ifndef DCP_TARGET_tl /* the TL defines it in he_grave, before he_RunGraveyardTheft (tl:0x5615d0) */
+#ifndef REGUILD_TARGET_tl /* the TL defines it in he_grave, before he_RunGraveyardTheft (tl:0x5615d0) */
 void he_AllocDueIsStart(AIJOB *ev) { ev->end = ev->start; }
 #endif
 /* 0x55e3d0, the run handler of the event 0x34 (its alloc handler he_AllocDueIsStart), a worker who steals: stages -2 / -1 free

@@ -1,5 +1,4 @@
-/* he_secret: the functions 0x0056e400..0x0056f980 of the original, split from he_b
-   unit 0x0056e400..0x0056f980, named by guess; boundaries in decl/text.dcl */
+/* he_secret.c -- Secret room and Domizil events. */
 struct AHMSLOT;
 struct D3SM;
 struct SBBANK;
@@ -167,7 +166,7 @@ typedef struct
 #define HE_MEET_MARK                                                           \
   'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
 
-/* dcp unit split: the declarations of he before the moved functions */
+/* unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
 #include <math.h>
 /* clang-format off */
@@ -247,7 +246,7 @@ int gm_LevelPayout(int v, int kind);
 struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
 float gm_TitlePeriodServed(int n, struct AITIME *out);
 
-/* dcp unit split: the declarations of he_b before the moved functions */
+/* unit split: the declarations of he_b before the moved functions */
 float gm_MeanLiking(int c, int n, int *ids);
 int he_HasEvent9f(AICHAR *a);
 struct D3OBJECT *
@@ -282,7 +281,7 @@ void he_AllocEvent9a(AIJOB *ev);
 void he_RunDomizilEvent(AIJOB *ev);
 void he_AllocDomizilEvent(AIJOB *ev);
 
-/* dcp unit split: the definitions of he_b the functions of he_secret use */
+/* unit split: the definitions of he_b the functions of he_secret use */
 void he_AllocRecipeResearch(AIJOB *e);
 void he_RunRecipeResearch(AIJOB *e);
 void he_AllocResearchRecipe(AIJOB *e);
@@ -604,7 +603,7 @@ void he_AllocEvent9a(AIJOB *e) {
 /* 0x56f040, frees the event record it is handed (he_FreeEvent): the alloc / run handler of the event types the
    game drops at once (5, 0x2d, 0x30, 0x4d, 0x7b) and the run handler of 0x29 / 0x9a */
 
-#ifndef DCP_TARGET_tl /* the TL defines it in he_b, before he_RegisterEventTypes03 (tl:0x55b650) */
+#ifndef REGUILD_TARGET_tl /* the TL defines it in he_b, before he_RegisterEventTypes03 (tl:0x55b650) */
 void he_FreeEventNow(AIJOB *r) { he_FreeEvent(r); }
 #endif
 /* 0x56f050, the alloc of the event 0x9b (not while paused, flags +0x78 & 4): due = now +0x30 hours (0x4fe140), state 0 scheduled (0x4c4c60) */

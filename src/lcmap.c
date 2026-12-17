@@ -1,18 +1,4 @@
-/* lcmap -- the town map window and the messages after it (0x5a6b50 .. 0x5a9e90), split from lc; the name is ours.
-   The city name text and map mark helpers, the town map window (ai_OpenTownMap, ai_BuildTownMap, ai_UpdateTownMap
-   with the drag / key scroll, its close), the production settings ("hp_" chain ai_Settings, ai_FindSetting ..),
-   the item group lookup ai_FindItemGroup and the plague / gypsy / graveyard / partner / Domizil news (their sound
-   keys (string literals), the text buffers ai_NewsText / ai_NewsSecond).
-   Boundary: lc's .data strings end with "contact_RAZZIA" 0x62c25c (user 0x5a6995 in 0x5a6920); this object's plain
-   .data block is ai_MapScrollEnabled 0x62c26c (1) and ai_MapCellScale 0x62c270 (users 0x5a6b8c ..), its .bss starts
-   at 0x6f268c (after lc's ai_BauplatzCount 0x6f2688) and holds rt_MapSurface 0x6f26ac, its .rdata starts with the
-   named masks 0x5eed18 .. 0x5eed88 (ai_KindMaskTable, gypsyFilter, ai_BuildingTypeMasks) after lc's last literal
-   1600000.0 0x5eed10 (user 0x5a5698), then its literals 52.0f, 0.435f, 0.48f. The first function 0x5a6b50 is
-   called only by ai_BuildTownMap; the one before, 0x5a6a90, is lc's training room listener.
-   Open: the head declarations are lc.c's as the split copied them (types, views, prototypes); trim them to what
-   the unit uses once lc.h / lcmap.h carry the shared ones.
-   Open: data: gypsyFilter and ai_BuildingTypeMasks keep their declarations in menu.h / ai.h (their users include
-   those); move them to lcmap.h when the users can include it. */
+/* lcmap.c -- The town map window, production settings and news messages. */
 #define GAPDATA __declspec(align(1)) unsigned char
 
 struct SBSAMPLE;
@@ -144,7 +130,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* dcp unit split: the declarations of lc before the moved functions */
+/* unit split: the declarations of lc before the moved functions */
 struct D3VECTOR;
 void gm_FormatAmount(
     int v, unsigned char k,
@@ -248,7 +234,7 @@ int cm_ExecCommands();
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 
-/* dcp unit split: the definitions of lc the functions of lcmap use */
+/* unit split: the definitions of lc the functions of lcmap use */
 void ai_Top5Window(void);
 
 /* 0x5a6b50, the text of a city name (24 B): 0x5176d0 formats the value with "%1G" 0x61168c into buf */
@@ -576,7 +562,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
    the control bar ai_PlaceMapControls the request's own base id or by the flags 0x727 (4), 0x72b (2), 0x723 (1 or 8
    with a title) or 0x71f; form 1 shows the title, flag 0x10 form 2. Returns the view */
 int ai_OpenTownMap(LCMAPWIN *m) {
-#ifdef DCP_TARGET_tl /* the TL keeps the background tile: the map picture goes to the map window (tl:0x595826) */
+#ifdef REGUILD_TARGET_tl /* the TL keeps the background tile: the map picture goes to the map window (tl:0x595826) */
   m->view = d2_OpenForm(0, 0, "Misc\\Landkarte2");
   d2_PlaceMainWindow(m->view, 3);
   d2_SetForm(m->view, 0);
@@ -795,7 +781,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
       py = (int)((float)(ai_HMap / 2) + originY + edgeY);
       if (m->controls[i] == -1) {
         if (ch->obj->type != 1 || ch->transport != 0) {
-#ifdef DCP_TARGET_tl /* the TL creates the mark in each branch (tl:0x595f31 / 0x596050), no shared pic. The
+#ifdef REGUILD_TARGET_tl /* the TL creates the mark in each branch (tl:0x595f31 / 0x596050), no shared pic. The
    second branch's picture goes through pic (tl:0x59603a: the scratch rover one step on, so its first clip store
    loads d2_LastWindowPtr ahead of the index, tl:0x596065) and the two tails stay apart; with the picture inline in
    both our compile cross-jumped the tails (219 bytes short). */
@@ -861,7 +847,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
 #endif
         }
       } else if (ch->obj->type != 1 || ch->transport != 0) {
-#ifdef DCP_TARGET_tl /* the scroll offsets as dwords (tl:0x596140 sub ecx, dword [edx+0x258]) */
+#ifdef REGUILD_TARGET_tl /* the scroll offsets as dwords (tl:0x596140 sub ecx, dword [edx+0x258]) */
         d2_MoveObj(d2_LastWindowPtr->x - d2_LastWindowPtr->scrollX + px,
                    d2_LastWindowPtr->y - win->scrollY + py, m->controls[i]);
 #else
@@ -907,7 +893,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
 void ai_CloseMapWindow(LCMAPWIN *m) {
   int i;
 
-#ifndef DCP_TARGET_tl /* the TL's ai_OpenTownMap keeps the background tile (tl:0x5962c7) */
+#ifndef REGUILD_TARGET_tl /* the TL's ai_OpenTownMap keeps the background tile (tl:0x5962c7) */
   d2_BackgroundTile = m->tile;
 #endif
   d2_CloseView(m->view);

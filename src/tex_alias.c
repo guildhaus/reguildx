@@ -1,5 +1,4 @@
-/* tex_alias: the functions 0x004614f0..0x004616d0 of the original, split from ts_texture
-   unit 0x004614f0..0x004616d0, named by guess; boundaries in decl/text.dcl */
+/* tex_alias.c -- Texture aliases. */
 #line 1 "D:\\develop\\Units\\d3\\ts_texture.c"
 /* ts_texture.c -- original path D:\develop\Units\d3\ts_texture.c
    Texture manager: the texture slot table, the hardware surface cache and the 16-bit colour tables
@@ -42,7 +41,7 @@ struct VFSDIR;
 
 /* engine globals used here */
 extern unsigned char d3_MipSkip;
-#ifndef DCP_TARGET_tl /* the exe's texture surfaces (DirectDraw, Direct3D 6); the TL's slot holds a Direct3D 8 texture */
+#ifndef REGUILD_TARGET_tl /* the exe's texture surfaces (DirectDraw, Direct3D 6); the TL's slot holds a Direct3D 8 texture */
 /* 0xfe79c0 is one 0x50-byte D3DTEXFMTCTX (d3d_UsedTexFormat, d3_d3d.c).  The names below were
    separate definitions in this unit; they are its fields (pf at +0x08, bpp2 at +0x28, pf2 at
    +0x2c, same at +0x4d) and must not claim the block again. */
@@ -65,7 +64,7 @@ void d3d_SetSurfacePalette(DDSURFACEDESC2 *desc, LPDIRECTDRAWSURFACE4 surf,
 char file_Exists(char *path);                         /* 0x401090, bio.c */
 unsigned int util_Hash(unsigned char *buf, unsigned int len); /* 0x401000 */
 
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
                      LPDIRECT3DTEXTURE2 *surftext, unsigned char mips, DWORD w,
                      DWORD h, int bpp);     /* 0x437390 */
@@ -80,7 +79,7 @@ struct TSTEXTURE *tex_Load(char *name, TSFLAGS flags, unsigned char opts,
 
 extern int ts_ReloadDone;
 extern int ts_UnreadBss;
-#ifndef DCP_TARGET_tl
+#ifndef REGUILD_TARGET_tl
 extern TSCACHE *ts_Cache;
 #endif
 extern TSTEXTURE *tst_Textures;
@@ -99,7 +98,7 @@ extern int ts_iCacheReset;
 extern void *tst_Pal;
 extern int ts_Mips;
 
-/* dcp unit split: the definitions of ts_texture the functions of tex_alias use */
+/* unit split: the definitions of ts_texture the functions of tex_alias use */
 void tex_Release(TSTEXTURE *tex);
 TSTEXTURE *ts_AllocSlot(TSFLAGS flags, int *index);
 
@@ -117,7 +116,7 @@ TSTEXTURE *tex_CreateAlias(TSTEXTURE *src, TSFLAGS flags, char group) {
     a->flags = flags;
     a->refs = 1;
     a->src = src;
-#ifdef DCP_TARGET_tl /* tl:0x452190: the TL's slot carries the colour key of the flags (include/ts_texture.h) */
+#ifdef REGUILD_TARGET_tl /* tl:0x452190: the TL's slot carries the colour key of the flags (include/ts_texture.h) */
     a->colorkey = flags.b[1] << 16 | flags.b[1] << 8 | flags.b[1];
 #endif
     a->alias = 1;
@@ -164,7 +163,7 @@ TSTEXTURE *tex_ReleaseAlias(TSTEXTURE *tex, char group) {
    not from the back) gets its own alias when the request names a place, else tex itself */
 
 TSTEXTURE *tex_AliasForFlags(TSTEXTURE *tex, TSFLAGS flags, char group) {
-#ifdef DCP_TARGET_tl /* tl:0x452360: the TL also gives an alias to a request for the back of the table */
+#ifdef REGUILD_TARGET_tl /* tl:0x452360: the TL also gives an alias to a request for the back of the table */
   if (tex->flags.b[0] >= 0xff && !(tex->flags.b[2] & 1) &&
       (flags.b[0] != 0xff || flags.b[2] & 1))
 #else

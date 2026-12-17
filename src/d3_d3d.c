@@ -1,5 +1,5 @@
-/* d3_d3d
-   unit of rea 8cef7d5b (src/game/d3_d3d.c); boundaries in decl/text.dcl */
+/* d3_d3d.c -- The Direct3D device: setup, texture and z-buffer formats, viewport, vertex buffer, triangle drawing and
+   mipmaps. */
 /* clang-format off */
 #line 1 "D:\\develop\\Units\\d3\\d3_d3d.c"
 /* d3_d3d.c -- original path D:\develop\Units\d3\d3_d3d.c
@@ -129,7 +129,7 @@ char d3d_Init(int bitplanes, HWND wnd, int unk) {
 
   if (dd_DD) {
     /* @original why: QueryInterface's out parameter is LPVOID *; a (void **) cast changes the D3DCHECK #call
-       text the original stores without one (dcp try: references differ, M9), so &d3d_D3D stays as written */
+       text the original stores without one (tried: references differ, M9), so &d3d_D3D stays as written */
     /* clang-format off */
 #line 228
     D3DCHECK(dd_DD->lpVtbl->QueryInterface(dd_DD, &IID_IDirect3D3, &d3d_D3D));

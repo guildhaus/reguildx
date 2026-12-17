@@ -1,10 +1,4 @@
-/* d3_anim.c (GildeGold_TL.exe) -- the TL's d3_anim (tl:0x42a8b0..0x42ffc0, before d3_d3d): src/d3_anim.c with the
-   animated points written into a D3DX mesh. The cache, slots, root motion, bones and path animations are the exe's;
-   d3anim_Purge follows d3anim_Release and d3anim_StartAnim / d3anim_CalculateAnimNormals come before
-   d3anim_MaxRadius in the image. New in the TL: d3anim_CreateAnimMesh (tl:0x42e9d0, the dynamic mesh of an animated
-   stock object, d3anim_StartAnim makes it), d3anim_BlendWeights (tl:0x42ecd0, d3_vtx's d3_AnimBlendWeights),
-   d3anim_WriteVerts (tl:0x42ee30, d3_vtx's d3_TransformVerts into the vertex buffer) and d3anim_GetMesh (tl:0x42fe50).
-   Names are ours. */
+/* d3_anim.c -- src/d3_anim.c for GildeGold_TL.exe's Direct3D 8 renderer. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -1802,7 +1796,7 @@ typedef struct D3ANIMVERT {
    nz line's fild / fsub held one node too many and cut its fmul in front of integer loads (tl:0x42fa3b; the cut
    proved with tools/c2dag's C2DAG_CUT). Which cases use which form is the image's: all three cases in two
    statements, or case 1 alone, move the walk ids that order case 2's and case 1's `[difference + pointer]`
-   reads; cases 3 and 2 alone give the image's. Byte, notes/tl-layout-deferred.md rounds 54 to 56. */
+   reads; cases 3 and 2 alone give the image's. Byte. */
 void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
   D3ANIMSLOT *main;
   D3ANIMFRAME *f1, *f2;
@@ -2006,7 +2000,7 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
      + pointer]` read of the three live loops (the larger id << 6 mod 0x10000 first, notes/vc6-matching.md "The
      hash in a commutative operand's sort key"). With the S block in front of the switch (above) this volume
      (optimizer ids from 0x780) puts all 30 such reads and the m->points reads in the image's order; one C1 block
-     more or less flips others (measured, notes/tl-layout-deferred.md rounds 54 to 56). The exe's function
+     more or less flips others (measured). The exe's function
      carries the same kind of block (src/d3_vtx.c). */
   if (0) {
     for (i = 0; i < s->nkeys; i++) {

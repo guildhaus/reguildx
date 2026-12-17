@@ -1,18 +1,5 @@
-/* f3gmt -- the game clock and the game data tables (0x4fe140 .. 0x50d100), split from f3gm: the clock helpers
-   (gm_AddTime .. gm_ClockSeason), the building lookup tables, the loader of the building and object tables (the
-   allocation tags "f3_gm:lpGebaeudePROT" / "f3_gm:lpObjekteINST" 0x61a9ec .., so this object is the original's
-   f3_gm file; the name f3gmt is ours), the queries (gm_Query, gm_BuildQuery), the job / title tables, the character
-   helpers, prices and worth, the tech tree and the standing / family helpers.
-   Boundary: f3gm's .data strings end with 0x617818 (user 0x4fdeab, its icon name loader 0x4fde90); this object's
-   plain .data block starts with gm_DayStartHours 0x617830, its .rdata with the named gm_MoodRanges 0x5ee160 after
-   f3gm's literals (0x5ee158, users 0x4fd1a1 ..), its .bss with ai_NextCharNumber 0x6f1bb8 after f3gm's
-   0x6f1bb4. The first function: gm_BirthDate, gm_UpdateTechTree and gm_TitlePeriodServed lose their grades when
-   the clock functions 0x4fe140 .. 0x4fe350 are not defined above them in this file (a split at 0x4fe570 dropped
-   two byte functions to draft / shape), so the clock belongs here; gm_FreeIconNames 0x4fdfb0 and
-   gm_CountCharacters 0x4fdfd0 stay in f3gm by a reasoned guess (no caller in either object, no literal of their own).
-   Open: data: gm_TechTreeTimeVar (0x76fdc8) takes d3_Time when gm_TechTreeWindow opens the tree, but no drafted
-   reader uses it: its purpose (the tree's age, a refresh stamp) is unsettled.
-   Open: the head declarations are f3gm.c's as the split copied them; trim them to what the unit uses. */
+/* f3gmt.c -- The game clock and the game data tables: buildings, objects, jobs and titles, prices, the tech tree and
+   family helpers. */
 struct CHARACTER;
 struct CHTRANSPORT;
 struct AICHAR;
@@ -103,7 +90,7 @@ void *ai_ProdSetting(AIBLD *bld); /* 0x5a8560 */
 extern struct D2COLKEY
     d2_TransparentCol; /* 0x6f0454, shp.c (the type in shp.h) */
 
-/* dcp unit split: the declarations of f3gm before the moved functions */
+/* unit split: the declarations of f3gm before the moved functions */
 struct AMTKIND;
 void gm_ShiftLoyalty();                                  /* 0x4fb0e0 */
 void gm_ResolveHeadIcons(GMHEAD *rec);
@@ -129,7 +116,7 @@ extern int gm_GoodBld[732];
 extern GMSTOCK gm_DefaultStock[0x55];
 void util_Randomize();                /* 0x42ec80 */
 
-/* dcp unit split: the definitions of f3gm the functions of f3gmt use */
+/* unit split: the definitions of f3gm the functions of f3gmt use */
 void gm_ShiftLoyalty(void);
 
 /* 0x4fe140, adds hours / minutes / seconds (any sign for the hours) to the clock c, carrying into the days (the minutes and seconds only upward) */
@@ -271,7 +258,7 @@ int gm_LoadTables(char *root) {
   int i, n, cnt, id;
   unsigned short u;
   AIGOOD *g;
-#ifdef DCP_TARGET_tl
+#ifdef REGUILD_TARGET_tl
   unsigned char *ext;
 #endif
 
@@ -323,7 +310,7 @@ int gm_LoadTables(char *root) {
           cnt++;
       }
     }
-#ifdef DCP_TARGET_tl /* the TL's adds through the field's address, loaded and stored by one register
+#ifdef REGUILD_TARGET_tl /* the TL's adds through the field's address, loaded and stored by one register
                         (lea eax, [edi + edx + 0x21] at tl:0x4ec991); the exe's addresses it twice
                         (0x4fe7b0, 0x4fe7c2). Ours: the pointer local; the plain += gives the image's code
                         only at a few declaration counts in front (3, 5, 12 .. of 64, the TL's headers

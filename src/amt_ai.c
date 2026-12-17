@@ -1,12 +1,5 @@
-/* amt_ai.c -- am's second object, 0x4a3a90..0x4a7140: the ring of characters near a character (ai_NearRing and its
-   cursor), group prices, the desires by name (tag "amt_GetDesireByName()" 0x600364), the eval callbacks of the moods /
-   needs / guilt, the build site and building code (tag "amt_ExecGebaeudeBauen()" 0x60042c), the partner searches
-   (chains, random walks over ai_CharWalkSteps) and the AI cannon shot. A unit of its own by its data: its named
-   .rdata ai_CharWalkSteps..ai_NearRingCursor (0x5ed100) follows amr's literals 0x5ed048..0x5ed0fc (named constants
-   come first in an object), its .data block ai_NearRingCursorState 0x60034c follows amr's strings (last user 0x4a3390)
-   and its strings are used from 0x4a47cf on; the first user of its data is ai_NextNearRingEntry 0x4a3a90. The name
-   is a guess from the "amt_" tags (amt.c, the offices, is another unit). Names are ours.
-   unit 0x004a3a90..0x004a7140, split from am; boundaries in decl/text.dcl */
+/* amt_ai.c -- AI helpers: characters near a character, group prices, desires, mood and need evaluation, building
+   sites and partner searches. */
 #include "txt_views.h"
 #include <stdio.h>
 #include <string.h>
@@ -77,7 +70,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 #define AI_CHF_STAMMTISCH                                                      \
   0x2000000 /* flags1c8 bit ai_ExecuteStammtisch sets after a regulars' table decision; ai_DecideStammtisch skips a character that has it */
 
-/* dcp unit split: the declarations of am before the moved functions */
+/* unit split: the declarations of am before the moved functions */
 #undef AM_WRITE
 #undef AM_READ
 

@@ -1,5 +1,4 @@
-/* ahm_net: the functions 0x004ec490..0x004ed170 of the original, split from ahm
-   unit 0x004ec490..0x004ed170, named by guess; boundaries in decl/text.dcl */
+/* ahm_net.c -- Alchemists and their places: creation, values and shares, and their network messages. */
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>
@@ -23,7 +22,7 @@ extern AICHAR ai_Chars[768]; /* 0x770b80, the characters (f3gmt.c) */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the function masks its argument to 16 bits (0x42ec00: test si,si; and esi,0xffff) and the shuffler passes the count through mov cx,WORD PTR ds:0x6f0e28 (0x4eadd8), so this TU's callers were compiled against the 16-bit parameter and result; every calling unit declares it so) */
 /* clang-format on */
 
-/* dcp unit split: the declarations of ahm before the moved functions */
+/* unit split: the declarations of ahm before the moved functions */
 #define ahm_min(a, b) (((a) < (b)) ? (a) : (b))
 #define ahm_max(a, b) (((a) > (b)) ? (a) : (b))
 static __inline int ahm_ClampAttr(char *s) {
@@ -38,7 +37,7 @@ static __inline double ahm_ClampShare(char *s) {
   return ahm_min(ahm_max(atof(s) * 0.01, 0.0), 1.0);
 }
 
-#ifndef DCP_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
+#ifndef REGUILD_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
 /* 0x4ec490, posts the type 99 message (0x4c6170) that makes the alchemist building o (kind 0x1e) create its owner character from the walk step s: o's id, the
    step's prototype entry, the step's name indexes x / y and the +8 of the recipe entry whose id is the prototype's place id (ahm_FindRecipe); -1 when there is no
    such recipe entry. The prototype is copied with its union assignment: that is what makes VC6 hold the entry's address in a register (lea [s+4]). */
@@ -97,7 +96,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   ai_Chars[n].id = 0xffff;
   for (i = 0; i < 8; i++)
     ai_Chars[n].relatives[i] = -1;
-#ifdef DCP_TARGET_server
+#ifdef REGUILD_TARGET_server
   ai_CharCount++;
   c->id = (unsigned short)n;
   c->bld2 = o;
@@ -133,7 +132,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   for (i = 0; i < 5; i++)
     c->skills[i] = (unsigned char)(util_Random(0x40) + 0x54);
   c->sex = 0;
-#ifndef DCP_TARGET_server /* the server keeps no names */
+#ifndef REGUILD_TARGET_server /* the server keeps no names */
   strcpy(c->first, txt_Ptrs[TXT_AHM_VN_BEGIN + m->x]);
   strcpy(c->family, txt_Ptrs[TXT_AHM_NN_BEGIN + m->y]);
 #endif
@@ -150,7 +149,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
     f3gmt_Relations_tbl[c->id][j] = (signed char)util_Random(0x40) - 0x20;
     ai_RelationMem_arr[c->id][j] = 0;
   }
-#ifndef DCP_TARGET_server /* no stage or head on the server */
+#ifndef REGUILD_TARGET_server /* no stage or head on the server */
   g = gm_Query(o->objList, 1, 0, ob_ALCHIMISTENKAMMER);
   gm_PlaceOnStage(c->netId, o->id, g != 0 ? g->objId : -1, 0, 0);
   gm_ChooseHeadIcon(c);
@@ -177,7 +176,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->flags1cc |= 4;
   return c->id;
 }
-#ifndef DCP_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
+#ifndef REGUILD_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
 /* 0x4ec940, the message 'SsCa' (cm_SendCommand) of the character c with the id and the value v clamped to 0 .. 1; -1 when c has no object (0x4eaad0) */
 
 int ahm_SendSetShare(AICHAR *c, int id, float v) {
@@ -216,7 +215,7 @@ int ahm_SetShare(AHMORDER *m, AHMREC *rec) {
     return 0;
   }
 }
-#ifndef DCP_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
+#ifndef REGUILD_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
 /* 0x4ecaa0, the message 'Rdaa' (cm_SendCommand) of the character c with the table entry of id: its id and +8; -1 when c has no object or no free place (0x4eac20) or the entry does not exist */
 
 int ahm_SendAddPlace(AICHAR *c, int id) {
@@ -252,7 +251,7 @@ int ahm_AddPlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   do {
     if (q->id == 0) {
       sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
-#ifdef DCP_TARGET_server
+#ifdef REGUILD_TARGET_server
       m->nextObjectId = ai_NextObjectId; /* the server hands out the ids */
 #else
       if (net_Conn_rec.s !=
@@ -296,7 +295,7 @@ int ahm_RemovePlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   } while (i < 6);
   return 0;
 }
-#ifndef DCP_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
+#ifndef REGUILD_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
 /* 0x4ecc30, the message 'cRSa' (0x4c61b0) of the character c for the place id with the value v clamped to 0 .. 1; -1 when c has no object or no such place (0x4eabe0) */
 
 int ahm_SendSetPlaceValue(AICHAR *c, int id, float v) {
@@ -328,7 +327,7 @@ int ahm_SetPlaceValue(AHMORDER *m, AHMREC *rec) {
   }
   return 0;
 }
-#ifndef DCP_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
+#ifndef REGUILD_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
 /* 0x4ecd50, the message 'SmSa' (0x4c61b0) of the character c with the value v; -1 when c has no object */
 
 int ahm_SendAddValue(AICHAR *c, float v) {
@@ -354,7 +353,7 @@ int ahm_AddValue(AHMORDER *m, AHMREC *rec) {
   r->value = f;
   return 1;
 }
-#ifndef DCP_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
+#ifndef REGUILD_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
 /* 0x4ece10, the message 'ErFi' (cm_SendCommand) of the character c; -1 when c has no object */
 
 int ahm_SendDelete(AICHAR *c) {
@@ -397,7 +396,7 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   }
   return 0;
 }
-#ifndef DCP_TARGET_server /* server.dll writes no alchemist record */
+#ifndef REGUILD_TARGET_server /* server.dll writes no alchemist record */
 /* 0x4ecf10, writes the record of the object o (+0x65; a blank one with id -1 when it has none) to the file f: id (4), float (4), 4 shares (1 each), 6 places (2 x 4); 1 when all was written */
 
 int ahm_WriteRecord(void *f, AIBLD *o) {
@@ -463,7 +462,7 @@ int ahm_ReadRecord(void *f, AIBLD *o) {
   return 1;
 }
 
-#ifdef DCP_TARGET_server
+#ifdef REGUILD_TARGET_server
 /* removed by /OPT:REF: the image defines the double 0.001 at server:0x100246f0, after ahm_net's literals (7.0f at
    0x100246e8) and before gv's ai_CannonBalls (0x100246f8): gv's own use (gv_AllocAvatar) comes after gv's const
    .rdata, so an object before gv defined it, after ahm_net's pool: removed code of ahm_net (no function of the exe's
