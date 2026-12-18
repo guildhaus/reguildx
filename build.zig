@@ -186,6 +186,19 @@ pub fn build(b: *std.Build) void {
     const install_assets = b.addInstallDirectory(.{ .source_dir = packed_dir, .install_dir = .prefix, .install_subdir = "assets" });
     b.step("assets", "apply assets/ to the install's archives: <prefix>/assets/forms.bin5").dependOn(&install_assets.step);
 
+    // ---- netsum-diff: compares the checksum logs of a network game's machines (tools/netsum_diff.zig) ----------
+    const netsum_diff_mod = b.createModule(.{
+        .root_source_file = b.path("tools/netsum_diff.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const netsum_diff = b.addExecutable(.{ .name = "netsum-diff", .root_module = netsum_diff_mod });
+    b.installArtifact(netsum_diff);
+    const netsum_diff_run = b.addRunArtifact(netsum_diff);
+    netsum_diff_run.addPassthruArgs();
+    netsum_diff_run.has_side_effects = true;
+    b.step("netsum-diff", "compare checksum logs: `zig build netsum-diff -- zig-out/run/netsum-p0.log zig-out/run/netsum-p1.log`").dependOn(&netsum_diff_run.step);
+
     // ---- stage: the run directory against the game install, with the assets ---------------------------------
     const stage_mod = b.createModule(.{
         .root_source_file = b.path("tools/stage.zig"),
@@ -230,6 +243,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });
     test_step.dependOn(&b.addRunArtifact(stage_test).step);
+    const netsum_diff_test = b.addTest(.{ .name = "netsum_diff_test", .filters = test_filters, .root_module = netsum_diff_mod });
+    test_step.dependOn(&b.addRunArtifact(netsum_diff_test).step);
     // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's target only
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",
