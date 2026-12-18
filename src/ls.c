@@ -75,6 +75,7 @@ extern char hst_KeyArray
 #include "dd_vesa.h"
 #include "hmt.h"
 #include "d3_anim.h"
+#include "netsum.h" /* the port's network trace */
 
 /* he_EventTop: view of ai_EventId (tools/data_views.py) */
 extern AIJOB he_Evts
@@ -1189,6 +1190,7 @@ int cm_SaveAcks[8][2];   /* 0x76fa20 */
   } /* a reader failed: the file closed */
 #define LS_LOADFAIL                                                            \
   {                                                                            \
+    netsum_Trace("load: fails at line %d", __LINE__); /* the port's trace */  \
     vfs_fclose(h);                                                             \
     mem_Free(cm_LoadBuf);                                                      \
     cm_LoadBuf = 0;                                                            \
@@ -2526,9 +2528,20 @@ int ls_ReceiveGame(void) {
   LSHDR hdr;
   int i;
 
-  while (cm_LoadBuf == 0 || cm_LoadReceived < cm_dwLoadSize) {
-    sv_PumpMessages();
-    sv_PumpNet();
+  {
+    /* the port's network trace (netsum.h): the arrival, every 2 s */
+    unsigned long next = timeGetTime();
+
+    while (cm_LoadBuf == 0 || cm_LoadReceived < cm_dwLoadSize) {
+      if (timeGetTime() >= next) {
+        netsum_Trace("load: %s, %u of %u bytes", cm_LoadBuf != 0 ? "receiving" : "no buffer yet",
+                     (unsigned)cm_LoadReceived, (unsigned)cm_dwLoadSize);
+        next = timeGetTime() + 2000;
+      }
+      sv_PumpMessages();
+      sv_PumpNet();
+    }
+    netsum_Trace("load: %u bytes in, reads them", (unsigned)cm_dwLoadSize);
   }
   h = vfs_MemOpen(cm_LoadBuf, cm_dwLoadSize, "rb");
   if (h == 0) {

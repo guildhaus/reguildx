@@ -11,6 +11,9 @@
 #include "err.h"
 #include "net.h"
 #include "cm.h"
+#ifdef REGUILD_TARGET_tl
+#include "netsum.h" /* the port's checksum log: net_LogStats */
+#endif
 
 extern NETCONN net_Conn_rec;
 
@@ -144,6 +147,27 @@ void net_Count(NETPKT *pkt, unsigned int size, char recv) {
     }
   }
 }
+#ifdef REGUILD_TARGET_tl
+/* the port's: the network statistics (as net_PrintStats formats them) as notes in the checksum log (netsum.h), the
+   packet types without traffic left out */
+static void net_LogStats(void) {
+  char buf[256];
+  unsigned int i;
+
+  if (!netsum_On())
+    return;
+  sprintf(buf, "net round: recv %u packets / %u bytes, sent %u packets / %u bytes",
+          net_RecvPackets, net_RecvBytes, net_SentPackets, net_SentBytes);
+  netsum_Note(buf);
+  for (i = 0; i < NET_TYPES; i++) {
+    if (net_Stats[i].recvpk == 0 && net_Stats[i].sentpk == 0)
+      continue;
+    sprintf(buf, "net type %u: recv %u packets / %u bytes, sent %u packets / %u bytes", i, net_Stats[i].recvpk,
+            net_Stats[i].recvbytes, net_Stats[i].sentpk, net_Stats[i].sentbytes);
+    netsum_Note(buf);
+  }
+}
+#endif
 /* 0x424860, formats the network statistics into buf: first the receive / send totals, then one line per packet type with its share in percent; every sprintf overwrites buf (nothing is printed here) */
 
 void net_PrintStats(void) {
@@ -162,6 +186,9 @@ void net_PrintStats(void) {
         (net_Stats[i].recvbytes * 100.0) / net_RecvBytes, net_Stats[i].sentpk,
         (net_Stats[i].sentpk * 100.0) / net_SentPackets, net_Stats[i].sentbytes,
         (net_Stats[i].sentbytes * 100.0) / net_SentBytes);
+#ifdef REGUILD_TARGET_tl
+  net_LogStats();
+#endif
 }
 /* 0x424990, opens a nonblocking TCP connection to host:port: clears the stats and the connection, WSAStartup, a socket with the buffer options and nonblocking mode, the address from the IP literal or gethostbyname, connect (WSAEWOULDBLOCK accepted), then waits up to 16 * 0.5 s for the socket to become writable; stores the connection and returns the socket on success, else INVALID_SOCKET (fail: shutdown, closesocket; cleanup: WSACleanup) */
 

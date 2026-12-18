@@ -72,6 +72,7 @@ extern GAPDATA full_data_602568[];
 #include "gv.h"
 #include "poker.h"
 #include "gfx.h"
+#include "netsum.h" /* the port's checksum log */
 #define CM_KEEPER_FLAG                                                                               \
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
               may not set it on a character that has it */
@@ -542,6 +543,7 @@ int cm_QueueSend(G17MSG *src) {
   *m = *src;
   m->size = cm_MessageSize(m);
   m->sender = 0;
+  netsum_TraceMsg("send", m); /* the port's network trace (netsum.h) */
   m->idx = i;
   m->seq = cm_TailSeqNo;
   m->next7 = 0;
@@ -843,6 +845,7 @@ int cm_ReceiveMessages(void) {
     }
     do {
       cm_RecvCount++;
+      netsum_TraceMsg("recv", &cm_RecvMsg); /* the port's network trace (netsum.h) */
       if (cm_EnqueueReceived(&cm_RecvMsg) != 0)
         return 1;
       net_Conn_rec.rx = (NETPKT *)&cm_RecvMsg;
@@ -3615,6 +3618,9 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
 
   if (gm_CompareTime(&ai_Time_rec, &m->time) < 0) {
     ai_Time_rec = m->time;
+    /* the port's: the checksum log's line of the minute (netsum.h), the state as the messages before this one in
+       the server's order left it */
+    netsum_Minute();
     if (cm_RunEvents)
       he_RunEvents();
     if (cm_RunRating) {

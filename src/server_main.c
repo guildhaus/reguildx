@@ -14,6 +14,7 @@
 #include "amt.h"
 #include "server_main.h"
 #include "udp.h" /* udp_Announce */
+#include <stdarg.h>
 
 void srv_Main(void *arg);
 void srv_Start(void);
@@ -103,6 +104,51 @@ void Exit(void) {
   }
 }
 
+/* the port's network trace of the server thread (the game's NETTRACE on the command line, as the game's own trace
+   in netsum.c): nettrace-server-<process id>.log, its phases with the milliseconds since the first line */
+static FILE *srv_TraceFile;
+static int srv_TraceChecked;
+static unsigned long srv_TraceStart;
+
+static void srv_Trace(const char *fmt, ...) {
+  va_list ap;
+
+  if (!srv_TraceChecked) {
+    char cmd[0x400], path[64];
+
+    srv_TraceChecked = 1;
+    strncpy(cmd, GetCommandLineA(), sizeof(cmd) - 1);
+    cmd[sizeof(cmd) - 1] = 0;
+    strupr(cmd);
+    if (strstr(cmd, "NETTRACE") != 0) {
+      sprintf(path, "nettrace-server-%lu.log", (unsigned long)GetCurrentProcessId());
+      srv_TraceFile = fopen(path, "w");
+      srv_TraceStart = timeGetTime();
+    }
+  }
+  if (srv_TraceFile == 0)
+    return;
+  fprintf(srv_TraceFile, "%8lu ", (unsigned long)(timeGetTime() - srv_TraceStart));
+  va_start(ap, fmt);
+  vfprintf(srv_TraceFile, fmt, ap);
+  va_end(ap);
+  fputc('\n', srv_TraceFile);
+  fflush(srv_TraceFile);
+}
+
+/* the connections' flags (SRV_*), for the trace */
+static void srv_TraceConns(const char *what) {
+  int i;
+  char line[0x200]; /* 8 connections of at most 40 characters */
+  int k = 0;
+
+  for (i = 0; i < SRV_CONNS; i++)
+    if (srv_Conns[i].flags != 0)
+      k += sprintf(line + k, " [%d] id=%d flags=0x%x", i, srv_Conns[i].id, srv_Conns[i].flags);
+  line[k] = 0;
+  srv_Trace("%s:%s", what, line);
+}
+
 /* server:0x10008d20, the server thread: reads the port from game.ini, starts the game data and the listening socket,
    announces the game every 3 s until all players are connected and joined, has the host upload the save game and
    passes it on, then runs the game clock (a minute per cm_SpeedTick) and relays the messages until Exit */
@@ -141,6 +187,7 @@ void srv_Main(void *arg) {
     srv_MaxConns = hdr.players;
   }
   srv_Start();
+  srv_Trace("start: port %d, waits for %d connection(s), header version 0x%x", srv_Port, srv_MaxConns, hdr.version);
   sprintf(buf, "Waiting for %li Connection(s)\n", srv_MaxConns);
   srand(timeGetTime());
   done = 0;
@@ -152,6 +199,19 @@ void srv_Main(void *arg) {
       if (srv_Conns[i].flags != 0)
         count++;
     srv_Accept();
+    {
+      /* the port's trace: a line when the connections or their flags change */
+      static unsigned int traced[SRV_CONNS];
+      int changed = 0;
+
+      for (i = 0; i < SRV_CONNS; i++)
+        if (traced[i] != srv_Conns[i].flags) {
+          traced[i] = srv_Conns[i].flags;
+          changed = 1;
+        }
+      if (changed)
+        srv_TraceConns("wait");
+    }
     if (count == (unsigned int)srv_MaxConns) {
       done = 1;
       for (i = 0; i < SRV_CONNS; i++)
@@ -185,6 +245,7 @@ void srv_Main(void *arg) {
     }
   srv_Shutdown();
 found:
+  srv_TraceConns("all joined, sends the net flags");
   Sleep(2000);
   j = 0;
   for (i = 0; i < SRV_CONNS; i++) {
@@ -220,6 +281,7 @@ found:
     if (n++ % 16 == 0)
       Sleep(15);
   } while (!done);
+  srv_Trace("the host's game is in (%u bytes)", srv_Load.size);
   ls_ReceiveGame();
   n = 0;
   if ((ls_LoadedHeader.flags & 4) == 0) {
@@ -261,6 +323,7 @@ found:
       if (srv_Conns[i].flags & SRV_SENDGAME)
         srv_Conns[i].flags &= ~SRV_SENDGAME;
   }
+  srv_Trace("the game is sent on (header flags 0x%x)", ls_LoadedHeader.flags);
   mem_Free(srv_Load.buf);
   srv_Load.buf = 0;
   srv_Load.size = 0;
@@ -279,6 +342,7 @@ found:
         Sleep(15);
     } while (!done);
   }
+  srv_TraceConns("all loaded, sends the start flag");
   for (i = 0; i < SRV_CONNS; i++)
     if (srv_Conns[i].flags & SRV_USED) {
       m2.type = CMMSG_NETFLAGS;
@@ -292,6 +356,19 @@ found:
   while (srv_Quit == 0) {
     Sleep(15);
     now = GetTickCount();
+    if (srv_Ready == 0) {
+      /* the port's trace: until the clock runs, a line when the connections' flags change (the sync barrier) */
+      static unsigned int traced[SRV_CONNS];
+      int changed = 0;
+
+      for (i = 0; i < SRV_CONNS; i++)
+        if (traced[i] != srv_Conns[i].flags) {
+          traced[i] = srv_Conns[i].flags;
+          changed = 1;
+        }
+      if (changed)
+        srv_TraceConns("game");
+    }
     wait = 0;
     for (i = 0; i < SRV_CONNS; i++)
       if (srv_Conns[i].flags != 0 && (srv_Conns[i].flags & SRV_SYNC)) {
@@ -320,6 +397,7 @@ found:
           if (srv_Conns[i].flags != 0 && (srv_Conns[i].flags & SRV_LOBBY_READY) == 0)
             srv_Ready = 0;
         if (srv_Ready != 0) {
+          srv_TraceConns("all ready, the clock starts");
           for (i = 0; i < SRV_CONNS; i++)
             if (srv_Conns[i].flags != 0)
               srv_Conns[i].flags &= ~SRV_LOBBY_READY;
@@ -369,6 +447,7 @@ found:
   srv_Quit = 0;
   return;
 fail:
+  srv_TraceConns("fails, shuts down");
   srv_Shutdown();
 }
 

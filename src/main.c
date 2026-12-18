@@ -160,6 +160,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "d3_fl.h"
 #include "rt.h"   /* d2_OpenForm, d2_SetObjValue, d2_RadioAdd ..: the form calls of the round report and the dialogs */
 #include "sdl3_platform.h" /* the window and its event loop */
+#include "netsum.h" /* the port's checksum log: its command line flags */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -4875,7 +4876,9 @@ void main_GameLoop(int ctl) {
   ai_InitStates();
   if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0) {
     d2_CutsceneActive = 0;
+    netsum_Trace("lobby: opens (game for %d players)", cm_GameNet.info.game.players);
     iv = lobby_Screen();
+    netsum_Trace("lobby: closed (%d)", iv);
     if (iv != 0) {
       if (ls_stPathSave.netLib != 0) {
         Sleep(1000);
@@ -5413,6 +5416,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     *d = 0;
     ls_stPathSave.port = atoi(num);
   }
+  netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
   if (main_CreateMutex(&mutex) != 0)
     exit(1);
   if (main_CreateWindow(hInst, show, mode) == 0) {

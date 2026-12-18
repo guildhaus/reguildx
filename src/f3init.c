@@ -251,6 +251,7 @@ struct SBBANK;
 #include "sv.h"
 #include "sv_quickjump.h" /* SVQUICKJUMP: sv_QuickJump.panelFlag */
 #include "d2_types.h"     /* D2FADE: the black fades of the scene loads */
+#include "netsum.h"       /* the port's network trace */
 signed char init_BuildingUniverse
     [0x22]; /* 0x76fa60, the universe of each building class's scene */
 struct AIOBJ *ai_SceneObject; /* 0x76fa84 */
@@ -2832,11 +2833,13 @@ int init_StartNetworkGame(char *name) {
   sprintf(c, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT_CLIENTS],
           ai_NumPlayers);
   init_ShowStatus((intptr_t)c);
+  netsum_Trace("start: waits for the net flags"); /* the port's network trace (netsum.h), the steps below */
   cm_NetFlags = 0;
   do {
     sv_PumpMessages();
     sv_PumpNet();
   } while (cm_NetFlags == 0);
+  netsum_Trace("start: net flags 0x%x", cm_NetFlags);
   if ((cm_NetFlags & CM_NET_HOST) != 0) {
     if (*name == 0)
       sprintf(name, "%s/AUGSBURG.NET", main_CitiesDir);
@@ -2846,8 +2849,10 @@ int init_StartNetworkGame(char *name) {
   }
   flags = cm_NetFlags & CM_NET_HOST;
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_RECIEVE]);
+  netsum_Trace("start: receives the game");
   if (ls_ReceiveGame() == 0)
     return 2;
+  netsum_Trace("start: game received");
   GetModuleFileNameA(main_pInstance, ini, 0x104);
   strcpy(strrchr(ini, '\\'), "\\game.INI");
   saved = d3_CurrentScene;
@@ -2886,6 +2891,7 @@ int init_StartNetworkGame(char *name) {
         init_PlayerProfileData.faith, init_PlayerProfileData.firstName,
         init_PlayerProfileData.familyName);
   }
+  netsum_Trace("start: waits for the player's character (slot %d)", h);
   r = cm_GetSlotState(h);
   while (r == CM_SLOT_PENDING) {
     sv_PumpMessages();
@@ -2900,6 +2906,7 @@ int init_StartNetworkGame(char *name) {
     args[CMSYS_MISSION_SEED] = ai_nSeedMission;
     cm_SendExSysMessage(CMSYS_MISSION_MODE, args);
   }
+  netsum_Trace("start: character state %d, waits for the mission mode", r);
   while (ai_MissionMode == -2) {
     sv_PumpMessages();
     sv_PumpNet();
@@ -2915,6 +2922,7 @@ int init_StartNetworkGame(char *name) {
   else
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                      gm_PlayerFactor(2000, ai_OwnPlayer));
+  netsum_Trace("start: mission mode %d, waits for the start flag", ai_MissionMode);
   while ((cm_NetFlags & CM_NET_STARTED) == 0) {
     sv_PumpMessages();
     sv_PumpNet();
@@ -2923,10 +2931,13 @@ int init_StartNetworkGame(char *name) {
     init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT]);
     init_SetupNewGame(ai_OwnPlayer);
   }
+  netsum_Trace("start: first sync wait");
   sv_NetworkSyncWait(0x24087);
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT_LOCAL]);
   init_LocalData();
+  netsum_Trace("start: second sync wait");
   sv_NetworkSyncWait(0x24087);
+  netsum_Trace("start: synced");
   if (flags != 0) {
     init_FillMarkets(ai_OwnPlayer);
     for (i = 0; i < 4; i++) {
