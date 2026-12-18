@@ -5,7 +5,8 @@
 //! (copied where that fails), its gamedata copied once (the game writes saves, screenshots, city files and
 //! gamedata/ai there), and the assets output's *.bin5 copied in. game.ini is the run's own copy: the game's options
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
-//! staging rewrites only its GfxPath (to <run dir>\Resources\). server is the run's own folder too, with the built
+//! staging rewrites only its GfxPath (to <run dir>\Resources\) and its [Network] Server (to <run dir>\server\server.dll,
+//! the built one: the install's game.ini names the install's). server is the run's own folder too, with the built
 //! server.dll (the install's holds nothing else). Delete <run dir>/game.ini for a fresh copy,
 //! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll) are copied
 //! next to the exes.
@@ -86,7 +87,10 @@ pub fn main(init: std.process.Init) !void {
         error.FileNotFound => "",
         else => |e| return e,
     };
-    const new_ini = try setIniValue(arena, ini, "General", "GfxPath", gfx_path);
+    const with_gfx = try setIniValue(arena, ini, "General", "GfxPath", gfx_path);
+    // the network host's server: the staged one (the install's game.ini names the install's server.dll)
+    const server_dll = try std.mem.concat(arena, u8, &.{ try std.mem.replaceOwned(u8, arena, run_path, "/", "\\"), "\\server\\server.dll" });
+    const new_ini = try setIniValue(arena, with_gfx, "Network", "Server", server_dll);
     if (!std.mem.eql(u8, ini, new_ini)) try run.writeFile(io, .{ .sub_path = "game.ini", .data = new_ini });
 }
 
