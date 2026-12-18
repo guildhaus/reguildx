@@ -269,7 +269,14 @@ int d2_ResetShapes(void);           /* tl:0x46be40 */
 void d2_HidePicture(void);          /* tl:0x45d790 */
 /* tl:0x51fb20's WM_ACTIVATEAPP, the TL's, called on the game window's focus gained / lost: on activation a lost device (neither E_FAIL nor D3D_OK from
    TestCooperativeLevel) is waited for until it can be reset (D3DERR_DEVICENOTRESET, 250 ms steps), then everything
-   in the default pool is released, the device reset (d3_ResetDevice) and the buffers made again */
+   in the default pool is released, the device reset (d3_ResetDevice) and the buffers made again.
+   The port's: a network game is not paused when the window loses the focus. The time base (tb_Paused) also stops
+   d3_Time, which paces the network (sv_RunFrame sends and receives only when d3_Time passes cm_nStepNextNet): a
+   paused machine stopped talking to the server, whose sync barrier then held every other player too. A single
+   player game pauses as before; main_FocusPaused remembers that the focus paused it, so that the focus coming
+   back does not end a pause the player or an event set. */
+static int main_FocusPaused;
+
 void main_ActivateApp(int active) {
   if (active != 0) {
     if (main_Inactive != 0) {
@@ -287,7 +294,10 @@ void main_ActivateApp(int active) {
           d2_ResetScreenSurface();
           d3t_CreateWeatherBuffers();
         }
-        tb_Paused = 0;
+        if (main_FocusPaused != 0) {
+          tb_Paused = 0;
+          main_FocusPaused = 0;
+        }
         sfx_ReacquireAll(main_Window, SDL3_MSG_SFX_REACQUIRE);
         di_AcquireMouse(1);
         di_AcquireKeyboard(1);
@@ -300,7 +310,10 @@ void main_ActivateApp(int active) {
       di_AcquireMouse(0);
       di_AcquireKeyboard(0);
       sfx_ReleaseAll();
-      tb_Paused = 1;
+      if (NET_OFFLINE() && tb_Paused == 0) {
+        tb_Paused = 1;
+        main_FocusPaused = 1;
+      }
     }
     /* SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE: the focus event comes after the switch to the other window, which
        activating the game window again would undo */
@@ -4757,6 +4770,28 @@ void main_CreateStartCouple(void) {
   }
 }
 
+/* the port's: the game record of a join by the command line's IP= (no menu, so no game search filled cm_GameNet).
+   Without it the lobby takes the game for 0 players, finds them all ready at once and leaves before it is shown;
+   the client then waits for a save game that never comes. Listens for the hosts' announcements as the search
+   window does (udp_FindServers) and takes main_NetHost's, or the only one found: a host on this PC announces
+   from its network address, not 127.0.0.1. A new game only (a saved one also needs the menu's cm_JoinChar). */
+static void main_FindDirectGame(void) {
+  UDPSERVER recs[8];
+  int n, i, pick = -1;
+
+  n = udp_FindServers(UDP_PORT, UDP_SCAN_MS + 1000, recs, 8); /* the host announces every 3 s */
+  for (i = 0; i < n; i++) {
+    if (strcmp(recs[i].ip, main_NetHost) == 0)
+      pick = i;
+  }
+  if (pick < 0 && n == 1)
+    pick = 0;
+  if (pick >= 0 && recs[pick].flags == UDP_GAME_NEW)
+    memcpy(&cm_GameNet, &recs[pick], sizeof(cm_GameNet));
+  netsum_Trace("join: %d announcement(s), took %d (%s, %d players)", n, pick, pick >= 0 ? recs[pick].ip : "-",
+               cm_GameNet.info.game.players);
+}
+
 /* 0x53bb20, the main game loop of the process (the dialog callback of the process level, `ctl` = 0 on the first
    call): the start-up / load of the game by the mode flags ai_GameFlags (1 new game, 2 load, 4 network, 0x10 the
    network host with the CD check and the plug-in DLL ai_NetLibName and its "Init", 0x40 join, 0x80 the tutorial),
@@ -4850,7 +4885,8 @@ void main_GameLoop(int ctl) {
       Sleep(0x9c4);
       udp_Init(0x3039);
       main_UdpOpen = 1;
-    }
+    } else if (cm_GameNet.flags == 0)
+      main_FindDirectGame(); /* the port's: a join by IP= has no game record from the menu */
     net_Connect(main_NetHost, ls_stPathSave.port);
     d2_CloseView(w);
   } else {
@@ -4876,6 +4912,9 @@ void main_GameLoop(int ctl) {
   ai_InitStates();
   if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0) {
     d2_CutsceneActive = 0;
+    /* the port's: the session flags cleared before the lobby, not after it in init_StartNetworkGame /
+       init_JoinNetworkGame: the server's flags may arrive while the lobby is still open */
+    cm_NetFlags = 0;
     netsum_Trace("lobby: opens (game for %d players)", cm_GameNet.info.game.players);
     iv = lobby_Screen();
     netsum_Trace("lobby: closed (%d)", iv);
@@ -5284,6 +5323,25 @@ void main_PlayOutro(void) {
   if (main_MoviesOpen == 0)
     mov_Exit();
 }
+/* the port's: the value of the argument name (IP=, PORT=) written without quotes, up to the next space, into out (at
+   most size - 1 characters); 1 when cmd has it. A launcher that escapes quotes (zig build run turns IP="x" into
+   IP=\"x\") can pass it this way. The name must start the command line or follow a space. */
+static int main_UnquotedArg(const char *cmd, const char *name, char *out, int size) {
+  const char *r = cmd;
+  int n = (int)strlen(name), k = 0;
+
+  while ((r = strstr(r, name)) != 0) {
+    if ((r == cmd || r[-1] == ' ') && r[n] != '"' && r[n] != '\\' && r[n] != ' ' && r[n] != 0)
+      break;
+    r += n;
+  }
+  if (r == 0)
+    return 0;
+  for (r += n; *r != 0 && *r != ' ' && k < size - 1; r++)
+    out[k++] = *r;
+  out[k] = 0;
+  return 1;
+}
 /* 0x53ccf0, the program entry (WinMain: instance, previous, command line, show): reads game.INI (Network / Gfx / Sound / General), parses the command line (STADT=" BERUF=" IP=" PORT=" MO_MONEY FULLSCREEN DIRECTWINDOW), starts the engine
    (main_CreateWindow / main_Init / main_OpenScreen / main_OpenEngine), then runs the main menu or the direct start (a fixed player profile with the BERUF=" job) and the game loop until the program quits */
 
@@ -5402,7 +5460,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
         *d++ = *s++;
     *d = 0;
     net = 1;
-  }
+  } else if (main_UnquotedArg(cmd, "IP=", main_NetHost, 0x80)) /* the port's: IP=host, see main_UnquotedArg */
+    net = 1;
   r = strstr(cmd, "PORT=\"");
   if (r != 0) {
     s = r + 6;
@@ -5415,9 +5474,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     }
     *d = 0;
     ls_stPathSave.port = atoi(num);
-  }
+  } else if (main_UnquotedArg(cmd, "PORT=", num, sizeof(num)))
+    ls_stPathSave.port = atoi(num);
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
-  if (main_CreateMutex(&mutex) != 0)
+  /* the port's MULTI: no single instance check, so that a host and its clients can run on one PC (network tests) */
+  if (strstr(cmd, "MULTI") == 0 && main_CreateMutex(&mutex) != 0)
     exit(1);
   if (main_CreateWindow(hInst, show, mode) == 0) {
     main_Exit();

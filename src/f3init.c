@@ -2834,7 +2834,9 @@ int init_StartNetworkGame(char *name) {
           ai_NumPlayers);
   init_ShowStatus((intptr_t)c);
   netsum_Trace("start: waits for the net flags"); /* the port's network trace (netsum.h), the steps below */
-  cm_NetFlags = 0;
+  /* the port's: cm_NetFlags is not cleared here but before the lobby (main_GameLoop): the server's flags can come
+     while the lobby is still open (it closes when this machine sees everybody ready, which can be after the
+     server's 2 s pause), and clearing them here lost them: the start waited forever */
   do {
     sv_PumpMessages();
     sv_PumpNet();
@@ -2969,7 +2971,7 @@ int init_JoinNetworkGame(int saveName) {
   sprintf(c, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT_CLIENTS],
           ai_NumPlayers);
   init_ShowStatus((intptr_t)c);
-  cm_NetFlags = 0;
+  /* the port's: cm_NetFlags cleared before the lobby, as in init_StartNetworkGame */
   do {
     sv_PumpMessages();
     sv_PumpNet();

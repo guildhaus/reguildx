@@ -7493,7 +7493,9 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
 #ifdef REGUILD_TARGET_tl /* tl:0x51ee30: an inactive window still runs the frame, without drawing */
   if ((mask & 4) != 0)
     d2_MouseUpdate();
-  if (main_Inactive != 0)
+  /* the port's: a network game draws on without the focus (main_ActivateApp does not pause it either), so that a
+     player in another window still sees it run; a single player game pauses, and skips the drawing as before */
+  if (main_Inactive != 0 && NET_OFFLINE())
     ai_FrameWait = 1;
   if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
     sv_HandleRightClick(mask);
