@@ -245,6 +245,7 @@ void main_ShutdownModules(void) {
 /* 0x531750, the exit handler (registered with 0x4220b0 by 0x531ba0): module shutdown, window shutdown, engine shutdown, window class, and restores the screen saver setting (0x531b80 (1)) when it was switched off */
 
 void main_Exit(void) {
+  netsum_Trace("main: exits");
   main_ShutdownModules();
   main_ShutdownScreen();
   main_ShutdownEngine();
@@ -273,8 +274,9 @@ void d2_HidePicture(void);          /* tl:0x45d790 */
    The port's: a network game is not paused when the window loses the focus. The time base (tb_Paused) also stops
    d3_Time, which paces the network (sv_RunFrame sends and receives only when d3_Time passes cm_nStepNextNet): a
    paused machine stopped talking to the server, whose sync barrier then held every other player too. A single
-   player game pauses as before; main_FocusPaused remembers that the focus paused it, so that the focus coming
-   back does not end a pause the player or an event set. */
+   player game pauses as before (but not a copy started for the network, main_NetStart); main_FocusPaused
+   remembers that the focus paused it, so that the focus coming back does not end a pause the player or an event
+   set. */
 static int main_FocusPaused;
 
 void main_ActivateApp(int active) {
@@ -310,7 +312,7 @@ void main_ActivateApp(int active) {
       di_AcquireMouse(0);
       di_AcquireKeyboard(0);
       sfx_ReleaseAll();
-      if (NET_OFFLINE() && tb_Paused == 0) {
+      if (NET_OFFLINE() && main_NetStart == 0 && tb_Paused == 0) {
         tb_Paused = 1;
         main_FocusPaused = 1;
       }
@@ -548,6 +550,7 @@ int main_OpenScreen(int m) {
   d8_EnumAdapters(ai_ScreenModeW, ai_ScreenModeH, 1);
   /* one back buffer (triple 0): dd_Flip's rectangle needs a copied back buffer (D3DSWAPEFFECT_COPY_VSYNC) */
   if (d8_CreateDevice(main_Window, main_PickMode, 1, 0) == 0) {
+    netsum_Trace("screen: no Direct3D device (%dx%d)", ai_ScreenModeW, ai_ScreenModeH);
     err_Message("D3D8.1 failed!");
     d8_FreeAdapters();
     mem_Exit();
@@ -555,8 +558,10 @@ int main_OpenScreen(int m) {
     return 0;
   }
   d8_FreeAdapters();
-  if (d3_Init(&cfg, main_Window, (int)main_pInstance) == 0)
+  if (d3_Init(&cfg, main_Window, (int)main_pInstance) == 0) {
+    netsum_Trace("screen: d3_Init fails");
     return 0;
+  }
   d3if_CreateCameras();
   while (ShowCursor(0) > 0)
     ;
@@ -579,8 +584,10 @@ int main_OpenScreen(int m) {
   sprintf(d2_FormsDir, "forms\\");
   ai_ApplyGfxOptions();
   sprintf(path, "gilde_add_on_%s.gfx", txt_Language);
-  if (d2_Open((int)main_Window, ai_ScreenModeW, ai_ScreenModeH, main_GamePath, path) == 0)
+  if (d2_Open((int)main_Window, ai_ScreenModeW, ai_ScreenModeH, main_GamePath, path) == 0) {
+    netsum_Trace("screen: d2_Open fails");
     return 0;
+  }
   d2_MainWindow = (int)main_Window;
   di_MaxX = d2_ScreenWidth - 8;
   di_MaxY = d2_ScreenHVar;
@@ -926,14 +933,40 @@ int main_PlayerCountDialog(void) {
 
 extern int d2_PointerObj, d2_LastWindow;
 
+/* the port's: the host's game after the player count and the city are chosen (main_HostNetworkGame, and HOST=
+   on the command line, which skips both dialogs): the save name "<gamedata/cities>/<city>.net", the host address
+   127.0.0.1, GAME_HOST, the network game record in ls_stPathSave.net and cm_GameNet, the view */
+static void main_SetupHostGame(void) {
+  int i;
+  char c;
+
+  sprintf(main_NetSaveName_str, "%s/%s.net", main_CitiesDir, ai_CityName);
+  strcpy(main_NetHost, "127.0.0.1");
+  ai_GameFlags |= GAME_HOST;
+  ls_stPathSave.net.players = ai_NumPlayers;
+  ls_stPathSave.net.size = NETHDR_SIZE;
+  ls_stPathSave.net.type = NETHDR_TYPE;
+  ls_stPathSave.net.version = NETHDR_NEW;
+  ls_stPathSave.net.port = ls_stPathSave.port;
+  i = 0;
+  do {
+    c = ai_aDataPathname[0x220 + i];
+    ls_stPathSave.net.name[i] = c;
+    i++;
+  } while (c != 0);
+  memcpy(&cm_GameNet.info.game, &ls_stPathSave.net, sizeof(NETHDR));
+  cm_GameNet.flags = UDP_GAME_NEW;
+  d3_SetViewport((float)(sv_ViewRectRight - sv_ViewRectLeft),
+                 (float)(sv_ViewRectBottom - sv_ViewRectTop),
+                 (float)sv_ViewRectLeft, (float)sv_ViewRectTop, d3_fZNear,
+                 d3_flFarZ, d3_ScaleXVal, d2_ScreenWidth, d2_ScreenHVar);
+}
+
 /* 0x5328f0, hosts a network game: the player count dialog (main_PlayerCountDialog), the player name / city choice (main_ChooseCity (1, 1)), then the network game record in ls_stPathSave (106 bytes at
    +0xa0: the record size 0x6a, two words of 1, the city name from ai_CityName, the player count, the word at +0x84) is filled, the save name "<gamedata/cities>/<city>.net" and the host address
    127.0.0.1 are set, the network flag 0x10 of ai_GameFlags is raised and the record is copied to main_NetGameRecord; the view is set up (d3_SetViewport) and the mode mask 0x3f stored; returns 1,
    or 0 when cancelled (the screen is cleared and picture 0x797 shown) */
 int main_HostNetworkGame(void) {
-  int i;
-  char c;
-
   if (main_PlayerCountDialog() != 0) {
 #ifdef REGUILD_TARGET_tl
     d2_HidePicture(); /* tl: the background picture (d2.c) */
@@ -941,26 +974,7 @@ int main_HostNetworkGame(void) {
     main_Nothing();
 #endif
     if (main_ChooseCity(1, 1) != 0) {
-      sprintf(main_NetSaveName_str, "%s/%s.net", main_CitiesDir, ai_CityName);
-      strcpy(main_NetHost, "127.0.0.1");
-      ai_GameFlags |= GAME_HOST;
-      ls_stPathSave.net.players = ai_NumPlayers;
-      ls_stPathSave.net.size = NETHDR_SIZE;
-      ls_stPathSave.net.type = NETHDR_TYPE;
-      ls_stPathSave.net.version = NETHDR_NEW;
-      ls_stPathSave.net.port = ls_stPathSave.port;
-      i = 0;
-      do {
-        c = ai_aDataPathname[0x220 + i];
-        ls_stPathSave.net.name[i] = c;
-        i++;
-      } while (c != 0);
-      memcpy(&cm_GameNet.info.game, &ls_stPathSave.net, sizeof(NETHDR));
-      cm_GameNet.flags = UDP_GAME_NEW;
-      d3_SetViewport((float)(sv_ViewRectRight - sv_ViewRectLeft),
-                     (float)(sv_ViewRectBottom - sv_ViewRectTop),
-                     (float)sv_ViewRectLeft, (float)sv_ViewRectTop, d3_fZNear,
-                     d3_flFarZ, d3_ScaleXVal, d2_ScreenWidth, d2_ScreenHVar);
+      main_SetupHostGame();
       return 1;
     }
   }
@@ -3561,7 +3575,7 @@ void main_EndRound(void) {
     io_PrintText(TXT_PANEL_AP + 1, ai_Chars[ai_PlayerId].money);
     r = sv_RunFrame(main_EndRound, 0x24087);
     while (r != 0) {
-      if (d2_ClickId == D2CLICK_TEXT || dii_Last == DIK_RETURN)
+      if (d2_ClickId == D2CLICK_TEXT || dii_Last == DIK_RETURN || main_AutoPlay != 0) /* the port's AUTOPLAY */
         sv_PopRequest = 1;
       r = sv_RunFrame(main_EndRound, 0x24087);
     }
@@ -4042,7 +4056,7 @@ void main_RoundReport(void) {
     t = sv_RunFrame(main_RoundReport, 0x24087);
     while (t != 0) {
       sv_ScrollFormAnimate();
-      if (d2_ClickId == D2CLICK_TEXT || dii_Last == DIK_RETURN)
+      if (d2_ClickId == D2CLICK_TEXT || dii_Last == DIK_RETURN || main_AutoPlay != 0) /* the port's AUTOPLAY */
         sv_PopRequest = 1;
       t = sv_RunFrame(main_RoundReport, 0x24087);
     }
@@ -4831,6 +4845,7 @@ void main_GameLoop(int ctl) {
     if ((ai_GameFlags & GAME_HOST) != 0) {
       /* the host: the CD, the network plug-in DLL and its "Init", the udp socket */
       iv = main_CheckCD();
+      netsum_Trace("host: cd check %d", iv);
       if (iv != 1) {
         while (1) {
           sv_FrameMask = 0x24087;
@@ -4871,6 +4886,7 @@ void main_GameLoop(int ctl) {
         return;
       }
       iv = ((int (*)(NETHDR *))init)(&ls_stPathSave.net);
+      netsum_Trace("host: server Init %d (%d players, %s)", iv, ls_stPathSave.net.players, ls_stPathSave.net.name);
       if (iv == 0) {
         FreeLibrary((HMODULE)ls_stPathSave.netLib);
         ls_stPathSave.netLib = 0;
@@ -4887,7 +4903,9 @@ void main_GameLoop(int ctl) {
       main_UdpOpen = 1;
     } else if (cm_GameNet.flags == 0)
       main_FindDirectGame(); /* the port's: a join by IP= has no game record from the menu */
+    netsum_Trace("connects to %s:%d", main_NetHost, ls_stPathSave.port);
     net_Connect(main_NetHost, ls_stPathSave.port);
+    netsum_Trace("connected (%d)", NET_ONLINE());
     d2_CloseView(w);
   } else {
     net_Connect(0, 0);
@@ -5236,6 +5254,9 @@ void main_GameLoop(int ctl) {
     }
     main_Round++;
   }
+  netsum_Trace("game: ends (over %d, leave %d, frame %d, round %d, online %d, player %d kind %d, left %d)", ai_GameOver,
+               ai_LeaveGame, iv, main_Round, NET_ONLINE(), ai_PlayerId,
+               ai_PlayerId < 0x300 ? ai_Chars[ai_PlayerId].kind : -1, cm_LeftPlayerId);
   /* a network game ends with the reason */
   if ((ai_GameFlags & GAME_NETWORK) != 0) {
     if (cm_LeftPlayerId != -1) {
@@ -5349,6 +5370,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   int mode;
   char c;
   int net = 0;
+  int autoHost = 0; /* the port's HOST=<players> */
   int i, k;
   char *p;
   char *e;
@@ -5376,6 +5398,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   *p = 0;
   p = strrchr(ai_OptionsFileArray, '\\');
   strcpy(p + 1, "game.INI");
+  /* the port's INI=<file>: the options are that file next to the exe instead of game.INI, so that copies on one PC
+     do not write one file at the same time (tools/netsim.zig gives each its own); the command line is upper-cased
+     here already for it */
+  strupr(cmd);
+  if (main_UnquotedArg(cmd, "INI=", num, sizeof(num)) && strpbrk(num, "\\/:") == 0)
+    strcpy(p + 1, num);
   he_LoadMessageFilter(ai_OptionsFileArray);
   GetPrivateProfileStringA("Network", "Server", "Server\\Server.dll",
                            ai_NetLibName, 0x104, ai_OptionsFileArray);
@@ -5387,7 +5415,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   } while (c != 0);
   p = strrchr(ls_stPathSave.netDir, '\\');
   *p = 0;
-  strupr(cmd);
   main_TextureDivider =
       GetPrivateProfileIntA("Gfx", "TextureDivider", 0, ai_OptionsFileArray);
   snd_MusicEnabled = GetPrivateProfileIntA("Sound", "msx", 0, ai_OptionsFileArray);
@@ -5476,6 +5503,20 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     ls_stPathSave.port = atoi(num);
   } else if (main_UnquotedArg(cmd, "PORT=", num, sizeof(num)))
     ls_stPathSave.port = atoi(num);
+  /* the port's HOST=<players>: hosts a new network game for that many players in the city of game.INI / STADT=,
+     without the menu (main_SetupHostGame); AUTOPLAY: no clicks needed (main.h).
+     Together with IP= on the other machines (tools/netsim.zig starts such a game on one PC) */
+  if (main_UnquotedArg(cmd, "HOST=", num, sizeof(num))) {
+    autoHost = atoi(num);
+    if (autoHost < 2)
+      autoHost = 2;
+    if (autoHost > 8)
+      autoHost = 8;
+    net = 1;
+  }
+  if (strstr(cmd, "AUTOPLAY") != 0)
+    main_AutoPlay = 1;
+  main_NetStart = net;
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
   /* the port's MULTI: no single instance check, so that a host and its clients can run on one PC (network tests) */
   if (strstr(cmd, "MULTI") == 0 && main_CreateMutex(&mutex) != 0)
@@ -5484,22 +5525,26 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     main_Exit();
     return 0;
   }
+  netsum_Trace("main: window created");
   if (main_Init() == 0) {
     main_Exit();
     return 0;
   }
+  netsum_Trace("main: init done");
   /* the intro after main_OpenScreen, the port's (the original plays it before): the movies are shown through the
      Direct3D device (dd_PresentImage), which main_OpenScreen creates */
   if (main_OpenScreen(mode) == 0) {
     main_Exit();
     return 0;
   }
+  netsum_Trace("main: screen open");
   if (main_ShowIntro != 0)
     main_PlayIntroMovies();
   if (main_OpenEngine() == 0) {
     main_Exit();
     return 0;
   }
+  netsum_Trace("main: engine open");
   do {
     if (main_DirectStart == 0 && net == 0) {
       main_Menue();
@@ -5542,8 +5587,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
       hst_SetTextsOn(1);
     } else {
       ai_GameFlags = (GAME_NEW | GAME_NETWORK);
+      if (autoHost != 0) {
+        ai_NumPlayers = autoHost;
+        main_SetupHostGame();
+      }
     }
     ai_LeaveGame = 1;
+    netsum_Trace("main: game flags 0x%x", ai_GameFlags);
     if (ai_GameFlags != 0 && main_QuitProgram == 0) {
       do {
         main_GameLoop(0);
@@ -5692,6 +5742,8 @@ int main_TextureDivider =
     0; /* 0x6f242c, the Gfx/TextureDivider key of game.INI */
 int main_StartHouseCheat =
     0; /* 0x6f2430, no writer in the exe: nonzero gives the first kind 6 character its start house ( */
+int main_NetStart = 0; /* the port's: HOST= or IP= on the command line (main.h) */
+int main_AutoPlay = 0; /* the port's: AUTOPLAY on the command line (main.h) */
 int main_DirectStart =
     0; /* 0x6f2434, nonzero: WinMain skips the main menu, starts the single player game at once (main_JobName picks the job) and quits after it; no writer in the image */
 int cm_TutorialActive = 0; /* 0x6f2438 */

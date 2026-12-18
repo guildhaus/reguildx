@@ -932,6 +932,7 @@ int cm_ExecCommands(void) {
     for (i = 0; i < CM_SEND_SLOTS; i++)
       cm_TxStates_tbl[i].state = CM_SLOT_REFUSED;
     if (ai_GameOver == 0) {
+      netsum_Trace("net: connection lost");
       ai_GameOver = 1;
       sv_PopTo(main_GameLoop);
     }

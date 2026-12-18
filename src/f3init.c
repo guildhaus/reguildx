@@ -185,6 +185,7 @@ int init_UnreadBss =
     0; /* 0x6f1c30, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int init_TownSoundCount = 0; /* 0x6f1c34 */
 extern char ai_Unk7e3f40_[];
+extern char ai_OptionsFileArray[288]; /* main.c: the options file (game.INI or INI=) */
 
 void gm_InitPlayerRecord(int p);           /* 0x4feb60, f3gm.c */
 struct G13MIS;
@@ -2855,8 +2856,7 @@ int init_StartNetworkGame(char *name) {
   if (ls_ReceiveGame() == 0)
     return 2;
   netsum_Trace("start: game received");
-  GetModuleFileNameA(main_pInstance, ini, 0x104);
-  strcpy(strrchr(ini, '\\'), "\\game.INI");
+  strcpy(ini, ai_OptionsFileArray); /* the port's: the options file of INI= (main.c), else <exe dir>\game.INI */
   saved = d3_CurrentScene;
   d2_CutsceneActive = 0;
   free = d3t_FindFreeScene();

@@ -91,6 +91,7 @@ int lobby_Screen(void) {
   int slot;
   int sel;
   unsigned int i;
+  int autoReady = 0; /* the port's: AUTOPLAY set this player ready */
 
   ret = 0;
   cm_LobbyClearChat();
@@ -217,6 +218,17 @@ int lobby_Screen(void) {
       sv_PopRequest = 1;
     } else if (cm_LobbyAllReady() != 0) {
       sv_PopRequest = 1;
+    } else if (main_AutoPlay != 0 && autoReady == 0 && sv_Frames[sv_FrameDepth].cb == (void (*)())lobby_Screen) {
+      /* the port's AUTOPLAY (main.h): ready once, as if the ready button were pressed. Not before the lobby's
+         first frame: the pop request of all ready would come before sv_RunFrame registered the lobby, which then
+         returns at once and leaves the request to the next screen (the game's round loop ended on it) */
+      autoReady = 1;
+      slot = cm_LobbySetReady(1);
+      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+        sv_PumpNet();
+      d2_Objs_ptr[lobby_Buttons[0]].checked = lobby_Me->ready;
+      if (cm_LobbyAllReady() != 0)
+        sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == lobby_LeaveButton) {
         slot = cm_LobbyLeave();

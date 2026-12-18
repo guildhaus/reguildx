@@ -7494,8 +7494,9 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   if ((mask & 4) != 0)
     d2_MouseUpdate();
   /* the port's: a network game draws on without the focus (main_ActivateApp does not pause it either), so that a
-     player in another window still sees it run; a single player game pauses, and skips the drawing as before */
-  if (main_Inactive != 0 && NET_OFFLINE())
+     player in another window still sees it run (and a copy started for the network, main_NetStart, from the start: the
+     fades of its start screens advance in the drawing); a single player game pauses, and skips the drawing as before */
+  if (main_Inactive != 0 && NET_OFFLINE() && main_NetStart == 0)
     ai_FrameWait = 1;
   if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
     sv_HandleRightClick(mask);
