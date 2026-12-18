@@ -544,7 +544,7 @@ void ord_UpdateMessageEvent(void) {
     r.stage = r.phase;
   }
   ORD_COPY3(&out, &r, 0x24);
-  out.tag = 0x73657420;
+  out.tag = 'set ';
   cm_SendMessageRecord(&out);
 }
 /* 0x4f9710, the handler of the message 0x4c5e80 sends (0x4f9190): the tag at +0x24 'init' / 'set ' (stored
