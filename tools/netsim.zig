@@ -1,0 +1,297 @@
+//! Starts a network game on this PC without the menus, the "netsim" step:
+//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [game arguments...]`
+//!
+//! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
+//! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MULTI AUTOPLAY NETSUMDETAIL NETTRACE, so
+//! that the game needs no clicks (the lobby, the pages of a day) and every machine writes its checksum log (include/netsum.h). Further
+//! arguments are passed to every game.
+//!
+//! --minutes M ends the game once every machine's log has M game minutes; without it the games run until their
+//! windows are closed. --timeout S ends them after S seconds. Then the logs are compared (tools/netsum_diff.zig;
+//! --ignore is passed on), and the exit code is netsum-diff's: 0 the logs agree, 1 they differ, 2 an error.
+//!
+//! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
+//! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
+//! logs (netsum-p*.log / .detail, nettrace-*.log) are deleted first.
+
+const std = @import("std");
+const Io = std.Io;
+const Dir = std.Io.Dir;
+const Allocator = std.mem.Allocator;
+const HANDLE = std.os.windows.HANDLE;
+
+extern "kernel32" fn WaitForSingleObject(h: HANDLE, ms: u32) callconv(.winapi) u32;
+extern "kernel32" fn GetProcessId(h: HANDLE) callconv(.winapi) u32;
+
+const Options = struct {
+    players: u32 = 2,
+    minutes: u32 = 0,
+    timeout_s: u32 = 0,
+    ignore: ?[]const u8 = null,
+    game_args: std.ArrayList([]const u8) = .empty,
+};
+
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const args = try init.minimal.args.toSlice(arena);
+    var buf: [4096]u8 = undefined;
+    var fw = Io.File.stdout().writer(io, &buf);
+    const out = &fw.interface;
+    if (args.len < 4) {
+        try out.print("usage: netsim <run dir> <reguildx.exe> <netsum-diff.exe> [options]\n", .{});
+        try out.flush();
+        std.process.exit(2);
+    }
+    // absolute, as the games and netsum-diff run in the run directory
+    const cwd = Dir.cwd();
+    const run_dir = try cwd.realPathFileAlloc(io, args[1], arena);
+    const exe = try cwd.realPathFileAlloc(io, args[2], arena);
+    const diff_exe = try cwd.realPathFileAlloc(io, args[3], arena);
+    const code = run(io, init.gpa, arena, run_dir, exe, diff_exe, args[4..], out) catch |err| blk: {
+        out.print("netsim: {t}\n", .{err}) catch {};
+        break :blk 2;
+    };
+    out.flush() catch {};
+    std.process.exit(code);
+}
+
+fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
+    var o: Options = .{};
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        const a = args[i];
+        const has_value = i + 1 < args.len;
+        if (std.mem.eql(u8, a, "--players") and has_value) {
+            i += 1;
+            o.players = std.math.clamp(try std.fmt.parseInt(u32, args[i], 10), 2, 8);
+        } else if (std.mem.eql(u8, a, "--minutes") and has_value) {
+            i += 1;
+            o.minutes = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--timeout") and has_value) {
+            i += 1;
+            o.timeout_s = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--ignore") and has_value) {
+            i += 1;
+            o.ignore = args[i];
+        } else {
+            try o.game_args.append(arena, a);
+        }
+    }
+    return o;
+}
+
+const Game = struct {
+    child: std.process.Child,
+    pid: u32,
+    done: bool = false,
+
+    fn running(g: *Game, io: Io) bool {
+        if (g.done) return false;
+        if (WaitForSingleObject(g.child.id.?, 0) != 0) return true;
+        const term = g.child.wait(io) catch null;
+        g.done = true;
+        if (term) |t| std.debug.print("netsim: game (pid {d}) ended: {f}\n", .{ g.pid, t });
+        return false;
+    }
+
+    fn stop(g: *Game, io: Io) void {
+        if (g.done) return;
+        g.child.kill(io);
+        g.done = true;
+    }
+};
+
+/// the game.ini text with the value of key in section replaced (only an existing key; else the text as it is)
+fn setIniValue(arena: Allocator, ini: []const u8, section: []const u8, key: []const u8, value: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var in_section = false;
+    var lines = std.mem.splitScalar(u8, ini, '\n');
+    var first = true;
+    while (lines.next()) |line| {
+        if (!first) try out.append(arena, '\n');
+        first = false;
+        const t = std.mem.trim(u8, line, " \t\r");
+        if (t.len > 1 and t[0] == '[') {
+            in_section = std.ascii.eqlIgnoreCase(std.mem.trim(u8, t[1 .. t.len - 1], " "), section);
+        } else if (in_section) {
+            if (std.mem.indexOfScalar(u8, t, '=')) |eq| {
+                if (std.ascii.eqlIgnoreCase(std.mem.trim(u8, t[0..eq], " "), key)) {
+                    try out.print(arena, "{s}={s}{s}", .{ key, value, if (std.mem.endsWith(u8, line, "\r")) "\r" else "" });
+                    continue;
+                }
+            }
+        }
+        try out.appendSlice(arena, line);
+    }
+    return out.items;
+}
+
+/// netsim-p<k>.ini: the run's game.ini with the player name Spieler<k+1>
+fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize) ![]const u8 {
+    const ini = try dir.readFileAlloc(io, "game.ini", arena, .unlimited);
+    const name = try std.fmt.allocPrint(arena, "netsim-p{d}.ini", .{k});
+    const text = try setIniValue(arena, ini, "Network", "Name", try std.fmt.allocPrint(arena, "Spieler{d}", .{k + 1}));
+    try dir.writeFile(io, .{ .sub_path = name, .data = text });
+    return name;
+}
+
+fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, exe: []const u8, role: []const u8, o: *const Options) !Game {
+    const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k)});
+    var argv: std.ArrayList([]const u8) = .empty;
+    try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
+    try argv.appendSlice(arena, o.game_args.items);
+    const child = try std.process.spawn(io, .{ .argv = argv.items,
+        .cwd = .{ .path = run_dir },
+        // no stdio: under `zig build` the inherited handles kept the games from starting
+        .stdin = .ignore,
+        .stdout = .ignore,
+        .stderr = .ignore,
+    });
+    return .{ .child = child, .pid = GetProcessId(child.id.?) };
+}
+
+fn elapsedS(io: Io, start: Io.Timestamp) i64 {
+    return @divTrunc(start.durationTo(Io.Timestamp.now(io, .awake)).toMilliseconds(), 1000);
+}
+
+fn sleepMs(io: Io, ms: i64) void {
+    io.sleep(.fromMilliseconds(ms), .awake) catch {};
+}
+
+/// the file's contents, or null while it does not exist yet
+fn readOptional(io: Io, gpa: Allocator, dir: Dir, name: []const u8) ?[]u8 {
+    return dir.readFileAlloc(io, name, gpa, .unlimited) catch null;
+}
+
+fn deleteOldLogs(io: Io, dir: Dir, out: *Io.Writer) !void {
+    var names: [64][256]u8 = undefined;
+    var lens: [64]usize = undefined;
+    var n: usize = 0;
+    var it = dir.iterate();
+    while (try it.next(io)) |e| {
+        if (e.kind != .file) continue;
+        const old_sum = std.mem.startsWith(u8, e.name, "netsum-p") and
+            (std.mem.endsWith(u8, e.name, ".log") or std.mem.endsWith(u8, e.name, ".detail"));
+        const old_trace = std.mem.startsWith(u8, e.name, "nettrace-") and std.mem.endsWith(u8, e.name, ".log");
+        if (!(old_sum or old_trace) or e.name.len > 256 or n == names.len) continue;
+        @memcpy(names[n][0..e.name.len], e.name);
+        lens[n] = e.name.len;
+        n += 1;
+    }
+    for (0..n) |k| dir.deleteFile(io, names[k][0..lens[k]]) catch |err|
+        try out.print("netsim: cannot delete {s}: {t}\n", .{ names[k][0..lens[k]], err });
+}
+
+fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe: []const u8, args: []const []const u8, out: *Io.Writer) !u8 {
+    const o = try parseOptions(arena, args);
+    var dir = try Dir.cwd().openDir(io, run_dir, .{ .iterate = true });
+    defer dir.close(io);
+    try deleteOldLogs(io, dir, out);
+
+    var games: std.ArrayList(Game) = .empty;
+    defer for (games.items) |*g| g.stop(io);
+    const start = Io.Timestamp.now(io, .awake);
+
+    // the host, until its lobby is open (its network trace says so)
+    try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, try std.fmt.allocPrint(arena, "HOST={d}", .{o.players}), &o));
+    try out.print("netsim: host started (pid {d}), {d} players\n", .{ games.items[0].pid, o.players });
+    try out.flush();
+    const host_trace = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{games.items[0].pid});
+    while (true) {
+        if (!games.items[0].running(io)) {
+            try out.print("netsim: the host quit before its lobby opened\n", .{});
+            return 2;
+        }
+        if (readOptional(io, gpa, dir, host_trace)) |text| {
+            defer gpa.free(text);
+            if (std.mem.indexOf(u8, text, "lobby: opens") != null) break;
+        }
+        if (elapsedS(io, start) > 120) {
+            try out.print("netsim: the host's lobby did not open within 120 s\n", .{});
+            return 2;
+        }
+        sleepMs(io, 250);
+    }
+
+    // the other players
+    for (1..o.players) |k| {
+        const g = try startGame(io, arena, dir, k, run_dir, exe, "IP=127.0.0.1", &o);
+        try games.append(arena, g);
+        try out.print("netsim: player started (pid {d})\n", .{g.pid});
+        try out.flush();
+    }
+
+    // runs until the minutes are reached, the timeout, or every window is closed
+    var last_report: i64 = 0;
+    var minutes = try arena.alloc(usize, o.players);
+    while (true) {
+        var alive: usize = 0;
+        for (games.items) |*g| {
+            if (g.running(io)) alive += 1;
+        }
+        @memset(minutes, 0);
+        for (0..o.players) |k| {
+            const name = try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k});
+            if (readOptional(io, gpa, dir, name)) |text| {
+                defer gpa.free(text);
+                minutes[k] = std.mem.count(u8, text, "\n");
+            }
+        }
+        const secs = elapsedS(io, start);
+        if (secs - last_report >= 15) {
+            last_report = secs;
+            try out.print("netsim: {d} s, game minutes:", .{secs});
+            for (minutes, 0..) |m, k| try out.print(" p{d}={d}", .{ k, m });
+            try out.print("\n", .{});
+            try out.flush();
+        }
+        if (alive == 0) {
+            try out.print("netsim: all games closed\n", .{});
+            break;
+        }
+        if (alive < games.items.len and o.minutes != 0) {
+            try out.print("netsim: a game quit early\n", .{});
+            break;
+        }
+        if (o.minutes != 0 and std.mem.min(usize, minutes) >= o.minutes) {
+            try out.print("netsim: {d} game minutes reached\n", .{o.minutes});
+            break;
+        }
+        if (o.timeout_s != 0 and secs >= o.timeout_s) {
+            try out.print("netsim: timeout after {d} s\n", .{secs});
+            break;
+        }
+        sleepMs(io, 1000);
+    }
+    for (games.items) |*g| g.stop(io);
+
+    // the comparison
+    var dargv: std.ArrayList([]const u8) = .empty;
+    try dargv.append(arena, diff_exe);
+    if (o.ignore) |ig| try dargv.appendSlice(arena, &.{ "--ignore", ig });
+    for (0..o.players) |k| try dargv.append(arena, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k}));
+    try out.print("netsim: compares the logs in {s}\n", .{run_dir});
+    try out.flush();
+    // its output through ours: a child's own stdout did not reliably show under `zig build`
+    const res = try std.process.run(arena, io, .{ .argv = dargv.items, .cwd = .{ .path = run_dir } });
+    try out.writeAll(res.stdout);
+    try out.writeAll(res.stderr);
+    const code: u8 = switch (res.term) {
+        .exited => |c| c,
+        else => 2,
+    };
+    try out.print("netsim: netsum-diff: {s}\n", .{switch (code) {
+        0 => "the logs agree",
+        1 => "the logs differ",
+        else => "error",
+    }});
+    return code;
+}
+
+test "setIniValue replaces the key of its section only" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const ini = "[General]\r\nName=a\r\n[Network]\r\nServer=x\r\nname=Mortymus\r\n";
+    try std.testing.expectEqualStrings("[General]\r\nName=a\r\n[Network]\r\nServer=x\r\nName=Spieler2\r\n", try setIniValue(arena.allocator(), ini, "Network", "Name", "Spieler2"));
+}

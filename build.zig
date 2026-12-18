@@ -228,6 +228,22 @@ pub fn build(b: *std.Build) void {
     game.step.dependOn(stage);
     b.step("run", "stage, then start the game (reguildx.exe; arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
 
+    // ---- netsim: stage, then a network game on this PC without the menus, its logs compared (tools/netsim.zig) --
+    const netsim_mod = b.createModule(.{
+        .root_source_file = b.path("tools/netsim.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const netsim = b.addExecutable(.{ .name = "netsim", .root_module = netsim_mod });
+    const netsim_run = b.addRunArtifact(netsim);
+    netsim_run.addDirectoryArg(run_dir);
+    netsim_run.addFileArg(run_dir.path(b, "reguildx.exe"));
+    netsim_run.addArtifactArg(netsum_diff);
+    netsim_run.addPassthruArgs();
+    netsim_run.has_side_effects = true;
+    netsim_run.step.dependOn(stage);
+    b.step("netsim", "stage, then a network game on this PC (`zig build netsim -- --players 2 --minutes 120`)").dependOn(&netsim_run.step);
+
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
     const tests = b.addTest(.{
@@ -245,6 +261,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(stage_test).step);
     const netsum_diff_test = b.addTest(.{ .name = "netsum_diff_test", .filters = test_filters, .root_module = netsum_diff_mod });
     test_step.dependOn(&b.addRunArtifact(netsum_diff_test).step);
+    const netsim_test = b.addTest(.{ .name = "netsim_test", .filters = test_filters, .root_module = netsim_mod });
+    test_step.dependOn(&b.addRunArtifact(netsim_test).step);
     // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's target only
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",
