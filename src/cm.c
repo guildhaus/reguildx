@@ -1962,7 +1962,7 @@ int cm_RequestCreateGeb(int owner, int kind, D3VECTOR4 *pos, int *rot) {
   m.geb.kind = (unsigned char)kind;
   m.geb.pos = *pos;
   for (i = 0; i < 3; i++)
-    m.geb.rot.bits[i] = rot[i];
+    ((int *)&m.geb.rot)[i] = rot[i];
   sprintf(buf, "cm_RequestCreateGeb(): pos %f   %f   %f", pos->x, pos->y,
           pos->z);
   return cm_QueueSend(&m);
@@ -2340,7 +2340,7 @@ int cm_CheckSellObject(G17MSG *m) {
       else
         r = 0;
     } else if (o != 0) {
-      if (o->type == ob_LAGERFLAECHE || o->type == ob_LAGERFLAECHE_ALLGEMEIN || o->type == ob_LAGERFLAECHE_TRANSPORT) {
+      if (o->id == ob_LAGERFLAECHE || o->id == ob_LAGERFLAECHE_ALLGEMEIN || o->id == ob_LAGERFLAECHE_TRANSPORT) {
         if (gm_FreeCapacity(o, m->sell.item, m->sell.count) < m->sell.count)
           return 1;
       }
@@ -2476,7 +2476,7 @@ int cm_CheckDarkCorner(G17MSG *m) {
     if (b != 0) {
       o = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0)
-        return ai_Time_rec.year - o->cornerYear <= 1;
+        return ai_Time_rec.year - o->corner.cornerYear <= 1;
     }
   } else if (m->script.op == 'buy ') {
     b = gm_BuildQuery(1, 1, m->script.bldId);
@@ -2484,7 +2484,7 @@ int cm_CheckDarkCorner(G17MSG *m) {
       o = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
       if (o != 0) {
         for (i = 0; i < 3; i++)
-          if (o->recs[i] == m->script.offer)
+          if (o->corner.recs[i] == m->script.offer)
             return 0;
       }
     }
@@ -2623,7 +2623,7 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
   if (b == 0)
     return 1;
   cm_LastBuildingId = b->id;
-  b->flags5aw = m->build.flags;
+  b->flags5a = m->build.flags;
   if (m->build.hasBlock != 0)
     memcpy(b->kindData, m->build.block, sizeof(b->kindData));
   if (s != 0) {
@@ -2680,7 +2680,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
     ai_NextObjectId = m->named.objectId;
   else
     m->named.seed = rand();
-  util_Seed(m->named.seedRead);
+  util_Seed(*(int *)((char *)&m->named.ref54 + 3));
   if (s != 0)
     type = AICHAR_PLAYER;
   else
@@ -2851,8 +2851,8 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       else
         r1 = 0;
     } else if (y != 0) {
-      if (y->type == ob_LAGERFLAECHE || y->type == ob_IMPORTLAGER || y->type == ob_EXPORTLAGER ||
-          y->type == ob_LAGERFLAECHE_ALLGEMEIN || y->type == ob_LAGERFLAECHE_TRANSPORT)
+      if (y->id == ob_LAGERFLAECHE || y->id == ob_IMPORTLAGER || y->id == ob_EXPORTLAGER ||
+          y->id == ob_LAGERFLAECHE_ALLGEMEIN || y->id == ob_LAGERFLAECHE_TRANSPORT)
         ys = y;
       p = &y->list;
       r1 = gm_ObjectBuildingOwner(y);
@@ -2898,10 +2898,10 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       else
         r2 = 0;
     } else if (y != 0) {
-      if (y->type == ob_LAGERFLAECHE || y->type == ob_IMPORTLAGER || y->type == ob_EXPORTLAGER ||
-          y->type == ob_LAGERFLAECHE_ALLGEMEIN)
+      if (y->id == ob_LAGERFLAECHE || y->id == ob_IMPORTLAGER || y->id == ob_EXPORTLAGER ||
+          y->id == ob_LAGERFLAECHE_ALLGEMEIN)
         y2 = y;
-      if ((y2 != 0 || y->type == ob_LAGERFLAECHE_TRANSPORT) &&
+      if ((y2 != 0 || y->id == ob_LAGERFLAECHE_TRANSPORT) &&
           gm_FreeCapacity(y, m->sell.item, m->sell.count) < m->sell.count)
         return 1;
       q = &y->list;
@@ -2923,7 +2923,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (ys != 0 && r2 != 0) {
     if (gm_ObjectBuildingOwner(o) != r2 && o->reserve != 0) {
       if (gm_ListAmount(ys, o) -
-              ((unsigned int)(gm_ListStock(ys, o->type) * o->reserve) >> 2) <
+              ((unsigned int)(gm_ListStock(ys, o->id) * o->reserve) >> 2) <
           (unsigned int)m->sell.count)
         return 1;
     }
@@ -2936,12 +2936,12 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (m->sell.price != 0) {
     GMSTOCK *g;
 
-    if (y2 == 0 && y != 0 && y->type == ob_LAGERFLAECHE_TRANSPORT) {
+    if (y2 == 0 && y != 0 && y->id == ob_LAGERFLAECHE_TRANSPORT) {
       g = gm_FindGoods(ai_OwnPlayer, m->sell.item);
       if (g != 0)
         g->daily[2] += m->sell.count;
     }
-    if (ys != 0 && ys->type == ob_LAGERFLAECHE_TRANSPORT) {
+    if (ys != 0 && ys->id == ob_LAGERFLAECHE_TRANSPORT) {
       g = gm_FindGoods(ai_OwnPlayer, m->sell.item);
       if (g != 0)
         g->daily[3] += m->sell.count;
@@ -2960,9 +2960,9 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (m->sell.price != 0) {
       gm_AddObjekt(r1->netId, ai_PlayerSlotsArr[m->sell.player].moneyGood,
                    m->sell.count * m->sell.price);
-      if (ys != 0 && ys->type == ob_IMPORTLAGER)
+      if (ys != 0 && ys->id == ob_IMPORTLAGER)
         r1->v1a4 += m->sell.count * m->sell.price;
-      else if (ys != 0 && ys->type == ob_EXPORTLAGER)
+      else if (ys != 0 && ys->id == ob_EXPORTLAGER)
         r1->v1a0 += m->sell.count * m->sell.price;
       else
         r1->wage += m->sell.count * m->sell.price;
@@ -2994,7 +2994,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       gd = &ai_Goods[m->sell.item];
       o2->count++;
       if ((gd->type == 0x17 || gd->type == 0x25) &&
-          (y2->type == ob_LAGERFLAECHE || y2->type == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
+          (y2->id == ob_LAGERFLAECHE || y2->id == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
           AICHAR_IS_HUMAN(r2->kind))
         o2->reserve = 4;
     }
@@ -3003,15 +3003,15 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     if (m->sell.price != 0 && r2 != 0) {
       gm_TakeObjekt(r2->netId, ai_PlayerSlotsArr[m->sell.player].moneyGood,
                     m->sell.count * m->sell.price);
-      if (y2 != 0 && y2->type == ob_IMPORTLAGER)
+      if (y2 != 0 && y2->id == ob_IMPORTLAGER)
         r2->v1a0 += m->sell.count * m->sell.price;
-      else if (y2 != 0 && y2->type == ob_EXPORTLAGER)
+      else if (y2 != 0 && y2->id == ob_EXPORTLAGER)
         r2->v1a4 += m->sell.count * m->sell.price;
       else
         r2->spent198 += m->sell.count * m->sell.price;
     }
   }
-  if (ys != 0 && (ys->type == ob_LAGERFLAECHE || ys->type == ob_LAGERFLAECHE_ALLGEMEIN) && r1 != 0 &&
+  if (ys != 0 && (ys->id == ob_LAGERFLAECHE || ys->id == ob_LAGERFLAECHE_ALLGEMEIN) && r1 != 0 &&
       m->sell.price != 0 && r1->id == ai_PlayerId) {
     x1 = gm_FindBuildingById(ys->ownerId);
     if (x1 != 0) {
@@ -3054,7 +3054,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   m->make.objId = cm_ResolveId((int)m, m->make.objId);
   if (gm_FindById(0, &y, 0, m->make.objId) == 0)
     return 1;
-  if (y->type != ob_LAGERFLAECHE && y->type != ob_LAGERFLAECHE_ALLGEMEIN)
+  if (y->id != ob_LAGERFLAECHE && y->id != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
   r = gm_ObjectBuildingOwner(y);
   if (r == 0)
@@ -3107,16 +3107,16 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
         s->kind = 6;
       return 1;
     }
-    if (y->type == ob_LAGERFLAECHE)
+    if (y->id == ob_LAGERFLAECHE)
       o->count++;
     if ((g->type == 0x17 || g->type == 0x25) &&
-        (y->type == ob_LAGERFLAECHE || y->type == ob_LAGERFLAECHE_ALLGEMEIN) && AICHAR_IS_HUMAN(r->kind))
+        (y->id == ob_LAGERFLAECHE || y->id == ob_LAGERFLAECHE_ALLGEMEIN) && AICHAR_IS_HUMAN(r->kind))
       o->reserve = 4;
   }
   v = (int)(gm_ItemPrice(m->make.item, 100) * n);
   b = gm_ObjectBuilding(y);
   if (b != 0)
-    b->roundSums[0] += v;
+    b->roundIncome += v;
   st = gm_FindGoods(ai_OwnPlayer, m->make.item);
   if (st != 0)
     st->daily[0] += g->batch * n;
@@ -3193,7 +3193,7 @@ int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
   m->removeGoods.objId = cm_ResolveId((int)m, m->removeGoods.objId);
   if (gm_FindById(0, &y, 0, m->removeGoods.objId) == 0)
     return 1;
-  if (y->type != ob_LAGERFLAECHE && y->type != ob_LAGERFLAECHE_ALLGEMEIN)
+  if (y->id != ob_LAGERFLAECHE && y->id != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
   o = gm_Query(y->list, 1, 0, m->removeGoods.item);
   if (o == 0)
@@ -3218,7 +3218,7 @@ int cm_ExCreateObject(G17MSG *m, G17STAT *s) {
   if (o == 0)
     return 1;
   cm_LastObjectId = o->objId;
-  memcpy(&o->lvl1c, m->createObj.block, 0x1f);
+  memcpy(&o->level.lvl1c, m->createObj.block, 0x1f);
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;
@@ -3688,10 +3688,10 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       k = tb_IsFunctionOff(sv_UpdateClock);
       if (k == 0)
         tb_SetFunctionOff(sv_UpdateClock, 1);
-      ai_Time_rec.year = msg.sys.time.year;
-      ai_Time_rec.sec = msg.sys.time.sec;
-      ai_Time_rec.min = msg.sys.time.min;
-      ai_Time_rec.hour = msg.sys.time.hour;
+      ai_Time_rec.year = ((AITIME *)msg.sys.arg)->year;
+      ai_Time_rec.sec = ((AITIME *)msg.sys.arg)->sec;
+      ai_Time_rec.min = ((AITIME *)msg.sys.arg)->min;
+      ai_Time_rec.hour = ((AITIME *)msg.sys.arg)->hour;
       ai_TimeCopyRec = ai_Time_rec;
       if (k == 0)
         tb_SetFunctionOff(sv_UpdateClock, 0);
@@ -3714,7 +3714,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       ai_NetPlayer = msg.sys.arg[0];
       break;
     case CMSYS_NUM_PLAYERS:
-      ai_NumPlayers = msg.sys.b;
+      ai_NumPlayers = *(unsigned char *)msg.sys.arg;
       break;
     case CMSYS_MISSION_PARTNER:
       if (ai_MissionPartner == -1) {
@@ -3727,7 +3727,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       ret = 2;
       break;
     case CMSYS_MISSION_MODE:
-      ai_MissionMode = msg.sys.b;
+      ai_MissionMode = *(unsigned char *)msg.sys.arg;
       ai_nSeedMission = msg.sys.arg[CMSYS_MISSION_SEED];
       break;
     case CMSYS_MISSION_END:
@@ -3751,11 +3751,11 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       sv_ColourBanners(msg.sys.arg[0]);
       break;
     case CMSYS_SAVE_REQUEST:
-      cm_RequestedSaveSlot = msg.sys.save.slot;
+      cm_RequestedSaveSlot = msg.sys.arg[0];
       i = 0;
       do
-        cm_RequestedSaveName[i] = msg.sys.save.name[i];
-      while (msg.sys.save.name[i++] != 0);
+        cm_RequestedSaveName[i] = ((char *)&msg.sys.arg[1])[i];
+      while (((char *)&msg.sys.arg[1])[i++] != 0);
       break;
     case CMSYS_SAVE_ACK:
       for (i = 0; i < 8; i++) {
@@ -3878,11 +3878,11 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
       pos.z = b->object->pos.z;
     }
     for (j = he_FindEvent(1, 0, HE_SPIONAGE); j != 0; j = he_NextEvent()) {
-      if (j->id4 == ai_Crimes[slot].culprit) {
+      if (j->spyingVictim == ai_Crimes[slot].culprit) {
         if (gv_AddEvidence(rec->id, ai_Chars[j->chr].netId) == 0)
           break;
         if (s != 0) {
-          c = gm_FindChar(j->id4);
+          c = gm_FindChar(j->spyingVictim);
           if (c != 0)
             ai_NotifyPlayerOfChar(c, &ai_Chars[j->chr]);
         }
@@ -4818,7 +4818,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   if (b == 0)
     return 1;
   t = &ai_BTypesPtr[b->type];
-  if (t->cap247 >= t->maxLevel) {
+  if (t->level >= t->maxLevel) {
     err_Message("cm_ExSetGebUpgrade(): already highest level");
     return 1;
   }
@@ -4938,7 +4938,7 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
   if (b == sv_PickedObject)
     sv_ResetSelection();
   for (o = gm_Query(0, 2, 7, 4, 0x1d); o != 0; o = gm_QueryNext()) {
-    if (o->bldId == b->id)
+    if (o->cart.bldId == b->id)
       gm_FreeObject(o);
   }
   /* the bld of every character record (the end is the field of the record after the table) */
@@ -5452,7 +5452,7 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
         } else {
           memset(&site, 0, sizeof(site));
           d3_SetObjectPos(o, &pos.v);
-          d3_SetObjectRot(o, &m->geb.rot.v);
+          d3_SetObjectRot(o, &m->geb.rot);
           ai_DropObjectAt(o, &pos.v);
           init_HookObject(o, b, 2);
           ai_BuildingName(b->type, tmp);
@@ -5675,11 +5675,11 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     q = gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
-    if (ai_Time_rec.year - q->cornerYear > 1) {
-      q->recs[0] = -1;
-      q->recs[1] = -1;
-      q->recs[2] = -1;
-      q->cornerYear = ai_Time_rec.year - 1;
+    if (ai_Time_rec.year - q->corner.cornerYear > 1) {
+      q->corner.recs[0] = -1;
+      q->corner.recs[1] = -1;
+      q->corner.recs[2] = -1;
+      q->corner.cornerYear = ai_Time_rec.year - 1;
     } else
       return 1;
   } else if (m->script.op == 'buy ') {
@@ -5694,12 +5694,12 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
       return 1;
     k = m->script.offer;
     for (i = 0; i < 3; i++) {
-      if (q->recs[i] == k)
+      if (q->corner.recs[i] == k)
         break;
     }
     if (i >= 3)
       return 1;
-    q->recs[i] = -1;
+    q->corner.recs[i] = -1;
     if (ai_PlayerId == b->owner)
       ai_ShowPurchaseNews(c, &ai_Chars[ai_PlayerId], b, m->script.price);
   }
@@ -6351,9 +6351,9 @@ int cm_ExSetRoute(G17MSG *m, G17STAT *s) {
   cart = gm_FindObjectInst(m->route.objId);
   if (cart == 0)
     return -1;
-  if (cart->route != 0) {
-    rt_FreePoints(cart->route);
-    cart->route = 0;
+  if (cart->cart.route != 0) {
+    rt_FreePoints(cart->cart.route);
+    cart->cart.route = 0;
   }
   prev = 0;
   n = m->route.count;
@@ -6364,13 +6364,13 @@ int cm_ExSetRoute(G17MSG *m, G17STAT *s) {
     prev = &pts[i];
   }
   pts[i - 1].next = 0;
-  cart->route = rt_CopyPoints(pts);
+  cart->cart.route = rt_CopyPoints(pts);
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4cd2f0, handler of message 0x69 (cm_SendClearRoute): frees the route of the cart m->route.objId (its
-   route list, AIOBJ.route); s->state 2, then 1; returns -1 when the object is gone */
+   route list, AIOBJ.cart.route); s->state 2, then 1; returns -1 when the object is gone */
 
 int cm_ExClearRoute(G17MSG *m, G17STAT *s) {
   AIOBJ *q;
@@ -6383,9 +6383,9 @@ int cm_ExClearRoute(G17MSG *m, G17STAT *s) {
   q = gm_FindObjectInst(m->route.objId);
   if (q == 0)
     return -1;
-  if (q->route != 0) {
-    rt_FreePoints(q->route);
-    q->route = 0;
+  if (q->cart.route != 0) {
+    rt_FreePoints(q->cart.route);
+    q->cart.route = 0;
   }
   if (s != 0)
     s->state = CM_SLOT_DONE;

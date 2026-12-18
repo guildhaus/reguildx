@@ -729,7 +729,7 @@ int d2_UpdateInput(void) {
 last:
   d2_SliderInput();
   if (d2_PointerObj != -1 && (d2_Objs_ptr[d2_PointerObj].style & 0x40) != 0)
-    d2_CopyCaption(d2_Objs_ptr[d2_PointerObj].caption);
+    d2_CopyCaption(d2_Objs_ptr[d2_PointerObj].u.caption);
   return 0;
 }
 /* 0x478320, gives the input object obj the focus */
@@ -881,7 +881,7 @@ void d2_MouseUpdate(void) {
       w->scrollY = ((my - w->y - 0xc) * w->contentHeight) / (w->h - 0x18) + 4;
       line = w->scrollY / d2_FontHeight_val;
       w->firstline = line;
-      w->textPos = w->linePos[line];
+      w->textPos = w->lines[line];
       if (w->scrollY != w->appliedScrollY)
         d2_ScrolledNotify(win);
     }

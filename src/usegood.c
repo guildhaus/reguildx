@@ -227,7 +227,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5aw when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 void ai_OpenAmountKindMenu(void);
 void ai_OpenAgendaMenu(void);
@@ -271,12 +271,12 @@ typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
   AIJOB *
-      job; /* 0x04, its running transport order (event 0xf, AIJOB.u.id the cart's objId) */
+      job; /* 0x04, its running transport order (event 0xf, AIJOB.transportCart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
-  int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.escort, its caption the escort's fee */
+  int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
   AIRECIPE goods; /* 0x20, not read by the window */
   int goodsCtl
@@ -423,27 +423,27 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
       cm_BeginFieldBlock(use->obj, use->obj->objId);
       cm_AddFieldDelta(
           4, 1,
-          (unsigned short)((char *)&use->obj->minutesLeft - cm_FieldObject),
+          (unsigned short)((char *)&use->obj->good.minutesLeft - cm_FieldObject),
           &minutes);
       cm_AddFieldDelta(
-          4, 1, (unsigned short)((char *)&use->obj->active - cm_FieldObject),
+          4, 1, (unsigned short)((char *)&use->obj->good.active - cm_FieldObject),
           &one);
       cm_AddFieldDelta(
-          1, 1, (unsigned short)((char *)&use->obj->inUse - cm_FieldObject),
+          1, 1, (unsigned short)((char *)&use->obj->good.inUse - cm_FieldObject),
           &flag);
       cm_AddFieldDelta(
           4, 1,
-          (unsigned short)((char *)&use->obj->since.year - cm_FieldObject),
+          (unsigned short)((char *)&use->obj->good.since.year - cm_FieldObject),
           &ai_Time_rec.year);
       cm_AddFieldDelta(
           2, 1,
-          (unsigned short)((char *)&use->obj->since.hour - cm_FieldObject),
+          (unsigned short)((char *)&use->obj->good.since.hour - cm_FieldObject),
           &ai_Time_rec.hour);
       cm_AddFieldDelta(
-          4, 1, (unsigned short)((char *)&use->obj->since.min - cm_FieldObject),
+          4, 1, (unsigned short)((char *)&use->obj->good.since.min - cm_FieldObject),
           &ai_Time_rec.min);
       cm_AddFieldDelta(
-          4, 1, (unsigned short)((char *)&use->obj->since.sec - cm_FieldObject),
+          4, 1, (unsigned short)((char *)&use->obj->good.since.sec - cm_FieldObject),
           &ai_Time_rec.sec);
       cm_SendFieldDeltas();
     }
@@ -529,7 +529,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
       cm_BeginFieldBlock(use->obj, use->obj->objId);
       cm_AddFieldDelta(
           4, 1,
-          (unsigned short)((char *)&use->obj->placeBldId - cm_FieldObject), id);
+          (unsigned short)((char *)&use->obj->good.placeBldId - cm_FieldObject), id);
       cm_SendFieldDeltas();
       gm_CatchDisease(&ai_Chars[bld->owner], 0, 0);
       if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
@@ -557,7 +557,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
       cm_BeginFieldBlock(use->obj, use->obj->objId);
       cm_AddFieldDelta(
           4, 1,
-          (unsigned short)((char *)&use->obj->placeBldId - cm_FieldObject), id);
+          (unsigned short)((char *)&use->obj->good.placeBldId - cm_FieldObject), id);
       cm_SendFieldDeltas();
       if (ai_InventoryHas(&ai_Chars[bld->owner], ob_ANTIDOT) == 0 ||
           util_RandomF() > 0.75f)
@@ -635,7 +635,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
       cm_BeginFieldBlock(use->obj, use->obj->objId);
       cm_AddFieldDelta(
           4, 1,
-          (unsigned short)((char *)&use->obj->placeBldId - cm_FieldObject), id);
+          (unsigned short)((char *)&use->obj->good.placeBldId - cm_FieldObject), id);
       cm_SendFieldDeltas();
       cm_SendSetField(*id, 0x5a, 2, 0x20, 0);
       if (bld->owner != 0xffff &&
@@ -682,7 +682,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
     }
     cm_BeginFieldBlock(use->obj, use->obj->objId);
     cm_AddFieldDelta(
-        4, 1, (unsigned short)((char *)&use->obj->placeBldId - cm_FieldObject),
+        4, 1, (unsigned short)((char *)&use->obj->good.placeBldId - cm_FieldObject),
         id);
     cm_SendFieldDeltas();
     cm_SendSetField(*id, 0x5a, 2, 0x20, 0);
@@ -1381,7 +1381,7 @@ done:
 }
 /* 0x5d1830, the use callback of the Domizil good 0x15c (the +0x14 pointer of the table entry 0x62c4ac):
    walks the running tribute events 0x35 (0x53e400 (1, 0, 0x35) / 0x53e300) and, for each whose collector
-   ev->idbc is ch->netId, shows the tribute claim news 0x5a8d80 (ch, the payer record ai_Chars[ev->chr]),
+   ev->tributeChr is ch->netId, shows the tribute claim news 0x5a8d80 (ch, the payer record ai_Chars[ev->chr]),
    sets the event's end time to ai_Time_rec and gives it its slot (0x4c4c60, -1). Returns 1. */
 
 int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
@@ -1389,7 +1389,7 @@ int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
 
   ev = he_FindEvent(1, 0, HE_PAMPHLET);
   while (ev != 0) {
-    if ((int)ch->netId == ev->idbc) {
+    if ((int)ch->netId == ev->tributeChr) {
       ai_ShowTributeClaimNews(ch, &ai_Chars[ev->chr]);
       ev->end = ai_Time_rec;
       cm_SendExSetHE(-1, ev);
@@ -2049,7 +2049,7 @@ done:
 /* 0x5d2e80, the use callback of the Domizil good 0x2b2 (the heating, the +0x14 pointer of the table entry
    0x62c8f0): a kind 6 character picks the building on the map (0x5b2180 (1, cfg, txt_Ptrs[TXT_M_VERSCHIEDENE_BETRIEB], 0, 0),
    cfg = 0x410 flags, the 0xa0400300 filter, mode 1, kind 4), every other kind takes the use's target
-   (0x502020). Then the building's flags5aw bit 0x2000 (the heating, cleared at the round settlement) is set
+   (0x502020). Then the building's flags5a bit 0x2000 (the heating, cleared at the round settlement) is set
    with 0x4c4a60 (id, 0x5a, 2, 0x2000, 0). Returns 1 (0 without a building). */
 
 int ai_UseGoodHeatBuilding(AICHAR *ch, G8USE *use) {
@@ -2070,7 +2070,7 @@ int ai_UseGoodHeatBuilding(AICHAR *ch, G8USE *use) {
   }
   if (bld == 0)
     return 0;
-  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0x2000, 0);
+  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0x2000, 0);
   return 1;
 }
 /* 0x5d2f20, the use callback of the Domizil record 49 (0x62c97c, the text id 0x2b7, the value 0x10e0):
@@ -2091,7 +2091,7 @@ int ai_UseEventGood(AICHAR *ch, G8USE *use) {
 /* 0x5d2f90, the use callback of the Domizil good 0x298 (the twin of the heating good 0x2b2, the +0x14
    pointer of the table entry 0x62c864): a kind 6 character picks the building on the map (0x5b2180 (1,
    cfg, "", 0, 0), cfg = 0x410 flags, the 0xa0747980 filter, mode 1, kind 4), every other kind
-   takes the use's target (0x502020). Then the building's flags5aw bit 0x1000 (0.1 more staff factor in
+   takes the use's target (0x502020). Then the building's flags5a bit 0x1000 (0.1 more staff factor in
    gm_StaffFactor, cleared at the round settlement) is set with 0x4c4a60 (id, 0x5a, 2, 0x1000, 0). Returns
    1 (0 without a building). */
 
@@ -2115,7 +2115,7 @@ int ai_UseGoodStaffBonus(AICHAR *ch, G8USE *use) {
     if (bld == 0)
       return 0;
   }
-  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0x1000, 0);
+  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0x1000, 0);
   return 1;
 }
 /* 0x5d3030, the use callback of the Domizil record 43 (0x62c8d4, the text id 0x29c): picks the target character,

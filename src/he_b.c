@@ -454,7 +454,7 @@ int he_HasEvent9f(AICHAR *a);
    store holds the good and has no room for it (0x1bb3, "_NACHRICHTEN_HS_04"), no room at all (0x1bb4, "_HS_05") or
    the inputs were missing (0x1bb2, the shortage news of the building type, cm_TxStates_tbl kind 8); the smoke stops.
    Without a pending message the work runs: the factor is 1 + 0.01 * the building's skill, plus the master's skill
-   sk81 / 1008 for an owner of kind 6 / 7, halved with flag 0x20 and the item 0x178; every 60 minutes the owner sends
+   skills[1] / 1008 for an owner of kind 6 / 7, halved with flag 0x20 and the item 0x178; every 60 minutes the owner sends
    his relations to the workers ids[], their mean factor (health, skill for the titles 0x1b / 0x1c, the place factor,
    x 1.25 with the item 0x2ba; x 0.9 with an event 0x9f) and the liking rate are taken anew. While the due clock is
    past and the store (kind 0x2a / 0x116) has the inputs (AIGOOD.in / need) and room, the work minutes times
@@ -596,7 +596,7 @@ void he_RunProduktion(AIJOB *ev) {
     if (master == 0)
       master = &ai_Chars[bld->owner];
     f += master->kind == AICHAR_PLAYER || master->kind == AICHAR_NETPLAYER
-             ? (float)(master->sk81 * 0.000992063492063492)
+             ? (float)(master->skills[1] * 0.000992063492063492)
              : 0.0f;
     if ((bld->flags5a & 0x20) && ai_BuildingHasItem(bld, 0x178))
       f = f * 0.5;
@@ -637,11 +637,11 @@ void he_RunProduktion(AIJOB *ev) {
     n = gm_WorkMinutesBetween(&ev->clock60, &ai_Time_rec, 0);
     if (n > 0)
       p->productionCounter += n;
-    f = ((bld->flags5aw & 0x1000 ? f + 0.1f : f) + p->productionRate +
+    f = ((bld->flags5a & 0x1000 ? f + 0.1f : f) + p->productionRate +
          (bld->workRate - 2) * 0.1) *
         p->productionStaff;
     if (gm_FindById(0, &store, 0, p->productionStore) == 0 ||
-        (store->type != ob_LAGERFLAECHE && store->type != ob_LAGERFLAECHE_ALLGEMEIN)) {
+        (store->id != ob_LAGERFLAECHE && store->id != ob_LAGERFLAECHE_ALLGEMEIN)) {
       he_FreeEvent(ev);
       return;
     }
@@ -1091,7 +1091,7 @@ void he_RunTrade(AIJOB *ev) {
     return;
   }
   cargo = gm_Query(cart->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
-  slots = cargo->lvl1c < 3 ? cargo->lvl1c : 3;
+  slots = cargo->level.lvl1c < 3 ? cargo->level.lvl1c : 3;
   found = 0;
   for (i = 0; found == 0 && i < slots; i++) {
     if (t->tradeSell[i] != 0 || t->tradeBuy[i] != 0)
@@ -1180,7 +1180,7 @@ void he_RunTrade(AIJOB *ev) {
             sprintf(buf,
                     "Meister %s (%s) kauft f\xfcr %li Credits (hat %li) %li "
                     "Einheiten %s",
-                    chr->name, chr->bld->name, price * n, left, n,
+                    chr->first, chr->bld->name, price * n, left, n,
                     (&ai_Goods[g->id])->name);
           left -= price * n;
           if (chr != 0)
@@ -1261,12 +1261,12 @@ void he_AllocBuildObject(AIJOB *ev) {
   ev->end = ev->start;
   ev->clock60 = ev->start;
   gm_AddTime(&ev->end, 0, 1, 0);
-  r->researchWbc = 0;
+  r->researchAlwin = 0;
   r->researchLimit = 0;
   r->researchRounds = 0;
 }
 
-/* 0x56b3f0, the run handler of the research event 0xc (AIJOB.research*): stage 0, once due, orders the good it
+/* 0x56b3f0, the run handler of the research event 0xc (AIJOB.research*: researchBuyer .. researchSlot): stage 0, once due, orders the good it
    researches (cm_SendExSellObject: the building +0xac as buyer, the good +0xb4, one piece) and keeps the send
    slot (+0xc8); stage 1 waits for that slot (cm_GetSlotState): an error (2) frees the event, else the objId of
    the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
@@ -1947,7 +1947,7 @@ void he_RunConstruction(AIJOB *e) {
       }
       rd_BuildRoad(bld->object, bld->type);
       if (e->opts & 2) {
-        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 1);
+        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 1);
         if (bld->type >= 4 && bld->type <= 7) {
           AITIME now;
 

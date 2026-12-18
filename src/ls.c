@@ -393,11 +393,11 @@ int ls_WriteObjects(VFSFILE *f) {
       LS_W(&o->id, 2)
       LS_W(&o->objId, 4)
       LS_W(&o->ownerId, 4)
-      LS_W(&o->fightSide, 4)
+      LS_W(&o->holderId, 4)
       LS_W(&o->count, 4)
       LS_W(&o->fill, 1)
       LS_W(&o->flags13, 1)
-      LS_W(&o->bldId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
+      LS_W(&o->cart.bldId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
     }
   }
   return 1;
@@ -436,10 +436,10 @@ int ls_WriteBuildings(VFSFILE *f) {
       LS_W(&b->workRate, 4)
       LS_W(&b->priceRate, 4)
       LS_W(&b->priceFactor, 4)
-      LS_W(&b->roundSums[0], 4)
-      LS_W(&b->roundSums[1], 4)
-      LS_W(&b->roundSums[2], 4)
-      LS_W(&b->flags5aw, 2)
+      LS_W(&b->roundIncome, 4)
+      LS_W(&b->round51, 4)
+      LS_W(&b->roundInterest, 4)
+      LS_W(&b->flags5a, 2)
       LS_W(&b->level, 1)
       c = b->type;
       if (c == gb_WALDSTUECK) {
@@ -1480,11 +1480,11 @@ int ls_ReadBuildings(VFSFILE *f) {
     if (ls_Version < 0x10032)
       LS_R(&dummy, 4)
     if (ls_Version >= 0x10057) {
-      LS_R(&b->roundSums[0], 4)
-      LS_R(&b->roundSums[1], 4)
-      LS_R(&b->roundSums[2], 4)
+      LS_R(&b->roundIncome, 4)
+      LS_R(&b->round51, 4)
+      LS_R(&b->roundInterest, 4)
     }
-    LS_R(&b->flags5aw, 2)
+    LS_R(&b->flags5a, 2)
     LS_R(&b->level, 1)
     c = b->type;
     if (c == gb_WALDSTUECK) {
@@ -2166,15 +2166,15 @@ int ls_ReadEventTables(VFSFILE *f) {
           return 0;
       }
       if (rec->kind == HE_OBJEKT_BAUEN) {
-        LS_R(&rec->u, size2)
-        rec->alwin = (char *)mem_Alloc(0x58, "f3_alwin_t:d");
+        LS_R(&rec->cart, size2)
+        rec->researchAlwin = (char *)mem_Alloc(0x58, "f3_alwin_t:d");
       } else if (rec->kind == HE_GEBAEUDE_BAUEN) {
-        LS_R(&rec->u, size2)
-        rec->idbc = -1;
+        LS_R(&rec->cart, size2)
+        rec->buildWbc = -1;
         if (rec->stage == 6)
           rec->constructPlacing = 0;
       } else {
-        LS_R(&rec->u, size2)
+        LS_R(&rec->cart, size2)
       }
       if ((rec->opts & 8) != 0) {
         he_QuickList[he_QuickTop] = rec;
@@ -2378,7 +2378,7 @@ int ls_FixupAfterLoad(void) {
 
     o = &ai_Objects[i];
     if (ai_Goods[o->id].type == 0x1d)
-      o->job24 = 0;
+      o->cart.job24 = 0;
     if (o->ownerId != -1 && gm_FindById(&bld, &obj, &chr, o->ownerId) != 0) {
       if (bld != 0) {
         if (bld->objList == 0) {
@@ -2437,7 +2437,7 @@ int ls_FixupAfterLoad(void) {
     } else if (j->kind == HE_TRANSPORT) {
       o = gm_FindObjectInst(j->from);
       if (o != 0)
-        o->job24 = j;
+        o->cart.job24 = j;
     } else if (j->kind == HE_SENSENMANN) {
       j->argc8 = 0;
       j->wordcc = 0;

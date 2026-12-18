@@ -1411,7 +1411,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
     kinds[0] = ob_WEIDENHOLZ;
     kinds[1] = ob_HASE;
     n = 2;
-    if (type->cap247 >= 2) {
+    if (type->level >= 2) {
       kinds[2] = ob_VOGELBEERE;
       n = 3;
     }
@@ -1419,7 +1419,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
     kinds[0] = ob_KNOCHEN;
     kinds[1] = ob_SCHAEDEL;
     n = 2;
-    if (type->cap247 >= 2) {
+    if (type->level >= 2) {
       kinds[2] = ob_LEICHENHEMD;
       n = 3;
     }
@@ -1430,7 +1430,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
   for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, rec->id); job != 0;
        job = he_NextEvent()) {
     for (i = 0; i < 3; i++) {
-      if (job->u.w.lo == kinds[i]) {
+      if (job->prodGood == kinds[i]) {
         for (j = 0; j < 4; j++)
           if (job->helpers[j] != -1)
             counts[i]++;
@@ -1473,7 +1473,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
     for (job = he_FindEvent(2, 0, HE_MEISTER_PRODUKTION, 3, rec->id); job != 0;
          job = he_NextEvent()) {
       for (i = 0; i < 3; i++) {
-        if (job->u.w.lo == kinds[i]) {
+        if (job->prodGood == kinds[i]) {
           for (j = 0; j < 4; j++)
             if (job->helpers[j] != -1)
               counts[i]++;
@@ -2836,20 +2836,20 @@ int ai_PermissionBits1d(AICHAR *ch, AIBLD *b, AIOBJ *x) {
   f = 0x81;
   if (b->masterId == ch->id)
     f = 0x10bd;
-  if (x != 0 && (x->type == ob_NEKROMANTENTURM || x->type == ob_FRIEDHOFSKAPELLE))
+  if (x != 0 && (x->id == ob_NEKROMANTENTURM || x->id == ob_FRIEDHOFSKAPELLE))
     f &= ~1;
   if (b->owner == ch->id) {
     f |= 0x4461;
     for (i = 0; i < 6; i++) {
-      if ((&bldg->jobBytes)[i] == 0)
+      if (bldg->jobs[i] == 0)
         break;
-      if (v == (&bldg->jobBytes)[i]) {
+      if (v == bldg->jobs[i]) {
         f |= 0x2200;
         break;
       }
     }
   }
-  if (x != 0 && x->type == ob_KRYPTA)
+  if (x != 0 && x->id == ob_KRYPTA)
     f |= 0x5000;
   if (gm_AllowAll != 0)
     return -1;

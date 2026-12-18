@@ -254,7 +254,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5aw when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 void ai_OpenAmountKindMenu(void);
 void ai_OpenAgendaMenu(void);
@@ -429,12 +429,12 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
   type = &ai_BTypesPtr[ai_PlayerBuilding->type];
   if (bld != 0)
     for (o = gm_Query(bld->objList, 1, 0, ob_WEIHPLAKETTE_1); o != 0; o = gm_QueryNext())
-      if (o->reportBld != target->id)
+      if (o->report.bld != target->id)
         reports[n++] = o;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_GEB_SPIONAGE); ev != 0;
        ev = he_NextEvent()) {
     for (i = 0; i < n; i++)
-      if (ev->bldId == reports[i]->reportBld)
+      if (ev->bldId == reports[i]->report.bld)
         break;
     if (i >= n)
       uncovered++;
@@ -521,7 +521,7 @@ void ai_EspionageStart(AIBLD *bld) {
 /* 0x5a45c0, the spy reports window "locations\diebesgilde\diebesgilde_informationen" of the guild building bld: the
    text 0x19fb, the delete button 0x1ba6 and the scrolled list (d2_GetViewWin 0x767). On a rebuild the list shows up
    to eight of bld's spy reports (objects 0xca) whose building still has an owner, each a radio row with the text
-   0x19fc (the building type's name 0x427 + kind, the owner, the building, AIOBJ.reportStamp, its two
+   0x19fc (the building type's name 0x427 + kind, the owner, the building, AIOBJ.report.when, its two
    gm_BuildingValues, reportKnow, reportGuard) and the building as the row's data; a report whose building is gone is
    deleted (cm_SendDeleteObject). The button moves the selected report out of bld (cm_SendMoveObject to -1),
    waits for its slot (sv_PumpNet) and rebuilds the list. The row counter is not reset by a rebuild */
@@ -568,7 +568,7 @@ void ai_SpyReportsWindow(AIBLD *bld) {
       n = 0;
       for (o = gm_Query(bld->objList, 1, 0, ob_WEIHPLAKETTE_1); o != 0 && n < 8;
            o = gm_QueryNext()) {
-        target = gm_BuildQuery(1, 1, o->reportBld);
+        target = gm_BuildQuery(1, 1, o->report.bld);
         if (target != 0 && target->owner != 0xffff)
           reports[n++] = o;
       }
@@ -576,7 +576,7 @@ void ai_SpyReportsWindow(AIBLD *bld) {
         o = reports[j];
         if (o == 0)
           continue;
-        target = gm_BuildQuery(1, 1, o->reportBld);
+        target = gm_BuildQuery(1, 1, o->report.bld);
         if (target != 0) {
           if (target->owner != 0xffff) {
             gm_BuildingValues(target, values);
@@ -584,8 +584,8 @@ void ai_SpyReportsWindow(AIBLD *bld) {
                 win, 2,
                 io_PrintText(TXT_MN_DIEBESGILDE_INFORMATIONEN_MENUE,
                              target->type + 0x427, target->owner, target,
-                             &o->reportStamp, values[0], values[1],
-                             o->reportKnow, o->reportGuard));
+                             &o->report.when, values[0], values[1],
+                             o->report.know, o->report.skill));
             rows[nRows] = row;
             d2_Objs_ptr[row].user = target;
             if (radio == -1) {
@@ -1088,12 +1088,12 @@ void ai_KidnapStart(AIBLD *bld) {
 }
 
 /* 0x5a5530, the ransom window of the thieves' guild's kidnapping room bld "locations\diebesgilde\diebesgilde_loesegeld"
-   (nothing when sv_CheckCharacterFlag refuses the building): the victim bld->victimId (or the text 0x19c8 when it is
+   (nothing when sv_CheckCharacterFlag refuses the building): the victim bld->hostage (or the text 0x19c8 when it is
    gone); a ransom demand event 0x3e on it already running gives the text 0x19c9, no ransom event 0x3d on it the text
    0x19ca. The ransom is the victim's worth (gm_GetWorth), at most a random 1200000 .. 2000000, times 10 / 6 / 4 / 2 %
    by the rounds the victim was held (4 and more / 3 / 2 / 1). The text 0x19c4 and three buttons: the first sends
    the ransom demand message 0x3e (to and arg[0] the victim, from bld, flags 9, arg[1] the player's netId, arg[2]
-   the ransom) and shows the text 0x19c5, the second releases the victim (the field bld->victimId set -1, the
+   the ransom) and shows the text 0x19c5, the second releases the victim (the field bld->hostage set -1, the
    message 0x5b with the held rounds taken back) with the text 0x19c6, the third shows the text 0x19c7; each and a
    right click close it */
 void ai_RansomWindow(AIBLD *bld) {
@@ -1118,7 +1118,7 @@ void ai_RansomWindow(AIBLD *bld) {
   factor = 0;
   if (sv_CheckCharacterFlag(bld) != 0)
     return;
-  victim = gm_FindChar(bld->victimId);
+  victim = gm_FindChar(bld->hostage);
   if (victim == 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_DIEBESGILDE_LOESEGELD_FEEDBACK], 0);
     return;
@@ -1185,7 +1185,7 @@ void ai_RansomWindow(AIBLD *bld) {
       none = -1;
       cm_BeginFieldBlock(bld, bld->id);
       cm_AddFieldDelta(
-          4, 1, (unsigned short)((char *)&bld->victimId - cm_FieldObject),
+          4, 1, (unsigned short)((char *)&bld->hostage - cm_FieldObject),
           &none);
       cm_SendFieldDeltas();
       cm_SendHeldRounds(victim->netId, -victim->heldRounds, 0);
@@ -1236,7 +1236,7 @@ void ai_HostageEscape(AIBLD *bld) {
 
       cm_BeginFieldBlock(bld, bld->id);
       cm_AddFieldDelta(
-          4, 1, (unsigned short)((char *)&bld->victimId - cm_FieldObject),
+          4, 1, (unsigned short)((char *)&bld->hostage - cm_FieldObject),
           &none);
       cm_SendFieldDeltas();
       cm_SendHeldRounds(ch->netId, -ch->heldRounds, 0);
@@ -1280,8 +1280,8 @@ void ai_KidnapContact(AIBLD *building, AIOBJ *room) {
   CHARACTER *cell = 0;
   int r;
 
-  if (bld->victimId != -1) {
-    ch = gm_FindChar(bld->victimId);
+  if (bld->hostage != -1) {
+    ch = gm_FindChar(bld->hostage);
     if (ch != 0) {
       if (ch->scene == 0 && ch->kind != AICHAR_PLAYER && ch->kind != AICHAR_NETPLAYER)
         cell = gm_CreateCharModel(ch, d3_CurrentScene, 0, 0, 0,
@@ -1359,7 +1359,7 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
     if (d2_ClickId == -1)
       continue;
     if (d2_PointerObj == ok) {
-      /* arg[6..9], 0x70: the group's members (the group job event's AIJOB.members, 0x54 further on) */
+      /* arg[6..9], 0x70: the group's members (the patrol event's AIJOB.patrolGuards, 0x54 further on) */
       n = 0;
       for (i = 0; i < 4; i++)
         msg.arg[6 + i] = -1;
@@ -1620,7 +1620,7 @@ int ai_ArrestWindow(AIBLD *place, AIBLD *bld) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_STADTWACHE_NIEMAND_SELEKTIERT], 0);
     return 0;
   }
-  if (bld->flags5aw & 0x800) {
+  if (bld->flags5a & 0x800) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BETRIEBS_PRUEFUNG_NICHT_MOEGELICH], 0);
     return 0;
   }

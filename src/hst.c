@@ -1046,9 +1046,9 @@ int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
   msg.type = HE_EVT_GROSS_BRAND;
   msg.to = ai_PlayerChar->netId;
   msg.fromId = -1;
-  msg.car = -1;
+  msg.disaster.target = -1;
   msg.flags = 1;
-  msg.word9c = 1000;
+  msg.disaster.radius = 1000;
   msg.time = ai_Time_rec;
   msg.time.hour = 7;
   cm_SendLongMessage(&msg);
@@ -1064,9 +1064,9 @@ int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
   msg.type = HE_EVT_WIRBELSTURM;
   msg.to = ai_PlayerChar->netId;
   msg.fromId = -1;
-  msg.car = -1;
+  msg.disaster.target = -1;
   msg.flags = 2;
-  msg.word9c = 1000;
+  msg.disaster.radius = 1000;
   msg.time = ai_Time_rec;
   msg.time.hour = 16;
   cm_SendLongMessage(&msg);

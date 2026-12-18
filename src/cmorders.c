@@ -200,7 +200,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       }
       if (k->kind == 1 || k->kind == 2) {
         item = cm_CharWeaponItem(c);
-        if (item != 0 && item->usesLeft <= 0) {
+        if (item != 0 && item->weapon.usesLeft <= 0) {
           m.charId = c->netId;
           m.state = 0;
           p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
@@ -255,9 +255,9 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
             AICHAR *side = c->side;
             r = util_Random(0xff);
             if (side == cm_FightDefender)
-              st = (int)((k->accuracy * 0.01) * c->sk83 * cm_DefenseFactor);
+              st = (int)((k->accuracy * 0.01) * c->skills[3] * cm_DefenseFactor);
             else
-              st = (int)((k->accuracy * 0.01) * c->sk83);
+              st = (int)((k->accuracy * 0.01) * c->skills[3]);
             if (r > 0xff - st)
               hit = 1;
             else
@@ -291,7 +291,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
               e->orderSlot = -1;
               if (st == 0) {
                 item = cm_CharWeaponItem(x);
-                if (item != 0 && item->usesLeft > 0) {
+                if (item != 0 && item->weapon.usesLeft > 0) {
                   cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
                   e->orderSlot = cm_OrderAttack(other, x, c, 0, 0);
                 }

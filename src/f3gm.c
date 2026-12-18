@@ -517,9 +517,9 @@ void ord_UpdateMessageEvent(void) {
       msg.type = 0x4e;
       msg.to = ai_PlayerChar->netId;
       msg.fromId = -1;
-      msg.arg[0] = -1;
+      msg.disaster.target = -1;
       msg.flags = 1;
-      msg.word9c = 1000;
+      msg.disaster.radius = 1000;
       msg.time = ai_Time_rec;
       msg.time.min = 0;
       if (ai_Time_rec.hour >= 0x17)
@@ -533,8 +533,8 @@ void ord_UpdateMessageEvent(void) {
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 2;
-      msg.arg[0] = -1;
-      msg.word9c = 1000;
+      msg.disaster.target = -1;
+      msg.disaster.radius = 1000;
       if (ai_Time_rec.hour >= 0x17)
         gm_AddTime(&msg.time, util_Random(4) + 7, util_Random(2) * 0x1e, 0);
       else
@@ -1289,9 +1289,9 @@ void gm_EndDayIncomes(unsigned flags) {
     }
   }
   for (i = 0; i < 0x100; i++) {
-    ai_lpBuildings[i].roundSums[0] = 0;
+    ai_lpBuildings[i].roundIncome = 0;
     if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
-      ai_lpBuildings[i].daySum = 0;
+      ai_lpBuildings[i].loot = 0;
   }
 }
 /* 0x4fad60, finds the richest character (the highest gm_GetWorth of the used records of kind < 10 that are alive),

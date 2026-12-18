@@ -2273,8 +2273,8 @@ int lobby_ChooseProfession(int param) {
     ids[i + 0xb] = id;
     d2_Objs_ptr[id].interactive = 1;
     d2_Objs_ptr[id].style = 3;
-    strcpy(d2_Objs_ptr[id].caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + ids[i]]);
-    d2_Objs_ptr[id].capfont = 0x56;
+    strcpy(d2_Objs_ptr[id].u.caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + ids[i]]);
+    d2_Objs_ptr[id].u.capfont = 0x56;
     d2_RadioAdd(obj, id);
   }
   d2_ClickId = -1;
@@ -3600,7 +3600,7 @@ void main_EndRound(void) {
     obj = gm_Query(b->objList, 1, 4, 0x1d);
     while (obj != 0) {
       scene = obj->sceneObj;
-      b = gm_BuildQuery(1, 1, obj->bldId);
+      b = gm_BuildQuery(1, 1, obj->cart.bldId);
       if (b != 0 && (ch = &ai_Chars[b->owner]) != 0 && ai_CanAct(ch) != 0)
         ch_SetVisible(scene, 1);
       else
@@ -3775,9 +3775,9 @@ void main_ReplaceFigure(unsigned p) {
     } while ((int)e < (int)(he_Evts + 0x400));
     ch->kind = AICHAR_COMPUTER;
     if (ch->sex == 0) {
-      strcpy(ch->name, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)]);
+      strcpy(ch->first, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)]);
     } else {
-      strcpy(ch->name, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)]);
+      strcpy(ch->first, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)]);
     }
     ch->w050 = (unsigned short)ai_NextCharNumber;
     memset(ch->relatives, 0xff, sizeof(ch->relatives));
@@ -4193,11 +4193,11 @@ void main_SettleRound(unsigned short pl) {
         AIBTYPE *bt = &ai_BTypesPtr[c->type];
         char kind;
 
-        c->roundSums[1] = 0;
-        c->roundSums[2] = 0;
-        c->roundSums[0] = 0;
-        if ((c->flags5aw & 0x800) || (c->flags5aw & 0x1000) ||
-            (c->flags5aw & 0x2000)) {
+        c->round51 = 0;
+        c->roundInterest = 0;
+        c->roundIncome = 0;
+        if ((c->flags5a & 0x800) || (c->flags5a & 0x1000) ||
+            (c->flags5a & 0x2000)) {
           cm_SendSetField(c->id, 0x5a, 2, 0, 0x3800);
           cnt++;
         }
@@ -4206,18 +4206,18 @@ void main_SettleRound(unsigned short pl) {
           o = gm_Query(c->objList, 1, 0, 0xca);
           while (o != 0) {
             cnt++;
-            if (o->reportKnow <= 5)
+            if (o->report.know <= 5)
               cm_SendMoveObject(c->id, -1, o->objId);
             else {
-              AIBLD *t = gm_FindBuildingById(o->reportBld);
+              AIBLD *t = gm_FindBuildingById(o->report.bld);
 
               if (t != 0) {
                 signed char age =
-                    o->reportKnow - (signed char)gm_BuildingRank(t) * 2;
+                    o->report.know - (signed char)gm_BuildingRank(t) * 2;
 
                 age = age < 0 ? 0 : age;
                 cm_BeginFieldBlock(o, o->objId);
-                cm_AddFieldDelta(1, 1, (char *)&o->reportKnow - cm_FieldObject,
+                cm_AddFieldDelta(1, 1, (char *)&o->report.know - cm_FieldObject,
                                  &age);
                 cm_SendFieldDeltas();
               } else
@@ -4247,7 +4247,7 @@ void main_SettleRound(unsigned short pl) {
 
             if (m == 0) {
               cnt++;
-              cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BTypesPtr[c->type].jobBytes);
+              cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BTypesPtr[c->type].jobs[0]);
             } else if ((m->flags1b4 & 1) == 0) {
               AIWORKSET ws;
 
@@ -4447,13 +4447,13 @@ void main_SettleRound(unsigned short pl) {
                     char lower;
 
                     cm_BeginFieldBlock(q, q->netId);
-                    lower = (char)(q->sk82 * 0.9 + 0.5);
-                    if (q->sk82 > 42.0f)
-                      cm_AddFieldDelta(1, 1, (char *)&q->sk82 - cm_FieldObject,
+                    lower = (char)(q->skills[2] * 0.9 + 0.5);
+                    if (q->skills[2] > 42.0f)
+                      cm_AddFieldDelta(1, 1, (char *)&q->skills[2] - cm_FieldObject,
                                        &lower);
-                    lower = (char)(q->sk83 * 0.9 + 0.5);
-                    if (q->sk83 > 42.0f)
-                      cm_AddFieldDelta(1, 1, (char *)&q->sk83 - cm_FieldObject,
+                    lower = (char)(q->skills[3] * 0.9 + 0.5);
+                    if (q->skills[3] > 42.0f)
+                      cm_AddFieldDelta(1, 1, (char *)&q->skills[3] - cm_FieldObject,
                                        &lower);
                     cm_SendFieldDeltas();
                     cnt++;
@@ -4713,7 +4713,7 @@ void main_CreateStartCouple(void) {
     strncpy(father->family, init_PlayerProfileData.familyName, 0x10);
     mother->w050 = a->w050;
     mother->ref54 = a->ref54;
-    mother->child = a->netId;
+    mother->relatives[3] = a->netId;
     t = txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)];
     d = mother->first;
     do {
@@ -4723,7 +4723,7 @@ void main_CreateStartCouple(void) {
     gm_CharNameRecord(mother->id);
     father->w050 = a->w050;
     father->ref54 = a->ref54;
-    father->child = a->netId;
+    father->relatives[3] = a->netId;
     t = txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)];
     d = father->first;
     do {
@@ -4731,12 +4731,12 @@ void main_CreateStartCouple(void) {
       *d++ = c;
     } while (c != 0);
     gm_CharNameRecord(father->id);
-    mother->spouse = father->netId;
-    father->spouse = mother->netId;
-    a->parent1 = father->netId;
-    a->parent2 = mother->netId;
-    mother->child = a->netId;
-    father->child = a->netId;
+    mother->relatives[0] = father->netId;
+    father->relatives[0] = mother->netId;
+    a->relatives[1] = father->netId;
+    a->relatives[2] = mother->netId;
+    mother->relatives[3] = a->netId;
+    father->relatives[3] = a->netId;
     strcpy(a->ownName, init_PlayerProfileData.model);
     a->picture = init_PlayerProfileData.modelId;
     cm_SendRelations(a->netId, father->netId, 0x7f, 0);
@@ -5006,7 +5006,7 @@ void main_GameLoop(int ctl) {
     inst = gm_FindObjectInst(ls_LoadedHeader.startObject);
     ai_FrameWait = 2;
     if (bld != 0 && inst != 0) {
-      init_LoadObjectScene(inst->type);
+      init_LoadObjectScene(inst->id);
       sv_SelectPanelObject(bld, inst->objId, "");
     } else {
       init_LoadBuildingScene(bld->type);

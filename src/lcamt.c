@@ -227,7 +227,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5aw when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 void ai_OpenAmountKindMenu(void);
 void ai_OpenAgendaMenu(void);
@@ -271,12 +271,12 @@ typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
   AIJOB *
-      job; /* 0x04, its running transport order (event 0xf, AIJOB.u.id the cart's objId) */
+      job; /* 0x04, its running transport order (event 0xf, AIJOB.transportCart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
-  int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.escort, its caption the escort's fee */
+  int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
   AIRECIPE goods; /* 0x20, not read by the window */
   int goodsCtl
@@ -807,7 +807,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
     row->icons[2] = 0x6cd;
   } else {
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-      if (ev->chr == ai_PlayerId && row->rec->netId == ev->id4) {
+      if (ev->chr == ai_PlayerId && row->rec->netId == ev->spyingVictim) {
         row->icons[2] = 0x6ce;
         break;
       }
@@ -1072,7 +1072,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->id4) {
+            if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->spyingVictim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -1538,7 +1538,7 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   return n;
 }
 /* 0x5bfa90, the fill of the special-amount window's quarrel tab (tab 5, 428 B): while me is in a quarrel
-   (AICHAR.flags1c8 0x400) the other side of its insult event 0x47 (role 0), then the characters (id4) of the
+   (AICHAR.flags1c8 0x400) the other side of its insult event 0x47 (role 0), then the characters (spyingVictim) of the
    crime events 0x18 of me (role 1). With max 0 it only counts them; else it fills rows with them (LCAMOUNTROW.rec,
    x2c the role; the crimes up to max rows) and gives each the corner icons (ai_AmountRowStatus) and the partner
    filter filter (ai_PassesPartnerFilter, pickable); returns the count */
@@ -1569,7 +1569,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
     }
     for (ev = he_FindEvent(2, 2, me->id, 0, HE_SPIONAGE); ev != 0;
          ev = he_NextEvent()) {
-      if (gm_FindChar(ev->id4) != 0)
+      if (gm_FindChar(ev->spyingVictim) != 0)
         count++;
     }
     return count;
@@ -1595,7 +1595,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   for (ev = he_FindEvent(2, 2, me->id, 0, HE_SPIONAGE); ev != 0 && n < max;
        ev = he_NextEvent()) {
-    c = gm_FindChar(ev->id4);
+    c = gm_FindChar(ev->spyingVictim);
     if (c != 0) {
       rows[n].rec = c;
       rows[n].x2c = 1;
@@ -2420,7 +2420,7 @@ void ai_AmountListWindow(int kind) {
           rows[i].icons[2] = 0x6cd;
         } else {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->id4) {
+            if (ev->chr == ai_PlayerId && rows[i].rec->netId == ev->spyingVictim) {
               rows[i].icons[2] = 0x6ce;
               break;
             }
@@ -5737,10 +5737,10 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
     spouse = gm_FindChar(ch->relatives[0]);
     cm_SendMoneyDelta(ch->netId, -8);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, spouse), &none);
+    cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
     cm_SendFieldDeltas();
     cm_BeginFieldBlock(spouse, spouse->netId);
-    cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, spouse), &none);
+    cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
     cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
     cm_SendFieldDeltas();
     slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_OwnPlayer,
@@ -5769,12 +5769,12 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
             sv_CheckGoodAmount(ch, price, ai_OwnPlayer) != 0) {
           cm_SendMoneyDelta(ch->netId, -8);
           cm_BeginFieldBlock(ch, ch->netId);
-          cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, spouse), &none);
+          cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
           slot = cm_SendFieldValues();
           while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_PumpNet();
           cm_BeginFieldBlock(spouse, spouse->netId);
-          cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, spouse), &none);
+          cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
           cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
           slot = cm_SendFieldValues();
           while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
@@ -6622,9 +6622,9 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
   return 0x10;
 }
 /* 0x5cae00, the counter-espionage order's ask (ord_CounterEspionageOrder, kinds 3 / 4) "privillegien\gegenspionage":
-   it costs me 4. Every running espionage event 0x18 on me (id4 is me's netId) ends now, and me sends an espionage
+   it costs me 4. Every running espionage event 0x18 on me (spyingVictim is me's netId) ends now, and me sends an espionage
    message 0x18 of its own on the spy (the event's character). The AI (not kind 6 / 7) needs the 4 (else 0x20), also
-   stamps the event's stopped18 and returns 2, | 0x10 when it caught a spy. A player gets the window (the text 0x1db7
+   stamps the event's spyingUntil and returns 2, | 0x10 when it caught a spy. A player gets the window (the text 0x1db7
    with the 4, two buttons): the first, when the player has the 4 (sv_CheckMoney), does it and tells the spies'
    names (0x1db8, then 0x1db9 per spy, or 0x1dba when there were none); either button or a right click close it,
    then 2 */
@@ -6653,10 +6653,10 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     msg.time = ai_Time_rec;
     cm_SendMoneyDelta(me->netId, -4);
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-      if (ev->id4 == me->netId) {
+      if (ev->spyingVictim == me->netId) {
         ret |= 0x10;
         ev->end = ai_Time_rec;
-        ev->stopped18 = ai_Time_rec;
+        ev->spyingUntil = ai_Time_rec;
         cm_SendExSetHE(ev->stage, ev);
         msg.espionage.target = ai_Chars[ev->chr].netId;
         cm_SendLongMessage(&msg);
@@ -6687,7 +6687,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
           msg.time = ai_Time_rec;
           cm_SendMoneyDelta(me->netId, -4);
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
-            if (ev->id4 == me->netId) {
+            if (ev->spyingVictim == me->netId) {
               caught |= 1;
               ev->end = ai_Time_rec;
               cm_SendExSetHE(0, ev);
@@ -7758,9 +7758,9 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
       if (job == me->jobId) {
         d2_SetObjEnabled(obj, 0);
       } else if (job == 0) {
-        d2_Objs_ptr[obj].capfont = 0x56;
+        d2_Objs_ptr[obj].u.capfont = 0x56;
         d2_Objs_ptr[obj].picW = 0xa4;
-        strcpy(d2_Objs_ptr[obj].caption, *name);
+        strcpy(d2_Objs_ptr[obj].u.caption, *name);
       }
       name++;
     }

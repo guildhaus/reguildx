@@ -1006,7 +1006,7 @@ int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
     default:
       return 0;
     }
-    sprintf(text, "NPC %s <%i> w\xe4hlt %s", p->name, p->id, name);
+    sprintf(text, "NPC %s <%i> w\xe4hlt %s", p->first, p->id, name);
     return (ord_DispatchOrder(in->ref, p, &ctx) & 0x60) == 0;
   }
   return 0;
@@ -1270,7 +1270,7 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
 
   for (bld = gm_BuildQuery(2, 4, p->id, 5, gt_WIRTSHAUS); bld != 0;
        bld = gm_BuildNext()) {
-    if (ai_BTypesPtr[bld->type].cap247 > 1 &&
+    if (ai_BTypesPtr[bld->type].level > 1 &&
         (o = gm_Query(bld->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
         (o2 = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
         he_FindEvent(2, 0, HE_DUNKLE_ECKE, 3, bld->id) == 0) {
@@ -1330,7 +1330,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
     if (bld != 0) {
       do {
         if (bld->owner != 0xffff && bld->owner != p->id &&
-            ai_BTypesPtr[bld->type].cap247 > 1 &&
+            ai_BTypesPtr[bld->type].level > 1 &&
             (o = gm_Query(bld->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM)) != 0 &&
             (o = gm_Query(o->list, 1, 0, ob_DUNKLE_ECKE)) != 0) {
           shops[n].bld = bld;
@@ -1346,7 +1346,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
         o = s->obj;
         tries = 3;
         do {
-          if (gv_EvidencePrice(o->recs[k], &ai_Chars[bld->owner], &price, &who,
+          if (gv_EvidencePrice(o->corner.recs[k], &ai_Chars[bld->owner], &price, &who,
                                &x) != 0 &&
               !(money * 0.05f < price)) {
             amt_GetKind(ai_Chars[(unsigned short)who].officeKind, &kind);
@@ -1358,7 +1358,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
               return 1;
             }
             a->kind = 0x13;
-            a->ref = o->recs[k];
+            a->ref = o->corner.recs[k];
             a->arg2 = price;
             b->kind = 4;
             b->ref = bld->id;
@@ -1393,7 +1393,7 @@ int ai_ExecBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   if (o == 0)
     return 0;
   i = 0;
-  q = o->recs;
+  q = o->corner.recs;
   do {
     if (*q == a->ref)
       break;
@@ -1632,10 +1632,10 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
         if (bt->kind == gt_ZIGEUNERLAGER && gm_Query(b->objList, 2, 6, 0, ob_ZIRKUSZELT) != 0 &&
             ai_FindCurseEvent(b) == 0) {
           if (best == 0) {
-            k = bt->cap247 != 2 ? 4 : 7;
+            k = bt->level != 2 ? 4 : 7;
             best = b;
           } else {
-            n = bt->cap247 != 2 ? 4 : 7;
+            n = bt->level != 2 ? 4 : 7;
             if (n > k) {
               k = n;
               best = b;

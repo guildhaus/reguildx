@@ -440,7 +440,7 @@ int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
   }
   return 1;
 }
-/* 0x553db0, 1 unless a pamphlet event 0x35 of the character *a is running about the character b (AIJOB.idbc is
+/* 0x553db0, 1 unless a pamphlet event 0x35 of the character *a is running about the character b (AIJOB.tributeChr is
    that character's netId; ai_PamphletAmountCB), then 0; *count (when given) receives the number of a's pamphlets */
 
 int he_NoEvent35Pair(AICHAR *a, AICHAR *b, int *count) {
@@ -450,7 +450,7 @@ int he_NoEvent35Pair(AICHAR *a, AICHAR *b, int *count) {
 
   e = he_FindEvent(2, 2, a->id, 0, HE_PAMPHLET);
   while (e != 0) {
-    if (c->netId == e->idbc)
+    if (c->netId == e->tributeChr)
       return 0;
     e = he_NextEvent();
     n++;
@@ -460,13 +460,13 @@ int he_NoEvent35Pair(AICHAR *a, AICHAR *b, int *count) {
   return 1;
 }
 /* 0x553e10, the alloc handler of the sale event 2: the due clock (AIJOB.end) is now, one second later with
-   gm_AllowAll set, else after the production time (AIGOOD.workTime) of the good sold (AIJOB.orderGood) */
+   gm_AllowAll set, else after the production time (AIGOOD.workTime) of the good sold (AIJOB.saleGood) */
 
 void he_AllocObjectUpgrade(AIJOB *e) {
   AIJOB *s = e;
   AIGOOD *good;
 
-  good = (&ai_Goods[s->orderGood]);
+  good = (&ai_Goods[s->saleGood]);
   e->end = ai_Time_rec;
   if (gm_AllowAll != 0)
     gm_AddTime(&e->end, 0, 0, 1);
@@ -505,7 +505,7 @@ void he_RunObjectUpgrade(AIJOB *e) {
     }
     gm_Query(b->objList, 1, 1, s->saleObj);
     s->saleSlot =
-        cm_SendExSellObject(s->saleObj, -1, s->orderGood, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(s->saleObj, -1, s->saleGood, 1, ai_OwnPlayer, 0);
     e->stage = e->stage + 1;
     return;
   case 2:
@@ -517,7 +517,7 @@ void he_RunObjectUpgrade(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    ty = p->type;
+    ty = p->id;
     if (ty == ob_GRAEBER_KLEIN)
       gv_OrderOpenSize(&ai_Chars[b->owner], b, 1);
     else if (ty == ob_GRAEBER_MITTEL)
@@ -541,8 +541,8 @@ void he_RunObjectUpgrade(AIJOB *e) {
       char name[0x80];
 
       q = gm_Query(b->objList, 1, 1, s->saleObj);
-      g = (&ai_Goods[s->orderGood]);
-      if (q != 0 && q->type != ob_AUSSEN_RAUM) {
+      g = (&ai_Goods[s->saleGood]);
+      if (q != 0 && q->id != ob_AUSSEN_RAUM) {
         tid = 0x606;
         if (ai_BTypesPtr[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
@@ -555,7 +555,7 @@ void he_RunObjectUpgrade(AIJOB *e) {
         strupr(name);
         sprintf(jump, "ob_%s", name);
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_INNENOBJEKT_UPGRADE,
-                   b, s->orderGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                   b, s->saleGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         he_MessageBoxQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid,
                                b->id, s->saleObj, jump, "_NACHRICHTEN_HS_53");
       } else {
@@ -568,7 +568,7 @@ void he_RunObjectUpgrade(AIJOB *e) {
             tid = 0x60b;
         }
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_AUSSENOBJEKT_UPGRADE,
-                   b, s->orderGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+                   b, s->saleGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         he_MessageBoxQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid,
                                b->id, -1, 0, "_NACHRICHTEN_HS_54");
       }
@@ -847,7 +847,7 @@ int gm_LevelPayout(int v, int kind);
 
 /* 0x554cb0, he_AllocTransport (its error texts), the allocation handler of the transport event 15 (AIJOB.transport*): due
    now (the start clock) with the second clock, the start building, the cart and the goal building looked up (any
-   missing: the event is freed). An escorted cart (AIOBJ.flags20 bit 0) bound for a kind 0xa building goes to the
+   missing: the event is freed). An escorted cart (AIOBJ.cart.flags20 bit 0) bound for a kind 0xa building goes to the
    nearest kind 0xa building instead (d3_PointToWorld of their objects), which replaces the old goal in the ordering
    event's ids too. The mode by gm_IsHomeType of the two (start and goal both homes and the same building: the error
    "Start and goal are the same!" and the event is freed), the travel sum, due an hour later; the cart's walk speed
@@ -884,7 +884,7 @@ void he_AllocTransport(AIJOB *e) {
   to = gm_BuildQuery(1, 1, t->transportGoal);
   if (to == 0)
     goto fail;
-  if (ai_BTypesPtr[to->type].kind == gt_MARKTPLATZ && o != 0 && (o->flags20 & 1) != 0) {
+  if (ai_BTypesPtr[to->type].kind == gt_MARKTPLATZ && o != 0 && (o->cart.flags20 & 1) != 0) {
     best = to;
     mind = 1e8f;
     d3_PointToWorld(from->object, &from->object->pos, &p1.v);
@@ -940,12 +940,12 @@ void he_AllocTransport(AIJOB *e) {
   t->transportStarted = 0;
   gm_AddTime(&e->end, 0, 0, 1);
   if (o != 0) {
-    drv = gm_FindBuildingById(o->bldId);
+    drv = gm_FindBuildingById(o->cart.bldId);
     ch = o->sceneObj;
     ch->walkSpeed = o->fill * 0.01f * 0.5 + 0.9;
-    if (o->type == ob_KARREN_GROSS)
+    if (o->id == ob_KARREN_GROSS)
       ch->walkSpeed = ch->walkSpeed - 0.4;
-    else if (o->type == ob_KARREN_MITTEL)
+    else if (o->id == ob_KARREN_MITTEL)
       ch->walkSpeed = ch->walkSpeed + 0.3;
     if (drv != 0) {
       skill = gm_BuildingSkill(drv, 0x11, 1);
@@ -955,9 +955,9 @@ void he_AllocTransport(AIJOB *e) {
     o->flags13 |= 0x40;
     if ((e->opts & 2) != 0)
       cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0x40, 0);
-    o->job24 = e;
+    o->cart.job24 = e;
     e->from = o->objId;
-    if ((o->flags20 & 1) != 0) {
+    if ((o->cart.flags20 & 1) != 0) {
       gm_StallGoodsList(o, &goods);
       if (goods.value > 0) {
         t->transportEscorts = goods.value / 16000 + util_Random(2);
@@ -967,13 +967,13 @@ void he_AllocTransport(AIJOB *e) {
       if (t->transportEscorts != 0) {
         sprintf(text, "he_AllocTransport(): master choose eskorte type %i",
                 t->transportEscorts);
-        o->escort = (char)t->transportEscorts;
-        pay = gm_LevelPayout(goods.value, o->escort);
+        o->cart.escort = (char)t->transportEscorts;
+        pay = gm_LevelPayout(goods.value, o->cart.escort);
         if ((e->opts & 2) != 0)
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[e->chr].netId, ai_OwnPlayer,
                                     pay);
       } else
-        o->escort = 0;
+        o->cart.escort = 0;
     }
     e->exSlot = -1;
     t->transportRoute = -1;
@@ -1100,9 +1100,9 @@ void he_TransportFromHome(AIJOB *e) {
           (sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
            (ai_PlayerBuilding != to &&
             (gm_IsType10(to) == 0 || sv_PanelShown == 0 ||
-             ((sv_PanelShown->type < 0x92 || sv_PanelShown->type > 0x97) &&
-              sv_PanelShown->type != ob_MARKTSTAND_OKKULT)))) &&
-          (tr->flags20 & 1) == 0 && t->transportQuiet == 0) {
+             ((sv_PanelShown->id < 0x92 || sv_PanelShown->id > 0x97) &&
+              sv_PanelShown->id != ob_MARKTSTAND_OKKULT)))) &&
+          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
         o = gm_BuildingMainObject(to);
         if (o != 0)
           he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
@@ -1162,7 +1162,7 @@ void he_TransportToHome(AIJOB *e) {
                  ai_PlayerSlotsArr[to->playerSlot].name);
       if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
            ai_FallbackBuilding != to) &&
-          (tr->flags20 & 1) == 0 && t->transportQuiet == 0)
+          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
                                0x609, to->id, -1, 0, "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
@@ -1171,7 +1171,7 @@ void he_TransportToHome(AIJOB *e) {
                  ai_PlayerSlotsArr[from->playerSlot].name, to->owner, to);
       if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
            ai_FallbackBuilding != to) &&
-          (tr->flags20 & 1) == 0 && t->transportQuiet == 0)
+          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
                                0x609, to->id, -1, 0, "_NACHRICHTEN_HS_60");
     } else {
@@ -1197,7 +1197,7 @@ void he_TransportToHome(AIJOB *e) {
       }
       if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
            ai_FallbackBuilding != to) &&
-          (tr->flags20 & 1) == 0 && t->transportQuiet == 0) {
+          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
         if (quick[0] != 0)
           he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
                                  icon, to->id, -1, 0, quick);
@@ -1323,8 +1323,8 @@ void he_TransportStadtStadt(AIJOB *ev) {
                      && (gm_IsType10(to) == 0 || sv_PanelShown == 0
                          || (ai_PlayerBuilding != to
                              && (gm_IsType10(to) == 0
-                                 || ((sv_PanelShown->type < 0x92 || sv_PanelShown->type > 0x97) && sv_PanelShown->type != ob_MARKTSTAND_OKKULT))))))
-                && (tr->flags20 & 1) == 0 && t->transportQuiet == 0) {
+                                 || ((sv_PanelShown->id < 0x92 || sv_PanelShown->id > 0x97) && sv_PanelShown->id != ob_MARKTSTAND_OKKULT))))))
+                && (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
                 AIOBJ *mo = gm_BuildingMainObject(to);
 
                 if (mo != 0)
@@ -1398,7 +1398,7 @@ void he_TransportHomeHome(AIJOB *e) {
                  ai_PlayerSlotsArr[to->playerSlot].name);
       if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
            ai_FallbackBuilding != to) &&
-          (tr->flags20 & 1) == 0 && t->transportQuiet == 0)
+          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
                                0x609, to->id, -1, 0, "_NACHRICHTEN_HS_59");
     } else if (from->type == gb_KONTOR) {
@@ -1407,7 +1407,7 @@ void he_TransportHomeHome(AIJOB *e) {
                  ai_PlayerSlotsArr[from->playerSlot].name, to->owner, to);
       if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
            ai_FallbackBuilding != to) &&
-          (tr->flags20 & 1) == 0 && t->transportQuiet == 0)
+          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0)
         he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
                                0x609, to->id, -1, 0, "_NACHRICHTEN_HS_60");
     } else {
@@ -1429,7 +1429,7 @@ void he_TransportHomeHome(AIJOB *e) {
         txt_Format(text, TXT_NEV_TRANSPORT_ANKUNFT, to);
       if ((sv_Frames[sv_FrameDepth].cb != ai_TransportWindow ||
            ai_FallbackBuilding != to) &&
-          (tr->flags20 & 1) == 0 && t->transportQuiet == 0) {
+          (tr->cart.flags20 & 1) == 0 && t->transportQuiet == 0) {
         if (quick[0] != 0)
           he_MessageBoxQuickjump(ai_Chars[e->chr].netId, tr->objId, text, 0,
                                  0x609, to->id, -1, 0, quick);
@@ -1546,7 +1546,7 @@ void he_RunTransport(AIJOB *e) {
       return;
     chance = 0;
     gm_FindById(0, &o, 0, t->transportCart);
-    b = gm_FindBuildingById(o->bldId);
+    b = gm_FindBuildingById(o->cart.bldId);
     if (b != 0)
       chance = gm_BuildingSkill(b, 2, 1) + 100.0f;
     if (d3t_SnowfallCurrent != 0 && d3t_SnowfallCurrent->count > 100)
@@ -1555,7 +1555,7 @@ void he_RunTransport(AIJOB *e) {
       chance -= 10.0f;
     if (util_Random(0x69) > o->fill * (float)(chance * 0.01)) {
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
-          (o->flags20 & 1) == 0) {
+          (o->cart.flags20 & 1) == 0) {
         txt_Format(text, TXT_NEV_TRANSPORT_PANNE);
         he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x608, 0);
       }
@@ -1603,7 +1603,7 @@ void he_RunTransport(AIJOB *e) {
   case 5:
     if ((e->opts & 2) == 0)
       return;
-    p = rt_PointAt(tr->route, tr->routeIdx);
+    p = rt_PointAt(tr->cart.route, tr->cart.routeIdx);
     if (p == 0 || (b = gm_FindBuildingById(p->buildingId)) == 0) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
@@ -1637,7 +1637,7 @@ void he_RunTransport(AIJOB *e) {
         d2_RemoveWindow(t->transportSlotE8);
     }
     if (c != 0) {
-      c->job24 = 0;
+      c->cart.job24 = 0;
       c->flags13 &= ~0x40;
     }
     he_FreeEvent(e);
@@ -1974,7 +1974,7 @@ void he_RunSlotOrder(AIJOB *e) {
     if (b == 0)
       break;
     bt = &ai_BTypesPtr[b->type];
-    if (o->type != ob_LAGERFLAECHE_ALLGEMEIN) {
+    if (o->id != ob_LAGERFLAECHE_ALLGEMEIN) {
       lim0 = bt->min0;
       lim1 = bt->min1;
     } else {
@@ -1983,16 +1983,16 @@ void he_RunSlotOrder(AIJOB *e) {
     }
     if (s->slotOrder1c > 0) {
       s->slotOrder1c--;
-      if (o->lvl1c < lim0) {
+      if (o->level.lvl1c < lim0) {
         cm_BeginFieldBlock(o, o->objId);
-        cm_AddFieldValues(1, 1, (char *)&o->lvl1c - cm_FieldObject, &one);
+        cm_AddFieldValues(1, 1, (char *)&o->level.lvl1c - cm_FieldObject, &one);
         cm_SendFieldDeltas();
       }
     } else if (s->slotOrder1d > 0) {
       s->slotOrder1d--;
-      if (o->lvl1d < lim1) {
+      if (o->level.lvl1d < lim1) {
         cm_BeginFieldBlock(o, o->objId);
-        cm_AddFieldValues(1, 1, (char *)&o->lvl1d - cm_FieldObject, &one);
+        cm_AddFieldValues(1, 1, (char *)&o->level.lvl1d - cm_FieldObject, &one);
         cm_SendFieldDeltas();
       }
     }
@@ -2263,7 +2263,7 @@ void he_RunHerbGathering(AIJOB *e) {
         else
           amount = (int)((util_Random(6) + 9) * h->herbsN *
                          (gm_BuildingSkill(b, 0xb, 1) * (1.0 / 90) + 1.0));
-        if (season == 3 && (b->flags5aw & 0x2000) == 0)
+        if (season == 3 && (b->flags5a & 0x2000) == 0)
           amount = (int)(amount * 0.5);
         got = gm_FreeCapacity(o, h->herbsGood, amount);
         if (h->herbsGood == 0)
@@ -2850,7 +2850,7 @@ void he_RunSabotage(AIJOB *e) {
           msg.to = ai_Chars[e->chr].netId;
           msg.time = ai_Time_rec;
           msg.arg[0] = b->id;
-          msg.arg[1] = util_Random(0x10) - bt->cap247 * 3 + 0x14;
+          msg.arg[1] = util_Random(0x10) - bt->level * 3 + 0x14;
           cm_SendLongMessage(&msg);
         } else {
           o = d3_FindObject(b->object, 0x100, 0, dummies[util_Random(3)]);
@@ -3416,7 +3416,7 @@ void he_AllocTheft(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 2, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0);
   t->theftRounds = 0;
   if (b->masterId != 0xffff) {
     master = &ai_Chars[b->masterId];
@@ -3488,7 +3488,7 @@ void he_RunTheft(AIJOB *e) {
           msg.arg[4] = t->theftLoot;
           cm_SendLongMessage(&msg);
           e->exSlot = cm_SendExSetHE(-1, e);
-          cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 2);
+          cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
         }
       }
     }
@@ -3503,7 +3503,7 @@ void he_RunTheft(AIJOB *e) {
       he_FreeEvent(e);
       return;
     }
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 2);
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
     he_FreeEvent(e);
     return;
   }
@@ -3525,7 +3525,7 @@ void he_AllocRepair(AIJOB *e) {
     return;
   }
   e->from = b->id;
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 4, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 4, 0);
   e->clock60 = ai_Time_rec;
   e->end = ai_Time_rec;
   e->start = ai_Time_rec;
@@ -3587,7 +3587,7 @@ void he_RunRepair(AIJOB *e) {
   case -1:
     b = gm_BuildQuery(1, 1, r->repairBld);
     if (b != 0)
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 4);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 4);
     break;
   default:
     return;
@@ -3620,12 +3620,12 @@ void he_AllocUpgrade(AIJOB *e) {
   } else
     gm_AddTime(&e->end, 0, 30, 0);
   e->from = b->id;
-  if ((b->flags5aw & 0x40) != 0) {
+  if ((b->flags5a & 0x40) != 0) {
     he_FreeEvent(e);
     return;
   }
-  b->flags5aw |= 0x40;
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0x40, 0);
+  b->flags5a |= 0x40;
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x40, 0);
 }
 /* 0x55b830, the run handler of the building event 0x1e (allocated by he_AllocUpgrade). Stage 0: without the
    building (AIJOB.bldId) the event is freed; a player's event character (kind 6) gets the news 0x17e7 about the
@@ -3665,7 +3665,7 @@ void he_RunUpgrade(AIJOB *e) {
         }
       }
       cm_SendUpgradeDone(b->id);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x40);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x40);
     }
     he_FreeEvent(e);
     return;
@@ -3673,7 +3673,7 @@ void he_RunUpgrade(AIJOB *e) {
   case -1:
     at = gm_BuildQuery(1, 1, e->bldId);
     if (at != 0)
-      cm_SendSetField(at->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x40);
+      cm_SendSetField(at->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x40);
     he_FreeEvent(e);
     return;
   }
@@ -3691,14 +3691,14 @@ void he_AllocRoomUpgrade(AIJOB *e) {
     gm_AddTime(&e->end, 0, 0, 1);
   else
     gm_AddTime(&e->end, 5, 0, 0);
-  b = gm_BuildQuery(1, 1, e->bldId);
+  b = gm_BuildQuery(1, 1, e->upgradeBld);
   if (b == 0) {
     he_FreeEvent(e);
     return;
   }
   e->from = b->id;
   if ((b->flags5a & 0x80) == 0)
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0x80, 0);
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x80, 0);
 }
 /* 0x55bad0, the run handler of the building event 0x1f (AIJOB.upgradeGood; its init he_AllocRoomUpgrade sets the building's 0x5a
    mark 0x80). Stage 0: the building (when found) makes one piece of the good for the own player
@@ -3720,15 +3720,15 @@ void he_RunRoomUpgrade(AIJOB *e) {
   news = 0x606;
   switch (e->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->upgradeBld);
     if (b != 0) {
       cm_SendExSellObject(b->id, -1, g->upgradeGood, 1, ai_OwnPlayer, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x80);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x80);
     }
     e->stage++;
     return;
   case 1:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->upgradeBld);
     if (b != 0) {
       o = gm_Query(b->objList, 1, 0, g->upgradeGood);
       if (o != 0) {
@@ -3757,9 +3757,9 @@ void he_RunRoomUpgrade(AIJOB *e) {
     return;
   case -2:
   case -1:
-    b = gm_BuildQuery(1, 1, e->bldId);
+    b = gm_BuildQuery(1, 1, e->upgradeBld);
     if (b != 0)
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x80);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x80);
     he_FreeEvent(e);
     return;
   }
@@ -3772,7 +3772,7 @@ void he_AllocDemolish(AIJOB *e) {
 
   b = gm_BuildQuery(1, 1, e->bldId);
   if (b != 0)
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0x400, 0);
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x400, 0);
   e->end = ai_Time_rec;
 }
 /* 0x55bd80, the run handler of the demolition event 0x20 ("GebAbreissen"; its init he_AllocDemolish sets the building's
@@ -3841,7 +3841,7 @@ void he_AllocBuyBuilding(AIJOB *e) {
   b = gm_FindBuildingById(e->bldId);
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, util_Random(10) + 10, 0);
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0x200, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x200, 0);
 }
 /* 0x55bfd0, the run handler of the building purchase event 0x21 (AIJOB.buy*: the buyer offers price for the building).
    Stage 0: a building whose master is a player (kind 6 / 7) opens the event box "misc\EventMessagebox_NULL" with
@@ -3918,19 +3918,19 @@ void he_RunBuyBuilding(AIJOB *ev) {
       txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ANGENOMMEN, b->owner,
                  b);
       he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 2, 0x200);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0x200);
       cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId,
                                 ai_OwnPlayer, p->buyPrice);
       if (b->owner == b->masterId)
         cm_SendOwnership(b->id, buyer->netId, buyer->netId);
       else
         cm_SendOwnership(b->id, buyer->netId, -1);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 2);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
     } else {
       txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ABGELEHNT, b->owner,
                  b);
       he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x200);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
       he_ReleaseSlot(ev);
       he_FreeEvent(ev);
     }
@@ -3946,14 +3946,14 @@ void he_RunBuyBuilding(AIJOB *ev) {
       txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ANGENOMMEN, b->owner,
                  b);
       he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 2, 0x200);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0x200);
       cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId,
                                 ai_OwnPlayer, p->buyPrice);
       if (b->owner == b->masterId)
         cm_SendOwnership(b->id, buyer->netId, buyer->netId);
       else
         cm_SendOwnership(b->id, buyer->netId, -1);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 2);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
       he_ReleaseSlot(ev);
       he_FreeEvent(ev);
       return;
@@ -3962,7 +3962,7 @@ void he_RunBuyBuilding(AIJOB *ev) {
       return;
     txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ABGELEHNT, b->owner, b);
     he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x200);
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
     he_ReleaseSlot(ev);
     he_FreeEvent(ev);
     return;
@@ -3970,7 +3970,7 @@ void he_RunBuyBuilding(AIJOB *ev) {
   case -1:
     b = gm_FindBuildingById(ev->bldId);
     if (b != 0)
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x200);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
     he_ReleaseSlot(ev);
     he_FreeEvent(ev);
     return;
@@ -4017,7 +4017,7 @@ void he_AllocKredit(AIJOB *e) {
    posted event (opts 2) charges the interest (interest % of amount): without the partner the building's owner gets
    the news 0x18e7 and the event goes to the cm (cm_SendExSetHE); a partner short of goods value pays by
    ai_LiquidateAssets (the news 0x18e8, shown to the partner when the owner is a player), else by
-   cm_SendMoveGoodsUnchecked; either way the building's roundSums[2] grows by it. A missing building prints the
+   cm_SendMoveGoodsUnchecked; either way the building's roundInterest grows by it. A missing building prints the
    debug text "he_RunKredit(): Could not find GebaeudeId '%i'" and frees the event. Once daysLeft runs out the
    partner pays the amount back (ai_LiquidateAssets; the news 0x18e9, or 0x18ea with "_NACHRICHTEN_HS_69" when
    short), a player owner gets the news 0x18d8, and the event is freed. Stages -2 / -1 tell the owner 0x18e7 when
@@ -4056,13 +4056,13 @@ void he_RunKredit(AIJOB *e) {
           n = (int)due;
           txt_Format(text2, TXT_MN_KREDITE_EVENTS_ZINS_PFAENDUNG, n);
           paid = ai_LiquidateAssets(b->id, partner, n, text2);
-          b->roundSums[2] += paid;
+          b->roundInterest += paid;
           if (AICHAR_IS_HUMAN(owner->kind))
             he_ShowNews(l->loanPartner, -1, text2, 0, 0x5ff, 0);
         } else {
           cm_SendMoveGoodsUnchecked(b->id, l->loanPartner, ai_OwnPlayer,
                                     (int)due);
-          b->roundSums[2] += due;
+          b->roundInterest += due;
         }
       } else {
         sprintf(dbg, "he_RunKredit(): Could not find GebaeudeId '%i'",
@@ -4388,7 +4388,7 @@ void he_AllocMoneyMessenger(AIJOB *e) {
 }
 /* 0x55d390, the run handler of the event type 0x27 (a payment from a player into a building): stages -2 / -1 free the
    record, a later stage leaves it; at stage 0 the building AIJOB.bldId (none: freed) gets the amount in the paying
-   player's money good (cm_SendExSellObject, the good GMPLAYERSLOT.moneyGood of the player slot AIJOB.payer), the
+   player's money good (cm_SendExSellObject, the good GMPLAYERSLOT.moneyGood of the player slot AIJOB.ev27Payer), the
    event character the news 0x190b (the player's name, the amount); then the record is freed */
 void he_RunMoneyMessenger(AIJOB *e) {
   AIJOB *p = e;
@@ -4404,9 +4404,9 @@ void he_RunMoneyMessenger(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->bldId);
     if (b != 0) {
       txt_Format(text, TXT_MN_GELDWECHSEL_GEBER_EVENTS,
-                 ai_PlayerSlotsArr[p->payer].name, p->ev27Amount);
+                 ai_PlayerSlotsArr[p->ev27Payer].name, p->ev27Amount);
       he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x5ff, (char *)0);
-      cm_SendExSellObject(b->id, -1, ai_PlayerSlotsArr[p->payer].moneyGood,
+      cm_SendExSellObject(b->id, -1, ai_PlayerSlotsArr[p->ev27Payer].moneyGood,
                           p->ev27Amount, ai_OwnPlayer, 0);
     }
     he_FreeEvent(e);
@@ -4648,7 +4648,7 @@ void he_AllocPromotion(AIJOB *j) {
   AICHAR *p;
 
   for (e = he_FindEvent(1, 0, HE_BEFOERDERN); e != 0; e = he_NextEvent()) {
-    if (e != j && j->ownerCh == e->ownerCh) {
+    if (e != j && j->promoteCh == e->promoteCh) {
       he_FreeEvent(j);
       return;
     }
@@ -4656,7 +4656,7 @@ void he_AllocPromotion(AIJOB *j) {
   j->dropSlot = -1;
   j->end = ai_Time_rec;
   gm_AddTime(&j->end, 0, 0, 1);
-  p = gm_FindChar(j->ownerCh);
+  p = gm_FindChar(j->promoteCh);
   if (p == 0) {
     he_FreeEvent(j);
     return;
@@ -4665,7 +4665,7 @@ void he_AllocPromotion(AIJOB *j) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, HE_PROMOTION_BIT, 0);
 }
 /* 0x55de30, the run handler of the promotion event 0x32 (its alloc handler he_AllocPromotion), by its stage (the jump
-   table 0x55e168 after the code); it waits for the event's send slot, needs the character AIJOB.ownerCh (missing: freed)
+   table 0x55e168 after the code); it waits for the event's send slot, needs the character AIJOB.promoteCh (missing: freed)
    and, while the character's model stands in a building, that it is the event's building AIJOB.from. Stage 0: with the
    option 2 the old rank is dropped (gm_DropRank, its slot to dropSlot). Stage 1 (not with the option 4): once the drop
    is sent the event is posted (cm_SendExSetHE 2). Stage 2 stops the script the scene character runs. Stage 3, once it
@@ -4684,7 +4684,7 @@ void he_RunPromotion(AIJOB *e) {
 
   if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
-  c = gm_FindChar(e->ownerCh);
+  c = gm_FindChar(e->promoteCh);
   if (c == 0) {
     he_FreeEvent(e);
     return;
@@ -5043,7 +5043,7 @@ int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
       goto done;
     if (o->objId == p->scene->scriptGroup)
       return 0;
-    if (o->type == ob_AUSSEN_RAUM)
+    if (o->id == ob_AUSSEN_RAUM)
       goto done;
   }
   id = o->objId;
@@ -6003,7 +6003,7 @@ void he_AllocBribeOrRansom(AIJOB *e) {
    demand 0x19cb; stage 1 waits for its click: 0 pays (the master is told 0x19d4, the guild's hostage field is sent -1,
    the victim is released (message 0x5b, minus its held rounds), the ransom moves from the victim to the master, the
    victim's figure walks back ("L\366segeld"), the guild's field 0x69, the master's player record and the guild's
-   roundSums[0] count the ransom), 1 refuses (the master gets the message box 0x19d5 with a quick jump to the guild);
+   roundIncome count the ransom), 1 refuses (the master gets the message box 0x19d5 with a quick jump to the guild);
    either way the record ends (stage -1). Stage 2, the AI victim: pays as above in 79 of 100 (stage 3), else the
    master is told 0x19d5 and the record freed. Stage 3 hands the victim's ransom event 0x3d (he_FindEvent) to the cm
    (cm_SendExSetHE) and frees the record; stages -2 / -1 free it */
@@ -6065,11 +6065,11 @@ void he_RunRansomDemand(AIJOB *ev) {
         fin = gm_PlayerRecord(master);
         cm_BeginFieldBlock(b, b->id);
         cm_AddFieldValues(4, 1, 0x69,
-                          &x->ransomDemandRansom); /* 0x69: AIBLD.daySum */
+                          &x->ransomDemandRansom); /* 0x69: AIBLD.loot */
         cm_SendFieldDeltas();
         if (fin != 0)
           fin->ransomTakings += x->ransomDemandRansom;
-        b->roundSums[0] += x->ransomDemandRansom;
+        b->roundIncome += x->ransomDemandRansom;
       }
       ev->stage = 3;
     } else if (d2_ClickId == 1) {
@@ -6108,12 +6108,12 @@ void he_RunRansomDemand(AIJOB *ev) {
         cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
       cm_BeginFieldBlock(b, b->id);
       cm_AddFieldValues(4, 1, 0x69,
-                        &x->ransomDemandRansom); /* 0x69: AIBLD.daySum */
+                        &x->ransomDemandRansom); /* 0x69: AIBLD.loot */
       cm_SendFieldDeltas();
       fin = gm_PlayerRecord(master);
       if (fin != 0)
         fin->ransomTakings += x->ransomDemandRansom;
-      b->roundSums[0] += x->ransomDemandRansom;
+      b->roundIncome += x->ransomDemandRansom;
       ev->stage = 3;
       return;
     }
@@ -6344,11 +6344,11 @@ void he_RunBurglary(AIJOB *ev) {
       }
       for (report = gm_Query(g->objList, 1, 0, ob_WEIHPLAKETTE_1); report != 0;
            report = gm_QueryNext()) {
-        if (report->reportBld == b->id)
+        if (report->report.bld == b->id)
           break;
       }
       if (report != 0)
-        know = (float)(report->reportKnow * 0.01);
+        know = (float)(report->report.know * 0.01);
       else
         know = 0.0f;
       if (0.001f > know)
@@ -6381,7 +6381,7 @@ void he_RunBurglary(AIJOB *ev) {
       cm_SendMoveGoodsUnchecked(master->netId, owner->netId, ai_OwnPlayer,
                                 money);
       cm_BeginFieldBlock(g, g->id);
-      cm_AddFieldValues(4, 1, 0x69, &money); /* 0x69: AIBLD.daySum */
+      cm_AddFieldValues(4, 1, 0x69, &money); /* 0x69: AIBLD.loot */
       cm_SendFieldDeltas();
       if (stall != 0) {
         if (store != 0) {
@@ -6408,7 +6408,7 @@ void he_RunBurglary(AIJOB *ev) {
       fin = gm_PlayerRecord(master);
       if (fin != 0)
         fin->burglaryTakings += money;
-      g->roundSums[0] += money;
+      g->roundIncome += money;
       if (AICHAR_IS_HUMAN(master->kind)) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_SPIELERVERSUCH_GELUNGEN,
@@ -6814,11 +6814,11 @@ void he_RunAmbush(AIJOB *ev) {
             party.fight.carts[k] = -1;
         }
         for (k = 0; k < n; k++) {
-          if (cartObj[k]->escort == 2 && n == 1) {
-            ai_ArmGateGuards(&party, cartObj[k]->escort);
+          if (cartObj[k]->cart.escort == 2 && n == 1) {
+            ai_ArmGateGuards(&party, cartObj[k]->cart.escort);
             ai_ArmGateGuards(&party, 1);
           } else
-            ai_ArmGateGuards(&party, cartObj[k]->escort);
+            ai_ArmGateGuards(&party, cartObj[k]->cart.escort);
         }
         party.fight.attackerBld = b->id;
         memcpy(party.fight.attackers, ev->ids, sizeof(ev->ids));
@@ -6891,7 +6891,7 @@ void he_AllocDueInOne(AIJOB *ev) {
    random(0x4b) + 100 * the start building's spy report on the target (object 0xca: (reportKnow + 100) / 100, else 1;
    10 with gm_AllowAll) against 125 * (1 + 0.01 * the target's skill 5): above it a fight party of kind 3 (variant 2:
    up to six living people of the target against up to six of the gang, in 30 minutes) is posted (stage 3), but with
-   no defender or no attacker the target is looted (cm_LootStock, the start building's roundSums[0] counts it, the
+   no defender or no attacker the target is looted (cm_LootStock, the start building's roundIncome counts it, the
    message boxes 0x1c54 to the owner and 0x1c55 to the event's character; stage 5); either way the spy report moves
    out of the start building. Not above it the attack fails (0x114b with the start building's fight role to the
    event's character, 0x1c56 to a player owner; stage 5). Stage 3 waits for the party's slot and keeps its id (stage
@@ -6949,10 +6949,10 @@ void he_RunAttack(AIJOB *ev) {
     home = gm_BuildQuery(1, 1, ev->raidStart);
     o = gm_Query(home->objList, 1, 0, ob_WEIHPLAKETTE_1);
     for (; o != 0; o = gm_QueryNext())
-      if (o->reportBld == b->id)
+      if (o->report.bld == b->id)
         break;
     if (o != 0)
-      chance = (float)((o->reportKnow + 100.0) * 0.01);
+      chance = (float)((o->report.know + 100.0) * 0.01);
     if (gm_AllowAll != 0)
       chance = 10.0f;
     if ((float)util_Random(0x4b) + chance * 100.0f > defence * 125.0f) {
@@ -6999,7 +6999,7 @@ void he_RunAttack(AIJOB *ev) {
         b = gm_BuildQuery(1, 1, ev->raidTarget);
         loot = cm_LootStock(b, home, &ai_Chars[ev->chr], &ai_Chars[b->owner]);
         if (home != 0)
-          home->roundSums[0] += loot;
+          home->roundIncome += loot;
         txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_OPFER, b, loot);
         he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0,
                                b->id, -1, 0, (char *)0);
@@ -8641,7 +8641,7 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   int waits[5];
   float price;
 
-  if (c->job24 != 0)
+  if (c->cart.job24 != 0)
     return;
   owner = gm_ObjectBuildingOwner(c);
   if (c->fill < util_Random(0x20) + 0x28) {
@@ -8652,37 +8652,37 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
     m.flags = 1;
     m.time = ai_Time_rec;
     gm_AddTime(&m.time, 0, 0, 10);
-    m.car = c->objId;
-    m.dst[0] = 5;
-    m.u.s.cost = 0;
-    m.n = 100 - c->fill;
+    m.repair.car = c->objId;
+    m.repair.mode = 5;
+    m.repair.cost = 0;
+    m.repair.n = 100 - c->fill;
     price = gm_ItemPrice(c->id, 100) * 0.008f;
     n = 100 - c->fill;
     cm_SendMoveGoods(-1, owner->netId, ai_OwnPlayer, (int)(n * price));
     cm_SendLongMessage(&m);
     return;
   }
-  p = rt_PointAt(c->route, c->routeIdx);
+  p = rt_PointAt(c->cart.route, c->cart.routeIdx);
   if (p == 0 || (at = gm_FindBuildingById(p->buildingId)) == 0)
     return;
-  if (c->routeIdx == 0) {
+  if (c->cart.routeIdx == 0) {
     waits[0] = 12;
     waits[1] = 8;
     waits[2] = 4;
     waits[3] = 2;
     waits[4] = 0;
-    if (++c->patrolWait < waits[c->patrolLevel])
+    if (++c->cart.patrolWait < waits[c->cart.patrolLevel])
       return;
-    c->patrolWait = 0;
+    c->cart.patrolWait = 0;
   }
   if (sv_IsCartAtDoor(c, at) != 0 &&
       (gm_IsType10(at) == 0 || c->ownerId == he_PatrolBuilding->id)) {
-    count = rt_PointCount(c->route);
-    n = c->routeIdx + 1;
+    count = rt_PointCount(c->cart.route);
+    n = c->cart.routeIdx + 1;
     if (n >= count)
       n = 0;
     cm_BeginFieldBlock(c, c->objId);
-    cm_AddFieldValue(4, 1, (char *)&c->routeIdx - cm_FieldObject, &n);
+    cm_AddFieldValue(4, 1, (char *)&c->cart.routeIdx - cm_FieldObject, &n);
     ev->exSlot = cm_SendFieldValues();
     return;
   }
@@ -8736,8 +8736,8 @@ void he_RunPatrolEvent(AIJOB *e) {
       return;
     he_PatrolBuilding = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
     for (g = gm_Query(0, 2, 7, 4, 0x1d); g != 0; g = gm_QueryNext()) {
-      if (g->route != 0 && (g->flags20 & 1) == 0 && (g->flags13 & 0x20) == 0 &&
-          g->patrolOn != 0)
+      if (g->cart.route != 0 && (g->cart.flags20 & 1) == 0 && (g->flags13 & 0x20) == 0 &&
+          g->cart.patrolOn != 0)
         he_PatrolStep(e, g);
     }
     e->end = ai_Time_rec;

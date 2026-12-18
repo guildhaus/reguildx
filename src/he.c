@@ -180,7 +180,7 @@ void he_AllocNone(AIJOB *e) {
   char buf[256];
 
   sprintf(buf, "he_AllocNone(): Invalid HE-Type : %i, von Spieler %s", e->kind,
-          ai_Chars[e->chr].name);
+          ai_Chars[e->chr].first);
 }
 /* 0x53d470, the run handler of an event of an unknown type (debug text only) */
 
@@ -188,7 +188,7 @@ void he_RunNone(AIJOB *e) {
   char buf[256];
 
   sprintf(buf, "he_RunNone(): Invalid HE-Type : %i, von Spieler %s", e->kind,
-          ai_Chars[e->chr].name);
+          ai_Chars[e->chr].first);
 }
 /* 0x53d4b0, the init of the event module: registers the alloc / run handlers of the types 0 and 1, runs the init of the other event modules (0x553060 .. 0x573260; non 0 = failed) and clears the tables */
 
@@ -969,7 +969,7 @@ void he_AddEventGfxInfo(AIJOB *ev) {
       he_CreateGfxInfo(ev, "he_saege_hammer_gold", b->object);
     break;
   case HE_GEB_RAUM_UPGRADEN:
-    b = gm_FindBuildingById(ev->bldId);
+    b = gm_FindBuildingById(ev->upgradeBld);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_plus_hammer", b->object);
     break;
@@ -984,7 +984,7 @@ void he_AddEventGfxInfo(AIJOB *ev) {
       he_CreateGfxInfo(ev, "he_fernglas", b->object);
     break;
   case HE_PAMPHLET:
-    ch = (unsigned short *)gm_FindChar(ev->idbc);
+    ch = (unsigned short *)gm_FindChar(ev->tributeChr);
     if (ch != 0 && *ch == ai_PlayerId && d3_CurrentScene == 0) {
       o = d3_FindObject(0, 0x40, 0, "ob_SCHWARZES_BRETT");
       if (o != 0)
@@ -1000,13 +1000,13 @@ void he_AddEventGfxInfo(AIJOB *ev) {
     }
     break;
   case HE_PRUEGEL:
-    b = gm_FindBuildingById(ev->bldd0);
+    b = gm_FindBuildingById(ev->brawlMeet);
     if (b != 0 && b->object != 0)
       he_CreateGfxInfo(ev, "he_schlaege", b->object);
     break;
   case HE_PRODUKTION:
     if (ev->chr == ai_PlayerId && ev->argc8 != 0) {
-      b = gm_FindBuildingById(ev->idbc);
+      b = gm_FindBuildingById(ev->prodBld);
       if (b != 0 && b->object != 0)
         he_CreateGfxInfo(ev, "he_ausrufezeichen", b->object);
     }
@@ -1373,7 +1373,7 @@ void he_ClearInnDarkCorner(void) {
   while (f != 0) {
     r = gm_Query(f->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
     if (r != 0 && (r = gm_Query(r->list, 1, 0, ob_DUNKLE_ECKE)) != 0 &&
-        ai_Time_rec.year - r->cornerYear > 1) {
+        ai_Time_rec.year - r->corner.cornerYear > 1) {
       int arg
           [5]; /* the 0x14-byte record cm_SendScriptMessage copies; arg[4] left unset */
 
@@ -1444,7 +1444,7 @@ void he_TopUpCharMoney(void) {
 #define HE_OFFER_FOUND(group)                                                  \
   do {                                                                         \
     amt = gm_EquipmentValue(b, 100) * 2;                                       \
-    title = gm_TitleNumber(group, bt->cap247 * 2 - 1);                         \
+    title = gm_TitleNumber(group, bt->level * 2 - 1);                         \
   } while (0)
 
 /* the offer without a building: twice the value of the building kind bk, the title (group, rank) */
@@ -2105,25 +2105,25 @@ void he_InnReport(void) {
       none = 0;
       noneW = 0;
       if (AICHAR_IS_HUMAN(ai_Chars[owner].kind) &&
-          b->inn.guests > 0) {
-        served = b->inn.served;
-        guests = b->inn.guests;
+          b->guests > 0) {
+        served = b->served;
+        guests = b->guests;
         if ((double)served / guests < 0.5) {
-          txt_Format(buf1, TXT_MN_VERZEHR_EVENT, b, guests, b->inn.takings);
+          txt_Format(buf1, TXT_MN_VERZEHR_EVENT, b, guests, b->takings);
           he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, buf1, 0, 0x5fc,
                                  b->id, -1, 0, "_NACHRICHTEN_HS_82");
         } else {
-          txt_Format(buf2, TXT_MN_VERZEHR_ERGEBNIS, b, guests, b->inn.takings);
+          txt_Format(buf2, TXT_MN_VERZEHR_ERGEBNIS, b, guests, b->takings);
           he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, buf2, 0, 0x5fc,
                                  b->id, -1, 0, "");
         }
       }
       cm_BeginFieldBlock(b, b->id);
-      cm_AddFieldDelta(4, 1, (char *)&b->inn.lastTakings - cm_FieldObject,
-                       &b->inn.takings);
-      cm_AddFieldDelta(4, 1, (char *)&b->inn.takings - cm_FieldObject, &none);
-      cm_AddFieldDelta(2, 1, (char *)&b->inn.served - cm_FieldObject, &noneW);
-      cm_AddFieldDelta(2, 1, (char *)&b->inn.guests - cm_FieldObject, &noneW);
+      cm_AddFieldDelta(4, 1, (char *)&b->lastTakings - cm_FieldObject,
+                       &b->takings);
+      cm_AddFieldDelta(4, 1, (char *)&b->takings - cm_FieldObject, &none);
+      cm_AddFieldDelta(2, 1, (char *)&b->served - cm_FieldObject, &noneW);
+      cm_AddFieldDelta(2, 1, (char *)&b->guests - cm_FieldObject, &noneW);
       cm_SendFieldDeltas();
     }
   }

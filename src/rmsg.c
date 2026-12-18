@@ -876,9 +876,9 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    o = gm_FindObjectInst(j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    o = gm_FindObjectInst(j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
@@ -895,7 +895,7 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   j = js[r];
   o = os[r];
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   v = (unsigned char)(o->fill * ((util_Random(0x23) + 0x3c) * 0.01f));
   cm_BeginFieldBlock(o, o->objId);
   cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, fill), &v);
@@ -930,9 +930,9 @@ int ai_MsgJobTime(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    o = gm_FindObjectInst(j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    o = gm_FindObjectInst(j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
@@ -955,7 +955,7 @@ int ai_MsgJobTime(G14MSG *m) {
   cm_SendMoveObject(-1, -1, o->objId);
   cm_SendExSetHE(-1, j);
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
@@ -985,9 +985,9 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
   if (c == 0)
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    gm_FindById(0, &o, 0, j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if (w->type == gb_KONTOR || u->type == gb_KONTOR) {
@@ -1004,7 +1004,7 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
   j = js[n];
   o = os[n];
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                ai_PlayerSlotsArr[w->playerSlot].name, ai_PlayerSlotsArr[0].name,
@@ -1037,9 +1037,9 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    gm_FindById(0, &o, 0, j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if ((w != 0 && u != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
@@ -1059,7 +1059,7 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
   j = js[n];
   o = os[n];
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
@@ -1091,9 +1091,9 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    gm_FindById(0, &o, 0, j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if ((w != 0 && u != 0 && w->type != gb_KONTOR) || u->type != gb_KONTOR) {
@@ -1111,7 +1111,7 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
   j = js[n];
   o = os[n];
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, w, u, s);
     he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
@@ -1134,9 +1134,9 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
   if (c == 0)
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    gm_FindById(0, &o, 0, j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if (w->type != gb_KONTOR || u->type != gb_KONTOR) {
@@ -1154,7 +1154,7 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
   j = js[n];
   o = os[n];
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, w, u, s);
     he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
@@ -1184,9 +1184,9 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    gm_FindById(0, &o, 0, j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if ((u != 0 && w != 0 && w->type == gb_KONTOR) || u->type == gb_KONTOR) {
@@ -1205,7 +1205,7 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
   j = js[n];
   o = os[n];
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {
     if (w->type == gb_KONTOR)
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
@@ -1236,9 +1236,9 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
   if (c == 0)
     return 1;
   for (j = he_FindEvent(1, 0, HE_TRANSPORT); j != 0 && n < 8; j = he_NextEvent()) {
-    gm_FindById(0, &o, 0, j->u.id);
-    if (o != 0 && o->fightSide == c->id) {
-      gm_FindById(&u, 0, 0, j->id3);
+    gm_FindById(0, &o, 0, j->transportCart);
+    if (o != 0 && o->holderId == c->id) {
+      gm_FindById(&u, 0, 0, j->transportGoal);
       gm_FindById(&w, 0, 0, j->id2);
       if ((u != 0 && gm_IsHomeType(u)) || (w != 0 && gm_IsHomeType(w))) {
         if (w->type == gb_KONTOR || u->type == gb_KONTOR) {
@@ -1256,7 +1256,7 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
   j = js[n];
   o = os[n];
   gm_FindById(&w, 0, 0, j->id2);
-  gm_FindById(&u, 0, 0, j->id3);
+  gm_FindById(&u, 0, 0, j->transportGoal);
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                ai_PlayerSlotsArr[w->playerSlot].name, ai_PlayerSlotsArr[0].name, s,
@@ -1407,13 +1407,13 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
     msg.type = HE_RANDOM_GESELLE;
     msg.fromId = b->id;
     msg.flags = 1;
-    msg.n = msg.fromId;
+    msg.freeBuilding.bld = msg.fromId;
     msg.to = ai_Chars[ai_PlayerId].netId;
     msg.time = ai_Time_rec;
     /* the text id at 0x64 is the message's 16-bit news text field (freeBuilding.textId) */
     msg.freeBuilding.textId = m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS;
-    msg.car = c->netId;
-    msg.ch = e->objId;
+    msg.freeBuilding.chr = c->netId;
+    msg.freeBuilding.obj = e->objId;
     cm_SendLongMessage(&msg);
     return 0;
   }
@@ -1450,7 +1450,7 @@ int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
   }
   if (b == 0 || p == 0)
     return 0x400;
-  s = 0xfc - p->sk81;
+  s = 0xfc - p->skills[1];
   if (s <= 0)
     return 0x400;
   cm_SendAddSkill(p->netId, 1, (signed char)min(s, util_Random(10) + 5));
@@ -1489,7 +1489,7 @@ int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
   }
   if (b == 0 || p == 0)
     return 0x400;
-  s = p->sk81;
+  s = p->skills[1];
   if (s <= 0)
     return 0x400;
   cm_SendAddSkill(p->netId, 1, -(signed char)min(s, util_Random(10) + 5));
@@ -1686,7 +1686,7 @@ int ai_MsgLoseGood(G14MSG *m) {
   c = gm_FindChar(m->id);
   if (c == 0)
     return 1;
-  if (util_Random(0x100) < (unsigned short)c->sk82)
+  if (util_Random(0x100) < (unsigned short)c->skills[2])
     return 0x400;
   if (ai_InventoryHas(c, ob_KRISTALLKUGEL))
     return 0x400;
@@ -1713,7 +1713,7 @@ int ai_MsgRewardPct1to3Skill82Type39(G14MSG *m) {
   c = gm_FindChar(m->id);
   if (c == 0)
     return 1;
-  if (util_Random(0x100) > (unsigned short)c->sk82)
+  if (util_Random(0x100) > (unsigned short)c->skills[2])
     return 0x400;
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);

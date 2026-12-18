@@ -227,7 +227,7 @@ typedef struct
   int control; /* 0x0, the row's text control (d2_GetWinObj) */
   AIJOB *sale; /* 0x4, the building's sale event (kind 0x1b) */
   AIBLD *bld;  /* 0x8, the building */
-  int flags; /* 0xc, its flags5aw when the row was built (a change rebuilds the list) */
+  int flags; /* 0xc, its flags5a when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 void ai_OpenAmountKindMenu(void);
 void ai_OpenAgendaMenu(void);
@@ -271,12 +271,12 @@ typedef struct
     LCCARTROW { /* 0xf0 bytes, a cart row of the transport window (ai_TransportWindow's 16) */
   AIOBJ *cart; /* 0x00, the cart, 0: a free row */
   AIJOB *
-      job; /* 0x04, its running transport order (event 0xf, AIJOB.u.id the cart's objId) */
+      job; /* 0x04, its running transport order (event 0xf, AIJOB.transportCart the cart's objId) */
   int selected; /* 0x08, picked for the buttons (a click on the cart picture toggles it) */
   int pic;       /* 0x0c, the cart picture (0x4ae + the cart's kind) */
   int win;       /* 0x10, the child window its goods sit in */
   int slider;    /* 0x14, the fill bar (AIOBJ.fill) */
-  int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.escort, its caption the escort's fee */
+  int escortPic; /* 0x18, the escort picture 0x5e8 + AIOBJ.cart.escort, its caption the escort's fee */
   int label; /* 0x1c, the route label (patrol on / off text); a click edits the route */
   AIRECIPE goods; /* 0x20, not read by the window */
   int goodsCtl
@@ -1146,8 +1146,8 @@ int ai_ChooseProfessionWindow(AICHAR *parent, AICHAR *child) {
                       (i - 1) / 5 * rowH + dx + 0x64, i + 0x5a1, d2_LastWindow);
     d2_Objs_ptr[pic].interactive = 1;
     d2_Objs_ptr[pic].style = 3;
-    strcpy(d2_Objs_ptr[pic].caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + i]);
-    d2_Objs_ptr[pic].capfont = 0x56;
+    strcpy(d2_Objs_ptr[pic].u.caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + i]);
+    d2_Objs_ptr[pic].u.capfont = 0x56;
   }
   ret = 0;
   while (sv_RunFrame(ai_ChooseProfessionWindow, sv_FrameMask) != 0) {
