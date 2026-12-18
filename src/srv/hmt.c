@@ -40,10 +40,10 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   int i, j, k;
 
   if (type == 0x15) {
-    c->flags1cc |= 0x1000;
+    c->flags1cc |= AI_CHF2_HISTEVENT;
     amt_SetEventOwner(c->netId);
   } else {
-    c->flags1cc |= 0x2000;
+    c->flags1cc |= AI_CHF2_HISTPERSON;
     amt_SetPersonOwner(c->netId);
   }
   c->age = v;
@@ -72,7 +72,7 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   gm_AddObjekt(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
                HMT_START_MONEY);
   util_Random(2); /* the server keeps no records, names, news or heads */
-  c->kind = 3;
+  c->kind = AICHAR_CITIZEN;
 }
 
 /* removed by /OPT:REF: the image holds the double 0.2 at server:0x10024830, right after hmt's 210.0f (hmt_Create's,

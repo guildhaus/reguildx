@@ -83,12 +83,12 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
       break;
   if (n == 0x300) {
     for (n = 0; n < 0x300; n++)
-      if (ai_Chars[n].kind == 0x0f)
+      if (ai_Chars[n].kind == AICHAR_DEAD)
         break;
     if (n == 0x300)
       return 0xffff;
   }
-  if (ai_Chars[n].kind == 0x0f)
+  if (ai_Chars[n].kind == AICHAR_DEAD)
     ai_CharCount--;
   c = &ai_Chars[n];
   memset(c, 0, sizeof(AICHAR));
@@ -108,7 +108,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->id = (unsigned short)n;
 #endif
   c->netId = ai_NextObjectId;
-  c->kind = 0;
+  c->kind = AICHAR_WORKER;
   c->v1f0 = 0;
   c->partner = -1;
   c->b215 = 0;
@@ -173,7 +173,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   if (place != 0)
     gm_AddObjekt(place->objId, m->proto.plr.id, 2);
   gm_RefreshGoodsLists(ai_OwnPlayer);
-  c->flags1cc |= 4;
+  c->flags1cc |= AI_CHF2_ALCHEMIST;
   return c->id;
 }
 #ifndef REGUILD_TARGET_server /* server.dll sends no alchemist message: the clients do (the server has the handlers) */
@@ -254,8 +254,8 @@ int ahm_AddPlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
 #ifdef REGUILD_TARGET_server
       m->nextObjectId = ai_NextObjectId; /* the server hands out the ids */
 #else
-      if (net_Conn_rec.s !=
-          INVALID_SOCKET) /* a network game: the server's id counter wins */
+      /* a network game: the server's id counter wins */
+      if (NET_ONLINE())
         ai_NextObjectId = m->nextObjectId;
 #endif
       r->slots[i].id = m->id;

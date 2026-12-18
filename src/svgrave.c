@@ -978,10 +978,10 @@ int ai_GraveMoveConfirm(AIBLD *rec, int from, unsigned char entry, int to) {
             sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer)) {
           h = gv_OrderMoveGrave(&ai_Chars[ai_PlayerId], to, rec, from, entry,
                                 cost);
-          while (h != -1 && cm_GetSlotState(h) == 0)
+          while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           sv_FrameMask = 0x677c7;
-          if (cm_GetSlotState(h) == 2) {
+          if (cm_GetSlotState(h) == CM_SLOT_REFUSED) {
             txt_Format(buf, TXT_MN_LIEGEPLAN_GRAEBER_BELEGT,
                        TXT_MN_LIEGEPLAN_UMBETTEN_HEAD, ai_GraveNames[to]);
             sv_MessageBox((intptr_t)buf, 0x100);
@@ -1141,10 +1141,10 @@ int ai_GraveRentConfirm(AIBLD *rec, int size) {
         if (cost == 0 ||
             sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer)) {
           h = gv_OrderReserveGrave(&ai_Chars[ai_PlayerId], rec, size, 10, cost);
-          while (h != -1 && cm_GetSlotState(h) == 0)
+          while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           sv_FrameMask = 0x677c7;
-          if (cm_GetSlotState(h) == 2) {
+          if (cm_GetSlotState(h) == CM_SLOT_REFUSED) {
             txt_Format(buf, TXT_MN_LIEGEPLAN_GRAEBER_BELEGT,
                        (rec->owner == ai_PlayerId) +
                            TXT_MN_LIEGEPLAN_MIETEN_HEAD,
@@ -1279,7 +1279,7 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
           msg.graveWork.index = pick->index;
           msg.ids[0] = c->netId;
           h = cm_SendLongMessage(&msg);
-          while (h != -1 && cm_GetSlotState(h) == 0)
+          while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           r = 1;
           sv_PopRequest = 1;
@@ -1352,7 +1352,7 @@ int ai_GraveRaiseHelper(AIBLD *rec, GVPICK *pick) {
         } else {
           h = gv_OrderRaiseDead(rec, pick->entry->size, pick->index, pick->id,
                                 0x1c);
-          while (h != -1 && cm_GetSlotState(h) == 0)
+          while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           c = (AICHAR *)cm_GetSlotValue(h);
           if (c != 0) {
@@ -1540,7 +1540,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
           msg.ids[j] = -1;
         if (k != 0) {
           h = cm_SendLongMessage(&msg);
-          while (h != -1 && cm_GetSlotState(h) == 0)
+          while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           sv_FrameMask = 0x677c7;
           sv_ClearSelection();
@@ -1697,7 +1697,7 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   cost[2] = 8;
   out->graveId = w->items[w->selected].grave->id;
   out->grave = *w->items[w->selected].grave;
-  if (ai_Chars[ai_PlayerId].flags1cc & 8) {
+  if (ai_Chars[ai_PlayerId].flags1cc & AI_CHF2_BLOODFEUD_USED) {
     sv_MessageBoxGreen((intptr_t)txt_Ptrs[TXT_MN_SEANCE_UEBERSCHRIFT],
                        (intptr_t)txt_Ptrs[TXT_MN_SEANCE_BEREITS_ANGEWENDET], 0);
     return 0;
@@ -2121,7 +2121,7 @@ void ai_GraveSeance(AIBLD *rec) {
     picked = ai_SeancePick(rec, &w, &out);
     d2_CloseView(w.win);
     if (picked != 0) {
-      cm_SendSetField(ai_Chars[ai_PlayerId].netId, 0x1cc, 4, SEANCE_HELD, 0);
+      cm_SendSetField(ai_Chars[ai_PlayerId].netId, AI_FIELD(AICHAR, flags1cc), 4, SEANCE_HELD, 0);
       if (out.cost != 0)
         gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -out.cost);
       switch (out.kind) {
@@ -2347,7 +2347,7 @@ void ai_GraveHauntContact(AIBLD *rec) {
             msg.arg[0] = pick;
           }
           id = cm_SendLongMessage(&msg);
-          while (id != -1 && cm_GetSlotState(id) == 0)
+          while (id != -1 && cm_GetSlotState(id) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           sv_FrameMask = 0x677c7;
           sv_PopRequest = 1;
@@ -2457,7 +2457,7 @@ void ai_GraveAgeContact(AIBLD *rec) {
               msg.arg[0] = pick;
             }
             id = cm_SendLongMessage(&msg);
-            while (id != -1 && cm_GetSlotState(id) == 0)
+            while (id != -1 && cm_GetSlotState(id) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x20007);
             sv_FrameMask = 0x677c7;
             txt_Format(line, TXT_MN_ALTERN_LASSEN_FEEDBACK, f->id);
@@ -2901,7 +2901,7 @@ void ai_GraveyardChatter(AIBLD *unused) {
     return;
   for (slot = ai_SceneCharsEntries; (int)slot < (int)(ai_SceneCharsEntries + 0x20); slot++) {
     c = *slot;
-    if (c != 0 && c->kind == 0x14 && c->scene != 0 &&
+    if (c != 0 && c->kind == AICHAR_UNDEAD && c->scene != 0 &&
         (void *)c->scene->scene == (void *)d3_DefaultScene)
       list[cnt++] = c;
   }

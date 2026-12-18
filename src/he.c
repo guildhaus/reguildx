@@ -446,7 +446,7 @@ void he_SetBarEnabled(int state) {
 #define HE_PAUSES(e)                                                           \
   ((e) != 0 &&                                                                 \
    ((e)->kind == 0x11 && ((e)->modes & 0x40) != 0 || (e)->kind == 0x87) &&     \
-   (ai_GameFlags & 4) ==                                                       \
+   (ai_GameFlags & GAME_NETWORK) ==                                                       \
        0) /* the event pauses the game while its window is active (kinds 0x11 with mode 0x40, 0x87; not with game flag 4) */
 
 /* 0x53daf0, picks the active event window (he_ActiveSlot): drops the active slot whose object is no longer checked (hides
@@ -993,7 +993,7 @@ void he_AddEventGfxInfo(AIJOB *ev) {
     break;
   case HE_BARDE:
     if (ev->stage == 2 && d3_CurrentScene == 0 &&
-        (ai_Chars[ai_PlayerId].flags1c8 & 0x20000) == 0) {
+        (ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BARD_SONG) == 0) {
       o = d3_FindObject(0, 0x40, 0, "ob_TRIBUENE");
       if (o != 0)
         he_CreateGfxInfo(ev, "he_ausrufezeichen", o);
@@ -1052,7 +1052,7 @@ void he_RecheckEventPerson(AIJOB *ev) {
 
   if (us == 0xffff)
     return;
-  if (ai_Chars[us].netId != ev->netId || ai_Chars[us].kind == 0xf)
+  if (ai_Chars[us].netId != ev->netId || ai_Chars[us].kind == AICHAR_DEAD)
     goto reset;
   if (ai_Chars[us].health > 0)
     return;
@@ -1346,7 +1346,7 @@ void he_InnStaffLeave(void) {
       p = r->seats;
       for (k = 4; k != 0; k--) {
         if (*p != -1 &&
-            ((o = gm_FindChar(*p)) == 0 || o->health == 0 || o->kind == 0xf)) {
+            ((o = gm_FindChar(*p)) == 0 || o->health == 0 || o->kind == AICHAR_DEAD)) {
           G17TABLEMSG arg;
 
           arg.op = 'leav';
@@ -1398,15 +1398,15 @@ void he_TopUpCharMoney(void) {
     level = (ai_Difficulty * 5 + 0x14) * 0x640;
     n = 0;
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].kind == 5) {
+      if (ai_Chars[i].kind == AICHAR_COMPUTER) {
         have = gm_GetGoodsValue(&ai_Chars[i]);
         if (have < level) {
           slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_OwnPlayer,
                                   level - have);
           n++;
         }
-      } else if (ai_Chars[i].kind == 4 ||
-                 (ai_Chars[i].kind == 2 &&
+      } else if (ai_Chars[i].kind == AICHAR_FOUNDER ||
+                 (ai_Chars[i].kind == AICHAR_MASTER &&
                   ai_Time_rec.year % 4 == (int)(ai_Chars[i].netId & 3))) {
         have = gm_GetGoodsValue(&ai_Chars[i]);
         if (have < level) {
@@ -1417,7 +1417,7 @@ void he_TopUpCharMoney(void) {
       }
       if (n >= 0x20 && slot != -1) {
         do {
-          if (cm_GetSlotState(slot) != 0)
+          if (cm_GetSlotState(slot) != CM_SLOT_PENDING)
             break;
           sv_PumpNet();
         } while (1);
@@ -1460,11 +1460,11 @@ void he_TopUpCharMoney(void) {
    live ranges there another way */
 #define HE_SEND_FOUNDER(rnd, extra)                                            \
   {                                                                            \
-    slot = cm_SendCreateCharacter(4, -1, -1, util_Random(4) + 0xf, -1, title,  \
+    slot = cm_SendCreateCharacter(AICHAR_FOUNDER, -1, -1, util_Random(4) + 0xf, -1, title,  \
                                   0, rnd);                                     \
-    while (slot != -1 && cm_GetSlotState(slot) == 0)                           \
+    while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)                           \
       sv_PumpNet();                                                            \
-    if (cm_GetSlotState(slot) == 1) {                                          \
+    if (cm_GetSlotState(slot) == CM_SLOT_DONE) {                                          \
       int two;                                                                 \
       two = 2;                                                                 \
       c = (AICHAR *)cm_GetSlotValue(slot);                                     \
@@ -2104,7 +2104,7 @@ void he_InnReport(void) {
     if (owner != 0xffff && (b->flags5a & 1) == 0) {
       none = 0;
       noneW = 0;
-      if ((ai_Chars[owner].kind == 6 || ai_Chars[owner].kind == 7) &&
+      if (AICHAR_IS_HUMAN(ai_Chars[owner].kind) &&
           b->inn.guests > 0) {
         served = b->inn.served;
         guests = b->inn.guests;
@@ -2289,11 +2289,11 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
     m.flags = 2;
     m.arg[0] = c->netId;
     cm_SendLongMessage(&m);
-    if (boss->kind != 6 && boss->kind != 7)
+    if (!AICHAR_IS_HUMAN(boss->kind))
       return;
     if (quiet != 0)
       return;
-    if (c->kind == 0x14) {
+    if (c->kind == AICHAR_UNDEAD) {
       txt_Format(buf, TXT_NEV_GEHILFE_TOT, c->id, bld);
       he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1,
                              0, "_NACHRICHTEN_FRIEDHOF_05");
@@ -2310,21 +2310,21 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
     sv_MoveToGroup(0, 0, c->id, 0);
     if (c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
-    cm_SendSetField(c->netId, 0x1c8, 4, 0x800, 0);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, 0);
     if (obj == -1)
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
     else
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Unfall");
-    if (boss->kind != 6 && boss->kind != 7)
+    if (!AICHAR_IS_HUMAN(boss->kind))
       return;
     txt_Format(buf, TXT_NEV_ARBEITER_UNFALL_GEHT, c->id, bld);
     he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1, 0,
                            "_NACHRICHTEN_HS_61");
     return;
   }
-  if (boss->kind != 6 && boss->kind != 7)
+  if (!AICHAR_IS_HUMAN(boss->kind))
     return;
-  if (c->kind == 0x14) {
+  if (c->kind == AICHAR_UNDEAD) {
     txt_Format(buf, TXT_NEV_GEHILFE_UNFALL, c->id, bld);
     he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1, 0,
                            "_NACHRICHTEN_FRIEDHOF_04");
@@ -2348,7 +2348,7 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
   float half;
 
   if (value <= 0.0f) {
-    if (boss->kind == 6 || boss->kind == 7) {
+    if (AICHAR_IS_HUMAN(boss->kind)) {
       txt_Format(buf, TXT_NEV_ARBEITER_KRANK_TOD, c->id, bld);
       he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1,
                              0, 0);
@@ -2376,14 +2376,14 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
     else
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Unfall");
-    if (boss->kind != 6 && boss->kind != 7)
+    if (!AICHAR_IS_HUMAN(boss->kind))
       return;
     txt_Format(buf, TXT_NEV_ARBEITER_KRANK_GEHT, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
     he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1, 0,
                            0);
     return;
   }
-  if (boss->kind != 6 && boss->kind != 7)
+  if (!AICHAR_IS_HUMAN(boss->kind))
     return;
   txt_Format(buf, TXT_NEV_ARBEITER_KRANK, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
   he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1, 0,

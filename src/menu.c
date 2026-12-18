@@ -606,7 +606,7 @@ int ai_LoadGameWindow(void) {
                   0x101) != 0) {
             sprintf(path, "Gamedata\\Saves\\%s.SAV", slots[i].req.name);
             strcpy(main_NetSaveName_str, path);
-            ai_GameFlags = 10;
+            ai_GameFlags = (GAME_LOADED | GAME_SINGLE);
             sv_PopRequest = 1;
             ret = 1;
           }
@@ -862,7 +862,7 @@ int ai_SaveNameWindow(int *image) {
               memset(&rec, 0, sizeof rec);
               rec.slot = i;
               strcpy(rec.name, slots[i].req.title);
-              cm_SendExSysMessage(0xf, &rec);
+              cm_SendExSysMessage(CMSYS_SAVE_REQUEST, &rec);
             }
             sv_PopRequest = 1;
           }

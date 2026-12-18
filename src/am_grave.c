@@ -71,7 +71,7 @@ AICHAR *ai_PickRandomBuildingChar(AIBLD *b) {
   for (i = 0; i < 768; i++) {
     if (n >= 8)
       break;
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind == 0x14 &&
+    if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind == AICHAR_UNDEAD &&
         ai_Chars[i].bld == b && ai_Chars[i].health > 0 &&
         ai_Chars[i].jobKind != HE_SPUK && ai_Chars[i].jobKind != HE_TREFFEN &&
         ai_Chars[i].jobKind != HE_HAUCH_DES_VERFALLS && ai_Chars[i].jobKind != HE_PAKT_MIT_DEM_TOD)
@@ -317,7 +317,7 @@ int ai_DecideGraveyardOwner(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return 0;
   if (a != 0x3d && a != 0)
     return 0;
-  if (p->kind == 3)
+  if (p->kind == AICHAR_CITIZEN)
     return 0;
   if (!gm_TitleJob(p->id, 0xd))
     return 0;
@@ -379,10 +379,10 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return 0;
   if (ai_Time_rec.year % 3 != p->netId % 3)
     return 0;
-  if (p->kind != 5) {
+  if (p->kind != AICHAR_COMPUTER) {
     q = gm_FindChar(p->relatives[0]);
     if (q != 0) {
-      if (q->kind == 5)
+      if (q->kind == AICHAR_COMPUTER)
         return 0;
       if (q->sex == 0 && ai_WorksForMaster(q) != 0)
         return 0;

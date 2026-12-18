@@ -539,7 +539,7 @@ int ai_AccusationWindow(AICHAR *me, ORDMSG *m) {
   LCAMOUNTROW rows[0x20];
 
   ret = 0x20;
-  if (me->kind != 6 && me->kind != 7) {
+  if (!AICHAR_IS_HUMAN(me->kind)) {
     if (me->officeKind == 0xd)
       return 0x60;
     ch = gm_FindChar(m->target);
@@ -629,7 +629,7 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
   LCAMOUNTROW rows[0x20];
 
   ret = 0x20;
-  if (me->kind != 6 && me->kind != 7) {
+  if (!AICHAR_IS_HUMAN(me->kind)) {
     if (me->officeKind == 0xd)
       return 0x60;
     ch = gm_FindChar(m->target);
@@ -717,7 +717,7 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch) {
       continue;
     if (ch->netId == offices[i].owner) {
       cm_SendRelations(me->netId, offices[i].owner, 100, 1);
-      if (ch->kind == 6 || ch->kind == 7) {
+      if (AICHAR_IS_HUMAN(ch->kind)) {
         txt_Format(text, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_1, me->id);
         he_ShowNews(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_05");
       }
@@ -726,14 +726,14 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch) {
       if (holder == 0)
         continue;
       cm_SendRelations(me->netId, offices[i].owner, -20, 1);
-      if (holder->kind == 6 || holder->kind == 7) {
+      if (AICHAR_IS_HUMAN(holder->kind)) {
         txt_Format(news, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_2, me->id, ch->id,
                    me->id);
         he_ShowNews(holder->netId, -1, news, 0, 0x5fb, "_NACHRICHTEN_NEU_06");
       }
     }
   }
-  cm_SendSetField(me->netId, 0x1cc, 4, 0x80000, 0);
+  cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_INTERROGATED, 0);
 }
 
 /* 0x5ce610, the interrogation order's ask (ord.c, the callers push (c, m)): the AI (not kind 6) interrogates the
@@ -752,8 +752,8 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
   int no;
   int ret;
 
-  if (me->kind != 6) {
-    if ((me->flags1cc & 0x80000) != 0)
+  if (me->kind != AICHAR_PLAYER) {
+    if ((me->flags1cc & AI_CHF2_INTERROGATED) != 0)
       return 0x20;
     ch = gm_FindChar(m->target);
     if (ch == 0)
@@ -765,7 +765,7 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1cc & 0x80000) != 0) {
+  if ((me->flags1cc & AI_CHF2_INTERROGATED) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -820,7 +820,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
 
   ch = chp;
   ret = 0x22;
-  if (ch->kind != 6 && ch->kind != 7)
+  if (!AICHAR_IS_HUMAN(ch->kind))
     return 0x20;
   i = amt_GetFirstOffice(ch->officeKind, &out);
   if (i == 0)
@@ -878,8 +878,8 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   int slot;
   int ret;
 
-  if (me->kind != 6) {
-    if ((me->flags1cc & 0x40000) != 0)
+  if (me->kind != AICHAR_PLAYER) {
+    if ((me->flags1cc & AI_CHF2_DISMISSAL_USED) != 0)
       return 0x20;
     if (me->money < 8)
       return 0x20;
@@ -893,8 +893,8 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
     amt_SendOfficeMessage(office.idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
                           0xff);
     gm_SendMoneyDelta(me->netId, -8);
-    cm_SendSetField(me->netId, 0x1cc, 4, 0x40000, 0);
-    if (ch->kind == 6 || ch->kind == 7) {
+    cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
+    if (AICHAR_IS_HUMAN(ch->kind)) {
       txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id,
                  ch->sex == 0 ? TXT_AEMTER_MAENNLICH
                               : ch->officeKind + TXT_AEMTER_WEIBLICH);
@@ -904,7 +904,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1cc & 0x40000) != 0) {
+  if ((me->flags1cc & AI_CHF2_DISMISSAL_USED) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -931,12 +931,12 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
         amt_SendOfficeMessage(office.idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
                               0xff);
         gm_SendMoneyDelta(me->netId, -8);
-        slot = cm_SendSetField(me->netId, 0x1cc, 4, 0x40000, 0);
-        while (slot != -1 && cm_GetSlotState(slot) == 0)
+        slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
+        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
           sv_PumpNet();
         sv_PopRequest = 1;
         ret = 0x91;
-        if (ch->kind == 6 || ch->kind == 7) {
+        if (AICHAR_IS_HUMAN(ch->kind)) {
           txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id,
                      ch->sex == 0 ? TXT_AEMTER_MAENNLICH
                                   : ch->officeKind + TXT_AEMTER_WEIBLICH);
@@ -991,8 +991,8 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   int slot;
   int ret;
 
-  if (me->kind != 6) {
-    if ((me->flags1c8 & 0x100) != 0)
+  if (me->kind != AICHAR_PLAYER) {
+    if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
       return 0x20;
     if (me->money < 4)
       return 0x20;
@@ -1006,7 +1006,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1c8 & 0x100) != 0) {
+  if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -1030,7 +1030,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes && sv_CheckMoney(me, 4) != 0) {
         slot = ai_SendInterrogationRefusal(me, ch, 1);
-        while (slot != -1 && cm_GetSlotState(slot) == 0)
+        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
           sv_PumpNet();
         sv_PopRequest = 1;
         ret = 0x91;
@@ -1058,8 +1058,8 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   int slot;
   int ret;
 
-  if (me->kind != 6) {
-    if ((me->flags1c8 & 0x100) != 0)
+  if (me->kind != AICHAR_PLAYER) {
+    if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
       return 0x20;
     if (me->money < 4)
       return 0x20;
@@ -1073,7 +1073,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1c8 & 0x100) != 0) {
+  if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -1097,7 +1097,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes && sv_CheckMoney(me, 4) != 0) {
         slot = ai_SendInterrogationRefusal(me, ch, 2);
-        while (slot != -1 && cm_GetSlotState(slot) == 0)
+        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
           sv_PumpNet();
         sv_PopRequest = 1;
         ret = 0x91;
@@ -1235,7 +1235,7 @@ int ai_UniversityWindow(AICHAR *parent, AICHAR *child) {
             msg.study.level = offers[i].level;
             msg.study.child = offers[i].price;
             cm_SendLongMessage(&msg);
-            cm_SendSetField(child->netId, 0x1c8, 4, 0x10000, 0);
+            cm_SendSetField(child->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STUDY_OFFERED, 0);
             ret = 1;
             sv_PopRequest = 1;
             break;

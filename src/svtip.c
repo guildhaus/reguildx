@@ -765,21 +765,21 @@ int ai_OpenCharTooltip(AICHAR *ch) {
   if (ai_AmountRowStatus(&row) != 0)
     ai_DrawAmountRow(0xa6, 5, d2_LastWindow, &row);
   d2_SetForm(0, 2);
-  if (c->kind != 0x14)
+  if (c->kind != AICHAR_UNDEAD)
     io_PrintText(TXT_TOOLTIP_PERSONEN_ALTER, (int)gm_CharAge(c->id));
   if (c->officeKind == 0 && c->secondOffice == 0 &&
       (c->flags1cc & 0xe00) == 0) {
-    if ((c->flags1cc & 0x3000) != 0) {
-      if (c->flags1cc & 0x1000)
+    if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) != 0) {
+      if (c->flags1cc & AI_CHF2_HISTEVENT)
         rank = 0x26;
-      else if (c->flags1cc & 0x2000)
+      else if (c->flags1cc & AI_CHF2_HISTPERSON)
         rank = 0x27;
-      else if (c->flags1cc & 0x800)
+      else if (c->flags1cc & AI_CHF2_OFFICE25)
         rank = 0x25;
-      else if (c->flags1cc & 0x400)
+      else if (c->flags1cc & AI_CHF2_OFFICE24)
         rank = 0x24;
       else
-        rank = (c->flags1cc & 0x200) ? 0x23 : 0;
+        rank = (c->flags1cc & AI_CHF2_OFFICE23) ? 0x23 : 0;
       io_PrintText(TXT_TOOLTIP_PERSONEN_AMT);
       io_PrintText((intptr_t)"$3>%s$A",
                    (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) +
@@ -792,16 +792,16 @@ int ai_OpenCharTooltip(AICHAR *ch) {
                    gm_TitlesLeft(c->jobId));
     }
   } else {
-    if (c->flags1cc & 0x1000)
+    if (c->flags1cc & AI_CHF2_HISTEVENT)
       rank = 0x26;
-    else if (c->flags1cc & 0x2000)
+    else if (c->flags1cc & AI_CHF2_HISTPERSON)
       rank = 0x27;
-    else if (c->flags1cc & 0x800)
+    else if (c->flags1cc & AI_CHF2_OFFICE25)
       rank = 0x25;
-    else if (c->flags1cc & 0x400)
+    else if (c->flags1cc & AI_CHF2_OFFICE24)
       rank = 0x24;
     else
-      rank = (c->flags1cc & 0x200) ? 0x23 : 0;
+      rank = (c->flags1cc & AI_CHF2_OFFICE23) ? 0x23 : 0;
     io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                  (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
                      c->jobId,
@@ -820,12 +820,12 @@ int ai_OpenCharTooltip(AICHAR *ch) {
                    (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) +
                        c->secondOffice);
   }
-  if ((c->flags1cc & 0x3000) == 0)
+  if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0)
     io_PrintText(TXT_TOOLTIP_PERSONEN_TITEL,
                  (c->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
                      c->level);
   io_PrintText(TXT_TOOLTIP_PERSONEN_VERMOEGEN, gm_GetWorth(c->id));
-  if ((c->flags1cc & 0x3000) == 0) {
+  if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_STAND);
     p = gm_FindChar(c->relatives[0]);
     if (p != 0 && p->health > 0) {
@@ -842,7 +842,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
     }
   }
   io_PrintText(TXT_TOOLTIP_PERSONEN_RELIGION, c->faith + TXT_RELIGION);
-  if ((c->flags1cc & 0x3000) == 0) {
+  if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
     any = 0;
     io_PrintText(TXT_TOOLTIP_PERSONEN_KINDER);
     for (i = 0; i < 5; i++) {
@@ -881,7 +881,7 @@ void ai_CharInfoWindow(AICHAR *ch) {
   int i;
 
   c = ch;
-  if (c->kind >= 0xa)
+  if (c->kind >= AICHAR_FIRST_SPECIAL)
     return;
   view = d2_OpenForm(0, 0, "ToolTip\\ToolTip_Personen");
   d2_CentreViewWindows(view);
@@ -893,7 +893,7 @@ void ai_CharInfoWindow(AICHAR *ch) {
   if (ai_AmountRowStatus(&row) != 0)
     ai_DrawAmountRow(0xa6, 5, d2_LastWindow, &row);
   d2_SetForm(0, 2);
-  if (c->kind != 0x14)
+  if (c->kind != AICHAR_UNDEAD)
     io_PrintText(TXT_TOOLTIP_PERSONEN_ALTER, (int)gm_CharAge(c->id));
   io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) + c->jobId,
@@ -1371,7 +1371,7 @@ void ai_BookmarksPreset(void) {
   int n;
 
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == 6)
+    if (ai_Chars[i].kind == AICHAR_PLAYER)
       break;
   }
   n = 1;

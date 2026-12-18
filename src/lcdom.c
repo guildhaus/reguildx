@@ -833,7 +833,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
     if (book->page == 0) {
       if (wageSlider != -1 &&
           (v = d2_GetObjValue(wageSlider)) != bld->wageRate &&
-          (slot == -1 || cm_GetSlotState(slot) != 0)) {
+          (slot == -1 || cm_GetSlotState(slot) != CM_SLOT_PENDING)) {
         cm_BeginFieldBlock(bld, bld->id);
         cm_AddFieldDelta(4, 1, 0x3d, &v);
         slot = cm_SendFieldDeltas();
@@ -882,7 +882,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
         }
         if (d2_ClickId != -1) {
           if (d2_PointerObj == bonusButton && nWorkers != 0 &&
-              (ai_GameFlags & 0x80) == 0) {
+              (ai_GameFlags & GAME_TUTORIAL) == 0) {
             amount = ai_AskBonusAmount();
             if (amount != 0) {
               per = amount / nWorkers;
@@ -915,7 +915,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
           }
           if (d2_ClickId != -1) {
             if (d2_PointerObj == hireMasterButton && hireMasterButton != -1 &&
-                (ai_GameFlags & 0x80) == 0) {
+                (ai_GameFlags & GAME_TUTORIAL) == 0) {
               if (master == 0 || master->health == 0) {
                 for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
                      job = he_NextEvent())
@@ -1093,7 +1093,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
       }
       ai_CampaignStep(0x22, 0, 0, 0);
     } else if (d2_PointerObj == fireButton && sel != -1 &&
-               (ai_GameFlags & 0x80) == 0) {
+               (ai_GameFlags & GAME_TUTORIAL) == 0) {
       if (sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_PERSONALBUCH_ENTLASSEN], 1) !=
           0) {
         for (k = 0; k < 3; k++) {
@@ -3516,7 +3516,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         }
       }
       d2_SetViewEnabled(win, 1);
-    } else if (d2_PointerObj == btn1 && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == btn1 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       /* repair: refill the selected carts, 0.008 of the cart's price per missing percent, 4 minutes each */
       k = 0;
       maxEmpty = 0;
@@ -3561,7 +3561,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           }
         }
       }
-    } else if (d2_PointerObj == btn2 && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == btn2 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       /* buy a cart */
       d2_SetViewEnabled(win, 0);
       ai_BuyCartWindow(b);
@@ -3575,7 +3575,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           ai_LayoutStoreGoods(win, 1, 1, b, stall);
         }
       }
-    } else if (d2_PointerObj == btn3 && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == btn3 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       /* sell the selected carts */
       n = 0;
       for (i = 0; i < 16; i++) {
@@ -3904,7 +3904,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
                txt_Ptrs[TXT_M_HANDEL_LAGEROPTIONEN_OPTIONEN + 1]);
   btn0 = btns[0];
   btn1 = btns[1];
-  if (ai_GameFlags & 0x80)
+  if (ai_GameFlags & GAME_TUTORIAL)
     d2_SetObjEnabled(btn1, 0);
   ai_InitProductionTables();
   d2_SetPointerSprite(0, 0);
@@ -3968,9 +3968,9 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
                                  ai_OwnPlayer) != 0) {
             slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_OwnPlayer, 0x1f40);
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_PumpNet();
-            if (cm_GetSlotState(slot) == 1) {
+            if (cm_GetSlotState(slot) == CM_SLOT_DONE) {
               prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
               if (prec != 0)
                 prec->cartSpent += 0x1f40;
@@ -3995,9 +3995,9 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
                                  ai_OwnPlayer) != 0) {
             slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_OwnPlayer, 0x1f40);
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_PumpNet();
-            if (cm_GetSlotState(slot) == 1) {
+            if (cm_GetSlotState(slot) == CM_SLOT_DONE) {
               prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
               if (prec != 0)
                 prec->cartSpent += 0x1f40;
@@ -4020,7 +4020,7 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
             }
           }
         }
-      } else if (d2_PointerObj == btn1 && (ai_GameFlags & 0x80) == 0) {
+      } else if (d2_PointerObj == btn1 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
         if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x3200, ai_OwnPlayer) !=
             0) {
           char text[0x400];
@@ -4030,9 +4030,9 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
           if (sv_MessageBox((intptr_t)text, 0x101) != 0) {
             slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_OwnPlayer, 0x3200);
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_PumpNet();
-            if (cm_GetSlotState(slot) == 1) {
+            if (cm_GetSlotState(slot) == CM_SLOT_DONE) {
               prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
               if (prec != 0)
                 prec->cartSpent += 0x3200;
@@ -4801,13 +4801,13 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
                        amount);
       relation =
           (int)(amount *
-                ((ai_Chars[ai_PlayerId].flags1cc & 0x800) ? 6.0f : 4.0f) *
+                ((ai_Chars[ai_PlayerId].flags1cc & AI_CHF2_OFFICE25) ? 6.0f : 4.0f) *
                 500.0f / (gm_GetWorth(ai_PlayerId) + gm_GetWorth(ch->id)));
       slot =
           cm_SendRelations(ai_Chars[ai_PlayerId].netId, ch->netId, relation, 1);
-      while (cm_GetSlotState(slot) == 0)
+      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_PumpNet();
-      if (ch->kind == 6 || ch->kind == 7) {
+      if (AICHAR_IS_HUMAN(ch->kind)) {
         txt_Format(news, TXT_MN_BESTECHEN_MB_OPFER, ai_PlayerId, amount);
         he_ShowNews(ch->netId, -1, news, 0, 0x5fb, "_NACHRICHTEN_HS_22");
       }
@@ -5207,9 +5207,9 @@ void ai_NoticeBoardWindow(void) {
         if (ev != 0 && sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
           ev->end = ai_Time_rec;
           slot = cm_SendExSetHE(-1, ev);
-          while (slot != -1 && cm_GetSlotState(slot) == 0)
+          while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x677c7);
-          if (cm_GetSlotState(slot) == 1)
+          if (cm_GetSlotState(slot) == CM_SLOT_DONE)
             gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -2);
           refresh = d3_Time;
         }
@@ -5263,7 +5263,7 @@ void ai_BardWindow(void) {
   wait = he_FindEvent(3, 0, HE_MESSAGEBOX, 3, ev->id, 2, ai_PlayerId);
   if (wait != 0)
     wait->stage = -1;
-  if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20000) != 0) {
+  if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BARD_SONG) != 0) {
     io_PrintText(TXT_GEDICHT_EVENT_UNMOEGLICH_SCHON_GEHOERT);
     do {
       if (dm_L.rup != 0)
@@ -5434,7 +5434,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
           for (i = 0; i < 6; i++) {
             if (d2_PointerObj == ctl[i]) {
               cm_BeginFieldBlock(table, table->objId);
-              cm_AddFieldDelta(1, 1, 0x2c, &i);
+              cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, festEssen), &i);
               cm_SendFieldDeltas();
               sv_PopRequest = 1;
               done = 1;
@@ -5467,7 +5467,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
             for (i = 0; i < 6; i++) {
               if (d2_PointerObj == ctl[i]) {
                 cm_BeginFieldBlock(table, table->objId);
-                cm_AddFieldDelta(1, 1, 0x2d, &i);
+                cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, festMusik), &i);
                 cm_SendFieldDeltas();
                 sv_PopRequest = 1;
                 done = 1;
@@ -5480,7 +5480,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
       } else {
         noMusik = (unsigned char)musik;
         cm_BeginFieldBlock(table, table->objId);
-        cm_AddFieldDelta(1, 1, 0x2d, &noMusik);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, festMusik), &noMusik);
         cm_SendFieldDeltas();
       }
     }
@@ -5582,7 +5582,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
               msg.arg[4] = 0;
               msg.fromId = bld->id;
               msg.inviteWhen = when;
-              if (ch->kind == 6 || ch->kind == 7)
+              if (AICHAR_IS_HUMAN(ch->kind))
                 msg.flags = 9;
               else
                 msg.flags = 1;
@@ -5852,7 +5852,7 @@ void ai_WithdrawSaleWindow(AIBLD *bld) {
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
       if (d2_PointerObj == withdraw) {
-        cm_SendSetField(bld->id, 0x5a, 2, 0, 2);
+        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 2);
         he_FreeEvent(ev);
         sv_PopRequest = 1;
       }
@@ -6211,7 +6211,7 @@ void ai_BuyBuildingOfferWindow(AIBLD *bld) {
         msg.arg[1] = gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer);
         msg.arg[2] = ai_Chars[ai_PlayerId].netId;
         cm_SendLongMessage(&msg);
-        cm_SendSetField(bld->id, 0x5a, 2, 0x200, 0);
+        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0x200, 0);
       }
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {
@@ -6636,27 +6636,27 @@ void ai_BuildingWindow(AIBLD *bld) {
       d2_SetViewEnabled(win, 1);
       continue;
     }
-    if (d2_PointerObj == sellBtn && (ai_GameFlags & 0x80) == 0) {
+    if (d2_PointerObj == sellBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       d2_SetViewEnabled(win, 0);
       ai_SellBuildingWindow(bld);
       d2_SetViewEnabled(win, 1);
       redraw = 1;
-    } else if (d2_PointerObj == renovateBtn && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == renovateBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       d2_SetViewEnabled(win, 0);
       ai_RenovationWindow(bld);
       d2_SetViewEnabled(win, 1);
       redraw = 1;
-    } else if (d2_PointerObj == offerBtn && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == offerBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       d2_SetViewEnabled(win, 0);
       ai_BuyBuildingOfferWindow(bld);
       d2_SetViewEnabled(win, 1);
       redraw = 1;
-    } else if (d2_PointerObj == withdrawBtn && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == withdrawBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       d2_SetViewEnabled(win, 0);
       ai_WithdrawSaleWindow(bld);
       d2_SetViewEnabled(win, 1);
       redraw = 1;
-    } else if (d2_PointerObj == roomBtn && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == roomBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       d2_SetViewEnabled(win, 0);
       ai_RoomUpgradeWindow(bld);
       d2_SetViewEnabled(win, 1);
@@ -6667,12 +6667,12 @@ void ai_BuildingWindow(AIBLD *bld) {
       d2_SetViewEnabled(win, 1);
       redraw = 1;
       continue;
-    } else if (d2_PointerObj == upgradeBtn && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == upgradeBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       d2_SetViewEnabled(win, 0);
       ai_UpgradeBuilding(bld);
       d2_SetViewEnabled(win, 1);
       redraw = 1;
-    } else if (d2_PointerObj == demolishBtn && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == demolishBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       txt_Format(text, TXT_MN_GEBAEUDE_ABREISSEN, bld);
       d2_SetViewEnabled(win, 0);
       if (sv_MessageBox((intptr_t)text, 1) != 0) {
@@ -6689,7 +6689,7 @@ void ai_BuildingWindow(AIBLD *bld) {
       d2_SetViewEnabled(win, 1);
       redraw = 1;
       continue;
-    } else if (d2_PointerObj == buyBtn && (ai_GameFlags & 0x80) == 0) {
+    } else if (d2_PointerObj == buyBtn && (ai_GameFlags & GAME_TUTORIAL) == 0) {
       if (gm_MayTakeJob(bld->type, ai_PlayerId) != 1) {
         sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_KAUFEN + 2], 0);
         continue;
@@ -7097,7 +7097,7 @@ void ob_HandleBepflanzung(AIBLD *bld) {
       d3t_SetTreeColor(model, 0xc0, 0x40, 0x40);
     if (dm_L.lup != 0 && hit != -1 && ok) {
       slot = cm_SetPlant(bld->id, x, z, type->id, 0, -1);
-      while (cm_GetSlotState(slot) == 0)
+      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_RunFrame(0, 0x677c7);
       plant = (G15PLANT *)cm_GetSlotValue(slot);
       if (plant != 0) {
@@ -7490,7 +7490,7 @@ void lc_UpdateGoodsReserves(void) {
             continue;
           /* the effect ran out */
           o->active = 0;
-          if (ai_Chars[i].kind == 6) {
+          if (ai_Chars[i].kind == AICHAR_PLAYER) {
             txt_Format(text, TXT_NEW_WIRKUNG_VERLOREN,
                        o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             he_ShowNews(ai_Chars[i].netId, -1, text, 0, 0x5ec,
@@ -7499,9 +7499,9 @@ void lc_UpdateGoodsReserves(void) {
           if (o->id == ob_UNKENDUNK) {
             bld = gm_BuildQuery(1, 1, o->placeBldId);
             if (bld != 0)
-              cm_SendSetField(bld->id, 0x5a, 2, 0, 0x20);
+              cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 0x20);
           }
-          if (ai_CanAct(&ai_Chars[i]) && ai_Chars[i].kind != 7)
+          if (ai_CanAct(&ai_Chars[i]) && ai_Chars[i].kind != AICHAR_NETPLAYER)
             cm_SendExSellObject(-1, o->ownerId, o->id, 1, ai_OwnPlayer, 0);
         } else if (o->active != 0) {
           o->active = 0;
@@ -7555,7 +7555,7 @@ int ai_UseGoodWindow(AIOBJ *o) {
         if (d2_ClickId == D2CLICK_TEXT) {
           used = 1;
           sv_PopRequest = 1;
-        } else if (d2_ClickId == 1 && !(ai_GameFlags & 0x80)) {
+        } else if (d2_ClickId == 1 && !(ai_GameFlags & GAME_TUTORIAL)) {
           /* sell the amounts picked in the inventory rows */
           txt_Format(text, TXT_OBJ_SUB_WIRKLICH_WEGWERFEN,
                      o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -8316,8 +8316,8 @@ void ai_ChooseCoatOfArms(void) {
     for (c = 0; c < 0x300; c++) {
       if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == 0x59a - i &&
           ai_Chars[c].id != ai_PlayerId &&
-          (ai_Chars[c].kind == 6 || ai_Chars[c].kind == 7 ||
-           ai_Chars[c].kind == 5))
+          (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
+           ai_Chars[c].kind == AICHAR_COMPUTER))
         d2_SetObjEnabled(arms[i], 0);
     }
   }
@@ -8331,8 +8331,8 @@ void ai_ChooseCoatOfArms(void) {
       for (c = 0; c < 0x300; c++) {
         if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == i + 0x59a &&
             ai_Chars[c].id != ai_PlayerId &&
-            (ai_Chars[c].kind == 6 || ai_Chars[c].kind == 7 ||
-             ai_Chars[c].kind == 5))
+            (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
+             ai_Chars[c].kind == AICHAR_COMPUTER))
           d2_SetObjEnabled(arms[i], 0);
       }
     }
@@ -8348,15 +8348,15 @@ void ai_ChooseCoatOfArms(void) {
       cm_AddFieldValue(
           4, 1, (unsigned short)((char *)&ch->ref54 - cm_FieldObject), &value);
       slot = cm_SendFieldValues();
-      while (cm_GetSlotState(slot) == 0)
+      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_PumpNet();
       for (k = 0; k < 8; k++) {
         for (c = 0; c < 0x300; c++) {
           if (ai_Chars[c].id != 0xffff &&
               ai_Chars[c].ref54 == d2_arRadios[group].sel + 0x59a &&
               ai_Chars[c].id != ai_PlayerId &&
-              (ai_Chars[c].kind == 6 || ai_Chars[c].kind == 7 ||
-               ai_Chars[c].kind == 5))
+              (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
+               ai_Chars[c].kind == AICHAR_COMPUTER))
             taken = 1;
         }
       }
@@ -8364,7 +8364,7 @@ void ai_ChooseCoatOfArms(void) {
         sv_PopRequest = 1;
         memset(msg, 0, sizeof(msg));
         msg[0] = ai_PlayerId;
-        cm_SendExSysMessage(0xd, msg);
+        cm_SendExSysMessage(CMSYS_BANNERS, msg);
       }
     }
   } while (sv_RunFrame(ai_ChooseCoatOfArms, 0x677c7) != 0);

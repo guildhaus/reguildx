@@ -156,7 +156,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
     }
     switch (p->state) {
     case 5:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       m.charId = c->netId;
@@ -165,7 +165,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 1:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       if (p->b0c == 0) {
@@ -186,7 +186,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 2:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       x = cm_FindFighter(p->stateArg);
@@ -286,13 +286,13 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
               }
             }
             e = cm_CutEntrySlot(other, x);
-            if (e->orderSlot == -1 || cm_GetSlotState(e->orderSlot) != 0) {
+            if (e->orderSlot == -1 || cm_GetSlotState(e->orderSlot) != CM_SLOT_PENDING) {
               st = e->state;
               e->orderSlot = -1;
               if (st == 0) {
                 item = cm_CharWeaponItem(x);
                 if (item != 0 && item->usesLeft > 0) {
-                  cm_SendSetField(c->netId, 0x1c8, 4, 0x20000000, 0);
+                  cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
                   e->orderSlot = cm_OrderAttack(other, x, c, 0, 0);
                 }
               }
@@ -329,7 +329,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       strike:
         if (c->scene->actions == 0) {
           if (k->kind == 2 && p->kill != 0) {
-            cm_SendSetField(c->netId, 0x1c8, 4, 0x20000000, 0);
+            cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
             cm_SendFightCommand(c, 2, p);
             m.charId = c->netId;
             m.state = 0;
@@ -341,7 +341,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
               p->orderSlot = cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
             p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
           } else {
-            cm_SendSetField(c->netId, 0x1c8, 4, 0x20000000, 0);
+            cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
             p->orderSlot = cm_SendFightCommand(c, 2, p);
           }
         }
@@ -359,7 +359,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       }
       break;
     case 3:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       if (p->b0c == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 50.0f) &&
@@ -378,7 +378,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 6:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       if (d3_FindObject(0, 0x40, 0, p->dummy) == 0) {
@@ -436,7 +436,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       }
       break;
     case 4:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       o = d3_FindObject(0, 0x40, 0, p->dummy);
@@ -482,7 +482,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 7:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       if (p->b0c == 0) {
@@ -503,7 +503,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 8:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == 0)
+      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
         break;
       p->orderSlot = -1;
       if (p->b0c != 0)
@@ -537,7 +537,7 @@ void cm_FightLoop(CMCUTINFO *a, int ctx) {
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_2.mp3", 0xb);
   cm_FightPaused = 0;
   while (sv_RunFrame(cm_FightLoop, 0xfd6c6) != 0 && cm_FightSettled == 0) {
-    if ((ai_GameFlags & 4) == 0 && dii_Last == DIK_SPACE) {
+    if ((ai_GameFlags & GAME_NETWORK) == 0 && dii_Last == DIK_SPACE) {
       cm_FightPaused = cm_FightPaused == 0;
       for (i = 0; i < 32; i++) {
         o = ai_SceneCharsEntries[i];
@@ -555,7 +555,7 @@ void cm_FightLoop(CMCUTINFO *a, int ctx) {
         for (i = 0; i < cm_FightRecord->used; i++) {
           if (cm_FightRecord->members[i] != -1) {
             o = gm_FindChar(cm_FightRecord->members[i]);
-            if (o != 0 && o->kind != 6 && o->kind != 7)
+            if (o != 0 && o->kind != AICHAR_PLAYER && o->kind != AICHAR_NETPLAYER)
               cm_GiveFightOrders(o);
           }
         }

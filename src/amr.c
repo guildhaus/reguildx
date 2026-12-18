@@ -171,7 +171,7 @@ int ai_DuelStart(AICHAR *p, AGDUEL *d, int k) {
   float old;
 
   fin = gm_PlayerRecord(p);
-  if (p == 0 || p->kind != 6 || d == 0 || (k != 1 && k != 2 && k != 4))
+  if (p == 0 || p->kind != AICHAR_PLAYER || d == 0 || (k != 1 && k != 2 && k != 4))
     return 0;
   d->stake = 0;
   stats = ai_MakeDuelOpponent(k);
@@ -381,21 +381,21 @@ int ai_DuelAct(AGDUEL *d, AICHAR *c, int k) {
     return 0;
   switch (k) {
   case 1:
-    if (c->kind == 6)
+    if (c->kind == AICHAR_PLAYER)
       cm_SendMoveGoodsUnchecked(-1, c->netId, 0, d->stake);
     d->total += d->stake;
     ai_DuelThrow(d, c, 1);
     ai_DuelSetAction(d, c, k);
     return 1;
   case 2:
-    if (c->kind == 6)
+    if (c->kind == AICHAR_PLAYER)
       cm_SendMoveGoodsUnchecked(-1, c->netId, 0, d->raiseAmount);
     d->total += d->raiseAmount;
     ai_DuelThrow(d, c, 0);
     ai_DuelSetAction(d, c, k);
     return 1;
   case 3:
-    if (c->kind == 6)
+    if (c->kind == AICHAR_PLAYER)
       cm_SendMoveGoodsUnchecked(-1, c->netId, 0, d->raiseAmount);
     d->total += d->raiseAmount;
     ai_DuelSetAction(d, c, k);
@@ -415,7 +415,7 @@ int ai_DuelOpponentAction(AGDUEL *d, AICHAR *c) {
   int u, me, i, sum, s;
   float f;
 
-  if (c->kind == 10) {
+  if (c->kind == AICHAR_GAMBLER) {
     if (c == d->side1.ch) {
       s = d->kind1;
       u = d->side1.stats & 0xff;
@@ -583,7 +583,7 @@ int ai_ChooseObjectTarget(AICHAR *p, AIOBJ *o) {
     v = (signed char)util_Random(8);
     cm_AddFieldDelta(1, 1, 0x1c, &v);
     v = (signed char)util_Random(8);
-    cm_AddFieldDelta(1, 1, 0x1d, &v);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, lvl1d), &v);
     cm_SendFieldDeltas();
     return 1;
   }
@@ -600,7 +600,7 @@ release:
     cm_AddFieldDelta(1, 1, 0x22, &v);
     v = -1;
     cm_AddFieldDelta(1, 1, 0x1c, &v);
-    cm_AddFieldDelta(1, 1, 0x1d, &v);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, lvl1d), &v);
     cm_SendFieldDeltas();
   }
   return 1;
@@ -630,7 +630,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
   }
   if (m != 0)
     found = list[util_Random(m)];
-  if (p->kind == 5) {
+  if (p->kind == AICHAR_COMPUTER) {
     if (found != 0)
       return found;
     if (n != 0) {
@@ -640,7 +640,7 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
       neg = -1;
       if (q != 0) {
         cm_BeginFieldBlock(q, q->netId);
-        cm_AddFieldDelta(4, 1, 0x5c, &neg);
+        cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, spouse), &neg);
         cm_SendFieldDeltas();
       }
       for (i = 0; i < 5; i++) {
@@ -660,10 +660,10 @@ AICHAR *ai_FindSuccessor(AICHAR *p) {
     }
   } else {
     q = gm_FindChar(p->relatives[0]);
-    if (q != 0 && q->health > 0 && q->kind > 1 && q->kind < 10 &&
-        (q->flags1c8 & 0x40000) == 0)
+    if (q != 0 && q->health > 0 && q->kind > 1 && q->kind < AICHAR_FIRST_SPECIAL &&
+        (q->flags1c8 & AI_CHF_COURTING) == 0)
       return q;
-    if (found != 0 && found->kind > 1 && found->kind < 10)
+    if (found != 0 && found->kind > 1 && found->kind < AICHAR_FIRST_SPECIAL)
       return found;
   }
   return 0;

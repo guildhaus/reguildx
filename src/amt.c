@@ -539,11 +539,11 @@ int amt_ExecuteOfficeMessage(AMTMSG *p) {
       o->secondOffice = 0;
     else {
       if (amt_Table_tbl[i].kind == 0x23)
-        f = o->flags1cc & 0xfffffdff;
+        f = o->flags1cc & ~AI_CHF2_OFFICE23;
       else if (amt_Table_tbl[i].kind == 0x24)
-        f = o->flags1cc & 0xfffffbff;
+        f = o->flags1cc & ~AI_CHF2_OFFICE24;
       else if (amt_Table_tbl[i].kind == 0x25)
-        f = o->flags1cc & 0xfffff7ff;
+        f = o->flags1cc & ~AI_CHF2_OFFICE25;
       else
         goto next;
       o->flags1cc = f;
@@ -599,15 +599,15 @@ next:
     c->secondOffice = amt_Table_tbl[i].kind;
   } else {
     m = 0;
-    c->flags1cc &= 0xfffff1ff;
+    c->flags1cc &= ~(AI_CHF2_OFFICE23 | AI_CHF2_OFFICE24 | AI_CHF2_OFFICE25);
     if (amt_Table_tbl[i].kind == 0x23) {
-      c->flags1cc |= 0x200;
+      c->flags1cc |= AI_CHF2_OFFICE23;
       m = 0x4000;
     } else if (amt_Table_tbl[i].kind == 0x24) {
-      c->flags1cc |= 0x400;
+      c->flags1cc |= AI_CHF2_OFFICE24;
       m = 0x8000;
     } else if (amt_Table_tbl[i].kind == 0x25) {
-      c->flags1cc |= 0x800;
+      c->flags1cc |= AI_CHF2_OFFICE25;
       m = 0x10000;
     }
     for (j = 0; j < 768; j++) /* the 0x300 character records */
@@ -1369,7 +1369,7 @@ int amt_InitApplicant(AICHAR *c, int k) {
   unsigned short x;
 
   three = 3;
-  if (c->kind != 0x13)
+  if (c->kind != AICHAR_NEW_APPLICANT)
     return 0;
   if (amt_GetCreateRanges(k, &r) == 0)
     return 0;
@@ -1379,9 +1379,9 @@ int amt_InitApplicant(AICHAR *c, int k) {
   x = util_Random(r.i5 - r.i4 + 1);
   b = x + r.i4;
   cm_BeginFieldBlock(c, c->netId);
-  cm_AddFieldDelta(1, 1, 0xd, &b);
-  cm_AddFieldDelta(1, 1, 2, &three);
-  cm_AddFieldDelta(1, 1, 0x167, &k);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &b);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &three);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &k);
   cm_SendFieldDeltas();
   amt_ApplyForOffice(c, k);
   return 1;
@@ -1453,7 +1453,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
         }
       }
       r = amt_SendOfficeMessage(p->idx, 0, 0, 3, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == 0)
+      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
         sv_PumpNet();
     } else {
       for (j = 0; j < n; j++) {
@@ -1468,7 +1468,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
         }
       }
       r = amt_SendOfficeMessage(p->idx, o, 0, 1, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == 0)
+      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
         sv_PumpNet();
     }
   }
@@ -1509,7 +1509,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
       continue;
     if (k == 1) {
       r = amt_SendOfficeMessage(recs[i].idx, cand[0], 0, 1, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == 0)
+      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
         sv_PumpNet();
       continue;
     }
@@ -1547,7 +1547,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
     }
     if (!tie) {
       r = amt_SendOfficeMessage(recs[i].idx, cand[bi], 0, 1, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == 0)
+      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
         sv_PumpNet();
       continue;
     }
@@ -1562,7 +1562,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
       m = (m + 1) % k;
     } while (left != 0);
     r = amt_SendOfficeMessage(recs[i].idx, cand[bi], 0, 1, 0xff);
-    while (r != -1 && cm_GetSlotState(r) == 0)
+    while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
       sv_PumpNet();
   }
 }
@@ -1602,11 +1602,11 @@ int amt_CheckOfficeColumns(void) {
           fl[i] |= 1;
         else if (a != 0 && a->health != 0) {
           r = amt_SendOfficeMessage((char)list[j].idx, 0, 0, 4, 0xff);
-          while (r != -1 && cm_GetSlotState(r) == 0)
+          while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
             sv_PumpNet();
         } else {
           r = amt_SendOfficeMessage((char)list[j].idx, b, 0, 1, 0xff);
-          while (r != -1 && cm_GetSlotState(r) == 0)
+          while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
             sv_PumpNet();
         }
       } else if (list[j].state == 3 && list[j].cnt > 0) {
@@ -1614,7 +1614,7 @@ int amt_CheckOfficeColumns(void) {
         do {
           if (ai_Chars[k].appliedOffice == (unsigned char)list[j].kind) {
             fl[i] |= 1;
-            if ((ai_Chars[k].kind == 6 || ai_Chars[k].kind == 7) &&
+            if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
                 ai_Chars[k].heldRounds == 0) {
               fl[i] |= 2;
               break;
@@ -1627,7 +1627,7 @@ int amt_CheckOfficeColumns(void) {
     if ((fl[i] & 1) != 0) {
       for (j = 0; j < n; j++) {
         a = gm_FindChar(list[j].owner);
-        if (a != 0 && (a->kind == 6 || a->kind == 7) && a->heldRounds == 0) {
+        if (a != 0 && AICHAR_IS_HUMAN(a->kind) && a->heldRounds == 0) {
           fl[i] |= 2;
           break;
         }
@@ -1732,7 +1732,7 @@ int amt_IsColumnDecided(int col) {
       for (k = 0; k < 768; k++) {
         if (ai_Chars[k].appliedOffice == (unsigned char)list[j].kind) {
           f |= 1;
-          if ((ai_Chars[k].kind == 6 || ai_Chars[k].kind == 7) &&
+          if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
               ai_Chars[k].heldRounds == 0) {
             f |= 2;
             break;
@@ -1744,7 +1744,7 @@ int amt_IsColumnDecided(int col) {
   if ((f & 1) != 0) {
     for (j = 0; j < n; j++) {
       a = gm_FindChar(list[j].owner);
-      if (a != 0 && (a->kind == 6 || a->kind == 7) && a->heldRounds == 0) {
+      if (a != 0 && AICHAR_IS_HUMAN(a->kind) && a->heldRounds == 0) {
         f |= 2;
         break;
       }
@@ -1795,12 +1795,12 @@ void amt_UpdateOffices(void) {
       if (c != 0 && c->officeKind != 0) {
         int v = 0;
         cm_BeginFieldBlock(c, c->netId);
-        cm_AddFieldDelta(1, 1, 0x166, &v);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, officeKind), &v);
         cm_SendFieldDeltas();
       }
     } else if (amt_Table_tbl[i].state != 1)
       r = amt_SendOfficeMessage((char)amt_Table_tbl[i].idx, c, 0, 1, 0xff);
-    while (r != -1 && cm_GetSlotState(r) == 0)
+    while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
       sv_PumpNet();
   }
   for (c = ai_Chars;
@@ -1809,7 +1809,7 @@ void amt_UpdateOffices(void) {
     if (c->appliedOffice != 0) {
       int v = 0;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(1, 1, 0x168, &v);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, appliedOffice), &v);
       cm_SendFieldDeltas();
     }
   }
@@ -1849,9 +1849,9 @@ void amt_SendOfficeNews(AICHAR *p, int v) {
                (p->sex != 0 ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + v);
     i = 0;
     do {
-      if (ai_Chars[i].kind == 6)
+      if (ai_Chars[i].kind == AICHAR_PLAYER)
         he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fd, "");
-      else if (ai_Chars[i].kind == 7)
+      else if (ai_Chars[i].kind == AICHAR_NETPLAYER)
         he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fe, "");
       i++;
     } while (i < 768);
@@ -1870,9 +1870,9 @@ void amt_SendOfficeLost(AICHAR *p, int v) {
                (p->sex != 0 ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + v);
     i = 0;
     do {
-      if (ai_Chars[i].kind == 6)
+      if (ai_Chars[i].kind == AICHAR_PLAYER)
         he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fd, "");
-      else if (ai_Chars[i].kind == 7)
+      else if (ai_Chars[i].kind == AICHAR_NETPLAYER)
         he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fe, "");
       i++;
     } while (i < 768);
@@ -2313,7 +2313,7 @@ void amt_CheckOffices(void) {
         continue;
       amt_SendOfficeLost(c, p->kind);
       r = amt_SendOfficeMessage((char)p->idx, 0, 0, 4, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == 0)
+      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
         sv_PumpNet();
     }
   }
@@ -2368,7 +2368,7 @@ int amt_MayorBonusStep(AICHAR *c) {
   AICHAR *v = c;
 
   if (v->secondOffice >= 0x1e && v->secondOffice <= 0x21) {
-    if ((v->flags1c8 & 0x4000000) != 0)
+    if ((v->flags1c8 & AI_CHF_MAYOR_PRICE) != 0)
       return -1;
     return (((v->money >= 3) - 1) & -3) + 1;
   }
@@ -2404,7 +2404,7 @@ int amt_CanUseMayorPower2(AICHAR *c) {
     }
     it = gm_BuildQuery(1, 5, v);
     if (it != 0 && (it->flags5a & 1) == 0 && ai_BTypesPtr[it->type].level >= 2) {
-      if ((cv->flags1c8 & 0x8000000) != 0)
+      if ((cv->flags1c8 & AI_CHF_MAYOR_SHARE) != 0)
         return -1;
       return (((cv->money >= 5) - 1) & -3) + 1;
     }
@@ -2438,7 +2438,7 @@ int amt_CanUseMayorPower3(AICHAR *c) {
     }
     it = gm_BuildQuery(1, 5, v);
     if (it != 0 && (it->flags5a & 1) == 0 && ai_BTypesPtr[it->type].level >= 3) {
-      if ((cv->flags1c8 & 0x10000000) != 0)
+      if ((cv->flags1c8 & AI_CHF_MAYOR_POWER) != 0)
         return -1;
       return (((cv->money >= 8) - 1) & -3) + 1;
     }
@@ -2525,7 +2525,7 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m) {
                   cm_SendGoodsDelta(&rec, ai_OwnPlayer);
                   m->good2 = id2;
                 }
-                cm_SendSetField(c->netId, 0x1c8, 4, 0x4000000, 0);
+                cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_PRICE, 0);
                 gm_SendMoneyDelta(c->netId, -3);
                 r = util_Random(3);
                 if (m->b == 1) {
@@ -2540,12 +2540,12 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m) {
                              id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, id2 * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
                 }
                 for (i = 0; i < 768; i++) {
-                  if ((ai_Chars[i].kind == 7 || ai_Chars[i].kind == 6) &&
+                  if ((ai_Chars[i].kind == AICHAR_NETPLAYER || ai_Chars[i].kind == AICHAR_PLAYER) &&
                       c->netId != ai_Chars[i].netId)
                     he_ShowNews(ai_Chars[i].netId, -1, msg, 1, 0x5ec,
                                 "");
                 }
-                if (c->kind == 6)
+                if (c->kind == AICHAR_PLAYER)
                   sv_MessageBox((intptr_t)msg, 0x10);
               }
             }
@@ -2598,8 +2598,8 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m) {
           }
         }
         gm_SendMoneyDelta(c->netId, -5);
-        cm_SendSetField(c->netId, 0x1c8, 4, 0x8000000, 0);
-        if (ai_Chars[o->owner].kind == 7 || ai_Chars[o->owner].kind == 6) {
+        cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_SHARE, 0);
+        if (ai_Chars[o->owner].kind == AICHAR_NETPLAYER || ai_Chars[o->owner].kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_AUFWIEGELN_MB_OPFER, o);
           he_MessageBoxQuickjump(ai_Chars[o->owner].netId, -1, msg, 0, 0x5fb,
                                  o->id, -1, 0, "");
@@ -2607,13 +2607,13 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m) {
         txt_Format(msg, TXT_ZM_AUFWIEGELN_MB_NEUTRAL, o->owner, o);
         i = 0;
         do {
-          if (ai_Chars[i].kind == 7 || ai_Chars[i].kind == 6) {
+          if (ai_Chars[i].kind == AICHAR_NETPLAYER || ai_Chars[i].kind == AICHAR_PLAYER) {
             if (c->netId != ai_Chars[i].netId &&
                 ai_Chars[i].netId != ai_Chars[o->owner].netId)
               he_ShowNews(ai_Chars[i].netId, -1, msg, 0, 0x5fd, "");
           }
         } while (++i < 768);
-        if (c->kind == 6) {
+        if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_AUFWIEGELN_MB_TAETER, o->owner, o);
           sv_MessageBox((intptr_t)msg, 0);
         }
@@ -2653,9 +2653,9 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
       if (rf > 0.3f)
         amt_SendOfficeMessage((char)o.idx, 0, 0, 4, 0xff);
       gm_SendMoneyDelta(c->netId, -8);
-      cm_SendSetField(c->netId, 0x1c8, 4, 0x10000000, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
       if (rf > 0.3f) {
-        if (t->kind == 7 || t->kind == 6) {
+        if (t->kind == AICHAR_NETPLAYER || t->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_OPFER_FUNKTIONIERT);
           he_ShowNews(t->netId, -1, msg, 0, 0x5fb, "");
         }
@@ -2663,18 +2663,18 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
                    t->id);
         ci = 0;
         do {
-          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+          if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != t->netId && ai_Chars[ci].netId != c->netId)
             he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, "");
         } while (++ci < 768);
-        if (c->kind == 6) {
+        if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_TAETER_FUNKTIONIERT,
                      t->id, t->id);
           sv_MessageBox((intptr_t)msg, 0);
         }
         return ret;
       } else {
-        if (t->kind == 7 || t->kind == 6) {
+        if (t->kind == AICHAR_NETPLAYER || t->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_OPFER_FEHLSCHLAG);
           he_ShowNews(t->netId, -1, msg, 0, 0x5fb, "");
         }
@@ -2682,11 +2682,11 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
                    t->id);
         ci = 0;
         do {
-          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+          if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != t->netId && ai_Chars[ci].netId != c->netId)
             he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, "");
         } while (++ci < 768);
-        if (c->kind == 6) {
+        if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_TAETER_FEHLSCHLAG, t->id,
                      t->id);
           sv_MessageBox((intptr_t)msg, 0);
@@ -2706,17 +2706,17 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         }
       }
       gm_SendMoneyDelta(c->netId, -8);
-      cm_SendSetField(c->netId, 0x1c8, 4, 0x10000000, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         txt_Format(msg, TXT_ZM_POLITIK_STEINMETZ_MB_NEUTRAL_FUNKTIONIERT,
                    m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
         ci = 0;
         do {
-          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+          if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != c->netId)
             he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fd, "");
         } while (++ci < 768);
-        if (c->kind == 6) {
+        if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_STEINMETZ_MB_TAETER_FUNKTIONIERT,
                      m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
           sv_MessageBox((intptr_t)msg, 0);
@@ -2726,11 +2726,11 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
                    m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
         ci = 0;
         do {
-          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+          if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != c->netId)
             he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, "");
         } while (++ci < 768);
-        if (c->kind == 6) {
+        if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_STEINMETZ_MB_TAETER_FEHLSCHLAG,
                      m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
           sv_MessageBox((intptr_t)msg, 0);
@@ -2757,7 +2757,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         n = amt_GetColumnOffices(m->a, 6, list);
       }
       gm_SendMoneyDelta(c->netId, -8);
-      cm_SendSetField(c->netId, 0x1c8, 4, 0x10000000, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         txt_Format(msg,
                    TXT_ZM_POLITIK_SCHMIED_UND_TISCHLER_MB_OPFER_FUNKTIONIERT,
@@ -2767,7 +2767,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
                    m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
         ci = 0;
         do {
-          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+          if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != c->netId) {
             found = 0;
             for (i = 0; i < n; i++) {
@@ -2782,7 +2782,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
               he_ShowNews(ai_Chars[ci].netId, -1, msg2, 0, 0x5fe, "");
           }
         } while (++ci < 768);
-        if (c->kind == 6) {
+        if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg,
                      TXT_ZM_POLITIK_SCHMIED_UND_TISCHLER_MB_TAETER_FUNKTIONIERT,
                      m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
@@ -2797,7 +2797,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
                    m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
         ci = 0;
         do {
-          if ((ai_Chars[ci].kind == 7 || ai_Chars[ci].kind == 6) &&
+          if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != c->netId) {
             found = 0;
             for (i = 0; i < n; i++) {
@@ -2812,7 +2812,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
               he_ShowNews(ai_Chars[ci].netId, -1, msg2, 0, 0x5fe, "");
           }
         } while (++ci < 768);
-        if (c->kind == 6) {
+        if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg,
                      TXT_ZM_POLITIK_SCHMIED_UND_TISCHLER_MB_TAETER_FEHLSCHLAG,
                      m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);

@@ -501,7 +501,7 @@ void he_RunProduktion(AIJOB *ev) {
       return;
     }
     if (p->productionSlot != -1) {
-      if (cm_GetSlotState(p->productionSlot) == 0)
+      if (cm_GetSlotState(p->productionSlot) == CM_SLOT_PENDING)
         return;
       gm_FindById(&bld, 0, 0, p->productionBld);
       if (bld == 0) {
@@ -509,7 +509,7 @@ void he_RunProduktion(AIJOB *ev) {
         return;
       }
       bt = &ai_BTypesPtr[bld->type];
-      if (cm_GetSlotState(p->productionSlot) == 2) {
+      if (cm_GetSlotState(p->productionSlot) == CM_SLOT_REFUSED) {
         worker = 0;
         name[0] = 0;
         master = gm_FindCharacterByMaster(bld);
@@ -560,8 +560,8 @@ void he_RunProduktion(AIJOB *ev) {
             else if (bt->kind == gt_SCHNEIDEREI || bt->kind == gt_ZIGEUNERLAGER || bt->kind == gt_FRIEDHOF)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_20");
           }
-          if (ai_Chars[bld->owner].kind == 6 ||
-              ai_Chars[bld->owner].kind == 7) {
+          if (ai_Chars[bld->owner].kind == AICHAR_PLAYER ||
+              ai_Chars[bld->owner].kind == AICHAR_NETPLAYER) {
             news = 0x5f1;
             master = gm_FindCharacterByMaster(bld);
             if (master != 0 && (master->flags1b4 & 1))
@@ -595,7 +595,7 @@ void he_RunProduktion(AIJOB *ev) {
     master = gm_FindCharacterByMaster(bld);
     if (master == 0)
       master = &ai_Chars[bld->owner];
-    f += master->kind == 6 || master->kind == 7
+    f += master->kind == AICHAR_PLAYER || master->kind == AICHAR_NETPLAYER
              ? (float)(master->sk81 * 0.000992063492063492)
              : 0.0f;
     if ((bld->flags5a & 0x20) && ai_BuildingHasItem(bld, 0x178))
@@ -618,7 +618,7 @@ void he_RunProduktion(AIJOB *ev) {
             if (worker->flags1b4 & 1)
               fv = 0.01f;
           }
-          if (worker->flags1cc & 4)
+          if (worker->flags1cc & AI_CHF2_ALCHEMIST)
             fv = ahm_PlaceFactor(worker, p->productionGood) * fv;
           sum +=
               ai_InventoryHas(&ai_Chars[bld->owner], ob_TRUNK_DER_ARBEITSFREUDE) ? fv * 1.25f : fv;
@@ -724,7 +724,7 @@ void he_RunProduktion(AIJOB *ev) {
     }
     mainObj = gm_BuildingMainObject(bld);
     if (p->productionLacking == 0 &&
-        (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 7)) {
+        AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       news = 0x5f1;
       master = gm_FindCharacterByMaster(bld);
       if (master != 0 && (master->flags1b4 & 1))
@@ -1059,14 +1059,14 @@ void he_RunTrade(AIJOB *ev) {
     he_SetEventChar(ev, ai_PlayerChar->id);
   }
   if (t->tradeMoveSlot != -1) {
-    if (cm_GetSlotState(t->tradeMoveSlot) == 0) {
+    if (cm_GetSlotState(t->tradeMoveSlot) == CM_SLOT_PENDING) {
       gm_AddTime(&ev->end, 0, 1, 0);
       return;
     }
     t->tradeMoveSlot = -1;
   }
   if (t->tradeMsgSlot != -1) {
-    if (cm_GetSlotState(t->tradeMsgSlot) == 0) {
+    if (cm_GetSlotState(t->tradeMsgSlot) == CM_SLOT_PENDING) {
       gm_AddTime(&ev->end, 0, 1, 0);
       return;
     }
@@ -1285,9 +1285,9 @@ void he_RunBuildObject(AIJOB *e) {
     e->stage++;
     return;
   case 1:
-    if (cm_GetSlotState(r->researchSlot) == 0)
+    if (cm_GetSlotState(r->researchSlot) == CM_SLOT_PENDING)
       return;
-    if (cm_GetSlotState(r->researchSlot) == 2)
+    if (cm_GetSlotState(r->researchSlot) == CM_SLOT_REFUSED)
       goto done;
     o = (AIOBJ *)cm_GetSlotValue(r->researchSlot);
     r->researchObjId = o->objId;
@@ -1663,7 +1663,7 @@ void he_RunConstruction(AIJOB *e) {
 
   scene = d3_CurrentScene;
   bld = 0;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == 0)
+  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
   e->exSlot = -1;
   switch (e->stage) {
@@ -1692,9 +1692,9 @@ void he_RunConstruction(AIJOB *e) {
     e->exSlot = -1;
     if (e->opts & 4)
       break;
-    if (cm_GetSlotState(c->constructSlot) == 0)
+    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_PENDING)
       break;
-    if (cm_GetSlotState(c->constructSlot) == 2) {
+    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_REFUSED) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
@@ -1703,7 +1703,7 @@ void he_RunConstruction(AIJOB *e) {
   case 2:
     if (!(e->opts & 2))
       break;
-    c->constructSlot = cm_SendMessage10((unsigned char)c->constructBldType,
+    c->constructSlot = cm_SendCreateBuilding((unsigned char)c->constructBldType,
                                         c->constructPayer, 0, 1);
     e->exSlot = cm_SendExSetHE(e->stage + 1, e);
     return;
@@ -1711,9 +1711,9 @@ void he_RunConstruction(AIJOB *e) {
     e->exSlot = -1;
     if (e->opts & 4)
       break;
-    if (cm_GetSlotState(c->constructSlot) == 0)
+    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_PENDING)
       break;
-    if (cm_GetSlotState(c->constructSlot) == 2) {
+    if (cm_GetSlotState(c->constructSlot) == CM_SLOT_REFUSED) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
@@ -1891,7 +1891,7 @@ void he_RunConstruction(AIJOB *e) {
         he_ShowConstruction(e);
       if (c->constructStage == 2 && (e->opts & 2)) {
         memset(u.msg, 0, sizeof(u.msg));
-        cm_SendExSysMessage(0xc, u.msg);
+        cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
       }
     }
     if (c->constructStage > c->constructStages) {
@@ -1926,8 +1926,8 @@ void he_RunConstruction(AIJOB *e) {
         d3q_Rebuild(bld->object, d3_QuadTree);
       if (bld->object != 0 && bld->object->type == 1)
         d3if_ShowTree(bld->object, 1);
-      if (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 5 ||
-          ai_Chars[bld->owner].kind == 7)
+      if (ai_Chars[bld->owner].kind == AICHAR_PLAYER || ai_Chars[bld->owner].kind == AICHAR_COMPUTER ||
+          ai_Chars[bld->owner].kind == AICHAR_NETPLAYER)
         sv_CreateBanners(bld);
       ai_CheckBuildSites();
 #ifndef REGUILD_TARGET_tl /* no deflated objects in the TL */
@@ -1947,16 +1947,16 @@ void he_RunConstruction(AIJOB *e) {
       }
       rd_BuildRoad(bld->object, bld->type);
       if (e->opts & 2) {
-        cm_SendSetField(bld->id, 0x5a, 2, 0, 1);
+        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0, 1);
         if (bld->type >= 4 && bld->type <= 7) {
           AITIME now;
 
           now = ai_Time_rec;
           cm_BeginFieldBlock(bld, bld->id);
-          cm_AddFieldDelta(1, 0xe, 0x69, &now);
+          cm_AddFieldDelta(1, 0xe, AI_FIELD(AIBLD, created), &now);
           cm_SendFieldDeltas();
         }
-        if (ai_Chars[bld->owner].kind == 6) {
+        if (ai_Chars[bld->owner].kind == AICHAR_PLAYER) {
           if (bld->type >= 4 && bld->type <= 7) {
             txt_Format(text, TXT_NEV_WOHNSITZ_FERTIG, bld);
             he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, e->from, text, 1,
@@ -1968,10 +1968,10 @@ void he_RunConstruction(AIJOB *e) {
           }
           sb_PlaySample(snd_SystemBank, "NeuesGebaeude_s", 1, 0x3f, 0x7f, 0, 0);
         }
-        if (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 5) {
+        if (ai_Chars[bld->owner].kind == AICHAR_PLAYER || ai_Chars[bld->owner].kind == AICHAR_COMPUTER) {
           for (ch = ai_Chars;
                (intptr_t)&ch->netId < (intptr_t)&ai_Chars[0x300].netId; ch++) {
-            if ((ch->kind == 6 || ch->kind == 7) &&
+            if (AICHAR_IS_HUMAN(ch->kind) &&
                 ch->netId != ai_Chars[bld->owner].netId) {
               txt_Format(text, TXT_NEV_GEGNER_UPGRADE_NEUBAU, bld->owner,
                          bld->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME);
@@ -1981,7 +1981,7 @@ void he_RunConstruction(AIJOB *e) {
           }
         }
         memset(u.msg, 0, sizeof(u.msg));
-        cm_SendExSysMessage(0xc, u.msg);
+        cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
       }
       if (bld->type >= 4 && bld->type <= 7) {
         home = ai_Chars[bld->owner].bld2;
@@ -2010,7 +2010,7 @@ void he_RunConstruction(AIJOB *e) {
     if ((e->opts & 2) && bld != 0) {
       cm_SendBuildingDestroyed(bld->id);
       memset(u.msg, 0, sizeof(u.msg));
-      cm_SendExSysMessage(0xc, u.msg);
+      cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
     }
     d3if_SelectScene(scene, 1);
     he_FreeEvent(e);
@@ -2070,7 +2070,7 @@ void he_RunMissionCheck(AIJOB *e) {
     if (ai_Missions[i].fulfilled == 1 && ai_Time_rec.hour < 0x16 &&
         ai_MissionPartner == -1) {
       msg[0] = ai_Missions[i].owner;
-      m->missionCheckSlot = cm_SendExSysMessage(8, msg);
+      m->missionCheckSlot = cm_SendExSysMessage(CMSYS_MISSION_PARTNER, msg);
       e->stage = 2;
       return;
     }
@@ -2080,9 +2080,9 @@ void he_RunMissionCheck(AIJOB *e) {
   case 2:
     h = cm_GetSlotState(m->missionCheckSlot);
     gm_AddTime(&e->end, 0, 1, 0);
-    if (h == 0)
+    if (h == CM_SLOT_PENDING)
       return;
-    if (h == 1) {
+    if (h == CM_SLOT_DONE) {
       e->stage = 0;
       gm_AddTime(&e->end, 0x18, 0, 0);
       return;

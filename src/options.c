@@ -336,7 +336,7 @@ void ai_ApplyGfxOptions(void) {
 }
 #endif
 /* 0x5d5e90, applies the option values to the run time (117 B): the game speed factor cm_SpeedFactor
-   from the "speed" option (ai_OptionSpeed * 0.00625 + 0.25; in a network game (ai_GameFlags & 4) from
+   from the "speed" option (ai_OptionSpeed * 0.00625 + 0.25; in a network game (ai_GameFlags & GAME_NETWORK) from
    the shared speed level cm_SpeedLevel: (level * 0.25 + 0.5) * 0.8), the mouse speed di_SetMouseSpeed
    (ai_OptionMouseSpeed - 64), the camera step ai_CameraStep = 100 - the low byte of the
    "camera_speed" option and di_SwapLR = 0. Called on every option apply, at the game start and by the
@@ -346,7 +346,7 @@ void ai_ApplyOptions(void) {
   double speed;
 
   di_SwapLR = 0;
-  if ((ai_GameFlags & 4) != 0)
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
     speed = ((double)(unsigned int)cm_SpeedLevel * 0.25 + 0.5) * 0.8;
   else
     speed = (float)ai_OptionSpeed * 0.00625f + 0.25;
@@ -1222,7 +1222,7 @@ int ai_HasQuicksavePlayer(void) {
   else {
     p = ai_Chars;
     do {
-      if (p->health > 0 && (p->kind == 6 || p->kind == 7) && p->partyId != -1)
+      if (p->health > 0 && AICHAR_IS_HUMAN(p->kind) && p->partyId != -1)
         return 0;
       p++;
     } while ((intptr_t)&p->kind < (intptr_t)&ai_Chars[0x300].kind);
@@ -1258,13 +1258,13 @@ void ai_Quicksave(void) {
     memset(&rec, 0, sizeof(rec));
     rec.slot = 1;
     strcpy(rec.name, "QUICKSAVE");
-    msg = cm_SendExSysMessage(0xf, &rec);
+    msg = cm_SendExSysMessage(CMSYS_SAVE_REQUEST, &rec);
     r = cm_GetSlotState(msg);
-    if (r == 0) {
+    if (r == CM_SLOT_PENDING) {
       do {
         sv_PumpNet();
         r = cm_GetSlotState(msg);
-      } while (r == 0);
+      } while (r == CM_SLOT_PENDING);
     }
     return;
   }
@@ -1302,13 +1302,13 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   sv_FrameMask |= 0x20000;
   for (i = 0; i < 8; i++)
     cm_SaveAcks[i][0] = -1;
-  if ((ai_GameFlags & 4) == 0)
+  if ((ai_GameFlags & GAME_NETWORK) == 0)
     return;
   sv_BroadcastText(sv_FrameMask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SAVE]);
   ai_NumPlayers = 0;
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && (c->kind == 6 || c->kind == 7))
+    if (c->id != 0xffff && AICHAR_IS_HUMAN(c->kind))
       ai_NumPlayers++;
   }
   strcpy(ls_stPathSave.path, name);
@@ -1327,9 +1327,9 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
     vfs_fclose(h);
   }
   memset(rec, 0, sizeof(rec));
-  rec[0] = ai_Chars[ai_PlayerId].netId;
-  rec[1] = hash;
-  cm_SendExSysMessage(0x10, rec);
+  rec[CMSYS_SAVE_ACK_CHAR] = ai_Chars[ai_PlayerId].netId;
+  rec[CMSYS_SAVE_ACK_HASH] = hash;
+  cm_SendExSysMessage(CMSYS_SAVE_ACK, rec);
   if (ai_NumPlayers > 0) {
     do {
       n = 0;
@@ -1394,12 +1394,12 @@ void ai_OptionsMenu(void) {
   d2_SetForm(0, 0);
   id0 = ai_MenuButton(0, txt_Ptrs[TXT_OPTIONEN_MENUE_LOAD], d2_LastWindow);
   id1 = ai_MenuButton(1, txt_Ptrs[TXT_OPTIONEN_MENUE_SAVE], d2_LastWindow);
-  if ((ai_GameFlags & 4) != 0) {
+  if ((ai_GameFlags & GAME_NETWORK) != 0) {
     d2_SetObjEnabled(id0, 0);
-    if ((ai_GameFlags & 0x10) == 0)
+    if ((ai_GameFlags & GAME_HOST) == 0)
       d2_SetObjEnabled(id1, 0);
   }
-  if ((ai_GameFlags & 0x80) != 0) {
+  if ((ai_GameFlags & GAME_TUTORIAL) != 0) {
     unk_ClearEndGameGate();
     d2_SetObjEnabled(id0, 0);
     d2_SetObjEnabled(id1, 0);
@@ -1409,7 +1409,7 @@ void ai_OptionsMenu(void) {
   id3 = ai_MenuButton(3, txt_Ptrs[TXT_OPTIONEN_MENUE_GFX], d2_LastWindow);
   id4 = ai_MenuButton(4, txt_Ptrs[TXT_OPTIONEN_MENUE_SFX], d2_LastWindow);
   id5 = ai_MenuButton(5, txt_Ptrs[TXT_OPTIONEN_MENUE_EXIT], d2_LastWindow);
-  if ((ai_GameFlags & 4) == 0)
+  if ((ai_GameFlags & GAME_NETWORK) == 0)
     tb_Paused = 1;
   id7 = ai_MenuButton(7, txt_Ptrs[TXT_OPTIONEN_MENUE_ZURUECK], d2_LastWindow);
   group = d2_CreateRadioGroup(7, id0, id1, id2, id3, id4, id5, id7);
@@ -1434,7 +1434,7 @@ void ai_OptionsMenu(void) {
         }
       } else if (click == id1) {
         d2_SetViewEnabled(wnd, 0);
-        if ((ai_GameFlags & 4) == 0)
+        if ((ai_GameFlags & GAME_NETWORK) == 0)
           ai_SaveOptionWindow(image);
         else
           ai_SaveNameWindow(image);
@@ -1448,7 +1448,7 @@ void ai_OptionsMenu(void) {
           int r = cm_SendPlayerId();
           if (r != -1) {
             do {
-              if (cm_GetSlotState(r) != 0)
+              if (cm_GetSlotState(r) != CM_SLOT_PENDING)
                 break;
               sv_PumpNet();
             } while (1);
@@ -1477,7 +1477,7 @@ void ai_OptionsMenu(void) {
     pump = sv_RunFrame(ai_OptionsMenu, 0x24087);
   }
   ai_ResumeGameScreen();
-  if ((ai_GameFlags & 4) == 0)
+  if ((ai_GameFlags & GAME_NETWORK) == 0)
     tb_Paused = 0;
   sv_MenuOpen = 0;
   d2_RadioClear(group);
@@ -1485,7 +1485,7 @@ void ai_OptionsMenu(void) {
   msx_SetAmbVolume(ai_SoundOptions.sfxVolume);
   snd_AmbientOn = saved;
   snd_StartMarketAmbience();
-  if ((ai_GameFlags & 0x80) != 0 && ai_GameOver == 0)
+  if ((ai_GameFlags & GAME_TUTORIAL) != 0 && ai_GameOver == 0)
     unk_SetEndGameGate();
 }
 

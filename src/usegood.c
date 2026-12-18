@@ -413,7 +413,7 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
   if (ret != 0) {
     ai_CampaignStep(0x2d, 0, 0, use->obj->id);
     if (entry->mask != 0)
-      cm_SendSetField(ch->netId, 0x1ec, 4, entry->mask, 0);
+      cm_SendSetField(ch->netId, AI_FIELD(AICHAR, goodsMask), 4, entry->mask, 0);
     if (entry->minutes != 0) {
       int one;
 
@@ -455,7 +455,7 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
       else
         gv_Accuse(entry->law, 1, ch->netId, -1, -1);
     }
-    if (ch->kind == 6 && use->handled == 0) {
+    if (ch->kind == AICHAR_PLAYER && use->handled == 0) {
       int index;
 
       found = ai_FindUsableGoodIndex(use->obj->id, &index);
@@ -483,7 +483,7 @@ int ai_UseGoodHeal(AICHAR *ch, G8USE *use) {
 
   if (use->effect == 1) {
     cm_SendFloatDelta(ch->netId, 0x1c, ch->f01c * 0.1f);
-  } else if (use->effect == 0 && ch->kind == 6) {
+  } else if (use->effect == 0 && ch->kind == AICHAR_PLAYER) {
     use->handled = 1;
     txt_Format(text, TXT_OBJ_SUB_MB_LEBENSELEXIR_ERFOLGLOS);
     ai_UseObjPanel(text);
@@ -502,7 +502,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
   AIBLD *bld;
   int *id;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     AMOUNTCFG cfg;
     char text[0x100];
 
@@ -532,7 +532,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
           (unsigned short)((char *)&use->obj->placeBldId - cm_FieldObject), id);
       cm_SendFieldDeltas();
       gm_CatchDisease(&ai_Chars[bld->owner], 0, 0);
-      if (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 7) {
+      if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
         char news[0x800];
 
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_KROETENSCHLEIM);
@@ -562,7 +562,7 @@ int ai_UseGoodInfectOwner(AICHAR *ch, G8USE *use) {
       if (ai_InventoryHas(&ai_Chars[bld->owner], ob_ANTIDOT) == 0 ||
           util_RandomF() > 0.75f)
         gm_CatchDisease(&ai_Chars[bld->owner], 0, 0);
-      if (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 7) {
+      if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
         char news[0x800];
 
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_KROETENSCHLEIM);
@@ -590,7 +590,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
   int ret;
 
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     AMOUNTCFG cfg;
     char text[0x100];
 
@@ -639,7 +639,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
       cm_SendFieldDeltas();
       cm_SendSetField(*id, 0x5a, 2, 0x20, 0);
       if (bld->owner != 0xffff &&
-          (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 7)) {
+          AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
         char news[0x800];
 
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_UNKENDUNK, bld);
@@ -687,7 +687,7 @@ int ai_UseGoodSendHome(AICHAR *ch, G8USE *use) {
     cm_SendFieldDeltas();
     cm_SendSetField(*id, 0x5a, 2, 0x20, 0);
     if (bld->owner != 0xffff &&
-        (ai_Chars[bld->owner].kind == 6 || ai_Chars[bld->owner].kind == 7)) {
+        AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       char news[0x800];
 
       txt_Format(news, TXT_OBJ_SUB_MB_OPFER_UNKENDUNK, bld);
@@ -710,7 +710,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
   char news[0x800];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -732,7 +732,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
       msg.skillBonus.bonus2 = -1.0f / 6.0f;
       msg.skillBonus.hours = 24;
       cm_SendLongMessage(&msg);
-      if (target->kind == 6 || target->kind == 7) {
+      if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_STARKBIER_ERFOLG);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
@@ -752,7 +752,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
       msg.skillBonus.bonus2 = -1.0f / 6.0f;
       msg.skillBonus.hours = 24;
       cm_SendLongMessage(&msg);
-      if (target->kind == 6 || target->kind == 7) {
+      if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_STARKBIER_ERFOLG);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
@@ -780,7 +780,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
   char news[0x800];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -802,7 +802,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
       msg.skillBonus.bonus2 = -1.0f / 3.0f;
       msg.skillBonus.hours = 24;
       cm_SendLongMessage(&msg);
-      if (target->kind == 6 || target->kind == 7) {
+      if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_SCHAEDELBRAND_ERFOLG);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
@@ -811,7 +811,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
   } else {
     target = gm_FindChar(use->target);
     if (target != 0) {
-      if (target->kind == 6 || target->kind == 7) {
+      if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_SCHAEDELBRAND_ERFOLG);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
@@ -850,7 +850,7 @@ int ai_UseGoodCureAilment(AICHAR *ch, G8USE *use) {
       mask = 8 << 20;
     else if (f & 0x1e000000)
       mask = 0x6000000;
-    cm_SendSetField(ch->netId, 0x2c, 4, 0, mask);
+    cm_SendSetField(ch->netId, AI_FIELD(AICHAR, ailments), 4, 0, mask);
   }
   return 1;
 }
@@ -869,7 +869,7 @@ int ai_UseGoodHalveWorkerValue(AICHAR *ch, G8USE *use) {
   int ret;
 
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_BETRIEB);
@@ -933,7 +933,7 @@ int ai_TrialStep1(AICHAR *ch, G8USE *use) {
   char text[0x100];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_M_VERSCHIEDENE_KIND);
     target = ai_SpecialAmountList(ch, text);
     if (target != 0) {
@@ -957,7 +957,7 @@ int ai_TrialStep3(AICHAR *ch, G8USE *use) {
   char text[0x100];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_M_VERSCHIEDENE_KIND);
     target = ai_SpecialAmountList(ch, text);
     if (target != 0) {
@@ -981,7 +981,7 @@ int ai_TrialStep4(AICHAR *ch, G8USE *use) {
   char text[0x100];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_M_VERSCHIEDENE_KIND);
     target = ai_SpecialAmountList(ch, text);
     if (target != 0) {
@@ -1012,7 +1012,7 @@ int ai_UseGoodRaiseRelation(AICHAR *ch, G8USE *use) {
   int ret;
 
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1033,7 +1033,7 @@ int ai_UseGoodRaiseRelation(AICHAR *ch, G8USE *use) {
   if (target != 0) {
     factor = ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0 ? 2 : 1;
     cm_SendRelations(ch->netId, target->netId, factor * 25, 1);
-    if (target->kind == 6 || target->kind == 7) {
+    if (AICHAR_IS_HUMAN(target->kind)) {
       txt_Format(news, TXT_OBJ_SUB_MB_OPFER_GEDICHT_ERFOLG, ch->id);
       he_ShowNews(target->netId, -1, news, 0, 0x5ec, 0);
     }
@@ -1061,7 +1061,7 @@ int ai_QuarrelCallback(AICHAR *ch, G8USE *req) {
   int ret;
 
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1091,11 +1091,11 @@ int ai_QuarrelCallback(AICHAR *ch, G8USE *req) {
   amount = (ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0 ? 2 : 1) * -40;
   cm_SendRelations(a->netId, b->netId, amount, 1);
   cm_SendRelations(b->netId, a->netId, amount, 1);
-  if (a->kind == 6 || a->kind == 7) {
+  if (AICHAR_IS_HUMAN(a->kind)) {
     txt_Format(text2, TXT_OBJ_SUB_MB_OPFER_1_HASSTIRADE_ERFOLG, b->id);
     he_ShowNews(a->netId, -1, text2, 1, 0x5fb, 0);
   }
-  if (b->kind == 6 || b->kind == 7) {
+  if (AICHAR_IS_HUMAN(b->kind)) {
     txt_Format(text2, TXT_OBJ_SUB_MB_OPFER_2_HASSTIRADE_ERFOLG, a->id, a->id);
     he_ShowNews(b->netId, -1, text2, 1, 0x5fb, 0);
   }
@@ -1125,7 +1125,7 @@ int ai_UseGoodTrialStep(AICHAR *ch, G8USE *use) {
       n++;
     }
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     cm_SendSkillsChanged(ch->netId);
     txt_Format(text, TXT_OBJ_SUB_FB_ERFOLG,
                use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, found + TXT_TALENTE);
@@ -1159,7 +1159,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
 
   use->handled = 1;
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1177,7 +1177,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
     id = util_Random(0x300);
     for (n = 0x300; n != 0; n--, id = (id + 1) % 0x300) {
       if (id != target->id && id != ch->id && ai_Chars[id].id != 0xffff &&
-          ai_Chars[id].kind < 10 && ai_Chars[id].officeKind != 0) {
+          ai_Chars[id].kind < AICHAR_FIRST_SPECIAL && ai_Chars[id].officeKind != 0) {
         pick[0] = &ai_Chars[id];
         break;
       }
@@ -1185,7 +1185,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
     id = util_Random(0x300);
     for (n = 0x300; n != 0; n--, id = (id + 7) % 0x300) {
       if (id != target->id && id != ch->id && id != pick[0]->id &&
-          ai_Chars[id].id != 0xffff && ai_Chars[id].kind < 10 &&
+          ai_Chars[id].id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL &&
           ai_Chars[id].officeKind != 0) {
         pick[1] = &ai_Chars[id];
         break;
@@ -1195,7 +1195,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
     for (n = 0x300; n != 0; n--, id = (id + 13) % 0x300) {
       if (id != target->id && id != ch->id && id != pick[0]->id &&
           id != pick[1]->id && ai_Chars[id].id != 0xffff &&
-          ai_Chars[id].kind < 10 && ai_Chars[id].officeKind != 0) {
+          ai_Chars[id].kind < AICHAR_FIRST_SPECIAL && ai_Chars[id].officeKind != 0) {
         pick[2] = &ai_Chars[id];
         break;
       }
@@ -1204,7 +1204,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
     cm_SendRelations(target->netId, pick[0]->netId, amount, 1);
     cm_SendRelations(target->netId, pick[1]->netId, amount, 1);
     cm_SendRelations(target->netId, pick[2]->netId, amount, 1);
-    if (target->kind == 6 || target->kind == 7) {
+    if (AICHAR_IS_HUMAN(target->kind)) {
       txt_Format(news, TXT_OBJ_SUB_MB_OPFER_BRIEF_AUS_ROM_ERFOLG, pick[0]->id,
                  pick[1]->id, pick[2]->id);
       he_ShowNews(target->netId, -1, news, 1, 0x5fb, 0);
@@ -1215,7 +1215,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
       if (pick[i]->kind == 6 || pick[i]->kind == 7)
         he_ShowNews(pick[i]->netId, -1, news, 0, 0x5fb, 0);
     }
-    if (ch->kind == 6) {
+    if (ch->kind == AICHAR_PLAYER) {
       found = ai_FindUsableGoodIndex(use->obj->id, &index);
       txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, pick[0]->id,
                  pick[1]->id, pick[2]->id);
@@ -1258,7 +1258,7 @@ int ai_UseGoodTwoTrialSteps(AICHAR *ch, G8USE *use) {
         second = pick[i];
     }
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     cm_SendSkillsChanged(ch->netId);
     txt_Format(text, TXT_OBJ_SUB_FB_ERFOLG,
                use->obj->id * 2 + TXT_OBJ_TUERRIEGEL_HILFE, second + TXT_TALENTE,
@@ -1286,7 +1286,7 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
   use->handled = 1;
   id = util_Random(0x300);
   for (n = 0x300; n != 0; n--, id = (id + 1) % 0x300) {
-    if (id != ch->id && ai_Chars[id].id != 0xffff && ai_Chars[id].kind < 10 &&
+    if (id != ch->id && ai_Chars[id].id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL &&
         ai_Chars[id].sex != ch->sex && ai_Chars[id].officeKind != 0) {
       pick[0] = &ai_Chars[id];
       break;
@@ -1295,7 +1295,7 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
   id = util_Random(0x300);
   for (n = 0x300; n != 0; n--, id = (id + 7) % 0x300) {
     if (id != ch->id && id != pick[0]->id && ai_Chars[id].id != 0xffff &&
-        ai_Chars[id].kind < 10 && ai_Chars[id].sex != ch->sex) {
+        ai_Chars[id].kind < AICHAR_FIRST_SPECIAL && ai_Chars[id].sex != ch->sex) {
       pick[1] = &ai_Chars[id];
       break;
     }
@@ -1303,7 +1303,7 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
   id = util_Random(0x300);
   for (n = 0x300; n != 0; n--, id = (id + 13) % 0x300) {
     if (id != ch->id && id != pick[0]->id && id != pick[1]->id &&
-        ai_Chars[id].id != 0xffff && ai_Chars[id].kind < 10 &&
+        ai_Chars[id].id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL &&
         ai_Chars[id].sex != ch->sex) {
       pick[2] = &ai_Chars[id];
       break;
@@ -1317,7 +1317,7 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
     if (pick[i]->kind == 6 || pick[i]->kind == 7)
       he_ShowNews(pick[i]->netId, -1, news, 0, 0x5ec, 0);
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     found = ai_FindUsableGoodIndex(use->obj->id, &index);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, pick[0]->id,
                pick[1]->id, pick[2]->id);
@@ -1341,7 +1341,7 @@ int ai_UseGoodSowDiscord(AICHAR *ch, G8USE *use) {
   int ret;
 
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1367,11 +1367,11 @@ int ai_UseGoodSowDiscord(AICHAR *ch, G8USE *use) {
     ret = 1;
     cm_SendRelations(a->netId, b->netId, -25, 1);
     cm_SendRelations(b->netId, a->netId, -25, 1);
-    if (a->kind == 6 || a->kind == 7) {
+    if (AICHAR_IS_HUMAN(a->kind)) {
       txt_Format(news, TXT_OBJ_SUB_MB_OPFER_BLUME_DER_ZWIETRACHT_ERFOLG, b->id);
       he_ShowNews(a->netId, -1, news, 0, 0x5fb, 0);
     }
-    if (b->kind == 6 || b->kind == 7) {
+    if (AICHAR_IS_HUMAN(b->kind)) {
       txt_Format(news, TXT_OBJ_SUB_MB_OPFER_BLUME_DER_ZWIETRACHT_ERFOLG, a->id);
       he_ShowNews(b->netId, -1, news, 0, 0x5fb, 0);
     }
@@ -1409,7 +1409,7 @@ int ai_UseGoodDrainActionPoints(AICHAR *ch, G8USE *use) {
   char text[0x100];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1424,7 +1424,7 @@ int ai_UseGoodDrainActionPoints(AICHAR *ch, G8USE *use) {
   }
   if (target == 0)
     return 0;
-  cm_SendSetField(target->netId, 0x1cc, 4, 0x100000, 0);
+  cm_SendSetField(target->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DRAIN_AP3, 0);
   return 1;
 }
 /* 0x5d1990, the use callback of the Domizil good 0x2bb (the +0x14 pointer of the table entry 0x62c9ec): picks the
@@ -1443,7 +1443,7 @@ int ai_UseGoodDrainSkill(AICHAR *ch, G8USE *use) {
   AICHAR *target;
   int i;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1462,12 +1462,12 @@ int ai_UseGoodDrainSkill(AICHAR *ch, G8USE *use) {
   for (i = 0; i < 5; i++) {
     if (ch->skills[pick[i]] > 0x15) {
       cm_SendAddSkill(target->netId, pick[i], -0x15);
-      if (target->kind == 6 || target->kind == 7) {
+      if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_BRODEM_DER_VERGESSLICHKEIT_ERFOLG,
                    pick[i] + TXT_TALENTE);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
-      if (ch->kind == 6) {
+      if (ch->kind == AICHAR_PLAYER) {
         txt_Format(text,
                    TXT_OBJ_ANWENDUNG_BRODEM_DER_VERGESSLICHKEIT_SPIELER_ERFOLG,
                    target->id, pick[i] + TXT_TALENTE);
@@ -1499,7 +1499,7 @@ int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
   AICHAR *target;
   int i;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     cfg.flags = 1;
@@ -1530,15 +1530,15 @@ int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
   cm_SendRelations(target->id, ai_Chars[bld->owner].netId,
                    -20 - util_Random(0x20), 1);
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind == 0 && ai_Chars[i].bld == bld)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == bld)
       gm_AddHealth(i, -((util_RandomF() * 0.2f + 0.1f) * ai_Chars[i].f01c));
   }
-  if (target->kind == 6 || target->kind == 7) {
+  if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_BRODEM_DER_BERSERKERWUT_ERFOLG,
                bld->owner, bld->owner, bld);
     he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_OBJ_ANWENDUNG_BRODEM_DER_BERSERKERWUT_SPIELER_ERFOLG,
                target->id, bld->owner, bld);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, text);
@@ -1565,7 +1565,7 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
   AIOBJ *item;
   int n;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     cfg.flags = 1;
@@ -1594,11 +1594,11 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
       }
     }
   }
-  if (owner->kind == 6 || owner->kind == 7) {
+  if (AICHAR_IS_HUMAN(owner->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_BRODEM_DER_FAEULNIS_ERFOLG, bld);
     he_ShowNews(owner->netId, -1, news, 0, 0x5fb, 0);
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_OBJ_ANWENDUNG_BRODEM_DER_FAEULNIS_SPIELER_ERFOLG,
                bld->owner, bld);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, text);
@@ -1627,7 +1627,7 @@ int ai_UseGoodCharmOfficials(AICHAR *ch, G8USE *use) {
   int n;
   int i;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     cfg.option14 = 3;
@@ -1655,7 +1655,7 @@ int ai_UseGoodCharmOfficials(AICHAR *ch, G8USE *use) {
   for (i = 0; i < 3; i++)
     cm_SendRelations(target->netId, pick[i]->netId, util_Random(0x20) + 20, 1);
   gm_AddHealth(target->id, -50 - util_Random(0x40));
-  if (target->kind == 6 || target->kind == 7) {
+  if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_1_DUFT_DER_BLINDEN_EIFERSUCHT_ERFOLG,
                pick[0]->id, pick[0]->id, pick[1]->id, pick[2]->id);
     he_ShowNews(target->netId, -1, news, 1, 0x5fb, 0);
@@ -1676,7 +1676,7 @@ int ai_UseGoodCharmOfficials(AICHAR *ch, G8USE *use) {
     he_ShowNews(pick[2]->netId, -1, news, 1, 0x5fb, 0);
   }
   use->handled = 1;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text,
                TXT_OBJ_ANWENDUNG_DUFT_DER_BLINDEN_EIFERSUCHT_SPIELER_ERFOLG,
                target->id, pick[0]->id, pick[1]->id, pick[2]->id);
@@ -1690,7 +1690,7 @@ int ai_UseGoodCharmOfficials(AICHAR *ch, G8USE *use) {
    other kind needs 3 money silently; then the money delta -3 (0x50cc50, ch->netId) and 1, 0 otherwise. */
 
 int ai_UsePayGood(AICHAR *ch, G8USE *use) {
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     if (sv_CheckMoney(ch, 3) == 0)
       return 0;
   } else if (ch->money < 3) {
@@ -1712,7 +1712,7 @@ int ai_UseGoodDrainActionPoints8(AICHAR *ch, G8USE *use) {
   char news[0x400];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1727,9 +1727,9 @@ int ai_UseGoodDrainActionPoints8(AICHAR *ch, G8USE *use) {
   }
   if (target == 0)
     return 0;
-  cm_SendSetField(target->netId, 0x1cc, 4, 0x200000, 0);
+  cm_SendSetField(target->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DRAIN_AP8, 0);
   use->handled = 1;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_OBJ_ANWENDUNG_LAEHMUNGSGIFT_SPIELER_ERFOLG,
                target->id);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, text);
@@ -1740,7 +1740,7 @@ int ai_UseGoodDrainActionPoints8(AICHAR *ch, G8USE *use) {
 /* 0x5d2440, the use callback of the Domizil record 61 (0x62cacc, the text id 0x2c3): picks the target character,
    for a player (kind 6) with the special-amount menu (the gypsy filter, mode 0x400, the prompt 0x9c), else the
    character use->target (gm_FindChar); none -> 0. Unless the target holds the good 0x2c4 and util_RandomF() <=
-   0.75, it is held one round more (cm_SendMessage5b, heldRounds + 1). Marks the use handled; a player user sees
+   0.75, it is held one round more (cm_SendHeldRounds, heldRounds + 1). Marks the use handled; a player user sees
    the text 0x10a9 (the target) inside 0xfe8 in the use-object panel. Returns 1. */
 
 int ai_UseGoodHoldRound(AICHAR *ch, G8USE *use) {
@@ -1749,7 +1749,7 @@ int ai_UseGoodHoldRound(AICHAR *ch, G8USE *use) {
   char news[0x400];
   AICHAR *target;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1765,9 +1765,9 @@ int ai_UseGoodHoldRound(AICHAR *ch, G8USE *use) {
   if (target == 0)
     return 0;
   if (ai_InventoryHas(target, ob_ANTIDOT) == 0 || util_RandomF() > 0.75f)
-    cm_SendMessage5b(target->netId, 1, 0);
+    cm_SendHeldRounds(target->netId, 1, 0);
   use->handled = 1;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_OBJ_ANWENDUNG_ANGSTGIFT_SPIELER_ERFOLG, target->id);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, text);
     ai_UseObjPanel(news);
@@ -1791,7 +1791,7 @@ int ai_UseGoodCharmPartner(AICHAR *ch, G8USE *use) {
   int ret;
 
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1810,11 +1810,11 @@ int ai_UseGoodCharmPartner(AICHAR *ch, G8USE *use) {
   }
   if (target != 0) {
     cm_SendRelations(ch->netId, target->netId, 25, 1);
-    if (target->kind == 6 || target->kind == 7) {
+    if (AICHAR_IS_HUMAN(target->kind)) {
       txt_Format(news, TXT_OBJ_SUB_MB_OPFER_KNOCHENARMREIF, ch->id);
       he_ShowNews(target->netId, -1, news, 0, 0x5ec, 0);
     }
-    if (ch->kind == 6) {
+    if (ch->kind == AICHAR_PLAYER) {
       found = ai_FindUsableGoodIndex(use->obj->id, &index);
       use->handled = 1;
       txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, target->id);
@@ -1839,7 +1839,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
   AICHAR *target;
   G9DOMIZIL *found;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1860,7 +1860,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
       msg.skillBonus.skill2 = 5;
       msg.skillBonus.hours = 48;
       cm_SendLongMessage(&msg);
-      if (target->kind == 6 || target->kind == 7) {
+      if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_DUNKLER_VERFALL);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
@@ -1883,7 +1883,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
       msg.skillBonus.skill2 = 5;
       msg.skillBonus.hours = 48;
       cm_SendLongMessage(&msg);
-      if (target->kind == 6 || target->kind == 7) {
+      if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_DUNKLER_VERFALL);
         he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
       }
@@ -1915,7 +1915,7 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
   int n;
 
   ret = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -1954,11 +1954,11 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
               ch->bld2 != 0 ? ch->bld2->id : -1);
   }
-  if (target->kind == 6 || target->kind == 7) {
+  if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_HEXERDOKUMENT_I);
     he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     found = ai_FindUsableGoodIndex(use->obj->id, &index);
     use->handled = 1;
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, target->id);
@@ -1989,7 +1989,7 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
 
   ret = 0;
   n = 0;
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -2033,11 +2033,11 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
               ch->bld2 != 0 ? ch->bld2->id : -1);
   }
-  if (target->kind == 6 || target->kind == 7) {
+  if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_HEXERDOKUMENT_II);
     he_ShowNews(target->netId, -1, news, 0, 0x5fb, 0);
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     found = ai_FindUsableGoodIndex(use->obj->id, &index);
     use->handled = 1;
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, found->rank + 1, target->id);
@@ -2057,7 +2057,7 @@ int ai_UseGoodHeatBuilding(AICHAR *ch, G8USE *use) {
   int i;
   AIBLD *bld;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     cfg.mode = 0x410;
     cfg.kind = 4;
@@ -2070,7 +2070,7 @@ int ai_UseGoodHeatBuilding(AICHAR *ch, G8USE *use) {
   }
   if (bld == 0)
     return 0;
-  cm_SendSetField(bld->id, 0x5a, 2, 0x2000, 0);
+  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0x2000, 0);
   return 1;
 }
 /* 0x5d2f20, the use callback of the Domizil record 49 (0x62c97c, the text id 0x2b7, the value 0x10e0):
@@ -2100,7 +2100,7 @@ int ai_UseGoodStaffBonus(AICHAR *ch, G8USE *use) {
   int i;
   AIBLD *bld;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     cfg.mode = 0x410;
     cfg.kind = 4;
@@ -2115,7 +2115,7 @@ int ai_UseGoodStaffBonus(AICHAR *ch, G8USE *use) {
     if (bld == 0)
       return 0;
   }
-  cm_SendSetField(bld->id, 0x5a, 2, 0x1000, 0);
+  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5aw), 2, 0x1000, 0);
   return 1;
 }
 /* 0x5d3030, the use callback of the Domizil record 43 (0x62c8d4, the text id 0x29c): picks the target character,
@@ -2134,7 +2134,7 @@ int ai_UseGoodPettyLoss(AICHAR *ch, G8USE *use) {
   AICHAR *target;
   G9DOMIZIL *found;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -2159,7 +2159,7 @@ int ai_UseGoodPettyLoss(AICHAR *ch, G8USE *use) {
     msg.flags = 1;
     cm_SendLongMessage(&msg);
   }
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     found = ai_FindUsableGoodIndex(use->obj->id, &index);
     txt_Format(line, found->rank + 1, target->id);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, line);
@@ -2227,7 +2227,7 @@ int ai_UseGoodDistrust(AICHAR *ch, G8USE *use) {
   AICHAR *target;
   G9DOMIZIL *found;
 
-  if (ch->kind == 6) {
+  if (ch->kind == AICHAR_PLAYER) {
     memset(&cfg, 0, sizeof(cfg));
     memset(cfg.ids, 0xff, sizeof(cfg.ids));
     txt_Format(text, TXT_M_VERSCHIEDENE_OPFER);
@@ -2242,8 +2242,8 @@ int ai_UseGoodDistrust(AICHAR *ch, G8USE *use) {
   }
   if (target == 0)
     return 0;
-  cm_SendSetField(target->netId, 0x1cc, 4, LC_F1CC_DISTRUST, 0);
-  if (ch->kind == 6) {
+  cm_SendSetField(target->netId, AI_FIELD(AICHAR, flags1cc), 4, LC_F1CC_DISTRUST, 0);
+  if (ch->kind == AICHAR_PLAYER) {
     found = ai_FindUsableGoodIndex(use->obj->id, &index);
     txt_Format(line, found->rank + 1, target->id);
     txt_Format(news, TXT_OBJ_SUB_FB_ERFOLG, line);

@@ -488,7 +488,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
           if (i >= ai_NumPlayers)
             break;
           c = &ai_Chars[k];
-          if ((c->kind == 6 || c->kind == 7) && c != me) {
+          if (AICHAR_IS_HUMAN(c->kind) && c != me) {
             D3_ZERO(&msg, sizeof(msg));
             msg.to = c->netId;
             msg.type = HE_TITEL_VERGABE;
@@ -502,7 +502,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
           }
         }
         cm_SendMoveGoodsUnchecked(cash->objId, me->netId, 0, 16000);
-        cm_SendSetField(me->netId, 0x1c8, 4, 0, 0x4000);
+        cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_CITIZENSHIP_DUE);
         txt_Format(text, TXT_MN_RATHAUS_BUERGERRECHT_OK);
         ai_CampaignStep(0x2e, 0, 0, 0);
         bought = 1;
@@ -612,9 +612,9 @@ int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == apply) {
         slot = amt_ApplyForOffice(me, office);
-        while (slot != -1 && cm_GetSlotState(slot) == 0)
+        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
           sv_PumpNet();
-        if (cm_GetSlotState(slot) == 1)
+        if (cm_GetSlotState(slot) == CM_SLOT_DONE)
           ok = 1;
         ai_CampaignStep(0x2f, 0, 0, office);
       } else if (d2_PointerObj == column) {
@@ -751,7 +751,7 @@ void ai_LawBookContact(AIBLD *bld, AIOBJ *room) {
           "contact_BEWERBEN", txt_Ptrs[TXT_HILFE_CONTACT_BEWERBEN], 0x16);
     else
       bewerben = 0;
-    if ((ai_Chars[ai_PlayerId].flags1c8 & 0x4000) == 0 ||
+    if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_CITIZENSHIP_DUE) == 0 ||
         ai_Chars[ai_PlayerId].level != 1 || ai_RunAllowsContact(0x2000) != 1)
       recht = 0;
     else
@@ -1448,7 +1448,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
       } else {
         slot = cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
       }
-      while (slot != -1 && cm_GetSlotState(slot) == 0)
+      while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_PumpNet();
       txt_Format(buf, TXT_MN_ABLASSKAUF_TOP5, me->donated,
                  gm_DonationRank(ai_PlayerId, 0));
@@ -1515,14 +1515,14 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
             faith = 1 - me->faith;
             cm_SendMoveGoodsUnchecked(-1, me->netId, 0, price);
             cm_BeginFieldBlock(me, me->netId);
-            cm_AddFieldDelta(1, 1, 0xc, &faith);
+            cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &faith);
             cm_SendFieldDeltas();
             for (i = 3; i <= 7; i++) {
               if (ai_Chars[ai_PlayerId].relatives[i] != -1 &&
                   (rel = gm_FindChar(ai_Chars[ai_PlayerId].relatives[i])) !=
                       0) {
                 cm_BeginFieldBlock(rel, rel->netId);
-                cm_AddFieldDelta(1, 1, 0xc, &faith);
+                cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &faith);
                 cm_SendFieldDeltas();
               }
             }
@@ -1530,7 +1530,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
                        (ai_Time_rec.year >= 0x75 ? TXT_MN23_TAUFE_SUB_1517 : TXT_MN23_TAUFE_SUB) + faith);
             for (i = 0; i < 768; i++) {
               c = &ai_Chars[i];
-              if (c->netId != me->netId && (c->kind == 6 || c->kind == 7))
+              if (c->netId != me->netId && AICHAR_IS_HUMAN(c->kind))
                 he_ShowNews(c->netId, -1, buf, 0, 0x5fe, 0);
             }
             txt_Format(buf, TXT_MN_BESITZERTAUFE_FB_ICH,
@@ -1582,9 +1582,9 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
           faith = owner->faith;
           cm_SendMoveGoodsUnchecked(owner->netId, me->netId, 0, price);
           cm_BeginFieldBlock(me, me->netId);
-          cm_AddFieldDelta(1, 1, 0xc, &faith);
+          cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &faith);
           cm_SendFieldDeltas();
-          if (owner->kind == 6 || owner->kind == 7) {
+          if (AICHAR_IS_HUMAN(owner->kind)) {
             txt_Format(buf, TXT_MN_TAUFE_EVENT_KIRCHENBESITZER, me->id, price);
             he_ShowNews(owner->netId, -1, buf, 0, 0x5ff, 0);
           }
@@ -1764,7 +1764,7 @@ int cm_ReceiveMessages();
 int cm_ExecCommands();
 
 /* 0x5a2e60, the sermon window "Locations\Kirche\Predigt" of the player's own church bld: its sermon object (gm_Query
-   kind 0x1b5 of the objList; made by cm_SendObject1b5 with every setting -1 when missing) and its event 0x2b
+   kind 0x1b5 of the objList; made by cm_SendCreateSermon with every setting -1 when missing) and its event 0x2b
    (posted when missing, its slot awaited) give the state: 0 (sermons not paid for), 2 (a sermon with a priest,
    gm_FindChar), 1 (none set), 3 (the building or its ownership gone: the window closes); every 100 ticks of d3_Time
    it is read again. State 0: the text 0x19a5 (the event's end) and the buttons 0x19a6: paying 1 (sv_CheckMoney /
@@ -1809,7 +1809,7 @@ void ai_SermonWindow(AIBLD *bld) {
     settings.sermon.text1 = -1;
     settings.sermon.text2 = -1;
     settings.sermon.priest = -1;
-    sermon = (AIOBJ *)cm_GetSlotValue(cm_SendObject1b5(bld->id, settings));
+    sermon = (AIOBJ *)cm_GetSlotValue(cm_SendCreateSermon(bld->id, settings));
     while (cm_SendGroupState() == 0) {
       cm_FlushSendQueue();
       cm_ReceiveMessages();
@@ -1825,7 +1825,7 @@ void ai_SermonWindow(AIBLD *bld) {
     msg.fromId = bld->id;
     msg.service.mode = 0;
     slot = cm_SendLongMessage(&msg);
-    while (slot != -1 && cm_GetSlotState(slot) == 0)
+    while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
       sv_RunFrame(0, 0x677c7);
     ev = (AIJOB *)cm_GetSlotValue(slot);
   }
@@ -1937,7 +1937,7 @@ void ai_SermonWindow(AIBLD *bld) {
           slot = cm_SendFieldDeltas();
           changed = 1;
           state = 1;
-          while (slot != -1 && cm_GetSlotState(slot) == 0)
+          while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x677c7);
         }
       } else if (d2_PointerObj == pickBtn) {
@@ -1959,11 +1959,11 @@ void ai_SermonWindow(AIBLD *bld) {
           cm_AddFieldDelta(1, 1, 0x1c, &text1);
           cm_SendFieldDeltas();
           cm_BeginFieldBlock(sermon, sermon->objId);
-          cm_AddFieldDelta(1, 1, 0x1d, &text2);
+          cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, lvl1d), &text2);
           slot = cm_SendFieldDeltas();
           state = 2;
           changed = 1;
-          while (slot != -1 && cm_GetSlotState(slot) == 0)
+          while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x677c7);
         }
       } else if (d2_PointerObj == clearBtn) {
@@ -1981,11 +1981,11 @@ void ai_SermonWindow(AIBLD *bld) {
         cm_AddFieldDelta(1, 1, 0x1c, &noText1);
         cm_SendFieldDeltas();
         cm_BeginFieldBlock(sermon, sermon->objId);
-        cm_AddFieldDelta(1, 1, 0x1d, &noText2);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, lvl1d), &noText2);
         slot = cm_SendFieldDeltas();
         changed = 1;
         state = 1;
-        while (slot != -1 && cm_GetSlotState(slot) == 0)
+        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
           sv_RunFrame(0, 0x677c7);
       } else if (d2_PointerObj == cancelBtn) {
         sv_PopRequest = 1;

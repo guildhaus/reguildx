@@ -252,7 +252,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
   AICHAR *owner;
   AIWEAPON *w;
 
-  if (c != 0 && (c->flags1c8 & 0x20000000) != 0) {
+  if (c != 0 && (c->flags1c8 & AI_CHF_FOUGHT) != 0) {
     neg = c->b1c5;
     if (util_Random(10) < (unsigned char)neg) {
       v = -neg;
@@ -262,7 +262,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
       cm_SendFieldDeltas();
       if (c->bld != 0 && c->bld->owner != 0xffff) {
         owner = &ai_Chars[c->bld->owner];
-        if (owner->kind == 6 || owner->kind == 7) {
+        if (AICHAR_IS_HUMAN(owner->kind)) {
           w = cm_CharWeapon(c);
           if (w->id != 0) {
             txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id,
@@ -276,7 +276,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldValues(1, 1, (char *)&c->b1c5 - cm_FieldObject, &v);
     cm_SendFieldDeltas();
-    cm_SendSetField(c->netId, 0x1c8, 4, 0, 0x20000000);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_FOUGHT);
   }
   return 0;
 }
@@ -2092,7 +2092,7 @@ void cm_EndFightScene(G28REC *rec) {
       if (rec->host == ai_Chars[ai_PlayerId].netId ||
           net_Conn_rec.s == INVALID_SOCKET) {
         k = gm_FindChar(cm_FightersTbl[i].netId);
-        if (k->kind != 0xb)
+        if (k->kind != AICHAR_GUARD)
           gm_AddHealth(k->id, cm_FightersTbl[i].v024 - k->v024);
       }
       ch_Delete(cm_FightersTbl[i].scene);
@@ -4479,7 +4479,7 @@ void cm_PlantEscapeFlag(CMCUTENTRY *f) {
         d3t_PlayAnim(r, "sonstiges/anim_FLUCHTFLAGGE.baf", 1);
         side = c->side; /* in a fight: the leader of the fighter's side */
         if (side != 0 && side->ref54 != 0 &&
-            (side->kind == 5 || side->kind == 6 || side->kind == 7))
+            (side->kind == AICHAR_COMPUTER || side->kind == AICHAR_PLAYER || side->kind == AICHAR_NETPLAYER))
           k = side->ref54 + 'g';
         else
           k = 0;
@@ -4559,7 +4559,7 @@ int cm_Attack(CMCUTINFO *rec, AICHAR *c, AICHAR *g) {
         }
       }
       e = cm_CutEntrySlot(other, g);
-      if (e->orderSlot == -1 || cm_GetSlotState(e->orderSlot) != 0) {
+      if (e->orderSlot == -1 || cm_GetSlotState(e->orderSlot) != CM_SLOT_PENDING) {
         state = e->state;
         e->orderSlot = -1;
         if (state == 0) {
@@ -4569,7 +4569,7 @@ int cm_Attack(CMCUTINFO *rec, AICHAR *c, AICHAR *g) {
         }
       }
     }
-    cm_SendSetField(c->netId, 0x1c8, 4, 0x20000000, 0);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
     return cm_SendFightCommand(c, 2, &s);
   }
   {

@@ -97,7 +97,7 @@ void ai_GrowNeeds(AICHAR *c) {
           goto grow;
         c->mood[0][2] = 0;
       } else if (i == 2) {
-        if (c->bld2 == 0 && c->kind != 3)
+        if (c->bld2 == 0 && c->kind != AICHAR_CITIZEN)
           goto grow;
         c->mood[2][2] = 0;
       } else if (i == 3) {
@@ -172,7 +172,7 @@ int ai_IsLocalMaster(AICHAR *c) {
   if (!ai_WorksForMaster(c))
     return 0;
   if (ai_NumPlayers) {
-    if (net_Conn_rec.s != -1) {
+    if (NET_ONLINE()) {
       if (c->netId % ai_NumPlayers != ai_NetPlayer)
         return 0;
     } else if (c->netId % ai_NumPlayers != ai_CurrentPlayer)
@@ -194,12 +194,12 @@ AICHAR *ai_FindPartner(AICHAR *c) {
   if (c->partner == -1) {
     best = -1;
     bestf = 128.0f;
-    if (!(c->officeKind || c->secondOffice || c->kind == 5))
+    if (!(c->officeKind || c->secondOffice || c->kind == AICHAR_COMPUTER))
       return 0;
     for (i = 0; i < 768; i++) {
       o = &ai_Chars[i];
       id = c->id;
-      if (i != id && o->kind == 6 || o->kind == 7 ||
+      if (i != id && o->kind == AICHAR_PLAYER || o->kind == AICHAR_NETPLAYER ||
           ai_WorksForMaster(o) && (o->officeKind || o->secondOffice)) {
         d = abs(gm_CharLevel(i, 0) - gm_CharLevel(id, 0));
         if (ai_RelationMem_arr[i][c->id] * (f = (10.0f - (float)d * 0.5f) * 0.1f) <
@@ -233,9 +233,9 @@ AICHAR *ai_FindPartner(AICHAR *c) {
   }
   p = gm_FindChar(c->partner);
   k = 0;
-  if ((c->officeKind || c->secondOffice || c->kind == 5) && p &&
-      (p->secondOffice || p->officeKind || p->kind == 6 || p->kind == 7 ||
-       p->kind == 5) &&
+  if ((c->officeKind || c->secondOffice || c->kind == AICHAR_COMPUTER) && p &&
+      (p->secondOffice || p->officeKind || p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER ||
+       p->kind == AICHAR_COMPUTER) &&
       c->b215 <= c->b216 + 5) {
     if (c->b215 >= c->b216)
       k = 1;
@@ -322,7 +322,7 @@ void ai_MasterUpdate(AICHAR *c) {
   int n, found, v;
   unsigned int sel;
 
-  if (ai_IsLocalMaster(c) && (c->flags1cc & 0x3000) == 0) {
+  if (ai_IsLocalMaster(c) && (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
     for (n = 0x100, b = ai_lpBuildings; n; n--, b++) {
       if (b->type) {
         lo = 0;
@@ -341,7 +341,7 @@ void ai_MasterUpdate(AICHAR *c) {
             if ((intptr_t)&p->kind >= (intptr_t)&ai_Chars[0x300].kind)
               break;
             if (p->id != 0xffff && p->bld == b &&
-                (p->kind == 1 || p->kind == 2))
+                (p->kind == AICHAR_FOREMAN || p->kind == AICHAR_MASTER))
               found = 1;
             p++;
             if (found)
@@ -349,7 +349,7 @@ void ai_MasterUpdate(AICHAR *c) {
           }
           if (gm_BuildingClass(b->type) != 6 && !found) {
             v = b->type;
-            cm_SendMessage3d(b, 1, ai_BTypesPtr[v].title2, ai_BTypesPtr[v].jobBytes);
+            cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[v].title2, ai_BTypesPtr[v].jobBytes);
             sprintf(buf,
                     "%li:%02li - %s stellt Meister f\xfc"
                     "r '%s' ein",
@@ -411,11 +411,11 @@ void ai_UpdateCharacters(void) {
       if (ai_Chars[idx].id != 0xffff) {
         c = &ai_Chars[idx];
         ai_UnloadCarts(c);
-        if (ai_Time_rec.hour > 6 && ai_Time_rec.hour < 0x16 && !(ai_GameFlags & 0x80) &&
-            (c->kind == 5 ||
+        if (ai_Time_rec.hour > 6 && ai_Time_rec.hour < 0x16 && !(ai_GameFlags & GAME_TUTORIAL) &&
+            (c->kind == AICHAR_COMPUTER ||
              (((unsigned char)c->id ^ (unsigned char)ai_Time_rec.hour) & 1) == 0))
           ai_MasterUpdate(c);
-        if ((ai_CanAct(c) && c->v024 != 0) || (c->flags1cc & 0x3000) != 0) {
+        if ((ai_CanAct(c) && c->v024 != 0) || (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) != 0) {
           whole = c->v024;
           whole = -whole - (int)(whole * -0.89f);
           cm_BeginFieldBlock(c, c->netId);
@@ -439,9 +439,9 @@ void ai_UpdateCharacters(void) {
 /* 0x47e7f0, the character can act now (this machine runs it, and no flag 0x3000) */
 
 int ai_CanAct(AICHAR *c) {
-  if ((net_Conn_rec.s == -1 || c->kind == 6 ||
+  if ((NET_OFFLINE() || c->kind == AICHAR_PLAYER ||
        c->netId % ai_NumPlayers == ai_NetPlayer) &&
-      (c->flags1cc & 0x3000) == 0)
+      (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0)
     return 1;
   return 0;
 }
@@ -452,12 +452,12 @@ int ai_IsLocalWorker(AICHAR *c) {
   unsigned short id;
   AICHAR *o;
 
-  if (c->kind != 0 && c->kind != 1)
+  if (c->kind != AICHAR_WORKER && c->kind != AICHAR_FOREMAN)
     return 0;
   o = c;
   if (c->bld != 0 && (id = c->bld->owner) != 0xffff)
     o = &ai_Chars[id];
-  if (net_Conn_rec.s != -1 && o->netId % ai_NumPlayers != ai_NetPlayer)
+  if (NET_ONLINE() && o->netId % ai_NumPlayers != ai_NetPlayer)
     return 0;
   return 1;
 }
@@ -467,7 +467,7 @@ int ai_IsLocalWorker(AICHAR *c) {
 int ai_IsLocalJob(AICHAR *c) {
   unsigned short id;
 
-  if (c->kind != 1 && c->kind != 2)
+  if (c->kind != AICHAR_FOREMAN && c->kind != AICHAR_MASTER)
     return 0;
   if (c->jobId == 0)
     return 0;
@@ -476,9 +476,9 @@ int ai_IsLocalJob(AICHAR *c) {
   id = c->bld->owner;
   if (id == 0xffff)
     return 0;
-  if (ai_Chars[id].kind == 7)
+  if (ai_Chars[id].kind == AICHAR_NETPLAYER)
     return 0;
-  if (net_Conn_rec.s != -1 && ai_Chars[id].kind != 6 &&
+  if (NET_ONLINE() && ai_Chars[id].kind != AICHAR_PLAYER &&
       ai_Chars[id].netId % ai_NumPlayers != ai_NetPlayer)
     return 0;
   return 1;
@@ -489,7 +489,7 @@ int ai_IsLocalJob(AICHAR *c) {
 void ai_ResetJob(AICHAR *c) {
   unsigned int *f;
 
-  if ((c->kind == 1 || c->kind == 2) && c->jobId) {
+  if ((c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER) && c->jobId) {
     memset(&c->flags1b4, 0, 16);
     c->target = -1;
     c->flags1b4 |= 1;
@@ -671,7 +671,7 @@ void ai_EvaluateProduction(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == 6 &&
+  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -783,7 +783,7 @@ done:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].health > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != 10 && ai_Chars[j].bld == ch->bld &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].bld == ch->bld &&
         ai_Chars[j].title && ai_Chars[j].scene &&
         ai_Chars[j].scene->group == ai_Chars[j].bld->id) {
       sv_MoveToGroup(ch->bld, 0, ai_Chars[j].id, 0);
@@ -880,7 +880,7 @@ void ai_EvaluateProductionFlags(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == 6 &&
+  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -1016,7 +1016,7 @@ done:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].health > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != 10) {
+        ai_Chars[j].kind != AICHAR_GAMBLER) {
       if (ai_Chars[j].bld == ch->bld && ai_Chars[j].title &&
           ai_Chars[j].scene &&
           ai_Chars[j].scene->group == ai_Chars[j].bld->id &&
@@ -1156,7 +1156,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
       sv_MoveToGroup(ch->bld, 0, ch->id, job);
     found = 1;
   }
-  if (ai_Chars[ch->bld->owner].kind == 6) {
+  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER) {
     id = ai_DrawSettingGood(ch->bld);
     if (o) {
       for (i = 0; i < 32; i++) {
@@ -1256,7 +1256,7 @@ check:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].health > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != 10 && ai_Chars[j].bld == ch->bld &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].bld == ch->bld &&
         ai_Chars[j].title && ai_Chars[j].scene &&
         ai_Chars[j].scene->group == ai_Chars[j].bld->id &&
         (!ai_Chars[j].job || ai_Chars[j].job->kind != HE_ERNTEN) &&
@@ -1415,7 +1415,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   idle = 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].health > 0 && ai_Chars[i].id != 0xffff &&
-        ai_Chars[i].kind != 10 && ai_Chars[i].bld == ch->bld &&
+        ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].bld == ch->bld &&
         ai_Chars[i].title && ai_Chars[i].scene &&
         ai_Chars[i].scene->group == ai_Chars[i].bld->id) {
       total++;
@@ -1929,7 +1929,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   n = 0;
   for (c = 0; c < 768; c++) {
     if (ai_Chars[c].health > 0 && ai_Chars[c].id != 0xffff &&
-        ai_Chars[c].kind != 10 && ai_Chars[c].bld == ch->bld &&
+        ai_Chars[c].kind != AICHAR_GAMBLER && ai_Chars[c].bld == ch->bld &&
         ai_Chars[c].title && ai_Chars[c].scene &&
         ai_Chars[c].scene->group == ai_Chars[c].bld->id) {
       all++;
@@ -1948,8 +1948,8 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
             ch->name);
     return;
   }
-  if (ai_Chars[ch->bld->owner].kind == 6 ||
-      ai_Chars[ch->bld->owner].kind == 7) {
+  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER ||
+      ai_Chars[ch->bld->owner].kind == AICHAR_NETPLAYER) {
     r = util_Random(2);
     if (r && ch->target != -1 && util_Random(2))
       r = 0;
@@ -2220,7 +2220,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
   n = 0;
   for (c = 0; c < 768; c++) {
     if (ai_Chars[c].health > 0 && ai_Chars[c].id != 0xffff &&
-        ai_Chars[c].kind != 10 && ai_Chars[c].bld == ch->bld &&
+        ai_Chars[c].kind != AICHAR_GAMBLER && ai_Chars[c].bld == ch->bld &&
         ai_Chars[c].title && ai_Chars[c].scene &&
         ai_Chars[c].scene->group == ai_Chars[c].bld->id) {
       all++;
@@ -2240,8 +2240,8 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
             ch->name);
     return;
   }
-  if (ai_Chars[ch->bld->owner].kind == 6 ||
-      ai_Chars[ch->bld->owner].kind == 7) {
+  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER ||
+      ai_Chars[ch->bld->owner].kind == AICHAR_NETPLAYER) {
     r = util_Random(2);
     if (r && ch->target != -1 && util_Random(2))
       goto lauer;
@@ -2373,7 +2373,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
   AIBLD *b;
   int i, n, v, d, m, sum;
 
-  if (ch->flags1c8 & 8)
+  if (ch->flags1c8 & AI_CHF_MASTER_DONE)
     return;
   if (!gv_GetTableRecord(0xe, &rate))
     return;
@@ -2433,7 +2433,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
   m = ch->budget;
   if (!(v < m * 1.5) || m - sum <= 0) {
     b = ch->bld;
-    if (ai_Chars[b->owner].kind != 6 && ai_Chars[b->owner].kind != 7 &&
+    if (ai_Chars[b->owner].kind != AICHAR_PLAYER && ai_Chars[b->owner].kind != AICHAR_NETPLAYER &&
         v > m * 2)
       cm_SendMoveGoods(ai_Chars[b->owner].netId, b->id, ai_OwnPlayer,
                        (int)(v - m * 2.25));
@@ -2442,7 +2442,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
     cm_SendMoveGoods(b->id, ai_Chars[b->owner].netId, ai_OwnPlayer,
                      (int)((m - sum) * 0.8));
   }
-  ch->flags1c8 |= 8;
+  ch->flags1c8 |= AI_CHF_MASTER_DONE;
 }
 /* 0x483a60, the step of a long-distance trader (Fernhaendler) master, building kind 9 (ai_RunMasterEvaluation): in
    every third hour it buys slots / capacity, collects the building's carts (objects of kind 0x1d) no trade event 0xb
@@ -2601,7 +2601,7 @@ void ai_EndWorkerPose(AICHAR *ch) {
         break;
       }
       if (ai_Chars[c].id != 0xffff && ai_Chars[c].bld == ch->bld &&
-          ai_Chars[c].title == 0x1c && ai_Chars[c].kind == 0x14 &&
+          ai_Chars[c].title == 0x1c && ai_Chars[c].kind == AICHAR_UNDEAD &&
           (ai_Chars[c].flags1b4 & 1) && ai_Chars[c].scene &&
           ai_Chars[c].scene->group == ai_Chars[c].bld->id)
         f = &ai_Chars[c];
@@ -2672,7 +2672,7 @@ void ai_EvaluateProductionGraveyard(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == 6 &&
+  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -2805,7 +2805,7 @@ done:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].health > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != 10 && ai_Chars[j].bld == ch->bld &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].bld == ch->bld &&
         ai_Chars[j].title && ai_Chars[j].scene &&
         ai_Chars[j].scene->group == ai_Chars[j].bld->id &&
         (!ai_Chars[j].job || ai_Chars[j].job->kind == HE_PRODUKTION)) {
@@ -2919,7 +2919,7 @@ void ai_EvaluateProductionGypsies(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == 6 &&
+  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -3055,7 +3055,7 @@ done:
   info.n2 = 0;
   for (j = 0; j < 768; j++) {
     if (ai_Chars[j].health > 0 && ai_Chars[j].id != 0xffff &&
-        ai_Chars[j].kind != 10 && ai_Chars[j].bld == ch->bld &&
+        ai_Chars[j].kind != AICHAR_GAMBLER && ai_Chars[j].bld == ch->bld &&
         ai_Chars[j].title && ai_Chars[j].scene &&
         ai_Chars[j].scene->group == ai_Chars[j].bld->id &&
         (!ai_Chars[j].job || ai_Chars[j].job->kind == HE_PRODUKTION)) {
@@ -4096,8 +4096,8 @@ void ai_UpdateStaff(AICHAR *ch) {
   if (!(fl & 0x40)) {
     fl |= 0x40;
     ch->flags1b4 = fl;
-    if ((ai_Chars[ch->bld->owner].kind != 6 &&
-         ai_Chars[ch->bld->owner].kind != 7) ||
+    if ((ai_Chars[ch->bld->owner].kind != AICHAR_PLAYER &&
+         ai_Chars[ch->bld->owner].kind != AICHAR_NETPLAYER) ||
         (fl & 2)) {
       bt = &ai_BTypesPtr[ch->bld->type];
       for (i = 0; i < 768; i++) {
@@ -4134,7 +4134,7 @@ void ai_UpdateStaff(AICHAR *ch) {
         oc = &ai_Chars[ch->bld->owner];
         v = (int)gm_JobCost(oc, t, -1, 1);
         if (n != 0) {
-          if (ch->flags1c8 & 8)
+          if (ch->flags1c8 & AI_CHF_MASTER_DONE)
             return;
           if (ch->budget < v)
             return;
@@ -4177,7 +4177,7 @@ void ai_OfferGrave(AICHAR *ch) {
       bld = ch->bld;
       fl |= 0x40;
       ch->flags1b4 = fl;
-      if ((ai_Chars[bld->owner].kind != 6 && ai_Chars[bld->owner].kind != 7) ||
+      if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind) ||
           (fl & 2)) {
         n = 0;
         for (i = 0; i < 768; i++) {
@@ -4187,7 +4187,7 @@ void ai_OfferGrave(AICHAR *ch) {
         }
         if (n < ai_BTypesPtr[bld->type].k231 + ai_BTypesPtr[bld->type].k232) {
           if (n == 0 ||
-              (!(ch->flags1c8 & 8) && util_Random(0x48) >= (0x12 - n) * 2))
+              (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2))
             gv_SendGrave(ch->bld);
         }
       }
@@ -4212,7 +4212,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
 
   ret = 0;
   first = 0xfd;
-  if (ch->flags1c8 & 8)
+  if (ch->flags1c8 & AI_CHF_MASTER_DONE)
     return;
   if (ai_Time_rec.hour != 7 && ai_Time_rec.hour != 0xc && ai_Time_rec.hour != 0x12) {
     ch->flags1b4 &= ~0x400;
@@ -4224,7 +4224,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
   bld = ch->bld;
   flags |= 0x400;
   ch->flags1b4 = flags;
-  if (ai_Chars[bld->owner].kind != 6 && ai_Chars[bld->owner].kind != 7)
+  if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind))
     return;
   if (!(flags & 8))
     return;
@@ -4309,7 +4309,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
       ch->budget -= cost;
     }
   }
-  ch->flags1c8 |= 8;
+  ch->flags1c8 |= AI_CHF_MASTER_DONE;
 }
 /* 0x4884b0, buys more slots of the building */
 
@@ -4322,7 +4322,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   int a, d, ma, mb, x, y;
   int cnt, r;
 
-  if (b && !(c->flags1c8 & 8) && (int)util_Random(100) >= n) {
+  if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE) && (int)util_Random(100) >= n) {
     a = b->lvl1c;
     d = b->lvl1d;
     for (job = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, c->bld->id); job;
@@ -4369,7 +4369,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
                              c->bld->id, -1, 0, 0);
       c->budget += cnt * -8000;
       cm_EndGroup("AI-Slots");
-      c->flags1c8 |= 8;
+      c->flags1c8 |= AI_CHF_MASTER_DONE;
     }
   }
 }
@@ -4379,7 +4379,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
   AICHAR *c = ch;
   AIMSG msg;
 
-  if (b && !(c->flags1c8 & 8)) {
+  if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE)) {
     if ((int)util_Random(100) >= n) {
       if (!he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, c->bld->id) && b->count < 3 &&
           c->budget >= 0x9600) {
@@ -4398,7 +4398,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
                          0x3200);
         c->budget += -0x3200;
         cm_EndGroup("AI-kapazit\344t");
-        c->flags1c8 |= 8;
+        c->flags1c8 |= AI_CHF_MASTER_DONE;
       }
     }
   }
@@ -4678,17 +4678,17 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   AICHAR *c = ch;
   int i, found;
 
-  if (c->flags1c8 & 4)
+  if (c->flags1c8 & AI_CHF_STAFF_CHECKED)
     return 0;
   found = 0;
-  c->flags1c8 |= 4;
+  c->flags1c8 |= AI_CHF_STAFF_CHECKED;
   i = 0;
   while (1) {
     if (i >= 768)
       break;
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == c->bld &&
         ai_Chars[i].title && ai_Chars[i].job == 0 &&
-        !(ai_Chars[i].flags1c8 & 4) &&
+        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
         ((float)ai_Chars[i].sk83 < 168.0f || (float)ai_Chars[i].sk82 < 168.0f))
       found = 1;
     i++;
@@ -4706,7 +4706,7 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == c->bld &&
         ai_Chars[i].title && ai_Chars[i].job == 0 &&
-        !(ai_Chars[i].flags1c8 & 4))
+        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED))
       ai_Chars[i].flags1b4 |= 0x10;
   }
   return 1;
@@ -4721,10 +4721,10 @@ int ai_CheckFreeStaff(AICHAR *ch) {
   AICHAR *c = ch;
   int i, found;
 
-  if (c->flags1c8 & 4)
+  if (c->flags1c8 & AI_CHF_STAFF_CHECKED)
     return 0;
   found = 0;
-  c->flags1c8 |= 4;
+  c->flags1c8 |= AI_CHF_STAFF_CHECKED;
   i = 0;
   while (1) {
     if (i >= 768)
@@ -4733,7 +4733,7 @@ int ai_CheckFreeStaff(AICHAR *ch) {
         ai_Chars[i].title &&
         (ai_Chars[i].job == 0 || ai_Chars[i].job->kind == HE_PRODUKTION ||
          ai_Chars[i].job->kind == HE_MEISTER_PRODUKTION) &&
-        !(ai_Chars[i].flags1c8 & 4) &&
+        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
         ((float)ai_Chars[i].sk81 < 168.0f || (float)ai_Chars[i].sk82 < 168.0f ||
          (float)ai_Chars[i].sk84 < 168.0f))
       found = 1;
@@ -4756,7 +4756,7 @@ int ai_CheckFreeStaff(AICHAR *ch) {
         ai_Chars[i].title &&
         (ai_Chars[i].job == 0 || ai_Chars[i].job->kind == HE_PRODUKTION ||
          ai_Chars[i].job->kind == HE_MEISTER_PRODUKTION) &&
-        !(ai_Chars[i].flags1c8 & 4))
+        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED))
       ai_Chars[i].flags1b4 |= 0x10;
   }
   return 1;
@@ -4817,7 +4817,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
               cm_SendLongMessage(&msg);
               n--;
             }
-            ai_Chars[i].flags1c8 |= 4;
+            ai_Chars[i].flags1c8 |= AI_CHF_STAFF_CHECKED;
           }
         }
       }
@@ -4885,7 +4885,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
               }
               n--;
             }
-            ai_Chars[i].flags1c8 |= 4;
+            ai_Chars[i].flags1c8 |= AI_CHF_STAFF_CHECKED;
           }
         }
       }
@@ -5062,7 +5062,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         return;
       }
       if (!n136) {
-        if (ch->flags1c8 & 8)
+        if (ch->flags1c8 & AI_CHF_MASTER_DONE)
           return;
         if (n >= bt->cap247)
           return;
@@ -5078,10 +5078,10 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                 "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
                 ai_Time_rec.hour, ai_Time_rec.min, ch->bld->name);
-        ch->flags1c8 |= 8;
+        ch->flags1c8 |= AI_CHF_MASTER_DONE;
         return;
       } else {
-        if (ch->flags1c8 & 8)
+        if (ch->flags1c8 & AI_CHF_MASTER_DONE)
           return;
         if (n >= bt->cap247)
           return;
@@ -5098,13 +5098,13 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                 "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
                 ai_Time_rec.hour, ai_Time_rec.min, ch->bld->name);
-        ch->flags1c8 |= 8;
+        ch->flags1c8 |= AI_CHF_MASTER_DONE;
         return;
       }
     } else {
       if (n == 0) {
-        if ((ai_Chars[ch->bld->owner].kind == 6 ||
-             ai_Chars[ch->bld->owner].kind == 7) &&
+        if ((ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER ||
+             ai_Chars[ch->bld->owner].kind == AICHAR_NETPLAYER) &&
             !(ch->flags1b4 & 4))
           return;
         cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
@@ -5114,11 +5114,11 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                 ch->bld->name);
         return;
       }
-      if ((ai_Chars[ch->bld->owner].kind == 6 ||
-           ai_Chars[ch->bld->owner].kind == 7) &&
+      if ((ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER ||
+           ai_Chars[ch->bld->owner].kind == AICHAR_NETPLAYER) &&
           !(ch->flags1b4 & 4))
         return;
-      if (ch->flags1c8 & 8)
+      if (ch->flags1c8 & AI_CHF_MASTER_DONE)
         return;
       if (n >= bt->cap247)
         return;
@@ -5134,7 +5134,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
               "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
               "Transporter f\xfcr %s gekauft",
               ai_Time_rec.hour, ai_Time_rec.min, ch->bld->name);
-      ch->flags1c8 |= 8;
+      ch->flags1c8 |= AI_CHF_MASTER_DONE;
     }
   } else {
     ch->flags1b4 &= ~0x80;
@@ -5211,7 +5211,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
         if (!(ai_arEntries[i].flags & 6) &&
             (!(ai_arEntries[i].flags & 8) || ai_arEntries[i].amount > 3)) {
-          if (ai_Chars[ch->bld->owner].kind == 6) {
+          if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER) {
             f = ai_SettingFactor(ch->bld);
             g = gm_GoodsPrice(ai_arEntries[i].item, ai_OwnPlayer);
             if (f <= g / gm_ItemPrice(ai_arEntries[i].item, 100)) {

@@ -642,7 +642,7 @@ void gv_SendCrimes(void) {
       sent++;
     }
     if (sent >= 0x20) {
-      while (slot != -1 && cm_GetSlotState(slot) == 0)
+      while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_PumpNet();
       slot = -1;
       sent = 0;
@@ -791,7 +791,7 @@ int gv_RetireCrimesOf(int culprit, int n) {
     for (i = 0; i < 0x300; i++) {
       if (m >= 8)
         break;
-      if ((ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7) &&
+      if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
           ai_Chars[i].netId != culprit) {
         told[m] = 0;
         who[m] = &ai_Chars[i];
@@ -836,7 +836,7 @@ int gv_RetireCrimeIds(int culprit, int n, int *ids) {
     for (i = 0; i < 0x300; i++) {
       if (m >= 8)
         break;
-      if ((ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7) &&
+      if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
           ai_Chars[i].netId != culprit) {
         told[m] = 0;
         who[m] = &ai_Chars[i];
@@ -1189,8 +1189,8 @@ int gv_CheckSentence(AICHAR *c, unsigned k) {
 }
 /* 0x4f4460, carries out the sentence a (0 .. 9, the trial's punishments, see gv_CheckSentence) on the character c:
    0 / 2 the long message 0x5c (arg 3, kind 1 / 3) and 1 / 3 the message 0x5b (3 per cent of c's worth, kind 1 / 4), due in
-   an hour; 4 / 6 / 8 cm_SendMessage5b (c, 1 / 2 / 3, 0); 5 takes his office (amt_SendOfficeMessage, mode 4); 7 raises
-   lowers the rank AICHAR.level (to 2 when above 2, else 1) and sends it; 9 cm_SendMessage5b (c, 0xff, 1) and a scene party (G28REC, message
+   an hour; 4 / 6 / 8 cm_SendHeldRounds (c, 1 / 2 / 3, 0); 5 takes his office (amt_SendOfficeMessage, mode 4); 7 raises
+   lowers the rank AICHAR.level (to 2 when above 2, else 1) and sends it; 9 cm_SendHeldRounds (c, 0xff, 1) and a scene party (G28REC, message
    0x27) of c, both judges and up to 13 player characters (kinds 5 / 6 / 7) held by the player's character a day later
    at 10, then frees an office of c (amt_FindOffice, mode 3). */
 
@@ -1251,33 +1251,33 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     cm_SendLongMessage(&m);
     break;
   case 4:
-    cm_SendMessage5b(c->netId, 1, 0);
+    cm_SendHeldRounds(c->netId, 1, 0);
     break;
   case 5:
     amt_SendOfficeMessage(c->officeKind, 0, 0, 4, 0xff);
     break;
   case 6:
-    cm_SendMessage5b(c->netId, 2, 0);
+    cm_SendHeldRounds(c->netId, 2, 0);
     break;
   case 7:
     b = (c->level > 2) + 1;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(1, 1, 0xd, &b);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &b);
     cm_SendFieldDeltas();
     break;
   case 8:
-    cm_SendMessage5b(c->netId, 3, 0);
+    cm_SendHeldRounds(c->netId, 3, 0);
     break;
   case 9:
-    cm_SendMessage5b(c->netId, 0xff, 1);
+    cm_SendHeldRounds(c->netId, 0xff, 1);
     party.members[0] = c->netId;
     party.members[1] = ai_JudgeCatholic->netId;
     party.members[2] = ai_JudgeProtestant->netId;
     i = 3;
     for (k = 0; i < 0x10 && k < 768; k++) {
       if (c->netId != ai_Chars[k].netId &&
-          (ai_Chars[k].kind == 6 || ai_Chars[k].kind == 7 ||
-           ai_Chars[k].kind == 5))
+          (ai_Chars[k].kind == AICHAR_PLAYER || ai_Chars[k].kind == AICHAR_NETPLAYER ||
+           ai_Chars[k].kind == AICHAR_COMPUTER))
         party.members[i++] = ai_Chars[k].netId;
     }
     party.used = (unsigned char)i;
@@ -1291,7 +1291,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     party.variant = (unsigned char)util_Random(5);
     party.quiet = 0;
     party.flags = 0x22;
-    if (c->kind == 6 || c->kind == 7)
+    if (AICHAR_IS_HUMAN(c->kind))
       party.flags = 0xa2;
     cm_SendNewParty(&party);
     if (amt_FindOffice(c, &kind, &office) != 0)
@@ -1334,7 +1334,7 @@ void gv_CheckRankUp(unsigned i) {
   AIMSG m;
 
   c = &ai_Chars[(unsigned short)i];
-  if (c->id == 0xffff || c->kind >= 10 || c->health == 0 || c->kind == 0)
+  if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || c->health == 0 || c->kind == AICHAR_WORKER)
     return;
   worth = gm_GetWorth(i);
   rank = c->level;
@@ -1348,8 +1348,8 @@ void gv_CheckRankUp(unsigned i) {
     item = gm_Query(bld->objList, 2, 6, 0, ob_RATHAUS_SEKRETARIAT);
     if (item == 0)
       return;
-    cm_SendSetField(c->netId, 0x1c8, 4, 0x4000, 0);
-    if (c->kind == 6 || c->kind == 7) {
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_CITIZENSHIP_DUE, 0);
+    if (AICHAR_IS_HUMAN(c->kind)) {
       txt_Format(text, TXT_VERLEIHUNG_TITEL_BUERGERRECHT_KAUFEN, c->id);
       he_MessageBoxQuickjump(c->netId, -1, text, 0, 0x5fd, bld->id, item->objId,
                              0, "_NACHRICHTEN_HS_25");
@@ -1357,7 +1357,7 @@ void gv_CheckRankUp(unsigned i) {
     return;
   } else if (worth > gv_RankWorth[next] && rank < 9) {
     nb = rank + 1;
-    if (c->kind == 6 || c->kind == 7) {
+    if (AICHAR_IS_HUMAN(c->kind)) {
       AI_ZERO(&m, sizeof(m));
       m.type = HE_TITEL_VERGABE;
       m.to = c->netId;
@@ -1371,16 +1371,16 @@ void gv_CheckRankUp(unsigned i) {
       cm_SendLongMessage(&m);
     } else {
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(1, 1, 0xd, &nb);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &nb);
       cm_SendFieldDeltas();
     }
-    if (c->kind != 5 && c->kind != 6 && c->kind != 7)
+    if (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER)
       return;
     n = 0;
     for (k = 0; k < 768; k++) {
       if (n >= ai_NumPlayers)
         return;
-      if ((ai_Chars[k].kind == 6 || ai_Chars[k].kind == 7) &&
+      if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
           &ai_Chars[k] != c) {
         AI_ZERO(&m, sizeof(m));
         m.type = HE_TITEL_VERGABE;
@@ -1390,7 +1390,7 @@ void gv_CheckRankUp(unsigned i) {
         m.time = ai_Time_rec;
         m.time.hour = 7;
         m.time.min = 0;
-        if (c->kind == 5)
+        if (c->kind == AICHAR_COMPUTER)
           gm_AddTime(&m.time, util_Random(4), util_Random(8) * 7, 0);
         m.rankUp.rank = nb;
         m.rankUp.ch = c->netId;

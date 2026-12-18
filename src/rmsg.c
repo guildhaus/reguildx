@@ -92,7 +92,7 @@ int ai_MsgOfficeApplicantPayment(G14MSG *m) {
     if (r[i].state == 3 && r[i].cnt != 0) {
       for (j = 0; j < 768; j++) {
         if (ai_Chars[j].appliedOffice == r[i].kind &&
-            (ai_Chars[j].kind == 3 || ai_Chars[j].kind == 4)) {
+            (ai_Chars[j].kind == AICHAR_CITIZEN || ai_Chars[j].kind == AICHAR_FOUNDER)) {
           p = &ai_Chars[j];
           break;
         }
@@ -584,7 +584,7 @@ int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
   if (c->secondOffice >= 0x1e && c->secondOffice <= 0x21 &&
       (g = gm_TitleGroup(c->jobId)) != 0 && !ai_InventoryHas(c, ob_KRISTALLKUGEL)) {
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].kind != 6 && ai_Chars[i].kind != 7 &&
+      if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER &&
           g == gm_TitleGroup(ai_Chars[i].jobId))
         cm_SendRelations(c->netId, ai_Chars[i].netId, util_Random(8) + 1, 1);
     }
@@ -898,7 +898,7 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   gm_FindById(&u, 0, 0, j->id3);
   v = (unsigned char)(o->fill * ((util_Random(0x23) + 0x3c) * 0.01f));
   cm_BeginFieldBlock(o, o->objId);
-  cm_AddFieldDelta(1, 1, 0x12, &v);
+  cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, fill), &v);
   cm_SendFieldDeltas();
   if (w->type == gb_KONTOR)
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
@@ -1298,7 +1298,7 @@ int ai_MsgWorkerStop(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind == 0 && ai_Chars[i].bld == b && ai_Chars[i].title != 0)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == b && ai_Chars[i].title != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k > 2)
@@ -1348,7 +1348,7 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
   k = 0;
   b = a[util_Random(n)];
   for (i = 0; i < 768 && k < 6; i++) {
-    if (ai_Chars[i].kind == 0 && ai_Chars[i].bld == b && ai_Chars[i].title != 0)
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == b && ai_Chars[i].title != 0)
       a[k++] = &ai_Chars[i];
   }
   if (k > 1)
@@ -1392,7 +1392,7 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
   b = a[util_Random(n)];
   t = &ai_BTypesPtr[b->type];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == 0 && ai_Chars[i].bld == b) {
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == b) {
       if (gm_Liking(c->id, i, 1) < r)
         goto none;
       if (++k >= t->k231 + t->k232)
@@ -1443,7 +1443,7 @@ int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
     return 0x400;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == 1 && ai_Chars[i].bld == b) {
+    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].bld == b) {
       p = &ai_Chars[i];
       break;
     }
@@ -1482,7 +1482,7 @@ int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
     return 0x400;
   b = a[util_Random(n)];
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == 1 && ai_Chars[i].bld == b) {
+    if (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].bld == b) {
       p = &ai_Chars[i];
       break;
     }
@@ -1544,8 +1544,8 @@ int ai_MsgBuildingGetsItemType31(G14MSG *m) {
     }
   }
   for (i = lo; i < hi; i += d) {
-    if (ai_Chars[i].kind != 6 && ai_Chars[i].kind != 7 &&
-        ai_Chars[i].kind < 10 && ai_Chars[i].id != 0xffff) {
+    if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER &&
+        ai_Chars[i].kind < AICHAR_FIRST_SPECIAL && ai_Chars[i].id != 0xffff) {
       a[k++] = &ai_Chars[i];
       if (k == 16)
         break;

@@ -929,12 +929,12 @@ int main_HostNetworkGame(void) {
     if (main_ChooseCity(1, 1) != 0) {
       sprintf(main_NetSaveName_str, "%s/%s.net", main_CitiesDir, ai_CityName);
       strcpy(main_NetHost, "127.0.0.1");
-      ai_GameFlags |= 0x10;
+      ai_GameFlags |= GAME_HOST;
       ls_stPathSave.net.players = ai_NumPlayers;
-      ls_stPathSave.net.size = 0x6a;
-      ls_stPathSave.net.a = 1;
-      ls_stPathSave.net.b = 1;
-      ls_stPathSave.net.x = ls_stPathSave.port;
+      ls_stPathSave.net.size = NETHDR_SIZE;
+      ls_stPathSave.net.type = NETHDR_TYPE;
+      ls_stPathSave.net.version = NETHDR_NEW;
+      ls_stPathSave.net.port = ls_stPathSave.port;
       i = 0;
       do {
         c = ai_aDataPathname[0x220 + i];
@@ -942,7 +942,7 @@ int main_HostNetworkGame(void) {
         i++;
       } while (c != 0);
       memcpy(&cm_GameNet.info.game, &ls_stPathSave.net, sizeof(NETHDR));
-      cm_GameNet.flags = 0x3f;
+      cm_GameNet.flags = UDP_GAME_NEW;
       d3_SetViewport((float)(sv_ViewRectRight - sv_ViewRectLeft),
                      (float)(sv_ViewRectBottom - sv_ViewRectTop),
                      (float)sv_ViewRectLeft, (float)sv_ViewRectTop, d3_fZNear,
@@ -970,19 +970,19 @@ int main_JoinNetworkGame(void) {
       ls_ReadSaveHeader(f, &hdr);
       ai_NumPlayers = hdr.players;
       strcpy(main_NetHost, "127.0.0.1");
-      ai_GameFlags |= 0x50;
+      ai_GameFlags |= (GAME_HOST | GAME_NETSAVED);
       ls_stPathSave.net.players = hdr.players;
-      ls_stPathSave.net.size = 0x6a;
-      ls_stPathSave.net.a = 1;
-      ls_stPathSave.net.b = 4;
-      ls_stPathSave.net.x = ls_stPathSave.port;
+      ls_stPathSave.net.size = NETHDR_SIZE;
+      ls_stPathSave.net.type = NETHDR_TYPE;
+      ls_stPathSave.net.version = NETHDR_SAVED;
+      ls_stPathSave.net.port = ls_stPathSave.port;
       strcpy(ls_stPathSave.net.name, hdr.player);
       strcpy(ls_stPathSave.net.save, main_NetSaveName_str);
       memcpy(ls_stPathSave.net.party, hdr.party, sizeof(hdr.party));
       memcpy(&cm_GameNet.info.game, &ls_stPathSave.net, sizeof(NETHDR));
       memset(&cm_JoinChar, 0, sizeof(CMJOIN));
       cm_JoinChar.char164 = hdr.char164;
-      cm_GameNet.flags = 0x7f;
+      cm_GameNet.flags = UDP_GAME_SAVED;
       cm_JoinChar.char09 = hdr.char09;
       strcpy(cm_JoinChar.text1, hdr.charText1);
       if (hdr.version >= 0x10054) {
@@ -1099,7 +1099,7 @@ int main_SearchNetworkGame(int saved) {
         d2_CutsceneActive = 1;
         h = sv_OpenMessageBox(
             (intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_SUCHE_SERVER], 0);
-        n = udp_FindServers(0x3039, 0xbb8, recs, 8);
+        n = udp_FindServers(UDP_PORT, UDP_SCAN_MS, recs, 8);
         d2_CloseView(h);
         d2_CutsceneActive = 0;
         d2_SetForm(f, 2);
@@ -1109,10 +1109,10 @@ int main_SearchNetworkGame(int saved) {
         list = d2_CreateRadioGroup(0);
         for (i = 0; i < n; i++) {
           ent[i][0] = -1;
-          if ((recs[i].flags == 0x3f && saved != 0) ||
-              (recs[i].flags == 0x7f && saved == 0))
+          if ((recs[i].flags == UDP_GAME_NEW && saved != 0) ||
+              (recs[i].flags == UDP_GAME_SAVED && saved == 0))
             continue;
-          if (recs[i].flags == 0x3f) {
+          if (recs[i].flags == UDP_GAME_NEW) {
             strcpy(name, recs[i].info.game.name);
           } else {
             sprintf(path, "Gamedata\\network\\%s.SAV", recs[i].info.game.save);
@@ -1149,7 +1149,7 @@ int main_SearchNetworkGame(int saved) {
           obj = d2_WinOpenPic(8, y, h, d2_LastWindow);
           ent[i][0] = obj;
           d2_Objs_ptr[obj].interactive = 1;
-          if (recs[i].flags == 0x3f &&
+          if (recs[i].flags == UDP_GAME_NEW &&
               recs[i].info.game.joined >= recs[i].info.game.players)
             d2_SetObjEnabled(obj, 0);
           d2_Objs_ptr[obj].style = 3;
@@ -1175,11 +1175,11 @@ int main_SearchNetworkGame(int saved) {
             sv_PopRequest = 1;
             ret = 1;
             memcpy(&cm_GameNet, &recs[sel], sizeof(cm_GameNet));
-            if (saved != 0 && recs[sel].flags == 0x7f) {
+            if (saved != 0 && recs[sel].flags == UDP_GAME_SAVED) {
               strcpy(ai_CityName, recs[sel].info.game.name);
               strcpy(main_NetSaveName_str, recs[sel].info.game.save);
               strcpy(ls_stPathSave.net.save, recs[sel].info.game.save);
-              ai_GameFlags |= 0x40;
+              ai_GameFlags |= GAME_NETSAVED;
               sprintf(path2, "Gamedata\\network\\%s.SAV", main_NetSaveName_str);
               memset(&joined, 0, sizeof(LSHDR));
               fp = vfs_Tfopen(path2, "rb", vfs_Root);
@@ -1294,7 +1294,7 @@ int main_NetworkMenu(void) {
       }
       if (d2_ClickId != -1) {
         if (d2_PointerObj == b1) {
-          ai_GameFlags = 5;
+          ai_GameFlags = (GAME_NEW | GAME_NETWORK);
           d2_SetViewEnabled(f, 0);
           if (main_HostNetworkGame() != 0) {
             sv_PopRequest = 1;
@@ -1302,7 +1302,7 @@ int main_NetworkMenu(void) {
           }
           d2_SetViewEnabled(f, 1);
         } else if (d2_PointerObj == b2) {
-          ai_GameFlags = 5;
+          ai_GameFlags = (GAME_NEW | GAME_NETWORK);
           d2_SetViewEnabled(f, 0);
           if (main_SearchNetworkGame(0) != 0) {
             sv_PopRequest = 1;
@@ -1310,7 +1310,7 @@ int main_NetworkMenu(void) {
           }
           d2_SetViewEnabled(f, 1);
         } else if (d2_PointerObj == b3) {
-          ai_GameFlags = 4;
+          ai_GameFlags = GAME_NETWORK;
           d2_SetViewEnabled(f, 0);
           if (main_ChooseNetworkGame() != 0) {
             sv_PopRequest = 1;
@@ -1467,7 +1467,7 @@ void main_Menue(void) {
         hmt_Reset();
         if (main_NewSinglePlayerGame() != 0) {
           sv_PopRequest = 1;
-          ai_GameFlags |= 1;
+          ai_GameFlags |= GAME_NEW;
         } else {
           d2_EnableObject(win, 1);
         }
@@ -1477,7 +1477,7 @@ void main_Menue(void) {
           ai_SetupTutorialPlayer();
           ai_NumPlayers = 1;
           strcpy(ai_CityName, "Tutorial");
-          ai_GameFlags = 0x89;
+          ai_GameFlags = (GAME_NEW | GAME_SINGLE | GAME_TUTORIAL);
           sv_PopRequest = 1;
         } else {
           d2_EnableObject(win, 1);
@@ -1602,7 +1602,7 @@ void main_GiveStartBuildings(int p) {
     b->owner = (unsigned short)p;
     i = 3;
     do {
-      cm_SendMessage3d(b, 0, 10, 0);
+      cm_SendHire(b, AICHAR_WORKER, 10, 0);
       i--;
     } while (i != 0);
     o = gm_Query(b->objList, 2, 6, 0, 0x2a);
@@ -2513,7 +2513,7 @@ int main_CharacterIntro(int unused);
 /* 0x536980, the history choice of the new game ("Menu\CHOOSEHISTORY": the texts 0x1ac0 ..; three or four buttons by 0x5190a0: the level 0x4b1f90 (1 / 2 / 0), the group value 0x6f365c from 0x6f0724 shown by 0x46c630), then the
    start menu pages: 0x4b4040 (the history choice, hist), 0x5361d0 (the player setup, cb mask 0xc6), the character creation 0x536d80 / 0x5359f0 (1 = continue with the family choice, 0 = quick start with the model
    "patrizier_MANN2" (0x75e628 = index + 0x639), -1 = back) and the scripted start menu pages "Startmenu/B_Persoenliches.esc" / "Startmenu/A_Stadtwahl.esc" (0x4e2bf0 / 0x4e2c70, 0x760638 = 0x12d6); returns
-   non-zero when the character was created, sets the mode flag ai_GameFlags |= 8 then (else clears it). The quick start copies the
+   non-zero when the character was created, sets the mode flag ai_GameFlags |= GAME_SINGLE then (else clears it). The quick start copies the
    talents of the job's record: gm_GetJobTalents returns a 6-byte record by value in the original (hidden pointer, eax), the call here
    passes the buffer by hand.
    @original the two labels (lagain: one shared again = 1, lback2: one shared back = 1) keep the reference counts of
@@ -2635,7 +2635,7 @@ int main_ChooseHistory(void) {
   d2_RadioClear(grp);
   d2_CloseView(f);
   if (ret != 0)
-    ai_GameFlags |= 8;
+    ai_GameFlags |= GAME_SINGLE;
   else
     ai_GameFlags = 0;
   return ret;
@@ -3032,7 +3032,7 @@ void main_LoadingScreen(void) {
   d2_rRectDirty.bottom = -1;
   d3_SetViewport((float)d2_ScreenWidth, (float)d2_ScreenHVar, 0.0f, 0.0f, d3_fZNear,
                  d3_flFarZ, d3_ScaleXVal, d2_ScreenWidth, d2_ScreenHVar);
-  if (ai_GameFlags & 4)
+  if (ai_GameFlags & GAME_NETWORK)
     id = d2_OpenForm(0, 0, "Misc\\Loading_net");
   else
     id = d2_OpenForm(0, 0, "Misc\\Loading_game");
@@ -3081,7 +3081,7 @@ void main_CloseLoadingScreen(void) {
   unsigned mask;
 
   mask = 0x24087;
-  if (net_Conn_rec.s == -1)
+  if (NET_OFFLINE())
     mask = 0x24086;
   tb_CloseFunction(main_Nothing);
   fade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x1e, 1);
@@ -3301,9 +3301,9 @@ void main_RundenBeginn(void) {
   for (i = 0; i < 768; i++) {
     ch = &ai_Chars[i];
     if (ch->id != 0xffff && ch->kind >= 1 && ch->kind <= 8 &&
-        (net_Conn_rec.s == -1 ||
-         (ai_CanAct(ch) != 0 && (net_Conn_rec.s == -1 || ch->kind != 7)))) {
-      if (ch->kind == 6 || ch->kind == 5) {
+        (NET_OFFLINE() ||
+         (ai_CanAct(ch) != 0 && (NET_OFFLINE() || ch->kind != AICHAR_NETPLAYER)))) {
+      if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_COMPUTER) {
         rec = gm_PlayerRecord(ch);
         k = 0;
         do {
@@ -3332,24 +3332,24 @@ void main_RundenBeginn(void) {
         if (e != 0)
           *e = *e - 1;
       }
-      m = ai_InventoryHas(ch, 0x2c4) != 0;
-      if ((ch->flags1cc & 0x100000) != 0) {
+      m = ai_InventoryHas(ch, ob_ANTIDOT) != 0;
+      if ((ch->flags1cc & AI_CHF2_DRAIN_AP3) != 0) {
         if (m == 0) {
           txt_Format(b3, TXT_RB_AP_ANSCHLAG, TXT_OBJ_TRAUMGIFT_NAME);
           e = (char *)he_AddApEvent(ch->id, b3, -3, 0);
           if (e != 0)
             *e = *e - 1;
         }
-        cm_SendSetField(ch->netId, 0x1cc, 4, 0, 0x100000);
+        cm_SendSetField(ch->netId, 0x1cc, 4, 0, AI_CHF2_DRAIN_AP3);
       }
-      if ((ch->flags1cc & 0x200000) != 0) {
+      if ((ch->flags1cc & AI_CHF2_DRAIN_AP8) != 0) {
         if (m == 0) {
           txt_Format(b0, TXT_RB_AP_ANSCHLAG, TXT_OBJ_LAEHMUNGSGIFT_NAME);
           e = (char *)he_AddApEvent(ch->id, b0, -8, 0);
           if (e != 0)
             *e = *e - 1;
         }
-        cm_SendSetField(ch->netId, 0x1cc, 4, 0, 0x200000);
+        cm_SendSetField(ch->netId, 0x1cc, 4, 0, AI_CHF2_DRAIN_AP8);
       }
       gm_CollectCarried(ch->id, &carry);
       if (ch->bld2 != 0 && (k = gm_BuildingSkill(ch->bld2, 3, 1)) != 0) {
@@ -3422,7 +3422,7 @@ void main_EndRound(void) {
   fade = 0;
   gm_ClockSeason(&ai_Time_rec);
   clk = ai_Time_rec;
-  if ((ai_GameFlags & 4) != 0 && 1 < main_Round)
+  if ((ai_GameFlags & GAME_NETWORK) != 0 && 1 < main_Round)
     clk.year++;
   season = sv_ClockSeason(&clk);
   ahm_FillSteps();
@@ -3444,7 +3444,7 @@ void main_EndRound(void) {
       d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x32, 10);
     }
   }
-  if ((ai_GameFlags & 4) != 0)
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
   gm_CollectCarried(ai_PlayerId, &carry);
   sv_FillDayPhases(&clk);
@@ -3453,12 +3453,12 @@ void main_EndRound(void) {
   k = 0;
   sysmsg.clock0 = clk.year;
   sysmsg.tick = timeGetTime();
-  q = cm_SendExSysMessage(0, &sysmsg);
-  while (cm_GetSlotState(q) == 0)
+  q = cm_SendExSysMessage(CMSYS_WEATHER, &sysmsg);
+  while (cm_GetSlotState(q) == CM_SLOT_PENDING)
     sv_PumpNet();
   tb_SetFunctionOff(sv_UpdateClock, 1);
-  if ((ai_GameFlags & 0x80) == 0) {
-    if (he_FindEvent(1, 0, 0x66) == 0) {
+  if ((ai_GameFlags & GAME_TUTORIAL) == 0) {
+    if (he_FindEvent(1, 0, HE_SIM_UNFALL) == 0) {
       AIMSG msg;
 
       MAIN_NOTE(msg, 0x66);
@@ -3564,8 +3564,8 @@ void main_EndRound(void) {
   cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
                             -he_SumApEventCosts(ai_PlayerId));
   ai_PostRandomMessages(3, ai_Chars[ai_PlayerId].netId);
-  cm_SendExSysMessage(1, 0);
-  if ((ai_GameFlags & 4) != 0)
+  cm_SendExSysMessage(CMSYS_END_ROUND, 0);
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
   d2_rRectDirty.right = sv_ViewRectRight;
   d2_rRectDirty.left = sv_ViewRectLeft;
@@ -3595,8 +3595,8 @@ void main_EndRound(void) {
     msg.flags = 1;
     cm_SendLongMessage(&msg);
   }
-  if ((ai_GameFlags & 8) != 0) {
-    b = gm_BuildQuery(1, 0, 0x44);
+  if ((ai_GameFlags & GAME_SINGLE) != 0) {
+    b = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
     obj = gm_Query(b->objList, 1, 4, 0x1d);
     while (obj != 0) {
       scene = obj->sceneObj;
@@ -3610,8 +3610,8 @@ void main_EndRound(void) {
   }
   k = 0;
   do {
-    if (ai_Chars[k].id != 0xffff && ai_Chars[k].kind != 6 &&
-        ai_Chars[k].kind != 7) {
+    if (ai_Chars[k].id != 0xffff && ai_Chars[k].kind != AICHAR_PLAYER &&
+        ai_Chars[k].kind != AICHAR_NETPLAYER) {
       int value;
       float cost, budget;
 
@@ -3630,7 +3630,7 @@ void main_EndRound(void) {
           else if (ai_BTypesPtr[b->type].level == 3)
             weight += 8;
         }
-        if (ai_IsLocalMaster(&ai_Chars[k]) != 0 || ai_Chars[k].kind == 1) {
+        if (ai_IsLocalMaster(&ai_Chars[k]) != 0 || ai_Chars[k].kind == AICHAR_FOREMAN) {
           if (gm_BuildingLevel(b) < util_Random(0x5a)) {
             cost = (float)gm_EquipmentValue(b, 100) * 0.005f;
             if (32.0f > cost)
@@ -3695,7 +3695,7 @@ void main_EndRound(void) {
   } while (k < 0x300);
   for (k = 0; k < 0x300; k++) {
     if (ai_Chars[k].id != 0xffff) {
-      ai_Chars[k].flags1c8 &= 0xffffe7ff;
+      ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);
       if (ai_IsLocalJob(&ai_Chars[k]) != 0)
         ai_Chars[k].budget = ai_Chars[k].bld->budget;
     }
@@ -3717,8 +3717,8 @@ void main_EndRound(void) {
           strcpy(act->why, "Beamed home");
       }
     }
-    if ((ai_GameFlags & 8) != 0 && ai_Chars[k].scene != 0 &&
-        ai_Chars[k].kind == 0xd && ai_Chars[k].job == 0)
+    if ((ai_GameFlags & GAME_SINGLE) != 0 && ai_Chars[k].scene != 0 &&
+        ai_Chars[k].kind == AICHAR_SPAWNED && ai_Chars[k].job == 0)
       cm_SendKillCharacter(ai_Chars[k].netId, 1);
   }
   hst_SeedPending = 1;
@@ -3744,7 +3744,7 @@ void main_ReplaceFigure(unsigned p) {
 
   n = 0xffff;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == 6 && ai_Chars[i].health != 0) {
+    if (ai_Chars[i].kind == AICHAR_PLAYER && ai_Chars[i].health != 0) {
       n = i;
       break;
     }
@@ -3753,7 +3753,7 @@ void main_ReplaceFigure(unsigned p) {
     ai_GameOver = 1;
     return;
   }
-  if (ai_Chars[p].kind == 6 && ai_Chars[p].health == 0) {
+  if (ai_Chars[p].kind == AICHAR_PLAYER && ai_Chars[p].health == 0) {
     ch = &ai_Chars[p];
     e = he_Evts;
     do {
@@ -3773,7 +3773,7 @@ void main_ReplaceFigure(unsigned p) {
       }
       e++;
     } while ((int)e < (int)(he_Evts + 0x400));
-    ch->kind = 5;
+    ch->kind = AICHAR_COMPUTER;
     if (ch->sex == 0) {
       strcpy(ch->name, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)]);
     } else {
@@ -4090,14 +4090,14 @@ void main_UpdateFigure(int i) {
   AIMSG msg;
   char txt[256];
 
-  if (ai_Chars[i].kind != 6 && ai_Chars[i].kind != 7 && ai_Chars[i].kind < 10) {
+  if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER && ai_Chars[i].kind < AICHAR_FIRST_SPECIAL) {
     int one;
 
     c = &ai_Chars[i];
     one = 1;
-    if (ai_Chars[i].bld != 0 || ai_Chars[i].kind == 5 ||
-        ai_Chars[i].kind == 1 || ai_Chars[i].kind == 2 ||
-        ai_Chars[i].kind == 4) {
+    if (ai_Chars[i].bld != 0 || ai_Chars[i].kind == AICHAR_COMPUTER ||
+        ai_Chars[i].kind == AICHAR_FOREMAN || ai_Chars[i].kind == AICHAR_MASTER ||
+        ai_Chars[i].kind == AICHAR_FOUNDER) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValues(4, 1, 0x174, &one);
       cm_SendFieldDeltas();
@@ -4128,7 +4128,7 @@ void main_UpdateFigure(int i) {
         gm_SendMoneyDelta(c->netId, -4);
       }
     }
-  } else if (ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7) {
+  } else if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
     int one = 1;
 
     c = &ai_Chars[i];
@@ -4149,7 +4149,7 @@ void main_UpdateFigures(void) {
     if (ch->id != 0xffff) {
       if (ch->jobId != 0 || ch->title != 0)
         main_UpdateFigure(i);
-      if (ch->kind == 2 || ch->kind == 5 || ch->kind == 4) {
+      if (ch->kind == AICHAR_MASTER || ch->kind == AICHAR_COMPUTER || ch->kind == AICHAR_FOUNDER) {
         if (gm_IsBankrupt(ch, 0) != 0) {
           k = (int)-(ch->f01c + 5.0f);
           gm_AddHealth(ch->id, k);
@@ -4171,7 +4171,7 @@ void main_UpdateFigures(void) {
 
 /* 0x53a520, settles the round for the player pl: every building of pl loses its round sums and the 0x3800 flags; the kinds 4 / 0x10 / 0x13 (stores) age their objects (+0x37 by the
    rank of the target building, message 0x2b / 0xe), the kind 5 clears its three records and pays the owner level * 16000 below a worth of 160000, the kinds 0xb .. 0xd (the player's) check the
-   master (cm_SendMessage3d / flags1b4 bit 0), the kind 0x1d runs the graveyard; a building whose master is the player gets the 0x1b equipment message; buildings of a player that is gone or
+   master (cm_SendHire / flags1b4 bit 0), the kind 0x1d runs the graveyard; a building whose master is the player gets the 0x1b equipment message; buildings of a player that is gone or
    kind 0 / 0xd go to the player (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down (gm_ChangeBuildingState -2 .. -4 with 69 percent). Then every building of pl
    pays its workers (gm_ListWorkers's lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl by wageRate / workRate, lets the
    unhappy ones quit (message 0x33 / 0x34 in 4 .. 9 hours) and lose 10 percent of the skills +0x82 / +0x83 above 42, pays the others of the list, and moves the goods of gm_BuildingBalance's summary.
@@ -4235,7 +4235,7 @@ void main_SettleRound(unsigned short pl) {
                              &zero);
           cm_SendFieldValues();
           cnt++;
-          if (ai_Chars[pl].kind != 6 && ai_Chars[pl].kind != 7 &&
+          if (ai_Chars[pl].kind != AICHAR_PLAYER && ai_Chars[pl].kind != AICHAR_NETPLAYER &&
               gm_GetGoodsValue(&ai_Chars[pl]) < 160000) {
             cnt++;
             cm_SendMoveGoods(ai_Chars[pl].netId, -1, ai_OwnPlayer,
@@ -4247,7 +4247,7 @@ void main_SettleRound(unsigned short pl) {
 
             if (m == 0) {
               cnt++;
-              cm_SendMessage3d(c, 1, 0, ai_BTypesPtr[c->type].jobBytes);
+              cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BTypesPtr[c->type].jobBytes);
             } else if ((m->flags1b4 & 1) == 0) {
               AIWORKSET ws;
 
@@ -4278,7 +4278,7 @@ void main_SettleRound(unsigned short pl) {
             cm_SendLongMessage(&msg1);
           }
         }
-        if (ai_Chars[pl].kind == 0xd || ai_Chars[pl].kind == 0 ||
+        if (ai_Chars[pl].kind == AICHAR_SPAWNED || ai_Chars[pl].kind == AICHAR_WORKER ||
             ai_Chars[pl].netId == -1) {
           cm_SendOwnership(c->id, MAIN_ME->netId, MAIN_ME->netId);
           cnt++;
@@ -4377,7 +4377,7 @@ void main_SettleRound(unsigned short pl) {
                   }
                 } else
                   q->scene->flags.bytes.lo &= 0xfb;
-                if (q->kind != 0x14)
+                if (q->kind != AICHAR_UNDEAD)
                   cm_SendMoveGoodsUnchecked(
                       ai_Chars[workers[1 + pass * 12 + j]].netId,
                       ai_Chars[pl].netId, ai_OwnPlayer, wage);
@@ -4530,12 +4530,12 @@ void main_BeginPlayerRound(void) {
     ai_DebugDumpPerson(&ai_Chars[i]);
     ai_Chars[i].flags1c8 &= 0xe0874703;
     ai_Chars[i].flags1cc &= 0x3d31ffc7;
-    if (ai_Chars[i].kind == 6)
+    if (ai_Chars[i].kind == AICHAR_PLAYER)
       cur = i;
   }
   ai_PlayerId = (unsigned short)cur;
   he_RunEveryFrameEvents();
-  if ((ai_GameFlags & 4) == 0 && util_Random(10) > 6 && main_CheckCD() != 1) {
+  if ((ai_GameFlags & GAME_NETWORK) == 0 && util_Random(10) > 6 && main_CheckCD() != 1) {
     do {
       d2_CutsceneActive = 0;
       sv_FrameMask = 0x24087;
@@ -4550,7 +4550,7 @@ void main_BeginPlayerRound(void) {
     } while (main_CheckCD() != 1);
   }
   sv_FrameMask = 0x24087;
-  if ((ai_GameFlags & 4) != 0)
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
   cm_ResetCutInfos(0);
   if (ai_RunPendingParties(cur) != 0 && main_GfxOn != 0) {
@@ -4592,7 +4592,7 @@ void main_BeginPlayerRound(void) {
   }
   gm_UpdatePlayers();
   ord_AppendStatisticsRound();
-  if ((cm_NetFlags & 8) == 0 && net_Conn_rec.s != -1)
+  if ((cm_NetFlags & CM_NET_MASTER) == 0 && NET_ONLINE())
     gm_EndDayIncomes(2);
   else {
     gv_SendCrimes();
@@ -4646,7 +4646,7 @@ void main_BeginPlayerRound(void) {
   for (i = 0; i < 0x300; i++)
     ai_Chars[i].goodsMask = 0;
   if (main_GfxOn != 0) {
-    if (main_GameEnded != 0 && (ai_GameFlags & 4) == 0) {
+    if (main_GameEnded != 0 && (ai_GameFlags & GAME_NETWORK) == 0) {
       w = sv_CreateScrollForm();
       d2_SetForm(w, 2);
       io_PrintText(TXT_BUTTON_WEITER);
@@ -4664,13 +4664,13 @@ void main_BeginPlayerRound(void) {
       ai_GameOver = 1;
     }
     if (main_GfxOn != 0 && ai_GameOver == 0) {
-      if ((cm_NetFlags & 8) == 0 && net_Conn_rec.s != -1)
+      if ((cm_NetFlags & CM_NET_MASTER) == 0 && NET_ONLINE())
         hst_YearlyHistory(0);
       else
         hst_YearlyHistory(1);
     }
   }
-  if ((cm_NetFlags & 8) != 0 || net_Conn_rec.s == -1)
+  if ((cm_NetFlags & CM_NET_MASTER) != 0 || NET_OFFLINE())
     main_UpdateFigures();
   snd_AmbientOn = (unsigned char)sv;
 }
@@ -4680,7 +4680,7 @@ void main_BeginPlayerRound(void) {
    static COMDAT (an external one would fold into another unit's copy) */
 
 int main_CheckCD(void) { return 1; }
-/* 0x53b840, creates the player character from the profile (cm_SendMessage0c) and its parents, the start couple (cm_SendCreateCharacter, mother with the female flag): random first names (TXT_FRAUENNAMEN_DEUTSCH / TXT_MAENNERNAMEN_DEUTSCH), the father the profile's family name, the player's number and coat, the family links (spouse, parents, child), the model, love 0x7f between all three, 16000 .. 32352 money for each parent, the profile's mission and talents */
+/* 0x53b840, creates the player character from the profile (cm_SendCreateNamedCharacter) and its parents, the start couple (cm_SendCreateCharacter, mother with the female flag): random first names (TXT_FRAUENNAMEN_DEUTSCH / TXT_MAENNERNAMEN_DEUTSCH), the father the profile's family name, the player's number and coat, the family links (spouse, parents, child), the model, love 0x7f between all three, 16000 .. 32352 money for each parent, the profile's mission and talents */
 
 void main_CreateStartCouple(void) {
   AICHAR *a, *mother, *father;
@@ -4692,7 +4692,7 @@ void main_CreateStartCouple(void) {
   ai_ClearMissions();
   if (init_PlayerProfileData.status != 0) {
     cm_BeginSendGroup();
-    h1 = cm_SendMessage0c(
+    h1 = cm_SendCreateNamedCharacter(
         -1, -1, 0x10, init_PlayerProfileData.job, init_PlayerProfileData.coat,
         init_PlayerProfileData.sex, init_PlayerProfileData.faith,
         init_PlayerProfileData.firstName, init_PlayerProfileData.familyName);
@@ -4786,13 +4786,13 @@ void main_GameLoop(int ctl) {
   AIBLD *bld;
   AIOBJ *inst;
 
-  if ((ai_GameFlags & 1) != 0 && ctl == 0)
+  if ((ai_GameFlags & GAME_NEW) != 0 && ctl == 0)
     amt_InitTable();
   ls_stPathSave.netLib = 0;
-  if ((ai_GameFlags & 4) != 0) {
+  if ((ai_GameFlags & GAME_NETWORK) != 0) {
     w = -1;
     hst_SetTextsOn(0);
-    if ((ai_GameFlags & 0x10) != 0) {
+    if ((ai_GameFlags & GAME_HOST) != 0) {
       /* the host: the CD, the network plug-in DLL and its "Init", the udp socket */
       iv = main_CheckCD();
       if (iv != 1) {
@@ -4873,7 +4873,7 @@ void main_GameLoop(int ctl) {
     }
   }
   ai_InitStates();
-  if ((ai_GameFlags & 0x44) != 0) {
+  if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0) {
     d2_CutsceneActive = 0;
     iv = lobby_Screen();
     if (iv != 0) {
@@ -4890,18 +4890,18 @@ void main_GameLoop(int ctl) {
   d2_CutsceneActive = 1;
   main_LoadingScreen();
   d2_SetForm(init_StatusForm, 1);
-  if ((ai_GameFlags & 4) != 0)
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
     main_SetLoadProgress((int)txt_Ptrs[TXT_OPTIONEN_NETZWERK_WARTEN], 5);
   else
     main_SetLoadProgress((int)txt_Ptrs[TXT_LADETEXT + 2], 5);
   sv_PumpMessages();
   main_SetLoadProgress((int)txt_Ptrs[TXT_LADETEXT + 1], 5);
   main_StartGame();
-  if ((ai_GameFlags & 1) != 0 && main_StartCoupleOn != 0)
+  if ((ai_GameFlags & GAME_NEW) != 0 && main_StartCoupleOn != 0)
     main_CreateStartCouple();
   main_SetLoadProgress(0, 10);
-  if ((ai_GameFlags & 0x41) != 0) {
-    if ((ai_GameFlags & 4) == 0) {
+  if ((ai_GameFlags & (GAME_NEW | GAME_NETSAVED)) != 0) {
+    if ((ai_GameFlags & GAME_NETWORK) == 0) {
       sprintf(ap, "%s/%s.cty", main_CitiesDir, ai_CityName);
       if (ls_LoadGame(ap, 2) == 0) {
         main_Exit();
@@ -4915,8 +4915,8 @@ void main_GameLoop(int ctl) {
       main_SetLoadProgress(0, 100);
       if (init_BonusStart != 0)
         init_GiveFirstPlayerBuildings();
-    } else if (net_Conn_rec.s != -1) {
-      if ((ai_GameFlags & 0x40) != 0) {
+    } else if (NET_ONLINE()) {
+      if ((ai_GameFlags & GAME_NETSAVED) != 0) {
         init_JoinNetworkGame((int)ls_stPathSave.net.save);
         ai_Difficulty = 2;
       } else {
@@ -4930,9 +4930,9 @@ void main_GameLoop(int ctl) {
       main_CloseLoadingScreen();
       return;
     }
-  } else if ((ai_GameFlags & 0x40) != 0) {
+  } else if ((ai_GameFlags & GAME_NETSAVED) != 0) {
     ai_Difficulty = 2;
-    if (net_Conn_rec.s != -1)
+    if (NET_ONLINE())
       init_JoinNetworkGame((int)main_NetSaveName_str);
     else {
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_KEIN_SERVER + 1],
@@ -4941,7 +4941,7 @@ void main_GameLoop(int ctl) {
       main_CloseLoadingScreen();
       return;
     }
-  } else if ((ai_GameFlags & 2) != 0) {
+  } else if ((ai_GameFlags & GAME_LOADED) != 0) {
     ai_Difficulty = ai_GamePanel.byte[2];
     if (ls_LoadGame(main_NetSaveName_str, 1) == 0) {
       sv_FrameMask = 0x46086;
@@ -4956,14 +4956,14 @@ void main_GameLoop(int ctl) {
     sv_SeasonState = sv_ClockSeason(&ai_Time_rec);
   }
   init_LoadTypeBScene();
-  if ((ai_GameFlags & 1) != 0) {
-    if ((ai_GameFlags & 4) == 0) {
+  if ((ai_GameFlags & GAME_NEW) != 0) {
+    if ((ai_GameFlags & GAME_NETWORK) == 0) {
       /* a new single player game: the clock to 6:00, the start money of the players */
       clk.time.year = 0;
       gm_SetTime(&clk.time, 6, 0, 0);
-      w = cm_SendExSysMessage(3, &clk.time);
+      w = cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
       iv = cm_GetSlotState(w);
-      while (iv == 0) {
+      while (iv == CM_SLOT_PENDING) {
         sv_PumpNet();
         iv = cm_GetSlotState(w);
       }
@@ -4973,12 +4973,12 @@ void main_GameLoop(int ctl) {
         iv = (5 - ai_Difficulty) * 0xfa;
       for (i = 0; i < 0x300; i++) {
         if (ai_Chars[i].health != 0 &&
-            (ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7))
+            AICHAR_IS_HUMAN(ai_Chars[i].kind))
           cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_OwnPlayer,
                            gm_PlayerFactor(iv, ai_OwnPlayer));
       }
     }
-    if ((ai_GameFlags & 1) != 0)
+    if ((ai_GameFlags & GAME_NEW) != 0)
       hst_LoadPlayerTexts();
   }
   sv_PumpMessages();
@@ -4989,7 +4989,7 @@ void main_GameLoop(int ctl) {
   w = sv_PanelImage();
   sv_BuildScreenLayout(w);
   d3if_SelectScene(0, 0);
-  if ((ai_GameFlags & 1) != 0 && (ai_GameFlags & 0x40) == 0) {
+  if ((ai_GameFlags & GAME_NEW) != 0 && (ai_GameFlags & GAME_NETSAVED) == 0) {
     init_PrepareTownScene();
     init_RecreateQuadTree();
     ai_BookmarksPreset();
@@ -5000,7 +5000,7 @@ void main_GameLoop(int ctl) {
                  (float)sv_ViewRectLeft, (float)sv_ViewRectTop, d3_fZNear,
                  d3_flFarZ, d3_ScaleXVal, d2_ScreenWidth, d2_ScreenHVar);
   /* a loaded game: the weather, and the view at the building / object the save was made at */
-  if ((ai_GameFlags & 2) != 0 &&
+  if ((ai_GameFlags & GAME_LOADED) != 0 &&
       (sv_SetupWeather(&ai_Time_rec, 0), ls_LoadedHeader.startBuilding != -1)) {
     bld = gm_FindBuildingById(ls_LoadedHeader.startBuilding);
     inst = gm_FindObjectInst(ls_LoadedHeader.startObject);
@@ -5014,9 +5014,9 @@ void main_GameLoop(int ctl) {
     }
   }
   while (ai_PlayerId < 0x300 && ai_GameOver == 0 &&
-         ai_Chars[ai_PlayerId].kind != 6)
+         ai_Chars[ai_PlayerId].kind != AICHAR_PLAYER)
     ai_PlayerId++;
-  if ((ai_GameFlags & 0x80) != 0) {
+  if ((ai_GameFlags & GAME_TUTORIAL) != 0) {
     ai_TutorialStart();
     memset(&m.msg, 0, sizeof(m.msg));
     m.msg.type = 0x87;
@@ -5029,45 +5029,45 @@ void main_GameLoop(int ctl) {
   while (ai_GameOver == 0 && (iv = sv_RunFrame(main_GameLoop, 0x20007)) != 0 &&
          main_Round < 800) {
     ai_CurrentPlayer = 0;
-    if ((ai_GameFlags & 0x42) == 0) {
+    if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0) {
       ai_PlayerId = 0;
       ai_CurrentPlayer = 0;
       main_RundenBeginn();
     } else {
       for (i = 0; i < ai_PlayerId; i++) {
-        if (ai_Chars[i].kind == 6)
+        if (ai_Chars[i].kind == AICHAR_PLAYER)
           ai_CurrentPlayer++;
       }
     }
     while (ai_PlayerId < 0x300 && ai_GameOver == 0 &&
-           ai_Chars[ai_PlayerId].kind != 6)
+           ai_Chars[ai_PlayerId].kind != AICHAR_PLAYER)
       ai_PlayerId++;
-    if (ai_Chars[ai_PlayerId].kind == 6) {
-      if ((ai_GameFlags & 0x46) == 0) {
+    if (ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER) {
+      if ((ai_GameFlags & (GAME_LOADED | GAME_NETWORK | GAME_NETSAVED)) == 0) {
         clk.time = ai_Time_rec;
         gm_SetTime(&clk.time, 6, 0, 0);
-        w = cm_SendExSysMessage(3, &clk.time);
+        w = cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
         iv = cm_GetSlotState(w);
-        while (iv == 0) {
+        while (iv == CM_SLOT_PENDING) {
           sv_PumpNet();
           iv = cm_GetSlotState(w);
         }
       }
-      if ((ai_GameFlags & 0x42) == 0) {
+      if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0) {
         main_EndRound();
       } else {
         init_AfterTownLoad();
         sv_RedrawScreen();
-        if ((ai_GameFlags & 4) != 0) {
-          cm_SendExSysMessage(1, 0);
-          if ((ai_GameFlags & 4) != 0)
+        if ((ai_GameFlags & GAME_NETWORK) != 0) {
+          cm_SendExSysMessage(CMSYS_END_ROUND, 0);
+          if ((ai_GameFlags & GAME_NETWORK) != 0)
             sv_NetworkSyncWait(0x67fff);
         }
       }
-      if ((ai_GameFlags & 2) == 0) {
+      if ((ai_GameFlags & GAME_LOADED) == 0) {
         cm_BeginSendGroup();
-        if ((ai_GameFlags & 8) != 0 ||
-            (net_Conn_rec.s != -1 && (cm_NetFlags & 8) != 0)) {
+        if ((ai_GameFlags & GAME_SINGLE) != 0 ||
+            (NET_ONLINE() && (cm_NetFlags & CM_NET_MASTER) != 0)) {
           he_PostEvent3a();
           he_PostEvent3b();
           he_PostEventA6();
@@ -5081,10 +5081,10 @@ void main_GameLoop(int ctl) {
         }
       }
       /* the autosave: the old one is kept as autosave.bak; a network host asks the clients for theirs */
-      if ((ai_GameFlags & 0x42) == 0 && main_AutoSaveOn != 0 &&
-          ai_GameOver == 0 && (ai_GameFlags & 0x80) == 0) {
+      if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0 && main_AutoSaveOn != 0 &&
+          ai_GameOver == 0 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
         ls_SaveSlot = 0;
-        if ((ai_GameFlags & 4) == 0) {
+        if ((ai_GameFlags & GAME_NETWORK) == 0) {
           sprintf(ap, "%s\\gamedata\\saves\\autosave.sav", main_GfxPath);
           sav = fopen(ap, "rb");
           if (sav != 0) {
@@ -5107,13 +5107,13 @@ void main_GameLoop(int ctl) {
           sprintf(ap, "%s/standard.scr", main_CitiesDir);
           ai_LoadScreenImage(ap);
           ls_SaveGame("Gamedata\\Saves\\Autosave.SAV", "Autosave", 1);
-        } else if ((ai_GameFlags & 0x10) != 0) {
+        } else if ((ai_GameFlags & GAME_HOST) != 0) {
           memset(&m.save, 0, sizeof(m.save));
           m.save.slot = 0;
           strcpy(m.save.name, "AUTOSAVE");
-          w = cm_SendExSysMessage(0xf, &m.save);
+          w = cm_SendExSysMessage(CMSYS_SAVE_REQUEST, &m.save);
           iv = cm_GetSlotState(w);
-          while (iv == 0) {
+          while (iv == CM_SLOT_PENDING) {
             sv_PumpNet();
             iv = cm_GetSlotState(w);
           }
@@ -5126,30 +5126,30 @@ void main_GameLoop(int ctl) {
       if (ai_GameOver == 0) {
         /* the rest of the day in half hours to 23:00, then the report */
         tb_SetFunctionOff(sv_UpdateClock, 1);
-        if ((ai_GameFlags & 8) == 0) {
+        if ((ai_GameFlags & GAME_SINGLE) == 0) {
           ck = ai_Time_rec;
           while (ck.hour < 0x17) {
             gm_AddTime(&ck, 0, 0x1e, 0);
             w = cm_SendTime(&ck);
-            while (cm_GetSlotState(w) == 0)
+            while (cm_GetSlotState(w) == CM_SLOT_PENDING)
               sv_PumpNet();
           }
         }
         main_RoundReport();
         if (ai_GameOver == 0 && ai_LeaveGame == 0)
-          ai_GameFlags &= ~0x42;
+          ai_GameFlags &= ~(GAME_LOADED | GAME_NETSAVED);
       }
       ai_CurrentPlayer++;
     }
     if (ai_GameOver == 0) {
-      if (net_Conn_rec.s == -1) {
+      if (NET_OFFLINE()) {
         /* alone: the night to 23:00, then the next day 6:00 */
         tb_SetFunctionOff(sv_UpdateClock, 1);
         night = ai_Time_rec;
         while (night.hour < 0x17) {
           gm_AddTime(&night, 0, 0x1e, 0);
           w = cm_SendTime(&night);
-          while (cm_GetSlotState(w) == 0)
+          while (cm_GetSlotState(w) == CM_SLOT_PENDING)
             sv_PumpNet();
         }
         gm_AddTime(&night, 0x18, 0, 0);
@@ -5157,17 +5157,17 @@ void main_GameLoop(int ctl) {
         cm_SendTime(&night);
         tb_SetFunctionOff(sv_UpdateClock, 0);
       }
-      if ((cm_NetFlags & 8) != 0 || net_Conn_rec.s == -1) {
+      if ((cm_NetFlags & CM_NET_MASTER) != 0 || NET_OFFLINE()) {
         /* the office elections: a party (kind 1) of every player (the host the kind 6 one) */
         if (amt_CheckOfficeColumns() != 0) {
           memset(&party, 0, sizeof(party));
           n = 0;
           for (i = 0; i < 0x300; i++) {
-            if (ai_Chars[i].kind == 6) {
+            if (ai_Chars[i].kind == AICHAR_PLAYER) {
               party.host = ai_Chars[i].netId;
               party.members[n] = ai_Chars[i].netId;
               n++;
-            } else if (ai_Chars[i].kind == 7) {
+            } else if (ai_Chars[i].kind == AICHAR_NETPLAYER) {
               party.members[n] = ai_Chars[i].netId;
               n++;
             }
@@ -5180,7 +5180,7 @@ void main_GameLoop(int ctl) {
           party.time = ai_Time_rec;
           w = cm_SendNewParty(&party);
           iv = cm_GetSlotState(w);
-          while (iv == 0) {
+          while (iv == CM_SLOT_PENDING) {
             sv_PumpNet();
             iv = cm_GetSlotState(w);
           }
@@ -5188,14 +5188,14 @@ void main_GameLoop(int ctl) {
           amt_UpdateOffices();
         }
       }
-      if ((ai_GameFlags & 4) != 0)
+      if ((ai_GameFlags & GAME_NETWORK) != 0)
         sv_NetworkSyncWait(0x24087);
       main_BeginPlayerRound();
     }
     main_Round++;
   }
   /* a network game ends with the reason */
-  if ((ai_GameFlags & 4) != 0) {
+  if ((ai_GameFlags & GAME_NETWORK) != 0) {
     if (cm_LeftPlayerId != -1) {
       if (cm_LeftPlayerId != ai_Chars[ai_PlayerId].netId)
         sv_MessageBox((intptr_t)"$3AEin Spieler hat die Partie verlassen. Das "
@@ -5206,7 +5206,7 @@ void main_GameLoop(int ctl) {
                               "wurde beendet...$2A%ia[Okay]",
                     0);
   }
-  if ((ai_GameFlags & 0x80) != 0)
+  if ((ai_GameFlags & GAME_TUTORIAL) != 0)
     ai_TutorialStop();
   main_EndGame();
 }
@@ -5368,7 +5368,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   GetPrivateProfileStringA("Network", "Host", "128.0.0.1", main_NetHost, 0x80,
                            ai_OptionsFileArray);
   ls_stPathSave.port =
-      GetPrivateProfileIntA("Network", "Port", 0x1d6b, ai_OptionsFileArray);
+      GetPrivateProfileIntA("Network", "Port", NET_DEFAULT_PORT, ai_OptionsFileArray);
   r = strstr(cmd, "STADT=\"");
   if (r != 0) {
     d = ai_CityName;
@@ -5458,7 +5458,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
           }
         }
       }
-      ai_GameFlags = 9;
+      ai_GameFlags = (GAME_NEW | GAME_SINGLE);
       init_PlayerProfileData.tool1 = (unsigned char)util_Random(0x5f) + 1;
       init_PlayerProfileData.tool2 = (unsigned char)util_Random(0x5f) + 1;
       init_PlayerProfileData.job = (unsigned char)k;
@@ -5476,7 +5476,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
       init_PlayerProfileData.talents[1] = 0;
       hst_SetTextsOn(1);
     } else {
-      ai_GameFlags = 5;
+      ai_GameFlags = (GAME_NEW | GAME_NETWORK);
     }
     ai_LeaveGame = 1;
     if (ai_GameFlags != 0 && main_QuitProgram == 0) {

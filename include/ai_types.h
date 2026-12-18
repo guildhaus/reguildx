@@ -2,6 +2,11 @@
    and the offer row (f3gm.c's gm_Offers_xx7), the goods list AIRECIPE f3gm.c fills: types only. ai.h includes it. */
 #ifndef AI_TYPES_H
 #define AI_TYPES_H
+
+/* the offset of member m in record T, as the network field messages (cm_SendSetField, cm_AddFieldDelta...) name a
+   field: <stddef.h>'s offsetof. Using it changes the code VC6 makes for some unrelated functions (like an enum
+   would), so ai.c, main.c and lcdom.c before ai_TransportWindow keep the plain offsets */
+#define AI_FIELD(T, m) ((unsigned int)&((T *)0)->m)
 #include "d3_types.h" /* D3VECTOR */
 /* the object prototypes (the goods, rooms, carts, devices ..: an AIOBJ.id / ai_Goods index), one define per record
    of Data/A_Obj.dat (0x2dc records of 0x41 bytes, gm_LoadTables; the record's index is the id). The names are the
@@ -1844,7 +1849,7 @@ event's variant 0 / 1 (its texts 0x10bc / 0x10bd or 0x10be / 0x10bf;
                         news box's jump target's second word */
       unsigned short geselleNewsId; /* 0xb8, the text id of the news */
       char gesellePadba[2];
-      int geselleSlot; /* 0xbc, the cm slot of the journeyman's creation (cm_SendMessage3d); its value
+      int geselleSlot; /* 0xbc, the cm slot of the journeyman's creation (cm_SendHire); its value
                       is the new character */
     };
     struct { /* of the master exam payment event (he_RunInvestmentOffer) */
@@ -2545,7 +2550,7 @@ typedef struct
 #pragma pack(push, 1)
 typedef struct
     AISERMON { /* 7 bytes, a church's sermon settings: its sermon object's +0x1c (AIOBJ.sermon),
-                  sent whole as a G17B7 (cm_SendObject1b5, ai_SermonWindow); the object
+                  sent whole as a G17B7 (cm_SendCreateSermon, ai_SermonWindow); the object
                   holds its hired helper here (he_AllocChurchService / he_RunChurchService: priest = the
                   helper, enabled = hired) */
   signed char
@@ -2656,7 +2661,7 @@ typedef struct
             } lab;
             AISERMON
             sermon; /* 0x1c..0x22, of a church's sermon object (gm_Query kind 0x1b5 in its
-                       objList; cm_SendObject1b5 makes it) */
+                       objList; cm_SendCreateSermon makes it) */
           };
           signed char
               escort; /* 0x28, of a cart: its escort kind 0 .. 2 (he_AllocTransport picks it by the goods'

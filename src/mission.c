@@ -608,7 +608,7 @@ int ai_CondCharShare(AICHAR *c, G13TYPE *t) {
   n = 0;
   same = 0;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind < 10) {
+    if (ai_Chars[i].kind < AICHAR_FIRST_SPECIAL) {
       n++;
       if (ai_Chars[i].faith == c->faith)
         same++;
@@ -777,7 +777,7 @@ int ai_CondPlayerHoldsNoBuilding(AICHAR *c, G13TYPE *t) {
   AIBLD *b;
 
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
-    if (b->owner != 0xffff && ai_Chars[b->owner].kind == 5)
+    if (b->owner != 0xffff && ai_Chars[b->owner].kind == AICHAR_COMPUTER)
       return 0;
   }
   return 1;
@@ -934,7 +934,7 @@ void ai_PlayerShare(int k, G13STAT *s) {
   n = 0;
   for (; b != 0; b = gm_BuildNext(), n++) {
     w = b->owner;
-    if (w != 0xffff && (ai_Chars[w].kind == 6 || ai_Chars[w].kind == 7))
+    if (w != 0xffff && AICHAR_IS_HUMAN(ai_Chars[w].kind))
       same++;
   }
   s->same = same;
@@ -1124,20 +1124,20 @@ void ai_MissionCompleteDialog(int id) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == o1) {
         nm = ai_NewRandomMission(c->netId, ai_MissionMode, 1);
-        msg1[0] = c->netId;
-        msg1[4] = 0;
+        msg1[CMSYS_MISSION_PARTNER_ID] = c->netId;
+        msg1[CMSYS_MISSION_GAME_OVER] = 0;
         again = 1;
-        msg1[8] = nm->type;
-        h = cm_SendExSysMessage(0x0a, msg1);
+        msg1[CMSYS_MISSION_NEXT] = nm->type;
+        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
         while (!cm_GetSlotState(h))
           sv_PumpNet();
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o2) {
         ai_MissionMode = -1;
-        msg2[0] = c->netId;
-        msg2[4] = 0;
-        msg2[8] = 0;
-        h = cm_SendExSysMessage(0x0a, msg2);
+        msg2[CMSYS_MISSION_PARTNER_ID] = c->netId;
+        msg2[CMSYS_MISSION_GAME_OVER] = 0;
+        msg2[CMSYS_MISSION_NEXT] = 0;
+        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg2);
         while (!cm_GetSlotState(h))
           sv_PumpNet();
         sv_PopRequest = 1;
@@ -1147,7 +1147,7 @@ void ai_MissionCompleteDialog(int id) {
         quit = 1;
         msg3[4] = 1;
         msg3[8] = 0;
-        h = cm_SendExSysMessage(0x0a, msg3);
+        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg3);
         while (!cm_GetSlotState(h))
           sv_PumpNet();
         sv_PopRequest = 1;
@@ -1210,18 +1210,18 @@ void ai_MissionNextDialog(int id) {
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o2) {
         ai_MissionMode = -1;
-        msg2[0] = c->netId;
-        msg2[4] = 0;
-        h = cm_SendExSysMessage(0x0a, msg2);
+        msg2[CMSYS_MISSION_PARTNER_ID] = c->netId;
+        msg2[CMSYS_MISSION_GAME_OVER] = 0;
+        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg2);
         while (!cm_GetSlotState(h))
           sv_PumpNet();
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o3) {
         ai_MissionMode = -1;
-        msg1[0] = c->netId;
+        msg1[CMSYS_MISSION_PARTNER_ID] = c->netId;
         quit = 1;
-        msg1[4] = 1;
-        h = cm_SendExSysMessage(0x0a, msg1);
+        msg1[CMSYS_MISSION_GAME_OVER] = 1;
+        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
         while (!cm_GetSlotState(h))
           sv_PumpNet();
         sv_PopRequest = 1;
@@ -1231,9 +1231,9 @@ void ai_MissionNextDialog(int id) {
   d2_CloseView(view);
   if (again) {
     nm = ai_NewRandomMission(c->netId, next, 1);
-    msg1[0] = c->netId;
-    msg1[4] = 0;
-    h = cm_SendExSysMessage(0x0a, msg1);
+    msg1[CMSYS_MISSION_PARTNER_ID] = c->netId;
+    msg1[CMSYS_MISSION_GAME_OVER] = 0;
+    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
     while (!cm_GetSlotState(h))
       sv_PumpNet();
     ai_MissionInfoDialog(nm->type, id);
@@ -1349,21 +1349,21 @@ void ai_MissionCompleteSingle(int id) {
     ai_MissionMode = -1;
     msg[0] = c->netId;
     msg[4] = 0;
-    h = cm_SendExSysMessage(0x0a, msg);
+    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
     while (!cm_GetSlotState(h))
       sv_PumpNet();
   } else if (r == 0xff) {
     ai_MissionMode = -1;
     msg[0] = c->netId;
     msg[4] = 1;
-    h = cm_SendExSysMessage(0x0a, msg);
+    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
     while (!cm_GetSlotState(h))
       sv_PumpNet();
   } else {
     ai_NewMission(c->netId, r, 1);
     msg[0] = c->netId;
     msg[4] = 0;
-    h = cm_SendExSysMessage(0x0a, msg);
+    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
     while (!cm_GetSlotState(h))
       sv_PumpNet();
   }
@@ -1374,7 +1374,7 @@ void ai_MissionCompleteSingle(int id) {
    it (ai_MissionPartner), 0x4b60f0 for the others */
 
 void ai_MissionCompleteSequence(int id) {
-  if (net_Conn_rec.s != -1) {
+  if (NET_ONLINE()) {
     if (ai_Chars[ai_PlayerId].netId == ai_MissionPartner)
       ai_MissionCompleteByMode(id);
     else

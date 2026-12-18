@@ -758,7 +758,7 @@ int gv_ReserveGrave(GVORDER *m) {
                    ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
                    (int)(m->price * gv_SaleShares[m->size]));
       owner = &ai_Chars[bld->owner];
-      if (c != owner && ai_Chars[bld->owner].kind == 6)
+      if (c != owner && ai_Chars[bld->owner].kind == AICHAR_PLAYER)
         ai_NotifySale(owner, c, (int)bld, m->size, m->price,
                       (int)(m->price * gv_SaleShares[m->size]));
     }
@@ -1182,12 +1182,12 @@ unsigned gv_RaiseDead(GVRAISE *m) {
           break;
       if (slot == 0x300) {
         for (slot = 0; slot < 0x300; slot++)
-          if (ai_Chars[slot].kind == 0x0f)
+          if (ai_Chars[slot].kind == AICHAR_DEAD)
             break;
         if (slot == 0x300)
           return 0xffff;
       }
-      if (ai_Chars[slot].kind == 0x0f)
+      if (ai_Chars[slot].kind == AICHAR_DEAD)
         ai_CharCount--;
       c = &ai_Chars[slot];
       memset(c, 0, sizeof(AICHAR));
@@ -1198,7 +1198,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       ai_CharCount++;
       c->netId = ai_NextObjectId;
       c->id = (unsigned short)slot;
-      c->kind = 0x14;
+      c->kind = AICHAR_UNDEAD;
       c->bld2 = bld;
       c->bld = bld;
       c->v1f0 = 0;
@@ -1296,7 +1296,7 @@ int gv_DecayRaisedDead(AICHAR *c) {
   AIBLD *bld;
   float loss, rest;
 
-  if (c != 0 && c->kind == 0x14 && c->health != 0) {
+  if (c != 0 && c->kind == AICHAR_UNDEAD && c->health != 0) {
     bld = c->bld;
     if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_PlayerChar->id) {
       cm_SendFloatDelta(c->netId, 0x1c, -1000.0f);
@@ -1501,7 +1501,7 @@ int gv_RoomForRaised(AIBLD *bld, int *n) {
   places = t->k232 + t->k231;
   cnt = 0;
   for (c = ai_Chars; (intptr_t)&c->bld < (intptr_t)&ai_Chars[768].bld; c++) {
-    if (c->id != 0xffff && c->kind == 0x14 && c->bld == bld)
+    if (c->id != 0xffff && c->kind == AICHAR_UNDEAD && c->bld == bld)
       cnt++;
   }
   if (n != 0)
@@ -1542,7 +1542,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
   while (e != 0) {
     if (rounds >= 0x40 && h != -1) {
       while (1) {
-        if (cm_GetSlotState(h) != 0)
+        if (cm_GetSlotState(h) != CM_SLOT_PENDING)
           break;
         cm_FlushSendQueue();
         cm_ReceiveMessages();
@@ -1592,7 +1592,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
       if (c == pl) {
         h = gv_OrderExtendGrave(c, bld, e->size, gv_EntryIndex(bld->yard, e),
                                 10, 0);
-      } else if (c->kind == 6 || c->kind == 7) {
+      } else if (AICHAR_IS_HUMAN(c->kind)) {
         memset(&m, 0, sizeof(m));
         m.to = c->netId;
         m.fromId = bld->id;
@@ -1624,7 +1624,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
   }
   if (gv_GravesInUse(bld) < 4)
     gv_OrderNewDead(bld, util_Random(2) + 1);
-  if (pl != 0 && (pl->kind == 6 || pl->kind == 7)) {
+  if (pl != 0 && AICHAR_IS_HUMAN(pl->kind)) {
     if (paid > 0)
       ai_TellGravesPaid(pl, (int)bld, paid, sum);
     if (nrel != 0)

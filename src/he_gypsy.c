@@ -464,7 +464,7 @@ void he_RunGypsyApproach(AIJOB *e) {
   }
   if (e->opts & 4)
     return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == 0)
+  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
   e->exSlot = -1;
   e->end = ai_Time_rec;
@@ -552,7 +552,7 @@ void he_GypsyRumour(AICHAR *pl, AICHAR *per) {
 
   if (amt_GetKind(per->officeKind, &kind) != 0 && (district = kind.col) != 0) {
     amt_ChangeDistrictOpinion(per, district, -0x14 - util_Random(0x10));
-  } else if (per->kind != 6 && per->kind != 7 && per->kind != 5) {
+  } else if (per->kind != AICHAR_PLAYER && per->kind != AICHAR_NETPLAYER && per->kind != AICHAR_COMPUTER) {
     amt_ChangeDistrictOpinion(per, 1 + util_Random(3),
                               0x14 + util_Random(0x10));
   } else {
@@ -561,7 +561,7 @@ void he_GypsyRumour(AICHAR *pl, AICHAR *per) {
          (intptr_t)&ch->kind < (intptr_t)&ai_Chars[768].kind; ch++, i++) {
       if (i == per->id)
         continue;
-      if (ch->kind == 6 || ch->kind == 7 || ch->kind == 5)
+      if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER || ch->kind == AICHAR_COMPUTER)
         cm_SendRelations(per->netId, ch->netId, delta, 1);
     }
   }
@@ -588,7 +588,7 @@ void he_GypsyWorkerQuits(AICHAR *pl, AICHAR *per) {
 
   ch = 0;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind == 0 && ai_Chars[i].bld != 0 &&
+    if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld != 0 &&
         ai_Chars[i].jobId == 0 && ai_Chars[i].bld->owner == per->id) {
       ch = &ai_Chars[i];
       break;
@@ -892,7 +892,7 @@ void he_TrialPayment(AIJOB *e) {
   cnt = 0;
   for (i = 0; i < 0x300; i++) {
     ch = &ai_Chars[i];
-    if (ch->id == 0xffff || ch == per || ch->kind >= 0xa)
+    if (ch->id == 0xffff || ch == per || ch->kind >= AICHAR_FIRST_SPECIAL)
       continue;
     if (gm_Liking(per->id, ch->id, 1) > bar)
       cnt++;
@@ -919,7 +919,7 @@ void he_RunTrialScene(AIJOB *e) {
   EVTSCRIPT *o;
   int sc, sc2;
 
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == 0)
+  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
   if (e->stage == -1 || e->stage == -2) {
     he_FreeEvent(e);
@@ -1282,7 +1282,7 @@ void he_RunPettyLoss(AIJOB *e) {
   else
     x = per->money;
   gm_SendMoneyDelta(per->netId, -x);
-  if (per->kind == 6 || per->kind == 7) {
+  if (AICHAR_IS_HUMAN(per->kind)) {
     txt_Format(text, TXT_OBJ_SUB_MB_OPFER_VOODOOPUPPE_ERFOLG, x);
     he_ShowNews(per->netId, -1, text, 0, 0x5fb, 0);
   }

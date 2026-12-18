@@ -608,7 +608,7 @@ void ai_SpyReportsWindow(AIBLD *bld) {
     if (d2_ClickId != -1 && d2_PointerObj == deleteBtn && radio != -1 &&
         (sel = d2_RadioGetSel(radio)) >= 0) {
       slot = cm_SendMoveObject(bld->id, -1, reports[sel]->objId);
-      while (cm_GetSlotState(slot) == 0)
+      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_PumpNet();
       rebuild = 1;
     }
@@ -1188,7 +1188,7 @@ void ai_RansomWindow(AIBLD *bld) {
           4, 1, (unsigned short)((char *)&bld->victimId - cm_FieldObject),
           &none);
       cm_SendFieldDeltas();
-      cm_SendMessage5b(victim->netId, -victim->heldRounds, 0);
+      cm_SendHeldRounds(victim->netId, -victim->heldRounds, 0);
       txt_Format(releaseText,
                  TXT_MN_DIEBESGILDE_LOESEGELD_RUECKMELDUNG_LAUFEN_LASSEN,
                  victim->id);
@@ -1239,7 +1239,7 @@ void ai_HostageEscape(AIBLD *bld) {
           4, 1, (unsigned short)((char *)&bld->victimId - cm_FieldObject),
           &none);
       cm_SendFieldDeltas();
-      cm_SendMessage5b(ch->netId, -ch->heldRounds, 0);
+      cm_SendHeldRounds(ch->netId, -ch->heldRounds, 0);
       if (ch->scene != 0 &&
           he_FindFigurePlace(ch, &placeBld, &placeObj, 0) != 0)
         cm_SendChrGotoBuilding(ch->netId, placeBld, placeObj, 0, 0,
@@ -1283,7 +1283,7 @@ void ai_KidnapContact(AIBLD *building, AIOBJ *room) {
   if (bld->victimId != -1) {
     ch = gm_FindChar(bld->victimId);
     if (ch != 0) {
-      if (ch->scene == 0 && ch->kind != 6 && ch->kind != 7)
+      if (ch->scene == 0 && ch->kind != AICHAR_PLAYER && ch->kind != AICHAR_NETPLAYER)
         cell = gm_CreateCharModel(ch, d3_CurrentScene, 0, 0, 0,
                                   "dummy_EINGANG_ZELLE");
       if (ch->scene != 0 && ch->scene->scriptGroup != rm->objId)

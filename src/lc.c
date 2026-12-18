@@ -338,7 +338,7 @@ int ai_ProductionWindow(AIBLD *bld) {
               break;
             job = ai_Chars[sv_MemberLines_list[i].chr].job;
             if (job != 0 && job->kind == HE_PRODUKTION && job->from == bld->id &&
-                (ai_Chars[sv_MemberLines_list[i].chr].flags1c8 & 0x800) == 0 &&
+                (ai_Chars[sv_MemberLines_list[i].chr].flags1c8 & AI_CHF_SENT_HOME) == 0 &&
                 job->u.w.lo == ai_ProdColumns_arr[c].good)
               ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
           }
@@ -392,7 +392,7 @@ int ai_ProductionWindow(AIBLD *bld) {
           msg.arg[4] = bld->id;
           msg.arg[5] = store->objId;
           slot = cm_SendLongMessage(&msg);
-          while (slot != -1 && cm_GetSlotState(slot) == 0)
+          while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           job = (AIJOB *)cm_GetSlotValue(slot);
           ai_CampaignStep(0x20, 0, 0, 0);
@@ -2573,7 +2573,7 @@ void ai_CampaignKey1(void) {
 }
 /* 0x591520, the main game frame loop (1445 B): the season of the clock, the terrain divided once
    (init_TerrainDivide), the mouse limits saved and restored around the loop, the ambient sounds on; in a network
-   game (ai_GameFlags & 4) a relative of the player (the same AICHAR.ref54, kind 5 .. 7) with a higher netId makes
+   game (ai_GameFlags & GAME_NETWORK) a relative of the player (the same AICHAR.ref54, kind 5 .. 7) with a higher netId makes
    the player choose a coat of arms; in the first round of a single game (& 1) the camera goes to the player's first
    building that is not the home. Per frame (sv_RunFrame (this, 0x67fff)): the jail check of a held player, the
    camera, the chimney smoke of the buildings by the day hours of the season (off before gm_DayStartHours / from
@@ -2609,19 +2609,19 @@ void ai_GameFrame(void) {
   minY = di_MinY;
   snd_AmbientOn = 1;
   ai_GameState = 1;
-  if (ai_GameFlags & 4) {
+  if (ai_GameFlags & GAME_NETWORK) {
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
       if (c->id != 0xffff && c->ref54 == ai_Chars[ai_PlayerId].ref54 &&
           c->id != ai_PlayerId &&
-          (c->kind == 6 || c->kind == 7 || c->kind == 5) &&
+          (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER) &&
           c->netId > ai_Chars[ai_PlayerId].netId) {
         ai_ChooseCoatOfArms();
         break;
       }
     }
   }
-  if ((ai_GameFlags & 1) && main_Round == 1) {
+  if ((ai_GameFlags & GAME_NEW) && main_Round == 1) {
     for (it = gm_BuildQuery(1, 4, ai_PlayerId); it != 0; it = gm_BuildNext()) {
       if (it != ai_Chars[ai_PlayerId].bld2) {
         sv_CameraToObject(it);
@@ -2932,7 +2932,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
               slot = cm_SendLongMessage(&msg);
               cm_EndGroup("upgrade");
             }
-            while (slot != -1 && cm_GetSlotState(slot) == 0)
+            while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x657c7);
           } else if (rec != 0 &&
                      (!rec->id == 0xfd || ai_FallbackBuilding != 0)) {
@@ -3127,7 +3127,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             msg.arg[1] = room->objId;
             msg.arg[2] = res->objId;
             slot = cm_SendLongMessage(&msg);
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x20007);
             job = (AIJOB *)cm_GetSlotValue(slot);
           }
@@ -3150,7 +3150,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             msg.arg[1] = bld->id;
             msg.arg[2] = res->objId;
             slot = cm_SendLongMessage(&msg);
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x20007);
             job = (AIJOB *)cm_GetSlotValue(slot);
           }
@@ -3328,7 +3328,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
           msg.arg[5] = store->objId;
           msg.arg[4] = res->objId;
           slot = cm_SendLongMessage(&msg);
-          while (cm_GetSlotState(slot) == 0)
+          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           job = (AIJOB *)cm_GetSlotValue(slot);
         }
@@ -3498,7 +3498,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
               msg.arg[4] = bld->id;
               msg.arg[5] = store->objId;
               slot = cm_SendLongMessage(&msg);
-              while (cm_GetSlotState(slot) == 0)
+              while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
                 sv_RunFrame(0, 0x20007);
               job = (AIJOB *)cm_GetSlotValue(slot);
             }
@@ -4764,7 +4764,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
           snd_PlayFavourComment();
           sv_ClearSelection();
           slot = cm_SendLongMessage(&msg);
-          while (cm_GetSlotState(slot) == 0)
+          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           cm_GetSlotValue(slot);
         } else
@@ -4896,7 +4896,7 @@ void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
           snd_PlayFavourComment();
           sv_ClearSelection();
           slot = cm_SendLongMessage(&msg);
-          while (cm_GetSlotState(slot) == 0)
+          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
           cm_GetSlotValue(slot);
         } else
@@ -5335,7 +5335,7 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
             slot = cm_SendExSetHE(1, ev);
             if (slot != -1)
               do {
-                if (cm_GetSlotState(slot) != 0)
+                if (cm_GetSlotState(slot) != CM_SLOT_PENDING)
                   break;
                 sv_RunFrame(0, 0x20007);
               } while (1);
@@ -6506,11 +6506,11 @@ void ai_StammtischJoinWindow(AIBLD *bld, AIOBJ *table) {
         h = cm_SendTableRequest(&msg);
         cm_EndGroup("stammtisch join H-Plr");
         i = cm_GetSlotState(h);
-        while (i == 0) {
+        while (i == CM_SLOT_PENDING) {
           sv_RunFrame(0, 0x20007);
           i = cm_GetSlotState(h);
         }
-        if (i == 1)
+        if (i == CM_SLOT_DONE)
           txt_Format(text, TXT_MN_STAMMTISCH_FB_MBER_ADD, bld);
         else
           txt_Format(text, TXT_MN_STAMMTISCH_FB_MBER_NOP, bld);
@@ -7430,7 +7430,7 @@ void ai_NewCreditWindow(AIBLD *bank) {
           cm_SendMoveGoodsUnchecked(ai_Chars[ai_PlayerId].netId, bank->id,
                                     ai_OwnPlayer, rows[i].offer.amount);
           handle = cm_SendLongMessage(&msg);
-          while (cm_GetSlotState(handle) == 0)
+          while (cm_GetSlotState(handle) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x677c7);
           d2_EnableViewObjects(win, 0);
           sv_MessageBox(
@@ -7477,7 +7477,7 @@ void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
   fin = gm_PlayerRecord(borrower);
   if (fin != 0)
     fin->loansRepaid += loan->loanAmount;
-  if (owner->kind != 5) {
+  if (owner->kind != AICHAR_COMPUTER) {
     txt_Format(news, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, borrower->id, bank,
                loan->loanAmount);
     he_MessageBoxQuickjump(owner->netId, -1, news, 0, 0x5ec, bank->id, -1, 0,
@@ -8351,7 +8351,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
             cm_SendExSellObject(bank->id, -1, sold, paid + fee, ai_OwnPlayer,
                                 0);
             slot = cm_EndGroup("kredit");
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x677c7);
             ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ownRows, win,
                                 4, 1);
@@ -8407,7 +8407,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
             cm_SendExSellObject(-1, bank->id, bought, amount, ai_OwnPlayer, 0);
             cm_SendExSellObject(bank->id, -1, sold, paid, ai_OwnPlayer, 0);
             slot = cm_EndGroup("kredit");
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x677c7);
             ai_FillExchangeRows(ai_Chars[ai_PlayerId].inventory, ownRows, win,
                                 4, 1);
@@ -8463,7 +8463,7 @@ void ai_ExchangeFeesWindow(AIBLD *bank) {
       int exchange = d2_GetObjValue(exchangeCtl);
       cm_BeginFieldBlock(bank, bank->id);
       cm_AddFieldDelta(4, 1, 0x69, &fee);
-      cm_AddFieldDelta(4, 1, 0x6d, &exchange);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, exchangeFee), &exchange);
       cm_SendFieldDeltas();
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {
@@ -8941,7 +8941,7 @@ int ai_MayEnterBuilding(AIBLD *b) {
   perm = gm_PermissionBits(ai_PlayerId, b, 0, 0);
   if ((b->flags5aw & 0x400) != 0)
     return 0;
-  if ((ai_GameFlags & 0x80) != 0 ||
+  if ((ai_GameFlags & GAME_TUTORIAL) != 0 ||
       (ai_Chars[ai_PlayerId].heldRounds > 0 &&
        (type->kind == gt_GEFAENGNIS || type->kind == gt_DIEBESGILDE)) ||
       (perm & 0x200) != 0 || b->owner == ai_PlayerId)

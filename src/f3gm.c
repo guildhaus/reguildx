@@ -259,7 +259,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
   ord_RebuildGridSums();
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id == 0xffff || c->kind != 0 && c->kind != 1)
+    if (c->id == 0xffff || c->kind != AICHAR_WORKER && c->kind != AICHAR_FOREMAN)
       continue;
     cnt++;
     if (c->bld != 0) {
@@ -373,7 +373,7 @@ void ord_UpdateStatistics(void) {
   m.score = ord_StatisticsInfo.score;
   m.rate = ord_RatingRate;
   m.clock = ord_StatisticsClockRec;
-  cm_SendMessage41(&m);
+  cm_SendLoadStatistics(&m);
 }
 /* 0x4f9020, restores the statistics record from a saved record of 15 words (the fields of ORDSAVE): the five
    columns, ai_Rating / ai_RatingBase, the three values, the rate and the clock stamp; then rebuilds the rating
@@ -446,7 +446,7 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
   m.record.limit = d;
   m.record.phase = 0;
   m.record.stage = 0;
-  cm_SendMessage56(&m);
+  cm_SendMessageRecord(&m);
 }
 
 /* 0x4f9220, advances the message event record 0x91b480 (ORDMSGREC): disabled it does nothing; idle (phase 0) it
@@ -545,7 +545,7 @@ void ord_UpdateMessageEvent(void) {
   }
   ORD_COPY3(&out, &r, 0x24);
   out.tag = 0x73657420;
-  cm_SendMessage56(&out);
+  cm_SendMessageRecord(&out);
 }
 /* 0x4f9710, the handler of the message 0x4c5e80 sends (0x4f9190): the tag at +0x24 'init' / 'set ' (stored
    byte-swapped, as the message carries it) copies the 9 ints to the record 0x91b480 (1); 'dsbl' / 'enbl' clear /
@@ -676,7 +676,7 @@ void ord_ReportStatistics(void) {
     txt_Format(sentence, TXT_NEV_STADTENTWICKLUNG_WACHSTUM_POSITIV, txt0, txt1,
                txt2, txt3, 0x1c0e);
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].kind == 6) {
+      if (ai_Chars[i].kind == AICHAR_PLAYER) {
         he_ShowNews(ai_Chars[i].netId, -1, sentence, 1, 0x5f8, 0);
         if (any)
           he_ShowNews(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
@@ -687,7 +687,7 @@ void ord_ReportStatistics(void) {
     txt_Format(sentence, TXT_NEV_STADTENTWICKLUNG_WACHSTUM_NEGATIV, txt0, txt1,
                txt2, txt3, 0x1c10);
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].kind == 6) {
+      if (ai_Chars[i].kind == AICHAR_PLAYER) {
         he_ShowNews(ai_Chars[i].netId, -1, sentence, 1, 0x5f8, 0);
         if (any)
           he_ShowNews(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
@@ -696,7 +696,7 @@ void ord_ReportStatistics(void) {
   }
   if (any) {
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].kind == 6)
+      if (ai_Chars[i].kind == AICHAR_PLAYER)
         he_ShowNews(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
   }
 }
@@ -1067,7 +1067,7 @@ void gm_CharacterUpkeep(void) {
       sv_PumpNet();
       gm_NetMsgCount = 0;
     }
-    if (c->id == 0xffff || c->health == 0 || c->kind != 0 || c->bld2 == 0)
+    if (c->id == 0xffff || c->health == 0 || c->kind != AICHAR_WORKER || c->bld2 == 0)
       continue;
     b = (char *)ai_BTypesPtr + c->bld2->type * 0x24d;
     v = gm_GetGoodsValue(c);
@@ -1127,7 +1127,7 @@ int gm_CharacterWages(
   out->amount = 0;
   out->amount2 = 0;
   out->amount3 = 0;
-  if (ai_Chars[id].id != 0xffff && ai_Chars[id].kind < 10 &&
+  if (ai_Chars[id].id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL &&
       ai_Chars[id].health > 0 &&
       (ai_Chars[id].officeKind != 0 || ai_Chars[id].secondOffice != 0 ||
        (ai_Chars[id].flags1cc & 0xe00) != 0)) {
@@ -1158,7 +1158,7 @@ int gm_CharacterWages(
         cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, out->amount3);
         gm_NetMsgCount++;
       }
-      if (ai_Chars[id].kind == 3) {
+      if (ai_Chars[id].kind == AICHAR_CITIZEN) {
         extra = (util_Random(kind.level + 2) + kind.level) * 0x1900;
         cm_SendMoveGoodsUnchecked(ai_Chars[id].netId, -1, 0, extra);
         cm_SendMoneyDelta(ai_Chars[id].netId, kind.level);
@@ -1205,7 +1205,7 @@ void gm_UpdateWorthMood(void) {
       sv_PumpNet();
       gm_NetMsgCount = 0;
     }
-    if (c->id == 0xffff || c->kind >= 10 || !(c->health > 0))
+    if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || !(c->health > 0))
       continue;
     sum = 0;
     cnt = 0;
@@ -1307,7 +1307,7 @@ int gm_FindRichest(short *id, int *worth) {
       gm_RichestChar->id == 0xffff || gm_RichestChar->health == 0) {
     gm_RichestYear = ai_Time_rec.year;
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind < 10 &&
+      if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind < AICHAR_FIRST_SPECIAL &&
           ai_Chars[i].health > 0) {
         v = gm_GetWorth(i);
         if (v > best) {
@@ -1361,8 +1361,8 @@ int gm_HandOutMoney(AIBLD *b, GMHANDOUT *out) {
   f = (float)gm_BuildingSkill(b, 9, 1) * 0.0125f + 1.0f;
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->kind != 6 && c->kind != 7 && c->kind != 8 &&
-        c->kind < 10 && c->netId != u->netId) {
+    if (c->id != 0xffff && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER && c->kind != AICHAR_CHILD &&
+        c->kind < AICHAR_FIRST_SPECIAL && c->netId != u->netId) {
       p = (float)c->b1b0 * 0.25f;
       if (c->faith == u->faith) {
         p *= f;
@@ -1416,14 +1416,14 @@ void gm_ShiftLoyalty(void) {
     gm_NetMsgCount = 0;
     for (i = 0; i < 0x300; i++) {
       c = &ai_Chars[i];
-      if (c->id != 0xffff && c->kind < 10 && c->kind > 0 && c->kind != 6 &&
-          c->kind != 7 && c->kind != 8 && c->age >= 12 &&
+      if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && c->kind > 0 && c->kind != AICHAR_PLAYER &&
+          c->kind != AICHAR_NETPLAYER && c->kind != AICHAR_CHILD && c->age >= 12 &&
           util_RandomF() * 0.2f > c->loyalty) {
         flip = c->faith == 0;
         cm_SendFloatDelta(c->netId, 0x1d0, util_RandomF() * 0.5f + 0.25f);
         gm_NetMsgCount++;
         cm_BeginFieldBlock(c, c->netId);
-        cm_AddFieldDelta(1, 1, 0xc, &flip);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &flip);
         cm_SendFieldDeltas();
         gm_NetMsgCount++;
         if (gm_NetMsgCount > 0x40) {
@@ -1445,8 +1445,8 @@ void gm_ShiftLoyalty(void) {
   gm_NetMsgCount = 0;
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->kind < 10 && c->kind > 0 && c->kind != 6 &&
-        c->kind != 7 && c->kind != 8 && c->age >= 12 && c->faith != faith) {
+    if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && c->kind > 0 && c->kind != AICHAR_PLAYER &&
+        c->kind != AICHAR_NETPLAYER && c->kind != AICHAR_CHILD && c->age >= 12 && c->faith != faith) {
       t = -1;
       if (c->bld2 != 0)
         t = c->bld2->id;
@@ -1531,7 +1531,7 @@ GMHEAD *gm_CharNameRecord(int id) {
         gm_OwnNameHeadsTbl[gm_OwnNameHeadLast].heads[i] = v - 0x639;
       return &gm_OwnNameHeadsTbl[gm_OwnNameHeadLast];
     }
-    if (ai_Chars[id].kind == 0x11)
+    if (ai_Chars[id].kind == AICHAR_SPAWN_SPY)
       return gm_SpyHeads + util_Random(3);
     if (ai_Chars[id].jobId != 0) {
       if (ai_Chars[id].sex == 0)
@@ -1927,14 +1927,14 @@ float gm_DailyCharacterStep(AICHAR *id) {
   age = 0;
   if (c->id == 0xffff)
     return -1.0f;
-  if (c->kind == 0x0f) {
+  if (c->kind == AICHAR_DEAD) {
     if (gm_MayRemoveChar(c) != 0) {
       cm_SendKillCharacter(c->netId, 1);
       gm_NetMsgCount++;
     }
     return -1.0f;
   }
-  if (c->kind == 0x14) {
+  if (c->kind == AICHAR_UNDEAD) {
     if (gv_DecayRaisedDead(c) == 1) {
       b = 0;
       cm_BeginFieldBlock(c, c->netId);
@@ -1943,7 +1943,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
       GM_SENDDEATH(m, c);
       mst = c->bld;
       if (mst != 0 && mst->owner != 0xffff &&
-          (ai_Chars[mst->owner].kind == 6 || ai_Chars[mst->owner].kind == 7)) {
+          AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
         txt_Format(buf, TXT_NEV_GEHILFE_TOT, c->id, mst);
         he_ShowNews(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
                     "");
@@ -2015,13 +2015,13 @@ float gm_DailyCharacterStep(AICHAR *id) {
       else
         f = (f & 0xe1ffffff) | ((f >> 1) & 0xe000000);
     }
-    cm_SendSetField(c->netId, 0x2c, 4, f, -1);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, ailments), 4, f, -1);
     gm_NetMsgCount++;
   }
   if (c->flags1cc & 2) {
     t = c->f01c - (util_Random(0x10) + 0x11);
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(4, 1, 0x1c, &t);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &t);
     cm_SendFieldDeltas();
     gm_NetMsgCount++;
     if (t <= 0.0f) {
@@ -2034,7 +2034,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
       gm_NetMsgCount++;
       mst = c->bld;
       if (mst != 0 && mst->owner != 0xffff &&
-          (ai_Chars[mst->owner].kind == 6 || ai_Chars[mst->owner].kind == 7)) {
+          AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
         txt_Format(buf, TXT_NEV_PERSONAL_TOD, mst, c->id);
         he_ShowNews(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
                     "");
@@ -2059,23 +2059,23 @@ float gm_DailyCharacterStep(AICHAR *id) {
     t = lo / c->f01c;
     t += c->f01c - lo;
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldDelta(4, 1, 0x1c, &t);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &t);
     cm_SendFieldDeltas();
     gm_NetMsgCount++;
   }
   fl = (float)c->v024 + t;
   if (fl <= 0.0) {
     b = 0;
-    if ((c->flags1cc & 1) != 0 && c->kind != 6 && c->kind != 7) {
+    if ((c->flags1cc & 1) != 0 && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER) {
       int zero = 0;
 
       t = 100.0f;
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(4, 1, 0x1c, &t);
-      cm_AddFieldDelta(4, 1, 0x24, &zero);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &t);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
       cm_SendFieldDeltas();
       gm_NetMsgCount++;
-      cm_SendSetField(c->netId, 0x1cc, 4, 2, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
       gm_NetMsgCount++;
       return t;
     }
@@ -2087,8 +2087,8 @@ float gm_DailyCharacterStep(AICHAR *id) {
     gm_NetMsgCount++;
     mst = c->bld;
     if (mst != 0 && mst->owner != 0xffff &&
-        (ai_Chars[mst->owner].kind == 6 || ai_Chars[mst->owner].kind == 7)) {
-      if (c->flags1cc & 4) {
+        AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
+      if (c->flags1cc & AI_CHF2_ALCHEMIST) {
         txt_Format(buf, TXT_NEV_DOMIZIL_ALCHIMIST_TOT, c->first, c->family,
                    c->age);
         he_ShowNews(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
@@ -2109,13 +2109,13 @@ float gm_DailyCharacterStep(AICHAR *id) {
     d = 0.0;
   age = c->age + 1;
   cm_BeginFieldBlock(c, c->netId);
-  cm_AddFieldDelta(2, 1, 10, &age);
+  cm_AddFieldDelta(2, 1, AI_FIELD(AICHAR, age), &age);
   cm_SendFieldDeltas();
   gm_NetMsgCount++;
   return (float)d;
 }
 
-void cm_SendCharModel(int a, const char *s); /* 0x4c5690 */
+void cm_SendCharModel(int charId, const char *s); /* 0x4c5690 */
 void gm_PopulationStep(void);
 
 /* 0x4fc6f0, ages the character c to the age: its life f01c becomes f018 when the age is not above its f020,
@@ -2145,7 +2145,7 @@ void gm_AgeCharacter(AICHAR *c, unsigned short age) {
       cm_SendFloatDelta(ch->netId, 0x1c, v - ch->f01c);
     }
     cm_BeginFieldBlock(c, ch->netId);
-    cm_AddFieldDelta(2, 1, 10, &age);
+    cm_AddFieldDelta(2, 1, AI_FIELD(AICHAR, age), &age);
     cm_SendFieldDeltas();
     gm_NetMsgCount++;
   }
@@ -2238,7 +2238,7 @@ void gm_DailyCharacters(void) {
     if (ai_Chars[i].kind == 0x12) { /* c->kind, read through the record */
       v = 8;
       cm_BeginFieldBlock(&ai_Chars[i], c->netId);
-      cm_AddFieldDelta(1, 1, 2, &v);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &v);
       cm_SendFieldDeltas();
       gm_NetMsgCount++;
     }
@@ -2249,7 +2249,7 @@ void gm_DailyCharacters(void) {
       sv_PumpNet();
       gm_NetMsgCount = 0;
     }
-    if ((c->kind < 10 || c->kind == 0x14) && c->health != 0) {
+    if ((c->kind < AICHAR_FIRST_SPECIAL || c->kind == AICHAR_UNDEAD) && c->health != 0) {
       gm_DailyCharacterStep(c);
       v = c->age;
       if ((float)v == c->f020 - 1.0f && c->scene != 0) {
@@ -2276,9 +2276,9 @@ float gm_AddHealth(unsigned short id, int d) {
   float a, f;
 
   c = &ai_Chars[id];
-  if (c->id == 0xffff || c->kind == 10 || c->health == 0)
+  if (c->id == 0xffff || c->kind == AICHAR_GAMBLER || c->health == 0)
     return -1.0f;
-  if (c->kind != 0x14) {
+  if (c->kind != AICHAR_UNDEAD) {
     a = (float)c->age;
     if (a <= c->f020)
       f = ((c->f01c - c->f010) / c->f020) * a + c->f010;
@@ -2295,7 +2295,7 @@ float gm_AddHealth(unsigned short id, int d) {
       return 0.0f;
     }
     cm_BeginFieldBlock(c, c->netId);
-    cm_AddFieldValues(4, 1, 0x24, &d);
+    cm_AddFieldValues(4, 1, AI_FIELD(AICHAR, v024), &d);
     cm_SendFieldDeltas();
     return f;
   }
@@ -2315,9 +2315,9 @@ float gm_AddHealth(unsigned short id, int d) {
 }
 
 extern float gm_BirthChance[6];
-int cm_SendCreateCharacter(unsigned char a, int b, int c, unsigned short d,
-                           int e, unsigned char f, unsigned char g,
-                           unsigned char h); /* 0x4c4650 */
+int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigned short age,
+                           int bldId, unsigned char job, unsigned char title,
+                           unsigned char a8); /* 0x4c4650 */
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
 int cm_SendNewParty(void *p);                /* 0x4c4fa0 */
 
@@ -2348,8 +2348,8 @@ void gm_PartnerStep(AICHAR *c) {
   float fv;
   char kind;
 
-  if (c->kind >= 10 || c->health == 0 || c->sex != 1 || c->heldRounds > 0 ||
-      (c->flags1c8 & 0x40000) != 0)
+  if (c->kind >= AICHAR_FIRST_SPECIAL || c->health == 0 || c->sex != 1 || c->heldRounds > 0 ||
+      (c->flags1c8 & AI_CHF_COURTING) != 0)
     return;
   o = gm_FindChar(c->relatives[0]);
   if (c->pregnancy > 1.0f) {
@@ -2367,7 +2367,7 @@ void gm_PartnerStep(AICHAR *c) {
     clk.hour = util_Random(4) + 8;
     clk.min = 0;
     t = c->bld2 != 0 ? c->bld2->id : -1;
-    if (o->kind == 6 || o->kind == 7) {
+    if (AICHAR_IS_HUMAN(o->kind)) {
       kids = 0;
       for (k = 3; k < 7; k++)
         if (o->relatives[k] != -1)
@@ -2384,7 +2384,7 @@ void gm_PartnerStep(AICHAR *c) {
         t = c->bld2 != 0 ? c->bld2->id : -1;
         mate = o;
       }
-    } else if (c->kind == 6 || c->kind == 7) {
+    } else if (AICHAR_IS_HUMAN(c->kind)) {
       kids = 0;
       for (k = 3; k < 7; k++)
         if (c->relatives[k] != -1)
@@ -2397,10 +2397,10 @@ void gm_PartnerStep(AICHAR *c) {
         t = o->bld2 != 0 ? o->bld2->id : -1;
       mate = c;
     }
-    h = cm_SendCreateCharacter(8, o->netId, c->netId, 0, t, 0, 0, arg);
-    while (cm_GetSlotState(h) == 0)
+    h = cm_SendCreateCharacter(AICHAR_CHILD, o->netId, c->netId, 0, t, 0, 0, arg);
+    while (cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
-    if (cm_GetSlotState(h) == 2)
+    if (cm_GetSlotState(h) == CM_SLOT_REFUSED)
       return;
     child = (AICHAR *)(cm_GetSlotValue(h));
     if (mate != 0) {
@@ -2418,7 +2418,7 @@ void gm_PartnerStep(AICHAR *c) {
       party.members[1] = child->netId;
       party.time = clk;
       cm_BeginFieldBlock(child, party.members[1]);
-      cm_AddFieldDelta(1, 1, 2, &newKind);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &newKind);
       cm_SendFieldDeltas();
       cm_SendNewParty(&party);
       gm_NetMsgCount++;
@@ -2439,7 +2439,7 @@ void gm_PartnerStep(AICHAR *c) {
   }
   if (n == 4)
     return;
-  if (o->kind == 6 || o->kind == 7) {
+  if (AICHAR_IS_HUMAN(o->kind)) {
     m = 0;
     for (k = 3; k < 8; k++) {
       if (o->relatives[k] != -1) {
@@ -2465,14 +2465,14 @@ int gm_IsNoPlayerKin(AICHAR *c) {
   AICHAR *p;
   int id, i, k, n, found;
 
-  if (c->kind == 6 || c->kind == 7)
+  if (AICHAR_IS_HUMAN(c->kind))
     return 0;
   id = c->netId;
   for (i = 0; i < 0x300; i++) {
     p = &ai_Chars[i];
     found = 0;
     n = 0;
-    if (p->netId != id && (p->kind == 6 || p->kind == 7)) {
+    if (p->netId != id && AICHAR_IS_HUMAN(p->kind)) {
       if (p->relatives[0] == id || p->relatives[1] == id ||
           p->relatives[2] == id)
         return 0;
@@ -2513,7 +2513,7 @@ void gm_PopulationStep(void) {
   }
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->health != 0 && c->kind == 3 &&
+    if (c->id != 0xffff && c->health != 0 && c->kind == AICHAR_CITIZEN &&
         (c->age >= util_Random(4) + 0x2c || !((float)n < 652.80005f)) &&
         c->officeKind == 0 && c->appliedOffice == 0 && c->secondOffice == 0 &&
         gm_IsNoPlayerKin(c) != 0) {
@@ -2525,10 +2525,10 @@ void gm_PopulationStep(void) {
     c = &ai_Chars[i];
     if (c->id == 0xffff || c->health <= 1)
       continue;
-    if ((float)n > 652.80005f && c->kind == 8) {
+    if ((float)n > 652.80005f && c->kind == AICHAR_CHILD) {
       a = gm_FindChar(c->relatives[1]);
       b = gm_FindChar(c->relatives[2]);
-      if ((a == 0 || a->kind == 0xf) && (b == 0 || b->kind == 0xf)) {
+      if ((a == 0 || a->kind == AICHAR_DEAD) && (b == 0 || b->kind == AICHAR_DEAD)) {
         if (gm_IsNoPlayerKin(c) != 0) {
           gm_AddHealth(c->id, (int)-(c->f01c + 1.0f));
           n--;
@@ -2536,11 +2536,11 @@ void gm_PopulationStep(void) {
         continue;
       }
     }
-    if (c->kind == 8 && gm_IsUnderAge(c->id) == 0) {
+    if (c->kind == AICHAR_CHILD && gm_IsUnderAge(c->id) == 0) {
       a = gm_FindChar(c->relatives[1]);
       b = gm_FindChar(c->relatives[2]);
-      if ((a == 0 || a->kind == 0xf) && (b == 0 || b->kind == 0xf)) {
-        int kind = 3, level = 2;
+      if ((a == 0 || a->kind == AICHAR_DEAD) && (b == 0 || b->kind == AICHAR_DEAD)) {
+        int kind = AICHAR_CITIZEN, level = 2;
         cm_BeginFieldBlock(c, c->netId);
         cm_AddFieldValue(1, 1, (char *)&c->kind - cm_FieldObject, &kind);
         if (c->level < 2)
@@ -2559,11 +2559,11 @@ void gm_PopulationStep(void) {
     }
   }
   if (kids < 6 && util_Random(4) == 0) {
-    h = cm_SendCreateCharacter(0x10, -1, -1, util_Random(4) + 0x10, -1, 0, 0,
+    h = cm_SendCreateCharacter(AICHAR_NEW_AVATAR, -1, -1, util_Random(4) + 0x10, -1, 0, 0,
                                0);
-    while (h != -1 && cm_GetSlotState(h) == 0)
+    while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
-    if (cm_GetSlotState(h) == 1) {
+    if (cm_GetSlotState(h) == CM_SLOT_DONE) {
       settled++;
       nc = (AICHAR *)(cm_GetSlotValue(h));
       cm_SendMoveGoodsUnchecked(nc->netId, -1, ai_OwnPlayer,
@@ -2578,9 +2578,9 @@ void gm_PopulationStep(void) {
       h = cm_SendCreateCharacter(
           3, -1, -1, 0x14, -1,
           gm_TitleNumber(util_Random(0xc) + 1, util_Random(2) + 1), 0, 2);
-      while (h != -1 && cm_GetSlotState(h) == 0)
+      while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
         sv_PumpNet();
-      if (cm_GetSlotState(h) == 1) {
+      if (cm_GetSlotState(h) == CM_SLOT_DONE) {
         int office = util_Random(0xc) + 10;
         nc = (AICHAR *)(cm_GetSlotValue(h));
         cm_SendMoveGoodsUnchecked(nc->netId, -1, ai_OwnPlayer,
@@ -2644,7 +2644,7 @@ unsigned short gm_CreateRandomChild(int age) {
   }
   if (b == 0xffff)
     return 0;
-  return gm_CreateCharacter(0, ai_Chars[a].netId, ai_Chars[b].netId, age, 0, 0,
+  return gm_CreateCharacter(AICHAR_WORKER, ai_Chars[a].netId, ai_Chars[b].netId, age, 0, 0,
                             0, 2);
 }
 /* 0x4fd7e0, 1 when the character id is younger than its lifetime float (+0x20): age (+10) below it */
@@ -2741,7 +2741,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
 
   if (title != 0) {
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & 0x2000) == 0 &&
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_HIRED) == 0 &&
           ai_Chars[i].kind <= 1 &&
           ((unsigned char)ai_Chars[i].title == title ||
            ai_Chars[i].title == 0) &&
@@ -2756,7 +2756,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
   } else if (job != 0) {
     sex = gm_SexForJob((unsigned char)job);
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & 0x2000) == 0 &&
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_HIRED) == 0 &&
           ai_Chars[i].kind <= 1 && ai_Chars[i].jobId == job &&
           ai_Chars[i].bld == 0 && (sex == 2 || ai_Chars[i].sex == sex) &&
           (o->owner == 0xffff || gm_Opinion(o->owner, i) > -0x1e))
@@ -2765,7 +2765,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
   }
   return 0;
 found:
-  ai_Chars[i].flags1c8 |= 0x2000;
+  ai_Chars[i].flags1c8 |= AI_CHF_HIRED;
   return &ai_Chars[i];
 }
 /* 0x4fdc10, the object of the home building b where an inhabitant is placed on stage (reasoned: the callers place characters there): by the kind (kind 1: 0x12, 2: 0x13, 0x1d: 0xfd, 0x16: 0x120), through 0x4ffe90 (its object id, 1, 0, n) */
@@ -2906,7 +2906,7 @@ void gm_CountCharacters(void) {
   memset(&gm_CharStatistics, 0, sizeof(GMCHARSTATS));
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && c->health > 0 && c->kind < 10) {
+    if (c->id != 0xffff && c->health > 0 && c->kind < AICHAR_FIRST_SPECIAL) {
       gm_CharStatistics.count++;
       k = (int)GM_MAX(GM_MIN(gm_CharAge(i) * 0.1f, 7.0f), 0.0f);
       gm_CharStatistics.ageCount[k]++;
@@ -2946,7 +2946,7 @@ unsigned gm_TreeNodeRank(int p);
 int gm_LayoutTree(struct AIBLD *bld, struct AIOBJ *item, int w, int h);
 /* unit split: the declarations that moved to f3gmt (copies: drop what f3gm does not use) */
 extern int f3gm_ObjectCount; /* 0x6f1bdc */
-void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char k); /* 0x4c5710 */
+void cm_SendGoodsDelta(struct GMSTOCK *p, unsigned char player); /* 0x4c5710 */
 void cm_SendGoodsRecord(void *p, unsigned char k);         /* 0x4c56d0 */
 void cm_BeginSendGroup(void);                              /* 0x4c3b30 */
 void cm_EndSendGroup(void);                                /* 0x4c3b40 */
@@ -2968,7 +2968,7 @@ void rt_FreePoints(struct RTPOINT *p); /* 0x4bd9e0 */
 extern int ai_CharCount, ai_NextCharNumber,
     ai_NextPlayerNumber; /* 0x6f1bc0, 0x6f1bb8, 0x6f1bbc */
 int cm_SendOwnership(int a, int b, int c);                  /* 0x4c54a0 */
-void cm_SendBoss(int a, int b);                             /* 0x4c5540 */
+void cm_SendBoss(int charId, int bldId);                             /* 0x4c5540 */
 void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
                             int a7, char *jump, char *text2); /* 0x53dee0 */
 void he_EndPersonEvents(struct AICHAR *p);  /* 0x5538b0 */

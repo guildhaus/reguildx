@@ -531,7 +531,7 @@ void cm_RunCouncilSession(G28REC *a) {
               cm_SendRelations(s->playerId, holder->netId, -20, 1);
           }
           slot = amt_SendOfficeMessage(offices[j].idx, 0, 0, 3, 0xff);
-          while (cm_GetSlotState(slot) == 0)
+          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_PumpNet();
         }
       } else {
@@ -559,7 +559,7 @@ void cm_RunCouncilSession(G28REC *a) {
             slot = amt_SendOfficeMessage(offices[j].idx, c, 0, 1, 0xff);
           else
             slot = amt_SendOfficeMessage(offices[j].idx, 0, 0, 4, 0xff);
-          while (cm_GetSlotState(slot) == 0)
+          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_PumpNet();
         }
       }
@@ -686,7 +686,7 @@ void cm_RunCouncilSession(G28REC *a) {
         if (a->host == ai_Chars[ai_PlayerId].netId) {
           slot =
               amt_SendOfficeMessage(offices[j].idx, applicants[0], 0, 1, 0xff);
-          while (cm_GetSlotState(slot) == 0)
+          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_PumpNet();
         }
       } else if (nvoters == 0) {
@@ -704,7 +704,7 @@ void cm_RunCouncilSession(G28REC *a) {
         if (a->host == ai_Chars[ai_PlayerId].netId) {
           slot =
               amt_SendOfficeMessage(offices[j].idx, applicants[r], 0, 1, 0xff);
-          while (cm_GetSlotState(slot) == 0)
+          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_PumpNet();
         }
       } else {
@@ -762,7 +762,7 @@ void cm_RunCouncilSession(G28REC *a) {
             if (a->host == ai_Chars[ai_PlayerId].netId) {
               slot = amt_SendOfficeMessage(offices[j].idx, applicants[win], 0,
                                            1, 0xff);
-              while (cm_GetSlotState(slot) == 0)
+              while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
                 sv_PumpNet();
             }
           }
@@ -785,7 +785,7 @@ void cm_RunCouncilSession(G28REC *a) {
           if (a->host == ai_Chars[ai_PlayerId].netId) {
             slot = amt_SendOfficeMessage(offices[j].idx, applicants[win], 0, 1,
                                          0xff);
-            while (cm_GetSlotState(slot) == 0)
+            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_PumpNet();
           }
         }
@@ -1002,7 +1002,7 @@ int cm_CheckTrial(G28REC *p) {
   held = 0;
   code = 0;
   c0 = gm_FindChar(p->members[0]);
-  if (c0 == 0 || c0->kind == 0xf || c0->health == 0)
+  if (c0 == 0 || c0->kind == AICHAR_DEAD || c0->health == 0)
     code = 1;
   else if (c0->heldRounds != 0) {
     held = c0;
@@ -1015,7 +1015,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c1 = gm_FindChar(p->members[1]);
   if (code == 0) {
-    if (c1 == 0 || c1->kind == 0xf || c1->health == 0)
+    if (c1 == 0 || c1->kind == AICHAR_DEAD || c1->health == 0)
       code = 2;
     else if (c0->heldRounds != 0) {
       held = c0;
@@ -1029,7 +1029,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c2 = gm_FindChar(p->members[2]);
   if (code == 0) {
-    if (c2 == 0 || c2->kind == 0xf || c2->health == 0)
+    if (c2 == 0 || c2->kind == AICHAR_DEAD || c2->health == 0)
       code = 3;
     else if (c2->heldRounds != 0) {
       held = c2;
@@ -1043,7 +1043,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c3 = gm_FindChar(p->members[3]);
   if (code == 0) {
-    if (c3 == 0 || c3->kind == 0xf || c3->health == 0)
+    if (c3 == 0 || c3->kind == AICHAR_DEAD || c3->health == 0)
       code = 4;
     else if (c3->heldRounds != 0) {
       held = c3;
@@ -1057,7 +1057,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c4 = gm_FindChar(p->members[4]);
   if (code == 0) {
-    if (c4 == 0 || c4->kind == 0xf || c4->health == 0)
+    if (c4 == 0 || c4->kind == AICHAR_DEAD || c4->health == 0)
       code = 4;
     else if (c4->heldRounds != 0) {
       held = c4;
@@ -1071,7 +1071,7 @@ int cm_CheckTrial(G28REC *p) {
   }
   c5 = gm_FindChar(p->members[5]);
   if (code == 0 && p->used >= 6) {
-    if (c5 == 0 || c5->kind == 0xf || c5->health == 0)
+    if (c5 == 0 || c5->kind == AICHAR_DEAD || c5->health == 0)
       code = 5;
     else if (c5->heldRounds != 0) {
       held = c5;
@@ -1085,28 +1085,28 @@ int cm_CheckTrial(G28REC *p) {
   }
   if (code == 0) {
     txt_Format(intro, (intptr_t)"%s", TXT_CUTSCENES_MB_PROZESS_OK_DORTHIN);
-    if (c0->kind == 6 || c0->kind == 7) {
+    if (AICHAR_IS_HUMAN(c0->kind)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_ANKLAEGER, c1->id);
       strcat(msg, intro);
       cm_SendPartyNote(c0, p, msg, "");
     }
-    if (c1->kind == 6 || c1->kind == 7) {
+    if (AICHAR_IS_HUMAN(c1->kind)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_ANGEKLAGTER, c0->id);
       strcat(msg, intro);
       cm_SendPartyNote(c1, p, msg, "");
     }
-    if (c2->kind == 6 || c2->kind == 7) {
+    if (AICHAR_IS_HUMAN(c2->kind)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_RICHTER, c0->id, c1->id);
       strcat(msg, intro);
       cm_SendPartyNote(c2, p, msg, "");
     }
     txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_BEISITZER, c0->id, c1->id);
     strcat(msg, intro);
-    if (c3->kind == 6 || c3->kind == 7)
+    if (AICHAR_IS_HUMAN(c3->kind))
       cm_SendPartyNote(c3, p, msg, "");
-    if (c4->kind == 6 || c4->kind == 7)
+    if (AICHAR_IS_HUMAN(c4->kind))
       cm_SendPartyNote(c4, p, msg, "");
-    if (c5 != 0 && (c5->kind == 6 || c5->kind == 7)) {
+    if (c5 != 0 && AICHAR_IS_HUMAN(c5->kind)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_FOLTERKNECHT, c0->id, c1->id);
       strcat(msg, intro);
       cm_SendPartyNote(c5, p, msg, "");
@@ -1136,17 +1136,17 @@ int cm_CheckTrial(G28REC *p) {
     txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_CANCELJAIL, held->id);
     break;
   }
-  if (c0 != 0 && c0 != held && (c0->kind == 6 || c0->kind == 7))
+  if (c0 != 0 && c0 != held && AICHAR_IS_HUMAN(c0->kind))
     he_ShowNews(c0->netId, -1, msg, 0, 0x5f5, 0);
-  if (c1 != 0 && c1 != held && (c1->kind == 6 || c1->kind == 7))
+  if (c1 != 0 && c1 != held && AICHAR_IS_HUMAN(c1->kind))
     he_ShowNews(c1->netId, -1, msg, 0, 0x5f5, 0);
-  if (c2 != 0 && c2 != held && (c2->kind == 6 || c2->kind == 7))
+  if (c2 != 0 && c2 != held && AICHAR_IS_HUMAN(c2->kind))
     he_ShowNews(c2->netId, -1, msg, 0, 0x5f5, 0);
-  if (c3 != 0 && c3 != held && (c3->kind == 6 || c3->kind == 7))
+  if (c3 != 0 && c3 != held && AICHAR_IS_HUMAN(c3->kind))
     he_ShowNews(c3->netId, -1, msg, 0, 0x5f5, 0);
-  if (c4 != 0 && c4 != held && (c4->kind == 6 || c4->kind == 7))
+  if (c4 != 0 && c4 != held && AICHAR_IS_HUMAN(c4->kind))
     he_ShowNews(c4->netId, -1, msg, 0, 0x5f5, 0);
-  if (c5 != 0 && c5 != held && (c5->kind == 6 || c5->kind == 7))
+  if (c5 != 0 && c5 != held && AICHAR_IS_HUMAN(c5->kind))
     he_ShowNews(c5->netId, -1, msg, 0, 0x5f5, 0);
   cm_SendHandOverCrimes(p->members[0], p->members[0], p->crimeState, 0);
   return 0;
@@ -1692,7 +1692,7 @@ void cm_RunTrial(G28REC *m) {
     for (i = 0; i < m->used && cm_CutInfos[i].playerId != plan.ids[2]; i++)
       ;
     sentence = cm_CutInfos[i].session.answer;
-    if ((unsigned)sentence >= 4 && c0->kind == 6 && c1->officeKind != 0)
+    if ((unsigned)sentence >= 4 && c0->kind == AICHAR_PLAYER && c1->officeKind != 0)
       ai_CountMissionEvent(c0, 0x13);
     cm_SetViewEnabled(cm_TextBox, 1);
     d2_SetForm(cm_TextBox, 0);
@@ -2208,7 +2208,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
     d2_SetForm(cm_TextBox, 0);
     fa = gm_GetSkill(a, 2);
     if ((float)cm_RandomFloat() < fa) {
-      if (a->kind == 6 || a->kind == 7)
+      if (AICHAR_IS_HUMAN(a->kind))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_ERFOLG, a->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_ERFOLG + 1, a->id);
@@ -2217,7 +2217,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
       else
         cm_DuelRightRollWon = 1;
     } else {
-      if (a->kind == 6 || a->kind == 7)
+      if (AICHAR_IS_HUMAN(a->kind))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_MISSERFOLG, a->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_MISSERFOLG + 1,
@@ -2239,7 +2239,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
     fa = (float)(cm_RandomFloat() + fa);
     if ((float)(cm_RandomFloat() + fb) < fa) {
       d2_SetForm(cm_TextBox, 0);
-      if (b->kind == 6 || b->kind == 7)
+      if (AICHAR_IS_HUMAN(b->kind))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_ERFOLG, b->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_ERFOLG + 1, b->id);
@@ -2249,7 +2249,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b, char *side) {
         cm_DuelRightInsultWon = 1;
     } else {
       d2_SetForm(cm_TextBox, 0);
-      if (b->kind == 6 || b->kind == 7)
+      if (AICHAR_IS_HUMAN(b->kind))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_MISSERFOLG, b->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_MISSERFOLG + 1, b->id);
@@ -2289,7 +2289,7 @@ void cm_DuelOutcome(G28REC *m) {
   amt_SendOfficeMessage(office.idx, 0, 0, 4, 0xff);
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
-    if (c->kind == 6 || c->kind == 7) {
+    if (AICHAR_IS_HUMAN(c->kind)) {
       if (w->sex != 0)
         txt = TXT_DUELL_AMT_VERLOREN_REPLACE + 1;
       else
@@ -2538,7 +2538,7 @@ void cm_RunDuel(G28REC *m) {
         for (i = 0; i < 768; i++) {
           AICHAR *c = &ai_Chars[i];
 
-          if (c->kind == 6 || c->kind == 7) {
+          if (AICHAR_IS_HUMAN(c->kind)) {
             int txt;
 
             if (w->sex != 0)
@@ -2592,26 +2592,26 @@ int cm_DuelAftermath(G28REC *m) {
     return 0;
   if (b->heldRounds == 0 && a->heldRounds == 0) {
     if (gm_HealthRatio(a) <= 0.0f) {
-      if (b->kind != 6 && b->kind != 7)
+      if (!AICHAR_IS_HUMAN(b->kind))
         return 0;
       he_ShowNews(ai_Chars[b->id].netId, -1,
                   txt_Ptrs[TXT_CUTSCENES_MB_DUELL_SCHON_TOT], 0, 0x5ec, 0);
       return 0;
     }
     if (gm_HealthRatio(b) <= 0.0f) {
-      if (a->kind != 6 && a->kind != 7)
+      if (!AICHAR_IS_HUMAN(a->kind))
         return 0;
       he_ShowNews(ai_Chars[a->id].netId, -1,
                   txt_Ptrs[TXT_CUTSCENES_MB_DUELL_SCHON_TOT], 0, 0x5ec, 0);
       return 0;
     }
-    if (a->kind == 6 || a->kind == 7) {
+    if (AICHAR_IS_HUMAN(a->kind)) {
       txt_Format(buf, TXT_CUTSCENES_MB_DUELL_BETEILIGTE, b->id);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_DUELL_DORTHIN]);
       cm_SendPartyNote(a, m, buf, "");
       flag = 1;
     }
-    if (b->kind == 6 || b->kind == 7) {
+    if (AICHAR_IS_HUMAN(b->kind)) {
       txt_Format(buf, TXT_CUTSCENES_MB_DUELL_BETEILIGTE, a->id);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_DUELL_DORTHIN]);
       cm_SendPartyNote(b, m, buf, "");
@@ -2627,10 +2627,10 @@ int cm_DuelAftermath(G28REC *m) {
     }
     return flag;
   }
-  if (b->kind == 6 || b->kind == 7)
+  if (AICHAR_IS_HUMAN(b->kind))
     he_ShowNews(ai_Chars[b->id].netId, -1,
                 txt_Ptrs[TXT_CUTSCENES_MB_DUELL_VERHINDERT], 0, 0x5ec, 0);
-  if (a->kind == 6 || a->kind == 7)
+  if (AICHAR_IS_HUMAN(a->kind))
     he_ShowNews(ai_Chars[a->id].netId, -1,
                 txt_Ptrs[TXT_CUTSCENES_MB_DUELL_VERHINDERT], 0, 0x5ec, 0);
   return 0;
@@ -2758,7 +2758,7 @@ int cm_ExecutionAftermath(G28REC *m) {
     c = gm_FindChar(m->members[0]);
     if (c == 0)
       return 0;
-    if (c->kind == 6 || c->kind == 7) {
+    if (AICHAR_IS_HUMAN(c->kind)) {
       txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_OPFER);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_HINRICHTUNG_DORTHIN]);
       cm_SendPartyNote(c, m, buf, "");
@@ -2766,7 +2766,7 @@ int cm_ExecutionAftermath(G28REC *m) {
     txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_HISTORIE, c->id);
     for (i = 1; i < m->used; i++) {
       o = gm_FindChar(m->members[i]);
-      if (o != 0 && (o->kind == 6 || o->kind == 7))
+      if (o != 0 && AICHAR_IS_HUMAN(o->kind))
         cm_SendPartyNote(o, m, buf, "");
     }
   } else {
@@ -2776,7 +2776,7 @@ int cm_ExecutionAftermath(G28REC *m) {
     txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_HISTORIE, c->id);
     for (i = 1; i < m->used; i++) {
       o = gm_FindChar(m->members[i]);
-      if (o != 0 && (o->kind == 6 || o->kind == 7))
+      if (o != 0 && AICHAR_IS_HUMAN(o->kind))
         cm_SendPartyNote(o, m, buf, "");
     }
   }
@@ -2882,26 +2882,26 @@ int cm_CheckWedding(G28REC *m) {
   b = gm_FindChar(m->members[1]);
   if (a != 0) {
     if (b != 0 && a->sex != b->sex) {
-      if (a->kind == 6 || a->kind == 7) {
+      if (AICHAR_IS_HUMAN(a->kind)) {
         txt_Format(buf, TXT_CUTSCENES_MB_HOCHZEIT_BETEILIGTE, b->id);
         cm_SendPartyNote(a, m, buf, "_PA_WERBUNG_EVENT_ZUSAGE_M1_00");
       }
-      if (a->kind == 6 || a->kind == 7 || a->kind == 5) {
+      if (a->kind == AICHAR_PLAYER || a->kind == AICHAR_NETPLAYER || a->kind == AICHAR_COMPUTER) {
         txt_Format(buf, TXT_CUTSCENES_MB_HOCHZEIT_OTHER, a->id, b->id);
         for (i = 0; i < 768; i++) {
-          if ((ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7) &&
+          if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
               ai_Chars[i].netId != a->netId && ai_Chars[i].netId != b->netId)
             he_ShowNews(ai_Chars[i].netId, -1, buf, 0, 0x5fe,
                         "_PA_WERBUNG_EVENT_NACHRICHT_HOCHZEIT_M1_00");
         }
       }
-      if (a->kind == 6 || a->kind == 7)
+      if (AICHAR_IS_HUMAN(a->kind))
         return 1;
     }
-    cm_SendSetField(a->netId, 0x1c8, 4, 0, 0x40000);
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
   }
   if (b != 0)
-    cm_SendSetField(b->netId, 0x1c8, 4, 0, 0x40000);
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
   return 0;
 }
 typedef struct
@@ -2975,14 +2975,14 @@ int cm_RunWedding(G28REC *m) {
   b = gm_FindChar(m->members[1]);
   if (b == 0)
     return;
-  if (a->kind == 6)
+  if (a->kind == AICHAR_PLAYER)
     ai_CountMissionEvent(a, 0x28);
-  if (b->kind == 6)
+  if (b->kind == AICHAR_PLAYER)
     ai_CountMissionEvent(b, 0x28);
   cm_DialogFrameFlags = 0x702c6;
   d2_CutsceneActive = 1;
-  cm_SendSetField(a->netId, 0x1c8, 4, 0, 0x40000);
-  cm_SendSetField(b->netId, 0x1c8, 4, 0, 0x40000);
+  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+  cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
   ha = gm_CharNameRecord(a->id);
   hb = gm_CharNameRecord(b->id);
   if (a->sex == 0)
@@ -3082,8 +3082,8 @@ int cm_CheckBirth(G28REC *m) {
   b = gm_FindChar(m->members[1]);
   if (a != 0 && b != 0) {
     p = gm_FindChar(a->relatives[0]);
-    if (p != 0 && p->kind != 0xf) {
-      if (a->kind == 6 || a->kind == 7) {
+    if (p != 0 && p->kind != AICHAR_DEAD) {
+      if (AICHAR_IS_HUMAN(a->kind)) {
         txt_Format(buf, TXT_CUTSCENES_MB_GEBURT);
         strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_GEBURT_DORTHIN]);
         cm_SendPartyNote(a, m, buf, "");
@@ -3117,7 +3117,7 @@ void cm_RunBirth(G28REC *m) {
 
     kind = 8;
     cm_BeginFieldBlock(b, b->netId);
-    cm_AddFieldDelta(1, 1, 2, &kind);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &kind);
     cm_SendFieldDeltas();
   }
   cm_DialogFrameFlags = 0x702c6;
@@ -3165,7 +3165,7 @@ void cm_RunBirth(G28REC *m) {
     }
   } while (sv_RunFrame(0, cm_DialogFrameFlags) != 0 && cm_TutorialActive == 0);
   cm_BeginFieldBlock(b, b->netId);
-  cm_AddFieldDelta(1, 0x10, 0x30, name);
+  cm_AddFieldDelta(1, 0x10, AI_FIELD(AICHAR, first), name);
   cm_SendFieldDeltas();
   d2_CloseView(view);
   cm_FadeToBlack();
@@ -3265,10 +3265,10 @@ void cm_RunDeath(G28REC *m) {
       zero = 0;
       life = 100.0f;
       cm_BeginFieldBlock(a, a->netId);
-      cm_AddFieldDelta(4, 1, 0x1c, &life);
-      cm_AddFieldDelta(4, 1, 0x24, &zero);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
       cm_SendFieldDeltas();
-      cm_SendSetField(a->netId, 0x1cc, 4, 2, 0);
+      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
     }
   } else if ((a->flags1cc & 1) != 0 && (a->flags1cc & 2) == 0) {
     int zero;
@@ -3280,11 +3280,11 @@ void cm_RunDeath(G28REC *m) {
                TXT_MN_VERSICHERUNG_UEBERSCHRIFT, a->id);
     cm_MessageBox((intptr_t)buf, 0x10);
     cm_BeginFieldBlock(a, a->netId);
-    cm_AddFieldDelta(4, 1, 0x1c, &life);
-    cm_AddFieldDelta(4, 1, 0x24, &zero);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, f01c), &life);
+    cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &zero);
     cm_SendFieldDeltas();
-    cm_SendSetField(a->netId, 0x1cc, 4, 2, 0);
-  } else if ((ai_GameFlags & 8) != 0) {
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, 2, 0);
+  } else if ((ai_GameFlags & GAME_SINGLE) != 0) {
     a->health = 0;
     ai_GameOver = 1;
     if (kin != 0)
@@ -3355,7 +3355,7 @@ void cm_RunBankruptcy(G28REC *m) {
     }
   }
   d2_CutsceneActive = 0;
-  if ((ai_GameFlags & 4) != 0)
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
     txt_Format(buf, TXT_CUT_PLEITE_NET, a->id);
   else
     txt_Format(buf, TXT_CUT_PLEITE, a->id);
@@ -3370,7 +3370,7 @@ void cm_RunBankruptcy(G28REC *m) {
   sb_UnloadSampleBank(bank);
   cm_EndSpecialTrack();
   cm_FightStart = 0;
-  if ((ai_GameFlags & 8) != 0) {
+  if ((ai_GameFlags & GAME_SINGLE) != 0) {
     a->health = 0;
     ai_GameOver = 1;
     sv_PopTo(main_GameLoop);
@@ -3380,7 +3380,7 @@ void cm_RunBankruptcy(G28REC *m) {
 }
 /* 0x4e19a0, the check function of the auction (scene kind 10, run function 0x4e1a80) for its party m: the auctioned
    building m->auction.building and its start price m->auction.price go into the text 0x3fd9, joined with
-   TXT_CUTSCENES_MB_PACHT_JA in the net run (ai_GameFlags & 4) or TXT_CUTSCENES_MB_PACHT_JA_NEIN; every member of the kinds 6 / 7 gets
+   TXT_CUTSCENES_MB_PACHT_JA in the net run (ai_GameFlags & GAME_NETWORK) or TXT_CUTSCENES_MB_PACHT_JA_NEIN; every member of the kinds 6 / 7 gets
    it as a note (cm_SendPartyNote). 0 when the building is gone (the auction is cancelled), else 1 */
 
 int cm_CheckAuction(G28REC *m) {
@@ -3393,13 +3393,13 @@ int cm_CheckAuction(G28REC *m) {
   if (o == 0)
     return 0;
   txt_Format(buf, TXT_CUTSCENES_NEU_MB_PACHT, o, m->auction.price);
-  if ((ai_GameFlags & 4) != 0)
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
     strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_PACHT_JA]);
   else
     strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_PACHT_JA_NEIN]);
   for (i = 0; i < m->used; i++) {
     p = gm_FindChar(m->members[i]);
-    if (p != 0 && (p->kind == 6 || p->kind == 7))
+    if (p != 0 && AICHAR_IS_HUMAN(p->kind))
       cm_SendPartyNote(p, m, buf, "");
   }
   return 1;
@@ -3607,7 +3607,7 @@ void cm_RunAuction(G28REC *m) {
       }
       cm_BeginFieldBlock(b, b->id);
       cm_AddFieldDelta(4, 1, 0x69, &price);
-      cm_AddFieldDelta(4, 1, 0x6d, &year);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, exchangeFee), &year);
       cm_SendFieldDeltas();
       cm_SendOwnership(b->id, ai_PlayerChar->netId, w->netId);
       first = gm_FirstBuilding(1);
@@ -4354,7 +4354,7 @@ int cm_PrevPartyMember(G28REC *party, int n) {
   return 0;
 }
 /* 0x4e3830, runs the scene party m for the scene context ctx: the party's cutscene records are reset (cm_ResetCutInfos),
-   the owner announces the scene ("cut_type:%i", message 0x11). In the local run (ai_GameFlags & 8) every member's callback
+   the owner announces the scene ("cut_type:%i", message 0x11). In the local run (ai_GameFlags & GAME_SINGLE) every member's callback
    of the scene kind (cm_KindsArr[].askPlayer for a player's character, kind 6, .askOther for the others) fills his record and its
    text is shown. In the net run (& 4) the records are sent as the long message with cm_RequestSendCutInfo: with the kind's
    flag cm_KindsArr[].allAtOnce 1 the owner answers for the computer members, then each player for his own character, all at once;
@@ -4371,18 +4371,18 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
 
   saved = cut_GetRandSeed();
   cm_ResetCutInfos(party);
-  if (ai_GameFlags & 4) {
+  if (ai_GameFlags & GAME_NETWORK) {
     if (party->host == ai_Chars[ai_PlayerId].netId && cm_SkipEvents == 0) {
       memset(&msg, 0, sizeof(msg));
       msg.party = party->id;
       sprintf(msg.text, "cut_type:%i", party->kind);
-      cm_SendExSysMessage(0x11, &msg);
+      cm_SendExSysMessage(CMSYS_PARTY_NOTICE, &msg);
     }
     if (cm_SkipEvents == 0)
       sv_SyncText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SYNC]);
   }
   sv_SetStatusText("");
-  if (ai_GameFlags & 8) {
+  if (ai_GameFlags & GAME_SINGLE) {
     for (i = 0; i < party->used; i++) {
       cm_PartyTurn = i;
       if (party->members[i] == -1)
@@ -4405,7 +4405,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
       io_PrintText((intptr_t)cm_CutInfos[i].text);
       io_PrintText((intptr_t)"$A");
     }
-  } else if (ai_GameFlags & 4) {
+  } else if (ai_GameFlags & GAME_NETWORK) {
     cm_CutChar = &ai_Chars[ai_PlayerId];
     if (cm_KindsArr[party->kind].allAtOnce == 1) {
       if (party->host == ai_Chars[ai_PlayerId].netId) {
@@ -4419,7 +4419,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
              esi over the tests and takes one scratch register step */
           if (c == 0 && party->members[i] == -1)
             continue;
-          if (c == 0 || c->kind == 6 || c->kind == 7 ||
+          if (c == 0 || c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER ||
               cm_CutInfos[i].valid != 0)
             continue;
           r = cm_CutInfos[i];
@@ -4431,7 +4431,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
           h = cm_RequestSendCutInfo(c->netId, party->id);
-          while (cm_GetSlotState(h) == 0)
+          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_PumpNet();
           cm_ShowPartyTexts(party);
           sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
@@ -4451,7 +4451,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
           h = cm_RequestSendCutInfo(cm_CutChar->netId, party->id);
-          while (cm_GetSlotState(h) == 0)
+          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_PumpNet();
           break;
         }
@@ -4491,7 +4491,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
           h = cm_RequestSendCutInfo(cm_CutChar->netId, party->id);
-          while (cm_GetSlotState(h) == 0)
+          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_PumpNet();
           cm_ShowPartyTexts(party);
           sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
@@ -4500,7 +4500,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
         if (party->host == ai_Chars[ai_PlayerId].netId) {
           for (i = 0; i < party->used; i++) {
             c = gm_FindChar(party->members[i]);
-            if (c == 0 || c->kind == 6 || c->kind == 7)
+            if (c == 0 || c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER)
               continue;
             if (i != 0 && cm_CutInfos[cm_PrevPartyMember(party, i)].valid != 1)
               continue;
@@ -4516,7 +4516,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
             next.ready = 0;
             cm_SetLongMsg(0x35c, &next);
             h = cm_RequestSendCutInfo(c->netId, party->id);
-            while (cm_GetSlotState(h) == 0)
+            while (cm_GetSlotState(h) == CM_SLOT_PENDING)
               sv_PumpNet();
             break;
           }
@@ -4599,19 +4599,19 @@ void cm_ExecCutscene(G28REC *m) {
   cm_DialogFrameFlags = 0x717c6;
   if (party->flags & 0x40)
     cm_DialogFrameFlags = 0x716c6;
-  if (ai_GameFlags & 8) {
+  if (ai_GameFlags & GAME_SINGLE) {
     /* ours: no player's character (kind 6) is a member */
     ours = 1;
     for (i = 0; i < party->used; i++) {
       if (party->members[i] != -1 &&
-          (c = gm_FindChar(party->members[i])) != 0 && c->kind == 6) {
+          (c = gm_FindChar(party->members[i])) != 0 && c->kind == AICHAR_PLAYER) {
         ours = 0;
         break;
       }
     }
     for (i = 0; i < party->used; i++) {
       if (party->members[i] != -1 &&
-          (c = gm_FindChar(party->members[i])) != 0 && c->kind == 6) {
+          (c = gm_FindChar(party->members[i])) != 0 && c->kind == AICHAR_PLAYER) {
         ours = 0;
         break;
       }
@@ -4621,10 +4621,10 @@ void cm_ExecCutscene(G28REC *m) {
       return;
   }
   if (party->flags & 2) {
-    if (ai_GameFlags & 8) {
+    if (ai_GameFlags & GAME_SINGLE) {
       if (ours != 0)
         cm_SkipEvents = 1;
-    } else if ((ai_GameFlags & 4) &&
+    } else if ((ai_GameFlags & GAME_NETWORK) &&
                cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, party) == 0)
       cm_SkipEvents = 1;
   }
@@ -4639,7 +4639,7 @@ void cm_ExecCutscene(G28REC *m) {
     rot[0] = sv_ViewRotEntries.x;
     rot[1] = sv_ViewRotEntries.y;
     rot[2] = sv_ViewRotEntries.z;
-    if (ai_GameFlags & 8)
+    if (ai_GameFlags & GAME_SINGLE)
       cm_PauseSceneChars();
     tb_OpenFunction(cm_SceneTick, 0x46);
     savedFog = d3_FogByDistance;
@@ -4721,7 +4721,7 @@ void cm_ExecCutscene(G28REC *m) {
   if (cm_SkipEvents == 0) {
     cm_DeleteSceneChars();
     ch_LowPoly = savedLowPoly;
-    if (ai_GameFlags & 8)
+    if (ai_GameFlags & GAME_SINGLE)
       cm_ResumeSceneChars();
     cm_SceneDuration = 10;
     tb_CloseFunction(cm_SceneTick);
@@ -4872,7 +4872,7 @@ int cm_CheckMaster(G28REC *party) {
     for (i = 0; i < 0x10 && flag != 0; i++) {
       if (party->members[i] != -1) {
         c = gm_FindChar(party->members[i]);
-        if (c != 0 && (c->kind == 6 || c->kind == 7))
+        if (c != 0 && AICHAR_IS_HUMAN(c->kind))
           flag = 0;
       }
     }
@@ -4880,7 +4880,7 @@ int cm_CheckMaster(G28REC *party) {
       sprintf(buf, "cut_CheckMaster(): new master for id %i => %i", party->id,
               c->netId);
       h = cm_SendMasterChange(party, c);
-      while (cm_GetSlotState(h) == 0)
+      while (cm_GetSlotState(h) == CM_SLOT_PENDING)
         sv_PumpNet();
       return 0;
     }
@@ -4906,10 +4906,10 @@ int cm_CutsceneReady(G28REC *party) {
         continue;
       c = gm_FindChar(party->members[i]);
       if (c == 0 || (c->partyId != -1 && c->partyId != party->id &&
-                     (c->kind == 6 || c->kind == 7)))
+                     AICHAR_IS_HUMAN(c->kind)))
         h = cm_SendLeaveParty(party->id, party->members[i]);
     }
-    while (h != -1 && cm_GetSlotState(h) == 0)
+    while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
   } else {
     for (; i < party->used; i++) {
@@ -4917,7 +4917,7 @@ int cm_CutsceneReady(G28REC *party) {
         continue;
       c = gm_FindChar(party->members[i]);
       if (c != 0 && c->partyId != -1 && c->partyId != party->id &&
-          (c->kind == 6 || c->kind == 7))
+          AICHAR_IS_HUMAN(c->kind))
         return 0;
     }
   }
@@ -4928,12 +4928,12 @@ int cm_CutsceneReady(G28REC *party) {
   cm_BeginGroup("cut_CutsceneReady");
   h = cm_SendCutsceneReady(buf);
   cm_EndGroup("cut_CutsceneReady");
-  while (cm_GetSlotState(h) == 0)
+  while (cm_GetSlotState(h) == CM_SLOT_PENDING)
     sv_PumpNet();
-  return cm_GetSlotState(h) != 2;
+  return cm_GetSlotState(h) != CM_SLOT_REFUSED;
 }
 /* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties_arr (used, not flags 1 / 4): a party without an owner
-   gets the player's character in the local run (or cm_NetFlags & 8); within the hour before its time the owner asks
+   gets the player's character in the local run (or cm_NetFlags & CM_NET_MASTER); within the hour before its time the owner asks
    cm_CutsceneReady (-1: again in 5 minutes, 0: in 30, from 22 o'clock on 9 hours later) and the kind's check
    (cm_KindsArr[].check; 0 cancels the party, message 0x58). Once its time has come the party is done when it has no check, when
    the player's character is a member of it running in its own party (flags 0x80) or owns it with flags 2; else it is
@@ -4950,7 +4950,7 @@ int cm_UpdateParties(void) {
       continue;
     soon = p->time;
     gm_AddTime(&soon, 0, -60, 0);
-    if (p->host == -1 && ((cm_NetFlags & 8) || (ai_GameFlags & 8)))
+    if (p->host == -1 && ((cm_NetFlags & CM_NET_MASTER) || (ai_GameFlags & GAME_SINGLE)))
       p->host = ai_Chars[ai_PlayerId].netId;
     if (ai_Chars[ai_PlayerId].netId == p->host && p->state == 0 &&
         gm_CompareTime(&ai_Time_rec, &soon) > 0) {

@@ -91,7 +91,7 @@ int ai_NotInLists(int id) {
 
 int ai_IsLivingCharacter(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
-      ai_Chars[id].kind < 10)
+      ai_Chars[id].kind < AICHAR_FIRST_SPECIAL)
     return 1;
   return 0;
 }
@@ -99,8 +99,8 @@ int ai_IsLivingCharacter(unsigned short id) {
 
 int ai_IsLivingPlayer(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
-      (ai_Chars[id].kind == 6 || ai_Chars[id].kind == 7 ||
-       ai_Chars[id].kind == 5))
+      (ai_Chars[id].kind == AICHAR_PLAYER || ai_Chars[id].kind == AICHAR_NETPLAYER ||
+       ai_Chars[id].kind == AICHAR_COMPUTER))
     return 1;
   return 0;
 }
@@ -108,8 +108,8 @@ int ai_IsLivingPlayer(unsigned short id) {
 
 int ai_IsLivingNonPlayer(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
-      ai_Chars[id].kind < 10 && ai_Chars[id].kind != 6 &&
-      ai_Chars[id].kind != 7)
+      ai_Chars[id].kind < AICHAR_FIRST_SPECIAL && ai_Chars[id].kind != AICHAR_PLAYER &&
+      ai_Chars[id].kind != AICHAR_NETPLAYER)
     return 1;
   return 0;
 }
@@ -117,7 +117,7 @@ int ai_IsLivingNonPlayer(unsigned short id) {
 
 int ai_IsLivingHuman(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
-      (ai_Chars[id].kind == 6 || ai_Chars[id].kind == 7))
+      AICHAR_IS_HUMAN(ai_Chars[id].kind))
     return 1;
   return 0;
 }
@@ -125,7 +125,7 @@ int ai_IsLivingHuman(unsigned short id) {
 
 int ai_IsLivingInhabitant(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].health > 0 &&
-      ai_Chars[id].kind == 0)
+      ai_Chars[id].kind == AICHAR_WORKER)
     return 1;
   return 0;
 }
@@ -1008,7 +1008,7 @@ int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
   msg.time.min = 0;
   msg.flags = 1;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7) {
+    if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
       msg.to = ai_Chars[i].netId;
       msg.car = ai_Chars[i].netId;
       cm_SendLongMessage(&msg);
@@ -1313,7 +1313,7 @@ int ai_CommandPrison(G12ROW *row, int k, char *fmt) {
     v = (char)atoi(fmt + 1);
     if (row != 0 && k < 8 && (c = gm_FindChar(row->e[k].id)) != 0) {
       cm_BeginFieldBlock((void *)c, c->netId);
-      cm_AddFieldValues(1, 1, 0x1b1, &v);
+      cm_AddFieldValues(1, 1, AI_FIELD(AICHAR, heldRounds), &v);
       cm_SendFieldDeltas();
       return 1;
     }
@@ -2793,9 +2793,9 @@ void hst_LastYearCmdDialog(int cmd) {
 void hst_YearlyHistory(int cmd) {
   int msg[0x1f];
 
-  if ((cm_NetFlags & 8) || net_Conn_rec.s == -1) {
+  if ((cm_NetFlags & CM_NET_MASTER) || NET_OFFLINE()) {
     msg[0] = GetTickCount();
-    cm_SendExSysMessage(5, msg);
+    cm_SendExSysMessage(CMSYS_SEED, msg);
   }
   while (hst_SeedPending != 0) {
     if (net_Conn_rec.closed != 0)

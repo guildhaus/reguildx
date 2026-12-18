@@ -184,14 +184,14 @@ int gm_IsNoPlayerKin(AICHAR *c) {
   AICHAR *p;
   int id, i, k, n, found;
 
-  if (c->kind == 6 || c->kind == 7)
+  if (AICHAR_IS_HUMAN(c->kind))
     return 0;
   id = c->netId;
   for (i = 0; i < 0x300; i++) {
     p = &ai_Chars[i];
     found = 0;
     n = 0;
-    if (p->netId != id && (p->kind == 6 || p->kind == 7)) {
+    if (p->netId != id && AICHAR_IS_HUMAN(p->kind)) {
       if (p->relatives[0] == id || p->relatives[1] == id ||
           p->relatives[2] == id)
         return 0;
@@ -256,7 +256,7 @@ unsigned short gm_CreateRandomChild(int age) {
   }
   if (b == 0xffff)
     return 0;
-  return gm_CreateCharacter(0, ai_Chars[a].netId, ai_Chars[b].netId, age, 0, 0,
+  return gm_CreateCharacter(AICHAR_WORKER, ai_Chars[a].netId, ai_Chars[b].netId, age, 0, 0,
                             0, 2);
 }
 
@@ -302,7 +302,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
 
   if (title != 0) {
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & 0x2000) == 0 &&
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_HIRED) == 0 &&
           ai_Chars[i].kind <= 1 &&
           ((unsigned char)ai_Chars[i].title == title ||
            ai_Chars[i].title == 0) &&
@@ -317,7 +317,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
   } else if (job != 0) {
     sex = gm_SexForJob((unsigned char)job);
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & 0x2000) == 0 &&
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_HIRED) == 0 &&
           ai_Chars[i].kind <= 1 && ai_Chars[i].jobId == job &&
           ai_Chars[i].bld == 0 && (sex == 2 || ai_Chars[i].sex == sex) &&
           (o->owner == 0xffff || gm_Opinion(o->owner, i) > -0x1e))
@@ -326,7 +326,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
   }
   return 0;
 found:
-  ai_Chars[i].flags1c8 |= 0x2000;
+  ai_Chars[i].flags1c8 |= AI_CHF_HIRED;
   return &ai_Chars[i];
 }
 

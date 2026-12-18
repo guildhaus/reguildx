@@ -1311,7 +1311,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
   int h, n, who;
   D2WIN *win;
 
-  if (ai_Chars[ai_PlayerId].kind != 6)
+  if (ai_Chars[ai_PlayerId].kind != AICHAR_PLAYER)
     return;
   /* 0x522f42: the grabbed view shape back onto the screen at the view rectangle. The skeleton called
      d2_ShpBlit(0, 0, 0), so the shape was whatever the stack held (a click on "Weiter" then crashed in
@@ -1862,7 +1862,7 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
     newkind = 0;
   if ((ch->job != 0 && g == 0) || newkind != 0) {
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldValue(1, 1, 0x180, &newkind);
+    cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobKind), &newkind);
     cm_SendFieldValues();
     ch->job = g;
   }
@@ -2076,7 +2076,7 @@ void sv_UpdateMemberList(AIBLD *g) {
         ai_Chars[r->chr].selected = 0;
     }
     if (r->chr != 0xffff && ai_Chars[r->chr].scene->group == g->id &&
-        (ai_Chars[r->chr].flags1c8 & 0x800) == 0 &&
+        (ai_Chars[r->chr].flags1c8 & AI_CHF_SENT_HOME) == 0 &&
         ai_Chars[r->chr].jobKind != HE_KRAEUTER_SAMMELN)
       d2_SetObjEnabled(r->check, 1);
     else
@@ -3507,7 +3507,7 @@ void sv_ColourBanners(int c) {
     if (m != 0) {
       d3if_SelectScene(d3t_SceneIndex(m->scene), 1);
       if (ch != 0 && ch->ref54 != 0 &&
-          (ch->kind == 5 || ch->kind == 6 || ch->kind == 7)) {
+          (ch->kind == AICHAR_COMPUTER || ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER)) {
         set = ch->ref54 - 0x599;
         if (set != 0)
           d3if_SelectTextureSet(m->transport->obj, m->transport->obj->info, set,
@@ -3533,7 +3533,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
   if (ai_BTypesPtr[b->type].kind != gt_KIRCHE && b->object != 0) {
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].health > 0 && ai_Chars[i].id != 0xffff &&
-          ai_Chars[i].kind != 10 && ai_Chars[i].bld == b &&
+          ai_Chars[i].kind != AICHAR_GAMBLER && ai_Chars[i].bld == b &&
           ai_Chars[i].jobKind == HE_PRODUKTION) {
         job = ai_Chars[i].job;
         if (job == 0 || job->argc8 == 0) {
@@ -4893,10 +4893,10 @@ void sv_RunLocationScripts(AIBLD *a) {
     } else if (kind->kind == gt_WIRTSHAUS && sv_PanelShown != 0 &&
                sv_PanelShown->type == ob_WIRTSHAUS_ARBEITSRAUM &&
                c->scene->scriptGroup == sv_PanelShown->objId &&
-               (c->flags1c8 & 0x1000) == 0) {
+               (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "besucher");
       ok = 1;
-    } else if (kind->kind == gt_PERSONALWOHNUNG && c->bld2 == a && (c->flags1c8 & 0x1000) == 0) {
+    } else if (kind->kind == gt_PERSONALWOHNUNG && c->bld2 == a && (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "bewohner");
       ok = 1;
     } else if (c->jobKind == 0 && c->bld == a && c->scene->scriptId == -1) {
@@ -5253,7 +5253,7 @@ void sv_MarkMasterCarts(void) {
     /* the original walks the records and ends at the bld field (a signed compare on that address) */
     for (ch = ai_Chars; (intptr_t)&ch->bld < (intptr_t)&ai_Chars[768].bld;
          ch++) {
-      if (ch->id != 0xffff && ch->kind == 1 && ch->bld != 0 &&
+      if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ch->bld != 0 &&
           ch->bld->id == cart->bldId && (ch->flags1b4 & 1) != 0)
         cart->flags20 |= 1;
     }
@@ -7119,12 +7119,12 @@ void sv_NetworkSyncWait(unsigned fl) {
   t0 = timeGetTime();
   memset(msg, 0, sizeof(msg));
   strcpy(msg, "sv_NetworkSync");
-  m = cm_SendExSysMessage(0xe, msg);
+  m = cm_SendExSysMessage(CMSYS_SYNC, msg);
   sv_FrameMask = fl;
   fl |= 0x300000;
   dlg = sv_OpenMessageBox((intptr_t)txt_Ptrs[TXT_FEEDBACK_NETWORK_WAIT], 0);
   d2_SetViewEnabled(dlg, 0);
-  while (cm_GetSlotState(m) == 0) {
+  while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
     if (timeGetTime() > t0 + 0x5dc)
       d2_SetViewEnabled(dlg, 1);
     sv_RunFrame(0, fl);
@@ -7139,9 +7139,9 @@ void sv_BroadcastText(unsigned fl, char *t) {
 
   memset(msg, 0, sizeof(msg));
   strcpy(msg, t);
-  m = cm_SendExSysMessage(0xe, msg);
+  m = cm_SendExSysMessage(CMSYS_SYNC, msg);
   fl |= 0x300000;
-  while (cm_GetSlotState(m) == 0) {
+  while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
     sv_SetStatusText(t);
     sv_RunFrame(0, fl);
   }
@@ -7155,8 +7155,8 @@ void sv_SyncText(char *t) {
 
   memset(msg, 0, sizeof(msg));
   strcpy(msg, t);
-  m = cm_SendExSysMessage(0xe, msg);
-  while (cm_GetSlotState(m) == 0) {
+  m = cm_SendExSysMessage(CMSYS_SYNC, msg);
+  while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
     sv_SetStatusText(t);
     sv_RunFrame(0, cm_DialogFrameFlags | 0x210000);
   }
@@ -7196,7 +7196,7 @@ void sv_ChatConsole(void) {
   d2_SetForm(f, 3);
   i = 0;
   for (k = 0; k < 768; k++) {
-    if (ai_Chars[k].kind == 7) {
+    if (ai_Chars[k].kind == AICHAR_NETPLAYER) {
       w = d2_WinOpenPic(i * 0x30 + 100, 4, ai_Chars[k].ref54, d2_LastWindow);
       ids[i] = w;
       d2_Objs_ptr[w].checkable = 1;
@@ -7480,8 +7480,8 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
     if (sv_Frames[sv_FrameDepth].cb != cb)
       di_ClearButtons();
     if (ai_PlayerId != 0xffff) {
-      if ((ai_Chars[ai_PlayerId].kind == 6 ||
-           ai_Chars[ai_PlayerId].kind == 7) &&
+      if ((ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER ||
+           ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
           ai_Chars[ai_PlayerId].health == 0 && sv_FrameDepth > sv_FrameBase &&
           (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0 &&
           party->kind == 8 && (mask & 0x10000) == 0) {
@@ -7758,14 +7758,14 @@ l2:
   }
   sv_UpdateQuickChat();
   if (ai_GameState != 0) {
-    if ((ai_GameFlags & 4) != 0 && d2_FocusedInput == 0 && dii_Last == DIK_RETURN &&
+    if ((ai_GameFlags & GAME_NETWORK) != 0 && d2_FocusedInput == 0 && dii_Last == DIK_RETURN &&
         (mask & 0x2000) != 0)
       sv_ChatConsole();
     if (ai_GameState != 0) {
       if ((dii_Last == DIK_END ||
            (dm_L.lup != 0 && d2_HitUnderPointer == sv_AdvanceHit)) &&
           (mask & 0x10000) == 0 && sv_Advancing == 0 &&
-          (ai_GameFlags & 4) == 0) {
+          (ai_GameFlags & GAME_NETWORK) == 0) {
         if (gm_AllowAll == 0)
           sv_AdvanceGame();
         else {
@@ -7774,7 +7774,7 @@ l2:
         }
       }
       if (ai_GameState != 0) {
-        if (sv_MenuOpen == 0 && (ai_GameFlags & 4) == 0 && u5 == 0 &&
+        if (sv_MenuOpen == 0 && (ai_GameFlags & GAME_NETWORK) == 0 && u5 == 0 &&
             dii_Last == DIK_SPACE)
           ai_PauseGame();
         if (ai_GameState != 0 && (mask & 0x300000) == 0)
@@ -7823,7 +7823,7 @@ l2:
     if (sv_PopRequest == 0 && sv_QuickJump.panelFlag == 0 &&
         cm_DayEndRequest != 0 && main_DayEnding == 0) {
     l3f5:
-      if ((ai_GameFlags & 0x80) == 0) {
+      if ((ai_GameFlags & GAME_TUTORIAL) == 0) {
         main_DayEnding = 1;
         tb_SetFunctionOff(sv_UpdateClock, 1);
         sv_FrameMask |= 0x100000;
@@ -7879,7 +7879,7 @@ void sv_UpdateClock(void) {
   int t, h, m;
 
   if ((ai_TimeCopyRec.hour >= 0x17 || ai_Time_rec.hour >= 0x17) &&
-      (ai_GameFlags & 0x80) == 0)
+      (ai_GameFlags & GAME_TUTORIAL) == 0)
     return;
   t = (int)(((float)ai_OptionSpeed * 0.00625f + 0.5) * main_ClockScale);
   h = t / 3600;

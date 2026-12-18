@@ -24,7 +24,9 @@ typedef struct NETCONN { /* 0x1460ae0 */
   int closed;           /* 0x10 */
 } NETCONN;
 
-#define NET_TYPES 0x6a
+#define NET_TYPES 0x6a  /* cm_types.h's CMMSG_COUNT */
+#define NET_HEADLEN 3
+#define NET_DEFAULT_PORT 7531 /* 0x1d6b, game.ini's Network/Port (the server's Config/Port) when unset */   /* NETPKT.type and .len: read first, they give the rest's length */
 
 typedef struct NETSTAT { /* per packet type */
   union {
@@ -37,6 +39,10 @@ typedef struct NETSTAT { /* per packet type */
 } NETSTAT;
 
 extern NETCONN net_Conn_rec;   /* 0x1460ae0 */
+/* a network game is running: the connection's socket is open (a plain -1 as the original: (unsigned int)-1 changes VC6's
+   register choices in ai.c and main.c) */
+#define NET_ONLINE() (net_Conn_rec.s != -1)
+#define NET_OFFLINE() (net_Conn_rec.s == -1)
 extern int net_SequenceVar;        /* 0x1460ac4, last received sequence number */
 extern int net_WSAStarted; /* 0x633160 */
 extern unsigned int net_RecvPackets; /* 0x633178 */

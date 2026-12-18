@@ -71,20 +71,20 @@ int ai_FindMasterBuilding(AICHAR *p, int *out) {
     for (i = 0; i < 768; i++) {
       AICHAR *c = &ai_Chars[i];
 
-      if (c->kind == 6 || c->kind == 7 || c->kind == 5)
+      if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)
         ai_NumPlayerChars++;
     }
     ai_PlayerCountYear = ai_Time_rec.year;
   }
-  if (p->kind != 3) {
+  if (p->kind != AICHAR_CITIZEN) {
     bld = (int)gm_BuildQuery(2, 5, gt_DOMIZIL, 4, p->id);
     if (out)
       *out = bld;
     if (bld)
       return 2;
-    if (p->kind == 5)
+    if (p->kind == AICHAR_COMPUTER)
       return 1;
-    if ((p->kind == 2 || p->kind == 4) && p->level > 6)
+    if ((p->kind == AICHAR_MASTER || p->kind == AICHAR_FOUNDER) && p->level > 6)
       return 1;
   }
   return 0;
@@ -183,7 +183,7 @@ int ai_DecideSecretRoom(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
   AIBLD *bld;
   int r;
 
-  if (p->kind == 3)
+  if (p->kind == AICHAR_CITIZEN)
     return 0;
   if (b)
     return 0;
@@ -551,7 +551,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     __int64 q;
   } m;
 
-  if (p->kind == 3)
+  if (p->kind == AICHAR_CITIZEN)
     return 0;
   if (a != 0x42 && a != 0)
     return 0;
@@ -574,7 +574,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     return r;
   }
   if (!gv_FindEffect(bld->id) && !(p->flags1cc & 0x80000000)) {
-    cm_SendSetField(p->netId, 0x1e8, 4, 0x80000000, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1e8), 4, AI_CHF3_EFFECT_ASKED, 0);
     gv_RequestEffectLoad(bld);
     return 0;
   }
@@ -614,15 +614,15 @@ int ai_ExecCannonTower(AICHAR *p, AIARGX *s1, AIARGX *s2) {
 int ai_FindOwnBuilding(AICHAR *p, AIBLD **out) {
   AIBLD *b;
 
-  if (p->kind != 3) {
+  if (p->kind != AICHAR_CITIZEN) {
     b = gm_BuildQuery(2, 5, gt_STATUE, 4, p->id);
     if (out)
       *out = b;
     if (b)
       return 2;
-    if (p->kind == 5)
+    if (p->kind == AICHAR_COMPUTER)
       return 1;
-    if ((p->kind == 2 || p->kind == 4) && p->level > 6)
+    if ((p->kind == AICHAR_MASTER || p->kind == AICHAR_FOUNDER) && p->level > 6)
       return 1;
   }
   return 0;
@@ -747,7 +747,7 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
         goto fail;
       if (ai_Time_rec.year % 8 != (unsigned int)p->netId % 8)
         goto fail;
-      if (p->flags1cc & 0x40000000)
+      if (p->flags1cc & AI_CHF2_ALCHEMY_USED)
         goto fail;
       r = util_Random(15);
       while (rec[r].value)
@@ -829,7 +829,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind == 2) {
     if (s1->arg2 == 1) {
       cm_SendExSellObject(p->netId, -1, s1->ref, 1, ai_OwnPlayer, 0);
-      cm_SendSetField(p->netId, 0x1cc, 4, 0x40000000, 0);
+      cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_ALCHEMY_USED, 0);
       return 0x48;
     }
     if (s1->arg2 == 2 && s2->kind == 4) {

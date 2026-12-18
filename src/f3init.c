@@ -123,16 +123,16 @@ extern int ai_Rivals
 void cm_BeginSendGroup(void); /* 0x4c3b30 */
 void cm_EndSendGroup(void);   /* 0x4c3b40 */
 int cm_SendGroupState();      /* 0x4c3b50 */
-int cm_SendCreateCharacter(unsigned char a, int b, int c, unsigned short d,
-                           int e, unsigned char f, unsigned char g,
-                           unsigned char h); /* 0x4c4650 */
+int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigned short age,
+                           int bldId, unsigned char job, unsigned char title,
+                           unsigned char a8); /* 0x4c4650 */
 int cm_FlushSendQueue();                     /* 0x4c3680 */
 int cm_ReceiveMessages();                    /* 0x4c3fd0 */
 int cm_ExecCommands();                       /* 0x4c4190 */
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
-int cm_SendExSellObject(int a, int b, int c, int d, unsigned char e,
-                        int f);                             /* 0x4c4880 */
-int cm_SendMoveGoods(int a, int b, unsigned char c, int d); /* 0x4c47e0 */
+int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char player,
+                        int price);                             /* 0x4c4880 */
+int cm_SendMoveGoods(int from, int to, unsigned char player, int amount); /* 0x4c47e0 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
                      void *v); /* 0x4c3d90 */
 int cm_SendFieldValues(void);  /* 0x4c49e0 */
@@ -159,8 +159,8 @@ int cm_SendOwnership(
     int a, int b,
     int c); /* 0x4c54a0, cm.c: message 0x38, the building a changes its person from b to c */
 void cm_SendBoss(
-    int a,
-    int b); /* 0x4c5540, cm.c: message 0x39, the building a gets the character b as its boss */
+    int charId,
+    int bldId); /* 0x4c5540, cm.c: message 0x39, the building a gets the character b as its boss */
 int cm_RequestCreateGeb(
     int owner, int kind, D3VECTOR4 *pos,
     int *rot); /* 0x4c5ae0, cm.c: message 0x4c, a building of kind k at pos */
@@ -168,8 +168,8 @@ struct AIBLD *gm_NearestFreeBuilding(struct AIBLD *b,
                                      unsigned kind); /* 0x501f60, f3gm.c */
 void main_SetLoadProgress(
     int unused, int pct); /* 0x537af0, main.c: the loading progress bar */
-int cm_SendMessage3d(struct AIBLD *p, unsigned char b, int c,
-                     int d);       /* 0x4c55d0 */
+int cm_SendHire(struct AIBLD *bld, unsigned char kind, int title,
+                     int job);       /* 0x4c55d0 */
 void cm_RequestChrMoveToUniverse(int a, int b, int c,
                                  const char *s); /* 0x4c51b0 */
 void d2_DrawAll(void);                           /* 0x46e150, d2.c */
@@ -192,9 +192,9 @@ struct G13MIS *ai_NewRandomMission(int owner, int kind,
                                    int x); /* 0x4b3c10, mission.h */
 void ai_ShowMissions(int owner);           /* 0x4b5310, mission.c */
 void cm_SetSpeedLevel(unsigned int v);     /* 0x4c3ef0, cm.h */
-int cm_SendMessage0c(int a, int b, short c, unsigned char d, int e,
-                     unsigned char f, unsigned char g, const char *s1,
-                     const char *s2); /* 0x4c46d0, cm.h */
+int cm_SendCreateNamedCharacter(int parent1, int parent2, short age, unsigned char job, int coat,
+                     unsigned char sex, unsigned char faith, const char *first,
+                     const char *family); /* 0x4c46d0, cm.h */
 void main_GiveStartBuildings(
     int p); /* 0x534040, main.c range: gm_BuildQuery(1, 0, 6) makes the "Home-Sweet" house and hands it to character c (0x502b60) */
 struct D3FLMAP;
@@ -261,8 +261,8 @@ struct SBSAMPLE *init_TownSounds
 AIBLD *ai_pSceneBldg; /* 0x76fdc0 */
 /* 0x50a810, f3gm.c: the first kind 6 / 7 / 1 / 2 character with a job whose master is m */
 void amt_InitTable(void);  /* 0x4e5cd0, amt.h */
-int cm_SendMessage10(unsigned char n, int b, void *p,
-                     short d);     /* 0x4c45c0, cm.h */
+int cm_SendCreateBuilding(unsigned char kind, int owner, void *block,
+                     short flags);     /* 0x4c45c0, cm.h */
 void gm_SyncMarket(unsigned p);    /* 0x4fec10, f3gm.c */
 static void init_RoomNoOp(
     void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene); tl:0x5015e0 */
@@ -549,7 +549,7 @@ void init_LoadObjectScene(int n) {
 #endif
     cb = sv_SceneLoadProgress;
   }
-  if ((ai_GameFlags & 8) != 0 && tb_IsFunctionOff(sv_UpdateClock) == 0) {
+  if ((ai_GameFlags & GAME_SINGLE) != 0 && tb_IsFunctionOff(sv_UpdateClock) == 0) {
     tb_SetFunctionOff(sv_UpdateClock, 1);
     changed = 1;
   }
@@ -568,7 +568,7 @@ void init_LoadObjectScene(int n) {
       init_ObjectUniverse[n] = uni;
       d3if_SelectScene(save, 0);
     }
-    if ((ai_GameFlags & 8) != 0 && changed)
+    if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
       tb_SetFunctionOff(sv_UpdateClock, 0);
     return;
   } else if (d3_Scenes_afa5[init_ObjectUniverse[n]].dirty != 0) {
@@ -609,7 +609,7 @@ void init_LoadObjectScene(int n) {
       d3if_SelectScene(save, 0);
     }
   }
-  if ((ai_GameFlags & 8) != 0 && changed)
+  if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
     tb_SetFunctionOff(sv_UpdateClock, 0);
 }
 /* 0x50dba0, the name of the building kind k into out ("FRIEDHOF" for the type 0x1d, "ZIGEUNERLAGER" for 0x1f, else the prototype's name; that copy is a byte loop over the source with the destination as an offset from it, not strcpy's two-pointer form) */
@@ -664,7 +664,7 @@ void init_LoadBuildingScene(int k) {
   save = d3_CurrentScene;
   cb = 0;
   changed = 0;
-  if ((ai_GameFlags & 8) != 0 && tb_IsFunctionOff(sv_UpdateClock) == 0) {
+  if ((ai_GameFlags & GAME_SINGLE) != 0 && tb_IsFunctionOff(sv_UpdateClock) == 0) {
     tb_SetFunctionOff(sv_UpdateClock, 1);
     changed = 1;
   }
@@ -706,13 +706,13 @@ void init_LoadBuildingScene(int k) {
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       *slot = uni;
       d3if_SelectScene(save, 0);
-      if ((ai_GameFlags & 8) != 0 && changed)
+      if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
         tb_SetFunctionOff(sv_UpdateClock, 0);
       return;
     }
   } else {
     if (d3_Scenes_afa5[*slot].dirty == 0) {
-      if ((ai_GameFlags & 8) != 0 && changed)
+      if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
         tb_SetFunctionOff(sv_UpdateClock, 0);
       return;
     }
@@ -772,7 +772,7 @@ void init_LoadBuildingScene(int k) {
       d3if_SelectScene(save, 0);
     }
   }
-  if ((ai_GameFlags & 8) != 0 && changed)
+  if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
     tb_SetFunctionOff(sv_UpdateClock, 0);
 }
 /* 0x50e0d0, the start of a new game: the first 16 character records are opened in the game - every occupied
@@ -806,8 +806,8 @@ void init_StartNewGame(int unused) {
     c++;
   } while ((intptr_t)c < INIT_START_CHARACTERS_END);
   cm_BeginSendGroup();
-  w1 = cm_SendCreateCharacter(0xc, -1, -1, 0x12, -1, 0, 0, 0);
-  w2 = cm_SendCreateCharacter(0xc, -1, -1, 0x12, -1, 0, 0, 0);
+  w1 = cm_SendCreateCharacter(AICHAR_JUDGE, -1, -1, 0x12, -1, 0, 0, 0);
+  w2 = cm_SendCreateCharacter(AICHAR_JUDGE, -1, -1, 0x12, -1, 0, 0, 0);
   cm_EndSendGroup();
   i = cm_SendGroupState();
   while (i == 0) {
@@ -839,7 +839,7 @@ void init_StartNewGame(int unused) {
   cm_BeginSendGroup();
   i = 0;
   do {
-    rec[i] = cm_SendCreateCharacter(0, -1, -1, util_Random(8) + 0x10, -1,
+    rec[i] = cm_SendCreateCharacter(AICHAR_WORKER, -1, -1, util_Random(8) + 0x10, -1,
                                     (char)util_Random(3) + 4, 0, 0);
     i++;
   } while (i < 8);
@@ -852,7 +852,7 @@ void init_StartNewGame(int unused) {
   cm_BeginSendGroup();
   i = 0;
   do {
-    rec[i] = cm_SendCreateCharacter(0xb, -1, -1, util_Random(8) + 0x10, -1, 0,
+    rec[i] = cm_SendCreateCharacter(AICHAR_GUARD, -1, -1, util_Random(8) + 0x10, -1, 0,
                                     0x13, 0);
     cm_SendExSellObject(-2, -1, ob_DOLCH, 1, ai_OwnPlayer, 0);
     i++;
@@ -909,7 +909,7 @@ void init_CreateOpponents(int n, int m, int *list) {
       cnt--;
       idx = (idx + step) % m;
     }
-    ids[i] = cm_SendCreateCharacter(5, -1, -1, 0x10, -1, prm, 0, 2);
+    ids[i] = cm_SendCreateCharacter(AICHAR_COMPUTER, -1, -1, 0x10, -1, prm, 0, 2);
     cm_SendMoveGoods(-2, -1, ai_OwnPlayer,
                      gm_PlayerFactor(price[ai_Rivals[i]], ai_OwnPlayer));
     if (init_BonusStart != 0)
@@ -1033,7 +1033,7 @@ int init_CreateStartCharacters(int unused) {
       break;
     if (n >= 12)
       break;
-    if (ai_WorksForMaster(&ai_Chars[i]) != 0 && ai_Chars[i].kind != 5) {
+    if (ai_WorksForMaster(&ai_Chars[i]) != 0 && ai_Chars[i].kind != AICHAR_COMPUTER) {
       f0[n] = &ai_Chars[i];
       n++;
     }
@@ -1050,10 +1050,10 @@ int init_CreateStartCharacters(int unused) {
   for (i = n; i < 30; i++) {
     cm_BeginSendGroup();
     if (cnt < 3 && i * 4 > 0x30 && util_Random(4) == 0) {
-      h = cm_SendCreateCharacter(0x10, -1, -1, 0x10, -1, 0, 0, 0);
+      h = cm_SendCreateCharacter(AICHAR_NEW_AVATAR, -1, -1, 0x10, -1, 0, 0, 0);
       cnt++;
     } else {
-      h = cm_SendCreateCharacter(3, -1, -1, 0x10, -1, (unsigned char)out[i], 0,
+      h = cm_SendCreateCharacter(AICHAR_CITIZEN, -1, -1, 0x10, -1, (unsigned char)out[i], 0,
                                  2);
     }
     cm_EndSendGroup();
@@ -1101,9 +1101,9 @@ int init_CreateStartCharacters(int unused) {
     ch = f0[k];
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer, msg3);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, 0xd, &lvl);
-    if (ch->kind == 3) {
-      cm_AddFieldDelta(1, 1, 0x84, &msg5);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
+    if (ch->kind == AICHAR_CITIZEN) {
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, sk84), &msg5);
       if (util_Random(2) != 0) {
         unsigned cash;
         float fl;
@@ -1116,17 +1116,17 @@ int init_CreateStartCharacters(int unused) {
     cm_SendFieldDeltas();
     gm_AgeCharacter(ch, age);
     j = amt_SendOfficeOwner((unsigned char)ids[k], ch, 0xff);
-    while (j != -1 && cm_GetSlotState(j) == 0)
+    while (j != -1 && cm_GetSlotState(j) == CM_SLOT_PENDING)
       sv_PumpNet();
     c = ch->officeKind;
     if (c == 0x18 || c == 0x1a || c == 0x1b) {
-      j = cm_SendSetField(ch->netId, 0x1cc, 4, 0x80, 0);
+      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0x80, 0);
     } else if (c == 0x16 || c == 0x17 || c == 0x19) {
-      j = cm_SendSetField(ch->netId, 0x1cc, 4, 0x40, 0);
+      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0x40, 0);
     } else {
       j = -1;
     }
-    while (j != -1 && cm_GetSlotState(j) == 0)
+    while (j != -1 && cm_GetSlotState(j) == CM_SLOT_PENDING)
       sv_PumpNet();
     c = ch->officeKind;
     if (c == 0x1b) {
@@ -1156,10 +1156,10 @@ int init_CreateStartCharacters(int unused) {
     if (u != 0 && v != 0) {
       n = v->age - 0x12;
       cm_BeginFieldBlock(u, u->netId);
-      cm_AddFieldDelta(4, 1, 0x5c, &v->netId);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, spouse), &v->netId);
       cm_SendFieldDeltas();
       cm_BeginFieldBlock(v, v->netId);
-      cm_AddFieldDelta(4, 1, 0x5c, &u->netId);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, spouse), &u->netId);
       cm_SendFieldDeltas();
       if (n > 5) {
         unsigned lvl;
@@ -1167,19 +1167,19 @@ int init_CreateStartCharacters(int unused) {
         w = gm_TitleNumber(
             gm_TitleGroup(util_Random(2) != 0 ? u->jobId : v->jobId), 1);
         lvl = 2;
-        j = cm_SendCreateCharacter(8, u->netId, v->netId, n, -1, w, 0, 2);
-        while (j != -1 && cm_GetSlotState(j) == 0)
+        j = cm_SendCreateCharacter(AICHAR_CHILD, u->netId, v->netId, n, -1, w, 0, 2);
+        while (j != -1 && cm_GetSlotState(j) == CM_SLOT_PENDING)
           sv_PumpNet();
         ch = (AICHAR *)cm_GetSlotValue(j);
         cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                          (util_Random(0x400) + 0x200) * 0x20);
         cm_BeginFieldBlock(ch, ch->netId);
-        cm_AddFieldDelta(1, 1, 0xd, &lvl);
+        cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
         cm_SendFieldDeltas();
       }
       cm_SendRelations(u->netId, v->netId, util_Random(0x20) + 0x60, 0);
       j = cm_SendRelations(v->netId, u->netId, util_Random(0x20) + 0x60, 0);
-      while (j != -1 && cm_GetSlotState(j) == 0)
+      while (j != -1 && cm_GetSlotState(j) == CM_SLOT_PENDING)
         sv_PumpNet();
     }
   } while (u != 0 && v != 0);
@@ -1191,26 +1191,26 @@ int init_CreateStartCharacters(int unused) {
     h = cm_SendCreateCharacter(
         3, -1, -1, util_Random(4) + 0xf, -1,
         gm_TitleNumber(util_Random(0xc) + 1, util_Random(2) + 1), 0, 0);
-    while (h != -1 && cm_GetSlotState(h) == 0)
+    while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
     ch = (AICHAR *)cm_GetSlotValue(h);
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                      (util_Random(0x400) + 0x200) * 0x20);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, 0xd, &lvl);
-    cm_AddFieldDelta(1, 1, 0x167, &num);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &num);
     cm_SendFieldDeltas();
     h = cm_SendCreateCharacter(
         3, -1, -1, util_Random(4) + 0xe, -1,
         gm_TitleNumber(util_Random(0xc) + 1, util_Random(2) + 1), 0, 1);
-    while (h != -1 && cm_GetSlotState(h) == 0)
+    while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
     ch = (AICHAR *)cm_GetSlotValue(h);
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                      (util_Random(0x400) + 0x200) * 0x20);
     cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldDelta(1, 1, 0xd, &lvl);
-    cm_AddFieldDelta(1, 1, 0x167, &num);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &lvl);
+    cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &num);
     cm_SendFieldDeltas();
   }
   hmt_Begin();
@@ -1445,7 +1445,7 @@ void init_Betrieb(AIBLD *b) {
 /* 0x50f750, the opening of a new building b (gm_BuildingClass): its owner pays in the kind 0x136 good
    (the prototype kind 9, plus a 500 fee moved to its character through gm_PlayerFactor / cm_SendMoveGoods) or
    the 0x134 good (every other kind except 4 / 0x10 / 0x13); then the building's person is sent
-   (cm_SendMessage3d, or a grave for the cemetery kind 0x1d) and - once the send slot is answered
+   (cm_SendHire, or a grave for the cemetery kind 0x1d) and - once the send slot is answered
    (cm_RequestChrMoveToUniverse) - placed at its "dummy_EINGANG" entrance object, except for the homes
    (gm_IsHomeType); finally the building is stocked (init_Betrieb) */
 
@@ -1473,15 +1473,15 @@ void init_OpenBuilding(AIBLD *b) {
       if (k == 0x1d) {
         h = gv_SendGrave(b);
       } else {
-        if (ai_Chars[b->owner].kind != 6 && ai_Chars[b->owner].kind != 7)
-          cm_SendMessage3d(b, 0, p[0x230], 0);
-        h = cm_SendMessage3d(b, 0, p[0x230], 0);
+        if (!AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
+          cm_SendHire(b, AICHAR_WORKER, p[0x230], 0);
+        h = cm_SendHire(b, AICHAR_WORKER, p[0x230], 0);
       }
     } else {
-      h = cm_SendMessage3d(b, 0, p[0x230], 0);
+      h = cm_SendHire(b, AICHAR_WORKER, p[0x230], 0);
     }
     r = cm_GetSlotState(h);
-    while (r == 0) {
+    while (r == CM_SLOT_PENDING) {
       sv_PumpNet();
       r = cm_GetSlotState(h);
     }
@@ -2245,7 +2245,7 @@ void init_OpenTown(void) {
   do {
     if (ncl >= 8)
       break;
-    if (c->id != 0xffff && (c->kind == 6 || c->kind == 7 || c->kind == 5)) {
+    if (c->id != 0xffff && (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)) {
       pl[ncl] = c;
       ncl++;
     }
@@ -2253,7 +2253,7 @@ void init_OpenTown(void) {
   } while ((intptr_t)&c->kind < (intptr_t)&ai_Chars[0x300].kind);
   for (i = 0; i < ncl; i++) {
     c = pl[i];
-    if (c == 0 || !(c->kind == 6 || c->kind == 7 || c->kind == 5))
+    if (c == 0 || !(c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER))
       continue;
     ok = 0;
     k = 0;
@@ -2266,7 +2266,7 @@ void init_OpenTown(void) {
         for (j = 0; j < 6; j++) {
           if (cl->jobs[j] != 0 && cl->jobs[j] == c->jobId) {
             h = cm_SendOwnership(b->id, c->netId, c->netId);
-            while (cm_GetSlotState(h) == 0)
+            while (cm_GetSlotState(h) == CM_SLOT_PENDING)
               sv_PumpNet();
             init_OpenBuilding(b);
             ok = 1;
@@ -2293,7 +2293,7 @@ void init_OpenTown(void) {
         d3_PointToWorld(list200[m], &list200[m]->pos, &vecA.v);
         ai_ObjectAngle(vecB, list200[m]);
         h = cm_RequestCreateGeb(c->netId, proto, &vecA, vecB);
-        while (h != -1 && cm_GetSlotState(h) == 0)
+        while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
           sv_PumpNet();
         geb = cm_GetSlotValue(h);
         if (geb != 0)
@@ -2309,7 +2309,7 @@ void init_OpenTown(void) {
     q = gm_BuildQuery(1, 4, c->id);
     if (q != 0 && gm_IsHomeType(q) != 0)
       q = 0;
-    if (c->kind != 5 && c->kind != 4) {
+    if (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_FOUNDER) {
       if (q != 0) {
         r = gm_NearestFreeBuilding(q, 4);
         if (r == 0)
@@ -2332,7 +2332,7 @@ void init_OpenTown(void) {
       break;
     cm_SendBoss(c->netId, r->id);
     h = cm_SendOwnership(r->id, c->netId, c->netId);
-    while (cm_GetSlotState(h) == 0)
+    while (cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
   }
   main_SetLoadProgress(0, 0x5a);
@@ -2349,9 +2349,9 @@ void init_OpenTown(void) {
       cm_SendFieldDeltas();
       cl = &ai_BTypesPtr[b->type];
       cm_SendOwnership(b->id, ai_PlayerChar->netId, ai_PlayerChar->netId);
-      cm_SendMessage3d(b, 1, ai_BTypesPtr[b->type].title2, cl->jobs[0]);
-      cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
-      cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
+      cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].title2, cl->jobs[0]);
+      cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title, 0);
+      cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title, 0);
       cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
       cnt[i]++;
     }
@@ -2359,13 +2359,13 @@ void init_OpenTown(void) {
   main_SetLoadProgress(0, 0x5f);
   b = gm_BuildQuery(2, 4, 0xffff, 5, gt_RAEUBERLAGER);
   if (b != 0) {
-    h = cm_SendMessage3d(b, 2, ai_BTypesPtr[b->type].title2, 0x2d);
-    while (cm_GetSlotState(h) == 0)
+    h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].title2, 0x2d);
+    while (cm_GetSlotState(h) == CM_SLOT_PENDING)
       sv_PumpNet();
     hc = cm_GetSlotValue(h);
     cm_SendOwnership(b->id, hc->netId, hc->netId);
-    cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title, 0);
-    cm_SendMessage3d(b, 0, ai_BTypesPtr[b->type].title2, 0);
+    cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title, 0);
+    cm_SendHire(b, AICHAR_WORKER, ai_BTypesPtr[b->type].title2, 0);
     cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
     cnt[0x10]++;
   }
@@ -2386,8 +2386,8 @@ void init_OpenTown(void) {
               break;
             }
           }
-          h = cm_SendMessage3d(b, 2, ai_BTypesPtr[b->type].title2, w);
-          while (cm_GetSlotState(h) == 0)
+          h = cm_SendHire(b, AICHAR_MASTER, ai_BTypesPtr[b->type].title2, w);
+          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_PumpNet();
           hc = cm_GetSlotValue(h);
           cm_SendOwnership(b->id, hc->netId, hc->netId);
@@ -2399,10 +2399,10 @@ void init_OpenTown(void) {
           }
           if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
             if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
-              cm_SendMessage3d(b, 0, cl->title, 0);
-              cm_SendMessage3d(b, 0, cl->title2, 0);
+              cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
+              cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
             } else {
-              cm_SendMessage3d(b, 0, cl->title, 0);
+              cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
             }
           }
           cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
@@ -2438,7 +2438,7 @@ void init_OpenTown(void) {
         break;
       cm_SendBoss(c->netId, r->id);
       h = cm_SendOwnership(r->id, c->netId, c->netId);
-      while (cm_GetSlotState(h) == 0)
+      while (cm_GetSlotState(h) == CM_SLOT_PENDING)
         sv_PumpNet();
     }
     for (; i < nch; i++) {
@@ -2455,17 +2455,17 @@ void init_OpenTown(void) {
     cl = &ai_BTypesPtr[b->type];
     o = b->owner;
     if (o != 0xffff && (cls[cl->kind] == 2 || cls[cl->kind] == 1) &&
-        (ai_Chars[o].kind == 5 || ai_Chars[o].kind == 4)) {
+        (ai_Chars[o].kind == AICHAR_COMPUTER || ai_Chars[o].kind == AICHAR_FOUNDER)) {
       if (init_AiTown != 0) {
         if (cl->kind != gt_LAGERHAUS && cl->kind != gt_GELDLEIHE) {
           if (cl->kind == gt_DIEBESGILDE || cl->kind == gt_RAEUBERLAGER || cl->kind == gt_STADTWACHE) {
-            cm_SendMessage3d(b, 0, cl->title, 0);
-            cm_SendMessage3d(b, 0, cl->title2, 0);
+            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
+            cm_SendHire(b, AICHAR_WORKER, cl->title2, 0);
           } else {
-            cm_SendMessage3d(b, 0, cl->title, 0);
+            cm_SendHire(b, AICHAR_WORKER, cl->title, 0);
           }
         }
-        cm_SendMessage3d(b, 1, ai_BTypesPtr[b->type].title2,
+        cm_SendHire(b, AICHAR_FOREMAN, ai_BTypesPtr[b->type].title2,
                          ai_BTypesPtr[b->type].jobs[0]);
         cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
         init_Betrieb(b);
@@ -2500,10 +2500,10 @@ void init_OpenTown(void) {
           sprintf(buf260, "building %d: master %d is gone", b->id, b->masterId);
         if (b->owner == 0xffff)
           m++;
-        else if (ai_Chars[b->owner].kind == 5 ||
-                 ai_Chars[b->owner].kind == 4 ||
-                 ai_Chars[b->owner].kind == 6 ||
-                 ai_Chars[b->owner].kind == 7)
+        else if (ai_Chars[b->owner].kind == AICHAR_COMPUTER ||
+                 ai_Chars[b->owner].kind == AICHAR_FOUNDER ||
+                 ai_Chars[b->owner].kind == AICHAR_PLAYER ||
+                 ai_Chars[b->owner].kind == AICHAR_NETPLAYER)
           n++;
         for (j = 0; j < 6; j++) {
           if (ai_BTypesPtr[b->type].jobs[j] != 0 && b->owner != 0xffff &&
@@ -2548,7 +2548,7 @@ void init_OpenTown(void) {
     AITIME *clock = &ai_Time_rec;
 
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].kind == 6)
+      if (ai_Chars[i].kind == AICHAR_PLAYER)
         break;
     }
     memset(&m2, 0, sizeof(m2));
@@ -2567,19 +2567,19 @@ void init_OpenTown(void) {
   he_PostChurchServices();
   for (i = 0; i < 0x2ff; i++) {
     c = &ai_Chars[i];
-    if (c->kind == 6 || c->kind == 7 || c->kind == 5 || c->kind == 3 ||
-        c->kind == 4 || c->kind == 2) {
+    if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_CITIZEN ||
+        c->kind == AICHAR_FOUNDER || c->kind == AICHAR_MASTER) {
       m = 0;
       for (j = i + 1; j < 0x300; j++) {
-        if (ai_Chars[j].kind == 6 || ai_Chars[j].kind == 7 ||
-            ai_Chars[j].kind == 5 || ai_Chars[j].kind == 3 ||
-            ai_Chars[j].kind == 4 || ai_Chars[j].kind == 2) {
+        if (ai_Chars[j].kind == AICHAR_PLAYER || ai_Chars[j].kind == AICHAR_NETPLAYER ||
+            ai_Chars[j].kind == AICHAR_COMPUTER || ai_Chars[j].kind == AICHAR_CITIZEN ||
+            ai_Chars[j].kind == AICHAR_FOUNDER || ai_Chars[j].kind == AICHAR_MASTER) {
           cm_SendRelations(c->netId, ai_Chars[j].netId,
                            util_Random(0x40) - 0x20, 0);
           h = cm_SendRelations(ai_Chars[j].netId, c->netId,
                                util_Random(0x40) - 0x20, 0);
           m += 2;
-          while (h != -1 && m % 10 == 0 && cm_GetSlotState(h) == 0)
+          while (h != -1 && m % 10 == 0 && cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_PumpNet();
         }
       }
@@ -2720,9 +2720,9 @@ int init_InitTown(char *city) {
   init_LoadSiteScene("bk_DOMIZIL");
   init_LoadSiteScene("bk_STATUEN");
   cm_BeginSendGroup();
-  cm_SendMessage10(0x44, -1, 0, 0);
-  cm_SendMessage10(0x45, -1, 0, 0);
-  bank = cm_SendCreateCharacter(10, -1, -1, 0x12, -1, 0, 0, 1);
+  cm_SendCreateBuilding(0x44, -1, 0, 0);
+  cm_SendCreateBuilding(0x45, -1, 0, 0);
+  bank = cm_SendCreateCharacter(AICHAR_GAMBLER, -1, -1, 0x12, -1, 0, 0, 1);
   cm_EndSendGroup();
   i = cm_SendGroupState();
   while (i == 0) {
@@ -2837,14 +2837,14 @@ int init_StartNetworkGame(char *name) {
     sv_PumpMessages();
     sv_PumpNet();
   } while (cm_NetFlags == 0);
-  if ((cm_NetFlags & 1) != 0) {
+  if ((cm_NetFlags & CM_NET_HOST) != 0) {
     if (*name == 0)
       sprintf(name, "%s/AUGSBURG.NET", main_CitiesDir);
     init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SEND]);
     if (ls_SendGame(name) == 0)
       return 1;
   }
-  flags = cm_NetFlags & 1;
+  flags = cm_NetFlags & CM_NET_HOST;
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_RECIEVE]);
   if (ls_ReceiveGame() == 0)
     return 2;
@@ -2868,11 +2868,11 @@ int init_StartNetworkGame(char *name) {
   s = util_Random(2);
   d2_ShowPicture((s != 1 ? 3 : 0) + 0x78e);
   d2_DrawAll();
-  if ((cm_NetFlags & 1) != 0) {
+  if ((cm_NetFlags & CM_NET_HOST) != 0) {
     args[0] = ai_NumPlayers;
-    cm_SendExSysMessage(6, args);
+    cm_SendExSysMessage(CMSYS_NUM_PLAYERS, args);
   }
-  h = cm_SendMessage0c(0xffff, 0xffff, init_PlayerProfileData.status,
+  h = cm_SendCreateNamedCharacter(0xffff, 0xffff, init_PlayerProfileData.status,
                        init_PlayerProfileData.job, init_PlayerProfileData.coat + 0x59a,
                        init_PlayerProfileData.sex, init_PlayerProfileData.faith,
                        init_PlayerProfileData.firstName,
@@ -2880,25 +2880,25 @@ int init_StartNetworkGame(char *name) {
   while (h == -1) {
     sv_PumpMessages();
     sv_PumpNet();
-    h = cm_SendMessage0c(
+    h = cm_SendCreateNamedCharacter(
         0xffff, 0xffff, init_PlayerProfileData.status, init_PlayerProfileData.job,
         init_PlayerProfileData.coat + 0x59a, init_PlayerProfileData.sex,
         init_PlayerProfileData.faith, init_PlayerProfileData.firstName,
         init_PlayerProfileData.familyName);
   }
   r = cm_GetSlotState(h);
-  while (r == 0) {
+  while (r == CM_SLOT_PENDING) {
     sv_PumpMessages();
     sv_PumpNet();
     r = cm_GetSlotState(h);
   }
   ch = (AICHAR *)cm_GetSlotValue(h);
-  if ((cm_NetFlags & 1) != 0) {
+  if ((cm_NetFlags & CM_NET_HOST) != 0) {
     ai_MissionMode = -1;
     args[0] = 0xffffffff;
     ai_nSeedMission = timeGetTime();
-    args[1] = ai_nSeedMission;
-    cm_SendExSysMessage(9, args);
+    args[CMSYS_MISSION_SEED] = ai_nSeedMission;
+    cm_SendExSysMessage(CMSYS_MISSION_MODE, args);
   }
   while (ai_MissionMode == -2) {
     sv_PumpMessages();
@@ -2915,7 +2915,7 @@ int init_StartNetworkGame(char *name) {
   else
     cm_SendMoveGoods(ch->netId, -1, ai_OwnPlayer,
                      gm_PlayerFactor(2000, ai_OwnPlayer));
-  while ((cm_NetFlags & 4) == 0) {
+  while ((cm_NetFlags & CM_NET_STARTED) == 0) {
     sv_PumpMessages();
     sv_PumpNet();
   }
@@ -2963,20 +2963,20 @@ int init_JoinNetworkGame(int saveName) {
     sv_PumpMessages();
     sv_PumpNet();
   } while (cm_NetFlags == 0);
-  if ((cm_NetFlags & 1) != 0) {
+  if ((cm_NetFlags & CM_NET_HOST) != 0) {
     sprintf(b, "gamedata/network/%s.SRV", (char *)saveName);
     init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SEND]);
     r = ls_SendGame(b);
     if (r == 0)
       return 1;
-    if ((cm_NetFlags & 1) != 0) {
+    if ((cm_NetFlags & CM_NET_HOST) != 0) {
       int args[31];
 
       args[0] = ai_NumPlayers;
-      cm_SendExSysMessage(6, args);
+      cm_SendExSysMessage(CMSYS_NUM_PLAYERS, args);
     }
   }
-  while ((cm_NetFlags & 4) == 0) {
+  while ((cm_NetFlags & CM_NET_STARTED) == 0) {
     sv_PumpMessages();
     sv_PumpNet();
   }
@@ -3005,7 +3005,7 @@ int init_SetupNewGame(int n) {
   AIBLD *b;
   int *pi;
 
-  if (net_Conn_rec.s == -1) {
+  if (NET_OFFLINE()) {
     t = timeGetTime();
     srand(t);
   }
@@ -3032,7 +3032,7 @@ int init_SetupNewGame(int n) {
     tab[5] = 0x4b;
     tab[6] = 0x12;
     tab[7] = 6;
-    if (ai_GameFlags & 0x80) {
+    if (ai_GameFlags & GAME_TUTORIAL) {
       D3_ZERO(tab, sizeof(tab));
       tab[0] = 0x12;
     } else {
@@ -3238,7 +3238,7 @@ void init_LocalData(void) {
   int i, n;
 
   d3if_SelectScene(0, 0);
-  if ((ai_GameFlags & 0x40) == 0) {
+  if ((ai_GameFlags & GAME_NETSAVED) == 0) {
     gm_UpdatePlayers();
     for (i = 0; i < 4; i++) {
       if (ai_PlayerSlotsArr[i].name[0] == 0)
@@ -3250,7 +3250,7 @@ void init_LocalData(void) {
   for (i = 1; i < 0x300; i++) {
     if (n == 0)
       break;
-    if (ai_Chars[i].kind == 0xc) {
+    if (ai_Chars[i].kind == AICHAR_JUDGE) {
       if (ai_Chars[i].faith == 0)
         ai_JudgeCatholic = &ai_Chars[i];
       else if (ai_Chars[i].faith == 1)
@@ -3262,13 +3262,13 @@ void init_LocalData(void) {
   }
   n = 0;
   for (i = 0; i < 0x300; i++)
-    if (ai_Chars[i].kind == 0xb)
+    if (ai_Chars[i].kind == AICHAR_GUARD)
       ai_KindBChars[n++] = &ai_Chars[i];
   if (ai_JudgeCatholic == 0)
     err_Message("init_LocalData(): gm_RichterKatholisch==NULL");
   if (ai_JudgeProtestant == 0)
     err_Message("init_LocalData(): gm_RichterEvangelisch==NULL");
-  if ((ai_GameFlags & 0x44) == 0)
+  if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) == 0)
     init_NameBuildings();
   gm_ResetStock();
 }
@@ -3312,7 +3312,7 @@ void init_GiveFirstPlayerBuildings(void) {
 
   c = &ai_Chars[0];
   for (i = 0; i < 0x300; i++) {
-    if (c->kind == 6)
+    if (c->kind == AICHAR_PLAYER)
       break;
     c += 1;
   }
@@ -3329,7 +3329,7 @@ void init_GiveFirstPlayerBuildings(void) {
       cm_AddFieldDelta(4, 1, (char *)&b->budget - cm_FieldObject, &v);
       cm_SendFieldDeltas();
       cm_SendOwnership(b->id, c->netId, c->netId);
-      cm_SendMessage3d(b, 1, 0, ai_BTypesPtr[b->type].jobs[0]);
+      cm_SendHire(b, AICHAR_FOREMAN, 0, ai_BTypesPtr[b->type].jobs[0]);
       cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
     }
     b += 1;
