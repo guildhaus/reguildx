@@ -13,6 +13,11 @@ MMRESULT sdl3_timeBeginPeriod(UINT period);
 MMRESULT sdl3_timeEndPeriod(UINT period);
 MMRESULT sdl3_timeSetEvent(UINT delay, UINT resolution, LPTIMECALLBACK proc, DWORD_PTR user, UINT flags);
 MMRESULT sdl3_timeKillEvent(UINT id);
+/* the port's: a thread whose sleeps return at once (0: none), a replay's game thread (netrec.h) */
+extern unsigned long long sdl3_NoSleepThread;
+/* the port's: a periodic multimedia timer's callback runs this many times per period (TIMESCALE=, a sped-up
+   network test, main.c) */
+extern int sdl3_TimeScale;
 
 #define timeGetTime sdl3_timeGetTime
 #define GetTickCount sdl3_timeGetTime

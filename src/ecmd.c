@@ -28,6 +28,7 @@ extern int d3_NoTextures;  /* 0x63345d, @original why: ocmd_SetNoTextures stores
 #include "d3_tools.h"
 #include "mem.h"
 #include "d3_pose.h"
+#include "rng.h" /* rng_PresRand, the port's presentation generator */
 
 extern const D3VECTOR4 d3_YAxis; /* 0x5ebb94, d3_vec.c */
 
@@ -642,8 +643,8 @@ void ocmd_ParticleCB(D3PARTSYS *ps, unsigned long time) {
       ps->particles[i].pos.x = 0.0f;
       ps->particles[i].pos.y = 100.0f;
       ps->particles[i].pos.z = 0.0f;
-      ps->particles[i].vel.x = (float)rand() / RAND_MAX * 0.2 - 0.1;
-      ps->particles[i].vel.y = 0.1 - ((float)rand() / RAND_MAX + 1.0) * 0.2;
+      ps->particles[i].vel.x = (float)rng_PresRand() / RAND_MAX * 0.2 - 0.1;
+      ps->particles[i].vel.y = 0.1 - ((float)rng_PresRand() / RAND_MAX + 1.0) * 0.2;
       ps->particles[i].vel.z = -0.5 - ps->particles[i].vel.y;
       ps->particles[i].time = time;
       ps->particles[i].size = ps->size;

@@ -46,6 +46,7 @@ void d2_DrawNothing(
 #include "shp.h"
 #include "d8_vesa.h"
 #include "d3_d3d.h" /* d3d_Viewport */
+#include "netrec.h" /* the port's fast replay */
 extern int d2_ShapeDXT5;           /* tl:0x62810c, shp.c */
 extern int d2_ShapeFormat;         /* tl:0x628108, shp.c */
 extern int d2_ShapeMaxTile;        /* tl:0x628110, shp.c */
@@ -5763,7 +5764,7 @@ void d2_DrawFade(D2FADE *f, D2SURF *surf) {
     a = 0.0f;
   else if (!(a < 1.0f))
     a = 1.0f;
-  if (f->sprite)
+  if (f->sprite && netrec_Draws(2)) /* the port's NODRAW: the fade advances undrawn (netrec.h) */
     d2_DrawTexNow(f->x, f->y, f->w, f->h, f->sprite->d3dtex, a);
   if ((f->flags & 4) && (f->flags & 8)) {
     d2_ReleaseFade(f);

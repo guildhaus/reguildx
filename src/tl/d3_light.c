@@ -11,6 +11,7 @@
 #include "d3_engine.h"
 #include "d3_fl.h"
 #include "mem.h"
+#include "rng.h" /* rng_PresRand, the port's presentation generator */
 
 typedef struct D3LSLOT { /* 12 bytes, a light ranked for the frame (d3l_Lights, d3l_Active) */
   float key;             /* 0x00, what it gives the box (d3_LightSetup; directional lights rank first) */
@@ -69,10 +70,10 @@ void d3_LightFlicker(D3OBJECT *obj) {
       m = max(m, obj->light->keys[j].intensity);
     s = (obj->light->flicker * obj->lightColor.y) / m;
     if (!obj->light->time)
-      obj->flickerStart = (float)((float)rand() / RAND_MAX) * s * 2 - s + 1.0f;
+      obj->flickerStart = (float)((float)rng_PresRand() / RAND_MAX) * s * 2 - s + 1.0f;
     else
       obj->flickerStart = obj->flickerEnd;
-    obj->flickerEnd = (float)((float)rand() / RAND_MAX) * s * 2 - s + 1.0f;
+    obj->flickerEnd = (float)((float)rng_PresRand() / RAND_MAX) * s * 2 - s + 1.0f;
     obj->light->time = now;
     t = 0;
   }

@@ -19,3 +19,10 @@ int __cdecl rand(void) {
 }
 
 unsigned int rng_State(void) { return rng_Holdrand; }
+
+static unsigned int rng_PresHoldrand = 1; /* the port's presentation generator (rng.h) */
+
+int rng_PresRand(void) {
+  rng_PresHoldrand = rng_PresHoldrand * 214013u + 2531011u;
+  return (int)((rng_PresHoldrand >> 16) & 0x7fff);
+}

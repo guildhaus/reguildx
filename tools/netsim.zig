@@ -17,6 +17,12 @@
 //! game's seed, every copy's the seed of its own rand(), include/netrec.h). --seed seeds a game without --record
 //! too; a SEED= among the game arguments is passed to every game instead.
 //!
+//! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
+//! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
+//! time) and leaves out the drawing (NODRAW, include/netrec.h: one frame every 2 s, so that the frames are not held
+//! to the display's refresh). --nodraw L sets the drawing's level (0 draws every frame). The wall time and the game
+//! minutes per real minute are printed at the end.
+//!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
 //! logs (netsum-p*.log / .detail, nettrace-*.log, netrec-p*.rec) are deleted first.
@@ -37,6 +43,8 @@ const Options = struct {
     ignore: ?[]const u8 = null,
     record: bool = false,
     seed: ?u32 = null,
+    timescale: u32 = 1,
+    nodraw: ?u32 = null,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -85,6 +93,12 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             o.ignore = args[i];
         } else if (std.mem.eql(u8, a, "--record")) {
             o.record = true;
+        } else if (std.mem.eql(u8, a, "--timescale") and has_value) {
+            i += 1;
+            o.timescale = @max(1, try std.fmt.parseInt(u32, args[i], 10));
+        } else if (std.mem.eql(u8, a, "--nodraw") and has_value) {
+            i += 1;
+            o.nodraw = try std.fmt.parseInt(u32, args[i], 10);
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
@@ -185,6 +199,9 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
+    if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
+    const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
+    if (nodraw != 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NODRAW={d}", .{nodraw}));
     try argv.appendSlice(arena, o.game_args.items);
     const child = try std.process.spawn(io, .{ .argv = argv.items,
         .cwd = .{ .path = run_dir },
@@ -301,7 +318,10 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
             break;
         }
         if (o.minutes != 0 and std.mem.min(usize, minutes) >= o.minutes) {
-            try out.print("netsim: {d} game minutes reached\n", .{o.minutes});
+            const ms = start.durationTo(Io.Timestamp.now(io, .awake)).toMilliseconds();
+            try out.print("netsim: {d} game minutes reached after {d} s ({d} game minutes per minute)\n", .{
+                o.minutes, @divTrunc(ms, 1000), @divTrunc(@as(i64, @intCast(std.mem.min(usize, minutes))) * 60000, @max(ms, 1)),
+            });
             break;
         }
         if (o.timeout_s != 0 and secs >= o.timeout_s) {

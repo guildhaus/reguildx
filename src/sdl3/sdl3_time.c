@@ -18,7 +18,14 @@ static SDL3TIMER sdl3_Timers[16];
 
 DWORD sdl3_timeGetTime(void) { return (DWORD)SDL_GetTicks(); }
 
-void sdl3_Sleep(DWORD ms) { SDL_Delay(ms); }
+unsigned long long sdl3_NoSleepThread = 0;
+int sdl3_TimeScale = 1;
+
+void sdl3_Sleep(DWORD ms) {
+  if (sdl3_NoSleepThread != 0 && SDL_GetCurrentThreadID() == sdl3_NoSleepThread)
+    return;
+  SDL_Delay(ms);
+}
 
 BOOL sdl3_QueryPerformanceCounter(LARGE_INTEGER *count) {
   count->QuadPart = (LONGLONG)SDL_GetPerformanceCounter();
@@ -51,9 +58,13 @@ MMRESULT sdl3_timeEndPeriod(UINT period) {
 static Uint64 SDLCALL sdl3_TimerTick(void *data, SDL_TimerID id, Uint64 interval) {
   SDL3TIMER *t = data;
   Uint64 now;
+  int k;
 
   (void)interval;
   t->proc((UINT)id, 0, t->user, 0, 0);
+  /* the port's TIMESCALE: a periodic timer's callback runs sdl3_TimeScale times per period (no finer waits needed) */
+  for (k = 1; t->periodic && k < sdl3_TimeScale; k++)
+    t->proc((UINT)id, 0, t->user, 0, 0);
   if (!t->periodic) {
     t->id = 0;
     SDL_SetAtomicInt(&t->used, 0);

@@ -73,6 +73,7 @@ extern unsigned char
 #include "poker.h"
 #include "ch.h"
 #include "bio.h"
+#include "netrec.h" /* the port's NODRAW */
 /* clang-format off */
 void dd_Clear(D3RECT *rect, unsigned char r, unsigned char g, unsigned char b);  /* 0x41e100, @original: dd_vesa.c defines it with (RECT *, int r, int g, int b) and this unit does not include dd_vesa.h; it passes the fog colour's bytes unwidened (mov cl,al / mov al,ah / mov dl,[..]; push) and its D3RECT viewport */
 /* clang-format on */
@@ -117,6 +118,7 @@ void d3_MirRender(D3OBJECT *obj);                 /* tl:0x4476a0, d3_mir */
 extern D3MATRIX d3_MirPosMatrix;                  /* tl:0xfe6100, d3_mir */
 extern D3MATRIX d3_MirDirMatrix;                  /* tl:0xfe60c0, d3_mir */
 void par_DrawAll(void);                           /* tl:0x448470, d3_par */
+void par_StepAll(void);                           /* the port's, d3_par */
 int pool_Clear(MPOOL **pool);                     /* tl:0x41bf30, mem */
 extern MPOOL *d3_RenderPool;                      /* tl:0x661384, below */
 extern D3RENDERREC *d3_RenderList;                /* tl:0x661388, below */
@@ -1734,6 +1736,12 @@ void d3_Render(unsigned int mask, char flag) {
       d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_FOGSTART, *(DWORD *)&d3_FogBegin_val);
       d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_FOGEND, *(DWORD *)&d3_flEndFog);
     }
+    /* the port's NODRAW=3 (netrec.h): the frame's objects are collected and clipped above (their surfaces, boxes and
+       dirty bits, which the game reads), the drawing that follows is left out but the particle systems' steps */
+    if (!netrec_Draws(3)) {
+      par_StepAll();
+      goto undrawn;
+    }
     d8_Device->lpVtbl->SetRenderState(d8_Device, D3DRS_AMBIENT, 0xffffffff);
     d3_BeginScene(d3_FogOn, d3_fog_color.col, 1);
     if (d3_Sky)
@@ -1775,6 +1783,7 @@ void d3_Render(unsigned int mask, char flag) {
     d3_RenderList = 0;
     par_DrawAll();
     d3_EndScene();
+  undrawn:
     if (d3_MinZ_val == 1e10f)
       d3_MinZ_val = 0.0f;
     d3_StatPolys = d3_SortCount_cnt;

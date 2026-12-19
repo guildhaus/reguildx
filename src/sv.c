@@ -18,6 +18,7 @@ struct VFSDIR;
 #include <d3d.h>
 #include "gv.h"
 #include "sdl3_platform.h" /* the window and its event loop */
+#include "netrec.h"        /* the port's fast replay */
 #include "d3.h"
 #include "d3_quad.h"
 #include "d3_light.h"
@@ -7563,6 +7564,7 @@ l64:
     ai_FrameWait++;
   if ((mask & 0x200) != 0)
     evt_StepAll();
+  netrec_Prof(NR_PROF_LOGIC); /* the port's replay profile (netrec.h) */
   if (ai_FrameWait == 0 &&
       ((mask & 0x80) == 0 || (d2_FlushDirty(), ai_FrameWait == 0)) &&
       (mask & 0x40) != 0 && sv_WorldOn != 0) {
@@ -7573,6 +7575,7 @@ l64:
     d3t_UpdateCamera();
     d3if_ClearView();
   }
+  netrec_Prof(NR_PROF_WORLD);
   c = ai_PlayerBuilding;
   if (c == 0)
     c = ai_FallbackBuilding;
@@ -7663,7 +7666,8 @@ l2:
 #ifdef REGUILD_TARGET_tl
   /* tl:0x51f257: the frame is drawn as one Direct3D scene: the objects, the texts and the pointer go into the
      quad queue, which is flushed before the viewport is set back and the frame ended */
-  if (ai_FrameWait == 0 && (mask & 0x80) != 0) {
+  netrec_Prof(NR_PROF_LOGIC);
+  if (ai_FrameWait == 0 && (mask & 0x80) != 0 && netrec_Draws(2)) { /* the port's NODRAW=2 (netrec.h) */
     names = mask & 0x1000;
     if (names != 0 && dm_L.rhold == 0 && sv_CameraScrolled == 0 && d3t_CamMove == 0 && sv_BandActive == 0 &&
         d2_CutsceneActive == 0 && he_ActiveSlot == 0 && ai_DragWindow == -1)
@@ -7694,16 +7698,23 @@ l2:
     d2_FlushQuads(0, 0, 0);
     d8_Device->lpVtbl->SetViewport(d8_Device, &d3d_Viewport);
     d2_EndFrame();
+  } else if (ai_FrameWait == 0 && (mask & 0x80) != 0) {
+    /* the port's NODRAW=2 (netrec.h): what the game reads from the drawing still advances, the 2D animations and
+       the fades (a fade's done flag, which a scene load waits for, comes after enough drawn frames) */
+    d2_StepAnims();
+    d2_DrawFades();
   } else if (sv_QuickJump.panelFlag != 0)
     d2_FinishFades();
+  netrec_Prof(NR_PROF_DRAW);
   di_PollMouse();
   if (di_Absolute != 0) {
     d2_iMouseX = dm_P_rec.x;
     gfx_MouseY_val = dm_P_rec.y;
   }
   sv_SetScreenCenter(mask);
-  if (ai_FrameWait == 0 && (mask & 0x80) != 0)
+  if (ai_FrameWait == 0 && (mask & 0x80) != 0 && netrec_Draws(1)) /* the port's NODRAW=1 (netrec.h) */
     dd_Flip();
+  netrec_Prof(NR_PROF_PRESENT);
 #else
   if (ai_FrameWait == 0 && (mask & 0x80) != 0 &&
       d2_LockSurface(d2_ScreenSurf) != 0) {

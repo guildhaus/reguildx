@@ -1,5 +1,6 @@
 //! Replays a recorded network game and compares its checksum log, the "netreplay" step:
-//! `zig build netreplay -- <recording> [--prefix P] [--against LOG] [--ignore name,...] [--timeout S] [game args...]`
+//! `zig build netreplay -- <recording> [--prefix P] [--against LOG] [--ignore name,...] [--timeout S] [--nodraw L]
+//! [game args...]`
 //!
 //! The recording is a file a game wrote with NETRECORD (include/netrec.h; `zig build netsim -- --record` gives one
 //! per player, netrec-p<k>.rec in the run directory; a relative path is looked up in the current directory, then in
@@ -8,6 +9,11 @@
 //! NETSUMDETAIL NETSUM=<prefix> MULTI: it runs without a server and ends when the recording is used up (exit code
 //! 0). Its log, <prefix>-p<k>.log (prefix "replay"), is then compared with --against, by default the recording run's
 //! own log of that player, netsum-p<k>.log in the run directory (tools/netsum_diff.zig; --ignore is passed on).
+//!
+//! The replay runs as fast as the CPU allows (include/netrec.h, the fast replay): it does not sleep, and it leaves
+//! out the drawing but for one frame every 2 s (NODRAW=<L>, by --nodraw L: 1 the present, 2 the 2D drawing too, 3,
+//! the default, the 3D world's rendering too; 0 draws every frame). The recording's own NODRAW / TIMESCALE= are not
+//! passed on. Its wall time and profile are printed at the end.
 //!
 //! Two replays of one recording: `--prefix replay1`, then `--prefix replay2 --against replay1-p<k>.log`.
 //!
@@ -30,6 +36,7 @@ const Options = struct {
     against: ?[]const u8 = null,
     ignore: ?[]const u8 = null,
     timeout_s: u32 = 3600,
+    nodraw: u32 = 3,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -75,6 +82,9 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--timeout") and has_value) {
             i += 1;
             o.timeout_s = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--nodraw") and has_value) {
+            i += 1;
+            o.nodraw = try std.fmt.parseInt(u32, args[i], 10);
         } else if (o.recording == null and !std.mem.startsWith(u8, a, "--")) {
             o.recording = a;
         } else {
@@ -110,7 +120,7 @@ pub fn parseHeader(data: []const u8) !Header {
 /// the recorded command line's options a replay keeps: not the network's (HOST=, IP=, PORT=), not the record's and
 /// the log's (the replay sets its own), nor a quoted one (its blanks could not be passed on)
 pub fn keepOption(tok: []const u8) bool {
-    const dropped = [_][]const u8{ "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=" };
+    const dropped = [_][]const u8{ "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=", "NODRAW", "TIMESCALE=" };
     for (dropped) |d| if (std.ascii.startsWithIgnoreCase(tok, d)) return false;
     return std.mem.indexOfScalar(u8, tok, '"') == null;
 }
@@ -179,6 +189,7 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
         try std.fmt.allocPrint(arena, "NETSUM={s}", .{o.prefix}),
         try std.fmt.allocPrint(arena, "REPLAY={s}", .{rec_path}),
     });
+    if (o.nodraw != 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NODRAW={d}", .{o.nodraw}));
     try argv.appendSlice(arena, o.game_args.items);
     var child = try std.process.spawn(io, .{
         .argv = argv.items,
@@ -195,7 +206,9 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
     while (true) {
         if (WaitForSingleObject(child.id.?, 1000) == 0) {
             const term = try child.wait(io);
-            try out.print("netreplay: the replay ended: {f}\n", .{term});
+            const ms = start.durationTo(Io.Timestamp.now(io, .awake)).toMilliseconds();
+            const ums: u64 = @intCast(@max(ms, 0));
+            try out.print("netreplay: the replay ended after {d}.{d:0>3} s: {f}\n", .{ ums / 1000, ums % 1000, term });
             ended = switch (term) {
                 .exited => |c| c == 0 or c == 4,
                 else => false,
@@ -225,6 +238,12 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
         try out.print("netreplay: the replay wrote no {s}-p<k>.log\n", .{o.prefix});
         return 2;
     };
+    // the replay's speed (its "# replay: profile" note)
+    if (dir.readFileAlloc(io, replay_log, arena, .unlimited)) |log| {
+        var lines = std.mem.splitScalar(u8, log, '\n');
+        while (lines.next()) |l| if (std.mem.indexOf(u8, l, "replay: profile:") != null)
+            try out.print("netreplay: {s}\n", .{std.mem.trimEnd(u8, l, "\r")});
+    } else |_| {}
     const against = o.against orelse try std.fmt.allocPrint(arena, "netsum-p{s}.log", .{replay_log[o.prefix.len + 2 .. replay_log.len - 4]});
     var dargv: std.ArrayList([]const u8) = .empty;
     try dargv.append(arena, diff_exe);
@@ -271,6 +290,8 @@ test "keepOption drops the network's and the log's options" {
     try std.testing.expect(!keepOption("IP=127.0.0.1"));
     try std.testing.expect(!keepOption("NETRECORD=NETREC-P1.REC"));
     try std.testing.expect(!keepOption("NETSUMDETAIL"));
+    try std.testing.expect(!keepOption("NODRAW=3"));
+    try std.testing.expect(!keepOption("TIMESCALE=10"));
     try std.testing.expect(!keepOption("STADT=\"BAD"));
 }
 

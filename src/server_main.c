@@ -104,6 +104,27 @@ void Exit(void) {
   }
 }
 
+/* the port's TIMESCALE=<n> of the game's command line (tools/netsim.zig --timescale): the game clock runs n times
+   faster, a minute every cm_SpeedTick / n ms, and the relay loop sleeps 15 / n ms; the games' time bases run n times
+   faster too (sdl3_TimeScale) */
+static int srv_TimeScale(void) {
+  static int scale;
+
+  if (scale == 0) {
+    char cmd[0x400];
+    const char *p;
+
+    strncpy(cmd, GetCommandLineA(), sizeof(cmd) - 1);
+    cmd[sizeof(cmd) - 1] = 0;
+    strupr(cmd);
+    p = strstr(cmd, "TIMESCALE=");
+    scale = p != 0 ? atoi(p + 10) : 1;
+    if (scale < 1)
+      scale = 1;
+  }
+  return scale;
+}
+
 /* the port's network trace of the server thread (the game's NETTRACE on the command line, as the game's own trace
    in netsum.c): nettrace-server-<process id>.log, its phases with the milliseconds since the first line */
 static FILE *srv_TraceFile;
@@ -354,7 +375,7 @@ found:
         goto fail;
     }
   while (srv_Quit == 0) {
-    Sleep(15);
+    Sleep(15 / srv_TimeScale()); /* the port's TIMESCALE */
     now = GetTickCount();
     if (srv_Ready == 0) {
       /* the port's trace: until the clock runs, a line when the connections' flags change (the sync barrier) */
@@ -439,7 +460,7 @@ found:
         ai_Time_rec.year++;
         gm_SetTime(&ai_Time_rec, 6, 0, 0);
       }
-      srv_NextClock += cm_SpeedTick;
+      srv_NextClock += cm_SpeedTick / srv_TimeScale(); /* the port's TIMESCALE */
     }
     if (srv_Receive() == -1 || srv_Send() == -1 || srv_Exec() == -1)
       goto fail;

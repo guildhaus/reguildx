@@ -18,6 +18,7 @@
 #include "d3_tools.h"
 #include "ts_texture.h"
 #include "d3_pose.h"
+#include "rng.h" /* rng_PresRand, the port's presentation generator */
 
 void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
                       unsigned char twosided); /* tl:0x4307d0, d3_scene */
@@ -308,6 +309,19 @@ void par_Draw(D3PARTSYS *ps) {
   } else
     par_Delete(ps);
 }
+/* the port's NODRAW=3 (netrec.h, d3_Render): par_DrawAll's steps without the drawing, every system's callback, a
+   zero return deleting it as in par_Draw: a callback may change the game's state (the system ends, its owner makes
+   a new one), so it runs in every frame as when drawn */
+void par_StepAll(void) {
+  D3PARTSYS *ps, *next;
+
+  for (ps = d3_ParHead; ps != &d3_ParEnd; ps = next) {
+    next = ps->next;
+    if (!(ps->callback && ps->callback(ps, d3_Time)))
+      par_Delete(ps);
+  }
+}
+
 /* tl:0x448470, draws the default scene's particle systems (d3_Render): the vertex colours on, the stream d3_ParVB in
    its format, then par_Draw for each system */
 
@@ -366,9 +380,9 @@ char par_EmitterCB0(D3PARTSYS *ps, unsigned long time) {
         p->phase[3] = PAR_RND() * 6.2831855f;
         p->vel.w = PAR_RND() * 6.2831855f;
         p->frame = i % frames;
-        p->r = (rand() & e->a) + e->r;
-        p->g = (rand() & e->a) + e->g;
-        p->b = (rand() & e->a) + e->b;
+        p->r = (rng_PresRand() & e->a) + e->r;
+        p->g = (rng_PresRand() & e->a) + e->g;
+        p->b = (rng_PresRand() & e->a) + e->b;
         p->a = 0;
         p->time = time;
         r.x = PAR_RND() - 0.5f;
@@ -521,13 +535,13 @@ char par_EmitterCB1(D3PARTSYS *ps, unsigned long time) {
         p->phase[3] = PAR_RND() * 6.2831855f;
         p->vel.w = PAR_RND() * 6.2831855f;
         p->frame = i % frames;
-        p->r = (rand() & e->a) + e->r;
-        p->g = (rand() & e->a) + e->g;
-        p->b = (rand() & e->a) + e->b;
+        p->r = (rng_PresRand() & e->a) + e->r;
+        p->g = (rng_PresRand() & e->a) + e->g;
+        p->b = (rng_PresRand() & e->a) + e->b;
         p->a = 0;
         p->time = time;
         r.x = PAR_RND() - 0.5f;
-        r.y = (float)rand() / RAND_MAX - 0.5f;
+        r.y = (float)rng_PresRand() / RAND_MAX - 0.5f;
         r.z = 0.0f;
         d3_Normalize(&r.v);
         if (!e->initfill && !e->rebirthfill) {
@@ -707,9 +721,9 @@ char par_EmitterCB2(D3PARTSYS *ps, unsigned long time) {
         p->phase[3] = PAR_RND() * 6.2831855f;
         p->vel.w = PAR_RND() * 6.2831855f;
         p->frame = i % frames;
-        p->r = (rand() & e->a) + e->r;
-        p->g = (rand() & e->a) + e->g;
-        p->b = (rand() & e->a) + e->b;
+        p->r = (rng_PresRand() & e->a) + e->r;
+        p->g = (rng_PresRand() & e->a) + e->g;
+        p->b = (rng_PresRand() & e->a) + e->b;
         p->a = 0;
         p->time = time;
         r.x = PAR_RND() * 2.0f - 1.0f;

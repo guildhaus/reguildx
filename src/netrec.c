@@ -16,6 +16,7 @@
 #include "netrec.h"
 #include "main.h" /* main_Seed */
 #include "tb.h"   /* the time base: d3_Time, tb_Tick */
+#include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"
 #define NR_VERSION 2
@@ -35,6 +36,7 @@ static int nr_Clocked;            /* the time base runs on the game's thread, by
 static unsigned int nr_LocalSeed; /* this copy's seed of rand() */
 static unsigned int nr_Clock[NR_CLOCKS];
 static unsigned int nr_Syncs;     /* the points where the game's thread took the timer's ticks (nr_Sync) */
+static void nr_ProfNote(void); /* the port's fast replay's profile */
 
 static void nr_ReadClock(unsigned int *c) {
   c[0] = d3_Time;
@@ -304,6 +306,7 @@ static void nr_End(void) {
   /* (the steps after this sync were recorded after the last message too) */
   netsum_Note(buf);
   netsum_Trace("%s", buf);
+  nr_ProfNote();
   if (faithful)
     strcpy(buf, "replay: faithful, the own sends and the clock as recorded");
   else
@@ -344,6 +347,53 @@ static int nr_Arg(const char *cmd, const char *name, char *out, int size) {
   return k > 0;
 }
 
+/* ---- the port's fast replay: the drawing left out, the profile (netrec.h) ----------------------------------- */
+
+static int nr_NoDraw;           /* NODRAW=<level>: the parts of the drawing up to this level are left out */
+static int nr_DrawThis = 1;     /* this frame draws all (netrec_Pump: one every NR_DRAW_MS) */
+static Uint64 nr_LastDrawn;     /* SDL_GetTicks of that frame */
+static Uint64 nr_ProfAt, nr_ProfBegin, nr_Prof[NR_PROF_PARTS];
+static unsigned int nr_Frames, nr_DrawnFrames;
+static int nr_Profiling;
+
+static void nr_ProfStart(void) {
+  nr_Profiling = 1;
+  nr_ProfBegin = nr_ProfAt = SDL_GetPerformanceCounter();
+}
+
+void netrec_Prof(int part) {
+  Uint64 now;
+
+  if (!nr_Profiling)
+    return;
+  now = SDL_GetPerformanceCounter();
+  nr_Prof[part] += now - nr_ProfAt;
+  nr_ProfAt = now;
+}
+
+int netrec_Draws(int level) { return nr_DrawThis || level > nr_NoDraw; }
+
+/* notes the replay's speed and where its wall time went */
+static void nr_ProfNote(void) {
+  static const char *names[NR_PROF_PARTS] = {"outside the frame", "ticks", "frame logic", "3D world", "2D drawing",
+                                             "present"};
+  double f = (double)SDL_GetPerformanceFrequency(), all;
+  char buf[600];
+  int i, n;
+
+  if (!nr_Profiling)
+    return;
+  netrec_Prof(NR_PROF_OUTSIDE);
+  all = (double)(nr_ProfAt - nr_ProfBegin) / f;
+  n = sprintf(buf, "replay: profile: %.1f s from the connection, %u frames (%.2f ms each), %u drawn (NODRAW=%d):", all,
+              nr_Frames, nr_Frames ? all * 1000.0 / nr_Frames : 0.0, nr_DrawnFrames, nr_NoDraw);
+  for (i = 0; i < NR_PROF_PARTS; i++)
+    n += sprintf(buf + n, " %s %.1f s (%.0f%%)%s", names[i], (double)nr_Prof[i] / f,
+                 all > 0 ? (double)nr_Prof[i] / f * 100.0 / all : 0.0, i + 1 < NR_PROF_PARTS ? "," : "");
+  netsum_Note(buf);
+  netsum_Trace("%s", buf);
+}
+
 /* the connection is there (its first send or poll; the same point in a recording and its replay): rand() is
    seeded for this copy, and a record or replay takes over the time base. rand() is the game thread's local
    generator: what this copy decides alone (its own characters' AI, sent as messages) draws from it, so a replay
@@ -370,6 +420,8 @@ static void nr_Begin(void) {
       tb_OddTick = (int)nr_Clock[3];
       tb_SlowCount = (int)nr_Clock[4];
       InterlockedExchange(&tb_Pending, 0);
+      sdl3_NoSleepThread = SDL_GetCurrentThreadID(); /* the port's fast replay (netrec.h) */
+      nr_ProfStart();
     }
     nr_Clocked = 1;
   }
@@ -421,6 +473,12 @@ void netrec_Configure(const char *cmd) {
     nr_Mode = NR_RECORD;
     if (!nr_Arg(cmd, "NETRECORD=", nr_Path, sizeof(nr_Path)))
       sprintf(nr_Path, "netrec-%lu.rec", (unsigned long)GetCurrentProcessId());
+  }
+  if (strstr(cmd, "NODRAW") != 0) { /* the port's NODRAW (netrec.h) */
+    char level[8];
+
+    nr_NoDraw = nr_Arg(cmd, "NODRAW=", level, sizeof(level)) ? atoi(level) : 3;
+    nr_LastDrawn = SDL_GetTicks();
   }
 }
 
@@ -539,8 +597,21 @@ void netrec_Sent(const void *msg) {
 }
 
 void netrec_Pump(void) {
+  if (nr_NoDraw != 0) { /* the port's NODRAW: a frame begins, drawn once every NR_DRAW_MS (netrec.h) */
+    Uint64 now = SDL_GetTicks();
+
+    nr_DrawThis = now - nr_LastDrawn >= NR_DRAW_MS;
+    if (nr_DrawThis)
+      nr_LastDrawn = now;
+  }
+  if (nr_Profiling) { /* the replay's profile */
+    netrec_Prof(NR_PROF_OUTSIDE);
+    nr_Frames++;
+    nr_DrawnFrames += nr_DrawThis;
+  }
   if (nr_Clocked)
     nr_Sync();
+  netrec_Prof(NR_PROF_TICKS);
 }
 
 int netrec_Clocked(void) { return nr_Clocked; }

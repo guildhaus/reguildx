@@ -44,6 +44,7 @@ struct D3OBJECT;
 #include "d3_vtx.h"
 #include "ch.h"
 #include "d8_vesa.h"
+#include "rng.h" /* rng_PresRand, the port's presentation generator */
 
 /* the transformed points rain and snow write into their vertex buffers (ours) */
 typedef struct D3TPTVERTEX { /* 20 bytes, D3DFVF_XYZRHW | D3DFVF_DIFFUSE (0x44) */
@@ -1694,9 +1695,9 @@ char d3t_EmitterCB(D3PARTSYS *ps, unsigned long time) {
   p = ps->particles;
   for (i = 0; i < ps->count; i++, p++) {
     if ((ps->flags & 1) || (!(p->flags & 1) && spawned < ps->spawnCount)) {
-      p->pos.x = (float)((float)rand() / RAND_MAX * 10.0) - 5.0f;
-      p->pos.y = (float)((float)rand() / RAND_MAX * 10.0) - 5.0f;
-      p->pos.z = (float)((float)rand() / RAND_MAX * 10.0) - 5.0f;
+      p->pos.x = (float)((float)rng_PresRand() / RAND_MAX * 10.0) - 5.0f;
+      p->pos.y = (float)((float)rng_PresRand() / RAND_MAX * 10.0) - 5.0f;
+      p->pos.z = (float)((float)rng_PresRand() / RAND_MAX * 10.0) - 5.0f;
       p->pos.x += ps->v00.x;
       p->pos.y = (ps->v00.y) + p->pos.y;
       p->pos.z += ps->v00.z;
@@ -1844,13 +1845,13 @@ char d3t_BloodCB(D3PARTSYS *ps, unsigned long time) {
     for (i = 0; i < ps->count && i < spawn; i++, p++) {
       if (!(p->flags & 1)) {
         p->flags |= 1;
-        p->pos.x = (float)rand() / RAND_MAX - 0.5f;
-        p->pos.y = (float)rand() * (ps->v00.y + 1.0f) / RAND_MAX + ps->v00.w;
-        p->pos.z = (float)rand() / RAND_MAX - 0.5f;
-        p->vel.x = (float)rand() * ps->v00.y * 2.0f / RAND_MAX - ps->v00.y;
+        p->pos.x = (float)rng_PresRand() / RAND_MAX - 0.5f;
+        p->pos.y = (float)rng_PresRand() * (ps->v00.y + 1.0f) / RAND_MAX + ps->v00.w;
+        p->pos.z = (float)rng_PresRand() / RAND_MAX - 0.5f;
+        p->vel.x = (float)rng_PresRand() * ps->v00.y * 2.0f / RAND_MAX - ps->v00.y;
         y = (p->pos.y - 55.0f) * ps->v00.z;
-        p->vel.y = y - ((float)rand() / RAND_MAX * 0.1f + 0.2f);
-        p->vel.z = (float)rand() / RAND_MAX * 0.05f +
+        p->vel.y = y - ((float)rng_PresRand() / RAND_MAX * 0.1f + 0.2f);
+        p->vel.z = (float)rng_PresRand() / RAND_MAX * 0.05f +
                    ((p->pos.y - 55.0f) + p->vel.y) * ps->v00.x + 0.4f;
         p->time = time;
         p->size = ps->size;
@@ -2078,15 +2079,15 @@ int d3t_EarthCB(D3PARTSYS *ps, unsigned long time) {
       frames = ps->tex->frames;
     for (i = 0, p = ps->particles; i < ps->count; i++, p++) {
       if (!(p->flags & 1)) {
-        p->r = (rand() & mask) + c.c.r;
-        p->g = (rand() & mask) + c.c.g;
-        p->b = (rand() & mask) + c.c.b;
+        p->r = (rng_PresRand() & mask) + c.c.r;
+        p->g = (rng_PresRand() & mask) + c.c.g;
+        p->b = (rng_PresRand() & mask) + c.c.b;
         p->frame = i % frames;
-        p->pos.x = (float)((float)rand() / RAND_MAX * 4.0) - 2.0f;
-        p->pos.y = (float)((float)rand() / RAND_MAX) * 1.5f;
-        p->pos.z = (float)((float)rand() / RAND_MAX * 4.0) - 2.0f;
+        p->pos.x = (float)((float)rng_PresRand() / RAND_MAX * 4.0) - 2.0f;
+        p->pos.y = (float)((float)rng_PresRand() / RAND_MAX) * 1.5f;
+        p->pos.z = (float)((float)rng_PresRand() / RAND_MAX * 4.0) - 2.0f;
         p->vel.x = D3T_RAND(ps->v10.x);
-        p->vel.y = (float)((float)rand() / RAND_MAX) * ps->v10.z + ps->v10.y;
+        p->vel.y = (float)((float)rng_PresRand() / RAND_MAX) * ps->v10.z + ps->v10.y;
         p->vel.z = D3T_RAND(ps->v10.x);
         len = (float)sqrt(p->vel.x * p->vel.x + p->vel.z * p->vel.z);
         if (len > ps->v10.x || len < ps->v10.x * 0.4) {
@@ -2095,7 +2096,7 @@ int d3t_EarthCB(D3PARTSYS *ps, unsigned long time) {
           p->vel.x = k * p->vel.x;
           p->vel.z = k * p->vel.z;
         }
-        p->start.x = (float)((rand() & 0x3f) + 0xc0);
+        p->start.x = (float)((rng_PresRand() & 0x3f) + 0xc0);
         p->size = D3T_RAND(ps->v00.x) + ps->size;
         p->time = time;
         p->flags |= 1;

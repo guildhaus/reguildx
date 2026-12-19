@@ -79,4 +79,25 @@ unsigned int netrec_Connect(void);
 int netrec_Recv(void *rx);
 void netrec_Send(void);
 
+/* The fast replay (the port's): a replay needs no wall time, everything it takes is in the recording. From the
+   connection on its game thread does not sleep (sdl3_Sleep returns at once: the clock moves only at the syncs, so a
+   sleep changes nothing the game sees). NODRAW=<level> (NODRAW alone: 3) leaves out the drawing, but for one frame
+   every NR_DRAW_MS of wall time: 1 the present (dd_Flip, which waits for the display's refresh), 2 the frame's 2D
+   drawing too (but the 2D animations and the fades still advance: a scene load waits for its fade's done flag, which
+   the drawing sets), 3 the 3D world's drawing too (d3_Render still collects and clips the frame's objects: their
+   surfaces, boxes and dirty bits are read by the game; a try that left out all of d3_Render went another way). The
+   window's events are pumped every frame as before. NODRAW works in a live game too (tools/netsim.zig --timescale).
+
+   The rendering's random draws (the particle systems' steps, the flickering lights) take their own generator
+   (rng_PresRand, rng.h): on rand(), which the copy's own AI draws from too, a replay without the rendering took
+   other numbers and its AI decided otherwise. */
+#define NR_DRAW_MS 2000
+/* nonzero when the frame draws the part of the given level (1 the present, 2 the 2D drawing, 3 the 3D world) */
+int netrec_Draws(int level);
+
+/* the replay's profile (the port's): the wall time since the last mark goes to the part, the sums are noted at the
+   end ("# replay: profile ...") */
+enum { NR_PROF_OUTSIDE, NR_PROF_TICKS, NR_PROF_LOGIC, NR_PROF_WORLD, NR_PROF_DRAW, NR_PROF_PRESENT, NR_PROF_PARTS };
+void netrec_Prof(int part);
+
 #endif
