@@ -3659,7 +3659,10 @@ void main_EndRound(void) {
           else if (ai_BTypesPtr[b->type].level == 3)
             weight += 8;
         }
-        if (ai_IsLocalMaster(&ai_Chars[k]) != 0 || ai_Chars[k].kind == AICHAR_FOREMAN) {
+        /* the port's: a foreman's renovation only on the machine that runs it (ai_IsLocalWorker, the owner's
+           share). Every machine renovated it, each with its own rand(), and charged its cost once per machine */
+        if (ai_IsLocalMaster(&ai_Chars[k]) != 0 ||
+            (ai_Chars[k].kind == AICHAR_FOREMAN && ai_IsLocalWorker(&ai_Chars[k]) != 0)) {
           if (gm_BuildingLevel(b) < util_Random(0x5a)) {
             cost = (float)gm_EquipmentValue(b, 100) * 0.005f;
             if (32.0f > cost)

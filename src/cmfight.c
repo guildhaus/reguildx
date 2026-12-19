@@ -3742,7 +3742,7 @@ void cm_FightEndDialog(G28REC *a) {
         rec->lootTakings += v;
       if (a->fight.attackerBld != -1) {
         b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        b->roundIncome += v;
+        cm_SendRoundIncome(b, v); /* the port's: on every machine (cm.c); only the attacker's machine runs this */
       }
     }
     for (i = 0; i < 3; i++) {
@@ -3830,7 +3830,7 @@ void cm_FightEndDialog(G28REC *a) {
         rec->lootTakings += v;
       if (a->fight.attackerBld != -1) {
         b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        b->roundIncome += v;
+        cm_SendRoundIncome(b, v); /* the port's: on every machine (cm.c); only the attacker's machine runs this */
       }
       wait = 1;
     } else if (n == 3) {
@@ -3889,13 +3889,16 @@ void cm_FightEndDialog(G28REC *a) {
           }
         }
       }
-      if (total != 0)
+      /* the port's: the bounty is paid and booked by one machine, the attacking player's, else (the attacker no
+         player's) the defender's, the only one that runs this then. Every machine of the fight paid it, and booked it
+         only in its own roundIncome */
+      if (total != 0 && cm_FightAttacker->kind != AICHAR_NETPLAYER)
         cm_SendMoveGoods(cm_FightAttacker->netId, -1, ai_OwnPlayer, total);
       else if (ai_PlayerId == cm_FightAttacker->id)
         io_PrintText(TXT_K_WEITERE_MELDUNGEN_KEIN_KOPFGELD);
-      if (a->fight.attackerBld != -1) {
+      if (a->fight.attackerBld != -1 && cm_FightAttacker->kind != AICHAR_NETPLAYER) {
         b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        b->roundIncome += total;
+        cm_SendRoundIncome(b, total); /* the port's: on every machine (cm.c) */
       }
       wait = 1;
     }
@@ -3945,7 +3948,7 @@ void cm_FightEndDialog(G28REC *a) {
         rec->lootTakings += v;
       if (a->fight.attackerBld != -1) {
         b = gm_BuildQuery(1, 1, a->fight.attackerBld);
-        b->roundIncome += v;
+        cm_SendRoundIncome(b, v); /* the port's: on every machine (cm.c); only the defender's machine runs this */
       }
       wait = 1;
     } else if (k == 3) {
