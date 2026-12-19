@@ -1298,6 +1298,7 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   unsigned int hash = 0;
   AICHAR *c;
   int i, n;
+  static unsigned char hdrBuf[0x10000]; /* the port's: the save header in memory (about 0xe200 bytes) */
 
   sv_FrameMask |= 0x20000;
   for (i = 0; i < 8; i++)
@@ -1314,13 +1315,17 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   strcpy(ls_stPathSave.path, name);
   ls_SaveSlot = cm_RequestedSaveSlot;
   ai_LoadScreenImage("Gamedata/cities/standard.scr");
-  sprintf(path, "Gamedata\\network\\%s.SAV", saveName);
-  h = vfs_Tfopen(path, "wb", vfs_Root);
+  /* the port's: the header is written to and read back from memory, not Gamedata\network\<saveName>.SAV (the
+     .SAV save below replaces that file anyway): copies of the game in one directory (netsim) wrote and read the one
+     file at once, so a copy could hash another's header, and a replay's hash differed from the recording's */
+  n = 0;
+  h = vfs_MemOpen(hdrBuf, sizeof(hdrBuf), "wn");
   if (h != 0) {
     ls_WriteSaveHeader(h, 5);
-    vfs_fclose(h);
+    n = vfs_fclose(h);
   }
-  h = vfs_Tfopen(path, "rb", vfs_Root);
+  h = n > 0 ? vfs_MemOpen(hdrBuf, (unsigned int)n, "rn") : 0;
+  memset(&hdr, 0, sizeof(hdr)); /* the port's: the hash takes the bytes the reader leaves (pad25), the stack's */
   if (h != 0) {
     ls_ReadSaveHeader(h, &hdr);
     hash = util_Hash((unsigned char *)&hdr, 0x78);

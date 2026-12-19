@@ -205,6 +205,9 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   ref = -1;
   k = 0;
   shot = (unsigned char *)mem_Alloc(0xe100, "ls:tmp");
+  memset(&hdr, 0, sizeof(hdr)); /* the port's: the player name is written as 0x20 bytes, the stack's after its end;
+                                    the network save's acknowledgement hashes them (ai_SaveNetworkGame), so a replay's
+                                    differed from the recording's */
   version = 0x1005a;
   ls_Version = 0x1005a;
   if (vfs_fwrite(&version, sizeof(version), 1, f) <= 0)
