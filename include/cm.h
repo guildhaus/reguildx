@@ -364,6 +364,10 @@ void cm_SendCancelParty(int partyId);              /* 0x4c5ef0 */
 int cm_SendCutsceneReady(
     void *p); /* 0x4c5f20, its send slot (cm_GetSlotState) */
 void cm_SendMoneyDelta(int charId, int delta);            /* 0x4c5f60 */
+/* the port's: adds v to the building's round takings (AIBLD.roundIncome) on every machine, a field delta */
+void cm_SendRoundIncome(AIBLD *b, int v);
+/* the port's: adds v to a bank's round interest (AIBLD.roundInterest) on every machine, a field delta */
+void cm_SendRoundInterest(AIBLD *b, int v);
 void cm_SendHeldRounds(int charId, int delta, int all);      /* 0x4c5fa0 */
 int cm_SendTradeMessage(AMTTRADE *p);            /* 0x4c5fe0 */
 void cm_SendAddSkill(int charId, int skill, int delta);       /* 0x4c6020 */

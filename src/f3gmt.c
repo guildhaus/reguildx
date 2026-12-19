@@ -5688,6 +5688,11 @@ float gm_ItemPrice(int item, unsigned char n) {
           txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * item]);
   }
   g->price = (int)(s * 0.06875f);
+  /* the port's: the cached price from the first call on. The computed value differs from it (the cache is
+     truncated, class 3 not x 1.5), so a price differed by which machine had asked for it before (the AI, a
+     panel): cm_ExMakeGoods books it on every machine (AIBLD.roundIncome, AIFIN.madeValue) */
+  if (g->price != 0)
+    return gm_ItemPrice(item, n);
   f = n * s * 0.01f;
   return f * 2.2f;
 }

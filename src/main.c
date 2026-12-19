@@ -4621,9 +4621,9 @@ void main_BeginPlayerRound(void) {
   }
   gm_UpdatePlayers();
   ord_AppendStatisticsRound();
-  if ((cm_NetFlags & CM_NET_MASTER) == 0 && NET_ONLINE())
-    gm_EndDayIncomes(2);
-  else {
+  if ((cm_NetFlags & CM_NET_MASTER) == 0 && NET_ONLINE()) {
+    /* the port's: gm_EndDayIncomes (2) runs when the master's CMSYS_DAY_INCOMES arrives (f3gm.c) */
+  } else {
     gv_SendCrimes();
     sv_PumpNet();
     Sleep(100);
@@ -4640,6 +4640,7 @@ void main_BeginPlayerRound(void) {
     sv_PumpNet();
     Sleep(100);
     gm_EndDayIncomes(3);
+    gm_SendDayIncomes(); /* the port's (f3gm.c) */
     gm_CharacterUpkeep();
     sv_PumpNet();
     Sleep(100);

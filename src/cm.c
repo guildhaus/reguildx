@@ -2138,6 +2138,22 @@ void cm_SendMoneyDelta(int charId, int delta) {
   m.money.delta = delta;
   cm_QueueSend(&m);
 }
+/* the port's: adds v to b's round takings on every machine. An event that books its takings runs on one machine
+   (the one of the owner, of the attacking player), so its own += left the other machines' roundIncome behind */
+
+void cm_SendRoundIncome(AIBLD *b, int v) {
+  cm_BeginFieldBlock(b, b->id);
+  cm_AddFieldValues(4, 1, (unsigned short)AI_FIELD(AIBLD, roundIncome), &v); /* with 0x16: added */
+  cm_SendFieldDeltas();
+}
+/* the port's: adds v to the bank b's round interest on every machine. Only the copy of a loan event on the machine
+   that made the loan charges it (he_RunKredit, AIJOB.opts 2), so its own += left the other machines behind */
+
+void cm_SendRoundInterest(AIBLD *b, int v) {
+  cm_BeginFieldBlock(b, b->id);
+  cm_AddFieldValues(4, 1, (unsigned short)AI_FIELD(AIBLD, roundInterest), &v); /* with 0x16: added */
+  cm_SendFieldDeltas();
+}
 /* 0x4c5fa0, sends message 0x5b: the heldRounds delta b of character a, with amt_ClearOfficesIfAll's all flag c
    (its handler 0x4ccb10 adds b to heldRounds, clamped 0..0xff) */
 
@@ -3801,6 +3817,9 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_ELECTION:
       hmt_SetPendingElection(msg.sys.arg[0]);
+      break;
+    case CMSYS_DAY_INCOMES: /* the port's */
+      gm_DayIncomesArrived();
       break;
     }
   }

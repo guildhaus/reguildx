@@ -223,6 +223,11 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
   ns_Float(r, fvalue, -1, a->fvalue);
 }
 
+/* the bits of AICHAR.flags1c8 a machine keeps for itself: "sent to work" of the daily routine (he_RunRoutine, which
+   runs on the master only), the round's "staff checked" / "done" of a master's AI (ai.c, on the machine that runs it,
+   ai_IsLocalMaster) and 0x10, the search for new deposits posted (ai.c, once per master); only that code reads them */
+#define NS_CHF_LOCAL (AI_CHF_SENT_TO_WORK | AI_CHF_STAFF_CHECKED | AI_CHF_MASTER_DONE | 0x10)
+
 static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "id", c->id);
   /* a human player is kind 6 on its own machine and 7 on the others: one kind here, the raw one local (ownKind) */
@@ -260,7 +265,6 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "bld2", (int)ns_BldId(c->bld2));
   ns_Int(r, "jobDays", c->jobDays);
   ns_PutObjects(r, "inventory", "invObjects", "invAmount", c->inventory);
-  ns_Int(r, "job", (int)ns_JobId(c->job));
   ns_Uint(r, "jobKind", c->jobKind);
   ns_Int(r, "picture", c->picture);
   ns_Int(r, "v190", c->v190);
@@ -273,13 +277,9 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "donated", c->donated);
   ns_Uint(r, "b1b0", c->b1b0);
   ns_Uint(r, "heldRounds", c->heldRounds);
-  ns_Hex(r, "flags1b4", c->flags1b4);
-  ns_Int(r, "budget", c->budget);
-  ns_Int(r, "prod", c->prodAll);
-  ns_Int(r, "target", c->target);
   ns_Uint(r, "formation", c->formation);
   ns_Uint(r, "b1c5", c->b1c5);
-  ns_Hex(r, "flags1c8", c->flags1c8);
+  ns_Hex(r, "flags1c8", c->flags1c8 & ~NS_CHF_LOCAL);
   ns_Hex(r, "flags1cc", c->flags1cc);
   ns_Float(r, "loyalty", -1, c->loyalty);
   ns_Ints(r, "worth", c->worth, 4);
@@ -303,6 +303,16 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "b216", c->b216);
   ns_Uint(r, "b217", c->b217);
   ns_Int(r, "partyId", c->partyId);
+  /* local: the job state of a worker or master (the event it works in, the order flags, budget, product, target),
+     which only the machine that runs it keeps (ai_IsLocalWorker / ai_IsLocalJob: the owner's share; sv.c sets job,
+     ai_ResetJob and main.c the budget there, with no message); the others hold the copy of the hire (cm_ExHire) */
+  ns_Int(r, "job", (int)ns_JobId(c->job));
+  ns_Hex(r, "flags1b4", c->flags1b4);
+  ns_Int(r, "budget", c->budget);
+  ns_Int(r, "prod", c->prodAll);
+  ns_Int(r, "target", c->target);
+  /* local: the bits of flags1c8 that one machine sets for itself with no message (NS_CHF_LOCAL) */
+  ns_Hex(r, "flags1c8.local", c->flags1c8 & NS_CHF_LOCAL);
   r->local = 0;
 }
 
@@ -319,7 +329,6 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "travel30", b->travel30);
   ns_Uint(r, "side", b->side);
   ns_Int(r, "saved35", b->saved35);
-  ns_Int(r, "budget", b->budget);
   ns_Int(r, "wageRate", b->wageRate);
   ns_Int(r, "workRate", b->workRate);
   ns_Int(r, "priceRate", b->priceRate);
@@ -357,6 +366,10 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Uint(r, "mainRoom", b->mainRoom);
   ns_Int(r, "prodScroll", b->prodScroll);
   ns_Int(r, "smokeEffect", b->smokeEffect);
+  /* local: the work budget, which the round change spreads over the buildings on every machine after the
+     renovations of the masters it runs (main_EndRound: those take their cost off first, with this machine's rand());
+     read by the AI of the machine that runs the master (ai.c, ai_IsLocalJob) and the owner's pages only */
+  ns_Int(r, "budget", b->budget);
   r->local = 0;
 }
 
@@ -372,6 +385,16 @@ static void ns_OfficeRow(NSROW *r, const AMTREC *o) {
 static void ns_PlayerRow(NSROW *r, const AIFIN *p) {
   ns_Uint(r, "w00", p->w00);
   ns_Str(r, "family", p->family, sizeof(p->family));
+  ns_Int(r, "taught", p->taught);
+  ns_Int(r, "saved68", p->saved68);
+  ns_Int(r, "officeSentences", p->officeSentences);
+  ns_Int(r, "saved70", p->saved70);
+  ns_Bytes(r, "jobByGroup", p->jobByGroup, sizeof(p->jobByGroup));
+  ns_Int(r, "savedA8", p->savedA8);
+  /* local: the round's money statistics and their totals. Each machine keeps its own player's: main_RoundReport rolls
+     and clears only that record, the mission conditions read only it, and its sums are partly booked by the player's
+     own pages (the spies, carts, upgrades) and events (burglaries, gangs, ransoms) with no message */
+  r->local = 1;
   ns_Int(r, "burglaryTakings", p->burglaryTakings);
   ns_Int(r, "gangTakings", p->gangTakings);
   ns_Int(r, "lootTakings", p->lootTakings);
@@ -385,12 +408,6 @@ static void ns_PlayerRow(NSROW *r, const AIFIN *p) {
   ns_Int(r, "customerPaid", p->customerPaid);
   ns_Int(r, "cartSpent", p->cartSpent);
   ns_Int(r, "buildPaid", p->buildPaid);
-  ns_Int(r, "taught", p->taught);
-  ns_Int(r, "saved68", p->saved68);
-  ns_Int(r, "officeSentences", p->officeSentences);
-  ns_Int(r, "saved70", p->saved70);
-  ns_Bytes(r, "jobByGroup", p->jobByGroup, sizeof(p->jobByGroup));
-  ns_Int(r, "savedA8", p->savedA8);
   /* local: the odds of the dice and poker games, which the round change sets on the player's own machine only (and
      only that machine's games read); not the camera at all (camAngle, camPos, camRot: each player's own view) */
   r->local = 1;

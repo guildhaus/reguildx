@@ -125,6 +125,8 @@ int gm_TitleNumberGroup(int n); /* 0x504350, the group of the title number n */
 int gm_HasBuilding(int p);      /* 0x5049c0 */
 void gm_EndDayIncomes(
     unsigned flags); /* 0x4fabe0, the end of the day for the income histories */
+void gm_SendDayIncomes(void);    /* the port's: the master's day end income clears for every machine (CMSYS_DAY_INCOMES) */
+void gm_DayIncomesArrived(void); /* the port's: their handler */
 void gm_DailyCharacters(void); /* 0x4fc920, the daily step of all characters */
 void gm_UpdatePlayers(void);   /* 0x4feb30 */
 void gm_CharacterUpkeep(

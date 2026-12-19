@@ -4000,7 +4000,7 @@ void he_RunGang(AIJOB *e) {
       sum = gm_PlayerFactor(sum, ai_OwnPlayer);
       amt = (int)((gm_BuildingSkill(s, 1, 1) * 0.01f + 1.0f) * sum);
       cm_SendMoveGoodsUnchecked(leader->netId, -1, ai_OwnPlayer, amt);
-      s->roundIncome += amt;
+      cm_SendRoundIncome(s, amt); /* the port's: on every machine (cm.c) */
       if (leader->kind == AICHAR_PLAYER) {
         fin = gm_PlayerRecord(leader);
         if (fin != 0)
@@ -4099,7 +4099,7 @@ void he_RunProtectionAsk(AIJOB *e) {
                                 q->protectionAmount);
       if (q->protectionHome != -1) {
         home = gm_BuildQuery(1, 1, q->protectionHome);
-        home->roundIncome += q->protectionAmount;
+        cm_SendRoundIncome(home, q->protectionAmount); /* the port's: on every machine (cm.c) */
       }
     } else if (d2_ClickId == 1) {
       e->stage = 3;
@@ -4224,7 +4224,7 @@ void he_RunProtection(AIJOB *e) {
                                 e->protectionAmount);
       if (e->protectionHome != -1) {
         home = gm_BuildQuery(1, 1, e->protectionHome);
-        home->roundIncome += e->protectionAmount;
+        cm_SendRoundIncome(home, e->protectionAmount); /* the port's: on every machine (cm.c) */
       }
       e->end = ai_Time_rec;
       e->start = ai_Time_rec;

@@ -4057,13 +4057,13 @@ void he_RunKredit(AIJOB *e) {
           n = (int)due;
           txt_Format(text2, TXT_MN_KREDITE_EVENTS_ZINS_PFAENDUNG, n);
           paid = ai_LiquidateAssets(b->id, partner, n, text2);
-          b->roundInterest += paid;
+          cm_SendRoundInterest(b, paid); /* the port's: on every machine (cm.c) */
           if (AICHAR_IS_HUMAN(owner->kind))
             he_ShowNews(l->loanPartner, -1, text2, 0, 0x5ff, 0);
         } else {
           cm_SendMoveGoodsUnchecked(b->id, l->loanPartner, ai_OwnPlayer,
                                     (int)due);
-          b->roundInterest += due;
+          cm_SendRoundInterest(b, (int)due); /* the port's: on every machine (cm.c) */
         }
       } else {
         sprintf(dbg, "he_RunKredit(): Could not find GebaeudeId '%i'",
@@ -6070,7 +6070,7 @@ void he_RunRansomDemand(AIJOB *ev) {
         cm_SendFieldDeltas();
         if (fin != 0)
           fin->ransomTakings += x->ransomDemandRansom;
-        b->roundIncome += x->ransomDemandRansom;
+        cm_SendRoundIncome(b, x->ransomDemandRansom); /* the port's: on every machine (cm.c) */
       }
       ev->stage = 3;
     } else if (d2_ClickId == 1) {
@@ -6114,7 +6114,7 @@ void he_RunRansomDemand(AIJOB *ev) {
       fin = gm_PlayerRecord(master);
       if (fin != 0)
         fin->ransomTakings += x->ransomDemandRansom;
-      b->roundIncome += x->ransomDemandRansom;
+      cm_SendRoundIncome(b, x->ransomDemandRansom); /* the port's: on every machine (cm.c) */
       ev->stage = 3;
       return;
     }
@@ -6409,7 +6409,7 @@ void he_RunBurglary(AIJOB *ev) {
       fin = gm_PlayerRecord(master);
       if (fin != 0)
         fin->burglaryTakings += money;
-      g->roundIncome += money;
+      cm_SendRoundIncome(g, money); /* the port's: on every machine (cm.c) */
       if (AICHAR_IS_HUMAN(master->kind)) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_SPIELERVERSUCH_GELUNGEN,
@@ -7000,7 +7000,7 @@ void he_RunAttack(AIJOB *ev) {
         b = gm_BuildQuery(1, 1, ev->raidTarget);
         loot = cm_LootStock(b, home, &ai_Chars[ev->chr], &ai_Chars[b->owner]);
         if (home != 0)
-          home->roundIncome += loot;
+          cm_SendRoundIncome(home, loot); /* the port's: on every machine (cm.c) */
         txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_OPFER, b, loot);
         he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0,
                                b->id, -1, 0, (char *)0);

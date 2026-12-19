@@ -1803,6 +1803,18 @@ void he_AllocGraveyardWorkers(AIJOB *e) {
   e->clock60 = e->end;
 }
 
+/* the port's: whether this machine runs the workers of the graveyard b. Every machine has its own event (main.c posts
+   it to the own player), and each acted on every graveyard: it read the job state its machine does not keep (job,
+   flags1b4, kept by the machine that runs the worker, ai_IsLocalWorker) and every machine sent the theft, so the
+   graveyard was robbed once per machine. Now the machine of the owner's share does, an unowned one the master's */
+static int he_GraveyardRunsHere(AIBLD *b) {
+  if (!NET_ONLINE())
+    return 1;
+  if (b->owner == 0xffff)
+    return (cm_NetFlags & CM_NET_MASTER) != 0;
+  return ai_Chars[b->owner].netId % ai_NumPlayers == ai_NetPlayer;
+}
+
 /* 0x572bf0, the run handler of the graveyard workers' event 0x93 (alloc 0x572b90, first due at 6:00), a four-stage
    cycle over every graveyard building (gm_BuildQuery (1, 5, 0x1d)): -2 / -1 free the event. Stage 0, for each owned
    graveyard: its workers (the characters whose bld is it) are tested against 0.75 + 0.0025 * the building's skill
@@ -1831,6 +1843,8 @@ void he_RunGraveyardWorkers(AIJOB *e) {
           if (ch->id != 0xffff && ch->bld == bld)
             chars[n++] = ch;
         }
+        if (!he_GraveyardRunsHere(bld)) /* the port's: another machine runs it */
+          n = 0;
         i = 0;
         if (n > 0) {
           AIMSG msg;
@@ -1878,6 +1892,8 @@ void he_RunGraveyardWorkers(AIJOB *e) {
         if (ch->id != 0xffff && ch->bld == bld)
           chars[n++] = ch;
       }
+      if (!he_GraveyardRunsHere(bld)) /* the port's: another machine runs it */
+        n = 0;
       gm_BuildingSkill(bld, 0x15, 1);
       for (i = 0; i < n; i++) {
         ch = chars[i];
