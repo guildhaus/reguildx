@@ -5,6 +5,9 @@
 #include <string.h>
 #include "tr.h"
 #include "mem.h"
+#ifdef REGUILD_TARGET_tl
+#include "netrec.h"
+#endif
 
 #ifndef REGUILD_TARGET_server /* server.dll has no record table: neither the marker strings nor tr_startup / tr_shutdown */
 char *tr_Key1 = "*bRaIn DeaD%&"; /* 0x5f8fd0 */
@@ -79,7 +82,11 @@ float util_RandomF2(void) {
 #endif
 /* 0x42ec80, server:0x100086b0, seeds the C runtime random generator with the current time (timeGetTime, ms) */
 
+#ifdef REGUILD_TARGET_tl
+void util_Randomize(void) { srand(netrec_Clock()); } /* the port's netrec_Clock (netrec.h) */
+#else
 void util_Randomize(void) { srand(timeGetTime()); }
+#endif
 /* 0x42ec90, server:0x100086c0, seeds the C run-time random generator */
 
 void util_Seed(unsigned int seed) { srand(seed); }

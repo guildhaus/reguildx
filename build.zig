@@ -319,6 +319,9 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
         "-fno-strict-aliasing", // the code type-puns
         "-fwrapv", // and relies on wrapping arithmetic
         "-fno-delete-null-pointer-checks",
+        // the port's: a local read before it is set is 0, not what the stack held (the same on every machine and in
+        // a replay of a recorded network game: the messages built on the stack carry no leftovers, include/netrec.h)
+        "-ftrivial-auto-var-init=zero",
         "-fno-auto-import", // extern data is addressed directly (no .refptr indirection: no data comes from a DLL)
         // Loose typing MSVC 6 accepted with a warning; modern clang rejects it by default.
         "-Wno-error=incompatible-pointer-types",

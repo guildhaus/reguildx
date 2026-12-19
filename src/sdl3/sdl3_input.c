@@ -14,6 +14,7 @@
 #include "sdl3_internal.h"
 #include "sdl3_platform.h"
 #include "dik.h"
+#include "netrec.h"
 
 #define SDL3_INPUT_QUEUE 128 /* records per device */
 
@@ -157,6 +158,8 @@ void sdl3_InputEvent(const SDL_Event *e) {
   unsigned char dik;
   int b, v;
 
+  if (netrec_Clocked())
+    return; /* a recorded or replayed network game takes no input (netrec.h) */
   switch (e->type) {
   case SDL_EVENT_KEY_DOWN:
     dik = sdl3_DikOfScancode(e->key.scancode);
@@ -272,6 +275,13 @@ void sdl3_GetMousePos(int *x, int *y) {
 
   if (sdl3_Window == NULL) {
     *x = *y = 0;
+    return;
+  }
+  /* a recorded or replayed network game takes no input (netrec.h): the cursor stays in the frame's middle */
+  if (netrec_Clocked()) {
+    sdl3_GetFrame(&r, &fw, &fh);
+    *x = fw / 2;
+    *y = fh / 2;
     return;
   }
   /* the screen's cursor against the window's client area (outside it too, as GetCursorPos / ScreenToClient gave:

@@ -18,6 +18,7 @@
 #include <SDL3/SDL_main.h>
 #include "sdl3_platform.h"
 #include "sdl3_internal.h"
+#include "netrec.h"
 
 extern int main_QuitProgram;
 void main_ActivateApp(int active);
@@ -159,6 +160,7 @@ void sdl3_HandleEvent(const SDL_Event *e) {
 int sdl3_PumpEvents(void) {
   SDL_Event e;
 
+  netrec_Pump(); /* a recorded or replayed network game's clock (netrec.h) */
   while (SDL_PollEvent(&e))
     sdl3_HandleEvent(&e);
   return 1;

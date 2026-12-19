@@ -1,5 +1,6 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
-//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [game arguments...]`
+//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--seed N]
+//! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MULTI AUTOPLAY NETSUMDETAIL NETTRACE, so
@@ -11,7 +12,10 @@
 //! --ignore is passed on), and the exit code is netsum-diff's: 0 the logs agree, 1 they differ, 2 an error.
 //!
 //! --record makes every game record the messages it receives (NETRECORD, include/netrec.h) to netrec-p<k>.rec in the
-//! run directory, for a replay: `zig build netreplay -- netrec-p<k>.rec` (tools/netreplay.zig).
+//! run directory, for a replay: `zig build netreplay -- netrec-p<k>.rec` (tools/netreplay.zig). A recorded game is
+//! seeded, so that it can be run again alike: player k gets SEED=<N+k> (--seed N, default 1; the host's is the
+//! game's seed, every copy's the seed of its own rand(), include/netrec.h). --seed seeds a game without --record
+//! too; a SEED= among the game arguments is passed to every game instead.
 //!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
@@ -32,6 +36,7 @@ const Options = struct {
     timeout_s: u32 = 0,
     ignore: ?[]const u8 = null,
     record: bool = false,
+    seed: ?u32 = null,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -80,6 +85,9 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             o.ignore = args[i];
         } else if (std.mem.eql(u8, a, "--record")) {
             o.record = true;
+        } else if (std.mem.eql(u8, a, "--seed") and has_value) {
+            i += 1;
+            o.seed = try std.fmt.parseInt(u32, args[i], 0);
         } else {
             try o.game_args.append(arena, a);
         }
@@ -108,10 +116,14 @@ const Game = struct {
     }
 };
 
-/// the game.ini text with the value of key in section replaced (only an existing key; else the text as it is)
+/// the game.ini text with the value of key in section replaced; a key the section lacks is put first in it (no such
+/// section: the text as it is)
 fn setIniValue(arena: Allocator, ini: []const u8, section: []const u8, key: []const u8, value: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     var in_section = false;
+    var replaced = false;
+    var after_header: ?usize = null; // where the section's first line starts in out
+    var cr = false; // the section header's line ends with \r
     var lines = std.mem.splitScalar(u8, ini, '\n');
     var first = true;
     while (lines.next()) |line| {
@@ -120,26 +132,51 @@ fn setIniValue(arena: Allocator, ini: []const u8, section: []const u8, key: []co
         const t = std.mem.trim(u8, line, " \t\r");
         if (t.len > 1 and t[0] == '[') {
             in_section = std.ascii.eqlIgnoreCase(std.mem.trim(u8, t[1 .. t.len - 1], " "), section);
+            if (in_section and after_header == null) {
+                try out.appendSlice(arena, line);
+                after_header = out.items.len + 1;
+                cr = std.mem.endsWith(u8, line, "\r");
+                continue;
+            }
         } else if (in_section) {
             if (std.mem.indexOfScalar(u8, t, '=')) |eq| {
                 if (std.ascii.eqlIgnoreCase(std.mem.trim(u8, t[0..eq], " "), key)) {
                     try out.print(arena, "{s}={s}{s}", .{ key, value, if (std.mem.endsWith(u8, line, "\r")) "\r" else "" });
+                    replaced = true;
                     continue;
                 }
             }
         }
         try out.appendSlice(arena, line);
     }
+    if (!replaced) if (after_header) |at| {
+        const add = try std.fmt.allocPrint(arena, "{s}={s}{s}\n", .{ key, value, if (cr) "\r" else "" });
+        if (at > out.items.len) {
+            // the header was the last line
+            try out.append(arena, '\n');
+            try out.appendSlice(arena, add[0 .. add.len - 1]);
+        } else try out.insertSlice(arena, at, add);
+    };
     return out.items;
 }
 
-/// netsim-p<k>.ini: the run's game.ini with the player name Spieler<k+1>
+/// netsim-p<k>.ini: the run's game.ini with the player name Spieler<k+1> and the coat of arms k. Each its own coat:
+/// the server gives a player whose coat is taken a free one, which the lobby then writes back to the file, so a
+/// replay of the recording (which reads the file again) would join with another coat than the recording did
 fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize) ![]const u8 {
     const ini = try dir.readFileAlloc(io, "game.ini", arena, .unlimited);
     const name = try std.fmt.allocPrint(arena, "netsim-p{d}.ini", .{k});
-    const text = try setIniValue(arena, ini, "Network", "Name", try std.fmt.allocPrint(arena, "Spieler{d}", .{k + 1}));
+    const named = try setIniValue(arena, ini, "Network", "Name", try std.fmt.allocPrint(arena, "Spieler{d}", .{k + 1}));
+    const text = try setIniValue(arena, named, "Network", "Wappen", try std.fmt.allocPrint(arena, "{d}", .{k}));
     try dir.writeFile(io, .{ .sub_path = name, .data = text });
     return name;
+}
+
+/// player k's SEED=: --seed N (default 1 with --record) plus k; none when the game arguments have their own
+fn seedOf(o: *const Options, k: usize) ?u32 {
+    for (o.game_args.items) |a| if (std.ascii.startsWithIgnoreCase(a, "SEED=")) return null;
+    const base = o.seed orelse if (o.record) @as(u32, 1) else return null;
+    return base +% @as(u32, @intCast(k));
 }
 
 fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, exe: []const u8, role: []const u8, o: *const Options) !Game {
@@ -147,6 +184,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
+    if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     try argv.appendSlice(arena, o.game_args.items);
     const child = try std.process.spawn(io, .{ .argv = argv.items,
         .cwd = .{ .path = run_dir },
@@ -302,4 +340,13 @@ test "setIniValue replaces the key of its section only" {
     defer arena.deinit();
     const ini = "[General]\r\nName=a\r\n[Network]\r\nServer=x\r\nname=Mortymus\r\n";
     try std.testing.expectEqualStrings("[General]\r\nName=a\r\n[Network]\r\nServer=x\r\nName=Spieler2\r\n", try setIniValue(arena.allocator(), ini, "Network", "Name", "Spieler2"));
+}
+
+test "setIniValue puts a missing key first in its section" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try std.testing.expectEqualStrings("[General]\r\nName=a\r\n[Network]\r\nWappen=1\r\nServer=x\r\n", try setIniValue(a, "[General]\r\nName=a\r\n[Network]\r\nServer=x\r\n", "Network", "Wappen", "1"));
+    try std.testing.expectEqualStrings("[Network]\nWappen=1", try setIniValue(a, "[Network]", "Network", "Wappen", "1"));
+    try std.testing.expectEqualStrings("[Other]\nx=1\n", try setIniValue(a, "[Other]\nx=1\n", "Network", "Wappen", "1"));
 }

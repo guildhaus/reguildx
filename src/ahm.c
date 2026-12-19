@@ -14,6 +14,7 @@
 #include "main.h"
 #include "mem.h"
 #include "tr.h"
+#include "netrec.h"
 
 extern AICHAR ai_Chars[768]; /* 0x770b80, the characters (f3gmt.c) */
 
@@ -126,7 +127,7 @@ void ahm_ShufflePlayers(int init) {
   unsigned int t;
 
   if (init != 0)
-    ai_WalkSeed.seed16 = (unsigned short)(timeGetTime() % 0x7fff) + 1;
+    ai_WalkSeed.seed16 = (unsigned short)(netrec_Clock() % 0x7fff) + 1; /* the port's netrec_Clock (netrec.h) */
   srand(ai_WalkSeed.seed & 0xffff);
   ahm_ShuffleTable();
   if (init != 0) {

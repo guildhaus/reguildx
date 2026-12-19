@@ -5,14 +5,11 @@
 #include "tb.h"
 #include "err.h"
 
-/* 0x42e7b0, the multimedia timer callback. */
-void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
-                           DWORD dw2) {
+/* the port's: one tick of the time base (the callback's work, tb_TimerProc), on the timer's thread, or with
+   tb_Deferred on the game's thread (netrec.c) */
+void tb_Tick(void) {
   int i;
 
-  if (tb_Busy)
-    return;
-  tb_Busy = 1;
   tb_Calls++;
   if (!tb_Paused) {
     for (i = 0; i < 32; i++)
@@ -29,6 +26,18 @@ void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
     } else
       d3_Time++;
   }
+}
+/* 0x42e7b0, the multimedia timer callback. The port's tb_Deferred: the tick is only counted (tb_Pending), the
+   game's thread runs it (netrec.c: a recorded or replayed network game sees its clock move at the same points) */
+void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
+                           DWORD dw2) {
+  if (tb_Busy)
+    return;
+  tb_Busy = 1;
+  if (tb_Deferred)
+    InterlockedIncrement(&tb_Pending);
+  else
+    tb_Tick();
   if (tb_OneShot)
     tb_Timer = timeSetEvent(tb_Delay, tb_Caps.wPeriodMin + 5, tb_TimerProc, 0,
                             TIME_ONESHOT);
@@ -129,3 +138,5 @@ int tb_SlowCount = 0; /* 0x6333ec */
 TIMECAPS tb_Caps;     /* 0xfe7a80 */
 UINT tb_Delay;        /* 0xfe7a88 */
 TBFUNC tb_Functions[32];  /* 0xfe7aa0 */
+volatile int tb_Deferred = 0; /* the port's: the game's thread runs the ticks (tb_Tick), see tb_TimerProc */
+volatile LONG tb_Pending = 0; /* the port's: the ticks counted for it since it last took them */

@@ -29,13 +29,25 @@
    with the same content, else to its n-th send of that type when the recorded send was the n-th, else to a spare
    slot far from those in use (the handler still sees an own message; no waiting send gets a foreign state).
 
-   The file: "RGXNREC1", then little-endian u32 fields: version (1), ai_GameFlags, ai_NumPlayers, the size of
-   cm_GameNet and its bytes, the length of the (upper-cased) command line and its bytes. Then records, each a byte
-   kind, u32 poll, u16 length and that many bytes of the message (a G17MSG from its type, as the network carried
-   it): 'R' a message received, 'S' a message this machine queued to send (a part of a split one too). A replay
-   compares its own sends with them, the n-th of a type with the recorded n-th: the first of each kind of
-   difference (another slot, size or content, more than recorded) is noted in its checksum log ("# replay: ..."),
-   the counts when it ends. */
+   What else a copy's own code depends on, made the same in a replay (from the connection on, its first send or
+   poll): rand(), the game thread's local generator its own AI draws from, is seeded then (SEED=<n> gives this
+   copy's seed, else the clock; the recording keeps it), and so are the clock values the code seeds with
+   (netrec_Clock). The time base: the timer thread no longer moves d3_Time (tb.c, tb_Deferred), the game's thread
+   takes the ticks at its syncs (every poll and every frame's event pump, netrec_Pump), and the recording holds how
+   many it took at which sync; a replay takes them at the same syncs, so its frames, polls and timeouts fall where
+   the recording's did. The window's input (keys, buttons, the cursor) is left out from then on (netrec_Clocked):
+   a background window's cursor would otherwise steer the hover picks.
+
+   The file: "RGXNREC1", then little-endian u32 fields: version (2), ai_GameFlags, ai_NumPlayers, the size of
+   cm_GameNet and its bytes, the length of the (upper-cased) command line and its bytes, the seed of rand(), and
+   the time base at the start (d3_Time, tb_Calls, tb_AnimTick, tb_OddTick, tb_SlowCount). Then records, each a
+   byte kind, u32 poll, u16 length and that many bytes: 'R' a message received, 'S' a message this machine queued
+   to send (a part of a split one too), each a G17MSG from its type as the network carried it; 'T' the time base's
+   ticks taken (u32), its u32 the sync's number instead of the poll. A replay compares its own sends with the
+   recorded ones, the n-th of a type with the recorded n-th: the sends that differ (more than recorded, another
+   size, content or slot) and those it did not make are counted, the first noted in its checksum log ("# replay:
+   ...", with its poll: the earliest sign of another path), the first 20 traced; it ends with exit code 0 when all
+   were equal and the clock steps fell at their syncs, 4 when not. */
 #ifndef NETREC_H
 #define NETREC_H
 
@@ -52,6 +64,14 @@ void netrec_Poll(void);
 void netrec_Received(const void *msg);
 /* a message was queued to send (the record; a replay compares it) */
 void netrec_Sent(const void *msg);
+
+/* the frame's sync point (sdl3_PumpEvents): the game's thread takes the time base's ticks (see above) */
+void netrec_Pump(void);
+/* nonzero while a record or replay runs the time base (from the connection on): the window's input is left out */
+int netrec_Clocked(void);
+/* the clock for a seed of this copy's own (timeGetTime()); seeded (SEED=, a record or replay) a value of the seed
+   and d3_Time, the same in a replay */
+unsigned long netrec_Clock(void);
 
 /* the replay's network (net.c): the fake connection, the next message due in this poll (copied to rx, 1; 0: none
    due), a send (dropped) */

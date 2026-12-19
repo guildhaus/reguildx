@@ -3481,7 +3481,7 @@ void main_EndRound(void) {
   gm_FindRichest(&rid, &k);
   k = 0;
   sysmsg.clock0 = clk.year;
-  sysmsg.tick = timeGetTime();
+  sysmsg.tick = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
   q = cm_SendExSysMessage(CMSYS_WEATHER, &sysmsg);
   while (cm_GetSlotState(q) == CM_SLOT_PENDING)
     sv_PumpNet();

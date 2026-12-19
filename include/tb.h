@@ -30,11 +30,14 @@ extern int tb_SlowCount;    /* 0x6333ec */
 extern TIMECAPS tb_Caps;    /* 0xfe7a80 */
 extern UINT tb_Delay;       /* 0xfe7a88 */
 extern TBFUNC tb_Functions[32]; /* 0xfe7aa0 */
+extern volatile int tb_Deferred; /* the port's: the timer only counts its ticks in tb_Pending (netrec.c runs them) */
+extern volatile LONG tb_Pending; /* the port's */
 
 void err_Message(char *text); /* 0x4222b0 */
 
 void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
                            DWORD dw2);                  /* 0x42e7b0 */
+void tb_Tick(void); /* the port's: one tick of the time base (the timer callback's work) */
 int tb_Init(UINT delay, int oneshot);                   /* 0x42e8c0 */
 void tb_Exit(void);                                     /* 0x42e940 */
 int tb_OpenFunction(TBPROC proc, unsigned long period); /* 0x42e970 */

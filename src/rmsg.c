@@ -2,6 +2,7 @@
 #include <string.h>
 #include <windows.h>
 #include "rmsg.h"
+#include "netrec.h"
 #include "ahm.h"
 #include "amt.h"
 #include "anm.h"
@@ -1941,7 +1942,7 @@ int ai_PostRandomMessages(int n, int id) {
   AIMSG msg;
 
   k = ai_NextRandom(n + 1);
-  ai_RandomSeed = timeGetTime();
+  ai_RandomSeed = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_RANDOM_EVENT;
   msg.to = id;

@@ -14,15 +14,38 @@
 #include "net.h"
 #include "netsum.h"
 #include "netrec.h"
+#include "main.h" /* main_Seed */
+#include "tb.h"   /* the time base: d3_Time, tb_Tick */
 
 #define NR_MAGIC "RGXNREC1"
-#define NR_VERSION 1
+#define NR_VERSION 2
+#define NR_CLOCKS 5 /* the time base's state at the start: d3_Time, tb_Calls, tb_AnimTick, tb_OddTick, tb_SlowCount */
 #define NR_MAXLEN ((int)offsetof(G17MSG, prev)) /* a message's bytes as the network carries them, at most */
 
 enum { NR_OFF, NR_RECORD, NR_REPLAY };
 
 static int nr_Mode;
 static unsigned int nr_Polls; /* the polls since the connection (cm_ReceiveMessages while it is open) */
+
+/* ---- the start: the local generator and the clock ----------------------------------------------------------- */
+
+static int nr_Begun;              /* the connection is there (its first send or poll) */
+static int nr_Seeded;             /* rand() was seeded with nr_LocalSeed then (netrec_Clock) */
+static int nr_Clocked;            /* the time base runs on the game's thread, by the recording (netrec_Clocked) */
+static unsigned int nr_LocalSeed; /* this copy's seed of rand() */
+static unsigned int nr_Clock[NR_CLOCKS];
+static unsigned int nr_Syncs;     /* the points where the game's thread took the timer's ticks (nr_Sync) */
+
+static void nr_ReadClock(unsigned int *c) {
+  c[0] = d3_Time;
+  c[1] = (unsigned int)tb_Calls;
+  c[2] = (unsigned int)tb_AnimTick;
+  c[3] = (unsigned int)tb_OddTick;
+  c[4] = (unsigned int)tb_SlowCount;
+}
+
+/* SEED=<n> to this copy's seed of rand(): spread, and never 0 */
+static unsigned int nr_Mix(unsigned int seed) { return seed * 0x9e3779b1u + 0x7f4a7c15u; }
 
 /* ---- the record ---------------------------------------------------------------------------------------------- */
 
@@ -52,24 +75,31 @@ static void nr_Start(void) {
   n = (unsigned int)strlen(nr_Cmd);
   nr_PutU32(n);
   fwrite(nr_Cmd, n, 1, nr_File);
+  nr_PutU32(nr_LocalSeed);
+  for (n = 0; n < NR_CLOCKS; n++)
+    nr_PutU32(nr_Clock[n]);
   netsum_Trace("netrec: records to %s (game flags 0x%x, %d players)", nr_Path, ai_GameFlags, ai_NumPlayers);
+}
+
+static void nr_WriteRaw(char kind, unsigned int at, const void *data, unsigned short len) {
+  if (!nr_Started)
+    nr_Start();
+  if (nr_File == 0)
+    return;
+  fputc(kind, nr_File);
+  nr_PutU32(at);
+  fwrite(&len, 2, 1, nr_File);
+  fwrite(data, len, 1, nr_File);
+  nr_Dirty = 1;
 }
 
 static void nr_Write(char kind, const void *msg) {
   const G17MSG *m = msg;
   unsigned short len = m->size;
 
-  if (!nr_Started)
-    nr_Start();
-  if (nr_File == 0)
-    return;
   if (len > NR_MAXLEN)
     len = NR_MAXLEN;
-  fputc(kind, nr_File);
-  nr_PutU32(nr_Polls);
-  fwrite(&len, 2, 1, nr_File);
-  fwrite(msg, len, 1, nr_File);
-  nr_Dirty = 1;
+  nr_WriteRaw(kind, nr_Polls, msg, len);
 }
 
 /* ---- the replay ---------------------------------------------------------------------------------------------- */
@@ -102,12 +132,17 @@ typedef struct NRBYTYPE {
 static NRBYTYPE nr_SentByType[0x100];
 
 static unsigned char *nr_Data; /* the whole file */
-static NRREC *nr_Recv, *nr_Sent;
-static int nr_NRecv, nr_NSent;
-static int nr_RecvPos, nr_SentPos;
+static NRREC *nr_Recv, *nr_Sent, *nr_Ticks;
+static int nr_NRecv, nr_NSent, nr_NTicks;
+static int nr_RecvPos, nr_SentPos, nr_TickPos;
 static unsigned int nr_GameFlags, nr_Players;
-/* the comparison of the replay's own sends with the recorded ones */
+/* the comparison of the replay's own sends with the recorded ones: by kind of difference, the sends that differ
+   at all, the poll of the first; the recorded sends the replay did not make (at its end) */
 static int nr_Sends, nr_SlotDiffs, nr_SizeDiffs, nr_ContentDiffs, nr_ExtraSends;
+static int nr_DiffSends, nr_MissingSends;
+static unsigned int nr_FirstDiffPoll;
+/* the clock: the syncs whose ticks came at another sync than recorded (the replay took another path) */
+static int nr_ClockDiffs;
 static int nr_Answers, nr_Remapped, nr_Unanswered; /* the answers to own sends, given to another slot, to none */
 static int nr_ByContent;                          /* the answers matched to an own send by their content */
 
@@ -159,8 +194,12 @@ static void nr_Load(void) {
   p += n;
   n = nr_GetU32(p);
   p += 4 + n;
-  if (p > end)
+  if (p + 4 * (1 + NR_CLOCKS) > end)
     nr_Fail("its header is cut off");
+  nr_LocalSeed = nr_GetU32(p);
+  for (n = 0; n < NR_CLOCKS; n++)
+    nr_Clock[n] = nr_GetU32(p + 4 + 4 * n);
+  p += 4 * (1 + NR_CLOCKS);
   /* the recorded sends' type and count by slot, while the records are indexed */
   slotType = malloc(sizeof(short) * CM_SEND_SLOTS);
   slotNth = malloc(sizeof(int) * CM_SEND_SLOTS);
@@ -169,7 +208,7 @@ static void nr_Load(void) {
   /* two passes: count, then index */
   for (i = 0; i < 2; i++) {
     const unsigned char *q = p;
-    int nr = 0, ns = 0;
+    int nr = 0, ns = 0, nt = 0;
 
     while (q + 7 <= end) {
       unsigned short len = (unsigned short)(q[5] | (q[6] << 8));
@@ -201,6 +240,10 @@ static void nr_Load(void) {
         if (i == 1)
           nr_Sent[ns] = r;
         ns++;
+      } else if (q[0] == 'T' && len == 4) {
+        if (i == 1)
+          nr_Ticks[nt] = r;
+        nt++;
       }
       q += 7 + len;
     }
@@ -210,9 +253,11 @@ static void nr_Load(void) {
         slotType[n] = -1;
       nr_NRecv = nr;
       nr_NSent = ns;
+      nr_NTicks = nt;
       nr_Recv = malloc(sizeof(NRREC) * (size_t)(nr + 1));
       nr_Sent = malloc(sizeof(NRREC) * (size_t)(ns + 1));
-      if (nr_Recv == 0 || nr_Sent == 0)
+      nr_Ticks = malloc(sizeof(NRREC) * (size_t)(nt + 1));
+      if (nr_Recv == 0 || nr_Sent == 0 || nr_Ticks == 0)
         nr_Fail("no memory for its index");
     }
   }
@@ -228,26 +273,49 @@ static void nr_Load(void) {
 
     t->rec[t->n++] = &nr_Sent[i];
   }
-  netsum_Trace("replay: %s: game flags 0x%x, %u players, %d messages received, %d sent, %u polls", nr_Path,
-               nr_GameFlags, nr_Players, nr_NRecv, nr_NSent, nr_NRecv > 0 ? nr_Recv[nr_NRecv - 1].poll : 0);
+  netsum_Trace("replay: %s: game flags 0x%x, %u players, %d messages received, %d sent, %u polls, %d clock steps, "
+               "seed 0x%08x, clock %u",
+               nr_Path, nr_GameFlags, nr_Players, nr_NRecv, nr_NSent, nr_NRecv > 0 ? nr_Recv[nr_NRecv - 1].poll : 0,
+               nr_NTicks, nr_LocalSeed, nr_Clock[0]);
 }
 
-/* the recording is used up: notes the comparison of the sends, ends the process (exit code 0) */
+/* the recording is used up: notes the comparison of the sends and the clock, ends the process: exit code 0 when
+   the replay made the recorded sends (in their slots, sizes and contents) and took the recorded clock steps where
+   they were recorded, 4 when not (the earliest sign that it took another path) */
 static void nr_End(void) {
-  char buf[400];
-  int i;
+  char buf[600];
+  int i, ndue, faithful;
+  static int due[0x100];
 
+  /* the recorded sends due by now: those before this poll (the recording copy ran on after its last message) */
+  for (ndue = 0; ndue < nr_NSent && nr_Sent[ndue].poll < nr_Polls; ndue++)
+    due[nr_Sent[ndue].data[0]]++;
+  for (i = 0; i < 0x100; i++)
+    if (nr_Own[i].n < due[i])
+      nr_MissingSends += due[i] - nr_Own[i].n;
+  faithful = nr_DiffSends == 0 && nr_MissingSends == 0 && nr_ClockDiffs == 0;
   sprintf(buf, "replay: the recording ends after %u polls, %d messages taken (%d of them answers to own sends: %d "
-               "matched by content, %d given to another slot, %d to a spare one); own sends: %d recorded, %d made, %d "
-               "beyond the recorded of their type, %d in another slot, %d of another size, %d with other content",
-          nr_Polls, nr_RecvPos, nr_Answers, nr_ByContent, nr_Remapped, nr_Unanswered, nr_NSent, nr_Sends,
-          nr_ExtraSends, nr_SlotDiffs, nr_SizeDiffs, nr_ContentDiffs);
+               "matched by content, %d given to another slot, %d to a spare one); own sends: %d recorded (%d by now), %d made, %d "
+               "equal, %d differ (%d beyond the recorded of their type, %d in another slot, %d of another size, %d "
+               "with other content), %d recorded not made; clock: %u syncs, %d of %d steps taken, %d at another sync",
+          nr_Polls, nr_RecvPos, nr_Answers, nr_ByContent, nr_Remapped, nr_Unanswered, nr_NSent, ndue, nr_Sends,
+          nr_Sends - nr_DiffSends, nr_DiffSends, nr_ExtraSends, nr_SlotDiffs, nr_SizeDiffs, nr_ContentDiffs,
+          nr_MissingSends, nr_Syncs, nr_TickPos, nr_NTicks, nr_ClockDiffs);
+  /* (the steps after this sync were recorded after the last message too) */
+  netsum_Note(buf);
+  netsum_Trace("%s", buf);
+  if (faithful)
+    strcpy(buf, "replay: faithful, the own sends and the clock as recorded");
+  else
+    sprintf(buf, "replay: NOT faithful, own sends differ from the recording from poll %u on (%d differ, %d missing), "
+                 "%d clock steps elsewhere",
+            nr_DiffSends != 0 ? nr_FirstDiffPoll : nr_Polls, nr_DiffSends, nr_MissingSends, nr_ClockDiffs);
   netsum_Note(buf);
   netsum_Trace("%s", buf);
   for (i = 0; i < 0x100; i++)
-    if (nr_Own[i].n != nr_SentByType[i].n)
-      netsum_Trace("replay: own sends of type 0x%02x: %d recorded, %d made", i, nr_SentByType[i].n, nr_Own[i].n);
-  TerminateProcess(GetCurrentProcess(), 0);
+    if (nr_Own[i].n != due[i])
+      netsum_Trace("replay: own sends of type 0x%02x: %d recorded by now, %d made", i, due[i], nr_Own[i].n);
+  TerminateProcess(GetCurrentProcess(), faithful ? 0 : 4);
 }
 
 /* ---- the interface ----------------------------------------------------------------------------------------------- */
@@ -276,6 +344,74 @@ static int nr_Arg(const char *cmd, const char *name, char *out, int size) {
   return k > 0;
 }
 
+/* the connection is there (its first send or poll; the same point in a recording and its replay): rand() is
+   seeded for this copy, and a record or replay takes over the time base. rand() is the game thread's local
+   generator: what this copy decides alone (its own characters' AI, sent as messages) draws from it, so a replay
+   needs the recorded seed. The clock: the timer thread no longer moves d3_Time (tb_Deferred), the game's thread
+   takes its ticks at the syncs (nr_Sync: every poll and every frame's event pump), and the recording holds how
+   many at which sync, so a replay's code sees the clock where the recording's did. Without the record (SEED=
+   only) just the seed: the clock stays the timer's. */
+static void nr_Begin(void) {
+  nr_Begun = 1;
+  if (nr_Mode == NR_OFF) {
+    if (!main_SeedSet)
+      return;
+    nr_LocalSeed = nr_Mix(main_Seed);
+  } else {
+    tb_Deferred = 1;
+    Sleep(50); /* a tick the timer runs just now ends (its period is 14 ms) */
+    if (nr_Mode == NR_RECORD) {
+      nr_LocalSeed = main_SeedSet ? nr_Mix(main_Seed) : (unsigned int)timeGetTime();
+      nr_ReadClock(nr_Clock);
+    } else {
+      d3_Time = nr_Clock[0];
+      tb_Calls = (int)nr_Clock[1];
+      tb_AnimTick = (int)nr_Clock[2];
+      tb_OddTick = (int)nr_Clock[3];
+      tb_SlowCount = (int)nr_Clock[4];
+      InterlockedExchange(&tb_Pending, 0);
+    }
+    nr_Clocked = 1;
+  }
+  srand(nr_LocalSeed);
+  nr_Seeded = 1;
+  netsum_Trace("netrec: rand() seeded 0x%08x%s, clock %lu", nr_LocalSeed,
+               nr_Clocked ? ", the time base on the game's thread" : "", (unsigned long)d3_Time);
+}
+
+/* the game's thread takes the timer's ticks: in a record those counted since the last sync (written as a 'T'
+   record of this sync's number, when any), in a replay the recorded ones of this sync. A replay that took another
+   path meets the recorded steps at other syncs: it takes them late (or early, when it syncs less), and counts
+   that; past the recording's last step it takes the timer's own. */
+static void nr_Sync(void) {
+  unsigned int n = 0;
+
+  if (!nr_Clocked)
+    return;
+  if (nr_Mode == NR_RECORD) {
+    n = (unsigned int)InterlockedExchange(&tb_Pending, 0);
+    if (n != 0)
+      nr_WriteRaw('T', nr_Syncs, &n, 4);
+  } else if (nr_TickPos < nr_NTicks) {
+    while (nr_TickPos < nr_NTicks && nr_Ticks[nr_TickPos].poll <= nr_Syncs) {
+      if (nr_Ticks[nr_TickPos].poll != nr_Syncs && nr_ClockDiffs++ == 0) {
+        char buf[200];
+
+        sprintf(buf, "replay: the clock step of sync %u first comes at sync %u (poll %u)", nr_Ticks[nr_TickPos].poll,
+                nr_Syncs, nr_Polls);
+        netsum_Note(buf);
+        netsum_Trace("%s", buf);
+      }
+      n += nr_GetU32(nr_Ticks[nr_TickPos].data);
+      nr_TickPos++;
+    }
+  } else
+    n = (unsigned int)InterlockedExchange(&tb_Pending, 0);
+  nr_Syncs++;
+  while (n-- != 0)
+    tb_Tick();
+}
+
 void netrec_Configure(const char *cmd) {
   strncpy(nr_Cmd, cmd, sizeof(nr_Cmd) - 1);
   if (nr_Arg(cmd, "REPLAY=", nr_Path, sizeof(nr_Path))) {
@@ -297,9 +433,12 @@ int netrec_ReplayHost(void) {
 }
 
 void netrec_Poll(void) {
+  if (!nr_Begun)
+    nr_Begin();
   if (nr_Mode == NR_OFF)
     return;
   nr_Polls++;
+  nr_Sync();
   if (nr_Mode == NR_RECORD) {
     /* once per poll: a copy that is stopped (netsim ends its games) loses at most the last poll's messages */
     if (nr_Dirty && nr_File != 0)
@@ -314,15 +453,21 @@ void netrec_Received(const void *msg) {
     nr_Write('R', msg);
 }
 
-/* notes the first of a kind of difference of the replay's own sends */
-static void nr_SendDiff(int *count, const char *what, const G17MSG *m, int nth) {
-  char buf[200];
+/* an own send of the replay differs from the recorded one (r, 0 when there is none): counted, the first noted
+   in the checksum log, the first 20 traced */
+static void nr_SendDiff(const char *what, const G17MSG *m, int nth, const G17MSG *r) {
+  char buf[300];
 
-  if ((*count)++ != 0)
+  if (nr_DiffSends++ == 0)
+    nr_FirstDiffPoll = nr_Polls;
+  if (nr_DiffSends > 20)
     return;
-  sprintf(buf, "replay: own send of type 0x%02x (the %d. of its type, slot %d, poll %u) first %s", m->type, nth + 1,
-          m->idx, nr_Polls, what);
-  netsum_Note(buf);
+  sprintf(buf, "replay: own send of type 0x%02x (the %d. of its type, slot %d, size %d, poll %u, sync %u) %s",
+          m->type, nth + 1, m->idx, m->size, nr_Polls, nr_Syncs, what);
+  if (r != 0)
+    sprintf(buf + strlen(buf), " (recorded: slot %d, size %d)", r->idx, r->size);
+  if (nr_DiffSends == 1)
+    netsum_Note(buf);
   netsum_Trace("%s", buf);
 }
 
@@ -335,6 +480,8 @@ void netrec_Sent(const void *msg) {
   /* the hello of the start (ai_InitStates before any connection) goes nowhere */
   if (NET_OFFLINE())
     return;
+  if (!nr_Begun)
+    nr_Begin();
   if (nr_Mode == NR_RECORD) {
     nr_Write('S', msg);
     return;
@@ -365,20 +512,43 @@ void netrec_Sent(const void *msg) {
   own->n++;
   t = &nr_SentByType[m->type];
   if (nth >= t->n) {
-    nr_SendDiff(&nr_ExtraSends, "goes beyond the recorded sends of its type", m, nth);
+    nr_ExtraSends++;
+    nr_SendDiff("goes beyond the recorded sends of its type", m, nth, 0);
     return;
   }
   r = (const G17MSG *)t->rec[nth]->data;
-  if (r->idx != m->idx)
-    nr_SendDiff(&nr_SlotDiffs, "takes another slot than recorded", m, nth);
-  if (r->size != m->size) {
-    nr_SendDiff(&nr_SizeDiffs, "differs in size", m, nth);
-    return;
-  }
   /* the content after the head; the senders build their messages on the stack, so unused bytes may differ too */
   len = m->size > NR_MAXLEN ? NR_MAXLEN : m->size;
-  if (len > 0x10 && len <= t->rec[nth]->len && memcmp(r->data, m->data, (size_t)(len - 0x10)) != 0)
-    nr_SendDiff(&nr_ContentDiffs, "differs in content", m, nth);
+  if (r->size != m->size) {
+    nr_SizeDiffs++;
+    nr_SendDiff("differs in size", m, nth, r);
+  } else if (len > 0x10 && len <= t->rec[nth]->len && memcmp(r->data, m->data, (size_t)(len - 0x10)) != 0) {
+    char what[80];
+    int i, first = -1, k = 0;
+
+    for (i = 0; i < len - 0x10; i++)
+      if (r->data[i] != m->data[i] && k++ == 0)
+        first = i;
+    sprintf(what, "differs in content (%d bytes, the first at +0x%x)", k, 0x10 + first);
+    nr_ContentDiffs++;
+    nr_SendDiff(what, m, nth, r);
+  } else if (r->idx != m->idx) {
+    nr_SlotDiffs++;
+    nr_SendDiff("takes another slot", m, nth, r);
+  }
+}
+
+void netrec_Pump(void) {
+  if (nr_Clocked)
+    nr_Sync();
+}
+
+int netrec_Clocked(void) { return nr_Clocked; }
+
+unsigned long netrec_Clock(void) {
+  if (nr_Seeded)
+    return nr_LocalSeed + (unsigned long)d3_Time * 14u;
+  return timeGetTime();
 }
 
 unsigned int netrec_Connect(void) {

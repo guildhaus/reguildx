@@ -21,6 +21,7 @@ typedef unsigned int SOCKET; /* <winsock.h>, for net.h (as ai.c) */
 #include "io_text.h"
 #include "sv.h"
 #include "tr.h"
+#include "netrec.h"
 #include "d2.h"
 #include "gfx.h"
 /* clang-format off */
@@ -2794,7 +2795,7 @@ void hst_YearlyHistory(int cmd) {
   int msg[0x1f];
 
   if ((cm_NetFlags & CM_NET_MASTER) || NET_OFFLINE()) {
-    msg[0] = GetTickCount();
+    msg[0] = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
     cm_SendExSysMessage(CMSYS_SEED, msg);
   }
   while (hst_SeedPending != 0) {

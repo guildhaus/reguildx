@@ -11,8 +11,9 @@
 //!
 //! Two replays of one recording: `--prefix replay1`, then `--prefix replay2 --against replay1-p<k>.log`.
 //!
-//! Exit code: netsum-diff's (0 the logs agree, 1 they differ, 2 an error); 2 also when the replay did not end by
-//! itself (a crash, or --timeout S, default 3600).
+//! Exit code: netsum-diff's (0 the logs agree, 1 they differ, 2 an error); 1 also when the replay's own sends or
+//! clock steps differ from the recorded ones (its exit code 4, the "# replay:" notes in its log say from which poll
+//! on), 2 when the replay did not end by itself (a crash, or --timeout S, default 3600).
 
 const std = @import("std");
 const Io = std.Io;
@@ -97,7 +98,7 @@ pub fn parseHeader(data: []const u8) !Header {
             return std.mem.readInt(u32, d[at..][0..4], .little);
         }
     }.f;
-    if (u32At(data, 8) != 1) return error.UnknownVersion;
+    if (u32At(data, 8) != 2) return error.UnknownVersion;
     const net_size = u32At(data, 20);
     const cmd_at = 24 + @as(usize, net_size);
     if (cmd_at + 4 > data.len) return error.HeaderCutOff;
@@ -190,14 +191,18 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
     try out.flush();
     const start = Io.Timestamp.now(io, .awake);
     var ended = false;
+    var unfaithful = false;
     while (true) {
         if (WaitForSingleObject(child.id.?, 1000) == 0) {
             const term = try child.wait(io);
             try out.print("netreplay: the replay ended: {f}\n", .{term});
             ended = switch (term) {
-                .exited => |c| c == 0,
+                .exited => |c| c == 0 or c == 4,
                 else => false,
             };
+            unfaithful = term == .exited and term.exited == 4;
+            if (unfaithful)
+                try out.print("netreplay: the replay's own sends or clock steps differ from the recording\n", .{});
             if (term == .exited and term.exited == 3)
                 try out.print("netreplay: it could not read the recording\n", .{});
             break;
@@ -239,13 +244,14 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
         1 => "the logs differ",
         else => "error",
     }});
-    return if (!ended and code == 0) 2 else code;
+    if (!ended and code == 0) return 2;
+    return if (unfaithful and code == 0) 1 else code;
 }
 
 test "parseHeader reads the recorded command line" {
     var d: [24 + 4 + 4 + 9]u8 = undefined;
     @memcpy(d[0..8], "RGXNREC1");
-    std.mem.writeInt(u32, d[8..12], 1, .little);
+    std.mem.writeInt(u32, d[8..12], 2, .little);
     std.mem.writeInt(u32, d[12..16], 0x15, .little);
     std.mem.writeInt(u32, d[16..20], 2, .little);
     std.mem.writeInt(u32, d[20..24], 4, .little);
