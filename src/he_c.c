@@ -179,6 +179,7 @@ typedef struct
 /* unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
 #include <math.h>
+#include "simrng.h" /* the port's: the simulation's generator */
 void he_AllocDueIsStart(AIJOB *ev);
 struct D3OBJECT;
 void sv_PumpNet();
@@ -960,7 +961,7 @@ void he_AllocTransport(AIJOB *e) {
     if ((o->cart.flags20 & 1) != 0) {
       gm_StallGoodsList(o, &goods);
       if (goods.value > 0) {
-        t->transportEscorts = goods.value / 16000 + util_Random(2);
+        t->transportEscorts = goods.value / 16000 + simrng_Random(2); /* the port's: simrng.h */
       } else
         t->transportEscorts = 0;
       t->transportEscorts = t->transportEscorts > 2 ? 2 : t->transportEscorts;
@@ -3405,7 +3406,7 @@ void he_AllocTheft(AIJOB *e) {
   char text[0x800];
 
   e->end = ai_Time_rec;
-  gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
+  gm_AddTime(&e->end, simrng_Random(3) + 4, 0, 0); /* the port's: simrng.h */
   b = gm_BuildQuery(1, 1, t->theftBld);
   if (b == 0) {
     he_FreeEvent(e);
@@ -3494,7 +3495,7 @@ void he_RunTheft(AIJOB *e) {
     }
     t->theftRounds++;
     e->end = ai_Time_rec;
-    gm_AddTime(&e->end, util_Random(3) + 4, 0, 0);
+    gm_AddTime(&e->end, simrng_Random(3) + 4, 0, 0); /* the port's: simrng.h */
     return;
   case -2:
   case -1:

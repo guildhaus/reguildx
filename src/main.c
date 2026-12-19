@@ -161,6 +161,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "rt.h"   /* d2_OpenForm, d2_SetObjValue, d2_RadioAdd ..: the form calls of the round report and the dialogs */
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netsum.h" /* the port's checksum log: its command line flags */
+#include "netrec.h" /* the port's record and replay */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -4842,7 +4843,7 @@ void main_GameLoop(int ctl) {
   if ((ai_GameFlags & GAME_NETWORK) != 0) {
     w = -1;
     hst_SetTextsOn(0);
-    if ((ai_GameFlags & GAME_HOST) != 0) {
+    if ((ai_GameFlags & GAME_HOST) != 0 && !netrec_Replaying()) { /* the port's: a replay has no server */
       /* the host: the CD, the network plug-in DLL and its "Init", the udp socket */
       iv = main_CheckCD();
       netsum_Trace("host: cd check %d", iv);
@@ -5516,6 +5517,18 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   if (strstr(cmd, "AUTOPLAY") != 0)
     main_AutoPlay = 1;
+  /* the port's SEED=<n>: the host's seed of the game (the missions' and the simulation's generator, simrng.zig)
+     instead of the clock's, for reproducible runs */
+  if (main_UnquotedArg(cmd, "SEED=", num, sizeof(num))) {
+    main_Seed = (unsigned int)strtoul(num, 0, 0);
+    main_SeedSet = 1;
+  }
+  /* the port's NETRECORD / REPLAY= (netrec.h): a replay starts as the recorded copy did, without the network */
+  netrec_Configure(cmd);
+  if (netrec_Replaying()) {
+    net = 1;
+    autoHost = netrec_ReplayHost();
+  }
   main_NetStart = net;
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
   /* the port's MULTI: no single instance check, so that a host and its clients can run on one PC (network tests) */
@@ -5744,6 +5757,8 @@ int main_StartHouseCheat =
     0; /* 0x6f2430, no writer in the exe: nonzero gives the first kind 6 character its start house ( */
 int main_NetStart = 0; /* the port's: HOST= or IP= on the command line (main.h) */
 int main_AutoPlay = 0; /* the port's: AUTOPLAY on the command line (main.h) */
+int main_SeedSet = 0;       /* the port's: SEED=<n> on the command line (main.h) */
+unsigned int main_Seed = 0; /* the port's: its value */
 int main_DirectStart =
     0; /* 0x6f2434, nonzero: WinMain skips the main menu, starts the single player game at once (main_JobName picks the job) and quits after it; no writer in the image */
 int cm_TutorialActive = 0; /* 0x6f2438 */

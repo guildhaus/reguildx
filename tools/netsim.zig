@@ -10,9 +10,12 @@
 //! windows are closed. --timeout S ends them after S seconds. Then the logs are compared (tools/netsum_diff.zig;
 //! --ignore is passed on), and the exit code is netsum-diff's: 0 the logs agree, 1 they differ, 2 an error.
 //!
+//! --record makes every game record the messages it receives (NETRECORD, include/netrec.h) to netrec-p<k>.rec in the
+//! run directory, for a replay: `zig build netreplay -- netrec-p<k>.rec` (tools/netreplay.zig).
+//!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
-//! logs (netsum-p*.log / .detail, nettrace-*.log) are deleted first.
+//! logs (netsum-p*.log / .detail, nettrace-*.log, netrec-p*.rec) are deleted first.
 
 const std = @import("std");
 const Io = std.Io;
@@ -28,6 +31,7 @@ const Options = struct {
     minutes: u32 = 0,
     timeout_s: u32 = 0,
     ignore: ?[]const u8 = null,
+    record: bool = false,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -74,6 +78,8 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--ignore") and has_value) {
             i += 1;
             o.ignore = args[i];
+        } else if (std.mem.eql(u8, a, "--record")) {
+            o.record = true;
         } else {
             try o.game_args.append(arena, a);
         }
@@ -140,6 +146,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k)});
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
+    if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
     try argv.appendSlice(arena, o.game_args.items);
     const child = try std.process.spawn(io, .{ .argv = argv.items,
         .cwd = .{ .path = run_dir },
@@ -174,7 +181,8 @@ fn deleteOldLogs(io: Io, dir: Dir, out: *Io.Writer) !void {
         const old_sum = std.mem.startsWith(u8, e.name, "netsum-p") and
             (std.mem.endsWith(u8, e.name, ".log") or std.mem.endsWith(u8, e.name, ".detail"));
         const old_trace = std.mem.startsWith(u8, e.name, "nettrace-") and std.mem.endsWith(u8, e.name, ".log");
-        if (!(old_sum or old_trace) or e.name.len > 256 or n == names.len) continue;
+        const old_rec = std.ascii.startsWithIgnoreCase(e.name, "netrec-p") and std.ascii.endsWithIgnoreCase(e.name, ".rec");
+        if (!(old_sum or old_trace or old_rec) or e.name.len > 256 or n == names.len) continue;
         @memcpy(names[n][0..e.name.len], e.name);
         lens[n] = e.name.len;
         n += 1;

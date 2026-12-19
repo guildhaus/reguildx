@@ -1,0 +1,275 @@
+//! Replays a recorded network game and compares its checksum log, the "netreplay" step:
+//! `zig build netreplay -- <recording> [--prefix P] [--against LOG] [--ignore name,...] [--timeout S] [game args...]`
+//!
+//! The recording is a file a game wrote with NETRECORD (include/netrec.h; `zig build netsim -- --record` gives one
+//! per player, netrec-p<k>.rec in the run directory; a relative path is looked up in the current directory, then in
+//! the run directory). One copy of the game is started in the run directory with REPLAY=<recording>, the recorded
+//! command line's options (INI=, AUTOPLAY, DIRECTWINDOW, ...; not HOST=, IP=, PORT=, NETRECORD, NETSUM) and
+//! NETSUMDETAIL NETSUM=<prefix> MULTI: it runs without a server and ends when the recording is used up (exit code
+//! 0). Its log, <prefix>-p<k>.log (prefix "replay"), is then compared with --against, by default the recording run's
+//! own log of that player, netsum-p<k>.log in the run directory (tools/netsum_diff.zig; --ignore is passed on).
+//!
+//! Two replays of one recording: `--prefix replay1`, then `--prefix replay2 --against replay1-p<k>.log`.
+//!
+//! Exit code: netsum-diff's (0 the logs agree, 1 they differ, 2 an error); 2 also when the replay did not end by
+//! itself (a crash, or --timeout S, default 3600).
+
+const std = @import("std");
+const Io = std.Io;
+const Dir = std.Io.Dir;
+const Allocator = std.mem.Allocator;
+const HANDLE = std.os.windows.HANDLE;
+
+extern "kernel32" fn WaitForSingleObject(h: HANDLE, ms: u32) callconv(.winapi) u32;
+extern "kernel32" fn GetProcessId(h: HANDLE) callconv(.winapi) u32;
+
+const Options = struct {
+    recording: ?[]const u8 = null,
+    prefix: []const u8 = "replay",
+    against: ?[]const u8 = null,
+    ignore: ?[]const u8 = null,
+    timeout_s: u32 = 3600,
+    game_args: std.ArrayList([]const u8) = .empty,
+};
+
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const args = try init.minimal.args.toSlice(arena);
+    var buf: [4096]u8 = undefined;
+    var fw = Io.File.stdout().writer(io, &buf);
+    const out = &fw.interface;
+    if (args.len < 4) {
+        try out.print("usage: netreplay <run dir> <reguildx.exe> <netsum-diff.exe> <recording> [options]\n", .{});
+        try out.flush();
+        std.process.exit(2);
+    }
+    const cwd = Dir.cwd();
+    const run_dir = try cwd.realPathFileAlloc(io, args[1], arena);
+    const exe = try cwd.realPathFileAlloc(io, args[2], arena);
+    const diff_exe = try cwd.realPathFileAlloc(io, args[3], arena);
+    const code = run(io, arena, run_dir, exe, diff_exe, args[4..], out) catch |err| blk: {
+        out.print("netreplay: {t}\n", .{err}) catch {};
+        break :blk 2;
+    };
+    out.flush() catch {};
+    std.process.exit(code);
+}
+
+fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
+    var o: Options = .{};
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        const a = args[i];
+        const has_value = i + 1 < args.len;
+        if (std.mem.eql(u8, a, "--prefix") and has_value) {
+            i += 1;
+            o.prefix = args[i];
+        } else if (std.mem.eql(u8, a, "--against") and has_value) {
+            i += 1;
+            o.against = args[i];
+        } else if (std.mem.eql(u8, a, "--ignore") and has_value) {
+            i += 1;
+            o.ignore = args[i];
+        } else if (std.mem.eql(u8, a, "--timeout") and has_value) {
+            i += 1;
+            o.timeout_s = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (o.recording == null and !std.mem.startsWith(u8, a, "--")) {
+            o.recording = a;
+        } else {
+            try o.game_args.append(arena, a);
+        }
+    }
+    return o;
+}
+
+/// a recording's header (include/netrec.h)
+pub const Header = struct {
+    game_flags: u32,
+    players: u32,
+    cmd: []const u8,
+};
+
+pub fn parseHeader(data: []const u8) !Header {
+    if (data.len < 28 or !std.mem.eql(u8, data[0..8], "RGXNREC1")) return error.NotARecording;
+    const u32At = struct {
+        fn f(d: []const u8, at: usize) u32 {
+            return std.mem.readInt(u32, d[at..][0..4], .little);
+        }
+    }.f;
+    if (u32At(data, 8) != 1) return error.UnknownVersion;
+    const net_size = u32At(data, 20);
+    const cmd_at = 24 + @as(usize, net_size);
+    if (cmd_at + 4 > data.len) return error.HeaderCutOff;
+    const cmd_len = u32At(data, cmd_at);
+    if (cmd_at + 4 + cmd_len > data.len) return error.HeaderCutOff;
+    return .{ .game_flags = u32At(data, 12), .players = u32At(data, 16), .cmd = data[cmd_at + 4 ..][0..cmd_len] };
+}
+
+/// the recorded command line's options a replay keeps: not the network's (HOST=, IP=, PORT=), not the record's and
+/// the log's (the replay sets its own), nor a quoted one (its blanks could not be passed on)
+pub fn keepOption(tok: []const u8) bool {
+    const dropped = [_][]const u8{ "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=" };
+    for (dropped) |d| if (std.ascii.startsWithIgnoreCase(tok, d)) return false;
+    return std.mem.indexOfScalar(u8, tok, '"') == null;
+}
+
+fn deleteOldLogs(io: Io, dir: Dir, prefix: []const u8) !void {
+    var names: [64][256]u8 = undefined;
+    var lens: [64]usize = undefined;
+    var n: usize = 0;
+    var it = dir.iterate();
+    while (try it.next(io)) |e| {
+        if (e.kind != .file or e.name.len > 256 or n == names.len) continue;
+        if (!isPlayerLog(e.name, prefix) and !isPlayerFile(e.name, prefix, ".detail")) continue;
+        @memcpy(names[n][0..e.name.len], e.name);
+        lens[n] = e.name.len;
+        n += 1;
+    }
+    for (0..n) |k| dir.deleteFile(io, names[k][0..lens[k]]) catch {};
+}
+
+/// <prefix>-p<k><ext>, in any case (the game upper-cases its command line, so the prefix too)
+fn isPlayerFile(name: []const u8, prefix: []const u8, ext: []const u8) bool {
+    if (name.len < prefix.len + 3 + ext.len) return false;
+    if (!std.ascii.startsWithIgnoreCase(name, prefix) or !std.ascii.endsWithIgnoreCase(name, ext)) return false;
+    if (!std.ascii.startsWithIgnoreCase(name[prefix.len..], "-p")) return false;
+    const num = name[prefix.len + 2 .. name.len - ext.len];
+    _ = std.fmt.parseInt(u32, num, 10) catch return false;
+    return true;
+}
+
+fn isPlayerLog(name: []const u8, prefix: []const u8) bool {
+    return isPlayerFile(name, prefix, ".log");
+}
+
+fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe: []const u8, args: []const []const u8, out: *Io.Writer) !u8 {
+    const o = try parseOptions(arena, args);
+    const rec_arg = o.recording orelse {
+        try out.print("netreplay: no recording given\n", .{});
+        return 2;
+    };
+    var dir = try Dir.cwd().openDir(io, run_dir, .{ .iterate = true });
+    defer dir.close(io);
+    // the recording: from the current directory, else the run directory's
+    const rec_path = Dir.cwd().realPathFileAlloc(io, rec_arg, arena) catch
+        try dir.realPathFileAlloc(io, rec_arg, arena);
+    const data = try Dir.cwd().readFileAlloc(io, rec_path, arena, .unlimited);
+    const hdr = parseHeader(data) catch |err| {
+        try out.print("netreplay: {s}: {t}\n", .{ rec_path, err });
+        return 2;
+    };
+    try out.print("netreplay: {s}: the {s} of a {d}-player game, recorded with: {s}\n", .{
+        rec_path, if (hdr.game_flags & 0x10 != 0) "host" else "client", hdr.players, hdr.cmd,
+    });
+    if (std.mem.indexOfScalar(u8, rec_path, ' ') != null) {
+        try out.print("netreplay: the recording's path must not hold blanks (the game reads REPLAY= to a blank)\n", .{});
+        return 2;
+    }
+    try deleteOldLogs(io, dir, o.prefix);
+
+    var argv: std.ArrayList([]const u8) = .empty;
+    try argv.append(arena, exe);
+    var toks = std.mem.tokenizeScalar(u8, hdr.cmd, ' ');
+    while (toks.next()) |t| if (keepOption(t)) try argv.append(arena, t);
+    try argv.appendSlice(arena, &.{
+        "MULTI",
+        "NETSUMDETAIL",
+        try std.fmt.allocPrint(arena, "NETSUM={s}", .{o.prefix}),
+        try std.fmt.allocPrint(arena, "REPLAY={s}", .{rec_path}),
+    });
+    try argv.appendSlice(arena, o.game_args.items);
+    var child = try std.process.spawn(io, .{
+        .argv = argv.items,
+        .cwd = .{ .path = run_dir },
+        .stdin = .ignore,
+        .stdout = .ignore,
+        .stderr = .ignore,
+    });
+    try out.print("netreplay: replay started (pid {d})\n", .{GetProcessId(child.id.?)});
+    try out.flush();
+    const start = Io.Timestamp.now(io, .awake);
+    var ended = false;
+    while (true) {
+        if (WaitForSingleObject(child.id.?, 1000) == 0) {
+            const term = try child.wait(io);
+            try out.print("netreplay: the replay ended: {f}\n", .{term});
+            ended = switch (term) {
+                .exited => |c| c == 0,
+                else => false,
+            };
+            if (term == .exited and term.exited == 3)
+                try out.print("netreplay: it could not read the recording\n", .{});
+            break;
+        }
+        const secs = @divTrunc(start.durationTo(Io.Timestamp.now(io, .awake)).toMilliseconds(), 1000);
+        if (secs >= o.timeout_s) {
+            try out.print("netreplay: timeout after {d} s, stopped\n", .{secs});
+            child.kill(io);
+            break;
+        }
+    }
+
+    // the replay's log, and the one to compare it with
+    var log_name: ?[]const u8 = null;
+    var it = dir.iterate();
+    while (try it.next(io)) |e| {
+        if (e.kind == .file and isPlayerLog(e.name, o.prefix)) log_name = try arena.dupe(u8, e.name);
+    }
+    const replay_log = log_name orelse {
+        try out.print("netreplay: the replay wrote no {s}-p<k>.log\n", .{o.prefix});
+        return 2;
+    };
+    const against = o.against orelse try std.fmt.allocPrint(arena, "netsum-p{s}.log", .{replay_log[o.prefix.len + 2 .. replay_log.len - 4]});
+    var dargv: std.ArrayList([]const u8) = .empty;
+    try dargv.append(arena, diff_exe);
+    if (o.ignore) |ig| try dargv.appendSlice(arena, &.{ "--ignore", ig });
+    try dargv.appendSlice(arena, &.{ against, replay_log });
+    try out.print("netreplay: compares {s} with {s} in {s}\n", .{ against, replay_log, run_dir });
+    try out.flush();
+    const res = try std.process.run(arena, io, .{ .argv = dargv.items, .cwd = .{ .path = run_dir } });
+    try out.writeAll(res.stdout);
+    try out.writeAll(res.stderr);
+    const code: u8 = switch (res.term) {
+        .exited => |c| c,
+        else => 2,
+    };
+    try out.print("netreplay: netsum-diff: {s}\n", .{switch (code) {
+        0 => "the logs agree",
+        1 => "the logs differ",
+        else => "error",
+    }});
+    return if (!ended and code == 0) 2 else code;
+}
+
+test "parseHeader reads the recorded command line" {
+    var d: [24 + 4 + 4 + 9]u8 = undefined;
+    @memcpy(d[0..8], "RGXNREC1");
+    std.mem.writeInt(u32, d[8..12], 1, .little);
+    std.mem.writeInt(u32, d[12..16], 0x15, .little);
+    std.mem.writeInt(u32, d[16..20], 2, .little);
+    std.mem.writeInt(u32, d[20..24], 4, .little);
+    @memset(d[24..28], 0);
+    std.mem.writeInt(u32, d[28..32], 9, .little);
+    @memcpy(d[32..41], "HOST=2 AB");
+    const h = try parseHeader(&d);
+    try std.testing.expectEqual(@as(u32, 2), h.players);
+    try std.testing.expectEqual(@as(u32, 0x15), h.game_flags);
+    try std.testing.expectEqualStrings("HOST=2 AB", h.cmd);
+    try std.testing.expectError(error.HeaderCutOff, parseHeader(d[0..35]));
+}
+
+test "keepOption drops the network's and the log's options" {
+    try std.testing.expect(keepOption("INI=NETSIM-P1.INI"));
+    try std.testing.expect(keepOption("AUTOPLAY"));
+    try std.testing.expect(!keepOption("IP=127.0.0.1"));
+    try std.testing.expect(!keepOption("NETRECORD=NETREC-P1.REC"));
+    try std.testing.expect(!keepOption("NETSUMDETAIL"));
+    try std.testing.expect(!keepOption("STADT=\"BAD"));
+}
+
+test "isPlayerFile matches <prefix>-p<k><ext> in any case" {
+    try std.testing.expect(isPlayerLog("REPLAY-p1.log", "replay"));
+    try std.testing.expect(!isPlayerLog("replay1-p1.log", "replay"));
+    try std.testing.expect(isPlayerFile("replay-p12.detail", "replay", ".detail"));
+}

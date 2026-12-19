@@ -73,6 +73,8 @@ extern GAPDATA full_data_602568[];
 #include "poker.h"
 #include "gfx.h"
 #include "netsum.h" /* the port's checksum log */
+#include "netrec.h" /* the port's record and replay */
+#include "simrng.h" /* the port's simulation generator */
 #define CM_KEEPER_FLAG                                                                               \
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
               may not set it on a character that has it */
@@ -447,6 +449,7 @@ int cm_QueueSplit(void) {
     m->idx = i;
     m->seq = cm_TailSeqNo;
     m->next7 = 0;
+    netrec_Sent(m); /* the port's record and replay (netrec.h) */
     if (last != 0)
       last->next7 = m->seq;
     last = m;
@@ -547,6 +550,7 @@ int cm_QueueSend(G17MSG *src) {
   m->idx = i;
   m->seq = cm_TailSeqNo;
   m->next7 = 0;
+  netrec_Sent(m); /* the port's record and replay (netrec.h) */
   if (src->type == CMMSG_SYS && src->data[0] == CMSYS_SYNC)
     cm_LastSyncCount = m->seq;
   cm_TxStates_tbl[i].state = CM_SLOT_PENDING;
@@ -838,6 +842,7 @@ int cm_SendPlayerId(void) {
 
 int cm_ReceiveMessages(void) {
   if (net_Conn_rec.s != INVALID_SOCKET) {
+    netrec_Poll(); /* the port's record and replay (netrec.h) */
     if (net_Conn_rec.rx != 0) {
       net_Recv();
       if (net_Conn_rec.rx != 0)
@@ -846,6 +851,7 @@ int cm_ReceiveMessages(void) {
     do {
       cm_RecvCount++;
       netsum_TraceMsg("recv", &cm_RecvMsg); /* the port's network trace (netsum.h) */
+      netrec_Received(&cm_RecvMsg);         /* the port's record (netrec.h) */
       if (cm_EnqueueReceived(&cm_RecvMsg) != 0)
         return 1;
       net_Conn_rec.rx = (NETPKT *)&cm_RecvMsg;
@@ -3736,6 +3742,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     case CMSYS_MISSION_MODE:
       ai_MissionMode = *(unsigned char *)msg.sys.arg;
       ai_nSeedMission = msg.sys.arg[CMSYS_MISSION_SEED];
+      simrng_Seed(ai_nSeedMission); /* the port's: the host's seed, on every machine (simrng.zig) */
       break;
     case CMSYS_MISSION_END:
       if (ai_MissionPartner == msg.sys.arg[CMSYS_MISSION_PARTNER_ID]) {

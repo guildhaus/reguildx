@@ -13,6 +13,7 @@
 #include "cm.h"
 #ifdef REGUILD_TARGET_tl
 #include "netsum.h" /* the port's checksum log: net_LogStats */
+#include "netrec.h" /* the port's replay: the recording in place of the socket */
 #endif
 
 extern NETCONN net_Conn_rec;
@@ -213,6 +214,10 @@ SOCKET net_Connect(char *host, int port) {
   net_Conn_rec.closed = 0;
   if (host == NULL)
     return INVALID_SOCKET;
+#ifdef REGUILD_TARGET_tl
+  if (netrec_Replaying())
+    return net_Conn_rec.s = netrec_Connect();
+#endif
 
   WSAStartup(MAKEWORD(2, 0), &wsa);
   net_WSAStarted = 1;
@@ -303,6 +308,15 @@ int net_Recv(void) {
     goto ret1;
   if (net_Conn_rec.rx == NULL)
     return 0;
+#ifdef REGUILD_TARGET_tl
+  if (netrec_Replaying()) {
+    if (netrec_Recv(net_Conn_rec.rx) == 0)
+      return 0;
+    net_RecvBytes += net_Conn_rec.rx->len;
+    net_Conn_rec.rxlen = net_Conn_rec.rx->len;
+    goto complete;
+  }
+#endif
   if (net_Conn_rec.rxlen < NET_HEADLEN) {
     n = recv(net_Conn_rec.s, (char *)net_Conn_rec.rx + net_Conn_rec.rxlen,
              NET_HEADLEN - net_Conn_rec.rxlen, 0);
@@ -336,6 +350,9 @@ int net_Recv(void) {
   net_Conn_rec.rxlen += n;
   if (net_Conn_rec.rxlen != net_Conn_rec.rx->len)
     return 0;
+#ifdef REGUILD_TARGET_tl
+complete:
+#endif
   cmd = net_Conn_rec.rx;
   if (net_Conn_rec.rx->idx != CM_UNSEQUENCED) {
     if (net_Conn_rec.rx->seq != net_SequenceVar + 1) {
@@ -373,6 +390,12 @@ int net_Send(void) {
     return 1;
   if (!net_Conn_rec.tx)
     return 0;
+#ifdef REGUILD_TARGET_tl
+  if (netrec_Replaying()) {
+    netrec_Send(); /* dropped: the recording holds what the server sent back */
+    return 0;
+  }
+#endif
   {
     n = send(net_Conn_rec.s, (char *)net_Conn_rec.tx + net_Conn_rec.txlen,
              net_Conn_rec.tx->len - net_Conn_rec.txlen, 0);

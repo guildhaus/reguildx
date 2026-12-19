@@ -86,6 +86,7 @@ int gm_IsUnderAge(unsigned short id); /* 0x4fd7e0 */
 #include "mission.h"
 #include "f3gm.h"
 #include "f3gmt.h"
+#include "simrng.h" /* the port's: the simulation's generator */
 void *ai_ProdSetting(AIBLD *bld); /* 0x5a8560 */
 extern struct D2COLKEY
     d2_TransparentCol; /* 0x6f0454, shp.c (the type in shp.h) */
@@ -1992,7 +1993,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
     }
   }
   if (n != 0)
-    strcpy(b->name, t.names[util_Random(n)]);
+    strcpy(b->name, t.names[simrng_Random(n)]); /* the port's: simrng.h */
   for (i = 0; i < 0x40; i++) {
     u = bt->objs[i];
     if (u == 0)

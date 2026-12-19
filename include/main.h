@@ -86,6 +86,8 @@ extern int
     main_ReplaceFigureOn; /* 0x6f25b0, nonzero: a bankrupt player's figure is replaced (main_RoundReport) */
 extern int main_NetStart; /* the port's: nonzero when HOST= or IP= started this copy for a network game; it never pauses
                             or stops drawing without the focus, not even before it is connected (main_ActivateApp, sv_RunFrame) */
+extern int main_SeedSet;       /* the port's: nonzero when SEED=<n> is on the command line */
+extern unsigned int main_Seed; /* the port's: SEED='s value, the host's seed of a game in place of the clock's */
 extern int main_AutoPlay; /* the port's AUTOPLAY command line option: the lobby sets this player ready by itself and
                             the pages that wait for a click (the morning page, ..) go on by themselves (tools/netsim.zig) */
 extern int

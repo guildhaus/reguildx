@@ -20,6 +20,8 @@ rights, nothing outside the repository; the install is only read).
 .toolchain\zig\zig build run -- DIRECTWINDOW      :: stage into zig-out/run and start windowed
 .toolchain\zig\zig build test                     :: unit tests
 .toolchain\zig\zig build netsim -- --minutes 600  :: a 2-player network game on this PC, logs compared
+.toolchain\zig\zig build netsim -- --record ...   :: the same, each player's messages in netrec-p<k>.rec
+.toolchain\zig\zig build netreplay -- netrec-p1.rec :: replays player 1's recording, its log compared
 ```
 
 To use another install, run the bootstrap again with its path.

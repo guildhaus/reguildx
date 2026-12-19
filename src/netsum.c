@@ -21,6 +21,7 @@
 #include "cm.h"
 #include "net.h"
 #include "rng.h"
+#include "simrng.h"
 #include "netsum.h"
 
 /* ---- the rows ---------------------------------------------------------------------------------------------- */
@@ -409,6 +410,9 @@ static void ns_TimeRow(NSROW *r) {
 static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "nextObjectId", ai_NextObjectId);
   ns_Uint(r, "numPlayers", ai_NumPlayers);
+  /* the simulation's generator (simrng.zig): every machine draws the same, so it is shared */
+  ns_Hex(r, "simRng", simrng_State());
+  ns_Uint(r, "simDraws", simrng_Draws());
   /* local: the event ids also count the records of a human player's own message boxes, which only its machine
      makes (cm_ExLongMessage); every shared event message sets the counter to the sender's (nextEventId) */
   r->local = 1;
@@ -625,6 +629,14 @@ void netsum_Configure(const char *cmd) {
       memcpy(ns_Prefix, p, n);
       ns_Prefix[n] = 0;
     }
+  } else if ((p = strstr(cmd, "NETSUM=")) != 0) {
+    /* unquoted, to the next blank: a program that starts the game cannot pass quotes (Windows escapes them) */
+    p += 7;
+    n = strcspn(p, " ");
+    if (n > 0 && n < sizeof(ns_Prefix)) {
+      memcpy(ns_Prefix, p, n);
+      ns_Prefix[n] = 0;
+    }
   }
 }
 
@@ -678,7 +690,8 @@ void netsum_Minute(void) {
   fprintf(ns_Log, "%s total=%016llx", ns_When, total);
   for (t = 0; t < NS_TABLES; t++)
     fprintf(ns_Log, " %s=%016llx", names[t], part[t]);
-  fprintf(ns_Log, " loc=%016llx rnd=%08x nchars=%d nbld=%d\n", local, rng_State(), nchars, nbld);
+  fprintf(ns_Log, " loc=%016llx rnd=%08x srnd=%08x nchars=%d nbld=%d\n", local, rng_State(), simrng_State(), nchars,
+          nbld);
   fflush(ns_Log);
   if (ns_DetailLog != 0)
     fflush(ns_DetailLog);

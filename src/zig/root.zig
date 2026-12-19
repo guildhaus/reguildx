@@ -22,9 +22,13 @@ pub const form_patch = @import("form_patch.zig");
 pub const zip = @import("zip.zig");
 /// The archives made of assets/ (tools/form.zig).
 pub const assets = @import("assets.zig");
+/// The simulation's random generator, and simrng_c.zig its simrng_* for the C half (include/simrng.h).
+pub const simrng = @import("simrng.zig");
+const simrng_c = @import("simrng_c.zig");
 
 comptime {
     _ = vfs_c;
+    _ = simrng_c;
 }
 
 test {
@@ -36,4 +40,5 @@ test {
     _ = @import("form_patch.zig");
     _ = @import("zip.zig");
     _ = @import("assets.zig");
+    _ = simrng_c;
 }

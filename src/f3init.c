@@ -253,6 +253,7 @@ struct SBBANK;
 #include "sv_quickjump.h" /* SVQUICKJUMP: sv_QuickJump.panelFlag */
 #include "d2_types.h"     /* D2FADE: the black fades of the scene loads */
 #include "netsum.h"       /* the port's network trace */
+#include "simrng.h"       /* the port's simulation generator */
 signed char init_BuildingUniverse
     [0x22]; /* 0x76fa60, the universe of each building class's scene */
 struct AIOBJ *ai_SceneObject; /* 0x76fa84 */
@@ -2834,6 +2835,9 @@ int init_StartNetworkGame(char *name) {
   sprintf(c, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT_CLIENTS],
           ai_NumPlayers);
   init_ShowStatus((intptr_t)c);
+  /* the port's: every machine starts the simulation's generator alike (the city's buildings draw from it as it
+     loads), until the host's seed comes with the mission mode (simrng.zig) */
+  simrng_Seed(0);
   netsum_Trace("start: waits for the net flags"); /* the port's network trace (netsum.h), the steps below */
   /* the port's: cm_NetFlags is not cleared here but before the lobby (main_GameLoop): the server's flags can come
      while the lobby is still open (it closes when this machine sees everybody ready, which can be after the
@@ -2904,7 +2908,7 @@ int init_StartNetworkGame(char *name) {
   if ((cm_NetFlags & CM_NET_HOST) != 0) {
     ai_MissionMode = -1;
     args[0] = 0xffffffff;
-    ai_nSeedMission = timeGetTime();
+    ai_nSeedMission = main_SeedSet ? main_Seed : timeGetTime(); /* the port's SEED= (main.h) */
     args[CMSYS_MISSION_SEED] = ai_nSeedMission;
     cm_SendExSysMessage(CMSYS_MISSION_MODE, args);
   }
@@ -2971,6 +2975,8 @@ int init_JoinNetworkGame(int saveName) {
   sprintf(c, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT_CLIENTS],
           ai_NumPlayers);
   init_ShowStatus((intptr_t)c);
+  /* the port's: as init_StartNetworkGame (a saved game sends no seed: the generator keeps this one) */
+  simrng_Seed(0);
   /* the port's: cm_NetFlags cleared before the lobby, as in init_StartNetworkGame */
   do {
     sv_PumpMessages();
@@ -3021,6 +3027,7 @@ int init_SetupNewGame(int n) {
   if (NET_OFFLINE()) {
     t = timeGetTime();
     srand(t);
+    simrng_Seed(main_SeedSet ? main_Seed : t); /* the port's: the simulation's generator (simrng.zig) */
   }
   init_StartNewGame(
       0); /* the original call pushes one argument (0x511422), which the callee does not read */

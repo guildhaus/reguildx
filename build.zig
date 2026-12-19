@@ -244,6 +244,22 @@ pub fn build(b: *std.Build) void {
     netsim_run.step.dependOn(stage);
     b.step("netsim", "stage, then a network game on this PC (`zig build netsim -- --players 2 --minutes 120`)").dependOn(&netsim_run.step);
 
+    // ---- netreplay: stage, then a recorded network game replayed and its log compared (tools/netreplay.zig) -----
+    const netreplay_mod = b.createModule(.{
+        .root_source_file = b.path("tools/netreplay.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const netreplay = b.addExecutable(.{ .name = "netreplay", .root_module = netreplay_mod });
+    const netreplay_run = b.addRunArtifact(netreplay);
+    netreplay_run.addDirectoryArg(run_dir);
+    netreplay_run.addFileArg(run_dir.path(b, "reguildx.exe"));
+    netreplay_run.addArtifactArg(netsum_diff);
+    netreplay_run.addPassthruArgs();
+    netreplay_run.has_side_effects = true;
+    netreplay_run.step.dependOn(stage);
+    b.step("netreplay", "stage, then replay a recorded network game (`zig build netreplay -- netrec-p1.rec`)").dependOn(&netreplay_run.step);
+
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
     const tests = b.addTest(.{
@@ -263,6 +279,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(netsum_diff_test).step);
     const netsim_test = b.addTest(.{ .name = "netsim_test", .filters = test_filters, .root_module = netsim_mod });
     test_step.dependOn(&b.addRunArtifact(netsim_test).step);
+    const netreplay_test = b.addTest(.{ .name = "netreplay_test", .filters = test_filters, .root_module = netreplay_mod });
+    test_step.dependOn(&b.addRunArtifact(netreplay_test).step);
     // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's target only
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",
