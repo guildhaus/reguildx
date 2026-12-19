@@ -1,0 +1,93 @@
+/* testplay.c -- The scripted test player, the port's test hook (include/testplay.h; the script's format and parser:
+   src/zig/testplay.zig): TESTPLAYER=<file> makes this copy's player issue the script's commands when the game clock
+   reaches their times, through the functions the interface calls (include/pcmd.h). A command that does not fit the
+   game as it developed (no such building) is skipped and traced. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+#include "ai.h"
+#include "cm.h"
+#include "netsum.h"
+#include "pcmd.h"
+#include "testplay.h"
+
+static int tp_On;
+
+void tp_Configure(const char *file) {
+  FILE *f;
+  char *text;
+  long len;
+  unsigned int bad = 0, firstBad = 0;
+  int n;
+
+  f = fopen(file, "rb");
+  if (f == 0) {
+    netsum_Trace("testplayer: no script %s", file);
+    return;
+  }
+  fseek(f, 0, SEEK_END);
+  len = ftell(f);
+  fseek(f, 0, SEEK_SET);
+  text = (char *)malloc(len + 1);
+  if (text == 0) {
+    fclose(f);
+    return;
+  }
+  len = (long)fread(text, 1, len, f);
+  fclose(f);
+  n = testplay_Load(text, (unsigned int)len, &bad, &firstBad);
+  free(text);
+  netsum_Trace("testplayer: script %s: %d steps, %u lines skipped (the first: line %u)", file, n, bad, firstBad);
+  tp_On = n > 0;
+}
+
+/* the player's own n-th building (in the building table's order) of the building type type, 0: none */
+static AIBLD *tp_OwnBuilding(int type, int n) {
+  int i;
+
+  if (ai_lpBuildings == 0 || ai_PlayerId == 0xffff)
+    return 0;
+  for (i = 0; i < 0x100; i++) {
+    if (ai_lpBuildings[i].type == 0 || ai_lpBuildings[i].owner != ai_PlayerId || (int)ai_lpBuildings[i].type != type)
+      continue;
+    if (n-- == 0)
+      return &ai_lpBuildings[i];
+  }
+  return 0;
+}
+
+static void tp_Run(const TPSTEP *st) {
+  char line[0x80];
+  AIBLD *b;
+
+  if (testplay_Format(st, line, sizeof(line)) < 0)
+    strcpy(line, "?");
+  switch (st->cmd) {
+  case TP_WAGE:
+  case TP_HOURS:
+    b = tp_OwnBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
+    if (st->cmd == TP_WAGE)
+      pcmd_SetLabour(b, st->args[2], PCMD_KEEP);
+    else
+      pcmd_SetLabour(b, PCMD_KEEP, st->args[2]);
+    return;
+  }
+  netsum_Trace("testplayer: skipped \"%s\": unknown command", line);
+}
+
+void tp_Minute(void) {
+  TPSTEP st;
+  unsigned int now;
+
+  if (!tp_On || ai_PlayerId == 0xffff)
+    return;
+  now = testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
+  while (testplay_Next(now, &st))
+    tp_Run(&st);
+}

@@ -948,6 +948,7 @@ typedef struct
 #define CMSYS_PLAYER_LEFT 19  /* cm_LeftPlayerId: arg[0] */
 #define CMSYS_ELECTION 20  /* a pending election (hmt_SetPendingElection): arg[0] */
 #define CMSYS_DAY_INCOMES 0x40  /* the port's: the day end's income clears, sent by the master (f3gm.c gm_SendDayIncomes) */
+#define CMSYS_PLAYER_CMD 0x41   /* the port's: a player's command as an input, run by every machine (include/pcmd.h) */
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

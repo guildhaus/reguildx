@@ -74,6 +74,8 @@ extern GAPDATA full_data_602568[];
 #include "gfx.h"
 #include "netsum.h" /* the port's checksum log */
 #include "netrec.h" /* the port's record and replay */
+#include "pcmd.h"    /* the port's player commands as inputs */
+#include "testplay.h" /* the port's scripted test player */
 #include "simrng.h" /* the port's simulation generator */
 #define CM_KEEPER_FLAG                                                                               \
   0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
@@ -3644,6 +3646,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     /* the port's: the checksum log's line of the minute (netsum.h), the state as the messages before this one in
        the server's order left it */
     netsum_Minute();
+    tp_Minute(); /* the port's scripted test player (testplay.h), off unless TESTPLAYER= */
     if (cm_RunEvents)
       he_RunEvents();
     if (cm_RunRating) {
@@ -3820,6 +3823,9 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_DAY_INCOMES: /* the port's */
       gm_DayIncomesArrived();
+      break;
+    case CMSYS_PLAYER_CMD: /* the port's: a player's command, run by every machine (pcmd.h) */
+      ret = pcmd_Arrived(&msg);
       break;
     }
   }

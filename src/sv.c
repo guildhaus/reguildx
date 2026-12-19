@@ -7497,7 +7497,7 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   /* the port's: a network game draws on without the focus (main_ActivateApp does not pause it either), so that a
      player in another window still sees it run (and a copy started for the network, main_NetStart, from the start: the
      fades of its start screens advance in the drawing); a single player game pauses, and skips the drawing as before */
-  if (main_Inactive != 0 && NET_OFFLINE() && main_NetStart == 0)
+  if (main_Inactive != 0 && NET_OFFLINE() && main_NetStart == 0 && main_AutoPlay == 0) /* the port's: AUTOPLAY runs on */
     ai_FrameWait = 1;
   if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
     sv_HandleRightClick(mask);

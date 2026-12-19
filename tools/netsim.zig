@@ -1,5 +1,5 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
-//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--seed N]
+//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--seed N] [--testplayer K=FILE]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -16,6 +16,9 @@
 //! seeded, so that it can be run again alike: player k gets SEED=<N+k> (--seed N, default 1; the host's is the
 //! game's seed, every copy's the seed of its own rand(), include/netrec.h). --seed seeds a game without --record
 //! too; a SEED= among the game arguments is passed to every game instead.
+//!
+//! --testplayer K=FILE gives player k (0 the host) the scripted test player with the script FILE (TESTPLAYER=, a path
+//! from the run directory without blanks; include/testplay.h, src/zig/testplay.zig has the format); repeatable.
 //!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
@@ -45,6 +48,8 @@ const Options = struct {
     seed: ?u32 = null,
     timescale: u32 = 1,
     nodraw: ?u32 = null,
+    /// --testplayer K=FILE: player k's script (TESTPLAYER=, include/testplay.h)
+    testplayer: [8]?[]const u8 = @splat(null),
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -99,6 +104,12 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--nodraw") and has_value) {
             i += 1;
             o.nodraw = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--testplayer") and has_value) {
+            i += 1;
+            const eq = std.mem.indexOfScalar(u8, args[i], '=') orelse return error.BadTestPlayer;
+            const k = try std.fmt.parseInt(u32, args[i][0..eq], 10);
+            if (k >= o.testplayer.len or eq + 1 == args[i].len) return error.BadTestPlayer;
+            o.testplayer[k] = args[i][eq + 1 ..];
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
@@ -198,6 +209,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
+    if (o.testplayer[k]) |script| try argv.append(arena, try std.fmt.allocPrint(arena, "TESTPLAYER={s}", .{script}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
     const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
@@ -353,6 +365,16 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         else => "error",
     }});
     return code;
+}
+
+test "parseOptions takes the test players' scripts" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--testplayer", "1=tp.txt", "--minutes", "5" });
+    try std.testing.expectEqual(@as(?[]const u8, null), o.testplayer[0]);
+    try std.testing.expectEqualStrings("tp.txt", o.testplayer[1].?);
+    try std.testing.expectError(error.BadTestPlayer, parseOptions(arena.allocator(), &.{ "--testplayer", "9=x" }));
+    try std.testing.expectError(error.BadTestPlayer, parseOptions(arena.allocator(), &.{ "--testplayer", "x" }));
 }
 
 test "setIniValue replaces the key of its section only" {

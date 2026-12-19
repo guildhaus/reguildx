@@ -1,0 +1,30 @@
+/* The scripted test player, the port's test hook (src/testplay.c; the script's format and parser:
+   src/zig/testplay.zig). TESTPLAYER=<file> on the command line makes this copy's player issue the script's
+   commands at their game times, through the functions the interface calls (include/pcmd.h). Off by default. */
+#ifndef TESTPLAY_H
+#define TESTPLAY_H
+
+#define TP_MAX_ARGS 6
+
+/* one step of the script (testplay.zig Step) */
+typedef struct TPSTEP {
+  unsigned int time; /* year * 1440 + hour * 60 + minute */
+  int cmd;           /* TP_* */
+  int nargs;
+  int args[TP_MAX_ARGS];
+} TPSTEP;
+
+enum { TP_WAGE = 1, TP_HOURS = 2 }; /* testplay.zig commands, in its order */
+
+/* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */
+void tp_Configure(const char *file);
+/* the game clock moved on a minute (cm_ExTime): issues the steps due */
+void tp_Minute(void);
+
+/* src/zig/pcmd_c.zig */
+int testplay_Load(const char *text, unsigned int len, unsigned int *bad, unsigned int *firstBad);
+int testplay_Next(unsigned int time, TPSTEP *out);
+int testplay_Format(const TPSTEP *step, char *buf, unsigned int size);
+unsigned int testplay_TimeKey(int year, int hour, int minute);
+
+#endif

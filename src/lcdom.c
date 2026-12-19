@@ -18,6 +18,7 @@ struct D3SM;
 #include "d3.h"
 #include "d3_light.h"
 #include "data_views.h"
+#include "pcmd.h" /* the port's player commands as inputs */
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 extern GAPDATA full_data_62b038[];
@@ -834,9 +835,8 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
       if (wageSlider != -1 &&
           (v = d2_GetObjValue(wageSlider)) != bld->wageRate &&
           (slot == -1 || cm_GetSlotState(slot) != CM_SLOT_PENDING)) {
-        cm_BeginFieldBlock(bld, bld->id);
-        cm_AddFieldDelta(4, 1, 0x3d, &v);
-        slot = cm_SendFieldDeltas();
+        /* the port's: the wage as the player's command (pcmd.h), not a delta against this machine's copy */
+        slot = pcmd_SetLabour(bld, v, PCMD_KEEP);
       }
       d2_SetForm(book->views[0], 4);
       gm_BuildingBalance(bld, ai_PlayerId, balance);
@@ -1151,16 +1151,11 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   }
   if (radio != -1)
     d2_RadioClear(radio);
-  cm_BeginFieldBlock(bld, bld->id);
-  if (workList != -1) {
-    v = d2_GetObjValue(workList);
-    cm_AddFieldDelta(4, 1, 0x41, &v);
-  }
-  if (wageSlider != -1) {
-    v = d2_GetObjValue(wageSlider);
-    cm_AddFieldDelta(4, 1, 0x3d, &v);
-  }
-  cm_SendFieldDeltas();
+  /* the port's: the working hours and the wage as the player's command (pcmd.h): absolute values, so a wage
+     message of the slider still on its way is not added a second time, as its delta was */
+  if (workList != -1 || wageSlider != -1)
+    pcmd_SetLabour(bld, wageSlider != -1 ? d2_GetObjValue(wageSlider) : PCMD_KEEP,
+                   workList != -1 ? d2_GetObjValue(workList) : PCMD_KEEP);
   ai_CampaignStep(0x21, 0, 1, 0);
   sv_CloseBook(book);
   sv_CameraFollow();

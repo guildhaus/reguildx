@@ -25,10 +25,16 @@ pub const assets = @import("assets.zig");
 /// The simulation's random generator, and simrng_c.zig its simrng_* for the C half (include/simrng.h).
 pub const simrng = @import("simrng.zig");
 const simrng_c = @import("simrng_c.zig");
+/// The player's commands as inputs (include/pcmd.h) and the scripted test player's scripts (include/testplay.h);
+/// pcmd_c.zig is their C layer.
+pub const pcmd = @import("pcmd.zig");
+pub const testplay = @import("testplay.zig");
+const pcmd_c = @import("pcmd_c.zig");
 
 comptime {
     _ = vfs_c;
     _ = simrng_c;
+    _ = pcmd_c;
 }
 
 test {
@@ -41,4 +47,5 @@ test {
     _ = @import("zip.zig");
     _ = @import("assets.zig");
     _ = simrng_c;
+    _ = pcmd_c;
 }

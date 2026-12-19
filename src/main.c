@@ -162,6 +162,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netsum.h" /* the port's checksum log: its command line flags */
 #include "netrec.h" /* the port's record and replay */
+#include "testplay.h" /* the port's scripted test player */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -313,7 +314,7 @@ void main_ActivateApp(int active) {
       di_AcquireMouse(0);
       di_AcquireKeyboard(0);
       sfx_ReleaseAll();
-      if (NET_OFFLINE() && main_NetStart == 0 && tb_Paused == 0) {
+      if (NET_OFFLINE() && main_NetStart == 0 && tb_Paused == 0 && main_AutoPlay == 0) { /* the port's: AUTOPLAY runs on */
         tb_Paused = 1;
         main_FocusPaused = 1;
       }
@@ -5539,6 +5540,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   main_NetStart = net;
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
+  /* the port's test hooks: TESTPLAYER=<file>, the scripted test player (testplay.h); DIRECTSTART, the direct single
+     player start (main_DirectStart, which nothing set), for a test of a single player game without the menus */
+  if (main_UnquotedArg(cmd, "TESTPLAYER=", num, sizeof(num)))
+    tp_Configure(num);
+  if (strstr(cmd, "DIRECTSTART") != 0 && net == 0)
+    main_DirectStart = 1;
   /* the port's MULTI: no single instance check, so that a host and its clients can run on one PC (network tests) */
   if (strstr(cmd, "MULTI") == 0 && main_CreateMutex(&mutex) != 0)
     exit(1);
