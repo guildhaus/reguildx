@@ -38,7 +38,7 @@ export fn testplay_TimeKey(year: c_int, hour: c_int, minute: c_int) callconv(.c)
 }
 
 test "the C layer loads a script, gives its steps and formats them" {
-    const text = "year 0 07:00 WAGE 4.0 120\nbad line\nyear 0 08:00 HOURS 4.0 3\n";
+    const text = "year 0 07:00 WAGE 4.0 120\nbad line\nyear 0 08:00 TREATMENT 4.0 3\n";
     var bad: c_uint = 0;
     var first: c_uint = 0;
     try std.testing.expectEqual(@as(c_int, 2), testplay_Load(text, text.len, &bad, &first));

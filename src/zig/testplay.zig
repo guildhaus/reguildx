@@ -18,12 +18,12 @@
 //! stays the same between runs and builds: a building as `<type>.<n>`, the player's own n-th building (from 0, in the
 //! building table's order) of the building type <type> (AIBLD.type), not by its id. Names match in any case.
 //!
-//!   WAGE <type>.<n> <percent>   the wage of the building, 50 .. 150 (the personnel book's slider)
-//!   HOURS <type>.<n> <hours>    its working hours, 0 .. 4 (the personnel book's list)
+//!   WAGE <type>.<n> <percent>      the wage of the building, 50 .. 150 (the personnel book's slider)
+//!   TREATMENT <type>.<n> <value>   its workers' treatment, 0 very lax .. 4 inhuman (the personnel book's list)
 //!
 //! Example:
 //!   year 0 07:00 WAGE 4.0 120
-//!   year 0 09:30 HOURS 4.0 4
+//!   year 0 09:30 TREATMENT 4.0 4
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -39,7 +39,7 @@ pub const Command = struct { name: []const u8, sig: []const u8 };
 /// the commands; a step's cmd is the index + 1
 pub const commands = [_]Command{
     .{ .name = "WAGE", .sig = "bv" },
-    .{ .name = "HOURS", .sig = "bv" },
+    .{ .name = "TREATMENT", .sig = "bv" },
 };
 
 pub const max_steps = 256;
@@ -173,7 +173,7 @@ pub fn format(buf: []u8, step: Step) ![]u8 {
 test "a script parses into steps in time order" {
     var s = Script.parse(
         \\# a test
-        \\year 0 09:30 hours 4.0 4
+        \\year 0 09:30 treatment 4.0 4
         \\
         \\year 0 07:00 WAGE 4.0 120
         \\Year 1 06:05 Wage 14.2 70
@@ -194,7 +194,7 @@ test "a script parses into steps in time order" {
 }
 
 test "steps of one time keep their order" {
-    var s = Script.parse("year 0 10:00 WAGE 4.0 60\nyear 0 08:00 HOURS 4.0 1\r\nyear 0 10:00 HOURS 4.0 3\n");
+    var s = Script.parse("year 0 10:00 WAGE 4.0 60\nyear 0 08:00 TREATMENT 4.0 1\r\nyear 0 10:00 TREATMENT 4.0 3\n");
     const t = timeKey(0, 10, 0);
     try std.testing.expectEqual(@as(c_int, 2), s.due(t).?.cmd);
     try std.testing.expectEqual(@as(c_int, 1), s.due(t).?.cmd);

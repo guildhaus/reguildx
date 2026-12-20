@@ -42,7 +42,7 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
   int saved35; /* 0x35, saved and loaded (ls_WriteBuildings); no reader read yet */
   int budget; /* 0x39, the money the building may spend this round: main_EndRound spreads its owner's goods value (x 75) over the buildings by AIBTYPE.level (2 / 4 / 8 shares, capped) and copies it to the AICHAR.budget of the local jobs; ai.c buys up to it */
   int wageRate; /* 0x3d, the percent of the job wages its workers get (main_SettleRound pays wage * rate / 100; below 100 lowers their opinion of the owner, above raises it) */
-  int workRate; /* 0x41, a percent setting whose distance from 100 moves the workers' opinion the other way (main_SettleRound; reasoned guess: the working hours) */
+  int workRate; /* 0x41, the treatment of the workers, 0 very lax .. 4 inhuman (the personnel book's list, lcdom.c ai_PersonnelBook); main_SettleRound reads it as a percent whose distance from 100 moves the workers' opinion the other way */
   int priceRate; /* 0x45, a percent on the goods price of a kind 2 building's store (ai_BuildTradeOffers:
                     price * rate * 0.01f); saved and loaded (ls_WriteBuildings) */
   float

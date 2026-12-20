@@ -27,7 +27,7 @@ pub const Effect = union(enum) {
         building: world.Building,
         /// the settings before (as stored)
         wage: i32,
-        hours: i32,
+        treatment: i32,
     },
 };
 
@@ -37,9 +37,9 @@ pub fn apply(w: *const World, issuer: NetId, cmd: Command) ApplyError!Effect {
         .labour => |l| {
             const b = w.building(l.building) orelse return error.NoBuilding;
             if (!b.isOwnedBy(p)) return error.NotOwner;
-            const effect: Effect = .{ .labour = .{ .building = b, .wage = b.wageRate(), .hours = b.workRate() } };
+            const effect: Effect = .{ .labour = .{ .building = b, .wage = b.wageRate(), .treatment = b.treatment() } };
             if (l.wage) |v| b.setWageRate(v);
-            if (l.hours) |v| b.setWorkRate(v);
+            if (l.treatment) |v| b.setTreatment(v);
             return effect;
         },
     }
@@ -49,8 +49,12 @@ pub fn apply(w: *const World, issuer: NetId, cmd: Command) ApplyError!Effect {
 
 const testing = std.testing;
 
-fn labour(building: i32, wage: ?u8, hours: ?u3) Command {
-    return .{ .labour = .{ .building = @fromBackingInt(@intCast(building)), .wage = wage, .hours = hours } };
+fn labour(building: i32, wage: ?i32, treatment: ?world.Treatment) Command {
+    return .{ .labour = .{
+        .building = @fromBackingInt(@intCast(building)),
+        .wage = if (wage) |v| world.Wage.fromInt(v).? else null,
+        .treatment = treatment,
+    } };
 }
 
 /// player 623 (character 1) owns building 420, player 624 (character 2) building 428; 430 has no owner
@@ -68,11 +72,11 @@ const p623: NetId = @fromBackingInt(@intCast(623));
 test "apply: sets the requested values" {
     var t: world.TestWorld = .{};
     const s = testWorld(&t);
-    const e = try apply(&s.w, p623, labour(420, 120, 3));
+    const e = try apply(&s.w, p623, labour(420, 120, .strict));
     try testing.expectEqual(@as(i32, 100), e.labour.wage);
-    try testing.expectEqual(@as(i32, 2), e.labour.hours);
+    try testing.expectEqual(@as(i32, 2), e.labour.treatment);
     try testing.expectEqual(@as(i32, 120), s.b420.wageRate());
-    try testing.expectEqual(@as(i32, 3), s.b420.workRate());
+    try testing.expectEqual(@as(i32, 3), s.b420.treatment());
     // the other player's building as it was
     try testing.expectEqual(@as(i32, 100), s.b428.wageRate());
 }
@@ -82,13 +86,13 @@ test "apply: null keeps a setting" {
     const s = testWorld(&t);
     _ = try apply(&s.w, p623, labour(420, 130, null));
     try testing.expectEqual(@as(i32, 130), s.b420.wageRate());
-    try testing.expectEqual(@as(i32, 2), s.b420.workRate());
-    _ = try apply(&s.w, p623, labour(420, null, 4));
+    try testing.expectEqual(@as(i32, 2), s.b420.treatment());
+    _ = try apply(&s.w, p623, labour(420, null, .inhuman));
     try testing.expectEqual(@as(i32, 130), s.b420.wageRate());
-    try testing.expectEqual(@as(i32, 4), s.b420.workRate());
+    try testing.expectEqual(@as(i32, 4), s.b420.treatment());
     _ = try apply(&s.w, p623, labour(420, null, null));
     try testing.expectEqual(@as(i32, 130), s.b420.wageRate());
-    try testing.expectEqual(@as(i32, 4), s.b420.workRate());
+    try testing.expectEqual(@as(i32, 4), s.b420.treatment());
 }
 
 test "apply: a decoded message's out-of-range values arrive clamped" {
@@ -97,30 +101,30 @@ test "apply: a decoded message's out-of-range values arrive clamped" {
     const m = try command.decode(&.{ 1, 623, 420, 200, 9 });
     _ = try apply(&s.w, m.issuer, m.command);
     try testing.expectEqual(@as(i32, 150), s.b420.wageRate());
-    try testing.expectEqual(@as(i32, 4), s.b420.workRate());
+    try testing.expectEqual(@as(i32, 4), s.b420.treatment());
 }
 
 test "apply: idempotent (a repeated or late copy does no harm)" {
     var t: world.TestWorld = .{};
     const s = testWorld(&t);
-    _ = try apply(&s.w, p623, labour(420, 70, 3));
-    const e = try apply(&s.w, p623, labour(420, 70, 3));
+    _ = try apply(&s.w, p623, labour(420, 70, .strict));
+    const e = try apply(&s.w, p623, labour(420, 70, .strict));
     try testing.expectEqual(@as(i32, 70), e.labour.wage);
     try testing.expectEqual(@as(i32, 70), s.b420.wageRate());
-    try testing.expectEqual(@as(i32, 3), s.b420.workRate());
+    try testing.expectEqual(@as(i32, 3), s.b420.treatment());
 }
 
 test "apply: refusals change nothing" {
     var t: world.TestWorld = .{};
     const s = testWorld(&t);
-    try testing.expectError(error.NoPlayer, apply(&s.w, @fromBackingInt(@intCast(999)), labour(420, 120, 3)));
-    try testing.expectError(error.NoBuilding, apply(&s.w, p623, labour(999, 120, 3)));
+    try testing.expectError(error.NoPlayer, apply(&s.w, @fromBackingInt(@intCast(999)), labour(420, 120, .strict)));
+    try testing.expectError(error.NoBuilding, apply(&s.w, p623, labour(999, 120, .strict)));
     // another player's building, a building without owner
-    try testing.expectError(error.NotOwner, apply(&s.w, p623, labour(428, 120, 3)));
-    try testing.expectError(error.NotOwner, apply(&s.w, p623, labour(430, 120, 3)));
+    try testing.expectError(error.NotOwner, apply(&s.w, p623, labour(428, 120, .strict)));
+    try testing.expectError(error.NotOwner, apply(&s.w, p623, labour(430, 120, .strict)));
     for ([_]i32{ 420, 428, 430 }) |id| {
         const b = s.w.building(@fromBackingInt(@intCast(id))).?;
         try testing.expectEqual(@as(i32, 100), b.wageRate());
-        try testing.expectEqual(@as(i32, 2), b.workRate());
+        try testing.expectEqual(@as(i32, 2), b.treatment());
     }
 }

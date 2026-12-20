@@ -65,7 +65,7 @@ static void tp_Run(const TPSTEP *st) {
     strcpy(line, "?");
   switch (st->cmd) {
   case TP_WAGE:
-  case TP_HOURS:
+  case TP_TREATMENT:
     b = tp_OwnBuilding(st->args[0], st->args[1]);
     if (b == 0) {
       netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);

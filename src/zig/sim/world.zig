@@ -266,6 +266,44 @@ pub const CharId = enum(u16) {
     }
 };
 
+/// A building's wage, in percent of the job wages.
+pub const Wage = struct {
+    /// Built only by fromInt and clamp.
+    percent: u8,
+
+    // the personnel book's wage slider (lcdom.c ai_PersonnelBook)
+    pub const min: Wage = .{ .percent = 50 };
+    pub const max: Wage = .{ .percent = 150 };
+
+    /// Null out of the range.
+    pub fn fromInt(v: i32) ?Wage {
+        if (v < min.percent or v > max.percent) return null;
+        return .{ .percent = @intCast(v) };
+    }
+
+    /// The nearest wage.
+    pub fn clamp(v: i32) Wage {
+        return .{ .percent = @intCast(std.math.clamp(v, min.percent, max.percent)) };
+    }
+};
+
+/// How a building treats its workers, the personnel book's list.
+pub const Treatment = enum(u3) {
+    // the list's texts, TXT_MN_PERSONALBUCH_BEHANDLUNG + 0 .. 4: "sehr lasch" .. "unmenschlich"
+    very_lax = 0,
+    lax,
+    normal,
+    strict,
+    inhuman,
+
+    /// The nearest value.
+    pub fn clamp(v: i32) Treatment {
+        const first = @backingInt(Treatment.very_lax);
+        const last = @backingInt(Treatment.inhuman);
+        return @fromBackingInt(@as(u3, @intCast(std.math.clamp(v, first, last))));
+    }
+};
+
 pub const max_buildings = c.AI_MAX_BUILDINGS;
 pub const max_chars = c.AI_MAX_CHARS;
 
@@ -307,17 +345,17 @@ pub const Building = struct {
         return b.raw.wageRate;
     }
 
-    pub fn setWageRate(b: Building, v: u8) void {
-        b.raw.wageRate = v;
+    pub fn setWageRate(b: Building, v: Wage) void {
+        b.raw.wageRate = v.percent;
     }
 
-    /// The working hours, an index into the personnel book's list. As stored.
-    pub fn workRate(b: Building) i32 {
+    /// The workers' treatment, an index into the personnel book's list. As stored.
+    pub fn treatment(b: Building) i32 {
         return b.raw.workRate;
     }
 
-    pub fn setWorkRate(b: Building, v: u3) void {
-        b.raw.workRate = v;
+    pub fn setTreatment(b: Building, v: Treatment) void {
+        b.raw.workRate = @backingInt(v);
     }
 };
 
@@ -381,13 +419,13 @@ pub const TestWorld = struct {
     }
 
     /// Record i as a used building of type 4.
-    pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, hours: i32) Building {
+    pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, treatment: i32) Building {
         t.buildings[i] = .{
             .type = 4,
             .id = id,
             .owner = if (owner) |o| @backingInt(o) else @backingInt(CharId.none),
             .wageRate = wage,
-            .workRate = hours,
+            .workRate = treatment,
         };
         return .{ .raw = &t.buildings[i] };
     }
@@ -498,6 +536,30 @@ test "game: ai_Chars, and no buildings before a game" {
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
 }
 
+test "Wage: only 50 .. 150" {
+    try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(49));
+    try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(151));
+    try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(-1));
+    try std.testing.expectEqual(@as(u8, 50), Wage.fromInt(50).?.percent);
+    try std.testing.expectEqual(@as(u8, 150), Wage.fromInt(150).?.percent);
+    try std.testing.expectEqual(Wage.min, Wage.clamp(std.math.minInt(i32)));
+    try std.testing.expectEqual(Wage.min, Wage.clamp(0));
+    try std.testing.expectEqual(@as(u8, 120), Wage.clamp(120).percent);
+    try std.testing.expectEqual(Wage.max, Wage.clamp(151));
+    try std.testing.expectEqual(Wage.max, Wage.clamp(std.math.maxInt(i32)));
+}
+
+test "Treatment: five values, clamp to the nearest" {
+    try std.testing.expectEqual(5, @typeInfo(Treatment).@"enum".field_names.len);
+    try std.testing.expectEqual(@as(u3, 4), @backingInt(Treatment.inhuman));
+    try std.testing.expectEqual(Treatment.very_lax, Treatment.clamp(std.math.minInt(i32)));
+    try std.testing.expectEqual(Treatment.very_lax, Treatment.clamp(0));
+    try std.testing.expectEqual(Treatment.strict, Treatment.clamp(3));
+    try std.testing.expectEqual(Treatment.inhuman, Treatment.clamp(5));
+    try std.testing.expectEqual(Treatment.inhuman, Treatment.clamp(std.math.maxInt(i32)));
+    try std.testing.expectEqual(null, std.enums.fromInt(Treatment, 5));
+}
+
 test "building: the first used record with the id" {
     var blds = [_]c.AIBLD{ .{}, .{}, .{}, .{} };
     blds[0] = .{ .type = 0, .id = 7 }; // free: skipped even with the id
@@ -535,9 +597,9 @@ test "building handle: id, owner, labour" {
     try std.testing.expect(!b.isOwnedBy(q));
     try std.testing.expectEqual(null, free.owner());
     try std.testing.expect(!free.isOwnedBy(p));
-    b.setWageRate(120);
-    b.setWorkRate(4);
+    b.setWageRate(Wage.fromInt(120).?);
+    b.setTreatment(.inhuman);
     try std.testing.expectEqual(@as(i32, 120), b.wageRate());
-    try std.testing.expectEqual(@as(i32, 4), b.workRate());
+    try std.testing.expectEqual(@as(i32, 4), b.treatment());
     try std.testing.expectEqual(@as(NetId, @fromBackingInt(@intCast(77))), p.netId());
 }

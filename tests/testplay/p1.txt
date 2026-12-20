@@ -1,5 +1,5 @@
 # the test player of player 1
 year 0 08:00 WAGE 4.0 55
-year 0 11:00 HOURS 4.0 1
+year 0 11:00 TREATMENT 4.0 1
 year 0 13:00 WAGE 4.0 200
-year 1 07:30 HOURS 4.0 3
+year 1 07:30 TREATMENT 4.0 3

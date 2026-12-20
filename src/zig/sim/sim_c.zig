@@ -10,19 +10,24 @@ const apply = @import("apply.zig");
 /// src/netsum.c: a line of the network trace (printf format)
 extern fn netsum_Trace(fmt: [*:0]const u8, ...) callconv(.c) void;
 
-/// The personnel book's command: the wage and working hours of bld (below 0: unchanged; taken into their ranges).
+/// The personnel book's command: the wage and the workers' treatment of bld (below 0: unchanged; taken into their ranges).
 /// The send slot, -1: none (no building, no game).
-export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, hours: c_int) callconv(.c) c_int {
+export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());
-    netsum_Trace("pcmd: issue labour building %d wage %d hours %d", @as(c_int, id), wage, hours);
+    netsum_Trace("pcmd: issue labour building %d wage %d treatment %d", @as(c_int, id), wage, treatment);
     const me = boundary.localPlayer() orelse return -1;
     const m: command.Message = .{ .issuer = me.netId(), .command = .{ .labour = .{
         .building = b.id(),
-        .wage = command.Labour.wageFrom(wage),
-        .hours = command.Labour.hoursFrom(hours),
+        .wage = requested(world.Wage, wage),
+        .treatment = requested(world.Treatment, treatment),
     } } };
     return boundary.sendCommand(&command.encode(m));
+}
+
+/// below 0: unchanged; the rest taken into the range
+fn requested(comptime T: type, v: c_int) ?T {
+    return if (v < 0) null else T.clamp(v);
 }
 
 /// The handler of CMSYS_PLAYER_CMD: runs the command on this machine; the slot state for the sender
@@ -30,7 +35,8 @@ export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, hours: c_int) c
 export fn pcmd_Arrived(msg: *const boundary.CSysMessage) callconv(.c) c_int {
     const words = boundary.messageWords(msg);
     const m = command.decode(&words) catch |err| {
-        netsum_Trace("pcmd: command %d by %u refused: %s", @as(c_int, words[command.arg_kind]), @as(c_uint, @bitCast(words[command.arg_issuer])), @errorName(err).ptr);
+        const h = command.header(&words);
+        netsum_Trace("pcmd: command %d by %u refused: %s", @as(c_int, h.kind), @as(c_uint, h.issuer), @errorName(err).ptr);
         return boundary.slot_refused;
     };
     const issuer: c_uint = @backingInt(m.issuer);
@@ -46,8 +52,8 @@ export fn pcmd_Arrived(msg: *const boundary.CSysMessage) callconv(.c) c_int {
             const b = e.building;
             const owner: c_uint = if (b.owner()) |o| @backingInt(o) else 0xffff;
             const btype: [*:0]const u8 = if (b.buildingType()) |t| @tagName(t) else "?";
-            const changed = e.wage != b.wageRate() or e.hours != b.workRate();
-            netsum_Trace("pcmd: labour by %u building %d (%s, owner %u): wage %d -> %d, hours %d -> %d%s", issuer, @as(c_int, @backingInt(b.id())), btype, owner, @as(c_int, e.wage), @as(c_int, b.wageRate()), @as(c_int, e.hours), @as(c_int, b.workRate()), @as([*:0]const u8, if (changed) "" else " (unchanged)"));
+            const changed = e.wage != b.wageRate() or e.treatment != b.treatment();
+            netsum_Trace("pcmd: labour by %u building %d (%s, owner %u): wage %d -> %d, treatment %d -> %d%s", issuer, @as(c_int, @backingInt(b.id())), btype, owner, @as(c_int, e.wage), @as(c_int, b.wageRate()), @as(c_int, e.treatment), @as(c_int, b.treatment()), @as([*:0]const u8, if (changed) "" else " (unchanged)"));
         },
     }
     return boundary.slot_done;

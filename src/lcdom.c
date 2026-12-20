@@ -641,7 +641,7 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
 }
 /* 0x5aab80, the personnel book of the building bld (ob_PERSONALBUCH, the book model model; 5511 B): four pages
    ("Buch\Personalbuch_1" .. _4, the thieves' guild classes 4 / 0x13 / 0x10 their own first page). Page 1 holds
-   the wage slider (AIBLD.wageRate 50 .. 150), the working-hours list (AIBLD.workRate, the texts 0x1a2e ..
+   the wage slider (AIBLD.wageRate 50 .. 150), the workers' treatment list (AIBLD.workRate, the texts 0x1a2e ..
    0x1a32; not for the guild classes), the bonus button 0x1a20 and, but for the classes 5 / 9, the master's row
    (the text 0x1a2d above it); pages 2 .. 4 hold up to 12 worker rows, two columns and two rows a page, as many as
    the type has places (AIBTYPE.k231 + k232), all of them in one radio group. Then the cart list
@@ -1151,7 +1151,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
   }
   if (radio != -1)
     d2_RadioClear(radio);
-  /* the port's: the working hours and the wage as the player's command (pcmd.h): absolute values, so a wage
+  /* the port's: the workers' treatment and the wage as the player's command (pcmd.h): absolute values, so a wage
      message of the slider still on its way is not added a second time, as its delta was */
   if (workList != -1 || wageSlider != -1)
     pcmd_SetLabour(bld, wageSlider != -1 ? d2_GetObjValue(wageSlider) : PCMD_KEEP,

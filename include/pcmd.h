@@ -11,8 +11,9 @@
    shows the new state once the slot is no longer pending.
 
    The converted commands:
-     PCMD_LABOUR   a building's wage (AIBLD.wageRate, 50 .. 150) and working hours (AIBLD.workRate, 0 .. 4), the
-                   personnel book (lcdom.c ai_PersonnelBook); was the field deltas 0x3d / 0x41 (CMMSG_FIELD_DELTAS) */
+     PCMD_LABOUR   a building's wage (AIBLD.wageRate, 50 .. 150) and its workers' treatment (AIBLD.workRate,
+                   0 .. 4), the personnel book (lcdom.c ai_PersonnelBook); was the field deltas 0x3d / 0x41
+                   (CMMSG_FIELD_DELTAS) */
 #ifndef PCMD_H
 #define PCMD_H
 
@@ -21,7 +22,8 @@ struct G17SYSMSG;
 
 #define PCMD_KEEP (-1) /* a requested setting that stays as it is */
 
-/* the personnel book's command: the wage and working hours of bld (PCMD_KEEP: unchanged); the send slot, -1: none */
+/* the personnel book's command: the wage and the workers' treatment of bld (PCMD_KEEP: unchanged); the send slot,
+   -1: none */
 int pcmd_SetLabour(struct AIBLD *bld, int wageRate, int workRate);
 
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
