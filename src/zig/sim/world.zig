@@ -10,14 +10,12 @@ const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("game_c");
 
-/// A building's id (AIBLD.id): what messages and orders name a building by.
 pub const BuildingId = enum(i32) { _ };
-/// A character's network id (AICHAR.netId): the same on every machine; a player command names its issuer by it.
+/// The same on every machine.
 pub const NetId = enum(u32) { _ };
-/// A building's type (AIBLD.type, an index into ai_BTypesPtr): the gb_* defines of ai_types.h, one per record of
-/// Data/A_Geb.dat. gb_NULL (0, a free record) is no type. The C names are cName's, checked against C by a test.
 pub const BuildingType = enum(u8) {
-    // 1 .. 87 in order, as the gb_* defines
+    // AIBLD.type: 1 .. 87 in order, as the gb_* defines of ai_types.h (cName, checked by a test); gb_NULL (0) is a
+    // free record
     workers_lodging = 1,
     workers_lodging_medium,
     workers_lodging_large,
@@ -106,7 +104,6 @@ pub const BuildingType = enum(u8) {
     statue_large,
     market_town,
 
-    /// The type's gb_* define.
     fn cName(t: BuildingType) [:0]const u8 {
         return switch (t) {
             .workers_lodging => "gb_ARBEITERUNTERKUNFT",
@@ -199,15 +196,81 @@ pub const BuildingType = enum(u8) {
         };
     }
 };
-/// A character's index in ai_Chars (AICHAR.id, the same number): what AIBLD.owner names the owner by.
-pub const CharId = enum(u16) { _ };
+pub const CharKind = enum(u8) {
+    // AICHAR.kind: 0 .. 22 in order, the AICHAR_* defines of ai_char.h (cName, checked by a test)
+    worker = 0,
+    foreman,
+    master,
+    citizen,
+    founder,
+    computer,
+    /// this machine's player
+    player,
+    /// another machine's player
+    net_player,
+    child,
+    /// unknown: C defines no kind with this value
+    unknown_9,
+    gambler,
+    guard,
+    judge,
+    spawned,
+    spawn_carrier,
+    dead,
+    new_avatar,
+    spawn_spy,
+    /// unknown: C defines no kind with this value
+    unknown_18,
+    new_applicant,
+    undead,
+    new_hist_event,
+    new_hist_person,
 
-/// ai_lpBuildings' entries.
+    pub fn isHuman(k: CharKind) bool {
+        return k == .player or k == .net_player;
+    }
+
+    /// null: a kind without a define
+    fn cName(k: CharKind) ?[:0]const u8 {
+        return switch (k) {
+            .unknown_9, .unknown_18 => null,
+            .worker => "AICHAR_WORKER",
+            .foreman => "AICHAR_FOREMAN",
+            .master => "AICHAR_MASTER",
+            .citizen => "AICHAR_CITIZEN",
+            .founder => "AICHAR_FOUNDER",
+            .computer => "AICHAR_COMPUTER",
+            .player => "AICHAR_PLAYER",
+            .net_player => "AICHAR_NETPLAYER",
+            .child => "AICHAR_CHILD",
+            .gambler => "AICHAR_GAMBLER",
+            .guard => "AICHAR_GUARD",
+            .judge => "AICHAR_JUDGE",
+            .spawned => "AICHAR_SPAWNED",
+            .spawn_carrier => "AICHAR_SPAWN_CARRIER",
+            .dead => "AICHAR_DEAD",
+            .new_avatar => "AICHAR_NEW_AVATAR",
+            .spawn_spy => "AICHAR_SPAWN_SPY",
+            .new_applicant => "AICHAR_NEW_APPLICANT",
+            .undead => "AICHAR_UNDEAD",
+            .new_hist_event => "AICHAR_NEW_HISTEVENT",
+            .new_hist_person => "AICHAR_NEW_HISTPERSON",
+        };
+    }
+};
+pub const CharId = enum(u16) {
+    /// no character: a free character slot, a building without owner
+    none = std.math.maxInt(u16),
+    _,
+
+    fn of(v: u16) ?CharId {
+        const id: CharId = @fromBackingInt(v);
+        return if (id == .none) null else id;
+    }
+};
+
 pub const max_buildings = c.AI_MAX_BUILDINGS;
-/// ai_Chars' entries.
 pub const max_chars = c.AI_MAX_CHARS;
-/// AICHAR.id of a free character slot; AIBLD.owner of a building without owner.
-const no_char = std.math.maxInt(u16);
 
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
@@ -219,7 +282,7 @@ comptime {
     }
 }
 
-/// A used building record (ai_lpBuildings[i]).
+/// A used building record.
 pub const Building = struct {
     raw: *c.AIBLD,
 
@@ -227,23 +290,22 @@ pub const Building = struct {
         return @fromBackingInt(@intCast(b.raw.id));
     }
 
-    /// The building's type, null: a value that is no type (as stored: a save game or message may hold any value).
+    /// Null for a value that is no type: a save game or message may hold any value.
     pub fn buildingType(b: Building) ?BuildingType {
         return std.enums.fromInt(BuildingType, b.raw.type);
     }
 
-    /// The owning character, null: none.
     pub fn owner(b: Building) ?CharId {
-        return if (b.raw.owner == no_char) null else @fromBackingInt(@intCast(b.raw.owner));
+        return CharId.of(b.raw.owner);
     }
 
-    /// Whether the player owns the building (AIBLD.owner == AICHAR.id, as the game tests "the player's own building":
-    /// bld->owner == ai_PlayerId, gm_PermissionBits' owner case).
     pub fn isOwnedBy(b: Building, p: Player) bool {
+        // AIBLD.owner == AICHAR.id, as the game tests the player's own building (bld->owner == ai_PlayerId,
+        // gm_PermissionBits' owner case)
         return b.owner() == p.id();
     }
 
-    /// The wage, in percent of the job wages (AIBLD.wageRate). As stored: a save game may hold any value.
+    /// The wage, in percent of the job wages. As stored: a save game may hold any value.
     pub fn wageRate(b: Building) i32 {
         return b.raw.wageRate;
     }
@@ -252,7 +314,7 @@ pub const Building = struct {
         b.raw.wageRate = v;
     }
 
-    /// The working hours, an index into the personnel book's list (AIBLD.workRate). As stored.
+    /// The working hours, an index into the personnel book's list. As stored.
     pub fn workRate(b: Building) i32 {
         return b.raw.workRate;
     }
@@ -262,7 +324,7 @@ pub const Building = struct {
     }
 };
 
-/// A human player's character record (ai_Chars[i], AICHAR_PLAYER or AICHAR_NETPLAYER).
+/// A human player's character record.
 pub const Player = struct {
     raw: *c.AICHAR,
 
@@ -276,22 +338,23 @@ pub const Player = struct {
 };
 
 pub const World = struct {
-    /// the building records, used or not (empty before a game); other files use the lookups
+    /// used or not
     buildings: []c.AIBLD,
-    /// the character records, used or not
+    /// used or not
     chars: []c.AICHAR,
 
-    /// The game's state: ai_lpBuildings (null before a game: no buildings) and ai_Chars.
+    /// No buildings before a game.
     pub fn game() World {
+        // ai_lpBuildings is null before a game
         return .{
             .buildings = if (c.ai_lpBuildings == null) &.{} else c.ai_lpBuildings[0..max_buildings],
             .chars = &c.ai_Chars,
         };
     }
 
-    /// The used building with the id, the first by index (gm_FindBuildingById: a record is used when its type is
-    /// not 0).
+    /// The used building with the id, the first by index.
     pub fn building(w: World, id: BuildingId) ?Building {
+        // as gm_FindBuildingById: a record is used when its type is not 0
         for (w.buildings) |*b| {
             if (b.type != 0 and b.id == @backingInt(id)) return .{ .raw = b };
         }
@@ -301,47 +364,42 @@ pub const World = struct {
     /// The human player with the network id, the first by index.
     pub fn player(w: World, net_id: NetId) ?Player {
         for (w.chars) |*ch| {
-            if (ch.id != no_char and ch.netId == @backingInt(net_id) and isHuman(ch.kind)) return .{ .raw = ch };
+            if (CharId.of(ch.id) == null or ch.netId != @backingInt(net_id)) continue;
+            const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
+            if (kind.isHuman()) return .{ .raw = ch };
         }
         return null;
     }
 };
 
-/// AICHAR_IS_HUMAN
-fn isHuman(kind: u8) bool {
-    return kind == c.AICHAR_PLAYER or kind == c.AICHAR_NETPLAYER;
-}
-
 // ---- the C boundary's pieces (sim_c.zig) --------------------------------------------------------------------
 
-/// A building record as the C half passes it.
 pub const CBuilding = c.AIBLD;
-/// A system message as the C half passes it (G17MSG.sys).
 pub const CSysMessage = c.G17SYSMSG;
 
-/// This machine's player (ai_PlayerId), null before a game. Local: never read by a command's effect.
+/// This machine's player, null before a game. Local: never read by a command's effect.
 pub fn localPlayer() ?Player {
-    if (c.ai_PlayerId == no_char) return null;
+    if (CharId.of(c.ai_PlayerId) == null) return null;
     return .{ .raw = &c.ai_Chars[c.ai_PlayerId] };
 }
 
-/// The words of a player command's message, what cm_SendExSysMessage sends of a system message (0x1f words).
-pub const SendWords = [0x1f]i32;
+pub const SendWords = [31]i32; // what cm_SendExSysMessage sends of a system message
 
-/// Sends a player command (the system message CMSYS_PLAYER_CMD with the words); the send slot.
+/// Returns the send slot.
 pub fn sendCommand(words: *const SendWords) i32 {
+    // the system message CMSYS_PLAYER_CMD with the words
     var copy = words.*;
     return c.cm_SendExSysMessage(c.CMSYS_PLAYER_CMD, &copy);
 }
 
-/// The words of an arrived system message (G17SYSMSG.arg, unaligned in the message).
 pub fn messageWords(m: *const CSysMessage) [32]i32 {
+    // G17SYSMSG.arg, unaligned in the message: copied word by word
     var out: [32]i32 = undefined;
     for (&out, m.arg) |*o, a| o.* = a;
     return out;
 }
 
-/// The slot states the handler of a player command returns (cm_GetSlotState).
+/// The slot states the handler of a player command returns.
 pub const slot_done: c_int = c.CM_SLOT_DONE;
 pub const slot_refused: c_int = c.CM_SLOT_REFUSED;
 
@@ -350,7 +408,7 @@ pub const slot_refused: c_int = c.CM_SLOT_REFUSED;
 /// A small World of its own for tests (apply.zig's): records set up by value, no C types outside this file.
 pub const TestWorld = struct {
     buildings: [4]c.AIBLD = @splat(.{}),
-    chars: [4]c.AICHAR = @splat(.{ .id = no_char }),
+    chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
 
     pub fn world(t: *TestWorld) World {
         return .{ .buildings = &t.buildings, .chars = &t.chars };
@@ -361,7 +419,7 @@ pub const TestWorld = struct {
         t.buildings[i] = .{
             .type = 4,
             .id = id,
-            .owner = if (owner) |o| @backingInt(o) else no_char,
+            .owner = if (owner) |o| @backingInt(o) else @backingInt(CharId.none),
             .wageRate = wage,
             .workRate = hours,
         };
@@ -409,6 +467,32 @@ test "the records' sizes and field offsets are the C compiler's" {
         }
     }
     try std.testing.expectEqual(entries.len, checked);
+}
+
+test "the character kinds are the AICHAR_* defines" {
+    const fields = @typeInfo(CharKind).@"enum".field_names;
+    var named: usize = 0;
+    inline for (fields) |f| {
+        const k = @field(CharKind, f);
+        if (comptime k.cName()) |name| {
+            try std.testing.expectEqual(@as(c_int, @field(c, name)), @backingInt(k));
+            named += 1;
+        }
+    }
+    // every AICHAR_* name but AICHAR_FIRST_SPECIAL (a bound) and AICHAR_IS_HUMAN (a macro) is a kind
+    const defines = comptime blk: {
+        const decls = @typeInfo(c).@"struct".decl_names;
+        @setEvalBranchQuota(decls.len * 8);
+        var n = 0;
+        for (decls) |d| {
+            if (std.mem.startsWith(u8, d, "AICHAR_")) n += 1;
+        }
+        break :blk n;
+    };
+    try std.testing.expectEqual(defines, named + 2);
+    try std.testing.expectEqual(fields.len, named + 2); // unknown_9, unknown_18
+    try std.testing.expect(CharKind.player.isHuman() and CharKind.net_player.isHuman());
+    try std.testing.expect(!CharKind.computer.isHuman());
 }
 
 test "the building types are the gb_* defines" {
@@ -463,7 +547,7 @@ test "building: the first used record with the id" {
 
 test "player: the first used human with the network id" {
     var chars = [_]c.AICHAR{ .{}, .{}, .{}, .{} };
-    chars[0] = .{ .id = no_char, .kind = c.AICHAR_PLAYER, .netId = 3 }; // free slot
+    chars[0] = .{ .id = @backingInt(CharId.none), .kind = c.AICHAR_PLAYER, .netId = 3 }; // free slot
     chars[1] = .{ .id = 1, .kind = c.AICHAR_CHILD, .netId = 3 }; // not human
     chars[2] = .{ .id = 2, .kind = c.AICHAR_NETPLAYER, .netId = 3 };
     chars[3] = .{ .id = 3, .kind = c.AICHAR_PLAYER, .netId = 4 };
