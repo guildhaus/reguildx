@@ -44,8 +44,9 @@ export fn pcmd_Arrived(msg: *const world.CSysMessage) callconv(.c) c_int {
         .labour => |e| {
             const b = e.building;
             const owner: c_uint = if (b.owner()) |o| @backingInt(o) else 0xffff;
+            const btype: [*:0]const u8 = if (b.buildingType()) |t| @tagName(t) else "?";
             const changed = e.wage != b.wageRate() or e.hours != b.workRate();
-            netsum_Trace("pcmd: labour by %u building %d (type %u owner %u): wage %d -> %d, hours %d -> %d%s", issuer, @as(c_int, @backingInt(b.id())), @as(c_uint, b.typeIndex()), owner, @as(c_int, e.wage), @as(c_int, b.wageRate()), @as(c_int, e.hours), @as(c_int, b.workRate()), @as([*:0]const u8, if (changed) "" else " (unchanged)"));
+            netsum_Trace("pcmd: labour by %u building %d (%s, owner %u): wage %d -> %d, hours %d -> %d%s", issuer, @as(c_int, @backingInt(b.id())), btype, owner, @as(c_int, e.wage), @as(c_int, b.wageRate()), @as(c_int, e.hours), @as(c_int, b.workRate()), @as([*:0]const u8, if (changed) "" else " (unchanged)"));
         },
     }
     return world.slot_done;

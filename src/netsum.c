@@ -32,7 +32,7 @@
 static unsigned int ns_BldId(const AIBLD *b) {
   if (b == 0)
     return 0xffffffffu;
-  if (ai_lpBuildings == 0 || b < ai_lpBuildings || b >= ai_lpBuildings + 0x100)
+  if (ai_lpBuildings == 0 || b < ai_lpBuildings || b >= ai_lpBuildings + AI_MAX_BUILDINGS)
     return NS_BAD_PTR;
   return (unsigned int)b->id;
 }
@@ -323,7 +323,7 @@ static void ns_GlobRow(NSROW *r) {
 /* ---- the tables ------------------------------------------------------------------------------------------------ */
 
 /* the entries of each table (NS_T_*) */
-static const int ns_Count[NS_TABLES] = {1, 768, 0x100, 42, 16, 1};
+static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1};
 
 static int ns_Enabled;
 static int ns_Detail;

@@ -14,15 +14,200 @@ const c = @import("game_c");
 pub const BuildingId = enum(i32) { _ };
 /// A character's network id (AICHAR.netId): the same on every machine; a player command names its issuer by it.
 pub const NetId = enum(u32) { _ };
+/// A building's type (AIBLD.type, an index into ai_BTypesPtr): the gb_* defines of ai_types.h, one per record of
+/// Data/A_Geb.dat. gb_NULL (0, a free record) is no type. The C names are cName's, checked against C by a test.
+pub const BuildingType = enum(u8) {
+    // 1 .. 87 in order, as the gb_* defines
+    workers_lodging = 1,
+    workers_lodging_medium,
+    workers_lodging_large,
+    house,
+    burgher_house,
+    villa,
+    palazzo,
+    water_point,
+    well,
+    draw_well,
+    smugglers_den,
+    hideout,
+    thieves_guild,
+    exchange_office,
+    moneylender,
+    bank,
+    prison,
+    debtors_tower,
+    dungeon,
+    church,
+    minster,
+    cathedral,
+    tincture_shop,
+    herb_shop,
+    alchemists_parlour,
+    storage_shed,
+    warehouse,
+    storage_hall,
+    marketplace,
+    forest,
+    quarry,
+    mine,
+    boiling_house,
+    scent_workshop,
+    perfumery,
+    administration_house,
+    council_seat,
+    town_hall,
+    robber_baron_fortress,
+    gallows_hill,
+    foundry,
+    smithy,
+    goldsmithy,
+    town_guard_small,
+    town_guard_medium,
+    town_guard_large,
+    masons_yard,
+    stonecutters_workshop,
+    stonemasons_lodge,
+    joinery,
+    turnery,
+    sawmill,
+    tavern,
+    inn,
+    guesthouse,
+    perfumers_craft_house,
+    perfumers_guild_house,
+    perfumers_guild_seat,
+    smiths_craft_house,
+    smiths_guild_house,
+    smiths_guild_seat,
+    stonemasons_craft_house,
+    stonemasons_guild_house,
+    stonemasons_guild_seat,
+    joiners_craft_house,
+    joiners_guild_house,
+    joiners_guild_seat,
+    town_transport,
+    regional_transport,
+    long_distance_transport,
+    trading_post,
+    field_of_the_dead,
+    gods_acre,
+    cemetery,
+    domicile,
+    castle,
+    palace,
+    vagabonds_camp,
+    gypsy_camp,
+    travellers_camp,
+    sewing_room,
+    tailors_shop,
+    clothiers,
+    statue_small,
+    statue_medium,
+    statue_large,
+    market_town,
+
+    /// The type's gb_* define.
+    fn cName(t: BuildingType) [:0]const u8 {
+        return switch (t) {
+            .workers_lodging => "gb_ARBEITERUNTERKUNFT",
+            .workers_lodging_medium => "gb_ARBEITERUNTERKUNFT_MITTEL",
+            .workers_lodging_large => "gb_ARBEITERUNTERKUNFT_GROSS",
+            .house => "gb_HAUS",
+            .burgher_house => "gb_BUERGERHAUS",
+            .villa => "gb_VILLA",
+            .palazzo => "gb_PALAZZO",
+            .water_point => "gb_SCHOEPFSTELLE",
+            .well => "gb_BRUNNEN",
+            .draw_well => "gb_HEBEBRUNNEN",
+            .smugglers_den => "gb_SCHMUGGLERLOCH",
+            .hideout => "gb_UNTERSCHLUPF",
+            .thieves_guild => "gb_DIEBESGILDE",
+            .exchange_office => "gb_WECHSELSTUBE",
+            .moneylender => "gb_GELDLEIHE",
+            .bank => "gb_BANKHAUS",
+            .prison => "gb_GEFAENGNIS",
+            .debtors_tower => "gb_SCHULDTURM",
+            .dungeon => "gb_KERKER",
+            .church => "gb_KIRCHE",
+            .minster => "gb_DOM",
+            .cathedral => "gb_KATHEDRALE",
+            .tincture_shop => "gb_TINKTUREI",
+            .herb_shop => "gb_KRAEUTERLADEN",
+            .alchemists_parlour => "gb_ALCHIMISTENSTUBE",
+            .storage_shed => "gb_LAGERSCHUPPEN",
+            .warehouse => "gb_LAGERHAUS",
+            .storage_hall => "gb_LAGERHALLE",
+            .marketplace => "gb_MARKTPLATZ",
+            .forest => "gb_WALDSTUECK",
+            .quarry => "gb_STEINBRUCH",
+            .mine => "gb_MINE",
+            .boiling_house => "gb_SIEDEREI",
+            .scent_workshop => "gb_DUFTWERKSTATT",
+            .perfumery => "gb_PARFUMERIE",
+            .administration_house => "gb_VERWALTUNGSHAUS",
+            .council_seat => "gb_RATSSITZ",
+            .town_hall => "gb_RATHAUS",
+            .robber_baron_fortress => "gb_RAUBRITTERFESTE",
+            .gallows_hill => "gb_GALGENBERG",
+            .foundry => "gb_GIESSEREI",
+            .smithy => "gb_SCHMIEDE",
+            .goldsmithy => "gb_GOLDSCHMIEDE",
+            .town_guard_small => "gb_STADTWACHE_KLEIN",
+            .town_guard_medium => "gb_STADTWACHE_MITTEL",
+            .town_guard_large => "gb_STADTWACHE_GROSS",
+            .masons_yard => "gb_MAUREREI",
+            .stonecutters_workshop => "gb_STEINSCHNEIDEREI",
+            .stonemasons_lodge => "gb_STEINMETZHUETTE",
+            .joinery => "gb_TISCHLEREI",
+            .turnery => "gb_DRECHSLEREI",
+            .sawmill => "gb_SAEGEWERK",
+            .tavern => "gb_SCHAENKE",
+            .inn => "gb_WIRTSHAUS",
+            .guesthouse => "gb_GASTHAUS",
+            .perfumers_craft_house => "gb_HANDWERKSHAUS_PARFUMEURE",
+            .perfumers_guild_house => "gb_ZUNFTHAUS_PARFUMEURE",
+            .perfumers_guild_seat => "gb_GILDENSITZ_PARFUMEURE",
+            .smiths_craft_house => "gb_HANDWERKSHAUS_SCHMIEDE",
+            .smiths_guild_house => "gb_ZUNFTHAUS_SCHMIEDE",
+            .smiths_guild_seat => "gb_GILDENSITZ_SCHMIEDE",
+            .stonemasons_craft_house => "gb_HANDWERKSHAUS_STEINMETZ",
+            .stonemasons_guild_house => "gb_ZUNFTHAUS_STEINMETZ",
+            .stonemasons_guild_seat => "gb_GILDENSITZ_STEINMETZ",
+            .joiners_craft_house => "gb_HANDWERKSHAUS_TISCHLER",
+            .joiners_guild_house => "gb_ZUNFTHAUS_TISCHLER",
+            .joiners_guild_seat => "gb_GILDENSITZ_TISCHLER",
+            .town_transport => "gb_TRANSPORT_STADT",
+            .regional_transport => "gb_TRANSPORT_UMLAND",
+            .long_distance_transport => "gb_TRANSPORT_FERN",
+            .trading_post => "gb_KONTOR",
+            .field_of_the_dead => "gb_TOTENFELD",
+            .gods_acre => "gb_GOTTESACKER",
+            .cemetery => "gb_FRIEDHOF",
+            .domicile => "gb_DOMIZIL",
+            .castle => "gb_BURG",
+            .palace => "gb_SCHLOSS",
+            .vagabonds_camp => "gb_VAGABUNDENLAGER",
+            .gypsy_camp => "gb_ZIGEUNERLAGER",
+            .travellers_camp => "gb_LAGER_DER_FAHRENSLEUTE",
+            .sewing_room => "gb_NAEHSTUBE",
+            .tailors_shop => "gb_SCHNEIDEREI",
+            .clothiers => "gb_GEWANDSCHNEIDEREI",
+            .statue_small => "gb_STATUE_KLEIN",
+            .statue_medium => "gb_STATUE_MITTEL",
+            .statue_large => "gb_STATUE_GROSS",
+            .market_town => "gb_MARKTFLECK",
+        };
+    }
+};
 /// A character's index in ai_Chars (AICHAR.id, the same number): what AIBLD.owner names the owner by.
 pub const CharId = enum(u16) { _ };
 
 /// ai_lpBuildings' entries.
-pub const max_buildings = 0x100;
+pub const max_buildings = c.AI_MAX_BUILDINGS;
 /// ai_Chars' entries.
-pub const max_chars = 0x300;
+pub const max_chars = c.AI_MAX_CHARS;
 /// AICHAR.id of a free character slot; AIBLD.owner of a building without owner.
-const no_char: u16 = 0xffff;
+const no_char = std.math.maxInt(u16);
 
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
@@ -42,9 +227,9 @@ pub const Building = struct {
         return @fromBackingInt(@intCast(b.raw.id));
     }
 
-    /// The building type (AIBLD.type, an index into ai_BTypesPtr; 0 is a free record).
-    pub fn typeIndex(b: Building) u8 {
-        return b.raw.type;
+    /// The building's type, null: a value that is no type (as stored: a save game or message may hold any value).
+    pub fn buildingType(b: Building) ?BuildingType {
+        return std.enums.fromInt(BuildingType, b.raw.type);
     }
 
     /// The owning character, null: none.
@@ -224,6 +409,36 @@ test "the records' sizes and field offsets are the C compiler's" {
         }
     }
     try std.testing.expectEqual(entries.len, checked);
+}
+
+test "the building types are the gb_* defines" {
+    const fields = @typeInfo(BuildingType).@"enum".field_names;
+    inline for (fields) |f| {
+        const t = @field(BuildingType, f);
+        try std.testing.expectEqual(@as(c_int, @field(c, t.cName())), @backingInt(t));
+    }
+    // every gb_* define but gb_NULL is a type
+    const defines = comptime blk: {
+        const decls = @typeInfo(c).@"struct".decl_names;
+        @setEvalBranchQuota(decls.len * 8);
+        var n = 0;
+        for (decls) |d| {
+            if (std.mem.startsWith(u8, d, "gb_")) n += 1;
+        }
+        break :blk n;
+    };
+    try std.testing.expectEqual(defines, fields.len + 1);
+    try std.testing.expectEqual(0, c.gb_NULL);
+}
+
+test "buildingType: null for a value that is no type" {
+    var t: TestWorld = .{};
+    const b = t.addBuilding(0, 420, null, 100, 2);
+    try std.testing.expectEqual(BuildingType.house, b.buildingType().?);
+    inline for (.{ c.gb_NULL, c.gb_MARKTFLECK + 1, 0xff }) |v| {
+        b.raw.type = v;
+        try std.testing.expectEqual(null, b.buildingType());
+    }
 }
 
 test "game: ai_Chars, and no buildings before a game" {

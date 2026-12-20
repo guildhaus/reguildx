@@ -275,7 +275,7 @@ int gm_LoadTables(char *root) {
   ai_BTypesPtr = (AIBTYPE *)mem_Alloc(0x58 * sizeof(AIBTYPE), "f3_gm:lpGebaeudePROT");
   if (ai_BTypesPtr == 0)
     return -1;
-  ai_lpBuildings = mem_Alloc(0x100 * sizeof(AIBLD), "f3_gm:lpGebaeudeINST");
+  ai_lpBuildings = mem_Alloc(AI_MAX_BUILDINGS * sizeof(AIBLD), "f3_gm:lpGebaeudeINST");
   memset(ai_lpBuildings, 0, 0x100 * sizeof(AIBLD));
   if (ai_lpBuildings == 0)
     return -2;
@@ -8372,7 +8372,7 @@ AIOBJ *f3gmt_QueryChildStack
 unsigned gm_KindObjs[732];          /* 0x889400 */
 int f3gmt_TreeRanks;                   /* 0x889f70 */
 AITIME ai_Time_rec;                     /* 0x770ae0, the game clock */
-AICHAR ai_Chars[768];               /* 0x770b80, the characters */
+AICHAR ai_Chars[AI_MAX_CHARS];               /* 0x770b80, the characters */
 AIBTYPE *ai_BTypesPtr;                 /* 0x7e3f30 */
 signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */
 AIFIN gm_PlayerRecsArr[16];         /* 0x7d5f80, the 16 player records */

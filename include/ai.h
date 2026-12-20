@@ -161,7 +161,9 @@ extern AIFIN gm_PlayerRecsArr
     [16]; /* 0x7d5f80, the player records (gm_PlayerRecord finds a character's) */
 
 extern AITIME ai_Time_rec;       /* 0x770ae0, the game clock */
-extern AICHAR ai_Chars[768]; /* 0x770b80, the characters */
+#define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
+#define AI_MAX_BUILDINGS 256 /* the port's: ai_lpBuildings' entries (f3gmt.c gm_InitBuildingTables allocates them) */
+extern AICHAR ai_Chars[AI_MAX_CHARS]; /* 0x770b80, the characters */
 extern AIBTYPE *ai_BTypesPtr;   /* 0x7e3f30, the building types */
 extern AIBLD *ai_lpBuildings;       /* 0x889f74, the buildings: AIBLD records */
 extern AIGOOD
