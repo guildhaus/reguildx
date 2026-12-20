@@ -192,6 +192,12 @@ pub fn build(b: *std.Build) void {
         .target = b.graph.host,
         .optimize = .debug,
     });
+    // the log's format and its parsing, the game's (src/zig/netsum.zig)
+    netsum_diff_mod.addImport("netsum", b.createModule(.{
+        .root_source_file = b.path("src/zig/netsum.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    }));
     const netsum_diff = b.addExecutable(.{ .name = "netsum-diff", .root_module = netsum_diff_mod });
     b.installArtifact(netsum_diff);
     const netsum_diff_run = b.addRunArtifact(netsum_diff);

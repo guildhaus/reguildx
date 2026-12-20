@@ -17,9 +17,11 @@ const std = @import("std");
 const Io = std.Io;
 const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
+/// the log's format, as the game writes it (src/zig/netsum.zig)
+const netsum = @import("netsum");
 
 /// the parts of the total, in the summary line's order
-pub const shared_parts = [_][]const u8{ "time", "chars", "bld", "off", "plr", "glob" };
+pub const shared_parts = netsum.part_names;
 
 /// one summary line: its minute ("year <y> <hh>:<mm>", as written) and its key=value pairs
 pub const Minute = struct {
@@ -32,23 +34,8 @@ pub const Minute = struct {
     }
 };
 
-/// a line's minute prefix: "year <y> <hh>:<mm>" and the rest after it; null when the line has none
-pub fn splitWhen(line: []const u8) ?struct { when: []const u8, rest: []const u8 } {
-    if (!std.mem.startsWith(u8, line, "year ")) return null;
-    const sp1 = std.mem.indexOfScalarPos(u8, line, 5, ' ') orelse return null;
-    const sp2 = std.mem.indexOfScalarPos(u8, line, sp1 + 1, ' ') orelse line.len;
-    if (std.mem.indexOfScalar(u8, line[sp1 + 1 .. sp2], ':') == null) return null;
-    return .{ .when = line[0..sp2], .rest = if (sp2 < line.len) line[sp2 + 1 ..] else "" };
-}
-
-/// the minute as numbers, for ordering the detail lines (year, hour, minute)
-pub fn whenKey(when: []const u8) ?[3]i64 {
-    var it = std.mem.tokenizeAny(u8, when, " :");
-    if (!std.mem.eql(u8, it.next() orelse return null, "year")) return null;
-    var k: [3]i64 = undefined;
-    for (&k) |*v| v.* = std.fmt.parseInt(i64, it.next() orelse return null, 10) catch return null;
-    return k;
-}
+pub const splitWhen = netsum.splitWhen;
+pub const whenKey = netsum.whenKey;
 
 fn whenOrder(a: [3]i64, b: [3]i64) std.math.Order {
     return std.mem.order(i64, &a, &b);
@@ -73,26 +60,8 @@ pub fn parseLog(arena: Allocator, text: []const u8) ![]Minute {
     return list.items;
 }
 
-/// a field of a detail line: its name (with "~" for a local one) and its value as written
-pub const Field = struct { name: []const u8, value: []const u8 };
-
-/// the fields of a detail line after "<table> <index>": name=value pairs, a value in quotes may hold blanks (the
-/// writer escapes quotes and backslashes in it)
-pub fn nextField(s: []const u8, pos: *usize) ?Field {
-    var i = pos.*;
-    while (i < s.len and s[i] == ' ') i += 1;
-    if (i >= s.len) return null;
-    const eq = std.mem.indexOfScalarPos(u8, s, i, '=') orelse return null;
-    const name = s[i..eq];
-    var j = eq + 1;
-    if (j < s.len and s[j] == '"') {
-        j = (std.mem.indexOfScalarPos(u8, s, j + 1, '"') orelse s.len - 1) + 1;
-    } else {
-        while (j < s.len and s[j] != ' ') j += 1;
-    }
-    pos.* = j;
-    return .{ .name = name, .value = s[eq + 1 .. j] };
-}
+pub const Field = netsum.Field;
+pub const nextField = netsum.nextField;
 
 pub const Fields = std.StringArrayHashMapUnmanaged([]const u8);
 

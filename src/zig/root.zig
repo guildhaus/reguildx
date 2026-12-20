@@ -30,11 +30,16 @@ const simrng_c = @import("simrng_c.zig");
 pub const pcmd = @import("pcmd.zig");
 pub const testplay = @import("testplay.zig");
 const pcmd_c = @import("pcmd_c.zig");
+/// The checksum log's rows, hashes and format (include/netsum.h), and netsum_c.zig its ns_* for src/netsum.c
+/// (include/netsumfmt.h).
+pub const netsum = @import("netsum.zig");
+const netsum_c = @import("netsum_c.zig");
 
 comptime {
     _ = vfs_c;
     _ = simrng_c;
     _ = pcmd_c;
+    _ = netsum_c;
 }
 
 test {
@@ -48,4 +53,5 @@ test {
     _ = @import("assets.zig");
     _ = simrng_c;
     _ = pcmd_c;
+    _ = netsum_c;
 }
