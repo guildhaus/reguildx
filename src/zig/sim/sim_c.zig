@@ -1,0 +1,52 @@
+//! The sim's exports for the C half, the root of the game's sim object (build.zig; the game's only, the server has
+//! no player commands): the player's commands (include/pcmd.h), issued by the interface and the scripted test
+//! player, applied by every machine when their message arrives (cm.c cm_ExSysMessage, CMSYS_PLAYER_CMD).
+
+const world = @import("world.zig");
+const command = @import("command.zig");
+const apply = @import("apply.zig");
+
+/// src/netsum.c: a line of the network trace (printf format)
+extern fn netsum_Trace(fmt: [*:0]const u8, ...) callconv(.c) void;
+
+/// The personnel book's command: the wage and working hours of bld (below 0: unchanged; taken into their ranges).
+/// The send slot, -1: none (no building, no game).
+export fn pcmd_SetLabour(bld: ?*world.CBuilding, wage: c_int, hours: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const id = @backingInt(b.id());
+    netsum_Trace("pcmd: issue labour building %d wage %d hours %d", @as(c_int, id), wage, hours);
+    const me = world.localPlayer() orelse return -1;
+    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .labour = .{
+        .building = b.id(),
+        .wage = command.Labour.wageFrom(wage),
+        .hours = command.Labour.hoursFrom(hours),
+    } } };
+    return world.sendCommand(&command.encode(m));
+}
+
+/// The handler of CMSYS_PLAYER_CMD: runs the command on this machine; the slot state for the sender
+/// (CM_SLOT_DONE, CM_SLOT_REFUSED when the message is malformed or the command does not apply).
+export fn pcmd_Arrived(msg: *const world.CSysMessage) callconv(.c) c_int {
+    const words = world.messageWords(msg);
+    const m = command.decode(&words) catch |err| {
+        netsum_Trace("pcmd: command %d by %u refused: %s", @as(c_int, words[command.arg_kind]), @as(c_uint, @bitCast(words[command.arg_issuer])), @errorName(err).ptr);
+        return world.slot_refused;
+    };
+    const issuer: c_uint = @backingInt(m.issuer);
+    const w = world.World.game();
+    const effect = apply.apply(&w, m.issuer, m.command) catch |err| {
+        switch (m.command) {
+            .labour => |l| netsum_Trace("pcmd: labour by %u building %d refused: %s", issuer, @as(c_int, @backingInt(l.building)), @errorName(err).ptr),
+        }
+        return world.slot_refused;
+    };
+    switch (effect) {
+        .labour => |e| {
+            const b = e.building;
+            const owner: c_uint = if (b.owner()) |o| @backingInt(o) else 0xffff;
+            const changed = e.wage != b.wageRate() or e.hours != b.workRate();
+            netsum_Trace("pcmd: labour by %u building %d (type %u owner %u): wage %d -> %d, hours %d -> %d%s", issuer, @as(c_int, @backingInt(b.id())), @as(c_uint, b.typeIndex()), owner, @as(c_int, e.wage), @as(c_int, b.wageRate()), @as(c_int, e.hours), @as(c_int, b.workRate()), @as([*:0]const u8, if (changed) "" else " (unchanged)"));
+        },
+    }
+    return world.slot_done;
+}

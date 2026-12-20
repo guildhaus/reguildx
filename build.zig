@@ -5,6 +5,8 @@
 //!
 //!   src/zig/root.zig   the Zig half, one object: its `export fn`s replace C functions by name (the C file or
 //!                      function goes away in the same commit), and it can call C through include/ headers
+//!   src/zig/sim/       the sim, the game's state and rules in Zig: an object of its own (sim_c.zig its exports),
+//!                      the only Zig code that sees the C records, translated from include/ (world.zig)
 //!   src/*.c            the C half, compiled by zig's clang with the MSVC 6 dialect crutches below
 //!
 //! Target: 32-bit Windows (x86-windows-gnu, zig's bundled mingw-w64), like the original.
@@ -85,6 +87,16 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "d3dx8_c", .module = d3dx_c.createModule() }},
     }) });
     tl_mod.addObject(d3dx_obj);
+    // the sim (src/zig/sim/): its own object, the game's only (the player commands' exports, sim_c.zig); it sees the
+    // game's records translated (game_c.h)
+    const sim_obj = b.addObject(.{ .name = "reguildx_sim", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/zig/sim/sim_c.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "game_c", .module = gameC(b, target, optimize, tl_macros) }},
+    }) });
+    tl_mod.addObject(sim_obj);
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
@@ -311,19 +323,16 @@ pub fn build(b: *std.Build) void {
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     test_step.dependOn(&b.addRunArtifact(zio_test).step);
 
-    // The sim's tests (src/zig/sim/, not in the game yet): the game state's records translated from include/
-    // (src/zig/sim/game_c.h, with the C half's macros) and their layouts compared with the C compiler's
-    // (src/zig/sim/world_test.c, with the C half's flags). On Windows as the game's own 32-bit target, so the
-    // layouts are the game's.
-    const sim_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/sim/game_c.h"), .target = zio_target, .optimize = optimize });
-    sim_c.addIncludePath(b.path("include"));
-    for (tl_macros) |m| sim_c.defineCMacroRaw(m);
+    // The sim's tests (src/zig/sim/sim.zig, without its exports sim_c.zig): the game state's records translated
+    // from include/ (src/zig/sim/game_c.h, with the C half's macros) and their layouts compared with the C
+    // compiler's (src/zig/sim/world_test.c, with the C half's flags). On Windows as the game's own 32-bit target, so
+    // the layouts are the game's.
     const sim_mod = b.createModule(.{
-        .root_source_file = b.path("src/zig/sim/world.zig"),
+        .root_source_file = b.path("src/zig/sim/sim.zig"),
         .target = zio_target,
         .optimize = optimize,
         .link_libc = true,
-        .imports = &.{.{ .name = "game_c", .module = sim_c.createModule() }},
+        .imports = &.{.{ .name = "game_c", .module = gameC(b, zio_target, optimize, tl_macros) }},
     });
     sim_mod.addIncludePath(b.path("include"));
     sim_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
@@ -334,6 +343,14 @@ pub fn build(b: *std.Build) void {
     }
     const sim_test = b.addTest(.{ .name = "sim_test", .filters = test_filters, .root_module = sim_mod });
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
+}
+
+/// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t with the C half's macros.
+fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, macros: []const []const u8) *std.Build.Module {
+    const tc = b.addTranslateC(.{ .root_source_file = b.path("src/zig/sim/game_c.h"), .target = t, .optimize = optimize });
+    tc.addIncludePath(b.path("include"));
+    for (macros) |m| tc.defineCMacroRaw(m);
+    return tc.createModule();
 }
 
 /// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item.

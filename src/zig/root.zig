@@ -25,11 +25,10 @@ pub const assets = @import("assets.zig");
 /// The simulation's random generator, and simrng_c.zig its simrng_* for the C half (include/simrng.h).
 pub const simrng = @import("simrng.zig");
 const simrng_c = @import("simrng_c.zig");
-/// The player's commands as inputs (include/pcmd.h) and the scripted test player's scripts (include/testplay.h);
-/// pcmd_c.zig is their C layer.
-pub const pcmd = @import("pcmd.zig");
+/// The scripted test player's scripts (include/testplay.h), and testplay_c.zig their C layer. The player's commands
+/// are the sim's (src/zig/sim/, an object of its own).
 pub const testplay = @import("testplay.zig");
-const pcmd_c = @import("pcmd_c.zig");
+const testplay_c = @import("testplay_c.zig");
 /// The checksum log's rows, hashes and format (include/netsum.h), and netsum_c.zig its ns_* for src/netsum.c
 /// (include/netsumfmt.h).
 pub const netsum = @import("netsum.zig");
@@ -38,7 +37,7 @@ const netsum_c = @import("netsum_c.zig");
 comptime {
     _ = vfs_c;
     _ = simrng_c;
-    _ = pcmd_c;
+    _ = testplay_c;
     _ = netsum_c;
 }
 
@@ -52,6 +51,6 @@ test {
     _ = @import("zip.zig");
     _ = @import("assets.zig");
     _ = simrng_c;
-    _ = pcmd_c;
+    _ = testplay_c;
     _ = netsum_c;
 }

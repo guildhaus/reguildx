@@ -3825,7 +3825,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       gm_DayIncomesArrived();
       break;
     case CMSYS_PLAYER_CMD: /* the port's: a player's command, run by every machine (pcmd.h) */
-      ret = pcmd_Arrived(&msg);
+      ret = pcmd_Arrived(&msg.sys);
       break;
     }
   }

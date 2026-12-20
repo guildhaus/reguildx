@@ -2,6 +2,7 @@
    out with the game's flags, and stand-ins for the globals World.game reads. */
 #include <stddef.h>
 #include "ai.h"
+#include "cm_types.h"
 
 typedef struct SIMLAYOUT {
   const char *name; /* "AIBLD" (the size) or "AIBLD.id" (a field's offset) */
@@ -18,6 +19,7 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, money),
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
     SIM_FIELD(AIOBJ, next),
+    SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 

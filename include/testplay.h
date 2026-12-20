@@ -21,7 +21,7 @@ void tp_Configure(const char *file);
 /* the game clock moved on a minute (cm_ExTime): issues the steps due */
 void tp_Minute(void);
 
-/* src/zig/pcmd_c.zig */
+/* src/zig/testplay_c.zig */
 int testplay_Load(const char *text, unsigned int len, unsigned int *bad, unsigned int *firstBad);
 int testplay_Next(unsigned int time, TPSTEP *out);
 int testplay_Format(const TPSTEP *step, char *buf, unsigned int size);

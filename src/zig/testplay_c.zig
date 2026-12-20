@@ -1,20 +1,7 @@
-//! include/pcmd.h and include/testplay.h: the player's commands (pcmd.zig) and the scripted test player's script
-//! (testplay.zig) for the C half.
+//! include/testplay.h: the scripted test player's script (testplay.zig) for the C half (src/testplay.c).
 
 const std = @import("std");
-const pcmd = @import("pcmd.zig");
 const testplay = @import("testplay.zig");
-
-/// the labour command's settings (PCMDLABOUR): *out = cur with the requested wage / working hours (pcmd.zig
-/// Labour.apply); returns the settings changed, 1 the wage, 2 the working hours
-export fn pcmd_ApplyLabour(cur: *const pcmd.Labour, wage: c_int, work: c_int, out: *pcmd.Labour) callconv(.c) c_int {
-    const r = cur.apply(wage, work);
-    out.* = r;
-    var changed: c_int = 0;
-    if (r.wage_rate != cur.wage_rate) changed |= 1;
-    if (r.work_rate != cur.work_rate) changed |= 2;
-    return changed;
-}
 
 /// the test player's script, the game thread's
 var script: testplay.Script = .{};
@@ -48,15 +35,6 @@ export fn testplay_Format(step: *const testplay.Step, buf: [*]u8, size: c_uint) 
 export fn testplay_TimeKey(year: c_int, hour: c_int, minute: c_int) callconv(.c) c_uint {
     if (year < 0 or hour < 0 or minute < 0) return 0;
     return testplay.timeKey(@intCast(year), @intCast(hour), @intCast(minute));
-}
-
-test "the C layer applies labour and reports the changes" {
-    const cur: pcmd.Labour = .{ .wage_rate = 100, .work_rate = 2 };
-    var out: pcmd.Labour = undefined;
-    try std.testing.expectEqual(@as(c_int, 1), pcmd_ApplyLabour(&cur, 120, 2, &out));
-    try std.testing.expectEqual(@as(c_int, 120), out.wage_rate);
-    try std.testing.expectEqual(@as(c_int, 3), pcmd_ApplyLabour(&cur, 60, 0, &out));
-    try std.testing.expectEqual(@as(c_int, 0), pcmd_ApplyLabour(&cur, pcmd.keep, pcmd.keep, &out));
 }
 
 test "the C layer loads a script, gives its steps and formats them" {
