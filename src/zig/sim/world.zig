@@ -1,10 +1,7 @@
-//! The game state as the sim sees it: the only Zig module that knows the C layouts (src/zig/sim/game_c.h,
-//! translated by the build). A World holds slices of the game's arrays (in the game the C globals, in tests
+//! The game state as the sim sees it: with boundary.zig the only Zig module that knows the C layouts
+//! (src/zig/sim/game_c.h, translated by the build). A World holds slices of the game's arrays (in the game the C globals, in tests
 //! arrays of their own) and hands out handles to records with typed accessors; the rest of the sim names things
 //! by the ids below and goes through the handles, not through C records or C integers.
-//!
-//! Besides the state, the few pieces of C the sim's boundary (sim_c.zig) needs: the player command's message
-//! (Message, send) and the local player.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -372,37 +369,6 @@ pub const World = struct {
     }
 };
 
-// ---- the C boundary's pieces (sim_c.zig) --------------------------------------------------------------------
-
-pub const CBuilding = c.AIBLD;
-pub const CSysMessage = c.G17SYSMSG;
-
-/// This machine's player, null before a game. Local: never read by a command's effect.
-pub fn localPlayer() ?Player {
-    if (CharId.of(c.ai_PlayerId) == null) return null;
-    return .{ .raw = &c.ai_Chars[c.ai_PlayerId] };
-}
-
-pub const SendWords = [31]i32; // what cm_SendExSysMessage sends of a system message
-
-/// Returns the send slot.
-pub fn sendCommand(words: *const SendWords) i32 {
-    // the system message CMSYS_PLAYER_CMD with the words
-    var copy = words.*;
-    return c.cm_SendExSysMessage(c.CMSYS_PLAYER_CMD, &copy);
-}
-
-pub fn messageWords(m: *const CSysMessage) [32]i32 {
-    // G17SYSMSG.arg, unaligned in the message: copied word by word
-    var out: [32]i32 = undefined;
-    for (&out, m.arg) |*o, a| o.* = a;
-    return out;
-}
-
-/// The slot states the handler of a player command returns.
-pub const slot_done: c_int = c.CM_SLOT_DONE;
-pub const slot_refused: c_int = c.CM_SLOT_REFUSED;
-
 // ---- test worlds --------------------------------------------------------------------------------------------
 
 /// A small World of its own for tests (apply.zig's): records set up by value, no C types outside this file.
@@ -574,13 +540,4 @@ test "building handle: id, owner, labour" {
     try std.testing.expectEqual(@as(i32, 120), b.wageRate());
     try std.testing.expectEqual(@as(i32, 4), b.workRate());
     try std.testing.expectEqual(@as(NetId, @fromBackingInt(@intCast(77))), p.netId());
-}
-
-test "messageWords: the unaligned words of a system message" {
-    var m: CSysMessage = .{ .kind = 0x41 };
-    m.arg[0] = 1;
-    m.arg[31] = -1;
-    const w = messageWords(&m);
-    try std.testing.expectEqual(@as(i32, 1), w[0]);
-    try std.testing.expectEqual(@as(i32, -1), w[31]);
 }

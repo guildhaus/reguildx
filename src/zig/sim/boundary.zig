@@ -1,0 +1,44 @@
+//! What the sim's exports (sim_c.zig) need of the C half besides the state: the records and messages as C passes
+//! them, this machine's player, sending a player command and the slot states its handler returns. Like world.zig it
+//! sees the C translation; the rules (apply.zig) and the commands (command.zig) never use it.
+
+const std = @import("std");
+const c = @import("game_c");
+const world = @import("world.zig");
+const command = @import("command.zig");
+
+pub const CBuilding = c.AIBLD;
+pub const CSysMessage = c.G17SYSMSG;
+
+/// This machine's player, null before a game. Local: never read by a command's effect.
+pub fn localPlayer() ?world.Player {
+    if (c.ai_PlayerId == @backingInt(world.CharId.none)) return null;
+    return .{ .raw = &c.ai_Chars[c.ai_PlayerId] };
+}
+
+/// Returns the send slot.
+pub fn sendCommand(words: *const command.Words) i32 {
+    // the system message CMSYS_PLAYER_CMD with the words; cm_SendExSysMessage sends 31 of them
+    var copy = words.*;
+    return c.cm_SendExSysMessage(c.CMSYS_PLAYER_CMD, &copy);
+}
+
+pub fn messageWords(m: *const CSysMessage) [32]i32 {
+    // G17SYSMSG.arg, unaligned in the message: copied word by word
+    var out: [32]i32 = undefined;
+    for (&out, m.arg) |*o, a| o.* = a;
+    return out;
+}
+
+/// The slot states the handler of a player command returns.
+pub const slot_done: c_int = c.CM_SLOT_DONE;
+pub const slot_refused: c_int = c.CM_SLOT_REFUSED;
+
+test "messageWords: the unaligned words of a system message" {
+    var m: CSysMessage = .{ .kind = 0x41 };
+    m.arg[0] = 1;
+    m.arg[31] = -1;
+    const w = messageWords(&m);
+    try std.testing.expectEqual(@as(i32, 1), w[0]);
+    try std.testing.expectEqual(@as(i32, -1), w[31]);
+}

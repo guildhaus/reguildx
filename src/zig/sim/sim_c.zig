@@ -3,6 +3,7 @@
 //! player, applied by every machine when their message arrives (cm.c cm_ExSysMessage, CMSYS_PLAYER_CMD).
 
 const world = @import("world.zig");
+const boundary = @import("boundary.zig");
 const command = @import("command.zig");
 const apply = @import("apply.zig");
 
@@ -11,26 +12,26 @@ extern fn netsum_Trace(fmt: [*:0]const u8, ...) callconv(.c) void;
 
 /// The personnel book's command: the wage and working hours of bld (below 0: unchanged; taken into their ranges).
 /// The send slot, -1: none (no building, no game).
-export fn pcmd_SetLabour(bld: ?*world.CBuilding, wage: c_int, hours: c_int) callconv(.c) c_int {
+export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, hours: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());
     netsum_Trace("pcmd: issue labour building %d wage %d hours %d", @as(c_int, id), wage, hours);
-    const me = world.localPlayer() orelse return -1;
+    const me = boundary.localPlayer() orelse return -1;
     const m: command.Message = .{ .issuer = me.netId(), .command = .{ .labour = .{
         .building = b.id(),
         .wage = command.Labour.wageFrom(wage),
         .hours = command.Labour.hoursFrom(hours),
     } } };
-    return world.sendCommand(&command.encode(m));
+    return boundary.sendCommand(&command.encode(m));
 }
 
 /// The handler of CMSYS_PLAYER_CMD: runs the command on this machine; the slot state for the sender
 /// (CM_SLOT_DONE, CM_SLOT_REFUSED when the message is malformed or the command does not apply).
-export fn pcmd_Arrived(msg: *const world.CSysMessage) callconv(.c) c_int {
-    const words = world.messageWords(msg);
+export fn pcmd_Arrived(msg: *const boundary.CSysMessage) callconv(.c) c_int {
+    const words = boundary.messageWords(msg);
     const m = command.decode(&words) catch |err| {
         netsum_Trace("pcmd: command %d by %u refused: %s", @as(c_int, words[command.arg_kind]), @as(c_uint, @bitCast(words[command.arg_issuer])), @errorName(err).ptr);
-        return world.slot_refused;
+        return boundary.slot_refused;
     };
     const issuer: c_uint = @backingInt(m.issuer);
     const w = world.World.game();
@@ -38,7 +39,7 @@ export fn pcmd_Arrived(msg: *const world.CSysMessage) callconv(.c) c_int {
         switch (m.command) {
             .labour => |l| netsum_Trace("pcmd: labour by %u building %d refused: %s", issuer, @as(c_int, @backingInt(l.building)), @errorName(err).ptr),
         }
-        return world.slot_refused;
+        return boundary.slot_refused;
     };
     switch (effect) {
         .labour => |e| {
@@ -49,5 +50,5 @@ export fn pcmd_Arrived(msg: *const world.CSysMessage) callconv(.c) c_int {
             netsum_Trace("pcmd: labour by %u building %d (%s, owner %u): wage %d -> %d, hours %d -> %d%s", issuer, @as(c_int, @backingInt(b.id())), btype, owner, @as(c_int, e.wage), @as(c_int, b.wageRate()), @as(c_int, e.hours), @as(c_int, b.workRate()), @as([*:0]const u8, if (changed) "" else " (unchanged)"));
         },
     }
-    return world.slot_done;
+    return boundary.slot_done;
 }

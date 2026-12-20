@@ -60,9 +60,12 @@ pub const Message = struct {
     command: Command,
 };
 
-/// The message's words, as sent (world.sendCommand); the rest are 0.
-pub fn encode(m: Message) world.SendWords {
-    var w = std.mem.zeroes(world.SendWords);
+/// The words of a command's message as it is sent.
+pub const Words = [31]i32;
+
+/// The rest of the words are 0.
+pub fn encode(m: Message) Words {
+    var w = std.mem.zeroes(Words);
     w[arg_kind] = @backingInt(m.command);
     w[arg_issuer] = @bitCast(@backingInt(m.issuer));
     switch (m.command) {
@@ -84,7 +87,7 @@ pub const DecodeError = error{
     BadValue,
 };
 
-/// The message of the words (an arrived message's, world.messageWords), checked.
+/// The message of an arrived message's words, checked.
 pub fn decode(w: []const i32) DecodeError!Message {
     if (w.len < arg_first) return error.Truncated;
     const issuer: NetId = @fromBackingInt(@intCast(@as(u32, @bitCast(w[arg_issuer]))));
