@@ -1,10 +1,14 @@
 # the test player of player 0 (the host): its residence (building type 4)
 # zig build netsim -- --minutes 1500 --timescale 10 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt
-# (paths from the run directory zig-out/run); the WAGE 99.3 and FLY lines are skipped on purpose (no such building, no such command)
+# (paths from the run directory zig-out/run); the WAGE 99.3 and FLY lines are skipped on purpose (no such building, no such command),
+# the NAME of 17 bytes is not issued (too long for a building name)
 year 0 07:00 WAGE 4.0 120
 year 0 09:00 TREATMENT 4.0 4
 year 0 10:00 WAGE 99.3 80
 year 0 10:30 FLY 4.0 1
+year 0 11:00 NAME 4.0 "Haus M\xfcller"
+year 0 11:30 NAME 4.0 "abcdefghijklmnopq"
 year 0 12:00 WAGE 4.0 70
 year 0 15:00 TREATMENT 4.0 0
 year 1 08:00 WAGE 4.0 150
+year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\""

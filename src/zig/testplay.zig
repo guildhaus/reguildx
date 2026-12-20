@@ -20,10 +20,16 @@
 //!
 //!   WAGE <type>.<n> <percent>      the wage of the building, 50 .. 150 (the personnel book's slider)
 //!   TREATMENT <type>.<n> <value>   its workers' treatment, 0 very lax .. 4 inhuman (the personnel book's list)
+//!   NAME <type>.<n> "<text>"       the building's name (the building window's input)
+//!
+//! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
+//! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
+//! an umlaut is a byte such as \xfc (u umlaut). A text has at most max_text bytes.
 //!
 //! Example:
 //!   year 0 07:00 WAGE 4.0 120
 //!   year 0 09:30 TREATMENT 4.0 4
+//!   year 0 10:00 NAME 4.0 "Haus M\xfcller"
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -33,17 +39,20 @@
 
 const std = @import("std");
 
-/// An argument kind: 'b' a building reference <type>.<n> (two values), 'v' an integer.
+/// An argument kind: 'b' a building reference <type>.<n> (two values), 'v' an integer, 't' a text (Step.text, at most
+/// one a command).
 pub const Command = struct { name: []const u8, sig: []const u8 };
 
 /// the commands; a step's cmd is the index + 1
 pub const commands = [_]Command{
     .{ .name = "WAGE", .sig = "bv" },
     .{ .name = "TREATMENT", .sig = "bv" },
+    .{ .name = "NAME", .sig = "bt" },
 };
 
 pub const max_steps = 256;
 pub const max_args = 6;
+pub const max_text = 31;
 
 /// one step (TPSTEP in include/testplay.h)
 pub const Step = extern struct {
@@ -53,6 +62,8 @@ pub const Step = extern struct {
     nargs: c_int,
     /// the arguments in the order of the signature, a building reference as two values (type, n)
     args: [max_args]c_int,
+    /// the text argument, 0-terminated, 0 to the end
+    text: [max_text + 1]u8,
 };
 
 pub fn timeKey(year: u32, hour: u32, minute: u32) u32 {
@@ -114,7 +125,7 @@ pub const Script = struct {
         const minute = std.fmt.parseInt(u32, clock[colon + 1 ..], 10) catch return error.BadTime;
         if (hour > 23 or minute > 59 or year > 100000) return error.BadTime;
         const name = t.next() orelse return error.UnknownCommand;
-        var step: Step = .{ .time = timeKey(year, hour, minute), .cmd = 0, .nargs = 0, .args = @splat(0) };
+        var step: Step = .{ .time = timeKey(year, hour, minute), .cmd = 0, .nargs = 0, .args = @splat(0), .text = @splat(0) };
         const cmd = for (commands, 0..) |c, i| {
             if (std.ascii.eqlIgnoreCase(c.name, name)) {
                 step.cmd = @intCast(i + 1);
@@ -122,6 +133,13 @@ pub const Script = struct {
             }
         } else return error.UnknownCommand;
         for (cmd.sig) |kind| {
+            if (kind == 't') {
+                const rest = t.rest();
+                if (rest.len == 0) return error.MissingArgument;
+                const n = try parseText(rest, &step.text);
+                t.index = t.buffer.len - rest.len + n;
+                continue;
+            }
             const a = t.next() orelse return error.MissingArgument;
             switch (kind) {
                 'b' => {
@@ -138,6 +156,42 @@ pub const Script = struct {
         }
         if (t.next() != null) return error.ExtraArgument;
         return step;
+    }
+
+    /// the quoted text at the start of s into out (0 to its end); the bytes it takes, up to a blank or the end
+    fn parseText(s: []const u8, out: *[max_text + 1]u8) ParseError!usize {
+        if (s[0] != '"') return error.BadArgument;
+        var len: usize = 0;
+        var i: usize = 1;
+        while (true) {
+            if (i >= s.len) return error.BadArgument;
+            var ch = s[i];
+            i += 1;
+            switch (ch) {
+                '"' => break,
+                '\\' => {
+                    if (i >= s.len) return error.BadArgument;
+                    const e = s[i];
+                    i += 1;
+                    switch (e) {
+                        '"', '\\' => ch = e,
+                        'x' => {
+                            if (i + 2 > s.len) return error.BadArgument;
+                            ch = std.fmt.parseInt(u8, s[i .. i + 2], 16) catch return error.BadArgument;
+                            if (ch == 0) return error.BadArgument;
+                            i += 2;
+                        },
+                        else => return error.BadArgument,
+                    }
+                },
+                else => if (ch < ' ') return error.BadArgument,
+            }
+            if (len == max_text) return error.BadArgument;
+            out[len] = ch;
+            len += 1;
+        }
+        if (i < s.len and s[i] != ' ' and s[i] != '\t') return error.BadArgument;
+        return i;
     }
 
     /// the next step due by time (its time <= time), taken; null when none is due
@@ -160,6 +214,15 @@ pub fn format(buf: []u8, step: Step) ![]u8 {
             'b' => {
                 try w.print(" {d}.{d}", .{ step.args[i], step.args[i + 1] });
                 i += 2;
+            },
+            't' => {
+                try w.writeAll(" \"");
+                for (std.mem.sliceTo(&step.text, 0)) |ch| switch (ch) {
+                    '"', '\\' => try w.print("\\{c}", .{ch}),
+                    ' '...'!', '#'...'[', ']'...'~' => try w.writeByte(ch),
+                    else => try w.print("\\x{x:0>2}", .{ch}),
+                };
+                try w.writeByte('"');
             },
             else => {
                 try w.print(" {d}", .{step.args[i]});
@@ -211,9 +274,55 @@ test "bad lines are skipped and counted" {
 
 test "a formatted step parses back to itself" {
     var buf: [128]u8 = undefined;
-    const step: Step = .{ .time = timeKey(2, 7, 5), .cmd = 1, .nargs = 3, .args = .{ 4, 1, 135, 0, 0, 0 } };
+    const step: Step = .{ .time = timeKey(2, 7, 5), .cmd = 1, .nargs = 3, .args = .{ 4, 1, 135, 0, 0, 0 }, .text = @splat(0) };
     const line = try format(&buf, step);
     try std.testing.expectEqualStrings("year 2 07:05 WAGE 4.1 135", line);
     try std.testing.expectEqual(step, try Script.parseLine(line));
-    try std.testing.expectError(error.UnknownCommand, format(&buf, .{ .time = 0, .cmd = 9, .nargs = 0, .args = @splat(0) }));
+    try std.testing.expectError(error.UnknownCommand, format(&buf, .{ .time = 0, .cmd = 9, .nargs = 0, .args = @splat(0), .text = @splat(0) }));
+}
+
+test "a text: quoted, escaped, its bytes" {
+    var s = Script.parse("year 0 10:00 NAME 4.0 \"Haus M\\xfcller\"\n" ++
+        "year 0 11:00 name 4.1 \"\"   \n" ++
+        "year 0 12:00 NAME 4.2 \"a \\\"b\\\" \\\\ #\"\n");
+    try std.testing.expectEqual(@as(usize, 3), s.len);
+    try std.testing.expectEqual(@as(u32, 0), s.bad);
+    const a = s.due(timeKey(0, 10, 0)).?;
+    try std.testing.expectEqual(@as(c_int, 3), a.cmd);
+    try std.testing.expectEqual(@as(c_int, 2), a.nargs);
+    try std.testing.expectEqualStrings("Haus M\xfcller", std.mem.sliceTo(&a.text, 0));
+    try std.testing.expectEqualSlices(u8, &@as([20]u8, @splat(0)), a.text[12..]);
+    try std.testing.expectEqualStrings("", std.mem.sliceTo(&s.due(timeKey(0, 11, 0)).?.text, 0));
+    try std.testing.expectEqualStrings("a \"b\" \\ #", std.mem.sliceTo(&s.due(timeKey(0, 12, 0)).?.text, 0));
+}
+
+test "bad texts are skipped" {
+    const s = Script.parse("year 0 10:00 NAME 4.0\n" ++ // missing
+        "year 0 10:00 NAME 4.0 Haus\n" ++ // no quotes
+        "year 0 10:00 NAME 4.0 \"Haus\n" ++ // no end
+        "year 0 10:00 NAME 4.0 \"Haus\"x\n" ++ // no blank after it
+        "year 0 10:00 NAME 4.0 \"Haus\" x\n" ++ // an extra argument
+        "year 0 10:00 NAME 4.0 \"\\x00\"\n" ++ // a 0
+        "year 0 10:00 NAME 4.0 \"\\xg0\"\n" ++ // not hex
+        "year 0 10:00 NAME 4.0 \"\\n\"\n" ++ // an unknown escape
+        "year 0 10:00 NAME 4.0 \"a\tb\"\n" ++ // a raw control character
+        "year 0 10:00 NAME 4.0 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n" ++ // 32 bytes
+        "year 0 10:00 NAME 4.0 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n"); // 31: taken
+    try std.testing.expectEqual(@as(usize, 1), s.len);
+    try std.testing.expectEqual(@as(u32, 10), s.bad);
+}
+
+test "a formatted text parses back to itself" {
+    var buf: [256]u8 = undefined;
+    var step: Step = .{ .time = timeKey(0, 8, 30), .cmd = 3, .nargs = 2, .args = .{ 4, 0, 0, 0, 0, 0 }, .text = @splat(0) };
+    const texts = [_][]const u8{ "", "Haus M\xfcller", "a \"b\" \\ #~", "\x01\x7f\x80\xff", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+    for (texts) |t| {
+        step.text = @splat(0);
+        @memcpy(step.text[0..t.len], t);
+        const line = try format(&buf, step);
+        try std.testing.expectEqual(step, try Script.parseLine(line));
+    }
+    step.text = @splat(0);
+    @memcpy(step.text[0..15], "Haus M\xfcller \"1\"");
+    try std.testing.expectEqualStrings("year 0 08:30 NAME 4.0 \"Haus M\\xfcller \\\"1\\\"\"", try format(&buf, step));
 }

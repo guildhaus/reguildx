@@ -2,8 +2,10 @@
 //! (sim_c.zig pcmd_Arrived). A function of the command and of state that is the same on every machine: no reads
 //! of the interface, the selection, the scene or the local AI, and draws only from the simulation's generator.
 //!
-//! A command applies only to what its issuer owns: a building's settings to a building of the issuing player's
-//! (AIBLD.owner is the player's character, Building.isOwnedBy).
+//! A command applies only to what its issuer holds: a building's labour settings to a building the issuing player
+//! owns (Building.isOwnedBy), its name to one the player is the master of (Building.isMasteredBy), as the building
+//! window offers the name only to the master (lcdom.c ai_BuildingWindow). Master and owner are mostly the same
+//! character.
 
 const std = @import("std");
 const world = @import("world.zig");
@@ -19,6 +21,8 @@ pub const ApplyError = error{
     NoBuilding,
     /// the building is not the issuer's
     NotOwner,
+    /// the issuer is not the building's master
+    NotMaster,
 };
 
 /// What a command changed, for the trace.
@@ -28,6 +32,10 @@ pub const Effect = union(enum) {
         /// the settings before (as stored)
         wage: i32,
         treatment: i32,
+    },
+    rename_building: struct {
+        building: world.Building,
+        before: world.StoredName,
     },
 };
 
@@ -40,6 +48,13 @@ pub fn apply(w: *const World, issuer: NetId, cmd: Command) ApplyError!Effect {
             const effect: Effect = .{ .labour = .{ .building = b, .wage = b.wageRate(), .treatment = b.treatment() } };
             if (l.wage) |v| b.setWageRate(v);
             if (l.treatment) |v| b.setTreatment(v);
+            return effect;
+        },
+        .rename_building => |r| {
+            const b = w.building(r.building) orelse return error.NoBuilding;
+            if (!b.isMasteredBy(p)) return error.NotMaster;
+            const effect: Effect = .{ .rename_building = .{ .building = b, .before = b.name() } };
+            b.setName(r.name);
             return effect;
         },
     }
@@ -126,5 +141,50 @@ test "apply: refusals change nothing" {
         const b = s.w.building(@fromBackingInt(@intCast(id))).?;
         try testing.expectEqual(@as(i32, 100), b.wageRate());
         try testing.expectEqual(@as(i32, 2), b.treatment());
+    }
+}
+
+fn rename(building: i32, name: []const u8) Command {
+    return .{ .rename_building = .{
+        .building = @fromBackingInt(@intCast(building)),
+        .name = world.BuildingName.fromBytes(name).?,
+    } };
+}
+
+test "apply: renames the master's building" {
+    var t: world.TestWorld = .{};
+    const s = testWorld(&t);
+    const e = try apply(&s.w, p623, rename(420, "Haus M\xfcller"));
+    try testing.expectEqualStrings("", e.rename_building.before.slice());
+    try testing.expectEqualStrings("Haus M\xfcller", s.b420.name().slice());
+    const again = try apply(&s.w, p623, rename(420, ""));
+    try testing.expectEqualStrings("Haus M\xfcller", again.rename_building.before.slice());
+    try testing.expectEqualStrings("", s.b420.name().slice());
+    try testing.expectEqualStrings("", s.b428.name().slice());
+}
+
+test "apply: the master renames, not the owner" {
+    var t: world.TestWorld = .{};
+    const s = testWorld(&t);
+    // 623 owns 420, 624 is its master
+    t.setMaster(s.b420, @fromBackingInt(@intCast(2)));
+    try testing.expectError(error.NotMaster, apply(&s.w, p623, rename(420, "Mine")));
+    _ = try apply(&s.w, @fromBackingInt(@intCast(624)), rename(420, "Seine"));
+    try testing.expectEqualStrings("Seine", s.b420.name().slice());
+    // the labour settings stay the owner's
+    try testing.expectError(error.NotOwner, apply(&s.w, @fromBackingInt(@intCast(624)), labour(420, 120, null)));
+    _ = try apply(&s.w, p623, labour(420, 120, null));
+}
+
+test "apply: refused renames change nothing" {
+    var t: world.TestWorld = .{};
+    const s = testWorld(&t);
+    try testing.expectError(error.NoPlayer, apply(&s.w, @fromBackingInt(@intCast(999)), rename(420, "x")));
+    try testing.expectError(error.NoBuilding, apply(&s.w, p623, rename(999, "x")));
+    // another player's building, a building without master
+    try testing.expectError(error.NotMaster, apply(&s.w, p623, rename(428, "x")));
+    try testing.expectError(error.NotMaster, apply(&s.w, p623, rename(430, "x")));
+    for ([_]i32{ 420, 428, 430 }) |id| {
+        try testing.expectEqualStrings("", s.w.building(@fromBackingInt(@intCast(id))).?.name().slice());
     }
 }

@@ -5,6 +5,7 @@
 #define TESTPLAY_H
 
 #define TP_MAX_ARGS 6
+#define TP_MAX_TEXT 31
 
 /* one step of the script (testplay.zig Step) */
 typedef struct TPSTEP {
@@ -12,9 +13,10 @@ typedef struct TPSTEP {
   int cmd;           /* TP_* */
   int nargs;
   int args[TP_MAX_ARGS];
+  char text[TP_MAX_TEXT + 1]; /* the text argument, 0-terminated */
 } TPSTEP;
 
-enum { TP_WAGE = 1, TP_TREATMENT = 2 }; /* testplay.zig commands, in its order */
+enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3 }; /* testplay.zig commands, in its order */
 
 /* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */
 void tp_Configure(const char *file);

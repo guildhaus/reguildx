@@ -2,7 +2,7 @@
 //! the server's one order of messages, from the message and its own state.
 //!
 //! A message comes from another machine: decode checks it. A setting out of its range is taken to its nearest end,
-//! not refused, so that recorded games replay alike.
+//! not refused, so that recorded games replay alike; a name that is no BuildingName is refused.
 
 const std = @import("std");
 const world = @import("world.zig");
@@ -10,9 +10,11 @@ const BuildingId = world.BuildingId;
 const NetId = world.NetId;
 const Wage = world.Wage;
 const Treatment = world.Treatment;
+const BuildingName = world.BuildingName;
 
 pub const Kind = enum(i32) {
     labour = 1,
+    rename_building,
 };
 
 /// A building's personnel settings. Null: unchanged.
@@ -22,8 +24,14 @@ pub const Labour = struct {
     treatment: ?Treatment = null,
 };
 
+pub const RenameBuilding = struct {
+    building: BuildingId,
+    name: BuildingName,
+};
+
 pub const Command = union(Kind) {
     labour: Labour,
+    rename_building: RenameBuilding,
 };
 
 pub const Message = struct {
@@ -39,6 +47,12 @@ const arg_kind = 0;
 const arg_issuer = 1;
 const arg_first = 2;
 const keep: i32 = -1;
+// a name: its bytes 4 to a word, the first in the low byte, then 0 up to the words' end; room for the terminating 0
+const name_words = (BuildingName.max_len + 1 + 3) / 4;
+
+comptime {
+    std.debug.assert(arg_first + 1 + name_words <= @typeInfo(Words).array.len);
+}
 
 pub fn encode(m: Message) Words {
     var w = std.mem.zeroes(Words);
@@ -50,6 +64,14 @@ pub fn encode(m: Message) Words {
             w[arg_first + 1] = if (l.wage) |v| v.percent else keep;
             w[arg_first + 2] = if (l.treatment) |v| @backingInt(v) else keep;
         },
+        .rename_building => |r| {
+            w[arg_first] = @backingInt(r.building);
+            var bytes: [name_words * 4]u8 = @splat(0);
+            @memcpy(bytes[0..r.name.len], r.name.slice());
+            for (w[arg_first + 1 ..][0..name_words], 0..) |*x, i| {
+                x.* = std.mem.readInt(i32, bytes[i * 4 ..][0..4], .little);
+            }
+        },
     }
     return w;
 }
@@ -60,6 +82,8 @@ pub const DecodeError = error{
     UnknownCommand,
     /// a setting below 0 other than unchanged
     BadValue,
+    /// a name too long, without its terminating 0, with a byte not allowed, or not 0 after its end
+    BadName,
 };
 
 pub fn decode(w: []const i32) DecodeError!Message {
@@ -74,6 +98,13 @@ pub fn decode(w: []const i32) DecodeError!Message {
                 .building = @fromBackingInt(a[0]),
                 .wage = try setting(Wage, a[1]),
                 .treatment = try setting(Treatment, a[2]),
+            } } };
+        },
+        .rename_building => {
+            if (a.len < 1 + name_words) return error.Truncated;
+            return .{ .issuer = issuer, .command = .{ .rename_building = .{
+                .building = @fromBackingInt(a[0]),
+                .name = try nameOf(a[1..][0..name_words]),
             } } };
         },
     }
@@ -95,6 +126,14 @@ fn setting(comptime T: type, v: i32) DecodeError!?T {
     if (v == keep) return null;
     if (v < 0) return error.BadValue;
     return T.clamp(v);
+}
+
+fn nameOf(words: *const [name_words]i32) DecodeError!BuildingName {
+    var bytes: [name_words * 4]u8 = undefined;
+    for (words, 0..) |x, i| std.mem.writeInt(i32, bytes[i * 4 ..][0..4], x, .little);
+    const len = std.mem.indexOfScalar(u8, &bytes, 0) orelse return error.BadName;
+    for (bytes[len..]) |b| if (b != 0) return error.BadName;
+    return BuildingName.fromBytes(bytes[0..len]) orelse error.BadName;
 }
 
 // ---- tests ----------------------------------------------------------------------------------------------------
@@ -149,4 +188,55 @@ test "header: the kind and issuer as sent" {
     try testing.expectEqual(Header{ .kind = 1, .issuer = 0xffff_fff0 }, header(&.{ 1, -16 }));
     try testing.expectEqual(Header{ .kind = 1, .issuer = 0 }, header(&.{1}));
     try testing.expectEqual(Header{ .kind = 0, .issuer = 0 }, header(&.{}));
+}
+
+fn rename(building: i32, name: []const u8) Message {
+    return .{ .issuer = @fromBackingInt(@as(u32, 623)), .command = .{ .rename_building = .{
+        .building = @fromBackingInt(building),
+        .name = BuildingName.fromBytes(name).?,
+    } } };
+}
+
+test "encode: a name's wire layout" {
+    const w = encode(rename(420, "Haus M\xfcller"));
+    try testing.expectEqualSlices(i32, &.{ 2, 623, 420, 0x73756148, 0x6cfc4d20, 0x0072656c, 0, 0 }, w[0..8]);
+    for (w[8..]) |x| try testing.expectEqual(@as(i32, 0), x);
+    // 16 bytes: the terminating 0 in the fifth word
+    const full = encode(rename(7, "\xff\xff\xff\xffbbbbccccdddd"));
+    try testing.expectEqualSlices(i32, &.{ -1, 0x62626262, 0x63636363, 0x64646464, 0 }, full[3..8]);
+}
+
+test "encode and decode a rename: a round trip" {
+    const names = [_][]const u8{ "", "x", "Haus M\xfcller", "Gro\xdfe \xc4cker \x80", "abcdefghijklmnop", " a \"b\" ~" };
+    for (names) |n| try testing.expectEqualDeep(rename(420, n), try decode(&encode(rename(420, n))));
+    try testing.expectEqualDeep(rename(-5, "\xa0\xff"), try decode(&encode(rename(-5, "\xa0\xff"))));
+}
+
+test "decode: refuses a bad name" {
+    const ok = encode(rename(4, "Haus"));
+    // too short for the name's words
+    try testing.expectError(error.Truncated, decode(ok[0..7]));
+    _ = try decode(ok[0..8]);
+    // no terminating 0 in the 20 bytes
+    var w = ok;
+    for (w[3..8]) |*x| x.* = 0x41414141;
+    try testing.expectError(error.BadName, decode(&w));
+    // 17 bytes and the terminating 0; 16
+    w[7] = 0x41;
+    try testing.expectError(error.BadName, decode(&w));
+    w[7] = 0;
+    try testing.expectEqual(@as(usize, 16), (try decode(&w)).command.rename_building.name.len);
+    // a byte after the end
+    w = ok;
+    w[5] = 0x100;
+    try testing.expectError(error.BadName, decode(&w));
+    w = ok;
+    w[7] = std.math.minInt(i32);
+    try testing.expectError(error.BadName, decode(&w));
+    // control characters
+    for ([_]i32{ 0x7375610a, 0x7375617f, 0x73756101, 0x0975611f }) |first| {
+        w = ok;
+        w[3] = first;
+        try testing.expectError(error.BadName, decode(&w));
+    }
 }

@@ -6405,7 +6405,7 @@ void ai_FireFightingWindow(AIBLD *bld) {
    home its residents (0x17a2) and, but for the classes 3 / 5 and homes, the buy button of a running sale (0x17aa:
    gm_SellBuilding) or the buy offer (0x17ad: ai_BuyBuildingOfferWindow, off while an offer runs, flag 0x200).
    The player's own building (master or owner) shows its state (0x179e / 0x17f9), the master's name input (0x17a1 /
-   0x17fc, sent as the field 5 at the end), the sale (0x17a4: ai_SellBuildingWindow) or its withdrawal (0x17a7)
+   0x17fc, at the end the port's pcmd_RenameBuilding), the sale (0x17a4: ai_SellBuildingWindow) or its withdrawal (0x17a7)
    or of the class 2 the buy-out (0x17af: half of earnings + daySum to the owner, then the ownership), the renovation
    (0x17a5), the message 0x20 (0x17a6, confirmed by 0x17c7; a reasoned guess: the demolition), the technique tree
    (0x17ac), the room upgrades (0x17a8, when the type takes more than one), the upgrade (0x17ab, off with flag
@@ -6738,10 +6738,10 @@ void ai_BuildingWindow(AIBLD *bld) {
     }
   } while (sv_RunFrame(ai_BuildingWindow, 0x657c7) != 0);
   if (nameInput != -1) {
+    /* the port's: a player command, sent when the name changed (pcmd.h) */
     strcpy(name, (char *)d2_GetObjValue(nameInput));
-    cm_BeginFieldBlock(bld, bld->id);
-    cm_AddFieldValue(1, 0x20, 5, name);
-    cm_SendFieldValues();
+    if (strncmp(name, bld->name, sizeof(bld->name)) != 0)
+      pcmd_RenameBuilding(bld, name);
   }
   d2_CloseView(win);
   if (bld->masterId == ai_PlayerId)

@@ -58,7 +58,7 @@ static AIBLD *tp_OwnBuilding(int type, int n) {
 }
 
 static void tp_Run(const TPSTEP *st) {
-  char line[0x80];
+  char line[0x100];
   AIBLD *b;
 
   if (testplay_Format(st, line, sizeof(line)) < 0)
@@ -76,6 +76,15 @@ static void tp_Run(const TPSTEP *st) {
       pcmd_SetLabour(b, st->args[2], PCMD_KEEP);
     else
       pcmd_SetLabour(b, PCMD_KEEP, st->args[2]);
+    return;
+  case TP_NAME:
+    b = tp_OwnBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
+    pcmd_RenameBuilding(b, st->text);
     return;
   }
   netsum_Trace("testplayer: skipped \"%s\": unknown command", line);

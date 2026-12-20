@@ -13,7 +13,8 @@ typedef struct SIMLAYOUT {
 #define SIM_FIELD(T, m) {#T "." #m, offsetof(T, m)}
 
 const SIMLAYOUT sim_layout[] = {
-    SIM_SIZE(AIBLD),          SIM_FIELD(AIBLD, type),     SIM_FIELD(AIBLD, id),      SIM_FIELD(AIBLD, owner),
+    SIM_SIZE(AIBLD),          SIM_FIELD(AIBLD, type),     SIM_FIELD(AIBLD, id),      SIM_FIELD(AIBLD, name),
+    SIM_FIELD(AIBLD, masterId), SIM_FIELD(AIBLD, owner),
     SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, workRate), SIM_FIELD(AIBLD, objList), SIM_FIELD(AIBLD, object),
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
     SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, money),

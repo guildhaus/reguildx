@@ -304,6 +304,52 @@ pub const Treatment = enum(u3) {
     }
 };
 
+/// A name a player gives a building: at most max_len bytes of the game's text encoding (Windows-1252), no control
+/// characters (below 32, 127); empty is a name.
+pub const BuildingName = struct {
+    /// Built only by fromBytes; the bytes after the name are 0.
+    bytes: [max_len]u8,
+    len: u8,
+
+    // the building window's name input (lcdom.c ai_BuildingWindow)
+    pub const max_len = 16;
+
+    comptime {
+        // the name and its terminating 0 fit the record's field
+        std.debug.assert(max_len < stored_name_len);
+    }
+
+    /// Null when too long or with a byte that is not allowed.
+    pub fn fromBytes(s: []const u8) ?BuildingName {
+        if (s.len > max_len) return null;
+        for (s) |ch| if (!isAllowed(ch)) return null;
+        var n: BuildingName = .{ .bytes = @splat(0), .len = @intCast(s.len) };
+        @memcpy(n.bytes[0..s.len], s);
+        return n;
+    }
+
+    pub fn slice(n: *const BuildingName) []const u8 {
+        return n.bytes[0..n.len];
+    }
+
+    fn isAllowed(ch: u8) bool {
+        return ch >= 32 and ch != 127;
+    }
+};
+
+// AIBLD.name with its terminating 0
+const stored_name_len = @typeInfo(@FieldType(c.AIBLD, "name")).array.len;
+
+/// A building's name as stored, copied: a save game may hold any bytes, the end too.
+pub const StoredName = struct {
+    bytes: [stored_name_len]u8,
+    len: u8,
+
+    pub fn slice(n: *const StoredName) []const u8 {
+        return n.bytes[0..n.len];
+    }
+};
+
 pub const max_buildings = c.AI_MAX_BUILDINGS;
 pub const max_chars = c.AI_MAX_CHARS;
 
@@ -338,6 +384,31 @@ pub const Building = struct {
         // AIBLD.owner == AICHAR.id, as the game tests the player's own building (bld->owner == ai_PlayerId,
         // gm_PermissionBits' owner case)
         return b.owner() == p.id();
+    }
+
+    /// The character that holds the building: it names and sells it, a buyer becomes it. Mostly the owner too; the
+    /// sale of a building whose owner is another character hands over only the master.
+    pub fn master(b: Building) ?CharId {
+        // AIBLD.masterId; set with the owner by gm_AssignBuilding (cm.c cm_ExOwnership), he.c's buy offer passes
+        // no owner when the two differ
+        return CharId.of(b.raw.masterId);
+    }
+
+    pub fn isMasteredBy(b: Building, p: Player) bool {
+        // as the building window tests it (bld->masterId == ai_PlayerId, lcdom.c ai_BuildingWindow)
+        return b.master() == p.id();
+    }
+
+    /// To the first 0, or the whole field when it has none.
+    pub fn name(b: Building) StoredName {
+        const len = std.mem.indexOfScalar(u8, &b.raw.name, 0) orelse stored_name_len;
+        return .{ .bytes = b.raw.name, .len = @intCast(len) };
+    }
+
+    /// The rest of the field is cleared.
+    pub fn setName(b: Building, n: BuildingName) void {
+        b.raw.name = @splat(0);
+        @memcpy(b.raw.name[0..n.len], n.slice());
     }
 
     /// The wage, in percent of the job wages. As stored: a save game may hold any value.
@@ -418,16 +489,20 @@ pub const TestWorld = struct {
         return .{ .buildings = &t.buildings, .chars = &t.chars };
     }
 
-    /// Record i as a used building of type 4.
+    /// Record i as a used building of type 4, owner its master too, without a name.
     pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, treatment: i32) Building {
-        t.buildings[i] = .{
-            .type = 4,
-            .id = id,
-            .owner = if (owner) |o| @backingInt(o) else @backingInt(CharId.none),
-            .wageRate = wage,
-            .workRate = treatment,
-        };
+        const o = if (owner) |v| @backingInt(v) else @backingInt(CharId.none);
+        t.buildings[i] = .{ .type = 4, .id = id, .masterId = o, .owner = o, .wageRate = wage, .workRate = treatment };
         return .{ .raw = &t.buildings[i] };
+    }
+
+    pub fn setMaster(_: *TestWorld, b: Building, master: ?CharId) void {
+        b.raw.masterId = if (master) |v| @backingInt(v) else @backingInt(CharId.none);
+    }
+
+    /// Any bytes, as a save game may hold them.
+    pub fn setStoredName(_: *TestWorld, b: Building, bytes: [stored_name_len]u8) void {
+        b.raw.name = bytes;
     }
 
     /// Record i as a human player (its CharId is i).
@@ -602,4 +677,39 @@ test "building handle: id, owner, labour" {
     try std.testing.expectEqual(@as(i32, 120), b.wageRate());
     try std.testing.expectEqual(@as(i32, 4), b.treatment());
     try std.testing.expectEqual(@as(NetId, @fromBackingInt(@intCast(77))), p.netId());
+}
+
+test "BuildingName: up to 16 bytes, no control characters" {
+    try std.testing.expectEqualStrings("", BuildingName.fromBytes("").?.slice());
+    const umlauts = "M\xfcller \xc4\xd6\xdf \x80"; // Windows-1252 umlauts, sharp s, euro sign
+    try std.testing.expectEqualStrings(umlauts, BuildingName.fromBytes(umlauts).?.slice());
+    try std.testing.expectEqualStrings("abcdefghijklmnop", BuildingName.fromBytes("abcdefghijklmnop").?.slice());
+    try std.testing.expectEqual(null, BuildingName.fromBytes("abcdefghijklmnopq"));
+    inline for (.{ "a\x00b", "\t", "a\nb", "\x1f", "\x7f" }) |s|
+        try std.testing.expectEqual(null, BuildingName.fromBytes(s));
+    const n = BuildingName.fromBytes("Haus").?;
+    try std.testing.expectEqualSlices(u8, &@as([12]u8, @splat(0)), n.bytes[4..]);
+}
+
+test "building handle: master, name" {
+    var t: TestWorld = .{};
+    const p = t.addPlayer(2, 77);
+    const q = t.addPlayer(3, 78);
+    const b = t.addBuilding(0, 420, @fromBackingInt(@intCast(2)), 100, 2);
+    try std.testing.expectEqual(@as(?CharId, @fromBackingInt(@intCast(2))), b.master());
+    try std.testing.expect(b.isMasteredBy(p));
+    t.setMaster(b, @fromBackingInt(@intCast(3)));
+    try std.testing.expect(b.isMasteredBy(q) and !b.isMasteredBy(p));
+    try std.testing.expect(b.isOwnedBy(p));
+    t.setMaster(b, null);
+    try std.testing.expectEqual(null, b.master());
+    try std.testing.expect(!b.isMasteredBy(p));
+
+    try std.testing.expectEqualStrings("", b.name().slice());
+    t.setStoredName(b, @splat('x'));
+    try std.testing.expectEqual(@as(usize, 32), b.name().slice().len);
+    b.setName(BuildingName.fromBytes("Gro\xdfes Haus").?);
+    try std.testing.expectEqualStrings("Gro\xdfes Haus", b.name().slice());
+    // the rest of the field cleared
+    try std.testing.expectEqualSlices(u8, &@as([21]u8, @splat(0)), b.raw.name[11..]);
 }
