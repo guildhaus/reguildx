@@ -310,6 +310,30 @@ pub fn build(b: *std.Build) void {
     }));
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     test_step.dependOn(&b.addRunArtifact(zio_test).step);
+
+    // The sim's tests (src/zig/sim/, not in the game yet): the game state's records translated from include/
+    // (src/zig/sim/game_c.h, with the C half's macros) and their layouts compared with the C compiler's
+    // (src/zig/sim/world_test.c, with the C half's flags). On Windows as the game's own 32-bit target, so the
+    // layouts are the game's.
+    const sim_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/sim/game_c.h"), .target = zio_target, .optimize = optimize });
+    sim_c.addIncludePath(b.path("include"));
+    for (tl_macros) |m| sim_c.defineCMacroRaw(m);
+    const sim_mod = b.createModule(.{
+        .root_source_file = b.path("src/zig/sim/world.zig"),
+        .target = zio_target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "game_c", .module = sim_c.createModule() }},
+    });
+    sim_mod.addIncludePath(b.path("include"));
+    sim_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
+    sim_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/sim/world_test.c"}, .flags = c_flags });
+    for (tl_macros) |m| {
+        const eq = std.mem.indexOfScalar(u8, m, '=').?;
+        sim_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
+    }
+    const sim_test = b.addTest(.{ .name = "sim_test", .filters = test_filters, .root_module = sim_mod });
+    test_step.dependOn(&b.addRunArtifact(sim_test).step);
 }
 
 /// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item.

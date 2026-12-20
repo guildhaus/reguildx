@@ -1,0 +1,25 @@
+/* The sim tests' C half (src/zig/sim/world.zig): the records' sizes and field offsets as the C compiler lays them
+   out with the game's flags, and stand-ins for the globals World.game reads. */
+#include <stddef.h>
+#include "ai.h"
+
+typedef struct SIMLAYOUT {
+  const char *name; /* "AIBLD" (the size) or "AIBLD.id" (a field's offset) */
+  unsigned int value;
+} SIMLAYOUT;
+
+#define SIM_SIZE(T) {#T, sizeof(T)}
+#define SIM_FIELD(T, m) {#T "." #m, offsetof(T, m)}
+
+const SIMLAYOUT sim_layout[] = {
+    SIM_SIZE(AIBLD),          SIM_FIELD(AIBLD, type),     SIM_FIELD(AIBLD, id),      SIM_FIELD(AIBLD, owner),
+    SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, workRate), SIM_FIELD(AIBLD, objList), SIM_FIELD(AIBLD, object),
+    SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
+    SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, money),
+    SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
+    SIM_FIELD(AIOBJ, next),
+};
+const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
+
+AICHAR ai_Chars[768];
+AIBLD *ai_lpBuildings;
