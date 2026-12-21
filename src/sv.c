@@ -3498,7 +3498,7 @@ void sv_ColourBanners(int c) {
 
   scene = d3_CurrentScene;
   ch = &ai_Chars[c];
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (b = gm_BuildQuery(1, 4, c); b != 0; b = gm_BuildNext()) {
     if (b->object != 0)
       d3_ForEachObject(d3_DefaultScene, b->object, 0x340, sv_ColourBannerCB, b);
@@ -3544,7 +3544,7 @@ void sv_UpdateChimneySmoke(AIBLD *b) {
                 (float)ai_Time_rec.hour < gm_DayEndHours[season]))
             return;
           scene = d3_CurrentScene;
-          d3if_SelectScene(0, 1);
+          d3if_SelectScene(D3_DEFAULT_SCENE, 1);
           d = d3_FindObject(b->object, 0x100, 0, "dummy_RAUCH_0");
           if (d != 0 &&
               (e = evt_Load("effekte\\Schornstein_dunkel.esc")) != 0) {
@@ -3630,7 +3630,7 @@ void sv_RefreshBanners(void) {
 
   scene = d3_CurrentScene;
   c = 0;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   o = gm_BuildQuery(1, 6);
   while (o != 0) {
     if (o->owner != 0xffff)

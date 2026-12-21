@@ -3775,7 +3775,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_REBUILD_HMAP:
       save = d3_CurrentScene;
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);
       d3if_SelectScene(save, 1);
       ch_Saved0 = 0;
@@ -4357,7 +4357,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
       r = ch_AddAction(p, 0x33, 0, -1, -1);
       if (r != 0) {
         save = d3_CurrentScene;
-        d3if_SelectScene(0, 1);
+        d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         o = d3_FindObject(b->object, 0x100, 0, m->place.name);
         if (o != 0) {
           d3_PointToWorld(o, &o->pos, &r->move.pos);
@@ -4569,7 +4569,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       }
       strcpy(r->why, m->go.reason);
       if (cb->object != 0) {
-        d3if_SelectScene(0, 1);
+        d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         o = d3_FindObject(cb->object, 0x100, 0, "dummy_TUER");
         if (o == 0)
           o = d3_FindObjectNoCase(to->object, 0x100, 0, "dummy_TUER");
@@ -4585,7 +4585,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     }
   }
   if (gm_IsHomeType(to) == 0) {
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     if (m->go.text[0] != 0)
       o = d3_FindObject(0, 0x100, 0, m->go.text);
     else if (to->object != 0) {
@@ -4631,7 +4631,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     }
   } else {
     if (to->id != p->group) {
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       o = d3_FindObject(to->object, 0x100, 0, "dummy_TUER");
       if (o == 0)
         o = d3_FindObjectNoCase(to->object, 0x100, 0, "dummy_TUER");
@@ -4883,7 +4883,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
       sprintf(path, "%sgebaeude/*%s.ogr", ai_aDataPathname, name);
     if (vfs_GetPath(path, vfs_Root, vfs_Root, found) != 0) {
       save = d3_CurrentScene;
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       d3_PointToWorld(b->object, &b->object->pos, &v.v);
       o = d3_LoadGroup(path, 0, 0);
       if (o == 0) {
@@ -4986,7 +4986,7 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
     if (*bld == b)
       *bld = 0;
   }
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (d3_QuadTree != 0)
     d3q_RemoveObject(b->object, d3_QuadTree);
   d3if_Delete(b->object);
@@ -5479,7 +5479,7 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
         sprintf(path, "%sgebaeude/*%s.ogr", ai_aDataPathname, name);
       if (vfs_GetPath(path, vfs_Root, vfs_Root, found) != 0) {
         scene = d3_CurrentScene;
-        d3if_SelectScene(0, 1);
+        d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         pos.x = m->geb.pos.x;
         pos.y = m->geb.pos.y;
         pos.z = m->geb.pos.z;

@@ -7694,6 +7694,28 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
   }
   return 0;
 }
+/* the port's: the job a change of me to the profession group gives, its title in the group or the group's first
+   (ai_ChangeProfessionWindow's choice) */
+int ai_ProfessionJob(AICHAR *me, int group) {
+  int job;
+
+  job = gm_TitleJob(me->id, group);
+  if (job == 0)
+    job = gm_TitleNumber(group, GM_TITLE_FIRST_RANK);
+  return job;
+}
+
+/* the port's: the action points (AICHAR.money) a change of me to the profession group costs */
+int ai_ProfessionCost(AICHAR *me, int group) {
+  return gm_TitleJob(me->id, group) != 0 ? AI_PROFESSION_COST_HELD : AI_PROFESSION_COST_NEW;
+}
+
+/* the port's: ai_ChangeProfessionWindow's change once confirmed, for the test player (testplay.c) as well */
+void ai_ChangeProfession(AICHAR *me, int group) {
+  cm_SendSetJob(me->netId, ai_ProfessionJob(me, group));
+  cm_SendMoneyDelta(me->netId, -ai_ProfessionCost(me, group));
+}
+
 /* 0x5cd400, the profession change (ord.c's handler 0x4f4ff0, a player's ask) "privillegien\CHOOSEPROFESSION2": a
    grid of 15 professions, 5 to a row, the caption 0x1d36; a profession me holds a title in is labelled with it and
    the titles left (the format txt_Ptrs[TXT_PA_BERUF_WECHSELN_MENU_MEISTERGRAD]), me's own one is disabled. While a running event 0x26 of the player
@@ -7737,8 +7759,8 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
     io_PrintText(TXT_PA_BERUF_WECHSELN_MENU);
     base = me->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH;
     name = &txt_Ptrs[TXT_BERUFE_KLASSENNAME + 1];
-    for (group = 1; group <= 15; group++) {
-      i = group - 1;
+    for (group = AI_PROFESSION_FIRST; group <= AI_PROFESSIONS; group++) {
+      i = group - AI_PROFESSION_FIRST;
       job = gm_TitleJob(me->id, group);
       obj = d2_WinOpenPic((i % 5) * w + dx + 0x20, (i / 5) * h + dx + 0x64,
                           i + 0x5a2, d2_LastWindow);
@@ -7769,7 +7791,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
       if (dm_L.rup)
         sv_PopRequest = 1;
       if (dm_L.lclick && d2_PointerObj != -1) {
-        if (he_FindEvent(2, 2, ai_PlayerId, 0, HE_MEISTER_BESTANDEN) != 0) {
+        if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0) {
           int titles;
 
           if (ai_Chars[ai_PlayerId].sex)
@@ -7781,24 +7803,20 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
           sv_MessageBox((intptr_t)caption, 4);
         } else {
           d2_EnableViewObjects(win, 0);
-          for (i = 0; i <= 15; i++)
+          for (i = 0; i <= AI_PROFESSIONS; i++)
             if (d2_ClickId == i + 0x5a2)
               break;
-          if (i <= 15) {
-            job = gm_TitleJob(me->id, i + 1);
-            cost = job != 0 ? -4 : -8;
-            if (job != me->jobId && sv_CheckMoney(me, -cost) != 0) {
-              for (i = 0; i <= 15; i++) {
+          if (i <= AI_PROFESSIONS) {
+            job = gm_TitleJob(me->id, i + AI_PROFESSION_FIRST);
+            cost = ai_ProfessionCost(me, i + AI_PROFESSION_FIRST);
+            if (job != me->jobId && sv_CheckMoney(me, cost) != 0) {
+              for (i = 0; i <= AI_PROFESSIONS; i++) {
                 if (d2_ClickId == i + 0x5a2) {
-                  group = i + 1;
-                  job = gm_TitleJob(me->id, group);
-                  if (job == 0)
-                    job = gm_TitleNumber(group, 1);
-                  txt_Format(text, TXT_PA_BERUF_WECHSELN_MENU + 1, -cost,
-                             job + base);
+                  group = i + AI_PROFESSION_FIRST;
+                  txt_Format(text, TXT_PA_BERUF_WECHSELN_MENU + 1, cost,
+                             ai_ProfessionJob(me, group) + base);
                   if (sv_MessageBox((intptr_t)text, 1) != 0) {
-                    cm_SendSetJob(me->netId, job);
-                    cm_SendMoneyDelta(me->netId, cost);
+                    ai_ChangeProfession(me, group);
                     sv_PopRequest = 1;
                     ret = 0x10;
                   }

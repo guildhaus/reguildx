@@ -382,7 +382,7 @@ char init_ResetSceneUniverses(void) {
 void init_FreeScenes(void) {
   int i;
 
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if (d3_QuadTree != 0) {
     d3q_FreeNode(d3_QuadTree);
     d3_QuadTree = 0;
@@ -2696,7 +2696,7 @@ int init_InitTown(char *city) {
 
   ai_NextObjectId = 1;
   init_LoadCityINI(city, 0);
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   ok = init_LoadTownScene(city);
   if (ok == 0)
     return 1;
@@ -2788,7 +2788,7 @@ int init_InitTown(char *city) {
     i = cm_SendGroupState();
   }
   d3if_SelectScene(1, 0);
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if (d3_Terrain->size == 0x80)
     d3_DefaultScene->hmap = d3sm_Create(d3_Terrain, 0x100, 2);
   else if (d3_Terrain->size == 0x40)
@@ -3257,7 +3257,7 @@ void init_NameBuildings(void) {
 void init_LocalData(void) {
   int i, n;
 
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if ((ai_GameFlags & GAME_NETSAVED) == 0) {
     gm_UpdatePlayers();
     for (i = 0; i < 4; i++) {

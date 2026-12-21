@@ -1,6 +1,7 @@
 /* amt_ai.c -- AI helpers: characters near a character, group prices, desires, mood and need evaluation, building
    sites and partner searches. */
 #include "txt_views.h"
+#include "d3.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -526,7 +527,7 @@ D3OBJECT *ai_PickBuildSite(AICHAR *p, int name) {
   D3OBJECT *r;
   unsigned int k;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (ai_BuildingName(name, buf) != 0) {
     memset(list, 0, sizeof(list));
     n = ai_FindBauplaetze(buf, list);

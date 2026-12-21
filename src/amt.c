@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "amt.h"
+#include "d3.h"
 #include "data_views.h"
 
 #define AMT_MONEY_UNIT                                                         \
@@ -2181,7 +2182,7 @@ void amt_CalcZuenfte(unsigned int kind) {
     char gb[64]; /* "gb_<NAME>": the original keeps it in cand's 64-byte slot */
 
     scene = d3_CurrentScene;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     t = &ai_BTypesPtr[bld];
     ai_BuildingName(bld, buf);
     cnt = ai_FindBauplaetze(buf, list);

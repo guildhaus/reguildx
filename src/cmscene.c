@@ -3991,7 +3991,7 @@ void cm_LoadEventScene(char *name) {
   d3if_SelectScene(idx, 0);
   sprintf(path, "scenes/*%s", name);
   d3_LoadScene(path, 0, 0);
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   d3if_SelectScene(idx, 0);
   if (d3_Terrain != 0) {
 #ifdef REGUILD_TARGET_tl /* no floor cache in the TL (no d3fl_SetDetail) */

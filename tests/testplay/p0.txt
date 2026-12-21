@@ -1,24 +1,39 @@
-# the test player of player 0 (the host): its residence (building type 4)
-# zig build netsim -- --minutes 1500 --timescale 10 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt
-# (paths from the run directory zig-out/run); the WAGE 99.3 and FLY lines are skipped on purpose (no such building, no such command),
-# the NAME of 17 bytes is not issued (too long for a building name), nor the CREST 8 (no such crest); the CREST 1 is
-# refused (player 1 bears it; the computers bear the other six), the CREST 0 applied unchanged (its own); the FEES
-# 4.0 is refused (the residence is no bank), the FEES 15.0 skipped (the player owns no bank, building type 15); the
-# INTEREST 4.0 is refused (no bank), the INTEREST 15.0 skipped (no bank); the ESCORT lines skipped (a residence
-# has no cart: f3init.c init_OpenBuilding gives none to the homes, and the player owns no other building); the PATROL
-# 41.0 is refused (a computer's cart: the player owns no cart; early, while the cart is still at its building), the
-# PATROL 41.0 to 5 not issued (no patrol level), the PATROL 4.0 skipped (no cart at a residence); the PATROLON 41.0
-# to 1 is refused (a computer's cart, as the PATROL), to 2 not issued (neither off nor on), the PATROLON 4.0 skipped
-# (no cart at a residence); the RESERVE 41.0 to 2 is refused (the goods in a computer's foundry: the player owns no
-# building with a store, so none it works), to 5 not issued (no reserve), the RESERVE 4.0 skipped (a residence has no
-# store)
-year 0 06:40 PATROL 41.0 0 4
-year 0 06:42 PATROLON 41.0 0 1
-year 0 06:50 PATROL 41.0 0 5
-year 0 06:52 PATROLON 41.0 0 2
-year 0 06:55 RESERVE 41.0 0 2
-year 0 06:57 RESERVE 41.0 0 5
+# the test player of player 0 (the host): its residence (building type 4) and, as a smith (the lobby's profession,
+# --profession 0=51), the foundry 41.0 with its cart and store (f3init.c init_OpenTown gives every player the first
+# ownerless building of its job); later, as a money lender, the exchange office 14.0 it builds
+# zig build netsim -- --minutes 2900 --timescale 10 --profession 0=51 --profession 1=69 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt MO_MONEY
+# (paths from the run directory zig-out/run; MO_MONEY, the original's switch, gives every player 500000 start money
+# instead of 2000, both times the player factor, f3init.c: 64000 do not pay the exchange office's 123200); the
+# WAGE 99.3 and FLY lines are skipped on
+# purpose (no such building, no such command), the NAME of 17 bytes is not issued (too long for a building name),
+# nor the CREST 8 (no such crest); the CREST 1 is refused (player 1 bears it; the computers bear the other six), the
+# CREST 0 applied unchanged (its own); the FEES 4.0 is refused (the residence is no bank), the FEES 15.0 skipped
+# (the player owns no bank, building type 15); the INTEREST 4.0 is refused (no bank), the INTEREST 15.0 skipped (no
+# bank); the ESCORT 4.0 skipped (a residence has no cart: init_OpenBuilding gives none to the homes), the ESCORT
+# 41.1 skipped (the player owns one foundry); the PATROL 14.0 is refused (a computer's cart, its exchange office's:
+# early, while the cart is still at its building), the PATROL 14.0 to 5 not issued (no patrol level), the PATROL 4.0
+# skipped (no cart at a residence); the PATROLON 14.0 to 1 is refused (a computer's cart, as the PATROL), to 2 not
+# issued (neither off nor on), the PATROLON 4.0 skipped (no cart at a residence); the RESERVE 50.1 to 2 is refused
+# (the goods in a computer's joinery, which the player does not work), to 5 not issued (no reserve), the RESERVE 4.0
+# skipped (a residence has no store).
+# Applied: the ESCORT, PATROL, PATROLON and RESERVE 41.0 of year 0 (its own foundry's cart and goods, early, while
+# the cart is at home), the FEES and INTEREST 14.0 of year 2 (its exchange office, once built). The PROFESSION 9 of
+# year 0 is skipped (4 action points, a change to a new profession costs 8; a day gives 4), the BUILD 14 0 of year 0
+# as well (a smith may not build a bank); the PROFESSION 9 of year 1 is issued (the money lender's group), the second
+# skipped (its own profession now), the BUILD 14 0 of year 1 issued (the exchange office, built by the next day)
+year 0 06:30 PROFESSION 9
+year 0 06:35 BUILD 14 0
+year 0 06:40 PATROL 14.0 0 4
+year 0 06:42 PATROLON 14.0 0 1
+year 0 06:50 PATROL 14.0 0 5
+year 0 06:52 PATROLON 14.0 0 2
+year 0 06:55 RESERVE 50.1 0 2
+year 0 06:57 RESERVE 50.1 0 5
 year 0 07:00 WAGE 4.0 120
+year 0 07:10 ESCORT 41.0 0 2
+year 0 07:15 PATROL 41.0 0 3
+year 0 07:20 PATROLON 41.0 0 1
+year 0 07:25 RESERVE 41.0 0 2
 year 0 09:00 TREATMENT 4.0 4
 year 0 10:00 WAGE 99.3 80
 year 0 10:30 FLY 4.0 1
@@ -33,10 +48,15 @@ year 0 14:30 FEES 15.0 5 10
 year 0 14:40 INTEREST 4.0 12
 year 0 14:50 INTEREST 15.0 12
 year 0 14:55 ESCORT 4.0 0 1
-year 0 14:58 ESCORT 41.0 0 2
+year 0 14:58 ESCORT 41.1 0 2
 year 0 15:00 TREATMENT 4.0 0
 year 0 15:30 PATROL 4.0 0 1
 year 0 15:35 PATROLON 4.0 0 1
 year 0 15:40 RESERVE 4.0 0 1
+year 1 06:20 PROFESSION 9
+year 1 06:25 PROFESSION 9
+year 1 06:30 BUILD 14 0
 year 1 08:00 WAGE 4.0 150
 year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\""
+year 2 14:00 FEES 14.0 5 10
+year 2 14:30 INTEREST 14.0 12

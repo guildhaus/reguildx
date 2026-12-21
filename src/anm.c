@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "anm.h"
+#include "d3.h"
 #include "f3gm.h"
 #include "mem.h"
 #include "tr.h"
@@ -42,7 +43,7 @@ void anm_Update(void) {
 
   scene = d3_CurrentScene;
   s = gm_ClockSeason(&ai_Time_rec);
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (ai_GfxDetail == 0)
     m = 0;
   else

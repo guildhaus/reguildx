@@ -5254,7 +5254,7 @@ void he_RunBard(AIJOB *e) {
         rec = hmt_GetRecord(b->bardRec);
         sprintf(text, "%i", rec->textSet);
         scene = d3_CurrentScene;
-        d3if_SelectScene(0, 1);
+        d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         sc = evt_Load("SpecialEvents\\barde\\barde_create.esc");
         if (sc != 0) {
           sc->tag[0] = HE_BARD_MARK;
@@ -6099,7 +6099,7 @@ void he_RunEffectEvent(AIJOB *e) {
       return;
     }
     scene = d3_CurrentScene;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     if (e->effectGood == ob_KROETENSCHLEIM)
       e->effectObj = he_CreateSmokeEffect(bld);
     else if (e->effectGood == ob_UNKENDUNK)
@@ -6126,7 +6126,7 @@ void he_RunEffectEvent(AIJOB *e) {
     gm_FindById(&bld, 0, 0, e->effectBld);
     if (e->effectObj != 0 && mem_IsValid(e->effectObj) != 0) {
       scene = d3_CurrentScene;
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       par_Delete(e->effectObj);
       d3if_SelectScene(scene, 1);
     }
@@ -6205,7 +6205,7 @@ int he_CreateReaper(AIJOB *e) {
       dir; /* padded to 16 bytes, as the engine keeps them */
   D3OBJECT *obj;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   gm_FindById(&bld, 0, 0, e->reaperFrom);
   if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
       bld->object->info->mesh != 0) {
@@ -6279,7 +6279,7 @@ int he_MoveReaper(AIJOB *e) {
   float dist, step;
   int ret;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (e->reaper != 0 && e->reaper->info != 0 && e->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
     if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
@@ -6358,7 +6358,7 @@ int he_AimReaper(AIJOB *e) {
   AIBLD *bld;
   D3VECTOR4 target, at, dir;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (e->reaper != 0 && e->reaper->info != 0 && e->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
     if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
@@ -6395,7 +6395,7 @@ int he_TurnReaper(AIJOB *e) {
   D3VECTOR4 rot, target, at, dir;
   float angle;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   if (e->reaper != 0 && e->reaper->info != 0 && e->reaper->info->mesh != 0) {
     gm_FindById(&bld, 0, 0, e->reaperTo);
     if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&

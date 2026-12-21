@@ -1,5 +1,6 @@
 /* gv.c -- The graveyard module, the avatar table and the effect slots (cannon salvos). */
 #include "txt_views.h"
+#include "d3.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -412,7 +413,7 @@ void gv_FreeEffectObjects(void) {
   int i, k;
 
   sc = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   k = 0;
   do {
     i = 3;
@@ -490,7 +491,7 @@ void gv_UpdateEffects(void) {
   scene = d3_CurrentScene;
   step = (float)dt * 0.016666668f;
   step = step * 0.1f;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (i = 0; i < 8; i++) {
     if (gv_Effects[i].id == -1)
       continue;

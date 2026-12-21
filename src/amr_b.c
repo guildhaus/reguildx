@@ -3830,7 +3830,7 @@ int ai_EvalMayor(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                  AIARG *o2) {
   ORDSTATS d;
 
-  if (p->officeKind != 0xf) {
+  if (p->officeKind != AI_OFFICE_MAYOR) {
     *a = -1e30f;
     *b = -1e30f;
     return 0;
@@ -3870,7 +3870,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   spare[1] = 0;
   count[0] = 0;
   count[1] = 0;
-  if (a != 0 || f != 0 || p->officeKind != 0xf)
+  if (a != 0 || f != 0 || p->officeKind != AI_OFFICE_MAYOR)
     return 0;
   b = gm_FirstBuilding(1);
   if (b == 0)
@@ -3980,7 +3980,7 @@ int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIOBJ *c;
 
   c = gm_PlayerSeat(1);
-  if (c == 0 || p->officeKind != 0xf)
+  if (c == 0 || p->officeKind != AI_OFFICE_MAYOR)
     return 0;
   if (s2->kind == 4) {
     memset(&m, 0, sizeof(m));
@@ -4016,7 +4016,7 @@ int ai_DecideMayorUpgrade(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   LARGE_INTEGER m;
   int n, x, w, z, r;
 
-  if (f != 0 || p->officeKind != 0xf || o1->kind != 0)
+  if (f != 0 || p->officeKind != AI_OFFICE_MAYOR || o1->kind != 0)
     return 0;
   if (a != 0 && p->sel != 6 && p->sel != 9)
     return 0;
@@ -4067,7 +4067,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   m.LowPart = 0x8000;
   m.HighPart = 0;
-  if (f != 0 || p->officeKind != 0xf || o1->kind != 0)
+  if (f != 0 || p->officeKind != AI_OFFICE_MAYOR || o1->kind != 0)
     return 0;
   if (a != 0 && p->sel != 7 && p->sel != 6)
     return 0;
@@ -4152,7 +4152,7 @@ int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2) {
   c = gm_PlayerSeat(1);
   if (c == 0)
     return 0;
-  if (p->officeKind != 0xf)
+  if (p->officeKind != AI_OFFICE_MAYOR)
     return 0;
   if (s2->kind != 4 && s1->arg2 != 0)
     return 0;
@@ -4187,7 +4187,7 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   gm_PlayerSeat(1);
   m.LowPart = 0x40;
   m.HighPart = 0;
-  if (f != 0 || p->officeKind != 0xf || o1->kind != 0)
+  if (f != 0 || p->officeKind != AI_OFFICE_MAYOR || o1->kind != 0)
     return 0;
   if (a != 0 && p->sel != 7 && p->sel != 6)
     return 0;
@@ -4274,7 +4274,7 @@ int ai_ExecuteMayorPrison(AICHAR *p, AIARG *s1, AIARG *s2) {
   c = gm_PlayerSeat(1);
   if (c == 0)
     return 0;
-  if (p->officeKind != 0xf)
+  if (p->officeKind != AI_OFFICE_MAYOR)
     return 0;
   if (s2->kind != 4 && s1->arg2 != 0)
     return 0;
@@ -4308,7 +4308,7 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   best[1] = 0;
   cnt[0] = 0;
   cnt[1] = 0;
-  if (ai_Time_rec.year < 4 || f != 0 || p->officeKind != 0xa || a != 0)
+  if (ai_Time_rec.year < 4 || f != 0 || p->officeKind != AI_OFFICE_BUILDER || a != 0)
     return 0;
   b = gm_FirstBuilding(1);
   if (b == 0)
@@ -4402,7 +4402,7 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
   int n;
 
   c = gm_PlayerSeat(1);
-  if (c == 0 || p->officeKind != 0xa)
+  if (c == 0 || p->officeKind != AI_OFFICE_BUILDER)
     return 0;
   if (s2->kind == 4) {
     memset(&m, 0, sizeof(m));
@@ -4760,7 +4760,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   if (r == -1)
     return 0;
-  x = gm_TitleNumber(r, 1);
+  x = gm_TitleNumber(r, GM_TITLE_FIRST_RANK);
   y = gm_FirstTitleNumber(x);
   if (y == 0)
     return 0;
@@ -5635,7 +5635,7 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o1->kind = 7;
   o1->ref = best->netId;
   o2->kind = 0x17;
-  o2->ref = gm_TitleNumber(q, 1);
+  o2->ref = gm_TitleNumber(q, GM_TITLE_FIRST_RANK);
   o2->arg2 = price;
   return 0x3a;
 }

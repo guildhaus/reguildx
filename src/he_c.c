@@ -1248,7 +1248,7 @@ void he_TransportStadtStadt(AIJOB *ev) {
         D3VECTOR4 back, pos;
 
         sc = d3_CurrentScene;
-        d3if_SelectScene(0, 1);
+        d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         o = he_RandomTransporter(to->object);
         if (o != 0)
             d3_PointToWorld(o, &o->pos, &pos.v);
@@ -2837,7 +2837,7 @@ void he_RunSabotage(AIJOB *e) {
           d3snd_PlayAt(snd, b->object, 0x6b, 12200.0f);
         scale = 3.0f;
       }
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       o = b->object;
       if (o != 0) {
         if (x->sabotageBlasts == 0) {
@@ -4300,7 +4300,8 @@ void he_RunMasterExamPassed(AIJOB *e) {
         if (AICHAR_IS_HUMAN(o->kind) && o->netId != c->netId)
           he_ShowNews(o->netId, -1, text, 0, 0x5fe, 0);
       }
-      c->flags1c8 &= ~AI_CHF_TITLE_TOLD;
+      /* the port's: by a message, as he_RunTitleDue sets it */
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_TITLE_TOLD);
     }
     e->stage++;
     return;
@@ -6724,7 +6725,7 @@ void he_RunAmbush(AIJOB *ev) {
       n = 0;
       owner = -1;
       scene = d3_CurrentScene;
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       o = d3_FindObject(0, 0x100, 0, x->ambushPlace);
       if (o != 0)
         d3_PointToWorld(o, &o->pos, &pos.v);
@@ -7289,7 +7290,7 @@ void he_RunBurn(AIJOB *ev) {
 
       scene = d3_CurrentScene;
       if (b->object != 0) {
-        d3if_SelectScene(0, 1);
+        d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         if (x->burnState == 1) {
           smp = sb_GetSample(0, "Brand_l");
           if (smp != 0) {
@@ -7635,7 +7636,7 @@ void he_AllocInitBusiness(AIJOB *ev) {
     }
     w->newWorkerSlot = cm_SendHire(b, AICHAR_FOREMAN, t->title2, job);
   } else {
-    title = gm_TitleNumber(util_Random(12) + 1, 1);
+    title = gm_TitleNumber(util_Random(12) + 1, GM_TITLE_FIRST_RANK);
     w->newWorkerSlot = cm_SendCreateCharacter(AICHAR_MASTER, -1, -1, util_Random(5) + 0x16,
                                               -1, title, 0, 2);
   }
@@ -8384,7 +8385,8 @@ void he_RunTitleDue(AIJOB *ev) {
       m.arg[2] = 2;
       m.arg[0] = m.to = ai_Chars[ev->chr].netId;
       cm_SendLongMessage(&m);
-      ai_Chars[ev->chr].flags1c8 |= AI_CHF_TITLE_TOLD;
+      /* the port's: by a message, as the event runs on one machine only; its own |= left the others behind */
+      cm_SendSetField(ai_Chars[ev->chr].netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_TITLE_TOLD, 0);
       ev->end = ai_Time_rec;
       gm_AddTime(&ev->end, 4, 0, 0);
     } else {

@@ -1648,7 +1648,7 @@ void he_RunMeetingScene(AIJOB *e) {
     obj->tag[0] = HE_MEET_MARK;
     obj->tag[1] = e->from;
     scene = d3_CurrentScene;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     o = bld->object;
     d3_PointToWorld(o, &o->pos, &p.v);
     p.y += 500.0f;
@@ -1661,7 +1661,7 @@ void he_RunMeetingScene(AIJOB *e) {
   obj = evt_FindById(m->meetSceneObj);
   if (obj != 0 && obj->tag[0] == HE_MEET_MARK && obj->tag[1] == e->from) {
     scene = d3_CurrentScene;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     evt_Stop(obj);
     d3if_SelectScene(scene, 1);
   }

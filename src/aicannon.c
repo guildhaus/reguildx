@@ -1,5 +1,6 @@
 /* aicannon.c -- The AI's cannon aiming and firing. */
 #include "txt_views.h"
+#include "d3.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -86,7 +87,7 @@ int ai_BuildingAimPoints(AIBLD *x, D3VECTOR *a, AIBLD *y, D3VECTOR *b) {
   D3VECTOR4 mx;
 
   if (x != 0 && y != 0 && x->object != 0 && y->object != 0 && x != y) {
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     d3_PointToWorld(x->object, &x->object->pos, a);
     d3t_GetObjectBounds(&mn.v, &mx.v, x->object);
     a->y = (mx.y - mn.y) * 0.8f + a->y;

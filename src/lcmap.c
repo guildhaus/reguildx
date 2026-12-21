@@ -460,7 +460,7 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   /* the ambush spots of the town scene */
   if (m->flags & 4) {
     saved = d3_CurrentScene;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     d2_LastWindow = m->screen;
     d2_LastWindowPtr = &d2_WinsTbl[d2_LastWindow];
     for (i = 0; i < 0x10; i++)

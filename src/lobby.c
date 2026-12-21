@@ -127,7 +127,7 @@ int lobby_Screen(void) {
   lobby_Player.job = (unsigned char)GetPrivateProfileIntA("Network", "Beruf", 0,
                                                           ai_OptionsFileArray);
   slot = gm_TitleGroup(lobby_Player.job);
-  lobby_Player.job = gm_TitleNumber(slot, 1);
+  lobby_Player.job = gm_TitleNumber(slot, GM_TITLE_FIRST_RANK);
   init_PlayerProfileData.status = 0x10;
   lobby_Player.status = 0x10;
   lobby_Player.reserved = -1;
@@ -804,7 +804,7 @@ int lobby_ChooseProfession(int param) {
       if (d2_ClickId != -1) {
         for (i = 0; i < 0xb; i++) {
           if (d2_PointerObj == ids[i + 0xb]) {
-            init_PlayerProfileData.job = gm_TitleNumber(ids[i], 1);
+            init_PlayerProfileData.job = gm_TitleNumber(ids[i], GM_TITLE_FIRST_RANK);
             sv_PopRequest = 1;
             ret = 1;
             break;

@@ -1835,7 +1835,7 @@ int lc_GetGebaeudeBauplatz(AIBUILDSITE *out, AIBLD *b) {
   if (b->object == 0)
     return 0;
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   out->nameHead = 0;
   if (ai_BuildingName(b->type, out->name) == 0) {
     d3if_SelectScene(scene, 1);
@@ -1862,7 +1862,7 @@ void ai_ObjectPosition(D3VECTOR *out, D3OBJECT *plot) {
   int scene;
 
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   v.x = 0;
   v.y = 0;
   v.z = 0;
@@ -1879,7 +1879,7 @@ void ai_ObjectAngle(void *out_, D3OBJECT *plot) {
   int scene;
 
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   v.x = 0;
   v.y = 0;
   v.z = 0;
@@ -1936,6 +1936,33 @@ void ai_DropObjectAt(struct D3OBJECT *obj, struct D3VECTOR *target) {
 char *strupr(char *);
 struct D3OBJECT;
 
+/* the port's: lc_GebaeudeAusrichten's models of the building kind kind, "<data>gebaeude/*GB_<NAME>.ogr" and
+   "..._A" on while the vfs holds them, into names (LC_MODELS at most); their count */
+int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]) {
+  char buf[0x100];
+  char path[0x100];
+  char found[0x100];
+  float f;
+  int n;
+
+  n = 0;
+  strcpy(buf, "gb_");
+  strcat(buf, ai_BTypesPtr[kind].name);
+  strupr(buf + 2);
+  for (f = 0.0f; f < LC_MODELS; f += 1.0f) {
+    if (f != 0.0f)
+      sprintf(path, "%sgebaeude/*%s_%c.ogr", ai_aDataPathname, buf,
+              (char)(f + 'A' - 1.0f));
+    else
+      sprintf(path, "%sgebaeude/*%s.ogr", ai_aDataPathname, buf);
+    if (vfs_GetPath(path, vfs_Root, vfs_Root, found) != 0) {
+      strcpy(names[n++], path);
+    } else if (f != 0.0f)
+      break;
+  }
+  return n;
+}
+
 /* 0x58ff00, lets the player place a building of the kind kind (2709 B; the name of its own error strings): a
    kind of class 2 the player already owns (build query 2, 4, the player, 5, 2) asks first (text 0x17f2 with the
    kind's name text 14 * kind + 0x48e); the models "<data>gebaeude/*GB_<NAME>.ogr" and "..._A .. _Z..." that the vfs
@@ -1949,16 +1976,15 @@ struct D3OBJECT;
 /* Open (tl): scheduling of the head: the TL loads hmap after the pushes and the kind's byte into dl before its
    compare with 2 (tl:0x57e0ba mov dl; cmp dl, 2), ours compares memory (3 bytes shorter); the rest is that shift. */
 D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
-  char names[128][0x60];  /* the model files of the kind found in the vfs */
+  char names[LC_MODELS][LC_MODEL_PATH]; /* the model files of the kind found in the vfs */
   char text[0x400];       /* the confirmation text */
-  char found[0x100];      /* vfs_GetPath's output */
-  D3OBJECT *flags[0x100]; /* the banner per site */
-  D3OBJECT *sites[0x100]; /* the "bk_" site objects (ai_FindBauplaetze) */
+  D3OBJECT *flags[LC_BUILD_SITES]; /* the banner per site */
+  D3OBJECT *sites[LC_BUILD_SITES]; /* the "bk_" site objects (ai_FindBauplaetze) */
   char flagPath[MAX_PATH];
   char path[0x100];
   D3MATRIX mat;
-  char bname[0x40];
-  char buf[0x100]; /* "gb_<NAME>", then the error message */
+  char bname[LC_BUILD_NAME];
+  char buf[0x100]; /* the error message */
   D3VECTOR4 bmin;  /* the model's bounds (unused) */
   D3VECTOR4 bmax;
   D3VECTOR ang;
@@ -1969,7 +1995,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   D3OBJECT *model;
   AIBTYPE *type;
   unsigned char *b;
-  float f; /* the name loop's f, then the shown model's fade (one float) */
+  float f; /* the shown model's fade */
   float best;
   float d;
   float dx;
@@ -2020,20 +2046,7 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   }
   memset(sites, 0, sizeof(sites));
   memset(flags, 0, sizeof(flags));
-  strcpy(buf, "gb_");
-  strcat(buf, ai_BTypesPtr[kind].name);
-  strupr(buf + 2);
-  for (f = 0.0f; f < 128.0f; f += 1.0f) {
-    if (f != 0.0f)
-      sprintf(path, "%sgebaeude/*%s_%c.ogr", ai_aDataPathname, buf,
-              (char)(f + 'A' - 1.0f));
-    else
-      sprintf(path, "%sgebaeude/*%s.ogr", ai_aDataPathname, buf);
-    if (vfs_GetPath(path, vfs_Root, vfs_Root, found) != 0) {
-      strcpy(names[n++], path);
-    } else if (f != 0.0f)
-      break;
-  }
+  n = lc_BuildingModels(kind, names);
   if (n == 0) {
     sprintf(buf,
             "lc_GebaeudeAusrichten(): Could not find any 3D-Object-Group "
@@ -2260,6 +2273,43 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   return 0;
 }
 
+/* the port's: whether ai_ConstructionWindow's button of the group (a building class, gm_BuildingClass) is shown and
+   open to the player */
+int lc_BuildGroupOpen(int group) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+
+  if (group <= 0 || group >= LC_BUILD_GROUPS || group == LC_BUILD_GROUP_RESOURCES || group == LC_BUILD_GROUP_GUILDS)
+    return 0;
+  if (group == LC_BUILD_GROUP_TOWN)
+    return me->officeKind == AI_OFFICE_MAYOR || me->officeKind == AI_OFFICE_BUILDER;
+  if (group == LC_BUILD_GROUP_GUARD)
+    return me->jobId >= GM_TITLE_GUARD_FIRST && me->jobId <= GM_TITLE_GUARD_LAST;
+  return 1;
+}
+
+/* the port's: ai_ConstructionWindow's build order once lc_GebaeudeAusrichten chose the site and the model, for the
+   test player (testplay.c) as well: the event HE_GEBAEUDE_BAUEN of the kind, whose run pays its cost
+   (he_RunConstruction); one of LC_BUILD_GROUP_TOWN the player's office builds for the town (ai_PlayerChar) */
+void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GEBAEUDE_BAUEN;
+  msg.flags = 2;
+  msg.fromId = msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.time = ai_Time_rec;
+  if (group == LC_BUILD_GROUP_TOWN)
+    msg.build.owner = ai_PlayerChar->netId;
+  else
+    msg.build.owner = msg.to;
+  msg.build.kind = kind;
+  msg.build.cost = gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind);
+  d3_PointToWorld(site, &site->pos, &msg.build.pos.v);
+  ai_ObjectAngle(msg.build.rot, site);
+  strncpy(msg.build.path, model, 0x3f);
+  cm_SendLongMessage(&msg);
+}
+
 /* 0x5909a0, the construction window "BAUEN\GEB_BAUEN" (1988 B): run by ai_RunAllows (0x40) between the campaign
    steps 0xe (0, 0, 0) / (0, 1, 0); the window's padding 0x18 and its scroll buttons; the form 1 title (text 0x17eb)
    and the group buttons 1 .. 9 of form 2 (pictures 0x6d5 ..; 2 and 5 are left out; group 3 needs the office 0xf or
@@ -2310,19 +2360,10 @@ void ai_ConstructionWindow(void) {
   d2_SetForm(view, 1);
   io_PrintText(TXT_MN_GEBAEUDE_BAUEN_UEBERSCHRIFT);
   d2_SetForm(view, 2);
-  for (i = 1, n = 0; i < 10; i++) {
-    if (i == 2 || i == 5)
+  for (i = 1, n = 0; i < LC_BUILD_GROUPS; i++) {
+    if (i == LC_BUILD_GROUP_RESOURCES || i == LC_BUILD_GROUP_GUILDS)
       continue;
-    off = 0;
-    if (i == 3) {
-      if (ai_Chars[ai_PlayerId].officeKind != 0xf &&
-          ai_Chars[ai_PlayerId].officeKind != 0xa)
-        off = 1;
-    } else if (i == 7) {
-      if (ai_Chars[ai_PlayerId].jobId < 0x34 ||
-          ai_Chars[ai_PlayerId].jobId > 0x39)
-        off = 1;
-    }
+    off = !lc_BuildGroupOpen(i);
     ctl = d2_WinOpenPic((n % 2) * 70 + 0x30, (n / 2) * 0x5a + 0xf, i + 0x6d4,
                         d2_LastWindow);
     groups[i] = ctl;
@@ -2352,14 +2393,14 @@ void ai_ConstructionWindow(void) {
       d2_SetForm(view, 3);
       d2_RemoveWindowObjects(d2_LastWindow, 1);
       seat = 0;
-      if (ai_BuildGroup == 3) {
+      if (ai_BuildGroup == LC_BUILD_GROUP_TOWN) {
         sv_ResearchClass = 1;
         seat = gm_PlayerSeat(1);
       } else {
         sv_ResearchClass = 0;
       }
       n = 0;
-      for (kind = 0; kind < 88; kind++) {
+      for (kind = 0; kind < AI_BUILDING_TYPES; kind++) {
         if (gm_BuildingClass(kind) != ai_BuildGroup)
           continue;
         type = ai_BTypesPtr + kind;
@@ -2413,20 +2454,7 @@ void ai_ConstructionWindow(void) {
         d2_SetViewEnabled(view, 0);
         site = lc_GebaeudeAusrichten(kind, model);
         if (site != 0) {
-          msg.type = HE_GEBAEUDE_BAUEN;
-          msg.flags = 2;
-          msg.fromId = msg.to = ai_Chars[ai_PlayerId].netId;
-          msg.time = ai_Time_rec;
-          if (ai_BuildGroup == 3)
-            msg.build.owner = ai_PlayerChar->netId;
-          else
-            msg.build.owner = msg.to;
-          msg.build.kind = kind;
-          msg.build.cost = gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind);
-          d3_PointToWorld(site, &site->pos, &msg.build.pos.v);
-          ai_ObjectAngle(msg.build.rot, site);
-          strncpy(msg.build.path, model, 0x3f);
-          cm_SendLongMessage(&msg);
+          lc_SendConstruction(kind, ai_BuildGroup, site, model);
           sv_PopRequest = 1;
         } else {
           d2_SetViewEnabled(view, 1);

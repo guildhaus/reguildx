@@ -208,7 +208,7 @@ void main_ShutdownScreen(void) {
   d2_FreeItemListSurfaces();
   ai_SaveOptions();
   d2_Exit();
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   d3t_FreeSnowMipmaps();
   d3_Shutdown();
 #ifdef REGUILD_TARGET_tl /* tl:0x51fa66: the TL closes the display here (d8_vesa) */
@@ -897,7 +897,7 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
 void main_StartCityGame(char *name, int net) {
   char path[260];
 
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   d3if_Reset();
   init_InitTown(name);
   if (net != 0)
@@ -912,7 +912,7 @@ void main_StartCityGame(char *name, int net) {
   gm_ClearBuildings();
   gm_ClearObjects();
   init_FreeScenes();
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   d3if_Reset();
   if (ls_GetLanguage() == 0) {
     d3_LoadScene("scenes/*ChooseCity.ed3", 0, 0);
@@ -1438,7 +1438,7 @@ void main_Menue(void) {
   while ((fade->flags & 4) == 0)
     sv_RunFrame(0, 0x24087);
   d2_CutsceneActive = 1;
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   d3if_Reset();
   if (ls_GetLanguage() == 0)
     d3_LoadScene("scenes/*ChooseCity.ed3", 0, 0);
@@ -1611,7 +1611,7 @@ void main_Menue(void) {
   d2_RadioClear(grp);
   d2_CloseView(f);
   d2_ClearScreen();
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   d3if_Reset();
   d3if_SelectScene(1, 0);
   d3if_Reset();
@@ -2337,7 +2337,7 @@ int lobby_ChooseProfession(int param) {
       if (d2_ClickId != -1) {
         for (i = 0; i < 0xb; i++) {
           if (d2_PointerObj == ids[i + 0xb]) {
-            init_PlayerProfileData.job = gm_TitleNumber(ids[i], 1);
+            init_PlayerProfileData.job = gm_TitleNumber(ids[i], GM_TITLE_FIRST_RANK);
             sv_PopRequest = 1;
             ret = 1;
             break;
@@ -2656,7 +2656,7 @@ int main_ChooseHistory(void) {
             main_MessageBox = sv_OpenMessageBox(
                 (intptr_t)txt_Ptrs[TXT_M0_PERSOENLICH_CHARAKTER_WARTEN], 0);
             if (main_ChooseFamily(0) == 0) {
-              d3if_SelectScene(0, 0);
+              d3if_SelectScene(D3_DEFAULT_SCENE, 0);
               goto lback2;
             }
             ret = 1;
@@ -2670,7 +2670,7 @@ int main_ChooseHistory(void) {
               ret = 1;
               sv_PopRequest = 1;
             } else {
-              d3if_SelectScene(0, 0);
+              d3if_SelectScene(D3_DEFAULT_SCENE, 0);
               ret = 0;
             lagain:
               again = 1;
@@ -2888,7 +2888,7 @@ int main_ChooseCity(int unused, int host) {
   cap = -1;
   sv_ClearNamePlates();
   sv_ReleaseNamePlates();
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   d3_SetObjectPos(d3_pCamera, &d3_pCamera->savedPos);
   d3_SetObjectRot(d3_pCamera, &d3_pCamera->savedRot);
   d3_SetLightSet(0, 0.0f, 1.0f, 0);
@@ -5077,7 +5077,7 @@ void main_GameLoop(int ctl) {
   d2_CutsceneActive = 0;
   w = sv_PanelImage();
   sv_BuildScreenLayout(w);
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if ((ai_GameFlags & GAME_NEW) != 0 && (ai_GameFlags & GAME_NETSAVED) == 0) {
     init_PrepareTownScene();
     init_RecreateQuadTree();

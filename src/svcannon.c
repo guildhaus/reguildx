@@ -2,6 +2,7 @@
 struct AHMSTEP;
 struct D3SKY;
 #include "d2_types.h"
+#include "d3.h"
 #include "txt_views.h"
 #include <windows.h>
 #include <stdio.h>
@@ -347,7 +348,7 @@ void ai_CannonScene(AIBLD *rec) {
   save3.x = d3_pCamera->rotation.x;
   save3.y = d3_pCamera->rotation.y;
   save3.z = d3_pCamera->rotation.z;
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if (d3_Sky)
     d3sky_Init(d3_Sky, 1);
   d3t_GetObjectBounds(&sc.bmin, &sc.bmax, rec->object);

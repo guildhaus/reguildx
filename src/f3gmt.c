@@ -4,6 +4,7 @@ struct CHARACTER;
 struct CHTRANSPORT;
 struct AICHAR;
 #include "d2_types.h"
+#include "d3.h"
 #include "f3gm_types.h"
 #include "txt_views.h"
 #include "d2.h"
@@ -2361,9 +2362,9 @@ int gm_MayTakeJob(int k, int c) {
   if (cls == 2)
     return 0;
   if (cls == 3) {
-    if (ch->officeKind == 0xf && (*p == 1 || *p == 0xf || *p == 6))
+    if (ch->officeKind == AI_OFFICE_MAYOR && (*p == 1 || *p == 0xf || *p == 6))
       return 1;
-    if (ch->officeKind == 10 && *p == 3)
+    if (ch->officeKind == AI_OFFICE_BUILDER && *p == 3)
       return 1;
     return 0;
   }
@@ -2600,14 +2601,14 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
     if ((char *)ch != (char *)ai_PlayerChar && bd->object != 0 &&
         ((t = ch->kind) == 6 || t == 7 || t == 5)) {
       scn = d3_CurrentScene;
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       sv_RemoveBanners(b);
       sv_CreateBanners(b);
       d3if_SelectScene(scn, 1);
       return;
     }
     scn = d3_CurrentScene;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     sv_RemoveBanners(b);
     d3if_SelectScene(scn, 1);
   }
@@ -2977,7 +2978,7 @@ unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
         v = 0x503d;
       if (bld->owner == p)
         v |= 0x5660;
-      if (ch->officeKind == 0xf)
+      if (ch->officeKind == AI_OFFICE_MAYOR)
         v |= 0x30;
       break;
     case 0x1c:

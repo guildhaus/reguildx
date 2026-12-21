@@ -1162,7 +1162,7 @@ int ai_ChooseProfessionWindow(AICHAR *parent, AICHAR *child) {
           msg.type = HE_BERUFSAUSBILDUNG;
           msg.fromId = -1;
           msg.apprenticeship.parent = parent->netId;
-          msg.apprenticeship.bldClass = gm_TitleNumber(i + 1, 1);
+          msg.apprenticeship.bldClass = gm_TitleNumber(i + 1, GM_TITLE_FIRST_RANK);
           msg.apprenticeship.price = fee;
           cm_SendLongMessage(&msg);
           sv_PopRequest = 1;

@@ -56,6 +56,9 @@ typedef struct
 #define AICHAR_NEW_HISTPERSON 0x16 /* a historical person (hmt_Create); becomes AICHAR_CITIZEN */
 /* a human player's kind (AICHAR_PLAYER or AICHAR_NETPLAYER, tested in that order) */
 #define AICHAR_IS_HUMAN(k) ((k) == AICHAR_PLAYER || (k) == AICHAR_NETPLAYER)
+/* offices (AICHAR.officeKind; the AI's "Buergermeister" / "Baumeister" callbacks, amr_b.c) */
+#define AI_OFFICE_BUILDER 0xa
+#define AI_OFFICE_MAYOR 0xf
 
 /* the coats of arms a dynasty bears (AICHAR.ref54): pictures AI_CREST_PICTURE .. + AI_CRESTS - 1 */
 #define AI_CREST_PICTURE 0x59a

@@ -1,10 +1,17 @@
-# the test player of player 1; its CREST 7 is refused (a computer bears it), its FEES (out of range, issued
-# clamped) refused (the residence is no bank), its INTEREST as well (out of range, issued clamped; no bank), its
-# ESCORT skipped (no cart at the residence), its PATROL and PATROLON refused (the town guard's cart has no owner), its
-# RESERVE refused (the goods in the store of a computer's foundry)
+# the test player of player 1: its residence and, as a joiner (--profession 1=69, p0.txt has the command line), the
+# joinery 50.0 with its cart and store (f3init.c init_OpenTown); its CREST 7 is refused (a computer bears it), its
+# FEES (out of range, issued clamped) refused (the residence is no bank), its INTEREST as well (out of range, issued
+# clamped; no bank), its ESCORT 4.0 skipped (no cart at the residence), its PATROL and PATROLON 68.0 refused (the
+# town guard's cart has no owner), its RESERVE 50.1 refused (the goods in the store of a computer's joinery).
+# Applied: the ESCORT, PATROL, PATROLON and RESERVE 50.0 (its own joinery's cart and goods, early, while the cart is
+# at home)
 year 0 06:45 PATROL 68.0 0 2
 year 0 06:47 PATROLON 68.0 0 0
-year 0 07:05 RESERVE 41.0 0 4
+year 0 07:05 RESERVE 50.1 0 4
+year 0 07:10 ESCORT 50.0 0 1
+year 0 07:15 PATROL 50.0 0 4
+year 0 07:20 PATROLON 50.0 0 1
+year 0 07:25 RESERVE 50.0 0 3
 year 0 08:00 WAGE 4.0 55
 year 0 11:00 TREATMENT 4.0 1
 year 0 12:30 NAME 4.0 "\xc4rger & \xd6l"

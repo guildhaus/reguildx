@@ -573,6 +573,7 @@ void d3_PointToWorld(
     struct D3VECTOR *out); /* 0x458a20, writes out and the angles after it */
 
 #define D3_MAX_SCENES 64
+#define D3_DEFAULT_SCENE 0 /* d3_DefaultScene's index: the town, with the buildings and their sites */
 
 struct TSTEXTURE; /* a texture slot (ts_texture.h), what tex_Load returns */
 

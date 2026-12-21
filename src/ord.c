@@ -657,7 +657,7 @@ int ord_JobMultiOrder(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->officeKind != 0x1b && c->officeKind != 0xf && c->officeKind != 0x15 &&
+  if (c->officeKind != 0x1b && c->officeKind != AI_OFFICE_MAYOR && c->officeKind != 0x15 &&
       c->officeKind != 0xd)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
@@ -897,7 +897,7 @@ int ord_JobMultiOrder4(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->officeKind != 0xe && c->officeKind != 0xa)
+  if (c->officeKind != 0xe && c->officeKind != AI_OFFICE_BUILDER)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     memset(buf, 0, sizeof buf);
@@ -951,7 +951,7 @@ int ord_Job10Order(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->officeKind != 0xa)
+  if (c->officeKind != AI_OFFICE_BUILDER)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     memset(buf, 0, sizeof buf);
@@ -970,7 +970,7 @@ int ord_Job15Order(AICHAR *c, ORDMSG *m) {
 
   if (m->kind != 3 && m->kind != 1)
     return 1;
-  if (c->officeKind != 0xf)
+  if (c->officeKind != AI_OFFICE_MAYOR)
     return 1;
   if (m->kind == 3 && c->kind == AICHAR_PLAYER) {
     memset(buf, 0, sizeof buf);

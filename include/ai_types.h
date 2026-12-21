@@ -882,6 +882,11 @@
    made the table from them); the defines themselves are ours. The types 0x73 .. 0xa6 (the add-on's) have no
    name in the table: their names below are ours, made in the table's manner from what the handlers do (the game's
    own words where it has them: "Dunkle Ecke", "Raubzug", "Sensenmann", "PAKT MIT DEM TOD", _H2_AUFRUHR). */
+/* he_FindEvent's keys: the kind (AIJOB.kind), the event id, the character index, the sending building */
+#define HE_FIND_KIND 0
+#define HE_FIND_ID 1
+#define HE_FIND_CHR 2
+#define HE_FIND_FROM 3
 #define HE_NULL                         0x00
 #define HE_HISTORIE                     0x01
 #define HE_UPGRADE_DUMMY                0x02
@@ -2474,6 +2479,11 @@ extern int declpad_aijob_44;
    0 .. GM_TITLE_GROUPS - 1 */
 #define GM_TITLES 0x5f
 #define GM_TITLE_GROUPS 0x11
+/* gm_TitleNumber's rank of a group's lowest title, the one a newcomer to the group gets */
+#define GM_TITLE_FIRST_RANK 1
+/* the titles of the town guard (the title group 10) */
+#define GM_TITLE_GUARD_FIRST 0x34
+#define GM_TITLE_GUARD_LAST 0x39
 typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
   unsigned short
       w00; /* 0x00, the character's AICHAR.w050 (cm.c 0x4c6cd0 copies it) */

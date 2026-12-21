@@ -11,6 +11,9 @@
 #include "netsum.h"
 #include "pcmd.h"
 #include "testplay.h"
+#include "lc.h"
+#include "f3gm.h"
+#include "d3.h"
 
 static int tp_On;
 
@@ -48,8 +51,8 @@ static AIBLD *tp_OwnBuilding(int type, int n) {
 
   if (ai_lpBuildings == 0 || ai_PlayerId == 0xffff)
     return 0;
-  for (i = 0; i < 0x100; i++) {
-    if (ai_lpBuildings[i].type == 0 || ai_lpBuildings[i].owner != ai_PlayerId || (int)ai_lpBuildings[i].type != type)
+  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
+    if (ai_lpBuildings[i].type == gb_NULL || ai_lpBuildings[i].owner != ai_PlayerId || (int)ai_lpBuildings[i].type != type)
       continue;
     if (n-- == 0)
       return &ai_lpBuildings[i];
@@ -94,6 +97,95 @@ static AIOBJ *tp_StoreGoods(AIBLD *b, int k) {
     if (k-- == 0)
       return o;
   return 0;
+}
+
+/* the n-th (from 0) free site of the building kind, in ai_FindBauplaetze's order; 0: none */
+static D3OBJECT *tp_BuildSite(int kind, int n) {
+  char name[LC_BUILD_NAME];
+  D3OBJECT *sites[LC_BUILD_SITES];
+  int count;
+  int i;
+
+  if (ai_BuildingName(kind, name) == 0)
+    return 0;
+  memset(sites, 0, sizeof(sites));
+  count = ai_FindBauplaetze(name, sites);
+  for (i = 0; i < count; i++)
+    if (sites[i] != 0 && n-- == 0)
+      return sites[i];
+  return 0;
+}
+
+/* ai_ConstructionWindow's choice of a kind and lc_GebaeudeAusrichten's of a site, without their windows: the kinds
+   the window lists, paid from the player's money (the town's buildings, paid from its seat, are left out); of the
+   kind's models the first, where the window takes one at random */
+static void tp_Build(const TPSTEP *st, const char *line) {
+  char models[LC_MODELS][LC_MODEL_PATH];
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  D3OBJECT *site;
+  int kind = st->args[0];
+  int group;
+  int cost;
+  int money;
+  int scene;
+
+  if (kind <= gb_NULL || kind >= AI_BUILDING_TYPES) {
+    netsum_Trace("testplayer: skipped \"%s\": no building kind %d", line, kind);
+    return;
+  }
+  group = gm_BuildingClass(kind);
+  if (!lc_BuildGroupOpen(group) || group == LC_BUILD_GROUP_TOWN || gm_MayTakeJob(kind, ai_PlayerId) != 1 ||
+      ai_BTypesPtr[kind].kind == gt_RATHAUS || ai_BTypesPtr[kind].kind == gt_GEFAENGNIS) {
+    netsum_Trace("testplayer: skipped \"%s\": the player may not build the kind %d (job %d)", line, kind, me->jobId);
+    return;
+  }
+  cost = gm_BuildingKindCost(me, kind);
+  money = gm_SumSlotAmounts(me->inventory, ai_OwnPlayer);
+  if (money < cost) {
+    netsum_Trace("testplayer: skipped \"%s\": %d money for a cost of %d", line, money, cost);
+    return;
+  }
+  if (lc_BuildingModels(kind, models) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no model of the kind %d", line, kind);
+    return;
+  }
+  scene = d3_CurrentScene;
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+  site = tp_BuildSite(kind, st->args[1]);
+  if (site == 0) {
+    d3if_SelectScene(scene, 1);
+    netsum_Trace("testplayer: skipped \"%s\": no free site %d of the kind %d", line, st->args[1], kind);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (cost %d of %d money)", line, cost, money);
+  lc_SendConstruction(kind, group, site, models[0]);
+  d3if_SelectScene(scene, 1);
+}
+
+/* ai_ChangeProfessionWindow's checks before it asks: another profession than the current one (a player without any
+   job finds every one disabled), not while its master's exam runs, the action points */
+static void tp_Profession(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  int group = st->args[0];
+
+  if (group < AI_PROFESSION_FIRST || group > AI_PROFESSIONS) {
+    netsum_Trace("testplayer: skipped \"%s\": no profession %d", line, group);
+    return;
+  }
+  if (gm_TitleJob(me->id, group) == me->jobId) {
+    netsum_Trace("testplayer: skipped \"%s\": the button is disabled (job %d)", line, me->jobId);
+    return;
+  }
+  if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the master's exam runs", line);
+    return;
+  }
+  if (me->money < ai_ProfessionCost(me, group)) {
+    netsum_Trace("testplayer: skipped \"%s\": %d action points", line, me->money);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (job %d, action points %d)", line, me->jobId, me->money);
+  ai_ChangeProfession(me, group);
 }
 
 static void tp_Run(const TPSTEP *st) {
@@ -172,6 +264,12 @@ static void tp_Run(const TPSTEP *st) {
     netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d, reserve %u)", line, b->id, b->owner, goods->objId,
                  goods->reserve);
     pcmd_SetGoodsReserve(goods, st->args[3]);
+    return;
+  case TP_PROFESSION:
+    tp_Profession(st, line);
+    return;
+  case TP_BUILD:
+    tp_Build(st, line);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

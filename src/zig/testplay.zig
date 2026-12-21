@@ -37,6 +37,11 @@
 //!   RESERVE <type>.<n> <k> <quarters>  the reserve of the k-th goods (in its list's order) of the store of the
 //!                                  building of any owner, 0 .. AI_GOODS_RESERVE_QUARTERS (the store window's
 //!                                  reserve button)
+//!   PROFESSION <group>             the player's profession, the title group AI_PROFESSION_FIRST ..
+//!                                  AI_PROFESSIONS, for its action points (the privileges panel's "Eure Berufe")
+//!   BUILD <kind> <site>            a new building of the building type <kind> on the <site>-th (from 0) free site
+//!                                  of the type, in ai_FindBauplaetze's order (the construction window), for its
+//!                                  price
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -53,6 +58,8 @@
 //!   year 0 15:30 PATROL 41.0 0 4
 //!   year 0 15:45 PATROLON 41.0 0 1
 //!   year 0 16:00 RESERVE 41.0 0 2
+//!   year 1 06:20 PROFESSION 9
+//!   year 1 06:30 BUILD 14 0
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -78,6 +85,8 @@ pub const commands = [_]Command{
     .{ .name = "PATROL", .sig = "avv" },
     .{ .name = "PATROLON", .sig = "avv" },
     .{ .name = "RESERVE", .sig = "avv" },
+    .{ .name = "PROFESSION", .sig = "v" },
+    .{ .name = "BUILD", .sig = "vv" },
 };
 
 pub const max_steps = 256;
@@ -318,6 +327,16 @@ test "a building of any owner: written and read as a building" {
     try std.testing.expectEqual([4]c_int{ 41, 2, 1, 3 }, step.args[0..4].*);
     try std.testing.expectEqualStrings("year 0 15:30 PATROL 41.2 1 3", try format(&buf, step));
     try std.testing.expectError(error.BadArgument, Script.parseLine("year 0 15:30 PATROL 41 1 3"));
+}
+
+test "values only: a profession, a building's type and site" {
+    var buf: [128]u8 = undefined;
+    const step = try Script.parseLine("year 1 06:30 build 14 2");
+    try std.testing.expectEqual(@as(c_int, 2), step.nargs);
+    try std.testing.expectEqual([2]c_int{ 14, 2 }, step.args[0..2].*);
+    try std.testing.expectEqualStrings("year 1 06:30 BUILD 14 2", try format(&buf, step));
+    try std.testing.expectEqual(@as(c_int, 1), (try Script.parseLine("year 1 06:20 PROFESSION 9")).nargs);
+    try std.testing.expectError(error.BadArgument, Script.parseLine("year 1 06:30 BUILD 14.0 2"));
 }
 
 test "a text: quoted, escaped, its bytes" {

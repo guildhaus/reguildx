@@ -5,6 +5,7 @@ struct D3SM;
 #include <string.h>
 #include <windows.h>
 #include "f3gm.h"
+#include "d3.h"
 #include "gv.h"
 #include "ai.h"
 #include "vfs.h"
@@ -305,7 +306,7 @@ void ls_RefsToIds(void) {
   AIBLD *b;
   G17STAT *p;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < 0x100; k++) {
     b = &ai_lpBuildings[k];
     if (b->type != 0 && b->object != 0)
@@ -336,7 +337,7 @@ void ls_IdsToRefs(void) {
   AIBLD *b;
   G17STAT *p;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < 0xa900; k += 0xa9) {
     b = (AIBLD *)((char *)ai_lpBuildings + k);
     if (b->type != 0 && b->object != 0)
@@ -364,7 +365,7 @@ int ls_RelinkScene(VFSFILE *f) {
   int k;
   AIBLD *b;
 
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (k = 0; k < 0x100; k++) {
     b = &ai_lpBuildings[k];
     if (b->type != 0 && b->object != 0)
@@ -1274,7 +1275,7 @@ int ls_LoadGame(char *name, int kind) {
   if ((ls_Version >= 0x1002e && ls_ReadEnvironment(h) == 0) ||
       ls_FixupAfterLoad() == 0)
     goto close;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   init_PrepareTownScene();
   init_RecreateQuadTree();
   if (ls_ReadSceneRecords(h) == 0)
@@ -1381,16 +1382,16 @@ int ls_LoadScene(VFSFILE *f) {
 
   d3if_SelectScene(1, 0);
   d3if_ClearScene(0);
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   d3_LoadScene(0, f, main_LoadProgressCallback);
   d3if_SelectScene(1, 0);
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if (d3_Terrain->size == 0x80 || d3_Terrain->size != 0x40)
     d3_Scenes_afa5[0].hmap = d3sm_Create(d3_Terrain, 0x100, 2);
   else
     d3_Scenes_afa5[0].hmap = d3sm_Create(d3_Terrain, 0x80, 2);
   saved = d3_CurrentScene;
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if (d3_Terrain != 0) {
     d3_Terrain->lod = init_Detail;
 #ifndef REGUILD_TARGET_tl /* no floor cache in the TL */
@@ -2413,7 +2414,7 @@ int ls_FixupAfterLoad(void) {
     }
   }
   saved = d3_CurrentScene;
-  d3if_SelectScene(0, 0);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   for (j = he_Evts; (intptr_t)j < (intptr_t)&he_Evts[0x400]; j++) {
     if (j->kind == 0)
       continue;

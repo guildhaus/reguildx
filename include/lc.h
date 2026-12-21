@@ -424,6 +424,15 @@ int ai_PeaceWindow(struct AICHAR *me,
                    struct ORDMSG *m); /* 0x5cc2b0, the peace order's ask */
 int ai_ChangeProfessionWindow(
     struct AICHAR *me, struct ORDMSG *m); /* 0x5cd400, the profession change */
+/* the professions ai_ChangeProfessionWindow offers, the title groups AI_PROFESSION_FIRST .. AI_PROFESSIONS, and the
+   action points a change costs: to a group whose title the character holds, to another */
+#define AI_PROFESSION_FIRST 1
+#define AI_PROFESSIONS 15
+#define AI_PROFESSION_COST_HELD 4
+#define AI_PROFESSION_COST_NEW 8
+int ai_ProfessionJob(struct AICHAR *me, int group);
+int ai_ProfessionCost(struct AICHAR *me, int group);
+void ai_ChangeProfession(struct AICHAR *me, int group);
 struct AICHAR;
 struct ORDMSG;
 int ai_HatredWindow(struct AICHAR *me,
@@ -630,6 +639,21 @@ void ai_ShowPartnerNews(struct AICHAR *param_1,
                         struct AICHAR *param_2);             /* 0x5a9050 */
 int ai_GoodFitsBuilding(void *ch, int good);                 /* 0x5bb2d0 */
 int ai_FindBauplaetze(char *prefix, struct D3OBJECT **list); /* 0x58f7a0 */
+#define LC_BUILD_SITES 0x100 /* ai_FindBauplaetze's list */
+#define LC_BUILD_NAME 0x40  /* ai_BuildingName's name */
+#define LC_MODELS 128     /* the models of a building kind lc_GebaeudeAusrichten looks for */
+#define LC_MODEL_PATH 0x60 /* the length of a model's path */
+int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]);
+/* ai_ConstructionWindow's group buttons, ai_BuildGroup, a building class (gm_BuildingClass) 1 .. LC_BUILD_GROUPS - 1:
+   the resources (forest, quarry, mine: leased, never built) and the guild houses have none; the town's buildings
+   need the office of the mayor or the builder, the town guard's a title of the guard */
+#define LC_BUILD_GROUPS 10
+#define LC_BUILD_GROUP_RESOURCES 2
+#define LC_BUILD_GROUP_TOWN 3
+#define LC_BUILD_GROUP_GUILDS 5
+#define LC_BUILD_GROUP_GUARD 7
+int lc_BuildGroupOpen(int group);
+void lc_SendConstruction(int kind, int group, struct D3OBJECT *site, const char *model);
 int ai_InventoryHas(struct AICHAR *ch, int id);              /* 0x5ba6b0 */
 void ai_ObjectAngle(void *out_, struct D3OBJECT *plot);      /* 0x58fd90 */
 void ai_ObjectPosition(struct D3VECTOR *out,

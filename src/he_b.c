@@ -1346,7 +1346,7 @@ void he_AllocGebaeudeBauen(AIJOB *e) {
     goto done;
   scene = d3_CurrentScene;
   memset(tab, 0, sizeof(tab));
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   n = ai_FindBauplaetze(buf, tab);
   if (n == 0) {
     d3if_SelectScene(scene, 1);
@@ -1408,7 +1408,7 @@ void he_ShowConstruction(AIJOB *ev) {
   int n;
 
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   sprintf(name, "he_%i", ev->id);
   obj = d3_FindObject(0, 0x1c0, 0, name);
   if (c->constructStage == -1 && obj != 0) {
@@ -1489,7 +1489,7 @@ int he_ConstructionStage(AIJOB *ev) {
 
   best = 0;
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   sprintf(name, "he_%i", ev->id);
   list.root = d3_FindObject(0, 0x1c0, 0, name);
   list.count = 0;
@@ -1589,7 +1589,7 @@ D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
   if (!found)
     strcpy(name, he_BuildingModels[n].model);
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   obj = d3_LoadGroup(name, 0, 0);
   if (obj == 0) {
     d3if_SelectScene(scene, 1);
@@ -1756,7 +1756,7 @@ void he_RunConstruction(AIJOB *e) {
     D3VECTOR v;
 
     e->exSlot = -1;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     gm_FindById(&bld, 0, 0, c->constructBld);
     if (bld == 0 || lc_GetGebaeudeBauplatz(&site, bld) == 0) {
       e->exSlot = cm_SendExSetHE(-1, e);
@@ -1814,7 +1814,7 @@ void he_RunConstruction(AIJOB *e) {
     gm_AddTime(&e->end, 0, 0x14, 0);
     if (c->constructPlacing != 0)
       break;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     gm_FindById(&bld, 0, 0, c->constructBld);
     if (lc_GetGebaeudeBauplatz(&site, bld) == 0) {
       e->exSlot = cm_SendExSetHE(-1, e);
@@ -1849,7 +1849,7 @@ void he_RunConstruction(AIJOB *e) {
       D3VECTOR at;
       D3VECTOR v;
 
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       door = 0;
       sprintf(u.name, "he_%i", e->id);
       o = d3_FindObject(0, 0x1c0, 0, u.name);
@@ -1898,7 +1898,7 @@ void he_RunConstruction(AIJOB *e) {
       D3VECTOR4 center;
       float radius;
 
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       if (c->constructScript != -1) {
         sc = evt_FindById(c->constructScript);
         if (sc != 0)
@@ -1998,7 +1998,7 @@ void he_RunConstruction(AIJOB *e) {
   case -2:
   case -1:
     gm_FindById(&bld, 0, 0, c->constructBld);
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     if (c->constructScript != -1) {
       sc = evt_FindById(c->constructScript);
       if (sc != 0)

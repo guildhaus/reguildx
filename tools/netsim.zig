@@ -21,6 +21,10 @@
 //! --testplayer K=FILE gives player k (0 the host) the scripted test player with the script FILE (TESTPLAYER=, a path
 //! from the run directory without blanks; include/testplay.h, src/zig/testplay.zig has the format); repeatable.
 //!
+//! --profession K=N chooses player k's profession in the lobby: Beruf=N in its options file, a title number, of whose
+//! group the lobby gives the first title (lobby.c, as its profession chooser); repeatable. Without it the run's
+//! game.ini's Beruf holds; 0 is none, and then no workshop or bank is open to the player (f3gmt.c gm_MayTakeJob).
+//!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
 //! time) and leaves out the drawing (NODRAW, include/netrec.h: one frame every 2 s, so that the frames are not held
@@ -51,6 +55,8 @@ const Options = struct {
     nodraw: ?u32 = null,
     /// --testplayer K=FILE: player k's script (TESTPLAYER=, include/testplay.h)
     testplayer: [8]?[]const u8 = @splat(null),
+    /// --profession K=N: player k's Beruf= (lobby.c)
+    profession: [8]?u32 = @splat(null),
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -111,6 +117,12 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             const k = try std.fmt.parseInt(u32, args[i][0..eq], 10);
             if (k >= o.testplayer.len or eq + 1 == args[i].len) return error.BadTestPlayer;
             o.testplayer[k] = args[i][eq + 1 ..];
+        } else if (std.mem.eql(u8, a, "--profession") and has_value) {
+            i += 1;
+            const eq = std.mem.indexOfScalar(u8, args[i], '=') orelse return error.BadProfession;
+            const k = try std.fmt.parseInt(u32, args[i][0..eq], 10);
+            if (k >= o.profession.len) return error.BadProfession;
+            o.profession[k] = try std.fmt.parseInt(u32, args[i][eq + 1 ..], 10);
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
@@ -186,14 +198,16 @@ fn setIniValue(arena: Allocator, ini: []const u8, section: []const u8, key: []co
     return out.items;
 }
 
-/// netsim-p<k>.ini: the run's game.ini with the player name Spieler<k+1> and the coat of arms k. Each its own coat:
-/// the server gives a player whose coat is taken a free one, which the lobby then writes back to the file, so a
-/// replay of the recording (which reads the file again) would join with another coat than the recording did
-fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize) ![]const u8 {
+/// netsim-p<k>.ini: the run's game.ini with the player name Spieler<k+1>, the coat of arms k and --profession's
+/// Beruf. Each its own coat: the server gives a player whose coat is taken a free one, which the lobby then writes
+/// back to the file, so a replay of the recording (which reads the file again) would join with another coat than the
+/// recording did
+fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize, profession: ?u32) ![]const u8 {
     const ini = try dir.readFileAlloc(io, "game.ini", arena, .unlimited);
     const name = try std.fmt.allocPrint(arena, "netsim-p{d}.ini", .{k});
     const named = try setIniValue(arena, ini, "Network", "Name", try std.fmt.allocPrint(arena, "Spieler{d}", .{k + 1}));
-    const text = try setIniValue(arena, named, "Network", "Wappen", try std.fmt.allocPrint(arena, "{d}", .{k}));
+    const coat = try setIniValue(arena, named, "Network", "Wappen", try std.fmt.allocPrint(arena, "{d}", .{k}));
+    const text = if (profession) |n| try setIniValue(arena, coat, "Network", "Beruf", try std.fmt.allocPrint(arena, "{d}", .{n})) else coat;
     try dir.writeFile(io, .{ .sub_path = name, .data = text });
     return name;
 }
@@ -206,7 +220,7 @@ fn seedOf(o: *const Options, k: usize) ?u32 {
 }
 
 fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, exe: []const u8, role: []const u8, o: *const Options) !Game {
-    const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k)});
+    const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k, o.profession[k])});
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
@@ -377,6 +391,17 @@ test "parseOptions takes the test players' scripts" {
     try std.testing.expectEqualStrings("tp.txt", o.testplayer[1].?);
     try std.testing.expectError(error.BadTestPlayer, parseOptions(arena.allocator(), &.{ "--testplayer", "9=x" }));
     try std.testing.expectError(error.BadTestPlayer, parseOptions(arena.allocator(), &.{ "--testplayer", "x" }));
+}
+
+test "parseOptions takes the players' professions" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--profession", "1=69", "MO_MONEY" });
+    try std.testing.expectEqual(@as(?u32, null), o.profession[0]);
+    try std.testing.expectEqual(@as(?u32, 69), o.profession[1]);
+    try std.testing.expectEqualStrings("MO_MONEY", o.game_args.items[0]);
+    try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "9=51" }));
+    try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "51" }));
 }
 
 test "setIniValue replaces the key of its section only" {

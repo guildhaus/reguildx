@@ -18,7 +18,7 @@ typedef struct TPSTEP {
 
 /* testplay.zig commands, in its order */
 enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP_INTEREST = 6, TP_ESCORT = 7,
-       TP_PATROL = 8, TP_PATROLON = 9, TP_RESERVE = 10 };
+       TP_PATROL = 8, TP_PATROLON = 9, TP_RESERVE = 10, TP_PROFESSION = 11, TP_BUILD = 12 };
 
 /* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */
 void tp_Configure(const char *file);

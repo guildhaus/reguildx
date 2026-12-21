@@ -223,7 +223,7 @@ void ai_ApplyGfxOptions(void) {
   if (lod != (int)d3io_Lod.all) {
     scene = d3_CurrentScene;
     d3io_Lod.all = lod;
-    d3if_SelectScene(0, 0);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 0);
     d3_ReloadMeshes(0x40, 3, 0);
     d3if_SelectScene(scene, 0);
   }
@@ -247,7 +247,7 @@ void ai_ApplyGfxOptions(void) {
   if (d3fl_Mips != (char)ai_GfxFloor)
     d3fl_SetMips(ai_GfxFloor);
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   ai_CheckBuildSites();
   if (ai_GfxDetail == 0)
     d3_SetRLights(0);
@@ -302,7 +302,7 @@ void ai_ApplyGfxOptions(void) {
   if (lod != (int)d3io_Lod.all) {
     scene = d3_CurrentScene;
     d3io_Lod.all = lod;
-    d3if_SelectScene(0, 0);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 0);
     d3_ReloadMeshes(0x40, 3, 0);
     d3if_SelectScene(scene, 0);
   }
@@ -326,7 +326,7 @@ void ai_ApplyGfxOptions(void) {
   if (d3fl_Mips != (char)ai_GfxFloor)
     d3fl_SetMips(ai_GfxFloor);
   scene = d3_CurrentScene;
-  d3if_SelectScene(0, 1);
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   ai_CheckBuildSites();
   if (ai_GfxDetail == 0)
     d3_SetRLights(0);

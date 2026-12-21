@@ -777,16 +777,16 @@ AIJOB *he_FindEvent(int n, ...) {
   va_start(ap, n);
   for (i = n; i > 0; i--) {
     switch ((unsigned char)va_arg(ap, int)) {
-    case 0:
+    case HE_FIND_KIND:
       he_FindKind = (unsigned char)va_arg(ap, int);
       break;
-    case 1:
+    case HE_FIND_ID:
       he_FindId = va_arg(ap, int);
       break;
-    case 2:
+    case HE_FIND_CHR:
       he_FindChr = (unsigned short)va_arg(ap, int);
       break;
-    case 3:
+    case HE_FIND_FROM:
       he_FindFrom = va_arg(ap, int);
       break;
     }
@@ -903,7 +903,7 @@ void he_CreateGfxInfo(AIJOB *ev, char *name, D3OBJECT *parent) {
     }
     if (i != 0x40) {
       e = &he_GraphicsInfos_arr[i];
-      d3if_SelectScene(0, 1);
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       if (d3_FindObject(0, 0x40, parent, 0) == 0) {
         sprintf(buf, "he_CreateGfxInfo(): invalid parent :%s", parent->name);
         d3if_SelectScene(scene, 1);
@@ -927,7 +927,7 @@ void he_FreeGfxInfo(HEGFXINFO *g) {
   if (g->obj != 0) {
     sv = d3_CurrentScene;
     g->parent = 0;
-    d3if_SelectScene(0, 1);
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
     if (par != 0) {
       if (d3_FindObject(0, 0x1c0, par, 0) != 0)
         he_SpreadGfxInfos(par);
