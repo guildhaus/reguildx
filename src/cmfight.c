@@ -204,7 +204,7 @@ AIWEAPON *cm_CharWeapon(AICHAR *c) {
   for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
     r = ai_FindWeaponRecord(q->id);
     if (r != 0) {
-      if ((r->kind == 1 || r->kind == 2) && q->weapon.usesLeft <= 0)
+      if ((r->kind == AI_WEAPON_KIND_SHOTS || r->kind == AI_WEAPON_KIND_THROWS) && q->weapon.usesLeft <= 0)
         return ai_FindWeaponRecord(0);
       return r;
     }
@@ -220,7 +220,7 @@ AIOBJ *cm_CharWeaponItem(AICHAR *c) {
   for (q = gm_Query(c->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
     r = ai_FindWeaponRecord(q->id);
     if (r != 0) {
-      if ((r->kind == 1 || r->kind == 2) && q->weapon.usesLeft <= 0)
+      if ((r->kind == AI_WEAPON_KIND_SHOTS || r->kind == AI_WEAPON_KIND_THROWS) && q->weapon.usesLeft <= 0)
         return 0;
       return q;
     }
@@ -1209,7 +1209,7 @@ void cm_UpdatePortraits() {
           d2_WinOpenPic(0x54, 0xf, w->id + 0xdf, d2_LastWindow);
       d2_ScaleObject(cm_arPortraits[i].weaponPic, -2);
     }
-    if (cm_arPortraits[i].countText != -1 && (w->kind == 1 || w->kind == 2)) {
+    if (cm_arPortraits[i].countText != -1 && (w->kind == AI_WEAPON_KIND_SHOTS || w->kind == AI_WEAPON_KIND_THROWS)) {
       item = cm_CharWeaponItem(cm_arPortraits[i].c);
       if (item != 0) {
         sprintf(buf, "%i", item->weapon.usesLeft);
@@ -1646,7 +1646,8 @@ void cm_ClearMarks(void) {
 /* 0x4d0920, the fight copy of the character with the netId id: the first free record of cm_FightersTbl (id 0xffff; 0 when
    all 32 are taken) gets a copy of the AICHAR, without its object v1ac and scene character, and a new scene character
    (gm_CreateCharModel at the dummy object, path type 4, flag 0x8000) with its hand object, the speed of its weapon
-   (AIWEAPON.speed * 2/7) and "cmb_<netId>" as its body's name; the weapon item's uses are reset to 6 (kind 2) or 15 */
+   (AIWEAPON.speed * 2/7) and "cmb_<netId>" as its body's name; the weapon item's uses are reset to AI_WEAPON_THROWS
+   (kind 2) or AI_WEAPON_SHOTS */
 
 struct AICHAR *cm_AddFighter(int id, char *dummy) {
   AICHAR *c;
@@ -1668,11 +1669,15 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
       cm_FightersTbl[i].scene->walkSpeed = w->speed * 0.2857142857142857;
       sprintf(cm_FightersTbl[i].scene->obj->name, "cmb_%i", cm_FightersTbl[i].netId);
       item = cm_CharWeaponItem(c);
-      if (item != 0) {
-        if (w->kind == 2)
-          item->weapon.usesLeft = 6;
-        else
-          item->weapon.usesLeft = 0xf;
+      /* the port's: the original reset the item on every machine that shows the fight, which is only the members'
+         (cm_ExecCutscene): a field message from the fight's owner, who decides it (cm_HitAction counts the uses
+         down the same way) */
+      if (item != 0 && cm_FightOwner == ai_Chars[ai_PlayerId].netId) {
+        int uses = w->kind == AI_WEAPON_KIND_THROWS ? AI_WEAPON_THROWS : AI_WEAPON_SHOTS;
+
+        cm_BeginFieldBlock(item, item->objId);
+        cm_AddFieldValues(4, 1, (unsigned short)((char *)&item->weapon.usesLeft - cm_FieldObject), &uses);
+        cm_SendFieldValues();
       }
       return &cm_FightersTbl[i];
     }
@@ -2735,7 +2740,7 @@ float cm_OrderRating(AICHAR *c, int order) {
     else
       f = 0.5f;
     kind = cm_CharWeapon(c)->kind;
-    if ((kind == 1 || kind == 2) && cm_CharWeaponItem(c)->weapon.usesLeft <= 0)
+    if ((kind == AI_WEAPON_KIND_SHOTS || kind == AI_WEAPON_KIND_THROWS) && cm_CharWeaponItem(c)->weapon.usesLeft <= 0)
       f = 0.2f;
     r = cm_FightStrength(c) * f;
     break;
@@ -2749,7 +2754,7 @@ float cm_OrderRating(AICHAR *c, int order) {
         f = 0.5f;
     }
     kind = cm_CharWeapon(c)->kind;
-    if ((kind == 1 || kind == 2) && cm_CharWeaponItem(c)->weapon.usesLeft <= 0)
+    if ((kind == AI_WEAPON_KIND_SHOTS || kind == AI_WEAPON_KIND_THROWS) && cm_CharWeaponItem(c)->weapon.usesLeft <= 0)
       f = 1.0f;
     r = f / cm_FightStrength(c);
     break;
@@ -2862,9 +2867,9 @@ void cm_CarryOutOrder(CMCUTINFO *rec, AICHAR *c) {
   switch (c->formation) {
   case 0:
     k = cm_CharWeapon(c);
-    if ((k->kind == 1 || k->kind == 2) && cm_CharWeaponItem(c)->weapon.usesLeft <= 0)
+    if ((k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS) && cm_CharWeaponItem(c)->weapon.usesLeft <= 0)
       return;
-    if (k->kind == 2) {
+    if (k->kind == AI_WEAPON_KIND_THROWS) {
       sc = d3_DefaultScene->hmap;
       if ((char)d3_GetHeightAt(sc, &c->scene->obj->pos, &x, &y, &h) == 0)
         return;
@@ -2997,7 +3002,7 @@ void cm_HitAction(CHACTION *a) {
     damage = 0;
     ok = 0;
   }
-  if (cm_CutChar->netId == cm_FightOwner && (hw->kind == 1 || hw->kind == 2)) {
+  if (cm_CutChar->netId == cm_FightOwner && (hw->kind == AI_WEAPON_KIND_SHOTS || hw->kind == AI_WEAPON_KIND_THROWS)) {
     item = cm_CharWeaponItem(hitter);
     if (item != 0) {
       int v = -1;
@@ -3076,7 +3081,7 @@ void cm_LayBombAction(CHACTION *ev) {
   k = cm_CharWeapon(att);
   cm_LayBomb(&att->scene->obj->pos);
   sb_PlaySample(cm_BombSounds, "ZuendschnurBrennt_l_01", 3, 0x3f, 0x7f, 0, 0);
-  if (cm_CutChar->netId == cm_FightOwner && (k->kind == 1 || k->kind == 2)) {
+  if (cm_CutChar->netId == cm_FightOwner && (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS)) {
     G19_FIGHTER_SYNC(att);
   }
 }
@@ -4526,7 +4531,7 @@ int cm_Attack(CMCUTINFO *rec, AICHAR *c, AICHAR *g) {
   if (c->formation == 1 || c->formation == 2 || c->formation == 3)
     s.held = 1;
   k = cm_CharWeapon(c);
-  if (k->kind == 1 || k->kind == 2) {
+  if (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS) {
     item = cm_CharWeaponItem(c);
     if (item != 0 && item->weapon.usesLeft <= 0)
       return -1;

@@ -1455,11 +1455,11 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
     break;
   case ob_PISTOLE:
   case ob_ARMBRUST:
-    r->weapon.usesLeft = 0xf;
+    r->weapon.usesLeft = AI_WEAPON_SHOTS;
     break;
   case ob_BOMBE:
   case ob_TOPFGRANATE:
-    r->weapon.usesLeft = 6;
+    r->weapon.usesLeft = AI_WEAPON_THROWS;
     break;
   case ob_ALCHIMISTENKAMMER:
   case ob_KANONENTURM:

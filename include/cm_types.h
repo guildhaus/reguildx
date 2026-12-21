@@ -1252,5 +1252,12 @@ typedef struct
   int kind; /* 0x58, 1 / 2: used up with the item (cm_CharWeapon refuses an item with nothing left) */
 } AIWEAPON;
 typedef char cm_AssertAIWEAPON[sizeof(AIWEAPON) == 0x5c ? 1 : -1];
+/* the uses of a weapon item of AIWEAPON.kind 1 (shots: pistol, crossbow) and kind 2 (throws: bomb, pot grenade), as
+   gm_CreateObject gives them and every fight resets them (cm_AddFighter) */
+#define AI_WEAPON_SHOTS 15
+#define AI_WEAPON_THROWS 6
+/* AIWEAPON.kind of the weapons used up with the item: shots (pistol, crossbow) and throws (bomb, pot grenade) */
+#define AI_WEAPON_KIND_SHOTS 1
+#define AI_WEAPON_KIND_THROWS 2
 
 #endif

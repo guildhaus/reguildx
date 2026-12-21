@@ -198,7 +198,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
         p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
         break;
       }
-      if (k->kind == 1 || k->kind == 2) {
+      if (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS) {
         item = cm_CharWeaponItem(c);
         if (item != 0 && item->weapon.usesLeft <= 0) {
           m.charId = c->netId;
@@ -249,7 +249,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       if (b != p->turn || c->scene->actions == 0) {
         p->turn = b;
         if (b != 0) {
-          if (k->kind == 2)
+          if (k->kind == AI_WEAPON_KIND_THROWS)
             hit = 1;
           else {
             AICHAR *side = c->side;
@@ -311,7 +311,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           sprintf(name2, "cmb_%i", c->netId);
           p->orderSlot = cm_SendObjCell(name2, ix, iz, x->scene->obj->name);
         }
-      } else if (k->kind == 1 || k->id == ob_TOPFGRANATE) {
+      } else if (k->kind == AI_WEAPON_KIND_SHOTS || k->id == ob_TOPFGRANATE) {
         if (p->turn != 0)
           goto strike;
         if (c->scene->actions == 0 && p->held == 0) {
@@ -328,7 +328,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       if (p->turn != 0) {
       strike:
         if (c->scene->actions == 0) {
-          if (k->kind == 2 && p->kill != 0) {
+          if (k->kind == AI_WEAPON_KIND_THROWS && p->kill != 0) {
             cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
             cm_SendFightCommand(c, 2, p);
             m.charId = c->netId;

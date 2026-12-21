@@ -5199,6 +5199,10 @@ void he_RunRoutine(AIJOB *ev) {
   float dx, dy, dz, dist;
   int count = 0;
   int season, i, n;
+  /* the port's: the characters this call sent home. The original set AI_CHF_SENT_HOME on its own copy ahead of
+     the message, so the master's state differed from the others' until it arrived; now only the message sets it,
+     and this keeps the last loop from sending one of the first loops' characters again */
+  unsigned char sent[AI_MAX_CHARS];
 
   season = gm_ClockSeason(&ai_Time_rec);
   switch (ev->stage) {
@@ -5278,6 +5282,7 @@ void he_RunRoutine(AIJOB *ev) {
       he_FreeEvent(ev);
       return;
     }
+    memset(sent, 0, sizeof(sent));
     b = gm_BuildQuery(1, 5, gt_WIRTSHAUS);
     n = 0;
     for (; b != 0; b = gm_BuildNext()) {
@@ -5309,7 +5314,7 @@ void he_RunRoutine(AIJOB *ev) {
           } else if (count < 0x40) {
             cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Go home");
           }
-          c->flags1c8 |= AI_CHF_SENT_HOME;
+          sent[i] = 1;
           cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
           r->routineChrIdx = i;
           count++;
@@ -5337,7 +5342,7 @@ void he_RunRoutine(AIJOB *ev) {
           } else {
             cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Go home");
           }
-          c->flags1c8 |= AI_CHF_SENT_HOME;
+          sent[i] = 1;
           cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
           count++;
           r->routineChrIdx = i;
@@ -5360,7 +5365,7 @@ void he_RunRoutine(AIJOB *ev) {
               he_FindFigurePlace(&ai_Chars[i], &bld, &contact, 0) != 0 &&
               (bld != ai_Chars[i].scene->group ||
                contact != ai_Chars[i].scene->scriptGroup) &&
-              (ai_Chars[i].flags1c8 & AI_CHF_SENT_HOME) == 0) {
+              (ai_Chars[i].flags1c8 & AI_CHF_SENT_HOME) == 0 && sent[i] == 0) {
             cm_SendCharHalt(ai_Chars[i].netId);
             if (n != 0 && gm_GetGoodsValue(&ai_Chars[i]) > 0xc80 &&
                 (short)util_Random(2) != 0) {
@@ -5379,7 +5384,6 @@ void he_RunRoutine(AIJOB *ev) {
               cm_RequestChrMoveToUniverse(ai_Chars[i].netId, bld, -1,
                                           "dummy_TUER");
             }
-            ai_Chars[i].flags1c8 |= AI_CHF_SENT_HOME;
             cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
           }
         }

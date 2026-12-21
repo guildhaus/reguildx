@@ -421,6 +421,11 @@ const known_refusals = [_][]const u8{
     "CMMSG_FIELD_VALUES",
     "CMMSG_MAKE_GOODS",
     "CMMSG_APPLICATION",
+    // the original's group checks (srv/cm.c cm_CheckGroup): an AI dismissal's group ("absetzen", ai_DismissOfficeAsk)
+    // when the office already has a rival (amt_CheckOfficeMessage), a goods move when its holder lacks the money
+    // (cm_CheckMoveGoods); the whole group is refused and no machine applies it. B1 audits them.
+    "CMMSG_OFFICE_MESSAGE",
+    "CMMSG_MOVE_GOODS",
 };
 
 /// The messages the server refused (its "refuses: " lines, server_main.c srv_TraceRefused), counted by type: such a
