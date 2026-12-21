@@ -1,5 +1,5 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
-//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--seed N] [--testplayer K=FILE]
+//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--refusals name,...] [--record] [--seed N] [--testplayer K=FILE]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -29,9 +29,13 @@
 //! commands in the server's trace (nettrace-server-<host pid>.log) are compared with every player's (its "pcmd:"
 //! lines).
 //!
+//! The server's refusals (src/server_main.c srv_TraceRefused: a message no player applies) are listed by type; a
+//! type neither in known_refusals nor in --refusals NAME,... (CMMSG_<TYPE>, a system message CMMSG_SYS:<kind>) fails
+//! the run.
+//!
 //! Then each test player's script is checked (tools/testplay_check.zig): every line's outcome as its `expect` says,
 //! on the issuing machine and, for a player command that arrived, the same on every other machine. A line whose time
-//! the run did not reach is listed, not a failure. The exit code is the worst of the three checks.
+//! the run did not reach is listed, not a failure. The exit code is the worst of the checks.
 //!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
@@ -63,6 +67,8 @@ const Options = struct {
     minutes: u32 = 0,
     timeout_s: u32 = 0,
     ignore: ?[]const u8 = null,
+    /// --refusals NAME,...: the message types the server may refuse (checkRefusals)
+    refusals: ?[]const u8 = null,
     record: bool = false,
     seed: ?u32 = null,
     timescale: u32 = 1,
@@ -117,6 +123,9 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--ignore") and has_value) {
             i += 1;
             o.ignore = args[i];
+        } else if (std.mem.eql(u8, a, "--refusals") and has_value) {
+            i += 1;
+            o.refusals = args[i];
         } else if (std.mem.eql(u8, a, "--record")) {
             o.record = true;
         } else if (std.mem.eql(u8, a, "--timescale") and has_value) {
@@ -395,8 +404,72 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         else => "error",
     }});
     const server_code = try checkServer(io, arena, dir, games.items, out);
+    const refusal_code = try checkRefusals(io, arena, dir, games.items, &o, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, server_code, script_code);
+    return @max(code, server_code, refusal_code, script_code);
+}
+
+/// The message types the server refused in today's runs (scripted and plain; the rarer ones not in every run): its
+/// handlers' refusals are the clients' code, so they come from its stale copy of the state or would be the clients'
+/// too. B1 (src/zig/sim/README.md) lets the players' state decide them and empties this list; a type not in it is a
+/// new refusal, e.g. a rule added to the server.
+const known_refusals = [_][]const u8{
+    "CMMSG_REMOVE_GOODS",
+    "CMMSG_RELATIONS",
+    "CMMSG_SELL_OBJEKT",
+    "CMMSG_SET_PLANT",
+    "CMMSG_FIELD_VALUES",
+    "CMMSG_MAKE_GOODS",
+    "CMMSG_APPLICATION",
+};
+
+/// The messages the server refused (its "refuses: " lines, server_main.c srv_TraceRefused), counted by type: such a
+/// message is applied by no player, while single player applies whatever the client's handler accepts. 0 every
+/// refused type is known or allowed by --refusals, 1 another was refused, 2 the server's trace is missing.
+fn checkRefusals(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
+    const text = readOptional(io, arena, dir, server_name) orelse return 2;
+    const counts = try refusalCounts(arena, text);
+    if (counts.len == 0) {
+        try out.print("netsim: the server refused no message\n", .{});
+        return 0;
+    }
+    var code: u8 = 0;
+    try out.print("netsim: the server refused:\n", .{});
+    for (counts) |c| {
+        const allowed = refusalAllowed(o.refusals, c.what);
+        if (!allowed) code = 1;
+        try out.print("  {d:>6} {s}{s}\n", .{ c.count, c.what, if (allowed) "" else " (not expected: known_refusals, --refusals)" });
+    }
+    return code;
+}
+
+const RefusalCount = struct { what: []const u8, count: usize };
+
+/// The server trace's refusals by type (a system message with its kind, CMMSG_SYS:<kind>), in the order first seen
+fn refusalCounts(arena: Allocator, text: []const u8) ![]RefusalCount {
+    var counts: std.ArrayList(RefusalCount) = .empty;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    next: while (it.next()) |line| {
+        const marker = "refuses: ";
+        const at = std.mem.indexOf(u8, line, marker) orelse continue;
+        const rest = line[at + marker.len ..];
+        const what = rest[0 .. std.mem.indexOf(u8, rest, " of connection ") orelse continue];
+        for (counts.items) |*c| if (std.mem.eql(u8, c.what, what)) {
+            c.count += 1;
+            continue :next;
+        };
+        try counts.append(arena, .{ .what = what, .count = 1 });
+    }
+    return counts.items;
+}
+
+/// what is in known_refusals or in --refusals' comma-separated list
+fn refusalAllowed(extra: ?[]const u8, what: []const u8) bool {
+    for (known_refusals) |name| if (std.mem.eql(u8, name, what)) return true;
+    var it = std.mem.splitScalar(u8, extra orelse return false, ',');
+    while (it.next()) |name| if (std.mem.eql(u8, name, what)) return true;
+    return false;
 }
 
 /// The server applies every player command to its own state before it relays it (src/zig/sim/sim_srv.zig): each
@@ -565,6 +638,23 @@ test "commandOutcomes leaves out the time and the issue" {
     const lines = try commandOutcomes(arena.allocator(), text);
     try std.testing.expectEqual(@as(usize, 1), lines.len);
     try std.testing.expectEqualStrings("pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2", lines[0]);
+}
+
+test "refusalCounts counts the server's refusals by type" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const text = "   10 refuses: CMMSG_REMOVE_GOODS of connection 0, its handler returned 1\r\n" ++
+        "   12 pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2\n" ++
+        "   13 refuses: CMMSG_SYS:14 of connection 1, its handler returned 2\n" ++
+        "   15 refuses: CMMSG_REMOVE_GOODS of connection 1, its group's check returned 1\n";
+    const counts = try refusalCounts(arena.allocator(), text);
+    try std.testing.expectEqual(@as(usize, 2), counts.len);
+    try std.testing.expectEqualStrings("CMMSG_REMOVE_GOODS", counts[0].what);
+    try std.testing.expectEqual(@as(usize, 2), counts[0].count);
+    try std.testing.expectEqualStrings("CMMSG_SYS:14", counts[1].what);
+    try std.testing.expect(refusalAllowed(null, "CMMSG_REMOVE_GOODS"));
+    try std.testing.expect(!refusalAllowed(null, "CMMSG_SYS:14"));
+    try std.testing.expect(refusalAllowed("CMMSG_HIRE,CMMSG_SYS:14", "CMMSG_SYS:14"));
 }
 
 test "setIniValue replaces the key of its section only" {

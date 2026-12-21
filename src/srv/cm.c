@@ -294,13 +294,16 @@ unsigned int cm_GetSpeedLevel(void) { return cm_SpeedLevel; }
 
 int cm_CheckGroup(G17MSG *grp) {
   G17MSG *p;
-  int ok;
+  int ok, why;
 
   ok = 1;
   p = grp->next;
   while (ok && p->type != CMMSG_GROUP_END) {
-    if (cm_Checks[p->type](p) != 0)
+    why = cm_Checks[p->type](p);
+    if (why != 0) {
+      srv_TraceRefused(p, "its group's check returned", why); /* the port's; the whole group is refused */
       ok = 0;
+    }
     p = p->next;
   }
   if (ok) {

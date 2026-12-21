@@ -172,6 +172,54 @@ void netsum_Trace(const char *fmt, ...) {
   va_end(ap);
 }
 
+/* the message types by their names in cm_types.h, for the trace of the refusals */
+#define SRV_NAME(type) [type] = #type
+static const char *const srv_TypeNames[CMMSG_COUNT] = {
+    SRV_NAME(CMMSG_NONE), SRV_NAME(CMMSG_GROUP_OK), SRV_NAME(CMMSG_REFUSED), SRV_NAME(CMMSG_HELLO),
+    SRV_NAME(CMMSG_NETFLAGS), SRV_NAME(CMMSG_GROUP_BEGIN), SRV_NAME(CMMSG_GROUP_END), SRV_NAME(CMMSG_SPLIT),
+    SRV_NAME(CMMSG_LOAD_SIZE), SRV_NAME(CMMSG_LOAD_BLOCK), SRV_NAME(CMMSG_CREATE_BUILDING),
+    SRV_NAME(CMMSG_CREATE_CHARACTER), SRV_NAME(CMMSG_CREATE_NAMED_CHARACTER), SRV_NAME(CMMSG_TAKE_OVER_CHARACTER),
+    SRV_NAME(CMMSG_DELETE_OBJECT), SRV_NAME(CMMSG_MOVE_GOODS), SRV_NAME(CMMSG_MOVE_GOODS_UNCHECKED),
+    SRV_NAME(CMMSG_SELL_OBJEKT), SRV_NAME(CMMSG_MAKE_GOODS), SRV_NAME(CMMSG_MOVE_OBJECT),
+    SRV_NAME(CMMSG_REMOVE_GOODS), SRV_NAME(CMMSG_CREATE_OBJECT), SRV_NAME(CMMSG_FIELD_DELTAS),
+    SRV_NAME(CMMSG_FIELD_VALUES), SRV_NAME(CMMSG_MOOD_DELTAS), SRV_NAME(CMMSG_SET_FIELD), SRV_NAME(CMMSG_FLOAT_DELTA),
+    SRV_NAME(CMMSG_RELATIONS), SRV_NAME(CMMSG_LONG_MESSAGE), SRV_NAME(CMMSG_SET_HE), SRV_NAME(CMMSG_TIME),
+    SRV_NAME(CMMSG_GAME_OVER), SRV_NAME(CMMSG_SYS), SRV_NAME(CMMSG_KILL_CHARACTER), SRV_NAME(CMMSG_ADD_STRAFTAT),
+    SRV_NAME(CMMSG_RETIRE_CRIME), SRV_NAME(CMMSG_PROOF_EXECUTED), SRV_NAME(CMMSG_DROP_EVIDENCE),
+    SRV_NAME(CMMSG_CUT_INFO), SRV_NAME(CMMSG_NEW_PARTY), SRV_NAME(CMMSG_ALLOC_CUTSCENE),
+    SRV_NAME(CMMSG_ADD_PARTY_MEMBER), SRV_NAME(CMMSG_LEAVE_PARTY), SRV_NAME(CMMSG_REMOVE_OWNED),
+    SRV_NAME(CMMSG_SET_PLANT), SRV_NAME(CMMSG_CREATE_SERMON), SRV_NAME(CMMSG_CHR_WALK_TO),
+    SRV_NAME(CMMSG_CHR_WALK_TO_DUMMY), SRV_NAME(CMMSG_CHR_MOVE_TO_UNIVERSE), SRV_NAME(CMMSG_CHR_STOP),
+    SRV_NAME(CMMSG_CHR_SET_POS), SRV_NAME(CMMSG_CART_STATE), SRV_NAME(CMMSG_PLACE_ON_STAGE),
+    SRV_NAME(CMMSG_CHR_GOTO_BUILDING), SRV_NAME(CMMSG_CHR_USE_GATES), SRV_NAME(CMMSG_CHR_ANIM),
+    SRV_NAME(CMMSG_OWNERSHIP), SRV_NAME(CMMSG_SET_HOME), SRV_NAME(CMMSG_GEB_UPGRADE),
+    SRV_NAME(CMMSG_BUILDING_DESTROYED), SRV_NAME(CMMSG_HAND_OVER_CRIMES), SRV_NAME(CMMSG_HIRE),
+    SRV_NAME(CMMSG_CHAR_MODEL), SRV_NAME(CMMSG_GOODS_RECORD), SRV_NAME(CMMSG_GOODS_DELTA),
+    SRV_NAME(CMMSG_LOAD_STATISTICS), SRV_NAME(CMMSG_UPDATE_SMOKE), SRV_NAME(CMMSG_SKILLS_CHANGED),
+    SRV_NAME(CMMSG_APPLICATION), SRV_NAME(CMMSG_OFFICE_MESSAGE), SRV_NAME(CMMSG_DECISION_VALUE),
+    SRV_NAME(CMMSG_CHANGE_PLAYER_HE), SRV_NAME(CMMSG_SET_JOB), SRV_NAME(CMMSG_SPAWN_CHARACTER),
+    SRV_NAME(CMMSG_FREE_OBJECT), SRV_NAME(CMMSG_CHAT), SRV_NAME(CMMSG_CREATE_GEB), SRV_NAME(CMMSG_CHAR_HALT),
+    SRV_NAME(CMMSG_OBJ_CELL), SRV_NAME(CMMSG_WALK_PATH), SRV_NAME(CMMSG_CUT_ENTRY), SRV_NAME(CMMSG_CUT_ENTRY_UPDATE),
+    SRV_NAME(CMMSG_DAMAGE), SRV_NAME(CMMSG_DARK_CORNER), SRV_NAME(CMMSG_TABLE_REQUEST), SRV_NAME(CMMSG_FIGHT_COMMAND),
+    SRV_NAME(CMMSG_MESSAGE_RECORD), SRV_NAME(CMMSG_CHR_DELETE), SRV_NAME(CMMSG_CANCEL_PARTY),
+    SRV_NAME(CMMSG_CUTSCENE_READY), SRV_NAME(CMMSG_MONEY_DELTA), SRV_NAME(CMMSG_HELD_ROUNDS),
+    SRV_NAME(CMMSG_OFFICE_SWAP), SRV_NAME(CMMSG_ADD_SKILL), SRV_NAME(CMMSG_SPY_REPORT), SRV_NAME(CMMSG_LOBBY),
+    SRV_NAME(CMMSG_GRAVE_ORDER), SRV_NAME(CMMSG_GRAVE_MOVE), SRV_NAME(CMMSG_RAISE_DEAD),
+    SRV_NAME(CMMSG_CREATE_ALCHEMIST), SRV_NAME(CMMSG_ALCHEMIST_ORDER), SRV_NAME(CMMSG_MASTER_CHANGE),
+    SRV_NAME(CMMSG_EFFECT), SRV_NAME(CMMSG_SHOTS), SRV_NAME(CMMSG_SET_ROUTE), SRV_NAME(CMMSG_CLEAR_ROUTE),
+};
+#undef SRV_NAME
+
+/* the port's: the trace of a message the server refuses (srv_Exec: its handler, cm_CheckGroup: its group's check),
+   which no player then applies; tools/netsim.zig counts these lines by type. why is the handler's or check's
+   result: which of its rules refused */
+void srv_TraceRefused(const G17MSG *m, const char *by, int why) {
+  if (m->type == CMMSG_SYS)
+    srv_Trace("refuses: %s:%d of connection %d, %s %d", srv_TypeNames[m->type], m->data[0], m->sender, by, why);
+  else
+    srv_Trace("refuses: %s of connection %d, %s %d", srv_TypeNames[m->type], m->sender, by, why);
+}
+
 /* the connections' flags (SRV_*), for the trace */
 static void srv_TraceConns(const char *what) {
   int i;
@@ -961,7 +1009,9 @@ int srv_Exec(void) {
         t->next = srv_Conns[i].rxFree;
         srv_Conns[i].rxFree = t;
         if (t->type < CMMSG_COUNT) {
-          if (cm_Handlers[t->type](t, 0) == 0) {
+          int why = cm_Handlers[t->type](t, 0);
+
+          if (why == 0) {
             if (t->type == CMMSG_SYS && t->data[0] == CMSYS_SYNC) {
               srv_Conns[t->sender].sync = *t;
             } else {
@@ -974,10 +1024,15 @@ int srv_Exec(void) {
                   if (srv_PushSend(&srv_Conns[j], t) == -1)
                     return -1;
             }
-          } else if (srv_Conns[t->sender].flags & SRV_USED) {
-            t->type = CMMSG_REFUSED;
-            if (srv_PushSend(&srv_Conns[t->sender], t) == -1)
-              return -1;
+          } else {
+            /* a refused group's messages come here as CMMSG_REFUSED (cm_CheckGroup traced its refusal) */
+            if (t->type != CMMSG_REFUSED)
+              srv_TraceRefused(t, "its handler returned", why);
+            if (srv_Conns[t->sender].flags & SRV_USED) {
+              t->type = CMMSG_REFUSED;
+              if (srv_PushSend(&srv_Conns[t->sender], t) == -1)
+                return -1;
+            }
           }
         }
       }

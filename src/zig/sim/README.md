@@ -5,6 +5,14 @@ in place. A player's command is sent to the server, which puts all messages into
 it on arrival, so all machines change their state alike. The server keeps its own copy of the state for its own rules
 (it allows or refuses a sale, a fight, ...), so it applies every command as well, before it relays it.
 
+Where the server is heading: to an orderer and relay only. Its copy of the state is partial and drifts from the
+players' (its rule code is a twin of the game's, kept equal by hand), and a message it refuses by that copy is
+applied by no machine, while single player, which has no server, lets the client's handler alone decide. So the
+steps are: its refusals are traced and listed by the netsim (`server_main.c` `srv_TraceRefused`); it relays every
+well-formed message and the players' identical state decides, as in single player; ids, seeds and event ids are
+made on every machine alike; its state is deleted. The goal is a game that follows deterministically from the
+ordered inputs. Until then no rule or state is added to the server; a twin changes only to stay equal to the game's.
+
 ## Files
 
 | File | Responsibility | Sees C |
