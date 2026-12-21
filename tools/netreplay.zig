@@ -6,9 +6,10 @@
 //! per player, netrec-p<k>.rec in the run directory; a relative path is looked up in the current directory, then in
 //! the run directory). One copy of the game is started in the run directory with REPLAY=<recording>, the recorded
 //! command line's options (INI=, AUTOPLAY, DIRECTWINDOW, ...; not HOST=, IP=, PORT=, NETRECORD, NETSUM) and
-//! NETSUMDETAIL NETSUM=<prefix> MULTI: it runs without a server and ends when the recording is used up (exit code
-//! 0). Its log, <prefix>-p<k>.log (prefix "replay"), is then compared with --against, by default the recording run's
-//! own log of that player, netsum-p<k>.log in the run directory (tools/netsum_diff.zig; --ignore is passed on).
+//! NETSUMDETAIL NETSUM=<prefix> MULTI MINIMIZED (its window minimised, without the focus): it runs without a server
+//! and ends when the recording is used up (exit code 0). Its log, <prefix>-p<k>.log (prefix "replay"), is then
+//! compared with --against, by default the recording run's own log of that player, netsum-p<k>.log in the run
+//! directory (tools/netsum_diff.zig; --ignore is passed on).
 //!
 //! The replay runs as fast as the CPU allows (include/netrec.h, the fast replay): it does not sleep, and it leaves
 //! out the drawing but for one frame every 2 s (NODRAW=<L>, by --nodraw L: 1 the present, 2 the 2D drawing too, 3,
@@ -185,6 +186,7 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
     while (toks.next()) |t| if (keepOption(t)) try argv.append(arena, t);
     try argv.appendSlice(arena, &.{
         "MULTI",
+        "MINIMIZED",
         "NETSUMDETAIL",
         try std.fmt.allocPrint(arena, "NETSUM={s}", .{o.prefix}),
         try std.fmt.allocPrint(arena, "REPLAY={s}", .{rec_path}),

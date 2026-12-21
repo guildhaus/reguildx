@@ -465,6 +465,22 @@ int main_PickMode(int n, MAINMODE *modes) {
    ex's stack slot, so the code loads the window exstyle twice there) */
 #ifdef REGUILD_TARGET_tl
 int main_GetScreenSaver(void);
+/* the port's: main_OpenScreen's SetWindowPos; a MINIMIZED window gets the place for when it is restored instead, as
+   SetWindowPos would move the minimised window itself and activate it (the focus taken from the user's window) */
+static void main_PlaceWindow(int x, int y, int w, int h) {
+  WINDOWPLACEMENT wp;
+
+  if (main_Minimized == 0) {
+    SetWindowPos(main_Window, 0, x, y, w, h, 0);
+    return;
+  }
+  wp.length = sizeof(wp);
+  if (!GetWindowPlacement(main_Window, &wp))
+    return;
+  SetRect(&wp.rcNormalPosition, x, y, x + w, y + h);
+  wp.showCmd = SW_SHOWMINNOACTIVE;
+  SetWindowPlacement(main_Window, &wp);
+}
 /* tl:0x520050, the TL's: no resolution check (dd_CheckModes); a window is sized to the mode (the full screen's keeps
    the display's size), the
    video record is the TL's (no triple, no hi-colour tables; the windowed flag where the exe's has d3d); the device is
@@ -522,7 +538,7 @@ int main_OpenScreen(int m) {
   }
   /* the full screen window keeps the display's size */
   if (m != MAIN_MODE_FULLSCREEN)
-    SetWindowPos(main_Window, 0, abs(x - w) / 2, abs(y - h) / 2, w, h, 0);
+    main_PlaceWindow(abs(x - w) / 2, abs(y - h) / 2, w, h);
   sv_PumpMessages();
   cfg.w = ai_ScreenModeW;
   cfg.h = ai_ScreenModeH;
@@ -833,7 +849,7 @@ int main_OpenEngine(void) {
    main_BuildVersionString into the program's version buffer at ls_stPathSave + 0x120; a borderless window over the
    display for the full screen mode, else a
    captioned window that is resized so its client area is ai_ScreenModeW x ai_ScreenModeH and centred on the work
-   area; returns 1 on success */
+   area; returns 1 on success. The port's MINIMIZED (main_Minimized): shown minimised and not activated */
 
 int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
   RECT rc, work;
@@ -852,9 +868,16 @@ int main_CreateWindow(HINSTANCE inst, int unused, int mode) {
     h = work.bottom;
   }
   /* its Win32 handle: everything below and the rest of the game use it */
-  main_Window = sdl3_CreateWindow(title, mode == MAIN_MODE_FULLSCREEN, work.left, work.top, w, h);
+  main_Window = sdl3_CreateWindow(title, mode == MAIN_MODE_FULLSCREEN, main_Minimized, work.left, work.top, w, h);
   if (main_Window == 0)
     return 0;
+  /* MINIMIZED: SDL has shown it. Not sized here (a minimised window's client area is empty, and SetWindowPos would
+     activate it): main_OpenScreen gives it its place for when it is restored (main_PlaceWindow). It never gets the
+     focus, so no focus event makes it inactive: it starts so, as a window that lost the focus */
+  if (main_Minimized != 0) {
+    main_ActivateApp(0);
+    return 1;
+  }
   ShowWindow(main_Window, SW_SHOW);
   UpdateWindow(main_Window);
   SetFocus(main_Window);
@@ -5522,6 +5545,10 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   if (strstr(cmd, "AUTOPLAY") != 0)
     main_AutoPlay = 1;
+  /* the port's MINIMIZED: the window starts minimised and does not take the focus (main_CreateWindow), so that the
+     copies tools/netsim.zig and tools/netreplay.zig start do not cover the user's windows */
+  if (strstr(cmd, "MINIMIZED") != 0)
+    main_Minimized = 1;
   /* the port's SEED=<n>: the host's seed of the game (the missions' and the simulation's generator, simrng.zig)
      instead of the clock's, for reproducible runs */
   if (main_UnquotedArg(cmd, "SEED=", num, sizeof(num))) {
@@ -5772,6 +5799,7 @@ int main_StartHouseCheat =
     0; /* 0x6f2430, no writer in the exe: nonzero gives the first kind 6 character its start house ( */
 int main_NetStart = 0; /* the port's: HOST= or IP= on the command line (main.h) */
 int main_AutoPlay = 0; /* the port's: AUTOPLAY on the command line (main.h) */
+int main_Minimized = 0; /* the port's: MINIMIZED on the command line (main.h) */
 int main_SeedSet = 0;       /* the port's: SEED=<n> on the command line (main.h) */
 unsigned int main_Seed = 0; /* the port's: its value */
 int main_DirectStart =

@@ -3,9 +3,10 @@
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
-//! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MULTI AUTOPLAY NETSUMDETAIL NETTRACE, so
+//! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NETSUMDETAIL NETTRACE, so
 //! that the game needs no clicks (the lobby, the pages of a day) and every machine writes its checksum log (include/netsum.h). Further
-//! arguments are passed to every game.
+//! arguments are passed to every game. MINIMIZED: the windows start minimised and do not take the focus, so that
+//! they do not cover the user's windows.
 //!
 //! --minutes M ends the game once every machine's log has M game minutes; without it the games run until their
 //! windows are closed. --timeout S ends them after S seconds. Then the logs are compared (tools/netsum_diff.zig;
@@ -207,7 +208,7 @@ fn seedOf(o: *const Options, k: usize) ?u32 {
 fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, exe: []const u8, role: []const u8, o: *const Options) !Game {
     const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k)});
     var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
+    try argv.appendSlice(arena, &.{ exe, "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NETSUMDETAIL", "NETTRACE", ini, role });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
     if (o.testplayer[k]) |script| try argv.append(arena, try std.fmt.allocPrint(arena, "TESTPLAYER={s}", .{script}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));

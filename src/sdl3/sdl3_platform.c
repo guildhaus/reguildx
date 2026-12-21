@@ -86,7 +86,7 @@ static bool SDLCALL sdl3_MessageHook(void *userdata, MSG *msg) {
   return true;
 }
 
-HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, int h) {
+HWND sdl3_CreateWindow(const char *title, int fullscreen, int minimized, int x, int y, int w, int h) {
   SDL_PropertiesID props;
   HWND hwnd;
 
@@ -105,6 +105,9 @@ HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, i
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, h);
   /* the full screen mode: SDL3's borderless full screen window on the desktop's display mode (no mode set) */
   SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen != 0);
+  /* SDL shows it with SW_SHOWMINNOACTIVE. Not hidden and shown by the game: SDL's show of a window it made hidden
+     restores it (SDL_RestoreWindow, its pending flags without SDL_WINDOW_MINIMIZED), which activates it */
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_MINIMIZED_BOOLEAN, minimized != 0);
   sdl3_Window = SDL_CreateWindowWithProperties(props);
   SDL_DestroyProperties(props);
   if (sdl3_Window == NULL) {

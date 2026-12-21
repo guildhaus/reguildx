@@ -11,8 +11,9 @@
 
 /* initialises SDL3's video and creates the game window: SDL3's borderless full screen window on the desktop's
    display mode for the full screen mode, else a captioned one at (x, y), w x h (main_CreateWindow sizes it to the
-   client area afterwards); its Win32 handle, 0 on failure */
-HWND sdl3_CreateWindow(const char *title, int fullscreen, int x, int y, int w, int h);
+   client area afterwards); minimized: shown minimised and not activated (MINIMIZED, main_CreateWindow); its Win32
+   handle, 0 on failure */
+HWND sdl3_CreateWindow(const char *title, int fullscreen, int minimized, int x, int y, int w, int h);
 
 /* destroys the window and shuts SDL3 down */
 void sdl3_DestroyWindow(void);
