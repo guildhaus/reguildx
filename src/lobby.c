@@ -140,7 +140,7 @@ int lobby_Screen(void) {
     lobby_Player.job = (unsigned char)cm_JoinChar.char164;
     lobby_Player.sex = (unsigned char)cm_JoinChar.char09;
     lobby_Player.faith = (unsigned char)cm_JoinChar.char0c;
-    lobby_Player.coat = cm_JoinChar.char54 - 0x59a;
+    lobby_Player.coat = cm_JoinChar.char54 - AI_CREST_PICTURE;
     strcpy(lobby_Player.firstName, cm_JoinChar.text1);
     strcpy(lobby_Player.familyName, cm_JoinChar.text2);
   }
@@ -253,7 +253,7 @@ int lobby_Screen(void) {
         if (lobby_Me->ready == 0 && lobby_ChoosePlayer(0x24087, 1) != 0) {
           strcpy(lobby_Player.firstName, init_PlayerProfileData.firstName);
           strcpy(lobby_Player.familyName, init_PlayerProfileData.familyName);
-          lobby_Player.coat = init_PlayerProfileData.coat - 0x59a;
+          lobby_Player.coat = init_PlayerProfileData.coat - AI_CREST_PICTURE;
           lobby_Player.sex = init_PlayerProfileData.sex;
           lobby_Player.faith = init_PlayerProfileData.faith;
           slot = cm_LobbyUpdatePlayer(&lobby_Player);
@@ -419,7 +419,7 @@ void lobby_ShowMyPlayer(void) {
     lobby_Player.coat = p->coat;
   d2_SetForm(lobby_Form, 3);
   io_PrintText((intptr_t)"$C");
-  id = d2_WinOpenPic(5, 10, lobby_Player.coat + 0x59a, d2_LastWindow);
+  id = d2_WinOpenPic(5, 10, lobby_Player.coat + AI_CREST_PICTURE, d2_LastWindow);
   x = d2_Objs_ptr[id].w + 0xf;
   if (lobby_Player.sex == 0)
     u = txt_Ptrs[TXT_TITEL_MAENNLICH + 1];
@@ -483,7 +483,7 @@ void lobby_ShowPlayers(void) {
     p = cm_LobbyFindPlayer(lobby_List[i + 1]);
     if (p == 0)
       continue;
-    id = d2_WinOpenPic(5, y, p->coat + 0x59a, d2_LastWindow);
+    id = d2_WinOpenPic(5, y, p->coat + AI_CREST_PICTURE, d2_LastWindow);
     if (!p->sex)
       u = txt_Ptrs[TXT_TITEL_MAENNLICH + 1];
     else
@@ -515,7 +515,7 @@ void lobby_ShowPlayers(void) {
 int lobby_ChoosePlayer(unsigned mask, int b) {
   char num[48];
   char town[256];
-  int coats[8];
+  int coats[AI_CRESTS];
   int row[4];
   int male;
   int female;
@@ -545,7 +545,7 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   GetPrivateProfileStringA("Network", "Familienname", "Nachname",
                            init_PlayerProfileData.familyName, sizeof(init_PlayerProfileData.familyName), ai_OptionsFileArray);
   init_PlayerProfileData.coat =
-      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFileArray) + 0x59a;
+      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFileArray) + AI_CREST_PICTURE;
   init_PlayerProfileData.sex =
       GetPrivateProfileIntA("Network", "Geschlecht", 0, ai_OptionsFileArray);
   init_PlayerProfileData.faith =
@@ -580,9 +580,9 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   io_PrintText(TXT_M0_PERSOENLICH_WAPPEN);
   perRow = (d2_WinsTbl[d2_LastWindow].w - 0x20) / 0x30;
   coatGroup = d2_CreateRadioGroup(0);
-  for (i = 0; i < 8; i++) {
+  for (i = 0; i < AI_CRESTS; i++) {
     id = d2_WinOpenPic((i % perRow) * 0x30 + 0x50, (i / perRow) * 0x30 + 0x20,
-                       i + 0x59a, d2_LastWindow);
+                       i + AI_CREST_PICTURE, d2_LastWindow);
     coats[i] = id;
     d2_Objs_ptr[id].checkable = 1;
     d2_Objs_ptr[id].checked = 0;
@@ -595,7 +595,7 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   exitBtn = d2_GetWinObj(win, 6, io_PrintText(TXT_BUTTON_ZURUECK));
   d2_SetObjValue(firstIn, init_PlayerProfileData.firstName);
   d2_SetObjValue(familyIn, init_PlayerProfileData.familyName);
-  for (i = 0; i < 8; i++)
+  for (i = 0; i < AI_CRESTS; i++)
     if (d2_Objs_ptr[coats[i]].pic == init_PlayerProfileData.coat) {
       d2_RadioSelect(coatGroup, i);
       break;
@@ -609,7 +609,7 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   d2_ClearInput();
   dii_Last = 0;
   /* the coats of arms the other lobby players hold cannot be taken */
-  for (i = 0; i < 8; i++)
+  for (i = 0; i < AI_CRESTS; i++)
     d2_Objs_ptr[coats[i]].clickDisabled = 0;
   for (i = 1; i < 9; i++) {
     if (lobby_List[i] == 0)
@@ -631,7 +631,7 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
       while (cm_GetSlotState(h) == CM_SLOT_PENDING)
         sv_PumpNet();
       lobby_List = cm_LobbyPlayerList();
-      for (i = 0; i < 8; i++)
+      for (i = 0; i < AI_CRESTS; i++)
         d2_Objs_ptr[coats[i]].clickDisabled = 0;
       for (i = 0; i < 8; i++) {
         if (lobby_List[i + 1] == 0)
@@ -713,9 +713,9 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
         state = 5;
         redraw = 1;
       }
-      if (d2_ClickId >= 0x59a && d2_ClickId < 0x5a2) {
+      if (d2_ClickId >= AI_CREST_PICTURE && d2_ClickId < AI_CREST_PICTURE + AI_CRESTS) {
         /* a coat was clicked: clear the others */
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < AI_CRESTS; i++) {
           if (&d2_Objs_ptr[coats[i]] != d2_ClickObj) {
             d2_Objs_ptr[coats[i]].checked = 0;
             d2_Objs_ptr[coats[i]].highlighted = 0;
@@ -747,7 +747,7 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
                              ai_OptionsFileArray);
   WritePrivateProfileStringA("Network", "Familienname",
                              init_PlayerProfileData.familyName, ai_OptionsFileArray);
-  itoa(init_PlayerProfileData.coat - 0x59a, num, 10);
+  itoa(init_PlayerProfileData.coat - AI_CREST_PICTURE, num, 10);
   WritePrivateProfileStringA("Network", "Wappen", num, ai_OptionsFileArray);
   itoa(init_PlayerProfileData.sex, num, 10);
   WritePrivateProfileStringA("Network", "Geschlecht", num, ai_OptionsFileArray);

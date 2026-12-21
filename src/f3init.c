@@ -2884,7 +2884,7 @@ int init_StartNetworkGame(char *name) {
     cm_SendExSysMessage(CMSYS_NUM_PLAYERS, args);
   }
   h = cm_SendCreateNamedCharacter(0xffff, 0xffff, init_PlayerProfileData.status,
-                       init_PlayerProfileData.job, init_PlayerProfileData.coat + 0x59a,
+                       init_PlayerProfileData.job, init_PlayerProfileData.coat + AI_CREST_PICTURE,
                        init_PlayerProfileData.sex, init_PlayerProfileData.faith,
                        init_PlayerProfileData.firstName,
                        init_PlayerProfileData.familyName);
@@ -2893,7 +2893,7 @@ int init_StartNetworkGame(char *name) {
     sv_PumpNet();
     h = cm_SendCreateNamedCharacter(
         0xffff, 0xffff, init_PlayerProfileData.status, init_PlayerProfileData.job,
-        init_PlayerProfileData.coat + 0x59a, init_PlayerProfileData.sex,
+        init_PlayerProfileData.coat + AI_CREST_PICTURE, init_PlayerProfileData.sex,
         init_PlayerProfileData.faith, init_PlayerProfileData.firstName,
         init_PlayerProfileData.familyName);
   }

@@ -8276,7 +8276,8 @@ void ai_FreePicture(void) {
 /* 0x5bc110, the coat of arms choice "misc\choosewappen" (ai_GameFrame, when a relative of the player took the
    player's crest): the eight crests 0x59a .. 0x5a1 as a radio group, each disabled while another player character
    (kind 5 .. 7) bears it (AICHAR.ref54); the OK button (text 0x7f) is enabled with a crest picked. OK sets the
-   player's crest (cm field block on ref54) and, when no other player character bears it, closes the window and
+   player's crest (the port's: the player command pcmd_ChooseCrest, refused when another player character bears it;
+   the original: a cm field block on ref54) and, when no other player character bears it, closes the window and
    sends the system message 0xd with the player's id */
 
 void ai_ChooseCoatOfArms(void) {
@@ -8284,7 +8285,7 @@ void ai_ChooseCoatOfArms(void) {
   int group;
   int value;
   int win;
-  int arms[8];
+  int arms[AI_CRESTS];
   int msg[0x1f];
   int i;
   int k;
@@ -8301,14 +8302,14 @@ void ai_ChooseCoatOfArms(void) {
   io_PrintText(TXT_NET_WAPPEN);
   d2_SetForm(win, 2);
   group = d2_CreateRadioGroup(0);
-  for (i = 0; i < 8; i++) {
-    arms[i] = d2_WinOpenPic(i * 0x30 + 0xa, 0x78, i + 0x59a, d2_LastWindow);
+  for (i = 0; i < AI_CRESTS; i++) {
+    arms[i] = d2_WinOpenPic(i * 0x30 + 0xa, 0x78, i + AI_CREST_PICTURE, d2_LastWindow);
     d2_RadioAdd(group, arms[i]);
   }
   /* the crests other player characters bear (the original counts the crest down against the button up) */
-  for (i = 0; i < 8; i++) {
+  for (i = 0; i < AI_CRESTS; i++) {
     for (c = 0; c < 0x300; c++) {
-      if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == 0x59a - i &&
+      if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == AI_CREST_PICTURE - i &&
           ai_Chars[c].id != ai_PlayerId &&
           (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
            ai_Chars[c].kind == AICHAR_COMPUTER))
@@ -8320,10 +8321,10 @@ void ai_ChooseCoatOfArms(void) {
   d2_arRadios[group].sel = -1;
   sv_ResetScreenClip();
   do {
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < AI_CRESTS; i++) {
       d2_SetObjEnabled(arms[i], 1);
       for (c = 0; c < 0x300; c++) {
-        if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == i + 0x59a &&
+        if (ai_Chars[c].id != 0xffff && ai_Chars[c].ref54 == i + AI_CREST_PICTURE &&
             ai_Chars[c].id != ai_PlayerId &&
             (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
              ai_Chars[c].kind == AICHAR_COMPUTER))
@@ -8336,18 +8337,16 @@ void ai_ChooseCoatOfArms(void) {
       d2_SetObjEnabled(ok, 0);
     if (d2_ClickId == D2CLICK_TEXT && d2_arRadios[group].sel != -1) {
       ch = &ai_Chars[ai_PlayerId];
-      value = d2_arRadios[group].sel + 0x59a;
+      value = d2_arRadios[group].sel + AI_CREST_PICTURE;
       taken = 0;
-      cm_BeginFieldBlock(ch, ch->netId);
-      cm_AddFieldValue(
-          4, 1, (unsigned short)((char *)&ch->ref54 - cm_FieldObject), &value);
-      slot = cm_SendFieldValues();
+      /* the port's: the crest as the player's command (pcmd.h), refused when another player character bears it */
+      slot = value != ch->ref54 ? pcmd_ChooseCrest(value) : -1;
       while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_PumpNet();
-      for (k = 0; k < 8; k++) {
+      for (k = 0; k < AI_CRESTS; k++) {
         for (c = 0; c < 0x300; c++) {
           if (ai_Chars[c].id != 0xffff &&
-              ai_Chars[c].ref54 == d2_arRadios[group].sel + 0x59a &&
+              ai_Chars[c].ref54 == d2_arRadios[group].sel + AI_CREST_PICTURE &&
               ai_Chars[c].id != ai_PlayerId &&
               (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
                ai_Chars[c].kind == AICHAR_COMPUTER))

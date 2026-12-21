@@ -2351,7 +2351,7 @@ int main_OpenProfessionForm(void) {
 int main_ChoosePlayer(int mask, int flag) {
   int stage, ret, f, e1, e2, ok, list, gsel, fsel, i, cols, e;
   int row[4], male, female, faith0, faith1;
-  int ent[8];
+  int ent[AI_CRESTS];
   char buf[0x30], txt[0x100], redraw;
 
   redraw = 1;
@@ -2362,7 +2362,7 @@ int main_ChoosePlayer(int mask, int flag) {
   GetPrivateProfileStringA("Network", "Familienname", "Nachname",
                            init_PlayerProfileData.familyName, 0x20, ai_OptionsFileArray);
   init_PlayerProfileData.coat =
-      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFileArray) + 0x59a;
+      GetPrivateProfileIntA("Network", "Wappen", 0, ai_OptionsFileArray) + AI_CREST_PICTURE;
   init_PlayerProfileData.sex = (unsigned char)GetPrivateProfileIntA(
       "Network", "Geschlecht", 0, ai_OptionsFileArray);
   init_PlayerProfileData.faith = (unsigned char)GetPrivateProfileIntA(
@@ -2397,9 +2397,9 @@ int main_ChoosePlayer(int mask, int flag) {
   io_PrintText(TXT_M0_PERSOENLICH_WAPPEN);
   cols = (d2_WinsTbl[d2_LastWindow].w - 0x20) / 0x30;
   list = d2_CreateRadioGroup(0);
-  for (i = 0; i < 8; i++) {
+  for (i = 0; i < AI_CRESTS; i++) {
     e = d2_WinOpenPic((i % cols) * 0x30 + 0x50, (i / cols) * 0x30 + 0x20,
-                      i + 0x59a, d2_LastWindow);
+                      i + AI_CREST_PICTURE, d2_LastWindow);
     ent[i] = e;
     d2_Objs_ptr[e].checkable = 1;
     d2_Objs_ptr[e].checked = 0;
@@ -2412,7 +2412,7 @@ int main_ChoosePlayer(int mask, int flag) {
   ok = d2_GetWinObj(f, 6, io_PrintText(TXT_BUTTON_ZURUECK));
   d2_SetObjValue(e1, init_PlayerProfileData.firstName);
   d2_SetObjValue(e2, init_PlayerProfileData.familyName);
-  for (i = 0; i < 8; i++) {
+  for (i = 0; i < AI_CRESTS; i++) {
     if (d2_Objs_ptr[ent[i]].pic == init_PlayerProfileData.coat) {
       d2_RadioSelect(list, i);
       break;
@@ -2496,8 +2496,8 @@ int main_ChoosePlayer(int mask, int flag) {
         stage = 5;
         redraw = 1;
       }
-      if (d2_ClickId >= 0x59a && d2_ClickId < 0x5a2) {
-        for (i = 0; i < 8; i++) {
+      if (d2_ClickId >= AI_CREST_PICTURE && d2_ClickId < AI_CREST_PICTURE + AI_CRESTS) {
+        for (i = 0; i < AI_CRESTS; i++) {
           if (&d2_Objs_ptr[ent[i]] != d2_ClickObj) {
             d2_Objs_ptr[ent[i]].checked = 0;
             d2_Objs_ptr[ent[i]].highlighted = 0;
@@ -2529,7 +2529,7 @@ int main_ChoosePlayer(int mask, int flag) {
                              ai_OptionsFileArray);
   WritePrivateProfileStringA("Network", "Familienname",
                              init_PlayerProfileData.familyName, ai_OptionsFileArray);
-  itoa(init_PlayerProfileData.coat - 0x59a, buf, 10);
+  itoa(init_PlayerProfileData.coat - AI_CREST_PICTURE, buf, 10);
   WritePrivateProfileStringA("Network", "Wappen", buf, ai_OptionsFileArray);
   itoa(init_PlayerProfileData.sex, buf, 10);
   WritePrivateProfileStringA("Network", "Geschlecht", buf, ai_OptionsFileArray);
@@ -5601,7 +5601,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
       init_PlayerProfileData.tool2 = (unsigned char)util_Random(0x5f) + 1;
       init_PlayerProfileData.job = (unsigned char)k;
       init_PlayerProfileData.status = 0x12;
-      init_PlayerProfileData.coat = 0x59a;
+      init_PlayerProfileData.coat = AI_CREST_PICTURE;
       init_PlayerProfileData.sex = 0;
       init_PlayerProfileData.faith = 1;
       init_PlayerProfileData.modelId = gm_HeadIconNumber("patrizier_MANN2") + 0x639;

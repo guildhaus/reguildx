@@ -8,8 +8,6 @@ const boundary = @import("boundary.zig");
 const command = @import("command.zig");
 const apply = @import("apply.zig");
 
-/// The personnel book's command: the wage and the workers' treatment of bld (below 0: unchanged; taken into their ranges).
-/// The send slot, -1: none (no building, no game).
 export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());
@@ -23,8 +21,6 @@ export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_in
     return boundary.sendCommand(&command.encode(m));
 }
 
-/// The building window's command: bld's new name (a world.BuildingName: at most 16 bytes, no control characters).
-/// The send slot, -1: none (no building, no game, not such a name).
 export fn pcmd_RenameBuilding(bld: ?*boundary.CBuilding, name: [*:0]const u8) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());
@@ -35,6 +31,17 @@ export fn pcmd_RenameBuilding(bld: ?*boundary.CBuilding, name: [*:0]const u8) ca
     };
     const me = boundary.localPlayer() orelse return -1;
     const m: command.Message = .{ .issuer = me.netId(), .command = .{ .rename_building = .{ .building = b.id(), .name = n } } };
+    return boundary.sendCommand(&command.encode(m));
+}
+
+export fn pcmd_ChooseCrest(crest: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue crest %d", crest);
+    const v = world.Crest.fromPicture(crest) orelse {
+        boundary.trace("pcmd: crest %d not issued: not a crest", crest);
+        return -1;
+    };
+    const me = boundary.localPlayer() orelse return -1;
+    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .choose_crest = .{ .crest = v } } };
     return boundary.sendCommand(&command.encode(m));
 }
 

@@ -69,6 +69,7 @@ pub fn writeApplied(_: Labour, issuer: world.NetId, e: Effect, out: *std.Io.Writ
 const testing = std.testing;
 const command = @import("../command.zig");
 const sim_apply = @import("../apply.zig");
+const kind = @backingInt(command.Kind.labour);
 
 fn labour(building: i32, wage: ?i32, treatment: ?world.Treatment) command.Command {
     return .{ .labour = .{
@@ -84,10 +85,10 @@ fn message(building: i32, wage: ?i32, treatment: ?world.Treatment) command.Messa
 
 test "encode: the wire layout" {
     const w = command.encode(message(420, 120, null));
-    try testing.expectEqualSlices(i32, &.{ 1, 623, 420, 120, -1, 0 }, w[0..6]);
+    try testing.expectEqualSlices(i32, &.{ kind, 623, 420, 120, wire.keep, 0 }, w[0..6]);
     for (w[6..]) |x| try testing.expectEqual(@as(i32, 0), x);
-    try testing.expectEqualSlices(i32, &.{ 1, 623, 7, -1, 4 }, command.encode(message(7, null, .inhuman))[0..5]);
-    try testing.expectEqualSlices(i32, &.{ 1, 623, 7, 50, 0 }, command.encode(message(7, 50, .very_lax))[0..5]);
+    try testing.expectEqualSlices(i32, &.{ kind, 623, 7, wire.keep, 4 }, command.encode(message(7, null, .inhuman))[0..5]);
+    try testing.expectEqualSlices(i32, &.{ kind, 623, 7, 50, 0 }, command.encode(message(7, 50, .very_lax))[0..5]);
 }
 
 test "encode and decode: a round trip" {
@@ -100,17 +101,17 @@ test "encode and decode: a round trip" {
 }
 
 test "decode: out-of-range settings are taken to their nearest end" {
-    try testing.expectEqualDeep(message(4, 150, .inhuman), try command.decode(&.{ 1, 623, 4, 200, 9 }));
-    try testing.expectEqualDeep(message(4, 50, .very_lax), try command.decode(&.{ 1, 623, 4, 10, 0 }));
-    try testing.expectEqualDeep(message(4, 50, .normal), try command.decode(&.{ 1, 623, 4, 0, 2 }));
-    try testing.expectEqualDeep(message(4, 150, null), try command.decode(&.{ 1, 623, 4, std.math.maxInt(i32), -1 }));
-    try testing.expectEqualDeep(message(4, null, .inhuman), try command.decode(&.{ 1, 623, 4, -1, std.math.maxInt(i32) }));
+    try testing.expectEqualDeep(message(4, 150, .inhuman), try command.decode(&.{ kind, 623, 4, 200, 9 }));
+    try testing.expectEqualDeep(message(4, 50, .very_lax), try command.decode(&.{ kind, 623, 4, 10, 0 }));
+    try testing.expectEqualDeep(message(4, 50, .normal), try command.decode(&.{ kind, 623, 4, 0, 2 }));
+    try testing.expectEqualDeep(message(4, 150, null), try command.decode(&.{ kind, 623, 4, std.math.maxInt(i32), wire.keep }));
+    try testing.expectEqualDeep(message(4, null, .inhuman), try command.decode(&.{ kind, 623, 4, wire.keep, std.math.maxInt(i32) }));
 }
 
 test "decode: refuses garbage" {
-    try testing.expectError(error.Truncated, command.decode(&.{ 1, 623, 4, 100 }));
-    try testing.expectError(error.BadValue, command.decode(&.{ 1, 623, 4, -2, 2 }));
-    try testing.expectError(error.BadValue, command.decode(&.{ 1, 623, 4, 100, std.math.minInt(i32) }));
+    try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, 4, 100 }));
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, 4, -2, 2 }));
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, 4, 100, std.math.minInt(i32) }));
 }
 
 const p623: world.NetId = @fromBackingInt(@intCast(623));
@@ -144,7 +145,7 @@ test "apply: null keeps a setting" {
 test "apply: a decoded message's out-of-range values arrive clamped" {
     var t: world.TestWorld = .{};
     const s = sim_apply.testWorld(&t);
-    const m = try command.decode(&.{ 1, 623, 420, 200, 9 });
+    const m = try command.decode(&.{ kind, 623, 420, 200, 9 });
     _ = try sim_apply.apply(&s.w, m.issuer, m.command);
     try testing.expectEqual(@as(i32, 150), s.b420.wageRate());
     try testing.expectEqual(@as(i32, 4), s.b420.treatment());

@@ -5448,7 +5448,7 @@ void ai_PlayerComparePanel(void) {
     d2_Objs_ptr[obj].user = &ai_Chars[rank->id];
     txt_Format(buf, (intptr_t)"%1N3", rank->id);
     ai_CentredText(buf, 0x36, LC_COMPARE_X(count, i) + 0x22, 300, 0x56);
-    colour = min(max(ai_Chars[rank->id].ref54 - 0x59a, 0), 7);
+    colour = min(max(ai_Chars[rank->id].ref54 - AI_CREST_PICTURE, 0), AI_CRESTS - 1);
     obj = d2_WinOpenSlider(0x5a, LC_COMPARE_X(count, i) + 7, 300, 0, 100,
                            sliderPics[colour], 0x42, d2_LastWindow);
     d2_SetObjValue(obj, 0, 100, value);

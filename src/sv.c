@@ -7226,7 +7226,7 @@ void sv_ChatConsole(void) {
         if (ids[i] != -1 && d2_GetObjValue(ids[i]) != 0)
           msg.to[i] = ((AICHAR *)d2_Objs_ptr[ids[i]].user)->netId;
       }
-      sprintf(msg.text, "$%iFF ", ai_Chars[ai_PlayerId].ref54 - 0x59a);
+      sprintf(msg.text, "$%iFF ", ai_Chars[ai_PlayerId].ref54 - AI_CREST_PICTURE);
       strcat(msg.text, (char *)d2_GetObjValue(ed));
       strcat(msg.text, "$A");
       d2_SetObjValue(ed, "");

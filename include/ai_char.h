@@ -51,6 +51,10 @@ typedef struct
 /* a human player's kind (AICHAR_PLAYER or AICHAR_NETPLAYER, tested in that order) */
 #define AICHAR_IS_HUMAN(k) ((k) == AICHAR_PLAYER || (k) == AICHAR_NETPLAYER)
 
+/* the coats of arms a dynasty bears (AICHAR.ref54): pictures AI_CREST_PICTURE .. + AI_CRESTS - 1 */
+#define AI_CREST_PICTURE 0x59a
+#define AI_CRESTS 8
+
 /* AICHAR.flags1c8 bits; 1, 2, 0x10 and 0x20 are not named yet. main_BeginPlayerRound clears the round ones
    (all but 0xe0874703) */
 #define AI_CHF_STAFF_CHECKED 4     /* a master looked for free thieves / staff this round (ai_CheckFreeThieves) */

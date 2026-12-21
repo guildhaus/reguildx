@@ -584,7 +584,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(c->first, 0x10)
       LS_W(c->family, 0x10)
       LS_W(&c->w050, 2)
-      cnt = c->ref54 - 0x59a;
+      cnt = c->ref54 - AI_CREST_PICTURE;
       LS_W(&cnt, 4)
       LS_W(&c->generation, 1)
       LS_W(c->relatives, 0x20)
@@ -1644,7 +1644,7 @@ int ls_ReadCharacters(VFSFILE *f) {
       LS_R(c->family, 0x10)
     LS_R(&c->w050, 2)
     LS_R(&c->ref54, 4)
-    c->ref54 += 0x59a;
+    c->ref54 += AI_CREST_PICTURE;
     LS_R(&c->generation, 1)
     LS_R(c->relatives, 0x20)
     if (ls_Version >= 0x10024)

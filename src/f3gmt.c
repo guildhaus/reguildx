@@ -5264,7 +5264,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     c->kind = AICHAR_CITIZEN;
     if (av != 0) {
       r = util_Random(8);
-      c->ref54 = 0x59a;
+      c->ref54 = AI_CREST_PICTURE;
       c->v1f0 = av->id;
       c->jobId = av->jobId;
       c->sex = av->sex;
@@ -5336,7 +5336,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     if (w != 2)
       c->sex = (unsigned char)w;
   }
-  c->ref54 = 0x59a;
+  c->ref54 = AI_CREST_PICTURE;
   if (gm_AllowAll != 0) {
     c->money = 10;
     c->v190 = 10;
@@ -5525,8 +5525,8 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
         rec->w00 = c->w050;
       }
       if (type == 7 || type == 5) {
-        /* the first cart texture set 0x59a .. 0x5a1 no character uses */
-        for (v = 0x59a; v < 0x5a2; v++) {
+        /* the first cart texture set AI_CREST_PICTURE .. + AI_CRESTS - 1 no character uses */
+        for (v = AI_CREST_PICTURE; v < AI_CREST_PICTURE + AI_CRESTS; v++) {
           n = 0;
           for (i = 0; i < 0x300; i++) {
             if (ai_Chars[i].ref54 == v) {

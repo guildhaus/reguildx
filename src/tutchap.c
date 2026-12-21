@@ -2015,7 +2015,7 @@ void ai_SetupTutorialPlayer(void) {
   init_PlayerProfileData.tool2 = 0x18;
   init_PlayerProfileData.job = 0x33;
   init_PlayerProfileData.status = 0x10;
-  init_PlayerProfileData.coat = 0x59a;
+  init_PlayerProfileData.coat = AI_CREST_PICTURE;
   init_PlayerProfileData.sex = 0;
   init_PlayerProfileData.faith = 0;
   init_PlayerProfileData.modelId = gm_HeadIconNumber("patrizier_MANN2") + 0x639;

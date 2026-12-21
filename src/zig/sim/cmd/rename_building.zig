@@ -67,6 +67,7 @@ pub fn writeApplied(_: RenameBuilding, issuer: world.NetId, e: Effect, out: *std
 const testing = std.testing;
 const command = @import("../command.zig");
 const sim_apply = @import("../apply.zig");
+const kind = @backingInt(command.Kind.rename_building);
 
 fn rename(building: i32, name: []const u8) command.Command {
     return .{ .rename_building = .{
@@ -81,7 +82,7 @@ fn message(building: i32, name: []const u8) command.Message {
 
 test "encode: a name's wire layout" {
     const w = command.encode(message(420, "Haus M\xfcller"));
-    try testing.expectEqualSlices(i32, &.{ 2, 623, 420, 0x73756148, 0x6cfc4d20, 0x0072656c, 0, 0 }, w[0..8]);
+    try testing.expectEqualSlices(i32, &.{ kind, 623, 420, 0x73756148, 0x6cfc4d20, 0x0072656c, 0, 0 }, w[0..8]);
     for (w[8..]) |x| try testing.expectEqual(@as(i32, 0), x);
     // 16 bytes: the terminating 0 in the fifth word
     const full = command.encode(message(7, "\xff\xff\xff\xffbbbbccccdddd"));

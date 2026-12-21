@@ -226,6 +226,10 @@ pub const CharKind = enum(u8) {
         return k == .player or k == .net_player;
     }
 
+    pub fn isPlayerCharacter(k: CharKind) bool {
+        return k == .computer or k.isHuman();
+    }
+
     /// null: a kind without a define
     fn cName(k: CharKind) ?[:0]const u8 {
         return switch (k) {
@@ -292,6 +296,26 @@ pub const Treatment = enum(u3) {
         const first = @backingInt(Treatment.very_lax);
         const last = @backingInt(Treatment.inhuman);
         return @fromBackingInt(@as(u3, @intCast(std.math.clamp(v, first, last))));
+    }
+};
+
+pub const Crest = enum(u3) {
+    _,
+
+    pub const count = c.AI_CRESTS;
+
+    comptime {
+        std.debug.assert(count == 1 << @bitSizeOf(Crest));
+    }
+
+    pub fn fromPicture(v: i32) ?Crest {
+        const i = std.math.sub(i32, v, c.AI_CREST_PICTURE) catch return null;
+        if (i < 0 or i >= c.AI_CRESTS) return null;
+        return @fromBackingInt(@intCast(i));
+    }
+
+    pub fn picture(cr: Crest) i32 {
+        return c.AI_CREST_PICTURE + @as(i32, @backingInt(cr));
     }
 };
 
@@ -401,6 +425,14 @@ pub const Player = struct {
     pub fn netId(p: Player) NetId {
         return @fromBackingInt(@intCast(p.raw.netId));
     }
+
+    pub fn crest(p: Player) i32 {
+        return p.raw.ref54;
+    }
+
+    pub fn setCrest(p: Player, v: Crest) void {
+        p.raw.ref54 = v.picture();
+    }
 };
 
 pub const World = struct {
@@ -426,6 +458,17 @@ pub const World = struct {
             if (CharId.of(ch.id) == null or ch.netId != @backingInt(net_id)) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.isHuman()) return .{ .raw = ch };
+        }
+        return null;
+    }
+
+    pub fn crestBearer(w: World, v: Crest, p: Player) ?CharId {
+        // as lcdom.c ai_ChooseCoatOfArms disables a crest
+        for (w.chars) |*ch| {
+            const id = CharId.of(ch.id) orelse continue;
+            if (id == p.id() or ch.ref54 != v.picture()) continue;
+            const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
+            if (kind.isPlayerCharacter()) return id;
         }
         return null;
     }
@@ -462,6 +505,14 @@ pub const TestWorld = struct {
     pub fn addPlayer(t: *TestWorld, i: u16, net_id: u32) Player {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_NETPLAYER, .netId = net_id };
         return .{ .raw = &t.chars[i] };
+    }
+
+    pub fn addComputer(t: *TestWorld, i: u16, crest: Crest) void {
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_COMPUTER, .ref54 = crest.picture() };
+    }
+
+    pub fn setStoredCrest(_: *TestWorld, p: Player, v: i32) void {
+        p.raw.ref54 = v;
     }
 };
 
@@ -665,4 +716,38 @@ test "building handle: master, name" {
     try std.testing.expectEqualStrings("Gro\xdfes Haus", b.name().slice());
     // the rest of the field cleared
     try std.testing.expectEqualSlices(u8, &@as([21]u8, @splat(0)), b.raw.name[11..]);
+}
+
+test "Crest: only the AI_CRESTS pictures from AI_CREST_PICTURE" {
+    const first = c.AI_CREST_PICTURE;
+    const last = c.AI_CREST_PICTURE + c.AI_CRESTS - 1;
+    for ([_]i32{ first - 1, last + 1, 0, -1, std.math.minInt(i32), std.math.maxInt(i32) }) |v| {
+        try std.testing.expectEqual(@as(?Crest, null), Crest.fromPicture(v));
+    }
+    try std.testing.expectEqual(@as(Crest, @fromBackingInt(0)), Crest.fromPicture(first).?);
+    try std.testing.expectEqual(@as(Crest, @fromBackingInt(c.AI_CRESTS - 1)), Crest.fromPicture(last).?);
+    for (0..c.AI_CRESTS) |i| {
+        const cr: Crest = @fromBackingInt(@intCast(i));
+        try std.testing.expectEqual(cr, Crest.fromPicture(cr.picture()).?);
+    }
+}
+
+test "player handle: crest; crestBearer: another player character" {
+    const crests: [4]Crest = .{ @fromBackingInt(1), @fromBackingInt(2), @fromBackingInt(3), @fromBackingInt(4) };
+    var t: TestWorld = .{};
+    const p = t.addPlayer(0, 77);
+    const q = t.addPlayer(1, 78);
+    t.addComputer(2, crests[1]);
+    t.chars[3] = .{ .id = 3, .kind = c.AICHAR_CHILD, .ref54 = crests[2].picture() };
+    const w = t.world();
+    try std.testing.expectEqual(@as(i32, 0), p.crest());
+    p.setCrest(crests[0]);
+    try std.testing.expectEqual(crests[0].picture(), p.crest());
+    try std.testing.expectEqual(null, w.crestBearer(crests[0], p));
+    try std.testing.expectEqual(@as(?CharId, @fromBackingInt(@intCast(0))), w.crestBearer(crests[0], q));
+    try std.testing.expectEqual(@as(?CharId, @fromBackingInt(@intCast(2))), w.crestBearer(crests[1], p));
+    try std.testing.expectEqual(null, w.crestBearer(crests[2], p));
+    try std.testing.expectEqual(null, w.crestBearer(crests[3], p));
+    t.chars[2].id = @backingInt(CharId.none);
+    try std.testing.expectEqual(null, w.crestBearer(crests[1], p));
 }

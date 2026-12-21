@@ -86,6 +86,10 @@ static void tp_Run(const TPSTEP *st) {
     netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
     pcmd_RenameBuilding(b, st->text);
     return;
+  case TP_CREST:
+    netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);
+    pcmd_ChooseCrest(AI_CREST_PICTURE + st->args[0]);
+    return;
   }
   netsum_Trace("testplayer: skipped \"%s\": unknown command", line);
 }
