@@ -299,6 +299,17 @@ pub const Treatment = enum(u3) {
     }
 };
 
+pub const BankFee = struct {
+    percent: u8,
+
+    pub const min: BankFee = .{ .percent = c.AI_BANK_FEE_MIN };
+    pub const max: BankFee = .{ .percent = c.AI_BANK_FEE_MAX };
+
+    pub fn clamp(v: i32) BankFee {
+        return .{ .percent = @intCast(std.math.clamp(v, min.percent, max.percent)) };
+    }
+};
+
 pub const Crest = enum(u3) {
     _,
 
@@ -350,6 +361,7 @@ const stored_name_len = @typeInfo(@FieldType(c.AIBLD, "name")).array.len;
 
 pub const max_buildings = c.AI_MAX_BUILDINGS;
 pub const max_chars = c.AI_MAX_CHARS;
+pub const building_types = c.AI_BUILDING_TYPES;
 
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
@@ -358,6 +370,7 @@ comptime {
         std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
         std.debug.assert(@sizeOf(c.AIOBJ) == 0x43);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
+        std.debug.assert(@sizeOf(c.AIBTYPE) == 0x24d);
     }
 }
 
@@ -413,7 +426,65 @@ pub const Building = struct {
     pub fn setTreatment(b: Building, v: Treatment) void {
         b.raw.workRate = @backingInt(v);
     }
+
+    pub fn messengerFee(b: Building) i32 {
+        return cField(b.raw, "messengerFee").*;
+    }
+
+    pub fn setMessengerFee(b: Building, v: BankFee) void {
+        cField(b.raw, "messengerFee").* = v.percent;
+    }
+
+    pub fn exchangeFee(b: Building) i32 {
+        return cField(b.raw, "exchangeFee").*;
+    }
+
+    pub fn setExchangeFee(b: Building, v: BankFee) void {
+        cField(b.raw, "exchangeFee").* = v.percent;
+    }
 };
+
+/// The field `name` of the record at raw as C names it, also one in an anonymous struct or union of the record.
+fn cField(raw: anytype, comptime name: []const u8) *align(1) CFieldType(@TypeOf(raw.*), name) {
+    const offset = comptime fieldOffset(@TypeOf(raw.*), name).?;
+    return @ptrCast(@as([*]u8, @ptrCast(raw)) + offset);
+}
+
+fn CFieldType(comptime T: type, comptime name: []const u8) type {
+    const names, const types = fieldsOf(T) orelse @compileError(@typeName(T) ++ " has no field " ++ name);
+    for (names, types) |f, F| {
+        if (std.mem.eql(u8, f, name)) return F;
+        if (isAnonymous(f) and fieldsOf(F) != null and fieldOffset(F, name) != null) return CFieldType(F, name);
+    }
+    @compileError(@typeName(T) ++ " has no field " ++ name);
+}
+
+/// The offset of T's field `name` as C names it, also of one in an anonymous struct or union of T; null when T has
+/// no such field.
+fn fieldOffset(comptime T: type, name: []const u8) ?usize {
+    const names, const types = comptime fieldsOf(T) orelse return null;
+    inline for (names, types) |f, F| {
+        const offset = if (@typeInfo(T) == .@"struct") @offsetOf(T, f) else 0;
+        if (std.mem.eql(u8, f, name)) return offset;
+        if (comptime isAnonymous(f)) {
+            if (fieldOffset(F, name)) |o| return offset + o;
+        }
+    }
+    return null;
+}
+
+fn fieldsOf(comptime T: type) ?struct { []const [:0]const u8, []const type } {
+    return switch (@typeInfo(T)) {
+        .@"struct" => |s| .{ s.field_names, s.field_types },
+        .@"union" => |u| .{ u.field_names, u.field_types },
+        else => null,
+    };
+}
+
+/// translate-c's name for an anonymous struct or union member
+fn isAnonymous(field: []const u8) bool {
+    return std.mem.startsWith(u8, field, "unnamed_");
+}
 
 pub const Player = struct {
     raw: *c.AICHAR,
@@ -438,12 +509,20 @@ pub const Player = struct {
 pub const World = struct {
     buildings: []c.AIBLD,
     chars: []c.AICHAR,
+    building_types: []const c.AIBTYPE = &.{},
 
     pub fn game() World {
         return .{
             .buildings = if (c.ai_lpBuildings == null) &.{} else c.ai_lpBuildings[0..max_buildings],
             .chars = &c.ai_Chars,
+            .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
         };
+    }
+
+    pub fn isBank(w: World, b: Building) bool {
+        // as amr_b.c ai_DecideTakeCredit finds a bank: ai_BTypesPtr[type].kind
+        if (b.raw.type >= w.building_types.len) return false;
+        return w.building_types[b.raw.type].kind == c.gt_GELDLEIHE;
     }
 
     pub fn building(w: World, id: BuildingId) ?Building {
@@ -480,9 +559,10 @@ pub const World = struct {
 pub const TestWorld = struct {
     buildings: [4]c.AIBLD = @splat(.{}),
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
+    building_types: [building_types]c.AIBTYPE = @splat(.{}),
 
     pub fn world(t: *TestWorld) World {
-        return .{ .buildings = &t.buildings, .chars = &t.chars };
+        return .{ .buildings = &t.buildings, .chars = &t.chars, .building_types = &t.building_types };
     }
 
     /// Record i as a used building of type 4, owner its master too, without a name.
@@ -490,6 +570,15 @@ pub const TestWorld = struct {
         const o = if (owner) |v| @backingInt(v) else @backingInt(CharId.none);
         t.buildings[i] = .{ .type = 4, .id = id, .masterId = o, .owner = o, .wageRate = wage, .workRate = treatment };
         return .{ .raw = &t.buildings[i] };
+    }
+
+    pub fn addBank(t: *TestWorld, i: usize, id: i32, owner: ?CharId, messenger_fee: i32, exchange_fee: i32) Building {
+        const b = t.addBuilding(i, id, owner, 100, 2);
+        b.raw.type = c.gb_GELDLEIHE;
+        t.building_types[c.gb_GELDLEIHE].kind = c.gt_GELDLEIHE;
+        cField(b.raw, "messengerFee").* = messenger_fee;
+        cField(b.raw, "exchangeFee").* = exchange_fee;
+        return b;
     }
 
     pub fn setMaster(_: *TestWorld, b: Building, master: ?CharId) void {
@@ -523,17 +612,12 @@ const LayoutEntry = extern struct { name: [*:0]const u8, value: c_uint };
 extern const sim_layout: LayoutEntry;
 extern const sim_layout_count: c_uint;
 
-/// T's field `name`'s offset, null when T has no such field
-fn fieldOffset(comptime T: type, name: []const u8) ?usize {
-    inline for (@typeInfo(T).@"struct".field_names) |f| {
-        if (std.mem.eql(u8, f, name)) return @offsetOf(T, f);
-    }
-    return null;
-}
-
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
-    const records = .{ .{ "AIBLD", c.AIBLD }, .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG } };
+    const records = .{
+        .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
+        .{ "AIBTYPE", c.AIBTYPE },
+    };
     var checked: usize = 0;
     for (entries) |e| {
         const name = std.mem.span(e.name);
@@ -613,6 +697,7 @@ test "game: ai_Chars, and no buildings before a game" {
     try std.testing.expectEqual(@as(usize, 0), w.buildings.len);
     try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
+    try std.testing.expectEqual(@as(usize, 0), w.building_types.len);
 }
 
 test "Wage: only 50 .. 150" {
@@ -626,6 +711,35 @@ test "Wage: only 50 .. 150" {
     try std.testing.expectEqual(@as(u8, 120), Wage.clamp(120).percent);
     try std.testing.expectEqual(Wage.max, Wage.clamp(151));
     try std.testing.expectEqual(Wage.max, Wage.clamp(std.math.maxInt(i32)));
+}
+
+test "BankFee: clamp into AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX" {
+    try std.testing.expectEqual(@as(u8, c.AI_BANK_FEE_MIN), BankFee.min.percent);
+    try std.testing.expectEqual(@as(u8, c.AI_BANK_FEE_MAX), BankFee.max.percent);
+    try std.testing.expectEqual(BankFee.min, BankFee.clamp(std.math.minInt(i32)));
+    try std.testing.expectEqual(BankFee.min, BankFee.clamp(c.AI_BANK_FEE_MIN - 1));
+    try std.testing.expectEqual(@as(u8, c.AI_BANK_FEE_MIN + 1), BankFee.clamp(c.AI_BANK_FEE_MIN + 1).percent);
+    try std.testing.expectEqual(BankFee.max, BankFee.clamp(c.AI_BANK_FEE_MAX + 1));
+    try std.testing.expectEqual(BankFee.max, BankFee.clamp(std.math.maxInt(i32)));
+}
+
+test "building handle: a bank's fees; isBank: the class of its type" {
+    var t: TestWorld = .{};
+    const bank = t.addBank(0, 420, null, c.AI_BANK_FEE_MIN, c.AI_BANK_FEE_MAX);
+    const house = t.addBuilding(1, 421, null, 100, 2);
+    const w = t.world();
+    try std.testing.expectEqual(@as(i32, c.AI_BANK_FEE_MIN), bank.messengerFee());
+    try std.testing.expectEqual(@as(i32, c.AI_BANK_FEE_MAX), bank.exchangeFee());
+    bank.setMessengerFee(BankFee.max);
+    bank.setExchangeFee(BankFee.min);
+    try std.testing.expectEqual(@as(i32, c.AI_BANK_FEE_MAX), bank.messengerFee());
+    try std.testing.expectEqual(@as(i32, c.AI_BANK_FEE_MIN), bank.exchangeFee());
+    try std.testing.expect(w.isBank(bank));
+    try std.testing.expect(!w.isBank(house));
+    bank.raw.type = building_types;
+    try std.testing.expect(!w.isBank(bank));
+    bank.raw.type = c.gb_GELDLEIHE;
+    try std.testing.expect(!(World{ .buildings = w.buildings, .chars = w.chars }).isBank(bank));
 }
 
 test "Treatment: five values, clamp to the nearest" {

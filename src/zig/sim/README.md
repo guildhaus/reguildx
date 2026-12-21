@@ -44,9 +44,9 @@ The state changes only on arrival, on the issuing machine too.
 
 | Direction | Where | What |
 |---|---|---|
-| C calls Zig | `sim_c.zig` only | `pcmd_SetLabour`, `pcmd_RenameBuilding`, `pcmd_Arrived` |
-| Zig calls C | `boundary.zig` only | `cm_SendExSysMessage`, `netsum_Trace` |
-| Zig reads and writes C's state | `world.zig` (`ai_lpBuildings`, `ai_Chars`, through handles), `boundary.zig` (`ai_PlayerId`) | in place, no copies |
+| C calls Zig | `sim_c.zig` only | the `pcmd_*` exports |
+| Zig calls C | `boundary.zig` only | sending a message, the trace |
+| Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
 
 `command.zig`, `wire.zig`, `apply.zig` and `cmd/` never see C. They run in the tests on a `TestWorld`.

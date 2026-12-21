@@ -21,6 +21,12 @@ typedef struct
   int term;     /* 0x4, 2 .. 7 */
   int interest; /* 0x8 */
 } ORDCREDIT;
+/* a bank's fees in percent (AIBLD.messengerFee, AIBLD.exchangeFee): the fees window's sliders (lc.c
+   ai_ExchangeFeesWindow) */
+#define AI_BANK_FEE_MIN 3
+#define AI_BANK_FEE_MAX 0xf
+/* the building types: the records of Data/A_Geb.dat (ai_BTypesPtr, gm_LoadTables), AIBLD.type below it */
+#define AI_BUILDING_TYPES 0x58
 typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
   unsigned char type;  /* 0x00, index into ai_BTypesPtr */
   int id;              /* 0x01 */
@@ -95,10 +101,10 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
     struct { /* the banks (gt_GELDLEIHE) */
       int interest; /* 0x65, the interest rate its owner sets, 5 .. 0x28 (lc.c ai_CreditReleaseWindow
                        sends it as the field delta 0x65) */
-      int messengerFee; /* 0x69, the money messenger's fee in percent, 3 .. 0xf (lc.c
-                           ai_ExchangeFeesWindow sends it as the field 0x69) */
-      int exchangeFee; /* 0x6d, the exchange fee in percent, 3 .. 0xf (lc.c ai_ExchangeWindow takes it
-                          of the exchanged value) */
+      int messengerFee; /* 0x69, the money messenger's fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX
+                           (lc.c ai_ExchangeFeesWindow sets it, the port's: by the player command pcmd_SetBankFees) */
+      int exchangeFee; /* 0x6d, the exchange fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX (lc.c
+                          ai_ExchangeWindow takes it of the exchanged value; set as messengerFee) */
       ORDCREDIT credits[3]; /* 0x71, the credit offers kept for the player (gm_GetCreditOffers) */
     };
     struct { /* the houses (gt_WOHNUNG, gb_HAUS .. gb_PALAZZO) */

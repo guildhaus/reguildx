@@ -16,13 +16,16 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AIBLD),          SIM_FIELD(AIBLD, type),     SIM_FIELD(AIBLD, id),      SIM_FIELD(AIBLD, name),
     SIM_FIELD(AIBLD, masterId), SIM_FIELD(AIBLD, owner),
     SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, workRate), SIM_FIELD(AIBLD, objList), SIM_FIELD(AIBLD, object),
+    SIM_FIELD(AIBLD, messengerFee), SIM_FIELD(AIBLD, exchangeFee),
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
     SIM_FIELD(AICHAR, ref54), SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, money),
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
     SIM_FIELD(AIOBJ, next),
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
+    SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
 AICHAR ai_Chars[768];
 AIBLD *ai_lpBuildings;
+AIBTYPE *ai_BTypesPtr;

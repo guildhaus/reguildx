@@ -16,18 +16,21 @@ const NetId = world.NetId;
 pub const Labour = @import("cmd/labour.zig");
 pub const RenameBuilding = @import("cmd/rename_building.zig");
 pub const ChooseCrest = @import("cmd/choose_crest.zig");
+pub const BankFees = @import("cmd/bank_fees.zig");
 
 /// The commands' numbers on the wire: never reuse or reorder one.
 pub const Kind = enum(i32) {
     labour = 1,
     rename_building,
     choose_crest,
+    bank_fees,
 };
 
 pub const Command = union(Kind) {
     labour: Labour,
     rename_building: RenameBuilding,
     choose_crest: ChooseCrest,
+    bank_fees: BankFees,
 };
 
 pub const Message = struct {
@@ -93,6 +96,7 @@ test {
     _ = Labour;
     _ = RenameBuilding;
     _ = ChooseCrest;
+    _ = BankFees;
 }
 
 test "decode: refuses an unknown command and a message without its header" {

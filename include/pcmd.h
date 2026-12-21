@@ -29,6 +29,10 @@ int pcmd_RenameBuilding(struct AIBLD *bld, const char *name);
    (also for a value that is no crest) */
 int pcmd_ChooseCrest(int crest);
 
+/* the money lender's fees window's command: the fees of the bank bld in percent (taken into AI_BANK_FEE_MIN ..
+   AI_BANK_FEE_MAX); the send slot, -1: none */
+int pcmd_SetBankFees(struct AIBLD *bld, int messengerFee, int exchangeFee);
+
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
    machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command does not apply) */
 int pcmd_Arrived(const struct G17SYSMSG *m);

@@ -205,7 +205,7 @@ void gm_InitBuildingTables(void) {
 
   memset(gm_ClassBuildingTbl, 0, 0x64);
   for (i = 0; i < 0x2dc; i++)
-    gm_GoodBld[i] = 0x58;
+    gm_GoodBld[i] = AI_BUILDING_TYPES;
   run = 0;
   len = 0;
   gm_ClassBuildingTbl[8] = 0x2f;
@@ -218,14 +218,14 @@ void gm_InitBuildingTables(void) {
   gm_ClassBuildingTbl[11] = 0x17;
   gm_ClassBuildingTbl[12] = 0x35;
   gm_ClassBuildingTbl[9] = 0x14;
-  cur = 0x58;
-  for (i = 0; i < 0x58; i++) {
+  cur = AI_BUILDING_TYPES;
+  for (i = 0; i < AI_BUILDING_TYPES; i++) {
     bt = &ai_BTypesPtr[i];
     kind = bt->kind;
     if (kind != cur) {
       run = 0;
       cur = kind;
-      for (len = 0; i + len < 0x58 && ai_BTypesPtr[i + len].kind == kind; len++)
+      for (len = 0; i + len < AI_BUILDING_TYPES && ai_BTypesPtr[i + len].kind == kind; len++)
         ;
     } else {
       run++;
@@ -237,7 +237,7 @@ void gm_InitBuildingTables(void) {
           u = *slot & 0x7fff;
           base = gm_ClassBuildingTbl[ai_Goods[u].cls];
           kind2 = ai_BTypesPtr[base].kind;
-          for (cnt = 0; base + cnt < 0x58 && ai_BTypesPtr[base + cnt].kind == kind2; cnt++)
+          for (cnt = 0; base + cnt < AI_BUILDING_TYPES && ai_BTypesPtr[base + cnt].kind == kind2; cnt++)
             ;
           base += cnt * run / len;
           if (base < gm_GoodBld[u])
@@ -247,7 +247,7 @@ void gm_InitBuildingTables(void) {
     }
   }
   for (i = 0; i < 0x2dc; i++) {
-    if (gm_GoodBld[i] == 0x58)
+    if (gm_GoodBld[i] == AI_BUILDING_TYPES)
       gm_GoodBld[i] = gm_ClassBuildingTbl[ai_Goods[i].cls];
   }
 }
@@ -272,7 +272,7 @@ int gm_LoadTables(char *root) {
     memcpy(gm_StockBlocks_abu7[i].goods, gm_DefaultStock,
            sizeof(gm_StockBlocks_abu7[i].goods));
   }
-  ai_BTypesPtr = (AIBTYPE *)mem_Alloc(0x58 * sizeof(AIBTYPE), "f3_gm:lpGebaeudePROT");
+  ai_BTypesPtr = (AIBTYPE *)mem_Alloc(AI_BUILDING_TYPES * sizeof(AIBTYPE), "f3_gm:lpGebaeudePROT");
   if (ai_BTypesPtr == 0)
     return -1;
   ai_lpBuildings = mem_Alloc(AI_MAX_BUILDINGS * sizeof(AIBLD), "f3_gm:lpGebaeudeINST");
@@ -283,7 +283,7 @@ int gm_LoadTables(char *root) {
   f = fopen(path, "rb");
   if (f == 0)
     return -3;
-  fread(ai_BTypesPtr, sizeof(AIBTYPE), 0x58, f);
+  fread(ai_BTypesPtr, sizeof(AIBTYPE), AI_BUILDING_TYPES, f);
   fclose(f);
   ai_Goods = (AIGOOD *)mem_Alloc(0x2dc * sizeof(AIGOOD), "f3_gm:lpObjektePROT");
   if (ai_Goods == 0)
@@ -300,7 +300,7 @@ int gm_LoadTables(char *root) {
   fclose(f);
   gm_InitBuildingTables();
   gm_ResetCharacters();
-  for (i = 0; i < 0x58; i++) {
+  for (i = 0; i < AI_BUILDING_TYPES; i++) {
     cnt = 0;
     for (n = 0; n < 0x40; n++) {
       u = ai_BTypesPtr[i].objs[n];

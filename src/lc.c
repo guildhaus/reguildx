@@ -151,6 +151,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "rt.h"
 #include "gfx.h"
 #include "cm.h"
+#include "pcmd.h" /* the port's player commands as inputs */
 #include "ahm.h"
 #include "menu.h"
 #include "sv.h"
@@ -8432,8 +8433,10 @@ void ai_ExchangeWindow(AIBLD *bank) {
 }
 /* 0x59d2d0, the money lender's exchange fees window "..geldleihe_WechselGebuehren" (320 B): the window, the
    text 0x1908, the two counters 0x475b80 (the text 0x1907 and the next text id) and the sliders 0x475cb0
-   (3, 0xf, bank->messengerFee / bank->exchangeFee); the pump 0x5309a0 (0x677c7); on select 0x4c3ba0 (bank,
-   bank->id), 0x4c3c00 (4, 1, 0x69, &fee), 0x4c3c00 (4, 1, 0x6d, &exchange), 0x4c49a0; 0x4758f0 at the end */
+   (AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX, bank->messengerFee / bank->exchangeFee); the pump 0x5309a0 (0x677c7); on
+   select the fees (the port's: the player command pcmd_SetBankFees, sent when a fee changed, refused unless the
+   issuer owns the bank; the original: the field deltas 0x69 / 0x6d, which add the values to the fees); 0x4758f0 at
+   the end */
 
 void ai_ExchangeFeesWindow(AIBLD *bank) {
   int win;
@@ -8449,8 +8452,8 @@ void ai_ExchangeFeesWindow(AIBLD *bank) {
   text = io_PrintText(TXT_MN_GELDWECHSEL_GEBER_OPTIONEN + 1);
   exchangeCtl = d2_GetWinObj(win, 1, text);
   feeCtl = d2_GetWinObj(win, 1, text + 1);
-  d2_SetObjValue(feeCtl, 3, 0xf, bank->messengerFee);
-  d2_SetObjValue(exchangeCtl, 3, 0xf, bank->exchangeFee);
+  d2_SetObjValue(feeCtl, AI_BANK_FEE_MIN, AI_BANK_FEE_MAX, bank->messengerFee);
+  d2_SetObjValue(exchangeCtl, AI_BANK_FEE_MIN, AI_BANK_FEE_MAX, bank->exchangeFee);
   for (;;) {
     if (sv_RunFrame(ai_ExchangeFeesWindow, 0x677c7) == 0) {
       d2_CloseView(win);
@@ -8461,10 +8464,9 @@ void ai_ExchangeFeesWindow(AIBLD *bank) {
     if (d2_ClickId == D2CLICK_TEXT) {
       int fee = d2_GetObjValue(feeCtl);
       int exchange = d2_GetObjValue(exchangeCtl);
-      cm_BeginFieldBlock(bank, bank->id);
-      cm_AddFieldDelta(4, 1, 0x69, &fee);
-      cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, exchangeFee), &exchange);
-      cm_SendFieldDeltas();
+      /* the port's: the fees as the player's command (pcmd.h) */
+      if (fee != bank->messengerFee || exchange != bank->exchangeFee)
+        pcmd_SetBankFees(bank, fee, exchange);
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {
       sv_PopRequest = 1;
