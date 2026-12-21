@@ -17,6 +17,7 @@ pub const Labour = @import("cmd/labour.zig");
 pub const RenameBuilding = @import("cmd/rename_building.zig");
 pub const ChooseCrest = @import("cmd/choose_crest.zig");
 pub const BankFees = @import("cmd/bank_fees.zig");
+pub const BankInterest = @import("cmd/bank_interest.zig");
 
 /// The commands' numbers on the wire: never reuse or reorder one.
 pub const Kind = enum(i32) {
@@ -24,6 +25,7 @@ pub const Kind = enum(i32) {
     rename_building,
     choose_crest,
     bank_fees,
+    bank_interest,
 };
 
 pub const Command = union(Kind) {
@@ -31,6 +33,7 @@ pub const Command = union(Kind) {
     rename_building: RenameBuilding,
     choose_crest: ChooseCrest,
     bank_fees: BankFees,
+    bank_interest: BankInterest,
 };
 
 pub const Message = struct {
@@ -97,6 +100,7 @@ test {
     _ = RenameBuilding;
     _ = ChooseCrest;
     _ = BankFees;
+    _ = BankInterest;
 }
 
 test "decode: refuses an unknown command and a message without its header" {

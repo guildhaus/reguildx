@@ -16,7 +16,8 @@ typedef struct TPSTEP {
   char text[TP_MAX_TEXT + 1]; /* the text argument, 0-terminated */
 } TPSTEP;
 
-enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5 }; /* testplay.zig commands, in its order */
+/* testplay.zig commands, in its order */
+enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP_INTEREST = 6 };
 
 /* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */
 void tp_Configure(const char *file);

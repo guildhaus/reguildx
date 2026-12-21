@@ -79,6 +79,7 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_NAME:
   case TP_FEES:
+  case TP_INTEREST:
     b = tp_OwnBuilding(st->args[0], st->args[1]);
     if (b == 0) {
       netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
@@ -87,8 +88,10 @@ static void tp_Run(const TPSTEP *st) {
     netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
     if (st->cmd == TP_NAME)
       pcmd_RenameBuilding(b, st->text);
-    else
+    else if (st->cmd == TP_FEES)
       pcmd_SetBankFees(b, st->args[2], st->args[3]);
+    else
+      pcmd_SetBankInterest(b, st->args[2]);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

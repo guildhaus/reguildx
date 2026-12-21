@@ -3,7 +3,8 @@
 # (paths from the run directory zig-out/run); the WAGE 99.3 and FLY lines are skipped on purpose (no such building, no such command),
 # the NAME of 17 bytes is not issued (too long for a building name), nor the CREST 8 (no such crest); the CREST 1 is
 # refused (player 1 bears it; the computers bear the other six), the CREST 0 applied unchanged (its own); the FEES
-# 4.0 is refused (the residence is no bank), the FEES 15.0 skipped (the player owns no bank, building type 15)
+# 4.0 is refused (the residence is no bank), the FEES 15.0 skipped (the player owns no bank, building type 15); the
+# INTEREST 4.0 is refused (no bank), the INTEREST 15.0 skipped (no bank)
 year 0 07:00 WAGE 4.0 120
 year 0 09:00 TREATMENT 4.0 4
 year 0 10:00 WAGE 99.3 80
@@ -16,6 +17,8 @@ year 0 13:15 CREST 0
 year 0 13:30 CREST 8
 year 0 14:00 FEES 4.0 5 10
 year 0 14:30 FEES 15.0 5 10
+year 0 14:40 INTEREST 4.0 12
+year 0 14:50 INTEREST 15.0 12
 year 0 15:00 TREATMENT 4.0 0
 year 1 08:00 WAGE 4.0 150
 year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\""

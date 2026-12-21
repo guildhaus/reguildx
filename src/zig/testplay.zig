@@ -24,6 +24,8 @@
 //!   CREST <n>                      the player's crest, 0 .. AI_CRESTS - 1 (the picture AI_CREST_PICTURE + n)
 //!   FEES <type>.<n> <messenger> <exchange>  the bank's fees in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX (the
 //!                                  money lender's fees window)
+//!   INTEREST <type>.<n> <percent>  the bank's interest rate, AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX (the money
+//!                                  lender's credit release window)
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -35,6 +37,7 @@
 //!   year 0 10:00 NAME 4.0 "Haus M\xfcller"
 //!   year 0 13:00 CREST 5
 //!   year 0 14:00 FEES 15.0 5 10
+//!   year 0 14:30 INTEREST 15.0 12
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -55,6 +58,7 @@ pub const commands = [_]Command{
     .{ .name = "NAME", .sig = "bt" },
     .{ .name = "CREST", .sig = "v" },
     .{ .name = "FEES", .sig = "bvv" },
+    .{ .name = "INTEREST", .sig = "bv" },
 };
 
 pub const max_steps = 256;

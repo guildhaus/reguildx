@@ -7716,11 +7716,12 @@ void ai_BorrowerLoansWindow(AIBLD *bank, int borrower) {
 }
 /* 0x59b880, the money lender's credit release window "locations\geldleihe\geldleihe_KreditFreigabe" of the bank
    bank (587 B), for its owner: the texts 0x18e5 and 0x18e6 (the object name of the own player slot's money good),
-   whose two objects are the interest slider (5 .. 0x28, at the bank's interest) and the money slider (up to the
-   owner's money, at the money the bank's stock holds, both in the own player slot's money); while the frame pump
-   runs, sv_PendingMoney shows the stock minus the chosen sum; the button 0 moves the difference between the
-   owner and the bank (cm_SendMoveGoods), sends the new interest as the bank's field 0x65 and closes it; a right
-   click or the button 1 closes it */
+   whose two objects are the interest slider (AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX, at the bank's
+   interest) and the money slider (up to the owner's money, at the money the bank's stock holds, both in the own
+   player slot's money); while the frame pump runs, sv_PendingMoney shows the stock minus the chosen sum; the
+   button 0 moves the difference between the owner and the bank (cm_SendMoveGoods), sets the new interest (the
+   port's: the player command pcmd_SetBankInterest, sent when it changed, refused unless the issuer owns the bank;
+   the original: the field delta 0x65) and closes it; a right click or the button 1 closes it */
 
 void ai_CreditReleaseWindow(AIBLD *bank) {
   int value;
@@ -7742,7 +7743,7 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
                           TXT_OBJ_KEIN_OBJEKT_NAME);
   interestCtl = d2_GetWinObj(win, 2, text);
   moneyCtl = d2_GetWinObj(win, 2, text + 1);
-  d2_SetObjValue(interestCtl, 5, 0x28, bank->interest);
+  d2_SetObjValue(interestCtl, AI_BANK_INTEREST_MIN, AI_BANK_INTEREST_MAX, bank->interest);
   own = gm_GetGoodsValue(&ai_Chars[bank->owner]);
   d2_SetObjValue(moneyCtl, 0, gm_ConvertMoney(own, ai_OwnPlayer),
                  gm_ConvertMoney(stock, ai_OwnPlayer));
@@ -7761,9 +7762,9 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
         cm_SendMoveGoods(ai_Chars[bank->owner].netId, bank->id, ai_OwnPlayer,
                          stock - value);
       value = d2_GetObjValue(interestCtl);
-      cm_BeginFieldBlock(bank, bank->id);
-      cm_AddFieldDelta(4, 1, 0x65, &value);
-      cm_SendFieldDeltas();
+      /* the port's: the interest as the player's command (pcmd.h) */
+      if (value != bank->interest)
+        pcmd_SetBankInterest(bank, value);
       sv_PopRequest = 1;
     }
   }

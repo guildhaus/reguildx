@@ -25,6 +25,10 @@ typedef struct
    ai_ExchangeFeesWindow) */
 #define AI_BANK_FEE_MIN 3
 #define AI_BANK_FEE_MAX 0xf
+/* a bank's interest rate in percent (AIBLD.interest): the credit release window's slider (lc.c
+   ai_CreditReleaseWindow) */
+#define AI_BANK_INTEREST_MIN 5
+#define AI_BANK_INTEREST_MAX 0x28
 /* the building types: the records of Data/A_Geb.dat (ai_BTypesPtr, gm_LoadTables), AIBLD.type below it */
 #define AI_BUILDING_TYPES 0x58
 typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
@@ -99,8 +103,9 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
                    the end of the day (gm_EndDayIncomes) */
     };
     struct { /* the banks (gt_GELDLEIHE) */
-      int interest; /* 0x65, the interest rate its owner sets, 5 .. 0x28 (lc.c ai_CreditReleaseWindow
-                       sends it as the field delta 0x65) */
+      int interest; /* 0x65, the interest rate its owner sets, AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX
+                       (lc.c ai_CreditReleaseWindow sets it, the port's: by the player command
+                       pcmd_SetBankInterest) */
       int messengerFee; /* 0x69, the money messenger's fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX
                            (lc.c ai_ExchangeFeesWindow sets it, the port's: by the player command pcmd_SetBankFees) */
       int exchangeFee; /* 0x6d, the exchange fee in percent, AI_BANK_FEE_MIN .. AI_BANK_FEE_MAX (lc.c

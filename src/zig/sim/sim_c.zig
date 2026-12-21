@@ -58,6 +58,18 @@ export fn pcmd_SetBankFees(bld: ?*boundary.CBuilding, messenger_fee: c_int, exch
     return boundary.sendCommand(&command.encode(m));
 }
 
+export fn pcmd_SetBankInterest(bld: ?*boundary.CBuilding, interest: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const id = @backingInt(b.id());
+    boundary.trace("pcmd: issue bank interest building %d interest %d", @as(c_int, id), interest);
+    const me = boundary.localPlayer() orelse return -1;
+    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .bank_interest = .{
+        .building = b.id(),
+        .interest = world.BankInterest.clamp(interest),
+    } } };
+    return boundary.sendCommand(&command.encode(m));
+}
+
 /// below 0: unchanged; the rest taken into the range
 fn requested(comptime T: type, v: c_int) ?T {
     return if (v < 0) null else T.clamp(v);

@@ -310,6 +310,17 @@ pub const BankFee = struct {
     }
 };
 
+pub const BankInterest = struct {
+    percent: u8,
+
+    pub const min: BankInterest = .{ .percent = c.AI_BANK_INTEREST_MIN };
+    pub const max: BankInterest = .{ .percent = c.AI_BANK_INTEREST_MAX };
+
+    pub fn clamp(v: i32) BankInterest {
+        return .{ .percent = @intCast(std.math.clamp(v, min.percent, max.percent)) };
+    }
+};
+
 pub const Crest = enum(u3) {
     _,
 
@@ -441,6 +452,14 @@ pub const Building = struct {
 
     pub fn setExchangeFee(b: Building, v: BankFee) void {
         cField(b.raw, "exchangeFee").* = v.percent;
+    }
+
+    pub fn interest(b: Building) i32 {
+        return cField(b.raw, "interest").*;
+    }
+
+    pub fn setInterest(b: Building, v: BankInterest) void {
+        cField(b.raw, "interest").* = v.percent;
     }
 };
 
@@ -740,6 +759,25 @@ test "building handle: a bank's fees; isBank: the class of its type" {
     try std.testing.expect(!w.isBank(bank));
     bank.raw.type = c.gb_GELDLEIHE;
     try std.testing.expect(!(World{ .buildings = w.buildings, .chars = w.chars }).isBank(bank));
+}
+
+test "BankInterest: clamp into AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX" {
+    try std.testing.expectEqual(@as(u8, c.AI_BANK_INTEREST_MIN), BankInterest.min.percent);
+    try std.testing.expectEqual(@as(u8, c.AI_BANK_INTEREST_MAX), BankInterest.max.percent);
+    try std.testing.expectEqual(BankInterest.min, BankInterest.clamp(std.math.minInt(i32)));
+    try std.testing.expectEqual(BankInterest.min, BankInterest.clamp(c.AI_BANK_INTEREST_MIN - 1));
+    try std.testing.expectEqual(@as(u8, c.AI_BANK_INTEREST_MIN + 1), BankInterest.clamp(c.AI_BANK_INTEREST_MIN + 1).percent);
+    try std.testing.expectEqual(BankInterest.max, BankInterest.clamp(c.AI_BANK_INTEREST_MAX + 1));
+    try std.testing.expectEqual(BankInterest.max, BankInterest.clamp(std.math.maxInt(i32)));
+}
+
+test "building handle: a bank's interest" {
+    var t: TestWorld = .{};
+    const bank = t.addBank(0, 420, null, c.AI_BANK_FEE_MIN, c.AI_BANK_FEE_MAX);
+    bank.setInterest(BankInterest.max);
+    try std.testing.expectEqual(@as(i32, c.AI_BANK_INTEREST_MAX), bank.interest());
+    bank.setInterest(BankInterest.min);
+    try std.testing.expectEqual(@as(i32, c.AI_BANK_INTEREST_MIN), bank.interest());
 }
 
 test "Treatment: five values, clamp to the nearest" {
