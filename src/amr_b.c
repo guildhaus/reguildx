@@ -1041,7 +1041,8 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     best = 0;
     bl = ai_lpBuildings;
     for (i = 0; i < 0x100; i++, bl++) {
-      if (bl->type && bl->masterId == p->id && !(bl->flags5a & 0x45) &&
+      if (bl->type && bl->masterId == p->id &&
+          !he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE) &&
           ((1 << ai_BTypesPtr[bl->type].kind) & AI_REPAIR_KINDS) &&
           bl->level < d) {
         d = bl->level;
@@ -1309,7 +1310,8 @@ found:
   s2.arg = 0;
   if (o1->kind == 0) {
     h = p->bld2;
-    if (h != 0 && ai_BTypesPtr[h->type].kind == gt_WOHNUNG && (h->flags5a & 0x41) == 0) {
+    if (h != 0 && ai_BTypesPtr[h->type].kind == gt_WOHNUNG &&
+        he_BuildingMarks(h, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE) == 0) {
       t = ai_BTypesPtr[h->type].level;
       if (t < 2 || t == gb_ARBEITERUNTERKUNFT_GROSS) {
         int price;
@@ -1547,7 +1549,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return 0;
   for (i = 0; i < 0x100; i++) {
     bl = &ai_lpBuildings[i];
-    if (bl->type && bl->owner == p->id && !(bl->flags5a & 0x41)) {
+    if (bl->type && bl->owner == p->id && !he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE)) {
       bt = &AI_BTX[bl->type];
       if (bt->level < bt->maxLevel) {
         k = gm_BuildingJob(bt->kind);
@@ -3885,7 +3887,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       continue;
     fl =
         rec->flags5a; /* the original tests fl again below (no threading of the first test) */
-    if (rec->flags5a & 0x45)
+    if (he_BuildingMarks(rec, AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE))
       continue;
     lvl = rec->level;
     if (lvl < 0x50 && (best == 0 || best->level > lvl))
@@ -3894,11 +3896,11 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       continue;
     if (k == gb_ARBEITERUNTERKUNFT_MITTEL) {
       count[1]++;
-      if (!(fl & 0x45))
+      if (!(fl & (AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE)))
         spare[1] = rec;
     } else {
       count[0]++;
-      if (!(fl & 0x45))
+      if (!(fl & (AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE)))
         spare[0] = rec;
     }
   }
@@ -4118,7 +4120,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       return r;
     }
   }
-  if (y->flags5a & 0x41)
+  if (he_BuildingMarks(y, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
     return 0;
   ord_GetStatistics(&d);
   if (y->type == gb_VERWALTUNGSHAUS) {
@@ -4240,7 +4242,7 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       return r;
     }
   }
-  if (y->flags5a & 0x41)
+  if (he_BuildingMarks(y, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
     return 0;
   ord_GetStatistics(&d);
   if (y->type == gb_GEFAENGNIS) {
@@ -4348,11 +4350,11 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       continue;
     if (rec->type == gb_BRUNNEN) {
       cnt[1]++;
-      if (!(rec->flags5a & 0x41))
+      if (!he_BuildingMarks(rec, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
         best[1] = rec;
     } else {
       cnt[0]++;
-      if (!(rec->flags5a & 0x41))
+      if (!he_BuildingMarks(rec, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
         best[0] = rec;
     }
   }
@@ -5475,7 +5477,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x39;
   }
   t = &ai_BTypesPtr[bl->type];
-  if (bl->flags5a & 0x45)
+  if (he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_REPAIR | AIBLD_FL_UPGRADE))
     return 0;
   if (t->level >= t->maxLevel)
     return 0;

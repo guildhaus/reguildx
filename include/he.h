@@ -39,6 +39,7 @@ int he_FindFigurePlace(
     int *
         scene); /* 0x55eba0, 1 with the building, object and scene where the character is, 0: none */
 int he_SetEventHandlers(int type, HEHANDLER alloc, HEHANDLER run);
+int he_BuildingMarks(struct AIBLD *b, int marks); /* the port's (he_c.c) */
 int he_FreeOldestSlot(void);
 #ifdef REGUILD_TARGET_tl /* the TL's x / y are shorts (he_OpenEventSlot tl:0x52bdde reads them with movsx word) */
 int he_OpenEventSlot(struct AIJOB *ev, short x, short y, char *form, int pic);

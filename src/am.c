@@ -102,7 +102,7 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
       t = bld->type;
       if ((unsigned char)ai_BTypesPtr[t].level >= 3)
         return 0;
-      if (bld->flags5a & 0x41)
+      if (he_BuildingMarks(bld, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
         return 0;
       s2.ref = t + 1;
       s2.arg = 1;
@@ -643,7 +643,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (he_FindEvent(2, 0, HE_GEBAEUDE_BAUEN, 2, p->id))
     return 0;
   if (bl) {
-    if ((unsigned char)ai_BTypesPtr[bl->type].level >= 3 || (bl->flags5a & 0x41))
+    if ((unsigned char)ai_BTypesPtr[bl->type].level >= 3 || he_BuildingMarks(bl, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE))
       return 0;
     t = bl->type + 1;
     L.s2.ref = t;

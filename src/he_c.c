@@ -3595,6 +3595,27 @@ void he_RunRepair(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
+/* the port's: an upgrade event of the building b on this machine other than self, 0 when none */
+static AIJOB *he_UpgradeEventOf(AIBLD *b, AIJOB *self) {
+  int i;
+
+  for (i = 0; i <= he_EventTop; i++)
+    if (&he_Evts[i] != self && (unsigned char)he_Evts[i].kind == HE_GEB_UPGRADEN && he_Evts[i].from == b->id)
+      return &he_Evts[i];
+  return 0;
+}
+/* the port's: the marks of `marks` the building b has (AIBLD.flags5a), AIBLD_FL_UPGRADE also while an upgrade event
+   of b on this machine waits for its mark's message. The original's he_AllocUpgrade set the mark on its own copy
+   ahead of the message, and the event is private, so the other machines' state differed until it arrived; only the
+   message sets it now, and this keeps what the early mark guarded on the event's machine: the AI's decisions that
+   skip a building at work (am.c, amr_b.c) */
+int he_BuildingMarks(AIBLD *b, int marks) {
+  int m = b->flags5a & marks;
+
+  if ((marks & AIBLD_FL_UPGRADE) != 0 && he_UpgradeEventOf(b, 0) != 0)
+    m |= AIBLD_FL_UPGRADE;
+  return m;
+}
 /* 0x55b720, the allocation handler of the building event 0x1e (run handler he_RunUpgrade, which clears the mark
    and tells the master; reasoned: the upgrade to the next building type): started and due now; without the
    building (AIJOB.bldId) the event is freed; it lasts 30 minutes with gm_AllowAll, else a day per v243 the next
@@ -3621,12 +3642,12 @@ void he_AllocUpgrade(AIJOB *e) {
   } else
     gm_AddTime(&e->end, 0, 30, 0);
   e->from = b->id;
-  if ((b->flags5a & 0x40) != 0) {
+  /* the port's: an earlier upgrade event of b whose mark has not arrived yet counts as the mark (he_BuildingMarks) */
+  if ((b->flags5a & AIBLD_FL_UPGRADE) != 0 || he_UpgradeEventOf(b, e) != 0) {
     he_FreeEvent(e);
     return;
   }
-  b->flags5a |= 0x40;
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x40, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, AIBLD_FL_UPGRADE, 0);
 }
 /* 0x55b830, the run handler of the building event 0x1e (allocated by he_AllocUpgrade). Stage 0: without the
    building (AIJOB.bldId) the event is freed; a player's event character (kind 6) gets the news 0x17e7 about the
@@ -3666,7 +3687,7 @@ void he_RunUpgrade(AIJOB *e) {
         }
       }
       cm_SendUpgradeDone(b->id);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x40);
+      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, AIBLD_FL_UPGRADE);
     }
     he_FreeEvent(e);
     return;
@@ -3674,7 +3695,7 @@ void he_RunUpgrade(AIJOB *e) {
   case -1:
     at = gm_BuildQuery(1, 1, e->bldId);
     if (at != 0)
-      cm_SendSetField(at->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x40);
+      cm_SendSetField(at->id, AI_FIELD(AIBLD, flags5a), 2, 0, AIBLD_FL_UPGRADE);
     he_FreeEvent(e);
     return;
   }
