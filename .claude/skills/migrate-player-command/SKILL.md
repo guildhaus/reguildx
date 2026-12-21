@@ -58,6 +58,11 @@ unchanged); `ApplyError`, `Effect` (what was before), `apply`; `writeRefused`, `
 round trip, refuses garbage, apply, refusals change nothing, the trace lines).
 
 `apply` reads only state equal on every machine: no interface, selection, scene, local player, local AI or `rand()`.
+`zig build test` fails, naming the file and line (`src/zig/sim/cmd_rules.zig`, the list in `README.md`), when a
+file of `cmd/`, its tests too, imports anything but `std`, `world.zig`, `wire.zig`, `command.zig`, `apply.zig`,
+uses C (`@cImport`, `extern`, ...), reaches past the handles (`.raw`, a field of `World` or `TestWorld`), reads
+the machine (`std.time`, `std.fs`, ...) or draws (`rand`, `std.Random`, `std.crypto`). A test that needs to set
+up or compare a record gets a `TestWorld` helper in `world.zig` (`setOwner`, `setListHolder`, `objectsBytes`, ...).
 
 Then in `command.zig` append the kind to `Kind` (never reorder or reuse a number) and the line to `Command`. Shared
 wire pieces go to `wire.zig`.

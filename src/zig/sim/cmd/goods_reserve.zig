@@ -104,18 +104,18 @@ test "decode: refuses garbage" {
 const p623: world.NetId = @fromBackingInt(@intCast(623));
 const p624: world.NetId = @fromBackingInt(@intCast(624));
 
-fn storeWorld(t: *world.TestWorld) struct { w: world.World, own: world.Object } {
+fn storeWorld(t: *world.TestWorld) struct { w: world.World, own: world.Object, house: world.Building } {
     const s = sim_apply.testWorld(t);
     t.classifyHouses();
     _ = t.addStore(0, 800, s.b428);
     _ = t.addStore(1, 801, s.b420);
     const by_char = t.addStore(2, 802, s.b428);
-    by_char.raw.ownerId = 624;
+    t.setListHolder(by_char, 624);
     const own = t.addGoods(3, 900, 800);
     _ = t.addGoods(4, 901, 801);
     _ = t.addGoods(5, 902, 428);
     _ = t.addGoods(6, 903, 802);
-    return .{ .w = t.world(), .own = own };
+    return .{ .w = t.world(), .own = own, .house = s.b428 };
 }
 
 test "apply: sets the reserve of goods in a store of a building the player works" {
@@ -134,7 +134,7 @@ test "apply: sets the reserve of goods in a store of a building the player works
 test "apply: refusals change nothing" {
     var t: world.TestWorld = .{};
     const s = storeWorld(&t);
-    const before = std.mem.toBytes(t.objects);
+    const before = t.objectsBytes();
     try testing.expectError(error.NoPlayer, sim_apply.apply(&s.w, @fromBackingInt(@intCast(999)), set(900, all)));
     try testing.expectError(error.NoObject, sim_apply.apply(&s.w, p624, set(999, all)));
     // the same bytes of goods outside a store, and of a store itself, are no reserve
@@ -144,9 +144,9 @@ test "apply: refusals change nothing" {
     // another player's store; the player's house once it has no owner
     try testing.expectError(error.NotWorker, sim_apply.apply(&s.w, p623, set(900, all)));
     try testing.expectError(error.NotWorker, sim_apply.apply(&s.w, p624, set(901, all)));
-    t.buildings[1].owner = @backingInt(world.CharId.none);
+    t.setOwner(s.house, null);
     try testing.expectError(error.NotWorker, sim_apply.apply(&s.w, p624, set(900, all)));
-    try testing.expectEqualSlices(u8, &before, &std.mem.toBytes(t.objects));
+    try testing.expectEqualSlices(u8, &before, &t.objectsBytes());
 }
 
 test "the trace lines" {

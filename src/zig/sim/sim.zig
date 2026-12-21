@@ -7,6 +7,7 @@ pub const command = @import("command.zig");
 pub const apply = @import("apply.zig");
 pub const boundary = @import("boundary.zig");
 pub const wire = @import("wire.zig");
+const cmd_rules = @import("cmd_rules.zig");
 
 test {
     _ = world;
@@ -14,4 +15,5 @@ test {
     _ = apply;
     _ = boundary;
     _ = wire;
+    _ = cmd_rules;
 }

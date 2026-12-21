@@ -18,6 +18,7 @@ it on arrival, so all machines change their state alike. The server keeps its ow
 | `wire.zig` | The wire pieces commands share: `Words` (31 `i32`), `DecodeError`, `keep`, the name packing | no |
 | `apply.zig` | Looks up the issuing player and lets the command apply itself; `ApplyError` and `Effect` built from the commands | no |
 | `cmd/*.zig` | One command each: its fields, wire format (`arg_count`, `encode`, `decode`), rule (`ApplyError`, `Effect`, `apply`), trace lines (`writeRefused`, `writeApplied`) and tests | no |
+| `cmd_rules.zig` | The test of the commands' rule on the source of `cmd/` (below) | no |
 | `sim.zig` | The root of the tests (`zig build test`), everything but the roots and `arrive.zig` | no |
 | `game_c.h` | The C headers translated for the sim (`ai.h`, `amt.h`, `cm.h`, `netsum.h`) | — |
 | `world_test.c` | The record layouts as the C compiler sees them, compared by a test in `world.zig` | — |
@@ -33,6 +34,15 @@ A new command is a file in `cmd/` and one line each in `command.Kind` and `comma
 
 Rules a command's `apply` follows: it reads only state that is the same on every machine (no interface, selection,
 scene, local player or local AI) and draws only from the simulation's generator.
+
+The test `cmd_rules.zig` checks every file of `cmd/` (the build lists the folder, so a new file is checked) and
+names the file and line of each break: it imports only `std`, `world.zig`, `wire.zig`, `command.zig`,
+`apply.zig` (not `game_c`, `boundary.zig`); no `@cImport`, `@extern`, `extern`, `export`, `@embedFile`; no
+`.raw` and no field of `World` or `TestWorld` (the C records and arrays behind the handles); no `std` part that
+reads the machine (`time`, `fs`, `process`, `Io.Clock`, ...) and no generator of its own (`rand`, `random`,
+`std.Random`, `std.crypto`). Tests in `cmd/` included: they set up a `TestWorld` through its helpers. The
+character kinds `player` (this machine's) and `net_player` (another's), which differ between machines, are not
+`pub`: a command tells humans apart only through `World.player`.
 
 ## A command's way
 

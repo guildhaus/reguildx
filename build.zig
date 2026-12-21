@@ -339,6 +339,15 @@ pub fn build(b: *std.Build) void {
         const eq = std.mem.indexOfScalar(u8, m, '=').?;
         sim_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
     }
+    // the files of cmd/ for the test of the commands' rule (src/zig/sim/cmd_rules.zig): listed here, so that a new
+    // command's file cannot be left out
+    const cmd_files = b.addOptions();
+    const cmd_dir = "src/zig/sim/cmd";
+    const cmd_paths = listFiles(b, cmd_dir, ".zig");
+    const cmd_names = b.graph.arena.alloc([]const u8, cmd_paths.len) catch @panic("OOM");
+    for (cmd_paths, cmd_names) |path, *name| name.* = path[cmd_dir.len + 1 ..];
+    cmd_files.addOption([]const []const u8, "names", cmd_names);
+    sim_mod.addOptions("cmd_files", cmd_files);
     const sim_test = b.addTest(.{ .name = "sim_test", .filters = test_filters, .root_module = sim_mod });
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
 }
@@ -522,8 +531,13 @@ fn addGuidLibs(b: *std.Build, mod: *std.Build.Module) void {
 
 /// Every .c file directly in `sub_path`, as paths from the project root, sorted.
 fn listCSources(b: *std.Build, sub_path: []const u8) []const []const u8 {
-    // The configuration is cached: without this, a .c file added or removed (a unit moved to Zig) keeps the
-    // stale list until build.zig itself changes.
+    return listFiles(b, sub_path, ".c");
+}
+
+/// Every file ending in `ext` directly in `sub_path`, as paths from the project root, sorted.
+fn listFiles(b: *std.Build, sub_path: []const u8, ext: []const u8) []const []const u8 {
+    // The configuration is cached: without this, a file added or removed (a unit moved to Zig, a new command)
+    // keeps the stale list until build.zig itself changes.
     b.dependOnDirectoryContents(b.path(sub_path));
     const io = b.graph.io;
     const full = b.root.joinString(b.graph.arena, sub_path) catch @panic("OOM");
@@ -533,7 +547,7 @@ fn listCSources(b: *std.Build, sub_path: []const u8) []const []const u8 {
     var files: std.ArrayList([]const u8) = .empty;
     var it = dir.iterate();
     while (it.next(io) catch |err| std.debug.panic("cannot list {s}: {t}", .{ sub_path, err })) |entry| {
-        if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".c"))
+        if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ext))
             files.append(b.graph.arena, b.fmt("{s}/{s}", .{ sub_path, entry.name })) catch @panic("OOM");
     }
     std.mem.sort([]const u8, files.items, {}, struct {

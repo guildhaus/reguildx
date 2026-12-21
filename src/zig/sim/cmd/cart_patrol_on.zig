@@ -105,14 +105,14 @@ test "decode: refuses garbage" {
 const p623: world.NetId = @fromBackingInt(@intCast(623));
 const p624: world.NetId = @fromBackingInt(@intCast(624));
 
-fn cartWorld(t: *world.TestWorld) struct { w: world.World, own: world.Object, at_bld: world.Object, other: world.Object } {
+fn cartWorld(t: *world.TestWorld) struct { w: world.World, own: world.Object, at_bld: world.Object } {
     _ = sim_apply.testWorld(t);
     const none = world.CartEscort.fromInt(0).?;
     const own = t.addCart(0, 900, 624, none);
     const at_bld = t.addCart(1, 901, 428, none);
     _ = t.addCart(2, 902, 430, none);
-    const other = t.addObject(3, 903, 624);
-    return .{ .w = t.world(), .own = own, .at_bld = at_bld, .other = other };
+    _ = t.addObject(3, 903, 624);
+    return .{ .w = t.world(), .own = own, .at_bld = at_bld };
 }
 
 test "apply: sets the patrol of a cart the player holds or whose building the player owns" {
@@ -133,7 +133,7 @@ test "apply: sets the patrol of a cart the player holds or whose building the pl
 test "apply: refusals change nothing" {
     var t: world.TestWorld = .{};
     const s = cartWorld(&t);
-    const before = std.mem.toBytes(s.other.raw.*);
+    const before = t.objectsBytes();
     try testing.expectError(error.NoPlayer, sim_apply.apply(&s.w, @fromBackingInt(@intCast(999)), set(900, .on)));
     try testing.expectError(error.NoObject, sim_apply.apply(&s.w, p624, set(999, .on)));
     // the same bytes of an object that is no cart are no patrol switch
@@ -144,7 +144,7 @@ test "apply: refusals change nothing" {
     try testing.expectError(error.NotOwner, sim_apply.apply(&s.w, p624, set(902, .on)));
     try testing.expectEqual(off, s.own.patrolOn());
     try testing.expectEqual(off, s.at_bld.patrolOn());
-    try testing.expectEqualSlices(u8, &before, &std.mem.toBytes(s.other.raw.*));
+    try testing.expectEqualSlices(u8, &before, &t.objectsBytes());
 }
 
 test "the trace lines" {

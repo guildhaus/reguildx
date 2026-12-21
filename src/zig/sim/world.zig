@@ -193,7 +193,9 @@ pub const BuildingType = enum(u8) {
         };
     }
 };
-pub const CharKind = enum(u8) {
+// Not pub: .player and .net_player differ between machines (netsum.c folds them), so a command's rule must not see
+// them; World tells the humans (player) and the player characters (crestBearer) apart for it.
+const CharKind = enum(u8) {
     // AICHAR.kind: 0 .. 22 in order, the AICHAR_* defines of ai_char.h (cName, checked by a test)
     worker = 0,
     foreman,
@@ -835,6 +837,10 @@ pub const TestWorld = struct {
         return b;
     }
 
+    pub fn setOwner(_: *TestWorld, b: Building, owner: ?CharId) void {
+        b.raw.owner = if (owner) |v| @backingInt(v) else @backingInt(CharId.none);
+    }
+
     pub fn setMaster(_: *TestWorld, b: Building, master: ?CharId) void {
         b.raw.masterId = if (master) |v| @backingInt(v) else @backingInt(CharId.none);
     }
@@ -884,6 +890,16 @@ pub const TestWorld = struct {
         const o = t.addObject(i, id, holder);
         o.raw.ownerId = holder;
         return o;
+    }
+
+    /// holder: the id of the object, building or character whose list holds o (AIOBJ.ownerId)
+    pub fn setListHolder(_: *TestWorld, o: Object, holder: i32) void {
+        o.raw.ownerId = holder;
+    }
+
+    /// All object records as bytes: equal before and after shows that nothing wrote any of them.
+    pub fn objectsBytes(t: *const TestWorld) [@sizeOf(@FieldType(TestWorld, "objects"))]u8 {
+        return std.mem.toBytes(t.objects);
     }
 
     /// gt_WOHNUNG for the houses addBuilding makes: a class whose owner works its buildings (World.worksBuilding)
