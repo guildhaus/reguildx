@@ -195,11 +195,11 @@ const D3DPOOL_SYSTEMMEM: u32 = 2;
 const D3DX_FILTER_NONE: u32 = 1;
 
 fn formatOf(f: c.D3DFORMAT) image.Format {
-    return @enumFromInt(@as(u32, @intCast(f)));
+    return @fromBackingInt(@intCast(@as(u32, @intCast(f))));
 }
 
 fn d3dFormat(f: image.Format) c.D3DFORMAT {
-    return @intCast(@intFromEnum(f));
+    return @intCast(@backingInt(f));
 }
 
 fn surfaceDesc(s: *Surface) D3dError!c.D3DSURFACE_DESC {
@@ -401,7 +401,7 @@ fn createTexture(dev: *Device, width: u32, height: u32, levels: u32, usage: u32,
     if (caps.MaxTextureHeight != 0) h = @min(h, caps.MaxTextureHeight);
 
     var fmt = formatOf(format);
-    if (@intFromEnum(fmt) == 0) fmt = .a8r8g8b8;
+    if (@backingInt(fmt) == 0) fmt = .a8r8g8b8;
     if (!try formatSupported(dev, usage, fmt)) {
         fmt = for (fallbacks(fmt)) |f| {
             if (try formatSupported(dev, usage, f)) break f;
@@ -462,7 +462,7 @@ fn textureFromFile(dev: *Device, data: []const u8, width: u32, height: u32, leve
         .Height = file.h,
         .Depth = 1,
         .MipLevels = 1,
-        .Format = d3dFormat(if (data.len > 29 and data[28] <= 8) @enumFromInt(41) else .r8g8b8), // P8 or R8G8B8
+        .Format = d3dFormat(if (data.len > 29 and data[28] <= 8) @fromBackingInt(@intCast(41)) else .r8g8b8), // P8 or R8G8B8
         .ResourceType = D3DRTYPE_TEXTURE,
         .ImageFileFormat = 0, // D3DXIFF_BMP
     };

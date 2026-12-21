@@ -215,7 +215,8 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
     if (nodraw != 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NODRAW={d}", .{nodraw}));
     try argv.appendSlice(arena, o.game_args.items);
-    const child = try std.process.spawn(io, .{ .argv = argv.items,
+    const child = try std.process.spawn(io, .{
+        .argv = argv.items,
         .cwd = .{ .path = run_dir },
         // no stdio: under `zig build` the inherited handles kept the games from starting
         .stdin = .ignore,

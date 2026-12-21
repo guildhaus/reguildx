@@ -297,7 +297,6 @@ const reported = if (builtin.is_test) struct {
     }
 } else struct {};
 
-
 // ---- tests: the C conventions (the rules themselves are vfs.zig's tests) ------------------------------------
 
 const testing = std.testing;
