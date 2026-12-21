@@ -6738,7 +6738,6 @@ void ai_BuildingWindow(AIBLD *bld) {
     }
   } while (sv_RunFrame(ai_BuildingWindow, 0x657c7) != 0);
   if (nameInput != -1) {
-    /* the port's: a player command, sent when the name changed (pcmd.h) */
     strcpy(name, (char *)d2_GetObjValue(nameInput));
     if (strncmp(name, bld->name, sizeof(bld->name)) != 0)
       pcmd_RenameBuilding(bld, name);

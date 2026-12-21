@@ -17,7 +17,6 @@ pub const Kind = enum(i32) {
     rename_building,
 };
 
-/// A building's personnel settings. Null: unchanged.
 pub const Labour = struct {
     building: BuildingId,
     wage: ?Wage = null,

@@ -1,5 +1,6 @@
 //! What the sim's exports (sim_c.zig) need of the C half besides the state: the records and messages as C passes
-//! them, this machine's player, sending a player command and the slot states its handler returns. Like world.zig it
+//! them, this machine's player, sending a player command, the slot states its handler returns and the network
+//! trace. Like world.zig it
 //! sees the C translation; the rules (apply.zig) and the commands (command.zig) never use it.
 
 const std = @import("std");
@@ -15,6 +16,9 @@ pub fn localPlayer() ?world.Player {
     if (c.ai_PlayerId == @backingInt(world.CharId.none)) return null;
     return .{ .raw = &c.ai_Chars[c.ai_PlayerId] };
 }
+
+/// A line of the network trace (printf format).
+pub const trace = c.netsum_Trace;
 
 /// Returns the send slot.
 pub fn sendCommand(words: *const command.Words) i32 {

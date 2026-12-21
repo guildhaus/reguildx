@@ -15,21 +15,15 @@ const NetId = world.NetId;
 const Command = command.Command;
 
 pub const ApplyError = error{
-    /// no human player with the issuer's network id
     NoPlayer,
-    /// no used building with the id
     NoBuilding,
-    /// the building is not the issuer's
     NotOwner,
-    /// the issuer is not the building's master
     NotMaster,
 };
 
-/// What a command changed, for the trace.
 pub const Effect = union(enum) {
     labour: struct {
         building: world.Building,
-        /// the settings before (as stored)
         wage: i32,
         treatment: i32,
     },
