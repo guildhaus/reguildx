@@ -2509,12 +2509,14 @@ typedef struct
    building and closes the window) and works on ai_MarketBuilding. The goods store the window trades with is
    found in the shown panel object's list or the building's (gm_Query kinds 0xff / 5 / 0x11 / 0x2a / 0x116, the
    modes 2 / 4: 0x1db / 0x1dc); mode 1 has the four buttons send / repair / buy carts / sell carts, the others
-   one. Each frame the player's carts at the building (gm_Query kind 0x1d of the cart building src, the market
-   class: the building of kind 0x44) fill the 16 rows (LCCARTROW: the cart picture, its fill slider, the escort
-   picture whose click cycles AIOBJ.cart.escort 0 .. 2 and the route label that opens rt_EditCartRoute), a row per
-   cart with its goods (gm_StallGoodsList) as input icons and sliders; the running transport events 0xf mark
-   their carts. A click on a cart picture selects it (or, with the goods list shown, moves the picked goods
-   into it, ai_TransportFromLager); dropping goods on the window or the inventory child window moves them
+   one. Each frame the player's carts at the building (gm_Query kind AI_GOODS_CART of the cart building src, the
+   market class: the building of kind 0x44) fill the 16 rows (LCCARTROW: the cart picture, its fill slider, the
+   escort picture whose click cycles AIOBJ.cart.escort 0 .. AI_CART_ESCORTS - 1, not for a cart a master uses
+   (flags20 bit 0; the port's: the player command pcmd_SetCartEscort, refused unless the issuer owns the cart; the
+   original: the field value 0x28), and the route label that opens rt_EditCartRoute), a row per cart with its
+   goods (gm_StallGoodsList) as input icons and sliders; the running transport events 0xf mark their carts. A
+   click on a cart picture selects it (or, with the goods list shown, moves the picked goods into it,
+   ai_TransportFromLager); dropping goods on the window or the inventory child window moves them
    between the cart, the store and the player's inventory (cm_SendExSellObject, the price at the market class
    0.9, else the building's priceFactor, a random 1 in 4 times the health factor). The send button picks the
    destination on the map (ai_MapPick 0x11) and orders every selected cart there (ai_TransportOrderDue,
@@ -2574,7 +2576,6 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   int match, notFull, item, ctl, max, price, fee, empty,
       maxEmpty, limit;
   float applied, total, sellPrice, loadPrice, unit;
-  char esc;
   char text1[0x100];
   char text2[0x100];
   char text3[0x100];
@@ -2812,7 +2813,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     }
 
     /* the player's carts at the building get a row each */
-    cart = gm_Query(src->objList, 2, 4, 0x1d, 3, ai_PlayerId);
+    cart = gm_Query(src->objList, 2, 4, AI_GOODS_CART, 3, ai_PlayerId);
     for (i = 0; i < 16; i++) {
       if (cart == 0)
         break;
@@ -2911,10 +2912,8 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                    gm_LevelPayout(goods.value, c->cart.escort));
         if (d2_ClickId != -1 && d2_PointerObj == rows[i].escortPic) {
           if ((c->cart.flags20 & 1) == 0) {
-            esc = c->cart.escort = (c->cart.escort + 1) % 3;
-            cm_BeginFieldBlock(c, c->objId);
-            cm_AddFieldValue(1, 1, 0x28, &esc);
-            cm_SendFieldValues();
+            /* the port's: the escort as the player's command (pcmd.h), set on arrival */
+            pcmd_SetCartEscort(c, (c->cart.escort + 1) % AI_CART_ESCORTS);
           } else {
             sv_SetStatusText(txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MEISTER_KARREN]);
           }

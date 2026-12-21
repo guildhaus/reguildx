@@ -10,7 +10,7 @@ it on arrival, so all machines change their state alike.
 |---|---|---|
 | `sim_c.zig` | The exports C calls (`pcmd_*`, declared in `include/pcmd.h`); ties the steps below together | via `boundary` |
 | `boundary.zig` | C besides the state: the C record and message types, the local player, sending a message, the slot states, the trace | yes |
-| `world.zig` | The game state: ids, value sets, `Building` / `Player` handles, `World` lookups, `TestWorld` for tests | yes |
+| `world.zig` | The game state: ids, value sets, `Building` / `Object` / `Player` handles, `World` lookups, `TestWorld` for tests | yes |
 | `command.zig` | The list of commands (`Kind`, `Command`), the message header, `encode` / `decode` | no |
 | `wire.zig` | The wire pieces commands share: `Words` (31 `i32`), `DecodeError`, `keep`, the name packing | no |
 | `apply.zig` | Looks up the issuing player and lets the command apply itself; `ApplyError` and `Effect` built from the commands | no |

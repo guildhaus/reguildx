@@ -13,6 +13,7 @@
 #define PCMD_H
 
 struct AIBLD;
+struct AIOBJ;
 struct G17SYSMSG;
 
 #define PCMD_KEEP (-1) /* a requested setting that stays as it is */
@@ -36,6 +37,10 @@ int pcmd_SetBankFees(struct AIBLD *bld, int messengerFee, int exchangeFee);
 /* the money lender's credit release window's command: the interest rate of the bank bld in percent (taken into
    AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX); the send slot, -1: none */
 int pcmd_SetBankInterest(struct AIBLD *bld, int interest);
+
+/* the transport window's command: the escort kind of the cart cart (0 .. AI_CART_ESCORTS - 1); the send slot, -1:
+   none (also for a value that is no escort kind) */
+int pcmd_SetCartEscort(struct AIOBJ *cart, int escort);
 
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
    machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command does not apply) */

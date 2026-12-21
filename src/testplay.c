@@ -57,9 +57,19 @@ static AIBLD *tp_OwnBuilding(int type, int n) {
   return 0;
 }
 
+static AIOBJ *tp_Cart(const AIBLD *b, int k) {
+  AIOBJ *o;
+
+  for (o = b->objList; o != 0; o = o->next)
+    if (ai_Goods != 0 && ai_Goods[o->id].type == AI_GOODS_CART && k-- == 0)
+      return o;
+  return 0;
+}
+
 static void tp_Run(const TPSTEP *st) {
   char line[0x100];
   AIBLD *b;
+  AIOBJ *cart;
 
   if (testplay_Format(st, line, sizeof(line)) < 0)
     strcpy(line, "?");
@@ -92,6 +102,17 @@ static void tp_Run(const TPSTEP *st) {
       pcmd_SetBankFees(b, st->args[2], st->args[3]);
     else
       pcmd_SetBankInterest(b, st->args[2]);
+    return;
+  case TP_ESCORT:
+    b = tp_OwnBuilding(st->args[0], st->args[1]);
+    cart = b != 0 ? tp_Cart(b, st->args[2]) : 0;
+    if (cart == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": the player has no cart %d at a building %d.%d", line, st->args[2],
+                   st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (object %d, escort %d)", line, cart->objId, cart->cart.escort);
+    pcmd_SetCartEscort(cart, st->args[3]);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

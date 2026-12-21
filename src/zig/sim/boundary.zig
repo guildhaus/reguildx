@@ -9,6 +9,7 @@ const world = @import("world.zig");
 const command = @import("command.zig");
 
 pub const CBuilding = c.AIBLD;
+pub const CObject = c.AIOBJ;
 pub const CSysMessage = c.G17SYSMSG;
 
 /// This machine's player, null before a game. Local: never read by a command's effect.

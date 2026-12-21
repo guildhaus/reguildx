@@ -1,5 +1,6 @@
 # the test player of player 1; its CREST 7 is refused (a computer bears it), its FEES (out of range, issued
-# clamped) refused (the residence is no bank), its INTEREST as well (out of range, issued clamped; no bank)
+# clamped) refused (the residence is no bank), its INTEREST as well (out of range, issued clamped; no bank), its
+# ESCORT skipped (no cart at the residence)
 year 0 08:00 WAGE 4.0 55
 year 0 11:00 TREATMENT 4.0 1
 year 0 12:30 NAME 4.0 "\xc4rger & \xd6l"
@@ -7,5 +8,6 @@ year 0 13:00 WAGE 4.0 200
 year 0 14:00 CREST 7
 year 0 14:15 FEES 4.0 20 0
 year 0 14:30 INTEREST 4.0 99
+year 0 14:45 ESCORT 4.0 0 2
 year 1 07:30 TREATMENT 4.0 3
 year 1 08:30 NAME 4.0 ""

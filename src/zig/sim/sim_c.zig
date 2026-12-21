@@ -70,6 +70,19 @@ export fn pcmd_SetBankInterest(bld: ?*boundary.CBuilding, interest: c_int) callc
     return boundary.sendCommand(&command.encode(m));
 }
 
+export fn pcmd_SetCartEscort(cart: ?*boundary.CObject, escort: c_int) callconv(.c) c_int {
+    const o: world.Object = .{ .raw = cart orelse return -1 };
+    const id = @backingInt(o.id());
+    boundary.trace("pcmd: issue cart escort object %d escort %d", @as(c_int, id), escort);
+    const v = world.CartEscort.fromInt(escort) orelse {
+        boundary.trace("pcmd: cart escort object %d not issued: not an escort kind", @as(c_int, id));
+        return -1;
+    };
+    const me = boundary.localPlayer() orelse return -1;
+    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .cart_escort = .{ .object = o.id(), .escort = v } } };
+    return boundary.sendCommand(&command.encode(m));
+}
+
 /// below 0: unchanged; the rest taken into the range
 fn requested(comptime T: type, v: c_int) ?T {
     return if (v < 0) null else T.clamp(v);

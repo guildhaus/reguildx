@@ -285,18 +285,18 @@ int gm_LoadTables(char *root) {
     return -3;
   fread(ai_BTypesPtr, sizeof(AIBTYPE), AI_BUILDING_TYPES, f);
   fclose(f);
-  ai_Goods = (AIGOOD *)mem_Alloc(0x2dc * sizeof(AIGOOD), "f3_gm:lpObjektePROT");
+  ai_Goods = (AIGOOD *)mem_Alloc(AI_OBJECT_TYPES * sizeof(AIGOOD), "f3_gm:lpObjektePROT");
   if (ai_Goods == 0)
     return -4;
-  ai_Objects = mem_Alloc(0x5008 * sizeof(AIOBJ), "f3_gm:lpObjekteINST");
+  ai_Objects = mem_Alloc(AI_MAX_OBJECTS * sizeof(AIOBJ), "f3_gm:lpObjekteINST");
   if (ai_Objects == 0)
     return -5;
-  memset(ai_Objects, 0, 0x5008 * sizeof(AIOBJ));
+  memset(ai_Objects, 0, AI_MAX_OBJECTS * sizeof(AIOBJ));
   sprintf(path, "%s%s", root, "A_Obj.dat");
   f = fopen(path, "rb");
   if (f == 0)
     return -6;
-  fread(ai_Goods, sizeof(AIGOOD), 0x2dc, f);
+  fread(ai_Goods, sizeof(AIGOOD), AI_OBJECT_TYPES, f);
   fclose(f);
   gm_InitBuildingTables();
   gm_ResetCharacters();

@@ -2580,6 +2580,9 @@ typedef struct
 } HESPYREPORT;
 
 typedef char declpad_sizeHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
+/* a cart's escort kinds (AIOBJ.cart.escort): 0 .. AI_CART_ESCORTS - 1, the transport window's escort picture cycles
+   them (lcdom.c ai_TransportWindow) */
+#define AI_CART_ESCORTS 3
 typedef struct
     AIOBJ { /* 0x43 bytes, an object (table behind ai_Objects): carts, stores, the
                goods in a store, a workshop's level object; what gm_Query finds */
@@ -2626,8 +2629,9 @@ typedef struct
       struct AIJOB *
           job24; /* 0x24, a job whose cartBld names a building (sv_RefreshPanel prints that building's kind; reasoned: the job the cart runs) */
       signed char
-          escort; /* 0x28, its escort kind 0 .. 2 (he_AllocTransport picks it by the goods'
-                     value, gm_LevelPayout prices it) */
+          escort; /* 0x28, its escort kind 0 .. AI_CART_ESCORTS - 1 (he_AllocTransport picks it by the goods'
+                     value, gm_LevelPayout prices it; lcdom.c ai_TransportWindow sets it, the port's: by the
+                     player command pcmd_SetCartEscort) */
       struct RTPOINT *
           route; /* 0x29, its route, a list of rt.c's RTPOINT (rt_CopyPoints; message 0x68 sets it) */
       int routeIdx; /* 0x2d, the index of its current point in that route (rt_PointAt; he_RunTransport, rt.c) */
@@ -3041,9 +3045,11 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
 
 typedef char ai_AssertAIMSG[sizeof(AIMSG) == 0xf8 ? 1 : -1];
 
+/* AIGOOD.type of the carts, the kind gm_Query's criterion 4 names them by */
+#define AI_GOODS_CART 0x1d
 #pragma pack(push, 1)
 typedef struct AIGOOD { /* 0x41 bytes, ai_Goods[] */
-  signed char type;     /* 0x00 */
+  signed char type;     /* 0x00, the goods' kind (AI_GOODS_CART ..; gm_Query's criterion 4) */
   char name[0x20]; /* 0x01 */
   unsigned char cls; /* 0x21, the goods class (gm_ClassBuildingTbl's index) */
   unsigned int

@@ -61,7 +61,7 @@ static void ns_ObjList(const AIOBJ *o, NSOBJSUM *s, int depth) {
     s->h = ns_Mix(s->h, (unsigned int)o->count);
     s->h = ns_Mix(s->h, o->fill);
     s->h = ns_Mix(s->h, (unsigned char)o->flags13);
-    if (ai_Goods != 0 && ai_Goods[o->id].type == 0x1d) {
+    if (ai_Goods != 0 && ai_Goods[o->id].type == AI_GOODS_CART) {
       /* a cart: its data holds pointers (job24, route) and a selection bit (flags20) */
       s->h = ns_Mix(s->h, (unsigned int)o->cart.bldId);
       s->h = ns_Mix(s->h, ns_JobId(o->cart.job24));

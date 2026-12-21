@@ -8,6 +8,7 @@ const builtin = @import("builtin");
 const c = @import("game_c");
 
 pub const BuildingId = enum(i32) { _ };
+pub const ObjectId = enum(i32) { _ };
 pub const NetId = enum(u32) { _ };
 pub const BuildingType = enum(u8) {
     // AIBLD.type: 1 .. 87 in order, as the gb_* defines of ai_types.h (cName, checked by a test); gb_NULL (0) is a
@@ -321,6 +322,17 @@ pub const BankInterest = struct {
     }
 };
 
+pub const CartEscort = struct {
+    kind: u8,
+
+    pub const count = c.AI_CART_ESCORTS;
+
+    pub fn fromInt(v: i32) ?CartEscort {
+        if (v < 0 or v >= count) return null;
+        return .{ .kind = @intCast(v) };
+    }
+};
+
 pub const Crest = enum(u3) {
     _,
 
@@ -373,6 +385,8 @@ const stored_name_len = @typeInfo(@FieldType(c.AIBLD, "name")).array.len;
 pub const max_buildings = c.AI_MAX_BUILDINGS;
 pub const max_chars = c.AI_MAX_CHARS;
 pub const building_types = c.AI_BUILDING_TYPES;
+pub const max_objects = c.AI_MAX_OBJECTS;
+pub const object_types = c.AI_OBJECT_TYPES;
 
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
@@ -382,6 +396,7 @@ comptime {
         std.debug.assert(@sizeOf(c.AIOBJ) == 0x43);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
         std.debug.assert(@sizeOf(c.AIBTYPE) == 0x24d);
+        std.debug.assert(@sizeOf(c.AIGOOD) == 0x41);
     }
 }
 
@@ -463,13 +478,31 @@ pub const Building = struct {
     }
 };
 
-/// The field `name` of the record at raw as C names it, also one in an anonymous struct or union of the record.
+pub const Object = struct {
+    raw: *c.AIOBJ,
+
+    pub fn id(o: Object) ObjectId {
+        return @fromBackingInt(o.raw.objId);
+    }
+
+    pub fn escort(o: Object) i32 {
+        return cField(o.raw, "cart.escort").*;
+    }
+
+    pub fn setEscort(o: Object, v: CartEscort) void {
+        cField(o.raw, "cart.escort").* = @intCast(v.kind);
+    }
+};
+
+/// The field `name` of the record at raw as C names it, also one in an anonymous struct or union of the record, and
+/// a member's field as "member.field".
 fn cField(raw: anytype, comptime name: []const u8) *align(1) CFieldType(@TypeOf(raw.*), name) {
     const offset = comptime fieldOffset(@TypeOf(raw.*), name).?;
     return @ptrCast(@as([*]u8, @ptrCast(raw)) + offset);
 }
 
 fn CFieldType(comptime T: type, comptime name: []const u8) type {
+    if (std.mem.indexOfScalar(u8, name, '.')) |dot| return CFieldType(CFieldType(T, name[0..dot]), name[dot + 1 ..]);
     const names, const types = fieldsOf(T) orelse @compileError(@typeName(T) ++ " has no field " ++ name);
     for (names, types) |f, F| {
         if (std.mem.eql(u8, f, name)) return F;
@@ -478,13 +511,18 @@ fn CFieldType(comptime T: type, comptime name: []const u8) type {
     @compileError(@typeName(T) ++ " has no field " ++ name);
 }
 
-/// The offset of T's field `name` as C names it, also of one in an anonymous struct or union of T; null when T has
-/// no such field.
+/// The offset of T's field `name` as C names it, also of one in an anonymous struct or union of T and of a member's
+/// field as "member.field"; null when T has no such field.
 fn fieldOffset(comptime T: type, name: []const u8) ?usize {
     const names, const types = comptime fieldsOf(T) orelse return null;
     inline for (names, types) |f, F| {
         const offset = if (@typeInfo(T) == .@"struct") @offsetOf(T, f) else 0;
         if (std.mem.eql(u8, f, name)) return offset;
+        if (comptime fieldsOf(F) != null) {
+            if (std.mem.startsWith(u8, name, f) and name.len > f.len and name[f.len] == '.') {
+                if (fieldOffset(F, name[f.len + 1 ..])) |o| return offset + o;
+            }
+        }
         if (comptime isAnonymous(f)) {
             if (fieldOffset(F, name)) |o| return offset + o;
         }
@@ -529,12 +567,16 @@ pub const World = struct {
     buildings: []c.AIBLD,
     chars: []c.AICHAR,
     building_types: []const c.AIBTYPE = &.{},
+    objects: []c.AIOBJ = &.{},
+    object_types: []const c.AIGOOD = &.{},
 
     pub fn game() World {
         return .{
             .buildings = if (c.ai_lpBuildings == null) &.{} else c.ai_lpBuildings[0..max_buildings],
             .chars = &c.ai_Chars,
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
+            .objects = if (c.ai_Objects == null) &.{} else c.ai_Objects[0..max_objects],
+            .object_types = if (c.ai_Goods == null) &.{} else c.ai_Goods[0..object_types],
         };
     }
 
@@ -549,6 +591,30 @@ pub const World = struct {
             if (b.type != 0 and b.id == @backingInt(id)) return .{ .raw = b };
         }
         return null;
+    }
+
+    pub fn object(w: World, id: ObjectId) ?Object {
+        // as f3gmt.c gm_FindById finds an object; a free record's prototype (AIOBJ.id) is 0
+        for (w.objects) |*o| {
+            if (o.id != 0 and o.objId == @backingInt(id)) return .{ .raw = o };
+        }
+        return null;
+    }
+
+    pub fn isCart(w: World, o: Object) bool {
+        // as gm_Query's criterion 4 (f3gmt.c gm_QueryNext): ai_Goods[id].type
+        if (o.raw.id >= w.object_types.len) return false;
+        return w.object_types[o.raw.id].type == c.AI_GOODS_CART;
+    }
+
+    pub fn objectOwner(w: World, o: Object) ?CharId {
+        // as f3gmt.c gm_ObjectOwnerNo; AIOBJ.holderId is a character's netId or a building's id
+        const holder = o.raw.holderId;
+        for (w.chars) |*ch| {
+            if (CharId.of(ch.id) != null and ch.netId == @as(u32, @bitCast(holder))) return CharId.of(ch.id);
+        }
+        const b = w.building(@fromBackingInt(holder)) orelse return null;
+        return b.owner();
     }
 
     pub fn player(w: World, net_id: NetId) ?Player {
@@ -579,9 +645,17 @@ pub const TestWorld = struct {
     buildings: [4]c.AIBLD = @splat(.{}),
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
+    objects: [4]c.AIOBJ = @splat(.{}),
+    object_types: [object_types]c.AIGOOD = @splat(.{}),
 
     pub fn world(t: *TestWorld) World {
-        return .{ .buildings = &t.buildings, .chars = &t.chars, .building_types = &t.building_types };
+        return .{
+            .buildings = &t.buildings,
+            .chars = &t.chars,
+            .building_types = &t.building_types,
+            .objects = &t.objects,
+            .object_types = &t.object_types,
+        };
     }
 
     /// Record i as a used building of type 4, owner its master too, without a name.
@@ -622,6 +696,21 @@ pub const TestWorld = struct {
     pub fn setStoredCrest(_: *TestWorld, p: Player, v: i32) void {
         p.raw.ref54 = v;
     }
+
+    /// holder: a character's netId or a building's id (AIOBJ.holderId)
+    pub fn addCart(t: *TestWorld, i: usize, id: i32, holder: i32, escort: CartEscort) Object {
+        t.object_types[c.ob_KARREN].type = c.AI_GOODS_CART;
+        t.objects[i] = .{ .id = c.ob_KARREN, .objId = id, .holderId = holder };
+        const o: Object = .{ .raw = &t.objects[i] };
+        o.setEscort(escort);
+        return o;
+    }
+
+    /// ob_EISEN: no cart, as addCart marks only ob_KARREN a cart in object_types
+    pub fn addObject(t: *TestWorld, i: usize, id: i32, holder: i32) Object {
+        t.objects[i] = .{ .id = c.ob_EISEN, .objId = id, .holderId = holder };
+        return .{ .raw = &t.objects[i] };
+    }
 };
 
 // ---- tests ----------------------------------------------------------------------------------------------------
@@ -635,7 +724,7 @@ test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE },
+        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD },
     };
     var checked: usize = 0;
     for (entries) |e| {
@@ -711,12 +800,14 @@ test "buildingType: null for a value that is no type" {
     }
 }
 
-test "game: ai_Chars, and no buildings before a game" {
+test "game: ai_Chars, and no buildings or objects before a game" {
     const w = World.game();
     try std.testing.expectEqual(@as(usize, 0), w.buildings.len);
     try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
     try std.testing.expectEqual(@as(usize, 0), w.building_types.len);
+    try std.testing.expectEqual(@as(usize, 0), w.objects.len);
+    try std.testing.expectEqual(@as(usize, 0), w.object_types.len);
 }
 
 test "Wage: only 50 .. 150" {
@@ -778,6 +869,65 @@ test "building handle: a bank's interest" {
     try std.testing.expectEqual(@as(i32, c.AI_BANK_INTEREST_MAX), bank.interest());
     bank.setInterest(BankInterest.min);
     try std.testing.expectEqual(@as(i32, c.AI_BANK_INTEREST_MIN), bank.interest());
+}
+
+test "CartEscort: only 0 .. AI_CART_ESCORTS - 1" {
+    for ([_]i32{ -1, c.AI_CART_ESCORTS, std.math.minInt(i32), std.math.maxInt(i32) }) |v| {
+        try std.testing.expectEqual(@as(?CartEscort, null), CartEscort.fromInt(v));
+    }
+    for (0..c.AI_CART_ESCORTS) |v| try std.testing.expectEqual(@as(u8, @intCast(v)), CartEscort.fromInt(@intCast(v)).?.kind);
+}
+
+test "object handle: a cart's escort; isCart: the kind of its prototype" {
+    var t: TestWorld = .{};
+    const last = CartEscort.fromInt(c.AI_CART_ESCORTS - 1).?;
+    const cart = t.addCart(0, 900, 420, last);
+    const other = t.addObject(1, 901, 420);
+    const w = t.world();
+    try std.testing.expectEqual(@as(ObjectId, @fromBackingInt(900)), cart.id());
+    try std.testing.expectEqual(@as(i32, c.AI_CART_ESCORTS - 1), cart.escort());
+    cart.setEscort(CartEscort.fromInt(0).?);
+    try std.testing.expectEqual(@as(i32, 0), cart.escort());
+    try std.testing.expect(w.isCart(cart));
+    try std.testing.expect(!w.isCart(other));
+    cart.raw.id = object_types;
+    try std.testing.expect(!w.isCart(cart));
+    cart.raw.id = c.ob_KARREN;
+    try std.testing.expect(!(World{ .buildings = w.buildings, .chars = w.chars }).isCart(cart));
+}
+
+test "object: the first used record with the objId" {
+    var t: TestWorld = .{};
+    const free = t.addObject(0, 7, 420);
+    free.raw.id = c.ob_NULL; // free: skipped even with the id
+    const a = t.addObject(1, 5, 420);
+    const b = t.addObject(2, 7, 420);
+    _ = t.addObject(3, 7, 420);
+    const w = t.world();
+    try std.testing.expectEqual(b.raw, w.object(@fromBackingInt(7)).?.raw);
+    try std.testing.expectEqual(a.raw, w.object(@fromBackingInt(5)).?.raw);
+    try std.testing.expectEqual(null, w.object(@fromBackingInt(9)));
+    try std.testing.expectEqual(null, (World{ .buildings = &.{}, .chars = &.{} }).object(@fromBackingInt(5)));
+}
+
+test "objectOwner: the holding character, else the holding building's owner" {
+    var t: TestWorld = .{};
+    _ = t.addPlayer(1, 623);
+    _ = t.addPlayer(2, 624);
+    _ = t.addBuilding(0, 420, @fromBackingInt(@intCast(2)), 100, 2);
+    _ = t.addBuilding(1, 430, null, 100, 2);
+    const by_char = t.addCart(0, 900, 623, CartEscort.fromInt(0).?);
+    const by_bld = t.addCart(1, 901, 420, CartEscort.fromInt(0).?);
+    const no_owner = t.addCart(2, 902, 430, CartEscort.fromInt(0).?);
+    const unknown = t.addCart(3, 903, 999, CartEscort.fromInt(0).?);
+    const w = t.world();
+    try std.testing.expectEqual(@as(?CharId, @fromBackingInt(@intCast(1))), w.objectOwner(by_char));
+    try std.testing.expectEqual(@as(?CharId, @fromBackingInt(@intCast(2))), w.objectOwner(by_bld));
+    try std.testing.expectEqual(null, w.objectOwner(no_owner));
+    try std.testing.expectEqual(null, w.objectOwner(unknown));
+    // a free character slot holds nothing
+    t.chars[1].id = @backingInt(CharId.none);
+    try std.testing.expectEqual(null, w.objectOwner(by_char));
 }
 
 test "Treatment: five values, clamp to the nearest" {
