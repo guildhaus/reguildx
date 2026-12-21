@@ -16,14 +16,24 @@ examples to copy; read at least two.
   `cm_SendFieldDeltas` / `cm_SendFieldValues`, or another `cm_Send*`.
 - Note: the record fields written, their valid values (the UI's sliders, lists, input limits), and who may do it.
   Check how the original game's receiver handles it (`cm.c`).
-- Ask the user if who-may-do-it or the value range is unclear. Do not guess a rule. A refusal the original receiver
-  did not make (only its UI prevented it) is a new rule: propose it, do not decide it.
+- Never stop to ask: decide every open point yourself, by the game's intention, and report each decision with its
+  evidence. Find the intention in the C original: what the UI allows (who may open the window, which values its
+  controls offer, what it disables), how the game's own code uses the fields, and the comments in the headers.
+  - Who may and which values: enforce in `apply` what the UI strongly suggests (only the owner reaches the window, a
+    slider's range, a disabled choice), even when the original receiver did not check it.
+  - A field only some records have (a member of a union by building class, record kind, ...): refuse a record of
+    another class or kind, since the same bytes mean something else there.
+  - A field delta that carries the new value rather than a difference: set the value, do not add it.
+  - Leave out a rule the evidence does not clearly support, and say so in the report.
 
 ## 2. `world.zig`: the state the rule needs
 
 - Add accessors one field at a time on a handle (a new handle only if none fits): read returns as stored, write takes
   only a type that holds valid values (an enum, a range type, a checked struct).
 - Add every field read to the layout table in `world_test.c`.
+- State outside the record (a table indexed by a record's field, the same on every machine) is read through `World`.
+- A field inside an anonymous struct or union of the record is reached by its C name with `cField`; the layout test
+  finds it the same way.
 - No C types in the public interface; a body `//` comment names the C function a lookup follows.
 - No magic numbers, in code or tests: every base, count, limit or id comes from a named C constant (`c.<NAME>`). If C
   has none, add a `#define` to the C header of the record and use it in Zig and in the C function you migrate.
@@ -73,4 +83,5 @@ The netsim must report the players' logs as equal. In `zig-out/run/nettrace-*.lo
 one line should change the state; if the game cannot reach such a case, say so: the change is then covered only by
 the unit tests.
 
-Report what ran and its result; do not commit unless asked (message style: `sim: <what>`).
+Report what ran and its result, and every decision you made in step 1 with its evidence; do not commit unless asked
+(message style: `sim: <what>`).
