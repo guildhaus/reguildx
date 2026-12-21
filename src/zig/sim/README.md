@@ -9,9 +9,12 @@ Where the server is heading: to an orderer and relay only. Its copy of the state
 players' (its rule code is a twin of the game's, kept equal by hand), and a message it refuses by that copy is
 applied by no machine, while single player, which has no server, lets the client's handler alone decide. So the
 steps are: its refusals are traced and listed by the netsim (`server_main.c` `srv_TraceRefused`); it relays every
-well-formed message and the players' identical state decides, as in single player; ids, seeds and event ids are
-made on every machine alike; its state is deleted. The goal is a game that follows deterministically from the
-ordered inputs. Until then no rule or state is added to the server; a twin changes only to stay equal to the game's.
+well-formed message and the players' identical state decides, as in single player (`srv_Exec`); ids, seeds and
+event ids are made on every machine alike; its state is deleted. The goal is a game that follows deterministically
+from the ordered inputs. Until then no rule or state is added to the server; a twin changes only to stay equal to the
+game's. The second step leaves out the message types whose handlers take object or plant ids from the server's
+message (`srv_KeepsRefusal`: a sale, a goods move, a creation, ...), and the groups holding one: the server counts an
+id only for what its copy makes, so it still refuses these until the third step.
 
 ## Files
 

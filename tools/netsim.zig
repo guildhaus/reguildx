@@ -1,5 +1,5 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
-//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--refusals name,...] [--record] [--seed N] [--testplayer K=FILE]
+//! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--seed N] [--testplayer K=FILE]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
@@ -29,9 +29,9 @@
 //! commands in the server's trace (nettrace-server-<host pid>.log) are compared with every player's (its "pcmd:"
 //! lines).
 //!
-//! The server's refusals (src/server_main.c srv_TraceRefused: a message no player applies) are listed by type; a
-//! type neither in known_refusals nor in --refusals NAME,... (CMMSG_<TYPE>, a system message CMMSG_SYS:<kind>) fails
-//! the run.
+//! The messages the server's copy of the state refused are listed by type (src/server_main.c srv_TraceRefused): those
+//! it relayed all the same ("relays:", the players decided them), and those no player applied ("refuses:"). The run
+//! fails when the server dropped a message or refused one of a type B1 relays (checkRefusals).
 //!
 //! Then each test player's script is checked (tools/testplay_check.zig): every line's outcome as its `expect` says,
 //! on the issuing machine and, for a player command that arrived, the same on every other machine. A line whose time
@@ -67,8 +67,6 @@ const Options = struct {
     minutes: u32 = 0,
     timeout_s: u32 = 0,
     ignore: ?[]const u8 = null,
-    /// --refusals NAME,...: the message types the server may refuse (checkRefusals)
-    refusals: ?[]const u8 = null,
     record: bool = false,
     seed: ?u32 = null,
     timescale: u32 = 1,
@@ -123,9 +121,6 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--ignore") and has_value) {
             i += 1;
             o.ignore = args[i];
-        } else if (std.mem.eql(u8, a, "--refusals") and has_value) {
-            i += 1;
-            o.refusals = args[i];
         } else if (std.mem.eql(u8, a, "--record")) {
             o.record = true;
         } else if (std.mem.eql(u8, a, "--timescale") and has_value) {
@@ -404,76 +399,80 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         else => "error",
     }});
     const server_code = try checkServer(io, arena, dir, games.items, out);
-    const refusal_code = try checkRefusals(io, arena, dir, games.items, &o, out);
+    const refusal_code = try checkRefusals(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
     return @max(code, server_code, refusal_code, script_code);
 }
 
-/// The message types the server refused in today's runs (scripted and plain; the rarer ones not in every run): its
-/// handlers' refusals are the clients' code, so they come from its stale copy of the state or would be the clients'
-/// too. B1 (src/zig/sim/README.md) lets the players' state decide them and empties this list; a type not in it is a
-/// new refusal, e.g. a rule added to the server.
-const known_refusals = [_][]const u8{
-    "CMMSG_REMOVE_GOODS",
-    "CMMSG_RELATIONS",
-    "CMMSG_SELL_OBJEKT",
-    "CMMSG_SET_PLANT",
-    "CMMSG_FIELD_VALUES",
-    "CMMSG_MAKE_GOODS",
-    "CMMSG_APPLICATION",
-    // the original's group checks (srv/cm.c cm_CheckGroup): an AI dismissal's group ("absetzen", ai_DismissOfficeAsk)
-    // when the office already has a rival (amt_CheckOfficeMessage), a goods move when its holder lacks the money
-    // (cm_CheckMoveGoods); the whole group is refused and no machine applies it. B1 audits them.
-    "CMMSG_OFFICE_MESSAGE",
-    "CMMSG_MOVE_GOODS",
+/// The message types whose refusal by the server's copy still holds: no player applies such a message. B1
+/// (src/zig/sim/README.md) relays every other one whatever the server's copy makes of it; these wait for the ids
+/// made on every machine (B2), as server_main.c srv_KeepsRefusal says why, and this list follows it.
+const kept_refusals = [_][]const u8{
+    "CMMSG_CREATE_BUILDING",      "CMMSG_CREATE_CHARACTER", "CMMSG_CREATE_NAMED_CHARACTER", "CMMSG_MOVE_GOODS",
+    "CMMSG_MOVE_GOODS_UNCHECKED", "CMMSG_SELL_OBJEKT",      "CMMSG_MAKE_GOODS",             "CMMSG_CREATE_OBJECT",
+    "CMMSG_SET_PLANT",            "CMMSG_CREATE_SERMON",    "CMMSG_GEB_UPGRADE",            "CMMSG_HIRE",
+    "CMMSG_SPAWN_CHARACTER",      "CMMSG_CREATE_GEB",       "CMMSG_SPY_REPORT",             "CMMSG_GRAVE_ORDER",
+    "CMMSG_GRAVE_MOVE",           "CMMSG_RAISE_DEAD",       "CMMSG_CREATE_ALCHEMIST",       "CMMSG_ALCHEMIST_ORDER",
 };
 
-/// The messages the server refused (its "refuses: " lines, server_main.c srv_TraceRefused), counted by type: such a
-/// message is applied by no player, while single player applies whatever the client's handler accepts. 0 every
-/// refused type is known or allowed by --refusals, 1 another was refused, 2 the server's trace is missing.
-fn checkRefusals(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+/// The refusals of the server's copy (its "relays: " and "refuses: " lines, server_main.c srv_TraceRefused) and the
+/// messages it dropped ("drops: "), counted by type. A relayed refusal only shows where the server's copy differs
+/// from the players' state, which decided the message. 0 the server relayed every message B1 relays, 1 it dropped one
+/// or refused one of a type not in kept_refusals outside a group's check (a group holding such a type keeps the
+/// server's check of all of it), 2 the server's trace is missing.
+fn checkRefusals(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
     const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
     const text = readOptional(io, arena, dir, server_name) orelse return 2;
-    const counts = try refusalCounts(arena, text);
-    if (counts.len == 0) {
-        try out.print("netsim: the server refused no message\n", .{});
-        return 0;
-    }
     var code: u8 = 0;
-    try out.print("netsim: the server refused:\n", .{});
-    for (counts) |c| {
-        const allowed = refusalAllowed(o.refusals, c.what);
-        if (!allowed) code = 1;
-        try out.print("  {d:>6} {s}{s}\n", .{ c.count, c.what, if (allowed) "" else " (not expected: known_refusals, --refusals)" });
+    const relayed = try refusalCounts(arena, text, "relays: ");
+    try out.print("netsim: the server relayed {d} messages its copy refused{s}\n", .{ total(relayed), if (relayed.len == 0) "" else ":" });
+    for (relayed) |c| try out.print("  {d:>6} {s}\n", .{ c.count, c.what });
+    const refused = try refusalCounts(arena, text, "refuses: ");
+    try out.print("netsim: the server refused {d} messages (no player applied them){s}\n", .{ total(refused), if (refused.len == 0) "" else ":" });
+    for (refused) |c| {
+        const kept = refusalKept(c.what) or c.by_group == c.count;
+        if (!kept) code = 1;
+        try out.print("  {d:>6} {s}{s}\n", .{ c.count, c.what, if (kept) "" else " (not expected: B1 relays this type, kept_refusals)" });
+    }
+    const dropped = try refusalCounts(arena, text, "drops: ");
+    if (dropped.len != 0) {
+        code = 1;
+        try out.print("netsim: the server dropped {d} messages:\n", .{total(dropped)});
+        for (dropped) |c| try out.print("  {d:>6} {s}\n", .{ c.count, c.what });
     }
     return code;
 }
 
-const RefusalCount = struct { what: []const u8, count: usize };
+const RefusalCount = struct { what: []const u8, count: usize, by_group: usize };
 
-/// The server trace's refusals by type (a system message with its kind, CMMSG_SYS:<kind>), in the order first seen
-fn refusalCounts(arena: Allocator, text: []const u8) ![]RefusalCount {
+fn total(counts: []const RefusalCount) usize {
+    var n: usize = 0;
+    for (counts) |c| n += c.count;
+    return n;
+}
+
+/// The server trace's lines with the marker, by type (a system message with its kind, CMMSG_SYS:<kind>), in the order
+/// first seen; by_group counts those its group's check refused
+fn refusalCounts(arena: Allocator, text: []const u8, marker: []const u8) ![]RefusalCount {
     var counts: std.ArrayList(RefusalCount) = .empty;
     var it = std.mem.splitScalar(u8, text, '\n');
     next: while (it.next()) |line| {
-        const marker = "refuses: ";
         const at = std.mem.indexOf(u8, line, marker) orelse continue;
         const rest = line[at + marker.len ..];
         const what = rest[0 .. std.mem.indexOf(u8, rest, " of connection ") orelse continue];
+        const by_group: usize = @intFromBool(std.mem.indexOf(u8, rest, "its group's check") != null);
         for (counts.items) |*c| if (std.mem.eql(u8, c.what, what)) {
             c.count += 1;
+            c.by_group += by_group;
             continue :next;
         };
-        try counts.append(arena, .{ .what = what, .count = 1 });
+        try counts.append(arena, .{ .what = what, .count = 1, .by_group = by_group });
     }
     return counts.items;
 }
 
-/// what is in known_refusals or in --refusals' comma-separated list
-fn refusalAllowed(extra: ?[]const u8, what: []const u8) bool {
-    for (known_refusals) |name| if (std.mem.eql(u8, name, what)) return true;
-    var it = std.mem.splitScalar(u8, extra orelse return false, ',');
-    while (it.next()) |name| if (std.mem.eql(u8, name, what)) return true;
+fn refusalKept(what: []const u8) bool {
+    for (kept_refusals) |name| if (std.mem.eql(u8, name, what)) return true;
     return false;
 }
 
@@ -645,21 +644,26 @@ test "commandOutcomes leaves out the time and the issue" {
     try std.testing.expectEqualStrings("pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2", lines[0]);
 }
 
-test "refusalCounts counts the server's refusals by type" {
+test "refusalCounts counts the server's refusals by type and marker" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const text = "   10 refuses: CMMSG_REMOVE_GOODS of connection 0, its handler returned 1\r\n" ++
+    const text = "   10 relays: CMMSG_REMOVE_GOODS of connection 0, its handler returned 1\r\n" ++
         "   12 pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2\n" ++
         "   13 refuses: CMMSG_SYS:14 of connection 1, its handler returned 2\n" ++
-        "   15 refuses: CMMSG_REMOVE_GOODS of connection 1, its group's check returned 1\n";
-    const counts = try refusalCounts(arena.allocator(), text);
-    try std.testing.expectEqual(@as(usize, 2), counts.len);
-    try std.testing.expectEqualStrings("CMMSG_REMOVE_GOODS", counts[0].what);
-    try std.testing.expectEqual(@as(usize, 2), counts[0].count);
-    try std.testing.expectEqualStrings("CMMSG_SYS:14", counts[1].what);
-    try std.testing.expect(refusalAllowed(null, "CMMSG_REMOVE_GOODS"));
-    try std.testing.expect(!refusalAllowed(null, "CMMSG_SYS:14"));
-    try std.testing.expect(refusalAllowed("CMMSG_HIRE,CMMSG_SYS:14", "CMMSG_SYS:14"));
+        "   14 refuses: CMMSG_OFFICE_MESSAGE of connection 1, its group's check returned 1\n" ++
+        "   15 relays: CMMSG_REMOVE_GOODS of connection 1, its group's check returned 1\n";
+    const relayed = try refusalCounts(arena.allocator(), text, "relays: ");
+    try std.testing.expectEqual(@as(usize, 1), relayed.len);
+    try std.testing.expectEqualStrings("CMMSG_REMOVE_GOODS", relayed[0].what);
+    try std.testing.expectEqual(@as(usize, 2), relayed[0].count);
+    try std.testing.expectEqual(@as(usize, 1), relayed[0].by_group);
+    const refused = try refusalCounts(arena.allocator(), text, "refuses: ");
+    try std.testing.expectEqual(@as(usize, 2), refused.len);
+    try std.testing.expectEqualStrings("CMMSG_SYS:14", refused[0].what);
+    try std.testing.expectEqual(@as(usize, 0), refused[0].by_group);
+    try std.testing.expectEqual(@as(usize, 1), refused[1].by_group);
+    try std.testing.expect(refusalKept("CMMSG_SELL_OBJEKT"));
+    try std.testing.expect(!refusalKept("CMMSG_REMOVE_GOODS"));
 }
 
 test "setIniValue replaces the key of its section only" {

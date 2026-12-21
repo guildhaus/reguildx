@@ -62,7 +62,7 @@ extern int srv_MaxConns;       /* server:0x11760c64 */
 int srv_Close(SRVCLIENT *c);                 /* server:0x10009a70 */
 int srv_PushSend(SRVCLIENT *c, G17MSG *src); /* server:0x1000a0a0 */
 void srv_NetError(int err);                  /* server:0x1000a3c0, src/srv/srv_net.c */
-void srv_TraceRefused(const G17MSG *m, const char *by, int why); /* the port's: a refusal into the server's trace */
+void srv_TraceRefused(const G17MSG *m, const char *by, int why, int relayed); /* the port's: a refusal into the server's trace */
 
 /* lb.c, the lobby */
 int lb_ExLobbyServerCommand(SRVCLIENT *c, G17MSG *m); /* server:0x10013880, the lobby message 0x5f of c */

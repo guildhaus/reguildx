@@ -301,7 +301,7 @@ int cm_CheckGroup(G17MSG *grp) {
   while (ok && p->type != CMMSG_GROUP_END) {
     why = cm_Checks[p->type](p);
     if (why != 0) {
-      srv_TraceRefused(p, "its group's check returned", why); /* the port's; the whole group is refused */
+      srv_TraceRefused(p, "its group's check returned", why, 0); /* the port's; the whole group is refused */
       ok = 0;
     }
     p = p->next;
