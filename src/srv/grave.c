@@ -973,7 +973,6 @@ moved:
   dst->until = (unsigned short)(ai_Time_rec.year + 10);
   dst->b0c = 0xff;
   src->until = 0xff;
-  m->objId = ai_NextObjectId; /* the server hands out the ids */
   if (m->price > 0) {
     gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,

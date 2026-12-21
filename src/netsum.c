@@ -308,16 +308,16 @@ static void ns_TimeRow(NSROW *r) {
 }
 
 static void ns_GlobRow(NSROW *r) {
+  /* the id counters: every machine counts the ids alike (B2, src/zig/sim/README.md), so an id one machine makes
+     alone shows here */
   ns_Int(r, "nextObjectId", ai_NextObjectId);
+  ns_Int(r, "eventId", ai_EventId);
+  ns_Int(r, "plantId", veg_NextId);
+  ns_Int(r, "crimeId", ai_NextCrimeId);
   ns_Uint(r, "numPlayers", ai_NumPlayers);
   /* the simulation's generator (simrng.zig): every machine draws the same, so it is shared */
   ns_Hex(r, "simRng", simrng_State());
   ns_Uint(r, "simDraws", simrng_Draws());
-  /* local: the event ids also count the records of a human player's own message boxes, which only its machine
-     makes (cm_ExLongMessage); every shared event message sets the counter to the sender's (nextEventId) */
-  ns_Local(r, 1);
-  ns_Int(r, "eventId", ai_EventId);
-  ns_Local(r, 0);
 }
 
 /* ---- the tables ------------------------------------------------------------------------------------------------ */

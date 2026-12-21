@@ -32,7 +32,9 @@ typedef struct
     float f;
     int i;
   } value;          /* +0x10, the value ('SmSa': the bits of a float) */
-  int nextObjectId; /* +0x14, the object id the receiver continues counting from (ahm_AddPlace 0x4ecb30 gives it to ai_NextObjectId in a network game); the senders here leave it 0 */
+  int nextObjectId; /* +0x14, the object id the receiver continues counting from (ahm_AddPlace 0x4ecb30 gives it
+                       to ai_NextObjectId in a network game; the port's counts on every machine); the senders here
+                       leave it 0 */
 } AHMORDER;
 #pragma pack(pop)
 
@@ -52,7 +54,8 @@ typedef union AHMGRID { /* 12 bytes, an entry of the shuffled tables 0x6f0e2c (p
 typedef struct
     AHMCREATEMSG { /* 0x24 bytes, the data of the type 99 message (0x4c6170; the handler 0x4ccf90 calls ahm_CreateAlchemist) */
   int seed; /* +0x0, the generator seed; the handler 0x4ccf90 writes its own rand() when 0x1460ae0 is -1, unwritten here */
-  int charId; /* +0x4, the character id the handler 0x4ccf90 syncs ai_NextObjectId from, unwritten here */
+  int charId; /* +0x4, the character id the handler 0x4ccf90 syncs ai_NextObjectId from (not the port's), unwritten
+                 here */
   int building; /* +0x8, the id of the alchemist building (AIBLD.id) */
   AHMGRID
   proto; /* +0xc, the step's prototype entry (the player view: its attributes and its place id) */

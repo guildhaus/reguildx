@@ -107,8 +107,8 @@ The netsim must report the players' logs as equal, that the server applied the c
 (`the server applied the <n> player commands as every player`), and each script's lines as expected
 (`player <k>'s script ...: <n> lines, <n> as expected, 0 not reached`): it checks every line's outcome on the
 issuing machine against its `expect`, and that every other machine had the same outcome (`tools/testplay_check.zig`).
-It also lists the messages the server's copy refused by type, relayed or not, and fails when the server dropped a
-message or refused one of a type not in its `kept_refusals` (`tools/netsim.zig`): report such a failure.
+It also lists the messages the server's copy refused by type, which it relays all the same, and fails when the
+server dropped or refused a message (`tools/netsim.zig`): report such a failure.
 A line it lists as not reached lies after the run's end: lengthen `--minutes` rather than leave it. At least one line
 should change the state; if the game cannot reach such a case, say so: the change is then covered only by the unit
 tests.

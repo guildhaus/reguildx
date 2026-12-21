@@ -210,17 +210,14 @@ static const char *const srv_TypeNames[CMMSG_COUNT] = {
 };
 #undef SRV_NAME
 
-/* the port's: the trace of a message the server's copy of the state refuses (srv_Exec: its handler, srv_GroupPasses
-   and cm_CheckGroup: its group's check). why is the handler's or check's result: which of its rules refused.
-   relayed: the message goes to every machine all the same and the players' state decides it ("relays:"), else no
-   machine applies it ("refuses:"); tools/netsim.zig counts both by type */
-void srv_TraceRefused(const G17MSG *m, const char *by, int why, int relayed) {
-  const char *what = relayed ? "relays" : "refuses";
-
+/* the port's: the trace of a message the server's copy of the state refuses (srv_Exec: its handler, srv_GroupPasses:
+   its group's check), which goes to every machine all the same: the players' state decides it. why is the handler's
+   or check's result: which of its rules refused; tools/netsim.zig counts these lines by type */
+void srv_TraceRefused(const G17MSG *m, const char *by, int why) {
   if (m->type == CMMSG_SYS)
-    srv_Trace("%s: %s:%d of connection %d, %s %d", what, srv_TypeNames[m->type], m->data[0], m->sender, by, why);
+    srv_Trace("relays: %s:%d of connection %d, %s %d", srv_TypeNames[m->type], m->data[0], m->sender, by, why);
   else
-    srv_Trace("%s: %s of connection %d, %s %d", what, srv_TypeNames[m->type], m->sender, by, why);
+    srv_Trace("relays: %s of connection %d, %s %d", srv_TypeNames[m->type], m->sender, by, why);
 }
 
 /* the connections' flags (SRV_*), for the trace */
@@ -975,63 +972,22 @@ void srv_FreeSent(SRVCLIENT *c, G17MSG *m) {
   c->txFree = m;
 }
 
-/* the port's (B1, src/zig/sim/README.md): the message types whose refusal by the server's copy still holds. Their
-   handlers take the next object id (ai_NextObjectId) or plant id (veg_NextId) from the server's message, and the
-   server counts an id only for what its own copy makes: had a machine made what the server's copy refused, the
-   server would hand out its ids again with the next message. They follow the others once every machine makes the
-   ids (B2). CMMSG_REFUSED is the mark cm_CheckGroup puts on the messages of a group it refused */
-static int srv_KeepsRefusal(int type) {
-  switch (type) {
-  case CMMSG_REFUSED:
-  case CMMSG_CREATE_BUILDING:
-  case CMMSG_CREATE_CHARACTER:
-  case CMMSG_CREATE_NAMED_CHARACTER:
-  case CMMSG_MOVE_GOODS:
-  case CMMSG_MOVE_GOODS_UNCHECKED:
-  case CMMSG_SELL_OBJEKT:
-  case CMMSG_MAKE_GOODS:
-  case CMMSG_CREATE_OBJECT:
-  case CMMSG_SET_PLANT:
-  case CMMSG_CREATE_SERMON:
-  case CMMSG_GEB_UPGRADE:
-  case CMMSG_HIRE:
-  case CMMSG_SPAWN_CHARACTER:
-  case CMMSG_CREATE_GEB:
-  case CMMSG_SPY_REPORT:
-  case CMMSG_GRAVE_ORDER:
-  case CMMSG_GRAVE_MOVE: /* gv_MoveGrave adds goods (gm_AddObjekt) */
-  case CMMSG_RAISE_DEAD:
-  case CMMSG_CREATE_ALCHEMIST:
-  case CMMSG_ALCHEMIST_ORDER: /* ahm_AddPlace adds goods (gm_AddObjekt) */
-    return 1;
-  }
-  return 0;
-}
-
-/* the port's: a group (CMMSG_GROUP_BEGIN .. _END) runs together, so one message whose refusal holds
-   (srv_KeepsRefusal) keeps the server's check of the whole group (cm_CheckGroup) */
-static int srv_GroupKeepsRefusal(const G17MSG *grp) {
-  const G17MSG *p;
-
-  for (p = grp->next; p->type != CMMSG_GROUP_END; p = p->next)
-    if (srv_KeepsRefusal(p->type))
-      return 1;
-  return 0;
-}
-
-/* the port's: cm_CheckGroup's checks of the group grp on the server's copy, the messages' types left as
-   sent: the group goes to every machine as a group, and each checks it (cm.c cm_CheckGroup) as in single player.
-   0 a check refused (traced) */
+/* the port's: the checks of the original's cm_CheckGroup (server:0x1000bcc0, which marked a refused group's messages
+   CMMSG_REFUSED) of the group grp on the server's copy, each on a copy of its message (a check resolves ids into it,
+   cm_ResolveId) so that the group goes on as sent: to every machine as a group, and each checks it (cm.c
+   cm_CheckGroup) as in single player. 0 a check refused (traced) */
 static int srv_GroupPasses(G17MSG *grp) {
   G17MSG *p;
+  G17MSG copy;
   int why;
 
   for (p = grp->next; p->type != CMMSG_GROUP_END; p = p->next) {
     if (p->type >= CMMSG_COUNT)
       continue; /* srv_Exec drops it */
-    why = cm_Checks[p->type](p);
+    copy = *p;
+    why = cm_Checks[p->type](&copy);
     if (why != 0) {
-      srv_TraceRefused(p, "its group's check returned", why, 1);
+      srv_TraceRefused(p, "its group's check returned", why);
       return 0;
     }
   }
@@ -1041,16 +997,18 @@ static int srv_GroupPasses(G17MSG *grp) {
 /* server:0x1000a1b0, runs the received messages of each connection (cm_ExecCommands' twin; groups 5..6 checked by
    cm_CheckGroup): a message its handler rejects goes back to its sender as type 2, a sync (0x20 kind 0xe) is kept
    in the sender's sync, any other goes to every connection.
-   The port's (B1, src/zig/sim/README.md): a message goes to every connection whatever the server's copy of the state
-   makes of it, as in single player, which has no server: every machine's handler decides by the players' state,
-   the sender's slot state (CM_SLOT_DONE / CM_SLOT_REFUSED) included. A group goes on as sent, and every machine
-   checks it; the server's copy applies its messages only when its own check passes (srv_GroupPasses). Only the
-   types srv_KeepsRefusal names are still refused, the original's way. A type with no handler is dropped. -1: a send
-   queue is full */
+   The port's (B1, B2, src/zig/sim/README.md): a message goes to every connection whatever the server's copy of the
+   state makes of it, as in single player, which has no server: every machine's handler decides by the players'
+   state, the sender's slot state (CM_SLOT_DONE / CM_SLOT_REFUSED) included. A group goes on as sent, and every
+   machine checks it; the server's copy applies its messages only when its own check passes (srv_GroupPasses). The
+   server's handlers run on a copy of the message, so that it goes on as sent: the original's wrote the ids, seeds and
+   resolved ids the clients took into it, which every machine now makes itself. A type with no handler is dropped.
+   -1: a send queue is full */
 
 int srv_Exec(void) {
   G17MSG *m, *t, *next, *grp;
-  int ok, i, j, why, relay;
+  G17MSG copy;
+  int ok, i, j, why;
   int copyRefused; /* the server's copy refused the group being relayed (srv_GroupPasses): it applies none of it */
 
   for (i = 0; i < SRV_CONNS; i++) {
@@ -1064,12 +1022,7 @@ int srv_Exec(void) {
         if (m->type == CMMSG_GROUP_BEGIN)
           grp = m;
       } else if (m->type == CMMSG_GROUP_END) {
-        if (srv_GroupKeepsRefusal(grp)) {
-          if (cm_CheckGroup(grp) == 0)
-            ok = 0;
-        } else {
-          copyRefused = !srv_GroupPasses(grp);
-        }
+        copyRefused = !srv_GroupPasses(grp);
         t = grp;
         next = grp->next;
         grp = 0;
@@ -1090,36 +1043,26 @@ int srv_Exec(void) {
           srv_Trace("drops: type %d of connection %d, no handler", t->type, t->sender);
           continue;
         }
-        relay = 1;
         if (copyRefused) {
           if (t->type == CMMSG_GROUP_END)
             copyRefused = 0;
         } else {
-          why = cm_Handlers[t->type](t, 0);
-          if (why != 0) {
-            relay = !srv_KeepsRefusal(t->type);
-            /* a refused group's messages come here as CMMSG_REFUSED (cm_CheckGroup traced its refusal) */
-            if (t->type != CMMSG_REFUSED)
-              srv_TraceRefused(t, "its handler returned", why, relay);
-          }
+          copy = *t;
+          why = cm_Handlers[t->type](&copy, 0);
+          if (why != 0)
+            srv_TraceRefused(t, "its handler returned", why);
         }
-        if (relay) {
-          if (t->type == CMMSG_SYS && t->data[0] == CMSYS_SYNC) {
-            srv_Conns[t->sender].sync = *t;
-          } else {
-            if (srv_Conns[t->sender].flags & SRV_USED)
-              if (srv_PushSend(&srv_Conns[t->sender], t) == -1)
+        if (t->type == CMMSG_SYS && t->data[0] == CMSYS_SYNC) {
+          srv_Conns[t->sender].sync = *t;
+        } else {
+          if (srv_Conns[t->sender].flags & SRV_USED)
+            if (srv_PushSend(&srv_Conns[t->sender], t) == -1)
+              return -1;
+          t->idx = CM_UNSEQUENCED;
+          for (j = 0; j < SRV_CONNS; j++)
+            if (j != t->sender && (srv_Conns[j].flags & SRV_USED))
+              if (srv_PushSend(&srv_Conns[j], t) == -1)
                 return -1;
-            t->idx = CM_UNSEQUENCED;
-            for (j = 0; j < SRV_CONNS; j++)
-              if (j != t->sender && (srv_Conns[j].flags & SRV_USED))
-                if (srv_PushSend(&srv_Conns[j], t) == -1)
-                  return -1;
-          }
-        } else if (srv_Conns[t->sender].flags & SRV_USED) {
-          t->type = CMMSG_REFUSED;
-          if (srv_PushSend(&srv_Conns[t->sender], t) == -1)
-            return -1;
         }
       }
     }

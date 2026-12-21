@@ -38,7 +38,6 @@
 #include "d3_pose.h"
 #include "d3_engine.h"
 #include "menu.h"
-#include "net.h"
 #include "simrng.h" /* the port's: the simulation's generator */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
@@ -1108,8 +1107,6 @@ moved:
   dst->until = (unsigned short)(ai_Time_rec.year + 10);
   dst->b0c = 0xff;
   src->until = 0xff;
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->objId;
   if (m->price > 0) {
     gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,

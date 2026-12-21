@@ -24,7 +24,7 @@ typedef char declpad_sizeG17B7[sizeof(G17B7) == 7 ? 1 : -1];
 typedef struct
     G17OBJMSG { /* 0xf bytes, the data of message 0x2d (its handler 0x4c9740 creates an
                    object of kind 0x1b5 in the building owner) */
-  int objectId; /* 0x00, the next object id (the server's, read when connected) */
+  int objectId; /* 0x00, the next object id (the original's server's; the port's counts on every machine) */
   int owner;    /* 0x04, the building's id */
   G17B7 value; /* 0x08, copied to the new object's +0x1c */
 } G17OBJMSG;
@@ -61,7 +61,7 @@ typedef struct
     G17UPGRADEMSG { /* 8 bytes, the data of message 0x3a (sent by 0x4c54e0, its handler 0x4cac40
                        cm_ExGebUpgrade) */
   int bldId;     /* 0x00, the building upgraded */
-  int nextObjId; /* 0x04, ai_NextObjectId from now, taken while connected (reasoned: the server's) */
+  int nextObjId; /* 0x04, ai_NextObjectId from now, the original's server's; the port's counts on every machine */
 } G17UPGRADEMSG;
 
 typedef struct
@@ -74,7 +74,7 @@ typedef struct
 typedef struct
     G17SPAWNMSG { /* 0x26 bytes, the data of message 0x49 (sent by 0x4c59f0, its handler 0x4cba10
                      cm_ExSpawnCharacter) */
-  int objectId; /* 0x00, the next object id (the server's, read when connected) */
+  int objectId; /* 0x00, the next object id (the original's server's; the port's counts on every machine) */
   unsigned char kind; /* 0x04, the kind of character */
   char pad05[2];
   int bldId; /* 0x07, the building it appears at (cm_ResolveId), -1: none */
@@ -82,7 +82,7 @@ typedef struct
   unsigned char job;   /* 0x0f, gm_CreateCharacter's job (a6) */
   unsigned char title; /* 0x10, its title (a7) */
   unsigned char item;  /* 0x11, an item it holds, 0: none */
-  int seed;            /* 0x12, util_Seed (timeGetTime() when not connected) */
+  int seed;            /* 0x12, util_Seed (timeGetTime() when not connected; the port's: cm.c cm_DrawSeed) */
   char text[0x10];     /* 0x16, a tag ("SPIONAGE"), not read by the handler */
 } G17SPAWNMSG;
 
@@ -102,14 +102,14 @@ typedef struct
   int charId;          /* 0x09, the applicant taken over, -1: a new one */
   unsigned char title; /* 0x0d, gm_FindApplicant's title */
   unsigned char job;   /* 0x0e, gm_FindApplicant's job */
-  int objectId; /* 0x0f, the next object id (the server's, read when connected) */
-  int seed;     /* 0x13, util_Seed (rand() when not connected) */
+  int objectId; /* 0x0f, the next object id (the original's server's; the port's counts on every machine) */
+  int seed;     /* 0x13, util_Seed (rand() when not connected; the port's: cm.c cm_DrawSeed) */
 } G17HIREMSG;
 
 typedef struct
     G17BUILDMSG { /* 0x40 bytes, the data of message 10 (cm_SendCreateBuilding, its handler
                      0x4c6b20 creates the building) */
-  int objectId; /* 0x00, the next object id (the server's, read when connected) */
+  int objectId; /* 0x00, the next object id (the original's server's; the port's counts on every machine) */
   unsigned short kind; /* 0x04, the building kind (gm_CreateBuilding) */
   int owner;           /* 0x06, the owner character's id, -1: none */
   short flags;         /* 0x0a, the building's flags (AIBLD +0x5a) */
@@ -133,7 +133,7 @@ typedef struct
     G17GEBMSG { /* 0x25 bytes, the data of message 0x4c (cm_RequestCreateGeb, its handler
                    0x4cbca0 "cm_ExCreateGeb" creates the building and loads its model) */
   int owner;    /* 0x00, the owner character's id */
-  int objectId; /* 0x04, the next object id (the server's, read when connected) */
+  int objectId; /* 0x04, the next object id (the original's server's; the port's counts on every machine) */
   unsigned char kind; /* 0x08, the building kind */
   D3VECTOR4 pos;      /* 0x09, the position */
   D3VECTOR rot; /* 0x19, the rotation (d3_SetObjectRot); cm_RequestCreateGeb copies the three
@@ -213,7 +213,7 @@ typedef char declpad_sizeG17FIGHTMSG[sizeof(G17FIGHTMSG) == 0x51 ? 1 : -1];
 typedef struct
     G17CHARMSG { /* 0x1a bytes, the data of message 0xb (cm_SendCreateCharacter, its handler 0x4c6bf0
                     calls gm_CreateCharacter with the fields) */
-  int objectId; /* 0x00, the next object id (the server's, read when connected) */
+  int objectId; /* 0x00, the next object id (the original's server's; the port's counts on every machine) */
   unsigned char type; /* 0x04, the character type */
   int parent1; /* 0x05, the parents' ids, -1: none (f3gm.c passes two characters' netIds) */
   int parent2;        /* 0x09 */
@@ -223,13 +223,13 @@ typedef struct
   unsigned char title; /* 0x14 */
   unsigned char
       a8;   /* 0x15, gm_CreateCharacter's last argument (2 from f3gm.c) */
-  int seed; /* 0x16, util_Seed (rand() when not connected) */
+  int seed; /* 0x16, util_Seed (rand() when not connected; the port's: cm.c cm_DrawSeed) */
 } G17CHARMSG;
 
 typedef struct
     G17NAMEDCHARMSG { /* 0x39 bytes, the data of message 0xc (cm_SendCreateNamedCharacter, its handler 0x4c6cd0 creates
                          a named character with gm_CreateCharacter) */
-  int objectId; /* 0x00, the next object id (the server's, read when connected) */
+  int objectId; /* 0x00, the next object id (the original's server's; the port's counts on every machine) */
   int parent1; /* 0x04, the parents' ids, -1: none */
   int parent2; /* 0x08 */
   unsigned short age; /* 0x0c */
@@ -240,8 +240,8 @@ typedef struct
   char first[0x10];   /* 0x15, its first name */
   char family
       [0x10]; /* 0x25, its family name (also its player record's and its relatives[1]'s) */
-  int seed; /* 0x35, rand() when not connected (the handler seeds with the misaligned dword at
-               0x12: ref54's top byte, a8, b00c and first[0]) */
+  int seed; /* 0x35, rand() when not connected, the port's leaves it (the handler seeds with the misaligned dword
+               at 0x12: ref54's top byte, a8, b00c and first[0]) */
 } G17NAMEDCHARMSG;
 typedef char declpad_sizeG17NAMEDCHARMSG[sizeof(G17NAMEDCHARMSG) == 0x39 ? 1 : -1];
 
@@ -262,7 +262,7 @@ typedef struct
                          moves goods / money from one id to another) */
   int from;     /* 0x00, -1: none */
   int to;       /* 0x04, -1: none */
-  int objectId; /* 0x08, the next object id (the server's, read when connected) */
+  int objectId; /* 0x08, the next object id (the original's server's; the port's counts on every machine) */
   unsigned char player; /* 0x0c, the player whose good / money moves */
   int amount;           /* 0x0d */
 } G17MOVEGOODSMSG;
@@ -273,7 +273,7 @@ typedef struct
   int buyer; /* 0x00, the id (building, object or character) the goods go to, -1: none */
   int seller;          /* 0x04, the id they come from, -1: none */
   unsigned short item; /* 0x08, the goods prototype */
-  int objectId; /* 0x0a, the next object id (the server's, read when connected) */
+  int objectId; /* 0x0a, the next object id (the original's server's; the port's counts on every machine) */
   unsigned char player; /* 0x0e, the player slot whose money good pays */
   int count;            /* 0x0f */
   int price;            /* 0x13, per unit, 0: no payment */
@@ -285,7 +285,7 @@ typedef struct
   int objId; /* 0x00, the workshop object (kind 0x2a / 0x116), resolved by cm_ResolveId */
   unsigned short item; /* 0x04, the goods prototype made */
   int runs;     /* 0x06, the production runs asked for (AIGOOD.batch each) */
-  int objectId; /* 0x0a, the next object id (the server's, read when connected) */
+  int objectId; /* 0x0a, the next object id (the original's server's; the port's counts on every machine) */
 } G17MAKEMSG;
 
 typedef struct
@@ -309,7 +309,7 @@ typedef struct
   int holder; /* 0x00, the holder id (gm_FindById: a building, an object or a character) */
   unsigned short item;       /* 0x04, the object prototype (gm_CreateObject) */
   unsigned char block[0x1f]; /* 0x06, the object's kind data (AIOBJ +0x1c) */
-  int objectId; /* 0x25, the next object id (the server's, read when connected) */
+  int objectId; /* 0x25, the next object id (the original's server's; the port's counts on every machine) */
 } G17CREATEOBJMSG;
 
 typedef struct
@@ -407,8 +407,8 @@ typedef struct
 typedef struct
     G17SPYMSG { /* 0x24 bytes, the data of message 0x5e (cm_SendSpyReport, its handler
                    0x4ccce0 sets the job record 0xca of building bldId from rep) */
-  int objId; /* 0x00, the object id the server takes as ai_NextObjectId (the sender
-                leaves it) */
+  int objId; /* 0x00, the object id the original's server takes as ai_NextObjectId (the sender leaves it; the
+                port's counts on every machine) */
   int bldId;       /* 0x04, the building the report is about (AIBLD.id) */
   HESPYREPORT rep; /* 0x08, the report */
 } G17SPYMSG;
@@ -536,7 +536,7 @@ typedef struct
 typedef struct
     G17PLANTMSG { /* 0x11 bytes, the data of message 0x2c (handler 0x4c9520): a plant of a building's
                      vegetation map (rd.h G15PLANT) */
-  int id;         /* 0x00, the plant id (veg_NextId) when connected */
+  int id;         /* 0x00, the plant id (veg_NextId) the original's server wrote; the port's counts on every machine */
   int bldId;      /* 0x04, the building */
   unsigned char x;     /* 0x08, cell */
   unsigned char z;     /* 0x09 */
@@ -1057,7 +1057,8 @@ typedef struct
     G17FIELDS fields;              /* 0x10, messages 0x16 / 0x17 / 0x18 */
     G17SETFIELDMSG setField;       /* 0x10, message 0x19 */
     G17FLOATDELTAMSG floatDelta;   /* 0x10, message 0x1a */
-    int nextEventId; /* 0x10, message 0x1c: the next event id the client adopts (ai_EventId); its long message is in cm_LongMessage_arr */
+    int nextEventId; /* 0x10, message 0x1c: the next event id (ai_EventId) the original's client adopts from the
+                        server (the port's counts on every machine); its long message is in cm_LongMessage_arr */
     G17SETHEMSG setHE;               /* 0x10, message 0x1d */
     AITIME time;                     /* 0x10, message 0x1e */
     G17KILLMSG kill;                 /* 0x10, message 0x21 */

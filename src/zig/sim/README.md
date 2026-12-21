@@ -12,9 +12,11 @@ steps are: its refusals are traced and listed by the netsim (`server_main.c` `sr
 well-formed message and the players' identical state decides, as in single player (`srv_Exec`); ids, seeds and
 event ids are made on every machine alike; its state is deleted. The goal is a game that follows deterministically
 from the ordered inputs. Until then no rule or state is added to the server; a twin changes only to stay equal to the
-game's. The second step leaves out the message types whose handlers take object or plant ids from the server's
-message (`srv_KeepsRefusal`: a sale, a goods move, a creation, ...), and the groups holding one: the server counts an
-id only for what its copy makes, so it still refuses these until the third step.
+game's. Since the third step the server runs its handlers on a copy of each message and relays it as sent: every
+machine counts the object, plant, event and crime ids as its handlers make them, in the server's order (an event
+of flag 1, made on one machine only, is counted on all), draws a creation's seed from the simulation's generator
+in the handler, and resolves the last created ids (-2 / -3 / -4) as single player does. The checksum log holds
+the id counters (`netsum.c`, table g), so an id one machine makes alone shows at once.
 
 ## Files
 

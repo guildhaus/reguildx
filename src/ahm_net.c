@@ -8,7 +8,6 @@
 #include "ahm_net.h"
 #include "ai_char.h"
 #include "f3gm.h"
-#include "net.h"
 #include "vfs.h"
 #include "he.h"
 #include "ls.h"
@@ -251,13 +250,6 @@ int ahm_AddPlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   do {
     if (q->id == 0) {
       sp = gm_Query(obj->objList, 2, 6, 0, ob_POTENTIAL);
-#ifdef REGUILD_TARGET_server
-      m->nextObjectId = ai_NextObjectId; /* the server hands out the ids */
-#else
-      /* a network game: the server's id counter wins */
-      if (NET_ONLINE())
-        ai_NextObjectId = m->nextObjectId;
-#endif
       r->slots[i].id = m->id;
       r->slots[i].v = m->value.f;
       if (sp != 0)

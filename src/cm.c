@@ -1038,7 +1038,11 @@ int cm_CheckGroup(G17MSG *grp) {
   p->type = CMMSG_REFUSED;
   return 1;
 }
-/* 0x4c4450, resolves the ids -2 / -3 / -4 (the last character, building and object a message created) */
+/* 0x4c4450, resolves the ids -2 / -3 / -4 (the last character, building and object a message created).
+   The port's: a network game resolves them here too, as single player does; the original's server resolved them by
+   the sender's last creation (srv_Conns lastCharId ...) and wrote the id into the message. The senders name them in
+   the group of the creation (f3init.c), which every machine runs with no other sender's message in between, so both
+   give the same id; only the fight's daggers (cmfight.c) name a character no message of the group created */
 
 int cm_ResolveId(int a, int id) {
   if (id == -2)
@@ -1049,6 +1053,9 @@ int cm_ResolveId(int a, int id) {
     id = cm_LastObjectId;
   return id;
 }
+/* the port's: the seed of a creation's message, drawn by its handler on every machine alike (simrng.h) in the range
+   of rand(), where the original's server (and single player) drew it */
+static int cm_DrawSeed(void) { return simrng_Random(RAND_MAX + 1); }
 /* 0x4c4480, sets the long message (sent as parts with the next message); 0: one is pending or too long */
 
 int cm_SetLongMsg(unsigned short len, void *p) {
@@ -2634,8 +2641,6 @@ int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
   unsigned short k;
   int id;
 
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->build.objectId;
   if (m->build.owner == -1) {
     k = 0xffff;
   } else {
@@ -2668,10 +2673,7 @@ int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
   struct AIBLD *b;
   unsigned int k;
 
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->chr.objectId;
-  else
-    m->chr.seed = rand();
+  m->chr.seed = cm_DrawSeed();
   util_Seed(m->chr.seed);
   if (m->chr.bldId == -1) {
     b = 0;
@@ -2704,10 +2706,6 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   unsigned int k;
   int type;
 
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->named.objectId;
-  else
-    m->named.seed = rand();
   util_Seed(*(int *)((char *)&m->named.ref54 + 3));
   if (s != 0)
     type = AICHAR_PLAYER;
@@ -2793,8 +2791,6 @@ int cm_ExDeleteObject(G17MSG *m, G17STAT *s) {
    cm_CheckMoveGoods checks) and adds it to the from holder, -1: none */
 
 int cm_ExMoveGoods(G17MSG *m, G17STAT *s) {
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->moveGoods.objectId;
   if (m->moveGoods.to != -1) {
     m->moveGoods.to = cm_ResolveId((int)m, m->moveGoods.to);
     if (gm_TakeObjekt(m->moveGoods.to,
@@ -2817,8 +2813,6 @@ int cm_ExMoveGoods(G17MSG *m, G17STAT *s) {
    it to the from holder) but unchecked: gm_AddNegative / gm_AddObjekt, no failure */
 
 int cm_ExMoveGoodsUnchecked(G17MSG *m, G17STAT *s) {
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->moveGoods.objectId;
   if (m->moveGoods.to != -1) {
     m->moveGoods.to = cm_ResolveId((int)m, m->moveGoods.to);
     gm_AddNegative(m->moveGoods.to,
@@ -2866,8 +2860,6 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   z = 0;
   o = 0;
   r2 = 0;
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->sell.objectId;
   if (m->sell.seller != -1) {
     m->sell.seller = cm_ResolveId((int)m, m->sell.seller);
     if (gm_FindById(&x1, &y, &z, m->sell.seller) == 0)
@@ -3077,8 +3069,6 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIFIN *f;
   int i, v;
 
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->make.objectId;
   m->make.objId = cm_ResolveId((int)m, m->make.objId);
   if (gm_FindById(0, &y, 0, m->make.objId) == 0)
     return 1;
@@ -3239,8 +3229,6 @@ int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
 int cm_ExCreateObject(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
 
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextObjectId = m->createObj.objectId;
   m->createObj.holder = cm_ResolveId((int)m, m->createObj.holder);
   o = gm_CreateObject(m->createObj.holder, m->createObj.item, 1);
   if (o == 0)
@@ -3558,9 +3546,10 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4c85c0, handler of type 0x1c: creates the job / message box of the long message (AIMSG, 0xf8 bytes copied
-   from cm_LongMessage_arr) and its texts (after it in cm_LongMessage_arr), and adopts the message's next event id */
+   from cm_LongMessage_arr) and its texts (after it in cm_LongMessage_arr); in a network game an event of flag 1 only
+   on its target's machine. The port's: the body of the handler but for the event id (cm_ExLongMessage) */
 
-int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
+static int cm_MakeLongMessageEvent(G17STAT *s) {
   AIMSG msg;
   AICHAR *c;
   AIJOB *ev;
@@ -3577,7 +3566,6 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
     }
     if (s == 0 && (msg.flags & 2))
       msg.flags = (msg.flags & ~2) | 4;
-    ai_EventId = m->nextEventId;
   }
   if (msg.type == HE_MESSAGEBOX && he_IsMessageKindFiltered(msg.arg[0]) != 0)
     return 0;
@@ -3604,6 +3592,17 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
     s->ref = ev;
   }
   return 0;
+}
+/* the port's: every machine counts one event id for every event message, whether it makes the event or not (flag 1:
+   only on its target's machine; a filtered message box), so that a shared event has the same id everywhere and the
+   counter stays shared; the original's clients adopted the server's count of these messages (nextEventId) */
+
+int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
+  int id = ai_EventId;
+  int r = cm_MakeLongMessageEvent(s);
+
+  ai_EventId = id + 1;
+  return r;
 }
 /* 0x4c87a0, handler of type 0x1d ("cm_ExSetHE"): sets the start, end and clock60 times, the stage and the argument
    block of the event whose id the message names */
@@ -3863,7 +3862,8 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4c8e70, handler of type 0x22, "cm_ExAddStraftat": stores the crime m->crime in a free slot of ai_Crimes under a
-   new id (the sender's when connected, else the next of ai_NextCrimeId); a culprit of kind 6 counts mission event
+   new id (the server's when connected, else the next of ai_NextCrimeId; the port's: the next one on every machine
+   alike, the counter is shared); a culprit of kind 6 counts mission event
    0x17; without a place the victim's building (bld2, else bld) is it; the culprit's grid cells around the place get
    an amount (ord_AddGridAmount); every job 0x18 about the culprit gets the evidence, its character told (with a
    state); the state 1, kind 6, the record; -1 when ai_Crimes is full */
@@ -3878,10 +3878,7 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
   int x, y;
   D3VECTOR4 pos; /* the engine pads its vectors to 16 bytes */
 
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    ai_NextCrimeId = m->crime.id;
-  else
-    ai_NextCrimeId = ai_NextCrimeId + 1;
+  ai_NextCrimeId = ai_NextCrimeId + 1;
   slot = gv_FreeCrimeSlot();
   if (slot != -1) {
     c = gm_FindChar(m->crime.culprit);
@@ -4152,8 +4149,6 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
   AIBLD *b;
   G15TREE *t;
 
-  if (net_Conn_rec.s != INVALID_SOCKET)
-    veg_NextId = m->plant.id;
   b = gm_BuildQuery(1, 1, m->plant.bldId);
   if (b != 0) {
     t = veg_FindType(m->plant.type);
@@ -4212,8 +4207,6 @@ int cm_ExCreateSermon(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
   int k;
 
-  if (NET_ONLINE())
-    ai_NextObjectId = m->obj.objectId;
   k = cm_ResolveId((int)m, m->obj.owner);
   m->obj.owner = k;
   o = gm_CreateObject(k, ob_THEMA_PREDIGT, 1);
@@ -4851,8 +4844,6 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   EVTSCRIPT *sc;
   int i, save, season, size;
 
-  if (NET_ONLINE())
-    ai_NextObjectId = m->upgrade.nextObjId;
   b = gm_BuildQuery(1, 1, m->upgrade.bldId);
   if (b == 0)
     return 1;
@@ -5033,10 +5024,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   AIWEAPON *w;
   unsigned char title;
 
-  if (NET_ONLINE())
-    ai_NextObjectId = m->hire.objectId;
-  else
-    m->hire.seed = rand();
+  m->hire.seed = cm_DrawSeed();
   util_Seed(m->hire.seed);
   b = gm_BuildQuery(1, 1, m->hire.bldId);
   if (b == 0)
@@ -5342,10 +5330,7 @@ int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
   AIOBJ *t;
   int id, k;
 
-  if (NET_ONLINE())
-    ai_NextObjectId = m->spawn.objectId;
-  else
-    m->spawn.seed = timeGetTime();
+  m->spawn.seed = cm_DrawSeed();
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 1;
@@ -5459,8 +5444,6 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
   c = gm_FindChar(m->geb.owner);
   if (c == 0)
     return 1;
-  if (NET_ONLINE())
-    ai_NextObjectId = m->geb.objectId;
   b = gm_CreateBuilding(m->geb.kind, c->id);
   if (b == 0)
     return 1;
@@ -6091,8 +6074,8 @@ int cm_ExAddSkill(G17MSG *m, G17STAT *s) {
 
 /* 0x4ccce0, handler of message 0x5e, the spy report m->spy (a HESPYREPORT, sent by cm_SendSpyReport) on the building
    m->spy.bldId: stores it in the report object 0xca of that building (a new one when it has none yet, m->spy.objId
-   being the server's ai_NextObjectId), the building it reports on being m->spy.rep.bld; s->state 2, then 1; returns 1
-   when either building is missing, else 0 */
+   being the server's ai_NextObjectId in the original; the port's counts on every machine), the building it reports on
+   being m->spy.rep.bld; s->state 2, then 1; returns 1 when either building is missing, else 0 */
 
 int cm_ExSpyReport(G17MSG *m, G17STAT *s) {
   AIBLD *a, *b;
@@ -6100,8 +6083,6 @@ int cm_ExSpyReport(G17MSG *m, G17STAT *s) {
   AIOBJ *r;
   int v;
 
-  if (NET_ONLINE())
-    ai_NextObjectId = m->spy.objId;
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
@@ -6146,7 +6127,8 @@ int cm_ExLobbyMessage(G17MSG *m, G17STAT *s) {
   return cm_ExLobby(m, s);
 }
 /* 0x4cce10, handler of message 0x60, the grave order m->data (a GVORDER): in a net game its objId is the server's
-   ai_NextObjectId, otherwise its seed is filled with rand(); the order's type 0 .. 6 picks gv_BuryCharacter ..
+   ai_NextObjectId, otherwise its seed is filled with rand() (read by none of them; the port's leaves both: every
+   machine counts the ids, and the dead draw from simrng.h); the order's type 0 .. 6 picks gv_BuryCharacter ..
    gv_AddNewDead (gv.h); returns their result, -1 for an unknown type; s->state 2, then 1 when the order succeeded */
 
 int cm_ExGraveOrder(G17MSG *m, G17STAT *s) {
@@ -6157,10 +6139,6 @@ int cm_ExGraveOrder(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  if (NET_ONLINE())
-    ai_NextObjectId = m->graveOrder.objId;
-  else
-    m->graveOrder.seed = rand();
   switch (m->graveOrder.type) {
   case 0:
     r = gv_BuryCharacter((int *)m->data);
@@ -6207,7 +6185,8 @@ int cm_ExGraveMove(G17MSG *m, G17STAT *s) {
   return r;
 }
 /* 0x4ccf10, handler of message 0x62, the raising of a dead person m->data (a GVRAISE): in a net game its objId is the
-   server's ai_NextObjectId, otherwise its seed is filled with rand() and seeds util_Random; gv_RaiseDead raises the
+   server's ai_NextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed) and
+   seeds util_Random; gv_RaiseDead raises the
    character, whose AICHAR pointer goes to s->value (s->state 2, then 1; kind 1); returns -1 when gv_RaiseDead found
    no grave or free slot (0xffff), else 0 */
 
@@ -6219,10 +6198,7 @@ int cm_ExRaiseDead(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  if (NET_ONLINE())
-    ai_NextObjectId = m->raiseDead.objId;
-  else
-    m->raiseDead.seed = rand();
+  m->raiseDead.seed = cm_DrawSeed();
   util_Seed(m->raiseDead.seed);
   id = gv_RaiseDead(&m->raiseDead);
   if (id == 0xffff)
@@ -6235,7 +6211,8 @@ int cm_ExRaiseDead(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4ccf90, handler of message 99, the alchemist creation m->data (an AHMCREATEMSG): in a net game its charId is the
-   server's ai_NextObjectId, otherwise its seed is filled with rand() and seeds util_Random; ahm_CreateAlchemist makes
+   server's ai_NextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed) and
+   seeds util_Random; ahm_CreateAlchemist makes
    the alchemist, whose AICHAR pointer goes to s->value (s->state 2, then 1; kind 1); returns -1 when no character was
    made (0xffff), else 0 */
 
@@ -6247,10 +6224,7 @@ int cm_ExCreateAlchemist(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  if (NET_ONLINE())
-    ai_NextObjectId = m->ahmCreate.charId;
-  else
-    m->ahmCreate.seed = rand();
+  m->ahmCreate.seed = cm_DrawSeed();
   util_Seed(m->ahmCreate.seed);
   id = ahm_CreateAlchemist(&m->ahmCreate);
   if (id == 0xffff)

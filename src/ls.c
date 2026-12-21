@@ -1462,6 +1462,9 @@ int ls_ReadBuildings(VFSFILE *f) {
   int dummy;
 
   gm_ClearBuildings();
+  /* the port's: the save holds no plant id counter, so every machine that loads it counts on from its plants alike
+     (the original kept the process's count; its clients took the server's, src/zig/sim/README.md) */
+  veg_NextId = 0;
   LS_R(&n, 4)
   for (k = 0; k < n; k++) {
     b = &ai_lpBuildings[k];
@@ -1505,6 +1508,8 @@ int ls_ReadBuildings(VFSFILE *f) {
         LS_R(&b->plants[j].size, 1)
         LS_R(&b->plants[j].state, 1)
         b->plants[j].obj = 0;
+        if (b->plants[j].id >= veg_NextId)
+          veg_NextId = b->plants[j].id + 1;
       }
     } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
       if (ls_Version >= 0x10047) {
@@ -2571,6 +2576,11 @@ int ls_ReceiveGame(void) {
     LS_RD(&ai_NextCrimeId, 4);
   else
     ai_NextCrimeId = 1000000;
+  /* the port's: the game sent holds no message queues, so every machine starts the last created ids alike
+     (cm_ResolveId, src/zig/sim/README.md); the original's each kept its process's, and its server resolved them */
+  cm_LastCharId = -1;
+  cm_LastBuildingId = -1;
+  cm_LastObjectId = -1;
   if (ls_ReadObjects(h) == 0)
     LS_LOADFAIL
   if (ls_ReadBuildings(h) == 0)
