@@ -54,8 +54,12 @@ const HANDLE = std.os.windows.HANDLE;
 extern "kernel32" fn WaitForSingleObject(h: HANDLE, ms: u32) callconv(.winapi) u32;
 extern "kernel32" fn GetProcessId(h: HANDLE) callconv(.winapi) u32;
 
+// include/main.h MAIN_NET_PLAYERS_MIN / _MAX (the tools do not see the C headers)
+const min_players = 2;
+const max_players = 8;
+
 const Options = struct {
-    players: u32 = 2,
+    players: u32 = min_players,
     minutes: u32 = 0,
     timeout_s: u32 = 0,
     ignore: ?[]const u8 = null,
@@ -64,9 +68,9 @@ const Options = struct {
     timescale: u32 = 1,
     nodraw: ?u32 = null,
     /// --testplayer K=FILE: player k's script (TESTPLAYER=, include/testplay.h)
-    testplayer: [8]?[]const u8 = @splat(null),
+    testplayer: [max_players]?[]const u8 = @splat(null),
     /// --profession K=N: player k's Beruf= (lobby.c)
-    profession: [8]?u32 = @splat(null),
+    profession: [max_players]?u32 = @splat(null),
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -103,7 +107,7 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         const has_value = i + 1 < args.len;
         if (std.mem.eql(u8, a, "--players") and has_value) {
             i += 1;
-            o.players = std.math.clamp(try std.fmt.parseInt(u32, args[i], 10), 2, 8);
+            o.players = std.math.clamp(try std.fmt.parseInt(u32, args[i], 10), min_players, max_players);
         } else if (std.mem.eql(u8, a, "--minutes") and has_value) {
             i += 1;
             o.minutes = try std.fmt.parseInt(u32, args[i], 10);
@@ -275,7 +279,7 @@ fn deleteOldLogs(io: Io, dir: Dir, out: *Io.Writer) !void {
             (std.mem.endsWith(u8, e.name, ".log") or std.mem.endsWith(u8, e.name, ".detail"));
         const old_trace = std.mem.startsWith(u8, e.name, "nettrace-") and std.mem.endsWith(u8, e.name, ".log");
         const old_rec = std.ascii.startsWithIgnoreCase(e.name, "netrec-p") and std.ascii.endsWithIgnoreCase(e.name, ".rec");
-        if (!(old_sum or old_trace or old_rec) or e.name.len > 256 or n == names.len) continue;
+        if (!(old_sum or old_trace or old_rec) or e.name.len > names[0].len or n == names.len) continue;
         @memcpy(names[n][0..e.name.len], e.name);
         lens[n] = e.name.len;
         n += 1;

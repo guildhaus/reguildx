@@ -1091,9 +1091,9 @@ void *ai_MissionSampleBank = 0;               /* 0x6f072c, a sample bank */
 /* 0x4b5970, the mission complete dialog (after 0x4b5460): a new mission of the same kind (message 0x0a, then
    0x4b5360), the end of the missions, or quitting (0x4b5950) */
 void ai_MissionCompleteDialog(int id) {
-  int msg1[0x1f];
-  int msg2[0x1f];
-  int msg3[0x1f];
+  int msg1[CMSYS_ARGS];
+  int msg2[CMSYS_ARGS];
+  int msg3[CMSYS_ARGS];
   AICHAR *c;
   G13MIS *nm;
   int again, quit, o1, o2, o3, view, h;
@@ -1167,8 +1167,8 @@ void ai_MissionCompleteDialog(int id) {
    kinds 0..3; message 0x0a, then 0x4b5360), the end of the missions, or quitting (0x4b5950) */
 
 void ai_MissionNextDialog(int id) {
-  int msg1[0x1f];
-  int msg2[0x1f];
+  int msg1[CMSYS_ARGS];
+  int msg2[CMSYS_ARGS];
   AICHAR *c;
   G13MIS *nm;
   G13TYPE *t;
@@ -1325,7 +1325,7 @@ void main_PlayOutro(void); /* 0x53cb40, defined elsewhere */
    (0x4b4280 from the next kind on): none (message 0x0a), cancel (message 0x0a with 1, then 0x4b5950) or the
    new mission (0x4b3ca0, message 0x0a) */
 void ai_MissionCompleteSingle(int id) {
-  int msg[0x1f];
+  int msg[CMSYS_ARGS];
   AICHAR *c;
   G13TYPE *t;
   int next, r, h, i;

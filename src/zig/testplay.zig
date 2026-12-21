@@ -31,7 +31,8 @@
 //! owner", the n-th of all buildings of the type, so that a script can try what the game offers its owner only.
 //! Names match in any case.
 //!
-//!   WAGE <type>.<n> <percent>      the wage of the building, 50 .. 150 (the personnel book's slider)
+//!   WAGE <type>.<n> <percent>      the wage of the building, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (the personnel
+//!                                  book's slider)
 //!   TREATMENT <type>.<n> <value>   its workers' treatment, 0 very lax .. 4 inhuman (the personnel book's list)
 //!   NAME <type>.<n> "<text>"       the building's name (the building window's input)
 //!   CREST <n>                      the player's crest, 0 .. AI_CRESTS - 1 (the picture AI_CREST_PICTURE + n)
@@ -79,7 +80,8 @@
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
 //! parse (another build's command, a typo) is skipped as well, and counted.
 //!
-//! A new command: its name and argument kinds in `commands` (its number is the index + 1), its case in testplay.c.
+//! A new command: its name and argument kinds in `commands` (its number is the index + 1, include/testplay.h's TP_<name>,
+//! which a test of testplay_c.zig compares), its case in testplay.c.
 
 const std = @import("std");
 
@@ -106,6 +108,8 @@ pub const commands = [_]Command{
 pub const max_steps = 256;
 pub const max_args = 6;
 pub const max_text = 31;
+/// a step's script line as testplay.c traces it
+pub const line_size = 0x100;
 
 /// one step (TPSTEP in include/testplay.h)
 pub const Step = extern struct {
@@ -119,8 +123,12 @@ pub const Step = extern struct {
     text: [max_text + 1]u8,
 };
 
+const minutes_per_hour = 60;
+/// a game year is one day of the clock (ai_Time_rec: year, hour, minute)
+const minutes_per_year = 24 * minutes_per_hour;
+
 pub fn timeKey(year: u32, hour: u32, minute: u32) u32 {
-    return year * 1440 + hour * 60 + minute;
+    return year * minutes_per_year + hour * minutes_per_hour + minute;
 }
 
 /// `year <year> <hh>:<mm>`, the next tokens of t, as the checksum log prints the clock too; its timeKey
@@ -311,7 +319,7 @@ pub const Script = struct {
 
 /// a timeKey as `year <year> <hh>:<mm>`
 pub fn writeTime(w: *std.Io.Writer, time: u32) std.Io.Writer.Error!void {
-    try w.print("year {d} {d:0>2}:{d:0>2}", .{ time / 1440, time % 1440 / 60, time % 60 });
+    try w.print("year {d} {d:0>2}:{d:0>2}", .{ time / minutes_per_year, time % minutes_per_year / minutes_per_hour, time % minutes_per_hour });
 }
 
 /// the script line of a step (without the line end); error.NoSpaceLeft when buf is too short

@@ -1293,7 +1293,7 @@ void ai_Quicksave(void) {
 void ai_SaveNetworkGame(char *saveName, char *name) {
   char path[MAX_PATH];
   LSHDR hdr;
-  int rec[0x1f];
+  int rec[CMSYS_ARGS];
   VFSFILE *h;
   unsigned int hash = 0;
   AICHAR *c;

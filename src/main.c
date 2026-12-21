@@ -930,8 +930,8 @@ int main_PlayerCountDialog(void) {
   form = d2_OpenForm(0, 0, "Menu\\CHOOSE_PLAYERCOUNT");
   d2_CentreViewWindows(form);
   slider = d2_GetWinObj(form, 0, 0);
-  ai_NumPlayers = max(2, ai_NumPlayers);
-  d2_SetObjValue(slider, 2, 8, ai_NumPlayersW & 0xff);
+  ai_NumPlayers = max(MAIN_NET_PLAYERS_MIN, ai_NumPlayers);
+  d2_SetObjValue(slider, MAIN_NET_PLAYERS_MIN, MAIN_NET_PLAYERS_MAX, ai_NumPlayersW & 0xff);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(form, 1);
   io_PrintText(TXT_M0_SPIELERANZAHL);
@@ -5537,10 +5537,10 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
      Together with IP= on the other machines (tools/netsim.zig starts such a game on one PC) */
   if (main_UnquotedArg(cmd, "HOST=", num, sizeof(num))) {
     autoHost = atoi(num);
-    if (autoHost < 2)
-      autoHost = 2;
-    if (autoHost > 8)
-      autoHost = 8;
+    if (autoHost < MAIN_NET_PLAYERS_MIN)
+      autoHost = MAIN_NET_PLAYERS_MIN;
+    if (autoHost > MAIN_NET_PLAYERS_MAX)
+      autoHost = MAIN_NET_PLAYERS_MAX;
     net = 1;
   }
   if (strstr(cmd, "AUTOPLAY") != 0)

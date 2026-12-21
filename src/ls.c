@@ -231,7 +231,7 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     return 0;
   if (vfs_fwrite(&ai_Time_rec, sizeof(ai_Time_rec), 1, f) <= 0)
     return 0;
-  if (ai_PlayerId != 0xffff) {
+  if (ai_PlayerId != AI_NO_CHAR) {
     if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x30, 0x10, 1, f) <= 0)
       return 0;
     if (vfs_fwrite((char *)&ai_Chars[ai_PlayerId] + 0x40, 0x10, 1, f) <= 0)

@@ -64,14 +64,15 @@ uses C (`@cImport`, `extern`, ...), reaches past the handles (`.raw`, a field of
 the machine (`std.time`, `std.fs`, ...) or draws (`rand`, `std.Random`, `std.crypto`). A test that needs to set
 up or compare a record gets a `TestWorld` helper in `world.zig` (`setOwner`, `setListHolder`, `objectsBytes`, ...).
 
-Then in `command.zig` append the kind to `Kind` (never reorder or reuse a number) and the line to `Command`. Shared
-wire pieces go to `wire.zig`.
+Then in `command.zig` append the kind to `Kind` (never reorder or reuse a number) and the line
+`<kind>: @import("cmd/<name>.zig")` to `Command`; nothing else lists the commands (their tests run through `Command`).
+Shared wire pieces go to `wire.zig`.
 
 ## 4. The C side
 
 - `sim_c.zig`: `export fn pcmd_<Name>(...) callconv(.c) c_int` as the others: wrap the C pointer the target comes as
-  (if any), check the input, `boundary.localPlayer()`, `command.encode`, `boundary.sendCommand`; -1 when nothing is
-  sent. Trace the issue, and why it was not issued.
+  (if any), trace the issue, check the input (tracing why it was not issued, -1), then `return issue(.{ .<kind> =
+  ... })` (the local player, `command.encode`, `boundary.sendCommand`; -1 before a game).
 - `include/pcmd.h`: the declaration with its comment (what it sets, the send slot, when -1). The header has no list
   of the commands; do not add one.
 - The call site: replace the old send with `pcmd_<Name>`; send only when the value changed. Mark it
@@ -81,7 +82,8 @@ wire pieces go to `wire.zig`.
 
 - `src/zig/testplay.zig`: a script command in `commands` (its signature from the argument kinds documented there)
   and the doc comment's list and example.
-- `include/testplay.h`: the `TP_*` value, in `commands`' order. `src/testplay.c` `tp_Run`: its case.
+- `include/testplay.h`: the `TP_<NAME>` value, its index in `commands` + 1 (`zig build test` fails otherwise,
+  `src/zig/testplay_c.zig`). `src/testplay.c` `tp_Run`: its case.
 - The scripts in `tests/testplay/`: a few lines using it, including one that is refused or skipped on purpose. Every
   line ends with its expected outcome (`expect applied`, `expect refused <Error>`, `expect not issued`,
   `expect skipped`, `expect issued`, `expect unparsed`; the doc comment of `testplay.zig`); the header comment says

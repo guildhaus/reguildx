@@ -470,7 +470,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
 
   if (sv_QuickJump.panelFlag != 0)
     return;
-  if (!(ai_PlayerId == 0xffff || ai_Chars[ai_PlayerId].heldRounds == 0 ||
+  if (!(ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].heldRounds == 0 ||
         (bt = &ai_BTypesPtr[o->type])->kind == gt_GEFAENGNIS ||
         (bt->kind == gt_DIEBESGILDE && o->hostage == ai_Chars[ai_PlayerId].netId)))
     return;
@@ -7480,7 +7480,7 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   if (cb != 0) {
     if (sv_Frames[sv_FrameDepth].cb != cb)
       di_ClearButtons();
-    if (ai_PlayerId != 0xffff) {
+    if (ai_PlayerId != AI_NO_CHAR) {
       if ((ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER ||
            ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
           ai_Chars[ai_PlayerId].health == 0 && sv_FrameDepth > sv_FrameBase &&
@@ -7800,7 +7800,7 @@ l2:
       sv_FrameDepth == sv_FrameBase) {
     if (ai_GameState != 0)
       ai_SlotKeys();
-    if (ai_PlayerId == 0xffff || ai_Chars[ai_PlayerId].health <= 0) {
+    if (ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].health <= 0) {
       if (d2_ClickId != -1 && (d2_PointerObj == sv_ButtonPrivileges ||
                                  d2_PointerObj == sv_ButtonCompare ||
                                  d2_PointerObj == sv_ButtonInventory ||

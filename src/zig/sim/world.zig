@@ -263,7 +263,7 @@ const CharKind = enum(u8) {
 };
 pub const CharId = enum(u16) {
     /// no character: a free character slot, a building without owner
-    none = std.math.maxInt(u16),
+    none = c.AI_NO_CHAR,
     _,
 
     fn of(v: u16) ?CharId {
@@ -275,8 +275,8 @@ pub const CharId = enum(u16) {
 pub const Wage = struct {
     percent: u8,
 
-    pub const min: Wage = .{ .percent = 50 };
-    pub const max: Wage = .{ .percent = 150 };
+    pub const min: Wage = .{ .percent = c.AI_WAGE_RATE_MIN };
+    pub const max: Wage = .{ .percent = c.AI_WAGE_RATE_MAX };
 
     pub fn fromInt(v: i32) ?Wage {
         if (v < min.percent or v > max.percent) return null;
@@ -386,7 +386,7 @@ pub const BuildingName = struct {
     bytes: [stored_name_len]u8,
     len: u8,
 
-    pub const max_len = 16;
+    pub const max_len = c.AI_BUILDING_NAME_MAX;
 
     comptime {
         std.debug.assert(max_len < stored_name_len);
@@ -416,6 +416,8 @@ pub const max_chars = c.AI_MAX_CHARS;
 pub const building_types = c.AI_BUILDING_TYPES;
 pub const max_objects = c.AI_MAX_OBJECTS;
 pub const object_types = c.AI_OBJECT_TYPES;
+/// a system message's words as sent (wire.Words)
+pub const message_args = c.CMSYS_ARGS;
 
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
@@ -1026,16 +1028,16 @@ test "game: ai_Chars, and no buildings or objects before a game" {
     try std.testing.expectEqual(@as(usize, c.GM_BUILDING_CLASSES), w.building_jobs.len);
 }
 
-test "Wage: only 50 .. 150" {
-    try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(49));
-    try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(151));
+test "Wage: only AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX" {
+    try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(c.AI_WAGE_RATE_MIN - 1));
+    try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(c.AI_WAGE_RATE_MAX + 1));
     try std.testing.expectEqual(@as(?Wage, null), Wage.fromInt(-1));
-    try std.testing.expectEqual(@as(u8, 50), Wage.fromInt(50).?.percent);
-    try std.testing.expectEqual(@as(u8, 150), Wage.fromInt(150).?.percent);
+    try std.testing.expectEqual(@as(u8, c.AI_WAGE_RATE_MIN), Wage.fromInt(c.AI_WAGE_RATE_MIN).?.percent);
+    try std.testing.expectEqual(@as(u8, c.AI_WAGE_RATE_MAX), Wage.fromInt(c.AI_WAGE_RATE_MAX).?.percent);
     try std.testing.expectEqual(Wage.min, Wage.clamp(std.math.minInt(i32)));
     try std.testing.expectEqual(Wage.min, Wage.clamp(0));
     try std.testing.expectEqual(@as(u8, 120), Wage.clamp(120).percent);
-    try std.testing.expectEqual(Wage.max, Wage.clamp(151));
+    try std.testing.expectEqual(Wage.max, Wage.clamp(c.AI_WAGE_RATE_MAX + 1));
     try std.testing.expectEqual(Wage.max, Wage.clamp(std.math.maxInt(i32)));
 }
 

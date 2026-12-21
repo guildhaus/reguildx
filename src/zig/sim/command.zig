@@ -6,22 +6,12 @@
 //!
 //! Each command is a file of cmd/ with its fields, its wire format (arg_count, encode, decode), its rule (ApplyError,
 //! Effect, apply) and its trace lines (writeRefused, writeApplied). A new command is a new file and a line in Kind
-//! and Command.
+//! and Command; its tests run through Command.
 
 const std = @import("std");
 const world = @import("world.zig");
 const wire = @import("wire.zig");
 const NetId = world.NetId;
-
-pub const Labour = @import("cmd/labour.zig");
-pub const RenameBuilding = @import("cmd/rename_building.zig");
-pub const ChooseCrest = @import("cmd/choose_crest.zig");
-pub const BankFees = @import("cmd/bank_fees.zig");
-pub const BankInterest = @import("cmd/bank_interest.zig");
-pub const CartEscort = @import("cmd/cart_escort.zig");
-pub const CartPatrolLevel = @import("cmd/cart_patrol_level.zig");
-pub const CartPatrolOn = @import("cmd/cart_patrol_on.zig");
-pub const GoodsReserve = @import("cmd/goods_reserve.zig");
 
 /// The commands' numbers on the wire: never reuse or reorder one.
 pub const Kind = enum(i32) {
@@ -37,15 +27,15 @@ pub const Kind = enum(i32) {
 };
 
 pub const Command = union(Kind) {
-    labour: Labour,
-    rename_building: RenameBuilding,
-    choose_crest: ChooseCrest,
-    bank_fees: BankFees,
-    bank_interest: BankInterest,
-    cart_escort: CartEscort,
-    cart_patrol_level: CartPatrolLevel,
-    cart_patrol_on: CartPatrolOn,
-    goods_reserve: GoodsReserve,
+    labour: @import("cmd/labour.zig"),
+    rename_building: @import("cmd/rename_building.zig"),
+    choose_crest: @import("cmd/choose_crest.zig"),
+    bank_fees: @import("cmd/bank_fees.zig"),
+    bank_interest: @import("cmd/bank_interest.zig"),
+    cart_escort: @import("cmd/cart_escort.zig"),
+    cart_patrol_level: @import("cmd/cart_patrol_level.zig"),
+    cart_patrol_on: @import("cmd/cart_patrol_on.zig"),
+    goods_reserve: @import("cmd/goods_reserve.zig"),
 };
 
 pub const Message = struct {
@@ -108,15 +98,7 @@ pub fn header(w: []const i32) Header {
 const testing = std.testing;
 
 test {
-    _ = Labour;
-    _ = RenameBuilding;
-    _ = ChooseCrest;
-    _ = BankFees;
-    _ = BankInterest;
-    _ = CartEscort;
-    _ = CartPatrolLevel;
-    _ = CartPatrolOn;
-    _ = GoodsReserve;
+    inline for (@typeInfo(Command).@"union".field_types) |T| _ = T;
 }
 
 test "decode: refuses an unknown command and a message without its header" {

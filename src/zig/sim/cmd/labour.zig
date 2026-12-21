@@ -70,6 +70,8 @@ const testing = std.testing;
 const command = @import("../command.zig");
 const sim_apply = @import("../apply.zig");
 const kind = @backingInt(command.Kind.labour);
+const wage_min = world.Wage.min.percent;
+const wage_max = world.Wage.max.percent;
 
 fn labour(building: i32, wage: ?i32, treatment: ?world.Treatment) command.Command {
     return .{ .labour = .{
@@ -88,11 +90,11 @@ test "encode: the wire layout" {
     try testing.expectEqualSlices(i32, &.{ kind, 623, 420, 120, wire.keep, 0 }, w[0..6]);
     for (w[6..]) |x| try testing.expectEqual(@as(i32, 0), x);
     try testing.expectEqualSlices(i32, &.{ kind, 623, 7, wire.keep, 4 }, command.encode(message(7, null, .inhuman))[0..5]);
-    try testing.expectEqualSlices(i32, &.{ kind, 623, 7, 50, 0 }, command.encode(message(7, 50, .very_lax))[0..5]);
+    try testing.expectEqualSlices(i32, &.{ kind, 623, 7, wage_min, 0 }, command.encode(message(7, wage_min, .very_lax))[0..5]);
 }
 
 test "encode and decode: a round trip" {
-    const cases = [_]command.Message{ message(420, 120, .strict), message(-5, null, null), message(1, 50, .very_lax), message(2, 150, null) };
+    const cases = [_]command.Message{ message(420, 120, .strict), message(-5, null, null), message(1, wage_min, .very_lax), message(2, wage_max, null) };
     for (cases) |m| try testing.expectEqualDeep(m, try command.decode(&command.encode(m)));
     // an issuer id above i32's range survives the sign
     var m = message(1, 70, .lax);
@@ -101,10 +103,10 @@ test "encode and decode: a round trip" {
 }
 
 test "decode: out-of-range settings are taken to their nearest end" {
-    try testing.expectEqualDeep(message(4, 150, .inhuman), try command.decode(&.{ kind, 623, 4, 200, 9 }));
-    try testing.expectEqualDeep(message(4, 50, .very_lax), try command.decode(&.{ kind, 623, 4, 10, 0 }));
-    try testing.expectEqualDeep(message(4, 50, .normal), try command.decode(&.{ kind, 623, 4, 0, 2 }));
-    try testing.expectEqualDeep(message(4, 150, null), try command.decode(&.{ kind, 623, 4, std.math.maxInt(i32), wire.keep }));
+    try testing.expectEqualDeep(message(4, wage_max, .inhuman), try command.decode(&.{ kind, 623, 4, 200, 9 }));
+    try testing.expectEqualDeep(message(4, wage_min, .very_lax), try command.decode(&.{ kind, 623, 4, 10, 0 }));
+    try testing.expectEqualDeep(message(4, wage_min, .normal), try command.decode(&.{ kind, 623, 4, 0, 2 }));
+    try testing.expectEqualDeep(message(4, wage_max, null), try command.decode(&.{ kind, 623, 4, std.math.maxInt(i32), wire.keep }));
     try testing.expectEqualDeep(message(4, null, .inhuman), try command.decode(&.{ kind, 623, 4, wire.keep, std.math.maxInt(i32) }));
 }
 
@@ -147,7 +149,7 @@ test "apply: a decoded message's out-of-range values arrive clamped" {
     const s = sim_apply.testWorld(&t);
     const m = try command.decode(&.{ kind, 623, 420, 200, 9 });
     _ = try sim_apply.apply(&s.w, m.issuer, m.command);
-    try testing.expectEqual(@as(i32, 150), s.b420.wageRate());
+    try testing.expectEqual(@as(i32, wage_max), s.b420.wageRate());
     try testing.expectEqual(@as(i32, 4), s.b420.treatment());
 }
 

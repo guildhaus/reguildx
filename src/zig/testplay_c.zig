@@ -54,3 +54,27 @@ test "the C layer loads a script, gives its steps and formats them" {
     try std.testing.expectEqual(@as(c_int, 1), testplay_Next(testplay_TimeKey(1, 0, 0), &st));
     try std.testing.expectEqual(@as(c_int, 0), testplay_Next(testplay_TimeKey(1, 0, 0), &st));
 }
+
+test "include/testplay.h agrees with testplay.zig: TP_<name> is its command's index + 1, the sizes are its" {
+    const h = @import("testplay_h");
+    // a command without its TP_ value fails to compile
+    inline for (testplay.commands, 1..) |cmd, n| {
+        const v = @field(h, "TP_" ++ cmd.name);
+        if (v != n) {
+            std.debug.print("TP_{s} is {d}, its command's index + 1 {d}\n", .{ cmd.name, v, n });
+            return error.TestUnexpectedResult;
+        }
+    }
+    const sizes = [_][]const u8{ "TP_MAX_ARGS", "TP_MAX_TEXT", "TP_LINE_SIZE" };
+    names: for (std.meta.declarations(h)) |name| {
+        if (!std.mem.startsWith(u8, name, "TP_")) continue;
+        for (sizes) |size| if (std.mem.eql(u8, size, name)) continue :names;
+        for (testplay.commands) |cmd| if (std.mem.eql(u8, cmd.name, name["TP_".len..])) continue :names;
+        std.debug.print("{s}: no command of testplay.zig\n", .{name});
+        return error.TestUnexpectedResult;
+    }
+    try std.testing.expectEqual(testplay.max_args, h.TP_MAX_ARGS);
+    try std.testing.expectEqual(testplay.max_text, h.TP_MAX_TEXT);
+    try std.testing.expectEqual(testplay.line_size, h.TP_LINE_SIZE);
+    try std.testing.expectEqual(@sizeOf(testplay.Step), @sizeOf(h.TPSTEP));
+}

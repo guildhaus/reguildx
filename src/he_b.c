@@ -1646,8 +1646,7 @@ void he_RunConstruction(AIJOB *e) {
   AIVGLIST list;
   union {
     char name[0x80]; /* the construction object's name "he_<id>" */
-    int msg
-        [0x1f]; /* the data of the system message 0xc (cm_SendExSysMessage copies 0x7c bytes) */
+    int msg[CMSYS_ARGS]; /* the data of the system message 0xc */
   } u;
   char text[0x200];
   AIBLD *nearest;
@@ -2042,7 +2041,7 @@ void he_AllocMissionCheck(AIJOB *ev) {
    for that message's slot (1: stage 0, due in a day; else back to stage 1) */
 void he_RunMissionCheck(AIJOB *e) {
   AIJOB *m = e;
-  int msg[0x1f];
+  int msg[CMSYS_ARGS];
   int i, h;
 
   if (ai_MissionMode <= -1) {

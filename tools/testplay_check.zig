@@ -40,7 +40,7 @@ pub fn scriptLines(arena: Allocator, text: []const u8) ![]Line {
         var l: Line = .{ .number = number, .command = e.command, .expect = e.outcome, .step = null, .formatted = "" };
         if (parsed < testplay.max_steps) {
             if (testplay.Script.parseLine(e.command)) |step| {
-                var buf: [traced_line_size]u8 = undefined;
+                var buf: [testplay.line_size]u8 = undefined;
                 l.step = step;
                 l.formatted = try arena.dupe(u8, try testplay.format(&buf, step));
                 parsed += 1;
@@ -51,9 +51,6 @@ pub fn scriptLines(arena: Allocator, text: []const u8) ![]Line {
     std.sort.insertion(Line, lines.items, {}, issuedEarlier);
     return lines.items;
 }
-
-/// testplay.c tp_Run's buffer of the line it traces
-const traced_line_size = 0x100;
 
 fn issuedEarlier(_: void, a: Line, b: Line) bool {
     const never = std.math.maxInt(u32);

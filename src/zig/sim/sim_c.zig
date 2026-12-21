@@ -13,13 +13,11 @@ export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_in
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());
     boundary.trace("pcmd: issue labour building %d wage %d treatment %d", @as(c_int, id), wage, treatment);
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .labour = .{
+    return issue(.{ .labour = .{
         .building = b.id(),
         .wage = requested(world.Wage, wage),
         .treatment = requested(world.Treatment, treatment),
-    } } };
-    return boundary.sendCommand(&command.encode(m));
+    } });
 }
 
 export fn pcmd_RenameBuilding(bld: ?*boundary.CBuilding, name: [*:0]const u8) callconv(.c) c_int {
@@ -30,9 +28,7 @@ export fn pcmd_RenameBuilding(bld: ?*boundary.CBuilding, name: [*:0]const u8) ca
         boundary.trace("pcmd: rename building %d not issued: not a building name", @as(c_int, id));
         return -1;
     };
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .rename_building = .{ .building = b.id(), .name = n } } };
-    return boundary.sendCommand(&command.encode(m));
+    return issue(.{ .rename_building = .{ .building = b.id(), .name = n } });
 }
 
 export fn pcmd_ChooseCrest(crest: c_int) callconv(.c) c_int {
@@ -41,34 +37,28 @@ export fn pcmd_ChooseCrest(crest: c_int) callconv(.c) c_int {
         boundary.trace("pcmd: crest %d not issued: not a crest", crest);
         return -1;
     };
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .choose_crest = .{ .crest = v } } };
-    return boundary.sendCommand(&command.encode(m));
+    return issue(.{ .choose_crest = .{ .crest = v } });
 }
 
 export fn pcmd_SetBankFees(bld: ?*boundary.CBuilding, messenger_fee: c_int, exchange_fee: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());
     boundary.trace("pcmd: issue bank fees building %d messenger fee %d exchange fee %d", @as(c_int, id), messenger_fee, exchange_fee);
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .bank_fees = .{
+    return issue(.{ .bank_fees = .{
         .building = b.id(),
         .messenger_fee = world.BankFee.clamp(messenger_fee),
         .exchange_fee = world.BankFee.clamp(exchange_fee),
-    } } };
-    return boundary.sendCommand(&command.encode(m));
+    } });
 }
 
 export fn pcmd_SetBankInterest(bld: ?*boundary.CBuilding, interest: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     const id = @backingInt(b.id());
     boundary.trace("pcmd: issue bank interest building %d interest %d", @as(c_int, id), interest);
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .bank_interest = .{
+    return issue(.{ .bank_interest = .{
         .building = b.id(),
         .interest = world.BankInterest.clamp(interest),
-    } } };
-    return boundary.sendCommand(&command.encode(m));
+    } });
 }
 
 export fn pcmd_SetCartEscort(cart: ?*boundary.CObject, escort: c_int) callconv(.c) c_int {
@@ -79,9 +69,7 @@ export fn pcmd_SetCartEscort(cart: ?*boundary.CObject, escort: c_int) callconv(.
         boundary.trace("pcmd: cart escort object %d not issued: not an escort kind", @as(c_int, id));
         return -1;
     };
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .cart_escort = .{ .object = o.id(), .escort = v } } };
-    return boundary.sendCommand(&command.encode(m));
+    return issue(.{ .cart_escort = .{ .object = o.id(), .escort = v } });
 }
 
 export fn pcmd_SetCartPatrolLevel(cart: ?*boundary.CObject, level: c_int) callconv(.c) c_int {
@@ -92,9 +80,7 @@ export fn pcmd_SetCartPatrolLevel(cart: ?*boundary.CObject, level: c_int) callco
         boundary.trace("pcmd: cart patrol level object %d not issued: not a patrol level", @as(c_int, id));
         return -1;
     };
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .cart_patrol_level = .{ .object = o.id(), .level = v } } };
-    return boundary.sendCommand(&command.encode(m));
+    return issue(.{ .cart_patrol_level = .{ .object = o.id(), .level = v } });
 }
 
 export fn pcmd_SetCartPatrolOn(cart: ?*boundary.CObject, on: c_int) callconv(.c) c_int {
@@ -105,9 +91,7 @@ export fn pcmd_SetCartPatrolOn(cart: ?*boundary.CObject, on: c_int) callconv(.c)
         boundary.trace("pcmd: cart patrol on object %d not issued: neither off nor on", @as(c_int, id));
         return -1;
     };
-    const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .cart_patrol_on = .{ .object = o.id(), .patrol = v } } };
-    return boundary.sendCommand(&command.encode(m));
+    return issue(.{ .cart_patrol_on = .{ .object = o.id(), .patrol = v } });
 }
 
 export fn pcmd_SetGoodsReserve(goods: ?*boundary.CObject, reserve: c_int) callconv(.c) c_int {
@@ -118,9 +102,13 @@ export fn pcmd_SetGoodsReserve(goods: ?*boundary.CObject, reserve: c_int) callco
         boundary.trace("pcmd: goods reserve object %d not issued: not a reserve", @as(c_int, id));
         return -1;
     };
+    return issue(.{ .goods_reserve = .{ .object = o.id(), .reserve = v } });
+}
+
+/// Sends the command as this machine's player's: the send slot, -1 before a game.
+fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;
-    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .goods_reserve = .{ .object = o.id(), .reserve = v } } };
-    return boundary.sendCommand(&command.encode(m));
+    return boundary.sendCommand(&command.encode(.{ .issuer = me.netId(), .command = c }));
 }
 
 /// below 0: unchanged; the rest taken into the range

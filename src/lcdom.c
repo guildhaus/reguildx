@@ -641,7 +641,7 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
 }
 /* 0x5aab80, the personnel book of the building bld (ob_PERSONALBUCH, the book model model; 5511 B): four pages
    ("Buch\Personalbuch_1" .. _4, the thieves' guild classes 4 / 0x13 / 0x10 their own first page). Page 1 holds
-   the wage slider (AIBLD.wageRate 50 .. 150), the workers' treatment list (AIBLD.workRate, the texts 0x1a2e ..
+   the wage slider (AIBLD.wageRate AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX), the workers' treatment list (AIBLD.workRate, the texts 0x1a2e ..
    0x1a32; not for the guild classes), the bonus button 0x1a20 and, but for the classes 5 / 9, the master's row
    (the text 0x1a2d above it); pages 2 .. 4 hold up to 12 worker rows, two columns and two rows a page, as many as
    the type has places (AIBTYPE.k231 + k232), all of them in one radio group. Then the cart list
@@ -738,7 +738,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
     io_CharacterName(master->id, 1, 1, masterText);
   d2_SetForm(book->views[0], 3);
   wageSlider = d2_GetWinObj(book->views[0], 3, 2);
-  d2_SetObjValue(wageSlider, 0x32, 0x96, bld->wageRate);
+  d2_SetObjValue(wageSlider, AI_WAGE_RATE_MIN, AI_WAGE_RATE_MAX, bld->wageRate);
   if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_STADTWACHE && bt->kind != gt_RAEUBERLAGER) {
     workList = d2_GetWinObj(book->views[0], 3, 3);
     d2_SetObjValue(workList, 0, 4, bld->workRate);
@@ -6561,7 +6561,7 @@ void ai_BuildingWindow(AIBLD *bld) {
           else
             nameInput = d2_GetWinObj(
                 win, 1, io_PrintText(TXT_MN_GEBAEUDE_MENUE + 3, bld->name));
-          d2_SetObjMax(nameInput, 0x10);
+          d2_SetObjMax(nameInput, AI_BUILDING_NAME_MAX);
         }
         if (type->kind == gt_PERSONALWOHNUNG)
           io_PrintText(TXT_MN_GEBAEUDE_MENUE_ARBEITERUNTERKUNFT,
@@ -8285,7 +8285,7 @@ void ai_ChooseCoatOfArms(void) {
   int value;
   int win;
   int arms[AI_CRESTS];
-  int msg[0x1f];
+  int msg[CMSYS_ARGS];
   int i;
   int k;
   int taken;

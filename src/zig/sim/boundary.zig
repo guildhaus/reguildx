@@ -23,14 +23,16 @@ pub const trace = c.netsum_Trace;
 
 /// Returns the send slot.
 pub fn sendCommand(words: *const command.Words) i32 {
-    // the system message CMSYS_PLAYER_CMD with the words; cm_SendExSysMessage sends 31 of them
+    // the system message CMSYS_PLAYER_CMD with the words
     var copy = words.*;
     return c.cm_SendExSysMessage(c.CMSYS_PLAYER_CMD, &copy);
 }
 
-pub fn messageWords(m: *const CSysMessage) [32]i32 {
+const message_arg_count = @typeInfo(@FieldType(CSysMessage, "arg")).array.len;
+
+pub fn messageWords(m: *const CSysMessage) [message_arg_count]i32 {
     // G17SYSMSG.arg, unaligned in the message: copied word by word
-    var out: [32]i32 = undefined;
+    var out: [message_arg_count]i32 = undefined;
     for (&out, m.arg) |*o, a| o.* = a;
     return out;
 }
@@ -40,10 +42,10 @@ pub const slot_done: c_int = c.CM_SLOT_DONE;
 pub const slot_refused: c_int = c.CM_SLOT_REFUSED;
 
 test "messageWords: the unaligned words of a system message" {
-    var m: CSysMessage = .{ .kind = 0x41 };
+    var m: CSysMessage = .{ .kind = c.CMSYS_PLAYER_CMD };
     m.arg[0] = 1;
-    m.arg[31] = -1;
+    m.arg[message_arg_count - 1] = -1;
     const w = messageWords(&m);
     try std.testing.expectEqual(@as(i32, 1), w[0]);
-    try std.testing.expectEqual(@as(i32, -1), w[31]);
+    try std.testing.expectEqual(@as(i32, -1), w[message_arg_count - 1]);
 }

@@ -2792,7 +2792,7 @@ void hst_LastYearCmdDialog(int cmd) {
 /* 0x4b3960, the yearly history: tells the others (message 5 with the tick count) in a network game, waits
    while hst_SeedPending, then shows the history dialog of hst_TextsOn (1: texts, 2: texts and commands) */
 void hst_YearlyHistory(int cmd) {
-  int msg[0x1f];
+  int msg[CMSYS_ARGS];
 
   if ((cm_NetFlags & CM_NET_MASTER) || NET_OFFLINE()) {
     msg[0] = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */

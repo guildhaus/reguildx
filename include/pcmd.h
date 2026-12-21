@@ -22,8 +22,8 @@ struct G17SYSMSG;
    -1: none */
 int pcmd_SetLabour(struct AIBLD *bld, int wageRate, int workRate);
 
-/* the building window's command: bld's new name (0-terminated; at most 16 bytes, no control characters); the send
-   slot, -1: none (also for a name that is not one) */
+/* the building window's command: bld's new name (0-terminated; at most AI_BUILDING_NAME_MAX bytes, no control
+   characters); the send slot, -1: none (also for a name that is not one) */
 int pcmd_RenameBuilding(struct AIBLD *bld, const char *name);
 
 /* the coat of arms window's command: the player's crest (a picture from AI_CREST_PICTURE); the send slot, -1: none

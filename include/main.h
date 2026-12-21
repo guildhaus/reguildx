@@ -62,6 +62,9 @@ int main_Init(void);                     /* 0x531ba0 */
 void main_ShutdownEngine(void);          /* 0x531c20 */
 int main_OpenScreen(int m);
 int main_OpenEngine(void);
+/* a network game's players: the player count dialog's slider (main_PlayerCountDialog), HOST=<players> */
+#define MAIN_NET_PLAYERS_MIN 2
+#define MAIN_NET_PLAYERS_MAX 8
 int main_PlayerCountDialog(void);
 void main_StartCityGame(char *name, int net);
 int main_NewSinglePlayerGame(

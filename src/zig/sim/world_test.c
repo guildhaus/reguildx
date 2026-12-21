@@ -30,7 +30,7 @@ const SIMLAYOUT sim_layout[] = {
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
-AICHAR ai_Chars[768];
+AICHAR ai_Chars[AI_MAX_CHARS];
 AIBLD *ai_lpBuildings;
 AIBTYPE *ai_BTypesPtr;
 AIOBJ *ai_Objects;

@@ -6,6 +6,7 @@
 
 #define TP_MAX_ARGS 6
 #define TP_MAX_TEXT 31
+#define TP_LINE_SIZE 0x100 /* a step's script line as tp_Run formats it to trace it (testplay_Format) */
 
 /* one step of the script (testplay.zig Step) */
 typedef struct TPSTEP {
@@ -16,7 +17,7 @@ typedef struct TPSTEP {
   char text[TP_MAX_TEXT + 1]; /* the text argument, 0-terminated */
 } TPSTEP;
 
-/* testplay.zig commands, in its order */
+/* testplay.zig commands: its index + 1 (testplay_c.zig's test compares them) */
 enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP_INTEREST = 6, TP_ESCORT = 7,
        TP_PATROL = 8, TP_PATROLON = 9, TP_RESERVE = 10, TP_PROFESSION = 11, TP_BUILD = 12 };
 

@@ -166,6 +166,7 @@ extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 
 extern AITIME ai_Time_rec;       /* 0x770ae0, the game clock */
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
+#define AI_NO_CHAR 0xffff    /* a character id of none: a free slot, no owner, ai_PlayerId before a game */
 #define AI_MAX_BUILDINGS 256 /* the port's: ai_lpBuildings' entries (f3gmt.c gm_InitBuildingTables allocates them) */
 extern AICHAR ai_Chars[AI_MAX_CHARS]; /* 0x770b80, the characters */
 extern AIBTYPE *ai_BTypesPtr;   /* 0x7e3f30, the building types */

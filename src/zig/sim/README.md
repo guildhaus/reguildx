@@ -51,11 +51,11 @@ issue (the issuing machine)                 arrive (the server first, then every
 C  lcdom.c / testplay.c                     C  srv/cm.c cm_ExSysMessage (the server) / cm.c cm_ExSysMessage
 →  sim_c  pcmd_RenameBuilding               →  sim_srv / sim_c  pcmd_Arrived
    world  BuildingName.fromBytes (check)       arrive    arrived
-   boundary  localPlayer (the issuer)          boundary  messageWords
-   command  encode → Words                     command   decode (untrusted: checked)
-   boundary  sendCommand                       apply     apply → cmd/*.apply (changes the state)
-←  C  cm_SendExSysMessage                      cmd/*     writeApplied / writeRefused → boundary.trace
-                                            ←  C  the slot state: CM_SLOT_DONE / CM_SLOT_REFUSED
+   sim_c  issue                                boundary  messageWords
+     boundary  localPlayer (the issuer)        command   decode (untrusted: checked)
+     command  encode → Words                   apply     apply → cmd/*.apply (changes the state)
+     boundary  sendCommand                     cmd/*     writeApplied / writeRefused → boundary.trace
+←  C  cm_SendExSysMessage                   ←  C  the slot state: CM_SLOT_DONE / CM_SLOT_REFUSED
 ```
 
 The state changes only on arrival, on the issuing machine too. The server applies the command to its own state, then

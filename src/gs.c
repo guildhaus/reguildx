@@ -700,7 +700,7 @@ int gv_RetireCrime(int id, int force) {
   ord_SubGridAmount(ai_Crimes[k].place, ai_Crimes[k].law);
   for (i = 0; i < 0x800; i++) {
     if (id == ai_Evidence[i][1]) {
-      if (ai_PlayerId != 0xffff &&
+      if (ai_PlayerId != AI_NO_CHAR &&
           ai_Evidence[i][0] == ai_Chars[ai_PlayerId].netId && culprit != 0 &&
           force == 0) {
         ai_ShowEvidenceVoidNews(&ai_Chars[ai_PlayerId], culprit);

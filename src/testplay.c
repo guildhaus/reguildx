@@ -50,7 +50,7 @@ void tp_Configure(const char *file) {
 static AIBLD *tp_OwnBuilding(int type, int n) {
   int i;
 
-  if (ai_lpBuildings == 0 || ai_PlayerId == 0xffff)
+  if (ai_lpBuildings == 0 || ai_PlayerId == AI_NO_CHAR)
     return 0;
   for (i = 0; i < AI_MAX_BUILDINGS; i++) {
     if (ai_lpBuildings[i].type == gb_NULL || ai_lpBuildings[i].owner != ai_PlayerId || (int)ai_lpBuildings[i].type != type)
@@ -190,7 +190,7 @@ static void tp_Profession(const TPSTEP *st, const char *line) {
 }
 
 static void tp_Run(const TPSTEP *st) {
-  char line[0x100];
+  char line[TP_LINE_SIZE];
   AIBLD *b;
   AIOBJ *cart;
   AIOBJ *goods;
@@ -284,7 +284,7 @@ void tp_Minute(void) {
   TPSTEP st;
   unsigned int now;
 
-  if (!tp_On || ai_PlayerId == 0xffff)
+  if (!tp_On || ai_PlayerId == AI_NO_CHAR)
     return;
   now = testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
   while (testplay_Next(now, &st)) {

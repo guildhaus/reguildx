@@ -800,7 +800,7 @@ int ai_AddNeedDelta(int k, float v) {
 /* 0x4c3ef0, sets cm_SpeedLevel (0..4) through message 0x12 */
 
 void cm_SetSpeedLevel(unsigned int v) {
-  int buf[31];
+  int buf[CMSYS_ARGS];
 
   if (v >= 4)
     v = 4;
@@ -812,7 +812,7 @@ void cm_SetSpeedLevel(unsigned int v) {
 /* 0x4c3f20, raises cm_SpeedLevel */
 
 void cm_RaiseSpeedLevel(void) {
-  int buf[31];
+  int buf[CMSYS_ARGS];
 
   if (cm_SpeedLevel < 4) {
     buf[0] = cm_SpeedLevel + 1;
@@ -822,7 +822,7 @@ void cm_RaiseSpeedLevel(void) {
 /* 0x4c3f50, lowers cm_SpeedLevel */
 
 void cm_LowerSpeedLevel(void) {
-  int buf[31];
+  int buf[CMSYS_ARGS];
 
   if (cm_SpeedLevel > 0) {
     buf[0] = cm_SpeedLevel - 1;
@@ -835,7 +835,7 @@ unsigned int cm_GetSpeedLevel(void) { return cm_SpeedLevel; }
 /* 0x4c3f90, message 0x13 with the player's id */
 
 int cm_SendPlayerId(void) {
-  int buf[31];
+  int buf[CMSYS_ARGS];
 
   buf[0] = ai_Chars[ai_PlayerId].netId;
   cm_SendExSysMessage(CMSYS_PLAYER_LEFT, buf);
@@ -1377,7 +1377,7 @@ int cm_SendExSysMessage(unsigned char id, void *msg) {
   m.type = CMMSG_SYS;
   m.data[0] = id;
   if (msg != 0)
-    memcpy(&m.data[1], msg, 0x7c);
+    memcpy(&m.data[1], msg, CMSYS_ARGS * sizeof(int));
   return cm_QueueSend(&m);
 }
 /* 0x4c4e00, message 0x21: has the server kill the character netId (mode 1, or gm_MayRemoveChar's 0 to keep it) */
@@ -3800,7 +3800,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       }
       break;
     case CMSYS_PARTY_NOTICE:
-      if (ai_PlayerId != 0xffff) {
+      if (ai_PlayerId != AI_NO_CHAR) {
         if (ai_Chars[ai_PlayerId].partyId != msg.sys.arg[0] ||
             msg.sys.arg[0] == -1)
           cm_NoticeCount++;

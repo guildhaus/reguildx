@@ -29,6 +29,11 @@ typedef struct
    ai_CreditReleaseWindow) */
 #define AI_BANK_INTEREST_MIN 5
 #define AI_BANK_INTEREST_MAX 0x28
+/* a building's wage rate in percent (AIBLD.wageRate): the personnel book's slider (lcdom.c ai_PersonnelBook) */
+#define AI_WAGE_RATE_MIN 0x32
+#define AI_WAGE_RATE_MAX 0x96
+/* the longest name a player gives a building (AIBLD.name): the building window's input (lcdom.c ai_BuildingWindow) */
+#define AI_BUILDING_NAME_MAX 0x10
 /* the building types: the records of Data/A_Geb.dat (ai_BTypesPtr, gm_LoadTables), AIBLD.type below it */
 #define AI_BUILDING_TYPES 0x58
 typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
@@ -51,7 +56,7 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
                0 .. 7 (lc.c ai_BuildTownMap's direction table: north, then clockwise) */
   int saved35; /* 0x35, saved and loaded (ls_WriteBuildings); no reader read yet */
   int budget; /* 0x39, the money the building may spend this round: main_EndRound spreads its owner's goods value (x 75) over the buildings by AIBTYPE.level (2 / 4 / 8 shares, capped) and copies it to the AICHAR.budget of the local jobs; ai.c buys up to it */
-  int wageRate; /* 0x3d, the percent of the job wages its workers get (main_SettleRound pays wage * rate / 100; below 100 lowers their opinion of the owner, above raises it) */
+  int wageRate; /* 0x3d, the percent of the job wages its workers get, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (main_SettleRound pays wage * rate / 100; below 100 lowers their opinion of the owner, above raises it) */
   int workRate; /* 0x41, the treatment of the workers, 0 very lax .. 4 inhuman (the personnel book's list, lcdom.c ai_PersonnelBook); main_SettleRound reads it as a percent whose distance from 100 moves the workers' opinion the other way */
   int priceRate; /* 0x45, a percent on the goods price of a kind 2 building's store (ai_BuildTradeOffers:
                     price * rate * 0.01f); saved and loaded (ls_WriteBuildings) */

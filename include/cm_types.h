@@ -913,6 +913,9 @@ typedef struct
 #define CMMSG_CLEAR_ROUTE 0x69
 #define CMMSG_COUNT 0x6a  /* net.h's NET_TYPES */
 
+/* the int arguments of a system message as cm_SendExSysMessage sends them (0x7c bytes; G17SYSMSG.arg has one more) */
+#define CMSYS_ARGS 0x1f
+
 /* the kinds of the system message CMMSG_SYS (G17SYSMSG.kind, data[0]; cm_SendExSysMessage, cm_ExSysMessage) */
 /* the payload (G17SYSMSG: arg[n] the ints, b the first byte) of each kind is noted with it; the struct cannot get a
    named view: any member added to its union changes VC6's code for unrelated functions (like an enum) */

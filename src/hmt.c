@@ -523,7 +523,7 @@ void hmt_Election(void) {
 /* 0x4ad3b0, the election step message: sends sub type 0x14 with v (the election index, -1 for none) */
 
 void hmt_SendElectionMessage(int v) {
-  int msg[31];
+  int msg[CMSYS_ARGS];
 
   msg[0] = v;
   cm_SendExSysMessage(CMSYS_ELECTION, msg);

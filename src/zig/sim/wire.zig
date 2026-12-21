@@ -6,7 +6,7 @@ const world = @import("world.zig");
 const BuildingName = world.BuildingName;
 
 /// A message as it is sent.
-pub const Words = [31]i32;
+pub const Words = [world.message_args]i32;
 
 pub const DecodeError = error{
     /// fewer words than the command has

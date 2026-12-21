@@ -2826,7 +2826,7 @@ int init_StartNetworkGame(char *name) {
   char c[0x200];
   char ini[0x104];
   unsigned flags;
-  unsigned args[31];
+  unsigned args[CMSYS_ARGS];
   int h, r, i;
   int saved, free;
   AICHAR *ch;
@@ -2989,7 +2989,7 @@ int init_JoinNetworkGame(int saveName) {
     if (r == 0)
       return 1;
     if ((cm_NetFlags & CM_NET_HOST) != 0) {
-      int args[31];
+      int args[CMSYS_ARGS];
 
       args[0] = ai_NumPlayers;
       cm_SendExSysMessage(CMSYS_NUM_PLAYERS, args);
