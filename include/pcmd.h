@@ -1,9 +1,9 @@
 /* The player's commands as inputs, the port's (src/zig/sim/: cmd/ the commands, one file each, sim_c.zig these
    exports; README.md): a step towards deterministic lockstep.
    A converted command travels as one message that says what the player wants, the system message CMSYS_PLAYER_CMD
-   (the server applies it to its own state too and relays it unchanged, srv/cm.c cm_ExSysMessage), and every machine
-   works out its effect in the handler (cm_ExSysMessage -> pcmd_Arrived), in the server's one order of messages, from
-   the message and its own state. A command applies only to what its issuer may change (its rule in its file in cmd/).
+   (the server relays it unchanged: it keeps no game), and every machine works out its effect in the handler
+   (cm_ExSysMessage -> pcmd_Arrived), in the server's one order of messages, from the message and its own state. A
+   command applies only to what its issuer may change (its rule in its file in cmd/).
 
    The issuing machine applies nothing before its own message comes back (the relay echoes a sender's messages;
    offline cm_FlushSendQueue puts them straight into the receive list, so a single player game takes the same path).
@@ -59,9 +59,8 @@ int pcmd_SetGoodsReserve(struct AIOBJ *goods, int reserve);
    order or on) */
 int pcmd_SetWorkOrder(struct AIBLD *bld, int order, int on);
 
-/* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage, the game's and the server's), with the message's G17MSG.sys:
-   runs the command on this machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command
-   does not apply). The only one of these server.dll has (src/zig/sim/sim_srv.zig) */
+/* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
+   machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command does not apply) */
 int pcmd_Arrived(const struct G17SYSMSG *m);
 
 #endif

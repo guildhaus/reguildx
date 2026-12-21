@@ -9,7 +9,6 @@
 #include "netrec.h"
 #endif
 
-#ifndef REGUILD_TARGET_server /* server.dll has no record table: neither the marker strings nor tr_startup / tr_shutdown */
 char *tr_Key1 = "*bRaIn DeaD%&"; /* 0x5f8fd0 */
 char *tr_Key2 = "%aRscH Ab :-)"; /* 0x5f8fd4 */
 TRREC *tr_First = 0;             /* 0x6333f0 */
@@ -51,7 +50,6 @@ void tr_shutdown(void) {
     __debugbreak();
   /* clang-format on */
 }
-#endif
 /* 0x42ec00, server:0x10008640; returns int, but the units that call it see unsigned short util_Random(unsigned short n) in their headers (ai.h, cm.h ..: they read 16 bits); tr.c includes none of them */
 
 int util_Random(unsigned short n) {
@@ -71,7 +69,6 @@ float util_RandomSq(void) {
   s = x < 0.0f ? -1.0f : 1.0f;
   return s * x * x;
 }
-#ifndef REGUILD_TARGET_server /* server.dll has no util_RandomF2 */
 /* 0x42ec70 */
 
 float util_RandomF2(void) {
@@ -79,7 +76,6 @@ float util_RandomF2(void) {
 
   return x * x;
 }
-#endif
 /* 0x42ec80, server:0x100086b0, seeds the C runtime random generator with the current time (timeGetTime, ms) */
 
 #ifdef REGUILD_TARGET_tl

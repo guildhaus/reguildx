@@ -1,5 +1,5 @@
-//! A player command's arrival, the same on the game and the server (sim_c.zig and sim_srv.zig export it as
-//! pcmd_Arrived): decodes the message, applies the command to this machine's state and traces the outcome.
+//! A player command's arrival (sim_c.zig exports it as pcmd_Arrived): decodes the message, applies the command to
+//! this machine's state and traces the outcome.
 
 const std = @import("std");
 const world = @import("world.zig");

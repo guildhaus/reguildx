@@ -5,9 +5,8 @@
 //!
 //!   src/zig/root.zig   the Zig half, one object: its `export fn`s replace C functions by name (the C file or
 //!                      function goes away in the same commit), and it can call C through include/ headers
-//!   src/zig/sim/       the sim, the game's state and rules in Zig: an object of its own (sim_c.zig its exports;
-//!                      the server's sim_srv.zig), the only Zig code that sees the C records, translated from
-//!                      include/ (world.zig)
+//!   src/zig/sim/       the sim, the game's state and rules in Zig: an object of its own (sim_c.zig its exports),
+//!                      the only Zig code that sees the C records, translated from include/ (world.zig)
 //!   src/*.c            the C half, compiled by zig's clang with the MSVC 6 dialect crutches below
 //!
 //! Target: 32-bit Windows (x86-windows-gnu, zig's bundled mingw-w64), like the original.
@@ -54,7 +53,8 @@ pub fn build(b: *std.Build) void {
     // ---- the C half: two artifacts, one source tree ------------------------------------------------------
     // reguildx.exe (the original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/, a file in src/tl/ in
     // place of its namesake) and
-    // server.dll (the network game's host: src/srv/ and some of the game's units). The sources tell them apart by
+    // server.dll (the network game's host, which keeps no game: src/server_main.c, src/lb.c, src/srv/ and the error
+    // handler and memory units of the game). The sources tell them apart by
     // REGUILD_TARGET_tl / _server, as upstream's build defines them; upstream's third, GildeGold.exe (DirectDraw /
     // Direct3D 6, REGUILD_TARGET_exe), is not built.
     const c_flags = cFlags(b, debt_warnings);
@@ -112,8 +112,6 @@ pub fn build(b: *std.Build) void {
     server_mod.addIncludePath(sdl3_include);
     server_mod.addObjectFile(sdl3_lib);
     server_mod.addObject(zig_obj);
-    // the sim's arrival of the player commands on the server's state (sim_srv.zig: it issues none)
-    server_mod.addObject(simObject(b, "server_sim", "src/zig/sim/sim_srv.zig", target, optimize, server_macros));
     for ([_][]const u8{ "ws2_32", "user32", "kernel32" }) |lib|
         server_mod.linkSystemLibrary(lib, .{});
     const server = b.addLibrary(.{
@@ -444,16 +442,12 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
     return files.items;
 }
 
-/// server.dll's units (upstream's CMakeLists.txt's SERVER_UNITS, in its order), but for those the Zig half replaces
-/// (vfs.c and zlib: the vfs is src/zig/vfs.zig, the compression src/zig/zio.zig) and src/srv/compress.c (zlib's
-/// compress2, kept upstream for the byte match: nothing calls it), and with the port's src/gm_jobs.c (the job tables
-/// the sim reads, the game's too).
+/// server.dll's units, in the order of upstream's CMakeLists.txt's SERVER_UNITS: the connections, the lobby, the
+/// clock and the relay. The port's server keeps no game (src/zig/sim/README.md), so upstream's units of the server's
+/// copy of the game are gone; the vfs (which reads the save game's header) is the Zig half's, and src/srv/compress.c
+/// (zlib's compress2, kept upstream for the byte match: nothing calls it) is not built.
 const server_sources = [_][]const u8{
-    "src/srv/udp.c",     "src/err.c",         "src/mem.c",         "src/net.c",    "src/tr.c",
-    "src/server_main.c", "src/srv/srv_net.c", "src/srv/amt.c",     "src/srv/ai.c", "src/srv/ahm.c",
-    "src/ahm_net.c",     "src/srv/gv.c",      "src/srv/cmfight.c", "src/srv/cm.c", "src/srv/grave.c",
-    "src/srv/gs.c",      "src/srv/hmt.c",     "src/srv/ls.c",      "src/lb.c",     "src/rd.c",
-    "src/srv/f3gm.c",    "src/srv/f3gmt.c",   "src/gm_jobs.c",
+    "src/srv/udp.c", "src/err.c", "src/mem.c", "src/server_main.c", "src/srv/srv_net.c", "src/srv/cm.c", "src/lb.c",
 };
 
 /// The server's units directly in src/ that are not the game's.

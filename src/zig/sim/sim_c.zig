@@ -1,7 +1,6 @@
 //! The sim's exports for the game, the root of the game's sim object (build.zig): the player's commands
 //! (include/pcmd.h), issued by the interface and the scripted test player, and applied by every machine when their
-//! message arrives (cm.c cm_ExSysMessage, CMSYS_PLAYER_CMD; arrive.zig). The server applies them as well, through
-//! its own root sim_srv.zig: it issues none.
+//! message arrives (cm.c cm_ExSysMessage, CMSYS_PLAYER_CMD; arrive.zig). The server only relays them.
 
 const std = @import("std");
 const world = @import("world.zig");

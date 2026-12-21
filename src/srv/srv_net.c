@@ -111,8 +111,8 @@ extern int srv_NetUnreadBss[12];
 
 /* removed by /OPT:REF: a reader of srv_NetUnreadBss (0x30 unread .bss bytes, see below: data of functions the link
    removed). What it did is not in the image: the name and body (the shares of three packet kinds' received / sent
-   packets and bytes, as the exe's net_Stats) are ours, the minimum the evidence asks for. Its size is evidence too: see
-   gm_SrvCountKinds (src/srv/f3gm.c) */
+   packets and bytes, as the exe's net_Stats) are ours, the minimum the evidence asks for. Its size was evidence too,
+   for upstream's byte match of the server's copy of the game, which the port no longer has */
 
 void srv_NetShares(unsigned int *out, int clear) {
   unsigned int tot[4];

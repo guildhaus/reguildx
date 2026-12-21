@@ -25,13 +25,8 @@
 //! group the lobby gives the first title (lobby.c, as its profession chooser); repeatable. Without it the run's
 //! game.ini's Beruf holds; 0 is none, and then no workshop or bank is open to the player (f3gmt.c gm_MayTakeJob).
 //!
-//! The server applies the player commands too (src/zig/sim/sim_srv.zig): after the logs, the outcomes of the
-//! commands in the server's trace (nettrace-server-<host pid>.log) are compared with every player's (its "pcmd:"
-//! lines).
-//!
-//! The messages the server's copy of the state refused are listed by type (src/server_main.c srv_TraceRefused): it
-//! relays them all the same ("relays:", the players decided them). The run fails when the server dropped a message
-//! or refused one ("refuses:", which no player would apply) (checkRefusals).
+//! The server keeps no game and relays every message (src/zig/sim/README.md): the run fails when its trace
+//! (nettrace-server-<host pid>.log) shows a message it dropped ("drops:", a type no handler knows) (checkDrops).
 //!
 //! Then each test player's script is checked (tools/testplay_check.zig): every line's outcome as its `expect` says,
 //! on the issuing machine and, for a player command that arrived, the same on every other machine. A line whose time
@@ -398,50 +393,41 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         1 => "the logs differ",
         else => "error",
     }});
-    const server_code = try checkServer(io, arena, dir, games.items, out);
-    const refusal_code = try checkRefusals(io, arena, dir, games.items, out);
+    const drop_code = try checkDrops(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, server_code, refusal_code, script_code);
+    return @max(code, drop_code, script_code);
 }
 
-/// The refusals of the server's copy (its "relays: " lines, server_main.c srv_TraceRefused) and the messages it
-/// dropped ("drops: ") or refused ("refuses: ", which no player applies: none since B2, src/zig/sim/README.md),
-/// counted by type. A relayed refusal only shows where the server's copy differs from the players' state, which
-/// decided the message. 0 the server relayed every message, 1 it dropped or refused one, 2 the server's trace is
-/// missing.
-fn checkRefusals(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
+/// The messages the server dropped (its "drops: " lines, server_main.c srv_Exec), counted by type. 0 it relayed every
+/// message, 1 it dropped one, 2 the server's trace is missing.
+fn checkDrops(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
     const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
-    const text = readOptional(io, arena, dir, server_name) orelse return 2;
-    var code: u8 = 0;
-    const relayed = try refusalCounts(arena, text, "relays: ");
-    try out.print("netsim: the server relayed {d} messages its copy refused{s}\n", .{ total(relayed), if (relayed.len == 0) "" else ":" });
-    for (relayed) |c| try out.print("  {d:>6} {s}\n", .{ c.count, c.what });
-    const refused = try refusalCounts(arena, text, "refuses: ");
-    try out.print("netsim: the server refused {d} messages (no player applied them){s}\n", .{ total(refused), if (refused.len == 0) "" else ":" });
-    if (refused.len != 0) code = 1;
-    for (refused) |c|
-        try out.print("  {d:>6} {s} (not expected: the server relays every message)\n", .{ c.count, c.what });
-    const dropped = try refusalCounts(arena, text, "drops: ");
-    if (dropped.len != 0) {
-        code = 1;
-        try out.print("netsim: the server dropped {d} messages:\n", .{total(dropped)});
-        for (dropped) |c| try out.print("  {d:>6} {s}\n", .{ c.count, c.what });
+    const text = readOptional(io, arena, dir, server_name) orelse {
+        try out.print("netsim: no server trace {s}\n", .{server_name});
+        return 2;
+    };
+    const dropped = try dropCounts(arena, text);
+    if (dropped.len == 0) {
+        try out.print("netsim: the server relayed every message\n", .{});
+        return 0;
     }
-    return code;
+    try out.print("netsim: the server dropped {d} messages:\n", .{total(dropped)});
+    for (dropped) |c| try out.print("  {d:>6} {s}\n", .{ c.count, c.what });
+    return 1;
 }
 
-const RefusalCount = struct { what: []const u8, count: usize };
+const DropCount = struct { what: []const u8, count: usize };
 
-fn total(counts: []const RefusalCount) usize {
+fn total(counts: []const DropCount) usize {
     var n: usize = 0;
     for (counts) |c| n += c.count;
     return n;
 }
 
-/// The server trace's lines with the marker, by type (a system message with its kind, CMMSG_SYS:<kind>), in the order
-/// first seen
-fn refusalCounts(arena: Allocator, text: []const u8, marker: []const u8) ![]RefusalCount {
-    var counts: std.ArrayList(RefusalCount) = .empty;
+/// The server trace's drops by type, in the order first seen
+fn dropCounts(arena: Allocator, text: []const u8) ![]DropCount {
+    const marker = "drops: ";
+    var counts: std.ArrayList(DropCount) = .empty;
     var it = std.mem.splitScalar(u8, text, '\n');
     next: while (it.next()) |line| {
         const at = std.mem.indexOf(u8, line, marker) orelse continue;
@@ -454,40 +440,6 @@ fn refusalCounts(arena: Allocator, text: []const u8, marker: []const u8) ![]Refu
         try counts.append(arena, .{ .what = what, .count = 1 });
     }
     return counts.items;
-}
-
-/// The server applies every player command to its own state before it relays it (src/zig/sim/sim_srv.zig): each
-/// player's outcomes must be the first of the server's (it may have applied the last ones before a player was
-/// stopped). The outcome lines show the state before, so a server whose state did not follow differs. 0 they agree,
-/// 1 they differ, 2 a trace is missing.
-fn checkServer(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
-    const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
-    const server_text = readOptional(io, arena, dir, server_name) orelse {
-        try out.print("netsim: no server trace {s}\n", .{server_name});
-        return 2;
-    };
-    const server = try commandOutcomes(arena, server_text);
-    var code: u8 = 0;
-    for (games, 0..) |g, k| {
-        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
-        const text = readOptional(io, arena, dir, name) orelse {
-            try out.print("netsim: no trace {s} of player {d}\n", .{ name, k });
-            code = @max(code, 2);
-            continue;
-        };
-        const player = try commandOutcomes(arena, text);
-        for (player, 0..) |line, i| {
-            if (i < server.len and std.mem.eql(u8, line, server[i])) continue;
-            try out.print("netsim: player {d}'s command outcome {d} is not the server's:\n  player: {s}\n  server: {s}\n", .{
-                k, i + 1, line, if (i < server.len) server[i] else "(none)",
-            });
-            code = @max(code, 1);
-            break;
-        }
-    }
-    if (code == 0 and server.len == 0) try out.print("netsim: no player commands arrived\n", .{});
-    if (code == 0 and server.len > 0) try out.print("netsim: the server applied the {d} player commands as every player\n", .{server.len});
-    return code;
 }
 
 /// Each test player's script line against the traces (tools/testplay_check.zig). 0 as expected (some perhaps not
@@ -573,21 +525,6 @@ fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *con
     return code;
 }
 
-/// The trace's outcomes of the player commands that arrived: its "pcmd:" lines without the time and those of the
-/// issue
-fn commandOutcomes(arena: Allocator, text: []const u8) ![][]const u8 {
-    var lines: std.ArrayList([]const u8) = .empty;
-    var it = std.mem.splitScalar(u8, text, '\n');
-    while (it.next()) |raw| {
-        const line = std.mem.trimEnd(u8, raw, "\r");
-        const at = std.mem.indexOf(u8, line, "pcmd: ") orelse continue;
-        const outcome = line[at..];
-        if (std.mem.startsWith(u8, outcome, "pcmd: issue ") or std.mem.indexOf(u8, outcome, " not issued: ") != null) continue;
-        try lines.append(arena, outcome);
-    }
-    return lines.items;
-}
-
 test {
     _ = check;
 }
@@ -613,33 +550,19 @@ test "parseOptions takes the players' professions" {
     try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "51" }));
 }
 
-test "commandOutcomes leaves out the time and the issue" {
+test "dropCounts counts the server's drops by type" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const text = "   10 pcmd: issue goods reserve object 668 reserve 2\r\n   12 recv type=0x20\n" ++
-        "   40 pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2\n" ++
-        "   41 pcmd: goods reserve object 668 not issued: not a reserve\n";
-    const lines = try commandOutcomes(arena.allocator(), text);
-    try std.testing.expectEqual(@as(usize, 1), lines.len);
-    try std.testing.expectEqualStrings("pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2", lines[0]);
-}
-
-test "refusalCounts counts the server's refusals by type and marker" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const text = "   10 relays: CMMSG_REMOVE_GOODS of connection 0, its handler returned 1\r\n" ++
+    const text = "   10 drops: type 200 of connection 0, no handler\r\n" ++
         "   12 pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2\n" ++
-        "   13 refuses: CMMSG_SYS:14 of connection 1, its handler returned 2\n" ++
-        "   14 refuses: CMMSG_OFFICE_MESSAGE of connection 1, its group's check returned 1\n" ++
-        "   15 relays: CMMSG_REMOVE_GOODS of connection 1, its group's check returned 1\n";
-    const relayed = try refusalCounts(arena.allocator(), text, "relays: ");
-    try std.testing.expectEqual(@as(usize, 1), relayed.len);
-    try std.testing.expectEqualStrings("CMMSG_REMOVE_GOODS", relayed[0].what);
-    try std.testing.expectEqual(@as(usize, 2), relayed[0].count);
-    const refused = try refusalCounts(arena.allocator(), text, "refuses: ");
-    try std.testing.expectEqual(@as(usize, 2), refused.len);
-    try std.testing.expectEqualStrings("CMMSG_SYS:14", refused[0].what);
-    try std.testing.expectEqualStrings("CMMSG_OFFICE_MESSAGE", refused[1].what);
+        "   13 drops: type 131 of connection 1, no handler\n" ++
+        "   15 drops: type 200 of connection 1, no handler\n";
+    const dropped = try dropCounts(arena.allocator(), text);
+    try std.testing.expectEqual(@as(usize, 2), dropped.len);
+    try std.testing.expectEqualStrings("type 200", dropped[0].what);
+    try std.testing.expectEqual(@as(usize, 2), dropped[0].count);
+    try std.testing.expectEqualStrings("type 131", dropped[1].what);
+    try std.testing.expectEqual(@as(usize, 3), total(dropped));
 }
 
 test "setIniValue replaces the key of its section only" {

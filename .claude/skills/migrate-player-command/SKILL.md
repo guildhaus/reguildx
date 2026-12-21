@@ -15,17 +15,9 @@ examples to copy; read at least two.
 - Find the call site in the interface that sends the change: `cm_BeginFieldBlock` + `cm_AddFieldValue` /
   `cm_SendFieldDeltas` / `cm_SendFieldValues`, or another `cm_Send*`.
 - Note: the record fields written, their valid values (the UI's sliders, lists, input limits), and who may do it.
-  Check how the original game's receiver handles it (`cm.c`), and the server's (`src/srv/cm.c`).
-- The server keeps its own copy of the state and applies every command too (`sim_srv.zig`). Find whether the server
-  reads the fields (`grep` them in `src/srv/*.c`: a rule of its own, such as a sale's reserve in
-  `cm_ExSellObjekt`) and say so in the report: its copy follows only through its own apply. The rule's reads must
-  be state the server keeps as the players do; the original server left out some (it gave the computers no crest,
-  which the crest rule reads: the port's `src/srv/f3gmt.c` `gm_CreateCharacter` now does). Where it lacks one,
-  make the server's twin of the game's code compute it as the game does, and say so in the report.
-- Never add or extend a rule or state of the server's own (`src/srv/*.c`): no new check in a server handler, no
-  new field or global only the server keeps. The server is being reduced to putting the messages in order
-  (`src/zig/sim/README.md`); change a server twin only to keep it equal to the game's, until the server's state is
-  removed.
+  Check how the original game's receiver handles it (`cm.c`).
+- The server keeps no game: it only puts the messages in one order and relays them (`src/zig/sim/README.md`).
+  Never give it a rule or state of its own: every machine's `apply` decides.
 - Never stop to ask: decide every open point yourself, by the game's intention, and report each decision with its
   evidence. Find the intention in the C original: what the UI allows (who may open the window, which values its
   controls offer, what it disables), how the game's own code uses the fields, and the comments in the headers.
@@ -47,11 +39,6 @@ examples to copy; read at least two.
 - No C types in the public interface; a body `//` comment names the C function a lookup follows.
 - No magic numbers, in code or tests: every base, count, limit or id comes from a named C constant (`c.<NAME>`). If C
   has none, add a `#define` to the C header of the record and use it in Zig and in the C function you migrate.
-
-- Every C global `world.zig` reads must exist in server.dll too (its units are `build.zig`'s `server_sources`;
-  the server defines most of the state in `src/srv/`): a global only the game has is a link error of server.dll.
-  Give the server the same definition, never a copy of its values: a table goes into a unit both link, as
-  `src/gm_jobs.c`.
 
 ## 3. `cmd/<name>.zig`: the command
 
@@ -103,12 +90,10 @@ Shared wire pieces go to `wire.zig`.
 
 Then run the netsim with the test player scripts, as the command in the scripts' header comment gives it.
 
-The netsim must report the players' logs as equal, that the server applied the commands as every player
-(`the server applied the <n> player commands as every player`), and each script's lines as expected
+The netsim must report the players' logs as equal and each script's lines as expected
 (`player <k>'s script ...: <n> lines, <n> as expected, 0 not reached`): it checks every line's outcome on the
 issuing machine against its `expect`, and that every other machine had the same outcome (`tools/testplay_check.zig`).
-It also lists the messages the server's copy refused by type, which it relays all the same, and fails when the
-server dropped or refused a message (`tools/netsim.zig`): report such a failure.
+It fails when the server dropped a message (`tools/netsim.zig`): report such a failure.
 A line it lists as not reached lies after the run's end: lengthen `--minutes` rather than leave it. At least one line
 should change the state; if the game cannot reach such a case, say so: the change is then covered only by the unit
 tests.

@@ -46,9 +46,8 @@ typedef struct SRVCLIENT { /* 0x264264 bytes, a connection of the server (srv_Co
   G17MSG *txq;           /* 0x2641f4, the messages to send */
   G17MSG *rxFree;        /* 0x2641f8, the free receive records */
   G17MSG *txFree;        /* 0x2641fc, the free send records */
-  int lastCharId;        /* 0x264200, the game's cm_LastCharId per connection: the character its last message created */
-  int lastBuildingId;    /* 0x264204, cm_LastBuildingId per connection */
-  int lastObjectId;      /* 0x264208, cm_LastObjectId per connection */
+  int pad200[3];         /* 0x264200, the original's last character, building and object id each connection's
+                            messages created (cm_ResolveId): every machine resolves them now (cm.c) */
   CMLOBBYPLAYER player;  /* 0x26420c, its lobby record */
 } SRVCLIENT;
 typedef char srv_AssertSRVCLIENT[sizeof(SRVCLIENT) == 0x264264 ? 1 : -1];
@@ -62,7 +61,6 @@ extern int srv_MaxConns;       /* server:0x11760c64 */
 int srv_Close(SRVCLIENT *c);                 /* server:0x10009a70 */
 int srv_PushSend(SRVCLIENT *c, G17MSG *src); /* server:0x1000a0a0 */
 void srv_NetError(int err);                  /* server:0x1000a3c0, src/srv/srv_net.c */
-void srv_TraceRefused(const G17MSG *m, const char *by, int why); /* the port's: a refusal into the server's trace */
 
 /* lb.c, the lobby */
 int lb_ExLobbyServerCommand(SRVCLIENT *c, G17MSG *m); /* server:0x10013880, the lobby message 0x5f of c */

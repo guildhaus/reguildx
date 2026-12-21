@@ -1,6 +1,6 @@
 /* gm_jobs.c -- the port's: the job groups of the building classes and of the title numbers, the original's switches
-   in gm_BuildingJob (0x5048e0) and gm_TitleGroup (0x504ad0) as tables. One unit of the game and of server.dll, whose
-   f3gmt.c each look up these, and the sim (src/zig/sim/world.zig) reads them in both. */
+   in gm_BuildingJob (0x5048e0) and gm_TitleGroup (0x504ad0) as tables, which f3gmt.c looks up and the sim
+   (src/zig/sim/world.zig) reads. */
 #include "ai_types.h"
 #include "ai.h"
 

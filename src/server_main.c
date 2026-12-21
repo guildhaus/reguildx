@@ -8,13 +8,9 @@
 #include "mem.h"
 #include "net.h"
 #include "cm.h"
-#include "ls.h"
-#include "f3gm.h"
-#include "ai.h" /* gm_SetTime */
-#include "amt.h"
+#include "vfs.h"
 #include "server_main.h"
 #include "udp.h" /* udp_Announce */
-#include "netsum.h"
 #include <stdarg.h>
 
 void srv_Main(void *arg);
@@ -31,7 +27,6 @@ void srv_FreeSent(SRVCLIENT *c, G17MSG *m);
 int srv_Exec(void);
 
 extern char srv_IniName[0x104];  /* server:0x101db580 */
-extern char srv_GamePath[0x104]; /* server:0x10027ad8 */
 extern int srv_Port;            /* server:0x11760c68 */
 extern int srv_Ready;            /* server:0x11760c70 */
 extern unsigned long srv_MainThread; /* server:0x11760c74 */
@@ -162,64 +157,6 @@ static void srv_Trace(const char *fmt, ...) {
   va_end(ap);
 }
 
-/* the server's netsum_Trace (the game's is netsum.c's): the sim's trace (src/zig/sim/boundary.zig), the lines of
-   the player commands the server applies, into the server's trace */
-void netsum_Trace(const char *fmt, ...) {
-  va_list ap;
-
-  va_start(ap, fmt);
-  srv_VTrace(fmt, ap);
-  va_end(ap);
-}
-
-/* the message types by their names in cm_types.h, for the trace of the refusals */
-#define SRV_NAME(type) [type] = #type
-static const char *const srv_TypeNames[CMMSG_COUNT] = {
-    SRV_NAME(CMMSG_NONE), SRV_NAME(CMMSG_GROUP_OK), SRV_NAME(CMMSG_REFUSED), SRV_NAME(CMMSG_HELLO),
-    SRV_NAME(CMMSG_NETFLAGS), SRV_NAME(CMMSG_GROUP_BEGIN), SRV_NAME(CMMSG_GROUP_END), SRV_NAME(CMMSG_SPLIT),
-    SRV_NAME(CMMSG_LOAD_SIZE), SRV_NAME(CMMSG_LOAD_BLOCK), SRV_NAME(CMMSG_CREATE_BUILDING),
-    SRV_NAME(CMMSG_CREATE_CHARACTER), SRV_NAME(CMMSG_CREATE_NAMED_CHARACTER), SRV_NAME(CMMSG_TAKE_OVER_CHARACTER),
-    SRV_NAME(CMMSG_DELETE_OBJECT), SRV_NAME(CMMSG_MOVE_GOODS), SRV_NAME(CMMSG_MOVE_GOODS_UNCHECKED),
-    SRV_NAME(CMMSG_SELL_OBJEKT), SRV_NAME(CMMSG_MAKE_GOODS), SRV_NAME(CMMSG_MOVE_OBJECT),
-    SRV_NAME(CMMSG_REMOVE_GOODS), SRV_NAME(CMMSG_CREATE_OBJECT), SRV_NAME(CMMSG_FIELD_DELTAS),
-    SRV_NAME(CMMSG_FIELD_VALUES), SRV_NAME(CMMSG_MOOD_DELTAS), SRV_NAME(CMMSG_SET_FIELD), SRV_NAME(CMMSG_FLOAT_DELTA),
-    SRV_NAME(CMMSG_RELATIONS), SRV_NAME(CMMSG_LONG_MESSAGE), SRV_NAME(CMMSG_SET_HE), SRV_NAME(CMMSG_TIME),
-    SRV_NAME(CMMSG_GAME_OVER), SRV_NAME(CMMSG_SYS), SRV_NAME(CMMSG_KILL_CHARACTER), SRV_NAME(CMMSG_ADD_STRAFTAT),
-    SRV_NAME(CMMSG_RETIRE_CRIME), SRV_NAME(CMMSG_PROOF_EXECUTED), SRV_NAME(CMMSG_DROP_EVIDENCE),
-    SRV_NAME(CMMSG_CUT_INFO), SRV_NAME(CMMSG_NEW_PARTY), SRV_NAME(CMMSG_ALLOC_CUTSCENE),
-    SRV_NAME(CMMSG_ADD_PARTY_MEMBER), SRV_NAME(CMMSG_LEAVE_PARTY), SRV_NAME(CMMSG_REMOVE_OWNED),
-    SRV_NAME(CMMSG_SET_PLANT), SRV_NAME(CMMSG_CREATE_SERMON), SRV_NAME(CMMSG_CHR_WALK_TO),
-    SRV_NAME(CMMSG_CHR_WALK_TO_DUMMY), SRV_NAME(CMMSG_CHR_MOVE_TO_UNIVERSE), SRV_NAME(CMMSG_CHR_STOP),
-    SRV_NAME(CMMSG_CHR_SET_POS), SRV_NAME(CMMSG_CART_STATE), SRV_NAME(CMMSG_PLACE_ON_STAGE),
-    SRV_NAME(CMMSG_CHR_GOTO_BUILDING), SRV_NAME(CMMSG_CHR_USE_GATES), SRV_NAME(CMMSG_CHR_ANIM),
-    SRV_NAME(CMMSG_OWNERSHIP), SRV_NAME(CMMSG_SET_HOME), SRV_NAME(CMMSG_GEB_UPGRADE),
-    SRV_NAME(CMMSG_BUILDING_DESTROYED), SRV_NAME(CMMSG_HAND_OVER_CRIMES), SRV_NAME(CMMSG_HIRE),
-    SRV_NAME(CMMSG_CHAR_MODEL), SRV_NAME(CMMSG_GOODS_RECORD), SRV_NAME(CMMSG_GOODS_DELTA),
-    SRV_NAME(CMMSG_LOAD_STATISTICS), SRV_NAME(CMMSG_UPDATE_SMOKE), SRV_NAME(CMMSG_SKILLS_CHANGED),
-    SRV_NAME(CMMSG_APPLICATION), SRV_NAME(CMMSG_OFFICE_MESSAGE), SRV_NAME(CMMSG_DECISION_VALUE),
-    SRV_NAME(CMMSG_CHANGE_PLAYER_HE), SRV_NAME(CMMSG_SET_JOB), SRV_NAME(CMMSG_SPAWN_CHARACTER),
-    SRV_NAME(CMMSG_FREE_OBJECT), SRV_NAME(CMMSG_CHAT), SRV_NAME(CMMSG_CREATE_GEB), SRV_NAME(CMMSG_CHAR_HALT),
-    SRV_NAME(CMMSG_OBJ_CELL), SRV_NAME(CMMSG_WALK_PATH), SRV_NAME(CMMSG_CUT_ENTRY), SRV_NAME(CMMSG_CUT_ENTRY_UPDATE),
-    SRV_NAME(CMMSG_DAMAGE), SRV_NAME(CMMSG_DARK_CORNER), SRV_NAME(CMMSG_TABLE_REQUEST), SRV_NAME(CMMSG_FIGHT_COMMAND),
-    SRV_NAME(CMMSG_MESSAGE_RECORD), SRV_NAME(CMMSG_CHR_DELETE), SRV_NAME(CMMSG_CANCEL_PARTY),
-    SRV_NAME(CMMSG_CUTSCENE_READY), SRV_NAME(CMMSG_MONEY_DELTA), SRV_NAME(CMMSG_HELD_ROUNDS),
-    SRV_NAME(CMMSG_OFFICE_SWAP), SRV_NAME(CMMSG_ADD_SKILL), SRV_NAME(CMMSG_SPY_REPORT), SRV_NAME(CMMSG_LOBBY),
-    SRV_NAME(CMMSG_GRAVE_ORDER), SRV_NAME(CMMSG_GRAVE_MOVE), SRV_NAME(CMMSG_RAISE_DEAD),
-    SRV_NAME(CMMSG_CREATE_ALCHEMIST), SRV_NAME(CMMSG_ALCHEMIST_ORDER), SRV_NAME(CMMSG_MASTER_CHANGE),
-    SRV_NAME(CMMSG_EFFECT), SRV_NAME(CMMSG_SHOTS), SRV_NAME(CMMSG_SET_ROUTE), SRV_NAME(CMMSG_CLEAR_ROUTE),
-};
-#undef SRV_NAME
-
-/* the port's: the trace of a message the server's copy of the state refuses (srv_Exec: its handler, srv_GroupPasses:
-   its group's check), which goes to every machine all the same: the players' state decides it. why is the handler's
-   or check's result: which of its rules refused; tools/netsim.zig counts these lines by type */
-void srv_TraceRefused(const G17MSG *m, const char *by, int why) {
-  if (m->type == CMMSG_SYS)
-    srv_Trace("relays: %s:%d of connection %d, %s %d", srv_TypeNames[m->type], m->data[0], m->sender, by, why);
-  else
-    srv_Trace("relays: %s of connection %d, %s %d", srv_TypeNames[m->type], m->sender, by, why);
-}
-
 /* the connections' flags (SRV_*), for the trace */
 static void srv_TraceConns(const char *what) {
   int i;
@@ -233,7 +170,76 @@ static void srv_TraceConns(const char *what) {
   srv_Trace("%s:%s", what, line);
 }
 
-/* server:0x10008d20, the server thread: reads the port from game.ini, starts the game data and the listening socket,
+/* the save header's flags (LSHDR.flags) the server reads, and the versions of the fields before its clock
+   (ls.c ls_ReadSaveHeader) */
+#define SRV_SAVE_NETWORK 2         /* a network start: the original's ls_ReceiveGame read the game only with it */
+#define SRV_SAVE_KEPT 4            /* the server does not pass the game on */
+#define SRV_SAVE_OLDEST 0x10013    /* the oldest and newest version ls_ReceiveGame read */
+#define SRV_SAVE_NEWEST 0x1005a
+#define SRV_SAVE_HAS_CLOCK 0x10028 /* the header holds the clock from this version on */
+#define SRV_SAVE_HAS_PLAYERS 0x10033 /* and the player count before it from this one on */
+
+/* the game clock, a minute per cm_SpeedTick: the day ends at SRV_DAY_END_HOUR, the next starts at SRV_DAY_START_HOUR */
+#define SRV_DAY_END_HOUR 23
+#define SRV_DAY_START_HOUR 6
+#define SRV_MINUTES 60
+#define SRV_HOURS 24
+
+/* the port's: all the server keeps of the host's save game, which the original read whole into its own copy of the
+   game (ls_ReceiveGame, gone with that copy): the header's flags and the clock the game starts at. The header's
+   clock is ai_Time_rec, as the body's that ls_SaveGame writes after it; a save older than SRV_SAVE_HAS_CLOCK has it
+   only in the body, after the variable header: the clock then starts at 0 (no such save comes from the port, which
+   writes SRV_SAVE_NEWEST, or from the cities' .net files, 0x10056) */
+static unsigned char srv_SaveFlags;
+static AITIME srv_Clock;
+
+/* the save game's flags and clock from srv_Load.buf, a gzip image or plain (vfs_MemOpen tells them apart) */
+static void srv_ReadSaveStart(void) {
+  VFSFILE *h;
+  LSHDR hd;
+  int ok;
+
+  memset(&hd, 0, sizeof(hd));
+  h = vfs_MemOpen((unsigned char *)srv_Load.buf, srv_Load.size, "rb");
+  if (h == 0) {
+    srv_Trace("the host's game cannot be opened");
+    return;
+  }
+  ok = vfs_fread(&hd.version, sizeof(hd.version), 1, h) > 0 && vfs_fread(&hd.flags, sizeof(hd.flags), 1, h) > 0;
+  srv_SaveFlags = hd.flags;
+  ok = ok && (hd.flags & SRV_SAVE_NETWORK) != 0 && hd.version >= SRV_SAVE_OLDEST && hd.version <= SRV_SAVE_NEWEST &&
+       hd.version >= SRV_SAVE_HAS_CLOCK;
+  ok = ok && vfs_fread(hd.player, sizeof(hd.player), 1, h) > 0 &&
+       vfs_fread(hd.playerWords, sizeof(hd.playerWords), 1, h) > 0 &&
+       vfs_fread(&hd.playerByte, sizeof(hd.playerByte), 1, h) > 0;
+  if (ok && hd.version >= SRV_SAVE_HAS_PLAYERS)
+    ok = vfs_fread(&hd.players, sizeof(hd.players), 1, h) > 0;
+  ok = ok && vfs_fread(&hd.time, sizeof(hd.time), 1, h) > 0;
+  if (ok)
+    srv_Clock = hd.time;
+  vfs_fclose(h);
+  srv_Trace("the host's game: version 0x%x, flags 0x%x, %s year %d %d:%02d", hd.version, hd.flags,
+            ok ? "the clock at" : "no clock, starts at", srv_Clock.year, srv_Clock.hour, srv_Clock.min);
+}
+
+/* gm_AddTime (f3gmt.c) of one minute */
+static void srv_AddMinute(AITIME *c) {
+  int h;
+
+  c->min += c->sec / SRV_MINUTES;
+  c->sec %= SRV_MINUTES;
+  c->min += 1;
+  c->hour += c->min / SRV_MINUTES;
+  c->min %= SRV_MINUTES;
+  h = c->hour;
+  while (h >= SRV_HOURS) {
+    h -= SRV_HOURS;
+    c->year++;
+  }
+  c->hour = h;
+}
+
+/* server:0x10008d20, the server thread: reads the port from game.ini, starts the listening socket,
    announces the game every 3 s until all players are connected and joined, has the host upload the save game and
    passes it on, then runs the game clock (a minute per cm_SpeedTick) and relays the messages until Exit */
 
@@ -259,8 +265,6 @@ void srv_Main(void *arg) {
   strcpy(strrchr(srv_IniName, '\\'), "\\game.ini");
   srv_Port = GetPrivateProfileIntA("Config", "Port", NET_DEFAULT_PORT, srv_IniName);
   srv_MaxConns = 2;
-  GetPrivateProfileStringA("General", "GamePath", "\\project\\diegildeaddon\\game\\", srv_GamePath, sizeof(srv_GamePath),
-                           srv_IniName);
   game = arg;
   hdr = *game;
   if (hdr.version == NETHDR_NEW) {
@@ -366,9 +370,9 @@ found:
       Sleep(15);
   } while (!done);
   srv_Trace("the host's game is in (%u bytes)", srv_Load.size);
-  ls_ReceiveGame();
+  srv_ReadSaveStart();
   n = 0;
-  if ((ls_LoadedHeader.flags & 4) == 0) {
+  if ((srv_SaveFlags & SRV_SAVE_KEPT) == 0) {
     done = 0;
     while (!done) {
       done = 1;
@@ -407,11 +411,11 @@ found:
       if (srv_Conns[i].flags & SRV_SENDGAME)
         srv_Conns[i].flags &= ~SRV_SENDGAME;
   }
-  srv_Trace("the game is sent on (header flags 0x%x)", ls_LoadedHeader.flags);
+  srv_Trace("the game is sent on (header flags 0x%x)", srv_SaveFlags);
   mem_Free(srv_Load.buf);
   srv_Load.buf = 0;
   srv_Load.size = 0;
-  if ((ls_LoadedHeader.flags & 4) == 0) {
+  if ((srv_SaveFlags & SRV_SAVE_KEPT) == 0) {
     for (i = 0; i < SRV_CONNS; i++)
       if (srv_Conns[i].flags & SRV_USED)
         srv_Conns[i].flags |= SRV_LOADING;
@@ -491,18 +495,18 @@ found:
       }
     } else if (wait == 0 && srv_NextClock <= now) {
     tick:
-      gm_AddTime(&ai_Time_rec, 0, 1, 0);
+      srv_AddMinute(&srv_Clock);
       for (i = 0; i < SRV_CONNS; i++)
         if (srv_Conns[i].flags != 0) {
           m.type = CMMSG_TIME;
           m.sender = CM_SENDER_SERVER;
           m.idx = CM_UNSEQUENCED;
           m.next7 = 0;
-          m.time = ai_Time_rec;
+          m.time = srv_Clock;
           if (srv_PushSend(&srv_Conns[i], &m) == -1)
             goto fail;
         }
-      if (ai_Time_rec.hour >= 0x17) {
+      if (srv_Clock.hour >= SRV_DAY_END_HOUR) {
         first = 1;
         for (i = 0; i < SRV_CONNS; i++)
           if (srv_Conns[i].flags != 0) {
@@ -520,8 +524,10 @@ found:
               goto fail;
             srv_Ready = 0;
           }
-        ai_Time_rec.year++;
-        gm_SetTime(&ai_Time_rec, 6, 0, 0);
+        srv_Clock.year++;
+        srv_Clock.hour = SRV_DAY_START_HOUR;
+        srv_Clock.min = 0;
+        srv_Clock.sec = 0;
       }
       srv_NextClock += cm_SpeedTick / srv_TimeScale(); /* the port's TIMESCALE */
     }
@@ -536,25 +542,16 @@ fail:
 }
 
 /* server:0x10009590, starts the server: the thread's priority, the error handler (srv_Shutdown on a crash), the
-   memory, the game tables from srv_GamePath\data\, the characters and offices, and the listening socket on srv_Port */
+   memory and the listening socket on srv_Port. The original loaded the game tables from game.ini's General/GamePath
+   and reset the characters and offices of its copy of the game here; the port's server keeps no game */
 
 void srv_Start(void) {
-  char path[0x104];
-  char buf[0x400];
   HANDLE h;
 
   h = GetCurrentThread();
   SetThreadPriority(h, THREAD_PRIORITY_HIGHEST);
   err_Init(srv_Shutdown, 0, 0, 3);
   mem_Init(0x7fa6);
-  strcpy(path, srv_GamePath);
-  strcat(path, "data\\");
-  if (gm_LoadTables(path) < 0) {
-    sprintf(buf, "Could not open gamefiles path:%s", path);
-    return;
-  }
-  gm_ResetCharacters();
-  amt_InitTable();
   srv_Listener = srv_Open(srv_Port);
   if (srv_Listener != (unsigned int)-1)
     srv_Ready = 0;
@@ -609,8 +606,8 @@ cleanup:
   return (unsigned int)-1;
 }
 
-/* server:0x100097d0, closes the connections and the listening socket and frees the game (the thread's end on an
-   error, err_Init's callback) */
+/* server:0x100097d0, closes the connections and the listening socket (the thread's end on an error, err_Init's
+   callback) */
 
 void srv_Shutdown(void) {
   int i;
@@ -623,10 +620,6 @@ void srv_Shutdown(void) {
   shutdown(srv_Listener, 2);
   closesocket(srv_Listener);
   WSACleanup();
-  gm_ResetCharacters();
-  gm_ClearBuildings();
-  gm_ClearObjects();
-  gm_Free();
   mem_Exit();
   err_Exit();
 }
@@ -972,48 +965,40 @@ void srv_FreeSent(SRVCLIENT *c, G17MSG *m) {
   c->txFree = m;
 }
 
-/* the port's: the checks of the original's cm_CheckGroup (server:0x1000bcc0, which marked a refused group's messages
-   CMMSG_REFUSED) of the group grp on the server's copy, each on a copy of its message (a check resolves ids into it,
-   cm_ResolveId) so that the group goes on as sent: to every machine as a group, and each checks it (cm.c
-   cm_CheckGroup) as in single player. 0 a check refused (traced) */
-static int srv_GroupPasses(G17MSG *grp) {
-  G17MSG *p;
-  G17MSG copy;
-  int why;
+/* the fastest of the game speeds (cm_SpeedTicks), the highest CMSYS_SPEED level */
+#define SRV_FASTEST_SPEED 4
 
-  for (p = grp->next; p->type != CMMSG_GROUP_END; p = p->next) {
-    if (p->type >= CMMSG_COUNT)
-      continue; /* srv_Exec drops it */
-    copy = *p;
-    why = cm_Checks[p->type](&copy);
-    if (why != 0) {
-      srv_TraceRefused(p, "its group's check returned", why);
-      return 0;
-    }
+/* the server's share of the original's cm_ExSysMessage (server:0x1000dee0): it notes the sender's end of the lobby's
+   round (kind 1) and its sync (kind 0xe) and keeps the game speed (kind 18) */
+static void srv_NoteSys(const G17MSG *m) {
+  int k;
+
+  if (m->sys.kind == CMSYS_END_ROUND)
+    srv_Conns[m->sender].flags |= SRV_LOBBY_READY;
+  if (m->sys.kind == CMSYS_SYNC)
+    srv_Conns[m->sender].flags |= SRV_SYNC;
+  if (m->sys.kind == CMSYS_SPEED) {
+    k = m->sys.arg[0];
+    if (k >= SRV_FASTEST_SPEED)
+      k = SRV_FASTEST_SPEED;
+    cm_SpeedTick = cm_SpeedTicks[k];
   }
-  return 1;
 }
 
 /* server:0x1000a1b0, runs the received messages of each connection (cm_ExecCommands' twin; groups 5..6 checked by
    cm_CheckGroup): a message its handler rejects goes back to its sender as type 2, a sync (0x20 kind 0xe) is kept
    in the sender's sync, any other goes to every connection.
-   The port's (B1, B2, src/zig/sim/README.md): a message goes to every connection whatever the server's copy of the
-   state makes of it, as in single player, which has no server: every machine's handler decides by the players'
-   state, the sender's slot state (CM_SLOT_DONE / CM_SLOT_REFUSED) included. A group goes on as sent, and every
-   machine checks it; the server's copy applies its messages only when its own check passes (srv_GroupPasses). The
-   server's handlers run on a copy of the message, so that it goes on as sent: the original's wrote the ids, seeds and
-   resolved ids the clients took into it, which every machine now makes itself. A type with no handler is dropped.
+   The port's (src/zig/sim/README.md): the server keeps no game, so it runs no handler or check: every message goes to
+   every connection as sent, a group whole once its end is in, and every machine's handler decides by the players'
+   state, as in single player, which has no server. A type with no handler on the players' machines is dropped.
    -1: a send queue is full */
 
 int srv_Exec(void) {
   G17MSG *m, *t, *next, *grp;
-  G17MSG copy;
-  int ok, i, j, why;
-  int copyRefused; /* the server's copy refused the group being relayed (srv_GroupPasses): it applies none of it */
+  int ok, i, j;
 
   for (i = 0; i < SRV_CONNS; i++) {
     grp = 0;
-    copyRefused = 0;
     for (m = srv_Conns[i].rxq; m != 0; m = next) {
       t = m;
       next = m->next;
@@ -1022,7 +1007,6 @@ int srv_Exec(void) {
         if (m->type == CMMSG_GROUP_BEGIN)
           grp = m;
       } else if (m->type == CMMSG_GROUP_END) {
-        copyRefused = !srv_GroupPasses(grp);
         t = grp;
         next = grp->next;
         grp = 0;
@@ -1043,15 +1027,8 @@ int srv_Exec(void) {
           srv_Trace("drops: type %d of connection %d, no handler", t->type, t->sender);
           continue;
         }
-        if (copyRefused) {
-          if (t->type == CMMSG_GROUP_END)
-            copyRefused = 0;
-        } else {
-          copy = *t;
-          why = cm_Handlers[t->type](&copy, 0);
-          if (why != 0)
-            srv_TraceRefused(t, "its handler returned", why);
-        }
+        if (t->type == CMMSG_SYS)
+          srv_NoteSys(t);
         if (t->type == CMMSG_SYS && t->data[0] == CMSYS_SYNC) {
           srv_Conns[t->sender].sync = *t;
         } else {
@@ -1074,7 +1051,6 @@ int srv_Exec(void) {
    function /OPT:REF removed sent it, by its words a connection test: srv_Talk): 0x10027ab0, right after zutil's last literal
    (the 4 zero bytes before it are the block's 8-alignment: it holds the >= 64-byte path buffers) */
 char srv_TalkText[40] = "This is Gilde talking, can you hear me?"; /* server:0x10027ab0 */
-char srv_GamePath[0x104] = "\\project\\DieGildeAddon\\game\\"; /* server:0x10027ad8, game.ini's General/GamePath */
 /* the rest of this file's plain .data block before its literals (0x10027ce8 ..): a second path buffer with the same
    default and an int 1; no surviving instruction or pointer refers to them: data of functions /OPT:REF removed */
 char srv_UnreadPath[0x104] = "\\project\\DieGildeAddon\\game\\"; /* server:0x10027be0, 8-aligned (>= 64 bytes) */
@@ -1094,7 +1070,3 @@ int srv_MaxConns;              /* server:0x11760c64 (329), the connections to wa
 int srv_Port;                  /* server:0x11760c68 (334), game.ini's Config/Port, 0x1d6b */
 int srv_Ready;                 /* server:0x11760c70 (680), 1: the clock runs */
 unsigned long srv_MainThread;  /* server:0x11760c74 (723), the thread's handle (_beginthread) */
-int ai_EventId; /* server:0x11760c6c (477), the next event id (src/main.c's in the exe, initialised there); a common of
-                   this object: between srv_Port and srv_Ready in its group (srv_IniName 0x101db580 .. srv_MainThread
-                   0x11760c78), which follows the f3gmt .. amt groups and precedes mem's (mem_Main 0x11760c80) in the
-                   reverse link order; ls (cm.h's extern) reads it */
