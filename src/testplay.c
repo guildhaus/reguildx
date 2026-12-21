@@ -16,6 +16,7 @@
 #include "d3.h"
 
 static int tp_On;
+static int tp_NetIdTraced;
 
 void tp_Configure(const char *file) {
   FILE *f;
@@ -286,6 +287,13 @@ void tp_Minute(void) {
   if (!tp_On || ai_PlayerId == 0xffff)
     return;
   now = testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
-  while (testplay_Next(now, &st))
+  while (testplay_Next(now, &st)) {
+    /* the issuer of the player commands' outcome lines (pcmd: ... by <net id>), by which the netsim finds them
+       (tools/testplay_check.zig) */
+    if (!tp_NetIdTraced) {
+      netsum_Trace("testplayer: net id %u", ai_Chars[ai_PlayerId].netId);
+      tp_NetIdTraced = 1;
+    }
     tp_Run(&st);
+  }
 }

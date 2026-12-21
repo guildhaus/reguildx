@@ -27,7 +27,11 @@
 //!
 //! The server applies the player commands too (src/zig/sim/sim_srv.zig): after the logs, the outcomes of the
 //! commands in the server's trace (nettrace-server-<host pid>.log) are compared with every player's (its "pcmd:"
-//! lines); the exit code is the worse of the two.
+//! lines).
+//!
+//! Then each test player's script is checked (tools/testplay_check.zig): every line's outcome as its `expect` says,
+//! on the issuing machine and, for a player command that arrived, the same on every other machine. A line whose time
+//! the run did not reach is listed, not a failure. The exit code is the worst of the three checks.
 //!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
@@ -40,6 +44,8 @@
 //! logs (netsum-p*.log / .detail, nettrace-*.log, netrec-p*.rec) are deleted first.
 
 const std = @import("std");
+const testplay = @import("testplay");
+const check = @import("testplay_check.zig");
 const Io = std.Io;
 const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
@@ -385,7 +391,8 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         else => "error",
     }});
     const server_code = try checkServer(io, arena, dir, games.items, out);
-    return @max(code, server_code);
+    const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
+    return @max(code, server_code, script_code);
 }
 
 /// The server applies every player command to its own state before it relays it (src/zig/sim/sim_srv.zig): each
@@ -422,6 +429,89 @@ fn checkServer(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io
     return code;
 }
 
+/// Each test player's script line against the traces (tools/testplay_check.zig). 0 as expected (some perhaps not
+/// reached), 1 a line is not, 2 a script, trace or expectation is missing.
+fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    const traces = try arena.alloc(?[]const u8, games.len);
+    for (games, 0..) |g, k| traces[k] = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid}));
+    var code: u8 = 0;
+    for (games, 0..) |_, k| {
+        const path = o.testplayer[k] orelse continue;
+        const text = readOptional(io, arena, dir, path) orelse {
+            try out.print("netsim: player {d}'s script {s} cannot be read\n", .{ k, path });
+            code = @max(code, 2);
+            continue;
+        };
+        const trace = traces[k] orelse {
+            try out.print("netsim: player {d} has no trace to check its script against\n", .{k});
+            code = @max(code, 2);
+            continue;
+        };
+        const log = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k}));
+        const end = if (log) |l| check.lastLogTime(l) else null;
+        const lines = try check.scriptLines(arena, text);
+        const m = try check.matchIssuer(arena, lines, trace, end);
+        if (m.problem) |p| {
+            try out.print("netsim: player {d}'s script {s}: {s}\n", .{ k, path, p });
+            code = @max(code, 1);
+        }
+        var expected: usize = 0;
+        var not_reached: usize = 0;
+        var not_arrived: usize = 0;
+        for (lines, m.results) |l, r| {
+            if (l.expect == null) {
+                try out.print("netsim: player {d}'s script line {d} has no `expect` (src/zig/testplay.zig): {s}\n", .{ k, l.number, l.command });
+                code = @max(code, 2);
+                continue;
+            }
+            switch (check.verdict(l.expect, r.got)) {
+                .expected => expected += 1,
+                .not_reached => {
+                    not_reached += 1;
+                    try out.print("netsim: player {d}'s script line {d} \"{s}\": ", .{ k, l.number, l.command });
+                    try check.writeGot(out, r.got);
+                    try out.writeAll(" (the run ended earlier)\n");
+                },
+                .failed => {
+                    try out.print("netsim: player {d}'s script line {d} \"{s}\": expected ", .{ k, l.number, l.command });
+                    try check.writeOutcome(out, l.expect.?);
+                    try out.writeAll(", got ");
+                    try check.writeGot(out, r.got);
+                    try out.writeAll("\n");
+                    code = @max(code, 1);
+                },
+            }
+            const n = r.outcome orelse continue;
+            const own = switch (r.got) {
+                .applied, .refused => |p| p,
+                else => continue,
+            };
+            for (traces, 0..) |other, j| {
+                if (j == k) continue;
+                const theirs = try check.outcomesOf(arena, other orelse continue, m.net_id.?);
+                if (n >= theirs.len) {
+                    not_arrived += 1;
+                    try out.print("netsim: player {d}'s script line {d} \"{s}\": had not arrived at player {d} when the run ended\n", .{ k, l.number, l.command, j });
+                } else if (!std.mem.eql(u8, own, theirs[n])) {
+                    try out.print("netsim: player {d}'s script line {d} \"{s}\": player {d}'s outcome differs:\n  player {d}: {s}\n  player {d}: {s}\n", .{
+                        k, l.number, l.command, j, k, own, j, theirs[n],
+                    });
+                    code = @max(code, 1);
+                }
+            }
+        }
+        try out.print("netsim: player {d}'s script {s}: {d} lines, {d} as expected, {d} not reached", .{ k, path, lines.len, expected, not_reached });
+        if (end) |e| {
+            try out.writeAll(" (the run ended at ");
+            try testplay.writeTime(out, e);
+            try out.writeAll(")");
+        }
+        if (not_arrived > 0) try out.print(", {d} outcomes not yet at another player", .{not_arrived});
+        try out.writeAll("\n");
+    }
+    return code;
+}
+
 /// The trace's outcomes of the player commands that arrived: its "pcmd:" lines without the time and those of the
 /// issue
 fn commandOutcomes(arena: Allocator, text: []const u8) ![][]const u8 {
@@ -435,6 +525,10 @@ fn commandOutcomes(arena: Allocator, text: []const u8) ![][]const u8 {
         try lines.append(arena, outcome);
     }
     return lines.items;
+}
+
+test {
+    _ = check;
 }
 
 test "parseOptions takes the test players' scripts" {

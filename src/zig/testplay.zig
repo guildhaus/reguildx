@@ -11,7 +11,18 @@
 //!
 //! The script: a text file, one command a line; blank lines and lines starting with '#' are left out.
 //!
-//!   year <year> <hh>:<mm> <COMMAND> <arguments>
+//!   year <year> <hh>:<mm> <COMMAND> <arguments> [expect <outcome>]
+//!
+//! The expected outcome is for the netsim (tools/testplay_check.zig), which requires it on every line; the game
+//! leaves it out (a malformed one makes the line not parse). On the issuing machine, and on every other machine for
+//! a player command that arrives:
+//!
+//!   expect applied           the player command was applied (its pcmd: outcome line)
+//!   expect refused <Error>   the player command was refused with the error <Error> (the name the pcmd: line has)
+//!   expect not issued        the pcmd_ function sent nothing (a value it does not take)
+//!   expect skipped           the test player did not issue it (it does not fit the game; the trace says why)
+//!   expect issued            the test player issued it, a command that is no player command (PROFESSION, BUILD)
+//!   expect unparsed          the line does not parse (another build's command, a typo): the game skips it at load
 //!
 //! The time is the game clock (ai_Time_rec, as the checksum log prints it): a command is issued at the first clock
 //! minute at or after it. The commands are semantic, the player's intent, never raw messages, and name things by what
@@ -48,18 +59,21 @@
 //! an umlaut is a byte such as \xfc (u umlaut). A text has at most max_text bytes.
 //!
 //! Example:
-//!   year 0 07:00 WAGE 4.0 120
-//!   year 0 09:30 TREATMENT 4.0 4
-//!   year 0 10:00 NAME 4.0 "Haus M\xfcller"
-//!   year 0 13:00 CREST 5
-//!   year 0 14:00 FEES 15.0 5 10
-//!   year 0 14:30 INTEREST 15.0 12
-//!   year 0 15:00 ESCORT 41.0 0 2
-//!   year 0 15:30 PATROL 41.0 0 4
-//!   year 0 15:45 PATROLON 41.0 0 1
-//!   year 0 16:00 RESERVE 41.0 0 2
-//!   year 1 06:20 PROFESSION 9
-//!   year 1 06:30 BUILD 14 0
+//!   year 0 07:00 WAGE 4.0 120 expect applied
+//!   year 0 09:30 TREATMENT 4.0 4 expect applied
+//!   year 0 10:00 NAME 4.0 "Haus M\xfcller" expect applied
+//!   year 0 13:00 CREST 5 expect refused Taken
+//!   year 0 14:00 FEES 15.0 5 10 expect applied
+//!   year 0 14:30 INTEREST 15.0 12 expect applied
+//!   year 0 15:00 ESCORT 41.0 0 2 expect applied
+//!   year 0 15:30 PATROL 41.0 0 4 expect applied
+//!   year 0 15:45 PATROLON 41.0 0 1 expect applied
+//!   year 0 16:00 RESERVE 41.0 0 2 expect applied
+//!   year 0 16:30 RESERVE 41.0 0 5 expect not issued
+//!   year 1 06:20 PROFESSION 9 expect issued
+//!   year 1 06:30 BUILD 14 0 expect issued
+//!   year 1 07:00 WAGE 99.0 80 expect skipped
+//!   year 1 07:30 FLY 4.0 1 expect unparsed
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -109,7 +123,68 @@ pub fn timeKey(year: u32, hour: u32, minute: u32) u32 {
     return year * 1440 + hour * 60 + minute;
 }
 
+/// `year <year> <hh>:<mm>`, the next tokens of t, as the checksum log prints the clock too; its timeKey
+pub fn parseTime(t: *std.mem.TokenIterator(u8, .any)) error{BadTime}!u32 {
+    const y = t.next() orelse return error.BadTime;
+    if (!std.ascii.eqlIgnoreCase(y, "year")) return error.BadTime;
+    const year = std.fmt.parseInt(u32, t.next() orelse return error.BadTime, 10) catch return error.BadTime;
+    const clock = t.next() orelse return error.BadTime;
+    const colon = std.mem.indexOfScalar(u8, clock, ':') orelse return error.BadTime;
+    const hour = std.fmt.parseInt(u32, clock[0..colon], 10) catch return error.BadTime;
+    const minute = std.fmt.parseInt(u32, clock[colon + 1 ..], 10) catch return error.BadTime;
+    if (hour > 23 or minute > 59 or year > 100000) return error.BadTime;
+    return timeKey(year, hour, minute);
+}
+
 pub const ParseError = error{ BadTime, UnknownCommand, BadArgument, MissingArgument, ExtraArgument };
+
+/// a line's expected outcome (`expect ...`)
+pub const Outcome = union(enum) {
+    applied,
+    /// the error's name
+    refused: []const u8,
+    not_issued,
+    skipped,
+    issued,
+    unparsed,
+};
+
+pub const Expectation = struct {
+    /// the line without its expectation
+    command: []const u8,
+    outcome: ?Outcome,
+};
+
+/// the line's trailing `expect <outcome>`, taken off; outcome null when there is none or it is malformed (the
+/// command then keeps it and does not parse)
+pub fn splitExpect(line: []const u8) Expectation {
+    const keyword = "expect";
+    const none: Expectation = .{ .command = line, .outcome = null };
+    var t = std.mem.tokenizeAny(u8, line, " \t");
+    var at: ?usize = null;
+    while (t.next()) |word| {
+        if (std.ascii.eqlIgnoreCase(word, keyword)) at = t.index - word.len;
+    }
+    const start = at orelse return none;
+    t = std.mem.tokenizeAny(u8, line[start + keyword.len ..], " \t");
+    const first = t.next() orelse return none;
+    const second = t.next();
+    if (t.next() != null) return none;
+    const outcome: Outcome = if (std.ascii.eqlIgnoreCase(first, "refused")) blk: {
+        const name = second orelse return none;
+        for (name) |ch| if (!std.ascii.isAlphanumeric(ch)) return none;
+        break :blk .{ .refused = name };
+    } else if (std.ascii.eqlIgnoreCase(first, "not")) blk: {
+        if (!std.ascii.eqlIgnoreCase(second orelse return none, "issued")) return none;
+        break :blk .not_issued;
+    } else blk: {
+        if (second != null) return none;
+        inline for (.{ Outcome.applied, Outcome.skipped, Outcome.issued, Outcome.unparsed }) |o|
+            if (std.ascii.eqlIgnoreCase(first, @tagName(o))) break :blk o;
+        return none;
+    };
+    return .{ .command = std.mem.trimEnd(u8, line[0..start], " \t"), .outcome = outcome };
+}
 
 pub const Script = struct {
     steps: [max_steps]Step = undefined,
@@ -129,7 +204,7 @@ pub const Script = struct {
             line_no += 1;
             const line = std.mem.trim(u8, raw, " \t\r");
             if (line.len == 0 or line[0] == '#') continue;
-            const step = parseLine(line) catch {
+            const step = parseLine(splitExpect(line).command) catch {
                 s.skip(line_no);
                 continue;
             };
@@ -155,16 +230,9 @@ pub const Script = struct {
 
     pub fn parseLine(line: []const u8) ParseError!Step {
         var t = std.mem.tokenizeAny(u8, line, " \t");
-        const y = t.next() orelse return error.BadTime;
-        if (!std.ascii.eqlIgnoreCase(y, "year")) return error.BadTime;
-        const year = std.fmt.parseInt(u32, t.next() orelse return error.BadTime, 10) catch return error.BadTime;
-        const clock = t.next() orelse return error.BadTime;
-        const colon = std.mem.indexOfScalar(u8, clock, ':') orelse return error.BadTime;
-        const hour = std.fmt.parseInt(u32, clock[0..colon], 10) catch return error.BadTime;
-        const minute = std.fmt.parseInt(u32, clock[colon + 1 ..], 10) catch return error.BadTime;
-        if (hour > 23 or minute > 59 or year > 100000) return error.BadTime;
+        const time = try parseTime(&t);
         const name = t.next() orelse return error.UnknownCommand;
-        var step: Step = .{ .time = timeKey(year, hour, minute), .cmd = 0, .nargs = 0, .args = @splat(0), .text = @splat(0) };
+        var step: Step = .{ .time = time, .cmd = 0, .nargs = 0, .args = @splat(0), .text = @splat(0) };
         const cmd = for (commands, 0..) |c, i| {
             if (std.ascii.eqlIgnoreCase(c.name, name)) {
                 step.cmd = @intCast(i + 1);
@@ -241,12 +309,18 @@ pub const Script = struct {
     }
 };
 
+/// a timeKey as `year <year> <hh>:<mm>`
+pub fn writeTime(w: *std.Io.Writer, time: u32) std.Io.Writer.Error!void {
+    try w.print("year {d} {d:0>2}:{d:0>2}", .{ time / 1440, time % 1440 / 60, time % 60 });
+}
+
 /// the script line of a step (without the line end); error.NoSpaceLeft when buf is too short
 pub fn format(buf: []u8, step: Step) ![]u8 {
     if (step.cmd < 1 or step.cmd > commands.len) return error.UnknownCommand;
     const cmd = commands[@intCast(step.cmd - 1)];
     var w: std.Io.Writer = .fixed(buf);
-    try w.print("year {d} {d:0>2}:{d:0>2} {s}", .{ step.time / 1440, step.time % 1440 / 60, step.time % 60, cmd.name });
+    try writeTime(&w, step.time);
+    try w.print(" {s}", .{cmd.name});
     var i: usize = 0;
     for (cmd.sig) |kind| {
         switch (kind) {
@@ -383,4 +457,51 @@ test "a formatted text parses back to itself" {
     step.text = @splat(0);
     @memcpy(step.text[0..15], "Haus M\xfcller \"1\"");
     try std.testing.expectEqualStrings("year 0 08:30 NAME 4.0 \"Haus M\\xfcller \\\"1\\\"\"", try format(&buf, step));
+}
+
+test "an expectation is taken off the line's end" {
+    const a = splitExpect("year 0 07:00 WAGE 4.0 120 expect applied");
+    try std.testing.expectEqualStrings("year 0 07:00 WAGE 4.0 120", a.command);
+    try std.testing.expectEqual(Outcome.applied, a.outcome.?);
+    const r = splitExpect("year 0 13:00 CREST 1\tEXPECT Refused Taken ");
+    try std.testing.expectEqualStrings("year 0 13:00 CREST 1", r.command);
+    try std.testing.expectEqualStrings("Taken", r.outcome.?.refused);
+    try std.testing.expectEqual(Outcome.not_issued, splitExpect("year 0 13:30 CREST 8 expect not issued").outcome.?);
+    try std.testing.expectEqual(Outcome.skipped, splitExpect("year 0 10:00 WAGE 99.3 80 expect skipped").outcome.?);
+    try std.testing.expectEqual(Outcome.issued, splitExpect("year 1 06:30 BUILD 14 0 expect issued").outcome.?);
+    try std.testing.expectEqual(Outcome.unparsed, splitExpect("year 0 10:30 FLY 4.0 1 expect unparsed").outcome.?);
+    const n = splitExpect("year 0 11:00 NAME 4.0 \"expect applied\" expect applied");
+    try std.testing.expectEqualStrings("year 0 11:00 NAME 4.0 \"expect applied\"", n.command);
+}
+
+test "a missing or malformed expectation stays on the line" {
+    const lines = [_][]const u8{
+        "year 0 07:00 WAGE 4.0 120",
+        "year 0 07:00 WAGE 4.0 120 expect",
+        "year 0 07:00 WAGE 4.0 120 expect done",
+        "year 0 07:00 WAGE 4.0 120 expect refused",
+        "year 0 07:00 WAGE 4.0 120 expect refused Not-Owner",
+        "year 0 07:00 WAGE 4.0 120 expect not applied",
+        "year 0 07:00 WAGE 4.0 120 expect applied now",
+        "year 0 11:00 NAME 4.0 \"x expect applied\"",
+    };
+    for (lines) |line| {
+        const e = splitExpect(line);
+        try std.testing.expectEqual(@as(?Outcome, null), e.outcome);
+        try std.testing.expectEqualStrings(line, e.command);
+    }
+    const s = Script.parse("year 0 07:00 WAGE 4.0 120 expect done\nyear 0 08:00 WAGE 4.0 90 expect applied\n");
+    try std.testing.expectEqual(@as(usize, 1), s.len);
+    try std.testing.expectEqual(@as(u32, 1), s.first_bad);
+}
+
+test "a time as the checksum log prints it" {
+    var t = std.mem.tokenizeAny(u8, "year 2 19:27 total=7e8c", " ");
+    try std.testing.expectEqual(timeKey(2, 19, 27), try parseTime(&t));
+    var bad = std.mem.tokenizeAny(u8, "# reguildx netsum 1", " ");
+    try std.testing.expectError(error.BadTime, parseTime(&bad));
+    var buf: [32]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    try writeTime(&w, timeKey(2, 7, 5));
+    try std.testing.expectEqualStrings("year 2 07:05", w.buffered());
 }

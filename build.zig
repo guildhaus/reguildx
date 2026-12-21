@@ -248,6 +248,8 @@ pub fn build(b: *std.Build) void {
         .target = b.graph.host,
         .optimize = .debug,
     });
+    // the test player's script format, for the check of its outcomes (tools/testplay_check.zig)
+    netsim_mod.addImport("testplay", b.createModule(.{ .root_source_file = b.path("src/zig/testplay.zig") }));
     const netsim = b.addExecutable(.{ .name = "netsim", .root_module = netsim_mod });
     const netsim_run = b.addRunArtifact(netsim);
     netsim_run.addDirectoryArg(run_dir);

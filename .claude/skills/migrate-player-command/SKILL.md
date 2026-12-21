@@ -77,7 +77,10 @@ wire pieces go to `wire.zig`.
 - `src/zig/testplay.zig`: a script command in `commands` (its signature from the argument kinds documented there)
   and the doc comment's list and example.
 - `include/testplay.h`: the `TP_*` value, in `commands`' order. `src/testplay.c` `tp_Run`: its case.
-- The scripts in `tests/testplay/`: a few lines using it, including one that is refused or skipped on purpose.
+- The scripts in `tests/testplay/`: a few lines using it, including one that is refused or skipped on purpose. Every
+  line ends with its expected outcome (`expect applied`, `expect refused <Error>`, `expect not issued`,
+  `expect skipped`, `expect issued`, `expect unparsed`; the doc comment of `testplay.zig`); the header comment says
+  why, not again what.
 
 ## 6. Verify
 
@@ -89,11 +92,13 @@ wire pieces go to `wire.zig`.
 
 Then run the netsim with the test player scripts, as the command in the scripts' header comment gives it.
 
-The netsim must report the players' logs as equal, and that the server applied the commands as every player
-(`the server applied the <n> player commands as every player`). In `zig-out/run/nettrace-*.log` check the
-`testplayer:` and `pcmd:` lines for each script line: applied (on both machines and in the server's
-`nettrace-server-<pid>.log`), refused, not issued or skipped as intended. At least one line should change the state;
-if the game cannot reach such a case, say so: the change is then covered only by the unit tests.
+The netsim must report the players' logs as equal, that the server applied the commands as every player
+(`the server applied the <n> player commands as every player`), and each script's lines as expected
+(`player <k>'s script ...: <n> lines, <n> as expected, 0 not reached`): it checks every line's outcome on the
+issuing machine against its `expect`, and that every other machine had the same outcome (`tools/testplay_check.zig`).
+A line it lists as not reached lies after the run's end: lengthen `--minutes` rather than leave it. At least one line
+should change the state; if the game cannot reach such a case, say so: the change is then covered only by the unit
+tests.
 
 Report what ran and its result, and every decision you made in step 1 with its evidence; do not commit unless asked
 (message style: `sim: <what>`).
