@@ -593,7 +593,7 @@ void ai_PlanSlots(AICHAR *ch, AIOBJ *b) {
         x = gm_FindMarketObject(s->item);
         if (x && (o = gm_Query(x->list, 1, 0, s->item)) != 0) {
           if (gm_ListAmount(x, o) -
-                  (int)(gm_ListStock(x, o->id) * (unsigned)o->reserve >> 2) >=
+                  (int)(gm_ListStock(x, o->id) * (unsigned)o->reserve / AI_GOODS_RESERVE_QUARTERS) >=
               5)
             s->bld = ai_MarketBuilding;
         }
@@ -5174,7 +5174,7 @@ void ai_UnloadCarts(AICHAR *ch) {
    on the odd hour it plans the sells - the slots whose goods the store holds enough of get a sellAmount (half for
    a kind-22 master), the entries get theirs from the price ratio of the boss / the money shortage / a full
    store - and sets the flags1b4 bit 0x200 (cleared on the even hour); then it refreshes the two goods lists of
-   the building (gm_BuildingGoodsList, kind 1 / 0), sets the reserve of the store's goods of the buy slots to 4
+   the building (gm_BuildingGoodsList, kind 1 / 0), sets the reserve of the store's goods of the buy slots to AI_GOODS_RESERVE_QUARTERS
    and, for a master of kind 13 / 11 / 12, clears that of the entries' goods. Every cart of the building (gm_Query kind 3, the 0x1d goods,
    the owner) is then handled: a cart below a third full gets the reload message 0x10 (10 seconds ahead); a full
    cart without a running job 11 is unloaded - the goods are sold to the market stalls (cm_SendExSellObject, the
@@ -5282,7 +5282,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
   for (j = 0; j < ai_NSlots; j++) {
     if ((ai_Slots[j].flags & 6) &&
         (o = gm_Query(b->list, 1, 0, ai_Slots[j].item)) != NULL) {
-      v = 4;
+      v = AI_GOODS_RESERVE_QUARTERS;
       if (o->reserve != v) {
         cm_BeginFieldBlock(o, o->objId);
         cm_AddFieldDelta(4, 1, (char *)&o->reserve - cm_FieldObject, &v);

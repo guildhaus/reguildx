@@ -211,4 +211,10 @@ typedef struct AIBTYPE { /* 0x24d bytes, ai_BTypesPtr[] */
                     worth before the equipment) */
 } AIBTYPE;
 #pragma pack(pop)
+
+/* the bit of gm_PermissionBits that lets a character work a building: its production contacts and the reserve of
+   its store's goods (lc.c ai_UpdateProdGoodsList, ai_UpdateStoreGoods); the owner has it in some classes, in others
+   only with a job of the building's type (AIBTYPE.jobs), in the town hall, the wells, the workers' lodgings and the
+   guild houses an office holder */
+#define GM_PERM_WORK 0x200
 #endif

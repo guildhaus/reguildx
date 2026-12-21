@@ -746,7 +746,7 @@ void ai_AlchemistLabContact(AIBLD *rec, AIOBJ *room) {
   while (sv_RunFrame(ai_AlchemistLabContact, 0x67fff) != 0) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       recipeBook = sv_RegisterNamePlate(
           "contact_REZEPTBUCH", txt_Ptrs[TXT_MN_REZEPTBUCH_INFOZEILE], 0x16);
       production =

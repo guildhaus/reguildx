@@ -2183,7 +2183,7 @@ void ai_GraveyardContact(AIBLD *rec) {
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_GraveyardContact, 0x67fff) != 0) {
     ai_GraveyardChatter(rec);
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       c_altern =
           sv_RegisterNamePlate("contact_ALTERN_LASSEN",
                                txt_Ptrs[TXT_MN_ALTERN_LASSEN_INFOZEILE], 0x2f);
@@ -2209,7 +2209,7 @@ void ai_GraveyardContact(AIBLD *rec) {
     c_mieten = sv_RegisterNamePlate(
         "contact_GRAB_MIETEN", txt_Ptrs[TXT_MN_LIEGEPLAN_INFOZEILE + 1], 0x16);
     if (ai_ClickedObject != 0) {
-      if (ai_BuildingPerms & 0x200) {
+      if (ai_BuildingPerms & GM_PERM_WORK) {
         ai_GraveyardSchlag(rec);
         if (ai_ClickedObject == c_altern)
           ai_GraveAgeContact(rec);
@@ -2623,7 +2623,7 @@ void ai_GraveyardTradeContact(AIBLD *rec) {
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_GraveyardTradeContact, 0x67fff) != 0) {
     ai_GraveyardChatter(rec);
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       c0 = sv_RegisterNamePlate(
           "contact_PRODUKTION_FRIEDHOFSKAPELLE",
           txt_Ptrs[TXT_HILFE_CONTACT_PRODUKTION_FRIEDHOFSKAPELLE], 0x13);
@@ -2801,7 +2801,7 @@ void ai_GraveyardFogContact(AIBLD *rec) {
   c1 = 0;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_GraveyardFogContact, 0x67fff) != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       c0 = sv_RegisterNamePlate("contact_GEHILFEN_VERBESSERN",
                                 txt_Ptrs[TXT_MN_GEHILFEN_VERBESSERN_INFOZEILE],
                                 0x28);

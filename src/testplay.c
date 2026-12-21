@@ -80,10 +80,27 @@ static AIOBJ *tp_Cart(const AIBLD *b, int k) {
   return 0;
 }
 
+/* the k-th goods of the building's store, found as the transport window finds it (lcdom.c ai_TransportWindow) */
+static AIOBJ *tp_StoreGoods(AIBLD *b, int k) {
+  AIOBJ *store;
+  AIOBJ *o;
+
+  store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6);
+  if (store == 0)
+    store = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
+  if (store == 0)
+    return 0;
+  for (o = store->list; o != 0; o = o->next)
+    if (k-- == 0)
+      return o;
+  return 0;
+}
+
 static void tp_Run(const TPSTEP *st) {
   char line[0x100];
   AIBLD *b;
   AIOBJ *cart;
+  AIOBJ *goods;
 
   if (testplay_Format(st, line, sizeof(line)) < 0)
     strcpy(line, "?");
@@ -143,6 +160,18 @@ static void tp_Run(const TPSTEP *st) {
       pcmd_SetCartPatrolLevel(cart, st->args[3]);
     else
       pcmd_SetCartPatrolOn(cart, st->args[3]);
+    return;
+  case TP_RESERVE:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    goods = b != 0 ? tp_StoreGoods(b, st->args[2]) : 0;
+    if (goods == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no goods %d in a store of a building %d.%d", line, st->args[2],
+                   st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d, reserve %u)", line, b->id, b->owner, goods->objId,
+                 goods->reserve);
+    pcmd_SetGoodsReserve(goods, st->args[3]);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

@@ -894,8 +894,10 @@ void ai_UpdateProdColumns(int win, int part, int ncols, AIOBJ *store,
    the store's levels (AIOBJ.level.lvl1c: the four rows of ai_ProductionRows, lvl1d: the two of ai_ProdRows2); each goods of the
    store (gm_Query 1, 5) gets its slot or the first free one, in ai_ProdGoods (the types 0x17 / 0x25; a building of
    class 2 only 0x17) or ai_ProdGoods2, with its reserved part, amount and stock; slots whose goods left the store
-   are cleared. A left click (with the permission 0x200, nothing on the pointer) on a slot's reserve button cycles
-   the goods' reserve 0 .. 4 and sends it (cm field message). Returns 1 when a slot's check box is set */
+   are cleared. A left click (with the permission GM_PERM_WORK, nothing on the pointer) on a slot's reserve button
+   cycles the goods' reserve 0 .. AI_GOODS_RESERVE_QUARTERS. The port's: the new reserve goes out as the player command
+   pcmd_SetGoodsReserve and is set on arrival (refused unless the issuer works the store's building); the original
+   sent it as a field value and wrote it at once as well. Returns 1 when a slot's check box is set */
 int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
   int rows[9][4] = {{2, 0}, {2, 0}, {2, 0}, {3, 0}, {4, 0},
                     {3, 2}, {4, 2}, {4, 3}, {4, 4}};
@@ -926,13 +928,13 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
         if (i < 16) {
           ai_ProdGoods[i].good = item->id;
           ai_ProdGoods[i].reserved =
-              (unsigned)(gm_ListStock(store, item->id) * item->reserve) >> 2;
+              (unsigned)(gm_ListStock(store, item->id) * item->reserve) / AI_GOODS_RESERVE_QUARTERS;
           ai_ProdGoods[i].amount = gm_ListAmount(store, item);
           ai_ProdGoods[i].stock = gm_ListStock(store, item->id);
         }
       } else {
         ai_ProdGoods[i].reserved =
-            (unsigned)(gm_ListStock(store, item->id) * item->reserve) >> 2;
+            (unsigned)(gm_ListStock(store, item->id) * item->reserve) / AI_GOODS_RESERVE_QUARTERS;
         ai_ProdGoods[i].amount = gm_ListAmount(store, item);
         ai_ProdGoods[i].stock = gm_ListStock(store, item->id);
       }
@@ -947,13 +949,13 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
         if (i < 8) {
           ai_ProdGoods2[i].good = item->id;
           ai_ProdGoods2[i].reserved =
-              (unsigned)(gm_ListStock(store, item->id) * item->reserve) >> 2;
+              (unsigned)(gm_ListStock(store, item->id) * item->reserve) / AI_GOODS_RESERVE_QUARTERS;
           ai_ProdGoods2[i].amount = gm_ListAmount(store, item);
           ai_ProdGoods2[i].stock = gm_ListStock(store, item->id);
         }
       } else {
         ai_ProdGoods2[i].reserved =
-            (unsigned)(gm_ListStock(store, item->id) * item->reserve) >> 2;
+            (unsigned)(gm_ListStock(store, item->id) * item->reserve) / AI_GOODS_RESERVE_QUARTERS;
         ai_ProdGoods2[i].amount = gm_ListAmount(store, item);
         ai_ProdGoods2[i].stock = gm_ListStock(store, item->id);
       }
@@ -976,7 +978,7 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
         d2_Objs_ptr[ai_ProdGoods2[i].check].type == 0x41 &&
         d2_GetObjValue(ai_ProdGoods2[i].check) != 0)
       any = 1;
-  if ((ai_BuildingPerms & 0x200) != 0 && dm_L.lclick != 0 &&
+  if ((ai_BuildingPerms & GM_PERM_WORK) != 0 && dm_L.lclick != 0 &&
       d2_CountPointerItems() == 0) {
     for (i = 0; i < 16; i++) {
       if (ai_ProdGoods[i].slider == -1 ||
@@ -985,13 +987,10 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
       item = gm_Query(store->list, 1, 0, ai_ProdGoods[i].good);
       if (item == 0)
         break;
-      value = item->reserve >= 4 ? 0 : item->reserve + 1;
-      cm_BeginFieldBlock(item, item->objId);
-      cm_AddFieldValue(
-          4, 1, (unsigned short)((char *)&item->reserve - cm_FieldObject),
-          &value);
-      cm_SendFieldValues();
-      item->reserve = value;
+      value = item->reserve >= AI_GOODS_RESERVE_QUARTERS ? 0 : item->reserve + 1;
+      /* the port's: the reserve as the player's command (pcmd.h), set on arrival */
+      if (value != item->reserve)
+        pcmd_SetGoodsReserve(item, value);
     }
     for (i = 0; i < 8; i++) {
       if (ai_ProdGoods2[i].slider == -1 ||
@@ -1000,13 +999,10 @@ int ai_UpdateProdGoodsList(AIBLD *bld, AIOBJ *store) {
       item = gm_Query(store->list, 1, 0, ai_ProdGoods2[i].good);
       if (item == 0)
         break;
-      value = item->reserve >= 4 ? 0 : item->reserve + 1;
-      cm_BeginFieldBlock(item, item->objId);
-      cm_AddFieldValue(
-          4, 1, (unsigned short)((char *)&item->reserve - cm_FieldObject),
-          &value);
-      cm_SendFieldValues();
-      item->reserve = value;
+      value = item->reserve >= AI_GOODS_RESERVE_QUARTERS ? 0 : item->reserve + 1;
+      /* the port's: the reserve as the player's command (pcmd.h), set on arrival */
+      if (value != item->reserve)
+        pcmd_SetGoodsReserve(item, value);
     }
   }
   return any;
@@ -1256,7 +1252,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
     if (slot->check == -1) {
       if (input) {
         style = 0x8a;
-        if ((ai_BuildingPerms & 0x200) != 0)
+        if ((ai_BuildingPerms & GM_PERM_WORK) != 0)
           style = 0xca;
         slot->check =
             d2_WinOpenInputIcon(slot->x + 0xf, slot->y + 6, slot->good + 0xdf,
@@ -1333,7 +1329,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
       if (value > slot->amount)
         value = slot->amount;
       max = slot->amount;
-      if ((ai_BuildingPerms & 0x200) == 0)
+      if ((ai_BuildingPerms & GM_PERM_WORK) == 0)
         max -= slot->reserved;
       d2_SetObjValue(slot->check, 0, max < 0 ? 0 : max, value);
       if (slot->amount != 0)
@@ -1403,11 +1399,13 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
 
 /* 0x58ee30, fills the goods grid of the store window from the store store of the building bld: the store's level
    (AIOBJ.level.lvl1c) opens the slots of the four rows of ai_ProductionRows; each goods of the store (gm_Query 1, 5) keeps its
-   slot in ai_ProdGoods (its amount refreshed) or gets the first free one; a market stall (0x1db / 0x1dc) takes
+   slot in ai_ProdGoods (its amount refreshed) or gets the first free one; a market stall (ob_IMPORTLAGER / ob_EXPORTLAGER) takes
    only goods the player of bld (AIBLD.playerSlot) holds (gm_FindGoods). Then every slot takes its reserved part,
    amount and stock (a stall: amount and stock of the goods the player holds), or is cleared when its goods left
-   the store. A left click (with the permission 0x200, nothing on the pointer) on a slot's reserve button cycles
-   the goods' reserve 0 .. 4 and sends it (cm field message). Returns 1 when a slot's check box is set */
+   the store. A left click (with the permission GM_PERM_WORK, nothing on the pointer) on a slot's reserve button
+   cycles the goods' reserve 0 .. AI_GOODS_RESERVE_QUARTERS. The port's: the new reserve goes out as the player command
+   pcmd_SetGoodsReserve and is set on arrival (refused unless the issuer works the store's building); the original
+   sent it as a field value and wrote it at once as well. Returns 1 when a slot's check box is set */
 int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
   unsigned int value; /* the new reserve sent */
   int rows[17][4] = {{2, 0, 0, 0}, {2, 0, 0, 0}, {2, 0, 0, 0}, {3, 0, 0, 0},
@@ -1446,7 +1444,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
     if (item != 0) {
       if (store->id != ob_IMPORTLAGER && store->id != ob_EXPORTLAGER) {
         ai_ProdGoods[i].reserved =
-            (unsigned)(gm_ListStock(store, item->id) * item->reserve) >> 2;
+            (unsigned)(gm_ListStock(store, item->id) * item->reserve) / AI_GOODS_RESERVE_QUARTERS;
         ai_ProdGoods[i].amount = gm_ListAmount(store, item);
         ai_ProdGoods[i].stock = gm_ListStock(store, item->id);
       } else {
@@ -1459,7 +1457,7 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
     } else
       ai_ProdGoods[i].good = 0;
   }
-  if ((ai_BuildingPerms & 0x200) != 0 && dm_L.lclick != 0 &&
+  if ((ai_BuildingPerms & GM_PERM_WORK) != 0 && dm_L.lclick != 0 &&
       d2_CountPointerItems() == 0) {
     for (i = 0; i < 16; i++) {
       if (ai_ProdGoods[i].slider == -1 ||
@@ -1468,11 +1466,10 @@ int ai_UpdateStoreGoods(AIBLD *bld, AIOBJ *store) {
       item = gm_Query(store->list, 1, 0, ai_ProdGoods[i].good);
       if (item == 0)
         break;
-      value = item->reserve >= 4 ? 0 : item->reserve + 1;
-      cm_BeginFieldBlock(item, item->objId);
-      cm_AddFieldValue(4, 1, (char *)&item->reserve - cm_FieldObject, &value);
-      cm_SendFieldValues();
-      item->reserve = value;
+      value = item->reserve >= AI_GOODS_RESERVE_QUARTERS ? 0 : item->reserve + 1;
+      /* the port's: the reserve as the player's command (pcmd.h), set on arrival */
+      if (value != item->reserve)
+        pcmd_SetGoodsReserve(item, value);
     }
   }
   any = 0;
@@ -3009,7 +3006,7 @@ void ai_MercenaryBookContact(AIBLD *bld) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_MercenaryBookContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       a = sv_RegisterNamePlate("ob_SOELDNERBUCH", txt_Ptrs[TXT_SOELDNER], 0xc);
       b = sv_RegisterNamePlate("ub_STAENDER_WAFFEN",
                                txt_Ptrs[TXT_HILFE_CONTACT_AUSRUESTEN], 0xd);
@@ -3617,7 +3614,7 @@ void ai_MiningContact(AIBLD *bld) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_MiningContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       a = sv_RegisterNamePlate("contact_SUCHEN_ERZ",
                                txt_Ptrs[TXT_HILFE_CONTACT_SUCHEN_ERZ], 0x16);
       b = sv_RegisterNamePlate("contact_ABBAUEN",
@@ -3659,7 +3656,7 @@ void ai_KontorContact(AIBLD *bld) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_KontorContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       metall =
           sv_RegisterNamePlate("contact_PRODUKTION_METALL",
                                txt_Ptrs[TXT_HILFE_CONTACT_PRODUKTION], 0x13);
@@ -3723,7 +3720,7 @@ void ai_WoodKontorContact(AIBLD *bld) {
   plants = bld->plants;
   r = sv_RunFrame(ai_WoodKontorContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       lager = sv_RegisterNamePlate("contact_LAGER",
                                    txt_Ptrs[TXT_HILFE_CONTACT_LAGER], 0xe);
       holz = sv_RegisterNamePlate("contact_PRODUKTION_HOLZ",
@@ -3789,7 +3786,7 @@ void ai_StoneKontorContact(AIBLD *bld) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_StoneKontorContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       lager = sv_RegisterNamePlate("contact_LAGER",
                                    txt_Ptrs[TXT_HILFE_CONTACT_LAGER], 0xe);
       abbau = sv_RegisterNamePlate("contact_ABBAU",
@@ -4405,7 +4402,7 @@ void ai_CriminalContact(AIBLD *bld) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_CriminalContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       ausruesten = sv_RegisterNamePlate(
           "contact_AUSRUESTEN", txt_Ptrs[TXT_HILFE_CONTACT_AUSRUESTEN], 0xd);
       lauer = sv_RegisterNamePlate("contact_AUF_LAUER_LEGEN",
@@ -4524,7 +4521,7 @@ void ai_SmithyContact(AIBLD *bld, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_SmithyContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       if (ai_RunAllowsContact(0x20) == 1)
         schmieden = sv_RegisterNamePlate(
             "contact_PRODUKTION_SCHMIEDEN",
@@ -4594,7 +4591,7 @@ void ai_CarpenterContact(AIBLD *bld, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_CarpenterContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200)
+    if (ai_BuildingPerms & GM_PERM_WORK)
       tischler = sv_RegisterNamePlate(
           "contact_PRODUKTION_TISCHLER",
           txt_Ptrs[TXT_HILFE_CONTACT_PRODUKTION_TISCHLER], 0x13);
@@ -4935,7 +4932,7 @@ void ai_PerfumeryContact(AIBLD *building, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_PerfumeryContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       sammeln = sv_RegisterNamePlate("contact_SAMMELN",
                                      txt_Ptrs[TXT_MN_KRAEUTER_INFOZEILE], 0x16);
       parfum = sv_RegisterNamePlate(
@@ -4991,7 +4988,7 @@ void ai_AquariumContact(AIBLD *building, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_AquariumContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       sv_RegisterNamePlate("ob_FLIEGENGLAS", txt_Ptrs[TXT_OBJ_FLIEGENGLAS_NAME],
                            0x16);
       sv_RegisterNamePlate("ob_TERRARIUM", txt_Ptrs[TXT_OBJ_TERRARIUM_NAME],
@@ -5030,7 +5027,7 @@ void ai_MixingContact(AIBLD *bld, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_MixingContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       sammeln = sv_RegisterNamePlate("contact_SAMMELN",
                                      txt_Ptrs[TXT_MN_KRAEUTER_INFOZEILE], 0x16);
       mischen = sv_RegisterNamePlate(
@@ -5092,7 +5089,7 @@ void ai_StonecutterContact(AIBLD *bld, AIOBJ *room) {
   r = sv_RunFrame(ai_StonecutterContact, 0x67fff);
   while (r != 0) {
     ai_MarketContact(bld);
-    if (ai_BuildingPerms & 0x200)
+    if (ai_BuildingPerms & GM_PERM_WORK)
       steinmetz = sv_RegisterNamePlate(
           "contact_PRODUKTION_STEINMETZ",
           txt_Ptrs[TXT_HILFE_CONTACT_PRODUKTION_STEINMETZ], 0x13);
@@ -6873,7 +6870,7 @@ void ai_BreweryContact(AIBLD *bld, AIOBJ *room) {
   personal = 0;
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_BreweryContact, 0x67fff) != 0) {
-    if ((ai_BuildingPerms & 0x200) != 0)
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0)
       brauen = sv_RegisterNamePlate(
           "contact_PRODUKTION_BRAUEN",
           txt_Ptrs[TXT_HILFE_CONTACT_PRODUKTION_BRAUEN], 0x2d);
@@ -7121,7 +7118,7 @@ void ai_MapTableScreen(void) {
 /* 0x59a560, the fair / market hall contact listener (432 B): the two table objects "ob_KARTENTISCH_germ" and
    "ob_KARTENTISCH" (0x449690, 0xc0) are hidden (0x447300, 0), then the German table is shown when the language
    is 0 (0x5190a0) and it exists, else the plain one; the pump 0x5309a0 (0x59a560, 0x67fff), the contact list
-   0x58f510 (bld); with ai_BuildingPerms & 0x200 the four plates (transport 0x15, storage 0xe, the master
+   0x58f510 (bld); with ai_BuildingPerms & GM_PERM_WORK the four plates (transport 0x15, storage 0xe, the master
    letter and the map table, class 0x16); the clicked contact (ai_ClickedObject) opens the transport 0x5af1a0
    (bld), the storage 0x5b26b0 (bld, bld->objList), the master letter 0x5c3200 (bld) or the city map screen
    0x59a3c0 (the table object's mask off / on) */
@@ -7150,7 +7147,7 @@ void ai_MapTableContact(AIBLD *bld, AIOBJ *room) {
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_MapTableContact, 0x67fff) != 0) {
     ai_MarketContact(bld);
-    if ((ai_BuildingPerms & 0x200) != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
       transport = sv_RegisterNamePlate(
           "contact_TRANSPORT", txt_Ptrs[TXT_HILFE_CONTACT_TRANSPORT], 0x15);
       lager = sv_RegisterNamePlate("contact_LAGER",
@@ -8845,7 +8842,7 @@ void ai_MoneyLenderContact(AIBLD *bld, AIOBJ *room) {
         "contact_GELDWECHSEL", txt_Ptrs[TXT_MN_GELDWECHSEL_INFOZEILE], 0x10);
     kredite = sv_RegisterNamePlate("contact_KREDITE",
                                    txt_Ptrs[TXT_MN_KREDITE_INFOZEILE], 0x10);
-    if ((ai_BuildingPerms & 0x200) != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
       meister = sv_RegisterNamePlate("contact_MEISTERBRIEF",
                                      txt_Ptrs[TXT_OBJ_MEISTERBRIEF_NAME], 0x16);
       overview = sv_RegisterNamePlate(
@@ -8947,7 +8944,7 @@ int ai_MayEnterBuilding(AIBLD *b) {
   if ((ai_GameFlags & GAME_TUTORIAL) != 0 ||
       (ai_Chars[ai_PlayerId].heldRounds > 0 &&
        (type->kind == gt_GEFAENGNIS || type->kind == gt_DIEBESGILDE)) ||
-      (perm & 0x200) != 0 || b->owner == ai_PlayerId)
+      (perm & GM_PERM_WORK) != 0 || b->owner == ai_PlayerId)
     return 1;
   if ((perm & 1) == 0)
     return 0;

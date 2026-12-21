@@ -109,6 +109,19 @@ export fn pcmd_SetCartPatrolOn(cart: ?*boundary.CObject, on: c_int) callconv(.c)
     return boundary.sendCommand(&command.encode(m));
 }
 
+export fn pcmd_SetGoodsReserve(goods: ?*boundary.CObject, reserve: c_int) callconv(.c) c_int {
+    const o: world.Object = .{ .raw = goods orelse return -1 };
+    const id = @backingInt(o.id());
+    boundary.trace("pcmd: issue goods reserve object %d reserve %d", @as(c_int, id), reserve);
+    const v = world.GoodsReserve.fromInt(reserve) orelse {
+        boundary.trace("pcmd: goods reserve object %d not issued: not a reserve", @as(c_int, id));
+        return -1;
+    };
+    const me = boundary.localPlayer() orelse return -1;
+    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .goods_reserve = .{ .object = o.id(), .reserve = v } } };
+    return boundary.sendCommand(&command.encode(m));
+}
+
 /// below 0: unchanged; the rest taken into the range
 fn requested(comptime T: type, v: c_int) ?T {
     return if (v < 0) null else T.clamp(v);

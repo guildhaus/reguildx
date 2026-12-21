@@ -1749,10 +1749,10 @@ void ai_ConfessionListener(AIBLD *building, AIOBJ *room) {
 
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_ConfessionListener, 0x67fff) != 0) {
-    if ((ai_BuildingPerms & 0x200) == 0)
+    if ((ai_BuildingPerms & GM_PERM_WORK) == 0)
       c = sv_RegisterNamePlate("contact_BEICHTE",
                                txt_Ptrs[TXT_MN_BEICHTE_INFOZEILE], 0x16);
-    if (ai_ClickedObject != 0 && (ai_BuildingPerms & 0x200) == 0 &&
+    if (ai_ClickedObject != 0 && (ai_BuildingPerms & GM_PERM_WORK) == 0 &&
         ai_ClickedObject == c)
       ai_ConfessionWindow(building);
   }
@@ -2014,7 +2014,7 @@ void ai_ProductionWriteContact(AIBLD *building, AIOBJ *room) {
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_ProductionWriteContact, 0x67fff) != 0) {
     ai_MarketContact(building);
-    if ((ai_BuildingPerms & 0x200) != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
       schreiben = sv_RegisterNamePlate(
           "contact_PRODUKTION_SCHREIBEN",
           txt_Ptrs[TXT_HILFE_CONTACT_PRODUKTION_SCHREIBEN], 0x13);
@@ -2027,7 +2027,7 @@ void ai_ProductionWriteContact(AIBLD *building, AIOBJ *room) {
       meisterbrief = sv_RegisterNamePlate(
           "ob_MEISTERBRIEF", txt_Ptrs[TXT_OBJ_MEISTERBRIEF_NAME], 0xc);
     }
-    if (ai_ClickedObject != 0 && (ai_BuildingPerms & 0x200) != 0) {
+    if (ai_ClickedObject != 0 && (ai_BuildingPerms & GM_PERM_WORK) != 0) {
       if (ai_ClickedObject == personalbuch)
         ai_PersonnelBook(building, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == lager)
@@ -2059,7 +2059,7 @@ void ai_ChurchListener(AIBLD *building, AIOBJ *room) {
 
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_ChurchListener, 0x67fff) != 0) {
-    if ((ai_BuildingPerms & 0x200) != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
       predigt = sv_RegisterNamePlate(
           "contact_PREDIGT", txt_Ptrs[TXT_MN_GOTTESDIENST_INIT_INFOZEILE],
           0x16);
@@ -2083,7 +2083,7 @@ void ai_ChurchListener(AIBLD *building, AIOBJ *room) {
                                txt_Ptrs[TXT_MN_BESITZERTAUFE_INFOZEILE], 0x16);
     }
     if (ai_ClickedObject != 0) {
-      if ((ai_BuildingPerms & 0x200) != 0) {
+      if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
         if (ai_ClickedObject == predigt)
           ai_SermonWindow(building);
         else if (ai_ClickedObject == becken)

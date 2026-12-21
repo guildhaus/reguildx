@@ -22,6 +22,12 @@ typedef struct
       fvalue; /* 0x14, a float value of the kind: the share 0..1 of a money amount to use (0x4a.. callbacks scale by it), a weight factor, a count */
 } AIARG;
 
+/* the player records (gm_PlayerRecsArr) and how a dynasty head's AICHAR.w050 names its own: AI_PLAYER_RECORD set,
+   the record's index in the bits AI_PLAYER_RECORD_SLOT (f3gmt.c gm_CreateCharacter, gm_PlayerRecord) */
+#define AI_PLAYER_RECORDS 16
+#define AI_PLAYER_RECORD 0x8000
+#define AI_PLAYER_RECORD_SLOT 0xf
+
 /* AICHAR.kind, what a character is (gm_CreateCharacter). 5 / 6 / 7 are the dynasty heads with a player record;
    the creation kinds marked "becomes" are only passed to the creators */
 #define AICHAR_WORKER 0     /* a plain worker or inhabitant: a building's title, no job */

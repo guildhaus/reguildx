@@ -2831,17 +2831,18 @@ int gm_DeathDate(AICHAR *c, GMDATE *out) {
 
 
 /* server:0x10016bf0, the player record (gm_PlayerRecsArr, AIFIN) of the character c: for the kinds 5 / 6 / 7 whose
-   w050 has the top bit set its low 4 bits are the slot; 0 for any other character */
+   w050 has AI_PLAYER_RECORD set its bits AI_PLAYER_RECORD_SLOT are the slot; 0 for any other character */
 
 AIFIN *gm_PlayerRecord(AICHAR *c) {
   AICHAR *ch = c;
   int slot;
 
-  if ((ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER || ch->kind == AICHAR_COMPUTER) && (ch->w050 & 0x8000))
-    slot = ch->w050 & 0xf;
+  if ((ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER || ch->kind == AICHAR_COMPUTER) &&
+      (ch->w050 & AI_PLAYER_RECORD))
+    slot = ch->w050 & AI_PLAYER_RECORD_SLOT;
   else
     slot = -1;
-  if (slot >= 0 && slot < 0x10)
+  if (slot >= 0 && slot < AI_PLAYER_RECORDS)
     return &gm_PlayerRecsArr[slot];
   return 0;
 }
@@ -3296,9 +3297,9 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       else
         c->w050 = (unsigned short)ai_NextCharNumber++;
     } else {
-      if (ai_NextPlayerNumber >= 0x10)
+      if (ai_NextPlayerNumber >= AI_PLAYER_RECORDS)
         return 0xffff;
-      c->w050 = (unsigned short)ai_NextPlayerNumber | 0x8000;
+      c->w050 = (unsigned short)ai_NextPlayerNumber | AI_PLAYER_RECORD;
       ai_NextPlayerNumber++;
     }
     c->f01c = 1000.0f;
@@ -4768,7 +4769,7 @@ AITIME ai_Time_rec;                     /* server:0x10032470, the game clock */
 AICHAR ai_Chars[768];               /* server:0x10032480, the characters */
 AIBTYPE *ai_BTypesPtr;                 /* server:0x100a5810 */
 signed char f3gmt_Relations_tbl[768][768]; /* server:0x100a6400 */
-AIFIN gm_PlayerRecsArr[16];         /* server:0x10097880, the 16 player records */
+AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS]; /* server:0x10097880, the player records */
 int gm_ClassBuildingTbl[32];           /* server:0x10136400 */
 GMPLAYERSLOT ai_PlayerSlotsArr
     [4]; /* server:0x100a5820, the player slots: per player the town it plays in */

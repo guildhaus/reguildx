@@ -2951,7 +2951,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   if (ys != 0 && r2 != 0) {
     if (gm_ObjectBuildingOwner(o) != r2 && o->reserve != 0) {
       if (gm_ListAmount(ys, o) -
-              ((unsigned int)(gm_ListStock(ys, o->id) * o->reserve) >> 2) <
+              ((unsigned int)(gm_ListStock(ys, o->id) * o->reserve) / AI_GOODS_RESERVE_QUARTERS) <
           (unsigned int)m->sell.count)
         return 1;
     }
@@ -3024,7 +3024,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       if ((gd->type == 0x17 || gd->type == 0x25) &&
           (y2->id == ob_LAGERFLAECHE || y2->id == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
           AICHAR_IS_HUMAN(r2->kind))
-        o2->reserve = 4;
+        o2->reserve = AI_GOODS_RESERVE_QUARTERS;
     }
     cm_LastObjectId = o2->objId;
   price:
@@ -3062,7 +3062,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
    m->make.runs runs of the item: as many as each input (AIGOOD.in, AIGOOD.need of it per run) in y's list and the
    room for the output allow (state kind 8: none); the inputs leave y's list (an emptied one is removed) and are
    booked as used (GMSTOCK.daily[1]), the output joins it (a new object: kind 6 of the state when that fails; one
-   more in a store 0x2a; reserve 4 for the goods kinds 0x17 / 0x25 of an owner of kind 6 / 7) and is booked as
+   more in a store 0x2a; reserve AI_GOODS_RESERVE_QUARTERS for the goods kinds 0x17 / 0x25 of an owner of kind 6 / 7) and is booked as
    made (GMSTOCK.daily[0]); its price value goes to the building's round sum and the owner's AIFIN.madeValue */
 
 int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
@@ -3139,7 +3139,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
       o->count++;
     if ((g->type == 0x17 || g->type == 0x25) &&
         (y->id == ob_LAGERFLAECHE || y->id == ob_LAGERFLAECHE_ALLGEMEIN) && AICHAR_IS_HUMAN(r->kind))
-      o->reserve = 4;
+      o->reserve = AI_GOODS_RESERVE_QUARTERS;
   }
   v = (int)(gm_ItemPrice(m->make.item, 100) * n);
   b = gm_ObjectBuilding(y);

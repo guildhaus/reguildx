@@ -2601,8 +2601,8 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
     mode1 = mode & 1;
     if (mode1) {
       marketObj = gm_Query(sv_PanelShown->list, 2, 0, ob_POTENTIAL, 6);
-      if ((stall = gm_Query(sv_PanelShown->list, 2, 4, 5, 6)) == 0 &&
-          (stall = gm_Query(sv_PanelShown->list, 1, 4, 0x11)) == 0 &&
+      if ((stall = gm_Query(sv_PanelShown->list, 2, 4, AI_GOODS_PRODUCTION_STORE, 6)) == 0 &&
+          (stall = gm_Query(sv_PanelShown->list, 1, 4, AI_GOODS_STORE)) == 0 &&
           (stall = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE, 6)) == 0)
         stall = gm_Query(b->objList, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6);
     } else if (mode == 2) {
@@ -2737,7 +2737,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
   d2_Objs_ptr[clearBtn].style = 3;
   sv_ResetScreenClip();
   do {
-    if ((ai_BuildingPerms & 0x200) == 0 && ai_IsBuildingOpen(b, 0, 0) == 0 &&
+    if ((ai_BuildingPerms & GM_PERM_WORK) == 0 && ai_IsBuildingOpen(b, 0, 0) == 0 &&
         ai_PlayerId != b->owner) {
       priced = 0;
       canTrade = 0;
@@ -2767,10 +2767,10 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         ai_LayoutMarketGoodsList(win, 1, 1, b);
       }
     } else if (stall != 0) {
-      if (*goodsRec == 5) {
+      if (*goodsRec == AI_GOODS_PRODUCTION_STORE) {
         listShown = ai_UpdateProdGoodsList(b, stall);
         ai_LayoutProdGoodsList(win, 1, 1, b);
-      } else if (*goodsRec == 0x11) {
+      } else if (*goodsRec == AI_GOODS_STORE) {
         listShown = ai_UpdateStoreGoods(b, stall);
         ai_LayoutStoreGoods(win, 1, 1, b, stall);
       }
@@ -3561,10 +3561,10 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       ai_BuyCartWindow(b);
       d2_SetViewEnabled(win, 1);
       if (goodsRec != 0) {
-        if (*goodsRec == 5) {
+        if (*goodsRec == AI_GOODS_PRODUCTION_STORE) {
           listShown = ai_UpdateProdGoodsList(b, stall);
           ai_LayoutProdGoodsList(win, 1, 1, b);
-        } else if (*goodsRec == 0x11) {
+        } else if (*goodsRec == AI_GOODS_STORE) {
           listShown = ai_UpdateStoreGoods(b, stall);
           ai_LayoutStoreGoods(win, 1, 1, b, stall);
         }
@@ -7895,10 +7895,10 @@ void ai_EquipWindow(AIBLD *bld) {
   d2_Objs_ptr[bar].font = 0x54;
   g = &ai_Goods[store->id];
   do {
-    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN || g->type == 0x11) {
+    if (store->id == ob_LAGERFLAECHE_ALLGEMEIN || g->type == AI_GOODS_STORE) {
       listShown = ai_UpdateStoreGoods(bld, store);
       ai_LayoutStoreGoods(win, 1, 1, bld, store);
-    } else if (g->type == 5) {
+    } else if (g->type == AI_GOODS_PRODUCTION_STORE) {
       listShown = ai_UpdateProdGoodsList(bld, store);
       ai_LayoutProdGoodsList(win, 1, 1, bld);
     }

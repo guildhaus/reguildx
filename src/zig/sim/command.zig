@@ -21,6 +21,7 @@ pub const BankInterest = @import("cmd/bank_interest.zig");
 pub const CartEscort = @import("cmd/cart_escort.zig");
 pub const CartPatrolLevel = @import("cmd/cart_patrol_level.zig");
 pub const CartPatrolOn = @import("cmd/cart_patrol_on.zig");
+pub const GoodsReserve = @import("cmd/goods_reserve.zig");
 
 /// The commands' numbers on the wire: never reuse or reorder one.
 pub const Kind = enum(i32) {
@@ -32,6 +33,7 @@ pub const Kind = enum(i32) {
     cart_escort,
     cart_patrol_level,
     cart_patrol_on,
+    goods_reserve,
 };
 
 pub const Command = union(Kind) {
@@ -43,6 +45,7 @@ pub const Command = union(Kind) {
     cart_escort: CartEscort,
     cart_patrol_level: CartPatrolLevel,
     cart_patrol_on: CartPatrolOn,
+    goods_reserve: GoodsReserve,
 };
 
 pub const Message = struct {
@@ -113,6 +116,7 @@ test {
     _ = CartEscort;
     _ = CartPatrolLevel;
     _ = CartPatrolOn;
+    _ = GoodsReserve;
 }
 
 test "decode: refuses an unknown command and a message without its header" {

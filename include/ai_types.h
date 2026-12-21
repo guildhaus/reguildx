@@ -875,6 +875,7 @@
 #define gt_ZIGEUNERLAGER             0x1f
 #define gt_SCHNEIDEREI               0x20
 #define gt_STATUE                    0x21 /* ours: no gt_ name for the statues either */
+#define GM_BUILDING_CLASSES (gt_STATUE + 1) /* the port's: gm_BuildingJobs' entries */
 /* the event types (AIMSG.type, copied into AIJOB.kind by he_CreateEvent; he_SetEventHandlers registers the
    handlers of 0xa7 types). The names are the original's: the exe holds them as cm_EventNames (0x625820, he.c,
    indexed by the type; cm.c sends cm_EventNames[ev->kind]), which suggests the sources had these defines (and
@@ -2469,6 +2470,10 @@ extern int declpad_aijob_44;
 
 
 
+/* the title numbers 0 .. GM_TITLES - 1 (AICHAR.jobId, AIBTYPE.jobs) gm_TitleGroup maps to their group, one of
+   0 .. GM_TITLE_GROUPS - 1 */
+#define GM_TITLES 0x5f
+#define GM_TITLE_GROUPS 0x11
 typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
   unsigned short
       w00; /* 0x00, the character's AICHAR.w050 (cm.c 0x4c6cd0 copies it) */
@@ -2520,7 +2525,7 @@ typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
                           office holder (cm.c 0x4db700) */
   int saved70; /* 0x70, an int the save game keeps (from version 0x10018); no other reader known */
   unsigned char jobByGroup
-      [0x11]; /* 0x74, one job id per title group (gm_TitleGroup): 0 = none (gm_SetJob fills it; ai_DecideApprenticeship takes a free group) */
+      [GM_TITLE_GROUPS]; /* 0x74, one job id per title group (gm_TitleGroup): 0 = none (gm_SetJob fills it; ai_DecideApprenticeship takes a free group) */
   char pad85[3];
   float
       camAngle; /* 0x88, the player's camera angle factor (sv_CameraAngleFactor; sv.c) */
@@ -2590,6 +2595,9 @@ typedef char declpad_sizeHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
    TXT_ROUTING_SETTINGS_ACTIVE and TXT_ROUTING_SETTINGS_ACTIVE_BUTTONS are indexed by it (rt.c rt_CartSettingsDialog) */
 #define AI_CART_PATROL_OFF 0
 #define AI_CART_PATROL_ON 1
+/* the reserve of goods in a store (AIOBJ.reserve) counts quarters of the store's stock: up to all of them, the last
+   step of the reserve button's cycle (lc.c ai_UpdateProdGoodsList, ai_UpdateStoreGoods) */
+#define AI_GOODS_RESERVE_QUARTERS 4
 typedef struct
     AIOBJ { /* 0x43 bytes, an object (table behind ai_Objects): carts, stores, the
                goods in a store, a workshop's level object; what gm_Query finds */
@@ -2626,8 +2634,10 @@ typedef struct
                 kind (gm_SetCapacities) */
     unsigned int
         reserve; /* 0x1c, of goods in a store: the quarters of the store's stock (gm_ListStock)
-                    kept from buyers other than its owner (cm.c 0x4c70b0); 4 when created
-                    there for a character of kind 6 / 7 */
+                    kept from buyers other than its owner (cm.c 0x4c70b0), 0 .. AI_GOODS_RESERVE_QUARTERS;
+                    AI_GOODS_RESERVE_QUARTERS when created there for a character of kind 6 / 7; lc.c
+                    ai_UpdateProdGoodsList and ai_UpdateStoreGoods set it, the port's: by the player command
+                    pcmd_SetGoodsReserve */
     struct
     { /* of a cart (gm_Query kind 0x1d) */
       int bldId; /* 0x1c, the id of its building (main_EndRound looks it up with gm_BuildQuery(1, 1, id)) */
@@ -3057,6 +3067,11 @@ typedef char ai_AssertAIMSG[sizeof(AIMSG) == 0xf8 ? 1 : -1];
 
 /* AIGOOD.type of the carts, the kind gm_Query's criterion 4 names them by */
 #define AI_GOODS_CART 0x1d
+/* AIGOOD.type of the stores: a workshop's (ob_LAGERFLAECHE: the production window, lc.c ai_UpdateProdGoodsList) and
+   the others (ob_LAGERFLAECHE_ALLGEMEIN, ob_IMPORTLAGER, ob_EXPORTLAGER: the store window, ai_UpdateStoreGoods); the
+   transport window finds a room's store by them (lcdom.c ai_TransportWindow) */
+#define AI_GOODS_PRODUCTION_STORE 5
+#define AI_GOODS_STORE 0x11
 #pragma pack(push, 1)
 typedef struct AIGOOD { /* 0x41 bytes, ai_Goods[] */
   signed char type;     /* 0x00, the goods' kind (AI_GOODS_CART ..; gm_Query's criterion 4) */

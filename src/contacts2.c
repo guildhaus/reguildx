@@ -318,7 +318,7 @@ void ai_ProductionContact(AIBLD *building, AIOBJ *arg) {
   sv_ReleaseNamePlates();
   pump = sv_RunFrame(ai_ProductionContact, 0x67fff);
   while (pump != 0) {
-    if ((ai_BuildingPerms & 0x200) != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
       schn = sv_RegisterNamePlate(
           "contact_PRODUKTION_SCHNEIDER",
           txt_Ptrs[TXT_HILFE_CONTACT_PRODUKTION_SCHNEIDER], 0x13);
@@ -910,7 +910,7 @@ void ai_GypsyContact(AIBLD *building) {
 
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_GypsyContact, 0x67fff) != 0) {
-    if ((ai_BuildingPerms & 0x200) != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
       blutrache = sv_RegisterNamePlate(
           "contact_BLUTRACHE", txt_Ptrs[TXT_MN_BLUTRACHE_INFOZEILE], 0x16);
       ehrerbietung =
@@ -960,7 +960,7 @@ void ai_TheatreContact(AIBLD *building) {
 
   sv_ReleaseNamePlates();
   while (sv_RunFrame(ai_TheatreContact, 0x67fff) != 0) {
-    if ((ai_BuildingPerms & 0x200) != 0)
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0)
       theater =
           sv_RegisterNamePlate("contact_THEATERSTUECK",
                                txt_Ptrs[TXT_MN_THEATERSTUECK_INFOZEILE], 0x16);
@@ -1002,7 +1002,7 @@ void ai_GypsyProductionContact(AIBLD *building) {
   sv_ReleaseNamePlates();
   pump = sv_RunFrame(ai_GypsyProductionContact, 0x67fff);
   while (pump != 0) {
-    if ((ai_BuildingPerms & 0x200) != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
       zutaten = sv_RegisterNamePlate(
           "contact_ZUTATEN_SUCHEN_ZIGEUNER",
           txt_Ptrs[TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_INFOZEILE], 0x16);
@@ -1023,7 +1023,7 @@ void ai_GypsyProductionContact(AIBLD *building) {
                                      txt_Ptrs[TXT_OBJ_MEISTERBRIEF_NAME], 0xc);
     }
     if (ai_ClickedObject != 0) {
-      if ((ai_BuildingPerms & 0x200) != 0) {
+      if ((ai_BuildingPerms & GM_PERM_WORK) != 0) {
         if (ai_ClickedObject == zutaten)
           ai_GypsyHelperWindow(building);
         else if (ai_ClickedObject == transport)

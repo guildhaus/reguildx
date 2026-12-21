@@ -820,7 +820,7 @@ void ai_ThievesGuildListener(AIBLD *building, AIOBJ *room) {
   if (sv_RunFrame(ai_ThievesGuildListener, 0x67fff) == 0)
     return;
   do {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       burglary = sv_RegisterNamePlate(
           "contact_EINBRUCH", txt_Ptrs[TXT_MN_DIEBESGILDE_EINBRUCH_INFOZEILE],
           0x17);
@@ -887,7 +887,7 @@ void ai_StorageContact(AIBLD *building, AIOBJ *room) {
   if (sv_RunFrame(ai_StorageContact, 0x67fff) == 0)
     return;
   do {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       ausruesten = sv_RegisterNamePlate(
           "contact_AUSRUESTEN", txt_Ptrs[TXT_HILFE_CONTACT_AUSRUESTEN], 0xd);
       regeneration =
@@ -925,13 +925,13 @@ void ai_TrainingContact(AIBLD *building, AIOBJ *room) {
   if (sv_RunFrame(ai_TrainingContact, 0x67fff) == 0)
     return;
   do {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       ziel = sv_RegisterNamePlate(
           "ob_ZIELSCHEIBE", txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_KAMPF], 0xc);
       nacht = sv_RegisterNamePlate(
           "contact_NACHT", txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_NACHT], 0xc);
     }
-    if ((ai_BuildingPerms & 0x200) && ai_ClickedObject != 0 &&
+    if ((ai_BuildingPerms & GM_PERM_WORK) && ai_ClickedObject != 0 &&
         (ai_ClickedObject == ziel || ai_ClickedObject == nacht))
       ai_TrainingWindow(building);
   } while (sv_RunFrame(ai_TrainingContact, 0x67fff) != 0);
@@ -1294,7 +1294,7 @@ void ai_KidnapContact(AIBLD *building, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_KidnapContact, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       entfuehren = sv_RegisterNamePlate(
           "contact_ENTFUEHREN",
           txt_Ptrs[TXT_MN_DIEBESGILDE_ENTFUEHRUNG_INFOZEILE], 0x16);
@@ -1716,7 +1716,7 @@ void ai_CityWatchListener(AIBLD *bld, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_CityWatchListener, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       patrol = sv_RegisterNamePlate(
           "contact_PATROL", txt_Ptrs[TXT_MN_STADTWACHE_STREIFE_INFOZEILE],
           0x16);
@@ -1735,7 +1735,7 @@ void ai_CityWatchListener(AIBLD *bld, AIOBJ *room) {
             "ob_ZOLLKASSE_MIT_GEHEIMFACH",
             txt_Ptrs[TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_INFOZEILE], 0x16);
     }
-    if ((ai_BuildingPerms & 0x200) && ai_ClickedObject != 0) {
+    if ((ai_BuildingPerms & GM_PERM_WORK) && ai_ClickedObject != 0) {
       if (ai_ClickedObject == personal)
         ai_PersonnelBook(bld, "ob_PERSONALBUCH");
       else if (ai_ClickedObject == patrol)
@@ -1769,7 +1769,7 @@ void ai_GuildHallListener(AIBLD *bld, AIOBJ *room) {
   sv_ReleaseNamePlates();
   r = sv_RunFrame(ai_GuildHallListener, 0x67fff);
   while (r != 0) {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       lager = sv_RegisterNamePlate("contact_LAGER",
                                    txt_Ptrs[TXT_HILFE_CONTACT_LAGER], 0xe);
       ausruesten = sv_RegisterNamePlate(
@@ -1784,7 +1784,7 @@ void ai_GuildHallListener(AIBLD *bld, AIOBJ *room) {
       transport = sv_RegisterNamePlate(
           "contact_TRANSPORT", txt_Ptrs[TXT_HILFE_CONTACT_TRANSPORT], 0x15);
     }
-    if (ai_ClickedObject != 0 && (ai_BuildingPerms & 0x200) != 0) {
+    if (ai_ClickedObject != 0 && (ai_BuildingPerms & GM_PERM_WORK) != 0) {
       if (ai_ClickedObject == lager)
         ai_StorageWindow(bld, sv_PanelShown->list);
       else if (ai_ClickedObject == ausruesten)
@@ -1815,7 +1815,7 @@ void ai_TrainingRoomListener(AIBLD *bld, AIOBJ *room) {
   if (sv_RunFrame(ai_TrainingRoomListener, 0x67fff) == 0)
     return;
   do {
-    if (ai_BuildingPerms & 0x200) {
+    if (ai_BuildingPerms & GM_PERM_WORK) {
       ziel = sv_RegisterNamePlate(
           "ob_ZIELSCHEIBE", txt_Ptrs[TXT_MN_TRAINIEREN_INFOZEILE_KAMPF], 0xc);
       nacht = sv_RegisterNamePlate(
@@ -1824,7 +1824,7 @@ void ai_TrainingRoomListener(AIBLD *bld, AIOBJ *room) {
           sv_RegisterNamePlate("contact_REGENERATION",
                                txt_Ptrs[TXT_HILFE_CONTACT_REGENERATION], 0x17);
     }
-    if ((ai_BuildingPerms & 0x200) && ai_ClickedObject != 0 &&
+    if ((ai_BuildingPerms & GM_PERM_WORK) && ai_ClickedObject != 0 &&
         (ai_ClickedObject == ziel || ai_ClickedObject == nacht ||
          ai_ClickedObject == regeneration))
       ai_TrainingWindow(bld);

@@ -349,6 +349,17 @@ pub const CartPatrol = enum(u1) {
     on = c.AI_CART_PATROL_ON,
 };
 
+pub const GoodsReserve = struct {
+    quarters: u8,
+
+    pub const max = c.AI_GOODS_RESERVE_QUARTERS;
+
+    pub fn fromInt(v: i32) ?GoodsReserve {
+        if (v < 0 or v > max) return null;
+        return .{ .quarters = @intCast(v) };
+    }
+};
+
 pub const Crest = enum(u3) {
     _,
 
@@ -524,6 +535,14 @@ pub const Object = struct {
     pub fn setPatrolOn(o: Object, v: CartPatrol) void {
         cField(o.raw, "cart.patrolOn").* = @backingInt(v);
     }
+
+    pub fn reserve(o: Object) u32 {
+        return cField(o.raw, "reserve").*;
+    }
+
+    pub fn setReserve(o: Object, v: GoodsReserve) void {
+        cField(o.raw, "reserve").* = v.quarters;
+    }
 };
 
 /// The field `name` of the record at raw as C names it, also one in an anonymous struct or union of the record, and
@@ -601,6 +620,9 @@ pub const World = struct {
     building_types: []const c.AIBTYPE = &.{},
     objects: []c.AIOBJ = &.{},
     object_types: []const c.AIGOOD = &.{},
+    player_records: []const c.AIFIN = &.{},
+    title_groups: []const u8 = &.{},
+    building_jobs: []const u8 = &.{},
 
     pub fn game() World {
         return .{
@@ -609,6 +631,9 @@ pub const World = struct {
             .building_types = if (c.ai_BTypesPtr == null) &.{} else c.ai_BTypesPtr[0..building_types],
             .objects = if (c.ai_Objects == null) &.{} else c.ai_Objects[0..max_objects],
             .object_types = if (c.ai_Goods == null) &.{} else c.ai_Goods[0..object_types],
+            .player_records = &c.gm_PlayerRecsArr,
+            .title_groups = &c.gm_TitleGroups,
+            .building_jobs = &c.gm_BuildingJobs,
         };
     }
 
@@ -642,11 +667,109 @@ pub const World = struct {
     pub fn objectOwner(w: World, o: Object) ?CharId {
         // as f3gmt.c gm_ObjectOwnerNo; AIOBJ.holderId is a character's netId or a building's id
         const holder = o.raw.holderId;
-        for (w.chars) |*ch| {
-            if (CharId.of(ch.id) != null and ch.netId == @as(u32, @bitCast(holder))) return CharId.of(ch.id);
-        }
+        if (w.charWithNetId(holder)) |ch| return CharId.of(ch.id);
         const b = w.building(@fromBackingInt(holder)) orelse return null;
         return b.owner();
+    }
+
+    fn charWithNetId(w: World, net_id: i32) ?*const c.AICHAR {
+        for (w.chars) |*ch| {
+            if (CharId.of(ch.id) != null and ch.netId == @as(u32, @bitCast(net_id))) return ch;
+        }
+        return null;
+    }
+
+    pub fn isStore(w: World, o: Object) bool {
+        // the kinds the transport window finds a room's store by (lcdom.c ai_TransportWindow, gm_Query's criterion 4)
+        if (o.raw.id >= w.object_types.len) return false;
+        const kind = w.object_types[o.raw.id].type;
+        return kind == c.AI_GOODS_PRODUCTION_STORE or kind == c.AI_GOODS_STORE;
+    }
+
+    /// The object whose list holds o (AIOBJ.ownerId); null when a character or a building holds it.
+    pub fn objectHolder(w: World, o: Object) ?Object {
+        // f3gmt.c gm_FindById looks an id up among the characters' netIds first, then the buildings, then the objects
+        const id = o.raw.ownerId;
+        if (w.charWithNetId(id) != null or w.building(@fromBackingInt(id)) != null) return null;
+        return w.object(@fromBackingInt(id));
+    }
+
+    /// The building that holds o, through the objects holding it in turn.
+    pub fn objectBuilding(w: World, o: Object) ?Building {
+        // as f3gmt.c gm_ObjectBuilding; the bound only stops a list that holds itself
+        var at = o;
+        for (0..w.objects.len) |_| {
+            const id = at.raw.ownerId;
+            if (w.charWithNetId(id) != null) return null;
+            if (w.building(@fromBackingInt(id))) |b| return b;
+            at = w.object(@fromBackingInt(id)) orelse return null;
+        }
+        return null;
+    }
+
+    /// Whether the player works the building: the bit GM_PERM_WORK of f3gmt.c gm_PermissionBits (svgrave.c
+    /// ai_PermissionBits1d for gt_FRIEDHOF), which only an owner gets. Left out: the grant to an office holder in
+    /// the classes gt_PERSONALWOHNUNG, gt_BRUNNEN, gt_RATHAUS and the guild houses, none of whose types holds a store
+    /// (A_Geb.dat), and gm_AllowAll, which nothing sets.
+    pub fn worksBuilding(w: World, b: Building, p: Player) bool {
+        if (!b.isOwnedBy(p) or b.raw.type >= w.building_types.len) return false;
+        const t = &w.building_types[b.raw.type];
+        return switch (t.kind) {
+            c.gt_WOHNUNG,
+            c.gt_GEFAENGNIS,
+            c.gt_WALDSTUECK,
+            c.gt_STEINBRUCH,
+            c.gt_MINE,
+            c.gt_RICHTPLATZ,
+            c.gt_DOMIZIL,
+            c.gt_ZIGEUNERLAGER,
+            c.gt_STATUE,
+            => true,
+            c.gt_DIEBESGILDE,
+            c.gt_GELDLEIHE,
+            c.gt_KIRCHE,
+            c.gt_KRAEUTERLADEN,
+            c.gt_LAGERHAUS,
+            c.gt_PARFUMERIE,
+            c.gt_RAEUBERLAGER,
+            c.gt_SCHMIEDE,
+            c.gt_STADTWACHE,
+            c.gt_STEINMETZ,
+            c.gt_TISCHLER,
+            c.gt_WIRTSHAUS,
+            c.gt_FRIEDHOF,
+            c.gt_SCHNEIDEREI,
+            => w.holdsJobOf(t, p),
+            else => false,
+        };
+    }
+
+    fn holdsJobOf(w: World, t: *const c.AIBTYPE, p: Player) bool {
+        // gm_PermissionBits: gm_TitleJob(p, gm_BuildingJob(class)) among the type's jobs, up to the first 0
+        const group = if (t.kind < w.building_jobs.len) w.building_jobs[t.kind] else 0;
+        const job = w.titleJob(p, group);
+        for (t.jobs) |j| {
+            if (j == 0) break;
+            if (j == job) return true;
+        }
+        return false;
+    }
+
+    fn titleJob(w: World, p: Player, group: u8) u8 {
+        // as f3gmt.c gm_TitleJob: the current job when it is of the group, else the player record's of the group
+        const job = p.raw.jobId;
+        const own_group = if (job < w.title_groups.len) w.title_groups[job] else 0;
+        if (own_group == group) return job;
+        const rec = w.playerRecord(p) orelse return 0;
+        return if (group < rec.jobByGroup.len) rec.jobByGroup[group] else 0;
+    }
+
+    fn playerRecord(w: World, p: Player) ?*const c.AIFIN {
+        // as f3gmt.c gm_PlayerRecord
+        const kind = std.enums.fromInt(CharKind, p.raw.kind) orelse return null;
+        if (!kind.isPlayerCharacter() or p.raw.w050 & c.AI_PLAYER_RECORD == 0) return null;
+        const slot = p.raw.w050 & @as(u16, c.AI_PLAYER_RECORD_SLOT);
+        return if (slot < w.player_records.len) &w.player_records[slot] else null;
     }
 
     pub fn player(w: World, net_id: NetId) ?Player {
@@ -677,8 +800,11 @@ pub const TestWorld = struct {
     buildings: [4]c.AIBLD = @splat(.{}),
     chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
     building_types: [building_types]c.AIBTYPE = @splat(.{}),
-    objects: [4]c.AIOBJ = @splat(.{}),
+    objects: [8]c.AIOBJ = @splat(.{}),
     object_types: [object_types]c.AIGOOD = @splat(.{}),
+    player_records: [c.AI_PLAYER_RECORDS]c.AIFIN = @splat(.{}),
+    title_groups: [c.GM_TITLES]u8 = @splat(0),
+    building_jobs: [c.GM_BUILDING_CLASSES]u8 = @splat(0),
 
     pub fn world(t: *TestWorld) World {
         return .{
@@ -687,13 +813,16 @@ pub const TestWorld = struct {
             .building_types = &t.building_types,
             .objects = &t.objects,
             .object_types = &t.object_types,
+            .player_records = &t.player_records,
+            .title_groups = &t.title_groups,
+            .building_jobs = &t.building_jobs,
         };
     }
 
-    /// Record i as a used building of type 4, owner its master too, without a name.
+    /// Record i as a used building of the type gb_HAUS, owner its master too, without a name.
     pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, treatment: i32) Building {
         const o = if (owner) |v| @backingInt(v) else @backingInt(CharId.none);
-        t.buildings[i] = .{ .type = 4, .id = id, .masterId = o, .owner = o, .wageRate = wage, .workRate = treatment };
+        t.buildings[i] = .{ .type = c.gb_HAUS, .id = id, .masterId = o, .owner = o, .wageRate = wage, .workRate = treatment };
         return .{ .raw = &t.buildings[i] };
     }
 
@@ -743,6 +872,42 @@ pub const TestWorld = struct {
         t.objects[i] = .{ .id = c.ob_EISEN, .objId = id, .holderId = holder };
         return .{ .raw = &t.objects[i] };
     }
+
+    pub fn addStore(t: *TestWorld, i: usize, id: i32, b: Building) Object {
+        t.object_types[c.ob_LAGERFLAECHE].type = c.AI_GOODS_PRODUCTION_STORE;
+        t.objects[i] = .{ .id = c.ob_LAGERFLAECHE, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
+        return .{ .raw = &t.objects[i] };
+    }
+
+    /// holder: the id of the object, building or character whose list holds the goods (AIOBJ.ownerId)
+    pub fn addGoods(t: *TestWorld, i: usize, id: i32, holder: i32) Object {
+        const o = t.addObject(i, id, holder);
+        o.raw.ownerId = holder;
+        return o;
+    }
+
+    /// gt_WOHNUNG for the houses addBuilding makes: a class whose owner works its buildings (World.worksBuilding)
+    pub fn classifyHouses(t: *TestWorld) void {
+        t.building_types[c.gb_HAUS].kind = c.gt_WOHNUNG;
+    }
+
+    pub fn setClass(tw: *TestWorld, b: Building, t: u8, class: u8, group: u8, jobs: []const u8) void {
+        b.raw.type = t;
+        tw.building_types[t].kind = class;
+        @memcpy(tw.building_types[t].jobs[0..jobs.len], jobs);
+        tw.building_jobs[class] = group;
+    }
+
+    pub fn setJob(t: *TestWorld, p: Player, job: u8, group: u8) void {
+        p.raw.jobId = job;
+        t.title_groups[job] = group;
+    }
+
+    pub fn setRecordJob(t: *TestWorld, p: Player, slot: u4, job: u8, group: u8) void {
+        p.raw.w050 = @as(u16, c.AI_PLAYER_RECORD) | slot;
+        t.player_records[slot].jobByGroup[group] = job;
+        t.title_groups[job] = group;
+    }
 };
 
 // ---- tests ----------------------------------------------------------------------------------------------------
@@ -756,7 +921,7 @@ test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD },
+        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIFIN", c.AIFIN },
     };
     var checked: usize = 0;
     for (entries) |e| {
@@ -840,6 +1005,9 @@ test "game: ai_Chars, and no buildings or objects before a game" {
     try std.testing.expectEqual(@as(usize, 0), w.building_types.len);
     try std.testing.expectEqual(@as(usize, 0), w.objects.len);
     try std.testing.expectEqual(@as(usize, 0), w.object_types.len);
+    try std.testing.expectEqual(@as(usize, c.AI_PLAYER_RECORDS), w.player_records.len);
+    try std.testing.expectEqual(@as(usize, c.GM_TITLES), w.title_groups.len);
+    try std.testing.expectEqual(@as(usize, c.GM_BUILDING_CLASSES), w.building_jobs.len);
 }
 
 test "Wage: only 50 .. 150" {
@@ -989,6 +1157,108 @@ test "objectOwner: the holding character, else the holding building's owner" {
     // a free character slot holds nothing
     t.chars[1].id = @backingInt(CharId.none);
     try std.testing.expectEqual(null, w.objectOwner(by_char));
+}
+
+test "GoodsReserve: only 0 .. AI_GOODS_RESERVE_QUARTERS" {
+    for ([_]i32{ -1, c.AI_GOODS_RESERVE_QUARTERS + 1, std.math.minInt(i32), std.math.maxInt(i32) }) |v| {
+        try std.testing.expectEqual(@as(?GoodsReserve, null), GoodsReserve.fromInt(v));
+    }
+    for (0..c.AI_GOODS_RESERVE_QUARTERS + 1) |v| {
+        try std.testing.expectEqual(@as(u8, @intCast(v)), GoodsReserve.fromInt(@intCast(v)).?.quarters);
+    }
+}
+
+test "object handle: the reserve of goods" {
+    var t: TestWorld = .{};
+    const goods = t.addGoods(0, 900, 800);
+    goods.setReserve(GoodsReserve.fromInt(c.AI_GOODS_RESERVE_QUARTERS).?);
+    try std.testing.expectEqual(@as(u32, c.AI_GOODS_RESERVE_QUARTERS), goods.reserve());
+    goods.setReserve(GoodsReserve.fromInt(0).?);
+    try std.testing.expectEqual(@as(u32, 0), goods.reserve());
+}
+
+test "isStore, objectHolder, objectBuilding: the store holding goods and its building" {
+    var t: TestWorld = .{};
+    _ = t.addPlayer(1, 623);
+    const b = t.addBuilding(0, 420, @fromBackingInt(@intCast(1)), 100, 2);
+    const store = t.addStore(0, 800, b);
+    const goods = t.addGoods(1, 900, 800);
+    const in_bld = t.addGoods(2, 901, 420);
+    const by_char = t.addGoods(3, 902, 623);
+    const inner = t.addGoods(4, 903, 900);
+    const lost = t.addGoods(5, 904, 999);
+    const w = t.world();
+    try std.testing.expect(w.isStore(store));
+    try std.testing.expect(!w.isStore(goods));
+    t.object_types[c.ob_LAGERFLAECHE].type = c.AI_GOODS_STORE;
+    try std.testing.expect(w.isStore(store));
+    try std.testing.expectEqual(store.raw, w.objectHolder(goods).?.raw);
+    try std.testing.expectEqual(goods.raw, w.objectHolder(inner).?.raw);
+    try std.testing.expectEqual(null, w.objectHolder(in_bld));
+    try std.testing.expectEqual(null, w.objectHolder(by_char));
+    try std.testing.expectEqual(null, w.objectHolder(lost));
+    try std.testing.expectEqual(b.raw, w.objectBuilding(store).?.raw);
+    try std.testing.expectEqual(b.raw, w.objectBuilding(goods).?.raw);
+    try std.testing.expectEqual(b.raw, w.objectBuilding(inner).?.raw);
+    try std.testing.expectEqual(null, w.objectBuilding(by_char));
+    try std.testing.expectEqual(null, w.objectBuilding(lost));
+    // a list that holds itself: no building
+    store.raw.ownerId = 900;
+    try std.testing.expectEqual(null, w.objectBuilding(goods));
+}
+
+// two title groups and title numbers of them: any below GM_TITLE_GROUPS and GM_TITLES
+const group_a: u8 = c.GM_TITLE_GROUPS - 1;
+const group_b: u8 = c.GM_TITLE_GROUPS - 2;
+const job_a: u8 = c.GM_TITLES - 1;
+const job_a2: u8 = c.GM_TITLES - 2;
+const job_b: u8 = c.GM_TITLES - 3;
+
+test "worksBuilding: the owner, in some classes with a job of the type" {
+    var t: TestWorld = .{};
+    const p = t.addPlayer(1, 623);
+    const other = t.addPlayer(2, 624);
+    const home = t.addBuilding(0, 420, p.id(), 100, 2);
+    const smithy = t.addBuilding(1, 421, p.id(), 100, 2);
+    const office = t.addBuilding(2, 422, p.id(), 100, 2);
+    t.setClass(home, c.gb_HAUS, c.gt_WOHNUNG, 0, &.{});
+    t.setClass(smithy, c.gb_SCHMIEDE, c.gt_SCHMIEDE, group_a, &.{job_a});
+    t.setClass(office, c.gb_KONTOR, c.gt_KONTOR, 0, &.{});
+    const w = t.world();
+    try std.testing.expect(w.worksBuilding(home, p));
+    try std.testing.expect(!w.worksBuilding(home, other));
+    try std.testing.expect(!w.worksBuilding(office, p));
+    // no job, a job of the group the type does not list, the listed one
+    try std.testing.expect(!w.worksBuilding(smithy, p));
+    t.setJob(p, job_a2, group_a);
+    try std.testing.expect(!w.worksBuilding(smithy, p));
+    t.setJob(p, job_a, group_a);
+    try std.testing.expect(w.worksBuilding(smithy, p));
+    try std.testing.expect(!w.worksBuilding(smithy, other));
+    home.raw.owner = @backingInt(CharId.none);
+    try std.testing.expect(!w.worksBuilding(home, p));
+}
+
+test "worksBuilding: a job of another group, the player record's of the type's" {
+    var t: TestWorld = .{};
+    const p = t.addPlayer(1, 623);
+    const smithy = t.addBuilding(0, 420, p.id(), 100, 2);
+    t.setClass(smithy, c.gb_SCHMIEDE, c.gt_SCHMIEDE, group_a, &.{job_a});
+    t.setJob(p, job_b, group_b);
+    const w = t.world();
+    try std.testing.expect(!w.worksBuilding(smithy, p));
+    t.setRecordJob(p, c.AI_PLAYER_RECORDS - 1, job_a, group_a);
+    try std.testing.expect(w.worksBuilding(smithy, p));
+    // a character kind without a record
+    p.raw.kind = c.AICHAR_CITIZEN;
+    try std.testing.expect(!w.worksBuilding(smithy, p));
+    p.raw.kind = c.AICHAR_NETPLAYER;
+    p.raw.w050 &= ~@as(u16, c.AI_PLAYER_RECORD);
+    try std.testing.expect(!w.worksBuilding(smithy, p));
+    // the current job of the group is taken, not the record's
+    p.raw.w050 |= @as(u16, c.AI_PLAYER_RECORD);
+    t.setJob(p, job_a2, group_a);
+    try std.testing.expect(!w.worksBuilding(smithy, p));
 }
 
 test "Treatment: five values, clamp to the nearest" {

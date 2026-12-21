@@ -158,7 +158,11 @@ typedef struct
 } AIGRID;
 
 extern AIFIN gm_PlayerRecsArr
-    [16]; /* 0x7d5f80, the player records (gm_PlayerRecord finds a character's) */
+    [AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records (gm_PlayerRecord finds a character's) */
+/* the port's: the original's switches of gm_TitleGroup and gm_BuildingJob as tables, which the sim reads as well
+   (src/zig/sim/world.zig) */
+extern const unsigned char gm_TitleGroups[GM_TITLES];
+extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 
 extern AITIME ai_Time_rec;       /* 0x770ae0, the game clock */
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
