@@ -5,30 +5,36 @@ description: Migrate a player action from C to a Zig player command (src/zig/sim
 
 # Migrate a player command from C to Zig
 
-Read `src/zig/sim/README.md` first (the files, the seams). The examples to copy are `cmd/labour.zig` and
-`cmd/rename_building.zig`.
+Read `src/zig/sim/README.md` first (the files, the seams). The commands already in `src/zig/sim/cmd/` are the
+examples to copy; read at least two.
 
 ## 1. Understand the C original
 
-- Find the call site in the interface (mostly `src/lcdom.c`) that sends the change: `cm_BeginFieldBlock` +
-  `cm_AddFieldValue` / `cm_SendFieldDeltas` / `cm_SendFieldValues`, or another `cm_Send*`.
-- Note: the record fields written, their valid values (the UI's sliders, lists, input limits), and who may do it
-  (owner `isOwnedBy`, master `isMasteredBy`, other). Check how the original game's receiver handles it (`cm.c`).
-- Ask the user if who-may-do-it or the value range is unclear. Do not guess a rule.
+- Unless the user names the command: list the field sends left in the interface and take the smallest one whose
+  state fits an existing handle in `world.zig`; say which ones you passed over and why.
+- Find the call site in the interface that sends the change: `cm_BeginFieldBlock` + `cm_AddFieldValue` /
+  `cm_SendFieldDeltas` / `cm_SendFieldValues`, or another `cm_Send*`.
+- Note: the record fields written, their valid values (the UI's sliders, lists, input limits), and who may do it.
+  Check how the original game's receiver handles it (`cm.c`).
+- Ask the user if who-may-do-it or the value range is unclear. Do not guess a rule. A refusal the original receiver
+  did not make (only its UI prevented it) is a new rule: propose it, do not decide it.
 
 ## 2. `world.zig`: the state the rule needs
 
-- Add accessors one field at a time on the handle (`Building`, `Player`): read returns as stored, write takes only a
-  type that holds valid values (an enum, a range type with `fromInt` / `clamp`, a checked struct like `BuildingName`).
+- Add accessors one field at a time on a handle (a new handle only if none fits): read returns as stored, write takes
+  only a type that holds valid values (an enum, a range type, a checked struct).
 - Add every field read to the layout table in `world_test.c`.
 - No C types in the public interface; a body `//` comment names the C function a lookup follows.
+- No magic numbers, in code or tests: every base, count, limit or id comes from a named C constant (`c.<NAME>`). If C
+  has none, add a `#define` to the C header of the record and use it in Zig and in the C function you migrate.
 
 ## 3. `cmd/<name>.zig`: the command
 
-One file, the same pieces as the examples: fields; `arg_count`, `encode`, `decode` (explicit words, untrusted input:
-check everything, settings `clamp`ed, `wire.keep` for unchanged); `ApplyError`, `Effect` (what was before), `apply`;
-`writeRefused`, `writeApplied` (`pcmd: <name> by <issuer> building <id> ...`); tests (wire layout, round trip, refuses
-garbage, apply, refusals change nothing, the trace lines).
+One file, the same pieces as the existing commands: fields; `arg_count`, `encode`, `decode` (explicit words,
+untrusted input: check everything; a scale is `clamp`ed, a choice is refused with `BadValue`; `wire.keep` for
+unchanged); `ApplyError`, `Effect` (what was before), `apply`; `writeRefused`, `writeApplied`
+(`pcmd: <name> by <issuer> <target> ...`, the target as what the command acts on, if anything); tests (wire layout,
+round trip, refuses garbage, apply, refusals change nothing, the trace lines).
 
 `apply` reads only state equal on every machine: no interface, selection, scene, local player, local AI or `rand()`.
 
@@ -37,27 +43,34 @@ wire pieces go to `wire.zig`.
 
 ## 4. The C side
 
-- `sim_c.zig`: `export fn pcmd_<Name>(...) callconv(.c) c_int` as the others: wrap the C pointer, check the input,
-  `boundary.localPlayer()`, `command.encode`, `boundary.sendCommand`; -1 when nothing is sent. Trace the issue.
-- `include/pcmd.h`: the declaration, and the command in the header's list (fields, range, UI, what it was before).
+- `sim_c.zig`: `export fn pcmd_<Name>(...) callconv(.c) c_int` as the others: wrap the C pointer the target comes as
+  (if any), check the input, `boundary.localPlayer()`, `command.encode`, `boundary.sendCommand`; -1 when nothing is
+  sent. Trace the issue, and why it was not issued.
+- `include/pcmd.h`: the declaration with its comment (what it sets, the send slot, when -1). The header has no list
+  of the commands; do not add one.
 - The call site: replace the old send with `pcmd_<Name>`; send only when the value changed. Mark it
-  `/* the port's: ... (pcmd.h) */`.
+  `/* the port's: ... (pcmd.h) */`. Update the C function's header comment where it describes the old send.
 
 ## 5. The test player
 
-- `src/zig/testplay.zig`: a script command in `commands` (signature: `b` building, `v` integer, `t` text) and the doc
-  comment's list and example.
+- `src/zig/testplay.zig`: a script command in `commands` (its signature from the argument kinds documented there)
+  and the doc comment's list and example.
 - `include/testplay.h`: the `TP_*` value, in `commands`' order. `src/testplay.c` `tp_Run`: its case.
-- `tests/testplay/p0.txt`, `p1.txt`: a few lines using it, including one that is refused or skipped on purpose.
+- The scripts in `tests/testplay/`: a few lines using it, including one that is refused or skipped on purpose.
 
 ## 6. Verify
 
 ```bat
-.toolchain\zig\zig fmt --check src/zig
+.toolchain\zig\zig fmt --check <the .zig files you changed>
 .toolchain\zig\zig build
 .toolchain\zig\zig build test
-.toolchain\zig\zig build netsim -- --minutes 1500 --timescale 10 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt
 ```
 
+Then run the netsim with the test player scripts, as the command in the scripts' header comment gives it.
+
 The netsim must report the players' logs as equal. In `zig-out/run/nettrace-*.log` check the `testplayer:` and
-`pcmd:` lines for each script line: applied (on both machines), refused, not issued or skipped as intended. Report what ran and its result; do not commit unless asked (message style: `sim: <what>`).
+`pcmd:` lines for each script line: applied (on both machines), refused, not issued or skipped as intended. At least
+one line should change the state; if the game cannot reach such a case, say so: the change is then covered only by
+the unit tests.
+
+Report what ran and its result; do not commit unless asked (message style: `sim: <what>`).
