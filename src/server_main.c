@@ -14,6 +14,7 @@
 #include "amt.h"
 #include "server_main.h"
 #include "udp.h" /* udp_Announce */
+#include "netsum.h"
 #include <stdarg.h>
 
 void srv_Main(void *arg);
@@ -131,9 +132,7 @@ static FILE *srv_TraceFile;
 static int srv_TraceChecked;
 static unsigned long srv_TraceStart;
 
-static void srv_Trace(const char *fmt, ...) {
-  va_list ap;
-
+static void srv_VTrace(const char *fmt, va_list ap) {
   if (!srv_TraceChecked) {
     char cmd[0x400], path[64];
 
@@ -150,11 +149,27 @@ static void srv_Trace(const char *fmt, ...) {
   if (srv_TraceFile == 0)
     return;
   fprintf(srv_TraceFile, "%8lu ", (unsigned long)(timeGetTime() - srv_TraceStart));
-  va_start(ap, fmt);
   vfprintf(srv_TraceFile, fmt, ap);
-  va_end(ap);
   fputc('\n', srv_TraceFile);
   fflush(srv_TraceFile);
+}
+
+static void srv_Trace(const char *fmt, ...) {
+  va_list ap;
+
+  va_start(ap, fmt);
+  srv_VTrace(fmt, ap);
+  va_end(ap);
+}
+
+/* the server's netsum_Trace (the game's is netsum.c's): the sim's trace (src/zig/sim/boundary.zig), the lines of
+   the player commands the server applies, into the server's trace */
+void netsum_Trace(const char *fmt, ...) {
+  va_list ap;
+
+  va_start(ap, fmt);
+  srv_VTrace(fmt, ap);
+  va_end(ap);
 }
 
 /* the connections' flags (SRV_*), for the trace */

@@ -1,12 +1,13 @@
-//! The sim's exports for the C half, the root of the game's sim object (build.zig; the game's only, the server has
-//! no player commands): the player's commands (include/pcmd.h), issued by the interface and the scripted test
-//! player, applied by every machine when their message arrives (cm.c cm_ExSysMessage, CMSYS_PLAYER_CMD).
+//! The sim's exports for the game, the root of the game's sim object (build.zig): the player's commands
+//! (include/pcmd.h), issued by the interface and the scripted test player, and applied by every machine when their
+//! message arrives (cm.c cm_ExSysMessage, CMSYS_PLAYER_CMD; arrive.zig). The server applies them as well, through
+//! its own root sim_srv.zig: it issues none.
 
 const std = @import("std");
 const world = @import("world.zig");
 const boundary = @import("boundary.zig");
 const command = @import("command.zig");
-const apply = @import("apply.zig");
+const arrive = @import("arrive.zig");
 
 export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
@@ -127,33 +128,7 @@ fn requested(comptime T: type, v: c_int) ?T {
     return if (v < 0) null else T.clamp(v);
 }
 
-/// The handler of CMSYS_PLAYER_CMD: runs the command on this machine; the slot state for the sender
-/// (CM_SLOT_DONE, CM_SLOT_REFUSED when the message is malformed or the command does not apply).
+/// The handler of CMSYS_PLAYER_CMD (cm.c cm_ExSysMessage).
 export fn pcmd_Arrived(msg: *const boundary.CSysMessage) callconv(.c) c_int {
-    const words = boundary.messageWords(msg);
-    const m = command.decode(&words) catch |err| {
-        const h = command.header(&words);
-        boundary.trace("pcmd: command %d by %u refused: %s", @as(c_int, h.kind), @as(c_uint, h.issuer), @errorName(err).ptr);
-        return boundary.slot_refused;
-    };
-    const w = world.World.game();
-    const effect = apply.apply(&w, m.issuer, m.command) catch |err| {
-        switch (m.command) {
-            inline else => |c| traceLine(c, "writeRefused", .{ m.issuer, err }),
-        }
-        return boundary.slot_refused;
-    };
-    switch (m.command) {
-        inline else => |c, k| traceLine(c, "writeApplied", .{ m.issuer, @field(effect, @tagName(k)) }),
-    }
-    return boundary.slot_done;
-}
-
-/// The command's trace line (its function write, with args after the command), cut at the buffer's end.
-fn traceLine(c: anytype, comptime write: []const u8, args: anytype) void {
-    var buf: [512]u8 = undefined;
-    var out: std.Io.Writer = .fixed(buf[0 .. buf.len - 1]);
-    @call(.auto, @field(@TypeOf(c), write), .{c} ++ args ++ .{&out}) catch {};
-    buf[out.end] = 0;
-    boundary.trace("%s", &buf);
+    return arrive.arrived(msg);
 }

@@ -9,6 +9,7 @@
 #include <d3d.h>
 #include "net.h"
 #include "cm.h"
+#include "pcmd.h"
 #include "d2.h"
 #include "d3.h"
 
@@ -1577,7 +1578,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
   int k;
 
   /* the server notes the lobby's ready (kind 1) and the sync (kind 0xe) of the sender and keeps the game speed
-     (kind 18); the clients act on the rest */
+     (kind 18); the clients act on the rest, but for the player commands (below) */
   if (m->sys.kind == CMSYS_END_ROUND)
     srv_Conns[m->sender].flags |= SRV_LOBBY_READY;
   if (m->sys.kind == CMSYS_SYNC)
@@ -1589,6 +1590,10 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     cm_SpeedLevel = k;
     cm_SpeedTick = cm_SpeedTicks[k];
   }
+  /* the port's: a player's command changes the server's state as every player's (pcmd.h). Relayed whether it applies
+     or not: each machine refuses it alike and traces why, and the issuer's slot state comes from its own apply */
+  if (m->sys.kind == CMSYS_PLAYER_CMD)
+    pcmd_Arrived(&m->sys);
   return 0;
 }
 /* server:0x1000df60, handler of type 0x21: kills the character the message names (its netId) with its mode

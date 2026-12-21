@@ -5,8 +5,9 @@
 //!
 //!   src/zig/root.zig   the Zig half, one object: its `export fn`s replace C functions by name (the C file or
 //!                      function goes away in the same commit), and it can call C through include/ headers
-//!   src/zig/sim/       the sim, the game's state and rules in Zig: an object of its own (sim_c.zig its exports),
-//!                      the only Zig code that sees the C records, translated from include/ (world.zig)
+//!   src/zig/sim/       the sim, the game's state and rules in Zig: an object of its own (sim_c.zig its exports;
+//!                      the server's sim_srv.zig), the only Zig code that sees the C records, translated from
+//!                      include/ (world.zig)
 //!   src/*.c            the C half, compiled by zig's clang with the MSVC 6 dialect crutches below
 //!
 //! Target: 32-bit Windows (x86-windows-gnu, zig's bundled mingw-w64), like the original.
@@ -87,16 +88,9 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "d3dx8_c", .module = d3dx_c.createModule() }},
     }) });
     tl_mod.addObject(d3dx_obj);
-    // the sim (src/zig/sim/): its own object, the game's only (the player commands' exports, sim_c.zig); it sees the
-    // game's records translated (game_c.h)
-    const sim_obj = b.addObject(.{ .name = "reguildx_sim", .root_module = b.createModule(.{
-        .root_source_file = b.path("src/zig/sim/sim_c.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .imports = &.{.{ .name = "game_c", .module = gameC(b, target, optimize, tl_macros) }},
-    }) });
-    tl_mod.addObject(sim_obj);
+    // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
+    // translated (game_c.h)
+    tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize, tl_macros));
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
@@ -118,6 +112,8 @@ pub fn build(b: *std.Build) void {
     server_mod.addIncludePath(sdl3_include);
     server_mod.addObjectFile(sdl3_lib);
     server_mod.addObject(zig_obj);
+    // the sim's arrival of the player commands on the server's state (sim_srv.zig: it issues none)
+    server_mod.addObject(simObject(b, "server_sim", "src/zig/sim/sim_srv.zig", target, optimize, server_macros));
     for ([_][]const u8{ "ws2_32", "user32", "kernel32" }) |lib|
         server_mod.linkSystemLibrary(lib, .{});
     const server = b.addLibrary(.{
@@ -345,6 +341,17 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
 }
 
+/// The sim's object with the exports of root, which sees the records translated with the artifact's macros.
+fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, macros: []const []const u8) *std.Build.Step.Compile {
+    return b.addObject(.{ .name = name, .root_module = b.createModule(.{
+        .root_source_file = b.path(root),
+        .target = t,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "game_c", .module = gameC(b, t, optimize, macros) }},
+    }) });
+}
+
 /// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t with the C half's macros.
 fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, macros: []const []const u8) *std.Build.Module {
     const tc = b.addTranslateC(.{ .root_source_file = b.path("src/zig/sim/game_c.h"), .target = t, .optimize = optimize });
@@ -425,13 +432,14 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
 
 /// server.dll's units (upstream's CMakeLists.txt's SERVER_UNITS, in its order), but for those the Zig half replaces
 /// (vfs.c and zlib: the vfs is src/zig/vfs.zig, the compression src/zig/zio.zig) and src/srv/compress.c (zlib's
-/// compress2, kept upstream for the byte match: nothing calls it).
+/// compress2, kept upstream for the byte match: nothing calls it), and with the port's src/gm_jobs.c (the job tables
+/// the sim reads, the game's too).
 const server_sources = [_][]const u8{
     "src/srv/udp.c",     "src/err.c",         "src/mem.c",         "src/net.c",    "src/tr.c",
     "src/server_main.c", "src/srv/srv_net.c", "src/srv/amt.c",     "src/srv/ai.c", "src/srv/ahm.c",
     "src/ahm_net.c",     "src/srv/gv.c",      "src/srv/cmfight.c", "src/srv/cm.c", "src/srv/grave.c",
     "src/srv/gs.c",      "src/srv/hmt.c",     "src/srv/ls.c",      "src/lb.c",     "src/rd.c",
-    "src/srv/f3gm.c",    "src/srv/f3gmt.c",
+    "src/srv/f3gm.c",    "src/srv/f3gmt.c",   "src/gm_jobs.c",
 };
 
 /// The server's units directly in src/ that are not the game's.

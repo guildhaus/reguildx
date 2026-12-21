@@ -10,7 +10,7 @@
 //!
 //! --minutes M ends the game once every machine's log has M game minutes; without it the games run until their
 //! windows are closed. --timeout S ends them after S seconds. Then the logs are compared (tools/netsum_diff.zig;
-//! --ignore is passed on), and the exit code is netsum-diff's: 0 the logs agree, 1 they differ, 2 an error.
+//! --ignore is passed on): netsum-diff's exit code 0 the logs agree, 1 they differ, 2 an error.
 //!
 //! --record makes every game record the messages it receives (NETRECORD, include/netrec.h) to netrec-p<k>.rec in the
 //! run directory, for a replay: `zig build netreplay -- netrec-p<k>.rec` (tools/netreplay.zig). A recorded game is
@@ -24,6 +24,10 @@
 //! --profession K=N chooses player k's profession in the lobby: Beruf=N in its options file, a title number, of whose
 //! group the lobby gives the first title (lobby.c, as its profession chooser); repeatable. Without it the run's
 //! game.ini's Beruf holds; 0 is none, and then no workshop or bank is open to the player (f3gmt.c gm_MayTakeJob).
+//!
+//! The server applies the player commands too (src/zig/sim/sim_srv.zig): after the logs, the outcomes of the
+//! commands in the server's trace (nettrace-server-<host pid>.log) are compared with every player's (its "pcmd:"
+//! lines); the exit code is the worse of the two.
 //!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
@@ -380,7 +384,57 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         1 => "the logs differ",
         else => "error",
     }});
+    const server_code = try checkServer(io, arena, dir, games.items, out);
+    return @max(code, server_code);
+}
+
+/// The server applies every player command to its own state before it relays it (src/zig/sim/sim_srv.zig): each
+/// player's outcomes must be the first of the server's (it may have applied the last ones before a player was
+/// stopped). The outcome lines show the state before, so a server whose state did not follow differs. 0 they agree,
+/// 1 they differ, 2 a trace is missing.
+fn checkServer(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
+    const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
+    const server_text = readOptional(io, arena, dir, server_name) orelse {
+        try out.print("netsim: no server trace {s}\n", .{server_name});
+        return 2;
+    };
+    const server = try commandOutcomes(arena, server_text);
+    var code: u8 = 0;
+    for (games, 0..) |g, k| {
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const text = readOptional(io, arena, dir, name) orelse {
+            try out.print("netsim: no trace {s} of player {d}\n", .{ name, k });
+            code = @max(code, 2);
+            continue;
+        };
+        const player = try commandOutcomes(arena, text);
+        for (player, 0..) |line, i| {
+            if (i < server.len and std.mem.eql(u8, line, server[i])) continue;
+            try out.print("netsim: player {d}'s command outcome {d} is not the server's:\n  player: {s}\n  server: {s}\n", .{
+                k, i + 1, line, if (i < server.len) server[i] else "(none)",
+            });
+            code = @max(code, 1);
+            break;
+        }
+    }
+    if (code == 0 and server.len == 0) try out.print("netsim: no player commands arrived\n", .{});
+    if (code == 0 and server.len > 0) try out.print("netsim: the server applied the {d} player commands as every player\n", .{server.len});
     return code;
+}
+
+/// The trace's outcomes of the player commands that arrived: its "pcmd:" lines without the time and those of the
+/// issue
+fn commandOutcomes(arena: Allocator, text: []const u8) ![][]const u8 {
+    var lines: std.ArrayList([]const u8) = .empty;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |raw| {
+        const line = std.mem.trimEnd(u8, raw, "\r");
+        const at = std.mem.indexOf(u8, line, "pcmd: ") orelse continue;
+        const outcome = line[at..];
+        if (std.mem.startsWith(u8, outcome, "pcmd: issue ") or std.mem.indexOf(u8, outcome, " not issued: ") != null) continue;
+        try lines.append(arena, outcome);
+    }
+    return lines.items;
 }
 
 test "parseOptions takes the test players' scripts" {
@@ -402,6 +456,17 @@ test "parseOptions takes the players' professions" {
     try std.testing.expectEqualStrings("MO_MONEY", o.game_args.items[0]);
     try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "9=51" }));
     try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "51" }));
+}
+
+test "commandOutcomes leaves out the time and the issue" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const text = "   10 pcmd: issue goods reserve object 668 reserve 2\r\n   12 recv type=0x20\n" ++
+        "   40 pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2\n" ++
+        "   41 pcmd: goods reserve object 668 not issued: not a reserve\n";
+    const lines = try commandOutcomes(arena.allocator(), text);
+    try std.testing.expectEqual(@as(usize, 1), lines.len);
+    try std.testing.expectEqualStrings("pcmd: goods reserve by 623 object 668 (building 84): reserve 4 -> 2", lines[0]);
 }
 
 test "setIniValue replaces the key of its section only" {

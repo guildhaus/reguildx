@@ -16,11 +16,13 @@
 # issued (neither off nor on), the PATROLON 4.0 skipped (no cart at a residence); the RESERVE 50.1 to 2 is refused
 # (the goods in a computer's joinery, which the player does not work), to 5 not issued (no reserve), the RESERVE 4.0
 # skipped (a residence has no store).
-# Applied: the ESCORT, PATROL, PATROLON and RESERVE 41.0 of year 0 (its own foundry's cart and goods, early, while
-# the cart is at home), the FEES and INTEREST 14.0 of year 2 (its exchange office, once built). The PROFESSION 9 of
-# year 0 is skipped (4 action points, a change to a new profession costs 8; a day gives 4), the BUILD 14 0 of year 0
-# as well (a smith may not build a bank); the PROFESSION 9 of year 1 is issued (the money lender's group), the second
-# skipped (its own profession now), the BUILD 14 0 of year 1 issued (the exchange office, built by the next day)
+# Applied: the ESCORT, PATROL, PATROLON and the two RESERVE 41.0 of year 0 (its own foundry's cart and goods, early,
+# while the cart is at home; the second shows the reserve the first left on every machine and on the server, whose
+# sales check it, srv/cm.c cm_ExSellObjekt), the FEES and INTEREST 14.0 of year 2 (its exchange office, once
+# built). The PROFESSION 9 of year 0 is skipped (4 action points, a change to a new profession costs 8; a day gives
+# 4), the BUILD 14 0 of year 0 as well (a smith may not build a bank); the PROFESSION 9 of year 1 is issued (the
+# money lender's group), the second skipped (its own profession now), the BUILD 14 0 of year 1 issued (the exchange
+# office, built by the next day)
 year 0 06:30 PROFESSION 9
 year 0 06:35 BUILD 14 0
 year 0 06:40 PATROL 14.0 0 4
@@ -34,6 +36,7 @@ year 0 07:10 ESCORT 41.0 0 2
 year 0 07:15 PATROL 41.0 0 3
 year 0 07:20 PATROLON 41.0 0 1
 year 0 07:25 RESERVE 41.0 0 2
+year 0 07:30 RESERVE 41.0 0 1
 year 0 09:00 TREATMENT 4.0 4
 year 0 10:00 WAGE 99.3 80
 year 0 10:30 FLY 4.0 1

@@ -34,7 +34,8 @@ int netsum_On(void);
 
 /* The network trace (NETTRACE on the command line): nettrace-<process id>.log, one line per event with the
    milliseconds since the start, for finding where a network start waits. The messages sent and received are traced
-   until the game clock runs (the first netsum_Minute), the steps (netsum_Trace) always. */
+   until the game clock runs (the first netsum_Minute), the steps (netsum_Trace) always. server.dll has a
+   netsum_Trace of its own (server_main.c), into its trace nettrace-server-<process id>.log. */
 void netsum_Trace(const char *fmt, ...);
 /* a message (a G17MSG) sent (dir "send") or received ("recv"): its type, sender, slot, sequence and first bytes */
 void netsum_TraceMsg(const char *dir, const void *msg);

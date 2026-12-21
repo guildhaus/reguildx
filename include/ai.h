@@ -159,8 +159,8 @@ typedef struct
 
 extern AIFIN gm_PlayerRecsArr
     [AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records (gm_PlayerRecord finds a character's) */
-/* the port's: the original's switches of gm_TitleGroup and gm_BuildingJob as tables, which the sim reads as well
-   (src/zig/sim/world.zig) */
+/* the port's: the original's switches of gm_TitleGroup and gm_BuildingJob as tables (gm_jobs.c, the game's and the
+   server's), which the sim reads as well (src/zig/sim/world.zig) */
 extern const unsigned char gm_TitleGroups[GM_TITLES];
 extern const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 

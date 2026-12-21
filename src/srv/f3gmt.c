@@ -2342,44 +2342,11 @@ int gm_TitleJob(int i, int p) {
   return rec->jobByGroup[p];
 }
 
-/* removed by /OPT:REF, reinstated from src/f3gmt.c (the exe's 0x5048e0): the job group of a building type (the inverse of 0x504050; 4 -> 0xb, 5 -> 9, 7 -> 7, 8 -> 6, 9 -> 8, 0xe -> 5, 0x10 -> 0xc, 0x12 -> 1, 0x13 -> 10, 0x14 -> 2, 0x15 -> 3, 0x16 -> 4, 0x1d -> 0xd, 0x1f -> 0xe, 0x20 -> 0xf, else 0) */
+/* removed by /OPT:REF, reinstated from src/f3gmt.c (the exe's 0x5048e0): the job group of a building class t (the
+   inverse of 0x504050), 0 for the classes without one; the port's: the original's switch as the game's table
+   gm_BuildingJobs (gm_jobs.c) */
 
-int gm_BuildingJob(int t) {
-  switch (t) {
-  case 4:
-    return 0xb;
-  case 5:
-    return 9;
-  case 7:
-    return 7;
-  case 8:
-    return 6;
-  case 9:
-    return 8;
-  case 0xe:
-    return 5;
-  case 0x10:
-    return 0xc;
-  case 0x12:
-    return 1;
-  case 0x13:
-    return 0xa;
-  case 0x14:
-    return 2;
-  case 0x15:
-    return 3;
-  case 0x16:
-    return 4;
-  case 0x1d:
-    return 0xd;
-  case 0x1f:
-    return 0xe;
-  case 0x20:
-    return 0xf;
-  default:
-    return 0;
-  }
-}
+int gm_BuildingJob(int t) { return t >= 0 && t < GM_BUILDING_CLASSES ? gm_BuildingJobs[t] : 0; }
 
 /* removed by /OPT:REF, reinstated from src/f3gmt.c (the exe's 0x5049c0): 1 when the player p has a building (0x50b010 (p) is not 0) */
 
@@ -2396,124 +2363,10 @@ struct AIOBJ *gm_PlayerSeat(int p) {
 }
 
 
-/* server:0x10016910, the job group (0 .. 0x10) of a title number n (six numbers per group: 1 .. 6 -> 0xb, 7 .. 12 -> 9, 13 .. 18 -> 7, 19 .. 24 -> 6, 25 .. 30 -> 8, 31 .. 33 -> 0x10, 34 .. 39 -> 5, 40 .. 45 -> 0xc, 46 .. 51 -> 1, 52 .. 57 -> 10, 58 .. 63 -> 2, 64 .. 69 -> 3, 70 .. 75 -> 4, 76 .. 81 -> 0xd, 83 .. 88 -> 0xe, 89 .. 94 -> 0xf), 0 for others */
+/* server:0x10016910, the job group (0 .. GM_TITLE_GROUPS - 1) of a title number n, 0 for others; the port's: the
+   original's switch as the game's table gm_TitleGroups (gm_jobs.c) */
 
-int gm_TitleGroup(int n) {
-  switch (n) {
-  case 0:
-    return 0;
-  case 1:
-  case 2:
-  case 3:
-  case 4:
-  case 5:
-  case 6:
-    return 0xb;
-  case 7:
-  case 8:
-  case 9:
-  case 0xa:
-  case 0xb:
-  case 0xc:
-    return 9;
-  case 0xd:
-  case 0xe:
-  case 0xf:
-  case 0x10:
-  case 0x11:
-  case 0x12:
-    return 7;
-  case 0x13:
-  case 0x14:
-  case 0x15:
-  case 0x16:
-  case 0x17:
-  case 0x18:
-    return 6;
-  case 0x19:
-  case 0x1a:
-  case 0x1b:
-  case 0x1c:
-  case 0x1d:
-  case 0x1e:
-    return 8;
-  case 0x1f:
-  case 0x20:
-  case 0x21:
-    return 0x10;
-  case 0x22:
-  case 0x23:
-  case 0x24:
-  case 0x25:
-  case 0x26:
-  case 0x27:
-    return 5;
-  case 0x28:
-  case 0x29:
-  case 0x2a:
-  case 0x2b:
-  case 0x2c:
-  case 0x2d:
-    return 0xc;
-  case 0x2e:
-  case 0x2f:
-  case 0x30:
-  case 0x31:
-  case 0x32:
-  case 0x33:
-    return 1;
-  case 0x34:
-  case 0x35:
-  case 0x36:
-  case 0x37:
-  case 0x38:
-  case 0x39:
-    return 10;
-  case 0x3a:
-  case 0x3b:
-  case 0x3c:
-  case 0x3d:
-  case 0x3e:
-  case 0x3f:
-    return 2;
-  case 0x40:
-  case 0x41:
-  case 0x42:
-  case 0x43:
-  case 0x44:
-  case 0x45:
-    return 3;
-  case 0x46:
-  case 0x47:
-  case 0x48:
-  case 0x49:
-  case 0x4a:
-  case 0x4b:
-    return 4;
-  case 0x4c:
-  case 0x4d:
-  case 0x4e:
-  case 0x4f:
-  case 0x50:
-  case 0x51:
-    return 0xd;
-  case 0x59:
-  case 0x5a:
-  case 0x5b:
-  case 0x5c:
-  case 0x5d:
-  case 0x5e:
-    return 0xf;
-  case 0x53:
-  case 0x54:
-  case 0x55:
-  case 0x56:
-  case 0x57:
-  case 0x58:
-    return 0xe;
-  }
-  return 0;
-}
+int gm_TitleGroup(int n) { return n >= 0 && n < GM_TITLES ? gm_TitleGroups[n] : 0; }
 
 /* removed by /OPT:REF, reinstated from src/f3gmt.c (the exe's 0x504c00): the job group of a job-pair number n (two numbers per group: 1 .. 2 -> 0xb, 3 .. 4 -> 7, ..) */
 
@@ -3300,6 +3153,24 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       if (ai_NextPlayerNumber >= AI_PLAYER_RECORDS)
         return 0xffff;
       c->w050 = (unsigned short)ai_NextPlayerNumber | AI_PLAYER_RECORD;
+      /* the port's: the crest as the game's gm_CreateCharacter (src/f3gmt.c) gives it, the first no character bears;
+         the original server left it 0, and the crest command's rule (src/zig/sim/cmd/choose_crest.zig), which the
+         server applies too, finds a crest taken by the crests of the computers */
+      if (type == AICHAR_NETPLAYER || type == AICHAR_COMPUTER) {
+        for (v = AI_CREST_PICTURE; v < AI_CREST_PICTURE + AI_CRESTS; v++) {
+          n = 0;
+          for (i = 0; i < AI_MAX_CHARS; i++) {
+            if (ai_Chars[i].ref54 == v) {
+              n = 1;
+              break;
+            }
+          }
+          if (n == 0) {
+            c->ref54 = v;
+            break;
+          }
+        }
+      }
       ai_NextPlayerNumber++;
     }
     c->f01c = 1000.0f;

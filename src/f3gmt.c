@@ -3583,14 +3583,7 @@ int gm_DropRank(AICHAR *c) {
   return -1;
 }
 /* 0x5048e0, the job group of a building class t (AIBTYPE.kind; the inverse of 0x504050), 0 for the classes without
-   one. The port's: the original's switch as the table gm_BuildingJobs, which the sim reads as well
-   (src/zig/sim/world.zig) */
-const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES] = {
-    [gt_DIEBESGILDE] = 0xb, [gt_GELDLEIHE] = 9,   [gt_KIRCHE] = 7,     [gt_KRAEUTERLADEN] = 6,
-    [gt_LAGERHAUS] = 8,     [gt_PARFUMERIE] = 5,  [gt_RAEUBERLAGER] = 0xc, [gt_SCHMIEDE] = 1,
-    [gt_STADTWACHE] = 10,   [gt_STEINMETZ] = 2,   [gt_TISCHLER] = 3,   [gt_WIRTSHAUS] = 4,
-    [gt_FRIEDHOF] = 0xd,    [gt_ZIGEUNERLAGER] = 0xe, [gt_SCHNEIDEREI] = 0xf,
-};
+   one. The port's: the original's switch as the table gm_BuildingJobs (gm_jobs.c) */
 
 int gm_BuildingJob(int t) { return t >= 0 && t < GM_BUILDING_CLASSES ? gm_BuildingJobs[t] : 0; }
 /* 0x5049c0, 1 when the player p has a building (0x50b010 (p) is not 0) */
@@ -3634,28 +3627,7 @@ struct AIOBJ *gm_PlayerSeat(int p) {
   return gm_Query(b->objList, 2, 6, 0, ob_ZUNFTKASSE);
 }
 /* 0x504ad0, the job group (0 .. GM_TITLE_GROUPS - 1) of a title number n, 0 for others. The port's: the original's
-   switch as the table gm_TitleGroups, which the sim reads as well (src/zig/sim/world.zig); six numbers a group, but
-   three in the group 0x10 and none for the number 0x52 */
-const unsigned char gm_TitleGroups[GM_TITLES] = {
-    0,
-    0xb,  0xb,  0xb,  0xb,  0xb,  0xb,  /* 1 .. 6 */
-    9,    9,    9,    9,    9,    9,    /* 7 .. 12 */
-    7,    7,    7,    7,    7,    7,    /* 13 .. 18 */
-    6,    6,    6,    6,    6,    6,    /* 19 .. 24 */
-    8,    8,    8,    8,    8,    8,    /* 25 .. 30 */
-    0x10, 0x10, 0x10,                   /* 31 .. 33 */
-    5,    5,    5,    5,    5,    5,    /* 34 .. 39 */
-    0xc,  0xc,  0xc,  0xc,  0xc,  0xc,  /* 40 .. 45 */
-    1,    1,    1,    1,    1,    1,    /* 46 .. 51 */
-    10,   10,   10,   10,   10,   10,   /* 52 .. 57 */
-    2,    2,    2,    2,    2,    2,    /* 58 .. 63 */
-    3,    3,    3,    3,    3,    3,    /* 64 .. 69 */
-    4,    4,    4,    4,    4,    4,    /* 70 .. 75 */
-    0xd,  0xd,  0xd,  0xd,  0xd,  0xd,  /* 76 .. 81 */
-    0,                                  /* 82 */
-    0xe,  0xe,  0xe,  0xe,  0xe,  0xe,  /* 83 .. 88 */
-    0xf,  0xf,  0xf,  0xf,  0xf,  0xf,  /* 89 .. 94 */
-};
+   switch as the table gm_TitleGroups (gm_jobs.c) */
 
 int gm_TitleGroup(int n) { return n >= 0 && n < GM_TITLES ? gm_TitleGroups[n] : 0; }
 /* 0x504c00, the job group of a job-pair number n (two numbers per group: 1 .. 2 -> 0xb, 3 .. 4 -> 7, ..) */
@@ -5406,11 +5378,11 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
         rec->camAngle = -1.0f;
         rec->w00 = c->w050;
       }
-      if (type == 7 || type == 5) {
+      if (type == AICHAR_NETPLAYER || type == AICHAR_COMPUTER) {
         /* the first cart texture set AI_CREST_PICTURE .. + AI_CRESTS - 1 no character uses */
         for (v = AI_CREST_PICTURE; v < AI_CREST_PICTURE + AI_CRESTS; v++) {
           n = 0;
-          for (i = 0; i < 0x300; i++) {
+          for (i = 0; i < AI_MAX_CHARS; i++) {
             if (ai_Chars[i].ref54 == v) {
               n = 1;
               break;

@@ -15,7 +15,13 @@ examples to copy; read at least two.
 - Find the call site in the interface that sends the change: `cm_BeginFieldBlock` + `cm_AddFieldValue` /
   `cm_SendFieldDeltas` / `cm_SendFieldValues`, or another `cm_Send*`.
 - Note: the record fields written, their valid values (the UI's sliders, lists, input limits), and who may do it.
-  Check how the original game's receiver handles it (`cm.c`).
+  Check how the original game's receiver handles it (`cm.c`), and the server's (`src/srv/cm.c`).
+- The server keeps its own copy of the state and applies every command too (`sim_srv.zig`). Find whether the server
+  reads the fields (`grep` them in `src/srv/*.c`: a rule of its own, such as a sale's reserve in
+  `cm_ExSellObjekt`) and say so in the report: its copy follows only through its own apply. The rule's reads must
+  be state the server keeps as the players do; the original server left out some (it gave the computers no crest,
+  which the crest rule reads: the port's `src/srv/f3gmt.c` `gm_CreateCharacter` now does). Where it lacks one, give
+  the server that state as the game computes it.
 - Never stop to ask: decide every open point yourself, by the game's intention, and report each decision with its
   evidence. Find the intention in the C original: what the UI allows (who may open the window, which values its
   controls offer, what it disables), how the game's own code uses the fields, and the comments in the headers.
@@ -37,6 +43,11 @@ examples to copy; read at least two.
 - No C types in the public interface; a body `//` comment names the C function a lookup follows.
 - No magic numbers, in code or tests: every base, count, limit or id comes from a named C constant (`c.<NAME>`). If C
   has none, add a `#define` to the C header of the record and use it in Zig and in the C function you migrate.
+
+- Every C global `world.zig` reads must exist in server.dll too (its units are `build.zig`'s `server_sources`;
+  the server defines most of the state in `src/srv/`): a global only the game has is a link error of server.dll.
+  Give the server the same definition, never a copy of its values: a table goes into a unit both link, as
+  `src/gm_jobs.c`.
 
 ## 3. `cmd/<name>.zig`: the command
 
@@ -78,10 +89,11 @@ wire pieces go to `wire.zig`.
 
 Then run the netsim with the test player scripts, as the command in the scripts' header comment gives it.
 
-The netsim must report the players' logs as equal. In `zig-out/run/nettrace-*.log` check the `testplayer:` and
-`pcmd:` lines for each script line: applied (on both machines), refused, not issued or skipped as intended. At least
-one line should change the state; if the game cannot reach such a case, say so: the change is then covered only by
-the unit tests.
+The netsim must report the players' logs as equal, and that the server applied the commands as every player
+(`the server applied the <n> player commands as every player`). In `zig-out/run/nettrace-*.log` check the
+`testplayer:` and `pcmd:` lines for each script line: applied (on both machines and in the server's
+`nettrace-server-<pid>.log`), refused, not issued or skipped as intended. At least one line should change the state;
+if the game cannot reach such a case, say so: the change is then covered only by the unit tests.
 
 Report what ran and its result, and every decision you made in step 1 with its evidence; do not commit unless asked
 (message style: `sim: <what>`).

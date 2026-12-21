@@ -2,22 +2,31 @@
 
 The game's rules in Zig, on the game's state. Today the state still lives in C's records; the sim reads and writes it
 in place. A player's command is sent to the server, which puts all messages into one order, and every machine applies
-it on arrival, so all machines change their state alike.
+it on arrival, so all machines change their state alike. The server keeps its own copy of the state for its own rules
+(it allows or refuses a sale, a fight, ...), so it applies every command as well, before it relays it.
 
 ## Files
 
 | File | Responsibility | Sees C |
 |---|---|---|
-| `sim_c.zig` | The exports C calls (`pcmd_*`, declared in `include/pcmd.h`); ties the steps below together | via `boundary` |
-| `boundary.zig` | C besides the state: the C record and message types, the local player, sending a message, the slot states, the trace | yes |
+| `sim_c.zig` | The game's exports (`pcmd_*`, declared in `include/pcmd.h`): the root of the game's sim object; ties the steps below together | via `boundary` |
+| `sim_srv.zig` | server.dll's one export, `pcmd_Arrived`: the root of the server's sim object, which issues no commands | via `boundary` |
+| `arrive.zig` | A command's arrival, the game's and the server's: `decode`, `apply`, the trace line, the slot state | via `boundary` |
+| `boundary.zig` | C besides the state: the C record and message types, the local player, sending a message, the slot states, the trace (the server's own `netsum_Trace`, `server_main.c`, writes it into the server's trace) | yes |
 | `world.zig` | The game state: ids, value sets, `Building` / `Object` / `Player` handles, `World` lookups, `TestWorld` for tests | yes |
 | `command.zig` | The list of commands (`Kind`, `Command`), the message header, `encode` / `decode` | no |
 | `wire.zig` | The wire pieces commands share: `Words` (31 `i32`), `DecodeError`, `keep`, the name packing | no |
 | `apply.zig` | Looks up the issuing player and lets the command apply itself; `ApplyError` and `Effect` built from the commands | no |
 | `cmd/*.zig` | One command each: its fields, wire format (`arg_count`, `encode`, `decode`), rule (`ApplyError`, `Effect`, `apply`), trace lines (`writeRefused`, `writeApplied`) and tests | no |
-| `sim.zig` | The root of the tests (`zig build test`), everything but `sim_c.zig` | no |
+| `sim.zig` | The root of the tests (`zig build test`), everything but the roots and `arrive.zig` | no |
 | `game_c.h` | The C headers translated for the sim (`ai.h`, `amt.h`, `cm.h`, `netsum.h`) | — |
 | `world_test.c` | The record layouts as the C compiler sees them, compared by a test in `world.zig` | — |
+
+The two roots are two objects (`build.zig` `simObject`), each with the records translated with its artifact's
+macros. Zig compiles only what a root reaches: the server's never reaches the local player or sending, which
+server.dll does not have (`ai_PlayerId`, `cm_SendExSysMessage`). The state the sim reads is defined in both (the
+server's in `src/srv/`); the job tables `gm_TitleGroups` and `gm_BuildingJobs` are one unit of both,
+`src/gm_jobs.c`.
 
 A new command is a file in `cmd/` and one line each in `command.Kind` and `command.Command`. The dispatch is
 `inline else`, generated at compile time: no function pointers, the same code as a hand-written switch.
@@ -28,23 +37,28 @@ scene, local player or local AI) and draws only from the simulation's generator.
 ## A command's way
 
 ```
-issue (the issuing machine)                 arrive (every machine, in the server's order)
-C  lcdom.c / testplay.c                     C  cm.c cm_ExSysMessage, CMSYS_PLAYER_CMD
-→  sim_c  pcmd_RenameBuilding               →  sim_c  pcmd_Arrived
-   world  BuildingName.fromBytes (check)       boundary  messageWords
-   boundary  localPlayer (the issuer)          command   decode (untrusted: checked)
-   command  encode → Words                     apply     apply → cmd/*.apply (changes the state)
-   boundary  sendCommand                       cmd/*     writeApplied / writeRefused → boundary.trace
-←  C  cm_SendExSysMessage                   ←  C  the slot state: CM_SLOT_DONE / CM_SLOT_REFUSED
+issue (the issuing machine)                 arrive (the server first, then every machine, in the server's order)
+C  lcdom.c / testplay.c                     C  srv/cm.c cm_ExSysMessage (the server) / cm.c cm_ExSysMessage
+→  sim_c  pcmd_RenameBuilding               →  sim_srv / sim_c  pcmd_Arrived
+   world  BuildingName.fromBytes (check)       arrive    arrived
+   boundary  localPlayer (the issuer)          boundary  messageWords
+   command  encode → Words                     command   decode (untrusted: checked)
+   boundary  sendCommand                       apply     apply → cmd/*.apply (changes the state)
+←  C  cm_SendExSysMessage                      cmd/*     writeApplied / writeRefused → boundary.trace
+                                            ←  C  the slot state: CM_SLOT_DONE / CM_SLOT_REFUSED
 ```
 
-The state changes only on arrival, on the issuing machine too.
+The state changes only on arrival, on the issuing machine too. The server applies the command to its own state, then
+relays it to every machine whether it applied or not: each machine refuses it alike and traces why, and the issuer's
+slot state is its own `apply`'s. The netsim (`tools/netsim.zig`) compares the `pcmd:` outcome lines of the server's
+trace (`nettrace-server-<pid>.log`) with every player's: they show the state before, so a server whose copy did not
+follow differs.
 
 ## The seams
 
 | Direction | Where | What |
 |---|---|---|
-| C calls Zig | `sim_c.zig` only | the `pcmd_*` exports |
+| C calls Zig | `sim_c.zig` (the game), `sim_srv.zig` (the server) only | the `pcmd_*` exports |
 | Zig calls C | `boundary.zig` only | sending a message, the trace |
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
