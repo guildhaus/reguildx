@@ -54,6 +54,11 @@ int pcmd_SetCartPatrolOn(struct AIOBJ *cart, int on);
    the store's stock; the send slot, -1: none (also for a value out of that range) */
 int pcmd_SetGoodsReserve(struct AIOBJ *goods, int reserve);
 
+/* the master letter's command: sets (on 1) or clears (on 0) the order flag order (one of AI_WORK_ORDER_ACTIVE ..
+   AI_WORK_ORDER_UPGRADES) in the work settings of bld and of its master; the send slot, -1: none (also for another
+   order or on) */
+int pcmd_SetWorkOrder(struct AIBLD *bld, int order, int on);
+
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage, the game's and the server's), with the message's G17MSG.sys:
    runs the command on this machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command
    does not apply). The only one of these server.dll has (src/zig/sim/sim_srv.zig) */

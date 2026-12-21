@@ -13,7 +13,10 @@
 # may not build a bank; the second PROFESSION 9 of year 1 is its own profession by then. The foundry's cart and
 # goods are set early, while the cart is at home; the second RESERVE 41.0 shows the reserve the first left on every
 # machine and on the server, whose sales check it (srv/cm.c cm_ExSellObjekt). The exchange office is built by the
-# next day.
+# next day. The foundry has no master until the HIRE of 16:00 (he comes about 15 minutes later, he_c.c
+# he_AllocHire), late in the day so that the lines before find the foundry as they did; the second HIRE finds his
+# hire running; 3 is two order flags; a bank's master letter is a notice, no work settings: of any owner the
+# exchange office is 14.2, after the computers' two in the building table.
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
@@ -47,6 +50,13 @@ year 0 15:00 TREATMENT 4.0 0 expect applied
 year 0 15:30 PATROL 4.0 0 1 expect skipped
 year 0 15:35 PATROLON 4.0 0 1 expect skipped
 year 0 15:40 RESERVE 4.0 0 1 expect skipped
+year 0 15:45 WORKORDER 41.0 2 1 expect refused NoMaster
+year 0 15:50 WORKORDER 41.0 3 1 expect not issued
+year 0 15:55 WORKORDER 50.1 2 1 expect refused NotOwner
+year 0 16:00 HIRE 41.0 expect issued
+year 0 16:05 HIRE 41.0 expect skipped
+year 0 17:00 WORKORDER 41.0 2 1 expect applied
+year 0 17:05 WORKORDER 41.0 2 0 expect applied
 year 1 06:20 PROFESSION 9 expect issued
 year 1 06:25 PROFESSION 9 expect skipped
 year 1 06:30 BUILD 14 0 expect issued
@@ -54,3 +64,4 @@ year 1 08:00 WAGE 4.0 150 expect applied
 year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\"" expect applied
 year 2 14:00 FEES 14.0 5 10 expect applied
 year 2 14:30 INTEREST 14.0 12 expect applied
+year 2 14:40 WORKORDER 14.2 1 0 expect refused NoWorkSettings

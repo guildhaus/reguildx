@@ -4006,7 +4006,7 @@ void he_RunGang(AIJOB *e) {
         if (fin != 0)
           fin->gangTakings += amt;
         c = gm_FindCharacterByMaster(s);
-        if (c == 0 || (c->flags1b4 & 1) == 0) {
+        if (c == 0 || (c->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
           txt_Format(text, TXT_MN_DIEBESGILDE_TDIEBSTAHL_BEUTE, amt);
           he_ShowNews(leader->netId, leader->netId, text, 0, 0x5f0,
                       "");

@@ -126,6 +126,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "menu.h"
 #include "sv.h"
 #include "sv_quickjump.h"
+#include "pcmd.h" /* the port's player commands as inputs */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -2868,11 +2869,15 @@ void ai_LawBookInfoWindow(int textId, int lawText) {
   } while (sv_RunFrame(ai_LawBookInfoWindow, 0x677c7) != 0);
   d2_CloseView(win);
 }
-/* 0x5c2490, fills the master letter window's work-settings page (464 B): the order checkbox (text 0x194f, on / off
-   0x1951 + bit 0 of the flags), for a building of another class than 5 the three option checkboxes (texts 0x1954 /
-   0x1957 / 0x195a, bits 1 .. 3; else those controls are -1), the budget counter (text 0x1953, 1000 .. 9000, the
-   converted budget *budget) and, for a class other than 5 with a production setting, the weight factor slider
-   (text 0x42c2, 50 .. 150, the setting's factor in percent) into *factorCtrl (else -1) */
+/* 0x5c2490, fills the master letter window's work-settings page (464 B): the order checkbox (text
+   TXT_MN_MEISTERBRIEF_MENU_AKTIV, on / off TXT_MN_MEISTERBRIEF_MENU_AKTIV_FREIGABE + AI_WORK_ORDER_ACTIVE of the
+   flags), for a building of another class than gt_GELDLEIHE the three option checkboxes (texts
+   TXT_MN_MEISTERBRIEF_MENU_PERSONAL / _KARREN / _UPGRADES, on / off the text + 1 + AI_WORK_ORDER_STAFF /
+   AI_WORK_ORDER_CARTS / AI_WORK_ORDER_UPGRADES; else those controls are -1), the budget counter (text
+   TXT_MN_MEISTERBRIEF_MENU_BUDGET, LC_MASTER_BUDGET_MIN .. LC_MASTER_BUDGET_MAX, the converted budget *budget) and,
+   for a class other than gt_GELDLEIHE with a production setting, the weight factor slider (text
+   TXT_MEISTERBRIEF_SELLNIVEAU, LC_SETTING_FACTOR_MIN .. LC_SETTING_FACTOR_MAX, the setting's factor in percent) into
+   *factorCtrl (else -1) */
 
 void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
                              AIBLD *bld, int charId, AIWORKSET set,
@@ -2886,7 +2891,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   io_PrintText(TXT_MN_MEISTERBRIEF_MENU);
   d2_SetForm(win, 2);
   io_PrintText((intptr_t)"$C$A");
-  on = set.flags & 1;
+  on = (set.flags & AI_WORK_ORDER_ACTIVE) != 0;
   text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_AKTIV, D2CLICK_TEXT, charId,
                       on + TXT_MN_MEISTERBRIEF_MENU_AKTIV_FREIGABE);
   ctrl = d2_GetWinObj(win, 2, text);
@@ -2897,19 +2902,19 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   checks[3] = -1;
   type = &ai_BTypesPtr[bld->type];
   if (type->kind != gt_GELDLEIHE) {
-    on = (set.flags >> 1) & 1;
+    on = (set.flags & AI_WORK_ORDER_STAFF) != 0;
     text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_PERSONAL, D2CLICK_TEXT, charId,
                         on + (TXT_MN_MEISTERBRIEF_MENU_PERSONAL + 1));
     ctrl = d2_GetWinObj(win, 2, text);
     checks[1] = ctrl;
     d2_SetObjValue(ctrl, on);
-    on = (set.flags >> 2) & 1;
+    on = (set.flags & AI_WORK_ORDER_CARTS) != 0;
     text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_KARREN, D2CLICK_TEXT, charId,
                         on + (TXT_MN_MEISTERBRIEF_MENU_KARREN + 1));
     ctrl = d2_GetWinObj(win, 2, text);
     checks[2] = ctrl;
     d2_SetObjValue(ctrl, on);
-    on = (set.flags >> 3) & 1;
+    on = (set.flags & AI_WORK_ORDER_UPGRADES) != 0;
     text = io_PrintText(TXT_MN_MEISTERBRIEF_MENU_UPGRADES, D2CLICK_TEXT, charId,
                         on + (TXT_MN_MEISTERBRIEF_MENU_UPGRADES + 1));
     ctrl = d2_GetWinObj(win, 2, text);
@@ -2920,13 +2925,13 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
       win, 2,
       io_PrintText(TXT_MN_MEISTERBRIEF_MENU_BUDGET, charId, ai_OwnPlayer));
   *budgetCtrl = ctrl;
-  d2_SetObjValue(ctrl, 1000, 9000, *budget);
+  d2_SetObjValue(ctrl, LC_MASTER_BUDGET_MIN, LC_MASTER_BUDGET_MAX, *budget);
   if (type->kind != gt_GELDLEIHE && setting != 0) {
     io_PrintText(TXT_MEISTERBRIEF_SELLNIVEAU);
-    ctrl = d2_WinOpenSlider(100, 300, 200, 0x32, 0x96, 0x7b, 0x1002,
+    ctrl = d2_WinOpenSlider(100, 300, 200, LC_SETTING_FACTOR_MIN, LC_SETTING_FACTOR_MAX, 0x7b, 0x1002,
                             d2_LastWindow);
     *factorCtrl = ctrl;
-    d2_SetObjValue(ctrl, 0x32, 0x96, (int)(setting->factor * 100.0f));
+    d2_SetObjValue(ctrl, LC_SETTING_FACTOR_MIN, LC_SETTING_FACTOR_MAX, (int)(setting->factor * 100.0f));
     return;
   }
   *factorCtrl = -1;
@@ -2972,20 +2977,43 @@ void ai_MasterLetterKindWindow(AIBLD *bld) {
   } while (sv_RunFrame(ai_MasterLetterKindWindow, 0x677c7) != 0);
   d2_CloseView(win);
 }
+/* the port's: ai_MasterHireWindow's hire request, for the test player (testplay.c) as well: the event
+   HE_MEISTER_EINSTELLEN of bld (hireMaster 1), whose run spawns a master with the type's first job and has the owner
+   pay his cost (he_c.c he_RunHireMaster); room is the object he walks to, -1 at home. 0 when a master hire event of
+   bld (its hireJob 0) already runs */
+int lc_SendMasterHire(AIBLD *bld, int room) {
+  AIMSG msg;
+  AIJOB *job;
+
+  for (job = he_FindEvent(2, HE_FIND_KIND, HE_MEISTER_EINSTELLEN, HE_FIND_FROM, bld->id); job != 0;
+       job = he_NextEvent())
+    if (job->hireJob == 0)
+      return 0;
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_MEISTER_EINSTELLEN;
+  msg.flags = 1;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = bld->id;
+  msg.time = ai_Time_rec;
+  msg.hireMaster = 1;
+  msg.hireMasterRoom = room;
+  msg.hireTitle = 0;
+  cm_SendLongMessage(&msg);
+  return 1;
+}
 /* 0x5c27b0, the master letter's hire window "berufe\_meisterbrief_1" (608 B; mode = ai_MasterLetterWindow's mode):
-   for the mode 0x10 the texts 0x1949 / 0x194b and the hire button 0x194d, for 0x20 the two buttons of the text
-   0x1938 (hire, close); any other mode closes the window at once. The hire button sends the master hire request
-   (AIMSG type 7, hireMaster 1, the room the panel shows or -1 at home) unless a master hire event of the building
-   (he_FindEvent 2, 0, 7, 3, its hireJob 0) already runs, shows the text 0x1939 (the type's first job) and closes
-   the window; the second button and a right click close it too */
+   for the mode 0x10 the texts TXT_MN_MEISTERBRIEF_MENU / TXT_MN_MEISTERBRIEF_MENU + 2 and the hire button
+   TXT_MN_MEISTERBRIEF_MENU_UNDTSCHUESS + 1, for 0x20 the two buttons of the text TXT_MN_MEISTERBRIEF_INFORMATION
+   (hire, close); any other mode closes the window at once. The hire button sends the master hire request
+   (lc_SendMasterHire, the room the panel shows) unless a master hire event of the building already runs, shows the
+   text TXT_MN_MEISTERBRIEF_INFORMATION_INSERAT_RUECKMELDUNG (the type's first job) and closes the window; the second
+   button and a right click close it too */
 
 void ai_MasterHireWindow(AIBLD *bld, int mode) {
   int closeButton;
   int hireButton;
-  AIMSG msg;
   char text[0x200];
   int t;
-  AIJOB *job;
   int win;
 
   closeButton = -1;
@@ -3016,24 +3044,7 @@ void ai_MasterHireWindow(AIBLD *bld, int mode) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == hireButton) {
-        for (job = he_FindEvent(2, 0, HE_MEISTER_EINSTELLEN, 3, bld->id); job != 0;
-             job = he_NextEvent())
-          if (job->hireJob == 0)
-            break;
-        if (job == 0) {
-          memset(&msg, 0, sizeof(msg));
-          msg.type = HE_MEISTER_EINSTELLEN;
-          msg.flags = 1;
-          msg.to = ai_Chars[ai_PlayerId].netId;
-          msg.fromId = bld->id;
-          msg.time = ai_Time_rec;
-          msg.hireMaster = 1;
-          if (gm_IsHomeType(bld) != 0)
-            msg.hireMasterRoom = -1;
-          else
-            msg.hireMasterRoom = sv_PanelShown->objId;
-          msg.hireTitle = 0;
-          cm_SendLongMessage(&msg);
+        if (lc_SendMasterHire(bld, gm_IsHomeType(bld) != 0 ? -1 : sv_PanelShown->objId)) {
           txt_Format(text, TXT_MN_MEISTERBRIEF_INFORMATION_INSERAT_RUECKMELDUNG,
                      ai_BTypesPtr[bld->type].jobs[0] + TXT_BERUFE_MAENNLICH);
           d2_ClearInput();
@@ -3085,13 +3096,19 @@ void ai_ShowSettingGoods(int win, G8SLOT *slots, int *sliders, int *locks) {
    0x5c31dc / 0x5c31ec): the building's production setting (ai_FindSettingSlots, else a new one by ai_ProdSetting,
    refreshed; none: only the work settings page, no page tabs), the budget converted for the player, and the page
    ai_MasterLetterPage shows: 0 the work settings (ai_ShowWorkSettingsPage), 1 the goods weights
-   (ai_ShowSettingGoods), switched by the two tabs (txt_Ptrs 0xf60 / 0x4155). A goods slider sets the good's weight
+   (ai_ShowSettingGoods), switched by the two tabs (txt_Ptrs TXT_OBJ_TYPEN /
+   TXT_HILFE_CONTACT_PRODUKTION_FRIEDHOFSKAPELLE). A goods slider sets the good's weight
    (ai_SetSettingWeight) and redraws the seven, a goods picture toggles the slot's lock, the factor slider sets the
-   setting's factor (percent * 0.01), a checkbox of the work settings sets or clears its order flag in the master's
-   and the building's work settings (field deltas). The exit writes the chosen budget into the building and adds
-   the difference to the master's budget */
+   setting's factor (percent * 0.01), a checkbox of the work settings sets or clears its order flag
+   (AI_WORK_ORDER_ACTIVE .. AI_WORK_ORDER_UPGRADES) in the master's and the building's work settings (the port's: the
+   player command pcmd_SetWorkOrder, sent when the flag changed, refused unless the issuer owns the building and it
+   has a master; the original sent the master's whole flags as field deltas to both, the local AI's marks of
+   AICHAR.flags1b4 into the building's too). The exit writes the chosen budget into the building and adds the
+   difference to the master's budget */
 
 void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
+  static const unsigned int orders[AI_WORK_ORDERS] = {AI_WORK_ORDER_ACTIVE, AI_WORK_ORDER_STAFF,
+                                                      AI_WORK_ORDER_CARTS, AI_WORK_ORDER_UPGRADES};
   int hasSetting;
   G8SLOT *slots;
   int budget;
@@ -3101,7 +3118,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   int workTab;
   int goodsTab;
   AIWORKSET set;
-  int checks[4];
+  int checks[AI_WORK_ORDERS];
   int sliders[7];
   int locks[7];
   int i;
@@ -3194,50 +3211,20 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
           ai_MasterLetterPage = 1;
           d2_PointerObj = -1;
         } else {
-          for (i = 0; i < 4; i++) {
+          for (i = 0; i < AI_WORK_ORDERS; i++) {
             if (d2_PointerObj == -1)
               break;
             if (d2_PointerObj == checks[i]) {
+              int on = d2_GetObjValue(checks[i]) != 0;
+
               set = ch->workSet;
-              if (d2_GetObjValue(checks[i]) != 0) {
-                switch (i) {
-                case 0:
-                  set.flags |= 1;
-                  break;
-                case 1:
-                  set.flags |= 2;
-                  break;
-                case 2:
-                  set.flags |= 4;
-                  break;
-                case 3:
-                  set.flags |= 8;
-                  break;
-                }
-              } else {
-                switch (i) {
-                case 0:
-                  set.flags &= ~1;
-                  break;
-                case 1:
-                  set.flags &= ~2;
-                  break;
-                case 2:
-                  set.flags &= ~4;
-                  break;
-                case 3:
-                  set.flags &= ~8;
-                  break;
-                }
-              }
-              cm_BeginFieldBlock(ch, ch->netId);
-              cm_AddFieldDelta(4, 1, (char *)&ch->workSet - cm_FieldObject,
-                               &set);
-              cm_SendFieldDeltas();
-              cm_BeginFieldBlock(bld, bld->id);
-              cm_AddFieldDelta(4, 1, (char *)&bld->workSet - cm_FieldObject,
-                               &set);
-              cm_SendFieldDeltas();
+              if (on)
+                set.flags |= orders[i];
+              else
+                set.flags &= ~orders[i];
+              /* the port's: the order flag as a player command (pcmd.h) */
+              if (((ch->workSet.flags & orders[i]) != 0) != on)
+                pcmd_SetWorkOrder(bld, orders[i], on);
               ai_ShowWorkSettingsPage(win, &budgetCtrl, &budget, checks, bld,
                                       ch->id, set, &factorCtrl,
                                       (G8SETTAIL *)slots);

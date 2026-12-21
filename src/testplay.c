@@ -189,6 +189,31 @@ static void tp_Profession(const TPSTEP *st, const char *line) {
   ai_ChangeProfession(me, group);
 }
 
+/* ai_MasterLetterWindow's choice of the hire window (a building without a master whose letter is no notice) and
+   ai_MasterHireWindow's request; the master walks to the building's main object, where the window takes the room its
+   panel shows */
+static void tp_Hire(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIOBJ *room;
+  int kind;
+
+  if (b == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  kind = ai_BTypesPtr[b->type].kind;
+  if (kind == gt_GELDLEIHE || kind == gt_LAGERHAUS || gm_FindCharacterByMaster(b) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the master letter of building %d offers no hire", line, b->id);
+    return;
+  }
+  room = gm_BuildingMainObject(b);
+  if (!lc_SendMasterHire(b, gm_IsHomeType(b) != 0 ? -1 : room != 0 ? room->objId : -1)) {
+    netsum_Trace("testplayer: skipped \"%s\": a master is being hired for building %d", line, b->id);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
+}
+
 static void tp_Run(const TPSTEP *st) {
   char line[TP_LINE_SIZE];
   AIBLD *b;
@@ -265,6 +290,18 @@ static void tp_Run(const TPSTEP *st) {
     netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d, reserve %u)", line, b->id, b->owner, goods->objId,
                  goods->reserve);
     pcmd_SetGoodsReserve(goods, st->args[3]);
+    return;
+  case TP_WORKORDER:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, flags 0x%x)", line, b->id, b->owner, b->workSet.flags);
+    pcmd_SetWorkOrder(b, st->args[2], st->args[3]);
+    return;
+  case TP_HIRE:
+    tp_Hire(st, line);
     return;
   case TP_PROFESSION:
     tp_Profession(st, line);

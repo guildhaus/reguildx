@@ -1088,7 +1088,7 @@ void he_RunMasterWork(AIJOB *e) {
       }
       strcat(text, what);
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
-        if (master == 0 || !(master->flags1b4 & 1))
+        if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE))
           he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
                                  bld->id, -1, 0, voice);
       }
@@ -1104,7 +1104,7 @@ void he_RunMasterWork(AIJOB *e) {
         strcpy(voice, "_NACHRICHTEN_FRIEDHOF_01");
       }
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
-        if (master == 0 || !(master->flags1b4 & 1))
+        if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE))
           he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
                                  bld->id, -1, 0, voice);
       }
@@ -1212,7 +1212,7 @@ void he_RunGraveCare(AIJOB *e) {
       txt_Format(text, TXT_MN_GRABPFLEGE_EVENT_ENDE,
                  TXT_MN_GRABPFLEGE_UEBERSCHRIFT, w->id, bld);
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
-          (master == 0 || !(master->flags1b4 & 1)))
+          (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE)))
         he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
                                bld->id, -1, 0, "_NACHRICHTEN_FRIEDHOF_02");
     }
@@ -1356,7 +1356,7 @@ void he_RunGraveTraining(AIJOB *e) {
     return;
   }
   master = gm_FindCharacterByMaster(bld);
-  if (master == 0 || !(master->flags1b4 & 1)) {
+  if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
     obj = gm_Query(bld->objList, 1, 1, t->graveTrainingObjId);
     if (obj == 0)
       obj = gm_GetGebaeudeHauptraum(bld);
@@ -1905,7 +1905,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
         if (master != 0 && master == ch)
           continue;
         if (util_RandomF() > 0.75f ||
-            (master != 0 && (master->flags1b4 & 1) && ch->scene != 0))
+            (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE) && ch->scene != 0))
           ai_EndCharExtra(ch, 0);
       }
     }

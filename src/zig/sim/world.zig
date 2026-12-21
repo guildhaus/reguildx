@@ -233,6 +233,11 @@ const CharKind = enum(u8) {
         return k == .computer or k.isHuman();
     }
 
+    /// the kinds f3gmt.c gm_FindCharacterByMaster takes for a building's master
+    fn mastersBuildings(k: CharKind) bool {
+        return k == .foreman or k == .master or k.isHuman();
+    }
+
     /// null: a kind without a define
     fn cName(k: CharKind) ?[:0]const u8 {
         return switch (k) {
@@ -359,6 +364,20 @@ pub const GoodsReserve = struct {
     pub fn fromInt(v: i32) ?GoodsReserve {
         if (v < 0 or v > max) return null;
         return .{ .quarters = @intCast(v) };
+    }
+};
+
+/// One of the order flags of the work settings that the master letter's checkboxes set (AIWORKSET.flags).
+pub const WorkOrder = enum(u4) {
+    active = c.AI_WORK_ORDER_ACTIVE,
+    staff = c.AI_WORK_ORDER_STAFF,
+    carts = c.AI_WORK_ORDER_CARTS,
+    upgrades = c.AI_WORK_ORDER_UPGRADES,
+
+    pub const count = c.AI_WORK_ORDERS;
+
+    fn flag(o: WorkOrder) u32 {
+        return @backingInt(o);
     }
 };
 
@@ -507,7 +526,38 @@ pub const Building = struct {
     pub fn setInterest(b: Building, v: BankInterest) void {
         cField(b.raw, "interest").* = v.percent;
     }
+
+    pub fn workOrder(b: Building, o: WorkOrder) bool {
+        return cField(b.raw, "workSet.flags").* & o.flag() != 0;
+    }
+
+    pub fn setWorkOrder(b: Building, o: WorkOrder, on: bool) void {
+        setFlag(cField(b.raw, "workSet.flags"), o.flag(), on);
+    }
 };
+
+/// The character that runs a building for its owner (World.buildingMaster).
+pub const Master = struct {
+    raw: *c.AICHAR,
+
+    pub fn id(m: Master) CharId {
+        return @fromBackingInt(@intCast(m.raw.id));
+    }
+
+    pub fn workOrder(m: Master, o: WorkOrder) bool {
+        return cField(m.raw, "flags1b4").* & o.flag() != 0;
+    }
+
+    /// Only the flag: the other bits of AICHAR.flags1b4 are the marks of the AI of the machine that runs the master
+    /// (netsum.c: local), which differ between machines.
+    pub fn setWorkOrder(m: Master, o: WorkOrder, on: bool) void {
+        setFlag(cField(m.raw, "flags1b4"), o.flag(), on);
+    }
+};
+
+fn setFlag(flags: *align(1) u32, flag: u32, on: bool) void {
+    if (on) flags.* |= flag else flags.* &= ~flag;
+}
 
 pub const Object = struct {
     raw: *c.AIOBJ,
@@ -645,6 +695,26 @@ pub const World = struct {
         // as amr_b.c ai_DecideTakeCredit finds a bank: ai_BTypesPtr[type].kind
         if (b.raw.type >= w.building_types.len) return false;
         return w.building_types[b.raw.type].kind == c.gt_GELDLEIHE;
+    }
+
+    /// Whether the master letter of the building shows the work settings: not for the classes whose letter is only a
+    /// notice (lcamt.c ai_MasterLetterWindow, its mode 0x40: ai_MasterLetterKindWindow).
+    pub fn hasWorkSettings(w: World, b: Building) bool {
+        if (b.raw.type >= w.building_types.len) return false;
+        const kind = w.building_types[b.raw.type].kind;
+        return kind != c.gt_GELDLEIHE and kind != c.gt_LAGERHAUS;
+    }
+
+    /// The character that runs the building for its owner: one of the kinds of a master or a human with a job there.
+    pub fn buildingMaster(w: World, b: Building) ?Master {
+        // as f3gmt.c gm_FindCharacterByMaster, the first in the table; that also takes a free record, which netsum.c
+        // leaves out, so its stale fields may differ between machines
+        for (w.chars) |*ch| {
+            if (CharId.of(ch.id) == null or ch.jobId == 0 or cField(ch, "bld").* != b.raw) continue;
+            const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
+            if (kind.mastersBuildings()) return .{ .raw = ch };
+        }
+        return null;
     }
 
     pub fn building(w: World, id: BuildingId) ?Building {
@@ -926,6 +996,38 @@ pub const TestWorld = struct {
         t.player_records[slot].jobByGroup[group] = job;
         t.title_groups[job] = group;
     }
+
+    /// Record i as a hired master (AICHAR_FOREMAN, as he_c.c he_RunHireMaster hires) with a job at b, and with every
+    /// bit of AICHAR.flags1b4 set, so that a test sees which of them a write touched.
+    pub fn addMaster(t: *TestWorld, i: u16, b: Building) Master {
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .jobId = job_a };
+        cField(&t.chars[i], "bld").* = b.raw;
+        const m: Master = .{ .raw = &t.chars[i] };
+        cField(m.raw, "flags1b4").* = std.math.maxInt(u32);
+        return m;
+    }
+
+    /// AICHAR_WORKER: a kind gm_FindCharacterByMaster does not take
+    pub fn makeWorker(_: *TestWorld, m: Master) void {
+        m.raw.kind = c.AICHAR_WORKER;
+    }
+
+    pub fn dropJob(_: *TestWorld, m: Master) void {
+        m.raw.jobId = 0;
+    }
+
+    pub fn freeChar(_: *TestWorld, m: Master) void {
+        m.raw.id = @backingInt(CharId.none);
+    }
+
+    pub fn masterFlags(_: *const TestWorld, m: Master) u32 {
+        return cField(m.raw, "flags1b4").*;
+    }
+
+    /// All building and character records as bytes: equal before and after shows that nothing wrote any of them.
+    pub fn buildingsAndCharsBytes(t: *const TestWorld) [@sizeOf(@FieldType(TestWorld, "buildings")) + @sizeOf(@FieldType(TestWorld, "chars"))]u8 {
+        return std.mem.toBytes(t.buildings) ++ std.mem.toBytes(t.chars);
+    }
 };
 
 // ---- tests ----------------------------------------------------------------------------------------------------
@@ -983,6 +1085,40 @@ test "the character kinds are the AICHAR_* defines" {
     try std.testing.expectEqual(fields.len, named + 2); // unknown_9, unknown_18
     try std.testing.expect(CharKind.player.isHuman() and CharKind.net_player.isHuman());
     try std.testing.expect(!CharKind.computer.isHuman());
+}
+
+test "the work orders: AI_WORK_ORDERS flags, one bit each" {
+    const fields = @typeInfo(WorkOrder).@"enum".field_names;
+    try std.testing.expectEqual(WorkOrder.count, fields.len);
+    var all: u32 = 0;
+    inline for (fields) |f| {
+        const flag = @field(WorkOrder, f).flag();
+        try std.testing.expect(std.math.isPowerOfTwo(flag));
+        try std.testing.expectEqual(0, all & flag);
+        all |= flag;
+    }
+}
+
+test "buildingMaster: a hired master, a human with a job there; not a worker, the jobless, a free record" {
+    var t: TestWorld = .{};
+    const b = t.addBuilding(0, 420, null, 100, 2);
+    const other = t.addBuilding(1, 428, null, 100, 2);
+    const w = t.world();
+    try std.testing.expectEqual(null, w.buildingMaster(b));
+    const m = t.addMaster(1, b);
+    try std.testing.expectEqual(m.raw, w.buildingMaster(b).?.raw);
+    try std.testing.expectEqual(null, w.buildingMaster(other));
+    t.makeWorker(m);
+    try std.testing.expectEqual(null, w.buildingMaster(b));
+    const p = t.addPlayer(2, 623);
+    p.raw.jobId = job_a;
+    cField(p.raw, "bld").* = b.raw;
+    try std.testing.expectEqual(p.raw, w.buildingMaster(b).?.raw);
+    const m2 = t.addMaster(3, b);
+    t.freeChar(Master{ .raw = p.raw });
+    try std.testing.expectEqual(m2.raw, w.buildingMaster(b).?.raw);
+    t.dropJob(m2);
+    try std.testing.expectEqual(null, w.buildingMaster(b));
 }
 
 test "the building types are the gb_* defines" {

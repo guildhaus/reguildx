@@ -8584,7 +8584,7 @@ int ai_OpenMasterListPage(void) {
             d2_CreateWinText(0x180, count * 0x3e + 0x14, text, d2_LastWindow);
         ai_MasterRows[count].input = d2_WinOpenInput(
             0xea, count * 0x3e + 0x14, 0x40, 0x40, 0x82, d2_LastWindow);
-        d2_SetObjValue(ai_MasterRows[count].input, 1000, 9000,
+        d2_SetObjValue(ai_MasterRows[count].input, LC_MASTER_BUDGET_MIN, LC_MASTER_BUDGET_MAX,
                        gm_ConvertMoney(bld->budget, ai_OwnPlayer));
         ai_MasterRows[count].budget =
             d2_GetObjValue(ai_MasterRows[count].input);

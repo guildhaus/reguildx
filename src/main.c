@@ -4304,11 +4304,11 @@ void main_SettleRound(unsigned short pl) {
             if (m == 0) {
               cnt++;
               cm_SendHire(c, AICHAR_FOREMAN, 0, ai_BTypesPtr[c->type].jobs[0]);
-            } else if ((m->flags1b4 & 1) == 0) {
+            } else if ((m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
               AIWORKSET ws;
 
               ws = m->workSet;
-              ws.flags |= 1;
+              ws.flags |= AI_WORK_ORDER_ACTIVE;
               cm_BeginFieldBlock(m, m->netId);
               cm_AddFieldDelta(4, 1, (char *)&m->flags1b4 - cm_FieldObject,
                                &ws);

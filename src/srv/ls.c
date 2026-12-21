@@ -272,7 +272,7 @@ int ls_ReadBuildings(VFSFILE *f) {
     } else {
       memset(&b->workSet, 0, sizeof(b->workSet));
       b->workSet.target = -1;
-      b->workSet.flags |= 1;
+      b->workSet.flags |= AI_WORK_ORDER_ACTIVE;
     }
     b->travel30 = 5000;
     b->smokeEffect = -1;

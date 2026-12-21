@@ -105,6 +105,21 @@ export fn pcmd_SetGoodsReserve(goods: ?*boundary.CObject, reserve: c_int) callco
     return issue(.{ .goods_reserve = .{ .object = o.id(), .reserve = v } });
 }
 
+export fn pcmd_SetWorkOrder(bld: ?*boundary.CBuilding, order: c_int, on: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const id = @backingInt(b.id());
+    boundary.trace("pcmd: issue work order building %d order %d on %d", @as(c_int, id), order, on);
+    const o = std.enums.fromInt(world.WorkOrder, order) orelse {
+        boundary.trace("pcmd: work order building %d not issued: not an order flag", @as(c_int, id));
+        return -1;
+    };
+    const v = std.math.cast(u1, on) orelse {
+        boundary.trace("pcmd: work order building %d not issued: neither cleared nor set", @as(c_int, id));
+        return -1;
+    };
+    return issue(.{ .work_order = .{ .building = b.id(), .order = o, .on = v != 0 } });
+}
+
 /// Sends the command as this machine's player's: the send slot, -1 before a game.
 fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;

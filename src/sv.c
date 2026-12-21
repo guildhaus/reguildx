@@ -172,15 +172,16 @@ int sv_CheckMoney(AICHAR *o, int n) {
   }
   return 1;
 }
-/* 0x520fe0, checks the character that works for the master id: when its flag +0x1b4 & 1 is set (gm_FindCharacterByMaster,
-   0x50a810) a message box with the text 0x78 (the short id) in the pergament style; 1 when shown */
+/* 0x520fe0, checks the character that works for the master id: when its flags1b4 has AI_WORK_ORDER_ACTIVE
+   (gm_FindCharacterByMaster, 0x50a810) a message box with the text 0x78 (the short id) in the pergament style; 1 when
+   shown */
 
 int sv_CheckCharacterFlag(AIBLD *id) {
   AICHAR *p;
   char buf[0x100];
 
   p = gm_FindCharacterByMaster(id);
-  if (p != 0 && (p->flags1b4 & 1) != 0) {
+  if (p != 0 && (p->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0) {
     txt_Format(buf, TXT_FEEDBACK_MEISTER_SACHE, p->id);
     sv_MessageBox((intptr_t)buf, 0x100);
     return 1;
@@ -5242,8 +5243,8 @@ void sv_HandleSelectionMouse(void) {
     sv_ClearSelection();
 }
 /* 0x52c420, marks the carts (gm_Query kind 0x1d) of every building whose master works (a kind 1 character with a
-   building whose job flag flags1b4 bit 0 is set): clears AIOBJ.cart.flags20 of each cart, then sets its bit 0 when such a
-   character's building is the cart's (AICHAR.bld id vs AIOBJ.cart.bldId) */
+   building whose flags1b4 has AI_WORK_ORDER_ACTIVE): clears AIOBJ.cart.flags20 of each cart, then sets its bit 0
+   when such a character's building is the cart's (AICHAR.bld id vs AIOBJ.cart.bldId) */
 
 void sv_MarkMasterCarts(void) {
   AIOBJ *cart;
@@ -5255,7 +5256,7 @@ void sv_MarkMasterCarts(void) {
     for (ch = ai_Chars; (intptr_t)&ch->bld < (intptr_t)&ai_Chars[768].bld;
          ch++) {
       if (ch->id != 0xffff && ch->kind == AICHAR_FOREMAN && ch->bld != 0 &&
-          ch->bld->id == cart->cart.bldId && (ch->flags1b4 & 1) != 0)
+          ch->bld->id == cart->cart.bldId && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
         cart->cart.flags20 |= 1;
     }
   }

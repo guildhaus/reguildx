@@ -1405,7 +1405,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   b->smokeEffect = -1;
   memset(&b->workSet, 0, sizeof(b->workSet));
   b->workSet.target = -1;
-  b->workSet.flags |= 1;
+  b->workSet.flags |= AI_WORK_ORDER_ACTIVE;
   AI_ZERO(b->kindData, 0x30);
   for (i = 0; i < 0x40; i++) {
     u = bt->objs[i];
@@ -1790,7 +1790,7 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
       per = gm_FindCharacterByMaster(b);
       if (per != 0) {
         per->title = 0;
-        per->flags1b4 &= ~1u;
+        per->flags1b4 &= ~AI_WORK_ORDER_ACTIVE;
         if (*p == 5 || *p == 9)
           per->bld = 0;
       }

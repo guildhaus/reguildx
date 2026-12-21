@@ -132,7 +132,7 @@ void ai_ResetJob(AICHAR *c) {
   if ((c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER) && c->jobId) {
     memset(&c->flags1b4, 0, 16);
     c->target = -1;
-    c->flags1b4 |= 1;
+    c->flags1b4 |= AI_WORK_ORDER_ACTIVE;
   }
 }
 

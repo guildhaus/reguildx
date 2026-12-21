@@ -654,6 +654,14 @@ int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]);
 #define LC_BUILD_GROUP_GUARD 7
 int lc_BuildGroupOpen(int group);
 void lc_SendConstruction(int kind, int group, struct D3OBJECT *site, const char *model);
+int lc_SendMasterHire(struct AIBLD *bld, int room); /* lcamt.c */
+/* a master's budget as the player enters it, in the player's currency (gm_ConvertMoney of AIBLD.budget): the master
+   letter's budget counter (lcamt.c ai_ShowWorkSettingsPage) and the masters page of the statistics (lcdom.c) */
+#define LC_MASTER_BUDGET_MIN 1000
+#define LC_MASTER_BUDGET_MAX 9000
+/* the weight factor of a production setting in percent (G8SETTAIL.factor * 100): the master letter's slider */
+#define LC_SETTING_FACTOR_MIN 0x32
+#define LC_SETTING_FACTOR_MAX 0x96
 int ai_InventoryHas(struct AICHAR *ch, int id);              /* 0x5ba6b0 */
 void ai_ObjectAngle(void *out_, struct D3OBJECT *plot);      /* 0x58fd90 */
 void ai_ObjectPosition(struct D3VECTOR *out,

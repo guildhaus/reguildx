@@ -517,7 +517,7 @@ void he_RunProduktion(AIJOB *ev) {
           if (rec->job == ev)
             worker = rec;
         }
-        if (worker != 0 && (master == 0 || (master->flags1b4 & 1) == 0) &&
+        if (worker != 0 && (master == 0 || (master->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) &&
             p->productionLacking == 0) {
           gm_FindById(0, &store, 0, p->productionStore);
           mainObj = gm_BuildingMainObject(bld);
@@ -564,7 +564,7 @@ void he_RunProduktion(AIJOB *ev) {
               ai_Chars[bld->owner].kind == AICHAR_NETPLAYER) {
             news = 0x5f1;
             master = gm_FindCharacterByMaster(bld);
-            if (master != 0 && (master->flags1b4 & 1))
+            if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE))
               news = 0x60d;
             if (name[0] != 0)
               he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, ev->id, text,
@@ -727,7 +727,7 @@ void he_RunProduktion(AIJOB *ev) {
         AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       news = 0x5f1;
       master = gm_FindCharacterByMaster(bld);
-      if (master != 0 && (master->flags1b4 & 1))
+      if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE))
         news = 0x60d;
       if (mainObj != 0)
         he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0,

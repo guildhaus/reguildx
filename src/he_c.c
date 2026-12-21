@@ -481,7 +481,7 @@ void he_AllocObjectUpgrade(AIJOB *e) {
    building frees the event. Stage 2 waits for the slot and its object: a grave (0x1f9 / 0x1fd / 0x201) opens a
    grave order of the size 1 / 2 / 3 for the building's owner (gv_OrderOpenSize), a 0x12d sends the message 0x2a
    to the player character; an owner of the kind 6 (a player character) gets the news 0x606 (0x60b when the
-   building's master is a kind 1 character with flags1b4 bit 0 and notify is set): the text 0x1c2b with the
+   building's master is a kind 1 character with AI_WORK_ORDER_ACTIVE and notify is set): the text 0x1c2b with the
    quick jump to "ob_<NAME>" of the good while the object is still in the building (not a 0xfd), else 0x1c2d;
    the object gets the bits 0xa0. Then the sys message 4 (the building, the object's id) and the event is freed */
 void he_RunObjectUpgrade(AIJOB *e) {
@@ -548,7 +548,7 @@ void he_RunObjectUpgrade(AIJOB *e) {
         if (ai_BTypesPtr[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
-          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & 1) != 0 &&
+          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
               s->saleNotify != 0)
             tid = 0x60b;
         }
@@ -564,7 +564,7 @@ void he_RunObjectUpgrade(AIJOB *e) {
         if (ai_BTypesPtr[b->type].kind != gt_GEFAENGNIS) {
           AICHAR *m = gm_FindCharacterByMaster(b);
 
-          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & 1) != 0 &&
+          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0 &&
               s->saleNotify != 0)
             tid = 0x60b;
         }
@@ -605,7 +605,7 @@ void he_AllocHire(AIJOB *ev) {
    (person) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
    stage 3 an hour later. Stage 3 serves one: the customer pays the job cost (cm_SendMoveGoodsUnchecked) to the
    event's character, whose player record counts it (AIFIN.customerPaid), a player character (kind 6 / 7)
-   gets the news 0x1bab (0x60c when the building's master is a character with flags1b4 bit 0, else 0x5f2); with
+   gets the news 0x1bab (0x60c when the building's master is a character with AI_WORK_ORDER_ACTIVE, else 0x5f2); with
    customers left stage 1 again after 30 .. 39 minutes, else the event is freed */
 void he_RunHireWorker(AIJOB *e) {
   AIJOB *c = e;
@@ -688,7 +688,7 @@ void he_RunHireWorker(AIJOB *e) {
         if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
           m = gm_FindCharacterByMaster(b);
           txt_Format(text, TXT_NEV_ARBEITER_PLUS, cost, p->id, b);
-          if (m != 0 && (m->flags1b4 & 1) != 0)
+          if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
             he_MessageBoxQuickjump(ai_Chars[e->chr].netId, b->id, text, 0,
                                    0x60c, b->id, c->customersTarget, 0,
                                    "_NACHRICHTEN_HS_00");
@@ -1949,7 +1949,7 @@ void he_RunMessageBox(AIJOB *e) {
    kind (lvl1c) while add1c lasts, then of the second (lvl1d) while add1d lasts, each only below the building
    type's limit (AIBTYPE.min0 / min1; an object of type 0x116 has max116 for both), as a field delta of 1. Both
    counts done: the news 0x1bba (the building) goes to the event's character with the quick jump to the
-   building's main object (icon 0x5f6, 0x60b for a master's character with flags1b4 bit 0) and the event is freed;
+   building's main object (icon 0x5f6, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE) and the event is freed;
    else the next round is due in 15 minutes. Stages -2 / -1 free the event */
 void he_RunSlotOrder(AIJOB *e) {
   AIJOB *s = e;
@@ -2003,7 +2003,7 @@ void he_RunSlotOrder(AIJOB *e) {
       if (b == 0)
         break;
       m = gm_FindCharacterByMaster(b);
-      if (m != 0 && (m->flags1b4 & 1) != 0)
+      if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
         tid = 0x60b;
       q = gm_BuildingMainObject(b);
       txt_Format(text, TXT_NEV_LAGER_SLOT, b);
@@ -2040,7 +2040,7 @@ void he_AllocSlotOrderStore(AIJOB *e) {
    text "Wrong LagerID" and the event is freed) gets one more unit of capacity (AIOBJ.count + 1, a field delta of
    4 bytes); while rounds are left the next one is due in 15 minutes, after the last the news 0x1bbb (the event's
    building, AIJOB.from) goes to the event's character with the quick jump to the building's main object (icon
-   0x606, 0x60b for a master's character with flags1b4 bit 0) and the event is freed. Stages -2 / -1 free the
+   0x606, 0x60b for a master's character with AI_WORK_ORDER_ACTIVE) and the event is freed. Stages -2 / -1 free the
    event */
 void he_RunStoreExtension(AIJOB *e) {
   AIJOB *x = e;
@@ -2069,7 +2069,7 @@ void he_RunStoreExtension(AIJOB *e) {
         if (b == 0)
           break;
         m = gm_FindCharacterByMaster(b);
-        if (m != 0 && (m->flags1b4 & 1) != 0)
+        if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
           tid = 0x60b;
         q = gm_BuildingMainObject(b);
         txt_Format(text, TXT_NEV_LAGER_KAPAZITAET, b);
@@ -2132,7 +2132,7 @@ void he_AllocHerbGathering(AIJOB *e) {
    ((9 + random 6) per gatherer, times 1 + the building's skill 0x1e (type kind ' ') or 0xb / 90, halved in season 3
    without the building's flag 0x2000) goes into the building's store object 0x2a (gm_FreeCapacity, sold to the
    own player by cm_SendExSellObject); the news 0x1802 + 0x1803 (or 0x1804 for nothing) goes to the character of
-   kind 6 / 7 unless its master has flags1b4 bit 0. Stages -2 / -1 send the gatherers back and free the event */
+   kind 6 / 7 unless its master has AI_WORK_ORDER_ACTIVE. Stages -2 / -1 send the gatherers back and free the event */
 void he_RunHerbGathering(AIJOB *e) {
   AIJOB *h = e;
   AIBLD *nearest;
@@ -2278,7 +2278,7 @@ void he_RunHerbGathering(AIJOB *e) {
                      h->herbsGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
           strcat(text, line);
           if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
-              (m == 0 || (m->flags1b4 & 1) == 0))
+              (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
             he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
                                    b->id, h->herbsRoom, 0, 0);
           break;
@@ -2286,7 +2286,7 @@ void he_RunHerbGathering(AIJOB *e) {
         txt_Format(text, TXT_MN_KRAEUTER_EVENT_GEFUNDEN_KEIN_PLATZ,
                    TXT_MN_KRAEUTER_INFOZEILE, b);
         if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
-            (m == 0 || (m->flags1b4 & 1) == 0))
+            (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
           he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
                                  b->id, h->herbsRoom, 0, 0);
         break;
@@ -2388,7 +2388,7 @@ void he_RunAnimalHunt(AIJOB *e) {
                  h->huntGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       strcat(text, line);
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
-          (m == 0 || (m->flags1b4 & 1) == 0)) {
+          (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0)) {
         if (q != 0) {
           he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
                                  b->id, -1, 0, 0);
@@ -2453,7 +2453,7 @@ void he_AllocStudy(AIJOB *e) {
    the event's building (AIJOB.from) the event is freed. Else the working minutes since the clock60
    (gm_WorkMinutesBetween; up to the latest end, which also ends the stage) give the gain
    minutes / 30 * 8 * (1 + the building's skill 0xc / 100), divided by 1 + the skill / 252 and capped at 252, sent as
-   a field delta of the skill byte. Stage 1: unless the building's master has flags1b4 bit 0, the news 0x1bc8 (the
+   a field delta of the skill byte. Stage 1: unless the building's master has AI_WORK_ORDER_ACTIVE, the news 0x1bc8 (the
    character, the building) goes to the event's character with the quick jump to the building's room (object 0x60
    of a type kind 4, 0x145 of kind 0x13, else gm_GetGebaeudeHauptraum; none: no news) and "_NACHRICHTEN_HS_81";
    the character leaves the group and the event is freed. Stages -2 / -1 free the event */
@@ -2505,7 +2505,7 @@ void he_RunStudy(AIJOB *e) {
     if (b == 0 || c == 0)
       break;
     m = gm_FindCharacterByMaster(b);
-    if (m == 0 || (m->flags1b4 & 1) == 0) {
+    if (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
       q = 0;
       bt = &ai_BTypesPtr[b->type];
       if (bt->kind == gt_DIEBESGILDE)
@@ -3549,7 +3549,7 @@ void he_AllocRepair(AIJOB *e) {
    points left and added to the building's state (gm_ChangeBuildingState). Points left: the clocks restart and it is
    due in 10 minutes. Done: the event's character (a player) gets the news 0x17cb with the building type's name
    (the text 0x48e + 14 * type; "_NACHRICHTEN_HS_68"; the news 0x60b when the building's master is a kind 1
-   character with flags1b4 bit 0, else 0x5f6) and the stage is -1. Stages -2 / -1 clear the building's 0x5a mark
+   character with AI_WORK_ORDER_ACTIVE, else 0x5f6) and the stage is -1. Stages -2 / -1 clear the building's 0x5a mark
    4 and free the event */
 void he_RunRepair(AIJOB *e) {
   AIJOB *r = e;
@@ -3574,7 +3574,7 @@ void he_RunRepair(AIJOB *e) {
     }
     news = 0x5f6;
     m = gm_FindCharacterByMaster(b);
-    if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & 1) != 0)
+    if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
       news = 0x60b;
     txt_Format(text, TXT_MN_GEBAEUDE_RENOVIEREN_FB_FERTIG,
                TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14);
@@ -3630,7 +3630,7 @@ void he_AllocUpgrade(AIJOB *e) {
 }
 /* 0x55b830, the run handler of the building event 0x1e (allocated by he_AllocUpgrade). Stage 0: without the
    building (AIJOB.bldId) the event is freed; a player's event character (kind 6) gets the news 0x17e7 about the
-   building ("_NACHRICHTEN_HS_51"; the news 0x60b when the building's master has flags1b4 bit 0, else 0x5f6); for
+   building ("_NACHRICHTEN_HS_51"; the news 0x60b when the building's master has AI_WORK_ORDER_ACTIVE, else 0x5f6); for
    an event character of the kind 5 / 6 every other player gets the news 0x1c32 with the type's text 0x49c + 14 *
    type ("_NACHRICHTEN_HS_52"); the message 0x3a (cm_SendUpgradeDone) goes out for the building, its 0x5a mark 0x40 is
    cleared and the event freed. Stages -2 / -1 clear the mark and free the event */
@@ -3646,7 +3646,7 @@ void he_RunUpgrade(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->bldId);
     if (b != 0) {
       m = gm_FindCharacterByMaster(b);
-      if (m != 0 && (m->flags1b4 & 1) != 0)
+      if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
         news = 0x60b;
       me = &ai_Chars[e->chr];
       if (me->kind == AICHAR_PLAYER) {
@@ -3705,8 +3705,8 @@ void he_AllocRoomUpgrade(AIJOB *e) {
    mark 0x80). Stage 0: the building (when found) makes one piece of the good for the own player
    (cm_SendExSellObject) and its mark 0x80 is cleared; stage 1: the event character gets the news 0x1c2b about the
    good's object in the building ("_NACHRICHTEN_HS_53"; 0x60b when the building is no kind 6 and its master is a
-   kind 1 character with flags1b4 bit 0, else 0x606), a home type sends the sys message 4 (HESOLDMSG: the building,
-   its object of key 4 = 2), and the event is freed. Stages -2 / -1 clear the mark and free the event */
+   kind 1 character with AI_WORK_ORDER_ACTIVE, else 0x606), a home type sends the sys message 4 (HESOLDMSG: the
+   building, its object of key 4 = 2), and the event is freed. Stages -2 / -1 clear the mark and free the event */
 
 void he_RunRoomUpgrade(AIJOB *e) {
   AIJOB *g = e;
@@ -3738,7 +3738,7 @@ void he_RunRoomUpgrade(AIJOB *e) {
                    b, g->upgradeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
         if (bt->kind != gt_GEFAENGNIS) {
           m = gm_FindCharacterByMaster(b);
-          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & 1) != 0)
+          if (m != 0 && m->kind == AICHAR_FOREMAN && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
             news = 0x60b;
         }
         he_MessageBoxQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId,
@@ -5957,7 +5957,7 @@ void he_RunRansom(AIJOB *ev) {
     txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_ENTFUEHRT,
                &x->ransomSince);
     he_ShowNews(victim->netId, victim->netId, text, 0, 0x5f0, 0);
-    if (payer == 0 || !(payer->flags1b4 & 1))
+    if (payer == 0 || !(payer->flags1b4 & AI_WORK_ORDER_ACTIVE))
       return;
     if (victim->heldRounds >= 4)
       share = 0.1f;
@@ -6616,7 +6616,7 @@ void he_RunBuildingSpying(AIJOB *ev) {
     }
     if (AICHAR_IS_HUMAN(master->kind)) {
       p = gm_FindCharacterByMaster(g);
-      if (spy != 0 && (p == 0 || (p->flags1b4 & 1) == 0)) {
+      if (spy != 0 && (p == 0 || (p->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0)) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_SPIONAGE_EVENT_SPIELERVERSUCH_GELUNGEN,
                    spy->id, owner->id, b);
