@@ -52,32 +52,24 @@ export fn pcmd_Arrived(msg: *const boundary.CSysMessage) callconv(.c) c_int {
         boundary.trace("pcmd: command %d by %u refused: %s", @as(c_int, h.kind), @as(c_uint, h.issuer), @errorName(err).ptr);
         return boundary.slot_refused;
     };
-    const issuer: c_uint = @backingInt(m.issuer);
     const w = world.World.game();
     const effect = apply.apply(&w, m.issuer, m.command) catch |err| {
         switch (m.command) {
-            .labour => |l| boundary.trace("pcmd: labour by %u building %d refused: %s", issuer, @as(c_int, @backingInt(l.building)), @errorName(err).ptr),
-            .rename_building => |r| boundary.trace("pcmd: rename by %u building %d refused: %s", issuer, @as(c_int, @backingInt(r.building)), @errorName(err).ptr),
+            inline else => |c| traceLine(c, "writeRefused", .{ m.issuer, err }),
         }
         return boundary.slot_refused;
     };
-    switch (effect) {
-        .labour => |e| {
-            const b = e.building;
-            const owner: c_uint = if (b.owner()) |o| @backingInt(o) else 0xffff;
-            const btype: [*:0]const u8 = if (b.buildingType()) |t| @tagName(t) else "?";
-            const changed = e.wage != b.wageRate() or e.treatment != b.treatment();
-            boundary.trace("pcmd: labour by %u building %d (%s, owner %u): wage %d -> %d, treatment %d -> %d%s", issuer, @as(c_int, @backingInt(b.id())), btype, owner, @as(c_int, e.wage), @as(c_int, b.wageRate()), @as(c_int, e.treatment), @as(c_int, b.treatment()), @as([*:0]const u8, if (changed) "" else " (unchanged)"));
-        },
-        .rename_building => |e| {
-            const b = e.building;
-            const master: c_uint = if (b.master()) |o| @backingInt(o) else 0xffff;
-            const btype: [*:0]const u8 = if (b.buildingType()) |t| @tagName(t) else "?";
-            const before = e.before.slice();
-            const after = b.name();
-            const changed = !std.mem.eql(u8, before, after.slice());
-            boundary.trace("pcmd: rename by %u building %d (%s, master %u): name \"%.*s\" -> \"%.*s\"%s", issuer, @as(c_int, @backingInt(b.id())), btype, master, @as(c_int, @intCast(before.len)), before.ptr, @as(c_int, @intCast(after.len)), after.slice().ptr, @as([*:0]const u8, if (changed) "" else " (unchanged)"));
-        },
+    switch (m.command) {
+        inline else => |c, k| traceLine(c, "writeApplied", .{ m.issuer, @field(effect, @tagName(k)) }),
     }
     return boundary.slot_done;
+}
+
+/// The command's trace line (its function write, with args after the command), cut at the buffer's end.
+fn traceLine(c: anytype, comptime write: []const u8, args: anytype) void {
+    var buf: [512]u8 = undefined;
+    var out: std.Io.Writer = .fixed(buf[0 .. buf.len - 1]);
+    @call(.auto, @field(@TypeOf(c), write), .{c} ++ args ++ .{&out}) catch {};
+    buf[out.end] = 0;
+    boundary.trace("%s", &buf);
 }

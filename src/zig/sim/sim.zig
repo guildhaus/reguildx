@@ -5,10 +5,12 @@ pub const world = @import("world.zig");
 pub const command = @import("command.zig");
 pub const apply = @import("apply.zig");
 pub const boundary = @import("boundary.zig");
+pub const wire = @import("wire.zig");
 
 test {
     _ = world;
     _ = command;
     _ = apply;
     _ = boundary;
+    _ = wire;
 }
