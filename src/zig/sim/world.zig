@@ -8,7 +8,6 @@ const builtin = @import("builtin");
 const c = @import("game_c");
 
 pub const BuildingId = enum(i32) { _ };
-/// The same on every machine.
 pub const NetId = enum(u32) { _ };
 pub const BuildingType = enum(u8) {
     // AIBLD.type: 1 .. 87 in order, as the gb_* defines of ai_types.h (cName, checked by a test); gb_NULL (0) is a
@@ -266,37 +265,29 @@ pub const CharId = enum(u16) {
     }
 };
 
-/// A building's wage, in percent of the job wages.
 pub const Wage = struct {
-    /// Built only by fromInt and clamp.
     percent: u8,
 
-    // the personnel book's wage slider (lcdom.c ai_PersonnelBook)
     pub const min: Wage = .{ .percent = 50 };
     pub const max: Wage = .{ .percent = 150 };
 
-    /// Null out of the range.
     pub fn fromInt(v: i32) ?Wage {
         if (v < min.percent or v > max.percent) return null;
         return .{ .percent = @intCast(v) };
     }
 
-    /// The nearest wage.
     pub fn clamp(v: i32) Wage {
         return .{ .percent = @intCast(std.math.clamp(v, min.percent, max.percent)) };
     }
 };
 
-/// How a building treats its workers, the personnel book's list.
 pub const Treatment = enum(u3) {
-    // the list's texts, TXT_MN_PERSONALBUCH_BEHANDLUNG + 0 .. 4: "sehr lasch" .. "unmenschlich"
     very_lax = 0,
     lax,
     normal,
     strict,
     inhuman,
 
-    /// The nearest value.
     pub fn clamp(v: i32) Treatment {
         const first = @backingInt(Treatment.very_lax);
         const last = @backingInt(Treatment.inhuman);
@@ -304,22 +295,16 @@ pub const Treatment = enum(u3) {
     }
 };
 
-/// A name a player gives a building: at most max_len bytes of the game's text encoding (Windows-1252), no control
-/// characters (below 32, 127); empty is a name.
 pub const BuildingName = struct {
-    /// Built only by fromBytes; the bytes after the name are 0.
-    bytes: [max_len]u8,
+    bytes: [stored_name_len]u8,
     len: u8,
 
-    // the building window's name input (lcdom.c ai_BuildingWindow)
     pub const max_len = 16;
 
     comptime {
-        // the name and its terminating 0 fit the record's field
         std.debug.assert(max_len < stored_name_len);
     }
 
-    /// Null when too long or with a byte that is not allowed.
     pub fn fromBytes(s: []const u8) ?BuildingName {
         if (s.len > max_len) return null;
         for (s) |ch| if (!isAllowed(ch)) return null;
@@ -337,18 +322,7 @@ pub const BuildingName = struct {
     }
 };
 
-// AIBLD.name with its terminating 0
 const stored_name_len = @typeInfo(@FieldType(c.AIBLD, "name")).array.len;
-
-/// A building's name as stored, copied: a save game may hold any bytes, the end too.
-pub const StoredName = struct {
-    bytes: [stored_name_len]u8,
-    len: u8,
-
-    pub fn slice(n: *const StoredName) []const u8 {
-        return n.bytes[0..n.len];
-    }
-};
 
 pub const max_buildings = c.AI_MAX_BUILDINGS;
 pub const max_chars = c.AI_MAX_CHARS;
@@ -363,7 +337,6 @@ comptime {
     }
 }
 
-/// A used building record.
 pub const Building = struct {
     raw: *c.AIBLD,
 
@@ -371,7 +344,6 @@ pub const Building = struct {
         return @fromBackingInt(@intCast(b.raw.id));
     }
 
-    /// Null for a value that is no type: a save game or message may hold any value.
     pub fn buildingType(b: Building) ?BuildingType {
         return std.enums.fromInt(BuildingType, b.raw.type);
     }
@@ -381,37 +353,27 @@ pub const Building = struct {
     }
 
     pub fn isOwnedBy(b: Building, p: Player) bool {
-        // AIBLD.owner == AICHAR.id, as the game tests the player's own building (bld->owner == ai_PlayerId,
-        // gm_PermissionBits' owner case)
         return b.owner() == p.id();
     }
 
-    /// The character that holds the building: it names and sells it, a buyer becomes it. Mostly the owner too; the
-    /// sale of a building whose owner is another character hands over only the master.
     pub fn master(b: Building) ?CharId {
-        // AIBLD.masterId; set with the owner by gm_AssignBuilding (cm.c cm_ExOwnership), he.c's buy offer passes
-        // no owner when the two differ
         return CharId.of(b.raw.masterId);
     }
 
     pub fn isMasteredBy(b: Building, p: Player) bool {
-        // as the building window tests it (bld->masterId == ai_PlayerId, lcdom.c ai_BuildingWindow)
         return b.master() == p.id();
     }
 
-    /// To the first 0, or the whole field when it has none.
-    pub fn name(b: Building) StoredName {
+    pub fn name(b: Building) BuildingName {
         const len = std.mem.indexOfScalar(u8, &b.raw.name, 0) orelse stored_name_len;
         return .{ .bytes = b.raw.name, .len = @intCast(len) };
     }
 
-    /// The rest of the field is cleared.
     pub fn setName(b: Building, n: BuildingName) void {
         b.raw.name = @splat(0);
         @memcpy(b.raw.name[0..n.len], n.slice());
     }
 
-    /// The wage, in percent of the job wages. As stored: a save game may hold any value.
     pub fn wageRate(b: Building) i32 {
         return b.raw.wageRate;
     }
@@ -420,7 +382,6 @@ pub const Building = struct {
         b.raw.wageRate = v.percent;
     }
 
-    /// The workers' treatment, an index into the personnel book's list. As stored.
     pub fn treatment(b: Building) i32 {
         return b.raw.workRate;
     }
@@ -430,7 +391,6 @@ pub const Building = struct {
     }
 };
 
-/// A human player's character record.
 pub const Player = struct {
     raw: *c.AICHAR,
 
@@ -444,30 +404,23 @@ pub const Player = struct {
 };
 
 pub const World = struct {
-    /// used or not
     buildings: []c.AIBLD,
-    /// used or not
     chars: []c.AICHAR,
 
-    /// No buildings before a game.
     pub fn game() World {
-        // ai_lpBuildings is null before a game
         return .{
             .buildings = if (c.ai_lpBuildings == null) &.{} else c.ai_lpBuildings[0..max_buildings],
             .chars = &c.ai_Chars,
         };
     }
 
-    /// The used building with the id, the first by index.
     pub fn building(w: World, id: BuildingId) ?Building {
-        // as gm_FindBuildingById: a record is used when its type is not 0
         for (w.buildings) |*b| {
             if (b.type != 0 and b.id == @backingInt(id)) return .{ .raw = b };
         }
         return null;
     }
 
-    /// The human player with the network id, the first by index.
     pub fn player(w: World, net_id: NetId) ?Player {
         for (w.chars) |*ch| {
             if (CharId.of(ch.id) == null or ch.netId != @backingInt(net_id)) continue;
@@ -688,7 +641,7 @@ test "BuildingName: up to 16 bytes, no control characters" {
     inline for (.{ "a\x00b", "\t", "a\nb", "\x1f", "\x7f" }) |s|
         try std.testing.expectEqual(null, BuildingName.fromBytes(s));
     const n = BuildingName.fromBytes("Haus").?;
-    try std.testing.expectEqualSlices(u8, &@as([12]u8, @splat(0)), n.bytes[4..]);
+    try std.testing.expectEqualSlices(u8, &@as([stored_name_len - 4]u8, @splat(0)), n.bytes[4..]);
 }
 
 test "building handle: master, name" {

@@ -35,7 +35,7 @@ pub const Effect = union(enum) {
     },
     rename_building: struct {
         building: world.Building,
-        before: world.StoredName,
+        before: world.BuildingName,
     },
 };
 
