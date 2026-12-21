@@ -1008,8 +1008,8 @@ static int srv_KeepsRefusal(int type) {
   return 0;
 }
 
-/* the port's: a group (CMMSG_GROUP_BEGIN .. _END) runs together, so one message whose refusal holds (srv_KeepsRefusal) keeps the
-   server's check of the whole group (cm_CheckGroup) */
+/* the port's: a group (CMMSG_GROUP_BEGIN .. _END) runs together, so one message whose refusal holds
+   (srv_KeepsRefusal) keeps the server's check of the whole group (cm_CheckGroup) */
 static int srv_GroupKeepsRefusal(const G17MSG *grp) {
   const G17MSG *p;
 
