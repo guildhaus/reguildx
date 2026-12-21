@@ -1982,13 +1982,18 @@ void he_RunConstruction(AIJOB *e) {
         }
         memset(u.msg, 0, sizeof(u.msg));
         cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
+        /* the port's: the owner moves in by a message (cm_SendBoss, as the building window's boss button), sent
+           here by the event's owner; the original set bld2 and called gm_MoveIntoHome on every machine when its own
+           copy of the event ended, and the copies end apart, as stage 6 waits for the placing scripts, which run by
+           frames. A lodging (only gb_ARBEITERUNTERKUNFT .. _GROSS have room in ord_KindTable) is gm_MoveIntoHome's
+           case: cm_ExSetHome checks its room on arrival. */
+        if (bld->type >= gb_HAUS && bld->type <= gb_PALAZZO) {
+          home = ai_Chars[bld->owner].bld2;
+          if (home == 0 || home->type <= bld->type)
+            cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
+        } else if (ai_BTypesPtr[bld->type].kind == gt_PERSONALWOHNUNG)
+          cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
       }
-      if (bld->type >= 4 && bld->type <= 7) {
-        home = ai_Chars[bld->owner].bld2;
-        if (home == 0 || home->type <= bld->type)
-          ai_Chars[bld->owner].bld2 = bld;
-      }
-      gm_MoveIntoHome(&ai_Chars[bld->owner], bld);
       d3if_SelectScene(scene, 1);
       e->text = 0;
       he_FreeEvent(e);

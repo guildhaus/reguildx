@@ -39,6 +39,7 @@
 #include "d3_engine.h"
 #include "menu.h"
 #include "net.h"
+#include "simrng.h" /* the port's: the simulation's generator */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -349,6 +350,9 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
 
   bt = &ai_BTypesPtr[bld->type];
   if (bt->kind == gt_FRIEDHOF && bt->level >= 1 && bt->level <= 3) {
+    /* the port's: the dead draw from the simulation's generator (simrng.h), not rand(): every machine buries them,
+       in the handlers of the building's creation and of the grave order 6, and a raised dead takes its names, sex
+       and skills from its grave (gv_RaiseDead) */
     for (i = 0; i < n; i++) {
       e = gv_FindEntry(0, bld, 0, gv_EntryIsFree, 0);
       if (e == 0)
@@ -361,17 +365,17 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
       e->b0c = 0xff;
       for (k = 0; k < 5; k++)
         e->grave->traits[k] =
-            (unsigned char)(int)((float)util_Random(8) * 21.0f + 42.0f);
-      e->grave->v2c = util_Random(9) + 1;
-      e->grave->v30 = util_Random(2) + 1;
-      e->grave->nameId = util_Random(0x5e) + 1;
-      e->grave->year = ai_Time_rec.year - util_Random(4) - 1;
-      e->grave->sex = util_Random(2);
+            (unsigned char)(int)((float)simrng_Random(8) * 21.0f + 42.0f);
+      e->grave->v2c = simrng_Random(9) + 1;
+      e->grave->v30 = simrng_Random(2) + 1;
+      e->grave->nameId = simrng_Random(0x5e) + 1;
+      e->grave->year = ai_Time_rec.year - simrng_Random(4) - 1;
+      e->grave->sex = simrng_Random(2);
       strncpy(e->grave->family,
-              txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)], 0xf);
+              txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + simrng_Random(0x95)], 0xf);
       rec = gm_NameRecord(e->grave->sex, e->grave->nameId);
       e->grave->icon = 0xff;
-      r = util_Random(4);
+      r = simrng_Random(4);
       k = 4;
       do { /* one of the record's four words +0x34 that is set, from a random one */
         if (rec->heads[r] != 0xff) {
@@ -383,10 +387,10 @@ int gv_BuryNewDead(AIBLD *bld, int n) {
       } while (k != 0);
       if (e->grave->sex == 0)
         strncpy(e->grave->first,
-                txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)], 0xf);
+                txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + simrng_Random(0xbf)], 0xf);
       else
         strncpy(e->grave->first,
-                txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)], 0xf);
+                txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + simrng_Random(0x70)], 0xf);
     }
     return i;
   }
