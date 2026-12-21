@@ -57,6 +57,20 @@ static AIBLD *tp_OwnBuilding(int type, int n) {
   return 0;
 }
 
+static AIBLD *tp_AnyBuilding(int type, int n) {
+  int i;
+
+  if (ai_lpBuildings == 0)
+    return 0;
+  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
+    if (ai_lpBuildings[i].type == gb_NULL || (int)ai_lpBuildings[i].type != type)
+      continue;
+    if (n-- == 0)
+      return &ai_lpBuildings[i];
+  }
+  return 0;
+}
+
 static AIOBJ *tp_Cart(const AIBLD *b, int k) {
   AIOBJ *o;
 
@@ -113,6 +127,18 @@ static void tp_Run(const TPSTEP *st) {
     }
     netsum_Trace("testplayer: \"%s\" (object %d, escort %d)", line, cart->objId, cart->cart.escort);
     pcmd_SetCartEscort(cart, st->args[3]);
+    return;
+  case TP_PATROL:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    cart = b != 0 ? tp_Cart(b, st->args[2]) : 0;
+    if (cart == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no cart %d at a building %d.%d", line, st->args[2], st->args[0],
+                   st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d, level %d)", line, b->id, b->owner, cart->objId,
+                 cart->cart.patrolLevel);
+    pcmd_SetCartPatrolLevel(cart, st->args[3]);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

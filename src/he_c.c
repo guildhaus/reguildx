@@ -8639,7 +8639,7 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   AIBLD *at;
   int n; /* the goods to refill, then the next route point */
   int count;
-  int waits[5];
+  int waits[AI_CART_PATROL_LEVELS];
   float price;
 
   if (c->cart.job24 != 0)

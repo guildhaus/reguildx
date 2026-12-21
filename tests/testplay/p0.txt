@@ -5,7 +5,11 @@
 # refused (player 1 bears it; the computers bear the other six), the CREST 0 applied unchanged (its own); the FEES
 # 4.0 is refused (the residence is no bank), the FEES 15.0 skipped (the player owns no bank, building type 15); the
 # INTEREST 4.0 is refused (no bank), the INTEREST 15.0 skipped (no bank); the ESCORT lines skipped (a residence
-# has no cart: f3init.c init_OpenBuilding gives none to the homes, and the player owns no other building)
+# has no cart: f3init.c init_OpenBuilding gives none to the homes, and the player owns no other building); the PATROL
+# 41.0 is refused (a computer's cart: the player owns no cart; early, while the cart is still at its building), the
+# PATROL 41.0 to 5 not issued (no patrol level), the PATROL 4.0 skipped (no cart at a residence)
+year 0 06:40 PATROL 41.0 0 4
+year 0 06:50 PATROL 41.0 0 5
 year 0 07:00 WAGE 4.0 120
 year 0 09:00 TREATMENT 4.0 4
 year 0 10:00 WAGE 99.3 80
@@ -23,5 +27,6 @@ year 0 14:50 INTEREST 15.0 12
 year 0 14:55 ESCORT 4.0 0 1
 year 0 14:58 ESCORT 41.0 0 2
 year 0 15:00 TREATMENT 4.0 0
+year 0 15:30 PATROL 4.0 0 1
 year 1 08:00 WAGE 4.0 150
 year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\""

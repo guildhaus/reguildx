@@ -16,7 +16,9 @@
 //! The time is the game clock (ai_Time_rec, as the checksum log prints it): a command is issued at the first clock
 //! minute at or after it. The commands are semantic, the player's intent, never raw messages, and name things by what
 //! stays the same between runs and builds: a building as `<type>.<n>`, the player's own n-th building (from 0, in the
-//! building table's order) of the building type <type> (AIBLD.type), not by its id. Names match in any case.
+//! building table's order) of the building type <type> (AIBLD.type), not by its id; where a command says "of any
+//! owner", the n-th of all buildings of the type, so that a script can try what the game offers its owner only.
+//! Names match in any case.
 //!
 //!   WAGE <type>.<n> <percent>      the wage of the building, 50 .. 150 (the personnel book's slider)
 //!   TREATMENT <type>.<n> <value>   its workers' treatment, 0 very lax .. 4 inhuman (the personnel book's list)
@@ -28,6 +30,8 @@
 //!                                  lender's credit release window)
 //!   ESCORT <type>.<n> <k> <kind>   the escort kind of the building's k-th cart (from 0, in its object list's order),
 //!                                  0 .. AI_CART_ESCORTS - 1 (the transport window's escort picture)
+//!   PATROL <type>.<n> <k> <level>  the patrol level of the k-th cart of the building of any owner, 0 ..
+//!                                  AI_CART_PATROL_LEVELS - 1 (the route settings' slider)
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -41,6 +45,7 @@
 //!   year 0 14:00 FEES 15.0 5 10
 //!   year 0 14:30 INTEREST 15.0 12
 //!   year 0 15:00 ESCORT 41.0 0 2
+//!   year 0 15:30 PATROL 41.0 0 4
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -50,8 +55,8 @@
 
 const std = @import("std");
 
-/// An argument kind: 'b' a building reference <type>.<n> (two values), 'v' an integer, 't' a text (Step.text, at most
-/// one a command).
+/// An argument kind: 'b' a building reference <type>.<n> (two values), 'a' one of any owner, 'v' an integer, 't' a
+/// text (Step.text, at most one a command).
 pub const Command = struct { name: []const u8, sig: []const u8 };
 
 /// the commands; a step's cmd is the index + 1
@@ -63,6 +68,7 @@ pub const commands = [_]Command{
     .{ .name = "FEES", .sig = "bvv" },
     .{ .name = "INTEREST", .sig = "bv" },
     .{ .name = "ESCORT", .sig = "bvv" },
+    .{ .name = "PATROL", .sig = "avv" },
 };
 
 pub const max_steps = 256;
@@ -157,7 +163,7 @@ pub const Script = struct {
             }
             const a = t.next() orelse return error.MissingArgument;
             switch (kind) {
-                'b' => {
+                'b', 'a' => {
                     const dot = std.mem.indexOfScalar(u8, a, '.') orelse return error.BadArgument;
                     step.args[@intCast(step.nargs)] = std.fmt.parseInt(c_int, a[0..dot], 10) catch return error.BadArgument;
                     step.args[@intCast(step.nargs + 1)] = std.fmt.parseInt(c_int, a[dot + 1 ..], 10) catch return error.BadArgument;
@@ -226,7 +232,7 @@ pub fn format(buf: []u8, step: Step) ![]u8 {
     var i: usize = 0;
     for (cmd.sig) |kind| {
         switch (kind) {
-            'b' => {
+            'b', 'a' => {
                 try w.print(" {d}.{d}", .{ step.args[i], step.args[i + 1] });
                 i += 2;
             },
@@ -293,7 +299,16 @@ test "a formatted step parses back to itself" {
     const line = try format(&buf, step);
     try std.testing.expectEqualStrings("year 2 07:05 WAGE 4.1 135", line);
     try std.testing.expectEqual(step, try Script.parseLine(line));
-    try std.testing.expectError(error.UnknownCommand, format(&buf, .{ .time = 0, .cmd = 9, .nargs = 0, .args = @splat(0), .text = @splat(0) }));
+    try std.testing.expectError(error.UnknownCommand, format(&buf, .{ .time = 0, .cmd = commands.len + 1, .nargs = 0, .args = @splat(0), .text = @splat(0) }));
+}
+
+test "a building of any owner: written and read as a building" {
+    var buf: [128]u8 = undefined;
+    const step = try Script.parseLine("year 0 15:30 patrol 41.2 1 3");
+    try std.testing.expectEqual(@as(c_int, 4), step.nargs);
+    try std.testing.expectEqual([4]c_int{ 41, 2, 1, 3 }, step.args[0..4].*);
+    try std.testing.expectEqualStrings("year 0 15:30 PATROL 41.2 1 3", try format(&buf, step));
+    try std.testing.expectError(error.BadArgument, Script.parseLine("year 0 15:30 PATROL 41 1 3"));
 }
 
 test "a text: quoted, escaped, its bytes" {

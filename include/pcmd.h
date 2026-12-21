@@ -42,6 +42,10 @@ int pcmd_SetBankInterest(struct AIBLD *bld, int interest);
    none (also for a value that is no escort kind) */
 int pcmd_SetCartEscort(struct AIOBJ *cart, int escort);
 
+/* the route settings' command: the patrol level of the cart cart (0 .. AI_CART_PATROL_LEVELS - 1); the send slot,
+   -1: none (also for a value that is no patrol level) */
+int pcmd_SetCartPatrolLevel(struct AIOBJ *cart, int level);
+
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
    machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command does not apply) */
 int pcmd_Arrived(const struct G17SYSMSG *m);

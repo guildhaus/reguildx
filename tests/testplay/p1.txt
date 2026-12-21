@@ -1,6 +1,7 @@
 # the test player of player 1; its CREST 7 is refused (a computer bears it), its FEES (out of range, issued
 # clamped) refused (the residence is no bank), its INTEREST as well (out of range, issued clamped; no bank), its
-# ESCORT skipped (no cart at the residence)
+# ESCORT skipped (no cart at the residence), its PATROL refused (the town guard's cart has no owner)
+year 0 06:45 PATROL 68.0 0 2
 year 0 08:00 WAGE 4.0 55
 year 0 11:00 TREATMENT 4.0 1
 year 0 12:30 NAME 4.0 "\xc4rger & \xd6l"

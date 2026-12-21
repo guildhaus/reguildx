@@ -83,6 +83,19 @@ export fn pcmd_SetCartEscort(cart: ?*boundary.CObject, escort: c_int) callconv(.
     return boundary.sendCommand(&command.encode(m));
 }
 
+export fn pcmd_SetCartPatrolLevel(cart: ?*boundary.CObject, level: c_int) callconv(.c) c_int {
+    const o: world.Object = .{ .raw = cart orelse return -1 };
+    const id = @backingInt(o.id());
+    boundary.trace("pcmd: issue cart patrol level object %d level %d", @as(c_int, id), level);
+    const v = world.CartPatrolLevel.fromInt(level) orelse {
+        boundary.trace("pcmd: cart patrol level object %d not issued: not a patrol level", @as(c_int, id));
+        return -1;
+    };
+    const me = boundary.localPlayer() orelse return -1;
+    const m: command.Message = .{ .issuer = me.netId(), .command = .{ .cart_patrol_level = .{ .object = o.id(), .level = v } } };
+    return boundary.sendCommand(&command.encode(m));
+}
+
 /// below 0: unchanged; the rest taken into the range
 fn requested(comptime T: type, v: c_int) ?T {
     return if (v < 0) null else T.clamp(v);

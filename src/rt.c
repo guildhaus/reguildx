@@ -9,6 +9,7 @@
 #include "d3_types.h"
 #include "ahm.h"
 #include "cm.h"
+#include "pcmd.h"
 #include "f3gm.h"
 #include "he.h"
 #include "hst.h"
@@ -777,10 +778,12 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
   d2_CloseView(w);
   d2_EnableViewObjects(win->view, 1);
 }
-/* 0x4bf080, the dialog "misc\routing_settings" for cart c (title text 0x42e2): a 5-step slider for c->patrolLevel
-   (TXT_ROUTING_SETTINGS_INTERVALL_PHASE..4), the button TXT_ROUTING_SETTINGS_KILL_ROUT that starts a new route at c's building (its mark on the town map
+/* 0x4bf080, the dialog "misc\routing_settings" for cart c (title text 0x42e2): an AI_CART_PATROL_LEVELS-step slider
+   for c->patrolLevel (TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 0 .. AI_CART_PATROL_LEVELS - 1), the button TXT_ROUTING_SETTINGS_KILL_ROUT that starts a new route at c's building (its mark on the town map
    window win), the button TXT_ROUTING_SETTINGS_ACTIVE_BUTTONS + c->patrolOn that toggles c->patrolOn (text 0x42ec + patrolOn shows the
-   state); changes go out as field updates */
+   state); the toggle goes out at once as a field value (cm_AddFieldValue), as in the original; a changed level is set
+   at the end by the player command pcmd_SetCartPatrolLevel (the port's, refused unless the issuer owns the cart; the
+   original: a field value as well) */
 
 void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
   int w;
@@ -808,9 +811,9 @@ void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
   toggle = btns[2];
   d2_SetCaption(toggle,
                 txt_Ptrs[TXT_ROUTING_SETTINGS_ACTIVE_BUTTONS + c->cart.patrolOn]);
-  d2_SetObjValue(sl, 0, 4, c->cart.patrolLevel);
+  d2_SetObjValue(sl, 0, AI_CART_PATROL_LEVELS - 1, c->cart.patrolLevel);
   d2_SetSliderFlags(sl, 0x82);
-  d2_SetList(sl, 5, txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE],
+  d2_SetList(sl, AI_CART_PATROL_LEVELS, txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE],
              txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 1],
              txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 2],
              txt_Ptrs[TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 3],
@@ -851,14 +854,9 @@ void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
       }
     }
   }
-  if ((unsigned int)d2_GetObjValue(sl) != c->cart.patrolLevel) {
-    unsigned char v;
-
-    v = (unsigned char)d2_GetObjValue(sl);
-    cm_BeginFieldBlock(c, c->objId);
-    cm_AddFieldValue(1, 1, (char *)&c->cart.patrolLevel - cm_FieldObject, &v);
-    cm_SendFieldValues();
-  }
+  /* the port's: the level as the player's command (pcmd.h), set on arrival */
+  if ((unsigned int)d2_GetObjValue(sl) != c->cart.patrolLevel)
+    pcmd_SetCartPatrolLevel(c, d2_GetObjValue(sl));
   d2_CloseView(w);
   di_ClearButtons();
 }

@@ -2583,6 +2583,9 @@ typedef char declpad_sizeHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
 /* a cart's escort kinds (AIOBJ.cart.escort): 0 .. AI_CART_ESCORTS - 1, the transport window's escort picture cycles
    them (lcdom.c ai_TransportWindow) */
 #define AI_CART_ESCORTS 3
+/* a cart's patrol levels (AIOBJ.cart.patrolLevel): 0 .. AI_CART_PATROL_LEVELS - 1, the steps of the route settings'
+   slider (rt.c rt_CartSettingsDialog) and of he_PatrolStep's waits */
+#define AI_CART_PATROL_LEVELS 5
 typedef struct
     AIOBJ { /* 0x43 bytes, an object (table behind ai_Objects): carts, stores, the
                goods in a store, a workshop's level object; what gm_Query finds */
@@ -2637,7 +2640,8 @@ typedef struct
       int routeIdx; /* 0x2d, the index of its current point in that route (rt_PointAt; he_RunTransport, rt.c) */
       unsigned char
           patrolLevel; /* 0x31, of a guard cart: picks the steps it waits at its route's start, 12, 8, 4, 2, 0
-                          for 0 .. 4 (he_PatrolStep; reasoned: a level) */
+                          for 0 .. AI_CART_PATROL_LEVELS - 1 (he_PatrolStep; reasoned: a level; rt.c
+                          rt_CartSettingsDialog sets it, the port's: by the player command pcmd_SetCartPatrolLevel) */
       unsigned char
           patrolWait; /* 0x32, of a guard cart: the steps waited so far at its route's start (he_PatrolStep) */
       unsigned char

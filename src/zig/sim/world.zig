@@ -333,6 +333,17 @@ pub const CartEscort = struct {
     }
 };
 
+pub const CartPatrolLevel = struct {
+    level: u8,
+
+    pub const count = c.AI_CART_PATROL_LEVELS;
+
+    pub fn fromInt(v: i32) ?CartPatrolLevel {
+        if (v < 0 or v >= count) return null;
+        return .{ .level = @intCast(v) };
+    }
+};
+
 pub const Crest = enum(u3) {
     _,
 
@@ -491,6 +502,14 @@ pub const Object = struct {
 
     pub fn setEscort(o: Object, v: CartEscort) void {
         cField(o.raw, "cart.escort").* = @intCast(v.kind);
+    }
+
+    pub fn patrolLevel(o: Object) i32 {
+        return cField(o.raw, "cart.patrolLevel").*;
+    }
+
+    pub fn setPatrolLevel(o: Object, v: CartPatrolLevel) void {
+        cField(o.raw, "cart.patrolLevel").* = v.level;
     }
 };
 
@@ -894,6 +913,25 @@ test "object handle: a cart's escort; isCart: the kind of its prototype" {
     try std.testing.expect(!w.isCart(cart));
     cart.raw.id = c.ob_KARREN;
     try std.testing.expect(!(World{ .buildings = w.buildings, .chars = w.chars }).isCart(cart));
+}
+
+test "CartPatrolLevel: only 0 .. AI_CART_PATROL_LEVELS - 1" {
+    for ([_]i32{ -1, c.AI_CART_PATROL_LEVELS, std.math.minInt(i32), std.math.maxInt(i32) }) |v| {
+        try std.testing.expectEqual(@as(?CartPatrolLevel, null), CartPatrolLevel.fromInt(v));
+    }
+    for (0..c.AI_CART_PATROL_LEVELS) |v| {
+        try std.testing.expectEqual(@as(u8, @intCast(v)), CartPatrolLevel.fromInt(@intCast(v)).?.level);
+    }
+}
+
+test "object handle: a cart's patrol level" {
+    var t: TestWorld = .{};
+    const cart = t.addCart(0, 900, 420, CartEscort.fromInt(0).?);
+    cart.setPatrolLevel(CartPatrolLevel.fromInt(c.AI_CART_PATROL_LEVELS - 1).?);
+    try std.testing.expectEqual(@as(i32, c.AI_CART_PATROL_LEVELS - 1), cart.patrolLevel());
+    try std.testing.expectEqual(@as(i32, 0), cart.escort());
+    cart.setPatrolLevel(CartPatrolLevel.fromInt(0).?);
+    try std.testing.expectEqual(@as(i32, 0), cart.patrolLevel());
 }
 
 test "object: the first used record with the objId" {
