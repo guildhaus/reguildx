@@ -224,7 +224,7 @@ extern unsigned cm_dwLoadSize;     /* 0xa68d28, size of the load buffer */
 extern char *cm_LoadBuf;         /* 0xf31140, the load buffer ("cm_LoadBuf") */
 extern unsigned cm_LoadReceived; /* 0xf81220, bytes in it */
 #endif
-extern struct AICHAR *ai_PlayerChar; /* 0x6f1bf8, the player's character */
+extern struct AICHAR *ai_PlayerChar; /* 0x6f1bf8, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 
 int cm_MessageSize(G17MSG *m);            /* 0x4c3180 */
 void ai_InitStates(void);                 /* 0x4c3480 */

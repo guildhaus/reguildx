@@ -4599,7 +4599,7 @@ int ai_CharCount = 0;        /* server:0x10032024 */
 unsigned char gm_UnreadByte =
     0; /* server:0x10032028, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 unsigned char ai_OwnPlayer =
-    0; /* server:0x10032029, the local player (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
+    0; /* server:0x10032029, not the local player but the home town's slot of ai_PlayerSlotsArr (0; the saves carry it) (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
 AIBLD *ai_MarketBuilding =
     0; /* server:0x1003202c, the market building (gm_BuildQuery(1, 5, 10)) */
 int ls_SpareInt = 0;       /* server:0x10032030 */
@@ -4618,7 +4618,7 @@ int gm_QueryUnreadBss =
     0; /* server:0x10032050, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 AIBLD *gm_BQCursor = 0;    /* server:0x10032054, the current building of the query */
 AIOBJ *gm_QueryCursor = 0; /* server:0x10032058, the current record */
-AICHAR *ai_PlayerChar = 0; /* server:0x1003205c, the player's character */
+AICHAR *ai_PlayerChar = 0; /* server:0x1003205c, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player */
 /* the judges and the characters of the kind 0xb: src/f3init.c's in the exe, whose .bss follows f3gmt's there too;
    server.dll has no f3init, and these three are its .bss after f3gmt's (the CRT's follows), read by ls_ReadCharacters */
 struct AICHAR *ai_JudgeCatholic = 0;   /* server:0x10032060 */

@@ -614,7 +614,7 @@ void gv_FreeGraveyard(int *g) {
 /* server:0x1000fda0, graveyard order (p: +4 the character, +8 the graveyard building, +0xc the grave size, +0x10 the entry): buries
    the dead character in the graves of that entry, in the first free grave or else the one buried longest ago (GVGRAVE.year):
    its id, names, skills, offices, sex and portrait and the burial year (ai_Time_rec); returns 0, or a negative reason: -1 no
-   building or one without owner or the player's own, -2 no graveyard, -3 no graveyard record, -4 the size is not open,
+   building or one without owner or the town's (ai_PlayerChar), -2 no graveyard, -3 no graveyard record, -4 the size is not open,
    -6 no character, -7 no such entry or its w08 is not the character's AICHAR.w050 */
 
 int gv_BuryCharacter(int *p) {
@@ -991,7 +991,7 @@ moved:
    all others random -0x20 .. 0x1f; it is placed at the building. The grave record is cleared; when the entry's id was
    this dead person's, it passes to the first other dead of the entry (none: the entry is freed). Returns the new
    character's id, 0xffff (no such entry or grave, no free slot) or a negative reason as gv_BuryCharacter (-6 another
-   kind, -1 no owner or the player's own building, -2 not a graveyard, -3 no GVYARD, -4 the size not open) */
+   kind, -1 no owner or the town's building (ai_PlayerChar), -2 not a graveyard, -3 no GVYARD, -4 the size not open) */
 
 unsigned gv_RaiseDead(GVRAISE *m) {
   AIBLD *bld;

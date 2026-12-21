@@ -194,7 +194,7 @@ extern float
 extern unsigned char ai_OwnPlayer; /* 0x6f1bc5 */
 extern AIBLD *
     ai_MarketBuilding; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
-extern AICHAR *ai_PlayerChar; /* 0x6f1bf8, the player's character */
+extern AICHAR *ai_PlayerChar; /* 0x6f1bf8, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 extern struct AIBLD
     *ai_PlayerBuilding; /* 0x6f2308, the building the player is in: an AIBLD */
 extern struct AIBLD *
