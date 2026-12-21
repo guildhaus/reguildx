@@ -780,10 +780,10 @@ void rt_EditPointDialog(RTPOINT *p, LCMAPWIN *win) {
 }
 /* 0x4bf080, the dialog "misc\routing_settings" for cart c (title text 0x42e2): an AI_CART_PATROL_LEVELS-step slider
    for c->patrolLevel (TXT_ROUTING_SETTINGS_INTERVALL_PHASE + 0 .. AI_CART_PATROL_LEVELS - 1), the button TXT_ROUTING_SETTINGS_KILL_ROUT that starts a new route at c's building (its mark on the town map
-   window win), the button TXT_ROUTING_SETTINGS_ACTIVE_BUTTONS + c->patrolOn that toggles c->patrolOn (text 0x42ec + patrolOn shows the
-   state); the toggle goes out at once as a field value (cm_AddFieldValue), as in the original; a changed level is set
-   at the end by the player command pcmd_SetCartPatrolLevel (the port's, refused unless the issuer owns the cart; the
-   original: a field value as well) */
+   window win), the button TXT_ROUTING_SETTINGS_ACTIVE_BUTTONS + c->patrolOn that toggles c->patrolOn (text TXT_ROUTING_SETTINGS_ACTIVE + 2 + patrolOn shows the
+   state); the toggle goes out at once as the player command pcmd_SetCartPatrolOn with the new value, a changed level
+   at the end as the player command pcmd_SetCartPatrolLevel (the port's, both refused unless the issuer owns the cart;
+   the original: field values, cm_AddFieldValue); both are set on arrival, as in the original */
 
 void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
   int w;
@@ -844,14 +844,10 @@ void rt_CartSettingsDialog(AIOBJ *c, LCMAPWIN *win) {
         d2_RadioSelect(rt_MarkGroup, 0);
         sv_PopRequest = 2;
       }
-      if (d2_ClickId != -1 && d2_PointerObj == toggle) {
-        unsigned char v;
-
-        v = c->cart.patrolOn == 0;
-        cm_BeginFieldBlock(c, c->objId);
-        cm_AddFieldValue(1, 1, (char *)&c->cart.patrolOn - cm_FieldObject, &v);
-        cm_SendFieldValues();
-      }
+      /* the port's: the patrol switch as the player's command (pcmd.h), set on arrival */
+      if (d2_ClickId != -1 && d2_PointerObj == toggle)
+        pcmd_SetCartPatrolOn(c,
+                             c->cart.patrolOn == AI_CART_PATROL_OFF ? AI_CART_PATROL_ON : AI_CART_PATROL_OFF);
     }
   }
   /* the port's: the level as the player's command (pcmd.h), set on arrival */
@@ -940,10 +936,11 @@ void rt_HighlightRoute(RTPOINT *p, LCMAPWIN *m) {
    c->patrolOn set), a mark per point, the tab buttons TXT_ROUTING_BUTTONS_EDIT (rt_EditPointDialog on the selected
    point), TXT_ROUTING_BUTTONS_INSERT (adds the building picked on the map) and TXT_ROUTING_BUTTONS_SETTINGS (rt_CartSettingsDialog); at
    the end the route goes to c (cm_SendSetRoute), or with fewer than two points c's route is cleared and
-   c->patrolOn reset. rt_MapSurface is saved before and restored after */
+   c->patrolOn reset. rt_MapSurface is saved before and restored after. The port's: c->patrolOn is set and reset by
+   the player command pcmd_SetCartPatrolOn, only when it changes (the original: field values, sent also unchanged);
+   the route goes as in the original */
 
 void rt_EditCartRoute(AIOBJ *c) {
-  unsigned char v;
   int add;
   int settings;
   int btns
@@ -977,10 +974,9 @@ void rt_EditCartRoute(AIOBJ *c) {
     rt_Marks[i].p = 0;
   }
   if (rt_EditRoute == 0) {
-    v = 1;
-    cm_BeginFieldBlock(c, c->objId);
-    cm_AddFieldValue(1, 1, (char *)&c->cart.patrolOn - cm_FieldObject, &v);
-    cm_SendFieldValues();
+    /* the port's: the patrol switch as the player's command (pcmd.h), set on arrival */
+    if (c->cart.patrolOn != AI_CART_PATROL_ON)
+      pcmd_SetCartPatrolOn(c, AI_CART_PATROL_ON);
     rt_EditRoute = rt_AddPoint(0);
     rt_EditRoute->buildingId = c->cart.bldId;
     rt_EditRoute->cartId = c->objId;
@@ -1047,11 +1043,10 @@ void rt_EditCartRoute(AIOBJ *c) {
   if (rt_PointCount(rt_EditRoute) > 1)
     cm_SendSetRoute(c, rt_EditRoute);
   else {
-    v = 0;
     cm_SendClearRoute(c);
-    cm_BeginFieldBlock(c, c->objId);
-    cm_AddFieldValue(1, 1, (char *)&c->cart.patrolOn - cm_FieldObject, &v);
-    cm_SendFieldValues();
+    /* the port's: the patrol switch as the player's command (pcmd.h), set on arrival */
+    if (c->cart.patrolOn != AI_CART_PATROL_OFF)
+      pcmd_SetCartPatrolOn(c, AI_CART_PATROL_OFF);
   }
   ai_CloseMapWindow(&m);
 #ifndef REGUILD_TARGET_tl

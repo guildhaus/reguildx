@@ -344,6 +344,11 @@ pub const CartPatrolLevel = struct {
     }
 };
 
+pub const CartPatrol = enum(u1) {
+    off = c.AI_CART_PATROL_OFF,
+    on = c.AI_CART_PATROL_ON,
+};
+
 pub const Crest = enum(u3) {
     _,
 
@@ -510,6 +515,14 @@ pub const Object = struct {
 
     pub fn setPatrolLevel(o: Object, v: CartPatrolLevel) void {
         cField(o.raw, "cart.patrolLevel").* = v.level;
+    }
+
+    pub fn patrolOn(o: Object) i32 {
+        return cField(o.raw, "cart.patrolOn").*;
+    }
+
+    pub fn setPatrolOn(o: Object, v: CartPatrol) void {
+        cField(o.raw, "cart.patrolOn").* = @backingInt(v);
     }
 };
 
@@ -932,6 +945,16 @@ test "object handle: a cart's patrol level" {
     try std.testing.expectEqual(@as(i32, 0), cart.escort());
     cart.setPatrolLevel(CartPatrolLevel.fromInt(0).?);
     try std.testing.expectEqual(@as(i32, 0), cart.patrolLevel());
+}
+
+test "object handle: a cart's patrol on or off" {
+    var t: TestWorld = .{};
+    const cart = t.addCart(0, 900, 420, CartEscort.fromInt(0).?);
+    cart.setPatrolOn(.on);
+    try std.testing.expectEqual(@as(i32, @backingInt(CartPatrol.on)), cart.patrolOn());
+    try std.testing.expectEqual(@as(i32, 0), cart.patrolLevel());
+    cart.setPatrolOn(.off);
+    try std.testing.expectEqual(@as(i32, @backingInt(CartPatrol.off)), cart.patrolOn());
 }
 
 test "object: the first used record with the objId" {

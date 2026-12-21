@@ -2920,7 +2920,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         }
       }
       if (rows[i].label != -1) {
-        if (c->cart.patrolOn)
+        if (c->cart.patrolOn != AI_CART_PATROL_OFF)
           d2_SetCaption(rows[i].label,
                         txt_Ptrs[TXT_ROUTING_SETTINGS_ACTIVE + 1]);
         else

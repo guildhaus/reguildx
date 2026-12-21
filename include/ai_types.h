@@ -2586,6 +2586,10 @@ typedef char declpad_sizeHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
 /* a cart's patrol levels (AIOBJ.cart.patrolLevel): 0 .. AI_CART_PATROL_LEVELS - 1, the steps of the route settings'
    slider (rt.c rt_CartSettingsDialog) and of he_PatrolStep's waits */
 #define AI_CART_PATROL_LEVELS 5
+/* a cart's patrol switch (AIOBJ.cart.patrolOn): the route settings' toggle flips it between the two, the texts
+   TXT_ROUTING_SETTINGS_ACTIVE and TXT_ROUTING_SETTINGS_ACTIVE_BUTTONS are indexed by it (rt.c rt_CartSettingsDialog) */
+#define AI_CART_PATROL_OFF 0
+#define AI_CART_PATROL_ON 1
 typedef struct
     AIOBJ { /* 0x43 bytes, an object (table behind ai_Objects): carts, stores, the
                goods in a store, a workshop's level object; what gm_Query finds */
@@ -2645,7 +2649,9 @@ typedef struct
       unsigned char
           patrolWait; /* 0x32, of a guard cart: the steps waited so far at its route's start (he_PatrolStep) */
       unsigned char
-          patrolOn; /* 0x33, of a guard cart: nonzero for the carts the patrol event 0xa6 steps (he_RunPatrolEvent) */
+          patrolOn; /* 0x33, of a guard cart: AI_CART_PATROL_ON for the carts the patrol event 0xa6 steps
+                       (he_RunPatrolEvent: those not AI_CART_PATROL_OFF); rt.c rt_EditCartRoute and
+                       rt_CartSettingsDialog set it, the port's: by the player command pcmd_SetCartPatrolOn */
     } cart;
     struct
     { /* of a weapon item (kind 5 in a character's inventory) */

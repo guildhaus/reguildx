@@ -32,6 +32,8 @@
 //!                                  0 .. AI_CART_ESCORTS - 1 (the transport window's escort picture)
 //!   PATROL <type>.<n> <k> <level>  the patrol level of the k-th cart of the building of any owner, 0 ..
 //!                                  AI_CART_PATROL_LEVELS - 1 (the route settings' slider)
+//!   PATROLON <type>.<n> <k> <on>   whether the patrol of the k-th cart of the building of any owner runs,
+//!                                  AI_CART_PATROL_OFF or AI_CART_PATROL_ON (the route settings' toggle)
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -46,6 +48,7 @@
 //!   year 0 14:30 INTEREST 15.0 12
 //!   year 0 15:00 ESCORT 41.0 0 2
 //!   year 0 15:30 PATROL 41.0 0 4
+//!   year 0 15:45 PATROLON 41.0 0 1
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -69,6 +72,7 @@ pub const commands = [_]Command{
     .{ .name = "INTEREST", .sig = "bv" },
     .{ .name = "ESCORT", .sig = "bvv" },
     .{ .name = "PATROL", .sig = "avv" },
+    .{ .name = "PATROLON", .sig = "avv" },
 };
 
 pub const max_steps = 256;

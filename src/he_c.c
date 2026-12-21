@@ -8736,9 +8736,9 @@ void he_RunPatrolEvent(AIJOB *e) {
     if (st != 0)
       return;
     he_PatrolBuilding = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
-    for (g = gm_Query(0, 2, 7, 4, 0x1d); g != 0; g = gm_QueryNext()) {
+    for (g = gm_Query(0, 2, 7, 4, AI_GOODS_CART); g != 0; g = gm_QueryNext()) {
       if (g->cart.route != 0 && (g->cart.flags20 & 1) == 0 && (g->flags13 & 0x20) == 0 &&
-          g->cart.patrolOn != 0)
+          g->cart.patrolOn != AI_CART_PATROL_OFF)
         he_PatrolStep(e, g);
     }
     e->end = ai_Time_rec;

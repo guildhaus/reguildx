@@ -129,6 +129,7 @@ static void tp_Run(const TPSTEP *st) {
     pcmd_SetCartEscort(cart, st->args[3]);
     return;
   case TP_PATROL:
+  case TP_PATROLON:
     b = tp_AnyBuilding(st->args[0], st->args[1]);
     cart = b != 0 ? tp_Cart(b, st->args[2]) : 0;
     if (cart == 0) {
@@ -136,9 +137,12 @@ static void tp_Run(const TPSTEP *st) {
                    st->args[1]);
       return;
     }
-    netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d, level %d)", line, b->id, b->owner, cart->objId,
-                 cart->cart.patrolLevel);
-    pcmd_SetCartPatrolLevel(cart, st->args[3]);
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d, level %d, on %d)", line, b->id, b->owner,
+                 cart->objId, cart->cart.patrolLevel, cart->cart.patrolOn);
+    if (st->cmd == TP_PATROL)
+      pcmd_SetCartPatrolLevel(cart, st->args[3]);
+    else
+      pcmd_SetCartPatrolOn(cart, st->args[3]);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

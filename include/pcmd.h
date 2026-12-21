@@ -46,6 +46,10 @@ int pcmd_SetCartEscort(struct AIOBJ *cart, int escort);
    -1: none (also for a value that is no patrol level) */
 int pcmd_SetCartPatrolLevel(struct AIOBJ *cart, int level);
 
+/* the route editor's command: whether the patrol of the cart cart runs (AI_CART_PATROL_OFF or AI_CART_PATROL_ON); the
+   send slot, -1: none (also for another value) */
+int pcmd_SetCartPatrolOn(struct AIOBJ *cart, int on);
+
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
    machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command does not apply) */
 int pcmd_Arrived(const struct G17SYSMSG *m);
