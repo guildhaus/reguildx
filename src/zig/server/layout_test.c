@@ -1,6 +1,5 @@
 /* The Zig server's tests' C half (src/zig/server/layout_test.zig): the records' sizes and field offsets and the
-   defines as the C compiler sees them. The game's cm_MessageSize is linked into the test beside it (build.zig
-   gameMessageSize). */
+   defines as the C compiler sees them. */
 #include <stddef.h>
 #include "cm_types.h" /* G17MSG, CMLOBBYPLAYER */
 #include "ls_types.h" /* NETHDR */

@@ -1,4 +1,4 @@
-//! The Win32 functions the server's shell calls (shell.zig, dll.zig): Winsock as the C server used it (udp.c,
+//! The Win32 functions the server's shell calls (shell.zig, srv_c.zig): Winsock as the C server used it (udp.c,
 //! srv_Open), the clock, the waits, the thread and the trace file. Declared here as tools/netsim.zig
 //! declares its kernel32 functions; the constants are the Windows SDK's of the same name.
 
@@ -6,7 +6,6 @@ const std = @import("std");
 
 pub const BOOL = c_int;
 pub const HANDLE = *anyopaque;
-pub const HMODULE = *anyopaque;
 pub const SOCKET = usize;
 
 pub const INVALID_SOCKET: SOCKET = std.math.maxInt(SOCKET);
@@ -87,7 +86,6 @@ pub const WAIT_OBJECT_0 = 0;
 pub const CREATE_WAITABLE_TIMER_HIGH_RESOLUTION = 0x00000002;
 pub const TIMER_ALL_ACCESS = 0x001f0003;
 pub const THREAD_PRIORITY_HIGHEST = 2;
-pub const GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS = 0x00000004;
 
 pub const ThreadProc = *const fn (param: ?*anyopaque) callconv(.winapi) u32;
 
@@ -151,10 +149,3 @@ pub extern "kernel32" fn CreateThread(
 ) callconv(.winapi) ?HANDLE;
 pub extern "kernel32" fn GetCurrentThread() callconv(.winapi) HANDLE;
 pub extern "kernel32" fn SetThreadPriority(h: HANDLE, priority: c_int) callconv(.winapi) BOOL;
-pub extern "kernel32" fn GetModuleHandleExW(
-    flags: u32,
-    name: ?*const anyopaque,
-    module: *?HMODULE,
-) callconv(.winapi) BOOL;
-pub extern "kernel32" fn FreeLibrary(module: HMODULE) callconv(.winapi) BOOL;
-pub extern "kernel32" fn FreeLibraryAndExitThread(module: HMODULE, code: u32) callconv(.winapi) noreturn;

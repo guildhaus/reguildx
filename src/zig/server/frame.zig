@@ -6,10 +6,10 @@
 //! A message on the wire is its G17MSG without the queue links: `Msg.size` bytes, of which the receiver reads the
 //! type and the size first (`Msg.size_head_len`, net.c net_Recv, the C server's srv_RecvPacket).
 //!
-//! The size table is the game's cm_MessageSize (src/cm.c; layout_test.zig compares them), which the players size
-//! every message they send with. The original server.dll's own copy gave `chr_set_pos` 0x34, the game's 0x30: no
-//! machine sends that type, and its handler reads 0x20 bytes (cm_ExChrSetPos, CMPOSMSG), so the senders' 0x30
-//! stays. Step 6 of docs/zig-server.md makes this table the game's too (decision 5).
+//! The size table is also the game's: its cm_MessageSize, with which the players size every message they send, is
+//! `messageSize` (srv_c.zig; docs/zig-server.md, decision 5). The original's two copies disagreed on one type: the
+//! server.dll's gave `chr_set_pos` 0x34, the game's 0x30. No machine sends that type, and its handler reads 0x20
+//! bytes (cm_ExChrSetPos, CMPOSMSG), so the senders' 0x30 is the table's.
 
 const std = @import("std");
 
@@ -317,7 +317,7 @@ pub const Time = extern struct {
     sec: i32 align(2),
 };
 
-/// NETHDR, the network game record the game passes to Init and the server announces (pack 2)
+/// NETHDR, the network game record the game passes to srv_Start and the server announces (pack 2)
 pub const NetHdr = extern struct {
     type: i16,
     version: i16,

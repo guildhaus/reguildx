@@ -74,7 +74,7 @@ typedef struct LSSAVE { /* 0x280 bytes at 0x75e640 (ls_stPathSave) */
   char path
       [0x80]; /* 0x000, the path of the save game (ls_SaveGame), its first 0x60 bytes
                  are written into the save header */
-  int netLib; /* 0x080, main: the network DLL (LoadLibraryA), 0 = none */
+  int netLib; /* 0x080, the original's network DLL (LoadLibraryA); unused, the port's server is linked in (srv.h) */
   int port; /* 0x084, main: the network port (the INI's Network/Port, default 0x1d6b, or the
                command line's); read into NETHDR.x, passed to net_Connect */
   char pad088[0x18];
@@ -83,8 +83,8 @@ typedef struct LSSAVE { /* 0x280 bytes at 0x75e640 (ls_stPathSave) */
   char version
       [0x40]; /* 0x120, main: the version text (main_BuildVersionString) */
   char netDir
-      [0x104]; /* 0x160, main: the directory of the network DLL (WinMain: ai_NetLibName
-                  up to its last backslash) */
+      [0x104]; /* 0x160, the original's directory of the network DLL (WinMain); unused, the port's server is
+                  linked in (srv.h) */
   char rest[0x1c]; /* 0x264 */
 } LSSAVE;
 typedef char ls_AssertLSSAVE[sizeof(LSSAVE) == 0x280 ? 1 : -1];

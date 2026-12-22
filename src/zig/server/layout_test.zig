@@ -1,7 +1,5 @@
-//! The frame against the C: the records' layouts and the defines as the C compiler sees them (layout_test.c), and
-//! the size table and the game speeds against the game's (src/cm.c cm_MessageSize, cm_SpeedTicks; build.zig
-//! gameMessageSize), all compiled into the test. Until step 6 of docs/zig-server.md makes the game's table this one,
-//! this is what keeps the game and the server agreeing on every message's size.
+//! The frame against the C: the records' layouts and the defines as the C compiler sees them (layout_test.c),
+//! compiled into the test.
 
 const std = @import("std");
 const frame = @import("frame.zig");
@@ -11,9 +9,6 @@ const Msg = frame.Msg;
 const LayoutEntry = extern struct { name: [*:0]const u8, value: c_uint };
 extern const srv_layout: LayoutEntry;
 extern const srv_layout_count: c_uint;
-extern fn cm_MessageSize(m: *anyopaque) c_int;
-extern const cm_SpeedTicks: [frame.speed_ticks.len]c_int;
-extern const cm_SpeedTick: c_int;
 
 /// The Zig value of each C name of layout_test.c besides the CMMSG_* (which are `frame.Type`'s fields).
 const zig_values = .{
@@ -150,46 +145,4 @@ test "the records, the defines and the message types are the C's" {
     }
     try std.testing.expectEqual(zig_values.len + @typeInfo(frame.Type).@"enum".field_names.len, checked);
     try std.testing.expectEqual(@typeInfo(frame.Type).@"enum".field_names.len, types);
-}
-
-test "the game speeds are the C's" {
-    for (frame.speed_ticks, cm_SpeedTicks) |z, c| try std.testing.expectEqual(c, @as(c_int, @intCast(z)));
-    try std.testing.expectEqual(cm_SpeedTick, @as(c_int, @intCast(frame.speed_ticks[frame.speed_default])));
-}
-
-/// cm_MessageSize of m in a record with room behind it, as the C reads a field list's records past its end
-fn cSize(m: *const Msg) u32 {
-    var buf: [0x400]u8 align(4) = @splat(0);
-    @memcpy(buf[0..Msg.max_len], m.bytes());
-    return @intCast(cm_MessageSize(&buf));
-}
-
-test "the size table is the game's cm_MessageSize for every type" {
-    var prng: std.Random.DefaultPrng = .init(0x5eed);
-    const random = prng.random();
-    for (0..256) |t| {
-        // the fixed sizes, the system message by its kind byte, the mood list by its count
-        for (0..256) |b| {
-            var m: Msg = .zero;
-            m.type = @intCast(t);
-            m.data[0] = @intCast(b);
-            m.data[@offsetOf(frame.Fields, "n")] = @intCast(b);
-            const z = frame.messageSize(&m, Msg.max_len) orelse continue;
-            try std.testing.expectEqual(cSize(&m), z);
-        }
-    }
-    // the field lists: random records, compared where their heads lie within the record
-    var compared: usize = 0;
-    for (0..20000) |_| {
-        var m: Msg = .zero;
-        random.bytes(std.mem.asBytes(&m));
-        m.type = @backingInt(if (random.boolean()) frame.Type.field_deltas else frame.Type.field_values);
-        m.data[@offsetOf(frame.Fields, "n")] = random.uintAtMost(u8, 4);
-        // small records, so that several fit
-        for (m.data[@offsetOf(frame.Fields, "buf")..]) |*byte| byte.* &= 0x7;
-        const z = frame.messageSize(&m, Msg.max_len) orelse continue;
-        try std.testing.expectEqual(cSize(&m), z);
-        compared += 1;
-    }
-    try std.testing.expect(compared > 1000);
 }

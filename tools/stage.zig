@@ -1,13 +1,13 @@
-//! Stages the run directory: `zig build stage` runs this as `stage <game dir> <run dir> <built TL exe> <built server.dll> <assets dir> [file...]`.
+//! Stages the run directory: `zig build stage` runs this as
+//! `stage <game dir> <run dir> <built TL exe> <assets dir> [file...]`.
 //!
 //! The install is never written: its folders are linked (junctions on Windows), its ini / dll files copied
 //! once. Resources is the run's own folder, the game's asset root (GfxPath): the install's archives hard linked
 //! (copied where that fails), its gamedata copied once (the game writes saves, screenshots, city files and
 //! gamedata/ai there), and the assets output's *.bin5 copied in. game.ini is the run's own copy: the game's options
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
-//! staging rewrites only its GfxPath (to <run dir>\Resources\) and its [Network] Server (to <run dir>\server\server.dll,
-//! the built one: the install's game.ini names the install's). server is the run's own folder too, with the built
-//! server.dll (the install's holds nothing else). Delete <run dir>/game.ini for a fresh copy,
+//! staging rewrites only its GfxPath (to <run dir>\Resources\). The install's server folder (its server.dll) is linked
+//! as any other and not used: the game's server is linked into the exe. Delete <run dir>/game.ini for a fresh copy,
 //! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll) are copied
 //! next to the exes.
 
@@ -36,8 +36,8 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len < 6) fatal("usage: stage <game dir> <run dir> <TL exe> <server.dll> <assets dir> [file...]", .{});
-    const game_path, const run_arg, const tl_path, const server_path, const assets_path = .{ args[1], args[2], args[3], args[4], args[5] };
+    if (args.len < 5) fatal("usage: stage <game dir> <run dir> <TL exe> <assets dir> [file...]", .{});
+    const game_path, const run_arg, const tl_path, const assets_path = .{ args[1], args[2], args[3], args[4] };
 
     const cwd = Dir.cwd();
     var game = cwd.openDir(io, game_path, .{ .iterate = true }) catch |err|
@@ -53,8 +53,8 @@ pub fn main(init: std.process.Init) !void {
     var it = game.iterate();
     while (try it.next(io)) |entry| {
         switch (entry.kind) {
-            // the install's folders, linked (Resources and server are the run's own, below)
-            .directory => if (!contains(&.{ "Resources", "server" }, entry.name) and !exists(io, run, entry.name)) {
+            // the install's folders, linked (Resources is the run's own, below)
+            .directory => if (!std.mem.eql(u8, entry.name, "Resources") and !exists(io, run, entry.name)) {
                 const target = try std.fs.path.join(arena, &.{ game_path, entry.name });
                 const link = try std.fs.path.join(arena, &.{ run_path, entry.name });
                 try linkDir(arena, io, target, link);
@@ -73,12 +73,7 @@ pub fn main(init: std.process.Init) !void {
     try stageResources(arena, io, game, run, run_path, assets_path);
 
     try copyIfDifferent(arena, io, tl_path, run, "reguildx.exe");
-    for (args[6..]) |extra| try copyIfDifferent(arena, io, extra, run, std.fs.path.basename(extra));
-    {
-        var server = try openOwnDir(io, run, "server", try std.fs.path.join(arena, &.{ run_path, "server" }));
-        defer server.close(io);
-        try copyIfDifferent(arena, io, server_path, server, "server.dll");
-    }
+    for (args[5..]) |extra| try copyIfDifferent(arena, io, extra, run, std.fs.path.basename(extra));
 
     // the game's asset root, and where it writes through the vfs
     const gfx_path = try std.mem.concat(arena, u8, &.{ try std.mem.replaceOwned(u8, arena, run_path, "/", "\\"), "\\Resources\\" });
@@ -87,10 +82,7 @@ pub fn main(init: std.process.Init) !void {
         error.FileNotFound => "",
         else => |e| return e,
     };
-    const with_gfx = try setIniValue(arena, ini, "General", "GfxPath", gfx_path);
-    // the network host's server: the staged one (the install's game.ini names the install's server.dll)
-    const server_dll = try std.mem.concat(arena, u8, &.{ try std.mem.replaceOwned(u8, arena, run_path, "/", "\\"), "\\server\\server.dll" });
-    const new_ini = try setIniValue(arena, with_gfx, "Network", "Server", server_dll);
+    const new_ini = try setIniValue(arena, ini, "General", "GfxPath", gfx_path);
     if (!std.mem.eql(u8, ini, new_ini)) try run.writeFile(io, .{ .sub_path = "game.ini", .data = new_ini });
 }
 
@@ -160,7 +152,7 @@ fn stageResources(arena: Allocator, io: Io, game: Dir, run: Dir, run_path: []con
     if (!std.mem.eql(u8, old, list.items)) try res.writeFile(io, .{ .sub_path = marker, .data = list.items });
 }
 
-/// Opens <run>/<name> (Resources, server), made a real folder with the marker. Earlier stagings linked it to the
+/// Opens <run>/<name> (Resources), made a real folder with the marker. Earlier stagings linked it to the
 /// install: that link is removed as a link, never by deleting through it (which would delete the install's files).
 fn openOwnDir(io: Io, run: Dir, name: []const u8, res_path: []const u8) !Dir {
     if (run.statFile(io, name, .{ .follow_symlinks = false })) |st| switch (st.kind) {

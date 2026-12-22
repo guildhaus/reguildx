@@ -1,8 +1,8 @@
 # A Zig server: decisions
 
-The plan for replacing server.dll with Zig, as decided on 2026-12-22. Steps 1 to 5 are done: server.dll is the Zig
-one (src/zig/server/), the only server; the C server is deleted (its code is in the history before step 5). Step 6
-is next.
+The plan for replacing server.dll with Zig, as decided on 2026-12-22. All six steps are done: the server is Zig
+(src/zig/server/), linked into reguildx.exe; there is no server.dll, and the C server is deleted (its code is in the
+history before step 5). What remains open is the single-player orderer (below).
 
 ## Starting point
 
@@ -49,8 +49,8 @@ The estimate is about a week including verification. The bulk is matching the wi
    the server cannot disagree about a message's size. The two originals disagreed on one type: the server's copy gave
    `CMMSG_CHR_SET_POS` (0x32) 0x34 bytes, the game's 0x30. No machine sends that type and its handler reads 0x20
    bytes (cm_ExChrSetPos: the head and a `CMPOSMSG`), so the game's 0x30, which a sender would use, is the table's
-   (step 5). Until step 6 a test compares the Zig table with the game's function for every type
-   (src/zig/server/layout_test.zig), and the server takes a message only at its type's exact size.
+   (step 5). Since step 6 the game's `cm_MessageSize`, `cm_SpeedTicks` and `cm_SpeedTick` are the Zig server's
+   exports (src/zig/server/srv_c.zig), and the server takes a message only at its type's exact size.
 
 Open: when single player goes through the same orderer (option d, the earlier B4). That gives single player the
 server's clock, which changes its behaviour. It is the larger lockstep step, and it reuses the core below.
@@ -81,11 +81,18 @@ server's clock, which changes its behaviour. It is the larger lockstep step, and
    `REGUILD_TARGET_server` blocks in cm.h, udp.h, err.c and mem.c, and the build's `-Dserver` option. The size
    tables agree (decision 5). The test player finds a cart by its home building wherever it is (src/testplay.c
    tp_Cart), so that the scripts' cart lines no longer depend on when a cart leaves.
-6. **(b): link it into the game.** What is left:
-   - main.c (~4892-4916) calls the Zig server's start and stop directly instead of `LoadLibraryA`, `GetProcAddress`
-     and `FreeLibrary` on game.ini's `[Network] Server`; the server becomes part of the Zig half's object (or an
-     object of its own linked into reguildx.exe), on the game's thread model.
-   - dll.zig's library reference (`FreeLibraryAndExitThread`) goes; Exit's join stays.
-   - src/server.def, the server artifact in build.zig, and tools/stage.zig's server.dll and server folder go.
-   - The game's `cm_MessageSize` (src/cm.c) becomes frame.zig's `messageSize` (an export the C calls), and the
-     table comparison in layout_test.zig with it (build.zig `gameMessageSize`).
+6. **(b): link it into the game** (done). The server is an object of its own linked into reguildx.exe (build.zig,
+   root src/zig/server/srv_c.zig), still its own thread in the host's process:
+   - main.c calls `srv_Start(&ls_stPathSave.net)` and `srv_Stop()` (include/srv.h) instead of `LoadLibraryA`,
+     `GetProcAddress("Init")` and `FreeLibrary` on game.ini's `[Network] Server`, which is no longer read. The host
+     still connects to its server over TCP as any player. The 2.5 s sleep after the start is gone: it waited for
+     the DLL's thread to open the listener (the C server's srv_Start / srv_Open ran on its thread), and srv_Start
+     opens it before it returns.
+   - The game stops the server on a cancelled lobby (after the original's 1 s), in main_EndGame (every end of a
+     started game: the end of main_GameLoop, a failed network load), and in main_Exit. The original's server ran on
+     after the host's game ended until a connection failed; now the host's end of the game ends the others' too.
+   - Gone: dll.zig's library reference (`FreeLibraryAndExitThread`; srv_Stop still joins the thread), src/server.def,
+     the server.dll artifact, tools/stage.zig's server folder and its `[Network] Server` rewrite.
+   - The game's `cm_MessageSize` is frame.zig's `messageSize` (decision 5); build.zig's `gameMessageSize` and the
+     comparison tests in layout_test.zig went with the C function. A field list whose records run past the record
+     is sized as the whole record, where the C walked on through the memory behind it; the server refuses either.

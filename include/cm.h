@@ -211,7 +211,9 @@ extern char *cm_LoadBuf;         /* 0xf31140, the load buffer ("cm_LoadBuf") */
 extern unsigned cm_LoadReceived; /* 0xf81220, bytes in it */
 extern struct AICHAR *ai_PlayerChar; /* 0x6f1bf8, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 
-int cm_MessageSize(G17MSG *m);            /* 0x4c3180 */
+/* 0x4c3180, the size in bytes of the game message m by its type: the port's is the server's table (src/zig/server/
+   srv_c.zig, frame.zig), the one the server checks every message against */
+int cm_MessageSize(G17MSG *m);
 void ai_InitStates(void);                 /* 0x4c3480 */
 void ai_ResetMessages(void);              /* 0x4c3560 */
 void cm_SendHello(void);                  /* 0x4c3600 */
@@ -455,8 +457,9 @@ void ai_NotifyPlayerOfChar(struct AICHAR *cRec,
                            struct AICHAR *pRec); /* 0x5a9170 */
 void lc_UpdateGoodsReserves(void);               /* 0x5ba750 */
 void ai_ApplyOptions(void);                      /* 0x5d5e90 */
-extern const int cm_SpeedTicks[];                /* 0x5edc10 */
-extern int cm_SpeedTick;                         /* 0x60bd80 */
+extern const int cm_SpeedTicks[]; /* 0x5edc10, the server's (src/zig/server/srv_c.zig), the ms of a game minute per
+                                     speed level */
+extern int cm_SpeedTick;          /* 0x60bd80, srv_c.zig's */
 extern int ai_NextPartyId;                       /* 0x61a658 */
 extern int
     cm_RunCharacters; /* 0x624570, 1: a later server time also updates the characters (cm_ExTime) */

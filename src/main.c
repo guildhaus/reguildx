@@ -163,10 +163,10 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "netsum.h" /* the port's checksum log: its command line flags */
 #include "netrec.h" /* the port's record and replay */
 #include "testplay.h" /* the port's scripted test player */
+#include "srv.h"      /* the port's server, linked in */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
-#define ai_NetLibName (ai_aDataPathname + 0x100)  /* 0x75dda0, the network plug-in DLL (0x104 bytes inside ai_aDataPathname's block: game.INI [Network] Server, "Server\Server.dll") */
 #define ai_CityName (ai_aDataPathname + 0x220)  /* 0x75dec0, the name of the chosen city (0x40 bytes inside ai_aDataPathname's block: game.INI [General] Stadt, main_ChooseCity) */
 /* clang-format on */
 /* unlinked, removed by /OPT:REF: IAT order (three USER32 and three GDI32 imports pulled after mov's ShowWindow and
@@ -248,6 +248,7 @@ void main_ShutdownModules(void) {
 
 void main_Exit(void) {
   netsum_Trace("main: exits");
+  srv_Stop(); /* the port's: a host's server, if a game did not end through main_EndGame */
   main_ShutdownModules();
   main_ShutdownScreen();
   main_ShutdownEngine();
@@ -3328,6 +3329,9 @@ void main_EndGame(void) {
   ai_ResetMessages();
   udp_Exit();
   net_Close();
+  /* the port's: the host's server ends with its game (the others' connections close), where the original's ran on
+     until one of its connections failed */
+  srv_Stop();
   main_UdpOpen = 0;
   d2_SetPointerSprite(0, 0);
   sv_PickedObject = 0;
@@ -4837,14 +4841,13 @@ static void main_FindDirectGame(void) {
 
 /* 0x53bb20, the main game loop of the process (the dialog callback of the process level, `ctl` = 0 on the first
    call): the start-up / load of the game by the mode flags ai_GameFlags (1 new game, 2 load, 4 network, 0x10 the
-   network host with the CD check and the plug-in DLL ai_NetLibName and its "Init", 0x40 join, 0x80 the tutorial),
+   network host with the CD check and the server (srv_Start), 0x40 join, 0x80 the tutorial),
    then the round loop: one player at a time (ai_PlayerId) the day change main_EndRound, the events, the autosave,
    the rest of the day and the report main_RoundReport, the night, the office elections (a kind 1 party) and the
    start of the next round main_BeginPlayerRound, until the game is over (ai_GameOver) or 800 rounds; a network
    game ends with the network error / player left message */
 void main_GameLoop(int ctl) {
   int iv, i, n, w, len;
-  FARPROC init;
   char *text;
   union { /* one buffer: the CD prompt's text, the tutorial message, the autosave request */
     char text[0x100];
@@ -4867,12 +4870,11 @@ void main_GameLoop(int ctl) {
 
   if ((ai_GameFlags & GAME_NEW) != 0 && ctl == 0)
     amt_InitTable();
-  ls_stPathSave.netLib = 0;
   if ((ai_GameFlags & GAME_NETWORK) != 0) {
     w = -1;
     hst_SetTextsOn(0);
     if ((ai_GameFlags & GAME_HOST) != 0 && !netrec_Replaying()) { /* the port's: a replay has no server */
-      /* the host: the CD, the network plug-in DLL and its "Init", the udp socket */
+      /* the host: the CD, the server, the udp socket */
       iv = main_CheckCD();
       netsum_Trace("host: cd check %d", iv);
       if (iv != 1) {
@@ -4889,36 +4891,16 @@ void main_GameLoop(int ctl) {
         ai_LeaveGame = 0;
         return;
       }
-      ls_stPathSave.netLib = (int)LoadLibraryA(ai_NetLibName);
-      if (ls_stPathSave.netLib == 0) {
-        sv_FrameMask = 0x66087;
-        sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_KEIN_SERVER],
-                      0x100);
-        ai_GameOver = 1;
-        ai_LeaveGame = 0;
-        return;
-      }
+      /* the port's: the server is linked in (srv.h), where the original loaded game.ini's [Network] Server DLL and
+         called its Init, then slept 2.5 s for the DLL's thread to open the listener; srv_Start opens it before it
+         returns, so the connection below finds it at once */
       w = d2_OpenForm(0, 0, "misc\\Messagebox_NONE_PERGA");
       d2_CentreViewWindows(w);
       io_PrintText(TXT_NETWORK_START);
       sv_RunFrame(0, 0x24087);
-      init = GetProcAddress((HMODULE)ls_stPathSave.netLib, "Init");
-      if (init == 0) {
-        FreeLibrary((HMODULE)ls_stPathSave.netLib);
-        ls_stPathSave.netLib = 0;
-        sv_FrameMask = 0x66087;
-        d2_CloseView(w);
-        sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_KEIN_SERVER],
-                      0x100);
-        ai_GameOver = 1;
-        ai_LeaveGame = 0;
-        return;
-      }
-      iv = ((int (*)(NETHDR *))init)(&ls_stPathSave.net);
-      netsum_Trace("host: server Init %d (%d players, %s)", iv, ls_stPathSave.net.players, ls_stPathSave.net.name);
+      iv = srv_Start(&ls_stPathSave.net);
+      netsum_Trace("host: server start %d (%d players, %s)", iv, ls_stPathSave.net.players, ls_stPathSave.net.name);
       if (iv == 0) {
-        FreeLibrary((HMODULE)ls_stPathSave.netLib);
-        ls_stPathSave.netLib = 0;
         sv_FrameMask = 0x66087;
         d2_CloseView(w);
         sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_KEIN_SERVER],
@@ -4927,7 +4909,6 @@ void main_GameLoop(int ctl) {
         ai_LeaveGame = 0;
         return;
       }
-      Sleep(0x9c4);
       udp_Init(0x3039);
       main_UdpOpen = 1;
     } else if (cm_GameNet.flags == 0)
@@ -4966,10 +4947,11 @@ void main_GameLoop(int ctl) {
     iv = lobby_Screen();
     netsum_Trace("lobby: closed (%d)", iv);
     if (iv != 0) {
-      if (ls_stPathSave.netLib != 0) {
+      /* the host's server, as the original's FreeLibrary: after 1 s, in which the server takes the host's LEAVE and
+         ends itself */
+      if ((ai_GameFlags & GAME_HOST) != 0 && !netrec_Replaying()) {
         Sleep(1000);
-        FreeLibrary((HMODULE)ls_stPathSave.netLib);
-        ls_stPathSave.netLib = 0;
+        srv_Stop();
       }
       ai_LeaveGame = 0;
       ai_GameOver = 1;
@@ -5434,16 +5416,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   if (main_UnquotedArg(cmd, "INI=", num, sizeof(num)) && strpbrk(num, "\\/:") == 0)
     strcpy(p + 1, num);
   he_LoadMessageFilter(ai_OptionsFileArray);
-  GetPrivateProfileStringA("Network", "Server", "Server\\Server.dll",
-                           ai_NetLibName, 0x104, ai_OptionsFileArray);
-  i = 0;
-  do {
-    c = ai_NetLibName[i];
-    ls_stPathSave.netDir[i] = c;
-    i++;
-  } while (c != 0);
-  p = strrchr(ls_stPathSave.netDir, '\\');
-  *p = 0;
+  /* the original read game.ini's [Network] Server here, its server.dll, into ai_aDataPathname + 0x100 and its folder
+     into ls_stPathSave.netDir; the port's server is linked in (srv.h) */
   main_TextureDivider =
       GetPrivateProfileIntA("Gfx", "TextureDivider", 0, ai_OptionsFileArray);
   snd_MusicEnabled = GetPrivateProfileIntA("Sound", "msx", 0, ai_OptionsFileArray);

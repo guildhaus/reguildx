@@ -1,5 +1,5 @@
 //! The server's shell (docs/zig-server.md, step 3): the sockets, the clock, the waits and the trace file around the
-//! session core (session.zig), on the server thread dll.zig starts. One iteration, in the order session.zig's doc
+//! session core (session.zig), on the server thread srv_c.zig starts. One iteration, in the order session.zig's doc
 //! gives:
 //!
 //!   accept     while the core gives a slot (only its lobby does), a waiting connection into it (srv_Accept)
@@ -10,11 +10,11 @@
 //!   announce   the core's record broadcast on UDP_PORT (the C server's udp_Announce)
 //!   trace      the core's lines to nettrace-server-<pid>.log
 //!   send       each queue's messages as the socket takes them, a partial send continued in the next iteration
-//!   stop       on the core's end, or on Exit's
-//!   sleep      the core's sleep, which Exit cuts short
+//!   stop       on the core's end, or on srv_Stop's
+//!   sleep      the core's sleep, which srv_Stop cuts short
 //!
 //! Where it differs from the C's transport (decision 3): a failing connection is a loss of that connection, not the
-//! server's end; a listener that cannot open makes Init fail, where the C's server ran on without one.
+//! server's end; a listener that cannot open makes srv_Start fail, where the C's server ran on without one.
 
 const std = @import("std");
 const win = @import("win.zig");
@@ -93,7 +93,7 @@ const Clock = struct {
 };
 
 /// The sleeps: a high-resolution waitable timer as SDL_Delay's (the C's Sleep, include/sdl3_time.h), waited for
-/// together with Exit's event, so that Exit does not wait out a sleep.
+/// together with srv_Stop's event, so that srv_Stop does not wait out a sleep.
 const Waiter = struct {
     quit: win.HANDLE,
     timer: ?win.HANDLE,
@@ -113,7 +113,7 @@ const Waiter = struct {
         return win.WaitForSingleObject(w.quit, 0) == win.WAIT_OBJECT_0;
     }
 
-    /// Sleeps ms (0: gives up the time slice, as Sleep(0)); false: Exit asked to stop.
+    /// Sleeps ms (0: gives up the time slice, as Sleep(0)); false: srv_Stop asked to stop.
     fn sleep(w: *const Waiter, ms: u32) bool {
         if (ms == 0) {
             win.Sleep(0);
@@ -198,8 +198,9 @@ pub const Shell = struct {
     listener: win.SOCKET,
     conns: [session.conn_count + 1]Conn = @splat(.{}),
 
-    /// srv_Start / srv_Open: Winsock, the listener on the game's port (decision 4: NETHDR.port), the core. The
-    /// listener is opened here, on the game's thread, so that Init fails when it cannot be.
+    /// The C server's srv_Start / srv_Open: Winsock, the listener on the game's port (decision 4: NETHDR.port), the
+    /// core. The listener is opened here, on the game's thread, so that srv_Start fails when it cannot be, and the
+    /// host's connection, made right after, finds it open.
     pub fn init(gpa: Allocator, hdr: NetHdr, options: Options, quit: win.HANDLE) Error!*Shell {
         const s = try gpa.create(Shell);
         errdefer gpa.destroy(s);
@@ -249,7 +250,7 @@ pub const Shell = struct {
         s.gpa.destroy(s);
     }
 
-    /// The server's loop until the core ends or Exit's event is set.
+    /// The server's loop until the core ends or srv_Stop's event is set.
     pub fn run(s: *Shell) void {
         _ = win.SetThreadPriority(win.GetCurrentThread(), win.THREAD_PRIORITY_HIGHEST);
         while (!s.waiter.quitting()) {

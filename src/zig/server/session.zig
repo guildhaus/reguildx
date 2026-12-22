@@ -1,4 +1,4 @@
-//! The server's session core (docs/zig-server.md, step 2): the rules of server.dll's thread (the C server's
+//! The server's session core (docs/zig-server.md, step 2): the rules of the server's thread (the C server's
 //! server_main.c and lb.c, deleted in step 5) without sockets or clock reads. The shell (step 3) feeds it events
 //! and carries out its outputs:
 //!

@@ -53,7 +53,7 @@ pub fn build(b: *std.Build) void {
     // ---- the C half: reguildx.exe -------------------------------------------------------------------------
     // The original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/, a file in src/tl/ in place of its
     // namesake, REGUILD_TARGET_tl as upstream's build defines it. Upstream's GildeGold.exe (DirectDraw / Direct3D 6,
-    // REGUILD_TARGET_exe) is not built. The network game's server.dll is Zig (below).
+    // REGUILD_TARGET_exe) is not built. The network game's server is Zig, linked in (below).
     const c_flags = cFlags(b, debt_warnings);
     const tl_sources = tlSources(b, listCSources(b, "src"));
     const tl_macros: []const []const u8 = &.{"REGUILD_TARGET_tl=1"};
@@ -87,6 +87,19 @@ pub fn build(b: *std.Build) void {
     // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
     // translated (game_c.h)
     tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize, tl_macros));
+    // the network game's server, which keeps no game (src/zig/server/, docs/zig-server.md): its own object, the session
+    // core and its shell on Winsock, without libc or SDL3; the host starts and stops it (include/srv.h), and its frame
+    // is the game's message size table (srv_c.zig)
+    tl_mod.addObject(b.addObject(.{ .name = "reguildx_server", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/zig/server/srv_c.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "zio", .module = b.createModule(.{
+            .root_source_file = b.path("src/zig/zio.zig"),
+            .target = target,
+            .optimize = optimize,
+        }) }},
+    }) }));
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
@@ -102,28 +115,7 @@ pub fn build(b: *std.Build) void {
     tl.linker_dynamicbase = false;
     b.installArtifact(tl);
 
-    // server.dll, the network game's host, which keeps no game: the session core and its shell on Winsock, without
-    // libc or SDL3 (src/zig/server/). The game loads it by LoadLibrary and calls its exports Init and Exit
-    // (src/server.def).
-    const server = b.addLibrary(.{
-        .name = "server",
-        .linkage = .dynamic,
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/zig/server/dll.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "zio", .module = b.createModule(.{
-                .root_source_file = b.path("src/zig/zio.zig"),
-                .target = target,
-                .optimize = optimize,
-            }) }},
-        }),
-        .win32_module_definition = b.path("src/server.def"),
-    });
-    b.installArtifact(server);
-
     b.step("tl", "build the game only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
-    b.step("server", "build server.dll only (zig-out/bin/server.dll)").dependOn(&b.addInstallArtifact(server, .{}).step);
 
     // ---- cdb: compile_commands.json for clangd, and Zed's settings ----------------------------------------------
     const cdb_tool = b.addExecutable(.{
@@ -220,7 +212,6 @@ pub fn build(b: *std.Build) void {
     stage_run.addArg(game_dir);
     stage_run.addDirectoryArg(run_dir);
     stage_run.addArtifactArg(tl);
-    stage_run.addArtifactArg(server);
     stage_run.addDirectoryArg(packed_dir);
     stage_run.addFileArg(sdl3_arch.path(b, "bin/SDL3.dll"));
     stage_run.has_side_effects = true;
@@ -351,8 +342,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
 
     // The Zig server's tests (src/zig/server/, docs/zig-server.md): its frame and session core, and their
-    // records and defines compared with the C compiler's (layout_test.c), its size table and speeds with the game's
-    // (gameMessageSize), with the C half's flags and macros. As the sim's, on the game's own target.
+    // records and defines compared with the C compiler's (layout_test.c), with the C half's flags and macros. As the
+    // sim's, on the game's own target.
     const server_test_mod = b.createModule(.{
         .root_source_file = b.path("src/zig/server/tests.zig"),
         .target = zio_target,
@@ -367,7 +358,6 @@ pub fn build(b: *std.Build) void {
     server_test_mod.addIncludePath(b.path("include"));
     server_test_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
     server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/server/layout_test.c"}, .flags = c_flags });
-    server_test_mod.addCSourceFile(.{ .file = gameMessageSize(b), .flags = c_flags });
     for (tl_macros) |m| {
         const eq = std.mem.indexOfScalar(u8, m, '=').?;
         server_test_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
@@ -441,31 +431,6 @@ fn savedGameDir(b: *std.Build) ?[]const u8 {
     const no_bom = if (std.mem.startsWith(u8, text, bom)) text[bom.len..] else text;
     const dir = std.mem.trim(u8, no_bom, " \t\r\n");
     return if (dir.len == 0) null else dir;
-}
-
-/// The game's cm_MessageSize and game speeds (src/cm.c) cut out into a C file of their own, for the server's test to
-/// compare its table with until step 6 of docs/zig-server.md makes the two one: all of cm.c would need the whole
-/// game to link.
-fn gameMessageSize(b: *std.Build) std.Build.LazyPath {
-    const sub_path = "src/cm.c";
-    b.dependOnFileContents(b.path(sub_path));
-    const full = b.root.joinString(b.graph.arena, sub_path) catch @panic("OOM");
-    const text = std.Io.Dir.cwd().readFileAlloc(b.graph.io, full, b.graph.arena, .unlimited) catch |err|
-        std.debug.panic("cannot read {s}: {t}", .{ sub_path, err });
-    const cuts = [_]struct { from: []const u8, to: []const u8 }{
-        .{ .from = "int cm_MessageSize(G17MSG *m) {", .to = "\n}" },
-        .{ .from = "const int cm_SpeedTicks[] =", .to = ";" },
-        .{ .from = "int cm_SpeedTick =", .to = ";" },
-    };
-    var c: std.ArrayList(u8) = .empty;
-    c.appendSlice(b.graph.arena, "#include \"cm.h\"\n") catch @panic("OOM");
-    for (cuts) |cut| {
-        const start = std.mem.indexOf(u8, text, cut.from) orelse std.debug.panic("{s}: no \"{s}\"", .{ sub_path, cut.from });
-        const end = std.mem.indexOfPos(u8, text, start, cut.to).? + cut.to.len;
-        c.appendSlice(b.graph.arena, text[start..end]) catch @panic("OOM");
-        c.append(b.graph.arena, '\n') catch @panic("OOM");
-    }
-    return b.addWriteFiles().add("cm_size.c", c.items);
 }
 
 /// Every file under `sub_path` (a directory argument alone is not hashed: each file is an input of its own).
