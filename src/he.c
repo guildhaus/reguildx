@@ -2207,6 +2207,17 @@ void he_EndEventNow(AIJOB *r) {
   if ((r->opts & 2) != 0)
     cm_SendExSetHE(-1, r);
 }
+/* the port's: posts the event e with the stage key and its end at the clock now (cm_SendExSetHE) and returns the
+   message's slot. For the interface's ends of an event every machine shares: the originals stamped the end into
+   e first, so that this machine's minute step could run a round of e (or its owner's round with sends of its own)
+   that the others did not run, until the message reached them; e now changes on every machine with the message */
+
+int he_SendDueNow(int key, AIJOB *e) {
+  AIJOB due = *e;
+
+  due.end = ai_Time_rec;
+  return cm_SendExSetHE(key, &due);
+}
 /* 0x541250, sets the character slot (AIJOB.chr, +0x8) of the event record and its netId (+0xc), -1 for 0xffff */
 
 void he_SetEventChar(AIJOB *e, int pl) {

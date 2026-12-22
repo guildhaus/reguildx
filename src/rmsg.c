@@ -910,8 +910,10 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
-/* 0x4b8c80, message 0x23: as 0x4b8a10, but the chosen job is stamped with the time (0x52), 0x4c5010 / 0x4c4c60 are told,
-   and the text gets the value s of the cart and its 0x4ffe90 (2, 5, 6) goods (0x5087f0) */
+/* 0x4b8c80, message 0x23: as 0x4b8a10, but the chosen job is sent with the time as its end (he_SendDueNow; the
+   original stamped the record first, 0x52), 0x4c5010 / 0x4c4c60 are told, and the text gets the value s of the cart
+   and its 0x4ffe90 (2, 5, 6) goods (0x5087f0). It runs in a random event of flag 1, on its character's machine
+   only, while the transport job is on every machine */
 
 int ai_MsgJobTime(G14MSG *m) {
   AICHAR *c;
@@ -952,9 +954,8 @@ int ai_MsgJobTime(G14MSG *m) {
   s = (int)gm_ItemPrice(o->id, o->fill);
   for (e = gm_Query(o->list, 2, 5, 6); e != 0; e = gm_QueryNext())
     s = (int)(gm_ItemPrice(e->id, o->fill) * e->count + s);
-  j->end = ai_Time_rec;
   cm_SendMoveObject(-1, -1, o->objId);
-  cm_SendExSetHE(-1, j);
+  he_SendDueNow(-1, j);
   gm_FindById(&w, 0, 0, j->id2);
   gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {

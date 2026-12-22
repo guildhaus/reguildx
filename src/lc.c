@@ -5291,11 +5291,14 @@ void ai_FeastContact(AIBLD *bld, AIOBJ *room) {
 /* 0x5967c0, the window of one of the player's mistresses "locations\wohnsitz\geliebte2" (from ai_MistressWindow,
    with her character record and her pair event 0x6f): her name and her amount row, two buttons (the texts
    txt_Ptrs[TXT_MN_GELIEBTE_BTN_CANCEL] / [0x1a5d]). The window closes (sv_PopRequest) once she or her event is gone or on a right click.
-   The first button asks (0x1a57, or 0x1a58 for a female player) and then sets the event's end time to now, sends it
-   (cm_SendExSetHE 1) and waits for its slot. The second, enabled once a year (the event's loverAffairYear against the year of
-   ai_Time_rec), picks a character in the amount menu (mode 0x20400, the gypsy filter, kind 6; title 0x1a5a), asks
-   (0x1a5b) and, the player paying 2, stamps the year, sends the event (cm_SendExSetHE 3), takes the 2 off the
-   player's money and lowers the picked character's relation to her by 0x21 (player: the player's record) */
+   The first button asks (0x1a57, or 0x1a58 for a female player) and then sends the event with its end time now and
+   the year stamped (cm_SendExSetHE 1) and waits for its slot. The second, enabled once a year (the event's
+   loverAffairYear against the year of ai_Time_rec), picks a character in the amount menu (mode 0x20400, the gypsy
+   filter, kind 6; title 0x1a5a), asks (0x1a5b) and, the player paying 2, sends the event with the year stamped
+   (cm_SendExSetHE 3), takes the 2 off the player's money and lowers the picked character's relation to her by 0x21
+   (player: the player's record). The port's: the end and the year go in the messages only; the original stamped
+   them into the record first, so that the owner's he_RunLover could run a day's round (the keeper's pay, a post of
+   its own) before the message came, or not, by how fast it came */
 
 void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
   int win;
@@ -5356,9 +5359,11 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
           else
             txt_Format(text, TXT_MN_GELIEBTE_MB_CANCEL + 1, ch->id);
           if (sv_MessageBox((intptr_t)text, 1) != 0) {
-            ev->end = ai_Time_rec;
-            ev->loverAffairYear = ai_Time_rec.year;
-            slot = cm_SendExSetHE(1, ev);
+            AIJOB ended = *ev;
+
+            ended.end = ai_Time_rec;
+            ended.loverAffairYear = ai_Time_rec.year;
+            slot = cm_SendExSetHE(1, &ended);
             if (slot != -1)
               do {
                 if (cm_GetSlotState(slot) != CM_SLOT_PENDING)
@@ -5384,8 +5389,10 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, AIJOB *ev) {
                        pick->id);
             if (sv_MessageBox((intptr_t)ask, 1) != 0 &&
                 sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
-              ev->loverAffairYear = ai_Time_rec.year;
-              cm_SendExSetHE(3, ev);
+              AIJOB stamped = *ev;
+
+              stamped.loverAffairYear = ai_Time_rec.year;
+              cm_SendExSetHE(3, &stamped);
               gm_SendMoneyDelta(player->netId, -2);
               cm_SendRelations(pick->netId, ch->netId, -0x21, 1);
               sv_PopRequest = 1;

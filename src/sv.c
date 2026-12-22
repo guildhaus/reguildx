@@ -1724,7 +1724,8 @@ char *strstr(); /* 0x5de6b0, strstr (LIBC; as ls.c) */
    another scene, it is day time (gm_DayStartHours .. gm_DayEndHours of the season) or the building is of kind
    4 / 0x13 / 0x1d, his model is sent there (the actions 0x33 / 0x39 tagged "sv_ChangePlayerHE") and its script
    stopped. He leaves the old job (sv_RemoveGroupMember) and the job is finished by its kind (the member count,
-   the time an emptied job was left, he_FreeEvent, the pause script, cm_SendExSetHE for an empty job); without
+   the time an emptied job was left, he_FreeEvent, the pause script, he_SendDueNow for an empty job: the original
+   stamped the end into the job first, also when the interface moves him); without
    an old job a running "Pause" / "pause" script of the model is stopped. Then he joins g (sv_AddGroupMember)
    and the new job kind (field 0x180) is sent and the job set when it changed */
 void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
@@ -1792,24 +1793,18 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
       break;
     case HE_KRAEUTER_SAMMELN:
       sv_CountGroupMembers(old);
-      if (sv_UsedGroupSlots(old) <= 0) {
-        old->end = ai_Time_rec;
-        cm_SendExSetHE(-1, old);
-      }
+      if (sv_UsedGroupSlots(old) <= 0)
+        he_SendDueNow(-1, old);
       break;
     case HE_GETIER_FANGEN:
       sv_CountGroupMembers(old);
-      if (sv_UsedGroupSlots(old) <= 0) {
-        old->end = ai_Time_rec;
-        cm_SendExSetHE(-1, old);
-      }
+      if (sv_UsedGroupSlots(old) <= 0)
+        he_SendDueNow(-1, old);
       break;
     case HE_MEISTER_PRODUKTION:
       sv_CountGroupMembers(old);
-      if (sv_UsedGroupSlots(old) <= 0) {
-        old->end = ai_Time_rec;
-        cm_SendExSetHE(-1, old);
-      }
+      if (sv_UsedGroupSlots(old) <= 0)
+        he_SendDueNow(-1, old);
       break;
     case HE_UEBERFALL:
       if (sv_UsedGroupSlots(old) <= 0)
@@ -5000,7 +4995,9 @@ void sv_RunFramesUntilStopped(int id) {
    (sv_ClickedBuildingObj): a member already belonging to it is moved in at once (sv_MoveToGroup, its actions stopped and
    a goto message to the building's room object 0x146), the others (up to four) are collected into one 'C' message to
    the player with the clicked and the owning building's ids; each leaves the job's member slots and the selection.
-   The job is announced (cm_SendExSetHE) afterwards */
+   The job is announced (cm_SendExSetHE) afterwards, with the guards taken out of its patrol (patrolGuards) in the
+   message only: the original took them out of the record first, where the owner's patrol (he_RunPatrol) and the
+   watch's search (he_DetectAttack) read them before the others' records changed */
 void sv_SendSelectedToBuilding(void) {
   AIJOB *job;
   AICHAR *c;
@@ -5009,6 +5006,7 @@ void sv_SendSelectedToBuilding(void) {
   int *out, *p;
   int n, done, kind, i, k;
   AIMSG msg;
+  AIJOB sent; /* the job with its guards taken out, for the message: the record changes when it arrives */
 
   n = 0;
   done = 0;
@@ -5027,6 +5025,7 @@ void sv_SendSelectedToBuilding(void) {
       if (c->job != 0 && c->bld != 0) {
         kind = 'C';
         job = c->job;
+        sent = *job;
         if (c->job->kind == HE_STREIFE) {
           if (c->bld != sv_ClickedBuildingObj) {
             msg.type = HE_STREIFE;
@@ -5040,16 +5039,16 @@ void sv_SendSelectedToBuilding(void) {
             for (p = out, k = n; k < 4; k++)
               *p++ = -1;
             for (k = 0; k < 4; k++) {
-              if (job->patrolGuards[k] == c->netId) {
-                job->patrolGuards[k] = -1;
+              if (sent.patrolGuards[k] == c->netId) {
+                sent.patrolGuards[k] = -1;
                 break;
               }
             }
           } else {
             room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
             for (k = 0; k < 4; k++) {
-              if (job->patrolGuards[k] == c->netId) {
-                job->patrolGuards[k] = -1;
+              if (sent.patrolGuards[k] == c->netId) {
+                sent.patrolGuards[k] = -1;
                 break;
               }
             }
@@ -5066,8 +5065,8 @@ void sv_SendSelectedToBuilding(void) {
         n++;
         out++;
         for (k = 0; k < 4; k++) {
-          if (job->patrolGuards[k] == c->netId) {
-            job->patrolGuards[k] = -1;
+          if (sent.patrolGuards[k] == c->netId) {
+            sent.patrolGuards[k] = -1;
             break;
           }
         }
@@ -5076,8 +5075,8 @@ void sv_SendSelectedToBuilding(void) {
       } else {
         room = gm_Query(sv_ClickedBuildingObj->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
         for (k = 0; k < 4; k++) {
-          if (job->patrolGuards[k] == c->netId) {
-            job->patrolGuards[k] = -1;
+          if (sent.patrolGuards[k] == c->netId) {
+            sent.patrolGuards[k] = -1;
             break;
           }
         }
@@ -5090,7 +5089,7 @@ void sv_SendSelectedToBuilding(void) {
     c->selected = 0;
   }
   if (job != 0)
-    cm_SendExSetHE(job->stage, job);
+    cm_SendExSetHE(sent.stage, &sent);
   if (msg.type != 0)
     cm_SendLongMessage(&msg);
 }

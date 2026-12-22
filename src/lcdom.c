@@ -2198,9 +2198,9 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
   return fee;
 }
 /* 0x5ae870, makes the transport order of a cart due now (100 B): walks the events of the kind 0xf (he_FindEvent
-   (1, 0, 0xf)); the one whose +0xac is the cart's object id (+2) gets the game clock as its end time (+0x52 ..
-   0x5e) and is posted (cm_SendExSetHE (-1, it)); the transport window calls it for each cart of the picked
-   building before it sends the new order (ai_SendTransportOrder) */
+   (1, 0, 0xf)); the one whose +0xac is the cart's object id (+2) is posted with the game clock as its end time
+   (he_SendDueNow (-1, it); the original stamped the end into it first, +0x52 .. 0x5e); the transport window calls
+   it for each cart of the picked building before it sends the new order (ai_SendTransportOrder) */
 
 void ai_TransportOrderDue(AIOBJ *cart) {
   AIJOB *ev;
@@ -2208,8 +2208,7 @@ void ai_TransportOrderDue(AIOBJ *cart) {
   ev = he_FindEvent(1, 0, HE_TRANSPORT);
   while (ev != 0) {
     if (ev->transportCart == cart->objId) {
-      ev->end = ai_Time_rec;
-      cm_SendExSetHE(-1, ev);
+      he_SendDueNow(-1, ev);
       return;
     }
     ev = he_NextEvent();
@@ -4376,12 +4375,12 @@ int ai_SabotageCallback(AICHAR *ch, AIBLD *target) {
 }
 /* 0x5b3ad0, the espionage window "locations\\wohnsitz\\spy" (ai_EspionageAmountMenu's amount menu callback, with the
    picked character ch). An espionage event 0x18 of the player already on ch asks (text 0x42c1) to end it: yes
-   sets its end time to now and sends it (cm_SendExSetHE). Five running ones give the text 0x42c0. Else the window:
-   the caption 0x42be, a slider of three lengths (texts 0x42bb .. 0x42bd), and every frame the price 0x42b8 for ch:
-   0.5 % of the player's worth plus 0.5 % of ch's, times 1 + 0.33 * the length. Its first button (0x42b9) sends
-   the espionage message 0x18 (the player's building, ch, the price, the length; in the cm group "spionage") when
-   the player has the price, tells it with the text 0x42bf and closes; the second button (0x42ba), a right click or
-   an empty pick close it. Returns 1 once the espionage was ordered, else 0 */
+   sends it with its end time now (he_SendDueNow; the original set the end in the record first). Five running ones
+   give the text 0x42c0. Else the window: the caption 0x42be, a slider of three lengths (texts 0x42bb .. 0x42bd),
+   and every frame the price 0x42b8 for ch: 0.5 % of the player's worth plus 0.5 % of ch's, times 1 + 0.33 * the
+   length. Its first button (0x42b9) sends the espionage message 0x18 (the player's building, ch, the price, the
+   length; in the cm group "spionage") when the player has the price, tells it with the text 0x42bf and closes; the
+   second button (0x42ba), a right click or an empty pick close it. Returns 1 once the espionage was ordered, else 0 */
 
 /* The click id goes through a local (click) and the close button's test repeats it (`click != -1 &&`, threaded
    away: no code): the image loads d2_ClickId into eax for its one compare (tl:0x5a1caf mov eax, [d2_ClickId]) and
@@ -4413,10 +4412,10 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
        ev = he_NextEvent()) {
     if (ev->spyingVictim == ch->netId) {
       txt_Format(text, TXT_MN_NEU_SPIONAGE_FEEDBACK + 2, ch->id);
-      if (sv_MessageBox((intptr_t)text, 0x101) != 0) {
-        ev->end = ai_Time_rec;
-        ev->exSlot = cm_SendExSetHE(-1, ev);
-      }
+      /* the slot stays in the record: the owner's he_RunSpying waits on it, so it runs no round of the event
+         until the end reaches it */
+      if (sv_MessageBox((intptr_t)text, 0x101) != 0)
+        ev->exSlot = he_SendDueNow(-1, ev);
       return 0;
     }
     running++;
@@ -5129,9 +5128,9 @@ void ai_PamphletWindow(AIBLD *bld) {
    ai_MarketStandListener; text 0x1912): every half second (d3_Time + 500) it lists up to four running pamphlet
    events 0x35 whose stage is set and whose character exists, two forms each (text 0x1913 with the variant's word
    0x1916 + AIJOB.tributeVariant and the character, and the tear-down button 0x1914), and hides the forms of the
-   empty rows. A clicked button tears that pamphlet down for 2 money: the event's end is set to now
-   (cm_SendExSetHE, waiting for its slot) and on success the 2 go off (gm_SendMoneyDelta); a right click closes
-   the window. The camera follows */
+   empty rows. A clicked button tears that pamphlet down for 2 money: the event is sent with its end now
+   (he_SendDueNow, waiting for its slot; the original set the end in the record first) and on success the 2 go off
+   (gm_SendMoneyDelta); a right click closes the window. The camera follows */
 
 void ai_NoticeBoardWindow(void) {
   int win;
@@ -5199,8 +5198,7 @@ void ai_NoticeBoardWindow(void) {
       if (i < 4) {
         ev = he_FindEvent(1, 1, evIds[i]);
         if (ev != 0 && sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
-          ev->end = ai_Time_rec;
-          slot = cm_SendExSetHE(-1, ev);
+          slot = he_SendDueNow(-1, ev);
           while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x677c7);
           if (cm_GetSlotState(slot) == CM_SLOT_DONE)

@@ -1382,7 +1382,8 @@ done:
 /* 0x5d1830, the use callback of the Domizil good 0x15c (the +0x14 pointer of the table entry 0x62c4ac):
    walks the running tribute events 0x35 (0x53e400 (1, 0, 0x35) / 0x53e300) and, for each whose collector
    ev->tributeChr is ch->netId, shows the tribute claim news 0x5a8d80 (ch, the payer record ai_Chars[ev->chr]),
-   sets the event's end time to ai_Time_rec and gives it its slot (0x4c4c60, -1). Returns 1. */
+   and sends the event with its end time ai_Time_rec (he_SendDueNow, -1; the original set the end in the record
+   first, 0x4c4c60). Returns 1. */
 
 int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
   AIJOB *ev;
@@ -1391,8 +1392,7 @@ int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
   while (ev != 0) {
     if ((int)ch->netId == ev->tributeChr) {
       ai_ShowTributeClaimNews(ch, &ai_Chars[ev->chr]);
-      ev->end = ai_Time_rec;
-      cm_SendExSetHE(-1, ev);
+      he_SendDueNow(-1, ev);
     }
     ev = he_NextEvent();
   }

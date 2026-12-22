@@ -4835,7 +4835,9 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
    text 0x1d11 + pairPick, pairPrice) with the close button 0x1cf8. A gift the player can pay counts gain rounds,
    (pick - the partner's b00d) / 9 * 3 + 0.5 clamped to 0 .. 3 (a round due when the rounds are reached: an hour on),
    posts the event again (cm_SendExSetHE), pays pairPrice (cm_SendMoveGoods) and tells the partner's answer 0x1cf9
-   (text 0x1d02 + a random pick by the gain); the close button tells 0x1cfa and posts the event. Returns 2 */
+   (text 0x1d02 + a random pick by the gain); the close button tells 0x1cfa and posts the event. Returns 2. The
+   port's: the rounds, the due time and the paid round (pairDrawn 0) go in the message only, the slot in the record
+   (he_RunCourtship waits on it); the original wrote them into the record first */
 
 int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int state;
@@ -4849,6 +4851,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int btns
       [9]; /* the gift buttons and the close button in [0 .. 3]; the original's frame holds nine */
   AIJOB *ev;
+  AIJOB sent;
   AICHAR *p;
   char answer[0x200];
   char closing[0x200];
@@ -4961,13 +4964,14 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
             r = util_Random(3) + 0xc;
           txt_Format(answer, TXT_PA_WERBUNG_EVENT_WERBUNG + 6, p->id,
                      r + TXT_PA_WERBUNG_EVENT_WERBUNG_KOMMENTAR_GESCHENK);
-          ev->pairRound += rounds;
-          if (ev->pairRound >= ev->pairRounds) {
-            ev->end = ai_Time_rec;
-            gm_AddTime(&ev->end, 0, 1, 0);
+          sent = *ev;
+          sent.pairRound += rounds;
+          if (sent.pairRound >= sent.pairRounds) {
+            sent.end = ai_Time_rec;
+            gm_AddTime(&sent.end, 0, 1, 0);
           }
-          ev->pairDrawn = 0;
-          ev->exSlot = cm_SendExSetHE(0, ev);
+          sent.pairDrawn = 0;
+          ev->exSlot = cm_SendExSetHE(0, &sent);
           cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
           sv_MessageBox((intptr_t)answer, 0);
           sv_PopRequest = 1;
@@ -4975,8 +4979,9 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       } else if (i == 3) {
         txt_Format(closing, TXT_PA_WERBUNG_EVENT_WERBUNG + 7,
                    gm_FindChar(partner)->id);
-        ev->pairDrawn = 0;
-        ev->exSlot = cm_SendExSetHE(0, ev);
+        sent = *ev;
+        sent.pairDrawn = 0;
+        ev->exSlot = cm_SendExSetHE(0, &sent);
         sv_MessageBox((intptr_t)closing, 0);
         sv_PopRequest = 1;
       }
@@ -6608,13 +6613,15 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
    stamps the event's spyingUntil and returns 2, | 0x10 when it caught a spy. A player gets the window (the text 0x1db7
    with the 4, two buttons): the first, when the player has the 4 (sv_CheckMoney), does it and tells the spies'
    names (0x1db8, then 0x1db9 per spy, or 0x1dba when there were none); either button or a right click close it,
-   then 2 */
+   then 2. The port's: the ended event's end and spyingUntil go in its message only; the original wrote them into
+   the record first, so that a machine owning the spy's event (opts 2) could run a round of it before the message */
 
 int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   AIMSG msg;
   char text[0x200];
   char *p;
   AIJOB *ev;
+  AIJOB sent;
   int win;
   int t;
   int ok;
@@ -6636,9 +6643,10 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
       if (ev->spyingVictim == me->netId) {
         ret |= 0x10;
-        ev->end = ai_Time_rec;
-        ev->spyingUntil = ai_Time_rec;
-        cm_SendExSetHE(ev->stage, ev);
+        sent = *ev;
+        sent.end = ai_Time_rec;
+        sent.spyingUntil = ai_Time_rec;
+        cm_SendExSetHE(sent.stage, &sent);
         msg.espionage.target = ai_Chars[ev->chr].netId;
         cm_SendLongMessage(&msg);
       }
@@ -6670,8 +6678,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
           for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
             if (ev->spyingVictim == me->netId) {
               caught |= 1;
-              ev->end = ai_Time_rec;
-              cm_SendExSetHE(0, ev);
+              he_SendDueNow(0, ev);
               msg.espionage.target = ai_Chars[ev->chr].netId;
               cm_SendLongMessage(&msg);
               txt_Format(p, TXT_PA_UNIQUE_GEGENSPIONAGE_MENU_JA_ERFOLG + 1,

@@ -191,6 +191,7 @@ void he_PostEvent3b(void);
 void he_PostEvent73(void);
 void he_PostEventA6(void);
 void he_EndEventNow(struct AIJOB *r);
+int he_SendDueNow(int key, struct AIJOB *e);
 void he_SetEventChar(struct AIJOB *r, int pl);
 
 void he_CharacterBehavior(struct AIJOB *ev, struct D3VECTOR *pos);
