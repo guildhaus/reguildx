@@ -14,6 +14,7 @@
 #include "d3_pose.h"
 #include "menu.h"
 #include "ai_bld.h" /* AIBLD */
+#include "rng.h"    /* rng_PresBegin */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -41,6 +42,9 @@ void anm_Free(void) {
 void anm_Update(void) {
   int scene, s, m;
 
+  /* the port's: the animals are scenery, stepped once a frame (sv_HandleRightClick), so their draws (here and in
+     rd_*, ch_*) follow the frames; on the presentation generator they leave the AI's rand() alone (rng.h) */
+  rng_PresBegin();
   scene = d3_CurrentScene;
   s = gm_ClockSeason(&ai_Time_rec);
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -110,6 +114,19 @@ void anm_Update(void) {
   }
   d3if_SelectScene(scene, 1);
   anm_NextAnimal = (anm_NextAnimal + 1) % 32;
+  rng_PresEnd();
+}
+
+/* the port's: ch is an animal's character (ch_Update steps them on the presentation generator, rng.h) */
+int anm_IsAnimal(struct CHARACTER *ch) {
+  int i;
+
+  if (anm_Animals == 0 || ch == 0)
+    return 0;
+  for (i = 0; i < ANM_MAX; i++)
+    if (anm_Animals[i].obj == ch)
+      return 1;
+  return 0;
 }
 /* 0x4bbb00, a free animal record (counted, time stamped), 0 if all 32 are taken */
 

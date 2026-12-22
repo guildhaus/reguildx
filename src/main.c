@@ -162,6 +162,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netsum.h" /* the port's checksum log: its command line flags */
 #include "netrec.h" /* the port's record and replay */
+#include "rng.h"    /* rng_PresRand */
 #include "testplay.h" /* the port's scripted test player */
 #include "srv.h"      /* the port's server, linked in */
 /* clang-format off */
@@ -1488,7 +1489,7 @@ void main_Menue(void) {
                               bcred, bquit);
   }
   if (snd_MusicEnabled != 0) {
-    switch (rand() % 3) {
+    switch (rng_PresRand() % 3) { /* the port's: the music's draw (rng.h), rand() in the original */
     case 0:
       main_MenuSong = msx_Play("cd1\\Rittersleut.mp3", 1);
       break;
@@ -5534,6 +5535,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
      (src/zig/server/shell.zig): a network test in less time (tools/netsim.zig --timescale; best with NODRAW, netrec.h) */
   if (main_UnquotedArg(cmd, "TIMESCALE=", num, sizeof(num)) && atoi(num) > 1)
     sdl3_TimeScale = atoi(num);
+  /* the port's NOSOUND: no sound at all, as with game.INI's [Sound] msx, sfx and weather 0 (no audio device opened):
+     network tests that do not depend on the PC's audio (tools/netsim.zig, tools/netreplay.zig) */
+  if (strstr(cmd, "NOSOUND") != 0) {
+    snd_MusicEnabled = 0;
+    snd_SfxEnabled = 0;
+    main_WeatherSound = 0;
+  }
   /* the port's NETRECORD / REPLAY= (netrec.h): a replay starts as the recorded copy did, without the network */
   netrec_Configure(cmd);
   if (netrec_Replaying()) {

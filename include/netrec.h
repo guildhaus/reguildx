@@ -90,9 +90,9 @@ void netrec_Send(void);
    surfaces, boxes and dirty bits are read by the game; a try that left out all of d3_Render went another way). The
    window's events are pumped every frame as before. NODRAW works in a live game too (tools/netsim.zig --timescale).
 
-   The rendering's random draws (the particle systems' steps, the flickering lights) take their own generator
-   (rng_PresRand, rng.h): on rand(), which the copy's own AI draws from too, a replay without the rendering took
-   other numbers and its AI decided otherwise. */
+   The random draws whose count follows the frames (the rendering's, the ambient animals', the sound's) take their
+   own generator (rng_PresRand, rng.h): on rand(), which the copy's own AI draws from too, a replay, which runs other
+   frames than its recording, took other numbers and its AI decided otherwise. */
 #define NR_DRAW_MS 2000
 /* nonzero when the frame draws the part of the given level (1 the present, 2 the 2D drawing, 3 the 3D world) */
 int netrec_Draws(int level);

@@ -236,6 +236,11 @@ SOCKET net_Connect(char *host, int port) {
   opt = 0x20000;
   if (setsockopt(s, SOL_SOCKET, SO_SNDBUF, (char *)&opt, sizeof(opt)) == SOCKET_ERROR)
     goto fail;
+  /* the port's: the messages are small and sent one by one, so Nagle's algorithm held each back until the one
+     before was acknowledged */
+  opt = 1;
+  if (setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (char *)&opt, sizeof(opt)) == SOCKET_ERROR)
+    goto fail;
   opt = 1;
   if (ioctlsocket(s, FIONBIO, &opt) == SOCKET_ERROR)
     goto fail;

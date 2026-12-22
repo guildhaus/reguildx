@@ -42,7 +42,8 @@ typedef union PARCOL {
 } PARCOL;
 
 /* each particle is a quad of 4 projected vertices (ps->points) and 2 triangles (ps->polys) */
-#define PAR_RND() ((float)((float)rand() / RAND_MAX))
+/* the port's: from the presentation generator (rng.h), rand() in the original */
+#define PAR_RND() ((float)((float)rng_PresRand() / RAND_MAX))
 
 struct TSTEXTURE *tex_GetFrame(int index, unsigned char frame); /* 0x460b00 */
 void par_SetDir(D3PARTSYS *ps, D3VECTOR *dir, float roll);      /* 0x455a40 */

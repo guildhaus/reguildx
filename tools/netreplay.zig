@@ -6,10 +6,10 @@
 //! per player, netrec-p<k>.rec in the run directory; a relative path is looked up in the current directory, then in
 //! the run directory). One copy of the game is started in the run directory with REPLAY=<recording>, the recorded
 //! command line's options (INI=, AUTOPLAY, DIRECTWINDOW, ...; not HOST=, IP=, PORT=, NETRECORD, NETSUM) and
-//! NETSUMDETAIL NETSUM=<prefix> MULTI MINIMIZED (its window minimised, without the focus): it runs without a server
-//! and ends when the recording is used up (exit code 0). Its log, <prefix>-p<k>.log (prefix "replay"), is then
-//! compared with --against, by default the recording run's own log of that player, netsum-p<k>.log in the run
-//! directory (tools/netsum_diff.zig; --ignore is passed on).
+//! NETSUMDETAIL NETSUM=<prefix> MULTI MINIMIZED (its window minimised, without the focus) NOSOUND (no audio device,
+//! as netsim's games): it runs without a server and ends when the recording is used up (exit code 0). Its log,
+//! <prefix>-p<k>.log (prefix "replay"), is then compared with --against, by default the recording run's own log of
+//! that player, netsum-p<k>.log in the run directory (tools/netsum_diff.zig; --ignore is passed on).
 //!
 //! The replay runs as fast as the CPU allows (include/netrec.h, the fast replay): it does not sleep, and it leaves
 //! out the drawing but for one frame every 2 s (NODRAW=<L>, by --nodraw L: 1 the present, 2 the 2D drawing too, 3,
@@ -119,9 +119,11 @@ pub fn parseHeader(data: []const u8) !Header {
 }
 
 /// the recorded command line's options a replay keeps: not the network's (HOST=, IP=, PORT=), not the record's and
-/// the log's (the replay sets its own), nor a quoted one (its blanks could not be passed on)
+/// the log's (the replay sets its own), nor NOSOUND (always set), nor a quoted one (its blanks could not be passed on)
 pub fn keepOption(tok: []const u8) bool {
-    const dropped = [_][]const u8{ "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=", "NODRAW", "TIMESCALE=" };
+    const dropped = [_][]const u8{
+        "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=", "NODRAW", "TIMESCALE=", "NOSOUND",
+    };
     for (dropped) |d| if (std.ascii.startsWithIgnoreCase(tok, d)) return false;
     return std.mem.indexOfScalar(u8, tok, '"') == null;
 }
@@ -187,6 +189,7 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
     try argv.appendSlice(arena, &.{
         "MULTI",
         "MINIMIZED",
+        "NOSOUND",
         "NETSUMDETAIL",
         try std.fmt.allocPrint(arena, "NETSUM={s}", .{o.prefix}),
         try std.fmt.allocPrint(arena, "REPLAY={s}", .{rec_path}),
@@ -294,6 +297,7 @@ test "keepOption drops the network's and the log's options" {
     try std.testing.expect(!keepOption("NETSUMDETAIL"));
     try std.testing.expect(!keepOption("NODRAW=3"));
     try std.testing.expect(!keepOption("TIMESCALE=10"));
+    try std.testing.expect(!keepOption("NOSOUND"));
     try std.testing.expect(!keepOption("STADT=\"BAD"));
 }
 

@@ -107,6 +107,7 @@ extern SVPLATE sv_NameLabelsData[0x20];
 #include "mem.h"
 #include "msx.h"
 #include "tr.h"
+#include "rng.h"
 #include "ts_texture.h"
 #include "txt.h"
 #include "d3_pose.h"
@@ -2452,15 +2453,17 @@ void sv_FillDayPhases(struct AITIME *t) {
   }
 }
 /* 0x525a80, a d3_ForEachObject callback (the object o, the flag f): sets the brightness ramp of the object's light
-   (D3OBJECT.light, its phase) to a random 0.3 .. 0.6 + 0.3 (f = 0) or -0.3 - 0.6 * random (f != 0); returns 1 */
+   (D3OBJECT.light, its phase) to a random 0.3 .. 0.6 + 0.3 (f = 0) or -0.3 - 0.6 * random (f != 0); returns 1.
+   The port's: the random from the presentation generator (rng.h), the original's util_RandomF; the sky is set in
+   the frames */
 
 char sv_SetLampRamp(D3OBJECT *o, void *f) {
   double v;
 
   if (f == 0)
-    v = util_RandomF() * 0.6 + 0.3;
+    v = rng_PresRandomF() * 0.6 + 0.3;
   else
-    v = -0.3 - util_RandomF() * 0.6;
+    v = -0.3 - rng_PresRandomF() * 0.6;
   if (o->light != 0)
     o->light->phase = (float)v;
   return 1;
@@ -7272,7 +7275,9 @@ struct D3OBJECT *d3t_CreateSunRays();               /* 0x417190 */
 /* 0x5301a0, applies the weather of the clock's hour (sv_WeatherHour) from sv_Weather: the snow / rain emitters get the hour's clouds (rain under snow only on odd
    clouds, a fifth), the strongest clouds c of the hour and its two neighbours drive the emitters' drift against the wind and, with the wind strength, the sky:
    a new texture for the fading cloud layer (sv_SkyFair below 50, sv_SkyMedium below 150, sv_SkyHeavy above; never the one it shows), the layer speeds and
-   the alpha of the overcast layer 2 */
+   the alpha of the overcast layer 2.
+   The port's: the cloud textures from the presentation generator (rng.h), the original's util_Random: whether a
+   layer takes one follows its fade in the frames */
 void sv_UpdateWeather(void) {
   float wx, wy, w;
   int c, k;
@@ -7312,17 +7317,17 @@ void sv_UpdateWeather(void) {
     w = (float)(sqrt(wy * wy + wx * wx) * (c + 0x96) * 0.125);
     if (d3_SkyLevelsTable[1]->alpha == 0) {
       if (c < 0x32) {
-        k = util_Random(4);
+        k = rng_PresRandom(4);
         if (strcmpi(d3_SkyLevelsTable[1]->t->name, sv_SkyFair[k].name) == 0)
           k++;
         sky = &sv_SkyFair[k];
       } else if (c < 0x96) {
-        k = util_Random(3);
+        k = rng_PresRandom(3);
         if (strcmpi(d3_SkyLevelsTable[1]->t->name, sv_SkyMedium[k].name) == 0)
           k++;
         sky = &sv_SkyMedium[k];
       } else {
-        k = util_Random(2);
+        k = rng_PresRandom(2);
         if (strcmpi(d3_SkyLevelsTable[1]->t->name, sv_SkyHeavy[k].name) == 0)
           k++;
         sky = &sv_SkyHeavy[k];
@@ -7335,17 +7340,17 @@ void sv_UpdateWeather(void) {
     }
     if (d3_SkyLevelsTable[1]->alpha == 0xff) {
       if (c < 0x32) {
-        k = util_Random(4);
+        k = rng_PresRandom(4);
         if (strcmpi(d3_SkyLevelsTable[0]->t->name, sv_SkyFair[k].name) == 0)
           k++;
         sky = &sv_SkyFair[k];
       } else if (c < 0x96) {
-        k = util_Random(3);
+        k = rng_PresRandom(3);
         if (strcmpi(d3_SkyLevelsTable[0]->t->name, sv_SkyMedium[k].name) == 0)
           k++;
         sky = &sv_SkyMedium[k];
       } else {
-        k = util_Random(2);
+        k = rng_PresRandom(2);
         if (strcmpi(d3_SkyLevelsTable[0]->t->name, sv_SkyHeavy[k].name) == 0)
           k++;
         sky = &sv_SkyHeavy[k];
@@ -7365,9 +7370,13 @@ void sv_UpdateWeather(void) {
     d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[2], w * 1.5);
   }
 }
-/* 0x530670, the weather of a frame (sv_RunFrame): draws the rain / snow emitters; in a stormy hour (sv_Weather.storm) a thunder now and then (1 in 300 frames, at storm 3
-   another 1 in 100: sv_Weather.thunderStart / thunderLen and the sample "DonnerMittel_s"); in the town (d3_CurrentScene 0), when the clouds clear in an hour from 11 to 17
-   o'clock past its 30th minute, the sun rays (3 in 8) and their hour sv_SunRaysHour; past the 30th minute of a later hour they fade out */
+/* 0x530670, the weather of a frame (sv_RunFrame): draws the rain / snow emitters; in a stormy hour (sv_Weather.storm)
+   a thunder now and then (1 in 300 frames, at storm 3 another 1 in 100: sv_Weather.thunderStart / thunderLen and the
+   sample "DonnerMittel_s"); in the town (d3_CurrentScene 0), when the clouds clear in an hour from 11 to 17 o'clock
+   past its 30th minute, the sun rays (3 in 8) and their hour sv_SunRaysHour; past the 30th minute of a later hour
+   they fade out.
+   The port's: the draws from the presentation generator (rng.h), the original's util_Random: once a frame, they
+   followed the frames; the thunder and the sun rays are only seen and heard */
 
 void sv_WeatherFrame(void) {
   if (d3t_RainCur != 0)
@@ -7375,10 +7384,10 @@ void sv_WeatherFrame(void) {
   if (d3t_SnowfallCurrent != 0)
     d3t_DrawSnow(d3t_SnowfallCurrent);
   if (sv_Weather.storm[ai_Time_rec.hour] != 0 &&
-      (util_Random(300) == 0 ||
-       (sv_Weather.storm[ai_Time_rec.hour] == 3 && util_Random(100) == 0))) {
+      (rng_PresRandom(300) == 0 ||
+       (sv_Weather.storm[ai_Time_rec.hour] == 3 && rng_PresRandom(100) == 0))) {
     sv_Weather.thunderStart = d3_Time;
-    sv_Weather.thunderLen = util_Random(8) + 8;
+    sv_Weather.thunderLen = rng_PresRandom(8) + 8;
     sb_PlaySample(snd_ThunderBank, "DonnerMittel_s", 1, 0x3f,
                   (int)(init_SoundVolume * 127.0f), 0, 0);
   }
@@ -7388,7 +7397,7 @@ void sv_WeatherFrame(void) {
         sv_Weather.clouds[ai_Time_rec.hour] == 0 && ai_Time_rec.min > 30) {
       /* the hour store in both arms (tail-merged) gives the original's registers: the hour in ecx,
          sv_SunRaysHour in eax */
-      if (util_Random(0x80) > 0x60 && d3t_SunRays == 0) {
+      if (rng_PresRandom(0x80) > 0x60 && d3t_SunRays == 0) {
         d3t_CreateSunRays();
         sv_SunRaysHour = ai_Time_rec.hour;
       } else

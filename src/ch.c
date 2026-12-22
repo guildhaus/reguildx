@@ -28,6 +28,8 @@
 #include "d3_pose.h"
 #include "vfs.h"
 #include "chc.h"
+#include "anm.h" /* anm_IsAnimal */
+#include "rng.h" /* rng_PresBegin */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -1606,6 +1608,7 @@ int ch_Update(void) {
   float y;
   D3VECTOR4 pos;
   CHARACTER *found[32];
+  int animal;
 
   ch_Time = d3_Time;
   ch_StepSounds = 0;
@@ -1624,6 +1627,11 @@ int ch_Update(void) {
   }
   for (i = 0; i < CH_MAX; i++) {
     if (ch_List[i] && !(ch_List[i]->flags.all & 4)) {
+      /* the port's: an animal is scenery, its draws follow the frames (anm_Update); on the presentation generator
+         they leave the AI's rand() alone (rng.h) */
+      animal = anm_IsAnimal(ch_List[i]);
+      if (animal)
+        rng_PresBegin();
       act = CH_ACTIONS(ch_List[i]);
       ch_CheckAniMorph(ch_List[i]);
       if (act) {
@@ -1673,6 +1681,8 @@ int ch_Update(void) {
       }
       if (ch_List[i] && ch_List[i]->scene != ch_List[i]->obj->scene)
         err_Message("ch_Update(): invalid c->universe!");
+      if (animal)
+        rng_PresEnd();
     }
   }
   ch_UpdateFades();

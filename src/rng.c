@@ -10,10 +10,13 @@
 
 /* per thread like the runtime's: the game thread's numbers do not move when another thread draws */
 static _Thread_local unsigned int rng_Holdrand = 1;
+static _Thread_local int rng_PresDepth; /* rng_PresBegin's nesting */
 
 void __cdecl srand(unsigned int seed) { rng_Holdrand = seed; }
 
 int __cdecl rand(void) {
+  if (rng_PresDepth != 0)
+    return rng_PresRand();
   rng_Holdrand = rng_Holdrand * 214013u + 2531011u;
   return (int)((rng_Holdrand >> 16) & 0x7fff);
 }
@@ -26,3 +29,11 @@ int rng_PresRand(void) {
   rng_PresHoldrand = rng_PresHoldrand * 214013u + 2531011u;
   return (int)((rng_PresHoldrand >> 16) & 0x7fff);
 }
+
+unsigned short rng_PresRandom(unsigned short n) { return n ? (unsigned short)(rng_PresRand() % n) : 0; }
+
+float rng_PresRandomF(void) { return (float)rng_PresRand() / RAND_MAX; }
+
+void rng_PresBegin(void) { rng_PresDepth++; }
+
+void rng_PresEnd(void) { rng_PresDepth--; }

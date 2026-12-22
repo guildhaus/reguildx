@@ -44,7 +44,7 @@ struct D3OBJECT;
 #include "d3_vtx.h"
 #include "ch.h"
 #include "d8_vesa.h"
-#include "rng.h" /* rng_PresRand, the port's presentation generator */
+#include "rng.h" /* rng_PresRand, the port's presentation generator: every draw here, rand() in the original */
 
 /* the transformed points rain and snow write into their vertex buffers (ours) */
 typedef struct D3TPTVERTEX { /* 20 bytes, D3DFVF_XYZRHW | D3DFVF_DIFFUSE (0x44) */
@@ -1054,12 +1054,12 @@ D3TRAIN *d3t_CreateRain(int count) {
   }
   drop = rain->drops;
   for (i = 0; i < rain->count; drop++, i++) {
-    drop->pos.x = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-    drop->pos.y = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-    drop->pos.z = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-    drop->pos.w = (float)rand() / RAND_MAX * 0.25f + 0.25f;
-    drop->windScale = (float)rand() / RAND_MAX * 0.05f + 0.25f;
-    drop->fallScale = (float)rand() / RAND_MAX * 0.05f + 0.25f;
+    drop->pos.x = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+    drop->pos.y = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+    drop->pos.z = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+    drop->pos.w = (float)rng_PresRand() / RAND_MAX * 0.25f + 0.25f;
+    drop->windScale = (float)rng_PresRand() / RAND_MAX * 0.05f + 0.25f;
+    drop->fallScale = (float)rng_PresRand() / RAND_MAX * 0.05f + 0.25f;
   }
   return rain;
 }
@@ -1102,12 +1102,12 @@ void d3t_SetRain(D3TRAIN *rain, int n, ...) {
         rain->capacity = cap;
         drop = &drops[rain->count];
         for (j = rain->count; j < cap; drop++, j++) {
-          drop->pos.x = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-          drop->pos.y = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-          drop->pos.z = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-          drop->pos.w = (float)rand() / RAND_MAX * 0.25f + 0.25f;
-          drop->windScale = (float)rand() / RAND_MAX * 0.05f + 0.25f;
-          drop->fallScale = (float)rand() / RAND_MAX * 0.05f + 0.25f;
+          drop->pos.x = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+          drop->pos.y = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+          drop->pos.z = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+          drop->pos.w = (float)rng_PresRand() / RAND_MAX * 0.25f + 0.25f;
+          drop->windScale = (float)rng_PresRand() / RAND_MAX * 0.05f + 0.25f;
+          drop->fallScale = (float)rng_PresRand() / RAND_MAX * 0.05f + 0.25f;
         }
       }
       if (cmd == 0) {
@@ -1390,12 +1390,12 @@ D3TSNOW *d3t_CreateSnow(int count) {
   }
   flake = snow->flakes;
   for (i = 0; i < snow->count; flake++, i++) {
-    flake->pos.x = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-    flake->pos.y = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-    flake->pos.z = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-    flake->pos.w = (float)rand() / RAND_MAX * 0.5f + 0.75f;
-    flake->windScale = (float)rand() / RAND_MAX * 0.01f + 0.025f;
-    flake->fallScale = (float)rand() / RAND_MAX * 0.01f + 0.025f;
+    flake->pos.x = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+    flake->pos.y = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+    flake->pos.z = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+    flake->pos.w = (float)rng_PresRand() / RAND_MAX * 0.5f + 0.75f;
+    flake->windScale = (float)rng_PresRand() / RAND_MAX * 0.01f + 0.025f;
+    flake->fallScale = (float)rng_PresRand() / RAND_MAX * 0.01f + 0.025f;
   }
   D3_ZERO(&flags, sizeof(flags));
   flags.b[2] |= 2;
@@ -1452,12 +1452,12 @@ void d3t_SetSnow(D3TSNOW *snow, int n, ...) {
         snow->capacity = cap;
         flake = &flakes[snow->count];
         for (j = snow->count; j < cap; flake++, j++) {
-          flake->pos.x = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-          flake->pos.y = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-          flake->pos.z = ((float)rand() / RAND_MAX - 0.5f) * 2.0f;
-          flake->pos.w = (float)rand() / RAND_MAX * 0.5f + 0.75f;
-          flake->windScale = (float)rand() / RAND_MAX * 0.01f + 0.025f;
-          flake->fallScale = (float)rand() / RAND_MAX * 0.01f + 0.025f;
+          flake->pos.x = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+          flake->pos.y = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+          flake->pos.z = ((float)rng_PresRand() / RAND_MAX - 0.5f) * 2.0f;
+          flake->pos.w = (float)rng_PresRand() / RAND_MAX * 0.5f + 0.75f;
+          flake->windScale = (float)rng_PresRand() / RAND_MAX * 0.01f + 0.025f;
+          flake->fallScale = (float)rng_PresRand() / RAND_MAX * 0.01f + 0.025f;
         }
       }
       if (cmd == 0) {
@@ -1674,7 +1674,7 @@ void d3t_DrawSnow(D3TSNOW *Snow) {
    the TL's d3_tools literals go from 0.25f to 1.0f with neither double between them (they lie at tl:0x616f90 /
    0x616fa8, a later unit's) */
 /* Random value in [-r, r]. The inner cast keeps the 1/RAND_MAX multiply ahead of (r + r). */
-#define D3T_RAND(r) ((float)((float)rand() / RAND_MAX) * ((r) + (r)) - (r))
+#define D3T_RAND(r) ((float)((float)rng_PresRand() / RAND_MAX) * ((r) + (r)) - (r))
 
 /* 0x4156a0, callback of d3t_CreateEmitter. The speed sum is cast to double (squares come out as
    x, z, y), and goes through a second local (root moved to st(3), dead values popped, then stored).
@@ -1941,9 +1941,9 @@ D3PARTSYS *d3t_CreateExplosion(void *parent, D3VECTOR *pos, int count,
     p = ps->particles;
     for (i = 0; i < ps->count; i++, p++) {
       p->flags |= 1;
-      r.x = (float)rand() / RAND_MAX;
-      r.y = (float)rand() / RAND_MAX;
-      r.z = (float)rand() / RAND_MAX;
+      r.x = (float)rng_PresRand() / RAND_MAX;
+      r.y = (float)rng_PresRand() / RAND_MAX;
+      r.z = (float)rng_PresRand() / RAND_MAX;
       t = ps->v00.y * 0.1f;
       r.x *= t;
       r.y *= t;
@@ -1951,7 +1951,7 @@ D3PARTSYS *d3t_CreateExplosion(void *parent, D3VECTOR *pos, int count,
       r.x -= ps->v00.y * 0.05f;
       r.y -= ps->v00.y * 0.025f;
       r.z -= ps->v00.y * 0.05f;
-      ang = (float)rand() * 6.2831855f / RAND_MAX;
+      ang = (float)rng_PresRand() * 6.2831855f / RAND_MAX;
       p->start.y = (float)sin(i * inv * 1.5707964f) * ps->v00.y;
       w = (float)sqrt(ps->v00.x * ps->v00.x - p->start.y * p->start.y);
       p->start.x = (float)sin(ang) * w + r.x;
@@ -2030,9 +2030,9 @@ D3PARTSYS *d3t_CreateSmoke(void *parent, D3VECTOR *pos, int count, float size,
       p->start.y = start->y;
       p->start.z = start->z;
       p->start.y = y;
-      r.x = (float)rand() / RAND_MAX;
-      r.y = (float)rand() / RAND_MAX;
-      r.z = (float)rand() / RAND_MAX;
+      r.x = (float)rng_PresRand() / RAND_MAX;
+      r.y = (float)rng_PresRand() / RAND_MAX;
+      r.z = (float)rng_PresRand() / RAND_MAX;
       r.x *= spread;
       r.y *= spread;
       r.z *= spread;
@@ -2046,16 +2046,16 @@ D3PARTSYS *d3t_CreateSmoke(void *parent, D3VECTOR *pos, int count, float size,
       p->vel.x = 1.0f / p->start.w;
       p->a = 0;
       p->vel.y = 1.0f / (1.0f - p->start.w);
-      p->r = (rand() & mask) + color.r;
-      p->g = (rand() & mask) + color.g;
-      p->b = (rand() & mask) + color.b;
+      p->r = (rng_PresRand() & mask) + color.r;
+      p->g = (rng_PresRand() & mask) + color.g;
+      p->b = (rng_PresRand() & mask) + color.b;
       /* @original three label nodes in this block: VC6 schedules a straight block in pieces of 81 nodes, and
          the original's cut falls three nodes before ours (now loaded after rand() & 7 and the delay, i
          incremented before the delay store); no ordinary spelling of the body moves it */
     lbl_r:
     lbl_g:
     lbl_b:
-      p->time = (rand() & 7) + i * delay + now;
+      p->time = (rng_PresRand() & 7) + i * delay + now;
     }
   }
   return ps;

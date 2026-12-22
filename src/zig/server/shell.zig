@@ -284,6 +284,9 @@ pub const Shell = struct {
             if (sock == win.INVALID_SOCKET) return;
             setInt(sock, win.SOL_SOCKET, win.SO_RCVBUF, conn_buffer);
             setInt(sock, win.SOL_SOCKET, win.SO_SNDBUF, conn_buffer);
+            // the messages are small and relayed one by one: Nagle's algorithm held each back until the one
+            // before was acknowledged
+            setInt(sock, win.IPPROTO_TCP, win.TCP_NODELAY, 1);
             // an accepted socket takes the listener's mode; set again, the reads and sends rely on it
             var nonblocking: c_ulong = 1;
             _ = win.ioctlsocket(sock, win.FIONBIO, &nonblocking);

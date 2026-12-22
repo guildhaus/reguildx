@@ -11,6 +11,7 @@ struct SBBANK;
 #include "sfx.h"
 #include "mem.h"
 #include "sblib.h"
+#include "rng.h"
 
 typedef struct
     SBDATA {  /* a loaded sample: 12-byte header, then the file data */
@@ -813,7 +814,7 @@ int sb_Play(SBSAMPLE *s, int fade, int delay) {
       if (s->flags & 4)
         r = s->var;
       else
-        r = rand() % v->count;
+        r = rng_PresRand() % v->count; /* the port's: the presentation generator (rng.h) */
       d = &v->items[r];
     } else
       ret = -1;

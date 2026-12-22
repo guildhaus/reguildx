@@ -7,6 +7,8 @@ struct D3VECTOR;
 #define ANM_H
 #include "d3_types.h" /* D3VECTOR */
 
+#define ANM_MAX 32 /* the records of anm_Animals */
+
 typedef struct ANMREC { /* 0x124 bytes, anm_Animals[32], an animal */
   struct CHARACTER *
       obj; /* 0x00, its character (ch_Create; its 3D object ->obj, flags byte 0x96d) */
@@ -51,6 +53,7 @@ struct AIBLD *gm_BuildQuery(int n, ...); /* 0x501190, ai.h: AIBLD * */
 struct AIBLD *gm_BuildNext(void);        /* 0x501030 */
 int gm_IsHomeType(struct AIBLD *b);      /* 0x502520 */
 void anm_Update(void);                   /* 0x4bb860, the animal step */
+int anm_IsAnimal(struct CHARACTER *ch);  /* the port's: ch is an animal's character */
 int ch_QueueAnim(struct CHARACTER *ch, char *name, int n); /* 0x4057a0, ch.c */
 char d3_GetHeightAt(struct D3SM *h, struct D3VECTOR *pos, int *px, int *pz,
                     float *py);         /* 0x45f170, ch.h: D3SM *, D3VECTOR * */

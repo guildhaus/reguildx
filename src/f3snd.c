@@ -34,9 +34,9 @@
 #include "txt.h" /* txt_Language */
 #include "bio.h"
 #include "cm.h"
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
+/* the port's: the sound's draws (the ambience, the music's track picks) on the presentation generator, not rand() /
+   util_Random as in the original (rng.h) */
+#include "rng.h"
 /* 0x4c01b0, stops the queue: restores the music after a fanfare (fade back to 1.0), frees every queued sound */
 void snd_ClearQueue(void) {
   G16SND *n;
@@ -274,12 +274,12 @@ void snd_UpdateRain(void) {
       (unsigned int)(w + (F3SND_TIME - snd_LastGust)) >=
           snd_Gusts[snd_Season].interval) {
     snd_LastGust = F3SND_TIME;
-    if (rand() * 3.0518509e-05f + snd_Gusts[snd_Season].chance > 1.0f) {
+    if (rng_PresRand() * 3.0518509e-05f + snd_Gusts[snd_Season].chance > 1.0f) {
       k = 0;
       if (w > 0x28a)
-        k = rand() % 3;
+        k = rng_PresRand() % 3;
       else if (w > 0xfa)
-        k = rand() % 2;
+        k = rng_PresRand() % 2;
       sb_PlaySample(0, snd_GustNames[k], 1, 0x3f,
                     (int)(snd_Gusts[snd_Season].vol * 127.0f), 0, 0);
     }
@@ -332,24 +332,24 @@ void snd_UpdateAnimals(void) {
     if (d3t_RainCur != 0)
       n = d3t_RainCur->count;
     if (t - snd_Animals[snd_AnimalSeason][0].last >
-            rand() % 2000 + snd_Animals[snd_AnimalSeason][0].interval &&
+            rng_PresRand() % 2000 + snd_Animals[snd_AnimalSeason][0].interval &&
         n < 0x15e) {
       snd_Animals[snd_AnimalSeason][0].last = t;
-      if (rand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][0].chance >
+      if (rng_PresRand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][0].chance >
           1.0f)
         sb_PlaySample(
-            0, "Voegel_s", rand() % snd_Animals[snd_AnimalSeason][0].count + 1,
+            0, "Voegel_s", rng_PresRand() % snd_Animals[snd_AnimalSeason][0].count + 1,
             0x3f, (int)(snd_Animals[snd_AnimalSeason][0].vol * 127.0f), 0, 0);
-      if (rand() % 10 > 6)
+      if (rng_PresRand() % 10 > 6)
         sb_PlaySample(
-            0, "Voegel_s", rand() % snd_Animals[snd_AnimalSeason][0].count + 1,
+            0, "Voegel_s", rng_PresRand() % snd_Animals[snd_AnimalSeason][0].count + 1,
             0x3f, (int)(snd_Animals[snd_AnimalSeason][0].vol * 127.0f), 0, 0);
     }
     if (t - snd_Animals[snd_AnimalSeason][1].last >
-            rand() % 2000 + snd_Animals[snd_AnimalSeason][1].interval &&
+            rng_PresRand() % 2000 + snd_Animals[snd_AnimalSeason][1].interval &&
         n < 100) {
       snd_Animals[snd_AnimalSeason][1].last = t;
-      if (rand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][1].chance >
+      if (rng_PresRand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][1].chance >
               1.0f &&
           (snd_Locusts == 0 || snd_Locusts->loops <= 2)) {
         sprintf(snd_LocustLog,
@@ -357,7 +357,7 @@ void snd_UpdateAnimals(void) {
                 "%x, loopCount is %d.",
                 snd_Locusts, snd_Locusts != 0 ? snd_Locusts->loops : 0);
         snd_Locusts = sb_PlaySample(
-            0, "Grillen_l", rand() % snd_Animals[snd_AnimalSeason][1].count + 2,
+            0, "Grillen_l", rng_PresRand() % snd_Animals[snd_AnimalSeason][1].count + 2,
             0x3f, (int)(h * snd_Animals[snd_AnimalSeason][1].vol * 127.0f), 0,
             0);
         sprintf(snd_LocustLog, "hpLocusts triggered ! Handlevalue is %x",
@@ -408,20 +408,20 @@ void snd_UpdateAnimals(void) {
                   "s_season == GM_WINTER ! Handlevalue is %x");
     }
     if (t - snd_Animals[snd_AnimalSeason][4].last >
-        rand() % 2000 + snd_Animals[snd_AnimalSeason][4].interval) {
+        rng_PresRand() % 2000 + snd_Animals[snd_AnimalSeason][4].interval) {
       snd_Animals[snd_AnimalSeason][4].last = t;
-      if (rand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][0].chance >
+      if (rng_PresRand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][0].chance >
           1.0f)
         sb_PlaySample(0, "Bellt_s", 1, 0x3f,
                       (int)(h * snd_Animals[snd_AnimalSeason][4].vol * 127.0f),
                       0, 0);
     }
     if (t - snd_Animals[snd_AnimalSeason][3].last >
-        rand() % 2000 + snd_Animals[snd_AnimalSeason][3].interval) {
+        rng_PresRand() % 2000 + snd_Animals[snd_AnimalSeason][3].interval) {
       snd_Animals[snd_AnimalSeason][3].last = t;
-      if (rand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][3].chance >
+      if (rng_PresRand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][3].chance >
           1.0f) {
-        if (rand() % 10 < 5)
+        if (rng_PresRand() % 10 < 5)
           name = "Wiehern_s";
         else
           name = "Schnauben_s";
@@ -431,12 +431,12 @@ void snd_UpdateAnimals(void) {
       }
     }
     if (t - snd_Animals[snd_AnimalSeason][2].last >
-        rand() % 2000 + snd_Animals[snd_AnimalSeason][2].interval) {
+        rng_PresRand() % 2000 + snd_Animals[snd_AnimalSeason][2].interval) {
       snd_Animals[snd_AnimalSeason][2].last = t;
-      if (rand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][2].chance >
+      if (rng_PresRand() * 3.0518509e-05f + snd_Animals[snd_AnimalSeason][2].chance >
           1.0f)
         sb_PlaySample(0, "Gackern_s",
-                      rand() % snd_Animals[snd_AnimalSeason][2].count + 1, 0x3f,
+                      rng_PresRand() % snd_Animals[snd_AnimalSeason][2].count + 1, 0x3f,
                       (int)(h * snd_Animals[snd_AnimalSeason][2].vol * 127.0f),
                       0, 0);
     }
@@ -580,7 +580,7 @@ void snd_EnterBuilding(void) {
 found:
   for (j = 0; j < 6 && e->names[j][0] != 0; j++)
     ;
-  j = util_Random(j);
+  j = rng_PresRandom(j);
   if (strlen(e->names[j]) == 0)
     return;
   strcpy(snd_LocationTracks[i].track, e->names[j]);
@@ -627,10 +627,10 @@ void snd_PlayOutdoorTrack(void) {
     return;
   }
   do {
-    r = util_Random(0x75) % 4;
+    r = rng_PresRandom(0x75) % 4;
     switch (season) {
     case 0:
-      if (util_Random(0xb) < 4)
+      if (rng_PresRandom(0xb) < 4)
         strcpy(t, "CD2\\KraeuterUndPhiolen.mp3");
       else if (r == 0)
         strcpy(t, "cd1\\Burgfraeulein.mp3");
@@ -641,7 +641,7 @@ void snd_PlayOutdoorTrack(void) {
       sprintf(snd_TrackText, "Outdoor-Track for GM_SPRING selected: %s.", t);
       break;
     case 1:
-      if (util_Random(0xb) < 3)
+      if (rng_PresRandom(0xb) < 3)
         strcpy(t, "CD3\\Heldenglanz.mp3");
       else if (r == 0)
         strcpy(t, "cd1\\Burgfraeulein.mp3");
@@ -652,7 +652,7 @@ void snd_PlayOutdoorTrack(void) {
       sprintf(snd_TrackText, "Outdoor-Track for GM_SUMMER selected: %s.", t);
       break;
     case 2:
-      if (util_Random(0xb) < 3)
+      if (rng_PresRandom(0xb) < 3)
         strcpy(t, "CD3\\DerStolzenTraum.mp3");
       else if (r == 0)
         strcpy(t, "cd1\\AufDenStrassen.mp3");
@@ -663,7 +663,7 @@ void snd_PlayOutdoorTrack(void) {
       sprintf(snd_TrackText, "Outdoor-Track for GM_AUTUMN selected: %s.", t);
       break;
     case 3:
-      if (util_Random(0xb) < 4)
+      if (rng_PresRandom(0xb) < 4)
         strcpy(t, "CD3\\SchmerzlichErinnerung.mp3");
       else if (r == 0)
         strcpy(t, "cd1\\AufDenStrassen.mp3");
@@ -796,7 +796,7 @@ void snd_UpdateMusic(void) {
       snd_TrackBuilding = b2;
     snd_TrackRoom = room;
     prio = snd_LocationTracks[i].prio;
-    if (util_Random(0x80) < prio) {
+    if (rng_PresRandom(0x80) < prio) {
       k = 0;
       if (snd_TrackBuilding != 0)
         kind = ai_BTypesPtr[snd_TrackBuilding->type].kind;

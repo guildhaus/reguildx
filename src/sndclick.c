@@ -35,9 +35,8 @@
 #include "txt.h" /* txt_Language */
 #include "bio.h"
 #include "cm.h"
-/* clang-format off */
-unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
-/* clang-format on */
+/* the port's: the comments' draws on the presentation generator, not util_Random as in the original (rng.h) */
+#include "rng.h"
 
 /* 0x4c2c70, a click comment of the character c (half the time a click noise; never for the building kind
    0x14): plays one of the worker banks loaded by snd_LoadBuildingVoices */
@@ -45,7 +44,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 void snd_PlayWorkerClick(AICHAR *c) {
   int r;
 
-  r = util_Random(2);
+  r = rng_PresRandom(2);
   if (c->kind == AICHAR_UNDEAD)
     r = 0;
   if (snd_VoiceBankClick != 0 && r == 0) {
@@ -89,7 +88,7 @@ void snd_PlayFavourComment(void) {
   w = 0xffff;
   m = 0xffff;
   f = 0;
-  if (util_RandomF() > 0.4)
+  if (rng_PresRandomF() > 0.4)
     return;
   if (snd_VoiceBankOrders == 0)
     snd_VoiceBankOrders =
@@ -152,7 +151,7 @@ void ai_FavourComment(CHARACTER *a) {
   int level;
 
   x = 0;
-  r = util_Random(3);
+  r = rng_PresRandom(3);
   c = (AICHAR *)a->obj->owner;
   if (c == 0)
     return;

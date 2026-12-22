@@ -433,7 +433,7 @@ char ocmd_AttachAnimCB(D3OBJECT *obj, OCMDANIM *a) {
       f.a = 1;
       s = d3anim_StartAnim(obj->info, name, f.anim);
       if (s && a->rnd) {
-        s->frame = rand() % (s->data->nframes - 1);
+        s->frame = rng_PresRand() % (s->data->nframes - 1);
         s->nextFrame = s->frame + 1;
       }
     }
@@ -675,8 +675,8 @@ int ocmd_CreateParticle(void **parent) {
     ps->particles[i].start.x = ps->particles[i].pos.x;
     ps->particles[i].start.y = ps->particles[i].pos.y;
     ps->particles[i].start.z = ps->particles[i].pos.z;
-    ps->particles[i].vel.x = (float)rand() / RAND_MAX * 0.2 - 0.1;
-    ps->particles[i].vel.y = 0.1 - ((float)rand() / RAND_MAX + 1.0) * 0.2;
+    ps->particles[i].vel.x = (float)rng_PresRand() / RAND_MAX * 0.2 - 0.1;
+    ps->particles[i].vel.y = 0.1 - ((float)rng_PresRand() / RAND_MAX + 1.0) * 0.2;
     ps->particles[i].vel.z = -0.5 - ps->particles[i].vel.y;
     ps->particles[i].a =
         (unsigned char)max(0.0, ps->particles[i].pos.y * 1.5 - 20.0);

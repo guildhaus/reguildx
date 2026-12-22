@@ -22,6 +22,7 @@
 #include "ts_texture.h"
 #include "vfs.h"
 #include "ch.h"
+#include "rng.h" /* rng_PresRand, the port's presentation generator: the texture jitter, rand() in the original */
 
 void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
                       unsigned char twosided);  /* tl:0x4307d0, d3_scene */
@@ -706,9 +707,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   ju = x == 0 ? 0 : map->jitter;
                   jv = y == 0 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x].u =
-                      ((float)rand() / RAND_MAX) * ju * 2 + (map->n * tx + x) * map->uvScale - ju;
+                      ((float)rng_PresRand() / RAND_MAX) * ju * 2 + (map->n * tx + x) * map->uvScale - ju;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x].v =
-                      ((float)rand() / RAND_MAX) * jv * 2 + (map->n * ty + y) * map->uvScale - jv;
+                      ((float)rng_PresRand() / RAND_MAX) * jv * 2 + (map->n * ty + y) * map->uvScale - jv;
                 }
                 if (vmap[v01] == -1) {
                   R->uniqueVerts[nv] = (map->n * ty + y) * map->size + x + map->n * tx + 1 + 0xff000000;
@@ -716,9 +717,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   ju = x == map->n - 1 ? 0 : map->jitter;
                   jv = y == 0 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x + 1].u =
-                      ((float)rand() / RAND_MAX) * ju * 2 + (map->n * tx + x + 1) * map->uvScale - ju;
+                      ((float)rng_PresRand() / RAND_MAX) * ju * 2 + (map->n * tx + x + 1) * map->uvScale - ju;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x + 1].v =
-                      ((float)rand() / RAND_MAX) * jv * 2 + (map->n * ty + y) * map->uvScale - jv;
+                      ((float)rng_PresRand() / RAND_MAX) * jv * 2 + (map->n * ty + y) * map->uvScale - jv;
                 }
                 if (vmap[v10] == -1) {
                   R->uniqueVerts[nv] = (map->n * ty + y + 1) * map->size + x + map->n * tx + 0xff000000;
@@ -726,9 +727,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   ju = x == 0 ? 0 : map->jitter;
                   jv = y == map->n - 1 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x].u =
-                      ((float)rand() / RAND_MAX) * ju * 2 + (map->n * tx + x) * map->uvScale - ju;
+                      ((float)rng_PresRand() / RAND_MAX) * ju * 2 + (map->n * tx + x) * map->uvScale - ju;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x].v =
-                      ((float)rand() / RAND_MAX) * jv * 2 + (map->n * ty + y + 1) * map->uvScale - jv;
+                      ((float)rng_PresRand() / RAND_MAX) * jv * 2 + (map->n * ty + y + 1) * map->uvScale - jv;
                 }
                 if (vmap[v11] == -1) {
                   R->uniqueVerts[nv] = (map->n * ty + y + 1) * map->size + x + map->n * tx + 1 + 0xff000000;
@@ -736,9 +737,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   ju = x == map->n - 1 ? 0 : map->jitter;
                   jv = y == map->n - 1 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x + 1].u =
-                      ((float)rand() / RAND_MAX) * ju * 2 + (map->n * tx + x + 1) * map->uvScale - ju;
+                      ((float)rng_PresRand() / RAND_MAX) * ju * 2 + (map->n * tx + x + 1) * map->uvScale - ju;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x + 1].v =
-                      ((float)rand() / RAND_MAX) * jv * 2 + (map->n * ty + y + 1) * map->uvScale - jv;
+                      ((float)rng_PresRand() / RAND_MAX) * jv * 2 + (map->n * ty + y + 1) * map->uvScale - jv;
                 }
                 if (map->divide[0][(map->n * ty + y) * map->size + map->n * tx + x] & 0x80) {
                   idx[0] = vmap[v00];
@@ -801,9 +802,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   jbu = x == 0 ? 0 : map->jitter;
                   jbv = y == 0 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x].u =
-                      ((float)rand() / RAND_MAX) * jbu * 2 + (map->n * tx + x) * map->uvScale - jbu;
+                      ((float)rng_PresRand() / RAND_MAX) * jbu * 2 + (map->n * tx + x) * map->uvScale - jbu;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x].v =
-                      ((float)rand() / RAND_MAX) * jbv * 2 + (map->n * ty + y) * map->uvScale - jbv;
+                      ((float)rng_PresRand() / RAND_MAX) * jbv * 2 + (map->n * ty + y) * map->uvScale - jbv;
                 }
                 if (vmap[v01] == -1) {
                   R->blendVerts[nbv] =
@@ -812,9 +813,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   jbu = x == map->n - 1 ? 0 : map->jitter;
                   jbv = y == 0 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x + 1].u =
-                      ((float)rand() / RAND_MAX) * jbu * 2 + (map->n * tx + x + 1) * map->uvScale - jbu;
+                      ((float)rng_PresRand() / RAND_MAX) * jbu * 2 + (map->n * tx + x + 1) * map->uvScale - jbu;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y) * map->size + map->n * tx + x + 1].v =
-                      ((float)rand() / RAND_MAX) * jbv * 2 + (map->n * ty + y) * map->uvScale - jbv;
+                      ((float)rng_PresRand() / RAND_MAX) * jbv * 2 + (map->n * ty + y) * map->uvScale - jbv;
                 }
                 if (vmap[v10] == -1) {
                   R->blendVerts[nbv] =
@@ -823,9 +824,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   jbu = x == 0 ? 0 : map->jitter;
                   jbv = y == map->n - 1 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x].u =
-                      ((float)rand() / RAND_MAX) * jbu * 2 + (map->n * tx + x) * map->uvScale - jbu;
+                      ((float)rng_PresRand() / RAND_MAX) * jbu * 2 + (map->n * tx + x) * map->uvScale - jbu;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x].v =
-                      ((float)rand() / RAND_MAX) * jbv * 2 + (map->n * ty + y + 1) * map->uvScale - jbv;
+                      ((float)rng_PresRand() / RAND_MAX) * jbv * 2 + (map->n * ty + y + 1) * map->uvScale - jbv;
                 }
                 if (vmap[v11] == -1) {
                   R->blendVerts[nbv] =
@@ -834,9 +835,9 @@ void d3fl_BuildLayers(D3FLMAP *map) {
                   jbu = x == map->n - 1 ? 0 : map->jitter;
                   jbv = y == map->n - 1 ? 0 : map->jitter;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x + 1].u =
-                      ((float)rand() / RAND_MAX) * jbu * 2 + (map->n * tx + x + 1) * map->uvScale - jbu;
+                      ((float)rng_PresRand() / RAND_MAX) * jbu * 2 + (map->n * tx + x + 1) * map->uvScale - jbu;
                   ((D3FLUV *)map->lightofs)[(map->n * ty + y + 1) * map->size + map->n * tx + x + 1].v =
-                      ((float)rand() / RAND_MAX) * jbv * 2 + (map->n * ty + y + 1) * map->uvScale - jbv;
+                      ((float)rng_PresRand() / RAND_MAX) * jbv * 2 + (map->n * ty + y + 1) * map->uvScale - jbv;
                 }
                 /* a base type's cell another type overdraws: drawn once more, added (subset 1) */
                 if (R->mode == 1 && (best[y * map->n + x] & 0xf) > 1) {

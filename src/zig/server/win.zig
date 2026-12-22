@@ -16,6 +16,7 @@ pub const AF_INET = 2;
 pub const SOCK_STREAM = 1;
 pub const SOCK_DGRAM = 2;
 pub const IPPROTO_TCP = 6;
+pub const TCP_NODELAY = 0x0001;
 pub const SOL_SOCKET = 0xffff;
 pub const SO_REUSEADDR = 0x0004;
 pub const SO_BROADCAST = 0x0020;
