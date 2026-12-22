@@ -351,6 +351,30 @@ pub fn build(b: *std.Build) void {
     sim_mod.addOptions("cmd_files", cmd_files);
     const sim_test = b.addTest(.{ .name = "sim_test", .filters = test_filters, .root_module = sim_mod });
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
+
+    // The Zig server's tests (src/zig/server/, docs/zig-server.md): its frame and session core, and their
+    // records, defines and size table compared with the C compiler's (layout_test.c) and the server's
+    // cm_MessageSize (src/srv/cm.c), with the server's flags and macros. As the sim's, on the game's own target.
+    const server_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/zig/server/tests.zig"),
+        .target = zio_target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "zio", .module = b.createModule(.{
+            .root_source_file = b.path("src/zig/zio.zig"),
+            .target = zio_target,
+            .optimize = optimize,
+        }) }},
+    });
+    server_test_mod.addIncludePath(b.path("include"));
+    server_test_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
+    server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{ "src/zig/server/layout_test.c", "src/srv/cm.c" }, .flags = c_flags });
+    for (server_macros) |m| {
+        const eq = std.mem.indexOfScalar(u8, m, '=').?;
+        server_test_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
+    }
+    const server_test = b.addTest(.{ .name = "server_test", .filters = test_filters, .root_module = server_test_mod });
+    test_step.dependOn(&b.addRunArtifact(server_test).step);
 }
 
 /// The sim's object with the exports of root, which sees the records translated with the artifact's macros.

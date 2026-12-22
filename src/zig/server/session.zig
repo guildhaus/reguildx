@@ -1,0 +1,1907 @@
+//! The server's session core (docs/zig-server.md, step 2): the rules of server.dll's thread (src/server_main.c,
+//! src/lb.c) without sockets or clock reads. The shell (step 3) feeds it events and carries out its outputs:
+//!
+//!   events   `acceptSlot` / `connect` (a connection accepted), `receive` (a whole message, as `frame.wireLength`
+//!            frames the stream), `lose` (the peer closed, the socket failed), `step` (one iteration of the server's
+//!            loop, at the current ms)
+//!   outputs  per slot a send queue (`nextSend`), and in `out`: connections to close, the announcement due, trace
+//!            lines (the `nettrace-server-<pid>.log` text, `drops:` as tools/netsim.zig parses it), the sleep before
+//!            the next step, the server's end
+//!
+//! A shell's iteration: accept while `acceptSlot` gives a slot (`connect`); read every connection, `receive` each
+//! whole message and `lose` on an end; `step(now)`; carry out `out.closes` (send a flushed one's queue first), the
+//! announcement, the trace; send the queues; stop on `out.stop`; `clearOutput`; sleep `out.sleep_ms`.
+//!
+//! Events are buffered: `step` runs the C's iteration in its order and takes what arrived at the point where the C
+//! read it (srv_Receive), so each phase is the C's loop:
+//!
+//!   lobby      the closing of the last iteration's leavers, the count of the connections (without the ones
+//!              accepted since the last step: the C counts before srv_Accept), the start check, the announcement,
+//!              then the received messages (the hello, the lobby); the lobby ends at the step after the start check
+//!              passed, after that iteration's closing, as the C's do-while
+//!   pause      the C's Sleep(2000) before the net flags: nothing is read
+//!   upload     the check for the host's whole game, then the received messages (the host's blocks)
+//!   send_game  the next message of the game to each connection, then the received messages
+//!   loading    the check that every connection has sent its first message, then the received messages
+//!   game       the SYNC barrier (a sync relayed in the last step is released now), the ready gate and the clock's
+//!              tick, then the received messages into the queues, then the relay (srv_Exec): the relay's messages
+//!              come after this step's sync and time in the send queues, as in the C, where srv_Exec's queue
+//!              entries are sent in the next iteration after its barrier and tick
+//!
+//! Where it deliberately differs from the C:
+//! - A connection that fails (a closed peer, a socket error, a wrong size, a full queue) is closed alone and the
+//!   server goes on (decision 3); the C shuts the whole server down. The host is the exception until its game is
+//!   in: without it nobody can upload, so the server stops, as the C does when the host leaves the lobby.
+//! - A refusal is sent clean: srv_Receive's own refusals (the surplus connection, a message during the game's
+//!   fan-out) are server messages, sender CM_SENDER_SERVER, unsequenced, zero data (the C's uninitialised local);
+//!   a lobby refusal is the received message with type CMMSG_REFUSED, zero beyond the bytes received.
+//! - Every message is zero beyond the bytes it was received or made with: the C relays the bytes its record held
+//!   from earlier messages where its type's size is longer than what was received (0x32: 0x30 sent, 0x34 relayed),
+//!   and its server messages carry the leftovers of the local record it builds them in.
+//! - A refusal followed by a close (the surplus, a full lobby) is sent before the close (`Close.flush`); the C
+//!   closes before srv_Send and the refusal never leaves.
+//! - CMSYS_SPEED's level is clamped at both ends; the C reads cm_SpeedTicks[-n] for a negative one.
+//! - A closed connection's system messages still in its queue mark nothing (the C sets SYNC / LOBBY_READY on the
+//!   empty slot, which then counts as a connection). The C never got there: any close ended its server.
+//! - The clock is the shell's 64-bit ms (the C's GetTickCount compare breaks at its wrap after 49.7 days).
+//! - The fan-out of a game with no size (another message of the host ended its upload first) sends a zero block;
+//!   the C copies it from its null buffer.
+//! - The port in the trace is the game's (NETHDR.port, decision 4), not game.ini's [Config] Port.
+//! - The trace has lines the C lacks (a failed socket, a full queue, no memory for the game), and its flags lack
+//!   the C's transfer bits SRV_RXDONE / SRV_TXFREE, which are the shell's.
+
+const std = @import("std");
+const zio = @import("zio");
+const frame = @import("frame.zig");
+
+const Allocator = std.mem.Allocator;
+const Msg = frame.Msg;
+const Time = frame.Time;
+const NetHdr = frame.NetHdr;
+const LobbyPlayer = frame.LobbyPlayer;
+
+/// SRV_CONNS
+pub const conn_count = 8;
+/// the slot of a connection beyond the eight (srv_Surplus): refused at its first message
+pub const surplus = conn_count;
+pub const Slot = u8;
+
+/// SRV_ANNOUNCE_MS
+pub const announce_ms = 3000;
+/// srv_Main's Sleep between the start check and the net flags
+pub const start_pause_ms = 2000;
+/// srv_Main's Sleep per iteration (divided by the TIMESCALE in the game loop)
+pub const loop_ms = 15;
+/// the game's upload and fan-out loops sleep only every this many iterations
+pub const pace_every = 16;
+
+/// The save game header's flags and versions (server_main.c SRV_SAVE_*, ls.c ls_ReadSaveHeader)
+pub const save = struct {
+    /// a network start: the original's ls_ReceiveGame read the game only with it
+    pub const network = 2;
+    /// the server does not pass the game on
+    pub const kept = 4;
+    pub const oldest = 0x10013;
+    pub const newest = 0x1005a;
+    /// the header holds the clock from this version on, and the player count before it from has_players on
+    pub const has_clock = 0x10028;
+    pub const has_players = 0x10033;
+};
+
+/// server_main.c SRV_DAY_*: the day ends at day_end_hour, the next starts at day_start_hour
+pub const day_end_hour = 23;
+pub const day_start_hour = 6;
+const minutes_per_hour = 60;
+const hours_per_day = 24;
+
+/// SRVCLIENT.flags (SRV_*); the bits of the C's transfer state (SRV_RXDONE, SRV_TXFREE) are the shell's
+pub const Flags = packed struct(u32) {
+    used: bool = false,
+    hello: bool = false,
+    send_game: bool = false,
+    loader: bool = false,
+    loading: bool = false,
+    lobby_ready: bool = false,
+    sync: bool = false,
+    rx_done: bool = false,
+    tx_free: bool = false,
+    lobby: bool = false,
+    host: bool = false,
+    joined: bool = false,
+    closing: bool = false,
+    new: bool = false,
+    game: bool = false,
+    reserved: u17 = 0,
+
+    fn live(f: Flags) bool {
+        return @as(u32, @bitCast(f)) != 0;
+    }
+
+    fn bits(f: Flags) u32 {
+        return @bitCast(f);
+    }
+};
+
+pub const Loss = enum { peer_closed, failed };
+
+pub const Close = struct {
+    slot: Slot,
+    /// send what is queued for it first
+    flush: bool,
+};
+
+pub const Phase = enum { lobby, pause, upload, send_game, loading, game, stopped };
+
+pub const Output = struct {
+    closes: std.ArrayList(Close) = .empty,
+    /// the record to broadcast on UDP_PORT
+    announce: ?NetHdr = null,
+    /// lines, each ending in '\n', without the time the shell puts before them
+    trace: std.ArrayList(u8) = .empty,
+    sleep_ms: u32 = 0,
+    /// the server ends: close every connection and the listener
+    stop: bool = false,
+};
+
+const Inbound = union(enum) {
+    /// a received message, zero after its `len` bytes
+    msg: struct { m: Msg, len: u16 },
+    lost: Loss,
+};
+
+const Queue = std.Deque(Msg);
+
+const Conn = struct {
+    flags: Flags = .{},
+    id: i32 = 0,
+    player: LobbyPlayer = std.mem.zeroes(LobbyPlayer),
+    sync: Msg = .zero,
+    inbox: std.Deque(Inbound) = .empty,
+    /// received, to be relayed (SRVCLIENT.rxq)
+    rxq: Queue = .empty,
+    /// to be sent (SRVCLIENT.txq)
+    txq: Queue = .empty,
+
+    fn deinit(c: *Conn, gpa: Allocator) void {
+        c.inbox.deinit(gpa);
+        c.rxq.deinit(gpa);
+        c.txq.deinit(gpa);
+    }
+};
+
+fn clearQueue(q: anytype) void {
+    q.head = 0;
+    q.len = 0;
+}
+
+/// srv_Load.sendPos of a connection the game's size has not gone to yet
+const not_started = std.math.maxInt(u32);
+
+pub const Session = struct {
+    gpa: Allocator,
+    conns: [conn_count + 1]Conn = @splat(.{}),
+    hdr: NetHdr,
+    max_conns: u32,
+    timescale: u32,
+    phase: Phase = .lobby,
+    next_id: i32 = 0,
+    accepted_since_step: u32 = 0,
+    last_announce: ?u64 = null,
+    lobby_done: bool = false,
+    pause_until: u64 = 0,
+    iteration: u32 = 0,
+    traced_wait: [conn_count]u32 = @splat(0),
+    traced_game: [conn_count]u32 = @splat(0),
+    load: struct {
+        size: u32 = 0,
+        received: u32 = 0,
+        send_pos: [conn_count]u32 = @splat(0),
+        buf: ?[]u8 = null,
+    } = .{},
+    save_flags: u8 = 0,
+    clock: Time = std.mem.zeroes(Time),
+    ready: bool = false,
+    next_clock: u64 = 0,
+    speed_tick: u32 = frame.speed_ticks[frame.speed_default],
+    out: Output = .{},
+
+    /// srv_Main's start on the game's record hdr; timescale is the port's TIMESCALE (1: real time). The port is
+    /// hdr.port, the game's (decision 4).
+    pub fn init(gpa: Allocator, hdr: NetHdr, timescale: u32) Allocator.Error!Session {
+        var s: Session = .{ .gpa = gpa, .hdr = hdr, .max_conns = 2, .timescale = @max(timescale, 1) };
+        if (hdr.version == NetHdr.version_new or hdr.version == NetHdr.version_saved) {
+            s.hdr.joined = 0;
+            s.max_conns = hdr.players;
+        }
+        try s.trace("start: port {d}, waits for {d} connection(s), header version 0x{x}", .{
+            @as(u16, @bitCast(hdr.port)), s.max_conns, @as(u16, @bitCast(hdr.version)),
+        });
+        return s;
+    }
+
+    pub fn deinit(s: *Session) void {
+        for (&s.conns) |*c| c.deinit(s.gpa);
+        if (s.load.buf) |b| s.gpa.free(b);
+        s.out.closes.deinit(s.gpa);
+        s.out.trace.deinit(s.gpa);
+    }
+
+    pub fn clearOutput(s: *Session) void {
+        s.out.closes.clearRetainingCapacity();
+        s.out.trace.clearRetainingCapacity();
+        s.out.announce = null;
+    }
+
+    // ---- events ---------------------------------------------------------------------------------------------
+
+    /// The slot a connection accepted now takes (srv_Accept): the first free one (slot 0 is the host's), else the
+    /// surplus; null: accept none, it waits in the listener's backlog. Only the lobby accepts.
+    pub fn acceptSlot(s: *const Session) ?Slot {
+        if (s.phase != .lobby) return null;
+        for (s.conns[0..conn_count], 0..) |c, i| if (!c.flags.live()) return @intCast(i);
+        if (!s.conns[surplus].flags.live()) return surplus;
+        return null;
+    }
+
+    /// A connection accepted into `slot`, which acceptSlot gave. The shell has carried out the closes of the
+    /// last step first: the slot's queues start empty.
+    pub fn connect(s: *Session, slot: Slot) void {
+        std.debug.assert(s.acceptSlot() == slot);
+        const c = &s.conns[slot];
+        clearQueue(&c.inbox);
+        clearQueue(&c.rxq);
+        clearQueue(&c.txq);
+        s.next_id += 1;
+        c.flags = .{ .new = true, .hello = true, .used = true, .host = slot == 0 };
+        c.id = s.next_id;
+        c.player = std.mem.zeroes(LobbyPlayer);
+        c.player.id = c.id;
+        if (slot != surplus) s.accepted_since_step += 1;
+    }
+
+    /// A message received from `slot`: its `Msg.size` bytes, or only its first `Msg.size_head_len` when
+    /// frame.wireLength refused its size (the connection is closed for it).
+    pub fn receive(s: *Session, slot: Slot, bytes: []const u8) Allocator.Error!void {
+        std.debug.assert(bytes.len >= Msg.size_head_len and bytes.len <= Msg.max_len);
+        const c = &s.conns[slot];
+        if (!c.flags.used or s.phase == .stopped) return;
+        try c.inbox.pushBack(s.gpa, .{ .msg = .{ .m = .fromWire(bytes), .len = @intCast(bytes.len) } });
+    }
+
+    /// The connection of `slot` ended: its peer closed it, or its socket failed. Taken after what it received.
+    pub fn lose(s: *Session, slot: Slot, why: Loss) Allocator.Error!void {
+        const c = &s.conns[slot];
+        if (!c.flags.used or s.phase == .stopped) return;
+        try c.inbox.pushBack(s.gpa, .{ .lost = why });
+    }
+
+    /// The next message to send to `slot`, taken out of its queue.
+    pub fn nextSend(s: *Session, slot: Slot) ?Msg {
+        return s.conns[slot].txq.popFront();
+    }
+
+    /// One iteration of the server's loop at the shell's clock `now` (ms).
+    pub fn step(s: *Session, now: u64) Allocator.Error!void {
+        defer s.accepted_since_step = 0;
+        s.out.sleep_ms = loop_ms;
+        while (true) {
+            const go_on = switch (s.phase) {
+                .lobby => try s.lobbyStep(now),
+                .pause => try s.pauseStep(now),
+                .upload => try s.uploadStep(),
+                .send_game => try s.sendGameStep(),
+                .loading => try s.loadingStep(),
+                .game => try s.gameStep(now),
+                .stopped => false,
+            };
+            if (!go_on) return;
+        }
+    }
+
+    // ---- the phases (srv_Main) --------------------------------------------------------------------------------
+
+    fn lobbyStep(s: *Session, now: u64) Allocator.Error!bool {
+        for (s.conns[0..conn_count], 0..) |*c, i| {
+            if (!c.flags.closing) continue;
+            if (c.flags.host) {
+                try s.stop();
+                return false;
+            }
+            try s.close(@intCast(i), true);
+        }
+        if (s.lobby_done) {
+            try s.endLobby(now);
+            return s.phase != .stopped;
+        }
+        var count: u32 = 0;
+        for (s.conns[0..conn_count]) |c| count += @intFromBool(c.flags.live());
+        count -|= s.accepted_since_step;
+        try s.traceChanges(&s.traced_wait, "wait");
+        var done = count == s.max_conns;
+        if (done) for (s.conns[0..conn_count]) |c| {
+            if (c.flags.live() and !c.flags.joined) done = false;
+        };
+        if (s.last_announce == null or now -| s.last_announce.? > announce_ms or done) {
+            var h = s.hdr;
+            h.joined = @truncate(count);
+            s.out.announce = h;
+            s.last_announce = now;
+        }
+        try s.receiveAll();
+        s.lobby_done = done;
+        return false;
+    }
+
+    /// After srv_Main's waiting loop: the connections go from the lobby into the game, the host uploads.
+    fn endLobby(s: *Session, now: u64) Allocator.Error!void {
+        for (s.conns[0..conn_count]) |*c| {
+            if (c.flags.used) {
+                c.flags.lobby = false;
+                c.flags.game = true;
+                c.flags.send_game = true;
+            }
+        }
+        const host = for (s.conns[0..conn_count]) |*c| {
+            if (c.flags.host) break c;
+        } else {
+            // the C shuts down and runs on with its sockets closed
+            return s.stop();
+        };
+        host.flags.loader = true;
+        try s.traceConns("all joined, sends the net flags");
+        s.phase = .pause;
+        s.pause_until = now + start_pause_ms;
+    }
+
+    fn pauseStep(s: *Session, now: u64) Allocator.Error!bool {
+        if (now < s.pause_until) {
+            s.out.sleep_ms = @intCast(@min(s.pause_until - now, start_pause_ms));
+            return false;
+        }
+        var j: i32 = 0;
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (!c.flags.live()) continue;
+            var m = Msg.server(.netflags);
+            m.data[0] = if (c.flags.loader) frame.net.host | frame.net.master else frame.net.joined;
+            try s.push(@intCast(i), &m);
+            m = Msg.server(.sys);
+            m.view(frame.SysMsg).kind = @backingInt(frame.Sys.net_player);
+            m.view(frame.SysMsg).arg[0] = j;
+            j += 1;
+            try s.push(@intCast(i), &m);
+        }
+        s.phase = .upload;
+        s.iteration = 0;
+        return true;
+    }
+
+    fn uploadStep(s: *Session) Allocator.Error!bool {
+        const done = !s.anyConn("loader", true);
+        try s.receiveAll();
+        s.pace();
+        if (!done or s.phase == .stopped) return false;
+        try s.trace("the host's game is in ({d} bytes)", .{s.load.size});
+        try s.readSaveStart();
+        s.iteration = 0;
+        s.phase = .send_game;
+        return true;
+    }
+
+    fn sendGameStep(s: *Session) Allocator.Error!bool {
+        if (s.save_flags & save.kept != 0) {
+            for (s.conns[0..conn_count]) |*c| c.flags.send_game = false;
+            try s.endSendGame();
+            return false;
+        }
+        var done = true;
+        for (s.conns[0..conn_count], 0..) |*c, i| {
+            if (!c.flags.send_game) continue;
+            const pos = &s.load.send_pos[i];
+            if (pos.* == not_started) {
+                var m = Msg.server(.load_size);
+                m.view(frame.LoadSizeMsg).size = s.load.size;
+                try s.push(@intCast(i), &m);
+                pos.* = 0;
+            } else {
+                var m = Msg.server(.load_block);
+                if (s.load.buf) |b| {
+                    if (pos.* < b.len) {
+                        const n = @min(frame.block_len, b.len - pos.*);
+                        @memcpy(m.data[0..n], b[pos.*..][0..n]);
+                    }
+                }
+                if (try s.pushOrWait(@intCast(i), &m)) pos.* +|= frame.block_len;
+                if (pos.* >= s.load.size) c.flags.send_game = false;
+            }
+            done = false;
+        }
+        try s.receiveAll();
+        s.pace();
+        if (!done) return false;
+        try s.endSendGame();
+        return false;
+    }
+
+    fn endSendGame(s: *Session) Allocator.Error!void {
+        try s.trace("the game is sent on (header flags 0x{x})", .{s.save_flags});
+        if (s.load.buf) |b| s.gpa.free(b);
+        s.load.buf = null;
+        s.load.size = 0;
+        s.load.received = 0;
+        if (s.save_flags & save.kept != 0) return s.startGame();
+        for (s.conns[0..conn_count]) |*c| {
+            if (c.flags.used) {
+                c.flags.loading = true;
+            }
+        }
+        s.phase = .loading;
+    }
+
+    fn loadingStep(s: *Session) Allocator.Error!bool {
+        const done = !s.anyConn("loading", true);
+        try s.receiveAll();
+        s.pace();
+        if (done) try s.startGame();
+        return false;
+    }
+
+    fn startGame(s: *Session) Allocator.Error!void {
+        try s.traceConns("all loaded, sends the start flag");
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (c.flags.used) {
+                var m = Msg.server(.netflags);
+                m.data[0] = frame.net.started;
+                try s.push(@intCast(i), &m);
+            }
+        }
+        s.phase = .game;
+    }
+
+    fn gameStep(s: *Session, now: u64) Allocator.Error!bool {
+        s.out.sleep_ms = loop_ms / s.timescale;
+        if (!s.ready) try s.traceChanges(&s.traced_game, "game");
+        const wait = s.anyConn("sync", true) and s.anyConn("sync", false);
+        if (!wait) for (s.conns[0..conn_count], 0..) |*c, i| {
+            if (c.flags.live() and c.flags.sync) {
+                c.flags.sync = false;
+                const m = c.sync;
+                try s.push(@intCast(i), &m);
+            }
+        };
+        if (!s.ready) {
+            if (!wait and !s.anyConn("lobby_ready", false)) {
+                s.ready = true;
+                try s.traceConns("all ready, the clock starts");
+                for (s.conns[0..conn_count]) |*c| c.flags.lobby_ready = false;
+                s.next_clock = now;
+                try s.tick();
+            }
+        } else if (!wait and s.next_clock <= now) {
+            try s.tick();
+        }
+        try s.receiveAll();
+        try s.relay();
+        return false;
+    }
+
+    /// A game minute: the time to every connection, at the day's end the day end, the first connection the
+    /// day's master, and the wait for every connection's END_ROUND.
+    fn tick(s: *Session) Allocator.Error!void {
+        addMinute(&s.clock);
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (c.flags.live()) {
+                var m = Msg.server(.time);
+                m.view(Time).* = s.clock;
+                try s.push(@intCast(i), &m);
+            }
+        }
+        if (s.clock.hour >= day_end_hour) {
+            var first = true;
+            for (s.conns[0..conn_count], 0..) |c, i| {
+                if (c.flags.live()) {
+                    var m = Msg.server(.sys);
+                    m.view(frame.SysMsg).kind = @backingInt(frame.Sys.day_end);
+                    m.view(frame.SysMsg).arg[0] = @intFromBool(first);
+                    first = false;
+                    try s.push(@intCast(i), &m);
+                    s.ready = false;
+                }
+            }
+            s.clock.year +%= 1;
+            s.clock.hour = day_start_hour;
+            s.clock.min = 0;
+            s.clock.sec = 0;
+        }
+        s.next_clock += s.speed_tick / s.timescale;
+    }
+
+    // ---- receiving (srv_Receive, lb.c) ------------------------------------------------------------------------
+
+    fn receiveAll(s: *Session) Allocator.Error!void {
+        for (0..conn_count + 1) |i| {
+            const c = &s.conns[i];
+            while (c.inbox.popFront()) |in| {
+                if (s.phase == .stopped) return;
+                if (!c.flags.used) break;
+                switch (in) {
+                    .lost => |why| try s.lost(@intCast(i), why),
+                    .msg => |r| {
+                        var m = r.m;
+                        if (!try s.sizeOk(@intCast(i), &m, r.len)) continue;
+                        if (i == surplus) {
+                            var refused = Msg.server(.refused);
+                            try s.push(surplus, &refused);
+                            try s.close(surplus, true);
+                        } else try s.dispatch(@intCast(i), &m);
+                    },
+                }
+            }
+            clearQueue(&c.inbox);
+        }
+    }
+
+    /// srv_RecvPacket's size check (b0cd18a0d): a size below the head or beyond the record, or longer than the
+    /// type's, closes the connection; the size frames the stream, so nothing after it can be read. A shorter one
+    /// passes: the players send 0x32 4 bytes shorter than the server's table has it.
+    fn sizeOk(s: *Session, slot: Slot, m: *Msg, len: u16) Allocator.Error!bool {
+        const why: []const u8 = if (len < Msg.head_len or len != m.size)
+            "an impossible"
+        else if (frame.messageSize(m, m.size)) |need|
+            if (need > Msg.max_len or m.size > need) "a wrong" else return true
+        else
+            "a wrong";
+        try s.trace("closes: the connection of id {d}, its message of type {d} has {s} size {d}", .{
+            s.conns[slot].id, m.type, why, m.size,
+        });
+        try s.close(slot, false);
+        return false;
+    }
+
+    fn lost(s: *Session, slot: Slot, why: Loss) Allocator.Error!void {
+        switch (why) {
+            .peer_closed => try s.trace("closes: the connection of id {d}, its peer closed it", .{s.conns[slot].id}),
+            .failed => try s.trace("closes: the connection of id {d}, its socket failed", .{s.conns[slot].id}),
+        }
+        try s.close(slot, false);
+    }
+
+    fn dispatch(s: *Session, slot: Slot, m: *Msg) Allocator.Error!void {
+        const c = &s.conns[slot];
+        if (c.flags.hello) {
+            if (m.kind() == .hello) {
+                const h = m.view(frame.HelloMsg);
+                h.lobby_id = c.id;
+                h.value = if (c.flags.host) frame.hello_host else frame.hello_joined;
+                try s.push(slot, m);
+            }
+            c.flags.hello = false;
+            c.flags.lobby = true;
+        } else if (c.flags.lobby) {
+            if (m.kind() == .lobby) try s.lobbyCommand(slot, m);
+        } else if (c.flags.loader) {
+            try s.loadMessage(slot, m);
+        } else if (c.flags.send_game) {
+            var refused = Msg.server(.refused);
+            try s.push(slot, &refused);
+        } else {
+            c.flags.loading = false;
+            m.sender = slot;
+            try s.pushReceived(slot, m);
+        }
+    }
+
+    /// The host's game into whole blocks (srv_Load), the last block's copy filling the last one.
+    fn loadMessage(s: *Session, slot: Slot, m: *Msg) Allocator.Error!void {
+        const ld = &s.load;
+        switch (m.kind()) {
+            .load_size => {
+                ld.size = m.view(frame.LoadSizeMsg).size;
+                ld.received = 0;
+                ld.send_pos = @splat(not_started);
+                if (ld.buf) |b| s.gpa.free(b);
+                ld.buf = null;
+                const whole = (std.math.divCeil(u64, ld.size, frame.block_len) catch unreachable) * frame.block_len;
+                const b = s.gpa.alloc(u8, std.math.cast(usize, whole) orelse std.math.maxInt(usize)) catch {
+                    try s.trace("closes: the connection of id {d}, no memory for its game of {d} bytes", .{
+                        s.conns[slot].id, ld.size,
+                    });
+                    return s.close(slot, false);
+                };
+                @memset(b, 0);
+                ld.buf = b;
+            },
+            .load_block => {
+                const b = if (ld.received < ld.size) ld.buf else null;
+                if (b == null) {
+                    try s.trace("closes: the connection of id {d}, a load block beyond the game's {d} bytes", .{
+                        s.conns[slot].id, ld.size,
+                    });
+                    return s.close(slot, false);
+                }
+                @memcpy(b.?[ld.received..][0..frame.block_len], m.data[0..frame.block_len]);
+                ld.received += frame.block_len;
+            },
+            else => {},
+        }
+        // any other message of the host ends the upload too when no size came yet (both 0)
+        if (ld.received >= ld.size) s.conns[slot].flags.loader = false;
+    }
+
+    /// lb_ExLobbyServerCommand: the lobby message m of the connection in `slot`, by its kind; another kind does
+    /// nothing.
+    fn lobbyCommand(s: *Session, slot: Slot, m: *Msg) Allocator.Error!void {
+        const c = &s.conns[slot];
+        const l = m.view(frame.LobbyMsg);
+        const kind: frame.Lobby = @fromBackingInt(l.kind);
+        const unknown = switch (kind) {
+            .list, .ready, .join, .leave, .changed, .request, .chat => false,
+            _ => true,
+        };
+        if (unknown) return;
+        if (c.flags.game or (kind != .join and c.flags.new) or (kind == .join and !c.flags.new))
+            return s.refuse(slot, m);
+        switch (kind) {
+            .list => {
+                var list: [frame.lobby_list_len]u32 = @splat(0);
+                for (s.conns[0..conn_count]) |o| {
+                    if (o.flags.used and o.flags.lobby) {
+                        list[0] += 1;
+                        list[list[0]] = @bitCast(o.id);
+                    }
+                }
+                l.u.list = list;
+                try s.push(slot, m);
+            },
+            .ready => {
+                const st = &l.u.state;
+                if (c.id != st.id or @as(u32, @bitCast(st.value)) > 1) return s.refuse(slot, m);
+                c.player.ready = st.value;
+                c.flags.joined = st.value != 0;
+                try s.toLobby(m);
+            },
+            .join => {
+                var n: u32 = 0;
+                for (s.conns[0..conn_count]) |o| {
+                    if (o.flags.used and o.flags.lobby and !o.flags.new) {
+                        n += 1;
+                    }
+                }
+                if (n >= s.max_conns) {
+                    try s.refuse(slot, m);
+                    return s.close(slot, true);
+                }
+                const p = &l.u.player;
+                p.ready = 0;
+                if (s.coatTaken(slot, p.coat)) {
+                    // lb_ExPlayerHasJoined marks the slots of the other lobby connections with a coat in 0..7, not
+                    // the coats: the new coat is the first slot index not so marked
+                    var marked: [conn_count]bool = @splat(false);
+                    for (s.conns[0..conn_count], 0..) |o, i| {
+                        if (i != slot and o.flags.used and o.flags.lobby and o.player.coat >= 0 and
+                            o.player.coat < conn_count) marked[i] = true;
+                    }
+                    for (marked, 0..) |taken, i| {
+                        if (!taken) {
+                            p.coat = @intCast(i);
+                            break;
+                        }
+                    }
+                }
+                c.player = p.*;
+                c.flags.new = false;
+                try s.toLobby(m);
+            },
+            .leave => {
+                c.flags.closing = true;
+                c.flags.new = true;
+                l.u.state.id = c.id;
+                l.u.state.value = @intFromBool(c.flags.host);
+                try s.toLobby(m);
+            },
+            .changed => {
+                const p = &l.u.player;
+                if (c.id != p.id) return s.refuse(slot, m);
+                if (s.coatTaken(slot, p.coat)) p.coat = c.player.coat;
+                p.ready = c.player.ready;
+                c.player = p.*;
+                try s.toLobby(m);
+            },
+            .request => {
+                const p = &l.u.player;
+                // every slot, a closed one too: its id is 0
+                for (s.conns[0..conn_count]) |o| {
+                    if (o.id == p.id) {
+                        p.* = o.player;
+                        return s.push(slot, m);
+                    }
+                }
+                try s.refuse(slot, m);
+            },
+            .chat => {
+                const to = l.u.chat.to;
+                if (to == 0) return s.toLobby(m);
+                for (s.conns[0..conn_count], 0..) |o, i| {
+                    if (o.id == to) {
+                        try s.push(@intCast(i), m);
+                        if (o.id != c.id) try s.push(slot, m);
+                        return;
+                    }
+                }
+                try s.refuse(slot, m);
+            },
+            _ => unreachable,
+        }
+    }
+
+    /// Whether a connection has the flag `name` set to `value`; connections are the slots with any flag, as the
+    /// C's loops count them
+    fn anyConn(s: *const Session, comptime name: []const u8, value: bool) bool {
+        for (s.conns[0..conn_count]) |c| {
+            if (c.flags.live() and @field(c.flags, name) == value) return true;
+        }
+        return false;
+    }
+
+    fn coatTaken(s: *const Session, slot: Slot, coat: i32) bool {
+        for (s.conns[0..conn_count], 0..) |o, i| {
+            if (i != slot and o.flags.used and o.flags.lobby and o.player.coat == coat) return true;
+        }
+        return false;
+    }
+
+    fn refuse(s: *Session, slot: Slot, m: *Msg) Allocator.Error!void {
+        m.type = @backingInt(frame.Type.refused);
+        try s.push(slot, m);
+    }
+
+    fn toLobby(s: *Session, m: *const Msg) Allocator.Error!void {
+        for (0..conn_count) |i| {
+            const f = s.conns[i].flags;
+            if (f.used and f.lobby) try s.push(@intCast(i), m);
+        }
+    }
+
+    // ---- the relay (srv_Exec) ---------------------------------------------------------------------------------
+
+    /// Each connection's received messages in order to every connection. A GROUP_BEGIN waits until a GROUP_END
+    /// follows it, and holds everything after it: the group goes on whole (cm_CheckGroup's rule on the players'
+    /// side).
+    fn relay(s: *Session) Allocator.Error!void {
+        for (0..conn_count) |i| {
+            const q = &s.conns[i].rxq;
+            while (q.len > 0) {
+                if (q.at(0).kind() == .group_begin) {
+                    const ended = for (1..q.len) |k| {
+                        if (q.at(k).kind() == .group_end) break true;
+                    } else false;
+                    if (!ended) break;
+                }
+                var t = q.popFront().?;
+                try s.relayOne(@intCast(i), &t);
+            }
+        }
+    }
+
+    fn relayOne(s: *Session, slot: Slot, t: *Msg) Allocator.Error!void {
+        if (t.type >= frame.type_count) {
+            return s.trace("drops: type {d} of connection {d}, no handler", .{ t.type, t.sender });
+        }
+        if (t.kind() == .sys) {
+            s.noteSys(slot, t);
+            if (t.peek(frame.SysMsg).kind == @backingInt(frame.Sys.sync)) {
+                s.conns[slot].sync = t.*;
+                return;
+            }
+        }
+        try s.push(slot, t);
+        t.idx = frame.unsequenced;
+        for (0..conn_count) |j| if (j != slot) try s.push(@intCast(j), t);
+    }
+
+    /// The server's share of cm_ExSysMessage: the sender's END_ROUND and SYNC, the game speed.
+    fn noteSys(s: *Session, slot: Slot, t: *const Msg) void {
+        const c = &s.conns[slot];
+        if (!c.flags.used) return;
+        const sys = t.peek(frame.SysMsg);
+        switch (@as(frame.Sys, @fromBackingInt(sys.kind))) {
+            .end_round => c.flags.lobby_ready = true,
+            .sync => c.flags.sync = true,
+            .speed => {
+                const level = std.math.clamp(sys.arg[0], 0, frame.speed_ticks.len - 1);
+                s.speed_tick = frame.speed_ticks[@intCast(level)];
+            },
+            else => {},
+        }
+    }
+
+    // ---- queues and closing -----------------------------------------------------------------------------------
+
+    /// srv_PushSend: a copy of m, its size the table's, to the send queue of `slot`; a closed slot's is dropped
+    /// (the C queues it where nothing sends it). A full queue closes the connection.
+    fn push(s: *Session, slot: Slot, m: *const Msg) Allocator.Error!void {
+        if (!try s.pushOrWait(slot, m)) {
+            try s.trace("closes: the connection of id {d}, its send queue is full", .{s.conns[slot].id});
+            try s.close(slot, false);
+        }
+    }
+
+    /// push, but a full queue is false and changes nothing (the load blocks wait for room, srv_Main).
+    fn pushOrWait(s: *Session, slot: Slot, m: *const Msg) Allocator.Error!bool {
+        const c = &s.conns[slot];
+        if (!c.flags.used) return true;
+        if (c.txq.len >= frame.rx_records) return false;
+        var copy = m.*;
+        copy.size = @intCast(frame.messageSize(&copy, Msg.max_len).?);
+        std.debug.assert(copy.size <= Msg.max_len);
+        try c.txq.pushBack(s.gpa, copy);
+        return true;
+    }
+
+    /// srv_PushRecv: m to the receive queue of `slot`, its size the table's; a full queue closes the connection.
+    fn pushReceived(s: *Session, slot: Slot, m: *const Msg) Allocator.Error!void {
+        const c = &s.conns[slot];
+        if (c.rxq.len >= frame.rx_records) {
+            try s.trace("closes: the connection of id {d}, its receive queue is full", .{c.id});
+            return s.close(slot, false);
+        }
+        var copy = m.*;
+        copy.size = @intCast(frame.messageSize(&copy, Msg.max_len).?);
+        try c.rxq.pushBack(s.gpa, copy);
+    }
+
+    /// srv_Close. Its received messages stay and are relayed (srv_Exec walks every slot's queue); its send queue
+    /// stays for the shell when flushed. The host before its game is in ends the server.
+    fn close(s: *Session, slot: Slot, flush: bool) Allocator.Error!void {
+        const c = &s.conns[slot];
+        if (!c.flags.used) return;
+        const was_host_needed = c.flags.host and switch (s.phase) {
+            .lobby, .pause, .upload => true,
+            else => false,
+        };
+        c.flags = .{};
+        c.id = 0;
+        c.player = std.mem.zeroes(LobbyPlayer);
+        clearQueue(&c.inbox);
+        if (!flush) clearQueue(&c.txq);
+        try s.out.closes.append(s.gpa, .{ .slot = slot, .flush = flush });
+        if (was_host_needed) try s.stop();
+    }
+
+    fn stop(s: *Session) Allocator.Error!void {
+        try s.traceConns("fails, shuts down");
+        s.phase = .stopped;
+        s.out.stop = true;
+    }
+
+    /// the sleep of the upload and fan-out loops: every pace_every-th iteration
+    fn pace(s: *Session) void {
+        s.out.sleep_ms = if (s.iteration % pace_every == 0) loop_ms else 0;
+        s.iteration +%= 1;
+    }
+
+    // ---- the save game's header (srv_ReadSaveStart) -----------------------------------------------------------
+
+    /// The header's flags and clock from the host's game, gzip or plain (zio tells them apart, as vfs_MemOpen).
+    /// Without a clock (an older version, not a network save, too short) the clock starts at 0.
+    fn readSaveStart(s: *Session) Allocator.Error!void {
+        const data = if (s.load.buf) |b| b[0..@min(b.len, s.load.size)] else &.{};
+        var mem: MemFile = .{ .data = data };
+        const gz = if (data.len == 0) null else zio.Gz.open(s.gpa, mem.file(), .read) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => null,
+        };
+        const g = gz orelse return s.trace("the host's game cannot be opened", .{});
+        defer g.close() catch {};
+        const head = readSaveHead(g);
+        s.save_flags = head.flags;
+        if (head.clock) |t| s.clock = t;
+        try s.trace("the host's game: version 0x{x}, flags 0x{x}, {s} year {d} {d}:{s}{d:0>2}", .{
+            @as(u32, @bitCast(head.version)),
+            head.flags,
+            if (head.clock != null) "the clock at" else "no clock, starts at",
+            s.clock.year,
+            s.clock.hour,
+            if (s.clock.min < 0) "-" else "",
+            @abs(s.clock.min),
+        });
+    }
+
+    // ---- the trace --------------------------------------------------------------------------------------------
+
+    fn trace(s: *Session, comptime fmt: []const u8, args: anytype) Allocator.Error!void {
+        try s.out.trace.print(s.gpa, fmt ++ "\n", args);
+    }
+
+    /// srv_TraceConns: the connections' flags
+    fn traceConns(s: *Session, what: []const u8) Allocator.Error!void {
+        try s.out.trace.print(s.gpa, "{s}:", .{what});
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (c.flags.live()) {
+                try s.out.trace.print(s.gpa, " [{d}] id={d} flags=0x{x}", .{ i, c.id, c.flags.bits() });
+            }
+        }
+        try s.out.trace.append(s.gpa, '\n');
+    }
+
+    fn traceChanges(s: *Session, traced: *[conn_count]u32, what: []const u8) Allocator.Error!void {
+        var changed = false;
+        for (traced, s.conns[0..conn_count]) |*t, c| {
+            if (t.* != c.flags.bits()) {
+                t.* = c.flags.bits();
+                changed = true;
+            }
+        }
+        if (changed) try s.traceConns(what);
+    }
+};
+
+/// gm_AddTime (f3gmt.c) of one minute, with the C's int arithmetic and its hour truncated to 16 bits
+pub fn addMinute(t: *Time) void {
+    t.min +%= @divTrunc(t.sec, minutes_per_hour);
+    t.sec = @rem(t.sec, minutes_per_hour);
+    t.min +%= 1;
+    t.hour = @truncate(@as(u32, @bitCast(@as(i32, t.hour) +% @divTrunc(t.min, minutes_per_hour))));
+    t.min = @rem(t.min, minutes_per_hour);
+    while (t.hour >= hours_per_day) {
+        t.hour -= hours_per_day;
+        t.year +%= 1;
+    }
+}
+
+const SaveStart = struct { version: i32 = 0, flags: u8 = 0, clock: ?Time = null };
+
+/// The header fields up to the clock as ls_WriteSaveHeader wrote them, one after the other.
+fn readSaveHead(g: *zio.Gz) SaveStart {
+    const H = frame.SaveHead;
+    var r: SaveStart = .{};
+    var version: [@sizeOf(@FieldType(H, "version"))]u8 = undefined;
+    if (!readAll(g, &version)) return r;
+    r.version = std.mem.readInt(i32, &version, .little);
+    var flags: [@sizeOf(@FieldType(H, "flags"))]u8 = undefined;
+    if (!readAll(g, &flags)) return r;
+    r.flags = flags[0];
+    if (r.flags & save.network == 0 or r.version < save.oldest or r.version > save.newest or
+        r.version < save.has_clock) return r;
+    var skip: [
+        @sizeOf(@FieldType(H, "player")) + @sizeOf(@FieldType(H, "player_words")) +
+            @sizeOf(@FieldType(H, "player_byte")) + @sizeOf(@FieldType(H, "players"))
+    ]u8 = undefined;
+    const players_len: usize = if (r.version >= save.has_players) @sizeOf(@FieldType(H, "players")) else 0;
+    if (!readAll(g, skip[0 .. skip.len - @sizeOf(@FieldType(H, "players")) + players_len])) return r;
+    var time: [@sizeOf(Time)]u8 = undefined;
+    if (!readAll(g, &time)) return r;
+    r.clock = std.mem.bytesToValue(Time, &time);
+    return r;
+}
+
+fn readAll(g: *zio.Gz, buf: []u8) bool {
+    var i: usize = 0;
+    while (i < buf.len) {
+        const n = g.read(buf[i..]) catch return false;
+        if (n == 0) return false;
+        i += n;
+    }
+    return true;
+}
+
+/// The host's game in memory as a zio file.
+const MemFile = struct {
+    data: []const u8,
+
+    fn file(m: *MemFile) zio.File {
+        return .{ .ptr = m, .vtable = &.{ .readAt = readAt, .write = write, .size = size } };
+    }
+
+    fn readAt(ptr: *anyopaque, offset: u32, buf: []u8) error{ReadFailed}!usize {
+        const m: *MemFile = @ptrCast(@alignCast(ptr));
+        if (offset >= m.data.len) return 0;
+        const n = @min(buf.len, m.data.len - offset);
+        @memcpy(buf[0..n], m.data[offset..][0..n]);
+        return n;
+    }
+
+    fn write(_: *anyopaque, _: []const u8) error{WriteFailed}!void {
+        return error.WriteFailed;
+    }
+
+    fn size(ptr: *anyopaque) error{ReadFailed}!u32 {
+        const m: *MemFile = @ptrCast(@alignCast(ptr));
+        return @intCast(m.data.len);
+    }
+};
+
+// ---- tests ------------------------------------------------------------------------------------------------------
+
+const testing = std.testing;
+const Type = frame.Type;
+
+/// A session driven as a shell drives it, the clock advanced by the test
+const Test = struct {
+    s: Session,
+    now: u64 = 1000,
+
+    fn init(players: u8) !Test {
+        var h = std.mem.zeroes(NetHdr);
+        h.type = NetHdr.type_game;
+        h.version = NetHdr.version_new;
+        h.size = @sizeOf(NetHdr);
+        h.players = players;
+        return .{ .s = try .init(testing.allocator, h, 1) };
+    }
+
+    fn deinit(t: *Test) void {
+        t.s.deinit();
+    }
+
+    fn connect(t: *Test) Slot {
+        const k = t.s.acceptSlot().?;
+        t.s.connect(k);
+        return k;
+    }
+
+    fn send(t: *Test, slot: Slot, m: Msg) !void {
+        var x = m;
+        x.size = @intCast(frame.messageSize(&x, Msg.max_len).?);
+        try t.s.receive(slot, x.wire());
+    }
+
+    fn step(t: *Test) !void {
+        t.s.clearOutput();
+        t.now += loop_ms;
+        try t.s.step(t.now);
+    }
+
+    fn next(t: *Test, slot: Slot, ty: Type) !Msg {
+        const m = t.s.nextSend(slot) orelse return error.NothingSent;
+        if (m.kind() != ty) {
+            std.debug.print("slot {d}: {t} sent, {t} expected\n", .{ slot, m.kind(), ty });
+            return error.WrongType;
+        }
+        return m;
+    }
+
+    fn nothing(t: *Test, slot: Slot) !void {
+        if (t.s.nextSend(slot)) |m| {
+            std.debug.print("slot {d}: {t} sent, nothing expected\n", .{ slot, m.kind() });
+            return error.Sent;
+        }
+    }
+
+    fn drain(t: *Test) void {
+        for (0..conn_count + 1) |i| while (t.s.nextSend(@intCast(i))) |_| {};
+    }
+
+    fn traced(t: *const Test, text: []const u8) bool {
+        if (std.mem.indexOf(u8, t.s.out.trace.items, text) != null) return true;
+        std.debug.print("not traced: {s}\nthe trace:\n{s}", .{ text, t.s.out.trace.items });
+        return false;
+    }
+
+    fn closed(t: *const Test, slot: Slot, flush: bool) bool {
+        for (t.s.out.closes.items) |c| if (c.slot == slot and c.flush == flush) return true;
+        return false;
+    }
+
+    /// n connections in the lobby, joined with coat = slot, not ready
+    fn lobby(t: *Test, n: usize) !void {
+        for (0..n) |_| _ = t.connect();
+        for (0..n) |i| try t.send(@intCast(i), hello());
+        try t.step();
+        for (0..n) |i| {
+            var m = lobbyMsg(.join);
+            m.view(frame.LobbyMsg).u.player.id = t.s.conns[i].id;
+            m.view(frame.LobbyMsg).u.player.coat = @intCast(i);
+            try t.send(@intCast(i), m);
+        }
+        try t.step();
+        t.drain();
+    }
+
+    fn ready(t: *Test, slot: Slot) !void {
+        var m = lobbyMsg(.ready);
+        m.view(frame.LobbyMsg).u.state = .{ .id = t.s.conns[slot].id, .value = 1 };
+        try t.send(slot, m);
+    }
+
+    /// The lobby of n connections ready, the 2 s pause over, the net flags sent
+    fn started(t: *Test, n: usize) !void {
+        try t.lobby(n);
+        for (0..n) |i| try t.ready(@intCast(i));
+        try t.step();
+        try t.step();
+        try t.step();
+        try testing.expectEqual(Phase.pause, t.s.phase);
+        t.now += start_pause_ms;
+        try t.step();
+        try testing.expectEqual(Phase.upload, t.s.phase);
+    }
+
+    /// The host uploads `game`, every connection gets it, loads it and sends its END_ROUND: the game runs, the
+    /// clock not yet, nothing queued
+    fn inGame(t: *Test, n: usize, game: []const u8) !void {
+        try t.started(n);
+        try t.upload(game);
+        for (0..100) |_| {
+            if (t.s.phase == .loading) break;
+            try t.step();
+        }
+        for (0..n) |i| try t.send(@intCast(i), sysMsg(.end_round, 0));
+        try t.step();
+        try t.step();
+        try testing.expectEqual(Phase.game, t.s.phase);
+        // the END_ROUNDs relayed, which mark the connections ready
+        try t.step();
+        t.drain();
+    }
+
+    fn upload(t: *Test, game: []const u8) !void {
+        var size = Msg.zero;
+        size.type = @backingInt(Type.load_size);
+        size.view(frame.LoadSizeMsg).size = @intCast(game.len);
+        try t.send(0, size);
+        var i: usize = 0;
+        while (i < game.len) : (i += frame.block_len) {
+            var b = Msg.zero;
+            b.type = @backingInt(Type.load_block);
+            const n = @min(frame.block_len, game.len - i);
+            @memcpy(b.data[0..n], game[i..][0..n]);
+            try t.send(0, b);
+        }
+        try t.step();
+    }
+
+    /// The game running with every connection's END_ROUND in: the clock started
+    fn running(t: *Test, n: usize) !void {
+        try t.inGame(n, &saveGame(save.newest, 1, 10, 0));
+        try t.step();
+        try testing.expect(t.s.ready);
+        t.drain();
+    }
+};
+
+fn client(ty: Type) Msg {
+    var m = Msg.zero;
+    m.type = @backingInt(ty);
+    m.idx = 7;
+    m.seq = 9;
+    return m;
+}
+
+fn hello() Msg {
+    var m = client(.hello);
+    m.view(frame.HelloMsg).magic = frame.hello_magic;
+    return m;
+}
+
+fn lobbyMsg(kind: frame.Lobby) Msg {
+    var m = client(.lobby);
+    m.view(frame.LobbyMsg).kind = @backingInt(kind);
+    return m;
+}
+
+fn sysMsg(kind: frame.Sys, arg0: i32) Msg {
+    var m = client(.sys);
+    m.view(frame.SysMsg).kind = @backingInt(kind);
+    m.view(frame.SysMsg).arg[0] = arg0;
+    return m;
+}
+
+/// A save game's header, as ls_WriteSaveHeader writes it, up to the clock at year 1 `hour`:`min`
+fn saveGame(version: i32, year: i32, hour: u16, min: i32) [@sizeOf(frame.SaveHead) - 3]u8 {
+    var b: [@sizeOf(frame.SaveHead) - 3]u8 = @splat(0);
+    std.mem.writeInt(i32, b[0..4], version, .little);
+    b[4] = save.network;
+    const time: Time = .{ .year = year, .hour = hour, .min = min, .sec = 0 };
+    const at = b.len - @sizeOf(Time);
+    @memcpy(b[at..], std.mem.asBytes(&time));
+    return b;
+}
+
+test "a connection takes the first free slot, the host the first; then the surplus, then none" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    for (0..conn_count) |i| try testing.expectEqual(@as(Slot, @intCast(i)), t.connect());
+    try testing.expect(t.s.conns[0].flags.host and !t.s.conns[1].flags.host);
+    try testing.expectEqual(1, t.s.conns[0].id);
+    try testing.expectEqual(conn_count, t.s.conns[conn_count - 1].id);
+    try testing.expectEqual(surplus, t.connect());
+    try testing.expectEqual(null, t.s.acceptSlot());
+}
+
+test "the surplus connection's first message gets a clean refusal, then it is closed" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    for (0..conn_count) |_| _ = t.connect();
+    try testing.expectEqual(surplus, t.connect());
+    try t.send(surplus, hello());
+    try t.step();
+    try testing.expect(t.closed(surplus, true));
+    const m = try t.next(surplus, .refused);
+    try testing.expectEqual(frame.sender_server, m.sender);
+    try testing.expectEqual(frame.unsequenced, m.idx);
+    try testing.expect(std.mem.allEqual(u8, &m.data, 0));
+    try testing.expectEqual(surplus, t.s.acceptSlot());
+}
+
+test "the hello is answered with the connection's id, host or joined; any first message enters the lobby" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    _ = t.connect();
+    _ = t.connect();
+    try t.send(0, hello());
+    try t.send(1, client(.chat));
+    try t.step();
+    const m = try t.next(0, .hello);
+    try testing.expectEqual(1, m.peek(frame.HelloMsg).lobby_id);
+    try testing.expectEqual(frame.hello_host, m.peek(frame.HelloMsg).value);
+    try testing.expectEqual(frame.hello_magic, m.peek(frame.HelloMsg).magic);
+    try testing.expectEqual(7, m.idx);
+    try t.nothing(1);
+    try testing.expect(t.s.conns[1].flags.lobby and !t.s.conns[1].flags.hello);
+    _ = t.connect();
+    try t.send(2, hello());
+    try t.step();
+    try testing.expectEqual(frame.hello_joined, (try t.next(2, .hello)).peek(frame.HelloMsg).value);
+}
+
+test "lobby kind 0: the ids of the lobby back to the asker, refused before its join" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.lobby(2);
+    _ = t.connect();
+    try t.send(2, hello());
+    try t.step();
+    t.drain();
+    try t.send(2, lobbyMsg(.list));
+    try t.send(1, lobbyMsg(.list));
+    try t.step();
+    try testing.expectEqual(lobbyMsg(.list).data, (try t.next(2, .refused)).data);
+    const l = (try t.next(1, .lobby)).peek(frame.LobbyMsg).u.list;
+    try testing.expectEqualSlices(u32, &.{ 3, 1, 2, 3, 0, 0, 0, 0, 0 }, &l);
+    try t.nothing(0);
+}
+
+test "lobby kind 1: the ready flag of the sender's own id, 0 or 1, to the whole lobby" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.lobby(2);
+    var m = lobbyMsg(.ready);
+    m.view(frame.LobbyMsg).u.state = .{ .id = 2, .value = 1 };
+    try t.send(0, m); // another's id
+    m.view(frame.LobbyMsg).u.state = .{ .id = 1, .value = 2 };
+    try t.send(0, m);
+    try t.step();
+    _ = try t.next(0, .refused);
+    _ = try t.next(0, .refused);
+    try t.nothing(1);
+    try t.ready(0);
+    try t.step();
+    try testing.expect(t.s.conns[0].flags.joined);
+    try testing.expectEqual(1, t.s.conns[0].player.ready);
+    _ = try t.next(0, .lobby);
+    _ = try t.next(1, .lobby);
+    m.view(frame.LobbyMsg).u.state = .{ .id = 1, .value = 0 };
+    try t.send(0, m);
+    try t.step();
+    try testing.expect(!t.s.conns[0].flags.joined);
+}
+
+test "lobby kind 2: a join once, refused and closed in a full lobby, its ready flag cleared" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.lobby(2);
+    var m = lobbyMsg(.join);
+    m.view(frame.LobbyMsg).u.player.id = 1;
+    try t.send(0, m);
+    _ = t.connect();
+    try t.send(2, hello());
+    try t.step();
+    _ = try t.next(0, .refused);
+    t.drain();
+    m.view(frame.LobbyMsg).u.player.ready = 1;
+    m.view(frame.LobbyMsg).u.player.coat = 7;
+    try t.send(2, m);
+    try t.step();
+    _ = try t.next(2, .refused);
+    try testing.expect(t.closed(2, true));
+    try t.nothing(0);
+
+    var u = try Test.init(3);
+    defer u.deinit();
+    try u.lobby(2);
+    _ = u.connect();
+    try u.send(2, hello());
+    try u.step();
+    u.drain();
+    try u.send(2, m);
+    try u.step();
+    for (0..3) |i| {
+        const p = (try u.next(@intCast(i), .lobby)).peek(frame.LobbyMsg).u.player;
+        try testing.expectEqual(0, p.ready);
+        try testing.expectEqual(7, p.coat);
+    }
+    try testing.expect(!u.s.conns[2].flags.new);
+    try testing.expectEqual(7, u.s.conns[2].player.coat);
+}
+
+test "lobby kind 2: a coat another has becomes the first slot whose connection has no coat 0..7" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.lobby(2);
+    t.s.conns[0].player.coat = 5;
+    t.s.conns[1].player.coat = 0;
+    _ = t.connect();
+    try t.send(2, hello());
+    try t.step();
+    t.drain();
+    var m = lobbyMsg(.join);
+    m.view(frame.LobbyMsg).u.player.coat = 5;
+    try t.send(2, m);
+    try t.step();
+    // the coats 0 and 5 are taken; the C's marks are slots 0 and 1, so slot 2's index, not coat 1
+    try testing.expectEqual(2, t.s.conns[2].player.coat);
+}
+
+test "lobby kind 3: a leaver goes to the lobby with its id, is closed at the next step; the host's ends it" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.lobby(3);
+    try t.send(2, lobbyMsg(.leave));
+    try t.step();
+    for (0..3) |i| {
+        const st = (try t.next(@intCast(i), .lobby)).peek(frame.LobbyMsg).u.state;
+        try testing.expectEqual(3, st.id);
+        try testing.expectEqual(0, st.value);
+    }
+    try testing.expect(t.s.conns[2].flags.closing);
+    try t.step();
+    try testing.expect(t.closed(2, true));
+    try testing.expect(!t.s.conns[2].flags.live());
+    try t.send(0, lobbyMsg(.leave));
+    try t.step();
+    try testing.expectEqual(1, (try t.next(1, .lobby)).peek(frame.LobbyMsg).u.state.value);
+    try testing.expectEqual(Phase.lobby, t.s.phase);
+    try t.step();
+    try testing.expect(t.s.out.stop);
+    try testing.expectEqual(Phase.stopped, t.s.phase);
+}
+
+test "lobby kind 4: a change of the sender's own record, a taken coat and the ready flag kept" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.lobby(2);
+    try t.ready(0);
+    try t.step();
+    t.drain();
+    var m = lobbyMsg(.changed);
+    m.view(frame.LobbyMsg).u.player.id = 2;
+    try t.send(0, m);
+    try t.step();
+    _ = try t.next(0, .refused);
+    m.view(frame.LobbyMsg).u.player = .{
+        .id = 1,
+        .ready = 0,
+        .pad08 = @splat(0),
+        .status = 0,
+        .job = 3,
+        .coat = 1,
+        .sex = 1,
+        .faith = 0,
+        .first_name = @splat(0),
+        .family_name = @splat(0),
+        .reserved = 0,
+        .talents = @splat(0),
+        .pad3b = @splat(0),
+    };
+    try t.send(0, m);
+    try t.step();
+    const p = (try t.next(1, .lobby)).peek(frame.LobbyMsg).u.player;
+    try testing.expectEqual(0, p.coat);
+    try testing.expectEqual(1, p.ready);
+    try testing.expectEqual(3, t.s.conns[0].player.job);
+}
+
+test "lobby kind 5: the record of the id asked for, refused for an unknown one" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.lobby(2);
+    var m = lobbyMsg(.request);
+    m.view(frame.LobbyMsg).u.player.id = 2;
+    try t.send(0, m);
+    m.view(frame.LobbyMsg).u.player.id = 9;
+    try t.send(0, m);
+    try t.step();
+    try testing.expectEqual(1, (try t.next(0, .lobby)).peek(frame.LobbyMsg).u.player.coat);
+    _ = try t.next(0, .refused);
+    try t.nothing(1);
+}
+
+test "lobby kind 6: a chat to one id and back to the sender, to the lobby for 0, refused for an unknown id" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.lobby(3);
+    var m = lobbyMsg(.chat);
+    m.view(frame.LobbyMsg).u.chat.to = 2;
+    try t.send(0, m);
+    try t.step();
+    _ = try t.next(1, .lobby);
+    _ = try t.next(0, .lobby);
+    try t.nothing(2);
+    m.view(frame.LobbyMsg).u.chat.to = 0;
+    try t.send(0, m);
+    m.view(frame.LobbyMsg).u.chat.to = 9;
+    try t.send(0, m);
+    try t.step();
+    for (0..3) |i| _ = try t.next(@intCast(i), .lobby);
+    _ = try t.next(0, .refused);
+}
+
+test "lobby: another kind, and another type than the lobby's, do nothing" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.lobby(2);
+    var m = lobbyMsg(.chat);
+    m.view(frame.LobbyMsg).kind = 7;
+    try t.send(0, m);
+    try t.send(0, client(.chat));
+    try t.step();
+    try t.nothing(0);
+    try t.nothing(1);
+}
+
+test "the start: all the game's connections in and joined, the announcement every 3 s and then" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.step();
+    try testing.expectEqual(0, t.s.out.announce.?.joined);
+    try t.step();
+    try testing.expectEqual(null, t.s.out.announce);
+    try t.lobby(2);
+    try t.ready(0);
+    try t.step();
+    t.now += announce_ms;
+    try t.step();
+    try testing.expectEqual(2, t.s.out.announce.?.joined);
+    try testing.expect(!t.s.lobby_done);
+    // a connection accepted in this iteration is not counted yet (the C counts before srv_Accept)
+    try t.ready(1);
+    try t.step();
+    _ = t.connect();
+    t.now += announce_ms;
+    try t.step();
+    try testing.expectEqual(2, t.s.out.announce.?.joined);
+    try testing.expect(!t.s.lobby_done);
+    try t.send(2, hello());
+    try t.send(2, lobbyMsg(.join));
+    try t.step();
+    try testing.expect(t.closed(2, true));
+    try t.step();
+    try testing.expectEqual(2, t.s.out.announce.?.joined);
+    try testing.expect(t.s.lobby_done);
+    try t.step();
+    try testing.expectEqual(Phase.pause, t.s.phase);
+    try testing.expect(t.traced("all joined, sends the net flags"));
+    try testing.expectEqual(null, t.s.acceptSlot());
+}
+
+test "after 2 s the net flags: host and master to the host, joined to the others, the players numbered" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.lobby(3);
+    for (0..3) |i| try t.ready(@intCast(i));
+    try t.step();
+    try t.step();
+    try t.step();
+    t.drain();
+    try t.step();
+    try t.nothing(0);
+    try testing.expect(t.s.out.sleep_ms > loop_ms);
+    t.now += start_pause_ms;
+    try t.step();
+    for (0..3) |i| {
+        const flags = (try t.next(@intCast(i), .netflags)).data[0];
+        try testing.expectEqual(if (i == 0) frame.net.host | frame.net.master else frame.net.joined, flags);
+        const p = try t.next(@intCast(i), .sys);
+        try testing.expectEqual(@backingInt(frame.Sys.net_player), p.peek(frame.SysMsg).kind);
+        try testing.expectEqual(@as(i32, @intCast(i)), p.peek(frame.SysMsg).arg[0]);
+        try testing.expectEqual(frame.sender_server, p.sender);
+    }
+    try testing.expect(t.s.conns[0].flags.loader and t.s.conns[1].flags.send_game);
+}
+
+test "the upload: whole blocks, a block beyond the game's size closes the host and ends the server" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.started(2);
+    const game = saveGame(save.newest, 3, 10, 0);
+    try t.upload(&game);
+    try testing.expect(!t.s.conns[0].flags.loader);
+    try testing.expectEqual(frame.block_len, t.s.load.buf.?.len);
+    try testing.expectEqualSlices(u8, &game, t.s.load.buf.?[0..game.len]);
+    var b = Msg.zero;
+    b.type = @backingInt(Type.load_block);
+    t.s.conns[0].flags.loader = true;
+    try t.send(0, b);
+    try t.step();
+    try testing.expect(t.traced("a load block beyond the game's"));
+    try testing.expect(t.s.out.stop);
+}
+
+test "the upload: a message of the host before the game's size ends it with an empty game" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.started(2);
+    try t.send(0, client(.chat));
+    try t.step();
+    try testing.expect(!t.s.conns[0].flags.loader);
+    try t.step();
+    try testing.expect(t.traced("the host's game cannot be opened"));
+    try testing.expectEqual(Phase.send_game, t.s.phase);
+}
+
+test "the header's clock, from a plain and a gzip game; none before its version" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.started(2);
+    try t.upload(&saveGame(save.newest, 3, 10, 30));
+    try t.step();
+    try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 30, .sec = 0 }, t.s.clock);
+    try testing.expect(t.traced("the clock at year 3 10:30"));
+
+    var g = try Test.init(2);
+    defer g.deinit();
+    try g.started(2);
+    var gz: GzFile = .{};
+    defer gz.data.deinit(testing.allocator);
+    const w = try zio.Gz.open(testing.allocator, gz.file(), .write);
+    try w.write(&saveGame(save.has_players, 4, 7, 5));
+    try w.close();
+    try g.upload(gz.data.items);
+    try g.step();
+    try testing.expectEqual(Time{ .year = 4, .hour = 7, .min = 5, .sec = 0 }, g.s.clock);
+
+    // before has_players the header has no player count before the clock
+    var p = try Test.init(2);
+    defer p.deinit();
+    try p.started(2);
+    const full = saveGame(save.has_clock, 5, 8, 6);
+    const players_at = full.len - @sizeOf(Time) - 1;
+    try p.upload(full[0..players_at] ++ full[players_at + 1 ..]);
+    try p.step();
+    try testing.expectEqual(Time{ .year = 5, .hour = 8, .min = 6, .sec = 0 }, p.s.clock);
+
+    var o = try Test.init(2);
+    defer o.deinit();
+    try o.started(2);
+    try o.upload(&saveGame(save.has_clock - 1, 4, 7, 5));
+    try o.step();
+    try testing.expectEqual(std.mem.zeroes(Time), o.s.clock);
+    try testing.expect(o.traced("no clock, starts at year 0 0:00"));
+}
+
+test "the fan-out: the size, then a block per step to every connection, the host too; a message meanwhile refused" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.started(2);
+    t.drain();
+    var game: [frame.block_len + 1]u8 = @splat(0x5a);
+    game[0 .. @sizeOf(frame.SaveHead) - 3].* = saveGame(save.newest, 3, 10, 0);
+    try t.upload(&game);
+    try t.step();
+    try testing.expectEqual(Phase.send_game, t.s.phase);
+    for (0..2) |i| {
+        try testing.expectEqual(game.len, (try t.next(@intCast(i), .load_size)).peek(frame.LoadSizeMsg).size);
+    }
+    try t.send(1, client(.chat));
+    try t.step();
+    var got: [2 * frame.block_len]u8 = undefined;
+    @memcpy(got[0..frame.block_len], (try t.next(0, .load_block)).data[0..frame.block_len]);
+    _ = try t.next(1, .load_block);
+    const r = try t.next(1, .refused);
+    try testing.expectEqual(frame.unsequenced, r.idx);
+    try t.step();
+    @memcpy(got[frame.block_len..], (try t.next(0, .load_block)).data[0..frame.block_len]);
+    try testing.expectEqualSlices(u8, &game, got[0..game.len]);
+    try t.step();
+    try testing.expectEqual(Phase.loading, t.s.phase);
+    try testing.expect(t.s.conns[0].flags.loading and t.s.conns[1].flags.loading);
+}
+
+test "a game the header says is kept is not sent on, nor waited for" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.started(2);
+    t.drain();
+    var game = saveGame(save.newest, 3, 10, 0);
+    game[4] |= save.kept;
+    try t.upload(&game);
+    try t.step();
+    try testing.expectEqual(Phase.game, t.s.phase);
+    for (0..2) |i| try testing.expectEqual(frame.net.started, (try t.next(@intCast(i), .netflags)).data[0]);
+}
+
+test "loading: the start flag once every connection sent a message, which is relayed in the game" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.started(2);
+    try t.upload(&saveGame(save.newest, 3, 10, 0));
+    for (0..4) |_| try t.step();
+    try testing.expectEqual(Phase.loading, t.s.phase);
+    t.drain();
+    try t.send(0, client(.chat));
+    try t.step();
+    try t.step();
+    try testing.expectEqual(Phase.loading, t.s.phase);
+    try t.send(1, client(.chat));
+    try t.step();
+    try t.step();
+    try testing.expectEqual(Phase.game, t.s.phase);
+    _ = try t.next(0, .netflags);
+    try t.step();
+    _ = try t.next(0, .chat);
+    _ = try t.next(0, .chat);
+}
+
+test "the ready gate: the clock starts at the step after every connection's END_ROUND, a minute at once" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    try testing.expect(!t.s.ready);
+    try t.step();
+    try testing.expect(t.s.ready);
+    const m = try t.next(0, .time);
+    try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 1, .sec = 0 }, m.peek(Time).*);
+    try testing.expectEqual(frame.unsequenced, m.idx);
+    _ = try t.next(1, .time);
+    try testing.expect(t.traced("all ready, the clock starts"));
+}
+
+test "ticks: a minute every speed tick / TIMESCALE ms, at most one a step" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    const tick_ms = frame.speed_ticks[frame.speed_default];
+    t.now += tick_ms - 2 * loop_ms;
+    try t.step();
+    try t.nothing(0);
+    t.now += 10 * tick_ms;
+    try t.step();
+    _ = try t.next(0, .time);
+    try t.nothing(0);
+    try t.step();
+    _ = try t.next(0, .time);
+    try t.nothing(0);
+    t.s.timescale = 5;
+    t.s.next_clock = t.now + loop_ms;
+    try t.step();
+    _ = try t.next(0, .time);
+    try testing.expectEqual(t.now + tick_ms / 5, t.s.next_clock);
+}
+
+test "the speed: CMSYS_SPEED's level, clamped at both ends" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    for ([_]i32{ 0, 4, 9, -3 }, [_]u32{ 1155, 385, 385, 1155 }) |level, ms| {
+        try t.send(1, sysMsg(.speed, level));
+        try t.step();
+        try testing.expectEqual(ms, t.s.speed_tick);
+    }
+}
+
+test "the day end at 23:00: DAY_END, master to the first connection, the wait for END_ROUND, the next year 6:00" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    t.s.clock = .{ .year = 3, .hour = 22, .min = 59, .sec = 0 };
+    t.now = t.s.next_clock;
+    try t.step();
+    try testing.expectEqual(23, (try t.next(0, .time)).peek(Time).hour);
+    _ = try t.next(1, .time);
+    for (0..2) |i| {
+        const d = (try t.next(@intCast(i), .sys)).peek(frame.SysMsg);
+        try testing.expectEqual(@backingInt(frame.Sys.day_end), d.kind);
+        try testing.expectEqual(@intFromBool(i == 0), d.arg[0]);
+    }
+    try testing.expect(!t.s.ready);
+    try testing.expectEqual(Time{ .year = 4, .hour = day_start_hour, .min = 0, .sec = 0 }, t.s.clock);
+    t.now += 10 * frame.speed_ticks[0];
+    try t.send(0, sysMsg(.end_round, 0));
+    try t.step();
+    try t.step();
+    t.drain();
+    try t.step();
+    try t.nothing(0);
+    try t.send(1, sysMsg(.end_round, 0));
+    try t.step();
+    try t.step();
+    try testing.expect(t.s.ready);
+}
+
+test "the SYNC barrier: each sync held until every connection's is in, released at the next step to its sender" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    var s0 = sysMsg(.sync, 0);
+    s0.idx = 41;
+    try t.send(0, s0);
+    try t.step();
+    try t.nothing(0);
+    try t.nothing(1);
+    try testing.expect(t.s.conns[0].flags.sync);
+    t.now += 10 * frame.speed_ticks[0];
+    try t.step();
+    try t.nothing(0);
+    try t.send(1, sysMsg(.sync, 0));
+    try t.step();
+    try t.nothing(0);
+    try t.step();
+    const m = try t.next(0, .sys);
+    try testing.expectEqual(41, m.idx);
+    try testing.expectEqual(frame.sys_sync_len, m.size);
+    _ = try t.next(0, .time);
+    _ = try t.next(1, .sys);
+    try testing.expect(!t.s.conns[0].flags.sync);
+}
+
+test "a step's order: the barrier, the tick, then the relay of what arrived" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    try t.send(0, sysMsg(.sync, 0));
+    try t.send(1, sysMsg(.sync, 0));
+    try t.send(0, client(.chat));
+    t.now = t.s.next_clock;
+    try t.step();
+    _ = try t.next(0, .time);
+    _ = try t.next(0, .chat);
+    try t.nothing(0);
+    t.now = t.s.next_clock;
+    try t.step();
+    _ = try t.next(0, .sys);
+    _ = try t.next(0, .time);
+}
+
+test "a group waits until its end is in, then goes on whole; a stray end goes on alone" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    try t.send(0, client(.chat));
+    try t.send(0, client(.group_begin));
+    try t.send(0, client(.money_delta));
+    try t.send(0, client(.group_begin));
+    try t.step();
+    _ = try t.next(1, .chat);
+    try t.nothing(1);
+    try t.send(0, client(.group_end));
+    try t.send(0, client(.group_end));
+    try t.send(0, client(.group_begin));
+    try t.send(0, client(.cart_state));
+    try t.step();
+    for ([_]Type{ .group_begin, .money_delta, .group_begin, .group_end, .group_end }) |ty| _ = try t.next(1, ty);
+    try t.nothing(1);
+    try t.send(1, client(.group_end));
+    try t.step();
+    _ = try t.next(0, .chat);
+    for ([_]Type{ .group_begin, .money_delta, .group_begin, .group_end, .group_end }) |ty| _ = try t.next(0, ty);
+    _ = try t.next(0, .group_end);
+}
+
+test "the relay: the sender's echo keeps idx and seq, the others get idx -1, the sender is the slot" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.running(3);
+    var m = client(.money_delta);
+    m.sender = 0x42;
+    try t.send(1, m);
+    try t.step();
+    const echo = try t.next(1, .money_delta);
+    try testing.expectEqual(7, echo.idx);
+    try testing.expectEqual(9, echo.seq);
+    try testing.expectEqual(1, echo.sender);
+    for ([_]Slot{ 0, 2 }) |k| {
+        const o = try t.next(k, .money_delta);
+        try testing.expectEqual(frame.unsequenced, o.idx);
+        try testing.expectEqual(9, o.seq);
+        try testing.expectEqual(1, o.sender);
+    }
+}
+
+test "a type without a handler is dropped and traced as tools/netsim.zig reads it" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    var m = Msg.zero;
+    m.type = frame.type_count;
+    try t.send(1, m);
+    try t.step();
+    try t.nothing(0);
+    try t.nothing(1);
+    try testing.expect(t.traced("drops: type 106 of connection 1, no handler\n"));
+}
+
+test "a wrong size closes that connection alone; a shorter one passes, relayed at the table's size" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.running(3);
+    var m = client(.chr_set_pos);
+    m.size = @intCast(frame.messageSize(&m, Msg.max_len).? - 4);
+    m.data[0] = 0xab;
+    try t.s.receive(0, m.wire());
+    m.size += 8;
+    try t.s.receive(1, m.wire());
+    try t.s.receive(2, &.{ @backingInt(Type.chat), Msg.max_len + 1, 0 });
+    try t.step();
+    try testing.expect(t.traced("closes: the connection of id 2, its message of type 50 has a wrong size 56"));
+    try testing.expect(t.traced("closes: the connection of id 3, its message of type 75 has an impossible size 146"));
+    try testing.expect(t.closed(1, false) and t.closed(2, false));
+    const r = try t.next(0, .chr_set_pos);
+    try testing.expectEqual(frame.messageSize(&m, Msg.max_len).?, r.size);
+    try testing.expectEqual(0xab, r.data[0]);
+    try testing.expect(std.mem.allEqual(u8, r.wire()[m.size - 8 ..], 0));
+    try testing.expectEqual(Phase.game, t.s.phase);
+    t.now = t.s.next_clock;
+    try t.step();
+    _ = try t.next(0, .time);
+}
+
+test "a closed peer closes that connection alone, the game goes on without it" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.running(3);
+    try t.send(2, client(.chat));
+    try t.s.lose(2, .peer_closed);
+    try t.send(2, client(.chat));
+    try t.step();
+    try testing.expect(t.traced("closes: the connection of id 3, its peer closed it"));
+    try testing.expect(t.closed(2, false));
+    _ = try t.next(0, .chat);
+    try t.nothing(0);
+    try t.send(0, sysMsg(.sync, 0));
+    try t.send(1, sysMsg(.sync, 0));
+    try t.step();
+    try t.step();
+    _ = try t.next(0, .sys);
+}
+
+test "a full send queue closes that connection" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    for (0..frame.rx_records) |_| try t.s.conns[1].txq.pushBack(testing.allocator, Msg.zero);
+    try t.send(0, client(.chat));
+    try t.step();
+    try testing.expect(t.traced("its send queue is full"));
+    try testing.expect(t.closed(1, false));
+    try testing.expectEqual(0, t.s.conns[1].txq.len);
+    _ = try t.next(0, .chat);
+}
+
+test "a minute as gm_AddTime adds it" {
+    var c: Time = .{ .year = 1, .hour = 23, .min = 59, .sec = 75 };
+    addMinute(&c);
+    try testing.expectEqual(Time{ .year = 2, .hour = 0, .min = 1, .sec = 15 }, c);
+}
+
+/// A gzip file written into memory
+const GzFile = struct {
+    data: std.ArrayList(u8) = .empty,
+
+    fn file(m: *GzFile) zio.File {
+        return .{ .ptr = m, .vtable = &.{ .readAt = readAt, .write = write, .size = size } };
+    }
+
+    fn readAt(_: *anyopaque, _: u32, _: []u8) error{ReadFailed}!usize {
+        return error.ReadFailed;
+    }
+
+    fn write(ptr: *anyopaque, bytes: []const u8) error{WriteFailed}!void {
+        const m: *GzFile = @ptrCast(@alignCast(ptr));
+        m.data.appendSlice(testing.allocator, bytes) catch return error.WriteFailed;
+    }
+
+    fn size(ptr: *anyopaque) error{ReadFailed}!u32 {
+        const m: *GzFile = @ptrCast(@alignCast(ptr));
+        return @intCast(m.data.items.len);
+    }
+};
