@@ -433,6 +433,43 @@ pub fn wireLength(head: *const [Msg.size_head_len]u8) ?u16 {
     return if (size < Msg.head_len or size > Msg.max_len) null else size;
 }
 
+/// A connection's stream cut into messages as srv_RecvPacket reads it: the type and size first, then the rest up to
+/// the size. Each recv goes into `free()`, its count to `received`.
+pub const Framer = struct {
+    buf: [Msg.max_len]u8 = undefined,
+    len: u16 = 0,
+
+    pub const Frame = union(enum) {
+        /// more bytes are needed
+        partial,
+        /// a whole message, valid until the next recv into `free()`
+        whole: []const u8,
+        /// the head of a message whose size wireLength refuses: nothing after it can be framed
+        refused: *const [Msg.size_head_len]u8,
+    };
+
+    /// Where the next recv goes: the rest of the head, then the rest of the message, never beyond it.
+    pub fn free(f: *Framer) []u8 {
+        if (f.len < Msg.size_head_len) return f.buf[f.len..Msg.size_head_len];
+        return f.buf[f.len..wireLength(f.buf[0..Msg.size_head_len]).?];
+    }
+
+    /// n bytes were received into `free()`.
+    pub fn received(f: *Framer, n: usize) Frame {
+        std.debug.assert(n > 0 and n <= f.free().len);
+        f.len += @intCast(n);
+        if (f.len < Msg.size_head_len) return .partial;
+        const head = f.buf[0..Msg.size_head_len];
+        const size = wireLength(head) orelse {
+            f.len = 0;
+            return .{ .refused = head };
+        };
+        if (f.len < size) return .partial;
+        f.len = 0;
+        return .{ .whole = f.buf[0..size] };
+    }
+};
+
 const testing = std.testing;
 
 test "a server message is unsequenced, from the server, zero but its type" {
@@ -460,4 +497,28 @@ test "the field lists are walked within the received bytes only" {
     try testing.expectEqual(null, messageSize(&m, second + field_head_len - 1));
     try testing.expectEqual(second + field_head_len, messageSize(&m, second + field_head_len));
     try testing.expectEqual(null, messageSize(&m, Msg.head_len));
+}
+
+test "the framer: the head, then the rest, in pieces of any length; a refused size ends it" {
+    var f: Framer = .{};
+    var m = Msg.server(.time);
+    m.size = @intCast(messageSize(&m, Msg.max_len).?);
+    const wire_bytes = m.wire();
+    var at: usize = 0;
+    for ([_]usize{ 1, 2, 4 }) |n| {
+        const into = f.free();
+        try testing.expect(into.len >= n);
+        @memcpy(into[0..n], wire_bytes[at..][0..n]);
+        at += n;
+        try testing.expectEqual(Framer.Frame.partial, f.received(n));
+    }
+    // the free part stops at the message's end: the next message's bytes stay in the stream
+    try testing.expectEqual(wire_bytes.len - at, f.free().len);
+    const rest = f.free();
+    @memcpy(rest, wire_bytes[at..]);
+    try testing.expectEqualSlices(u8, wire_bytes, f.received(rest.len).whole);
+    try testing.expectEqual(Msg.size_head_len, f.free().len);
+    @memcpy(f.free(), &[_]u8{ 0x20, Msg.max_len + 1, 0 });
+    const refused = f.received(Msg.size_head_len).refused;
+    try testing.expectEqual(Msg.max_len + 1, std.mem.readInt(u16, refused[1..3], .little));
 }

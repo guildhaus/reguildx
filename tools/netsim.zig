@@ -254,6 +254,25 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     return .{ .child = child, .pid = GetProcessId(child.id.?) };
 }
 
+/// how long a joiner may take to find the host's announcement (UDP_SCAN_MS + 1000 in main_FindDirectGame, and the
+/// start before it)
+const join_wait_s = 30;
+
+/// Waits until game g's network trace has `marker`, at most limit_s seconds; error.GameQuit when it ends first.
+fn awaitTrace(io: Io, gpa: Allocator, dir: Dir, g: *Game, marker: []const u8, limit_s: i64) !void {
+    var name: [64]u8 = undefined;
+    const trace = try std.fmt.bufPrint(&name, "nettrace-{d}.log", .{g.pid});
+    const start = Io.Timestamp.now(io, .awake);
+    while (elapsedS(io, start) < limit_s) {
+        if (!g.running(io)) return error.GameQuit;
+        if (readOptional(io, gpa, dir, trace)) |text| {
+            defer gpa.free(text);
+            if (std.mem.indexOf(u8, text, marker) != null) return;
+        }
+        sleepMs(io, 250);
+    }
+}
+
 fn elapsedS(io: Io, start: Io.Timestamp) i64 {
     return @divTrunc(start.durationTo(Io.Timestamp.now(io, .awake)).toMilliseconds(), 1000);
 }
@@ -318,12 +337,15 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         sleepMs(io, 250);
     }
 
-    // the other players
+    // the other players, one after the other: a joiner listens on UDP_PORT for the host's announcement
+    // (main_FindDirectGame), and a second one started meanwhile cannot bind it, finds no game and its lobby waits
+    // for 0 players
     for (1..o.players) |k| {
         const g = try startGame(io, arena, dir, k, run_dir, exe, "IP=127.0.0.1", &o);
         try games.append(arena, g);
         try out.print("netsim: player started (pid {d})\n", .{g.pid});
         try out.flush();
+        if (k + 1 < o.players) try awaitTrace(io, gpa, dir, &games.items[k], "join:", join_wait_s);
     }
 
     // runs until the minutes are reached, the timeout, or every window is closed

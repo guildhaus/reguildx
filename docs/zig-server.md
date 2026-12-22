@@ -1,6 +1,7 @@
 # A Zig server: decisions
 
-The plan for replacing server.dll with Zig, as decided on 2026-12-22. Not implemented yet.
+The plan for replacing server.dll with Zig, as decided on 2026-12-22. Steps 1 to 4 are done: `-Dserver=zig` builds
+and stages the Zig server.dll (src/zig/server/), the default is still the C one.
 
 ## Starting point
 

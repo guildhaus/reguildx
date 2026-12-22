@@ -20,6 +20,7 @@ rights, nothing outside the repository; the install is only read).
 .toolchain\zig\zig build run -- DIRECTWINDOW      :: stage into zig-out/run and start windowed
 .toolchain\zig\zig build test                     :: unit tests
 .toolchain\zig\zig build netsim -- --minutes 600  :: a 2-player network game on this PC, logs compared
+.toolchain\zig\zig build netsim -Dserver=zig -- ... :: the same with the Zig server.dll (docs/zig-server.md)
 .toolchain\zig\zig build netsim -- --record ...   :: the same, each player's messages in netrec-p<k>.rec
 .toolchain\zig\zig build netreplay -- netrec-p1.rec :: replays player 1's recording, its log compared
 .toolchain\zig\zig build netsim -- --testplayer 0=tp.txt ... :: player 0 issues the commands of the script tp.txt (src/zig/testplay.zig)

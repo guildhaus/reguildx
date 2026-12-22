@@ -41,6 +41,8 @@
 //! - A refusal followed by a close (the surplus, a full lobby) is sent before the close (`Close.flush`); the C
 //!   closes before srv_Send and the refusal never leaves.
 //! - CMSYS_SPEED's level is clamped at both ends; the C reads cm_SpeedTicks[-n] for a negative one.
+//! - A joined player's connection lost in the lobby without its LEAVE gets one made for it, which the others' lobbies
+//!   need to drop its record (cmlobby.c cm_ExLobby); the C's lobby kept the player as a ghost.
 //! - A closed connection's system messages still in its queue mark nothing (the C sets SYNC / LOBBY_READY on the
 //!   empty slot, which then counts as a connection). The C never got there: any close ended its server.
 //! - The clock is the shell's 64-bit ms (the C's GetTickCount compare breaks at its wrap after 49.7 days).
@@ -858,13 +860,24 @@ pub const Session = struct {
             .lobby, .pause, .upload => true,
             else => false,
         };
+        // a joined player lost without its LEAVE: the others' lobbies drop its record only on a LEAVE (cmlobby.c
+        // cm_ExLobby), so it is sent for it; the C sent none and its player stayed in their lobbies
+        const unannounced = s.phase == .lobby and c.flags.lobby and !c.flags.new and !c.flags.host;
+        const id = c.id;
         c.flags = .{};
         c.id = 0;
         c.player = std.mem.zeroes(LobbyPlayer);
         clearQueue(&c.inbox);
         if (!flush) clearQueue(&c.txq);
         try s.out.closes.append(s.gpa, .{ .slot = slot, .flush = flush });
-        if (was_host_needed) try s.stop();
+        if (was_host_needed) return s.stop();
+        if (unannounced) {
+            var m = Msg.server(.lobby);
+            const l = m.view(frame.LobbyMsg);
+            l.kind = @backingInt(frame.Lobby.leave);
+            l.u.state = .{ .id = id, .value = 0 };
+            try s.toLobby(&m);
+        }
     }
 
     fn stop(s: *Session) Allocator.Error!void {
@@ -1364,6 +1377,41 @@ test "lobby kind 3: a leaver goes to the lobby with its id, is closed at the nex
     try t.step();
     try testing.expect(t.s.out.stop);
     try testing.expectEqual(Phase.stopped, t.s.phase);
+}
+
+test "lobby: a joined player lost without its LEAVE gets one made for it; one that left or never joined none" {
+    var t = try Test.init(4);
+    defer t.deinit();
+    try t.lobby(3);
+    try t.s.lose(2, .peer_closed);
+    try t.step();
+    try testing.expect(t.closed(2, false));
+    for (0..2) |i| {
+        const m = try t.next(@intCast(i), .lobby);
+        try testing.expectEqual(frame.sender_server, m.sender);
+        try testing.expectEqual(frame.unsequenced, m.idx);
+        const l = m.peek(frame.LobbyMsg);
+        try testing.expectEqual(@backingInt(frame.Lobby.leave), l.kind);
+        try testing.expectEqual(3, l.u.state.id);
+        try testing.expectEqual(0, l.u.state.value);
+        try t.nothing(@intCast(i));
+    }
+    // a player that sent its LEAVE: that one only
+    try t.send(1, lobbyMsg(.leave));
+    try t.step();
+    t.drain();
+    try t.step();
+    try testing.expect(t.closed(1, true));
+    try t.nothing(0);
+    // a connection that has not joined is in nobody's lobby
+    const k = t.connect();
+    try t.send(k, hello());
+    try t.step();
+    t.drain();
+    try t.s.lose(k, .failed);
+    try t.step();
+    try testing.expect(t.closed(k, false));
+    try t.nothing(0);
 }
 
 test "lobby kind 4: a change of the sender's own record, a taken coat and the ready flag kept" {

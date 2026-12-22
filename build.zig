@@ -106,20 +106,44 @@ pub fn build(b: *std.Build) void {
     tl.linker_dynamicbase = false;
     b.installArtifact(tl);
 
-    // server.dll: exports Init and Exit (src/server.def). The vfs is the Zig half's, as in the game; SDL3 the game's
-    // SDL3.dll (the game loads the server into its own process).
+    // server.dll: exports Init and Exit (src/server.def), the C one or the Zig one (docs/zig-server.md, its A/B):
+    // whichever -Dserver names is built, installed and staged.
+    const ServerKind = enum { c, zig };
+    const server_kind = b.option(ServerKind, "server", "which server.dll is built and staged: c (src/server_main.c) or zig (src/zig/server/), default c") orelse .c;
+    // The C one: the vfs is the Zig half's, as in the game; SDL3 the game's SDL3.dll (the game loads the server into
+    // its own process).
     const server_mod = cModule(b, target, c_flags, concat(b, &.{ &server_sources, &.{ "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" } }), server_macros);
     server_mod.addIncludePath(sdl3_include);
     server_mod.addObjectFile(sdl3_lib);
     server_mod.addObject(zig_obj);
     for ([_][]const u8{ "ws2_32", "user32", "kernel32" }) |lib|
         server_mod.linkSystemLibrary(lib, .{});
-    const server = b.addLibrary(.{
+    const server_c = b.addLibrary(.{
         .name = "server",
         .linkage = .dynamic,
         .root_module = server_mod,
         .win32_module_definition = b.path("src/server.def"),
     });
+    // The Zig one: the session core and its shell on Winsock, without libc or SDL3
+    const server_zig = b.addLibrary(.{
+        .name = "server",
+        .linkage = .dynamic,
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/zig/server/dll.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "zio", .module = b.createModule(.{
+                .root_source_file = b.path("src/zig/zio.zig"),
+                .target = target,
+                .optimize = optimize,
+            }) }},
+        }),
+        .win32_module_definition = b.path("src/server.def"),
+    });
+    const server = switch (server_kind) {
+        .c => server_c,
+        .zig => server_zig,
+    };
     b.installArtifact(server);
 
     b.step("tl", "build the game only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
