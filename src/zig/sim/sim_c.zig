@@ -150,6 +150,12 @@ export fn pcmd_SetCellarMoney(room: ?*boundary.CObject, money: c_int) callconv(.
     return issue(.{ .cellar_money = .{ .room = o.id(), .money = v } });
 }
 
+export fn pcmd_SetMasterBudget(bld: ?*boundary.CBuilding, budget: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    boundary.trace("pcmd: issue master budget building %d budget %d", @as(c_int, @backingInt(b.id())), budget);
+    return issue(.{ .master_budget = .{ .building = b.id(), .budget = world.MasterBudget.clamp(budget) } });
+}
+
 /// Sends the command as this machine's player's: the send slot, -1 before a game.
 fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;

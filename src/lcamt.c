@@ -2874,7 +2874,7 @@ void ai_LawBookInfoWindow(int textId, int lawText) {
    flags), for a building of another class than gt_GELDLEIHE the three option checkboxes (texts
    TXT_MN_MEISTERBRIEF_MENU_PERSONAL / _KARREN / _UPGRADES, on / off the text + 1 + AI_WORK_ORDER_STAFF /
    AI_WORK_ORDER_CARTS / AI_WORK_ORDER_UPGRADES; else those controls are -1), the budget counter (text
-   TXT_MN_MEISTERBRIEF_MENU_BUDGET, LC_MASTER_BUDGET_MIN .. LC_MASTER_BUDGET_MAX, the converted budget *budget) and,
+   TXT_MN_MEISTERBRIEF_MENU_BUDGET, AI_MASTER_BUDGET_MIN .. AI_MASTER_BUDGET_MAX, the converted budget *budget) and,
    for a class other than gt_GELDLEIHE with a production setting, the weight factor slider (text
    TXT_MEISTERBRIEF_SELLNIVEAU, LC_SETTING_FACTOR_MIN .. LC_SETTING_FACTOR_MAX, the setting's factor in percent) into
    *factorCtrl (else -1) */
@@ -2925,7 +2925,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
       win, 2,
       io_PrintText(TXT_MN_MEISTERBRIEF_MENU_BUDGET, charId, ai_OwnPlayer));
   *budgetCtrl = ctrl;
-  d2_SetObjValue(ctrl, LC_MASTER_BUDGET_MIN, LC_MASTER_BUDGET_MAX, *budget);
+  d2_SetObjValue(ctrl, AI_MASTER_BUDGET_MIN, AI_MASTER_BUDGET_MAX, *budget);
   if (type->kind != gt_GELDLEIHE && setting != 0) {
     io_PrintText(TXT_MEISTERBRIEF_SELLNIVEAU);
     ctrl = d2_WinOpenSlider(100, 300, 200, LC_SETTING_FACTOR_MIN, LC_SETTING_FACTOR_MAX, 0x7b, 0x1002,
@@ -3104,7 +3104,9 @@ void ai_ShowSettingGoods(int win, G8SLOT *slots, int *sliders, int *locks) {
    player command pcmd_SetWorkOrder, sent when the flag changed, refused unless the issuer owns the building and it
    has a master; the original sent the master's whole flags as field deltas to both, the local AI's marks of
    AICHAR.flags1b4 into the building's too). The exit writes the chosen budget into the building and adds the
-   difference to the master's budget */
+   difference to the master's budget (the port's: the player command pcmd_SetMasterBudget, sent when the counter
+   changed, refused unless the issuer owns the building and it has a master; the original sent both as field
+   blocks, the difference against this machine's budget) */
 
 void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   static const unsigned int orders[AI_WORK_ORDERS] = {AI_WORK_ORDER_ACTIVE, AI_WORK_ORDER_STAFF,
@@ -3237,17 +3239,9 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   } while (sv_RunFrame(ai_MasterLetterSettings, 0x677c7) != 0);
   if (ai_MasterLetterPage == 0)
     budget = d2_GetObjValue(budgetCtrl);
-  budget = gm_PlayerFactor(budget, ai_OwnPlayer);
-  cm_BeginFieldBlock(bld, bld->id);
-  cm_AddFieldDelta(4, 1, (char *)&bld->budget - cm_FieldObject, &budget);
-  cm_SendFieldDeltas();
-  {
-    int delta = budget - bld->budget;
-
-    cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldValues(4, 1, (char *)&ch->budget - cm_FieldObject, &delta);
-    cm_SendFieldDeltas();
-  }
+  /* the port's: the budget as the player's command (pcmd.h), the master's difference taken on arrival */
+  if (budget != gm_ConvertMoney(bld->budget, ai_OwnPlayer))
+    pcmd_SetMasterBudget(bld, budget);
   d2_CloseView(win);
 }
 /* 0x5c3200, opens the master letter of the player's building (448 B .. its switch tables 0x5c3360 / 0x5c3374):

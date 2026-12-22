@@ -1125,7 +1125,6 @@ extern unsigned short gm_BQMaster;
 extern unsigned short gm_BQOwner;
 extern unsigned char gm_BQClass;
 /* ---- layout 2026-10-23: the value / price helpers 0x5085b0 .. 0x509ee0 (ROUGH drafts) ---- */
-extern int gm_CurrencyRates[16]; /* 0x61a9a0 */
 extern int ai_NextCharNumber;
 extern int ai_NextPlayerNumber;
 extern char *gm_BQName;
@@ -5443,20 +5442,20 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
 /* 0x5085b0, a / the divisor of the player slot k, rounded */
 
 int gm_ConvertMoney(int a, unsigned char k) {
-  return (int)((double)a / gm_CurrencyRates[PLW54(k) - 0x3d] + 0.5);
+  return (int)((double)a / gm_CurrencyRates[PLW54(k) - GM_CURRENCY_FIRST] + 0.5);
 }
 /* 0x5085f0, a * the factor of the player slot k */
 
 int gm_PlayerFactor(int a, unsigned char k) {
-  return gm_CurrencyRates[PLW54(k) - 0x3d] * a;
+  return gm_CurrencyRates[PLW54(k) - GM_CURRENCY_FIRST] * a;
 }
 /* 0x508620, the amount a scaled by the rate of the currency object i (gm_CurrencyRates; a
    player slot's currency is the Waehrung object's prototype id at its +0x54) */
 
-int gm_CurrencyFactor(int a, int i) { return gm_CurrencyRates[i - 0x3d] * a; }
+int gm_CurrencyFactor(int a, int i) { return gm_CurrencyRates[i - GM_CURRENCY_FIRST] * a; }
 /* 0x508640, the amount a divided by the rate of the currency object i (the inverse of gm_CurrencyFactor) */
 
-int gm_CurrencyDivide(int a, int i) { return a / gm_CurrencyRates[i - 0x3d]; }
+int gm_CurrencyDivide(int a, int i) { return a / gm_CurrencyRates[i - GM_CURRENCY_FIRST]; }
 /* 0x508660, the sum of the amounts of the objects of the list (prototype kind 9, group 1) whose prototype word is
    the currency object the player slot p carries at +0x54 */
 
@@ -8088,7 +8087,7 @@ JOBTALENTS gm_TitleTalents[0x24] = {
     {{0, 0, 0, 0, 0}, 0},
     {{0, 0, 0, 0, 0},
      0}}; /* 0x61a8c8, the talents record per title (AICHAR.title, gm_CreateCharacter); the records from 0x21 on are zero (the count is a reasoned guess: the table tiles the bytes up to gm_CurrencyRates) */
-int gm_CurrencyRates[16] = {
+int gm_CurrencyRates[GM_CURRENCIES] = {
     32, 32, 32, 32, 32, 32, 32, 32, 32,
     32, 32, 32, 32, 32, 32, 32}; /* 0x61a9a0, the rate per currency object, indexed by its prototype id - 0x3d (the code indexes from 0x61a8ac: VC6 folds the base; gm_PlayerFactor ..) */
 const float gm_MoodRanges[476] = {

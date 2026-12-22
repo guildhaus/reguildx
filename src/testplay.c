@@ -325,6 +325,15 @@ static void tp_Run(const TPSTEP *st) {
                  b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_OwnPlayer) : 0);
     pcmd_SetCellarMoney(room, st->args[2]);
     return;
+  case TP_BUDGET:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, budget %d)", line, b->id, b->owner, b->budget);
+    pcmd_SetMasterBudget(b, st->args[2]);
+    return;
   case TP_HIRE:
     tp_Hire(st, line);
     return;

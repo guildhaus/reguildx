@@ -46,6 +46,10 @@ typedef struct
 #define AI_WAGE_RATE_MAX 0x96
 /* the longest name a player gives a building (AIBLD.name): the building window's input (lcdom.c ai_BuildingWindow) */
 #define AI_BUILDING_NAME_MAX 0x10
+/* a master's budget as the player enters it, in the player's currency (gm_ConvertMoney of AIBLD.budget): the master
+   letter's budget counter (lcamt.c ai_ShowWorkSettingsPage) and the masters page of the statistics (lcdom.c) */
+#define AI_MASTER_BUDGET_MIN 1000
+#define AI_MASTER_BUDGET_MAX 9000
 /* the building types: the records of Data/A_Geb.dat (ai_BTypesPtr, gm_LoadTables), AIBLD.type below it */
 #define AI_BUILDING_TYPES 0x58
 typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */

@@ -103,6 +103,10 @@ void gm_Shuffle(unsigned n, int *out);    /* 0x505d30 */
 int gm_SexForJob(int x);                  /* 0x503f30 */
 extern GMPLAYERSLOT ai_PlayerSlotsArr
     [GM_PLAYER_SLOTS]; /* 0x7e3f40, the player slots (the town each player plays in) */
+/* the currency objects whose rates gm_CurrencyRates holds, by the prototype id from GM_CURRENCY_FIRST (ai_types.h) */
+#define GM_CURRENCY_FIRST ob_KOELNISCHE_MARK
+#define GM_CURRENCIES 16
+extern int gm_CurrencyRates[GM_CURRENCIES]; /* 0x61a9a0, the money one unit of each currency is worth */
 extern GMBLOCK gm_StockBlocks_abu7
     []; /* 0x7d6a60, the five stock blocks (one per player slot) */
 extern unsigned short gm_KindObjNum;                    /* 0x76fdc4 */

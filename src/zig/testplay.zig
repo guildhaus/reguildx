@@ -67,6 +67,8 @@
 //!                                  home town's currency, the difference moved between it and the owner (the wine
 //!                                  cellar window's slider); a building without one: its first object, which is no
 //!                                  cellar, so that a script can try the refusal
+//!   BUDGET <type>.<n> <amount>     the budget of the master of the building of any owner, in the player's currency,
+//!                                  AI_MASTER_BUDGET_MIN .. AI_MASTER_BUDGET_MAX (the master letter's budget counter)
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -92,6 +94,7 @@
 //!   year 1 08:00 WORKORDER 41.0 2 1 expect applied
 //!   year 2 14:45 STOCK 14.2 3200000 expect applied
 //!   year 2 15:10 CELLAR 6.0 6400 expect applied
+//!   year 2 15:20 BUDGET 41.0 5000 expect applied
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -124,6 +127,7 @@ pub const commands = [_]Command{
     .{ .name = "HIRE", .sig = "b" },
     .{ .name = "STOCK", .sig = "av" },
     .{ .name = "CELLAR", .sig = "av" },
+    .{ .name = "BUDGET", .sig = "av" },
 };
 
 pub const max_steps = 256;

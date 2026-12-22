@@ -8584,7 +8584,7 @@ int ai_OpenMasterListPage(void) {
             d2_CreateWinText(0x180, count * 0x3e + 0x14, text, d2_LastWindow);
         ai_MasterRows[count].input = d2_WinOpenInput(
             0xea, count * 0x3e + 0x14, 0x40, 0x40, 0x82, d2_LastWindow);
-        d2_SetObjValue(ai_MasterRows[count].input, LC_MASTER_BUDGET_MIN, LC_MASTER_BUDGET_MAX,
+        d2_SetObjValue(ai_MasterRows[count].input, AI_MASTER_BUDGET_MIN, AI_MASTER_BUDGET_MAX,
                        gm_ConvertMoney(bld->budget, ai_OwnPlayer));
         ai_MasterRows[count].budget =
             d2_GetObjValue(ai_MasterRows[count].input);
@@ -8606,10 +8606,11 @@ int ai_OpenMasterListPage(void) {
    without masters) in a radio group that starts on the page picked last (ai_StatsPage). Per frame: shows the
    picked page, refills the money rows, opens the building detail window for a clicked building row, scrolls the
    master list by its buttons and sends a changed master budget input to the building (AIBLD.budget, in the
-   player's money: gm_PlayerFactor) and the change to its master (AICHAR.budget) */
+   player's money: gm_PlayerFactor) and the change to its master (AICHAR.budget) (the port's: the player command
+   pcmd_SetMasterBudget, refused unless the issuer owns the building and it has a master; the original sent both as
+   field blocks, the difference against this machine's budget) */
 void ai_PlayerStatsPanel(void) {
   int out[3];
-  int value;
   int win;
   int moneyPage;
   /* @original: the dead -1 defaults of bldPage and radio emit no code; they move VC6's first-reference
@@ -8621,7 +8622,6 @@ void ai_PlayerStatsPanel(void) {
   int i;
   int down;
   int list;
-  AICHAR *master;
 
   if (ai_RunAllows(0x800) == 0)
     return;
@@ -8690,21 +8690,8 @@ void ai_PlayerStatsPanel(void) {
       for (i = 0; i < 0x80; i++) {
         if (ai_MasterRows[i].input != -1 &&
             ai_MasterRows[i].budget != d2_GetObjValue(ai_MasterRows[i].input)) {
-          value = gm_PlayerFactor(d2_GetObjValue(ai_MasterRows[i].input),
-                                  ai_OwnPlayer);
-          cm_BeginFieldBlock(ai_MasterRows[i].bld, ai_MasterRows[i].bld->id);
-          cm_AddFieldDelta(
-              4, 1,
-              (unsigned short)((char *)&ai_MasterRows[i].bld->budget -
-                               cm_FieldObject),
-              &value);
-          cm_SendFieldDeltas();
-          master = gm_FindCharacterByMaster(ai_MasterRows[i].bld);
-          value -= ai_MasterRows[i].bld->budget;
-          cm_BeginFieldBlock(master, master->netId);
-          cm_AddFieldValues(4, 1, (char *)&master->budget - cm_FieldObject,
-                            &value);
-          cm_SendFieldDeltas();
+          /* the port's: the budget as the player's command (pcmd.h), the master's difference taken on arrival */
+          pcmd_SetMasterBudget(ai_MasterRows[i].bld, d2_GetObjValue(ai_MasterRows[i].input));
           ai_MasterRows[i].budget = d2_GetObjValue(ai_MasterRows[i].input);
         }
       }

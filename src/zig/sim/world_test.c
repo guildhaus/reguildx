@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include "ai.h"
 #include "cm_types.h"
-#include "f3gm_types.h"
+#include "f3gm.h"
 
 typedef struct SIMLAYOUT {
   const char *name; /* "AIBLD" (the size) or "AIBLD.id" (a field's offset) */
@@ -18,11 +18,11 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AIBLD, masterId), SIM_FIELD(AIBLD, owner),
     SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, workRate), SIM_FIELD(AIBLD, objList), SIM_FIELD(AIBLD, object),
     SIM_FIELD(AIBLD, interest), SIM_FIELD(AIBLD, messengerFee), SIM_FIELD(AIBLD, exchangeFee),
-    SIM_FIELD(AIBLD, workSet.flags),
+    SIM_FIELD(AIBLD, workSet.flags), SIM_FIELD(AIBLD, budget),
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
     SIM_FIELD(AICHAR, ref54), SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, money),
     SIM_FIELD(AICHAR, jobId), SIM_FIELD(AICHAR, jobDays), SIM_FIELD(AICHAR, w050), SIM_FIELD(AICHAR, bld),
-    SIM_FIELD(AICHAR, flags1b4),
+    SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget),
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
     SIM_FIELD(AIOBJ, holderId), SIM_FIELD(AIOBJ, cart.escort), SIM_FIELD(AIOBJ, cart.patrolLevel),
     SIM_FIELD(AIOBJ, cart.patrolOn), SIM_FIELD(AIOBJ, next), SIM_FIELD(AIOBJ, ownerId), SIM_FIELD(AIOBJ, reserve),
@@ -42,6 +42,7 @@ AIGOOD *ai_Goods;
 AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS];
 unsigned char ai_OwnPlayer;
 GMPLAYERSLOT ai_PlayerSlotsArr[GM_PLAYER_SLOTS];
+int gm_CurrencyRates[GM_CURRENCIES];
 int ai_NextObjectId;
 int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];

@@ -5,9 +5,10 @@
 # and is no bank (the out of range FEES and INTEREST are issued clamped, as the WAGE 200). A cart is found by its home
 # building wherever it is (the personnel book's cart list), not in the building it stands in, which the town's transport
 # building 68.0 is for every cart on its way; the joinery's goods are set early, while its store holds them. The joinery
-# has no master: its WORKORDER is refused on every machine. The exchange offices 14.2 (player 0's, p0.txt) and 14.0 (a
-# computer's) are not the player's: their STOCK is refused. Of any owner the residence 4.0 is the player's own; it has
-# no wine cellar, so its CELLAR names its first room.
+# has no master: its WORKORDER and BUDGET are refused on every machine. The exchange offices 14.2 (player 0's, p0.txt)
+# and 14.0 (a computer's) are not the player's: their STOCK is refused, as the BUDGET of the foundry, which has its
+# master by then. Of any owner the residence 4.0 is the player's own; it has no wine cellar, so its CELLAR names its
+# first room.
 year 0 06:45 PATROL 41.0 0 2 expect refused NotOwner
 year 0 06:47 PATROLON 41.0 0 0 expect refused NotOwner
 year 0 07:05 RESERVE 50.1 0 4 expect refused NotWorker
@@ -24,6 +25,8 @@ year 0 14:15 FEES 4.0 20 0 expect refused NotBank
 year 0 14:30 INTEREST 4.0 99 expect refused NotBank
 year 0 14:45 ESCORT 4.0 0 2 expect skipped
 year 0 15:00 WORKORDER 50.0 2 1 expect refused NoMaster
+year 0 15:05 BUDGET 50.0 3000 expect refused NoMaster
+year 0 17:25 BUDGET 41.0 3000 expect refused NotOwner
 year 1 07:30 TREATMENT 4.0 3 expect applied
 year 1 08:30 NAME 4.0 "" expect applied
 year 2 14:46 STOCK 14.2 100 expect refused NotOwner

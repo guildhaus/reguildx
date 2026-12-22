@@ -445,6 +445,19 @@ pub const Money = struct {
     }
 };
 
+/// A master's budget as the player enters it, in the player's currency (World.budgetMoney gives it in money): the
+/// master letter's budget counter and the masters page of the statistics.
+pub const MasterBudget = struct {
+    units: u16,
+
+    pub const min = c.AI_MASTER_BUDGET_MIN;
+    pub const max = c.AI_MASTER_BUDGET_MAX;
+
+    pub fn clamp(v: i32) MasterBudget {
+        return .{ .units = @intCast(std.math.clamp(v, min, max)) };
+    }
+};
+
 pub const BuildingName = struct {
     bytes: [stored_name_len]u8,
     len: u8,
@@ -580,6 +593,14 @@ pub const Building = struct {
     pub fn setWorkOrder(b: Building, o: WorkOrder, on: bool) void {
         setFlag(cField(b.raw, "workSet.flags"), o.flag(), on);
     }
+
+    pub fn budget(b: Building) i32 {
+        return b.raw.budget;
+    }
+
+    pub fn setBudget(b: Building, v: Money) void {
+        b.raw.budget = v.units;
+    }
 };
 
 /// The character that runs a building for its owner (World.buildingMaster).
@@ -598,6 +619,15 @@ pub const Master = struct {
     /// (netsum.c: local), which differ between machines.
     pub fn setWorkOrder(m: Master, o: WorkOrder, on: bool) void {
         setFlag(cField(m.raw, "flags1b4"), o.flag(), on);
+    }
+
+    pub fn budget(m: Master) i32 {
+        return cField(m.raw, "budget").*;
+    }
+
+    /// Any change: the AI of the machine that runs the master takes its spending off the budget unchecked (ai.c).
+    pub fn addBudget(m: Master, by: i32) void {
+        cField(m.raw, "budget").* +%= by;
     }
 };
 
@@ -796,6 +826,8 @@ pub const World = struct {
     building_jobs: []const u8 = &.{},
     /// the object prototype the money is counted in; 0: none
     currency: u16 = 0,
+    /// the money one unit of the player's currency is worth (f3gmt.c gm_PlayerFactor); 0: none
+    currency_rate: i32 = 0,
     /// null: no money object can be made or removed
     object_counters: ?ObjectCounters = null,
 
@@ -812,8 +844,25 @@ pub const World = struct {
             // the money good of the home town's player slot, as the interface pays with ai_OwnPlayer: the city file
             // and the saves give both, the same on every machine (netsum.c's table g holds them)
             .currency = if (c.ai_OwnPlayer < c.GM_PLAYER_SLOTS) c.ai_PlayerSlotsArr[c.ai_OwnPlayer].moneyGood else 0,
+            .currency_rate = if (c.ai_OwnPlayer < c.GM_PLAYER_SLOTS)
+                currencyRate(c.ai_PlayerSlotsArr[c.ai_OwnPlayer].moneyGood)
+            else
+                0,
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
         };
+    }
+
+    fn currencyRate(currency: u16) i32 {
+        // as f3gmt.c gm_PlayerFactor: the table by the currency's prototype id
+        const at = std.math.sub(u16, currency, c.GM_CURRENCY_FIRST) catch return 0;
+        return if (at < c.gm_CurrencyRates.len) c.gm_CurrencyRates[at] else 0;
+    }
+
+    /// The budget in money, as the interface converts what the player enters (f3gmt.c gm_PlayerFactor); null without
+    /// a currency.
+    pub fn budgetMoney(w: World, v: MasterBudget) ?Money {
+        if (w.currency_rate <= 0) return null;
+        return Money.fromInt(std.math.mul(i32, w.currency_rate, v.units) catch return null);
     }
 
     /// The holder's money as cm.c cm_CheckMoveGoods counts it (f3gmt.c gm_SumSlotAmounts): the counts of the
@@ -1161,6 +1210,8 @@ pub const TestWorld = struct {
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
+    /// any rate above 1, so that a test sees the conversion
+    pub const currency_rate = 3;
     /// any: the id the first money object made gets
     pub const first_object_id = 5000;
 
@@ -1177,6 +1228,7 @@ pub const TestWorld = struct {
             .title_groups = &t.title_groups,
             .building_jobs = &t.building_jobs,
             .currency = currency,
+            .currency_rate = currency_rate,
             .object_counters = .{ .next_id = &t.next_object_id, .in_use = &t.objects_in_use },
         };
     }
@@ -1914,6 +1966,24 @@ test "ActionPoints: clamp into 0 .. AI_ACTION_POINTS_MAX" {
     try std.testing.expectEqual(@as(u8, below), ActionPoints.clamp(below).points);
     try std.testing.expectEqual(@as(u8, c.AI_ACTION_POINTS_MAX), ActionPoints.clamp(c.AI_ACTION_POINTS_MAX + 1).points);
     try std.testing.expectEqual(@as(u8, c.AI_ACTION_POINTS_MAX), ActionPoints.clamp(std.math.maxInt(i32)).points);
+}
+
+test "budgetMoney: the budget times the currency's rate, none without a rate" {
+    var t: TestWorld = .{};
+    var w = t.world();
+    const most = MasterBudget.clamp(std.math.maxInt(i32));
+    try std.testing.expectEqual(@as(u16, MasterBudget.max), most.units);
+    try std.testing.expectEqual(@as(u16, MasterBudget.min), MasterBudget.clamp(std.math.minInt(i32)).units);
+    try std.testing.expectEqual(MasterBudget.max * TestWorld.currency_rate, w.budgetMoney(most).?.units);
+    w.currency_rate = 0;
+    try std.testing.expectEqual(null, w.budgetMoney(most));
+}
+
+test "currencyRate: the table's by the currency, none outside it" {
+    try std.testing.expectEqual(c.gm_CurrencyRates[0], World.currencyRate(c.GM_CURRENCY_FIRST));
+    try std.testing.expectEqual(@as(i32, 0), World.currencyRate(c.GM_CURRENCY_FIRST - 1));
+    try std.testing.expectEqual(@as(i32, 0), World.currencyRate(c.GM_CURRENCY_FIRST + c.GM_CURRENCIES));
+    try std.testing.expectEqual(@as(i32, 0), World.currencyRate(0));
 }
 
 test "player handle: action points, job, the days served" {

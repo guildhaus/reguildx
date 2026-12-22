@@ -1,7 +1,7 @@
 # the test player of player 0 (the host): its residence (building type 4) and, as a smith (the lobby's profession,
 # --profession 0=51), the foundry 41.0 with its cart and store (f3init.c init_OpenTown gives every player the first
 # ownerless building of its job); later, as a money lender, the exchange office 14.0 it builds
-# zig build netsim -- --minutes 2900 --timescale 10 --profession 0=51 --profession 1=69 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt MO_MONEY
+# zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt MO_MONEY
 # (paths from the run directory zig-out/run; MO_MONEY, the original's switch, gives every player 500000 start money
 # instead of 2000, both times the player factor, f3init.c: 64000 do not pay the exchange office's 123200)
 # Each line's `expect` (src/zig/testplay.zig) is checked by the netsim. Why: the 14.0 of year 0 is a computer's exchange
@@ -18,8 +18,9 @@
 # check it (cm.c cm_ExSellObjekt). The exchange office is built by the next day. The foundry has no master until the
 # HIRE of 16:00 (he comes about 15 minutes later, he_c.c he_AllocHire), late in the day so that the lines before find
 # the foundry as they did; the second HIRE finds his hire running (10 minutes on: a fast run has the first's event
-# late); 3 is two order flags; a bank's master letter is a notice, no work settings: of any owner the exchange office is
-# 14.2, after the computers' two in the building table. Its STOCK takes the first money into the bank (a new money
+# late); 3 is two order flags; a BUDGET of 20000 is above the counter's end, issued as its end; a bank's master
+# letter is a notice, no work settings: of any owner the exchange office is 14.2, after the computers' two in the
+# building table. Its STOCK takes the first money into the bank (a new money
 # object), half of it back, then the rest, the bank's object gone; 2000000000 is more than the player has, -1 no amount.
 # Of any owner the residence 4.0 is player 1's, so its CELLAR is refused before its room is looked at; no residence of
 # the town has a wine cellar (a room of the villa and the palazzo only, A_Geb.dat), so no CELLAR can apply.
@@ -59,10 +60,14 @@ year 0 15:40 RESERVE 4.0 0 1 expect skipped
 year 0 15:45 WORKORDER 41.0 2 1 expect refused NoMaster
 year 0 15:50 WORKORDER 41.0 3 1 expect not issued
 year 0 15:55 WORKORDER 50.1 2 1 expect refused NotOwner
+year 0 15:57 BUDGET 41.0 5000 expect refused NoMaster
 year 0 16:00 HIRE 41.0 expect issued
 year 0 16:10 HIRE 41.0 expect skipped
 year 0 17:00 WORKORDER 41.0 2 1 expect applied
 year 0 17:05 WORKORDER 41.0 2 0 expect applied
+year 0 17:10 BUDGET 41.0 5000 expect applied
+year 0 17:15 BUDGET 41.0 20000 expect applied
+year 0 17:20 BUDGET 50.1 3000 expect refused NotOwner
 year 1 06:20 PROFESSION 9 expect applied
 year 1 06:20 PROFESSION 9 expect refused OwnProfession
 year 1 06:22 PROFESSION 16 expect not issued
