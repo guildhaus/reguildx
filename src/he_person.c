@@ -3288,7 +3288,9 @@ void he_RunOffspring(AIJOB *e) {
 }
 /* 0x5493a0, the alloc handler of the trial event (type 0x5e, the run handler 0x549430): it looks for another
    running 0x5e event of its player (he_FindEvent (2, 0, 0x5e, 2, chr), skipping itself); none: the event starts
-   in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed) */
+   in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed). The port's: posted
+   by the active copy only (opts 2): the event is on every machine (message flags 0x12) and this handler runs on each,
+   so every machine posted it, and a late copy of the start could set a running trial back to stage 0 and 0 rounds */
 
 void he_StartApprenticeship(AIJOB *e) {
   AIJOB *found = he_FindEvent(2, 0, HE_BERUFSAUSBILDUNG, 2, e->chr);
@@ -3299,14 +3301,16 @@ void he_StartApprenticeship(AIJOB *e) {
         found = he_NextEvent();
       } else {
         e->end = ai_Time_rec;
-        e->exSlot = cm_SendExSetHE(-1, e);
+        if (e->opts & 2)
+          e->exSlot = cm_SendExSetHE(-1, e);
         return;
       }
     } while (found != 0);
   }
   e->stage = 0;
   e->trialRounds = 0;
-  e->exSlot = cm_SendExSetHE(0, e);
+  if (e->opts & 2)
+    e->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x549430, a Ghidra miss (disassembled): the run handler of the trial event 0x5e (the character e->chr's trial
    with the teacher, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started or
@@ -3374,7 +3378,7 @@ void he_RunApprenticeship(AIJOB *e) {
 /* 0x5496f0, the alloc handler of the next trial step event (type 0x5f, the run handler 0x549770), like the
    trial's own alloc handler 0x5493a0 without the posting: it looks for another running 0x5f event of its player
    (he_FindEvent (2, 0, 0x5f, 2, chr), skipping itself); none: the event starts in state 0 with its step count
-   cleared, else it ends at the clock now */
+   cleared, else it ends at the clock now (the port's: posted by the active copy only, as he_StartApprenticeship) */
 
 void he_StartUniversity(AIJOB *e) {
   AIJOB *found = he_FindEvent(2, 0, HE_UNI, 2, e->chr);
@@ -3385,7 +3389,8 @@ void he_StartUniversity(AIJOB *e) {
         found = he_NextEvent();
       } else {
         e->end = ai_Time_rec;
-        e->exSlot = cm_SendExSetHE(-1, e);
+        if (e->opts & 2)
+          e->exSlot = cm_SendExSetHE(-1, e);
         return;
       }
     } while (found != 0);
