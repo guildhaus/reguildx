@@ -38,14 +38,6 @@ typedef struct ERRWALK {
   unsigned int repeat; /* 0x18 */
 } ERRWALK;
 
-#ifdef REGUILD_TARGET_server
-/* the server's three log channels: the server log, the game log and the debug log */
-#define ERR_NCHANNELS 3
-#define ERR_DEFAULT_LOG "__server.log"
-int err_Channels[ERR_NCHANNELS] = {1, 2, 8}; /* server:0x10026040 */
-/* server:0x10026050 */
-char err_Names[ERR_NCHANNELS][32] = {"__server.log", "gilde_server.log", "__dbg.log"};
-#else
 #define ERR_NCHANNELS 12
 #define ERR_DEFAULT_LOG "_error.log"
 int err_Channels[ERR_NCHANNELS] = {1,    2,    4,     8,     0x10,  0x20,
@@ -55,7 +47,6 @@ char err_Names[ERR_NCHANNELS][32] = {"_error.log",   "_ai.log",        "_sim.log
                                      "_dbg.log",     "_script.log",    "_cutscene.log",
                                      "_meister.log", "_d3.log",        "_stats.log",
                                      "_msx.log",     "___tracker.log", "_meister2.log"};
-#endif
 
 void (*err_Started)(void) =
     0; /* 0x632368, server:0x10031200, the exit function err_Init is given (main_Exit; never called here): nonzero while the handler is started */
@@ -63,10 +54,8 @@ void (*err_CrashCB)(HANDLE) =
     0; /* 0x63236c, server:0x10031204, set by err_Init, called by the crash filter with the log handle (or -1 when no log was written) */
 unsigned int err_Flags = 0; /* 0x632370, server:0x10031208 */
 char err_ShowUnknown = 0;   /* 0x632374, server:0x1003120c */
-#ifndef REGUILD_TARGET_server /* the server's .bss has no room for it: mem_Max follows err_ShowUnknown 8 bytes on */
 int err_UnreadBss[3] = {
     0}; /* 0x632378, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
-#endif
 char err_Buffer[8192]; /* 0x1461440, server:0x11760cc0 */
 HWND err_Hwnd;      /* 0x1463440, server:0x11762cc0 */
 char err_Dir[260];  /* 0x1463460, server:0x11762ce0 */
@@ -113,12 +102,7 @@ void err_Write(char *text, unsigned int flags, int channel) {
     WriteConsole(err_Console, "\n", 1, &n, NULL);
   }
 }
-/* the crash log's name: the server DLL's starts with two underscores, so it does not overwrite the game's */
-#ifdef REGUILD_TARGET_server
-#define ERR_CRASHDUMP_LOG "__crashdump.log"
-#else
 #define ERR_CRASHDUMP_LOG "_crashdump.log"
-#endif
 
 /* 0x4215c0, server:0x10002740, unhandled exception filter: writes <exe>.dbg-symbolized crash info to ERR_CRASHDUMP_LOG */
 

@@ -420,7 +420,7 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     return @max(code, drop_code, script_code);
 }
 
-/// The messages the server dropped (its "drops: " lines, server_main.c srv_Exec), counted by type. 0 it relayed every
+/// The messages the server dropped (its "drops: " lines, src/zig/server/session.zig), counted by type. 0 it relayed every
 /// message, 1 it dropped one, 2 the server's trace is missing.
 fn checkDrops(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
     const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});

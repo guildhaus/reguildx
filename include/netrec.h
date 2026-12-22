@@ -11,7 +11,7 @@
                          recording is used up. tools/netreplay.zig (zig build netreplay) runs it and compares.
 
    Why the client's received stream: it is all the input a machine gets from outside (the relay sends a sender's
-   own messages back to it, with their send slot, server_main.c srv_Exec, so they are in it too), in the order the
+   own messages back to it, with their send slot, src/zig/server/session.zig, so they are in it too), in the order the
    machine took them, and recording it needs no server or protocol change. It starts with the first message after
    the connection (the server's hello answer, then the lobby, the game transfer, the start) to the end of the run.
 

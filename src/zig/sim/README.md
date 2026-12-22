@@ -5,7 +5,7 @@ in place. A player's command is sent to the server, which puts all messages into
 it on arrival, so all machines change their state alike.
 
 The server keeps no game: it orders and relays, and the players' identical state decides every message, as in single
-player, which has no server. It relays every message as sent (`server_main.c` `srv_Exec`), dropping only a type no
+player, which has no server. It relays every message as sent (`src/zig/server/session.zig`), dropping only a type no
 handler knows (traced, `drops:`); a group goes on whole once its end is in. Every machine makes the object, plant,
 event, crime and party ids as its handlers do, in the server's order (an event of flag 1, made on one machine only, is
 counted on all), draws a creation's seed from the simulation's generator in the handler, and resolves the last

@@ -1,8 +1,9 @@
 /* The Zig server's tests' C half (src/zig/server/layout_test.zig): the records' sizes and field offsets and the
-   defines as the C compiler sees them, and the server's cm_MessageSize (src/srv/cm.c, linked into the test) to compare
-   the Zig size table with. */
+   defines as the C compiler sees them. The game's cm_MessageSize is linked into the test beside it (build.zig
+   gameMessageSize). */
 #include <stddef.h>
-#include "server_main.h"
+#include "cm_types.h" /* G17MSG, CMLOBBYPLAYER */
+#include "ls_types.h" /* NETHDR */
 
 typedef struct SRVLAYOUT {
   const char *name; /* "G17MSG" (the size), "G17MSG.data" (a field's offset) or "CMMSG_HELLO" (a define) */
@@ -65,8 +66,5 @@ const SRVLAYOUT srv_layout[] = {
     C(CM_SENDER_SERVER), C(CM_UNSEQUENCED), C(CM_BLOCK), C(CM_RX_RECORDS), C(CM_HELLO_MAGIC), C(CM_HELLO_HOST),
     C(CM_HELLO_JOINED),
     C(NETHDR_TYPE), C(NETHDR_NEW), C(NETHDR_SAVED), C(NETHDR_SIZE),
-    C(SRV_USED), C(SRV_HELLO), C(SRV_SENDGAME), C(SRV_LOADER), C(SRV_LOADING), C(SRV_LOBBY_READY), C(SRV_SYNC),
-    C(SRV_LOBBY), C(SRV_HOST), C(SRV_JOINED), C(SRV_CLOSING), C(SRV_NEW), C(SRV_GAME), C(SRV_CONNS),
-    C(SRV_ANNOUNCE_MS),
 };
 const unsigned int srv_layout_count = sizeof(srv_layout) / sizeof(srv_layout[0]);

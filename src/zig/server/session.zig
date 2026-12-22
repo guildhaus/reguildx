@@ -1,5 +1,6 @@
-//! The server's session core (docs/zig-server.md, step 2): the rules of server.dll's thread (src/server_main.c,
-//! src/lb.c) without sockets or clock reads. The shell (step 3) feeds it events and carries out its outputs:
+//! The server's session core (docs/zig-server.md, step 2): the rules of server.dll's thread (the C server's
+//! server_main.c and lb.c, deleted in step 5) without sockets or clock reads. The shell (step 3) feeds it events
+//! and carries out its outputs:
 //!
 //!   events   `acceptSlot` / `connect` (a connection accepted), `receive` (a whole message, as `frame.wireLength`
 //!            frames the stream), `lose` (the peer closed, the socket failed), `step` (one iteration of the server's
@@ -35,9 +36,10 @@
 //! - A refusal is sent clean: srv_Receive's own refusals (the surplus connection, a message during the game's
 //!   fan-out) are server messages, sender CM_SENDER_SERVER, unsequenced, zero data (the C's uninitialised local);
 //!   a lobby refusal is the received message with type CMMSG_REFUSED, zero beyond the bytes received.
-//! - Every message is zero beyond the bytes it was received or made with: the C relays the bytes its record held
-//!   from earlier messages where its type's size is longer than what was received (0x32: 0x30 sent, 0x34 relayed),
-//!   and its server messages carry the leftovers of the local record it builds them in.
+//! - Every message is zero beyond the bytes it was made with: the C's server messages carry the leftovers of the
+//!   local record it builds them in.
+//! - A message's size is its type's exactly (frame.zig's table, the game's); the C let a shorter one pass and relayed
+//!   it at its own table's size with its record's earlier bytes behind it (0x32: 0x30 sent, 0x34 relayed).
 //! - A refusal followed by a close (the surplus, a full lobby) is sent before the close (`Close.flush`); the C
 //!   closes before srv_Send and the refusal never leaves.
 //! - CMSYS_SPEED's level is clamped at both ends; the C reads cm_SpeedTicks[-n] for a negative one.
@@ -542,14 +544,14 @@ pub const Session = struct {
         }
     }
 
-    /// srv_RecvPacket's size check (b0cd18a0d): a size below the head or beyond the record, or longer than the
-    /// type's, closes the connection; the size frames the stream, so nothing after it can be read. A shorter one
-    /// passes: the players send 0x32 4 bytes shorter than the server's table has it.
+    /// srv_RecvPacket's size check (b0cd18a0d): a size below the head or beyond the record, or other than the
+    /// type's, closes the connection; the size frames the stream, so nothing after it can be read. The C let a
+    /// shorter one pass, for its table's longer 0x32; the players size every message with this table's sizes.
     fn sizeOk(s: *Session, slot: Slot, m: *Msg, len: u16) Allocator.Error!bool {
         const why: []const u8 = if (len < Msg.head_len or len != m.size)
             "an impossible"
         else if (frame.messageSize(m, m.size)) |need|
-            if (need > Msg.max_len or m.size > need) "a wrong" else return true
+            if (need > Msg.max_len or m.size != need) "a wrong" else return true
         else
             "a wrong";
         try s.trace("closes: the connection of id {d}, its message of type {d} has {s} size {d}", .{
@@ -1868,25 +1870,24 @@ test "a type without a handler is dropped and traced as tools/netsim.zig reads i
     try testing.expect(t.traced("drops: type 106 of connection 1, no handler\n"));
 }
 
-test "a wrong size closes that connection alone; a shorter one passes, relayed at the table's size" {
+test "a size other than its type's closes that connection alone" {
     var t = try Test.init(3);
     defer t.deinit();
     try t.running(3);
     var m = client(.chr_set_pos);
-    m.size = @intCast(frame.messageSize(&m, Msg.max_len).? - 4);
+    m.size = @intCast(frame.messageSize(&m, Msg.max_len).?);
     m.data[0] = 0xab;
     try t.s.receive(0, m.wire());
-    m.size += 8;
+    m.size -= 4;
     try t.s.receive(1, m.wire());
     try t.s.receive(2, &.{ @backingInt(Type.chat), Msg.max_len + 1, 0 });
     try t.step();
-    try testing.expect(t.traced("closes: the connection of id 2, its message of type 50 has a wrong size 56"));
+    try testing.expect(t.traced("closes: the connection of id 2, its message of type 50 has a wrong size 44"));
     try testing.expect(t.traced("closes: the connection of id 3, its message of type 75 has an impossible size 146"));
     try testing.expect(t.closed(1, false) and t.closed(2, false));
     const r = try t.next(0, .chr_set_pos);
     try testing.expectEqual(frame.messageSize(&m, Msg.max_len).?, r.size);
     try testing.expectEqual(0xab, r.data[0]);
-    try testing.expect(std.mem.allEqual(u8, r.wire()[m.size - 8 ..], 0));
     try testing.expectEqual(Phase.game, t.s.phase);
     t.now = t.s.next_clock;
     try t.step();

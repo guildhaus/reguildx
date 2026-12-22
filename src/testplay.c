@@ -75,13 +75,13 @@ static AIBLD *tp_AnyBuilding(int type, int n) {
   return 0;
 }
 
-static AIOBJ *tp_Cart(const AIBLD *b, int k) {
-  AIOBJ *o;
+/* the building's k-th cart as the personnel book's cart list has them (lcdom.c ai_ShowBldCarts): by its home
+   building, wherever it is. A building's object list holds the carts standing in it; one on its way stands in the
+   town's transport building (gb_TRANSPORT_STADT), and when it leaves depends on the run's timing. */
+static AIOBJ *tp_Cart(AIBLD *b, int k) {
+  AIOBJ *carts[sizeof(ai_stBldCartList.carts) / sizeof(ai_stBldCartList.carts[0])];
 
-  for (o = b->objList; o != 0; o = o->next)
-    if (ai_Goods != 0 && ai_Goods[o->id].type == AI_GOODS_CART && k-- == 0)
-      return o;
-  return 0;
+  return k >= 0 && k < gm_BuildingCarts(b, carts) ? carts[k] : 0;
 }
 
 /* the k-th goods of the building's store, found as the transport window finds it (lcdom.c ai_TransportWindow) */
@@ -256,7 +256,7 @@ static void tp_Run(const TPSTEP *st) {
     b = tp_OwnBuilding(st->args[0], st->args[1]);
     cart = b != 0 ? tp_Cart(b, st->args[2]) : 0;
     if (cart == 0) {
-      netsum_Trace("testplayer: skipped \"%s\": the player has no cart %d at a building %d.%d", line, st->args[2],
+      netsum_Trace("testplayer: skipped \"%s\": the player has no cart %d of a building %d.%d", line, st->args[2],
                    st->args[0], st->args[1]);
       return;
     }
@@ -268,7 +268,7 @@ static void tp_Run(const TPSTEP *st) {
     b = tp_AnyBuilding(st->args[0], st->args[1]);
     cart = b != 0 ? tp_Cart(b, st->args[2]) : 0;
     if (cart == 0) {
-      netsum_Trace("testplayer: skipped \"%s\": no cart %d at a building %d.%d", line, st->args[2], st->args[0],
+      netsum_Trace("testplayer: skipped \"%s\": no cart %d of a building %d.%d", line, st->args[2], st->args[0],
                    st->args[1]);
       return;
     }

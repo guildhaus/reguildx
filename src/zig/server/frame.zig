@@ -4,11 +4,12 @@
 //! CMLOBBY_*, `net` the CM_NET_*, the rest named after their define without its CM_ / SRV_ prefix.
 //!
 //! A message on the wire is its G17MSG without the queue links: `Msg.size` bytes, of which the receiver reads the
-//! type and the size first (`Msg.size_head_len`, net.c net_Recv, server_main.c srv_RecvPacket).
+//! type and the size first (`Msg.size_head_len`, net.c net_Recv, the C server's srv_RecvPacket).
 //!
-//! The size table is the server's cm_MessageSize (src/srv/cm.c), which differs from the game's (src/cm.c) in one
-//! type: `chr_set_pos`, 0x34 here and 0x30 in the game. The server sends it 4 bytes longer than the players do;
-//! decision 5 (one table for both) has to settle which one stays.
+//! The size table is the game's cm_MessageSize (src/cm.c; layout_test.zig compares them), which the players size
+//! every message they send with. The original server.dll's own copy gave `chr_set_pos` 0x34, the game's 0x30: no
+//! machine sends that type, and its handler reads 0x20 bytes (cm_ExChrSetPos, CMPOSMSG), so the senders' 0x30
+//! stays. Step 6 of docs/zig-server.md makes this table the game's too (decision 5).
 
 const std = @import("std");
 
@@ -388,7 +389,7 @@ const fixed_sizes = [_]struct { Type, u16 }{
     .{ .geb_upgrade, 0x18 },          .{ .money_delta, 0x18 },            .{ .effect, 0x18 },
     .{ .set_route, 0x18 },            .{ .create_sermon, 0x1f },          .{ .office_message, 0x1f },
     .{ .chr_walk_to, 0x20 },          .{ .hand_over_crimes, 0x20 },       .{ .chr_walk_to_dummy, 0x3c },
-    .{ .chr_move_to_universe, 0x3c }, .{ .chr_set_pos, 0x34 },            .{ .chr_goto_building, 0x5d },
+    .{ .chr_move_to_universe, 0x3c }, .{ .chr_set_pos, 0x30 },            .{ .chr_goto_building, 0x5d },
     .{ .chr_anim, 0x45 },             .{ .char_model, 0x34 },             .{ .walk_path, 0x34 },
     .{ .spy_report, 0x34 },           .{ .create_alchemist, 0x34 },       .{ .goods_delta, 0x2f },
     .{ .grave_order, 0x2f },          .{ .load_statistics, 0x4a },        .{ .application, 0x17 },

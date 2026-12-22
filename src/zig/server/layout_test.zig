@@ -1,9 +1,10 @@
 //! The frame against the C: the records' layouts and the defines as the C compiler sees them (layout_test.c), and
-//! the size table against the server's cm_MessageSize (src/srv/cm.c), both compiled into the test.
+//! the size table and the game speeds against the game's (src/cm.c cm_MessageSize, cm_SpeedTicks; build.zig
+//! gameMessageSize), all compiled into the test. Until step 6 of docs/zig-server.md makes the game's table this one,
+//! this is what keeps the game and the server agreeing on every message's size.
 
 const std = @import("std");
 const frame = @import("frame.zig");
-const session = @import("session.zig");
 
 const Msg = frame.Msg;
 
@@ -115,28 +116,7 @@ const zig_values = .{
     .{ "NETHDR_NEW", frame.NetHdr.version_new },
     .{ "NETHDR_SAVED", frame.NetHdr.version_saved },
     .{ "NETHDR_SIZE", @sizeOf(frame.NetHdr) },
-    .{ "SRV_USED", flagBit("used") },
-    .{ "SRV_HELLO", flagBit("hello") },
-    .{ "SRV_SENDGAME", flagBit("send_game") },
-    .{ "SRV_LOADER", flagBit("loader") },
-    .{ "SRV_LOADING", flagBit("loading") },
-    .{ "SRV_LOBBY_READY", flagBit("lobby_ready") },
-    .{ "SRV_SYNC", flagBit("sync") },
-    .{ "SRV_LOBBY", flagBit("lobby") },
-    .{ "SRV_HOST", flagBit("host") },
-    .{ "SRV_JOINED", flagBit("joined") },
-    .{ "SRV_CLOSING", flagBit("closing") },
-    .{ "SRV_NEW", flagBit("new") },
-    .{ "SRV_GAME", flagBit("game") },
-    .{ "SRV_CONNS", session.conn_count },
-    .{ "SRV_ANNOUNCE_MS", session.announce_ms },
 };
-
-fn flagBit(comptime name: []const u8) u32 {
-    var f: session.Flags = .{};
-    @field(f, name) = true;
-    return @bitCast(f);
-}
 
 /// "CMMSG_" and the upper-case field name of a `frame.Type`
 fn typeOfName(name: []const u8) ?u8 {
@@ -184,7 +164,7 @@ fn cSize(m: *const Msg) u32 {
     return @intCast(cm_MessageSize(&buf));
 }
 
-test "the size table is the server's cm_MessageSize for every type" {
+test "the size table is the game's cm_MessageSize for every type" {
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     const random = prng.random();
     for (0..256) |t| {

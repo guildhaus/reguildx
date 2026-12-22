@@ -1,5 +1,5 @@
-//! The Win32 functions the server's shell calls (shell.zig, dll.zig): Winsock as the C server used it (src/srv/udp.c,
-//! server_main.c srv_Open), the clock, the waits, the thread and the trace file. Declared here as tools/netsim.zig
+//! The Win32 functions the server's shell calls (shell.zig, dll.zig): Winsock as the C server used it (udp.c,
+//! srv_Open), the clock, the waits, the thread and the trace file. Declared here as tools/netsim.zig
 //! declares its kernel32 functions; the constants are the Windows SDK's of the same name.
 
 const std = @import("std");

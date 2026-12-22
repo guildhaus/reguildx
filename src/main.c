@@ -5556,7 +5556,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     main_SeedSet = 1;
   }
   /* the port's TIMESCALE=<n>: the time base runs n times faster, and so does a hosted game's server clock
-     (server_main.c): a network test in less time (tools/netsim.zig --timescale; best with NODRAW, netrec.h) */
+     (src/zig/server/shell.zig): a network test in less time (tools/netsim.zig --timescale; best with NODRAW, netrec.h) */
   if (main_UnquotedArg(cmd, "TIMESCALE=", num, sizeof(num)) && atoi(num) > 1)
     sdl3_TimeScale = atoi(num);
   /* the port's NETRECORD / REPLAY= (netrec.h): a replay starts as the recorded copy did, without the network */

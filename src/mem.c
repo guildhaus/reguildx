@@ -83,7 +83,6 @@ void *mem_Alloc(int size, char *tag) {
   }
   return p;
 }
-#ifndef REGUILD_TARGET_server /* server.dll has no mem_IsValid */
 /* 0x4225e0, 1 when p is NULL or a table-listed allocation, 0 for an untracked pointer */
 
 int mem_IsValid(void *p) {
@@ -98,7 +97,6 @@ int mem_IsValid(void *p) {
   }
   return 1;
 }
-#endif
 /* 0x422620, server:0x100063b0, frees the block p and takes it out of the debug table and its group's counters */
 void mem_Free(void *p) {
   int i, size;

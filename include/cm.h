@@ -206,20 +206,9 @@ float gm_ItemPrice(int item, unsigned char n);    /* 0x5087f0 */
 struct AIBLD *gm_ObjectBuilding(struct AIOBJ *o); /* 0x50a0f0 */
 void util_Seed(unsigned int seed);                /* 0x42ec90, tr.c */
 extern int cm_NetFlags;                           /* 0x6f2594, flags */
-#ifdef REGUILD_TARGET_server
-/* the server keeps the save game it passes on in one record (server:0x101db6a0, server_main.c) */
-typedef struct SRVLOAD {
-  unsigned size;       /* +0x00, the save game's size */
-  unsigned received;   /* +0x04, bytes received of it */
-  unsigned sendPos[8]; /* +0x08, per connection: bytes sent, -1: not started */
-  char *buf;           /* +0x28, the buffer ("srv_LoadBuf") */
-} SRVLOAD;
-extern SRVLOAD srv_Load;
-#else
 extern unsigned cm_dwLoadSize;     /* 0xa68d28, size of the load buffer */
 extern char *cm_LoadBuf;         /* 0xf31140, the load buffer ("cm_LoadBuf") */
 extern unsigned cm_LoadReceived; /* 0xf81220, bytes in it */
-#endif
 extern struct AICHAR *ai_PlayerChar; /* 0x6f1bf8, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 
 int cm_MessageSize(G17MSG *m);            /* 0x4c3180 */

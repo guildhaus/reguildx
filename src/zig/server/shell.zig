@@ -7,7 +7,7 @@
 //!              core, the head of a size it refuses too (the core closes the connection for it); an end as a loss
 //!   step       the core's iteration at the clock's ms
 //!   closes     a flushed one's queue sent first (a refusal, the leaver's own LEAVE), then the socket closed
-//!   announce   the core's record broadcast on UDP_PORT (srv/udp.c udp_Announce)
+//!   announce   the core's record broadcast on UDP_PORT (the C server's udp_Announce)
 //!   trace      the core's lines to nettrace-server-<pid>.log
 //!   send       each queue's messages as the socket takes them, a partial send continued in the next iteration
 //!   stop       on the core's end, or on Exit's
@@ -40,7 +40,7 @@ const ms_per_s = 1000;
 /// a waitable timer's due time counts 100 ns, negative for a relative one
 const timer_units_per_ms = 10_000;
 
-/// The port's switches on the game's command line, as the C server read them (server_main.c srv_TimeScale,
+/// The port's switches on the game's command line, as the C server read them (srv_TimeScale,
 /// srv_VTrace): the whole line upper-cased, searched anywhere.
 pub const Options = struct {
     /// TIMESCALE=<n>: the clock and the game loop's sleep n times faster (tools/netsim.zig --timescale)

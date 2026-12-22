@@ -1,11 +1,12 @@
 # A Zig server: decisions
 
-The plan for replacing server.dll with Zig, as decided on 2026-12-22. Steps 1 to 4 are done: `-Dserver=zig` builds
-and stages the Zig server.dll (src/zig/server/), the default is still the C one.
+The plan for replacing server.dll with Zig, as decided on 2026-12-22. Steps 1 to 5 are done: server.dll is the Zig
+one (src/zig/server/), the only server; the C server is deleted (its code is in the history before step 5). Step 6
+is next.
 
 ## Starting point
 
-Since B3 (f87fd10b6), server.dll keeps no game state. It:
+What the C server was when the plan was made. Since B3 (f87fd10b6), server.dll keeps no game state. It:
 
 - accepts the connections
 - runs the lobby (src/lb.c)
@@ -45,7 +46,11 @@ The estimate is about a week including verification. The bulk is matching the wi
 4. **The port comes from the game.** The server takes the port the game uses (`[Network] Port`, passed in
    `NETHDR.port`). It no longer reads its own `game.ini [Config] Port`, which can disagree today.
 5. **One message size table.** The Zig size table also replaces the game's `cm_MessageSize` (cm.c), so the game and
-   the server cannot disagree about a message's size.
+   the server cannot disagree about a message's size. The two originals disagreed on one type: the server's copy gave
+   `CMMSG_CHR_SET_POS` (0x32) 0x34 bytes, the game's 0x30. No machine sends that type and its handler reads 0x20
+   bytes (cm_ExChrSetPos: the head and a `CMPOSMSG`), so the game's 0x30, which a sender would use, is the table's
+   (step 5). Until step 6 a test compares the Zig table with the game's function for every type
+   (src/zig/server/layout_test.zig), and the server takes a message only at its type's exact size.
 
 Open: when single player goes through the same orderer (option d, the earlier B4). That gives single player the
 server's clock, which changes its behaviour. It is the larger lockstep step, and it reuses the core below.
@@ -72,7 +77,15 @@ server's clock, which changes its behaviour. It is the larger lockstep step, and
    where `Exit` joins the thread.
 4. **Build.** A Zig server.dll target behind `-Dserver=zig|c`. Run netsim with 2 and 3 players, `--timescale` and the
    test scripts, several runs each, compared with the C server; then `--record` and netreplay.
-5. **Delete the C server**: src/server_main.c, src/lb.c, src/srv/*, include/server_main.h, the
-   `REGUILD_TARGET_server` blocks in cm.h, err.c and mem.c.
-6. **(b): link it into the game.** main.c calls the Zig server directly, and the game's size table becomes the Zig
-   one.
+5. **Delete the C server** (done): src/server_main.c, src/lb.c, src/srv/*, include/server_main.h, the
+   `REGUILD_TARGET_server` blocks in cm.h, udp.h, err.c and mem.c, and the build's `-Dserver` option. The size
+   tables agree (decision 5). The test player finds a cart by its home building wherever it is (src/testplay.c
+   tp_Cart), so that the scripts' cart lines no longer depend on when a cart leaves.
+6. **(b): link it into the game.** What is left:
+   - main.c (~4892-4916) calls the Zig server's start and stop directly instead of `LoadLibraryA`, `GetProcAddress`
+     and `FreeLibrary` on game.ini's `[Network] Server`; the server becomes part of the Zig half's object (or an
+     object of its own linked into reguildx.exe), on the game's thread model.
+   - dll.zig's library reference (`FreeLibraryAndExitThread`) goes; Exit's join stays.
+   - src/server.def, the server artifact in build.zig, and tools/stage.zig's server.dll and server folder go.
+   - The game's `cm_MessageSize` (src/cm.c) becomes frame.zig's `messageSize` (an export the C calls), and the
+     table comparison in layout_test.zig with it (build.zig `gameMessageSize`).

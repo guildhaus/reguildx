@@ -40,8 +40,9 @@
 //!                                  money lender's fees window)
 //!   INTEREST <type>.<n> <percent>  the bank's interest rate, AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX (the money
 //!                                  lender's credit release window)
-//!   ESCORT <type>.<n> <k> <kind>   the escort kind of the building's k-th cart (from 0, in its object list's order),
-//!                                  0 .. AI_CART_ESCORTS - 1 (the transport window's escort picture)
+//!   ESCORT <type>.<n> <k> <kind>   the escort kind of the building's k-th cart (from 0, in the personnel book's cart
+//!                                  list's order, at home or on its way), 0 .. AI_CART_ESCORTS - 1 (the transport
+//!                                  window's escort picture)
 //!   PATROL <type>.<n> <k> <level>  the patrol level of the k-th cart of the building of any owner, 0 ..
 //!                                  AI_CART_PATROL_LEVELS - 1 (the route settings' slider)
 //!   PATROLON <type>.<n> <k> <on>   whether the patrol of the k-th cart of the building of any owner runs,

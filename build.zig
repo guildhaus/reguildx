@@ -50,15 +50,12 @@ pub fn build(b: *std.Build) void {
     // make zig's start code add its own.
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
-    // ---- the C half: two artifacts, one source tree ------------------------------------------------------
-    // reguildx.exe (the original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/, a file in src/tl/ in
-    // place of its namesake) and
-    // server.dll (the network game's host, which keeps no game: src/server_main.c, src/lb.c, src/srv/ and the error
-    // handler and memory units of the game). The sources tell them apart by
-    // REGUILD_TARGET_tl / _server, as upstream's build defines them; upstream's third, GildeGold.exe (DirectDraw /
-    // Direct3D 6, REGUILD_TARGET_exe), is not built.
+    // ---- the C half: reguildx.exe -------------------------------------------------------------------------
+    // The original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/, a file in src/tl/ in place of its
+    // namesake, REGUILD_TARGET_tl as upstream's build defines it. Upstream's GildeGold.exe (DirectDraw / Direct3D 6,
+    // REGUILD_TARGET_exe) is not built. The network game's server.dll is Zig (below).
     const c_flags = cFlags(b, debt_warnings);
-    const tl_sources = tlSources(b, gameSources(b));
+    const tl_sources = tlSources(b, listCSources(b, "src"));
     const tl_macros: []const []const u8 = &.{"REGUILD_TARGET_tl=1"};
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe)
@@ -67,7 +64,6 @@ pub fn build(b: *std.Build) void {
     const sdl3_lib = sdl3_arch.path(b, "lib/libSDL3.dll.a");
     // the decoders' headers (pl_mpeg.h, dr_mp3.h): their repositories at a pinned commit, build.zig.zon's
     const decoder_includes = [_]std.Build.LazyPath{ b.dependency("pl_mpeg", .{}).path(""), b.dependency("dr_libs", .{}).path("") };
-    const server_macros: []const []const u8 = &.{"REGUILD_TARGET_server=1"};
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
@@ -106,26 +102,10 @@ pub fn build(b: *std.Build) void {
     tl.linker_dynamicbase = false;
     b.installArtifact(tl);
 
-    // server.dll: exports Init and Exit (src/server.def), the C one or the Zig one (docs/zig-server.md, its A/B):
-    // whichever -Dserver names is built, installed and staged.
-    const ServerKind = enum { c, zig };
-    const server_kind = b.option(ServerKind, "server", "which server.dll is built and staged: c (src/server_main.c) or zig (src/zig/server/), default c") orelse .c;
-    // The C one: the vfs is the Zig half's, as in the game; SDL3 the game's SDL3.dll (the game loads the server into
-    // its own process).
-    const server_mod = cModule(b, target, c_flags, concat(b, &.{ &server_sources, &.{ "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" } }), server_macros);
-    server_mod.addIncludePath(sdl3_include);
-    server_mod.addObjectFile(sdl3_lib);
-    server_mod.addObject(zig_obj);
-    for ([_][]const u8{ "ws2_32", "user32", "kernel32" }) |lib|
-        server_mod.linkSystemLibrary(lib, .{});
-    const server_c = b.addLibrary(.{
-        .name = "server",
-        .linkage = .dynamic,
-        .root_module = server_mod,
-        .win32_module_definition = b.path("src/server.def"),
-    });
-    // The Zig one: the session core and its shell on Winsock, without libc or SDL3
-    const server_zig = b.addLibrary(.{
+    // server.dll, the network game's host, which keeps no game: the session core and its shell on Winsock, without
+    // libc or SDL3 (src/zig/server/). The game loads it by LoadLibrary and calls its exports Init and Exit
+    // (src/server.def).
+    const server = b.addLibrary(.{
         .name = "server",
         .linkage = .dynamic,
         .root_module = b.createModule(.{
@@ -140,10 +120,6 @@ pub fn build(b: *std.Build) void {
         }),
         .win32_module_definition = b.path("src/server.def"),
     });
-    const server = switch (server_kind) {
-        .c => server_c,
-        .zig => server_zig,
-    };
     b.installArtifact(server);
 
     b.step("tl", "build the game only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
@@ -167,10 +143,8 @@ pub fn build(b: *std.Build) void {
     } else cdb_run.addArg("-");
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
-    // each file once, with the first artifact's macros that compiles it: the TL's, then the server's own
     const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const std.Build.LazyPath }{
         .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, decoder_includes[0], decoder_includes[1] } },
-        .{ .macros = server_macros, .sources = &server_sources, .includes = &.{sdl3_include} },
     };
     for (cdb_groups) |g| {
         cdb_run.addArg("--group");
@@ -377,8 +351,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
 
     // The Zig server's tests (src/zig/server/, docs/zig-server.md): its frame and session core, and their
-    // records, defines and size table compared with the C compiler's (layout_test.c) and the server's
-    // cm_MessageSize (src/srv/cm.c), with the server's flags and macros. As the sim's, on the game's own target.
+    // records and defines compared with the C compiler's (layout_test.c), its size table and speeds with the game's
+    // (gameMessageSize), with the C half's flags and macros. As the sim's, on the game's own target.
     const server_test_mod = b.createModule(.{
         .root_source_file = b.path("src/zig/server/tests.zig"),
         .target = zio_target,
@@ -392,8 +366,9 @@ pub fn build(b: *std.Build) void {
     });
     server_test_mod.addIncludePath(b.path("include"));
     server_test_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
-    server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{ "src/zig/server/layout_test.c", "src/srv/cm.c" }, .flags = c_flags });
-    for (server_macros) |m| {
+    server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/server/layout_test.c"}, .flags = c_flags });
+    server_test_mod.addCSourceFile(.{ .file = gameMessageSize(b), .flags = c_flags });
+    for (tl_macros) |m| {
         const eq = std.mem.indexOfScalar(u8, m, '=').?;
         server_test_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
     }
@@ -468,6 +443,31 @@ fn savedGameDir(b: *std.Build) ?[]const u8 {
     return if (dir.len == 0) null else dir;
 }
 
+/// The game's cm_MessageSize and game speeds (src/cm.c) cut out into a C file of their own, for the server's test to
+/// compare its table with until step 6 of docs/zig-server.md makes the two one: all of cm.c would need the whole
+/// game to link.
+fn gameMessageSize(b: *std.Build) std.Build.LazyPath {
+    const sub_path = "src/cm.c";
+    b.dependOnFileContents(b.path(sub_path));
+    const full = b.root.joinString(b.graph.arena, sub_path) catch @panic("OOM");
+    const text = std.Io.Dir.cwd().readFileAlloc(b.graph.io, full, b.graph.arena, .unlimited) catch |err|
+        std.debug.panic("cannot read {s}: {t}", .{ sub_path, err });
+    const cuts = [_]struct { from: []const u8, to: []const u8 }{
+        .{ .from = "int cm_MessageSize(G17MSG *m) {", .to = "\n}" },
+        .{ .from = "const int cm_SpeedTicks[] =", .to = ";" },
+        .{ .from = "int cm_SpeedTick =", .to = ";" },
+    };
+    var c: std.ArrayList(u8) = .empty;
+    c.appendSlice(b.graph.arena, "#include \"cm.h\"\n") catch @panic("OOM");
+    for (cuts) |cut| {
+        const start = std.mem.indexOf(u8, text, cut.from) orelse std.debug.panic("{s}: no \"{s}\"", .{ sub_path, cut.from });
+        const end = std.mem.indexOfPos(u8, text, start, cut.to).? + cut.to.len;
+        c.appendSlice(b.graph.arena, text[start..end]) catch @panic("OOM");
+        c.append(b.graph.arena, '\n') catch @panic("OOM");
+    }
+    return b.addWriteFiles().add("cm_size.c", c.items);
+}
+
 /// Every file under `sub_path` (a directory argument alone is not hashed: each file is an input of its own).
 fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
     const io = b.graph.io;
@@ -490,33 +490,13 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
     return files.items;
 }
 
-/// server.dll's units, in the order of upstream's CMakeLists.txt's SERVER_UNITS: the connections, the lobby, the
-/// clock and the relay. The port's server keeps no game (src/zig/sim/README.md), so upstream's units of the server's
-/// copy of the game are gone; the vfs (which reads the save game's header) is the Zig half's.
-const server_sources = [_][]const u8{
-    "src/srv/udp.c", "src/err.c", "src/mem.c", "src/server_main.c", "src/srv/srv_net.c", "src/srv/cm.c", "src/lb.c",
-};
-
-/// The server's units directly in src/ that are not the game's.
-const server_only = [_][]const u8{ "src/lb.c", "src/server_main.c" };
-
 /// The units directly in src/ the TL does without (upstream's CMakeLists.txt, the TL's units): dd_vesa (src/tl/d8_vesa.c in its
 /// place), d3_shade (d3_light's in the TL), dd_color (d8_vesa's), surf and shp_asm (DirectDraw surface scaling and the
 /// 8-bit shape blitters: no code, data or caller in the TL).
 const tl_dropped = [_][]const u8{ "src/dd_vesa.c", "src/d3_shade.c", "src/dd_color.c", "src/surf.c", "src/shp_asm.c" };
 
-/// The game's units: every .c file directly in src/ but the server's own (a C file moved to Zig is simply deleted);
-/// tlSources puts src/tl/'s in place of their namesakes.
-fn gameSources(b: *std.Build) []const []const u8 {
-    var files: std.ArrayList([]const u8) = .empty;
-    for (listCSources(b, "src")) |f| {
-        if (!contains(&server_only, f)) files.append(b.graph.arena, f) catch @panic("OOM");
-    }
-    return files.items;
-}
-
-/// GildeGold_TL.exe: the game's units, a file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c),
-/// without tl_dropped.
+/// GildeGold_TL.exe: the game's units (every .c file directly in src/; a C file moved to Zig is simply deleted), a
+/// file in src/tl/ in place of its namesake in src/ (or added: d8_vesa.c), without tl_dropped.
 fn tlSources(b: *std.Build, game_sources: []const []const u8) []const []const u8 {
     const tl_own = listCSources(b, "src/tl");
     var files: std.ArrayList([]const u8) = .empty;
