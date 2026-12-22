@@ -743,25 +743,37 @@ pub const Player = struct {
     }
 };
 
-/// What holds money in its object list, as the ids of cm.c's money moves name it (gm_FindById): a player's inventory
-/// or a building's objects.
+/// What holds money in its object list, as the ids of cm.c's money moves name it (gm_FindById): a player's inventory,
+/// a building's objects or the list an object holds (a room's).
 pub const MoneyHolder = union(enum) {
     player: Player,
     building: Building,
+    object: Object,
 
     fn list(h: MoneyHolder) *align(1) [*c]c.AIOBJ {
         return switch (h) {
             .player => |p| cField(p.raw, "inventory"),
             .building => |b| cField(b.raw, "objList"),
+            .object => |o| cField(o.raw, "list"),
         };
     }
 
-    /// The id the original's message named it by, which gm_CreateObject writes as AIOBJ.ownerId and, for these two
-    /// holders, as AIOBJ.holderId too: a character's netId, a building's id.
+    /// The id the original's message named it by, which gm_CreateObject writes as AIOBJ.ownerId: a character's
+    /// netId, a building's id, an object's objId.
     fn id(h: MoneyHolder) i32 {
         return switch (h) {
             .player => |p| @bitCast(p.raw.netId),
             .building => |b| b.raw.id,
+            .object => |o| o.raw.objId,
+        };
+    }
+
+    /// What gm_CreateObject writes as AIOBJ.holderId: the id for a character or a building, an object's own holderId
+    /// (the character or building the object belongs to).
+    fn holderId(h: MoneyHolder) i32 {
+        return switch (h) {
+            .player, .building => h.id(),
+            .object => |o| o.raw.holderId,
         };
     }
 };
@@ -902,7 +914,7 @@ pub const World = struct {
         r.id = w.currency;
         r.objId = counters.next_id.*;
         counters.next_id.* += 1;
-        r.holderId = h.id();
+        r.holderId = h.holderId();
         r.ownerId = h.id();
         r.count = n;
         r.fill = c.AI_OBJ_FULL;
@@ -911,6 +923,12 @@ pub const World = struct {
         r.next = null;
         counters.in_use.* += 1;
         cField(r, "kindData").* = @splat(0);
+    }
+
+    /// Whether o is a wine cellar, the room of a home whose list holds the owner's hidden money (lc.c
+    /// ai_WineCellarWindow, opened from the room ob_WEINKELLER: ai_WineCellarContact).
+    pub fn isWineCellar(_: World, o: Object) bool {
+        return o.raw.id == c.ob_WEINKELLER;
     }
 
     pub fn isBank(w: World, b: Building) bool {
@@ -1169,7 +1187,7 @@ pub const TestWorld = struct {
         const r = &t.objects[i];
         r.* = .{ .id = currency, .objId = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
         r.ownerId = h.id();
-        r.holderId = h.id();
+        r.holderId = h.holderId();
         append(h.list(), r);
         t.objects_in_use += 1;
         return .{ .raw = r };
@@ -1259,6 +1277,14 @@ pub const TestWorld = struct {
     pub fn addStore(t: *TestWorld, i: usize, id: i32, b: Building) Object {
         t.object_types[c.ob_LAGERFLAECHE].type = c.AI_GOODS_PRODUCTION_STORE;
         t.objects[i] = .{ .id = c.ob_LAGERFLAECHE, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
+        return .{ .raw = &t.objects[i] };
+    }
+
+    /// A wine cellar room of the building, in its object list, as gm_CreateBuilding makes a home's rooms.
+    pub fn addCellar(t: *TestWorld, i: usize, id: i32, b: Building) Object {
+        t.objects[i] = .{ .id = c.ob_WEINKELLER, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
+        append(cField(b.raw, "objList"), &t.objects[i]);
+        t.objects_in_use += 1;
         return .{ .raw = &t.objects[i] };
     }
 
@@ -2046,6 +2072,28 @@ test "moveMoney: into the payee's first currency object; none: the money leaves 
     try s.w.moveMoney(null, s.p, Money.fromInt(9).?);
     try std.testing.expectEqual(@as(i32, 9), s.w.money(s.p));
     try std.testing.expectEqual(@as(c_int, 3), t.objects_in_use);
+}
+
+test "moveMoney: an object's list, a new object there held by the object's own holder" {
+    var t: TestWorld = .{};
+    const s = moneyWorld(&t);
+    const cellar = t.addCellar(0, 430, s.b.building);
+    try std.testing.expect(s.w.isWineCellar(cellar));
+    try std.testing.expect(!s.w.isWineCellar(t.addGoods(1, 431, 420)));
+    t.objects[1] = .{};
+    const room: MoneyHolder = .{ .object = cellar };
+    _ = t.addMoney(2, s.p, 500);
+    try s.w.moveMoney(s.p, room, Money.fromInt(200).?);
+    try std.testing.expectEqual(@as(i32, 200), s.w.money(room));
+    // not counted in the building's own list, which holds the room
+    try std.testing.expectEqual(@as(i32, 0), s.w.money(s.b));
+    const made = t.objects[1];
+    try std.testing.expectEqual(@as(c_int, 430), made.ownerId);
+    try std.testing.expectEqual(@as(c_int, 420), made.holderId);
+    try s.w.moveMoney(room, s.p, Money.fromInt(200).?);
+    try std.testing.expectEqual(@as(i32, 500), s.w.money(s.p));
+    var ids: [4]i32 = undefined;
+    try std.testing.expectEqual(@as(usize, 0), t.listIds(room, &ids).len);
 }
 
 test "moveMoney: refusals change nothing" {

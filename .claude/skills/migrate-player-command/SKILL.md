@@ -37,9 +37,9 @@ examples to copy; read at least two.
 - Money (the original's `cm_SendMoveGoods` / `cm_SendMoveGoodsUnchecked` with the player slot's money good; not
   `cm_SendMoneyDelta`, which moves action points, `AICHAR.money`): read it with `World.money(holder)`, move it with
   `World.moveMoney(payer, payee, amount)` (null: none), whose `MoneyError` joins the command's `ApplyError`; it checks
-  and refuses before it writes, so a command checks its own rules first and moves money last. A holder other than a
-  player or a building (an object's list) is a new `MoneyHolder` case. The trace line shows the money before and
-  after; a test sets money up with `TestWorld.addMoney` and compares `objectsAndCountersBytes`.
+  and refuses before it writes, so a command checks its own rules first and moves money last. A holder is a player, a
+  building or an object (the list it holds); another is a new `MoneyHolder` case. The trace line shows the money before
+  and after; a test sets money up with `TestWorld.addMoney` and compares `objectsAndCountersBytes`.
 - A field inside an anonymous struct or union of the record is reached by its C name with `cField`; the layout test
   finds it the same way.
 - No C types in the public interface; a body `//` comment names the C function a lookup follows.

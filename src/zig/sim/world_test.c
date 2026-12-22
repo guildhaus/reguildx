@@ -26,6 +26,7 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
     SIM_FIELD(AIOBJ, holderId), SIM_FIELD(AIOBJ, cart.escort), SIM_FIELD(AIOBJ, cart.patrolLevel),
     SIM_FIELD(AIOBJ, cart.patrolOn), SIM_FIELD(AIOBJ, next), SIM_FIELD(AIOBJ, ownerId), SIM_FIELD(AIOBJ, reserve),
+    SIM_FIELD(AIOBJ, list),
     SIM_SIZE(AIGOOD),         SIM_FIELD(AIGOOD, type),
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
     SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),   SIM_FIELD(AIBTYPE, jobs),

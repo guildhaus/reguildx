@@ -218,6 +218,7 @@ static void tp_Run(const TPSTEP *st) {
   AIBLD *b;
   AIOBJ *cart;
   AIOBJ *goods;
+  AIOBJ *room;
 
   if (testplay_Format(st, line, sizeof(line)) < 0)
     strcpy(line, "?");
@@ -309,6 +310,20 @@ static void tp_Run(const TPSTEP *st) {
                  gm_SumSlotAmounts(b->objList, ai_OwnPlayer),
                  b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_OwnPlayer) : 0);
     pcmd_SetBankStock(b, st->args[2]);
+    return;
+  case TP_CELLAR:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    room = b != 0 ? gm_Query(b->objList, 1, 0, ob_WEINKELLER) : 0;
+    if (room == 0 && b != 0)
+      room = b->objList;
+    if (room == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with an object", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d of type %d, cellar %d, owner's money %d)", line,
+                 b->id, b->owner, room->objId, room->id, gm_SumSlotAmounts(room->list, ai_OwnPlayer),
+                 b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_OwnPlayer) : 0);
+    pcmd_SetCellarMoney(room, st->args[2]);
     return;
   case TP_HIRE:
     tp_Hire(st, line);

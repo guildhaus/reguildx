@@ -7327,7 +7327,9 @@ void ai_MarketStandListener(AIBLD *market) {
    up to the player's own money plus the cellar's (both converted to the own player slot's money, the windows.h
    max, which is why the conversion calls repeat); while the frame pump runs, a right click or the button 1
    closes it and the button 0 moves the difference between the slider and the cellar's money from the cellar to
-   the player or back (cm_SendMoveGoods) and closes it; then the camera follows the player again */
+   the player or back (the port's: the player command pcmd_SetCellarMoney with the slider's sum, sent when it
+   changed; the original: cm_SendMoveGoods of the difference) and closes it; then the camera follows the player
+   again */
 
 void ai_WineCellarWindow(void) {
   int win;
@@ -7358,12 +7360,9 @@ void ai_WineCellarWindow(void) {
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
       slider = gm_PlayerFactor(d2_GetObjValue(ctl), ai_OwnPlayer);
-      if (cellar < slider)
-        cm_SendMoveGoods(sv_PanelShown->objId, ai_Chars[ai_PlayerId].netId,
-                         ai_OwnPlayer, slider - cellar);
-      else
-        cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, sv_PanelShown->objId,
-                         ai_OwnPlayer, cellar - slider);
+      /* the port's: the cellar's money as the player's command (pcmd.h), the difference moved on arrival */
+      if (slider != cellar)
+        pcmd_SetCellarMoney(sv_PanelShown, slider);
       sv_PopRequest = 1;
     }
   }

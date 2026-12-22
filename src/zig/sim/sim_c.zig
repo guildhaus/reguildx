@@ -139,6 +139,17 @@ export fn pcmd_SetBankStock(bld: ?*boundary.CBuilding, stock: c_int) callconv(.c
     return issue(.{ .bank_stock = .{ .building = b.id(), .stock = v } });
 }
 
+export fn pcmd_SetCellarMoney(room: ?*boundary.CObject, money: c_int) callconv(.c) c_int {
+    const o: world.Object = .{ .raw = room orelse return -1 };
+    const id = @backingInt(o.id());
+    boundary.trace("pcmd: issue cellar money object %d money %d", @as(c_int, id), money);
+    const v = world.Money.fromInt(money) orelse {
+        boundary.trace("pcmd: cellar money object %d not issued: not an amount of money", @as(c_int, id));
+        return -1;
+    };
+    return issue(.{ .cellar_money = .{ .room = o.id(), .money = v } });
+}
+
 /// Sends the command as this machine's player's: the send slot, -1 before a game.
 fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;
