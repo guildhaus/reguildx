@@ -2,7 +2,7 @@
 
 The plan for replacing server.dll with Zig, as decided on 2026-12-22. All six steps are done: the server is Zig
 (src/zig/server/), linked into reguildx.exe; there is no server.dll, and the C server is deleted (its code is in the
-history before step 5). What remains open is the single-player orderer (below).
+history before step 5). Single player stays without a server (below).
 
 ## Starting point
 
@@ -52,8 +52,16 @@ The estimate is about a week including verification. The bulk is matching the wi
    (step 5). Since step 6 the game's `cm_MessageSize`, `cm_SpeedTicks` and `cm_SpeedTick` are the Zig server's
    exports (src/zig/server/srv_c.zig), and the server takes a message only at its type's exact size.
 
-Open: when single player goes through the same orderer (option d, the earlier B4). That gives single player the
-server's clock, which changes its behaviour. It is the larger lockstep step, and it reuses the core below.
+Single player keeps its loopback, without a server (decided 2026-12-22). With one sender there is nothing to order,
+and its clock is already a message on the loopback. Neither a localhost server nor an in-process orderer (option
+d, the earlier B4) fits single player's clock today:
+- a timer with a continuous speed;
+- switched off during scene loads, cutscenes and the day end;
+- pause and advance to day end;
+- several human players on one PC (hotseat).
+
+The orderer is postponed until the game clock is part of the sim. Also noted for later: recording and replaying single
+player through its loopback (netrec offline mode).
 
 ## Step plan
 
@@ -70,7 +78,7 @@ server's clock, which changes its behaviour. It is the larger lockstep step, and
    - the relay: the sender's echo keeps `idx`, the others get `idx = -1`, and `sender` is the slot
    - drop events
 
-   Each rule gets a unit test. The core is written so the single-player orderer (open point above) can use it.
+   Each rule gets a unit test. The core is written so a later single-player orderer (above) can use it.
 3. **The shell.** ws2_32 externs (the pattern of tools/netsim.zig's kernel32 externs), with non-blocking
    accept/recv/send and correct partial reads. Also the UDP announce, the 15/TIMESCALE ms loop, and the
    `nettrace-server-<pid>.log` trace with the same `drops:` lines tools/netsim.zig parses. `Init`/`Exit` exports,
