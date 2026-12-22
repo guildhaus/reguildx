@@ -2,7 +2,7 @@
 
 The plan for replacing server.dll with Zig, as decided on 2026-12-22. All six steps are done: the server is Zig
 (src/zig/server/), linked into reguildx.exe; there is no server.dll, and the C server is deleted (its code is in the
-history before step 5). Single player stays without a server (below).
+history before step 5). Single player is to run on the same session core (below).
 
 ## Starting point
 
@@ -52,16 +52,22 @@ The estimate is about a week including verification. The bulk is matching the wi
    (step 5). Since step 6 the game's `cm_MessageSize`, `cm_SpeedTicks` and `cm_SpeedTick` are the Zig server's
    exports (src/zig/server/srv_c.zig), and the server takes a message only at its type's exact size.
 
-Single player keeps its loopback, without a server (decided 2026-12-22). With one sender there is nothing to order,
-and its clock is already a message on the loopback. Neither a localhost server nor an in-process orderer (option
-d, the earlier B4) fits single player's clock today:
-- a timer with a continuous speed;
-- switched off during scene loads, cutscenes and the day end;
-- pause and advance to day end;
-- several human players on one PC (hotseat).
+Single player runs on the session core, as multiplayer does (decided 2026-12-22, replacing the earlier decision to
+keep its loopback without a server). The session (src/zig/server/session.zig) is already apart from its sockets
+(shell.zig); single player gets a second transport, in process: the game's sends go straight into the session and
+its relays straight back, no sockets, no delay. Then single and multiplayer share one path: the ordering, the
+lockstep clock, the day end, the speed, and the record and replay; the offline branches (no connection, the
+loopback, cm_IsDayMaster's offline case) go. What the session has to take over from single player's clock: the
+continuous speed, the clock switched off during scene loads, cutscenes and the day end, the pause and the advance to
+the day end, several human players on one PC (hotseat), and the start (the lobby's join, upload and net flags, in
+process or shortened for one player, a saved game's load included).
 
-The orderer is postponed until the game clock is part of the sim. Also noted for later: recording and replaying single
-player through its loopback (netrec offline mode).
+The order, after seam C (below):
+1. Lockstep for play in multiplayer: the next minute once every game is done with the last and its wall time has
+   passed; the window's input under the game's time base; everyone waits for the slowest machine.
+2. The in-process transport: single player on the session core, with a pause.
+3. The wall-clock path (the server's tick by wall time, --no-lockstep, the minutes paced by TIMESCALE) and the
+   offline branches deleted.
 
 ## Step plan
 
