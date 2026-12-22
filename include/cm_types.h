@@ -955,8 +955,12 @@ typedef struct
 #define CMSYS_ELECTION 20  /* a pending election (hmt_SetPendingElection): arg[0] */
 #define CMSYS_DAY_INCOMES 0x40  /* the port's: the day end's income clears, sent by the master (f3gm.c gm_SendDayIncomes) */
 #define CMSYS_PLAYER_CMD 0x41   /* the port's: a player's command as an input, run by every machine (include/pcmd.h) */
-#define CMSYS_MINUTE_DONE 0x42  /* the port's LOCKSTEP (netrec.h): the sender used the last minute's time; the server
+#define CMSYS_TURN_DONE 0x42    /* the port's LOCKSTEP (netrec.h): the sender used the last turn's ticks; the server
                                    takes it and relays none */
+#define CMSYS_TURN 0x43         /* the port's LOCKSTEP, the server's: a turn's start, the inputs before it run there */
+#define CMSYS_TURN_TICKS 0      /* the turn's ticks of the game's time base */
+#define CMSYS_TURN_INDEX 1      /* the turn in its minute, from 0 */
+#define CMSYS_TURN_COUNT 2      /* the minute's turns */
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

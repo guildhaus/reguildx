@@ -117,7 +117,9 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
                 break;
             }
             results[next] = .{ .got = if (skipped) .{ .skipped = line[at..] } else .issued };
-            current = if (skipped) null else next;
+            // a line that issues no player command leaves the next issue to the machine's own (a watch's patrol
+            // step after a BUILD)
+            current = if (skipped or !testplay.commands[@intCast(lines[next].step.?.cmd - 1)].player) null else next;
             next += 1;
             continue;
         }
@@ -336,6 +338,32 @@ test "the issuer's outcome of each line, among the other player's" {
     try testing.expectEqual(@as(?usize, 1), m.results[3].outcome);
     const v = [_]Verdict{ .expected, .expected, .expected, .expected, .expected, .not_reached, .failed, .not_reached, .expected };
     for (v, lines, m.results) |want_v, l, r| try testing.expectEqual(want_v, verdict(l.expect, r.got));
+}
+
+test "a machine's own command after a line that issues none is not the line's" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const script =
+        \\year 1 06:45 BUILD 14 0 expect issued
+        \\year 1 08:00 WAGE 4.0 150 expect applied
+    ;
+    const lines = try scriptLines(a, script);
+    const trace =
+        \\   27000 testplayer: net id 623
+        \\   32849 testplayer: "year 1 06:45 BUILD 14 0" (cost 110880 of 15904072 money)
+        \\   33231 pcmd: issue patrol step watch 543 set 0x10 stage 0 end 0+0:0 step 0 round 0 drop 0x0
+        \\   33236 pcmd: patrol step by 623 watch 543: way 380 -1 -1 -1
+        \\   34808 testplayer: "year 1 08:00 WAGE 4.0 150" (building 468)
+        \\   34808 pcmd: issue labour building 468 wage 150 treatment -1
+        \\   34817 pcmd: labour by 623 building 468 (house, owner 1): wage 70 -> 150, treatment 0 -> 0
+        \\
+    ;
+    const m = try matchIssuer(a, lines, trace, null);
+    try testing.expectEqual(Got.issued, m.results[0].got);
+    const outcome = "pcmd: labour by 623 building 468 (house, owner 1): wage 70 -> 150, treatment 0 -> 0";
+    try testing.expectEqualStrings(outcome, m.results[1].got.applied);
+    try testing.expectEqual(@as(?usize, 1), m.results[1].outcome);
 }
 
 test "a wrong expectation fails" {

@@ -735,6 +735,8 @@ int cm_ExecCommands(void) {
   }
   grp = 0;
   for (m = cm_FifoRecv; m != 0; m = next) {
+    if (netrec_Held(m)) /* the port's LOCKSTEP: an input runs at the next turn (netrec.h) */
+      break;
     t = m;
     next = m->next;
     ok = 1;
@@ -767,6 +769,7 @@ int cm_ExecCommands(void) {
       t->next = cm_FreeRecv;
       cm_FreeRecv = t;
       cm_JoinSplit(t);
+      netrec_Run(t);
       if (t->type < CMMSG_COUNT) {
         if (t->idx == CM_UNSEQUENCED) {
           s = 0;

@@ -134,8 +134,10 @@ pub const Sys = enum(u8) {
     net_player = 7,
     sync = 14,
     speed = 18,
-    /// the port's LOCKSTEP: the sender used the last minute's time (session.zig)
-    minute_done = 0x42,
+    /// the port's LOCKSTEP: the sender used the last turn's ticks (session.zig)
+    turn_done = 0x42,
+    /// the port's LOCKSTEP, the server's: a turn's start, args `turn_arg` (session.zig)
+    turn = 0x43,
     _,
 };
 
@@ -177,6 +179,18 @@ pub const hello_joined: i32 = 2;
 pub const speed_ticks = [_]u32{ 1155, 937, 770, 577, 385 };
 /// the level cm_SpeedTick starts at
 pub const speed_default = 2;
+/// TB_TICK_MS: the ms of wall time a tick of the game's time base stands for
+pub const tick_ms = 14;
+/// the port's LOCKSTEP: the ticks a turn of a minute aims at (some 110 ms at real time): an input waits for the next
+/// turn
+pub const turn_ticks = 8;
+
+/// CMSYS_TURN_*: the args of the port's CMSYS_TURN
+pub const turn_arg = struct {
+    pub const ticks = 0;
+    pub const index = 1;
+    pub const count = 2;
+};
 
 pub const data_len = 0x81;
 

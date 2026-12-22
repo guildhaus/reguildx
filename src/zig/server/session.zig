@@ -28,7 +28,8 @@
 //!              tick, then the received messages into the queues, then the relay (srv_Exec): the relay's messages
 //!              come after this step's sync and time in the send queues, as in the C, where srv_Exec's queue
 //!              entries are sent in the next iteration after its barrier and tick. The port's LOCKSTEP ticks at the
-//!              step's end instead, once every connection's MINUTE_DONE is relayed (docs/zig-server.md)
+//!              step's end instead, a turn or a minute once every connection's TURN_DONE is relayed
+//!              (docs/zig-server.md)
 //!
 //! Where it deliberately differs from the C:
 //! - A connection that fails (a closed peer, a socket error, a wrong size, a full queue) is closed alone and the
@@ -118,8 +119,8 @@ pub const Flags = packed struct(u32) {
     closing: bool = false,
     new: bool = false,
     game: bool = false,
-    /// the port's LOCKSTEP: its CMSYS_MINUTE_DONE since the last tick
-    minute_done: bool = false,
+    /// the port's LOCKSTEP: its CMSYS_TURN_DONE since the last turn
+    turn_done: bool = false,
     reserved: u16 = 0,
 
     fn live(f: Flags) bool {
@@ -146,6 +147,40 @@ pub const Close = struct {
     slot: Slot,
     /// send what is queued for it first
     flush: bool,
+};
+
+/// The port's LOCKSTEP: the minute's turns, the points where the games run the inputs (docs/zig-server.md)
+const Minute = struct {
+    /// the shell's ms its first turn was due
+    start: u64 = 0,
+    /// its wall time (over the timescale)
+    ms: u32 = 0,
+    /// in ticks of the game's time base: its ms at the speed over TB_TICK_MS
+    ticks: u32 = 0,
+    turns: u32 = 0,
+    sent: u32 = 0,
+    /// the ms below a tick, carried to the next minute
+    carry_ms: u32 = 0,
+
+    fn begin(m: *Minute, start: u64, speed_tick: u32, timescale: u32) void {
+        m.start = start;
+        m.ms = speed_tick / timescale;
+        m.carry_ms += speed_tick;
+        m.ticks = m.carry_ms / frame.tick_ms;
+        m.carry_ms %= frame.tick_ms;
+        m.turns = @max(1, (m.ticks + frame.turn_ticks / 2) / frame.turn_ticks);
+        m.sent = 0;
+    }
+
+    /// the ticks of turn k: the minute's spread evenly
+    fn turnTicks(m: *const Minute, k: u32) u32 {
+        return m.ticks * (k + 1) / m.turns - m.ticks * k / m.turns;
+    }
+
+    /// when the turn after k is due
+    fn due(m: *const Minute, k: u32) u64 {
+        return m.start + @as(u64, m.ms) * (k + 1) / m.turns;
+    }
 };
 
 pub const Phase = enum { lobby, pause, upload, send_game, loading, game, stopped };
@@ -223,6 +258,7 @@ pub const Session = struct {
     ready: bool = false,
     next_clock: u64 = 0,
     speed_tick: u32 = frame.speed_ticks[frame.speed_default],
+    minute: Minute = .{},
     out: Output = .{},
 
     /// srv_Main's start on the game's record hdr. The port is hdr.port, the game's (decision 4).
@@ -500,6 +536,7 @@ pub const Session = struct {
                 try s.traceConns("all ready, the clock starts");
                 for (s.conns[0..conn_count]) |*c| c.flags.lobby_ready = false;
                 s.next_clock = now;
+                s.minute.carry_ms = 0;
                 try s.tick(now);
             }
         } else if (!s.lockstep and !wait and s.next_clock <= now) {
@@ -508,15 +545,38 @@ pub const Session = struct {
         try s.receiveAll();
         try s.relay();
         // a sync still held (or released only at the next step) keeps the clock, as the wall clock's wait does
-        if (s.lockstep and s.ready and !s.anyConn("sync", true) and !s.anyConn("minute_done", false) and
-            (!s.paced or s.next_clock <= now)) try s.tick(now);
+        if (s.lockstep and s.ready and !s.anyConn("sync", true) and !s.anyConn("turn_done", false) and
+            (!s.paced or s.next_clock <= now))
+        {
+            if (s.minute.sent < s.minute.turns) try s.turn() else try s.tick(now);
+        }
         return false;
+    }
+
+    /// The port's LOCKSTEP: the minute's next turn to every connection. A game runs what came before it once its
+    /// clock has used the turns before (netrec.h), so every machine runs an input at the same tick.
+    fn turn(s: *Session) Allocator.Error!void {
+        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
+        const k = s.minute.sent;
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (c.flags.live()) {
+                var m = Msg.server(.sys);
+                const sys = m.view(frame.SysMsg);
+                sys.kind = @backingInt(frame.Sys.turn);
+                sys.arg[frame.turn_arg.ticks] = @intCast(s.minute.turnTicks(k));
+                sys.arg[frame.turn_arg.index] = @intCast(k);
+                sys.arg[frame.turn_arg.count] = @intCast(s.minute.turns);
+                try s.push(@intCast(i), &m);
+            }
+        }
+        s.minute.sent += 1;
+        s.next_clock = s.minute.due(k);
     }
 
     /// A game minute: the time to every connection, at the day's end the day end, the first connection the
     /// day's master, and the wait for every connection's END_ROUND.
     fn tick(s: *Session, now: u64) Allocator.Error!void {
-        for (s.conns[0..conn_count]) |*c| c.flags.minute_done = false;
+        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
         addMinute(&s.clock);
         for (s.conns[0..conn_count], 0..) |c, i| {
             if (c.flags.live()) {
@@ -543,10 +603,15 @@ pub const Session = struct {
             s.clock.sec = 0;
         }
         const minute = s.speed_tick / s.timescale;
-        s.next_clock += minute;
+        if (!s.lockstep) {
+            s.next_clock += minute;
+            return;
+        }
         // everyone waits for the slowest: a lockstep minute that came a whole minute late (a game kept it) is not
-        // caught up, the next is a minute from now
-        if (s.lockstep and s.next_clock <= now) s.next_clock = now + minute;
+        // caught up, it starts now
+        s.minute.begin(if (s.next_clock + minute <= now) now else s.next_clock, s.speed_tick, s.timescale);
+        // the day end's minute has no turns: the game runs the day end as it comes (netrec.h)
+        if (s.ready) try s.turn() else s.next_clock = s.minute.start + minute;
     }
 
     // ---- receiving (srv_Receive, lb.c) ------------------------------------------------------------------------
@@ -827,7 +892,7 @@ pub const Session = struct {
                     s.conns[slot].sync = t.*;
                     return;
                 },
-                .minute_done => return,
+                .turn_done => return,
                 else => {},
             }
         }
@@ -836,7 +901,7 @@ pub const Session = struct {
         for (0..conn_count) |j| if (j != slot) try s.push(@intCast(j), t);
     }
 
-    /// The server's share of cm_ExSysMessage: the sender's END_ROUND, SYNC and MINUTE_DONE, the game speed.
+    /// The server's share of cm_ExSysMessage: the sender's END_ROUND, SYNC and TURN_DONE, the game speed.
     fn noteSys(s: *Session, slot: Slot, t: *const Msg) void {
         const c = &s.conns[slot];
         if (!c.flags.used) return;
@@ -844,7 +909,7 @@ pub const Session = struct {
         switch (@as(frame.Sys, @fromBackingInt(sys.kind))) {
             .end_round => c.flags.lobby_ready = true,
             .sync => c.flags.sync = true,
-            .minute_done => c.flags.minute_done = true,
+            .turn_done => c.flags.turn_done = true,
             .speed => {
                 const level = std.math.clamp(sys.arg[0], 0, frame.speed_ticks.len - 1);
                 s.speed_tick = frame.speed_ticks[@intCast(level)];
@@ -1116,6 +1181,19 @@ const Test = struct {
             std.debug.print("slot {d}: {t} sent, nothing expected\n", .{ slot, m.kind() });
             return error.Sent;
         }
+    }
+
+    /// the next message to `slot` is a CMSYS_TURN
+    fn nextTurn(t: *Test, slot: Slot) !frame.SysMsg {
+        const m = (try t.next(slot, .sys)).peek(frame.SysMsg).*;
+        try testing.expectEqual(@backingInt(frame.Sys.turn), m.kind);
+        return m;
+    }
+
+    /// the first n connections' TURN_DONE, and a step
+    fn turnDone(t: *Test, n: usize) !void {
+        for (0..n) |i| try t.send(@intCast(i), sysMsg(.turn_done, 0));
+        try t.step();
     }
 
     fn drain(t: *Test) void {
@@ -1764,7 +1842,7 @@ test "ticks: a minute every speed tick / TIMESCALE ms, at most one a step" {
     try testing.expectEqual(t.now + tick_ms / 5, t.s.next_clock);
 }
 
-test "LOCKSTEP (UNPACED): a minute once every connection's MINUTE_DONE is in, at the step's end; none is relayed" {
+test "LOCKSTEP (UNPACED): a turn once every connection's TURN_DONE is in, at the step's end; none is relayed" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
@@ -1774,21 +1852,52 @@ test "LOCKSTEP (UNPACED): a minute once every connection's MINUTE_DONE is in, at
     try t.step();
     try t.nothing(0);
     try testing.expectEqual(lockstep_loop_ms, t.s.out.sleep_ms);
-    try t.send(0, sysMsg(.minute_done, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
     try t.step();
     try t.nothing(0);
     try t.nothing(1);
     try t.send(1, client(.chat));
-    try t.send(1, sysMsg(.minute_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
     try t.step();
     _ = try t.next(0, .chat);
-    _ = try t.next(0, .time);
+    try testing.expectEqual(1, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
     try t.nothing(0);
     _ = try t.next(1, .chat);
-    _ = try t.next(1, .time);
+    _ = try t.nextTurn(1);
     try t.nothing(1);
     try t.step();
     try t.nothing(0);
+}
+
+test "LOCKSTEP (UNPACED): a minute's ticks spread over its turns, the remainder carried; then the next minute" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    t.s.paced = false;
+    try t.running(2);
+    try t.send(1, sysMsg(.speed, 0));
+    try t.step();
+    t.drain();
+    // 770 ms at the default speed: 55 ticks in 7 turns
+    for ([_]u32{ 55, 82, 83 }, [_]u32{ 7, 10, 10 }) |ticks, turns| {
+        try testing.expectEqual(turns, t.s.minute.turns);
+        var sum = t.s.minute.turnTicks(0);
+        for (1..turns) |k| {
+            try t.turnDone(2);
+            const turn = try t.nextTurn(0);
+            try testing.expectEqual(@as(i32, @intCast(k)), turn.arg[frame.turn_arg.index]);
+            try testing.expectEqual(@as(i32, @intCast(turns)), turn.arg[frame.turn_arg.count]);
+            const n: u32 = @intCast(turn.arg[frame.turn_arg.ticks]);
+            try testing.expect(n == ticks / turns or n == ticks / turns + 1);
+            sum += n;
+        }
+        try testing.expectEqual(ticks, sum);
+        t.drain();
+        try t.turnDone(2);
+        _ = try t.next(0, .time);
+        try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+        t.drain();
+    }
 }
 
 test "LOCKSTEP (UNPACED): a held SYNC keeps the clock until after its release" {
@@ -1797,8 +1906,8 @@ test "LOCKSTEP (UNPACED): a held SYNC keeps the clock until after its release" {
     t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
-    try t.send(0, sysMsg(.minute_done, 0));
-    try t.send(1, sysMsg(.minute_done, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
     try t.send(0, sysMsg(.sync, 0));
     try t.step();
     try t.nothing(0);
@@ -1806,77 +1915,108 @@ test "LOCKSTEP (UNPACED): a held SYNC keeps the clock until after its release" {
     try t.step();
     try t.nothing(0);
     try t.step();
-    _ = try t.next(0, .sys);
-    _ = try t.next(0, .time);
+    try testing.expectEqual(@backingInt(frame.Sys.sync), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    _ = try t.nextTurn(0);
     try t.nothing(0);
 }
 
-test "LOCKSTEP (UNPACED): a held group holds the MINUTE_DONE in it; a closed connection holds nothing" {
+test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed connection holds nothing" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
     try t.send(0, client(.group_begin));
-    try t.send(0, sysMsg(.minute_done, 0));
-    try t.send(1, sysMsg(.minute_done, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
     try t.step();
     try t.nothing(1);
     try t.send(0, client(.group_end));
     try t.step();
     _ = try t.next(1, .group_begin);
     _ = try t.next(1, .group_end);
-    _ = try t.next(1, .time);
+    _ = try t.nextTurn(1);
     try t.s.lose(1, .peer_closed);
     try t.step();
     t.drain();
-    try t.send(0, sysMsg(.minute_done, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
     try t.step();
-    _ = try t.next(0, .time);
+    _ = try t.nextTurn(0);
 }
 
-test "LOCKSTEP paced: a minute once every MINUTE_DONE is in and its wall time has passed, whichever is later" {
+test "LOCKSTEP (UNPACED): the day end's minute has no turns; the ready gate starts the next with one" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    t.s.paced = false;
+    try t.running(2);
+    t.s.clock = .{ .year = 3, .hour = 22, .min = 59, .sec = 0 };
+    while (t.s.minute.sent < t.s.minute.turns) try t.turnDone(2);
+    t.drain();
+    try t.turnDone(2);
+    _ = try t.next(0, .time);
+    try testing.expectEqual(@backingInt(frame.Sys.day_end), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    try t.nothing(0);
+    try t.turnDone(2);
+    try t.nothing(0);
+    for (0..2) |i| try t.send(@intCast(i), sysMsg(.end_round, 0));
+    try t.step();
+    t.drain();
+    try t.step();
+    _ = try t.next(0, .time);
+    try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+}
+
+test "LOCKSTEP paced: a turn once every TURN_DONE is in and its wall time has passed, whichever is later" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
     t.s.timescale = 5;
     try t.running(2);
-    const minute = frame.speed_ticks[frame.speed_default] / 5;
     const due = t.s.next_clock;
-    try t.send(0, sysMsg(.minute_done, 0));
-    try t.send(1, sysMsg(.minute_done, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
     t.now = due - loop_ms - 1;
     try t.step();
     try t.nothing(0);
     t.now = due - loop_ms;
     try t.step();
-    _ = try t.next(0, .time);
-    _ = try t.next(1, .time);
+    _ = try t.nextTurn(0);
+    _ = try t.nextTurn(1);
+    // late by more than a minute: the minute's turns come as the games are done, the next minute starts then
+    const minute = frame.speed_ticks[frame.speed_default] / 5;
     t.now += 2 * minute;
     try t.step();
     try t.nothing(0);
-    try t.send(0, sysMsg(.minute_done, 0));
-    try t.send(1, sysMsg(.minute_done, 0));
-    try t.step();
+    while (t.s.minute.sent < t.s.minute.turns) try t.turnDone(2);
+    t.drain();
+    try t.turnDone(2);
     _ = try t.next(0, .time);
+    _ = try t.nextTurn(0);
     try t.nothing(0);
-    try testing.expectEqual(t.now + minute, t.s.next_clock);
+    try testing.expectEqual(t.now, t.s.minute.start);
+    try testing.expectEqual(t.now + minute / t.s.minute.turns, t.s.next_clock);
 }
 
-test "LOCKSTEP paced: on time, the minutes keep their schedule; the speed sets the next one's length" {
+test "LOCKSTEP paced: on time, the turns and minutes keep their schedule; the speed sets the next one's length" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
     try t.running(2);
-    const start = t.s.next_clock;
-    try t.send(0, sysMsg(.minute_done, 0));
-    try t.send(1, sysMsg(.minute_done, 0));
+    const start = t.s.minute.start;
+    const ms = frame.speed_ticks[frame.speed_default];
     try t.send(1, sysMsg(.speed, 0));
-    t.now = start;
-    try t.step();
-    _ = try t.next(0, .sys);
-    _ = try t.next(0, .time);
-    try testing.expectEqual(start + frame.speed_ticks[0], t.s.next_clock);
+    while (t.s.minute.sent < t.s.minute.turns) {
+        try testing.expectEqual(start + ms * t.s.minute.sent / t.s.minute.turns, t.s.next_clock);
+        t.now = t.s.next_clock - loop_ms;
+        try t.turnDone(2);
+    }
+    try testing.expectEqual(start + ms, t.s.next_clock);
+    t.now = t.s.next_clock - loop_ms;
+    try t.turnDone(2);
+    try testing.expectEqual(start + ms, t.s.minute.start);
+    try testing.expectEqual(frame.speed_ticks[0], t.s.minute.ms);
+    try testing.expectEqual(start + ms + frame.speed_ticks[0] / t.s.minute.turns, t.s.next_clock);
 }
 
 test "the speed: CMSYS_SPEED's level, clamped at both ends" {

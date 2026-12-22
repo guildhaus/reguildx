@@ -109,8 +109,8 @@
 const std = @import("std");
 
 /// An argument kind: 'b' a building reference <type>.<n> (two values), 'a' one of any owner, 'v' an integer, 't' a
-/// text (Step.text, at most one a command).
-pub const Command = struct { name: []const u8, sig: []const u8 };
+/// text (Step.text, at most one a command). player: it issues a player command (pcmd.h), not a C path's messages.
+pub const Command = struct { name: []const u8, sig: []const u8, player: bool = true };
 
 /// the commands; a step's cmd is the index + 1
 pub const commands = [_]Command{
@@ -125,9 +125,9 @@ pub const commands = [_]Command{
     .{ .name = "PATROLON", .sig = "avv" },
     .{ .name = "RESERVE", .sig = "avv" },
     .{ .name = "PROFESSION", .sig = "v" },
-    .{ .name = "BUILD", .sig = "vv" },
+    .{ .name = "BUILD", .sig = "vv", .player = false },
     .{ .name = "WORKORDER", .sig = "avv" },
-    .{ .name = "HIRE", .sig = "b" },
+    .{ .name = "HIRE", .sig = "b", .player = false },
     .{ .name = "STOCK", .sig = "av" },
     .{ .name = "CELLAR", .sig = "av" },
     .{ .name = "BUDGET", .sig = "av" },

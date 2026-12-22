@@ -65,8 +65,14 @@ process or shortened for one player, a saved game's load included).
 The order, after seam C (below):
 1. Lockstep for play in multiplayer (done, below): the next minute once every game is done with the last and its
    wall time has passed; the window's input under the game's time base; everyone waits for the slowest machine.
-2. The in-process transport: single player on the session core, with a pause.
-3. The wall-clock path (the server's tick by wall time, NOLOCKSTEP / --no-lockstep) and the offline branches
+   Then the inputs at fixed turns within a minute (done, below), so that every machine runs them at the same tick.
+2. The fixed sim tick (the target, decided 2026-12-23): all simulation in a fixed number of ticks per minute, the
+   same ticks on every machine; a frame runs the ticks that are due (0, 1 or several) and only draws and reads
+   input. Today some simulation runs once per frame (sv_RunFrame: he_RunQuickList, evt_StepAll, the walking), so a
+   paced game's course depends on the PC's frame rate. First an analysis of what runs per frame and what of it
+   touches shared state, then the switch.
+3. The in-process transport: single player on the session core, with a pause.
+4. The wall-clock path (the server's tick by wall time, NOLOCKSTEP / --no-lockstep) and the offline branches
    deleted.
 
 ## Step plan
@@ -120,28 +126,49 @@ under NODRAW), and how many frames a minute got, and where in them the other pla
 the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the tests' (tools/netsim.zig above
 `--timescale 1`; `--pace` / `--no-pace`).
 
-- **The server** ticks the next minute once every connection has sent `CMSYS_MINUTE_DONE` for the last one and,
-  paced, the minute's wall time (cm_SpeedTicks at the speed level, over TIMESCALE) has passed: everyone waits for the
-  slowest machine. The minutes keep their schedule while on time; a minute that comes a whole minute late (a machine
-  kept it) is not caught up, the next is due a minute after it. Unpaced, the minutes come as fast as the games
-  acknowledge them. The kind is consumed, never relayed; it is noted when the relay reaches it, so a held group
-  delays it as it delays the messages before it. The tick waits while any SYNC is held, and comes at the end of the
-  step, after that step's relay. The ready gate (the start, the day end) ticks as before, without acknowledgements.
+- **Turns** (decided 2026-12-23, "finer fixed points"): the server splits each minute into turns of some
+  `turn_ticks` (8) ticks of the game's time base, 7 at the default speed (55 ticks, turns of 7 or 8 ticks, some
+  110 ms), 10 at the slowest, 3 at the fastest. A turn is a server message to every connection, `CMSYS_TURN`
+  {ticks, index, count}, behind the minute's `CMMSG_TIME` for the first. Every message the server relays before a
+  turn belongs to it: a game runs it when its clock has used the turns before, so every machine runs every input
+  at the same tick, wherever in its frames it arrived. Which turn an input belongs to is the server's order: the
+  messages a game sends in a turn precede that turn's acknowledgement, so they are relayed before the next turn.
+- **The server** sends the next turn once every connection has sent `CMSYS_TURN_DONE` (0x42, the former
+  MINUTE_DONE) for the last one and, paced, the turn's share of the minute's wall time (cm_SpeedTicks at the speed
+  level, over TIMESCALE) has passed: everyone waits for the slowest machine. After a minute's last turn the next
+  `CMMSG_TIME` and its first turn go together (session.zig `Minute`, `turn`, `tick`). The minute's ticks are the
+  server's count, its ms over the tick's 14 ms (frame.zig `tick_ms`, TB_TICK_MS) with the remainders carried
+  (reset at the ready gate), spread evenly over its turns; the speed sets the next minute's. The turns keep their
+  schedule while on time; a minute that starts a whole minute late (a machine kept it) is not caught up, it starts
+  then. Unpaced, the turns come as fast as the games acknowledge them. The acknowledgement is consumed, never
+  relayed; it is noted when the relay reaches it, so a held group delays it as it delays the messages before it. A
+  turn waits while any SYNC is held, and comes at the end of the step, after that step's relay. The day end's minute
+  (its `CMMSG_TIME`, then `CMSYS_DAY_END`) has no turn; the ready gate (the start, the day end) ticks as before,
+  without acknowledgements, and sends the first turn.
 - **The game's time base** runs on the game's thread from the connection on (netrec's clocked mode, tb_Deferred) to
   its close (net_Close, netrec_Closed: the timer runs it again, so a later single player game is as before). While
-  the clock runs (from a `CMMSG_TIME` received to a `CMSYS_DAY_END` received) a minute is a budget of time base
-  ticks, the wall clock's count: the minute's ms at the speed level received last (cm_SpeedTicks) over the tick's
-  14 ms, the remainders carried. Paced, every sync (a frame's event pump, a poll) takes the timer's ticks up to the
-  budget, so d3_Time moves with the wall clock as before and stands when the budget is used up; the ticks that come
-  while the game waits for the next minute, up to NR_CATCHUP_MS, are taken after it, so a round trip of the
-  acknowledgement that long costs the clock nothing. Unpaced, each frame takes one tick, so a minute has the same
-  frames on every machine at any speed. The budget counts ticks (tb_Calls), not d3_Time, which an event's pause
-  (tb_Paused) or tb_Slow holds back: those stand for the machine alone, as on the wall clock, and the minutes go on.
-- **The wait:** the first sync that finds the budget used queues the acknowledgement (after the minute's own sends,
-  in the send queue's order). Paced, a frame then waits on the socket at most NR_WAIT_MS and goes on: it is drawn
-  and takes the window's input while the clock stands. Unpaced, it waits until a message comes. While the budget is
-  used up every frame polls the network (sv_RunFrame), so that a message a SYNC waits for is run though d3_Time
-  stands. Sends made while waiting belong to the next minute.
+  the clock runs (from a `CMSYS_TURN` run to a `CMSYS_DAY_END` run) the game's time is a budget of time base ticks,
+  the turns' ticks. Paced, every sync (a frame's event pump, a poll) takes the timer's ticks up to the budget, so
+  d3_Time moves with the wall clock as before and stands when the budget is used up; the ticks that come while the
+  game waits for the next turn, up to NR_CATCHUP_MS, are taken after it, so a round trip of the acknowledgement
+  that long costs the clock nothing. Unpaced, each frame takes one tick, so a minute has the same frames on every
+  machine at any speed. The budget counts ticks (tb_Calls), not d3_Time, which an event's pause (tb_Paused) or
+  tb_Slow holds back: those stand for the machine alone, as on the wall clock, and the turns go on.
+- **The hold:** cm_ExecCommands runs nothing while the budget has ticks left (netrec_Held). Once it is used up it
+  runs the messages up to the next turn (or the day end) when that is in, the turn's handler adding its ticks
+  (netrec_Run); without it they wait. The original's holds stay: a group until its end, a message until its split
+  parts are in (parts the server relayed after the turn hold the turn too, alike on every machine). Outside the
+  budget (the start, the day end) messages run as they arrive, as before.
+- **The wait:** the first sync that finds the budget used queues the acknowledgement (after the turn's own sends, in
+  the send queue's order), a poll's too. Paced, a frame then waits on the socket at most NR_WAIT_MS and goes on: it
+  is drawn and takes the window's input while the clock stands. Unpaced, it waits until a message comes. While the
+  budget is used up every frame polls the network (sv_RunFrame), so that the next turn runs as it comes. Sends made
+  while waiting go with the next turn the server sends after them.
+- **Loops that wait for their own message** (`while (cm_GetSlotState(h) == CM_SLOT_PENDING) sv_PumpNet();`, some
+  40 in AI and interface code) poll without frames, and the answer now comes with the next turn. Paced, a poll takes
+  the timer's ticks as before, so the loop runs into the turn's end; unpaced, a poll with no frame since the last one
+  takes a tick while a received message is held. Either way the loop waits for the rest of the turn (up to some
+  110 ms paced) where it waited for a round trip; a chain of such waits waits a turn each.
 - **The input:** a paced game takes the window's input: the input is the machine's own, what it changes in the game
   leaves the machine as messages, and the checksum logs compare what they apply. A record, a replay and an unpaced
   game leave it out (netrec_InputOff): a replay has no input to give, and a background window's cursor would steer
@@ -149,7 +176,8 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
 - **Not budgeted:** before the first minute and in the day end the server waits for the games (their END_ROUND), so
   their ticks are the timer's, scaled by TIMESCALE as before.
 - **Record and replay:** the recording holds the ticks taken at each sync ('T'): the unpaced budget's follow from the
-  messages, the paced ones, the day end's and the start's are the timer's. A replay runs with its recording's
+  messages, the paced ones, the day end's and the start's are the timer's. What arrived with which turn needs no
+  record of its own: the turns are messages in the received stream. A replay runs with its recording's
   NOLOCKSTEP / UNPACED (tools/netreplay.zig passes them on) and waits where the recording waited (its polls until
   the next message are the recorded ones). NODRAW draws a frame once every NR_DRAW_TICKS of d3_Time while the time
   base is the game thread's, so that a replay draws the frames its recording drew.
@@ -157,9 +185,13 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   clock. A budgeted minute costs some 17 ms: its 55 frames at about 0.3 ms each (a replay's profile: 58 % the 3D
   world's collection and clipping, which NODRAW=3 still runs), the wait for the next minute about 1 ms. Paced at
   TIMESCALE 1, a game minute takes 773 ms of wall time against the default speed's 770 (2 players on one PC).
-- **Open:** lockstep fixes the minute's boundary, not where in a minute another player's message lands (it comes
-  when the other machine sent it); a script line that depends on that can come out by timing. The mode is each
-  command line's: a game with NOLOCKSTEP under a lockstep server never acknowledges, and the server waits for it.
+  With turns: unpaced 85 to 89 s (the six more round trips a minute); paced 770 ms a minute. The input's delay,
+  paced at the default speed, from the send queue to its run on the sender: 91 to 110 ms for the test player's
+  commands (issued as a minute begins, so a whole turn), 98 ms on average and 123 at most for all of a machine's
+  own messages while the clock ran (most are sent as a turn begins, by what its messages started). A click falls
+  anywhere in a turn: 0 to 110 ms, before turns 120 to 240.
+- **Open:** the mode is each command line's: a game with NOLOCKSTEP under a lockstep server never acknowledges, and
+  the server waits for it.
 
 ## Seams for handler side effects
 
