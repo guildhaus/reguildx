@@ -4558,7 +4558,9 @@ int cm_ExChrAnim(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4caaa0, handler of message 0x38 (cm_SendOwnership): hands the building bldId to the owner ownerId with the
-   master masterId (gm_AssignBuilding) */
+   master masterId (gm_AssignBuilding). An id of -1 passes the checks as no character: the port hands
+   gm_AssignBuilding AI_NO_CHAR for it, which for the owner keeps the owner and sets the master only (he_RunBuyBuilding
+   sends -1 when the building's owner is not its master); the decompiled body read the id through the null */
 
 int cm_ExOwnership(G17MSG *m, G17STAT *s) {
   AIBLD *b;
@@ -4573,7 +4575,7 @@ int cm_ExOwnership(G17MSG *m, G17STAT *s) {
   c2 = gm_FindChar(m->owner.masterId);
   if (c2 == 0 && m->owner.masterId != -1)
     return 2;
-  gm_AssignBuilding(b, c2->id, c1->id);
+  gm_AssignBuilding(b, c2 != 0 ? c2->id : AI_NO_CHAR, c1 != 0 ? c1->id : AI_NO_CHAR);
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
