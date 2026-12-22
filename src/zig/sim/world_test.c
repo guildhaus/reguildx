@@ -1,5 +1,5 @@
 /* The sim tests' C half (src/zig/sim/world.zig): the records' sizes and field offsets as the C compiler lays them
-   out with the game's flags, and stand-ins for the globals World.game reads. */
+   out with the game's flags, and stand-ins for the globals World.game reads and the function it calls. */
 #include <stddef.h>
 #include "ai.h"
 #include "cm_types.h"
@@ -18,7 +18,7 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AIBLD, masterId), SIM_FIELD(AIBLD, owner),
     SIM_FIELD(AIBLD, wageRate), SIM_FIELD(AIBLD, workRate), SIM_FIELD(AIBLD, objList), SIM_FIELD(AIBLD, object),
     SIM_FIELD(AIBLD, interest), SIM_FIELD(AIBLD, messengerFee), SIM_FIELD(AIBLD, exchangeFee),
-    SIM_FIELD(AIBLD, workSet.flags), SIM_FIELD(AIBLD, budget),
+    SIM_FIELD(AIBLD, workSet.flags), SIM_FIELD(AIBLD, budget), SIM_FIELD(AIBLD, earnings), SIM_FIELD(AIBLD, daySum),
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
     SIM_FIELD(AICHAR, ref54), SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, money),
     SIM_FIELD(AICHAR, jobId), SIM_FIELD(AICHAR, jobDays), SIM_FIELD(AICHAR, w050), SIM_FIELD(AICHAR, bld),
@@ -47,3 +47,10 @@ int ai_NextObjectId;
 int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
+AICHAR *ai_PlayerChar;
+
+void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
+  (void)b;
+  (void)master;
+  (void)own;
+}

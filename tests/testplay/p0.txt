@@ -23,7 +23,9 @@
 # building table. Its STOCK takes the first money into the bank (a new money
 # object), half of it back, then the rest, the bank's object gone; 2000000000 is more than the player has, -1 no amount.
 # Of any owner the residence 4.0 is player 1's, so its CELLAR is refused before its room is looked at; no residence of
-# the town has a wine cellar (a room of the villa and the palazzo only, A_Geb.dat), so no CELLAR can apply.
+# the town has a wine cellar (a room of the villa and the palazzo only, A_Geb.dat), so no CELLAR can apply. The mine
+# 32.0 is the town's (its character STADT): a player gets a forest, quarry or mine only by the lease auction from year 8
+# (he.c he_PostEvent67) or a fight, so no BUYOUT can apply; the town has one forest, no 30.1.
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
@@ -85,3 +87,5 @@ year 2 15:00 STOCK 14.2 0 expect applied
 year 2 15:05 STOCK 14.2 -1 expect not issued
 year 2 15:10 CELLAR 4.0 3200 expect refused NotOwner
 year 2 15:15 CELLAR 4.0 -1 expect not issued
+year 2 15:20 BUYOUT 32.0 expect refused NotOwner
+year 2 15:25 BUYOUT 30.1 expect skipped

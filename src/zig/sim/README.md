@@ -74,9 +74,10 @@ machine's (`tools/testplay_check.zig`).
 | Direction | Where | What |
 |---|---|---|
 | C calls Zig | `sim_c.zig` only | the `pcmd_*` exports |
-| Zig calls C | `boundary.zig` only | sending a message, the trace |
+| Zig calls C | `boundary.zig`; `world.zig` for `gm_AssignBuilding` | sending a message, the trace; a building's owner |
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | A command pays | `world.zig` `World.money`, `World.moveMoney` (below) | money objects moved, made and removed in place |
+| A command hands a building on | `world.zig` `World.assignBuilding` | C's `gm_AssignBuilding` (f3gmt.c), as the ownership message 0x38 runs it |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
 
 `command.zig`, `wire.zig`, `apply.zig` and `cmd/` never see C. They run in the tests on a `TestWorld`.

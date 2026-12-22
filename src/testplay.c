@@ -334,6 +334,16 @@ static void tp_Run(const TPSTEP *st) {
     netsum_Trace("testplayer: \"%s\" (building %d of %d, budget %d)", line, b->id, b->owner, b->budget);
     pcmd_SetMasterBudget(b, st->args[2]);
     return;
+  case TP_BUYOUT:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, master %d, earnings %d, daySum %d)", line, b->id, b->owner,
+                 b->masterId, b->earnings, b->daySum);
+    pcmd_TownBuyout(b);
+    return;
   case TP_HIRE:
     tp_Hire(st, line);
     return;

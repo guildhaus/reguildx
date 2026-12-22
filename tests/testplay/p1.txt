@@ -8,7 +8,7 @@
 # has no master: its WORKORDER and BUDGET are refused on every machine. The exchange offices 14.2 (player 0's, p0.txt)
 # and 14.0 (a computer's) are not the player's: their STOCK is refused, as the BUDGET of the foundry, which has its
 # master by then. Of any owner the residence 4.0 is the player's own; it has no wine cellar, so its CELLAR names its
-# first room.
+# first room, and it is no forest, quarry or mine, which its BUYOUT needs.
 year 0 06:45 PATROL 41.0 0 2 expect refused NotOwner
 year 0 06:47 PATROLON 41.0 0 0 expect refused NotOwner
 year 0 07:05 RESERVE 50.1 0 4 expect refused NotWorker
@@ -32,3 +32,4 @@ year 1 08:30 NAME 4.0 "" expect applied
 year 2 14:46 STOCK 14.2 100 expect refused NotOwner
 year 2 14:52 STOCK 14.0 100 expect refused NotOwner
 year 2 15:12 CELLAR 4.0 100 expect refused NotCellar
+year 2 15:22 BUYOUT 4.0 expect refused NotResource

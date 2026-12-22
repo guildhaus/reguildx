@@ -6404,7 +6404,8 @@ void ai_FireFightingWindow(AIBLD *bld) {
    gm_SellBuilding) or the buy offer (0x17ad: ai_BuyBuildingOfferWindow, off while an offer runs, flag 0x200).
    The player's own building (master or owner) shows its state (0x179e / 0x17f9), the master's name input (0x17a1 /
    0x17fc, at the end the port's pcmd_RenameBuilding), the sale (0x17a4: ai_SellBuildingWindow) or its withdrawal (0x17a7)
-   or of the class 2 the buy-out (0x17af: half of earnings + daySum to the owner, then the ownership), the renovation
+   or of the class 2 the sale to the town (0x17af: half of earnings + daySum to the owner, the town master and owner,
+   the price added to earnings; the port's pcmd_TownBuyout), the renovation
    (0x17a5), the message 0x20 (0x17a6, confirmed by 0x17c7; a reasoned guess: the demolition), the technique tree
    (0x17ac), the room upgrades (0x17a8, when the type takes more than one), the upgrade (0x17ab, off with flag
    0x40), the fire fighting of a burning building (0x17b0) and for its owner the boss of a workshop (0x17a9:
@@ -6716,13 +6717,7 @@ void ai_BuildingWindow(AIBLD *bld) {
       d2_SetViewEnabled(win, 0);
       txt_Format(buyOutText, TXT_MN_GEBAEUDE_ZUR_PACHT, bld, bld, amount);
       if (sv_MessageBox((intptr_t)buyOutText, 1) != 0) {
-        cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_OwnPlayer, amount);
-        cm_SendOwnership(bld->id, ai_PlayerChar->netId, ai_PlayerChar->netId);
-        cm_BeginFieldBlock(bld, bld->id);
-        cm_AddFieldValue(
-            4, 1, (unsigned short)((char *)&bld->earnings - cm_FieldObject),
-            &amount);
-        cm_SendFieldDeltas();
+        pcmd_TownBuyout(bld); /* the port's: the payment, the town's ownership and the earnings (pcmd.h) */
         sv_PopRequest = 1;
       }
       d2_SetViewEnabled(win, 1);

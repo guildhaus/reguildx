@@ -601,6 +601,21 @@ pub const Building = struct {
     pub fn setBudget(b: Building, v: Money) void {
         b.raw.budget = v.units;
     }
+
+    /// Of a forest, quarry or mine (World.isResource) the value its lease is priced by with daySum; other classes
+    /// hold other fields in these bytes.
+    pub fn earnings(b: Building) i32 {
+        return cField(b.raw, "earnings").*;
+    }
+
+    pub fn addEarnings(b: Building, v: Money) void {
+        cField(b.raw, "earnings").* +%= v.units;
+    }
+
+    /// Of a forest, quarry or mine, as earnings.
+    pub fn daySum(b: Building) i32 {
+        return cField(b.raw, "daySum").*;
+    }
 };
 
 /// The character that runs a building for its owner (World.buildingMaster).
@@ -830,6 +845,10 @@ pub const World = struct {
     currency_rate: i32 = 0,
     /// null: no money object can be made or removed
     object_counters: ?ObjectCounters = null,
+    /// the town's character (World.town); null: none
+    town_char: ?CharId = null,
+    /// what World.assignBuilding runs; the tests' worlds write the two fields only
+    assign_building: *const fn (Building, CharId, CharId) void = assignFields,
 
     pub fn game() World {
         return .{
@@ -849,7 +868,46 @@ pub const World = struct {
             else
                 0,
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
+            .town_char = if (@as(?*c.AICHAR, c.ai_PlayerChar)) |t| CharId.of(t.id) else null,
+            .assign_building = gameAssignBuilding,
         };
+    }
+
+    fn gameAssignBuilding(b: Building, master: CharId, owner: CharId) void {
+        c.gm_AssignBuilding(b.raw, @backingInt(master), @backingInt(owner));
+    }
+
+    /// of what gm_AssignBuilding does, only the two fields: for the tests, which have no C game
+    fn assignFields(b: Building, master: CharId, owner: CharId) void {
+        b.raw.masterId = @backingInt(master);
+        b.raw.owner = @backingInt(owner);
+    }
+
+    /// The town's character "STADT" (ai.h ai_PlayerChar): no player, the owner of the town's buildings, the same on
+    /// every machine.
+    pub fn town(w: World) ?CharId {
+        return w.town_char;
+    }
+
+    /// Gives b the master and the owner as the ownership message 0x38 does (cm.c cm_ExOwnership): f3gmt.c
+    /// gm_AssignBuilding, which also hands on the production setting, the owners' homes, the carts' holder and the
+    /// banners. The C function, not a copy: every other ownership change runs it too, and its scene's part is C's.
+    pub fn assignBuilding(w: World, b: Building, master: CharId, owner: CharId) void {
+        w.assign_building(b, master, owner);
+    }
+
+    /// Whether b is a forest, a quarry or a mine, the class 2 of f3gmt.c gm_BuildingClass: leased, never built.
+    pub fn isResource(w: World, b: Building) bool {
+        if (b.raw.type >= w.building_types.len) return false;
+        const kind = w.building_types[b.raw.type].kind;
+        return kind == c.gt_WALDSTUECK or kind == c.gt_STEINBRUCH or kind == c.gt_MINE;
+    }
+
+    /// The inventory of the used character record id (an index of ai_Chars, as AIBLD.owner) as a money holder.
+    pub fn inventory(w: World, id: CharId) ?MoneyHolder {
+        const at: usize = @backingInt(id);
+        if (at >= w.chars.len or CharId.of(w.chars[at].id) == null) return null;
+        return .{ .player = .{ .raw = &w.chars[at] } };
     }
 
     fn currencyRate(currency: u16) i32 {
@@ -1207,6 +1265,7 @@ pub const TestWorld = struct {
     building_jobs: [c.GM_BUILDING_CLASSES]u8 = @splat(0),
     next_object_id: c_int = first_object_id,
     objects_in_use: c_int = 0,
+    town_char: ?CharId = null,
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -1230,7 +1289,25 @@ pub const TestWorld = struct {
             .currency = currency,
             .currency_rate = currency_rate,
             .object_counters = .{ .next_id = &t.next_object_id, .in_use = &t.objects_in_use },
+            .town_char = t.town_char,
         };
+    }
+
+    /// Record i as the town's character (World.town), its CharId i, of the kind f3init.c init_InitTown makes it.
+    pub fn addTown(t: *TestWorld, i: u16, net_id: u32) CharId {
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_GAMBLER, .netId = net_id };
+        t.town_char = @fromBackingInt(i);
+        return t.town_char.?;
+    }
+
+    /// Record i as addBuilding's, of the type gb_MINE, the lease's values earnings and day_sum.
+    pub fn addMine(t: *TestWorld, i: usize, id: i32, owner: ?CharId, earnings: i32, day_sum: i32) Building {
+        const b = t.addBuilding(i, id, owner, 100, 2);
+        b.raw.type = c.gb_MINE;
+        t.building_types[c.gb_MINE].kind = c.gt_MINE;
+        cField(b.raw, "earnings").* = earnings;
+        cField(b.raw, "daySum").* = day_sum;
+        return b;
     }
 
     /// Record i as a currency object of the count at the end of the holder's list, counted in use; its objId from
@@ -1613,6 +1690,39 @@ test "building handle: a bank's fees; isBank: the class of its type" {
     try std.testing.expect(!w.isBank(bank));
     bank.raw.type = c.gb_GELDLEIHE;
     try std.testing.expect(!(World{ .buildings = w.buildings, .chars = w.chars }).isBank(bank));
+}
+
+test "building handle: a mine's earnings and daySum; isResource: the class 2 kinds" {
+    var t: TestWorld = .{};
+    const house = t.addBuilding(0, 420, null, 100, 2);
+    const mine = t.addMine(1, 421, null, 7, 3);
+    const w = t.world();
+    try std.testing.expect(w.isResource(mine) and !w.isResource(house));
+    inline for (.{ c.gt_WALDSTUECK, c.gt_STEINBRUCH }) |kind| {
+        t.building_types[c.gb_MINE].kind = kind;
+        try std.testing.expect(w.isResource(mine));
+    }
+    try std.testing.expectEqual(@as(i32, 7), mine.earnings());
+    try std.testing.expectEqual(@as(i32, 3), mine.daySum());
+    mine.addEarnings(Money.fromInt(5).?);
+    try std.testing.expectEqual(@as(i32, 12), mine.earnings());
+}
+
+test "inventory: a used character's of any kind; town; assignBuilding" {
+    var t: TestWorld = .{};
+    const p = t.addPlayer(1, 77);
+    try std.testing.expectEqual(null, t.world().town());
+    const town = t.addTown(2, 78);
+    const w = t.world();
+    try std.testing.expectEqual(@as(?CharId, town), w.town());
+    try std.testing.expectEqual(p.raw, w.inventory(p.id()).?.player.raw);
+    try std.testing.expectEqual(&t.chars[2], w.inventory(town).?.player.raw);
+    try std.testing.expectEqual(null, w.inventory(@fromBackingInt(@intCast(3))));
+    try std.testing.expectEqual(null, w.inventory(.none));
+    const b = t.addBuilding(0, 420, p.id(), 100, 2);
+    w.assignBuilding(b, town, town);
+    try std.testing.expectEqual(@as(?CharId, town), b.owner());
+    try std.testing.expectEqual(@as(?CharId, town), b.master());
 }
 
 test "BankInterest: clamp into AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX" {

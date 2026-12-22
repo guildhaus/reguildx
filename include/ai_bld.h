@@ -106,8 +106,8 @@ typedef struct AIBLD { /* 0xa9 bytes, ai_lpBuildings[256] */
                 forest / quarry / mine (gm_BuildingClass) */
       int earnings; /* 0x65, a guard house adds the rewards to it (he.c, field 0x65); with daySum it prices
                        the lease of a forest / quarry / mine (he_PostEvent67's message 0x67, ai_BuildingWindow's
-                       buy-out pays half of it and sets it to that payment); a church's goes into
-                       gm_BuildingBalance */
+                       sale to the town pays half of both and adds that payment to it, a field delta); a
+                       church's goes into gm_BuildingBalance */
       int daySum; /* 0x69, a per-day sum: a church's goes into gm_BuildingBalance and is cleared at every
                      round start (main_BeginPlayerRound); a robbers' camp gets the loot of a robbery added
                      (he.c, field 0x69) */

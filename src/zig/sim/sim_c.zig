@@ -156,6 +156,12 @@ export fn pcmd_SetMasterBudget(bld: ?*boundary.CBuilding, budget: c_int) callcon
     return issue(.{ .master_budget = .{ .building = b.id(), .budget = world.MasterBudget.clamp(budget) } });
 }
 
+export fn pcmd_TownBuyout(bld: ?*boundary.CBuilding) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    boundary.trace("pcmd: issue town buyout building %d", @as(c_int, @backingInt(b.id())));
+    return issue(.{ .town_buyout = .{ .building = b.id() } });
+}
+
 /// Sends the command as this machine's player's: the send slot, -1 before a game.
 fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;
