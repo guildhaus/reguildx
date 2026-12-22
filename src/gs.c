@@ -124,7 +124,8 @@ int gv_SetTableRecord(AICHAR *c, int i, int v) {
   return cm_SendDecisionValue(&m);
 }
 /* 0x4f27d0, the handler of message 0x46 (gv_SetTableRecord): stores the value as the decision record's AIDEC.cur and,
-   unless the character is the player's own, tells it (ai_ShowCharacterNews with gv_TableRecordText); 0 for a bad record */
+   unless the character is the player's own, tells it (ai_ShowCharacterNews with gv_TableRecordText); 0 for a bad
+   record. The port's: the players but the character are told on every machine alike (ai_ShowCharacterNews) */
 
 int gv_OnDecisionValue(GVDECMSG *p) {
   AIDEC rec;
@@ -134,12 +135,10 @@ int gv_OnDecisionValue(GVDECMSG *p) {
   if (gv_GetTableRecord(p->rec, &rec) == 0)
     return 0;
   gv_Decisions[p->rec].cur = p->value;
-  if (ai_Chars[ai_PlayerId].netId != p->id) {
-    c = gm_FindChar(p->id);
-    if (c != 0) {
-      gv_TableRecordText(buf, p->rec);
-      ai_ShowCharacterNews(c, buf);
-    }
+  c = gm_FindChar(p->id);
+  if (c != 0) {
+    gv_TableRecordText(buf, p->rec);
+    ai_ShowCharacterNews(c, buf);
   }
   return 1;
 }
@@ -679,12 +678,14 @@ int gv_EvidenceSlot(int a, int b) {
    unless force, and (1) while it is handed over (state above 1) without force or free. Else the scene's grid amount of the
    law is taken back (ord_SubGridAmount), every evidence pair of the crime is cleared (telling the player whose pair it
    was, ai_ShowEvidenceVoidNews, without force) and the record freed (state 0, culprit and id -1): 0. 3 when there is no
-   record of id. */
+   record of id. The port's: every machine runs it and told its own player; now every human player whose pair it was
+   is told by he_Notice (ai_NoticeEvidenceVoid). */
 
 int gv_RetireCrime(int id, int force) {
   int k, i;
   short count;
   AICHAR *culprit;
+  AICHAR *holder;
 
   k = gv_FindCrime(id);
   if (k == -1)
@@ -700,11 +701,10 @@ int gv_RetireCrime(int id, int force) {
   ord_SubGridAmount(ai_Crimes[k].place, ai_Crimes[k].law);
   for (i = 0; i < 0x800; i++) {
     if (id == ai_Evidence[i][1]) {
-      if (ai_PlayerId != AI_NO_CHAR &&
-          ai_Evidence[i][0] == ai_Chars[ai_PlayerId].netId && culprit != 0 &&
-          force == 0) {
-        ai_ShowEvidenceVoidNews(&ai_Chars[ai_PlayerId], culprit);
-      }
+      holder = gm_FindChar(ai_Evidence[i][0]);
+      if (holder != 0 && AICHAR_IS_HUMAN(holder->kind) && culprit != 0 &&
+          force == 0)
+        ai_NoticeEvidenceVoid(holder, culprit);
       ai_Evidence[i][0] = -1;
       ai_Evidence[i][1] = -1;
     }

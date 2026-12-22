@@ -136,3 +136,24 @@ many frames a minute gets, and where in them the other players' messages land, d
 - **Measured** (the scripted 2-player run of 2900 minutes): 74 s against 116 s at TIMESCALE 20. A budgeted minute
   costs some 17 ms: its 55 frames at about 0.3 ms each (a replay's profile: 58 % the 3D world's collection and
   clipping, which NODRAW=3 still runs), the wait for the next minute about 1 ms. Faster minutes need cheaper frames.
+
+## Seams for handler side effects
+
+Decided 2026-12-22, in this order. The problem: code that every machine runs (a message handler, an event's alloc
+handler of a shared event, the minute step) still had side effects meant for one machine. A message it sends goes out
+once per machine, and a message box it shows the target player arrives once per machine. Each machine applies the
+copies alike, so the checksum logs cannot catch them.
+
+- **A. Notice** (done): news is a local output, never a message. Code that runs on every machine shows it with
+  he.c `he_Notice` (Zig: `World.notice`), which makes the box on the machine of the player it is for and nowhere
+  else, and counts the event id the message would have had on every machine. Code that runs on one machine only (an
+  event's active copy, a local master's AI, an issuer's interface) keeps `he_ShowNews`, which sends.
+- **B. A handler never sends.** A follow-up that can be computed from shared state is written in the same apply on
+  every machine. One that needs local state (scene positions, a fight cell) is sent by exactly one named machine,
+  through named gates such as `cm_IsIssuer(s)` / `he_IsActive(e)` instead of a bare `s != 0` / `opts & 2`.
+- **C. Event field commands.** Contested event fields change by player commands (`CMSYS_PLAYER_CMD`, issued by the
+  event's active copy), compare-and-set: the first in the server's order wins. Whole-record SetHE posts become
+  field-level commands. The first is watch_bind (he_DetectAttack): the attacker picks the watch from its local view,
+  and every machine applies the claim only while the watch is free. Guards and the accusation are sent only once the
+  claim came back applied, so detection comes one stage later (accepted), and the losing attack sends nothing.
+  he_RunPatrol's posts become field commands, so that the watch's own routine cannot wipe a claim.

@@ -102,6 +102,16 @@ extern char he_OptsPathArr
     [256]; /* 0x6fa0e0, the options INI path he_LoadMessageFilter copies from ai_OptionsFileArray */
 int he_ShowNews(int pid, int from, char *text, int tflags, int news,
                 char *text2);
+/* the port's: he_ShowNews as a local output: called on every machine alike, the box only where `pid` plays (he.c) */
+int he_Notice(int pid, int from, char *text, int tflags, int news,
+              char *text2);
+void he_NoticeAll(int except, int from, char *text, int tflags, int news,
+                  char *text2);
+/* he_ShowNews' buffer of the two texts with their NULs */
+#define HE_NEWS_TEXT_MAX 0x1fa0
+/* the port's name of a news id (the box's picture, AIJOB.msgBoxPic): the office news, as amt_SendOfficeNews and
+   ai_ShowOfficeNews tell it */
+#define HE_NEWS_OFFICE 0x5fd
 void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
                             int a7, char *jump, char *text2);
 

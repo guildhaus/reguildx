@@ -788,6 +788,36 @@ pub const Player = struct {
     }
 };
 
+/// A news box's picture, he_ShowNews' news id (AIJOB.msgBoxPic), by the names he.h gives them.
+pub const NewsPicture = enum(c_int) {
+    office = c.HE_NEWS_OFFICE,
+};
+
+/// A notice's text: he.c's buffer holds it with its NUL, and the C copies it up to its first NUL.
+pub const NoticeText = struct {
+    bytes: []const u8,
+
+    pub const max_len = c.HE_NEWS_TEXT_MAX - 1;
+
+    pub fn fromBytes(s: []const u8) ?NoticeText {
+        if (s.len > max_len or std.mem.indexOfScalar(u8, s, 0) != null) return null;
+        return .{ .bytes = s };
+    }
+};
+
+/// What a test world keeps of World.notice: the event ids he_Notice counts and the last notice.
+pub const NoticeLog = struct {
+    event_id: i32 = 0,
+    player: ?NetId = null,
+    picture: ?NewsPicture = null,
+    text: [NoticeText.max_len]u8 = undefined,
+    text_len: usize = 0,
+
+    pub fn lastText(l: *const NoticeLog) []const u8 {
+        return l.text[0..l.text_len];
+    }
+};
+
 /// What holds money in its object list, as the ids of cm.c's money moves name it (gm_FindById): a player's inventory,
 /// a building's objects or the list an object holds (a room's).
 pub const MoneyHolder = union(enum) {
@@ -849,6 +879,9 @@ pub const World = struct {
     town_char: ?CharId = null,
     /// what World.assignBuilding runs; the tests' worlds write the two fields only
     assign_building: *const fn (Building, CharId, CharId) void = assignFields,
+    /// what World.notice runs; the tests' worlds log it in notice_log
+    make_notice: *const fn (World, Player, NewsPicture, NoticeText) void = logNotice,
+    notice_log: ?*NoticeLog = null,
 
     pub fn game() World {
         return .{
@@ -870,6 +903,7 @@ pub const World = struct {
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
             .town_char = if (@as(?*c.AICHAR, c.ai_PlayerChar)) |t| CharId.of(t.id) else null,
             .assign_building = gameAssignBuilding,
+            .make_notice = gameNotice,
         };
     }
 
@@ -881,6 +915,34 @@ pub const World = struct {
     fn assignFields(b: Building, master: CharId, owner: CharId) void {
         b.raw.masterId = @backingInt(master);
         b.raw.owner = @backingInt(owner);
+    }
+
+    /// Shows the player a news box with the text, as a command's announcement (seam A, docs/zig-server.md): he.c
+    /// he_Notice, run by every machine's apply alike, makes the box on the player's machine only and counts one event
+    /// id on every machine, so that the counter stays shared.
+    pub fn notice(w: World, p: Player, picture: NewsPicture, text: NoticeText) void {
+        w.make_notice(w, p, picture, text);
+    }
+
+    fn gameNotice(_: World, p: Player, picture: NewsPicture, text: NoticeText) void {
+        var buf: [c.HE_NEWS_TEXT_MAX]u8 = undefined;
+        @memcpy(buf[0..text.bytes.len], text.bytes);
+        buf[text.bytes.len] = 0;
+        _ = c.he_Notice(@bitCast(p.raw.netId), no_sender, &buf, plain_box, @backingInt(picture), null);
+    }
+
+    /// he_ShowNews' sender of a news nobody sent, as the C callers pass it
+    const no_sender: c_int = -1;
+    /// he_ShowNews' text flags of the plain box ("misc\EventMessagebox", he_RunMessageBox)
+    const plain_box: c_int = 0;
+
+    fn logNotice(w: World, p: Player, picture: NewsPicture, text: NoticeText) void {
+        const l = w.notice_log orelse return;
+        l.event_id += 1;
+        l.player = p.netId();
+        l.picture = picture;
+        @memcpy(l.text[0..text.bytes.len], text.bytes);
+        l.text_len = text.bytes.len;
     }
 
     /// The town's character "STADT" (ai.h ai_PlayerChar): no player, the owner of the town's buildings, the same on
@@ -1266,6 +1328,7 @@ pub const TestWorld = struct {
     next_object_id: c_int = first_object_id,
     objects_in_use: c_int = 0,
     town_char: ?CharId = null,
+    notices: NoticeLog = .{},
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -1290,6 +1353,7 @@ pub const TestWorld = struct {
             .currency_rate = currency_rate,
             .object_counters = .{ .next_id = &t.next_object_id, .in_use = &t.objects_in_use },
             .town_char = t.town_char,
+            .notice_log = &t.notices,
         };
     }
 
@@ -1723,6 +1787,27 @@ test "inventory: a used character's of any kind; town; assignBuilding" {
     w.assignBuilding(b, town, town);
     try std.testing.expectEqual(@as(?CharId, town), b.owner());
     try std.testing.expectEqual(@as(?CharId, town), b.master());
+}
+
+test "notice: the test world counts an event id per notice and keeps the last" {
+    var t: TestWorld = .{};
+    const p = t.addPlayer(1, 77);
+    const q = t.addPlayer(2, 78);
+    const w = t.world();
+    w.notice(p, .office, NoticeText.fromBytes("first").?);
+    w.notice(q, .office, NoticeText.fromBytes("second").?);
+    try std.testing.expectEqual(2, t.notices.event_id);
+    try std.testing.expectEqual(@as(?NetId, q.netId()), t.notices.player);
+    try std.testing.expectEqual(@as(?NewsPicture, .office), t.notices.picture);
+    try std.testing.expectEqualStrings("second", t.notices.lastText());
+}
+
+test "NoticeText: up to max_len bytes, no NUL" {
+    const long: [NoticeText.max_len + 1]u8 = @splat('a');
+    try std.testing.expect(NoticeText.fromBytes(long[0..NoticeText.max_len]) != null);
+    try std.testing.expectEqual(null, NoticeText.fromBytes(&long));
+    try std.testing.expectEqual(null, NoticeText.fromBytes("a\x00b"));
+    try std.testing.expect(NoticeText.fromBytes("") != null);
 }
 
 test "BankInterest: clamp into AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX" {

@@ -430,6 +430,10 @@ int cm_ExLongMessage(
     G17MSG *m,
     G17STAT *
         s); /* 0x4c85c0, handler of 0x1c: creates the event of a long message and its texts */
+/* the port's: makes the event of the long message msg with its texts (after the first's NUL the second) here, as a
+   message from another machine, and counts one event id (he_Notice); cm_ExLongMessage's result: 1 when the event is
+   another machine's */
+int cm_MakeNoticeEvent(struct AIMSG *msg, const char *texts);
 int cm_ExSetHE(
     G17MSG *m,
     G17STAT *

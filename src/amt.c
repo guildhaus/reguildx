@@ -620,7 +620,8 @@ done:
   amt_Table_tbl[i].state = p->state;
   if (p->state == 3)
     amt_Table_tbl[i].cnt = 0;
-  if (x != 0 && c != 0 && ai_Chars[ai_PlayerId].netId == c->netId)
+  /* the port's: on every machine (ai_ShowOfficeNews' he_Notice), where the new owner's machine sent it */
+  if (x != 0 && c != 0)
     ai_ShowOfficeNews(x, c);
   return 1;
 }

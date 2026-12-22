@@ -1,5 +1,5 @@
 /* The sim tests' C half (src/zig/sim/world.zig): the records' sizes and field offsets as the C compiler lays them
-   out with the game's flags, and stand-ins for the globals World.game reads and the function it calls. */
+   out with the game's flags, and stand-ins for the globals World.game reads and the functions it calls. */
 #include <stddef.h>
 #include "ai.h"
 #include "cm_types.h"
@@ -53,4 +53,15 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
   (void)b;
   (void)master;
   (void)own;
+}
+
+int he_Notice(int pid, int from, char *text, int tflags, int news,
+              char *text2) {
+  (void)pid;
+  (void)from;
+  (void)text;
+  (void)tflags;
+  (void)news;
+  (void)text2;
+  return -1;
 }

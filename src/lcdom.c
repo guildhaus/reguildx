@@ -7445,7 +7445,8 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
    the minutes since its own stamp; when its time runs out it turns inactive, the character of kind 6 gets the
    news 0x1bc9 (_NACHRICHTEN_HS_37, the good's name text), the good 0x178 clears the flag 0x20 of its building's
    word 0x5a, and a character that can act (ai_CanAct) and is not of kind 7 sells it (one, cm_SendExSellObject);
-   a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on */
+   a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on. The port's: every
+   machine runs it (cm_ExTime) and told its own player; now every human player's news is a he_Notice */
 
 void lc_UpdateGoodsReserves(void) {
   char text[0x400];
@@ -7477,11 +7478,11 @@ void lc_UpdateGoodsReserves(void) {
             continue;
           /* the effect ran out */
           o->good.active = 0;
-          if (ai_Chars[i].kind == AICHAR_PLAYER) {
+          if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
             txt_Format(text, TXT_NEW_WIRKUNG_VERLOREN,
                        o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-            he_ShowNews(ai_Chars[i].netId, -1, text, 0, 0x5ec,
-                        "_NACHRICHTEN_HS_37");
+            he_Notice(ai_Chars[i].netId, -1, text, 0, 0x5ec,
+                      "_NACHRICHTEN_HS_37");
           }
           if (o->id == ob_UNKENDUNK) {
             bld = gm_BuildQuery(1, 1, o->good.placeBldId);

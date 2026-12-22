@@ -39,7 +39,8 @@ A new command is a file in `cmd/` and one line each in `command.Kind` and `comma
 `inline else`, generated at compile time: no function pointers, the same code as a hand-written switch.
 
 Rules a command's `apply` follows: it reads only state that is the same on every machine (no interface, selection,
-scene, local player or local AI) and draws only from the simulation's generator.
+scene, local player or local AI), draws only from the simulation's generator and tells a player only through
+`World.notice`, never by a message.
 
 The test `cmd_rules.zig` checks every file of `cmd/` (the build lists the folder, so a new file is checked) and
 names the file and line of each break: it imports only `std`, `world.zig`, `wire.zig`, `command.zig`,
@@ -74,10 +75,11 @@ machine's (`tools/testplay_check.zig`).
 | Direction | Where | What |
 |---|---|---|
 | C calls Zig | `sim_c.zig` only | the `pcmd_*` exports |
-| Zig calls C | `boundary.zig`; `world.zig` for `gm_AssignBuilding` | sending a message, the trace; a building's owner |
+| Zig calls C | `boundary.zig`; `world.zig` for `gm_AssignBuilding`, `he_Notice` | sending a message, the trace; a building's owner, a news box |
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | A command pays | `world.zig` `World.money`, `World.moveMoney` (below) | money objects moved, made and removed in place |
 | A command hands a building on | `world.zig` `World.assignBuilding` | C's `gm_AssignBuilding` (f3gmt.c), as the ownership message 0x38 runs it |
+| A command announces | `world.zig` `World.notice` | C's `he_Notice` (he.c): a news box on its player's machine only, one event id counted on every machine (`docs/zig-server.md`, seam A) |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
 
 `command.zig`, `wire.zig`, `apply.zig` and `cmd/` never see C. They run in the tests on a `TestWorld`.

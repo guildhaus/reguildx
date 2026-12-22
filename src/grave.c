@@ -761,7 +761,8 @@ int gv_ReserveGrave(GVORDER *m) {
                    ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
                    (int)(m->price * gv_SaleShares[m->size]));
       owner = &ai_Chars[bld->owner];
-      if (c != owner && ai_Chars[bld->owner].kind == AICHAR_PLAYER)
+      /* the port's: a human owner on every machine (ai_NotifySale's he_Notice), where its own machine sent it */
+      if (c != owner && AICHAR_IS_HUMAN(owner->kind))
         ai_NotifySale(owner, c, (int)bld, m->size, m->price,
                       (int)(m->price * gv_SaleShares[m->size]));
     }

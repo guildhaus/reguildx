@@ -1348,7 +1348,8 @@ void ai_ShowPaymentNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld) {
 }
 /* 0x5a8c50, the news of a purchase in a building (84 B): for the building owner of the kinds 6 / 7 the text
    0x20bc with the buyer's id, the building and the paid value into ai_NewsText, shown to the owner's netId
-   (he_ShowNews, kind 0x5ff); nothing for another owner kind */
+   (he_ShowNews, kind 0x5ff); nothing for another owner kind. The port's: he_Notice, on every machine
+   (cm_ExDarkCorner) */
 
 void ai_ShowPurchaseNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
                          int value) {
@@ -1357,13 +1358,14 @@ void ai_ShowPurchaseNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
   owner = ownerRec;
   if (AICHAR_IS_HUMAN(owner->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_DUNKLE_ECKE, buyer->id, bld, value);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ff, "");
+    he_Notice(owner->netId, -1, ai_NewsText, 0, 0x5ff, "");
   }
 }
 /* 0x5a8cb0, the news an office's new owner gets about its holder (74 B, a reasoned guess at the text's meaning):
    for a character of the kinds 6 / 7 the text 0x20bb with the holder's id into ai_NewsText, shown to its netId
    (he_ShowNews, kind 0x5fd); nothing for another kind. The only caller is the office message
-   amt_ExecuteOfficeMessage (0x4e67a0), which announces its x14 character to the new office owner */
+   amt_ExecuteOfficeMessage (0x4e67a0), which announces its x14 character to the new office owner. The port's:
+   he_Notice, on every machine, where the original's owner's machine sent it */
 
 void ai_ShowOfficeNews(AICHAR *holder, AICHAR *ownerRec) {
   AICHAR *owner;
@@ -1371,7 +1373,7 @@ void ai_ShowOfficeNews(AICHAR *holder, AICHAR *ownerRec) {
   owner = ownerRec;
   if (AICHAR_IS_HUMAN(owner->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_ABSETZUNG, holder->id);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fd, "");
+    he_Notice(owner->netId, -1, ai_NewsText, 0, HE_NEWS_OFFICE, "");
   }
 }
 /* 0x5a8d00, the tribute event's news that it has to wait (64 B, a Ghidra-missed start, called from 0x544070;
@@ -1516,17 +1518,15 @@ void ai_ShowPartnerNews(AICHAR *cRec, AICHAR *pRec) {
 }
 /* 0x5a9110, shows the local player a character's text (95 B): unless the record's id is the local player's own
    (ai_PlayerId), the text 0x20c5 with the id and the given text is formatted into ai_NewsText and shown to the
-   local player's netId (event 0x605) */
+   local player's netId (event 0x605). The port's: every human player but the character is told (he_NoticeAll), as
+   every machine's handler told its own (gv_OnDecisionValue) */
 
 void ai_ShowCharacterNews(AICHAR *cRec, char *text) {
   AICHAR *c;
 
   c = cRec;
-  if (c->id != ai_PlayerId) {
-    txt_Format(ai_NewsText, TXT_MESSAGES_GESETZ, c->id, text);
-    he_ShowNews(ai_Chars[ai_PlayerId].netId, -1, ai_NewsText, 0, 0x605,
-                "");
-  }
+  txt_Format(ai_NewsText, TXT_MESSAGES_GESETZ, c->id, text);
+  he_NoticeAll(c->netId, -1, ai_NewsText, 0, 0x605, "");
 }
 /* 0x5a9170, tells a player character about another character (74 B): for a kind 6 / 7 character the text 0x20c6
    with the other character's id, shown to its netId (event 0x5fa, the second text "_NACHRICHTEN_HS_46"); called by
@@ -1599,33 +1599,34 @@ void ai_PlagueMessageAll(void) {
    message 0x5c): the text 0x1dcc with the first and the third character's ids for a kind 6 (+2) second character
    (sent to its +4 netId, 0x5fd), the same with the first and the second character's ids for a kind 6 third
    character, else the text 0x1dcd with the three ids to the local player's character (0x770b84 + the player *
-   0x21c, 0x5fe) */
+   0x21c, 0x5fe). The port's: every machine runs it and told its own player; now each human player gets its text by
+   he_Notice, by the same choice */
 
 void ai_SendSwapText(AICHAR *cRec, AICHAR *o1Rec, AICHAR *o2Rec) {
   AICHAR *c;
   AICHAR *o1;
   AICHAR *o2;
+  AICHAR *h;
 
   c = cRec;
   o1 = o1Rec;
   o2 = o2Rec;
-  if (o1->kind == AICHAR_PLAYER) {
-    txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_OPFER,
-               c->id, o2->id);
-    he_ShowNews(o1->netId, -1, ai_NewsText, 0, 0x5fd, "");
-    return;
-  }
-  if (o2->kind == AICHAR_PLAYER) {
-    txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_OPFER,
-               c->id, o1->id);
-    he_ShowNews(o2->netId, -1, ai_NewsText, 0, 0x5fd, "");
-    return;
-  }
-  if (c->kind != AICHAR_PLAYER) {
-    txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_ANDERE,
-               c->id, o1->id, o2->id);
-    he_ShowNews(ai_Chars[ai_PlayerId].netId, -1, ai_NewsText, 0, 0x5fe,
-                "");
+  for (h = ai_Chars; h < &ai_Chars[AI_MAX_CHARS]; h++) {
+    if (!AICHAR_IS_HUMAN(h->kind))
+      continue;
+    if (h == o1) {
+      txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_OPFER,
+                 c->id, o2->id);
+      he_Notice(o1->netId, -1, ai_NewsText, 0, HE_NEWS_OFFICE, "");
+    } else if (h == o2) {
+      txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_OPFER,
+                 c->id, o1->id);
+      he_Notice(o2->netId, -1, ai_NewsText, 0, HE_NEWS_OFFICE, "");
+    } else if (h != c) {
+      txt_Format(ai_NewsText, TXT_PA_UNIQUE_SESSEL_VERTAUSCHEN_MENUE_EVENT_ANDERE,
+                 c->id, o1->id, o2->id);
+      he_Notice(h->netId, -1, ai_NewsText, 0, 0x5fe, "");
+    }
   }
 }
 /* 0x5a9430, tells a character that its evidence against a culprit is void (61 B): the text 0x1747 with the
@@ -1639,6 +1640,13 @@ void ai_ShowEvidenceVoidNews(AICHAR *toldRec, AICHAR *culpritRec) {
   culprit = culpritRec;
   txt_Format(ai_NewsText, TXT_MN_BEWEISE_SICHTEN_TIMEOUT, culprit->id);
   he_ShowNews(told->netId, -1, ai_NewsText, 0, 0x5fa, "");
+}
+/* the port's: ai_ShowEvidenceVoidNews by he_Notice, for the code every machine runs (gv_RetireCrime, gm_KillSpieler);
+   the original's, which sends, stays for the code one machine runs (gv_RetireCrimesOf) */
+
+void ai_NoticeEvidenceVoid(AICHAR *told, AICHAR *culprit) {
+  txt_Format(ai_NewsText, TXT_MN_BEWEISE_SICHTEN_TIMEOUT, culprit->id);
+  he_Notice(told->netId, -1, ai_NewsText, 0, 0x5fa, "");
 }
 /* 0x5a9470, the gypsys' delivery news (536 B): for one to three target characters to[0 .. n - 1], the news 0x41bf
    naming the sender from is shown to each target of the kinds 6 / 7 ("_NACHRICHTEN_ZIGEUNER_06"); then the
@@ -1705,7 +1713,8 @@ void ai_TellGraveNeglect(AICHAR *plRec, int bld) {
 }
 /* 0x5a96e0, the news of a grave sale to the graveyard's owner (159 B): for an owner of the kinds 6 / 7, the text
    0x414e with the buyer's id, the graveyard bld, the grave size's name (ai_GraveNames), the price and the owner's
-   share (the language 1 swaps the building and the size name), shown to the owner ("_NACHRICHTEN_FRIEDHOF_08") */
+   share (the language 1 swaps the building and the size name), shown to the owner ("_NACHRICHTEN_FRIEDHOF_08"). The
+   port's: he_Notice, on every machine (gv_ReserveGrave, message 0x60) */
 
 void ai_NotifySale(AICHAR *owner, AICHAR *buyer, int bld, int size, int price,
                    int share) {
@@ -1722,8 +1731,8 @@ void ai_NotifySale(AICHAR *owner, AICHAR *buyer, int bld, int size, int price,
                ai_GraveNames[size], bld, price, share);
     break;
   }
-  he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fc,
-              "_NACHRICHTEN_FRIEDHOF_08");
+  he_Notice(owner->netId, -1, ai_NewsText, 0, 0x5fc,
+            "_NACHRICHTEN_FRIEDHOF_08");
 }
 /* 0x5a9780, tells a player character that its graves were leased (94 B): for a kind 6 / 7 character the text
    0x4151 with the building, the number of paid leases, the singular / plural text (0x4152 for exactly one paid

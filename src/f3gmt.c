@@ -3069,7 +3069,8 @@ void gm_ReleaseCharacter(AICHAR *c) {
 /* 0x503c60, "gm_KillSpieler": kills the character c. Unless it is dead already (kind 0xf): its health is cleared,
    the day stamped at +0x28, what hangs on it released (gm_ReleaseCharacter), its kind set to 0xf, and every crime
    record it is the culprit of is freed together with the evidence pairs of that crime (when the player's character
-   held some, ai_ShowEvidenceVoidNews tells him). Then always: its inventory is freed, its model deleted, a home of
+   held some, ai_ShowEvidenceVoidNews tells him; the port's: every machine runs it, and every human player who held
+   some is told by he_Notice, ai_NoticeEvidenceVoid). Then always: its inventory is freed, its model deleted, a home of
    the class 1 loses an inhabitant, the two building links are cleared. mode 0 keeps the record ("holding data");
    otherwise the record is removed for good: the count of the living (ai_CharCount) drops, its netId is cleared in
    every relative list, the record zeroed and freed (id 0xffff, netId -1, no relatives); mode 1 logs "permanently" */
@@ -3079,7 +3080,7 @@ void gm_KillSpieler(int c, int mode) {
   AICHAR *peer;
   int netId;
   int crime;
-  int cnt;
+  unsigned char told[AI_MAX_CHARS];
   int i;
   int j;
 
@@ -3090,21 +3091,15 @@ void gm_KillSpieler(int c, int mode) {
     ch->w028 = (short)ai_Time_rec.year;
     gm_ReleaseCharacter(ch);
     ch->kind = AICHAR_DEAD;
-    peer = 0;
-    cnt = 0;
-    for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].kind == AICHAR_PLAYER) {
-        peer = &ai_Chars[i];
-        break;
-      }
-    }
+    memset(told, 0, sizeof(told));
     for (i = 0; i < 0x200; i++) {
       if (ai_Crimes[i].culprit == ch->netId) {
         crime = ai_Crimes[i].id;
         for (j = 0; j < 0x800; j++) {
           if (ai_Evidence[j][1] == crime) {
-            if (peer != 0 && peer->netId == ai_Evidence[j][0])
-              cnt++;
+            peer = gm_FindChar(ai_Evidence[j][0]);
+            if (peer != 0)
+              told[peer - ai_Chars] = 1;
             ai_Evidence[j][1] = -1;
             ai_Evidence[j][0] = -1;
           }
@@ -3114,8 +3109,9 @@ void gm_KillSpieler(int c, int mode) {
         ai_Crimes[i].id = -1;
       }
     }
-    if (cnt != 0 && peer != 0 && peer != ch)
-      ai_ShowEvidenceVoidNews(peer, ch);
+    for (i = 0; i < AI_MAX_CHARS; i++)
+      if (told[i] != 0 && AICHAR_IS_HUMAN(ai_Chars[i].kind))
+        ai_NoticeEvidenceVoid(&ai_Chars[i], ch);
   }
   gm_FreeList(&ch->inventory);
   if (ch->scene != 0) {

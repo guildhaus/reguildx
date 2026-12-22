@@ -142,6 +142,7 @@ int he_RegisterEventTypeA2();
 #include "sv.h"
 #include "f3gm.h"
 #include "cm.h"
+#include "netsum.h"
 #include "gv.h"
 #include "ahm.h"
 #include "am.h"
@@ -513,39 +514,75 @@ void he_ActivateSlot(HEEVSLOT *sl) {
   }
 }
 
-/* 0x53dda0, sends the news message 0x11 (message flags 9) to the character `pid`, which must be of kind 6 / 7 (else -1):
-   from `from`, the news id `news` (arg[0]), the text flags `tflags` (| 0x10 when `text2` follows the text behind its NUL);
-   cm_SendLongMessageText's result */
-int he_ShowNews(int pid, int from, char *text, int tflags, int news,
-                char *text2) {
-  AIMSG msg;
-  char buf[0x1fa0];
+/* the port's: the news message of he_ShowNews into msg and its texts into buf (the second behind the first's NUL);
+   the texts' length with their NULs, 0 when `pid` is no character of kind 6 / 7 */
+static int he_NewsMessage(AIMSG *msg, char *buf, int pid, int from, char *text,
+                          int tflags, int news, char *text2) {
   unsigned char *ch;
   unsigned char fl;
-  int n, ret;
+  int n;
 
   ch = (unsigned char *)gm_FindChar(pid);
   if (ch == 0 || (ch[2] != 6 && ch[2] != 7)) /* AICHAR.kind */
-    return -1;
+    return 0;
   fl = (unsigned char)tflags;
-  memset(&msg, 0, sizeof(msg));
-  msg.to = pid;
-  msg.fromId = from;
-  msg.type = HE_MESSAGEBOX;
-  msg.flags = 9;
-  msg.arg[0] = news;
-  msg.textFlags = fl;
+  memset(msg, 0, sizeof(*msg));
+  msg->to = pid;
+  msg->fromId = from;
+  msg->type = HE_MESSAGEBOX;
+  msg->flags = 9;
+  msg->arg[0] = news;
+  msg->textFlags = fl;
   strcpy(buf, text);
   n = strlen(text) + 1;
-  if (text2 == 0 || *text2 == 0) {
-    ret = cm_SendLongMessageText(&msg, n, text);
-  } else {
-    memcpy(buf + n, text2, strlen(text2) + 1);
-    fl |= 0x10;
-    msg.textFlags = fl;
-    ret = cm_SendLongMessageText(&msg, strlen(text2) + n + 1, buf);
-  }
-  return ret;
+  if (text2 == 0 || *text2 == 0)
+    return n;
+  memcpy(buf + n, text2, strlen(text2) + 1);
+  msg->textFlags = fl | 0x10;
+  return strlen(text2) + n + 1;
+}
+/* 0x53dda0, sends the news message 0x11 (message flags 9) to the character `pid`, which must be of kind 6 / 7 (else
+   -1): from `from`, the news id `news` (arg[0]), the text flags `tflags` (| 0x10 when `text2` follows the text behind
+   its NUL); cm_SendLongMessageText's result */
+int he_ShowNews(int pid, int from, char *text, int tflags, int news,
+                char *text2) {
+  AIMSG msg;
+  char buf[HE_NEWS_TEXT_MAX];
+  int n;
+
+  n = he_NewsMessage(&msg, buf, pid, from, text, tflags, news, text2);
+  if (n == 0)
+    return -1;
+  return cm_SendLongMessageText(&msg, n, buf);
+}
+/* the port's: he_ShowNews as a local output (docs/zig-server.md, seam A). The original's message made the box on the
+   machine of `pid` only, so code that runs on every machine (a message handler, the minute step) sent one per machine
+   and its player saw as many; he_Notice is called on every machine alike and makes the box where `pid` plays, as the
+   message would have (cm_MakeNoticeEvent), and counts the message's event id on every machine. Where he_ShowNews
+   sends nothing (`pid` no player character), it counts nothing either: -1, else 0 */
+int he_Notice(int pid, int from, char *text, int tflags, int news,
+              char *text2) {
+  AIMSG msg;
+  char buf[HE_NEWS_TEXT_MAX];
+  int id = ai_EventId;
+  int r;
+
+  if (he_NewsMessage(&msg, buf, pid, from, text, tflags, news, text2) == 0)
+    return -1;
+  r = cm_MakeNoticeEvent(&msg, buf);
+  netsum_Trace("notice: event %d to %d news 0x%x %s", id, pid, news,
+               r == 0 ? "here" : "elsewhere");
+  return 0;
+}
+/* the port's: he_Notice to every player character but the one of the netId `except` (-1: none), in the order of
+   ai_Chars, where each machine's code told its own player (AICHAR_PLAYER) */
+void he_NoticeAll(int except, int from, char *text, int tflags, int news,
+                  char *text2) {
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    if (AICHAR_IS_HUMAN(ai_Chars[i].kind) && ai_Chars[i].netId != except)
+      he_Notice(ai_Chars[i].netId, from, text, tflags, news, text2);
 }
 /* 0x53dee0, sends the news message 0x11 (message flags 9) with a quick jump to the player `pid`: from `from`, the news
    id `news` (arg[0], as he_ShowNews), the object `obj` and the second id `obj2` (arg[1] / arg[2]; callers pass a
@@ -554,7 +591,7 @@ int he_ShowNews(int pid, int from, char *text, int tflags, int news,
 void he_MessageBoxQuickjump(int pid, int from, char *text, int tflags, int news,
                             int obj, int obj2, char *jump, char *text2) {
   AIMSG msg;
-  char buf[0x1fa0];
+  char buf[HE_NEWS_TEXT_MAX];
   int n;
   unsigned char fl;
 

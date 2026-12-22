@@ -609,7 +609,9 @@ float ord_BuildingCapacityRatio(void) {
    0.5 ids[k + 2], else ids[k + 4], formatted as ids[x] and ids[x] + 1 with "%s%s"; the four base ids are 0x1bf5 /
    0x1bfb / 0x1c01 / 0x1c07. d above 0.55 formats the sentence 0x1c0d (ending 0x1c0e), below 0.45 the sentence
    0x1c0f (ending 0x1c10), and sends it (flag 1) and then the tier phrase to every player character (kind 6, its
-   netId) through he_ShowNews (0x53dda0, event 0x5f8); with a d in between the tier phrase goes out alone. */
+   netId) through he_ShowNews (0x53dda0, event 0x5f8); with a d in between the tier phrase goes out alone. The port's:
+   every machine runs it (ord_LoadStatistics, message 0x41) and told its own player by message; now every human player
+   is told by he_Notice. */
 
 void ord_ReportStatistics(void) {
   float a, b, c, d, v, m;
@@ -676,10 +678,10 @@ void ord_ReportStatistics(void) {
     txt_Format(sentence, TXT_NEV_STADTENTWICKLUNG_WACHSTUM_POSITIV, txt0, txt1,
                txt2, txt3, 0x1c0e);
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].kind == AICHAR_PLAYER) {
-        he_ShowNews(ai_Chars[i].netId, -1, sentence, 1, 0x5f8, 0);
+      if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+        he_Notice(ai_Chars[i].netId, -1, sentence, 1, 0x5f8, 0);
         if (any)
-          he_ShowNews(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
+          he_Notice(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
       }
     return;
   }
@@ -687,17 +689,17 @@ void ord_ReportStatistics(void) {
     txt_Format(sentence, TXT_NEV_STADTENTWICKLUNG_WACHSTUM_NEGATIV, txt0, txt1,
                txt2, txt3, 0x1c10);
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].kind == AICHAR_PLAYER) {
-        he_ShowNews(ai_Chars[i].netId, -1, sentence, 1, 0x5f8, 0);
+      if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+        he_Notice(ai_Chars[i].netId, -1, sentence, 1, 0x5f8, 0);
         if (any)
-          he_ShowNews(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
+          he_Notice(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
       }
     return;
   }
   if (any) {
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].kind == AICHAR_PLAYER)
-        he_ShowNews(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
+      if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
+        he_Notice(ai_Chars[i].netId, -1, tierText, 0, 0x5f8, 0);
   }
 }
 /* 0x4f9c00, advances the float 0x6f1b9c by the time since the stamp 0x91b470 (14 bytes, the layout of the clock 0x770ae0): 0x4fe280 (stamp, clock) gives the elapsed steps k; no step: the stamp is set to the clock; otherwise, when the float 0x6f1ba0 is not 0 and the clock's hour (word at +4) is between 7 and 0x14, 0x6f1b9c += k * the float 0x91aaf4, clamped to 0x6f1ba0 * 0.25, and the stamp = the clock */

@@ -3329,15 +3329,14 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
 }
 /* 0x4c85c0, handler of type 0x1c: creates the job / message box of the long message (AIMSG, 0xf8 bytes copied
    from cm_LongMessage_arr) and its texts (after it in cm_LongMessage_arr); in a network game an event of flag 1 only
-   on its target's machine. The port's: the body of the handler but for the event id (cm_ExLongMessage) */
+   on its target's machine. The port's: the body of the handler but for the event id (cm_ExLongMessage), the message
+   and its texts given, so that he_Notice makes the event of a message it does not send */
 
-static int cm_MakeLongMessageEvent(G17STAT *s) {
-  AIMSG msg;
+static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   AICHAR *c;
   AIJOB *ev;
-  char *t1, *t2;
+  const char *t2;
 
-  memcpy(&msg, cm_LongMessage_arr, sizeof msg);
   c = gm_FindChar(msg.to);
   if (net_Conn_rec.s != INVALID_SOCKET) {
     if (msg.flags & 1) {
@@ -3355,7 +3354,6 @@ static int cm_MakeLongMessageEvent(G17STAT *s) {
   if (ev == 0)
     return 1;
   if (ev->kind == HE_MESSAGEBOX) {
-    t1 = (char *)&cm_LongMessage_arr[0xf8];
     if (ev->modes & 0x10) {
       t2 = t1 + strlen(t1) + 1;
       ev->text = mem_Alloc(strlen(t1) + strlen(t2) + 2, "messagebox");
@@ -3381,7 +3379,19 @@ static int cm_MakeLongMessageEvent(G17STAT *s) {
 
 int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
   int id = ai_EventId;
-  int r = cm_MakeLongMessageEvent(s);
+  AIMSG msg;
+  int r;
+
+  memcpy(&msg, cm_LongMessage_arr, sizeof msg);
+  r = cm_MakeLongMessageEvent(msg, (const char *)&cm_LongMessage_arr[sizeof msg], s);
+  ai_EventId = id + 1;
+  return r;
+}
+/* the port's: as another machine's message (s 0), so that every machine applies the same rule to it */
+
+int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
+  int id = ai_EventId;
+  int r = cm_MakeLongMessageEvent(*msg, texts, 0);
 
   ai_EventId = id + 1;
   return r;
@@ -5516,8 +5526,9 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     if (i >= 3)
       return 1;
     q->corner.recs[i] = -1;
-    if (ai_PlayerId == b->owner)
-      ai_ShowPurchaseNews(c, &ai_Chars[ai_PlayerId], b, m->script.price);
+    /* the port's: on every machine (ai_ShowPurchaseNews' he_Notice), where the owner's machine sent it */
+    if (b->owner != AI_NO_CHAR)
+      ai_ShowPurchaseNews(c, &ai_Chars[b->owner], b, m->script.price);
   }
   if (s != 0)
     s->state = CM_SLOT_DONE;

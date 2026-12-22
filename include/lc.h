@@ -471,6 +471,7 @@ int ai_AccusationWindow(
 void ai_ShowCharacterNews(struct AICHAR *cRec, char *text); /* 0x5a9110 */
 void ai_ShowEvidenceVoidNews(struct AICHAR *toldRec,
                              struct AICHAR *culpritRec); /* 0x5a9430 */
+void ai_NoticeEvidenceVoid(struct AICHAR *told, struct AICHAR *culprit);
 void ai_TellGraveNeglect(struct AICHAR *plRec, int bld); /* 0x5a9690 */
 void ai_NotifySale(
     struct AICHAR *owner, struct AICHAR *buyer, int bld, int size, int price,

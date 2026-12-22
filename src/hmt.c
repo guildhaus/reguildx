@@ -760,13 +760,12 @@ int hmt_Save(VFSFILE *f) {
   16000000 /* the money a historical character starts with (0xf42400, pushed as an immediate) */
 
 /* 0x4adbb0, makes c the historical event (type 0x15, bit 0x1000) or person (bit 0x2000) hmt_Event / hmt_Person:
-   new relations to everybody, default values, skills 210..251, age 9, the names of the record; tells the first
-   human player and moves on to the next record */
+   new relations to everybody, default values, skills 210..251, age 9, the names of the record; tells the human
+   players and moves on to the next record */
 void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   char text[256];
   int kind;
   HMTREC *r;
-  unsigned short pl;
   int i, j, k;
 
   if (type == 0x15) {
@@ -801,13 +800,8 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   c->level = 9;
   gm_AddObjekt(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
                HMT_START_MONEY);
-  pl = 0xffff;
-  for (i = 0; i < 768; i++) {
-    if (pl != 0xffff)
-      break;
-    if (ai_Chars[i].kind == AICHAR_PLAYER)
-      pl = i;
-  }
+  /* the port's: every human player is told (he_NoticeAll), where each machine told its own (the first of kind 6) by a
+     message from every machine's spawn handler */
   if (type == 0x15)
     r = hmt_Find(hmt_Event, &kind);
   else
@@ -815,18 +809,16 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   strcpy(c->first, r->vname);
   strcpy(c->family, r->nname);
   if (type == 0x15) {
-    if (ai_Time_rec.year > 0 && pl != 0xffff) {
+    if (ai_Time_rec.year > 0) {
       txt_Format(text, TXT_NEW_KAISER_NEU, c->id);
-      he_ShowNews(ai_Chars[pl].netId, -1, text, 0, 0x602,
-                  "_NACHRICHTEN_NEU_01");
+      he_NoticeAll(-1, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_01");
     }
     c->picture = hmt_RandomHeadIcon();
     hmt_NextEvent();
   } else {
-    if (ai_Time_rec.year > 0 && pl != 0xffff) {
+    if (ai_Time_rec.year > 0) {
       txt_Format(text, TXT_NEW_PAPST_NEU, c->id);
-      he_ShowNews(ai_Chars[pl].netId, -1, text, 0, 0x602,
-                  "_NACHRICHTEN_NEU_03");
+      he_NoticeAll(-1, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_03");
     }
     c->picture = hmt_RandomHeadIcon();
     hmt_NextPerson();
