@@ -207,9 +207,7 @@ struct AIBLD *gm_ObjectBuilding(struct AIOBJ *o); /* 0x50a0f0 */
 void util_Seed(unsigned int seed);                /* 0x42ec90, tr.c */
 extern int cm_NetFlags;                           /* 0x6f2594, flags */
 #ifdef REGUILD_TARGET_server
-extern char *cm_LoadBuf; /* server:0x101db140 */
-/* the server keeps the save game it passes on in one record (server:0x101db6a0, server_main.c), its size and
-   received count are those ls reads */
+/* the server keeps the save game it passes on in one record (server:0x101db6a0, server_main.c) */
 typedef struct SRVLOAD {
   unsigned size;       /* +0x00, the save game's size */
   unsigned received;   /* +0x04, bytes received of it */
@@ -217,8 +215,6 @@ typedef struct SRVLOAD {
   char *buf;           /* +0x28, the buffer ("srv_LoadBuf") */
 } SRVLOAD;
 extern SRVLOAD srv_Load;
-#define cm_dwLoadSize srv_Load.size
-#define cm_LoadReceived srv_Load.received
 #else
 extern unsigned cm_dwLoadSize;     /* 0xa68d28, size of the load buffer */
 extern char *cm_LoadBuf;         /* 0xf31140, the load buffer ("cm_LoadBuf") */

@@ -1,6 +1,7 @@
 /* server_main.c -- server.dll: DllMain, Init / Exit, and the server thread that announces the game, accepts
    connections, distributes the save game and relays messages. */
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 #include <process.h>
 #include <winsock2.h>
@@ -32,55 +33,10 @@ extern int srv_Ready;            /* server:0x11760c70 */
 extern unsigned long srv_MainThread; /* server:0x11760c74 */
 extern int srv_NextId;           /* server:0x1003126c */
 extern unsigned long srv_NextClock;  /* server:0x101db6d0 */
-extern char srv_TalkText[40];       /* server:0x10027ab0 */
 
 /* server:0x10008cb0, the DLL entry (LIBCMT's _DllMainCRTStartup calls it): nothing to do */
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved) { return TRUE; }
-
-/* removed by /OPT:REF: a function of this file before srv_Talk that called Sleep. Evidence: the IAT order (LINK's VC6
-   qsort of the loaded import thunks) is the image's for KERNEL32 only when server_main.obj lists Sleep before
-   srv_Talk's GetTickCount among its externals (the compiler lists them function by function in source order);
-   no earlier object references Sleep. Its name, purpose and body are ours, the minimum the evidence asks for */
-
-void srv_WaitReady(void) {
-  int i;
-
-  for (i = 0; i < 200; i++) {
-    if (srv_Ready != 0)
-      return;
-    Sleep(15);
-  }
-}
-
-/* unlinked, removed by /OPT:REF: the connection test that sent srv_TalkText to every connection as a chat line
-   (message 0x4b). Evidence: LIBCMT's memmove.obj, which nothing surviving calls, sits in the image right after
-   toupper.obj (vfs) and before thread.obj (Init's _beginthread): .text 0x100197c0, and its empty 16-aligned .data
-   puts dllcrt0's _aexit_rtn at 0x1002e3e0, 12 bytes after fpinit's .data. vfs.c and zutil.c cannot hold that call
-   (the exe would pull memmove.obj early too), so a server function defined before Init did. The body is ours; its
-   COMDAT key (raw 160, 6 relocations) keeps /OPT:ICF's survivors: a_map.obj's static strncnt (0x1001df35) stays,
-   a_cmp's folds (raw 112 / 144 bodies keep a_cmp's and shift LIBCMT's .text from isctype on by -0x2b) */
-
-int srv_Talk(void) {
-  G17MSG m;
-  int i;
-
-  m.type = CMMSG_CHAT;
-  m.sender = CM_SENDER_SERVER;
-  m.idx = CM_UNSEQUENCED;
-  m.next7 = 0;
-  memset(m.chat.to, 0, sizeof(m.chat.to));
-  memmove(m.chat.text, srv_TalkText, sizeof(srv_TalkText));
-  for (i = 0; i < SRV_CONNS; i++) {
-    if (srv_Conns[i].flags != 0) {
-      m.chat.to[0] = srv_Conns[i].id;
-      if (srv_PushSend(&srv_Conns[i], &m) == -1)
-        return -1;
-      srv_Conns[i].timeout = GetTickCount() + 10000;
-    }
-  }
-  return 0;
-}
 
 /* server:0x10008cc0, export Init: starts the server thread srv_Main on the network game record hdr; 1: started */
 
@@ -706,24 +662,66 @@ int srv_Close(SRVCLIENT *c) {
   return 0;
 }
 
+#define SRV_RX_HEAD 3 /* the bytes of a message's type and size, received first */
+#define SRV_MSG_MIN offsetof(G17MSG, data) /* the head every message has */
+#define SRV_MSG_MAX offsetof(G17MSG, prev) /* the bytes a message has on the wire: the links are the queue's */
+#define SRV_FIELD_HEAD 4 /* a record of the lists 0x16 / 0x17: its size, count and offset (G17FIELDS.buf) */
+
+/* the port's: the size of message m's type (cm_MessageSize), the lists 0x16 / 0x17 walked only within m's received
+   size, which cm_MessageSize walks as far as their count says; -1 when a record's head lies beyond it */
+static int srv_TypeSize(G17MSG *m) {
+  unsigned char *p;
+  int n, i;
+
+  if (m->type != CMMSG_FIELD_DELTAS && m->type != CMMSG_FIELD_VALUES)
+    return cm_MessageSize(m);
+  n = offsetof(G17MSG, fields.buf);
+  p = m->fields.buf;
+  for (i = m->fields.n; i > 0; i--) {
+    if (n + SRV_FIELD_HEAD > m->size)
+      return -1;
+    n += p[1] * p[0] + SRV_FIELD_HEAD;
+    p = (unsigned char *)m + n;
+  }
+  return n;
+}
+
+/* the port's: closes c, whose message rx's size cannot be its type's: the size frames the stream, so nothing after it
+   can be read */
+static int srv_RefuseSize(SRVCLIENT *c, const char *why) {
+  srv_Trace("closes: the connection of id %d, its message of type %d has %s size %u", c->id, c->rx.type, why,
+            c->rx.size);
+  c->rxlen = 0;
+  srv_Close(c);
+  return -1;
+}
+
+/* the port's: recv() gave 0, the peer closed the connection: closes it (the original took 0 for "nothing yet" and
+   closed it only at its timeout, SRV_TIMEOUT_MS later) */
+static int srv_PeerClosed(SRVCLIENT *c) {
+  srv_Trace("closes: the connection of id %d, its peer closed it", c->id);
+  c->rxlen = 0;
+  srv_Close(c);
+  return -1;
+}
+
 /* server:0x10009ac0, receives what is there of c's message rx (its 3-byte head, then the rest up to its size); a
-   whole message sets SRV_RXDONE. -1: the connection failed or timed out (closed) */
+   whole message sets SRV_RXDONE. -1: the connection failed or timed out (closed).
+   The port's: a size outside the message's (below its head, beyond the bytes it has on the wire, longer than its type
+   says) closes the connection; the original received as many bytes as the size said, past rx. A body that comes in
+   more than one recv adds only what was received (an unset count was added once the head was in) */
 
 int srv_RecvPacket(SRVCLIENT *c) {
   int n;
   int err;
+  int need;
 
   if (c->flags & SRV_RXDONE)
     return 0;
-  if (c->rxlen < 3) {
-    n = recv(c->s, (char *)&c->rx + c->rxlen, 3 - c->rxlen, 0);
-    if (n == 0) {
-      if (c->timeout < GetTickCount()) {
-        srv_Close(c);
-        return -1;
-      }
-      return 0;
-    }
+  if (c->rxlen < SRV_RX_HEAD) {
+    n = recv(c->s, (char *)&c->rx + c->rxlen, SRV_RX_HEAD - c->rxlen, 0);
+    if (n == 0)
+      return srv_PeerClosed(c);
     if (n == -1) {
       err = WSAGetLastError();
       if (err == WSAEWOULDBLOCK)
@@ -732,18 +730,15 @@ int srv_RecvPacket(SRVCLIENT *c) {
       srv_Close(c);
       return -1;
     }
+    c->rxlen += n;
+    if (c->rxlen < SRV_RX_HEAD)
+      return 0;
+    if (c->rx.size < SRV_MSG_MIN || c->rx.size > SRV_MSG_MAX)
+      return srv_RefuseSize(c, "an impossible");
   }
-  c->rxlen += n;
-  if (c->rxlen < 3)
-    return 0;
   n = recv(c->s, (char *)&c->rx + c->rxlen, c->rx.size - c->rxlen, 0);
-  if (n == 0) {
-    if (c->timeout < GetTickCount()) {
-      srv_Close(c);
-      return -1;
-    }
-    return 0;
-  }
+  if (n == 0)
+    return srv_PeerClosed(c);
   if (n == -1) {
     err = WSAGetLastError();
     if (err == WSAEWOULDBLOCK)
@@ -756,6 +751,10 @@ int srv_RecvPacket(SRVCLIENT *c) {
   c->timeout = GetTickCount() + SRV_TIMEOUT_MS;
   if (c->rxlen == c->rx.size) {
     c->rxlen = 0;
+    /* shorter is the senders' size of a type the server counts longer (0x32, srv/cm.c) */
+    need = srv_TypeSize(&c->rx);
+    if (need < 0 || need > (int)SRV_MSG_MAX || c->rx.size > need)
+      return srv_RefuseSize(c, "a wrong");
     c->flags |= SRV_RXDONE;
   }
   return 0;
@@ -834,8 +833,18 @@ int srv_Receive(void) {
             srv_Load.size = srv_Conns[i].rx.load.size;
             srv_Load.received = 0;
             memset(srv_Load.sendPos, 0xff, sizeof(srv_Load.sendPos));
-            srv_Load.buf = mem_Alloc(srv_Conns[i].rx.load.size, "srv_LoadBuf");
+            /* the port's: whole blocks, which the last block's copy fills and the sending of the game reads; the
+               original's buffer of the size took the last block past its end */
+            mem_Free(srv_Load.buf);
+            srv_Load.buf = mem_Alloc((srv_Load.size + CM_BLOCK - 1) / CM_BLOCK * CM_BLOCK, "srv_LoadBuf");
           } else if (srv_Conns[i].rx.type == CMMSG_LOAD_BLOCK) {
+            /* the port's: a block with no size before it or beyond the size has no place in the buffer */
+            if (srv_Load.buf == 0 || srv_Load.received >= srv_Load.size) {
+              srv_Trace("closes: the connection of id %d, a load block beyond the game's %u bytes", srv_Conns[i].id,
+                        srv_Load.size);
+              srv_Close(&srv_Conns[i]);
+              return -1;
+            }
             memcpy(srv_Load.buf + srv_Load.received, srv_Conns[i].rx.data, CM_BLOCK);
             srv_Load.received += CM_BLOCK;
           }
@@ -1047,26 +1056,15 @@ int srv_Exec(void) {
   return 0;
 }
 
-/* server_main's plain .data block opens with a 40-byte text no instruction or pointer of the image refers to (a
-   function /OPT:REF removed sent it, by its words a connection test: srv_Talk): 0x10027ab0, right after zutil's last literal
-   (the 4 zero bytes before it are the block's 8-alignment: it holds the >= 64-byte path buffers) */
-char srv_TalkText[40] = "This is Gilde talking, can you hear me?"; /* server:0x10027ab0 */
-/* the rest of this file's plain .data block before its literals (0x10027ce8 ..): a second path buffer with the same
-   default and an int 1; no surviving instruction or pointer refers to them: data of functions /OPT:REF removed */
-char srv_UnreadPath[0x104] = "\\project\\DieGildeAddon\\game\\"; /* server:0x10027be0, 8-aligned (>= 64 bytes) */
-int srv_UnreadOne = 1;                                             /* server:0x10027ce4 */
 int srv_NextId = 0;               /* server:0x1003126c, the id of the last connection */
 int srv_Quit = 0;                 /* server:0x10031270 */
-/* the commons (C1 bucket in parentheses): their order in the image's common group is C1's bucket order of the
-   original's names, which are unknown; ours are chosen so that the buckets ascend in the image's address order
-   (data commons; ai_NextEventId, bucket 0, and srv_Thread / srv_Clients / .. could not follow srv_Port) */
-char srv_IniName[0x104];       /* server:0x101db580 (43), <dll dir>\game.ini */
-SRVLOAD srv_Load;              /* server:0x101db6a0 (45), the save game passed on (cm.h) */
-unsigned int srv_Listener;     /* server:0x101db6cc (154), the listening socket */
-unsigned long srv_NextClock;   /* server:0x101db6d0 (273), GetTickCount() of the clock's next minute */
-SRVCLIENT srv_Conns[SRV_CONNS];       /* server:0x101db6e0 (317), the connections */
-SRVCLIENT srv_Surplus;         /* server:0x114fca00 (318), a connection beyond the eight, refused */
-int srv_MaxConns;              /* server:0x11760c64 (329), the connections to wait for (NETHDR.players, else 2) */
-int srv_Port;                  /* server:0x11760c68 (334), game.ini's Config/Port, 0x1d6b */
-int srv_Ready;                 /* server:0x11760c70 (680), 1: the clock runs */
-unsigned long srv_MainThread;  /* server:0x11760c74 (723), the thread's handle (_beginthread) */
+char srv_IniName[0x104];       /* server:0x101db580, <dll dir>\game.ini */
+SRVLOAD srv_Load;              /* server:0x101db6a0, the save game passed on (cm.h) */
+unsigned int srv_Listener;     /* server:0x101db6cc, the listening socket */
+unsigned long srv_NextClock;   /* server:0x101db6d0, GetTickCount() of the clock's next minute */
+SRVCLIENT srv_Conns[SRV_CONNS];       /* server:0x101db6e0, the connections */
+SRVCLIENT srv_Surplus;         /* server:0x114fca00, a connection beyond the eight, refused */
+int srv_MaxConns;              /* server:0x11760c64, the connections to wait for (NETHDR.players, else 2) */
+int srv_Port;                  /* server:0x11760c68, game.ini's Config/Port, 0x1d6b */
+int srv_Ready;                 /* server:0x11760c70, 1: the clock runs */
+unsigned long srv_MainThread;  /* server:0x11760c74, the thread's handle (_beginthread) */

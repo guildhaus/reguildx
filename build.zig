@@ -444,8 +444,7 @@ fn listAssets(b: *std.Build, sub_path: []const u8) []const []const u8 {
 
 /// server.dll's units, in the order of upstream's CMakeLists.txt's SERVER_UNITS: the connections, the lobby, the
 /// clock and the relay. The port's server keeps no game (src/zig/sim/README.md), so upstream's units of the server's
-/// copy of the game are gone; the vfs (which reads the save game's header) is the Zig half's, and src/srv/compress.c
-/// (zlib's compress2, kept upstream for the byte match: nothing calls it) is not built.
+/// copy of the game are gone; the vfs (which reads the save game's header) is the Zig half's.
 const server_sources = [_][]const u8{
     "src/srv/udp.c", "src/err.c", "src/mem.c", "src/server_main.c", "src/srv/srv_net.c", "src/srv/cm.c", "src/lb.c",
 };
