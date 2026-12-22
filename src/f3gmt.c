@@ -2666,12 +2666,17 @@ int gm_ListWorkers(AIBLD *b, int *out) {
   out[0] = n;
   return n;
 }
-/* 0x502fd0, the sale of the building with the id id to the character with the netId buyer for price (the job record job, the building offer, may be 0; boss: also make the buyer the boss of a home): in the message group "buy_building" the buyer pays the master of the building (a message 0x17e6 "_NACHRICHTEN_HS_30" to the master, cm_SendMoveGoodsUnchecked) or, without a master, the bank (cm_SendMoveGoods), the ownership goes to the buyer (cm_SendOwnership) and for a home (type 2) with boss set the boss too (cm_SendBoss); the job's end is stamped now + 1 second and its HE message sent (cm_SendExSetHE, the slot kept in the job), and the building's field 0x5a set (cm_SendSetField (id, 0x5a, 2, 0, 2)) */
+/* 0x502fd0, the sale of the building with the id id to the character with the netId buyer for price (the job record
+   job, the building offer, may be 0; boss: also make the buyer the boss of a home): in the message group
+   "buy_building" the buyer pays the master of the building (a message 0x17e6 "_NACHRICHTEN_HS_30" to the master,
+   cm_SendMoveGoodsUnchecked) or, without a master, the bank (cm_SendMoveGoods), the ownership goes to the buyer
+   (cm_SendOwnership) and for a home (type 2) with boss set the boss too (cm_SendBoss); the job's HE message sent
+   with its end now + 1 second (cm_SendExSetHE; the original stamped the job and kept the slot in it), and the
+   building's field 0x5a set (cm_SendSetField (id, 0x5a, 2, 0, 2)) */
 void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
   AIBLD *bl;
   AICHAR *ch;
   unsigned char *k;
-  AIJOB *j;
   char buf[256];
 
   bl = gm_BuildQuery(1, 1, id);
@@ -2693,11 +2698,15 @@ void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
     if (boss != 0 && *k == 2)
       cm_SendBoss(ch->netId, bl->id);
   }
-  j = job;
-  if (j != 0) {
-    j->end = ai_Time_rec;
-    gm_AddTime(&j->end, 0, 0, 1);
-    j->exSlot = cm_SendExSetHE(-1, job);
+  /* the port's: the end goes in the message only. The original stamped it into the buyer's copy of the offer and
+     kept the slot there, so the buyer's minute step ran a round of the offer (he_RunTheft: a draw of the
+     simulation's generator) that the other machines did not, until the message reached them */
+  if (job != 0) {
+    AIJOB ended = *job;
+
+    ended.end = ai_Time_rec;
+    gm_AddTime(&ended.end, 0, 0, 1);
+    cm_SendExSetHE(-1, &ended);
   }
   cm_SendSetField(bl->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
   cm_EndGroup("buy_building");

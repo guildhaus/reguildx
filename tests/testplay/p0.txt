@@ -11,13 +11,15 @@
 # is no patrol level, 2 neither off nor on, 5 no reserve, 17 bytes too long for a building name, 8 no crest; the
 # PROFESSION 9 of year 0 lacks action points (4, a change to a new profession costs 8; a day gives 4), and a smith may
 # not build a bank; the second PROFESSION 9 of year 1 06:20 is issued in the same minute, before the first arrived,
-# which made it the player's own profession on every machine; 16 is no profession; by 06:25 the button of the own
-# profession is disabled. The foundry's goods are set early, while its store holds them; the second RESERVE 41.0 shows
-# the reserve the first left on every machine, whose sales check it (cm.c cm_ExSellObjekt). The exchange office is built
-# by the next day. The foundry has no master until the HIRE of 16:00 (he comes about 15 minutes later, he_c.c
-# he_AllocHire), late in the day so that the lines before find the foundry as they did; the second HIRE finds his hire
-# running; 3 is two order flags; a bank's master letter is a notice, no work settings: of any owner the exchange office
-# is 14.2, after the computers' two in the building table. Its STOCK takes the first money into the bank (a new money
+# which made it the player's own profession on every machine; 16 is no profession; by 06:40 the button of the own
+# profession is disabled and the exchange office may be built (not at 06:25: a fast run, --timescale 50, has the 06:20
+# change late; not much later: a computer's construction may take the site first). The foundry's goods are set early,
+# while its store holds them; the second RESERVE 41.0 shows the reserve the first left on every machine, whose sales
+# check it (cm.c cm_ExSellObjekt). The exchange office is built by the next day. The foundry has no master until the
+# HIRE of 16:00 (he comes about 15 minutes later, he_c.c he_AllocHire), late in the day so that the lines before find
+# the foundry as they did; the second HIRE finds his hire running (10 minutes on: a fast run has the first's event
+# late); 3 is two order flags; a bank's master letter is a notice, no work settings: of any owner the exchange office is
+# 14.2, after the computers' two in the building table. Its STOCK takes the first money into the bank (a new money
 # object), half of it back, then the rest, the bank's object gone; 2000000000 is more than the player has, -1 no amount.
 # Of any owner the residence 4.0 is player 1's, so its CELLAR is refused before its room is looked at; no residence of
 # the town has a wine cellar (a room of the villa and the palazzo only, A_Geb.dat), so no CELLAR can apply.
@@ -58,14 +60,14 @@ year 0 15:45 WORKORDER 41.0 2 1 expect refused NoMaster
 year 0 15:50 WORKORDER 41.0 3 1 expect not issued
 year 0 15:55 WORKORDER 50.1 2 1 expect refused NotOwner
 year 0 16:00 HIRE 41.0 expect issued
-year 0 16:05 HIRE 41.0 expect skipped
+year 0 16:10 HIRE 41.0 expect skipped
 year 0 17:00 WORKORDER 41.0 2 1 expect applied
 year 0 17:05 WORKORDER 41.0 2 0 expect applied
 year 1 06:20 PROFESSION 9 expect applied
 year 1 06:20 PROFESSION 9 expect refused OwnProfession
 year 1 06:22 PROFESSION 16 expect not issued
-year 1 06:25 PROFESSION 9 expect skipped
-year 1 06:30 BUILD 14 0 expect issued
+year 1 06:40 PROFESSION 9 expect skipped
+year 1 06:45 BUILD 14 0 expect issued
 year 1 08:00 WAGE 4.0 150 expect applied
 year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\"" expect applied
 year 2 14:00 FEES 14.0 5 10 expect applied

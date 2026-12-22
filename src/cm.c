@@ -706,7 +706,8 @@ void cm_FreeReceived(G17MSG *m) {
   cm_FreeRecv = m;
 }
 /* 0x4c4190, "cm_ExecCommand": runs the received messages (groups 5..6 checked first by 0x4c43c0), frees them;
-   when the connection is closed, fails all of them */
+   when the connection is closed, fails all of them. The port's: in their order, a split message still missing parts
+   holds the rest */
 
 int cm_ExecCommands(void) {
   G17MSG *m, *t, *next, *grp;
@@ -749,7 +750,12 @@ int cm_ExecCommands(void) {
     }
     if (grp != 0)
       ok = 0;
-    if (t->type != CMMSG_SPLIT && cm_SplitComplete(t) != 0 && ok) {
+    /* the port's: the server may relay another connection's messages between a message and its parts. The
+       original skipped the message and ran those first, so whether it ran before or after them (before or after a
+       minute's step: an event, a draw) depended on the poll its parts came in; now it holds them, as a group does */
+    if (t->type != CMMSG_SPLIT && ok && cm_SplitComplete(t) == 0)
+      break;
+    if (t->type != CMMSG_SPLIT && ok) {
       if (t == cm_FifoRecv) {
         cm_FifoRecv = next;
       } else {
