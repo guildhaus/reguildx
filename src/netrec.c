@@ -32,7 +32,7 @@ static unsigned int nr_Polls; /* the polls since the connection (cm_ReceiveMessa
 
 static int nr_Begun;              /* the connection is there (its first send or poll) */
 static int nr_Seeded;             /* rand() was seeded with nr_LocalSeed then (netrec_Clock) */
-static int nr_Clocked;            /* the time base runs on the game's thread, by the recording (netrec_Clocked) */
+static int nr_Clocked;            /* the time base runs on the game's thread, by the recording or LOCKSTEP */
 static unsigned int nr_LocalSeed; /* this copy's seed of rand() */
 static unsigned int nr_Clock[NR_CLOCKS];
 static unsigned int nr_Syncs;     /* the points where the game's thread took the timer's ticks (nr_Sync) */
@@ -41,8 +41,14 @@ static void nr_ProfNote(void); /* the port's fast replay's profile */
 /* ---- the port's LOCKSTEP (netrec.h): a minute is a budget of ticks --------------------------------------------- */
 
 #define NR_WAIT_MS 10 /* the wait for the socket between two receives, so that the window's events are pumped too */
+/* paced: a round trip of a minute's acknowledgement up to this long costs the clock nothing, the ticks that came
+   while the game waited for the next minute are taken after it */
+#define NR_CATCHUP_MS 250
+#define NR_CATCHUP_TICKS (NR_CATCHUP_MS / TB_TICK_MS)
 
-static int nr_Lockstep;
+static int nr_Lockstep = 1; /* NOLOCKSTEP: the server's wall clock */
+static int nr_Paced = 1;    /* UNPACED: a frame takes a tick whenever the budget has one, not by the timer */
+static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
 static int nr_Budgeted;   /* the server's clock runs: from a CMMSG_TIME received to a CMSYS_DAY_END received */
 static int nr_SpeedLevel = CM_SPEED_DEFAULT; /* the last CMSYS_SPEED received, as the server takes it */
 static int nr_BudgetEnd;  /* tb_Calls when the minutes received are used up */
@@ -63,6 +69,7 @@ static void nr_LockstepReceived(const G17MSG *m) {
       nr_Budgeted = 1;
       nr_BudgetEnd = tb_Calls;
       nr_BudgetMs = 0;
+      nr_Carry = 0;
     }
     nr_BudgetMs += cm_SpeedTicks[nr_SpeedLevel];
     nr_BudgetEnd += nr_BudgetMs / TB_TICK_MS;
@@ -77,8 +84,9 @@ static void nr_LockstepReceived(const G17MSG *m) {
 }
 
 /* the minute is used up: its MINUTE_DONE goes after its sends, then the wait until any message comes (the next
-   minute, or one that a frame must run: a SYNC another machine waits for). A replay polls as its recording did:
-   until the poll that brought the recorded message */
+   minute, or one that a frame must run: a SYNC another machine waits for). Paced, one wait of NR_WAIT_MS at most,
+   so that the frame is drawn and the window's input taken while the clock stands; unpaced, until the message. A
+   replay polls as its recording did: until the poll that brought the recorded message */
 static void nr_Wait(void) {
   static int busy;
   int args[CMSYS_ARGS], count = cm_RecvCount;
@@ -96,6 +104,8 @@ static void nr_Wait(void) {
     cm_ReceiveMessages();
     if (cm_RecvCount == count && nr_Mode != NR_REPLAY) {
       net_WaitReadable(NR_WAIT_MS);
+      if (nr_Paced)
+        break;
       SDL_PumpEvents();
     }
   }
@@ -516,8 +526,9 @@ static void nr_Begin(void) {
    record of this sync's number, when any), in a replay the recorded ones of this sync. A replay that took another
    path meets the recorded steps at other syncs: it takes them late (or early, when it syncs less), and counts
    that. Past the recording's last step its clock stands (the port's: it took the timer's ticks, all those counted
-   since the replay began at once, so the end of a replay depended on how long it ran). LOCKSTEP's minutes take
-   their ticks by the frames (a frame's sync one, a poll's none, nr_Budgeted) instead of the timer's */
+   since the replay began at once, so the end of a replay depended on how long it ran). LOCKSTEP's minutes
+   (nr_Budgeted) take the timer's ticks up to the budget, paced, or by the frames unpaced (a frame's sync one, a
+   poll's none) */
 static void nr_Sync(int frame) {
   unsigned int n = 0;
 
@@ -525,7 +536,16 @@ static void nr_Sync(int frame) {
     return;
   if (nr_Mode != NR_REPLAY) {
     n = (unsigned int)InterlockedExchange(&tb_Pending, 0);
-    if (nr_Lockstep && nr_Budgeted)
+    if (nr_Lockstep && nr_Budgeted && nr_Paced) {
+      int left = nr_BudgetEnd - tb_Calls;
+
+      nr_Carry += (int)n;
+      n = left <= 0 ? 0 : (unsigned int)(nr_Carry < left ? nr_Carry : left);
+      nr_Carry -= (int)n;
+      /* ticks left over mean the budget is used up: the wait's, kept up to the catch-up */
+      if (nr_Carry > NR_CATCHUP_TICKS)
+        nr_Carry = NR_CATCHUP_TICKS;
+    } else if (nr_Lockstep && nr_Budgeted)
       n = frame && !netrec_Waiting();
     if (n != 0 && nr_Mode == NR_RECORD)
       nr_WriteRaw('T', nr_Syncs, &n, 4);
@@ -559,8 +579,10 @@ void netrec_Configure(const char *cmd) {
     if (!nr_Arg(cmd, "NETRECORD=", nr_Path, sizeof(nr_Path)))
       sprintf(nr_Path, "netrec-%lu.rec", (unsigned long)GetCurrentProcessId());
   }
-  if (strstr(cmd, "LOCKSTEP") != 0)
-    nr_Lockstep = 1;
+  if (strstr(cmd, "NOLOCKSTEP") != 0)
+    nr_Lockstep = 0;
+  if (strstr(cmd, "UNPACED") != 0)
+    nr_Paced = 0;
   if (strstr(cmd, "NODRAW") != 0) { /* the port's NODRAW (netrec.h) */
     char level[8];
 
@@ -711,7 +733,19 @@ void netrec_Pump(void) {
   netrec_Prof(NR_PROF_TICKS);
 }
 
-int netrec_Clocked(void) { return nr_Clocked; }
+int netrec_InputOff(void) { return nr_Clocked && (nr_Mode != NR_OFF || !nr_Paced); }
+
+void netrec_Closed(void) {
+  if (nr_Mode != NR_OFF || !nr_Clocked)
+    return;
+  tb_Deferred = 0;
+  InterlockedExchange(&tb_Pending, 0);
+  nr_Clocked = 0;
+  nr_Begun = 0;
+  nr_Budgeted = 0;
+  nr_Acked = 0;
+  nr_SpeedLevel = CM_SPEED_DEFAULT;
+}
 
 unsigned long netrec_Clock(void) {
   if (nr_Seeded)

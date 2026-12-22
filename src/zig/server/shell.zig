@@ -47,8 +47,12 @@ pub const Options = struct {
     timescale: u32 = 1,
     /// NETTRACE: the trace file
     trace: bool = false,
-    /// the port's LOCKSTEP: a minute once every game has acknowledged the last one (docs/zig-server.md)
-    lockstep: bool = false,
+    /// the port's LOCKSTEP, a minute once every game has acknowledged the last one (docs/zig-server.md): the
+    /// default, NOLOCKSTEP the server's wall clock
+    lockstep: bool = true,
+    /// UNPACED: a lockstep minute as soon as the games have acknowledged the last one, not after its wall time
+    /// (tools/netsim.zig's fast runs)
+    paced: bool = true,
 
     const max_line = 0x400;
 
@@ -57,7 +61,8 @@ pub const Options = struct {
         const line = std.ascii.upperString(&upper, cmd_line[0..@min(cmd_line.len, max_line - 1)]);
         var o: Options = .{
             .trace = std.mem.indexOf(u8, line, "NETTRACE") != null,
-            .lockstep = std.mem.indexOf(u8, line, "LOCKSTEP") != null,
+            .lockstep = std.mem.indexOf(u8, line, "NOLOCKSTEP") == null,
+            .paced = std.mem.indexOf(u8, line, "UNPACED") == null,
         };
         const key = "TIMESCALE=";
         if (std.mem.indexOf(u8, line, key)) |at| o.timescale = @max(1, atoi(line[at + key.len ..]));
@@ -212,7 +217,11 @@ pub const Shell = struct {
         const clock = Clock.init();
         var trace = Trace.open(options.trace, clock.now());
         errdefer trace.close();
-        var core = try Session.init(gpa, hdr, .{ .timescale = options.timescale, .lockstep = options.lockstep });
+        var core = try Session.init(gpa, hdr, .{
+            .timescale = options.timescale,
+            .lockstep = options.lockstep,
+            .paced = options.paced,
+        });
         errdefer core.deinit();
         trace.write(core.out.trace.items, clock.now());
         core.clearOutput();
@@ -431,7 +440,7 @@ fn setInt(sock: win.SOCKET, level: c_int, name: c_int, value: c_int) void {
 
 const testing = std.testing;
 
-test "the options: TIMESCALE=, NETTRACE and LOCKSTEP anywhere on the line, in any case, as the C read them" {
+test "the options: TIMESCALE=, NETTRACE, NOLOCKSTEP and UNPACED anywhere on the line, in any case, as the C read them" {
     try testing.expectEqual(Options{}, Options.parse("reguildx.exe DIRECTWINDOW"));
     const both = Options.parse("x.exe nettrace timescale=10 NODRAW=3");
     try testing.expectEqual(Options{ .timescale = 10, .trace = true }, both);
@@ -439,5 +448,7 @@ test "the options: TIMESCALE=, NETTRACE and LOCKSTEP anywhere on the line, in an
     try testing.expectEqual(Options{ .timescale = 1 }, Options.parse("x.exe TIMESCALE=-4"));
     try testing.expectEqual(Options{ .timescale = 25 }, Options.parse("x.exe TIMESCALE=25x"));
     try testing.expectEqual(Options{ .trace = true }, Options.parse("x.exe NETTRACEFILE"));
-    try testing.expectEqual(Options{ .timescale = 20, .lockstep = true }, Options.parse("x.exe lockstep TIMESCALE=20"));
+    try testing.expectEqual(Options{ .timescale = 20 }, Options.parse("x.exe lockstep TIMESCALE=20"));
+    try testing.expectEqual(Options{ .lockstep = false }, Options.parse("x.exe nolockstep"));
+    try testing.expectEqual(Options{ .timescale = 20, .paced = false }, Options.parse("x.exe UNPACED TIMESCALE=20"));
 }

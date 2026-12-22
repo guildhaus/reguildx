@@ -1,6 +1,6 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]lockstep]
-//! [--seed N] [--testplayer K=FILE] [game arguments...]`
+//! [--[no-]pace] [--seed N] [--testplayer K=FILE] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
@@ -39,10 +39,11 @@
 //! to the display's refresh). --nodraw L sets the drawing's level (0 draws every frame). The wall time and the game
 //! minutes per real minute are printed at the end. The default is 20; --timescale 1 plays at normal speed, drawn.
 //!
-//! --lockstep gives every game LOCKSTEP (docs/zig-server.md): the server ticks the next minute once every game has
-//! used the last one's ticks, a frame one tick, so the minutes come as fast as the slowest game runs them and have the
-//! same frames whatever the PC's speed. The timescale still paces the start and the day end. It is the default but
-//! with --timescale 1, which plays as a player would; --no-lockstep runs on the server's wall clock.
+//! The games run in LOCKSTEP, a network game's default (docs/zig-server.md): the server ticks the next minute once
+//! every game has used the last one's ticks. Paced, as played, also not before the minute's wall time; unpaced
+//! (UNPACED, the default above --timescale 1; --pace / --no-pace) a frame takes one tick, so the minutes come as fast
+//! as the slowest game runs them and have the same frames whatever the PC's speed, and the games take no input. The
+//! timescale still paces the start and the day end. --no-lockstep (NOLOCKSTEP) runs on the server's wall clock.
 //!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
@@ -75,8 +76,9 @@ const Options = struct {
     /// the fastest whose logs agree on the scripted run; above it local writes that race their message show
     timescale: u32 = default_timescale,
     nodraw: ?u32 = null,
-    /// null: on but at --timescale 1 (lockstepOf)
-    lockstep: ?bool = null,
+    lockstep: bool = true,
+    /// null: paced at --timescale 1 only (paceOf)
+    pace: ?bool = null,
     /// --testplayer K=FILE: player k's script (TESTPLAYER=, include/testplay.h)
     testplayer: [max_players]?[]const u8 = @splat(null),
     /// --profession K=N: player k's Beruf= (lobby.c)
@@ -133,6 +135,10 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             o.lockstep = true;
         } else if (std.mem.eql(u8, a, "--no-lockstep")) {
             o.lockstep = false;
+        } else if (std.mem.eql(u8, a, "--pace")) {
+            o.pace = true;
+        } else if (std.mem.eql(u8, a, "--no-pace")) {
+            o.pace = false;
         } else if (std.mem.eql(u8, a, "--timescale") and has_value) {
             i += 1;
             o.timescale = @max(1, try std.fmt.parseInt(u32, args[i], 10));
@@ -240,11 +246,11 @@ fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize, profession: ?u32) ![]c
     return name;
 }
 
-/// player k's SEED=: --seed N (default 1 with --record) plus k; none when the game arguments have their own
-fn lockstepOf(o: *const Options) bool {
-    return o.lockstep orelse (o.timescale > 1);
+fn paceOf(o: *const Options) bool {
+    return o.pace orelse (o.timescale == 1);
 }
 
+/// player k's SEED=: --seed N (default 1 with --record) plus k; none when the game arguments have their own
 fn seedOf(o: *const Options, k: usize) ?u32 {
     for (o.game_args.items) |a| if (std.ascii.startsWithIgnoreCase(a, "SEED=")) return null;
     const base = o.seed orelse if (o.record) @as(u32, 1) else return null;
@@ -263,7 +269,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
     const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
     if (nodraw != 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NODRAW={d}", .{nodraw}));
-    if (lockstepOf(o)) try argv.append(arena, "LOCKSTEP");
+    if (!o.lockstep) try argv.append(arena, "NOLOCKSTEP") else if (!paceOf(o)) try argv.append(arena, "UNPACED");
     try argv.appendSlice(arena, o.game_args.items);
     const child = try std.process.spawn(io, .{
         .argv = argv.items,

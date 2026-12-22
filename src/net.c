@@ -294,6 +294,9 @@ cleanup:
 
 void net_Close(void) {
   if (net_Conn_rec.s != INVALID_SOCKET) {
+#ifdef REGUILD_TARGET_tl
+    netrec_Closed(); /* the port's LOCKSTEP ends with its connection (netrec.h) */
+#endif
     shutdown(net_Conn_rec.s, SD_BOTH);
     closesocket(net_Conn_rec.s);
     net_Conn_rec.s = INVALID_SOCKET;

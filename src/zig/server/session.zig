@@ -132,10 +132,12 @@ pub const Flags = packed struct(u32) {
 };
 
 /// How the clock goes: timescale is the port's TIMESCALE (1: real time); lockstep the port's LOCKSTEP, a minute once
-/// every connection has acknowledged the last one (docs/zig-server.md)
+/// every connection has acknowledged the last one (docs/zig-server.md); paced (not the port's UNPACED) a lockstep
+/// minute also not before its wall time (speed tick / timescale) has passed since the last
 pub const Pace = struct {
     timescale: u32 = 1,
     lockstep: bool = false,
+    paced: bool = true,
 };
 
 pub const Loss = enum { peer_closed, failed };
@@ -200,6 +202,7 @@ pub const Session = struct {
     max_conns: u32,
     timescale: u32,
     lockstep: bool,
+    paced: bool,
     phase: Phase = .lobby,
     next_id: i32 = 0,
     accepted_since_step: u32 = 0,
@@ -230,6 +233,7 @@ pub const Session = struct {
             .max_conns = 2,
             .timescale = @max(clock_pace.timescale, 1),
             .lockstep = clock_pace.lockstep,
+            .paced = clock_pace.paced,
         };
         if (hdr.version == NetHdr.version_new or hdr.version == NetHdr.version_saved) {
             s.hdr.joined = 0;
@@ -496,21 +500,22 @@ pub const Session = struct {
                 try s.traceConns("all ready, the clock starts");
                 for (s.conns[0..conn_count]) |*c| c.flags.lobby_ready = false;
                 s.next_clock = now;
-                try s.tick();
+                try s.tick(now);
             }
         } else if (!s.lockstep and !wait and s.next_clock <= now) {
-            try s.tick();
+            try s.tick(now);
         }
         try s.receiveAll();
         try s.relay();
         // a sync still held (or released only at the next step) keeps the clock, as the wall clock's wait does
-        if (s.lockstep and s.ready and !s.anyConn("sync", true) and !s.anyConn("minute_done", false)) try s.tick();
+        if (s.lockstep and s.ready and !s.anyConn("sync", true) and !s.anyConn("minute_done", false) and
+            (!s.paced or s.next_clock <= now)) try s.tick(now);
         return false;
     }
 
     /// A game minute: the time to every connection, at the day's end the day end, the first connection the
     /// day's master, and the wait for every connection's END_ROUND.
-    fn tick(s: *Session) Allocator.Error!void {
+    fn tick(s: *Session, now: u64) Allocator.Error!void {
         for (s.conns[0..conn_count]) |*c| c.flags.minute_done = false;
         addMinute(&s.clock);
         for (s.conns[0..conn_count], 0..) |c, i| {
@@ -537,7 +542,11 @@ pub const Session = struct {
             s.clock.min = 0;
             s.clock.sec = 0;
         }
-        s.next_clock += s.speed_tick / s.timescale;
+        const minute = s.speed_tick / s.timescale;
+        s.next_clock += minute;
+        // everyone waits for the slowest: a lockstep minute that came a whole minute late (a game kept it) is not
+        // caught up, the next is a minute from now
+        if (s.lockstep and s.next_clock <= now) s.next_clock = now + minute;
     }
 
     // ---- receiving (srv_Receive, lb.c) ------------------------------------------------------------------------
@@ -1755,10 +1764,11 @@ test "ticks: a minute every speed tick / TIMESCALE ms, at most one a step" {
     try testing.expectEqual(t.now + tick_ms / 5, t.s.next_clock);
 }
 
-test "LOCKSTEP: a minute once every connection's MINUTE_DONE is in, at the step's end; none is relayed" {
+test "LOCKSTEP (UNPACED): a minute once every connection's MINUTE_DONE is in, at the step's end; none is relayed" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
+    t.s.paced = false;
     try t.running(2);
     t.now += 10 * frame.speed_ticks[0];
     try t.step();
@@ -1781,10 +1791,11 @@ test "LOCKSTEP: a minute once every connection's MINUTE_DONE is in, at the step'
     try t.nothing(0);
 }
 
-test "LOCKSTEP: a held SYNC keeps the clock until after its release" {
+test "LOCKSTEP (UNPACED): a held SYNC keeps the clock until after its release" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
+    t.s.paced = false;
     try t.running(2);
     try t.send(0, sysMsg(.minute_done, 0));
     try t.send(1, sysMsg(.minute_done, 0));
@@ -1800,10 +1811,11 @@ test "LOCKSTEP: a held SYNC keeps the clock until after its release" {
     try t.nothing(0);
 }
 
-test "LOCKSTEP: a held group holds the MINUTE_DONE in it; a closed connection holds nothing" {
+test "LOCKSTEP (UNPACED): a held group holds the MINUTE_DONE in it; a closed connection holds nothing" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
+    t.s.paced = false;
     try t.running(2);
     try t.send(0, client(.group_begin));
     try t.send(0, sysMsg(.minute_done, 0));
@@ -1821,6 +1833,50 @@ test "LOCKSTEP: a held group holds the MINUTE_DONE in it; a closed connection ho
     try t.send(0, sysMsg(.minute_done, 0));
     try t.step();
     _ = try t.next(0, .time);
+}
+
+test "LOCKSTEP paced: a minute once every MINUTE_DONE is in and its wall time has passed, whichever is later" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    t.s.timescale = 5;
+    try t.running(2);
+    const minute = frame.speed_ticks[frame.speed_default] / 5;
+    const due = t.s.next_clock;
+    try t.send(0, sysMsg(.minute_done, 0));
+    try t.send(1, sysMsg(.minute_done, 0));
+    t.now = due - loop_ms - 1;
+    try t.step();
+    try t.nothing(0);
+    t.now = due - loop_ms;
+    try t.step();
+    _ = try t.next(0, .time);
+    _ = try t.next(1, .time);
+    t.now += 2 * minute;
+    try t.step();
+    try t.nothing(0);
+    try t.send(0, sysMsg(.minute_done, 0));
+    try t.send(1, sysMsg(.minute_done, 0));
+    try t.step();
+    _ = try t.next(0, .time);
+    try t.nothing(0);
+    try testing.expectEqual(t.now + minute, t.s.next_clock);
+}
+
+test "LOCKSTEP paced: on time, the minutes keep their schedule; the speed sets the next one's length" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    try t.running(2);
+    const start = t.s.next_clock;
+    try t.send(0, sysMsg(.minute_done, 0));
+    try t.send(1, sysMsg(.minute_done, 0));
+    try t.send(1, sysMsg(.speed, 0));
+    t.now = start;
+    try t.step();
+    _ = try t.next(0, .sys);
+    _ = try t.next(0, .time);
+    try testing.expectEqual(start + frame.speed_ticks[0], t.s.next_clock);
 }
 
 test "the speed: CMSYS_SPEED's level, clamped at both ends" {

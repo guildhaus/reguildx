@@ -35,8 +35,8 @@
    (netrec_Clock). The time base: the timer thread no longer moves d3_Time (tb.c, tb_Deferred), the game's thread
    takes the ticks at its syncs (every poll and every frame's event pump, netrec_Pump), and the recording holds how
    many it took at which sync; a replay takes them at the same syncs, so its frames, polls and timeouts fall where
-   the recording's did. The window's input (keys, buttons, the cursor) is left out from then on (netrec_Clocked):
-   a background window's cursor would otherwise steer the hover picks.
+   the recording's did. The window's input (keys, buttons, the cursor) is left out from then on (netrec_InputOff):
+   a background window's cursor would otherwise steer the hover picks, and a replay has no input.
 
    The file: "RGXNREC1", then little-endian u32 fields: version (2), ai_GameFlags, ai_NumPlayers, the size of
    cm_GameNet and its bytes, the length of the (upper-cased) command line and its bytes, the seed of rand(), and
@@ -69,17 +69,22 @@ void netrec_Sent(const void *msg);
 
 /* the frame's sync point (sdl3_PumpEvents): the game's thread takes the time base's ticks (see above) */
 void netrec_Pump(void);
-/* The port's LOCKSTEP (docs/zig-server.md): the time base runs on the game's thread from the connection on, as in
-   a record, and while the server's clock runs (a CMMSG_TIME received, until a CMSYS_DAY_END) a game minute is a
-   budget of ticks, as many as the wall clock gives it at the speed level received last; each frame takes one. The
-   first frame that finds the budget used queues CMSYS_MINUTE_DONE and waits on the socket until any message comes;
-   the server ticks the next minute once every game has sent its. Outside the budget (the start, the day end, where
-   the server waits for the games) the ticks are the timer's. A test and replay mode: the window's input is left out
-   as in a record (netrec_Clocked). Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that
-   the messages that came while it waited run (a SYNC another machine waits for) though d3_Time stands */
+/* The port's LOCKSTEP (docs/zig-server.md), a network game's clock unless NOLOCKSTEP: the time base runs on the
+   game's thread from the connection on, as in a record, and while the server's clock runs (a CMMSG_TIME received,
+   until a CMSYS_DAY_END) a game minute is a budget of ticks, as many as the wall clock gives it at the speed level
+   received last. The game takes the timer's ticks up to the budget (UNPACED, a test's: one each frame). The first
+   frame that finds the budget used queues CMSYS_MINUTE_DONE and waits on the socket for a message, at most
+   NR_WAIT_MS so that the frame is still drawn and its input taken (UNPACED: until any message comes); the server
+   ticks the next minute once every game has sent its and the minute's wall time has passed (UNPACED: at once).
+   Outside the budget (the start, the day end, where the server waits for the games) the ticks are the timer's.
+   Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that the messages that came while it
+   waited run (a SYNC another machine waits for) though d3_Time stands */
 int netrec_Waiting(void);
-/* nonzero while a record or replay runs the time base (from the connection on): the window's input is left out */
-int netrec_Clocked(void);
+/* nonzero while a record, a replay or an UNPACED game runs the time base (from the connection on): the window's
+   input is left out (a paced LOCKSTEP game is played: its input leaves the machine as messages only) */
+int netrec_InputOff(void);
+/* the connection is closed: a LOCKSTEP game's time base goes back to the timer (a record or replay's stays) */
+void netrec_Closed(void);
 /* the clock for a seed of this copy's own (timeGetTime()); seeded (SEED=, a record or replay) a value of the seed
    and d3_Time, the same in a replay */
 unsigned long netrec_Clock(void);

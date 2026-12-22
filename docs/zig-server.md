@@ -63,11 +63,11 @@ the day end, several human players on one PC (hotseat), and the start (the lobby
 process or shortened for one player, a saved game's load included).
 
 The order, after seam C (below):
-1. Lockstep for play in multiplayer: the next minute once every game is done with the last and its wall time has
-   passed; the window's input under the game's time base; everyone waits for the slowest machine.
+1. Lockstep for play in multiplayer (done, below): the next minute once every game is done with the last and its
+   wall time has passed; the window's input under the game's time base; everyone waits for the slowest machine.
 2. The in-process transport: single player on the session core, with a pause.
-3. The wall-clock path (the server's tick by wall time, --no-lockstep, the minutes paced by TIMESCALE) and the
-   offline branches deleted.
+3. The wall-clock path (the server's tick by wall time, NOLOCKSTEP / --no-lockstep) and the offline branches
+   deleted.
 
 ## Step plan
 
@@ -113,35 +113,53 @@ The order, after seam C (below):
 
 ## The lockstep clock (LOCKSTEP)
 
-Decided 2026-12-22, a test and replay mode first: normal play keeps the wall clock. With the server's clock on wall
-time, every game spins its frames until the next minute comes (some 26000 frames a minute under NODRAW), and how
-many frames a minute gets, and where in them the other players' messages land, depends on the machine's speed.
-`LOCKSTEP` on the command line (every game's; the host's server reads it too; tools/netsim.zig `--lockstep`):
+Decided 2026-12-22 as a test and replay mode; since step 1 of the order above the clock of every network game (the
+server's wall clock only with `NOLOCKSTEP` on the command line, every game's; the host's server reads it too). With
+the server's clock on wall time, every game spun its frames until the next minute came (some 26000 frames a minute
+under NODRAW), and how many frames a minute got, and where in them the other players' messages landed, depended on
+the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the tests' (tools/netsim.zig above
+`--timescale 1`; `--pace` / `--no-pace`).
 
-- **The server** ticks the next minute once every connection has sent `CMSYS_MINUTE_DONE` for the last one, not by
-  wall time. The kind is consumed, never relayed; it is noted when the relay reaches it, so a held group delays it
-  as it delays the messages before it. The tick waits while any SYNC is held, and comes at the end of the step,
-  after that step's relay. The ready gate (the start, the day end) ticks as before, without acknowledgements.
-- **The game's time base** runs on the game's thread from the connection on (netrec's clocked mode, tb_Deferred).
-  While the clock runs (from a `CMMSG_TIME` received to a `CMSYS_DAY_END` received) a minute is a budget of time
-  base ticks, the wall clock's count: the minute's ms at the speed level received last (cm_SpeedTicks) over the
-  tick's 14 ms, the remainders carried. Each frame (the event pump) takes one tick until the budget is used, so a
-  minute has the same frames on every machine at any speed. The first pump that finds it used queues the
-  acknowledgement (after the minute's own sends, in the send queue's order) and waits on the socket until a message
-  comes; while the budget is used up, every frame polls the network (sv_RunFrame), so that a message a SYNC waits
-  for is run even though d3_Time stands. The budget counts ticks (tb_Calls), not d3_Time, which an event's pause
-  (tb_Paused) or tb_Slow holds back.
+- **The server** ticks the next minute once every connection has sent `CMSYS_MINUTE_DONE` for the last one and,
+  paced, the minute's wall time (cm_SpeedTicks at the speed level, over TIMESCALE) has passed: everyone waits for the
+  slowest machine. The minutes keep their schedule while on time; a minute that comes a whole minute late (a machine
+  kept it) is not caught up, the next is due a minute after it. Unpaced, the minutes come as fast as the games
+  acknowledge them. The kind is consumed, never relayed; it is noted when the relay reaches it, so a held group
+  delays it as it delays the messages before it. The tick waits while any SYNC is held, and comes at the end of the
+  step, after that step's relay. The ready gate (the start, the day end) ticks as before, without acknowledgements.
+- **The game's time base** runs on the game's thread from the connection on (netrec's clocked mode, tb_Deferred) to
+  its close (net_Close, netrec_Closed: the timer runs it again, so a later single player game is as before). While
+  the clock runs (from a `CMMSG_TIME` received to a `CMSYS_DAY_END` received) a minute is a budget of time base
+  ticks, the wall clock's count: the minute's ms at the speed level received last (cm_SpeedTicks) over the tick's
+  14 ms, the remainders carried. Paced, every sync (a frame's event pump, a poll) takes the timer's ticks up to the
+  budget, so d3_Time moves with the wall clock as before and stands when the budget is used up; the ticks that come
+  while the game waits for the next minute, up to NR_CATCHUP_MS, are taken after it, so a round trip of the
+  acknowledgement that long costs the clock nothing. Unpaced, each frame takes one tick, so a minute has the same
+  frames on every machine at any speed. The budget counts ticks (tb_Calls), not d3_Time, which an event's pause
+  (tb_Paused) or tb_Slow holds back: those stand for the machine alone, as on the wall clock, and the minutes go on.
+- **The wait:** the first sync that finds the budget used queues the acknowledgement (after the minute's own sends,
+  in the send queue's order). Paced, a frame then waits on the socket at most NR_WAIT_MS and goes on: it is drawn
+  and takes the window's input while the clock stands. Unpaced, it waits until a message comes. While the budget is
+  used up every frame polls the network (sv_RunFrame), so that a message a SYNC waits for is run though d3_Time
+  stands. Sends made while waiting belong to the next minute.
+- **The input:** a paced game takes the window's input: the input is the machine's own, what it changes in the game
+  leaves the machine as messages, and the checksum logs compare what they apply. A record, a replay and an unpaced
+  game leave it out (netrec_InputOff): a replay has no input to give, and a background window's cursor would steer
+  the hover picks of a test's game.
 - **Not budgeted:** before the first minute and in the day end the server waits for the games (their END_ROUND), so
-  their ticks are the timer's, scaled by TIMESCALE as before; a poll outside a frame (a wait for an own message's
-  answer) takes none. Sends made while waiting (a frame with the budget used up) belong to the next minute.
-- **Record and replay:** the recording still holds the ticks taken at each sync ('T'): the budgeted ones follow from
-  the messages, but the day end's and the start's are the timer's. A replay with LOCKSTEP waits where the recording
-  waited (its polls until the next message are the recorded ones). NODRAW draws a frame once every
-  NR_DRAW_TICKS of d3_Time while the time base is the game thread's, so that a replay draws the frames its
-  recording drew.
-- **Measured** (the scripted 2-player run of 2900 minutes): 74 s against 116 s at TIMESCALE 20. A budgeted minute
-  costs some 17 ms: its 55 frames at about 0.3 ms each (a replay's profile: 58 % the 3D world's collection and
-  clipping, which NODRAW=3 still runs), the wait for the next minute about 1 ms. Faster minutes need cheaper frames.
+  their ticks are the timer's, scaled by TIMESCALE as before.
+- **Record and replay:** the recording holds the ticks taken at each sync ('T'): the unpaced budget's follow from the
+  messages, the paced ones, the day end's and the start's are the timer's. A replay runs with its recording's
+  NOLOCKSTEP / UNPACED (tools/netreplay.zig passes them on) and waits where the recording waited (its polls until
+  the next message are the recorded ones). NODRAW draws a frame once every NR_DRAW_TICKS of d3_Time while the time
+  base is the game thread's, so that a replay draws the frames its recording drew.
+- **Measured** (the scripted 2-player run of 2900 minutes): unpaced 74 s against 116 s at TIMESCALE 20 on the wall
+  clock. A budgeted minute costs some 17 ms: its 55 frames at about 0.3 ms each (a replay's profile: 58 % the 3D
+  world's collection and clipping, which NODRAW=3 still runs), the wait for the next minute about 1 ms. Paced at
+  TIMESCALE 1, a game minute takes 773 ms of wall time against the default speed's 770 (2 players on one PC).
+- **Open:** lockstep fixes the minute's boundary, not where in a minute another player's message lands (it comes
+  when the other machine sent it); a script line that depends on that can come out by timing. The mode is each
+  command line's: a game with NOLOCKSTEP under a lockstep server never acknowledges, and the server waits for it.
 
 ## Seams for handler side effects
 
