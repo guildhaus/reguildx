@@ -74,7 +74,7 @@ machine's (`tools/testplay_check.zig`).
 
 | Direction | Where | What |
 |---|---|---|
-| C calls Zig | `sim_c.zig` only | the `pcmd_*` exports |
+| C calls Zig | `sim_c.zig` only | the `pcmd_*` exports; `sim_MoveBuildingMoney`, `World.moveMoney` for C that every machine runs (seam B) |
 | Zig calls C | `boundary.zig`; `world.zig` for `gm_AssignBuilding`, `he_Notice` | sending a message, the trace; a building's owner, a news box |
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | A command pays | `world.zig` `World.money`, `World.moveMoney` (below) | money objects moved, made and removed in place |

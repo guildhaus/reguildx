@@ -100,6 +100,14 @@ extern int
                              (he_IsMessageKindFiltered / he_SetMessageKindFiltered) */
 extern char he_OptsPathArr
     [256]; /* 0x6fa0e0, the options INI path he_LoadMessageFilter copies from ai_OptionsFileArray */
+/* AIJOB.opts 2: this machine holds the event's active copy, the machine its message came from; the others' copies
+   are passive (4) */
+#define HE_OPT_ACTIVE 0x2
+/* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
+#define HE_STAGE_ENDED (-1)
+/* the port's gate of seam B (docs/zig-server.md): every machine runs a shared event's alloc and run handlers, so a
+   follow-up that needs local state is sent by the active copy alone */
+#define he_IsActive(e) (((e)->opts & HE_OPT_ACTIVE) != 0)
 int he_ShowNews(int pid, int from, char *text, int tflags, int news,
                 char *text2);
 /* the port's: he_ShowNews as a local output: called on every machine alike, the box only where `pid` plays (he.c) */

@@ -2369,6 +2369,9 @@ int cm_CheckCutsceneReady(G17MSG *m) {
   }
   return 0;
 }
+int cm_IsDayMaster(void) {
+  return (cm_NetFlags & CM_NET_MASTER) != 0 || !NET_ONLINE();
+}
 /* 0x4c6a20, the handler of the message types that carry no command (0 the empty slot, 3 hello, 5 group begin, 6
    group end, 7 a part of a split message): nothing to do, s->state = CM_SLOT_DONE; 1 for any other type */
 
@@ -2520,23 +2523,25 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4c6e10, handler of type 0xd: the character taker takes over the character taken (gm_TakeOverCharacter); with s,
-   a grave entry the taken one holds (gv_FindHeldEntry) is ordered buried, and s's value is the taker's record */
+   a grave entry the taken one holds (gv_FindHeldEntry) is ordered buried, and s's value is the taker's record. The
+   port's (docs/zig-server.md, seam B): every machine buries it in place (gv_Bury) where the issuer sent the order, from
+   the graveyards every machine shares; in the takeover's apply, not when the order came back */
 
 int cm_ExTakeOverCharacter(G17MSG *m, G17STAT *s) {
   AICHAR *c;
+  AIBLD *y;
+  GVENTRY *x;
   int k;
 
   k = gm_TakeOverCharacter(m->takeover.taker, m->takeover.taken);
+  if (k >= 0) {
+    c = gm_FindChar(m->takeover.taken);
+    if (gv_FindHeldEntry(c, &y, &x) != 0) /* y the graveyard building, x the entry (gv.h GVENTRY, its size first) */
+      gv_Bury(c, y, x->size, (unsigned char)gv_EntryIndex(y->yard, x));
+  }
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     if (k >= 0) {
-      AIBLD *y;
-      GVENTRY *x;
-
-      c = gm_FindChar(m->takeover.taken);
-      if (gv_FindHeldEntry(c, &y, &x) !=
-          0) /* y the graveyard building, x the entry (gv.h GVENTRY, its size first) */
-        gv_OrderBury(c, y, x->size, (unsigned char)gv_EntryIndex(y->yard, x));
       s->kind = 1;
       s->ref = &ai_Chars[k];
     } else {
@@ -3663,7 +3668,7 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
    alike, the counter is shared); a culprit of kind 6 counts mission event
    0x17; without a place the victim's building (bld2, else bld) is it; the culprit's grid cells around the place get
    an amount (ord_AddGridAmount); every job 0x18 about the culprit gets the evidence, its character told (with a
-   state); the state 1, kind 6, the record; -1 when ai_Crimes is full */
+   state; the port's: on every machine, a he_Notice); the state 1, kind 6, the record; -1 when ai_Crimes is full */
 
 int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
   char buf[0x200];
@@ -3714,11 +3719,9 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
       if (j->spyingVictim == ai_Crimes[slot].culprit) {
         if (gv_AddEvidence(rec->id, ai_Chars[j->chr].netId) == 0)
           break;
-        if (s != 0) {
-          c = gm_FindChar(j->spyingVictim);
-          if (c != 0)
-            ai_NotifyPlayerOfChar(c, &ai_Chars[j->chr]);
-        }
+        c = gm_FindChar(j->spyingVictim);
+        if (c != 0)
+          ai_NotifyPlayerOfChar(c, &ai_Chars[j->chr]);
       }
     }
     if (s != 0) {
@@ -5568,10 +5571,10 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     }
     if (j >= 4)
       return 1;
-    if (s != 0) {
+    if (s != 0)
       s->state = CM_SLOT_DONE;
+    if (cm_IsIssuer(s)) /* seam B: its news boxes with a quick jump have no notice form yet */
       he_StammtischCommand(m->table.op, b, q, m->table.charId);
-    }
     q->seats[j] = m->table.charId;
     return 0;
   }
@@ -5588,10 +5591,10 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     }
     if (j >= 4)
       return 1;
-    if (s != 0) {
+    if (s != 0)
       s->state = CM_SLOT_DONE;
+    if (cm_IsIssuer(s)) /* seam B: its news boxes with a quick jump have no notice form yet */
       he_StammtischCommand(m->table.op, b, q, m->table.charId);
-    }
     q->seats[j] = -1;
     return 0;
   }
@@ -5608,10 +5611,10 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     q = gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
-    if (s != 0) {
+    if (s != 0)
       s->state = CM_SLOT_DONE;
+    if (cm_IsIssuer(s)) /* seam B: its news boxes with a quick jump have no notice form yet */
       he_StammtischCommand(m->table.op, b, q, m->table.charId);
-    }
     for (j = 0; j < 4; j++) {
       if (q->seats[j] == m->table.charId)
         q->seats[j] = -1;

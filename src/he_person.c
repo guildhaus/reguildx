@@ -773,7 +773,7 @@ void he_RunThreat(AIJOB *e) {
     return;
   }
   if (e->stage == 0) {
-    if ((e->opts & 2) != 0) {
+    if (he_IsActive(e)) {
       txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_ENDE, a->id);
       he_ShowNews(b->netId, -1, buf, 0, 0x5fa, (char *)0);
     }
@@ -1303,7 +1303,7 @@ void he_AllocCourtship(AIJOB *e) {
   AIJOB *r;
 
   e->stage = 0;
-  if ((e->opts & 2) == 0)
+  if (!he_IsActive(e))
     return;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
@@ -1373,7 +1373,7 @@ void he_RunCourtship(AIJOB *e) {
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
   if (e->stage == -1 || e->stage == -2) {
-    if (e->opts & 2) {
+    if (he_IsActive(e)) {
       if (b != 0 && (b->flags1c8 & AI_CHF_COURTING) && a == 0)
         cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
       else if (a != 0 && (a->flags1c8 & AI_CHF_COURTING) && b == 0)
@@ -1887,7 +1887,7 @@ void he_RunPatrol(AIJOB *e) {
 
 void he_AllocRaid(AIJOB *e) {
 
-  if ((e->opts & 2) != 0) {
+  if (he_IsActive(e)) {
     if (gm_BuildQuery(1, 1, e->raidTarget) == 0) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 0, 1);
@@ -1923,7 +1923,7 @@ void he_RunRaid(AIJOB *e) {
   int leaving = 0, idle;
 
   if (e->stage == -2) {
-    if ((e->opts & 2) == 0) {
+    if (!he_IsActive(e)) {
       he_FreeEvent(e);
       return;
     }
@@ -1961,7 +1961,7 @@ void he_RunRaid(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(2, e);
     return;
   case 1:
-    if ((e->opts & 2) == 0)
+    if (!he_IsActive(e))
       return;
     home = gm_BuildQuery(1, 1, e->raidStart);
     if (home == 0) {
@@ -2010,7 +2010,7 @@ void he_RunRaid(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(2, e);
     return;
   case 3:
-    if ((e->opts & 2) == 0)
+    if (!he_IsActive(e))
       return;
     b = gm_BuildQuery(1, 1, e->raidTarget);
     c = &ai_Chars[b->owner];
@@ -2117,7 +2117,7 @@ void he_RunRaid(AIJOB *e) {
     e->stage = 1;
     return;
   case -1:
-    if (e->opts & 2) {
+    if (he_IsActive(e)) {
       home = gm_BuildQuery(1, 1, e->raidStart);
       o = gm_GetGebaeudeHauptraum(home);
       for (i = 0; i < 8; i++) {
@@ -2151,7 +2151,7 @@ void he_AllocBlackmail(AIJOB *e) {
 
   e->end = ai_Time_rec;
   e->stage = 2;
-  if ((e->opts & 2) == 0)
+  if (!he_IsActive(e))
     return;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
@@ -2211,7 +2211,7 @@ void he_RunBlackmail(AIJOB *e) {
 
   switch (e->stage) {
   case 2:
-    if ((e->opts & 2) == 0)
+    if (!he_IsActive(e))
       return;
     a = gm_FindChar(e->partner1);
     if (a != 0)
@@ -2250,7 +2250,7 @@ void he_RunBlackmail(AIJOB *e) {
     return;
   case -1:
   case -2:
-    if (e->opts & 2) {
+    if (he_IsActive(e)) {
       a = gm_FindChar(e->partner1);
       if (a != 0)
         cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
@@ -2421,7 +2421,7 @@ void he_AllocInsult(AIJOB *e) {
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = 6;
   e->end.min = 0x1e;
-  if ((e->opts & 2) == 0)
+  if (!he_IsActive(e))
     return;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
@@ -2517,7 +2517,7 @@ void he_RunInsult(AIJOB *e) {
   e->exSlot = -1;
   switch (e->stage) {
   case 2:
-    if ((e->opts & 2) == 0)
+    if (!he_IsActive(e))
       return;
     a = gm_FindChar(e->partner1);
     b = gm_FindChar(e->partner2);
@@ -2547,7 +2547,7 @@ void he_RunInsult(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(-1, e);
     return;
   case 1:
-    if ((e->opts & 2) == 0)
+    if (!he_IsActive(e))
       return;
     a = gm_FindChar(e->partner1);
     b = gm_FindChar(e->partner2);
@@ -2561,7 +2561,7 @@ void he_RunInsult(AIJOB *e) {
     return;
   case -2:
   case -1:
-    if (e->opts & 2) {
+    if (he_IsActive(e)) {
       a = gm_FindChar(e->partner1);
       b = gm_FindChar(e->partner2);
       if (a != 0)
@@ -2639,7 +2639,7 @@ void he_AllocIntimidate(AIJOB *e) {
   if ((e->opts & 4) == 0) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0x18, 0, 0);
-    if ((e->opts & 2) != 0) {
+    if (he_IsActive(e)) {
       b = gm_FindChar(e->partner2);
       a = gm_FindChar(e->partner1);
       if (a == 0 || b == 0) {
@@ -2678,7 +2678,7 @@ void he_RunIntimidate(AIJOB *e) {
   if (st >= 0) {
     if (st != 0)
       return;
-    if ((e->opts & 2) == 0)
+    if (!he_IsActive(e))
       return;
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
@@ -3114,7 +3114,7 @@ void he_RunPreventEscort(AIJOB *e) {
   if (st >= 0) {
     if (st != 0)
       return;
-    if ((e->opts & 2) == 0)
+    if (!he_IsActive(e))
       return;
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
@@ -3288,9 +3288,11 @@ void he_RunOffspring(AIJOB *e) {
 }
 /* 0x5493a0, the alloc handler of the trial event (type 0x5e, the run handler 0x549430): it looks for another
    running 0x5e event of its player (he_FindEvent (2, 0, 0x5e, 2, chr), skipping itself); none: the event starts
-   in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed). The port's: posted
-   by the active copy only (opts 2): the event is on every machine (message flags 0x12) and this handler runs on each,
-   so every machine posted it, and a late copy of the start could set a running trial back to stage 0 and 0 rounds */
+   in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed). The port's: no post
+   (docs/zig-server.md, seam B): the event is on every machine (message flags 0x12) and this handler runs on each, so
+   each sets the stage the post would have (cm_ExSetHE: the stage, the times and the block as this copy has them).
+   Every machine posted it in the original, and a late copy could set a running trial back to stage 0 and 0 rounds;
+   the end now frees the event at the next minute on every machine, not once its post came back */
 
 void he_StartApprenticeship(AIJOB *e) {
   AIJOB *found = he_FindEvent(2, 0, HE_BERUFSAUSBILDUNG, 2, e->chr);
@@ -3301,16 +3303,13 @@ void he_StartApprenticeship(AIJOB *e) {
         found = he_NextEvent();
       } else {
         e->end = ai_Time_rec;
-        if (e->opts & 2)
-          e->exSlot = cm_SendExSetHE(-1, e);
+        e->stage = HE_STAGE_ENDED;
         return;
       }
     } while (found != 0);
   }
   e->stage = 0;
   e->trialRounds = 0;
-  if (e->opts & 2)
-    e->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x549430, a Ghidra miss (disassembled): the run handler of the trial event 0x5e (the character e->chr's trial
    with the teacher, a character found by its netId): stage -2 / -1 frees it; nothing while it is not started or
@@ -3378,7 +3377,8 @@ void he_RunApprenticeship(AIJOB *e) {
 /* 0x5496f0, the alloc handler of the next trial step event (type 0x5f, the run handler 0x549770), like the
    trial's own alloc handler 0x5493a0 without the posting: it looks for another running 0x5f event of its player
    (he_FindEvent (2, 0, 0x5f, 2, chr), skipping itself); none: the event starts in state 0 with its step count
-   cleared, else it ends at the clock now (the port's: posted by the active copy only, as he_StartApprenticeship) */
+   cleared, else it ends at the clock now (posted as failed; the port's: no post, the stage set on every machine, as
+   he_StartApprenticeship) */
 
 void he_StartUniversity(AIJOB *e) {
   AIJOB *found = he_FindEvent(2, 0, HE_UNI, 2, e->chr);
@@ -3389,8 +3389,7 @@ void he_StartUniversity(AIJOB *e) {
         found = he_NextEvent();
       } else {
         e->end = ai_Time_rec;
-        if (e->opts & 2)
-          e->exSlot = cm_SendExSetHE(-1, e);
+        e->stage = HE_STAGE_ENDED;
         return;
       }
     } while (found != 0);
@@ -3653,7 +3652,7 @@ void he_RunPlague(AIJOB *e) {
   char text[0x200];
 
   if (e->stage == -1 || e->stage == -2) {
-    if (e->opts & 2) {
+    if (he_IsActive(e)) {
       carrier = p->plagueCarriers;
       for (i = 4; i != 0; i--) {
         c = gm_FindChar(*carrier);
@@ -4154,7 +4153,7 @@ void he_RunProtection(AIJOB *e) {
   b = gm_BuildQuery(1, 1, e->protectionVictim);
   c = gm_FindChar(e->protectionCollector);
   if (e->stage == -1 || e->stage == -2) {
-    if (b != 0 && (e->opts & 2) != 0)
+    if (b != 0 && he_IsActive(e))
       cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x100);
     he_FreeEvent(e);
     return;
@@ -5282,7 +5281,7 @@ void he_RunBard(AIJOB *e) {
     e->stage = 3;
     return;
   case 3:
-    if ((e->opts & 2) != 0) {
+    if (he_IsActive(e)) {
       for (i = 0; i < 768; i++) {
         if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_BARD_SONG) != 0)
           cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BARD_SONG);
@@ -5296,7 +5295,7 @@ void he_RunBard(AIJOB *e) {
       he_FreeGfxInfo(e->gfx);
       e->gfx = 0;
     }
-    if ((e->opts & 2) != 0)
+    if (he_IsActive(e))
       e->exSlot = cm_SendExSetHE(0, e);
     e->exSlot = -1;
     return;
@@ -5815,7 +5814,7 @@ void he_RunDarkCorner(AIJOB *e) {
   float skill;
 
   if (e->stage == -1 || e->stage == -2) {
-    if ((e->opts & 2) != 0) {
+    if (he_IsActive(e)) {
       c = gm_FindChar(d->darkCornerCarrier);
       if (c != 0) {
         cm_SendChrStop(c->netId);

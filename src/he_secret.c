@@ -354,7 +354,7 @@ void he_RunSecretRoom(AIJOB *e) {
   } kinds;
 
   if (e->stage == -1 || e->stage == -2) {
-    if (e->opts & 2) {
+    if (he_IsActive(e)) {
       if (gm_FindChar(s->secretRoomAgent) != 0)
         cm_SendKillCharacter(s->secretRoomAgent, 1);
       if (e->stage == -1)
@@ -617,12 +617,15 @@ void he_AllocDomizilEvent(AIJOB *e) {
 }
 /* 0x56f0b0, the run of the domicile event 0x9b: any stage but 0 frees; stage 0 sends the text 0x4035 with the news
    0x5fb (its second text "_NACHRICHTEN_DOMIZIL_11") to the character partner1 when it exists, and the text 0x4036 with the
-   news 0x5fa to the character partner2 when it exists (the first character's id as its argument), then frees */
+   news 0x5fa to the character partner2 when it exists (the first character's id as its argument), then frees.
+   The port's: the news from the active copy only (seam B), where every copy sent it: a passive copy runs before
+   the start's post comes (its alloc sets no end), at another point of the message order on each machine, so no
+   he_Notice */
 void he_RunDomizilEvent(AIJOB *e) {
   char text[0x100];
   AICHAR *c, *c2;
 
-  if (e->stage == 0) {
+  if (e->stage == 0 && he_IsActive(e)) {
     c = gm_FindChar(e->partner1);
     c2 = gm_FindChar(e->partner2);
     if (c != 0) {

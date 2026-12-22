@@ -151,6 +151,14 @@ copies alike, so the checksum logs cannot catch them.
 - **B. A handler never sends.** A follow-up that can be computed from shared state is written in the same apply on
   every machine. One that needs local state (scene positions, a fight cell) is sent by exactly one named machine,
   through named gates such as `cm_IsIssuer(s)` / `he_IsActive(e)` instead of a bare `s != 0` / `opts & 2`.
+  The gates (done): cm.h `cm_IsIssuer(s)` (the machine that issued the message being applied), he.h `he_IsActive(e)`
+  (the machine holding the event's active copy, `HE_OPT_ACTIVE`; every `opts & 2` test is it now), cm.h
+  `cm_IsDayMaster()` (the day's master, or offline, for the day end's steps), and ai.h's local AI gates
+  (`ai_IsLocalMaster`, `ai_IsLocalJob`, `ai_IsLocalWorker`, `ai_CanAct`). Writes in place of a send: the field or
+  record itself, `gv_Bury` (a grave order 0), the office message's `amt_ExecuteOfficeMessage`, and money through
+  `sim_MoveBuildingMoney` (pcmd.h, Zig's `World.moveMoney`). A passive copy whose run falls on a local draw or on
+  its own clock runs at another point of the message order on each machine: what it would send goes from the active
+  copy, never in place and never as a `he_Notice`, which counts an event id.
 - **C. Event field commands.** Contested event fields change by player commands (`CMSYS_PLAYER_CMD`, issued by the
   event's active copy), compare-and-set: the first in the server's order wins. Whole-record SetHE posts become
   field-level commands. The first is watch_bind (he_DetectAttack): the attacker picks the watch from its local view,

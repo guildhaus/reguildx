@@ -7446,7 +7446,9 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
    news 0x1bc9 (_NACHRICHTEN_HS_37, the good's name text), the good 0x178 clears the flag 0x20 of its building's
    word 0x5a, and a character that can act (ai_CanAct) and is not of kind 7 sells it (one, cm_SendExSellObject);
    a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on. The port's: every
-   machine runs it (cm_ExTime) and told its own player; now every human player's news is a he_Notice */
+   machine runs it (cm_ExTime) and told its own player; now every human player's news is a he_Notice, and every
+   machine clears the flag 0x20 itself, where each sent it (docs/zig-server.md, seam B). The sale stays sent, by the
+   machine that runs the character (ai_CanAct) */
 
 void lc_UpdateGoodsReserves(void) {
   char text[0x400];
@@ -7487,7 +7489,7 @@ void lc_UpdateGoodsReserves(void) {
           if (o->id == ob_UNKENDUNK) {
             bld = gm_BuildQuery(1, 1, o->good.placeBldId);
             if (bld != 0)
-              cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x20);
+              bld->flags5a &= ~AIBLD_FL_UNKENDUNK;
           }
           if (ai_CanAct(&ai_Chars[i]) && ai_Chars[i].kind != AICHAR_NETPLAYER)
             cm_SendExSellObject(-1, o->ownerId, o->id, 1, ai_OwnPlayer, 0);

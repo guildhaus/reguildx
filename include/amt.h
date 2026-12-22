@@ -117,6 +117,10 @@ void amt_ElectDeputies(void);                     /* 0x4e88a0 */
 void amt_ElectKind22(void);                       /* 0x4e8c20 */
 
 void amt_CalcZuenfte(unsigned int kind);     /* 0x4e8dc0 */
+/* the town offices amt_CalcZuenfte fills, the mayors of the four towns */
+#define AMT_TOWN_OFFICE_FIRST 0x1e
+#define AMT_TOWN_OFFICE_LAST 0x21
+void amt_RecalcTownOffices(void); /* the port's: amt_CalcZuenfte in place on every machine under HE_VERZOEGERUNG */
 void amt_CheckOffices(void);                 /* 0x4e9260 */
 int amt_HasTownObject(int k);                /* 0x4e9400 */
 int amt_MayorBonusStep(struct AICHAR *c);    /* 0x4e94a0 */

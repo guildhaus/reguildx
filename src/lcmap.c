@@ -1530,7 +1530,8 @@ void ai_ShowCharacterNews(AICHAR *cRec, char *text) {
 }
 /* 0x5a9170, tells a player character about another character (74 B): for a kind 6 / 7 character the text 0x20c6
    with the other character's id, shown to its netId (event 0x5fa, the second text "_NACHRICHTEN_HS_46"); called by
-   cm_ExAddStraftat with the culprit and the character to tell */
+   cm_ExAddStraftat with the culprit and the character to tell. The port's: a he_Notice, the handler runs it on
+   every machine, where its issuer sent the news (docs/zig-server.md, seams A and B) */
 
 void ai_NotifyPlayerOfChar(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;
@@ -1540,7 +1541,7 @@ void ai_NotifyPlayerOfChar(AICHAR *cRec, AICHAR *pRec) {
   p = pRec;
   if (AICHAR_IS_HUMAN(p->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_SPIONAGE, c->id);
-    he_ShowNews(p->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_HS_46");
+    he_Notice(p->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_HS_46");
   }
 }
 /* 0x5a91c0, the plague news to every player character (91 B): a random 0 .. 2 picks the news text 0x20c7 + r and

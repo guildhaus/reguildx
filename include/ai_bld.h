@@ -25,7 +25,9 @@ typedef struct
 #define AI_WORK_ORDERS 4           /* the checkboxes, one a flag from AI_WORK_ORDER_ACTIVE on */
 /* marks of a building's works (AIBLD.flags5a), each set and cleared by messages of its event's machine */
 #define AIBLD_FL_UNBUILT 0x1  /* under construction until the building event clears it (he_b.c) */
+#define AIBLD_FL_FOR_SALE 0x2 /* up for sale (he_AllocTheft .. the sale, cm.c cm_CheckOwnership's test) */
 #define AIBLD_FL_REPAIR 0x4   /* under repair (he_AllocRepair .. he_RunRepair) */
+#define AIBLD_FL_UNKENDUNK 0x20 /* ob_UNKENDUNK laid out (usegood.c), halves the production (he_b.c) while it works */
 #define AIBLD_FL_UPGRADE 0x40 /* being upgraded (he_AllocUpgrade .. he_RunUpgrade) */
 typedef struct
     ORDCREDIT { /* 12 bytes, a credit offer of a bank (gm_GetCreditOffers) */

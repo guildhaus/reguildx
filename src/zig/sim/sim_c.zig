@@ -162,6 +162,19 @@ export fn pcmd_TownBuyout(bld: ?*boundary.CBuilding) callconv(.c) c_int {
     return issue(.{ .town_buyout = .{ .building = b.id() } });
 }
 
+/// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
+/// from there (docs/zig-server.md, seam B): from the building's objects to the inventory of the character `to` (an
+/// index of ai_Chars). 0: moved, -1: refused, nothing changed.
+export fn sim_MoveBuildingMoney(bld: ?*boundary.CBuilding, to: c_int, amount: c_int) callconv(.c) c_int {
+    const w = world.World.game();
+    const payer: world.MoneyHolder = .{ .building = .{ .raw = bld orelse return -1 } };
+    const at = std.math.cast(u16, to) orelse return -1;
+    const payee = w.inventory(@fromBackingInt(at)) orelse return -1;
+    const n = world.Money.fromInt(amount) orelse return -1;
+    w.moveMoney(payer, payee, n) catch return -1;
+    return 0;
+}
+
 /// Sends the command as this machine's player's: the send slot, -1 before a game.
 fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;

@@ -224,6 +224,7 @@ void gv_FreeGraveyard(int *g);             /* 0x4f0180 */
 int gv_OrderBury(struct AICHAR *ch, struct AIBLD *o, int v,
                  int b);      /* 0x4f01d0 */
 int gv_BuryCharacter(int *p); /* 0x4f0240 */
+int gv_Bury(struct AICHAR *ch, struct AIBLD *o, int v, int b); /* the port's: gv_OrderBury applied in place */
 int gv_OrderReserveGrave(struct AICHAR *c, struct AIBLD *o, int size,
                          short years, int price); /* 0x4f0430 */
 int gv_ReserveGrave(GVORDER *m);                  /* 0x4f0490 */

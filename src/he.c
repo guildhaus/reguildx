@@ -2241,7 +2241,7 @@ void he_PostEventA6(void) {
 
 void he_EndEventNow(AIJOB *r) {
   r->end = ai_Time_rec;
-  if ((r->opts & 2) != 0)
+  if (he_IsActive(r))
     cm_SendExSetHE(-1, r);
 }
 /* the port's: posts the event e with the stage key and its end at the clock now (cm_SendExSetHE) and returns the

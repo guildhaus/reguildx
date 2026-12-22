@@ -934,8 +934,10 @@ void he_RunTrialScene(AIJOB *e) {
     if (grp != 0) {
       ch = &ai_Chars[bld->owner];
       txt_Format(text, TXT_MN_THEATERSTUECK_BEGINNT, bld);
-      he_MessageBoxQuickjump(ch->netId, ch->netId, text, 0, 0x5fc, bld->id,
-                             grp->objId, "", "");
+      /* the port's: from the active copy only (seam B), where every copy sent the box; a passive copy has no end
+         of its own (the alloc returns on opts 4), so the copies run at different points of the message order */
+      if (he_IsActive(e))
+        he_MessageBoxQuickjump(ch->netId, ch->netId, text, 0, 0x5fc, bld->id, grp->objId, "", "");
       sc = d3_CurrentScene;
       sc2 = init_ObjectSceneUniverse(grp);
       d3if_SelectScene(sc2, 1);

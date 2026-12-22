@@ -415,12 +415,13 @@ void ai_UpdateCharacters(void) {
             (c->kind == AICHAR_COMPUTER ||
              (((unsigned char)c->id ^ (unsigned char)ai_Time_rec.hour) & 1) == 0))
           ai_MasterUpdate(c);
-        if ((ai_CanAct(c) && c->v024 != 0) || (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) != 0) {
+        /* the port's (docs/zig-server.md, seam B): decayed in place on every machine, where the original sent the
+           delta from each machine ai_CanAct picks (the character's own one and the one its netId falls to) and,
+           for a historical character, from every machine; the walk is shared (ai_UpdateInfo is saved) */
+        if (c->v024 != 0) {
           whole = c->v024;
           whole = -whole - (int)(whole * -0.89f);
-          cm_BeginFieldBlock(c, c->netId);
-          cm_AddFieldValues(4, 1, 0x24, &whole);
-          cm_SendFieldDeltas();
+          c->v024 += whole;
         }
       }
       idx = (idx + 1) % 0x300;

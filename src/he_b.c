@@ -1669,7 +1669,7 @@ void he_RunConstruction(AIJOB *e) {
   case 0:
     if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
       break;
-    if (!(e->opts & 2))
+    if (!he_IsActive(e))
       break;
     if (c->constructPayer != ai_PlayerChar->netId) {
       ch = gm_FindChar(c->constructPayer);
@@ -1700,7 +1700,7 @@ void he_RunConstruction(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(e->stage + 1, e);
     return;
   case 2:
-    if (!(e->opts & 2))
+    if (!he_IsActive(e))
       break;
     c->constructSlot = cm_SendCreateBuilding((unsigned char)c->constructBldType,
                                         c->constructPayer, 0, 1);
@@ -1888,7 +1888,7 @@ void he_RunConstruction(AIJOB *e) {
     if (d3_CurrentScene == 0) {
       if (c->constructStage <= c->constructStages)
         he_ShowConstruction(e);
-      if (c->constructStage == 2 && (e->opts & 2)) {
+      if (c->constructStage == 2 && he_IsActive(e)) {
         memset(u.msg, 0, sizeof(u.msg));
         cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
       }
@@ -1945,7 +1945,7 @@ void he_RunConstruction(AIJOB *e) {
         }
       }
       rd_BuildRoad(bld->object, bld->type);
-      if (e->opts & 2) {
+      if (he_IsActive(e)) {
         cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0, 1);
         if (bld->type >= 4 && bld->type <= 7) {
           AITIME now;
@@ -2011,7 +2011,7 @@ void he_RunConstruction(AIJOB *e) {
     }
     c->constructStage = c->constructStages + 1;
     he_ShowConstruction(e);
-    if ((e->opts & 2) && bld != 0) {
+    if (he_IsActive(e) && bld != 0) {
       cm_SendBuildingDestroyed(bld->id);
       memset(u.msg, 0, sizeof(u.msg));
       cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);

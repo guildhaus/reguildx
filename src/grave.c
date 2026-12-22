@@ -615,20 +615,35 @@ void gv_FreeGraveyard(int *g) {
 }
 /* 0x4f01d0, the message 0x4c60b0 type 0 (graveyard id +4 of g, object id +1 of o, value v, byte b); -1 when g or o is 0 or b is -1 */
 
+static int gv_BuryOrder(GVORDER *m, AICHAR *ch, AIBLD *bld, int v, int b) {
+  if (ch == 0 || bld == 0 || b == -1)
+    return 0;
+  m->chr = ch->netId;
+  m->type = 0;
+  m->bld = bld->id;
+  m->entry = (unsigned char)b;
+  m->size = v;
+  m->years = 0;
+  m->price = 0;
+  return 1;
+}
+
 int gv_OrderBury(AICHAR *ch, AIBLD *bld, int v, int b) {
   GVORDER m;
 
-  if (ch != 0 && bld != 0 && b != -1) {
-    m.chr = ch->netId;
-    m.type = 0;
-    m.bld = bld->id;
-    m.entry = (unsigned char)b;
-    m.size = v;
-    m.years = 0;
-    m.price = 0;
-    return cm_SendGraveOrder(&m);
-  }
-  return -1;
+  if (gv_BuryOrder(&m, ch, bld, v, b) == 0)
+    return -1;
+  return cm_SendGraveOrder(&m);
+}
+/* the port's: gv_OrderBury's burial applied in place by code that every machine runs alike, where the original sent
+   it (docs/zig-server.md, seam B); gv_BuryCharacter's result, -1 as gv_OrderBury's */
+
+int gv_Bury(AICHAR *ch, AIBLD *bld, int v, int b) {
+  GVORDER m;
+
+  if (gv_BuryOrder(&m, ch, bld, v, b) == 0)
+    return -1;
+  return gv_BuryCharacter((int *)&m);
 }
 /* 0x4f0240, graveyard order (p: +4 the character, +8 the graveyard building, +0xc the grave size, +0x10 the entry): buries
    the dead character in the graves of that entry, in the first free grave or else the one buried longest ago (GVGRAVE.year):

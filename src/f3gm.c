@@ -1295,6 +1295,8 @@ void gm_EndDayIncomes(unsigned flags) {
     if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
       ai_lpBuildings[i].loot = 0;
   }
+  if ((flags & 1) && !NET_ONLINE())
+    amt_RecalcTownOffices(); /* online every machine does it in gm_DayIncomesArrived */
 }
 /* the port's: the day end's clears of the incomes in a network game, at one place of the message stream. Each machine
    cleared wage, spent198 and the buildings' roundIncome / loot itself, the master after a second of its day steps
@@ -1314,7 +1316,8 @@ void gm_SendDayIncomes(void) {
 }
 
 /* the port's: the handler of CMSYS_DAY_INCOMES (cm_ExSysMessage): a client runs its gm_EndDayIncomes (2) (the income
-   history) now, then every machine clears what the day end clears */
+   history) now, then every machine clears what the day end clears and recalculates the town offices under
+   HE_VERZOEGERUNG (amt_RecalcTownOffices) */
 void gm_DayIncomesArrived(void) {
   int i;
 
@@ -1331,6 +1334,7 @@ void gm_DayIncomesArrived(void) {
     if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
       ai_lpBuildings[i].loot = 0;
   }
+  amt_RecalcTownOffices();
 }
 /* 0x4fad60, finds the richest character (the highest gm_GetWorth of the used records of kind < 10 that are alive),
    searching again only when the cached one is gone or the game year has advanced; out: its id (-1 when none) and
