@@ -69,6 +69,15 @@ void netrec_Sent(const void *msg);
 
 /* the frame's sync point (sdl3_PumpEvents): the game's thread takes the time base's ticks (see above) */
 void netrec_Pump(void);
+/* The port's LOCKSTEP (docs/zig-server.md): the time base runs on the game's thread from the connection on, as in
+   a record, and while the server's clock runs (a CMMSG_TIME received, until a CMSYS_DAY_END) a game minute is a
+   budget of ticks, as many as the wall clock gives it at the speed level received last; each frame takes one. The
+   first frame that finds the budget used queues CMSYS_MINUTE_DONE and waits on the socket until any message comes;
+   the server ticks the next minute once every game has sent its. Outside the budget (the start, the day end, where
+   the server waits for the games) the ticks are the timer's. A test and replay mode: the window's input is left out
+   as in a record (netrec_Clocked). Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that
+   the messages that came while it waited run (a SYNC another machine waits for) though d3_Time stands */
+int netrec_Waiting(void);
 /* nonzero while a record or replay runs the time base (from the connection on): the window's input is left out */
 int netrec_Clocked(void);
 /* the clock for a seed of this copy's own (timeGetTime()); seeded (SEED=, a record or replay) a value of the seed
@@ -89,11 +98,17 @@ void netrec_Send(void);
    the drawing sets), 3 the 3D world's drawing too (d3_Render still collects and clips the frame's objects: their
    surfaces, boxes and dirty bits are read by the game; a try that left out all of d3_Render went another way). The
    window's events are pumped every frame as before. NODRAW works in a live game too (tools/netsim.zig --timescale).
+   While the time base runs on the game's thread (a record, a replay, LOCKSTEP) the frame drawn is one every
+   NR_DRAW_TICKS of d3_Time instead, so that a replay draws the frames its recording drew (a frame's drawing changes
+   what the game reads, the 2D animations' state).
 
    The random draws whose count follows the frames (the rendering's, the ambient animals', the sound's) take their
    own generator (rng_PresRand, rng.h): on rand(), which the copy's own AI draws from too, a replay, which runs other
    frames than its recording, took other numbers and its AI decided otherwise. */
 #define NR_DRAW_MS 2000
+/* by d3_Time: as often as NR_DRAW_MS at netsim's default TIMESCALE (tb.h's TB_TICK_MS) */
+#define NR_DRAW_SCALE 20
+#define NR_DRAW_TICKS (NR_DRAW_MS * NR_DRAW_SCALE / TB_TICK_MS)
 /* nonzero when the frame draws the part of the given level (1 the present, 2 the 2D drawing, 3 the 3D world) */
 int netrec_Draws(int level);
 

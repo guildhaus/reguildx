@@ -302,6 +302,21 @@ void net_Close(void) {
   WSACleanup();
   net_WSAStarted = 0;
 }
+#define NET_MS_PER_S 1000
+#define NET_US_PER_MS 1000
+
+int net_WaitReadable(unsigned int ms) {
+  fd_set fds;
+  struct timeval tv;
+
+  if (net_Conn_rec.s == INVALID_SOCKET)
+    return 1;
+  FD_ZERO(&fds);
+  FD_SET(net_Conn_rec.s, &fds);
+  tv.tv_sec = ms / NET_MS_PER_S;
+  tv.tv_usec = ms % NET_MS_PER_S * NET_US_PER_MS;
+  return select(1, &fds, NULL, NULL, &tv) != 0;
+}
 /* 0x424c80, reads the current packet from the connection (first the 3-byte header in pieces, then the rest), counts it, checks the sequence (a gap logs "Lost a Command" and resyncs net_SequenceVar; the last sent Sync's count cm_LastSyncCount is tolerated) and hands the packet to net_Count; returns 1 when the connection is lost (EOF / error with Close), else 0 */
 
 int net_Recv(void) {

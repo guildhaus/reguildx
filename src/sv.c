@@ -7564,7 +7564,8 @@ l64:
         sv_Advancing != 0)
       sv_PopRequest = 1;
   }
-  if ((mask & 0x20000) != 0 && (unsigned)d3_Time > (unsigned)cm_nStepNextNet) {
+  /* the port's LOCKSTEP: polls while the minute's ticks are used up (netrec.h) */
+  if ((mask & 0x20000) != 0 && ((unsigned)d3_Time > (unsigned)cm_nStepNextNet || netrec_Waiting())) {
     cm_FlushSendQueue();
     cm_ReceiveMessages();
     cm_ExecCommands();

@@ -396,7 +396,7 @@ int main_Init(void) {
   sprintf(dir, "%sgamedata\\Screenshots", (char *)main_GfxPath);
   CreateDirectoryA(dir, 0);
   vfs_Init((char *)main_GfxPath, 0);
-  tb_Init(0xe, 0);
+  tb_Init(TB_TICK_MS, 0);
   return 1;
 }
 /* 0x531c20, the engine shutdown (the low level parts) */
@@ -4822,19 +4822,25 @@ void main_CreateStartCouple(void) {
    Without it the lobby takes the game for 0 players, finds them all ready at once and leaves before it is shown;
    the client then waits for a save game that never comes. Listens for the hosts' announcements as the search
    window does (udp_FindServers) and takes main_NetHost's, or the only one found: a host on this PC announces
-   from its network address, not 127.0.0.1. A new game only (a saved one also needs the menu's cm_JoinChar). */
+   from its network address, not 127.0.0.1. A new game only (a saved one also needs the menu's cm_JoinChar). The
+   scan is repeated until it finds the game or MAIN_FIND_GAME_MS of wall time passed: a host's server that did not
+   announce yet (a busy PC, a high TIMESCALE) made a single scan find none, and the client then waited forever. */
+#define MAIN_FIND_GAME_MS 20000
 static void main_FindDirectGame(void) {
   UDPSERVER recs[8];
   int n, i, pick = -1;
+  DWORD start = GetTickCount();
 
-  /* the host announces every 3 s, TIMESCALE times as often (src/zig/server/session.zig announce_ms) */
-  n = udp_FindServers(UDP_PORT, (UDP_SCAN_MS + 1000) / sdl3_TimeScale, recs, 8);
-  for (i = 0; i < n; i++) {
-    if (strcmp(recs[i].ip, main_NetHost) == 0)
-      pick = i;
-  }
-  if (pick < 0 && n == 1)
-    pick = 0;
+  do {
+    /* the host announces every 3 s, TIMESCALE times as often (src/zig/server/session.zig announce_ms) */
+    n = udp_FindServers(UDP_PORT, (UDP_SCAN_MS + 1000) / sdl3_TimeScale, recs, 8);
+    for (i = 0; i < n; i++) {
+      if (strcmp(recs[i].ip, main_NetHost) == 0)
+        pick = i;
+    }
+    if (pick < 0 && n == 1)
+      pick = 0;
+  } while (pick < 0 && GetTickCount() - start < MAIN_FIND_GAME_MS);
   if (pick >= 0 && recs[pick].flags == UDP_GAME_NEW)
     memcpy(&cm_GameNet, &recs[pick], sizeof(cm_GameNet));
   netsum_Trace("join: %d announcement(s), took %d (%s, %d players)", n, pick, pick >= 0 ? recs[pick].ip : "-",

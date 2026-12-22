@@ -134,6 +134,8 @@ pub const Sys = enum(u8) {
     net_player = 7,
     sync = 14,
     speed = 18,
+    /// the port's LOCKSTEP: the sender used the last minute's time (session.zig)
+    minute_done = 0x42,
     _,
 };
 

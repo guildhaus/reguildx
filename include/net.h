@@ -59,5 +59,8 @@ unsigned int net_Connect(char *host, int port); /* 0x424990, the SOCKET */
 void net_Close(void);                           /* 0x424c30 */
 int net_Recv(void); /* 0x424c80, 1 = connection lost */
 int net_Send(void); /* 0x424e70, 1 = connection lost */
+/* the port's: waits up to ms for the connection to have bytes to read (LOCKSTEP's wait, netrec.c); nonzero when it
+   has, or when it failed (the next receive tells) */
+int net_WaitReadable(unsigned int ms);
 
 #endif

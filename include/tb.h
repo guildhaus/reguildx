@@ -9,6 +9,8 @@
 
 typedef void (*TBPROC)(void);
 
+#define TB_TICK_MS 0xe /* the timer's period (main.c's tb_Init): the ms of wall time one tick of d3_Time stands for */
+
 typedef struct TBFUNC { /* 12 bytes */
   TBPROC proc;
   unsigned long period; /* called when d3_Time % period == 0 */

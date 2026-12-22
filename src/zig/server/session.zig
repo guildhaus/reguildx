@@ -27,7 +27,8 @@
 //!   game       the SYNC barrier (a sync relayed in the last step is released now), the ready gate and the clock's
 //!              tick, then the received messages into the queues, then the relay (srv_Exec): the relay's messages
 //!              come after this step's sync and time in the send queues, as in the C, where srv_Exec's queue
-//!              entries are sent in the next iteration after its barrier and tick
+//!              entries are sent in the next iteration after its barrier and tick. The port's LOCKSTEP ticks at the
+//!              step's end instead, once every connection's MINUTE_DONE is relayed (docs/zig-server.md)
 //!
 //! Where it deliberately differs from the C:
 //! - A connection that fails (a closed peer, a socket error, a wrong size, a full queue) is closed alone and the
@@ -76,6 +77,8 @@ pub const announce_ms = 3000;
 pub const start_pause_ms = 2000;
 /// srv_Main's Sleep per iteration (divided by the TIMESCALE in the game loop)
 pub const loop_ms = 15;
+/// the game loop's sleep under LOCKSTEP: the minutes come as fast as the games acknowledge them
+pub const lockstep_loop_ms = 1;
 /// the game's upload and fan-out loops sleep only every this many iterations
 pub const pace_every = 16;
 
@@ -115,7 +118,9 @@ pub const Flags = packed struct(u32) {
     closing: bool = false,
     new: bool = false,
     game: bool = false,
-    reserved: u17 = 0,
+    /// the port's LOCKSTEP: its CMSYS_MINUTE_DONE since the last tick
+    minute_done: bool = false,
+    reserved: u16 = 0,
 
     fn live(f: Flags) bool {
         return @as(u32, @bitCast(f)) != 0;
@@ -124,6 +129,13 @@ pub const Flags = packed struct(u32) {
     fn bits(f: Flags) u32 {
         return @bitCast(f);
     }
+};
+
+/// How the clock goes: timescale is the port's TIMESCALE (1: real time); lockstep the port's LOCKSTEP, a minute once
+/// every connection has acknowledged the last one (docs/zig-server.md)
+pub const Pace = struct {
+    timescale: u32 = 1,
+    lockstep: bool = false,
 };
 
 pub const Loss = enum { peer_closed, failed };
@@ -187,6 +199,7 @@ pub const Session = struct {
     hdr: NetHdr,
     max_conns: u32,
     timescale: u32,
+    lockstep: bool,
     phase: Phase = .lobby,
     next_id: i32 = 0,
     accepted_since_step: u32 = 0,
@@ -209,10 +222,15 @@ pub const Session = struct {
     speed_tick: u32 = frame.speed_ticks[frame.speed_default],
     out: Output = .{},
 
-    /// srv_Main's start on the game's record hdr; timescale is the port's TIMESCALE (1: real time). The port is
-    /// hdr.port, the game's (decision 4).
-    pub fn init(gpa: Allocator, hdr: NetHdr, timescale: u32) Allocator.Error!Session {
-        var s: Session = .{ .gpa = gpa, .hdr = hdr, .max_conns = 2, .timescale = @max(timescale, 1) };
+    /// srv_Main's start on the game's record hdr. The port is hdr.port, the game's (decision 4).
+    pub fn init(gpa: Allocator, hdr: NetHdr, clock_pace: Pace) Allocator.Error!Session {
+        var s: Session = .{
+            .gpa = gpa,
+            .hdr = hdr,
+            .max_conns = 2,
+            .timescale = @max(clock_pace.timescale, 1),
+            .lockstep = clock_pace.lockstep,
+        };
         if (hdr.version == NetHdr.version_new or hdr.version == NetHdr.version_saved) {
             s.hdr.joined = 0;
             s.max_conns = hdr.players;
@@ -462,7 +480,7 @@ pub const Session = struct {
     }
 
     fn gameStep(s: *Session, now: u64) Allocator.Error!bool {
-        s.out.sleep_ms = loop_ms / s.timescale;
+        s.out.sleep_ms = if (s.lockstep) lockstep_loop_ms else loop_ms / s.timescale;
         if (!s.ready) try s.traceChanges(&s.traced_game, "game");
         const wait = s.anyConn("sync", true) and s.anyConn("sync", false);
         if (!wait) for (s.conns[0..conn_count], 0..) |*c, i| {
@@ -480,17 +498,20 @@ pub const Session = struct {
                 s.next_clock = now;
                 try s.tick();
             }
-        } else if (!wait and s.next_clock <= now) {
+        } else if (!s.lockstep and !wait and s.next_clock <= now) {
             try s.tick();
         }
         try s.receiveAll();
         try s.relay();
+        // a sync still held (or released only at the next step) keeps the clock, as the wall clock's wait does
+        if (s.lockstep and s.ready and !s.anyConn("sync", true) and !s.anyConn("minute_done", false)) try s.tick();
         return false;
     }
 
     /// A game minute: the time to every connection, at the day's end the day end, the first connection the
     /// day's master, and the wait for every connection's END_ROUND.
     fn tick(s: *Session) Allocator.Error!void {
+        for (s.conns[0..conn_count]) |*c| c.flags.minute_done = false;
         addMinute(&s.clock);
         for (s.conns[0..conn_count], 0..) |c, i| {
             if (c.flags.live()) {
@@ -792,9 +813,13 @@ pub const Session = struct {
         }
         if (t.kind() == .sys) {
             s.noteSys(slot, t);
-            if (t.peek(frame.SysMsg).kind == @backingInt(frame.Sys.sync)) {
-                s.conns[slot].sync = t.*;
-                return;
+            switch (@as(frame.Sys, @fromBackingInt(t.peek(frame.SysMsg).kind))) {
+                .sync => {
+                    s.conns[slot].sync = t.*;
+                    return;
+                },
+                .minute_done => return,
+                else => {},
             }
         }
         try s.push(slot, t);
@@ -802,7 +827,7 @@ pub const Session = struct {
         for (0..conn_count) |j| if (j != slot) try s.push(@intCast(j), t);
     }
 
-    /// The server's share of cm_ExSysMessage: the sender's END_ROUND and SYNC, the game speed.
+    /// The server's share of cm_ExSysMessage: the sender's END_ROUND, SYNC and MINUTE_DONE, the game speed.
     fn noteSys(s: *Session, slot: Slot, t: *const Msg) void {
         const c = &s.conns[slot];
         if (!c.flags.used) return;
@@ -810,6 +835,7 @@ pub const Session = struct {
         switch (@as(frame.Sys, @fromBackingInt(sys.kind))) {
             .end_round => c.flags.lobby_ready = true,
             .sync => c.flags.sync = true,
+            .minute_done => c.flags.minute_done = true,
             .speed => {
                 const level = std.math.clamp(sys.arg[0], 0, frame.speed_ticks.len - 1);
                 s.speed_tick = frame.speed_ticks[@intCast(level)];
@@ -1042,7 +1068,7 @@ const Test = struct {
         h.version = NetHdr.version_new;
         h.size = @sizeOf(NetHdr);
         h.players = players;
-        return .{ .s = try .init(testing.allocator, h, 1) };
+        return .{ .s = try .init(testing.allocator, h, .{}) };
     }
 
     fn deinit(t: *Test) void {
@@ -1727,6 +1753,74 @@ test "ticks: a minute every speed tick / TIMESCALE ms, at most one a step" {
     try t.step();
     _ = try t.next(0, .time);
     try testing.expectEqual(t.now + tick_ms / 5, t.s.next_clock);
+}
+
+test "LOCKSTEP: a minute once every connection's MINUTE_DONE is in, at the step's end; none is relayed" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    try t.running(2);
+    t.now += 10 * frame.speed_ticks[0];
+    try t.step();
+    try t.nothing(0);
+    try testing.expectEqual(lockstep_loop_ms, t.s.out.sleep_ms);
+    try t.send(0, sysMsg(.minute_done, 0));
+    try t.step();
+    try t.nothing(0);
+    try t.nothing(1);
+    try t.send(1, client(.chat));
+    try t.send(1, sysMsg(.minute_done, 0));
+    try t.step();
+    _ = try t.next(0, .chat);
+    _ = try t.next(0, .time);
+    try t.nothing(0);
+    _ = try t.next(1, .chat);
+    _ = try t.next(1, .time);
+    try t.nothing(1);
+    try t.step();
+    try t.nothing(0);
+}
+
+test "LOCKSTEP: a held SYNC keeps the clock until after its release" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    try t.running(2);
+    try t.send(0, sysMsg(.minute_done, 0));
+    try t.send(1, sysMsg(.minute_done, 0));
+    try t.send(0, sysMsg(.sync, 0));
+    try t.step();
+    try t.nothing(0);
+    try t.send(1, sysMsg(.sync, 0));
+    try t.step();
+    try t.nothing(0);
+    try t.step();
+    _ = try t.next(0, .sys);
+    _ = try t.next(0, .time);
+    try t.nothing(0);
+}
+
+test "LOCKSTEP: a held group holds the MINUTE_DONE in it; a closed connection holds nothing" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    try t.running(2);
+    try t.send(0, client(.group_begin));
+    try t.send(0, sysMsg(.minute_done, 0));
+    try t.send(1, sysMsg(.minute_done, 0));
+    try t.step();
+    try t.nothing(1);
+    try t.send(0, client(.group_end));
+    try t.step();
+    _ = try t.next(1, .group_begin);
+    _ = try t.next(1, .group_end);
+    _ = try t.next(1, .time);
+    try t.s.lose(1, .peer_closed);
+    try t.step();
+    t.drain();
+    try t.send(0, sysMsg(.minute_done, 0));
+    try t.step();
+    _ = try t.next(0, .time);
 }
 
 test "the speed: CMSYS_SPEED's level, clamped at both ends" {

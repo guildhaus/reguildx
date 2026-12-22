@@ -38,6 +38,70 @@ static unsigned int nr_Clock[NR_CLOCKS];
 static unsigned int nr_Syncs;     /* the points where the game's thread took the timer's ticks (nr_Sync) */
 static void nr_ProfNote(void); /* the port's fast replay's profile */
 
+/* ---- the port's LOCKSTEP (netrec.h): a minute is a budget of ticks --------------------------------------------- */
+
+#define NR_WAIT_MS 10 /* the wait for the socket between two receives, so that the window's events are pumped too */
+
+static int nr_Lockstep;
+static int nr_Budgeted;   /* the server's clock runs: from a CMMSG_TIME received to a CMSYS_DAY_END received */
+static int nr_SpeedLevel = CM_SPEED_DEFAULT; /* the last CMSYS_SPEED received, as the server takes it */
+static int nr_BudgetEnd;  /* tb_Calls when the minutes received are used up */
+static int nr_BudgetMs;   /* what is left of the minutes' ms below a tick, carried to the next minute */
+static int nr_Acked;      /* the used-up minute's CMSYS_MINUTE_DONE is queued */
+
+/* nonzero while the minutes received are used up: a frame then takes no tick and polls the network */
+int netrec_Waiting(void) { return nr_Lockstep && nr_Budgeted && tb_Calls - nr_BudgetEnd >= 0; }
+
+/* the clock's messages as they are received (in the order the server sent them; they run later, cm_ExecCommands):
+   a minute adds its ticks, the day end stops the budget (the server then waits for the games' END_ROUND), the
+   speed sets the next minutes' length */
+static void nr_LockstepReceived(const G17MSG *m) {
+  if (!nr_Lockstep)
+    return;
+  if (m->type == CMMSG_TIME) {
+    if (!nr_Budgeted) {
+      nr_Budgeted = 1;
+      nr_BudgetEnd = tb_Calls;
+      nr_BudgetMs = 0;
+    }
+    nr_BudgetMs += cm_SpeedTicks[nr_SpeedLevel];
+    nr_BudgetEnd += nr_BudgetMs / TB_TICK_MS;
+    nr_BudgetMs %= TB_TICK_MS;
+    nr_Acked = 0;
+  } else if (m->type == CMMSG_SYS && m->data[0] == CMSYS_DAY_END) {
+    nr_Budgeted = 0;
+  } else if (m->type == CMMSG_SYS && m->data[0] == CMSYS_SPEED) {
+    /* clamped at both ends as the server's clock (src/zig/server/session.zig noteSys) */
+    nr_SpeedLevel = m->sys.arg[0] < 0 ? 0 : m->sys.arg[0] >= CM_SPEED_LEVELS ? CM_SPEED_LEVELS - 1 : m->sys.arg[0];
+  }
+}
+
+/* the minute is used up: its MINUTE_DONE goes after its sends, then the wait until any message comes (the next
+   minute, or one that a frame must run: a SYNC another machine waits for). A replay polls as its recording did:
+   until the poll that brought the recorded message */
+static void nr_Wait(void) {
+  static int busy;
+  int args[CMSYS_ARGS], count = cm_RecvCount;
+
+  if (busy)
+    return;
+  busy = 1;
+  if (!nr_Acked) {
+    memset(args, 0, sizeof(args));
+    /* a full send ring: tried again at the next frame */
+    nr_Acked = cm_SendExSysMessage(CMSYS_MINUTE_DONE, args) >= 0;
+  }
+  while (nr_Acked && netrec_Waiting() && NET_ONLINE() && cm_RecvCount == count) {
+    cm_FlushSendQueue();
+    cm_ReceiveMessages();
+    if (cm_RecvCount == count && nr_Mode != NR_REPLAY) {
+      net_WaitReadable(NR_WAIT_MS);
+      SDL_PumpEvents();
+    }
+  }
+  busy = 0;
+}
+
 static void nr_ReadClock(unsigned int *c) {
   c[0] = d3_Time;
   c[1] = (unsigned int)tb_Calls;
@@ -367,6 +431,7 @@ static int nr_Arg(const char *cmd, const char *name, char *out, int size) {
 static int nr_NoDraw;           /* NODRAW=<level>: the parts of the drawing up to this level are left out */
 static int nr_DrawThis = 1;     /* this frame draws all (netrec_Pump: one every NR_DRAW_MS) */
 static Uint64 nr_LastDrawn;     /* SDL_GetTicks of that frame */
+static unsigned long nr_NextDraw; /* the d3_Time from which a frame draws, while the time base is the game's */
 static Uint64 nr_ProfAt, nr_ProfBegin, nr_Prof[NR_PROF_PARTS];
 static unsigned int nr_Frames, nr_DrawnFrames;
 static int nr_Profiling;
@@ -410,22 +475,22 @@ static void nr_ProfNote(void) {
 }
 
 /* the connection is there (its first send or poll; the same point in a recording and its replay): rand() is
-   seeded for this copy, and a record or replay takes over the time base. rand() is the game thread's local
+   seeded for this copy, and a record, a replay or LOCKSTEP takes over the time base. rand() is the game thread's local
    generator: what this copy decides alone (its own characters' AI, sent as messages) draws from it, so a replay
    needs the recorded seed. The clock: the timer thread no longer moves d3_Time (tb_Deferred), the game's thread
    takes its ticks at the syncs (nr_Sync: every poll and every frame's event pump), and the recording holds how
-   many at which sync, so a replay's code sees the clock where the recording's did. Without the record (SEED=
+   many at which sync, so a replay's code sees the clock where the recording's did. Without any of them (SEED=
    only) just the seed: the clock stays the timer's. */
 static void nr_Begin(void) {
   nr_Begun = 1;
-  if (nr_Mode == NR_OFF) {
+  if (nr_Mode == NR_OFF && !nr_Lockstep) {
     if (!main_SeedSet)
       return;
     nr_LocalSeed = nr_Mix(main_Seed);
   } else {
     tb_Deferred = 1;
     Sleep(50); /* a tick the timer runs just now ends (its period is 14 ms) */
-    if (nr_Mode == NR_RECORD) {
+    if (nr_Mode != NR_REPLAY) {
       nr_LocalSeed = main_SeedSet ? nr_Mix(main_Seed) : (unsigned int)timeGetTime();
       nr_ReadClock(nr_Clock);
     } else {
@@ -439,6 +504,7 @@ static void nr_Begin(void) {
       nr_ProfStart();
     }
     nr_Clocked = 1;
+    nr_NextDraw = d3_Time;
   }
   srand(nr_LocalSeed);
   nr_Seeded = 1;
@@ -450,15 +516,18 @@ static void nr_Begin(void) {
    record of this sync's number, when any), in a replay the recorded ones of this sync. A replay that took another
    path meets the recorded steps at other syncs: it takes them late (or early, when it syncs less), and counts
    that. Past the recording's last step its clock stands (the port's: it took the timer's ticks, all those counted
-   since the replay began at once, so the end of a replay depended on how long it ran) */
-static void nr_Sync(void) {
+   since the replay began at once, so the end of a replay depended on how long it ran). LOCKSTEP's minutes take
+   their ticks by the frames (a frame's sync one, a poll's none, nr_Budgeted) instead of the timer's */
+static void nr_Sync(int frame) {
   unsigned int n = 0;
 
   if (!nr_Clocked)
     return;
-  if (nr_Mode == NR_RECORD) {
+  if (nr_Mode != NR_REPLAY) {
     n = (unsigned int)InterlockedExchange(&tb_Pending, 0);
-    if (n != 0)
+    if (nr_Lockstep && nr_Budgeted)
+      n = frame && !netrec_Waiting();
+    if (n != 0 && nr_Mode == NR_RECORD)
       nr_WriteRaw('T', nr_Syncs, &n, 4);
   } else if (nr_TickPos < nr_NTicks) {
     while (nr_TickPos < nr_NTicks && nr_Ticks[nr_TickPos].poll <= nr_Syncs) {
@@ -490,6 +559,8 @@ void netrec_Configure(const char *cmd) {
     if (!nr_Arg(cmd, "NETRECORD=", nr_Path, sizeof(nr_Path)))
       sprintf(nr_Path, "netrec-%lu.rec", (unsigned long)GetCurrentProcessId());
   }
+  if (strstr(cmd, "LOCKSTEP") != 0)
+    nr_Lockstep = 1;
   if (strstr(cmd, "NODRAW") != 0) { /* the port's NODRAW (netrec.h) */
     char level[8];
 
@@ -509,22 +580,23 @@ int netrec_ReplayHost(void) {
 void netrec_Poll(void) {
   if (!nr_Begun)
     nr_Begin();
-  if (nr_Mode == NR_OFF)
+  if (nr_Mode == NR_OFF && !nr_Lockstep)
     return;
   nr_Polls++;
-  nr_Sync();
+  nr_Sync(0);
   if (nr_Mode == NR_RECORD) {
     /* once per poll: a copy that is stopped (netsim ends its games) loses at most the last poll's messages */
     if (nr_Dirty && nr_File != 0)
       fflush(nr_File);
     nr_Dirty = 0;
-  } else if (nr_RecvPos >= nr_NRecv)
+  } else if (nr_Mode == NR_REPLAY && nr_RecvPos >= nr_NRecv)
     nr_End();
 }
 
 void netrec_Received(const void *msg) {
   if (nr_Mode == NR_RECORD)
     nr_Write('R', msg);
+  nr_LockstepReceived(msg);
 }
 
 /* an own send of the replay differs from the recorded one (r, 0 when there is none): counted, the first noted
@@ -613,20 +685,29 @@ void netrec_Sent(const void *msg) {
 }
 
 void netrec_Pump(void) {
-  if (nr_NoDraw != 0) { /* the port's NODRAW: a frame begins, drawn once every NR_DRAW_MS (netrec.h) */
+  if (nr_Profiling) /* the replay's profile */
+    netrec_Prof(NR_PROF_OUTSIDE);
+  if (nr_Clocked)
+    nr_Sync(1);
+  if (netrec_Waiting())
+    nr_Wait();
+  /* the port's NODRAW: a frame begins, drawn once every NR_DRAW_TICKS of d3_Time on the game's time base, so that
+     a replay draws the frames its recording drew; else once every NR_DRAW_MS (netrec.h) */
+  if (nr_NoDraw != 0 && nr_Clocked) {
+    nr_DrawThis = (long)(d3_Time - nr_NextDraw) >= 0;
+    if (nr_DrawThis)
+      nr_NextDraw = d3_Time + NR_DRAW_TICKS;
+  } else if (nr_NoDraw != 0) {
     Uint64 now = SDL_GetTicks();
 
     nr_DrawThis = now - nr_LastDrawn >= NR_DRAW_MS;
     if (nr_DrawThis)
       nr_LastDrawn = now;
   }
-  if (nr_Profiling) { /* the replay's profile */
-    netrec_Prof(NR_PROF_OUTSIDE);
+  if (nr_Profiling) {
     nr_Frames++;
     nr_DrawnFrames += nr_DrawThis;
   }
-  if (nr_Clocked)
-    nr_Sync();
   netrec_Prof(NR_PROF_TICKS);
 }
 
