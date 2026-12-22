@@ -3444,7 +3444,7 @@ int cm_FightStartDialog(G28REC *a) {
     line++;
     d2_GetWinObj(win, 2, line);
     while (sv_RunFrame(cm_FightStartDialog, 0x7d6c6)) {
-      if (dm_L.rup != 0) {
+      if (dm_L.rup != 0 || main_AutoPlay != 0) { /* the port's AUTOPLAY: the right click */
         sv_PopRequest = 1;
         cm_FightSettled = 1;
         res = 0;
@@ -3521,11 +3521,13 @@ int cm_FightStartDialog(G28REC *a) {
     if (line == 0)
       d2_EnableObject(b4, 0);
     while (sv_RunFrame(cm_FightStartDialog, 0x7d6c6)) {
-      if (dm_L.rup != 0) {
+      /* the port's AUTOPLAY: the right click, which closes the robbery's offer and the fight goes on (as the fight
+         button: the caller does not read res) */
+      if (dm_L.rup != 0 || main_AutoPlay != 0) {
         sv_PopRequest = 1;
         res = 0;
       }
-      if (d2_ClickId == -1)
+      if (d2_ClickId == -1 || main_AutoPlay != 0)
         continue;
       sel = d2_PointerObj;
       if (sel == b4) {
@@ -3694,7 +3696,7 @@ void cm_FightEndDialog(G28REC *a) {
     io_PrintText(TXT_K_D1_ANGREIFER_NIEDERLAGE, cm_FightAttacker->id,
                  cm_FightDefender->id);
   while (sv_RunFrame(cm_FightEndDialog, 0x7d6c6)) {
-    if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT)
+    if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) /* the port's AUTOPLAY */
       sv_PopRequest = 1;
   }
   d2_SetForm(win, 1);
@@ -3727,7 +3729,7 @@ void cm_FightEndDialog(G28REC *a) {
                role + TXT_K_ALLGEMEIN_ORGAS);
   cm_FightPortraits(a->fight.defenders, 0, 0x12c);
   while (sv_RunFrame(cm_FightEndDialog, 0x7d6c6)) {
-    if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT)
+    if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) /* the port's AUTOPLAY */
       sv_PopRequest = 1;
   }
   d2_SetForm(win, 1);
@@ -3976,7 +3978,7 @@ void cm_FightEndDialog(G28REC *a) {
     }
   }
   while (wait && sv_RunFrame(cm_FightEndDialog, 0x7d6c6)) {
-    if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT)
+    if (dm_L.rup != 0 || d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) /* the port's AUTOPLAY */
       sv_PopRequest = 1;
   }
   di_ClearEvents(0x10);

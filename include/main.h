@@ -92,7 +92,8 @@ extern int main_NetStart; /* the port's: nonzero when HOST= or IP= started this 
 extern int main_SeedSet;       /* the port's: nonzero when SEED=<n> is on the command line */
 extern unsigned int main_Seed; /* the port's: SEED='s value, the host's seed of a game in place of the clock's */
 extern int main_AutoPlay; /* the port's AUTOPLAY command line option: the lobby sets this player ready by itself and
-                            the pages that wait for a click (the morning page, ..) go on by themselves (tools/netsim.zig) */
+                            the pages that wait for a click (the morning page, a fight's dialogs, ..) go on by themselves
+                            (tools/netsim.zig) */
 extern int main_Minimized; /* the port's MINIMIZED command line option: the game window starts minimised and does not
                              take the focus (main_CreateWindow; tools/netsim.zig, tools/netreplay.zig) */
 extern int
