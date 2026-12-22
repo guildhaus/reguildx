@@ -780,8 +780,9 @@ typedef struct
 
 typedef struct
     CMNEWPARTYMSG { /* 8 bytes, the data of message 0x27 (its handler cm_ExNewParty) */
-  int partyId; /* 0x00, the id the new scene party gets (ai_NextPartyId) */
-  int seed;    /* 0x04, the party's random seed (G28REC.seed) */
+  int partyId; /* 0x00, the id the new scene party gets (the original's server's ai_NextPartyId; the port's leaves it
+                  unset, every machine counts its own) */
+  int seed;    /* 0x04, the party's random seed (G28REC.seed; the port's: cm.c cm_DrawSeed) */
 } CMNEWPARTYMSG;
 typedef struct
     CMJOINPARTYMSG { /* 8 bytes, the data of message 0x29 (its handler cm_ExAddPartyMember) */

@@ -314,6 +314,7 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "eventId", ai_EventId);
   ns_Int(r, "plantId", veg_NextId);
   ns_Int(r, "crimeId", ai_NextCrimeId);
+  ns_Int(r, "partyId", ai_NextPartyId);
   ns_Uint(r, "numPlayers", ai_NumPlayers);
   /* the simulation's generator (simrng.zig): every machine draws the same, so it is shared */
   ns_Hex(r, "simRng", simrng_State());

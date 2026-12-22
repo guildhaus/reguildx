@@ -4016,7 +4016,9 @@ int cm_ExSendCutInfo(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4c9280, message 0x27: adds the joined party record (cm_LongMessage_arr, 0x114 bytes) as a new scene party, with the
-   party id and the random seed the message carries */
+   party id and the random seed the message carries. The port's: the next party id of every machine's own counter and
+   a seed drawn by the handler (cm_DrawSeed), as the object ids and the creations' seeds (B2): the original's clients
+   took both from the message, where its server wrote them, and the port's server relays it as sent */
 
 int cm_ExNewParty(G17MSG *m, G17STAT *s) {
   char buf[0x114];
@@ -4026,8 +4028,7 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
 
   memcpy(buf, cm_LongMessage_arr, sizeof(buf));
   d = &m->newParty;
-  if (NET_ONLINE())
-    ai_NextPartyId = d->partyId;
+  d->seed = cm_DrawSeed();
   o = cm_AllocParty(buf);
   if (o != 0) {
     if (ai_GameFlags & GAME_NETWORK)
