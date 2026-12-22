@@ -4826,7 +4826,8 @@ static void main_FindDirectGame(void) {
   UDPSERVER recs[8];
   int n, i, pick = -1;
 
-  n = udp_FindServers(UDP_PORT, UDP_SCAN_MS + 1000, recs, 8); /* the host announces every 3 s */
+  /* the host announces every 3 s, TIMESCALE times as often (src/zig/server/session.zig announce_ms) */
+  n = udp_FindServers(UDP_PORT, (UDP_SCAN_MS + 1000) / sdl3_TimeScale, recs, 8);
   for (i = 0; i < n; i++) {
     if (strcmp(recs[i].ip, main_NetHost) == 0)
       pick = i;

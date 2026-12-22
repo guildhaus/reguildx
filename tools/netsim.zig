@@ -36,7 +36,7 @@
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
 //! time) and leaves out the drawing (NODRAW, include/netrec.h: one frame every 2 s, so that the frames are not held
 //! to the display's refresh). --nodraw L sets the drawing's level (0 draws every frame). The wall time and the game
-//! minutes per real minute are printed at the end.
+//! minutes per real minute are printed at the end. The default is 20; --timescale 1 plays at normal speed, drawn.
 //!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
@@ -57,6 +57,8 @@ extern "kernel32" fn GetProcessId(h: HANDLE) callconv(.winapi) u32;
 const min_players = 2;
 const max_players = 8;
 
+const default_timescale = 20;
+
 const Options = struct {
     players: u32 = min_players,
     minutes: u32 = 0,
@@ -64,7 +66,8 @@ const Options = struct {
     ignore: ?[]const u8 = null,
     record: bool = false,
     seed: ?u32 = null,
-    timescale: u32 = 1,
+    /// the fastest whose logs agree on the scripted run; above it local writes that race their message show
+    timescale: u32 = default_timescale,
     nodraw: ?u32 = null,
     /// --testplayer K=FILE: player k's script (TESTPLAYER=, include/testplay.h)
     testplayer: [max_players]?[]const u8 = @splat(null),

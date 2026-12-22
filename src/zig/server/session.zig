@@ -70,9 +70,9 @@ pub const conn_count = 8;
 pub const surplus = conn_count;
 pub const Slot = u8;
 
-/// SRV_ANNOUNCE_MS
+/// SRV_ANNOUNCE_MS (divided by the TIMESCALE: a joiner's scan is as much shorter, main.c main_FindDirectGame)
 pub const announce_ms = 3000;
-/// srv_Main's Sleep between the start check and the net flags
+/// srv_Main's Sleep between the start check and the net flags (divided by the TIMESCALE)
 pub const start_pause_ms = 2000;
 /// srv_Main's Sleep per iteration (divided by the TIMESCALE in the game loop)
 pub const loop_ms = 15;
@@ -325,7 +325,7 @@ pub const Session = struct {
         if (done) for (s.conns[0..conn_count]) |c| {
             if (c.flags.live() and !c.flags.joined) done = false;
         };
-        if (s.last_announce == null or now -| s.last_announce.? > announce_ms or done) {
+        if (s.last_announce == null or now -| s.last_announce.? > announce_ms / s.timescale or done) {
             var h = s.hdr;
             h.joined = @truncate(count);
             s.out.announce = h;
@@ -354,7 +354,7 @@ pub const Session = struct {
         host.flags.loader = true;
         try s.traceConns("all joined, sends the net flags");
         s.phase = .pause;
-        s.pause_until = now + start_pause_ms;
+        s.pause_until = now + start_pause_ms / s.timescale;
     }
 
     fn pauseStep(s: *Session, now: u64) Allocator.Error!bool {
@@ -888,9 +888,10 @@ pub const Session = struct {
         s.out.stop = true;
     }
 
-    /// the sleep of the upload and fan-out loops: every pace_every-th iteration
+    /// the sleep of the upload and fan-out loops: every pace_every-th iteration, TIMESCALE times shorter (the
+    /// game's pacing of its upload, ls_SendGame, is scaled alike)
     fn pace(s: *Session) void {
-        s.out.sleep_ms = if (s.iteration % pace_every == 0) loop_ms else 0;
+        s.out.sleep_ms = if (s.iteration % pace_every == 0) loop_ms / s.timescale else 0;
         s.iteration +%= 1;
     }
 

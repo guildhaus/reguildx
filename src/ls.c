@@ -2511,7 +2511,7 @@ int ls_SendGame(char *name) {
       p += 0x80;
       sent += 0x80;
       if (cnt++ % 16 == 0)
-        Sleep(0xf);
+        Sleep(0xf / sdl3_TimeScale); /* paced as much faster as the game's clock (TIMESCALE) */
     }
     sv_PumpMessages();
     sv_PumpNet();
