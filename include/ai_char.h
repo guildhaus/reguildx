@@ -78,7 +78,7 @@ typedef struct
 #define AI_CHF_QUARREL 0x400       /* in a quarrel: insulted / challenged to a duel (he_AllocInsult) */
 #define AI_CHF_SENT_HOME 0x800     /* sent home this evening (he_RunRoutine) */
 #define AI_CHF_SENT_TO_WORK 0x1000 /* sent to work this morning (he_RunRoutine; he_StepWalk holds one by clearing it) */
-#define AI_CHF_HIRED 0x2000        /* an applicant already taken (gm_FindApplicant) */
+#define AI_CHF_HIRED 0x2000        /* an applicant already taken (gm_FindApplicant; the port's: within cm_ExHire) */
 #define AI_CHF_CITIZENSHIP_DUE 0x4000 /* the next rank needs the citizenship (gv_CheckRankUp, ai_DecideCitizenship) */
 #define AI_CHF_HEARING_USED 0x8000    /* the office's hearing used (ai_HearingWindow) */
 #define AI_CHF_STUDY_OFFERED 0x10000  /* a child with a study offered (ai_ExecuteStudy, ai_UniversityWindow) */

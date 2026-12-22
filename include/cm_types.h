@@ -97,9 +97,9 @@ typedef struct
     G17HIREMSG { /* 0x17 bytes, the data of message 0x3d (cm_SendHire, its handler
                     0x4cb250 creates the character) */
   int bldId;           /* 0x00, the building the character works in */
-  int homeId;          /* 0x04, its home, -1: none (the applicant's own) */
+  int homeId;          /* 0x04, its home, -1: none (the applicant's own); the port sends -1 (cm_ExHire chooses) */
   unsigned char kind;  /* 0x08, the kind of character */
-  int charId;          /* 0x09, the applicant taken over, -1: a new one */
+  int charId;          /* 0x09, the applicant taken over, -1: a new one; the port sends -1 (cm_ExHire chooses) */
   unsigned char title; /* 0x0d, gm_FindApplicant's title */
   unsigned char job;   /* 0x0e, gm_FindApplicant's job */
   int objectId; /* 0x0f, the next object id (the original's server's; the port's counts on every machine) */

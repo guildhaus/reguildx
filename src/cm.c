@@ -1495,29 +1495,18 @@ int cm_SendHandOverCrimes(int owner, int culprit, int state, int hand) {
   return cm_QueueSend(&m);
 }
 /* 0x4c55d0, message 0x3d: hires a character of kind b for the building p (the applicant for title c / job d,
-   gm_FindApplicant, else a new one) with a home (gm_FindHome) */
+   else a new one) with a home. The port's: the handler chooses the applicant and the home (cm_ExHire); the
+   original chose them here (gm_FindApplicant, gm_FindHome) and sent their ids */
 
 int cm_SendHire(AIBLD *bld, unsigned char kind, int title, int job) {
   G17MSG m;
-  AICHAR *q;
-  AIBLD *r;
 
   m.type = CMMSG_HIRE;
   if (bld == 0)
     return -1;
-  q = gm_FindApplicant(bld, title, job);
   m.hire.bldId = bld->id;
-  if (q != 0) {
-    m.hire.charId = q->netId;
-    r = q->bld2 == 0 ? gm_FindHome(q->id, bld) : 0;
-  } else {
-    m.hire.charId = -1;
-    r = gm_FindHome(0xffff, bld);
-  }
-  if (r != 0)
-    m.hire.homeId = r->id;
-  else
-    m.hire.homeId = -1;
+  m.hire.charId = -1;
+  m.hire.homeId = -1;
   m.hire.kind = kind;
   m.hire.title = (unsigned char)title;
   m.hire.job = (unsigned char)job;
@@ -4807,9 +4796,13 @@ int cm_ExHandOverCrimes(G17MSG *m, G17STAT *s) {
 }
 /* 0x4cb250, handler of message 0x3d (cm_SendHire): hires a character for the building bldId: the applicant charId
    (a new one of the kind, title and job when it has none or already works), placed in its home's (homeId, else the
-   applicant's own) or the building's main room; a worker of the titles 1 / 2 / 0xf / 0x10 / 0x13 / 0x14 gets the
+   applicant's own) or the building's main room. A worker of the titles 1 / 2 / 0xf / 0x10 / 0x13 / 0x14 gets the
    item 0x154 when it holds no weapon, the others drop the weapon they hold; it works in the building from now,
-   moves into the home, gets the building's work settings (and its budget with a job) and a fresh job */
+   moves into the home, gets the building's work settings (and its budget with a job) and a fresh job.
+   The port's: the applicant and the home are chosen here, as the original's sender chose them (gm_FindApplicant;
+   gm_FindHome for one without a home of its own, or for the new one), so that every machine chooses them alike, in
+   the server's order: the sender's choice marked the applicant (AI_CHF_HIRED) and drew for the home on its machine
+   alone until the message came, and two senders could choose the same applicant */
 int cm_ExHire(G17MSG *m, G17STAT *s) {
   AIBLD *b, *home = 0;
   AICHAR *c;
@@ -4822,12 +4815,12 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   b = gm_BuildQuery(1, 1, m->hire.bldId);
   if (b == 0)
     return 1;
-  c = gm_FindChar(m->hire.charId);
-  if (m->hire.homeId != -1) {
-    home = gm_BuildQuery(1, 1, m->hire.homeId);
-    if (home == 0)
-      return 1;
-  } else if (c != 0)
+  c = gm_FindApplicant(b, m->hire.title, m->hire.job);
+  if (c == 0)
+    home = gm_FindHome(AI_NO_CHAR, b);
+  else if (c->bld2 == 0)
+    home = gm_FindHome(c->id, b);
+  else
     home = c->bld2;
   if (c == 0 || c->bld != 0)
     c = gm_SpawnCharacter(6, m->hire.kind, 0x12, m->hire.job, m->hire.title,
