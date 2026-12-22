@@ -4,19 +4,20 @@
 # zig build netsim -- --minutes 2900 --timescale 10 --profession 0=51 --profession 1=69 --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt MO_MONEY
 # (paths from the run directory zig-out/run; MO_MONEY, the original's switch, gives every player 500000 start money
 # instead of 2000, both times the player factor, f3init.c: 64000 do not pay the exchange office's 123200)
-# Each line's `expect` (src/zig/testplay.zig) is checked by the netsim. Why: the 14.0 of year 0 is a computer's
-# exchange office, its cart still at its building early in the day; 50.1 is a computer's joinery, whose store the
-# player does not work; player 1 bears the crest 1, the computers the other six; the residence has no cart, store or
-# bank, and the player owns one foundry and no bank (building type 15) at all, the exchange office only from year 1;
-# 5 is no patrol level, 2 neither off nor on, 5 no reserve, 17 bytes too long for a building name, 8 no crest; the
-# PROFESSION 9 of year 0 lacks action points (4, a change to a new profession costs 8; a day gives 4), and a smith
-# may not build a bank; the second PROFESSION 9 of year 1 is its own profession by then. The foundry's cart and
-# goods are set early, while the cart is at home; the second RESERVE 41.0 shows the reserve the first left on every
-# machine, whose sales check it (cm.c cm_ExSellObjekt). The exchange office is built by the next day. The foundry
-# has no master until the HIRE of 16:00 (he comes about 15 minutes later, he_c.c he_AllocHire), late in the day so
-# that the lines before find the foundry as they did; the second HIRE finds his hire running; 3 is two order flags; a
-# bank's master letter is a notice, no work settings: of any owner the exchange office is 14.2, after the computers'
-# two in the building table.
+# Each line's `expect` (src/zig/testplay.zig) is checked by the netsim. Why: the 14.0 of year 0 is a computer's exchange
+# office, its cart still at its building early in the day; 50.1 is a computer's joinery, whose store the player does not
+# work; player 1 bears the crest 1, the computers the other six; the residence has no cart, store or bank, and the
+# player owns one foundry and no bank (building type 15) at all, the exchange office only from year 1; 5 is no patrol
+# level, 2 neither off nor on, 5 no reserve, 17 bytes too long for a building name, 8 no crest; the PROFESSION 9 of year
+# 0 lacks action points (4, a change to a new profession costs 8; a day gives 4), and a smith may not build a bank; the
+# second PROFESSION 9 of year 1 06:20 is issued in the same minute, before the first arrived, which made it the player's
+# own profession on every machine; 16 is no profession; by 06:25 the button of the own profession is disabled. The
+# foundry's cart and goods are set early, while the cart is at home; the second RESERVE 41.0 shows the reserve the first
+# left on every machine, whose sales check it (cm.c cm_ExSellObjekt). The exchange office is built by the next day. The
+# foundry has no master until the HIRE of 16:00 (he comes about 15 minutes later, he_c.c he_AllocHire), late in the day
+# so that the lines before find the foundry as they did; the second HIRE finds his hire running; 3 is two order flags; a
+# bank's master letter is a notice, no work settings: of any owner the exchange office is 14.2, after the computers' two
+# in the building table.
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
@@ -57,7 +58,9 @@ year 0 16:00 HIRE 41.0 expect issued
 year 0 16:05 HIRE 41.0 expect skipped
 year 0 17:00 WORKORDER 41.0 2 1 expect applied
 year 0 17:05 WORKORDER 41.0 2 0 expect applied
-year 1 06:20 PROFESSION 9 expect issued
+year 1 06:20 PROFESSION 9 expect applied
+year 1 06:20 PROFESSION 9 expect refused OwnProfession
+year 1 06:22 PROFESSION 16 expect not issued
 year 1 06:25 PROFESSION 9 expect skipped
 year 1 06:30 BUILD 14 0 expect issued
 year 1 08:00 WAGE 4.0 150 expect applied

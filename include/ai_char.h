@@ -64,6 +64,9 @@ typedef struct
 #define AI_CREST_PICTURE 0x59a
 #define AI_CRESTS 8
 
+/* the most action points a character holds (AICHAR.money; cm_ExMoneyDelta keeps it in 0 .. this) */
+#define AI_ACTION_POINTS_MAX 0x32
+
 /* AICHAR.flags1c8 bits; 1, 2, 0x10 and 0x20 are not named yet. main_BeginPlayerRound clears the round ones
    (all but 0xe0874703) */
 #define AI_CHF_STAFF_CHECKED 4     /* a master looked for free thieves / staff this round (ai_CheckFreeThieves) */
@@ -245,7 +248,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   int picture; /* 0x18c, the portrait picture (sv.c: the person panel, the member list; the player's
                   INIT_PLAYER.modelId, main_CreateStartCouple) */
   int v190; /* 0x190, a sum the round change prints on the player's balance page (text 0x1eff, main.c 0x5384e0) */
-  int money;    /* 0x194, the character's money (amt.c) */
+  int money;    /* 0x194, the character's action points, 0 .. AI_ACTION_POINTS_MAX (sv_CheckMoney, cm_ExMoneyDelta) */
   int spent198; /* 0x198, the money paid for goods bought (cm.c 0x4c70b0 adds count * price, unless the
                    goods go to an object of kind 0x1db / 0x1dc) */
   int wage; /* 0x19c, the wage the character was paid in the last round settlement (main_SettleRound sends it as a field delta) */

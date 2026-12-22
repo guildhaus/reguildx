@@ -401,6 +401,40 @@ pub const Crest = enum(u3) {
     }
 };
 
+/// A title number (AICHAR.jobId, AIBTYPE.jobs, AIFIN.jobByGroup), whose group gm_TitleGroup gives.
+pub const Title = enum(u8) {
+    /// no job
+    none = 0,
+    _,
+};
+
+/// A profession the profession window offers: a title group (lcamt.c ai_ChangeProfessionWindow).
+pub const Profession = struct {
+    group: u8,
+
+    pub const first = c.AI_PROFESSION_FIRST;
+    pub const last = c.AI_PROFESSIONS;
+    /// the action points a change costs: to a group whose title the character holds, to another (ai_ProfessionCost)
+    pub const cost_held = c.AI_PROFESSION_COST_HELD;
+    pub const cost_new = c.AI_PROFESSION_COST_NEW;
+
+    pub fn fromInt(v: i32) ?Profession {
+        if (v < first or v > last) return null;
+        return .{ .group = @intCast(v) };
+    }
+};
+
+/// A character's action points (AICHAR.money).
+pub const ActionPoints = struct {
+    points: u8,
+
+    pub const max = c.AI_ACTION_POINTS_MAX;
+
+    pub fn clamp(v: i32) ActionPoints {
+        return .{ .points = @intCast(std.math.clamp(v, 0, max)) };
+    }
+};
+
 pub const BuildingName = struct {
     bytes: [stored_name_len]u8,
     len: u8,
@@ -434,6 +468,8 @@ pub const max_buildings = c.AI_MAX_BUILDINGS;
 pub const max_chars = c.AI_MAX_CHARS;
 pub const building_types = c.AI_BUILDING_TYPES;
 pub const max_objects = c.AI_MAX_OBJECTS;
+pub const titles = c.GM_TITLES;
+pub const max_player_records = c.AI_PLAYER_RECORDS;
 pub const object_types = c.AI_OBJECT_TYPES;
 /// a system message's words as sent (wire.Words)
 pub const message_args = c.CMSYS_ARGS;
@@ -666,6 +702,23 @@ pub const Player = struct {
     pub fn setCrest(p: Player, v: Crest) void {
         p.raw.ref54 = v.picture();
     }
+
+    pub fn job(p: Player) Title {
+        return @fromBackingInt(p.raw.jobId);
+    }
+
+    /// the days served in the job (World.setJob clears them for a new one)
+    pub fn jobDays(p: Player) i32 {
+        return p.raw.jobDays;
+    }
+
+    pub fn actionPoints(p: Player) i32 {
+        return p.raw.money;
+    }
+
+    pub fn setActionPoints(p: Player, v: ActionPoints) void {
+        p.raw.money = v.points;
+    }
 };
 
 pub const World = struct {
@@ -674,7 +727,7 @@ pub const World = struct {
     building_types: []const c.AIBTYPE = &.{},
     objects: []c.AIOBJ = &.{},
     object_types: []const c.AIGOOD = &.{},
-    player_records: []const c.AIFIN = &.{},
+    player_records: []c.AIFIN = &.{},
     title_groups: []const u8 = &.{},
     building_jobs: []const u8 = &.{},
 
@@ -829,16 +882,53 @@ pub const World = struct {
         return false;
     }
 
+    /// The title p holds in the profession: its job when that is of the group, else its player record's of the group.
+    pub fn heldTitle(w: World, p: Player, prof: Profession) Title {
+        return @fromBackingInt(w.titleJob(p, prof.group));
+    }
+
     fn titleJob(w: World, p: Player, group: u8) u8 {
         // as f3gmt.c gm_TitleJob: the current job when it is of the group, else the player record's of the group
         const job = p.raw.jobId;
-        const own_group = if (job < w.title_groups.len) w.title_groups[job] else 0;
-        if (own_group == group) return job;
+        if (w.titleGroup(job) == group) return job;
         const rec = w.playerRecord(p) orelse return 0;
         return if (group < rec.jobByGroup.len) rec.jobByGroup[group] else 0;
     }
 
-    fn playerRecord(w: World, p: Player) ?*const c.AIFIN {
+    fn titleGroup(w: World, job: u8) u8 {
+        // as f3gmt.c gm_TitleGroup
+        return if (job < w.title_groups.len) w.title_groups[job] else 0;
+    }
+
+    /// The title a newcomer to the profession gets; null for a group without titles.
+    pub fn firstTitle(w: World, prof: Profession) ?Title {
+        // as f3gmt.c gm_TitleNumber(group, GM_TITLE_FIRST_RANK): the group's last title number, which its switch and
+        // the table gm_TitleGroups (gm_jobs.c) agree on for every profession
+        var n = w.title_groups.len;
+        while (n > 0) {
+            n -= 1;
+            if (w.title_groups[n] == prof.group) return @fromBackingInt(@intCast(n));
+        }
+        return null;
+    }
+
+    /// Gives p the job t as f3gmt.c gm_SetJob: a new job clears the days served; a player character's record keeps the
+    /// job it leaves in that job's group and takes t in t's group when the group's slot is empty or t is lower.
+    pub fn setJob(w: World, p: Player, t: Title) void {
+        const n = @backingInt(t);
+        const old = p.raw.jobId;
+        if (n != old) p.raw.jobDays = 0;
+        if (w.playerRecord(p)) |rec| {
+            const slots = &rec.jobByGroup;
+            const left = w.titleGroup(old);
+            if (left < slots.len) slots[left] = old;
+            const k = w.titleGroup(n);
+            if (k < slots.len and (n < slots[k] or slots[k] == 0)) slots[k] = n;
+        }
+        p.raw.jobId = n;
+    }
+
+    fn playerRecord(w: World, p: Player) ?*c.AIFIN {
         // as f3gmt.c gm_PlayerRecord
         const kind = std.enums.fromInt(CharKind, p.raw.kind) orelse return null;
         if (!kind.isPlayerCharacter() or p.raw.w050 & c.AI_PLAYER_RECORD == 0) return null;
@@ -990,6 +1080,32 @@ pub const TestWorld = struct {
         p.raw.jobId = job;
         t.title_groups[job] = group;
     }
+
+    /// the title number in the group: the group's titles for World.firstTitle
+    pub fn addTitle(t: *TestWorld, title: u8, group: u8) void {
+        t.title_groups[title] = group;
+    }
+
+    pub fn recordJob(t: *const TestWorld, slot: u4, group: u8) u8 {
+        return t.player_records[slot].jobByGroup[group];
+    }
+
+    pub fn setJobDays(_: *TestWorld, p: Player, days: i32) void {
+        p.raw.jobDays = days;
+    }
+
+    /// as stored: any value, also out of 0 .. ActionPoints.max
+    pub fn setActionPoints(_: *TestWorld, p: Player, v: i32) void {
+        p.raw.money = v;
+    }
+
+    /// All character and player record bytes: equal before and after shows that nothing wrote any of them.
+    pub fn charsAndRecordsBytes(t: *const TestWorld) [chars_and_records_size]u8 {
+        return std.mem.toBytes(t.chars) ++ std.mem.toBytes(t.player_records);
+    }
+
+    const chars_and_records_size = @sizeOf(@FieldType(TestWorld, "chars")) +
+        @sizeOf(@FieldType(TestWorld, "player_records"));
 
     pub fn setRecordJob(t: *TestWorld, p: Player, slot: u4, job: u8, group: u8) void {
         p.raw.w050 = @as(u16, c.AI_PLAYER_RECORD) | slot;
@@ -1537,4 +1653,86 @@ test "player handle: crest; crestBearer: another player character" {
     try std.testing.expectEqual(null, w.crestBearer(crests[3], p));
     t.chars[2].id = @backingInt(CharId.none);
     try std.testing.expectEqual(null, w.crestBearer(crests[1], p));
+}
+
+test "Profession: only AI_PROFESSION_FIRST .. AI_PROFESSIONS" {
+    for ([_]i32{ c.AI_PROFESSION_FIRST - 1, c.AI_PROFESSIONS + 1, std.math.minInt(i32), std.math.maxInt(i32) }) |v| {
+        try std.testing.expectEqual(@as(?Profession, null), Profession.fromInt(v));
+    }
+    for (c.AI_PROFESSION_FIRST..c.AI_PROFESSIONS + 1) |v| {
+        try std.testing.expectEqual(@as(u8, @intCast(v)), Profession.fromInt(@intCast(v)).?.group);
+    }
+    // every profession is a slot of a player record
+    try std.testing.expect(Profession.last < c.GM_TITLE_GROUPS);
+}
+
+test "ActionPoints: clamp into 0 .. AI_ACTION_POINTS_MAX" {
+    try std.testing.expectEqual(@as(u8, 0), ActionPoints.clamp(std.math.minInt(i32)).points);
+    try std.testing.expectEqual(@as(u8, 0), ActionPoints.clamp(-1).points);
+    const below = c.AI_ACTION_POINTS_MAX - 1;
+    try std.testing.expectEqual(@as(u8, below), ActionPoints.clamp(below).points);
+    try std.testing.expectEqual(@as(u8, c.AI_ACTION_POINTS_MAX), ActionPoints.clamp(c.AI_ACTION_POINTS_MAX + 1).points);
+    try std.testing.expectEqual(@as(u8, c.AI_ACTION_POINTS_MAX), ActionPoints.clamp(std.math.maxInt(i32)).points);
+}
+
+test "player handle: action points, job, the days served" {
+    var t: TestWorld = .{};
+    const p = t.addPlayer(1, 623);
+    try std.testing.expectEqual(Title.none, p.job());
+    t.setActionPoints(p, c.AI_ACTION_POINTS_MAX + 1);
+    try std.testing.expectEqual(@as(i32, c.AI_ACTION_POINTS_MAX + 1), p.actionPoints());
+    p.setActionPoints(ActionPoints.clamp(0));
+    try std.testing.expectEqual(@as(i32, 0), p.actionPoints());
+    t.setJobDays(p, c.AI_ACTION_POINTS_MAX);
+    try std.testing.expectEqual(@as(i32, c.AI_ACTION_POINTS_MAX), p.jobDays());
+}
+
+const profession_a: Profession = .{ .group = Profession.last };
+
+test "firstTitle: the group's last title number; heldTitle: the job of the group, else the record's" {
+    var t: TestWorld = .{};
+    const p = t.addPlayer(1, 623);
+    const w = t.world();
+    try std.testing.expectEqual(null, w.firstTitle(profession_a));
+    t.addTitle(job_b, profession_a.group);
+    t.addTitle(job_a2, profession_a.group);
+    try std.testing.expectEqual(@as(?Title, @fromBackingInt(job_a2)), w.firstTitle(profession_a));
+    try std.testing.expectEqual(Title.none, w.heldTitle(p, profession_a));
+    t.setJob(p, job_b, profession_a.group);
+    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), w.heldTitle(p, profession_a));
+    t.setRecordJob(p, c.AI_PLAYER_RECORDS - 1, job_a2, profession_a.group);
+    t.setJob(p, job_a, group_a);
+    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_a2)), w.heldTitle(p, profession_a));
+}
+
+test "setJob: gm_SetJob's days and player record" {
+    const slot = c.AI_PLAYER_RECORDS - 1;
+    var t: TestWorld = .{};
+    const p = t.addPlayer(1, 623);
+    t.setRecordJob(p, slot, job_a, group_a);
+    t.addTitle(job_a2, group_a);
+    t.addTitle(job_b, group_b);
+    t.setJobDays(p, 1);
+    const w = t.world();
+    // the job left stays in its group's slot; an empty slot takes the new job
+    w.setJob(p, @fromBackingInt(job_b));
+    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), p.job());
+    try std.testing.expectEqual(@as(i32, 0), p.jobDays());
+    try std.testing.expectEqual(job_a, t.recordJob(slot, group_a));
+    try std.testing.expectEqual(job_b, t.recordJob(slot, group_b));
+    // a lower title replaces a group's slot, a higher one does not
+    w.setJob(p, @fromBackingInt(job_a2));
+    try std.testing.expectEqual(job_a2, t.recordJob(slot, group_a));
+    t.setJobDays(p, 1);
+    w.setJob(p, @fromBackingInt(job_a2));
+    try std.testing.expectEqual(@as(i32, 1), p.jobDays());
+    t.setRecordJob(p, slot, job_a2, group_a);
+    w.setJob(p, @fromBackingInt(job_a));
+    try std.testing.expectEqual(job_a2, t.recordJob(slot, group_a));
+    // a character without a record: the job only
+    p.raw.w050 = 0;
+    const before = t.player_records;
+    w.setJob(p, @fromBackingInt(job_b));
+    try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), p.job());
+    try std.testing.expectEqualSlices(u8, std.mem.asBytes(&before), std.mem.asBytes(&t.player_records));
 }

@@ -2481,6 +2481,12 @@ extern int declpad_aijob_44;
 #define GM_TITLE_GROUPS 0x11
 /* gm_TitleNumber's rank of a group's lowest title, the one a newcomer to the group gets */
 #define GM_TITLE_FIRST_RANK 1
+/* the professions ai_ChangeProfessionWindow offers, the title groups AI_PROFESSION_FIRST .. AI_PROFESSIONS, and the
+   action points a change costs: to a group whose title the character holds, to another */
+#define AI_PROFESSION_FIRST 1
+#define AI_PROFESSIONS 15
+#define AI_PROFESSION_COST_HELD 4
+#define AI_PROFESSION_COST_NEW 8
 /* the titles of the town guard (the title group 10) */
 #define GM_TITLE_GUARD_FIRST 0x34
 #define GM_TITLE_GUARD_LAST 0x39

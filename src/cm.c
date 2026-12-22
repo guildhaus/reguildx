@@ -3680,6 +3680,7 @@ int cm_ExGameOver(G17MSG *m, G17STAT *s) {
     s->state = CM_SLOT_DONE;
   return 0;
 }
+extern int ai_PermsDirty; /* sv.c: the panel's building permissions are out of date */
 /* 0x4c89b0, handler of type 0x20, the system message, on a copy of it by its kind: 0 seeds the random numbers and
    sets up the weather, 2 the day end request (and the net flags 8 / 0x10), 3 sets the game clock (with the clock
    update off), 4 shows a building's scene, 5 seeds, 6 the number of players, 7 the net player, 8 / 10 take / end
@@ -3825,6 +3826,10 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_PLAYER_CMD: /* the port's: a player's command, run by every machine (pcmd.h) */
       ret = pcmd_Arrived(&msg.sys);
+      /* the port's: a command may change what the player may do (a profession, as gm_SetJob marks it), so the
+         panel's building permissions are recomputed (sv_HandleRightClick) */
+      if (ret == CM_SLOT_DONE)
+        ai_PermsDirty = 1;
       break;
     }
   }
@@ -5975,7 +5980,8 @@ int cm_ExCutsceneReady(G17MSG *m, G17STAT *s) {
   return 0;
 }
 /* 0x4ccaa0, handler of message 0x5a (cm_SendMoneyDelta): adds m->money.delta to the AICHAR.money of the character
-   m->money.charId, kept in 0 .. 0x32; s->state is 1 when done, 2 (refused) and 1 returned when it is missing */
+   m->money.charId, kept in 0 .. AI_ACTION_POINTS_MAX; s->state is 1 when done, 2 (refused) and 1 returned when it
+   is missing */
 
 int cm_ExMoneyDelta(G17MSG *m, G17STAT *s) {
   AICHAR *c;
@@ -5991,8 +5997,8 @@ int cm_ExMoneyDelta(G17MSG *m, G17STAT *s) {
     return 1;
   v = m->money.delta + c->money;
   v = v < 0 ? 0 : v;
-  if (v >= 0x32)
-    v = 0x32;
+  if (v >= AI_ACTION_POINTS_MAX)
+    v = AI_ACTION_POINTS_MAX;
   c->money = v;
   if (s != 0)
     s->state = CM_SLOT_DONE;

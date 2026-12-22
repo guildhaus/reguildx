@@ -7697,19 +7697,14 @@ int ai_ProfessionCost(AICHAR *me, int group) {
   return gm_TitleJob(me->id, group) != 0 ? AI_PROFESSION_COST_HELD : AI_PROFESSION_COST_NEW;
 }
 
-/* the port's: ai_ChangeProfessionWindow's change once confirmed, for the test player (testplay.c) as well */
-void ai_ChangeProfession(AICHAR *me, int group) {
-  cm_SendSetJob(me->netId, ai_ProfessionJob(me, group));
-  cm_SendMoneyDelta(me->netId, -ai_ProfessionCost(me, group));
-}
-
 /* 0x5cd400, the profession change (ord.c's handler 0x4f4ff0, a player's ask) "privillegien\CHOOSEPROFESSION2": a
    grid of 15 professions, 5 to a row, the caption 0x1d36; a profession me holds a title in is labelled with it and
    the titles left (the format txt_Ptrs[TXT_PA_BERUF_WECHSELN_MENU_MEISTERGRAD]), me's own one is disabled. While a running event 0x26 of the player
    blocks it (he_FindEvent) a click only tells 0x15bd; else a click on another profession asks 0x1d37 for its price
    (4 for one me holds a title in, else 8; sv_CheckMoney) and on yes sets me's job to its title (or the group's first,
-   gm_TitleNumber) and pays (cm_SendSetJob, cm_SendMoneyDelta). The campaign step 9 brackets the window. Returns 0x10
-   once me changed, else 0 (and 0 for any other kind) */
+   gm_TitleNumber) and pays (the port's: the player command pcmd_ChangeProfession, refused when the group is me's own
+   or me lacks the action points by then; the original: cm_SendSetJob, cm_SendMoneyDelta). The campaign step 9
+   brackets the window. Returns 0x10 once me changed, else 0 (and 0 for any other kind) */
 
 int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
   int win;
@@ -7803,7 +7798,8 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
                   txt_Format(text, TXT_PA_BERUF_WECHSELN_MENU + 1, cost,
                              ai_ProfessionJob(me, group) + base);
                   if (sv_MessageBox((intptr_t)text, 1) != 0) {
-                    ai_ChangeProfession(me, group);
+                    /* the port's: the change as the player's command (pcmd.h) */
+                    pcmd_ChangeProfession(group);
                     sv_PopRequest = 1;
                     ret = 0x10;
                   }

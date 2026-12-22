@@ -163,30 +163,29 @@ static void tp_Build(const TPSTEP *st, const char *line) {
   d3if_SelectScene(scene, 1);
 }
 
-/* ai_ChangeProfessionWindow's checks before it asks: another profession than the current one (a player without any
-   job finds every one disabled), not while its master's exam runs, the action points */
+/* ai_ChangeProfessionWindow's checks before it asks, for a profession it offers (another one pcmd_ChangeProfession
+   does not issue): another profession than the current one (a player without any job finds every one disabled), not
+   while its master's exam runs, the action points */
 static void tp_Profession(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   int group = st->args[0];
 
-  if (group < AI_PROFESSION_FIRST || group > AI_PROFESSIONS) {
-    netsum_Trace("testplayer: skipped \"%s\": no profession %d", line, group);
-    return;
-  }
-  if (gm_TitleJob(me->id, group) == me->jobId) {
-    netsum_Trace("testplayer: skipped \"%s\": the button is disabled (job %d)", line, me->jobId);
-    return;
-  }
-  if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0) {
-    netsum_Trace("testplayer: skipped \"%s\": the master's exam runs", line);
-    return;
-  }
-  if (me->money < ai_ProfessionCost(me, group)) {
-    netsum_Trace("testplayer: skipped \"%s\": %d action points", line, me->money);
-    return;
+  if (group >= AI_PROFESSION_FIRST && group <= AI_PROFESSIONS) {
+    if (gm_TitleJob(me->id, group) == me->jobId) {
+      netsum_Trace("testplayer: skipped \"%s\": the button is disabled (job %d)", line, me->jobId);
+      return;
+    }
+    if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0) {
+      netsum_Trace("testplayer: skipped \"%s\": the master's exam runs", line);
+      return;
+    }
+    if (me->money < ai_ProfessionCost(me, group)) {
+      netsum_Trace("testplayer: skipped \"%s\": %d action points", line, me->money);
+      return;
+    }
   }
   netsum_Trace("testplayer: \"%s\" (job %d, action points %d)", line, me->jobId, me->money);
-  ai_ChangeProfession(me, group);
+  pcmd_ChangeProfession(group);
 }
 
 /* ai_MasterLetterWindow's choice of the hire window (a building without a master whose letter is no notice) and

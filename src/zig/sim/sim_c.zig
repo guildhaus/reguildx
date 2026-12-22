@@ -119,6 +119,15 @@ export fn pcmd_SetWorkOrder(bld: ?*boundary.CBuilding, order: c_int, on: c_int) 
     return issue(.{ .work_order = .{ .building = b.id(), .order = o, .on = v != 0 } });
 }
 
+export fn pcmd_ChangeProfession(group: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue profession group %d", group);
+    const v = world.Profession.fromInt(group) orelse {
+        boundary.trace("pcmd: profession group %d not issued: not a profession", group);
+        return -1;
+    };
+    return issue(.{ .change_profession = .{ .profession = v } });
+}
+
 /// Sends the command as this machine's player's: the send slot, -1 before a game.
 fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;

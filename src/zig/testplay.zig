@@ -21,7 +21,7 @@
 //!   expect refused <Error>   the player command was refused with the error <Error> (the name the pcmd: line has)
 //!   expect not issued        the pcmd_ function sent nothing (a value it does not take)
 //!   expect skipped           the test player did not issue it (it does not fit the game; the trace says why)
-//!   expect issued            the test player issued it, a command that is no player command (PROFESSION, BUILD)
+//!   expect issued            the test player issued it, a command that is no player command (BUILD, HIRE)
 //!   expect unparsed          the line does not parse (another build's command, a typo): the game skips it at load
 //!
 //! The time is the game clock (ai_Time_rec, as the checksum log prints it): a command is issued at the first clock
@@ -76,7 +76,7 @@
 //!   year 0 15:45 PATROLON 41.0 0 1 expect applied
 //!   year 0 16:00 RESERVE 41.0 0 2 expect applied
 //!   year 0 16:30 RESERVE 41.0 0 5 expect not issued
-//!   year 1 06:20 PROFESSION 9 expect issued
+//!   year 1 06:20 PROFESSION 9 expect applied
 //!   year 1 06:30 BUILD 14 0 expect issued
 //!   year 1 06:40 HIRE 41.0 expect issued
 //!   year 1 07:00 WAGE 99.0 80 expect skipped

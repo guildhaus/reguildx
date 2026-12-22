@@ -59,6 +59,11 @@ int pcmd_SetGoodsReserve(struct AIOBJ *goods, int reserve);
    order or on) */
 int pcmd_SetWorkOrder(struct AIBLD *bld, int order, int on);
 
+/* the profession window's command: the player's profession, the title group group (AI_PROFESSION_FIRST ..
+   AI_PROFESSIONS), its job the title the player holds in it or the group's first, for AI_PROFESSION_COST_HELD or
+   AI_PROFESSION_COST_NEW action points; the send slot, -1: none (also for a value that is no profession) */
+int pcmd_ChangeProfession(int group);
+
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
    machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command does not apply) */
 int pcmd_Arrived(const struct G17SYSMSG *m);

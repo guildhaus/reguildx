@@ -424,15 +424,8 @@ int ai_PeaceWindow(struct AICHAR *me,
                    struct ORDMSG *m); /* 0x5cc2b0, the peace order's ask */
 int ai_ChangeProfessionWindow(
     struct AICHAR *me, struct ORDMSG *m); /* 0x5cd400, the profession change */
-/* the professions ai_ChangeProfessionWindow offers, the title groups AI_PROFESSION_FIRST .. AI_PROFESSIONS, and the
-   action points a change costs: to a group whose title the character holds, to another */
-#define AI_PROFESSION_FIRST 1
-#define AI_PROFESSIONS 15
-#define AI_PROFESSION_COST_HELD 4
-#define AI_PROFESSION_COST_NEW 8
 int ai_ProfessionJob(struct AICHAR *me, int group);
 int ai_ProfessionCost(struct AICHAR *me, int group);
-void ai_ChangeProfession(struct AICHAR *me, int group);
 struct AICHAR;
 struct ORDMSG;
 int ai_HatredWindow(struct AICHAR *me,
