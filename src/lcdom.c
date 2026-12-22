@@ -2115,7 +2115,8 @@ void ai_BuyCartWindow(AIBLD *bld) {
    the price is 40 % of the sum of their item prices (gm_ItemPrice by the goods id and the fill); the question
    0xdc names the count and, for one cart, its goods (0x9a8 + 2 * id), for more the text 0xc10, with the price
    in the order of the language (ls_GetLanguage); confirmed (0x101), the carts are freed (gm_FreeObject) and the
-   price is paid to the player (cm_SendMoveGoods from the bank) */
+   price is paid to the player (cm_SendMoveGoods from the bank). The port's: the carts are freed by message 0x4a
+   (cm_SendFreeObject), on every machine in the server's order; the original freed them on the seller's only */
 
 void ai_SellCarts(int n, AIOBJ **carts) {
   char text[0x400];
@@ -2149,7 +2150,7 @@ void ai_SellCarts(int n, AIOBJ **carts) {
   }
   if (sv_MessageBox((intptr_t)text, 0x101) != 0) {
     for (i = 0; i < n; i++)
-      gm_FreeObject(carts[i]);
+      cm_SendFreeObject(carts[i]->objId);
     cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, price);
   }
 }
