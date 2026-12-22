@@ -64,6 +64,11 @@ int pcmd_SetWorkOrder(struct AIBLD *bld, int order, int on);
    AI_PROFESSION_COST_NEW action points; the send slot, -1: none (also for a value that is no profession) */
 int pcmd_ChangeProfession(int group);
 
+/* the money lender's credit release window's money slider: the money the bank bld holds, stock units of the home
+   town's currency, the difference moved between it and its owner on arrival; the send slot, -1: none (also for a
+   negative stock) */
+int pcmd_SetBankStock(struct AIBLD *bld, int stock);
+
 /* the handler of CMSYS_PLAYER_CMD (cm_ExSysMessage), with the message's G17MSG.sys: runs the command on this
    machine; the slot state for the sender (CM_SLOT_DONE, CM_SLOT_REFUSED when the command does not apply) */
 int pcmd_Arrived(const struct G17SYSMSG *m);

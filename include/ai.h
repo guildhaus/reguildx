@@ -176,6 +176,7 @@ extern AIBLD *ai_lpBuildings;       /* 0x889f74, the buildings: AIBLD records */
 extern AIGOOD
     *ai_Goods;        /* 0x91aaf0, the goods: AIGOOD records, 0x41 bytes each */
 extern AIOBJ *ai_Objects; /* 0x7e3f34, the object instances, AI_MAX_OBJECTS records (AIOBJ.id 0: free) */
+extern int f3gm_ObjectCount; /* 0x6f1bdc, the object instances in use (gm_CreateObject, gm_RemoveObject) */
 extern int ai_NSlots; /* 0xf86a28 */
 extern int ai_NEntries_pt7;        /* 0xf86a2c */
 extern AISLOT ai_Slots[128];   /* 0xf86a40 */

@@ -299,6 +299,17 @@ static void tp_Run(const TPSTEP *st) {
     netsum_Trace("testplayer: \"%s\" (building %d of %d, flags 0x%x)", line, b->id, b->owner, b->workSet.flags);
     pcmd_SetWorkOrder(b, st->args[2], st->args[3]);
     return;
+  case TP_STOCK:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, stock %d, owner's money %d)", line, b->id, b->owner,
+                 gm_SumSlotAmounts(b->objList, ai_OwnPlayer),
+                 b->owner != AI_NO_CHAR ? gm_SumSlotAmounts(ai_Chars[b->owner].inventory, ai_OwnPlayer) : 0);
+    pcmd_SetBankStock(b, st->args[2]);
+    return;
   case TP_HIRE:
     tp_Hire(st, line);
     return;

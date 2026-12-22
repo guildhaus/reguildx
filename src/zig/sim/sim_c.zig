@@ -128,6 +128,17 @@ export fn pcmd_ChangeProfession(group: c_int) callconv(.c) c_int {
     return issue(.{ .change_profession = .{ .profession = v } });
 }
 
+export fn pcmd_SetBankStock(bld: ?*boundary.CBuilding, stock: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const id = @backingInt(b.id());
+    boundary.trace("pcmd: issue bank stock building %d stock %d", @as(c_int, id), stock);
+    const v = world.Money.fromInt(stock) orelse {
+        boundary.trace("pcmd: bank stock building %d not issued: not an amount of money", @as(c_int, id));
+        return -1;
+    };
+    return issue(.{ .bank_stock = .{ .building = b.id(), .stock = v } });
+}
+
 /// Sends the command as this machine's player's: the send slot, -1 before a game.
 fn issue(c: command.Command) c_int {
     const me = boundary.localPlayer() orelse return -1;

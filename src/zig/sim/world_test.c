@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include "ai.h"
 #include "cm_types.h"
+#include "f3gm_types.h"
 
 typedef struct SIMLAYOUT {
   const char *name; /* "AIBLD" (the size) or "AIBLD.id" (a field's offset) */
@@ -38,5 +39,9 @@ AIBTYPE *ai_BTypesPtr;
 AIOBJ *ai_Objects;
 AIGOOD *ai_Goods;
 AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS];
+unsigned char ai_OwnPlayer;
+GMPLAYERSLOT ai_PlayerSlotsArr[GM_PLAYER_SLOTS];
+int ai_NextObjectId;
+int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];

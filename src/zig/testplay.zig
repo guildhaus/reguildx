@@ -59,6 +59,9 @@
 //!                                  its master (the master letter's checkboxes)
 //!   HIRE <type>.<n>                a master for the building, who comes some minutes later and is paid then (the
 //!                                  master letter's hire button), unless one is being hired
+//!   STOCK <type>.<n> <amount>      the money the bank of any owner holds, in units of the home town's currency
+//!                                  (AIOBJ.count), the difference moved between it and its owner (the money lender's
+//!                                  credit release window's money slider)
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -82,6 +85,7 @@
 //!   year 1 07:00 WAGE 99.0 80 expect skipped
 //!   year 1 07:30 FLY 4.0 1 expect unparsed
 //!   year 1 08:00 WORKORDER 41.0 2 1 expect applied
+//!   year 2 14:45 STOCK 14.2 3200000 expect applied
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -112,6 +116,7 @@ pub const commands = [_]Command{
     .{ .name = "BUILD", .sig = "vv" },
     .{ .name = "WORKORDER", .sig = "avv" },
     .{ .name = "HIRE", .sig = "b" },
+    .{ .name = "STOCK", .sig = "av" },
 };
 
 pub const max_steps = 256;

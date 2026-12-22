@@ -102,7 +102,7 @@ int gm_FindRichest(short *id, int *rate); /* 0x4fad60 */
 void gm_Shuffle(unsigned n, int *out);    /* 0x505d30 */
 int gm_SexForJob(int x);                  /* 0x503f30 */
 extern GMPLAYERSLOT ai_PlayerSlotsArr
-    [4]; /* 0x7e3f40, the player slots (the town each player plays in) */
+    [GM_PLAYER_SLOTS]; /* 0x7e3f40, the player slots (the town each player plays in) */
 extern GMBLOCK gm_StockBlocks_abu7
     []; /* 0x7d6a60, the five stock blocks (one per player slot) */
 extern unsigned short gm_KindObjNum;                    /* 0x76fdc4 */

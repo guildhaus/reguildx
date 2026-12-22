@@ -7744,9 +7744,10 @@ void ai_BorrowerLoansWindow(AIBLD *bank, int borrower) {
    whose two objects are the interest slider (AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX, at the bank's
    interest) and the money slider (up to the owner's money, at the money the bank's stock holds, both in the own
    player slot's money); while the frame pump runs, sv_PendingMoney shows the stock minus the chosen sum; the
-   button 0 moves the difference between the owner and the bank (cm_SendMoveGoods), sets the new interest (the
-   port's: the player command pcmd_SetBankInterest, sent when it changed, refused unless the issuer owns the bank;
-   the original: the field delta 0x65) and closes it; a right click or the button 1 closes it */
+   button 0 moves the difference between the owner and the bank (the port's: the player command pcmd_SetBankStock
+   with the chosen sum, sent when it changed; the original: cm_SendMoveGoods of the difference), sets the new
+   interest (the port's: the player command pcmd_SetBankInterest, sent when it changed, refused unless the issuer
+   owns the bank; the original: the field delta 0x65) and closes it; a right click or the button 1 closes it */
 
 void ai_CreditReleaseWindow(AIBLD *bank) {
   int value;
@@ -7780,12 +7781,9 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
         stock - gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_OwnPlayer);
     if (d2_ClickId == D2CLICK_TEXT) {
       value = gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_OwnPlayer);
-      if (stock < value)
-        cm_SendMoveGoods(bank->id, ai_Chars[bank->owner].netId, ai_OwnPlayer,
-                         value - stock);
-      else
-        cm_SendMoveGoods(ai_Chars[bank->owner].netId, bank->id, ai_OwnPlayer,
-                         stock - value);
+      /* the port's: the bank's money as the player's command (pcmd.h), the difference moved on arrival */
+      if (value != stock)
+        pcmd_SetBankStock(bank, value);
       value = d2_GetObjValue(interestCtl);
       /* the port's: the interest as the player's command (pcmd.h) */
       if (value != bank->interest)

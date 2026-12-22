@@ -3088,6 +3088,11 @@ typedef char ai_AssertAIMSG[sizeof(AIMSG) == 0xf8 ? 1 : -1];
    transport window finds a room's store by them (lcdom.c ai_TransportWindow) */
 #define AI_GOODS_PRODUCTION_STORE 5
 #define AI_GOODS_STORE 0x11
+/* AIGOOD.type of the currencies, whose objects count a holder's money (gm_SumSlotAmounts, gm_Query's criterion 4 9);
+   a player slot's money good (GMPLAYERSLOT.moneyGood) is one */
+#define AI_GOODS_MONEY 9
+/* AIOBJ.fill of a new object (gm_CreateObject): full */
+#define AI_OBJ_FULL 100
 #pragma pack(push, 1)
 typedef struct AIGOOD { /* 0x41 bytes, ai_Goods[] */
   signed char type;     /* 0x00, the goods' kind (AI_GOODS_CART ..; gm_Query's criterion 4) */

@@ -1329,7 +1329,7 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
     r->holderId = c->netId;
   r->ownerId = id;
   r->count = n;
-  r->fill = 100;
+  r->fill = AI_OBJ_FULL;
   r->flags13 = 0;
   r->list = 0;
   r->next = 0;
@@ -8232,4 +8232,4 @@ signed char f3gmt_Relations_tbl[768][768]; /* 0x7e5360 */
 AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records */
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
 GMPLAYERSLOT ai_PlayerSlotsArr
-    [4]; /* 0x7e3f40, the player slots: per player the town it plays in */
+    [GM_PLAYER_SLOTS]; /* 0x7e3f40, the player slots: per player the town it plays in */

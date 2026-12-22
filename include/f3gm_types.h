@@ -131,6 +131,7 @@ typedef struct GMUMLAND {
   unsigned short objects[8]; /* 0x02, object prototypes (gm_FindObjectProto) */
 } GMUMLAND;
 
+#define GM_PLAYER_SLOTS 4 /* the port's: ai_PlayerSlotsArr's entries */
 /* a player slot (0x2f4 bytes, four of them at ai_PlayerSlotsArr 0x7e3f40): the town the
    player plays in, read from its city file by init_LoadCityINI (the INI key names in quotes) */
 typedef struct GMPLAYERSLOT {

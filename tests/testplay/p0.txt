@@ -17,7 +17,8 @@
 # foundry has no master until the HIRE of 16:00 (he comes about 15 minutes later, he_c.c he_AllocHire), late in the day
 # so that the lines before find the foundry as they did; the second HIRE finds his hire running; 3 is two order flags; a
 # bank's master letter is a notice, no work settings: of any owner the exchange office is 14.2, after the computers' two
-# in the building table.
+# in the building table. Its STOCK takes the first money into the bank (a new money object), half of it back, then the
+# rest, the bank's object gone; 2000000000 is more than the player has, -1 no amount.
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
@@ -68,3 +69,8 @@ year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\"" expect applied
 year 2 14:00 FEES 14.0 5 10 expect applied
 year 2 14:30 INTEREST 14.0 12 expect applied
 year 2 14:40 WORKORDER 14.2 1 0 expect refused NoWorkSettings
+year 2 14:45 STOCK 14.2 3200000 expect applied
+year 2 14:50 STOCK 14.2 1600000 expect applied
+year 2 14:55 STOCK 14.2 2000000000 expect refused AboveOwnersMoney
+year 2 15:00 STOCK 14.2 0 expect applied
+year 2 15:05 STOCK 14.2 -1 expect not issued

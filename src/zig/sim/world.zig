@@ -435,6 +435,16 @@ pub const ActionPoints = struct {
     }
 };
 
+/// An amount of money: a count of the home town's currency (World.currency), the unit of AIOBJ.count that cm.c's money
+/// moves carry.
+pub const Money = struct {
+    units: u31,
+
+    pub fn fromInt(v: i32) ?Money {
+        return .{ .units = std.math.cast(u31, v) orelse return null };
+    }
+};
+
 pub const BuildingName = struct {
     bytes: [stored_name_len]u8,
     len: u8,
@@ -591,6 +601,18 @@ pub const Master = struct {
     }
 };
 
+/// r at the end of the list, as gm_CreateObject links a new object
+fn append(list: *align(1) [*c]c.AIOBJ, r: *c.AIOBJ) void {
+    const head: ?*c.AIOBJ = list.*;
+    if (head) |first| {
+        var last = first;
+        while (@as(?*c.AIOBJ, last.next)) |next| last = next;
+        last.next = r;
+    } else {
+        list.* = r;
+    }
+}
+
 fn setFlag(flags: *align(1) u32, flag: u32, on: bool) void {
     if (on) flags.* |= flag else flags.* &= ~flag;
 }
@@ -721,6 +743,36 @@ pub const Player = struct {
     }
 };
 
+/// What holds money in its object list, as the ids of cm.c's money moves name it (gm_FindById): a player's inventory
+/// or a building's objects.
+pub const MoneyHolder = union(enum) {
+    player: Player,
+    building: Building,
+
+    fn list(h: MoneyHolder) *align(1) [*c]c.AIOBJ {
+        return switch (h) {
+            .player => |p| cField(p.raw, "inventory"),
+            .building => |b| cField(b.raw, "objList"),
+        };
+    }
+
+    /// The id the original's message named it by, which gm_CreateObject writes as AIOBJ.ownerId and, for these two
+    /// holders, as AIOBJ.holderId too: a character's netId, a building's id.
+    fn id(h: MoneyHolder) i32 {
+        return switch (h) {
+            .player => |p| @bitCast(p.raw.netId),
+            .building => |b| b.raw.id,
+        };
+    }
+};
+
+/// The counters a money object made or removed changes: ai_NextObjectId, which netsum.c's table g holds, and
+/// f3gm_ObjectCount, the records in use that gm_FindById and gm_Query walk.
+pub const ObjectCounters = struct {
+    next_id: *c_int,
+    in_use: *c_int,
+};
+
 pub const World = struct {
     buildings: []c.AIBLD,
     chars: []c.AICHAR,
@@ -730,6 +782,10 @@ pub const World = struct {
     player_records: []c.AIFIN = &.{},
     title_groups: []const u8 = &.{},
     building_jobs: []const u8 = &.{},
+    /// the object prototype the money is counted in; 0: none
+    currency: u16 = 0,
+    /// null: no money object can be made or removed
+    object_counters: ?ObjectCounters = null,
 
     pub fn game() World {
         return .{
@@ -741,7 +797,120 @@ pub const World = struct {
             .player_records = &c.gm_PlayerRecsArr,
             .title_groups = &c.gm_TitleGroups,
             .building_jobs = &c.gm_BuildingJobs,
+            // the money good of the home town's player slot, as the interface pays with ai_OwnPlayer: the city file
+            // and the saves give both, the same on every machine (netsum.c's table g holds them)
+            .currency = if (c.ai_OwnPlayer < c.GM_PLAYER_SLOTS) c.ai_PlayerSlotsArr[c.ai_OwnPlayer].moneyGood else 0,
+            .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
         };
+    }
+
+    /// The holder's money as cm.c cm_CheckMoveGoods counts it (f3gmt.c gm_SumSlotAmounts): the counts of the
+    /// currency's objects in its list, not in the lists they hold.
+    pub fn money(w: World, h: MoneyHolder) i32 {
+        var sum: i32 = 0;
+        var at: ?*c.AIOBJ = h.list().*;
+        while (at) |o| : (at = o.next) {
+            if (o.id == w.currency and w.isMoney(o)) sum +%= o.count;
+        }
+        return sum;
+    }
+
+    fn isMoney(w: World, o: *const c.AIOBJ) bool {
+        return o.id < w.object_types.len and w.object_types[o.id].type == c.AI_GOODS_MONEY;
+    }
+
+    pub const MoneyError = error{ NoMoney, NoCurrency, ObjectsFull };
+
+    /// Moves the amount of the currency from the payer to the payee as cm.c's message 0xf; null: none, the money
+    /// leaves or enters the game. Refused when the payer has less (cm_CheckMoveGoods) or its first currency object
+    /// holds less (f3gmt.c gm_TakeObjekt). The payer's object goes when it drops to 0 or below (gm_RemoveObject); the
+    /// payee's first currency object takes the amount, else a new one at the end of its list (gm_AddObjekt,
+    /// gm_CreateObject). The port's: a payee that needs a new object while the object table is full refuses the
+    /// move before the payer pays (cm_ExMoveGoods took the money and failed on the payee).
+    pub fn moveMoney(w: World, payer: ?MoneyHolder, payee: ?MoneyHolder, amount: Money) MoneyError!void {
+        // gm_AddObjekt makes nothing of the prototype 0
+        if (w.currency == 0) return error.NoCurrency;
+        const n: i32 = amount.units;
+        var paying: ?*c.AIOBJ = null;
+        if (payer) |h| {
+            if (w.money(h) < n) return error.NoMoney;
+            const o = firstOf(h.list().*, w.currency) orelse return error.NoMoney;
+            if (o.count < n) return error.NoMoney;
+            paying = o;
+        }
+        const taking = if (payee) |h| firstOf(h.list().*, w.currency) else null;
+        if (payee != null and taking == null) {
+            const counters_ok = w.object_counters != null;
+            const freed = if (paying) |o| o.count - n <= 0 else false;
+            if (!counters_ok or (w.freeObject() == null and !freed)) return error.ObjectsFull;
+        }
+        if (paying) |o| {
+            o.count -= n;
+            if (o.count <= 0) w.removeObject(payer.?.list(), o);
+        }
+        if (payee) |h| {
+            if (taking) |o| {
+                o.count +%= n;
+            } else {
+                // after the payer's removal, as gm_FindFreeObject runs after gm_TakeObjekt
+                w.createMoney(h, w.freeObject().?, n);
+            }
+        }
+    }
+
+    fn firstOf(head: [*c]c.AIOBJ, proto: u16) ?*c.AIOBJ {
+        // as gm_Query(list, 1, 0, proto): the list itself, not the lists its objects hold
+        var at: ?*c.AIOBJ = head;
+        while (at) |o| : (at = o.next) {
+            if (o.id == proto) return o;
+        }
+        return null;
+    }
+
+    fn freeObject(w: World) ?*c.AIOBJ {
+        // as f3gmt.c gm_FindFreeObject
+        for (w.objects) |*o| {
+            if (o.id == 0) return o;
+        }
+        return null;
+    }
+
+    fn removeObject(w: World, list: *align(1) [*c]c.AIOBJ, o: *c.AIOBJ) void {
+        // as f3gmt.c gm_RemoveObject of o's prototype, whose first object o is; gm_FreeList unlinks a held list
+        // without freeing its records, gm_FreeObjectExtra frees only a cart's route
+        o.list = null;
+        if (list.* == o) {
+            list.* = o.next;
+        } else {
+            var at: ?*c.AIOBJ = list.*;
+            while (at) |prev| : (at = prev.next) {
+                if (prev.next == o) {
+                    prev.next = o.next;
+                    break;
+                }
+            }
+        }
+        o.id = 0;
+        w.object_counters.?.in_use.* -= 1;
+    }
+
+    fn createMoney(w: World, h: MoneyHolder, r: *c.AIOBJ, n: i32) void {
+        // as f3gmt.c gm_CreateObject for a prototype without start values of its own; AIOBJ.obj and sceneObj keep
+        // what the record had, as there
+        const counters = w.object_counters.?;
+        append(h.list(), r);
+        r.id = w.currency;
+        r.objId = counters.next_id.*;
+        counters.next_id.* += 1;
+        r.holderId = h.id();
+        r.ownerId = h.id();
+        r.count = n;
+        r.fill = c.AI_OBJ_FULL;
+        r.flags13 = 0;
+        r.list = null;
+        r.next = null;
+        counters.in_use.* += 1;
+        cField(r, "kindData").* = @splat(0);
     }
 
     pub fn isBank(w: World, b: Building) bool {
@@ -969,8 +1138,17 @@ pub const TestWorld = struct {
     player_records: [c.AI_PLAYER_RECORDS]c.AIFIN = @splat(.{}),
     title_groups: [c.GM_TITLES]u8 = @splat(0),
     building_jobs: [c.GM_BUILDING_CLASSES]u8 = @splat(0),
+    next_object_id: c_int = first_object_id,
+    objects_in_use: c_int = 0,
 
+    /// the currency of the test worlds, a money good of the city files
+    pub const currency = c.ob_TALER;
+    /// any: the id the first money object made gets
+    pub const first_object_id = 5000;
+
+    /// A World of the records, ob_TALER its currency and of the goods kind money.
     pub fn world(t: *TestWorld) World {
+        t.object_types[currency].type = c.AI_GOODS_MONEY;
         return .{
             .buildings = &t.buildings,
             .chars = &t.chars,
@@ -980,8 +1158,45 @@ pub const TestWorld = struct {
             .player_records = &t.player_records,
             .title_groups = &t.title_groups,
             .building_jobs = &t.building_jobs,
+            .currency = currency,
+            .object_counters = .{ .next_id = &t.next_object_id, .in_use = &t.objects_in_use },
         };
     }
+
+    /// Record i as a currency object of the count at the end of the holder's list, counted in use; its objId from
+    /// first_object_id down, apart from those World.moveMoney makes.
+    pub fn addMoney(t: *TestWorld, i: usize, h: MoneyHolder, count: i32) Object {
+        const r = &t.objects[i];
+        r.* = .{ .id = currency, .objId = first_object_id - 1 - @as(i32, @intCast(i)), .count = count };
+        r.ownerId = h.id();
+        r.holderId = h.id();
+        append(h.list(), r);
+        t.objects_in_use += 1;
+        return .{ .raw = r };
+    }
+
+    pub fn nextObjectId(t: *const TestWorld) i32 {
+        return t.next_object_id;
+    }
+
+    /// The holder's objects in list order, as their objIds, up to out's length.
+    pub fn listIds(_: *const TestWorld, h: MoneyHolder, out: []i32) []i32 {
+        var n: usize = 0;
+        var at: ?*c.AIOBJ = h.list().*;
+        while (at) |o| : (at = o.next) {
+            if (n == out.len) break;
+            out[n] = o.objId;
+            n += 1;
+        }
+        return out[0..n];
+    }
+
+    /// All object records and the object counters as bytes: equal before and after shows that nothing wrote any.
+    pub fn objectsAndCountersBytes(t: *const TestWorld) [objects_and_counters_size]u8 {
+        return std.mem.toBytes(t.objects) ++ std.mem.toBytes(t.next_object_id) ++ std.mem.toBytes(t.objects_in_use);
+    }
+
+    const objects_and_counters_size = @sizeOf(@FieldType(TestWorld, "objects")) + 2 * @sizeOf(c_int);
 
     /// Record i as a used building of the type gb_HAUS, owner its master too, without a name.
     pub fn addBuilding(t: *TestWorld, i: usize, id: i32, owner: ?CharId, wage: i32, treatment: i32) Building {
@@ -1735,4 +1950,130 @@ test "setJob: gm_SetJob's days and player record" {
     w.setJob(p, @fromBackingInt(job_b));
     try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), p.job());
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&before), std.mem.asBytes(&t.player_records));
+}
+
+test "Money: only 0 and up" {
+    for ([_]i32{ -1, std.math.minInt(i32) }) |v| try std.testing.expectEqual(@as(?Money, null), Money.fromInt(v));
+    try std.testing.expectEqual(@as(u31, 0), Money.fromInt(0).?.units);
+    try std.testing.expectEqual(@as(u31, std.math.maxInt(i32)), Money.fromInt(std.math.maxInt(i32)).?.units);
+}
+
+/// player 623 (character 1) and building 420 with no objects
+fn moneyWorld(t: *TestWorld) struct { w: World, p: MoneyHolder, b: MoneyHolder } {
+    const p = t.addPlayer(1, 623);
+    const b = t.addBuilding(0, 420, p.id(), 100, 2);
+    return .{ .w = t.world(), .p = .{ .player = p }, .b = .{ .building = b } };
+}
+
+test "money: the currency's objects of the list, not other goods, not a held list's" {
+    var t: TestWorld = .{};
+    const s = moneyWorld(&t);
+    try std.testing.expectEqual(@as(i32, 0), s.w.money(s.p));
+    const first = t.addMoney(0, s.p, 300);
+    _ = t.addMoney(1, s.p, 20);
+    const other = t.addMoney(2, s.p, 4000);
+    other.raw.id = c.ob_EISEN;
+    try std.testing.expectEqual(@as(i32, 320), s.w.money(s.p));
+    // a currency object of a goods kind other than money, as gm_SumSlotAmounts's criterion 4 leaves it
+    t.object_types[TestWorld.currency].type = c.AI_GOODS_CART;
+    try std.testing.expectEqual(@as(i32, 0), s.w.money(s.p));
+    _ = t.world();
+    // money in the list of an object of the list
+    const held = t.addMoney(3, .{ .building = s.b.building }, 1);
+    first.raw.list = held.raw;
+    try std.testing.expectEqual(@as(i32, 320), s.w.money(s.p));
+    try std.testing.expectEqual(@as(i32, 1), s.w.money(s.b));
+}
+
+test "moveMoney: a new object for a payee without one, the payer's object gone at 0" {
+    var t: TestWorld = .{};
+    const s = moneyWorld(&t);
+    _ = t.addMoney(0, s.p, 500);
+    try s.w.moveMoney(s.p, s.b, Money.fromInt(200).?);
+    try std.testing.expectEqual(@as(i32, 300), s.w.money(s.p));
+    try std.testing.expectEqual(@as(i32, 200), s.w.money(s.b));
+    // gm_CreateObject's record: the first free one, the next id, the building as holder and owner, full
+    const made = t.objects[1];
+    try std.testing.expectEqual(@as(c_ushort, TestWorld.currency), made.id);
+    try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id), made.objId);
+    try std.testing.expectEqual(@as(c_int, 420), made.ownerId);
+    try std.testing.expectEqual(@as(c_int, 420), made.holderId);
+    try std.testing.expectEqual(@as(u8, c.AI_OBJ_FULL), made.fill);
+    try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id + 1), t.next_object_id);
+    try std.testing.expectEqual(@as(c_int, 2), t.objects_in_use);
+    // back, all of it: the building's object goes, the player's takes it
+    try s.w.moveMoney(s.b, s.p, Money.fromInt(200).?);
+    try std.testing.expectEqual(@as(i32, 500), s.w.money(s.p));
+    try std.testing.expectEqual(@as(i32, 0), s.w.money(s.b));
+    try std.testing.expectEqual(@as(c_ushort, 0), t.objects[1].id);
+    try std.testing.expectEqual(@as(c_int, 1), t.objects_in_use);
+    var ids: [4]i32 = undefined;
+    try std.testing.expectEqual(@as(usize, 0), t.listIds(s.b, &ids).len);
+    try std.testing.expectEqual(@as(c_int, TestWorld.first_object_id + 1), t.next_object_id);
+}
+
+test "moveMoney: the payer's object unlinked from the middle of its list, its record taken for the payee's" {
+    var t: TestWorld = .{};
+    const s = moneyWorld(&t);
+    const before = t.addGoods(0, 900, 623);
+    const p = s.p.player;
+    p.raw.inventory = before.raw;
+    _ = t.addMoney(1, s.p, 70);
+    const after = t.addGoods(2, 901, 623);
+    t.objects[1].next = after.raw;
+    t.objects_in_use = 3;
+    // the table is full but for the record the payer frees
+    for (t.objects[3..]) |*o| o.id = c.ob_EISEN;
+    try s.w.moveMoney(s.p, s.b, Money.fromInt(70).?);
+    var ids: [4]i32 = undefined;
+    try std.testing.expectEqualSlices(i32, &.{ 900, 901 }, t.listIds(s.p, &ids));
+    try std.testing.expectEqualSlices(i32, &.{TestWorld.first_object_id}, t.listIds(s.b, &ids));
+    try std.testing.expectEqual(@as(i32, 70), s.w.money(s.b));
+    try std.testing.expectEqual(@as(c_int, 3), t.objects_in_use);
+}
+
+test "moveMoney: into the payee's first currency object; none: the money leaves or enters the game" {
+    var t: TestWorld = .{};
+    const s = moneyWorld(&t);
+    _ = t.addMoney(0, s.p, 500);
+    _ = t.addMoney(1, s.b, 5);
+    _ = t.addMoney(2, s.b, 7);
+    try s.w.moveMoney(s.p, s.b, Money.fromInt(100).?);
+    try std.testing.expectEqual(@as(c_int, 105), t.objects[1].count);
+    try std.testing.expectEqual(@as(c_int, 7), t.objects[2].count);
+    try s.w.moveMoney(s.p, null, Money.fromInt(400).?);
+    try std.testing.expectEqual(@as(i32, 0), s.w.money(s.p));
+    try s.w.moveMoney(null, s.p, Money.fromInt(9).?);
+    try std.testing.expectEqual(@as(i32, 9), s.w.money(s.p));
+    try std.testing.expectEqual(@as(c_int, 3), t.objects_in_use);
+}
+
+test "moveMoney: refusals change nothing" {
+    var t: TestWorld = .{};
+    const s = moneyWorld(&t);
+    _ = t.addMoney(0, s.p, 50);
+    _ = t.addMoney(1, s.p, 50);
+    const before = t.objectsAndCountersBytes();
+    // the sum covers it, the first object does not (gm_TakeObjekt)
+    try std.testing.expectError(error.NoMoney, s.w.moveMoney(s.p, s.b, Money.fromInt(51).?));
+    try std.testing.expectError(error.NoMoney, s.w.moveMoney(s.p, s.b, Money.fromInt(101).?));
+    try std.testing.expectError(error.NoMoney, s.w.moveMoney(s.b, s.p, Money.fromInt(0).?));
+    // a payee without a currency object and no free record
+    for (t.objects[2..]) |*o| o.id = c.ob_EISEN;
+    const full = t.objectsAndCountersBytes();
+    try std.testing.expectError(error.ObjectsFull, s.w.moveMoney(s.p, s.b, Money.fromInt(10).?));
+    try std.testing.expectEqualSlices(u8, &full, &t.objectsAndCountersBytes());
+    for (t.objects[2..]) |*o| o.id = 0;
+    try std.testing.expectEqualSlices(u8, &before, &t.objectsAndCountersBytes());
+    const no_counters: World = .{
+        .buildings = &t.buildings,
+        .chars = &t.chars,
+        .objects = &t.objects,
+        .object_types = &t.object_types,
+        .currency = TestWorld.currency,
+    };
+    try std.testing.expectError(error.ObjectsFull, no_counters.moveMoney(s.p, s.b, Money.fromInt(10).?));
+    const no_currency: World = .{ .buildings = &t.buildings, .chars = &t.chars };
+    try std.testing.expectError(error.NoCurrency, no_currency.moveMoney(null, s.p, Money.fromInt(10).?));
+    try std.testing.expectEqualSlices(u8, &before, &t.objectsAndCountersBytes());
 }

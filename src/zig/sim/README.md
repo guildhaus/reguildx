@@ -76,9 +76,20 @@ machine's (`tools/testplay_check.zig`).
 | C calls Zig | `sim_c.zig` only | the `pcmd_*` exports |
 | Zig calls C | `boundary.zig` only | sending a message, the trace |
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
+| A command pays | `world.zig` `World.money`, `World.moveMoney` (below) | money objects moved, made and removed in place |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
 
 `command.zig`, `wire.zig`, `apply.zig` and `cmd/` never see C. They run in the tests on a `TestWorld`.
+
+A command pays through `world.zig`: `World.money(holder)` reads a holder's money and `World.moveMoney(payer, payee,
+amount)` moves it, as the original's message 0xf did (cm.c `cm_CheckMoveGoods`, `cm_ExMoveGoods`). A `MoneyHolder` is a
+player (its inventory) or a building (its objects); null for the payer or the payee is none, money that enters or leaves
+the game; a `Money` is a count of the home town's currency (`World.currency`, `ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood`,
+the same on every machine). Money is objects of that good in the holder's list: the payer's first one pays and is
+removed at 0, the payee's first one takes it, else a new object at the end of its list, its id the next of
+`ai_NextObjectId`, counted on every machine as B2 counts ids; `moveMoney` refuses (`NoMoney`, `ObjectsFull`) before it
+changes anything. netsum.c's table g holds the currency and the counters, the lists are in the characters' and
+buildings' rows.
 
 `world.zig`'s interface hands out Zig ids, enums and handles. The one C type in it is a handle's `raw` pointer, which
 `sim_c.zig` sets from the pointer C passes in. Values read from C, a save game or a message are converted only with a
