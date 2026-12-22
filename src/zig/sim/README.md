@@ -22,7 +22,7 @@ that follows deterministically from the ordered inputs. No rule or state of the 
 | `sim_c.zig` | The game's exports (`pcmd_*`, declared in `include/pcmd.h`): the root of the sim object; ties the steps below together | via `boundary` |
 | `arrive.zig` | A command's arrival: `decode`, `apply`, the trace line, the slot state | via `boundary` |
 | `boundary.zig` | C besides the state: the C record and message types, the local player, sending a message, the slot states, the trace | yes |
-| `world.zig` | The game state: ids, value sets, `Building` / `Object` / `Player` handles, `World` lookups, `TestWorld` for tests | yes |
+| `world.zig` | The game state: ids, value sets, `Building` / `Object` / `Player` / `Event` handles, `World` lookups, `TestWorld` for tests | yes |
 | `command.zig` | The list of commands (`Kind`, `Command`), the message header, `encode` / `decode` | no |
 | `wire.zig` | The wire pieces commands share: `Words` (31 `i32`), `DecodeError`, `keep`, the name packing | no |
 | `apply.zig` | Looks up the issuing player and lets the command apply itself; `ApplyError` and `Effect` built from the commands | no |
@@ -79,6 +79,7 @@ machine's (`tools/testplay_check.zig`).
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | A command pays | `world.zig` `World.money`, `World.moveMoney` (below) | money objects moved, made and removed in place |
 | A command hands a building on | `world.zig` `World.assignBuilding` | C's `gm_AssignBuilding` (f3gmt.c), as the ownership message 0x38 runs it |
+| A command changes an event | `world.zig` `World.event`, `Event`, `World.now` | a watch's fields (patrolWait, stage, end, guards, step, round, way), compare and set by the watch's commands; the game clock (`docs/zig-server.md`, seam C) |
 | A command announces | `world.zig` `World.notice` | C's `he_Notice` (he.c): a news box on its player's machine only, one event id counted on every machine (`docs/zig-server.md`, seam A) |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
 

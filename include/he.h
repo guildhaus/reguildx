@@ -105,6 +105,24 @@ extern char he_OptsPathArr
 #define HE_OPT_ACTIVE 0x2
 /* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
 #define HE_STAGE_ENDED (-1)
+/* AIJOB.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
+#define HE_WATCH_FREE (-1)
+/* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */
+#define HE_WATCH_BIND_MINUTES 8
+/* the stages of a watch (he_person.c he_RunPatrol); HE_PATROL_BOUND is no stored stage: a bound watch's run takes it
+   whatever its stage (the original's cm_SendExSetHE posted it as a byte, 0) */
+#define HE_PATROL_TARGET 0  /* to the target building */
+#define HE_PATROL_HOME 1    /* back to the start building, then it ends */
+#define HE_PATROL_WALKING 2 /* waits while a guard walks */
+#define HE_PATROL_NEXT 3    /* to the next way point */
+#define HE_PATROL_BOUND 0x400
+/* the parts of a watch a patrol step sets (pcmd_PatrolStep's set) */
+#define HE_PATROL_SET_STAGE 0x1
+#define HE_PATROL_SET_END 0x2
+#define HE_PATROL_SET_STEP 0x4
+#define HE_PATROL_SET_ROUND 0x8
+#define HE_PATROL_SET_WAY 0x10
+#define HE_PATROL_SET_RELEASE 0x20 /* patrolWait back to HE_WATCH_FREE */
 /* the port's gate of seam B (docs/zig-server.md): every machine runs a shared event's alloc and run handlers, so a
    follow-up that needs local state is sent by the active copy alone */
 #define he_IsActive(e) (((e)->opts & HE_OPT_ACTIVE) != 0)

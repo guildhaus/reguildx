@@ -165,9 +165,20 @@ copies alike, so the checksum logs cannot catch them.
   `sim_MoveBuildingMoney` (pcmd.h, Zig's `World.moveMoney`). A passive copy whose run falls on a local draw or on
   its own clock runs at another point of the message order on each machine: what it would send goes from the active
   copy, never in place and never as a `he_Notice`, which counts an event id.
-- **C. Event field commands.** Contested event fields change by player commands (`CMSYS_PLAYER_CMD`, issued by the
-  event's active copy), compare-and-set: the first in the server's order wins. Whole-record SetHE posts become
-  field-level commands. The first is watch_bind (he_DetectAttack): the attacker picks the watch from its local view,
-  and every machine applies the claim only while the watch is free. Guards and the accusation are sent only once the
-  claim came back applied, so detection comes one stage later (accepted), and the losing attack sends nothing.
-  he_RunPatrol's posts become field commands, so that the watch's own routine cannot wipe a claim.
+- **C. Event field commands** (done). Contested event fields change by player commands (`CMSYS_PLAYER_CMD`),
+  compare-and-set: the first in the server's order wins, a later one is refused alike on every machine. Whole-record
+  SetHE posts of a watch (the patrol event `HE_STREIFE`) became field-level commands (Zig: `World.event`, `Event`).
+  - `watch_bind {watch, attack, attacker}` (cmd/watch_bind.zig): he_c.c `he_DetectAttack` picks the watch from the
+    attacker's machine's view of the guards and `he_WatchCatches` claims it (`pcmd_BindWatch`); applied only while the
+    watch is free (`patrolWait` `HE_WATCH_FREE`), not of the attacker's character and with a guard, it binds it
+    (`patrolWait` the attack, due `HE_WATCH_BIND_MINUTES` on). The four attacks (sabotage stage 3, brawl 7, burglary
+    and robbery 2) keep their slot and wait; only once the claim came back applied do they send the guards
+    (`he_SendWatchGuards`) and the accusation, one run later than the original (accepted); a refused claim sends
+    nothing and looks again. A table of this machine's claims in flight keeps two attacks from claiming one watch in
+    one step.
+  - `patrol_step {watch, wait, stage, end, step, round, way, release, drop}` (cmd/patrol_step.zig): the posts of
+    he_person.c `he_AllocPatrol` (the way) and `he_RunPatrol` (its steps, the release of a bound watch), issued by the
+    active copy, and the guards sv.c `sv_SendSelectedToBuilding` takes out. A run's step applies only while
+    `patrolWait` is still the one it was computed from, so no post wipes a claim; the run changes nothing in place and
+    waits while its post is on its way (`exSlot`). The alloc's start, end, step, round and free `patrolWait` are
+    written on every copy.

@@ -84,6 +84,7 @@ extern SVPLATE sv_NameLabelsData[0x20];
 #include "ls.h"
 #include "ahm.h"
 #include "ai.h"
+#include "pcmd.h" /* pcmd_PatrolStep */
 #include "d3_tools.h"
 #include "d3_sm.h"
 #include "anm.h"
@@ -4997,14 +4998,16 @@ void sv_RunFramesUntilStopped(int id) {
    the player with the clicked and the owning building's ids; each leaves the job's member slots and the selection.
    The job is announced (cm_SendExSetHE) afterwards, with the guards taken out of its patrol (patrolGuards) in the
    message only: the original took them out of the record first, where the owner's patrol (he_RunPatrol) and the
-   watch's search (he_DetectAttack) read them before the others' records changed */
+   watch's search (he_DetectAttack) read them before the others' records changed. The port's (seam C,
+   docs/zig-server.md): of a patrol only the guards taken out are posted, as a patrol step (pcmd_PatrolStep), since
+   the whole record's post could wipe a claim of the watch (watch_bind) */
 void sv_SendSelectedToBuilding(void) {
   AIJOB *job;
   AICHAR *c;
   AIBLD *owner;
   AIOBJ *room;
   int *out, *p;
-  int n, done, kind, i, k;
+  int n, done, kind, i, k, drop;
   AIMSG msg;
   AIJOB sent; /* the job with its guards taken out, for the message: the record changes when it arrives */
 
@@ -5088,7 +5091,14 @@ void sv_SendSelectedToBuilding(void) {
     }
     c->selected = 0;
   }
-  if (job != 0)
+  if (job != 0 && job->kind == HE_STREIFE) {
+    drop = 0;
+    for (k = 0; k < 4; k++)
+      if (sent.patrolGuards[k] != job->patrolGuards[k])
+        drop |= 1 << k;
+    if (drop != 0)
+      pcmd_PatrolStep(job, 0, 0, 0, 0, 0, 0, 0, drop, 0);
+  } else if (job != 0)
     cm_SendExSetHE(sent.stage, &sent);
   if (msg.type != 0)
     cm_SendLongMessage(&msg);

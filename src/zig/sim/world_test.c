@@ -31,6 +31,11 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
     SIM_SIZE(AIBTYPE),        SIM_FIELD(AIBTYPE, kind),   SIM_FIELD(AIBTYPE, jobs),
     SIM_SIZE(AIFIN),          SIM_FIELD(AIFIN, jobByGroup),
+    SIM_SIZE(AIJOB),          SIM_FIELD(AIJOB, kind),     SIM_FIELD(AIJOB, id),      SIM_FIELD(AIJOB, netId),
+    SIM_FIELD(AIJOB, end),    SIM_FIELD(AIJOB, stage),    SIM_FIELD(AIJOB, patrolWay), SIM_FIELD(AIJOB, patrolGuards),
+    SIM_FIELD(AIJOB, patrolWait), SIM_FIELD(AIJOB, patrolStep), SIM_FIELD(AIJOB, patrolRound),
+    SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
+    SIM_FIELD(AITIME, sec),
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
@@ -48,6 +53,8 @@ int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 AICHAR *ai_PlayerChar;
+AIJOB he_Evts[HE_EVENTS];
+AITIME ai_Time_rec;
 
 void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
   (void)b;

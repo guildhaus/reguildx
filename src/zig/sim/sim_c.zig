@@ -162,6 +162,64 @@ export fn pcmd_TownBuyout(bld: ?*boundary.CBuilding) callconv(.c) c_int {
     return issue(.{ .town_buyout = .{ .building = b.id() } });
 }
 
+export fn pcmd_BindWatch(watch: ?*boundary.CEvent, attack: c_int, attacker: c_int) callconv(.c) c_int {
+    const e: world.Event = .{ .raw = watch orelse return -1 };
+    const id = @backingInt(e.id());
+    boundary.trace("pcmd: issue watch bind watch %d attack %d attacker %d", @as(c_int, id), attack, attacker);
+    if (attack < 0) {
+        boundary.trace("pcmd: watch bind watch %d not issued: no attack", @as(c_int, id));
+        return -1;
+    }
+    return issue(.{ .watch_bind = .{
+        .watch = e.id(),
+        .attack = @fromBackingInt(attack),
+        .attacker = @fromBackingInt(@as(u32, @bitCast(attacker))),
+    } });
+}
+
+export fn pcmd_PatrolStep(
+    watch: ?*boundary.CEvent,
+    set: c_int,
+    stage: c_int,
+    end_from_end: c_int,
+    end_minutes: c_int,
+    end_seconds: c_int,
+    step: c_int,
+    round: c_int,
+    drop: c_int,
+    way: ?[*]const c_int,
+) callconv(.c) c_int {
+    const e: world.Event = .{ .raw = watch orelse return -1 };
+    const id: c_int = @backingInt(e.id());
+    boundary.trace(
+        "pcmd: issue patrol step watch %d set 0x%x stage %d end %d+%d:%d step %d round %d drop 0x%x",
+        id,
+        set,
+        stage,
+        end_from_end,
+        end_minutes,
+        end_seconds,
+        step,
+        round,
+        drop,
+    );
+    const Step = @FieldType(command.Command, "patrol_step");
+    const scalars = [_]i32{ set, stage, end_from_end, end_minutes, end_seconds, step, round, drop };
+    var values: Step.Values = @splat(0);
+    comptime std.debug.assert(scalars.len + world.patrol_way == values.len);
+    @memcpy(values[0..scalars.len], &scalars);
+    const way_set: world.PatrolSet = .{ .way = true };
+    if (set & @as(u6, @bitCast(way_set)) != 0) {
+        const w = way orelse return -1;
+        @memcpy(values[scalars.len..], w[0..world.patrol_way]);
+    }
+    const f = Step.fromValues(e.id(), e.patrolWait(), values) catch {
+        boundary.trace("pcmd: patrol step watch %d not issued: a value out of its range", id);
+        return -1;
+    };
+    return issue(.{ .patrol_step = f });
+}
+
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
 /// from there (docs/zig-server.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.

@@ -14,6 +14,7 @@
 
 struct AIBLD;
 struct AIOBJ;
+struct AIJOB;
 struct G17SYSMSG;
 
 #define PCMD_KEEP (-1) /* a requested setting that stays as it is */
@@ -83,6 +84,23 @@ int pcmd_SetMasterBudget(struct AIBLD *bld, int budget);
    earnings and daySum, the town becomes its master and owner, the price is added to its earnings; the send slot, -1:
    none */
 int pcmd_TownBuyout(struct AIBLD *bld);
+
+/* the watch's claim of an attack (seam C, docs/zig-server.md; he_c.c he_DetectAttack, issued by the machine
+   holding the attack event): binds the watch (a patrol event HE_STREIFE not of the character attacker, a netId, and
+   with a guard) to the attack event attack while its patrolWait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
+   first claim in the server's order wins, a later one is refused on every machine; the send slot, -1: none */
+int pcmd_BindWatch(struct AIJOB *watch, int attack, int attacker);
+
+/* a watch's post (seam C; he_person.c he_AllocPatrol / he_RunPatrol, issued by its active copy, and the selection's
+   sv.c sv_SendSelectedToBuilding) in place of the whole record's cm_SendExSetHE, which could wipe a claim: the parts
+   of set (HE_PATROL_SET_*): the stage (HE_STAGE_ENDED or HE_PATROL_TARGET .. HE_PATROL_NEXT), the end
+   (endMinutes and endSeconds, 0 .. 59 each, after the clock or, endFromEnd 1, after the end), patrolStep (0 ..
+   the way's length), patrolRound (0 .. 255), patrolWay (way, -1: none), the release of the bound attack; bit k of
+   drop clears patrolGuards[k]. A step that sets the stage, end, step or round or releases applies only while the
+   watch's patrolWait is still the one it was computed from, the issuer's at the call. The send slot, -1: none (also
+   for a value out of its range) */
+int pcmd_PatrolStep(struct AIJOB *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds, int step,
+                    int round, int drop, const int *way);
 
 /* not a command, the money seam for C that every machine runs alike (docs/zig-server.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

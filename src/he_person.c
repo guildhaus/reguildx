@@ -127,6 +127,7 @@ int he_RegisterEventTypeA2();
 #include "lc.h"
 #include "ai_bld.h"
 #include "f3gm_carry.h"
+#include "pcmd.h" /* pcmd_PatrolStep */
 #include "ai_char.h"
 #include "f3gm_types.h" /* AIGOOD / GM_GOOD (the goods prototypes) */
 #include "gv_types.h"
@@ -1638,20 +1639,29 @@ void he_RunRandomMessage(AIJOB *e) {
    4 clear): the start clock is now; of the buildings of kind 6 (gm_BuildQuery 1, 6) up to 8 with a scene object,
    other than the target and the start and not of type 0x47, within 950 of the target's object are collected, and
    up to four of them in a random order (gm_Shuffled) become its way (patrolWay, else -1); prints the
-   "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0 */
+   "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0. The port's
+   (seam C, docs/zig-server.md): the start, the end, the step, the round and the free patrolWait are written on every
+   copy, the way, drawn from this machine's generator, posted by the active one as a patrol step (pcmd_PatrolStep), so
+   that no whole record's post overwrites a claim of the watch (watch_bind) */
 void he_AllocPatrol(AIJOB *e) {
   AIBLD *target, *b;
   D3OBJECT *p, *q;
   int cand[8];
   int pick[8];
+  int way[4];
   char buf[0x100];
   int n = 0;
   int k;
   float dx, dy, dz, dist;
 
+  e->start = ai_Time_rec;
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0, 0, 1);
+  e->patrolStep = 0;
+  e->patrolRound = 0;
+  e->patrolWait = HE_WATCH_FREE;
   if (e->opts & 4)
     return;
-  e->start = ai_Time_rec;
   memset(cand, -1, sizeof(cand));
   target = gm_BuildQuery(1, 1, e->patrolTarget);
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
@@ -1670,21 +1680,25 @@ void he_AllocPatrol(AIJOB *e) {
     }
   }
   if (n != 0) {
-    memset(e->patrolWay, -1, sizeof(e->patrolWay));
+    memset(way, -1, sizeof(way));
     gm_Shuffled((unsigned char)n, pick);
     for (k = 0; k < n && k < 4; k++)
-      e->patrolWay[k] = cand[pick[k]];
+      way[k] = cand[pick[k]];
+    e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_WAY, 0, 0, 0, 0, 0, 0, 0, way);
   }
   sprintf(buf, "STREIFE_INIT: Target: %i, Way: %i, %i, %i, %i, Start: %i",
           e->patrolTarget, e->patrolWay[0], e->patrolWay[1], e->patrolWay[2],
           e->patrolWay[3], e->patrolStart);
-  e->end = ai_Time_rec;
-  gm_AddTime(&e->end, 0, 0, 1);
-  e->patrolStep = 0;
-  e->patrolRound = 0;
-  e->patrolWait = -1;
-  e->exSlot = cm_SendExSetHE(0, e);
 }
+
+/* the port's (seam C): he_RunPatrol's post of the next stage, due mins minutes from now, the guards of drop (bit k:
+   patrolGuards[k]) dropped and the parts of more (HE_PATROL_SET_STEP / _ROUND) set; its slot in exSlot, for which
+   the run waits */
+static void he_PostPatrol(AIJOB *e, int stage, int mins, int drop, int more, int step, int round) {
+  e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END | more, stage, 0, mins, 0, step, round,
+                              drop, 0);
+}
+
 /* 0x545840, a Ghidra miss (disassembled): the run handler of the patrol event 0x43 (he_AllocPatrol); each stage
    posts the next one with cm_SendExSetHE, due after gm_AddTime (hours, minutes, seconds). While none of the four
    patrolGuards is found the event is put off a minute and ends (-1). Stage -2 runs stage 1 once and frees the event;
@@ -1695,15 +1709,19 @@ void he_AllocPatrol(AIJOB *e) {
    the last one counts patrolRound and starts at the target again -> 0, and 8 hours (0x1e0 minutes) after the start
    turns home -> 1; stage 1 sends them to the start building's object 0x146 and pays the event's character for
    each guard 3 .. 6 rolls of random(v * (v + 1)) + 2v, v = skills[2] / 42 + 1 (gm_PlayerFactor of the sum: the news
-   0x1a6a and cm_SendMoveGoods; "GOTO_START: %i") -> -1, the end; a building not found ends it as well */
+   0x1a6a and cm_SendMoveGoods; "GOTO_START: %i") -> -1, the end; a building not found ends it as well.
+   The port's (seam C, docs/zig-server.md): the active copy changes nothing in place: each post is a patrol step
+   (pcmd_PatrolStep, he_PostPatrol) that applies only while patrolWait is still the one the run saw, so that it never
+   wipes a claim (watch_bind), and the run waits while its last post is on its way. A watch at stage -2 is freed on
+   every copy in the same run, also bound or without guards, where the original's active copy went on alone */
 void he_RunPatrol(AIJOB *e) {
   AIBLD *b;
   AIOBJ *o;
   AICHAR *c;
   char line[0x40];
   char text[0x200];
-  int i, k, v, pay;
-  int gone = 0, leaving = 0, paid, sum;
+  int i, k, v, pay, stage;
+  int gone = 0, leaving = 0, paid, sum, drop = 0;
 
   if (e->stage == -1) {
     he_FreeEvent(e);
@@ -1714,29 +1732,33 @@ void he_RunPatrol(AIJOB *e) {
       he_FreeEvent(e);
     return;
   }
+  if (e->stage == -2)
+    leaving = 1;
+  else if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
+    return;
   for (i = 0; i < 4; i++) {
     if (gm_FindChar(e->patrolGuards[i]) != 0)
       break;
     gone++;
   }
   if (gone == 4) {
-    gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    if (leaving) {
+      he_FreeEvent(e);
+      return;
+    }
+    e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END, HE_STAGE_ENDED, 1, 1, 0, 0, 0, 0, 0);
     return;
   }
-  if (e->stage == -2) {
-    leaving = 1;
-    e->stage = 1;
-  }
-  if (e->patrolWait != -1)
-    e->stage = 0x400;
-  switch (e->stage) {
-  case 0:
+  stage = e->stage;
+  if (leaving)
+    stage = HE_PATROL_HOME;
+  else if (e->patrolWait != HE_WATCH_FREE)
+    stage = HE_PATROL_BOUND;
+  switch (stage) {
+  case HE_PATROL_TARGET:
     b = gm_BuildQuery(1, 1, e->patrolTarget);
     if (b == 0) {
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      he_PostPatrol(e, HE_STAGE_ENDED, 1, 0, 0, 0, 0);
       return;
     }
     for (i = 0; i < 4; i++) {
@@ -1748,20 +1770,19 @@ void he_RunPatrol(AIJOB *e) {
         cm_SendChrStop(e->patrolGuards[i]);
         cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, -1, 0, 1, "Streife");
       } else {
-        e->patrolGuards[i] = -1;
+        drop |= 1 << i;
       }
     }
     sprintf(line, "GOTO_TARGET: %i", b->id);
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(2, e);
+    he_PostPatrol(e, HE_PATROL_WALKING, 2, drop, 0, 0, 0);
     return;
-  case 1:
+  case HE_PATROL_HOME:
     b = gm_BuildQuery(1, 1, e->patrolStart);
     if (b == 0) {
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 1, 0);
-      e->exSlot = cm_SendExSetHE(-1, e);
+      if (leaving)
+        he_FreeEvent(e);
+      else
+        he_PostPatrol(e, HE_STAGE_ENDED, 1, 0, 0, 0, 0);
       return;
     }
     o = gm_Query(b->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
@@ -1781,7 +1802,7 @@ void he_RunPatrol(AIJOB *e) {
                                "Streife");
         sv_MoveToGroup(0, 0, c->id, e);
       } else {
-        e->patrolGuards[i] = -1;
+        drop |= 1 << i;
       }
     }
     if (leaving) {
@@ -1795,51 +1816,38 @@ void he_RunPatrol(AIJOB *e) {
                              -1, 0, (char *)0);
       cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_OwnPlayer, pay);
     }
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    he_PostPatrol(e, HE_STAGE_ENDED, 2, drop, 0, 0, 0);
     sprintf(line, "GOTO_START: %i", b->id);
     return;
-  case 2:
+  case HE_PATROL_WALKING:
     for (i = 0; i < 4; i++) {
       if (e->patrolGuards[i] != -1 &&
           (c = gm_FindChar(e->patrolGuards[i])) != 0 && c->scene != 0 &&
           c->scene->actions != 0)
         return;
     }
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(3, e);
+    he_PostPatrol(e, HE_PATROL_NEXT, 2, 0, 0, 0, 0);
     return;
-  case 0x400:
+  case HE_PATROL_BOUND:
     for (i = 0; i < 4; i++) {
       if (e->patrolGuards[i] != -1 &&
           (c = gm_FindChar(e->patrolGuards[i])) != 0 && c->scene != 0 &&
           c->scene->actions != 0) {
-        gm_AddTime(&e->end, 0, 4, 0);
-        e->exSlot = cm_SendExSetHE(0x400, e);
+        e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_END, 0, 1, 4, 0, 0, 0, 0, 0);
         return;
       }
     }
-    e->end = ai_Time_rec;
-    e->patrolWait = -1;
-    gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(3, e);
+    he_PostPatrol(e, HE_PATROL_NEXT, 2, 0, HE_PATROL_SET_RELEASE, 0, 0);
     return;
-  case 3:
+  case HE_PATROL_NEXT:
     if (e->patrolStep <= 3 && e->patrolWay[e->patrolStep] != -1) {
       if (gm_MinutesBetween(&e->start, &ai_Time_rec) > 0x1e0) {
-        e->end = ai_Time_rec;
-        gm_AddTime(&e->end, 0, 2, 0);
-        e->exSlot = cm_SendExSetHE(1, e);
+        he_PostPatrol(e, HE_PATROL_HOME, 2, 0, 0, 0, 0);
         return;
       }
       b = gm_BuildQuery(1, 1, e->patrolWay[e->patrolStep]);
-      e->patrolStep++;
       if (b == 0) {
-        e->end = ai_Time_rec;
-        gm_AddTime(&e->end, 0, 2, 0);
-        e->exSlot = cm_SendExSetHE(1, e);
+        he_PostPatrol(e, HE_PATROL_HOME, 2, 0, HE_PATROL_SET_STEP, e->patrolStep + 1, 0);
         return;
       }
       for (i = 0; i < 4; i++) {
@@ -1858,26 +1866,19 @@ void he_RunPatrol(AIJOB *e) {
           k = util_Random(2) + 1;
           cm_SendChrAnim(e->patrolGuards[i], gestures[util_Random(3)], k);
         } else {
-          e->patrolGuards[i] = -1;
+          drop |= 1 << i;
         }
       }
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(2, e);
+      he_PostPatrol(e, HE_PATROL_WALKING, 2, drop, HE_PATROL_SET_STEP, e->patrolStep + 1, 0);
       sprintf(line, "GOTO_NEXT: %i", b->id);
       return;
     }
     if (gm_MinutesBetween(&e->start, &ai_Time_rec) > 0x1e0) {
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 2, 0);
-      e->exSlot = cm_SendExSetHE(1, e);
+      he_PostPatrol(e, HE_PATROL_HOME, 2, 0, 0, 0, 0);
       return;
     }
-    e->patrolStep = 0;
-    e->patrolRound++;
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0, 2, 0);
-    e->exSlot = cm_SendExSetHE(0, e);
+    he_PostPatrol(e, HE_PATROL_TARGET, 2, 0, HE_PATROL_SET_STEP | HE_PATROL_SET_ROUND, 0,
+                  (unsigned char)(e->patrolRound + 1));
     return;
   }
 }

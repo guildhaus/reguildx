@@ -327,75 +327,149 @@ void he_EndPersonEvents(AICHAR *p) {
   }
 }
 
-/* 0x553ae0, the detection check of an attack on a building (he_RunRobbery asks it with the range 2500.0f, he_RunBurglary with 5000.0f): looks
-   for a free watch event 0x43 (no attack bound to it yet, of another character than the attacker's event) one of
-   whose four characters stands closer to the building than the range (the 3D distance of its body to the
-   building's object). Found: the event goes to d->found, its characters are stopped, the one that saw it beckons
-   ("gestik/herranwinken"), all are sent to the building ("Detected") with a scornful gesture
-   ("gestik/abfaellig" 1 .. 2), the event is bound to the attack (attackId), due 8 minutes from now and posted
-   again (cm_SendExSetHE 0x400); 1. Nothing found (or no building object): 0. The question comes as an integer
-   (intptr_t): the callers treat their HEDETECT as escaped (he_RunBurglary keeps d.found loaded across gv_Accuse;
-   @original: a HEDETECT * parameter frees d for the allocator, he_RunRobbery byte -> draft, he_RunBurglary 10 bytes
-   shorter) */
-int he_DetectAttack(intptr_t p) {
-  HEDETECT *d = (HEDETECT *)p;
-  AIJOB *e, *best;
-  AIJOB *w;
-  AICHAR *seen, *c;
-  int i;
-  float dx, dy, dz, dist;
+/* the first guard of the watch w that stands closer to d's building than d's range (the 3D distance of its body to the
+   building's object), 0: none; this machine's view of the scene */
+static AICHAR *he_GuardSeeing(HEDETECT *d, AIJOB *w) {
+  AICHAR *seen;
   D3OBJECT *a, *b;
+  float dx, dy, dz;
+  int i;
 
-  best = 0;
-  seen = 0;
-  if (d->bld == 0 || d->bld->object == 0)
-    return 0;
-  for (e = he_FindEvent(1, 0, HE_STREIFE); e != 0; e = he_NextEvent()) {
-    if (best != 0)
-      break;
-    w = e;
-    if (w->patrolWait != -1 || e->netId == d->ev->netId)
-      continue;
-    for (i = 0; i < 4; i++) {
-      if (w->patrolGuards[i] == -1)
-        continue;
-      seen = gm_FindChar(w->patrolGuards[i]);
-      if (seen == 0)
-        continue;
-      a = d->bld->object;
-      b = seen->scene->obj;
-      dx = a->pos.x - b->pos.x;
-      dy = a->pos.y - b->pos.y;
-      dz = a->pos.z - b->pos.z;
-      dist = (float)sqrt(dz * dz + dy * dy + dx * dx);
-      if (dist < d->range) {
-        best = e;
-        break;
-      }
-    }
-  }
-  if (best == 0)
-    return 0;
-  d->found = best;
-  w = best;
   for (i = 0; i < 4; i++) {
     if (w->patrolGuards[i] == -1)
       continue;
-    c = gm_FindChar(w->patrolGuards[i]);
-    if (c == 0)
+    seen = gm_FindChar(w->patrolGuards[i]);
+    if (seen == 0)
+      continue;
+    a = d->bld->object;
+    b = seen->scene->obj;
+    dx = a->pos.x - b->pos.x;
+    dy = a->pos.y - b->pos.y;
+    dz = a->pos.z - b->pos.z;
+    if ((float)sqrt(dz * dz + dy * dy + dx * dx) < d->range)
+      return seen;
+  }
+  return 0;
+}
+
+/* the port's: the claims of watches this machine sent that have not come back (seam C, docs/zig-server.md), so that a
+   second attack does not claim a watch a first one claimed in the same step; the original wrote the watch at once.
+   A claim's entry lapses when its slot is no longer pending: by then the watch is bound on every machine, or not. */
+#define HE_WATCH_CLAIMS 8
+static struct {
+  int used;
+  int watch; /* the watch event's id */
+  int slot;  /* the claim's send slot (pcmd_BindWatch) */
+} he_WatchClaims[HE_WATCH_CLAIMS];
+
+static int he_WatchClaimed(int watch) {
+  int i;
+
+  for (i = 0; i < HE_WATCH_CLAIMS; i++) {
+    if (he_WatchClaims[i].used && cm_GetSlotState(he_WatchClaims[i].slot) != CM_SLOT_PENDING)
+      he_WatchClaims[i].used = 0;
+    if (he_WatchClaims[i].used && he_WatchClaims[i].watch == watch)
+      return 1;
+  }
+  return 0;
+}
+
+/* a full table keeps no claim: the command's compare and set still refuses the second one */
+static void he_KeepWatchClaim(int watch, int slot) {
+  int i;
+
+  he_WatchClaimed(watch);
+  for (i = 0; i < HE_WATCH_CLAIMS; i++) {
+    if (!he_WatchClaims[i].used) {
+      he_WatchClaims[i].used = 1;
+      he_WatchClaims[i].watch = watch;
+      he_WatchClaims[i].slot = slot;
+      return;
+    }
+  }
+}
+
+/* 0x553ae0, the detection check of an attack on a building (he_RunRobbery asks it with the range 2500.0f,
+   he_RunBurglary with 5000.0f): looks for a free watch event 0x43 (no attack bound to it yet, of another character than
+   the attacker's event) one of whose four characters stands closer to the building than the range (he_GuardSeeing).
+   Found: the event goes to d->found; 1. Nothing found (or no building object): 0. The question comes as an integer
+   (intptr_t): the callers treat their HEDETECT as escaped (he_RunBurglary keeps d.found loaded across gv_Accuse;
+   @original: a HEDETECT * parameter frees d for the allocator, he_RunRobbery byte -> draft, he_RunBurglary 10 bytes
+   shorter). The port's (seam C): it only picks the watch, from this machine's view, and skips one this machine claimed
+   already; he_WatchCatches claims it and he_SendWatchGuards does the rest of the original's work */
+int he_DetectAttack(intptr_t p) {
+  HEDETECT *d = (HEDETECT *)p;
+  AIJOB *e;
+
+  if (d->bld == 0 || d->bld->object == 0)
+    return 0;
+  for (e = he_FindEvent(1, 0, HE_STREIFE); e != 0; e = he_NextEvent()) {
+    if (e->patrolWait != HE_WATCH_FREE || e->netId == d->ev->netId || he_WatchClaimed(e->id))
+      continue;
+    if (he_GuardSeeing(d, e) != 0) {
+      d->found = e;
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* the original's he_DetectAttack once a watch saw the attack: its characters are stopped, the one that saw it beckons
+   ("gestik/herranwinken"), all are sent to the building ("Detected") with a scornful gesture ("gestik/abfaellig"
+   1 .. 2). The port's: sent once the claim came back applied, the one that saw it looked up again then */
+static void he_SendWatchGuards(HEDETECT *d) {
+  AIJOB *w = d->found;
+  AICHAR *seen = he_GuardSeeing(d, w);
+  int i;
+
+  for (i = 0; i < 4; i++) {
+    if (w->patrolGuards[i] == -1 || gm_FindChar(w->patrolGuards[i]) == 0)
       continue;
     cm_SendChrStop(w->patrolGuards[i]);
-    if (seen->netId == w->patrolGuards[i])
+    if (seen != 0 && seen->netId == w->patrolGuards[i])
       cm_SendChrAnim(w->patrolGuards[i], "gestik/herranwinken", 2);
     cm_SendChrGotoBuilding(w->patrolGuards[i], d->bld->id, -1, 0, 1,
                            "Detected");
     cm_SendChrAnim(w->patrolGuards[i], "gestik/abfaellig", util_Random(2) + 1);
   }
-  w->patrolWait = d->ev->id;
-  best->end = ai_Time_rec;
-  gm_AddTime(&best->end, 0, 8, 0);
-  cm_SendExSetHE(0x400, best);
-  return 1;
+}
+
+/* he_WatchCatches' answers */
+#define HE_CAUGHT_NOT 0  /* no free watch sees it */
+#define HE_CAUGHT 1      /* a watch is bound to it: d->found, its guards sent */
+#define HE_CAUGHT_WAIT 2 /* a claim is on its way: ask again in the next run */
+
+/* the port's (seam C, docs/zig-server.md): whether a watch catches the attack d, asked by the attack's run handler
+   in its detection stage, in place of the original's he_DetectAttack, which bound the watch in its own record and
+   posted the whole record (cm_SendExSetHE 0x400). The watch is claimed by the command watch_bind (pcmd_BindWatch),
+   which binds it on every machine (patrolWait the attack, due HE_WATCH_BIND_MINUTES on) unless another claim came
+   first: so the guards are sent (he_SendWatchGuards) one run later, once the claim came back applied, and an attack
+   whose claim was refused sends nothing and looks again. *slot and *watch: the attack's claim in flight, *slot -1:
+   none */
+static int he_WatchCatches(HEDETECT *d, int *slot, int *watch) {
+  AIJOB *w;
+  int state;
+
+  if (*slot != -1) {
+    state = cm_GetSlotState(*slot);
+    if (state == CM_SLOT_PENDING)
+      return HE_CAUGHT_WAIT;
+    *slot = -1;
+    w = he_FindEvent(1, 1, *watch);
+    if (state == CM_SLOT_DONE && w != 0 && w->patrolWait == d->ev->id) {
+      d->found = w;
+      he_SendWatchGuards(d);
+      return HE_CAUGHT;
+    }
+  }
+  if (he_DetectAttack((intptr_t)d) == 0)
+    return HE_CAUGHT_NOT;
+  *slot = pcmd_BindWatch(d->found, d->ev->id, d->ev->netId);
+  if (*slot == -1)
+    return HE_CAUGHT_NOT;
+  *watch = d->found->id;
+  he_KeepWatchClaim(*watch, *slot);
+  return HE_CAUGHT_WAIT;
 }
 /* 0x553cc0, 1 unless the building `p` has a protection money event 0x62 that was paid (AIJOB.protectionVictim is its
    id and answer 1): only an unprotected building is attacked or robbed; a null building gives 1 */
@@ -2576,24 +2650,24 @@ void he_AllocSabotage(AIJOB *e) {
       cm_SendSpawnCharacter(AICHAR_WORKER, e->from, -1, 0, 1, 0x174, "SABOTAGE");
 }
 
-/* 0x558f10, the run handler of the sabotage event 25 (AIJOB.sabotage*; allocated by he_AllocSabotage, which asks for the
-   saboteur, "SABOTAGE"). Every stage waits while a cm request is pending (AIJOB.sabotageSlot). Stage 0: the spawned
-   saboteur (none: cancelled) is paid for by the event's character (its player record's spyPaid, a money move to the
-   own player) and joins the event's group. 1: it walks to the target building (gone: cancelled). 2: once arrived
-   (its scene character has no actions left; else 4 more minutes) the next stage. 3: a watch event may see it
-   (he_DetectAttack, range 4000): then the owner accuses the event's character (gv_Accuse 0x18) and the stage is 7;
-   else it picks something up ("spezial/einhaendig_vom_boden_nehmen") and walks back. 4, once due: a random
-   1.0 + gm_Mix (attacker, owner, 2) of at least 1 against an owner without the item 0x2c0 succeeds: the news 0x1735
-   to the attacker, 0x1736 ("_NACHRICHTEN_HS_18") to an owner of kind 6 / 7 or a relation loss of 25, the accusation,
-   the news 0x1737 to the other players, the explosions in 10 minutes; an owner with the item 0x2c0 catches it (the
-   attacker loses money: the news 0x1013 / 0x1011 "_NACHRICHTEN_HS_17"), else it fails (the news 0x1738 / 0x1739,
-   the accusation) and the event is cancelled. 5: the first blast posts the explosion message 0x4f (strength
-   20 + random 16 - 3 * the type's level) and plays "Explosion"; every blast up to the first one (blasts < 1) shows
-   smoke, earth and an explosion (3 times bigger for the first in the town scene) at a random dummy object of the
+/* 0x558f10, the run handler of the sabotage event 25 (AIJOB.sabotage*; allocated by he_AllocSabotage, which asks for
+   the saboteur, "SABOTAGE"). Every stage waits while a cm request is pending (AIJOB.sabotageSlot). Stage 0: the spawned
+   saboteur (none: cancelled) is paid for by the event's character (its player record's spyPaid, a money move to the own
+   player) and joins the event's group. 1: it walks to the target building (gone: cancelled). 2: once arrived (its scene
+   character has no actions left; else 4 more minutes) the next stage. 3: a watch event may see it (he_DetectAttack,
+   range 4000; the port's: claimed and waited for, he_WatchCatches): then the owner accuses the event's character
+   (gv_Accuse 0x18) and the stage is 7; else it picks something up ("spezial/einhaendig_vom_boden_nehmen") and walks
+   back. 4, once due: a random 1.0 + gm_Mix (attacker, owner, 2) of at least 1 against an owner without the item 0x2c0
+   succeeds: the news 0x1735 to the attacker, 0x1736 ("_NACHRICHTEN_HS_18") to an owner of kind 6 / 7 or a relation loss
+   of 25, the accusation, the news 0x1737 to the other players, the explosions in 10 minutes; an owner with the item
+   0x2c0 catches it (the attacker loses money: the news 0x1013 / 0x1011 "_NACHRICHTEN_HS_17"), else it fails (the news
+   0x1738 / 0x1739, the accusation) and the event is cancelled. 5: the first blast posts the explosion message 0x4f
+   (strength 20 + random 16 - 3 * the type's level) and plays "Explosion"; every blast up to the first one (blasts < 1)
+   shows smoke, earth and an explosion (3 times bigger for the first in the town scene) at a random dummy object of the
    building ("dummy_TUER" / "dummy_FAHNE" / "dummy_RAUCH_0") and the next follows in random 2 minutes; after it the
    stage is 6. 6: back home (else 4 more minutes) it is cancelled. 7: the accusation answered, the proof goes to the
-   watch (cm_SendProofExecuted), the stage is 8 in 10 minutes. 8: while the watch event still holds it 6 more
-   minutes, then the saboteur walks home (stage 6). Stages -2 / -1 kill the saboteur and free the event */
+   watch (cm_SendProofExecuted), the stage is 8 in 10 minutes. 8: while the watch event still holds it 6 more minutes,
+   then the saboteur walks home (stage 6). Stages -2 / -1 kill the saboteur and free the event */
 void he_RunSabotage(AIJOB *e) {
   AIJOB *x = e;
   AIBLD *b;
@@ -2662,10 +2736,12 @@ void he_RunSabotage(AIJOB *e) {
     d.range = 4000.0f;
     d.ev = e;
     d.found = 0;
-    if (he_DetectAttack((intptr_t)&d) != 0) {
+    switch (he_WatchCatches(&d, &x->sabotageSlot, &x->sabotageWatch)) {
+    case HE_CAUGHT_WAIT:
+      return;
+    case HE_CAUGHT:
       x->sabotageSlot = gv_Accuse(0x18, 1, ai_Chars[e->chr].netId,
                                   ai_Chars[b->owner].netId, x->sabotageTarget);
-      x->sabotageWatch = d.found->id;
       e->stage = 7;
       e->end = ai_Time_rec;
       return;
@@ -3171,18 +3247,18 @@ void he_AllocBrawl(AIJOB *e) {
 }
 
 /* 0x55a730, the run handler of the brawl event 26 (AIJOB.brawl*, "Pr\xfcgel"; allocated by he_AllocBrawl). Once
-   started, an event without its thug is cancelled. Stage 0: the spawn answered (none: cancelled), the thug is paid
-   for by the event's character (its player record's spyPaid, a money move to the own player) and joins the event's
-   group. 1: it walks to the meeting building (gone: stage 4). 2: once arrived (no actions left; else 4 more
-   minutes) stage 7. 7: a watch event may see it (he_DetectAttack, range 4000): the victim accuses the event's
-   character (gv_Accuse 0x15) and the stage is 8; else stage 4. 8: the accusation answered, the proof goes to the
-   watch (cm_SendProofExecuted), stage 9 in 10 minutes. 9: while the watch event still holds it 6 more minutes,
-   then the thug walks home (stage 5). 3: the thug walks home. 4, once due: the brawl. A victim with the item 0x2c0
-   costs the attacker (the news 0x1012 / 0x1010 "_NACHRICHTEN_HS_17"), one with 0x17c only tells the attacker
-   (0xff3); else ai_BrawlWin decides: a win tells both (0x173b / 0x173a) and the victim pays (2 with the item
-   0x2b4, else 1 less), a loss tells both (0x173d / 0x173c); then the accusation (gv_Accuse 0x15) and, for a
-   victim not a player, a relation loss of 25. 5: back home (else 4 more minutes) it is cancelled. Stages -2 / -1
-   kill the thug and free the event */
+   started, an event without its thug is cancelled. Stage 0: the spawn answered (none: cancelled), the thug is paid for
+   by the event's character (its player record's spyPaid, a money move to the own player) and joins the event's group.
+   1: it walks to the meeting building (gone: stage 4). 2: once arrived (no actions left; else 4 more minutes) stage 7.
+   7: a watch event may see it (he_DetectAttack, range 4000; the port's: claimed and waited for, he_WatchCatches): the
+   victim accuses the event's character (gv_Accuse 0x15) and the stage is 8; else stage 4. 8: the accusation answered,
+   the proof goes to the watch (cm_SendProofExecuted), stage 9 in 10 minutes. 9: while the watch event still holds it 6
+   more minutes, then the thug walks home (stage 5). 3: the thug walks home. 4, once due: the brawl. A victim with the
+   item 0x2c0 costs the attacker (the news 0x1012 / 0x1010 "_NACHRICHTEN_HS_17"), one with 0x17c only tells the attacker
+   (0xff3); else ai_BrawlWin decides: a win tells both (0x173b / 0x173a) and the victim pays (2 with the item 0x2b4,
+   else 1 less), a loss tells both (0x173d / 0x173c); then the accusation (gv_Accuse 0x15) and, for a victim not a
+   player, a relation loss of 25. 5: back home (else 4 more minutes) it is cancelled. Stages -2 / -1 kill the thug and
+   free the event */
 void he_RunBrawl(AIJOB *e) {
   AIJOB *br = e;
   AIBLD *b;
@@ -3250,10 +3326,12 @@ void he_RunBrawl(AIJOB *e) {
       d.range = 4000.0f;
       d.ev = e;
       d.found = 0;
-      if (he_DetectAttack((intptr_t)&d) != 0) {
+      switch (he_WatchCatches(&d, &br->brawlSlot, &br->brawlWatch)) {
+      case HE_CAUGHT_WAIT:
+        return;
+      case HE_CAUGHT:
         br->brawlSlot =
             gv_Accuse(0x15, 1, ai_Chars[e->chr].netId, victim->netId, b->id);
-        br->brawlWatch = d.found->id;
         e->stage = 8;
         e->end = ai_Time_rec;
         return;
@@ -6183,25 +6261,26 @@ void he_AllocBurglary(AIJOB *ev) {
   ev->end = ai_Time_rec;
   gm_AddTime(&ev->end, 0, 0, 1);
 }
-/* 0x561a20, the run handler of the burglary event 0x3f ("Einbruch", AIJOB.burglary*; its alloc handler he_AllocBurglary): the
-   gang is the up to 8 characters of AIJOB.ids (-1: none); the function runs to 0x5628dc with its jump table 0x5628bc.
-   Stage 0 sends the gang (sv_MoveToGroup into the event) to the target building (none: cancelled) and waits 4 minutes;
-   stage 1 waits (4 minutes more) until every member with a model stands at the target's door, then stage 2 in a
-   second. Stage 2 asks the watch (he_DetectAttack, range 5000): a patrol that sees it accuses the event's character
-   (gv_Accuse 0x17, the cm slot kept) and is bound (stage 3); else the gang breaks in (stage 5 in 15 minutes).
-   Stage 3 waits for the accusation, then the patrol's character executes the proof (stage 4, 10 minutes); stage 4
-   waits (6 minutes) while the patrol is still bound, then the guild's master pays the patrol's character a reward
-   (gm_PlayerFactor of 550 + a random 0 .. 199; the news 0x19ea / 0x19eb), the patrol's start building counts it (field
-   0x65), every gang member loses 100 + a random 0 .. 99 health and the gang walks back to the guild ("Entdeckt"); the
-   record ends. Stage 5 brings the gang into the guild (gm_SkillPoints 2 each) and rolls the theft: the guild's spy
-   report on the target (object 0xca: reportKnow %, at least 0.1 %) less 0.35 * 1 % of the target's skill 7 against a
-   random number, and only an unprotected target (he_NoProtectionEvent); the accusation 0x17 is made either way. A
-   theft moves the share of the owner's worth (gm_BuildingValues) times 1 .. 1.05 and the guild's skill 1 bonus from
-   the owner to the master, and with a guild store (0x116) each goods of the target's stall (0x2a) but 0x1c1 .. 0x1c7
-   and 0x2af / 0x2b0, by half a chance, n * 0.1 of its amount (at least 1, n the gang's size) is sold into the store and
-   counted at its price; the loot list goes to the master (0x19e6, "_NACHRICHTEN_HS_74") and the owner is told 0x19e8
-   ("_NACHRICHTEN_HS_27"); a failed one tells the master 0x19e7 ("_NACHRICHTEN_HS_75") and the owner 0x19e9. The spy
-   report moves out of the guild and the record is freed. Stages -2 / -1 send the gang back to the guild and free it */
+/* 0x561a20, the run handler of the burglary event 0x3f ("Einbruch", AIJOB.burglary*; its alloc handler
+   he_AllocBurglary): the gang is the up to 8 characters of AIJOB.ids (-1: none); the function runs to 0x5628dc with its
+   jump table 0x5628bc. Stage 0 sends the gang (sv_MoveToGroup into the event) to the target building (none: cancelled)
+   and waits 4 minutes; stage 1 waits (4 minutes more) until every member with a model stands at the target's door, then
+   stage 2 in a second. Stage 2 asks the watch (he_DetectAttack, range 5000; the port's: claimed and waited for,
+   he_WatchCatches): a patrol that sees it accuses the event's character (gv_Accuse 0x17, the cm slot kept) and is bound
+   (stage 3); else the gang breaks in (stage 5 in 15 minutes). Stage 3 waits for the accusation, then the patrol's
+   character executes the proof (stage 4, 10 minutes); stage 4 waits (6 minutes) while the patrol is still bound, then
+   the guild's master pays the patrol's character a reward (gm_PlayerFactor of 550 + a random 0 .. 199; the news 0x19ea
+   / 0x19eb), the patrol's start building counts it (field 0x65), every gang member loses 100 + a random 0 .. 99 health
+   and the gang walks back to the guild ("Entdeckt"); the record ends. Stage 5 brings the gang into the guild
+   (gm_SkillPoints 2 each) and rolls the theft: the guild's spy report on the target (object 0xca: reportKnow %, at
+   least 0.1 %) less 0.35 * 1 % of the target's skill 7 against a random number, and only an unprotected target
+   (he_NoProtectionEvent); the accusation 0x17 is made either way. A theft moves the share of the owner's worth
+   (gm_BuildingValues) times 1 .. 1.05 and the guild's skill 1 bonus from the owner to the master, and with a guild
+   store (0x116) each goods of the target's stall (0x2a) but 0x1c1 .. 0x1c7 and 0x2af / 0x2b0, by half a chance, n * 0.1
+   of its amount (at least 1, n the gang's size) is sold into the store and counted at its price; the loot list goes to
+   the master (0x19e6, "_NACHRICHTEN_HS_74") and the owner is told 0x19e8 ("_NACHRICHTEN_HS_27"); a failed one tells the
+   master 0x19e7 ("_NACHRICHTEN_HS_75") and the owner 0x19e9. The spy report moves out of the guild and the record is
+   freed. Stages -2 / -1 send the gang back to the guild and free it */
 void he_RunBurglary(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b, *g, *gb;
@@ -6253,6 +6332,7 @@ void he_RunBurglary(AIJOB *ev) {
     ev->end = ai_Time_rec;
     gm_AddTime(&ev->end, 0, 0, 1);
     ev->stage = 2;
+    x->burglarySlot = -1; /* the port's: no claim of a watch yet (he_WatchCatches) */
     return;
   case 2:
     b = gm_BuildQuery(1, 1, x->targetBld);
@@ -6264,11 +6344,13 @@ void he_RunBurglary(AIJOB *ev) {
       d.range = 5000.0f;
       d.ev = ev;
       d.found = 0;
-      if (he_DetectAttack((intptr_t)&d) != 0) {
+      switch (he_WatchCatches(&d, &x->burglarySlot, &x->burglaryWatch)) {
+      case HE_CAUGHT_WAIT:
+        return;
+      case HE_CAUGHT:
         patrol = d.found;
         x->burglarySlot =
             gv_Accuse(0x17, 1, ai_Chars[ev->chr].netId, owner->netId, b->id);
-        x->burglaryWatch = patrol->id;
         x->burglaryGuardBld = patrol->patrolStart;
         ev->stage = 3;
         ev->end = ai_Time_rec;
@@ -8102,20 +8184,20 @@ void he_RunNightWatch(AIJOB *ev) {
   gm_AddTime(&ai_Time_rec, 0, 0, 1);
 }
 /* 0x566830, the run handler of the robbery event 0x75 ("Raubzug", AIJOB.robbery*; alloc handler he_AllocDueInOne), the
-   burglary's twin (he_RunBurglary): the gang is AIJOB.ids. Stage 0 sends the gang to the target ("Raubzug"; no
-   target: freed), stage 1 waits (4 minutes) until every member with a scene character is at its door; stage 2: a
-   patrol that sees it (he_DetectAttack, range 2500) makes the accusation 0x17 (gv_Accuse, the slot kept) and binds
-   it (stage 3); else the gang breaks in, each member with a gesture of three (cm_SendChrAnim), stage 5 in 15 minutes.
-   Stage 3 waits for the accusation, then the patrol's character executes the proof (stage 4, 10 minutes); stage 4
-   waits (6 minutes) while the patrol is still bound, then the gang's player pays the patrol's character a reward
-   (gm_PlayerFactor of 550 + a random 0 .. 199; the news 0x19ea / 0x19eb), the patrol's start building counts it
-   (field 0x65), every member loses 100 + a random 0 .. 99 health and the gang walks home ("Entdeckt"); freed.
-   Stage 5 (no target or player: stage -2) brings the gang home (gm_SkillPoints 2 each) and accuses the owner's
-   building; an unprotected target (he_NoProtectionEvent) loses 0.35 of its worth (gm_BuildingValues) to the
+   burglary's twin (he_RunBurglary): the gang is AIJOB.ids. Stage 0 sends the gang to the target ("Raubzug"; no target:
+   freed), stage 1 waits (4 minutes) until every member with a scene character is at its door; stage 2: a patrol that
+   sees it (he_DetectAttack, range 2500; the port's: claimed and waited for, he_WatchCatches) makes the accusation 0x17
+   (gv_Accuse, the slot kept) and binds it (stage 3); else the gang breaks in, each member with a gesture of three
+   (cm_SendChrAnim), stage 5 in 15 minutes. Stage 3 waits for the accusation, then the patrol's character executes the
+   proof (stage 4, 10 minutes); stage 4 waits (6 minutes) while the patrol is still bound, then the gang's player pays
+   the patrol's character a reward (gm_PlayerFactor of 550 + a random 0 .. 199; the news 0x19ea / 0x19eb), the patrol's
+   start building counts it (field 0x65), every member loses 100 + a random 0 .. 99 health and the gang walks home
+   ("Entdeckt"); freed. Stage 5 (no target or player: stage -2) brings the gang home (gm_SkillPoints 2 each) and accuses
+   the owner's building; an unprotected target (he_NoProtectionEvent) loses 0.35 of its worth (gm_BuildingValues) to the
    player and, with a home store (0x116), each goods of the target's stall (0x2a), by half a chance, n * 0.1 of its
-   amount (at least 1, n the gang's size) sold into the store and counted at its price (no store: the loot is lost);
-   the player gets the loot list (0x1a85), the owner 0x1a86; a failed robbery tells the player 0x19e7 and the owner
-   0x19e9; freed. Stages -2 / -1 send the gang home ("Raubzug") and free the record */
+   amount (at least 1, n the gang's size) sold into the store and counted at its price (no store: the loot is lost); the
+   player gets the loot list (0x1a85), the owner 0x1a86; a failed robbery tells the player 0x19e7 and the owner 0x19e9;
+   freed. Stages -2 / -1 send the gang home ("Raubzug") and free the record */
 void he_RunRobbery(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b, *g, *gb;
@@ -8163,6 +8245,7 @@ void he_RunRobbery(AIJOB *ev) {
     ev->end = ai_Time_rec;
     gm_AddTime(&ev->end, 0, 0, 1);
     ev->stage = 2;
+    x->robberySlot = -1; /* the port's: no claim of a watch yet (he_WatchCatches) */
     return;
   case 2:
     b = gm_BuildQuery(1, 1, x->robberyTarget);
@@ -8174,11 +8257,13 @@ void he_RunRobbery(AIJOB *ev) {
       d.range = 2500.0f;
       d.ev = ev;
       d.found = 0;
-      if (he_DetectAttack((intptr_t)&d) != 0) {
+      switch (he_WatchCatches(&d, &x->robberySlot, &x->robberyWatch)) {
+      case HE_CAUGHT_WAIT:
+        return;
+      case HE_CAUGHT:
         patrol = d.found;
         x->robberySlot =
             gv_Accuse(0x17, 1, ai_Chars[ev->chr].netId, owner->netId, b->id);
-        x->robberyWatch = patrol->id;
         x->robberyGuardBld = patrol->patrolStart;
         ev->stage = 3;
         ev->end = ai_Time_rec;

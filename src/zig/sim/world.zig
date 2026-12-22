@@ -702,6 +702,188 @@ pub const Object = struct {
     }
 };
 
+pub const EventId = enum(i32) { _ };
+
+/// A reading of the game clock (AITIME).
+pub const Time = struct {
+    year: i32,
+    hour: u16,
+    min: i32,
+    sec: i32,
+
+    pub const per_minute = 60;
+    pub const per_hour = 60;
+    pub const per_day = 24;
+
+    /// hour:mm:ss, for the trace
+    pub fn format(t: Time, out: *std.Io.Writer) std.Io.Writer.Error!void {
+        const clock = .{ t.hour, @as(u32, @bitCast(t.min)), @as(u32, @bitCast(t.sec)) };
+        try out.print("{d}:{d:0>2}:{d:0>2}", clock);
+    }
+
+    fn of(t: c.AITIME) Time {
+        return .{ .year = t.year, .hour = t.hour, .min = t.min, .sec = t.sec };
+    }
+
+    /// t later by the minutes and seconds, carried into the hour and the day as f3gmt.c gm_AddTime carries them
+    pub fn later(t: Time, minutes: u8, seconds: u8) Time {
+        var r = t;
+        r.sec += seconds;
+        r.min += @divTrunc(r.sec, per_minute);
+        r.sec = @rem(r.sec, per_minute);
+        r.min += minutes;
+        var h: i32 = r.hour + @divTrunc(r.min, per_hour);
+        r.min = @rem(r.min, per_hour);
+        while (h >= per_day) : (h -= per_day) r.year += 1;
+        r.hour = @intCast(h);
+        return r;
+    }
+};
+
+/// the minutes a claimed watch stays bound before its run looks again (he_c.c he_DetectAttack)
+pub const watch_bind_minutes = c.HE_WATCH_BIND_MINUTES;
+
+/// A stage a watch's step sets (he_person.c he_RunPatrol).
+pub const PatrolStage = enum(i32) {
+    ended = c.HE_STAGE_ENDED,
+    target = c.HE_PATROL_TARGET,
+    home = c.HE_PATROL_HOME,
+    walking = c.HE_PATROL_WALKING,
+    next = c.HE_PATROL_NEXT,
+};
+
+pub const patrol_guards = @typeInfo(CFieldType(c.AIJOB, "patrolGuards")).array.len;
+pub const patrol_way = @typeInfo(CFieldType(c.AIJOB, "patrolWay")).array.len;
+
+/// Places of a watch's guards (AIJOB.patrolGuards), as pcmd_PatrolStep's drop names them.
+pub const PatrolGuards = std.bit_set.Integer(patrol_guards);
+
+/// A watch's way points (AIJOB.patrolWay): buildings, null none.
+pub const PatrolWay = [patrol_way]?BuildingId;
+
+/// The index of a watch's next way point (AIJOB.patrolStep): 0 .. patrol_way, past the last one at patrol_way.
+pub const PatrolStep = struct {
+    index: u8,
+
+    pub fn fromInt(v: i32) ?PatrolStep {
+        if (v < 0 or v > patrol_way) return null;
+        return .{ .index = @intCast(v) };
+    }
+};
+
+/// The parts of a watch that a patrol step sets (pcmd_PatrolStep's set, the HE_PATROL_SET_* bits).
+pub const PatrolSet = packed struct(u6) {
+    stage: bool = false,
+    end: bool = false,
+    step: bool = false,
+    round: bool = false,
+    way: bool = false,
+    release: bool = false,
+
+    comptime {
+        const bits = .{
+            .{ "stage", c.HE_PATROL_SET_STAGE }, .{ "end", c.HE_PATROL_SET_END },
+            .{ "step", c.HE_PATROL_SET_STEP },   .{ "round", c.HE_PATROL_SET_ROUND },
+            .{ "way", c.HE_PATROL_SET_WAY },     .{ "release", c.HE_PATROL_SET_RELEASE },
+        };
+        for (bits) |b| std.debug.assert(1 << @bitOffsetOf(PatrolSet, b[0]) == b[1]);
+    }
+};
+
+/// An event record (he_Evts; AIJOB), with the fields of a watch, the patrol event HE_STREIFE.
+pub const Event = struct {
+    raw: *c.AIJOB,
+
+    pub fn id(e: Event) EventId {
+        return @fromBackingInt(e.raw.id);
+    }
+
+    /// the netId of the character it is for
+    pub fn character(e: Event) NetId {
+        return @fromBackingInt(@as(u32, @bitCast(e.raw.netId)));
+    }
+
+    pub fn isWatch(e: Event) bool {
+        return e.raw.kind == c.HE_STREIFE;
+    }
+
+    pub fn stage(e: Event) i32 {
+        return e.raw.stage;
+    }
+
+    pub fn setStage(e: Event, v: PatrolStage) void {
+        e.raw.stage = @backingInt(v);
+    }
+
+    pub fn end(e: Event) Time {
+        return .of(e.raw.end);
+    }
+
+    pub fn setEnd(e: Event, t: Time) void {
+        e.raw.end = .{ .year = t.year, .hour = t.hour, .min = t.min, .sec = t.sec };
+    }
+
+    /// the attack the watch is bound to; null: free
+    pub fn patrolWait(e: Event) ?EventId {
+        const v = cField(e.raw, "patrolWait").*;
+        return if (v == free_watch) null else @fromBackingInt(v);
+    }
+
+    pub fn setPatrolWait(e: Event, attack: ?EventId) void {
+        cField(e.raw, "patrolWait").* = if (attack) |a| @backingInt(a) else free_watch;
+    }
+
+    /// patrolWait of a watch no attack is bound to
+    pub const free_watch: i32 = c.HE_WATCH_FREE;
+
+    /// the netIds of its guards, -1 none
+    pub fn patrolGuards(e: Event) [patrol_guards]i32 {
+        return cField(e.raw, "patrolGuards").*;
+    }
+
+    pub fn hasGuard(e: Event) bool {
+        return std.mem.indexOfNone(i32, &e.patrolGuards(), &.{no_guard}) != null;
+    }
+
+    pub fn dropGuards(e: Event, places: PatrolGuards) void {
+        const g = cField(e.raw, "patrolGuards");
+        var it = places.iterator(.{});
+        while (it.next()) |i| g[i] = no_guard;
+    }
+
+    /// a guard place without a guard
+    pub const no_guard: i32 = -1;
+
+    pub fn patrolStep(e: Event) i32 {
+        return cField(e.raw, "patrolStep").*;
+    }
+
+    pub fn setPatrolStep(e: Event, v: PatrolStep) void {
+        cField(e.raw, "patrolStep").* = v.index;
+    }
+
+    pub fn patrolRound(e: Event) u8 {
+        return cField(e.raw, "patrolRound").*;
+    }
+
+    pub fn setPatrolRound(e: Event, v: u8) void {
+        cField(e.raw, "patrolRound").* = v;
+    }
+
+    pub fn patrolWay(e: Event) PatrolWay {
+        var out: PatrolWay = undefined;
+        for (&out, cField(e.raw, "patrolWay").*) |*o, v| o.* = if (v == no_building) null else @fromBackingInt(v);
+        return out;
+    }
+
+    pub fn setPatrolWay(e: Event, way: PatrolWay) void {
+        for (cField(e.raw, "patrolWay"), way) |*o, v| o.* = if (v) |b| @backingInt(b) else no_building;
+    }
+
+    /// a way point without a building
+    pub const no_building: i32 = -1;
+};
+
 /// The field `name` of the record at raw as C names it, also one in an anonymous struct or union of the record, and
 /// a member's field as "member.field".
 fn cField(raw: anytype, comptime name: []const u8) *align(1) CFieldType(@TypeOf(raw.*), name) {
@@ -709,7 +891,11 @@ fn cField(raw: anytype, comptime name: []const u8) *align(1) CFieldType(@TypeOf(
     return @ptrCast(@as([*]u8, @ptrCast(raw)) + offset);
 }
 
+/// the comptime branches a search of AIJOB's union of event kinds takes
+const field_search_quota = 100_000;
+
 fn CFieldType(comptime T: type, comptime name: []const u8) type {
+    @setEvalBranchQuota(field_search_quota);
     if (std.mem.indexOfScalar(u8, name, '.')) |dot| return CFieldType(CFieldType(T, name[0..dot]), name[dot + 1 ..]);
     const names, const types = fieldsOf(T) orelse @compileError(@typeName(T) ++ " has no field " ++ name);
     for (names, types) |f, F| {
@@ -722,6 +908,7 @@ fn CFieldType(comptime T: type, comptime name: []const u8) type {
 /// The offset of T's field `name` as C names it, also of one in an anonymous struct or union of T and of a member's
 /// field as "member.field"; null when T has no such field.
 fn fieldOffset(comptime T: type, name: []const u8) ?usize {
+    @setEvalBranchQuota(field_search_quota);
     const names, const types = comptime fieldsOf(T) orelse return null;
     inline for (names, types) |f, F| {
         const offset = if (@typeInfo(T) == .@"struct") @offsetOf(T, f) else 0;
@@ -877,6 +1064,9 @@ pub const World = struct {
     object_counters: ?ObjectCounters = null,
     /// the town's character (World.town); null: none
     town_char: ?CharId = null,
+    events: []c.AIJOB = &.{},
+    /// the game clock (ai_Time_rec); null: none, World.now reads a zero clock
+    clock: ?*const c.AITIME = null,
     /// what World.assignBuilding runs; the tests' worlds write the two fields only
     assign_building: *const fn (Building, CharId, CharId) void = assignFields,
     /// what World.notice runs; the tests' worlds log it in notice_log
@@ -902,6 +1092,8 @@ pub const World = struct {
                 0,
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
             .town_char = if (@as(?*c.AICHAR, c.ai_PlayerChar)) |t| CharId.of(t.id) else null,
+            .events = &c.he_Evts,
+            .clock = &c.ai_Time_rec,
             .assign_building = gameAssignBuilding,
             .make_notice = gameNotice,
         };
@@ -1133,6 +1325,19 @@ pub const World = struct {
         return null;
     }
 
+    pub fn event(w: World, id: EventId) ?Event {
+        // as he.c he_FindEvent by id finds one; a free record's kind is 0
+        for (w.events) |*e| {
+            if (e.kind != 0 and e.id == @backingInt(id)) return .{ .raw = e };
+        }
+        return null;
+    }
+
+    /// The game clock, the same on every machine: a command reads it at its arrival.
+    pub fn now(w: World) Time {
+        return if (w.clock) |t| .of(t.*) else .of(.{});
+    }
+
     pub fn object(w: World, id: ObjectId) ?Object {
         // as f3gmt.c gm_FindById finds an object; a free record's prototype (AIOBJ.id) is 0
         for (w.objects) |*o| {
@@ -1329,6 +1534,8 @@ pub const TestWorld = struct {
     objects_in_use: c_int = 0,
     town_char: ?CharId = null,
     notices: NoticeLog = .{},
+    events: [4]c.AIJOB = @splat(.{}),
+    clock: c.AITIME = .{},
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -1354,7 +1561,35 @@ pub const TestWorld = struct {
             .object_counters = .{ .next_id = &t.next_object_id, .in_use = &t.objects_in_use },
             .town_char = t.town_char,
             .notice_log = &t.notices,
+            .events = &t.events,
+            .clock = &t.clock,
         };
+    }
+
+    pub fn setClock(t: *TestWorld, v: Time) void {
+        t.clock = .{ .year = v.year, .hour = v.hour, .min = v.min, .sec = v.sec };
+    }
+
+    /// Record i as a free watch (the patrol event HE_STREIFE) for the character for_net_id, with the guards (netIds,
+    /// -1 none), at its first stage, its step and round 0.
+    pub fn addWatch(t: *TestWorld, i: usize, id: i32, for_net_id: u32, guards: [patrol_guards]i32) Event {
+        t.events[i] = .{ .kind = c.HE_STREIFE, .id = id, .netId = @bitCast(for_net_id), .stage = c.HE_PATROL_TARGET };
+        const e: Event = .{ .raw = &t.events[i] };
+        e.setPatrolWait(null);
+        cField(e.raw, "patrolGuards").* = guards;
+        e.setPatrolWay(@splat(null));
+        return e;
+    }
+
+    /// Record i as an event of another kind, a burglary (HE_EINBRUCH).
+    pub fn addAttack(t: *TestWorld, i: usize, id: i32, for_net_id: u32) Event {
+        t.events[i] = .{ .kind = c.HE_EINBRUCH, .id = id, .netId = @bitCast(for_net_id) };
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// All event records as bytes: equal before and after shows that nothing wrote any of them.
+    pub fn eventsBytes(t: *const TestWorld) [@sizeOf(@FieldType(TestWorld, "events"))]u8 {
+        return std.mem.toBytes(t.events);
     }
 
     /// Record i as the town's character (World.town), its CharId i, of the kind f3init.c init_InitTown makes it.
@@ -1591,7 +1826,8 @@ test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIFIN", c.AIFIN },
+        .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIFIN", c.AIFIN }, .{ "AIJOB", c.AIJOB },
+        .{ "AITIME", c.AITIME },
     };
     var checked: usize = 0;
     for (entries) |e| {
@@ -1712,6 +1948,74 @@ test "game: ai_Chars, and no buildings or objects before a game" {
     try std.testing.expectEqual(@as(usize, c.AI_PLAYER_RECORDS), w.player_records.len);
     try std.testing.expectEqual(@as(usize, c.GM_TITLES), w.title_groups.len);
     try std.testing.expectEqual(@as(usize, c.GM_BUILDING_CLASSES), w.building_jobs.len);
+}
+
+test "Time.later: seconds into minutes, minutes into hours, hours into the next day, as gm_AddTime" {
+    const t: Time = .{ .year = 3, .hour = 23, .min = 55, .sec = 30 };
+    try std.testing.expectEqual(Time{ .year = 3, .hour = 23, .min = 57, .sec = 30 }, t.later(2, 0));
+    try std.testing.expectEqual(Time{ .year = 3, .hour = 23, .min = 56, .sec = 0 }, t.later(0, 30));
+    try std.testing.expectEqual(Time{ .year = 4, .hour = 0, .min = 3, .sec = 30 }, t.later(c.HE_WATCH_BIND_MINUTES, 0));
+    try std.testing.expectEqual(Time{ .year = 4, .hour = 0, .min = 0, .sec = 29 }, t.later(4, 59));
+    var buf: [16]u8 = undefined;
+    const t2: Time = .{ .year = 3, .hour = 23, .min = 5, .sec = 9 };
+    try std.testing.expectEqualStrings("23:05:09", try std.fmt.bufPrint(&buf, "{f}", .{t2}));
+}
+
+test "event: the first used record with the id; now: the clock" {
+    var t: TestWorld = .{};
+    const free = t.addAttack(0, 7, 623);
+    free.raw.kind = 0; // free: skipped even with the id
+    const a = t.addAttack(1, 5, 623);
+    const watch = t.addWatch(2, 7, 624, .{ 1, -1, -1, -1 });
+    t.setClock(.{ .year = 1, .hour = 6, .min = 12, .sec = 0 });
+    const w = t.world();
+    try std.testing.expectEqual(watch.raw, w.event(@fromBackingInt(7)).?.raw);
+    try std.testing.expectEqual(a.raw, w.event(@fromBackingInt(5)).?.raw);
+    try std.testing.expectEqual(null, w.event(@fromBackingInt(9)));
+    try std.testing.expectEqual(Time{ .year = 1, .hour = 6, .min = 12, .sec = 0 }, w.now());
+    try std.testing.expectEqual(null, (World{ .buildings = &.{}, .chars = &.{} }).event(@fromBackingInt(5)));
+    try std.testing.expect(watch.isWatch());
+    try std.testing.expect(!a.isWatch());
+    try std.testing.expectEqual(@as(NetId, @fromBackingInt(624)), watch.character());
+}
+
+test "event handle: a watch's binding, guards, stage, end, step, round and way" {
+    var t: TestWorld = .{};
+    const e = t.addWatch(0, 7, 624, .{ 1, -1, 3, -1 });
+    try std.testing.expectEqual(null, e.patrolWait());
+    e.setPatrolWait(@fromBackingInt(12));
+    try std.testing.expectEqual(@as(?EventId, @fromBackingInt(12)), e.patrolWait());
+    e.setPatrolWait(null);
+    try std.testing.expectEqual(@as(i32, c.HE_WATCH_FREE), cField(e.raw, "patrolWait").*);
+    try std.testing.expect(e.hasGuard());
+    var places: PatrolGuards = .empty;
+    places.set(0);
+    e.dropGuards(places);
+    try std.testing.expectEqual([patrol_guards]i32{ -1, -1, 3, -1 }, e.patrolGuards());
+    places.set(2);
+    e.dropGuards(places);
+    try std.testing.expect(!e.hasGuard());
+    e.setStage(.ended);
+    try std.testing.expectEqual(@as(i32, c.HE_STAGE_ENDED), e.stage());
+    e.setEnd(.{ .year = 2, .hour = 7, .min = 1, .sec = 2 });
+    try std.testing.expectEqual(Time{ .year = 2, .hour = 7, .min = 1, .sec = 2 }, e.end());
+    e.setPatrolStep(PatrolStep.fromInt(patrol_way).?);
+    try std.testing.expectEqual(@as(i32, patrol_way), e.patrolStep());
+    e.setPatrolRound(std.math.maxInt(u8));
+    try std.testing.expectEqual(@as(u8, std.math.maxInt(u8)), e.patrolRound());
+    const way: PatrolWay = .{ @fromBackingInt(420), null, @fromBackingInt(428), null };
+    e.setPatrolWay(way);
+    try std.testing.expectEqual(way, e.patrolWay());
+    try std.testing.expectEqual(@as(i32, -1), cField(e.raw, "patrolWay")[1]);
+}
+
+test "PatrolStep: only 0 .. the way's length" {
+    for ([_]i32{ -1, patrol_way + 1, std.math.minInt(i32), std.math.maxInt(i32) }) |v| {
+        try std.testing.expectEqual(@as(?PatrolStep, null), PatrolStep.fromInt(v));
+    }
+    for (0..patrol_way + 1) |v| {
+        try std.testing.expectEqual(@as(u8, @intCast(v)), PatrolStep.fromInt(@intCast(v)).?.index);
+    }
 }
 
 test "Wage: only AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX" {
