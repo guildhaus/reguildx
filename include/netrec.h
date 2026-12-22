@@ -47,7 +47,9 @@
    recorded ones, the n-th of a type with the recorded n-th: the sends that differ (more than recorded, another
    size, content or slot) and those it did not make are counted, the first noted in its checksum log ("# replay:
    ...", with its poll: the earliest sign of another path), the first 20 traced; it ends with exit code 0 when all
-   were equal and the clock steps fell at their syncs, 4 when not. */
+   were equal and the clock steps fell at their syncs, 4 when not. Its end depends on the recording alone: a file
+   that ends with received messages may hold only part of that poll's (its copy was stopped while writing), so the
+   replay ends before that poll; past the recorded clock steps its clock stands. */
 #ifndef NETREC_H
 #define NETREC_H
 
