@@ -3396,7 +3396,10 @@ void he_RunBrawl(AIJOB *e) {
    field 0x5a is set to 2 (cm_SendSetField) and the round counter cleared; for an event shown when due (opts 2) at
    a building with a master, not of the type 0x27, every other player gets the news 0x17f4 ("_NACHRICHTEN_HS_43",
    the master, the building and the loot); a building of the kind 5 whose master is no player hands its object
-   list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1) */
+   list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1). The port's: the mark and the
+   money are sent by the active copy only (opts 2), as the news: the event is on every machine (message flags 2) and
+   this handler runs on each, so every machine sent them: a later copy of the move could take the list's money again
+   once it was refilled, a later copy of the mark set it again after a sale had cleared it */
 void he_AllocTheft(AIJOB *e) {
   AIJOB *t = e;
   AICHAR *master = 0;
@@ -3417,7 +3420,8 @@ void he_AllocTheft(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0);
+  if (e->opts & 2)
+    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0);
   t->theftRounds = 0;
   if (b->masterId != 0xffff) {
     master = &ai_Chars[b->masterId];
@@ -3434,7 +3438,7 @@ void he_AllocTheft(AIJOB *e) {
     }
   }
   if (bt->kind == gt_GELDLEIHE && master != 0 && master->kind != AICHAR_PLAYER && master->kind != AICHAR_NETPLAYER &&
-      (n = gm_SumListMoney(b->objList)) != 0)
+      (e->opts & 2) != 0 && (n = gm_SumListMoney(b->objList)) != 0)
     cm_SendMoveGoods(master->netId, b->id, ai_OwnPlayer, n);
   e->exSlot = -1;
 }
