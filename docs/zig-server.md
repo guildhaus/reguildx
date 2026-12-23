@@ -145,15 +145,16 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   turn waits while any SYNC is held, and comes at the end of the step, after that step's relay. The day end's minute
   (its `CMMSG_TIME`, then `CMSYS_DAY_END`) has no turn; the ready gate (the start, the day end) ticks as before,
   without acknowledgements, and sends the first turn.
-- **The game's time base** runs on the game's thread from the connection on (netrec's clocked mode, tb_Deferred) to
-  its close (net_Close, netrec_Closed: the timer runs it again, so a later single player game is as before). While
-  the clock runs (from a `CMSYS_TURN` run to a `CMSYS_DAY_END` run) the game's time is a budget of time base ticks,
-  the turns' ticks. Paced, every sync (a frame's event pump, a poll) takes the timer's ticks up to the budget, so
-  d3_Time moves with the wall clock as before and stands when the budget is used up; the ticks that come while the
-  game waits for the next turn, up to NR_CATCHUP_MS, are taken after it, so a round trip of the acknowledgement
-  that long costs the clock nothing. Unpaced, each frame takes one tick, so a minute has the same frames on every
-  machine at any speed. The budget counts ticks (tb_Calls), not d3_Time, which an event's pause (tb_Paused) or
-  tb_Slow holds back: those stand for the machine alone, as on the wall clock, and the turns go on.
+- **The game's time base** is netrec's from the connection on to its close (net_Close, netrec_Closed): its clocked
+  mode decides how many of the counted ticks a sync runs. Before and after, a sync runs all that came, so a later
+  single player game is as before. While the clock runs (from a `CMSYS_TURN` run to a `CMSYS_DAY_END` run) the game's
+  time is a budget of time base ticks, the turns' ticks. Paced, every sync (a frame's event pump, a poll) takes the
+  timer's ticks up to the budget, so d3_Time moves with the wall clock as before and stands when the budget is used
+  up; the ticks that come while the game waits for the next turn, up to NR_CATCHUP_MS, are taken after it, so a round
+  trip of the acknowledgement that long costs the clock nothing. Unpaced, each frame takes one tick, so a minute has
+  the same frames on every machine at any speed. The budget counts ticks (tb_Calls), not d3_Time, which an event's
+  pause (tb_Paused) or tb_Slow holds back: those stand for the machine alone, as on the wall clock, and the turns go
+  on.
 - **The hold:** cm_ExecCommands runs nothing while the budget has ticks left (netrec_Held). Once it is used up it
   runs the messages up to the next turn (or the day end) when that is in, the turn's handler adding its ticks
   (netrec_Run); without it they wait. The original's holds stay: a group until its end, a message until its split
@@ -266,7 +267,10 @@ with the same --seed differ from the first minute (the start makes other ids).
    (2026-12-23): the positions differ between the machines from 06:18 / 06:19 on, in 99 % of the minutes unpaced (the
    scripted run) and in all from then on paced (120 minutes, with and without FRAMESLEEP=30 on one player), by up to
    thousands of units, some in other scenes; everything else agrees; the sleep changes nothing visible yet.
-1. The time base on the game thread in every mode; the timer only counts.
+1. The time base on the game thread in every mode; the timer only counts. Done: tb_TimerProc counts (tb_Pending),
+   tb_RunPending runs the counted ticks at the syncs outside the clocked mode (every event pump, netrec_Pump; a
+   poll under NOLOCKSTEP; cm_WaitMessage without a connection), so d3_Time and the tick functions move only on the
+   game thread; a stretch without a sync (a load that does not pump, a movie) runs its ticks at once at the next.
 2. One tick loop at the top of `sv_RunFrame`, with the cap and an empty per-tick hook.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().

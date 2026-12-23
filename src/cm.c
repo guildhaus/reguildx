@@ -659,6 +659,9 @@ G17MSG *cm_WaitMessage(unsigned char type, int timeout) {
   while (d3_Time < end) {
     cm_FlushSendQueue();
     cm_ReceiveMessages();
+    /* the port's: without a connection nothing polls (netrec_Poll), and the clock moves only on the game's thread */
+    if (net_Conn_rec.s == INVALID_SOCKET)
+      netrec_Unconnected();
     for (m = cm_FifoRecv; m != 0; m = m->next)
       if (m->type == type)
         return m;

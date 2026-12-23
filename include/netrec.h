@@ -32,11 +32,11 @@
    What else a copy's own code depends on, made the same in a replay (from the connection on, its first send or
    poll): rand(), the game thread's local generator its own AI draws from, is seeded then (SEED=<n> gives this
    copy's seed, else the clock; the recording keeps it), and so are the clock values the code seeds with
-   (netrec_Clock). The time base: the timer thread no longer moves d3_Time (tb.c, tb_Deferred), the game's thread
-   takes the ticks at its syncs (every poll and every frame's event pump, netrec_Pump), and the recording holds how
-   many it took at which sync; a replay takes them at the same syncs, so its frames, polls and timeouts fall where
-   the recording's did. The window's input (keys, buttons, the cursor) is left out from then on (netrec_InputOff):
-   a background window's cursor would otherwise steer the hover picks, and a replay has no input.
+   (netrec_Clock). The time base: the game's thread takes the ticks at its syncs (every poll and every frame's
+   event pump, netrec_Pump), and the recording holds how many it took at which sync; a replay takes them at the
+   same syncs, so its frames, polls and timeouts fall where the recording's did. The window's input (keys,
+   buttons, the cursor) is left out from then on (netrec_InputOff): a background window's cursor would otherwise
+   steer the hover picks, and a replay has no input.
 
    The file: "RGXNREC1", then little-endian u32 fields: version (2), ai_GameFlags, ai_NumPlayers, the size of
    cm_GameNet and its bytes, the length of the (upper-cased) command line and its bytes, the seed of rand(), and
@@ -62,12 +62,16 @@ int netrec_ReplayHost(void);
 
 /* the message layer polls the network (cm_ReceiveMessages, while a connection is open) */
 void netrec_Poll(void);
+/* a wait of the message layer without a connection: the counted ticks run, unless the clock is the network's
+   (a record, a replay, LOCKSTEP: it moves at the syncs alone) */
+void netrec_Unconnected(void);
 /* a message was received (the record) */
 void netrec_Received(const void *msg);
 /* a message was queued to send (the record; a replay compares it) */
 void netrec_Sent(const void *msg);
 
-/* the frame's sync point (sdl3_PumpEvents): the game's thread takes the time base's ticks (see above) */
+/* the frame's sync point (sdl3_PumpEvents): the game's thread takes the time base's ticks (see above; in every
+   game, the timer only counts them: tb.c) */
 void netrec_Pump(void);
 /* The port's LOCKSTEP (docs/zig-server.md), a network game's clock unless NOLOCKSTEP: the time base runs on the
    game's thread from the connection on, as in a record, and while the server's clock runs (a CMSYS_TURN run, until a

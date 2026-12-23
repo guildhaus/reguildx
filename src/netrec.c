@@ -506,10 +506,10 @@ static void nr_ProfNote(void) {
 /* the connection is there (its first send or poll; the same point in a recording and its replay): rand() is
    seeded for this copy, and a record, a replay or LOCKSTEP takes over the time base. rand() is the game thread's local
    generator: what this copy decides alone (its own characters' AI, sent as messages) draws from it, so a replay
-   needs the recorded seed. The clock: the timer thread no longer moves d3_Time (tb_Deferred), the game's thread
-   takes its ticks at the syncs (nr_Sync: every poll and every frame's event pump), and the recording holds how
-   many at which sync, so a replay's code sees the clock where the recording's did. Without any of them (SEED=
-   only) just the seed: the clock stays the timer's. */
+   needs the recorded seed. The clock: the game's thread takes its ticks at the syncs (nr_Sync: every poll and
+   every frame's event pump), and the recording holds how many at which sync, so a replay's code sees the clock
+   where the recording's did. Without any of them (SEED= only) just the seed: the ticks run as they come
+   (tb_RunPending). */
 static void nr_Begin(void) {
   nr_Begun = 1;
   if (nr_Mode == NR_OFF && !nr_Lockstep) {
@@ -517,9 +517,8 @@ static void nr_Begin(void) {
       return;
     nr_LocalSeed = nr_Mix(main_Seed);
   } else {
-    tb_Deferred = 1;
-    Sleep(50); /* a tick the timer runs just now ends (its period is 14 ms) */
     if (nr_Mode != NR_REPLAY) {
+      tb_RunPending(); /* the clock read below holds the ticks counted until now, as when the timer ran them */
       nr_LocalSeed = main_SeedSet ? nr_Mix(main_Seed) : (unsigned int)timeGetTime();
       nr_ReadClock(nr_Clock);
     } else {
@@ -630,8 +629,10 @@ int netrec_ReplayHost(void) {
 void netrec_Poll(void) {
   if (!nr_Begun)
     nr_Begin();
-  if (nr_Mode == NR_OFF && !nr_Lockstep)
+  if (nr_Mode == NR_OFF && !nr_Lockstep) {
+    tb_RunPending(); /* a loop that polls without frames (waiting for its own message) still sees the clock move */
     return;
+  }
   nr_Polls++;
   nr_Sync(0);
   if (nr_Mode == NR_RECORD) {
@@ -641,6 +642,11 @@ void netrec_Poll(void) {
     nr_Dirty = 0;
   } else if (nr_Mode == NR_REPLAY && nr_RecvPos >= nr_NRecv)
     nr_End();
+}
+
+void netrec_Unconnected(void) {
+  if (!nr_Clocked)
+    tb_RunPending();
 }
 
 void netrec_Received(const void *msg) {
@@ -741,6 +747,8 @@ void netrec_Pump(void) {
     SDL_Delay((Uint32)nr_FrameSleep);
   if (nr_Clocked)
     nr_Sync(1);
+  else
+    tb_RunPending();
   if (netrec_Waiting())
     nr_Wait();
   /* the port's NODRAW: a frame begins, drawn once every NR_DRAW_TICKS of d3_Time on the game's time base, so that
@@ -768,7 +776,6 @@ int netrec_InputOff(void) { return nr_Clocked && (nr_Mode != NR_OFF || !nr_Paced
 void netrec_Closed(void) {
   if (nr_Mode != NR_OFF || !nr_Clocked)
     return;
-  tb_Deferred = 0;
   InterlockedExchange(&tb_Pending, 0);
   nr_Clocked = 0;
   nr_Begun = 0;

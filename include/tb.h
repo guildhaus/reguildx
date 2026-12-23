@@ -1,6 +1,7 @@
 /* tb.c -- original file name unknown: the time base ("tb_OpenFunction: Too many TimeBaseProcs!").
    A multimedia timer increments the millisecond counter d3_Time and calls registered functions every
-   `period` ticks. Names are ours except tb_OpenFunction. */
+   `period` ticks (in the port the timer only counts the ticks, the game's thread runs them: tb_RunPending).
+   Names are ours except tb_OpenFunction. */
 #ifndef UNK_42E7B0_H
 #define UNK_42E7B0_H
 
@@ -32,14 +33,14 @@ extern int tb_SlowCount;    /* 0x6333ec */
 extern TIMECAPS tb_Caps;    /* 0xfe7a80 */
 extern UINT tb_Delay;       /* 0xfe7a88 */
 extern TBFUNC tb_Functions[32]; /* 0xfe7aa0 */
-extern volatile int tb_Deferred; /* the port's: the timer only counts its ticks in tb_Pending (netrec.c runs them) */
-extern volatile LONG tb_Pending; /* the port's */
+extern volatile LONG tb_Pending; /* the port's: the timer only counts its ticks here, the game's thread runs them */
 
 void err_Message(char *text); /* 0x4222b0 */
 
 void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
                            DWORD dw2);                  /* 0x42e7b0 */
 void tb_Tick(void); /* the port's: one tick of the time base (the timer callback's work) */
+void tb_RunPending(void); /* the port's: the ticks counted (tb_Pending) run on the calling (the game's) thread */
 int tb_Init(UINT delay, int oneshot);                   /* 0x42e8c0 */
 void tb_Exit(void);                                     /* 0x42e940 */
 int tb_OpenFunction(TBPROC proc, unsigned long period); /* 0x42e970 */
