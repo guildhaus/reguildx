@@ -2230,6 +2230,12 @@ void he_PostEventA6(void) {
   m.time = ai_Time_rec;
   cm_SendLongMessage(&m);
 }
+void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
+  if (e->opts & HE_OPT_ONE_MACHINE)
+    sv_SendToGroup(o, it, c, e);
+  else
+    sv_MoveToGroup(o, it, c, e);
+}
 /* 0x541200, sets the end clock (AIJOB.end) of the event record to ai_Time_rec and posts it again when its opts bit 2
    (post when due) is set */
 

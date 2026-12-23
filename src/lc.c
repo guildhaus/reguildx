@@ -403,7 +403,7 @@ int ai_ProductionWindow(AIBLD *bld) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
           if (sv_MemberLines_list[i].selected != 0) {
-            sv_MoveToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
+            sv_SendToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
             ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
           }
         }
@@ -3187,7 +3187,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
           if (sv_MemberLines_list[i].selected != 0) {
-            sv_MoveToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
+            sv_SendToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
             ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
           }
         }
@@ -3362,7 +3362,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
           if (sv_MemberLines_list[i].selected != 0) {
-            sv_MoveToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
+            sv_SendToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
             ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
           }
         }
@@ -3535,7 +3535,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
                 target = sv_PanelShown;
                 if (target == 0)
                   target = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
-                sv_MoveToGroup(bld, target, sv_MemberLines_list[i].chr, job);
+                sv_SendToGroup(bld, target, sv_MemberLines_list[i].chr, job);
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
               }
             }

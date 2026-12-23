@@ -822,7 +822,7 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
     if ((t == 0 || t == 0xd) && !ch->scene->map)
       goto done;
     if (ch->scene->map)
-      map_Pick(ch->scene->map, &obj->pos, 1, &x, &z, &h2);
+      map_Pick(ch->scene->map, &obj->pos, CH_GROUND_LOD, &x, &z, &h2);
     if (t == 0 || t == 0xd || !(h2 - h < -5.0))
       h = h2;
     if (!d3t_SceneIndex(ch->scene))
@@ -1373,7 +1373,7 @@ int ch_PlaceOnGround(CHARACTER *ch, int force) {
       type = h->entries[h->size * z + x].type;
       if (force || type != 0 && type != 0xd) {
         if (ch->scene->map)
-          map_Pick(ch->scene->map, &pos.v, 1, &x, &z, &y);
+          map_Pick(ch->scene->map, &pos.v, CH_GROUND_LOD, &x, &z, &y);
         if (!d3t_SceneIndex(ch->scene))
           pos.y = y + 3.0f;
         else
@@ -2455,7 +2455,7 @@ int ch_FollowGround(CHACTION *a) {
       if (type && type != 13 || ch->scene->map) {
         obj = ch->obj;
         if (ch->scene->map) {
-          map_Pick(ch->scene->map, &obj->pos, 1, &x, &z, &y2);
+          map_Pick(ch->scene->map, &obj->pos, CH_GROUND_LOD, &x, &z, &y2);
           if (!type || type == 13 || !(y2 - y < -5.0))
             y = y2;
         }

@@ -103,6 +103,9 @@ extern char he_OptsPathArr
 /* AIJOB.opts 2: this machine holds the event's active copy, the machine its message came from; the others' copies
    are passive (4) */
 #define HE_OPT_ACTIVE 0x2
+/* AIJOB.opts 1: in a network game the event is on one machine only, its target player's, or for a computer the
+   machine its message came from (cm.c cm_MakeLongMessageEvent) */
+#define HE_OPT_ONE_MACHINE 0x1
 /* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
 #define HE_STAGE_ENDED (-1)
 /* AIJOB.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
@@ -227,6 +230,9 @@ void he_PostEvent3b(void);
 void he_PostEvent73(void);
 void he_PostEventA6(void);
 void he_EndEventNow(struct AIJOB *r);
+/* the port's: sv_MoveToGroup of the character c into the room it of building o for the job e from e's alloc
+   handler: sent from an event on one machine (sv_SendToGroup), in place where every machine has the event */
+void he_MoveToGroup(struct AIJOB *e, struct AIBLD *o, struct AIOBJ *it, int c);
 int he_SendDueNow(int key, struct AIJOB *e);
 void he_SetEventChar(struct AIJOB *r, int pl);
 

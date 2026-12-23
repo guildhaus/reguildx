@@ -277,7 +277,7 @@ within that one run both machines' logs agree, positions included. Runs are not 
 with the same --seed differ from the first minute (the start makes other ids).
 0. Instruments: a test word slowing one game's frames, a netsum line for character and cart positions. Done:
    `FRAMESLEEP=<ms>` (include/netrec.h), the netsum part `pos` (the scene bodies of the characters and carts, in
-   1/64 units), reported apart from the total until step 3 (src/zig/netsum.zig `inTotal`). The baseline
+   1/64 units), reported apart from the total until step 5c (now in the total, the town's bodies only). The baseline
    (2026-12-23): the positions differ between the machines from 06:18 / 06:19 on, in 99 % of the minutes unpaced (the
    scripted run) and in all from then on paced (120 minutes, with and without FRAMESLEEP=30 on one player), by up to
    thousands of units, some in other scenes; everything else agrees; the sleep changes nothing visible yet.
@@ -576,9 +576,35 @@ with the same --seed differ from the first minute (the start makes other ids).
    a character back in the town after four hours inside (year 0 15:11): one machine put it at the door it had come
    out of at 10:32, the other at its place of 06:29, the start, as the building it left is loaded on one machine
    only (local display, step 4). pos stays out of the total.
+   5c done: the town's positions come from shared state only, and pos is in the total.
+   - The height: the walks put a body on the ground by the finest terrain mesh everywhere (ch.h `CH_GROUND_LOD`,
+     map_Pick's lod 0, in ch_PlaceOnGround, ch_FollowGround and ch_PlaceTransport), and a walk's arrival places a body
+     by its own scene (chwalk.c, `!ch_InTown`), not by the scene this machine shows.
+   - The town's walk map: the construction rebuilds it (`CMSYS_REBUILD_HMAP`, d3sm_Build), stamping the scene's
+     objects. d3sm_ShadowCB now brings a stamped object's world matrix up to date (src/tl/d3_sm.c): the carts and the
+     flags (transient 1) kept the matrix of when this machine last drew them, so the map, and the bodies' heights on
+     it, differed. A construction stage is now shown, and its active copy asks for the rebuild, whatever the machine
+     shows (he_b.c he_RunConstruction); the original did both only with the town on screen, and the parts shown
+     are the parts stamped.
+   - The re-entry: a character's room in a building (sv.c sv_MoveToGroup's body move: group, script group, scene) was
+     changed in place by code that runs on one machine (the windows in lc.c, ai.c ai_SendJobOrders, the allocs of the
+     one-machine events: study, harvest, healing, the graves, the recipes), so a later exit left by another building's
+     door there. These now send the move (sv.c `sv_SendToGroup`: messages 0x30 and 0x2f, as for hired workers;
+     he.c `he_MoveToGroup` picks it by `HE_OPT_ONE_MACHINE`), and every machine moves the body alike.
+   - The guard patrol (he_c.c he_PatrolStep): its wait count goes by a field send, like the route index beside it,
+     not in place on the master. Its other writes are the event's own (exSlot, he_PatrolBuilding) or already sent.
+   Player-visible: a body far from the camera may stand slightly off the coarser ground drawn there; a building's
+   stage is current when the town comes back on screen; a moved character fades and walks in its room as a hired
+   worker does. Measured: the scripted run (pos in the total) agrees in
+   four of four runs (2852 and 2872 minutes in the last two), every message relayed, 89 + 37 lines as expected, the
+   detector lists no site; before the walk map fix about every second run differed at year 2 08:13 in a cart's
+   height. Paced with `--frame-sleep 1=30` (1500 minutes): agrees in all 1472 minutes, pos included.
+   Left: interior walks and fades take ticks only where the interior is loaded (dropped or at once elsewhere), so a
+   character leaving a building may come back to the town at another tick on a machine that shows that interior;
+   not seen in these runs.
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.
 
 Done when, within a paced run whose machines draw at different frame rates, the netsum logs agree, positions
-included (pos then joins the total).
+included (pos is in the total since step 5c).

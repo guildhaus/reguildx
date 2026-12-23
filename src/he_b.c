@@ -1886,13 +1886,15 @@ void he_RunConstruction(AIJOB *e) {
     c->constructStage += minutes / c->constructMinutes;
     c->constructCarry = minutes % c->constructMinutes;
     gm_AddTime(&e->end, 0, c->constructMinutes, 0);
-    if (d3_CurrentScene == 0) {
-      if (c->constructStage <= c->constructStages)
-        he_ShowConstruction(e);
-      if (c->constructStage == 2 && he_IsActive(e)) {
-        memset(u.msg, 0, sizeof(u.msg));
-        cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
-      }
+    /* the port's: whatever this machine shows. The original showed the stage, and its active copy asked for the
+       height map's rebuild, only where the town was on screen (d3_CurrentScene 0); the rebuild (cm.c
+       CMSYS_REBUILD_HMAP, d3sm_Build) stamps the site's objects shown into the town's height map, by which the
+       walks put the bodies on the ground, so a machine that had not shown the stage set them at another height */
+    if (c->constructStage <= c->constructStages)
+      he_ShowConstruction(e);
+    if (c->constructStage == 2 && he_IsActive(e)) {
+      memset(u.msg, 0, sizeof(u.msg));
+      cm_SendExSysMessage(CMSYS_REBUILD_HMAP, u.msg);
     }
     if (c->constructStage > c->constructStages) {
       D3VECTOR4 center;

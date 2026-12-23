@@ -505,7 +505,9 @@ void ch_ActWalk(CHACTION *a) {
       a->ch->flags.all |= 8;
     a->u.walk.flags |= CH_WALK_ARRIVED;
     d3_SetObjectPos(ch->obj, &a->u.walk.dest);
-    ch_PlaceOnGround(ch, d3_CurrentScene != 0);
+    /* the port's: forced by the body's own scene; the original's d3_CurrentScene is the scene this machine shows,
+       which placed a town body differently on a machine that showed an interior */
+    ch_PlaceOnGround(ch, !ch_InTown(ch));
     return;
   }
   ch_WalkRotate(a);

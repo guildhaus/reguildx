@@ -215,6 +215,11 @@ char d3sm_ShadowCB(D3OBJECT *obj, D3SM *h) {
   s = obj->info;
   if (s && obj->material &&
       !((h->mask & (obj->stateFlags >> D3OF_TRANSIENT_SH & 3)) && !(obj->stateFlags & D3OF_BLOCKED))) {
+    /* the port's: d3sm_BoundsCB brings only the objects it counts up to date, so a transient object stamped here
+       (a cart, a flag: transient 1 is in the walk map) kept the world matrix of when this machine last drew it,
+       and the town's walk map, by which the walks put the bodies on the ground, differed between machines */
+    if (!(obj->stateFlags & D3OF_WORLDCURRENT))
+      d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
     pts = mem_Alloc(s->nkeys * sizeof(D3VERTEX), "d3sm:Points");
     fl = (!(h->mask & (obj->stateFlags >> D3OF_TRANSIENT_SH & 3)) | ((obj->stateFlags & D3OF_S5) == D3OF_S5) << 1)
              << 1 |

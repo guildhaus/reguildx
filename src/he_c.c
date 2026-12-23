@@ -2550,7 +2550,7 @@ void he_AllocStudy(AIJOB *e) {
   e->end = ai_Time_rec;
   e->start = ai_Time_rec;
   if (room != 0)
-    sv_MoveToGroup(b, room, c->id, e);
+    he_MoveToGroup(e, b, room, c->id);
   else
     sv_MoveToGroup(b, 0, c->id, e);
   e->clock60 = ai_Time_rec;
@@ -4591,7 +4591,7 @@ void he_AllocHarvest(AIJOB *e) {
     return;
   }
   o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
-  sv_MoveToGroup(b, o, c->id, e);
+  he_MoveToGroup(e, b, o, c->id);
   e->harvestSlot = cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->type, 1, e->id);
   e->harvestType = pl->type;
   e->harvestScript = -1;
@@ -7697,7 +7697,7 @@ void he_AllocHealing(AIJOB *ev) {
   b = gm_FindBuildingById(ev->from);
   if (x->healRoom != -1)
     f = gm_FindObjectInst(x->healRoom);
-  sv_MoveToGroup(b, f, c->id, ev);
+  he_MoveToGroup(ev, b, f, c->id);
   x->healAmount = 200;
   x->healEnd = ai_Time_rec;
   ev->start = ai_Time_rec;
@@ -8785,13 +8785,22 @@ void he_AllocPatrolEvent(AIJOB *ev) {
   ev->end.min = 0;
 }
 
+/* the port's: the guard cart c's patrolWait set to wait by a field send (he_PatrolStep), its slot in ev->exSlot */
+static void he_SendPatrolWait(AIJOB *ev, AIOBJ *c, unsigned char wait) {
+  cm_BeginFieldBlock(c, c->objId);
+  cm_AddFieldValue(sizeof(wait), 1, (char *)&c->cart.patrolWait - cm_FieldObject, &wait);
+  ev->exSlot = cm_SendFieldValues();
+}
+
 /* 0x567f50, one step of a guard cart c on the patrol event 0xa6 ev (he_RunPatrolEvent), unless the cart runs a job:
    below a fill of 40 + random(32) percent the cart is refilled (the message 0x10 to its owner, gm_ObjectBuildingOwner,
    for 100 - fill, due in 10 seconds; the owner pays 100 - fill times 0.008 of the cart's price, cm_SendMoveGoods);
    else at the building of its route's current point: at the route's start it first waits the steps its level allows
    (12, 8, 4, 2, 0); once at that building's door (and the building is no town market, or the cart belongs to the
    patrol building) it moves on to the next point of the route (wrapping to 0; the field send's cm slot goes to
-   ev->exSlot), else, in a building, it sends the message 0xf (the cart, the building it is in, the point's building) */
+   ev->exSlot), else, in a building, it sends the message 0xf (the cart, the building it is in, the point's building).
+   The port's: the wait count goes by the same field send, not in place. The event exists on the master's machine
+   only (he_PostEventA6 posts it to the master's player), so the original's count differed there (seam B) */
 void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   AICHAR *owner;
   RTPOINT *p;
@@ -8800,6 +8809,7 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   int count;
   int waits[AI_CART_PATROL_LEVELS];
   float price;
+  unsigned char wait;
 
   if (c->cart.job24 != 0)
     return;
@@ -8825,15 +8835,18 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   p = rt_PointAt(c->cart.route, c->cart.routeIdx);
   if (p == 0 || (at = gm_FindBuildingById(p->buildingId)) == 0)
     return;
+  wait = c->cart.patrolWait;
   if (c->cart.routeIdx == 0) {
     waits[0] = 12;
     waits[1] = 8;
     waits[2] = 4;
     waits[3] = 2;
     waits[4] = 0;
-    if (++c->cart.patrolWait < waits[c->cart.patrolLevel])
+    if (++wait < waits[c->cart.patrolLevel]) {
+      he_SendPatrolWait(ev, c, wait);
       return;
-    c->cart.patrolWait = 0;
+    }
+    wait = 0;
   }
   if (sv_IsCartAtDoor(c, at) != 0 &&
       (gm_IsType10(at) == 0 || c->ownerId == he_PatrolBuilding->id)) {
@@ -8842,10 +8855,14 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
     if (n >= count)
       n = 0;
     cm_BeginFieldBlock(c, c->objId);
+    if (wait != c->cart.patrolWait)
+      cm_AddFieldValue(sizeof(wait), 1, (char *)&c->cart.patrolWait - cm_FieldObject, &wait);
     cm_AddFieldValue(4, 1, (char *)&c->cart.routeIdx - cm_FieldObject, &n);
     ev->exSlot = cm_SendFieldValues();
     return;
   }
+  if (wait != c->cart.patrolWait)
+    he_SendPatrolWait(ev, c, wait);
   {
     /* @original: m's scope opens before bld is fetched: bld (from a call inside the scope) may alias m, at and owner
        (fetched before it) may not, so bld->id follows the fill's stores and at->id is loaded ahead of m.n */

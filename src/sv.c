@@ -1721,6 +1721,36 @@ void sv_CountGroupMembers(AIJOB *g) {
 
 char *strstr(); /* 0x5de6b0, strstr (LIBC; as ls.c) */
 
+/* sv_MoveToGroup's: the scene of the room it of building o that the model of ch is sent to, -1 for none: by day
+   (gm_DayStartHours .. gm_DayEndHours of the season) or in a building of kind 4 / 0x13 / 0x1d, when the model is in
+   another scene */
+static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
+  AIBTYPE *bt;
+  int w, k;
+
+  bt = &ai_BTypesPtr[o->type];
+  if (it->id != ob_AUSSEN_RAUM)
+    w = init_ObjectSceneUniverse(it);
+  else
+    w = init_BuildingSceneUniverse(o);
+  k = gm_ClockSeason(&ai_Time_rec);
+  if ((((float)ai_Time_rec.hour < gm_DayEndHours[k] && gm_DayStartHours[k] <= (float)ai_Time_rec.hour) ||
+       bt->kind == gt_DIEBESGILDE || bt->kind == gt_STADTWACHE || bt->kind == gt_FRIEDHOF) &&
+      w >= 0 && ch->scene != 0 && &d3_Scenes_afa5[w] != ch->scene->scene)
+    return w;
+  return -1;
+}
+
+static void sv_StopModelScript(AICHAR *ch) {
+  EVTSCRIPT *ev;
+
+  if (ch->scene->scriptId != -1) {
+    ev = evt_FindById(ch->scene->scriptId);
+    if (ev != 0)
+      evt_Stop(ev);
+  }
+}
+
 /* 0x524260, moves the character c (index) from his current job (the group record AICHAR.job) to the job g;
    o is the building and it the room the character goes to (o defaults to his building): when the room is in
    another scene, it is day time (gm_DayStartHours .. gm_DayEndHours of the season) or the building is of kind
@@ -1733,10 +1763,9 @@ char *strstr(); /* 0x5de6b0, strstr (LIBC; as ls.c) */
 void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
   AICHAR *ch;
   AIJOB *old;
-  AIBTYPE *bt;
   char *msg;
   EVTSCRIPT *ev;
-  int w, k;
+  int w;
   char newkind;
 
   newkind = 0;
@@ -1748,27 +1777,12 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
     return;
   if (o == 0)
     o = ch->bld;
-  if (it != 0) {
-    bt = &ai_BTypesPtr[o->type];
-    if (it->id != ob_AUSSEN_RAUM)
-      w = init_ObjectSceneUniverse(it);
-    else
-      w = init_BuildingSceneUniverse(o);
-    k = gm_ClockSeason(&ai_Time_rec);
-    if ((((float)ai_Time_rec.hour < gm_DayEndHours[k] &&
-          gm_DayStartHours[k] <= (float)ai_Time_rec.hour) ||
-         bt->kind == gt_DIEBESGILDE || bt->kind == gt_STADTWACHE || bt->kind == gt_FRIEDHOF) &&
-        w >= 0 && ch->scene != 0 && &d3_Scenes_afa5[w] != ch->scene->scene) {
-      msg = (char *)ch_AddAction(ch->scene, 0x33, w, o->id, it->objId);
-      strcpy(msg + 0x70, "sv_ChangePlayerHE");
-      msg = (char *)ch_AddAction(ch->scene, 0x39, w);
-      strcpy(msg + 0x70, "sv_ChangePlayerHE");
-      if (ch->scene->scriptId != -1) {
-        ev = evt_FindById(ch->scene->scriptId);
-        if (ev != 0)
-          evt_Stop(ev);
-      }
-    }
+  if (it != 0 && (w = sv_RoomScene(o, it, ch)) >= 0) {
+    msg = (char *)ch_AddAction(ch->scene, 0x33, w, o->id, it->objId);
+    strcpy(msg + 0x70, "sv_ChangePlayerHE");
+    msg = (char *)ch_AddAction(ch->scene, 0x39, w);
+    strcpy(msg + 0x70, "sv_ChangePlayerHE");
+    sv_StopModelScript(ch);
   }
   if (old != 0) {
     sv_RemoveGroupMember(ch->id, old);
@@ -1867,6 +1881,7 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
     ch->job = g;
   }
 }
+
 /* 0x524770, 1 when the character g's model stands at the door of the building o: the door ("dummy_TUER" of
    the building's object, else the object itself) is within 750.0 of the model's body and the model is idle (no
    queued action); or when the model's group is the building's id. The port's: the distance only in the town, as
@@ -8363,3 +8378,30 @@ int sv_FrameMask; /* 0x760638 */
 /* unlinked: the item button's amount-menu pick callback (sv_UpdatePanel), which picks nothing (returns 0); LINK
    folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in sv_UpdatePanel points */
 int sv_PickNothing(AICHAR *c, int n) { return 0; }
+
+/* the port's: sv_MoveToGroup for code that runs on one machine (the interface, lc.c's windows; the job's AI, ai.c
+   ai_SendJobOrders; the alloc handler of an event on one machine, he.c he_MoveToGroup). The original queued the
+   model's move into the room in place there only: a worker sent from his home into his workshop's room stood in the
+   workshop on that machine and at home on the others, and later left through another door. In a network game the
+   move goes by the original's messages for a model sent into a room, which every machine queues at their point: 0x30
+   (cm_ExChrMoveToUniverse: the move, between two fades) and 0x2f (cm_ExChrWalkToDummy: the 0x39 to a place in the
+   room where the room is loaded, as positions inside buildings are each machine's display). Where 0x30 differs:
+   the main room (ob_AUSSEN_RAUM) of a building that is no home (the kind ZIGEUNERLAGER's) is the town, as for the
+   hired workers and the customers it sends */
+void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
+  AICHAR *ch;
+
+  if (!NET_ONLINE() || c >= AI_MAX_CHARS) {
+    sv_MoveToGroup(o, it, c, g);
+    return;
+  }
+  ch = &ai_Chars[c];
+  if (o == 0)
+    o = ch->bld;
+  if (ch->job != g && it != 0 && sv_RoomScene(o, it, ch) >= 0) {
+    cm_RequestChrMoveToUniverse(ch->netId, o->id, it->objId, "");
+    cm_RequestChrMove(ch->netId, o->id, it->objId, "");
+    sv_StopModelScript(ch);
+  }
+  sv_MoveToGroup(o, 0, c, g);
+}

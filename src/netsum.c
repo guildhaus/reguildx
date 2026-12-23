@@ -11,8 +11,8 @@
    are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
 
    The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
-   scripts, where they stand and face (NS_POS_STEPS); not in the total until the walks run in the fixed tick
-   (src/zig/netsum.zig inTotal).
+   scripts, where they stand and face (NS_POS_STEPS); in the town only (positions inside buildings are each
+   machine's display).
    Not covered yet: the events (he_Evts; their per-kind words hold pointers for some kinds), the goods' prices, the
    history and the scene / walking state of the 3D engine. */
 #include <math.h>

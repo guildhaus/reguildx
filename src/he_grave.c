@@ -955,7 +955,7 @@ void he_AllocMasterWork(AIJOB *e) {
     w = gm_FindChar(e->ids[i]);
     if (w != 0) {
       n++;
-      sv_MoveToGroup(bld, grp, w->id, e);
+      he_MoveToGroup(e, bld, grp, w->id);
     }
   }
   if (n == 0) {
@@ -1130,7 +1130,7 @@ void he_AllocGraveCare(AIJOB *e) {
     bld = gm_FindBuildingById(e->from);
     if (bld != 0) {
       grp = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
-      sv_MoveToGroup(bld, grp, per->id, e);
+      he_MoveToGroup(e, bld, grp, per->id);
       p->graveCareCare = 0.0f;
       p->graveCareLeft = 0x1fe;
       p->graveCareSince = ai_Time_rec;
@@ -1282,7 +1282,7 @@ void he_AllocGraveTraining(AIJOB *e) {
     e->end = ai_Time_rec;
     e->start = ai_Time_rec;
     if (grp != 0)
-      sv_MoveToGroup(bld, grp, per->id, e);
+      he_MoveToGroup(e, bld, grp, per->id);
     else
       sv_MoveToGroup(bld, 0, per->id, e);
     e->clock60 = ai_Time_rec;

@@ -2,9 +2,10 @@
 //! `zig build netsum-diff -- [--local] [--max N] <netsum-p0.log> <netsum-p1.log> ...`
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
-//! with the parts that differ (time, chars, bld, off, plr, glob). Where a log has its .detail file next to it, both
-//! states are rebuilt up to that minute from the field changes and the entries and fields that differ are listed:
-//! "c 17" a character (ai_Chars index), "b 5" a building, "o" an office, "p" a player record, "g" the id counters.
+//! with the parts that differ (time, chars, bld, off, plr, glob, pos). Where a log has its .detail file next to it,
+//! both states are rebuilt up to that minute from the field changes and the entries and fields that differ are
+//! listed: "c 17" a character (ai_Chars index), "b 5" a building, "o" an office, "p" a player record, "g" the id
+//! counters, "pos 3" a body in the town.
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
 //! are counted, and listed with --local.
 //!
@@ -12,9 +13,6 @@
 //! detail files are then walked minute by minute and the first minute is reported at which another field differs.
 //! A part's name (e.g. plr) leaves the part aside: the minutes are compared by the other parts, and its table's
 //! entries are not listed.
-//!
-//! The positions (pos) are not in the total (src/zig/netsum.zig inTotal): the minutes whose pos differs are counted
-//! apart, as the local fields are, and their entries are not listed.
 //!
 //! Exit code: 0 the logs agree, 1 they differ, 2 a usage or read error (or no minute in common).
 
@@ -26,9 +24,7 @@ const Allocator = std.mem.Allocator;
 const netsum = @import("netsum");
 
 /// the parts of the total, in the summary line's order
-pub const shared_parts = netsum.total_part_names;
-/// the part counted apart from the total
-const positions = @tagName(netsum.Table.pos);
+pub const shared_parts = netsum.part_names;
 
 /// one summary line: its minute ("year <y> <hh>:<mm>", as written) and its key=value pairs
 pub const Minute = struct {
@@ -168,11 +164,10 @@ fn ignored(name: []const u8, ignore: []const []const u8) bool {
     return false;
 }
 
-/// a difference that counts: not local, not of a table outside the total, not of an ignored field or part
+/// a difference that counts: not local, not of an ignored field or part
 pub fn counts(d: Difference, ignore: []const []const u8) bool {
     if (d.local) return false;
     const table = d.entry[0 .. std.mem.indexOfScalar(u8, d.entry, ' ') orelse d.entry.len];
-    if (std.mem.eql(u8, table, netsum.Table.pos.tag())) return false;
     for (ignore) |name| if (partTag(name)) |tag| if (std.mem.eql(u8, table, tag)) return false;
     const f = d.field orelse return true;
     for (ignore) |name| if (std.mem.eql(u8, baseName(f), name)) return false;
@@ -234,8 +229,6 @@ pub const Comparison = struct {
     first_diff: ?[]const u8 = null,
     first_diff_index: [16]usize = undefined, // per log, the index of that minute
     first_local: ?[]const u8 = null,
-    first_pos: ?[]const u8 = null,
-    pos_minutes: usize = 0, // minutes in common whose positions differ in some log
 };
 
 /// whether two summary lines differ in the parts every machine must agree on, but the ignored ones
@@ -277,13 +270,6 @@ pub fn compare(logs: []const []const Minute, ignore: []const []const u8) Compari
                 c.first_diff_index = idx;
             }
             if (c.first_local == null and !std.mem.eql(u8, o.value("loc"), m.value("loc"))) c.first_local = m.when;
-        }
-        for (logs[1..], 1..) |log, li| {
-            if (!std.mem.eql(u8, log[idx[li]].value(positions), m.value(positions))) {
-                c.pos_minutes += 1;
-                if (c.first_pos == null) c.first_pos = m.when;
-                break;
-            }
         }
     }
     return c;
@@ -352,10 +338,6 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         return 2;
     }
     if (c.first_local) |w| try out.print("local fields (loc) first differ at {s} (they may)\n", .{w});
-    if (c.first_pos) |w| {
-        const what = "positions (pos) differ in {d} of {d} minutes, the first at {s} (not in the total)\n";
-        try out.print(what, .{ c.pos_minutes, c.common, w });
-    }
     const when = c.first_diff orelse {
         try out.print("the logs agree\n", .{});
         return 0;
@@ -568,7 +550,7 @@ test "firstCounting skips ignored and local fields" {
     try t.expect((try firstCounting(arena, &.{ d0, d0 }, minutes, &.{"budget"})) == null);
 }
 
-test "an ignored part: the minutes compared by the other parts, its entries not counted; pos counted apart" {
+test "an ignored part: the minutes compared by the other parts, its entries not counted" {
     var arena_state = std.heap.ArenaAllocator.init(t.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -584,11 +566,9 @@ test "an ignored part: the minutes compared by the other parts, its entries not 
     );
     const c = compare(&.{ a, b }, &.{});
     try t.expectEqualStrings("year 1 08:00", c.first_diff.?);
-    try t.expectEqualStrings("year 1 08:01", c.first_pos.?);
-    try t.expectEqual(@as(usize, 2), c.pos_minutes);
     try t.expectEqualStrings("year 1 08:01", compare(&.{ a, b }, &.{"plr"}).first_diff.?);
     const at_plr: Difference = .{ .entry = "p 3", .field = "w00", .a = "1", .b = "2", .local = false };
     try t.expect(!counts(at_plr, &.{"plr"}));
     try t.expect(counts(at_plr, &.{"bld"}));
-    try t.expect(!counts(.{ .entry = "pos 3", .field = "x", .a = "1", .b = "2", .local = false }, &.{}));
+    try t.expect(counts(.{ .entry = "pos 3", .field = "x", .a = "1", .b = "2", .local = false }, &.{}));
 }

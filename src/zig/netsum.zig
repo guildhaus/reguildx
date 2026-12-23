@@ -149,27 +149,10 @@ pub const Table = enum(u8) {
 
 pub const table_count = @typeInfo(Table).@"enum".field_names.len;
 
-/// The positions are reported apart from the total until every machine computes them alike (docs/zig-server.md, the
-/// fixed sim tick): the walks, the animals and the scripts run in the tick (steps 3 to 5b, the day end included), but
-/// a body's height still follows the terrain's detail around each machine's camera, and a character leaving a
-/// building comes out where that machine's interior put it; they would hide every other difference.
-pub fn inTotal(t: Table) bool {
-    return t != .pos;
-}
-
 /// the parts of the summary line, in its order
 pub const part_names: [table_count][]const u8 = blk: {
     var names: [table_count][]const u8 = undefined;
     for (&names, 0..) |*n, i| n.* = @tagName(@as(Table, @fromBackingInt(@intCast(i))));
-    break :blk names;
-};
-
-/// the parts of the total, in the summary line's order
-pub const total_part_names = blk: {
-    var names: []const []const u8 = &.{};
-    for (part_names, 0..) |n, i| {
-        if (inTotal(@fromBackingInt(@intCast(i)))) names = names ++ .{n};
-    }
     break :blk names;
 };
 
@@ -192,9 +175,7 @@ pub const Sums = struct {
     /// the hash of the parts every machine must agree on
     pub fn total(s: *const Sums) u64 {
         var h: u64 = fnv64_basis;
-        for (s.part, 0..) |p, k| {
-            if (inTotal(@fromBackingInt(@intCast(k)))) h = mix64(h, p);
-        }
+        for (s.part) |p| h = mix64(h, p);
         return h;
     }
 };
@@ -615,16 +596,13 @@ test "a summary line reads back as its sums" {
     try testing.expectEqual(fnv64_basis, s.part[@backingInt(Table.off)]);
 }
 
-test "the positions are not in the total" {
+test "the positions are in the total" {
     var r: Row = .{};
     r.int("x", 5);
     var a: Sums = .{};
-    var b: Sums = .{};
+    const b: Sums = .{};
     a.add(.pos, 0, &r);
-    try testing.expectEqual(b.total(), a.total());
-    b.add(.chars, 0, &r);
     try testing.expect(b.total() != a.total());
-    for (total_part_names) |n| try testing.expect(!std.mem.eql(u8, n, "pos"));
 }
 
 test "parseCommand reads the flags and the prefix" {

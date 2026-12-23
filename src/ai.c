@@ -4667,7 +4667,7 @@ void ai_SendJobOrders(AIINFO *info) {
       for (i = 0; info->z2 < total && i < 768; i++) {
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == info->ch->bld &&
             ai_Chars[i].title && !ai_Chars[i].job) {
-          sv_MoveToGroup(info->ch->bld, v, ai_Chars[i].id, job);
+          sv_SendToGroup(info->ch->bld, v, ai_Chars[i].id, job);
           info->z2++;
         }
       }

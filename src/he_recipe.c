@@ -305,8 +305,7 @@ void he_AllocRecipeResearch(AIJOB *e) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      sv_MoveToGroup(c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER),
-                     c->id, e);
+      he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
       snd_PlayFavourComment();
       return;
     }
@@ -390,9 +389,7 @@ void he_AllocResearchRecipe(AIJOB *e) {
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0, 5, 0);
         e->stage = 0;
-        sv_MoveToGroup(c->bld,
-                       gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id,
-                       e);
+        he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
         snd_PlayFavourComment();
         return;
       }
@@ -484,8 +481,7 @@ void he_AllocTrainShare(AIJOB *e) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 5, 0);
       e->stage = 0;
-      sv_MoveToGroup(c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER),
-                     c->id, e);
+      he_MoveToGroup(e, c->bld, gm_Query((void *)c->bld->objList, 2, 6, 0, ob_ALCHIMISTENKAMMER), c->id);
       snd_PlayFavourComment();
       return;
     }

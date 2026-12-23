@@ -477,6 +477,10 @@ char d3sm_GetVertex(struct D3SM *h, int x, int z,
                     struct D3VECTOR *out); /* 0x45f100 */
 char map_Pick(struct D3FLMAP *map, struct D3VECTOR *pos, char lod, int *x,
               int *y, float *h); /* 0x4463b0 */
+/* the port's: the walks put a body on the ground by the finest terrain mesh (map_Pick's lod 0). The original took
+   the mesh at the tile's current level of detail (lod 1), which follows this machine's camera, so a shared body stood
+   at another height on each machine; far from the camera its feet may now sit slightly off the coarser drawn ground */
+#define CH_GROUND_LOD 0
 int d3t_PlaceObjectV(struct D3OBJECT *camera, struct D3VECTOR *pos,
                      struct D3VECTOR *dir, int unk, char flags); /* 0x411860 */
 
