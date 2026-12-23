@@ -603,6 +603,61 @@ with the same --seed differ from the first minute (the start makes other ids).
    character leaving a building may come back to the town at another tick on a machine that shows that interior;
    not seen in these runs.
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
+   6 done (in part; the parties and the fight's sharing between machines are open, below):
+   - The cannon balls (gv.c `gv_UpdateEffects`) fly in `sv_SimTick`, gated as the animals (a round, or a LOCKSTEP
+     game's turns). A ball steps once per tick of d3_Time already (shot.c ai_StepShot), but it landed, exploded and
+     sent its damage (gv_ExplodeShot: message 0x4f or the level's field delta, from the firing machine) at the frame
+     after; now at its landing tick on every machine.
+   - The wind (shot.c `ai_UpdateWind`) moves in the minute step (cm.c `cm_ExTime`), not per frame; a load sets the
+     wind's effect record from the loaded state (ls.c ls_FixupAfterLoad), and the load's weather setup (sv.c
+     sv_SetupWeather, reroll 0) keeps the saved wind: the original drew a new one there from each machine's rand()
+     (and negated the loaded wind rose). The wind travels in the shot's message (ai_InitShot copies it), so only the
+     firing machine reads it; netsum's glob row holds its angle and scale (in the total).
+   - The fight (cmfight.c `cm_FightTick`, by `sv_SimTick` while `cm_FightLoop` runs, `cm_FightTicking`, and is not
+     paused): the poison (`cm_PoisonStep`, every `CM_POISON_TICKS`, which a frame that took several ticks skipped),
+     the fighters turning to their partners (`cm_TurnFighters`: a quarter of the angle per tick, it was per frame)
+     and the bombs (`cm_UpdateBombs`, `cm_UpdateGrenades`: they exploded at the frame after their time, their damage
+     drawn from the fight's generator cm_Random between other draws). The shadow dagger's fade, the damage numbers,
+     the portraits and the clicks stay in the loop's frames.
+   - `he_RunQuickList` (per frame, the event bar's events): traced every handler. All but two of its kinds are
+     one-machine events (flags 9, HE_OPT_ONE_MACHINE): their decisions (rand(), the clicks) go out by messages, so
+     the frame only sets the turn they go in, as a player's input does. The two on every machine, HE_EFFEKT (a
+     particle emitter) and HE_TREFFEN_SZENE (the fog script), are presentation. Fixed, as seam B: the feast
+     invitation (he_person.c he_RunFeastInvitation) freed a declining guest of the feast (HE_FEST, on every machine)
+     in place on the guest's machine and posted the invitation instead of the feast (`he_SendFeastGuestGone` posts
+     the feast); the protection-money question (he_RunProtectionAsk) wrote the answer and due clock of the shared
+     event in place before its post (`he_SendProtectionAnswer` posts a copy).
+   - The cutscene's `cm_SpeedFactor = 0.6`: done in 4a (ch_SceneSpeedFactor slows only bodies outside the town).
+   Player-visible: the poison takes its points every 4.9 s as meant (it was skipped at some frame rates); fighters
+   turn at the same speed whatever the frame rate (faster than at a low one); a ball explodes up to a frame earlier;
+   after a load the wind is the saved one (the rain's drift keeps its direction); a declined feast invitation frees
+   the guest's place for the host too.
+   Measured: the scripted run agrees in all 2852 minutes before the two he_person.c fixes and in all 2865 after
+   them (wind included), every message relayed, 89 + 37 lines as expected, the detector lists no site. Paced with
+   `--frame-sleep 1=30` (1500 minutes): agrees in all 1473 minutes. A game in full screen elsewhere on the machine
+   keeps netsim's games from getting a Direct3D device ("screen: no Direct3D device"). None of these runs has a
+   fight or a cannon shot (netsum does not cover them yet).
+   Open:
+   - The parties (cmscene.c `cm_UpdateParties`, per frame) are each machine's own records by the original's design:
+     the owner postpones a party in place, a non-member drops it at its time (cm_ClearParty), a member keeps it
+     until its cutscene ends, the master sets an ownerless party's host to its own player, and he_c.c
+     he_RunMessageBox sets `done` in place. Its decisions read only the clock (minutes) and message state, so the
+     frame count does not change them; it cannot run in the tick, as it starts the cutscene (frames). But shared
+     handlers read a party's existence (he_c.c he_RunAmbush stage 3, the raids, the kill, he_person.c's raid and
+     gathering, the gang's cm_FindPartyOfKind) and see it gone on one machine and running on another. A shared
+     lifetime (the party ends by a message from the machine that ran it, nobody drops it in place): decided
+     (2026-12-23), a step of its own.
+   - The fight between machines: a fight runs on its members' machines only; the bombs' and blows' damage is taken
+     in place (AICHAR.v024, cm_CheckDeath's health) on each of them by cm_Random, of which the owner draws more
+     (the poison, cm_RunCutOrders); cm_GiveFightOrders (every member machine, for the computers) draws rand() and
+     writes AICHAR.formation (in the netsum) in place; the AI orders' period follows the frames (cmorders.c).
+     Decided (2026-12-23): every machine draws the same numbers (not the owner deciding and sending); a test setup
+     that forces a fight first.
+   - From the handler trace, not changed (player-visible or the original's): the protection money is paid twice
+     (he_RunProtectionAsk's pay and he_RunProtection's stage 3 both send it); the ransom demand's stage 3 posts its
+     own record, not the kidnapping's (the kidnapping ends by itself at its next run, with its news); grave.c's
+     message handlers gv_ExtendGrave / gv_SetGraveHolder skip on the owner's machine (`ai_PlayerChar`) and pay in the
+     receiving machine's currency. Decided (2026-12-23): fix all three.
 7. Single player's minute in the tick.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.
 

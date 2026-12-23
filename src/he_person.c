@@ -988,6 +988,16 @@ void he_AllocDueInTwo(AIJOB *e) {
   e->stage = 0;
 }
 #endif
+/* the port's: the feast's (HE_FEST, on every machine) guest slot i freed by a post of the feast, at one message point
+   on every machine. The original freed it in place on the invited character's machine, where this invitation (a
+   one-machine event) runs, and posted the invitation, which it frees right after: the host's and the other machines'
+   feasts kept the guest who declined */
+static void he_SendFeastGuestGone(AIJOB *feast, int i) {
+  AIJOB next = *feast;
+
+  next.festGuests[i] = -1;
+  cm_SendExSetHE(feast->stage, &next);
+}
 /* 0x543ac0, a Ghidra miss (disassembled): the run handler of the master exam at a feast (kind 0x36). The examiner is
    the owner of the building e->from, the guests read from its feast table object (gm_Query kind 0x17), or (examAt 1)
    the host of the feast event examFeast (kind 0x37) with that event's guests; the candidate is the event's character,
@@ -1113,8 +1123,7 @@ void he_RunFeastInvitation(AIJOB *e) {
       } else {
         for (i = 0; i < 4; i++)
           if (feast->festGuests[i] == cand->netId) {
-            feast->festGuests[i] = -1;
-            cm_SendExSetHE(0, e);
+            he_SendFeastGuestGone(feast, i);
             break;
           }
       }
@@ -1155,8 +1164,7 @@ void he_RunFeastInvitation(AIJOB *e) {
       } else {
         for (i = 0; i < 4; i++)
           if (feast->festGuests[i] == cand->netId) {
-            feast->festGuests[i] = -1;
-            cm_SendExSetHE(0, e);
+            he_SendFeastGuestGone(feast, i);
             break;
           }
       }
@@ -4032,6 +4040,16 @@ void he_AllocProtectionAsk(AIJOB *e) {
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, 2, 0);
 }
+/* the port's: the answer and due clock of the protection-money event p (on every machine) by a post of p, at one
+   message point on every machine. The original wrote them in place first on the asked player's machine, where this
+   question (a one-machine event) runs, so that p came due there before the post reached the others */
+static void he_SendProtectionAnswer(AIJOB *p, int answer, AITIME *due) {
+  AIJOB next = *p;
+
+  next.protectionAnswer = answer;
+  next.end = *due;
+  cm_SendExSetHE(3, &next);
+}
 /* 0x54ae60, a Ghidra miss: the run handler of the event 0x63, the protection money question to a player victim
    ("Berufe\Messagebox_SCHUTZGELD"): it answers the protection money event 0x62 whose id it holds (AIJOB.protection*).
    A gone event or victim building frees it. Stage 0 opens the window with the news 0x1a8c (the collector, the
@@ -4094,9 +4112,7 @@ void he_RunProtectionAsk(AIJOB *e) {
     }
     if (d2_ClickId == D2CLICK_TEXT) {
       e->stage = 3;
-      q->protectionAnswer = 1;
-      p->end = now;
-      cm_SendExSetHE(3, p);
+      he_SendProtectionAnswer(p, 1, &now);
       cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x100, 0);
       cm_SendMoveGoodsUnchecked(ai_Chars[p->chr].netId,
                                 ai_Chars[b->owner].netId, 0,
@@ -4107,9 +4123,7 @@ void he_RunProtectionAsk(AIJOB *e) {
       }
     } else if (d2_ClickId == 1) {
       e->stage = 3;
-      q->protectionAnswer = 0;
-      p->end = now;
-      cm_SendExSetHE(3, p);
+      he_SendProtectionAnswer(p, 0, &now);
     }
     he_ReleaseSlot(e);
     he_FreeEvent(e);

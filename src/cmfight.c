@@ -905,45 +905,90 @@ void cm_CloseFightView() {
     cm_FightView = -1;
   }
 }
-/* 0x4cf000, the per-tick update of the scene characters (ai_SceneCharsEntries): on the fight owner's machine, every 0x15e
-   ticks, a character whose health is 2..4 loses one point and the damage of weapon 0x16e (the poison, reasoned) is
-   sent for it (health 1 is reset to 100); a character holding weapon 0x172 is shown to the others only near them
-   (faded by the distance to the nearest one in another building, rest 255) or half-transparent when cm_CutChar
-   sees it (0x800); a fighter in cutscene state 2 turns towards its partner; ends with the damage numbers */
+/* the ticks between two poison steps (cm_PoisonStep): the original's 0x15e */
+#define CM_POISON_TICKS 0x15e
 
-void cm_UpdateSceneChars() {
-  AICHAR *c, *d, *o;
+/* 0x4cf000's poison, the port's per tick (cm_FightTick): on the fight owner's machine, every CM_POISON_TICKS ticks,
+   a character whose health is 2..4 loses one point and the damage of weapon 0x16e (the poison, reasoned) is sent for
+   it (health 1 is reset to 100). The original tested d3_Time in the fight loop's frames, so a frame that took
+   several ticks skipped the poison when the tick it fell on was not its last */
+static void cm_PoisonStep(void) {
+  AICHAR *c;
   AIWEAPON *w;
+  int i, dmg;
+  unsigned int n;
+  unsigned char b;
+
+  if (cm_CutChar->netId != cm_FightOwner || d3_Time % CM_POISON_TICKS != 0)
+    return;
+  for (i = 0; i < 32; i++) {
+    c = ai_SceneCharsEntries[i];
+    if (c == 0)
+      continue;
+    b = c->health;
+    if (b > 4 || b <= 0)
+      continue;
+    b--;
+    c->health = b;
+    if (b == 1)
+      c->health = 100;
+    else {
+      w = ai_FindWeaponRecord(ob_GIFTDOLCH);
+      n = cm_Random(w->dmgMax - w->dmgMin) + w->dmgMin;
+      dmg = (int)(n * c->f01c * 0.01);
+    }
+    if (b != 1)
+      cm_SendDamage(c->netId, dmg, c->health);
+  }
+}
+/* 0x4cf000's turn, the port's per tick (cm_FightTick): a fighter in cutscene state 2 turns towards its partner by a
+   quarter of the angle left. The original turned once per frame of the fight loop, so the fighters turned at the
+   frame rate's speed */
+static void cm_TurnFighters(void) {
+  AICHAR *c, *o;
   CMCUTENTRY *e;
   CHARACTER *g;
   D3OBJECT *body;
-  D3TEXFLAGS col;
-  int i, j, fl, found, dmg;
-  unsigned int n;
-  float best, dist, ang;
-  unsigned char b;
+  float ang;
+  int i;
 
-  if (cm_CutChar->netId == cm_FightOwner && d3_Time % 0x15e == 0) {
-    for (i = 0; i < 32; i++) {
-      c = ai_SceneCharsEntries[i];
-      if (c == 0)
-        continue;
-      b = c->health;
-      if (b > 4 || b <= 0)
-        continue;
-      b--;
-      c->health = b;
-      if (b == 1)
-        c->health = 100;
-      else {
-        w = ai_FindWeaponRecord(ob_GIFTDOLCH);
-        n = cm_Random(w->dmgMax - w->dmgMin) + w->dmgMin;
-        dmg = (int)(n * c->f01c * 0.01);
+  for (i = 0; i < 32; i++) {
+    c = ai_SceneCharsEntries[i];
+    if (c == 0)
+      continue;
+    e = cm_FightCutEntry(c);
+    if (e != 0 && e->state == 2 && e->turn != 0) {
+      o = cm_FindFighter(e->stateArg);
+      if (o != 0) {
+        if (d3_VecEqual(&c->scene->obj->pos, &o->scene->obj->pos, 10.0f) == 0) {
+          ang = d3_YawTo(c->scene->obj, &o->scene->obj->pos);
+          g = c->scene;
+          if (g->actions == 0 ||
+              (g->actions->type != 0x2d && g->actions->type != 0x3a)) {
+            if (fabs(ang) > 0.08) {
+              ang *= 0.25;
+              body = g->obj;
+              d3_SetObjectRotXYZ(body, body->rotation.x, body->rotation.y + ang,
+                                 body->rotation.z);
+            }
+          }
+        }
       }
-      if (b != 1)
-        cm_SendDamage(c->netId, dmg, c->health);
     }
   }
+}
+/* 0x4cf000, the update of the scene characters (ai_SceneCharsEntries) in the fight loop's frames: a character
+   holding weapon 0x172 is shown to the others only near them (faded by the distance to the nearest one in another
+   building, rest 255) or half-transparent when cm_CutChar sees it (0x800); ends with the damage numbers. The port's:
+   the poison and the fighters' turn run per tick (cm_PoisonStep, cm_TurnFighters by cm_FightTick) */
+
+void cm_UpdateSceneChars() {
+  AICHAR *c, *d;
+  AIWEAPON *w;
+  D3TEXFLAGS col;
+  int i, j, fl, found;
+  float best, dist;
+
   for (i = 0; i < 32; i++) {
     c = ai_SceneCharsEntries[i];
     if (c == 0)
@@ -983,25 +1028,6 @@ void cm_UpdateSceneChars() {
           c->scene->obj->D3OF_VERTEXCOLORS_B &= ~D3OF_VERTEXCOLORS;
           d3_SetObjectAlpha(c->scene->obj, c->scene->obj->info, col);
           c->scene->obj->D3OF_VERTEXCOLORS_B |= D3OF_VERTEXCOLORS;
-        }
-      }
-    }
-    e = cm_FightCutEntry(c);
-    if (e != 0 && e->state == 2 && e->turn != 0) {
-      o = cm_FindFighter(e->stateArg);
-      if (o != 0) {
-        if (d3_VecEqual(&c->scene->obj->pos, &o->scene->obj->pos, 10.0f) == 0) {
-          ang = d3_YawTo(c->scene->obj, &o->scene->obj->pos);
-          g = c->scene;
-          if (g->actions == 0 ||
-              (g->actions->type != 0x2d && g->actions->type != 0x3a)) {
-            if (fabs(ang) > 0.08) {
-              ang *= 0.25;
-              body = g->obj;
-              d3_SetObjectRotXYZ(body, body->rotation.x, body->rotation.y + ang,
-                                 body->rotation.z);
-            }
-          }
         }
       }
     }
@@ -4213,9 +4239,24 @@ void cm_FightResult(CMCUTINFO *r) {
   } else
     r->result = 1;
 }
+int cm_FightTicking;
+
+/* the port's (the fixed sim tick, docs/zig-server.md): the fight's simulation in the tick's step (sv_SimTick) while
+   the fight loop runs (cm_FightTicking) and is not paused: the poison, the fighters' turn and the bombs, which the
+   original ran in the loop's frames (cm_FightFrame) by d3_Time, so a bomb exploded at the frame after its time on
+   each machine, between other draws of the fight's generator (cm_Random) on one machine than on another */
+void cm_FightTick(void) {
+  if (!cm_FightTicking || cm_FightPaused)
+    return;
+  cm_PoisonStep();
+  cm_TurnFighters();
+  cm_UpdateBombs();
+  cm_UpdateGrenades();
+}
 /* 0x4d6970, one frame of the fight UI (r: the fight record): the countdown bar cm_FightTimeBar sized to the fight area,
    the redraws 0x525ff0 .. 0x4ce830, and the click on the button cm_FightButton (while 0x6f0d88 / 0x6f0cf4 are clear) sends
-   message 0x50 with the cut entry of the player's character (0x4cdf00) in state 5, else the dialog is closed (0x6f22a0) */
+   message 0x50 with the cut entry of the player's character (0x4cdf00) in state 5, else the dialog is closed
+   (0x6f22a0). The port's: the bombs (cm_UpdateBombs, cm_UpdateGrenades) run per tick (cm_FightTick) */
 
 void cm_FightFrame(CMCUTINFO *r) {
   CMCUTENTRY sl;
@@ -4230,8 +4271,6 @@ void cm_FightFrame(CMCUTINFO *r) {
   cm_FightMouse(r);
   cm_UpdateSceneChars();
   cm_UpdateCharInfoWins(r);
-  cm_UpdateBombs();
-  cm_UpdateGrenades();
   if (cm_SceneTimedOut == 0 && cm_FightWinner == 0) {
     if (d2_ClickId != -1 && d2_PointerObj == cm_FightButton) {
       q = cm_CutEntrySlot(r, cm_CutChar);

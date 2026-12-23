@@ -28,6 +28,7 @@
 #include "cm.h"
 #include "evt.h"
 #include "f3gm.h"
+#include "menu.h" /* the wind */
 #include "net.h"
 #include "rng.h"
 #include "simrng.h"
@@ -339,6 +340,10 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "winterWx", sv_WinterWx_idx);
   ns_Ints(r, "clouds", (const int *)sv_Weather.clouds,
           (int)(sizeof(sv_Weather.clouds) / sizeof(sv_Weather.clouds[0])));
+  /* the wind, which a cannon ball takes when it is fired (shot.c ai_InitShot): rolled with the weather, moved by the
+     minute step (cm.c cm_ExTime), kept by a load */
+  ns_Float(r, "windAngle", -1, ai_EffectState.angle);
+  ns_Float(r, "windScale", -1, ai_DefaultEffect.scale);
 }
 
 /* ---- the positions --------------------------------------------------------------------------------------------- */

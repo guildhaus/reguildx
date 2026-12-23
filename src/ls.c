@@ -2477,6 +2477,9 @@ int ls_FixupAfterLoad(void) {
     }
   }
   gm_ResetStock();
+  /* the port's: the wind's effect record (ai_DefaultEffect), which the save does not hold, by the loaded wind and
+     clock; the original's next frame set it (sv_RunFrame), the minute step does now (cm.c cm_ExTime) */
+  ai_UpdateWind();
   return 1;
 }
 /* 0x520a30, sends the save game file `name` to the other players: opens it "rbn" (vfs_Tfopen), takes its length (vfs_ftell, rounded up to a multiple of 0x80), reads it into a mem_Alloc'd "ls_SendGame" buffer (vfs_fread) and hands it out in blocks of 0x80 bytes (cm_SendLoadBlock, the size first in cm_SendLoadSize; a Sleep(15) after every 16th block; the network pumps sv_PumpMessages / sv_PumpNet between), then waits until nothing is queued in cm_SendFifo_ptr. Closes the file and frees the buffer. Returns 1, 0 when the file or the buffer fails */

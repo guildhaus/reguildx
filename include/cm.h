@@ -991,6 +991,9 @@ extern int cm_OrderTicksVal;             /* 0x92bec0 */
 void cm_RunCutOrders(CMCUTINFO *rec); /* 0x4d76a0 */
 
 extern int cm_FightPaused; /* 0x6f0ce4, fight paused */
+/* the port's: nonzero while the fight loop runs (cm_FightLoop), whose simulation then steps per tick (cm_FightTick) */
+extern int cm_FightTicking;
+void cm_FightTick(void);
 
 extern int cm_ScenePartyRuns;                          /* 0x6f0d7c */
 struct MSXTRACK *msx_PlayAmbient(char *name, int vol); /* 0x4243f0 */

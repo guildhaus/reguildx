@@ -25,6 +25,7 @@ struct D3SKYLAYER *d3sky_CreateLayer(struct D3SKY *s, int first, char *tex,
 #include "evt.h"
 #include "data_views.h"
 #include "menu_types.h"
+#include "menu.h" /* ai_UpdateWind */
 #define GAPDATA __declspec(align(1)) unsigned char
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
@@ -3484,6 +3485,9 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
        the server's order left it */
     netsum_Minute();
     tp_Minute(); /* the port's scripted test player (testplay.h), off unless TESTPLAYER= */
+    /* the port's: the wind (shot.c) by the minute it now shows, here on every machine at the minute's message point;
+       sv_RunFrame updated it every frame, whose first frame after the minute differed between the machines */
+    ai_UpdateWind();
     if (cm_RunEvents) {
       he_RunEvents();
       he_UpdateCartSpeeds();

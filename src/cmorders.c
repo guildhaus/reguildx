@@ -536,6 +536,7 @@ void cm_FightLoop(CMCUTINFO *a, int ctx) {
   else
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_2.mp3", 0xb);
   cm_FightPaused = 0;
+  cm_FightTicking = 1;
   while (sv_RunFrame(cm_FightLoop, 0xfd6c6) != 0 && cm_FightSettled == 0) {
     if ((ai_GameFlags & GAME_NETWORK) == 0 && dii_Last == DIK_SPACE) {
       cm_FightPaused = cm_FightPaused == 0;
@@ -572,6 +573,7 @@ void cm_FightLoop(CMCUTINFO *a, int ctx) {
     if (cm_FightWinner != 0 || cm_FightSettled != 0)
       sv_PopRequest = 1;
   }
+  cm_FightTicking = 0;
   cm_CloseFightUI();
 }
 /* 0x4d8b10, the fight member callback (kind 3, cm_KindsArr[].askPlayer: a the member record, ctx the party's

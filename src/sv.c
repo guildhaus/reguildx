@@ -2349,7 +2349,11 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
       ang = (float)(util_RandomF() * step + ang);
     }
   }
-  ai_InitWind(season, ai_Time_rec.year, sv_Weather.windX, sv_Weather.windY);
+  /* the port's: the wind only with the roll. A load (reroll 0) keeps the wind its save holds (ls.c ai_LoadWind); the
+     original drew a new one there from this machine's rand(), so each machine of a loaded network game had its own
+     wind, and turned the loaded wind rose (ai_InitWind negates it) */
+  if (reroll != 0)
+    ai_InitWind(season, ai_Time_rec.year, sv_Weather.windX, sv_Weather.windY);
   sv_Weather.thunderStart = 0;
   sv_Weather.thunderLen = 0;
   sv_WeatherHourState = -1;
@@ -7535,12 +7539,16 @@ static void sv_NextTickKey(void) {
    (sv_HandleRightClick): in a round (ai_GameState), in a LOCKSTEP game in every step of the turns, as each machine
    enters and leaves the game screen at its own frame there. Step 5: the scripts (evt_StepAll in the frames of a
    screen with mask 0x200), between the animals and the characters as there: the shared ones whatever the screen,
-   the others under the frame's mask as before (evt.h evt_Share) */
+   the others under the frame's mask as before (evt.h evt_Share). Step 6: the cannon balls (gv_UpdateEffects, after
+   the characters as in the TL's frame), gated as the animals, and the fight's simulation (cm_FightTick), after the
+   characters as the fight loop's frame after sv_RunFrame */
 void sv_SimTick(void) {
   GMQUERIES queries;
+  int inGame;
 
   if (!sv_InFrameSync)
     return;
+  inGame = ai_GameState != 0 || netrec_Budgeted();
   gm_SaveQueries(&queries);
   d3_StepObjects();
   if (sv_CharsOn != 0) {
@@ -7548,7 +7556,7 @@ void sv_SimTick(void) {
        and for each of the steps a poll owed at one d3_Time */
     ch_LastUpdate = d3_Time - 1;
     sv_NextTickKey();
-    if (ai_GameState != 0 || netrec_Budgeted())
+    if (inGame)
       anm_Update();
   }
   evt_StepTick((sv_FrameMask & SV_FRAME_SCRIPTS) != 0);
@@ -7559,6 +7567,9 @@ void sv_SimTick(void) {
     ch_SyncObjectOffsets();
     ch_TickStep = 0;
   }
+  if (inGame)
+    gv_UpdateEffects();
+  cm_FightTick();
   gm_RestoreQueries(&queries);
 }
 
@@ -7706,29 +7717,15 @@ l64:
     sv_UpdateMemberList(c);
     ch_CurrentGroup = c->id;
   }
-#ifdef REGUILD_TARGET_tl /* tl:0x51f0ab: the characters before the wind */
+  /* tl:0x51f0ab: the characters, then the wind (ai_UpdateWind) and the cannon balls (gv_UpdateEffects); the exe
+     had them the other way round. The port's: the wind changes in the minute step (cm.c cm_ExTime), the balls fly
+     per tick (sv_SimTick); outside the ticks' steps (a LOCKSTEP game's lobby and loading) there is no game yet */
   if (sv_CharsOn != 0 && !d3_ObjectsByTick) {
     sv_NextTickKey();
     ch_UpdatePositions();
     ch_Update();
     ch_SyncObjectOffsets();
   }
-  if (ai_GameState != 0) {
-    ai_UpdateWind();
-    gv_UpdateEffects();
-  }
-#else
-  if (ai_GameState != 0) {
-    ai_UpdateWind();
-    gv_UpdateEffects();
-  }
-  if (sv_CharsOn != 0) {
-    sv_NextTickKey();
-    ch_UpdatePositions();
-    ch_Update();
-    ch_SyncObjectOffsets();
-  }
-#endif
   if ((mask & 0x4000) != 0 && ai_Time_rec.hour != sv_WeatherHourState)
     sv_UpdateWeather();
   if (main_WeatherSound != 0)
