@@ -389,7 +389,9 @@ with the same --seed differ from the first minute (the start makes other ids).
    so the walks keep stepping around them; positions inside buildings stay local display (an interior is loaded only
    where shown): no shared logic may depend on them, and the position check covers the town only.
    Split: 4a the shared walks' local inputs (the cutscene's speed factor, ch_RandomNear, the cart goal, the shown-body
-   test, scene indices in messages, pos for the town only); 4b the animals shared.
+   test, scene indices in messages, pos for the town only); 4b the animals shared; 4c the weather shared (decided
+   2026-12-23: it sets the carts' speed, he_SetCartSpeed; every machine rolls the same clouds and rain by the shared
+   generator from the same inputs).
    4a done: the cart's goal in the shared handler cm.c `cm_ExChrGotoBuilding` by the shared generator (he_c.c
    `he_SharedTransporter`, simrng; the active copy's `he_TransportStadtStadt` keeps rand()); the cutscene's 0.6 slows
    only the bodies outside the town (ch.c `ch_SceneSpeedFactor`, `ch_WalkSpeedFactor`), the town's walks keep the
