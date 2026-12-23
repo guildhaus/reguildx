@@ -125,6 +125,12 @@ void netrec_Send(void);
 /* nonzero when the frame draws the part of the given level (1 the present, 2 the 2D drawing, 3 the 3D world) */
 int netrec_Draws(int level);
 
+/* The port's FRAMESLEEP=<ms>, a test's: every frame's sync (netrec_Pump, and the event pumps of the loading loops)
+   sleeps that long, so that this game runs fewer frames than the others on the same PC (tools/netsim.zig
+   --frame-sleep K=MS gives it to one player): the frame rate's mark on the simulation shows in the checksum logs
+   (docs/zig-server.md, the fixed sim tick). Unlike sdl3_Sleep it sleeps in a replay too: tools/netreplay.zig does
+   not pass it on. */
+
 /* the replay's profile (the port's): the wall time since the last mark goes to the part, the sums are noted at the
    end ("# replay: profile ...") */
 enum { NR_PROF_OUTSIDE, NR_PROF_TICKS, NR_PROF_LOGIC, NR_PROF_WORLD, NR_PROF_DRAW, NR_PROF_PRESENT, NR_PROF_PARTS };

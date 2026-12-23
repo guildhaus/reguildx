@@ -10,14 +10,19 @@
    hashes and the detail file, which names an entry and field that differ. The rows, the hashes and the lines' format
    are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
 
+   The positions (table pos): each character's scene body and each cart's, where they stand and face (NS_POS_STEPS);
+   not in the total until the walks run in the fixed tick (src/zig/netsum.zig inTotal).
    Not covered yet: the events (he_Evts; their per-kind words hold pointers for some kinds), the goods' prices, the
    history and the scene / walking state of the 3D engine. */
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
 #include <windows.h>
 #include "ai.h"
 #include "amt.h"
+#include "ch.h"
 #include "cm.h"
 #include "f3gm.h"
 #include "net.h"
@@ -328,10 +333,76 @@ static void ns_GlobRow(NSROW *r) {
   ns_Uint(r, "simDraws", simrng_Draws());
 }
 
+/* ---- the positions --------------------------------------------------------------------------------------------- */
+
+/* Positions and angles by steps of 1/NS_POS_STEPS (units, degrees), not by their bits: a walk adds a step per frame
+   (ch_Update by the time since the last frame), so machines that split the same ticks into other frames sum other
+   floats and part in the last bits while the characters stand at the same place to the eye and to every distance
+   test (sv_IsAtDoor's 750). A difference here is a step apart at least; one that only crosses a step's edge can
+   still show, rarely. */
+#define NS_POS_STEPS 64.0f
+/* the carts the pos table has room for, after the characters, in the order of their objId */
+#define NS_MAX_CARTS 256
+#define NS_NO_SCENE (-1)
+
+static AIOBJ *ns_Carts[NS_MAX_CARTS];
+static int ns_NCarts;
+
+static int ns_Step(float v) { return (int)floorf(v * NS_POS_STEPS + 0.5f); }
+
+static int ns_CartOrder(const void *a, const void *b) {
+  int x = (*(AIOBJ *const *)a)->objId, y = (*(AIOBJ *const *)b)->objId;
+
+  return x < y ? -1 : x > y;
+}
+
+/* the carts shown in a scene, by objId: their records' places in ai_Objects need not be alike on every machine */
+static void ns_CollectCarts(void) {
+  int i;
+
+  ns_NCarts = 0;
+  if (ai_Objects == 0 || ai_Goods == 0)
+    return;
+  for (i = 0; i < AI_MAX_OBJECTS && ns_NCarts < NS_MAX_CARTS; i++)
+    if (ai_Objects[i].id != 0 && ai_Goods[ai_Objects[i].id].type == AI_GOODS_CART && ai_Objects[i].sceneObj != 0)
+      ns_Carts[ns_NCarts++] = &ai_Objects[i];
+  qsort(ns_Carts, ns_NCarts, sizeof(ns_Carts[0]), ns_CartOrder);
+}
+
+/* a scene character's place: 0 without a body */
+static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
+  const D3OBJECT *o;
+
+  if (ch == 0 || (o = ch->obj) == 0)
+    return 0;
+  ns_Int(r, "scene",
+         ch->scene >= d3_Scenes_afa5 && ch->scene < d3_Scenes_afa5 + D3_MAX_SCENES ? (int)(ch->scene - d3_Scenes_afa5)
+                                                                                    : NS_NO_SCENE);
+  ns_Int(r, "x", ns_Step(o->pos.x));
+  ns_Int(r, "y", ns_Step(o->pos.y));
+  ns_Int(r, "z", ns_Step(o->pos.z));
+  ns_Int(r, "yaw", ns_Step(o->rotation.y));
+  return 1;
+}
+
+/* entry i of the pos table: the characters by their index, then the carts (ns_CollectCarts) */
+static int ns_FillPos(NSROW *r, int i) {
+  const AIOBJ *cart;
+
+  if (i < AI_MAX_CHARS)
+    return ai_Chars[i].id != AI_NO_CHAR && ns_PosRow(r, ai_Chars[i].scene);
+  i -= AI_MAX_CHARS;
+  if (i >= ns_NCarts)
+    return 0;
+  cart = ns_Carts[i];
+  ns_Int(r, "objId", cart->objId);
+  return ns_PosRow(r, cart->sceneObj);
+}
+
 /* ---- the tables ------------------------------------------------------------------------------------------------ */
 
 /* the entries of each table (NS_T_*) */
-static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1};
+static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1, AI_MAX_CHARS + NS_MAX_CARTS};
 
 static int ns_Enabled;
 static int ns_Detail;
@@ -365,6 +436,8 @@ static int ns_FillRow(int t, int i, NSROW *r) {
   case NS_T_GLOB:
     ns_GlobRow(r);
     return 1;
+  case NS_T_POS:
+    return ns_FillPos(r, i);
   }
   return 0;
 }
@@ -463,6 +536,7 @@ void netsum_Minute(void) {
   if (ns_Log == 0)
     return;
   ns_MinuteStart(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
+  ns_CollectCarts();
   for (t = 0; t < NS_TABLES; t++) {
     for (i = 0; i < ns_Count[t]; i++) {
       r = ns_RowStart();

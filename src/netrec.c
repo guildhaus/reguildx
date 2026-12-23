@@ -48,6 +48,7 @@ static void nr_ProfNote(void); /* the port's fast replay's profile */
 
 static int nr_Lockstep = 1; /* NOLOCKSTEP: the server's wall clock */
 static int nr_Paced = 1;    /* UNPACED: a frame takes a tick whenever the budget has one, not by the timer */
+static int nr_FrameSleep;   /* FRAMESLEEP=<ms> (netrec.h) */
 static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
 static int nr_Budgeted;   /* the server's clock runs: from a CMSYS_TURN run to a CMSYS_DAY_END run */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
@@ -604,6 +605,12 @@ void netrec_Configure(const char *cmd) {
     nr_Lockstep = 0;
   if (strstr(cmd, "UNPACED") != 0)
     nr_Paced = 0;
+  {
+    char ms[12];
+
+    if (nr_Arg(cmd, "FRAMESLEEP=", ms, sizeof(ms)))
+      nr_FrameSleep = atoi(ms);
+  }
   if (strstr(cmd, "NODRAW") != 0) { /* the port's NODRAW (netrec.h) */
     char level[8];
 
@@ -729,6 +736,9 @@ void netrec_Sent(const void *msg) {
 void netrec_Pump(void) {
   if (nr_Profiling) /* the replay's profile */
     netrec_Prof(NR_PROF_OUTSIDE);
+  /* before the sync: the frame then takes the ticks that came while it slept, as a slow machine's frame would */
+  if (nr_FrameSleep > 0)
+    SDL_Delay((Uint32)nr_FrameSleep);
   if (nr_Clocked)
     nr_Sync(1);
   if (netrec_Waiting())

@@ -5,8 +5,8 @@
 //! it drives the hashes (the summary line, one per game minute) and the detail file (the values that changed). The
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
-//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= loc= rnd= srnd= nchars=
-//! nbld=". A detail line: "year <y> <hh>:<mm> <table> <index> name=value ...", a local field as ~name=value, an
+//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= pos= loc= rnd= srnd=
+//! nchars= nbld=". A detail line: "year <y> <hh>:<mm> <table> <index> name=value ...", a local field as ~name=value, an
 //! array element as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e,
 //! "-" for an entry no longer in use.
 
@@ -131,6 +131,7 @@ pub const Table = enum(u8) {
     off,
     plr,
     glob,
+    pos,
 
     /// the table's tag in the detail file
     pub fn tag(t: Table) []const u8 {
@@ -141,16 +142,33 @@ pub const Table = enum(u8) {
             .off => "o",
             .plr => "p",
             .glob => "g",
+            .pos => "pos",
         };
     }
 };
 
 pub const table_count = @typeInfo(Table).@"enum".field_names.len;
 
-/// the parts of the total, in the summary line's order
+/// The positions are reported apart from the total until the walks run in the fixed tick (docs/zig-server.md, the
+/// fixed sim tick, step 3): before that every machine steps them by its own frames and screens, so they differ by
+/// design, as the local fields do, and would hide every other difference.
+pub fn inTotal(t: Table) bool {
+    return t != .pos;
+}
+
+/// the parts of the summary line, in its order
 pub const part_names: [table_count][]const u8 = blk: {
     var names: [table_count][]const u8 = undefined;
     for (&names, 0..) |*n, i| n.* = @tagName(@as(Table, @fromBackingInt(@intCast(i))));
+    break :blk names;
+};
+
+/// the parts of the total, in the summary line's order
+pub const total_part_names = blk: {
+    var names: []const []const u8 = &.{};
+    for (part_names, 0..) |n, i| {
+        if (inTotal(@fromBackingInt(@intCast(i)))) names = names ++ .{n};
+    }
     break :blk names;
 };
 
@@ -173,7 +191,9 @@ pub const Sums = struct {
     /// the hash of the parts every machine must agree on
     pub fn total(s: *const Sums) u64 {
         var h: u64 = fnv64_basis;
-        for (s.part) |p| h = mix64(h, p);
+        for (s.part, 0..) |p, k| {
+            if (inTotal(@fromBackingInt(@intCast(k)))) h = mix64(h, p);
+        }
         return h;
     }
 };
@@ -592,6 +612,18 @@ test "a summary line reads back as its sums" {
     }
     try testing.expect(nextField(sw.rest, &pos) == null);
     try testing.expectEqual(fnv64_basis, s.part[@backingInt(Table.off)]);
+}
+
+test "the positions are not in the total" {
+    var r: Row = .{};
+    r.int("x", 5);
+    var a: Sums = .{};
+    var b: Sums = .{};
+    a.add(.pos, 0, &r);
+    try testing.expectEqual(b.total(), a.total());
+    b.add(.chars, 0, &r);
+    try testing.expect(b.total() != a.total());
+    for (total_part_names) |n| try testing.expect(!std.mem.eql(u8, n, "pos"));
 }
 
 test "parseCommand reads the flags and the prefix" {

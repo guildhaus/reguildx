@@ -13,9 +13,9 @@
 //!
 //! The replay runs as fast as the CPU allows (include/netrec.h, the fast replay): it does not sleep, and it leaves
 //! out the drawing but for one frame every 2 s (NODRAW=<L>, by --nodraw L: 1 the present, 2 the 2D drawing too, 3,
-//! the default, the 3D world's rendering too; 0 draws every frame). The recording's own NODRAW / TIMESCALE= are not
-//! passed on; NOLOCKSTEP and UNPACED are (a LOCKSTEP replay waits for its next message where its recording did, in
-//! its recording's way). Its wall time and profile are printed at the end.
+//! the default, the 3D world's rendering too; 0 draws every frame). The recording's own NODRAW / TIMESCALE= /
+//! FRAMESLEEP= are not passed on; NOLOCKSTEP and UNPACED are (a LOCKSTEP replay waits for its next message where its
+//! recording did, in its recording's way). Its wall time and profile are printed at the end.
 //!
 //! Two replays of one recording: `--prefix replay1`, then `--prefix replay2 --against replay1-p<k>.log`.
 //!
@@ -120,10 +120,11 @@ pub fn parseHeader(data: []const u8) !Header {
 }
 
 /// the recorded command line's options a replay keeps: not the network's (HOST=, IP=, PORT=), not the record's and
-/// the log's (the replay sets its own), nor NOSOUND (always set), nor a quoted one (its blanks could not be passed on)
+/// the log's (the replay sets its own), nor NOSOUND (always set), nor FRAMESLEEP= (a replay runs as fast as it can),
+/// nor a quoted one (its blanks could not be passed on)
 pub fn keepOption(tok: []const u8) bool {
     const dropped = [_][]const u8{
-        "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=", "NODRAW", "TIMESCALE=", "NOSOUND",
+        "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=", "NODRAW", "TIMESCALE=", "NOSOUND", "FRAMESLEEP=",
     };
     for (dropped) |d| if (std.ascii.startsWithIgnoreCase(tok, d)) return false;
     return std.mem.indexOfScalar(u8, tok, '"') == null;
@@ -301,6 +302,7 @@ test "keepOption drops the network's and the log's options" {
     try std.testing.expect(keepOption("NOLOCKSTEP"));
     try std.testing.expect(keepOption("UNPACED"));
     try std.testing.expect(!keepOption("NOSOUND"));
+    try std.testing.expect(!keepOption("FRAMESLEEP=30"));
     try std.testing.expect(!keepOption("STADT=\"BAD"));
 }
 

@@ -256,9 +256,16 @@ Decided:
 - Position-dependent decisions (`sv_IsAtDoor`) stay with one named machine until a netsum line shows that positions
   agree on every machine.
 
-Steps, each one worker, each checked by the scripted unpaced run (its logs should barely change: unpaced is one tick
-per frame today) and, from step 3, by paced runs whose games draw at different frame rates:
-0. Instruments: a test word slowing one game's frames, a netsum line for character and cart positions.
+Steps, each one worker, each checked by the scripted unpaced run (the logs agree, pos reported apart; unpaced is one
+tick per frame today) and, from step 3, by a paced run with one player's frames slowed (netsim `--frame-sleep K=MS`):
+within that one run both machines' logs agree, positions included. Runs are not compared with each other: two runs
+with the same --seed differ from the first minute (the start makes other ids).
+0. Instruments: a test word slowing one game's frames, a netsum line for character and cart positions. Done:
+   `FRAMESLEEP=<ms>` (include/netrec.h), the netsum part `pos` (the scene bodies of the characters and carts, in
+   1/64 units), reported apart from the total until step 3 (src/zig/netsum.zig `inTotal`). The baseline
+   (2026-12-23): the positions differ between the machines from 06:18 / 06:19 on, in 99 % of the minutes unpaced (the
+   scripted run) and in all from then on paced (120 minutes, with and without FRAMESLEEP=30 on one player), by up to
+   thousands of units, some in other scenes; everything else agrees; the sleep changes nothing visible yet.
 1. The time base on the game thread in every mode; the timer only counts.
 2. One tick loop at the top of `sv_RunFrame`, with the cap and an empty per-tick hook.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
@@ -268,4 +275,5 @@ per frame today) and, from step 3, by paced runs whose games draw at different f
 7. Single player's minute in the tick.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.
 
-Done when paced runs at different frame rates give the same netsum logs, positions included.
+Done when, within a paced run whose machines draw at different frame rates, the netsum logs agree, positions
+included (pos then joins the total).

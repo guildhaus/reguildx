@@ -1,6 +1,6 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]lockstep]
-//! [--[no-]pace] [--seed N] [--testplayer K=FILE] [game arguments...]`
+//! [--[no-]pace] [--seed N] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
@@ -25,6 +25,9 @@
 //! --profession K=N chooses player k's profession in the lobby: Beruf=N in its options file, a title number, of whose
 //! group the lobby gives the first title (lobby.c, as its profession chooser); repeatable. Without it the run's
 //! game.ini's Beruf holds; 0 is none, and then no workshop or bank is open to the player (f3gmt.c gm_MayTakeJob).
+//!
+//! --frame-sleep K=MS makes player k's every frame sleep MS milliseconds (FRAMESLEEP=, include/netrec.h), so that it
+//! runs fewer frames than the others (paced: what a slow PC's frames do to the simulation); repeatable.
 //!
 //! The server keeps no game and relays every message (src/zig/sim/README.md): the run fails when its trace
 //! (nettrace-server-<host pid>.log) shows a message it dropped ("drops:", a type no handler knows) (checkDrops).
@@ -83,6 +86,8 @@ const Options = struct {
     testplayer: [max_players]?[]const u8 = @splat(null),
     /// --profession K=N: player k's Beruf= (lobby.c)
     profession: [max_players]?u32 = @splat(null),
+    /// --frame-sleep K=MS: player k's FRAMESLEEP= (include/netrec.h)
+    frame_sleep: [max_players]?u32 = @splat(null),
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -153,10 +158,12 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             o.testplayer[k] = args[i][eq + 1 ..];
         } else if (std.mem.eql(u8, a, "--profession") and has_value) {
             i += 1;
-            const eq = std.mem.indexOfScalar(u8, args[i], '=') orelse return error.BadProfession;
-            const k = try std.fmt.parseInt(u32, args[i][0..eq], 10);
-            if (k >= o.profession.len) return error.BadProfession;
-            o.profession[k] = try std.fmt.parseInt(u32, args[i][eq + 1 ..], 10);
+            const v = playerNumber(args[i]) orelse return error.BadProfession;
+            o.profession[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--frame-sleep") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadFrameSleep;
+            o.frame_sleep[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
@@ -165,6 +172,14 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         }
     }
     return o;
+}
+
+/// "K=N" of a per-player option: player k and its number, null when malformed or k is no player
+fn playerNumber(arg: []const u8) ?struct { k: usize, n: u32 } {
+    const eq = std.mem.indexOfScalar(u8, arg, '=') orelse return null;
+    const k = std.fmt.parseInt(usize, arg[0..eq], 10) catch return null;
+    if (k >= max_players) return null;
+    return .{ .k = k, .n = std.fmt.parseInt(u32, arg[eq + 1 ..], 10) catch return null };
 }
 
 const Game = struct {
@@ -265,6 +280,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
     if (o.testplayer[k]) |script| try argv.append(arena, try std.fmt.allocPrint(arena, "TESTPLAYER={s}", .{script}));
+    if (o.frame_sleep[k]) |ms| try argv.append(arena, try std.fmt.allocPrint(arena, "FRAMESLEEP={d}", .{ms}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
     const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
@@ -598,6 +614,16 @@ test "parseOptions takes the players' professions" {
     try std.testing.expectEqualStrings("MO_MONEY", o.game_args.items[0]);
     try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "9=51" }));
     try std.testing.expectError(error.BadProfession, parseOptions(arena.allocator(), &.{ "--profession", "51" }));
+}
+
+test "parseOptions takes a player's frame sleep" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--frame-sleep", "1=30" });
+    try std.testing.expectEqual(@as(?u32, null), o.frame_sleep[0]);
+    try std.testing.expectEqual(@as(?u32, 30), o.frame_sleep[1]);
+    try std.testing.expectError(error.BadFrameSleep, parseOptions(arena.allocator(), &.{ "--frame-sleep", "9=30" }));
+    try std.testing.expectError(error.BadFrameSleep, parseOptions(arena.allocator(), &.{ "--frame-sleep", "1=x" }));
 }
 
 test "dropCounts counts the server's drops by type" {
