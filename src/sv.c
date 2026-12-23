@@ -7621,9 +7621,9 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
     d2_MouseUpdate();
   /* the port's: a network game draws on without the focus (main_ActivateApp does not pause it either), so that a
      player in another window still sees it run (and a copy started for the network, main_NetStart, from the start: the
-     fades of its start screens advance in the drawing); a single player game pauses, and skips the drawing as before */
-  if (main_Inactive != 0 && (NET_OFFLINE() || GAME_SOLO()) && main_NetStart == 0 &&
-      main_AutoPlay == 0) /* the port's: AUTOPLAY runs on; single player on its in-process session pauses too */
+     fades of its start screens advance in the drawing); a single player game (on its in-process session) and the
+     menus without a connection pause, and skip the drawing as before; AUTOPLAY runs on */
+  if (main_Inactive != 0 && (NET_OFFLINE() || GAME_SOLO()) && main_NetStart == 0 && main_AutoPlay == 0)
     ai_FrameWait = 1;
   if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
     sv_HandleRightClick(mask);
@@ -7672,9 +7672,7 @@ l64:
     if ((mask & 0x100) != 0)
       he_PickActiveEvent();
     he_RunQuickList();
-    if (net_Conn_rec.s == (unsigned)-1 &&
-        (unsigned)d3_Time > (unsigned)cm_nStepNextNet && ai_GameState != 0)
-      cm_SendTime(&ai_TimeCopyRec);
+    /* the original's offline game sent its clock update's time here as its next minute (sv_SetClockOff) */
     if ((mask & 0x10000) == 0 && ai_GameState != 0 &&
         sv_QuickJump.panelFlag == 0 && cm_UpdateParties() != 0 &&
         sv_Advancing != 0)
@@ -7952,37 +7950,24 @@ l2:
     }
   }
   sv_TickFrames++;
-  if ((mask & 0x10000) == 0) {
-    if (sv_PopRequest == 0 && sv_QuickJump.panelFlag == 0 &&
-        cm_DayEndRequest != 0 && main_DayEnding == 0) {
-    l3f5:
-      if ((ai_GameFlags & GAME_TUTORIAL) == 0) {
-        main_DayEnding = 1;
-        tb_SetFunctionOff(sv_UpdateClock, 1);
-        sv_FrameMask |= 0x100000;
-        sv_MessageBoxYesNo((intptr_t)txt_Ptrs[TXT_RUNDEN_ENDE], 0xc4);
-        sv_PopTo(main_GameLoop);
-      }
-      goto l444;
-    }
-    if (net_Conn_rec.s != (unsigned)-1 || ai_Time_rec.hour < 0x17)
-      goto l444;
-    if (main_DayEnding == 0)
-      goto l3f5;
-  } else {
-  l444:
-    if (main_DayEnding == 0)
-      goto l473;
+  /* the day end's question comes with the server's DAY_END (single player's session's too); the original's offline
+     game asked it here at 23:00 itself */
+  if ((mask & 0x10000) == 0 && sv_PopRequest == 0 && sv_QuickJump.panelFlag == 0 && cm_DayEndRequest != 0 &&
+      main_DayEnding == 0 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
+    main_DayEnding = 1;
+    sv_SetClockOff(1);
+    sv_FrameMask |= 0x100000;
+    sv_MessageBoxYesNo((intptr_t)txt_Ptrs[TXT_RUNDEN_ENDE], 0xc4);
+    sv_PopTo(main_GameLoop);
   }
-  if (sv_PopRequest == 0 && sv_Frames[sv_FrameDepth].cb == ai_GameFrame)
+  if (main_DayEnding != 0 && sv_PopRequest == 0 && sv_Frames[sv_FrameDepth].cb == ai_GameFrame)
     sv_PopRequest = 1;
-l473:
   if ((mask & 0x10000) == 0 && sv_InMissionComplete == 0 &&
       ai_MissionPartner != -1 && ai_GameState != 0) {
     sv_InMissionComplete = 1;
-    tb_SetFunctionOff(sv_UpdateClock, 1);
+    sv_SetClockOff(1);
     ai_MissionCompleteSequence(0x65fff);
-    tb_SetFunctionOff(sv_UpdateClock, 0);
+    sv_SetClockOff(0);
     sv_InMissionComplete = 0;
   }
   if (cm_RequestedSaveName[0] != 0 && (sv_FrameMask & SV_FRAME_NOSAVE) == 0) {
@@ -8004,26 +7989,21 @@ l473:
     ai_FrameWait--;
   return r;
 }
-/* 0x5315c0, a callback of the screens' wait loop 0x42ea10: adds the game seconds of one clock update (ai_OptionSpeed
-   scaled by main_ClockScale) in hours / minutes / seconds to the clock copy ai_TimeCopyRec (gm_AddTime); nothing in the
-   day phase 0x17 and later unless bit 7 of ai_GameFlags is set; a start Ghidra merged into sv_RunFrame (0x5309a0) */
+/* the port's: the switch of the original's clock update sv_UpdateClock (0x5315c0), a time base function
+   (tb_OpenFunction, every SV_CLOCK_TICKS ticks) that the scenes, the cutscenes and the day end switched off. It added
+   the game seconds of sv_ClockSeconds to a copy of the clock (ai_TimeCopyRec, 0x75e130), nothing from 23:00 on but in
+   the tutorial, and an offline game's sv_RunFrame sent that copy as the next minute. Single player's session makes
+   the minutes now, at the rate the switch and the speed give it (netrec.c nr_ReportSoloClock) */
+static int sv_ClockOff = 1;
 
-void sv_UpdateClock(void) {
-  int t, h, m;
+void sv_SetClockOff(int off) { sv_ClockOff = off; }
 
-  if ((ai_TimeCopyRec.hour >= 0x17 || ai_Time_rec.hour >= 0x17) &&
-      (ai_GameFlags & GAME_TUTORIAL) == 0)
-    return;
-  t = sv_ClockSeconds();
-  h = t / 3600;
-  m = (t - h * 3600) / 60;
-  gm_AddTime(&ai_TimeCopyRec, h, m, t - (m + h * 60) * 60);
-}
+int sv_IsClockOff(void) { return sv_ClockOff; }
 
 int sv_ClockSeconds(void) { return (int)(((float)ai_OptionSpeed * 0.00625f + 0.5) * main_ClockScale); }
 
 int sv_ClockRunning(void) {
-  if (tb_IsFunctionOff(sv_UpdateClock))
+  if (sv_IsClockOff())
     return 0;
   return ai_Time_rec.hour < 0x17 || (ai_GameFlags & GAME_TUTORIAL) != 0;
 }
@@ -8388,7 +8368,7 @@ int sv_PickNothing(AICHAR *c, int n) { return 0; }
 /* the port's: sv_MoveToGroup for code that runs on one machine (the interface, lc.c's windows; the job's AI, ai.c
    ai_SendJobOrders; the alloc handler of an event on one machine, he.c he_MoveToGroup). The original queued the
    model's move into the room in place there only: a worker sent from his home into his workshop's room stood in the
-   workshop on that machine and at home on the others, and later left through another door. In a network game the
+   workshop on that machine and at home on the others, and later left through another door. Now (single player too) the
    move goes by the original's messages for a model sent into a room, which every machine queues at their point: 0x30
    (cm_ExChrMoveToUniverse: the move, between two fades) and 0x2f (cm_ExChrWalkToDummy: the 0x39 to a place in the
    room where the room is loaded, as positions inside buildings are each machine's display). Where 0x30 differs:
@@ -8397,7 +8377,7 @@ int sv_PickNothing(AICHAR *c, int n) { return 0; }
 void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
   AICHAR *ch;
 
-  if (!NET_ONLINE() || c >= AI_MAX_CHARS) {
+  if (c >= AI_MAX_CHARS) {
     sv_MoveToGroup(o, it, c, g);
     return;
   }

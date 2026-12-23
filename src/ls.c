@@ -1226,7 +1226,6 @@ int ls_LoadGame(char *name, int kind) {
   if (ls_Version >= 0x10022)
     LS_RD(&ls_SpareInt, 4);
   LS_RD(&ai_UpdateInfo, sizeof(AIUPDATE)); /* 0xf89580 */
-  ai_TimeCopyRec = ai_Time_rec;
   if ((ls_LoadedHeader.flags & 2) == 0)
     ai_Difficulty = ls_LoadedHeader.difficulty;
   if (ls_Version >= 0x10030)
@@ -2529,8 +2528,8 @@ int ls_SendGame(char *name) {
 }
 /* 0x520b80, takes the save game that arrived over the network: waits (pumping messages and the network) until
    cm_LoadBuf holds all cm_dwLoadSize bytes, opens it as a memory file, reads its header and, only for a network start
-   (header flag bit 1) of a version up to 0x1005a, the globals as ls_LoadGame does (the id counters, the clock and
-   its copy ai_TimeCopyRec, the own player and its character, the counters, the update block, the party / crime ids
+   (header flag bit 1) of a version up to 0x1005a, the globals as ls_LoadGame does (the id counters, the clock, the
+   own player and its character, the counters, the update block, the party / crime ids
    by version), then the objects, buildings, player records and characters (the characters of kind 6 become kind
    5), the player slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the
    file and frees the buffer; returns 1, 0 when a step fails. */
@@ -2570,7 +2569,6 @@ int ls_ReceiveGame(void) {
       !LS_RD(&ai_PlayerChar, 4) || !LS_RD(&ai_NextCharNumber, 4) ||
       !LS_RD(&ai_NextPlayerNumber, 4) || !LS_RD(&ai_CharCount, 4))
     LS_LOADFAIL
-  ai_TimeCopyRec = ai_Time_rec;
   LS_RD(&ls_SpareInt, 4);
   LS_RD(&ai_UpdateInfo, sizeof(AIUPDATE)); /* 0xf89580 */
   if (ls_Version >= 0x10030)

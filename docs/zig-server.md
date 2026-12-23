@@ -2,7 +2,8 @@
 
 The plan for replacing server.dll with Zig, as decided on 2026-12-22. All six steps are done: the server is Zig
 (src/zig/server/), linked into reguildx.exe; there is no server.dll, and the C server is deleted (its code is in the
-history before step 5). Single player is to run on the same session core (below).
+history before step 5). Single player runs on the same session core, in process (below); the wall clock and the
+offline path are deleted (the order's item 4).
 
 ## Starting point
 
@@ -73,7 +74,7 @@ The order, after seam C (below):
    touches shared state, then the switch.
 3. The in-process transport: single player on the session core, with a pause (done, below).
 4. The wall-clock path (the server's tick by wall time, NOLOCKSTEP / --no-lockstep) and the offline branches
-   deleted.
+   deleted (done, below: the in-process transport).
 
 ## Step plan
 
@@ -119,8 +120,8 @@ The order, after seam C (below):
 
 ## The lockstep clock (LOCKSTEP)
 
-Decided 2026-12-22 as a test and replay mode; since step 1 of the order above the clock of every network game (the
-server's wall clock only with `NOLOCKSTEP` on the command line, every game's; the host's server reads it too). With
+Decided 2026-12-22 as a test and replay mode; since step 1 of the order above the clock of every network game, since
+item 4 the only one (the server's wall clock, once `NOLOCKSTEP`, is deleted). With
 the server's clock on wall time, every game spun its frames until the next minute came (some 26000 frames a minute
 under NODRAW), and how many frames a minute got, and where in them the other players' messages landed, depended on
 the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the tests' (tools/netsim.zig above
@@ -191,8 +192,8 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
 - **Not budgeted:** the lobby and the loading: their ticks are the timer's, scaled by TIMESCALE as before.
 - **Record and replay:** the recording holds the ticks taken at each sync ('T'): the unpaced budget's follow from the
   messages, the paced ones and the lobby's and the loading's are the timer's. What arrived with which turn needs no
-  record of its own: the turns are messages in the received stream. A replay runs with its recording's
-  NOLOCKSTEP / UNPACED (tools/netreplay.zig passes them on) and waits where the recording waited (its polls until
+  record of its own: the turns are messages in the received stream. A replay runs with its recording's UNPACED
+  (tools/netreplay.zig passes it on) and waits where the recording waited (its polls until
   the next message are the recorded ones). NODRAW draws a frame once every NR_DRAW_TICKS of d3_Time while the time
   base is the game thread's, so that a replay draws the frames its recording drew.
 - **Measured** (the scripted 2-player run of 2900 minutes): unpaced 74 s against 116 s at TIMESCALE 20 on the wall
@@ -204,23 +205,20 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   commands (issued as a minute begins, so a whole turn), 98 ms on average and 123 at most for all of a machine's
   own messages while the clock ran (most are sent as a turn begins, by what its messages started). A click falls
   anywhere in a turn: 0 to 110 ms, before turns 120 to 240.
-- **Open:** the mode is each command line's: a game with NOLOCKSTEP under a lockstep server never acknowledges, and
-  the server waits for it.
 
 ## The in-process transport
 
 Done (the order's item 3): single player runs on a session core of its own, in process (src/zig/server/solo.zig),
-as a one-player network game, unless `NOLOCKSTEP` (then offline on its old clock, as before, until item 4).
-main_GameLoop connects to it (net.c `net_ConnectSolo`, the socket `NET_SOLO_SOCKET`, so `NET_ONLINE()` holds) where
-it called `net_Connect(0, 0)`; no lobby, no window, no socket. net.c's send, receive and wait go to srv.h
-`srv_SoloSend` / `srv_SoloRecv` / `srv_SoloWait`: a send goes into the core's inbox, a receive steps the core when
-nothing is queued, a wait steps and sleeps (the core's `sleep_ms`, on a high-resolution waitable timer) until a
-message comes. The core is session.zig with `initSolo`: one connection, the host's slot; after its hello the game
-gets the start flags of a host that is the master and has started (`startSolo`), and the phase is the game's. So
-the order, the hold, the turns, the day end and its master, the record (NETRECORD records the session's messages
-like a network client's) are a network game's. The stopgap's turns of their own (netrec.c `nr_SoloTurns`,
-`netrec_SoloPoll`, `netrec_Solo`, `netrec_LeaveTurns`) are gone, and so is the detector's exception: a poll inside the
-turns that draws no frame is an error in single player too.
+as a one-player network game; since item 4 always (below). main_GameLoop connects to it (net.c `net_ConnectSolo`, the
+socket `NET_SOLO_SOCKET`, so `NET_ONLINE()` holds) where it called `net_Connect(0, 0)`; no lobby, no window, no socket.
+net.c's send, receive and wait go to srv.h `srv_SoloSend` / `srv_SoloRecv` / `srv_SoloWait`: a send goes into the core's
+inbox, a receive steps the core when nothing is queued, a wait steps and sleeps (the core's `sleep_ms`, on a
+high-resolution waitable timer) until a message comes. The core is session.zig with `initSolo`: one connection, the
+host's slot; after its hello the game gets the start flags of a host that is the master and has started (`startSolo`),
+and the phase is the game's. So the order, the hold, the turns, the day end and its master, the record (NETRECORD
+records the session's messages like a network client's) are a network game's. The stopgap's turns of their own (netrec.c
+`nr_SoloTurns`, `netrec_SoloPoll`, `netrec_Solo`, `netrec_LeaveTurns`) are gone, and so is the detector's exception: a
+poll inside the turns that draws no frame is an error in single player too.
 
 - **The clock** stays single player's: the session's minutes follow the game's clock settings, which netrec.c
   reports before a `TURN_DONE` when they changed (`CMSYS_SOLO_CLOCK`, the port's: the game seconds a clock update adds
@@ -241,41 +239,67 @@ turns that draws no frame is an error in single player too.
 - **Pause, menus, speed, saving**: unchanged from the player's view: the pause and the menus set `tb_Paused`, which
   stops the minutes (the turns go on idle); the speed slider and keys change `sv_ClockSeconds`; the save and the
   quicksave are single player's (`GAME_NETWORK` is not set); the focus lost pauses (`GAME_SOLO`).
-- `GAME_SOLO()` (f3gm.h, the port's): no `GAME_NETWORK`, on the in-process session or offline; the name of the rules
-  where single player differs from a network game on purpose.
+- `GAME_SOLO()` (f3gm.h, the port's): no `GAME_NETWORK` (the in-process session; the menus too, flags 0); the name of
+  the rules where single player differs from a network game on purpose.
 
-The branches on the connection (`NET_ONLINE()`, `NET_OFFLINE()`, the socket), and what single player on its session
-takes:
+The branches on the connection (`NET_ONLINE()`, `NET_OFFLINE()`, the socket), the final state after item 4: the
+offline column is the original's (and the port's until item 4); "online" means the branch is gone and every game
+takes the network game's path; "kept" names the cases without a game connection where it still decides.
 
-| Branch | Offline | Online | Single player on its session |
-| --- | --- | --- | --- |
-| cm.c cm_FlushSendQueue, cm_QueueSend, cm_ReceiveMessages, cm_EnqueueReceived | the sends straight into the receive list | the socket | online (the transport) |
-| cm.c cm_IsDayMaster | always | CM_NET_MASTER | online: the session makes it the master |
-| cm.c cm_MakeLongMessageEvent | every event | another player's, or a computer's not from this machine, dropped | `GAME_SOLO`: every event (one machine makes them all) |
-| cmfight.c cm_EndFightScene | every fight's health taken | the host's only | `GAME_SOLO`: every fight's |
-| ai.c ai_IsLocalMaster, ai_CanAct, ai_IsLocalWorker, ai_IsLocalJob | every character (ai_IsLocalMaster: ai_CurrentPlayer's) | the own share (netId % players) | online: one player, every character |
-| f3gm.c gm_EndDayIncomes, gm_SendDayIncomes | the clears in place | the master's `CMSYS_DAY_INCOMES` | online (the same clears, at the message) |
-| f3gmt.c gm_UpdatePrices | the market synced and shaken daily | not | `GAME_SOLO`: daily; its waits draw frames (cm_AwaitSlot) |
-| f3init.c init_SetupNewGame | own seeds | the host's | `GAME_SOLO`: own seeds |
-| he_grave.c he_GraveyardRunsHere | every graveyard | the owner's machine | online: one machine |
-| he_person.c he_RunProtectionAsk (the answer's time) | the answer at 6:00 of today | now | online (due a minute later at most) |
-| hst.c hst_YearlyHistory | sends the seed | the master sends it | online: the master |
-| main.c main_ActivateApp, sv.c sv_RunFrame (the focus) | pauses, skips the drawing | runs on | `GAME_SOLO`: pauses, skips the drawing |
-| main.c main_CloseLoadingScreen's frame mask | 0x24086 | 0x24087 | `GAME_SOLO`: 0x24086 |
-| main.c main_RundenBeginn | every character | ai_CanAct's, no network player | `GAME_SOLO`: every character |
-| main.c main_BeginPlayerRound (the day steps, the history, the figures) | runs them | the master runs them | online: the master |
-| main.c main_GameLoop: the network start, the join | none (no server) | the network's | not reached (no `GAME_NETWORK`) |
-| main.c main_GameLoop: the loaded game | no END_ROUND | `END_ROUND`, the sync | the clock and `END_ROUND` (the port's, above) |
-| main.c main_GameLoop: the events 3a/3b/A6 | `GAME_SINGLE` | the master | either |
-| main.c main_GameLoop: the night | the times to the next day's 6:00 | none (the server's clock) | `GAME_SOLO`: the night; its waits draw frames |
-| main.c main_GameLoop: the elections | runs them | the master | online: the master |
-| mission.c ai_MissionCompleteSequence | the single player sequence | the partner's or the others' | `GAME_SOLO`: the single player's; its waits draw frames |
-| sv.c sv_RunFrame: the own time send | every frame | none | online: none (the session's minutes) |
-| sv.c sv_RunFrame: the day end at 23:00 | the hour | the server's `DAY_END` | online: the session's `DAY_END` |
-| sv.c sv_SendToGroup | the room move in place | by message (0x30, 0x2f) | online: by message, a fade more |
-| lobby.c lobby_Screen | leaves | the lobby | not reached |
-| netrec.c nr_Wait's poll, netrec_Sent (the start's hello) | none | polls, records | online |
-| netsum.c the log's header | "single player" | "network game" | "single player" |
+| Branch | Offline (the original's) | Now |
+| --- | --- | --- |
+| cm.c cm_FlushSendQueue, cm_QueueSend, cm_ReceiveMessages, cm_EnqueueReceived, cm_WaitMessage | the sends straight into the receive list | kept for no connection: the engine's start (main_OpenEngine's hello answers itself) and the menus; a game always has its connection |
+| cm.c cm_IsDayMaster | always | `CM_NET_MASTER` (the session makes single player the master) |
+| cm.c cm_MakeLongMessageEvent | every event | `GAME_SOLO`: every event (one machine makes them all) |
+| cmfight.c cm_EndFightScene | every fight's health taken | `GAME_SOLO`: every fight's |
+| ai.c ai_IsLocalMaster, ai_CanAct, ai_IsLocalWorker, ai_IsLocalJob | every character (ai_IsLocalMaster: ai_CurrentPlayer's share) | online: one player, every character (main_GameLoop sets `ai_NumPlayers` 1) |
+| f3gm.c gm_EndDayIncomes, gm_SendDayIncomes | the clears and the offices in place | online: the master's `CMSYS_DAY_INCOMES` |
+| f3gmt.c gm_UpdatePrices | the market synced and shaken daily | `GAME_SOLO`: daily; its waits draw frames (cm_AwaitSlot) |
+| f3init.c init_SetupNewGame | own seeds | `GAME_SOLO`: own seeds |
+| he_grave.c he_GraveyardRunsHere | every graveyard | online: one machine |
+| he_person.c he_RunProtectionAsk (the answer's time) | 6:00 of today | online: now |
+| hst.c hst_YearlyHistory | sends the seed | the master sends it |
+| main.c main_ActivateApp, sv.c sv_RunFrame (the focus) | pauses, skips the drawing | `GAME_SOLO`, and kept for no connection (the menus after a network game): pauses, skips the drawing |
+| main.c main_CloseLoadingScreen's frame mask | 0x24086 | `GAME_SOLO`: 0x24086, kept for no connection (a network game's failed start) |
+| main.c main_RundenBeginn | every character | `GAME_SOLO`: every character |
+| main.c main_BeginPlayerRound (the day steps, the history, the figures) | runs them | the master runs them |
+| main.c main_GameLoop: the connection | none (net_Connect(0, 0)) | the session (net_ConnectSolo); without one (no memory) the game ends with an error message |
+| main.c main_GameLoop: a network game's load | "no server" without a connection | kept (a network game whose connection failed) |
+| main.c main_GameLoop: the loaded game | no END_ROUND | the clock and `END_ROUND` (the port's, above) |
+| main.c main_GameLoop: the events 3a/3b/A6 | `GAME_SINGLE` | `GAME_SINGLE` or the master |
+| main.c main_GameLoop: the night | the times to the next day's 6:00 | `GAME_SOLO`: the night; its waits draw frames |
+| main.c main_GameLoop: the elections | runs them | the master |
+| mission.c ai_MissionCompleteSequence | the single player sequence | `GAME_SOLO`: the single player's |
+| sv.c sv_RunFrame: the own time send | every frame (ai_TimeCopyRec) | deleted: the session's minutes |
+| sv.c sv_UpdateClock (the clock update, a time base function) | the clock copy's game seconds | deleted: a switch alone (sv_SetClockOff), which netrec.c reports |
+| sv.c sv_RunFrame: the day end at 23:00 | the hour | deleted: the session's `DAY_END` |
+| sv.c sv_SendToGroup | the room move in place | online: by message (0x30, 0x2f), a fade more |
+| lobby.c lobby_Screen | leaves | kept: a lobby whose connection failed or was lost leaves |
+| netrec.c nr_Wait, netrec_Sent, netrec_Unconnected | none | kept: a lost connection ends the wait; the engine's hello and a wait without a connection (before any game) |
+| netsum.c the log's header | "single player" | `GAME_SOLO`: "single player" |
+
+Item 4 (done): the wall-clock path and the offline branches are deleted. Gone: the server's tick by wall time
+(session.zig `Pace.lockstep`, the non-LOCKSTEP branches of `gameStep` / `tick`, shell.zig's NOLOCKSTEP), netsim's
+`--lockstep` / `--no-lockstep`, netreplay's NOLOCKSTEP; netrec.c `nr_Lockstep`, `netrec_Lockstep` and the
+non-LOCKSTEP paths of `nr_Begin`, `nr_Sync`, `netrec_Poll`; single player's old clock: sv_UpdateClock's body and its
+time base function (`tb_OpenFunction` / `tb_CloseFunction`), the clock copy `ai_TimeCopyRec` (its writes in cm.c's
+`CMSYS_CLOCK`, which also switched the clock off around them against the original's timer thread, and in ls.c's two
+loads), sv_RunFrame's own time send and its own day end at 23:00; the offline branches above. The clock's switch
+(`tb_SetFunctionOff(sv_UpdateClock, ..)` at the scenes, the cutscenes, the day end and the mission's end) is
+sv.c `sv_SetClockOff` / `sv_IsClockOff`, read by `sv_ClockRunning`. A single player game sets `ai_NumPlayers` 1:
+a load kept the count of the game before (a network game's), by which the AI gates, now online, would share the
+characters out. Hotseat (several humans on one PC: the offline `ai_IsLocalMaster` by `ai_CurrentPlayer`, the round
+loop over the human players) is no mode the menus start: a new game and the tutorial set one player, a load keeps
+the save's one player; the round loop stays. Tests: session.zig's wall-clock tests went (the minute by wall time,
+the day end and the step's order on it), the ready gate's and the day end's checks moved into the LOCKSTEP tests.
+Player-visible against item 3: none intended; a single player game loaded after a network game runs every character
+again (above), and a session that cannot open (no memory) ends the start with an error message where the game ran
+offline. Measured (as item 3's runs): single player 07:00 to 12:00 in 18.6 s, the day end from 12:00 to the next
+day's 07:00 in 44.3 s, through two day ends and year ends; the test player's commands applied 14 ms after their
+issue; the quicksave of 10:00 loaded by DIRECTLOAD ran from 10:01 through two day ends. Multiplayer: the scripted run
+agrees in three runs (2846 to 2861 minutes, every message relayed, 89 + 37 lines as expected, no detector site;
+131 to 169 s, HEAD before item 4 145 s on the same PC); its recording's replay of player 1 agrees; paced with
+`--frame-sleep 1=30` (1500 minutes): agrees in all 1474, no detector site. There is no test word for the tutorial.
 
 - **The tests**: session.zig's single player tests (the start without a lobby, the clock standing until `END_ROUND`,
   unpaced and paced turns, the frame's cap and the catch-up, the pause's idle turns, the advance's speed, the day end
@@ -295,7 +319,7 @@ takes:
   ends. Multiplayer as before: the scripted run agrees (2864 minutes, every message relayed, 89 + 37 lines as
   expected, no detector site); paced with `--frame-sleep 1=30` (1500 minutes): agrees in all 1473, no detector site.
 - Left: hotseat (more human players on one PC) is not supported (one connection, `ai_NumPlayers` 1); the record of a
-  single player game cannot be replayed (above); the old path and the offline branches stay until item 4.
+  single player game cannot be replayed (above).
 
 ## Seams for handler side effects
 
@@ -313,7 +337,7 @@ copies alike, so the checksum logs cannot catch them.
   through named gates such as `cm_IsIssuer(s)` / `he_IsActive(e)` instead of a bare `s != 0` / `opts & 2`.
   The gates (done): cm.h `cm_IsIssuer(s)` (the machine that issued the message being applied), he.h `he_IsActive(e)`
   (the machine holding the event's active copy, `HE_OPT_ACTIVE`; every `opts & 2` test is it now), cm.h
-  `cm_IsDayMaster()` (the day's master, or offline, for the day end's steps), and ai.h's local AI gates
+  `cm_IsDayMaster()` (the day's master, for the day end's steps), and ai.h's local AI gates
   (`ai_IsLocalMaster`, `ai_IsLocalJob`, `ai_IsLocalWorker`, `ai_CanAct`). Writes in place of a send: the field or
   record itself, `gv_Bury` (a grave order 0), the office message's `amt_ExecuteOfficeMessage`, and money through
   `sim_MoveBuildingMoney` (pcmd.h, Zig's `World.moveMoney`). A passive copy whose run falls on a local draw or on
@@ -354,7 +378,8 @@ Decided:
   waits in multiplayer), and draws the last tick's state. Interpolation between ticks later.
 - The loops waiting for their own message (`while (... CM_SLOT_PENDING) sv_PumpNet();`) advance only the clock and
   the network; the simulation of the ticks they took runs at the next frame. Superseded inside the turns (step 2):
-  there the waits draw frames and a poll takes no ticks; it still holds for single player and NOLOCKSTEP.
+  there the waits draw frames and a poll takes no ticks; since item 4 every game has its turns, and the rule holds
+  only before any connection (the engine's start, the menus).
 - Local scripts and the camera run per tick too.
 - Single player keeps the 14 ms tick, a game minute has fewer ticks at higher speeds (cm_SpeedTicks), as in
   multiplayer; a pause runs no ticks.
@@ -372,9 +397,10 @@ with the same --seed differ from the first minute (the start makes other ids).
    scripted run) and in all from then on paced (120 minutes, with and without FRAMESLEEP=30 on one player), by up to
    thousands of units, some in other scenes; everything else agrees; the sleep changes nothing visible yet.
 1. The time base on the game thread in every mode; the timer only counts. Done: tb_TimerProc counts (tb_Pending),
-   tb_RunPending runs the counted ticks at the syncs outside the clocked mode (every event pump, netrec_Pump; a
-   poll under NOLOCKSTEP; cm_WaitMessage without a connection), so d3_Time and the tick functions move only on the
-   game thread; a stretch without a sync (a load that does not pump, a movie) runs its ticks at once at the next.
+   tb_RunPending runs the counted ticks at the syncs outside the clocked mode (every event pump, netrec_Pump; then
+   a poll under NOLOCKSTEP until item 4; cm_WaitMessage without a connection), so d3_Time and the tick functions move
+   only on the game thread; a stretch without a sync (a load that does not pump, a movie) runs its ticks at once at the
+   next.
 2. One tick loop at the top of `sv_RunFrame`, with the cap and an empty per-tick hook. Done: tb.c `tb_Run` is the
    loop, at every frame's sync (netrec_Pump, `sv_RunFrame`'s first act; the loading loops' pumps are frames too):
    the steps the polls owe (`tb_SimOwed`, oldest first), then per tick `tb_Tick` and the hook `sv_SimTick` (empty);
@@ -447,11 +473,12 @@ with the same --seed differ from the first minute (the start makes other ids).
    stays 0 there and every step of the turns runs in a frame, after the messages of the turns before it and before
    the next turn's, on every machine. The gate `netrec_SimTicks` (tb.c `tb_Run`): in a LOCKSTEP game, from the
    connection on, a tick runs its step only inside the turns; outside them (the start, the day end, each machine's
-   own timer's ticks) it runs none and owes none (steps owed then are dropped). Single player, NOLOCKSTEP and the
-   time before a connection have no turns: there every tick runs its step as before, a poll's at the next frame
-   (single player's minute joins the tick at step 7). The detector is an error: NR_UNFRAMED_LIMIT (10000) polls in a
-   row without a frame inside the turns stop the game (exit 1) with "netrec: stopped: <n> polls in a row without a
-   frame inside the turns at <site>" in the trace, the checksum log and the error log; tools/netsim.zig fails the run.
+   own timer's ticks) it runs none and owes none (steps owed then are dropped). Single player, NOLOCKSTEP (both until
+   item 4) and the time before a connection have no turns: there every tick runs its step as before, a poll's at the
+   next frame (single player's minute joins the tick at step 7). The detector is an error: NR_UNFRAMED_LIMIT (10000)
+   polls in a row without a frame inside the turns stop the game (exit 1) with "netrec: stopped: <n> polls in a row
+   without a frame inside the turns at <site>" in the trace, the checksum log and the error log; tools/netsim.zig fails
+   the run.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame. Done: `sv_SimTick` runs, per tick
    of sv_RunFrame's own sync (a loading loop's pump moves no body, as the original moved them in sv_RunFrame alone),
    tl/d3_engine.c `d3_StepObjects` (d3_Animate's object step over every scene, `d3anim_TickObject`: one tick whatever
@@ -634,7 +661,7 @@ with the same --seed differ from the first minute (the start makes other ids).
    tick from the town's first frame on, the start's, the days' and the day ends', is a turn's tick and runs its
    step: the bodies, the animals and the shared scripts move per tick alike on every machine there too, and the
    frames' own-time paths (`d3_ObjectsByTick` 0, `evt_StepLocal`, the animals standing) serve only the lobby and
-   the loading, before the town (single player and NOLOCKSTEP have no turns and step every tick as before).
+   the loading, before the town (single player and NOLOCKSTEP had no turns then and stepped every tick).
    The waits that now fall inside the turns draw frames: the cm_Await* waits (amt.c, cmscene.c: the elections, the
    council sessions at the day start) by themselves; the polls converted, with the frames of the sync waits around
    them (sv.h `SV_FRAME_ROUND_WAIT`, sv_NetworkSyncWait's `SV_FRAME_ROUND | SV_FRAME_SYNC`): main.c main_EndRound's
@@ -752,12 +779,12 @@ with the same --seed differ from the first minute (the start makes other ids).
    7 done, with the order's item 3 in part (single player in turns; not yet on the session core): from the town loaded
    (main_GameLoop's netrec_EnterTurns) to the game's end (main_EndGame, netrec.c `netrec_LeaveTurns`), a single
    player game runs the network game's path with turns of its own, unless `NOLOCKSTEP` (then its old clock, as
-   before). Decided (2026-12-23, for a playable result soon): the turns are made in netrec.c, not by the session core
-   in process. The core's protocol (the hello, the lobby, the upload, the ready gate, the SYNC barrier, the day end's
-   master, the speed levels) is a network game's, and the game would have to run online for it, which switches some
-   34 offline branches (`NET_ONLINE()`: the pause, the menus' pause, the save, the day end's question, the speed
-   slider): player-visible. What single player shares now is the game's half: the budget of ticks, the hold
-   (`netrec_Held` / `netrec_Run`), `CMSYS_TURN`, the minute's `CMMSG_TIME` through cm_ExTime, the frames' waits
+   before; both gone since item 4). Decided (2026-12-23, for a playable result soon): the turns are made in netrec.c,
+   not by the session core in process. The core's protocol (the hello, the lobby, the upload, the ready gate, the SYNC
+   barrier, the day end's master, the speed levels) is a network game's, and the game would have to run online for it,
+   which switches some 34 offline branches (`NET_ONLINE()`: the pause, the menus' pause, the save, the day end's
+   question, the speed slider): player-visible. What single player shares now is the game's half: the budget of ticks,
+   the hold (`netrec_Held` / `netrec_Run`), `CMSYS_TURN`, the minute's `CMMSG_TIME` through cm_ExTime, the frames' waits
    (cm_AwaitSlot draws frames inside the turns), the per-tick steps.
    - The turns (netrec.c `nr_SoloTurns`): the turn used up (a sync's `nr_TurnDone`), the next one goes into the
      receive list at once, behind the sends made so far (`cm_FlushSendQueue`: offline they go straight into the
@@ -799,7 +826,7 @@ with the same --seed differ from the first minute (the start makes other ids).
    `--frame-sleep 1=30` (1500 minutes): agrees in all 1473 minutes, no detector site.
    Left: the session core in process (the order's item 3: the ordering and the record and replay shared with a
    network game, a replay of single player); the turns are not recorded; hotseat not tried; the old path and the
-   offline branches stay until item 4. The turns of their own were replaced by the session core in process (the
+   offline branches stayed until item 4 (done). The turns of their own were replaced by the session core in process (the
    in-process transport, below); the stand at year 1 06:00 was the history dialog of the year end (hst.c
    hst_LastYearDialog), which waits for a click that AUTOPLAY did not give: the old path shows it too, and it hung
    there; the turns of their own skipped it.

@@ -41,7 +41,7 @@ extern MAINFAMILY main_Family_gw7; /* 0x75e180 */
 extern int
     main_QuitProgram; /* 0x6f25b4, set by quit / Escape / WM_QUIT: WinMain exits */
 extern int
-    main_ClockScale; /* 0x6248b4, 100: the game seconds of a clock update per speed step (sv_UpdateClock) */
+    main_ClockScale; /* 0x6248b4, 100: the game seconds of a clock update per speed step (sv_ClockSeconds) */
 extern char main_CitiesDir
     [128]; /* 0x6248b8, "gamedata/cities": the folder of the city files */
 extern unsigned char main_GfxPath

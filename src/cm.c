@@ -185,7 +185,9 @@ int cm_WaitHello(void) {
   return 0;
 }
 /* 0x4c3680, sends the queued messages one by one while the connection takes them (0 when the send is still busy);
-   offline (no socket) they go straight into the receive list (cm_EnqueueReceived), 1: no free record */
+   offline (no socket) they go straight into the receive list (cm_EnqueueReceived), 1: no free record. The port's:
+   every game has a connection (single player its in-process session), so offline is only before any game: the
+   engine's start, whose hello (main_OpenEngine's ai_InitStates) answers itself this way, and the menus */
 
 int cm_FlushSendQueue(void) {
   if (cm_SendFifo_ptr != 0) {
@@ -2413,7 +2415,7 @@ int cm_CheckCutsceneReady(G17MSG *m) {
   return 0;
 }
 int cm_IsDayMaster(void) {
-  return (cm_NetFlags & CM_NET_MASTER) != 0 || !NET_ONLINE();
+  return (cm_NetFlags & CM_NET_MASTER) != 0;
 }
 /* 0x4c6a20, the handler of the message types that carry no command (0 the empty slot, 3 hello, 5 group begin, 6
    group end, 7 a part of a split message): nothing to do, s->state = CM_SLOT_DONE; 1 for any other type */
@@ -3388,7 +3390,7 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   c = gm_FindChar(msg.to);
   /* the port's: a network game's rule (another machine's player, a computer of a message this machine did not send),
      where single player's one machine makes every event, on its in-process session too */
-  if (net_Conn_rec.s != INVALID_SOCKET && !GAME_SOLO()) {
+  if (!GAME_SOLO()) {
     if (msg.flags & 1) {
       if (c == 0)
         return 1;
@@ -3564,16 +3566,12 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
         cm_NetFlags = (cm_NetFlags & ~CM_NET_MASTER) | CM_NET_NOT_MASTER;
       break;
     case CMSYS_CLOCK:
-      k = tb_IsFunctionOff(sv_UpdateClock);
-      if (k == 0)
-        tb_SetFunctionOff(sv_UpdateClock, 1);
+      /* the original switched its clock update off around these writes, which its timer thread ran, and set the
+         update's copy of the clock (ai_TimeCopyRec) too: both are gone (sv.c sv_SetClockOff) */
       ai_Time_rec.year = ((AITIME *)msg.sys.arg)->year;
       ai_Time_rec.sec = ((AITIME *)msg.sys.arg)->sec;
       ai_Time_rec.min = ((AITIME *)msg.sys.arg)->min;
       ai_Time_rec.hour = ((AITIME *)msg.sys.arg)->hour;
-      ai_TimeCopyRec = ai_Time_rec;
-      if (k == 0)
-        tb_SetFunctionOff(sv_UpdateClock, 0);
       break;
     case CMSYS_BUILDING_SCENE:
       b = gm_BuildQuery(1, 1, msg.sys.arg[CMSYS_SCENE_BLD]);

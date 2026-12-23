@@ -1366,7 +1366,7 @@ void ai_MissionCompleteSingle(int id) {
 
 void ai_MissionCompleteSequence(int id) {
   /* the port's GAME_SOLO: single player's sequence on its in-process session too */
-  if (NET_ONLINE() && !GAME_SOLO()) {
+  if (!GAME_SOLO()) {
     if (ai_Chars[ai_PlayerId].netId == ai_MissionPartner)
       ai_MissionCompleteByMode(id);
     else

@@ -57,16 +57,13 @@
 void netrec_Configure(const char *cmd);
 /* nonzero while a recording is being replayed */
 int netrec_Replaying(void);
-/* nonzero unless NOLOCKSTEP: a network game runs in the server's turns, single player on its in-process session
-   (main_GameLoop, net_ConnectSolo); NOLOCKSTEP keeps single player offline on its own clock */
-int netrec_Lockstep(void);
 /* the replayed recording's host: its number of players, 0 for a client (then cm_GameNet holds the recorded game) */
 int netrec_ReplayHost(void);
 
 /* the message layer polls the network (cm_ReceiveMessages, while a connection is open) */
 void netrec_Poll(void);
-/* a wait of the message layer without a connection: the counted ticks run, unless the clock is the network's
-   (a record, a replay, LOCKSTEP: it moves at the syncs alone) */
+/* a wait of the message layer without a connection (before any game: the engine's start, the menus): the counted
+   ticks run, unless the clock is the network's (it moves at the syncs alone) */
 void netrec_Unconnected(void);
 /* a message was received (the record) */
 void netrec_Received(const void *msg);
@@ -77,11 +74,11 @@ void netrec_Sent(const void *msg);
    game, the timer only counts them: tb.c), TB_FRAME_TICKS at most, and runs their simulation steps with those a
    poll owes (tb_Run) */
 void netrec_Pump(void);
-/* The port's LOCKSTEP (docs/zig-server.md), a network game's clock unless NOLOCKSTEP: the time base runs on the
-   game's thread from the connection on, as in a record, and inside the server's turns (from netrec_EnterTurns, the
-   town loaded, on) the game's time is a budget of ticks: each minute's ticks (as many as the wall clock gives it at
-   the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks), and while the server's clock stands
-   (the start, the day end) turns of TURN_TICKS without a minute (CMSYS_TURN_IDLE). The game's
+/* The port's LOCKSTEP (docs/zig-server.md), every game's clock (single player's on its in-process session): the
+   time base runs on the game's thread from the connection on, as in a record, and inside the server's turns (from
+   netrec_EnterTurns, the town loaded, on) the game's time is a budget of ticks: each minute's ticks (as many as the
+   wall clock gives it at the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks), and while the
+   server's clock stands (the start, the day end) turns of TURN_TICKS without a minute (CMSYS_TURN_IDLE). The game's
    frames take the timer's ticks up to the budget (UNPACED, a test's: one each frame), its polls none. The first sync
    that finds the budget used queues CMSYS_TURN_DONE; a frame then waits on the socket for a message, at most
    NR_WAIT_MS so that the frame is still drawn and its input taken (UNPACED: until any message comes); the server
@@ -100,10 +97,9 @@ int netrec_Budgeted(void);
    carry ticks without a minute (CMSYS_TURN_IDLE). The budget begins used up: the first sync's TURN_DONE tells the
    server, which sends the first turn once every game has sent it; the lobby and the loading lie before, outside */
 void netrec_EnterTurns(void);
-/* nonzero while a tick runs its simulation step (tb_Run): in a LOCKSTEP game from the connection on only inside the
-   turns, where every machine takes the same ticks (the lobby and the loading take each machine's own timer's);
-   otherwise (NOLOCKSTEP, offline single player, before the connection) at every tick. Single player on its
-   in-process session is a LOCKSTEP game of one connection (docs/zig-server.md, the in-process transport) */
+/* nonzero while a tick runs its simulation step (tb_Run): from the connection on only inside the turns, where every
+   machine takes the same ticks (the lobby and the loading take each machine's own timer's); before any connection
+   (the engine's start, the menus) at every tick */
 int netrec_SimTicks(void);
 
 /* The port's detector of the polls without a frame (docs/zig-server.md, the fixed sim tick, step 2): a poll inside

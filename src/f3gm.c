@@ -1295,8 +1295,8 @@ void gm_EndDayIncomes(unsigned flags) {
     if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
       ai_lpBuildings[i].loot = 0;
   }
-  if ((flags & 1) && !NET_ONLINE())
-    amt_RecalcTownOffices(); /* online every machine does it in gm_DayIncomesArrived */
+  /* the port's: amt_RecalcTownOffices runs on every machine in gm_DayIncomesArrived, where the original's offline game
+     ran it here */
 }
 /* the port's: the day end's clears of the incomes in a network game, at one place of the message stream. Each machine
    cleared wage, spent198 and the buildings' roundIncome / loot itself, the master after a second of its day steps
@@ -1308,8 +1308,6 @@ void gm_EndDayIncomes(unsigned flags) {
 void gm_SendDayIncomes(void) {
   int q;
 
-  if (!NET_ONLINE())
-    return;
   q = cm_SendExSysMessage(CMSYS_DAY_INCOMES, 0);
   cm_AwaitSlot(q, SV_FRAME_ROUND_WAIT);
 }

@@ -4519,13 +4519,13 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
   cm_ScenePartyRuns = cm_ScenePartyRuns + 1;
   cut_RandSeed(saved);
 }
-/* 0x4e3fe0, switches the scene mode on: stops the clock (tb_SetFunctionOff(sv_UpdateClock, 1)), then pauses the
+/* 0x4e3fe0, switches the scene mode on: stops the clock (sv_SetClockOff), then pauses the
    animation of every character of ch_List whose flags bit 4 (+0x8c) is not set */
 
 int cm_PauseSceneChars(void) {
   CHARACTER **pp;
 
-  tb_SetFunctionOff(sv_UpdateClock, 1);
+  sv_SetClockOff(1);
   for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
     if (*pp != 0 && !((*pp)->flags.bytes.lo & 4))
       ch_PauseAnim(*pp, 1);
@@ -4536,7 +4536,7 @@ int cm_PauseSceneChars(void) {
 int cm_ResumeSceneChars(void) {
   CHARACTER **pp;
 
-  tb_SetFunctionOff(sv_UpdateClock, 0);
+  sv_SetClockOff(0);
   for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
     if (*pp != 0 && ((*pp)->flags.bytes.lo & 4))
       ch_PauseAnim(*pp, 0);

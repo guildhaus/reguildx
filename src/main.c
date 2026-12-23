@@ -316,7 +316,8 @@ void main_ActivateApp(int active) {
       di_AcquireMouse(0);
       di_AcquireKeyboard(0);
       sfx_ReleaseAll();
-      /* the port's: single player pauses on its in-process session too (GAME_SOLO); AUTOPLAY runs on */
+      /* the port's: single player pauses on its in-process session too (GAME_SOLO), the menus without a connection
+         as the original; AUTOPLAY runs on */
       if ((NET_OFFLINE() || GAME_SOLO()) && main_NetStart == 0 && tb_Paused == 0 && main_AutoPlay == 0) {
         tb_Paused = 1;
         main_FocusPaused = 1;
@@ -3137,7 +3138,9 @@ void main_CloseLoadingScreen(void) {
   unsigned mask;
 
   mask = 0x24087;
-  if (NET_OFFLINE() || GAME_SOLO()) /* the port's GAME_SOLO: single player's mask on its in-process session too */
+  /* the port's GAME_SOLO: single player's mask on its in-process session too; a network game whose connection failed
+     (its "no server" end) has none */
+  if (NET_OFFLINE() || GAME_SOLO())
     mask = 0x24086;
   tb_CloseFunction(main_Nothing);
   fade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x1e, 1);
@@ -3224,8 +3227,7 @@ void main_StartGame(void) {
   ai_LeaveGame = 0;
   main_GameEnded = 0;
   cm_SpeedLevel = 2;
-  tb_OpenFunction(sv_UpdateClock, SV_CLOCK_TICKS);
-  tb_SetFunctionOff(sv_UpdateClock, 1);
+  sv_SetClockOff(1);
   he_AgeCarryRecs();
   gv_ClearCrimes();
   ord_ResetStatistics();
@@ -3265,7 +3267,7 @@ void main_EndGame(void) {
   d2_CopyCaption("");
   sv_SetStatusText("");
   d2_CutsceneActive = 1;
-  tb_CloseFunction(sv_UpdateClock);
+  sv_SetClockOff(1);
   cm_SkipEvents = 0;
   evt_UnloadAll();
   if (main_BookObject != 0)
@@ -3359,11 +3361,10 @@ void main_RundenBeginn(void) {
   sprintf(hdr, "main_RundenBeginn(): init round no %i", main_Round);
   for (i = 0; i < 768; i++) {
     ch = &ai_Chars[i];
-    /* the port's GAME_SOLO: single player's round begins for every character on its session too, as offline (online
-       ai_CanAct leaves out the history's characters) */
+    /* the port's GAME_SOLO: single player's round begins for every character on its session too, as the original's
+       offline game (ai_CanAct leaves out the history's characters) */
     if (ch->id != 0xffff && ch->kind >= 1 && ch->kind <= 8 &&
-        (NET_OFFLINE() || GAME_SOLO() ||
-         (ai_CanAct(ch) != 0 && (NET_OFFLINE() || ch->kind != AICHAR_NETPLAYER)))) {
+        (GAME_SOLO() || (ai_CanAct(ch) != 0 && ch->kind != AICHAR_NETPLAYER))) {
       if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_COMPUTER) {
         rec = gm_PlayerRecord(ch);
         k = 0;
@@ -3516,7 +3517,7 @@ void main_EndRound(void) {
   sysmsg.tick = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
   q = cm_SendExSysMessage(CMSYS_WEATHER, &sysmsg);
   cm_AwaitSlot(q, SV_FRAME_ROUND_WAIT);
-  tb_SetFunctionOff(sv_UpdateClock, 1);
+  sv_SetClockOff(1);
   if ((ai_GameFlags & GAME_TUTORIAL) == 0) {
     if (he_FindEvent(1, 0, HE_SIM_UNFALL) == 0) {
       AIMSG msg;
@@ -4667,7 +4668,7 @@ void main_BeginPlayerRound(void) {
   }
   gm_UpdatePlayers();
   ord_AppendStatisticsRound();
-  if ((cm_NetFlags & CM_NET_MASTER) == 0 && NET_ONLINE()) {
+  if ((cm_NetFlags & CM_NET_MASTER) == 0) {
     /* the port's: gm_EndDayIncomes (2) runs when the master's CMSYS_DAY_INCOMES arrives (f3gm.c) */
   } else {
     gv_SendCrimes();
@@ -4730,13 +4731,13 @@ void main_BeginPlayerRound(void) {
       ai_GameOver = 1;
     }
     if (main_GfxOn != 0 && ai_GameOver == 0) {
-      if ((cm_NetFlags & CM_NET_MASTER) == 0 && NET_ONLINE())
+      if ((cm_NetFlags & CM_NET_MASTER) == 0)
         hst_YearlyHistory(0);
       else
         hst_YearlyHistory(1);
     }
   }
-  if ((cm_NetFlags & CM_NET_MASTER) != 0 || NET_OFFLINE())
+  if ((cm_NetFlags & CM_NET_MASTER) != 0)
     main_UpdateFigures();
   snd_AmbientOn = (unsigned char)sv;
 }
@@ -4931,13 +4932,19 @@ void main_GameLoop(int ctl) {
     d2_CloseView(w);
   } else {
     /* the port's: single player connects to a session core of its own, in process, and runs the network game's path
-       (docs/zig-server.md, the in-process transport); NOLOCKSTEP keeps it offline on its own clock. The session ORs
-       in its start flags */
+       (docs/zig-server.md, the in-process transport), where the original ran offline: its sends went straight into
+       its receive list (cm_FlushSendQueue) and its clock was the frames' own (sv_RunFrame's time sends). The session
+       ORs in its start flags. One player: a loaded game keeps the count of the game before (a network game's), by
+       which the AI gates (ai_IsLocalMaster, ai_IsLocalWorker) would share the characters out */
     cm_NetFlags = 0;
-    if (netrec_Lockstep())
-      net_ConnectSolo();
-    else
-      net_Connect(0, 0);
+    ai_NumPlayers = 1;
+    net_ConnectSolo();
+    if (NET_OFFLINE()) {
+      err_Message("main_GameLoop(): no session for single player");
+      ai_GameOver = 1;
+      ai_LeaveGame = 0;
+      return;
+    }
     iv = main_CheckCD();
     if (iv != 1) {
       while (1) {
@@ -5152,7 +5159,7 @@ void main_GameLoop(int ctl) {
           cm_SendExSysMessage(CMSYS_END_ROUND, 0);
           if ((ai_GameFlags & GAME_NETWORK) != 0)
             sv_NetworkSyncWait(0x67fff);
-        } else if (NET_ONLINE()) {
+        } else {
           /* the port's: single player's session takes the loaded game's clock and starts it at its END_ROUND, as a
              network game's server reads the clock from the save and waits for every END_ROUND */
           clk.time = ai_Time_rec;
@@ -5162,8 +5169,7 @@ void main_GameLoop(int ctl) {
       }
       if ((ai_GameFlags & GAME_LOADED) == 0) {
         cm_BeginSendGroup();
-        if ((ai_GameFlags & GAME_SINGLE) != 0 ||
-            (NET_ONLINE() && (cm_NetFlags & CM_NET_MASTER) != 0)) {
+        if ((ai_GameFlags & GAME_SINGLE) != 0 || (cm_NetFlags & CM_NET_MASTER) != 0) {
           he_PostEvent3a();
           he_PostEvent3b();
           he_PostEventA6();
@@ -5215,7 +5221,7 @@ void main_GameLoop(int ctl) {
       ai_GameFrame();
       if (ai_GameOver == 0) {
         /* the rest of the day in half hours to 23:00, then the report */
-        tb_SetFunctionOff(sv_UpdateClock, 1);
+        sv_SetClockOff(1);
         if ((ai_GameFlags & GAME_SINGLE) == 0) {
           ck = ai_Time_rec;
           while (ck.hour < 0x17) {
@@ -5236,7 +5242,7 @@ void main_GameLoop(int ctl) {
          its server's next minute; the session's clock follows the times sent */
       if (GAME_SOLO()) {
         /* alone: the night to 23:00, then the next day 6:00 */
-        tb_SetFunctionOff(sv_UpdateClock, 1);
+        sv_SetClockOff(1);
         night = ai_Time_rec;
         while (night.hour < 0x17) {
           gm_AddTime(&night, 0, 0x1e, 0);
@@ -5246,9 +5252,9 @@ void main_GameLoop(int ctl) {
         gm_AddTime(&night, 0x18, 0, 0);
         gm_SetTime(&night, 6, 0, 0);
         cm_SendTime(&night);
-        tb_SetFunctionOff(sv_UpdateClock, 0);
+        sv_SetClockOff(0);
       }
-      if ((cm_NetFlags & CM_NET_MASTER) != 0 || NET_OFFLINE()) {
+      if ((cm_NetFlags & CM_NET_MASTER) != 0) {
         /* the office elections: a party (kind 1) of every player (the host the kind 6 one) */
         if (amt_CheckOfficeColumns() != 0) {
           memset(&party, 0, sizeof(party));
@@ -5783,7 +5789,7 @@ RECT sv_ViewRect = {
     0, 0, 694,
     600}; /* 0x6248a4, the game view rectangle (sv.h names its fields sv_ViewRectLeft .. sv_ViewRectBottom) */
 int main_ClockScale =
-    100; /* 0x6248b4, the scale sv_UpdateClock multiplies the speed setting by to get the game seconds of one clock update ((speed * 0.00625 + 0.5) * this) */
+    100; /* 0x6248b4, a clock update's game seconds: (speed * 0.00625 + 0.5) * this (sv_ClockSeconds) */
 char main_CitiesDir[128] =
     "gamedata/cities"; /* 0x6248b8, the folder of the city files (.CTY / .NET / .INI / standard.scr): the original passes this buffer, not a literal (init_StartNetworkGame, init_LoadCityINI, main_StartCityGame, main_HostNetworkGame, main_Menue, main_ChooseCity, main_GameLoop) */
 int main_MessageBox =
@@ -5943,8 +5949,6 @@ struct SBBANK *
     main_BankWind; /* 0x75e630, the wind sample bank (sb_LoadSampleBank "natur\wind.sbf" at the game start) */
 unsigned int
     ai_nSeedMission; /* 0x75e120, the random seed of the missions (as mission.h) */
-AITIME
-ai_TimeCopyRec; /* 0x75e130, the clock copy 0x75e130..0x75e13e (14 bytes, written whole by cm.c / sv.c) */
 int ai_Rivals[7]; /* 0x75e160 .. */
 char ai_OptionsFileArray
     [288]; /* 0x75e480, the INI the options are read from and written to */

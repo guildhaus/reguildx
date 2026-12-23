@@ -2321,7 +2321,7 @@ void amt_CalcZuenfte(unsigned int kind) {
   amt_FillTownOffice(kind, 0);
 }
 /* the port's: the town offices recalculated while the event HE_VERZOEGERUNG runs, in place, once on every machine at
-   the day end's ordered step (gm_DayIncomesArrived; offline gm_EndDayIncomes). The original did it inside
+   the day end's ordered step (gm_DayIncomesArrived). The original did it inside
    amt_HasTownObject, each income query, and sent the result: on every machine at its own day end (the master's
    outside the message order), for every character (the office changed only when the message came back, so each
    call sent it again) and whenever a player opened the income panel */

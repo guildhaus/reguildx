@@ -111,7 +111,6 @@ void d2_ReleaseFade(struct D2FADE *f); /* 0x476860, d2.h */ /* 0x476860 */
    gv.h conflicts in; the types match the canonical prototypes) */
 struct CHARACTER;
 int ch_PlaceOnGround(struct CHARACTER *ch, int force); /* 0x404a80, ch.h */
-int tb_SetFunctionOff(void (*proc)(void), int off);    /* 0x42ea10, tb.h */
 void d2_ClearScreen(void);                             /* 0x46e990, d2.h */
 void d2_ShowPicture(int pic);                          /* 0x46cfd0, d2.c */
 int d2_ClearSurface(struct D2SURF *surf);              /* 0x4796c0, gfx.c */
@@ -552,8 +551,8 @@ void init_LoadObjectScene(int n) {
 #endif
     cb = sv_SceneLoadProgress;
   }
-  if ((ai_GameFlags & GAME_SINGLE) != 0 && tb_IsFunctionOff(sv_UpdateClock) == 0) {
-    tb_SetFunctionOff(sv_UpdateClock, 1);
+  if ((ai_GameFlags & GAME_SINGLE) != 0 && sv_IsClockOff() == 0) {
+    sv_SetClockOff(1);
     changed = 1;
   }
   if (init_ObjectUniverse[n] == -1) {
@@ -572,7 +571,7 @@ void init_LoadObjectScene(int n) {
       d3if_SelectScene(save, 0);
     }
     if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
-      tb_SetFunctionOff(sv_UpdateClock, 0);
+      sv_SetClockOff(0);
     return;
   } else if (d3_Scenes_afa5[init_ObjectUniverse[n]].dirty != 0) {
     uni = init_ObjectUniverse[n];
@@ -613,7 +612,7 @@ void init_LoadObjectScene(int n) {
     }
   }
   if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
-    tb_SetFunctionOff(sv_UpdateClock, 0);
+    sv_SetClockOff(0);
 }
 /* 0x50dba0, the name of the building kind k into out ("FRIEDHOF" for the type 0x1d, "ZIGEUNERLAGER" for 0x1f, else the prototype's name; that copy is a byte loop over the source with the destination as an offset from it, not strcpy's two-pointer form) */
 
@@ -667,8 +666,8 @@ void init_LoadBuildingScene(int k) {
   save = d3_CurrentScene;
   cb = 0;
   changed = 0;
-  if ((ai_GameFlags & GAME_SINGLE) != 0 && tb_IsFunctionOff(sv_UpdateClock) == 0) {
-    tb_SetFunctionOff(sv_UpdateClock, 1);
+  if ((ai_GameFlags & GAME_SINGLE) != 0 && sv_IsClockOff() == 0) {
+    sv_SetClockOff(1);
     changed = 1;
   }
   slot = init_BuildingUniverse + ai_BTypesPtr[k].kind;
@@ -710,13 +709,13 @@ void init_LoadBuildingScene(int k) {
       *slot = uni;
       d3if_SelectScene(save, 0);
       if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
-        tb_SetFunctionOff(sv_UpdateClock, 0);
+        sv_SetClockOff(0);
       return;
     }
   } else {
     if (d3_Scenes_afa5[*slot].dirty == 0) {
       if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
-        tb_SetFunctionOff(sv_UpdateClock, 0);
+        sv_SetClockOff(0);
       return;
     }
     if (ai_GameState != 0 && !(ai_FrameWait > 0)) {
@@ -776,7 +775,7 @@ void init_LoadBuildingScene(int k) {
     }
   }
   if ((ai_GameFlags & GAME_SINGLE) != 0 && changed)
-    tb_SetFunctionOff(sv_UpdateClock, 0);
+    sv_SetClockOff(0);
 }
 /* 0x50e0d0, the start of a new game: the first 16 character records are opened in the game - every occupied
    record of the kinds 0 .. 4 gets a start purse (the field INIT_FIELD_MONEY: rand() & 0xffff + 10 through the

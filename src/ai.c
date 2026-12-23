@@ -171,13 +171,10 @@ int ai_WorksForMaster(AICHAR *c) {
 int ai_IsLocalMaster(AICHAR *c) {
   if (!ai_WorksForMaster(c))
     return 0;
-  if (ai_NumPlayers) {
-    if (NET_ONLINE()) {
-      if (c->netId % ai_NumPlayers != ai_NetPlayer)
-        return 0;
-    } else if (c->netId % ai_NumPlayers != ai_CurrentPlayer)
-      return 0;
-  }
+  /* the original's offline game took ai_CurrentPlayer's share, the player whose turn it was on one PC (a hotseat
+     the menus never start: single player has one player) */
+  if (ai_NumPlayers && c->netId % ai_NumPlayers != ai_NetPlayer)
+    return 0;
   return 1;
 }
 /* 0x47ddf0, looks for a partner (a character that suits this one) and sends the messages about it; returns
@@ -440,8 +437,7 @@ void ai_UpdateCharacters(void) {
 /* 0x47e7f0, the character can act now (this machine runs it, and no flag 0x3000) */
 
 int ai_CanAct(AICHAR *c) {
-  if ((NET_OFFLINE() || c->kind == AICHAR_PLAYER ||
-       c->netId % ai_NumPlayers == ai_NetPlayer) &&
+  if ((c->kind == AICHAR_PLAYER || c->netId % ai_NumPlayers == ai_NetPlayer) &&
       (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0)
     return 1;
   return 0;
@@ -458,7 +454,7 @@ int ai_IsLocalWorker(AICHAR *c) {
   o = c;
   if (c->bld != 0 && (id = c->bld->owner) != 0xffff)
     o = &ai_Chars[id];
-  if (NET_ONLINE() && o->netId % ai_NumPlayers != ai_NetPlayer)
+  if (o->netId % ai_NumPlayers != ai_NetPlayer)
     return 0;
   return 1;
 }
@@ -479,8 +475,7 @@ int ai_IsLocalJob(AICHAR *c) {
     return 0;
   if (ai_Chars[id].kind == AICHAR_NETPLAYER)
     return 0;
-  if (NET_ONLINE() && ai_Chars[id].kind != AICHAR_PLAYER &&
-      ai_Chars[id].netId % ai_NumPlayers != ai_NetPlayer)
+  if (ai_Chars[id].kind != AICHAR_PLAYER && ai_Chars[id].netId % ai_NumPlayers != ai_NetPlayer)
     return 0;
   return 1;
 }

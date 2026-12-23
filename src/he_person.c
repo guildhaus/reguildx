@@ -4056,7 +4056,7 @@ static void he_SendProtectionAnswer(AIJOB *p, int answer, AITIME *due) {
    amount and the building, their order by the language) and gives the answer three hours; stage 1 frees it when
    that is over, else waits for a button: 0 pays (the event 0x62 goes on in stage 3 with the answer 1, the
    building gets the flag 0x100 at +0x5a, its owner pays the collector, the collector's home building counts the
-   money), 1 refuses (the answer 0); the answer's time is now (offline: 6:00 of today) */
+   money), 1 refuses (the answer 0); the answer's time is now */
 
 void he_RunProtectionAsk(AIJOB *e) {
   AIJOB *p;
@@ -4105,11 +4105,8 @@ void he_RunProtectionAsk(AIJOB *e) {
     }
     if (gfx_ClickedForm != e->slot->win || d2_ClickId == -1)
       return;
+    /* the original's offline game answered at 6:00 of today */
     now = ai_Time_rec;
-    if (NET_OFFLINE()) {
-      now.hour = 6;
-      now.min = 0;
-    }
     if (d2_ClickId == D2CLICK_TEXT) {
       e->stage = 3;
       he_SendProtectionAnswer(p, 1, &now);

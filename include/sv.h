@@ -237,13 +237,18 @@ int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
 #define SV_FRAME_ROUND_WAIT (SV_FRAME_ROUND | SV_FRAME_SYNC)
 /* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
 void sv_SimTick(void);
-void sv_UpdateClock(void);                                      /* 0x5315c0 */
-/* the ticks between two of single player's clock updates (main_StartGame's tb_OpenFunction of sv_UpdateClock) */
+/* the port's: single player's clock switched off (a scene, a cutscene, the day end) or on, where the original
+   switched its clock update sv_UpdateClock (0x5315c0) in the time base; off from main_StartGame on until the game
+   starts it (sv.c) */
+void sv_SetClockOff(int off);
+int sv_IsClockOff(void);
+/* the ticks between two of single player's clock updates (the original's tb_OpenFunction of sv_UpdateClock in
+   main_StartGame) */
 #define SV_CLOCK_TICKS 0x47
 /* the port's: the game seconds one clock update adds at the current speed (sv_UpdateClock's step) */
 int sv_ClockSeconds(void);
-/* the port's: nonzero while single player's clock runs (sv_UpdateClock switched on, before 23:00 but in the
-   tutorial); netrec.c reports it to single player's session, whose minutes follow it */
+/* the port's: nonzero while single player's clock runs (switched on, before 23:00 but in the tutorial); netrec.c
+   reports it to single player's session, whose minutes follow it */
 int sv_ClockRunning(void);
 
 extern const int sv_PhaseMinutes[24]; /* 0x5eeab8 */

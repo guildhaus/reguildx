@@ -109,7 +109,7 @@ extern int (*cm_Handlers[0x6a])(
    it alone */
 #define cm_IsIssuer(s) ((s) != 0)
 /* the port's gate of seam B for the day end's steps every machine runs: this machine is the day's master
-   (CM_NET_MASTER), or plays offline */
+   (CM_NET_MASTER; single player's session makes its one machine the master) */
 int cm_IsDayMaster(void);
 extern int (*cm_Checks[0x6a])(
     G17MSG *m); /* 0x60bf40, the check of each type (groups 5..6) */
@@ -240,10 +240,9 @@ int cm_SendGroupState(void);              /* 0x4c3b50 */
 /* The port's waits for an answer to this machine's own messages (docs/zig-server.md, the fixed sim tick, step 2):
    inside the server's turns (netrec_Budgeted) each step is a frame with the given mask and the network
    (sv_RunFrame(0, mask | SV_FRAME_NET), the original's own idiom: cabinet.c waits with SV_FRAME_WAIT's frames), so
-   that every tick the wait takes runs its steps in a frame and the next turn runs as it comes; outside them (single
-   player, NOLOCKSTEP, a LOCKSTEP game's lobby and loading) a poll, sv_PumpNet, as the original's loops. A frame of
-   the wait registers no screen, so it never ends one: like the original's frame waits, the wait goes on until the
-   answer is in. */
+   that every tick the wait takes runs its steps in a frame and the next turn runs as it comes; outside them (the
+   lobby, the loading) a poll, sv_PumpNet, as the original's loops. A frame of the wait registers no screen, so it
+   never ends one: like the original's frame waits, the wait goes on until the answer is in. */
 void cm_AwaitStep(unsigned mask);
 /* until slot h's answer is in: its state then (CM_SLOT_DONE, CM_SLOT_REFUSED; CM_SLOT_NONE at once for no slot) */
 int cm_AwaitSlot(int h, unsigned mask);
@@ -515,7 +514,6 @@ extern int cm_RequestedSaveSlot;    /* 0x6f25c8 */
 extern char cm_RequestedSaveName[]; /* 0x6f25d0 */
 extern unsigned int
     ai_nSeedMission; /* 0x75e120, the random seed of the missions (as mission.h) */
-extern AITIME ai_TimeCopyRec;   /* 0x75e130, the clock copy */
 extern int cm_SaveAcks[][2]; /* 0x76fa20 */
 extern int ai_Evidence
     [0x800]

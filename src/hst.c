@@ -2795,7 +2795,7 @@ void hst_LastYearCmdDialog(int cmd) {
 void hst_YearlyHistory(int cmd) {
   int msg[CMSYS_ARGS];
 
-  if ((cm_NetFlags & CM_NET_MASTER) || NET_OFFLINE()) {
+  if (cm_NetFlags & CM_NET_MASTER) {
     msg[0] = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
     cm_SendExSysMessage(CMSYS_SEED, msg);
   }

@@ -2657,7 +2657,7 @@ void ai_GameFrame(void) {
   }
   snd_StartMarketAmbience();
   mode = 0;
-  tb_SetFunctionOff(sv_UpdateClock, 0);
+  sv_SetClockOff(0);
   while (sv_RunFrame(ai_GameFrame, 0x67fff) != 0) {
     sv_FrameBase = sv_FrameDepth;
     if (ai_Chars[ai_PlayerId].heldRounds > 0)

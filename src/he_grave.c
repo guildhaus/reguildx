@@ -1807,8 +1807,6 @@ void he_AllocGraveyardWorkers(AIJOB *e) {
    flags1b4, kept by the machine that runs the worker, ai_IsLocalWorker) and every machine sent the theft, so the
    graveyard was robbed once per machine. Now the machine of the owner's share does, an unowned one the master's */
 static int he_GraveyardRunsHere(AIBLD *b) {
-  if (!NET_ONLINE())
-    return 1;
   if (b->owner == 0xffff)
     return (cm_NetFlags & CM_NET_MASTER) != 0;
   return ai_Chars[b->owner].netId % ai_NumPlayers == ai_NetPlayer;

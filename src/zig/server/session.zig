@@ -79,10 +79,10 @@ pub const Slot = u8;
 pub const announce_ms = 3000;
 /// srv_Main's Sleep between the start check and the net flags (divided by the TIMESCALE)
 pub const start_pause_ms = 2000;
-/// srv_Main's Sleep per iteration (divided by the TIMESCALE in the game loop)
+/// srv_Main's Sleep per iteration (divided by the TIMESCALE in the upload's and fan-out's loops)
 pub const loop_ms = 15;
-/// the game loop's sleep under LOCKSTEP: the minutes come as fast as the games acknowledge them
-pub const lockstep_loop_ms = 1;
+/// the game loop's sleep: the port's turns come as fast as the games acknowledge them (LOCKSTEP)
+pub const game_loop_ms = 1;
 /// the game's upload and fan-out loops sleep only every this many iterations
 pub const pace_every = 16;
 
@@ -139,12 +139,11 @@ pub const Flags = packed struct(u32) {
     }
 };
 
-/// How the clock goes: timescale is the port's TIMESCALE (1: real time); lockstep the port's LOCKSTEP, a minute once
-/// every connection has acknowledged the last one (docs/zig-server.md); paced (not the port's UNPACED) a lockstep
-/// minute also not before its wall time (speed tick / timescale) has passed since the last
+/// How the clock goes, the port's LOCKSTEP (docs/zig-server.md): a turn once every connection has acknowledged the
+/// last one; paced (not the port's UNPACED) also not before its wall time (its ticks' share of the speed tick, over
+/// timescale, the port's TIMESCALE: 1 real time) has passed
 pub const Pace = struct {
     timescale: u32 = 1,
-    lockstep: bool = false,
     paced: bool = true,
 };
 
@@ -280,7 +279,6 @@ pub const Session = struct {
     hdr: NetHdr,
     max_conns: u32,
     timescale: u32,
-    lockstep: bool,
     paced: bool,
     phase: Phase = .lobby,
     next_id: i32 = 0,
@@ -316,7 +314,6 @@ pub const Session = struct {
             .hdr = hdr,
             .max_conns = 2,
             .timescale = @max(clock_pace.timescale, 1),
-            .lockstep = clock_pace.lockstep,
             .paced = clock_pace.paced,
         };
         if (hdr.version == NetHdr.version_new or hdr.version == NetHdr.version_saved) {
@@ -337,7 +334,7 @@ pub const Session = struct {
         hdr.version = NetHdr.version_new;
         hdr.size = @sizeOf(NetHdr);
         hdr.players = 1;
-        var s = try init(gpa, hdr, .{ .timescale = clock_pace.timescale, .lockstep = true, .paced = clock_pace.paced });
+        var s = try init(gpa, hdr, clock_pace);
         s.solo = .{};
         try s.trace("single player: in process, the turns {s}", .{if (s.paced) "paced" else "unpaced"});
         return s;
@@ -582,7 +579,7 @@ pub const Session = struct {
     }
 
     fn gameStep(s: *Session, now: u64) Allocator.Error!bool {
-        s.out.sleep_ms = if (s.lockstep) lockstep_loop_ms else loop_ms / s.timescale;
+        s.out.sleep_ms = game_loop_ms;
         if (!s.ready) try s.traceChanges(&s.traced_game, "game");
         const wait = s.anyConn("sync", true) and s.anyConn("sync", false);
         if (!wait) for (s.conns[0..conn_count], 0..) |*c, i| {
@@ -592,13 +589,6 @@ pub const Session = struct {
                 try s.push(@intCast(i), &m);
             }
         };
-        if (!s.lockstep) {
-            if (!s.ready) {
-                if (!wait and !s.anyConn("lobby_ready", false)) try s.startClock(now);
-            } else if (!wait and s.next_clock <= now) {
-                try s.tick(now);
-            }
-        }
         try s.receiveAll();
         try s.relay();
         // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is released
@@ -611,7 +601,7 @@ pub const Session = struct {
             if (!complete and !s.anyConn("turn_done", false)) try s.soloTurn(now);
             return false;
         }
-        if (s.lockstep and !complete and !s.anyConn("turn_done", false) and (!s.paced or s.next_clock <= now)) {
+        if (!complete and !s.anyConn("turn_done", false) and (!s.paced or s.next_clock <= now)) {
             if (s.ready) {
                 if (s.minute.sent < s.minute.turns) try s.turn() else try s.tick(now);
             } else if (!s.anyConn("sync", true) and !s.anyConn("lobby_ready", false)) {
@@ -681,10 +671,6 @@ pub const Session = struct {
         for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
         try s.sendMinute(true);
         const minute = s.speed_tick / s.timescale;
-        if (!s.lockstep) {
-            s.next_clock += minute;
-            return;
-        }
         // the day end's minute has a turn without a minute: the day end runs in such turns until the ready gate
         if (!s.ready) {
             s.idle_turns = 0;
@@ -1498,7 +1484,7 @@ const Test = struct {
     /// first TURN_DONE, its town loaded
     fn running(t: *Test, n: usize) !void {
         try t.inGame(n, &saveGame(save.newest, 1, 10, 0));
-        if (t.s.lockstep) for (0..n) |i| try t.send(@intCast(i), sysMsg(.turn_done, 0));
+        for (0..n) |i| try t.send(@intCast(i), sysMsg(.turn_done, 0));
         try t.step();
         try testing.expect(t.s.ready);
         t.drain();
@@ -2023,52 +2009,15 @@ test "loading: the start flag once every connection sent a message, which is rel
     _ = try t.next(0, .chat);
 }
 
-test "the ready gate: the clock starts at the step after every connection's END_ROUND, a minute at once" {
-    var t = try Test.init(2);
-    defer t.deinit();
-    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
-    try testing.expect(!t.s.ready);
-    try t.step();
-    try testing.expect(t.s.ready);
-    const m = try t.next(0, .time);
-    try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 1, .sec = 0 }, m.peek(Time).*);
-    try testing.expectEqual(frame.unsequenced, m.idx);
-    _ = try t.next(1, .time);
-    try testing.expect(t.traced("all ready, the clock starts"));
-}
-
-test "ticks: a minute every speed tick / TIMESCALE ms, at most one a step" {
-    var t = try Test.init(2);
-    defer t.deinit();
-    try t.running(2);
-    const tick_ms = frame.speed_ticks[frame.speed_default];
-    t.now += tick_ms - 2 * loop_ms;
-    try t.step();
-    try t.nothing(0);
-    t.now += 10 * tick_ms;
-    try t.step();
-    _ = try t.next(0, .time);
-    try t.nothing(0);
-    try t.step();
-    _ = try t.next(0, .time);
-    try t.nothing(0);
-    t.s.timescale = 5;
-    t.s.next_clock = t.now + loop_ms;
-    try t.step();
-    _ = try t.next(0, .time);
-    try testing.expectEqual(t.now + tick_ms / 5, t.s.next_clock);
-}
-
 test "LOCKSTEP (UNPACED): a turn once every connection's TURN_DONE is in, at the step's end; none is relayed" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
     t.now += 10 * frame.speed_ticks[0];
     try t.step();
     try t.nothing(0);
-    try testing.expectEqual(lockstep_loop_ms, t.s.out.sleep_ms);
+    try testing.expectEqual(game_loop_ms, t.s.out.sleep_ms);
     try t.send(0, sysMsg(.turn_done, 0));
     try t.step();
     try t.nothing(0);
@@ -2089,7 +2038,6 @@ test "LOCKSTEP (UNPACED): a turn once every connection's TURN_DONE is in, at the
 test "LOCKSTEP (UNPACED): a minute's ticks spread over its turns, the remainder carried; then the next minute" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
     try t.send(1, sysMsg(.speed, 0));
@@ -2120,7 +2068,6 @@ test "LOCKSTEP (UNPACED): a minute's ticks spread over its turns, the remainder 
 test "LOCKSTEP (UNPACED): a complete SYNC barrier keeps the clock until its release, before the turn" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
     try t.send(0, sysMsg(.sync, 0));
@@ -2138,7 +2085,6 @@ test "LOCKSTEP (UNPACED): a complete SYNC barrier keeps the clock until its rele
 test "LOCKSTEP (UNPACED): a SYNC barrier still waiting keeps no turn: the missing sync may need one" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
     // game 0 waits at a scene party's sync; game 1 answers its notice only once a turn ran it
@@ -2166,7 +2112,6 @@ test "LOCKSTEP (UNPACED): a SYNC barrier still waiting keeps no turn: the missin
 test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed connection holds nothing" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
     try t.send(0, client(.group_begin));
@@ -2190,7 +2135,6 @@ test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed conne
 test "LOCKSTEP (UNPACED): no turn before every game's first TURN_DONE (its town loaded); then the ready gate" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.paced = false;
     try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
     try t.step();
@@ -2202,22 +2146,30 @@ test "LOCKSTEP (UNPACED): no turn before every game's first TURN_DONE (its town 
     try t.send(1, sysMsg(.turn_done, 0));
     try t.step();
     try testing.expect(t.s.ready);
-    _ = try t.next(0, .time);
+    try testing.expect(t.traced("all ready, the clock starts"));
+    const m = try t.next(0, .time);
+    try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 1, .sec = 0 }, m.peek(Time).*);
+    try testing.expectEqual(frame.unsequenced, m.idx);
     try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+    _ = try t.next(1, .time);
 }
 
 test "LOCKSTEP (UNPACED): the day end runs in turns without a minute until the ready gate starts the next" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
     t.s.clock = .{ .year = 3, .hour = 22, .min = 59, .sec = 0 };
     while (t.s.minute.sent < t.s.minute.turns) try t.turnDone(2);
     t.drain();
     try t.turnDone(2);
-    _ = try t.next(0, .time);
-    try testing.expectEqual(@backingInt(frame.Sys.day_end), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    for (0..2) |i| {
+        try testing.expectEqual(day_end_hour, (try t.next(@intCast(i), .time)).peek(Time).hour);
+        const d = (try t.next(@intCast(i), .sys)).peek(frame.SysMsg);
+        try testing.expectEqual(@backingInt(frame.Sys.day_end), d.kind);
+        try testing.expectEqual(@intFromBool(i == 0), d.arg[0]);
+    }
+    try testing.expectEqual(Time{ .year = 4, .hour = day_start_hour, .min = 0, .sec = 0 }, t.s.clock);
     for (0..3) |k| {
         if (k > 0) try t.turnDone(2);
         const turn = try t.nextTurn(0);
@@ -2252,7 +2204,6 @@ test "LOCKSTEP (UNPACED): the day end runs in turns without a minute until the r
 test "LOCKSTEP paced: a turn without a minute every turn's ticks of wall time, not caught up when late" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.timescale = 5;
     try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
     t.s.conns[0].flags.lobby_ready = false;
@@ -2281,7 +2232,6 @@ test "LOCKSTEP paced: a turn without a minute every turn's ticks of wall time, n
 test "LOCKSTEP paced: a turn once every TURN_DONE is in and its wall time has passed, whichever is later" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     t.s.timescale = 5;
     try t.running(2);
     const due = t.s.next_clock;
@@ -2312,7 +2262,6 @@ test "LOCKSTEP paced: a turn once every TURN_DONE is in and its wall time has pa
 test "LOCKSTEP paced: on time, the turns and minutes keep their schedule; the speed sets the next one's length" {
     var t = try Test.init(2);
     defer t.deinit();
-    t.s.lockstep = true;
     try t.running(2);
     const start = t.s.minute.start;
     const ms = frame.speed_ticks[frame.speed_default];
@@ -2341,35 +2290,6 @@ test "the speed: CMSYS_SPEED's level, clamped at both ends" {
     }
 }
 
-test "the day end at 23:00: DAY_END, master to the first connection, the wait for END_ROUND, the next year 6:00" {
-    var t = try Test.init(2);
-    defer t.deinit();
-    try t.running(2);
-    t.s.clock = .{ .year = 3, .hour = 22, .min = 59, .sec = 0 };
-    t.now = t.s.next_clock;
-    try t.step();
-    try testing.expectEqual(23, (try t.next(0, .time)).peek(Time).hour);
-    _ = try t.next(1, .time);
-    for (0..2) |i| {
-        const d = (try t.next(@intCast(i), .sys)).peek(frame.SysMsg);
-        try testing.expectEqual(@backingInt(frame.Sys.day_end), d.kind);
-        try testing.expectEqual(@intFromBool(i == 0), d.arg[0]);
-    }
-    try testing.expect(!t.s.ready);
-    try testing.expectEqual(Time{ .year = 4, .hour = day_start_hour, .min = 0, .sec = 0 }, t.s.clock);
-    t.now += 10 * frame.speed_ticks[0];
-    try t.send(0, sysMsg(.end_round, 0));
-    try t.step();
-    try t.step();
-    t.drain();
-    try t.step();
-    try t.nothing(0);
-    try t.send(1, sysMsg(.end_round, 0));
-    try t.step();
-    try t.step();
-    try testing.expect(t.s.ready);
-}
-
 test "the SYNC barrier: each sync held until every connection's is in, released at the next step to its sender" {
     var t = try Test.init(2);
     defer t.deinit();
@@ -2381,7 +2301,6 @@ test "the SYNC barrier: each sync held until every connection's is in, released 
     try t.nothing(0);
     try t.nothing(1);
     try testing.expect(t.s.conns[0].flags.sync);
-    t.now += 10 * frame.speed_ticks[0];
     try t.step();
     try t.nothing(0);
     try t.send(1, sysMsg(.sync, 0));
@@ -2391,27 +2310,9 @@ test "the SYNC barrier: each sync held until every connection's is in, released 
     const m = try t.next(0, .sys);
     try testing.expectEqual(41, m.idx);
     try testing.expectEqual(frame.sys_sync_len, m.size);
-    _ = try t.next(0, .time);
+    try t.nothing(0);
     _ = try t.next(1, .sys);
     try testing.expect(!t.s.conns[0].flags.sync);
-}
-
-test "a step's order: the barrier, the tick, then the relay of what arrived" {
-    var t = try Test.init(2);
-    defer t.deinit();
-    try t.running(2);
-    try t.send(0, sysMsg(.sync, 0));
-    try t.send(1, sysMsg(.sync, 0));
-    try t.send(0, client(.chat));
-    t.now = t.s.next_clock;
-    try t.step();
-    _ = try t.next(0, .time);
-    _ = try t.next(0, .chat);
-    try t.nothing(0);
-    t.now = t.s.next_clock;
-    try t.step();
-    _ = try t.next(0, .sys);
-    _ = try t.next(0, .time);
 }
 
 test "a group waits until its end is in, then goes on whole; a stray end goes on alone" {
@@ -2492,8 +2393,8 @@ test "a size other than its type's closes that connection alone" {
     try testing.expectEqual(0xab, r.data[0]);
     try testing.expectEqual(Phase.game, t.s.phase);
     t.now = t.s.next_clock;
-    try t.step();
-    _ = try t.next(0, .time);
+    try t.turnDone(1);
+    _ = try t.nextTurn(0);
 }
 
 test "a closed peer closes that connection alone, the game goes on without it" {

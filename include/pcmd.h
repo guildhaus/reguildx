@@ -5,8 +5,8 @@
    (cm_ExSysMessage -> pcmd_Arrived), in the server's one order of messages, from the message and its own state. A
    command applies only to what its issuer may change (its rule in its file in cmd/).
 
-   The issuing machine applies nothing before its own message comes back (the relay echoes a sender's messages;
-   offline cm_FlushSendQueue puts them straight into the receive list, so a single player game takes the same path).
+   The issuing machine applies nothing before its own message comes back (the relay echoes a sender's messages,
+   single player's in-process session too).
    An issuing function returns the send slot (cm_QueueSend): the interface can wait for it (cm_GetSlotState) and
    shows the new state once the slot is no longer pending. */
 #ifndef PCMD_H

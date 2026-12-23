@@ -34,7 +34,7 @@ static unsigned int nr_Polls; /* the polls since the connection (cm_ReceiveMessa
 
 static int nr_Begun;              /* the connection is there (its first send or poll) */
 static int nr_Seeded;             /* rand() was seeded with nr_LocalSeed then (netrec_Clock) */
-static int nr_Clocked;            /* the time base runs on the game's thread, by the recording or LOCKSTEP */
+static int nr_Clocked;            /* the time base runs on the game's thread: from the connection to its close */
 static unsigned int nr_LocalSeed; /* this copy's seed of rand() */
 static unsigned int nr_Clock[NR_CLOCKS];
 static unsigned int nr_Syncs;     /* the points where the game's thread took the timer's ticks (nr_Sync) */
@@ -48,7 +48,6 @@ static void nr_ProfNote(void); /* the port's fast replay's profile */
 #define NR_CATCHUP_MS 250
 #define NR_CATCHUP_TICKS (NR_CATCHUP_MS / TB_TICK_MS)
 
-static int nr_Lockstep = 1; /* NOLOCKSTEP: the server's wall clock */
 static int nr_Paced = 1;    /* UNPACED: a frame takes a tick whenever the budget has one, not by the timer */
 static int nr_FrameSleep;   /* FRAMESLEEP=<ms> (netrec.h) */
 static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
@@ -61,11 +60,11 @@ static int nr_SoloClock[CMSYS_SOLO_CLOCK_DAY_END + 1];
 static int nr_SoloClockSent;
 
 /* nonzero while the turns run are used up: a frame then takes no tick and polls the network */
-int netrec_Waiting(void) { return nr_Lockstep && nr_Budgeted && tb_Calls - nr_BudgetEnd >= 0; }
+int netrec_Waiting(void) { return nr_Budgeted && tb_Calls - nr_BudgetEnd >= 0; }
 
-int netrec_Budgeted(void) { return nr_Lockstep && nr_Budgeted; }
+int netrec_Budgeted(void) { return nr_Budgeted; }
 
-int netrec_SimTicks(void) { return !(nr_Lockstep && nr_Clocked) || nr_Budgeted; }
+int netrec_SimTicks(void) { return !nr_Clocked || nr_Budgeted; }
 
 /* ---- the detector of the polls without a frame inside the turns (netrec.h) ------------------------------------ */
 
@@ -154,7 +153,7 @@ static int nr_TurnEndFrom(const G17MSG *m) {
 }
 
 int netrec_Held(const void *msg) {
-  if (!nr_Lockstep || !nr_Budgeted)
+  if (!nr_Budgeted)
     return 0;
   return !netrec_Waiting() || !nr_TurnEndFrom(msg);
 }
@@ -162,7 +161,7 @@ int netrec_Held(const void *msg) {
 void netrec_Run(const void *msg) {
   const G17MSG *m = msg;
 
-  if (!nr_Lockstep || m->type != CMMSG_SYS)
+  if (m->type != CMMSG_SYS)
     return;
   if (m->data[0] == CMSYS_TURN) {
     nr_BudgetEnd += m->sys.arg[CMSYS_TURN_TICKS];
@@ -177,7 +176,7 @@ void netrec_Run(const void *msg) {
 /* the budget begins used up: the first sync queues the TURN_DONE that tells the server this machine has its town,
    and every message after it waits for the first turn */
 void netrec_EnterTurns(void) {
-  if (!nr_Lockstep || !nr_Clocked || nr_Budgeted)
+  if (!nr_Clocked || nr_Budgeted)
     return;
   nr_Budgeted = 1;
   nr_BudgetEnd = tb_Calls;
@@ -616,40 +615,33 @@ static void nr_ProfNote(void) {
 }
 
 /* the connection is there (its first send or poll; the same point in a recording and its replay): rand() is
-   seeded for this copy, and a record, a replay or LOCKSTEP takes over the time base. rand() is the game thread's local
-   generator: what this copy decides alone (its own characters' AI, sent as messages) draws from it, so a replay
-   needs the recorded seed. The clock: the game's thread takes its ticks at the syncs (nr_Sync: every poll and
-   every frame's event pump), and the recording holds how many at which sync, so a replay's code sees the clock
-   where the recording's did. Without any of them (SEED= only) just the seed: the ticks run as they come
-   (tb_RunPending). */
+   seeded for this copy, and the game's thread takes over the time base (LOCKSTEP, a record, a replay). rand() is the
+   game thread's local generator: what this copy decides alone (its own characters' AI, sent as messages) draws from
+   it, so a replay needs the recorded seed. The clock: the game's thread takes its ticks at the syncs (nr_Sync: every
+   poll and every frame's event pump), and the recording holds how many at which sync, so a replay's code sees the
+   clock where the recording's did. */
 static void nr_Begin(void) {
   nr_Begun = 1;
-  if (nr_Mode == NR_OFF && !nr_Lockstep) {
-    if (!main_SeedSet)
-      return;
-    nr_LocalSeed = nr_Mix(main_Seed);
+  if (nr_Mode != NR_REPLAY) {
+    tb_RunPending(0); /* the clock read below holds the ticks counted until now, as when the timer ran them */
+    nr_LocalSeed = main_SeedSet ? nr_Mix(main_Seed) : (unsigned int)timeGetTime();
+    nr_ReadClock(nr_Clock);
   } else {
-    if (nr_Mode != NR_REPLAY) {
-      tb_RunPending(0); /* the clock read below holds the ticks counted until now, as when the timer ran them */
-      nr_LocalSeed = main_SeedSet ? nr_Mix(main_Seed) : (unsigned int)timeGetTime();
-      nr_ReadClock(nr_Clock);
-    } else {
-      d3_Time = nr_Clock[0];
-      tb_Calls = (int)nr_Clock[1];
-      tb_AnimTick = (int)nr_Clock[2];
-      tb_OddTick = (int)nr_Clock[3];
-      tb_SlowCount = (int)nr_Clock[4];
-      InterlockedExchange(&tb_Pending, 0);
-      sdl3_NoSleepThread = SDL_GetCurrentThreadID(); /* the port's fast replay (netrec.h) */
-      nr_ProfStart();
-    }
-    nr_Clocked = 1;
-    nr_NextDraw = d3_Time;
+    d3_Time = nr_Clock[0];
+    tb_Calls = (int)nr_Clock[1];
+    tb_AnimTick = (int)nr_Clock[2];
+    tb_OddTick = (int)nr_Clock[3];
+    tb_SlowCount = (int)nr_Clock[4];
+    InterlockedExchange(&tb_Pending, 0);
+    sdl3_NoSleepThread = SDL_GetCurrentThreadID(); /* the port's fast replay (netrec.h) */
+    nr_ProfStart();
   }
+  nr_Clocked = 1;
+  nr_NextDraw = d3_Time;
   srand(nr_LocalSeed);
   nr_Seeded = 1;
-  netsum_Trace("netrec: rand() seeded 0x%08x%s, clock %lu", nr_LocalSeed,
-               nr_Clocked ? ", the time base on the game's thread" : "", (unsigned long)d3_Time);
+  netsum_Trace("netrec: rand() seeded 0x%08x, the time base on the game's thread, clock %lu", nr_LocalSeed,
+               (unsigned long)d3_Time);
 }
 
 /* the game's thread takes the timer's ticks: in a record those counted since the last sync (written as a 'T'
@@ -668,10 +660,10 @@ static void nr_Sync(int frame) {
   if (!nr_Clocked)
     return;
   if (nr_Mode != NR_REPLAY) {
-    if (nr_Lockstep && nr_Budgeted && !frame) {
+    if (nr_Budgeted && !frame) {
       if (!nr_Paced) /* paced, the timer's ticks stay counted for the next frame */
         InterlockedExchange(&tb_Pending, 0);
-    } else if (nr_Lockstep && nr_Budgeted && nr_Paced) {
+    } else if (nr_Budgeted && nr_Paced) {
       int left = nr_BudgetEnd - tb_Calls;
 
       if (left > TB_FRAME_TICKS)
@@ -683,7 +675,7 @@ static void nr_Sync(int frame) {
          turns wait for this machine anyway */
       if (nr_Carry > NR_CATCHUP_TICKS)
         nr_Carry = NR_CATCHUP_TICKS;
-    } else if (nr_Lockstep && nr_Budgeted) {
+    } else if (nr_Budgeted) {
       InterlockedExchange(&tb_Pending, 0);
       n = !netrec_Waiting();
     } else {
@@ -714,7 +706,7 @@ static void nr_Sync(int frame) {
     nr_FramedOutsideWait = 1;
     nr_UnframedRun = 0;
   } else if (!nr_InWait) {
-    if (!nr_FramedOutsideWait && nr_Lockstep && nr_Budgeted) {
+    if (!nr_FramedOutsideWait && nr_Budgeted) {
       nr_NoteUnframed();
       if (++nr_UnframedRun >= NR_UNFRAMED_LIMIT)
         nr_StopUnframed();
@@ -735,8 +727,6 @@ void netrec_Configure(const char *cmd) {
     if (!nr_Arg(cmd, "NETRECORD=", nr_Path, sizeof(nr_Path)))
       sprintf(nr_Path, "netrec-%lu.rec", (unsigned long)GetCurrentProcessId());
   }
-  if (strstr(cmd, "NOLOCKSTEP") != 0)
-    nr_Lockstep = 0;
   if (strstr(cmd, "UNPACED") != 0)
     nr_Paced = 0;
   {
@@ -755,8 +745,6 @@ void netrec_Configure(const char *cmd) {
 
 int netrec_Replaying(void) { return nr_Mode == NR_REPLAY; }
 
-int netrec_Lockstep(void) { return nr_Lockstep; }
-
 int netrec_ReplayHost(void) {
   if (nr_Mode == NR_REPLAY && (nr_GameFlags & GAME_HOST) != 0)
     return (int)nr_Players;
@@ -766,10 +754,6 @@ int netrec_ReplayHost(void) {
 void netrec_Poll(void) {
   if (!nr_Begun)
     nr_Begin();
-  if (nr_Mode == NR_OFF && !nr_Lockstep) {
-    tb_RunPending(0); /* a loop that polls without frames (waiting for its own message) still sees the clock move */
-    return;
-  }
   nr_Polls++;
   nr_Sync(0);
   if (nr_Mode == NR_RECORD) {
