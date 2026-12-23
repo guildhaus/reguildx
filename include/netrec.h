@@ -88,6 +88,37 @@ void netrec_Pump(void);
    Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that the next turn runs as it comes,
    with the messages before it (a SYNC another machine waits for), though d3_Time stands */
 int netrec_Waiting(void);
+/* nonzero while the server's turns run (LOCKSTEP, from a CMSYS_TURN run to a CMSYS_DAY_END run): a wait for an own
+   message draws frames there (cm_AwaitSlot), so that every tick it takes runs its steps in a frame */
+int netrec_Budgeted(void);
+
+/* The port's detector of the polls without a frame (docs/zig-server.md, the fixed sim tick, step 2): a poll inside
+   the turns with no frame's sync since the last sync is a loop that waits without frames (nr_Wait's, the frame's own
+   wait for the next turn, aside). Counted by the poll's call site, the first NR_SITES sites by name; the network
+   trace gets each new site, and once a game hour and at the day end the counts when they changed ("netrec: polls
+   without a frame: <n>: <site> <n>, ..."), which tools/netsim.zig reports.
+   The site is the innermost call of sv_PumpNet, cm_ReceiveMessages or cm_WaitMessage, by their macros (sv.h, cm.h):
+   a stack walk would need the C half's debug information, DWARF (build.zig), which nothing on Windows reads at run
+   time. Their definitions and their own inner calls write the name in parentheses, which no macro expands. */
+extern const char *netrec_Site;
+#define NETREC_STR_(x) #x
+#define NETREC_STR(x) NETREC_STR_(x)
+#define NETREC_AT_VOID(call)                                                                                           \
+  ({                                                                                                                   \
+    const char *netrec_outer_ = netrec_Site;                                                                           \
+    netrec_Site = __FILE_NAME__ ":" NETREC_STR(__LINE__);                                                              \
+    call;                                                                                                              \
+    netrec_Site = netrec_outer_;                                                                                       \
+  })
+#define NETREC_AT(call)                                                                                                \
+  ({                                                                                                                   \
+    const char *netrec_outer_ = netrec_Site;                                                                           \
+    __typeof__(call) netrec_result_;                                                                                   \
+    netrec_Site = __FILE_NAME__ ":" NETREC_STR(__LINE__);                                                              \
+    netrec_result_ = call;                                                                                             \
+    netrec_Site = netrec_outer_;                                                                                       \
+    netrec_result_;                                                                                                    \
+  })
 /* cm_ExecCommands reaches the received message m: nonzero holds it and the ones after it, until the budget is used
    up and the next turn (or the day end) is received behind it */
 int netrec_Held(const void *m);

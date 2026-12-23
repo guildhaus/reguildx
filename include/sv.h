@@ -8,6 +8,7 @@ struct AIOBJ;
 #include "sv_types.h"
 #include "d3_types.h" /* D3VECTOR4 (the stored view, the drag and scroll vectors) */
 #include <windows.h> /* MSG (sv_Message) */
+#include "netrec.h" /* NETREC_AT_VOID: the poll's call site */
 
 typedef struct
     SVSKYREC { /* 0x4c bytes, a sky layer: the texture and its scale / v scale / v offset (d3sky_CreateLayer) */
@@ -190,6 +191,7 @@ void sv_NetworkSyncWait(unsigned fl);                           /* 0x52fc10 */
 void sv_BroadcastText(unsigned fl, char *t);                    /* 0x52fcf0 */
 void sv_SyncText(char *t);                                      /* 0x52fd80 */
 void sv_PumpNet(void);                                          /* 0x52fe00 */
+#define sv_PumpNet() NETREC_AT_VOID(sv_PumpNet()) /* the port's: the poll's call site (netrec.h) */
 void sv_ChatConsole(void);                                      /* 0x52fe10 */
 void sv_UpdateQuickChat(void);                                  /* 0x530100 */
 void sv_UpdateWeather(void);                                    /* 0x5301a0 */
@@ -197,6 +199,12 @@ void sv_WeatherFrame(void);                                     /* 0x530670 */
 void sv_AdvanceGame(void);                                      /* 0x5307f0 */
 void sv_SetScreenCenter(unsigned fl);                           /* 0x530900 */
 int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
+/* sv_RunFrame's mask bits the port names: the network (sends, receives, runs the messages; every 7 ticks, every
+   frame while the turns are used up) */
+#define SV_FRAME_NET 0x20000
+/* the original's frame of a wait for its own message (cabinet.c, lc.c, svgrave.c, ...): the event bar and the parties
+   (1), the mouse (4) and the network run on, nothing is drawn */
+#define SV_FRAME_WAIT 0x20007
 /* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
 void sv_SimTick(void);
 void sv_UpdateClock(void);                                      /* 0x5315c0 */

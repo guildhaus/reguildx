@@ -182,7 +182,6 @@ typedef struct
 #include <math.h>
 void he_AllocDueIsStart(AIJOB *ev);
 struct D3OBJECT;
-void sv_PumpNet();
 int sprintf(char *buf, const char *fmt, ...);
 
 /* unit split: the definitions of he the functions of he_person use */

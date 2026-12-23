@@ -236,7 +236,6 @@ void ai_Top5Window();
 void gm_DonationTop5(unsigned *ids, int *sc);
 int cm_SendGroupState();
 int cm_FlushSendQueue();
-int cm_ReceiveMessages();
 int cm_ExecCommands();
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);

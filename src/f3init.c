@@ -127,7 +127,6 @@ int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigne
                            int bldId, unsigned char job, unsigned char title,
                            unsigned char a8); /* 0x4c4650 */
 int cm_FlushSendQueue();                     /* 0x4c3680 */
-int cm_ReceiveMessages();                    /* 0x4c3fd0 */
 int cm_ExecCommands();                       /* 0x4c4190 */
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
 int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char player,
@@ -250,6 +249,7 @@ struct SBBANK;
 #include "menu.h"
 #include "vfs.h"
 #include "sv.h"
+#include "cm.h" /* cm_ReceiveMessages: the poll's call site (netrec.h) */
 #include "sv_quickjump.h" /* SVQUICKJUMP: sv_QuickJump.panelFlag */
 #include "d2_types.h"     /* D2FADE: the black fades of the scene loads */
 #include "netsum.h"       /* the port's network trace */

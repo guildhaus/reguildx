@@ -7120,7 +7120,6 @@ void sv_PopTo(void (*cb)()) {
 int sv_PumpMessages(void) { return sdl3_PumpEvents(); }
 
 int cm_FlushSendQueue();                              /* 0x4c3680 */
-int cm_ReceiveMessages();                             /* 0x4c3fd0 */
 int cm_ExecCommands();                                /* 0x4c4190 */
 
 /* 0x52fc10, the network sync wait screen: sends the "sv_NetworkSync" message (0x4c4db0 (0xe, text)) and runs the message loop (0x5309a0 (0, fl | 0x300000)) until the answer arrives (0x4c3ae0); after 1.5 s
@@ -7177,9 +7176,9 @@ void sv_SyncText(char *t) {
 }
 /* 0x52fe00, the three network shutdown steps */
 
-void sv_PumpNet(void) {
+void(sv_PumpNet)(void) {
   cm_FlushSendQueue();
-  cm_ReceiveMessages();
+  (cm_ReceiveMessages)();
   cm_ExecCommands();
 }
 typedef struct

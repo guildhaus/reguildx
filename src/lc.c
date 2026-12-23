@@ -9630,7 +9630,6 @@ void ai_Top5Window();
 void gm_DonationTop5(unsigned *ids, int *sc);
 int cm_SendGroupState();
 int cm_FlushSendQueue();
-int cm_ReceiveMessages();
 int cm_ExecCommands();
 /* unit split: the functions of townwin the rest of lc uses */
 void ai_Top5Window(void);

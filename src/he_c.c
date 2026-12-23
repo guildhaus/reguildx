@@ -183,7 +183,6 @@ typedef struct
 #include "simrng.h" /* the port's: the simulation's generator */
 void he_AllocDueIsStart(AIJOB *ev);
 struct D3OBJECT;
-void sv_PumpNet();
 int sprintf(char *buf, const char *fmt, ...);
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);

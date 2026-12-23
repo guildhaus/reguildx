@@ -398,6 +398,27 @@ int cm_SendGroupState(void) {
   }
   return ret;
 }
+
+void cm_AwaitStep(unsigned mask) {
+  if (netrec_Budgeted())
+    sv_RunFrame(0, mask | SV_FRAME_NET);
+  else
+    sv_PumpNet();
+}
+
+int cm_AwaitSlot(int h, unsigned mask) {
+  while (cm_GetSlotState(h) == CM_SLOT_PENDING)
+    cm_AwaitStep(mask);
+  return cm_GetSlotState(h);
+}
+
+int cm_AwaitGroup(unsigned mask) {
+  int state;
+
+  while ((state = cm_SendGroupState()) == 0)
+    cm_AwaitStep(mask);
+  return state;
+}
 /* 0x4c3ba0, starts a field block about object o (id) */
 
 void cm_BeginFieldBlock(void *o, int id) {
@@ -629,7 +650,7 @@ int cm_SendPlayerId(void) {
 }
 /* 0x4c3fd0, receives the waiting messages into the receive list; 1: no free record */
 
-int cm_ReceiveMessages(void) {
+int(cm_ReceiveMessages)(void) {
   if (net_Conn_rec.s != INVALID_SOCKET) {
     netrec_Poll(); /* the port's record and replay (netrec.h) */
     if (net_Conn_rec.rx != 0) {
@@ -651,14 +672,14 @@ int cm_ReceiveMessages(void) {
 }
 /* 0x4c4030, waits up to timeout ms for a message of type type */
 
-G17MSG *cm_WaitMessage(unsigned char type, int timeout) {
+G17MSG *(cm_WaitMessage)(unsigned char type, int timeout) {
   G17MSG *m;
   unsigned int end;
 
   end = d3_Time + timeout;
   while (d3_Time < end) {
     cm_FlushSendQueue();
-    cm_ReceiveMessages();
+    (cm_ReceiveMessages)();
     /* the port's: without a connection nothing polls (netrec_Poll), and the clock moves only on the game's thread */
     if (net_Conn_rec.s == INVALID_SOCKET)
       netrec_Unconnected();

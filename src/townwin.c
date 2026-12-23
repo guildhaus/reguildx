@@ -1760,7 +1760,6 @@ void ai_ConfessionListener(AIBLD *building, AIOBJ *room) {
 
 int cm_SendGroupState();
 int cm_FlushSendQueue();
-int cm_ReceiveMessages();
 int cm_ExecCommands();
 
 /* 0x5a2e60, the sermon window "Locations\Kirche\Predigt" of the player's own church bld: its sermon object (gm_Query

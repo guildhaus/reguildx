@@ -629,7 +629,6 @@ void he_MessageBoxQuickjump(int pid, int from, char *text, int tflags, int news,
 void he_AllocDueIsStart(AIJOB *ev);
 
 struct D3OBJECT;
-void sv_PumpNet();
 int sprintf(char *buf, const char *fmt, ...);
 
 /* HE_SET_CLOCK: the game clock (0x770ae0 ..) into a message at +0x28 .. +0x34, flag byte 2 at +0x36 */

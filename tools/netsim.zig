@@ -32,6 +32,9 @@
 //! The server keeps no game and relays every message (src/zig/sim/README.md): the run fails when its trace
 //! (nettrace-server-<host pid>.log) shows a message it dropped ("drops:", a type no handler knows) (checkDrops).
 //!
+//! Each game's polls without a frame inside the turns (a loop that waits for its own message without drawing, the
+//! detector of include/netrec.h) are printed from its trace's last count, not a failure yet (reportUnframed).
+//!
 //! Then each test player's script is checked (tools/testplay_check.zig): every line's outcome as its `expect` says,
 //! on the issuing machine and, for a player command that arrived, the same on every other machine. A line whose time
 //! the run did not reach is listed, not a failure. The exit code is the worst of the checks.
@@ -460,6 +463,7 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         else => "error",
     }});
     const drop_code = try checkDrops(io, arena, dir, games.items, out);
+    try reportUnframed(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
     return @max(code, drop_code, script_code);
 }
@@ -480,6 +484,25 @@ fn checkDrops(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.
     try out.print("netsim: the server dropped {d} messages:\n", .{total(dropped)});
     for (dropped) |c| try out.print("  {d:>6} {s}\n", .{ c.count, c.what });
     return 1;
+}
+
+/// Each game's polls without a frame inside the turns: the last count its trace has (the game writes it once a game
+/// hour and at the day end when it changed, src/netrec.c nr_ReportUnframed; a kill ends the game, so the last stands)
+fn reportUnframed(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !void {
+    const marker = "netrec: polls without a frame: ";
+    for (games, 0..) |g, k| {
+        const text = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid})) orelse {
+            try out.print("netsim: player {d} has no trace for its polls without a frame\n", .{k});
+            continue;
+        };
+        const at = std.mem.lastIndexOf(u8, text, marker) orelse {
+            try out.print("netsim: player {d} polled nowhere without a frame inside the turns\n", .{k});
+            continue;
+        };
+        const rest = text[at + marker.len ..];
+        const line = std.mem.trimEnd(u8, rest[0 .. std.mem.indexOfScalar(u8, rest, '\n') orelse rest.len], "\r");
+        try out.print("netsim: player {d}'s polls without a frame inside the turns: {s}\n", .{ k, line });
+    }
 }
 
 const DropCount = struct { what: []const u8, count: usize };

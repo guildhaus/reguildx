@@ -58,6 +58,67 @@ static int nr_Framed;     /* a frame's sync came since the last poll */
 /* nonzero while the turns run are used up: a frame then takes no tick and polls the network */
 int netrec_Waiting(void) { return nr_Lockstep && nr_Budgeted && tb_Calls - nr_BudgetEnd >= 0; }
 
+int netrec_Budgeted(void) { return nr_Lockstep && nr_Budgeted; }
+
+/* ---- the detector of the polls without a frame inside the turns (netrec.h) ------------------------------------ */
+
+#define NR_SITES 20
+#define NR_REPORT_MINUTES 60 /* a game hour */
+#define NR_SITE_LEN 48 /* a site's part of the report: ", " the file name, ":" the line, " " the count */
+
+const char *netrec_Site;
+static int nr_InWait; /* nr_Wait polls: the frame's own wait for the next turn, not a loop's */
+/* a frame's sync came since the last poll outside nr_Wait (nr_Framed counts nr_Wait's polls, which would make the
+   frame's own poll after them look like a loop's) */
+static int nr_FramedOutsideWait;
+static unsigned int nr_Unframed, nr_UnframedElsewhere, nr_UnframedReported;
+static struct {
+  const char *at;
+  unsigned int polls;
+} nr_Sites[NR_SITES];
+static int nr_NSites;
+static int nr_ReportMinutes; /* the minutes' first turns since the last report */
+
+static void nr_NoteUnframed(void) {
+  const char *at = netrec_Site != 0 ? netrec_Site : "(no site)";
+  int i;
+
+  nr_Unframed++;
+  for (i = 0; i < nr_NSites; i++)
+    if (strcmp(nr_Sites[i].at, at) == 0) {
+      nr_Sites[i].polls++;
+      return;
+    }
+  if (nr_NSites == NR_SITES) {
+    nr_UnframedElsewhere++;
+    return;
+  }
+  nr_Sites[nr_NSites].at = at;
+  nr_Sites[nr_NSites].polls = 1;
+  nr_NSites++;
+  netsum_Trace("netrec: a poll without a frame inside the turns at %s", at);
+}
+
+/* the counts so far, when they changed, once a game hour and at the day end: the game is ended by a kill
+   (tools/netsim.zig), so the last line written stands for the run up to it */
+static void nr_ReportUnframed(void) {
+  char buf[128 + NR_SITES * NR_SITE_LEN];
+  int i, n, k;
+
+  nr_ReportMinutes = 0;
+  if (nr_Unframed == nr_UnframedReported)
+    return;
+  nr_UnframedReported = nr_Unframed;
+  n = sprintf(buf, "netrec: polls without a frame: %u", nr_Unframed);
+  for (i = 0; i < nr_NSites; i++) {
+    k = snprintf(buf + n, NR_SITE_LEN, "%s %s %u", i == 0 ? ":" : ",", nr_Sites[i].at, nr_Sites[i].polls);
+    n += k < NR_SITE_LEN ? k : NR_SITE_LEN - 1;
+  }
+  if (nr_UnframedElsewhere != 0)
+    sprintf(buf + n, ", elsewhere %u", nr_UnframedElsewhere);
+  netsum_Trace("%s", buf);
+}
+
 /* a turn's end for the hold: the next turn, or the day end, after which the server waits for the games' END_ROUND and
    sends no turn */
 static int nr_TurnEnd(const G17MSG *m) {
@@ -90,8 +151,11 @@ void netrec_Run(const void *msg) {
     }
     nr_BudgetEnd += m->sys.arg[CMSYS_TURN_TICKS];
     nr_Acked = 0;
+    if (m->sys.arg[CMSYS_TURN_INDEX] == 0 && ++nr_ReportMinutes >= NR_REPORT_MINUTES)
+      nr_ReportUnframed();
   } else if (m->data[0] == CMSYS_DAY_END) {
     nr_Budgeted = 0;
+    nr_ReportUnframed();
   }
 }
 
@@ -112,12 +176,11 @@ static void nr_TurnDone(void) {
    input taken while the clock stands; unpaced, until the message. A replay polls as its recording did: until the
    poll that brought the recorded message */
 static void nr_Wait(void) {
-  static int busy;
   int count = cm_RecvCount;
 
-  if (busy)
+  if (nr_InWait)
     return;
-  busy = 1;
+  nr_InWait = 1;
   while (nr_Acked && netrec_Waiting() && NET_ONLINE() && cm_RecvCount == count && !nr_TurnEndFrom(cm_FifoRecv)) {
     cm_FlushSendQueue();
     cm_ReceiveMessages();
@@ -128,7 +191,7 @@ static void nr_Wait(void) {
       SDL_PumpEvents();
     }
   }
-  busy = 0;
+  nr_InWait = 0;
 }
 
 static void nr_ReadClock(unsigned int *c) {
@@ -595,6 +658,13 @@ static void nr_Sync(int frame) {
   } else
     InterlockedExchange(&tb_Pending, 0);
   nr_Syncs++;
+  if (frame)
+    nr_FramedOutsideWait = 1;
+  else if (!nr_InWait) {
+    if (!nr_FramedOutsideWait && nr_Lockstep && nr_Budgeted)
+      nr_NoteUnframed();
+    nr_FramedOutsideWait = 0;
+  }
   nr_Framed = frame;
   tb_Run(n, frame);
   nr_TurnDone();

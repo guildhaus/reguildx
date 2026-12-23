@@ -266,7 +266,6 @@ void ai_Top5Window();
 void gm_DonationTop5(unsigned *ids, int *sc);
 int cm_SendGroupState();
 int cm_FlushSendQueue();
-int cm_ReceiveMessages();
 int cm_ExecCommands();
 
 /* unit split: the definitions of lc the functions of crimewin use */

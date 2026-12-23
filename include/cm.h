@@ -63,6 +63,7 @@ typedef struct G18LOG {
 #include "cm_types.h" /* G17MSG, G17STAT, CRIME */
 #include "rt_types.h" /* RTPOINT */
 #pragma pack(pop)
+#include "netrec.h" /* NETREC_AT: the poll's call site */
 
 typedef char ai_AssertG17MSG[sizeof(G17MSG) == 0x99 ? 1 : -1];
 
@@ -236,6 +237,17 @@ void *cm_GetSlotValue(int h);             /* 0x4c3b10 */
 void cm_BeginSendGroup(void);             /* 0x4c3b30 */
 void cm_EndSendGroup(void);               /* 0x4c3b40 */
 int cm_SendGroupState(void);              /* 0x4c3b50 */
+/* The port's waits for an answer to this machine's own messages (docs/zig-server.md, the fixed sim tick, step 2):
+   inside the server's turns (netrec_Budgeted) each step is a frame with the given mask and the network
+   (sv_RunFrame(0, mask | SV_FRAME_NET), the original's own idiom: cabinet.c waits with SV_FRAME_WAIT's frames), so
+   that every tick the wait takes runs its steps in a frame and the next turn runs as it comes; outside them (the
+   lobby, the start, the day end) a poll, sv_PumpNet, as the original's loops. A frame of the wait registers no
+   screen, so it never ends one: like the original's frame waits, the wait goes on until the answer is in. */
+void cm_AwaitStep(unsigned mask);
+/* until slot h's answer is in: its state then (CM_SLOT_DONE, CM_SLOT_REFUSED; CM_SLOT_NONE at once for no slot) */
+int cm_AwaitSlot(int h, unsigned mask);
+/* until the group's answers are in (cm_SendGroupState): 1 all done, -1 one refused */
+int cm_AwaitGroup(unsigned mask);
 void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
                      void *v); /* 0x4c3c00 */
@@ -252,6 +264,9 @@ unsigned int cm_GetSpeedLevel(void);                     /* 0x4c3f80 */
 int cm_SendPlayerId(void);                               /* 0x4c3f90 */
 int cm_ReceiveMessages(void);                            /* 0x4c3fd0 */
 G17MSG *cm_WaitMessage(unsigned char type, int timeout); /* 0x4c4030 */
+/* the port's: the call sites of the polls for netrec's detector (netrec.h) */
+#define cm_ReceiveMessages() NETREC_AT(cm_ReceiveMessages())
+#define cm_WaitMessage(type, timeout) NETREC_AT(cm_WaitMessage(type, timeout))
 int cm_EnqueueReceived(G17MSG *src);                     /* 0x4c4080 */
 void cm_FreeReceived(G17MSG *m);                         /* 0x4c4130 */
 int cm_ExecCommands(void);                      /* 0x4c4190, "cm_ExecCommand" */

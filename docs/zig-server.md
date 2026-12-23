@@ -296,6 +296,12 @@ with the same --seed differ from the first minute (the start makes other ids).
    (c) the scenes (cmscene.c, amt.c, cmfight.c); (d) the party start check as stages; (e) lcamt.c; (f) lcdom.c,
    townwin.c, trialwin.c, crimewin.c; (g) mission.c, options.c (with the save barrier), main.c's day start;
    (h) the switch: a poll inside the turns takes no ticks, the detector an error.
+   (a) done: cm.c `cm_AwaitSlot` / `cm_AwaitGroup` / `cm_AwaitStep`, sv.h `SV_FRAME_NET` / `SV_FRAME_WAIT`, netrec.h's
+   detector (sites by the macros of sv_PumpNet, cm_ReceiveMessages, cm_WaitMessage). Baseline (the scripted run):
+   main.c:5158 (the day start's group), main.c:5196 (the host's autosave), options.c:1344 (the save's acks),
+   cmscene.c:4932 (cutscene ready), sv.c:7581 a few times (a frame's own poll after that loop in the same frame).
+   One of three runs stood at year 1 06:01 in cmscene.c:4932's loop; likely cause: unpaced, a poll takes a tick only
+   while a received message is held, so with none the turn's TURN_DONE is never sent.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().
