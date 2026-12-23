@@ -71,7 +71,8 @@ void netrec_Received(const void *msg);
 void netrec_Sent(const void *msg);
 
 /* the frame's sync point (sdl3_PumpEvents): the game's thread takes the time base's ticks (see above; in every
-   game, the timer only counts them: tb.c) */
+   game, the timer only counts them: tb.c), TB_FRAME_TICKS at most, and runs their simulation steps with those a
+   poll owes (tb_Run) */
 void netrec_Pump(void);
 /* The port's LOCKSTEP (docs/zig-server.md), a network game's clock unless NOLOCKSTEP: the time base runs on the
    game's thread from the connection on, as in a record, and while the server's clock runs (a CMSYS_TURN run, until a

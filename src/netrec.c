@@ -518,7 +518,7 @@ static void nr_Begin(void) {
     nr_LocalSeed = nr_Mix(main_Seed);
   } else {
     if (nr_Mode != NR_REPLAY) {
-      tb_RunPending(); /* the clock read below holds the ticks counted until now, as when the timer ran them */
+      tb_RunPending(0); /* the clock read below holds the ticks counted until now, as when the timer ran them */
       nr_LocalSeed = main_SeedSet ? nr_Mix(main_Seed) : (unsigned int)timeGetTime();
       nr_ReadClock(nr_Clock);
     } else {
@@ -547,25 +547,36 @@ static void nr_Begin(void) {
    since the replay began at once, so the end of a replay depended on how long it ran). LOCKSTEP's turns
    (nr_Budgeted) take the timer's ticks up to the budget, paced, or by the frames unpaced: a frame's sync one, a
    poll's none, but a poll with no frame since the last one while a message waits for the next turn (a loop that
-   waits for the answer to its own message, which comes with the next turn, polls without frames) */
+   waits for the answer to its own message, which comes with the next turn, polls without frames). A frame takes
+   TB_FRAME_TICKS at most, the rest stay owed (the carry, the timer's count); a replay takes what its recording took
+   (the cap is in the recorded counts) */
 static void nr_Sync(int frame) {
   unsigned int n = 0;
 
   if (!nr_Clocked)
     return;
   if (nr_Mode != NR_REPLAY) {
-    n = (unsigned int)InterlockedExchange(&tb_Pending, 0);
     if (nr_Lockstep && nr_Budgeted && nr_Paced) {
       int left = nr_BudgetEnd - tb_Calls;
 
-      nr_Carry += (int)n;
+      if (frame && left > TB_FRAME_TICKS)
+        left = TB_FRAME_TICKS;
+      nr_Carry += (int)InterlockedExchange(&tb_Pending, 0);
       n = left <= 0 ? 0 : (unsigned int)(nr_Carry < left ? nr_Carry : left);
       nr_Carry -= (int)n;
-      /* ticks left over mean the budget is used up: the wait's, kept up to the catch-up */
+      /* the ticks left over beyond the catch-up are dropped: the budget is used up (or this frame's cap), and the
+         turns wait for this machine anyway */
       if (nr_Carry > NR_CATCHUP_TICKS)
         nr_Carry = NR_CATCHUP_TICKS;
-    } else if (nr_Lockstep && nr_Budgeted)
+    } else if (nr_Lockstep && nr_Budgeted) {
+      InterlockedExchange(&tb_Pending, 0);
       n = (frame || (!nr_Framed && cm_FifoRecv != 0)) && !netrec_Waiting();
+    } else {
+      n = (unsigned int)tb_Pending;
+      if (frame && n > TB_FRAME_TICKS)
+        n = TB_FRAME_TICKS;
+      InterlockedExchangeAdd(&tb_Pending, -(LONG)n);
+    }
     if (n != 0 && nr_Mode == NR_RECORD)
       nr_WriteRaw('T', nr_Syncs, &n, 4);
   } else if (nr_TickPos < nr_NTicks) {
@@ -585,8 +596,7 @@ static void nr_Sync(int frame) {
     InterlockedExchange(&tb_Pending, 0);
   nr_Syncs++;
   nr_Framed = frame;
-  while (n-- != 0)
-    tb_Tick();
+  tb_Run(n, frame);
   nr_TurnDone();
 }
 
@@ -630,7 +640,7 @@ void netrec_Poll(void) {
   if (!nr_Begun)
     nr_Begin();
   if (nr_Mode == NR_OFF && !nr_Lockstep) {
-    tb_RunPending(); /* a loop that polls without frames (waiting for its own message) still sees the clock move */
+    tb_RunPending(0); /* a loop that polls without frames (waiting for its own message) still sees the clock move */
     return;
   }
   nr_Polls++;
@@ -646,7 +656,7 @@ void netrec_Poll(void) {
 
 void netrec_Unconnected(void) {
   if (!nr_Clocked)
-    tb_RunPending();
+    tb_RunPending(0);
 }
 
 void netrec_Received(const void *msg) {
@@ -748,7 +758,7 @@ void netrec_Pump(void) {
   if (nr_Clocked)
     nr_Sync(1);
   else
-    tb_RunPending();
+    tb_RunPending(1);
   if (netrec_Waiting())
     nr_Wait();
   /* the port's NODRAW: a frame begins, drawn once every NR_DRAW_TICKS of d3_Time on the game's time base, so that

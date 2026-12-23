@@ -1,6 +1,6 @@
 /* tb.c -- original file name unknown: the time base ("tb_OpenFunction: Too many TimeBaseProcs!").
    A multimedia timer increments the millisecond counter d3_Time and calls registered functions every
-   `period` ticks (in the port the timer only counts the ticks, the game's thread runs them: tb_RunPending).
+   `period` ticks (in the port the timer only counts the ticks, the game's thread runs them: tb_Run).
    Names are ours except tb_OpenFunction. */
 #ifndef UNK_42E7B0_H
 #define UNK_42E7B0_H
@@ -11,6 +11,9 @@
 typedef void (*TBPROC)(void);
 
 #define TB_TICK_MS 0xe /* the timer's period (main.c's tb_Init): the ms of wall time one tick of d3_Time stands for */
+/* the port's: the most ticks one frame runs; the rest stay owed, so after a stall the clock falls behind (in a
+   network game the server waits for it) and catches up over the next frames */
+#define TB_FRAME_TICKS 8
 
 typedef struct TBFUNC { /* 12 bytes */
   TBPROC proc;
@@ -34,13 +37,17 @@ extern TIMECAPS tb_Caps;    /* 0xfe7a80 */
 extern UINT tb_Delay;       /* 0xfe7a88 */
 extern TBFUNC tb_Functions[32]; /* 0xfe7aa0 */
 extern volatile LONG tb_Pending; /* the port's: the timer only counts its ticks here, the game's thread runs them */
+extern unsigned tb_SimOwed; /* the port's: ticks a poll took whose simulation step waits for the next frame */
 
 void err_Message(char *text); /* 0x4222b0 */
 
 void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
                            DWORD dw2);                  /* 0x42e7b0 */
 void tb_Tick(void); /* the port's: one tick of the time base (the timer callback's work) */
-void tb_RunPending(void); /* the port's: the ticks counted (tb_Pending) run on the calling (the game's) thread */
+void tb_Run(unsigned n, int frame); /* the port's: n ticks, at a frame with their simulation steps */
+/* the port's: the ticks counted (tb_Pending) run on the calling (the game's) thread, at a frame TB_FRAME_TICKS at
+   most */
+void tb_RunPending(int frame);
 int tb_Init(UINT delay, int oneshot);                   /* 0x42e8c0 */
 void tb_Exit(void);                                     /* 0x42e940 */
 int tb_OpenFunction(TBPROC proc, unsigned long period); /* 0x42e970 */

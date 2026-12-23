@@ -197,6 +197,8 @@ void sv_WeatherFrame(void);                                     /* 0x530670 */
 void sv_AdvanceGame(void);                                      /* 0x5307f0 */
 void sv_SetScreenCenter(unsigned fl);                           /* 0x530900 */
 int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
+/* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
+void sv_SimTick(void);
 void sv_UpdateClock(void);                                      /* 0x5315c0 */
 
 extern const int sv_PhaseMinutes[24]; /* 0x5eeab8 */

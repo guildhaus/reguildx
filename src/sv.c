@@ -7474,6 +7474,9 @@ void sv_SetScreenCenter(unsigned fl) {
   d2_HalfScreenH = d2_ScreenHVar >> 1;
 }
 
+/* empty until the per-frame simulation moves in (docs/zig-server.md, the fixed sim tick, steps 3 on) */
+void sv_SimTick(void) {}
+
 /* 0x5309a0, "MASTER": one frame of the game screen loop, called by every screen with its own callback (the top of the callback stack 0x75f780, 8 bytes per entry, depth 0x6f229c; 0 = nothing to register) and the
    mask of the parts to run (param_2: 1 input, 4 resize, 0x10 objects, 0x20 speech, 0x40 world, 0x100 left click, 0x1000 names, 0x2000 main buttons, 0x4000 weather, 0x10000 paused, 0x100000 modal, ..); returns 1
    while the caller's screen is the top screen, 0 when it must end. The Esc key (mask 0x2000) opens the options menu with the music / sfx volumes lowered to a third
@@ -7494,7 +7497,7 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   char name[0x104], tmp[0x104];
 
   sv_FrameMask = mask;
-  sv_PumpMessages();
+  sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
   di_GetMouse();
   if (cb != 0) {
     if (sv_Frames[sv_FrameDepth].cb != cb)

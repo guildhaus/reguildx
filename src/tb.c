@@ -4,9 +4,10 @@
 #include <stdlib.h>
 #include "tb.h"
 #include "err.h"
+#include "sv.h" /* sv_SimTick */
 
 /* the port's: one tick of the time base, the work of the original's timer callback (0x42e7b0), on the game's
-   thread (tb_RunPending, netrec.c) */
+   thread (tb_Run) */
 void tb_Tick(void) {
   int i;
 
@@ -41,11 +42,34 @@ void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
                             TIME_ONESHOT);
   tb_Busy = 0;
 }
-void tb_RunPending(void) {
-  LONG n = InterlockedExchange(&tb_Pending, 0);
+/* the port's: the one tick loop (docs/zig-server.md, the fixed sim tick). A frame first runs the simulation steps
+   that its polls owe, oldest first, then each tick's time base and simulation step; a poll (a loop waiting for its
+   own message, without frames) moves the clock alone and owes the steps, so that every tick gets exactly one step
+   and no step runs outside a frame. A tick that leaves d3_Time standing (tb_Paused) has no step. */
+void tb_Run(unsigned n, int frame) {
+  unsigned long t;
 
-  while (n-- > 0)
+  if (frame)
+    for (; tb_SimOwed > 0; tb_SimOwed--)
+      sv_SimTick();
+  while (n-- != 0) {
+    t = d3_Time;
     tb_Tick();
+    if (d3_Time == t)
+      continue;
+    if (frame)
+      sv_SimTick();
+    else
+      tb_SimOwed++;
+  }
+}
+void tb_RunPending(int frame) {
+  LONG n = tb_Pending;
+
+  if (frame && n > TB_FRAME_TICKS)
+    n = TB_FRAME_TICKS;
+  InterlockedExchangeAdd(&tb_Pending, -n); /* the timer only adds: the ticks beyond a frame's stay counted */
+  tb_Run((unsigned)n, frame);
 }
 /* 0x42e8c0, starts the timer with the given delay in milliseconds. */
 
@@ -143,3 +167,4 @@ TIMECAPS tb_Caps;     /* 0xfe7a80 */
 UINT tb_Delay;        /* 0xfe7a88 */
 TBFUNC tb_Functions[32];  /* 0xfe7aa0 */
 volatile LONG tb_Pending = 0; /* the port's: the ticks counted for it since it last took them */
+unsigned tb_SimOwed = 0;

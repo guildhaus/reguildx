@@ -271,7 +271,16 @@ with the same --seed differ from the first minute (the start makes other ids).
    tb_RunPending runs the counted ticks at the syncs outside the clocked mode (every event pump, netrec_Pump; a
    poll under NOLOCKSTEP; cm_WaitMessage without a connection), so d3_Time and the tick functions move only on the
    game thread; a stretch without a sync (a load that does not pump, a movie) runs its ticks at once at the next.
-2. One tick loop at the top of `sv_RunFrame`, with the cap and an empty per-tick hook.
+2. One tick loop at the top of `sv_RunFrame`, with the cap and an empty per-tick hook. Done: tb.c `tb_Run` is the
+   loop, at every frame's sync (netrec_Pump, `sv_RunFrame`'s first act; the loading loops' pumps are frames too):
+   the steps the polls owe (`tb_SimOwed`, oldest first), then per tick `tb_Tick` and the hook `sv_SimTick` (empty);
+   a poll runs `tb_Tick` alone and owes the steps, all of which the next frame runs (uncapped: they belong to ticks
+   the clock already shows, and a turn's steps must not lag into the next). A tick that leaves d3_Time standing
+   (`tb_Paused`) has no step. A frame takes `TB_FRAME_TICKS` (8) ticks at most: the rest stay in the timer's count,
+   paced LOCKSTEP's in the carry (beyond NR_CATCHUP_TICKS dropped as before, the server waits); a replay takes its
+   recorded counts, which hold the cap. Open for step 3: a poll that takes a turn's last ticks can run the next
+   turn's messages (cm_ExecCommands) before the frame runs the owed steps, while another machine runs those steps
+   first; once the hook has content, messages must also wait for the owed steps (or the polls' loops go first).
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().
