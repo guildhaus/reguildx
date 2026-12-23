@@ -3841,6 +3841,96 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
   d2_CloseView(win);
   return r;
 }
+/* the port's: ai_StorageWindow's parts, for the test player (testplay.c) as well. The running slot order
+   (HE_LAGERSLOTS_BAUEN) of bld that builds slots of the row */
+static AIJOB *lc_StoreSlotOrder(AIBLD *bld, int row) {
+  AIJOB *ev;
+
+  for (ev = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, bld->id); ev != 0; ev = he_NextEvent())
+    if ((row == LC_STORE_ROW_FIRST ? ev->slotOrder1c : ev->slotOrder1d) != 0)
+      break;
+  return ev;
+}
+
+AIOBJ *lc_StoreOf(AIBLD *bld, AIOBJ *list) {
+  AIOBJ *room;
+  AIOBJ *store;
+
+  if (list == 0) {
+    room = gm_Query(bld->objList, 1, 4, 2);
+    list = room != 0 ? room->list : bld->objList;
+  }
+  if ((store = gm_Query(list, 2, 0, ob_LAGERFLAECHE, 6)) == 0 &&
+      (store = gm_Query(list, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6)) == 0)
+    store = gm_Query(bld->objList, 2, 0, ob_LAGERFLAECHE, 6);
+  return store;
+}
+
+int lc_StoreSlotOffered(AIBLD *bld, AIOBJ *store, int row) {
+  AIBTYPE *bt = &ai_BTypesPtr[bld->type];
+  AIJOB *order = lc_StoreSlotOrder(bld, row);
+
+  if (row == LC_STORE_ROW_FIRST)
+    return store->level.lvl1c + (order != 0 ? order->slotOrder1c : 0) <
+           (store->id == ob_LAGERFLAECHE_ALLGEMEIN ? bt->max116 : bt->min0);
+  return store->id != ob_LAGERFLAECHE_ALLGEMEIN &&
+         store->level.lvl1d + (order != 0 ? order->slotOrder1d : 0) < bt->min1;
+}
+
+int lc_StoreCapacityOffered(AIBLD *bld, AIOBJ *store) {
+  return (ai_GameFlags & GAME_TUTORIAL) == 0 && store->count < LC_STORE_CAPACITY_MAX &&
+         he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id) == 0;
+}
+
+/* the player pays the price, waited for; once paid, it goes on the player's record and, as the order's last step,
+   either onto the running order of bld (the given field of the record, on this machine only: the original's) or
+   into a new order message for the store; the payment's slot state */
+static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *running, int n,
+                            int second) {
+  AIMSG msg;
+  AIFIN *prec;
+  int slot;
+
+  slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
+  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  if (cm_GetSlotState(slot) != CM_SLOT_DONE)
+    return cm_GetSlotState(slot);
+  prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
+  if (prec != 0)
+    prec->cartSpent += price;
+  if (running != 0) {
+    (*running)++;
+    return CM_SLOT_DONE;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = type;
+  msg.to = ai_Chars[bld->owner].netId;
+  msg.fromId = bld->id;
+  msg.flags = 1;
+  msg.n = n;
+  msg.ch = second;
+  msg.time = ai_Time_rec;
+  msg.car = store->objId;
+  cm_SendLongMessage(&msg);
+  return CM_SLOT_DONE;
+}
+
+int lc_BuyStoreSlot(AIBLD *bld, AIOBJ *store, int row) {
+  AIJOB *order = lc_StoreSlotOrder(bld, row);
+  int first = row == LC_STORE_ROW_FIRST;
+
+  return lc_PayStoreOrder(bld, store, LC_STORE_SLOT_PRICE, HE_LAGERSLOTS_BAUEN,
+                          order == 0 ? 0 : first ? &order->slotOrder1c : &order->slotOrder1d, first, !first);
+}
+
+int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
+  AIJOB *upgrade = he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id);
+
+  return lc_PayStoreOrder(bld, store, LC_STORE_CAPACITY_PRICE, HE_LAGER_ERWEITERN,
+                          upgrade != 0 ? &upgrade->storeExtRounds : 0, 1, 0);
+}
+
 /* 0x5b26b0, the store options window "Handel\Handel_Lageroptionen" of the building bld (2685 B; the contact
    listeners of the production buildings, kontors and stores): the store is the list's object of type 0x2a or
    0x116 (the list: the given one, else the list of the room object 2 of the building, else its objList), else
@@ -3856,33 +3946,20 @@ int ai_NewStorageSlotWindow(AIOBJ *obj, AIBLD *bld, int level, int level2) {
 void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
   AIBTYPE *bt;
   AIOBJ *store;
-  AIOBJ *room;
   AIJOB *slots1;
   AIJOB *slots2;
   AIJOB *upgrade;
-  AIJOB *ev;
-  AIFIN *prec;
   int btns[8];
   int btn0, btn1;
   int win;
   int choice;
-  int slot;
   int lim1, lim2;
   int level, level2;
 
   if (sv_CheckCharacterFlag(bld) != 0)
     return;
   bt = &ai_BTypesPtr[bld->type];
-  if (list == 0) {
-    room = gm_Query(bld->objList, 1, 4, 2);
-    if (room != 0)
-      list = room->list;
-    else
-      list = bld->objList;
-  }
-  if ((store = gm_Query(list, 2, 0, ob_LAGERFLAECHE, 6)) == 0 &&
-      (store = gm_Query(list, 2, 0, ob_LAGERFLAECHE_ALLGEMEIN, 6)) == 0 &&
-      (store = gm_Query(bld->objList, 2, 0, ob_LAGERFLAECHE, 6)) == 0)
+  if ((store = lc_StoreOf(bld, list)) == 0)
     return;
   ai_CampaignStep(0x1d, bld, 0, 0);
   win = d2_OpenForm(0, 0, "Handel\\Handel_Lageroptionen");
@@ -3902,16 +3979,8 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
   ai_InitProductionTables();
   d2_SetPointerSprite(0, 0);
   do {
-    AIMSG msg1;
-
-    for (ev = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, bld->id);
-         ev != 0 && ev->slotOrder1c == 0; ev = he_NextEvent())
-      ;
-    slots1 = ev;
-    for (ev = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, bld->id);
-         ev != 0 && ev->slotOrder1d == 0; ev = he_NextEvent())
-      ;
-    slots2 = ev;
+    slots1 = lc_StoreSlotOrder(bld, LC_STORE_ROW_FIRST);
+    slots2 = lc_StoreSlotOrder(bld, LC_STORE_ROW_SECOND);
     upgrade = he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id);
     d2_SetForm(win, 2);
     if (store->id != ob_LAGERFLAECHE_ALLGEMEIN) {
@@ -3956,96 +4025,16 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
           level2 += slots2->slotOrder1d;
         choice = ai_NewStorageSlotWindow(store, bld, level, level2);
         gm_SumListAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer);
-        if (choice == 1) {
-          if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x1f40,
-                                 ai_OwnPlayer) != 0) {
-            slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId,
-                                    ai_OwnPlayer, 0x1f40);
-            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-              sv_PumpNet();
-            if (cm_GetSlotState(slot) == CM_SLOT_DONE) {
-              prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-              if (prec != 0)
-                prec->cartSpent += 0x1f40;
-              if (slots1 != 0) {
-                slots1->slotOrder1c++;
-              } else {
-                memset(&msg1, 0, sizeof(msg1));
-                msg1.type = HE_LAGERSLOTS_BAUEN;
-                msg1.to = ai_Chars[bld->owner].netId;
-                msg1.fromId = bld->id;
-                msg1.flags = 1;
-                msg1.n = 1;
-                msg1.ch = 0;
-                msg1.time = ai_Time_rec;
-                msg1.car = store->objId;
-                cm_SendLongMessage(&msg1);
-              }
-            }
-          }
-        } else if (choice == 2) {
-          if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x1f40,
-                                 ai_OwnPlayer) != 0) {
-            slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId,
-                                    ai_OwnPlayer, 0x1f40);
-            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-              sv_PumpNet();
-            if (cm_GetSlotState(slot) == CM_SLOT_DONE) {
-              prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-              if (prec != 0)
-                prec->cartSpent += 0x1f40;
-              if (slots2 != 0) {
-                slots2->slotOrder1d++;
-              } else {
-                AIMSG msg2;
-
-                memset(&msg2, 0, sizeof(msg2));
-                msg2.type = HE_LAGERSLOTS_BAUEN;
-                msg2.to = ai_Chars[bld->owner].netId;
-                msg2.fromId = bld->id;
-                msg2.flags = 1;
-                msg2.n = 0;
-                msg2.ch = 1;
-                msg2.time = ai_Time_rec;
-                msg2.car = store->objId;
-                cm_SendLongMessage(&msg2);
-              }
-            }
-          }
-        }
+        if ((choice == LC_STORE_ROW_FIRST || choice == LC_STORE_ROW_SECOND) &&
+            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], LC_STORE_SLOT_PRICE, ai_OwnPlayer) != 0)
+          lc_BuyStoreSlot(bld, store, choice);
       } else if (d2_PointerObj == btn1 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x3200, ai_OwnPlayer) !=
-            0) {
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], LC_STORE_CAPACITY_PRICE, ai_OwnPlayer) != 0) {
           char text[0x400];
 
-          txt_Format(text, TXT_M_HANDEL_LAGEROPTIONEN_MB_KAPAZITAET_ERHOEHEN,
-                     0x3200);
-          if (sv_MessageBox((intptr_t)text, 0x101) != 0) {
-            slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId,
-                                    ai_OwnPlayer, 0x3200);
-            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-              sv_PumpNet();
-            if (cm_GetSlotState(slot) == CM_SLOT_DONE) {
-              prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-              if (prec != 0)
-                prec->cartSpent += 0x3200;
-              if (upgrade != 0) {
-                upgrade->storeExtRounds++;
-              } else {
-                AIMSG msg3;
-
-                memset(&msg3, 0, sizeof(msg3));
-                msg3.type = HE_LAGER_ERWEITERN;
-                msg3.to = ai_Chars[bld->owner].netId;
-                msg3.fromId = bld->id;
-                msg3.flags = 1;
-                msg3.n = 1;
-                msg3.time = ai_Time_rec;
-                msg3.car = store->objId;
-                cm_SendLongMessage(&msg3);
-              }
-            }
-          }
+          txt_Format(text, TXT_M_HANDEL_LAGEROPTIONEN_MB_KAPAZITAET_ERHOEHEN, LC_STORE_CAPACITY_PRICE);
+          if (sv_MessageBox((intptr_t)text, 0x101) != 0)
+            lc_BuyStoreCapacity(bld, store);
         }
       }
     }

@@ -363,6 +363,10 @@ int ai_SphereVolume(float radius, float size, SPHEREVOLUME *out); /* 0x5dc1a0 */
 int ai_StepShot(SHOTREC *shot);                                   /* 0x5dc4a0 */
 int ai_StepShotSlow(SHOTREC *shot);                               /* 0x5dc9d0 */
 void ai_OptionsMenu(void);         /* 0x5d7770, the options menu */
+/* 0x5d7430, the quicksave (the key DIK_Q); the port's: the network request's slot state once answered,
+   CM_SLOT_NONE when it sent none */
+int ai_Quicksave(void);
+int ai_HasQuicksavePlayer(void); /* 0x5d73e0, whether a network game may be saved: no player in a party */
 void ai_PauseGame(void);           /* 0x5d7e90, the pause game menu */
 void ai_MessageFilterScreen(void); /* 0x5d7f10, the message filter screen */
 void ai_UpdateWind(void);          /* 0x5dbed0, the wind option's update */

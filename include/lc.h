@@ -649,6 +649,30 @@ int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]);
 int lc_BuildGroupOpen(int group);
 void lc_SendConstruction(int kind, int group, struct D3OBJECT *site, const char *model);
 int lc_SendMasterHire(struct AIBLD *bld, int room); /* lcamt.c */
+/* the store window's (lcdom.c ai_StorageWindow) prices, its capacity's end and the rows of ai_NewStorageSlotWindow's
+   slots, its choice */
+#define LC_STORE_SLOT_PRICE 0x1f40
+#define LC_STORE_CAPACITY_PRICE 0x3200
+#define LC_STORE_CAPACITY_MAX 3
+#define LC_STORE_ROW_FIRST 1
+#define LC_STORE_ROW_SECOND 2
+/* the port's: ai_StorageWindow's parts, for the test player (testplay.c) as well. The store the window shows for bld
+   and its list (0: the list of the building's room 2, else its own); 0 none */
+struct AIOBJ *lc_StoreOf(struct AIBLD *bld, struct AIOBJ *list);
+/* whether ai_NewStorageSlotWindow offers the slot of the row: its level and the slots on order below the type's
+   limit */
+int lc_StoreSlotOffered(struct AIBLD *bld, struct AIOBJ *store, int row);
+/* whether the capacity button is enabled: below LC_STORE_CAPACITY_MAX, no upgrade running, not in the tutorial */
+int lc_StoreCapacityOffered(struct AIBLD *bld, struct AIOBJ *store);
+/* the slot of the row (the first button, ai_NewStorageSlotWindow's choice) and the capacity upgrade (the second,
+   confirmed), each paid by the player and waited for, its order sent once paid; the payment's slot state */
+int lc_BuyStoreSlot(struct AIBLD *bld, struct AIOBJ *store, int row);
+int lc_BuyStoreCapacity(struct AIBLD *bld, struct AIOBJ *store);
+/* the courtship's confirm (lcamt.c ai_CourtshipConfirm): the courtship message of the player and the character
+   partner, waited for; its slot state */
+int lc_SendCourtship(struct AICHAR *partner);
+#define LC_COURTSHIP_CANDIDATES 9 /* the most ai_FindCandidateIds finds, ai_CourtshipListWindow's rows */
+void ai_FindCandidateIds(struct AICHAR *p, int *n, int *out); /* 0x5c64c0, lcamt.c */
 /* the weight factor of a production setting in percent (G8SETTAIL.factor * 100): the master letter's slider */
 #define LC_SETTING_FACTOR_MIN 0x32
 #define LC_SETTING_FACTOR_MAX 0x96

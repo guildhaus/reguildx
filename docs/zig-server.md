@@ -305,6 +305,10 @@ with the same --seed differ from the first minute (the start makes other ids).
    (d) done: cmscene.c `cm_UpdateParties` keeps a local stage per party record (`cm_PartyChecks`, on the owner's
    machine) and goes on at the frame the answer of the leave / master change / ready is in, the party held meanwhile;
    the scripted run reports no cmscene.c site, its parties ask and are answered in the same game minute as before.
+   (b) done: the test player's dialog commands QUICKSAVE (options.c ai_Quicksave), STORESLOT / STORECAP (lcdom.c
+   lc_BuyStoreSlot / lc_BuyStoreCapacity, one payment wait) and COURT (lcamt.c lc_SendCourtship), run at a frame
+   of the game screen (testplay.c tp_Frame) and checked by their `answered` line; the scripted run's detector lists
+   options.c ai_Quicksave's, lcdom.c lc_PayStoreOrder's and lcamt.c lc_SendCourtship's waits.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().

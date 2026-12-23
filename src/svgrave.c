@@ -2943,7 +2943,6 @@ char *strupr(char *);
 unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
                            struct AICHAR *c);
 void dd_Unlock();
-void ai_Quicksave(void);
 void ai_ApplyOptions();
 
 /* the unit's data in the original's order: .rdata the grave tables 0x5eecb0 .. 0x5eecf0 (named constants after the cannon

@@ -1280,7 +1280,6 @@ void ai_SlotKeys(void) {
   }
 }
 
-void ai_Quicksave(void);
 void ai_ApplyOptions();
 
 /* 0x589cf0, the speed keys each frame (264 B): the game speed ai_OptionSpeed in steps of 40, v = (int)(speed / 40 +

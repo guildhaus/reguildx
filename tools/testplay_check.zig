@@ -7,7 +7,8 @@
 //! <issuer> ...` among everybody's. One player's commands arrive in the order it sent them, so its n-th outcome is
 //! that of its n-th command sent; the issuer is its net id, which the test player traces (`testplayer: net id`).
 //! Every other machine applies the same commands in the same order: the issuer's n-th outcome in its trace must be
-//! the same line.
+//! the same line. A dialog's command (testplay.Command.frame) is issued once its waits ended with the answer done:
+//! `testplayer: answered "<line>": done` follows its line.
 
 const std = @import("std");
 const testplay = @import("testplay");
@@ -71,8 +72,10 @@ pub const Got = union(enum) {
     not_reached,
     /// its time passed, yet the test player never traced it
     missing,
-    /// sent, but its outcome had not arrived when the run ended
+    /// sent, but its outcome had not arrived when the run ended (a dialog's: its waits had not ended)
     pending,
+    /// a dialog's waits ended with another answer than done: the trace line
+    unanswered: []const u8,
 };
 
 pub const Result = struct {
@@ -98,6 +101,8 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
     // the lines sent and not yet arrived, in their order; null a command the test player did not send
     var sent: std.ArrayList(?usize) = .empty;
     var arrived: usize = 0;
+    // the dialog's line whose waits run
+    var answering: ?usize = null;
     var it = std.mem.splitScalar(u8, trace, '\n');
     while (it.next()) |raw| {
         const line = std.mem.trimEnd(u8, raw, "\r");
@@ -105,6 +110,13 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
             const rest = line[at + tp_prefix.len ..];
             if (std.mem.startsWith(u8, rest, net_id_prefix)) {
                 m.net_id = std.fmt.parseInt(u32, rest[net_id_prefix.len..], 10) catch null;
+                continue;
+            }
+            if (std.mem.startsWith(u8, rest, answered_prefix)) {
+                const k = answering orelse continue;
+                const state = answerOf(rest[answered_prefix.len..], lines[k].formatted) orelse continue;
+                results[k] = .{ .got = if (std.mem.eql(u8, state, "done")) .issued else .{ .unanswered = line[at..] } };
+                answering = null;
                 continue;
             }
             const skipped = std.mem.startsWith(u8, rest, skipped_prefix);
@@ -116,10 +128,13 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
                 });
                 break;
             }
-            results[next] = .{ .got = if (skipped) .{ .skipped = line[at..] } else .issued };
+            const cmd = testplay.commands[@intCast(lines[next].step.?.cmd - 1)];
+            const got: Got = if (skipped) .{ .skipped = line[at..] } else if (cmd.frame) .pending else .issued;
+            results[next] = .{ .got = got };
+            if (!skipped and cmd.frame) answering = next;
             // a line that issues no player command leaves the next issue to the machine's own (a watch's patrol
             // step after a BUILD)
-            current = if (skipped or !testplay.commands[@intCast(lines[next].step.?.cmd - 1)].player) null else next;
+            current = if (skipped or !cmd.player) null else next;
             next += 1;
             continue;
         }
@@ -156,6 +171,17 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
 const tp_prefix = "testplayer: ";
 const net_id_prefix = "net id ";
 const skipped_prefix = "skipped ";
+const answered_prefix = "answered ";
+
+/// the answer's state of a test player's `answered "<line>": <state>` after its prefix, when it is of the
+/// formatted line
+fn answerOf(quoted: []const u8, formatted: []const u8) ?[]const u8 {
+    const tail = "\": ";
+    if (quoted.len < formatted.len + 1 + tail.len or quoted[0] != '"') return null;
+    if (!std.mem.eql(u8, quoted[1 .. formatted.len + 1], formatted)) return null;
+    if (!std.mem.startsWith(u8, quoted[formatted.len + 1 ..], tail)) return null;
+    return quoted[formatted.len + 1 + tail.len ..];
+}
 const pcmd_prefix = "pcmd: ";
 
 /// whether quoted, a test player's trace after its prefix, is of the formatted line (testplay.c tp_Run: `"<line>"
@@ -222,7 +248,7 @@ pub fn verdict(expect: ?Outcome, got: Got) Verdict {
     const e = expect orelse return .failed;
     return switch (got) {
         .not_reached, .pending => .not_reached,
-        .missing => .failed,
+        .missing, .unanswered => .failed,
         .applied => if (e == .applied) .expected else .failed,
         .refused => |p| if (e == .refused and std.mem.eql(u8, e.refused, parseOutcome(p).?.refused.?)) .expected else .failed,
         .not_issued => if (e == .not_issued) .expected else .failed,
@@ -251,6 +277,7 @@ pub fn writeGot(w: *std.Io.Writer, got: Got) std.Io.Writer.Error!void {
         .not_reached => try w.writeAll("not reached"),
         .missing => try w.writeAll("missing: its time passed, the test player did not trace it"),
         .pending => try w.writeAll("sent, its outcome had not arrived"),
+        .unanswered => |p| try w.print("issued, answered otherwise ({s})", .{p}),
     }
 }
 
@@ -364,6 +391,47 @@ test "a machine's own command after a line that issues none is not the line's" {
     const outcome = "pcmd: labour by 623 building 468 (house, owner 1): wage 70 -> 150, treatment 0 -> 0";
     try testing.expectEqualStrings(outcome, m.results[1].got.applied);
     try testing.expectEqual(@as(?usize, 1), m.results[1].outcome);
+}
+
+test "a dialog's line is issued once its waits ended with the answer done" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const script =
+        \\year 2 15:40 QUICKSAVE expect issued
+        \\year 2 15:45 STORESLOT 50.0 1 expect issued
+        \\year 2 15:46 STORESLOT 50.0 1 expect skipped
+        \\year 2 15:50 STORECAP 50.0 expect issued
+        \\year 2 16:00 COURT 0 expect issued
+        \\year 2 16:05 WAGE 4.0 90 expect applied
+    ;
+    const lines = try scriptLines(a, script);
+    const trace =
+        \\   27000 testplayer: net id 624
+        \\   60000 testplayer: "year 2 15:40 QUICKSAVE" (the network's quicksave)
+        \\   60010 testplayer: answered "year 2 15:40 QUICKSAVE": done
+        \\   60300 testplayer: "year 2 15:45 STORESLOT 50.0 1" (building 124, store 900, levels 3 2, capacity 1)
+        \\   60320 testplayer: answered "year 2 15:45 STORESLOT 50.0 1": done
+        \\   60330 testplayer: skipped "year 2 15:46 STORESLOT 50.0 1": the window does not offer it
+        \\   60600 testplayer: "year 2 15:50 STORECAP 50.0" (building 124, store 900, levels 4 2, capacity 1)
+        \\   60620 testplayer: answered "year 2 15:50 STORECAP 50.0": refused
+        \\   61000 testplayer: "year 2 16:00 COURT 0" (character 700 of 9 candidates)
+        \\   61100 testplayer: "year 2 16:05 WAGE 4.0 90" (building 420)
+        \\   61100 pcmd: issue labour building 420 wage 90 treatment -1
+        \\   61110 pcmd: labour by 624 building 420 (house, owner 2): wage 70 -> 90, treatment 0 -> 0
+        \\
+    ;
+    const m = try matchIssuer(a, lines, trace, null);
+    try testing.expectEqual(@as(?[]const u8, null), m.problem);
+    try testing.expectEqual(Got.issued, m.results[0].got);
+    try testing.expectEqual(Got.issued, m.results[1].got);
+    try testing.expectEqual(std.meta.Tag(Got).skipped, std.meta.activeTag(m.results[2].got));
+    const refused = "testplayer: answered \"year 2 15:50 STORECAP 50.0\": refused";
+    try testing.expectEqualStrings(refused, m.results[3].got.unanswered);
+    try testing.expectEqual(Got.pending, m.results[4].got);
+    try testing.expectEqual(std.meta.Tag(Got).applied, std.meta.activeTag(m.results[5].got));
+    const v = [_]Verdict{ .expected, .expected, .expected, .failed, .not_reached, .expected };
+    for (v, lines, m.results) |want, l, r| try testing.expectEqual(want, verdict(l.expect, r.got));
 }
 
 test "a wrong expectation fails" {

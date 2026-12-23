@@ -21,7 +21,8 @@
 //!   expect refused <Error>   the player command was refused with the error <Error> (the name the pcmd: line has)
 //!   expect not issued        the pcmd_ function sent nothing (a value it does not take)
 //!   expect skipped           the test player did not issue it (it does not fit the game; the trace says why)
-//!   expect issued            the test player issued it, a command that is no player command (BUILD, HIRE)
+//!   expect issued            the test player issued it, a command that is no player command (BUILD, HIRE); a
+//!                            dialog's (QUICKSAVE ...) once its waits ended with the answer done
 //!   expect unparsed          the line does not parse (another build's command, a typo): the game skips it at load
 //!
 //! The time is the game clock (ai_Time_rec, as the checksum log prints it): a command is issued at the first clock
@@ -72,6 +73,20 @@
 //!   BUYOUT <type>.<n>              sells the forest, quarry or mine of any owner to the town (the building window's
 //!                                  "Verkaufen")
 //!
+//! The dialogs' commands run the code of a dialog's button, which waits for the answer to its own message (the waits
+//! of docs/zig-server.md's fixed sim tick); they are issued at the next frame of the game screen with no window
+//! open, as a click is (one due in the same minute waits for them), and the line `testplayer: answered "<line>":
+//! <done|refused>` follows once the waits are over:
+//!
+//!   QUICKSAVE                      the quicksave key (options.c ai_Quicksave): the host's request, then every
+//!                                  machine's save
+//!   STORESLOT <type>.<n> <row>     a storage slot of the player's building, the first row 1 or the second 2 (the store
+//!                                  window's first button and ai_NewStorageSlotWindow's choice, lcdom.c
+//!                                  lc_BuyStoreSlot), when the window offers it, for LC_STORE_SLOT_PRICE
+//!   STORECAP <type>.<n>            the store's capacity upgrade (its second button, confirmed: lc_BuyStoreCapacity)
+//!   COURT <k>                      courts the k-th (from 0) candidate of the courtship list (the courtship order's
+//!                                  confirm, lcamt.c lc_SendCourtship), when unmarried and courting nobody
+//!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
 //! an umlaut is a byte such as \xfc (u umlaut). A text has at most max_text bytes.
@@ -98,6 +113,10 @@
 //!   year 2 15:10 CELLAR 6.0 6400 expect applied
 //!   year 2 15:20 BUDGET 41.0 5000 expect applied
 //!   year 2 15:30 BUYOUT 32.0 expect applied
+//!   year 2 15:40 QUICKSAVE expect issued
+//!   year 2 15:45 STORESLOT 50.0 1 expect issued
+//!   year 2 15:50 STORECAP 50.0 expect issued
+//!   year 2 16:00 COURT 0 expect issued
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -110,7 +129,9 @@ const std = @import("std");
 
 /// An argument kind: 'b' a building reference <type>.<n> (two values), 'a' one of any owner, 'v' an integer, 't' a
 /// text (Step.text, at most one a command). player: it issues a player command (pcmd.h), not a C path's messages.
-pub const Command = struct { name: []const u8, sig: []const u8, player: bool = true };
+/// frame: it runs a dialog's code, which waits for the answer to its own message: issued at a frame of the game
+/// screen, as a click is (testplay.c tp_Frame), not in the minute's message, and traced again once answered.
+pub const Command = struct { name: []const u8, sig: []const u8, player: bool = true, frame: bool = false };
 
 /// the commands; a step's cmd is the index + 1
 pub const commands = [_]Command{
@@ -132,6 +153,10 @@ pub const commands = [_]Command{
     .{ .name = "CELLAR", .sig = "av" },
     .{ .name = "BUDGET", .sig = "av" },
     .{ .name = "BUYOUT", .sig = "a" },
+    .{ .name = "QUICKSAVE", .sig = "", .player = false, .frame = true },
+    .{ .name = "STORESLOT", .sig = "bv", .player = false, .frame = true },
+    .{ .name = "STORECAP", .sig = "b", .player = false, .frame = true },
+    .{ .name = "COURT", .sig = "v", .player = false, .frame = true },
 };
 
 pub const max_steps = 256;
@@ -448,6 +473,18 @@ test "values only: a profession, a building's type and site" {
     try std.testing.expectEqualStrings("year 1 06:30 BUILD 14 2", try format(&buf, step));
     try std.testing.expectEqual(@as(c_int, 1), (try Script.parseLine("year 1 06:20 PROFESSION 9")).nargs);
     try std.testing.expectError(error.BadArgument, Script.parseLine("year 1 06:30 BUILD 14.0 2"));
+}
+
+test "a dialog's command: without arguments, issued at a frame" {
+    var buf: [128]u8 = undefined;
+    const step = try Script.parseLine("year 2 15:40 quicksave");
+    try std.testing.expectEqual(@as(c_int, 0), step.nargs);
+    try std.testing.expectEqualStrings("year 2 15:40 QUICKSAVE", try format(&buf, step));
+    try std.testing.expectError(error.ExtraArgument, Script.parseLine("year 2 15:40 QUICKSAVE 1"));
+    const slot = try Script.parseLine("year 0 09:30 STORESLOT 50.0 1");
+    try std.testing.expect(commands[@intCast(slot.cmd - 1)].frame);
+    try std.testing.expect(!commands[@intCast(slot.cmd - 1)].player);
+    try std.testing.expect(!commands[@intCast((try Script.parseLine("year 0 09:30 WAGE 4.0 1")).cmd - 1)].frame);
 }
 
 test "a text: quoted, escaped, its bytes" {

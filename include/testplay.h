@@ -20,17 +20,22 @@ typedef struct TPSTEP {
 /* testplay.zig commands: its index + 1 (testplay_c.zig's test compares them) */
 enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP_INTEREST = 6, TP_ESCORT = 7,
        TP_PATROL = 8, TP_PATROLON = 9, TP_RESERVE = 10, TP_PROFESSION = 11, TP_BUILD = 12, TP_WORKORDER = 13,
-       TP_HIRE = 14, TP_STOCK = 15, TP_CELLAR = 16, TP_BUDGET = 17, TP_BUYOUT = 18 };
+       TP_HIRE = 14, TP_STOCK = 15, TP_CELLAR = 16, TP_BUDGET = 17, TP_BUYOUT = 18, TP_QUICKSAVE = 19,
+       TP_STORESLOT = 20, TP_STORECAP = 21, TP_COURT = 22 };
 
 /* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */
 void tp_Configure(const char *file);
-/* the game clock moved on a minute (cm_ExTime): issues the steps due */
+/* the game clock moved on a minute (cm_ExTime): issues the steps due, up to the first that runs at a frame */
 void tp_Minute(void);
+/* a frame of the game screen with no window open (sv_RunFrame, where a click on the panel opens one): issues the
+   steps due, those that run a dialog's code (testplay_AtFrame) among them, as a click would */
+void tp_Frame(void);
 
 /* src/zig/testplay_c.zig */
 int testplay_Load(const char *text, unsigned int len, unsigned int *bad, unsigned int *firstBad);
 int testplay_Next(unsigned int time, TPSTEP *out);
 int testplay_Format(const TPSTEP *step, char *buf, unsigned int size);
+int testplay_AtFrame(int cmd);
 unsigned int testplay_TimeKey(int year, int hour, int minute);
 
 #endif

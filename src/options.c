@@ -1237,9 +1237,11 @@ int ai_HasQuicksavePlayer(void) {
    bit 4 it shows TXT_OPTIONEN_NETZWERK_STATUS_SERVER_ONLY; when ai_HasQuicksavePlayer finds no saveable player it
    shows TXT_OPTIONEN_NETZWERK_STATUS_NO_SAVE; otherwise it sends the 0xf request (CMQUICKSAVE: slot 1, name
    "QUICKSAVE" 0x624528) through cm_SendExSysMessage, then waits for the message slot to change
-   (cm_GetSlotState) while pumping the net (sv_PumpNet 0x52fe00). Void; the callers ignore the result. */
+   (cm_GetSlotState) while pumping the net (sv_PumpNet 0x52fe00). Void in the original; the callers ignore the
+   result. The port's: the request's slot state once answered (the test player traces it), CM_SLOT_NONE when it sent
+   none */
 
-void ai_Quicksave(void) {
+int ai_Quicksave(void) {
   CMQUICKSAVE rec;
   char flags;
   int msg;
@@ -1249,11 +1251,11 @@ void ai_Quicksave(void) {
   if ((flags & 4) != 0) {
     if ((flags & 0x10) == 0) {
       sv_SetStatusText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SERVER_ONLY]);
-      return;
+      return CM_SLOT_NONE;
     }
     if (ai_HasQuicksavePlayer() == 0) {
       sv_SetStatusText(txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_NO_SAVE]);
-      return;
+      return CM_SLOT_NONE;
     }
     memset(&rec, 0, sizeof(rec));
     rec.slot = 1;
@@ -1266,17 +1268,17 @@ void ai_Quicksave(void) {
         r = cm_GetSlotState(msg);
       } while (r == CM_SLOT_PENDING);
     }
-    return;
+    return r;
   }
   if ((flags & 0x80) != 0)
-    return;
+    return CM_SLOT_NONE;
   sv_SetStatusText("Quicksave");
   sv_RunFrame(0, 0x657c7);
   ai_Screenshot();
   ls_SaveSlot = 1;
   ls_SaveGame("Gamedata\\Saves\\Quicksave.SAV", "Quicksave", 1);
   sv_SetStatusText("");
-  return;
+  return CM_SLOT_NONE;
 }
 /* 0x5d7530, saves a network game (0x237 B): saveName is the file name under Gamedata/network, name the
    save name recorded in the header. sv_FrameMask gets 0x20000 and the 8 acknowledgement slots cm_SaveAcks

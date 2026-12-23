@@ -4713,6 +4713,25 @@ int ai_CourtshipRounds(int idA, int idB) {
   return (int)score;
 }
 
+/* the port's: the confirm's courtship message (lc.h) */
+int lc_SendCourtship(AICHAR *partner) {
+  AIMSG msg;
+  int slot;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_WERBUNG;
+  msg.flags = 2;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.time = ai_Time_rec;
+  msg.arg[1] = partner->netId;
+  msg.fromId = ai_Chars[ai_PlayerId].netId;
+  msg.arg[0] = ai_Chars[ai_PlayerId].netId;
+  slot = cm_SendLongMessage(&msg);
+  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  return cm_GetSlotState(slot);
+}
+
 /* 0x5c6910, the confirm dialog of the courtship (advertising) list 0x5c6aa0: the rating 0x5c6620 of the own
    character (ai_Chars[ai_PlayerId].netId) and the partner ch->netId; the window "privillegien\werbung2"
    "privillegien\werbung2" with the text 0x1ce5 (ch->id, the rating); the frame loop 0x5309a0 (this, 0x657c7): a click 0
@@ -4721,10 +4740,8 @@ int ai_CourtshipRounds(int idA, int idB) {
    pops; the exit 0x4758f0, d2_ClickId = -1 and di_ClearEvents(0x11) */
 
 int ai_CourtshipConfirm(AICHAR *ch) {
-  AIMSG msg;
   int win;
   int v;
-  int slot;
 
   v = ai_CourtshipRounds(ai_Chars[ai_PlayerId].netId, ch->netId);
   win = d2_OpenForm(0, 0, "privillegien\\werbung2");
@@ -4738,17 +4755,7 @@ int ai_CourtshipConfirm(AICHAR *ch) {
       sv_PopRequest = 1;
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        memset(&msg, 0, sizeof(msg));
-        msg.type = HE_WERBUNG;
-        msg.flags = 2;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.time = ai_Time_rec;
-        msg.arg[1] = ch->netId;
-        msg.fromId = ai_Chars[ai_PlayerId].netId;
-        msg.arg[0] = ai_Chars[ai_PlayerId].netId;
-        slot = cm_SendLongMessage(&msg);
-        while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-          sv_PumpNet();
+        lc_SendCourtship(ch);
         v = 1;
         sv_PopRequest = 1;
       } else if (d2_ClickId == 1) {

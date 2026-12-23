@@ -26,6 +26,7 @@ struct VFSDIR;
 #include "tb.h"
 #include "evt.h"
 #include "data_views.h"
+#include "testplay.h" /* the port's scripted test player */
 #include "sv.h"
 #include "sv_quickjump.h"
 #define ALIGN1                                                                 \
@@ -7820,8 +7821,10 @@ l2:
   }
   if (sv_PanelPic != -1 && (mask & 0x2000) != 0 && (mask & 0x100000) == 0 &&
       sv_FrameDepth == sv_FrameBase) {
-    if (ai_GameState != 0)
+    if (ai_GameState != 0) {
       ai_SlotKeys();
+      tp_Frame(); /* the port's scripted test player's dialogs, where a click on the panel opens one (testplay.h) */
+    }
     if (ai_PlayerId == AI_NO_CHAR || ai_Chars[ai_PlayerId].health <= 0) {
       if (d2_ClickId != -1 && (d2_PointerObj == sv_ButtonPrivileges ||
                                  d2_PointerObj == sv_ButtonCompare ||

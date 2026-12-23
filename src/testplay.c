@@ -1,7 +1,8 @@
 /* testplay.c -- The scripted test player, the port's test hook (include/testplay.h; the script's format and parser:
    src/zig/testplay.zig): TESTPLAYER=<file> makes this copy's player issue the script's commands when the game clock
    reaches their times, through the functions the interface calls (include/pcmd.h). A command that does not fit the
-   game as it developed (no such building) is skipped and traced. */
+   game as it developed (no such building) is skipped and traced. A dialog's command runs its button's code at the
+   next frame of the game screen, as a click would, not inside the minute's message: its waits run the network. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,9 +15,16 @@
 #include "lc.h"
 #include "f3gm.h"
 #include "d3.h"
+#include "menu.h"
 
 static int tp_On;
 static int tp_NetIdTraced;
+/* the step taken from the script and not run yet: one that runs at a frame (testplay_AtFrame), due in a minute */
+static TPSTEP tp_Due;
+static int tp_HasDue;
+/* a step runs a dialog's code, which waits for its answer and runs the network meanwhile: the steps due then wait
+   for the next frame, as a player's clicks wait for the dialog */
+static int tp_InDialog;
 
 void tp_Configure(const char *file) {
   FILE *f;
@@ -213,6 +221,99 @@ static void tp_Hire(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
 }
 
+/* the dialog's code ran: its waits ended with the answer's slot state (CM_SLOT_DONE, CM_SLOT_REFUSED), which the
+   netsim checks (tools/testplay_check.zig) */
+static void tp_Answered(const char *line, int state) {
+  netsum_Trace("testplayer: answered \"%s\": %s", line,
+               state == CM_SLOT_DONE      ? "done"
+               : state == CM_SLOT_REFUSED ? "refused"
+                                          : "none");
+}
+
+/* the quicksave key's function (ai_SpeedKeys): a network game's request goes to the server, whose save then runs on
+   every machine (ai_SaveNetworkGame); only the host may ask, and not while a player takes part in a party */
+static void tp_Quicksave(const char *line) {
+  if ((ai_GameFlags & GAME_HOST) == 0 || ai_HasQuicksavePlayer() == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the game offers no quicksave (flags 0x%x)", line, ai_GameFlags);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (the network's quicksave)", line);
+  tp_InDialog = 1;
+  tp_Answered(line, ai_Quicksave());
+  tp_InDialog = 0;
+}
+
+/* ai_StorageWindow's buttons on the player's building, with what greys them out (sv_CheckCharacterFlag's box: the
+   master's work orders keep the window shut) and the money sv_CheckGoodAmount asks; the capacity's confirmation
+   box answered yes */
+static void tp_Store(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIOBJ *store = b != 0 ? lc_StoreOf(b, b->objList) : 0;
+  AICHAR *master;
+  int slot = st->cmd == TP_STORESLOT;
+  int price = slot ? LC_STORE_SLOT_PRICE : LC_STORE_CAPACITY_PRICE;
+  int money;
+
+  if (store == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player has no store of a building %d.%d", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  master = gm_FindCharacterByMaster(b);
+  if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the master of building %d runs it", line, b->id);
+    return;
+  }
+  if (slot ? (st->args[2] != LC_STORE_ROW_FIRST && st->args[2] != LC_STORE_ROW_SECOND) ||
+                 !lc_StoreSlotOffered(b, store, st->args[2])
+           : !lc_StoreCapacityOffered(b, store)) {
+    netsum_Trace("testplayer: skipped \"%s\": the window does not offer it (levels %d %d, capacity %d)", line,
+                 store->level.lvl1c, store->level.lvl1d, store->count);
+    return;
+  }
+  money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer);
+  if (money < price) {
+    netsum_Trace("testplayer: skipped \"%s\": %d money for a price of %d", line, money, price);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, store %d, levels %d %d, capacity %d)", line, b->id, store->objId,
+               store->level.lvl1c, store->level.lvl1d, store->count);
+  tp_InDialog = 1;
+  tp_Answered(line, slot ? lc_BuyStoreSlot(b, store, st->args[2]) : lc_BuyStoreCapacity(b, store));
+  tp_InDialog = 0;
+}
+
+/* the courtship order (ord.c's handler: no living spouse) with no courtship of the player's running
+   (ai_CourtshipWindow's list), its list's k-th candidate (from 0) confirmed */
+static void tp_Court(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *spouse = me->relatives[0] != -1 ? gm_FindChar(me->relatives[0]) : 0;
+  AICHAR *partner;
+  AIJOB *ev;
+  int ids[LC_COURTSHIP_CANDIDATES];
+  int n;
+
+  if (spouse != 0 && spouse->health != 0 && spouse->kind != AICHAR_DEAD) {
+    netsum_Trace("testplayer: skipped \"%s\": the player is married (%d)", line, spouse->netId);
+    return;
+  }
+  for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent())
+    if (ev->partner1 == me->netId) {
+      netsum_Trace("testplayer: skipped \"%s\": the player courts %d", line, ev->partner2);
+      return;
+    }
+  ai_FindCandidateIds(me, &n, ids);
+  partner = st->args[0] >= 0 && st->args[0] < n ? gm_FindChar(ids[st->args[0]]) : 0;
+  if (partner == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": %d candidates", line, n);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (character %d of %d candidates)", line, partner->netId, n);
+  tp_InDialog = 1;
+  tp_Answered(line, lc_SendCourtship(partner));
+  tp_InDialog = 0;
+}
+
 static void tp_Run(const TPSTEP *st) {
   char line[TP_LINE_SIZE];
   AIBLD *b;
@@ -353,6 +454,16 @@ static void tp_Run(const TPSTEP *st) {
   case TP_BUILD:
     tp_Build(st, line);
     return;
+  case TP_QUICKSAVE:
+    tp_Quicksave(line);
+    return;
+  case TP_STORESLOT:
+  case TP_STORECAP:
+    tp_Store(st, line);
+    return;
+  case TP_COURT:
+    tp_Court(st, line);
+    return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);
     pcmd_ChooseCrest(AI_CREST_PICTURE + st->args[0]);
@@ -361,14 +472,22 @@ static void tp_Run(const TPSTEP *st) {
   netsum_Trace("testplayer: skipped \"%s\": unknown command", line);
 }
 
-void tp_Minute(void) {
+/* the steps due; at a minute up to the first that runs at a frame, which waits for it */
+static void tp_RunDue(int frame) {
   TPSTEP st;
   unsigned int now;
 
-  if (!tp_On || ai_PlayerId == AI_NO_CHAR)
+  if (!tp_On || ai_PlayerId == AI_NO_CHAR || tp_InDialog)
     return;
   now = testplay_TimeKey(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
-  while (testplay_Next(now, &st)) {
+  for (;;) {
+    if (!tp_HasDue && !testplay_Next(now, &tp_Due))
+      return;
+    tp_HasDue = 1;
+    if (!frame && testplay_AtFrame(tp_Due.cmd))
+      return;
+    tp_HasDue = 0;
+    st = tp_Due;
     /* the issuer of the player commands' outcome lines (pcmd: ... by <net id>), by which the netsim finds them
        (tools/testplay_check.zig) */
     if (!tp_NetIdTraced) {
@@ -377,4 +496,12 @@ void tp_Minute(void) {
     }
     tp_Run(&st);
   }
+}
+
+void tp_Minute(void) {
+  tp_RunDue(0);
+}
+
+void tp_Frame(void) {
+  tp_RunDue(1);
 }

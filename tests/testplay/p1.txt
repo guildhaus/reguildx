@@ -9,6 +9,10 @@
 # and 14.0 (a computer's) are not the player's: their STOCK is refused, as the BUDGET of the foundry, which has its
 # master by then. Of any owner the residence 4.0 is the player's own; it has no wine cellar, so its CELLAR names its
 # first room, and it is no forest, quarry or mine, which its BUYOUT needs.
+# The dialogs' commands (docs/zig-server.md, the fixed sim tick): the joinery's store has its first slot row below the
+# type's limit (3 of 4), its second at it (2 of 2) and a capacity of 1 of 3: one slot of the first row is bought, then
+# none, the order bringing it to the limit; the capacity's upgrade is bought once, not while it runs. Only the host
+# may quicksave. The courtship list's second candidate is courted.
 year 0 06:45 PATROL 41.0 0 2 expect refused NotOwner
 year 0 06:47 PATROLON 41.0 0 0 expect refused NotOwner
 year 0 07:05 RESERVE 50.1 0 4 expect refused NotWorker
@@ -17,6 +21,11 @@ year 0 07:15 PATROL 50.0 0 4 expect applied
 year 0 07:20 PATROLON 50.0 0 1 expect applied
 year 0 07:25 RESERVE 50.0 0 3 expect applied
 year 0 08:00 WAGE 4.0 55 expect applied
+year 0 09:30 STORESLOT 50.0 1 expect issued
+year 0 09:35 STORESLOT 50.0 1 expect skipped
+year 0 09:40 STORESLOT 50.0 2 expect skipped
+year 0 09:45 STORECAP 50.0 expect issued
+year 0 09:50 STORECAP 50.0 expect skipped
 year 0 11:00 TREATMENT 4.0 1 expect applied
 year 0 12:30 NAME 4.0 "\xc4rger & \xd6l" expect applied
 year 0 13:00 WAGE 4.0 200 expect applied
@@ -33,3 +42,5 @@ year 2 14:46 STOCK 14.2 100 expect refused NotOwner
 year 2 14:52 STOCK 14.0 100 expect refused NotOwner
 year 2 15:12 CELLAR 4.0 100 expect refused NotCellar
 year 2 15:22 BUYOUT 4.0 expect refused NotResource
+year 2 15:42 QUICKSAVE expect skipped
+year 2 16:02 COURT 1 expect issued

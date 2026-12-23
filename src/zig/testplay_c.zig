@@ -31,6 +31,12 @@ export fn testplay_Format(step: *const testplay.Step, buf: [*]u8, size: c_uint) 
     return @intCast(line.len);
 }
 
+/// whether the command cmd (a step's) runs at a frame (testplay.Command.frame), 1 or 0
+export fn testplay_AtFrame(cmd: c_int) callconv(.c) c_int {
+    if (cmd < 1 or cmd > testplay.commands.len) return 0;
+    return @intFromBool(testplay.commands[@intCast(cmd - 1)].frame);
+}
+
 /// the game time key of a clock (year * 1440 + hour * 60 + minute)
 export fn testplay_TimeKey(year: c_int, hour: c_int, minute: c_int) callconv(.c) c_uint {
     if (year < 0 or hour < 0 or minute < 0) return 0;
@@ -53,6 +59,9 @@ test "the C layer loads a script, gives its steps and formats them" {
     try std.testing.expectEqual(@as(c_int, -1), testplay_Format(&st, &buf, 8));
     try std.testing.expectEqual(@as(c_int, 1), testplay_Next(testplay_TimeKey(1, 0, 0), &st));
     try std.testing.expectEqual(@as(c_int, 0), testplay_Next(testplay_TimeKey(1, 0, 0), &st));
+    try std.testing.expectEqual(@as(c_int, 0), testplay_AtFrame(st.cmd));
+    try std.testing.expectEqual(@as(c_int, 1), testplay_AtFrame(@intCast(testplay.commands.len)));
+    try std.testing.expectEqual(@as(c_int, 0), testplay_AtFrame(testplay.commands.len + 1));
 }
 
 test "include/testplay.h agrees with testplay.zig: TP_<name> is its command's index + 1, the sizes are its" {
