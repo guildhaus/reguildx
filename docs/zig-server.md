@@ -281,6 +281,9 @@ with the same --seed differ from the first minute (the start makes other ids).
    recorded counts, which hold the cap. Open for step 3: a poll that takes a turn's last ticks can run the next
    turn's messages (cm_ExecCommands) before the frame runs the owed steps, while another machine runs those steps
    first; once the hook has content, messages must also wait for the owed steps (or the polls' loops go first).
+   Decided (2026-12-23): the loops go first. Before step 3 the waits for an own message
+   (`while (... CM_SLOT_PENDING) sv_PumpNet();` and their kin) become code that goes on when the answer arrives,
+   with no waiting loop; then a poll never takes ticks and every step runs in a frame.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().
