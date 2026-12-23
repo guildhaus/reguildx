@@ -4412,7 +4412,7 @@ void he_RunCountryPatrol(AIJOB *e) {
   AICHAR *c;
   D3OBJECT *o;
   int *id;
-  int i, k, n, freeIt;
+  int i, k, n, freeIt, scene;
   unsigned short mine, theirs;
   int *r;
   G28REC party;
@@ -4520,10 +4520,16 @@ void he_RunCountryPatrol(AIJOB *e) {
       }
     }
     gm_AddTime(&e->end, 0, 10, 0);
-    if (d3_CurrentScene == 0 &&
-        (o = d3_FindObject(0, 0x140, 0, g->gatheringPlace)) != 0) {
-      d3_PointToWorld(o, &o->pos, &pos.v);
-      he_CharacterBehavior(e, &pos.v);
+    /* the port's: the active copy finds the place in the town whatever scene its machine shows; the original idled
+       the figures only on a machine showing the town (he_CharacterBehavior) */
+    if (he_IsActive(e)) {
+      scene = d3_CurrentScene;
+      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+      if ((o = d3_FindObject(0, 0x140, 0, g->gatheringPlace)) != 0) {
+        d3_PointToWorld(o, &o->pos, &pos.v);
+        he_CharacterBehavior(e, &pos.v);
+      }
+      d3if_SelectScene(scene, 1);
     }
     e->exSlot = cm_SendExSetHE(2, e);
     return;
@@ -6800,7 +6806,7 @@ int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
 
   kinds[0] = HE_WALK_PARTNERS1;
   kinds[1] = HE_WALK_PARTNERS2;
-  if (n + (d3t_SnowfallCurrent != 0) + (d3t_RainCur != 0 ? 2 : 0) * 2 >= 10 ||
+  if (n + sv_HasSnow() + (sv_HasRain() ? 2 : 0) * 2 >= 10 ||
       slot->state != 0 || ai_Time_rec.hour < 0xb)
     return -1;
   if ((float)(n - m) / (float)(n + 1) < 0.66f) {
@@ -6902,7 +6908,7 @@ void he_StepWalk(HEWALKSLOT *s) {
   gm_FindById(&b, 0, 0, s->target);
   held = 0;
   if (b != 0) {
-    weather = (d3t_RainCur != 0 ? 2 : 0) + (d3t_SnowfallCurrent != 0);
+    weather = (sv_HasRain() ? 2 : 0) + sv_HasSnow();
     budget = weather + util_Random(6) + 2;
     if (sv_IsAtDoor(c, b) == 0)
       return;

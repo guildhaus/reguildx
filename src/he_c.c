@@ -176,6 +176,10 @@ typedef struct
               ai_PickPartnerRandomWalk (an immediate, no address; the bits are not read) */
 #define HE_MEET_MARK                                                           \
   'fgPs' /* the meeting scene's mark (event 0x91: EVTSCRIPT.tag[0], the building id in tag[1]) */
+/* the snow / rain levels (sv_SnowLevel, sv_RainLevel) above which a cart drives slower and arrives damaged more
+   often (he_SetCartSpeed, he_RunTransport) */
+#define HE_HEAVY_SNOW 100
+#define HE_HEAVY_RAIN 200
 
 /* unit split: the declarations of he before the moved functions */
 #include <stdarg.h>
@@ -1113,20 +1117,36 @@ struct D3OBJECT *he_SharedTransporter(struct D3OBJECT *obj) {
     return 0;
   return list.obj[simrng_Random((unsigned short)list.n)];
 }
-/* 0x5552c0, sets the speed factor (+0x1a0 of the record at +0x3b of `p`) from the event's value +0xc0: * the first constant when 0x76061c points to a value above 100, else * the second when 0x760618 points above 200, else unchanged; a second stage (+0xf1 == 2) multiplies it once more */
+/* 0x5552c0, sets the cart's walk speed (its CHARACTER.walkSpeed) from the transport's speed: * 0.7 in heavy snow,
+   else * 0.8 in heavy rain; a cart slowed by its breakdown (transportWeatherStage 2) * 0.8 once more.
+   The port's: the weather by sv_SnowLevel / sv_RainLevel, not the emitters' particle counts (sv.c) */
 
 void he_SetCartSpeed(AIJOB *ev, AIOBJ *cart) {
   AIJOB *t = ev;
   CHARACTER *ch = cart->sceneObj;
 
-  if (d3t_SnowfallCurrent != 0 && d3t_SnowfallCurrent->count > 0x64)
+  if (sv_SnowLevel() > HE_HEAVY_SNOW)
     ch->walkSpeed = (float)(t->transportSpeed * 0.7);
-  else if (d3t_RainCur != 0 && d3t_RainCur->count > 0xc8)
+  else if (sv_RainLevel() > HE_HEAVY_RAIN)
     ch->walkSpeed = (float)(t->transportSpeed * 0.8);
   else
     ch->walkSpeed = t->transportSpeed;
   if (t->transportWeatherStage == 2)
     ch->walkSpeed = (float)(ch->walkSpeed * 0.8);
+}
+
+/* The port's: the minute step gives every transport's cart its speed (he_SetCartSpeed), on every machine. The
+   original's legs set it each round on the transport's active copy only, where the other machines kept the alloc's
+   speed: a cart in the rain walked slower on one machine than on the others */
+void he_UpdateCartSpeeds(void) {
+  AIJOB *e;
+  AIOBJ *tr;
+
+  for (e = he_FindEvent(1, 0, HE_TRANSPORT); e != 0; e = he_NextEvent()) {
+    tr = gm_FindObjectInst(e->transportCart);
+    if (tr != 0 && tr->sceneObj != 0)
+      he_SetCartSpeed(e, tr);
+  }
 }
 
 /* 0x555350, the leg of the transport event 15 (AIJOB.transport*) of mode 2 (only the start a home), called by its run
@@ -1139,7 +1159,8 @@ void he_SetCartSpeed(AIJOB *ev, AIOBJ *cart) {
    owner and the goal; goals of other kinds than 0x1d / 0x1f) or 0x1c44 goes to a player owner (kind 6 / 7) unless
    the transport window shows the goal (or a market stall 0x92 .. 0x97 / 0x2db of a type 10 goal), the cart is
    escorted (flags20 bit 0) or the transport is quiet, with the quick jump to the goal's main object; the event is
-   posted again (cm_SendExSetHE 3). The current scene is selected again at the end */
+   posted again (cm_SendExSetHE 3). The current scene is selected again at the end.
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
 void he_TransportFromHome(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *from, *to;
@@ -1158,7 +1179,6 @@ void he_TransportFromHome(AIJOB *e) {
   tr = gm_FindObjectInst(t->transportCart);
   if (tr == 0)
     return;
-  he_SetCartSpeed(e, tr);
   if (t->transportStarted == 0) {
     cm_SendChrStop(tr->objId);
     cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 1, "Trans");
@@ -1217,7 +1237,8 @@ void he_TransportFromHome(AIJOB *e) {
    0x1c3f (the goal's owner and the goal) or, for goals of the kinds 0x1d / 0x1f, 0x1c43 (type 10) / 0x1c44 with
    the icon 0x608; the goal types 0x1e / 0x1f / 0x20 add the quick jump "_NACHRICHTEN_HS_58" / "_57" / "_56". The
    news goes to the event's character unless the transport window shows the goal, the cart is escorted (flags20
-   bit 0) or the transport is quiet; the event is posted again (cm_SendExSetHE 3) and the scene selected again */
+   bit 0) or the transport is quiet; the event is posted again (cm_SendExSetHE 3) and the scene selected again.
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
 void he_TransportToHome(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *from, *to;
@@ -1235,7 +1256,6 @@ void he_TransportToHome(AIJOB *e) {
   tr = gm_FindObjectInst(t->transportCart);
   if (tr == 0)
     return;
-  he_SetCartSpeed(e, tr);
   if (t->transportStarted == 0) {
     cm_SendChrStop(tr->objId);
     if (gm_IsType10(from) == 0)
@@ -1314,7 +1334,8 @@ void he_TransportToHome(AIJOB *e) {
    the news 0x1c43 (type 10) / 0x1c44 goes to the event's character unless the transport window shows the goal (or
    a market stall 0x92 .. 0x97 / 0x2db of a type 10 goal), the cart is escorted or the transport is quiet, `at`
    becomes the goal and the event is posted again (cm_SendExSetHE 3); arrived after 6 rounds while still far from
-   its last place gives the debug text "character-action not attached but target should be reached" */
+   its last place gives the debug text "character-action not attached but target should be reached".
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
 void he_TransportStadtStadt(AIJOB *ev) {
   /* clang-format off */
     AIJOB *t = ev;
@@ -1354,7 +1375,6 @@ void he_TransportStadtStadt(AIJOB *ev) {
             float py;
 
             ch = tr->sceneObj;
-            he_SetCartSpeed(ev, tr);
             hmap = ch_GetHMap(ch);
             t->transportStarted = 1;
             d3_GetHeightAt(hmap, &pos.v, &px, &pz, &py);
@@ -1391,7 +1411,6 @@ void he_TransportStadtStadt(AIJOB *ev) {
         tr = gm_Query(0, 2, 7, 1, t->transportCart);
     if (tr != 0) {
         ch = tr->sceneObj;
-        he_SetCartSpeed(ev, tr);
         walk = ch->actions;
         if (walk != 0 && walk->type == 0x2d) {
             t->transportLastPos.x = walk->u.walk.tpos.x;
@@ -1445,7 +1464,8 @@ void he_TransportStadtStadt(AIJOB *ev) {
    goes out as in he_TransportToHome (0x1c3b / 0x1c3d / 0x1c3f / 0x1c43 / 0x1c44 with the quick jumps
    "_NACHRICHTEN_HS_56" .. "_60"), the event is posted again (cm_SendExSetHE 3). Not at the door after more than
    16 rounds with the cart's character idle: it is sent to the goal again and the rounds start over. The scene
-   selected at the start is selected again at the end */
+   selected at the start is selected again at the end.
+   The port's: the cart's speed comes from the minute step (he_UpdateCartSpeeds) */
 void he_TransportHomeHome(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *guards, *from, *to;
@@ -1466,7 +1486,6 @@ void he_TransportHomeHome(AIJOB *e) {
   tr = gm_FindObjectInst(t->transportCart);
   if (tr == 0)
     return;
-  he_SetCartSpeed(e, tr);
   if (t->transportStarted == 0) {
     cm_SendChrStop(tr->objId);
     cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 1, "Trans");
@@ -1595,6 +1614,7 @@ void he_RunTransport(AIJOB *e) {
     return;
   case 1: {
     AIOBJ *o;
+    AIJOB next;
 
     if (!he_IsActive(e))
       return;
@@ -1639,10 +1659,14 @@ void he_RunTransport(AIJOB *e) {
     b = gm_FindBuildingById(o->cart.bldId);
     if (b != 0)
       chance = gm_BuildingSkill(b, 2, 1) + 100.0f;
-    if (d3t_SnowfallCurrent != 0 && d3t_SnowfallCurrent->count > 100)
+    if (sv_SnowLevel() > HE_HEAVY_SNOW)
       chance -= 15.0f;
-    else if (d3t_RainCur != 0 && d3t_RainCur->count > 200)
+    else if (sv_RainLevel() > HE_HEAVY_RAIN)
       chance -= 10.0f;
+    /* the port's: the stage goes to every copy by the post, at one message point, and not in place first: the
+       cart's speed reads it on every machine (he_UpdateCartSpeeds) */
+    next = *e;
+    next.transportWeatherStage = 1;
     if (util_Random(0x69) > o->fill * (float)(chance * 0.01)) {
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
           (o->cart.flags20 & 1) == 0) {
@@ -1650,10 +1674,9 @@ void he_RunTransport(AIJOB *e) {
         he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x608, 0);
       }
       gm_ChangeObjektZustand(o->objId, -10);
-      t->transportWeatherStage = 2;
-      return;
+      next.transportWeatherStage = 2;
     }
-    t->transportWeatherStage = 1;
+    e->exSlot = cm_SendExSetHE(e->stage, &next);
     return;
   }
   case 2:
@@ -7506,8 +7529,8 @@ void he_RunBurn(AIJOB *ev) {
       f = 1.0f;
       f6 = gm_FixedWorkMinutesBetween(&ev->clock60, &ai_Time_rec) * 0.16666667f;
       dmg = (int)(f6 + f6);
-      if (d3t_RainCur != 0) {
-        r = d3t_RainCur->count * 0.002;
+      if (sv_HasRain()) {
+        r = sv_RainLevel() * 0.002;
         f = (float)(r * 0.7 + 1.0);
       }
       x->burnDuration = (int)(x->burnDuration - dmg * f);

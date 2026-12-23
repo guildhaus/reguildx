@@ -3471,8 +3471,10 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
        the server's order left it */
     netsum_Minute();
     tp_Minute(); /* the port's scripted test player (testplay.h), off unless TESTPLAYER= */
-    if (cm_RunEvents)
+    if (cm_RunEvents) {
       he_RunEvents();
+      he_UpdateCartSpeeds();
+    }
     if (cm_RunRating) {
       ord_AdvanceRatingBase();
       if (ai_Time_rec.min % 6 == 0)

@@ -2268,7 +2268,10 @@ void he_SetEventChar(AIJOB *e, int pl) {
 
 /* 0x541280, the idle behaviour of the event's characters (ids[], 8 of them) in the default scene: each one whose scene
    character has no queued action either walks to 1 .. 3 points near pos (rd_PointsNear, actions 0x2d tagged
-   "he_CharacterBehavior"; 41 of 100) or plays one of three gestures twice, each 1 .. 3 times */
+   "he_CharacterBehavior"; 41 of 100) or plays one of three gestures twice, each 1 .. 3 times.
+   The port's: the event's active copy sends the walks and gestures (cm_SendChrWalkTo, cm_SendChrAnim), which every
+   machine queues at the message's point, whatever scene the active copy's machine shows. The original queued them
+   in place on any machine whose run reached here while it showed the town: the town's bodies walked there only */
 void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
   int *id;
   int k, n;
@@ -2277,30 +2280,26 @@ void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
   int px, pz;
   float py;
   D3VECTOR4 *p;
-  CHACTION *act;
 
-  if (d3_CurrentScene == 0) {
-    for (id = ev->ids, k = 8; k != 0; k--, id++) {
-      if (*id != -1 && (c = gm_FindChar(*id)) != 0 && c->scene->actions == 0) {
-        if (util_Random(100) > 40) {
-          char gest[3][0x20] = {"gestik/durch_haar_fahr", "gestik/kopf_kratzen",
-                                "gestik/mit_faust_droh"};
+  if (!he_IsActive(ev))
+    return;
+  for (id = ev->ids, k = 8; k != 0; k--, id++) {
+    if (*id != -1 && (c = gm_FindChar(*id)) != 0 && c->scene != 0 && c->scene->actions == 0) {
+      if (util_Random(100) > 40) {
+        char gest[3][0x20] = {"gestik/durch_haar_fahr", "gestik/kopf_kratzen", "gestik/mit_faust_droh"};
 
-          ch_QueueAnim(c->scene, gest[util_Random(3)], util_Random(3) + 1);
-          ch_QueueAnim(c->scene, gest[util_Random(3)], util_Random(3) + 1);
-        } else {
-          D3VECTOR4 pts[8];
+        cm_SendChrAnim(c->netId, gest[util_Random(3)], util_Random(3) + 1);
+        cm_SendChrAnim(c->netId, gest[util_Random(3)], util_Random(3) + 1);
+      } else {
+        D3VECTOR4 pts[8];
 
-          h = d3_DefaultScene->hmap;
-          n = util_Random(3) + 1;
-          n = rd_PointsNear(pos, n, pts);
-          if (n > 0) {
-            for (p = pts; n != 0; n--, p++) {
-              if (d3_GetHeightAt(h, &p->v, &px, &pz, &py)) {
-                act = ch_AddAction(c->scene, 0x2d, px, pz, 0);
-                strcpy(act->why, "he_CharacterBehavior");
-              }
-            }
+        h = d3_DefaultScene->hmap;
+        n = util_Random(3) + 1;
+        n = rd_PointsNear(pos, n, pts);
+        if (n > 0) {
+          for (p = pts; n != 0; n--, p++) {
+            if (d3_GetHeightAt(h, &p->v, &px, &pz, &py))
+              cm_SendChrWalkTo(c->netId, px, pz, D3_DEFAULT_SCENE);
           }
         }
       }

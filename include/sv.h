@@ -196,6 +196,18 @@ void sv_ChatConsole(void);                                      /* 0x52fe10 */
 void sv_UpdateQuickChat(void);                                  /* 0x530100 */
 void sv_UpdateWeather(void);                                    /* 0x5301a0 */
 void sv_WeatherFrame(void);                                     /* 0x530670 */
+/* sv_WinterWx_idx: sv_SetupWeather keeps the rain emitter unless SV_WINTER_SNOW, the snow emitter unless
+   SV_WINTER_NONE */
+#define SV_WINTER_NONE 0
+#define SV_WINTER_SNOW 1
+#define SV_WINTER_SNOW_RAIN 2
+/* under snow an odd hour's clouds rain a fifth of them (sv_UpdateWeather) */
+#define SV_RAIN_UNDER_SNOW 5
+/* the port's: the weather the game reads, from shared state alone (sv.c) */
+int sv_HasRain(void);
+int sv_HasSnow(void);
+int sv_RainLevel(void);
+int sv_SnowLevel(void);
 void sv_AdvanceGame(void);                                      /* 0x5307f0 */
 void sv_SetScreenCenter(unsigned fl);                           /* 0x530900 */
 int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */

@@ -7303,7 +7303,7 @@ void sv_UpdateWeather(void) {
   if (d3t_RainCur != 0) {
     if (d3t_SnowfallCurrent != 0) {
       if (sv_Weather.clouds[sv_WeatherHourState] & 1)
-        d3t_SetRain(d3t_RainCur, 1, 1, (int)sv_Weather.clouds[sv_WeatherHourState] / 5,
+        d3t_SetRain(d3t_RainCur, 1, 1, (int)sv_Weather.clouds[sv_WeatherHourState] / SV_RAIN_UNDER_SNOW,
                     1000);
       else
         d3t_SetRain(d3t_RainCur, 1, 1, 0, 1000);
@@ -7380,6 +7380,26 @@ void sv_UpdateWeather(void) {
     d3sky_SetLayerSpeed(d3_Sky, d3_SkyLevelsTable[2], w * 1.5);
   }
 }
+/* The port's: the weather the game reads (a cart's speed, a fire's burning, the walks through town) from the hour's
+   clouds and the winter weather, which every machine rolls alike (CMSYS_WEATHER's seed, the home town's chances)
+   and the saves keep. The original read the emitters: whether sv_SetupWeather made them (by the winter weather,
+   as here) and their particle counts, which follow the frames: sv_UpdateWeather sets these levels only at a frame of
+   the game screen, d3t_DrawRain / d3t_DrawSnow ramp the count to them over a second of each machine's own time. */
+int sv_HasRain(void) { return sv_WinterWx_idx != SV_WINTER_SNOW; }
+
+int sv_HasSnow(void) { return sv_WinterWx_idx != SV_WINTER_NONE; }
+
+int sv_RainLevel(void) {
+  int c = (int)sv_Weather.clouds[ai_Time_rec.hour];
+
+  if (!sv_HasRain())
+    return 0;
+  if (!sv_HasSnow())
+    return c;
+  return (c & 1) != 0 ? c / SV_RAIN_UNDER_SNOW : 0;
+}
+
+int sv_SnowLevel(void) { return sv_HasSnow() ? (int)sv_Weather.clouds[ai_Time_rec.hour] : 0; }
 /* 0x530670, the weather of a frame (sv_RunFrame): draws the rain / snow emitters; in a stormy hour (sv_Weather.storm)
    a thunder now and then (1 in 300 frames, at storm 3 another 1 in 100: sv_Weather.thunderStart / thunderLen and the
    sample "DonnerMittel_s"); in the town (d3_CurrentScene 0), when the clouds clear in an hour from 11 to 17 o'clock

@@ -29,6 +29,7 @@
 #include "net.h"
 #include "rng.h"
 #include "simrng.h"
+#include "sv.h"
 #include "netsum.h"
 #include "netsumfmt.h"
 
@@ -332,6 +333,10 @@ static void ns_GlobRow(NSROW *r) {
   /* the simulation's generator (simrng.zig): every machine draws the same, so it is shared */
   ns_Hex(r, "simRng", simrng_State());
   ns_Uint(r, "simDraws", simrng_Draws());
+  /* the day's weather, which the game reads (sv_RainLevel, sv_SnowLevel): every machine rolls it alike */
+  ns_Int(r, "winterWx", sv_WinterWx_idx);
+  ns_Ints(r, "clouds", (const int *)sv_Weather.clouds,
+          (int)(sizeof(sv_Weather.clouds) / sizeof(sv_Weather.clouds[0])));
 }
 
 /* ---- the positions --------------------------------------------------------------------------------------------- */

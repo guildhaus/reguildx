@@ -299,6 +299,7 @@ int he_NoEvent88Pair(
 int he_IsMessageKindFiltered(int id);                        /* 0x575640 */
 struct D3OBJECT *he_RandomTransporter(struct D3OBJECT *obj); /* 0x555210 */
 struct D3OBJECT *he_SharedTransporter(struct D3OBJECT *obj); /* the port's: by the shared generator */
+void he_UpdateCartSpeeds(void); /* the port's: the minute step's cart speeds, on every machine */
 struct AIJOB *ai_FindCurseEvent(struct AIBLD *a);            /* 0x5741d0 */
 int he_HasGraveWork(
     struct AIBLD *bld, int size,

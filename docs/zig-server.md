@@ -453,6 +453,39 @@ with the same --seed differ from the first minute (the start makes other ids).
    4c); he.c `he_CharacterBehavior` (an event's characters idling: walks by rd_PointsNear and gestures, rand() and only
    where the town is shown, `d3_CurrentScene == 0`; called by he_c.c and he_person.c's event handlers) on one machine
    (11:29, 13:39): 4d.
+   4c done: the weather the game reads comes from shared state alone. The roll was alike already: sv.c
+   `sv_SetupWeather` draws the day's clouds, thunder and wind by rand() right after CMSYS_WEATHER's handler seeded
+   it (cm.c `cm_ExSysMessage`, on every machine at the message's point), by the chances of
+   `ai_PlayerSlotsArr[ai_OwnPlayer]`, the home town's (ai_OwnPlayer is the town slot of the city file and the saves,
+   not the local player); the saves keep sv_Weather and the winter weather (ls.c), a load sets them up without a roll,
+   so nothing restarts. The readers differed: the emitters' particle counts (`d3t_RainCur->count`,
+   `d3t_SnowfallCurrent->count`), which sv_UpdateWeather sets only at a frame of the game screen and d3t_DrawRain /
+   d3t_DrawSnow ramp in over a second of each machine's time. sv.c `sv_RainLevel` / `sv_SnowLevel` (the levels
+   sv_UpdateWeather gives the emitters for the clock's hour) and `sv_HasRain` / `sv_HasSnow` (the emitters
+   sv_SetupWeather keeps by the winter weather) replace them in every game reader: he_c.c `he_SetCartSpeed`,
+   `he_RunTransport`'s breakdown chance, `he_RunBurn`'s rain, he_person.c's walks through town (`he_FillWalkSlot`,
+   `he_StepWalk`). The cart's speed: the legs set it on the transport's active copy only, each round, the other
+   machines kept the alloc's; now the minute step sets it on every machine for every transport (he_c.c
+   `he_UpdateCartSpeeds`, cm.c `cm_ExTime` after he_RunEvents), and the breakdown's `transportWeatherStage` reaches
+   every copy by the post (cm_SendExSetHE of a copy, waited for by exSlot), not in place first. The sky's textures,
+   the thunder, the sun rays, the particles and the sounds stay presentation, driven by sv_Weather. netsum's glob row
+   holds the winter weather and the hours' clouds (in the total).
+   4d done: he.c `he_CharacterBehavior` (an event's characters idling about a place: the ambush's gang, he_c.c
+   `he_RunAmbush`, and the patrol gathering's figures, he_person.c `he_RunCountryPatrol`) sends its walks and
+   gestures from the event's active copy (cm_SendChrWalkTo into the town, cm_SendChrAnim), which every machine queues
+   at the message's point; the draws stay the active copy's rand(), as their results travel in the messages. The
+   original queued them in place, on a machine whose run got there while it showed the town (`d3_CurrentScene == 0`):
+   the ambush's only on its active copy, the gathering's on every copy, each by its own draws. Not left local: the
+   town's bodies are shared and checked by pos, and an idle walk steps other walks aside (ch_FindNear300). The
+   gathering's active copy finds its place in the town whatever its machine shows.
+   Measured: the scripted run agrees (the weather in the glob row included), every message relayed, 89 + 37 lines as
+   expected; pos differs in 2223 of 2879 minutes, the first at 16:57 (4b: 2606 of 2871 from 10:26; the first varied
+   from 15:08 to 17:13 in eight runs). Paced with `--frame-sleep 1=30` (120 minutes): agrees, pos agrees in all 119
+   minutes. The cause left, traced per tick (every town body of ch_List, scripted runs): the location scripts'
+   figures (the field workers "feldarbeiter", bodies with no ai_Chars record, moved by evt.c's scripts per frame
+   with rand()) walk at another tick on each machine (15:00) and a shared walk steps around one on one machine only
+   (15:07: its speed scale, ch_GetNewPath; in two runs traced without those bodies a walk replanned or turned
+   with no shared body near, 15:35 and 17:12): step 5. pos stays out of the total.
 5. Scripts in the tick, their random draws off rand().
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.
