@@ -28,6 +28,7 @@ void he_NoHandler(
 #include "txt.h"
 #include "di_input.h"
 #include "evt.h"
+#include "tb.h"
 #include "data_views.h"
 #define GAPDATA __declspec(align(1)) unsigned char
 
@@ -6219,13 +6220,14 @@ void he_RunSendHomeEvent(AIJOB *e) {
    reaperTo must have a 3D object with a mesh driver; the first time it stands above reaperFrom's object (its height
    + 80) turned (y angle) towards the same point above reaperTo's, later at the cached reaperPos / reaperRot; the
    object's position and angles are cached (reaperPlaced = 1), its flags set and "*sensenmann.baf" played, the clock
-   reaperClock started. 1 = created, 0 = a building or the object missing */
+   reaperClock started (the port's: only the first time). 1 = created, 0 = a building or the object missing */
 int he_CreateReaper(AIJOB *e) {
   int scene = d3_CurrentScene;
   AIBLD *bld, *from, *to;
   D3VECTOR4 pos, target, rot,
       dir; /* padded to 16 bytes, as the engine keeps them */
   D3OBJECT *obj;
+  int placed;
 
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   gm_FindById(&bld, 0, 0, e->reaperFrom);
@@ -6264,6 +6266,7 @@ int he_CreateReaper(AIJOB *e) {
       obj = d3_CreateObject(0, &pos.v, &rot.v, "Sensenmann");
       e->reaper = obj;
       if (obj != 0) {
+        placed = e->reaperPlaced;
         e->reaperPlaced = 1;
         e->reaperRot.x = obj->rotation.x;
         e->reaperRot.y = obj->rotation.y;
@@ -6275,7 +6278,11 @@ int he_CreateReaper(AIJOB *e) {
         e->reaper->stateFlags |= D3OF_TRANSIENT;
         e->reaper->flags &= ~D3OF_INQUAD;
         d3t_PlayAnim(e->reaper, "*sensenmann.baf", 1);
-        e->reaperClock = d3_Time;
+        /* the port's: a flight that goes on (the object made again after a load) keeps its clock, which counts the
+           game's tick and comes with the save, so its next step covers the time since its last one as without the
+           load; the original restarted it here, the step after a load moved nothing */
+        if (!placed)
+          e->reaperClock = tb_GameTicks;
         d3if_SelectScene(scene, 1);
         return 1;
       } else {
@@ -6307,7 +6314,7 @@ int he_MoveReaper(AIJOB *e) {
     if (bld != 0 && bld->object != 0 && bld->object->info != 0 &&
         bld->object->info->mesh != 0) {
       if (e->reaper->path != 0) {
-        e->reaperClock = d3_Time;
+        e->reaperClock = tb_GameTicks;
         d3if_SelectScene(scene, 1);
         return 1;
       }
@@ -6340,9 +6347,9 @@ int he_MoveReaper(AIJOB *e) {
         float h;
 
         ret = 1;
-        step = (float)d3_Time - e->reaperClock;
+        step = (float)tb_GameTicks - e->reaperClock;
         step = ((float)cm_GetSpeedLevel() * 0.25f + 0.5f) * step;
-        e->reaperClock = d3_Time;
+        e->reaperClock = tb_GameTicks;
         d3_Normalize(&dir.v);
         dir.x = step * dir.x;
         dir.y = step * dir.y;

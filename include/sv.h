@@ -237,6 +237,9 @@ int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
 #define SV_FRAME_ROUND_WAIT (SV_FRAME_ROUND | SV_FRAME_SYNC)
 /* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
 void sv_SimTick(void);
+/* the port's: a game's start (main_StartGame) begins the characters' tick keys afresh, as a new process would: a
+   game loaded at the minute the machine's last game stood in counted on from that game's steps there */
+void sv_ResetTickKey(void);
 /* the port's: single player's clock switched off (a scene, a cutscene, the day end) or on, where the original
    switched its clock update sv_UpdateClock (0x5315c0) in the time base; off from main_StartGame on until the game
    starts it (sv.c) */

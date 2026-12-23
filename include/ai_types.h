@@ -1372,7 +1372,7 @@ typedef struct
         msg; /* 0xac, of the random-message event 0x42: the message it runs (he_RunRandomMessage) */
       };
       unsigned long
-          reaperClock; /* 0xec, of the reaper event: d3_Time when its object was placed / last moved */
+          reaperClock; /* 0xec, the reaper's last placing / move (the port's: tb_GameTicks; the original's d3_Time) */
       unsigned char
           modes; /* 0xf0, of a kind 0x11 bit 0x40: the game pauses while its event window is active (he_PickActiveEvent) */
       signed char
@@ -2317,7 +2317,7 @@ typedef struct
                (cm_SendChrGotoBuilding "Brand"), -1: none */
       int burnFire; /* 0xf8, the id of the fire event 0x4e whose message 0x4f started it (AIMSG.srcEvent) */
       unsigned
-          burnVoiceAt; /* 0xfc, the tb_Calls tick of the last "Brand_Zerstoert" voice */
+          burnVoiceAt; /* 0xfc, the last "Brand_Zerstoert" voice (the port's: tb_GameTicks; the original's tb_Calls) */
       char burnPad100[4];
       unsigned char
           burnNews; /* 0x104, nonzero: the owner gets the message box (the message's extraFlag) */

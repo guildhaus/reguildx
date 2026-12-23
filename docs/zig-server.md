@@ -831,6 +831,55 @@ with the same --seed differ from the first minute (the start makes other ids).
    hst_LastYearDialog), which waits for a click that AUTOPLAY did not give: the old path shows it too, and it hung
    there; the turns of their own skipped it.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.
+   8 done: the game's tick (tb.h `tb_GameTicks`): the ticks of the turns (tb.c tb_Run, while `netrec_Budgeted`), 0 at
+   a game's start (main_StartGame), written at the end of a full save (ls.c `ls_WriteGameTicks`: the tag `RGXTICK1`
+   and the tick, after the routes) and taken from there by a load (`ls_ReadGameTicks`). Every machine takes the same
+   ticks inside the turns and a network load reads the same save on every machine, so it is alike everywhere (netsum's
+   glob row `gameTick`, in the total). The stamps of the time base found in what ls.c saves:
+   - The action queue (ch_Queue): a walk's `retryAt`, a fade's start (`CHACT_FSTART`), a wait's start (action 0x3b's
+     args[1]). The load restarts every action already (count 0, `retryAt` -1, the path dropped: the original's
+     ls_ReadSceneRecords), so nothing is stamped across a load: a walk replans at once, a fade or a wait runs its whole
+     time again (a few seconds at most). Left as the original's.
+   - The reaper's `reaperClock` (he_person.c, a quick-list event, moved per frame): the flight's step is the time since
+     its last move. It counts the game's tick; the object is not saved and is made again after a load at its saved
+     place (he_CreateReaper), which now keeps the saved clock, so the flight goes on as without the load; the original
+     restarted the clock there (the step after a load moved nothing).
+   - The fire's `burnVoiceAt` (he_c.c he_RunBurn: the owner's "Brand_Zerstoert" voice, 0x20d ticks apart) counted
+     tb_Calls, which begins anew with each process: a fire loaded in a younger process than the saving one stayed
+     silent until this one had run as long. Now the game's tick.
+   - Not saved, so nothing to rebase: the cannon balls' effect times (gv.c sets them at the load), the thunder, the
+     fades of ch_Fades, the tutorial's times, the animals (anm_Clock), the scripts (evt_TickClock).
+   Compatibility: the version stays 0x1005a. The original and the port's earlier builds stop reading after the routes,
+   so they load a new save and leave the block unread (their d3_Time / tb_Calls then meet the tick's stamps: the
+   reaper's first step and the fire's voice may be off once). A save without the block (the original's, a city file,
+   the port's before) loads at tick 0 with its reapers' clocks and fires' voices at 0.
+   Also, for a loaded game to start alike everywhere:
+   - The characters' tick key (sv.c sv_NextTickKey) adds the game's ticks since the minute's first, not its calls: a
+     frame's own-time path outside the turns (a loaded game's sync waits at the save's minute) added each machine's
+     frame count. It begins afresh at a game's start (`sv_ResetTickKey`): a game loaded at the minute this process's
+     last game stood in counted on from that game's steps.
+   - The builders' and the bard's script ids (constructScript, bardScript) are dropped at the load (ls.c
+     ls_ReadEventTables): scripts are not saved and the shared ids count anew in each game (evt_Share), so a saved id
+     could name another shared script, which the construction's end then stopped. The builders' script now starts
+     again at the construction's next stage after a load (the original's stale id kept it away); the bard's restarted
+     already.
+   Checked, alike on every machine after a network load: the shared generator (seeded 0, init_JoinNetworkGame),
+   anm_Clock and the animals (anm_Alloc), evt_SharedStarts. Not alike: evt_TickClock (every step since the process
+   began, the menus' too); the shared scripts compare it only with their own wait's start, alike, but a script's GetTime
+   reads it whole (the scripts in the archives not checked).
+   Not kept by a save (left): the minute's tick position (a loaded game runs the save's minute from its first tick, at
+   most a game minute again), the shared generator's state and rand() (the draws after a load differ from the
+   continued game's, as in the original).
+   Player-visible: after a load the reaper flies on from where it was; a fire's voice is heard after a load; a
+   construction's builders come back after a load. Measured: single player (the test words of item 7, TIMESCALE=10),
+   with a reaper posted at 07:00 for the test (not kept): the quicksave at 10:00 holds tick 10284; the loaded game
+   (DIRECTLOAD=QUICKSAVE) goes on from 10284 and its reaper from the saved place, tick for tick as the continued game
+   (positions equal at 10285, 10293, 10301); a save of the original's format (GILDE_SAVEGAME_2) loads and runs. The
+   scripted network run agrees (2847 minutes, gameTick in the total, every message relayed, 89 + 37 lines as
+   expected, no detector site); no paced run (the ticks a frame takes are unchanged).
+   Left: netsim cannot load a save (no network load check): it would need a test word that starts a network game from
+   a saved game (GAME_NETSAVED, init_JoinNetworkGame with the save's name) on every player, after a first run whose
+   test player saves (options.c ai_SaveNetworkGame writes every machine's .SAV).
 
 Done when, within a paced run whose machines draw at different frame rates, the netsum logs agree, positions
 included (pos is in the total since step 5c).

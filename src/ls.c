@@ -77,6 +77,10 @@ extern char hst_KeyArray
 #include "hmt.h"
 #include "d3_anim.h"
 #include "netsum.h" /* the port's network trace */
+#include "tb.h"
+
+static int ls_WriteGameTicks(VFSFILE *f);
+static void ls_ReadGameTicks(VFSFILE *h);
 
 /* he_EventTop: view of ai_EventId (tools/data_views.py) */
 extern AIJOB he_Evts
@@ -170,6 +174,7 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
     LS_STEP(ahm_SaveWalk)
     LS_STEP(hmt_Save)
     LS_STEP(rt_SaveRoutes)
+    LS_STEP(ls_WriteGameTicks)
     /* @original the full save ends with its own copy of the closing return: with one shared return VC6
        cross-jumps all the failure blocks into one tail, the original keeps one per step */
     vfs_fclose(f);
@@ -1200,6 +1205,37 @@ int cm_SaveAcks[8][2];   /* 0x76fa20 */
     cm_LoadBuf = 0;                                                            \
     return 0;                                                                  \
   } /* a late reader failed: the file closed, the load buffer freed */
+/* the port's block at the end of a full save (docs/zig-server.md, the fixed sim tick, step 8): a tag and the game's
+   tick (tb_GameTicks), which the stamps in the saved records count (the reaper's flight, he_person.c; the fire's
+   voice, he_c.c). The original and the port's earlier versions stop reading before it, and their saves end without
+   it */
+static const char ls_TicksTag[8] = {'R', 'G', 'X', 'T', 'I', 'C', 'K', '1'};
+
+static int ls_WriteGameTicks(VFSFILE *f) {
+  LS_W(ls_TicksTag, sizeof(ls_TicksTag))
+  LS_W(&tb_GameTicks, sizeof(tb_GameTicks))
+  return 1;
+}
+/* the game's tick from the save's end. A save without it (the original's, a city file, the port's before step 8)
+   holds the saving process's clocks in those stamps: they restart at the loaded game's tick 0 (the reaper's next
+   step covers the time since the load, the fire's voice waits its pause) */
+static void ls_ReadGameTicks(VFSFILE *h) {
+  char tag[sizeof(ls_TicksTag)];
+  unsigned ticks;
+  AIJOB *j;
+
+  if (LS_RD(tag, sizeof(tag)) && memcmp(tag, ls_TicksTag, sizeof(tag)) == 0 && LS_RD(&ticks, sizeof(ticks))) {
+    tb_GameTicks = ticks;
+    return;
+  }
+  tb_GameTicks = 0;
+  for (j = he_Evts; j < &he_Evts[HE_EVENTS]; j++) {
+    if (j->kind == HE_SENSENMANN)
+      j->reaperClock = 0;
+    else if (j->kind == HE_EVT_BRAND)
+      j->burnVoiceAt = 0;
+  }
+}
 /* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 .. 0x1005a)
    and the fixed globals, then the readers of the subsystems in the writer's order (a map-only save, header flag 2,
    stops after the scene); a failed reader closes the file (the late ones also free cm_LoadBuf) and returns 0. At the
@@ -1295,6 +1331,7 @@ int ls_LoadGame(char *name, int kind) {
     LS_LOADFAIL
   if (ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
     LS_LOADFAIL
+  ls_ReadGameTicks(h);
   vfs_fclose(h);
   sv_RefreshBanners();
   init_PrepareTownScene();
@@ -2183,6 +2220,13 @@ int ls_ReadEventTables(VFSFILE *f) {
         rec->buildWbc = -1;
         if (rec->stage == 6)
           rec->constructPlacing = 0;
+        /* the port's: the scripts are not saved, and the shared ones' ids count anew in each game (evt.c
+           evt_Share), so the saved id could name another script, which the construction's end then stopped; none
+           playing, the next stage starts the builders' script again, which the original's stale id kept away */
+        rec->constructScript = -1;
+      } else if (rec->kind == HE_BARDE) {
+        LS_R(&rec->cart, size2)
+        rec->bardScript = -1; /* the port's: as the construction's */
       } else {
         LS_R(&rec->cart, size2)
       }

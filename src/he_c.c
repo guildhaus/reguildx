@@ -7535,17 +7535,19 @@ void he_RunBurn(AIJOB *ev) {
       }
       x->burnDuration = (int)(x->burnDuration - dmg * f);
       gm_ChangeBuildingState(b, -dmg);
-      if (b->owner == ai_PlayerId && tb_Calls > x->burnVoiceAt + 0x20d) {
+      /* the port's: by the game's tick, which comes with a save; tb_Calls began anew with each process, so a loaded
+         fire kept quiet until this one's count passed the saving one's */
+      if (b->owner == ai_PlayerId && tb_GameTicks > x->burnVoiceAt + 0x20d) {
         left = b->level - dmg;
         if (left <= 0) {
           snd_QueueVoice(-8, 0, "Brand_Zerstoert", 2, 100);
-          x->burnVoiceAt = tb_Calls;
+          x->burnVoiceAt = tb_GameTicks;
         } else if (left <= 10) {
           snd_QueueVoice(-8, 0, "Brand_Zerstoert", 1, 100);
-          x->burnVoiceAt = tb_Calls;
+          x->burnVoiceAt = tb_GameTicks;
         } else if (left <= 25) {
           snd_QueueVoice(-8, 0, "Brand_Zerstoert", 0, 100);
-          x->burnVoiceAt = tb_Calls;
+          x->burnVoiceAt = tb_GameTicks;
         }
       }
       ev->end = ai_Time_rec;

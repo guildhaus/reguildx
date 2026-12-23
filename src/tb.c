@@ -61,7 +61,11 @@ void tb_Run(unsigned n, int frame) {
   while (n-- != 0) {
     t = d3_Time;
     tb_Tick();
-    if (d3_Time == t || !sim)
+    if (d3_Time == t)
+      continue;
+    if (netrec_Budgeted())
+      tb_GameTicks++;
+    if (!sim)
       continue;
     if (frame)
       sv_SimTick();
@@ -174,3 +178,4 @@ UINT tb_Delay;        /* 0xfe7a88 */
 TBFUNC tb_Functions[32];  /* 0xfe7aa0 */
 volatile LONG tb_Pending = 0; /* the port's: the ticks counted for it since it last took them */
 unsigned tb_SimOwed = 0;
+unsigned tb_GameTicks = 0;

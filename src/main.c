@@ -3228,6 +3228,9 @@ void main_StartGame(void) {
   main_GameEnded = 0;
   cm_SpeedLevel = 2;
   sv_SetClockOff(1);
+  /* the port's: a loaded game takes its tick from the save (ls.c) */
+  tb_GameTicks = 0;
+  sv_ResetTickKey();
   he_AgeCarryRecs();
   gv_ClearCrimes();
   ord_ResetStatistics();

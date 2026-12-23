@@ -7518,19 +7518,27 @@ void sv_SetScreenCenter(unsigned fl) {
    moves none, as the original moved them in sv_RunFrame alone, never while a scene is half loaded */
 static int sv_InFrameSync;
 
-/* the key of the characters' shared draws (ch_TickKey): the game minute and the steps since it began, which inside
-   the turns every machine runs alike from the minute's message on; d3_Time is each machine's own, as the lobby and
-   the loading tick by its own timer */
-static void sv_NextTickKey(void) {
-  static AITIME minute;
-  static unsigned int steps;
+/* the key of the characters' shared draws (ch_TickKey): the game minute and the game's ticks since it began, which
+   inside the turns every machine runs alike from the minute's message on; d3_Time is each machine's own, as the lobby
+   and the loading tick by its own timer. The port's (step 8): the ticks, not the calls, so that the frames outside
+   the turns (a loaded game's sync waits at the save's minute) add none of their own count */
+static AITIME sv_TickKeyMinute;
+static unsigned int sv_TickKeyStart;
 
-  if (ai_Time_rec.year != minute.year || ai_Time_rec.hour != minute.hour || ai_Time_rec.min != minute.min) {
-    minute = ai_Time_rec;
-    steps = 0;
-  } else
-    steps++;
-  ch_TickKey = ch_Mix(ch_Mix(ch_Mix((unsigned int)minute.year) ^ minute.hour) ^ (unsigned int)minute.min) + steps;
+static void sv_NextTickKey(void) {
+  if (ai_Time_rec.year != sv_TickKeyMinute.year || ai_Time_rec.hour != sv_TickKeyMinute.hour ||
+      ai_Time_rec.min != sv_TickKeyMinute.min) {
+    sv_TickKeyMinute = ai_Time_rec;
+    sv_TickKeyStart = tb_GameTicks;
+  }
+  ch_TickKey = ch_Mix(ch_Mix(ch_Mix((unsigned int)sv_TickKeyMinute.year) ^ sv_TickKeyMinute.hour) ^
+                      (unsigned int)sv_TickKeyMinute.min) +
+               (tb_GameTicks - sv_TickKeyStart);
+}
+
+void sv_ResetTickKey(void) {
+  memset(&sv_TickKeyMinute, 0, sizeof(sv_TickKeyMinute));
+  sv_TickKeyStart = 0;
 }
 
 /* the fixed sim tick (docs/zig-server.md): one tick's step. Step 3: the root motion of every scene's objects and
