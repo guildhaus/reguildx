@@ -89,5 +89,7 @@ void d3anim_PauseAnim(D3SURF *ctl, char *name);                /* 0x435810 */
 void d3anim_PlayAnim(D3SURF *ctl, char *name, char on);        /* 0x435870 */
 void d3anim_SetFrame(D3OBJECT *obj, D3ANIMSLOT *s, int frame); /* 0x435950 */
 char d3anim_StepObject(D3OBJECT *obj, void *ctx);              /* 0x432750 */
+char d3anim_TickObject(D3OBJECT *obj, void *ctx);      /* the port's (the fixed sim tick) */
+char d3anim_AnimateTexture(D3OBJECT *obj, void *ctx); /* the port's */
 
 #endif

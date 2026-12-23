@@ -15,9 +15,9 @@
 
    The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= pos= loc= rnd= srnd=
    nchars= nbld=".
-   total hashes the parts every machine must agree on (time, chars, bld, off, plr, glob); pos (the positions, which
-   each machine steps by its own frames until the walks run in the fixed tick, docs/zig-server.md: then they join the
-   total), loc (fields that may differ by design: the AI decisions of the machine that owns a character,
+   total hashes the parts every machine must agree on (time, chars, bld, off, plr, glob); pos (the positions: the
+   walks run in the fixed tick, but local influences still part them, docs/zig-server.md: they join the total once
+   they agree), loc (fields that may differ by design: the AI decisions of the machine that owns a character,
    presentation) and rnd (this thread's random generator, which presentation draws from too) are reported but not
    in it; srnd is the simulation's generator (src/zig/simrng.zig), which glob holds (g's simRng,
    simDraws). Lines starting with '#' are notes (the network statistics of each round). */

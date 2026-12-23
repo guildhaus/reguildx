@@ -7474,8 +7474,26 @@ void sv_SetScreenCenter(unsigned fl) {
   d2_HalfScreenH = d2_ScreenHVar >> 1;
 }
 
-/* empty until the per-frame simulation moves in (docs/zig-server.md, the fixed sim tick, steps 3 on) */
-void sv_SimTick(void) {}
+/* sv_RunFrame's own sync runs the tick steps that move the bodies; a sync outside a frame (a loading loop's pump)
+   moves none, as the original moved them in sv_RunFrame alone, never while a scene is half loaded */
+static int sv_InFrameSync;
+
+/* the fixed sim tick (docs/zig-server.md): one tick's step. Step 3: the root motion of every scene's objects and
+   the characters' actions, which the original ran once per frame by the frame's time and only while the screen
+   drew the world (d3_Animate) */
+void sv_SimTick(void) {
+  if (!sv_InFrameSync)
+    return;
+  d3_StepObjects();
+  if (sv_CharsOn != 0) {
+    /* the walks turn by the time since the last update (chwalk.c): one tick, also after a stretch without steps
+       and for each of the steps a poll owed at one d3_Time */
+    ch_LastUpdate = d3_Time - 1;
+    ch_UpdatePositions();
+    ch_Update();
+    ch_SyncObjectOffsets();
+  }
+}
 
 /* 0x5309a0, "MASTER": one frame of the game screen loop, called by every screen with its own callback (the top of the callback stack 0x75f780, 8 bytes per entry, depth 0x6f229c; 0 = nothing to register) and the
    mask of the parts to run (param_2: 1 input, 4 resize, 0x10 objects, 0x20 speech, 0x40 world, 0x100 left click, 0x1000 names, 0x2000 main buttons, 0x4000 weather, 0x10000 paused, 0x100000 modal, ..); returns 1
@@ -7486,7 +7504,7 @@ extern void (*sv_FrameCb)();
 extern int d2_HintAllowed; /* tl:0x628090, gfx.c */
 #endif
 int sv_RunFrame(void (*cb)(), unsigned mask) {
-  int r, i;
+  int r, i, inSync;
   AIBLD *c;
   G28REC *party;
   float master;
@@ -7497,7 +7515,14 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   char name[0x104], tmp[0x104];
 
   sv_FrameMask = mask;
+  inSync = sv_InFrameSync;
+  sv_InFrameSync = 1;
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
+  sv_InFrameSync = inSync;
+  /* the port's: the bodies move per tick wherever the ticks run steps; outside them (a LOCKSTEP game's lobby, start
+     and day end, each machine's own ticks) the frames move them by their time as the original did: the day end's
+     council sessions walk there */
+  d3_ObjectsByTick = (char)netrec_SimTicks();
   di_GetMouse();
   if (cb != 0) {
     if (sv_Frames[sv_FrameDepth].cb != cb)
@@ -7613,7 +7638,7 @@ l64:
     ch_CurrentGroup = c->id;
   }
 #ifdef REGUILD_TARGET_tl /* tl:0x51f0ab: the characters before the wind */
-  if (sv_CharsOn != 0) {
+  if (sv_CharsOn != 0 && !d3_ObjectsByTick) {
     ch_UpdatePositions();
     ch_Update();
     ch_SyncObjectOffsets();

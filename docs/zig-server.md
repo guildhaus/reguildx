@@ -356,8 +356,35 @@ with the same --seed differ from the first minute (the start makes other ids).
    (single player's minute joins the tick at step 7). The detector is an error: NR_UNFRAMED_LIMIT (10000) polls in a
    row without a frame inside the turns stop the game (exit 1) with "netrec: stopped: <n> polls in a row without a
    frame inside the turns at <site>" in the trace, the checksum log and the error log; tools/netsim.zig fails the run.
-3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
-4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
+3. Root motion and walks in the tick, not gated by the screen; drawing per frame. Done: `sv_SimTick` runs, per tick
+   of sv_RunFrame's own sync (a loading loop's pump moves no body, as the original moved them in sv_RunFrame alone),
+   tl/d3_engine.c `d3_StepObjects` (d3_Animate's object step over every scene, `d3anim_TickObject`: one tick whatever
+   animTime says, so the steps a poll owes move a tick each and a stretch the frames animated is not stepped again;
+   no texture frame) and `ch_UpdatePositions` / `ch_Update` / `ch_SyncObjectOffsets` (`ch_LastUpdate` one tick back,
+   so the walks turn by one tick). A frame then draws and only animates the textures by the time
+   (`d3anim_AnimateTexture`, `ts_UpdateScroll`) and counts its fps (`d3_ObjectsByTick`). Where the ticks run no
+   steps (a LOCKSTEP game's lobby, start and day end) the frames move the bodies by their time as the original did:
+   the day end's council sessions walk there, so standing still is no option until the day end runs in turns.
+   Bodies in a building's or room's scene step whether or not the machine shows or loaded that scene, as d3_Animate's
+   `all` did; a walk in a scene not loaded on a machine (still dirty) is dropped there (chwalk.c, ch_InsertAction),
+   as before. The netsum `pos` names a scene by what it shows (building kind, object prototype, else its name), not
+   its slot, which each machine reserves in its own order. Measured: the scripted run agrees, every message relayed,
+   89 + 37 lines as expected; pos differs in 2825 of 2855 minutes (baseline 99 %), the first from 06:31 a character
+   unplaced in another room on each machine, in the town from 08:09 on (baseline 06:18) and then spreading through
+   the walks' avoidance.
+   Paced with `--frame-sleep 1=30` (120 minutes): agrees, pos differs in 69 of 119 minutes, the town from 06:51 (one
+   cart), the rest two characters in unloaded scenes (baseline: every minute from 06:19). The causes traced (per tick
+   position traces of both machines, compared): the animals (presentation bodies, rng_PresBegin) in a walk's
+   avoidance, ch.c `ch_FindNear300` (07:09: one machine replans around an animal the other does not have); a cart's
+   goal by rand(), he_c.c `he_RandomTransporter` (util_Random) in the shared handler cm.c `cm_ExChrGotoBuilding`
+   (06:33: the goal cell 139,113 against 135,119, the same message); the scenes a machine loaded. Not traced: the
+   visibility test of `ch_FindNear300` (the body or its low-poly body shown: the LOD by the camera and the shown
+   group), scene slot indices sent in messages (cm.c `cm_ExChrWalkTo`'s scene), the day end's frame steps. pos stays
+   out of the total. Single player (DIRECTSTART AUTOPLAY): the characters walk. No unattended look at the drawing: a
+   window in the background stays black.
+4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand(), the animals in
+   `ch_FindNear300`, `he_RandomTransporter`'s rand() in `cm_ExChrGotoBuilding`, the shown-body test of
+   `ch_FindNear300`, scene slot indices in messages, the scenes loaded on one machine only.
 5. Scripts in the tick, their random draws off rand().
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.

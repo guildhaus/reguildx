@@ -478,10 +478,36 @@ void d3_RelightObjectFrame(
    second pass): steps the three vertex animation slots of every active control of the mesh material, then
    the object's path animation (hermite through the keys). The TL's has no relighting at the end (the exe's
    d3_RelightObjectFrame of the shown frame when a slot or the path ran past the light time). */
+static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char second);
+
 char d3anim_StepObject(D3OBJECT *obj, void *ctx) {
   unsigned int now = (unsigned int)ctx & 0x7fffffff;
-  char second = ((unsigned int)ctx >> 31) & 1;
   unsigned int dt = now - obj->animTime;
+
+  obj->animTime = now;
+  if (dt == 0)
+    return 1;
+  return d3anim_Step(obj, now, dt, ((unsigned int)ctx >> 31) & 1);
+}
+/* the port's (the fixed sim tick, docs/zig-server.md): one tick's step of d3anim_StepObject (ctx = d3_Time), by
+   one tick whatever animTime says: each of the steps a poll owes moves one tick at the same d3_Time, and the first
+   step after a stretch the frames animated (a LOCKSTEP game's start and day end, each machine's own ticks) moves
+   one tick, not that stretch's. The textures are the frame's (d3anim_AnimateTexture) */
+char d3anim_TickObject(D3OBJECT *obj, void *ctx) {
+  unsigned int now = (unsigned int)ctx & 0x7fffffff;
+
+  obj->animTime = now;
+  return d3anim_Step(obj, now, 1, 1);
+}
+/* the port's: the texture frame of d3anim_StepObject's first pass, by the time alone (ctx = d3_Time), per frame
+   while the objects step per tick (d3_ObjectsByTick) */
+char d3anim_AnimateTexture(D3OBJECT *obj, void *ctx) {
+  if (obj->material && obj->info && !(obj->material->flags & 0x40) && obj->type == 4)
+    tex_Animate(obj, (unsigned int)ctx);
+  return 1;
+}
+
+static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char second) {
   D3ANIMSLOT *s;
   D3ANIMDATA *data;
   D3PATH *P;
@@ -491,9 +517,6 @@ char d3anim_StepObject(D3OBJECT *obj, void *ctx) {
   D3VECTOR4 v;
   unsigned char f1;
 
-  obj->animTime = now;
-  if (dt == 0)
-    return 1;
   if (obj->material) {
     if (!second && obj->info && !(obj->material->flags & 0x40) &&
         obj->type == 4)

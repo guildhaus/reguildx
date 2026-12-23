@@ -1796,13 +1796,51 @@ void d3_Render(unsigned int mask, char flag) {
     d3_Busy--;
   }
 }
-/* 0x43e4d0, animates the objects of the default scene (and of all other scenes) */
+char d3_ObjectsByTick = 0;
+
+/* the types d3_Animate steps besides its mask's: 3, 1 and 2 (d3_TypeInMask) */
+#define D3_ANIM_TYPES 0x181
+/* the types of d3_Frame's mask that d3if_ClearView passes: 4, the meshes */
+#define D3_ANIM_MESHES 0x40
+/* d3anim_StepObject's ctx bit: an object of another scene than the current one, no texture frame */
+#define D3_ANIM_OTHER_SCENE 0x80000000u
+
+/* d3_Animate's object step over the default scene and (all) every other scene */
+static void d3_StepScenes(unsigned int flags, D3OBJECTCB cb, unsigned long now, char all) {
+  int i;
+  D3OBJECT *o;
+
+  d3_ForEachObject(d3_DefaultScene, 0, flags, cb, (void *)now);
+  if (all) {
+    for (i = 0; i < D3_MAX_SCENES; i++) {
+      if (i != d3_CurrentScene && (o = d3_Scenes_afa5[i].first) && o != &d3engine_ObjEnd) {
+        do {
+          d3_ForEachObject(d3_DefaultScene, o, flags, cb, (void *)(now | D3_ANIM_OTHER_SCENE));
+          o = o->next;
+        } while (o != &d3engine_ObjEnd);
+      }
+    }
+  }
+}
+/* the port's (the fixed sim tick, docs/zig-server.md): d3_Animate's object step for one tick, by sv_SimTick
+   whether or not the frame draws the world: the root motion that moves the characters and carts, the paths, the
+   animations whose end the walks wait for. Every scene's objects step, as d3_Animate's `all`: a character in a
+   building's scene walks whatever scene this machine shows */
+void d3_StepObjects(void) {
+  if (d3_Busy < 0)
+    d3_Busy = 0;
+  if (d3_EngineReady && !d3_Busy && d3_pCamera) {
+    d3_Busy = 1;
+    d3_StepScenes(D3_ANIM_MESHES | D3_ANIM_TYPES, (D3OBJECTCB)d3anim_TickObject, d3_Time, 1);
+    d3_Busy--;
+  }
+}
+/* 0x43e4d0, animates the objects of the default scene (and of all other scenes); the port's: while they step per
+   tick (d3_ObjectsByTick) only their textures, by the time */
 
 void d3_Animate(unsigned int mask, char anim, char tick, char all) {
   unsigned long now;
-  unsigned int flags, n, dt, fr = 0; /* @original: the unused 0 ranks fr before dt */
-  int i;
-  D3OBJECT *o;
+  unsigned int n, dt, fr = 0; /* @original: the unused 0 ranks fr before dt */
 
   if (d3_Busy < 0)
     d3_Busy = 0;
@@ -1811,22 +1849,10 @@ void d3_Animate(unsigned int mask, char anim, char tick, char all) {
     if (anim) {
       now = d3_Time;
       ts_UpdateScroll(now);
-      flags = mask | 0x181;
-      d3_ForEachObject(d3_DefaultScene, 0, flags, (D3OBJECTCB)d3anim_StepObject,
-                       (void *)now);
-      if (all) {
-        for (i = 0; i < D3_MAX_SCENES; i++) {
-          if (i != d3_CurrentScene && (o = d3_Scenes_afa5[i].first) &&
-              o != &d3engine_ObjEnd) {
-            do {
-              d3_ForEachObject(d3_DefaultScene, o, flags,
-                               (D3OBJECTCB)d3anim_StepObject,
-                               (void *)(now | 0x80000000));
-              o = o->next;
-            } while (o != &d3engine_ObjEnd);
-          }
-        }
-      }
+      if (d3_ObjectsByTick)
+        d3_ForEachObject(d3_DefaultScene, 0, mask, (D3OBJECTCB)d3anim_AnimateTexture, (void *)now);
+      else
+        d3_StepScenes(mask | D3_ANIM_TYPES, (D3OBJECTCB)d3anim_StepObject, now, all);
       n = ++d3_Fps60Frames;
       dt = now - d3_Fps60Time;
       fr = tb_Delay;
