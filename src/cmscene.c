@@ -120,7 +120,7 @@ int cm_DuelVariantCount =
     1; /* 0x60d370, the number of duel variants in cm_VariantsDuel (cm_DuelInitVariants) */
 int cm_DialogLength = 1; /* 0x60d374 */
 int cm_StoredScene;       /* 0x925510 */
-G28REC cm_Parties_arr[96];   /* 0x925520 */
+G28REC cm_Parties_arr[CM_PARTY_RECORDS]; /* 0x925520 */
 AICHAR *
     cm_DuelRightPtr; /* 0x92bca0, the right duellist: cm_RunDuel's copy of its character record */
 AICHAR *cm_DuelLeftPtr; /* 0x92bca4, the left duellist (the copy) */
@@ -4855,12 +4855,44 @@ void cm_SendPartyNote(AICHAR *a, G28REC *b, char *text, char *extra) {
   } else
     cm_SendLongMessageText(&note.head, strlen(text) + 1, text);
 }
+/* The port's: the party start check (cm_UpdateParties) goes on at the frame its answer is in. The original waited for
+   each answer with polls inside the frame; a poll takes no tick's step once the sim tick is fixed, and a frame wait
+   there would run cm_UpdateParties again (docs/zig-server.md, the fixed sim tick). Kept by the party's owner only:
+   the shared record stays as the original's. */
+enum {
+  CM_CHECK_IDLE,   /* no request out */
+  CM_CHECK_LEAVE,  /* the members' leaves (cm_SendLeaveParty) went out: the last one's answer */
+  CM_CHECK_MASTER, /* the master change (cm_SendMasterChange) */
+  CM_CHECK_READY   /* the party's ready (cm_SendCutsceneReady) */
+};
+typedef struct CMPARTYCHECK {
+  int id;    /* the party's id when the request went out: a record cleared or loaded since drops it */
+  int stage; /* CM_CHECK_* */
+  int slot;  /* the request's send slot */
+} CMPARTYCHECK;
+static CMPARTYCHECK cm_PartyChecks[CM_PARTY_RECORDS];
+
+/* cm_CutsceneReady's answers; -1, 0 and 1 are the original's */
+#define CM_READY_AGAIN (-1) /* the master changed: asked again in 5 minutes */
+#define CM_READY_LATER 0    /* a member is in another party, or the ready was refused: again in 30 minutes */
+#define CM_READY_GO 1
+#define CM_READY_WAIT 2 /* the port's: a request is out, the party waits for its answer */
+
+/* the request in slot h goes on once its answer is in; 1 while it is out */
+static int cm_AwaitParty(CMPARTYCHECK *k, G28REC *party, int stage, int h) {
+  if (cm_GetSlotState(h) != CM_SLOT_PENDING)
+    return 0;
+  k->id = party->id;
+  k->stage = stage;
+  k->slot = h;
+  return 1;
+}
 /* 0x4e4a50, "cut_CheckMaster": 1 when the scene party m's host is one of its members; else the first member
    of kind 6 / 7 that still exists (as long as none was found, 16 slots) becomes the new host: the log
-   "new master for id %i => %i", a request (cm_SendMasterChange) and the wait for its answer
-   (cm_GetSlotState with the frame wait sv_PumpNet); 0 then. The log "invalid master for id %i" comes first. */
+   "new master for id %i => %i" and a request (cm_SendMasterChange); 0 then, its answer awaited in k (the original
+   waited with polls). The log "invalid master for id %i" comes first. */
 
-int cm_CheckMaster(G28REC *party) {
+int cm_CheckMaster(G28REC *party, CMPARTYCHECK *k) {
   char buf[0x80];
   AICHAR *c;
   int flag, i, h;
@@ -4880,8 +4912,7 @@ int cm_CheckMaster(G28REC *party) {
       sprintf(buf, "cut_CheckMaster(): new master for id %i => %i", party->id,
               c->netId);
       h = cm_SendMasterChange(party, c);
-      while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitParty(k, party, CM_CHECK_MASTER, h);
       return 0;
     }
   }
@@ -4890,18 +4921,26 @@ int cm_CheckMaster(G28REC *party) {
 /* 0x4e4b50, "cut_CutsceneReady": whether the party m can start. On its owner's side (flags bit 7 clear) every member that is
    gone, or a player's character (kind 6 / 7) still in another party, is sent request 0x2a and the last request is waited
    for; on the other side such a member makes 0. Then the owner is checked (cm_CheckMaster, -1 when it had to change) and the
-   party's id with its 16 members goes out as message 0x59: 0 when the answer is 2, else 1 */
+   party's id with its 16 members goes out as message 0x59: 0 when the answer is 2, else 1.
+   The port's: each wait is a stage in k, CM_READY_WAIT while its answer is out; the next call goes on from it */
 
-int cm_CutsceneReady(G28REC *party) {
+int cm_CutsceneReady(G28REC *party, CMPARTYCHECK *k) {
   int buf[0x12];
-  int i, h;
+  int i, h, stage;
   AICHAR *c;
 
-  memset(buf, 0, sizeof(buf));
-  i = 0;
-  if (!(party->flags & 0x80)) {
+  if (k->stage != CM_CHECK_IDLE) {
+    if (cm_GetSlotState(k->slot) == CM_SLOT_PENDING)
+      return CM_READY_WAIT;
+    stage = k->stage;
+    k->stage = CM_CHECK_IDLE;
+    if (stage == CM_CHECK_MASTER)
+      return CM_READY_AGAIN;
+    if (stage == CM_CHECK_READY)
+      return cm_GetSlotState(k->slot) != CM_SLOT_REFUSED;
+  } else if (!(party->flags & 0x80)) {
     h = -1;
-    for (; i < party->used; i++) {
+    for (i = 0; i < party->used; i++) {
       if (party->members[i] == -1)
         continue;
       c = gm_FindChar(party->members[i]);
@@ -4909,27 +4948,28 @@ int cm_CutsceneReady(G28REC *party) {
                      AICHAR_IS_HUMAN(c->kind)))
         h = cm_SendLeaveParty(party->id, party->members[i]);
     }
-    while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
-      sv_PumpNet();
+    if (h != -1 && cm_AwaitParty(k, party, CM_CHECK_LEAVE, h))
+      return CM_READY_WAIT;
   } else {
-    for (; i < party->used; i++) {
+    for (i = 0; i < party->used; i++) {
       if (party->members[i] == -1)
         continue;
       c = gm_FindChar(party->members[i]);
       if (c != 0 && c->partyId != -1 && c->partyId != party->id &&
           AICHAR_IS_HUMAN(c->kind))
-        return 0;
+        return CM_READY_LATER;
     }
   }
-  if (cm_CheckMaster(party) == 0)
-    return -1;
+  if (cm_CheckMaster(party, k) == 0)
+    return k->stage != CM_CHECK_IDLE ? CM_READY_WAIT : CM_READY_AGAIN;
+  memset(buf, 0, sizeof(buf));
   buf[0] = party->id;
   memcpy(buf + 1, party->members, sizeof(party->members));
   cm_BeginGroup("cut_CutsceneReady");
   h = cm_SendCutsceneReady(buf);
   cm_EndGroup("cut_CutsceneReady");
-  while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-    sv_PumpNet();
+  if (cm_AwaitParty(k, party, CM_CHECK_READY, h))
+    return CM_READY_WAIT;
   return cm_GetSlotState(h) != CM_SLOT_REFUSED;
 }
 /* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties_arr (used, not flags 1 / 4): a party without an owner
@@ -4941,27 +4981,36 @@ int cm_CutsceneReady(G28REC *party) {
 
 int cm_UpdateParties(void) {
   G28REC *p;
+  CMPARTYCHECK *chk;
   AITIME soon;
-  int i, k;
+  int i, ready;
 
-  for (i = 0; i < 96; i++) {
+  for (i = 0; i < CM_PARTY_RECORDS; i++) {
     p = &cm_Parties_arr[i];
-    if (p->used == 0 || (p->flags & 5))
+    chk = &cm_PartyChecks[i];
+    if (chk->stage != CM_CHECK_IDLE && chk->id != p->id)
+      chk->stage = CM_CHECK_IDLE;
+    /* a check with a request out goes on whatever the flags became meanwhile, as after the original's wait */
+    if (chk->stage == CM_CHECK_IDLE && (p->used == 0 || (p->flags & 5)))
       continue;
     soon = p->time;
     gm_AddTime(&soon, 0, -60, 0);
     if (p->host == -1 && ((cm_NetFlags & CM_NET_MASTER) || (ai_GameFlags & GAME_SINGLE)))
       p->host = ai_Chars[ai_PlayerId].netId;
-    if (ai_Chars[ai_PlayerId].netId == p->host && p->state == 0 &&
-        gm_CompareTime(&ai_Time_rec, &soon) > 0) {
-      k = cm_CutsceneReady(p);
-      if (k == -1) {
+    /* the answer of a master change makes another the host, and the ready's sets state: the check goes on regardless */
+    if (chk->stage != CM_CHECK_IDLE || (ai_Chars[ai_PlayerId].netId == p->host && p->state == 0 &&
+                                        gm_CompareTime(&ai_Time_rec, &soon) > 0)) {
+      ready = cm_CutsceneReady(p, chk);
+      /* the party waits as a whole, as in the original's wait: it neither starts nor is dropped meanwhile */
+      if (ready == CM_READY_WAIT)
+        continue;
+      if (ready == CM_READY_AGAIN) {
         gm_AddTime(&p->time, 0, 5, 0);
         if (p->time.hour >= 0x16)
           gm_AddTime(&p->time, 9, 0, 0);
         continue;
       }
-      if (k == 0) {
+      if (ready == CM_READY_LATER) {
         gm_AddTime(&p->time, 0, 0x1e, 0);
         if (p->time.hour >= 0x16)
           gm_AddTime(&p->time, 9, 0, 0);
@@ -5310,7 +5359,8 @@ void cm_InitScenes(void) {
   int i;
 
   memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
-  for (i = 0; i < 96; i++)
+  memset(cm_PartyChecks, 0, sizeof(cm_PartyChecks));
+  for (i = 0; i < CM_PARTY_RECORDS; i++)
     cm_Parties_arr[i].id = -1;
   cm_RegisterSceneKind(0, cm_RunPictureShow, d3io_NoopCallback, 0, 0, 0);
   cm_RegisterSceneKind(1, cm_RunCouncilSession, cm_SessionAskPlayer,

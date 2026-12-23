@@ -1145,6 +1145,7 @@ typedef struct
   int char54;       /* 0x2c */
 } CMJOIN;
 
+#define CM_PARTY_RECORDS 96 /* cm_Parties_arr */
 /* the scene party records (0x925520, 96 of 0x114 bytes: +0 id (-1 free), +8 kind, +0x14 the thing, +0x26 flags, +0x30 used);
    a fight is one too (cm_RunFight's record, cm_FightRecord) */
 typedef struct G28REC {

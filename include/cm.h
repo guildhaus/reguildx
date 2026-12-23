@@ -471,7 +471,7 @@ void ai_RunMasterEvaluation(struct AICHAR *c); /* 0x47e990 */
 void ai_SetFirstMission(int owner, int type);  /* 0x4b3bd0 */
 struct G28REC *cm_PartyById(
     int id); /* 0x4e50a0, the used party with the id: its record, 0 without */
-extern G28REC cm_Parties_arr[96]; /* 0x925520, the scene party records (cm.c) */
+extern G28REC cm_Parties_arr[CM_PARTY_RECORDS]; /* 0x925520, the scene party records (cm.c) */
 struct G28REC *cm_AllocParty(void *src);   /* 0x4e5150 */
 int cm_AddPartyMember(int id, int who);    /* 0x4e51b0 */
 int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */

@@ -302,6 +302,9 @@ with the same --seed differ from the first minute (the start makes other ids).
    cmscene.c:4932 (cutscene ready), sv.c:7581 a few times (a frame's own poll after that loop in the same frame).
    One of three runs stood at year 1 06:01 in cmscene.c:4932's loop; likely cause: unpaced, a poll takes a tick only
    while a received message is held, so with none the turn's TURN_DONE is never sent.
+   (d) done: cmscene.c `cm_UpdateParties` keeps a local stage per party record (`cm_PartyChecks`, on the owner's
+   machine) and goes on at the frame the answer of the leave / master change / ready is in, the party held meanwhile;
+   the scripted run reports no cmscene.c site, its parties ask and are answered in the same game minute as before.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().
