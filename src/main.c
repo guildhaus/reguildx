@@ -5153,11 +5153,9 @@ void main_GameLoop(int ctl) {
         }
         he_PostEvent73();
         cm_EndSendGroup();
-        iv = cm_SendGroupState();
-        while (iv == 0) {
-          sv_PumpNet();
-          iv = cm_SendGroupState();
-        }
+        /* the port's: inside the turns (the first came in main_EndRound's sync wait) these waits draw the frames of
+           that sync wait, in which a save request waits for the game screen as it did behind the original's polls */
+        iv = cm_AwaitGroup(SV_FRAME_ROUND | SV_FRAME_SYNC);
       }
       /* the autosave: the old one is kept as autosave.bak; a network host asks the clients for theirs */
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0 && main_AutoSaveOn != 0 &&
@@ -5191,11 +5189,7 @@ void main_GameLoop(int ctl) {
           m.save.slot = 0;
           strcpy(m.save.name, "AUTOSAVE");
           w = cm_SendExSysMessage(CMSYS_SAVE_REQUEST, &m.save);
-          iv = cm_GetSlotState(w);
-          while (iv == CM_SLOT_PENDING) {
-            sv_PumpNet();
-            iv = cm_GetSlotState(w);
-          }
+          iv = cm_AwaitSlot(w, SV_FRAME_ROUND | SV_FRAME_SYNC);
         }
       }
       he_ShowEventBar(ai_PlayerId);

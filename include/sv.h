@@ -209,6 +209,16 @@ int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
 /* the original's frame of a wait for its own message (cabinet.c, lc.c, svgrave.c, ...): the event bar and the parties
    (1), the mouse (4) and the network run on, nothing is drawn */
 #define SV_FRAME_WAIT 0x20007
+/* modal: no right click, hover pick, picked objects or panel buttons */
+#define SV_FRAME_MODAL 0x100000
+/* sv_RunFrame's tail starts no requested network save and no notice's broadcast (both wait in frames themselves):
+   they wait for a frame without it */
+#define SV_FRAME_NOSAVE 0x200000
+/* the original's bits of a sync wait's frame (sv_NetworkSyncWait, sv_BroadcastText) */
+#define SV_FRAME_SYNC (SV_FRAME_MODAL | SV_FRAME_NOSAVE)
+/* the original's frame of the day start's screens and sync waits (main_EndRound, main_BeginPlayerRound):
+   SV_FRAME_WAIT's parts, the weather (0x4000), drawn (0x80) */
+#define SV_FRAME_ROUND 0x24087
 /* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
 void sv_SimTick(void);
 void sv_UpdateClock(void);                                      /* 0x5315c0 */

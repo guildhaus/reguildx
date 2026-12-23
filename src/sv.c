@@ -7135,7 +7135,7 @@ void sv_NetworkSyncWait(unsigned fl) {
   strcpy(msg, "sv_NetworkSync");
   m = cm_SendExSysMessage(CMSYS_SYNC, msg);
   sv_FrameMask = fl;
-  fl |= 0x300000;
+  fl |= SV_FRAME_SYNC;
   dlg = sv_OpenMessageBox((intptr_t)txt_Ptrs[TXT_FEEDBACK_NETWORK_WAIT], 0);
   d2_SetViewEnabled(dlg, 0);
   while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
@@ -7154,7 +7154,7 @@ void sv_BroadcastText(unsigned fl, char *t) {
   memset(msg, 0, sizeof(msg));
   strcpy(msg, t);
   m = cm_SendExSysMessage(CMSYS_SYNC, msg);
-  fl |= 0x300000;
+  fl |= SV_FRAME_SYNC;
   while (cm_GetSlotState(m) == CM_SLOT_PENDING) {
     sv_SetStatusText(t);
     sv_RunFrame(0, fl);
@@ -7891,7 +7891,7 @@ l473:
     tb_SetFunctionOff(sv_UpdateClock, 0);
     sv_InMissionComplete = 0;
   }
-  if (cm_RequestedSaveName[0] != 0 && (sv_FrameMask & 0x200000) == 0) {
+  if (cm_RequestedSaveName[0] != 0 && (sv_FrameMask & SV_FRAME_NOSAVE) == 0) {
     if (cm_RequestedSaveSlot == 1)
       strcpy(name, "QUICKSAVE");
     else if (cm_RequestedSaveSlot == 0)
@@ -7902,7 +7902,7 @@ l473:
     cm_RequestedSaveName[0] = 0;
     ai_SaveNetworkGame(name, tmp);
   }
-  if ((unsigned)cm_NoticeCount > 0 && (sv_FrameMask & 0x200000) == 0) {
+  if ((unsigned)cm_NoticeCount > 0 && (sv_FrameMask & SV_FRAME_NOSAVE) == 0) {
     cm_NoticeCount--;
     sv_BroadcastText(mask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SYNC]);
   }

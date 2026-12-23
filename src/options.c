@@ -36,6 +36,7 @@
 #include "msx.h"
 #include "sblib.h"
 #include "sv.h"
+#include "cm.h" /* cm_AwaitSlot, cm_AwaitStep: the waits for an own message */
 #include "tr.h"
 #include "poker.h"
 #include "mission.h"
@@ -1245,7 +1246,6 @@ int ai_Quicksave(void) {
   CMQUICKSAVE rec;
   char flags;
   int msg;
-  int r;
 
   flags = ai_GameFlags;
   if ((flags & 4) != 0) {
@@ -1261,14 +1261,8 @@ int ai_Quicksave(void) {
     rec.slot = 1;
     strcpy(rec.name, "QUICKSAVE");
     msg = cm_SendExSysMessage(CMSYS_SAVE_REQUEST, &rec);
-    r = cm_GetSlotState(msg);
-    if (r == CM_SLOT_PENDING) {
-      do {
-        sv_PumpNet();
-        r = cm_GetSlotState(msg);
-      } while (r == CM_SLOT_PENDING);
-    }
-    return r;
+    /* the port's: the save the request starts waits for the game screen's frame, as behind the original's poll */
+    return cm_AwaitSlot(msg, SV_FRAME_WAIT | SV_FRAME_NOSAVE);
   }
   if ((flags & 0x80) != 0)
     return CM_SLOT_NONE;
@@ -1337,14 +1331,17 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   rec[CMSYS_SAVE_ACK_CHAR] = ai_Chars[ai_PlayerId].netId;
   rec[CMSYS_SAVE_ACK_HASH] = hash;
   cm_SendExSysMessage(CMSYS_SAVE_ACK, rec);
-  if (ai_NumPlayers > 0) {
-    do {
-      n = 0;
-      for (i = 0; i < 8; i++)
-        if (cm_SaveAcks[i][0] != -1)
-          n++;
-      sv_PumpNet();
-    } while (n < ai_NumPlayers);
+  /* the port's: the acks come with a later turn, so the wait draws the frames of the save's own sync waits
+     (sv_BroadcastText) in place of the original's polls, and ends at the frame that ran the last ack (the original
+     polled once more) */
+  for (;;) {
+    n = 0;
+    for (i = 0; i < 8; i++)
+      if (cm_SaveAcks[i][0] != -1)
+        n++;
+    if (n >= ai_NumPlayers)
+      break;
+    cm_AwaitStep(sv_FrameMask | SV_FRAME_SYNC);
   }
   sv_BroadcastText(sv_FrameMask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SAVE]);
   sprintf(path, "Gamedata\\network\\%s.SRV", saveName);
@@ -1452,14 +1449,7 @@ void ai_OptionsMenu(void) {
             text,
             TXT_OPTIONEN_VERLASSEN); /* 0x1ca4: the "leave the game?" text of the text table */
         if (ai_MessageBox((intptr_t)text, 1) != 0) {
-          int r = cm_SendPlayerId();
-          if (r != -1) {
-            do {
-              if (cm_GetSlotState(r) != CM_SLOT_PENDING)
-                break;
-              sv_PumpNet();
-            } while (1);
-          }
+          cm_AwaitSlot(cm_SendPlayerId(), SV_FRAME_WAIT);
           ai_GameOver = 1;
           sv_PopTo(main_GameLoop);
         } else {

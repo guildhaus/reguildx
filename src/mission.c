@@ -1129,8 +1129,7 @@ void ai_MissionCompleteDialog(int id) {
         again = 1;
         msg1[CMSYS_MISSION_NEXT] = nm->type;
         h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
-        while (!cm_GetSlotState(h))
-          sv_PumpNet();
+        cm_AwaitSlot(h, SV_FRAME_WAIT);
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o2) {
         ai_MissionMode = -1;
@@ -1138,8 +1137,7 @@ void ai_MissionCompleteDialog(int id) {
         msg2[CMSYS_MISSION_GAME_OVER] = 0;
         msg2[CMSYS_MISSION_NEXT] = 0;
         h = cm_SendExSysMessage(CMSYS_MISSION_END, msg2);
-        while (!cm_GetSlotState(h))
-          sv_PumpNet();
+        cm_AwaitSlot(h, SV_FRAME_WAIT);
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o3) {
         ai_MissionMode = -1;
@@ -1148,8 +1146,7 @@ void ai_MissionCompleteDialog(int id) {
         msg3[4] = 1;
         msg3[8] = 0;
         h = cm_SendExSysMessage(CMSYS_MISSION_END, msg3);
-        while (!cm_GetSlotState(h))
-          sv_PumpNet();
+        cm_AwaitSlot(h, SV_FRAME_WAIT);
         sv_PopRequest = 1;
       }
     }
@@ -1213,8 +1210,7 @@ void ai_MissionNextDialog(int id) {
         msg2[CMSYS_MISSION_PARTNER_ID] = c->netId;
         msg2[CMSYS_MISSION_GAME_OVER] = 0;
         h = cm_SendExSysMessage(CMSYS_MISSION_END, msg2);
-        while (!cm_GetSlotState(h))
-          sv_PumpNet();
+        cm_AwaitSlot(h, SV_FRAME_WAIT);
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o3) {
         ai_MissionMode = -1;
@@ -1222,8 +1218,7 @@ void ai_MissionNextDialog(int id) {
         quit = 1;
         msg1[CMSYS_MISSION_GAME_OVER] = 1;
         h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
-        while (!cm_GetSlotState(h))
-          sv_PumpNet();
+        cm_AwaitSlot(h, SV_FRAME_WAIT);
         sv_PopRequest = 1;
       }
     }
@@ -1234,8 +1229,7 @@ void ai_MissionNextDialog(int id) {
     msg1[CMSYS_MISSION_PARTNER_ID] = c->netId;
     msg1[CMSYS_MISSION_GAME_OVER] = 0;
     h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
-    while (!cm_GetSlotState(h))
-      sv_PumpNet();
+    cm_AwaitSlot(h, SV_FRAME_WAIT);
     ai_MissionInfoDialog(nm->type, id);
     return;
   }

@@ -640,13 +640,13 @@ void cm_LowerSpeedLevel(void) {
 /* 0x4c3f80, returns the speed level cm_SpeedLevel (unsigned: he_MoveReaper converts it as one) */
 
 unsigned int cm_GetSpeedLevel(void) { return cm_SpeedLevel; }
-/* 0x4c3f90, message 0x13 with the player's id */
+/* 0x4c3f90, message 0x13 with the player's id; its slot (the original's eax, which ai_OptionsMenu awaits) */
 
 int cm_SendPlayerId(void) {
   int buf[CMSYS_ARGS];
 
   buf[0] = ai_Chars[ai_PlayerId].netId;
-  cm_SendExSysMessage(CMSYS_PLAYER_LEFT, buf);
+  return cm_SendExSysMessage(CMSYS_PLAYER_LEFT, buf);
 }
 /* 0x4c3fd0, receives the waiting messages into the receive list; 1: no free record */
 

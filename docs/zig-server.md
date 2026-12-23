@@ -331,6 +331,19 @@ with the same --seed differ from the first minute (the start makes other ids).
    scripted run lists no lcamt.c site.
    (f) done: the 13 waits of lcdom.c, townwin.c, trialwin.c, crimewin.c's dialogs wait by SV_FRAME_WAIT's frames
    (cm_AwaitSlot, cm_AwaitGroup); the scripted run lists none of their sites.
+   (g) done: mission.c's network dialogs (the mission's end, reached only in a mission game) and options.c's
+   quicksave request and leave wait by SV_FRAME_WAIT's frames, the quicksave's with `SV_FRAME_NOSAVE` (sv.h, the
+   original's 0x200000), so the save it requests starts at the game screen's frame as behind the poll. The save
+   barrier (options.c ai_SaveNetworkGame, run by sv_RunFrame's tail at the request's message point) hashes the header,
+   sends its ack and waits for every player's, then syncs (sv_BroadcastText) and only then writes the save: its ack
+   wait now draws the frames of those sync waits (`sv_FrameMask | SV_FRAME_SYNC`, the original's frames around it),
+   whose NOSAVE bit keeps another save from starting inside it, and ends at the frame that ran the last ack. Every
+   machine writes after the same sync's turn, as the original wrote after its sync's frames. main.c's day start
+   (the send group of he_PostEvent*, the host's autosave request) waits by the frames of the sync wait before it
+   (`SV_FRAME_ROUND | SV_FRAME_SYNC`), so the autosave starts at the game screen's frame as before.
+   cm.c `cm_SendPlayerId` returns its slot (the original's eax), which the leave waits for. The scripted run
+   (its autosaves and quicksave) and a recorded run of 1500 minutes and its replays agree; the detector lists no
+   site for either player.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().
