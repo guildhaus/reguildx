@@ -5267,6 +5267,7 @@ void he_RunBard(AIJOB *e) {
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
         sc = evt_Load("SpecialEvents\\barde\\barde_create.esc");
         if (sc != 0) {
+          evt_Share(sc);
           sc->tag[0] = HE_BARD_MARK;
           b->bardScript = sc->id;
           evt_RunScriptArgs(sc, 1, rec->textSet);

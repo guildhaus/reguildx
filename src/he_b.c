@@ -1796,6 +1796,7 @@ void he_RunConstruction(AIJOB *e) {
           evt_RunScriptArgs(sc, 4, door, o, he_PlaceGebaeudeObject, e);
           sc->group = 0;
           sc->ownScene = 1;
+          evt_Share(sc);
           evt_Step(sc);
         }
         c->constructPlacing++;
@@ -1875,6 +1876,7 @@ void he_RunConstruction(AIJOB *e) {
           evt_RunScriptArgs(sc, 3, o, door, 2);
           sc->ownScene = 1;
           sc->group = 0;
+          evt_Share(sc);
           c->constructScript = sc->id;
           evt_Step(sc);
         }

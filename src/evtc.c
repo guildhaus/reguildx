@@ -6,15 +6,22 @@
 #include "tb.h"
 #include "poker.h"
 
+/* the port's: a script a shared script starts is shared too (evt_Share): it starts at the same step everywhere */
+static void evtc_InheritShare(EVTSCRIPT *sc) {
+  if (evt_IsShared(evt_Cur))
+    evt_Share(sc);
+}
+
 /* 0x40b580, random number 0 .. *n - 1 */
 int evtc_Random(int *n) {
   if (!*n)
     return 0;
   return rand() % *n;
 }
-/* 0x40b5a0, script command GetTime: the running time in milliseconds (d3_Time ticks * tb_Delay) */
+/* 0x40b5a0, script command GetTime: the running time in milliseconds (d3_Time ticks * tb_Delay; the port's: the
+   script's clock, evt_Clock) */
 
-int evtc_GetTime(void) { return d3_Time * tb_Delay; }
+int evtc_GetTime(void) { return evt_Clock(evt_Cur) * tb_Delay; }
 /* 0x40b5b0, starts a script in the caller's context */
 
 int evtc_RunScript(char **name) {
@@ -25,6 +32,7 @@ int evtc_RunScript(char **name) {
   sc->group = evt_Cur->group;
   sc->ownScene = evt_Cur->ownScene;
   sc->scene = evt_Cur->scene;
+  evtc_InheritShare(sc);
   evt_RunScript(sc);
   return (int)sc;
 }
@@ -39,6 +47,7 @@ int evtc_RunScript2(char **name, int *a, int *b) {
   sc->group = evt_Cur->group;
   sc->ownScene = evt_Cur->ownScene;
   sc->scene = evt_Cur->scene;
+  evtc_InheritShare(sc);
   evt_RunScriptArgs(sc, 2, *a, *b);
   return (int)sc;
 }
@@ -53,6 +62,7 @@ int evtc_RunScript1(char **name, int *a) {
   sc->group = evt_Cur->group;
   sc->ownScene = evt_Cur->ownScene;
   sc->scene = evt_Cur->scene;
+  evtc_InheritShare(sc);
   evt_RunScriptArgs(sc, 1, *a);
   return (int)sc;
 }
@@ -66,6 +76,7 @@ int evtc_RunScript2(char **name, int *a, int *b) {
   sc->group = evt_Cur->group;
   sc->ownScene = evt_Cur->ownScene;
   sc->scene = evt_Cur->scene;
+  evtc_InheritShare(sc);
   evt_RunScriptArgs(sc, 2, *a, *b);
   return (int)sc;
 }
@@ -78,27 +89,30 @@ int evtc_StopScript(int *sc) {
   return 0;
 }
 /* 0x40b710, script command Sleep: suspends the script for *t milliseconds (*t / 14 ticks, -1: forever); the
-   waitStart tick is taken on the first call, the resumed calls re-arm the wait until it has passed */
+   waitStart tick is taken on the first call, the resumed calls re-arm the wait until it has passed. The port's: on
+   the script's clock (evt_Clock), d3_Time only for a script that is not shared: each machine's own timer moves
+   d3_Time at a LOCKSTEP game's start and day end */
 
 int evtc_Wait(int *t) {
   EVTSCRIPT *sc;
 
   if (evt_CurCall && evt_CurCall->fn == evtc_Wait) {
     sc = evt_Cur;
-    if (*t != -1 && d3_Time >= (unsigned long)(*t / 14 + sc->waitStart))
+    if (*t != -1 && evt_Clock(sc) >= (unsigned long)(*t / 14 + sc->waitStart))
       return 0;
     sc->waitfn = evtc_Wait;
     return 0;
   }
   evt_Cur->waitfn = evtc_Wait;
-  evt_Cur->waitStart = d3_Time;
+  evt_Cur->waitStart = evt_Clock(evt_Cur);
   return 1;
 }
 /* 0x40b7a0, script command FindScript: returns the script record of that name (evt_FindByName), 0 if no
    script of the name is registered */
 
 int evtc_FindScript(char **name) { return (int)evt_FindByName(*name); }
-/* 0x40b7b0, stops the other running scripts of the caller's group */
+/* 0x40b7b0, stops the other running scripts of the caller's group (the port's: a script that is not shared stops
+   no shared one, which runs on every machine) */
 
 int evtc_StopOthers(void) {
   int i;
@@ -106,7 +120,8 @@ int evtc_StopOthers(void) {
   for (i = 0; i < 128; i++) {
     if (evt_Scripts[i].id != -1 && (evt_Scripts[i].flags & 1) &&
         evt_Scripts[i].group == evt_Cur->group &&
-        evt_Scripts[i].id != evt_Cur->id)
+        evt_Scripts[i].id != evt_Cur->id &&
+        (evt_IsShared(evt_Cur) || !evt_IsShared(&evt_Scripts[i])))
       evt_Stop(&evt_Scripts[i]);
   }
   return 0;

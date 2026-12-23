@@ -18,6 +18,9 @@ int rng_PresRand(void);
 /* util_Random / util_RandomF (tr.c) on the presentation generator: below n (0 for n == 0), and 0 .. 1 */
 unsigned short rng_PresRandom(unsigned short n);
 float rng_PresRandomF(void);
+/* the presentation generator's state, for rng_ScopeBegin: a presentation step whose draws are made in callees shared
+   with the game (the scripts each machine runs for its own display, evt.c) */
+unsigned int *rng_PresState(void);
 
 /* Between rng_ScopeBegin(state) and rng_ScopeEnd(what it returned) the calling thread's rand() draws from *state, a
    generator of the same kind: for a step with a generator of its own whose draws are made in callees shared with

@@ -356,4 +356,19 @@ int (*evt_GetStartScript(void *obj, int id, char *name))(
     int arg); /* 0x42b700, the event resolver (d3e_Resolve): evt_StartScript for every event, for the engine to run scripts */
 void evt_ResetNoGroup(void); /* 0x42b710, resets evt_NoGroup to -1 */
 
+/* the port's (docs/zig-server.md, the fixed sim tick, step 5; evt.c has the rule) */
+/* marks sc, just loaded by code every machine runs at the same point, as the game's: it gets an id alike on every
+   machine, steps in every tick's step there (evt_StepTick), in its own scene, and draws from a generator seeded
+   alike everywhere */
+void evt_Share(EVTSCRIPT *sc);
+int evt_IsShared(const EVTSCRIPT *sc);
+/* the clock sc's waits count: the tick steps for a shared script, d3_Time for the others */
+unsigned int evt_Clock(const EVTSCRIPT *sc);
+/* one tick's step: the shared scripts, then, with locals, the others */
+void evt_StepTick(int locals);
+/* the scripts that are not shared, for a frame where the ticks run no steps */
+void evt_StepLocal(void);
+/* the running shared scripts' count and a sum of their ids and generators, whatever their slots (netsum.c) */
+unsigned int evt_SharedDigest(int *count);
+
 #endif

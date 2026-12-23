@@ -620,13 +620,15 @@ int chc_KillCharacterAnimations(CHARACTER **ch) {
   }
   return 0;
 }
-/* 0x40cc80, returns the character standing on (or walking to) the dummy */
+/* 0x40cc80, returns the character standing on (or walking to) the dummy. The port's: of a shared script's group,
+   not the shown one (evt_NoGroup), which is each machine's (evt.h evt_Share) */
 
 int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
   D3VECTOR4 pos;
   CHARACTER *found = 0;
   CHACTION *a;
   int i;
+  int group = evt_IsShared(evt_Cur) ? evt_Cur->group : evt_NoGroup;
 
   if (!*dummy) {
     evt_Error(evt_Cur, evt_Cur->pc, "DummyBlocked(): invalid dummy");
@@ -636,7 +638,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
   d3_PointToWorld(*dummy, &(*dummy)->pos, &pos.v);
   for (; i < CH_MAX; i++) {
     if (ch_List[i] && ch_List[i]->scene == d3_DefaultScene &&
-        ch_List[i]->group == evt_NoGroup) {
+        ch_List[i]->group == group) {
       if (d3_VecEqual(&ch_List[i]->obj->pos, &pos.v, (float)*dist)) {
         found = ch_List[i];
         break;

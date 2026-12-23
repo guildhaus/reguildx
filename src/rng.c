@@ -34,6 +34,8 @@ unsigned short rng_PresRandom(unsigned short n) { return n ? (unsigned short)(rn
 
 float rng_PresRandomF(void) { return (float)rng_PresRand() / RAND_MAX; }
 
+unsigned int *rng_PresState(void) { return &rng_PresHoldrand; }
+
 unsigned int *rng_ScopeBegin(unsigned int *state) {
   unsigned int *prev = rng_Scope;
 

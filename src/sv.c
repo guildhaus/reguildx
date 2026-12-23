@@ -7518,7 +7518,9 @@ static void sv_NextTickKey(void) {
    the characters' actions, which the original ran once per frame by the frame's time and only while the screen
    drew the world (d3_Animate). Step 4b: the animals, which the original stepped in the game screen's frames
    (sv_HandleRightClick): in a round (ai_GameState), in a LOCKSTEP game in every step of the turns, as each machine
-   enters and leaves the game screen at its own frame there */
+   enters and leaves the game screen at its own frame there. Step 5: the scripts (evt_StepAll in the frames of a
+   screen with mask 0x200), between the animals and the characters as there: the shared ones whatever the screen,
+   the others under the frame's mask as before (evt.h evt_Share) */
 void sv_SimTick(void) {
   GMQUERIES queries;
 
@@ -7533,6 +7535,9 @@ void sv_SimTick(void) {
     sv_NextTickKey();
     if (ai_GameState != 0 || netrec_Budgeted())
       anm_Update();
+  }
+  evt_StepTick((sv_FrameMask & SV_FRAME_SCRIPTS) != 0);
+  if (sv_CharsOn != 0) {
     ch_TickStep = 1;
     ch_UpdatePositions();
     ch_Update();
@@ -7657,8 +7662,10 @@ l64:
   }
   if (r == 0 || sv_QuickJump.panelFlag != 0)
     ai_FrameWait++;
-  if ((mask & 0x200) != 0)
-    evt_StepAll();
+  /* the port's: inside the ticks' steps the scripts step per tick (sv_SimTick); outside them (a LOCKSTEP game's
+     start and day end) the frames step those that are not shared, the shared ones stand, as the animals do */
+  if ((mask & SV_FRAME_SCRIPTS) != 0 && !d3_ObjectsByTick)
+    evt_StepLocal();
   netrec_Prof(NR_PROF_LOGIC); /* the port's replay profile (netrec.h) */
   if (ai_FrameWait == 0 &&
       ((mask & 0x80) == 0 || (d2_FlushDirty(), ai_FrameWait == 0)) &&

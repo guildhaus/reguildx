@@ -20,6 +20,23 @@
 #include "f3init.h"
 #include "mem.h"
 #include "vfs.h"
+#include "rng.h"    /* rng_ScopeBegin */
+#include "simrng.h" /* simrng_State */
+
+/* the port's (docs/zig-server.md, the fixed sim tick, step 5): the scripts the game's shared code starts on every
+   machine at the same point (evt_Share: the construction's workers and the bard's crowd, bodies in the town that the
+   shared walks step around, and the construction's count of placed objects, he_PlaceGebaeudeObject) step in every
+   tick's step whatever the machine shows, in their own scene, wait by the count of those steps and draw from a
+   generator of their own, seeded alike on every machine. The others are each machine's display: they step as the
+   original's did (the screen's mask 0x200, the shown group) and draw from the presentation generator, not rand(),
+   which the copy's own AI draws from. */
+static unsigned char evt_Shared[128];
+/* the shared scripts' ids: their count from here, alike on every machine (the events keep them: the construction's
+   workers, he_RunConstruction; the bard, he_RunBard), above the ids evt_NextId gives each machine's own scripts */
+#define EVT_SHARED_IDS 0x40000000
+static unsigned int evt_SharedRng[128];
+static unsigned int evt_SharedStarts; /* evt_Share's calls since the game began: the salt of each seed */
+static unsigned int evt_TickClock;    /* evt_StepTick's calls: the shared scripts' clock */
 
 /* 0x4273d0 */
 void evt_Error(EVTSCRIPT *sc, char *pos, char *msg) {
@@ -512,6 +529,7 @@ EVTSCRIPT *evt_LoadScript(char *path) {
   sc->waitfn = 0;
   sc->call = 0;
   sc->id = evt_NextId++;
+  evt_Shared[i] = 0;
   return sc;
 }
 /* 0x4287b0 */
@@ -1569,13 +1587,16 @@ int evt_ResumeCall(EVTSCRIPT *sc) {
 
 void evt_Step(EVTSCRIPT *sc) {
   int scene = -1;
+  int shared = evt_IsShared(sc);
+  unsigned int *rng;
 
   evt_LastId = -1;
   if (evt_Depth < 32)
     evt_StackArray[evt_Depth++] = evt_Cur;
   evt_Cur = sc;
+  /* the port's: a shared script runs whatever group and scene this machine shows (evt_Share) */
   if (sc->group == -1 || sc->group == evt_NoGroup || sc->ownScene ||
-      (sc->flags & 2) || !sc->pc) {
+      (sc->flags & 2) || !sc->pc || shared) {
     if (sc->character && sc->character->scriptGroup != sc->group &&
         sc->character->group != sc->group) {
       if (evt_Depth > 0) {
@@ -1585,10 +1606,11 @@ void evt_Step(EVTSCRIPT *sc) {
       }
       return;
     }
-    if (sc->ownScene || (sc->flags & 2)) {
+    if (sc->ownScene || (sc->flags & 2) || shared) {
       scene = d3_CurrentScene;
       d3if_SelectScene(sc->scene, 1);
     }
+    rng = rng_ScopeBegin(shared ? &evt_SharedRng[sc - evt_Scripts] : rng_PresState());
     if (sc->waitfn)
       evt_ResumeCall(sc);
     if (!sc->waitfn) {
@@ -1596,6 +1618,7 @@ void evt_Step(EVTSCRIPT *sc) {
         evt_Statement(sc);
       while (sc->mode == 2 && (sc->flags & 1));
     }
+    rng_ScopeEnd(rng);
     if (scene != -1)
       d3if_SelectScene(scene, 1);
   }
@@ -1618,6 +1641,74 @@ void evt_StepAll(void) {
   }
   evt_Cur = 0;
 }
+
+void evt_Share(EVTSCRIPT *sc) {
+  int i = sc - evt_Scripts;
+
+  evt_Shared[i] = 1;
+  sc->id = EVT_SHARED_IDS + ++evt_SharedStarts;
+  /* read, not drawn: the shared generator's draws stay as they were */
+  evt_SharedRng[i] = ch_Mix(simrng_State() ^ ch_Mix(evt_SharedStarts));
+}
+
+int evt_IsShared(const EVTSCRIPT *sc) { return sc != 0 && evt_Shared[sc - evt_Scripts]; }
+
+unsigned int evt_Clock(const EVTSCRIPT *sc) { return evt_IsShared(sc) ? evt_TickClock : d3_Time; }
+
+/* the running scripts, the shared or the others, stepped once in the order they were started: by their ids, alike
+   on every machine for the shared ones, whose slots each machine fills with scripts of its own too. A script
+   started meanwhile steps from the next pass on */
+static void evt_StepRunning(int shared) {
+  int slots[128], ids[128];
+  int n = 0, i, k, slot, id;
+
+  if (evt_Scripts == 0)
+    return;
+  for (i = 0; i < 128; i++) {
+    if (!(evt_Scripts[i].flags & 1) || evt_Shared[i] != shared)
+      continue;
+    for (k = n; k > 0 && ids[k - 1] > evt_Scripts[i].id; k--) {
+      slots[k] = slots[k - 1];
+      ids[k] = ids[k - 1];
+    }
+    slots[k] = i;
+    ids[k] = evt_Scripts[i].id;
+    n++;
+  }
+  for (k = 0; k < n; k++) {
+    slot = slots[k];
+    id = ids[k];
+    if (evt_Scripts[slot].id == id && (evt_Scripts[slot].flags & 1)) {
+      evt_Cur = &evt_Scripts[slot];
+      evt_Step(evt_Cur);
+    }
+  }
+  evt_Cur = 0;
+}
+
+void evt_StepTick(int locals) {
+  evt_TickClock++;
+  evt_StepRunning(1);
+  if (locals)
+    evt_StepRunning(0);
+}
+
+void evt_StepLocal(void) { evt_StepRunning(0); }
+
+unsigned int evt_SharedDigest(int *count) {
+  unsigned int sum = 0;
+  int i;
+
+  *count = 0;
+  for (i = 0; evt_Scripts != 0 && i < 128; i++) {
+    if (evt_Shared[i] && (evt_Scripts[i].flags & 1)) {
+      (*count)++;
+      sum += ch_Mix(evt_Scripts[i].id ^ ch_Mix(evt_SharedRng[i]));
+    }
+  }
+  return sum;
+}
+
 /* 0x42af30 */
 
 void evt_Shutdown(void) {
@@ -1661,6 +1752,7 @@ void evt_UnloadAll(void) {
   for (i = 0; i < 128; i++)
     if (evt_Scripts[i].name[0] || evt_Scripts[i].id != -1)
       evt_Unload(&evt_Scripts[i]);
+  evt_SharedStarts = 0;
 }
 /* 0x42b050 */
 

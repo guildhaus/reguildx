@@ -487,6 +487,42 @@ with the same --seed differ from the first minute (the start makes other ids).
    (15:07: its speed scale, ch_GetNewPath; in two runs traced without those bodies a walk replanned or turned
    with no shared body near, 15:35 and 17:12): step 5. pos stays out of the total.
 5. Scripts in the tick, their random draws off rand().
+   Done: evt.c `evt_StepTick` steps the scripts in `sv_SimTick` (between the animals and the characters, where
+   evt_StepAll stood in the frame), in the order of their ids, not of the slots, which each machine fills with its own
+   scripts too. Two kinds:
+   - Shared (evt.h `evt_Share`): loaded by code every machine runs at the same point, with bodies in the town or a
+     callback into shared state: he_b.c he_RunConstruction's Hausbau.esc (the workers carrying the site's objects;
+     he_PlaceGebaeudeObject counts down constructPlacing, which stage 6 waits for) and Hausbau_2.esc (the builders),
+     he_person.c he_RunBard's barde_create.esc (the bard and his crowd), and the scripts they start (RunScript*).
+     They step in every tick's step whatever the screen's mask and the shown group (the bard's, group 0 and not its
+     own scene, stood while a machine showed an interior), in their own scene; their waits (Sleep, GetTime) count the
+     ticks' steps (`evt_Clock`), not d3_Time; each draws from a generator of its own (rng_ScopeBegin), seeded from the
+     shared generator's state (read, not drawn) and the count of shared starts; their ids are that count above
+     `EVT_SHARED_IDS`, alike on every machine, as the events keep them (constructScript, bardScript) and stop the
+     scripts by them (a local id from another machine's post could stop an unrelated script before). DummyBlocked
+     takes a shared script's group, not the shown one; a script that is not shared stops no shared one
+     (KillLocalScripts). Outside the turns (a LOCKSTEP game's start and day end) they stand, as the animals.
+   - The others are each machine's display: the interiors' location, shop and harvest scripts, the cutscenes, the
+     camera flights, the effects (also those shared code starts: geb_bauen, geb_upgrade, upgrade2, befoerdern,
+     Hausbrand, the chimneys, the cannon's, the fog), the town's windmill (the scene's enter event). They step per
+     tick under the frame's mask 0x200 and the shown group as before, outside the turns per frame as before, and draw
+     from the presentation generator (`rng_PresState`), not rand(). They create and move bodies in interiors and
+     cutscene scenes only. Not checked: the market's MARKTMENSCH1 (Locations/Markt/enter_MARKT.esc), should a machine
+     show the market in the town's scene.
+   A `#singlestep` script now runs a statement per tick (some 71 a second) where it ran one per frame; the scripts
+   wait for walks, animations and Sleep, so they look the same. ch.c `ch_Order` ties equal names by the order of
+   creation (`ch_Birth`): the figures of one script share a name ("hausbau_char_1") and take slots in another order on
+   each machine. netsum's pos holds the town's figures (bodies of no character, cart or animal, by name and creation,
+   up to 64) and, in its last row, the shared scripts' count and generators.
+   Measured: the scripted run agrees, every message relayed, 89 + 37 lines as expected; pos differs in 1841 of 2861
+   minutes, the first at year 1 06:01 (4d: 2223 of 2879 from year 0 16:57): the whole first day agrees, figures and
+   up to 10 shared scripts included. The cause left: the day end, outside the turns, where the frames move the town's
+   bodies by each machine's own time (step 3); with no body moving outside the turns (a measurement only) pos agrees
+   in all 2040 minutes up to year 1 23:00, where that run stood in the second day end (a council session waits for
+   its walks). Paced with `--frame-sleep 1=30` (120 minutes): agrees, pos agrees in all 119 minutes, with a shared
+   script and its figures from 07:12. pos stays out of the total until the day end's bodies run alike. Single
+   player (DIRECTSTART AUTOPLAY, traced): the construction's scripts walk their workers, place the site's objects
+   (the event went on to the builders' Hausbau_2.esc) and the chimneys' effects run.
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.

@@ -504,6 +504,8 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out);             /* 0x405160 (the po
 extern unsigned int ch_TickKey; /* the port's: the tick's key of the characters' shared draws (sv_SimTick) */
 extern int ch_TickStep; /* the port's: nonzero while ch_Update runs as the tick's step (sv_SimTick) */
 unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
+/* the port's: ch's place in this machine's order of creation (ties ch_Order's names) */
+unsigned int ch_Birth(const CHARACTER *ch);
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist); /* 0x405260 */
 int ch_Update(void);                                         /* 0x405310 */
 int ch_StopActions(CHARACTER *ch);                           /* 0x405610 */

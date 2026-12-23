@@ -10,8 +10,9 @@
    hashes and the detail file, which names an entry and field that differ. The rows, the hashes and the lines' format
    are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
 
-   The positions (table pos): each character's scene body, each cart's and each animal's, where they stand and face
-   (NS_POS_STEPS); not in the total until the walks run in the fixed tick (src/zig/netsum.zig inTotal).
+   The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
+   scripts, where they stand and face (NS_POS_STEPS); not in the total until the walks run in the fixed tick
+   (src/zig/netsum.zig inTotal).
    Not covered yet: the events (he_Evts; their per-kind words hold pointers for some kinds), the goods' prices, the
    history and the scene / walking state of the 3D engine. */
 #include <math.h>
@@ -25,6 +26,7 @@
 #include "amt.h"
 #include "ch.h"
 #include "cm.h"
+#include "evt.h"
 #include "f3gm.h"
 #include "net.h"
 #include "rng.h"
@@ -388,18 +390,70 @@ static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
   return 1;
 }
 
-/* the animals' generator and clock: their draws follow their walks, which avoid the other bodies */
+/* the figures the pos table has room for: the town's bodies of no character, cart or animal, the shared scripts'
+   (evt.h evt_Share: the construction's workers, the bard's crowd), which the shared walks step around */
+#define NS_MAX_FIGURES 64
+
+static CHARACTER *ns_Figures[NS_MAX_FIGURES];
+static int ns_NFigures;
+
+static unsigned int ns_NameHash(const char *name) {
+  unsigned long long h = NS_FNV64_BASIS;
+
+  for (; *name; name++)
+    h = ns_Mix(h, (unsigned char)*name);
+  return (unsigned int)(h ^ (h >> 32));
+}
+
+static int ns_FigureOrder(const void *a, const void *b) {
+  const CHARACTER *x = *(CHARACTER *const *)a, *y = *(CHARACTER *const *)b;
+  int r = strcmp(x->obj->name, y->obj->name);
+
+  if (r != 0)
+    return r;
+  return ch_Birth(x) < ch_Birth(y) ? -1 : ch_Birth(x) > ch_Birth(y);
+}
+
+/* the town's figures in the order of their names and creation (ch.c ch_Order's): their slots are each machine's */
+static void ns_CollectFigures(void) {
+  static unsigned char listed[CH_MAX];
+  int i;
+
+  memset(listed, 0, sizeof(listed));
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].scene != 0)
+      listed[ai_Chars[i].scene->id] = 1;
+  for (i = 0; i < ns_NCarts; i++)
+    listed[ns_Carts[i]->sceneObj->id] = 1;
+  for (i = 0; anm_Animals != 0 && i < ANM_MAX; i++)
+    if (anm_Animals[i].obj != 0)
+      listed[anm_Animals[i].obj->id] = 1;
+  ns_NFigures = 0;
+  for (i = 0; i < CH_MAX && ns_NFigures < NS_MAX_FIGURES; i++)
+    if (ch_List[i] != 0 && ch_List[i]->obj != 0 && !listed[i] && ch_InTown(ch_List[i]))
+      ns_Figures[ns_NFigures++] = ch_List[i];
+  qsort(ns_Figures, ns_NFigures, sizeof(ns_Figures[0]), ns_FigureOrder);
+}
+
+/* the animals' generator and clock: their draws follow their walks, which avoid the other bodies; the shared
+   scripts' count and their generators (evt.h evt_Share) */
 static int ns_AnimalsRow(NSROW *r) {
+  int scripts;
+  unsigned int rngs;
+
   if (anm_Animals == 0)
     return 0;
   ns_Hex(r, "anmRng", anm_RngState());
   ns_Uint(r, "anmClock", anm_ClockValue());
   ns_Int(r, "animals", anm_NAnimals);
+  rngs = evt_SharedDigest(&scripts);
+  ns_Int(r, "scripts", scripts);
+  ns_Hex(r, "scriptRngs", rngs);
   return 1;
 }
 
 /* entry i of the pos table: the characters by their index, then the carts (ns_CollectCarts), the animals by their
-   records (anm.c, alike on every machine), their generator */
+   records (anm.c, alike on every machine), the figures (ns_CollectFigures), the animals' and scripts' generators */
 static int ns_FillPos(NSROW *r, int i) {
   const AIOBJ *cart;
 
@@ -420,6 +474,13 @@ static int ns_FillPos(NSROW *r, int i) {
     ns_Int(r, "kind", anm_Animals[i].kind);
     return ns_PosRow(r, anm_Animals[i].obj);
   }
+  i -= ANM_MAX;
+  if (i < NS_MAX_FIGURES) {
+    if (i >= ns_NFigures)
+      return 0;
+    ns_Hex(r, "name", ns_NameHash(ns_Figures[i]->obj->name));
+    return ns_PosRow(r, ns_Figures[i]);
+  }
   return ns_AnimalsRow(r);
 }
 
@@ -427,7 +488,7 @@ static int ns_FillPos(NSROW *r, int i) {
 
 /* the entries of each table (NS_T_*) */
 static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1,
-                                        AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + 1};
+                                        AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + NS_MAX_FIGURES + 1};
 
 static int ns_Enabled;
 static int ns_Detail;
@@ -562,6 +623,7 @@ void netsum_Minute(void) {
     return;
   ns_MinuteStart(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
   ns_CollectCarts();
+  ns_CollectFigures();
   for (t = 0; t < NS_TABLES; t++) {
     for (i = 0; i < ns_Count[t]; i++) {
       r = ns_RowStart();

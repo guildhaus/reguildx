@@ -415,6 +415,14 @@ int ch_Delete(CHARACTER *ch) {
   }
   return 0;
 }
+/* the port's: each slot's character's place in the order of creation, which ties ch_Order's names: a shared
+   script's figures share a name ("hausbau_char_1"), are created in the same order on every machine and take slots in
+   another (evt.h evt_Share) */
+static unsigned int ch_Born[CH_MAX];
+static unsigned int ch_Births;
+
+unsigned int ch_Birth(const CHARACTER *ch) { return ch_Born[ch->id]; }
+
 /* 0x4029c0, allocates an empty character and takes the first free list slot (0 when the list is full) */
 
 CHARACTER *ch_Alloc(void) {
@@ -427,6 +435,7 @@ CHARACTER *ch_Alloc(void) {
   if (i < CH_MAX) {
     ch_List[i] = ch;
     ch->id = i;
+    ch_Born[i] = ++ch_Births;
     return ch;
   }
   mem_Free(ch);
@@ -443,6 +452,7 @@ CHARACTER *ch_AllocAt(int id) {
     return 0;
   ch_List[id] = ch;
   ch->id = id;
+  ch_Born[id] = ++ch_Births;
   return ch;
 }
 /* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none */
@@ -1631,11 +1641,11 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
   return 1;
 }
 /* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), the animals' by their records,
-   other ties by slot, rebuilt by ch_Update for its step. A machine gives a new character the first free slot, and
-   its own characters (a cutscene's) take slots too, so the slots of the shared ones come in another order on each
-   machine;
-   a character's step reads the steps of those before it (their walks, contacts and waits), and the neighbours
-   (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on every machine */
+   other ties by their creation (ch_Born), rebuilt by ch_Update for its step. A machine gives a new character the
+   first free slot, and its own characters (a cutscene's) take slots too, so the slots of the shared ones come in
+   another order on each machine; a character's step reads the steps of those before it (their walks, contacts and
+   waits), and the neighbours (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on
+   every machine */
 static int ch_Order[CH_MAX];
 static int ch_NOrder;
 
@@ -1645,6 +1655,8 @@ static int ch_OrderCmp(const void *a, const void *b) {
 
   if (r == 0)
     r = anm_Index(ch_List[i]) - anm_Index(ch_List[j]);
+  if (r == 0 && ch_Born[i] != ch_Born[j])
+    r = ch_Born[i] < ch_Born[j] ? -1 : 1;
   return r != 0 ? r : i - j;
 }
 
