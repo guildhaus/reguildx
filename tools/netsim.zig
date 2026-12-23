@@ -34,7 +34,8 @@
 //! (nettrace-server-<host pid>.log) shows a message it dropped ("drops:", a type no handler knows) (checkDrops).
 //!
 //! Each game's polls without a frame inside the turns (a loop that waits for its own message without drawing, the
-//! detector of include/netrec.h) are printed from its trace's last count, not a failure yet (reportUnframed).
+//! detector of include/netrec.h) are printed from its trace's last count; a game the detector stopped (such a loop
+//! would hang there) fails the run (reportUnframed).
 //!
 //! Then each test player's script is checked (tools/testplay_check.zig): every line's outcome as its `expect` says,
 //! on the issuing machine and, for a player command that arrived, the same on every other machine. A line whose time
@@ -469,9 +470,9 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         else => "error",
     }});
     const drop_code = try checkDrops(io, arena, dir, games.items, out);
-    try reportUnframed(io, arena, dir, games.items, out);
+    const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, drop_code, script_code);
+    return @max(code, drop_code, unframed_code, script_code);
 }
 
 /// The messages the server dropped (its "drops: " lines, src/zig/server/session.zig), counted by type. 0 it relayed every
@@ -493,22 +494,34 @@ fn checkDrops(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.
 }
 
 /// Each game's polls without a frame inside the turns: the last count its trace has (the game writes it once a game
-/// hour and at the day end when it changed, src/netrec.c nr_ReportUnframed; a kill ends the game, so the last stands)
-fn reportUnframed(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !void {
+/// hour and at the day end when it changed, src/netrec.c nr_ReportUnframed; a kill ends the game, so the last stands).
+/// 1 when the detector stopped a game (nr_StopUnframed), else 0.
+fn reportUnframed(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
     const marker = "netrec: polls without a frame: ";
+    const stop_marker = "netrec: stopped: ";
+    var code: u8 = 0;
     for (games, 0..) |g, k| {
         const text = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid})) orelse {
             try out.print("netsim: player {d} has no trace for its polls without a frame\n", .{k});
             continue;
         };
+        if (std.mem.indexOf(u8, text, stop_marker)) |stop| {
+            try out.print("netsim: player {d} {s}\n", .{ k, lineAt(text[stop + "netrec: ".len ..]) });
+            code = 1;
+        }
         const at = std.mem.lastIndexOf(u8, text, marker) orelse {
             try out.print("netsim: player {d} polled nowhere without a frame inside the turns\n", .{k});
             continue;
         };
-        const rest = text[at + marker.len ..];
-        const line = std.mem.trimEnd(u8, rest[0 .. std.mem.indexOfScalar(u8, rest, '\n') orelse rest.len], "\r");
-        try out.print("netsim: player {d}'s polls without a frame inside the turns: {s}\n", .{ k, line });
+        const counts = lineAt(text[at + marker.len ..]);
+        try out.print("netsim: player {d}'s polls without a frame inside the turns: {s}\n", .{ k, counts });
     }
+    return code;
+}
+
+/// text's first line, without its line end
+fn lineAt(text: []const u8) []const u8 {
+    return std.mem.trimEnd(u8, text[0 .. std.mem.indexOfScalar(u8, text, '\n') orelse text.len], "\r");
 }
 
 const DropCount = struct { what: []const u8, count: usize };

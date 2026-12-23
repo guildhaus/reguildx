@@ -153,28 +153,30 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
 - **The game's time base** is netrec's from the connection on to its close (net_Close, netrec_Closed): its clocked
   mode decides how many of the counted ticks a sync runs. Before and after, a sync runs all that came, so a later
   single player game is as before. While the clock runs (from a `CMSYS_TURN` run to a `CMSYS_DAY_END` run) the game's
-  time is a budget of time base ticks, the turns' ticks. Paced, every sync (a frame's event pump, a poll) takes the
+  time is a budget of time base ticks, the turns' ticks. Paced, every frame's sync (its event pump) takes the
   timer's ticks up to the budget, so d3_Time moves with the wall clock as before and stands when the budget is used
-  up; the ticks that come while the game waits for the next turn, up to NR_CATCHUP_MS, are taken after it, so a round
-  trip of the acknowledgement that long costs the clock nothing. Unpaced, each frame takes one tick, so a minute has
-  the same frames on every machine at any speed. The budget counts ticks (tb_Calls), not d3_Time, which an event's
-  pause (tb_Paused) or tb_Slow holds back: those stand for the machine alone, as on the wall clock, and the turns go
-  on.
+  up; the ticks that come while the game waits for the next turn, up to NR_CATCHUP_MS, are taken after it, so a
+  round trip of the acknowledgement that long costs the clock nothing. Unpaced, each frame takes one tick, so a
+  minute has the same frames on every machine at any speed. A poll takes none (below: the waits). The budget
+  counts ticks (tb_Calls), not d3_Time, which an event's pause (tb_Paused) or tb_Slow holds back: those stand for the
+  machine alone, as on the wall clock, and the turns go on.
 - **The hold:** cm_ExecCommands runs nothing while the budget has ticks left (netrec_Held). Once it is used up it
   runs the messages up to the next turn (or the day end) when that is in, the turn's handler adding its ticks
   (netrec_Run); without it they wait. The original's holds stay: a group until its end, a message until its split
   parts are in (parts the server relayed after the turn hold the turn too, alike on every machine). Outside the
   budget (the start, the day end) messages run as they arrive, as before.
 - **The wait:** the first sync that finds the budget used queues the acknowledgement (after the turn's own sends, in
-  the send queue's order), a poll's too. Paced, a frame then waits on the socket at most NR_WAIT_MS and goes on: it
+  the send queue's order). Paced, a frame then waits on the socket at most NR_WAIT_MS and goes on: it
   is drawn and takes the window's input while the clock stands. Unpaced, it waits until a message comes. While the
   budget is used up every frame polls the network (sv_RunFrame), so that the next turn runs as it comes. Sends made
   while waiting go with the next turn the server sends after them.
-- **Loops that wait for their own message** (`while (cm_GetSlotState(h) == CM_SLOT_PENDING) sv_PumpNet();`, some
-  40 in AI and interface code) poll without frames, and the answer now comes with the next turn. Paced, a poll takes
-  the timer's ticks as before, so the loop runs into the turn's end; unpaced, a poll with no frame since the last one
-  takes a tick while a received message is held. Either way the loop waits for the rest of the turn (up to some
-  110 ms paced) where it waited for a round trip; a chain of such waits waits a turn each.
+- **Waits for their own message**: the answer comes with the next turn, so a wait lasts the rest of the turn (up to
+  some 110 ms paced) where it waited for a round trip; a chain of such waits waits a turn each. Inside the turns a
+  poll takes no ticks (the fixed sim tick, step 2: every tick's step runs in a frame), so these waits draw frames
+  there (`cm_AwaitSlot` / `cm_AwaitGroup`), whose syncs take the turn's ticks; a loop that polled without frames
+  would wait forever, and the detector stops the game after NR_UNFRAMED_LIMIT such polls in a row, naming the site
+  (include/netrec.h). Outside the turns (the lobby, the start, loading, the day end) the original's polling loops
+  stay: a poll there takes the timer's ticks.
 - **The input:** a paced game takes the window's input: the input is the machine's own, what it changes in the game
   leaves the machine as messages, and the checksum logs compare what they apply. A record, a replay and an unpaced
   game leave it out (netrec_InputOff): a replay has no input to give, and a background window's cursor would steer
@@ -255,7 +257,8 @@ Decided:
 - A frame reads input, runs the ticks that are due, at most about 8 (after a stall the clock falls behind; the server
   waits in multiplayer), and draws the last tick's state. Interpolation between ticks later.
 - The loops waiting for their own message (`while (... CM_SLOT_PENDING) sv_PumpNet();`) advance only the clock and
-  the network; the simulation of the ticks they took runs at the next frame. Rewritten later (with plan step 3).
+  the network; the simulation of the ticks they took runs at the next frame. Superseded inside the turns (step 2):
+  there the waits draw frames and a poll takes no ticks; it still holds for single player and NOLOCKSTEP.
 - Local scripts and the camera run per tick too.
 - Single player keeps the 14 ms tick, a game minute has fewer ticks at higher speeds (cm_SpeedTicks), as in
   multiplayer; a pause runs no ticks.
@@ -283,10 +286,9 @@ with the same --seed differ from the first minute (the start makes other ids).
    the clock already shows, and a turn's steps must not lag into the next). A tick that leaves d3_Time standing
    (`tb_Paused`) has no step. A frame takes `TB_FRAME_TICKS` (8) ticks at most: the rest stay in the timer's count,
    paced LOCKSTEP's in the carry (beyond NR_CATCHUP_TICKS dropped as before, the server waits); a replay takes its
-   recorded counts, which hold the cap. Open for step 3: a poll that takes a turn's last ticks can run the next
-   turn's messages (cm_ExecCommands) before the frame runs the owed steps, while another machine runs those steps
-   first; once the hook has content, messages must also wait for the owed steps (or the polls' loops go first).
-   Decided (2026-12-23): the loops go first. Before step 3 the waits for an own message
+   recorded counts, which hold the cap. The problem step 2 left (closed by batch (h)): a poll that took a turn's last
+   ticks could run the next turn's messages (cm_ExecCommands) before the frame ran the owed steps, while another
+   machine ran those steps first. Decided (2026-12-23): the loops go first. Before step 3 the waits for an own message
    (`while (... CM_SLOT_PENDING) sv_PumpNet();` and their kin) become code that goes on when the answer arrives,
    with no waiting loop; then a poll never takes ticks and every step runs in a frame.
    The analysis (2026-12-23): about 150 such waits, 62 of them inside the turns (the rest in the lobby, the start,
@@ -344,6 +346,16 @@ with the same --seed differ from the first minute (the start makes other ids).
    cm.c `cm_SendPlayerId` returns its slot (the original's eax), which the leave waits for. The scripted run
    (its autosaves and quicksave) and a recorded run of 1500 minutes and its replays agree; the detector lists no
    site for either player.
+   (h) done: netrec.c `nr_Sync` takes no ticks at a poll inside the turns (paced the timer's count waits for the next
+   frame; unpaced the frame's one tick alone, the poll's tick while a message was held is gone), so `tb_SimOwed`
+   stays 0 there and every step of the turns runs in a frame, after the messages of the turns before it and before
+   the next turn's, on every machine. The gate `netrec_SimTicks` (tb.c `tb_Run`): in a LOCKSTEP game, from the
+   connection on, a tick runs its step only inside the turns; outside them (the start, the day end, each machine's
+   own timer's ticks) it runs none and owes none (steps owed then are dropped). Single player, NOLOCKSTEP and the
+   time before a connection have no turns: there every tick runs its step as before, a poll's at the next frame
+   (single player's minute joins the tick at step 7). The detector is an error: NR_UNFRAMED_LIMIT (10000) polls in a
+   row without a frame inside the turns stop the game (exit 1) with "netrec: stopped: <n> polls in a row without a
+   frame inside the turns at <site>" in the trace, the checksum log and the error log; tools/netsim.zig fails the run.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().

@@ -16,6 +16,7 @@
 #include "netrec.h"
 #include "main.h" /* main_Seed */
 #include "tb.h"   /* the time base: d3_Time, tb_Tick */
+#include "err.h"  /* err_Message */
 #include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"
@@ -53,25 +54,29 @@ static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not y
 static int nr_Budgeted;   /* the server's clock runs: from a CMSYS_TURN run to a CMSYS_DAY_END run */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
-static int nr_Framed;     /* a frame's sync came since the last poll */
 
 /* nonzero while the turns run are used up: a frame then takes no tick and polls the network */
 int netrec_Waiting(void) { return nr_Lockstep && nr_Budgeted && tb_Calls - nr_BudgetEnd >= 0; }
 
 int netrec_Budgeted(void) { return nr_Lockstep && nr_Budgeted; }
 
+int netrec_SimTicks(void) { return !(nr_Lockstep && nr_Clocked) || nr_Budgeted; }
+
 /* ---- the detector of the polls without a frame inside the turns (netrec.h) ------------------------------------ */
 
 #define NR_SITES 20
 #define NR_REPORT_MINUTES 60 /* a game hour */
 #define NR_SITE_LEN 48 /* a site's part of the report: ", " the file name, ":" the line, " " the count */
+/* polls in a row without a frame inside the turns: such a loop takes no ticks, so the turn it waits for never ends */
+#define NR_UNFRAMED_LIMIT 10000
 
 const char *netrec_Site;
 static int nr_InWait; /* nr_Wait polls: the frame's own wait for the next turn, not a loop's */
-/* a frame's sync came since the last poll outside nr_Wait (nr_Framed counts nr_Wait's polls, which would make the
-   frame's own poll after them look like a loop's) */
+/* a frame's sync came since the last poll outside nr_Wait (nr_Wait's polls aside: the frame's own poll after them
+   would look like a loop's) */
 static int nr_FramedOutsideWait;
 static unsigned int nr_Unframed, nr_UnframedElsewhere, nr_UnframedReported;
+static unsigned int nr_UnframedRun; /* since the last frame's sync */
 static struct {
   const char *at;
   unsigned int polls;
@@ -119,6 +124,20 @@ static void nr_ReportUnframed(void) {
   netsum_Trace("%s", buf);
 }
 
+/* a wait left polling without frames would hang, its answer held until the turn it keeps from ending: the game
+   stops and names it (the trace, the checksum log, the error log; tools/netsim.zig reports it as a failure) */
+static void nr_StopUnframed(void) {
+  char buf[160];
+
+  nr_ReportUnframed();
+  snprintf(buf, sizeof(buf), "netrec: stopped: %u polls in a row without a frame inside the turns at %s",
+           nr_UnframedRun, netrec_Site != 0 ? netrec_Site : "(no site)");
+  netsum_Note(buf);
+  netsum_Trace("%s", buf);
+  err_Message(buf);
+  exit(1);
+}
+
 /* a turn's end for the hold: the next turn, or the day end, after which the server waits for the games' END_ROUND and
    sends no turn */
 static int nr_TurnEnd(const G17MSG *m) {
@@ -159,9 +178,8 @@ void netrec_Run(const void *msg) {
   }
 }
 
-/* the turn is used up: its TURN_DONE goes after its sends (from a poll too: a loop that waits for the answer to its
-   own message polls without frames, and the answer comes with the next turn). A full send ring: tried again at the
-   next sync */
+/* the turn is used up (by a frame: inside the turns a poll takes no ticks): its TURN_DONE goes after its sends, the
+   frame's own polls' too. A full send ring: tried again at the next sync */
 static void nr_TurnDone(void) {
   int args[CMSYS_ARGS];
 
@@ -608,9 +626,9 @@ static void nr_Begin(void) {
    path meets the recorded steps at other syncs: it takes them late (or early, when it syncs less), and counts
    that. Past the recording's last step its clock stands (the port's: it took the timer's ticks, all those counted
    since the replay began at once, so the end of a replay depended on how long it ran). LOCKSTEP's turns
-   (nr_Budgeted) take the timer's ticks up to the budget, paced, or by the frames unpaced: a frame's sync one, a
-   poll's none, but a poll with no frame since the last one while a message waits for the next turn (a loop that
-   waits for the answer to its own message, which comes with the next turn, polls without frames). A frame takes
+   (nr_Budgeted) take the timer's ticks up to the budget at the frames' syncs, paced, or one a frame unpaced; a poll
+   there takes none, so every tick of the turns runs its simulation step in a frame (tb_Run), at the same message
+   point on every machine (the waits for an own message draw frames there, cm_AwaitSlot). A frame takes
    TB_FRAME_TICKS at most, the rest stay owed (the carry, the timer's count); a replay takes what its recording took
    (the cap is in the recorded counts) */
 static void nr_Sync(int frame) {
@@ -619,10 +637,13 @@ static void nr_Sync(int frame) {
   if (!nr_Clocked)
     return;
   if (nr_Mode != NR_REPLAY) {
-    if (nr_Lockstep && nr_Budgeted && nr_Paced) {
+    if (nr_Lockstep && nr_Budgeted && !frame) {
+      if (!nr_Paced) /* paced, the timer's ticks stay counted for the next frame */
+        InterlockedExchange(&tb_Pending, 0);
+    } else if (nr_Lockstep && nr_Budgeted && nr_Paced) {
       int left = nr_BudgetEnd - tb_Calls;
 
-      if (frame && left > TB_FRAME_TICKS)
+      if (left > TB_FRAME_TICKS)
         left = TB_FRAME_TICKS;
       nr_Carry += (int)InterlockedExchange(&tb_Pending, 0);
       n = left <= 0 ? 0 : (unsigned int)(nr_Carry < left ? nr_Carry : left);
@@ -633,7 +654,7 @@ static void nr_Sync(int frame) {
         nr_Carry = NR_CATCHUP_TICKS;
     } else if (nr_Lockstep && nr_Budgeted) {
       InterlockedExchange(&tb_Pending, 0);
-      n = (frame || (!nr_Framed && cm_FifoRecv != 0)) && !netrec_Waiting();
+      n = !netrec_Waiting();
     } else {
       n = (unsigned int)tb_Pending;
       if (frame && n > TB_FRAME_TICKS)
@@ -658,14 +679,17 @@ static void nr_Sync(int frame) {
   } else
     InterlockedExchange(&tb_Pending, 0);
   nr_Syncs++;
-  if (frame)
+  if (frame) {
     nr_FramedOutsideWait = 1;
-  else if (!nr_InWait) {
-    if (!nr_FramedOutsideWait && nr_Lockstep && nr_Budgeted)
+    nr_UnframedRun = 0;
+  } else if (!nr_InWait) {
+    if (!nr_FramedOutsideWait && nr_Lockstep && nr_Budgeted) {
       nr_NoteUnframed();
+      if (++nr_UnframedRun >= NR_UNFRAMED_LIMIT)
+        nr_StopUnframed();
+    }
     nr_FramedOutsideWait = 0;
   }
-  nr_Framed = frame;
   tb_Run(n, frame);
   nr_TurnDone();
 }

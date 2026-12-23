@@ -77,26 +77,32 @@ void netrec_Pump(void);
 /* The port's LOCKSTEP (docs/zig-server.md), a network game's clock unless NOLOCKSTEP: the time base runs on the
    game's thread from the connection on, as in a record, and while the server's clock runs (a CMSYS_TURN run, until a
    CMSYS_DAY_END run) the game's time is a budget of ticks, the server's turns: each minute's ticks (as many as the
-   wall clock gives it at the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks). The game takes
-   the timer's ticks up to the budget (UNPACED, a test's: one each frame). The first sync that finds the budget used
-   queues CMSYS_TURN_DONE; a frame then waits on the socket for a message, at most NR_WAIT_MS so that the frame is
-   still drawn and its input taken (UNPACED: until any message comes); the server sends the next turn once every
-   game has sent its and the turn's wall time has passed (UNPACED: at once). Every message received after a turn
-   runs at the next one, when the budget is used up (netrec_Held): every machine runs an input at the same tick.
-   Outside the budget (the start, the day end, where the server waits for the games) the ticks are the timer's and
-   the messages run as they come.
+   wall clock gives it at the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks). The game's
+   frames take the timer's ticks up to the budget (UNPACED, a test's: one each frame), its polls none. The first sync
+   that finds the budget used queues CMSYS_TURN_DONE; a frame then waits on the socket for a message, at most
+   NR_WAIT_MS so that the frame is still drawn and its input taken (UNPACED: until any message comes); the server
+   sends the next turn once every game has sent its and the turn's wall time has passed (UNPACED: at once). Every
+   message received after a turn runs at the next one, when the budget is used up (netrec_Held): every machine runs
+   an input at the same tick. Outside the budget (the start, the day end, where the server waits for the games) the
+   ticks are the timer's and the messages run as they come.
    Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that the next turn runs as it comes,
    with the messages before it (a SYNC another machine waits for), though d3_Time stands */
 int netrec_Waiting(void);
 /* nonzero while the server's turns run (LOCKSTEP, from a CMSYS_TURN run to a CMSYS_DAY_END run): a wait for an own
    message draws frames there (cm_AwaitSlot), so that every tick it takes runs its steps in a frame */
 int netrec_Budgeted(void);
+/* nonzero while a tick runs its simulation step (tb_Run): in a LOCKSTEP game from the connection on only inside the
+   turns, where every machine takes the same ticks (the start and the day end take each machine's own timer's);
+   otherwise (single player, NOLOCKSTEP, before the connection) at every tick */
+int netrec_SimTicks(void);
 
 /* The port's detector of the polls without a frame (docs/zig-server.md, the fixed sim tick, step 2): a poll inside
    the turns with no frame's sync since the last sync is a loop that waits without frames (nr_Wait's, the frame's own
    wait for the next turn, aside). Counted by the poll's call site, the first NR_SITES sites by name; the network
    trace gets each new site, and once a game hour and at the day end the counts when they changed ("netrec: polls
-   without a frame: <n>: <site> <n>, ..."), which tools/netsim.zig reports.
+   without a frame: <n>: <site> <n>, ..."), which tools/netsim.zig reports. Inside the turns a poll takes no ticks,
+   so such a loop would wait forever for an answer the next turn brings: NR_UNFRAMED_LIMIT polls in a row stop the
+   game ("netrec: stopped: ... at <site>"), which tools/netsim.zig reports as a failure.
    The site is the innermost call of sv_PumpNet, cm_ReceiveMessages or cm_WaitMessage, by their macros (sv.h, cm.h):
    a stack walk would need the C half's debug information, DWARF (build.zig), which nothing on Windows reads at run
    time. Their definitions and their own inner calls write the name in parentheses, which no macro expands. */
