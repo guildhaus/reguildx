@@ -10,6 +10,7 @@ struct VFSFILE;
 
 struct AIBLD;
 struct AIOBJ;
+struct AMTREC;
 struct D2SURF;
 struct AIOBJ;
 struct D3SCENE;
@@ -673,6 +674,40 @@ int lc_BuyStoreCapacity(struct AIBLD *bld, struct AIOBJ *store);
 int lc_SendCourtship(struct AICHAR *partner);
 #define LC_COURTSHIP_CANDIDATES 9 /* the most ai_FindCandidateIds finds, ai_CourtshipListWindow's rows */
 void ai_FindCandidateIds(struct AICHAR *p, int *n, int *out); /* 0x5c64c0, lcamt.c */
+/* the order numbers of the privileges panel (ord.c ord_OrderHandlers) whose windows the test player runs */
+enum { LC_ORDER_MEDICUS = 2, LC_ORDER_INSULT = 8, LC_ORDER_DIVORCE = 14, LC_ORDER_DEPOSE = 18,
+       LC_ORDER_EMBEZZLE = 33, LC_ORDER_DISMISSAL = 50 };
+/* the action points the orders' windows ask (sv_CheckMoney) */
+#define LC_MEDICUS_COST 2
+#define LC_DIVORCE_COST 8
+#define LC_INSULT_COST 2
+#define LC_EMBEZZLE_COST 4
+#define LC_DISMISSAL_COST 8
+#define LC_MEDICUS_TEXT 0x400 /* the medicus window's answer (lc_PayMedicus) */
+/* the port's: the buttons' code of the orders' windows, for the test player (testplay.c) as well; each waits for its
+   own message and returns its slot state. The medicus' yes (lcamt.c ai_MedicusHandler): ch pays and in one of two
+   cases is cured and paid the price, text gets the window's answer (LC_MEDICUS_TEXT bytes) */
+int lc_PayMedicus(struct AICHAR *ch, int price, char *text);
+int lc_MedicusPrice(struct AICHAR *ch); /* the price the medicus window offers: 2 % of ch's worth */
+/* the divorce's first button (ai_DivorceDialog): ch and its spouse part, the spouse paid the price */
+int lc_Divorce(struct AICHAR *ch, struct AICHAR *spouse, int price);
+int lc_DivorcePrice(struct AICHAR *ch); /* the price the divorce window asks: 8 % of ch's worth */
+/* the insult letter's first button (ai_BlackmailContactWindow) of the player to the victim; text1 / text2 get its two
+   drawn texts */
+int lc_SendInsult(struct AICHAR *victim, unsigned short *text1, unsigned short *text2);
+/* what the embezzlement (ai_MisappropriationWindow) of the office holder owner yields, drawn once per window */
+int lc_EmbezzleSum(struct AICHAR *owner);
+/* its first button: me takes the sum, owner's embezzlement marked used */
+int lc_Embezzle(struct AICHAR *me, struct AICHAR *owner, int sum);
+/* the deposition's pick (ai_DismissOfficeAsk) of ch, whose office is held: the group "absetzen" of me for owner; the
+   group's slot state */
+int lc_DeposeOffice(struct AICHAR *me, struct AICHAR *owner, struct AICHAR *ch);
+#define LC_OFFICE_CANDIDATES 6 /* the most offices the town hall's list shows (ai_OfficeApplicationWindow) */
+#define LC_OFFICE_APPLICANTS 4 /* the applicants an office takes (ai_OfficeApplicantsWindow's button) */
+/* the applicants window's apply button (townwin.c ai_OfficeApplicantsWindow) of me for the office kind office */
+int lc_ApplyForOffice(struct AICHAR *me, unsigned int office);
+/* the dismissal's first button (trialwin.c ai_DismissalHandler): me has the office record office freed */
+int lc_DismissOfficeHolder(struct AICHAR *me, struct AMTREC *office);
 /* the weight factor of a production setting in percent (G8SETTAIL.factor * 100): the master letter's slider */
 #define LC_SETTING_FACTOR_MIN 0x32
 #define LC_SETTING_FACTOR_MAX 0x96

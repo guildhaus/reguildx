@@ -973,6 +973,120 @@ pub const Player = struct {
     pub fn setActionPoints(p: Player, v: ActionPoints) void {
         p.raw.money = v.points;
     }
+
+    pub fn level(p: Player) u8 {
+        return p.raw.level;
+    }
+
+    pub fn setLevel(p: Player, v: TitleLevel) void {
+        p.raw.level = v.level;
+    }
+
+    pub fn person(p: Player) Person {
+        return .{ .raw = p.raw };
+    }
+
+    pub fn ailments(p: Player) u32 {
+        return p.raw.ailments;
+    }
+
+    /// sick by a disease, as ord.c ord_MedicusOrder asks
+    pub fn hasDisease(p: Player) bool {
+        return p.raw.ailments & c.AI_AILMENTS_DISEASES != 0;
+    }
+
+    /// The disease 2 at its least severity in its field, as gm_CatchMinorDisease writes it; the health it would take
+    /// is left as it is.
+    pub fn catchDisease(p: Player) void {
+        p.raw.ailments |= c.AI_AILMENT_DISEASE2;
+    }
+
+    pub fn officeKind(p: Player) u8 {
+        return p.raw.officeKind;
+    }
+};
+
+/// A title level (AICHAR.level), which the level orders test (ord.c).
+pub const TitleLevel = struct {
+    level: u8,
+
+    pub const first = c.AI_LEVEL_FIRST;
+    pub const last = c.AI_LEVEL_LAST;
+
+    pub fn fromInt(v: i32) ?TitleLevel {
+        if (v < first or v > last) return null;
+        return .{ .level = @intCast(v) };
+    }
+};
+
+/// AICHAR.relatives' none, as gm_KillSpieler and the divorce write it
+const no_relative: i32 = -1;
+
+/// Any character, as f3gmt.c gm_FindChar finds one by its netId (World.person).
+pub const Person = struct {
+    raw: *c.AICHAR,
+
+    pub fn id(q: Person) CharId {
+        return @fromBackingInt(@intCast(q.raw.id));
+    }
+
+    pub fn netId(q: Person) NetId {
+        return @fromBackingInt(@intCast(q.raw.netId));
+    }
+
+    pub fn isHuman(q: Person) bool {
+        const kind = std.enums.fromInt(CharKind, q.raw.kind) orelse return false;
+        return kind.isHuman();
+    }
+
+    /// alive as the courtship sees a spouse (ord.c ord_ApplyForOffice): some health and not AICHAR_DEAD
+    pub fn isAlive(q: Person) bool {
+        return q.raw.health != 0 and q.raw.kind != c.AICHAR_DEAD;
+    }
+
+    pub fn sex(q: Person) u8 {
+        return q.raw.sex;
+    }
+
+    /// the husband or wife (AICHAR.relatives[0]); null: none
+    pub fn spouse(q: Person) ?NetId {
+        const v = q.raw.relatives[0];
+        return if (v == no_relative) null else @fromBackingInt(@as(u32, @bitCast(v)));
+    }
+
+    /// the family word (AICHAR.w050), the player record's slot of a dynasty head
+    pub fn family(q: Person) u16 {
+        return q.raw.w050;
+    }
+};
+
+/// An office kind (AMTREC.kind, AICHAR.officeKind): an index of amt_Kinds, not 0 (none).
+pub const OfficeKind = struct {
+    kind: u8,
+
+    pub const max = c.AMT_KINDS - 1;
+
+    pub fn fromInt(v: i32) ?OfficeKind {
+        if (v < 1 or v > max) return null;
+        return .{ .kind = @intCast(v) };
+    }
+};
+
+/// An office record of amt's table (AMTREC, amt_Table_tbl).
+pub const Office = struct {
+    raw: *c.AMTREC,
+
+    pub fn index(o: Office) u8 {
+        return o.raw.idx;
+    }
+
+    /// the holder's netId; null: none
+    pub fn owner(o: Office) ?NetId {
+        return if (o.raw.owner == no_owner) null else @fromBackingInt(@as(u32, @bitCast(o.raw.owner)));
+    }
+
+    /// AMTREC.owner's none (amt_InitTable)
+    const no_owner: c_int = -1;
 };
 
 /// A news box's picture, he_ShowNews' news id (AIJOB.msgBoxPic), by the names he.h gives them.
@@ -1072,6 +1186,11 @@ pub const World = struct {
     /// what World.notice runs; the tests' worlds log it in notice_log
     make_notice: *const fn (World, Player, NewsPicture, NoticeText) void = logNotice,
     notice_log: ?*NoticeLog = null,
+    /// whether the test player's setups apply (testplay.h tp_SetupsOn: the command line's TESTSETUP)
+    test_setups: bool = false,
+    offices: []c.AMTREC = &.{},
+    /// what World.giveOffice runs; the tests' worlds write the record and the holder's office kind only
+    give_office: *const fn (Office, Player) void = giveOfficeFields,
 
     pub fn game() World {
         return .{
@@ -1096,7 +1215,61 @@ pub const World = struct {
             .clock = &c.ai_Time_rec,
             .assign_building = gameAssignBuilding,
             .make_notice = gameNotice,
+            // the command line's word, which a run gives every machine alike (tools/netsim.zig)
+            .test_setups = c.tp_SetupsOn != 0,
+            .offices = &c.amt_Table_tbl,
+            .give_office = gameGiveOffice,
         };
+    }
+
+    fn gameGiveOffice(o: Office, p: Player) void {
+        _ = c.amt_GiveOffice(o.raw.idx, p.raw);
+    }
+
+    /// of what amt_GiveOffice does, the record's owner and state and the holder's office kind: for the tests, which
+    /// have no C game
+    fn giveOfficeFields(o: Office, p: Player) void {
+        o.raw.owner = @bitCast(p.raw.netId);
+        o.raw.state = c.AMT_OFFICE_HELD;
+        p.raw.officeKind = o.raw.kind;
+    }
+
+    pub fn testSetups(w: World) bool {
+        return w.test_setups;
+    }
+
+    /// The first office record of the kind, as amt.c amt_GetFirstOffice finds it; null: none.
+    pub fn firstOffice(w: World, k: OfficeKind) ?Office {
+        for (w.offices) |*r| if (r.kind == k.kind) return .{ .raw = r };
+        return null;
+    }
+
+    /// p holds the office, as an election's owner message gives it (amt.c amt_GiveOffice): its holder before loses
+    /// it, p leaves its own office of the first 30 records, the kind's rank and status bits are p's.
+    pub fn giveOffice(w: World, o: Office, p: Player) void {
+        w.give_office(o, p);
+    }
+
+    /// The character of the netId, of any kind, as f3gmt.c gm_FindChar.
+    pub fn person(w: World, net_id: NetId) ?Person {
+        for (w.chars) |*ch| {
+            if (CharId.of(ch.id) != null and ch.netId == @backingInt(net_id)) return .{ .raw = ch };
+        }
+        return null;
+    }
+
+    /// whether q has a living spouse, as the courtship order asks (ord.c ord_ApplyForOffice)
+    pub fn isMarried(w: World, q: Person) bool {
+        const s = w.person(q.spouse() orelse return false) orelse return false;
+        return s.isAlive();
+    }
+
+    /// p and partner married as he_person.c he_RunCourtship's stage 1 links them: each other's relatives[0], the
+    /// partner takes p's family word (w050). The wedding party, its relations and the courting flags are left out.
+    pub fn marry(_: World, p: Player, partner: Person) void {
+        p.raw.relatives[0] = @bitCast(partner.raw.netId);
+        partner.raw.relatives[0] = @bitCast(p.raw.netId);
+        partner.raw.w050 = p.raw.w050;
     }
 
     fn gameAssignBuilding(b: Building, master: CharId, owner: CharId) void {
@@ -1536,6 +1709,8 @@ pub const TestWorld = struct {
     notices: NoticeLog = .{},
     events: [4]c.AIJOB = @splat(.{}),
     clock: c.AITIME = .{},
+    test_setups: bool = false,
+    offices: [4]c.AMTREC = @splat(.{ .owner = Office.no_owner, .x14 = Office.no_owner }),
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -1563,7 +1738,71 @@ pub const TestWorld = struct {
             .notice_log = &t.notices,
             .events = &t.events,
             .clock = &t.clock,
+            .test_setups = t.test_setups,
+            .offices = &t.offices,
         };
+    }
+
+    /// the setups on, as TESTSETUP turns them on in a game
+    pub fn allowTestSetups(t: *TestWorld) void {
+        t.test_setups = true;
+    }
+
+    /// Record i as an office of the kind without an owner, open for applications (amt_InitTable).
+    pub fn addOffice(t: *TestWorld, i: usize, index: u8, kind: OfficeKind) Office {
+        t.offices[i] = .{
+            .idx = index,
+            .owner = Office.no_owner,
+            .kind = kind.kind,
+            .state = office_open,
+            .x14 = Office.no_owner,
+        };
+        return .{ .raw = &t.offices[i] };
+    }
+
+    /// AMTREC.state of an office open for applications (amt.h amt_GetOfficeCandidates)
+    const office_open = 3;
+
+    pub fn setOfficeOwner(_: *TestWorld, o: Office, p: Player) void {
+        o.raw.owner = @bitCast(p.raw.netId);
+        o.raw.state = c.AMT_OFFICE_HELD;
+    }
+
+    /// All office records as bytes: equal before and after shows that nothing wrote any of them.
+    pub fn officesBytes(t: *const TestWorld) [@sizeOf(@FieldType(TestWorld, "offices"))]u8 {
+        return std.mem.toBytes(t.offices);
+    }
+
+    /// Record i as a living citizen of the sex without a spouse, as a courtship's candidate; its CharId i.
+    pub fn addPerson(t: *TestWorld, i: u16, net_id: u32, sex: u8) Person {
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_CITIZEN, .netId = net_id, .health = alive, .sex = sex };
+        t.chars[i].relatives[0] = no_relative;
+        return .{ .raw = &t.chars[i] };
+    }
+
+    /// any health above 0
+    const alive = 100;
+
+    pub fn setSpouse(_: *TestWorld, q: Person, spouse: ?NetId) void {
+        q.raw.relatives[0] = if (spouse) |s| @bitCast(@backingInt(s)) else no_relative;
+    }
+
+    pub fn setSex(_: *TestWorld, q: Person, sex: u8) void {
+        q.raw.sex = sex;
+    }
+
+    pub fn kill(_: *TestWorld, q: Person) void {
+        q.raw.kind = c.AICHAR_DEAD;
+    }
+
+    pub fn setFamily(_: *TestWorld, q: Person, v: u16) void {
+        q.raw.w050 = v;
+    }
+
+    pub const disease2 = c.AI_AILMENT_DISEASE2;
+
+    pub fn setAilments(_: *TestWorld, p: Player, v: u32) void {
+        p.raw.ailments = v;
     }
 
     pub fn setClock(t: *TestWorld, v: Time) void {
@@ -1827,7 +2066,7 @@ test "the records' sizes and field offsets are the C compiler's" {
     const records = .{
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
         .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIFIN", c.AIFIN }, .{ "AIJOB", c.AIJOB },
-        .{ "AITIME", c.AITIME },
+        .{ "AITIME", c.AITIME },   .{ "AMTREC", c.AMTREC },
     };
     var checked: usize = 0;
     for (entries) |e| {

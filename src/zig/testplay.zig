@@ -86,6 +86,36 @@
 //!   STORECAP <type>.<n>            the store's capacity upgrade (its second button, confirmed: lc_BuyStoreCapacity)
 //!   COURT <k>                      courts the k-th (from 0) candidate of the courtship list (the courtship order's
 //!                                  confirm, lcamt.c lc_SendCourtship), when unmarried and courting nobody
+//!   DIVORCE                        divorces the player's spouse (the divorce order's first button, lc_Divorce), for
+//!                                  LC_DIVORCE_COST action points and lc_DivorcePrice to the spouse
+//!   MEDICUS                        the sick player's medicus (the medicus order's yes, lc_PayMedicus)
+//!   INSULT <k>                     an insult letter to the k-th (from 0, in the character table's order) other
+//!                                  living player character, human or computer, not in a quarrel (the insult
+//!                                  order's letter, lc_SendInsult): the insulted answers the next morning, a
+//!                                  computer perhaps with a duel, a scene party the player hosts
+//!   EMBEZZLE                       the embezzlement of the player's office (its first button, lc_Embezzle)
+//!   DEPOSE <k>                     the deposition of the k-th (from 0) held office of the player's office column
+//!                                  whose holder is not the player (amt_GetColumnOfficesOwned's order; the
+//!                                  deposition order's pick, lc_DeposeOffice): the council session decides it
+//!   APPLYOFFICE <k>                applies for the k-th (from 0) office the town hall's application list offers
+//!                                  (amt_GetOfficeCandidates; the applicants window's button, townwin.c
+//!                                  lc_ApplyForOffice)
+//!   DISMISS <k>                    the dismissal of the holder of the office record k (amt_Table_tbl's index), not
+//!                                  the player (the dismissal order of the office kind 0x25, its first button,
+//!                                  trialwin.c lc_DismissOfficeHolder): before 14 o'clock the office is open for
+//!                                  applications
+//!
+//! Each dialog runs only where the privileges panel offers its order (ord.c ord_DispatchOrder's list query) and the
+//! window would go on (the action points, the money): skipped otherwise. The setups put the player into the dialogs'
+//! preconditions. They are player commands (src/zig/sim/cmd/test_setup.zig) no window issues, applied only in a game
+//! started with TESTSETUP, which netsim gives every game of a run with a test player (refused NotTesting elsewhere):
+//!
+//!   LEVEL <n>                      the player's title level, AI_LEVEL_FIRST .. AI_LEVEL_LAST
+//!   POINTS <n>                     the player's action points, 0 .. AI_ACTION_POINTS_MAX
+//!   SPOUSE <k>                     married to the k-th (from 0) candidate of the courtship list (as COURT's), when
+//!                                  unmarried
+//!   SICK                           sick by a disease, when not sick
+//!   OFFICE <kind>                  holds the first office record of the office kind, 1 .. AMT_KINDS - 1
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -117,6 +147,9 @@
 //!   year 2 15:45 STORESLOT 50.0 1 expect issued
 //!   year 2 15:50 STORECAP 50.0 expect issued
 //!   year 2 16:00 COURT 0 expect issued
+//!   year 2 16:20 LEVEL 5 expect applied
+//!   year 2 16:25 SPOUSE 0 expect applied
+//!   year 2 16:30 DIVORCE expect issued
 //!
 //! A played-back game does not develop as the recorded one did (the AI, the network's timing), so a command may not
 //! fit when it is due (no such building any more): the test player then skips it and traces why. A line that does not
@@ -157,6 +190,18 @@ pub const commands = [_]Command{
     .{ .name = "STORESLOT", .sig = "bv", .player = false, .frame = true },
     .{ .name = "STORECAP", .sig = "b", .player = false, .frame = true },
     .{ .name = "COURT", .sig = "v", .player = false, .frame = true },
+    .{ .name = "LEVEL", .sig = "v" },
+    .{ .name = "POINTS", .sig = "v" },
+    .{ .name = "SPOUSE", .sig = "v" },
+    .{ .name = "SICK", .sig = "" },
+    .{ .name = "OFFICE", .sig = "v" },
+    .{ .name = "DIVORCE", .sig = "", .player = false, .frame = true },
+    .{ .name = "MEDICUS", .sig = "", .player = false, .frame = true },
+    .{ .name = "INSULT", .sig = "v", .player = false, .frame = true },
+    .{ .name = "EMBEZZLE", .sig = "", .player = false, .frame = true },
+    .{ .name = "DEPOSE", .sig = "v", .player = false, .frame = true },
+    .{ .name = "APPLYOFFICE", .sig = "v", .player = false, .frame = true },
+    .{ .name = "DISMISS", .sig = "v", .player = false, .frame = true },
 };
 
 pub const max_steps = 256;

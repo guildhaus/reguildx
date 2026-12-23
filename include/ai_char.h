@@ -67,6 +67,17 @@ typedef struct
 /* the most action points a character holds (AICHAR.money; cm_ExMoneyDelta keeps it in 0 .. this) */
 #define AI_ACTION_POINTS_MAX 0x32
 
+/* the title levels (AICHAR.level): gv_CheckRankUp raises a character no higher than AI_LEVEL_LAST, the title
+   ceremony's highest (he_RunTitleCeremony) */
+#define AI_LEVEL_FIRST 1
+#define AI_LEVEL_LAST 9
+#define AI_LEVEL_CITIZEN 2 /* the citizenship's (ai_CitizenRightWindow), the least the office application takes */
+
+/* AICHAR.ailments: the diseases' fields, from the disease 2's at bit 4 (gm_CatchMinorDisease), any of which makes the
+   character sick for the medicus (ord_MedicusOrder); the disease 2's least severity, its field's unit */
+#define AI_AILMENTS_DISEASES 0xfffffff0u
+#define AI_AILMENT_DISEASE2 0x10
+
 /* AICHAR.flags1c8 bits; 1, 2, 0x10 and 0x20 are not named yet. main_BeginPlayerRound clears the round ones
    (all but 0xe0874703) */
 #define AI_CHF_STAFF_CHECKED 4     /* a master looked for free thieves / staff this round (ai_CheckFreeThieves) */

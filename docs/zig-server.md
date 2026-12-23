@@ -312,6 +312,11 @@ with the same --seed differ from the first minute (the start makes other ids).
    (c) done: cmscene.c (the council session, cm_RunSceneParty), amt.c and cmfight.c (cm_SetupFightScene) wait by
    cm_AwaitSlot / cm_AwaitGroup with the scene's frame (`CM_SCENE_FRAME`, the fight setup's without world and scripts);
    the scripted run lists none of their sites (its elections ran at the day end, outside the turns).
+   (b2) done: the test setups LEVEL / POINTS / SPOUSE / SICK / OFFICE (a player command, cmd/test_setup.zig, applied
+   only under TESTSETUP, which netsim gives every game) and the dialog commands DIVORCE, MEDICUS, INSULT, EMBEZZLE,
+   DEPOSE, APPLYOFFICE, DISMISS through their windows' extracted button code (lcamt.c, townwin.c, trialwin.c lc_*);
+   the scripted run's detector lists their waits, the deposition's council session runs the next morning. A
+   computer's duel (an insult's answer, a scene party with one human member) stops the lockstep run at its sync.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().

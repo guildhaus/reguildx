@@ -312,6 +312,10 @@ test "outcome lines: the issuer and a refusal's error" {
     try testing.expectEqualStrings("NotOwner", r.refused.?);
     try testing.expectEqual(@as(?[]const u8, null), parseOutcome("pcmd: rename by 623 building 468 (house, master 1): name \"a\" -> \"b refused: X\"").?.refused);
     try testing.expectEqualStrings("BadValue", parseOutcome("pcmd: command 99 by 623 refused: BadValue").?.refused.?);
+    const setup = "pcmd: test setup by 623 (character 1) office 7 of kind 14: owner 900 -> 623, office kind 14";
+    try testing.expectEqual(Arrival{ .issuer = 623, .refused = null }, parseOutcome(setup).?);
+    const off = parseOutcome("pcmd: test setup by 624 level 5 refused: NotTesting").?;
+    try testing.expectEqualStrings("NotTesting", off.refused.?);
     try testing.expectEqual(@as(?Arrival, null), parseOutcome("pcmd: issue labour building 468 wage 120 treatment -1"));
     try testing.expectEqual(@as(?Arrival, null), parseOutcome("pcmd: rename building 468 not issued: not a building name"));
     try testing.expectEqual(@as(?Arrival, null), parseOutcome("pcmd: issue rename building 468 name \"x by 3\""));

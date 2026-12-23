@@ -184,7 +184,7 @@ int ord_MedicusOrder(AICHAR *c, ORDMSG *m) {
 
   k = m->kind;
   if ((k == 3 || k == 1) && (c->flags1c8 & AI_CHF_MEDICUS) == 0 &&
-      (c->v024 < -20.0 || (c->ailments & 0xfffffff0) != 0)) {
+      (c->v024 < -20.0 || (c->ailments & AI_AILMENTS_DISEASES) != 0)) {
     if (k == 3)
       return ai_MedicusHandler(c, m);
     if (k == 1 && c->kind == AICHAR_PLAYER)

@@ -5624,6 +5624,33 @@ void ai_PrivilegesPanel(void) {
   ai_CampaignStep(8, 0, 1, 0);
 }
 
+/* the port's (lc.h) */
+int lc_MedicusPrice(AICHAR *ch) {
+  return (int)(gm_GetWorth(ch->id) * 0.02f);
+}
+
+/* the port's (lc.h) */
+int lc_PayMedicus(AICHAR *ch, int price, char *text) {
+  char note[0x100];
+  int slot;
+
+  cm_SendMoneyDelta(ch->netId, -LC_MEDICUS_COST);
+  txt_Format(text, TXT_PA_MEDICUS_MENU_JA);
+  if ((short)util_Random(2) != 0) {
+    txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 1);
+    strcat(text, note);
+    cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
+    gm_CureDisease(ch);
+  } else {
+    txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 2);
+    strcat(text, note);
+  }
+  slot = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
+  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  return cm_GetSlotState(slot);
+}
+
 /* 0x5c8bc0, the medicus order's ask (ord_MedicusOrder, kind 3) on the hurt or sick character ch (803 B): a character
    of another kind than 6 / 7 with at least 2 in money pays the medicus 2 and gets the order's flag 0x40, and in
    one of two cases is healed by half its hurt (v024), cured of a disease and the player paid 2 % of its worth:
@@ -5635,8 +5662,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   int price;
   int ret;
   int win;
-  char note[0x100];
-  char text[0x400];
+  char text[LC_MEDICUS_TEXT];
   int heal;
   int yes;
   int no;
@@ -5644,11 +5670,11 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
 
   ret = 2;
   if (!AICHAR_IS_HUMAN(ch->kind)) {
-    if (ch->money < 2)
+    if (ch->money < LC_MEDICUS_COST)
       return 0;
     heal = abs(ch->v024) / 2;
     price = (int)(gm_GetWorth(ch->id) * 0.02f);
-    cm_SendMoneyDelta(ch->netId, -2);
+    cm_SendMoneyDelta(ch->netId, -LC_MEDICUS_COST);
     cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
     if ((short)util_Random(2) != 0) {
       cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
@@ -5657,37 +5683,24 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
     }
     return 0x11;
   }
-  price = (int)(gm_GetWorth(ch->id) * 0.02f);
+  price = lc_MedicusPrice(ch);
   win = d2_OpenForm(0, 0, "privillegien\\medicus");
   d2_SetPointerSprite(0, 0);
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
-  slot = io_PrintText(TXT_PA_MEDICUS_MENU, 2, price);
+  slot = io_PrintText(TXT_PA_MEDICUS_MENU, LC_MEDICUS_COST, price);
   yes = d2_GetWinObj(win, 1, slot);
   no = d2_GetWinObj(win, 1, slot + 1);
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
-        if (sv_CheckMoney(ch, 2) != 0 &&
+        if (sv_CheckMoney(ch, LC_MEDICUS_COST) != 0 &&
             sv_CheckGoodAmount(ch, price, ai_OwnPlayer) != 0) {
-          cm_SendMoneyDelta(ch->netId, -2);
-          txt_Format(text, TXT_PA_MEDICUS_MENU_JA);
-          if ((short)util_Random(2) != 0) {
-            txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 1);
-            strcat(text, note);
-            cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
-            gm_CureDisease(ch);
-          } else {
-            txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 2);
-            strcat(text, note);
-          }
+          lc_PayMedicus(ch, price, text);
           yes = -1;
           no = -1;
           ret = 0x81;
-          slot = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
           sv_MessageBox((intptr_t)text, 0);
           sv_PopRequest = 1;
         }
@@ -5701,6 +5714,37 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   d2_CloseView(win);
   return ret;
 }
+/* the port's (lc.h) */
+int lc_DivorcePrice(AICHAR *ch) {
+  float worth = (float)gm_GetWorth(ch->id);
+
+  return (int)(worth * 0.08);
+}
+
+/* the port's (lc.h) */
+int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
+  int none;
+  int slot;
+
+  none = -1;
+  cm_SendMoneyDelta(ch->netId, -LC_DIVORCE_COST);
+  cm_BeginFieldBlock(ch, ch->netId);
+  cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
+  slot = cm_SendFieldValues();
+  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  cm_BeginFieldBlock(spouse, spouse->netId);
+  cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
+  cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
+  slot = cm_SendFieldValues();
+  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_OwnPlayer, price);
+  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  return cm_GetSlotState(slot);
+}
+
 /* 0x5c8ef0, the divorce order's ask (ord.c 0x4f5800, kind 3) on the character ch (927 B): of another kind than 6 / 7
    it needs 8 in money and goods of at least 0.12 of its worth (else 0x22), pays 8, clears its spouse
    (relatives[0], field 0x5c) and the spouse's spouse and family word (field 0x50) to -1 and pays the spouse 8 % of
@@ -5721,13 +5765,13 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   none = -1;
   done = 0;
   if (!AICHAR_IS_HUMAN(ch->kind)) {
-    if (ch->money < 8)
+    if (ch->money < LC_DIVORCE_COST)
       return 0x22;
     worth = (float)gm_GetWorth(ch->id);
     if (gm_GetGoodsValue(ch) / worth < 0.12)
       return 0x22;
     spouse = gm_FindChar(ch->relatives[0]);
-    cm_SendMoneyDelta(ch->netId, -8);
+    cm_SendMoneyDelta(ch->netId, -LC_DIVORCE_COST);
     cm_BeginFieldBlock(ch, ch->netId);
     cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
     cm_SendFieldDeltas();
@@ -5742,14 +5786,14 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
     return 0x11;
   }
   worth = (float)gm_GetWorth(ch->id);
-  price = (int)(worth * 0.08);
+  price = lc_DivorcePrice(ch);
   spouse = gm_FindChar(ch->relatives[0]);
   win = d2_OpenForm(0, 0, "privillegien\\scheidung");
   d2_SetPointerSprite(0, 0);
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   text = (ch->sex != 0 ? 10 : 0) + TXT_TITEL_MAENNLICH;
-  slot = io_PrintText(TXT_PA_SCHEIDUNG_MENU, text + ch->level, 8,
+  slot = io_PrintText(TXT_PA_SCHEIDUNG_MENU, text + ch->level, LC_DIVORCE_COST,
                       price - (int)(worth * -0.04), spouse->id, spouse->id);
   d2_GetWinObj(win, 1, slot);
   d2_GetWinObj(win, 1, slot + 1);
@@ -5757,24 +5801,9 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        if (sv_CheckMoney(ch, 8) != 0 &&
+        if (sv_CheckMoney(ch, LC_DIVORCE_COST) != 0 &&
             sv_CheckGoodAmount(ch, price, ai_OwnPlayer) != 0) {
-          cm_SendMoneyDelta(ch->netId, -8);
-          cm_BeginFieldBlock(ch, ch->netId);
-          cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
-          slot = cm_SendFieldValues();
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
-          cm_BeginFieldBlock(spouse, spouse->netId);
-          cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
-          cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
-          slot = cm_SendFieldValues();
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
-          slot =
-              cm_SendMoveGoods(spouse->netId, ch->netId, ai_OwnPlayer, price);
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          lc_Divorce(ch, spouse, price);
           io_PrintText((intptr_t)"$C");
           io_PrintText(TXT_PA_SCHEIDUNG_JA);
           sv_PopRequest = 1;
@@ -5992,6 +6021,32 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
   return ret;
 }
 
+/* the port's (lc.h) */
+int lc_SendInsult(AICHAR *victim, unsigned short *text1, unsigned short *text2) {
+  AIMSG msg;
+  int h;
+  int state;
+
+  *text2 = util_Random(9) + 0x1d76;
+  *text1 = util_Random(9) + TXT_PA_BELEIDIGUNG_GELEGENHEIT;
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_BELEIDIGUNG;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = ai_Chars[ai_PlayerId].netId;
+  msg.flags = 2;
+  msg.time = ai_Time_rec;
+  msg.letter.from = ai_Chars[ai_PlayerId].netId;
+  msg.letter.text1 = *text1;
+  msg.letter.text2 = *text2;
+  msg.letter.victim = victim->netId;
+  h = cm_SendLongMessage(&msg);
+  while (cm_GetSlotState(h) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  state = cm_GetSlotState(h);
+  cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -LC_INSULT_COST);
+  return state;
+}
+
 /* 0x5c9990, the blackmail contact's letter window "misc\perga_rolle" (the pick callback ai_BlackmailContact hands
    ai_AmountMenu) for the picked character ch: one already marked (powerFlags 0x400) gives the text 0x1d7f and 0.
    Else the offer 0x1d67 (ch's id, 2, the word 0x1d68 / 0x1d69 by ch's sex) on the parchment (ai_ShowWindowRow).
@@ -6001,10 +6056,8 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
 
 int ai_BlackmailContactWindow(AICHAR *ch, int n) {
   char text[0x100];
-  AIMSG msg;
   AIWINDOWROW row;
   int win;
-  int h;
   int ret;
   int word;
   unsigned short text1;
@@ -6021,7 +6074,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
   d2_SetPointerSprite(0, 0);
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
-  io_PrintText(TXT_PA_BELEIDIGUNG_MENU, ch->id, 2, ch->id, word, ch->id);
+  io_PrintText(TXT_PA_BELEIDIGUNG_MENU, ch->id, LC_INSULT_COST, ch->id, word, ch->id);
   memset(&row, 0xff, sizeof(row));
   row.win = win;
   row.pageA = 2;
@@ -6034,23 +6087,8 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
   do {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
-        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], 2) != 0) {
-          text2 = util_Random(9) + 0x1d76;
-          text1 = util_Random(9) + TXT_PA_BELEIDIGUNG_GELEGENHEIT;
-          memset(&msg, 0, sizeof(msg));
-          msg.type = HE_BELEIDIGUNG;
-          msg.to = ai_Chars[ai_PlayerId].netId;
-          msg.fromId = ai_Chars[ai_PlayerId].netId;
-          msg.flags = 2;
-          msg.time = ai_Time_rec;
-          msg.letter.from = ai_Chars[ai_PlayerId].netId;
-          msg.letter.text1 = text1;
-          msg.letter.text2 = text2;
-          msg.letter.victim = ch->netId;
-          h = cm_SendLongMessage(&msg);
-          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
-          cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -2);
+        if (sv_CheckMoney(&ai_Chars[ai_PlayerId], LC_INSULT_COST) != 0) {
+          lc_SendInsult(ch, &text1, &text2);
           txt_Format(text, TXT_PA_BELEIDIGUNG_JA, text1, ch->id, text2);
           sv_MessageBox((intptr_t)text, 0);
           sv_PopRequest = 3;
@@ -6350,6 +6388,27 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
   return ret;
 }
 
+/* the port's (lc.h) */
+int lc_DeposeOffice(AICHAR *me, AICHAR *owner, AICHAR *ch) {
+  int flagSlot;
+  int slot;
+  int state;
+
+  cm_BeginGroup("absetzen");
+  amt_SendOfficeCandidates(ch, owner);
+  flagSlot = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_DISMISS_USED, 0);
+  cm_SendRelations(me->netId, ch->netId, -20, 1);
+  slot = cm_EndGroup("absetzen");
+  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  state = cm_GetSlotState(slot);
+  if (state == CM_SLOT_REFUSED)
+    return state;
+  while (cm_GetSlotState(flagSlot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  return state;
+}
+
 /* 0x5ca560, the dismissal order's ask (ord_DismissOfficeOrder, kinds 3 / 4): the office holder owner (me
    for kind 3, m->partner for kind 4; none or another kind: 0x60) has an office holder of the same office column
    (AMTKIND.col of owner's officeKind) removed ("absetzen"). The AI (not kind 6): the character m->target, its
@@ -6359,16 +6418,13 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
    option 3, leaving out me and, of a partner's ask, owner; the captions 0x1d98 / 0x1d99): an office in state 1 is
    removed as above with the relation -20, the flag's send and the group waited for; unless the group failed
    (state 2) the text 0x1d9b and 0x90, else the text 0x1d9a and 0x20; nothing picked: 0x20
-   @original the refusal block is shared by the state test and the failed group (goto refused): written out at
-   both or nested under if (office.state == 1) VC6 lays it out otherwise (42 / 40 instructions off) */
+   @original the refusal block is shared by the state test and the failed group (goto refused) */
 
 int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
   AICHAR *owner;
   AICHAR *ch;
   AMTKIND ownerKind;
   int officeKind;
-  int flagSlot;
-  int slot;
 
   if (m->kind == 3) {
     owner = me;
@@ -6422,24 +6478,15 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
     if (ch != 0) {
       if (amt_FindOffice(ch, &kind, &office) == 0)
         return 0x60;
-      if (office.state != 1)
+      if (office.state != AMT_OFFICE_HELD)
         goto refused;
-      cm_BeginGroup("absetzen");
-      amt_SendOfficeCandidates(ch, owner);
-      flagSlot = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_DISMISS_USED, 0);
-      cm_SendRelations(me->netId, ch->netId, -20, 1);
-      slot = cm_EndGroup("absetzen");
-      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-        sv_PumpNet();
-      if (cm_GetSlotState(slot) == CM_SLOT_REFUSED) {
+      if (lc_DeposeOffice(me, owner, ch) == CM_SLOT_REFUSED) {
       refused:
         txt_Format(text, TXT_PA_ABSETZUNG_BEANTRAGEN_FEEDBACK_GEHT_NICHT,
                    ch->id);
         sv_MessageBox((intptr_t)text, 0);
         return 0x20;
       }
-      while (cm_GetSlotState(flagSlot) == CM_SLOT_PENDING)
-        sv_PumpNet();
       txt_Format(text, TXT_PA_ABSETZUNG_BEANTRAGEN_FEEDBACK_JA, ch->id, ch->id);
       sv_MessageBox((intptr_t)text, 0);
       return 0x90;
@@ -6450,6 +6497,26 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
 #define LC_POWER_EMBEZZLED                                                     \
   0x400000 /* AICHAR.flags1c8: the office's embezzlement used (ai_MisappropriationWindow) */
 
+/* the port's (lc.h) */
+int lc_EmbezzleSum(AICHAR *owner) {
+  ORDWAGES wages = {0};
+
+  gm_CharacterWages(owner->id, 0, &wages);
+  return (int)(wages.amount * ((float)(util_Random(0xb0) + 0x19) * 0.005f));
+}
+
+/* the port's (lc.h) */
+int lc_Embezzle(AICHAR *me, AICHAR *owner, int sum) {
+  int h;
+
+  cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
+  cm_SendMoneyDelta(me->netId, -LC_EMBEZZLE_COST);
+  h = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
+  while (cm_GetSlotState(h) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  return cm_GetSlotState(h);
+}
+
 /* 0x5ca860, the embezzlement order's ask "privillegien\unterschlagung" (kinds 3 / 4) for the character me: the office
    holder owner (me for kind 3, m->partner for kind 4; none or another kind: 0x60) embezzles (25 .. 200) * 0.005 of
    its wage (gm_CharacterWages' ORDWAGES.amount). The AI (not kind 6) needs 4 in money (else 0x20): the sum is paid to
@@ -6458,13 +6525,11 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
    send and shows the text 0x1dc3 with the sum: 0x90; button 1 or the right button close it */
 
 int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
-  ORDWAGES wages = {0};
   char text[0x100];
   AICHAR *owner;
   int ret = 0;
   int sum;
   int win;
-  int h;
 
   if (m->kind == 3) {
     owner = me;
@@ -6473,13 +6538,12 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
   } else {
     return 0x60;
   }
-  gm_CharacterWages(owner->id, 0, &wages);
-  sum = (int)(wages.amount * ((float)(util_Random(0xb0) + 0x19) * 0.005f));
+  sum = lc_EmbezzleSum(owner);
   if (me->kind != AICHAR_PLAYER) {
-    if (me->money < 4)
+    if (me->money < LC_EMBEZZLE_COST)
       return 0x20;
     cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
-    cm_SendMoneyDelta(me->netId, -4);
+    cm_SendMoneyDelta(me->netId, -LC_EMBEZZLE_COST);
     cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
   } else {
     win = d2_OpenForm(0, 0, "privillegien\\unterschlagung");
@@ -6491,12 +6555,8 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
     do {
       if (d2_ClickId != -1) {
         if (d2_ClickId == D2CLICK_TEXT) {
-          if (sv_CheckMoney(me, 4) != 0) {
-            cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
-            cm_SendMoneyDelta(me->netId, -4);
-            h = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
-            while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-              sv_PumpNet();
+          if (sv_CheckMoney(me, LC_EMBEZZLE_COST) != 0) {
+            lc_Embezzle(me, owner, sum);
             txt_Format(text, TXT_PA_UNIQUE_UNTERSCHLAGUNG_FEEDBACK, sum);
             sv_MessageBox((intptr_t)text, 0);
             ret = 0x90;

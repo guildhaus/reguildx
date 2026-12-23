@@ -20,7 +20,8 @@
 //! too; a SEED= among the game arguments is passed to every game instead.
 //!
 //! --testplayer K=FILE gives player k (0 the host) the scripted test player with the script FILE (TESTPLAYER=, a path
-//! from the run directory without blanks; include/testplay.h, src/zig/testplay.zig has the format); repeatable.
+//! from the run directory without blanks; include/testplay.h, src/zig/testplay.zig has the format); repeatable. With
+//! one, every game gets TESTSETUP, under which the test player's setups apply (they are refused elsewhere).
 //!
 //! --profession K=N chooses player k's profession in the lobby: Beruf=N in its options file, a title number, of whose
 //! group the lobby gives the first title (lobby.c, as its profession chooser); repeatable. Without it the run's
@@ -283,6 +284,11 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     });
     if (o.record) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRECORD=netrec-p{d}.rec", .{k}));
     if (o.testplayer[k]) |script| try argv.append(arena, try std.fmt.allocPrint(arena, "TESTPLAYER={s}", .{script}));
+    // every machine applies a test setup by its own word: all of them or none
+    for (o.testplayer) |t| if (t != null) {
+        try argv.append(arena, "TESTSETUP");
+        break;
+    };
     if (o.frame_sleep[k]) |ms| try argv.append(arena, try std.fmt.allocPrint(arena, "FRAMESLEEP={d}", .{ms}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));

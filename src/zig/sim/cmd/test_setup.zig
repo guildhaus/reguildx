@@ -1,0 +1,336 @@
+//! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE): they put the
+//! issuing player into the preconditions of the dialogs whose waits for an own message the test player runs
+//! (docs/zig-server.md, the fixed sim tick), on every machine at the same message, as every command. No window issues
+//! them, only testplay.c. Refused unless the game runs with its setups on (World.testSetups: TESTSETUP on the command
+//! line, which a run gives every machine; one without it refuses, and the netsim's comparison of the outcome lines on
+//! every machine shows the difference).
+//!
+//! level: the title level as the title ceremony sets it (he_RunTitleCeremony's field delta of AICHAR.level), at once
+//! instead of the citizenship and one rank a day by the worth (gv_CheckRankUp). action_points: AICHAR.money, as
+//! cm_ExMoneyDelta keeps it. spouse: the partner married as the courtship's stage 1 links the two (World.marry);
+//! refused while the player has a living spouse, for a partner that is gone, dead, human or married, and of the
+//! player's sex.
+//! sickness: the disease 2 at its least severity (Player.catchDisease), refused while sick. office: the first record of
+//! the kind held by the player (World.giveOffice), refused when it is the player's.
+
+const std = @import("std");
+const world = @import("../world.zig");
+const wire = @import("../wire.zig");
+const TestSetup = @This();
+
+setup: Setup,
+
+pub const What = enum(i32) { level = 1, action_points, spouse, sickness, office };
+
+pub const Setup = union(What) {
+    level: world.TitleLevel,
+    action_points: world.ActionPoints,
+    spouse: world.NetId,
+    sickness,
+    office: world.OfficeKind,
+};
+
+// ---- the wire: [0] what, [1] its value (sickness: none, 0) --------------------------------------------------------
+
+pub const arg_count = 2;
+
+pub fn encode(ts: TestSetup, args: *[arg_count]i32) void {
+    args[0] = @backingInt(ts.setup);
+    args[1] = ts.value();
+}
+
+fn value(ts: TestSetup) i32 {
+    return switch (ts.setup) {
+        .level => |v| v.level,
+        .action_points => |v| v.points,
+        .spouse => |v| @bitCast(@backingInt(v)),
+        .sickness => 0,
+        .office => |v| v.kind,
+    };
+}
+
+pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
+    const what = std.enums.fromInt(What, args[0]) orelse return error.BadValue;
+    const v = args[1];
+    return .{ .setup = switch (what) {
+        .level => .{ .level = world.TitleLevel.fromInt(v) orelse return error.BadValue },
+        .action_points => .{ .action_points = .clamp(v) },
+        .spouse => .{ .spouse = @fromBackingInt(@as(u32, @bitCast(v))) },
+        .sickness => if (v == 0) .sickness else return error.BadValue,
+        .office => .{ .office = world.OfficeKind.fromInt(v) orelse return error.BadValue },
+    } };
+}
+
+// ---- the rule -------------------------------------------------------------------------------------------------
+
+pub const ApplyError = error{ NotTesting, Married, NoPartner, PartnerMarried, SameSex, Sick, NoOffice, OwnOffice };
+
+pub const Effect = struct {
+    player: world.Player,
+    /// what the setup changed, as it was (spouse, owner: a netId, -1 none)
+    before: i32,
+    office: ?world.Office = null,
+};
+
+pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!Effect {
+    if (!w.testSetups()) return error.NotTesting;
+    switch (ts.setup) {
+        .level => |v| {
+            const effect: Effect = .{ .player = p, .before = p.level() };
+            p.setLevel(v);
+            return effect;
+        },
+        .action_points => |v| {
+            const effect: Effect = .{ .player = p, .before = p.actionPoints() };
+            p.setActionPoints(v);
+            return effect;
+        },
+        .spouse => |id| {
+            const me = p.person();
+            if (w.isMarried(me)) return error.Married;
+            const q = w.person(id) orelse return error.NoPartner;
+            if (q.isHuman() or !q.isAlive()) return error.NoPartner;
+            if (w.isMarried(q)) return error.PartnerMarried;
+            if (q.sex() == me.sex()) return error.SameSex;
+            const effect: Effect = .{ .player = p, .before = netIdOrNone(me.spouse()) };
+            w.marry(p, q);
+            return effect;
+        },
+        .sickness => {
+            if (p.hasDisease()) return error.Sick;
+            const effect: Effect = .{ .player = p, .before = @bitCast(p.ailments()) };
+            p.catchDisease();
+            return effect;
+        },
+        .office => |k| {
+            const o = w.firstOffice(k) orelse return error.NoOffice;
+            if (o.owner() == p.netId()) return error.OwnOffice;
+            const effect: Effect = .{ .player = p, .before = netIdOrNone(o.owner()), .office = o };
+            w.giveOffice(o, p);
+            return effect;
+        },
+    }
+}
+
+/// AICHAR.relatives' and AMTREC.owner's none
+const none: i32 = -1;
+
+fn netIdOrNone(id: ?world.NetId) i32 {
+    return if (id) |v| @bitCast(@backingInt(v)) else none;
+}
+
+// ---- the trace ------------------------------------------------------------------------------------------------
+
+pub fn writeRefused(ts: TestSetup, issuer: world.NetId, err: anyerror, out: *std.Io.Writer) std.Io.Writer.Error!void {
+    try out.print("pcmd: test setup by {d} {s} {d} refused: {s}", .{
+        @backingInt(issuer), @tagName(ts.setup), ts.value(), @errorName(err),
+    });
+}
+
+pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.Writer) std.Io.Writer.Error!void {
+    const p = e.player;
+    try out.print("pcmd: test setup by {d} (character {d}) ", .{ @backingInt(issuer), @backingInt(p.id()) });
+    switch (ts.setup) {
+        .level => try out.print("level {d} -> {d}", .{ e.before, p.level() }),
+        .action_points => try out.print("action points {d} -> {d}", .{ e.before, p.actionPoints() }),
+        .spouse => try out.print("spouse {d} -> {d}", .{ e.before, netIdOrNone(p.person().spouse()) }),
+        .sickness => try out.print("ailments 0x{x} -> 0x{x}", .{ @as(u32, @bitCast(e.before)), p.ailments() }),
+        .office => |k| try out.print("office {d} of kind {d}: owner {d} -> {d}, office kind {d}", .{
+            e.office.?.index(), k.kind, e.before, netIdOrNone(e.office.?.owner()), p.officeKind(),
+        }),
+    }
+}
+
+// ---- tests ----------------------------------------------------------------------------------------------------
+
+const testing = std.testing;
+const command = @import("../command.zig");
+const sim_apply = @import("../apply.zig");
+const kind = @backingInt(command.Kind.test_setup);
+
+fn setupCmd(s: Setup) command.Command {
+    return .{ .test_setup = .{ .setup = s } };
+}
+
+fn message(s: Setup) command.Message {
+    return .{ .issuer = @fromBackingInt(@as(u32, 623)), .command = setupCmd(s) };
+}
+
+const p623: world.NetId = @fromBackingInt(@as(u32, 623));
+const p624: world.NetId = @fromBackingInt(@as(u32, 624));
+const partner_id: world.NetId = @fromBackingInt(@as(u32, 900));
+const level_a = world.TitleLevel.last;
+const office_kind = world.OfficeKind.fromInt(world.OfficeKind.max).?;
+// the sexes: any two (AICHAR.sex: 0 / non-0)
+const sex_a: u8 = 0;
+const sex_b: u8 = 1;
+
+test "encode: the wire layout" {
+    const w = command.encode(message(.{ .level = .{ .level = level_a } }));
+    try testing.expectEqualSlices(i32, &.{ kind, 623, @backingInt(What.level), level_a }, w[0..4]);
+    for (w[4..]) |x| try testing.expectEqual(@as(i32, 0), x);
+    const s = command.encode(message(.sickness));
+    try testing.expectEqualSlices(i32, &.{ kind, 623, @backingInt(What.sickness), 0 }, s[0..4]);
+}
+
+test "encode and decode: a round trip" {
+    const setups = [_]Setup{
+        .{ .level = .{ .level = world.TitleLevel.first } },
+        .{ .level = .{ .level = level_a } },
+        .{ .action_points = .clamp(world.ActionPoints.max) },
+        .{ .spouse = partner_id },
+        .sickness,
+        .{ .office = office_kind },
+    };
+    for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
+}
+
+test "decode: refuses garbage, clamps the action points" {
+    const level = @backingInt(What.level);
+    const office = @backingInt(What.office);
+    try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
+    for ([_]i32{ 0, @backingInt(What.office) + 1, -1 }) |what| {
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1 }));
+    }
+    for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, level, v }));
+    }
+    for ([_]i32{ 0, world.OfficeKind.max + 1, -1 }) |v| {
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, office, v }));
+    }
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.sickness), 1 }));
+    const m = try command.decode(&.{ kind, 623, @backingInt(What.action_points), world.ActionPoints.max + 1 });
+    try testing.expectEqual(@as(u8, world.ActionPoints.max), m.command.test_setup.setup.action_points.points);
+}
+
+/// players 623 and 624 (sex_a), the partner 900 (sex_b, unmarried) and the office record 0 of office_kind, the setups
+/// on
+const SetupWorld = struct { w: world.World, p: world.Player, partner: world.Person, office: world.Office };
+
+fn setupWorld(t: *world.TestWorld) SetupWorld {
+    t.allowTestSetups();
+    const partner = t.addPerson(3, @backingInt(partner_id), sex_b);
+    const office = t.addOffice(0, 0, office_kind);
+    const s = sim_apply.testWorld(t);
+    const p = s.w.player(p623).?;
+    t.setSpouse(p.person(), null);
+    t.setSpouse(s.w.player(p624).?.person(), null);
+    return .{ .w = s.w, .p = p, .partner = partner, .office = office };
+}
+
+test "apply: the level, the action points" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    _ = try sim_apply.apply(&s.w, p623, setupCmd(.{ .level = .{ .level = level_a } }));
+    try testing.expectEqual(@as(u8, level_a), s.p.level());
+    _ = try sim_apply.apply(&s.w, p623, setupCmd(.{ .action_points = .clamp(world.ActionPoints.max) }));
+    try testing.expectEqual(@as(i32, world.ActionPoints.max), s.p.actionPoints());
+}
+
+test "apply: married to the partner, who takes the player's family" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    // any family word
+    const family = 0x8003;
+    t.setFamily(s.p.person(), family);
+    const e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .spouse = partner_id }));
+    try testing.expectEqual(none, e.test_setup.before);
+    try testing.expectEqual(partner_id, s.p.person().spouse().?);
+    try testing.expectEqual(p623, s.partner.spouse().?);
+    try testing.expectEqual(@as(u16, family), s.partner.family());
+    try testing.expect(s.w.isMarried(s.p.person()));
+}
+
+test "apply: sick, then an office held" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    _ = try sim_apply.apply(&s.w, p623, setupCmd(.sickness));
+    try testing.expect(s.p.hasDisease());
+    const e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .office = office_kind }));
+    try testing.expectEqual(none, e.test_setup.before);
+    try testing.expectEqual(p623, s.office.owner().?);
+    try testing.expectEqual(office_kind.kind, s.p.officeKind());
+    // another player's office passes to the player
+    _ = try sim_apply.apply(&s.w, p624, setupCmd(.{ .office = office_kind }));
+    try testing.expectEqual(p624, s.office.owner().?);
+}
+
+/// the command refused with err, no character, player record or office changed
+fn expectRefused(
+    t: *world.TestWorld,
+    w: *const world.World,
+    issuer: world.NetId,
+    c: command.Command,
+    err: anyerror,
+) !void {
+    const chars = t.charsAndRecordsBytes();
+    const offices = t.officesBytes();
+    try testing.expectError(err, sim_apply.apply(w, issuer, c));
+    try testing.expectEqualSlices(u8, &chars, &t.charsAndRecordsBytes());
+    try testing.expectEqualSlices(u8, &offices, &t.officesBytes());
+}
+
+test "apply: refusals change nothing" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    try expectRefused(&t, &s.w, @fromBackingInt(@as(u32, 999)), setupCmd(.sickness), error.NoPlayer);
+    // a partner gone, human (the other player, the player), of the player's sex, married, dead
+    const gone: world.NetId = @fromBackingInt(@as(u32, 901));
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .spouse = gone }), error.NoPartner);
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .spouse = p624 }), error.NoPartner);
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .spouse = p623 }), error.NoPartner);
+    t.setSex(s.partner, sex_a);
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .spouse = partner_id }), error.SameSex);
+    t.setSex(s.partner, sex_b);
+    const living = t.addPerson(0, 902, sex_a);
+    t.setSpouse(s.partner, living.netId());
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .spouse = partner_id }), error.PartnerMarried);
+    t.setSpouse(s.partner, null);
+    t.setSpouse(s.p.person(), living.netId());
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .spouse = partner_id }), error.Married);
+    t.setSpouse(s.p.person(), null);
+    t.kill(s.partner);
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .spouse = partner_id }), error.NoPartner);
+    // already sick; no record of the kind; the player's own office
+    t.setAilments(s.p, world.TestWorld.disease2);
+    try expectRefused(&t, &s.w, p623, setupCmd(.sickness), error.Sick);
+    const unheld = world.OfficeKind.fromInt(world.OfficeKind.max - 1).?;
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .office = unheld }), error.NoOffice);
+    t.setOfficeOwner(s.office, s.p);
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .office = office_kind }), error.OwnOffice);
+}
+
+test "apply: refused without the setups on" {
+    var t: world.TestWorld = .{};
+    const w = sim_apply.testWorld(&t).w;
+    try expectRefused(&t, &w, p623, setupCmd(.{ .level = .{ .level = level_a } }), error.NotTesting);
+    try expectRefused(&t, &w, p623, setupCmd(.sickness), error.NotTesting);
+    try expectRefused(&t, &w, p623, setupCmd(.{ .action_points = .clamp(0) }), error.NotTesting);
+}
+
+test "the trace lines" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    var buf: [256]u8 = undefined;
+    var want: [256]u8 = undefined;
+    var out: std.Io.Writer = .fixed(&buf);
+    const level = setupCmd(.{ .level = .{ .level = level_a } }).test_setup;
+    try level.writeApplied(p623, try level.apply(&s.w, s.p), &out);
+    const applied = "pcmd: test setup by 623 (character 1) level 0 -> {d}";
+    try testing.expectEqualStrings(try std.fmt.bufPrint(&want, applied, .{level_a}), out.buffered());
+    out = .fixed(&buf);
+    const office = setupCmd(.{ .office = office_kind }).test_setup;
+    try office.writeApplied(p623, try office.apply(&s.w, s.p), &out);
+    const held = "pcmd: test setup by 623 (character 1) office 0 of kind {d}: owner -1 -> 623, office kind {d}";
+    const kinds = .{ office_kind.kind, office_kind.kind };
+    try testing.expectEqualStrings(try std.fmt.bufPrint(&want, held, kinds), out.buffered());
+    out = .fixed(&buf);
+    const sick = setupCmd(.sickness).test_setup;
+    try sick.writeApplied(p623, try sick.apply(&s.w, s.p), &out);
+    const ill = "pcmd: test setup by 623 (character 1) ailments 0x0 -> 0x{x}";
+    try testing.expectEqualStrings(try std.fmt.bufPrint(&want, ill, .{world.TestWorld.disease2}), out.buffered());
+    out = .fixed(&buf);
+    try testing.expectError(error.Sick, sick.apply(&s.w, s.p));
+    try sick.writeRefused(p623, error.Sick, &out);
+    try testing.expectEqualStrings("pcmd: test setup by 623 sickness 0 refused: Sick", out.buffered());
+}

@@ -13,8 +13,10 @@ struct AICHAR;
 #define AI_ZERO_AT(var, size) { memset((void *)(var), 0, (size)); }
 
 #include "amt_types.h"        /* AMTREC, AMTKIND */
-extern AMTREC amt_Table_tbl[42];  /* 0x925120 */
-extern AMTKIND amt_Kinds[40]; /* 0x60ed58 */
+#define AMT_OFFICES 42 /* the office records of amt_Table_tbl */
+#define AMT_KINDS 40   /* the office kinds of amt_Kinds, 0 none */
+extern AMTREC amt_Table_tbl[AMT_OFFICES]; /* 0x925120 */
+extern AMTKIND amt_Kinds[AMT_KINDS];      /* 0x60ed58 */
 extern const float amt_Pay[]; /* 0x5edfbc */
 extern float amt_Rates[];     /* 0x60ec90, 7 floats per row */
 int amt_FindOffice(struct AICHAR *c, struct AMTKIND *kind,
@@ -72,6 +74,10 @@ int amt_SendOfficeMessage(unsigned char a, struct AICHAR *b, struct AICHAR *c,
 int amt_CheckOfficeMessage(struct AMTMSG *m);      /* 0x4e6710 */
 
 int amt_ExecuteOfficeMessage(AMTMSG *p); /* 0x4e67a0 */
+/* the port's: the test setup's office (src/zig/sim/cmd/test_setup.zig, through World.giveOffice) on every machine
+   alike: the office record office (AMTREC.idx) held by owner, as an election's owner message runs it
+   (amt_SendOfficeOwner); amt_ExecuteOfficeMessage's result, -1 for no such record */
+int amt_GiveOffice(unsigned char office, struct AICHAR *owner);
 void amt_SetEventOwner(int id);          /* 0x4e6b40 */
 void amt_SetPersonOwner(int id);         /* 0x4e6b70 */
 int amt_SendOfficeSwap(struct AICHAR *requester, struct AICHAR *b,

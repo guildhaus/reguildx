@@ -31,6 +31,13 @@
 # type's limits (levels 3 and 2), so the window offers no slot, and once its master runs it the store window stays
 # shut (sv_CheckCharacterFlag); the courtship list's first candidate is courted (the player is unmarried), the second
 # not while that courtship runs.
+# The setups (TESTSETUP, which the netsim gives both games) put the player into the orders' preconditions, each order
+# once: it marks the player (or the spouse is gone, the disease cured or not), so the panel no longer offers it; 10 is
+# no title level, and a second setup is refused where it changes nothing. As a councillor of the office kind 14 the
+# player embezzles and has the first other office of its column deposed, which the council session decides the next
+# morning; the office kind 37 brings the dismissal, of the office record 0's holder (kind 1, a level any citizen may
+# apply for, which player 1 does). The spouse is married after the courtship of 16:00 (its rounds run the next days),
+# divorced, the player made sick and the medicus paid.
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
@@ -84,6 +91,17 @@ year 1 06:40 PROFESSION 9 expect skipped
 year 1 06:45 BUILD 14 0 expect issued
 year 1 08:00 WAGE 4.0 150 expect applied
 year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\"" expect applied
+year 1 09:10 LEVEL 5 expect applied
+year 1 09:10 LEVEL 10 expect not issued
+year 1 09:12 POINTS 50 expect applied
+year 1 09:15 OFFICE 14 expect applied
+year 1 09:17 OFFICE 14 expect refused OwnOffice
+year 1 09:20 EMBEZZLE expect issued
+year 1 09:25 EMBEZZLE expect skipped
+year 1 09:30 DEPOSE 0 expect issued
+year 1 09:35 OFFICE 37 expect applied
+year 1 09:40 DISMISS 0 expect issued
+year 1 09:45 DISMISS 0 expect skipped
 year 2 14:00 FEES 14.0 5 10 expect applied
 year 2 14:30 INTEREST 14.0 12 expect applied
 year 2 14:40 WORKORDER 14.2 1 0 expect refused NoWorkSettings
@@ -100,3 +118,12 @@ year 2 15:40 QUICKSAVE expect issued
 year 2 15:45 STORECAP 41.0 expect skipped
 year 2 16:00 COURT 0 expect issued
 year 2 16:10 COURT 1 expect skipped
+year 2 16:15 POINTS 50 expect applied
+year 2 16:20 SPOUSE 0 expect applied
+year 2 16:22 SPOUSE 0 expect refused Married
+year 2 16:25 DIVORCE expect issued
+year 2 16:30 DIVORCE expect skipped
+year 2 16:35 SICK expect applied
+year 2 16:37 SICK expect refused Sick
+year 2 16:40 MEDICUS expect issued
+year 2 16:45 MEDICUS expect skipped

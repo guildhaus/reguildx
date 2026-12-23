@@ -11,10 +11,11 @@ typedef struct AMTREC { /* 0x18 bytes, one office of the table 0x925120 */
   unsigned char kind; /* 0x08 */
   char pad09[3];
   int cnt;             /* 0x0c, applicants taken (< 4) */
-  unsigned char state; /* 0x10, 3 = open for applications */
+  unsigned char state; /* 0x10, AMT_OFFICE_HELD, 3 = open for applications */
   char pad11[3];
   int x14; /* 0x14, -1 */
 } AMTREC;
+#define AMT_OFFICE_HELD 1 /* AMTREC.state of an office with its owner (amt_SendOfficeOwner) */
 
 typedef struct
     AMTKIND { /* 0x18 bytes, a kind of office (the table 0x60ed58, 30 records) */

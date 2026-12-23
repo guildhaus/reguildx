@@ -854,6 +854,18 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
     }
   }
 }
+/* the port's (lc.h) */
+int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
+  int slot;
+
+  amt_SendOfficeMessage(office->idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3), 0xff);
+  gm_SendMoneyDelta(me->netId, -LC_DISMISSAL_COST);
+  slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
+  while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  return cm_GetSlotState(slot);
+}
+
 /* 0x5ce950, the dismissal order's ask (ord.c, the callers push (c, m)): me has an office holder dismissed for 8
    (gm_SendMoneyDelta), once (AICHAR.flags1cc 0x40000, set with cm_SendSetField). The dismissal is the office
    message of the holder's first office (amt_GetFirstOffice, amt_SendOfficeMessage(office, 0, 0, after 13 o'clock
@@ -874,13 +886,12 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   int t;
   int yes;
   int no;
-  int slot;
   int ret;
 
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1cc & AI_CHF2_DISMISSAL_USED) != 0)
       return 0x20;
-    if (me->money < 8)
+    if (me->money < LC_DISMISSAL_COST)
       return 0x20;
     ch = gm_FindChar(m->target);
     if (ch == 0)
@@ -891,7 +902,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
       return 0x40;
     amt_SendOfficeMessage(office.idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
                           0xff);
-    gm_SendMoneyDelta(me->netId, -8);
+    gm_SendMoneyDelta(me->netId, -LC_DISMISSAL_COST);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
     if (AICHAR_IS_HUMAN(ch->kind)) {
       txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id,
@@ -926,13 +937,8 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   d2_ClickId = -1;
   do {
     if (d2_ClickId != -1) {
-      if (d2_PointerObj == yes && sv_CheckMoney(me, 8) != 0) {
-        amt_SendOfficeMessage(office.idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3),
-                              0xff);
-        gm_SendMoneyDelta(me->netId, -8);
-        slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
-        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-          sv_PumpNet();
+      if (d2_PointerObj == yes && sv_CheckMoney(me, LC_DISMISSAL_COST) != 0) {
+        lc_DismissOfficeHolder(me, &office);
         sv_PopRequest = 1;
         ret = 0x91;
         if (AICHAR_IS_HUMAN(ch->kind)) {

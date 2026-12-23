@@ -16,7 +16,10 @@
 #include "f3gm.h"
 #include "d3.h"
 #include "menu.h"
+#include "amt.h"
+#include "gv.h"
 
+int tp_SetupsOn;
 static int tp_On;
 static int tp_NetIdTraced;
 /* the step taken from the script and not run yet: one that runs at a frame (testplay_AtFrame), due in a minute */
@@ -25,6 +28,10 @@ static int tp_HasDue;
 /* a step runs a dialog's code, which waits for its answer and runs the network meanwhile: the steps due then wait
    for the next frame, as a player's clicks wait for the dialog */
 static int tp_InDialog;
+/* ORDMSG.kind of the privileges panel's list query and an order's answer to it when listed (ai_PrivilegesPanel's
+   first page) */
+#define TP_ORDER_LIST 1
+#define TP_ORDER_LISTED 2
 
 void tp_Configure(const char *file) {
   FILE *f;
@@ -314,6 +321,242 @@ static void tp_Court(const TPSTEP *st, const char *line) {
   tp_InDialog = 0;
 }
 
+/* the k-th (from 0) candidate of the player's courtship list (ai_CourtshipListWindow's); 0: none, n their count */
+static AICHAR *tp_Candidate(int k, int *n) {
+  int ids[LC_COURTSHIP_CANDIDATES];
+
+  ai_FindCandidateIds(&ai_Chars[ai_PlayerId], n, ids);
+  return k >= 0 && k < *n ? gm_FindChar(ids[k]) : 0;
+}
+
+/* the setups (pcmd.h pcmd_Test*), player commands that every machine applies alike */
+static void tp_Setup(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *partner;
+  int n;
+
+  switch (st->cmd) {
+  case TP_LEVEL:
+    netsum_Trace("testplayer: \"%s\" (level %d)", line, me->level);
+    pcmd_TestLevel(st->args[0]);
+    return;
+  case TP_POINTS:
+    netsum_Trace("testplayer: \"%s\" (action points %d)", line, me->money);
+    pcmd_TestActionPoints(st->args[0]);
+    return;
+  case TP_SPOUSE:
+    partner = tp_Candidate(st->args[0], &n);
+    if (partner == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": %d candidates", line, n);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (character %d of %d candidates, spouse %d)", line, partner->netId, n,
+                 me->relatives[0]);
+    pcmd_TestSpouse(partner);
+    return;
+  case TP_SICK:
+    netsum_Trace("testplayer: \"%s\" (ailments 0x%x)", line, me->ailments);
+    pcmd_TestSickness();
+    return;
+  case TP_OFFICE:
+    netsum_Trace("testplayer: \"%s\" (office kind %d)", line, me->officeKind);
+    pcmd_TestOffice(st->args[0]);
+    return;
+  }
+}
+
+/* whether the privileges panel offers the order to the player: ord_DispatchOrder's list query without a partner,
+   answered 2, as ai_PrivilegesPanel lists its first page */
+static int tp_OrderOffered(int order) {
+  ORDMSG m;
+
+  memset(&m, 0, sizeof(m));
+  m.kind = TP_ORDER_LIST;
+  return ord_DispatchOrder(order, &ai_Chars[ai_PlayerId], &m) == TP_ORDER_LISTED;
+}
+
+/* whether the player has the action points and the money a window asks (sv_CheckMoney, sv_CheckGoodAmount, which
+   would show a box instead); traced as skipped when not */
+static int tp_Affords(const char *line, int points, int price) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  int money = gm_SumSlotAmounts(me->inventory, ai_OwnPlayer);
+
+  if (me->money >= points && money >= price)
+    return 1;
+  netsum_Trace("testplayer: skipped \"%s\": %d action points and %d money for %d and %d", line, me->money, money,
+               points, price);
+  return 0;
+}
+
+/* an order's window where the panel offers it: traced as skipped when not */
+static int tp_Offered(const char *line, int order) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+
+  if (tp_OrderOffered(order))
+    return 1;
+  netsum_Trace("testplayer: skipped \"%s\": the panel does not offer the order %d (level %d, spouse %d, ailments "
+               "0x%x, flags 0x%x 0x%x, office %d)",
+               line, order, me->level, me->relatives[0], me->ailments, me->flags1c8, me->flags1cc, me->officeKind);
+  return 0;
+}
+
+/* the k-th (from 0, in the character table's order) other living player character, human or computer: a computer
+   answers an insult with a duel by a chance (he_person.c he_RunInsult), a human never */
+static AICHAR *tp_OtherPlayer(int k) {
+  AICHAR *c;
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    c = &ai_Chars[i];
+    if (c->id == AI_NO_CHAR || i == ai_PlayerId || c->health == 0 || c->kind == AICHAR_DEAD)
+      continue;
+    if (c->kind != AICHAR_COMPUTER && !AICHAR_IS_HUMAN(c->kind))
+      continue;
+    if (k-- == 0)
+      return c;
+  }
+  return 0;
+}
+
+/* the k-th (from 0) held office of the player's office column (amt_GetColumnOfficesOwned's order) whose holder is
+   not the player, as the deposition's list offers them; 0: none */
+static AICHAR *tp_OfficeOfColumn(int k) {
+  AMTREC recs[AMT_OFFICES];
+  AMTKIND kind;
+  int n;
+  int i;
+
+  if (amt_GetKind(ai_Chars[ai_PlayerId].officeKind, &kind) == 0)
+    return 0;
+  n = amt_GetColumnOfficesOwned(kind.col, AMT_OFFICES, recs);
+  for (i = 0; i < n; i++) {
+    if (recs[i].owner == (int)ai_Chars[ai_PlayerId].netId)
+      continue;
+    if (k-- == 0)
+      return gm_FindChar(recs[i].owner);
+  }
+  return 0;
+}
+
+/* the waits of a dialog's button code: the slot state traced once answered */
+#define TP_DIALOG(line, call)                                                                                          \
+  do {                                                                                                                 \
+    tp_InDialog = 1;                                                                                                   \
+    tp_Answered(line, call);                                                                                           \
+    tp_InDialog = 0;                                                                                                   \
+  } while (0)
+
+/* the orders' windows (lc.h): their first buttons, as a click would, where the panel offers the order and the
+   window would go on */
+static void tp_Order(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *ch;
+  AMTKIND kind;
+  AMTREC office;
+  char text[LC_MEDICUS_TEXT];
+  unsigned short text1;
+  unsigned short text2;
+  int price;
+
+  switch (st->cmd) {
+  case TP_DIVORCE:
+    if (!tp_Offered(line, LC_ORDER_DIVORCE))
+      return;
+    price = lc_DivorcePrice(me);
+    if (!tp_Affords(line, LC_DIVORCE_COST, price))
+      return;
+    ch = gm_FindChar(me->relatives[0]);
+    netsum_Trace("testplayer: \"%s\" (spouse %d, price %d)", line, ch->netId, price);
+    TP_DIALOG(line, lc_Divorce(me, ch, price));
+    return;
+  case TP_MEDICUS:
+    if (!tp_Offered(line, LC_ORDER_MEDICUS))
+      return;
+    price = lc_MedicusPrice(me);
+    if (!tp_Affords(line, LC_MEDICUS_COST, price))
+      return;
+    netsum_Trace("testplayer: \"%s\" (ailments 0x%x, price %d)", line, me->ailments, price);
+    TP_DIALOG(line, lc_PayMedicus(me, price, text));
+    return;
+  case TP_INSULT:
+    if (!tp_Offered(line, LC_ORDER_INSULT))
+      return;
+    ch = tp_OtherPlayer(st->args[0]);
+    if (ch == 0 || (ch->flags1c8 & AI_CHF_QUARREL) != 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no player character %d out of a quarrel", line, st->args[0]);
+      return;
+    }
+    if (!tp_Affords(line, LC_INSULT_COST, 0))
+      return;
+    netsum_Trace("testplayer: \"%s\" (character %d of kind %d)", line, ch->netId, ch->kind);
+    TP_DIALOG(line, lc_SendInsult(ch, &text1, &text2));
+    return;
+  case TP_EMBEZZLE:
+    if (!tp_Offered(line, LC_ORDER_EMBEZZLE) || !tp_Affords(line, LC_EMBEZZLE_COST, 0))
+      return;
+    price = lc_EmbezzleSum(me);
+    netsum_Trace("testplayer: \"%s\" (office %d, sum %d)", line, me->officeKind, price);
+    TP_DIALOG(line, lc_Embezzle(me, me, price));
+    return;
+  case TP_DEPOSE:
+    if (!tp_Offered(line, LC_ORDER_DEPOSE))
+      return;
+    ch = tp_OfficeOfColumn(st->args[0]);
+    if (ch == 0 || amt_FindOffice(ch, &kind, &office) == 0 || office.state != AMT_OFFICE_HELD) {
+      netsum_Trace("testplayer: skipped \"%s\": no held office %d in the column of the office %d", line, st->args[0],
+                   me->officeKind);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.idx, office.kind);
+    TP_DIALOG(line, lc_DeposeOffice(me, me, ch));
+    return;
+  case TP_DISMISS:
+    if (!tp_Offered(line, LC_ORDER_DISMISSAL) || !tp_Affords(line, LC_DISMISSAL_COST, 0))
+      return;
+    /* by the record, not the holder: the table's kinds are fixed, its holders differ from run to run */
+    ch = st->args[0] >= 0 && st->args[0] < AMT_OFFICES ? gm_FindChar(amt_Table_tbl[st->args[0]].owner) : 0;
+    if (ch == 0 || ch == me || amt_Table_tbl[st->args[0]].state != AMT_OFFICE_HELD) {
+      netsum_Trace("testplayer: skipped \"%s\": the office %d is held by no other", line, st->args[0]);
+      return;
+    }
+    office = amt_Table_tbl[st->args[0]];
+    netsum_Trace("testplayer: \"%s\" (character %d, office %d of kind %d)", line, ch->netId, office.idx, office.kind);
+    TP_DIALOG(line, lc_DismissOfficeHolder(me, &office));
+    return;
+  }
+}
+
+/* the town hall's office application (townwin.c ai_OfficeApplicationWindow, the applicants window's button): from
+   the citizenship on, once, an office with room for an applicant */
+static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AMTCAND list[LC_OFFICE_CANDIDATES];
+  int n;
+  int applied;
+  int i;
+
+  if (me->level < AI_LEVEL_CITIZEN || me->appliedOffice != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": level %d, applied for %d", line, me->level, me->appliedOffice);
+    return;
+  }
+  n = amt_GetOfficeCandidates(me, LC_OFFICE_CANDIDATES, list);
+  if (st->args[0] < 0 || st->args[0] >= n) {
+    netsum_Trace("testplayer: skipped \"%s\": %d offices offered", line, n);
+    return;
+  }
+  applied = 0;
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    if (ai_Chars[i].id != AI_NO_CHAR && ai_Chars[i].appliedOffice == list[st->args[0]].kind)
+      applied++;
+  if (applied >= LC_OFFICE_APPLICANTS) {
+    netsum_Trace("testplayer: skipped \"%s\": %d applicants", line, applied);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (office kind %d of %d offered, %d applicants)", line, list[st->args[0]].kind, n,
+               applied);
+  TP_DIALOG(line, lc_ApplyForOffice(me, list[st->args[0]].kind));
+}
+
 static void tp_Run(const TPSTEP *st) {
   char line[TP_LINE_SIZE];
   AIBLD *b;
@@ -463,6 +706,24 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_COURT:
     tp_Court(st, line);
+    return;
+  case TP_LEVEL:
+  case TP_POINTS:
+  case TP_SPOUSE:
+  case TP_SICK:
+  case TP_OFFICE:
+    tp_Setup(st, line);
+    return;
+  case TP_DIVORCE:
+  case TP_MEDICUS:
+  case TP_INSULT:
+  case TP_EMBEZZLE:
+  case TP_DEPOSE:
+  case TP_DISMISS:
+    tp_Order(st, line);
+    return;
+  case TP_APPLYOFFICE:
+    tp_ApplyOffice(st, line);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

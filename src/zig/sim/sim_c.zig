@@ -220,6 +220,40 @@ export fn pcmd_PatrolStep(
     return issue(.{ .patrol_step = f });
 }
 
+export fn pcmd_TestLevel(level: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup level %d", level);
+    const v = world.TitleLevel.fromInt(level) orelse {
+        boundary.trace("pcmd: test setup level %d not issued: not a title level", level);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .level = v } } });
+}
+
+export fn pcmd_TestActionPoints(points: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup action points %d", points);
+    return issue(.{ .test_setup = .{ .setup = .{ .action_points = .clamp(points) } } });
+}
+
+export fn pcmd_TestSpouse(partner: ?*boundary.CChar) callconv(.c) c_int {
+    const q: world.Person = .{ .raw = partner orelse return -1 };
+    boundary.trace("pcmd: issue test setup spouse %u", @as(c_uint, @backingInt(q.netId())));
+    return issue(.{ .test_setup = .{ .setup = .{ .spouse = q.netId() } } });
+}
+
+export fn pcmd_TestSickness() callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup sickness");
+    return issue(.{ .test_setup = .{ .setup = .sickness } });
+}
+
+export fn pcmd_TestOffice(kind: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup office %d", kind);
+    const v = world.OfficeKind.fromInt(kind) orelse {
+        boundary.trace("pcmd: test setup office %d not issued: not an office kind", kind);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .office = v } } });
+}
+
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
 /// from there (docs/zig-server.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.

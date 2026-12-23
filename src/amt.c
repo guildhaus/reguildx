@@ -473,6 +473,11 @@ static int amt_ApplyOfficeMessage(unsigned char a, AICHAR *b, AICHAR *c, int d, 
     return -1;
   return amt_ExecuteOfficeMessage(&m);
 }
+
+/* the port's (amt.h) */
+int amt_GiveOffice(unsigned char office, AICHAR *owner) {
+  return amt_ApplyOfficeMessage(office, owner, 0, AMT_OFFICE_HELD, 0xff);
+}
 /* 0x4e6710, checks the office message m (AMTMSG: +0 the office, +1 / +7 two character ids or -1, +6 the code): with a code (not 0xff) the
    office is one of the 42 records, in the state 1 and without a second candidate (+0x14), and both characters exist; 1 when it may be
    executed (amt_ExecuteOfficeMessage) */

@@ -21,7 +21,13 @@ typedef struct TPSTEP {
 enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP_INTEREST = 6, TP_ESCORT = 7,
        TP_PATROL = 8, TP_PATROLON = 9, TP_RESERVE = 10, TP_PROFESSION = 11, TP_BUILD = 12, TP_WORKORDER = 13,
        TP_HIRE = 14, TP_STOCK = 15, TP_CELLAR = 16, TP_BUDGET = 17, TP_BUYOUT = 18, TP_QUICKSAVE = 19,
-       TP_STORESLOT = 20, TP_STORECAP = 21, TP_COURT = 22 };
+       TP_STORESLOT = 20, TP_STORECAP = 21, TP_COURT = 22, TP_LEVEL = 23, TP_POINTS = 24, TP_SPOUSE = 25, TP_SICK = 26,
+       TP_OFFICE = 27, TP_DIVORCE = 28, TP_MEDICUS = 29, TP_INSULT = 30, TP_EMBEZZLE = 31, TP_DEPOSE = 32,
+       TP_APPLYOFFICE = 33, TP_DISMISS = 34 };
+
+/* whether the test setups (pcmd.h pcmd_Test*) apply: the command line's TESTSETUP (main.c). Every machine applies or
+   refuses a setup by its own, so a run gives the word to every game alike (tools/netsim.zig) */
+extern int tp_SetupsOn;
 
 /* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */
 void tp_Configure(const char *file);

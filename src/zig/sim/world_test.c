@@ -4,6 +4,7 @@
 #include "ai.h"
 #include "cm_types.h"
 #include "f3gm.h"
+#include "amt.h"
 
 typedef struct SIMLAYOUT {
   const char *name; /* "AIBLD" (the size) or "AIBLD.id" (a field's offset) */
@@ -22,7 +23,8 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(AICHAR),         SIM_FIELD(AICHAR, id),      SIM_FIELD(AICHAR, kind),   SIM_FIELD(AICHAR, netId),
     SIM_FIELD(AICHAR, ref54), SIM_FIELD(AICHAR, bld2),  SIM_FIELD(AICHAR, inventory), SIM_FIELD(AICHAR, money),
     SIM_FIELD(AICHAR, jobId), SIM_FIELD(AICHAR, jobDays), SIM_FIELD(AICHAR, w050), SIM_FIELD(AICHAR, bld),
-    SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget),
+    SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget), SIM_FIELD(AICHAR, health), SIM_FIELD(AICHAR, sex),
+    SIM_FIELD(AICHAR, level), SIM_FIELD(AICHAR, ailments), SIM_FIELD(AICHAR, relatives), SIM_FIELD(AICHAR, officeKind),
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
     SIM_FIELD(AIOBJ, holderId), SIM_FIELD(AIOBJ, cart.escort), SIM_FIELD(AIOBJ, cart.patrolLevel),
     SIM_FIELD(AIOBJ, cart.patrolOn), SIM_FIELD(AIOBJ, next), SIM_FIELD(AIOBJ, ownerId), SIM_FIELD(AIOBJ, reserve),
@@ -36,6 +38,8 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AIJOB, patrolWait), SIM_FIELD(AIJOB, patrolStep), SIM_FIELD(AIJOB, patrolRound),
     SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
     SIM_FIELD(AITIME, sec),
+    SIM_SIZE(AMTREC),         SIM_FIELD(AMTREC, idx),     SIM_FIELD(AMTREC, owner),  SIM_FIELD(AMTREC, kind),
+    SIM_FIELD(AMTREC, state), SIM_FIELD(AMTREC, x14),
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
@@ -55,6 +59,14 @@ const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 AICHAR *ai_PlayerChar;
 AIJOB he_Evts[HE_EVENTS];
 AITIME ai_Time_rec;
+int tp_SetupsOn;
+AMTREC amt_Table_tbl[AMT_OFFICES];
+
+int amt_GiveOffice(unsigned char office, AICHAR *owner) {
+  (void)office;
+  (void)owner;
+  return -1;
+}
 
 void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
   (void)b;

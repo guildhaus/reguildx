@@ -5556,10 +5556,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   main_NetStart = net;
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
-  /* the port's test hooks: TESTPLAYER=<file>, the scripted test player (testplay.h); DIRECTSTART, the direct single
-     player start (main_DirectStart, which nothing set), for a test of a single player game without the menus */
+  /* the port's test hooks: TESTPLAYER=<file>, the scripted test player, and TESTSETUP, its setups (testplay.h);
+     DIRECTSTART, the direct single player start (main_DirectStart, which nothing set), for a test of a single player
+     game without the menus */
   if (main_UnquotedArg(cmd, "TESTPLAYER=", num, sizeof(num)))
     tp_Configure(num);
+  if (strstr(cmd, "TESTSETUP") != 0)
+    tp_SetupsOn = 1;
   if (strstr(cmd, "DIRECTSTART") != 0 && net == 0)
     main_DirectStart = 1;
   /* the port's MULTI: no single instance check, so that a host and its clients can run on one PC (network tests) */

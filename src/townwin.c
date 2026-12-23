@@ -517,6 +517,16 @@ void ai_CitizenRightWindow(AIBLD *b) {
     ai_CampaignStep(0x2e, 0, 1, 0);
 }
 
+/* the port's (lc.h) */
+int lc_ApplyForOffice(AICHAR *me, unsigned int office) {
+  int slot;
+
+  slot = amt_ApplyForOffice(me, office);
+  while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_PumpNet();
+  return cm_GetSlotState(slot);
+}
+
 int ai_PickNothing(
     AICHAR *c,
     int n); /* the unlinked pick callback below (sv_ReturnZero in the exe) */
@@ -544,7 +554,6 @@ int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
   int k;
   int i;
   int half;
-  int slot;
 
   ok = 0;
   win = -1;
@@ -601,7 +610,7 @@ int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
                          1);
           }
         }
-        if (n < 4 && me->appliedOffice == 0)
+        if (n < LC_OFFICE_APPLICANTS && me->appliedOffice == 0)
           d2_SetObjEnabled(apply, 1);
         else
           d2_SetObjEnabled(apply, 0);
@@ -611,10 +620,7 @@ int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == apply) {
-        slot = amt_ApplyForOffice(me, office);
-        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-          sv_PumpNet();
-        if (cm_GetSlotState(slot) == CM_SLOT_DONE)
+        if (lc_ApplyForOffice(me, office) == CM_SLOT_DONE)
           ok = 1;
         ai_CampaignStep(0x2f, 0, 0, office);
       } else if (d2_PointerObj == column) {
@@ -647,8 +653,8 @@ void ai_OfficeApplicationWindow(void) {
   int full;
   AICHAR *me;
   int shown;
-  int ctls[6];
-  AMTCAND list[6];
+  int ctls[LC_OFFICE_CANDIDATES];
+  AMTCAND list[LC_OFFICE_CANDIDATES];
   int count;
   int i;
   int win;
@@ -657,7 +663,7 @@ void ai_OfficeApplicationWindow(void) {
   full = 0;
   changed = 1;
   me = &ai_Chars[ai_PlayerId];
-  if (me->level < 2) {
+  if (me->level < AI_LEVEL_CITIZEN) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_RATHAUS_BEWERBEN_MENUE + 2], 0);
     return;
   }
@@ -666,7 +672,7 @@ void ai_OfficeApplicationWindow(void) {
     sv_CameraFollow();
     return;
   }
-  if (amt_GetOfficeCandidatesFull(me, 6, list, &full) == 0) {
+  if (amt_GetOfficeCandidatesFull(me, LC_OFFICE_CANDIDATES, list, &full) == 0) {
     if (full == 0) {
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_RATHAUS_BEWERBEN_MENUE + 1], 0);
       return;
@@ -679,7 +685,7 @@ void ai_OfficeApplicationWindow(void) {
   d2_SetPointerSprite(0, 0);
   d2_ClickId = -1;
   do {
-    count = amt_GetOfficeCandidates(me, 6, list);
+    count = amt_GetOfficeCandidates(me, LC_OFFICE_CANDIDATES, list);
     if (count != shown)
       changed = 1;
     shown = count;
@@ -692,7 +698,7 @@ void ai_OfficeApplicationWindow(void) {
             d2_GetWinObj(win, 1,
                          io_PrintText(TXT_MN_RATHAUS_BEWERBEN_MENUE + 3,
                                       list[i].kind + TXT_AEMTER_MAENNLICH));
-      for (i = count; i < 6; i++)
+      for (i = count; i < LC_OFFICE_CANDIDATES; i++)
         ctls[i] = -1;
       changed = 0;
     }
