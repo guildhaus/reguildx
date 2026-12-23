@@ -284,6 +284,18 @@ with the same --seed differ from the first minute (the start makes other ids).
    Decided (2026-12-23): the loops go first. Before step 3 the waits for an own message
    (`while (... CM_SLOT_PENDING) sv_PumpNet();` and their kin) become code that goes on when the answer arrives,
    with no waiting loop; then a poll never takes ticks and every step runs in a frame.
+   The analysis (2026-12-23): about 150 such waits, 62 of them inside the turns (the rest in the lobby, the start,
+   loading and the day end, where no turns run: they stay). Decided: inside the turns a wait draws frames (a helper,
+   `cm_AwaitSlot` / `cm_AwaitGroup`: the original's own idiom, 37 frame waits already), with the original's dialog
+   mask 0x20007 (parties and the event bar run on); a scene's waits with the scene's frame flags. Only the party
+   start check (cmscene.c `cm_UpdateParties`: leave, master change, cutscene ready) becomes stages that go on when
+   the answer arrives (the `exSlot` pattern), as a frame there would run it again. The per-tick step runs only
+   inside the turns (the start and the day end take each machine's own ticks). Dialogs get test-player verbs.
+   Batches: (a) the helpers, `netrec_Budgeted` and a detector (a poll inside the turns without a frame, counted
+   with its call site, reported by netsim); (b) test-player verbs for a few dialogs (divorce, storage, quicksave);
+   (c) the scenes (cmscene.c, amt.c, cmfight.c); (d) the party start check as stages; (e) lcamt.c; (f) lcdom.c,
+   townwin.c, trialwin.c, crimewin.c; (g) mission.c, options.c (with the save barrier), main.c's day start;
+   (h) the switch: a poll inside the turns takes no ticks, the detector an error.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().
