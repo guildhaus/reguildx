@@ -324,7 +324,8 @@ with the same --seed differ from the first minute (the start makes other ids).
    computer's duel (an insult's answer, a scene party with one human member) stopped the lockstep run at its sync:
    the server withheld the turns while a sync was held, the other machine answered it only once a turn ran the
    party's notice. Fixed: only a complete barrier withholds the turn (above, the lockstep clock); the scripted run's
-   duel (INSULT on a computer) runs its scene party four times, each sync answered within some 30 ms.
+   duel (INSULT on a computer) ran its scene party four times in one run, each sync answered within some 30 ms
+   (the duel needs the computer's random acceptance, so a run may have none).
    (e) done: lcamt.c's 15 waits in the dialogs' buttons wait by SV_FRAME_WAIT's frames (cm_AwaitSlot, cm_AwaitStep for
    the blackmail's event); the computer's divorce keeps its poll (an ask from the planning, never made); the
    scripted run lists no lcamt.c site.
