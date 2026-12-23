@@ -969,6 +969,12 @@ typedef struct
 #define CMSYS_SOLO_CLOCK_SECONDS 0      /* the game seconds a clock update adds (sv_ClockSeconds), 0: it stands */
 #define CMSYS_SOLO_CLOCK_UPDATE_TICKS 1 /* the ticks between two clock updates (SV_CLOCK_TICKS) */
 #define CMSYS_SOLO_CLOCK_DAY_END 2      /* 1: the day ends at 23:00; 0: the clock runs on past it (the tutorial) */
+/* the port's: a scene party's shared changes, which the original made in place on one machine (cmscene.c, the
+   parties' shared lifetime) */
+#define CMSYS_PARTY_POSTPONE 0x45 /* the owner moves the party's time: arg[CMSYS_PARTY_AT] the new one */
+#define CMSYS_PARTY_END 0x46      /* the party ends (cm_EndsParty's machine sends it) */
+#define CMSYS_PARTY_ID 0          /* the party's id */
+#define CMSYS_PARTY_AT 1          /* CMSYS_PARTY_POSTPONE's AITIME, from this arg on */
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <windows.h>
 #include "ai.h"
 #include "anm.h"
@@ -349,6 +350,32 @@ static void ns_GlobRow(NSROW *r) {
   ns_Float(r, "windScale", -1, ai_DefaultEffect.scale);
 }
 
+/* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,
+   the port's shared lifetime); done is whether this machine runs the cutscene, window the form it shows it in */
+static void ns_PartyRow(NSROW *r, const G28REC *p) {
+  ns_Int(r, "id", p->id);
+  ns_Uint(r, "kind", p->kind);
+  ns_Int(r, "host", p->host);
+  ns_Int(r, "thing", p->thing);
+  ns_Int(r, "year", p->time.year);
+  ns_Uint(r, "hour", p->time.hour);
+  ns_Int(r, "min", p->time.min);
+  ns_Int(r, "sec", p->time.sec);
+  ns_Uint(r, "flags", p->flags);
+  ns_Int(r, "state", p->state);
+  ns_Uint(r, "used", p->used);
+  ns_Uint(r, "b31", p->b31);
+  ns_Ints(r, "members", p->members, (int)(sizeof(p->members) / sizeof(p->members[0])));
+  ns_Uint(r, "offerKind", p->offerKind);
+  ns_Hex(r, "seed", p->seed);
+  /* the kind's payload from +0x7c (the union: a fight's sides and carts, an auction, a wedding's offer) */
+  ns_Ints(r, "kindData", &p->eventId, (int)((sizeof(G28REC) - offsetof(G28REC, eventId)) / sizeof(int)));
+  ns_Local(r, 1);
+  ns_Int(r, "done", p->done);
+  ns_Int(r, "window", p->window);
+  ns_Local(r, 0);
+}
+
 /* ---- the positions --------------------------------------------------------------------------------------------- */
 
 /* Positions and angles by steps of 1/NS_POS_STEPS (units, degrees), not by their bits: inside the turns a walk adds
@@ -496,7 +523,8 @@ static int ns_FillPos(NSROW *r, int i) {
 
 /* the entries of each table (NS_T_*) */
 static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1,
-                                        AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + NS_MAX_FIGURES + 1};
+                                        AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + NS_MAX_FIGURES + 1,
+                                        CM_PARTY_RECORDS};
 
 static int ns_Enabled;
 static int ns_Detail;
@@ -532,6 +560,11 @@ static int ns_FillRow(int t, int i, NSROW *r) {
     return 1;
   case NS_T_POS:
     return ns_FillPos(r, i);
+  case NS_T_PARTY:
+    if (cm_Parties_arr[i].id == -1)
+      return 0;
+    ns_PartyRow(r, &cm_Parties_arr[i]);
+    return 1;
   }
   return 0;
 }

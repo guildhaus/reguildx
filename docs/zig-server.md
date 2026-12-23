@@ -763,7 +763,7 @@ with the same --seed differ from the first minute (the start makes other ids).
      handlers read a party's existence (he_c.c he_RunAmbush stage 3, the raids, the kill, he_person.c's raid and
      gathering, the gang's cm_FindPartyOfKind) and see it gone on one machine and running on another. A shared
      lifetime (the party ends by a message from the machine that ran it, nobody drops it in place): decided
-     (2026-12-23), a step of its own.
+     (2026-12-23), a step of its own (done, 6b below).
    - The fight between machines: a fight runs on its members' machines only; the bombs' and blows' damage is taken
      in place (AICHAR.v024, cm_CheckDeath's health) on each of them by cm_Random, of which the owner draws more
      (the poison, cm_RunCutOrders); cm_GiveFightOrders (every member machine, for the computers) draws rand() and
@@ -775,6 +775,53 @@ with the same --seed differ from the first minute (the start makes other ids).
      own record, not the kidnapping's (the kidnapping ends by itself at its next run, with its news); grave.c's
      message handlers gv_ExtendGrave / gv_SetGraveHolder skip on the owner's machine (`ai_PlayerChar`) and pay in the
      receiving machine's currency. Decided (2026-12-23): fix all three.
+   6b done: the parties' shared lifetime. A party record (G28REC, cm_Parties_arr) is alike on every machine at every
+   message point: it comes by a message (0x27, as before) and every change of it goes as one, applied by every machine
+   at its turn; nobody drops or changes it in place. The writes found and their fixes:
+   - The ownerless party's host (cmscene.c cm_UpdateParties, the master's own player, in place on the master): the
+     master sends the master change (0x65, as cm_CheckMaster's) and the party waits for its answer (`CM_CHECK_ADOPT`).
+   - The owner's postponements (CM_READY_AGAIN 5 minutes, CM_READY_LATER 30, from 22 o'clock 9 hours more): a new
+     system message `CMSYS_PARTY_POSTPONE` {party, the new time}, awaited (`CM_CHECK_POSTPONE`).
+   - The end: the original dropped a party where it was not run at its time and where it ran at its cutscene's end,
+     each machine at its own frame. Now one machine sends `CMSYS_PARTY_END` once it is done with it (ran it or does
+     not run it): the host's while the host is a player's character in the game (not `cm_LeftPlayerId`), else the
+     master's, single player its own (cmscene.c `cm_EndsParty`, alike everywhere). The end clears the members' links
+     back to it (AICHAR.partyId) and the record, as the cancel (0x58) does (`cm_EndParty`, its handler's body now).
+     Every other machine done with it keeps the record (`CM_CHECK_DONE`) until the end arrives; one whose host
+     leaves takes the master's end then. A failed kind check's cancel (0x58, as before) is awaited the same way
+     (`CM_CHECK_ENDED`): the owner asked and sent the notes again at every frame until it arrived.
+   - The pending parties (flags 1: the elections' council session, main.c, run by ai_RunPendingParties at the round's
+     start on every machine, dropped there in place): run and done the same way; the host's machine ends them.
+   - The cutscene's writes to its record (flags 4 and 0x40, the window, the council session's and the fight's
+     members, the single player run's members gone): it runs on a copy (cmscene.c `cm_RunParty`, cm_RunRecord), so
+     the record can end while a member's cutscene still runs; the member changes and the host change that arrive
+     meanwhile are applied to the copy too (`cm_RunningCopy`), as the original's run saw them in its record.
+   - A machine that still owed a run when the end came (its frames without the party update, a dialog open, while the
+     host ran and ended it) runs it from a copy kept then (`cm_OwedParties`), as the original ran it from its own
+     record after the others had dropped theirs.
+   - he_c.c he_RunMessageBox: `done` stays this machine's own (whether it runs the cutscene: the invitation's yes);
+     a shared `done` would run every member's cutscene on every machine. Single player's no removed the member in
+     place; it now sends the leave (0x2a) as the network game's. A click on the party's place when the party has
+     ended no longer reads a null record.
+   - main.c main_ReplaceFigure (no writer of main_ReplaceFigureOn, so not reached): cancels by message.
+   The readers (he_c.c he_RunAmbush stage 3, the raids, the kill; he_person.c's raid and gathering; the gang's
+   cm_FindPartyOfKind; sv.c's dying status; he_RunMessageBox) read only the shared record. cm_UpdateParties stays
+   per frame: it starts the cutscenes, which run frames, and its shared decisions read the clock and the records,
+   which change at message points only, and go out as messages; no frame takes other ticks for it, so no paced run.
+   netsum: a table `party` (by record: id, kind, host, thing, time, flags, state, members, seed, the kind's data from
+   +0x7c; `done` and `window` local), in the total.
+   Player-visible: the take-over and a postponement act a turn later (some 110 ms); a non-member's record lasts until
+   the host's cutscene ends, as the member's did; a member of a party whose host did not run it is free for the next
+   party (the original left AICHAR.partyId set there, so its owner's ready check took the member out of later
+   parties, and a network quicksave found the player in a party); a cutscene goes on to its end if its party is
+   cancelled meanwhile (the original's record was cleared under it).
+   Measured: the scripted run agrees (2852 minutes, party in the total, every message relayed, 89 + 37 lines as
+   expected, no detector site); its two parties (year 2 06:32 .. 09:13, by the script's timing the duel, and 14:36 ..
+   14:52) live and end in the same minutes on both machines. Single player (the test words of item 7, TIMESCALE=10)
+   runs through the day end and its elections into the next day.
+   Left: a connection lost without its leave (no `CMSYS_PLAYER_LEFT`) leaves its host's parties to nobody until it is
+   known; the other machines' games go on. A save taken between a party's run and its end keeps the record, and a load
+   asks its owner again (`state` is not saved).
 7. Single player's minute in the tick.
    7 done, with the order's item 3 in part (single player in turns; not yet on the session core): from the town loaded
    (main_GameLoop's netrec_EnterTurns) to the game's end (main_EndGame, netrec.c `netrec_LeaveTurns`), a single

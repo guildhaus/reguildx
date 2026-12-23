@@ -4850,20 +4850,42 @@ void cm_SendPartyNote(AICHAR *a, G28REC *b, char *text, char *extra) {
 }
 /* The port's: the party start check (cm_UpdateParties) goes on at the frame its answer is in. The original waited for
    each answer with polls inside the frame; a poll takes no tick's step once the sim tick is fixed, and a frame wait
-   there would run cm_UpdateParties again (docs/zig-server.md, the fixed sim tick). Kept by the party's owner only:
-   the shared record stays as the original's. */
+   there would run cm_UpdateParties again (docs/zig-server.md, the fixed sim tick).
+   The port's shared lifetime: a party record is alike on every machine at every message point. The original's
+   machines each kept their own: the owner postponed it in place, the master took over an ownerless one in place, a
+   machine that did not run it dropped it at its time and one that ran it at its cutscene's end, so the shared
+   handlers that look for it (he_c.c's ambush, raids and kill, he_person.c's raid and gathering, the gang's
+   cm_FindPartyOfKind) saw it gone on one machine and running on another. Now these go as messages
+   (cm_SendMasterChange, CMSYS_PARTY_POSTPONE, CMSYS_PARTY_END); a machine done with a party keeps its record until
+   the end arrives, and the cutscene runs on a copy (cm_RunParty), which the end does not touch. What stays this
+   machine's own: whether it runs the cutscene (G28REC.done, he_c.c's invitation sets it), the run, and this state. */
 enum {
-  CM_CHECK_IDLE,   /* no request out */
-  CM_CHECK_LEAVE,  /* the members' leaves (cm_SendLeaveParty) went out: the last one's answer */
-  CM_CHECK_MASTER, /* the master change (cm_SendMasterChange) */
-  CM_CHECK_READY   /* the party's ready (cm_SendCutsceneReady) */
+  CM_CHECK_IDLE,     /* no request out */
+  CM_CHECK_LEAVE,    /* the members' leaves (cm_SendLeaveParty) went out: the last one's answer */
+  CM_CHECK_MASTER,   /* the master change (cm_SendMasterChange) */
+  CM_CHECK_READY,    /* the party's ready (cm_SendCutsceneReady) */
+  CM_CHECK_ADOPT,    /* the master's take-over of an ownerless party (cm_SendMasterChange) */
+  CM_CHECK_POSTPONE, /* the owner's new time (CMSYS_PARTY_POSTPONE) */
+  CM_CHECK_DONE,     /* ran here or not run here: the record waits for its end */
+  CM_CHECK_ENDED     /* its end (CMSYS_PARTY_END or the cancel) went out from here */
 };
 typedef struct CMPARTYCHECK {
-  int id;    /* the party's id when the request went out: a record cleared or loaded since drops it */
+  int id;    /* the party's id when the stage began: a record cleared or loaded since drops it */
   int stage; /* CM_CHECK_* */
   int slot;  /* the request's send slot */
 } CMPARTYCHECK;
 static CMPARTYCHECK cm_PartyChecks[CM_PARTY_RECORDS];
+/* the copy a cutscene runs on (cm_RunParty): its record can end meanwhile */
+static G28REC cm_RunRecord;
+/* the parties whose end came before this machine ran them (cm_PartyEndArrived); id -1: free */
+static G28REC cm_OwedParties[CM_PARTY_RECORDS];
+
+/* cm_UpdateParties' times (the original's numbers) */
+#define CM_PARTY_SOON_MINUTES 60  /* the owner asks cm_CutsceneReady within the hour before the party's time */
+#define CM_PARTY_AGAIN_MINUTES 5  /* CM_READY_AGAIN's postponement */
+#define CM_PARTY_LATER_MINUTES 30 /* CM_READY_LATER's */
+#define CM_PARTY_NIGHT_HOUR 22    /* a postponement to this hour or later goes on by CM_PARTY_NIGHT_HOURS */
+#define CM_PARTY_NIGHT_HOURS 9
 
 /* cm_CutsceneReady's answers; -1, 0 and 1 are the original's */
 #define CM_READY_AGAIN (-1) /* the master changed: asked again in 5 minutes */
@@ -4965,31 +4987,159 @@ int cm_CutsceneReady(G28REC *party, CMPARTYCHECK *k) {
     return CM_READY_WAIT;
   return cm_GetSlotState(h) != CM_SLOT_REFUSED;
 }
+/* the port's: 1 when this machine sends the party's end: the host's while the host is a player's character in the
+   game, else the master's (as for an ownerless party); every machine of a network game answers alike */
+static int cm_EndsParty(G28REC *p) {
+  AICHAR *c;
+
+  if (GAME_SOLO())
+    return 1;
+  c = p->host != -1 ? gm_FindChar(p->host) : 0;
+  if (c != 0 && AICHAR_IS_HUMAN(c->kind) && p->host != cm_LeftPlayerId)
+    return p->host == ai_Chars[ai_PlayerId].netId;
+  return cm_IsDayMaster();
+}
+/* the port's: this machine is done with the party p (k CM_CHECK_DONE); the end goes out when it is this machine's */
+static void cm_PartyDoneHere(G28REC *p, CMPARTYCHECK *k) {
+  int arg[CMSYS_ARGS];
+
+  if (k->stage != CM_CHECK_DONE || cm_EndsParty(p) == 0)
+    return;
+  memset(arg, 0, sizeof(arg));
+  arg[CMSYS_PARTY_ID] = p->id;
+  cm_SendExSysMessage(CMSYS_PARTY_END, arg);
+  k->stage = CM_CHECK_ENDED;
+}
+/* the port's: the owner postpones the party p by the minutes (CM_PARTY_NIGHT_HOUR: by the night's hours more) */
+static void cm_SendPostpone(G28REC *p, CMPARTYCHECK *k, int minutes) {
+  int arg[CMSYS_ARGS];
+  AITIME t;
+
+  t = p->time;
+  gm_AddTime(&t, 0, minutes, 0);
+  if (t.hour >= CM_PARTY_NIGHT_HOUR)
+    gm_AddTime(&t, CM_PARTY_NIGHT_HOURS, 0, 0);
+  memset(arg, 0, sizeof(arg));
+  arg[CMSYS_PARTY_ID] = p->id;
+  memcpy(&arg[CMSYS_PARTY_AT], &t, sizeof(t));
+  cm_AwaitParty(k, p, CM_CHECK_POSTPONE, cm_SendExSysMessage(CMSYS_PARTY_POSTPONE, arg));
+}
+/* the port's: runs the cutscene of the party p on a copy (cm_RunRecord) */
+static void cm_RunParty(G28REC *p) {
+  cm_RunRecord = *p;
+  cm_ExecCutscene(&cm_RunRecord);
+}
+
+G28REC *cm_RunningCopy(int id) {
+  if (cm_CurrentFight == &cm_RunRecord && cm_RunRecord.id == id)
+    return &cm_RunRecord;
+  return 0;
+}
+/* the port's: 1 when this machine would still run the party p's cutscene (cm_UpdateParties' decision, without its
+   writes) */
+static int cm_PartyOwed(G28REC *p) {
+  AITIME soon;
+
+  if (p->used == 0 || (p->flags & 5))
+    return 0;
+  soon = p->time;
+  gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
+  if (gm_CompareTime(&ai_Time_rec, &soon) <= 0)
+    return 0;
+  if (p->done != 0)
+    return 1;
+  if (gm_CompareTime(&ai_Time_rec, &p->time) <= 0)
+    return 0;
+  if (cm_KindsArr[p->kind].check == 0)
+    return 1;
+  if (cm_IsPartyMember(ai_Chars[ai_PlayerId].netId, p) != 0 && (p->flags & 0x80))
+    return ai_Chars[ai_PlayerId].partyId == p->id;
+  return p->host == ai_Chars[ai_PlayerId].netId && (p->flags & 2);
+}
+/* the port's: the cutscenes owed (cm_OwedParties), as the original ran them from its own record after the others
+   dropped theirs */
+static void cm_RunOwedParties(void) {
+  int i;
+
+  for (i = 0; i < CM_PARTY_RECORDS; i++) {
+    if (cm_OwedParties[i].id == -1)
+      continue;
+    sv_QuickJump.panelFlag = 0;
+    cm_RunParty(&cm_OwedParties[i]);
+    cm_OwedParties[i].id = -1;
+  }
+}
+
+int cm_PartyPostponeArrived(const int *arg) {
+  G28REC *p;
+
+  p = cm_PartyById(arg[CMSYS_PARTY_ID]);
+  if (p == 0)
+    return 0;
+  memcpy(&p->time, &arg[CMSYS_PARTY_AT], sizeof(p->time));
+  return 1;
+}
+
+int cm_PartyEndArrived(const int *arg) {
+  G28REC *p;
+  CMPARTYCHECK *k;
+  int i;
+
+  p = cm_PartyById(arg[CMSYS_PARTY_ID]);
+  if (p == 0)
+    return 0;
+  k = &cm_PartyChecks[p - cm_Parties_arr];
+  if ((k->id != p->id || (k->stage != CM_CHECK_DONE && k->stage != CM_CHECK_ENDED)) && cm_PartyOwed(p)) {
+    for (i = 0; i < CM_PARTY_RECORDS && cm_OwedParties[i].id != -1; i++)
+      ;
+    if (i < CM_PARTY_RECORDS)
+      cm_OwedParties[i] = *p;
+  }
+  return cm_EndParty(p->id);
+}
 /* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties_arr (used, not flags 1 / 4): a party without an owner
    gets the player's character in the local run (or cm_NetFlags & CM_NET_MASTER); within the hour before its time the owner asks
    cm_CutsceneReady (-1: again in 5 minutes, 0: in 30, from 22 o'clock on 9 hours later) and the kind's check
    (cm_KindsArr[].check; 0 cancels the party, message 0x58). Once its time has come the party is done when it has no check, when
    the player's character is a member of it running in its own party (flags 0x80) or owns it with flags 2; else it is
-   dropped (cm_ClearParty). A done party within its hour runs (cm_ExecCutscene) and is dropped */
+   dropped (cm_ClearParty). A done party within its hour runs (cm_ExecCutscene) and is dropped.
+   The port's: each of these changes of the record goes as a message, and a party is not dropped here but waits for its
+   end (above, the shared lifetime). It stays per frame: it starts the cutscenes, which run frames, and its shared
+   decisions read only the clock and the records, which change at message points */
 
 int cm_UpdateParties(void) {
   G28REC *p;
   CMPARTYCHECK *chk;
   AITIME soon;
-  int i, ready;
+  int i, ready, id;
 
+  /* the port's: a cutscene runs on cm_RunRecord, which another one started from its frames would overwrite */
+  if (cm_CurrentFight != 0)
+    return 0;
+  cm_RunOwedParties();
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     p = &cm_Parties_arr[i];
     chk = &cm_PartyChecks[i];
     if (chk->stage != CM_CHECK_IDLE && chk->id != p->id)
       chk->stage = CM_CHECK_IDLE;
+    if (chk->stage == CM_CHECK_DONE || chk->stage == CM_CHECK_ENDED) {
+      /* the host may have left since: the end is the master's then */
+      cm_PartyDoneHere(p, chk);
+      continue;
+    }
+    if (chk->stage == CM_CHECK_ADOPT || chk->stage == CM_CHECK_POSTPONE) {
+      if (cm_GetSlotState(chk->slot) == CM_SLOT_PENDING)
+        continue;
+      chk->stage = CM_CHECK_IDLE;
+    }
     /* a check with a request out goes on whatever the flags became meanwhile, as after the original's wait */
     if (chk->stage == CM_CHECK_IDLE && (p->used == 0 || (p->flags & 5)))
       continue;
     soon = p->time;
-    gm_AddTime(&soon, 0, -60, 0);
-    if (p->host == -1 && ((cm_NetFlags & CM_NET_MASTER) || (ai_GameFlags & GAME_SINGLE)))
-      p->host = ai_Chars[ai_PlayerId].netId;
+    gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
+    if (p->host == -1 && ((cm_NetFlags & CM_NET_MASTER) || (ai_GameFlags & GAME_SINGLE)) &&
+        cm_AwaitParty(chk, p, CM_CHECK_ADOPT, cm_SendMasterChange(p, &ai_Chars[ai_PlayerId])))
+      continue;
     /* the answer of a master change makes another the host, and the ready's sets state: the check goes on regardless */
     if (chk->stage != CM_CHECK_IDLE || (ai_Chars[ai_PlayerId].netId == p->host && p->state == 0 &&
                                         gm_CompareTime(&ai_Time_rec, &soon) > 0)) {
@@ -4998,19 +5148,17 @@ int cm_UpdateParties(void) {
       if (ready == CM_READY_WAIT)
         continue;
       if (ready == CM_READY_AGAIN) {
-        gm_AddTime(&p->time, 0, 5, 0);
-        if (p->time.hour >= 0x16)
-          gm_AddTime(&p->time, 9, 0, 0);
+        cm_SendPostpone(p, chk, CM_PARTY_AGAIN_MINUTES);
         continue;
       }
       if (ready == CM_READY_LATER) {
-        gm_AddTime(&p->time, 0, 0x1e, 0);
-        if (p->time.hour >= 0x16)
-          gm_AddTime(&p->time, 9, 0, 0);
+        cm_SendPostpone(p, chk, CM_PARTY_LATER_MINUTES);
         continue;
       }
       if (cm_KindsArr[p->kind].check != 0 && cm_KindsArr[p->kind].check(p) == 0) {
         cm_SendCancelParty(p->id);
+        chk->id = p->id;
+        chk->stage = CM_CHECK_ENDED;
         continue;
       }
     }
@@ -5023,13 +5171,22 @@ int cm_UpdateParties(void) {
           p->done = 1;
       } else if (p->host == ai_Chars[ai_PlayerId].netId && (p->flags & 2))
         p->done = 1;
-      else
-        cm_ClearParty(p->id);
+      else {
+        chk->id = p->id;
+        chk->stage = CM_CHECK_DONE;
+        cm_PartyDoneHere(p, chk);
+        continue;
+      }
     }
     if (gm_CompareTime(&ai_Time_rec, &soon) > 0 && p->done != 0) {
+      id = p->id;
+      chk->id = id;
+      chk->stage = CM_CHECK_DONE;
       sv_QuickJump.panelFlag = 0;
-      cm_ExecCutscene(p);
-      cm_ClearParty(p->id);
+      cm_RunParty(p);
+      /* the record may have ended during the run, and another party taken it */
+      if (p->id == id)
+        cm_PartyDoneHere(p, chk);
     }
   }
   return 0;
@@ -5051,27 +5208,51 @@ G28REC *cm_FirstPendingParty(void) {
     return cm_PartyById(best);
   return 0;
 }
+/* the port's: cm_FirstPendingParty without the parties this machine is done with */
+static G28REC *cm_NextPendingParty(void) {
+  G28REC *p, *best;
+  CMPARTYCHECK *k;
+  int i;
+
+  best = 0;
+  for (i = 0; i < CM_PARTY_RECORDS; i++) {
+    p = &cm_Parties_arr[i];
+    k = &cm_PartyChecks[i];
+    if (p->used == 0 || p->id == -1 || (p->flags & 1) == 0)
+      continue;
+    if (k->id == p->id && (k->stage == CM_CHECK_DONE || k->stage == CM_CHECK_ENDED))
+      continue;
+    if (best == 0 || (unsigned int)p->id < (unsigned int)best->id)
+      best = p;
+  }
+  return best;
+}
 /* 0x4e4f80, runs all pending parties (cm_FirstPendingParty) of the player pl that he is a member of: his
    partyId holds the id of the party while it runs (cm_ExecCutscene), every party is dropped (cm_ClearParty)
    and the field is sent back (cm_AddFieldValue / cm_SendFieldValues); 1 when one ran */
 
 char ai_RunPendingParties(int pl) {
   G28REC *p;
+  CMPARTYCHECK *chk;
   char ret;
-  int save;
+  int save, id;
 
   ret = 0;
   save = ai_Chars[pl].partyId;
-  p = cm_FirstPendingParty();
-  while (p != 0) {
+  /* the port's: done with here instead of dropped (the shared lifetime, above); their ends come later */
+  while ((p = cm_NextPendingParty()) != 0) {
+    id = p->id;
+    chk = &cm_PartyChecks[p - cm_Parties_arr];
+    chk->id = id;
+    chk->stage = CM_CHECK_DONE;
     if (cm_IsPartyMember(ai_Chars[pl].netId, p) != 0) {
-      ai_Chars[pl].partyId = p->id;
-      cm_ExecCutscene(p);
+      ai_Chars[pl].partyId = id;
+      cm_RunParty(p);
       ai_Chars[pl].partyId = -1;
       ret = 1;
     }
-    cm_ClearParty(p->id);
-    p = cm_FirstPendingParty();
+    if (p->id == id)
+      cm_PartyDoneHere(p, chk);
   }
   cm_BeginFieldBlock(&ai_Chars[pl], ai_Chars[pl].netId);
   cm_AddFieldValue(4, 1, (char *)&ai_Chars[pl].partyId - cm_FieldObject, &save);
@@ -5138,6 +5319,26 @@ G28REC *cm_AllocParty(void *src) {
   }
   return r;
 }
+/* the port's: the end of the party id, the body of the cancel's handler (cm.c cm_ExCancelParty): its members' links
+   back to it (AICHAR.partyId) cleared, then the record */
+int cm_EndParty(int id) {
+  G28REC *q;
+  AICHAR *c;
+  int i;
+
+  q = cm_PartyById(id);
+  if (q == 0)
+    return 0;
+  for (i = 0; i < q->used; i++) {
+    if (q->members[i] != -1) {
+      c = gm_FindChar(q->members[i]);
+      if (c != 0 && c->partyId == q->id)
+        c->partyId = -1;
+    }
+  }
+  cm_ClearParty(id);
+  return 1;
+}
 /* 0x4e5180, clears the party record of the id (id -1 afterwards) */
 
 void cm_ClearParty(int id) {
@@ -5166,6 +5367,9 @@ int cm_AddPartyMember(int id, int who) {
     if (r->used < 0x10) {
       r->members[n] = who;
       r->used++;
+      /* the port's: the running copy (cm_RunParty) sees the change as the original's record did */
+      if ((r = cm_RunningCopy(id)) != 0 && r->used < 0x10)
+        r->members[r->used++] = who;
       return 1;
     }
   }
@@ -5185,6 +5389,15 @@ int cm_RemovePartyMember(int id, int who) {
     if (r->members[i] == who) {
       r->members[i] = -1;
       break;
+    }
+  }
+  /* the port's: the running copy (cm_RunParty) sees the change as the original's record did */
+  if ((r = cm_RunningCopy(id)) != 0) {
+    for (i = 0; i < r->used; i++) {
+      if (r->members[i] == who) {
+        r->members[i] = -1;
+        break;
+      }
     }
   }
   if (cm_CurrentFight != 0 && cm_CurrentFight->id == id) {
@@ -5353,8 +5566,10 @@ void cm_InitScenes(void) {
 
   memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
   memset(cm_PartyChecks, 0, sizeof(cm_PartyChecks));
-  for (i = 0; i < CM_PARTY_RECORDS; i++)
+  for (i = 0; i < CM_PARTY_RECORDS; i++) {
     cm_Parties_arr[i].id = -1;
+    cm_OwedParties[i].id = -1;
+  }
   cm_RegisterSceneKind(0, cm_RunPictureShow, d3io_NoopCallback, 0, 0, 0);
   cm_RegisterSceneKind(1, cm_RunCouncilSession, cm_SessionAskPlayer,
                        cm_SessionAskAI, 0, 0);

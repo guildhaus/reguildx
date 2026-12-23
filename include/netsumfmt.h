@@ -33,7 +33,7 @@ unsigned int ns_Fnv32(const void *p, int n);
 unsigned long long ns_Mix(unsigned long long h, unsigned int v);
 
 /* the tables, in the summary line's order (netsum.zig Table) */
-enum { NS_T_TIME, NS_T_CHARS, NS_T_BLD, NS_T_OFF, NS_T_PLR, NS_T_GLOB, NS_T_POS, NS_TABLES };
+enum { NS_T_TIME, NS_T_CHARS, NS_T_BLD, NS_T_OFF, NS_T_PLR, NS_T_GLOB, NS_T_POS, NS_T_PARTY, NS_TABLES };
 
 /* a new game minute: its line start ("year <y> <hh>:<mm>"), the sums started */
 void ns_MinuteStart(int year, unsigned int hour, int min);

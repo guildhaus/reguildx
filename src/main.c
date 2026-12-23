@@ -3798,7 +3798,7 @@ void main_EndRound(void) {
    to -1; the kind becomes 5, the name is taken from TXT_MAENNERNAMEN_DEUTSCH (flag9 clear, random 0xbf) or
    TXT_FRAUENNAMEN_DEUTSCH (random 0x70), seq takes the old ai_NextCharNumber (then raised) and the eight ids are
    reset; finally every party record (cm_Parties_arr, G28REC) the character is a member of, with a kind 3 .. 9, is
-   cleared (cm_ClearParty). */
+   cleared (cm_ClearParty; the port's: cancelled, cm_SendCancelParty). */
 
 void main_ReplaceFigure(unsigned p) {
   int la[15] = {0x5d, 0x11, 0x30, 0x35, 0x42, 0x60, 0x4b, 0x5b,
@@ -3856,7 +3856,7 @@ void main_ReplaceFigure(unsigned p) {
         if (cm_IsPartyMember(ch->netId, pt) != 0 &&
             (pt->kind == 3 || pt->kind == 5 || pt->kind == 4 || pt->kind == 6 ||
              pt->kind == 9 || pt->kind == 7))
-          cm_ClearParty(pt->id);
+          cm_SendCancelParty(pt->id); /* the port's: the end as a message (cmscene.c, the shared lifetime) */
       }
     }
   }

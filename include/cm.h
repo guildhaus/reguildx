@@ -481,6 +481,11 @@ extern G28REC cm_Parties_arr[CM_PARTY_RECORDS]; /* 0x925520, the scene party rec
 struct G28REC *cm_AllocParty(void *src);   /* 0x4e5150 */
 int cm_AddPartyMember(int id, int who);    /* 0x4e51b0 */
 int cm_RemovePartyMember(int id, int who); /* 0x4e5210 */
+/* the port's: the parties' shared lifetime (cmscene.c) */
+int cm_EndParty(int id);                        /* ends the party id here: 0 when there is none */
+int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
+int cm_PartyEndArrived(const int *arg);         /* CMSYS_PARTY_END's */
+struct G28REC *cm_RunningCopy(int id);          /* the copy the party id's cutscene runs on here, 0 without */
 void ord_AddGridAmount(int who, unsigned char kind, int *px,
                        int *py);  /* 0x4f8460, gv.h (ord.c) */
 void ord_AdvanceRatingBase(void); /* 0x4f9c00, ord.c */

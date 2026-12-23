@@ -3666,6 +3666,14 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     case CMSYS_ELECTION:
       hmt_SetPendingElection(msg.sys.arg[0]);
       break;
+    case CMSYS_PARTY_POSTPONE: /* the port's */
+      if (cm_PartyPostponeArrived(msg.sys.arg) == 0)
+        ret = CM_SLOT_REFUSED;
+      break;
+    case CMSYS_PARTY_END: /* the port's */
+      if (cm_PartyEndArrived(msg.sys.arg) == 0)
+        ret = CM_SLOT_REFUSED;
+      break;
     case CMSYS_DAY_INCOMES: /* the port's */
       gm_DayIncomesArrived();
       break;
@@ -5775,25 +5783,12 @@ int cm_ExChrDelete(G17MSG *m, G17STAT *s) {
   return 1;
 }
 /* 0x4cc980, handler of message 0x58 (cm_SendCancelParty): ends the party m->cancelParty.partyId: clears the
-   AICHAR.partyId of each of its members (the link back to the record's id) and clears the record; s->state is 1 */
+   AICHAR.partyId of each of its members (the link back to the record's id) and clears the record (cm_EndParty);
+   s->state is 1 */
 
 int cm_ExCancelParty(G17MSG *m, G17STAT *s) {
-  G28REC *q;
-  AICHAR *c;
-  int i, id;
-
-  q = cm_PartyById(m->cancelParty.partyId);
-  if (q == 0)
+  if (cm_EndParty(m->cancelParty.partyId) == 0)
     return 1;
-  for (i = 0; i < q->used; i++) {
-    id = q->members[i];
-    if (id != -1) {
-      c = gm_FindChar(id);
-      if (c != 0 && c->partyId == q->id)
-        c->partyId = -1;
-    }
-  }
-  cm_ClearParty(m->cancelParty.partyId);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
@@ -6161,6 +6156,10 @@ int cm_ExMasterChange(G17MSG *m, G17STAT *s) {
   if (q == 0)
     return 1;
   q->host = m->master.masterId;
+  /* the port's: a cutscene runs on a copy of its record (cmscene.c cm_RunParty), which sees the change as the
+     original's record did */
+  if ((q = cm_RunningCopy(m->master.partyId)) != 0)
+    q->host = m->master.masterId;
   if (s != 0)
     s->state = CM_SLOT_DONE;
   return 0;

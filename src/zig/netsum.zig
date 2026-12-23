@@ -132,6 +132,7 @@ pub const Table = enum(u8) {
     plr,
     glob,
     pos,
+    party,
 
     /// the table's tag in the detail file
     pub fn tag(t: Table) []const u8 {
@@ -143,6 +144,7 @@ pub const Table = enum(u8) {
             .plr => "p",
             .glob => "g",
             .pos => "pos",
+            .party => "party",
         };
     }
 };

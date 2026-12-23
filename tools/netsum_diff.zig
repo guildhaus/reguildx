@@ -2,10 +2,10 @@
 //! `zig build netsum-diff -- [--local] [--max N] <netsum-p0.log> <netsum-p1.log> ...`
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
-//! with the parts that differ (time, chars, bld, off, plr, glob, pos). Where a log has its .detail file next to it,
-//! both states are rebuilt up to that minute from the field changes and the entries and fields that differ are
+//! with the parts that differ (time, chars, bld, off, plr, glob, pos, party). Where a log has its .detail file next to
+//! it, both states are rebuilt up to that minute from the field changes and the entries and fields that differ are
 //! listed: "c 17" a character (ai_Chars index), "b 5" a building, "o" an office, "p" a player record, "g" the id
-//! counters, "pos 3" a body in the town.
+//! counters, "pos 3" a body in the town, "party 2" a scene party record.
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
 //! are counted, and listed with --local.
 //!

@@ -1965,9 +1965,9 @@ void he_RunMessageBox(AIJOB *e) {
           he_FreeEvent(e);
           return;
         }
-        if ((ai_GameFlags & GAME_SINGLE) != 0)
-          cm_RemovePartyMember(m->msgBoxParty, ai_Chars[ai_PlayerId].netId);
-        else if ((ai_GameFlags & GAME_NETWORK) != 0)
+        /* the port's: single player's leave goes as the network game's, at one message point (the original
+           removed the member in place there) */
+        if ((ai_GameFlags & (GAME_SINGLE | GAME_NETWORK)) != 0)
           cm_SendLeaveParty(m->msgBoxParty, ai_Chars[ai_PlayerId].netId);
         e->stage = -1;
       }
@@ -1993,9 +1993,7 @@ void he_RunMessageBox(AIJOB *e) {
               if ((m->msgBoxFlags & 2) == 0 || m->msgBoxBld == -1 ||
                   (p->flags & 0x10) == 0)
                 p->done = 1;
-            } else if ((ai_GameFlags & GAME_SINGLE) != 0)
-              cm_RemovePartyMember(m->msgBoxParty, ai_Chars[ai_PlayerId].netId);
-            else if ((ai_GameFlags & GAME_NETWORK) != 0)
+            } else if ((ai_GameFlags & (GAME_SINGLE | GAME_NETWORK)) != 0) /* the port's, as above */
               cm_SendLeaveParty(m->msgBoxParty, ai_Chars[ai_PlayerId].netId);
           }
           if ((m->msgBoxFlags & 0x10) != 0 && m->msgBoxVoice != 0) {
@@ -2013,8 +2011,8 @@ void he_RunMessageBox(AIJOB *e) {
         }
         he_SlotConfirmed = 0;
       } else {
-        if ((m->msgBoxFlags & 4) != 0) {
-          p = cm_PartyById(m->msgBoxParty);
+        /* the port's: the party may have ended (the original read its record regardless) */
+        if ((m->msgBoxFlags & 4) != 0 && (p = cm_PartyById(m->msgBoxParty)) != 0) {
           if ((m->msgBoxFlags & 2) == 0 || m->msgBoxBld == -1 ||
               (p->flags & 0x10) == 0)
             p->done = 1;
