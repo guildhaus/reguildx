@@ -523,6 +523,10 @@ with the same --seed differ from the first minute (the start makes other ids).
    script and its figures from 07:12. pos stays out of the total until the day end's bodies run alike. Single
    player (DIRECTSTART AUTOPLAY, traced): the construction's scripts walk their workers, place the site's objects
    (the event went on to the builders' Hausbau_2.esc) and the chimneys' effects run.
+   Decided (2026-12-23, replacing "the per-tick step runs only inside the turns" above): the day end and the start
+   get turns too. The day end's council sessions walk their characters, and outside the turns each machine moved
+   them by its own time, so the town's positions parted at the first day end; the server sends turns through the
+   day end and the start as during the day, and every body moves per tick alike there (step 5b).
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.
