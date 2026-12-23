@@ -325,6 +325,9 @@ with the same --seed differ from the first minute (the start makes other ids).
    the server withheld the turns while a sync was held, the other machine answered it only once a turn ran the
    party's notice. Fixed: only a complete barrier withholds the turn (above, the lockstep clock); the scripted run's
    duel (INSULT on a computer) runs its scene party four times, each sync answered within some 30 ms.
+   (e) done: lcamt.c's 15 waits in the dialogs' buttons wait by SV_FRAME_WAIT's frames (cm_AwaitSlot, cm_AwaitStep for
+   the blackmail's event); the computer's divorce keeps its poll (an ask from the planning, never made); the
+   scripted run lists no lcamt.c site.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().

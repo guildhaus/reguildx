@@ -4727,9 +4727,7 @@ int lc_SendCourtship(AICHAR *partner) {
   msg.fromId = ai_Chars[ai_PlayerId].netId;
   msg.arg[0] = ai_Chars[ai_PlayerId].netId;
   slot = cm_SendLongMessage(&msg);
-  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  return cm_GetSlotState(slot);
+  return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
 /* 0x5c6910, the confirm dialog of the courtship (advertising) list 0x5c6aa0: the rating 0x5c6620 of the own
@@ -5646,9 +5644,7 @@ int lc_PayMedicus(AICHAR *ch, int price, char *text) {
     strcat(text, note);
   }
   slot = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
-  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  return cm_GetSlotState(slot);
+  return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
 /* 0x5c8bc0, the medicus order's ask (ord_MedicusOrder, kind 3) on the hurt or sick character ch (803 B): a character
@@ -5731,18 +5727,14 @@ int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
   cm_BeginFieldBlock(ch, ch->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
   slot = cm_SendFieldValues();
-  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
+  cm_AwaitSlot(slot, SV_FRAME_WAIT);
   cm_BeginFieldBlock(spouse, spouse->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
   cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
   slot = cm_SendFieldValues();
-  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
+  cm_AwaitSlot(slot, SV_FRAME_WAIT);
   slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_OwnPlayer, price);
-  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  return cm_GetSlotState(slot);
+  return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
 /* 0x5c8ef0, the divorce order's ask (ord.c 0x4f5800, kind 3) on the character ch (927 B): of another kind than 6 / 7
@@ -5781,6 +5773,8 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
     cm_SendFieldDeltas();
     slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_OwnPlayer,
                             (int)(worth * 0.08));
+    /* the port's: a poll, not a frame wait (cm_AwaitSlot): a computer's ask would come from its planning inside
+       sv_RunFrame, which a frame would enter again; no planning asks for the divorce (order 0xe) */
     while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
       sv_PumpNet();
     return 0x11;
@@ -5870,11 +5864,10 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
           msg.arg[0] = me->netId;
           msg.arg[1] = victim->netId;
           h = cm_SendLongMessage(&msg);
-          while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(h, SV_FRAME_WAIT);
           job = (AIJOB *)cm_GetSlotValue(h);
           while ((me->flags1c8 & AI_CHF_BLACKMAILER) == 0 && job->stage != -1)
-            sv_PumpNet();
+            cm_AwaitStep(SV_FRAME_WAIT);
           if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
             txt_Format(text, TXT_PA_ERPRESSUNG_MENU_GELUNGEN, victim->id, &due);
             sv_MessageBox((intptr_t)text, 0);
@@ -6040,9 +6033,7 @@ int lc_SendInsult(AICHAR *victim, unsigned short *text1, unsigned short *text2) 
   msg.letter.text2 = *text2;
   msg.letter.victim = victim->netId;
   h = cm_SendLongMessage(&msg);
-  while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  state = cm_GetSlotState(h);
+  state = cm_AwaitSlot(h, SV_FRAME_WAIT);
   cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -LC_INSULT_COST);
   return state;
 }
@@ -6371,8 +6362,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
             ret = 0x80;
             h = gv_SetTableRecord(me, rec.id, v - from);
             if (h != -1) {
-              while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-                sv_PumpNet();
+              cm_AwaitSlot(h, SV_FRAME_WAIT);
               cm_SendMoneyDelta(me->netId, -2);
               cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, flag, 0);
             }
@@ -6399,13 +6389,10 @@ int lc_DeposeOffice(AICHAR *me, AICHAR *owner, AICHAR *ch) {
   flagSlot = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_DISMISS_USED, 0);
   cm_SendRelations(me->netId, ch->netId, -20, 1);
   slot = cm_EndGroup("absetzen");
-  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  state = cm_GetSlotState(slot);
+  state = cm_AwaitSlot(slot, SV_FRAME_WAIT);
   if (state == CM_SLOT_REFUSED)
     return state;
-  while (cm_GetSlotState(flagSlot) == CM_SLOT_PENDING)
-    sv_PumpNet();
+  cm_AwaitSlot(flagSlot, SV_FRAME_WAIT);
   return state;
 }
 
@@ -6512,9 +6499,7 @@ int lc_Embezzle(AICHAR *me, AICHAR *owner, int sum) {
   cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
   cm_SendMoneyDelta(me->netId, -LC_EMBEZZLE_COST);
   h = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
-  while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  return cm_GetSlotState(h);
+  return cm_AwaitSlot(h, SV_FRAME_WAIT);
 }
 
 /* 0x5ca860, the embezzlement order's ask "privillegien\unterschlagung" (kinds 3 / 4) for the character me: the office
@@ -6776,11 +6761,8 @@ int ai_SwapSeats(AICHAR *requester, AICHAR *b, AICHAR *c) {
 
   h = amt_SendOfficeSwap(requester, b, c);
   if (h != -1) {
-    if (requester->kind == AICHAR_PLAYER) {
-      while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-        sv_PumpNet();
-      return cm_GetSlotState(h) != CM_SLOT_REFUSED;
-    }
+    if (requester->kind == AICHAR_PLAYER)
+      return cm_AwaitSlot(h, SV_FRAME_WAIT) != CM_SLOT_REFUSED;
     return 1;
   }
   return 0;
@@ -7078,8 +7060,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
           cm_SendMoneyDelta(me->netId, -2);
           cm_SendMoneyDelta(target->netId, -3);
           h = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_HEARING, 0);
-          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(h, SV_FRAME_WAIT);
           txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_JA, target->id,
                      target->id, 3, target->id, 3);
           sv_MessageBox((intptr_t)text, 0);
@@ -7205,8 +7186,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
         if (sv_CheckMoney(me, 5) != 0) {
           cm_SendMoneyDelta(me->netId, -5);
           h = cm_SendSetField(holder->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EXPEL, 0);
-          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(h, SV_FRAME_WAIT);
           txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_JA);
           sv_MessageBox((intptr_t)news, 0);
           worker = 0;
