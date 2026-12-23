@@ -228,7 +228,6 @@ void ai_OpenAgendaMenu(void);
 int _ftol();
 void ai_Top5Window();
 void gm_DonationTop5(unsigned *ids, int *sc);
-int cm_SendGroupState();
 int cm_FlushSendQueue();
 int cm_ExecCommands();
 int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
@@ -2413,8 +2412,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
                    d2_GetObjValue(slot->check) - n, 0);
   }
   cm_EndSendGroup();
-  while (cm_SendGroupState() == 0)
-    sv_PumpNet();
+  cm_AwaitGroup(SV_FRAME_WAIT);
   return 1;
 }
 /* 0x5af010, the transport window's goods total (388 B): every picked slot of the goods grids ai_ProdGoods2 and
@@ -3892,9 +3890,7 @@ static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *
   int slot;
 
   slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
-  while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  if (cm_GetSlotState(slot) != CM_SLOT_DONE)
+  if (cm_AwaitSlot(slot, SV_FRAME_WAIT) != CM_SLOT_DONE)
     return cm_GetSlotState(slot);
   prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
   if (prec != 0)
@@ -4787,8 +4783,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
                 500.0f / (gm_GetWorth(ai_PlayerId) + gm_GetWorth(ch->id)));
       slot =
           cm_SendRelations(ai_Chars[ai_PlayerId].netId, ch->netId, relation, 1);
-      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(slot, SV_FRAME_WAIT);
       if (AICHAR_IS_HUMAN(ch->kind)) {
         txt_Format(news, TXT_MN_BESTECHEN_MB_OPFER, ai_PlayerId, amount);
         he_ShowNews(ch->netId, -1, news, 0, 0x5fb, "_NACHRICHTEN_HS_22");
@@ -7954,8 +7949,7 @@ void ai_EquipWindow(AIBLD *bld) {
           break;
         }
         cm_EndSendGroup();
-        while (cm_SendGroupState() == 0)
-          sv_PumpNet();
+        cm_AwaitGroup(SV_FRAME_WAIT);
         cm_UpdateHandObject(ch);
       }
     }
@@ -7975,8 +7969,7 @@ void ai_EquipWindow(AIBLD *bld) {
                                 0);
       }
       cm_EndSendGroup();
-      while (cm_SendGroupState() == 0)
-        sv_PumpNet();
+      cm_AwaitGroup(SV_FRAME_WAIT);
       for (i = 0; i < 0x20; i++)
         if (ai_EquipRowTab[i].ch != 0)
           cm_UpdateHandObject(ai_EquipRowTab[i].ch);
@@ -8325,8 +8318,7 @@ void ai_ChooseCoatOfArms(void) {
       taken = 0;
       /* the port's: the crest as the player's command (pcmd.h), refused when another player character bears it */
       slot = value != ch->ref54 ? pcmd_ChooseCrest(value) : -1;
-      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(slot, SV_FRAME_WAIT);
       for (k = 0; k < AI_CRESTS; k++) {
         for (c = 0; c < 0x300; c++) {
           if (ai_Chars[c].id != 0xffff &&

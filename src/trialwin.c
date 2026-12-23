@@ -861,9 +861,7 @@ int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
   amt_SendOfficeMessage(office->idx, 0, 0, (ai_Time_rec.hour > 0xd ? 0xff : 3), 0xff);
   gm_SendMoneyDelta(me->netId, -LC_DISMISSAL_COST);
   slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
-  while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  return cm_GetSlotState(slot);
+  return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
 /* 0x5ce950, the dismissal order's ask (ord.c, the callers push (c, m)): me has an office holder dismissed for 8
@@ -1035,8 +1033,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes && sv_CheckMoney(me, 4) != 0) {
         slot = ai_SendInterrogationRefusal(me, ch, 1);
-        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-          sv_PumpNet();
+        cm_AwaitSlot(slot, SV_FRAME_WAIT);
         sv_PopRequest = 1;
         ret = 0x91;
       } else if (d2_PointerObj == no) {
@@ -1102,8 +1099,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes && sv_CheckMoney(me, 4) != 0) {
         slot = ai_SendInterrogationRefusal(me, ch, 2);
-        while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-          sv_PumpNet();
+        cm_AwaitSlot(slot, SV_FRAME_WAIT);
         sv_PopRequest = 1;
         ret = 0x91;
       } else if (d2_PointerObj == no) {

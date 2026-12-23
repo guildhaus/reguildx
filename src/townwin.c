@@ -519,12 +519,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
 
 /* the port's (lc.h) */
 int lc_ApplyForOffice(AICHAR *me, unsigned int office) {
-  int slot;
-
-  slot = amt_ApplyForOffice(me, office);
-  while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-    sv_PumpNet();
-  return cm_GetSlotState(slot);
+  return cm_AwaitSlot(amt_ApplyForOffice(me, office), SV_FRAME_WAIT);
 }
 
 int ai_PickNothing(
@@ -1454,8 +1449,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
       } else {
         slot = cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
       }
-      while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(slot, SV_FRAME_WAIT);
       txt_Format(buf, TXT_MN_ABLASSKAUF_TOP5, me->donated,
                  gm_DonationRank(ai_PlayerId, 0));
       sv_MessageBox((intptr_t)buf, 0x100);
@@ -1764,10 +1758,6 @@ void ai_ConfessionListener(AIBLD *building, AIOBJ *room) {
   }
 }
 
-int cm_SendGroupState();
-int cm_FlushSendQueue();
-int cm_ExecCommands();
-
 /* 0x5a2e60, the sermon window "Locations\Kirche\Predigt" of the player's own church bld: its sermon object (gm_Query
    kind 0x1b5 of the objList; made by cm_SendCreateSermon with every setting -1 when missing) and its event 0x2b
    (posted when missing, its slot awaited) give the state: 0 (sermons not paid for), 2 (a sermon with a priest,
@@ -1815,11 +1805,7 @@ void ai_SermonWindow(AIBLD *bld) {
     settings.sermon.text2 = -1;
     settings.sermon.priest = -1;
     sermon = (AIOBJ *)cm_GetSlotValue(cm_SendCreateSermon(bld->id, settings));
-    while (cm_SendGroupState() == 0) {
-      cm_FlushSendQueue();
-      cm_ReceiveMessages();
-      cm_ExecCommands();
-    }
+    cm_AwaitGroup(SV_FRAME_WAIT);
   }
   ev = he_FindEvent(2, 0, HE_GOTTESDIENST, 3, bld->id);
   if (ev == 0) {

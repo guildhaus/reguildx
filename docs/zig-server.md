@@ -329,6 +329,8 @@ with the same --seed differ from the first minute (the start makes other ids).
    (e) done: lcamt.c's 15 waits in the dialogs' buttons wait by SV_FRAME_WAIT's frames (cm_AwaitSlot, cm_AwaitStep for
    the blackmail's event); the computer's divorce keeps its poll (an ask from the planning, never made); the
    scripted run lists no lcamt.c site.
+   (f) done: the 13 waits of lcdom.c, townwin.c, trialwin.c, crimewin.c's dialogs wait by SV_FRAME_WAIT's frames
+   (cm_AwaitSlot, cm_AwaitGroup); the scripted run lists none of their sites.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().

@@ -523,7 +523,7 @@ void ai_EspionageStart(AIBLD *bld) {
    0x19fc (the building type's name 0x427 + kind, the owner, the building, AIOBJ.report.when, its two
    gm_BuildingValues, reportKnow, reportGuard) and the building as the row's data; a report whose building is gone is
    deleted (cm_SendDeleteObject). The button moves the selected report out of bld (cm_SendMoveObject to -1),
-   waits for its slot (sv_PumpNet) and rebuilds the list. The row counter is not reset by a rebuild */
+   waits for its slot (cm_AwaitSlot) and rebuilds the list. The row counter is not reset by a rebuild */
 void ai_SpyReportsWindow(AIBLD *bld) {
   int nRows;
   int j;
@@ -607,8 +607,7 @@ void ai_SpyReportsWindow(AIBLD *bld) {
     if (d2_ClickId != -1 && d2_PointerObj == deleteBtn && radio != -1 &&
         (sel = d2_RadioGetSel(radio)) >= 0) {
       slot = cm_SendMoveObject(bld->id, -1, reports[sel]->objId);
-      while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(slot, SV_FRAME_WAIT);
       rebuild = 1;
     }
   } while (sv_RunFrame(ai_SpyReportsWindow, 0x677c7) != 0);
