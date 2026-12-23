@@ -3092,7 +3092,10 @@ void gm_KillSpieler(int c, int mode) {
     gm_ReleaseCharacter(ch);
     ch->kind = AICHAR_DEAD;
     memset(told, 0, sizeof(told));
-    for (i = 0; i < 0x200; i++) {
+    /* a free record (netId -1) is no one's culprit: matching it to the free crime records (culprit -1) only cleared
+       free evidence again, but gm_ResetCharacters does so for all 0x300 free records, and the lookup of each free
+       pair's holder (gm_FindChar) made a load take minutes */
+    for (i = 0; i < 0x200 && ch->netId != -1; i++) {
       if (ai_Crimes[i].culprit == ch->netId) {
         crime = ai_Crimes[i].id;
         for (j = 0; j < 0x800; j++) {
