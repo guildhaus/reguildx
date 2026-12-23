@@ -7500,8 +7500,8 @@ void sv_SetScreenCenter(unsigned fl) {
 static int sv_InFrameSync;
 
 /* the key of the characters' shared draws (ch_TickKey): the game minute and the steps since it began, which inside
-   the turns every machine runs alike from the minute's message on; d3_Time is each machine's own, as the start and
-   the day end tick by its own timer */
+   the turns every machine runs alike from the minute's message on; d3_Time is each machine's own, as the lobby and
+   the loading tick by its own timer */
 static void sv_NextTickKey(void) {
   static AITIME minute;
   static unsigned int steps;
@@ -7571,9 +7571,9 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   sv_InFrameSync = 1;
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
   sv_InFrameSync = inSync;
-  /* the port's: the bodies move per tick wherever the ticks run steps; outside them (a LOCKSTEP game's lobby, start
-     and day end, each machine's own ticks) the frames move them by their time as the original did: the day end's
-     council sessions walk there */
+  /* the port's: the bodies move per tick wherever the ticks run steps; outside them (a LOCKSTEP game's lobby and
+     loading, each machine's own ticks, before the town has turns) the frames move them by their time as the original
+     did */
   d3_ObjectsByTick = (char)netrec_SimTicks();
   di_GetMouse();
   if (cb != 0) {
@@ -7663,7 +7663,7 @@ l64:
   if (r == 0 || sv_QuickJump.panelFlag != 0)
     ai_FrameWait++;
   /* the port's: inside the ticks' steps the scripts step per tick (sv_SimTick); outside them (a LOCKSTEP game's
-     start and day end) the frames step those that are not shared, the shared ones stand, as the animals do */
+     lobby and loading) the frames step those that are not shared, the shared ones stand, as the animals do */
   if ((mask & SV_FRAME_SCRIPTS) != 0 && !d3_ObjectsByTick)
     evt_StepLocal();
   netrec_Prof(NR_PROF_LOGIC); /* the port's replay profile (netrec.h) */

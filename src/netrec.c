@@ -51,7 +51,7 @@ static int nr_Lockstep = 1; /* NOLOCKSTEP: the server's wall clock */
 static int nr_Paced = 1;    /* UNPACED: a frame takes a tick whenever the budget has one, not by the timer */
 static int nr_FrameSleep;   /* FRAMESLEEP=<ms> (netrec.h) */
 static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
-static int nr_Budgeted;   /* the server's clock runs: from a CMSYS_TURN run to a CMSYS_DAY_END run */
+static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns to the connection's close */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
 
@@ -138,11 +138,8 @@ static void nr_StopUnframed(void) {
   exit(1);
 }
 
-/* a turn's end for the hold: the next turn, or the day end, after which the server waits for the games' END_ROUND and
-   sends no turn */
-static int nr_TurnEnd(const G17MSG *m) {
-  return m->type == CMMSG_SYS && (m->data[0] == CMSYS_TURN || m->data[0] == CMSYS_DAY_END);
-}
+/* a turn's end for the hold: the next turn (the day end's minute has one too, without a minute) */
+static int nr_TurnEnd(const G17MSG *m) { return m->type == CMMSG_SYS && m->data[0] == CMSYS_TURN; }
 
 static int nr_TurnEndFrom(const G17MSG *m) {
   for (; m != 0; m = m->next)
@@ -163,19 +160,24 @@ void netrec_Run(const void *msg) {
   if (!nr_Lockstep || m->type != CMMSG_SYS)
     return;
   if (m->data[0] == CMSYS_TURN) {
-    if (!nr_Budgeted) {
-      nr_Budgeted = 1;
-      nr_BudgetEnd = tb_Calls;
-      nr_Carry = 0;
-    }
     nr_BudgetEnd += m->sys.arg[CMSYS_TURN_TICKS];
     nr_Acked = 0;
-    if (m->sys.arg[CMSYS_TURN_INDEX] == 0 && ++nr_ReportMinutes >= NR_REPORT_MINUTES)
+    if (m->sys.arg[CMSYS_TURN_COUNT] != CMSYS_TURN_IDLE && m->sys.arg[CMSYS_TURN_INDEX] == 0 &&
+        ++nr_ReportMinutes >= NR_REPORT_MINUTES)
       nr_ReportUnframed();
-  } else if (m->data[0] == CMSYS_DAY_END) {
-    nr_Budgeted = 0;
+  } else if (m->data[0] == CMSYS_DAY_END)
     nr_ReportUnframed();
-  }
+}
+
+/* the budget begins used up: the first sync queues the TURN_DONE that tells the server this machine has its town,
+   and every message after it waits for the first turn */
+void netrec_EnterTurns(void) {
+  if (!nr_Lockstep || !nr_Clocked || nr_Budgeted)
+    return;
+  nr_Budgeted = 1;
+  nr_BudgetEnd = tb_Calls;
+  nr_Carry = 0;
+  nr_Acked = 0;
 }
 
 /* the turn is used up (by a frame: inside the turns a poll takes no ticks): its TURN_DONE goes after its sends, the

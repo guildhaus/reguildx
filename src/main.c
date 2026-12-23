@@ -3512,8 +3512,7 @@ void main_EndRound(void) {
   sysmsg.clock0 = clk.year;
   sysmsg.tick = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
   q = cm_SendExSysMessage(CMSYS_WEATHER, &sysmsg);
-  while (cm_GetSlotState(q) == CM_SLOT_PENDING)
-    sv_PumpNet();
+  cm_AwaitSlot(q, SV_FRAME_ROUND_WAIT);
   tb_SetFunctionOff(sv_UpdateClock, 1);
   if ((ai_GameFlags & GAME_TUTORIAL) == 0) {
     if (he_FindEvent(1, 0, HE_SIM_UNFALL) == 0) {
@@ -4546,7 +4545,7 @@ void main_SettleRound(unsigned short pl) {
     p = gm_BuildNext();
   }
   if (cnt > 0x20) {
-    sv_PumpNet();
+    cm_PumpSends();
     Sleep(0x14);
     cnt = 0;
   }
@@ -4568,11 +4567,23 @@ void main_SettleRound(unsigned short pl) {
     }
     p = gm_BuildNext();
     if (cnt > 0x20) {
-      sv_PumpNet();
+      cm_PumpSends();
       Sleep(0x14);
       cnt = 0;
     }
   }
+}
+
+/* the port's: a pause between the master's day steps, which the original gave a second's tenth (sv_PumpNet, Sleep) to
+   bring the answers to its sends in, so that the next step reads their changes. Inside the turns they come with the
+   next turn: it waits for them, drawing the frames of the sync wait before */
+static void main_DayStep(void) {
+  if (netrec_Budgeted()) {
+    cm_AwaitSent(SV_FRAME_ROUND_WAIT);
+    return;
+  }
+  sv_PumpNet();
+  Sleep(100);
 }
 
 /* 0x53b2e0, starts the player's round: dumps every character and clears its round flags, takes the kind 6 one as the player, a random CD check loop (main_CheckCD, text 0x79), the parties, the round intro page, the alchemists' plants and the kind 7 buildings, then the daily steps of the world (each followed by sv_PumpNet / Sleep(100), main_SettleRound for every living character) or only the income histories when this machine is not the master; the goal fanfare and the outro, the yearly history */
@@ -4657,39 +4668,30 @@ void main_BeginPlayerRound(void) {
     /* the port's: gm_EndDayIncomes (2) runs when the master's CMSYS_DAY_INCOMES arrives (f3gm.c) */
   } else {
     gv_SendCrimes();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].health != 0)
         main_SettleRound((unsigned short)i);
     }
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     gm_DailyCharacters();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     gm_UpdateWorthMood();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     gm_EndDayIncomes(3);
     gm_SendDayIncomes(); /* the port's (f3gm.c) */
     gm_CharacterUpkeep();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     gm_PayAllCharacterWages();
     amt_CheckOffices();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     he_DailyEventChecks();
     main_Nothing();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     gv_CheckRankUps();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     ai_RollCharFlags();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     ord_UpdateStatistics();
     ord_GetMessageRecord(&rec);
     if (rec.enabled == -1)
@@ -4698,8 +4700,7 @@ void main_BeginPlayerRound(void) {
     else
       ord_UpdateMessageEvent();
     he_SpawnFounders();
-    sv_PumpNet();
-    Sleep(100);
+    main_DayStep();
     for (i = 0; i < 0x300; i++)
       cm_SendRelations(-1, ai_Chars[i].netId, 0, 3);
     cm_SendRelations(-1, -1, 0, 4);
@@ -5104,6 +5105,9 @@ void main_GameLoop(int ctl) {
     m.msg.to = ai_Chars[ai_PlayerId].netId;
     cm_SendLongMessage(&m.msg);
   }
+  /* the port's LOCKSTEP: the town is loaded; from here on the game runs in the server's turns, the start and the day
+     ends too (docs/zig-server.md, the fixed sim tick, step 5b) */
+  netrec_EnterTurns();
   /* the rounds */
   while (ai_GameOver == 0 && (iv = sv_RunFrame(main_GameLoop, 0x20007)) != 0 &&
          main_Round < 800) {
@@ -5153,9 +5157,9 @@ void main_GameLoop(int ctl) {
         }
         he_PostEvent73();
         cm_EndSendGroup();
-        /* the port's: inside the turns (the first came in main_EndRound's sync wait) these waits draw the frames of
-           that sync wait, in which a save request waits for the game screen as it did behind the original's polls */
-        iv = cm_AwaitGroup(SV_FRAME_ROUND | SV_FRAME_SYNC);
+        /* the port's: inside the turns these waits draw the frames of main_EndRound's sync wait, in which a save
+           request waits for the game screen as it did behind the original's polls */
+        iv = cm_AwaitGroup(SV_FRAME_ROUND_WAIT);
       }
       /* the autosave: the old one is kept as autosave.bak; a network host asks the clients for theirs */
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0 && main_AutoSaveOn != 0 &&
@@ -5189,7 +5193,7 @@ void main_GameLoop(int ctl) {
           m.save.slot = 0;
           strcpy(m.save.name, "AUTOSAVE");
           w = cm_SendExSysMessage(CMSYS_SAVE_REQUEST, &m.save);
-          iv = cm_AwaitSlot(w, SV_FRAME_ROUND | SV_FRAME_SYNC);
+          iv = cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
         }
       }
       he_ShowEventBar(ai_PlayerId);
@@ -5204,8 +5208,7 @@ void main_GameLoop(int ctl) {
           while (ck.hour < 0x17) {
             gm_AddTime(&ck, 0, 0x1e, 0);
             w = cm_SendTime(&ck);
-            while (cm_GetSlotState(w) == CM_SLOT_PENDING)
-              sv_PumpNet();
+            cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
           }
         }
         main_RoundReport();
@@ -5252,11 +5255,7 @@ void main_GameLoop(int ctl) {
           party.thing = -1;
           party.time = ai_Time_rec;
           w = cm_SendNewParty(&party);
-          iv = cm_GetSlotState(w);
-          while (iv == CM_SLOT_PENDING) {
-            sv_PumpNet();
-            iv = cm_GetSlotState(w);
-          }
+          iv = cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
         } else {
           amt_UpdateOffices();
         }

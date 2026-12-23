@@ -259,6 +259,8 @@ pub const Session = struct {
     next_clock: u64 = 0,
     speed_tick: u32 = frame.speed_ticks[frame.speed_default],
     minute: Minute = .{},
+    /// the turns without a minute since the clock stopped (idleTurn)
+    idle_turns: u32 = 0,
     out: Output = .{},
 
     /// srv_Main's start on the game's record hdr. The port is hdr.port, the game's (decision 4).
@@ -530,17 +532,12 @@ pub const Session = struct {
                 try s.push(@intCast(i), &m);
             }
         };
-        if (!s.ready) {
-            if (!wait and !s.anyConn("lobby_ready", false)) {
-                s.ready = true;
-                try s.traceConns("all ready, the clock starts");
-                for (s.conns[0..conn_count]) |*c| c.flags.lobby_ready = false;
-                s.next_clock = now;
-                s.minute.carry_ms = 0;
+        if (!s.lockstep) {
+            if (!s.ready) {
+                if (!wait and !s.anyConn("lobby_ready", false)) try s.startClock(now);
+            } else if (!wait and s.next_clock <= now) {
                 try s.tick(now);
             }
-        } else if (!s.lockstep and !wait and s.next_clock <= now) {
-            try s.tick(now);
         }
         try s.receiveAll();
         try s.relay();
@@ -550,12 +547,48 @@ pub const Session = struct {
         // cm_RunSceneParty, sv.c sv_RunFrame), which would wait for a turn the barrier withholds. The C's wall clock
         // stood for any held sync, its games ran messages as they came.
         const complete = s.anyConn("sync", true) and !s.anyConn("sync", false);
-        if (s.lockstep and s.ready and !complete and !s.anyConn("turn_done", false) and
-            (!s.paced or s.next_clock <= now))
-        {
-            if (s.minute.sent < s.minute.turns) try s.turn() else try s.tick(now);
+        if (s.lockstep and !complete and !s.anyConn("turn_done", false) and (!s.paced or s.next_clock <= now)) {
+            if (s.ready) {
+                if (s.minute.sent < s.minute.turns) try s.turn() else try s.tick(now);
+            } else if (!s.anyConn("sync", true) and !s.anyConn("lobby_ready", false)) {
+                try s.startClock(now);
+            } else {
+                try s.idleTurn(now);
+            }
         }
         return false;
+    }
+
+    /// The ready gate: every connection's END_ROUND is in and no SYNC barrier waits; the minutes start, the first now.
+    fn startClock(s: *Session, now: u64) Allocator.Error!void {
+        s.ready = true;
+        try s.traceConns("all ready, the clock starts");
+        for (s.conns[0..conn_count]) |*c| c.flags.lobby_ready = false;
+        s.next_clock = now;
+        s.minute.carry_ms = 0;
+        try s.tick(now);
+    }
+
+    /// The port's LOCKSTEP while the clock stands (the start, the day end): a turn of ticks without a minute, so
+    /// that every machine moves the same ticks there too (docs/zig-server.md, the fixed sim tick, step 5b). The
+    /// first comes once every game has its town (its first TURN_DONE): the loading lies outside the turns.
+    fn idleTurn(s: *Session, now: u64) Allocator.Error!void {
+        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (c.flags.live()) {
+                var m = Msg.server(.sys);
+                const sys = m.view(frame.SysMsg);
+                sys.kind = @backingInt(frame.Sys.turn);
+                sys.arg[frame.turn_arg.ticks] = frame.turn_ticks;
+                sys.arg[frame.turn_arg.index] = @intCast(s.idle_turns);
+                sys.arg[frame.turn_arg.count] = frame.turn_count_idle;
+                try s.push(@intCast(i), &m);
+            }
+        }
+        s.idle_turns +%= 1;
+        // as a minute's turns: on schedule while on time, one a whole turn late is not caught up
+        const ms = frame.turn_ticks * frame.tick_ms / s.timescale;
+        s.next_clock = (if (s.next_clock + ms <= now) now else s.next_clock) + ms;
     }
 
     /// The port's LOCKSTEP: the minute's next turn to every connection. A game runs what came before it once its
@@ -612,11 +645,15 @@ pub const Session = struct {
             s.next_clock += minute;
             return;
         }
+        // the day end's minute has a turn without a minute: the day end runs in such turns until the ready gate
+        if (!s.ready) {
+            s.idle_turns = 0;
+            return s.idleTurn(now);
+        }
         // everyone waits for the slowest: a lockstep minute that came a whole minute late (a game kept it) is not
         // caught up, it starts now
         s.minute.begin(if (s.next_clock + minute <= now) now else s.next_clock, s.speed_tick, s.timescale);
-        // the day end's minute has no turns: the game runs the day end as it comes (netrec.h)
-        if (s.ready) try s.turn() else s.next_clock = s.minute.start + minute;
+        try s.turn();
     }
 
     // ---- receiving (srv_Receive, lb.c) ------------------------------------------------------------------------
@@ -1284,9 +1321,11 @@ const Test = struct {
         try t.step();
     }
 
-    /// The game running with every connection's END_ROUND in: the clock started
+    /// The game running with every connection's END_ROUND in: the clock started. LOCKSTEP: with every game's
+    /// first TURN_DONE, its town loaded
     fn running(t: *Test, n: usize) !void {
         try t.inGame(n, &saveGame(save.newest, 1, 10, 0));
+        if (t.s.lockstep) for (0..n) |i| try t.send(@intCast(i), sysMsg(.turn_done, 0));
         try t.step();
         try testing.expect(t.s.ready);
         t.drain();
@@ -1975,7 +2014,26 @@ test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed conne
     _ = try t.nextTurn(0);
 }
 
-test "LOCKSTEP (UNPACED): the day end's minute has no turns; the ready gate starts the next with one" {
+test "LOCKSTEP (UNPACED): no turn before every game's first TURN_DONE (its town loaded); then the ready gate" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    t.s.paced = false;
+    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    try t.step();
+    try t.nothing(0);
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.step();
+    try t.nothing(0);
+    try testing.expect(!t.s.ready);
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    try testing.expect(t.s.ready);
+    _ = try t.next(0, .time);
+    try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+}
+
+test "LOCKSTEP (UNPACED): the day end runs in turns without a minute until the ready gate starts the next" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
@@ -1987,15 +2045,64 @@ test "LOCKSTEP (UNPACED): the day end's minute has no turns; the ready gate star
     try t.turnDone(2);
     _ = try t.next(0, .time);
     try testing.expectEqual(@backingInt(frame.Sys.day_end), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
-    try t.nothing(0);
+    for (0..3) |k| {
+        if (k > 0) try t.turnDone(2);
+        const turn = try t.nextTurn(0);
+        try testing.expectEqual(frame.turn_count_idle, turn.arg[frame.turn_arg.count]);
+        try testing.expectEqual(@as(i32, @intCast(k)), turn.arg[frame.turn_arg.index]);
+        try testing.expectEqual(frame.turn_ticks, turn.arg[frame.turn_arg.ticks]);
+        try t.nothing(0);
+    }
+    try testing.expect(!t.s.ready);
+    // a SYNC barrier waiting keeps the gate shut, the turns go on
+    try t.send(0, sysMsg(.end_round, 0));
+    try t.send(1, sysMsg(.end_round, 0));
+    try t.send(0, sysMsg(.sync, 0));
+    try t.turnDone(2);
+    for (0..2) |_| {
+        try testing.expectEqual(@backingInt(frame.Sys.end_round), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    }
+    try testing.expectEqual(frame.turn_count_idle, (try t.nextTurn(0)).arg[frame.turn_arg.count]);
+    try t.send(1, sysMsg(.sync, 0));
     try t.turnDone(2);
     try t.nothing(0);
-    for (0..2) |i| try t.send(@intCast(i), sysMsg(.end_round, 0));
     try t.step();
-    t.drain();
+    try testing.expectEqual(@backingInt(frame.Sys.sync), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    try testing.expect(t.s.ready);
+    const day: Time = .{ .year = 4, .hour = day_start_hour, .min = 1, .sec = 0 };
+    try testing.expectEqual(day, (try t.next(0, .time)).peek(Time).*);
+    const first = try t.nextTurn(0);
+    try testing.expectEqual(0, first.arg[frame.turn_arg.index]);
+    try testing.expect(first.arg[frame.turn_arg.count] != frame.turn_count_idle);
+}
+
+test "LOCKSTEP paced: a turn without a minute every turn's ticks of wall time, not caught up when late" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    t.s.timescale = 5;
+    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    t.s.conns[0].flags.lobby_ready = false;
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
     try t.step();
-    _ = try t.next(0, .time);
-    try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+    _ = try t.nextTurn(0);
+    const ms = frame.turn_ticks * frame.tick_ms / 5;
+    try testing.expectEqual(t.now + ms, t.s.next_clock);
+    const due = t.s.next_clock;
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
+    t.now = due - loop_ms - 1;
+    try t.step();
+    try t.nothing(0);
+    t.now = due - loop_ms;
+    try t.step();
+    _ = try t.nextTurn(0);
+    try testing.expectEqual(due + ms, t.s.next_clock);
+    t.now += 3 * ms;
+    try t.turnDone(2);
+    _ = try t.nextTurn(0);
+    try testing.expectEqual(t.now + ms, t.s.next_clock);
 }
 
 test "LOCKSTEP paced: a turn once every TURN_DONE is in and its wall time has passed, whichever is later" {

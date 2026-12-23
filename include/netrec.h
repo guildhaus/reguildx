@@ -75,24 +75,30 @@ void netrec_Sent(const void *msg);
    poll owes (tb_Run) */
 void netrec_Pump(void);
 /* The port's LOCKSTEP (docs/zig-server.md), a network game's clock unless NOLOCKSTEP: the time base runs on the
-   game's thread from the connection on, as in a record, and while the server's clock runs (a CMSYS_TURN run, until a
-   CMSYS_DAY_END run) the game's time is a budget of ticks, the server's turns: each minute's ticks (as many as the
-   wall clock gives it at the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks). The game's
+   game's thread from the connection on, as in a record, and inside the server's turns (from netrec_EnterTurns, the
+   town loaded, on) the game's time is a budget of ticks: each minute's ticks (as many as the wall clock gives it at
+   the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks), and while the server's clock stands
+   (the start, the day end) turns of TURN_TICKS without a minute (CMSYS_TURN_IDLE). The game's
    frames take the timer's ticks up to the budget (UNPACED, a test's: one each frame), its polls none. The first sync
    that finds the budget used queues CMSYS_TURN_DONE; a frame then waits on the socket for a message, at most
    NR_WAIT_MS so that the frame is still drawn and its input taken (UNPACED: until any message comes); the server
    sends the next turn once every game has sent its and the turn's wall time has passed (UNPACED: at once). Every
    message received after a turn runs at the next one, when the budget is used up (netrec_Held): every machine runs
-   an input at the same tick. Outside the budget (the start, the day end, where the server waits for the games) the
-   ticks are the timer's and the messages run as they come.
+   an input at the same tick. Outside the budget (the lobby, the loading) the ticks are the timer's and the messages
+   run as they come.
    Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that the next turn runs as it comes,
    with the messages before it (a SYNC another machine waits for), though d3_Time stands */
 int netrec_Waiting(void);
-/* nonzero while the server's turns run (LOCKSTEP, from a CMSYS_TURN run to a CMSYS_DAY_END run): a wait for an own
+/* nonzero inside the server's turns (LOCKSTEP, from netrec_EnterTurns to the connection's close): a wait for an own
    message draws frames there (cm_AwaitSlot), so that every tick it takes runs its steps in a frame */
 int netrec_Budgeted(void);
+/* LOCKSTEP: the town is loaded (main_GameLoop, before the rounds' first frame): the game enters the server's turns
+   for the rest of the connection, the start's and the day ends' too, where the server's clock stands and its turns
+   carry ticks without a minute (CMSYS_TURN_IDLE). The budget begins used up: the first sync's TURN_DONE tells the
+   server, which sends the first turn once every game has sent it; the lobby and the loading lie before, outside */
+void netrec_EnterTurns(void);
 /* nonzero while a tick runs its simulation step (tb_Run): in a LOCKSTEP game from the connection on only inside the
-   turns, where every machine takes the same ticks (the start and the day end take each machine's own timer's);
+   turns, where every machine takes the same ticks (the lobby and the loading take each machine's own timer's);
    otherwise (single player, NOLOCKSTEP, before the connection) at every tick */
 int netrec_SimTicks(void);
 
@@ -126,9 +132,9 @@ extern const char *netrec_Site;
     netrec_result_;                                                                                                    \
   })
 /* cm_ExecCommands reaches the received message m: nonzero holds it and the ones after it, until the budget is used
-   up and the next turn (or the day end) is received behind it */
+   up and the next turn is received behind it */
 int netrec_Held(const void *m);
-/* cm_ExecCommands runs the received message m: a turn adds its ticks to the budget, the day end ends it */
+/* cm_ExecCommands runs the received message m: a turn adds its ticks to the budget */
 void netrec_Run(const void *m);
 /* nonzero while a record, a replay or an UNPACED game runs the time base (from the connection on): the window's
    input is left out (a paced LOCKSTEP game is played: its input leaves the machine as messages only) */

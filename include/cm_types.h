@@ -959,8 +959,10 @@ typedef struct
                                    takes it and relays none */
 #define CMSYS_TURN 0x43         /* the port's LOCKSTEP, the server's: a turn's start, the inputs before it run there */
 #define CMSYS_TURN_TICKS 0      /* the turn's ticks of the game's time base */
-#define CMSYS_TURN_INDEX 1      /* the turn in its minute, from 0 */
+#define CMSYS_TURN_INDEX 1      /* the turn in its minute, from 0 (without a minute: since the clock stopped) */
 #define CMSYS_TURN_COUNT 2      /* the minute's turns */
+#define CMSYS_TURN_IDLE 0       /* CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while
+                                   the server's clock stands */
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

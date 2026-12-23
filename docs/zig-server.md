@@ -147,24 +147,31 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   game's answer to one (a scene party's non-member answers its notice, cmscene.c cm_RunSceneParty, by sv_RunFrame's
   sv_BroadcastText), which would otherwise wait for a turn the barrier withholds. The C's clock stood for any held
   sync, as its games ran messages on arrival; now the clock runs on for the one to three turns such a barrier waits.
-  A turn comes at the end of the step, after that step's relay. The day end's minute
-  (its `CMMSG_TIME`, then `CMSYS_DAY_END`) has no turn; the ready gate (the start, the day end) ticks as before,
-  without acknowledgements, and sends the first turn.
+  A turn comes at the end of the step, after that step's relay. While the clock stands (the start, the day end:
+  the server waits for every game's END_ROUND) the turns go on without a minute (step 5b of the fixed sim tick):
+  `CMSYS_TURN` {`turn_ticks`, the count since the clock stopped, `CMSYS_TURN_IDLE` (0)}, each once every connection
+  has acknowledged the last and, paced, its 8 ticks' wall time has passed (session.zig `idleTurn`). The day end's
+  minute (its `CMMSG_TIME`, then `CMSYS_DAY_END`) brings the first such turn; the start's first comes once every game
+  has its town, its first `TURN_DONE` (the lobby and the loading lie before the turns). The ready gate (every
+  END_ROUND relayed, no SYNC held) is checked where the next turn is due: then the clock starts, the next minute's
+  `CMMSG_TIME` and its first turn instead.
 - **The game's time base** is netrec's from the connection on to its close (net_Close, netrec_Closed): its clocked
   mode decides how many of the counted ticks a sync runs. Before and after, a sync runs all that came, so a later
-  single player game is as before. While the clock runs (from a `CMSYS_TURN` run to a `CMSYS_DAY_END` run) the game's
-  time is a budget of time base ticks, the turns' ticks. Paced, every frame's sync (its event pump) takes the
-  timer's ticks up to the budget, so d3_Time moves with the wall clock as before and stands when the budget is used
-  up; the ticks that come while the game waits for the next turn, up to NR_CATCHUP_MS, are taken after it, so a
-  round trip of the acknowledgement that long costs the clock nothing. Unpaced, each frame takes one tick, so a
+  single player game is as before. Inside the turns (from netrec_EnterTurns, main_GameLoop's town loaded, to the
+  close) the game's time is a budget of time base ticks, the turns' ticks: the minutes' and, while the clock stands,
+  those without a minute. It begins used up: the first sync's acknowledgement tells the server the town is there.
+  Paced, every frame's sync (its event pump) takes the timer's ticks up to the budget, so d3_Time moves with the
+  wall clock as before and stands when the budget is used up; the ticks that come while the game waits for the next
+  turn, up to NR_CATCHUP_MS, are taken after it, so a round trip of the acknowledgement that long costs the clock
+  nothing. Unpaced, each frame takes one tick, so a
   minute has the same frames on every machine at any speed. A poll takes none (below: the waits). The budget
   counts ticks (tb_Calls), not d3_Time, which an event's pause (tb_Paused) or tb_Slow holds back: those stand for the
   machine alone, as on the wall clock, and the turns go on.
 - **The hold:** cm_ExecCommands runs nothing while the budget has ticks left (netrec_Held). Once it is used up it
-  runs the messages up to the next turn (or the day end) when that is in, the turn's handler adding its ticks
+  runs the messages up to the next turn when that is in, the turn's handler adding its ticks
   (netrec_Run); without it they wait. The original's holds stay: a group until its end, a message until its split
   parts are in (parts the server relayed after the turn hold the turn too, alike on every machine). Outside the
-  budget (the start, the day end) messages run as they arrive, as before.
+  budget (the lobby, the loading) messages run as they arrive, as before.
 - **The wait:** the first sync that finds the budget used queues the acknowledgement (after the turn's own sends, in
   the send queue's order). Paced, a frame then waits on the socket at most NR_WAIT_MS and goes on: it
   is drawn and takes the window's input while the clock stands. Unpaced, it waits until a message comes. While the
@@ -175,16 +182,15 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   poll takes no ticks (the fixed sim tick, step 2: every tick's step runs in a frame), so these waits draw frames
   there (`cm_AwaitSlot` / `cm_AwaitGroup`), whose syncs take the turn's ticks; a loop that polled without frames
   would wait forever, and the detector stops the game after NR_UNFRAMED_LIMIT such polls in a row, naming the site
-  (include/netrec.h). Outside the turns (the lobby, the start, loading, the day end) the original's polling loops
-  stay: a poll there takes the timer's ticks.
+  (include/netrec.h). Outside the turns (the lobby, the loading) the original's polling loops stay: a poll there
+  takes the timer's ticks.
 - **The input:** a paced game takes the window's input: the input is the machine's own, what it changes in the game
   leaves the machine as messages, and the checksum logs compare what they apply. A record, a replay and an unpaced
   game leave it out (netrec_InputOff): a replay has no input to give, and a background window's cursor would steer
   the hover picks of a test's game.
-- **Not budgeted:** before the first minute and in the day end the server waits for the games (their END_ROUND), so
-  their ticks are the timer's, scaled by TIMESCALE as before.
+- **Not budgeted:** the lobby and the loading: their ticks are the timer's, scaled by TIMESCALE as before.
 - **Record and replay:** the recording holds the ticks taken at each sync ('T'): the unpaced budget's follow from the
-  messages, the paced ones, the day end's and the start's are the timer's. What arrived with which turn needs no
+  messages, the paced ones and the lobby's and the loading's are the timer's. What arrived with which turn needs no
   record of its own: the turns are messages in the received stream. A replay runs with its recording's
   NOLOCKSTEP / UNPACED (tools/netreplay.zig passes them on) and waits where the recording waited (its polls until
   the next message are the recorded ones). NODRAW draws a frame once every NR_DRAW_TICKS of d3_Time while the time
@@ -527,6 +533,49 @@ with the same --seed differ from the first minute (the start makes other ids).
    get turns too. The day end's council sessions walk their characters, and outside the turns each machine moved
    them by its own time, so the town's positions parted at the first day end; the server sends turns through the
    day end and the start as during the day, and every body moves per tick alike there (step 5b).
+   5b done: the server's turns go on while its clock stands (the lockstep clock above): the day end's minute brings
+   a turn of `turn_ticks` without a minute (`CMSYS_TURN_IDLE`), and such turns follow, acknowledged and paced as the
+   minutes' (session.zig `idleTurn`), until the ready gate, which is now checked where the next turn is due (all
+   END_ROUNDs relayed, no SYNC held: `startClock`, the next minute's time and first turn). The game enters the turns
+   once, when its town is loaded (netrec.c `netrec_EnterTurns`, main.c main_GameLoop before the rounds' first
+   frame), with its budget used up: its first `TURN_DONE` tells the server, which sends the start's first turn once
+   every game's is in; the lobby and the loading stay outside, on each machine's timer (a machine still loading
+   sends nothing and is waited for). `CMSYS_DAY_END` no longer ends the budget or a turn. So in a LOCKSTEP game every
+   tick from the town's first frame on, the start's, the days' and the day ends', is a turn's tick and runs its
+   step: the bodies, the animals and the shared scripts move per tick alike on every machine there too, and the
+   frames' own-time paths (`d3_ObjectsByTick` 0, `evt_StepLocal`, the animals standing) serve only the lobby and
+   the loading, before the town (single player and NOLOCKSTEP have no turns and step every tick as before).
+   The waits that now fall inside the turns draw frames: the cm_Await* waits (amt.c, cmscene.c: the elections, the
+   council sessions at the day start) by themselves; the polls converted, with the frames of the sync waits around
+   them (sv.h `SV_FRAME_ROUND_WAIT`, sv_NetworkSyncWait's `SV_FRAME_ROUND | SV_FRAME_SYNC`): main.c main_EndRound's
+   weather, the day end's half hours (`cm_SendTime`), the elections' party (`cm_SendNewParty`), f3gm.c
+   gm_SendDayIncomes, gm_PartnerStep's and gm_PopulationStep's new characters, he.c he_TopUpCharMoney and
+   `HE_SEND_FOUNDER`, hmt.c hmt_FillCouncils, gs.c gv_SendCrimes, grave.c gv_GraveyardTurn, hst.c
+   hst_YearlyHistory's seed. The master's day steps (main_BeginPlayerRound: ten `sv_PumpNet(); Sleep(100)`, a tenth
+   of a second each for the answers to its sends to come in before the next step reads them) wait for those answers
+   inside the turns (main.c `main_DayStep`, cm.c `cm_AwaitSent`: the last send's answer, which comes after all
+   before it; a turn each, paced about as long as the sleep). The pumps between bursts of sends (f3gm.c's
+   gm_NetMsgCount, main_SettleRound's) only send inside the turns (cm.c `cm_PumpSends`): their answers come with
+   the next turn anyway, and a poll there takes no ticks. Player-visible: the day end's sequence and screens are
+   as before; where it polled it draws the sync wait's frames; everyone waits for the slowest machine there too.
+   Measured: the scripted run agrees in two of three runs, every message relayed, 89 + 37 lines as expected, the
+   detector lists no site for either player; pos differs in 688 of 2855 minutes from year 2 08:08 and in 2323 of
+   2873 from year 0 15:11 (step 5: 1841 of 2861 from year 1 06:01): the day ends agree, the first two in the one,
+   the start and the first in the other. The third run differed at year 2 11:20 in the objects of building 53, the
+   town's transport building (type 68), which holds every cart on its way, for twenty minutes: older than this step.
+   The guard patrol event (0xa6, he_PostEventA6) is posted by the master to its own player, so only the master's
+   machine has it (traced: 183 runs on the host, none on the client), and its step counts a patrolling cart's
+   `cart.patrolWait` up in place, with no message (he_c.c he_PatrolStep): a cart with a route waiting at its first
+   point then has another count on the master. Open (step 6, he_RunQuickList's and the events' shared branches).
+   Paced with `--frame-sleep 1=30` (1500 minutes, a day end of some 11 s): agrees, pos in all 1473 minutes.
+   Recorded (1500 minutes, unpaced): agrees, pos in all 1485 minutes; both replays faithful, their logs agree.
+   The causes left in
+   the scripted runs, both outside the day end: a body's height alone (year 2 08:08, a script's figure standing
+   still; 11:31 a character): the walks put a body on the ground by the terrain mesh at its tile's level of detail
+   (ch.c `ch_PlaceOnGround` and the walks, d3_fl.c `map_Pick` with lod 1), which follows this machine's camera; and
+   a character back in the town after four hours inside (year 0 15:11): one machine put it at the door it had come
+   out of at 10:32, the other at its place of 06:29, the start, as the building it left is loaded on one machine
+   only (local display, step 4). pos stays out of the total.
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.

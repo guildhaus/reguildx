@@ -51,7 +51,7 @@
 //! every game has used the last one's ticks. Paced, as played, also not before the minute's wall time; unpaced
 //! (UNPACED, the default above --timescale 1; --pace / --no-pace) a frame takes one tick, so the minutes come as fast
 //! as the slowest game runs them and have the same frames whatever the PC's speed, and the games take no input. The
-//! timescale still paces the start and the day end. --no-lockstep (NOLOCKSTEP) runs on the server's wall clock.
+//! timescale still paces the lobby and the loading. --no-lockstep (NOLOCKSTEP) runs on the server's wall clock.
 //!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old

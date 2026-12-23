@@ -231,6 +231,9 @@ int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
 /* the original's frame of the day start's screens and sync waits (main_EndRound, main_BeginPlayerRound):
    SV_FRAME_WAIT's parts, the weather (0x4000), drawn (0x80) */
 #define SV_FRAME_ROUND 0x24087
+/* the port's: a wait for an own message among the round's steps (the start, the day end, the day start) inside the
+   turns draws the frames of the sync waits around them (sv_NetworkSyncWait (SV_FRAME_ROUND)) */
+#define SV_FRAME_ROUND_WAIT (SV_FRAME_ROUND | SV_FRAME_SYNC)
 /* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
 void sv_SimTick(void);
 void sv_UpdateClock(void);                                      /* 0x5315c0 */

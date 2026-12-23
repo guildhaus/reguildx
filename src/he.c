@@ -1452,11 +1452,7 @@ void he_TopUpCharMoney(void) {
         }
       }
       if (n >= 0x20 && slot != -1) {
-        do {
-          if (cm_GetSlotState(slot) != CM_SLOT_PENDING)
-            break;
-          sv_PumpNet();
-        } while (1);
+        cm_AwaitSlot(slot, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
         slot = -1;
         n = 0;
       }
@@ -1498,8 +1494,7 @@ void he_TopUpCharMoney(void) {
   {                                                                            \
     slot = cm_SendCreateCharacter(AICHAR_FOUNDER, -1, -1, util_Random(4) + 0xf, -1, title,  \
                                   0, rnd);                                     \
-    while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)                           \
-      sv_PumpNet();                                                            \
+    cm_AwaitSlot(slot, SV_FRAME_ROUND_WAIT);                                            \
     if (cm_GetSlotState(slot) == CM_SLOT_DONE) {                                          \
       int two;                                                                 \
       two = 2;                                                                 \

@@ -1725,7 +1725,7 @@ int ch_Update(void) {
     i = ch_Order[k];
     if (ch_List[i] && !(ch_List[i]->flags.all & 4)) {
       /* the port's: an animal steps on the animals' generator (anm.c) and only in the tick's step: where the ticks
-         run no steps (a LOCKSTEP game's start and day end) the frames would move it by each machine's own time */
+         run no steps (a LOCKSTEP game's lobby and loading) the frames would move it by each machine's own time */
       animal = anm_Index(ch_List[i]) >= 0;
       if (animal && !ch_TickStep)
         continue;

@@ -1066,7 +1066,7 @@ void gm_CharacterUpkeep(void) {
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (gm_NetMsgCount > 0x40) {
-      sv_PumpNet();
+      cm_PumpSends();
       gm_NetMsgCount = 0;
     }
     if (c->id == 0xffff || c->health == 0 || c->kind != AICHAR_WORKER || c->bld2 == 0)
@@ -1180,7 +1180,7 @@ void gm_PayAllCharacterWages(void) {
   for (i = 0; i < 0x300; i++) {
     gm_CharacterWages(i, 1, &out);
     if (gm_NetMsgCount > 0x40) {
-      sv_PumpNet();
+      cm_PumpSends();
       gm_NetMsgCount = 0;
     }
   }
@@ -1204,7 +1204,7 @@ void gm_UpdateWorthMood(void) {
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (gm_NetMsgCount > 0x40) {
-      sv_PumpNet();
+      cm_PumpSends();
       gm_NetMsgCount = 0;
     }
     if (c->id == 0xffff || c->kind >= AICHAR_FIRST_SPECIAL || !(c->health > 0))
@@ -1268,7 +1268,7 @@ void gm_EndDayIncomes(unsigned flags) {
     ai_Chars[i].wage = 0;
     ai_Chars[i].spent198 = 0;
     if (gm_NetMsgCount > 0x40) {
-      sv_PumpNet();
+      cm_PumpSends();
       gm_NetMsgCount = 0;
     }
   }
@@ -1311,8 +1311,7 @@ void gm_SendDayIncomes(void) {
   if (!NET_ONLINE())
     return;
   q = cm_SendExSysMessage(CMSYS_DAY_INCOMES, 0);
-  while (cm_GetSlotState(q) == CM_SLOT_PENDING)
-    sv_PumpNet();
+  cm_AwaitSlot(q, SV_FRAME_ROUND_WAIT);
 }
 
 /* the port's: the handler of CMSYS_DAY_INCOMES (cm_ExSysMessage): a client runs its gm_EndDayIncomes (2) (the income
@@ -1469,7 +1468,7 @@ void gm_ShiftLoyalty(void) {
         cm_SendFieldDeltas();
         gm_NetMsgCount++;
         if (gm_NetMsgCount > 0x40) {
-          sv_PumpNet();
+          cm_PumpSends();
           gm_NetMsgCount = 0;
         }
       }
@@ -1499,7 +1498,7 @@ void gm_ShiftLoyalty(void) {
         cm_SendFloatDelta(c->netId, 0x1d0, -0.1f);
       gm_NetMsgCount++;
       if (gm_NetMsgCount > 0x40) {
-        sv_PumpNet();
+        cm_PumpSends();
         gm_NetMsgCount = 0;
       }
     }
@@ -2274,7 +2273,7 @@ void gm_DailyCharacters(void) {
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (gm_NetMsgCount > 0x40) {
-      sv_PumpNet();
+      cm_PumpSends();
       gm_NetMsgCount = 0;
     }
     if (ai_Chars[i].kind == 0x12) { /* c->kind, read through the record */
@@ -2288,7 +2287,7 @@ void gm_DailyCharacters(void) {
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (gm_NetMsgCount > 0x40) {
-      sv_PumpNet();
+      cm_PumpSends();
       gm_NetMsgCount = 0;
     }
     if ((c->kind < AICHAR_FIRST_SPECIAL || c->kind == AICHAR_UNDEAD) && c->health != 0) {
@@ -2440,8 +2439,7 @@ void gm_PartnerStep(AICHAR *c) {
       mate = c;
     }
     h = cm_SendCreateCharacter(AICHAR_CHILD, o->netId, c->netId, 0, t, 0, 0, arg);
-    while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-      sv_PumpNet();
+    cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
     if (cm_GetSlotState(h) == CM_SLOT_REFUSED)
       return;
     child = (AICHAR *)(cm_GetSlotValue(h));
@@ -2603,8 +2601,7 @@ void gm_PopulationStep(void) {
   if (kids < 6 && util_Random(4) == 0) {
     h = cm_SendCreateCharacter(AICHAR_NEW_AVATAR, -1, -1, util_Random(4) + 0x10, -1, 0, 0,
                                0);
-    while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
-      sv_PumpNet();
+    cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
     if (cm_GetSlotState(h) == CM_SLOT_DONE) {
       settled++;
       nc = (AICHAR *)(cm_GetSlotValue(h));
@@ -2620,8 +2617,7 @@ void gm_PopulationStep(void) {
       h = cm_SendCreateCharacter(
           3, -1, -1, 0x14, -1,
           gm_TitleNumber(util_Random(0xc) + 1, util_Random(2) + 1), 0, 2);
-      while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
       if (cm_GetSlotState(h) == CM_SLOT_DONE) {
         int office = util_Random(0xc) + 10;
         nc = (AICHAR *)(cm_GetSlotValue(h));

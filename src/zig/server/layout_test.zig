@@ -93,6 +93,7 @@ const zig_values = .{
     .{ "CMSYS_TURN_TICKS", frame.turn_arg.ticks },
     .{ "CMSYS_TURN_INDEX", frame.turn_arg.index },
     .{ "CMSYS_TURN_COUNT", frame.turn_arg.count },
+    .{ "CMSYS_TURN_IDLE", frame.turn_count_idle },
     .{ "CM_SPEED_LEVELS", frame.speed_ticks.len },
     .{ "CM_SPEED_DEFAULT", frame.speed_default },
     .{ "TB_TICK_MS", frame.tick_ms },

@@ -240,14 +240,21 @@ int cm_SendGroupState(void);              /* 0x4c3b50 */
 /* The port's waits for an answer to this machine's own messages (docs/zig-server.md, the fixed sim tick, step 2):
    inside the server's turns (netrec_Budgeted) each step is a frame with the given mask and the network
    (sv_RunFrame(0, mask | SV_FRAME_NET), the original's own idiom: cabinet.c waits with SV_FRAME_WAIT's frames), so
-   that every tick the wait takes runs its steps in a frame and the next turn runs as it comes; outside them (the
-   lobby, the start, the day end) a poll, sv_PumpNet, as the original's loops. A frame of the wait registers no
-   screen, so it never ends one: like the original's frame waits, the wait goes on until the answer is in. */
+   that every tick the wait takes runs its steps in a frame and the next turn runs as it comes; outside them (single
+   player, NOLOCKSTEP, a LOCKSTEP game's lobby and loading) a poll, sv_PumpNet, as the original's loops. A frame of
+   the wait registers no screen, so it never ends one: like the original's frame waits, the wait goes on until the
+   answer is in. */
 void cm_AwaitStep(unsigned mask);
 /* until slot h's answer is in: its state then (CM_SLOT_DONE, CM_SLOT_REFUSED; CM_SLOT_NONE at once for no slot) */
 int cm_AwaitSlot(int h, unsigned mask);
 /* until the group's answers are in (cm_SendGroupState): 1 all done, -1 one refused */
 int cm_AwaitGroup(unsigned mask);
+/* until the answer to the last message this machine queued is in, and with it the answers to all before it (the
+   server sends a machine's messages back in their order); its state */
+int cm_AwaitSent(unsigned mask);
+/* the original's pump between bursts of sends in the day end's steps (sv_PumpNet), which kept the send queue short;
+   inside the turns it only sends: the answers wait for the next turn anyway, and a poll there takes no ticks */
+void cm_PumpSends(void);
 void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
                      void *v); /* 0x4c3c00 */

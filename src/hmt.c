@@ -703,8 +703,7 @@ void hmt_FillCouncils(void) {
       id = gm_TitleNumber(ids[k++], util_Random(3) + 4);
       h = cm_SendCreateCharacter(AICHAR_CITIZEN, -1, -1, util_Random(8) + 0x19, -1, id, 0,
                                  gm_SexForJob(id));
-      while (h != -1 && !cm_GetSlotState(h))
-        sv_PumpNet();
+      cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
       if (cm_GetSlotState(h) != CM_SLOT_DONE)
         return;
       rank = 7;

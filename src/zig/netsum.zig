@@ -150,8 +150,9 @@ pub const Table = enum(u8) {
 pub const table_count = @typeInfo(Table).@"enum".field_names.len;
 
 /// The positions are reported apart from the total until every machine computes them alike (docs/zig-server.md, the
-/// fixed sim tick): the walks, the animals and the scripts run in the tick (steps 3 to 5), but at a LOCKSTEP game's
-/// day end the frames still move the bodies by each machine's own time, and they would hide every other difference.
+/// fixed sim tick): the walks, the animals and the scripts run in the tick (steps 3 to 5b, the day end included), but
+/// a body's height still follows the terrain's detail around each machine's camera, and a character leaving a
+/// building comes out where that machine's interior put it; they would hide every other difference.
 pub fn inTotal(t: Table) bool {
     return t != .pos;
 }

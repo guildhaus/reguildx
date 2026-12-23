@@ -2801,7 +2801,7 @@ void hst_YearlyHistory(int cmd) {
   while (hst_SeedPending != 0) {
     if (net_Conn_rec.closed != 0)
       return;
-    sv_PumpNet();
+    cm_AwaitStep(SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
   }
   if (net_Conn_rec.closed == 0 && hst_TextsOn != 0) {
     if (hst_TextsOn == 1)

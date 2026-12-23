@@ -317,6 +317,8 @@ unsigned int cm_JoinSplit(G17MSG *m) {
 }
 /* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed or the slot is still in use */
 
+static int cm_LastSent = -1; /* the port's: the slot of the last message queued that gets an answer (cm_AwaitSent) */
+
 int cm_QueueSend(G17MSG *src) {
   G17MSG *m, *p;
   unsigned int i;
@@ -342,6 +344,8 @@ int cm_QueueSend(G17MSG *src) {
   netrec_Sent(m); /* the port's record and replay (netrec.h) */
   if (src->type == CMMSG_SYS && src->data[0] == CMSYS_SYNC)
     cm_LastSyncCount = m->seq;
+  if (src->type != CMMSG_SYS || src->data[0] != CMSYS_TURN_DONE) /* the server takes it, no answer comes */
+    cm_LastSent = (int)i;
   cm_TxStates_tbl[i].state = CM_SLOT_PENDING;
   cm_TxStates_tbl[i].idx = i;
   p = cm_SendFifo_ptr;
@@ -418,6 +422,15 @@ int cm_AwaitGroup(unsigned mask) {
   while ((state = cm_SendGroupState()) == 0)
     cm_AwaitStep(mask);
   return state;
+}
+
+int cm_AwaitSent(unsigned mask) { return cm_AwaitSlot(cm_LastSent, mask); }
+
+void cm_PumpSends(void) {
+  if (netrec_Budgeted())
+    cm_FlushSendQueue();
+  else
+    sv_PumpNet();
 }
 /* 0x4c3ba0, starts a field block about object o (id) */
 

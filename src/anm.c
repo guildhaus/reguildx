@@ -23,7 +23,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* the port's: the animals are every machine's in a network game (docs/zig-server.md, the fixed sim tick, step 4b):
    the town's walks step around them. They step per tick (sv_SimTick), draw from a generator of their own, seeded
    alike on every machine, and age by the count of their steps, not by d3_Time, which each machine's own timer moves
-   at the start and the day end. Not saved: a game's start or load begins without animals on every machine. */
+   in the lobby and the loading. Not saved: a game's start or load begins without animals on every machine. */
 static unsigned int anm_Rng;
 static int anm_Seeded;
 static unsigned int anm_Clock;

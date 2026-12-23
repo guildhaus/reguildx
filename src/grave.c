@@ -1558,13 +1558,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
   e = gv_FindEntry(0, bld, 0, gv_EntryIsUsed, 0xff);
   while (e != 0) {
     if (rounds >= 0x40 && h != -1) {
-      while (1) {
-        if (cm_GetSlotState(h) != CM_SLOT_PENDING)
-          break;
-        cm_FlushSendQueue();
-        cm_ReceiveMessages();
-        cm_ExecCommands();
-      }
+      cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
       rounds = 0;
       h = -1;
     }

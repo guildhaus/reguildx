@@ -641,8 +641,7 @@ void gv_SendCrimes(void) {
       sent++;
     }
     if (sent >= 0x20) {
-      while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(slot, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
       slot = -1;
       sent = 0;
     }

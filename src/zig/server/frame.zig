@@ -191,6 +191,8 @@ pub const turn_arg = struct {
     pub const index = 1;
     pub const count = 2;
 };
+/// CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while the server's clock stands
+pub const turn_count_idle = 0;
 
 pub const data_len = 0x81;
 
