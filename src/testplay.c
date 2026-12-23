@@ -238,8 +238,18 @@ static void tp_Answered(const char *line, int state) {
 }
 
 /* the quicksave key's function (ai_SpeedKeys): a network game's request goes to the server, whose save then runs on
-   every machine (ai_SaveNetworkGame); only the host may ask, and not while a player takes part in a party */
+   every machine (ai_SaveNetworkGame); only the host may ask, and not while a player takes part in a party. Single
+   player saves Quicksave.SAV at once, but not in the tutorial */
 static void tp_Quicksave(const char *line) {
+  if ((ai_GameFlags & GAME_NETWORK) == 0) {
+    if ((ai_GameFlags & GAME_TUTORIAL) != 0) {
+      netsum_Trace("testplayer: skipped \"%s\": the tutorial offers no quicksave", line);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (single player's quicksave)", line);
+    tp_Answered(line, ai_Quicksave());
+    return;
+  }
   if ((ai_GameFlags & GAME_HOST) == 0 || ai_HasQuicksavePlayer() == 0) {
     netsum_Trace("testplayer: skipped \"%s\": the game offers no quicksave (flags 0x%x)", line, ai_GameFlags);
     return;

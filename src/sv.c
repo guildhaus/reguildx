@@ -7671,7 +7671,7 @@ l64:
     if ((mask & 0x100) != 0)
       he_PickActiveEvent();
     he_RunQuickList();
-    if (net_Conn_rec.s == (unsigned)-1 &&
+    if (net_Conn_rec.s == (unsigned)-1 && !netrec_Solo() &&
         (unsigned)d3_Time > (unsigned)cm_nStepNextNet && ai_GameState != 0)
       cm_SendTime(&ai_TimeCopyRec);
     if ((mask & 0x10000) == 0 && ai_GameState != 0 &&
@@ -8010,13 +8010,24 @@ l473:
 void sv_UpdateClock(void) {
   int t, h, m;
 
+  /* the port's: single player's one-player turns count the minutes (netrec.h) */
+  if (netrec_Solo())
+    return;
   if ((ai_TimeCopyRec.hour >= 0x17 || ai_Time_rec.hour >= 0x17) &&
       (ai_GameFlags & GAME_TUTORIAL) == 0)
     return;
-  t = (int)(((float)ai_OptionSpeed * 0.00625f + 0.5) * main_ClockScale);
+  t = sv_ClockSeconds();
   h = t / 3600;
   m = (t - h * 3600) / 60;
   gm_AddTime(&ai_TimeCopyRec, h, m, t - (m + h * 60) * 60);
+}
+
+int sv_ClockSeconds(void) { return (int)(((float)ai_OptionSpeed * 0.00625f + 0.5) * main_ClockScale); }
+
+int sv_ClockRunning(void) {
+  if (tb_IsFunctionOff(sv_UpdateClock))
+    return 0;
+  return ai_Time_rec.hour < 0x17 || (ai_GameFlags & GAME_TUTORIAL) != 0;
 }
 
 int sv_BarX[3] = {

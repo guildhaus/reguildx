@@ -1,0 +1,11 @@
+# the test player of an unattended single player game (docs/zig-server.md, the fixed sim tick, step 7), from the run
+# directory zig-out/run:
+# reguildx.exe DIRECTWINDOW MINIMIZED MULTI DIRECTSTART AUTOPLAY NOSOUND NETTRACE NETSUM=sp TESTPLAYER=../../tests/testplay/sp.txt TIMESCALE=10 NODRAW=3
+# then DIRECTLOAD=QUICKSAVE in place of DIRECTSTART loads the quicksave of 10:00. No netsim checks it: the trace
+# (nettrace-<pid>.log) has each line's pcmd: outcome, and the quicksave's file is Resources/gamedata/saves/QUICKSAVE.SAV.
+# 4.0 is the player's residence; a quicksave of single player answers no message (none).
+year 0 07:00 WAGE 4.0 130 expect applied
+year 0 09:00 TREATMENT 4.0 2 expect applied
+year 0 10:00 QUICKSAVE expect issued
+year 0 12:00 WAGE 4.0 110 expect applied
+year 1 07:00 WAGE 4.0 120 expect applied

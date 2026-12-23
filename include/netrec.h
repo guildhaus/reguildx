@@ -97,9 +97,25 @@ int netrec_Budgeted(void);
    carry ticks without a minute (CMSYS_TURN_IDLE). The budget begins used up: the first sync's TURN_DONE tells the
    server, which sends the first turn once every game has sent it; the lobby and the loading lie before, outside */
 void netrec_EnterTurns(void);
+/* The port's single player in turns (docs/zig-server.md, the fixed sim tick, step 7), unless NOLOCKSTEP: from
+   netrec_EnterTurns to netrec_LeaveTurns a game without a connection runs the network's path with turns of its own.
+   The time base is the game thread's budget, as a LOCKSTEP game's; the turn used up, the next one is put into the
+   receive list at once, behind the sends made so far (offline they go straight into it), and carries the ticks the
+   timer counted beyond the last (paced; UNPACED one), so a message runs at the next frame's turn. A game minute
+   (CMMSG_TIME, made into the next minute of the clock when it runs) goes before the turn that starts it: the clock's
+   ticks count towards it at the speed of each (sv_ClockSeconds), not while paused (tb_Paused stops d3_Time) nor
+   while the clock is switched off or the day is at its end (sv_ClockRunning); a turn ends where its minute does.
+   Unlike a network game's, a poll takes the timer's ticks too (its steps run at the next frame): no other machine
+   waits for this one, and the turns come without a wait.
+   Nonzero while it runs: sv_UpdateClock and sv_RunFrame's own time sends stand */
+int netrec_Solo(void);
+/* the game ends (main_EndGame): single player's time base goes back to the timer */
+void netrec_LeaveTurns(void);
+/* single player in turns: the message layer polls (cm_ReceiveMessages without a connection) */
+void netrec_SoloPoll(void);
 /* nonzero while a tick runs its simulation step (tb_Run): in a LOCKSTEP game from the connection on only inside the
    turns, where every machine takes the same ticks (the lobby and the loading take each machine's own timer's);
-   otherwise (single player, NOLOCKSTEP, before the connection) at every tick */
+   otherwise (single player, in its own turns or under NOLOCKSTEP; NOLOCKSTEP; before the connection) at every tick */
 int netrec_SimTicks(void);
 
 /* The port's detector of the polls without a frame (docs/zig-server.md, the fixed sim tick, step 2): a poll inside
@@ -134,8 +150,9 @@ extern const char *netrec_Site;
 /* cm_ExecCommands reaches the received message m: nonzero holds it and the ones after it, until the budget is used
    up and the next turn is received behind it */
 int netrec_Held(const void *m);
-/* cm_ExecCommands runs the received message m: a turn adds its ticks to the budget */
-void netrec_Run(const void *m);
+/* cm_ExecCommands runs the received message m: a turn adds its ticks to the budget; single player's minute gets
+   its time */
+void netrec_Run(void *m);
 /* nonzero while a record, a replay or an UNPACED game runs the time base (from the connection on): the window's
    input is left out (a paced LOCKSTEP game is played: its input leaves the machine as messages only) */
 int netrec_InputOff(void);

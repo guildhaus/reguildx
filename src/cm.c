@@ -681,7 +681,8 @@ int(cm_ReceiveMessages)(void) {
       net_Conn_rec.rx = (NETPKT *)&cm_RecvMsg;
       net_Recv();
     } while (net_Conn_rec.rx == 0);
-  }
+  } else
+    netrec_SoloPoll(); /* the port's single player in turns (netrec.h) */
   return 0;
 }
 /* 0x4c4030, waits up to timeout ms for a message of type type */

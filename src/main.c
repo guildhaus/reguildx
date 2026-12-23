@@ -3223,7 +3223,7 @@ void main_StartGame(void) {
   ai_LeaveGame = 0;
   main_GameEnded = 0;
   cm_SpeedLevel = 2;
-  tb_OpenFunction(sv_UpdateClock, 0x47);
+  tb_OpenFunction(sv_UpdateClock, SV_CLOCK_TICKS);
   tb_SetFunctionOff(sv_UpdateClock, 1);
   he_AgeCarryRecs();
   gv_ClearCrimes();
@@ -3260,6 +3260,7 @@ void main_StartGame(void) {
 void main_EndGame(void) {
   int i;
 
+  netrec_LeaveTurns(); /* the port's single player in turns (netrec.h) */
   sv_ClearNamePlates();
   d2_CopyCaption("");
   sv_SetStatusText("");
@@ -5106,7 +5107,7 @@ void main_GameLoop(int ctl) {
     cm_SendLongMessage(&m.msg);
   }
   /* the port's LOCKSTEP: the town is loaded; from here on the game runs in the server's turns, the start and the day
-     ends too (docs/zig-server.md, the fixed sim tick, step 5b) */
+     ends too (docs/zig-server.md, the fixed sim tick, step 5b); single player in turns of its own (step 7) */
   netrec_EnterTurns();
   /* the rounds */
   while (ai_GameOver == 0 && (iv = sv_RunFrame(main_GameLoop, 0x20007)) != 0 &&
@@ -5356,6 +5357,8 @@ void main_PlayOutro(void) {
   if (main_MoviesOpen == 0)
     mov_Exit();
 }
+static char main_DirectLoad[MAX_PATH]; /* the port's DIRECTLOAD=: the save's path, empty without it */
+
 /* the port's: the value of the argument name (IP=, PORT=) written without quotes, up to the next space, into out (at
    most size - 1 characters); 1 when cmd has it. A launcher that escapes quotes (zig build run turns IP="x" into
    IP=\"x\") can pass it this way. The name must start the command line or follow a space. */
@@ -5558,6 +5561,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
     tp_SetupsOn = 1;
   if (strstr(cmd, "DIRECTSTART") != 0 && net == 0)
     main_DirectStart = 1;
+  /* the port's DIRECTLOAD=<name>: as DIRECTSTART, the single player save Gamedata\Saves\<name>.SAV loaded as the
+     load window loads it (a test of a load without the menus) */
+  if (main_UnquotedArg(cmd, "DIRECTLOAD=", num, sizeof(num)) && net == 0) {
+    snprintf(main_DirectLoad, sizeof(main_DirectLoad), "Gamedata\\Saves\\%s.SAV", num);
+    main_DirectStart = 1;
+  }
   /* the port's MULTI: no single instance check, so that a host and its clients can run on one PC (network tests) */
   if (strstr(cmd, "MULTI") == 0 && main_CreateMutex(&mutex) != 0)
     exit(1);
@@ -5598,6 +5607,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
         main_ScreenRestart = 0;
         sv_PumpMessages();
       }
+    } else if (main_DirectLoad[0] != 0) {
+      strcpy(main_NetSaveName_str, main_DirectLoad);
+      ai_GameFlags = (GAME_LOADED | GAME_SINGLE);
     } else if (main_DirectStart != 0) {
       k = 0x38;
       if (main_JobName[0] != 0) {

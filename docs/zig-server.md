@@ -659,6 +659,57 @@ with the same --seed differ from the first minute (the start makes other ids).
      message handlers gv_ExtendGrave / gv_SetGraveHolder skip on the owner's machine (`ai_PlayerChar`) and pay in the
      receiving machine's currency. Decided (2026-12-23): fix all three.
 7. Single player's minute in the tick.
+   7 done, with the order's item 3 in part (single player in turns; not yet on the session core): from the town loaded
+   (main_GameLoop's netrec_EnterTurns) to the game's end (main_EndGame, netrec.c `netrec_LeaveTurns`), a single
+   player game runs the network game's path with turns of its own, unless `NOLOCKSTEP` (then its old clock, as
+   before). Decided (2026-12-23, for a playable result soon): the turns are made in netrec.c, not by the session core
+   in process. The core's protocol (the hello, the lobby, the upload, the ready gate, the SYNC barrier, the day end's
+   master, the speed levels) is a network game's, and the game would have to run online for it, which switches some
+   34 offline branches (`NET_ONLINE()`: the pause, the menus' pause, the save, the day end's question, the speed
+   slider): player-visible. What single player shares now is the game's half: the budget of ticks, the hold
+   (`netrec_Held` / `netrec_Run`), `CMSYS_TURN`, the minute's `CMMSG_TIME` through cm_ExTime, the frames' waits
+   (cm_AwaitSlot draws frames inside the turns), the per-tick steps.
+   - The turns (netrec.c `nr_SoloTurns`): the turn used up (a sync's `nr_TurnDone`), the next one goes into the
+     receive list at once, behind the sends made so far (`cm_FlushSendQueue`: offline they go straight into the
+     receive list), as the server's would after a `TURN_DONE`. Paced it carries the ticks the timer counted beyond
+     the last turn (the frame's cap at most; 0 above 71 frames a second), so a message runs at the next frame's turn,
+     as the original ran it at its next frame; `UNPACED` one tick.
+   - The minute: the clock's ticks (d3_Time moving, so not while paused, and only while sv.c `sv_ClockRunning`: the
+     clock function on, before 23:00 or in the tutorial) count at the speed of each tick (`sv_ClockSeconds`,
+     sv_UpdateClock's step: `(speed * 0.00625 + 0.5) * main_ClockScale` game seconds per `SV_CLOCK_TICKS` ticks), so
+     a minute takes the wall time it took and a speed change (the keys, the options, the advance to the day end)
+     acts at once. A turn ends where its minute does; the next starts with the minute's `CMMSG_TIME`, made into the
+     clock's next minute when it runs (`netrec_Run`), so a `CMSYS_CLOCK` or the night's times before it are kept.
+     sv_UpdateClock and sv_RunFrame's own time send stand meanwhile (`netrec_Solo`).
+   - A poll (cm_ReceiveMessages without a connection, `netrec_SoloPoll`) takes the timer's ticks too and makes the
+     next turn, its steps owed to the next frame as before: no other machine waits, so the offline loops that poll
+     for their own message (the day's first clock, the night's times in main_GameLoop) go on as they did; the
+     detector of the polls without a frame is off.
+   - The pause (tb_Paused: the options menu, ai_PauseGame, the focus, the events' and the tutorial's pauses) runs
+     no steps and counts no minute; the turns go on, their ticks move tb_Calls (the 2D fades, the key repeat), and
+     messages sent while paused run at them.
+   - Test words: `DIRECTLOAD=<name>` (main.c) loads Gamedata\Saves\<name>.SAV as the load window does, without the
+     menus (a test of a load, as DIRECTSTART of a new game); the test player's QUICKSAVE saves a single player game
+     (testplay.c tp_Quicksave). An unattended single player game, from zig-out/run:
+     `reguildx.exe DIRECTWINDOW MINIMIZED MULTI DIRECTSTART AUTOPLAY NOSOUND NETTRACE NETSUM=sp
+     TESTPLAYER=../../tests/testplay/sp.txt TIMESCALE=10 NODRAW=3` (its log SP-p0.log, a line per minute; the trace
+     nettrace-<pid>.log), then `DIRECTLOAD=QUICKSAVE` in place of DIRECTSTART; it runs until stopped.
+   Player-visible: an input runs at the next frame's turn, as before (the test player's commands applied 3 to 8 ms
+   after their issue at TIMESCALE 10); a minute's step runs once per game minute (the original's ran once per clock
+   update, about a second of wall time, which moved the clock 50 to 150 game seconds by the speed, a minute and 40
+   at the default 80); the seconds of the clock stay 0; the master's day steps wait a turn each instead of a tenth of
+   a second (main_DayStep), so the day end is shorter; the animals and the cannon balls step at the day end too
+   (sv_SimTick's gate, netrec_Budgeted); after a stall longer than NR_CATCHUP_MS the clock does not catch up the
+   time lost (the original's timer count did, up to 8 ticks a frame); messages run while paused (above).
+   Measured (DIRECTSTART AUTOPLAY, TIMESCALE=10, speed 80): 16.9 game minutes a second (the formula's 596 ms a
+   minute at TIMESCALE 1), through the day end into the next day; the quicksave written at 10:00 and loaded by
+   DIRECTLOAD, which ran on from 10:01 through its day end. The old path (HEAD, the same words) stands at year 1
+   06:00 in two runs (unattended, older than this step; not traced); in turns it goes on. The scripted network run
+   agrees (2873 minutes, every message relayed, 89 + 37 lines as expected, no detector site); paced with
+   `--frame-sleep 1=30` (1500 minutes): agrees in all 1473 minutes, no detector site.
+   Left: the session core in process (the order's item 3: the ordering and the record and replay shared with a
+   network game, a replay of single player); the turns are not recorded; hotseat not tried; the old path and the
+   offline branches stay until item 4.
 8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.
 
 Done when, within a paced run whose machines draw at different frame rates, the netsum logs agree, positions

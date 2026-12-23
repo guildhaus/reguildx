@@ -238,6 +238,13 @@ int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
 /* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
 void sv_SimTick(void);
 void sv_UpdateClock(void);                                      /* 0x5315c0 */
+/* the ticks between two of single player's clock updates (main_StartGame's tb_OpenFunction of sv_UpdateClock) */
+#define SV_CLOCK_TICKS 0x47
+/* the port's: the game seconds one clock update adds at the current speed (sv_UpdateClock's step) */
+int sv_ClockSeconds(void);
+/* the port's: nonzero while single player's clock runs (sv_UpdateClock switched on, before 23:00 but in the
+   tutorial); netrec.c's one-player turns count the minutes by it */
+int sv_ClockRunning(void);
 
 extern const int sv_PhaseMinutes[24]; /* 0x5eeab8 */
 extern int d2_PointerObj;             /* 0x5fe710 */
