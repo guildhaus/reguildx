@@ -13,9 +13,10 @@
 # type's limit (3 of 4), its second at it (2 of 2) and a capacity of 1 of 3: one slot of the first row is bought, then
 # none, the order bringing it to the limit; the capacity's upgrade is bought once, not while it runs. Only the host
 # may quicksave. The courtship list's second candidate is courted.
-# The setups (TESTSETUP): level 3 brings the insult order and the office application. The insult goes to player 0 (the
-# first player character), a human, who answers with no duel: a computer's duel, a scene party with player 1 alone,
-# stops the lockstep run at its sync (sv_SyncText). Then the player is in a quarrel and the panel no longer offers it.
+# The setups (TESTSETUP): level 3 brings the insult order and the office application. The insult goes to the second
+# player character, a computer, who answers the next morning with a duel: a scene party with player 1 its only human
+# member, whose sync player 0 answers once a turn ran the party's notice (cmscene.c cm_RunSceneParty). Then the player
+# is in a quarrel and the panel no longer offers it.
 # The application waits for player 0's dismissal of 09:40, which opens an office of the first level; one applies once.
 year 0 06:45 PATROL 41.0 0 2 expect refused NotOwner
 year 0 06:47 PATROLON 41.0 0 0 expect refused NotOwner
@@ -44,8 +45,8 @@ year 1 07:30 TREATMENT 4.0 3 expect applied
 year 1 08:30 NAME 4.0 "" expect applied
 year 1 09:10 LEVEL 3 expect applied
 year 1 09:12 POINTS 50 expect applied
-year 1 09:15 INSULT 0 expect issued
-year 1 09:20 INSULT 0 expect skipped
+year 1 09:15 INSULT 1 expect issued
+year 1 09:20 INSULT 1 expect skipped
 year 1 09:50 APPLYOFFICE 0 expect issued
 year 1 09:55 APPLYOFFICE 0 expect skipped
 year 2 14:46 STOCK 14.2 100 expect refused NotOwner

@@ -544,8 +544,13 @@ pub const Session = struct {
         }
         try s.receiveAll();
         try s.relay();
-        // a sync still held (or released only at the next step) keeps the clock, as the wall clock's wait does
-        if (s.lockstep and s.ready and !s.anyConn("sync", true) and !s.anyConn("turn_done", false) and
+        // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is released
+        // before the next turn. One still waiting for a sync does not: a game runs messages only at turns, and the
+        // missing sync can be the answer to one (the non-member's to a scene party's notice, cmscene.c
+        // cm_RunSceneParty, sv.c sv_RunFrame), which would wait for a turn the barrier withholds. The C's wall clock
+        // stood for any held sync, its games ran messages as they came.
+        const complete = s.anyConn("sync", true) and !s.anyConn("sync", false);
+        if (s.lockstep and s.ready and !complete and !s.anyConn("turn_done", false) and
             (!s.paced or s.next_clock <= now))
         {
             if (s.minute.sent < s.minute.turns) try s.turn() else try s.tick(now);
@@ -1900,24 +1905,50 @@ test "LOCKSTEP (UNPACED): a minute's ticks spread over its turns, the remainder 
     }
 }
 
-test "LOCKSTEP (UNPACED): a held SYNC keeps the clock until after its release" {
+test "LOCKSTEP (UNPACED): a complete SYNC barrier keeps the clock until its release, before the turn" {
     var t = try Test.init(2);
     defer t.deinit();
     t.s.lockstep = true;
     t.s.paced = false;
     try t.running(2);
+    try t.send(0, sysMsg(.sync, 0));
+    try t.send(1, sysMsg(.sync, 0));
     try t.send(0, sysMsg(.turn_done, 0));
     try t.send(1, sysMsg(.turn_done, 0));
-    try t.send(0, sysMsg(.sync, 0));
-    try t.step();
-    try t.nothing(0);
-    try t.send(1, sysMsg(.sync, 0));
     try t.step();
     try t.nothing(0);
     try t.step();
     try testing.expectEqual(@backingInt(frame.Sys.sync), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
     _ = try t.nextTurn(0);
     try t.nothing(0);
+}
+
+test "LOCKSTEP (UNPACED): a SYNC barrier still waiting keeps no turn: the missing sync may need one" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.lockstep = true;
+    t.s.paced = false;
+    try t.running(2);
+    // game 0 waits at a scene party's sync; game 1 answers its notice only once a turn ran it
+    try t.send(0, client(.chat));
+    try t.send(0, sysMsg(.sync, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    _ = try t.next(1, .chat);
+    _ = try t.nextTurn(1);
+    _ = try t.next(0, .chat);
+    _ = try t.nextTurn(0);
+    try t.send(1, sysMsg(.sync, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    try t.nothing(0);
+    try t.step();
+    try testing.expectEqual(@backingInt(frame.Sys.sync), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    _ = try t.nextTurn(0);
+    try testing.expectEqual(@backingInt(frame.Sys.sync), (try t.next(1, .sys)).peek(frame.SysMsg).kind);
+    _ = try t.nextTurn(1);
 }
 
 test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed connection holds nothing" {

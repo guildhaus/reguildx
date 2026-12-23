@@ -142,7 +142,12 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   schedule while on time; a minute that starts a whole minute late (a machine kept it) is not caught up, it starts
   then. Unpaced, the turns come as fast as the games acknowledge them. The acknowledgement is consumed, never
   relayed; it is noted when the relay reaches it, so a held group delays it as it delays the messages before it. A
-  turn waits while any SYNC is held, and comes at the end of the step, after that step's relay. The day end's minute
+  turn waits while a SYNC barrier is complete (every connection's sync in, released at the next step, so before the
+  turn), not while it still waits for a sync: a game runs messages only at turns, and the missing sync can be a
+  game's answer to one (a scene party's non-member answers its notice, cmscene.c cm_RunSceneParty, by sv_RunFrame's
+  sv_BroadcastText), which would otherwise wait for a turn the barrier withholds. The C's clock stood for any held
+  sync, as its games ran messages on arrival; now the clock runs on for the one to three turns such a barrier waits.
+  A turn comes at the end of the step, after that step's relay. The day end's minute
   (its `CMMSG_TIME`, then `CMSYS_DAY_END`) has no turn; the ready gate (the start, the day end) ticks as before,
   without acknowledgements, and sends the first turn.
 - **The game's time base** is netrec's from the connection on to its close (net_Close, netrec_Closed): its clocked
@@ -316,7 +321,10 @@ with the same --seed differ from the first minute (the start makes other ids).
    only under TESTSETUP, which netsim gives every game) and the dialog commands DIVORCE, MEDICUS, INSULT, EMBEZZLE,
    DEPOSE, APPLYOFFICE, DISMISS through their windows' extracted button code (lcamt.c, townwin.c, trialwin.c lc_*);
    the scripted run's detector lists their waits, the deposition's council session runs the next morning. A
-   computer's duel (an insult's answer, a scene party with one human member) stops the lockstep run at its sync.
+   computer's duel (an insult's answer, a scene party with one human member) stopped the lockstep run at its sync:
+   the server withheld the turns while a sync was held, the other machine answered it only once a turn ran the
+   party's notice. Fixed: only a complete barrier withholds the turn (above, the lockstep clock); the scripted run's
+   duel (INSULT on a computer) runs its scene party four times, each sync answered within some 30 ms.
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().
