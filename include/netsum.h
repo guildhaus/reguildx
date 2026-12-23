@@ -8,8 +8,9 @@
      NETSUMDETAIL      also <prefix>-p<player>.detail: per game minute the fields that changed, by entry
                        ("year <y> <hh>:<mm> <table> <index> name=value ...", a local field as ~name=value, "-" for an
                        entry no longer in use; tables: time, c characters, b buildings, o offices, p player records,
-                       g the id counters and the simulation's generator, pos the scene bodies' places: the
-                       characters' by their index, then the carts' by objId)
+                       g the id counters and the simulation's generator, pos the places of the bodies in the town
+                       (inside the buildings they are each machine's display): the characters' by their index,
+                       then the carts' by objId)
 
    tools/netsum_diff.zig compares the logs of the machines of one game (zig build netsum-diff -- <log> <log> ...).
 

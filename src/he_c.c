@@ -1079,24 +1079,39 @@ char he_CollectTransporter(D3OBJECT *o, void *ctx) {
    0x5551c0, list); the object's sibling list is cleared during the walk unless its state bit 1 is set) and
    returns a random one of them, 0 when the list is empty */
 
-struct D3OBJECT *he_RandomTransporter(struct D3OBJECT *obj) {
-  HETRANSPORTERS list;
-  D3OBJECT *o = obj;
+static void he_CollectTransporters(D3OBJECT *o, HETRANSPORTERS *list) {
   D3OBJECT *save;
 
-  memset(&list, 0, sizeof(list));
-  list.n = 0;
+  memset(list, 0, sizeof(*list));
+  list->n = 0;
   if (o != 0 && (o->state & 1) == 0) {
     save = o->next;
     o->next = 0;
-    d3_ForEachObject(d3_DefaultScene, o, 0x100, he_CollectTransporter, &list);
+    d3_ForEachObject(d3_DefaultScene, o, 0x100, he_CollectTransporter, list);
     o->next = save;
   } else {
-    d3_ForEachObject(d3_DefaultScene, o, 0x100, he_CollectTransporter, &list);
+    d3_ForEachObject(d3_DefaultScene, o, 0x100, he_CollectTransporter, list);
   }
+}
+
+struct D3OBJECT *he_RandomTransporter(struct D3OBJECT *obj) {
+  HETRANSPORTERS list;
+
+  he_CollectTransporters(obj, &list);
   if (list.n == 0)
     return 0;
   return list.obj[util_Random(list.n)];
+}
+
+/* the port's: he_RandomTransporter for a message handler, which every machine runs: the pick sets the goal cell of
+   a shared walk, so it draws from the simulation's generator (simrng.h), not the machine's own rand() */
+struct D3OBJECT *he_SharedTransporter(struct D3OBJECT *obj) {
+  HETRANSPORTERS list;
+
+  he_CollectTransporters(obj, &list);
+  if (list.n == 0)
+    return 0;
+  return list.obj[simrng_Random((unsigned short)list.n)];
 }
 /* 0x5552c0, sets the speed factor (+0x1a0 of the record at +0x3b of `p`) from the event's value +0xc0: * the first constant when 0x76061c points to a value above 100, else * the second when 0x760618 points above 200, else unchanged; a second stage (+0xf1 == 2) multiplies it once more */
 

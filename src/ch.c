@@ -45,6 +45,18 @@ char ch_ShadowEnabled = 1; /* 0x5f122c */
 char ch_StepSample[0x60] =
     "normal_s"; /* 0x5f1230, the step sound sample name (a buffer: chc.c SetCharacterStepSample and lc.c strcpy into it) */
 float cm_SpeedFactor = 1.0f; /* 0x5f1290, 1.0 */
+/* the port's: the original's cutscene set cm_SpeedFactor to 0.6 on the machines that show it, which slowed every
+   walk there, the town's too; the town's walks are every machine's (docs/zig-server.md, the fixed sim tick), so the
+   cutscene's factor slows only the bodies outside the town (its scene's), 0 while no cutscene runs */
+float ch_SceneSpeedFactor = 0.0f;
+
+int ch_InTown(const CHARACTER *ch) { return ch->scene == &d3_Scenes_afa5[D3_DEFAULT_SCENE]; }
+
+float ch_WalkSpeedFactor(const CHARACTER *ch) {
+  if (ch_SceneSpeedFactor != 0.0f && !ch_InTown(ch))
+    return ch_SceneSpeedFactor;
+  return cm_SpeedFactor;
+}
 int ch_CurrentGroup =
     -1; /* 0x5f1294, the group of the building the player is in; -1 = none */
 int ch_CurrentScriptGroup =
@@ -1553,10 +1565,48 @@ int ch_SetGroundDiamond(int x, int z, unsigned char scene, int type, int r) {
     ch_DirtyZ1 = z + r + 1;
   return 1;
 }
-/* 0x405160, a random free map vertex near pos */
+unsigned int ch_TickKey;
 
-int ch_RandomNear(D3VECTOR *pos, D3VECTOR *out) {
-  D3SM *h = d3_DefaultScene->hmap;
+/* lowbias32 (C. Wellons, "Hash function prospector"): a 32-bit integer hash */
+#define CH_MIX_MUL1 0x7feb352du
+#define CH_MIX_MUL2 0x846ca68bu
+#define CH_FNV_BASIS 2166136261u
+#define CH_FNV_PRIME 16777619u
+
+unsigned int ch_Mix(unsigned int h) {
+  h ^= h >> 16;
+  h *= CH_MIX_MUL1;
+  h ^= h >> 15;
+  h *= CH_MIX_MUL2;
+  h ^= h >> 16;
+  return h;
+}
+
+/* the port's: a draw below n for the character's step at this tick, the same on every machine: a hash of its
+   object's name ("sp_<netId>"), the tick (ch_TickKey) and the salt, so neither the order of ch_List, which differs
+   between machines, nor a local draw changes it (docs/zig-server.md, the fixed sim tick) */
+static unsigned short ch_TickRandom(const CHARACTER *ch, unsigned int salt, unsigned short n) {
+  unsigned int h = CH_FNV_BASIS;
+  const char *c;
+
+  if (!n)
+    return 0;
+  for (c = ch->obj->name; *c; c++)
+    h = (h ^ (unsigned char)*c) * CH_FNV_PRIME;
+  return (unsigned short)(ch_Mix(h ^ ch_Mix(ch_TickKey ^ ch_Mix(salt))) % n);
+}
+
+/* the cells a crowded character steps aside by: 0..9 - 4 */
+#define CH_NEAR_SPAN 10
+#define CH_NEAR_BACK 4
+
+/* 0x405160, a random free map vertex near pos. The port's: near the character ch in its own scene's map (the
+   original's was the shown scene's, d3_DefaultScene), by a draw alike on every machine (ch_TickRandom): the
+   original's rand() moved the town's idle characters apart differently on each machine */
+
+int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
+  D3VECTOR *pos = &ch->obj->pos;
+  D3SM *h = ch_GetHMap(ch);
   int x, z;
   float y;
   int nx, nz;
@@ -1564,8 +1614,8 @@ int ch_RandomNear(D3VECTOR *pos, D3VECTOR *out) {
   if (!h)
     return 0;
   d3_GetHeightAt(h, pos, &x, &z, &y);
-  nx = util_Random(10) - 4 + x;
-  nz = util_Random(10) - 4 + z;
+  nx = ch_TickRandom(ch, 0, CH_NEAR_SPAN) - CH_NEAR_BACK + x;
+  nz = ch_TickRandom(ch, 1, CH_NEAR_SPAN) - CH_NEAR_BACK + z;
   if (h->size - 2 < nx)
     nx = h->size - 2;
   if (nx < 2)
@@ -1580,25 +1630,54 @@ int ch_RandomNear(D3VECTOR *pos, D3VECTOR *out) {
     d3sm_GetVertex(h, x, z, out);
   return 1;
 }
+/* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), ties by slot, rebuilt by
+   ch_Update for its step. A machine gives a new character the first free slot, and its own characters (the
+   animals, a cutscene's) take slots too, so the slots of the shared ones come in another order on each machine;
+   a character's step reads the steps of those before it (their walks, contacts and waits), and the neighbours
+   (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on every machine */
+static int ch_Order[CH_MAX];
+static int ch_NOrder;
+
+static int ch_OrderCmp(const void *a, const void *b) {
+  int i = *(const int *)a, j = *(const int *)b;
+  int r = strcmp(ch_List[i]->obj->name, ch_List[j]->obj->name);
+
+  return r != 0 ? r : i - j;
+}
+
+static void ch_SortOrder(void) {
+  int i;
+
+  ch_NOrder = 0;
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i])
+      ch_Order[ch_NOrder++] = i;
+  qsort(ch_Order, ch_NOrder, sizeof(ch_Order[0]), ch_OrderCmp);
+}
+
+/* the port's: whether the walks step around o. The original took the characters whose body or low-poly body was
+   shown, which the camera's distance (ch_UpdateLowPoly) and the group on screen decide on each machine; the
+   shared walks take the ones not hidden (ch_SetVisible), as a near camera shows them */
+static int ch_Obstacle(const CHARACTER *o) { return !o->flags.hidden; }
+
 /* 0x405260, up to 16 other characters of the same scene within dist of ch */
 
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist) {
-  int i, n = 0;
+  int k, n = 0;
   CHARACTER *o;
 
-  for (i = 0; i < CH_MAX; i++) {
+  for (k = 0; k < ch_NOrder; k++) {
     if (n >= 16)
       break;
-    o = ch_List[i];
+    o = ch_List[ch_Order[k]];
     if (o && ch != o && ch->scene == o->scene && ch->group == o->group &&
-        (!CH_ACTIONS(o) || CH_ACTIONS(o)->type != '-') &&
-        (o->obj->type != 1 || o->lowPolyBody && o->lowPolyBody->type != 1) &&
+        (!CH_ACTIONS(o) || CH_ACTIONS(o)->type != '-') && ch_Obstacle(o) &&
         d3_VecEqual(&ch->obj->pos, &o->obj->pos, dist))
-      out[n++] = ch_List[i];
+      out[n++] = o;
   }
   return n;
 }
-/* 0x405310, per frame: runs the characters' actions */
+/* 0x405310, per frame: runs the characters' actions (the port's: per tick, in ch_Order's order) */
 
 int ch_Update(void) {
   int i;
@@ -1608,7 +1687,7 @@ int ch_Update(void) {
   float y;
   D3VECTOR4 pos;
   CHARACTER *found[32];
-  int animal;
+  int animal, k;
 
   ch_Time = d3_Time;
   ch_StepSounds = 0;
@@ -1625,7 +1704,9 @@ int ch_Update(void) {
       ch_Saved1 = d3_DefaultScene;
     }
   }
-  for (i = 0; i < CH_MAX; i++) {
+  ch_SortOrder();
+  for (k = 0; k < ch_NOrder; k++) {
+    i = ch_Order[k];
     if (ch_List[i] && !(ch_List[i]->flags.all & 4)) {
       /* the port's: an animal is scenery, its draws follow the frames (anm_Update); on the presentation generator
          they leave the AI's rand() alone (rng.h) */
@@ -1642,14 +1723,16 @@ int ch_Update(void) {
           ch_List[i]->flags.all &= ~0x2000;
         }
         ch_UpdateAction(ch_List[i]);
-      } else if (ch_List[i]->scene == d3_DefaultScene &&
+      } else if ((ch_List[i]->scene == d3_DefaultScene || ch_InTown(ch_List[i])) &&
                  !(ch_List[i]->flags.all & 0x32) &&
                  !(ch_List[i]->flags.all & 0x8000) && !ch_List[i]->transport) {
+        /* the port's: the town's characters whatever scene this machine shows, in their own scene (the original's
+           were the shown scene's only, d3_CurrentScene): the town's walks are every machine's */
         if (ch_FindNear(ch_List[i], found, 20.0f)) {
           h = ch_GetHMap(ch_List[i]);
-          ch_RandomNear(&ch_List[i]->obj->pos, &pos.v);
+          ch_RandomNear(ch_List[i], &pos.v);
           if (d3_GetHeightAt(h, &pos.v, &x, &z, &y))
-            ch_AddAction(ch_List[i], 0x2d, x, z, d3_CurrentScene);
+            ch_AddAction(ch_List[i], 0x2d, x, z, d3t_SceneIndex(ch_List[i]->scene));
         }
       } else
         ch_List[i]->flags.all &= ~8;
@@ -2247,6 +2330,18 @@ D3OBJECT *ch_FindDummy(void) {
     return 0;
   return list.objs[(unsigned short)ch_Random((unsigned short)list.n)];
 }
+
+/* the port's: ch_FindDummy for the character's own walk (ch_ActWalk2RndDummy, queued by message handlers, also
+   to the town), by its tick's draw (ch_TickRandom) instead of this machine's rand() */
+D3OBJECT *ch_FindDummyFor(CHARACTER *ch) {
+  CHOBJLIST list;
+
+  memset(&list, 0, sizeof(list));
+  d3_ForEachObject(d3_DefaultScene, 0, 0x100, (D3OBJECTCB)ch_FindDummyCB, &list);
+  if (!list.n)
+    return 0;
+  return list.objs[ch_TickRandom(ch, 0, (unsigned short)list.n)];
+}
 /* 0x4067f0, action callback: moves the character to scene args[0] (ids args[1], args[2]) */
 
 void ch_ActMove2Universe(CHACTION *a) {
@@ -2547,17 +2642,16 @@ void ch_ActTurn(CHACTION *a) {
 /* 0x407200, up to 16 other characters of the same scene within 300 units of ch */
 
 int ch_FindNear300(CHARACTER *ch, CHARACTER **out) {
-  int i, n = 0;
+  int k, n = 0;
   CHARACTER *o;
 
-  for (i = 0; i < CH_MAX; i++) {
+  for (k = 0; k < ch_NOrder; k++) {
     if (n >= 16)
       break;
-    o = ch_List[i];
-    if (o && ch != o && ch->scene == o->scene && ch->group == o->group &&
-        (o->obj->type != 1 || o->lowPolyBody && o->lowPolyBody->type != 1) &&
+    o = ch_List[ch_Order[k]];
+    if (o && ch != o && ch->scene == o->scene && ch->group == o->group && ch_Obstacle(o) &&
         d3_VecEqual(&ch->obj->pos, &o->obj->pos, 300.0f))
-      out[n++] = ch_List[i];
+      out[n++] = o;
   }
   return n;
 }

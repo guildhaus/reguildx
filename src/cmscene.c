@@ -4542,6 +4542,9 @@ int cm_ResumeSceneChars(void) {
       ch_PauseAnim(*pp, 0);
   }
 }
+/* the original's cm_SpeedFactor while a cutscene runs: its characters walk slowly (ch_SceneSpeedFactor) */
+#define CM_SCENE_SPEED_FACTOR 0.6f
+
 /* 0x4e4060, runs the scene party m, the main function of the cutscenes: clears the scene state cm_SceneState and decides
    whether the scene is only skipped (cm_SkipEvents: flags 2 with no player's character among the members in the local run,
    or 0x4e4870 says so in the net run); unless skipped, fades to "BLACK", keeps the camera, the fog and the dirty rect,
@@ -4563,7 +4566,7 @@ void cm_ExecCutscene(G28REC *m) {
   AICHAR *c;
   unsigned int fl;
 
-  savedSpeed = cm_SpeedFactor;
+  savedSpeed = ch_SceneSpeedFactor;
   savedLowPoly = ch_LowPoly;
   ours = 0;
   shown = 0;
@@ -4634,7 +4637,7 @@ void cm_ExecCutscene(G28REC *m) {
     tb_OpenFunction(cm_SceneTick, 0x46);
     savedFog = d3_FogByDistance;
     d3_FogByDistance = 0;
-    cm_SpeedFactor = 0.6f;
+    ch_SceneSpeedFactor = CM_SCENE_SPEED_FACTOR;
     d3o_FogScale = 1.0f;
     ch_LowPoly = 0;
     d2_SetPointerSprite(0, 0);
@@ -4743,7 +4746,7 @@ void cm_ExecCutscene(G28REC *m) {
     sv_ViewRotEntries.z = rot[2];
     d3_SetFogSet(0, 1, 0);
     d3_FogByDistance = savedFog;
-    cm_SpeedFactor = savedSpeed;
+    ch_SceneSpeedFactor = savedSpeed;
     if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0)
       d3o_FogScale = 1.0 - (ai_GfxFog.word & 0xff) * 0.01;
     init_SetDetailLevel(d3_Terrain, 0);

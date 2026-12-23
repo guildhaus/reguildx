@@ -1869,7 +1869,9 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
 }
 /* 0x524770, 1 when the character g's model stands at the door of the building o: the door ("dummy_TUER" of
    the building's object, else the object itself) is within 750.0 of the model's body and the model is idle (no
-   queued action); or when the model's group is the building's id */
+   queued action); or when the model's group is the building's id. The port's: the distance only in the town, as
+   sv_IsCartAtDoor: a model inside a building stands in that building's own coordinates, and its place there is
+   each machine's display (docs/zig-server.md, the fixed sim tick, step 4) */
 
 int sv_IsAtDoor(AICHAR *g, AIBLD *o) {
   CHARACTER *dst;
@@ -1886,7 +1888,7 @@ int sv_IsAtDoor(AICHAR *g, AIBLD *o) {
     else
       d3_PointToWorld((D3OBJECT *)(o)->object, &((D3OBJECT *)(o)->object)->pos,
                       &pos.v);
-    if (d3_VecEqual(&dst->obj->pos, &pos.v, 750.0f) != 0 && dst->actions == 0)
+    if (ch_InTown(dst) && d3_VecEqual(&dst->obj->pos, &pos.v, 750.0f) != 0 && dst->actions == 0)
       return 1;
   }
   if (dst != 0 && dst->group == o->id)
@@ -7478,6 +7480,21 @@ void sv_SetScreenCenter(unsigned fl) {
    moves none, as the original moved them in sv_RunFrame alone, never while a scene is half loaded */
 static int sv_InFrameSync;
 
+/* the key of the characters' shared draws (ch_TickKey): the game minute and the steps since it began, which inside
+   the turns every machine runs alike from the minute's message on; d3_Time is each machine's own, as the start and
+   the day end tick by its own timer */
+static void sv_NextTickKey(void) {
+  static AITIME minute;
+  static unsigned int steps;
+
+  if (ai_Time_rec.year != minute.year || ai_Time_rec.hour != minute.hour || ai_Time_rec.min != minute.min) {
+    minute = ai_Time_rec;
+    steps = 0;
+  } else
+    steps++;
+  ch_TickKey = ch_Mix(ch_Mix(ch_Mix((unsigned int)minute.year) ^ minute.hour) ^ (unsigned int)minute.min) + steps;
+}
+
 /* the fixed sim tick (docs/zig-server.md): one tick's step. Step 3: the root motion of every scene's objects and
    the characters' actions, which the original ran once per frame by the frame's time and only while the screen
    drew the world (d3_Animate) */
@@ -7489,6 +7506,7 @@ void sv_SimTick(void) {
     /* the walks turn by the time since the last update (chwalk.c): one tick, also after a stretch without steps
        and for each of the steps a poll owed at one d3_Time */
     ch_LastUpdate = d3_Time - 1;
+    sv_NextTickKey();
     ch_UpdatePositions();
     ch_Update();
     ch_SyncObjectOffsets();
@@ -7639,6 +7657,7 @@ l64:
   }
 #ifdef REGUILD_TARGET_tl /* tl:0x51f0ab: the characters before the wind */
   if (sv_CharsOn != 0 && !d3_ObjectsByTick) {
+    sv_NextTickKey();
     ch_UpdatePositions();
     ch_Update();
     ch_SyncObjectOffsets();
@@ -7653,6 +7672,7 @@ l64:
     gv_UpdateEffects();
   }
   if (sv_CharsOn != 0) {
+    sv_NextTickKey();
     ch_UpdatePositions();
     ch_Update();
     ch_SyncObjectOffsets();

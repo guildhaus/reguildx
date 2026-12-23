@@ -107,6 +107,13 @@ extern struct AICHAR
 extern signed char init_BuildingUniverse[0x22]; /* 0x76fa60 */
 extern struct AIOBJ *ai_SceneObject;            /* 0x76fa84 */
 extern signed char init_ObjectUniverse[0x2dc];  /* 0x76faa0 */
+/* the port's: a scene by what it shows, alike on every machine, for messages and the checksum log: a machine
+   reserves the building and object scenes in the order it meets them (d3t_FindFreeScene), so their slots differ */
+#define INIT_SCENE_KEY_NONE (-1)
+#define INIT_SCENE_KEY_BUILDING 0x100 /* + the building kind (init_BuildingUniverse) */
+#define INIT_SCENE_KEY_OBJECT 0x1000  /* + the object prototype (init_ObjectUniverse) */
+int init_SceneKey(int slot);          /* the slot's key: 0 the town, INIT_SCENE_KEY_NONE for another scene */
+int init_SceneSlot(int key);          /* this machine's slot of the key, -1 when it reserved none */
 extern struct SBSAMPLE *init_TownSounds[16];    /* 0x76fd80 */
 extern struct AIBLD *ai_pSceneBldg;          /* 0x76fdc0 */
 extern int ai_NSites;                      /* 0xf812e0 */

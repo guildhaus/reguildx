@@ -500,7 +500,9 @@ int ch_Random(unsigned short n);                       /* 0x404e40 */
 void ch_RestoreGround(struct D3SM *hmap);              /* 0x404ed0 */
 int ch_SetGroundDiamond(int x, int z, unsigned char scene, int type,
                         int r);                              /* 0x404fc0 */
-int ch_RandomNear(D3VECTOR *pos, D3VECTOR *out);             /* 0x405160 */
+int ch_RandomNear(CHARACTER *ch, D3VECTOR *out);             /* 0x405160 (the port's: by the character) */
+extern unsigned int ch_TickKey; /* the port's: the tick's key of the characters' shared draws (sv_SimTick) */
+unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist); /* 0x405260 */
 int ch_Update(void);                                         /* 0x405310 */
 int ch_StopActions(CHARACTER *ch);                           /* 0x405610 */
@@ -550,6 +552,7 @@ typedef struct CHOBJLIST { /* filled by ch_FindDummyCB */
 } CHOBJLIST;
 char ch_FindDummyCB(D3OBJECT *obj, CHOBJLIST *list); /* 0x406340 */
 D3OBJECT *ch_FindDummy(void);                        /* 0x406790 */
+D3OBJECT *ch_FindDummyFor(CHARACTER *ch); /* the port's: ch_FindDummy by a draw alike on every machine */
 void ch_ActMove2Universe(CHACTION *a);               /* 0x4067f0 */
 int ch_FollowGround(CHACTION *a);                    /* 0x406a70 */
 
@@ -630,6 +633,11 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h); /* 0x408cb0 */
 int ch_NextWaypoint(CHACTION *a, D3SM *h);  /* 0x408e60 */
 void ch_WalkRotate(CHACTION *a);            /* 0x4093d0 */
 extern float cm_SpeedFactor;                /* 0x5f1290, 1.0 */
+extern float ch_SceneSpeedFactor;           /* the port's: a running cutscene's walk speed factor, 0 for none */
+float ch_WalkSpeedFactor(const CHARACTER *ch); /* the port's: cm_SpeedFactor, or the cutscene's off the town */
+/* the port's: the character is in the town's scene, whose walks every machine steps alike (docs/zig-server.md, the
+   fixed sim tick); the other scenes are each machine's display */
+int ch_InTown(const CHARACTER *ch);
 void ch_ActWalk(CHACTION *a);               /* 0x4097d0, action 0x2d */
 void ch_ActWalkCells(CHACTION *a);          /* 0x409bd0, action 0x3a */
 

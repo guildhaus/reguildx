@@ -25,7 +25,6 @@
 #include "ch.h"
 #include "cm.h"
 #include "f3gm.h"
-#include "f3init.h" /* init_BuildingUniverse, init_ObjectUniverse */
 #include "net.h"
 #include "rng.h"
 #include "simrng.h"
@@ -344,13 +343,6 @@ static void ns_GlobRow(NSROW *r) {
 #define NS_POS_STEPS 64.0f
 /* the carts the pos table has room for, after the characters, in the order of their objId */
 #define NS_MAX_CARTS 256
-#define NS_NO_SCENE (-1)
-/* a scene by what it shows: a machine reserves the building and object scenes in the order it meets them
-   (d3t_FindFreeScene), so their indices differ between machines by design */
-#define NS_SCENE_BUILDING 0x100  /* + the building kind (init_BuildingUniverse) */
-#define NS_SCENE_OBJECT 0x1000   /* + the object prototype (init_ObjectUniverse) */
-#define NS_SCENE_OTHER 0x10000   /* + the name's hash (a cutscene's, a fight's scene) */
-#define NS_SCENE_HASH_MASK 0xffff
 
 static AIOBJ *ns_Carts[NS_MAX_CARTS];
 static int ns_NCarts;
@@ -376,34 +368,13 @@ static void ns_CollectCarts(void) {
   qsort(ns_Carts, ns_NCarts, sizeof(ns_Carts[0]), ns_CartOrder);
 }
 
-static int ns_SceneId(const D3SCENE *sc) {
-  int i, k;
-  unsigned int h = 0;
-  const char *c;
-
-  if (sc < d3_Scenes_afa5 || sc >= d3_Scenes_afa5 + D3_MAX_SCENES)
-    return NS_NO_SCENE;
-  i = (int)(sc - d3_Scenes_afa5);
-  if (i == 0)
-    return 0;
-  for (k = 0; k < (int)sizeof(init_BuildingUniverse); k++)
-    if (init_BuildingUniverse[k] == i)
-      return NS_SCENE_BUILDING + k;
-  for (k = 0; k < (int)sizeof(init_ObjectUniverse); k++)
-    if (init_ObjectUniverse[k] == i)
-      return NS_SCENE_OBJECT + k;
-  for (c = sc->name; *c != 0; c++)
-    h = h * 31 + (unsigned char)*c;
-  return NS_SCENE_OTHER + (int)(h & NS_SCENE_HASH_MASK);
-}
-
-/* a scene character's place: 0 without a body */
+/* a scene character's place in the town: 0 without a body there. A place inside a building is each machine's own
+   display (docs/zig-server.md, the fixed sim tick, step 4): a machine loads an interior only while it shows it */
 static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o;
 
-  if (ch == 0 || (o = ch->obj) == 0)
+  if (ch == 0 || (o = ch->obj) == 0 || !ch_InTown(ch))
     return 0;
-  ns_Int(r, "scene", ns_SceneId(ch->scene));
   ns_Int(r, "x", ns_Step(o->pos.x));
   ns_Int(r, "y", ns_Step(o->pos.y));
   ns_Int(r, "z", ns_Step(o->pos.z));

@@ -390,6 +390,34 @@ with the same --seed differ from the first minute (the start makes other ids).
    where shown): no shared logic may depend on them, and the position check covers the town only.
    Split: 4a the shared walks' local inputs (the cutscene's speed factor, ch_RandomNear, the cart goal, the shown-body
    test, scene indices in messages, pos for the town only); 4b the animals shared.
+   4a done: the cart's goal in the shared handler cm.c `cm_ExChrGotoBuilding` by the shared generator (he_c.c
+   `he_SharedTransporter`, simrng; the active copy's `he_TransportStadtStadt` keeps rand()); the cutscene's 0.6 slows
+   only the bodies outside the town (ch.c `ch_SceneSpeedFactor`, `ch_WalkSpeedFactor`), the town's walks keep the
+   shared speed level (sv_AdvanceGame's 4.9375 is single player's only); `ch_RandomNear` and the walk to a random
+   dummy (`ch_FindDummyFor`, action 0x39, queued by handlers also into the town) draw by a hash of the character's
+   name and the tick (`ch_TickKey`: the game minute and the steps since its message, sv.c `sv_NextTickKey`), and the
+   idle characters of the town step aside whatever scene the machine shows; the walks step around the characters
+   not hidden (`ch_Obstacle`), not by the body the camera's distance shows; `ch_Update` steps the characters, and
+   `ch_FindNear` / `ch_FindNear300` take their neighbours, in the order of their names (`ch_Order`): the shared
+   characters' slots in ch_List come in another order on each machine from year 0 11:00 on in the scripted run, and
+   a step reads the steps before it; a town character's fade (action 0x38) lasts its 50 ticks whatever the machine
+   shows (it ended at once where another group was current); the walk message names its scene by a key alike on
+   every machine (f3init.c `init_SceneKey` / `init_SceneSlot`; the only message field holding a scene slot,
+   cm_SendChrWalkTo's); pos holds the bodies in the town only, and sv.c `sv_IsAtDoor` measures the distance only
+   there (as sv_IsCartAtDoor). Shared code that still reads positions (left to its steps): the fights (cmorders.c,
+   cmfight.c, cm.c cm_PlaceFighter), he_c.c he_RunAmbush, the transport legs (the active copy's).
+   Measured: the scripted run agrees, every message relayed, 89 + 37 lines as expected; pos differs in 2702 of 2871
+   minutes, the first at 08:38 (step 3: 2825 of 2855, 08:09; the first varies with the animals, 07:53 to 09:42 in
+   four runs). Paced with `--frame-sleep 1=30` (120 minutes): agrees, pos differs in 9 of 119 minutes (step 3: 69),
+   from 07:51, one cart and one character (a second run: 34, from 06:50, a character avoiding an animal); without
+   the animals in `ch_Obstacle` (a measurement only) the paced run's positions agree in all 119 minutes. The causes
+   left, traced per tick in the scripted run: the animals in the avoidance (4b; without them in `ch_Obstacle` the
+   first difference moved to 09:50); a cart's speed, he_c.c `he_SetCartSpeed`, which only the transport's active
+   copy runs, each round, by the rain's and the snow's particle counts (presentation) and its weatherStage (the
+   active copy's until its next post): the cart walks at another speed there (09:49, without it the first
+   difference moved to 14:45; open: the speed needs shared inputs and one message point, e.g. the posted record);
+   a script's actions (chc.c's animation commands, evt.c per frame: step 5) on one machine (14:44). pos stays out
+   of the total.
 5. Scripts in the tick, their random draws off rand().
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.

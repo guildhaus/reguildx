@@ -512,7 +512,7 @@ void ch_ActWalk(CHACTION *a) {
   if (ground && ground != 13 && ch->slot) {
     f = 0.7f;
     if (ch->group == -1 && ch->obj->owner)
-      f = cm_SpeedFactor;
+      f = ch_WalkSpeedFactor(ch);
     if (ch->kind & 8) {
       if (ground == 11 || ground == 6)
         ch->slot->speed = ch->walkSpeed * ch->speedScale * f * 1.9f;
@@ -850,7 +850,7 @@ next:
     if (ground && ground != 13 && ch->slot) {
         f = 0.7f;
         if (ch->group == -1 && ch->obj->owner) {
-            f = cm_SpeedFactor;
+            f = ch_WalkSpeedFactor(ch);
             if (!ch->transport)
                 f += 0.2f;
         }
@@ -915,7 +915,7 @@ void ch_ActWalk2RndDummy(CHACTION *a) {
       return;
     }
     d3if_SelectScene(scene, 1);
-    obj = ch_FindDummy();
+    obj = ch_FindDummyFor(a->ch);
     if (obj && h) {
       d3_PointToWorld(obj, &obj->pos, &pos.v);
       if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
@@ -961,7 +961,10 @@ void ch_ActSetVisible(CHACTION *a) {
     ch_RemoveAction(a);
   }
 }
-/* 0x40ac00, action callback 0x38: fades the character in (args[0] != 0) or out over 50 time units */
+/* 0x40ac00, action callback 0x38: fades the character in (args[0] != 0) or out over 50 time units. The port's: a
+   character in the town fades over its time whatever this machine shows; the original's ended at once where the
+   town was not on screen (another group current), so its walk went on earlier there than on the machines that
+   showed the town, and its wait for a neighbour (0x3b) looked at the shown scene only */
 
 void ch_ActFade(CHACTION *a) {
   CHARACTER *ch = a->ch;
@@ -973,8 +976,7 @@ void ch_ActFade(CHACTION *a) {
   if (!a->count) {
     if (!ch->obj->info)
       goto done;
-    if (ch_CurrentGroup != ch->group ||
-        ch_CurrentScriptGroup != ch->scriptGroup) {
+    if ((ch_CurrentGroup != ch->group || ch_CurrentScriptGroup != ch->scriptGroup) && !ch_InTown(ch)) {
       if (ch->group != -1)
         ch_SetVisible(ch, 0);
       else
@@ -999,7 +1001,7 @@ void ch_ActFade(CHACTION *a) {
     t = 0.0f;
   else if (!(t < 1.0f))
     t = 1.0f;
-  if (ch->scene == d3_DefaultScene && a->args[0] &&
+  if ((ch->scene == d3_DefaultScene || ch_InTown(ch)) && a->args[0] &&
       !(ch->flags.all & CH_NOFADE) && t < 0.1 &&
       ch_FindNear(ch, others, 30.0f)) {
     CHACT_FSTART(a) = (float)(ch_Time - 1);

@@ -298,6 +298,7 @@ int he_NoEvent88Pair(
         b); /* 0x570ea0, 1 when no running haunting event 0x88 has b's netId as its character and a's netId as its victim */
 int he_IsMessageKindFiltered(int id);                        /* 0x575640 */
 struct D3OBJECT *he_RandomTransporter(struct D3OBJECT *obj); /* 0x555210 */
+struct D3OBJECT *he_SharedTransporter(struct D3OBJECT *obj); /* the port's: by the shared generator */
 struct AIJOB *ai_FindCurseEvent(struct AIBLD *a);            /* 0x5741d0 */
 int he_HasGraveWork(
     struct AIBLD *bld, int size,

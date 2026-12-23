@@ -1333,7 +1333,8 @@ int cm_SendCreateSermon(int owner, G17B7 value) {
   return cm_QueueSend(&m);
 }
 /* 0x4c5100, message 0x2e: the character netId ("sp_<netId>") walks to the cell (x, z) in scene (0: the
-   current one) - handler 0x4c97c0 */
+   current one) - handler 0x4c97c0. The port's: the message names the scene by its key (init_SceneKey), as the
+   slot of a building's scene is this machine's own */
 
 void cm_SendChrWalkTo(int netId, int x, int z, int scene) {
   G17MSG m;
@@ -1342,7 +1343,7 @@ void cm_SendChrWalkTo(int netId, int x, int z, int scene) {
   m.walk.netId = netId;
   m.walk.x = x;
   m.walk.z = z;
-  m.walk.scene = scene;
+  m.walk.scene = init_SceneKey(scene);
   cm_QueueSend(&m);
 }
 /* 0x4c5150, message 0x2f: the character netId walks to the object `name` of the building bldId (objId: the
@@ -4061,7 +4062,9 @@ int cm_ExChrWalkTo(G17MSG *m, G17STAT *s) {
   sprintf(buf, "sp_%i", m->walk.netId);
   p = ch_FindByName(buf);
   if (p != 0) {
-    ch_AddAction(p, 0x2d, m->walk.x, m->walk.z, m->walk.scene);
+    /* the port's: the key back to this machine's slot; a scene it never reserved (-1) drops the walk
+       (ch_InsertAction), as one not loaded here */
+    ch_AddAction(p, 0x2d, m->walk.x, m->walk.z, init_SceneSlot(m->walk.scene));
     if (s != 0) {
       s->state = CM_SLOT_REFUSED;
       s->kind = 0;
@@ -4411,7 +4414,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       o = d3_FindObject(0, 0x100, 0, m->go.text);
     else if (to->object != 0) {
       if (p->transport != 0)
-        o = he_RandomTransporter(to->object);
+        o = he_SharedTransporter(to->object);
       else {
         o = d3_FindObject(to->object, 0x100, 0, "dummy_TUER");
         if (o == 0)

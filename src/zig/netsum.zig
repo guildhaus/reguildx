@@ -150,9 +150,8 @@ pub const Table = enum(u8) {
 pub const table_count = @typeInfo(Table).@"enum".field_names.len;
 
 /// The positions are reported apart from the total until every machine computes them alike (docs/zig-server.md, the
-/// fixed sim tick): the walks run in the tick (step 3), but local influences still part them (step 4: the animals a
-/// walk avoids, rand()'s picks in shared walks; the scenes a machine has loaded), and they would hide every other
-/// difference.
+/// fixed sim tick): the walks run in the tick (step 3), but the animals a walk avoids (step 4b), a cart's speed set
+/// by one machine and the scripts (step 5) still part them, and they would hide every other difference.
 pub fn inTotal(t: Table) bool {
     return t != .pos;
 }

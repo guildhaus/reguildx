@@ -551,7 +551,7 @@ typedef struct
   int netId; /* 0x00, the character ("sp_<netId>") */
   int x;     /* 0x04, the cell (ch_AddAction 0x2d) */
   int z;     /* 0x08 */
-  int scene; /* 0x0c, the scene it walks in (0: the current one) */
+  int scene; /* 0x0c, the scene it walks in (0: the town); the port's: its key (init_SceneKey), not its slot */
 } G17WALKMSG;
 
 typedef struct

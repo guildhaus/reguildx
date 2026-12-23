@@ -3397,6 +3397,30 @@ int init_BuildingSceneUniverse(AIBLD *b) {
   return init_BuildingUniverse[k];
 }
 
+int init_SceneKey(int slot) {
+  int k;
+
+  if (slot == D3_DEFAULT_SCENE)
+    return 0;
+  for (k = 0; k < (int)sizeof(init_BuildingUniverse); k++)
+    if (init_BuildingUniverse[k] == slot)
+      return INIT_SCENE_KEY_BUILDING + k;
+  for (k = 0; k < (int)sizeof(init_ObjectUniverse); k++)
+    if (init_ObjectUniverse[k] == slot)
+      return INIT_SCENE_KEY_OBJECT + k;
+  return INIT_SCENE_KEY_NONE;
+}
+
+int init_SceneSlot(int key) {
+  if (key == 0)
+    return D3_DEFAULT_SCENE;
+  if (key >= INIT_SCENE_KEY_OBJECT && key < INIT_SCENE_KEY_OBJECT + (int)sizeof(init_ObjectUniverse))
+    return init_ObjectUniverse[key - INIT_SCENE_KEY_OBJECT];
+  if (key >= INIT_SCENE_KEY_BUILDING && key < INIT_SCENE_KEY_BUILDING + (int)sizeof(init_BuildingUniverse))
+    return init_BuildingUniverse[key - INIT_SCENE_KEY_BUILDING];
+  return -1;
+}
+
 extern unsigned char init_TextureSet; /* 0x6f1c24 */
 /* 0x511f20, a scene callback of the object o (a function start Ghidra missed, registered with 0x438e60 (0x1e0) by
    0x513050; base is the object list of the scene: the scene object's +0x14, else the scene building's list): links an
