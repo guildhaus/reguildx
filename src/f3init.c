@@ -3024,7 +3024,9 @@ int init_SetupNewGame(int n) {
   AIBLD *b;
   int *pi;
 
-  if (NET_OFFLINE()) {
+  /* single player's own seeds (the port's GAME_SOLO: on its in-process session too); a network game's host sends its
+     seed with the mission mode */
+  if (GAME_SOLO()) {
     t = timeGetTime();
     srand(t);
     simrng_Seed(main_SeedSet ? main_Seed : t); /* the port's: the simulation's generator (simrng.zig) */

@@ -963,6 +963,12 @@ typedef struct
 #define CMSYS_TURN_COUNT 2      /* the minute's turns */
 #define CMSYS_TURN_IDLE 0       /* CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while
                                    the server's clock stands */
+/* the port's single player on the in-process session (docs/zig-server.md, the in-process transport), to the server,
+   which takes it and relays none: its clock as the game runs it, sent when it changes (netrec.c) */
+#define CMSYS_SOLO_CLOCK 0x44
+#define CMSYS_SOLO_CLOCK_SECONDS 0      /* the game seconds a clock update adds (sv_ClockSeconds), 0: it stands */
+#define CMSYS_SOLO_CLOCK_UPDATE_TICKS 1 /* the ticks between two clock updates (SV_CLOCK_TICKS) */
+#define CMSYS_SOLO_CLOCK_DAY_END 2      /* 1: the day ends at 23:00; 0: the clock runs on past it (the tutorial) */
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

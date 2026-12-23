@@ -14,6 +14,7 @@
 #ifdef REGUILD_TARGET_tl
 #include "netsum.h" /* the port's checksum log: net_LogStats */
 #include "netrec.h" /* the port's replay: the recording in place of the socket */
+#include "srv.h"    /* the port's single player: its in-process session */
 #endif
 
 extern NETCONN net_Conn_rec;
@@ -290,12 +291,32 @@ cleanup:
   WSACleanup();
   return INVALID_SOCKET;
 }
+#ifdef REGUILD_TARGET_tl
+unsigned int net_ConnectSolo(void) {
+  net_ClearStats();
+  net_Conn_rec.s = INVALID_SOCKET;
+  net_Conn_rec.rx = NULL;
+  net_Conn_rec.tx = NULL;
+  net_Conn_rec.rxlen = 0;
+  net_Conn_rec.txlen = 0;
+  net_Conn_rec.closed = 0;
+  if (srv_SoloOpen() != 0)
+    net_Conn_rec.s = NET_SOLO_SOCKET;
+  return net_Conn_rec.s;
+}
+#endif
 /* 0x424c30, closes the connection if one is open (shutdown both directions, closesocket) and marks it closed; then WSACleanup clears net_WSAStarted */
 
 void net_Close(void) {
   if (net_Conn_rec.s != INVALID_SOCKET) {
 #ifdef REGUILD_TARGET_tl
     netrec_Closed(); /* the port's LOCKSTEP ends with its connection (netrec.h) */
+    if (net_Conn_rec.s == NET_SOLO_SOCKET) {
+      srv_SoloClose();
+      net_Conn_rec.s = INVALID_SOCKET;
+      net_Conn_rec.closed = 1;
+      return;
+    }
 #endif
     shutdown(net_Conn_rec.s, SD_BOTH);
     closesocket(net_Conn_rec.s);
@@ -314,6 +335,10 @@ int net_WaitReadable(unsigned int ms) {
 
   if (net_Conn_rec.s == INVALID_SOCKET)
     return 1;
+#ifdef REGUILD_TARGET_tl
+  if (net_Conn_rec.s == NET_SOLO_SOCKET)
+    return srv_SoloWait(ms);
+#endif
   FD_ZERO(&fds);
   FD_SET(net_Conn_rec.s, &fds);
   tv.tv_sec = ms / NET_MS_PER_S;
@@ -334,6 +359,16 @@ int net_Recv(void) {
 #ifdef REGUILD_TARGET_tl
   if (netrec_Replaying()) {
     if (netrec_Recv(net_Conn_rec.rx) == 0)
+      return 0;
+    net_RecvBytes += net_Conn_rec.rx->len;
+    net_Conn_rec.rxlen = net_Conn_rec.rx->len;
+    goto complete;
+  }
+  if (net_Conn_rec.s == NET_SOLO_SOCKET) {
+    n = srv_SoloRecv(net_Conn_rec.rx);
+    if (n < 0)
+      goto lost;
+    if (n == 0)
       return 0;
     net_RecvBytes += net_Conn_rec.rx->len;
     net_Conn_rec.rxlen = net_Conn_rec.rx->len;
@@ -416,6 +451,17 @@ int net_Send(void) {
 #ifdef REGUILD_TARGET_tl
   if (netrec_Replaying()) {
     netrec_Send(); /* dropped: the recording holds what the server sent back */
+    return 0;
+  }
+  if (net_Conn_rec.s == NET_SOLO_SOCKET) {
+    if (srv_SoloSend(net_Conn_rec.tx, net_Conn_rec.tx->len) != 0) {
+      net_Close();
+      return 1;
+    }
+    net_SentBytes += net_Conn_rec.tx->len;
+    net_Count(net_Conn_rec.tx, net_Conn_rec.tx->len, 0);
+    net_Conn_rec.tx = NULL;
+    net_Conn_rec.txlen = 0;
     return 0;
   }
 #endif

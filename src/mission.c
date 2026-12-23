@@ -1344,22 +1344,19 @@ void ai_MissionCompleteSingle(int id) {
     msg[0] = c->netId;
     msg[4] = 0;
     h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
-    while (!cm_GetSlotState(h))
-      sv_PumpNet();
+    cm_AwaitSlot(h, SV_FRAME_WAIT); /* the port's: frames inside the turns, as the network dialogs' */
   } else if (r == 0xff) {
     ai_MissionMode = -1;
     msg[0] = c->netId;
     msg[4] = 1;
     h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
-    while (!cm_GetSlotState(h))
-      sv_PumpNet();
+    cm_AwaitSlot(h, SV_FRAME_WAIT); /* the port's: frames inside the turns, as the network dialogs' */
   } else {
     ai_NewMission(c->netId, r, 1);
     msg[0] = c->netId;
     msg[4] = 0;
     h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
-    while (!cm_GetSlotState(h))
-      sv_PumpNet();
+    cm_AwaitSlot(h, SV_FRAME_WAIT); /* the port's: frames inside the turns, as the network dialogs' */
   }
   if (r == 0xff)
     ai_QuitGame(id);
@@ -1368,7 +1365,8 @@ void ai_MissionCompleteSingle(int id) {
    it (ai_MissionPartner), 0x4b60f0 for the others */
 
 void ai_MissionCompleteSequence(int id) {
-  if (NET_ONLINE()) {
+  /* the port's GAME_SOLO: single player's sequence on its in-process session too */
+  if (NET_ONLINE() && !GAME_SOLO()) {
     if (ai_Chars[ai_PlayerId].netId == ai_MissionPartner)
       ai_MissionCompleteByMode(id);
     else

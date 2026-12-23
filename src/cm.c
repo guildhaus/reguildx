@@ -345,7 +345,8 @@ int cm_QueueSend(G17MSG *src) {
   netrec_Sent(m); /* the port's record and replay (netrec.h) */
   if (src->type == CMMSG_SYS && src->data[0] == CMSYS_SYNC)
     cm_LastSyncCount = m->seq;
-  if (src->type != CMMSG_SYS || src->data[0] != CMSYS_TURN_DONE) /* the server takes it, no answer comes */
+  /* the server takes these, no answer comes */
+  if (src->type != CMMSG_SYS || (src->data[0] != CMSYS_TURN_DONE && src->data[0] != CMSYS_SOLO_CLOCK))
     cm_LastSent = (int)i;
   cm_TxStates_tbl[i].state = CM_SLOT_PENDING;
   cm_TxStates_tbl[i].idx = i;
@@ -681,8 +682,7 @@ int(cm_ReceiveMessages)(void) {
       net_Conn_rec.rx = (NETPKT *)&cm_RecvMsg;
       net_Recv();
     } while (net_Conn_rec.rx == 0);
-  } else
-    netrec_SoloPoll(); /* the port's single player in turns (netrec.h) */
+  }
   return 0;
 }
 /* 0x4c4030, waits up to timeout ms for a message of type type */
@@ -3386,7 +3386,9 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   const char *t2;
 
   c = gm_FindChar(msg.to);
-  if (net_Conn_rec.s != INVALID_SOCKET) {
+  /* the port's: a network game's rule (another machine's player, a computer of a message this machine did not send),
+     where single player's one machine makes every event, on its in-process session too */
+  if (net_Conn_rec.s != INVALID_SOCKET && !GAME_SOLO()) {
     if (msg.flags & 1) {
       if (c == 0)
         return 1;

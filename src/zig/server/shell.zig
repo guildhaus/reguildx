@@ -85,16 +85,16 @@ pub const Options = struct {
 /// The C's GetTickCount was SDL_GetTicks (include/sdl3_time.h), the performance counter in ms; so is this one. Its
 /// 1 ms resolution matters: at TIMESCALE 10 a minute is 77 ms and the loop sleeps 1 ms, where GetTickCount's own
 /// 15.6 ms steps would make the minutes uneven.
-const Clock = struct {
+pub const Clock = struct {
     freq: u64,
 
-    fn init() Clock {
+    pub fn init() Clock {
         var f: i64 = 0;
         _ = win.QueryPerformanceFrequency(&f);
         return .{ .freq = @intCast(@max(f, 1)) };
     }
 
-    fn now(c: Clock) u64 {
+    pub fn now(c: Clock) u64 {
         var t: i64 = 0;
         _ = win.QueryPerformanceCounter(&t);
         const ticks: u64 = @intCast(@max(t, 0));
@@ -138,16 +138,17 @@ const Waiter = struct {
     }
 };
 
-/// nettrace-server-<pid>.log: each line after the ms since the first one, "%8lu " as srv_VTrace wrote it
-const Trace = struct {
+/// nettrace-<kind>-<pid>.log (kind "server", single player's "solo"): each line after the ms since the first one,
+/// "%8lu " as srv_VTrace wrote it
+pub const Trace = struct {
     file: ?win.HANDLE = null,
     start: u64 = 0,
 
-    fn open(on: bool, now: u64) Trace {
+    pub fn open(on: bool, now: u64, kind: []const u8) Trace {
         if (!on) return .{};
         var name: [64]u8 = undefined;
-        const path = std.fmt.bufPrintSentinel(&name, "nettrace-server-{d}.log", .{win.GetCurrentProcessId()}, 0) catch
-            return .{};
+        const pid = win.GetCurrentProcessId();
+        const path = std.fmt.bufPrintSentinel(&name, "nettrace-{s}-{d}.log", .{ kind, pid }, 0) catch return .{};
         const h = win.CreateFileA(
             path,
             win.GENERIC_WRITE,
@@ -161,13 +162,13 @@ const Trace = struct {
         return .{ .file = h, .start = now };
     }
 
-    fn close(t: *Trace) void {
+    pub fn close(t: *Trace) void {
         if (t.file) |h| _ = win.CloseHandle(h);
         t.file = null;
     }
 
     /// The core's lines, each ending in '\n'; written with "\r\n" as the C's text-mode file had them.
-    fn write(t: *Trace, text: []const u8, now: u64) void {
+    pub fn write(t: *Trace, text: []const u8, now: u64) void {
         const h = t.file orelse return;
         var lines = std.mem.splitScalar(u8, text, '\n');
         while (lines.next()) |line| {
@@ -215,7 +216,7 @@ pub const Shell = struct {
         const s = try gpa.create(Shell);
         errdefer gpa.destroy(s);
         const clock = Clock.init();
-        var trace = Trace.open(options.trace, clock.now());
+        var trace = Trace.open(options.trace, clock.now(), "server");
         errdefer trace.close();
         var core = try Session.init(gpa, hdr, .{
             .timescale = options.timescale,

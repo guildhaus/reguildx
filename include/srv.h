@@ -13,4 +13,16 @@ int srv_Start(const struct NETHDR *hdr);
 /* stops the server and waits for its thread's end; nothing when none runs */
 void srv_Stop(void);
 
+/* The port's single player on the session core (src/zig/server/solo.zig, docs/zig-server.md, the in-process
+   transport): a session of its own in the game's process and thread, which net.c talks to as to a server, minus the
+   sockets. Opens it (one still open is closed first); 1: open, 0: not */
+int srv_SoloOpen(void);
+void srv_SoloClose(void);
+/* the message's len wire bytes into the session; 0: taken, 1: the connection is lost */
+int srv_SoloSend(const void *bytes, unsigned int len);
+/* the session's next message into out (its wire bytes, at most a G17MSG's); 1: one, 0: none, -1: lost */
+int srv_SoloRecv(void *out);
+/* waits up to ms for a message; 1: one waits or the connection is lost, 0: none came */
+int srv_SoloWait(unsigned int ms);
+
 #endif

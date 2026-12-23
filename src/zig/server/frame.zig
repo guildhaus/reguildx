@@ -131,6 +131,8 @@ pub const type_count = 0x6a;
 pub const Sys = enum(u8) {
     end_round = 1,
     day_end = 2,
+    /// sets the game clock, its args a `Time` (single player's, session.zig `Solo`)
+    clock = 3,
     net_player = 7,
     sync = 14,
     speed = 18,
@@ -138,6 +140,8 @@ pub const Sys = enum(u8) {
     turn_done = 0x42,
     /// the port's LOCKSTEP, the server's: a turn's start, args `turn_arg` (session.zig)
     turn = 0x43,
+    /// the port's single player on the session core: the game's clock, args `solo_clock_arg` (session.zig `Solo`)
+    solo_clock = 0x44,
     _,
 };
 
@@ -193,6 +197,18 @@ pub const turn_arg = struct {
 };
 /// CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while the server's clock stands
 pub const turn_count_idle = 0;
+/// TB_FRAME_TICKS: the ticks a frame of the game takes at most
+pub const frame_ticks = 8;
+
+/// CMSYS_SOLO_CLOCK_*: the args of the port's CMSYS_SOLO_CLOCK, single player's clock as its game runs it
+pub const solo_clock_arg = struct {
+    /// the game seconds one clock update adds at the game's speed (sv_ClockSeconds); 0: the clock stands
+    pub const seconds = 0;
+    /// the ticks between two clock updates (SV_CLOCK_TICKS)
+    pub const update_ticks = 1;
+    /// 1: the day ends at day_end_hour; 0: the clock runs on past it (the tutorial)
+    pub const day_end = 2;
+};
 
 pub const data_len = 0x81;
 

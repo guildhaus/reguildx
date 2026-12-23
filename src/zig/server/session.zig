@@ -31,6 +31,9 @@
 //!              step's end instead, a turn or a minute once every connection's TURN_DONE is relayed
 //!              (docs/zig-server.md)
 //!
+//! Single player (`initSolo`, the port's: docs/zig-server.md, the in-process transport) is a session of one
+//! connection that the game's own thread drives (solo.zig): no lobby, its own clock rules (`Solo`).
+//!
 //! Where it deliberately differs from the C:
 //! - A connection that fails (a closed peer, a socket error, a wrong size, a full queue) is closed alone and the
 //!   server goes on (decision 3); the C shuts the whole server down. The host is the exception until its game is
@@ -101,6 +104,10 @@ pub const day_end_hour = 23;
 pub const day_start_hour = 6;
 const minutes_per_hour = 60;
 const hours_per_day = 24;
+const seconds_per_minute = 60;
+
+/// netrec.c NR_CATCHUP_MS: single player's turns drop the wall time of a stall beyond this, as its game's ticks do
+pub const solo_catchup_ms = 250;
 
 /// SRVCLIENT.flags (SRV_*); the bits of the C's transfer state (SRV_RXDONE, SRV_TXFREE) are the shell's
 pub const Flags = packed struct(u32) {
@@ -183,6 +190,43 @@ const Minute = struct {
     }
 };
 
+/// The port's single player on the session core (docs/zig-server.md, the in-process transport): one connection,
+/// in the game's process (solo.zig). Where its rules differ from a network game's:
+/// - No lobby, upload or fan-out: the hello's answer is followed by the start flags (host, master, started) and the
+///   net player 0, and the game runs.
+/// - The time is the game's: its settings set the clock (a CMSYS_CLOCK; the game's own CMMSG_TIME when later: the
+///   new game's 6:00, the night to the next day's 6:00, a loaded game's clock), as single player's clock was its own.
+/// - A minute takes the ticks the game's clock update needs at its speed, as the game reports it (CMSYS_SOLO_CLOCK:
+///   the speed slider and keys, the advance to the day end), and none while the game reports its clock standing (the
+///   pause, the menus, the clock switched off for a scene or a cutscene). Its CMMSG_TIME follows its ticks, before
+///   the next turn. The day ends at day_end_hour unless the game reports a clock that runs on (the tutorial).
+/// - A turn carries the ticks whose wall time has passed since the last (one, unpaced), at most a frame's, and ends
+///   where its minute does: the game runs an input at its next frame's turn, as the original ran it at its next frame.
+pub const Solo = struct {
+    /// CMSYS_SOLO_CLOCK's args, as last reported
+    seconds: u32 = 0,
+    update_ticks: u32 = 1,
+    day_end: bool = true,
+    /// the minute begun in the clock update's units: a tick adds `seconds`, a minute has seconds_per_minute *
+    /// update_ticks
+    units: u64 = 0,
+    /// the minute's ticks are sent: its CMMSG_TIME goes before the next turn
+    minute_due: bool = false,
+    /// paced: the wall time the ticks sent so far stand for, in ms times the timescale; null before the first turn
+    sent_at: ?u64 = null,
+    /// the turns of the minute begun (those while the clock stands: idle_turns)
+    turn: u32 = 0,
+
+    fn minuteUnits(o: *const Solo) u64 {
+        return @as(u64, seconds_per_minute) * o.update_ticks;
+    }
+
+    /// the ticks of the minute begun not yet sent, at least 1
+    fn minuteTicks(o: *const Solo) u64 {
+        return std.math.divCeil(u64, o.minuteUnits() - o.units, o.seconds) catch unreachable;
+    }
+};
+
 pub const Phase = enum { lobby, pause, upload, send_game, loading, game, stopped };
 
 pub const Output = struct {
@@ -261,6 +305,8 @@ pub const Session = struct {
     minute: Minute = .{},
     /// the turns without a minute since the clock stopped (idleTurn)
     idle_turns: u32 = 0,
+    /// single player's session (initSolo)
+    solo: ?Solo = null,
     out: Output = .{},
 
     /// srv_Main's start on the game's record hdr. The port is hdr.port, the game's (decision 4).
@@ -280,6 +326,20 @@ pub const Session = struct {
         try s.trace("start: port {d}, waits for {d} connection(s), header version 0x{x}", .{
             @as(u16, @bitCast(hdr.port)), s.max_conns, @as(u16, @bitCast(hdr.version)),
         });
+        return s;
+    }
+
+    /// The port's single player (`Solo`): a session for one connection, which the in-process transport accepts at
+    /// once. Its clock is LOCKSTEP's, paced and scaled as `clock_pace` says.
+    pub fn initSolo(gpa: Allocator, clock_pace: Pace) Allocator.Error!Session {
+        var hdr = std.mem.zeroes(NetHdr);
+        hdr.type = NetHdr.type_game;
+        hdr.version = NetHdr.version_new;
+        hdr.size = @sizeOf(NetHdr);
+        hdr.players = 1;
+        var s = try init(gpa, hdr, .{ .timescale = clock_pace.timescale, .lockstep = true, .paced = clock_pace.paced });
+        s.solo = .{};
+        try s.trace("single player: in process, the turns {s}", .{if (s.paced) "paced" else "unpaced"});
         return s;
     }
 
@@ -547,6 +607,10 @@ pub const Session = struct {
         // cm_RunSceneParty, sv.c sv_RunFrame), which would wait for a turn the barrier withholds. The C's wall clock
         // stood for any held sync, its games ran messages as they came.
         const complete = s.anyConn("sync", true) and !s.anyConn("sync", false);
+        if (s.solo != null) {
+            if (!complete and !s.anyConn("turn_done", false)) try s.soloTurn(now);
+            return false;
+        }
         if (s.lockstep and !complete and !s.anyConn("turn_done", false) and (!s.paced or s.next_clock <= now)) {
             if (s.ready) {
                 if (s.minute.sent < s.minute.turns) try s.turn() else try s.tick(now);
@@ -615,6 +679,26 @@ pub const Session = struct {
     /// day's master, and the wait for every connection's END_ROUND.
     fn tick(s: *Session, now: u64) Allocator.Error!void {
         for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
+        try s.sendMinute(true);
+        const minute = s.speed_tick / s.timescale;
+        if (!s.lockstep) {
+            s.next_clock += minute;
+            return;
+        }
+        // the day end's minute has a turn without a minute: the day end runs in such turns until the ready gate
+        if (!s.ready) {
+            s.idle_turns = 0;
+            return s.idleTurn(now);
+        }
+        // everyone waits for the slowest: a lockstep minute that came a whole minute late (a game kept it) is not
+        // caught up, it starts now
+        s.minute.begin(if (s.next_clock + minute <= now) now else s.next_clock, s.speed_tick, s.timescale);
+        try s.turn();
+    }
+
+    /// The next minute's time to every connection; at day_end_hour, unless `day_end` is off, the day end (the first
+    /// connection the day's master), the clock at the next day's start and the wait for every END_ROUND.
+    fn sendMinute(s: *Session, day_end: bool) Allocator.Error!void {
         addMinute(&s.clock);
         for (s.conns[0..conn_count], 0..) |c, i| {
             if (c.flags.live()) {
@@ -623,7 +707,7 @@ pub const Session = struct {
                 try s.push(@intCast(i), &m);
             }
         }
-        if (s.clock.hour >= day_end_hour) {
+        if (day_end and s.clock.hour >= day_end_hour) {
             var first = true;
             for (s.conns[0..conn_count], 0..) |c, i| {
                 if (c.flags.live()) {
@@ -640,20 +724,89 @@ pub const Session = struct {
             s.clock.min = 0;
             s.clock.sec = 0;
         }
-        const minute = s.speed_tick / s.timescale;
-        if (!s.lockstep) {
-            s.next_clock += minute;
+    }
+
+    /// Single player's next turn (`Solo`), once its game has used the last: first the due minute's time, then a turn
+    /// of the ticks whose wall time has passed, at most a frame's, ending where the running minute does. None while
+    /// no tick's time has passed: out.sleep_ms is the wait for it.
+    fn soloTurn(s: *Session, now: u64) Allocator.Error!void {
+        const o = &s.solo.?;
+        if (!s.ready and !s.anyConn("sync", true) and !s.anyConn("lobby_ready", false)) {
+            s.ready = true;
+            try s.traceConns("all ready, the clock starts");
+            for (s.conns[0..conn_count]) |*c| c.flags.lobby_ready = false;
+            o.units = 0;
+            o.minute_due = false;
+            o.turn = 0;
+        }
+        var ticks: u64 = 1;
+        const scaled = now * s.timescale;
+        if (s.paced) {
+            const catchup = solo_catchup_ms / frame.tick_ms * frame.tick_ms;
+            const sent = o.sent_at orelse scaled;
+            const at = if (scaled -| sent > catchup) scaled - catchup else sent;
+            o.sent_at = at;
+            ticks = @min((scaled -| at) / frame.tick_ms, frame.frame_ticks);
+            if (ticks == 0) {
+                const rest = frame.tick_ms - (scaled -| at);
+                s.out.sleep_ms = @intCast(@max(1, std.math.divCeil(u64, rest, s.timescale) catch unreachable));
+                return;
+            }
+        }
+        if (o.minute_due) {
+            o.minute_due = false;
+            o.turn = 0;
+            try s.sendMinute(o.day_end);
+        }
+        const running = s.ready and o.seconds > 0;
+        if (running) ticks = @min(ticks, o.minuteTicks());
+        if (o.sent_at) |*at| at.* += ticks * frame.tick_ms;
+        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (c.flags.live()) {
+                var m = Msg.server(.sys);
+                const sys = m.view(frame.SysMsg);
+                sys.kind = @backingInt(frame.Sys.turn);
+                sys.arg[frame.turn_arg.ticks] = @intCast(ticks);
+                sys.arg[frame.turn_arg.index] = @intCast(if (running) o.turn else s.idle_turns);
+                sys.arg[frame.turn_arg.count] = if (running) @intCast(o.turn + 1) else frame.turn_count_idle;
+                try s.push(@intCast(i), &m);
+            }
+        }
+        if (!running) {
+            s.idle_turns +%= 1;
             return;
         }
-        // the day end's minute has a turn without a minute: the day end runs in such turns until the ready gate
-        if (!s.ready) {
-            s.idle_turns = 0;
-            return s.idleTurn(now);
+        s.idle_turns = 0;
+        o.turn +%= 1;
+        o.units += ticks * o.seconds;
+        if (o.units >= o.minuteUnits()) {
+            o.units = @min(o.units - o.minuteUnits(), o.minuteUnits() - 1);
+            o.minute_due = true;
         }
-        // everyone waits for the slowest: a lockstep minute that came a whole minute late (a game kept it) is not
-        // caught up, it starts now
-        s.minute.begin(if (s.next_clock + minute <= now) now else s.next_clock, s.speed_tick, s.timescale);
-        try s.turn();
+    }
+
+    /// After the hello, single player's game goes straight into the game: the start flags of a host that is the
+    /// master and has started, and the net player 0.
+    fn startSolo(s: *Session, slot: Slot) Allocator.Error!void {
+        const c = &s.conns[slot];
+        c.flags.lobby = false;
+        c.flags.game = true;
+        var m = Msg.server(.netflags);
+        m.data[0] = frame.net.host | frame.net.master | frame.net.started;
+        try s.push(slot, &m);
+        m = Msg.server(.sys);
+        m.view(frame.SysMsg).kind = @backingInt(frame.Sys.net_player);
+        try s.push(slot, &m);
+        s.phase = .game;
+        try s.traceConns("single player: the game starts");
+    }
+
+    /// Single player's clock set by its game: a CMSYS_CLOCK always, its own CMMSG_TIME when later; whole minutes
+    fn setSoloClock(s: *Session, t: Time, always: bool) void {
+        var clock = t;
+        clock.sec = 0;
+        if (always or earlier(s.clock, clock)) s.clock = clock;
     }
 
     // ---- receiving (srv_Receive, lb.c) ------------------------------------------------------------------------
@@ -717,6 +870,7 @@ pub const Session = struct {
             }
             c.flags.hello = false;
             c.flags.lobby = true;
+            if (s.solo != null) try s.startSolo(slot);
         } else if (c.flags.lobby) {
             if (m.kind() == .lobby) try s.lobbyCommand(slot, m);
         } else if (c.flags.loader) {
@@ -934,16 +1088,18 @@ pub const Session = struct {
                     s.conns[slot].sync = t.*;
                     return;
                 },
-                .turn_done => return,
+                .turn_done, .solo_clock => return,
                 else => {},
             }
         }
+        if (s.solo != null and t.kind() == .time) s.setSoloClock(t.peek(Time).*, false);
         try s.push(slot, t);
         t.idx = frame.unsequenced;
         for (0..conn_count) |j| if (j != slot) try s.push(@intCast(j), t);
     }
 
-    /// The server's share of cm_ExSysMessage: the sender's END_ROUND, SYNC and TURN_DONE, the game speed.
+    /// The server's share of cm_ExSysMessage: the sender's END_ROUND, SYNC and TURN_DONE, the game speed; single
+    /// player's clock and its settings.
     fn noteSys(s: *Session, slot: Slot, t: *const Msg) void {
         const c = &s.conns[slot];
         if (!c.flags.used) return;
@@ -955,6 +1111,15 @@ pub const Session = struct {
             .speed => {
                 const level = std.math.clamp(sys.arg[0], 0, frame.speed_ticks.len - 1);
                 s.speed_tick = frame.speed_ticks[@intCast(level)];
+            },
+            .solo_clock => if (s.solo) |*o| {
+                const a = frame.solo_clock_arg;
+                o.seconds = @intCast(@max(sys.arg[a.seconds], 0));
+                o.update_ticks = @intCast(@max(sys.arg[a.update_ticks], 1));
+                o.day_end = sys.arg[a.day_end] != 0;
+            },
+            .clock => if (s.solo != null) {
+                s.setSoloClock(std.mem.bytesToValue(Time, t.data[1..][0..@sizeOf(Time)]), true);
             },
             else => {},
         }
@@ -1092,6 +1257,14 @@ pub const Session = struct {
         if (changed) try s.traceConns(what);
     }
 };
+
+/// a is before b (gm_CompareTime)
+fn earlier(a: Time, b: Time) bool {
+    if (a.year != b.year) return a.year < b.year;
+    if (a.hour != b.hour) return a.hour < b.hour;
+    if (a.min != b.min) return a.min < b.min;
+    return a.sec < b.sec;
+}
 
 /// gm_AddTime (f3gmt.c) of one minute, with the C's int arithmetic and its hour truncated to 16 bits
 pub fn addMinute(t: *Time) void {
@@ -2359,6 +2532,229 @@ test "a minute as gm_AddTime adds it" {
     var c: Time = .{ .year = 1, .hour = 23, .min = 59, .sec = 75 };
     addMinute(&c);
     try testing.expectEqual(Time{ .year = 2, .hour = 0, .min = 1, .sec = 15 }, c);
+}
+
+// ---- single player (Solo) ----
+
+/// The default speed's report: 100 game seconds per clock update of 71 ticks, a minute of 42.6 ticks
+const solo_seconds = 100;
+const solo_update_ticks = 0x47;
+
+/// Single player's session with its game connected and past the hello, at ms 1000
+fn soloTest(paced: bool) !Test {
+    var t: Test = .{ .s = try .initSolo(testing.allocator, .{ .paced = paced }) };
+    errdefer t.deinit();
+    _ = t.connect();
+    try t.send(0, hello());
+    try t.s.step(t.now);
+    _ = try t.next(0, .hello);
+    try testing.expectEqual(frame.net.host | frame.net.master | frame.net.started, (try t.next(0, .netflags)).data[0]);
+    const p = (try t.next(0, .sys)).peek(frame.SysMsg);
+    try testing.expectEqual(@backingInt(frame.Sys.net_player), p.kind);
+    try testing.expectEqual(0, p.arg[0]);
+    try t.nothing(0);
+    try testing.expectEqual(Phase.game, t.s.phase);
+    return t;
+}
+
+fn soloClockMsg(seconds: i32, day_end: bool) Msg {
+    var m = sysMsg(.solo_clock, seconds);
+    m.view(frame.SysMsg).arg[frame.solo_clock_arg.update_ticks] = solo_update_ticks;
+    m.view(frame.SysMsg).arg[frame.solo_clock_arg.day_end] = @intFromBool(day_end);
+    return m;
+}
+
+fn clockMsg(time: Time) Msg {
+    var m = sysMsg(.clock, 0);
+    @memcpy(m.data[1..][0..@sizeOf(Time)], std.mem.asBytes(&time));
+    return m;
+}
+
+/// At ms `at`: the game's TURN_DONE, and a step; the messages before the turn it brings (none: null)
+fn soloAck(t: *Test, at: u64) !void {
+    t.now = at;
+    try t.send(0, sysMsg(.turn_done, 0));
+    t.s.clearOutput();
+    try t.s.step(t.now);
+}
+
+/// The game's clock at 6:00 of year 1, the speed reported, its END_ROUND in, its town there (the first TURN_DONE):
+/// the clock runs from then on
+fn soloRunning(t: *Test, paced_from: u64) !void {
+    try t.send(0, clockMsg(.{ .year = 1, .hour = 6, .min = 0, .sec = 0 }));
+    try t.send(0, soloClockMsg(solo_seconds, true));
+    try t.send(0, sysMsg(.end_round, 0));
+    try soloAck(t, paced_from);
+    try testing.expect(t.s.ready);
+    t.drain();
+}
+
+test "single player: after the hello the start flags and the net player, no lobby; a turn waits for the town" {
+    var t = try soloTest(true);
+    defer t.deinit();
+    try t.step();
+    try t.nothing(0);
+    try testing.expect(t.s.conns[0].flags.game and !t.s.conns[0].flags.lobby);
+}
+
+test "single player: the clock stands until END_ROUND, its turns carry no minute" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    try t.send(0, soloClockMsg(solo_seconds, true));
+    try soloAck(&t, t.now);
+    const turn = try t.nextTurn(0);
+    try testing.expectEqual(1, turn.arg[frame.turn_arg.ticks]);
+    try testing.expectEqual(frame.turn_count_idle, turn.arg[frame.turn_arg.count]);
+    try testing.expect(!t.s.ready);
+    try t.nothing(0);
+}
+
+test "single player unpaced: a turn of one tick per TURN_DONE, the minute's time after its ticks" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    try soloRunning(&t, t.now);
+    const minute_ticks = try std.math.divCeil(u32, seconds_per_minute * solo_update_ticks, solo_seconds);
+    // the minute's first turn came with the clock's start
+    for (1..minute_ticks) |i| {
+        try soloAck(&t, t.now);
+        const turn = try t.nextTurn(0);
+        try testing.expectEqual(1, turn.arg[frame.turn_arg.ticks]);
+        try testing.expectEqual(@as(i32, @intCast(i + 1)), turn.arg[frame.turn_arg.count]);
+        try t.nothing(0);
+    }
+    try soloAck(&t, t.now);
+    const time = (try t.next(0, .time)).peek(Time).*;
+    try testing.expectEqual(Time{ .year = 1, .hour = 6, .min = 1, .sec = 0 }, time);
+    try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+}
+
+test "single player paced: a turn carries the ticks whose time has passed, at most a frame's, ending at the minute" {
+    var t = try soloTest(true);
+    defer t.deinit();
+    try soloRunning(&t, 1000);
+    // the first turn: no tick's time has passed since the clock started
+    try testing.expectEqual(0, t.s.conns[0].txq.len);
+    try testing.expectEqual(frame.tick_ms, t.s.out.sleep_ms);
+    try soloAck(&t, 1000 + 3 * frame.tick_ms + 5);
+    try testing.expectEqual(3, (try t.nextTurn(0)).arg[frame.turn_arg.ticks]);
+    try soloAck(&t, t.now + 20 * frame.tick_ms);
+    try testing.expectEqual(frame.frame_ticks, (try t.nextTurn(0)).arg[frame.turn_arg.ticks]);
+    // 3 + 8 of 43 ticks sent: a long wait gives the rest of the minute's in turns of a frame's
+    var sent: i32 = 3 + frame.frame_ticks;
+    while (t.s.solo.?.minute_due == false) {
+        try soloAck(&t, t.now + 100 * frame.tick_ms);
+        sent += (try t.nextTurn(0)).arg[frame.turn_arg.ticks];
+    }
+    try testing.expectEqual(43, sent);
+}
+
+test "single player paced: a stall longer than the catch-up is not caught up" {
+    var t = try soloTest(true);
+    defer t.deinit();
+    try soloRunning(&t, 1000);
+    var ticks: i32 = 0;
+    try soloAck(&t, 1000 + 10 * solo_catchup_ms);
+    while (t.s.conns[0].txq.len != 0) {
+        ticks += (try t.nextTurn(0)).arg[frame.turn_arg.ticks];
+        try soloAck(&t, t.now);
+    }
+    try testing.expectEqual(solo_catchup_ms / frame.tick_ms, ticks);
+}
+
+test "single player: while the game reports its clock standing (the pause) the turns go on without a minute" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    try soloRunning(&t, t.now);
+    try t.send(0, soloClockMsg(0, true));
+    for (0..200) |_| {
+        try soloAck(&t, t.now);
+        try testing.expectEqual(frame.turn_count_idle, (try t.nextTurn(0)).arg[frame.turn_arg.count]);
+        try t.nothing(0);
+    }
+    try t.send(0, soloClockMsg(solo_seconds, true));
+    try soloAck(&t, t.now);
+    // the minute's second turn: its first came with the clock's start
+    try testing.expectEqual(2, (try t.nextTurn(0)).arg[frame.turn_arg.count]);
+}
+
+test "single player: the speed sets the minute's ticks at once" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    try soloRunning(&t, t.now);
+    // the advance to the day end's speed: 518 game seconds an update, a minute of 9 ticks
+    try t.send(0, soloClockMsg(518, true));
+    var turns: u32 = 0;
+    while (!t.s.solo.?.minute_due) : (turns += 1) {
+        try soloAck(&t, t.now);
+        t.drain();
+    }
+    try testing.expectEqual(9, turns);
+}
+
+test "single player: the day ends at 23:00 with the master's day end, the clock waits for END_ROUND" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    try soloRunning(&t, t.now);
+    // the clock at 22:59 and a minute of one tick
+    try t.send(0, clockMsg(.{ .year = 1, .hour = 22, .min = 59, .sec = 0 }));
+    try t.send(0, soloClockMsg(seconds_per_minute * solo_update_ticks, true));
+    try soloAck(&t, t.now);
+    t.drain();
+    try soloAck(&t, t.now);
+    try testing.expectEqual(23, (try t.next(0, .time)).peek(Time).hour);
+    const end = (try t.next(0, .sys)).peek(frame.SysMsg);
+    try testing.expectEqual(@backingInt(frame.Sys.day_end), end.kind);
+    try testing.expectEqual(1, end.arg[0]);
+    try testing.expectEqual(frame.turn_count_idle, (try t.nextTurn(0)).arg[frame.turn_arg.count]);
+    try testing.expect(!t.s.ready);
+    try testing.expectEqual(Time{ .year = 2, .hour = day_start_hour, .min = 0, .sec = 0 }, t.s.clock);
+    // the night (the game's own time) and the next day's END_ROUND
+    var night = Msg.zero;
+    night.type = @backingInt(Type.time);
+    night.view(Time).* = .{ .year = 2, .hour = 6, .min = 0, .sec = 0 };
+    try t.send(0, night);
+    try t.send(0, sysMsg(.end_round, 0));
+    try soloAck(&t, t.now);
+    t.drain();
+    try testing.expect(t.s.ready);
+}
+
+test "single player: in the tutorial the clock runs on past 23:00" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    try soloRunning(&t, t.now);
+    try t.send(0, clockMsg(.{ .year = 1, .hour = 22, .min = 59, .sec = 0 }));
+    try t.send(0, soloClockMsg(seconds_per_minute * solo_update_ticks, false));
+    for (0..3) |_| {
+        try soloAck(&t, t.now);
+        t.drain();
+    }
+    try testing.expect(t.s.ready);
+    try testing.expectEqual(Time{ .year = 1, .hour = 23, .min = 1, .sec = 0 }, t.s.clock);
+}
+
+test "single player: the game's own time moves the clock when later, a CMSYS_CLOCK always" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    try soloRunning(&t, t.now);
+    var m = Msg.zero;
+    m.type = @backingInt(Type.time);
+    m.view(Time).* = .{ .year = 1, .hour = 9, .min = 30, .sec = 12 };
+    try t.send(0, m);
+    try t.step();
+    try testing.expectEqual(Time{ .year = 1, .hour = 9, .min = 30, .sec = 0 }, t.s.clock);
+    m.view(Time).* = .{ .year = 1, .hour = 8, .min = 0, .sec = 0 };
+    try t.send(0, m);
+    try t.step();
+    try testing.expectEqual(9, t.s.clock.hour);
+    try t.send(0, clockMsg(.{ .year = 1, .hour = 7, .min = 0, .sec = 0 }));
+    try t.step();
+    try testing.expectEqual(7, t.s.clock.hour);
+    // relayed back, the report consumed
+    t.drain();
+    try t.send(0, soloClockMsg(solo_seconds, true));
+    try t.step();
+    try t.nothing(0);
 }
 
 /// A gzip file written into memory

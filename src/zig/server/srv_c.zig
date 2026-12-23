@@ -18,6 +18,11 @@ const win = @import("win.zig");
 const frame = @import("frame.zig");
 const shell = @import("shell.zig");
 
+comptime {
+    // single player's in-process transport, its exports (include/srv.h)
+    _ = @import("solo.zig");
+}
+
 const gpa = std.heap.page_allocator;
 
 const Running = struct {

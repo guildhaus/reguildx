@@ -43,6 +43,9 @@ extern NETCONN net_Conn_rec;   /* 0x1460ae0 */
    register choices in ai.c and main.c) */
 #define NET_ONLINE() (net_Conn_rec.s != -1)
 #define NET_OFFLINE() (net_Conn_rec.s == -1)
+/* the port's: net_Conn_rec.s of single player's connection to its in-process session (net_ConnectSolo), no socket:
+   Winsock's sockets are multiples of 4 */
+#define NET_SOLO_SOCKET 0xfffffffeu
 extern int net_SequenceVar;        /* 0x1460ac4, last received sequence number */
 extern int net_WSAStarted; /* 0x633160 */
 extern unsigned int net_RecvPackets; /* 0x633178 */
@@ -57,6 +60,10 @@ void net_Count(NETPKT *pkt, unsigned int size, char recv); /* 0x424810 */
 void net_PrintStats(void);                                 /* 0x424860 */
 unsigned int net_Connect(char *host, int port); /* 0x424990, the SOCKET */
 void net_Close(void);                           /* 0x424c30 */
+/* the port's: single player connects to a session core of its own, in process (srv.h srv_SoloOpen): the network
+   game's path without sockets (docs/zig-server.md, the in-process transport); the socket NET_SOLO_SOCKET, else
+   INVALID_SOCKET */
+unsigned int net_ConnectSolo(void);
 int net_Recv(void); /* 0x424c80, 1 = connection lost */
 int net_Send(void); /* 0x424e70, 1 = connection lost */
 /* the port's: waits up to ms for the connection to have bytes to read (LOCKSTEP's wait, netrec.c); nonzero when it

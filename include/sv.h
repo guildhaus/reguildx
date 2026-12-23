@@ -243,7 +243,7 @@ void sv_UpdateClock(void);                                      /* 0x5315c0 */
 /* the port's: the game seconds one clock update adds at the current speed (sv_UpdateClock's step) */
 int sv_ClockSeconds(void);
 /* the port's: nonzero while single player's clock runs (sv_UpdateClock switched on, before 23:00 but in the
-   tutorial); netrec.c's one-player turns count the minutes by it */
+   tutorial); netrec.c reports it to single player's session, whose minutes follow it */
 int sv_ClockRunning(void);
 
 extern const int sv_PhaseMinutes[24]; /* 0x5eeab8 */

@@ -21,6 +21,7 @@ typedef unsigned int SOCKET; /* <winsock.h>, for net.h (as ai.c) */
 #include "io_text.h"
 #include "sv.h"
 #include "tr.h"
+#include "main.h" /* main_AutoPlay */
 #include "netrec.h"
 #include "d2.h"
 #include "gfx.h"
@@ -2685,7 +2686,7 @@ void hst_LastYearDialog(void) {
   d2_ClickId = -1;
   do {
     sv_ScrollFormAnimate();
-    if (d2_ClickId == D2CLICK_TEXT) {
+    if (d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) { /* the port's AUTOPLAY: the next page */
       AI_ZERO(text, 0x1fb8);
       AI_ZERO(name, 0x100);
       if (hst_NextEvent(name, text) != 1) {
@@ -2767,7 +2768,7 @@ void hst_LastYearCmdDialog(int cmd) {
   d2_ClickId = -1;
   do {
     sv_ScrollFormAnimate();
-    if (d2_ClickId == D2CLICK_TEXT) {
+    if (d2_ClickId == D2CLICK_TEXT || main_AutoPlay != 0) { /* the port's AUTOPLAY: the next page */
       AI_ZERO(text, 0x1fb8);
       AI_ZERO(name, 0x100);
       if (hst_NextEventCmd(name, text, cmd) != 1) {

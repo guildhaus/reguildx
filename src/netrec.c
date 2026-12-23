@@ -56,15 +56,9 @@ static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns t
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
 
-/* ---- the port's single player in turns (netrec.h, netrec_Solo): this machine makes its own turns ------------- */
-
-/* a game minute in the clock's units: SV_CLOCK_TICKS ticks per clock update, an update adds sv_ClockSeconds() */
-#define NR_SOLO_MINUTE (60 * SV_CLOCK_TICKS)
-
-static int nr_Solo;
-static int nr_SoloClock;  /* the clock's units of the minute begun (a tick adds sv_ClockSeconds()) */
-static int nr_SoloTurn;   /* the turns of the minute begun */
-static int nr_SoloMinute; /* a minute is due: its CMMSG_TIME goes before the next turn */
+/* the port's single player on its in-process session: the clock last reported (nr_ReportSoloClock) */
+static int nr_SoloClock[CMSYS_SOLO_CLOCK_DAY_END + 1];
+static int nr_SoloClockSent;
 
 /* nonzero while the turns run are used up: a frame then takes no tick and polls the network */
 int netrec_Waiting(void) { return nr_Lockstep && nr_Budgeted && tb_Calls - nr_BudgetEnd >= 0; }
@@ -72,8 +66,6 @@ int netrec_Waiting(void) { return nr_Lockstep && nr_Budgeted && tb_Calls - nr_Bu
 int netrec_Budgeted(void) { return nr_Lockstep && nr_Budgeted; }
 
 int netrec_SimTicks(void) { return !(nr_Lockstep && nr_Clocked) || nr_Budgeted; }
-
-int netrec_Solo(void) { return nr_Solo; }
 
 /* ---- the detector of the polls without a frame inside the turns (netrec.h) ------------------------------------ */
 
@@ -167,17 +159,9 @@ int netrec_Held(const void *msg) {
   return !netrec_Waiting() || !nr_TurnEndFrom(msg);
 }
 
-void netrec_Run(void *msg) {
-  G17MSG *m = msg;
+void netrec_Run(const void *msg) {
+  const G17MSG *m = msg;
 
-  /* single player's minute: the next one after the clock as it is now, whatever ran before it (a CMSYS_CLOCK, the
-     night's times) */
-  if (nr_Solo && m->type == CMMSG_TIME && m->sender == CM_SENDER_SERVER) {
-    m->time = ai_Time_rec;
-    m->time.sec = 0;
-    gm_AddTime(&m->time, 0, 1, 0);
-    return;
-  }
   if (!nr_Lockstep || m->type != CMMSG_SYS)
     return;
   if (m->data[0] == CMSYS_TURN) {
@@ -190,34 +174,48 @@ void netrec_Run(void *msg) {
     nr_ReportUnframed();
 }
 
-static void nr_SoloBegin(void);
-
 /* the budget begins used up: the first sync queues the TURN_DONE that tells the server this machine has its town,
    and every message after it waits for the first turn */
 void netrec_EnterTurns(void) {
-  if (nr_Lockstep && NET_OFFLINE() && nr_Mode == NR_OFF && !nr_Clocked)
-    nr_SoloBegin();
   if (!nr_Lockstep || !nr_Clocked || nr_Budgeted)
     return;
   nr_Budgeted = 1;
   nr_BudgetEnd = tb_Calls;
   nr_Carry = 0;
   nr_Acked = 0;
+  nr_SoloClockSent = 0;
 }
 
-static void nr_SoloTurns(void);
+/* the port's single player on its in-process session (session.zig Solo): its clock as the game runs it, which the
+   server's minutes follow, sent when it changed. The game seconds a clock update adds at the speed of the options,
+   the keys or the advance to the day end; none while the clock stands: paused (tb_Paused: the pause, the menus, the
+   events' and the tutorial's pauses, the focus lost), switched off (a scene, a cutscene, the day end) or at 23:00
+   (sv_ClockRunning); and whether the day ends at 23:00 (not in the tutorial, whose clock runs on) */
+static void nr_ReportSoloClock(void) {
+  int args[CMSYS_ARGS];
+  int seconds = sv_ClockSeconds();
+
+  memset(args, 0, sizeof(args));
+  args[CMSYS_SOLO_CLOCK_SECONDS] = tb_Paused == 0 && sv_ClockRunning() ? (seconds > 0 ? seconds : 1) : 0;
+  args[CMSYS_SOLO_CLOCK_UPDATE_TICKS] = SV_CLOCK_TICKS;
+  args[CMSYS_SOLO_CLOCK_DAY_END] = (ai_GameFlags & GAME_TUTORIAL) == 0;
+  if (nr_SoloClockSent && memcmp(args, nr_SoloClock, sizeof(nr_SoloClock)) == 0)
+    return;
+  if (cm_SendExSysMessage(CMSYS_SOLO_CLOCK, args) < 0)
+    return;
+  memcpy(nr_SoloClock, args, sizeof(nr_SoloClock));
+  nr_SoloClockSent = 1;
+}
 
 /* the turn is used up (by a frame: inside the turns a poll takes no ticks): its TURN_DONE goes after its sends, the
-   frame's own polls' too. A full send ring: tried again at the next sync. Single player makes its next turn */
+   frame's own polls' too, single player's clock before it. A full send ring: tried again at the next sync */
 static void nr_TurnDone(void) {
   int args[CMSYS_ARGS];
 
   if (nr_Acked || !netrec_Waiting())
     return;
-  if (nr_Solo) {
-    nr_SoloTurns();
-    return;
-  }
+  if (GAME_SOLO())
+    nr_ReportSoloClock();
   memset(args, 0, sizeof(args));
   nr_Acked = cm_SendExSysMessage(CMSYS_TURN_DONE, args) >= 0;
 }
@@ -654,9 +652,6 @@ static void nr_Begin(void) {
                nr_Clocked ? ", the time base on the game's thread" : "", (unsigned long)d3_Time);
 }
 
-static unsigned int nr_SoloTicks(void);
-static void nr_SoloCount(unsigned long ticks);
-
 /* the game's thread takes the timer's ticks: in a record those counted since the last sync (written as a 'T'
    record of this sync's number, when any), in a replay the recorded ones of this sync. A replay that took another
    path meets the recorded steps at other syncs: it takes them late (or early, when it syncs less), and counts
@@ -669,14 +664,11 @@ static void nr_SoloCount(unsigned long ticks);
    (the cap is in the recorded counts) */
 static void nr_Sync(int frame) {
   unsigned int n = 0;
-  unsigned long t;
 
   if (!nr_Clocked)
     return;
   if (nr_Mode != NR_REPLAY) {
-    if (nr_Solo) {
-      n = nr_SoloTicks();
-    } else if (nr_Lockstep && nr_Budgeted && !frame) {
+    if (nr_Lockstep && nr_Budgeted && !frame) {
       if (!nr_Paced) /* paced, the timer's ticks stay counted for the next frame */
         InterlockedExchange(&tb_Pending, 0);
     } else if (nr_Lockstep && nr_Budgeted && nr_Paced) {
@@ -722,17 +714,14 @@ static void nr_Sync(int frame) {
     nr_FramedOutsideWait = 1;
     nr_UnframedRun = 0;
   } else if (!nr_InWait) {
-    if (!nr_FramedOutsideWait && nr_Lockstep && nr_Budgeted && !nr_Solo) {
+    if (!nr_FramedOutsideWait && nr_Lockstep && nr_Budgeted) {
       nr_NoteUnframed();
       if (++nr_UnframedRun >= NR_UNFRAMED_LIMIT)
         nr_StopUnframed();
     }
     nr_FramedOutsideWait = 0;
   }
-  t = d3_Time;
   tb_Run(n, frame);
-  if (nr_Solo)
-    nr_SoloCount(d3_Time - t);
   nr_TurnDone();
 }
 
@@ -765,6 +754,8 @@ void netrec_Configure(const char *cmd) {
 }
 
 int netrec_Replaying(void) { return nr_Mode == NR_REPLAY; }
+
+int netrec_Lockstep(void) { return nr_Lockstep; }
 
 int netrec_ReplayHost(void) {
   if (nr_Mode == NR_REPLAY && (nr_GameFlags & GAME_HOST) != 0)
@@ -927,115 +918,6 @@ void netrec_Closed(void) {
   nr_Begun = 0;
   nr_Budgeted = 0;
   nr_Acked = 0;
-}
-
-/* ---- the port's single player in turns (netrec.h) ------------------------------------------------------------ */
-
-static void nr_SoloBegin(void) {
-  InterlockedExchange(&tb_Pending, 0);
-  nr_Solo = 1;
-  nr_SoloClock = 0;
-  nr_SoloTurn = 0;
-  nr_SoloMinute = 0;
-  nr_Clocked = 1;
-  nr_NextDraw = d3_Time;
-  netsum_Trace("netrec: single player in turns, clock %lu", (unsigned long)d3_Time);
-}
-
-void netrec_LeaveTurns(void) {
-  if (!nr_Solo)
-    return;
-  nr_Solo = 0;
-  nr_Clocked = 0;
-  nr_Budgeted = 0;
-  nr_Acked = 0;
-  nr_Carry = 0;
-}
-
-void netrec_SoloPoll(void) {
-  if (nr_Solo)
-    nr_Sync(0);
-}
-
-/* a sync's ticks, a frame's or a poll's alike: paced the timer's up to the budget (the frame's cap), unpaced one.
-   A poll takes them too, its steps owed to the next frame (tb_Run): with no other machine to wait for, a loop that
-   polls for its own message goes on as in the original, its clock moving */
-static unsigned int nr_SoloTicks(void) {
-  int left = nr_BudgetEnd - tb_Calls;
-  unsigned int n;
-
-  if (!nr_Paced) {
-    InterlockedExchange(&tb_Pending, 0);
-    return left > 0;
-  }
-  if (left > TB_FRAME_TICKS)
-    left = TB_FRAME_TICKS;
-  nr_Carry += (int)InterlockedExchange(&tb_Pending, 0);
-  n = left <= 0 ? 0 : (unsigned int)(nr_Carry < left ? nr_Carry : left);
-  nr_Carry -= (int)n;
-  if (nr_Carry > NR_CATCHUP_TICKS)
-    nr_Carry = NR_CATCHUP_TICKS;
-  return n;
-}
-
-/* the ticks d3_Time moved while the clock runs (not paused, not switched off: sv_ClockRunning) count towards the
-   minute at the speed of each, as sv_UpdateClock's updates added the game seconds */
-static void nr_SoloCount(unsigned long ticks) {
-  int secs;
-
-  if (ticks == 0 || !sv_ClockRunning())
-    return;
-  secs = sv_ClockSeconds();
-  nr_SoloClock += (int)ticks * (secs > 0 ? secs : 1);
-  if (nr_SoloClock < NR_SOLO_MINUTE)
-    return;
-  nr_SoloClock -= NR_SOLO_MINUTE;
-  if (nr_SoloClock >= NR_SOLO_MINUTE)
-    nr_SoloClock = NR_SOLO_MINUTE - 1;
-  nr_SoloMinute = 1;
-}
-
-/* the turn used up: the next one, at once, behind the sends made so far, with the minute's CMMSG_TIME before it when
-   one is due. Paced it carries the ticks the timer has counted beyond the last one (0 above the tick's rate, the
-   frame's cap at most), so that an input runs at the next frame's turn, as the original ran it at its next frame;
-   unpaced one. It ends where the minute does, so that the minute's step runs at its tick */
-static void nr_SoloTurns(void) {
-  G17MSG m;
-  int ticks, secs, left;
-
-  cm_FlushSendQueue();
-  memset(&m, 0, sizeof(m));
-  m.sender = CM_SENDER_SERVER;
-  m.idx = CM_UNSEQUENCED;
-  if (nr_SoloMinute) {
-    m.type = CMMSG_TIME; /* its time is set when it runs (netrec_Run) */
-    m.time = ai_Time_rec;
-    if (cm_EnqueueReceived(&m) != 0)
-      return;
-    nr_SoloMinute = 0;
-    nr_SoloTurn = 0;
-  }
-  ticks = !nr_Paced ? 1 : nr_Carry < TB_FRAME_TICKS ? nr_Carry : TB_FRAME_TICKS;
-  if (sv_ClockRunning()) {
-    secs = sv_ClockSeconds();
-    if (secs < 1)
-      secs = 1;
-    left = (NR_SOLO_MINUTE - nr_SoloClock + secs - 1) / secs;
-    if (ticks > left)
-      ticks = left;
-  }
-  memset(&m, 0, sizeof(m));
-  m.type = CMMSG_SYS;
-  m.sender = CM_SENDER_SERVER;
-  m.idx = CM_UNSEQUENCED;
-  m.data[0] = CMSYS_TURN;
-  m.sys.arg[CMSYS_TURN_TICKS] = ticks;
-  m.sys.arg[CMSYS_TURN_INDEX] = nr_SoloTurn;
-  m.sys.arg[CMSYS_TURN_COUNT] = sv_ClockRunning() ? nr_SoloTurn + 1 : CMSYS_TURN_IDLE;
-  if (cm_EnqueueReceived(&m) != 0)
-    return;
-  nr_SoloTurn++;
-  nr_Acked = 1;
 }
 
 unsigned long netrec_Clock(void) {

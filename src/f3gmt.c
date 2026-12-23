@@ -538,14 +538,16 @@ void cm_SendGoodsRecord(void *p, unsigned char k);         /* 0x4c56d0 */
 void cm_BeginSendGroup(void);                              /* 0x4c3b30 */
 void cm_EndSendGroup(void);                                /* 0x4c3b40 */
 int cm_SendGroupState();                                   /* 0x4c3b50 */
+int cm_AwaitSlot(int h, unsigned mask);                    /* the port's (cm.h) */
+int cm_AwaitGroup(unsigned mask);
 
 /* the goods record n (0x80 bytes) of the player p */
 
 void gm_SyncMarket(unsigned p);
 
-#define GM_WAIT(h)                                                             \
-  while (cm_GetSlotState(h) == CM_SLOT_PENDING)                                              \
-  sv_PumpNet()
+/* the port's: inside the turns (single player's day start on its session, main_BeginPlayerRound) the wait draws the
+   day end's frames, outside them (the start) it polls as the original did */
+#define GM_WAIT(h) cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT)
 
 /* 0x4fec10, the market sync of the player p (group 1, 5, 10 is the market building ai_MarketBuilding): for the own player the amount flag of every goods record is set when a building other than kind 10 holds the good in its store (0xff object) or needs it for one it holds (the four needs at +0x2e of its ai_Goods record); then every record is synced with the market object of its marketKind (its store created first with cm_SendExSellObject when missing): a flagged good the store lacks is requested (one), an unflagged one it has is sold with its count; each record goes to the server (cm_SendGoodsRecord), and the goods count of the market objects 0x92 .. 0x97, 0x2db raises the level byte +0x1c of their kind 0x11 object. For another player: the goods its two market objects (0x1db / 0x1dc) hold get the offer counter (random, then + 0x18 .. 0x1f per call; offered up to 0x80) and are sent in one group */
 void gm_SyncMarket(unsigned p) {
@@ -665,8 +667,7 @@ void gm_SyncMarket(unsigned p) {
       }
     }
     cm_EndSendGroup();
-    while (cm_SendGroupState() == 0)
-      sv_PumpNet();
+    cm_AwaitGroup(SV_FRAME_ROUND_WAIT); /* the port's: as GM_WAIT */
   }
 }
 /* 0x4ff190, refreshes the goods lists of the own player p (as the first part of gm_SyncMarket): clears the amount flag of the 0x55 goods records, flags the goods a building of the town (group (1, 6), not kind 10) holds in its store (its 0xff object) and the goods those need (the four words at +0x2e of the ai_Goods record), creates the flagged goods missing in the store of their market object (marketKind) there (gm_CreateObject), and sets the level byte +0x1c of the kind 0x11 object of the market objects 0x92 .. 0x97 / 0x2db to their goods count */
@@ -847,7 +848,9 @@ void gm_UpdatePrices(unsigned p, void *t) {
     gm_StockBlocks_abu7[p].goods[i].daily[3] = 0;
     gm_StockBlocks_abu7[p].goods[i].daily[2] = 0;
   }
-  if ((int)net_Conn_rec.s == -1) {
+  /* single player's market syncs and shakes every day, a network game's not: the port's GAME_SOLO keeps it so on
+     single player's in-process session */
+  if (GAME_SOLO()) {
     gm_SyncMarket(p);
     gm_RandomMarketShake(p);
   }

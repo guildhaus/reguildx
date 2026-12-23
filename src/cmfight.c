@@ -2122,8 +2122,8 @@ void cm_EndFightScene(G28REC *rec) {
   }
   for (i = 0; i < 32; i++) {
     if (cm_FightersTbl[i].id != 0xffff && cm_FightersTbl[i].scene != 0) {
-      if (rec->host == ai_Chars[ai_PlayerId].netId ||
-          net_Conn_rec.s == INVALID_SOCKET) {
+      /* the port's GAME_SOLO: single player's one machine takes every fight's health, on its session too */
+      if (rec->host == ai_Chars[ai_PlayerId].netId || net_Conn_rec.s == INVALID_SOCKET || GAME_SOLO()) {
         k = gm_FindChar(cm_FightersTbl[i].netId);
         if (k->kind != AICHAR_GUARD)
           gm_AddHealth(k->id, cm_FightersTbl[i].v024 - k->v024);

@@ -543,7 +543,7 @@ static void ns_Open(void) {
   if (ns_Log == 0)
     return;
   fprintf(ns_Log, "# reguildx netsum 1, player %d of %d, %s\n", ai_NetPlayer, ai_NumPlayers,
-          NET_OFFLINE() ? "single player" : "network game");
+          NET_OFFLINE() || GAME_SOLO() ? "single player" : "network game");
   if (ns_Detail) {
     for (t = 0; t < NS_TABLES; t++)
       if (!ns_DetailInit(t, ns_Count[t]))

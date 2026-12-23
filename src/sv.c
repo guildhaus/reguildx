@@ -7622,7 +7622,8 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   /* the port's: a network game draws on without the focus (main_ActivateApp does not pause it either), so that a
      player in another window still sees it run (and a copy started for the network, main_NetStart, from the start: the
      fades of its start screens advance in the drawing); a single player game pauses, and skips the drawing as before */
-  if (main_Inactive != 0 && NET_OFFLINE() && main_NetStart == 0 && main_AutoPlay == 0) /* the port's: AUTOPLAY runs on */
+  if (main_Inactive != 0 && (NET_OFFLINE() || GAME_SOLO()) && main_NetStart == 0 &&
+      main_AutoPlay == 0) /* the port's: AUTOPLAY runs on; single player on its in-process session pauses too */
     ai_FrameWait = 1;
   if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
     sv_HandleRightClick(mask);
@@ -7671,7 +7672,7 @@ l64:
     if ((mask & 0x100) != 0)
       he_PickActiveEvent();
     he_RunQuickList();
-    if (net_Conn_rec.s == (unsigned)-1 && !netrec_Solo() &&
+    if (net_Conn_rec.s == (unsigned)-1 &&
         (unsigned)d3_Time > (unsigned)cm_nStepNextNet && ai_GameState != 0)
       cm_SendTime(&ai_TimeCopyRec);
     if ((mask & 0x10000) == 0 && ai_GameState != 0 &&
@@ -8010,9 +8011,6 @@ l473:
 void sv_UpdateClock(void) {
   int t, h, m;
 
-  /* the port's: single player's one-player turns count the minutes (netrec.h) */
-  if (netrec_Solo())
-    return;
   if ((ai_TimeCopyRec.hour >= 0x17 || ai_Time_rec.hour >= 0x17) &&
       (ai_GameFlags & GAME_TUTORIAL) == 0)
     return;

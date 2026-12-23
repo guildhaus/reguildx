@@ -316,7 +316,8 @@ void main_ActivateApp(int active) {
       di_AcquireMouse(0);
       di_AcquireKeyboard(0);
       sfx_ReleaseAll();
-      if (NET_OFFLINE() && main_NetStart == 0 && tb_Paused == 0 && main_AutoPlay == 0) { /* the port's: AUTOPLAY runs on */
+      /* the port's: single player pauses on its in-process session too (GAME_SOLO); AUTOPLAY runs on */
+      if ((NET_OFFLINE() || GAME_SOLO()) && main_NetStart == 0 && tb_Paused == 0 && main_AutoPlay == 0) {
         tb_Paused = 1;
         main_FocusPaused = 1;
       }
@@ -3136,7 +3137,7 @@ void main_CloseLoadingScreen(void) {
   unsigned mask;
 
   mask = 0x24087;
-  if (NET_OFFLINE())
+  if (NET_OFFLINE() || GAME_SOLO()) /* the port's GAME_SOLO: single player's mask on its in-process session too */
     mask = 0x24086;
   tb_CloseFunction(main_Nothing);
   fade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x1e, 1);
@@ -3260,7 +3261,6 @@ void main_StartGame(void) {
 void main_EndGame(void) {
   int i;
 
-  netrec_LeaveTurns(); /* the port's single player in turns (netrec.h) */
   sv_ClearNamePlates();
   d2_CopyCaption("");
   sv_SetStatusText("");
@@ -3359,8 +3359,10 @@ void main_RundenBeginn(void) {
   sprintf(hdr, "main_RundenBeginn(): init round no %i", main_Round);
   for (i = 0; i < 768; i++) {
     ch = &ai_Chars[i];
+    /* the port's GAME_SOLO: single player's round begins for every character on its session too, as offline (online
+       ai_CanAct leaves out the history's characters) */
     if (ch->id != 0xffff && ch->kind >= 1 && ch->kind <= 8 &&
-        (NET_OFFLINE() ||
+        (NET_OFFLINE() || GAME_SOLO() ||
          (ai_CanAct(ch) != 0 && (NET_OFFLINE() || ch->kind != AICHAR_NETPLAYER)))) {
       if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_COMPUTER) {
         rec = gm_PlayerRecord(ch);
@@ -4928,7 +4930,14 @@ void main_GameLoop(int ctl) {
     netsum_Trace("connected (%d)", NET_ONLINE());
     d2_CloseView(w);
   } else {
-    net_Connect(0, 0);
+    /* the port's: single player connects to a session core of its own, in process, and runs the network game's path
+       (docs/zig-server.md, the in-process transport); NOLOCKSTEP keeps it offline on its own clock. The session ORs
+       in its start flags */
+    cm_NetFlags = 0;
+    if (netrec_Lockstep())
+      net_ConnectSolo();
+    else
+      net_Connect(0, 0);
     iv = main_CheckCD();
     if (iv != 1) {
       while (1) {
@@ -5131,11 +5140,8 @@ void main_GameLoop(int ctl) {
         clk.time = ai_Time_rec;
         gm_SetTime(&clk.time, 6, 0, 0);
         w = cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
-        iv = cm_GetSlotState(w);
-        while (iv == CM_SLOT_PENDING) {
-          sv_PumpNet();
-          iv = cm_GetSlotState(w);
-        }
+        /* the port's: inside the turns (single player on its session) the wait draws frames (cm_AwaitSlot) */
+        iv = cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
       }
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0) {
         main_EndRound();
@@ -5146,6 +5152,12 @@ void main_GameLoop(int ctl) {
           cm_SendExSysMessage(CMSYS_END_ROUND, 0);
           if ((ai_GameFlags & GAME_NETWORK) != 0)
             sv_NetworkSyncWait(0x67fff);
+        } else if (NET_ONLINE()) {
+          /* the port's: single player's session takes the loaded game's clock and starts it at its END_ROUND, as a
+             network game's server reads the clock from the save and waits for every END_ROUND */
+          clk.time = ai_Time_rec;
+          cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
+          cm_SendExSysMessage(CMSYS_END_ROUND, 0);
         }
       }
       if ((ai_GameFlags & GAME_LOADED) == 0) {
@@ -5219,15 +5231,17 @@ void main_GameLoop(int ctl) {
       ai_CurrentPlayer++;
     }
     if (ai_GameOver == 0) {
-      if (NET_OFFLINE()) {
+      /* the port's: single player's own day end on its session too (GAME_SOLO): its clock goes to the next day's
+         6:00 here, before the elections and the day's steps, which a network game runs at the old day's 23:00 until
+         its server's next minute; the session's clock follows the times sent */
+      if (GAME_SOLO()) {
         /* alone: the night to 23:00, then the next day 6:00 */
         tb_SetFunctionOff(sv_UpdateClock, 1);
         night = ai_Time_rec;
         while (night.hour < 0x17) {
           gm_AddTime(&night, 0, 0x1e, 0);
           w = cm_SendTime(&night);
-          while (cm_GetSlotState(w) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT); /* the port's: frames inside the turns */
         }
         gm_AddTime(&night, 0x18, 0, 0);
         gm_SetTime(&night, 6, 0, 0);
