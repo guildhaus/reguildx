@@ -401,4 +401,33 @@ int gm_TechTreeWindow(char *form, struct AIBLD *bld,
                       struct AIOBJ *item); /* 0x50c340 */
 int gm_Homeless(struct AICHAR *c);         /* 0x50ccd0 */
 
+/* the port's: the child lists an object query keeps open that GMQUERIES saves */
+#define GM_SAVED_QUERY_DEPTH 256
+
+/* the port's: the state of the global searches (gm_BuildQuery / gm_BuildNext, gm_Query / gm_QueryNext, he_FindEvent /
+   he_NextEvent), each one cursor for the whole game. The tick's step (sv_SimTick) runs in any frame, also in one a
+   dialog draws inside such a search, and searches itself (the animals: gm_BuildQuery), which would end the dialog's
+   search early; the original's animals ran only in the game screen's frames (mask 0x800) */
+typedef struct GMQUERIES {
+  struct AIBLD *bqCursor;
+  char *bqName;
+  int bqId, bqTested;
+  unsigned short bqMaster, bqOwner;
+  unsigned char bqType, bqClass;
+  char bqStopFirst, bqFirstCall;
+  struct AIOBJ *qCursor;
+  int qType, qOwner, qScanned, qDepth;
+  unsigned short qOwnerNo;
+  unsigned char qKind;
+  char qFirst, qScanAll, qChildren, qStopFirst;
+  struct AIOBJ *qStack[GM_SAVED_QUERY_DEPTH];
+  struct AIJOB *evCursor;
+  int evId, evFrom, evUnused;
+  unsigned short evChr;
+  unsigned char evKind;
+  char evFirst;
+} GMQUERIES;
+void gm_SaveQueries(GMQUERIES *q);
+void gm_RestoreQueries(const GMQUERIES *q);
+
 #endif

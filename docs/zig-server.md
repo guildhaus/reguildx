@@ -391,7 +391,9 @@ with the same --seed differ from the first minute (the start makes other ids).
    Split: 4a the shared walks' local inputs (the cutscene's speed factor, ch_RandomNear, the cart goal, the shown-body
    test, scene indices in messages, pos for the town only); 4b the animals shared; 4c the weather shared (decided
    2026-12-23: it sets the carts' speed, he_SetCartSpeed; every machine rolls the same clouds and rain by the shared
-   generator from the same inputs).
+   generator from the same inputs); 4d an event's characters idling (he.c `he_CharacterBehavior`, called by he_c.c's
+   and he_person.c's event handlers: walks by rd_PointsNear and gestures, by rand() and only on a machine that shows
+   the town, `d3_CurrentScene == 0`).
    4a done: the cart's goal in the shared handler cm.c `cm_ExChrGotoBuilding` by the shared generator (he_c.c
    `he_SharedTransporter`, simrng; the active copy's `he_TransportStadtStadt` keeps rand()); the cutscene's 0.6 slows
    only the bodies outside the town (ch.c `ch_SceneSpeedFactor`, `ch_WalkSpeedFactor`), the town's walks keep the
@@ -420,6 +422,37 @@ with the same --seed differ from the first minute (the start makes other ids).
    difference moved to 14:45; open: the speed needs shared inputs and one message point, e.g. the posted record);
    a script's actions (chc.c's animation commands, evt.c per frame: step 5) on one machine (14:44). pos stays out
    of the total.
+   4b done: the animals (anm.c, the town's only: they are created in the default scene, no interior has any) step
+   per tick in `sv_SimTick` (anm_Update, before the characters; the original stepped them in the game screen's
+   frames, sv_HandleRightClick), in a round (ai_GameState) and in a LOCKSTEP game in every step of the turns:
+   ai_GameState follows each machine's own way into the game screen, which gave one machine 8 more steps per day.
+   Their draws (anm_Update, rd_DoorPos / rd_PointsNear / rd_RandomNamedObject, their characters' steps in
+   `ch_Update`) take a generator of their own (rng.c `rng_ScopeBegin`, which replaces rng_PresBegin: rand() draws
+   from a given state; anm.c `anm_RngBegin`), seeded at their first step after the game's start or load from the
+   shared generator's state (read, not drawn), so neither the shared generator's sequence nor rand() moves; the
+   simrng was not taken, as every draw would shift the shared draws after it, nor a tick hash, as the draws are made
+   in callees shared with other code. They spawn, age and are removed by the count of their steps (`anm_Clock`),
+   not d3_Time, which each machine's own timer moves at the start and the day end; the original's age rule (the
+   clock against twice the birth) is kept on that clock. Their number follows the detail option in single player;
+   in a network game every machine takes the highest detail's (32). A flagged animal fades out (action 0x38) and
+   goes once hidden: the original waited until it was off this machine's screen (the material's clip flag 0x40).
+   `ch_Update` steps an animal only in the tick's step (`ch_TickStep`): at a LOCKSTEP game's start and day end they
+   stand. They sort in `ch_Order` by their record (the animals of a kind share an object name). Not saved, as
+   before (transient scene objects): a start or a load begins without animals on every machine (`anm_Alloc` clears
+   every record; the original cleared the first only). Sounds, particles and the animation's texture frames stay
+   presentation. pos holds the animals by record (kind, place) and a row with their generator, clock and count.
+   Cost per tick: one record's update (at most 32 animals, one stepped per tick) and the animals' actions in
+   `ch_Update`, as before per frame. The tick's step saves and restores the global searches' cursors (f3gm.h
+   `GMQUERIES`: gm_BuildQuery, gm_Query, he_FindEvent): it runs in every frame of the turns, also in those a dialog
+   draws inside such a search, where the original never stepped the animals (they needed the game screen's mask
+   0x800), and the animals search the buildings. Measured: the scripted run agrees, every message relayed, 89 + 37 lines
+   as expected; pos differs in 2606 of 2871 minutes, the first at 10:26 (a cart; 4a: 2702 of 2871 from 08:38), the
+   animals' rows agree in every minute. Paced with `--frame-sleep 1=30` (120 minutes): agrees, pos agrees in all 119
+   minutes (4a: 9 of 119), with animals in 7 records. The causes left, traced per tick (scripted runs, the first
+   difference varies from 07:03 to 15:27): a cart's speed by the weather (he_SetCartSpeed's 0.8 on one machine at 07:03:
+   4c); he.c `he_CharacterBehavior` (an event's characters idling: walks by rd_PointsNear and gestures, rand() and only
+   where the town is shown, `d3_CurrentScene == 0`; called by he_c.c and he_person.c's event handlers) on one machine
+   (11:29, 13:39): 4d.
 5. Scripts in the tick, their random draws off rand().
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.

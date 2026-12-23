@@ -8,7 +8,7 @@ unsigned int rng_State(void);
 
 /* The port's presentation generator: the same kind of generator with a state of its own, for the draws whose count
    follows the frames, the wall time or the audio rather than the game: the 3D scene's (the particle systems, rain,
-   snow, sun rays, the sky's clouds, flickering lights and lamps, the ground's texture jitter, the ambient animals),
+   snow, sun rays, the sky's clouds, flickering lights and lamps, the ground's texture jitter),
    the sound's (the sample variants, the ambience, the music's track picks, the click comments) and the thunder's.
    Those took rand(), which the copy's own AI draws from too, so the frames moved the AI's numbers: a replay, which
    runs other frames than its recording (NODRAW, netrec.h), took other numbers and its AI decided otherwise. On their
@@ -19,10 +19,10 @@ int rng_PresRand(void);
 unsigned short rng_PresRandom(unsigned short n);
 float rng_PresRandomF(void);
 
-/* Between rng_PresBegin and rng_PresEnd (nestable) the calling thread's rand() draws from the presentation
-   generator: for a presentation step whose draws are made in callees shared with the game (the ambient animals:
-   rd_PointsNear, the characters' walking in ch.c). */
-void rng_PresBegin(void);
-void rng_PresEnd(void);
+/* Between rng_ScopeBegin(state) and rng_ScopeEnd(what it returned) the calling thread's rand() draws from *state, a
+   generator of the same kind: for a step with a generator of its own whose draws are made in callees shared with
+   the game (the animals, anm.c: rd_PointsNear, the characters' walking in ch.c) */
+unsigned int *rng_ScopeBegin(unsigned int *state);
+void rng_ScopeEnd(unsigned int *prev);
 
 #endif

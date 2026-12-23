@@ -10,15 +10,15 @@
 
 /* per thread like the runtime's: the game thread's numbers do not move when another thread draws */
 static _Thread_local unsigned int rng_Holdrand = 1;
-static _Thread_local int rng_PresDepth; /* rng_PresBegin's nesting */
+static _Thread_local unsigned int *rng_Scope; /* rng_ScopeBegin's state, 0 for the thread's own */
 
 void __cdecl srand(unsigned int seed) { rng_Holdrand = seed; }
 
 int __cdecl rand(void) {
-  if (rng_PresDepth != 0)
-    return rng_PresRand();
-  rng_Holdrand = rng_Holdrand * 214013u + 2531011u;
-  return (int)((rng_Holdrand >> 16) & 0x7fff);
+  unsigned int *s = rng_Scope != 0 ? rng_Scope : &rng_Holdrand;
+
+  *s = *s * 214013u + 2531011u;
+  return (int)((*s >> 16) & 0x7fff);
 }
 
 unsigned int rng_State(void) { return rng_Holdrand; }
@@ -34,6 +34,11 @@ unsigned short rng_PresRandom(unsigned short n) { return n ? (unsigned short)(rn
 
 float rng_PresRandomF(void) { return (float)rng_PresRand() / RAND_MAX; }
 
-void rng_PresBegin(void) { rng_PresDepth++; }
+unsigned int *rng_ScopeBegin(unsigned int *state) {
+  unsigned int *prev = rng_Scope;
 
-void rng_PresEnd(void) { rng_PresDepth--; }
+  rng_Scope = state;
+  return prev;
+}
+
+void rng_ScopeEnd(unsigned int *prev) { rng_Scope = prev; }

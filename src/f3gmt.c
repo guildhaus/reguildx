@@ -8237,3 +8237,75 @@ AIFIN gm_PlayerRecsArr[AI_PLAYER_RECORDS]; /* 0x7d5f80, the player records */
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
 GMPLAYERSLOT ai_PlayerSlotsArr
     [GM_PLAYER_SLOTS]; /* 0x7e3f40, the player slots: per player the town it plays in */
+
+void gm_SaveQueries(GMQUERIES *q) {
+  int i;
+
+  q->bqCursor = gm_BQCursor;
+  q->bqName = gm_BQName;
+  q->bqId = gm_BQId;
+  q->bqTested = gm_BQTested;
+  q->bqMaster = gm_BQMaster;
+  q->bqOwner = gm_BQOwner;
+  q->bqType = gm_BQType;
+  q->bqClass = gm_BQClass;
+  q->bqStopFirst = gm_BQStopFirst;
+  q->bqFirstCall = gm_BQFirstCall;
+  q->qCursor = gm_QueryCursor;
+  q->qType = gm_QueryType;
+  q->qOwner = gm_QueryOwner;
+  q->qScanned = gm_QueryScanned;
+  q->qDepth = gm_QueryDepth_gxu7;
+  q->qOwnerNo = gm_QueryOwnerNo;
+  q->qKind = gm_QueryKind;
+  q->qFirst = gm_QueryFirst;
+  q->qScanAll = gm_QueryScanAll;
+  q->qChildren = gm_QueryChildren;
+  q->qStopFirst = gm_QueryStopFirst;
+  if (q->qDepth > GM_SAVED_QUERY_DEPTH)
+    err_Message("gm_SaveQueries(): the object query is nested too deep");
+  for (i = 0; i < q->qDepth && i < GM_SAVED_QUERY_DEPTH; i++)
+    q->qStack[i] = f3gmt_QueryChildStack[i];
+  q->evCursor = main_CursorPtr;
+  q->evId = he_FindId;
+  q->evFrom = he_FindFrom;
+  q->evUnused = he_FindUnused;
+  q->evChr = he_FindChr;
+  q->evKind = he_FindKind;
+  q->evFirst = he_FindFirst;
+}
+
+void gm_RestoreQueries(const GMQUERIES *q) {
+  int i;
+
+  gm_BQCursor = q->bqCursor;
+  gm_BQName = q->bqName;
+  gm_BQId = q->bqId;
+  gm_BQTested = q->bqTested;
+  gm_BQMaster = q->bqMaster;
+  gm_BQOwner = q->bqOwner;
+  gm_BQType = q->bqType;
+  gm_BQClass = q->bqClass;
+  gm_BQStopFirst = q->bqStopFirst;
+  gm_BQFirstCall = q->bqFirstCall;
+  gm_QueryCursor = q->qCursor;
+  gm_QueryType = q->qType;
+  gm_QueryOwner = q->qOwner;
+  gm_QueryScanned = q->qScanned;
+  gm_QueryDepth_gxu7 = q->qDepth;
+  gm_QueryOwnerNo = q->qOwnerNo;
+  gm_QueryKind = q->qKind;
+  gm_QueryFirst = q->qFirst;
+  gm_QueryScanAll = q->qScanAll;
+  gm_QueryChildren = q->qChildren;
+  gm_QueryStopFirst = q->qStopFirst;
+  for (i = 0; i < q->qDepth && i < GM_SAVED_QUERY_DEPTH; i++)
+    f3gmt_QueryChildStack[i] = q->qStack[i];
+  main_CursorPtr = q->evCursor;
+  he_FindId = q->evId;
+  he_FindFrom = q->evFrom;
+  he_FindUnused = q->evUnused;
+  he_FindChr = q->evChr;
+  he_FindKind = q->evKind;
+  he_FindFirst = q->evFirst;
+}

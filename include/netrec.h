@@ -157,9 +157,9 @@ void netrec_Send(void);
    NR_DRAW_TICKS of d3_Time instead, so that a replay draws the frames its recording drew (a frame's drawing changes
    what the game reads, the 2D animations' state).
 
-   The random draws whose count follows the frames (the rendering's, the ambient animals', the sound's) take their
-   own generator (rng_PresRand, rng.h): on rand(), which the copy's own AI draws from too, a replay, which runs other
-   frames than its recording, took other numbers and its AI decided otherwise. */
+   The random draws whose count follows the frames (the rendering's, the sound's) take their own generator
+   (rng_PresRand, rng.h): on rand(), which the copy's own AI draws from too, a replay, which runs other frames than
+   its recording, took other numbers and its AI decided otherwise. */
 #define NR_DRAW_MS 2000
 /* by d3_Time: as often as NR_DRAW_MS at netsim's default TIMESCALE (tb.h's TB_TICK_MS) */
 #define NR_DRAW_SCALE 20

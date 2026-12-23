@@ -28,8 +28,7 @@
 #include "d3_pose.h"
 #include "vfs.h"
 #include "chc.h"
-#include "anm.h" /* anm_IsAnimal */
-#include "rng.h" /* rng_PresBegin */
+#include "anm.h" /* anm_Index */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -1566,6 +1565,7 @@ int ch_SetGroundDiamond(int x, int z, unsigned char scene, int type, int r) {
   return 1;
 }
 unsigned int ch_TickKey;
+int ch_TickStep;
 
 /* lowbias32 (C. Wellons, "Hash function prospector"): a 32-bit integer hash */
 #define CH_MIX_MUL1 0x7feb352du
@@ -1630,9 +1630,10 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
     d3sm_GetVertex(h, x, z, out);
   return 1;
 }
-/* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), ties by slot, rebuilt by
-   ch_Update for its step. A machine gives a new character the first free slot, and its own characters (the
-   animals, a cutscene's) take slots too, so the slots of the shared ones come in another order on each machine;
+/* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), the animals' by their records,
+   other ties by slot, rebuilt by ch_Update for its step. A machine gives a new character the first free slot, and
+   its own characters (a cutscene's) take slots too, so the slots of the shared ones come in another order on each
+   machine;
    a character's step reads the steps of those before it (their walks, contacts and waits), and the neighbours
    (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on every machine */
 static int ch_Order[CH_MAX];
@@ -1642,6 +1643,8 @@ static int ch_OrderCmp(const void *a, const void *b) {
   int i = *(const int *)a, j = *(const int *)b;
   int r = strcmp(ch_List[i]->obj->name, ch_List[j]->obj->name);
 
+  if (r == 0)
+    r = anm_Index(ch_List[i]) - anm_Index(ch_List[j]);
   return r != 0 ? r : i - j;
 }
 
@@ -1688,6 +1691,7 @@ int ch_Update(void) {
   D3VECTOR4 pos;
   CHARACTER *found[32];
   int animal, k;
+  unsigned int *prev = 0;
 
   ch_Time = d3_Time;
   ch_StepSounds = 0;
@@ -1708,11 +1712,13 @@ int ch_Update(void) {
   for (k = 0; k < ch_NOrder; k++) {
     i = ch_Order[k];
     if (ch_List[i] && !(ch_List[i]->flags.all & 4)) {
-      /* the port's: an animal is scenery, its draws follow the frames (anm_Update); on the presentation generator
-         they leave the AI's rand() alone (rng.h) */
-      animal = anm_IsAnimal(ch_List[i]);
+      /* the port's: an animal steps on the animals' generator (anm.c) and only in the tick's step: where the ticks
+         run no steps (a LOCKSTEP game's start and day end) the frames would move it by each machine's own time */
+      animal = anm_Index(ch_List[i]) >= 0;
+      if (animal && !ch_TickStep)
+        continue;
       if (animal)
-        rng_PresBegin();
+        prev = anm_RngBegin();
       act = CH_ACTIONS(ch_List[i]);
       ch_CheckAniMorph(ch_List[i]);
       if (act) {
@@ -1765,7 +1771,7 @@ int ch_Update(void) {
       if (ch_List[i] && ch_List[i]->scene != ch_List[i]->obj->scene)
         err_Message("ch_Update(): invalid c->universe!");
       if (animal)
-        rng_PresEnd();
+        anm_RngEnd(prev);
     }
   }
   ch_UpdateFades();

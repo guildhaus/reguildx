@@ -15,10 +15,11 @@ typedef struct ANMREC { /* 0x124 bytes, anm_Animals[32], an animal */
   int kind; /* 0x04, 0..7 */
   int nPoints; /* 0x08, kind 2: collected coordinates, 3 per building; -1 = not yet */
   unsigned char remove; /* 0x0c, 1: to be removed (anm_RemoveAnimal) */
-  char pad0d[3];
+  unsigned char fading; /* 0x0d, the port's: 1 once its fade out is queued (anm_Update) */
+  char pad0e[2];
   D3VECTOR pos; /* 0x10, where it was created */
   char pad1c[4];
-  unsigned int birth; /* 0x20, d3_Time of its anm_NewAnimal */
+  unsigned int birth; /* 0x20, the clock at its anm_NewAnimal (the port's: anm_Clock, the original's d3_Time) */
   char pad24[0x100];
 } ANMREC;
 
@@ -29,7 +30,7 @@ extern int anm_NAnimals; /* 0x6f0734, the number of animals */
 extern ANMREC
     *anm_Animals; /* 0x6f0738, the animal list (32 records, "anm:animals") */
 extern int anm_NextAnimal;         /* 0x6f073c, the animal updated next */
-extern unsigned int anm_LastSpawn; /* 0x6f0740, d3_Time of the last spawn try */
+extern unsigned int anm_LastSpawn; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
 
 /* views of other units (d3.h / ai.h do not compile here together) */
 extern int d3_CurrentScene;                  /* 0x633444 */
@@ -52,8 +53,14 @@ int d3_VecEqual(const struct D3VECTOR *a, const struct D3VECTOR *b,
 struct AIBLD *gm_BuildQuery(int n, ...); /* 0x501190, ai.h: AIBLD * */
 struct AIBLD *gm_BuildNext(void);        /* 0x501030 */
 int gm_IsHomeType(struct AIBLD *b);      /* 0x502520 */
-void anm_Update(void);                   /* 0x4bb860, the animal step */
-int anm_IsAnimal(struct CHARACTER *ch);  /* the port's: ch is an animal's character */
+void anm_Update(void);                   /* 0x4bb860, the animal step (the port's: per tick, sv_SimTick) */
+int anm_Index(const struct CHARACTER *ch); /* the port's: ch's record, -1 when ch is not an animal's character */
+/* the port's: rand() draws from the animals' generator until anm_RngEnd(what anm_RngBegin returned) */
+unsigned int *anm_RngBegin(void);
+void anm_RngEnd(unsigned int *prev);
+/* the port's: the animals' generator state and clock (the checksum log, netsum.c) */
+unsigned int anm_RngState(void);
+unsigned int anm_ClockValue(void);
 int ch_QueueAnim(struct CHARACTER *ch, char *name, int n); /* 0x4057a0, ch.c */
 char d3_GetHeightAt(struct D3SM *h, struct D3VECTOR *pos, int *px, int *pz,
                     float *py);         /* 0x45f170, ch.h: D3SM *, D3VECTOR * */

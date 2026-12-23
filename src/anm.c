@@ -14,16 +14,36 @@
 #include "d3_pose.h"
 #include "menu.h"
 #include "ai_bld.h" /* AIBLD */
-#include "rng.h"    /* rng_PresBegin */
+#include "rng.h"    /* rng_ScopeBegin */
+#include "simrng.h" /* simrng_State */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* 0x4bb810, allocates the animal list ("anm:animals") and resets the animal count and the first record */
+/* the port's: the animals are every machine's in a network game (docs/zig-server.md, the fixed sim tick, step 4b):
+   the town's walks step around them. They step per tick (sv_SimTick), draw from a generator of their own, seeded
+   alike on every machine, and age by the count of their steps, not by d3_Time, which each machine's own timer moves
+   at the start and the day end. Not saved: a game's start or load begins without animals on every machine. */
+static unsigned int anm_Rng;
+static int anm_Seeded;
+static unsigned int anm_Clock;
+
+/* the animal limits of the detail levels (ai_GfxDetail 0, 1, 2) */
+#define ANM_LIMIT_LOW 0
+#define ANM_LIMIT_MID 0x10
+#define ANM_LIMIT_HIGH 0x20
+
+/* 0x4bb810, allocates the animal list ("anm:animals") and resets the animal count and the first record. The port's:
+   every record cleared (the original cleared the first: mem_Alloc does not clear), the animals' generator and clock
+   reset */
 void anm_Alloc(void) {
-  anm_Animals = mem_Alloc(0x20 * sizeof(ANMREC), "anm:animals");
+  anm_Animals = mem_Alloc(ANM_MAX * sizeof(ANMREC), "anm:animals");
+  memset(anm_Animals, 0, ANM_MAX * sizeof(ANMREC));
   anm_NAnimals = 0;
-  anm_Animals[0].obj = 0;
+  anm_NextAnimal = 0;
+  anm_LastSpawn = 0;
+  anm_Seeded = 0;
+  anm_Clock = 0;
 }
 /* 0x4bb840, frees the animal list */
 
@@ -34,25 +54,60 @@ void anm_Free(void) {
   }
 }
 
-/* d3_Time from which the record may be flagged for removal (remove): 2100 ms after its birth time */
+unsigned int *anm_RngBegin(void) { return rng_ScopeBegin(&anm_Rng); }
+
+void anm_RngEnd(unsigned int *prev) { rng_ScopeEnd(prev); }
+
+unsigned int anm_RngState(void) { return anm_Rng; }
+
+unsigned int anm_ClockValue(void) { return anm_Clock; }
+
+/* anm_Clock from which the record may be flagged for removal (remove): 2100 ticks after its birth */
 #define ANM_AGE_TIME(rec) ((rec).birth + 0x834)
 
-/* 0x4bb860, the animal step: every 350 ms maybe a new animal (not in season 3), then one of the 32 records is
-   updated by kind and removed when flagged */
+/* the most animals: the original's by this machine's detail option; in a network game every machine steps the same
+   animals, so there the highest detail's */
+static int anm_Limit(void) {
+  if ((ai_GameFlags & GAME_NETWORK) != 0)
+    return ANM_LIMIT_HIGH;
+  if (ai_GfxDetail == 0)
+    return ANM_LIMIT_LOW;
+  return ai_GfxDetail == 1 ? ANM_LIMIT_MID : ANM_LIMIT_HIGH;
+}
+
+/* the port's: whether a flagged animal may go now. The original waited until it was off this machine's screen (its
+   material's clip flag 0x40, set by the drawing), which differs between machines; it fades out instead (action
+   0x38) and goes once hidden, or once its actions ended without (a fade of a body without a surface ends at once) */
+static int anm_FadedOut(ANMREC *a) {
+  if (!a->fading) {
+    ch_AddAction(a->obj, 0x38, 0);
+    a->fading = 1;
+    return 0;
+  }
+  return a->obj->flags.hidden || CH_ACTIONS(a->obj) == 0;
+}
+
+/* 0x4bb860, the animal step: every 350 ticks maybe a new animal (not in season 3), then one of the 32 records is
+   updated by kind and removed when flagged. The port's: per tick in a round (sv_SimTick), on the animals' own
+   generator and clock (above) */
 void anm_Update(void) {
   int scene, s, m;
+  unsigned int *prev;
 
-  /* the port's: the animals are scenery, stepped once a frame (sv_HandleRightClick), so their draws (here and in
-     rd_*, ch_*) follow the frames; on the presentation generator they leave the AI's rand() alone (rng.h) */
-  rng_PresBegin();
+  if (anm_Animals == 0)
+    return;
+  if (!anm_Seeded) {
+    /* read, not drawn: the shared generator's draws stay as they were */
+    anm_Rng = simrng_State();
+    anm_Seeded = 1;
+  }
+  anm_Clock++;
+  prev = anm_RngBegin();
   scene = d3_CurrentScene;
   s = gm_ClockSeason(&ai_Time_rec);
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  if (ai_GfxDetail == 0)
-    m = 0;
-  else
-    m = ai_GfxDetail == 1 ? 0x10 : 0x20;
-  if (d3_Time > anm_LastSpawn + 0x15e) {
+  m = anm_Limit();
+  if (anm_Clock > anm_LastSpawn + 0x15e) {
     ANMREC *a;
 
     if ((int)(util_Random(m * 2) - m) > anm_NAnimals && s != 3 &&
@@ -78,55 +133,56 @@ void anm_Update(void) {
         break;
       }
     }
-    anm_LastSpawn = d3_Time;
+    anm_LastSpawn = anm_Clock;
   }
   if (anm_Animals[anm_NextAnimal].obj != 0) {
-    switch (anm_Animals[anm_NextAnimal].kind) {
-    case 0:
-    case 1:
-      anm_UpdateCat(&anm_Animals[anm_NextAnimal]);
-      break;
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-      anm_UpdateSheep(&anm_Animals[anm_NextAnimal]);
-      break;
-    case 2:
-      anm_UpdateBird(&anm_Animals[anm_NextAnimal]);
-      break;
+    if (!anm_Animals[anm_NextAnimal].fading) {
+      switch (anm_Animals[anm_NextAnimal].kind) {
+      case 0:
+      case 1:
+        anm_UpdateCat(&anm_Animals[anm_NextAnimal]);
+        break;
+      case 3:
+      case 4:
+      case 5:
+      case 6:
+      case 7:
+        anm_UpdateSheep(&anm_Animals[anm_NextAnimal]);
+        break;
+      case 2:
+        anm_UpdateBird(&anm_Animals[anm_NextAnimal]);
+        break;
+      }
     }
     if (s == 3)
       anm_Animals[anm_NextAnimal].remove = 1;
     /* the expression written out each time, no local for it or for the record: VC6 then reloads unk20 and
        recomputes the record address inside the block, as the original does */
-    if (d3_Time > ANM_AGE_TIME(anm_Animals[anm_NextAnimal])) {
+    if (anm_Clock > ANM_AGE_TIME(anm_Animals[anm_NextAnimal])) {
       if (util_RandomF() >
           ANM_AGE_TIME(anm_Animals[anm_NextAnimal]) /
-              (d3_Time - ANM_AGE_TIME(anm_Animals[anm_NextAnimal])))
+              (anm_Clock - ANM_AGE_TIME(anm_Animals[anm_NextAnimal])))
         anm_Animals[anm_NextAnimal].remove = 1;
     }
     if (anm_Animals[anm_NextAnimal].remove &&
-        (((anm_Animals[anm_NextAnimal].obj->obj)->material->flags & 0x40) ||
-         s == 3 || anm_NAnimals > m))
+        (s == 3 || anm_NAnimals > m || anm_FadedOut(&anm_Animals[anm_NextAnimal])))
       anm_RemoveAnimal(&anm_Animals[anm_NextAnimal]);
   }
   d3if_SelectScene(scene, 1);
   anm_NextAnimal = (anm_NextAnimal + 1) % 32;
-  rng_PresEnd();
+  anm_RngEnd(prev);
 }
 
-/* the port's: ch is an animal's character (ch_Update steps them on the presentation generator, rng.h) */
-int anm_IsAnimal(struct CHARACTER *ch) {
+/* the port's: the record of ch, -1 when ch is not an animal's character */
+int anm_Index(const struct CHARACTER *ch) {
   int i;
 
   if (anm_Animals == 0 || ch == 0)
-    return 0;
+    return -1;
   for (i = 0; i < ANM_MAX; i++)
     if (anm_Animals[i].obj == ch)
-      return 1;
-  return 0;
+      return i;
+  return -1;
 }
 /* 0x4bbb00, a free animal record (counted, time stamped), 0 if all 32 are taken */
 
@@ -140,7 +196,7 @@ ANMREC *anm_NewAnimal(void) {
   if (i == 32)
     return 0;
   anm_NAnimals++;
-  anm_Animals[i].birth = d3_Time;
+  anm_Animals[i].birth = anm_Clock;
   return &anm_Animals[i];
 }
 /* 0x4bbb50, removes animal a (ch_Delete of its object) */
@@ -379,6 +435,6 @@ int anm_NAnimals = 0; /* 0x6f0734, the number of animals */
 ANMREC *anm_Animals =
     0; /* 0x6f0738, the animal list (32 records, "anm:animals") */
 int anm_NextAnimal = 0;         /* 0x6f073c, the animal updated next */
-unsigned int anm_LastSpawn = 0; /* 0x6f0740, d3_Time of the last spawn try */
+unsigned int anm_LastSpawn = 0; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
 int anm_UnreadBss =
     0; /* 0x6f0744, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */

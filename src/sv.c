@@ -5901,12 +5901,12 @@ void sv_CameraFollow(void) {
    click (dm_L.rup) that has something to undo clicks ("MausclickRechts_s_01"); while an event window is active
    (he_ActiveSlot) only a right click or Enter acts on it: the ceremony kinds 0x11 / 0x26 / 0x69 are confirmed
    (he_SlotConfirmed), the tutorial's 0x87 ticks, the others close; a right click on an event bar button resets
-   its event's stage. Mask 0x800: the map key, the animals, then the right click leaves the current view step by
-   step: the selection, a room entered through a contact ("RaumWechseln_s", the contact becomes the building's
-   main room), a running camera placement, a nested frame, the room (back to the main room 0xf2 or out of the
-   building), and puts the camera back on the stored view. Mask 0x100: the panel update; mask 8: the border
-   camera of an own (or 0x1000-permitted) building. The building permissions are recomputed when the building or
-   room changed (sv_PermsBuilding / sv_PermsRoom) or ai_PermsDirty is set */
+   its event's stage. Mask 0x800: the map key, the animals (the port's: per tick, sv_SimTick), then the right click
+   leaves the current view step by step: the selection, a room entered through a contact ("RaumWechseln_s", the
+   contact becomes the building's main room), a running camera placement, a nested frame, the room (back to the main
+   room 0xf2 or out of the building), and puts the camera back on the stored view. Mask 0x100: the panel update;
+   mask 8: the border camera of an own (or 0x1000-permitted) building. The building permissions are recomputed when
+   the building or room changed (sv_PermsBuilding / sv_PermsRoom) or ai_PermsDirty is set */
 
 void sv_HandleRightClick(unsigned fl) {
   AIBLD *bld;
@@ -5955,7 +5955,6 @@ void sv_HandleRightClick(unsigned fl) {
   if ((fl & 0x800) == 0)
     goto done;
   ai_HandleMapKey();
-  anm_Update();
   if (dm_L.rup != 0 && sv_PickedObject != 0 &&
       sv_Frames[sv_FrameDepth].cb == ai_GameFrame)
     sv_ResetSelection();
@@ -7497,20 +7496,30 @@ static void sv_NextTickKey(void) {
 
 /* the fixed sim tick (docs/zig-server.md): one tick's step. Step 3: the root motion of every scene's objects and
    the characters' actions, which the original ran once per frame by the frame's time and only while the screen
-   drew the world (d3_Animate) */
+   drew the world (d3_Animate). Step 4b: the animals, which the original stepped in the game screen's frames
+   (sv_HandleRightClick): in a round (ai_GameState), in a LOCKSTEP game in every step of the turns, as each machine
+   enters and leaves the game screen at its own frame there */
 void sv_SimTick(void) {
+  GMQUERIES queries;
+
   if (!sv_InFrameSync)
     return;
+  gm_SaveQueries(&queries);
   d3_StepObjects();
   if (sv_CharsOn != 0) {
     /* the walks turn by the time since the last update (chwalk.c): one tick, also after a stretch without steps
        and for each of the steps a poll owed at one d3_Time */
     ch_LastUpdate = d3_Time - 1;
     sv_NextTickKey();
+    if (ai_GameState != 0 || netrec_Budgeted())
+      anm_Update();
+    ch_TickStep = 1;
     ch_UpdatePositions();
     ch_Update();
     ch_SyncObjectOffsets();
+    ch_TickStep = 0;
   }
+  gm_RestoreQueries(&queries);
 }
 
 /* 0x5309a0, "MASTER": one frame of the game screen loop, called by every screen with its own callback (the top of the callback stack 0x75f780, 8 bytes per entry, depth 0x6f229c; 0 = nothing to register) and the

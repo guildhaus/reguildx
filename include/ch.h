@@ -502,6 +502,7 @@ int ch_SetGroundDiamond(int x, int z, unsigned char scene, int type,
                         int r);                              /* 0x404fc0 */
 int ch_RandomNear(CHARACTER *ch, D3VECTOR *out);             /* 0x405160 (the port's: by the character) */
 extern unsigned int ch_TickKey; /* the port's: the tick's key of the characters' shared draws (sv_SimTick) */
+extern int ch_TickStep; /* the port's: nonzero while ch_Update runs as the tick's step (sv_SimTick) */
 unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist); /* 0x405260 */
 int ch_Update(void);                                         /* 0x405310 */

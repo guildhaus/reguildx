@@ -10,8 +10,8 @@
    hashes and the detail file, which names an entry and field that differ. The rows, the hashes and the lines' format
    are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
 
-   The positions (table pos): each character's scene body and each cart's, where they stand and face (NS_POS_STEPS);
-   not in the total until the walks run in the fixed tick (src/zig/netsum.zig inTotal).
+   The positions (table pos): each character's scene body, each cart's and each animal's, where they stand and face
+   (NS_POS_STEPS); not in the total until the walks run in the fixed tick (src/zig/netsum.zig inTotal).
    Not covered yet: the events (he_Evts; their per-kind words hold pointers for some kinds), the goods' prices, the
    history and the scene / walking state of the 3D engine. */
 #include <math.h>
@@ -21,6 +21,7 @@
 #include <stdarg.h>
 #include <windows.h>
 #include "ai.h"
+#include "anm.h"
 #include "amt.h"
 #include "ch.h"
 #include "cm.h"
@@ -382,24 +383,46 @@ static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
   return 1;
 }
 
-/* entry i of the pos table: the characters by their index, then the carts (ns_CollectCarts) */
+/* the animals' generator and clock: their draws follow their walks, which avoid the other bodies */
+static int ns_AnimalsRow(NSROW *r) {
+  if (anm_Animals == 0)
+    return 0;
+  ns_Hex(r, "anmRng", anm_RngState());
+  ns_Uint(r, "anmClock", anm_ClockValue());
+  ns_Int(r, "animals", anm_NAnimals);
+  return 1;
+}
+
+/* entry i of the pos table: the characters by their index, then the carts (ns_CollectCarts), the animals by their
+   records (anm.c, alike on every machine), their generator */
 static int ns_FillPos(NSROW *r, int i) {
   const AIOBJ *cart;
 
   if (i < AI_MAX_CHARS)
     return ai_Chars[i].id != AI_NO_CHAR && ns_PosRow(r, ai_Chars[i].scene);
   i -= AI_MAX_CHARS;
-  if (i >= ns_NCarts)
-    return 0;
-  cart = ns_Carts[i];
-  ns_Int(r, "objId", cart->objId);
-  return ns_PosRow(r, cart->sceneObj);
+  if (i < NS_MAX_CARTS) {
+    if (i >= ns_NCarts)
+      return 0;
+    cart = ns_Carts[i];
+    ns_Int(r, "objId", cart->objId);
+    return ns_PosRow(r, cart->sceneObj);
+  }
+  i -= NS_MAX_CARTS;
+  if (i < ANM_MAX) {
+    if (anm_Animals == 0 || anm_Animals[i].obj == 0)
+      return 0;
+    ns_Int(r, "kind", anm_Animals[i].kind);
+    return ns_PosRow(r, anm_Animals[i].obj);
+  }
+  return ns_AnimalsRow(r);
 }
 
 /* ---- the tables ------------------------------------------------------------------------------------------------ */
 
 /* the entries of each table (NS_T_*) */
-static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1, AI_MAX_CHARS + NS_MAX_CARTS};
+static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1,
+                                        AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + 1};
 
 static int ns_Enabled;
 static int ns_Detail;
