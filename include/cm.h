@@ -1048,6 +1048,8 @@ void ai_CampaignStep(int a, void *b, int c, int d); /* 0x576040 */
 void cm_RunCouncilSession(G28REC *a);               /* 0x4d8e20 */
 extern int
     cm_DialogFrameFlags; /* 0x60d360, the frame wait of the dialogs (0x5309a0) */
+/* the running scene's frame: a wait for an own message inside the scene draws these (cm_AwaitSlot) */
+#define CM_SCENE_FRAME (cm_DialogFrameFlags | SV_FRAME_SCENE)
 int cm_DialogTimer(int dlg, int a, int c); /* 0x4e53e0 */
 struct AICHAR;
 int ai_TrustedOfFour(unsigned char k, struct AICHAR *p, int *ids,

@@ -202,6 +202,10 @@ int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
 /* sv_RunFrame's mask bits the port names: the network (sends, receives, runs the messages; every 7 ticks, every
    frame while the turns are used up) */
 #define SV_FRAME_NET 0x20000
+#define SV_FRAME_WORLD 0x40
+#define SV_FRAME_SCRIPTS 0x200
+/* the cutscene's frame (cm_RunSceneTicks, cm_RunSceneParty): no group characters, hover pick or band, the band's LED */
+#define SV_FRAME_SCENE 0x8000
 /* the original's frame of a wait for its own message (cabinet.c, lc.c, svgrave.c, ...): the event bar and the parties
    (1), the mouse (4) and the network run on, nothing is drawn */
 #define SV_FRAME_WAIT 0x20007

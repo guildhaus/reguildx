@@ -1417,7 +1417,9 @@ int amt_GetKindLevel(int k) {
 /* 0x4e7c60, settles the n offices of the list recs (a table of records as AMTREC): the offices in the state 2 (two candidates: the owner and the x14 character) are
    decided by the votes of the other office holders (ai_TrustedOfTwo gives 0 / 1 / 2 per voter; opinions change by cm_SendRelations), the offices in the state 3
    (applications, the applicants are the first up to 4 characters whose appliedOffice is the office kind) by their votes (ai_TrustedOfFour), a tie by chance; each
-   result is sent with amt_SendOfficeMessage and waited for (cm_GetSlotState / sv_PumpNet). The first parameter is not used. */
+   result is sent with amt_SendOfficeMessage and waited for. The first parameter is not used.
+   The port's: this file's waits (cm_AwaitSlot) draw the council session's frames (cm_RunCouncilSession) inside
+   the turns and poll as before outside them (the day end, main.c), where the scene's frame mask goes unused. */
 
 void amt_ElectOffices(int unused, int n, AMTREC *recs) {
   int pending, i, j, m, k, r, left;
@@ -1472,8 +1474,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
         }
       }
       r = amt_SendOfficeMessage(p->idx, 0, 0, 3, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(r, CM_SCENE_FRAME);
     } else {
       for (j = 0; j < n; j++) {
         id = recs[j].owner;
@@ -1487,8 +1488,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
         }
       }
       r = amt_SendOfficeMessage(p->idx, o, 0, 1, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(r, CM_SCENE_FRAME);
     }
   }
   pending = 0;
@@ -1528,8 +1528,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
       continue;
     if (k == 1) {
       r = amt_SendOfficeMessage(recs[i].idx, cand[0], 0, 1, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(r, CM_SCENE_FRAME);
       continue;
     }
     for (m = k; m < 4; m++) {
@@ -1566,8 +1565,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
     }
     if (!tie) {
       r = amt_SendOfficeMessage(recs[i].idx, cand[bi], 0, 1, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(r, CM_SCENE_FRAME);
       continue;
     }
     m = util_Random(k);
@@ -1581,8 +1579,7 @@ void amt_ElectOffices(int unused, int n, AMTREC *recs) {
       m = (m + 1) % k;
     } while (left != 0);
     r = amt_SendOfficeMessage(recs[i].idx, cand[bi], 0, 1, 0xff);
-    while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-      sv_PumpNet();
+    cm_AwaitSlot(r, CM_SCENE_FRAME);
   }
 }
 /* 0x4e8160, checks the six office columns 6 .. 1 (amt_GetColumnOffices): per column, bit 1 (occupied) is set when an office with two candidates has two living
@@ -1621,12 +1618,10 @@ int amt_CheckOfficeColumns(void) {
           fl[i] |= 1;
         else if (a != 0 && a->health != 0) {
           r = amt_SendOfficeMessage((char)list[j].idx, 0, 0, 4, 0xff);
-          while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(r, CM_SCENE_FRAME);
         } else {
           r = amt_SendOfficeMessage((char)list[j].idx, b, 0, 1, 0xff);
-          while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(r, CM_SCENE_FRAME);
         }
       } else if (list[j].state == 3 && list[j].cnt > 0) {
         k = 0;
@@ -1819,8 +1814,7 @@ void amt_UpdateOffices(void) {
       }
     } else if (amt_Table_tbl[i].state != 1)
       r = amt_SendOfficeMessage((char)amt_Table_tbl[i].idx, c, 0, 1, 0xff);
-    while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-      sv_PumpNet();
+    cm_AwaitSlot(r, CM_SCENE_FRAME);
   }
   for (c = ai_Chars;
        (intptr_t)&c->appliedOffice < (intptr_t)&ai_Chars[768].appliedOffice;
@@ -2387,8 +2381,7 @@ void amt_CheckOffices(void) {
         continue;
       amt_SendOfficeLost(c, p->kind);
       r = amt_SendOfficeMessage((char)p->idx, 0, 0, 4, 0xff);
-      while (r != -1 && cm_GetSlotState(r) == CM_SLOT_PENDING)
-        sv_PumpNet();
+      cm_AwaitSlot(r, CM_SCENE_FRAME);
     }
   }
   if (he_FindEvent(1, 0, HE_VERZOEGERUNG) == 0) {

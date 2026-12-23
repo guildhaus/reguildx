@@ -531,8 +531,7 @@ void cm_RunCouncilSession(G28REC *a) {
               cm_SendRelations(s->playerId, holder->netId, -20, 1);
           }
           slot = amt_SendOfficeMessage(offices[j].idx, 0, 0, 3, 0xff);
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(slot, CM_SCENE_FRAME);
         }
       } else {
         c = gm_FindChar(offices[j].owner);
@@ -559,8 +558,7 @@ void cm_RunCouncilSession(G28REC *a) {
             slot = amt_SendOfficeMessage(offices[j].idx, c, 0, 1, 0xff);
           else
             slot = amt_SendOfficeMessage(offices[j].idx, 0, 0, 4, 0xff);
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(slot, CM_SCENE_FRAME);
         }
       }
       d2_SetForm(view, 0);
@@ -686,8 +684,7 @@ void cm_RunCouncilSession(G28REC *a) {
         if (a->host == ai_Chars[ai_PlayerId].netId) {
           slot =
               amt_SendOfficeMessage(offices[j].idx, applicants[0], 0, 1, 0xff);
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(slot, CM_SCENE_FRAME);
         }
       } else if (nvoters == 0) {
         /* nobody to vote: one is drawn */
@@ -704,8 +701,7 @@ void cm_RunCouncilSession(G28REC *a) {
         if (a->host == ai_Chars[ai_PlayerId].netId) {
           slot =
               amt_SendOfficeMessage(offices[j].idx, applicants[r], 0, 1, 0xff);
-          while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(slot, CM_SCENE_FRAME);
         }
       } else {
         d2_SetViewEnabled(view, 0);
@@ -762,8 +758,7 @@ void cm_RunCouncilSession(G28REC *a) {
             if (a->host == ai_Chars[ai_PlayerId].netId) {
               slot = amt_SendOfficeMessage(offices[j].idx, applicants[win], 0,
                                            1, 0xff);
-              while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-                sv_PumpNet();
+              cm_AwaitSlot(slot, CM_SCENE_FRAME);
             }
           }
         } else if (win != -1) {
@@ -785,8 +780,7 @@ void cm_RunCouncilSession(G28REC *a) {
           if (a->host == ai_Chars[ai_PlayerId].netId) {
             slot = amt_SendOfficeMessage(offices[j].idx, applicants[win], 0, 1,
                                          0xff);
-            while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
-              sv_PumpNet();
+            cm_AwaitSlot(slot, CM_SCENE_FRAME);
           }
         }
       }
@@ -4431,8 +4425,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
           h = cm_RequestSendCutInfo(c->netId, party->id);
-          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(h, CM_SCENE_FRAME);
           cm_ShowPartyTexts(party);
           sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
         }
@@ -4451,8 +4444,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
           h = cm_RequestSendCutInfo(cm_CutChar->netId, party->id);
-          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(h, CM_SCENE_FRAME);
           break;
         }
       }
@@ -4491,8 +4483,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
           r.ready = 0;
           cm_SetLongMsg(0x35c, &r);
           h = cm_RequestSendCutInfo(cm_CutChar->netId, party->id);
-          while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-            sv_PumpNet();
+          cm_AwaitSlot(h, CM_SCENE_FRAME);
           cm_ShowPartyTexts(party);
           sv_RunFrame(0, cm_DialogFrameFlags | 0x8000);
         }
@@ -4516,8 +4507,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
             next.ready = 0;
             cm_SetLongMsg(0x35c, &next);
             h = cm_RequestSendCutInfo(c->netId, party->id);
-            while (cm_GetSlotState(h) == CM_SLOT_PENDING)
-              sv_PumpNet();
+            cm_AwaitSlot(h, CM_SCENE_FRAME);
             break;
           }
         }

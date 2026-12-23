@@ -309,6 +309,9 @@ with the same --seed differ from the first minute (the start makes other ids).
    lc_BuyStoreSlot / lc_BuyStoreCapacity, one payment wait) and COURT (lcamt.c lc_SendCourtship), run at a frame
    of the game screen (testplay.c tp_Frame) and checked by their `answered` line; the scripted run's detector lists
    options.c ai_Quicksave's, lcdom.c lc_PayStoreOrder's and lcamt.c lc_SendCourtship's waits.
+   (c) done: cmscene.c (the council session, cm_RunSceneParty), amt.c and cmfight.c (cm_SetupFightScene) wait by
+   cm_AwaitSlot / cm_AwaitGroup with the scene's frame (`CM_SCENE_FRAME`, the fight setup's without world and scripts);
+   the scripted run lists none of their sites (its elections ran at the day end, outside the turns).
 3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
 5. Scripts in the tick, their random draws off rand().

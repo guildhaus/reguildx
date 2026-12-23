@@ -1819,6 +1819,12 @@ char cm_ClearKind3MaskCB(D3OBJECT *o) {
   cm_##SIDE##TauntVoices = snd_LoadVoiceBank("K_C2C_HOHN_" KIND ".sbf", 0);    \
   cm_##SIDE##PainVoices = snd_LoadVoiceBank("K_C2C_SCHMERZ_" KIND ".sbf", 0)
 
+/* the fight's own frame (cm_FightIntro .. cm_FightEndDialog) */
+#define CM_FIGHT_FRAME 0x7d6c6
+/* the port's: the fight's frame for its wait while the scene is half built (no fighters yet): without the world and
+   the scripts, which would draw and run the scene ahead of them */
+#define CM_FIGHT_SETUP_FRAME (CM_FIGHT_FRAME & ~(SV_FRAME_WORLD | SV_FRAME_SCRIPTS))
+
 /* 0x4d0fa0, sets up the fight scene for the fight record rec: the scenario "Kampfszenario_<place>.ed3" by the flags or
    the type of the defender's building (cm_LoadEventScene; a robbers' camp gets a 15 cells wide border), the fight
    tables cleared, the weapon sounds (kampf\*.sbf), the voices of both sides by their roles (cm_FightRole), the boots
@@ -1954,11 +1960,7 @@ void cm_SetupFightScene(G28REC *rec) {
         cm_SendExSellObject(-2, -1, ob_DOLCH, 1, ai_OwnPlayer, 0);
     }
     cm_EndSendGroup();
-    if (cm_SendGroupState() == 0) {
-      do
-        sv_PumpNet();
-      while (cm_SendGroupState() == 0);
-    }
+    cm_AwaitGroup(CM_FIGHT_SETUP_FRAME);
   }
   for (i = 0; i < 16; i++) {
     if (rec->fight.attackers[i] != -1) {
