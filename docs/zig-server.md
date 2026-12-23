@@ -232,3 +232,40 @@ copies alike, so the checksum logs cannot catch them.
     `patrolWait` is still the one it was computed from, so no post wipes a claim; the run changes nothing in place and
     waits while its post is on its way (`exSlot`). The alloc's start, end, step, round and free `patrolWait` are
     written on every copy.
+
+## The fixed sim tick
+
+The analysis (2026-12-23) found simulation that runs per frame (sv.c `sv_RunFrame`) or by a frame's elapsed time:
+the root motion (tl/d3_anim.c `d3_Animate`, `dt = now - animTime`, only while the world is drawn: mask 0x40,
+`sv_WorldOn`, `ai_FrameWait`) and the walks (ch.c `ch_Update`, chwalk.c's turn by `ch_Time - ch_LastUpdate`), which
+feed walk arrival and `sv_IsAtDoor`; the scripts (evt.c `evt_StepAll`, mask 0x200, with rand() in `rnd` and
+`GetRndObjectHandle`, and callbacks such as `he_PlaceGebaeudeObject`'s build count); cmscene.c `cm_UpdateParties`;
+the fight's poison (`d3_Time % 0x15e == 0`, skipped by a frame that skips that tick) and bombs; gv.c's cannon shots;
+the cutscene's `cm_SpeedFactor = 0.6` on one machine; branches of `he_RunQuickList`'s handlers (the ransom's 79 of
+100); single player's clock on the timer thread (tb.c, a race with the game thread). Screens whose mask lacks 0x40 or
+0x200 stop the walks and scripts while the clock runs on.
+
+Decided:
+- A frame reads input, runs the ticks that are due, at most about 8 (after a stall the clock falls behind; the server
+  waits in multiplayer), and draws the last tick's state. Interpolation between ticks later.
+- The loops waiting for their own message (`while (... CM_SLOT_PENDING) sv_PumpNet();`) advance only the clock and
+  the network; the simulation of the ticks they took runs at the next frame. Rewritten later (with plan step 3).
+- Local scripts and the camera run per tick too.
+- Single player keeps the 14 ms tick, a game minute has fewer ticks at higher speeds (cm_SpeedTicks), as in
+  multiplayer; a pause runs no ticks.
+- Position-dependent decisions (`sv_IsAtDoor`) stay with one named machine until a netsum line shows that positions
+  agree on every machine.
+
+Steps, each one worker, each checked by the scripted unpaced run (its logs should barely change: unpaced is one tick
+per frame today) and, from step 3, by paced runs whose games draw at different frame rates:
+0. Instruments: a test word slowing one game's frames, a netsum line for character and cart positions.
+1. The time base on the game thread in every mode; the timer only counts.
+2. One tick loop at the top of `sv_RunFrame`, with the cap and an empty per-tick hook.
+3. Root motion and walks in the tick, not gated by the screen; drawing per frame.
+4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand().
+5. Scripts in the tick, their random draws off rand().
+6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
+7. Single player's minute in the tick.
+8. Saves: a saved tick counter; the stamps in saved records (`retryAt`, `reaperClock`) rebased on load.
+
+Done when paced runs at different frame rates give the same netsum logs, positions included.
