@@ -385,6 +385,11 @@ with the same --seed differ from the first minute (the start makes other ids).
 4. Local influences out of the shared walks: the cutscene's speed factor, `ch_RandomNear`'s rand(), the animals in
    `ch_FindNear300`, `he_RandomTransporter`'s rand() in `cm_ExChrGotoBuilding`, the shown-body test of
    `ch_FindNear300`, scene slot indices in messages, the scenes loaded on one machine only.
+   Decided (2026-12-23): the animals become shared (per tick, the shared generator, created alike on every machine),
+   so the walks keep stepping around them; positions inside buildings stay local display (an interior is loaded only
+   where shown): no shared logic may depend on them, and the position check covers the town only.
+   Split: 4a the shared walks' local inputs (the cutscene's speed factor, ch_RandomNear, the cart goal, the shown-body
+   test, scene indices in messages, pos for the town only); 4b the animals shared.
 5. Scripts in the tick, their random draws off rand().
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
 7. Single player's minute in the tick.
