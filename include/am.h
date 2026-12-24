@@ -214,6 +214,7 @@ int ai_CanBuildType(int a, struct AICHAR *p, int b, struct AIARG *s1,
                     struct AIARG *s2, int f); /* 0x4a5140 */
 int ai_ExecBuildBuilding(struct AICHAR *p, struct AIARG *s1,
                          struct AIARG *s2);                    /* 0x4a5320 */
+int ai_ExecBuildBuildingFromHome(struct AICHAR *p, struct AIARG *s1, struct AIARG *s2);
 int ai_FindGoodToMake(int *item, int *obj, AIBLD *bld, int f); /* 0x4a5540 */
 void gm_SellBuilding(int a, int b, int c, struct AIJOB *d,
                      int e);    /* 0x502fd0 */

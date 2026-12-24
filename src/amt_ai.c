@@ -694,6 +694,17 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   cm_SendLongMessage(&m);
   return 1;
 }
+/* the port's (phase 3d): ai_ExecBuildBuilding for an execute every machine runs in the character pass's region. The
+   construction (an event, flag 2) goes from p's home machine alone; the building itself comes later from the event's
+   active copy (he_b.c he_RunConstruction, its 0x0a message), made by every machine on arrival in the server's order,
+   so its id is the same everywhere as before. The result depends on the game's files only, alike on every machine */
+int ai_ExecBuildBuildingFromHome(AICHAR *p, AIARG *s1, AIARG *s2) {
+  int home = cm_HomeBegin(p);
+  int built = ai_ExecBuildBuilding(p, s1, s2);
+
+  cm_HomeEnd(home);
+  return built;
+}
 /* 0x4a5540: the first good of building type b->type that b's store does not hold yet while it holds both of its
    two ingredients (slot 0x40 + 2i, 0x41 + 2i); goods of kind 2 / 6 need a free cart (list 4) or one carrying it.
    *item gets the good, *obj the cart's id (-1 for none) */

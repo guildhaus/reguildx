@@ -1171,6 +1171,70 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
   5. buildings and money (build, upgrade, repair, credit, rooms, the guild house, the master builder; the groups that
      hold an event stay one group sent from home: a payment in place and its event sent would lose the group's
      all-or-nothing);
+
+     Done (2026-12-24):
+     - **Moved** (aishared.zig `execStep`, `.buildings`): 0x0b Objekt kaufen and 0x0e Raum kaufen (a building's goods
+       and rooms, mostly the upgrades' sub-actions), 0x0f Repair Building, 0x10 Wohnsitz kaufen, 0x11 Wohnsitz bauen,
+       0x13 Betrieb bauen, 0x33 Kredit Nehmen (amr_b.c ai_ExecuteProduceGood, ai_ExecuteBuyRoom,
+       ai_ExecuteRepairBuilding, ai_ExecuteBuyBuilding, ai_ExecuteBuildResidence, ai_ExecuteBuildBusiness,
+       ai_ExecuteTakeCredit); the offices' buildings 0x2e Buergermeister, 0x2f Baumeister, 0x31 Buergermeister
+       Rathaus, 0x3c Buergermeister Kerker, 0x39 Upgrade Zunft (ai_ExecuteMayor, ai_ExecuteMasterBuilder,
+       ai_ExecuteMayorTownHall, ai_ExecuteMayorPrison, ai_ExecuteUpgradeGuild); 0x40 Build Domizil and 0x43
+       BuildSculpture (am.c ai_ExecBuildDomizil, ai_ExecBuildSculpture); 0x0d Objekt kaufen (AP) and 0x14 Betrieb
+       upgraden (AP), whose decide and execute return 0. Not here: 0x0c Objekt Kaufen (Markt), a use-object decide's
+       sub-action (the objects, 3d.7), and 0x35 Stammtisch, which no group of the plan names (Open issues).
+     - **Applied in place:** the goods and rooms bought (0x11 SellObject; cm.c cm_ExSellObjekt now keeps its bought
+       object for the region's slot, cm_KeepValue), the payments outside a group (0x0f MoveGoods: 0x0b's from a
+       treasury for 0x39, 0x39's credit into the guild's treasury), the business's flag AI_CHF_BUILT (0x19). The
+       renovation's `renovationSpent` and 0x2f's weight (`ai_Actions[0x2f].w3`, which ai_ExecuteAction's tail uses
+       and resets at once) are written on every machine; `renovationSpent` stays local (the master evaluation and
+       the player's window write it on one machine).
+     - **Sent from home** (decision 3 (a)), each group whole inside cm_HomeBegin / cm_HomeEnd: the upgrades (a
+       payment and the errand 0x1e: 0x11, 0x13, 0x2e, 0x2f, 0x31, 0x3c, 0x39, 0x40, 0x43), the renovation (payment
+       and errand 0x1c, as main.c's round renovation), the credit (the money, the event 0x23 and the building's
+       budget), the mayor's and the master builder's town constructions (the treasury's payment with the
+       construction for the town's character `ai_PlayerChar`: the deciding officer's home sends it), the purchase of
+       an offered building (amr_b.c `ai_SellBuildingFromHome`: gm_SellBuilding's group with the seller's quickjump
+       news, the payment, the ownership and the offer's end, for 0x10 and 0x13); the constructions of 0x11, 0x13,
+       0x40 and 0x43 through amt_ai.c `ai_ExecBuildBuildingFromHome`, which 3d.3's change of profession uses now too.
+       The code around a home send runs on every machine (a text gm_SellBuilding formats draws from the stream on
+       every machine alike); the results do not depend on the slots, so they agree.
+     - **The buildings' creation:** no building is made inside the region. A construction is the event 0x0d (flag 2)
+       sent from home; its active copy sends the building (0x0a CreateBuilding, he_b.c he_RunConstruction stage 2),
+       which every machine makes on arrival in the server's order, so its id is the same everywhere, as before, and
+       the active copy takes it from its slot. The objects made in the region (a room and its parts, gm_AllocRaum;
+       a bought good, gm_CreateObject; the money objects of a payment) take ai_NextObjectId at the same point of
+       every machine's pass, so their ids agree (glob's `nextObjectId`, the obj table, in the total).
+     - **The searches and reads:** the sale offers (HE_GEB_VERKAUFEN, flag 2, by id inside the region), the
+       treasuries (gm_PlayerSeat, the guild's ob_ZUNFTKASSE), the town's character and the plots of the default
+       scene: shared. No news in place: the sale's news to the seller goes in its group from home, as before.
+     - **netsum:** nothing to move: money, goods, objects, the buildings (budget, flags5a, owner) and flags1c8's
+       shared bits are in the total; the plot's pointer (`arg2.ref` of kind 0xc) stays out (3d.3).
+
+     Runs:
+     - The default check (2900 minutes) twice, the jitter seeds 1 / 2 and 3 / 4: the logs agree (2858 minutes), no
+       desync, the server relayed every message, scripts 97/97 and 49/49, no detector line. Executed on both
+       machines alike: 0x0b 191 / 181, 0x0e 6 / 6, 0x0f 3 / 3, 0x11 16 / 19, 0x13 4 / 6 times; the character pass
+       applied in place on each machine 0x11 197 / 187 times (the goods and rooms bought). Not chosen: 0x10, 0x2e,
+       0x2f, 0x31, 0x33, 0x39, 0x3c, 0x40, 0x43 (the master builder decides from year 4 on, the mayor's on the town's
+       statistics and treasury; the town has no guild house; the credit needs a building's budget below the hour's
+       limit and a 1 in 10 roll; a residence's purchase an offered house of the right level).
+     - A local experiment, not kept (900 minutes): from year 0 09:00 a computer a minute forced into 0x33, 0x2e (an
+       upgrade, a construction), 0x31, 0x3c, 0x2f (an upgrade, a construction), 0x40, 0x43, 0x10, 0x13 (a purchase,
+       an upgrade) and 0x11's upgrade, the office set for the call: each executed on both machines, its group sent by
+       the home machine alone; the credit event, the upgrade errands and the constructions came on both, the two
+       purchased buildings changed owner at the same minute on both; the logs agreed, no detector line. A second one
+       (600 minutes) ran 0x39's credit and 0x0b's treasury path (0x39) against the town's treasury: 0x0f applied in
+       place twice on each machine, the logs agreed.
+     - `--solo --record` (sp.txt, 1500 minutes, through a day end; 0x0b 112, 0x0e 1, 0x11 25, 0x13 6) and its
+       replay: the logs agree (1515 minutes).
+
+     No test player line: the unreached actions need a computer in the mayor's or the builder's office, a guild
+     house or a credit's narrow window; their reach is the experiments'.
+
+     Player-visible: the goods and rooms a computer buys for its buildings are there at once on every machine
+     instead of a turn later; its purchases, upgrades, renovations, credits and constructions come as before, from
+     its home machine.
   6. crime (bribe, sabotage, beating, spying, threats, pamphlets, denouncing, the dark corner, the guild riot):
      gv_Accuse's crime id from the counter on every machine and its escape roll from the stream, on the AI's path
      only (the events' and windows' accusations stay until phase 4 / 7);
@@ -1394,8 +1458,10 @@ history. Each names where it is and the phase that resolves it.
   inside a region is the ids' since 3c (he_FindOrdered); outside one it is the slots', which differ between machines,
   so a handler that takes the first of several matches on arrival still may differ (none known). 3e.
 - **A slot's value of an in-place run** (phase 3's tools, 3c): the hire and the creation keep their character for
-  the region's slot (cm.c cm_KeepValue). Another handler that gives its slot a value (a building, an object, an
-  event) gives none in place until it calls cm_KeepValue too: the step that moves its send into a region adds it.
+  the region's slot (cm.c cm_KeepValue), the purchase its bought object (cm_ExSellObjekt, 3d.5). Another handler
+  that gives its slot a value (a building, a made good, a sermon, an event) gives none in place until it calls
+  cm_KeepValue too: the step that moves its send into a region adds it. No building is made in a region: the
+  constructions are events sent from home (3d.5).
 - **The flag 2 events' copies as the choice reads them** (3c): the choice looks for flag 2 events (the sales, the
   advertising, the trials, the spying, the credits, the constructions) by their key fields and some of their
   words. Their copies run their handlers on every machine, and a handler that writes a word on one machine only
@@ -1411,6 +1477,36 @@ history. Each names where it is and the phase that resolves it.
   its fix before 3d.4 (9 times in a 900-minute run, the study event from the home machine alone).
   3d.4: 0x36, 0x37, 0x38 and ten of 0x27's privileges are not chosen in the scripted run; local experiments ran them
   all (3d.4's runs).
+  3d.5: 0x10, 0x2e, 0x2f, 0x31, 0x33, 0x39, 0x3c, 0x40 and 0x43 are not chosen in the scripted run (0x0d and 0x14
+  never are: their decide returns 0); local experiments ran each of them, 0x39 and 0x0b's treasury path against the
+  town's treasury (the town has no guild house).
+- **0x35 Stammtisch has no step** (3d.5): no group of the plan's 3d names the regulars' table. Its execute sends
+  0x54 TableRequest (its `cm_IsIssuer` follow-up he_StammtischCommand) and a flag in one group. Options: (a) with
+  3d.7, the last group, which must take it before ai_IsLocalMaster goes (recommended); (b) a step of its own. It
+  runs on its home machine until then, as since 3c.
+- **The master builder never builds a well** (the original's, 3d.5; binary-verified): ai_DecideMasterBuilder's last
+  branch sets the plan's type 8 and its count (0x49ea30, 0x49ea38) but never the record's kind 5, which
+  ai_CanBuildType asks first (0x4a5140): the original's byte there is the stack's (0 after a failed repair
+  sub-action), the port's 0 (its records start cleared, 3d.3), so the builder's new well is never built; the upgrades
+  of the wells (types 8 to 9, 9 to 10) and their repairs are. Options: (a) set the kind 5, so a computer builder
+  builds a new well when the town's treasury holds (1000 .. 3999) * 32 and a roll of 1 in 8 (a new building on a
+  plot, its full value from the treasury; recommended: the code's evident intent); (b) keep it. Not changed: it
+  changes what the players see.
+- **Every character may upgrade the joiners' guild house** (the original's, 3d.5; binary-verified): the guild
+  house's eval and decide (ai_EvalUpgradeGuild 0x4a0990, ai_DecideUpgradeGuild 0x4a0a70) test the second office as
+  `k < 0x1e && k > 0x21` (0x4a09b2..0x4a09b8, 0x4a0aa9..0x4a0aaf: below 0x1e the test of 0x21 always passes), never
+  true, so every character, not only the four guild masters (offices 0x1e .. 0x21), rates the action and, with no
+  guild office, takes the joiners' house (the chain's last branch): its repair and upgrade from the guild's
+  treasury, or a credit from its own money into it. Options: (a) `||`, only the guild masters, each his own house
+  (recommended); (b) keep it. Not changed: the scripted town has no guild house, so no run shows it; it changes
+  what the players see in a town that has one.
+- **Credits the decides ask for and never get** (the original's, 3d.5; binary-verified): ai_DecideTakeCredit takes
+  only the kinds 0x33, 0x13, 0x10 and 0x11 (0x49eef4..0x49ef06), while the domicile (0x48e270: 0x40), the sculpture
+  (0x48f400: 0x43) and a new business's construction (0x4990f5: 0) ask with others, so a computer short of less
+  than a quarter of their price waits for its money instead. Options: (a) keep it (recommended: a computer's
+  economy, no fault a player sees); (b) let the decide take them. Latent, no change: the same decide's 0x33 branch
+  tests `best < 0 && best > 2` (0x49f17b..0x49f184) and with no offer rated above 0 would read the record before
+  its offers; the bank rate's range (10 .. 25, gs.c) rates every offer above 0.
 - **The evidence pairs' slots** (3d.4): with ai_Evidence hashed as an array the total differed at year 1 06:01 while
   the pairs agreed: the same pairs in other slots. netsum hashes them as a set. A scan that takes the first pair it
   finds could then pick another on each machine; phase 4 (the crimes' events) makes the slots shared.

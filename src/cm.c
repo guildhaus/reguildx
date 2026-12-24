@@ -385,8 +385,8 @@ static unsigned short cm_TakeLongText(unsigned char *to) {
   return n;
 }
 
-/* the value a handler gives its message's slot (a hired or created character): run in place it has s 0, so it
-   keeps the value here (cm_KeepValue) for the region's slot (cm_SetHereSlot) */
+/* the value a handler gives its message's slot (a hired or created character, a bought object): run in place it has
+   s 0, so it keeps the value here (cm_KeepValue) for the region's slot (cm_SetHereSlot) */
 static unsigned char cm_HereKind;
 static void *cm_HereRef;
 
@@ -3107,6 +3107,8 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       sb_PlaySample(0, "RollenKurz_s_01", 1, 0x3f, 0x7f, 0, 0);
     }
   }
+  if (m->sell.buyer != -1)
+    cm_KeepValue(3, o2);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     if (m->sell.buyer != -1) {

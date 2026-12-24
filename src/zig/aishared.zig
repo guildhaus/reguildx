@@ -251,6 +251,11 @@ pub const ExecStep = enum(u8) {
     /// 3d.4: the offices: the application, the office privileges (laws, dismissals, the seat swap, the hearings and
     /// interrogations, the miracle, ...) and the guild house's powers; their events go from the home machine
     offices,
+    /// 3d.5: buildings and money: buying, building and upgrading residences, businesses and the town's buildings
+    /// (the mayor's, the master builder's, the guild house's), the rooms and goods a building buys, the repair, the
+    /// credit; a group that holds an event (an upgrade, a renovation, a construction, a sale, a credit) goes whole
+    /// from the home machine
+    buildings,
 };
 
 pub fn execStep(a: Action) ExecStep {
@@ -301,16 +306,28 @@ pub fn execStep(a: Action) ExecStep {
         .guild_riot,
         .guild_level3,
         => .offices,
-        .bribe,
+        // a building's goods and rooms, the upgrades' sub-actions (ai_ChooseSubAction), applied in place (cm.c
+        // cm_ExSellObjekt)
         .produce_good,
-        .buy_market_object,
-        .buy_object_ap,
         .buy_room,
         .repair_building,
         .buy_residence,
         .build_residence,
         .build_business,
+        .mayor,
+        .master_builder,
+        .mayor_town_hall,
+        .take_credit,
+        .upgrade_guild,
+        .mayor_prison,
+        .build_domicile,
+        .build_sculpture,
+        // their decide and execute return 0 (the original's links both to sv_ReturnZero)
+        .buy_object_ap,
         .upgrade_business_ap,
+        => .buildings,
+        .bribe,
+        .buy_market_object,
         .sabotage,
         .beat_up,
         .use_military_object,
@@ -328,21 +345,13 @@ pub fn execStep(a: Action) ExecStep {
         .threaten,
         .pamphlets,
         .denounce,
-        .mayor,
-        .master_builder,
-        .mayor_town_hall,
         .dark_corner,
-        .take_credit,
         .stammtisch,
-        .upgrade_guild,
-        .mayor_prison,
         .graveyard_owner,
         .handle_grave,
         .seance,
-        .build_domicile,
         .secret_room,
         .cannon_tower,
-        .build_sculpture,
         .alchemy_items,
         => .home,
         // no action has the id: ai_ExecuteAction finds no execute
@@ -383,11 +392,15 @@ test "every type with a handler has a class, the events and the session's apart 
     try testing.expectEqual(frame.type_count, named);
 }
 
-test "the executes of 3d.1 to 3d.4 run in the region, every other action's on its home machine" {
+test "the executes of 3d.1 to 3d.5 run in the region, every other action's on its home machine" {
     const needs = [_]u8{ 0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x12, 0x15, 0x16, 0x1a, 0x30 };
     const social = [_]u8{ 0x2b, 0x2c, 0x2d, 0x44, 0x45, 0x46, 0x47 };
     const careers = [_]u8{ 0x04, 0x05, 0x19, 0x34, 0x3a, 0x3b };
     const offices = [_]u8{ 0x0a, 0x27, 0x36, 0x37, 0x38 };
+    const buildings = [_]u8{
+        0x0b, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x13, 0x14,
+        0x2e, 0x2f, 0x31, 0x33, 0x39, 0x3c, 0x40, 0x43,
+    };
     for (0..256) |id| {
         const step = execStep(@fromBackingInt(@as(u8, @intCast(id))));
         const want: ExecStep = if (std.mem.indexOfScalar(u8, &needs, @intCast(id)) != null)
@@ -398,6 +411,8 @@ test "the executes of 3d.1 to 3d.4 run in the region, every other action's on it
             .careers
         else if (std.mem.indexOfScalar(u8, &offices, @intCast(id)) != null)
             .offices
+        else if (std.mem.indexOfScalar(u8, &buildings, @intCast(id)) != null)
+            .buildings
         else
             .home;
         try testing.expectEqual(want, step);
