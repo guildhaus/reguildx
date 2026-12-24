@@ -1,6 +1,8 @@
 /* The checksum log of the simulation state (src/netsum.c): one line per game
    minute with hashes of the state's parts, written by every machine of a game, so that two machines' logs show
-   where their states part. Read-only: it changes no state and sends nothing. Off unless the command line asks:
+   where their states part. Read-only: it changes no state. The hashes are made every minute in every game: their
+   total is the minute's state hash of the desync check (cm.c cm_SendStateHash); the log is off unless the command
+   line asks:
 
      NETSUM            the log <prefix>-p<player>.log (prefix "netsum", in the working directory)
      NETSUM="prefix"   another prefix (a path; the command line is upper-cased, Windows does not mind); also
@@ -21,15 +23,18 @@
    that may differ by design: the AI decisions of the machine that owns a character, presentation) and rnd (this
    thread's random generator, which presentation draws from too) are reported but not in it; srnd is the
    simulation's generator (src/zig/simrng.zig), which glob holds (g's simRng, simDraws). Lines starting with '#' are
-   notes (the network statistics of each round). */
+   notes (the network statistics of each round).
+
+     DESYNCTEST=<n>    a test of the desync check: the n-th minute's state hash (from 1) is returned changed, the
+                       log keeps the real one (tools/netsim.zig --desync-test) */
 #ifndef NETSUM_H
 #define NETSUM_H
 
 /* reads the NETSUM flags from the (upper-cased) command line */
 void netsum_Configure(const char *cmd);
 /* the clock reached a new game minute (cm_ExTime, the server's message 0x1e, before the minute's world steps):
-   hashes the state and writes the minute's line */
-void netsum_Minute(void);
+   hashes the state, writes the minute's line when the log is on, and returns the total */
+unsigned long long netsum_Minute(void);
 /* writes a note line ("# text") to the log, when it is on */
 void netsum_Note(const char *text);
 /* nonzero when the log is on */

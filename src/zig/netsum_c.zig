@@ -87,6 +87,11 @@ export fn ns_SumRow(t: c_int, i: c_int, r: *NSROW) callconv(.c) void {
     sums.add(@fromBackingInt(@intCast(t)), @intCast(i), rowOf(r));
 }
 
+/// the minute's total: the hash of the parts every machine must agree on
+export fn ns_Total() callconv(.c) c_ulonglong {
+    return sums.total();
+}
+
 /// the minute's summary line to f
 export fn ns_WriteSummary(f: *FILE, rnd: c_uint, srnd: c_uint) callconv(.c) void {
     var buf: [512]u8 = undefined;

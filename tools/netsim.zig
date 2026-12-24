@@ -1,6 +1,6 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
-//! [--seed N] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [game arguments...]`
+//! [--seed N] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--desync-test K=N] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
@@ -32,6 +32,11 @@
 //!
 //! The server keeps no game and relays every message (src/zig/sim/README.md): the run fails when its trace
 //! (nettrace-server-<host pid>.log) shows a message it dropped ("drops:", a type no handler knows) (checkDrops).
+//!
+//! The games' own desync check (src/zig/server/session.zig, `Hashes`): the run fails when the server's trace has a
+//! "desync:" line or a game showed a desync (checkDesync). --desync-test K=N tests the check: player k's N-th minute's
+//! state hash is sent changed (DESYNCTEST=, include/netsum.h), and the run fails unless the server reported the
+//! hashes apart and every game showed it.
 //!
 //! Each game's polls without a frame inside the turns (a loop that waits for its own message without drawing, the
 //! detector of include/netrec.h) are printed from its trace's last count; a game the detector stopped (such a loop
@@ -92,6 +97,8 @@ const Options = struct {
     profession: [max_players]?u32 = @splat(null),
     /// --frame-sleep K=MS: player k's FRAMESLEEP= (include/netrec.h)
     frame_sleep: [max_players]?u32 = @splat(null),
+    /// --desync-test K=N: player k's DESYNCTEST= (include/netsum.h)
+    desync_test: [max_players]?u32 = @splat(null),
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -164,6 +171,10 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadFrameSleep;
             o.frame_sleep[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--desync-test") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadDesyncTest;
+            o.desync_test[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
@@ -286,6 +297,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
         break;
     };
     if (o.frame_sleep[k]) |ms| try argv.append(arena, try std.fmt.allocPrint(arena, "FRAMESLEEP={d}", .{ms}));
+    if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
     const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
@@ -465,9 +477,10 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         else => "error",
     }});
     const drop_code = try checkDrops(io, arena, dir, games.items, out);
+    const desync_code = try checkDesync(io, arena, dir, games.items, &o, out);
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, drop_code, unframed_code, script_code);
+    return @max(code, drop_code, desync_code, unframed_code, script_code);
 }
 
 /// The messages the server dropped (its "drops: " lines, src/zig/server/session.zig), counted by type. 0 it relayed every
@@ -485,6 +498,60 @@ fn checkDrops(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.
     }
     try out.print("netsim: the server dropped {d} messages:\n", .{total(dropped)});
     for (dropped) |c| try out.print("  {d:>6} {s}\n", .{ c.count, c.what });
+    return 1;
+}
+
+/// the server's trace lines the desync check writes (src/zig/server/session.zig) and a game's when it shows one
+/// (src/cm.c cm_DesyncArrived)
+const desync_marker = "desync: ";
+const desync_apart = "the hashes differ";
+const desync_shown = "desync: shown: ";
+/// the server's desync lines printed at most
+const desync_lines_max = 10;
+
+/// The games' own desync check: the server's verdicts and each game's warnings, printed. Without --desync-test 0
+/// when there are none, else 1; with it 0 when the server found the hashes apart and every game showed it, else 1.
+/// 2 the server's trace is missing.
+fn checkDesync(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
+    const text = readOptional(io, arena, dir, server_name) orelse {
+        try out.print("netsim: no server trace {s}\n", .{server_name});
+        return 2;
+    };
+    var reported: usize = 0;
+    var apart: usize = 0;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |line| {
+        const at = std.mem.indexOf(u8, line, desync_marker) orelse continue;
+        reported += 1;
+        if (std.mem.indexOf(u8, line, desync_apart) != null) apart += 1;
+        if (reported <= desync_lines_max) try out.print("netsim: server: {s}\n", .{lineAt(line[at..])});
+    }
+    var shown_by_all = true;
+    var shown_any = false;
+    for (games, 0..) |g, k| {
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const trace = readOptional(io, arena, dir, name) orelse "";
+        const n = std.mem.count(u8, trace, desync_shown);
+        if (n == 0) shown_by_all = false else shown_any = true;
+        if (std.mem.indexOf(u8, trace, desync_shown)) |at| {
+            const first = lineAt(trace[at + desync_shown.len ..]);
+            try out.print("netsim: player {d} showed {d} desync line(s), the first: {s}\n", .{ k, n, first });
+        }
+    }
+    const forced = for (o.desync_test) |d| {
+        if (d != null) break true;
+    } else false;
+    if (forced) {
+        const ok = apart > 0 and shown_by_all;
+        try out.print("netsim: the desync test was {s}detected and shown on every game\n", .{if (ok) "" else "not "});
+        return if (ok) 0 else 1;
+    }
+    if (reported == 0 and !shown_any) {
+        try out.print("netsim: no desync reported in the games\n", .{});
+        return 0;
+    }
+    try out.print("netsim: the server traced {d} desync line(s)\n", .{reported});
     return 1;
 }
 
@@ -661,6 +728,15 @@ test "parseOptions takes a player's frame sleep" {
     try std.testing.expectEqual(@as(?u32, 30), o.frame_sleep[1]);
     try std.testing.expectError(error.BadFrameSleep, parseOptions(arena.allocator(), &.{ "--frame-sleep", "9=30" }));
     try std.testing.expectError(error.BadFrameSleep, parseOptions(arena.allocator(), &.{ "--frame-sleep", "1=x" }));
+}
+
+test "parseOptions takes a player's desync test" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--desync-test", "1=200" });
+    try std.testing.expectEqual(@as(?u32, null), o.desync_test[0]);
+    try std.testing.expectEqual(@as(?u32, 200), o.desync_test[1]);
+    try std.testing.expectError(error.BadDesyncTest, parseOptions(arena.allocator(), &.{ "--desync-test", "1" }));
 }
 
 test "dropCounts counts the server's drops by type" {

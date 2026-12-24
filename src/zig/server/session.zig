@@ -270,6 +270,42 @@ fn clearQueue(q: anytype) void {
     q.len = 0;
 }
 
+/// The port's desync check (docs/zig-server.md, hardening): every game sends its state hash of each minute
+/// (CMSYS_STATE_HASH, netsum's total), the session compares a minute's once every game's is in. The hashes of a
+/// minute come before the sender's TURN_DONE of the minute's first turn, so in a network game a minute is judged
+/// before the next minute starts; a single player's has nothing to differ from.
+const Hashes = struct {
+    /// the minutes whose hashes are not all in, oldest first
+    pending: std.ArrayList(Entry) = .empty,
+    /// the first minute of the hashes differing, null while they agree
+    apart_since: ?Time = null,
+    /// the minutes judged apart since apart_since
+    apart_minutes: u32 = 0,
+
+    /// more minutes waiting means a game sends no hashes: the oldest is given up
+    const max_pending = 8;
+
+    const Entry = struct {
+        when: Time,
+        /// by slot
+        hash: [conn_count]?u64 = @splat(null),
+    };
+};
+
+/// a minute as the traces write it: "year <y> <hh>:<mm>"
+const When = struct {
+    t: Time,
+
+    pub fn format(w: When, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        const sign = if (w.t.min < 0) "-" else "";
+        try writer.print("year {d} {d:0>2}:{s}{d:0>2}", .{ w.t.year, w.t.hour, sign, @abs(w.t.min) });
+    }
+};
+
+fn sameMinute(a: Time, b: Time) bool {
+    return a.year == b.year and a.hour == b.hour and a.min == b.min;
+}
+
 /// srv_Load.sendPos of a connection the game's size has not gone to yet
 const not_started = std.math.maxInt(u32);
 
@@ -305,6 +341,8 @@ pub const Session = struct {
     idle_turns: u32 = 0,
     /// single player's session (initSolo)
     solo: ?Solo = null,
+    /// the port's desync check (`Hashes`)
+    hashes: Hashes = .{},
     out: Output = .{},
 
     /// srv_Main's start on the game's record hdr. The port is hdr.port, the game's (decision 4).
@@ -345,6 +383,7 @@ pub const Session = struct {
         if (s.load.buf) |b| s.gpa.free(b);
         s.out.closes.deinit(s.gpa);
         s.out.trace.deinit(s.gpa);
+        s.hashes.pending.deinit(s.gpa);
     }
 
     pub fn clearOutput(s: *Session) void {
@@ -591,6 +630,8 @@ pub const Session = struct {
         };
         try s.receiveAll();
         try s.relay();
+        // a minute that waited only for the hash of a connection closed since is complete now
+        try s.compareHashes();
         // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is released
         // before the next turn. One still waiting for a sync does not: a game runs messages only at turns, and the
         // missing sync can be the answer to one (the non-member's to a scene party's notice, cmscene.c
@@ -1075,6 +1116,7 @@ pub const Session = struct {
                     return;
                 },
                 .turn_done, .solo_clock => return,
+                .state_hash => return s.stateHash(slot, t),
                 else => {},
             }
         }
@@ -1108,6 +1150,94 @@ pub const Session = struct {
                 s.setSoloClock(std.mem.bytesToValue(Time, t.data[1..][0..@sizeOf(Time)]), true);
             },
             else => {},
+        }
+    }
+
+    // ---- the desync check (the port's) ------------------------------------------------------------------------
+
+    /// A game's state hash of a minute (CMSYS_STATE_HASH), taken and compared once every game's is in.
+    fn stateHash(s: *Session, slot: Slot, t: *const Msg) Allocator.Error!void {
+        const a = t.peek(frame.SysMsg).arg;
+        const when: Time = .{
+            .year = a[frame.hash_arg.year],
+            .hour = @truncate(@as(u32, @bitCast(a[frame.hash_arg.hour]))),
+            .min = a[frame.hash_arg.min],
+            .sec = 0,
+        };
+        const hash = @as(u64, @as(u32, @bitCast(a[frame.hash_arg.high]))) << 32 |
+            @as(u32, @bitCast(a[frame.hash_arg.low]));
+        const p = &s.hashes.pending;
+        const entry = for (p.items) |*e| {
+            if (sameMinute(e.when, when)) break e;
+        } else blk: {
+            if (p.items.len == Hashes.max_pending) {
+                const old = p.orderedRemove(0);
+                try s.trace("desync: {f} unchecked, a game's hash is missing", .{When{ .t = old.when }});
+            }
+            try p.append(s.gpa, .{ .when = when });
+            break :blk &p.items[p.items.len - 1];
+        };
+        entry.hash[slot] = hash;
+        try s.compareHashes();
+    }
+
+    /// The minutes whose hashes are in from every game, oldest first: a later one waits for an earlier one, so
+    /// that the verdicts come in the minutes' order.
+    fn compareHashes(s: *Session) Allocator.Error!void {
+        const p = &s.hashes.pending;
+        while (p.items.len > 0) {
+            const e = p.items[0];
+            for (s.conns[0..conn_count], e.hash) |c, h| {
+                if (c.flags.used and c.flags.game and h == null) return;
+            }
+            _ = p.orderedRemove(0);
+            try s.judge(e);
+        }
+    }
+
+    /// A minute's hashes: a game that left after it sent its own still counts. The first minute they differ in and
+    /// the first they agree in again are traced and told every game; the minutes between are counted.
+    fn judge(s: *Session, e: Hashes.Entry) Allocator.Error!void {
+        var first: ?u64 = null;
+        const agree = for (e.hash) |h| {
+            const v = h orelse continue;
+            if (first) |f| {
+                if (v != f) break false;
+            } else first = v;
+        } else true;
+        const h = &s.hashes;
+        if (agree) {
+            const since = h.apart_since orelse return;
+            try s.trace("desync: {f} the hashes agree again, after {d} minute(s) apart from {f}", .{
+                When{ .t = e.when }, h.apart_minutes, When{ .t = since },
+            });
+            h.apart_since = null;
+            return s.tellDesync(e.when, false);
+        }
+        h.apart_minutes += 1;
+        if (h.apart_since != null) return;
+        h.apart_since = e.when;
+        h.apart_minutes = 1;
+        try s.out.trace.print(s.gpa, "desync: {f} the hashes differ:", .{When{ .t = e.when }});
+        for (e.hash, 0..) |x, i| {
+            if (x) |v| try s.out.trace.print(s.gpa, " [{d}] {x:0>16}", .{ i, v });
+        }
+        try s.out.trace.append(s.gpa, '\n');
+        try s.tellDesync(e.when, true);
+    }
+
+    /// CMSYS_DESYNC to every game
+    fn tellDesync(s: *Session, when: Time, apart: bool) Allocator.Error!void {
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (!c.flags.used or !c.flags.game) continue;
+            var m = Msg.server(.sys);
+            const sys = m.view(frame.SysMsg);
+            sys.kind = @backingInt(frame.Sys.desync);
+            sys.arg[frame.hash_arg.year] = when.year;
+            sys.arg[frame.hash_arg.hour] = when.hour;
+            sys.arg[frame.hash_arg.min] = when.min;
+            sys.arg[frame.desync_arg.apart] = @intFromBool(apart);
+            try s.push(@intCast(i), &m);
         }
     }
 
@@ -2433,6 +2563,131 @@ test "a minute as gm_AddTime adds it" {
     var c: Time = .{ .year = 1, .hour = 23, .min = 59, .sec = 75 };
     addMinute(&c);
     try testing.expectEqual(Time{ .year = 2, .hour = 0, .min = 1, .sec = 15 }, c);
+}
+
+// ---- the desync check ----
+
+/// a game's CMSYS_STATE_HASH of year 1 10:`min`
+fn hashMsg(min: i32, hash: u64) Msg {
+    var m = sysMsg(.state_hash, 1);
+    const a = &m.view(frame.SysMsg).arg;
+    a[frame.hash_arg.hour] = 10;
+    a[frame.hash_arg.min] = min;
+    a[frame.hash_arg.low] = @bitCast(@as(u32, @truncate(hash)));
+    a[frame.hash_arg.high] = @bitCast(@as(u32, @truncate(hash >> 32)));
+    return m;
+}
+
+/// the CMSYS_DESYNC queued for `slot` (the other messages skipped), null without
+fn nextDesync(t: *Test, slot: Slot) ?frame.SysMsg {
+    while (t.s.nextSend(slot)) |m| {
+        if (m.kind() != .sys) continue;
+        const sys = m.peek(frame.SysMsg).*;
+        if (sys.kind == @backingInt(frame.Sys.desync)) return sys;
+    }
+    return null;
+}
+
+/// the next CMSYS_DESYNC to `slot` is of year 1 10:`min`, apart or agreeing again
+fn expectDesync(t: *Test, slot: Slot, min: i32, apart: bool) !void {
+    const sys = nextDesync(t, slot) orelse return error.NoDesync;
+    try testing.expectEqual(@as(i32, 1), sys.arg[frame.hash_arg.year]);
+    try testing.expectEqual(@as(i32, 10), sys.arg[frame.hash_arg.hour]);
+    try testing.expectEqual(min, sys.arg[frame.hash_arg.min]);
+    try testing.expectEqual(@intFromBool(apart), sys.arg[frame.desync_arg.apart]);
+}
+
+test "the desync check: hashes that agree are neither relayed nor reported" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    for (0..2) |i| try t.send(@intCast(i), hashMsg(1, 0x1234_5678_9abc_def0));
+    try t.step();
+    for (0..2) |i| try t.nothing(@intCast(i));
+    try testing.expect(std.mem.indexOf(u8, t.s.out.trace.items, "desync") == null);
+    try testing.expectEqual(@as(usize, 0), t.s.hashes.pending.items.len);
+}
+
+test "the desync check: the first minute apart and the first agreeing again are told every game" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    try t.send(0, hashMsg(1, 0xa));
+    try t.send(1, hashMsg(1, 0xb));
+    try t.step();
+    try testing.expect(t.traced("desync: year 1 10:01 the hashes differ: [0] 000000000000000a [1] 000000000000000b\n"));
+    for (0..2) |i| try expectDesync(&t, @intCast(i), 1, true);
+    // still apart: counted, not told again
+    try t.send(0, hashMsg(2, 0xc));
+    try t.send(1, hashMsg(2, 0xd));
+    try t.step();
+    for (0..2) |i| try testing.expect(nextDesync(&t, @intCast(i)) == null);
+    try testing.expect(std.mem.indexOf(u8, t.s.out.trace.items, "desync") == null);
+    try t.send(0, hashMsg(3, 0xe));
+    try t.send(1, hashMsg(3, 0xe));
+    try t.step();
+    try testing.expect(t.traced("desync: year 1 10:03 the hashes agree again, after 2 minute(s) apart from year 1 " ++
+        "10:01\n"));
+    for (0..2) |i| try expectDesync(&t, @intCast(i), 3, false);
+}
+
+test "the desync check: a minute waits for a late game's hash, and its verdict for the earlier minutes'" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    try t.send(0, hashMsg(1, 0xa));
+    try t.send(0, hashMsg(2, 0xb));
+    try t.step();
+    try t.send(1, hashMsg(2, 0xc));
+    try t.step();
+    for (0..2) |i| try testing.expect(nextDesync(&t, @intCast(i)) == null);
+    try testing.expectEqual(@as(usize, 2), t.s.hashes.pending.items.len);
+    try t.send(1, hashMsg(1, 0xa));
+    try t.step();
+    // minute 1 agrees, then minute 2, which was complete already, differs
+    try testing.expect(t.traced("desync: year 1 10:02 the hashes differ"));
+    for (0..2) |i| try expectDesync(&t, @intCast(i), 2, true);
+    try testing.expectEqual(@as(usize, 0), t.s.hashes.pending.items.len);
+}
+
+test "the desync check: a game that sends no hashes holds Hashes.max_pending minutes, then the oldest is given up" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    for (0..Hashes.max_pending + 1) |k| try t.send(0, hashMsg(@intCast(k), 0xa));
+    try t.step();
+    try testing.expect(t.traced("desync: year 1 10:00 unchecked, a game's hash is missing\n"));
+    try testing.expectEqual(@as(usize, Hashes.max_pending), t.s.hashes.pending.items.len);
+    for (0..2) |i| try testing.expect(nextDesync(&t, @intCast(i)) == null);
+}
+
+test "the desync check: a game that left is not waited for, a hash it sent before still counts" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    try t.running(3);
+    // minute 1: the third game sent its differing hash and left
+    try t.send(2, hashMsg(1, 0xb));
+    try t.s.lose(2, .peer_closed);
+    try t.send(0, hashMsg(1, 0xa));
+    try t.step();
+    try testing.expectEqual(@as(usize, 1), t.s.hashes.pending.items.len);
+    try t.send(1, hashMsg(1, 0xa));
+    try t.step();
+    try testing.expect(t.traced("[2] 000000000000000b"));
+    for (0..2) |i| try expectDesync(&t, @intCast(i), 1, true);
+    // minute 2: the two left agree; the closed one's slot is not waited for
+    try t.send(0, hashMsg(2, 0xc));
+    try t.send(1, hashMsg(2, 0xc));
+    try t.step();
+    for (0..2) |i| try expectDesync(&t, @intCast(i), 2, false);
+    // minute 3: the second game leaves before its hash, the first's alone is complete once the leave is known
+    try t.send(0, hashMsg(3, 0xd));
+    try t.step();
+    try testing.expectEqual(@as(usize, 1), t.s.hashes.pending.items.len);
+    try t.s.lose(1, .peer_closed);
+    try t.step();
+    try testing.expectEqual(@as(usize, 0), t.s.hashes.pending.items.len);
+    try testing.expect(nextDesync(&t, 0) == null);
 }
 
 // ---- single player (Solo) ----

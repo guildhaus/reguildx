@@ -348,7 +348,8 @@ int cm_QueueSend(G17MSG *src) {
   if (src->type == CMMSG_SYS && src->data[0] == CMSYS_SYNC)
     cm_LastSyncCount = m->seq;
   /* the server takes these, no answer comes */
-  if (src->type != CMMSG_SYS || (src->data[0] != CMSYS_TURN_DONE && src->data[0] != CMSYS_SOLO_CLOCK))
+  if (src->type != CMMSG_SYS ||
+      (src->data[0] != CMSYS_TURN_DONE && src->data[0] != CMSYS_SOLO_CLOCK && src->data[0] != CMSYS_STATE_HASH))
     cm_LastSent = (int)i;
   cm_TxStates_tbl[i].state = CM_SLOT_PENDING;
   cm_TxStates_tbl[i].idx = i;
@@ -3478,6 +3479,47 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+/* the port's desync check (docs/zig-server.md, hardening): the minute's state hash to the server, which compares the
+   players' (src/zig/server/session.zig) */
+static void cm_SendStateHash(unsigned long long hash) {
+  int args[CMSYS_ARGS];
+
+  memset(args, 0, sizeof(args));
+  args[CMSYS_HASH_YEAR] = ai_Time_rec.year;
+  args[CMSYS_HASH_HOUR] = ai_Time_rec.hour;
+  args[CMSYS_HASH_MIN] = ai_Time_rec.min;
+  args[CMSYS_HASH_LOW] = (int)(unsigned int)hash;
+  args[CMSYS_HASH_HIGH] = (int)(unsigned int)(hash >> 32);
+  cm_SendExSysMessage(CMSYS_STATE_HASH, args);
+}
+
+/* cm_ExChat's rule: the log is cleared once it holds more than this many lines */
+#define CM_CHAT_LOG_LINES 5
+
+/* the port's: CMSYS_DESYNC's handler, the server's verdict on the players' state hashes of a minute: a line in the
+   chat log, which the quick chat strip shows for a moment and the chat console keeps */
+static void cm_DesyncArrived(const int *arg) {
+  char line[0x80];
+  const char *p;
+  int n = 0;
+
+  if (arg[CMSYS_DESYNC_APART] != 0)
+    sprintf(line, "Desync detected at %02d:%02d (year %d): the games differ.", arg[CMSYS_HASH_HOUR],
+            arg[CMSYS_HASH_MIN], arg[CMSYS_HASH_YEAR]);
+  else
+    sprintf(line, "The games agree again at %02d:%02d (year %d).", arg[CMSYS_HASH_HOUR], arg[CMSYS_HASH_MIN],
+            arg[CMSYS_HASH_YEAR]);
+  netsum_Trace("desync: shown: %s", line);
+  netsum_Note(line);
+  for (p = strstr(cm_ChatLogList, "$A"); p != 0; p = strstr(p + 2, "$A"))
+    n++;
+  if (n > CM_CHAT_LOG_LINES)
+    cm_ChatLogList[0] = 0;
+  strcat(cm_ChatLogList, line);
+  strcat(cm_ChatLogList, "$A");
+  sv_ChatTime = d3_Time;
+}
+
 /* 0x4c88a0, handler of type 0x1e: the server's game time (an AITIME); when it is later than ours, the clock moves
    on and the world's steps run (events, the rating base, the characters, the goods reserves, the master carts) */
 
@@ -3486,9 +3528,9 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
 
   if (gm_CompareTime(&ai_Time_rec, &m->time) < 0) {
     ai_Time_rec = m->time;
-    /* the port's: the checksum log's line of the minute (netsum.h), the state as the messages before this one in
-       the server's order left it */
-    netsum_Minute();
+    /* the port's: the minute's state hash (netsum.h) for the desync check, and the checksum log's line when it is
+       on: the state as the messages before this one in the server's order left it */
+    cm_SendStateHash(netsum_Minute());
     tp_Minute(); /* the port's scripted test player (testplay.h), off unless TESTPLAYER= */
     /* the port's: the wind (shot.c) by the minute it now shows, here on every machine at the minute's message point;
        sv_RunFrame updated it every frame, whose first frame after the minute differed between the machines */
@@ -3684,6 +3726,9 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_DAY_INCOMES: /* the port's */
       gm_DayIncomesArrived();
+      break;
+    case CMSYS_DESYNC: /* the port's */
+      cm_DesyncArrived(msg.sys.arg);
       break;
     case CMSYS_PLAYER_CMD: /* the port's: a player's command, run by every machine (pcmd.h) */
       ret = pcmd_Arrived(&msg.sys);

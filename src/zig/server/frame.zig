@@ -142,6 +142,11 @@ pub const Sys = enum(u8) {
     turn = 0x43,
     /// the port's single player on the session core: the game's clock, args `solo_clock_arg` (session.zig `Solo`)
     solo_clock = 0x44,
+    /// the port's desync check: a game's state hash of a minute, args `hash_arg` (session.zig)
+    state_hash = 0x49,
+    /// the port's desync check, the server's: the players' hashes of a minute differ or agree again, args
+    /// `hash_arg`'s minute and `desync_arg`
+    desync = 0x4a,
     _,
 };
 
@@ -208,6 +213,21 @@ pub const solo_clock_arg = struct {
     pub const update_ticks = 1;
     /// 1: the day ends at day_end_hour; 0: the clock runs on past it (the tutorial)
     pub const day_end = 2;
+};
+
+/// CMSYS_HASH_*: the args of the port's CMSYS_STATE_HASH, and the minute of its CMSYS_DESYNC
+pub const hash_arg = struct {
+    pub const year = 0;
+    pub const hour = 1;
+    pub const min = 2;
+    pub const low = 3;
+    pub const high = 4;
+};
+
+/// CMSYS_DESYNC_*: the args of the port's CMSYS_DESYNC after its minute
+pub const desync_arg = struct {
+    /// 1: the hashes differ, 0: they agree again
+    pub const apart = 3;
 };
 
 pub const data_len = 0x81;

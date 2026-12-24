@@ -40,6 +40,8 @@ enum { NS_T_TIME, NS_T_CHARS, NS_T_BLD, NS_T_OFF, NS_T_PLR, NS_T_GLOB, NS_T_POS,
 void ns_MinuteStart(int year, unsigned int hour, int min);
 /* entry i of table t, in use, into the minute's sums */
 void ns_SumRow(int t, int i, NSROW *r);
+/* the minute's total: the hash of the parts every machine must agree on */
+unsigned long long ns_Total(void);
 /* the minute's summary line to f; rnd and srnd the two generators' states */
 void ns_WriteSummary(FILE *f, unsigned int rnd, unsigned int srnd);
 /* the detail file's previous values of table t's count entries; 0 without the memory */

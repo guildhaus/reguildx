@@ -982,6 +982,19 @@ typedef struct
 /* the port's: the single player's pause key in a fight (DIK_SPACE), arg[CMSYS_PARTY_ID]: the fight's simulation stops
    and goes on at a turn, as in a replay (cm_FightLoop) */
 #define CMSYS_FIGHT_PAUSE 0x48
+/* the port's desync check (docs/zig-server.md, hardening): every game's hash of its state at a minute's message point
+   (netsum.h's total), to the server, which takes it and relays none; the session compares the players' hashes of a
+   minute (src/zig/server/session.zig) */
+#define CMSYS_STATE_HASH 0x49
+#define CMSYS_HASH_YEAR 0 /* the minute: ai_Time_rec's year, hour and min */
+#define CMSYS_HASH_HOUR 1
+#define CMSYS_HASH_MIN 2
+#define CMSYS_HASH_LOW 3 /* the hash's low 32 bits */
+#define CMSYS_HASH_HIGH 4
+/* the server's: the players' hashes of the minute CMSYS_HASH_YEAR .. CMSYS_HASH_MIN differ from it on, or agree again
+   there after they differed */
+#define CMSYS_DESYNC 0x4a
+#define CMSYS_DESYNC_APART 3 /* 1: they differ, 0: they agree again */
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

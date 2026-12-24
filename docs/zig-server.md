@@ -101,7 +101,32 @@ state follows from the start and the inputs.
 The phases after the order above, in this order (decided 2026-12-24):
 1. **Hardening** (small items, first; the player command migrations wait until it is done):
    - A desync check in every game, not only netsim's: each game sends a per-minute state hash (netsum's total) as a
-     CMSYS message, the server compares them and traces and shows a mismatch.
+     CMSYS message, the server compares them and traces and shows a mismatch. Done:
+     - Every game, single player too, hashes its state at each minute's message point (cm.c cm_ExTime, netsum.c
+       netsum_Minute: the rows and the total as before, the log and the detail file only under NETSUM) and sends the
+       total as `CMSYS_STATE_HASH` (args the minute's year, hour and min, the total's low and high word). The server
+       takes it and relays none, as TURN_DONE (cm_QueueSend awaits no answer to it).
+     - The session (session.zig `Hashes`) judges a minute once every connection in the game has sent its hash, the
+       minutes in order; a game that left is not waited for, a hash it sent before it left still counts. A minute's
+       hashes come before its sender's TURN_DONE of the minute's first turn, so in a network game a minute is judged
+       before the next one starts; more than 8 minutes waiting (a game that sends none) gives the oldest up, traced
+       "unchecked". The first minute the hashes differ is traced ("desync: year Y HH:MM the hashes differ: [slot]
+       hash ...") and told every game (`CMSYS_DESYNC`, apart 1); the minutes after it that differ are counted, not
+       told; the first that agrees again is traced with the count and told (apart 0).
+     - A game shows the verdict as a line of the chat log (cm.c cm_DesyncArrived: "Desync detected at HH:MM (year
+       Y): the games differ." / "The games agree again at HH:MM (year Y)."), which the quick chat strip shows for a
+       moment and the chat console keeps, and writes it to its trace ("desync: shown: ") and its netsum log (a note).
+       The game plays on: no stop, no resync (Open issues).
+     - A replay (netreplay) compares the replaying game's sends with the recorded ones, so its state hashes are
+       checked against the recording's minute by minute ("own send ... differs in content").
+     - Cost: the hash of a minute, without the log, took 0.3 ms on average and 0.66 ms at most (the scripted run's
+       2820 minutes, both games, measured around a pass of netsum_Minute without files): some 0.04% of a minute at
+       the default speed (770 ms), so the full total is made always and only the log is optional.
+     - netsim fails a run whose server traced a "desync:" line or whose game showed one (checkDesync).
+       `--desync-test K=N` (the game's `DESYNCTEST=N`, netsum.h) sends player k's N-th minute's hash changed and
+       fails unless the server found the hashes apart and every game showed it.
+     Player-visible: in a network game, a chat line at the first minute the games differ and at the first they agree
+     again; nothing else changes. Single player shows none (one game).
    - netsum covers the events (`he_Evts`, its pointer fields as ids) and the goods' prices, in the total; the fight
      table goes into the total.
    - A fixed message order within a turn: the session relays each connection's messages as they arrive
@@ -133,11 +158,12 @@ The phases after the order above, in this order (decided 2026-12-24):
 ## Tests
 
 Decided 2026-12-24. The check for a change, by default: the unit tests (`zig build test`) and one unpaced scripted
-netsim run (the test player's scripts; the logs agree, every message relayed, the scripts' lines as expected, no
-detector site). A paced run (`--pace`, usually with `--frame-sleep`) only when the change touches how ticks map to
-frames: tb.c, netrec.c's pacing, the split between sv_RunFrame and sv_SimTick, the session's pacing. Once the jitter
-mode exists (Foundations, above) it replaces most paced runs. Now and then: record on one PC and replay it with
-netreplay on another. The paced runs the steps below report were each step's check then, not the rule.
+netsim run (the test player's scripts; the logs agree, every message relayed, no desync reported in the games, the
+scripts' lines as expected, no detector site). A paced run (`--pace`, usually with `--frame-sleep`) only when the
+change touches how ticks map to frames: tb.c, netrec.c's pacing, the split between sv_RunFrame and sv_SimTick, the
+session's pacing. Once the jitter mode exists (Foundations, above) it replaces most paced runs. Now and then: record
+on one PC and replay it with netreplay on another. The paced runs the steps below report were each step's check
+then, not the rule.
 
 ## Open issues
 
@@ -174,6 +200,9 @@ history. Each names where it is and the phase that resolves it.
   the active copy's), an event's characters idling (he_CharacterBehavior, the active copy's draws), a character's
   room moves by `sv_SendToGroup` from the one-machine events, `sv_IsAtDoor`'s position decisions, seam C's
   `watch_bind` (the guards picked by the attacker's machine's view, sent as a command). Phases 3 to 5.
+- **After a desync the games play on apart** (hardening, the desync check): the check warns, nothing resyncs. A
+  resync (the host's state sent to the others, as a network load) needs the network load and the saved generators
+  (Foundations); until then a desync is for the players to notice and the traces to show. Decision pending.
 - **The D3D full screen** (step 6): a game in full screen elsewhere on the machine keeps netsim's games from getting a
   Direct3D device. Postponed by the user.
 

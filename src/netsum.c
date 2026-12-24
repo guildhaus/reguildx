@@ -580,6 +580,9 @@ static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 1
 
 static int ns_Enabled;
 static int ns_Detail;
+/* DESYNCTEST=<n> (netsum.h): the n-th minute's hash is returned changed, 0 none */
+static int ns_DesyncTest;
+static int ns_Minutes; /* the minutes hashed */
 static char ns_Prefix[260] = "netsum";
 static FILE *ns_Log;
 static FILE *ns_DetailLog;
@@ -676,6 +679,10 @@ void netsum_TraceMsg(const char *dir, const void *msg) {
 
 void netsum_Configure(const char *cmd) {
   int detail = 0;
+  const char *test = strstr(cmd, "DESYNCTEST=");
+
+  if (test != 0)
+    ns_DesyncTest = atoi(test + strlen("DESYNCTEST="));
 
   if (strstr(cmd, "NETTRACE") != 0 && ns_TraceFile == 0) {
     char path[64];
@@ -701,21 +708,18 @@ void netsum_Note(const char *text) {
   }
 }
 
-void netsum_Minute(void) {
+unsigned long long netsum_Minute(void) {
   NSROW *r;
   int t, i, used;
+  unsigned long long total;
 
   if (ns_TraceMsgs && ns_TraceFile != 0) {
     netsum_Trace("the clock runs (year %d %02u:%02d): no more message lines", ai_Time_rec.year, ai_Time_rec.hour,
                  ai_Time_rec.min);
     ns_TraceMsgs = 0;
   }
-  if (!ns_Enabled)
-    return;
-  if (!ns_Opened)
+  if (ns_Enabled && !ns_Opened)
     ns_Open();
-  if (ns_Log == 0)
-    return;
   ns_MinuteStart(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
   ns_CollectCarts();
   ns_CollectFigures();
@@ -729,8 +733,17 @@ void netsum_Minute(void) {
         ns_SumRow(t, i, r);
     }
   }
-  ns_WriteSummary(ns_Log, rng_State(), simrng_State());
-  fflush(ns_Log);
+  if (ns_Log != 0) {
+    ns_WriteSummary(ns_Log, rng_State(), simrng_State());
+    fflush(ns_Log);
+  }
   if (ns_DetailLog != 0)
     fflush(ns_DetailLog);
+  total = ns_Total();
+  if (++ns_Minutes == ns_DesyncTest) {
+    netsum_Trace("desync test: this minute's hash is changed (year %d %02u:%02d)", ai_Time_rec.year,
+                 ai_Time_rec.hour, ai_Time_rec.min);
+    total = ~total;
+  }
+  return total;
 }
