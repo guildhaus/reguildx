@@ -22,10 +22,10 @@
 # letter is a notice, no work settings: of any owner the exchange office is 14.2, after the computers' two in the
 # building table. Its STOCK takes the first money into the bank (a new money
 # object), half of it back, then the rest, the bank's object gone; 2000000000 is more than the player has, -1 no amount.
-# Of any owner the residence 4.0 is player 1's, so its CELLAR is refused before its room is looked at; no residence of
-# the town has a wine cellar (a room of the villa and the palazzo only, A_Geb.dat), so no CELLAR can apply. The mine
-# 32.0 is the town's (its character STADT): a player gets a forest, quarry or mine only by the lease auction from year 8
-# (he.c he_PostEvent67) or a fight, so no BUYOUT can apply; the town has one forest, no 30.1.
+# Of any owner the residence 4.0 is player 1's, so its CELLAR and FEAST are refused before its room is looked at; no
+# residence of the town has a wine cellar (a room of the villa and the palazzo only, A_Geb.dat), so no CELLAR can
+# apply. The mine 32.0 is the town's (its character STADT): a player gets a forest, quarry or mine only by the lease
+# auction from year 8 (he.c he_PostEvent67) or a fight, so no BUYOUT can apply; the town has one forest, no 30.1.
 # The dialogs' commands run the code with the waits for an own message (docs/zig-server.md, the fixed sim tick): the
 # host's QUICKSAVE asks the server, whose save runs on both machines; the foundry's store has both slot rows at the
 # type's limits (levels 3 and 2), so the window offers no slot, and once its master runs it the store window stays
@@ -68,6 +68,7 @@ year 0 12:00 WAGE 4.0 70 expect applied
 year 0 13:00 CREST 1 expect refused Taken
 year 0 13:15 CREST 0 expect applied
 year 0 13:30 CREST 8 expect not issued
+year 0 13:40 FEAST 4.0 0 -1 expect refused NotOwner
 year 0 14:00 FEES 4.0 5 10 expect refused NotBank
 year 0 14:30 FEES 15.0 5 10 expect skipped
 year 0 14:40 INTEREST 4.0 12 expect refused NotBank

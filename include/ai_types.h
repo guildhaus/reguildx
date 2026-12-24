@@ -2614,6 +2614,10 @@ typedef char declpad_sizeHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
 /* the reserve of goods in a store (AIOBJ.reserve) counts quarters of the store's stock: up to all of them, the last
    step of the reserve button's cycle (lc.c ai_UpdateProdGoodsList, ai_UpdateStoreGoods) */
 #define AI_GOODS_RESERVE_QUARTERS 4
+/* a feast's menu and musicians (AIOBJ.feast.essen / musik, AIGRP's): 0 the best .. AI_FEAST_PICKS - 1 the least, the
+   rows of the feast window (lcdom.c ai_FeastWindow); the least musicians are none, which a home without its music
+   room gets (amr.c ai_EvalFest prices both by AI_FEAST_PICKS - 1 less the pick) */
+#define AI_FEAST_PICKS 6
 typedef struct
     AIOBJ { /* 0x43 bytes, an object (table behind ai_Objects): carts, stores, the
                goods in a store, a workshop's level object; what gm_Query finds */
@@ -2739,8 +2743,8 @@ typedef struct
     { /* of a feast table object (gm_Query kind 0x17 in a building, he.c 0x5437c0) */
       int guests
           [4]; /* 0x1c .. 0x2b, the guests' netIds (gm_FindChar; ai_FeastWindow writes them), -1: none */
-      unsigned char essen; /* 0x2c, the menu pick (AIGRP.essen) */
-      unsigned char musik; /* 0x2d, the musician pick (AIGRP.musik) */
+      unsigned char essen; /* 0x2c, the menu pick (AIGRP.essen), below AI_FEAST_PICKS */
+      unsigned char musik; /* 0x2d, the musician pick (AIGRP.musik), below AI_FEAST_PICKS */
     } feast;
   };
   struct CHARACTER *

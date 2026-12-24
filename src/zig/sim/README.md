@@ -5,15 +5,16 @@ in place. A player's command is sent to the server, which puts all messages into
 it on arrival, so all machines change their state alike.
 
 The server keeps no game: it orders and relays, and the players' identical state decides every message, as in single
-player, which has no server. It relays every message as sent (`src/zig/server/session.zig`), dropping only a type no
-handler knows (traced, `drops:`); a group goes on whole once its end is in. Every machine makes the object, plant,
-event, crime and party ids as its handlers do, in the server's order (an event of flag 1, made on one machine only, is
-counted on all), draws a creation's seed from the simulation's generator in the handler, and resolves the last
-created ids (-2 / -3 / -4) as single player does; the checksum log holds the id counters (`netsum.c`, table g), so an
-id one machine makes alone shows at once. What the server keeps is the session: the connections, the lobby, the net
-flags, the sync barrier, the game speed and the clock, which starts at the host's save game's (its header, the one
-part of the save it reads) and gives the day end, the first connection becoming the day's master. The goal is a game
-that follows deterministically from the ordered inputs. No rule or state of the game goes into the server.
+player, whose session core runs in the game's process (`docs/zig-server.md`). It relays every message as sent
+(`src/zig/server/session.zig`), dropping only a type no handler knows (traced, `drops:`); a group goes on whole once its
+end is in. Every machine makes the object, plant, event, crime and party ids as its handlers do, in the server's order
+(an event of flag 1, made on one machine only, is counted on all), draws a creation's seed from the simulation's
+generator in the handler, and resolves the last created ids (-2 / -3 / -4) as single player does; the checksum log holds
+the id counters (`netsum.c`, table g), so an id one machine makes alone shows at once. What the server keeps is the
+session: the connections, the lobby, the net flags, the sync barrier, the game speed and the clock, which starts at the
+host's save game's (its header, the one part of the save it reads) and gives the day end, the first connection becoming
+the day's master. The goal is a game that follows deterministically from the ordered inputs. No rule or state of the
+game goes into the server.
 
 ## Files
 

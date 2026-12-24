@@ -367,6 +367,26 @@ pub const GoodsReserve = struct {
     }
 };
 
+/// A row of the feast window's menu or musicians: 0 the best .. least, the cheapest; the least musicians are none.
+pub const FeastPick = struct {
+    rank: u8,
+
+    pub const count = c.AI_FEAST_PICKS;
+    pub const least: FeastPick = .{ .rank = count - 1 };
+
+    pub fn fromInt(v: i32) ?FeastPick {
+        if (v < 0 or v >= count) return null;
+        return .{ .rank = @intCast(v) };
+    }
+};
+
+/// A room the room upgrade builds into a home (lcdom.c ai_RoomUpgradeWindow, he_c.c he_RunRoomUpgrade), of the ones a
+/// command reads.
+pub const HomeRoom = enum(u16) {
+    salon = c.ob_SALON,
+    music_room = c.ob_MUSIKZIMMER,
+};
+
 /// One of the order flags of the work settings that the master letter's checkboxes set (AIWORKSET.flags).
 pub const WorkOrder = enum(u4) {
     active = c.AI_WORK_ORDER_ACTIVE,
@@ -700,6 +720,24 @@ pub const Object = struct {
     pub fn setReserve(o: Object, v: GoodsReserve) void {
         cField(o.raw, "reserve").* = v.quarters;
     }
+
+    /// a salon's (World.isSalon): the next feast's menu
+    pub fn feastMenu(o: Object) u8 {
+        return cField(o.raw, "feast.essen").*;
+    }
+
+    pub fn setFeastMenu(o: Object, v: FeastPick) void {
+        cField(o.raw, "feast.essen").* = v.rank;
+    }
+
+    /// a salon's (World.isSalon): the next feast's musicians
+    pub fn feastMusic(o: Object) u8 {
+        return cField(o.raw, "feast.musik").*;
+    }
+
+    pub fn setFeastMusic(o: Object, v: FeastPick) void {
+        cField(o.raw, "feast.musik").* = v.rank;
+    }
 };
 
 pub const EventId = enum(i32) { _ };
@@ -951,6 +989,12 @@ pub const Player = struct {
 
     pub fn crest(p: Player) i32 {
         return p.raw.ref54;
+    }
+
+    /// the player's own building (AICHAR.bld2), the residence; null: none, or a free record
+    pub fn home(p: Player) ?Building {
+        const b: *c.AIBLD = p.raw.bld2 orelse return null;
+        return if (b.type != 0) .{ .raw = b } else null;
     }
 
     pub fn setCrest(p: Player, v: Crest) void {
@@ -1399,7 +1443,7 @@ pub const World = struct {
                 o.count +%= n;
             } else {
                 // after the payer's removal, as gm_FindFreeObject runs after gm_TakeObjekt
-                w.createMoney(h, w.freeObject().?, n);
+                w.createObject(h, w.freeObject().?, w.currency, n);
             }
         }
     }
@@ -1440,12 +1484,12 @@ pub const World = struct {
         w.object_counters.?.in_use.* -= 1;
     }
 
-    fn createMoney(w: World, h: MoneyHolder, r: *c.AIOBJ, n: i32) void {
+    fn createObject(w: World, h: MoneyHolder, r: *c.AIOBJ, proto: u16, n: i32) void {
         // as f3gmt.c gm_CreateObject for a prototype without start values of its own; AIOBJ.obj and sceneObj keep
         // what the record had, as there
         const counters = w.object_counters.?;
         append(h.list(), r);
-        r.id = w.currency;
+        r.id = proto;
         r.objId = counters.next_id.*;
         counters.next_id.* += 1;
         r.holderId = h.holderId();
@@ -1463,6 +1507,39 @@ pub const World = struct {
     /// ai_WineCellarWindow, opened from the room ob_WEINKELLER: ai_WineCellarContact).
     pub fn isWineCellar(_: World, o: Object) bool {
         return o.raw.id == c.ob_WEINKELLER;
+    }
+
+    /// Whether o is a salon, the room of a home whose record holds the next feast's menu and musicians (lcdom.c
+    /// ai_FeastWindow, opened from the room ob_SALON: lc.c ai_FeastContact).
+    pub fn isSalon(_: World, o: Object) bool {
+        return o.raw.id == c.ob_SALON;
+    }
+
+    /// Whether the building has the room, as lcdom.c ai_FeastWindow asks for the music room, the stage it offers
+    /// musicians for (gm_Query).
+    pub fn hasRoom(_: World, b: Building, r: HomeRoom) bool {
+        return firstOf(cField(b.raw, "objList").*, @backingInt(r)) != null;
+    }
+
+    pub const ObjectError = error{ObjectsFull};
+
+    /// A new room at the end of the building's objects, as the room upgrade's stage 0 adds it (he_c.c
+    /// he_RunRoomUpgrade, cm.c cm_ExSellObjekt: gm_AddObjekt, gm_CreateObject, whose kindData is 0 for a room); its id
+    /// the next of ai_NextObjectId. Refused when the object table is full, before anything changes.
+    pub fn addRoom(w: World, b: Building, r: HomeRoom) ObjectError!Object {
+        if (w.object_counters == null) return error.ObjectsFull;
+        const o = w.freeObject() orelse return error.ObjectsFull;
+        w.createObject(.{ .building = b }, o, @backingInt(r), 1);
+        return .{ .raw = o };
+    }
+
+    /// The building's feast, planned or running: the first event of the kind HE_FEST from it, as lcdom.c
+    /// ai_FeastWindow finds it (he_FindEvent, he_NextEvent). Every machine makes and ends the feast (he_person.c).
+    pub fn buildingFeast(w: World, b: Building) ?Event {
+        for (w.events) |*e| {
+            if (e.kind == c.HE_FEST and e.from == b.raw.id) return .{ .raw = e };
+        }
+        return null;
     }
 
     pub fn isBank(w: World, b: Building) bool {
@@ -1820,6 +1897,12 @@ pub const TestWorld = struct {
         return e;
     }
 
+    /// Record i as the feast of the building (HE_FEST), planned or running.
+    pub fn addFeast(t: *TestWorld, i: usize, id: i32, b: Building) Event {
+        t.events[i] = .{ .kind = c.HE_FEST, .id = id, .from = b.raw.id };
+        return .{ .raw = &t.events[i] };
+    }
+
     /// Record i as an event of another kind, a burglary (HE_EINBRUCH).
     pub fn addAttack(t: *TestWorld, i: usize, id: i32, for_net_id: u32) Event {
         t.events[i] = .{ .kind = c.HE_EINBRUCH, .id = id, .netId = @bitCast(for_net_id) };
@@ -1918,6 +2001,10 @@ pub const TestWorld = struct {
         return .{ .raw = &t.chars[i] };
     }
 
+    pub fn setHome(_: *TestWorld, p: Player, b: Building) void {
+        p.raw.bld2 = b.raw;
+    }
+
     pub fn addComputer(t: *TestWorld, i: u16, crest: Crest) void {
         t.chars[i] = .{ .id = i, .kind = c.AICHAR_COMPUTER, .ref54 = crest.picture() };
     }
@@ -1949,7 +2036,23 @@ pub const TestWorld = struct {
 
     /// A wine cellar room of the building, in its object list, as gm_CreateBuilding makes a home's rooms.
     pub fn addCellar(t: *TestWorld, i: usize, id: i32, b: Building) Object {
-        t.objects[i] = .{ .id = c.ob_WEINKELLER, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
+        return t.addRoom(i, id, c.ob_WEINKELLER, b);
+    }
+
+    /// A salon of the building, its feast's menu and musicians the least (a fresh record's 0 is the best).
+    pub fn addSalon(t: *TestWorld, i: usize, id: i32, b: Building) Object {
+        const o = t.addRoom(i, id, c.ob_SALON, b);
+        o.setFeastMenu(.least);
+        o.setFeastMusic(.least);
+        return o;
+    }
+
+    pub fn addMusicRoom(t: *TestWorld, i: usize, id: i32, b: Building) Object {
+        return t.addRoom(i, id, c.ob_MUSIKZIMMER, b);
+    }
+
+    fn addRoom(t: *TestWorld, i: usize, id: i32, proto: u16, b: Building) Object {
+        t.objects[i] = .{ .id = proto, .objId = id, .ownerId = b.raw.id, .holderId = b.raw.id };
         append(cField(b.raw, "objList"), &t.objects[i]);
         t.objects_in_use += 1;
         return .{ .raw = &t.objects[i] };

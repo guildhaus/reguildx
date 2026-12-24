@@ -76,6 +76,12 @@ int pcmd_SetBankStock(struct AIBLD *bld, int stock);
    a negative sum) */
 int pcmd_SetCellarMoney(struct AIOBJ *room, int money);
 
+/* the feast window's picks: the menu and the musicians of the next feast of the home whose salon is salon, 0 the best
+   .. AI_FEAST_PICKS - 1 (no musicians), below 0 kept; refused unless the issuer owns the home and no feast of it is
+   planned or running, musicians other than none unless it has a music room. The send slot, -1: none (also for a pick
+   out of its range, or both kept) */
+int pcmd_SetFeastMenu(struct AIOBJ *salon, int menu, int music);
+
 /* the master letter's budget counter and the statistics' masters page: the budget of bld, budget in the player's
    currency (taken into AI_MASTER_BUDGET_MIN .. AI_MASTER_BUDGET_MAX), set in money into bld on arrival, its master's
    budget changed by the difference; the send slot, -1: none */
@@ -106,13 +112,15 @@ int pcmd_PatrolStep(struct AIJOB *watch, int set, int stage, int endFromEnd, int
 /* the scripted test player's setups (src/zig/sim/cmd/test_setup.zig; testplay.c), applied only where the game runs
    with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level AI_LEVEL_FIRST ..
    AI_LEVEL_LAST, its action points (taken into 0 .. AI_ACTION_POINTS_MAX), married to the character partner, sick
-   by the disease 2, the holder of the first office record of the office kind (1 .. AMT_KINDS - 1). The send slot,
-   -1: none (also for a level or kind out of its range) */
+   by the disease 2, the holder of the first office record of the office kind (1 .. AMT_KINDS - 1), the room (the
+   prototype ob_SALON or ob_MUSIKZIMMER) built into its residence. The send slot, -1: none (also for a level, kind
+   or room out of its range) */
 int pcmd_TestLevel(int level);
 int pcmd_TestActionPoints(int points);
 int pcmd_TestSpouse(struct AICHAR *partner);
 int pcmd_TestSickness(void);
 int pcmd_TestOffice(int kind);
+int pcmd_TestHomeRoom(int room);
 
 /* not a command, the money seam for C that every machine runs alike (docs/zig-server.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

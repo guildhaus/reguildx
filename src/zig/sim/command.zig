@@ -33,6 +33,7 @@ pub const Kind = enum(i32) {
     watch_bind,
     patrol_step,
     test_setup,
+    feast_menu,
 };
 
 pub const Command = union(Kind) {
@@ -54,6 +55,7 @@ pub const Command = union(Kind) {
     watch_bind: @import("cmd/watch_bind.zig"),
     patrol_step: @import("cmd/patrol_step.zig"),
     test_setup: @import("cmd/test_setup.zig"),
+    feast_menu: @import("cmd/feast_menu.zig"),
 };
 
 pub const Message = struct {

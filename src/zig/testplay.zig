@@ -72,6 +72,9 @@
 //!                                  AI_MASTER_BUDGET_MIN .. AI_MASTER_BUDGET_MAX (the master letter's budget counter)
 //!   BUYOUT <type>.<n>              sells the forest, quarry or mine of any owner to the town (the building window's
 //!                                  "Verkaufen")
+//!   FEAST <type>.<n> <menu> <music>  the menu and the musicians of the next feast of the home of any owner, 0 the
+//!                                  best .. AI_FEAST_PICKS - 1, the least (no musicians), -1 kept (the feast
+//!                                  window's rows); a building without a salon: its first object, which is no salon
 //!
 //! The dialogs' commands run the code of a dialog's button, which waits for the answer to its own message (the waits
 //! of docs/zig-server.md's fixed sim tick); they are issued at the next frame of the game screen with no window
@@ -116,6 +119,8 @@
 //!                                  unmarried
 //!   SICK                           sick by a disease, when not sick
 //!   OFFICE <kind>                  holds the first office record of the office kind, 1 .. AMT_KINDS - 1
+//!   ROOM <room>                    the room built into the player's residence, as the room upgrade does: the salon
+//!                                  ob_SALON (23) or the music room ob_MUSIKZIMMER (24), when it has none
 //!
 //! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
 //! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
@@ -156,6 +161,7 @@
 //!   year 2 15:10 CELLAR 6.0 6400 expect applied
 //!   year 2 15:20 BUDGET 41.0 5000 expect applied
 //!   year 2 15:30 BUYOUT 32.0 expect applied
+//!   year 2 15:35 FEAST 4.0 2 -1 expect applied
 //!   year 2 15:40 QUICKSAVE expect issued
 //!   year 2 15:45 STORESLOT 50.0 1 expect issued
 //!   year 2 15:50 STORECAP 50.0 expect issued
@@ -217,6 +223,8 @@ pub const commands = [_]Command{
     .{ .name = "DISMISS", .sig = "v", .player = false, .frame = true },
     .{ .name = "FIGHT", .sig = "v", .player = false },
     .{ .name = "HOSTFIGHT", .sig = "vv", .player = false },
+    .{ .name = "FEAST", .sig = "avv" },
+    .{ .name = "ROOM", .sig = "v" },
 };
 
 pub const max_steps = 256;

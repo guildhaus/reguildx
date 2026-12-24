@@ -1,9 +1,9 @@
-//! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE): they put the
+//! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM): they put the
 //! issuing player into the preconditions of the dialogs whose waits for an own message the test player runs
-//! (docs/zig-server.md, the fixed sim tick), on every machine at the same message, as every command. No window issues
-//! them, only testplay.c. Refused unless the game runs with its setups on (World.testSetups: TESTSETUP on the command
-//! line, which a run gives every machine; one without it refuses, and the netsim's comparison of the outcome lines on
-//! every machine shows the difference).
+//! (docs/zig-server.md, the fixed sim tick), or of commands the start game cannot reach, on every machine at the same
+//! message, as every command. No window issues them, only testplay.c. Refused unless the game runs with its setups on
+//! (World.testSetups: TESTSETUP on the command line, which a run gives every machine; one without it refuses, and the
+//! netsim's comparison of the outcome lines on every machine shows the difference).
 //!
 //! level: the title level as the title ceremony sets it (he_RunTitleCeremony's field delta of AICHAR.level), at once
 //! instead of the citizenship and one rank a day by the worth (gv_CheckRankUp). action_points: AICHAR.money, as
@@ -11,7 +11,9 @@
 //! refused while the player has a living spouse, for a partner that is gone, dead, human or married, and of the
 //! player's sex.
 //! sickness: the disease 2 at its least severity (Player.catchDisease), refused while sick. office: the first record of
-//! the kind held by the player (World.giveOffice), refused when it is the player's.
+//! the kind held by the player (World.giveOffice), refused when it is the player's. home_room: the room built into
+//! the player's residence (Player.home) as the room upgrade adds it (World.addRoom), at once instead of the upgrade's
+//! price and hours; refused for a residence the player does not own or that has the room.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -20,7 +22,7 @@ const TestSetup = @This();
 
 setup: Setup,
 
-pub const What = enum(i32) { level = 1, action_points, spouse, sickness, office };
+pub const What = enum(i32) { level = 1, action_points, spouse, sickness, office, home_room };
 
 pub const Setup = union(What) {
     level: world.TitleLevel,
@@ -28,6 +30,7 @@ pub const Setup = union(What) {
     spouse: world.NetId,
     sickness,
     office: world.OfficeKind,
+    home_room: world.HomeRoom,
 };
 
 // ---- the wire: [0] what, [1] its value (sickness: none, 0) --------------------------------------------------------
@@ -46,6 +49,7 @@ fn value(ts: TestSetup) i32 {
         .spouse => |v| @bitCast(@backingInt(v)),
         .sickness => 0,
         .office => |v| v.kind,
+        .home_room => |v| @backingInt(v),
     };
 }
 
@@ -58,18 +62,31 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
         .spouse => .{ .spouse = @fromBackingInt(@as(u32, @bitCast(v))) },
         .sickness => if (v == 0) .sickness else return error.BadValue,
         .office => .{ .office = world.OfficeKind.fromInt(v) orelse return error.BadValue },
+        .home_room => .{ .home_room = std.enums.fromInt(world.HomeRoom, v) orelse return error.BadValue },
     } };
 }
 
 // ---- the rule -------------------------------------------------------------------------------------------------
 
-pub const ApplyError = error{ NotTesting, Married, NoPartner, PartnerMarried, SameSex, Sick, NoOffice, OwnOffice };
+pub const ApplyError = error{
+    NotTesting,
+    Married,
+    NoPartner,
+    PartnerMarried,
+    SameSex,
+    Sick,
+    NoOffice,
+    OwnOffice,
+    NoHome,
+    HasRoom,
+} || world.World.ObjectError;
 
 pub const Effect = struct {
     player: world.Player,
-    /// what the setup changed, as it was (spouse, owner: a netId, -1 none)
+    /// what the setup changed, as it was (spouse, owner: a netId, -1 none); home_room: the residence's id
     before: i32,
     office: ?world.Office = null,
+    room: ?world.Object = null,
 };
 
 pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!Effect {
@@ -109,6 +126,12 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             w.giveOffice(o, p);
             return effect;
         },
+        .home_room => |r| {
+            const home = p.home() orelse return error.NoHome;
+            if (!home.isOwnedBy(p)) return error.NoHome;
+            if (w.hasRoom(home, r)) return error.HasRoom;
+            return .{ .player = p, .before = @backingInt(home.id()), .room = try w.addRoom(home, r) };
+        },
     }
 }
 
@@ -137,6 +160,9 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
         .sickness => try out.print("ailments 0x{x} -> 0x{x}", .{ @as(u32, @bitCast(e.before)), p.ailments() }),
         .office => |k| try out.print("office {d} of kind {d}: owner {d} -> {d}, office kind {d}", .{
             e.office.?.index(), k.kind, e.before, netIdOrNone(e.office.?.owner()), p.officeKind(),
+        }),
+        .home_room => |r| try out.print("room {d} in building {d}: object {d}", .{
+            @backingInt(r), e.before, @backingInt(e.room.?.id()),
         }),
     }
 }
@@ -181,6 +207,8 @@ test "encode and decode: a round trip" {
         .{ .spouse = partner_id },
         .sickness,
         .{ .office = office_kind },
+        .{ .home_room = .salon },
+        .{ .home_room = .music_room },
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }
@@ -189,7 +217,7 @@ test "decode: refuses garbage, clamps the action points" {
     const level = @backingInt(What.level);
     const office = @backingInt(What.office);
     try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
-    for ([_]i32{ 0, @backingInt(What.office) + 1, -1 }) |what| {
+    for ([_]i32{ 0, @backingInt(What.home_room) + 1, -1 }) |what| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1 }));
     }
     for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
@@ -199,6 +227,8 @@ test "decode: refuses garbage, clamps the action points" {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, office, v }));
     }
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.sickness), 1 }));
+    const no_room = @backingInt(world.HomeRoom.salon) - 1;
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.home_room), no_room }));
     const m = try command.decode(&.{ kind, 623, @backingInt(What.action_points), world.ActionPoints.max + 1 });
     try testing.expectEqual(@as(u8, world.ActionPoints.max), m.command.test_setup.setup.action_points.points);
 }
@@ -300,6 +330,37 @@ test "apply: refusals change nothing" {
     try expectRefused(&t, &s.w, p623, setupCmd(.{ .office = office_kind }), error.OwnOffice);
 }
 
+test "apply: a salon, then a music room built into the player's residence" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const home = s.w.building(@fromBackingInt(@as(i32, 420))).?;
+    t.setHome(s.p, home);
+    const e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .home_room = .salon }));
+    try testing.expectEqual(@backingInt(home.id()), e.test_setup.before);
+    const salon = e.test_setup.room.?;
+    try testing.expect(s.w.isSalon(salon));
+    try testing.expectEqual(home.id(), s.w.objectBuilding(salon).?.id());
+    try testing.expectEqual(@as(i32, world.TestWorld.first_object_id), @backingInt(salon.id()));
+    try testing.expect(!s.w.hasRoom(home, .music_room));
+    _ = try sim_apply.apply(&s.w, p623, setupCmd(.{ .home_room = .music_room }));
+    try testing.expect(s.w.hasRoom(home, .music_room));
+    // the room built: once
+    const objects = t.objectsAndCountersBytes();
+    try testing.expectError(error.HasRoom, sim_apply.apply(&s.w, p623, setupCmd(.{ .home_room = .salon })));
+    try testing.expectEqualSlices(u8, &objects, &t.objectsAndCountersBytes());
+}
+
+test "apply: no room without an own residence" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const objects = t.objectsAndCountersBytes();
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .home_room = .salon }), error.NoHome);
+    // another player's building as the home
+    t.setHome(s.p, s.w.building(@fromBackingInt(@as(i32, 428))).?);
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .home_room = .salon }), error.NoHome);
+    try testing.expectEqualSlices(u8, &objects, &t.objectsAndCountersBytes());
+}
+
 test "apply: refused without the setups on" {
     var t: world.TestWorld = .{};
     const w = sim_apply.testWorld(&t).w;
@@ -333,4 +394,11 @@ test "the trace lines" {
     try testing.expectError(error.Sick, sick.apply(&s.w, s.p));
     try sick.writeRefused(p623, error.Sick, &out);
     try testing.expectEqualStrings("pcmd: test setup by 623 sickness 0 refused: Sick", out.buffered());
+    out = .fixed(&buf);
+    t.setHome(s.p, s.w.building(@fromBackingInt(@as(i32, 420))).?);
+    const room = setupCmd(.{ .home_room = .salon }).test_setup;
+    try room.writeApplied(p623, try room.apply(&s.w, s.p), &out);
+    const built = "pcmd: test setup by 623 (character 1) room {d} in building 420: object {d}";
+    const ids = .{ @backingInt(world.HomeRoom.salon), world.TestWorld.first_object_id };
+    try testing.expectEqualStrings(try std.fmt.bufPrint(&want, built, ids), out.buffered());
 }

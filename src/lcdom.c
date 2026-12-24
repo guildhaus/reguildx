@@ -5330,7 +5330,9 @@ void ai_BardWindow(void) {
    building and its feast table object). With no feast event 0x37 of the building running, the player plans one
    for tomorrow at 20 o'clock: the window "locations\wohnsitz\fest2" picks the menu (text 0x1772, the six rows
    0x1773 + i, sent as the table's field 0x2c), then, when the building has a stage (gm_Query kind 0x18), the
-   musicians (0x1779, the rows 0x177a + i, the field 0x2d; else the field gets 5, none). The window
+   musicians (0x1779, the rows 0x177a + i, the field 0x2d; else the field gets 5, none) (the port's: each pick as
+   the player command pcmd_SetFeastMenu, sent when it changed, refused unless the issuer owns the home and no feast
+   of it is planned or running, musicians unless it has a stage; the original sent field deltas). The window
    "locations\wohnsitz\fest" then lists the guests (0x1769 with the time, 0x176a per guest: a click drops him)
    and the cost (ai_EvalFest, 0x176b: the button invites one more through the amount menu); its first button
    sends the feast message 0x37 and to every guest the invitation 0x36 (flags 9 for the kinds 6 / 7, else 1) and
@@ -5356,7 +5358,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
   AITIME when;
   AICHAR *guests[4] = {0, 0, 0, 0};
   AIGRP g;
-  int ctl[6]; /* the pick rows, then the guests' rows */
+  int ctl[AI_FEAST_PICKS]; /* the pick rows, then the guests' rows */
   int btns[2];
   AMOUNTCFG cfg;
   AIMSG msg;
@@ -5367,7 +5369,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
   essen = 6;
   memset(&cfg, 0, sizeof(cfg));
   cfg.kind = 6;
-  musik = 5;
+  musik = AI_FEAST_PICKS - 1;
   cfg.mode = 0x400;
   cfg.classMask[0] = (unsigned int)gypsyFilter;
   cfg.classMask[1] = (unsigned int)(gypsyFilter >> 32);
@@ -5383,7 +5385,6 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
 
     {
       unsigned char i;
-      unsigned char noMusik;
 
       win = d2_OpenForm(0, 0, "locations\\wohnsitz\\fest2");
       d2_SetForm(win, 0);
@@ -5394,7 +5395,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
       d2_SetForm(win, 1);
       io_PrintText((intptr_t)"$C");
       io_PrintText(TXT_MN_FEST_TITEL_ESSEN);
-      for (i = 0; i < 5; i++)
+      for (i = 0; i < AI_FEAST_PICKS - 1; i++)
         ctl[i] = d2_GetWinObj(
             win, 1,
             io_PrintText((intptr_t)"$L%ia[%s]$A", TXT_MN_FEST_ESSEN + i));
@@ -5407,11 +5408,11 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
           sv_PopRequest = 1;
         }
         if (d2_ClickId != -1) {
-          for (i = 0; i < 6; i++) {
+          for (i = 0; i < AI_FEAST_PICKS; i++) {
             if (d2_PointerObj == ctl[i]) {
-              cm_BeginFieldBlock(table, table->objId);
-              cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, feast.essen), &i);
-              cm_SendFieldDeltas();
+              /* the port's: the pick as the player's command (pcmd.h) */
+              if (i != table->feast.essen)
+                pcmd_SetFeastMenu(table, i, -1);
               sv_PopRequest = 1;
               done = 1;
               essen = i;
@@ -5426,7 +5427,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
         d2_SetForm(win, 1);
         io_PrintText((intptr_t)"$C");
         io_PrintText(TXT_MN_FEST_TITEL_MUSIK);
-        for (i = 0; i < 5; i++)
+        for (i = 0; i < AI_FEAST_PICKS - 1; i++)
           ctl[i] = d2_GetWinObj(
               win, 1,
               io_PrintText((intptr_t)"$L%ia[%s]$A", TXT_MN_FEST_MUSIKER + i));
@@ -5440,11 +5441,11 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
             sv_PopRequest = 1;
           }
           if (d2_ClickId != -1) {
-            for (i = 0; i < 6; i++) {
+            for (i = 0; i < AI_FEAST_PICKS; i++) {
               if (d2_PointerObj == ctl[i]) {
-                cm_BeginFieldBlock(table, table->objId);
-                cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, feast.musik), &i);
-                cm_SendFieldDeltas();
+                /* the port's: the pick as the player's command (pcmd.h) */
+                if (i != table->feast.musik)
+                  pcmd_SetFeastMenu(table, -1, i);
                 sv_PopRequest = 1;
                 done = 1;
                 musik = i;
@@ -5453,11 +5454,9 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
             }
           }
         } while (sv_RunFrame(ai_FeastWindow, 0x677c7) != 0);
-      } else {
-        noMusik = (unsigned char)musik;
-        cm_BeginFieldBlock(table, table->objId);
-        cm_AddFieldDelta(1, 1, AI_FIELD(AIOBJ, feast.musik), &noMusik);
-        cm_SendFieldDeltas();
+      } else if (table->feast.musik != musik) {
+        /* the port's: no musicians as the player's command (pcmd.h) */
+        pcmd_SetFeastMenu(table, -1, musik);
       }
     }
     if (done == 0)

@@ -150,6 +150,32 @@ export fn pcmd_SetCellarMoney(room: ?*boundary.CObject, money: c_int) callconv(.
     return issue(.{ .cellar_money = .{ .room = o.id(), .money = v } });
 }
 
+export fn pcmd_SetFeastMenu(salon: ?*boundary.CObject, menu: c_int, music: c_int) callconv(.c) c_int {
+    const o: world.Object = .{ .raw = salon orelse return -1 };
+    const id = @backingInt(o.id());
+    boundary.trace("pcmd: issue feast menu object %d menu %d music %d", @as(c_int, id), menu, music);
+    const m = feastPick(menu) orelse {
+        boundary.trace("pcmd: feast menu object %d not issued: not a menu", @as(c_int, id));
+        return -1;
+    };
+    const s = feastPick(music) orelse {
+        boundary.trace("pcmd: feast menu object %d not issued: not musicians", @as(c_int, id));
+        return -1;
+    };
+    if (m == null and s == null) {
+        boundary.trace("pcmd: feast menu object %d not issued: nothing picked", @as(c_int, id));
+        return -1;
+    }
+    return issue(.{ .feast_menu = .{ .room = o.id(), .menu = m, .music = s } });
+}
+
+/// below 0: kept (the inner null); null: no pick
+fn feastPick(v: c_int) ??world.FeastPick {
+    if (v < 0) return @as(?world.FeastPick, null);
+    const p = world.FeastPick.fromInt(v) orelse return null;
+    return p;
+}
+
 export fn pcmd_SetMasterBudget(bld: ?*boundary.CBuilding, budget: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     boundary.trace("pcmd: issue master budget building %d budget %d", @as(c_int, @backingInt(b.id())), budget);
@@ -252,6 +278,16 @@ export fn pcmd_TestOffice(kind: c_int) callconv(.c) c_int {
         return -1;
     };
     return issue(.{ .test_setup = .{ .setup = .{ .office = v } } });
+}
+
+export fn pcmd_TestHomeRoom(room: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup home room %d", room);
+    const v = std.math.cast(u16, room) orelse 0;
+    const r = std.enums.fromInt(world.HomeRoom, v) orelse {
+        boundary.trace("pcmd: test setup home room %d not issued: not a room of a home", room);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .home_room = r } } });
 }
 
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent

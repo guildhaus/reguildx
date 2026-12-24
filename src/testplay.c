@@ -373,6 +373,10 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: \"%s\" (office kind %d)", line, me->officeKind);
     pcmd_TestOffice(st->args[0]);
     return;
+  case TP_ROOM:
+    netsum_Trace("testplayer: \"%s\" (home %d)", line, me->bld2 != 0 ? me->bld2->id : -1);
+    pcmd_TestHomeRoom(st->args[0]);
+    return;
   }
 }
 
@@ -806,6 +810,19 @@ static void tp_Run(const TPSTEP *st) {
                  b->masterId, b->earnings, b->daySum);
     pcmd_TownBuyout(b);
     return;
+  case TP_FEAST:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    room = b != 0 ? gm_Query(b->objList, 1, 0, ob_SALON) : 0;
+    if (room == 0 && b != 0)
+      room = b->objList;
+    if (room == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with an object", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d of type %d, menu %d, music %d)", line, b->id,
+                 b->owner, room->objId, room->id, room->feast.essen, room->feast.musik);
+    pcmd_SetFeastMenu(room, st->args[2], st->args[3]);
+    return;
   case TP_HIRE:
     tp_Hire(st, line);
     return;
@@ -830,6 +847,7 @@ static void tp_Run(const TPSTEP *st) {
   case TP_SPOUSE:
   case TP_SICK:
   case TP_OFFICE:
+  case TP_ROOM:
     tp_Setup(st, line);
     return;
   case TP_DIVORCE:
