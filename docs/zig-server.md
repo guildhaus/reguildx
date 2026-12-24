@@ -218,7 +218,28 @@ The phases after the order above, in this order (decided 2026-12-24):
    `--record` (2845 minutes) the replay of player 1 is faithful (64303 own sends equal, its log agrees). Single player
    (sp.txt, TIMESCALE=10) runs its lines, the fight and the day end, the next year's WAGE applied. No paced run: the
    ticks a frame takes are unchanged, only the server's order of a turn's messages.
-   - The step-5b desync in building 53 traced (Open issues, below).
+   - The step-5b desync in building 53 traced. Done in part: the patrol was not its cause, and the logs of then
+     cannot name the object (Open issues, below).
+     - The 5b run's logs (kept in a scratch folder) show two episodes, each on the host alone, each a change to an
+       object's field other than its count (the building's `objects` hash changed, objCount and objAmount did not).
+       Year 2 11:20 in building 53: at 11:40 the difference moved with an object into building 8 (the foundry 41.0,
+       player 0's) and ended at 11:47, when both games took an object out of it. 13:12 to 17:01 in building 18
+       (type 0x48, a computer's): it ended when objects left on both. netsum-diff named the first only. The host
+       makes both buildings' decisions: the master runs the computers' AI, and the foundry's hired master runs on its
+       owner's machine.
+     - Not the patrol: he_RunPatrolEvent steps only a cart with a route (`cart.route`). Only the route editor (rt.c
+       rt_EditCartRoute, message 0x68) or a save gives one. The test players have no route command and the run
+       starts new, so he_PatrolStep never ran. The 183 runs traced in 5b were the event's, each finding no cart. 5c's
+       send of `patrolWait` stays right, but no run has exercised it.
+     - The detail file holds a building's objects as one hash, so the object and its field cannot be named from it.
+       Writes found in the code to a field of that hash on one machine: he_c.c he_RunObjectUpgrade (the sale event
+       2, made on one machine: message flags 1 from ai.c's master upgrade and lc.c's upgrade window) sets the new
+       object's flags13 0xa0 in place for a player owner. f3init.c init_SyncSceneObjects clears flags13 0xa0 of the
+       objects of the room this machine shows: the upgrade effect is display state kept in a shared field. Neither
+       fits 53: the scripted runs make no sale event. The transport writes the cart's job24, escort and flags13 0x40
+       in place (he_c.c he_AllocTransport, he_RunTransport's -1), on every copy at the same message point.
+     Measured: two scripted runs agree (2846 and 2869 minutes, every message relayed, no desync in the games, 93 + 49
+     lines as expected, no detector site); the first recorded. Neither run made a sale event.
 2. **Foundations:**
    - Deterministic math for the simulation: sin, cos, atan2, pow and acos come from Windows' CRT math DLL, which can
      differ between CPUs and Windows versions (plain float arithmetic is SSE and the same everywhere).
@@ -253,8 +274,17 @@ then, not the rule.
 Every item left open in the sections below, in one place; each section's "Left:" or "Open:" paragraph keeps its
 history. Each names where it is and the phase that resolves it.
 
-- **Building 53's desync** (step 5b): one scripted run of three differed at year 2 11:20 in the objects of the
-  town's transport building for twenty minutes; older than step 5b, not traced. Hardening.
+- **Building 53's desync** (step 5b): one scripted run of three differed on the host alone in an object's field,
+  in building 53 from year 2 11:20 (a cart's way into the foundry) and in building 18 from 13:12; not the patrol, as
+  5b assumed (no cart has a route). It has not been seen since. A recurrence can be traced only once the detail file
+  names objects: a row per object by its objId, today only a hash per building (decision pending). Then phase 3 (the
+  AI on every machine), if it is the host's AI.
+- **The upgrade effect's bits** (hardening, building 53's trace): he_c.c he_RunObjectUpgrade sets an upgraded
+  object's flags13 0xa0 on the one machine that runs the sale event, and f3init.c init_SyncSceneObjects clears them on
+  the machine that shows its room. Both machines hash that field, so a player's object upgrade sets off the desync
+  check until the owner looks at the room. Options: keep 0xa0 of a non-cart object out of the total, as display
+  state, like AICHAR.flags1c8's local bits (0x20 is the repair bit of a cart only); or keep the mark outside AIOBJ.
+  Decision pending; phase 4 removes the one-machine event.
 - **Interior re-entry tick** (step 5c): interior walks and fades take ticks only where the interior is loaded, so a
   character may come back to the town at another tick on a machine that shows that interior. Phase 5.
 - **The minute's tick position not saved** (step 8): a load runs the save's minute from its first tick. Foundations.
@@ -912,7 +942,7 @@ minute (the start makes other ids).
    machine has it (traced: 183 runs on the host, none on the client), and its step counts a patrolling cart's
    `cart.patrolWait` up in place, with no message (he_c.c he_PatrolStep): a cart with a route waiting at its first
    point then has another count on the master. Open (step 6, he_RunQuickList's and the events' shared branches;
-   Open issues, above).
+   Open issues, above). Later traced (hardening): not this difference's cause, as no cart in the run has a route.
    Paced with `--frame-sleep 1=30` (1500 minutes, a day end of some 11 s): agrees, pos in all 1473 minutes.
    Recorded (1500 minutes, unpaced): agrees, pos in all 1485 minutes; both replays faithful, their logs agree.
    The causes left in
