@@ -5,10 +5,11 @@
 //! it drives the hashes (the summary line, one per game minute) and the detail file (the values that changed). The
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
-//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= pos= party= fight= loc= rnd=
-//! srnd= nchars= nbld= nfight=" (the total without fight, Table.inTotal). A detail line: "year <y> <hh>:<mm> <table>
-//! <index> name=value ...", a local field as ~name=value, an array element as name[i]=value, a string in quotes with
-//! \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry no longer in use.
+//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= pos= party= evt= mkt= fight=
+//! loc= rnd= srnd= nchars= nbld= nevt= nevt1= nfight=" (the total without evt and fight, Table.inTotal). A detail
+//! line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element as
+//! name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry no
+//! longer in use. The key is the entry's index, an event's id (evt: the records' slots differ between machines).
 
 const std = @import("std");
 const Writer = std.Io.Writer;
@@ -133,6 +134,13 @@ pub const Table = enum(u8) {
     glob,
     pos,
     party,
+    /// the events (he_Evts) by their id; a one-machine event (HE_OPT_ONE_MACHINE) only in loc (Sums.addLocal). Not
+    /// in the total yet (inTotal): an event's active copy (HE_OPT_ACTIVE) changes its record before it posts it or
+    /// without, and a passive copy may end early, by the original's design (docs/zig-server.md, Open issues);
+    /// netsum_diff reports it
+    evt,
+    /// the markets: the stock blocks (gm_StockBlocks_abu7) and their goods records with the prices
+    mkt,
     /// the fight's simulation of this machine's fight scene (cmfight.c cm_Sim) and its fighters' copies: only the
     /// fight's machines have it, so it is not in the total (inTotal); netsum_diff compares it where both logs have it
     fight,
@@ -148,17 +156,48 @@ pub const Table = enum(u8) {
             .glob => "g",
             .pos => "pos",
             .party => "party",
+            .evt => "e",
+            .mkt => "m",
             .fight => "f",
         };
     }
 
-    /// whether every machine has the table, its part in the total
+    /// the field that names what an entry is, shown with it where it differs (an event's kind, a market record's goods)
+    pub fn labelField(t: Table) ?[]const u8 {
+        return switch (t) {
+            .evt => "kind",
+            .mkt => "item",
+            else => null,
+        };
+    }
+
+    /// whether every machine has the table alike, its part in the total
     pub fn inTotal(t: Table) bool {
-        return t != .fight;
+        return t != .fight and t != .evt;
     }
 };
 
 pub const table_count = @typeInfo(Table).@"enum".field_names.len;
+
+/// the event row's word arrays (src/netsum.c ns_EvtRow) and where they start in the record (include/ai_types.h
+/// AIJOB), for naming a word's place
+pub const evt_words = [_]struct { name: []const u8, offset: u32 }{
+    .{ .name = "w14", .offset = 0x14 },
+    .{ .name = "ids", .offset = 0x8c },
+    .{ .name = "tail", .offset = 0xac },
+};
+
+/// the place in AIJOB of an event row's array element ("tail[3]", "~tail[3]"), null for another field
+pub fn evtWordOffset(field: []const u8) ?u32 {
+    const name = if (field.len > 0 and field[0] == '~') field[1..] else field;
+    const open = std.mem.indexOfScalar(u8, name, '[') orelse return null;
+    if (name[name.len - 1] != ']') return null;
+    const k = std.fmt.parseInt(u32, name[open + 1 .. name.len - 1], 10) catch return null;
+    for (evt_words) |w| {
+        if (std.mem.eql(u8, w.name, name[0..open])) return w.offset + k * @sizeOf(u32);
+    }
+    return null;
+}
 
 /// the parts of the summary line, in its order
 pub const part_names: [table_count][]const u8 = blk: {
@@ -173,6 +212,8 @@ pub const Sums = struct {
     part: [table_count]u64 = @splat(fnv64_basis),
     local: u64 = fnv64_basis,
     used: [table_count]u32 = @splat(0),
+    /// the entries only this machine has by design (addLocal)
+    apart: [table_count]u32 = @splat(0),
 
     /// entry i of table t, in use
     pub fn add(s: *Sums, t: Table, i: u32, r: *const Row) void {
@@ -181,6 +222,14 @@ pub const Sums = struct {
         s.used[k] += 1;
         s.part[k] = mix64(mix(s.part[k], i), h.shared);
         s.local = mix64(mix(mix(s.local, k), i), h.local);
+    }
+
+    /// entry i of table t, which only this machine has by design: all of it into loc, none into the part
+    pub fn addLocal(s: *Sums, t: Table, i: u32, r: *const Row) void {
+        const h = r.hash();
+        const k = @backingInt(t);
+        s.apart[k] += 1;
+        s.local = mix64(mix64(mix(mix(s.local, k), i), h.local), h.shared);
     }
 
     /// the hash of the parts every machine must agree on
@@ -209,9 +258,10 @@ pub fn formatWhen(buf: *[32]u8, year: i32, hour: u32, minute: i32) []const u8 {
 pub fn writeSummary(w: *Writer, when: []const u8, s: *const Sums, rnd: u32, srnd: u32) Writer.Error!void {
     try w.print("{s} total={x:0>16}", .{ when, s.total() });
     for (part_names, s.part) |name, p| try w.print(" {s}={x:0>16}", .{ name, p });
-    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d} nfight={d}\n", .{
-        s.local,                          rnd, srnd, s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],
-        s.used[@backingInt(Table.fight)],
+    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d} nevt={d} nevt1={d} nfight={d}\n", .{
+        s.local,                          rnd,                              srnd,
+        s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],   s.used[@backingInt(Table.evt)],
+        s.apart[@backingInt(Table.evt)],  s.used[@backingInt(Table.fight)],
     });
 }
 
@@ -248,23 +298,27 @@ pub const Prev = struct {
     v: [max_values]u32 = @splat(0),
     /// the previous row's length, 0: the entry was not in use
     n: u32 = 0,
+    /// the key the previous row was written with
+    key: u32 = 0,
 };
 
-/// the detail file's line for entry i of table t: the values that changed since the last minute (all of a new
-/// entry), "-" for an entry no longer in use (row null or empty), nothing when nothing changed
-pub fn writeDetail(w: *Writer, when: []const u8, t: Table, i: u32, row: ?*const Row, prev: *Prev) Writer.Error!void {
+/// the detail file's line for an entry of table t, named by its key (its index, an event's id): the values that
+/// changed since the last minute (all of a new entry), "-" for an entry no longer in use (row null or empty), nothing
+/// when nothing changed. prev keeps the entry's place (an event's slot): a place that holds another key than before
+/// ends the old key's entry and starts the new one
+pub fn writeDetail(w: *Writer, when: []const u8, t: Table, key: u32, row: ?*const Row, prev: *Prev) Writer.Error!void {
     const n = if (row) |r| r.n else 0;
-    if (n == 0) {
-        if (prev.n != 0) try w.print("{s} {s} {d} -\n", .{ when, t.tag(), i });
+    if (prev.n != 0 and (n == 0 or prev.key != key)) {
+        try w.print("{s} {s} {d} -\n", .{ when, t.tag(), prev.key });
         prev.n = 0;
-        return;
     }
+    if (n == 0) return;
     const r = row.?;
     var started = false;
     for (0..n) |k| {
         if (prev.n == n and prev.v[k] == r.v[k]) continue;
         if (!started) {
-            try w.print("{s} {s} {d}", .{ when, t.tag(), i });
+            try w.print("{s} {s} {d}", .{ when, t.tag(), key });
             started = true;
         }
         try writeValue(w, r, k);
@@ -272,6 +326,7 @@ pub fn writeDetail(w: *Writer, when: []const u8, t: Table, i: u32, row: ?*const 
     }
     if (started) try w.writeByte('\n');
     prev.n = n;
+    prev.key = key;
 }
 
 /// formatFloat's longest text ("-1.23456789e-38")
@@ -594,12 +649,12 @@ test "a summary line reads back as its sums" {
     try testing.expectEqualStrings(when, sw.when);
     var pos: usize = 0;
     const Want = struct { []const u8, u64, u8 }; // key, value, its hex digits (0: decimal)
-    var want: [table_count + 7]Want = undefined;
+    var want: [table_count + 9]Want = undefined;
     want[0] = .{ "total", s.total(), 16 };
     for (part_names, s.part, 1..) |name, p, k| want[k] = .{ name, p, 16 };
     want[table_count + 1 ..].* = .{
         .{ "loc", s.local, 16 }, .{ "rnd", 0x12, 8 }, .{ "srnd", 0xabcdef01, 8 }, .{ "nchars", 2, 0 }, .{ "nbld", 1, 0 },
-        .{ "nfight", 0, 0 },
+        .{ "nevt", 0, 0 },       .{ "nevt1", 0, 0 },  .{ "nfight", 0, 0 },
     };
     for (want) |e| {
         const f = nextField(sw.rest, &pos).?;
@@ -623,6 +678,59 @@ test "the fight is not in the total, its count in the line" {
     var w: Writer = .fixed(&buf);
     try writeSummary(&w, "year 0 08:00", &a, 0, 0);
     try testing.expect(std.mem.endsWith(u8, w.buffered(), " nfight=1\n"));
+}
+
+test "an entry only this machine has goes to loc, not the total, counted apart" {
+    var r: Row = .{};
+    r.int("id", 7);
+    r.local = true;
+    r.int("exSlot", 3);
+    var a: Sums = .{};
+    const b: Sums = .{};
+    a.addLocal(.evt, 7, &r);
+    try testing.expectEqual(b.total(), a.total());
+    try testing.expect(a.local != b.local);
+    a.add(.evt, 8, &r);
+    try testing.expectEqual(b.total(), a.total());
+    var buf: [512]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    try writeSummary(&w, "year 0 08:00", &a, 0, 0);
+    try testing.expect(std.mem.endsWith(u8, w.buffered(), " nevt=1 nevt1=1 nfight=0\n"));
+}
+
+test "the markets are in the total, the events not yet" {
+    var r: Row = .{};
+    r.int("x", 5);
+    for ([_]Table{ .evt, .mkt }) |t| {
+        var a: Sums = .{};
+        const b: Sums = .{};
+        a.add(t, 0, &r);
+        try testing.expectEqual(t == .mkt, b.total() != a.total());
+    }
+}
+
+test "a place that holds another key ends the old entry and writes the new one whole" {
+    var r: Row = .{};
+    r.int("id", 40);
+    r.int("stage", 1);
+    var prev: Prev = .{};
+    var buf: [512]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    try writeDetail(&w, "year 1 08:00", .evt, 40, &r, &prev);
+    try writeDetail(&w, "year 1 08:01", .evt, 40, &r, &prev);
+    r.v[0] = 41;
+    try writeDetail(&w, "year 1 08:02", .evt, 41, &r, &prev);
+    try writeDetail(&w, "year 1 08:03", .evt, 0, null, &prev);
+    try testing.expectEqualStrings("year 1 08:00 e 40 id=40 stage=1\nyear 1 08:02 e 40 -\n" ++
+        "year 1 08:02 e 41 id=41 stage=1\nyear 1 08:03 e 41 -\n", w.buffered());
+}
+
+test "evtWordOffset names a word's place in the record" {
+    try testing.expectEqual(@as(?u32, 0xb8), evtWordOffset("tail[3]"));
+    try testing.expectEqual(@as(?u32, 0x14), evtWordOffset("~w14[0]"));
+    try testing.expectEqual(@as(?u32, 0x90), evtWordOffset("ids[1]"));
+    try testing.expectEqual(@as(?u32, null), evtWordOffset("stage"));
+    try testing.expectEqual(@as(?u32, null), evtWordOffset("mood[1]"));
 }
 
 test "the positions are in the total" {

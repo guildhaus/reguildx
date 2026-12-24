@@ -103,6 +103,7 @@ extern char he_OptsPathArr
 /* AIJOB.opts 2: this machine holds the event's active copy, the machine its message came from; the others' copies
    are passive (4) */
 #define HE_OPT_ACTIVE 0x2
+#define HE_OPT_PASSIVE 0x4
 /* AIJOB.opts 1: in a network game the event is on one machine only, its target player's, or for a computer the
    machine its message came from (cm.c cm_MakeLongMessageEvent) */
 #define HE_OPT_ONE_MACHINE 0x1

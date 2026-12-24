@@ -128,7 +128,44 @@ The phases after the order above, in this order (decided 2026-12-24):
      Player-visible: in a network game, a chat line at the first minute the games differ and at the first they agree
      again; nothing else changes. Single player shows none (one game).
    - netsum covers the events (`he_Evts`, its pointer fields as ids) and the goods' prices, in the total; the fight
-     table goes into the total.
+     table goes into the total. Done in part (the events and the fight stay out of the total, decision pending):
+     - Table `mkt` (detail `m <i>`, in the total): per stock block (gm_StockBlocks_abu7, five) its demand index and
+       factors, then its goods records in use: item, amount, rate, v00c, daily, demand, mean, offer, f2c, baseStock,
+       stock, price, marketKind, the groups and their factors. The prices' cache in the goods prototypes
+       (AIGOOD.price) is left out: gm_ItemPrice returns the same with or without it (f3gmt.c).
+     - The history, in glob (in the total): hmt.c's persons and events in play and next, the pending election;
+       hst.c's KOMMENTARE key list (first, last, next).
+     - Table `evt` (detail `e <id>`, by the event's id: a one-machine event takes a record slot on one machine only,
+       so the slots differ): every live record's id, kind, chr, netId, from, stage, opts, the three clocks, a hash of
+       its message box text, words14 (`w14`), ids and the 40 tail words (`tail[k]` at AIJOB + 0xac + 4k; netsum-diff
+       writes `e <id> kind=0x.. tail[3] +0xb8`). Local: the copy marks (opts 2 / 4, and the same bits of the message's
+       flags byte that words14 copies), exSlot, the event bar slot, the gfx info, and the tail's pointers (the
+       reaper's scene object, the message box's voice sample, the research event's loader record: 0 in the tail,
+       whether set local; a post copies the sender's pointer to the others). A one-machine event
+       (`HE_OPT_ONE_MACHINE`) is in loc whole and counted apart (`nevt1` in the summary line, `nevt` the shared ones);
+       netsum-diff takes an entry whose fields are all local for a local difference.
+     - The events are **not in the total**: the scripted run has them apart in 2832 of its 2868 minutes, with the
+       copy marks local. The original's split authority: an active copy changes its record before its post or without
+       one, and the post (cm_SendExSetHE) carries the clocks, the stage and the tail only. The first: a transport
+       (0x0f, year 0 06:33) whose active copy sets end, clock60 and its leg's state (transportStarted, rounds, the
+       cart's last position, the route slot) while the passive copies wait for the stage's post (he_c.c
+       he_RunTransport: the passive copy returns at stage 0 and 1). Others: the construction (0x0d) sets `from` to the
+       new building on its active copy only (he_b.c stage 3; the post does not carry `from`); the spy (0x18), the
+       watch (0x43) and the country patrol (0x65) fill ids[] on the active copy; the pamphlet (0x35) walks its
+       characters (tributeNext, tributeLeft) on the active copy; the ambush (0x48), blackmail (0x45), fire (0x4f) and
+       council (0xa2) move their clocks there; the kill-player event (0x72) frees its passive copies at stage 2 while
+       the active one runs on half an hour. In the total, every network game would show a desync in its first hour.
+       netsum-diff reports the first minute the events differ ("the events (evt, not in the total) first differ at
+       ..."); `--events` judges them as if they were in the total.
+     - The fight stays out of the total: only the fight's members run its simulation (cmfight.c cm_Sim) and have
+       the fighters' copies; the others have no rows, so no part of it is alike on every machine until phase 5 runs
+       the fights everywhere.
+     - Cost: the hash of a minute, without the files, 0.41 ms on average, 0.85 ms at most (0.3 / 0.66 before), of it
+       the events and the markets 0.13 ms on average (the scripted run's first 1437 minutes, both games).
+     Measured: the scripted run agrees (2868 minutes, the markets and the history alike throughout, every message
+     relayed, no desync in the games, 93 + 49 lines as expected, no detector site, 2 min 18 s); the events differ as
+     above. No paced run (the ticks a frame takes are unchanged).
+     Open: whether the events go into the total before phase 4 (Open issues).
    - A fixed message order within a turn: the session relays each connection's messages as they arrive
      (session.zig); it holds a turn's messages and releases them by slot, then sequence, when the turn closes.
    - The hello carries a build hash and a game-data hash; a mismatch is refused.
@@ -200,6 +237,19 @@ history. Each names where it is and the phase that resolves it.
   the active copy's), an event's characters idling (he_CharacterBehavior, the active copy's draws), a character's
   room moves by `sv_SendToGroup` from the one-machine events, `sv_IsAtDoor`'s position decisions, seam C's
   `watch_bind` (the guards picked by the attacker's machine's view, sent as a command). Phases 3 to 5.
+- **The events not in the total** (hardening, netsum's events): an event's active copy changes its record before
+  its post or without one, a post carries the clocks, the stage and the tail only, and some passive copies end early
+  (the done note above lists the kinds the scripted run shows). netsum's `evt` table has them, out of the total.
+  Options: (a) leave it out until phase 4 removes the active copies (recommended: the in-game check stays quiet and
+  netsum-diff reports the events); (b) put in the total the part that agrees today, if any: the run shows even the
+  records' lifetimes apart (0x72), so (b) needs the per-kind work phase 4 does anyway; (c) make each such change a
+  post, which is a new one-machine-decides mechanism (ruled out). Phase 4.
+- **The construction's `from`** (netsum's events): he_b.c's construction event (0x0d) sets `from` to the new building
+  at stage 3 on its active copy, and cm_ExSetHE does not carry `from`, so the passive copies keep the message's
+  building. Whether a passive copy's later stage reads it is not traced. Phase 4.
+- **The fight not in the total** (netsum): only its members have its rows. A second hash in the state hash message
+  (the fight part with its party id), compared by the session among the games that send one for the same party,
+  would check it in every game before phase 5. Decision pending.
 - **After a desync the games play on apart** (hardening, the desync check): the check warns, nothing resyncs. A
   resync (the host's state sent to the others, as a network load) needs the network load and the saved generators
   (Foundations); until then a desync is for the players to notice and the traces to show. Decision pending.

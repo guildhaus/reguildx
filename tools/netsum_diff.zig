@@ -1,15 +1,19 @@
 //! Compares the checksum logs of the machines of one network game (include/netsum.h, src/netsum.c):
-//! `zig build netsum-diff -- [--local] [--max N] <netsum-p0.log> <netsum-p1.log> ...`
+//! `zig build netsum-diff -- [--local] [--events] [--max N] <netsum-p0.log> <netsum-p1.log> ...`
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
-//! with the parts that differ (time, chars, bld, off, plr, glob, pos, party), or the first whose fight differs where
-//! both machines run one (fight, not in the total: nfight above 0 in both). Where a log has its .detail file next to
-//! it, both states are rebuilt up to that minute from the field changes and the entries and fields that differ are
-//! listed: "c 17" a character (ai_Chars index), "b 5" a building, "o" an office, "p" a player record, "g" the id
-//! counters, "pos 3" a body in the town, "party 2" a scene party record, "f 0" the fight's simulation and "f 1" ..
-//! "f 32" its fighters' copies (only where both machines have them).
+//! with the parts that differ (time, chars, bld, off, plr, glob, pos, party, mkt), or the first whose fight differs
+//! where both machines run one (fight, not in the total: nfight above 0 in both). The events (evt) are not in the
+//! total yet (src/zig/netsum.zig Table.evt): the first minute they differ is reported, --events judges them as if they
+//! were. Where a log has its .detail
+//! file next to it, both states are rebuilt up to that minute from the field changes and the entries and fields that
+//! differ are listed: "c 17" a character (ai_Chars index), "b 5" a building, "o" an office, "p" a player record, "g"
+//! the id counters, "pos 3" a body in the town, "party 2" a scene party record, "e 1234 kind=0xf" an event by its id
+//! with its kind (a word of its arrays with its place in AIJOB: "tail[3] +0xb8"), "m 87" a market's goods record
+//! (its block times 86, then the record + 1), "f 0" the fight's simulation and "f 1" .. "f 32" its fighters' copies
+//! (only where both machines have them).
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
-//! are counted, and listed with --local.
+//! are counted, and listed with --local. An entry whose fields are all local (a one-machine event) is local too.
 //!
 //! --ignore name[,name...] leaves known differences aside (a field name without its [index], e.g. budget): the
 //! detail files are then walked minute by minute and the first minute is reported at which another field differs.
@@ -28,9 +32,16 @@ const netsum = @import("netsum");
 /// the parts of the summary line, in its order (fight not in the total: compared by fightDiffers)
 pub const shared_parts = netsum.part_names;
 
-fn inTotal(part: []const u8) bool {
+/// what is judged: the parts and fields left aside (--ignore), the events (--events: as if in the total)
+pub const Options = struct {
+    ignore: []const []const u8 = &.{},
+    events: bool = false,
+};
+
+/// whether a part of the summary line is judged by its value (the fight is weighed by fightDiffers)
+fn judged(part: []const u8, o: Options) bool {
     const table = std.meta.stringToEnum(netsum.Table, part) orelse return true;
-    return table.inTotal();
+    return table.inTotal() or (o.events and table == .evt);
 }
 
 /// the fight's part differs where both machines run a fight (nfight above 0): a fight's machines step it alike, the
@@ -135,17 +146,57 @@ pub const Difference = struct {
     a: []const u8, // the value in the first state ("" when it has none)
     b: []const u8,
     local: bool,
+    /// what the entry is (Table.labelField: an event's kind, a market record's goods), "" for none
+    label: []const u8 = "",
 };
+
+/// whether every field of an entry is local: an entry only one machine has by design (a one-machine event)
+fn allLocal(f: Fields) bool {
+    for (f.keys()) |name| if (name.len == 0 or name[0] != '~') return false;
+    return true;
+}
+
+/// the table of an entry ("e 1234"), by its tag
+fn tableOf(entry: []const u8) ?netsum.Table {
+    const tag = entry[0 .. std.mem.indexOfScalar(u8, entry, ' ') orelse entry.len];
+    for (std.enums.values(netsum.Table)) |table| {
+        if (std.mem.eql(u8, table.tag(), tag)) return table;
+    }
+    return null;
+}
+
+/// an entry's label field (Table.labelField, shared or local) from either state
+fn entryLabel(key: []const u8, fa: ?Fields, fb: ?Fields) []const u8 {
+    const table = tableOf(key) orelse return "";
+    const name = table.labelField() orelse return "";
+    for ([_]?Fields{ fa, fb }) |f| {
+        const fields = f orelse continue;
+        if (fields.get(name)) |v| return v;
+        var local: [32]u8 = undefined;
+        if (name.len < local.len) {
+            local[0] = '~';
+            @memcpy(local[1 .. name.len + 1], name);
+            if (fields.get(local[0 .. name.len + 1])) |v| return v;
+        }
+    }
+    return "";
+}
 
 /// the differences of one entry in two states (null: not in use there)
 fn diffEntry(arena: Allocator, out: *std.ArrayList(Difference), key: []const u8, fa: ?Fields, fb: ?Fields) !void {
+    const start = out.items.len;
+    defer {
+        const label = entryLabel(key, fa, fb);
+        for (out.items[start..]) |*d| d.label = label;
+    }
     // a fight's entries are its machines' alone (netsum.Table.inTotal)
     if ((fa == null or fb == null) and std.mem.startsWith(u8, key, comptime netsum.Table.fight.tag() ++ " ")) return;
     const a = fa orelse {
-        if (fb != null) try out.append(arena, .{ .entry = key, .field = null, .a = "-", .b = "in use", .local = false });
-        return;
+        const b = fb orelse return;
+        return out.append(arena, .{ .entry = key, .field = null, .a = "-", .b = "in use", .local = allLocal(b) });
     };
-    const b = fb orelse return out.append(arena, .{ .entry = key, .field = null, .a = "in use", .b = "-", .local = false });
+    const b = fb orelse
+        return out.append(arena, .{ .entry = key, .field = null, .a = "in use", .b = "-", .local = allLocal(a) });
     for (a.keys(), a.values()) |name, va| {
         const vb = b.get(name) orelse "";
         if (!std.mem.eql(u8, va, vb)) try out.append(arena, .{ .entry = key, .field = name, .a = va, .b = vb, .local = name.len > 0 and name[0] == '~' });
@@ -186,13 +237,14 @@ fn ignored(name: []const u8, ignore: []const []const u8) bool {
     return false;
 }
 
-/// a difference that counts: not local, not of an ignored field or part
-pub fn counts(d: Difference, ignore: []const []const u8) bool {
+/// a difference that counts: not local, not of an ignored field or part, not of the events unless judged
+pub fn counts(d: Difference, o: Options) bool {
     if (d.local) return false;
+    if (tableOf(d.entry) == .evt and !o.events) return false;
     const table = d.entry[0 .. std.mem.indexOfScalar(u8, d.entry, ' ') orelse d.entry.len];
-    for (ignore) |name| if (partTag(name)) |tag| if (std.mem.eql(u8, table, tag)) return false;
+    for (o.ignore) |name| if (partTag(name)) |tag| if (std.mem.eql(u8, table, tag)) return false;
     const f = d.field orelse return true;
-    for (ignore) |name| if (std.mem.eql(u8, baseName(f), name)) return false;
+    for (o.ignore) |name| if (std.mem.eql(u8, baseName(f), name)) return false;
     return true;
 }
 
@@ -223,9 +275,12 @@ pub const Walker = struct {
     }
 };
 
+/// firstCounting's finding: the minute, the other log's index and its differences from the first
+pub const Counting = struct { when: []const u8, other: usize, diffs: []Difference };
+
 /// the first minute (of `minutes`, in order) at which a counting difference shows between the first detail file and
 /// another, with those differences; null when there is none
-pub fn firstCounting(arena: Allocator, details: []const []const u8, minutes: []const Minute, ignore: []const []const u8) !?struct { when: []const u8, other: usize, diffs: []Difference } {
+pub fn firstCounting(arena: Allocator, details: []const []const u8, minutes: []const Minute, o: Options) !?Counting {
     const walkers = try arena.alloc(Walker, details.len);
     for (walkers, details) |*w, d| w.* = Walker.init(d);
     for (minutes) |m| {
@@ -236,7 +291,7 @@ pub fn firstCounting(arena: Allocator, details: []const []const u8, minutes: []c
             var all: std.ArrayList(Difference) = .empty;
             for (touched.keys()) |key| try diffEntry(arena, &all, key, walkers[0].state.entries.get(key), w.state.entries.get(key));
             var kept: std.ArrayList(Difference) = .empty;
-            for (all.items) |d| if (counts(d, ignore)) try kept.append(arena, d);
+            for (all.items) |d| if (counts(d, o)) try kept.append(arena, d);
             if (kept.items.len > 0) return .{ .when = m.when, .other = wi, .diffs = kept.items };
         }
     }
@@ -251,22 +306,26 @@ pub const Comparison = struct {
     first_diff: ?[]const u8 = null,
     first_diff_index: [16]usize = undefined, // per log, the index of that minute
     first_local: ?[]const u8 = null,
+    /// the first minute whose events (evt, not in the total) differ
+    first_evt: ?[]const u8 = null,
 };
 
-/// whether two summary lines differ in the parts every machine must agree on, but the ignored ones
-fn differs(a: Minute, b: Minute, ignore: []const []const u8) bool {
-    const any_part = for (ignore) |name| {
+/// whether two summary lines differ in the parts every machine must agree on (and the events, when judged), but
+/// the ignored ones
+fn differs(a: Minute, b: Minute, o: Options) bool {
+    const any_part = for (o.ignore) |name| {
         if (isPart(name)) break true;
     } else false;
-    const fight_counts = !ignored(@tagName(netsum.Table.fight), ignore) and fightDiffers(a, b);
-    if (!any_part) return fight_counts or !std.mem.eql(u8, a.total, b.total);
+    const fight_counts = !ignored(@tagName(netsum.Table.fight), o.ignore) and fightDiffers(a, b);
+    if (!any_part and !o.events) return fight_counts or !std.mem.eql(u8, a.total, b.total);
     for (shared_parts) |part| {
-        if (inTotal(part) and !ignored(part, ignore) and !std.mem.eql(u8, a.value(part), b.value(part))) return true;
+        if (!judged(part, o) or ignored(part, o.ignore)) continue;
+        if (!std.mem.eql(u8, a.value(part), b.value(part))) return true;
     }
     return fight_counts;
 }
 
-pub fn compare(logs: []const []const Minute, ignore: []const []const u8) Comparison {
+pub fn compare(logs: []const []const Minute, o: Options) Comparison {
     var c: Comparison = .{};
     std.debug.assert(logs.len >= 2 and logs.len <= 16);
     // each other log is walked forward with the first (the minutes are in order in every log)
@@ -287,18 +346,21 @@ pub fn compare(logs: []const []const Minute, ignore: []const []const u8) Compari
         }
         c.common += 1;
         for (logs[1..], 1..) |log, li| {
-            const o = log[idx[li]];
-            if (c.first_diff == null and differs(o, m, ignore)) {
+            const other = log[idx[li]];
+            if (c.first_diff == null and differs(other, m, o)) {
                 c.first_diff = m.when;
                 c.first_diff_index = idx;
             }
-            if (c.first_local == null and !std.mem.eql(u8, o.value("loc"), m.value("loc"))) c.first_local = m.when;
+            if (c.first_local == null and !std.mem.eql(u8, other.value("loc"), m.value("loc"))) c.first_local = m.when;
+            const evt = @tagName(netsum.Table.evt);
+            if (c.first_evt == null and !std.mem.eql(u8, other.value(evt), m.value(evt))) c.first_evt = m.when;
         }
     }
     return c;
 }
 
-const usage = "usage: netsum-diff [--local] [--max N] [--ignore name,...] <netsum-p0.log> <netsum-p1.log> ...";
+const usage = "usage: netsum-diff [--local] [--events] [--max N] [--ignore name,...] " ++
+    "<netsum-p0.log> <netsum-p1.log> ...";
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
@@ -317,6 +379,7 @@ pub fn main(init: std.process.Init) !void {
 
 fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 {
     var show_local = false;
+    var events = false;
     var max: usize = 40;
     var ignore: std.ArrayList([]const u8) = .empty;
     var paths: std.ArrayList([]const u8) = .empty;
@@ -324,6 +387,8 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
     while (i < args.len) : (i += 1) {
         if (std.mem.eql(u8, args[i], "--local")) {
             show_local = true;
+        } else if (std.mem.eql(u8, args[i], "--events")) {
+            events = true;
         } else if (std.mem.eql(u8, args[i], "--max") and i + 1 < args.len) {
             i += 1;
             max = std.fmt.parseInt(usize, args[i], 10) catch {
@@ -352,7 +417,8 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         if (l.len > 0) try out.print(", {s} .. {s}", .{ l.*[0].when, l.*[l.len - 1].when });
         try out.print("\n", .{});
     }
-    const c = compare(logs, ignore.items);
+    const opts: Options = .{ .ignore = ignore.items, .events = events };
+    const c = compare(logs, opts);
     try out.print("minutes in all logs: {d}", .{c.common});
     if (c.missing > 0) try out.print("; {d} of the first log's missing in another (first {s})", .{ c.missing, c.first_missing.? });
     try out.print("\n", .{});
@@ -361,6 +427,8 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         return 2;
     }
     if (c.first_local) |w| try out.print("local fields (loc) first differ at {s} (they may)\n", .{w});
+    if (c.first_evt) |w| if (!events)
+        try out.print("the events (evt, not in the total) first differ at {s} (--events judges them)\n", .{w});
     const when = c.first_diff orelse {
         try out.print("the logs agree\n", .{});
         return 0;
@@ -381,7 +449,11 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         const v0 = m0.value(part);
         for (logs[1..], 1..) |log, li| {
             const m = log[c.first_diff_index[li]];
-            const apart = if (inTotal(part)) !std.mem.eql(u8, m.value(part), v0) else fightDiffers(m0, m);
+            const fight = std.mem.eql(u8, part, @tagName(netsum.Table.fight));
+            const apart = if (judged(part, opts))
+                !std.mem.eql(u8, m.value(part), v0)
+            else
+                fight and fightDiffers(m0, m);
             if (apart) {
                 try out.print(" {s}", .{part});
                 break;
@@ -401,7 +473,7 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         try out.print("ignored:", .{});
         for (fields.items) |name| try out.print(" {s}", .{name});
         try out.print("\n", .{});
-        const first = try firstCounting(arena, details, logs[0], ignore.items) orelse {
+        const first = try firstCounting(arena, details, logs[0], opts) orelse {
             try out.print("apart from those, the logs agree (to {s})\n", .{logs[0][logs[0].len - 1].when});
             return 0;
         };
@@ -439,7 +511,7 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
         var local: usize = 0;
         try out.print("{s} against {s}:\n", .{ paths.items[0], p });
         for (diffs) |d| {
-            if (!d.local and !counts(d, ignore.items)) continue;
+            if (!d.local and !counts(d, opts)) continue;
             if (d.local) local += 1;
             if (d.local and !show_local) continue;
             if (shown == max) {
@@ -456,10 +528,19 @@ fn run(io: Io, arena: Allocator, args: []const []const u8, out: *Io.Writer) !u8 
 }
 
 fn printDiff(out: *Io.Writer, d: Difference) !void {
-    if (d.field) |f|
-        try out.print("  {s} {s}: {s} / {s}\n", .{ d.entry, f, d.a, d.b })
-    else
-        try out.print("  {s}: {s} / {s}\n", .{ d.entry, d.a, d.b });
+    const table = tableOf(d.entry);
+    try out.print("  {s}", .{d.entry});
+    if (d.label.len > 0) {
+        const name = table.?.labelField().?;
+        // an event's kind in hex, as include/ai_types.h's HE_* have it
+        const kind = if (table == .evt) std.fmt.parseInt(u32, d.label, 10) catch null else null;
+        if (kind) |k| try out.print(" {s}=0x{x}", .{ name, k }) else try out.print(" {s}={s}", .{ name, d.label });
+    }
+    if (d.field) |f| {
+        try out.print(" {s}", .{f});
+        if (table == .evt) if (netsum.evtWordOffset(f)) |off| try out.print(" +0x{x}", .{off});
+    }
+    try out.print(": {s} / {s}\n", .{ d.a, d.b });
 }
 
 /// the .detail file next to a .log, null when there is none
@@ -509,7 +590,7 @@ test "compare finds the first minute whose total differs, across a missing minut
         \\year 1 08:02 total=cc chars=3 loc=z
         \\year 1 08:03 total=ee chars=5 loc=y
     );
-    const c = compare(&.{ a, b }, &.{});
+    const c = compare(&.{ a, b }, .{});
     try t.expectEqual(@as(usize, 3), c.common);
     try t.expectEqual(@as(usize, 1), c.missing);
     try t.expectEqualStrings("year 1 08:01", c.first_missing.?);
@@ -538,9 +619,9 @@ test "compare weighs the fight only where both machines run one" {
         \\year 1 08:01 total=bb fight=7 nfight=0
         \\year 1 08:02 total=cc fight=7 nfight=0
     );
-    try t.expectEqualStrings("year 1 08:02", compare(&.{ a, b }, &.{}).first_diff.?);
-    try t.expect(compare(&.{ a, b }, &.{"fight"}).first_diff == null);
-    try t.expect(compare(&.{ a, non_member }, &.{}).first_diff == null);
+    try t.expectEqualStrings("year 1 08:02", compare(&.{ a, b }, .{}).first_diff.?);
+    try t.expect(compare(&.{ a, b }, .{ .ignore = &.{"fight"} }).first_diff == null);
+    try t.expect(compare(&.{ a, non_member }, .{}).first_diff == null);
 }
 
 test "replay and diffStates name the entry and field, local ones marked" {
@@ -593,11 +674,11 @@ test "firstCounting skips ignored and local fields" {
         \\year 1 08:01 c 3 ~act=7
         \\year 1 08:02 c 3 money=6
     ;
-    const first = (try firstCounting(arena, &.{ d0, d1 }, minutes, &.{"budget"})).?;
+    const first = (try firstCounting(arena, &.{ d0, d1 }, minutes, .{ .ignore = &.{"budget"} })).?;
     try t.expectEqualStrings("year 1 08:02", first.when);
     try t.expectEqual(@as(usize, 1), first.diffs.len);
     try t.expectEqualStrings("money", first.diffs[0].field.?);
-    try t.expect((try firstCounting(arena, &.{ d0, d0 }, minutes, &.{"budget"})) == null);
+    try t.expect((try firstCounting(arena, &.{ d0, d0 }, minutes, .{ .ignore = &.{"budget"} })) == null);
 }
 
 test "an ignored part: the minutes compared by the other parts, its entries not counted" {
@@ -614,11 +695,55 @@ test "an ignored part: the minutes compared by the other parts, its entries not 
         \\year 1 08:01 total=bc chars=3 plr=9 pos=9
         \\year 1 08:02 total=cd chars=4 plr=9 pos=9
     );
-    const c = compare(&.{ a, b }, &.{});
+    const c = compare(&.{ a, b }, .{});
     try t.expectEqualStrings("year 1 08:00", c.first_diff.?);
-    try t.expectEqualStrings("year 1 08:01", compare(&.{ a, b }, &.{"plr"}).first_diff.?);
+    try t.expectEqualStrings("year 1 08:01", compare(&.{ a, b }, .{ .ignore = &.{"plr"} }).first_diff.?);
     const at_plr: Difference = .{ .entry = "p 3", .field = "w00", .a = "1", .b = "2", .local = false };
-    try t.expect(!counts(at_plr, &.{"plr"}));
-    try t.expect(counts(at_plr, &.{"bld"}));
-    try t.expect(counts(.{ .entry = "pos 3", .field = "x", .a = "1", .b = "2", .local = false }, &.{}));
+    try t.expect(!counts(at_plr, .{ .ignore = &.{"plr"} }));
+    try t.expect(counts(at_plr, .{ .ignore = &.{"bld"} }));
+    try t.expect(counts(.{ .entry = "pos 3", .field = "x", .a = "1", .b = "2", .local = false }, .{}));
+}
+
+test "an event is named by its id and kind, a word by its place; a one-machine event only differs locally" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const d0 =
+        \\year 1 08:00 e 40 id=40 kind=15 stage=0 tail[3]=7 ~copy=0x2
+        \\year 1 08:00 e 41 ~id=41 ~kind=17 ~stage=0
+        \\year 1 08:00 m 87 item=12 price=1.5
+    ;
+    const d1 =
+        \\year 1 08:00 e 40 id=40 kind=15 stage=0 tail[3]=8 ~copy=0x4
+        \\year 1 08:00 m 87 item=12 price=2
+    ;
+    const until = whenKey("year 1 08:00").?;
+    const diffs = try diffStates(arena, try replay(arena, d0, until), try replay(arena, d1, until));
+    try t.expectEqual(@as(usize, 4), diffs.len);
+    try t.expect(!diffs[0].local and diffs[1].local and diffs[2].local and !diffs[3].local);
+    try t.expect(diffs[2].field == null);
+    var buf: [512]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    for (diffs) |d| if (counts(d, .{ .events = true })) try printDiff(&w, d);
+    try t.expectEqualStrings("  e 40 kind=0xf tail[3] +0xb8: 7 / 8\n  m 87 item=12 price: 1.5 / 2\n", w.buffered());
+}
+
+test "the events are reported, judged only with --events" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const a = try parseLog(arena,
+        \\year 1 08:00 total=aa evt=1 nfight=0
+        \\year 1 08:01 total=bb evt=2 nfight=0
+    );
+    const b = try parseLog(arena,
+        \\year 1 08:00 total=aa evt=1 nfight=0
+        \\year 1 08:01 total=bb evt=3 nfight=0
+    );
+    const c = compare(&.{ a, b }, .{});
+    try t.expect(c.first_diff == null);
+    try t.expectEqualStrings("year 1 08:01", c.first_evt.?);
+    try t.expectEqualStrings("year 1 08:01", compare(&.{ a, b }, .{ .events = true }).first_diff.?);
+    const d: Difference = .{ .entry = "e 40", .field = "stage", .a = "1", .b = "2", .local = false };
+    try t.expect(!counts(d, .{}) and counts(d, .{ .events = true }));
 }

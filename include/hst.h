@@ -6,6 +6,10 @@
 
 #include "hst_types.h"      /* G12ROW */
 extern G12ROW hst_Lists[4]; /* 0xf83540 */
+/* the KOMMENTARE command's key list in the history texts (ai_CommandComments; the save keeps the next entry) */
+extern int hst_KeyFirst; /* 0x601064 */
+extern int hst_KeyLast;  /* 0x601068 */
+extern int hst_KeyNext;  /* 0x60106c */
 
 void ai_SplitTokenFormat(char *src, char *dst, int *n1, int *n2); /* 0x4adf40 */
 int ai_NotInLists(int id);                                        /* 0x4adfb0 */

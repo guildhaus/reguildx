@@ -33,21 +33,37 @@ unsigned int ns_Fnv32(const void *p, int n);
 unsigned long long ns_Mix(unsigned long long h, unsigned int v);
 
 /* the tables, in the summary line's order (netsum.zig Table) */
-/* NS_T_FIGHT only on the machines of a fight: not in the total (netsum.zig Table.inTotal) */
-enum { NS_T_TIME, NS_T_CHARS, NS_T_BLD, NS_T_OFF, NS_T_PLR, NS_T_GLOB, NS_T_POS, NS_T_PARTY, NS_T_FIGHT, NS_TABLES };
+/* NS_T_FIGHT only on the machines of a fight, NS_T_EVT not alike yet: not in the total (netsum.zig Table.inTotal) */
+enum {
+  NS_T_TIME,
+  NS_T_CHARS,
+  NS_T_BLD,
+  NS_T_OFF,
+  NS_T_PLR,
+  NS_T_GLOB,
+  NS_T_POS,
+  NS_T_PARTY,
+  NS_T_EVT,
+  NS_T_MKT,
+  NS_T_FIGHT,
+  NS_TABLES
+};
 
 /* a new game minute: its line start ("year <y> <hh>:<mm>"), the sums started */
 void ns_MinuteStart(int year, unsigned int hour, int min);
 /* entry i of table t, in use, into the minute's sums */
 void ns_SumRow(int t, int i, NSROW *r);
+/* entry i of table t, which only this machine has by design (a one-machine event): into loc only, counted apart */
+void ns_SumLocal(int t, int i, NSROW *r);
 /* the minute's total: the hash of the parts every machine must agree on */
 unsigned long long ns_Total(void);
 /* the minute's summary line to f; rnd and srnd the two generators' states */
 void ns_WriteSummary(FILE *f, unsigned int rnd, unsigned int srnd);
 /* the detail file's previous values of table t's count entries; 0 without the memory */
 int ns_DetailInit(int t, int count);
-/* the detail file's line for entry i of table t to f (r 0: the entry is not in use) */
-void ns_WriteDetail(FILE *f, int t, int i, NSROW *r);
+/* the detail file's line for the entry at place i of table t to f, named key (its index, an event's id); r 0: the
+   place holds none */
+void ns_WriteDetail(FILE *f, int t, int i, int key, NSROW *r);
 /* reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix
    copied to prefix (size bytes) when it has one that fits */
 int ns_Command(const char *cmd, int *detail, char *prefix, int size);

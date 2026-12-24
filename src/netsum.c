@@ -13,10 +13,17 @@
    The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
    scripts, where they stand and face (NS_POS_STEPS); in the town only (positions inside buildings are each
    machine's display).
+   The events (table evt): every live record of he_Evts, by its id (the records' slots differ between machines: a
+   one-machine event takes one on its machine only); its pointers and each machine's copy marks local. A one-machine
+   event (HE_OPT_ONE_MACHINE) exists on one machine by today's design: all of its row local, counted apart (nevt1).
+   Not in the total yet: the active copies run ahead of the passive ones and a passive copy may end early, by the
+   original's design (src/zig/netsum.zig Table.evt).
+   The markets (table mkt): the stock blocks and their goods records (gm_StockBlocks_abu7: demand, stock, prices).
+   The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
    The fight (table fight): the simulation of this machine's fight scene and its fighters' copies, which only the
    fight's machines have: in the summary line, not in the total (netsum_diff compares it where both logs have it).
-   Not covered yet: the events (he_Evts; their per-kind words hold pointers for some kinds), the goods' prices, the
-   history and the scene / walking state of the 3D engine. */
+   Not covered yet: the scene / walking state of the 3D engine. */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +38,9 @@
 #include "cm.h"
 #include "evt.h"
 #include "f3gm.h"
+#include "he.h"
+#include "hmt.h"
+#include "hst.h"
 #include "menu.h" /* the wind */
 #include "net.h"
 #include "rng.h"
@@ -350,6 +360,16 @@ static void ns_GlobRow(NSROW *r) {
      minute step (cm.c cm_ExTime), kept by a load */
   ns_Float(r, "windAngle", -1, ai_EffectState.angle);
   ns_Float(r, "windScale", -1, ai_DefaultEffect.scale);
+  /* the history: the historical persons and events in play and the next ones, the election pending (hmt.c), the
+     KOMMENTARE command's place in the key list (hst.c) */
+  ns_Int(r, "hmtPerson", hmt_CurrentPerson);
+  ns_Int(r, "hmtNextPerson", hmt_Person);
+  ns_Int(r, "hmtEvent", hmt_CurrentEvent);
+  ns_Int(r, "hmtNextEvent", hmt_Event);
+  ns_Int(r, "hmtElection", hmt_PendingElection);
+  ns_Int(r, "hstKeyFirst", hst_KeyFirst);
+  ns_Int(r, "hstKeyLast", hst_KeyLast);
+  ns_Int(r, "hstKeyNext", hst_KeyNext);
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,
@@ -571,12 +591,140 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   return 1;
 }
 
+/* ---- the events ------------------------------------------------------------------------------------------------ */
+
+/* the opts bits of this machine's copy of an event: active, or passive (cm_MakeLongMessageEvent turns a message's 2
+   into 4 on the machines it did not come from) */
+#define NS_EVT_OPT_COPY (HE_OPT_ACTIVE | HE_OPT_PASSIVE)
+#define NS_EVT_TAIL_WORDS ((int)(sizeof(((AIJOB *)0)->tail) / sizeof(int)))
+#define NS_EVT_W14_WORDS ((int)(sizeof(((AIJOB *)0)->words14) / sizeof(int)))
+#define NS_EVT_IDS ((int)(sizeof(((AIJOB *)0)->ids) / sizeof(int)))
+/* words14 copies the message from AIMSG.nIds on (he_CreateEvent), its flags byte too: with the copy marks */
+#define NS_EVT_FLAGS_AT ((int)(offsetof(AIMSG, flags) - offsetof(AIMSG, nIds)))
+
+/* the tail words that hold a pointer to an object of this machine's: in the tail as 0, whether set local; a post of
+   the record (cm_ExSetHE) copies the sender's pointer to the others, so the word itself is no state */
+static const struct {
+  unsigned char kind;
+  int offset; /* in AIJOB */
+} ns_EvtPtrs[] = {
+    {HE_SENSENMANN, offsetof(AIJOB, reaper)},          /* the reaper's scene object */
+    {HE_MESSAGEBOX, offsetof(AIJOB, msgBoxVoice)},     /* the spoken text's sample */
+    {HE_OBJEKT_BAUEN, offsetof(AIJOB, researchAlwin)}, /* the loader's record (ls_ReadEventTables) */
+};
+
+static void ns_Clock(NSROW *r, const char *const names[4], const AITIME *t) {
+  ns_Int(r, names[0], t->year);
+  ns_Uint(r, names[1], t->hour);
+  ns_Int(r, names[2], t->min);
+  ns_Int(r, names[3], t->sec);
+}
+
+static const char *const ns_StartNames[4] = {"start.year", "start.hour", "start.min", "start.sec"};
+static const char *const ns_EndNames[4] = {"end.year", "end.hour", "end.min", "end.sec"};
+static const char *const ns_Clock60Names[4] = {"clock60.year", "clock60.hour", "clock60.min", "clock60.sec"};
+
+/* the tail's word index k as netsum_diff names it: tail[k] at AIJOB + 0xac + 4k (src/zig/netsum.zig evt_words) */
+static void ns_EvtRow(NSROW *r, const AIJOB *e) {
+  int tail[NS_EVT_TAIL_WORDS], w14[NS_EVT_W14_WORDS];
+  int ptrs = 0, k, w;
+
+  memcpy(w14, e->words14, sizeof(w14));
+  w14[NS_EVT_FLAGS_AT / (int)sizeof(int)] &= ~(NS_EVT_OPT_COPY << (CHAR_BIT * (NS_EVT_FLAGS_AT % (int)sizeof(int))));
+  memcpy(tail, e->tail, sizeof(tail));
+  for (k = 0; k < (int)(sizeof(ns_EvtPtrs) / sizeof(ns_EvtPtrs[0])); k++) {
+    if (ns_EvtPtrs[k].kind != e->kind)
+      continue;
+    w = (ns_EvtPtrs[k].offset - (int)offsetof(AIJOB, tail)) / (int)sizeof(int);
+    ptrs |= (tail[w] != 0) << k;
+    tail[w] = 0;
+  }
+  ns_Int(r, "id", e->id);
+  ns_Uint(r, "kind", e->kind);
+  ns_Uint(r, "chr", e->chr);
+  ns_Int(r, "netId", e->netId);
+  ns_Int(r, "from", e->from);
+  ns_Int(r, "stage", e->stage);
+  ns_Hex(r, "opts", e->opts & ~NS_EVT_OPT_COPY);
+  ns_Clock(r, ns_StartNames, &e->start);
+  ns_Clock(r, ns_EndNames, &e->end);
+  ns_Clock(r, ns_Clock60Names, &e->clock60);
+  ns_Hex(r, "text", e->text != 0 ? ns_Fnv32(e->text, e->textSize) : 0);
+  ns_Ints(r, "w14", w14, NS_EVT_W14_WORDS);
+  ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
+  ns_Ints(r, "tail", tail, NS_EVT_TAIL_WORDS);
+  /* local: the copy this machine holds (active or passive), its cm send slot, its place in the event bar and its gfx
+     info (each machine's display), the pointers of the tail */
+  ns_Local(r, 1);
+  ns_Hex(r, "copy", e->opts & NS_EVT_OPT_COPY);
+  ns_Int(r, "exSlot", e->exSlot);
+  ns_Int(r, "bar", e->slot != 0);
+  ns_Int(r, "gfx", e->gfx != 0);
+  ns_Hex(r, "ptrs", (unsigned int)ptrs);
+  ns_Local(r, 0);
+}
+
+/* ---- the markets ----------------------------------------------------------------------------------------------- */
+
+/* gm_StockBlocks_abu7's blocks (f3gmt.c; gm_LoadTables fills five, one more than the player slots) */
+#define NS_STOCK_BLOCKS 5
+#define NS_STOCK_GOODS ((int)(sizeof(gm_StockBlocks_abu7[0].goods) / sizeof(GMSTOCK)))
+#define NS_STOCK_GROUPS ((int)(sizeof(gm_StockBlocks_abu7[0].goods[0].groups) / sizeof(GMSTOCKGROUP)))
+
+/* entry i of the market table: per block its indices, then its goods records that are in use */
+static int ns_FillMarket(NSROW *r, int i) {
+  const GMBLOCK *b = &gm_StockBlocks_abu7[i / (1 + NS_STOCK_GOODS)];
+  const GMSTOCK *g;
+  int groups[NS_STOCK_GROUPS];
+  float factors[NS_STOCK_GROUPS];
+  int k = i % (1 + NS_STOCK_GOODS);
+
+  if (k == 0) {
+    ns_Int(r, "demandIndex", b->demandIndex);
+    ns_Int(r, "demandFactor", b->demandFactor);
+    ns_Int(r, "indexB", b->indexB);
+    ns_Int(r, "factorB", b->factorB);
+    return 1;
+  }
+  g = &b->goods[k - 1];
+  if (g->item == 0)
+    return 0;
+  ns_Uint(r, "item", g->item);
+  ns_Int(r, "amount", g->amount);
+  ns_Float(r, "rate", -1, g->rate);
+  ns_Int(r, "v00c", g->v00c);
+  ns_Ints(r, "daily", g->daily, (int)(sizeof(g->daily) / sizeof(g->daily[0])));
+  ns_Float(r, "demand", -1, g->demand);
+  ns_Float(r, "mean", -1, g->mean);
+  ns_Uint(r, "offer", g->offer);
+  ns_Float(r, "f2c", -1, g->f2c);
+  ns_Int(r, "baseStock", g->baseStock);
+  ns_Int(r, "stock", g->stock);
+  ns_Float(r, "price", -1, g->price);
+  ns_Uint(r, "marketKind", g->marketKind);
+  for (k = 0; k < NS_STOCK_GROUPS; k++) {
+    groups[k] = g->groups[k].group;
+    factors[k] = g->groups[k].factor;
+  }
+  ns_Ints(r, "group", groups, NS_STOCK_GROUPS);
+  ns_Floats(r, "groupFactor", factors, NS_STOCK_GROUPS);
+  return 1;
+}
+
 /* ---- the tables ------------------------------------------------------------------------------------------------ */
 
 /* the entries of each table (NS_T_*) */
-static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1,
+static const int ns_Count[NS_TABLES] = {1,
+                                        AI_MAX_CHARS,
+                                        AI_MAX_BUILDINGS,
+                                        42,
+                                        16,
+                                        1,
                                         AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + NS_MAX_FIGURES + 1,
-                                        CM_PARTY_RECORDS, NS_FIGHT_ENTRIES};
+                                        CM_PARTY_RECORDS,
+                                        HE_EVENTS,
+                                        NS_STOCK_BLOCKS * (1 + NS_STOCK_GOODS),
+                                        NS_FIGHT_ENTRIES};
 
 static int ns_Enabled;
 static int ns_Detail;
@@ -620,10 +768,53 @@ static int ns_FillRow(int t, int i, NSROW *r) {
       return 0;
     ns_PartyRow(r, &cm_Parties_arr[i]);
     return 1;
+  case NS_T_MKT:
+    return ns_FillMarket(r, i);
   case NS_T_FIGHT:
     return i == 0 ? ns_FightRow(r) : ns_FighterRow(r, &cm_FightersTbl[i - 1]);
   }
   return 0;
+}
+
+static int ns_EvtSlots[HE_EVENTS];
+
+static int ns_EvtOrder(const void *a, const void *b) {
+  int x = he_Evts[*(const int *)a].id, y = he_Evts[*(const int *)b].id;
+
+  return x < y ? -1 : x > y;
+}
+
+/* the events in the order of their ids; the detail file keeps each record's previous values by its slot */
+static void ns_SumEvents(void) {
+  static unsigned char listed[HE_EVENTS];
+  const AIJOB *e;
+  NSROW *r;
+  int n = 0, i, s;
+
+  for (s = 0; s < HE_EVENTS; s++)
+    if (he_Evts[s].kind != HE_NULL)
+      ns_EvtSlots[n++] = s;
+  qsort(ns_EvtSlots, n, sizeof(ns_EvtSlots[0]), ns_EvtOrder);
+  memset(listed, 0, sizeof(listed));
+  for (i = 0; i < n; i++) {
+    s = ns_EvtSlots[i];
+    e = &he_Evts[s];
+    r = ns_RowStart();
+    if (e->opts & HE_OPT_ONE_MACHINE)
+      ns_Local(r, 1);
+    ns_EvtRow(r, e);
+    if (e->opts & HE_OPT_ONE_MACHINE)
+      ns_SumLocal(NS_T_EVT, e->id, r);
+    else
+      ns_SumRow(NS_T_EVT, e->id, r);
+    if (ns_DetailLog != 0)
+      ns_WriteDetail(ns_DetailLog, NS_T_EVT, s, e->id, r);
+    listed[s] = 1;
+  }
+  if (ns_DetailLog != 0)
+    for (s = 0; s < HE_EVENTS; s++)
+      if (!listed[s])
+        ns_WriteDetail(ns_DetailLog, NS_T_EVT, s, 0, 0);
 }
 
 static void ns_Open(void) {
@@ -724,11 +915,15 @@ unsigned long long netsum_Minute(void) {
   ns_CollectCarts();
   ns_CollectFigures();
   for (t = 0; t < NS_TABLES; t++) {
+    if (t == NS_T_EVT) {
+      ns_SumEvents();
+      continue;
+    }
     for (i = 0; i < ns_Count[t]; i++) {
       r = ns_RowStart();
       used = ns_FillRow(t, i, r);
       if (ns_DetailLog != 0)
-        ns_WriteDetail(ns_DetailLog, t, i, used ? r : 0);
+        ns_WriteDetail(ns_DetailLog, t, i, i, used ? r : 0);
       if (used)
         ns_SumRow(t, i, r);
     }

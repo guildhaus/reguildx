@@ -87,6 +87,11 @@ export fn ns_SumRow(t: c_int, i: c_int, r: *NSROW) callconv(.c) void {
     sums.add(@fromBackingInt(@intCast(t)), @intCast(i), rowOf(r));
 }
 
+/// entry i of table t, which only this machine has by design: into loc only
+export fn ns_SumLocal(t: c_int, i: c_int, r: *NSROW) callconv(.c) void {
+    sums.addLocal(@fromBackingInt(@intCast(t)), @intCast(i), rowOf(r));
+}
+
 /// the minute's total: the hash of the parts every machine must agree on
 export fn ns_Total() callconv(.c) c_ulonglong {
     return sums.total();
@@ -108,13 +113,13 @@ export fn ns_DetailInit(t: c_int, count: c_int) callconv(.c) c_int {
     return 1;
 }
 
-/// the detail file's line for entry i of table t to f (r 0: the entry is not in use)
-export fn ns_WriteDetail(f: *FILE, t: c_int, i: c_int, r: ?*NSROW) callconv(.c) void {
+/// the detail file's line for the entry at place i of table t, named key, to f (r 0: the place holds none)
+export fn ns_WriteDetail(f: *FILE, t: c_int, i: c_int, key: c_int, r: ?*NSROW) callconv(.c) void {
     var buf: [4096]u8 = undefined;
     var fw: FileWriter = .init(f, &buf);
     const table: netsum.Table = @fromBackingInt(@intCast(t));
     const p = &prev[@intCast(t)][@intCast(i)];
-    netsum.writeDetail(&fw.writer, when, table, @intCast(i), if (r) |x| rowOf(x) else null, p) catch return;
+    netsum.writeDetail(&fw.writer, when, table, @bitCast(key), if (r) |x| rowOf(x) else null, p) catch return;
     fw.writer.flush() catch {};
 }
 
