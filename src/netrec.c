@@ -54,6 +54,9 @@ static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not y
 static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns to the connection's close */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
+/* JITTER=<seed> (netrec.h): unpaced, the ticks a frame takes follow this generator's pattern */
+static int nr_Jitter;
+static unsigned int nr_JitterState;
 
 /* the port's single player on its in-process session: the clock last reported (nr_ReportSoloClock) */
 static int nr_SoloClock[CMSYS_SOLO_CLOCK_DAY_END + 1];
@@ -66,6 +69,49 @@ int netrec_Budgeted(void) { return nr_Budgeted; }
 
 int netrec_SimTicks(void) { return !nr_Clocked || nr_Budgeted; }
 
+/* JITTER's next frame: 1 to TB_FRAME_TICKS ticks (xorshift32: a pattern of the seed alone, apart from rand() and the
+   shared generators, which the frames must not move) */
+static unsigned int nr_JitterTicks(void) {
+  nr_JitterState ^= nr_JitterState << 13;
+  nr_JitterState ^= nr_JitterState >> 17;
+  nr_JitterState ^= nr_JitterState << 5;
+  return 1 + nr_JitterState % TB_FRAME_TICKS;
+}
+
+/* ---- the frames' ticks inside the turns (netrec.h): what a run's frames took, reported with the detector's ----- */
+
+static unsigned int nr_FrameTicks[TB_FRAME_TICKS + 1]; /* the frames inside the turns by the ticks they took */
+static unsigned int nr_FrameSteps, nr_FrameOwed, nr_FrameStepless, nr_AwaitMulti;
+static unsigned int nr_FramesReported;
+
+static void nr_NoteFrame(unsigned int n, unsigned int owed, unsigned int steps) {
+  nr_FrameTicks[n < TB_FRAME_TICKS ? n : TB_FRAME_TICKS]++;
+  nr_FrameSteps += steps;
+  nr_FrameOwed += owed;
+  if (n + owed > steps)
+    nr_FrameStepless += n + owed - steps;
+  if (n > 1 && cm_Awaiting)
+    nr_AwaitMulti++;
+}
+
+static void nr_ReportFrames(void) {
+  char buf[200 + (TB_FRAME_TICKS + 1) * 12];
+  unsigned int frames = 0;
+  int i, n;
+
+  for (i = 0; i <= TB_FRAME_TICKS; i++)
+    frames += nr_FrameTicks[i];
+  if (frames == nr_FramesReported)
+    return;
+  nr_FramesReported = frames;
+  n = sprintf(buf, "netrec: frames by ticks taken:");
+  for (i = 0; i <= TB_FRAME_TICKS; i++)
+    n += sprintf(buf + n, " %d:%u", i, nr_FrameTicks[i]);
+  sprintf(buf + n, "; steps %u, owed %u, ticks without a step %u, multi-tick frames in an own message's wait %u",
+          nr_FrameSteps, nr_FrameOwed, nr_FrameStepless, nr_AwaitMulti);
+  netsum_Trace("%s", buf);
+}
+
 /* ---- the detector of the polls without a frame inside the turns (netrec.h) ------------------------------------ */
 
 #define NR_SITES 20
@@ -76,6 +122,7 @@ int netrec_SimTicks(void) { return !nr_Clocked || nr_Budgeted; }
 
 const char *netrec_Site;
 static int nr_InWait; /* nr_Wait polls: the frame's own wait for the next turn, not a loop's */
+static int nr_InFramePoll; /* sv_RunFrame's own poll (netrec_FramePoll) */
 /* a frame's sync came since the last poll outside nr_Wait (nr_Wait's polls aside: the frame's own poll after them
    would look like a loop's) */
 static int nr_FramedOutsideWait;
@@ -167,10 +214,14 @@ void netrec_Run(const void *msg) {
     nr_BudgetEnd += m->sys.arg[CMSYS_TURN_TICKS];
     nr_Acked = 0;
     if (m->sys.arg[CMSYS_TURN_COUNT] != CMSYS_TURN_IDLE && m->sys.arg[CMSYS_TURN_INDEX] == 0 &&
-        ++nr_ReportMinutes >= NR_REPORT_MINUTES)
+        ++nr_ReportMinutes >= NR_REPORT_MINUTES) {
       nr_ReportUnframed();
-  } else if (m->data[0] == CMSYS_DAY_END)
+      nr_ReportFrames();
+    }
+  } else if (m->data[0] == CMSYS_DAY_END) {
     nr_ReportUnframed();
+    nr_ReportFrames();
+  }
 }
 
 /* the budget begins used up: the first sync queues the TURN_DONE that tells the server this machine has its town,
@@ -649,13 +700,13 @@ static void nr_Begin(void) {
    path meets the recorded steps at other syncs: it takes them late (or early, when it syncs less), and counts
    that. Past the recording's last step its clock stands (the port's: it took the timer's ticks, all those counted
    since the replay began at once, so the end of a replay depended on how long it ran). LOCKSTEP's turns
-   (nr_Budgeted) take the timer's ticks up to the budget at the frames' syncs, paced, or one a frame unpaced; a poll
-   there takes none, so every tick of the turns runs its simulation step in a frame (tb_Run), at the same message
-   point on every machine (the waits for an own message draw frames there, cm_AwaitSlot). A frame takes
-   TB_FRAME_TICKS at most, the rest stay owed (the carry, the timer's count); a replay takes what its recording took
-   (the cap is in the recorded counts) */
+   (nr_Budgeted) take the timer's ticks up to the budget at the frames' syncs, paced, or one a frame unpaced (JITTER:
+   its pattern's); a poll there takes none, so every tick of the turns runs its simulation step in a frame (tb_Run),
+   at the same message point on every machine (the waits for an own message draw frames there, cm_AwaitSlot). A
+   frame takes TB_FRAME_TICKS at most, the rest stay owed (the carry, the timer's count); a replay takes what its
+   recording took (the cap is in the recorded counts) */
 static void nr_Sync(int frame) {
-  unsigned int n = 0;
+  unsigned int n = 0, owed, steps;
 
   if (!nr_Clocked)
     return;
@@ -676,8 +727,14 @@ static void nr_Sync(int frame) {
       if (nr_Carry > NR_CATCHUP_TICKS)
         nr_Carry = NR_CATCHUP_TICKS;
     } else if (nr_Budgeted) {
+      int left = nr_BudgetEnd - tb_Calls;
+
       InterlockedExchange(&tb_Pending, 0);
-      n = !netrec_Waiting();
+      if (left > 0) {
+        n = nr_Jitter ? nr_JitterTicks() : 1;
+        if (n > (unsigned int)left)
+          n = (unsigned int)left;
+      }
     } else {
       n = (unsigned int)tb_Pending;
       if (frame && n > TB_FRAME_TICKS)
@@ -705,7 +762,7 @@ static void nr_Sync(int frame) {
   if (frame) {
     nr_FramedOutsideWait = 1;
     nr_UnframedRun = 0;
-  } else if (!nr_InWait) {
+  } else if (!nr_InWait && !nr_InFramePoll) {
     if (!nr_FramedOutsideWait && nr_Budgeted) {
       nr_NoteUnframed();
       if (++nr_UnframedRun >= NR_UNFRAMED_LIMIT)
@@ -713,9 +770,14 @@ static void nr_Sync(int frame) {
     }
     nr_FramedOutsideWait = 0;
   }
-  tb_Run(n, frame);
+  owed = frame ? tb_SimOwed : 0;
+  steps = tb_Run(n, frame);
+  if (frame && nr_Budgeted)
+    nr_NoteFrame(n, owed, steps);
   nr_TurnDone();
 }
+
+void netrec_FramePoll(int on) { nr_InFramePoll = on; }
 
 void netrec_Configure(const char *cmd) {
   strncpy(nr_Cmd, cmd, sizeof(nr_Cmd) - 1);
@@ -729,6 +791,14 @@ void netrec_Configure(const char *cmd) {
   }
   if (strstr(cmd, "UNPACED") != 0)
     nr_Paced = 0;
+  {
+    char seed[12];
+
+    if (nr_Arg(cmd, "JITTER=", seed, sizeof(seed))) {
+      nr_Jitter = 1;
+      nr_JitterState = nr_Mix((unsigned int)strtoul(seed, 0, 0)) | 1; /* xorshift stays at 0 */
+    }
+  }
   {
     char ms[12];
 

@@ -1,6 +1,7 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
-//! [--seed N] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--desync-test K=N] [game arguments...]`
+//! [--seed N] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED] [--desync-test K=N]
+//! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
@@ -30,6 +31,11 @@
 //!
 //! --frame-sleep K=MS makes player k's every frame sleep MS milliseconds (FRAMESLEEP=, include/netrec.h), so that it
 //! runs fewer frames than the others (paced: what a slow PC's frames do to the simulation); repeatable.
+//!
+//! --jitter K=SEED makes player k's frames inside the turns take 1 to TB_FRAME_TICKS ticks each by a pattern of SEED
+//! (JITTER=, include/netrec.h) where an unpaced frame takes one: the machines' frames differ as at different frame
+//! rates, at unpaced speed, so the logs show a simulation that follows the frames (docs/zig-server.md, Tests);
+//! repeatable, unpaced only. Each game's frames by the ticks they took are printed from its trace (reportFrames).
 //!
 //! The server keeps no game and relays every message (src/zig/sim/README.md): the run fails when its trace
 //! (nettrace-server-<host pid>.log) shows a message it dropped ("drops:", a type no handler knows) (checkDrops).
@@ -98,6 +104,8 @@ const Options = struct {
     profession: [max_players]?u32 = @splat(null),
     /// --frame-sleep K=MS: player k's FRAMESLEEP= (include/netrec.h)
     frame_sleep: [max_players]?u32 = @splat(null),
+    /// --jitter K=SEED: player k's JITTER= (include/netrec.h)
+    jitter: [max_players]?u32 = @splat(null),
     /// --desync-test K=N: player k's DESYNCTEST= (include/netsum.h)
     desync_test: [max_players]?u32 = @splat(null),
     game_args: std.ArrayList([]const u8) = .empty,
@@ -172,6 +180,10 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadFrameSleep;
             o.frame_sleep[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--jitter") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadJitter;
+            o.jitter[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--desync-test") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDesyncTest;
@@ -183,6 +195,8 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             try o.game_args.append(arena, a);
         }
     }
+    // a paced frame takes the timer's ticks, whatever the pattern
+    if (paceOf(&o)) for (o.jitter) |j| if (j != null) return error.JitterPaced;
     return o;
 }
 
@@ -298,6 +312,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
         break;
     };
     if (o.frame_sleep[k]) |ms| try argv.append(arena, try std.fmt.allocPrint(arena, "FRAMESLEEP={d}", .{ms}));
+    if (o.jitter[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "JITTER={d}", .{seed}));
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
@@ -480,6 +495,7 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     const drop_code = try checkDrops(io, arena, dir, games.items, out);
     const desync_code = try checkDesync(io, arena, dir, games.items, &o, out);
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
+    try reportFrames(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
     return @max(code, drop_code, desync_code, unframed_code, script_code);
 }
@@ -580,6 +596,20 @@ fn reportUnframed(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: 
         try out.print("netsim: player {d}'s polls without a frame inside the turns: {s}\n", .{ k, counts });
     }
     return code;
+}
+
+/// Each game's frames inside the turns by the ticks they took, its steps and waits: the last count its trace has
+/// (written with the detector's, src/netrec.c nr_ReportFrames)
+fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !void {
+    const marker = "netrec: frames by ticks taken: ";
+    for (games, 0..) |g, k| {
+        const text = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid})) orelse continue;
+        const at = std.mem.lastIndexOf(u8, text, marker) orelse {
+            try out.print("netsim: player {d} has no count of its frames' ticks\n", .{k});
+            continue;
+        };
+        try out.print("netsim: player {d}'s frames by ticks taken: {s}\n", .{ k, lineAt(text[at + marker.len ..]) });
+    }
 }
 
 /// text's first line, without its line end
@@ -729,6 +759,17 @@ test "parseOptions takes a player's frame sleep" {
     try std.testing.expectEqual(@as(?u32, 30), o.frame_sleep[1]);
     try std.testing.expectError(error.BadFrameSleep, parseOptions(arena.allocator(), &.{ "--frame-sleep", "9=30" }));
     try std.testing.expectError(error.BadFrameSleep, parseOptions(arena.allocator(), &.{ "--frame-sleep", "1=x" }));
+}
+
+test "parseOptions takes a player's jitter, unpaced only" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--jitter", "1=7" });
+    try std.testing.expectEqual(@as(?u32, null), o.jitter[0]);
+    try std.testing.expectEqual(@as(?u32, 7), o.jitter[1]);
+    try std.testing.expectError(error.BadJitter, parseOptions(arena.allocator(), &.{ "--jitter", "9=7" }));
+    try std.testing.expectError(error.JitterPaced, parseOptions(arena.allocator(), &.{ "--jitter", "0=7", "--pace" }));
+    try std.testing.expectError(error.JitterPaced, parseOptions(arena.allocator(), &.{ "--jitter", "0=7", "--timescale", "1" }));
 }
 
 test "parseOptions takes a player's desync test" {

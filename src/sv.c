@@ -7550,12 +7550,12 @@ void sv_ResetTickKey(void) {
    the others under the frame's mask as before (evt.h evt_Share). Step 6: the cannon balls (gv_UpdateEffects, after
    the characters as in the TL's frame), gated as the animals, and the fight's simulation (cm_FightTick), after the
    characters as the fight loop's frame after sv_RunFrame */
-void sv_SimTick(void) {
+int sv_SimTick(void) {
   GMQUERIES queries;
   int inGame;
 
   if (!sv_InFrameSync)
-    return;
+    return 0;
   inGame = ai_GameState != 0 || netrec_Budgeted();
   gm_SaveQueries(&queries);
   d3_StepObjects();
@@ -7579,6 +7579,7 @@ void sv_SimTick(void) {
     gv_UpdateEffects();
   cm_FightTick();
   gm_RestoreQueries(&queries);
+  return 1;
 }
 
 /* 0x5309a0, "MASTER": one frame of the game screen loop, called by every screen with its own callback (the top of the callback stack 0x75f780, 8 bytes per entry, depth 0x6f229c; 0 = nothing to register) and the
@@ -7689,7 +7690,9 @@ l64:
   /* the port's LOCKSTEP: polls while the minute's ticks are used up (netrec.h) */
   if ((mask & 0x20000) != 0 && ((unsigned)d3_Time > (unsigned)cm_nStepNextNet || netrec_Waiting())) {
     cm_FlushSendQueue();
+    netrec_FramePoll(1);
     cm_ReceiveMessages();
+    netrec_FramePoll(0);
     cm_ExecCommands();
     cm_nStepNextNet = d3_Time + 7;
   }

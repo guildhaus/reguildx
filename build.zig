@@ -119,6 +119,17 @@ pub fn build(b: *std.Build) void {
     // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
     tl.linker_dynamicbase = false;
     b.installArtifact(tl);
+    // The deterministic math's check (tools/mathimports.zig): the linked exe imports none of the C runtime's math but
+    // the gamma ramp's pow, whatever unit, C or Zig, called it
+    const mathimports_mod = b.createModule(.{
+        .root_source_file = b.path("tools/mathimports.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const mathimports_run = b.addRunArtifact(b.addExecutable(.{ .name = "mathimports", .root_module = mathimports_mod }));
+    mathimports_run.setName("check reguildx.exe's math imports");
+    mathimports_run.addArtifactArg(tl);
+    b.getInstallStep().dependOn(&mathimports_run.step);
 
     b.step("tl", "build the game only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
 
@@ -293,6 +304,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(netsim_test).step);
     const netreplay_test = b.addTest(.{ .name = "netreplay_test", .filters = test_filters, .root_module = netreplay_mod });
     test_step.dependOn(&b.addRunArtifact(netreplay_test).step);
+    const mathimports_test = b.addTest(.{ .name = "mathimports_test", .filters = test_filters, .root_module = mathimports_mod });
+    test_step.dependOn(&b.addRunArtifact(mathimports_test).step);
     // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's target only
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",

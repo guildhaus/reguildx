@@ -113,6 +113,9 @@ int netrec_SimTicks(void);
    a stack walk would need the C half's debug information, DWARF (build.zig), which nothing on Windows reads at run
    time. Their definitions and their own inner calls write the name in parentheses, which no macro expands. */
 extern const char *netrec_Site;
+/* sv_RunFrame's own poll runs while on is nonzero: a frame's, never a loop's, also when a frame nested in it before
+   (a scene's frame waits, cmscene.c cm_WaitEventFull / cm_WaitGroupScripts, 0x79706) polled since its sync */
+void netrec_FramePoll(int on);
 #define NETREC_STR_(x) #x
 #define NETREC_STR(x) NETREC_STR_(x)
 #define NETREC_AT_VOID(call)                                                                                           \
@@ -178,6 +181,14 @@ int netrec_Draws(int level);
    --frame-sleep K=MS gives it to one player): the frame rate's mark on the simulation shows in the checksum logs
    (docs/zig-server.md, the fixed sim tick). Unlike sdl3_Sleep it sleeps in a replay too: tools/netreplay.zig does
    not pass it on. */
+/* The port's JITTER=<seed>, a test's: an UNPACED game's frames inside the turns take 1 to TB_FRAME_TICKS ticks each
+   (at most what the turn has left), by a pattern of the seed, where they would take one: the frames differ between
+   the machines as at different frame rates, at unpaced speed (tools/netsim.zig --jitter K=SEED; docs/zig-server.md,
+   Tests). A paced game ignores it. A record holds the ticks taken, so a replay needs no JITTER.
+   Every game counts its frames inside the turns by the ticks they took, the simulation steps they ran (the owed ones
+   apart), the ticks without a step (paused, or a loading loop's pump) and the frames of more than one tick inside a
+   wait for an own message (cm_AwaitStep), traced with the detector's counts: "netrec: frames by ticks taken: ...",
+   which tools/netsim.zig reports. */
 
 /* the replay's profile (the port's): the wall time since the last mark goes to the part, the sums are noted at the
    end ("# replay: profile ...") */

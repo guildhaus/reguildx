@@ -244,6 +244,8 @@ int cm_SendGroupState(void);              /* 0x4c3b50 */
    lobby, the loading) a poll, sv_PumpNet, as the original's loops. A frame of the wait registers no screen, so it
    never ends one: like the original's frame waits, the wait goes on until the answer is in. */
 void cm_AwaitStep(unsigned mask);
+/* the port's: nonzero while a frame of such a wait runs (netrec.c's count of the frames' ticks) */
+extern int cm_Awaiting;
 /* until slot h's answer is in: its state then (CM_SLOT_DONE, CM_SLOT_REFUSED; CM_SLOT_NONE at once for no slot) */
 int cm_AwaitSlot(int h, unsigned mask);
 /* until the group's answers are in (cm_SendGroupState): 1 all done, -1 one refused */

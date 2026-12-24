@@ -422,10 +422,14 @@ int cm_SendGroupState(void) {
   return ret;
 }
 
+int cm_Awaiting;
+
 void cm_AwaitStep(unsigned mask) {
-  if (netrec_Budgeted())
+  if (netrec_Budgeted()) {
+    cm_Awaiting++;
     sv_RunFrame(0, mask | SV_FRAME_NET);
-  else
+    cm_Awaiting--;
+  } else
     sv_PumpNet();
 }
 

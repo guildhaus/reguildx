@@ -49,15 +49,16 @@ void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
    and no step runs outside a frame. A tick that leaves d3_Time standing (tb_Paused) has no step, nor one outside a
    game's turns (netrec_SimTicks): there a poll takes no ticks, so only the polls before any connection (the engine's
    start, the menus) owe. Steps owed when the steps stop (at the connection) are dropped with them. */
-void tb_Run(unsigned n, int frame) {
+unsigned tb_Run(unsigned n, int frame) {
   unsigned long t;
+  unsigned steps = 0;
   int sim = netrec_SimTicks();
 
   if (!sim)
     tb_SimOwed = 0;
   else if (frame)
     for (; tb_SimOwed > 0; tb_SimOwed--)
-      sv_SimTick();
+      steps += (unsigned)sv_SimTick();
   while (n-- != 0) {
     t = d3_Time;
     tb_Tick();
@@ -68,10 +69,11 @@ void tb_Run(unsigned n, int frame) {
     if (!sim)
       continue;
     if (frame)
-      sv_SimTick();
+      steps += (unsigned)sv_SimTick();
     else
       tb_SimOwed++;
   }
+  return steps;
 }
 void tb_RunPending(int frame) {
   LONG n = tb_Pending;

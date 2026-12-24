@@ -49,7 +49,8 @@ void err_Message(char *text); /* 0x4222b0 */
 void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
                            DWORD dw2);                  /* 0x42e7b0 */
 void tb_Tick(void); /* the port's: one tick of the time base (the timer callback's work) */
-void tb_Run(unsigned n, int frame); /* the port's: n ticks, at a frame with their simulation steps */
+/* the port's: n ticks, at a frame with their simulation steps; the steps run (the owed ones too) */
+unsigned tb_Run(unsigned n, int frame);
 /* the port's: the ticks counted (tb_Pending) run on the calling (the game's) thread, at a frame TB_FRAME_TICKS at
    most */
 void tb_RunPending(int frame);

@@ -319,6 +319,14 @@ The phases after the order above, in this order (decided 2026-12-24):
        @sin, @cos, @tan, @exp, @exp2, @log, @log2, @log10 and std.math's rounding functions in cmd/ and lets it
        import `dmath`. The third-party decoders (pl_mpeg, dr_mp3) keep the runtime: presentation. The exe now imports
        of `api-ms-win-crt-math` pow only (and the CRT start's __setusermatherr).
+     - The check on the linked exe (decided: option (a) of the gap below): tools/mathimports.zig reads reguildx.exe's
+       import table at every `zig build` (a step of the install, so `stage`, `run` and `netsim` too) and fails, naming
+       each import, on any import of `api-ms-win-crt-math-*` but pow and __setusermatherr, and on any math.h function
+       (with its f / l forms and MSVC's _CI intrinsics) from ucrtbase.dll, msvcrt.dll or an msvcr*.dll. It catches
+       every way to the DLL: a C unit's `(name)(`, a Zig unit's @sin or std.math call that the link resolves there, a
+       library. Shown: an `(acos)(f)` put into tl/d8_vesa.c for the test failed the build with "acos from
+       api-ms-win-crt-math-l1-1-0.dll" (`(acos)(0.5)` did not: clang folds it). Unit tests (`zig build test`,
+       mathimports_test): the import table of a PE32 image built in the test, an image that is none, the rule.
      - The float rule, for every machine's same results: float and double arithmetic in SSE2 (target pentium4, no
        FMA), each operation rounded to its type; no -ffast-math, no FP contraction; a rounding function only from
        dmath; float to int by C's truncation (cvttss2si) or dm_lrintf, never by a rounding mode.
@@ -339,8 +347,36 @@ The phases after the order above, in this order (decided 2026-12-24):
      and replayed with netreplay on a PC of another CPU maker or Windows version (Tests), and the dmath tests' pinned
      bits run there.
    - Single player's start seeds in the message stream, and a single player record and replay test.
-   - An unpaced jitter mode for netsim (one player's frames take a varying 1 to `TB_FRAME_TICKS` ticks), to replace
-     most paced runs (Tests, below).
+   - An unpaced jitter mode for netsim, to replace most paced runs (Tests, below). Done: the test word
+     `JITTER=<seed>` (include/netrec.h; netsim `--jitter K=SEED`, repeatable, refused with a paced run): an `UNPACED`
+     game's frames inside the turns take 1 to `TB_FRAME_TICKS` ticks each, at most what the turn has left, by a
+     xorshift pattern of the seed (apart from rand() and the shared generators, which no frame may move), where they
+     took one (netrec.c nr_Sync). With a different seed on each player, or on one only, the machines' frames differ
+     as at different frame rates, at unpaced speed. A record holds the ticks taken, so a replay needs no word.
+     Instruments: every game counts its frames inside the turns by the ticks they took, the simulation steps run (the
+     owed ones apart; tb.c tb_Run returns them, sv_SimTick says whether it stepped), the ticks without a step (paused,
+     or a loading loop's pump, which steps nothing) and the frames of more than one tick inside a wait for an own
+     message (cm.c cm_AwaitStep, `cm_Awaiting`); traced with the detector's counts ("netrec: frames by ticks taken"),
+     printed by netsim per player. Evidence from the scripted run below (`--jitter 0=1 --jitter 1=2`), player 0:
+     frames of 1 to 8 ticks 10526, 8642, 7304, 6103, 4955, 4035, 3576, 2227 (10192 of 0: the waits for the next
+     turn), 165967 steps on both machines (the same ticks: the turns'), owed 0 (inside the turns a poll takes no
+     tick, step 2 (h)), no tick without a step, 146 multi-tick frames inside an own message's wait (player 1: 102).
+     Every one of those frames steps the objects per tick (d3_ObjectsByTick is netrec_SimTicks(), 1 inside the
+     turns). A plain unpaced run shows frames of 0 and 1 tick only.
+     It detects frame-rate dependence: with the animals stepped once per frame that took ticks instead of per tick
+     (anm_Update moved from sv_SimTick into sv_RunFrame, a test's, removed), the scripted run of 60 minutes with
+     `--jitter 1=2` differed at year 0 06:01 (pos's anmClock 64 / 17) and the in-game desync check reported it on both
+     machines; the same build unpaced without jitter agreed in all 60 minutes (frames of 0 or 1 tick, so a step per
+     frame is a step per tick). 7 s each.
+     The detector: the jitter runs first showed one or two polls "without a frame" at sv_RunFrame's own poll
+     (sv.c, `mask & 0x20000`), after a fight: a scene's frame (cm_DialogFrameFlags 0x716c6) ran a nested frame wait
+     (cmscene.c cm_WaitEventFull / cm_WaitGroupScripts, 0x79706) before its own poll, whose poll took the frame's
+     mark, so the outer frame's own poll counted as a loop's (multi-tick frames reach that poll more often: it runs
+     once d3_Time passes cm_nStepNextNet). A frame's own poll is never a loop's: sv_RunFrame marks it
+     (netrec_FramePoll) and the detector leaves it out, as it leaves out nr_Wait's polls.
+     Measured: the scripted run with `--jitter 0=1 --jitter 1=2` agrees (2853 minutes, every message relayed, no
+     desync in the games, 94 + 49 lines as expected, no detector site), 1 min 37 s (the plain unpaced run: 2 min 15 s,
+     the dmath note above; a frame of several ticks costs one frame's overhead).
    - Saves keep the shared generators' state and the tick's position in the minute.
    - A netsim test word for a network load.
 3. **The AI on every machine.** Its loop runs on every machine already, at the same message point: the local gates
@@ -358,11 +394,15 @@ The phases after the order above, in this order (decided 2026-12-24):
 
 Decided 2026-12-24. The check for a change, by default: the unit tests (`zig build test`) and one unpaced scripted
 netsim run (the test player's scripts; the logs agree, every message relayed, no desync reported in the games, the
-scripts' lines as expected, no detector site). A paced run (`--pace`, usually with `--frame-sleep`) only when the
-change touches how ticks map to frames: tb.c, netrec.c's pacing, the split between sv_RunFrame and sv_SimTick, the
-session's pacing. Once the jitter mode exists (Foundations, above) it replaces most paced runs. Now and then: record
-on one PC and replay it with netreplay on another. The paced runs the steps below report were each step's check
-then, not the rule.
+scripts' lines as expected, no detector site), with `--jitter 0=1 --jitter 1=2` (Foundations, above): it costs no
+more than the plain run and adds the frame-rate check, which the plain run cannot make (every frame takes one tick
+there, on every machine). The paced run with a slowed player (`--pace --timescale 1 --frame-sleep 1=30`, some 15
+minutes for 1500 game minutes) is no longer the check that the simulation does not follow the frames; it stays
+for what only wall time shows, and only when a change touches it: the pacing itself (netrec.c's paced branch of
+nr_Sync, the carry and NR_CATCHUP_TICKS, nr_Wait's NR_WAIT_MS, the session's turn schedule on wall time, TIMESCALE),
+the window's input path (a paced game alone takes it, netrec_InputOff), and the input's delay. Now and then:
+record on one PC and replay it with netreplay on another. The paced runs the steps below report were each step's
+check then, not the rule.
 
 ## Open issues
 
@@ -416,13 +456,12 @@ history. Each names where it is and the phase that resolves it.
 - **After a desync the games play on apart** (hardening, the desync check): the check warns, nothing resyncs. A
   resync (the host's state sent to the others, as a network load) needs the network load and the saved generators
   (Foundations); until then a desync is for the players to notice and the traces to show. Decision pending.
-- **Deterministic math, its gaps** (Foundations): include/dmath.h covers every C unit of the game and cmd_rules the
-  player commands, but a Zig unit outside cmd/ that writes @sin (or std.math.pow) still gets whatever library the
-  link finds (today compiler_rt, static), and C's `(name)(` escape is not checked. Options: (a) a build step that
-  reads the linked exe's imports and fails on any of `api-ms-win-crt-math` but pow and __setusermatherr: it catches
-  every way to the DLL, C, Zig or a library (recommended); (b) cmd_rules' builtin scan over all of src/zig but
-  dmath/; (c) leave it to review. Not yet shown across CPUs: a recording replayed on a PC of another CPU maker or
-  Windows version (Tests). Decision pending.
+- **Deterministic math, its gaps** (Foundations): the build checks the exe's imports (tools/mathimports.zig, option
+  (a), done), so no call reaches the runtime's math DLL. Left: a rounding function that the link takes from zig's
+  compiler_rt (static: a Zig unit's @sin outside cmd/, or C's `(sin)(` escape) is musl's code and the same on every
+  CPU, but by the toolchain's choice, not dmath's (a toolchain update could change it unseen); a function looked up
+  at run time (GetProcAddress) or by a delay-load table is not checked. Not yet shown across CPUs: a recording
+  replayed on a PC of another CPU maker or Windows version (Tests).
 - **The D3D full screen** (step 6): a game in full screen elsewhere on the machine keeps netsim's games from getting a
   Direct3D device. Postponed by the user.
 
@@ -1393,4 +1432,4 @@ minute (the start makes other ids).
 
 Done when, within a paced run whose machines draw at different frame rates, the netsum logs agree, positions
 included (pos is in the total since step 5c). Reached for the runs above; the phases after the order (the end state,
-above) go on from here, and the jitter mode is to give the same check unpaced.
+above) go on from here. The jitter mode (Foundations) gives the same check unpaced.

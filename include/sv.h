@@ -235,8 +235,9 @@ int sv_RunFrame(void (*cb)(), unsigned mask);                   /* 0x5309a0 */
 /* the port's: a wait for an own message among the round's steps (the start, the day end, the day start) inside the
    turns draws the frames of the sync waits around them (sv_NetworkSyncWait (SV_FRAME_ROUND)) */
 #define SV_FRAME_ROUND_WAIT (SV_FRAME_ROUND | SV_FRAME_SYNC)
-/* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act) */
-void sv_SimTick(void);
+/* the port's: one fixed tick of the simulation (tb_Run, at every frame's sync: sv_RunFrame's first act); 0 when the
+   sync was another's (a loading loop's pump), which steps nothing */
+int sv_SimTick(void);
 /* the port's: a game's start (main_StartGame) begins the characters' tick keys afresh, as a new process would: a
    game loaded at the minute the machine's last game stood in counted on from that game's steps there */
 void sv_ResetTickKey(void);
