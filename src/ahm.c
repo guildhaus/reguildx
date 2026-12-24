@@ -14,7 +14,7 @@
 #include "main.h"
 #include "mem.h"
 #include "tr.h"
-#include "netrec.h"
+#include "simrng.h"
 
 extern AICHAR ai_Chars[768]; /* 0x770b80, the characters (f3gmt.c) */
 
@@ -126,8 +126,10 @@ void ahm_FillSteps(void) {
 void ahm_ShufflePlayers(int init) {
   unsigned int t;
 
+  /* the port's: the simulation generator's state, read and not drawn (simrng.h), alike on every machine at the round's
+     end (ahm_FillSteps), where the original took each machine's clock */
   if (init != 0)
-    ai_WalkSeed.seed16 = (unsigned short)(netrec_Clock() % 0x7fff) + 1; /* the port's netrec_Clock (netrec.h) */
+    ai_WalkSeed.seed16 = (unsigned short)(simrng_State() % 0x7fff) + 1;
   srand(ai_WalkSeed.seed & 0xffff);
   ahm_ShuffleTable();
   if (init != 0) {

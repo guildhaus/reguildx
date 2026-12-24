@@ -161,6 +161,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "rt.h"   /* d2_OpenForm, d2_SetObjValue, d2_RadioAdd ..: the form calls of the round report and the dialogs */
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netsum.h" /* the port's checksum log: its command line flags */
+#include "aishared.h" /* the port's AI counts */
 #include "netrec.h" /* the port's record and replay */
 #include "rng.h"    /* rng_PresRand */
 #include "testplay.h" /* the port's scripted test player */
@@ -3364,11 +3365,12 @@ void main_RundenBeginn(void) {
   AIFIN *rec;
   AIBLD *r;
   char *e;
-  int i, k, m, t;
+  int i, k, m, t, part;
 
   net_PrintStats();
   net_ClearStats();
   sprintf(hdr, "main_RundenBeginn(): init round no %i", main_Round);
+  part = ai_PartBegin(AI_PART_ROUND); /* the port's counts (aishared.h) */
   for (i = 0; i < 768; i++) {
     ch = &ai_Chars[i];
     /* the port's GAME_SOLO: single player's round begins for every character on its session too, as the original's
@@ -3446,6 +3448,7 @@ void main_RundenBeginn(void) {
       cm_SendMoneyDelta(ch->netId, t);
     }
   }
+  ai_PartEnd(part);
 }
 
 /* message record (0xf8 bytes) of 0x4c4b70 / 0x4e4060: kind byte +4, owner id +8, target +0xc, time stamp (the 0x770ae0 clock, 14 bytes) +0x28 .. +0x36, flag +0x36 = 1 */
@@ -3486,7 +3489,7 @@ void main_EndRound(void) {
   CHARACTER *fig;
   CHACTION *act;
   int season;
-  int win, r, k, q;
+  int win, r, k, q, part;
   CHARACTER *scene;
   int weight;
 
@@ -3679,6 +3682,7 @@ void main_EndRound(void) {
       obj = gm_QueryNext();
     }
   }
+  part = ai_PartBegin(AI_PART_ROUND); /* the port's counts (aishared.h) */
   k = 0;
   do {
     if (ai_Chars[k].id != 0xffff && ai_Chars[k].kind != AICHAR_PLAYER &&
@@ -3767,6 +3771,7 @@ void main_EndRound(void) {
     }
     k++;
   } while (k < 0x300);
+  ai_PartEnd(part);
   for (k = 0; k < 0x300; k++) {
     if (ai_Chars[k].id != 0xffff) {
       ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);

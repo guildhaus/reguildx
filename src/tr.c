@@ -5,6 +5,8 @@
 #include <string.h>
 #include "tr.h"
 #include "mem.h"
+#include "rng.h"
+#include "simrng.h"
 #ifdef REGUILD_TARGET_tl
 #include "netrec.h"
 #endif
@@ -53,13 +55,24 @@ void tr_shutdown(void) {
 /* 0x42ec00, server:0x10008640; returns int, but the units that call it see unsigned short util_Random(unsigned short n) in their headers (ai.h, cm.h ..: they read 16 bits); tr.c includes none of them */
 
 int util_Random(unsigned short n) {
+  int k = rng_Stream();
+
+  /* the port's: an AI stream's own below-n (simrng.zig), without rand()'s modulo and its 15-bit cap */
+  if (k != RNG_NO_STREAM)
+    return simrng_AiRandom(k, n);
   if (n)
     return rand() % n;
   return 0;
 }
 /* 0x42ec20, server:0x10008660 */
 
-float util_RandomF(void) { return (float)rand() / RAND_MAX; }
+float util_RandomF(void) {
+  int k = rng_Stream();
+
+  if (k != RNG_NO_STREAM)
+    return simrng_AiRandomF(k);
+  return (float)rand() / RAND_MAX;
+}
 /* 0x42ec40, server:0x10008680 */
 
 float util_RandomSq(void) {

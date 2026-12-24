@@ -1113,6 +1113,9 @@ int aip_ExecPamphlet(AICHAR *p, AIARG *in, AIARG *m) {
   if (o == 0)
     return 0;
   gm_BuildQuery(1, 5, gt_MARKTPLATZ);
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,
+     phase 3's tools: computed on every machine they would differ) */
+  memset(&msg, 0, sizeof(msg));
   msg.type = HE_PAMPHLET;
   msg.to = p->netId;
   msg.fromId = msg.to;
@@ -1139,6 +1142,9 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
     return 0;
   cm_BeginGroup("aip_ExecDrohen");
   if (util_RandomF() + gm_Mix(p, o, 4) >= 1.0f) {
+    /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields
+       (docs/zig-server.md, phase 3's tools: computed on every machine they would differ) */
+    memset(&msg, 0, sizeof(msg));
     msg.type = HE_DROHEN;
     msg.to = o->netId;
     msg.fromId = -1;
@@ -1157,6 +1163,9 @@ int aip_ExecDrohen(AICHAR *p, AIARG *in, AIARG *m) {
 int aip_ExecAnschwaerzen(AICHAR *p, AIARG *in, AIARG *m) {
   AIMSG msg;
 
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,
+     phase 3's tools: computed on every machine they would differ) */
+  memset(&msg, 0, sizeof(msg));
   msg.to = m->arg;
   msg.arg[1] = p->netId;
   msg.arg[0] = m->ref;

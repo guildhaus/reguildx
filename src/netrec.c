@@ -20,6 +20,7 @@
 #include "sv.h"   /* single player's clock: sv_ClockRunning, sv_ClockSeconds */
 #include "f3init.h" /* init_PlayerProfileData: single player's start */
 #include "vfs.h"    /* a loaded single player save's bytes */
+#include "aishared.h" /* the AI's counts, reported with the frames' */
 #include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"
@@ -232,12 +233,14 @@ void netrec_Run(const void *msg) {
         ++nr_ReportMinutes >= NR_REPORT_MINUTES) {
       nr_ReportUnframed();
       nr_ReportFrames();
+      ai_ReportCounts();
     }
   } else if (m->data[0] == CMSYS_DAY_END) {
     /* the next day's clock starts at its minute's start (the session's ready gate) */
     netrec_SetMinuteUnits(0);
     nr_ReportUnframed();
     nr_ReportFrames();
+    ai_ReportCounts();
   }
 }
 

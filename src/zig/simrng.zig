@@ -30,6 +30,9 @@
 //! of a build before it: seed 0). A new single player game sends its seed through its session as CMSYS_GAME_SEED
 //! (from the clock, or SEED=; init_SetupNewGame), so that a recording holds it.
 //!
+//! The AI's streams (AiStreams, below) are generators of this kind of their own, one per part of the AI that runs
+//! on every machine; inside such a part rand() and util_Random draw from its stream (src/rng.c).
+//!
 //! The generator: PCG32 (O'Neill, PCG-XSH-RR 64/32), a 64-bit LCG with a permuted 32-bit output: small, fast,
 //! well defined on every platform, and its state is two integers that a save game or a checksum can take.
 
@@ -101,6 +104,48 @@ pub const Sim = struct {
     }
 };
 
+/// rand()'s range: RAND_MAX of the C runtime is 0x7fff
+const rand_bits = 15;
+
+/// The AI's streams (docs/zig-server.md, phase 3, the tools): a part of the AI that runs on every machine draws from
+/// its stream (rand(), util_Random and util_RandomF inside ai_SharedBegin's region, src/rng.c), not from the
+/// machine's own rand(). One per part (include/aishared.h AI_PART_*). A stream is seeded at its first use from the
+/// simulation generator's state, read and not drawn (as the animals', anm.c), so that every machine seeds it alike
+/// and the simulation's own draws stay as they were.
+pub const ai_parts = 3;
+/// the streams' PCG sequences: ai_stream_base + the part, apart from the simulation's `stream`
+pub const ai_stream_base: u64 = 0x52475841; // "RGXA"
+
+pub const AiStream = struct {
+    sim: Sim = .{},
+    seeded: bool = false,
+
+    /// rand() on the stream: 15 bits, as the C runtime's
+    pub fn rand(s: *AiStream) u16 {
+        s.sim.draws +%= 1;
+        return @intCast(s.sim.gen.next() >> (32 - rand_bits));
+    }
+};
+
+pub const AiStreams = struct {
+    streams: [ai_parts]AiStream = @splat(.{}),
+
+    /// the stream of part k, seeded from `from`'s state at its first use
+    pub fn begin(a: *AiStreams, k: usize, from: Pcg32) *AiStream {
+        const s = &a.streams[k];
+        if (!s.seeded) {
+            s.sim = .{ .gen = Pcg32.init(from.state, ai_stream_base + k), .draws = 0 };
+            s.seeded = true;
+        }
+        return s;
+    }
+
+    /// every stream unseeded: a new sequence of the simulation's generator (a new game, an older save)
+    pub fn reset(a: *AiStreams) void {
+        a.streams = @splat(.{});
+    }
+};
+
 test "Pcg32 gives the reference's numbers" {
     // pcg32-demo of the PCG reference (pcg32_srandom_r(&rng, 42u, 54u)), its first round
     var g = Pcg32.init(42, 54);
@@ -142,6 +187,51 @@ test "one seed, one sequence; another seed, another" {
         if (a.random(1000) == b.random(1000)) same += 1;
     }
     try std.testing.expect(same < 10);
+}
+
+test "an AI stream is seeded at its first use from the generator's state, which it does not draw" {
+    var sim: Sim = .{};
+    sim.seed(77);
+    var a: AiStreams = .{};
+    var b: AiStreams = .{};
+    const before = sim.gen;
+    const s = a.begin(1, sim.gen);
+    try std.testing.expectEqual(before.state, sim.gen.state);
+    try std.testing.expectEqual(@as(u32, 0), sim.draws);
+    _ = sim.random(10);
+    // a later begin keeps the stream: it is seeded once
+    const first = [_]u16{ s.rand(), s.rand() };
+    try std.testing.expect(a.begin(1, sim.gen) == s);
+    const t = b.begin(1, before);
+    for (first) |f| try std.testing.expectEqual(f, t.rand());
+    try std.testing.expectEqual(@as(u32, 2), s.sim.draws);
+    try std.testing.expect(!a.streams[0].seeded and !a.streams[2].seeded);
+}
+
+test "the AI's streams differ from each other and from the simulation's generator" {
+    var sim: Sim = .{};
+    sim.seed(5);
+    var a: AiStreams = .{};
+    var copy = sim;
+    var same_streams: usize = 0;
+    var same_sim: usize = 0;
+    for (0..100) |_| {
+        const x = a.begin(0, sim.gen).sim.random(1000);
+        const y = a.begin(1, sim.gen).sim.random(1000);
+        if (x == y) same_streams += 1;
+        if (x == copy.random(1000)) same_sim += 1;
+    }
+    try std.testing.expect(same_streams < 10 and same_sim < 10);
+}
+
+test "rand on a stream stays in rand()'s 15 bits, and reset unseeds every stream" {
+    var a: AiStreams = .{};
+    const s = a.begin(2, Pcg32.init(3, stream));
+    var high: u16 = 0;
+    for (0..10000) |_| high = @max(high, s.rand());
+    try std.testing.expect(high <= 0x7fff and high > 0x7000);
+    a.reset();
+    for (a.streams) |x| try std.testing.expect(!x.seeded and x.sim.draws == 0);
 }
 
 test "a seed starts the sequence over" {

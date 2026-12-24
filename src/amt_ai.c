@@ -652,6 +652,9 @@ int ai_ExecBuildBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0;
   if (s2->kind != 0xc)
     return 0;
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,
+     phase 3's tools: computed on every machine they would differ) */
+  memset(&m, 0, sizeof(m));
   plot = s2->plot;
   strcpy(name, "gb_");
   strcat(name, ai_BTypesPtr[s1->ref].name);

@@ -52,6 +52,10 @@
 //! state hash is sent changed (DESYNCTEST=, include/netsum.h), and the run fails unless the server reported the
 //! hashes apart and every game showed it.
 //!
+//! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place and its executed
+//! actions by id are printed from its trace's last counts; a line of the shared regions' detector ("ai: shared
+//! region: ", docs/zig-server.md phase 3's tools) fails the run (reportAi).
+//!
 //! Each game's polls without a frame inside the turns (a loop that waits for its own message without drawing, the
 //! detector of include/netrec.h) are printed from its trace's last count; a game the detector stopped (such a loop
 //! would hang there) fails the run (reportUnframed).
@@ -514,8 +518,9 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     const desync_code = try checkDesync(io, arena, dir, server, games.items, &o, out);
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     try reportFrames(io, arena, dir, games.items, out);
+    const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, drop_code, desync_code, unframed_code, script_code);
+    return @max(code, drop_code, desync_code, unframed_code, region_code, script_code);
 }
 
 /// The players' logs compared (tools/netsum_diff.zig): netsum-diff's exit code
@@ -665,6 +670,47 @@ fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *I
         };
         try out.print("netsim: player {d}'s frames by ticks taken: {s}\n", .{ k, lineAt(text[at + marker.len ..]) });
     }
+}
+
+/// the AI's counts and its shared regions' detector, as each game traces them (src/aishared.c)
+const ai_count_markers = [_][]const u8{ "ai: sends:", "ai: applied in place:", "ai: actions:" };
+const ai_region_marker = "ai: shared region: ";
+/// the detector's lines printed at most per game
+const ai_region_lines_max = 10;
+
+/// Each game's AI: its sends by part and message type, those applied in place in a shared region and its executed
+/// actions by id, the last count its trace has (written with the frames', src/netrec.c); then the detector of the
+/// shared regions (docs/zig-server.md, phase 3's tools: a class c send, a session message, a group left open or too
+/// long, a wait for an answer inside a region). 1 when a game's detector traced a line, else 0.
+fn reportAi(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
+    var code: u8 = 0;
+    for (games, 0..) |g, k| {
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const text = readOptional(io, arena, dir, name) orelse continue;
+        for (ai_count_markers) |marker| {
+            const at = std.mem.lastIndexOf(u8, text, marker) orelse continue;
+            try out.print("netsim: player {d}'s {s}\n", .{ k, lineAt(text[at + "ai: ".len ..]) });
+        }
+        const n = regionLines(text);
+        if (n == 0) continue;
+        code = 1;
+        try out.print("netsim: player {d}'s shared regions' detector traced {d} line(s):\n", .{ k, n });
+        var shown: usize = 0;
+        var it = std.mem.splitScalar(u8, text, '\n');
+        while (it.next()) |line| {
+            const at = std.mem.indexOf(u8, line, ai_region_marker) orelse continue;
+            try out.print("  {s}\n", .{lineAt(line[at..])});
+            shown += 1;
+            if (shown == ai_region_lines_max) break;
+        }
+    }
+    if (code == 0) try out.print("netsim: no shared region's detector line in the games\n", .{});
+    return code;
+}
+
+/// the detector's lines in a game's trace
+fn regionLines(text: []const u8) usize {
+    return std.mem.count(u8, text, ai_region_marker);
 }
 
 /// text's first line, without its line end
@@ -834,6 +880,20 @@ test "parseOptions takes a player's desync test" {
     try std.testing.expectEqual(@as(?u32, null), o.desync_test[0]);
     try std.testing.expectEqual(@as(?u32, 200), o.desync_test[1]);
     try std.testing.expectError(error.BadDesyncTest, parseOptions(arena.allocator(), &.{ "--desync-test", "1" }));
+}
+
+test "a game's trace: the AI's last counts and the shared regions' detector lines" {
+    const trace =
+        \\12 ai: sends: round 0x5a:2 | chars | masters 0x0f:1
+        \\40 ai: shared region: a class c send refused (type 0x1c)
+        \\55 ai: sends: round 0x5a:3 | chars 0x16:1 | masters 0x0f:1
+        \\60 ai: shared region: a wait for an answer
+        \\
+    ;
+    try std.testing.expectEqual(@as(usize, 2), regionLines(trace));
+    const at = std.mem.lastIndexOf(u8, trace, ai_count_markers[0]).?;
+    try std.testing.expectEqualStrings("ai: sends: round 0x5a:3 | chars 0x16:1 | masters 0x0f:1", lineAt(trace[at..]));
+    try std.testing.expectEqual(@as(usize, 0), regionLines("ai: sends: round | chars | masters\n"));
 }
 
 test "dropCounts counts the server's drops by type" {

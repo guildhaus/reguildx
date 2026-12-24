@@ -294,6 +294,20 @@ pub fn build(b: *std.Build) void {
     // include/testplay.h translated, for the test that its hand-kept numbers are testplay.zig's (testplay_c.zig)
     const testplay_h = b.addTranslateC(.{ .root_source_file = b.path("include/testplay.h"), .target = b.graph.host, .optimize = optimize });
     tests.root_module.addImport("testplay_h", testplay_h.createModule());
+    // include/simrng.h and include/aishared.h translated, for the tests that their numbers are the Zig half's
+    // (simrng_c.zig, aishared.zig)
+    const simrng_h = b.addTranslateC(.{
+        .root_source_file = b.path("include/simrng.h"),
+        .target = b.graph.host,
+        .optimize = optimize,
+    });
+    tests.root_module.addImport("simrng_h", simrng_h.createModule());
+    const aishared_h = b.addTranslateC(.{
+        .root_source_file = b.path("include/aishared.h"),
+        .target = b.graph.host,
+        .optimize = optimize,
+    });
+    tests.root_module.addImport("aishared_h", aishared_h.createModule());
     const test_step = b.step("test", "run the Zig half's unit tests, the zio tests, D3DX's and the tools' tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });

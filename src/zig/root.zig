@@ -25,6 +25,10 @@ pub const assets = @import("assets.zig");
 /// The simulation's random generator, and simrng_c.zig its simrng_* for the C half (include/simrng.h).
 pub const simrng = @import("simrng.zig");
 const simrng_c = @import("simrng_c.zig");
+/// The rules of phase 3's tools, the AI on every machine (the home's remap, the sends' classes in a shared region),
+/// and aishared_c.zig their exports for the C half (include/aishared.h).
+pub const aishared = @import("aishared.zig");
+const aishared_c = @import("aishared_c.zig");
 /// The scripted test player's scripts (include/testplay.h), and testplay_c.zig their C layer. The player's commands
 /// are the sim's (src/zig/sim/, an object of its own).
 pub const testplay = @import("testplay.zig");
@@ -41,6 +45,7 @@ const dmath_c = @import("dmath_c.zig");
 comptime {
     _ = vfs_c;
     _ = simrng_c;
+    _ = aishared_c;
     _ = testplay_c;
     _ = netsum_c;
     _ = ver;
@@ -57,6 +62,7 @@ test {
     _ = @import("zip.zig");
     _ = @import("assets.zig");
     _ = simrng_c;
+    _ = aishared_c;
     _ = testplay_c;
     _ = netsum_c;
     _ = dmath_c;

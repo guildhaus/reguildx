@@ -584,6 +584,38 @@ void he_NoticeAll(int except, int from, char *text, int tflags, int news,
     if (AICHAR_IS_HUMAN(ai_Chars[i].kind) && ai_Chars[i].netId != except)
       he_Notice(ai_Chars[i].netId, from, text, tflags, news, text2);
 }
+/* the port's: the quick jump news message of he_MessageBoxQuickjump into msg and its texts into buf (the second
+   behind the first's NUL); the texts' length with their NULs */
+static int he_QuickjumpMessage(AIMSG *msg, char *buf, int pid, int from, char *text, int tflags, int news, int obj,
+                               int obj2, char *jump, char *text2) {
+  int n;
+  unsigned char fl;
+
+  memset(msg, 0, sizeof(*msg));
+  msg->type = HE_MESSAGEBOX;
+  msg->to = pid;
+  msg->fromId = from;
+  msg->flags = 9;
+  if (jump != 0) {
+    if (strlen(jump) + 1 > 0x30)
+      err_Message("he_MessageBoxQuickjump(): contactname is too long!");
+    else
+      strcpy((char *)&msg->arg[4],
+             jump); /* 0x68: the contact name, over arg[4..] (up to 0x98) */
+  }
+  msg->arg[0] = news;
+  fl = (unsigned char)tflags | 2;
+  msg->arg[1] = obj;
+  msg->textFlags = fl;
+  msg->arg[2] = obj2;
+  strcpy(buf, text);
+  n = strlen(text) + 1;
+  if (text2 == 0 || *text2 == 0)
+    return n;
+  memcpy(buf + n, text2, strlen(text2) + 1);
+  msg->textFlags = fl | 0x10;
+  return strlen(text2) + n + 1;
+}
 /* 0x53dee0, sends the news message 0x11 (message flags 9) with a quick jump to the player `pid`: from `from`, the news
    id `news` (arg[0], as he_ShowNews), the object `obj` and the second id `obj2` (arg[1] / arg[2]; callers pass a
    building id and an item object or -1), the contact name `jump` at +0x68 (at most 0x30 bytes with its NUL, else
@@ -593,35 +625,26 @@ void he_MessageBoxQuickjump(int pid, int from, char *text, int tflags, int news,
   AIMSG msg;
   char buf[HE_NEWS_TEXT_MAX];
   int n;
-  unsigned char fl;
 
-  memset(&msg, 0, sizeof(msg));
-  msg.type = HE_MESSAGEBOX;
-  msg.to = pid;
-  msg.fromId = from;
-  msg.flags = 9;
-  if (jump != 0) {
-    if (strlen(jump) + 1 > 0x30)
-      err_Message("he_MessageBoxQuickjump(): contactname is too long!");
-    else
-      strcpy((char *)&msg.arg[4],
-             jump); /* 0x68: the contact name, over arg[4..] (up to 0x98) */
-  }
-  msg.arg[0] = news;
-  fl = (unsigned char)tflags | 2;
-  msg.arg[1] = obj;
-  msg.textFlags = fl;
-  msg.arg[2] = obj2;
-  strcpy(buf, text);
-  n = strlen(text) + 1;
-  if (text2 == 0 || *text2 == 0) {
-    cm_SendLongMessageText(&msg, n, text);
-    return;
-  }
-  memcpy(buf + n, text2, strlen(text2) + 1);
-  fl |= 0x10;
-  msg.textFlags = fl;
-  cm_SendLongMessageText(&msg, strlen(text2) + n + 1, buf);
+  n = he_QuickjumpMessage(&msg, buf, pid, from, text, tflags, news, obj, obj2, jump, text2);
+  cm_SendLongMessageText(&msg, n, buf);
+}
+/* the port's: he_MessageBoxQuickjump as a local output, as he_Notice is he_ShowNews' (docs/zig-server.md, phase 3's
+   tools): called on every machine alike, the box with its jump where `pid` plays, the event id counted everywhere.
+   Where the message would not be sent (`pid` no character, cm_SendLongMessageText) it counts nothing: -1, else 0 */
+int he_NoticeQuickjump(int pid, int from, char *text, int tflags, int news, int obj, int obj2, char *jump,
+                       char *text2) {
+  AIMSG msg;
+  char buf[HE_NEWS_TEXT_MAX];
+  int id = ai_EventId;
+  int r;
+
+  if (gm_FindChar(pid) == 0)
+    return -1;
+  he_QuickjumpMessage(&msg, buf, pid, from, text, tflags, news, obj, obj2, jump, text2);
+  r = cm_MakeNoticeEvent(&msg, buf);
+  netsum_Trace("notice: event %d to %d news 0x%x with a jump %s", id, pid, news, r == 0 ? "here" : "elsewhere");
+  return 0;
 }
 
 #include <stdarg.h>

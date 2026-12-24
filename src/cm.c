@@ -75,6 +75,7 @@ extern GAPDATA full_data_602568[];
 #include "poker.h"
 #include "gfx.h"
 #include "netsum.h" /* the port's checksum log */
+#include "aishared.h" /* the port's shared region */
 #include "netrec.h" /* the port's record and replay */
 #include "pcmd.h"    /* the port's player commands as inputs */
 #include "testplay.h" /* the port's scripted test player */
@@ -108,6 +109,7 @@ void ai_InitStates(void) {
   int i;
 
   cm_LeftPlayerId = -1;
+  ai_ResetHomes(); /* the port's (aishared.h) */
   for (i = 0; i < CM_RX_RECORDS; i++) {
     cm_RxPoolArr[i].type = CMMSG_NONE;
     if (i == 0)
@@ -332,9 +334,185 @@ unsigned int cm_JoinSplit(G17MSG *m) {
   r->next7 = 0;
   return cm_LongMsgLenVar;
 }
-/* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed or the slot is still in use */
-
 static int cm_LastSent = -1; /* the port's: the slot of the last message queued that gets an answer (cm_AwaitSent) */
+
+/* ---- the port's shared region (aishared.h): a send applied in place, the home machine's sends ---------------- */
+
+/* a group's messages a region holds until its end; a longer group is refused whole */
+#define CM_SHARED_GROUP_MAX 64
+#define CM_NO_GROUP (-1)
+
+typedef struct CMSHAREDMSG {
+  G17MSG m;
+  int slot;
+  unsigned short textLen; /* its long message (cm_SetLongMsg), 0 none */
+  unsigned char text[sizeof(cm_SplitMsg.data)];
+} CMSHAREDMSG;
+
+static CMSHAREDMSG cm_SharedGroup[CM_SHARED_GROUP_MAX];
+static int cm_SharedGroupLen = CM_NO_GROUP;
+static int cm_SharedGroupSlot;  /* its GROUP_BEGIN's */
+static int cm_SharedGroupFails; /* a message it could not hold or must not apply: refused whole at its end */
+
+enum { CM_HOME_ANY, CM_HOME_HERE, CM_HOME_ELSEWHERE };
+static int cm_Home = CM_HOME_ANY; /* cm_HomeBegin's verdict */
+
+/* the next sequence number's slot, without a message on the wire: its state at once, as the echo would set it, so
+   that a wait for it (cm_AwaitSent) ends at once */
+static int cm_TakeSlot(int state) {
+  unsigned int i = (cm_TailSeqNo + 1) & (CM_SEND_SLOTS - 1);
+
+  cm_TailSeqNo++;
+  cm_TxStates_tbl[i].state = (unsigned char)state;
+  cm_TxStates_tbl[i].kind = 0;
+  cm_TxStates_tbl[i].idx = (int)i;
+  cm_TxStates_tbl[i].ref = 0;
+  cm_LastSent = (int)i;
+  return (int)i;
+}
+
+/* the long message cm_SetLongMsg gave the send, consumed as the wire's parts would be; its length */
+static unsigned short cm_TakeLongText(unsigned char *to) {
+  unsigned short n = 0;
+
+  if (cm_SplitLenMsg != 0) {
+    n = cm_SplitMsg.len;
+    if (to != 0)
+      memcpy(to, cm_SplitMsg.data, n);
+    cm_SplitLenMsg = 0;
+  }
+  return n;
+}
+
+/* m's check (check) or handler run here as another machine's message: its long message where cm_ExecCommands puts
+   it, the region suspended, the queries' cursors and the long message of the code around it kept */
+static int cm_RunHere(G17MSG *m, const unsigned char *text, unsigned short textLen, int check) {
+  unsigned char outer[CM_LONG_MESSAGE_SIZE];
+  unsigned int outerLen = cm_LongMsgLenVar;
+  GMQUERIES q;
+  AISHARED region;
+  int r;
+
+  memcpy(outer, cm_LongMessage_arr, sizeof(outer));
+  memcpy(cm_LongMessage_arr, text, textLen);
+  cm_LongMsgLenVar = textLen;
+  gm_SaveQueries(&q);
+  region = ai_SharedSuspend();
+  m->size = cm_MessageSize(m);
+  m->sender = CM_SENDER_SERVER;
+  m->idx = CM_UNSEQUENCED;
+  if (check)
+    r = cm_Checks[m->type](m);
+  else {
+    netsum_TraceMsg("here", m);
+    ai_CountApplied(m->type);
+    r = cm_Handlers[m->type](m, 0);
+  }
+  ai_SharedEnd(region);
+  gm_RestoreQueries(&q);
+  memcpy(cm_LongMessage_arr, outer, sizeof(outer));
+  cm_LongMsgLenVar = outerLen;
+  return r;
+}
+
+/* the group's end: every message checked against the state, then all applied in their order or none (as
+   cm_CheckGroup and cm_ExecCommands on arrival); the end's slot */
+static int cm_SharedGroupEnd(void) {
+  int end = cm_TakeSlot(CM_SLOT_PENDING);
+  int ok = cm_SharedGroupFails == 0;
+  int i, r;
+  CMSHAREDMSG *g;
+
+  for (i = 0; ok && i < cm_SharedGroupLen; i++) {
+    g = &cm_SharedGroup[i];
+    if (cm_RunHere(&g->m, g->text, g->textLen, 1) != 0)
+      ok = 0;
+  }
+  for (i = 0; i < cm_SharedGroupLen; i++) {
+    g = &cm_SharedGroup[i];
+    r = ok ? cm_RunHere(&g->m, g->text, g->textLen, 0) : 1;
+    cm_TxStates_tbl[g->slot].state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+  }
+  cm_TxStates_tbl[cm_SharedGroupSlot].state = ok ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+  cm_TxStates_tbl[end].state = ok ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+  cm_SharedGroupLen = CM_NO_GROUP;
+  return end;
+}
+
+void cm_SharedClose(void) {
+  if (cm_SharedGroupLen == CM_NO_GROUP)
+    return;
+  ai_SharedRefused("a group left open at the region's end", CMMSG_GROUP_BEGIN);
+  cm_SharedGroupFails++;
+  cm_SharedGroupEnd();
+}
+
+/* a send inside a shared region: applied in place, held in its group, or refused (aishared.h) */
+static int cm_SendShared(G17MSG *src) {
+  CMSHAREDMSG *g;
+  int k, slot, r;
+
+  k = cm_SharedClass(src->type);
+  if (k == CM_SHARED_EVENT || k == CM_SHARED_SESSION) {
+    ai_SharedRefused(k == CM_SHARED_EVENT ? "a class c send refused" : "a session message refused", src->type);
+    cm_TakeLongText(0);
+    if (cm_SharedGroupLen != CM_NO_GROUP)
+      cm_SharedGroupFails++;
+    return cm_TakeSlot(CM_SLOT_REFUSED);
+  }
+  if (k == CM_SHARED_GROUP_BEGIN && cm_SharedGroupLen == CM_NO_GROUP) {
+    cm_SharedGroupLen = 0;
+    cm_SharedGroupFails = 0;
+    cm_SharedGroupSlot = cm_TakeSlot(CM_SLOT_PENDING);
+    return cm_SharedGroupSlot;
+  }
+  if (k == CM_SHARED_GROUP_END)
+    return cm_SharedGroupLen != CM_NO_GROUP ? cm_SharedGroupEnd() : cm_TakeSlot(CM_SLOT_DONE);
+  /* a message, or a GROUP_BEGIN inside a group, which its check passes (cm_CheckGroup) */
+  if (cm_SharedGroupLen == CM_NO_GROUP) {
+    unsigned char text[sizeof(cm_SplitMsg.data)];
+    unsigned short n = cm_TakeLongText(text);
+    G17MSG m = *src;
+
+    slot = cm_TakeSlot(CM_SLOT_PENDING);
+    r = cm_RunHere(&m, text, n, 0);
+    cm_TxStates_tbl[slot].state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+    return slot;
+  }
+  slot = cm_TakeSlot(CM_SLOT_PENDING);
+  if (cm_SharedGroupLen == CM_SHARED_GROUP_MAX) {
+    ai_SharedRefused("a group too long to hold", src->type);
+    cm_TakeLongText(0);
+    cm_SharedGroupFails++;
+    return slot;
+  }
+  g = &cm_SharedGroup[cm_SharedGroupLen++];
+  g->m = *src;
+  g->slot = slot;
+  g->textLen = cm_TakeLongText(g->text);
+  return slot;
+}
+
+int cm_HomeBegin(const struct AICHAR *c) {
+  int prev = cm_Home;
+
+  cm_Home = ai_IsHome(c) ? CM_HOME_HERE : CM_HOME_ELSEWHERE;
+  return prev;
+}
+
+void cm_HomeEnd(int prev) { cm_Home = prev; }
+
+int cm_SendFromHome(const struct AICHAR *c, AIMSG *msg) {
+  int prev = cm_HomeBegin(c);
+  int r = cm_SendLongMessage(msg);
+
+  cm_HomeEnd(prev);
+  return r;
+}
+
+/* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed or the slot is still in use. The
+   port's: inside a shared region applied in place (cm_SendShared); on a machine that is not the sends' home
+   (cm_HomeBegin) left to the home machine, its slot done at once */
 
 int cm_QueueSend(G17MSG *src) {
   G17MSG *m, *p;
@@ -342,6 +520,12 @@ int cm_QueueSend(G17MSG *src) {
 
   if (net_Conn_rec.closed != 0)
     return -1;
+  if (cm_Home == CM_HOME_ELSEWHERE) {
+    cm_TakeLongText(0);
+    return cm_TakeSlot(CM_SLOT_DONE);
+  }
+  if (cm_Home == CM_HOME_ANY && ai_InShared())
+    return cm_SendShared(src);
   i = cm_TailSeqNo + 1;
   m = &cm_SendRing[i & (CM_SEND_SLOTS - 1)];
   i &= 0x7fff;
@@ -359,6 +543,7 @@ int cm_QueueSend(G17MSG *src) {
   m->seq = cm_TailSeqNo;
   m->next7 = 0;
   netrec_Sent(m); /* the port's record and replay (netrec.h) */
+  ai_CountSend(m->type);
   if (src->type == CMMSG_SYS && src->data[0] == CMSYS_SYNC)
     cm_LastSyncCount = m->seq;
   /* the server takes these, no answer comes */
@@ -425,6 +610,10 @@ int cm_SendGroupState(void) {
 int cm_Awaiting;
 
 void cm_AwaitStep(unsigned mask) {
+  /* the port's detector: a region's sends are applied at once, so a wait there is for a home machine's message,
+     whose frames would run the game inside the AI's pass */
+  if (ai_InShared())
+    ai_SharedRefused("a wait for an answer", -1);
   if (netrec_Budgeted()) {
     cm_Awaiting++;
     sv_RunFrame(0, mask | SV_FRAME_NET);
@@ -1185,7 +1374,9 @@ int cm_SendLongMessage(AIMSG *msg) {
     if (msg->ids[i] == 0)
       msg->ids[i] = -1;
   cm_SetLongMsg(0xf8, msg);
-  cm_QueueSend(&m);
+  /* the port's: the slot returned (callers keep it: lc.c, he_b.c ...), where the original fell off its end with
+     cm_QueueSend's result in eax */
+  return cm_QueueSend(&m);
 }
 /* 0x4c4bc0, message 0x1c with len extra bytes after msg (0xf8 bytes) */
 
@@ -2579,6 +2770,8 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   }
   ai_Chars[k].ref54 = m->named.ref54;
   ai_Chars[k].faith = m->named.b00c;
+  /* the port's: the human of the sender's player index, every machine's table alike (aishared.h) */
+  ai_SetHomeChar(m->sender, (int)ai_Chars[k].netId);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 1;
@@ -3543,6 +3736,7 @@ static void cm_DesyncArrived(const int *arg) {
 
 int cm_ExTime(G17MSG *m, G17STAT *s) {
   AICHAR *c;
+  int part;
 
   if (gm_CompareTime(&ai_Time_rec, &m->time) < 0) {
     ai_Time_rec = m->time;
@@ -3567,11 +3761,15 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     memset(&ai_Watch, 0, sizeof(ai_Watch));
     if (cm_RunCharacters) {
       ai_TradeMsgCount = 0;
+      part = ai_PartBegin(AI_PART_MASTERS); /* the port's counts (aishared.h) */
       for (c = ai_Chars; (intptr_t)c < (intptr_t)&ai_Chars[0x300]; c++) {
         if (c->id != 0xffff)
           ai_RunMasterEvaluation(c);
       }
+      ai_PartEnd(part);
+      part = ai_PartBegin(AI_PART_CHARS);
       ai_UpdateCharacters();
+      ai_PartEnd(part);
     }
     lc_UpdateGoodsReserves();
     sv_MarkMasterCarts();
@@ -3728,6 +3926,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_PLAYER_LEFT:
       cm_LeftPlayerId = msg.sys.arg[0];
+      ai_HomeLeft(msg.sender); /* the port's: its player index no home any more (aishared.h) */
       break;
     case CMSYS_ELECTION:
       hmt_SetPendingElection(msg.sys.arg[0]);
@@ -6393,7 +6592,7 @@ extern struct D3OBJECT *cm_PointList[32];
 extern AICHAR cm_FightersTbl[32];
 extern int cm_CharInfoWindows[32];
 extern unsigned int cm_LobbyLst[9];
-extern unsigned char cm_LongMessage_arr[1024];
+extern unsigned char cm_LongMessage_arr[CM_LONG_MESSAGE_SIZE];
 unsigned int cm_SpeedLevel = 2; /* 0x60bd84, = 2 (0..4) */
 int cm_LastCharId = -1;         /* 0x60bd88, = -1 */
 int cm_LastBuildingId = -1;     /* 0x60bd8c, = -1 */
@@ -6569,7 +6768,7 @@ char *
 int cm_SplitLenMsg; /* 0xa68d30, length of cm_SplitMsg */
 struct AICHAR *
     ai_CharacterNeedBlock; /* 0xa68d34, the character ai_BeginNeedBlock builds the block for */
-unsigned char cm_LongMessage_arr[1024]; /* 0xa68d40, a joined long message */
+unsigned char cm_LongMessage_arr[CM_LONG_MESSAGE_SIZE]; /* 0xa68d40, a joined long message */
 G17MSG cm_SendRing[CM_SEND_SLOTS];     /* 0xa69140, the send ring */
 char *cm_LoadBuf;               /* 0xf31140, the load buffer ("cm_LoadBuf") */
 int cm_DayEndRequest;           /* 0xf31144 */

@@ -1,0 +1,189 @@
+//! The tools of phase 3, the AI on every machine (docs/zig-server.md): what of them is plain rule, for
+//! src/aishared.c and src/cm.c through aishared_c.zig (include/aishared.h).
+//!
+//! - The home machine's remap: a character's home is a player index (its netId share, or its human owner's); one
+//!   that left the game is replaced by the first that is still in it, which every game names alike.
+//! - What a send does inside a shared region (cm.c cm_QueueSend): the message classes of the plan's map. A message
+//!   whose handler changes plain state, answers or presents is applied in place on every machine; one that makes or
+//!   changes an event, a party or a fight (class c) exists on one machine's word until phases 4 and 5, so in a region
+//!   it is refused (it must go from the home machine, cm_HomeBegin); the session's own messages have no place in the
+//!   AI.
+
+const std = @import("std");
+const frame = @import("server/frame.zig");
+
+/// the player index that runs a home `slot` now: the slot itself while it plays, else the first index below
+/// `players` that is not in `left` (bit k: player k left); the slot itself when every one left (nobody runs it)
+pub fn liveSlot(slot: u8, players: u8, left: u32) u8 {
+    if (players == 0) return 0;
+    if (!gone(slot, left)) return slot;
+    var k: u8 = 0;
+    while (k < players) : (k += 1) {
+        if (!gone(k, left)) return k;
+    }
+    return slot;
+}
+
+fn gone(k: u8, left: u32) bool {
+    return k < 32 and (left >> @intCast(k)) & 1 != 0;
+}
+
+pub const SendClass = enum(c_int) {
+    /// plain state, a reply or presentation: its handler runs in place, as another machine's message
+    in_place = 0,
+    group_begin = 1,
+    group_end = 2,
+    /// class c: an event, a party or a fight; refused in a region
+    event = 3,
+    /// the session's and the lobby's messages and the server's own
+    session = 4,
+};
+
+pub fn sendClass(t: frame.Type) SendClass {
+    return switch (t) {
+        .group_begin => .group_begin,
+        .group_end => .group_end,
+        .long_message,
+        .set_he,
+        .change_player_he,
+        .cut_info,
+        .new_party,
+        .alloc_cutscene,
+        .add_party_member,
+        .leave_party,
+        .cut_entry,
+        .cut_entry_update,
+        .damage,
+        .fight_command,
+        .message_record,
+        .cancel_party,
+        .cutscene_ready,
+        .grave_order,
+        .grave_move,
+        .raise_dead,
+        .shots,
+        => .event,
+        .none,
+        .group_ok,
+        .refused,
+        .hello,
+        .netflags,
+        .split,
+        .load_size,
+        .load_block,
+        .time,
+        .game_over,
+        .sys,
+        .chat,
+        .lobby,
+        => .session,
+        .create_building,
+        .create_character,
+        .create_named_character,
+        .take_over_character,
+        .delete_object,
+        .move_goods,
+        .move_goods_unchecked,
+        .sell_objekt,
+        .make_goods,
+        .move_object,
+        .remove_goods,
+        .create_object,
+        .field_deltas,
+        .field_values,
+        .mood_deltas,
+        .set_field,
+        .float_delta,
+        .relations,
+        .kill_character,
+        .add_straftat,
+        .retire_crime,
+        .proof_executed,
+        .drop_evidence,
+        .remove_owned,
+        .set_plant,
+        .create_sermon,
+        .chr_walk_to,
+        .chr_walk_to_dummy,
+        .chr_move_to_universe,
+        .chr_stop,
+        .chr_set_pos,
+        .cart_state,
+        .place_on_stage,
+        .chr_goto_building,
+        .chr_use_gates,
+        .chr_anim,
+        .ownership,
+        .set_home,
+        .geb_upgrade,
+        .building_destroyed,
+        .hand_over_crimes,
+        .hire,
+        .char_model,
+        .goods_record,
+        .goods_delta,
+        .load_statistics,
+        .update_smoke,
+        .skills_changed,
+        .application,
+        .office_message,
+        .decision_value,
+        .set_job,
+        .spawn_character,
+        .free_object,
+        .create_geb,
+        .char_halt,
+        .obj_cell,
+        .walk_path,
+        .dark_corner,
+        .table_request,
+        .chr_delete,
+        .money_delta,
+        .held_rounds,
+        .office_swap,
+        .add_skill,
+        .spy_report,
+        .create_alchemist,
+        .alchemist_order,
+        .master_change,
+        .effect,
+        .set_route,
+        .clear_route,
+        => .in_place,
+        // no handler: the server drops it (frame.type_count)
+        _ => .session,
+    };
+}
+
+const testing = std.testing;
+
+test "a home slot that plays runs itself; one that left falls to the first index still playing" {
+    try testing.expectEqual(2, liveSlot(2, 3, 0));
+    try testing.expectEqual(0, liveSlot(2, 3, 0b100));
+    try testing.expectEqual(1, liveSlot(0, 3, 0b001));
+    try testing.expectEqual(2, liveSlot(1, 3, 0b011));
+    // nobody left to run it, and no players at all
+    try testing.expectEqual(1, liveSlot(1, 2, 0b11));
+    try testing.expectEqual(0, liveSlot(0, 0, 0));
+    // a single player's game: index 0
+    try testing.expectEqual(0, liveSlot(0, 1, 0));
+}
+
+test "every type with a handler has a class, the events and the session's apart from the in-place ones" {
+    try testing.expectEqual(SendClass.event, sendClass(.long_message));
+    try testing.expectEqual(SendClass.event, sendClass(.set_he));
+    try testing.expectEqual(SendClass.event, sendClass(.grave_order));
+    try testing.expectEqual(SendClass.event, sendClass(.fight_command));
+    try testing.expectEqual(SendClass.in_place, sendClass(.money_delta));
+    try testing.expectEqual(SendClass.in_place, sendClass(.field_deltas));
+    try testing.expectEqual(SendClass.in_place, sendClass(.hire));
+    try testing.expectEqual(SendClass.session, sendClass(.sys));
+    try testing.expectEqual(SendClass.session, sendClass(.time));
+    try testing.expectEqual(SendClass.group_begin, sendClass(.group_begin));
+    try testing.expectEqual(SendClass.session, sendClass(@fromBackingInt(@intCast(frame.type_count))));
+    var named: usize = 0;
+    for (0..frame.type_count) |t| {
+        if (std.enums.tagName(frame.Type, @fromBackingInt(@intCast(t))) != null) named += 1;
+    }
+    try testing.expectEqual(frame.type_count, named);
+}

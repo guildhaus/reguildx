@@ -267,6 +267,11 @@ const Conn = struct {
     flags: Flags = .{},
     id: i32 = 0,
     player: LobbyPlayer = std.mem.zeroes(LobbyPlayer),
+    /// the port's: the game's player index of the connection (CMSYS_NET_PLAYER's), from the start's pause; its
+    /// messages in the game are relayed with it as their sender, so that every game knows whose a message is in the
+    /// numbers its AI shares the characters by (src/aishared.c, the home machine). A lobby leaver's slot left a gap
+    /// that the indexes close
+    index: ?u8 = null,
     sync: Msg = .zero,
     inbox: std.Deque(Inbound) = .empty,
     /// received, to be relayed (SRVCLIENT.rxq)
@@ -564,6 +569,7 @@ pub const Session = struct {
             m.data[0] = if (c.flags.loader) frame.net.host | frame.net.master else frame.net.joined;
             try s.push(@intCast(i), &m);
             m = s.netPlayer(j);
+            s.conns[i].index = @intCast(j);
             j += 1;
             try s.push(@intCast(i), &m);
         }
@@ -873,6 +879,7 @@ pub const Session = struct {
         m.data[0] = frame.net.host | frame.net.master | frame.net.started;
         try s.push(slot, &m);
         m = s.netPlayer(0);
+        c.index = 0;
         try s.push(slot, &m);
         s.phase = .game;
         try s.traceConns("single player: the game starts");
@@ -957,7 +964,7 @@ pub const Session = struct {
             try s.push(slot, &refused);
         } else {
             c.flags.loading = false;
-            m.sender = slot;
+            m.sender = c.index orelse slot;
             try s.pushReceived(slot, m);
         }
     }
@@ -1410,6 +1417,7 @@ pub const Session = struct {
         const id = c.id;
         c.flags = .{};
         c.id = 0;
+        c.index = null;
         c.player = std.mem.zeroes(LobbyPlayer);
         clearQueue(&c.inbox);
         if (!flush) clearQueue(&c.txq);
@@ -1666,12 +1674,7 @@ const Test = struct {
         for (0..n) |_| _ = t.connect();
         for (0..n) |i| try t.send(@intCast(i), hello());
         try t.step();
-        for (0..n) |i| {
-            var m = lobbyMsg(.join);
-            m.view(frame.LobbyMsg).u.player.id = t.s.conns[i].id;
-            m.view(frame.LobbyMsg).u.player.coat = @intCast(i);
-            try t.send(@intCast(i), m);
-        }
+        for (0..n) |i| try t.send(@intCast(i), joinMsg(t, @intCast(i)));
         try t.step();
         t.drain();
     }
@@ -1751,6 +1754,14 @@ fn client(ty: Type) Msg {
 fn hello() Msg {
     var m = client(.hello);
     m.view(frame.HelloMsg).magic = frame.hello_magic;
+    return m;
+}
+
+/// the join of the connection in `slot`, with the slot as its coat
+fn joinMsg(t: *const Test, slot: Slot) Msg {
+    var m = lobbyMsg(.join);
+    m.view(frame.LobbyMsg).u.player.id = t.s.conns[slot].id;
+    m.view(frame.LobbyMsg).u.player.coat = @intCast(slot);
     return m;
 }
 
@@ -2152,6 +2163,37 @@ test "after 2 s the net flags: host and master to the host, joined to the others
         try testing.expectEqual(frame.sender_server, p.sender);
     }
     try testing.expect(t.s.conns[0].flags.loader and t.s.conns[1].flags.send_game);
+}
+
+test "the player indexes close the gap of a lobby leaver's slot, in the order of the slots" {
+    // a game of two: a third connected, the second left, then the third joined, so slots 0 and 2 play
+    var t = try Test.init(2);
+    defer t.deinit();
+    for (0..3) |_| _ = t.connect();
+    for (0..3) |i| try t.send(@intCast(i), hello());
+    try t.step();
+    for ([_]Slot{ 0, 1 }) |i| try t.send(i, joinMsg(&t, i));
+    try t.step();
+    try t.send(1, lobbyMsg(.leave));
+    try t.step();
+    try t.step();
+    try testing.expect(!t.s.conns[1].flags.live());
+    try t.send(2, joinMsg(&t, 2));
+    try t.step();
+    t.drain();
+    for ([_]Slot{ 0, 2 }) |i| try t.ready(i);
+    for (0..3) |_| try t.step();
+    t.drain();
+    t.now += start_pause_ms;
+    try t.step();
+    try testing.expectEqual(Phase.upload, t.s.phase);
+    for ([_]Slot{ 0, 2 }, 0..) |i, k| {
+        _ = try t.next(i, .netflags);
+        const p = try t.next(i, .sys);
+        try testing.expectEqual(@as(i32, @intCast(k)), p.peek(frame.SysMsg).arg[frame.net_player_arg.index]);
+        try testing.expectEqual(@as(?u8, @intCast(k)), t.s.conns[i].index);
+    }
+    try testing.expectEqual(null, t.s.conns[1].index);
 }
 
 test "the upload: whole blocks, a block beyond the game's size closes the host and ends the server" {
@@ -2715,7 +2757,7 @@ test "the turn order: before a game's first TURN_DONE (the loading) its messages
     _ = try t.nextTurn(0);
 }
 
-test "the relay: the sender's echo keeps idx and seq, the others get idx -1, the sender is the slot" {
+test "the relay: the sender's echo keeps idx and seq, the others get idx -1, the sender is the player index" {
     var t = try Test.init(3);
     defer t.deinit();
     try t.running(3);

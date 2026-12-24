@@ -3,6 +3,7 @@ struct D3SM;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stddef.h>
 #include <windows.h>
 #include "f3gm.h"
 #include "d3.h"
@@ -81,6 +82,7 @@ extern char hst_KeyArray
 #include "simrng.h" /* the port's: the generators in the save (ls_WriteGameState) */
 #include "rng.h"
 #include "netrec.h" /* netrec_MinuteUnits */
+#include "aishared.h" /* the port's: the homes in the save */
 
 static int ls_WriteGameTicks(VFSFILE *f);
 static void ls_ReadGameTicks(VFSFILE *h);
@@ -1264,11 +1266,20 @@ typedef struct LSSTATE {
   unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
   unsigned int minuteUnits; /* single player's place in the minute (netrec_MinuteUnits), 0 in a network game */
+  /* appended (phase 3's tools, aishared.h): the AI's streams and each player index's human */
+  struct {
+    unsigned long long state, inc;
+    unsigned int draws, seeded;
+  } ai[AI_PARTS];
+  int homeChars[AI_HOME_SLOTS];
 } LSSTATE;
+/* what a save of the block's first version holds */
+#define LS_STATE_V1 offsetof(LSSTATE, ai)
 
 static int ls_WriteGameState(VFSFILE *f) {
   LSSTATE s;
   unsigned int n = sizeof(s);
+  int k;
 
   memset(&s, 0, sizeof(s));
   simrng_Get(&s.simState, &s.simInc, &s.simDraws);
@@ -1276,6 +1287,9 @@ static int ls_WriteGameState(VFSFILE *f) {
   s.mission = ai_nSeedMission;
   anm_GetState(&s.anm);
   s.minuteUnits = netrec_MinuteUnits();
+  for (k = 0; k < AI_PARTS; k++)
+    simrng_AiGet(k, &s.ai[k].state, &s.ai[k].inc, &s.ai[k].draws, &s.ai[k].seeded);
+  memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1284,20 +1298,31 @@ static int ls_WriteGameState(VFSFILE *f) {
 }
 /* the generators from the save's end. A save without them (the original's, the port's before) starts the
    simulation's generator from seed 0, as a network load did, its clock at the minute's start, and leaves the others
-   as they are */
+   as they are. One of the block's first version has no AI streams (they start unseeded, simrng.h) nor homes (the
+   netId shares stand in, aishared.c) */
 static void ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
   LSSTATE s;
+  int k;
 
   memset(&s, 0, sizeof(s));
   if (!LS_RD(tag, sizeof(tag)) || memcmp(tag, ls_StateTag, sizeof(tag)) != 0 || !LS_RD(&n, sizeof(n)) ||
-      n < sizeof(s) || !LS_RD(&s, sizeof(s))) {
+      n < LS_STATE_V1 || !LS_RD(&s, n < sizeof(s) ? n : sizeof(s))) {
     simrng_Seed(0);
     netrec_SetMinuteUnits(0);
     return;
   }
   simrng_Set(s.simState, s.simInc, s.simDraws);
+  if (n >= sizeof(s)) {
+    for (k = 0; k < AI_PARTS; k++)
+      simrng_AiSet(k, s.ai[k].state, s.ai[k].inc, s.ai[k].draws, s.ai[k].seeded);
+    for (k = 0; k < AI_HOME_SLOTS; k++)
+      ai_SetHomeChar(k, s.homeChars[k]);
+  } else {
+    simrng_AiReset();
+    ai_ResetHomes();
+  }
   srand(s.rand);
   ai_nSeedMission = s.mission;
   anm_SetState(&s.anm);

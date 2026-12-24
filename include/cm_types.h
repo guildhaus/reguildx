@@ -1056,7 +1056,8 @@ typedef struct
   unsigned short size; /* 0x01, cm_MessageSize */
   unsigned char
       sender; /* 0x03, 0 when sent; the parts of one split message match by it and by seq
-                 (reasoned guess: the sender's slot, filled in by the server) */
+                 (reasoned guess: the sender's slot, filled in by the server). The port's server fills in the
+                 sender's player index (ai_NetPlayer's) in the game, CM_SENDER_SERVER in its own messages */
   int idx;          /* 0x04, its slot in the send ring */
   unsigned int seq; /* 0x08 */
   unsigned int

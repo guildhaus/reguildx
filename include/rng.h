@@ -28,4 +28,19 @@ unsigned int *rng_PresState(void);
 unsigned int *rng_ScopeBegin(unsigned int *state);
 void rng_ScopeEnd(unsigned int *prev);
 
+/* The AI's streams (simrng.h, docs/zig-server.md phase 3): between rng_StreamBegin(part) and rng_StreamEnd(what it
+   returned) rand(), util_Random and util_RandomF draw from the AI part's stream, and srand still seeds the thread's
+   own generator. rng_StreamBegin(RNG_NO_STREAM) suspends a stream: rand() the thread's own, as a message's handler
+   draws on arrival. A scope begun inside (rng_ScopeBegin: the animals, the scripts) takes rand() over until it
+   ends, as it does outside a stream. */
+#define RNG_NO_STREAM (-1)
+typedef struct RNGSTREAM {
+  unsigned int *scope;
+  int stream;
+} RNGSTREAM;
+RNGSTREAM rng_StreamBegin(int stream);
+void rng_StreamEnd(RNGSTREAM prev);
+/* the stream rand() draws from now, RNG_NO_STREAM when it is a generator of rand()'s kind */
+int rng_Stream(void);
+
 #endif

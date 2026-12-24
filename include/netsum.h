@@ -12,11 +12,11 @@
                        entry no longer in use; tables: time, c characters, b buildings, obj the objects the
                        buildings' and characters' lists hold, by objId (inBld / inChr their container, parent the
                        object holding them, next the next of their list), o offices, p player records, g the id
-                       counters and the simulation's generator, pos the places of the bodies in the town (inside the
-                       buildings they are each machine's display): the characters' by their index, then the carts'
-                       by objId, the animals' by record, the shared scripts' figures by name, a row of the animals'
-                       and scripts' generators; party the scene parties by record; e the events by their id; m the
-                       markets' stock blocks and goods records; f the fight)
+                       counters, the simulation's generator and the AI's streams, pos the places of the bodies in
+                       the town (inside the buildings they are each machine's display): the characters' by their
+                       index, then the carts' by objId, the animals' by record, the shared scripts' figures by name,
+                       a row of the animals' and scripts' generators; party the scene parties by record; e the
+                       events by their id; m the markets' stock blocks and goods records; f the fight)
 
    tools/netsum_diff.zig compares the logs of the machines of one game (zig build netsum-diff -- <log> <log> ...).
 

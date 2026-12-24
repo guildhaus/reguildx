@@ -44,6 +44,7 @@ extern int ai_EvalStack [73];
 #include "amt.h"
 #include "anm.h"
 #include "cm.h"
+#include "aishared.h" /* the port's counts */
 #include "d3_interface.h"
 #include "d3_tools.h"
 #include "d3_pose.h"
@@ -89,6 +90,7 @@ int ai_ExecuteAction(int i) {
 
   if (p->act != 0 && ai_Actions[p->act].exec != 0 &&
       ai_Actions[p->act].exec(p, &p->arg1, &p->arg2) != 0) {
+    ai_CountAction(p->act); /* the port's counts (aishared.h) */
     ai_BeginNeedBlock(p);
     for (k = 0; k < 4; k++) {
       if (ai_Actions[p->prev].w1[k].k < 14)
@@ -360,6 +362,9 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,
+     phase 3's tools: computed on every machine they would differ) */
+  memset(&m, 0, sizeof(m));
   cm_SendMoneyDelta(p->netId, -s1->arg2);
   m.flags = 1;
   m.type = HE_TALENT_SPIELER;
@@ -536,6 +541,9 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,
+     phase 3's tools: computed on every machine they would differ) */
+  memset(&m, 0, sizeof(m));
   cm_SendMoneyDelta(p->netId, -s1->arg2);
   m.to = p->netId;
   m.fromId = p->netId;
@@ -3300,6 +3308,9 @@ int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
 
   if (s1->kind != 7)
     return 0;
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,
+     phase 3's tools: computed on every machine they would differ) */
+  memset(&m, 0, sizeof(m));
   m.type = HE_SPIONAGE;
   m.flags = 2;
   m.to = p->netId;
@@ -5648,6 +5659,9 @@ int ai_ExecuteApprenticeship(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
 
   if (s1->kind == 7 && s2->kind == 0x17) {
+    /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields
+       (docs/zig-server.md, phase 3's tools: computed on every machine they would differ) */
+    memset(&m, 0, sizeof(m));
     m.to = s1->ref;
     m.flags = 0x12;
     m.apprenticeship.parent = p->netId;
@@ -5739,6 +5753,9 @@ int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   c = gm_FindChar(0);
   if (c == 0)
     return 0;
+  /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,
+     phase 3's tools: computed on every machine they would differ) */
+  memset(&m, 0, sizeof(m));
   m.flags = 0x12;
   m.type = HE_UNI;
   m.to = c->netId;

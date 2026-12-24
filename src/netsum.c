@@ -302,6 +302,11 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "target", c->target);
   /* local: the bits of flags1c8 that one machine sets for itself with no message (NS_CHF_LOCAL) */
   ns_Hex(r, "flags1c8.local", c->flags1c8 & NS_CHF_LOCAL);
+  /* local until shown alike (docs/zig-server.md, phase 3's tools): the body's room, its group (a building's id) and
+     its script's group, which the masters' AI counts its idle workers by; moved by message since step 5c, but an
+     interior's walks and fades take ticks only where it is shown (Open issues) */
+  ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
+  ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
   ns_Local(r, 0);
 }
 
@@ -413,7 +418,12 @@ static void ns_TimeRow(NSROW *r) {
   ns_Int(r, "sec", ai_Time_rec.sec);
 }
 
+static const char *const ns_AiRngNames[AI_PARTS] = {"aiRng.round", "aiRng.chars", "aiRng.masters"};
+static const char *const ns_AiDrawsNames[AI_PARTS] = {"aiDraws.round", "aiDraws.chars", "aiDraws.masters"};
+
 static void ns_GlobRow(NSROW *r) {
+  int k;
+
   /* the id counters: every machine counts the ids alike (B2, src/zig/sim/README.md), so an id one machine makes
      alone shows here */
   ns_Int(r, "nextObjectId", ai_NextObjectId);
@@ -431,6 +441,11 @@ static void ns_GlobRow(NSROW *r) {
   /* the simulation's generator (simrng.zig): every machine draws the same, so it is shared */
   ns_Hex(r, "simRng", simrng_State());
   ns_Uint(r, "simDraws", simrng_Draws());
+  /* the AI's streams (simrng.h), drawn alike on every machine inside the shared regions (aishared.h) */
+  for (k = 0; k < AI_PARTS; k++) {
+    ns_Hex(r, ns_AiRngNames[k], simrng_AiState(k));
+    ns_Uint(r, ns_AiDrawsNames[k], simrng_AiDraws(k));
+  }
   /* the game's tick, which the stamps of the shared records count and a save keeps */
   ns_Uint(r, "gameTick", tb_GameTicks);
   /* the day's weather, which the game reads (sv_RainLevel, sv_SnowLevel): every machine rolls it alike */

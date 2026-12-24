@@ -1,0 +1,213 @@
+/* The tools of phase 3, the AI on every machine: see include/aishared.h. The port's own (docs/zig-server.md, "The
+   tools (step 3.0, before 3a)"). The in-place sends of a shared region are cm.c's (cm_QueueSend), the rules
+   src/zig/aishared.zig's. */
+#include <stdio.h>
+#include <string.h>
+#include "ai.h"
+#include "cm.h"
+#include "main.h"
+#include "netsum.h"
+#include "simrng.h"
+#include "aishared.h"
+
+typedef char ai_HomeSlotsAreThePlayers[AI_HOME_SLOTS == MAIN_NET_PLAYERS_MAX ? 1 : -1];
+
+/* ai_Actions' records (amr.c), the ids an action can have */
+#define AI_ACTION_IDS 0x49
+
+/* ---- the home machine --------------------------------------------------------------------------------------- */
+
+int ai_HomeChars[AI_HOME_SLOTS];
+unsigned int ai_HomesLeft;
+
+void ai_ResetHomes(void) {
+  int k;
+
+  for (k = 0; k < AI_HOME_SLOTS; k++)
+    ai_HomeChars[k] = -1;
+  ai_HomesLeft = 0;
+}
+
+void ai_SetHomeChar(int slot, int netId) {
+  if (slot >= 0 && slot < AI_HOME_SLOTS)
+    ai_HomeChars[slot] = netId;
+}
+
+void ai_HomeLeft(int slot) {
+  if (slot >= 0 && slot < AI_HOME_SLOTS)
+    ai_HomesLeft |= 1u << slot;
+}
+
+static int ai_Players(void) { return ai_NumPlayers != 0 ? ai_NumPlayers : 1; }
+
+/* a worker, foreman or master with a job in a building someone owns runs for the owner (ai_IsLocalWorker,
+   ai_IsLocalJob); a master without a job runs for itself (ai_IsLocalMaster) */
+static int ai_WorksForOwner(const AICHAR *c) {
+  if (c->bld == 0 || c->bld->owner == 0xffff)
+    return 0;
+  if (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN)
+    return 1;
+  return c->kind == AICHAR_MASTER && c->jobId != 0;
+}
+
+/* a human's index from the table, else (a save without it) its netId share: the same on every machine, where the
+   human's kind is not (AICHAR_PLAYER on its own machine only) */
+static int ai_HumanSlot(const AICHAR *h) {
+  int k;
+
+  for (k = 0; k < AI_HOME_SLOTS; k++)
+    if (ai_HomeChars[k] == (int)h->netId)
+      return k;
+  return (int)(h->netId % (unsigned int)ai_Players());
+}
+
+int ai_HomeSlot(const AICHAR *c) {
+  const AICHAR *o = c;
+  int slot;
+
+  if (ai_WorksForOwner(c))
+    o = &ai_Chars[c->bld->owner];
+  slot = AICHAR_IS_HUMAN(o->kind) ? ai_HumanSlot(o) : (int)(o->netId % (unsigned int)ai_Players());
+  return ai_LiveSlot(slot, ai_Players(), ai_HomesLeft);
+}
+
+int ai_IsHome(const AICHAR *c) { return ai_HomeSlot(c) == ai_NetPlayer; }
+
+AICHAR *ai_HomePlayer(const AICHAR *c) {
+  int slot = ai_HomeSlot(c);
+  AICHAR *p, *first = 0;
+  int i;
+
+  if (ai_HomeChars[slot] != -1 && (p = gm_FindChar(ai_HomeChars[slot])) != 0 && AICHAR_IS_HUMAN(p->kind))
+    return p;
+  /* a save without the table: the human whose share the slot is, else the first, in the order of ai_Chars */
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    p = &ai_Chars[i];
+    if (p->id == 0xffff || !AICHAR_IS_HUMAN(p->kind))
+      continue;
+    if ((int)(p->netId % (unsigned int)ai_Players()) == slot)
+      return p;
+    if (first == 0)
+      first = p;
+  }
+  return first;
+}
+
+/* ---- the parts and the shared region ------------------------------------------------------------------------ */
+
+static int ai_CurPart = AI_PART_NONE;
+static int ai_Shared;
+
+int ai_PartBegin(int part) {
+  int prev = ai_CurPart;
+
+  ai_CurPart = part;
+  return prev;
+}
+
+void ai_PartEnd(int prev) { ai_CurPart = prev; }
+
+AISHARED ai_SharedBegin(int part) {
+  AISHARED prev;
+
+  prev.part = ai_CurPart;
+  prev.shared = ai_Shared;
+  simrng_AiBegin(part);
+  prev.rng = rng_StreamBegin(part);
+  ai_CurPart = part;
+  ai_Shared = 1;
+  return prev;
+}
+
+void ai_SharedEnd(AISHARED prev) {
+  if (ai_Shared && !prev.shared)
+    cm_SharedClose();
+  rng_StreamEnd(prev.rng);
+  ai_CurPart = prev.part;
+  ai_Shared = prev.shared;
+}
+
+int ai_InShared(void) { return ai_Shared; }
+
+AISHARED ai_SharedSuspend(void) {
+  AISHARED prev;
+
+  prev.part = ai_CurPart;
+  prev.shared = ai_Shared;
+  prev.rng = rng_StreamBegin(RNG_NO_STREAM);
+  ai_Shared = 0;
+  return prev;
+}
+
+void ai_SharedRefused(const char *what, int type) {
+  if (type >= 0)
+    netsum_Trace("ai: shared region: %s (type 0x%02x)", what, type);
+  else
+    netsum_Trace("ai: shared region: %s", what);
+}
+
+/* ---- the counts --------------------------------------------------------------------------------------------- */
+
+static const char *const ai_PartNames[AI_PARTS] = {"round", "chars", "masters"};
+static unsigned int ai_Sends[AI_PARTS][CMMSG_COUNT];
+static unsigned int ai_Applied[AI_PARTS][CMMSG_COUNT];
+static unsigned int ai_Executed[AI_ACTION_IDS];
+static unsigned int ai_SendsReported, ai_AppliedReported, ai_ExecutedReported;
+
+static void ai_Count(unsigned int table[AI_PARTS][CMMSG_COUNT], int type) {
+  if (ai_CurPart >= 0 && ai_CurPart < AI_PARTS && type >= 0 && type < CMMSG_COUNT)
+    table[ai_CurPart][type]++;
+}
+
+void ai_CountSend(int type) { ai_Count(ai_Sends, type); }
+
+void ai_CountApplied(int type) { ai_Count(ai_Applied, type); }
+
+void ai_CountAction(int act) {
+  if (act >= 0 && act < AI_ACTION_IDS)
+    ai_Executed[act]++;
+}
+
+/* a line's room: per part and type " 0x..:count" (11 characters at most) and the part's name */
+#define AI_REPORT_LEN (64 + AI_PARTS * (16 + CMMSG_COUNT * 12))
+
+/* "<head> round 0x0f:3 0x5a:2 | chars ... | masters ...", when the total changed since the last line */
+static void ai_ReportTable(const char *head, unsigned int table[AI_PARTS][CMMSG_COUNT], unsigned int *reported) {
+  static char buf[AI_REPORT_LEN];
+  unsigned int total = 0;
+  int part, t, n;
+
+  for (part = 0; part < AI_PARTS; part++)
+    for (t = 0; t < CMMSG_COUNT; t++)
+      total += table[part][t];
+  if (total == *reported)
+    return;
+  *reported = total;
+  n = sprintf(buf, "%s", head);
+  for (part = 0; part < AI_PARTS; part++) {
+    n += sprintf(buf + n, "%s %s", part == 0 ? "" : " |", ai_PartNames[part]);
+    for (t = 0; t < CMMSG_COUNT; t++)
+      if (table[part][t] != 0)
+        n += sprintf(buf + n, " 0x%02x:%u", t, table[part][t]);
+  }
+  netsum_Trace("%s", buf);
+}
+
+void ai_ReportCounts(void) {
+  char buf[64 + AI_ACTION_IDS * 12];
+  unsigned int total = 0;
+  int a, n;
+
+  ai_ReportTable("ai: sends:", ai_Sends, &ai_SendsReported);
+  ai_ReportTable("ai: applied in place:", ai_Applied, &ai_AppliedReported);
+  for (a = 0; a < AI_ACTION_IDS; a++)
+    total += ai_Executed[a];
+  if (total == ai_ExecutedReported)
+    return;
+  ai_ExecutedReported = total;
+  n = sprintf(buf, "ai: actions:");
+  for (a = 0; a < AI_ACTION_IDS; a++)
+    if (ai_Executed[a] != 0)
+      n += sprintf(buf + n, " 0x%02x:%u", a, ai_Executed[a]);
+  netsum_Trace("%s", buf);
+}

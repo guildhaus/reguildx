@@ -89,7 +89,8 @@ extern char *
     cm_FieldObject; /* 0xa68d2c, the object of the field block (fields are offsets into it) */
 extern int cm_SplitLenMsg;              /* 0xa68d30, length of cm_SplitMsg */
 extern struct AICHAR *ai_CharacterNeedBlock; /* 0xa68d34 */
-extern unsigned char cm_LongMessage_arr[];      /* 0xa68d40, a joined long message */
+#define CM_LONG_MESSAGE_SIZE 0x400
+extern unsigned char cm_LongMessage_arr[CM_LONG_MESSAGE_SIZE]; /* 0xa68d40, a joined long message */
 extern G17MSG cm_SendRing[CM_SEND_SLOTS];      /* 0xa69140, the send ring */
 extern G17STAT cm_TxStates_tbl[CM_SEND_SLOTS];   /* 0xf31160 */
 extern G17MSG *cm_SendFifo_ptr;            /* 0xf81160, the messages to send */
@@ -232,6 +233,13 @@ int cm_QueueSplit(void);                  /* 0x4c3720 */
 int cm_SplitComplete(G17MSG *m);          /* 0x4c3850 */
 unsigned int cm_JoinSplit(G17MSG *m);     /* 0x4c38e0 */
 int cm_QueueSend(G17MSG *src);            /* 0x4c39c0 */
+/* the port's (aishared.h): the sends from cm_HomeBegin(c) to cm_HomeEnd(what it returned) go on the wire from
+   c's home machine only (ai_IsHome); elsewhere they are left to it, their slots done at once, also inside a shared
+   region. cm_SendFromHome: cm_SendLongMessage so. cm_SharedClose: a region's end refuses a group left open */
+int cm_HomeBegin(const struct AICHAR *c);
+void cm_HomeEnd(int prev);
+int cm_SendFromHome(const struct AICHAR *c, struct AIMSG *msg);
+void cm_SharedClose(void);
 int cm_GetSlotState(int h);               /* 0x4c3ae0 */
 void *cm_GetSlotValue(int h);             /* 0x4c3b10 */
 void cm_BeginSendGroup(void);             /* 0x4c3b30 */

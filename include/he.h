@@ -144,6 +144,9 @@ void he_NoticeAll(int except, int from, char *text, int tflags, int news,
 #define HE_NEWS_OFFICE 0x5fd
 void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
                             int a7, char *jump, char *text2);
+/* the port's: he_MessageBoxQuickjump as a local output, as he_Notice (he.c) */
+int he_NoticeQuickjump(int pid, int from, char *text, int tflags, int news, int obj, int obj2, char *jump,
+                       char *text2);
 
 struct AIJOB *he_CreateEvent(struct AIMSG *msg);
 void he_FreeEvent(struct AIJOB *r);

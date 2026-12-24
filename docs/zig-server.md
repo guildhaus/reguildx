@@ -605,6 +605,85 @@ Local reads that would make every machine's AI differ:
 Player-visible: none but the alchemist's walk numbers (another seed). Test: the default check (the AI's send counts
 as before), the single player record and replay.
 
+Done (2026-12-24). Every tool is there and tested; no part of the AI runs in a region yet, and the gates are as they
+were (a part's gate goes in the step that moves it). include/aishared.h has the whole of it:
+- **The home** (src/aishared.c): `ai_HomeSlot(c)`, `ai_IsHome(c)`, `ai_HomePlayer(c)`. A worker, foreman, or a
+  master with a job, in an owned building runs for the owner; a human is at his player index, everyone else at the
+  netId share. The remap (src/zig/aishared.zig `liveSlot`, `ai_LiveSlot`): a departed index falls to the first one
+  still playing. The human's index comes from the table `ai_HomeChars` (each player index's human, by netId), which
+  cm.c's named character creation fills by its message's sender on every machine, and which RGXSTAT1 keeps. A save
+  without it takes the netId share instead, alike on every machine. The departed indexes are `ai_HomesLeft`, from
+  CMSYS_PLAYER_LEFT's sender.
+  The code differed from the plan here: a relayed message's sender was the session's connection slot, not the
+  player index the gates share by (CMSYS_NET_PLAYER's, which closes the gaps of the lobby's leavers). So the session
+  now relays a game's messages with the player index as their sender (session.zig `Conn.index`; test "the player
+  indexes close the gap ...").
+  The old gates stay: they are not one rule. ai_IsLocalMaster goes by the character's own netId, ai_IsLocalWorker
+  by the owner's share even for a human owner, and ai_CanAct by the human's own kind. Making them `ai_IsHome` now
+  would move work between machines.
+- **The region** (aishared.c `ai_SharedBegin(part)` / `ai_SharedEnd`, cm.c `cm_SendShared`):
+  - The draws: rng.c `rng_StreamBegin`. rand() takes 15 bits, util_Random(n) PCG's below-n, util_RandomF [0, 1),
+    all from the part's stream. srand still seeds the thread's own generator; a scope begun inside it (the animals,
+    the scripts) takes rand() over.
+  - A send's class comes from aishared.zig `sendClass`, a switch over every message type.
+  - Applied in place (`cm_RunHere`): the handler runs with s 0, sender CM_SENDER_SERVER and idx unsequenced. Its
+    long message goes into cm_LongMessage_arr, the queries' cursors are kept (gm_SaveQueries), and the region is
+    suspended (the thread's rand(); the handler's own sends go on the wire, as on arrival).
+  - The slots: each send takes a sequence number with its final state at once (`cm_TakeSlot`), so cm_GetSlotState,
+    the group's state and cm_AwaitSent read it as an echo's. A slot's value (cm_GetSlotValue: a creation's, a
+    hire's) is not set by a handler run with s 0; the step that moves a creation or hire into a region (3c) gives
+    it.
+  - A group is held (64 messages at most) and checked whole at its end. A class c send, a session message, a group
+    left open at the region's end and a wait for an answer are refused and traced "ai: shared region: ...". netsim
+    fails a run on such a line (reportAi).
+  - `cm_HomeBegin(c)` / `cm_HomeEnd` and `cm_SendFromHome(c, msg)`: the sends between them go from c's home only.
+    Elsewhere their slots are done at once, and a region does not take them.
+- **The streams** (simrng.zig `AiStreams`, simrng.h `simrng_Ai*`, decision 2 (b)): three PCG32 streams (sequence
+  "RGXA" + the part). Each is seeded at its first `ai_SharedBegin` from the simulation generator's state, read and
+  not drawn, and unseeded by simrng_Seed. They are appended to RGXSTAT1 with the homes; a block of the first version
+  loads with the streams unseeded and the homes unknown. netsum's glob row has them in the total (`aiRng.<part>`,
+  `aiDraws.<part>`; 0 while unseeded).
+- **The fixes:**
+  - The nine AIMSG records are cleared before they are filled.
+  - ahm_ShufflePlayers' seed is `simrng_State()`, read and not drawn. It is called from main_EndRound's ahm_FillSteps
+    and also once at the start (ahm_LoadPrototypes).
+  - Found on the way: cm_SendLongMessage fell off its end, and the callers that keep its slot (lc.c, he_b.c,
+    cabinet.c, grave.c) got whatever eax held. It returns cm_QueueSend's slot now.
+- **Instruments:**
+  - netsum's character row: `~room` and `~scriptRoom` (the body's group and script group), local. `~job` was there
+    already.
+  - The counts:
+    - The parts: `ai_PartBegin` is set around ai_RunMasterEvaluation's loop and ai_UpdateCharacters (cm_ExTime),
+      main_RundenBeginn's loop and main_EndRound's renovations.
+    - What is counted: the sends in cm_QueueSend, those applied in place, and the actions in ai_ExecuteAction.
+    - Traced once a game hour and at the day end (netrec.c), printed by netsim per player.
+- **The Quickjump notice:** he.c `he_NoticeQuickjump`, built by he_QuickjumpMessage as he_MessageBoxQuickjump is.
+  Nothing calls it yet (3c's news).
+
+Tests: simrng.zig (a stream seeded at its first use without a draw, the streams apart, rand's 15 bits),
+simrng_c.zig (the C layer saved and set again, a seed unseeds; simrng.h's AI_PARTS), aishared.zig (the remap, the
+classes), aishared_c.zig (aishared.h's numbers), session.zig (the indexes), netsim.zig (the trace's counts and
+detector lines).
+
+Runs:
+- The default check: the logs agree for 2868 minutes, no desync, the server relayed every message, scripts 94/94 and
+  49/49, no detector line.
+- The rooms: compared across the two detail files minute by minute, `room` and `scriptRoom` agree for every
+  character in all 2868 minutes, so 3e's prerequisite holds in this run. `job` differs, as expected: the event a
+  worker works in is one machine's.
+- The AI's sends over the run, player 0 / player 1:
+  - the masters' 0x14 RemoveGoods: 63393 / 6948;
+  - the masters' 0x17 FieldValues: 116467 / 26523;
+  - the character pass' 0x18 need blocks: 612 / 618;
+  - 0x1c long messages: 963 and 172 / 115 and 198.
+  They are most of a minute's traffic.
+- The actions exercised: 24 ids (0x04, 0x05, 0x08, 0x0a to 0x0e, 0x11, 0x13, 0x17 to 0x1e, 0x24, 0x25, 0x27 to 0x2d,
+  0x35, 0x3e, 0x45).
+- `--solo --record` (sp.txt, 1500 minutes, through a day end) and its replay: the logs agree (1509 minutes).
+  `--solo --load QUICKSAVE` loads the new block.
+- A local experiment, not kept: main_RundenBeginn's loop in a region (single player, where it runs for every
+  character). Its 147 money deltas were applied in place, there was no detector line, and the replay agreed.
+
 #### The steps
 
 Each step: the part runs in a shared region on every machine (its draws on its stream, its class (a) and (b) sends in
@@ -757,7 +836,9 @@ history. Each names where it is and the phase that resolves it.
   recurrence now names the object and field (netsum's table obj). Then phase 3 (the AI on every machine), if it is
   the host's AI.
 - **Interior re-entry tick** (step 5c): interior walks and fades take ticks only where the interior is loaded, so a
-  character may come back to the town at another tick on a machine that shows that interior. Phase 5.
+  character may come back to the town at another tick on a machine that shows that interior. The scripted run of
+  phase 3's tools found the rooms alike all through (netsum's `~room`, `~scriptRoom`), so 3e need not wait for it
+  unless a run shows them apart. Phase 5.
 - **A network load desyncs** (Foundations, the network load test): each machine loads its own save, whose events'
   copies (active and passive, kind 0x0f) differ, and two townspeople walked apart from the second minute of a year 0
   load; a year 2 load kept the total but for 7 bodies' yaw, 2 pi apart. Its minute runs again from its first tick
@@ -825,6 +906,17 @@ history. Each names where it is and the phase that resolves it.
   on two machines. Phase 4 (the one-machine events).
 - **netsum's `sel` labelled local**: ai_GrowNeeds writes it on every machine (cm_ExTime), so it is shared; into the
   total with phase 3's choice (3c).
+- **A departure the games do not hear of** (phase 3's tools): `ai_HomesLeft` comes from CMSYS_PLAYER_LEFT, which a
+  game sends when its player quits. A connection lost in the game gets none: the session makes a LEAVE in the lobby
+  only. Until the session makes a CMSYS_PLAYER_LEFT for it ("A player who leaves", above), a lost player's index
+  stays a home and its class c sends go from nobody. Needed before a part's home sends matter, at 3c; the `--leave`
+  test after 3e.
+- **A slot's value of an in-place creation** (phase 3's tools): a handler run in place has s 0, so a creation's or
+  hire's record is not the slot's value (cm_GetSlotValue 0). 3c, when the foreman hire moves (the record from
+  cm_LastCharId, or the handler's own s for the region).
+- **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it
+  reads the rest of it. They agree while the players come back with the indexes of the saved game. Phase 4's one
+  save.
 - **The D3D full screen** (step 6): a game in full screen elsewhere on the machine keeps netsim's games from getting a
   Direct3D device. Postponed by the user.
 
@@ -840,7 +932,8 @@ history. Each names where it is and the phase that resolves it.
    - the start flags and the ready gate
    - the SYNC barrier, ticks, speed, and the day end with its master
    - group holding
-   - the relay: the sender's echo keeps `idx`, the others get `idx = -1`, and `sender` is the slot
+   - the relay: the sender's echo keeps `idx`, the others get `idx = -1`, and `sender` is the slot (in the game the
+     player index since phase 3's tools)
    - drop events
 
    Each rule gets a unit test. The core is written so a later single-player orderer (above) can use it.
