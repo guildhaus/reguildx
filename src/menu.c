@@ -843,7 +843,7 @@ int ai_SaveNameWindow(int *image) {
             (d2_HitWindow != -1 && d2_Objs_ptr[d2_WinsTbl[d2_HitWindow].parent].win ==
                                        &d2_WinsTbl[slots[i].win])) {
           exists = 0;
-          sprintf(path, "Gamedata\\network\\%s.SAV", slots[i].req.name);
+          main_NetSavePath(path, slots[i].req.name, "SAV");
           if (vfs_FindFile(path, vfs_Root, &found) != 0)
             exists = 1;
           d2_EnableObject(slots[i].obj, 0);

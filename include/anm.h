@@ -61,6 +61,12 @@ void anm_RngEnd(unsigned int *prev);
 /* the port's: the animals' generator state and clock (the checksum log, netsum.c) */
 unsigned int anm_RngState(void);
 unsigned int anm_ClockValue(void);
+/* the port's: the animals' generator, clock and last spawn, for a save game (ls.c); the animals are not saved */
+typedef struct ANMSTATE {
+  unsigned int rng, seeded, clock, lastSpawn;
+} ANMSTATE;
+void anm_GetState(ANMSTATE *s);
+void anm_SetState(const ANMSTATE *s);
 int ch_QueueAnim(struct CHARACTER *ch, char *name, int n); /* 0x4057a0, ch.c */
 char d3_GetHeightAt(struct D3SM *h, struct D3VECTOR *pos, int *px, int *pz,
                     float *py);         /* 0x45f170, ch.h: D3SM *, D3VECTOR * */

@@ -39,6 +39,8 @@ int ls_Read(void *buf, int size, int count, struct VFSFILE *f); /* 0x51c920 */
 int ls_LoadGame(
     char *name,
     int kind); /* 0x51c950, kind is not read (main passes 1 / 2, f3init 5) */
+/* the port's: ls_LoadGame of a save game in memory (a replay's recorded save, netrec.h) */
+int ls_LoadGameMemory(unsigned char *data, unsigned int size);
 int ls_ReadSaveHeader(struct VFSFILE *f, LSHDR *h);    /* 0x51cee0 */
 int ls_LoadScene(struct VFSFILE *f);                   /* 0x51d2d0 */
 int ls_ReadObjects(struct VFSFILE *f);                 /* 0x51d3d0 */

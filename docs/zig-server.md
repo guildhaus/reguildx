@@ -346,7 +346,28 @@ The phases after the order above, in this order (decided 2026-12-24):
      games on one PC, so it cannot show that two CPUs agree. What would: the test player's run recorded on one PC
      and replayed with netreplay on a PC of another CPU maker or Windows version (Tests), and the dmath tests' pinned
      bits run there.
-   - Single player's start seeds in the message stream, and a single player record and replay test.
+   - Single player's start seeds in the message stream, and a single player record and replay test. Done:
+     - The seed: init_SetupNewGame sends it through the session as `CMSYS_GAME_SEED` (cm_types.h; the session relays
+       it as any sys message) and seeds rand() and the simulation's generator when it comes back (cm.c), where it
+       seeded both from timeGetTime() before. The value is SEED='s or netrec_Clock()'s (the clock a replay gives
+       alike). Nothing else of a single player start reads the clock: ai_RandomSeed is reseeded from netrec_Clock at
+       each use, anm_Rng from the simulation's generator.
+     - The recording (netrec.h, version 3) holds what a start takes outside the messages: the player's profile
+       (init_PlayerProfileData), the city and the difficulty (netrec_SoloStart, from main_GameLoop), and a loaded
+       game's save, its bytes (the file can change after the recording). A replay of a single player recording
+       starts as DIRECTSTART or DIRECTLOAD did, with the recorded game flags, connects to the recording in place of
+       its session (net.c net_ConnectSolo), and loads the recorded save from memory (ls.c ls_LoadGameMemory,
+       vfs_MemOpen). netreplay names the recording's role "single player".
+     - netsim `--solo`: one copy (DIRECTSTART, or DIRECTLOAD=NAME with `--load NAME`), with every check but the logs'
+       comparison (one log); `--record` records it, `zig build netreplay -- netrec-p0.rec` replays it. The test
+       player's single player QUICKSAVE counts as done (its save is written when ai_Quicksave returns), so
+       tests/testplay/sp.txt is checked by netsim now.
+     Player-visible: none (the seed comes back before the town is built, as it came from the clock before).
+     Measured: sp.txt for 200 minutes recorded (`--solo --record`, 11 s) and replayed: faithful, the logs agree (239
+     minutes). A game started without SEED= (its seed from the clock), recorded and replayed: faithful, the logs agree
+     for 1048 minutes, through a day end. A loaded game's recording is not replayed exactly: two replays of it differ
+     from it and from each other by one position step (1/64 unit) of one or two bodies from its second minute (Open
+     issues, a loaded game's start).
    - An unpaced jitter mode for netsim, to replace most paced runs (Tests, below). Done: the test word
      `JITTER=<seed>` (include/netrec.h; netsim `--jitter K=SEED`, repeatable, refused with a paced run): an `UNPACED`
      game's frames inside the turns take 1 to `TB_FRAME_TICKS` ticks each, at most what the turn has left, by a
@@ -377,8 +398,43 @@ The phases after the order above, in this order (decided 2026-12-24):
      Measured: the scripted run with `--jitter 0=1 --jitter 1=2` agrees (2853 minutes, every message relayed, no
      desync in the games, 94 + 49 lines as expected, no detector site), 1 min 37 s (the plain unpaced run: 2 min 15 s,
      the dmath note above; a frame of several ticks costs one frame's overhead).
-   - Saves keep the shared generators' state and the tick's position in the minute.
-   - A netsim test word for a network load.
+   - Saves keep the shared generators' state and the tick's position in the minute. Done:
+     - ls.c's block after the tick ("RGXSTAT1", its length first: a later version appends, an older reader skips
+       what it does not know; a save without it loads as before, the simulation's generator from seed 0): the
+       simulation's generator (simrng_Get / simrng_Set, state, stream and draws), rand()'s state (rng_State, cheap:
+       one word; each machine's own until the AI runs everywhere, so a network game's machines restore their own),
+       the missions' generator ai_nSeedMission, the animals' generator and clocks (anm.c anm_GetState / SetState) and
+       single player's place in its minute. Not in it: the presentation's generator; the shared scripts' generators
+       (the scripts are not saved, they start again after a load); the fight's (a fight is never saved).
+     - The place in the minute: single player's session tells each running turn the minute's clock units before it
+       and per tick (`CMSYS_TURN_UNITS`, `CMSYS_TURN_SECONDS`); netrec_MinuteUnits counts the ticks taken of the last
+       one, the save keeps it, the loaded game sends it with its `CMSYS_CLOCK` (`CMSYS_CLOCK_UNITS`) and the session's
+       clock starts there (session.zig `Solo.resume_units`), so the loaded game no longer runs the saved minute's
+       ticks again. A network game's place stays 0 (its server's turns carry no units): a network load runs the
+       saved minute from its first tick, as before (Open issues).
+     Player-visible: a loaded single player game goes on from the tick it was saved at (before: up to a game minute
+     again); its draws go on as the saved game's would have.
+     Measured, single player (SEED=5, sp.txt's QUICKSAVE at 10:00, saved 1 tick into the minute): the continued run
+     and the loaded one (`--solo --load QUICKSAVE`) have the same clock and characters at 10:01 (time and chars
+     sums equal) and the generator's draws restored (145 at the save, 145 at the load); the loaded game's tick is
+     one ahead (14093 / 14092: one idle turn while its town syncs before the clock starts). What differs, and why:
+     the original's save leaves out the markets' daily statistics and offers (mkt), the transports' travel30 and
+     building 29's data[0..1] (bld), the scene objects' list order (objFirst, obj), and every walk restarts at a load
+     (pos at 10:01, chars from 10:02); the animals and the shared scripts start again. Open issues.
+   - A netsim test word for a network load. Done: `zig build netsim -- --load NAME` starts the host with
+     HOSTLOAD=NAME (main.c main_SetupHostSaved, the host's half of the menu's main_JoinNetworkGame, out of it) and
+     the clients with IP=, whose main_FindDirectGame now takes a saved game's record and joins it as the menu's
+     search does (main_JoinSaved, out of main_SearchNetworkGame: GAME_NETSAVED, the save's name, the joined character
+     from this machine's save). Every network copy of netsim gets SAVETAG=P<k>: its network saves are
+     Gamedata\network\<name>-P<k>.SAV / .SRV (main_NetSavePath, every place that names one), so that the copies on
+     one PC keep their own (each machine's .SAV holds its own player and its events' copies). A first network run
+     whose test player saves (QUICKSAVE) writes them. init_JoinNetworkGame's seed 0 is overridden by the saved state.
+     Player-visible: none (SAVETAG= and HOSTLOAD= are test words; without SAVETAG the names are the original's).
+     Measured: the run works (lobby, the .SRV sent, both games loaded at the saved tick with the same generator
+     draws), and shows that a network load desyncs: Open issues (a network load). The scripted run's QUICKSAVE (year
+     2 15:40) loaded for 62 minutes: everything in the total agrees but the yaw of 7 bodies, 2 pi apart (the same
+     angle, another representation). A quicksave of year 0 08:00 loaded: two townspeople (characters 31, 32, kind
+     0) walk apart from 08:02 (about 1000 units a minute), the events' copies (kind 0x0f) differ from the load on.
 3. **The AI on every machine.** Its loop runs on every machine already, at the same message point: the local gates
    go, each subsystem gets its shared generator, and the AI applies its decisions in place instead of sending them.
 4. **Events without active copies.** The one-machine events and the decisions of he_RunQuickList and
@@ -423,11 +479,24 @@ history. Each names where it is and the phase that resolves it.
   the host's AI.
 - **Interior re-entry tick** (step 5c): interior walks and fades take ticks only where the interior is loaded, so a
   character may come back to the town at another tick on a machine that shows that interior. Phase 5.
-- **The minute's tick position not saved** (step 8): a load runs the save's minute from its first tick. Foundations.
-- **Generators not saved** (step 8): the shared generator's state and rand() are not in the save; a network load
-  seeds the shared generator 0 (f3init.c init_JoinNetworkGame), so a loaded game draws otherwise than the continued
-  one. Foundations (rand() goes with the end state).
-- **No network load test** (step 8): netsim cannot start a network game from a save. Foundations (the test word).
+- **A network load desyncs** (Foundations, the network load test): each machine loads its own save, whose events'
+  copies (active and passive, kind 0x0f) differ, and two townspeople walked apart from the second minute of a year 0
+  load; a year 2 load kept the total but for 7 bodies' yaw, 2 pi apart. Its minute runs again from its first tick
+  (the server's turns carry no place in the minute). Rand() is each machine's own (saved per machine). Phase 4 (no
+  active copies), then one save for every machine.
+- **What a save leaves out** (Foundations, complete saves): the markets' daily statistics and offers, the
+  transports' travel30, some building data, the scene objects' list order and every walk's plan (a load restarts
+  the walks), the animals and the shared scripts. A loaded single player game agrees with the continued one in the
+  clock and the characters at its first minute and parts from the second; it also runs one idle tick more while its
+  town syncs. Options: (a) append them to the state block one by one, each checked by the continue-against-load
+  comparison (recommended, after phase 4 shrinks the events' part); (b) leave the original's format: a load is a
+  new start from the saved state, as in the original.
+- **A loaded game's start** (Foundations, record and replay): the replay of a loaded single player game parts from
+  its recording, and from another replay, by a position step of one or two bodies from its second minute; a new
+  game's replays are exact. Likely a frame outside the turns that moves the restored walks by its own time while the
+  town is set up (netsum.c's positions note). Not traced. Foundations.
+- **A network loaded game is not replayed** (netrec.h): a replay starts a network game as a new one (GAME_NEW), and
+  the recording does not hold the machine's save. As single player's: the save's bytes in the recording.
 - **A lost connection without `CMSYS_PLAYER_LEFT`** (step 6b): its host's parties belong to nobody until the leave is
   known. Phase 5 (the parties on every machine).
 - **A save between a party's run and its end** (step 6b): the record is kept and a load asks its owner again (`state`
@@ -441,8 +510,6 @@ history. Each names where it is and the phase that resolves it.
 - **`GAME_SOLO` rules that exist only for the split authority**: cm.c cm_MakeLongMessageEvent (~3393: which machine
   makes an event), cmfight.c cm_EndFightScene (~2148: who takes a fight's health), main.c main_RundenBeginn (~3370:
   whose characters' round begins). They go with phases 3 to 5.
-- **Single player record and replay** (the in-process transport): a new game seeds itself (init_SetupNewGame's
-  `srand(timeGetTime())`), so a replay lacks its seeds. Foundations.
 - **Local decisions sent from one machine** (steps 4a, 4d, 5c): the transport legs (`he_TransportStadtStadt`'s rand(),
   the active copy's), an event's characters idling (he_CharacterBehavior, the active copy's draws), a character's
   room moves by `sv_SendToGroup` from the one-machine events, `sv_IsAtDoor`'s position decisions, seam C's
@@ -461,8 +528,9 @@ history. Each names where it is and the phase that resolves it.
   (the fight part with its party id), compared by the session among the games that send one for the same party,
   would check it in every game before phase 5. Decision pending.
 - **After a desync the games play on apart** (hardening, the desync check): the check warns, nothing resyncs. A
-  resync (the host's state sent to the others, as a network load) needs the network load and the saved generators
-  (Foundations); until then a desync is for the players to notice and the traces to show. Decision pending.
+  resync (the host's state sent to the others, as a network load) needs a network load that agrees (it has the
+  test word and the saved generators now, not yet the agreement: above); until then a desync is for the players to
+  notice and the traces to show. Decision pending.
 - **Deterministic math, its gaps** (Foundations): the build checks the exe's imports (tools/mathimports.zig, option
   (a), done), so no call reaches the runtime's math DLL. Left: a rounding function that the link takes from zig's
   compiler_rt (static: a Zig unit's @sin outside cmd/, or C's `(sin)(` escape) is musl's code and the same on every
@@ -702,10 +770,10 @@ agrees in three runs (2846 to 2861 minutes, every message relayed, 89 + 37 lines
   unpaced and paced turns, the frame's cap and the catch-up, the pause's idle turns, the advance's speed, the day end
   at 23:00 and the night, the tutorial past 23:00, a later own time and `CMSYS_CLOCK`). AUTOPLAY now pages through the
   year end's history dialog (hst.c, the port's), which waited for a click.
-- **Record and replay**: NETRECORD should record single player as it records a network client (the session's
-  messages, the turns; not tried). A replay needs the start too: a new game seeds itself (init_SetupNewGame's
-  `srand(timeGetTime())`, `GAME_SOLO`), so it is not recorded; a replay of a single player game wants those seeds
-  (or the loaded save) in the recording. Not done.
+- **Record and replay**: NETRECORD records single player as it records a network client (the session's messages,
+  the turns), and the recording holds the start: the seed travels as `CMSYS_GAME_SEED` (Foundations, below), the
+  player's profile, city and difficulty and a loaded game's save bytes are in the file (netrec.h, version 3). Done
+  in the Foundations; netsim `--solo` runs it unattended.
 - Player-visible against the stopgap: the year end's history dialog shows, as on the old path (the stopgap's turns
   skipped it; not traced why); a worker sent into a room moves by message
   with its fades (sv_SendToGroup), as in a network game; the protection answer is due at its minute, not at once;
@@ -1425,7 +1493,7 @@ minute (the start makes other ids).
    reads it whole (the scripts in the archives not checked). Resolved in the hardening: evt_Clock reads tb_GameTicks.
    Not kept by a save (left): the minute's tick position (a loaded game runs the save's minute from its first tick, at
    most a game minute again), the shared generator's state and rand() (the draws after a load differ from the
-   continued game's, as in the original). These and the network load test: Open issues (above).
+   continued game's, as in the original). Resolved in the Foundations (above), with the network load test.
    Player-visible: after a load the reaper flies on from where it was; a fire's voice is heard after a load; a
    construction's builders come back after a load. Measured: single player (the test words of item 7, TIMESCALE=10),
    with a reaper posted at 07:00 for the test (not kept): the quicksave at 10:00 holds tick 10284; the loaded game
@@ -1433,9 +1501,7 @@ minute (the start makes other ids).
    (positions equal at 10285, 10293, 10301); a save of the original's format (GILDE_SAVEGAME_2) loads and runs. The
    scripted network run agrees (2847 minutes, gameTick in the total, every message relayed, 89 + 37 lines as
    expected, no detector site); no paced run (the ticks a frame takes are unchanged).
-   Left: netsim cannot load a save (no network load check): it would need a test word that starts a network game from
-   a saved game (GAME_NETSAVED, init_JoinNetworkGame with the save's name) on every player, after a first run whose
-   test player saves (options.c ai_SaveNetworkGame writes every machine's .SAV).
+   Left: netsim cannot load a save (no network load check). Resolved in the Foundations: `netsim --load NAME`.
 
 Done when, within a paced run whose machines draw at different frame rates, the netsum logs agree, positions
 included (pos is in the total since step 5c). Reached for the runs above; the phases after the order (the end state,

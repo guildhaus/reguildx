@@ -1011,48 +1011,48 @@ int main_HostNetworkGame(void) {
   d2_ShowPicture(0x797);
   return 0;
 }
-/* 0x532a70, joins a saved network game: asks for the game (ai_JoinGameWindow), opens "gamedata/network/<name>.SAV" (vfs_Tfopen, "rb"), reads its header (ls_ReadSaveHeader) and fills
-   the network game record ls_stPathSave.net (its save name and party table) and cm_GameNet from it, the host 127.0.0.1, the network flags 0x50 and the joined character cm_JoinChar
-   (version >= 0x10054: the second text and two more fields); returns 1 on success */
-
-int main_JoinNetworkGame(void) {
+/* the port's, main_JoinNetworkGame's host setup of the saved game main_NetSaveName_str (out of it, for HOSTLOAD= on
+   the command line, which skips the dialog); returns 0 when this machine has no such save */
+static int main_SetupHostSaved(void) {
   LSHDR hdr;
   char path[260];
   VFSFILE *f;
 
-  if (ai_JoinGameWindow() != 0) {
-    sprintf(path, "gamedata/network/%s.SAV", main_NetSaveName_str);
-    f = vfs_Tfopen(path, "rb", vfs_Root);
-    if (f != 0) {
-      ls_ReadSaveHeader(f, &hdr);
-      ai_NumPlayers = hdr.players;
-      strcpy(main_NetHost, "127.0.0.1");
-      ai_GameFlags |= (GAME_HOST | GAME_NETSAVED);
-      ls_stPathSave.net.players = hdr.players;
-      ls_stPathSave.net.size = NETHDR_SIZE;
-      ls_stPathSave.net.type = NETHDR_TYPE;
-      ls_stPathSave.net.version = NETHDR_SAVED;
-      ls_stPathSave.net.port = ls_stPathSave.port;
-      strcpy(ls_stPathSave.net.name, hdr.player);
-      strcpy(ls_stPathSave.net.save, main_NetSaveName_str);
-      memcpy(ls_stPathSave.net.party, hdr.party, sizeof(hdr.party));
-      memcpy(&cm_GameNet.info.game, &ls_stPathSave.net, sizeof(NETHDR));
-      memset(&cm_JoinChar, 0, sizeof(CMJOIN));
-      cm_JoinChar.char164 = hdr.char164;
-      cm_GameNet.flags = UDP_GAME_SAVED;
-      cm_JoinChar.char09 = hdr.char09;
-      strcpy(cm_JoinChar.text1, hdr.charText1);
-      if (hdr.version >= 0x10054) {
-        strcpy(cm_JoinChar.text2, hdr.charText2);
-        cm_JoinChar.char0c = hdr.char0c;
-        cm_JoinChar.char54 = hdr.char54;
-      }
-      vfs_fclose(f);
-      return 1;
-    }
+  main_NetSavePath(path, main_NetSaveName_str, "SAV");
+  f = vfs_Tfopen(path, "rb", vfs_Root);
+  if (f == 0)
+    return 0;
+  ls_ReadSaveHeader(f, &hdr);
+  ai_NumPlayers = hdr.players;
+  strcpy(main_NetHost, "127.0.0.1");
+  ai_GameFlags |= (GAME_HOST | GAME_NETSAVED);
+  ls_stPathSave.net.players = hdr.players;
+  ls_stPathSave.net.size = NETHDR_SIZE;
+  ls_stPathSave.net.type = NETHDR_TYPE;
+  ls_stPathSave.net.version = NETHDR_SAVED;
+  ls_stPathSave.net.port = ls_stPathSave.port;
+  strcpy(ls_stPathSave.net.name, hdr.player);
+  strcpy(ls_stPathSave.net.save, main_NetSaveName_str);
+  memcpy(ls_stPathSave.net.party, hdr.party, sizeof(hdr.party));
+  memcpy(&cm_GameNet.info.game, &ls_stPathSave.net, sizeof(NETHDR));
+  memset(&cm_JoinChar, 0, sizeof(CMJOIN));
+  cm_JoinChar.char164 = hdr.char164;
+  cm_GameNet.flags = UDP_GAME_SAVED;
+  cm_JoinChar.char09 = hdr.char09;
+  strcpy(cm_JoinChar.text1, hdr.charText1);
+  if (hdr.version >= 0x10054) {
+    strcpy(cm_JoinChar.text2, hdr.charText2);
+    cm_JoinChar.char0c = hdr.char0c;
+    cm_JoinChar.char54 = hdr.char54;
   }
-  return 0;
+  vfs_fclose(f);
+  return 1;
 }
+
+/* 0x532a70, joins a saved network game: asks for the game (ai_JoinGameWindow), opens "gamedata/network/<name>.SAV" (vfs_Tfopen, "rb"), reads its header (ls_ReadSaveHeader) and fills
+   the network game record ls_stPathSave.net (its save name and party table) and cm_GameNet from it, the host 127.0.0.1, the network flags 0x50 and the joined character cm_JoinChar
+   (version >= 0x10054: the second text and two more fields); returns 1 on success */
+int main_JoinNetworkGame(void) { return ai_JoinGameWindow() != 0 && main_SetupHostSaved(); }
 /* 0x532c30, the "Menu\CHOOSENETWORK_IP" dialog: asks for the host address (the INI value [Network] Host, default 127.0.0.1), stores the entered address in 0x75e1c0 and in the INI file 0x75e480; returns 1 when
    confirmed */
 
@@ -1108,6 +1108,34 @@ int main_EnterHostAddress(void) {
    character cm_JoinChar from the save's header (as main_JoinNetworkGame); btn[2] opens main_EnterHostAddress.
    Returns 1 when a game was chosen. */
 int d2_RemoveWindowObjects();
+/* the port's, main_SearchNetworkGame's join of the saved game rec (out of it, for main_FindDirectGame too): the
+   city, the save name, GAME_NETSAVED and the joined character cm_JoinChar from this machine's own save's header */
+static void main_JoinSaved(const UDPSERVER *rec) {
+  LSHDR joined;
+  char path[260];
+  VFSFILE *fp;
+
+  strcpy(ai_CityName, rec->info.game.name);
+  strcpy(main_NetSaveName_str, rec->info.game.save);
+  strcpy(ls_stPathSave.net.save, rec->info.game.save);
+  ai_GameFlags |= GAME_NETSAVED;
+  main_NetSavePath(path, main_NetSaveName_str, "SAV");
+  memset(&joined, 0, sizeof(LSHDR));
+  fp = vfs_Tfopen(path, "rb", vfs_Root);
+  if (fp != 0) {
+    ls_ReadSaveHeader(fp, &joined);
+    vfs_fclose(fp);
+  }
+  memset(&cm_JoinChar, 0, sizeof(CMJOIN));
+  cm_JoinChar.char164 = joined.char164;
+  cm_JoinChar.char09 = joined.char09;
+  strcpy(cm_JoinChar.text1, joined.charText1);
+  if (joined.version >= 0x10054) {
+    strcpy(cm_JoinChar.text2, joined.charText2);
+    cm_JoinChar.char0c = joined.char0c;
+    cm_JoinChar.char54 = joined.char54;
+  }
+}
 
 /* 0x532da0, the network game search window "Menu\SEARCH_NETWORK": every 1.5 s (the clock d3_Time) or on the
    refresh button (btn[1]) it scans the LAN (udp_FindServers, port 12345, 3 s, up to 8 hosts) under the message
@@ -1119,13 +1147,11 @@ int d2_RemoveWindowObjects();
    character cm_JoinChar from the save's header (as main_JoinNetworkGame); btn[2] opens main_EnterHostAddress.
    Returns 1 when a game was chosen. */
 int main_SearchNetworkGame(int saved) {
-  LSHDR joined; /* the header of the chosen saved game */
   char name[0x80];
   char key[0x80];
   LSHDR hdr;     /* the header of a listed saved game */
   int ent[8][3]; /* per host: its picture object, its text window */
   char path[260];
-  char path2[260];
   UDPSERVER recs[8];
   VFSFILE *fp;
   unsigned ts;
@@ -1172,7 +1198,7 @@ int main_SearchNetworkGame(int saved) {
           if (recs[i].flags == UDP_GAME_NEW) {
             strcpy(name, recs[i].info.game.name);
           } else {
-            sprintf(path, "Gamedata\\network\\%s.SAV", recs[i].info.game.save);
+            main_NetSavePath(path, recs[i].info.game.save, "SAV");
             fp = vfs_Tfopen(path, "rb", vfs_Root);
             if (fp != 0) {
               ok = 1;
@@ -1233,26 +1259,7 @@ int main_SearchNetworkGame(int saved) {
             ret = 1;
             memcpy(&cm_GameNet, &recs[sel], sizeof(cm_GameNet));
             if (saved != 0 && recs[sel].flags == UDP_GAME_SAVED) {
-              strcpy(ai_CityName, recs[sel].info.game.name);
-              strcpy(main_NetSaveName_str, recs[sel].info.game.save);
-              strcpy(ls_stPathSave.net.save, recs[sel].info.game.save);
-              ai_GameFlags |= GAME_NETSAVED;
-              sprintf(path2, "Gamedata\\network\\%s.SAV", main_NetSaveName_str);
-              memset(&joined, 0, sizeof(LSHDR));
-              fp = vfs_Tfopen(path2, "rb", vfs_Root);
-              if (fp != 0) {
-                ls_ReadSaveHeader(fp, &joined);
-                vfs_fclose(fp);
-              }
-              memset(&cm_JoinChar, 0, sizeof(CMJOIN));
-              cm_JoinChar.char164 = joined.char164;
-              cm_JoinChar.char09 = joined.char09;
-              strcpy(cm_JoinChar.text1, joined.charText1);
-              if (joined.version >= 0x10054) {
-                strcpy(cm_JoinChar.text2, joined.charText2);
-                cm_JoinChar.char0c = joined.char0c;
-                cm_JoinChar.char54 = joined.char54;
-              }
+              main_JoinSaved(&recs[sel]);
             }
           }
         } else if (d2_PointerObj == btn[1]) {
@@ -4830,7 +4837,7 @@ void main_CreateStartCouple(void) {
    Without it the lobby takes the game for 0 players, finds them all ready at once and leaves before it is shown;
    the client then waits for a save game that never comes. Listens for the hosts' announcements as the search
    window does (udp_FindServers) and takes main_NetHost's, or the only one found: a host on this PC announces
-   from its network address, not 127.0.0.1. A new game only (a saved one also needs the menu's cm_JoinChar). The
+   from its network address, not 127.0.0.1. A saved game is joined with this machine's save (main_JoinSaved). The
    scan is repeated until it finds the game or MAIN_FIND_GAME_MS of wall time passed: a host's server that did not
    announce yet (a busy PC, a high TIMESCALE) made a single scan find none, and the client then waited forever. */
 #define MAIN_FIND_GAME_MS 20000
@@ -4849,8 +4856,13 @@ static void main_FindDirectGame(void) {
     if (pick < 0 && n == 1)
       pick = 0;
   } while (pick < 0 && GetTickCount() - start < MAIN_FIND_GAME_MS);
-  if (pick >= 0 && recs[pick].flags == UDP_GAME_NEW)
+  if (pick >= 0 && (recs[pick].flags == UDP_GAME_NEW || recs[pick].flags == UDP_GAME_SAVED))
     memcpy(&cm_GameNet, &recs[pick], sizeof(cm_GameNet));
+  /* a saved game (HOSTLOAD=) is joined as the menu's search joins it: not a new game, with this machine's save */
+  if (pick >= 0 && recs[pick].flags == UDP_GAME_SAVED) {
+    ai_GameFlags &= ~GAME_NEW;
+    main_JoinSaved(&recs[pick]);
+  }
   netsum_Trace("join: %d announcement(s), took %d (%s, %d players)", n, pick, pick >= 0 ? recs[pick].ip : "-",
                cm_GameNet.info.game.players);
 }
@@ -4873,9 +4885,12 @@ void main_GameLoop(int ctl) {
   AITIME ck;
   AITIME night;
   struct
-  { /* the 0x7c bytes of data cm_SendExSysMessage copies: message 3 carries the time */
+  { /* the 0x7c bytes of data cm_SendExSysMessage copies: message 3 carries the time; the port's: then a loaded
+       single player game's place in its minute (CMSYS_CLOCK_UNITS), 0 the minute's start */
     AITIME time;
-    char pad[0x6e];
+    char pad[CMSYS_CLOCK_UNITS * sizeof(int) - sizeof(AITIME)];
+    int units;
+    int rest[CMSYS_ARGS - CMSYS_CLOCK_UNITS - 1];
   } clk;
   char ap[0x104], ab[0x104];
   G28REC party;
@@ -4941,6 +4956,7 @@ void main_GameLoop(int ctl) {
        which the AI gates (ai_IsLocalMaster, ai_IsLocalWorker) would share the characters out */
     cm_NetFlags = 0;
     ai_NumPlayers = 1;
+    netrec_SoloStart(ai_CityName, (ai_GameFlags & GAME_LOADED) != 0 ? main_NetSaveName_str : 0);
     net_ConnectSolo();
     if (NET_OFFLINE()) {
       err_Message("main_GameLoop(): no session for single player");
@@ -5053,8 +5069,12 @@ void main_GameLoop(int ctl) {
       return;
     }
   } else if ((ai_GameFlags & GAME_LOADED) != 0) {
+    unsigned char *recorded;
+    unsigned int len;
+
     ai_Difficulty = ai_GamePanel.byte[2];
-    if (ls_LoadGame(main_NetSaveName_str, 1) == 0) {
+    recorded = netrec_Save(&len); /* the port's: a replay loads the recorded save (netrec.h) */
+    if ((recorded != 0 ? ls_LoadGameMemory(recorded, len) : ls_LoadGame(main_NetSaveName_str, 1)) == 0) {
       sv_FrameMask = 0x46086;
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_LOAD_GAME_FALSCHE_VERSION],
                     0);
@@ -5070,6 +5090,7 @@ void main_GameLoop(int ctl) {
   if ((ai_GameFlags & GAME_NEW) != 0) {
     if ((ai_GameFlags & GAME_NETWORK) == 0) {
       /* a new single player game: the clock to 6:00, the start money of the players */
+      memset(&clk, 0, sizeof(clk));
       clk.time.year = 0;
       gm_SetTime(&clk.time, 6, 0, 0);
       w = cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
@@ -5158,6 +5179,7 @@ void main_GameLoop(int ctl) {
       ai_PlayerId++;
     if (ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER) {
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETWORK | GAME_NETSAVED)) == 0) {
+        memset(&clk, 0, sizeof(clk));
         clk.time = ai_Time_rec;
         gm_SetTime(&clk.time, 6, 0, 0);
         w = cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
@@ -5176,7 +5198,9 @@ void main_GameLoop(int ctl) {
         } else {
           /* the port's: single player's session takes the loaded game's clock and starts it at its END_ROUND, as a
              network game's server reads the clock from the save and waits for every END_ROUND */
+          memset(&clk, 0, sizeof(clk));
           clk.time = ai_Time_rec;
+          clk.units = (int)netrec_MinuteUnits();
           cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
           cm_SendExSysMessage(CMSYS_END_ROUND, 0);
         }
@@ -5392,6 +5416,17 @@ void main_PlayOutro(void) {
     mov_Exit();
 }
 static char main_DirectLoad[MAX_PATH]; /* the port's DIRECTLOAD=: the save's path, empty without it */
+#define MAIN_REPLAY_SAVE "(replay)" /* main_DirectLoad of a single player replay: the recording holds the save */
+
+#define MAIN_SAVE_TAG_LEN 0x10
+static char main_NetSaveTag[MAIN_SAVE_TAG_LEN]; /* the port's: SAVETAG=<tag> (main_NetSavePath) */
+
+void main_NetSavePath(char *path, const char *name, const char *ext) {
+  if (main_NetSaveTag[0] != 0)
+    sprintf(path, "Gamedata\\network\\%s-%s.%s", name, main_NetSaveTag, ext);
+  else
+    sprintf(path, "Gamedata\\network\\%s.%s", name, ext);
+}
 
 /* the port's: the value of the argument name (IP=, PORT=) written without quotes, up to the next space, into out (at
    most size - 1 characters); 1 when cmd has it. A launcher that escapes quotes (zig build run turns IP="x" into
@@ -5420,6 +5455,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   char c;
   int net = 0;
   int autoHost = 0; /* the port's HOST=<players> */
+  int autoHostLoad = 0; /* the port's HOSTLOAD=<save> */
   int i, k;
   char *p;
   char *e;
@@ -5547,6 +5583,14 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   /* the port's HOST=<players>: hosts a new network game for that many players in the city of game.INI / STADT=,
      without the menu (main_SetupHostGame); AUTOPLAY: no clicks needed (main.h).
      Together with IP= on the other machines (tools/netsim.zig starts such a game on one PC) */
+  /* the port's HOSTLOAD=<save>: hosts the saved network game Gamedata\network\<save>.SAV without the menu
+     (main_SetupHostSaved, as the menu's main_JoinNetworkGame); IP= on the other machines joins it with their own
+     saves (main_FindDirectGame). SAVETAG=<tag>: this copy's network saves are <save>-<tag> (main_NetSavePath) */
+  if (main_UnquotedArg(cmd, "HOSTLOAD=", main_NetSaveName_str, sizeof(ls_stPathSave.net.save))) {
+    autoHostLoad = 1;
+    net = 1;
+  }
+  main_UnquotedArg(cmd, "SAVETAG=", main_NetSaveTag, sizeof(main_NetSaveTag));
   if (main_UnquotedArg(cmd, "HOST=", num, sizeof(num))) {
     autoHost = atoi(num);
     if (autoHost < MAIN_NET_PLAYERS_MIN)
@@ -5580,7 +5624,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   /* the port's NETRECORD / REPLAY= (netrec.h): a replay starts as the recorded copy did, without the network */
   netrec_Configure(cmd);
-  if (netrec_Replaying()) {
+  if (netrec_Replaying() && !netrec_ReplaySolo()) {
     net = 1;
     autoHost = netrec_ReplayHost();
   }
@@ -5598,6 +5642,17 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   if (main_UnquotedArg(cmd, "DIRECTLOAD=", num, sizeof(num)) && net == 0) {
     snprintf(main_DirectLoad, sizeof(main_DirectLoad), "Gamedata\\Saves\\%s.SAV", num);
     main_DirectStart = 1;
+  }
+  /* a single player game's replay starts as the direct start, a loaded one with the recorded save (netrec_Save),
+     however its recording started */
+  if (netrec_ReplaySolo()) {
+    unsigned int len;
+
+    main_DirectStart = 1;
+    if (netrec_Save(&len) != 0)
+      strcpy(main_DirectLoad, MAIN_REPLAY_SAVE);
+    else
+      main_DirectLoad[0] = 0;
   }
   /* the port's MULTI: no single instance check, so that a host and its clients can run on one PC (network tests) */
   if (strstr(cmd, "MULTI") == 0 && main_CreateMutex(&mutex) != 0)
@@ -5669,6 +5724,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
       init_PlayerProfileData.talents[0] = 0;
       init_PlayerProfileData.talents[1] = 0;
       hst_SetTextsOn(1);
+    } else if (autoHostLoad) {
+      ai_GameFlags = GAME_NETWORK;
+      if (!main_SetupHostSaved()) {
+        netsum_Trace("main: HOSTLOAD: no network save %s", main_NetSaveName_str);
+        ai_GameFlags = 0;
+      }
     } else {
       ai_GameFlags = (GAME_NEW | GAME_NETWORK);
       if (autoHost != 0) {
@@ -5676,6 +5737,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
         main_SetupHostGame();
       }
     }
+    if (netrec_ReplaySolo())
+      ai_GameFlags = (int)netrec_ReplayFlags();
     ai_LeaveGame = 1;
     netsum_Trace("main: game flags 0x%x", ai_GameFlags);
     if (ai_GameFlags != 0 && main_QuitProgram == 0) {

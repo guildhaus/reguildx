@@ -1,7 +1,7 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
-//! [--seed N] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED] [--desync-test K=N]
-//! [game arguments...]`
+//! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
+//! [--desync-test K=N] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
@@ -36,6 +36,13 @@
 //! (JITTER=, include/netrec.h) where an unpaced frame takes one: the machines' frames differ as at different frame
 //! rates, at unpaced speed, so the logs show a simulation that follows the frames (docs/zig-server.md, Tests);
 //! repeatable, unpaced only. Each game's frames by the ticks they took are printed from its trace (reportFrames).
+//!
+//! --solo runs a single player game instead (DIRECTSTART, one copy on its in-process session; --players is 1): its
+//! log has none to compare with, the other checks hold; with --record its recording replays as a network one's.
+//! --load NAME starts the game from a save instead of a new one: single player DIRECTLOAD=NAME (the saves'
+//! directory); a network game HOSTLOAD=NAME on the host and every client joining with its own network save
+//! (Gamedata\network\NAME-P<k>.SAV, which a quicksave of an earlier network run wrote). Every network copy gets
+//! SAVETAG=P<k>, so that the copies on one PC keep their own network saves (include/main.h main_NetSavePath).
 //!
 //! The server keeps no game and relays every message (src/zig/sim/README.md): the run fails when its trace
 //! (nettrace-server-<host pid>.log) shows a message it dropped ("drops:", a type no handler knows) (checkDrops).
@@ -108,6 +115,10 @@ const Options = struct {
     jitter: [max_players]?u32 = @splat(null),
     /// --desync-test K=N: player k's DESYNCTEST= (include/netsum.h)
     desync_test: [max_players]?u32 = @splat(null),
+    /// --solo: a single player game (DIRECTSTART) in place of a network game
+    solo: bool = false,
+    /// --load NAME: the game starts from a save (single player's DIRECTLOAD=, the network host's HOSTLOAD=)
+    load: ?[]const u8 = null,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -191,12 +202,18 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
+        } else if (std.mem.eql(u8, a, "--solo")) {
+            o.solo = true;
+        } else if (std.mem.eql(u8, a, "--load") and has_value) {
+            i += 1;
+            o.load = args[i];
         } else {
             try o.game_args.append(arena, a);
         }
     }
     // a paced frame takes the timer's ticks, whatever the pattern
     if (paceOf(&o)) for (o.jitter) |j| if (j != null) return error.JitterPaced;
+    if (o.solo) o.players = 1;
     return o;
 }
 
@@ -319,6 +336,8 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
     if (nodraw != 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NODRAW={d}", .{nodraw}));
     if (!paceOf(o)) try argv.append(arena, "UNPACED");
+    // each copy its own network saves: on one PC they share the folder that each machine's own save is in
+    if (!o.solo) try argv.append(arena, try std.fmt.allocPrint(arena, "SAVETAG=P{d}", .{k}));
     try argv.appendSlice(arena, o.game_args.items);
     const child = try std.process.spawn(io, .{
         .argv = argv.items,
@@ -393,12 +412,24 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     defer for (games.items) |*g| g.stop(io);
     const start = Io.Timestamp.now(io, .awake);
 
+    if (o.solo) {
+        const role = if (o.load) |name| try std.fmt.allocPrint(arena, "DIRECTLOAD={s}", .{name}) else "DIRECTSTART";
+        try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, role, &o));
+        try out.print("netsim: single player game started (pid {d})\n", .{games.items[0].pid});
+        try out.flush();
+    }
     // the host, until its lobby is open (its network trace says so)
-    try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, try std.fmt.allocPrint(arena, "HOST={d}", .{o.players}), &o));
-    try out.print("netsim: host started (pid {d}), {d} players\n", .{ games.items[0].pid, o.players });
-    try out.flush();
+    const host_role = if (o.load) |name|
+        try std.fmt.allocPrint(arena, "HOSTLOAD={s}", .{name})
+    else
+        try std.fmt.allocPrint(arena, "HOST={d}", .{o.players});
+    if (!o.solo) {
+        try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, host_role, &o));
+        try out.print("netsim: host started (pid {d}), {d} players\n", .{ games.items[0].pid, o.players });
+        try out.flush();
+    }
     const host_trace = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{games.items[0].pid});
-    while (true) {
+    while (!o.solo) {
         if (!games.items[0].running(io)) {
             try out.print("netsim: the host quit before its lobby opened\n", .{});
             return 2;
@@ -472,7 +503,30 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     }
     for (games.items) |*g| g.stop(io);
 
-    // the comparison
+    const code = if (o.solo) blk: {
+        try out.print("netsim: single player: one log, none to compare it with\n", .{});
+        break :blk 0;
+    } else try compareLogs(io, arena, run_dir, diff_exe, &o, out);
+    const server = try std.fmt.allocPrint(arena, "nettrace-{s}-{d}.log", .{
+        if (o.solo) "solo" else "server", games.items[0].pid,
+    });
+    const drop_code = try checkDrops(io, arena, dir, server, out);
+    const desync_code = try checkDesync(io, arena, dir, server, games.items, &o, out);
+    const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
+    try reportFrames(io, arena, dir, games.items, out);
+    const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
+    return @max(code, drop_code, desync_code, unframed_code, script_code);
+}
+
+/// The players' logs compared (tools/netsum_diff.zig): netsum-diff's exit code
+fn compareLogs(
+    io: Io,
+    arena: Allocator,
+    run_dir: []const u8,
+    diff_exe: []const u8,
+    o: *const Options,
+    out: *Io.Writer,
+) !u8 {
     var dargv: std.ArrayList([]const u8) = .empty;
     try dargv.append(arena, diff_exe);
     if (o.ignore) |ig| try dargv.appendSlice(arena, &.{ "--ignore", ig });
@@ -492,18 +546,12 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         1 => "the logs differ",
         else => "error",
     }});
-    const drop_code = try checkDrops(io, arena, dir, games.items, out);
-    const desync_code = try checkDesync(io, arena, dir, games.items, &o, out);
-    const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
-    try reportFrames(io, arena, dir, games.items, out);
-    const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, drop_code, desync_code, unframed_code, script_code);
+    return code;
 }
 
 /// The messages the server dropped (its "drops: " lines, src/zig/server/session.zig), counted by type. 0 it relayed every
 /// message, 1 it dropped one, 2 the server's trace is missing.
-fn checkDrops(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
-    const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
+fn checkDrops(io: Io, arena: Allocator, dir: Dir, server_name: []const u8, out: *Io.Writer) !u8 {
     const text = readOptional(io, arena, dir, server_name) orelse {
         try out.print("netsim: no server trace {s}\n", .{server_name});
         return 2;
@@ -529,8 +577,15 @@ const desync_lines_max = 10;
 /// The games' own desync check: the server's verdicts and each game's warnings, printed. Without --desync-test 0
 /// when there are none, else 1; with it 0 when the server found the hashes apart and every game showed it, else 1.
 /// 2 the server's trace is missing.
-fn checkDesync(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
-    const server_name = try std.fmt.allocPrint(arena, "nettrace-server-{d}.log", .{games[0].pid});
+fn checkDesync(
+    io: Io,
+    arena: Allocator,
+    dir: Dir,
+    server_name: []const u8,
+    games: []const Game,
+    o: *const Options,
+    out: *Io.Writer,
+) !u8 {
     const text = readOptional(io, arena, dir, server_name) orelse {
         try out.print("netsim: no server trace {s}\n", .{server_name});
         return 2;

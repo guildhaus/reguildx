@@ -26,8 +26,9 @@
 //! buildings draw their names while it loads); the host draws the game's seed (ai_nSeedMission, from the clock,
 //! or the command line's SEED=<n>) and sends it with the mission mode (CMSYS_MISSION_MODE), whose handler seeds
 //! this generator on every machine, the host's too; a replay (include/netrec.h) gets it from the recording. A
-//! saved network game sends no seed and keeps seed 0; the save game does not hold the generator yet. A single
-//! player game seeds it from the clock (or SEED=) at the start (init_SetupNewGame).
+//! saved game takes the generator's state from the save (ls.c's state block; a save of the original's format or
+//! of a build before it: seed 0). A new single player game sends its seed through its session as CMSYS_GAME_SEED
+//! (from the clock, or SEED=; init_SetupNewGame), so that a recording holds it.
 //!
 //! The generator: PCG32 (O'Neill, PCG-XSH-RR 64/32), a 64-bit LCG with a permuted 32-bit output: small, fast,
 //! well defined on every platform, and its state is two integers that a save game or a checksum can take.

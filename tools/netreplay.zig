@@ -96,6 +96,12 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     return o;
 }
 
+/// NR_VERSION, src/netrec.c
+const recording_version = 3;
+/// GAME_NETWORK and GAME_HOST of ai_GameFlags (include/f3gm.h)
+const game_network = 0x04;
+const game_host = 0x10;
+
 /// a recording's header (include/netrec.h)
 pub const Header = struct {
     game_flags: u32,
@@ -110,7 +116,7 @@ pub fn parseHeader(data: []const u8) !Header {
             return std.mem.readInt(u32, d[at..][0..4], .little);
         }
     }.f;
-    if (u32At(data, 8) != 2) return error.UnknownVersion;
+    if (u32At(data, 8) != recording_version) return error.UnknownVersion;
     const net_size = u32At(data, 20);
     const cmd_at = 24 + @as(usize, net_size);
     if (cmd_at + 4 > data.len) return error.HeaderCutOff;
@@ -175,8 +181,11 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
         try out.print("netreplay: {s}: {t}\n", .{ rec_path, err });
         return 2;
     };
+    const role = if (hdr.game_flags & game_network == 0)
+        "single player"
+    else if (hdr.game_flags & game_host != 0) "host" else "client";
     try out.print("netreplay: {s}: the {s} of a {d}-player game, recorded with: {s}\n", .{
-        rec_path, if (hdr.game_flags & 0x10 != 0) "host" else "client", hdr.players, hdr.cmd,
+        rec_path, role, hdr.players, hdr.cmd,
     });
     if (std.mem.indexOfScalar(u8, rec_path, ' ') != null) {
         try out.print("netreplay: the recording's path must not hold blanks (the game reads REPLAY= to a blank)\n", .{});
@@ -277,7 +286,7 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
 test "parseHeader reads the recorded command line" {
     var d: [24 + 4 + 4 + 9]u8 = undefined;
     @memcpy(d[0..8], "RGXNREC1");
-    std.mem.writeInt(u32, d[8..12], 2, .little);
+    std.mem.writeInt(u32, d[8..12], recording_version, .little);
     std.mem.writeInt(u32, d[12..16], 0x15, .little);
     std.mem.writeInt(u32, d[16..20], 2, .little);
     std.mem.writeInt(u32, d[20..24], 4, .little);

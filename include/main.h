@@ -91,6 +91,10 @@ extern int main_NetStart; /* the port's: nonzero when HOST= or IP= started this 
                             or stops drawing without the focus, not even before it is connected (main_ActivateApp, sv_RunFrame) */
 extern int main_SeedSet;       /* the port's: nonzero when SEED=<n> is on the command line */
 extern unsigned int main_Seed; /* the port's: SEED='s value, the host's seed of a game in place of the clock's */
+/* the port's: the path of a network save's file, Gamedata\network\<name>.<ext> (ext SAV: this machine's own save, SRV:
+   the host's map it sends). SAVETAG=<tag> on the command line appends -<tag> to the name, so that the copies of a
+   network game on one PC (tools/netsim.zig) keep their own saves: each machine's .SAV holds its own player */
+void main_NetSavePath(char *path, const char *name, const char *ext);
 extern int main_AutoPlay; /* the port's AUTOPLAY command line option: the lobby sets this player ready by itself and
                             the pages that wait for a click (the morning page, a fight's dialogs, ..) go on by themselves
                             (tools/netsim.zig) */

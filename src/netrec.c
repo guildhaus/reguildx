@@ -18,12 +18,15 @@
 #include "tb.h"   /* the time base: d3_Time, tb_Tick */
 #include "err.h"  /* err_Message */
 #include "sv.h"   /* single player's clock: sv_ClockRunning, sv_ClockSeconds */
+#include "f3init.h" /* init_PlayerProfileData: single player's start */
+#include "vfs.h"    /* a loaded single player save's bytes */
 #include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"
-#define NR_VERSION 2
+#define NR_VERSION 3
 #define NR_CLOCKS 5 /* the time base's state at the start: d3_Time, tb_Calls, tb_AnimTick, tb_OddTick, tb_SlowCount */
 #define NR_MAXLEN ((int)offsetof(G17MSG, prev)) /* a message's bytes as the network carries them, at most */
+#define NR_CITY_LEN 0x40 /* ai_CityName's, main.c (game.INI's [General] Stadt) */
 
 enum { NR_OFF, NR_RECORD, NR_REPLAY };
 
@@ -57,6 +60,12 @@ static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
 /* JITTER=<seed> (netrec.h): unpaced, the ticks a frame takes follow this generator's pattern */
 static int nr_Jitter;
 static unsigned int nr_JitterState;
+/* the last turn of a minute run (single player's turns tell the session's clock units, CMSYS_TURN_UNITS): from where
+   in the budget, its ticks, the units before it and per tick; netrec_MinuteUnits counts the ticks taken of it */
+static struct {
+  int from, ticks;
+  unsigned int units, seconds;
+} nr_MinuteTurn;
 
 /* the port's single player on its in-process session: the clock last reported (nr_ReportSoloClock) */
 static int nr_SoloClock[CMSYS_SOLO_CLOCK_DAY_END + 1];
@@ -211,6 +220,12 @@ void netrec_Run(const void *msg) {
   if (m->type != CMMSG_SYS)
     return;
   if (m->data[0] == CMSYS_TURN) {
+    if (m->sys.arg[CMSYS_TURN_COUNT] != CMSYS_TURN_IDLE) {
+      nr_MinuteTurn.from = nr_BudgetEnd;
+      nr_MinuteTurn.ticks = m->sys.arg[CMSYS_TURN_TICKS];
+      nr_MinuteTurn.units = (unsigned int)m->sys.arg[CMSYS_TURN_UNITS];
+      nr_MinuteTurn.seconds = (unsigned int)m->sys.arg[CMSYS_TURN_SECONDS];
+    }
     nr_BudgetEnd += m->sys.arg[CMSYS_TURN_TICKS];
     nr_Acked = 0;
     if (m->sys.arg[CMSYS_TURN_COUNT] != CMSYS_TURN_IDLE && m->sys.arg[CMSYS_TURN_INDEX] == 0 &&
@@ -219,9 +234,26 @@ void netrec_Run(const void *msg) {
       nr_ReportFrames();
     }
   } else if (m->data[0] == CMSYS_DAY_END) {
+    /* the next day's clock starts at its minute's start (the session's ready gate) */
+    netrec_SetMinuteUnits(0);
     nr_ReportUnframed();
     nr_ReportFrames();
   }
+}
+
+unsigned int netrec_MinuteUnits(void) {
+  int taken = tb_Calls - nr_MinuteTurn.from;
+
+  if (taken < 0)
+    taken = 0;
+  if (taken > nr_MinuteTurn.ticks)
+    taken = nr_MinuteTurn.ticks;
+  return nr_MinuteTurn.units + (unsigned int)taken * nr_MinuteTurn.seconds;
+}
+
+void netrec_SetMinuteUnits(unsigned int units) {
+  memset(&nr_MinuteTurn, 0, sizeof(nr_MinuteTurn));
+  nr_MinuteTurn.units = units;
 }
 
 /* the budget begins used up: the first sync queues the TURN_DONE that tells the server this machine has its town,
@@ -312,7 +344,45 @@ static FILE *nr_File;
 static int nr_Started; /* the header is written (at the first message: then the game's flags and record are set) */
 static int nr_Dirty;   /* records since the last flush */
 
+/* a single player game's start (netrec_SoloStart): what its game takes from the menus or the command line before the
+   connection, which a replay sets from the recording */
+typedef struct NRSTART {
+  INIT_PLAYER profile;
+  char city[NR_CITY_LEN];
+  int difficulty;
+} NRSTART;
+
+static int nr_HasStart;          /* a record: netrec_SoloStart came; a replay: the recording holds a start */
+static NRSTART nr_StartRec;
+static char nr_SaveName[MAX_PATH]; /* a record: the save the single player game loads, empty for a new game */
+static unsigned char *nr_Save;   /* a replay: the recorded save's bytes (in nr_Data), 0 for a new game */
+static unsigned int nr_SaveLen;
+
 static void nr_PutU32(unsigned int v) { fwrite(&v, 4, 1, nr_File); }
+
+/* the save's bytes as the file holds them (vfs "n": not unpacked), so that a replay's memory file reads them as the
+   recording's load read the file */
+static void nr_PutSave(void) {
+  VFSFILE *f = nr_SaveName[0] != 0 ? vfs_Tfopen(nr_SaveName, "rbn", vfs_Root) : 0;
+  unsigned char *buf = 0;
+  long len = 0;
+
+  if (f != 0) {
+    vfs_fseek(f, 0, SEEK_END);
+    len = vfs_ftell(f);
+    vfs_fseek(f, 0, SEEK_SET);
+    buf = len > 0 ? malloc((size_t)len) : 0;
+    if (buf == 0 || vfs_fread(buf, (int)len, 1, f) == -1)
+      len = 0;
+    vfs_fclose(f);
+  }
+  if (nr_SaveName[0] != 0 && len == 0)
+    netsum_Trace("netrec: cannot read the loaded save %s, records none", nr_SaveName);
+  nr_PutU32((unsigned int)len);
+  if (len > 0)
+    fwrite(buf, (size_t)len, 1, nr_File);
+  free(buf);
+}
 
 static void nr_Start(void) {
   unsigned int n;
@@ -335,6 +405,10 @@ static void nr_Start(void) {
   nr_PutU32(nr_LocalSeed);
   for (n = 0; n < NR_CLOCKS; n++)
     nr_PutU32(nr_Clock[n]);
+  nr_PutU32(nr_HasStart ? sizeof(nr_StartRec) : 0);
+  if (nr_HasStart)
+    fwrite(&nr_StartRec, sizeof(nr_StartRec), 1, nr_File);
+  nr_PutSave();
   netsum_Trace("netrec: records to %s (game flags 0x%x, %d players)", nr_Path, ai_GameFlags, ai_NumPlayers);
 }
 
@@ -459,6 +533,21 @@ static void nr_Load(void) {
   for (n = 0; n < NR_CLOCKS; n++)
     nr_Clock[n] = nr_GetU32(p + 4 + 4 * n);
   p += 4 * (1 + NR_CLOCKS);
+  if (p + 4 > end)
+    nr_Fail("its header is cut off");
+  n = nr_GetU32(p);
+  p += 4;
+  if ((n != 0 && n != sizeof(nr_StartRec)) || p + n + 4 > end)
+    nr_Fail("its single player start does not fit");
+  nr_HasStart = n != 0;
+  memcpy(&nr_StartRec, p, n);
+  p += n;
+  nr_SaveLen = nr_GetU32(p);
+  p += 4;
+  if (nr_SaveLen > (unsigned int)(end - p))
+    nr_Fail("its loaded save is cut off");
+  nr_Save = nr_SaveLen != 0 ? (unsigned char *)p : 0;
+  p += nr_SaveLen;
   /* the recorded sends' type and count by slot, while the records are indexed */
   slotType = malloc(sizeof(short) * CM_SEND_SLOTS);
   slotNth = malloc(sizeof(int) * CM_SEND_SLOTS);
@@ -546,9 +635,9 @@ static void nr_Load(void) {
     t->rec[t->n++] = &nr_Sent[i];
   }
   netsum_Trace("replay: %s: game flags 0x%x, %u players, %d messages received, %d sent, %u polls, %d clock steps, "
-               "seed 0x%08x, clock %u",
+               "seed 0x%08x, clock %u, single player start %d, loaded save %u bytes",
                nr_Path, nr_GameFlags, nr_Players, nr_NRecv, nr_NSent, nr_NRecv > 0 ? nr_Recv[nr_NRecv - 1].poll : 0,
-               nr_NTicks, nr_LocalSeed, nr_Clock[0]);
+               nr_NTicks, nr_LocalSeed, nr_Clock[0], nr_HasStart, nr_SaveLen);
 }
 
 /* the recording is used up: notes the comparison of the sends and the clock, ends the process: exit code 0 when
@@ -819,6 +908,31 @@ int netrec_ReplayHost(void) {
   if (nr_Mode == NR_REPLAY && (nr_GameFlags & GAME_HOST) != 0)
     return (int)nr_Players;
   return 0;
+}
+
+int netrec_ReplaySolo(void) { return nr_Mode == NR_REPLAY && (nr_GameFlags & GAME_NETWORK) == 0; }
+
+unsigned int netrec_ReplayFlags(void) { return nr_GameFlags; }
+
+void netrec_SoloStart(char *city, const char *save) {
+  if (nr_Mode == NR_RECORD) {
+    nr_HasStart = 1;
+    memcpy(&nr_StartRec.profile, &init_PlayerProfileData, sizeof(nr_StartRec.profile));
+    memcpy(nr_StartRec.city, city, sizeof(nr_StartRec.city));
+    nr_StartRec.difficulty = ai_Difficulty;
+    snprintf(nr_SaveName, sizeof(nr_SaveName), "%s", save != 0 ? save : "");
+  } else if (nr_Mode == NR_REPLAY && nr_HasStart) {
+    memcpy(&init_PlayerProfileData, &nr_StartRec.profile, sizeof(nr_StartRec.profile));
+    memcpy(city, nr_StartRec.city, sizeof(nr_StartRec.city));
+    ai_Difficulty = nr_StartRec.difficulty;
+  }
+}
+
+unsigned char *netrec_Save(unsigned int *len) {
+  if (nr_Mode != NR_REPLAY)
+    return 0;
+  *len = nr_SaveLen;
+  return nr_Save;
 }
 
 void netrec_Poll(void) {

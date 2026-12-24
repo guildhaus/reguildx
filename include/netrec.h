@@ -38,12 +38,18 @@
    buttons, the cursor) is left out from then on (netrec_InputOff): a background window's cursor would otherwise
    steer the hover picks, and a replay has no input.
 
-   The file: "RGXNREC1", then little-endian u32 fields: version (2), ai_GameFlags, ai_NumPlayers, the size of
-   cm_GameNet and its bytes, the length of the (upper-cased) command line and its bytes, the seed of rand(), and
-   the time base at the start (d3_Time, tb_Calls, tb_AnimTick, tb_OddTick, tb_SlowCount). Then records, each a
-   byte kind, u32 poll, u16 length and that many bytes: 'R' a message received, 'S' a message this machine queued
-   to send (a part of a split one too), each a G17MSG from its type as the network carried it; 'T' the time base's
-   ticks taken (u32), its u32 the sync's number instead of the poll. A replay compares its own sends with the
+   A single player game (the in-process session, docs/zig-server.md) is recorded as a network client is: its game
+   takes the session's messages. What its start takes from outside goes with them: a new game's seed is a message
+   (CMSYS_GAME_SEED, from netrec_Clock); the player's profile, the city and the difficulty, which the menus or the
+   command line set before the connection, and a loaded game's save are in the header (netrec_SoloStart).
+
+   The file: "RGXNREC1", then little-endian u32 fields: version (3), ai_GameFlags, ai_NumPlayers, the size of
+   cm_GameNet and its bytes, the length of the (upper-cased) command line and its bytes, the seed of rand(), the
+   time base at the start (d3_Time, tb_Calls, tb_AnimTick, tb_OddTick, tb_SlowCount), the size of the single player
+   start (0 for a network game) and its bytes, the length of the loaded save (0 none) and its bytes. Then records,
+   each a byte kind, u32 poll, u16 length and that many bytes: 'R' a message received, 'S' a message this machine
+   queued to send (a part of a split one too), each a G17MSG from its type as the network carried it; 'T' the time
+   base's ticks taken (u32), its u32 the sync's number instead of the poll. A replay compares its own sends with the
    recorded ones, the n-th of a type with the recorded n-th: the sends that differ (more than recorded, another
    size, content or slot) and those it did not make are counted, the first noted in its checksum log ("# replay:
    ...", with its poll: the earliest sign of another path), the first 20 traced; it ends with exit code 0 when all
@@ -59,6 +65,18 @@ void netrec_Configure(const char *cmd);
 int netrec_Replaying(void);
 /* the replayed recording's host: its number of players, 0 for a client (then cm_GameNet holds the recorded game) */
 int netrec_ReplayHost(void);
+/* nonzero when the replayed recording is a single player game's (its game flags without GAME_NETWORK), which the
+   replay starts as the direct start does (main.c), with the recorded flags */
+int netrec_ReplaySolo(void);
+unsigned int netrec_ReplayFlags(void);
+/* a single player game's start (main_GameLoop, before its connection), the city ai_CityName (NR_CITY_LEN bytes) and
+   the save it loads (0 for a new game): a record keeps them with the player's profile (init_PlayerProfileData) and the
+   difficulty, and the save's bytes, in its header; a replay sets the profile, the city and the difficulty from its
+   recording here */
+void netrec_SoloStart(char *city, const char *save);
+/* a replay of a loaded single player game: the recorded save's bytes (*len of them), which it loads in place of the
+   file (ls_LoadGameMemory); 0 otherwise */
+unsigned char *netrec_Save(unsigned int *len);
 
 /* the message layer polls the network (cm_ReceiveMessages, while a connection is open) */
 void netrec_Poll(void);
@@ -139,6 +157,13 @@ void netrec_FramePoll(int on);
 int netrec_Held(const void *m);
 /* cm_ExecCommands runs the received message m: a turn adds its ticks to the budget */
 void netrec_Run(const void *m);
+/* single player's place in the running minute, in its session's clock units (session.zig Solo; a minute is 60 game
+   seconds times SV_CLOCK_TICKS, a tick adds sv_ClockSeconds): from the last turn of a minute, which tells its units
+   (CMSYS_TURN_UNITS), and the ticks taken of it; a minute's worth when its ticks are used up and its CMMSG_TIME is due.
+   0 in a network game. A save keeps it (ls.c), and a loaded game's clock starts there (CMSYS_CLOCK_UNITS), so that
+   it does not run the saved minute's ticks again; netrec_SetMinuteUnits sets the loaded place */
+unsigned int netrec_MinuteUnits(void);
+void netrec_SetMinuteUnits(unsigned int units);
 /* nonzero while a record, a replay or an UNPACED game runs the time base (from the connection on): the window's
    input is left out (a paced LOCKSTEP game is played: its input leaves the machine as messages only) */
 int netrec_InputOff(void);

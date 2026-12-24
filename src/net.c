@@ -300,6 +300,8 @@ unsigned int net_ConnectSolo(void) {
   net_Conn_rec.rxlen = 0;
   net_Conn_rec.txlen = 0;
   net_Conn_rec.closed = 0;
+  if (netrec_Replaying()) /* the recording is the session */
+    return net_Conn_rec.s = netrec_Connect();
   if (srv_SoloOpen() != 0)
     net_Conn_rec.s = NET_SOLO_SOCKET;
   return net_Conn_rec.s;

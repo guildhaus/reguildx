@@ -930,6 +930,8 @@ typedef struct
 #define CMSYS_END_ROUND 1  /* sent when a round's turn is done; no kind of the handler */
 #define CMSYS_DAY_END 2  /* the server's day end: arg[0] 1 makes the receiver CM_NET_MASTER, 0 CM_NET_NOT_MASTER */
 #define CMSYS_CLOCK 3  /* sets the game clock: time */
+/* the port's: a loaded single player game's place in its minute, after the time (netrec.h netrec_MinuteUnits) */
+#define CMSYS_CLOCK_UNITS 4
 #define CMSYS_BUILDING_SCENE 4  /* shows a building's scene: arg[CMSYS_SCENE_BLD] the building, arg[CMSYS_SCENE_OBJ] its room */
 #define CMSYS_SCENE_BLD 0
 #define CMSYS_SCENE_OBJ 1
@@ -968,6 +970,10 @@ typedef struct
 #define CMSYS_TURN_TICKS 0      /* the turn's ticks of the game's time base */
 #define CMSYS_TURN_INDEX 1      /* the turn in its minute, from 0 (without a minute: since the clock stopped) */
 #define CMSYS_TURN_COUNT 2      /* the minute's turns */
+/* single player's (src/zig/server/session.zig Solo): the minute's clock units before the turn and those a tick of
+   it adds (netrec_MinuteUnits); 0 in a network game and in a turn without a minute */
+#define CMSYS_TURN_UNITS 3
+#define CMSYS_TURN_SECONDS 4
 #define CMSYS_TURN_IDLE 0       /* CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while
                                    the server's clock stands */
 /* the port's single player on the in-process session (docs/zig-server.md, the in-process transport), to the server,
@@ -1002,6 +1008,10 @@ typedef struct
    there after they differed */
 #define CMSYS_DESYNC 0x4a
 #define CMSYS_DESYNC_APART 3 /* 1: they differ, 0: they agree again */
+/* the port's: a new single player game's seed, arg[0]: its game sends it and seeds rand() and the simulation's
+   generator when it comes back (f3init.c init_SetupNewGame), so that a recording holds it (netrec.h). A network
+   game's seed comes with CMSYS_MISSION_MODE */
+#define CMSYS_GAME_SEED 0x4b
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

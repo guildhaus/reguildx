@@ -1344,9 +1344,9 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
     cm_AwaitStep(sv_FrameMask | SV_FRAME_SYNC);
   }
   sv_BroadcastText(sv_FrameMask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SAVE]);
-  sprintf(path, "Gamedata\\network\\%s.SRV", saveName);
+  main_NetSavePath(path, saveName, "SRV");
   ls_SaveGame(path, name, 6);
-  sprintf(path, "Gamedata\\network\\%s.SAV", saveName);
+  main_NetSavePath(path, saveName, "SAV");
   ls_SaveGame(path, name, 5);
   sv_SetStatusText("");
 }

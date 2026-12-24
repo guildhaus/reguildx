@@ -62,6 +62,20 @@ unsigned int anm_RngState(void) { return anm_Rng; }
 
 unsigned int anm_ClockValue(void) { return anm_Clock; }
 
+void anm_GetState(ANMSTATE *s) {
+  s->rng = anm_Rng;
+  s->seeded = (unsigned int)anm_Seeded;
+  s->clock = anm_Clock;
+  s->lastSpawn = anm_LastSpawn;
+}
+
+void anm_SetState(const ANMSTATE *s) {
+  anm_Rng = s->rng;
+  anm_Seeded = s->seeded != 0;
+  anm_Clock = s->clock;
+  anm_LastSpawn = s->lastSpawn;
+}
+
 /* anm_Clock from which the record may be flagged for removal (remove): 2100 ticks after its birth */
 #define ANM_AGE_TIME(rec) ((rec).birth + 0x834)
 

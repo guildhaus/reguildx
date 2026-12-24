@@ -3647,6 +3647,10 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       util_Seed(msg.sys.arg[0]);
       hst_SeedPending = 0;
       break;
+    case CMSYS_GAME_SEED:
+      util_Seed(msg.sys.arg[0]);
+      simrng_Seed(msg.sys.arg[0]);
+      break;
     case CMSYS_NET_PLAYER:
       ai_NetPlayer = msg.sys.arg[CMSYS_NET_PLAYER_INDEX];
       /* the port's: the game's flags are the host's, alike on every machine (the session's) */

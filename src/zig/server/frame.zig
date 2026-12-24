@@ -201,9 +201,24 @@ pub const turn_arg = struct {
     pub const ticks = 0;
     pub const index = 1;
     pub const count = 2;
+    /// single player's (session.zig `Solo`): the minute's clock units before the turn and those a tick of it adds,
+    /// so that a save can keep its place in the minute; 0 in a network game and in a turn without a minute
+    pub const units = 3;
+    pub const seconds = 4;
 };
 /// CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while the server's clock stands
 pub const turn_count_idle = 0;
+
+/// CMSYS_CLOCK_*: the args of CMSYS_CLOCK after its `Time`
+pub const clock_arg = struct {
+    /// the port's: a loaded single player game's place in its minute, in clock units (`turn_arg.units`), where its
+    /// session's clock starts; 0 the minute's start
+    pub const units = 4;
+};
+comptime {
+    std.debug.assert(@sizeOf(Time) <= clock_arg.units * @sizeOf(i32));
+}
+
 /// TB_FRAME_TICKS: the ticks a frame of the game takes at most
 pub const frame_ticks = 8;
 

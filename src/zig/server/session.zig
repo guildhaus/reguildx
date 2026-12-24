@@ -219,6 +219,9 @@ pub const Solo = struct {
     sent_at: ?u64 = null,
     /// the turns of the minute begun (those while the clock stands: idle_turns)
     turn: u32 = 0,
+    /// where the clock starts in its minute, in units: a loaded game's place when it was saved (CMSYS_CLOCK's
+    /// `clock_arg.units`), so that it does not run the saved minute's ticks again; 0 the minute's start
+    resume_units: u64 = 0,
 
     fn minuteUnits(o: *const Solo) u64 {
         return @as(u64, seconds_per_minute) * o.update_ticks;
@@ -227,6 +230,15 @@ pub const Solo = struct {
     /// the ticks of the minute begun not yet sent, at least 1
     fn minuteTicks(o: *const Solo) u64 {
         return std.math.divCeil(u64, o.minuteUnits() - o.units, o.seconds) catch unreachable;
+    }
+
+    /// the units a turn ran; a minute's worth makes its CMMSG_TIME due, the rest goes on in the next
+    fn addUnits(o: *Solo, n: u64) void {
+        o.units += n;
+        if (o.units >= o.minuteUnits()) {
+            o.units = @min(o.units - o.minuteUnits(), o.minuteUnits() - 1);
+            o.minute_due = true;
+        }
     }
 };
 
@@ -791,6 +803,8 @@ pub const Session = struct {
             o.units = 0;
             o.minute_due = false;
             o.turn = 0;
+            o.addUnits(o.resume_units);
+            o.resume_units = 0;
         }
         var ticks: u64 = 1;
         const scaled = now * s.timescale;
@@ -823,6 +837,10 @@ pub const Session = struct {
                 sys.arg[frame.turn_arg.ticks] = @intCast(ticks);
                 sys.arg[frame.turn_arg.index] = @intCast(if (running) o.turn else s.idle_turns);
                 sys.arg[frame.turn_arg.count] = if (running) @intCast(o.turn + 1) else frame.turn_count_idle;
+                if (running) {
+                    sys.arg[frame.turn_arg.units] = @intCast(o.units);
+                    sys.arg[frame.turn_arg.seconds] = @intCast(o.seconds);
+                }
                 try s.push(@intCast(i), &m);
             }
         }
@@ -832,11 +850,7 @@ pub const Session = struct {
         }
         s.idle_turns = 0;
         o.turn +%= 1;
-        o.units += ticks * o.seconds;
-        if (o.units >= o.minuteUnits()) {
-            o.units = @min(o.units - o.minuteUnits(), o.minuteUnits() - 1);
-            o.minute_due = true;
-        }
+        o.addUnits(ticks * o.seconds);
     }
 
     /// CMSYS_NET_PLAYER: the receiver's player index and the game's flags
@@ -1250,8 +1264,9 @@ pub const Session = struct {
                 o.update_ticks = @intCast(@max(sys.arg[a.update_ticks], 1));
                 o.day_end = sys.arg[a.day_end] != 0;
             },
-            .clock => if (s.solo != null) {
+            .clock => if (s.solo) |*o| {
                 s.setSoloClock(std.mem.bytesToValue(Time, t.data[1..][0..@sizeOf(Time)]), true);
+                o.resume_units = @intCast(@max(sys.arg[frame.clock_arg.units], 0));
             },
             else => {},
         }
@@ -3020,6 +3035,35 @@ test "single player unpaced: a turn of one tick per TURN_DONE, the minute's time
     const time = (try t.next(0, .time)).peek(Time).*;
     try testing.expectEqual(Time{ .year = 1, .hour = 6, .min = 1, .sec = 0 }, time);
     try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+}
+
+test "single player: a loaded game's clock starts at its place in the minute, which the turns tell" {
+    var t = try soloTest(false);
+    defer t.deinit();
+    const minute_units = seconds_per_minute * solo_update_ticks;
+    const ticks_left = 2;
+    var clock = clockMsg(.{ .year = 1, .hour = 6, .min = 0, .sec = 0 });
+    clock.view(frame.SysMsg).arg[frame.clock_arg.units] = minute_units - ticks_left * solo_seconds;
+    try t.send(0, clock);
+    try t.send(0, soloClockMsg(solo_seconds, true));
+    try t.send(0, sysMsg(.end_round, 0));
+    try soloAck(&t, t.now);
+    try testing.expect(t.s.ready);
+    // the game's clock and END_ROUND come back before the turn
+    try testing.expectEqual(@backingInt(frame.Sys.clock), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    try testing.expectEqual(@backingInt(frame.Sys.end_round), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    for (0..ticks_left) |i| {
+        if (i > 0) try soloAck(&t, t.now);
+        const turn = try t.nextTurn(0);
+        const units: i32 = @intCast(minute_units - (ticks_left - i) * solo_seconds);
+        try testing.expectEqual(units, turn.arg[frame.turn_arg.units]);
+        try testing.expectEqual(solo_seconds, turn.arg[frame.turn_arg.seconds]);
+    }
+    try soloAck(&t, t.now);
+    try testing.expectEqual(Time{ .year = 1, .hour = 6, .min = 1, .sec = 0 }, (try t.next(0, .time)).peek(Time).*);
+    // the next day's clock starts at its minute's start
+    try t.send(0, clockMsg(.{ .year = 2, .hour = 6, .min = 0, .sec = 0 }));
+    try testing.expectEqual(0, t.s.solo.?.resume_units);
 }
 
 test "single player paced: a turn carries the ticks whose time has passed, at most a frame's, ending at the minute" {

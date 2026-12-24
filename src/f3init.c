@@ -253,6 +253,7 @@ struct SBBANK;
 #include "d2_types.h"     /* D2FADE: the black fades of the scene loads */
 #include "netsum.h"       /* the port's network trace */
 #include "simrng.h"       /* the port's simulation generator */
+#include "netrec.h"       /* the port's netrec_Clock: single player's seed */
 signed char init_BuildingUniverse
     [0x22]; /* 0x76fa60, the universe of each building class's scene */
 struct AIOBJ *ai_SceneObject; /* 0x76fa84 */
@@ -2970,7 +2971,7 @@ int init_JoinNetworkGame(int saveName) {
   int r;
   char a[0x104], b[0x104], c[0x200];
 
-  sprintf(a, "gamedata/network/%s.SAV", (char *)saveName);
+  main_NetSavePath(a, (char *)saveName, "SAV");
   sprintf(c, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT_CLIENTS],
           ai_NumPlayers);
   init_ShowStatus((intptr_t)c);
@@ -2982,7 +2983,7 @@ int init_JoinNetworkGame(int saveName) {
     sv_PumpNet();
   } while (cm_NetFlags == 0);
   if ((cm_NetFlags & CM_NET_HOST) != 0) {
-    sprintf(b, "gamedata/network/%s.SRV", (char *)saveName);
+    main_NetSavePath(b, (char *)saveName, "SRV");
     init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SEND]);
     r = ls_SendGame(b);
     if (r == 0)
@@ -3023,12 +3024,21 @@ int init_SetupNewGame(int n) {
   AIBLD *b;
   int *pi;
 
-  /* single player's own seeds (the port's GAME_SOLO: on its in-process session too); a network game's host sends its
-     seed with the mission mode */
+  /* single player's own seed (the port's GAME_SOLO: on its in-process session too); a network game's host sends its
+     seed with the mission mode. The port's: through the session as CMSYS_GAME_SEED, whose handler seeds rand() and
+     the simulation's generator (simrng.zig), so that a recording holds it; from netrec_Clock, which a replay gives
+     alike, or SEED= */
   if (GAME_SOLO()) {
-    t = timeGetTime();
-    srand(t);
-    simrng_Seed(main_SeedSet ? main_Seed : t); /* the port's: the simulation's generator (simrng.zig) */
+    int args[CMSYS_ARGS];
+
+    memset(args, 0, sizeof(args));
+    t = main_SeedSet ? main_Seed : netrec_Clock();
+    args[0] = (int)t;
+    i = cm_SendExSysMessage(CMSYS_GAME_SEED, args);
+    while (i >= 0 && cm_GetSlotState(i) == CM_SLOT_PENDING) {
+      sv_PumpMessages();
+      sv_PumpNet();
+    }
   }
   init_StartNewGame(
       0); /* the original call pushes one argument (0x511422), which the callee does not read */

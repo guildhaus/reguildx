@@ -13,5 +13,8 @@ float simrng_RandomF(void);
 /* the state folded to 32 bits, and the draws since the seed (the checksum log, netsum.c) */
 unsigned int simrng_State(void);
 unsigned int simrng_Draws(void);
+/* the whole state and the draws, for a save game (ls.c): taken and set again, the generator goes on as it was */
+void simrng_Get(unsigned long long *state, unsigned long long *inc, unsigned int *draws);
+void simrng_Set(unsigned long long state, unsigned long long inc, unsigned int draws);
 
 #endif

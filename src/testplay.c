@@ -247,8 +247,10 @@ static void tp_Quicksave(const char *line) {
       netsum_Trace("testplayer: skipped \"%s\": the tutorial offers no quicksave", line);
       return;
     }
+    /* single player's save is written when ai_Quicksave returns: no answer to wait for, its slot state none */
     netsum_Trace("testplayer: \"%s\" (single player's quicksave)", line);
-    tp_Answered(line, ai_Quicksave());
+    ai_Quicksave();
+    tp_Answered(line, CM_SLOT_DONE);
     return;
   }
   if ((ai_GameFlags & GAME_HOST) == 0 || ai_HasQuicksavePlayer() == 0) {

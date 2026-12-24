@@ -78,9 +78,14 @@ extern char hst_KeyArray
 #include "d3_anim.h"
 #include "netsum.h" /* the port's network trace */
 #include "tb.h"
+#include "simrng.h" /* the port's: the generators in the save (ls_WriteGameState) */
+#include "rng.h"
+#include "netrec.h" /* netrec_MinuteUnits */
 
 static int ls_WriteGameTicks(VFSFILE *f);
 static void ls_ReadGameTicks(VFSFILE *h);
+static int ls_WriteGameState(VFSFILE *f);
+static void ls_ReadGameState(VFSFILE *h);
 
 /* he_EventTop: view of ai_EventId (tools/data_views.py) */
 extern AIJOB he_Evts
@@ -175,6 +180,7 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
     LS_STEP(hmt_Save)
     LS_STEP(rt_SaveRoutes)
     LS_STEP(ls_WriteGameTicks)
+    LS_STEP(ls_WriteGameState)
     /* @original the full save ends with its own copy of the closing return: with one shared return VC6
        cross-jumps all the failure blocks into one tail, the original keeps one per step */
     vfs_fclose(f);
@@ -1244,16 +1250,85 @@ static void ls_ReadGameTicks(VFSFILE *h) {
       j->burnVoiceAt = 0;
   }
 }
+/* the port's block after the tick (docs/zig-server.md, Foundations): the generators and single player's place in the
+   minute, so that a loaded game draws on as the saved one did, from the tick it was saved at. Its length comes first:
+   a later version appends, an older reader skips what it does not know. Not in it: the presentation's generator
+   (rng_PresRand, this machine's view), the shared scripts' generators (evt.c: the scripts are not saved, they start
+   again after a load), the fight's (a fight runs inside its scene and is never saved) */
+static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '1'};
+
+typedef struct LSSTATE {
+  unsigned long long simState, simInc; /* the simulation's generator (simrng.h) */
+  unsigned int simDraws;
+  unsigned int rand; /* rand(): the machine's own generator until the AI runs everywhere (netrec.h) */
+  unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
+  ANMSTATE anm;
+  unsigned int minuteUnits; /* single player's place in the minute (netrec_MinuteUnits), 0 in a network game */
+} LSSTATE;
+
+static int ls_WriteGameState(VFSFILE *f) {
+  LSSTATE s;
+  unsigned int n = sizeof(s);
+
+  memset(&s, 0, sizeof(s));
+  simrng_Get(&s.simState, &s.simInc, &s.simDraws);
+  s.rand = rng_State();
+  s.mission = ai_nSeedMission;
+  anm_GetState(&s.anm);
+  s.minuteUnits = netrec_MinuteUnits();
+  netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
+  LS_W(ls_StateTag, sizeof(ls_StateTag))
+  LS_W(&n, sizeof(n))
+  LS_W(&s, sizeof(s))
+  return 1;
+}
+/* the generators from the save's end. A save without them (the original's, the port's before) starts the
+   simulation's generator from seed 0, as a network load did, its clock at the minute's start, and leaves the others
+   as they are */
+static void ls_ReadGameState(VFSFILE *h) {
+  char tag[sizeof(ls_StateTag)];
+  unsigned int n;
+  LSSTATE s;
+
+  memset(&s, 0, sizeof(s));
+  if (!LS_RD(tag, sizeof(tag)) || memcmp(tag, ls_StateTag, sizeof(tag)) != 0 || !LS_RD(&n, sizeof(n)) ||
+      n < sizeof(s) || !LS_RD(&s, sizeof(s))) {
+    simrng_Seed(0);
+    netrec_SetMinuteUnits(0);
+    return;
+  }
+  simrng_Set(s.simState, s.simInc, s.simDraws);
+  srand(s.rand);
+  ai_nSeedMission = s.mission;
+  anm_SetState(&s.anm);
+  netrec_SetMinuteUnits(s.minuteUnits);
+  netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
+               tb_GameTicks, s.minuteUnits, s.simDraws);
+}
 /* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 .. 0x1005a)
    and the fixed globals, then the readers of the subsystems in the writer's order (a map-only save, header flag 2,
    stops after the scene); a failed reader closes the file (the late ones also free cm_LoadBuf) and returns 0. At the
    end the town scene is prepared and the save path kept in ls_stPathSave. Returns 1 */
+static int ls_LoadGameFrom(VFSFILE *h);
+
 int ls_LoadGame(char *name, int kind) {
   VFSFILE *h;
 
   h = vfs_Tfopen(name, "rb", vfs_Root);
   if (h == 0)
     return 0;
+  return ls_LoadGameFrom(h);
+}
+
+int ls_LoadGameMemory(unsigned char *data, unsigned int size) {
+  VFSFILE *h = vfs_MemOpen(data, size, "rb");
+
+  if (h == 0)
+    return 0;
+  return ls_LoadGameFrom(h);
+}
+
+static int ls_LoadGameFrom(VFSFILE *h) {
   gm_ResetCharacters();
   ch_DeleteAll();
   ai_PlayerChar = 0;
@@ -1340,6 +1415,7 @@ int ls_LoadGame(char *name, int kind) {
   if (ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
     LS_LOADFAIL
   ls_ReadGameTicks(h);
+  ls_ReadGameState(h);
   vfs_fclose(h);
   sv_RefreshBanners();
   init_PrepareTownScene();
