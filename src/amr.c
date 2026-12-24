@@ -1287,19 +1287,18 @@ int ai_ChooseAction(int i) {
   id2 = 0;
   r1 = 0;
   r2 = 0;
-  b1s1.kind = 0;
-  b2s1.kind = 0;
-  b1s2.kind = 0;
-  b2s2.kind = 0;
+  /* the port's: the records cleared whole, where the original cleared kind (and in the loop ref and arg): a decide
+     that sets less left the previous action's values or the stack's bytes in arg1 / arg2, which every machine
+     computes since phase 3c (docs/zig-server.md, 3d.2) */
+  memset(&b1s1, 0, sizeof(b1s1));
+  memset(&b2s1, 0, sizeof(b2s1));
+  memset(&b1s2, 0, sizeof(b1s2));
+  memset(&b2s2, 0, sizeof(b2s2));
   for (k = 0; k < 0x49; k++) {
     act = &ai_Actions[k];
     if (act->id != 0 && act->id != p->act && (p->mask & act->flags) != 0) {
-      s1.kind = 0;
-      s1.ref = 0;
-      s1.arg = 0;
-      s2.kind = 0;
-      s2.ref = 0;
-      s2.arg = 0;
+      memset(&s1, 0, sizeof(s1));
+      memset(&s2, 0, sizeof(s2));
       r = act->eval != 0 ? act->eval(&a, &b, k, p, 0, &s1, &s2) : 0;
       /* @original: decide is tested twice; VC6 drops the repeated test, but the third reference bases
          the action pointer on &act->decide as in the original */

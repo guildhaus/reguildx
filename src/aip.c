@@ -1524,12 +1524,15 @@ int ai_ExecBlutrache(AICHAR *p, AIARG *m, AIARG *m2) {
   who[0] = gm_FindChar(m->ref2);
   if (who[0] == 0)
     return 0;
+  /* the port's: counts the helpers found, as the players' window (contacts2.c ai_BloodRevengeWindow); the original
+     (0x4ab71d, 0x4ab73a, 0x4ab74f) counted a slot when gm_FindChar found none, so a feud with fewer than four
+     helpers walked null records in gm_Mix and one with four reached the first only */
   n = 1;
-  if ((who[n] = gm_FindChar(m->arg)) == 0)
+  if ((who[n] = gm_FindChar(m->arg)) != 0)
     n++;
-  if ((who[n] = gm_FindChar(m2->ref2)) == 0)
+  if ((who[n] = gm_FindChar(m2->ref2)) != 0)
     n++;
-  if ((who[n] = gm_FindChar(m2->arg)) == 0)
+  if ((who[n] = gm_FindChar(m2->arg)) != 0)
     n++;
   gm_SendMoneyDelta(p->netId, -cost);
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_BLOODFEUD_USED, 0);
@@ -1700,7 +1703,8 @@ int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
 }
 /* 0x4abd00, decide callback of action 0x47 "Ehrerbietung": p (money >= 2, not flagged 0x20, not of kind 3) with a
    building of kind 0x1f holding object 0x276 picks a character within 25..57 units to honour, into m (kind 7, a
-   cost 2..7); returns 0x45 (sic) */
+   cost 2..7); returns 0x47. The port's: fixes the original's return of 0x45 (0x4abe58), which ai_ChooseAction takes
+   as the action, so a computer's homage ran the curse ai_ExecVerfluchen with strength 0 and its cost as the price */
 
 int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   int v, i, n;
@@ -1731,13 +1735,15 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
       m->arg2 = n;
       m->ref2 = 0;
       m->kind = 7;
-      return 0x45;
+      return 0x47;
     }
   }
   return 0;
 }
 /* 0x4abe60, execute callback of action 0x47 "Ehrerbietung": p is flagged (0x1cc bit 5), pays m->arg2 and wins
-   five times that in standing with the character of m->ref */
+   five times that in standing with the character of m->ref. The port's: the relation by the characters' netIds, as
+   the players' window (contacts2.c ai_HomageWindow) and cm_ExRelations take them; the original (0x4abea8) passed
+   the records' ids, which named other characters or none, unreached while its decide returned 0x45 */
 
 int ai_ExecEhrerbietung(AICHAR *p, AIARG *m, AIARG *s2) {
   AICHAR *o;
@@ -1747,7 +1753,7 @@ int ai_ExecEhrerbietung(AICHAR *p, AIARG *m, AIARG *s2) {
     return 0;
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_HOMAGE_USED, 0);
   gm_SendMoneyDelta(p->netId, -m->arg2);
-  cm_SendRelations(p->id, o->id, m->arg2 * 5, 1);
+  cm_SendRelations(p->netId, o->netId, m->arg2 * 5, 1);
   return 0x47;
 }
 /* 0x4abed0, registers the actions 0x44 "Blutrache", 0x45 "Verfluchen", 0x46 "Theater" and 0x47 "Ehrerbietung" */

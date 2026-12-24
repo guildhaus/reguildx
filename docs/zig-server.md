@@ -961,7 +961,7 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
        two machines' shares: 8 and 11, 7 and 9, 1 and 7). Not chosen in the runs: 0x2c and the accusation (their decides
        need a culprit the computer counted often, ai_DecideOfficeAcquaintance, ai_DecideCloseAcquaintance), 0x44 and
        0x46 (no computer's gypsy camp has the elders' hide or the circus tent), 0x47 (its decide returns 0x45, the
-       original's: the choice turns a homage into a curse of strength 0, Open issues).
+       original's: the choice turns a homage into a curse of strength 0; fixed after 3d.2, below).
      - A local experiment, not kept (600 minutes): five computers forced at 09:00 into 0x44 (the victim player 0's
        character, the helper player 1's), 0x47, 0x2c, the accusation and 0x45. The feud's two news were notices on the
        right machine each (the same event ids on both), the blackmail fell to its relations, the accusation found no
@@ -975,6 +975,34 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
      Player-visible: the visits' and the gypsy actions' dice are the stream's (the insult's texts, the blackmail's
      roll, the trial's judge and assessors); their payments, flags and relations are in effect at once on every
      machine instead of a turn later; the events and news come as before, from the computer's home machine.
+
+     The fixes after 3d.2 (2026-12-24), from its Open issues:
+     - **The homage** (the original's, fixed): aip.c ai_DecideEhrerbietung returns 0x47 where the original returned
+       0x45 (0x4abe58), so a computer's homage runs 0x47's execute instead of a curse of strength 0. That execute
+       passes the characters' netIds to cm_SendRelations, as the players' window does; the original's (0x4abea8)
+       passed their record ids, which cm_ExRelations does not look for. Cost and relation are the window's (the cost
+       paid, the relation + 5 times it); a human honoured gets no news (the window's he_ShowNews), as in the original's
+       execute.
+     - **The blood feud's helpers** (the original's, fixed): its 0x4ab6b0 counts a helper slot when gm_FindChar finds
+       none (`test eax, eax; jne` over the `inc` at 0x4ab71d, 0x4ab73a, 0x4ab74f), as the decompilation had it.
+       ai_ExecBlutrache counts the helpers found, as contacts2.c ai_BloodRevengeWindow does. The decide's helper test
+       (s + w >= money, 0x4ab61b) is the original's too and stays.
+     - **The choice's records:** ai_ChooseAction clears its six AIARG records whole (memset) where the original
+       cleared kind, ref and arg. The sub-actions' own records stay (Open issues).
+
+     Runs:
+     - The default check (2860 minutes): the logs agree, no desync, the server relayed every message, scripts 97/97
+       and 49/49, no detector line. 0x47 executed twice on both machines alike (3d.2's run counted 0x45 4 times, the
+       homages among them; no 0x45 now).
+     - A local experiment, not kept (600 minutes): a computer forced at 09:00 into 0x44 with two helpers (the
+       original's count would have walked a null record) and another into 0x47 for a player's character: the feud
+       counted n 2 with both helpers, the homage raised the relation by 10 for its cost 2, on both machines; the logs
+       agreed.
+     - `--solo --record` (sp.txt, 1500 minutes; 0x47 twice) and its replay: the logs agree (1522 minutes).
+
+     Player-visible: computers pay homage (a relation to the honoured, their action points spent) instead of a curse
+     of no strength; a computer's blood feud with fewer than four helpers no longer reads a null record, and one with
+     four counts all four (their relations by record ids: Open issues).
   3. skills, profession, study, apprenticeship, citizenship (0x48 SetJob in place, the training events from home);
   4. offices and laws (amt_ApplyForOffice with the group checked in place; am_law.c; 0x27 UseAmt, the office
      privileges of aip.c's leisure table (ord.c's privilege orders, trialwin.c ai_FaithAccusationWindow);
@@ -1218,21 +1246,16 @@ history. Each names where it is and the phase that resolves it.
   one can bring an action.
   3d.2: 0x2c, the accusation (a 0x2d visit), 0x44, 0x46 and 0x47 are not chosen in the scripted run; a local
   experiment ran 0x44, 0x47, 0x2c and 0x45 (not 0x46's play nor a trial).
-- **The homage is a curse** (3d.2, the original's): aip.c ai_DecideEhrerbietung returns 0x45, and ai_ChooseAction
-  takes a decide's result as the action, so a computer's homage executes ai_ExecVerfluchen with the homage's record
-  (strength 0, its cost as the price); 0x47's execute is never chosen. Options: (a) keep it; (b) return 0x47 (the
-  port's fix: the computers pay homage as the players' window does). Pending.
-- **The blood feud's helpers** (3d.2): aip.c ai_ExecBlutrache counts a helper slot when gm_FindChar finds *no*
-  character, so a feud with fewer than four helpers walks null records (gm_Mix) and one with four takes the first
-  only. Its decide leaves the unused slots as ai_ChooseAction left them (below). Not reached in a run; check the
-  original's 0x4ab6b0 first. Options: (a) count the found helpers, as the players' window does (contacts2.c);
-  (b) keep it. Recommended (a). Pending.
-- **The choice's records not cleared** (3c, 3d.2): ai_ChooseAction clears kind, ref and arg of the two AIARG
-  records before each decide, not ref2, arg2 and fvalue, and many sub-action callers fill theirs partly
-  (ai_DecideApplyForOffice's s1); a decide that sets less carries the previous action's values or the stack's bytes
-  into `arg1` / `arg2`, which every machine computes since 3c. The total shows them alike in every run so far.
-  Options: (a) clear the records whole (the port's, as the AIMSG records of the tools); (b) keep it while the
-  total agrees. Recommended (a). Pending.
+- **The sub-actions' records** (3c, 3d.2): ai_ChooseAction clears its records whole since the fixes after 3d.2,
+  but the decides that ask ai_ChooseSubAction pass their own s1 / s2 (53 calls, amr_b.c, am.c), many filled partly
+  (ai_DecideApplyForOffice's s1); a sub-action that sets less hands the stack's bytes on into `arg1` / `arg2`. The
+  total shows them alike in every run so far. Options: (a) clear them where they are declared; (b) keep it while
+  the total agrees.
+- **The blood feud's relations by record ids** (the original's, found with the fixes after 3d.2): ai_ExecBlutrache
+  (0x4ab789) and the players' window (contacts2.c ai_BloodRevengeWindow) pass the characters' ids to
+  cm_SendRelations, whose handler looks for netIds (cm_ExRelations), so the helpers' fall with the victim lands on
+  the characters whose netIds equal those ids, or on none. Alike on every machine. Options: (a) netIds, as the
+  homage now passes them; (b) keep it.
 - **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
   ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it
