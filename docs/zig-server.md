@@ -769,7 +769,7 @@ with the same --seed differ from the first minute (the start makes other ids).
      (the poison, cm_RunCutOrders); cm_GiveFightOrders (every member machine, for the computers) draws rand() and
      writes AICHAR.formation (in the netsum) in place; the AI orders' period follows the frames (cmorders.c).
      Decided (2026-12-23): every machine draws the same numbers (not the owner deciding and sending); a test setup
-     that forces a fight first.
+     that forces a fight first (done, 6c below).
    - From the handler trace, not changed (player-visible or the original's): the protection money is paid twice
      (he_RunProtectionAsk's pay and he_RunProtection's stage 3 both send it); the ransom demand's stage 3 posts its
      own record, not the kidnapping's (the kidnapping ends by itself at its next run, with its news); grave.c's
@@ -822,6 +822,56 @@ with the same --seed differ from the first minute (the start makes other ids).
    Left: a connection lost without its leave (no `CMSYS_PLAYER_LEFT`) leaves its host's parties to nobody until it is
    known; the other machines' games go on. A save taken between a party's run and its end keeps the record, and a load
    asks its owner again (`state` is not saved).
+   6c done: the fight between machines. Every machine that runs the fight (its members') runs it alike: from the same
+   tick, with the fight's generator (cm_Random, seeded with the party's seed) drawn in the same order at the same ticks.
+   - The start: each member's fight loop sends a new system message `CMSYS_FIGHT_READY` {party, its character}; the
+     simulation (cmfight.c `cm_Sim`) runs from the tick after the last human member's arrived (by the party record,
+     whose leavers every machine drops alike), seeds the generator and counts its own clock. The original's loop
+     started on each machine at its own frame after its own intro and start dialog.
+   - The step (`cm_FightStep`, by cm_FightTick per tick, after the characters, not while paused): the computers'
+     orders (cm_GiveFightOrders, first after 0x1a4 - 0x15e ticks, then every 0x1a4, the original's timer calls, which
+     followed the frames), the winner check, every member's orders (cm_RunCutOrders, the owner's only before), the
+     poison (per 0x46 ticks of the clock, its damage taken on every machine, the owner's message gone), the turn,
+     the bombs and grenades. The end: a winner, or the clock at the countdown (cm_SceneDuration periods of 0x46);
+     the loop closes when it sees it (`CM_FIGHT_OVER`). The countdown shown is the clock's.
+   - Its draws: the hit rolls of cm_RunCutOrders and cm_Attack (util_Random before: the local generator) and the
+     orders' draw of cm_GiveFightOrders (util_RandomF) come from the fight's generator; the presentation's (the intro
+     music, the ambience, the shouts) from the presentation's (rng_PresRandom), so a frame draws none of the fight's.
+   - Its writes: the step's messages (the orders' entries 0x4a / 0x4b, the walks 0x4e, the commands 0x55) are made
+     on every machine and applied at the step's end in their order (cm.c `cm_FightQueue`, `cm_FightFlush`); a walk
+     is the sender's (the original's the owner's) everywhere. The strike-back and the bomb's step away run on every
+     machine (the owner's only before), without their wait for the slot (`orderSlot`, its answer came at another
+     frame on each machine); the AICHAR.fought marks go out from the owner (`CM_FIGHT_SENDER`). A blow that lands
+     once the fight is over does nothing more. cm_RunCutOrders' state 3 read its order uninitialized: cleared.
+   - The player's input: his orders (the clicks, cm_OrderAttack .. cm_OrderConquer) go as messages (0x4a), applied at
+     the turn; the frame's view of the record is a copy (single player's record was the one its orders wrote). The
+     pause goes as `CMSYS_FIGHT_PAUSE`. A member who settles in the start dialog (bribe, the right click) settles it
+     on every machine of the fight (`cm_FightSettledByAny`); the original's loop ended on his machine alone.
+   - AUTOPLAY: the start dialog fights (the text), the loop orders each idle fighter of its side to attack its
+     nearest enemy (`cm_AutoFight`, at most once per 0x46 ticks).
+   - Test setup: the testplayer's `FIGHT <k>` (testplay.c tp_Fight) starts a fight party (kind 3, as the attack
+     parties) against player k: the town guards attack, led from the own residence, the workers of k's building with
+     the most of them defend; p0.txt and sp.txt fight at 07:35 (from 08:05); p1.txt's dialog commands moved to 15:10,
+     after it.
+   netsum: a table `fight` (`f`: the simulation's party, phase, clock, next orders, generator, winner, pause, a hash
+   of each member record's orders; per fighter health, v024, formation, ware, fled, action, position and yaw),
+   not in the total, its count `nfight` in the summary line; netsum-diff weighs it where both machines run the fight.
+   Player-visible: the fight starts when the last member's loop does (the first one sees the field still for the
+   other's intro and start dialog); orders and the pause act a turn later (some 110 ms); the computers' orders come
+   at the simulation's period, not the frames'; a non-member sees the result when the host's cutscene ends, as
+   before.
+   Measured: the scripted run agrees (2850 minutes, the fight table 134 minutes alike on both, every message relayed,
+   90 + 37 lines as expected, no detector site, 2 min 15 s); its fight ends with the same winner at the same tick on
+   both machines. The outcome differs from run to run (the autoplay's orders leave at the frames): in one of three
+   the office column of p0.txt's year 1 DEPOSE then had no holder (expected issued, got skipped). The paced run
+   (`--pace --timescale 1 --frame-sleep 1=30`, 330 minutes, 4 min 40 s) agrees with the fight from 08:25 to 11:02
+   (158 minutes in the table), its winner at the same tick on both. Single player (TESTPLAYER=sp.txt, TIMESCALE=10)
+   fights it: the autoplay's orders arrive, fighters fall on both sides, the fight ends (twice by a winner, once at
+   the countdown); the clock stands during the fight, as before, so its minutes have no fight rows.
+   Left: the end dialog's loot (cm_FightEndDialog, cm_LootStock's cm_Random) runs on each member's machine after the
+   fight; a machine that is no member but the party's host (flags 2) resolves the fight quickly (cm_SkipEvents) by its
+   own draws, as before; the start dialog's bribe and escort rolls (cm_FightStartDialog, util_Random) are the
+   settler's machine's own, only their result goes to the others (its record's answer).
 7. Single player's minute in the tick.
    7 done, with the order's item 3 in part (single player in turns; not yet on the session core): from the town loaded
    (main_GameLoop's netrec_EnterTurns) to the game's end (main_EndGame, netrec.c `netrec_LeaveTurns`), a single

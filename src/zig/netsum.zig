@@ -5,10 +5,10 @@
 //! it drives the hashes (the summary line, one per game minute) and the detail file (the values that changed). The
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
-//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= pos= loc= rnd= srnd=
-//! nchars= nbld=". A detail line: "year <y> <hh>:<mm> <table> <index> name=value ...", a local field as ~name=value, an
-//! array element as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e,
-//! "-" for an entry no longer in use.
+//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= pos= party= fight= loc= rnd=
+//! srnd= nchars= nbld= nfight=" (the total without fight, Table.inTotal). A detail line: "year <y> <hh>:<mm> <table>
+//! <index> name=value ...", a local field as ~name=value, an array element as name[i]=value, a string in quotes with
+//! \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry no longer in use.
 
 const std = @import("std");
 const Writer = std.Io.Writer;
@@ -133,6 +133,9 @@ pub const Table = enum(u8) {
     glob,
     pos,
     party,
+    /// the fight's simulation of this machine's fight scene (cmfight.c cm_Sim) and its fighters' copies: only the
+    /// fight's machines have it, so it is not in the total (inTotal); netsum_diff compares it where both logs have it
+    fight,
 
     /// the table's tag in the detail file
     pub fn tag(t: Table) []const u8 {
@@ -145,7 +148,13 @@ pub const Table = enum(u8) {
             .glob => "g",
             .pos => "pos",
             .party => "party",
+            .fight => "f",
         };
+    }
+
+    /// whether every machine has the table, its part in the total
+    pub fn inTotal(t: Table) bool {
+        return t != .fight;
     }
 };
 
@@ -177,7 +186,9 @@ pub const Sums = struct {
     /// the hash of the parts every machine must agree on
     pub fn total(s: *const Sums) u64 {
         var h: u64 = fnv64_basis;
-        for (s.part) |p| h = mix64(h, p);
+        for (s.part, 0..) |p, k| {
+            if (@as(Table, @fromBackingInt(@intCast(k))).inTotal()) h = mix64(h, p);
+        }
         return h;
     }
 };
@@ -198,8 +209,9 @@ pub fn formatWhen(buf: *[32]u8, year: i32, hour: u32, minute: i32) []const u8 {
 pub fn writeSummary(w: *Writer, when: []const u8, s: *const Sums, rnd: u32, srnd: u32) Writer.Error!void {
     try w.print("{s} total={x:0>16}", .{ when, s.total() });
     for (part_names, s.part) |name, p| try w.print(" {s}={x:0>16}", .{ name, p });
-    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d}\n", .{
-        s.local, rnd, srnd, s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],
+    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d} nfight={d}\n", .{
+        s.local,                          rnd, srnd, s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],
+        s.used[@backingInt(Table.fight)],
     });
 }
 
@@ -582,11 +594,12 @@ test "a summary line reads back as its sums" {
     try testing.expectEqualStrings(when, sw.when);
     var pos: usize = 0;
     const Want = struct { []const u8, u64, u8 }; // key, value, its hex digits (0: decimal)
-    var want: [table_count + 6]Want = undefined;
+    var want: [table_count + 7]Want = undefined;
     want[0] = .{ "total", s.total(), 16 };
     for (part_names, s.part, 1..) |name, p, k| want[k] = .{ name, p, 16 };
     want[table_count + 1 ..].* = .{
         .{ "loc", s.local, 16 }, .{ "rnd", 0x12, 8 }, .{ "srnd", 0xabcdef01, 8 }, .{ "nchars", 2, 0 }, .{ "nbld", 1, 0 },
+        .{ "nfight", 0, 0 },
     };
     for (want) |e| {
         const f = nextField(sw.rest, &pos).?;
@@ -596,6 +609,20 @@ test "a summary line reads back as its sums" {
     }
     try testing.expect(nextField(sw.rest, &pos) == null);
     try testing.expectEqual(fnv64_basis, s.part[@backingInt(Table.off)]);
+}
+
+test "the fight is not in the total, its count in the line" {
+    var r: Row = .{};
+    r.int("clock", 5);
+    var a: Sums = .{};
+    const b: Sums = .{};
+    a.add(.fight, 0, &r);
+    try testing.expectEqual(b.total(), a.total());
+    try testing.expect(a.part[@backingInt(Table.fight)] != b.part[@backingInt(Table.fight)]);
+    var buf: [512]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    try writeSummary(&w, "year 0 08:00", &a, 0, 0);
+    try testing.expect(std.mem.endsWith(u8, w.buffered(), " nfight=1\n"));
 }
 
 test "the positions are in the total" {

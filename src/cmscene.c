@@ -4634,7 +4634,7 @@ void cm_ExecCutscene(G28REC *m) {
     rot[2] = sv_ViewRotEntries.z;
     if (ai_GameFlags & GAME_SINGLE)
       cm_PauseSceneChars();
-    tb_OpenFunction(cm_SceneTick, 0x46);
+    tb_OpenFunction(cm_SceneTick, CM_SCENE_TICK_TICKS);
     savedFog = d3_FogByDistance;
     d3_FogByDistance = 0;
     ch_SceneSpeedFactor = CM_SCENE_SPEED_FACTOR;

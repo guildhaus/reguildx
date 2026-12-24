@@ -1835,7 +1835,7 @@ int cm_SendObjCell(const char *s, int x, int z, const char *s2) {
     strcpy(m.objCell.name2, s2);
   else
     m.objCell.name2[0] = 0;
-  return cm_QueueSend(&m);
+  return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
 /* 0x4c5c40, message 0x50 (0x2c bytes of p, the id cm_CurrentFight->id). p is the entry's address passed as an integer:
    the callers' entry locals count as escaped in the original (cm_FightFrame copies into its entry before the pointer
@@ -1852,7 +1852,7 @@ int cm_SendCutEntry(int playerId, CMCUTENTRY *entry) {
   else
     m.cutEntry.fightId = -1;
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
-  return cm_QueueSend(&m);
+  return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
 /* 0x4c5ca0, message 0x51, as 0x4c5c40 */
 
@@ -1866,7 +1866,7 @@ int cm_SendCutEntryUpdate(int playerId, CMCUTENTRY *entry) {
   else
     m.cutEntry.fightId = -1;
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
-  return cm_QueueSend(&m);
+  return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
 /* 0x4c5d00, message 0x52 */
 
@@ -1925,7 +1925,7 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMCUTENTRY *f) {
         m.fight.slot.health = t->v024;
     }
   }
-  return cm_QueueSend(&m);
+  return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
 /* 0x4c5e80, message 0x56 (0x28 bytes of p) */
 
@@ -3672,6 +3672,14 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_PARTY_END: /* the port's */
       if (cm_PartyEndArrived(msg.sys.arg) == 0)
+        ret = CM_SLOT_REFUSED;
+      break;
+    case CMSYS_FIGHT_READY: /* the port's */
+      if (cm_FightReadyArrived(msg.sys.arg) == 0)
+        ret = CM_SLOT_REFUSED;
+      break;
+    case CMSYS_FIGHT_PAUSE: /* the port's */
+      if (cm_FightPauseArrived(msg.sys.arg) == 0)
         ret = CM_SLOT_REFUSED;
       break;
     case CMSYS_DAY_INCOMES: /* the port's */
@@ -5695,7 +5703,8 @@ void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
 }
 /* 0x4cc7b0, handler of message 0x55 (cm_SendFightCommand): runs the command m->fight.cmd of the fighter
    m->fight.slot.id in the current fight (only when the message is for our fight), at the position, rotation and
-   health the message carries */
+   health the message carries. The port's: no machine sends it any more, the fight's simulation runs its commands
+   where it makes them (cm_RunFightCommand) */
 
 int cm_ExFightCommand(G17MSG *m, G17STAT *s) {
   AICHAR *c;
@@ -5703,47 +5712,87 @@ int cm_ExFightCommand(G17MSG *m, G17STAT *s) {
   if (cm_CurrentFight == 0 || cm_CurrentFight->id != m->fight.fight)
     return 1;
   c = cm_FindFighter(m->fight.slot.charId);
-  switch (m->fight.cmd) {
-  case 2: /* attack */
-    if (c->health != 0) {
-      cm_PlaceFighter(c, &m->fight.pos, &m->fight.rot, m->fight.health);
-      cm_FighterAct(&m->fight.slot);
-    }
-    break;
-  case 6: /* stop */
-    if (c->health != 0) {
-      cm_PlaceFighter(c, &m->fight.pos, &m->fight.rot, m->fight.health);
-      cm_FightSlotStop(&m->fight.slot);
-    }
-    break;
-  case 1: /* cheer */
-    if (c->health != 0)
-      cm_FightSlotCheer(&m->fight.slot);
-    break;
-  case 4: /* pick up the object at its place */
-    if (c->health != 0)
-      cm_FightSlotPickUp(&m->fight.slot);
-    break;
-  case 5: /* put down the object it carries */
-    if (c->health != 0)
-      cm_FightSlotPutDown(&m->fight.slot);
-    break;
-  case 7: /* the winner so far */
-    cm_FightSlotWinner(&m->fight.slot);
-    break;
-  case 3: /* escape */
-    if (c->health != 0) {
-      cm_PlaceFighter(c, &m->fight.pos, &m->fight.rot, m->fight.health);
-      cm_PlantEscapeFlag(&m->fight.slot);
-    }
-    break;
-  }
+  if (c != 0 && c->health != 0 && (m->fight.cmd == 2 || m->fight.cmd == 6 || m->fight.cmd == 3))
+    cm_PlaceFighter(c, &m->fight.pos, &m->fight.rot, m->fight.health);
+  cm_RunFightCommand(m->fight.cmd, &m->fight.slot);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 8;
     s->ref = 0;
   }
   return 0;
+}
+/* the port's: the command cmd of the fighter slot (message 0x55's switch, cm_ExFightCommand), where the fight's
+   simulation makes it: every machine's bodies stand alike, so nothing is placed */
+void cm_RunFightCommand(int cmd, CMCUTENTRY *slot) {
+  AICHAR *c;
+
+  c = cm_FindFighter(slot->charId);
+  if (cmd != 7 && (c == 0 || c->health == 0))
+    return;
+  switch (cmd) {
+  case 2: /* attack */
+    cm_FighterAct(slot);
+    break;
+  case 6: /* stop */
+    cm_FightSlotStop(slot);
+    break;
+  case 1: /* cheer */
+    cm_FightSlotCheer(slot);
+    break;
+  case 4: /* pick up the object at its place */
+    cm_FightSlotPickUp(slot);
+    break;
+  case 5: /* put down the object it carries */
+    cm_FightSlotPutDown(slot);
+    break;
+  case 7: /* the winner so far */
+    cm_FightSlotWinner(slot);
+    break;
+  case 3: /* escape */
+    cm_PlantEscapeFlag(slot);
+    break;
+  }
+}
+/* the port's: the fight's own messages of one step of its simulation (cm_FightLocal), applied at its end. At most
+   three of each fighter's entries a step: past the room a message is dropped, on every machine alike */
+#define CM_FIGHT_QUEUE 0x400
+static G17MSG cm_FightQueued[CM_FIGHT_QUEUE];
+static int cm_FightQueuedN;
+int cm_FightLocal;
+
+/* -1, cm_QueueSend's for no slot: the order then waits for no slot (cm_RunCutOrders) */
+int cm_FightQueue(G17MSG *m) {
+  if (cm_FightQueuedN < CM_FIGHT_QUEUE)
+    cm_FightQueued[cm_FightQueuedN++] = *m;
+  return -1;
+}
+/* the queued messages in their order, as their handlers would, and those they queue in turn after them. A walk
+   (message 0x4e) is the sender's, which in the original was the fight owner's: the owner's walk on every machine */
+void cm_FightFlush(void) {
+  G17STAT own;
+  G17MSG *m;
+  int i;
+
+  for (i = 0; i < cm_FightQueuedN; i++) {
+    m = &cm_FightQueued[i];
+    switch (m->type) {
+    case CMMSG_CUT_ENTRY:
+      cm_ExCutEntry(m, 0);
+      break;
+    case CMMSG_CUT_ENTRY_UPDATE:
+      cm_ExCutEntryUpdate(m, 0);
+      break;
+    case CMMSG_OBJ_CELL:
+      cm_ExObjCell(m, &own);
+      break;
+    case CMMSG_FIGHT_COMMAND:
+      if (cm_CurrentFight != 0 && cm_CurrentFight->id == m->fight.fight)
+        cm_RunFightCommand(m->fight.cmd, &m->fight.slot);
+      break;
+    }
+  }
+  cm_FightQueuedN = 0;
 }
 /* 0x4cc8e0, handler of message 0x56 (cm_SendMessageRecord): hands the message record to ord_HandleMessageRecord
    ('init' / 'set ' copy it into ord_MessageRecord, 'dsbl' / 'enbl' toggle its enabled flag); 1 when refused */

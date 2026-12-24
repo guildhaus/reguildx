@@ -13,6 +13,8 @@
    The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
    scripts, where they stand and face (NS_POS_STEPS); in the town only (positions inside buildings are each
    machine's display).
+   The fight (table fight): the simulation of this machine's fight scene and its fighters' copies, which only the
+   fight's machines have: in the summary line, not in the total (netsum_diff compares it where both logs have it).
    Not covered yet: the events (he_Evts; their per-kind words hold pointers for some kinds), the goods' prices, the
    history and the scene / walking state of the 3D engine. */
 #include <math.h>
@@ -519,12 +521,62 @@ static int ns_FillPos(NSROW *r, int i) {
   return ns_AnimalsRow(r);
 }
 
+/* ---- the fight ------------------------------------------------------------------------------------------------- */
+
+/* the fight's copies of its fighters (cmfight.c) */
+extern AICHAR cm_FightersTbl[32];
+/* the fight table's entries: its simulation, then the fighters' copies */
+#define NS_FIGHT_ENTRIES (1 + 32)
+
+/* the fight's simulation on this machine (cmfight.c cm_Sim), which only the fight's machines run: its clock, the
+   fight's generator and the members' orders (cm_CutInfos' entries, by their bytes) */
+static int ns_FightRow(NSROW *r) {
+  int i, n;
+
+  if (cm_Sim.phase != CM_FIGHT_RUNNING && cm_Sim.phase != CM_FIGHT_OVER)
+    return 0;
+  ns_Int(r, "party", cm_Sim.partyId);
+  ns_Int(r, "phase", cm_Sim.phase);
+  ns_Uint(r, "clock", cm_Sim.clock);
+  ns_Uint(r, "ordersAt", cm_Sim.ordersAt);
+  ns_Hex(r, "rng", cut_RandomState);
+  ns_Int(r, "winner", cm_FightWinner != 0 ? cm_FightWinner->netId : -1);
+  ns_Int(r, "paused", cm_FightPaused);
+  n = cm_FightRecord != 0 ? cm_FightRecord->used : 0;
+  for (i = 0; i < n && i < CM_FIGHT_MEMBERS; i++)
+    ns_Hex(r, "orders", ns_Fnv32(cm_CutInfos[i].entries, sizeof(cm_CutInfos[i].entries)));
+  return 1;
+}
+
+/* a fighter's copy in the fight's scene: its health, its decaying hit value, its order, its ware and its body's
+   place, angle and action */
+static int ns_FighterRow(NSROW *r, const AICHAR *c) {
+  const D3OBJECT *o;
+
+  if (cm_Sim.phase != CM_FIGHT_RUNNING && cm_Sim.phase != CM_FIGHT_OVER)
+    return 0;
+  if (c->scene == 0 || (o = c->scene->obj) == 0)
+    return 0;
+  ns_Int(r, "netId", c->netId);
+  ns_Uint(r, "health", c->health);
+  ns_Int(r, "v024", c->v024);
+  ns_Int(r, "formation", c->formation);
+  ns_Int(r, "ware", c->fightWare != 0);
+  ns_Int(r, "fled", c->scene->flags.fled);
+  ns_Int(r, "action", c->scene->actions != 0 ? c->scene->actions->type : 0);
+  ns_Int(r, "x", ns_Step(o->pos.x));
+  ns_Int(r, "y", ns_Step(o->pos.y));
+  ns_Int(r, "z", ns_Step(o->pos.z));
+  ns_Int(r, "yaw", ns_Step(o->rotation.y));
+  return 1;
+}
+
 /* ---- the tables ------------------------------------------------------------------------------------------------ */
 
 /* the entries of each table (NS_T_*) */
 static const int ns_Count[NS_TABLES] = {1, AI_MAX_CHARS, AI_MAX_BUILDINGS, 42, 16, 1,
                                         AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + NS_MAX_FIGURES + 1,
-                                        CM_PARTY_RECORDS};
+                                        CM_PARTY_RECORDS, NS_FIGHT_ENTRIES};
 
 static int ns_Enabled;
 static int ns_Detail;
@@ -565,6 +617,8 @@ static int ns_FillRow(int t, int i, NSROW *r) {
       return 0;
     ns_PartyRow(r, &cm_Parties_arr[i]);
     return 1;
+  case NS_T_FIGHT:
+    return i == 0 ? ns_FightRow(r) : ns_FighterRow(r, &cm_FightersTbl[i - 1]);
   }
   return 0;
 }

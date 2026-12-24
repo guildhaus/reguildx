@@ -994,9 +994,38 @@ extern int cm_OrderTicksVal;             /* 0x92bec0 */
 void cm_RunCutOrders(CMCUTINFO *rec); /* 0x4d76a0 */
 
 extern int cm_FightPaused; /* 0x6f0ce4, fight paused */
-/* the port's: nonzero while the fight loop runs (cm_FightLoop), whose simulation then steps per tick (cm_FightTick) */
-extern int cm_FightTicking;
+/* the port's: the fight's shared simulation (docs/zig-server.md, the fixed sim tick, the fight between machines):
+   every machine that runs the fight steps it per tick alike (cm_FightTick), from the turn the last member's
+   CMSYS_FIGHT_READY arrives until a winner or the deadline */
+typedef enum {
+  CM_FIGHT_NONE,    /* no fight scene on this machine */
+  CM_FIGHT_SETUP,   /* the scene is set up, the members' readies not all in */
+  CM_FIGHT_RUNNING, /* the simulation steps */
+  CM_FIGHT_OVER     /* decided: nothing more is taken */
+} CMFIGHTPHASE;
+#define CM_FIGHT_MEMBERS 16 /* G28REC.members */
+typedef struct CMFIGHTSIM {
+  CMFIGHTPHASE phase;
+  int partyId;
+  unsigned int clock;          /* the simulation's ticks since its start */
+  unsigned int ordersAt;       /* the clock of the computers' next orders (cm_GiveFightOrders) */
+  int ready[CM_FIGHT_MEMBERS]; /* the netIds of the members whose loop runs, -1 */
+} CMFIGHTSIM;
+extern CMFIGHTSIM cm_Sim;
+/* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its
+   effects, applied on this machine at the step's end, as every machine of the fight makes them (cm_FightQueue) */
+extern int cm_FightLocal;
+int cm_FightQueue(G17MSG *m);
+void cm_FightFlush(void);
+/* this machine sends the fight's changes of the real characters and objects (AI_CHF_FOUGHT, a used item's uses): the
+   fight owner's, as every machine of the fight runs the blows alike */
+#define CM_FIGHT_SENDER (cm_CutChar->netId == cm_FightOwner)
 void cm_FightTick(void);
+int cm_FightReadyArrived(const int *arg); /* CMSYS_FIGHT_READY's handler: 0 when it is not for this machine's fight */
+int cm_FightPauseArrived(const int *arg); /* CMSYS_FIGHT_PAUSE's handler, as cm_FightReadyArrived */
+void cm_RunFightCommand(int cmd, CMCUTENTRY *slot); /* message 0x55's command, without the sender's placement */
+/* cm_SceneTick's period (cmscene.c tb_OpenFunction): a scene's countdown (cm_SceneDuration) counts these */
+#define CM_SCENE_TICK_TICKS 0x46
 
 extern int cm_ScenePartyRuns;                          /* 0x6f0d7c */
 struct MSXTRACK *msx_PlayAmbient(char *name, int vol); /* 0x4243f0 */

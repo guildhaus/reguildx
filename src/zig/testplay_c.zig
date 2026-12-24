@@ -60,7 +60,10 @@ test "the C layer loads a script, gives its steps and formats them" {
     try std.testing.expectEqual(@as(c_int, 1), testplay_Next(testplay_TimeKey(1, 0, 0), &st));
     try std.testing.expectEqual(@as(c_int, 0), testplay_Next(testplay_TimeKey(1, 0, 0), &st));
     try std.testing.expectEqual(@as(c_int, 0), testplay_AtFrame(st.cmd));
-    try std.testing.expectEqual(@as(c_int, 1), testplay_AtFrame(@intCast(testplay.commands.len)));
+    const quicksave = for (testplay.commands, 1..) |c, k| {
+        if (std.mem.eql(u8, c.name, "QUICKSAVE")) break k;
+    } else unreachable;
+    try std.testing.expectEqual(@as(c_int, 1), testplay_AtFrame(@intCast(quicksave)));
     try std.testing.expectEqual(@as(c_int, 0), testplay_AtFrame(testplay.commands.len + 1));
 }
 

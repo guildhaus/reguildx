@@ -73,6 +73,7 @@ extern GAPDATA full_data_602568[];
 #include "gv.h"
 #include "poker.h"
 #include "gfx.h"
+#include "rng.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -108,7 +109,7 @@ extern int cm_UnreadBss;
 /* declarations of cmfight between its functions that the moved functions read */
 
 /* 0x4d76a0, runs the orders of the fighters of the cutscene record rec (its 16 entries; until the fight has a winner):
-   an entry whose last order message went out (orderSlot 1 or no longer pending) takes its next step by its state:
+   an entry takes its next step by its state:
    5 stop (command 7), 1 / 7 walk to a cell ("cmb_<netId>" placed near it, command 6 on arrival), 2 attack the fighter
    stateArg (in range the hit is rolled as in cm_Attack, with cm_DefenseFactor for the defender's side; the pot 0x174
    and the bomb 0x176 have their own ranges; ranged weapons first walk to a free cell in reach; the stunning weapons
@@ -116,7 +117,12 @@ extern int cm_UnreadBss;
    dummy (step 0, command 4), to the goods store "dummy_sp_OFF_WARENSAVE" / "dummy_sp_DEF_WARENSAVE" of the side (step
    1) and back (step 2, command 5), 4 follow the owner of a dummy (command 3, or cm_Attack on an enemy in reach),
    8 hold (command 6). A finished order sends the entry back to state 0 (cm_SendCutEntry). A dead fighter with a
-   weapon frees its entry and ends the run. */
+   weapon frees its entry and ends the run.
+   The port's: it runs in the fight's simulation on every machine of the fight (cm_FightTick); the original ran it in
+   the fight owner's frames, which sent its effects as messages. Its messages are applied at the step's end
+   (cm_FightLocal), so an entry no longer waits for its last order's slot (the original's orderSlot not pending, which
+   read this machine's send ring); the hit is rolled from the fight's generator (cm_Random, the original's rand()) and
+   the real characters' AI_CHF_FOUGHT goes from the owner alone */
 void cm_RunCutOrders(CMCUTINFO *rec) {
   AICHAR *tgt = 0;
   D3SM *h = d3_DefaultScene->hmap;
@@ -136,6 +142,9 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
   int slot, i, n, b, hit, ix, iz, st, cx, cz, r;
   float py;
 
+  /* the port's: state 3 compares with q before it is set, the original's last vertex of this call or the stack's
+     leftover, which differs between machines */
+  memset(&q, 0, sizeof(q));
   for (slot = 0; slot < 16; slot++) {
     if (cm_FightWinner != 0)
       return;
@@ -156,8 +165,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
     }
     switch (p->state) {
     case 5:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       m.charId = c->netId;
       m.state = 0;
@@ -165,8 +172,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 1:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       if (p->b0c == 0) {
         if (cm_FindNearCell(p->stateArg, p->x, &ix, &iz) == 0)
@@ -186,8 +191,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 2:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       x = cm_FindFighter(p->stateArg);
       if (x != 0 && (x->health == 0 || x->scene->obj->type == 1 || c == 0 ||
@@ -253,7 +256,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
             hit = 1;
           else {
             AICHAR *side = c->side;
-            r = util_Random(0xff);
+            r = cm_Random(0xff);
             if (side == cm_FightDefender)
               st = (int)((k->accuracy * 0.01) * c->skills[3] * cm_DefenseFactor);
             else
@@ -276,7 +279,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
           p->kill = hit;
           if (hit != 0 && c->side != 0 && ai_InventoryHas(c->side, ob_WAFFENGIFT) != 0)
             p->damage = (int)(p->damage * 1.25f);
-          if (cm_CutChar->netId == cm_FightOwner && k->kind == 0 && x != 0) {
+          if (k->kind == 0 && x != 0) {
             other = 0;
             n = cm_FightRecord->used;
             for (i = 0; i < n; i++) {
@@ -286,15 +289,14 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
               }
             }
             e = cm_CutEntrySlot(other, x);
-            if (e->orderSlot == -1 || cm_GetSlotState(e->orderSlot) != CM_SLOT_PENDING) {
-              st = e->state;
-              e->orderSlot = -1;
-              if (st == 0) {
-                item = cm_CharWeaponItem(x);
-                if (item != 0 && item->weapon.usesLeft > 0) {
+            st = e->state;
+            e->orderSlot = -1;
+            if (st == 0) {
+              item = cm_CharWeaponItem(x);
+              if (item != 0 && item->weapon.usesLeft > 0) {
+                if (CM_FIGHT_SENDER)
                   cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
-                  e->orderSlot = cm_OrderAttack(other, x, c, 0, 0);
-                }
+                e->orderSlot = cm_OrderAttack(other, x, c, 0, 0);
               }
             }
           }
@@ -329,7 +331,8 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       strike:
         if (c->scene->actions == 0) {
           if (k->kind == AI_WEAPON_KIND_THROWS && p->kill != 0) {
-            cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+            if (CM_FIGHT_SENDER)
+              cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
             cm_SendFightCommand(c, 2, p);
             m.charId = c->netId;
             m.state = 0;
@@ -341,7 +344,8 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
               p->orderSlot = cm_SendObjCell(c->scene->obj->name, ix, iz, 0);
             p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
           } else {
-            cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+            if (CM_FIGHT_SENDER)
+              cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
             p->orderSlot = cm_SendFightCommand(c, 2, p);
           }
         }
@@ -359,8 +363,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       }
       break;
     case 3:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       if (p->b0c == 0 && !d3_VecEqual(&q.v, &c->scene->obj->pos, 50.0f) &&
           cm_FindNearCell(p->stateArg, p->x, &ix, &iz) != 0) {
@@ -378,8 +380,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 6:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       if (d3_FindObject(0, 0x40, 0, p->dummy) == 0) {
         cm_SendFightCommand(c, 6, &m);
@@ -436,8 +436,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       }
       break;
     case 4:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       o = d3_FindObject(0, 0x40, 0, p->dummy);
       if (o != 0) {
@@ -482,8 +480,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 7:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       if (p->b0c == 0) {
         if (cm_FindNearCell(p->stateArg, p->x, &ix, &iz) == 0)
@@ -503,8 +499,6 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
       p->orderSlot = cm_SendCutEntry(rec->playerId, &m);
       break;
     case 8:
-      if (p->orderSlot != 1 && cm_GetSlotState(p->orderSlot) == CM_SLOT_PENDING)
-        break;
       p->orderSlot = -1;
       if (p->b0c != 0)
         break;
@@ -519,61 +513,46 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
 
 /* 0x4d88c0, the fight loop: starts one of two fight tracks, then runs until the fight ends (cm_FightWinner / cm_FightSettled): the pause
    toggle (DIK_SPACE) with the character animations and the "pause" text, the frame of the UI, and every 0x15e timer calls
-   the characters' fight-AI (0x4d2f80) and the fighters' commands (0x4d76a0). Ends with the end-of-fight code 0x4d6b70. */
+   the characters' fight-AI (0x4d2f80) and the fighters' commands (0x4d76a0). Ends with the end-of-fight code 0x4d6b70.
+   The port's: the loop is the fight's display and its player's input; it tells the others it runs (CMSYS_FIGHT_READY),
+   and the fight's simulation (cm_FightTick) runs the AI, the orders and the winner per tick from the turn every
+   member's loop runs, until it is over. The pause goes as a message (CMSYS_FIGHT_PAUSE), the ambience's pick is drawn
+   from the presentation generator (the original's rand()) */
 
 void cm_FightLoop(CMCUTINFO *a, int ctx) {
-  unsigned int t;
-  int i, r;
-  AICHAR *o;
+  int arg[CMSYS_ARGS];
+  /* the port's: the frame's view of the record: its player's orders change the record by their messages alone, at
+     a turn (the single player's is the record itself, cm_RunSceneParty, which cm_CutEntrySlot would change) */
+  CMCUTINFO view;
 
-  t = tb_Calls - 0x15e;
-  r = util_Random(100);
   cm_CollectSceneChars();
   cm_BuildFightUI(a);
   cm_FightAmbient = 0;
-  if (r < 0x32)
+  if (rng_PresRandom(100) < 0x32)
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_1.mp3", 0xb);
   else
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_2.mp3", 0xb);
   cm_FightPaused = 0;
-  cm_FightTicking = 1;
+  memset(arg, 0, sizeof(arg));
+  arg[CMSYS_PARTY_ID] = cm_CurrentFight->id;
+  arg[CMSYS_FIGHT_MEMBER] = ai_Chars[ai_PlayerId].netId;
+  cm_SendExSysMessage(CMSYS_FIGHT_READY, arg);
   while (sv_RunFrame(cm_FightLoop, 0xfd6c6) != 0 && cm_FightSettled == 0) {
-    if ((ai_GameFlags & GAME_NETWORK) == 0 && dii_Last == DIK_SPACE) {
-      cm_FightPaused = cm_FightPaused == 0;
-      for (i = 0; i < 32; i++) {
-        o = ai_SceneCharsEntries[i];
-        if (o != 0 && o->scene->scene == d3_DefaultScene)
-          ch_PauseAnim(o->scene, cm_FightPaused);
-      }
+    if ((ai_GameFlags & GAME_NETWORK) == 0 && dii_Last == DIK_SPACE && cm_Sim.phase == CM_FIGHT_RUNNING) {
+      memset(arg, 0, sizeof(arg));
+      arg[CMSYS_PARTY_ID] = cm_CurrentFight->id;
+      cm_SendExSysMessage(CMSYS_FIGHT_PAUSE, arg);
       sv_SetStatusText("");
     }
     if (cm_FightPaused != 0)
       sv_SetStatusText(txt_Ptrs[TXT_K_ALLGEMEIN_PAUSE]);
-    else
-      cm_FightFrame(a);
-    if (cm_FightWinner == 0 && cm_FightSettled == 0 && cm_FightPaused == 0) {
-      if (tb_Calls > t + 0x1a4) {
-        for (i = 0; i < cm_FightRecord->used; i++) {
-          if (cm_FightRecord->members[i] != -1) {
-            o = gm_FindChar(cm_FightRecord->members[i]);
-            if (o != 0 && o->kind != AICHAR_PLAYER && o->kind != AICHAR_NETPLAYER)
-              cm_GiveFightOrders(o);
-          }
-        }
-        t = tb_Calls;
-      }
-      if (cm_CutChar->netId == cm_FightOwner) {
-        cm_CheckFightWinner(cm_FightRecord);
-        for (i = 0; i < cm_FightRecord->used; i++) {
-          if (cm_FightRecord->members[i] != -1)
-            cm_RunCutOrders(&cm_CutInfos[i]);
-        }
-      }
+    else {
+      view = *a;
+      cm_FightFrame(&view);
     }
-    if (cm_FightWinner != 0 || cm_FightSettled != 0)
+    if (cm_Sim.phase == CM_FIGHT_OVER)
       sv_PopRequest = 1;
   }
-  cm_FightTicking = 0;
   cm_CloseFightUI();
 }
 /* 0x4d8b10, the fight member callback (kind 3, cm_KindsArr[].askPlayer: a the member record, ctx the party's

@@ -975,6 +975,13 @@ typedef struct
 #define CMSYS_PARTY_END 0x46      /* the party ends (cm_EndsParty's machine sends it) */
 #define CMSYS_PARTY_ID 0          /* the party's id */
 #define CMSYS_PARTY_AT 1          /* CMSYS_PARTY_POSTPONE's AITIME, from this arg on */
+/* the port's: a fight's member entered the fight loop; the fight's simulation starts on every machine of the fight
+   at the turn the last member's arrives (cmfight.c cm_FightTick) */
+#define CMSYS_FIGHT_READY 0x47
+#define CMSYS_FIGHT_MEMBER 1 /* the member's netId, after CMSYS_PARTY_ID */
+/* the port's: the single player's pause key in a fight (DIK_SPACE), arg[CMSYS_PARTY_ID]: the fight's simulation stops
+   and goes on at a turn, as in a replay (cm_FightLoop) */
+#define CMSYS_FIGHT_PAUSE 0x48
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

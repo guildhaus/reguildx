@@ -117,6 +117,14 @@
 //!   SICK                           sick by a disease, when not sick
 //!   OFFICE <kind>                  holds the first office record of the office kind, 1 .. AMT_KINDS - 1
 //!
+//! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
+//! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
+//!
+//!   FIGHT <k>                      half an hour later a fight in the mountain pass, against the k-th (from 0, in the
+//!                                  character table's order) other living player character, human or computer (as
+//!                                  INSULT's): up to four town guards attack, led by the player from its residence,
+//!                                  up to four workers of one building defend, led by the other
+//!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
 //! an umlaut is a byte such as \xfc (u umlaut). A text has at most max_text bytes.
@@ -202,6 +210,7 @@ pub const commands = [_]Command{
     .{ .name = "DEPOSE", .sig = "v", .player = false, .frame = true },
     .{ .name = "APPLYOFFICE", .sig = "v", .player = false, .frame = true },
     .{ .name = "DISMISS", .sig = "v", .player = false, .frame = true },
+    .{ .name = "FIGHT", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;
