@@ -166,12 +166,58 @@ The phases after the order above, in this order (decided 2026-12-24):
      relayed, no desync in the games, 93 + 49 lines as expected, no detector site, 2 min 18 s); the events differ as
      above. No paced run (the ticks a frame takes are unchanged).
      Open: whether the events go into the total before phase 4 (Open issues).
-   - A fixed message order within a turn: the session relays each connection's messages as they arrive
-     (session.zig); it holds a turn's messages and releases them by slot, then sequence, when the turn closes.
-   - The hello carries a build hash and a game-data hash; a mismatch is refused.
-   - TESTSETUP is a game flag the session gives every machine; today world.zig reads the local command line
-     (`tp_SetupsOn`).
-   - `evt_TickClock` (evt.c) counted from the game's start, as `tb_GameTicks`.
+   - A fixed message order within a turn. Done:
+     - The session relayed each connection's messages as they arrived, step by step, so which player's message came
+       first within a turn was the network's timing (alike on every machine, not reproducible). Now (session.zig
+       `relay`, `release`) a message a connection sends after its k-th TURN_DONE belongs to its turn batch k and is
+       held (`Conn.held`) until every live connection has sent its (k+1)-th; then the batch goes on by slot, each
+       connection's in its own order, in the step that sends the next turn and before it. A group keeps the batch of
+       its outermost GROUP_BEGIN, also when the sender's TURN_DONE lies inside it. A closed connection's held
+       messages go with their batch.
+     - What the server reads of a relayed message is read at the release: SYNC (the barrier), END_ROUND (the ready
+       gate), SPEED (the next minute's length), single player's own TIME and CLOCK. So the barrier's release, the
+       ready gate and the speed follow the batches too, not the arrival.
+     - Not held: TURN_DONE, which closes the batch, and the messages the server consumes (STATE_HASH, SOLO_CLOCK);
+       and every message of batch 0, before the sender's first TURN_DONE (the loading, whose waits for an own message
+       poll outside the turns and would wait for a turn that waits for them). The start's idle turns, the day end's
+       and single player's in-process session (one connection) take the same path.
+     - No latency: a game runs a turn's messages once it has the next turn, which the server sends only after every
+       TURN_DONE, and the release comes right before it. A message sent while a game waits for the next turn (after
+       its TURN_DONE: paced, an input in the round trip of the acknowledgement and the slowest machine's lag) goes
+       with the turn after the next, one turn (some 110 ms) later than when it reached the server before the next
+       turn did.
+     - A connection's held messages are limited as its receive queue is (CM_RX_RECORDS); more close it.
+     Player-visible: none but that rare extra turn of an input made while the game waits.
+   - The hello carries a build hash and a game-data hash. Done:
+     - src/zig/ver.zig (include/ver.h `ver_Get`): the build's hash is a Wyhash of the running exe's bytes (so another
+       compiler or optimization mode of the same source counts as another build: it may compute its floats otherwise);
+       the data's is the hash of the files every machine's simulation reads, each named, an absent one marked:
+       `data\A_Geb.dat` and `A_Obj.dat` (the tables), ai_method_addon.ini and alchemy_data.ini next to the exe,
+       `gamedata\ai\*.dfn` under the vfs root, and scripts.bin, groups.bin and scenes.bin with their overlays bin0 to
+       bin5. Left out: textures, animations, objects (also the bodies' shapes, 28 MB), sounds and texts, and the city
+       files, which the host's upload carries. Computed once per process (at the engine's start, whose hello answers
+       itself): 1.8 ms the data, 4.5 ms the 16 MB exe, from the file cache.
+     - G17HELLOMSG gains `build` and `data` (the hello's size 0x1c to 0x2c: an older build's hello has the wrong size
+       and is closed unanswered). The server takes its host's own hashes at srv_Start (it runs in the host's process)
+       and answers a hello whose hashes differ with `CM_HELLO_OTHER_VERSION`, then closes it (traced "closes: the
+       connection of id N, its build ... / data ... are not the host's ..."). The joining game shows a message box
+       ("The host runs another build of the game or other game data. This game cannot join.") instead of the lobby,
+       and traces the hashes of each hello it sends. Single player checks none.
+     Player-visible: a game of another build or other data cannot join; it says why.
+   - TESTSETUP is a game flag. Done: the host's command line's TESTSETUP (read by the server, shell.zig `Options`, as
+     main.c read it) goes to every machine as the game's flags in CMSYS_NET_PLAYER's arg 1 (`CM_GAME_TEST_SETUPS`);
+     cm.c sets tp_SetupsOn from it, which World.testSetups reads; main.c reads it no more. Single player's session
+     reads its own command line alike; a replay takes it from the recording. netsim gives it to the host only.
+   - `evt_TickClock` counted from the game's start. Done: it is gone; a shared script's clock (evt.c `evt_Clock`, its
+     waits and GetTime) is `tb_GameTicks`, the ticks inside the turns since the game's start or its save, which the
+     save keeps (ls.c). Inside the turns every tick's step is a tick of it, so the waits are as long as before;
+     outside them (the menus, the lobby) it stands, where no shared script runs. Scripts are not saved (they start
+     again after a load), so a loaded game's GetTime goes on from the saved tick as the continued game's does.
+   Measured (the four above together): the scripted run agrees (2851 minutes, every message relayed, no desync in
+   the games, 93 + 49 lines as expected with TESTSETUP on the host's line only, no detector site, 2 min 22 s); with
+   `--record` (2845 minutes) the replay of player 1 is faithful (64303 own sends equal, its log agrees). Single player
+   (sp.txt, TIMESCALE=10) runs its lines, the fight and the day end, the next year's WAGE applied. No paced run: the
+   ticks a frame takes are unchanged, only the server's order of a turn's messages.
    - The step-5b desync in building 53 traced (Open issues, below).
 2. **Foundations:**
    - Deterministic math for the simulation: sin, cos, atan2, pow and acos come from Windows' CRT math DLL, which can
@@ -215,8 +261,6 @@ history. Each names where it is and the phase that resolves it.
 - **Generators not saved** (step 8): the shared generator's state and rand() are not in the save; a network load
   seeds the shared generator 0 (f3init.c init_JoinNetworkGame), so a loaded game draws otherwise than the continued
   one. Foundations (rand() goes with the end state).
-- **`evt_TickClock`** (step 8): counts every step since the process began, the menus' too; a script's GetTime reads it
-  whole. Hardening.
 - **No network load test** (step 8): netsim cannot start a network game from a save. Foundations (the test word).
 - **A lost connection without `CMSYS_PLAYER_LEFT`** (step 6b): its host's parties belong to nobody until the leave is
   known. Phase 5 (the parties on every machine).
@@ -314,6 +358,8 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   turn belongs to it: a game runs it when its clock has used the turns before, so every machine runs every input
   at the same tick, wherever in its frames it arrived. Which turn an input belongs to is the server's order: the
   messages a game sends in a turn precede that turn's acknowledgement, so they are relayed before the next turn.
+  Since the hardening the order within a turn is fixed too: the server holds a turn's messages and relays them by
+  slot, each game's in its order, right before the next turn (the hardening's done note above).
 - **The server** sends the next turn once every connection has sent `CMSYS_TURN_DONE` (0x42, the former
   MINUTE_DONE) for the last one and, paced, the turn's share of the minute's wall time (cm_SpeedTicks at the speed
   level, over TIMESCALE) has passed: everyone waits for the slowest machine. After a minute's last turn the next
@@ -357,7 +403,8 @@ the machine's speed. Two ways to run it: paced, as played, and `UNPACED`, the te
   the send queue's order). Paced, a frame then waits on the socket at most NR_WAIT_MS and goes on: it
   is drawn and takes the window's input while the clock stands. Unpaced, it waits until a message comes. While the
   budget is used up every frame polls the network (sv_RunFrame), so that the next turn runs as it comes. Sends made
-  while waiting go with the next turn the server sends after them.
+  while waiting come after the acknowledgement, so they go with the turn after the next (since the hardening's
+  fixed order; before, with the next turn the server sent after them).
 - **Waits for their own message**: the answer comes with the next turn, so a wait lasts the rest of the turn (up to
   some 110 ms paced) where it waited for a round trip; a chain of such waits waits a turn each. Inside the turns a
   poll takes no ticks (the fixed sim tick, step 2: every tick's step runs in a frame), so these waits draw frames
@@ -1184,7 +1231,8 @@ minute (the start makes other ids).
      tb_Calls, which begins anew with each process: a fire loaded in a younger process than the saving one stayed
      silent until this one had run as long. Now the game's tick.
    - Not saved, so nothing to rebase: the cannon balls' effect times (gv.c sets them at the load), the thunder, the
-     fades of ch_Fades, the tutorial's times, the animals (anm_Clock), the scripts (evt_TickClock).
+     fades of ch_Fades, the tutorial's times, the animals (anm_Clock), the scripts (evt_TickClock; since the
+     hardening a shared script's clock is the game's tick, which the save keeps).
    Compatibility: the version stays 0x1005a. The original and the port's earlier builds stop reading after the routes,
    so they load a new save and leave the block unread (their d3_Time / tb_Calls then meet the tick's stamps: the
    reaper's first step and the fire's voice may be off once). A save without the block (the original's, a city file,
@@ -1202,10 +1250,10 @@ minute (the start makes other ids).
    Checked, alike on every machine after a network load: the shared generator (seeded 0, init_JoinNetworkGame),
    anm_Clock and the animals (anm_Alloc), evt_SharedStarts. Not alike: evt_TickClock (every step since the process
    began, the menus' too); the shared scripts compare it only with their own wait's start, alike, but a script's GetTime
-   reads it whole (the scripts in the archives not checked).
+   reads it whole (the scripts in the archives not checked). Resolved in the hardening: evt_Clock reads tb_GameTicks.
    Not kept by a save (left): the minute's tick position (a loaded game runs the save's minute from its first tick, at
    most a game minute again), the shared generator's state and rand() (the draws after a load differ from the
-   continued game's, as in the original). These, evt_TickClock and the network load test: Open issues (above).
+   continued game's, as in the original). These and the network load test: Open issues (above).
    Player-visible: after a load the reaper flies on from where it was; a fire's voice is heard after a load; a
    construction's builders come back after a load. Measured: single player (the test words of item 7, TIMESCALE=10),
    with a reaper posted at 07:00 for the test (not kept): the quicksave at 10:00 holds tick 10284; the loaded game

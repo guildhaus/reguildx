@@ -58,6 +58,10 @@
 //! - The port in the trace is the game's (NETHDR.port, decision 4), not game.ini's [Config] Port.
 //! - The trace has lines the C lacks (a failed socket, a full queue, no memory for the game), and its flags lack
 //!   the C's transfer bits SRV_RXDONE / SRV_TXFREE, which are the shell's.
+//! - Inside the turns the relay holds a turn's messages and sends them on by slot when the turn closes (`relay`,
+//!   `release`); the C relayed each as it came, in the network's order.
+//! - A hello of another build or other game data than the host's is answered as such and closed (`refuseVersion`).
+//! - The net player carries the game's flags, the host's (`game_flags`).
 
 const std = @import("std");
 const zio = @import("zio");
@@ -257,11 +261,22 @@ const Conn = struct {
     rxq: Queue = .empty,
     /// to be sent (SRVCLIENT.txq)
     txq: Queue = .empty,
+    /// the port's turn order (`Session.relay`): the TURN_DONEs the relay took. A message the connection sent after
+    /// its k-th belongs to turn batch k; batch 0, before its town is loaded, lies outside the turns
+    turns_done: u32 = 0,
+    /// the groups the relay is inside of, and the batch of their outermost GROUP_BEGIN, which the whole group keeps
+    group_depth: u32 = 0,
+    group_batch: u32 = 0,
+    /// the messages of the batches not yet released, in the connection's order
+    held: std.Deque(Held) = .empty,
+
+    const Held = struct { batch: u32, m: Msg };
 
     fn deinit(c: *Conn, gpa: Allocator) void {
         c.inbox.deinit(gpa);
         c.rxq.deinit(gpa);
         c.txq.deinit(gpa);
+        c.held.deinit(gpa);
     }
 };
 
@@ -343,6 +358,14 @@ pub const Session = struct {
     solo: ?Solo = null,
     /// the port's desync check (`Hashes`)
     hashes: Hashes = .{},
+    /// the port's turn order: the next turn batch to release (`release`); batch 0 is relayed as it comes
+    next_batch: u32 = 1,
+    /// the port's: the host's build and game data (its process's, srv_c.zig); a hello with others is refused. null:
+    /// none checked (single player, the tests that do not set it)
+    version: ?frame.Version = null,
+    /// the port's: the game's flags (frame.game_flag), the host's command line's, handed to every machine with its
+    /// net player
+    game_flags: i32 = 0,
     out: Output = .{},
 
     /// srv_Main's start on the game's record hdr. The port is hdr.port, the game's (decision 4).
@@ -411,6 +434,10 @@ pub const Session = struct {
         clearQueue(&c.inbox);
         clearQueue(&c.rxq);
         clearQueue(&c.txq);
+        clearQueue(&c.held);
+        c.turns_done = 0;
+        c.group_depth = 0;
+        c.group_batch = 0;
         s.next_id += 1;
         c.flags = .{ .new = true, .hello = true, .used = true, .host = slot == 0 };
         c.id = s.next_id;
@@ -524,9 +551,7 @@ pub const Session = struct {
             var m = Msg.server(.netflags);
             m.data[0] = if (c.flags.loader) frame.net.host | frame.net.master else frame.net.joined;
             try s.push(@intCast(i), &m);
-            m = Msg.server(.sys);
-            m.view(frame.SysMsg).kind = @backingInt(frame.Sys.net_player);
-            m.view(frame.SysMsg).arg[0] = j;
+            m = s.netPlayer(j);
             j += 1;
             try s.push(@intCast(i), &m);
         }
@@ -630,6 +655,7 @@ pub const Session = struct {
         };
         try s.receiveAll();
         try s.relay();
+        if (!s.anyConn("turn_done", false)) try s.release();
         // a minute that waited only for the hash of a connection closed since is complete now
         try s.compareHashes();
         // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is released
@@ -813,6 +839,16 @@ pub const Session = struct {
         }
     }
 
+    /// CMSYS_NET_PLAYER: the receiver's player index and the game's flags
+    fn netPlayer(s: *const Session, index: i32) Msg {
+        var m = Msg.server(.sys);
+        const sys = m.view(frame.SysMsg);
+        sys.kind = @backingInt(frame.Sys.net_player);
+        sys.arg[frame.net_player_arg.index] = index;
+        sys.arg[frame.net_player_arg.flags] = s.game_flags;
+        return m;
+    }
+
     /// After the hello, single player's game goes straight into the game: the start flags of a host that is the
     /// master and has started, and the net player 0.
     fn startSolo(s: *Session, slot: Slot) Allocator.Error!void {
@@ -822,8 +858,7 @@ pub const Session = struct {
         var m = Msg.server(.netflags);
         m.data[0] = frame.net.host | frame.net.master | frame.net.started;
         try s.push(slot, &m);
-        m = Msg.server(.sys);
-        m.view(frame.SysMsg).kind = @backingInt(frame.Sys.net_player);
+        m = s.netPlayer(0);
         try s.push(slot, &m);
         s.phase = .game;
         try s.traceConns("single player: the game starts");
@@ -892,6 +927,7 @@ pub const Session = struct {
             if (m.kind() == .hello) {
                 const h = m.view(frame.HelloMsg);
                 h.lobby_id = c.id;
+                if (s.version) |v| if (!v.eql(h.version)) return s.refuseVersion(slot, m);
                 h.value = if (c.flags.host) frame.hello_host else frame.hello_joined;
                 try s.push(slot, m);
             }
@@ -910,6 +946,18 @@ pub const Session = struct {
             m.sender = slot;
             try s.pushReceived(slot, m);
         }
+    }
+
+    /// The port's: a game whose build or game data differ from the host's would compute apart from it; its hello is
+    /// answered with hello_other_version and it is closed.
+    fn refuseVersion(s: *Session, slot: Slot, m: *Msg) Allocator.Error!void {
+        const h = m.view(frame.HelloMsg);
+        const v = s.version.?;
+        try s.trace("closes: the connection of id {d}, its build {x:0>16} / data {x:0>16} are not the host's " ++
+            "{x:0>16} / {x:0>16}", .{ s.conns[slot].id, h.version.build, h.version.data, v.build, v.data });
+        h.value = frame.hello_other_version;
+        try s.push(slot, m);
+        try s.close(slot, true);
     }
 
     /// The host's game into whole blocks (srv_Load), the last block's copy filling the last one.
@@ -1085,12 +1133,22 @@ pub const Session = struct {
 
     // ---- the relay (srv_Exec) ---------------------------------------------------------------------------------
 
-    /// Each connection's received messages in order to every connection. A GROUP_BEGIN waits until a GROUP_END
+    /// Each connection's received messages in order, into their turn batches. A GROUP_BEGIN waits until a GROUP_END
     /// follows it, and holds everything after it: the group goes on whole (cm_CheckGroup's rule on the players'
     /// side).
+    ///
+    /// The port's turn order: the C relayed each message to every connection as it came, so which player's message
+    /// came first in a turn was the network's timing. A message of a connection's turn batch k (sent after its k-th
+    /// TURN_DONE) is held until every connection has sent its (k+1)-th, and the batch goes on by slot, each
+    /// connection's in its order, before the next turn (`release`). A game runs a turn's messages only once it has
+    /// that next turn, so the hold costs no time; a message sent while the game waits for the next turn belongs to
+    /// the one after it. Taken at once: the TURN_DONE, which closes the batch, and the messages the server consumes
+    /// without relaying them; also every message of batch 0 (the loading, whose waits for an own message poll
+    /// without turns).
     fn relay(s: *Session) Allocator.Error!void {
         for (0..conn_count) |i| {
-            const q = &s.conns[i].rxq;
+            const c = &s.conns[i];
+            const q = &c.rxq;
             while (q.len > 0) {
                 if (q.at(0).kind() == .group_begin) {
                     const ended = for (1..q.len) |k| {
@@ -1099,9 +1157,55 @@ pub const Session = struct {
                     if (!ended) break;
                 }
                 var t = q.popFront().?;
-                try s.relayOne(@intCast(i), &t);
+                const batch = if (c.group_depth > 0) c.group_batch else c.turns_done;
+                switch (t.kind()) {
+                    .group_begin => {
+                        if (c.group_depth == 0) c.group_batch = c.turns_done;
+                        c.group_depth += 1;
+                    },
+                    .group_end => c.group_depth -|= 1,
+                    else => {},
+                }
+                if (batch == 0 or consumed(&t)) {
+                    if (t.kind() == .sys and t.peek(frame.SysMsg).kind == @backingInt(frame.Sys.turn_done))
+                        c.turns_done += 1;
+                    try s.relayOne(@intCast(i), &t);
+                } else if (c.held.len >= frame.rx_records) {
+                    try s.trace("closes: the connection of id {d}, its turn's messages are too many", .{c.id});
+                    try s.close(@intCast(i), false);
+                    break;
+                } else try c.held.pushBack(s.gpa, .{ .batch = batch, .m = t });
             }
         }
+    }
+
+    /// The turn batches every live connection has closed with its TURN_DONE, each by slot and then in its
+    /// connection's order, to every connection. A closed connection's held messages go with their batch.
+    fn release(s: *Session) Allocator.Error!void {
+        var all_done: ?u32 = null;
+        for (s.conns[0..conn_count]) |c| {
+            if (c.flags.live()) all_done = @min(all_done orelse c.turns_done, c.turns_done);
+        }
+        const upto = all_done orelse return;
+        while (s.next_batch < upto) : (s.next_batch += 1) {
+            for (0..conn_count) |i| {
+                const held = &s.conns[i].held;
+                while (held.len > 0 and held.at(0).batch <= s.next_batch) {
+                    var t = held.popFront().?.m;
+                    try s.relayOne(@intCast(i), &t);
+                }
+            }
+        }
+    }
+
+    /// a message the server takes without relaying it, which needs no turn's order: the TURN_DONE, the desync
+    /// check's hash, single player's clock
+    fn consumed(t: *const Msg) bool {
+        if (t.kind() != .sys) return false;
+        return switch (@as(frame.Sys, @fromBackingInt(t.peek(frame.SysMsg).kind))) {
+            .turn_done, .state_hash, .solo_clock => true,
+            else => false,
+        };
     }
 
     fn relayOne(s: *Session, slot: Slot, t: *Msg) Allocator.Error!void {
@@ -1706,6 +1810,32 @@ test "the hello is answered with the connection's id, host or joined; any first 
     try testing.expectEqual(frame.hello_joined, (try t.next(2, .hello)).peek(frame.HelloMsg).value);
 }
 
+test "the hello of another build or other game data than the host's is answered as such and closed" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    const host: frame.Version = .{ .build = 0x1111, .data = 0x2222 };
+    t.s.version = host;
+    for (0..3) |_| _ = t.connect();
+    for ([_]frame.Version{ host, .{ .build = 0x1112, .data = 0x2222 }, .{ .build = 0x1111, .data = 0 } }, 0..) |v, i| {
+        var m = hello();
+        m.view(frame.HelloMsg).version = v;
+        try t.send(@intCast(i), m);
+    }
+    try t.step();
+    const ok = (try t.next(0, .hello)).peek(frame.HelloMsg);
+    try testing.expectEqual(frame.hello_host, ok.value);
+    try testing.expect(ok.version.eql(host));
+    try testing.expect(t.s.conns[0].flags.lobby);
+    for ([_]Slot{ 1, 2 }) |k| {
+        try testing.expectEqual(frame.hello_other_version, (try t.next(k, .hello)).peek(frame.HelloMsg).value);
+        try testing.expect(t.closed(k, true));
+        try testing.expect(!t.s.conns[k].flags.used);
+    }
+    try testing.expect(t.traced("closes: the connection of id 2, its build 0000000000001112 / data " ++
+        "0000000000002222 are not the host's 0000000000001111 / 0000000000002222"));
+    try testing.expectEqual(Phase.lobby, t.s.phase);
+}
+
 test "lobby kind 0: the ids of the lobby back to the asker, refused before its join" {
     var t = try Test.init(3);
     defer t.deinit();
@@ -1984,6 +2114,8 @@ test "the start: all the game's connections in and joined, the announcement ever
 test "after 2 s the net flags: host and master to the host, joined to the others, the players numbered" {
     var t = try Test.init(3);
     defer t.deinit();
+    // the host's flags, every machine's
+    t.s.game_flags = frame.game_flag.test_setups;
     try t.lobby(3);
     for (0..3) |i| try t.ready(@intCast(i));
     try t.step();
@@ -2000,7 +2132,8 @@ test "after 2 s the net flags: host and master to the host, joined to the others
         try testing.expectEqual(if (i == 0) frame.net.host | frame.net.master else frame.net.joined, flags);
         const p = try t.next(@intCast(i), .sys);
         try testing.expectEqual(@backingInt(frame.Sys.net_player), p.peek(frame.SysMsg).kind);
-        try testing.expectEqual(@as(i32, @intCast(i)), p.peek(frame.SysMsg).arg[0]);
+        try testing.expectEqual(@as(i32, @intCast(i)), p.peek(frame.SysMsg).arg[frame.net_player_arg.index]);
+        try testing.expectEqual(frame.game_flag.test_setups, p.peek(frame.SysMsg).arg[frame.net_player_arg.flags]);
         try testing.expectEqual(frame.sender_server, p.sender);
     }
     try testing.expect(t.s.conns[0].flags.loader and t.s.conns[1].flags.send_game);
@@ -2170,15 +2303,15 @@ test "LOCKSTEP (UNPACED): a minute's ticks spread over its turns, the remainder 
     defer t.deinit();
     t.s.paced = false;
     try t.running(2);
+    // relayed with its turn's batch, before the second turn; it sets the next minute's length
     try t.send(1, sysMsg(.speed, 0));
-    try t.step();
-    t.drain();
     // 770 ms at the default speed: 55 ticks in 7 turns
-    for ([_]u32{ 55, 82, 83 }, [_]u32{ 7, 10, 10 }) |ticks, turns| {
+    for ([_]u32{ 55, 82, 83 }, [_]u32{ 7, 10, 10 }, 0..) |ticks, turns, minute| {
         try testing.expectEqual(turns, t.s.minute.turns);
         var sum = t.s.minute.turnTicks(0);
         for (1..turns) |k| {
             try t.turnDone(2);
+            if (minute == 0 and k == 1) _ = try t.next(0, .sys);
             const turn = try t.nextTurn(0);
             try testing.expectEqual(@as(i32, @intCast(k)), turn.arg[frame.turn_arg.index]);
             try testing.expectEqual(@as(i32, @intCast(turns)), turn.arg[frame.turn_arg.count]);
@@ -2415,7 +2548,7 @@ test "the speed: CMSYS_SPEED's level, clamped at both ends" {
     try t.running(2);
     for ([_]i32{ 0, 4, 9, -3 }, [_]u32{ 1155, 385, 385, 1155 }) |level, ms| {
         try t.send(1, sysMsg(.speed, level));
-        try t.step();
+        try t.turnDone(2);
         try testing.expectEqual(ms, t.s.speed_tick);
     }
 }
@@ -2423,51 +2556,148 @@ test "the speed: CMSYS_SPEED's level, clamped at both ends" {
 test "the SYNC barrier: each sync held until every connection's is in, released at the next step to its sender" {
     var t = try Test.init(2);
     defer t.deinit();
+    t.s.paced = false;
     try t.running(2);
     var s0 = sysMsg(.sync, 0);
     s0.idx = 41;
     try t.send(0, s0);
     try t.step();
-    try t.nothing(0);
-    try t.nothing(1);
+    // taken with its turn's batch
+    try testing.expect(!t.s.conns[0].flags.sync);
+    try t.turnDone(2);
     try testing.expect(t.s.conns[0].flags.sync);
-    try t.step();
-    try t.nothing(0);
+    for (0..2) |i| {
+        _ = try t.nextTurn(@intCast(i));
+        try t.nothing(@intCast(i));
+    }
     try t.send(1, sysMsg(.sync, 0));
-    try t.step();
+    try t.turnDone(2);
     try t.nothing(0);
     try t.step();
     const m = try t.next(0, .sys);
     try testing.expectEqual(41, m.idx);
     try testing.expectEqual(frame.sys_sync_len, m.size);
+    _ = try t.nextTurn(0);
     try t.nothing(0);
     _ = try t.next(1, .sys);
     try testing.expect(!t.s.conns[0].flags.sync);
 }
 
-test "a group waits until its end is in, then goes on whole; a stray end goes on alone" {
+test "a group waits until its end is in, then goes on whole in its begin's batch; a stray end goes on alone" {
     var t = try Test.init(2);
     defer t.deinit();
+    t.s.paced = false;
     try t.running(2);
     try t.send(0, client(.chat));
     try t.send(0, client(.group_begin));
     try t.send(0, client(.money_delta));
     try t.send(0, client(.group_begin));
-    try t.step();
-    _ = try t.next(1, .chat);
+    // the first game's TURN_DONE waits in the group, the turn with it
+    try t.turnDone(2);
     try t.nothing(1);
     try t.send(0, client(.group_end));
     try t.send(0, client(.group_end));
     try t.send(0, client(.group_begin));
     try t.send(0, client(.cart_state));
     try t.step();
-    for ([_]Type{ .group_begin, .money_delta, .group_begin, .group_end, .group_end }) |ty| _ = try t.next(1, ty);
-    try t.nothing(1);
+    const first = [_]Type{ .chat, .group_begin, .money_delta, .group_begin, .group_end, .group_end };
+    for (0..2) |i| {
+        for (first) |ty| _ = try t.next(@intCast(i), ty);
+        _ = try t.nextTurn(@intCast(i));
+        try t.nothing(@intCast(i));
+    }
     try t.send(1, client(.group_end));
+    try t.send(0, client(.group_end));
+    try t.turnDone(2);
+    for (0..2) |i| {
+        for ([_]Type{ .group_begin, .cart_state, .group_end, .group_end }) |ty| _ = try t.next(@intCast(i), ty);
+        _ = try t.nextTurn(@intCast(i));
+    }
+}
+
+/// a message of `ty` whose seq marks it
+fn seqMsg(ty: Type, seq: u32) Msg {
+    var m = client(ty);
+    m.seq = seq;
+    return m;
+}
+
+/// the next message to `slot` is of `ty` and marked `seq`
+fn expectSeq(t: *Test, slot: Slot, ty: Type, seq: u32) !void {
+    try testing.expectEqual(seq, (try t.next(slot, ty)).seq);
+}
+
+test "the turn order: a turn's messages go on by slot, each connection's in its order, whenever they came" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.running(3);
+    // the third connection's first, the first's last, over several steps
+    try t.send(2, seqMsg(.chat, 20));
     try t.step();
-    _ = try t.next(0, .chat);
-    for ([_]Type{ .group_begin, .money_delta, .group_begin, .group_end, .group_end }) |ty| _ = try t.next(0, ty);
-    _ = try t.next(0, .group_end);
+    try t.send(1, seqMsg(.money_delta, 10));
+    try t.send(2, seqMsg(.money_delta, 21));
+    try t.step();
+    try t.send(0, seqMsg(.chat, 1));
+    try t.send(1, seqMsg(.chat, 11));
+    try t.step();
+    for (0..3) |i| try t.nothing(@intCast(i));
+    try t.turnDone(3);
+    for (0..3) |i| {
+        const k: Slot = @intCast(i);
+        try expectSeq(&t, k, .chat, 1);
+        try expectSeq(&t, k, .money_delta, 10);
+        try expectSeq(&t, k, .chat, 11);
+        try expectSeq(&t, k, .chat, 20);
+        try expectSeq(&t, k, .money_delta, 21);
+        _ = try t.nextTurn(k);
+        try t.nothing(k);
+    }
+}
+
+test "the turn order: a message after its sender's TURN_DONE goes with the turn after the next" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.running(2);
+    try t.send(0, seqMsg(.chat, 1));
+    try t.send(0, sysMsg(.turn_done, 0));
+    // sent while the first game waits for the next turn
+    try t.send(0, seqMsg(.chat, 2));
+    try t.step();
+    try t.nothing(1);
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    try expectSeq(&t, 1, .chat, 1);
+    _ = try t.nextTurn(1);
+    try t.nothing(1);
+    try t.turnDone(2);
+    try expectSeq(&t, 1, .chat, 2);
+    _ = try t.nextTurn(1);
+}
+
+test "the turn order: before a game's first TURN_DONE (the loading) its messages go on as they come" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    try t.send(1, seqMsg(.chat, 10));
+    try t.step();
+    try expectSeq(&t, 0, .chat, 10);
+    // the first game's town is there: its messages wait for the first turn's batch to close
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(0, seqMsg(.chat, 1));
+    try t.send(1, seqMsg(.chat, 11));
+    try t.step();
+    try expectSeq(&t, 0, .chat, 11);
+    try t.nothing(0);
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    _ = try t.next(0, .time);
+    _ = try t.nextTurn(0);
+    try t.turnDone(2);
+    try expectSeq(&t, 0, .chat, 1);
+    _ = try t.nextTurn(0);
 }
 
 test "the relay: the sender's echo keeps idx and seq, the others get idx -1, the sender is the slot" {
@@ -2477,7 +2707,7 @@ test "the relay: the sender's echo keeps idx and seq, the others get idx -1, the
     var m = client(.money_delta);
     m.sender = 0x42;
     try t.send(1, m);
-    try t.step();
+    try t.turnDone(3);
     const echo = try t.next(1, .money_delta);
     try testing.expectEqual(7, echo.idx);
     try testing.expectEqual(9, echo.seq);
@@ -2493,13 +2723,16 @@ test "the relay: the sender's echo keeps idx and seq, the others get idx -1, the
 test "a type without a handler is dropped and traced as tools/netsim.zig reads it" {
     var t = try Test.init(2);
     defer t.deinit();
+    t.s.paced = false;
     try t.running(2);
     var m = Msg.zero;
     m.type = frame.type_count;
     try t.send(1, m);
-    try t.step();
-    try t.nothing(0);
-    try t.nothing(1);
+    try t.turnDone(2);
+    for (0..2) |i| {
+        _ = try t.nextTurn(@intCast(i));
+        try t.nothing(@intCast(i));
+    }
     try testing.expect(t.traced("drops: type 106 of connection 1, no handler\n"));
 }
 
@@ -2518,18 +2751,19 @@ test "a size other than its type's closes that connection alone" {
     try testing.expect(t.traced("closes: the connection of id 2, its message of type 50 has a wrong size 44"));
     try testing.expect(t.traced("closes: the connection of id 3, its message of type 75 has an impossible size 146"));
     try testing.expect(t.closed(1, false) and t.closed(2, false));
-    const r = try t.next(0, .chr_set_pos);
-    try testing.expectEqual(frame.messageSize(&m, Msg.max_len).?, r.size);
-    try testing.expectEqual(0xab, r.data[0]);
     try testing.expectEqual(Phase.game, t.s.phase);
     t.now = t.s.next_clock;
     try t.turnDone(1);
+    const r = try t.next(0, .chr_set_pos);
+    try testing.expectEqual(frame.messageSize(&m, Msg.max_len).?, r.size);
+    try testing.expectEqual(0xab, r.data[0]);
     _ = try t.nextTurn(0);
 }
 
 test "a closed peer closes that connection alone, the game goes on without it" {
     var t = try Test.init(3);
     defer t.deinit();
+    t.s.paced = false;
     try t.running(3);
     try t.send(2, client(.chat));
     try t.s.lose(2, .peer_closed);
@@ -2537,13 +2771,17 @@ test "a closed peer closes that connection alone, the game goes on without it" {
     try t.step();
     try testing.expect(t.traced("closes: the connection of id 3, its peer closed it"));
     try testing.expect(t.closed(2, false));
+    // what it sent before goes with its turn's batch
+    try t.turnDone(2);
     _ = try t.next(0, .chat);
+    _ = try t.nextTurn(0);
     try t.nothing(0);
     try t.send(0, sysMsg(.sync, 0));
     try t.send(1, sysMsg(.sync, 0));
-    try t.step();
+    try t.turnDone(2);
     try t.step();
     _ = try t.next(0, .sys);
+    _ = try t.nextTurn(0);
 }
 
 test "a full send queue closes that connection" {
@@ -2552,7 +2790,7 @@ test "a full send queue closes that connection" {
     try t.running(2);
     for (0..frame.rx_records) |_| try t.s.conns[1].txq.pushBack(testing.allocator, Msg.zero);
     try t.send(0, client(.chat));
-    try t.step();
+    try t.turnDone(2);
     try testing.expect(t.traced("its send queue is full"));
     try testing.expect(t.closed(1, false));
     try testing.expectEqual(0, t.s.conns[1].txq.len);
@@ -2897,14 +3135,14 @@ test "single player: the game's own time moves the clock when later, a CMSYS_CLO
     m.type = @backingInt(Type.time);
     m.view(Time).* = .{ .year = 1, .hour = 9, .min = 30, .sec = 12 };
     try t.send(0, m);
-    try t.step();
+    try soloAck(&t, t.now);
     try testing.expectEqual(Time{ .year = 1, .hour = 9, .min = 30, .sec = 0 }, t.s.clock);
     m.view(Time).* = .{ .year = 1, .hour = 8, .min = 0, .sec = 0 };
     try t.send(0, m);
-    try t.step();
+    try soloAck(&t, t.now);
     try testing.expectEqual(9, t.s.clock.hour);
     try t.send(0, clockMsg(.{ .year = 1, .hour = 7, .min = 0, .sec = 0 }));
-    try t.step();
+    try soloAck(&t, t.now);
     try testing.expectEqual(7, t.s.clock.hour);
     // relayed back, the report consumed
     t.drain();

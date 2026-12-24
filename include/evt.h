@@ -362,7 +362,7 @@ void evt_ResetNoGroup(void); /* 0x42b710, resets evt_NoGroup to -1 */
    alike everywhere */
 void evt_Share(EVTSCRIPT *sc);
 int evt_IsShared(const EVTSCRIPT *sc);
-/* the clock sc's waits count: the tick steps for a shared script, d3_Time for the others */
+/* the clock sc's waits and GetTime count: the game's tick (tb_GameTicks) for a shared script, d3_Time for the others */
 unsigned int evt_Clock(const EVTSCRIPT *sc);
 /* one tick's step: the shared scripts, then, with locals, the others */
 void evt_StepTick(int locals);

@@ -1230,7 +1230,7 @@ pub const World = struct {
     /// what World.notice runs; the tests' worlds log it in notice_log
     make_notice: *const fn (World, Player, NewsPicture, NoticeText) void = logNotice,
     notice_log: ?*NoticeLog = null,
-    /// whether the test player's setups apply (testplay.h tp_SetupsOn: the command line's TESTSETUP)
+    /// whether the test player's setups apply (testplay.h tp_SetupsOn: the game flag of the host's TESTSETUP)
     test_setups: bool = false,
     offices: []c.AMTREC = &.{},
     /// what World.giveOffice runs; the tests' worlds write the record and the holder's office kind only
@@ -1259,7 +1259,7 @@ pub const World = struct {
             .clock = &c.ai_Time_rec,
             .assign_building = gameAssignBuilding,
             .make_notice = gameNotice,
-            // the command line's word, which a run gives every machine alike (tools/netsim.zig)
+            // the game flag, the host's, which the session hands to every machine alike
             .test_setups = c.tp_SetupsOn != 0,
             .offices = &c.amt_Table_tbl,
             .give_office = gameGiveOffice,

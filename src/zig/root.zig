@@ -33,12 +33,15 @@ const testplay_c = @import("testplay_c.zig");
 /// (include/netsumfmt.h).
 pub const netsum = @import("netsum.zig");
 const netsum_c = @import("netsum_c.zig");
+/// The hashes of the build and the game data that every game's hello carries (include/ver.h).
+pub const ver = @import("ver.zig");
 
 comptime {
     _ = vfs_c;
     _ = simrng_c;
     _ = testplay_c;
     _ = netsum_c;
+    _ = ver;
 }
 
 test {

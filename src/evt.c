@@ -22,6 +22,7 @@
 #include "vfs.h"
 #include "rng.h"    /* rng_ScopeBegin */
 #include "simrng.h" /* simrng_State */
+#include "tb.h"     /* tb_GameTicks */
 
 /* the port's (docs/zig-server.md, the fixed sim tick, step 5): the scripts the game's shared code starts on every
    machine at the same point (evt_Share: the construction's workers and the bard's crowd, bodies in the town that the
@@ -36,7 +37,6 @@ static unsigned char evt_Shared[128];
 #define EVT_SHARED_IDS 0x40000000
 static unsigned int evt_SharedRng[128];
 static unsigned int evt_SharedStarts; /* evt_Share's calls since the game began: the salt of each seed */
-static unsigned int evt_TickClock;    /* evt_StepTick's calls: the shared scripts' clock */
 
 /* 0x4273d0 */
 void evt_Error(EVTSCRIPT *sc, char *pos, char *msg) {
@@ -1653,7 +1653,10 @@ void evt_Share(EVTSCRIPT *sc) {
 
 int evt_IsShared(const EVTSCRIPT *sc) { return sc != 0 && evt_Shared[sc - evt_Scripts]; }
 
-unsigned int evt_Clock(const EVTSCRIPT *sc) { return evt_IsShared(sc) ? evt_TickClock : d3_Time; }
+/* the port's: a shared script's clock is the game's tick, which counts the steps inside the turns from the game's
+   start or its save on (tb.h), alike on every machine; a count of evt_StepTick's calls ran since the process began,
+   the menus' steps too, so a script's GetTime read it apart on every machine */
+unsigned int evt_Clock(const EVTSCRIPT *sc) { return evt_IsShared(sc) ? tb_GameTicks : d3_Time; }
 
 /* the running scripts, the shared or the others, stepped once in the order they were started: by their ids, alike
    on every machine for the shared ones, whose slots each machine fills with scripts of its own too. A script
@@ -1687,7 +1690,6 @@ static void evt_StepRunning(int shared) {
 }
 
 void evt_StepTick(int locals) {
-  evt_TickClock++;
   evt_StepRunning(1);
   if (locals)
     evt_StepRunning(0);

@@ -26,8 +26,9 @@ enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP
        TP_APPLYOFFICE = 33, TP_DISMISS = 34, TP_FIGHT = 35, TP_HOSTFIGHT = 36,
        TP_FEAST = 37, TP_ROOM = 38 };
 
-/* whether the test setups (pcmd.h pcmd_Test*) apply: the command line's TESTSETUP (main.c). Every machine applies or
-   refuses a setup by its own, so a run gives the word to every game alike (tools/netsim.zig) */
+/* whether the test setups (pcmd.h pcmd_Test*) apply: a game flag, the host's command line's TESTSETUP, which the
+   session hands to every machine with its net player (cm.c CMSYS_NET_PLAYER), so that every machine applies or
+   refuses a setup alike */
 extern int tp_SetupsOn;
 
 /* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */

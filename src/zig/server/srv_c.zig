@@ -33,12 +33,18 @@ const Running = struct {
 /// the server thread of the last srv_Start; only the game's thread starts and stops it
 var running: ?Running = null;
 
+/// include/ver.h: the host's build and game data, which a joining game's must equal
+extern fn ver_Get(build: *u64, data: *u64) callconv(.c) void;
+
 /// Starts the server for the game's record hdr. 1: started, 0: not (the game says it has no server).
 export fn srv_Start(hdr: *const frame.NetHdr) callconv(.c) c_int {
     srv_Stop();
     const quit = win.CreateEventW(null, 1, 0, null) orelse return 0;
     const options = shell.Options.parse(std.mem.span(win.GetCommandLineA()));
-    const server = shell.Shell.init(gpa, hdr.*, options, quit) catch {
+    var build: u64 = 0;
+    var data: u64 = 0;
+    ver_Get(&build, &data);
+    const server = shell.Shell.init(gpa, hdr.*, .{ .build = build, .data = data }, options, quit) catch {
         _ = win.CloseHandle(quit);
         return 0;
     };

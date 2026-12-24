@@ -63,10 +63,11 @@ export fn srv_SoloOpen() callconv(.c) c_int {
     const options = shell.Options.parse(std.mem.span(win.GetCommandLineA()));
     const t = gpa.create(Transport) catch return 0;
     const clock = shell.Clock.init();
-    const core = session.Session.initSolo(gpa, .{ .timescale = options.timescale, .paced = options.paced }) catch {
+    var core = session.Session.initSolo(gpa, .{ .timescale = options.timescale, .paced = options.paced }) catch {
         gpa.destroy(t);
         return 0;
     };
+    core.game_flags = options.gameFlags();
     const high_res = win.CREATE_WAITABLE_TIMER_HIGH_RESOLUTION;
     t.* = .{
         .core = core,

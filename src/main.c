@@ -4967,6 +4967,17 @@ void main_GameLoop(int ctl) {
     }
   }
   ai_InitStates();
+  if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0 && cm_HelloOtherVersion) {
+    /* the port's: the session refused this game for another build or other game data than the host's (ver.h);
+       without the message the lobby would close at once on the closed connection */
+    d2_CutsceneActive = 0;
+    sv_MessageBox((intptr_t)"$3AThe host runs another build of the game or other game data. This game cannot "
+                            "join.$2A%ia[Okay]",
+                  0);
+    ai_LeaveGame = 0;
+    ai_GameOver = 1;
+    return;
+  }
   if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0) {
     d2_CutsceneActive = 0;
     /* the port's: the session flags cleared before the lobby, not after it in init_StartNetworkGame /
@@ -5575,13 +5586,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   main_NetStart = net;
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
-  /* the port's test hooks: TESTPLAYER=<file>, the scripted test player, and TESTSETUP, its setups (testplay.h);
-     DIRECTSTART, the direct single player start (main_DirectStart, which nothing set), for a test of a single player
-     game without the menus */
+  /* the port's test hooks: TESTPLAYER=<file>, the scripted test player (testplay.h; its setups' TESTSETUP is the
+     host's word, which the session reads and hands to every machine: tp_SetupsOn); DIRECTSTART, the direct single
+     player start (main_DirectStart, which nothing set), for a test of a single player game without the menus */
   if (main_UnquotedArg(cmd, "TESTPLAYER=", num, sizeof(num)))
     tp_Configure(num);
-  if (strstr(cmd, "TESTSETUP") != 0)
-    tp_SetupsOn = 1;
   if (strstr(cmd, "DIRECTSTART") != 0 && net == 0)
     main_DirectStart = 1;
   /* the port's DIRECTLOAD=<name>: as DIRECTSTART, the single player save Gamedata\Saves\<name>.SAV loaded as the

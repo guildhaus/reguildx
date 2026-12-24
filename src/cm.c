@@ -10,6 +10,7 @@
 #include <d3d.h>
 #include "net.h"
 #include "cm.h"
+#include "ver.h"
 #include "d2.h"
 #include "d3.h"
 struct D3SKYLAYER;
@@ -160,7 +161,7 @@ void ai_ResetMessages(void) {
     cm_TxStates_tbl[i].state = CM_SLOT_DONE;
   }
 }
-/* 0x4c3600, sends message 3 (0xa03ef57c, 0) */
+/* 0x4c3600, sends message 3 (0xa03ef57c, 0). The port's: with this game's build and game data (ver.h) */
 
 void cm_SendHello(void) {
   G17MSG m;
@@ -168,18 +169,31 @@ void cm_SendHello(void) {
   m.type = CMMSG_HELLO;
   m.hello.magic = CM_HELLO_MAGIC;
   m.hello.lobbyId = 0;
+  m.hello.value = 0;
+  ver_Get(&m.hello.build, &m.hello.data);
+  netsum_Trace("hello: build %016llx, data %016llx", m.hello.build, m.hello.data);
   cm_QueueSend(&m);
 }
-/* 0x4c3630, waits for the answer to 0x4c3600; 1: none */
+int cm_HelloOtherVersion;
+/* 0x4c3630, waits for the answer to 0x4c3600; 1: none. The port's: 1 also when the session refused the game for
+   another build or other game data than the host's (cm_HelloOtherVersion, which the caller shows) */
 
 int cm_WaitHello(void) {
   G17MSG *m;
 
+  cm_HelloOtherVersion = 0;
   m = cm_WaitMessage(CMMSG_HELLO, 0x165);
   if (m == 0)
     return 1;
   if (m->hello.magic != CM_HELLO_MAGIC)
     return 1;
+  if (m->hello.value == CM_HELLO_OTHER_VERSION) {
+    netsum_Trace("hello: refused, the host's build or game data differ (build %016llx, data %016llx)", m->hello.build,
+                 m->hello.data);
+    cm_HelloOtherVersion = 1;
+    cm_FreeReceived(m);
+    return 1;
+  }
   cm_LobbyStart(m->hello.lobbyId, m->hello.value);
   cm_FreeReceived(m);
   return 0;
@@ -3630,7 +3644,9 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       hst_SeedPending = 0;
       break;
     case CMSYS_NET_PLAYER:
-      ai_NetPlayer = msg.sys.arg[0];
+      ai_NetPlayer = msg.sys.arg[CMSYS_NET_PLAYER_INDEX];
+      /* the port's: the game's flags are the host's, alike on every machine (the session's) */
+      tp_SetupsOn = (msg.sys.arg[CMSYS_NET_PLAYER_FLAGS] & CM_GAME_TEST_SETUPS) != 0;
       break;
     case CMSYS_NUM_PLAYERS:
       ai_NumPlayers = *(unsigned char *)msg.sys.arg;

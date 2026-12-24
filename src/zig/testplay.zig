@@ -111,7 +111,7 @@
 //! Each dialog runs only where the privileges panel offers its order (ord.c ord_DispatchOrder's list query) and the
 //! window would go on (the action points, the money): skipped otherwise. The setups put the player into the dialogs'
 //! preconditions. They are player commands (src/zig/sim/cmd/test_setup.zig) no window issues, applied only in a game
-//! started with TESTSETUP, which netsim gives every game of a run with a test player (refused NotTesting elsewhere):
+//! whose host started with TESTSETUP, which netsim gives a run with a test player (refused NotTesting elsewhere):
 //!
 //!   LEVEL <n>                      the player's title level, AI_LEVEL_FIRST .. AI_LEVEL_LAST
 //!   POINTS <n>                     the player's action points, 0 .. AI_ACTION_POINTS_MAX

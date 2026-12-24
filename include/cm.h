@@ -680,6 +680,8 @@ extern int
     cm_LobbyPlayerId; /* 0x9367d0, this player's lobby id (G17HELLOMSG.lobbyId) */
 extern int
     cm_LobbyHelloValue; /* 0x9367d4, the hello answer's second value (G17HELLOMSG.value) */
+/* the port's: the last hello was refused for another build or other game data than the host's (cm_WaitHello) */
+extern int cm_HelloOtherVersion;
 
 struct CMGRENADE *cm_ThrowGrenade(struct D3VECTOR *p, int x,
                                   int y); /* 0x4ce5d0 */

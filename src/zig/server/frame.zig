@@ -183,6 +183,8 @@ pub const rx_records = 0x2000;
 pub const hello_magic: u32 = 0xa03ef57c;
 pub const hello_host: i32 = 1;
 pub const hello_joined: i32 = 2;
+/// the port's: the hello's answer to a game whose build or game data differ from the host's, which is closed then
+pub const hello_other_version: i32 = 3;
 
 /// cm_SpeedTicks: the ms of a game minute at each CMSYS_SPEED level
 pub const speed_ticks = [_]u32{ 1155, 937, 770, 577, 385 };
@@ -222,6 +224,19 @@ pub const hash_arg = struct {
     pub const min = 2;
     pub const low = 3;
     pub const high = 4;
+};
+
+/// CMSYS_NET_PLAYER_*: the args of CMSYS_NET_PLAYER
+pub const net_player_arg = struct {
+    pub const index = 0;
+    /// the port's: the game's flags (`game_flag`), the host's, the same for every machine
+    pub const flags = 1;
+};
+
+/// CM_GAME_*: the bits of the game's flags (`net_player_arg.flags`)
+pub const game_flag = struct {
+    /// the test player's setups apply (TESTSETUP on the host's command line; testplay.h tp_SetupsOn)
+    pub const test_setups: i32 = 1;
 };
 
 /// CMSYS_DESYNC_*: the args of the port's CMSYS_DESYNC after its minute
@@ -298,6 +313,18 @@ pub const HelloMsg = extern struct {
     magic: u32 align(1),
     lobby_id: i32 align(1),
     value: i32 align(1),
+    /// the port's: the sender's build and the game data it reads (include/ver.h); the answer echoes them
+    version: Version align(1),
+};
+
+/// VERVERSION (include/ver.h): hashes of a game's build and of the game data its simulation reads
+pub const Version = extern struct {
+    build: u64 align(1),
+    data: u64 align(1),
+
+    pub fn eql(a: Version, b: Version) bool {
+        return a.build == b.build and a.data == b.data;
+    }
 };
 
 /// G17LOADSIZEMSG, message 8
@@ -404,7 +431,7 @@ pub const SaveHead = extern struct {
 comptime {
     const assert = std.debug.assert;
     assert(@sizeOf(Msg) == 0x91 and @offsetOf(Msg, "data") == 0x10 and @alignOf(Msg) == 1);
-    assert(@sizeOf(HelloMsg) == 12 and @sizeOf(SysMsg) == 0x81 and @sizeOf(Fields) == 0x7c);
+    assert(@sizeOf(HelloMsg) == 0x1c and @sizeOf(SysMsg) == 0x81 and @sizeOf(Fields) == 0x7c);
     assert(@sizeOf(LobbyPlayer) == 0x57 and @sizeOf(LobbyMsg) == 0x5b and @sizeOf(LobbyChat) == 0x48);
     assert(@sizeOf(Time) == 14 and @offsetOf(Time, "min") == 6);
     assert(@sizeOf(NetHdr) == 0x6a and @offsetOf(NetHdr, "party") == 0x4a);
@@ -423,7 +450,7 @@ pub const sys_len = sys_sync_len + sys_args * @sizeOf(i32);
 
 /// cm_MessageSize's fixed sizes; any other type below `type_count` but the variable ones is `Msg.max_len`
 const fixed_sizes = [_]struct { Type, u16 }{
-    .{ .hello, 0x1c },                .{ .move_object, 0x1c },            .{ .float_delta, 0x1c },
+    .{ .hello, 0x2c },                .{ .move_object, 0x1c },            .{ .float_delta, 0x1c },
     .{ .drop_evidence, 0x1c },        .{ .remove_owned, 0x1c },           .{ .place_on_stage, 0x1c },
     .{ .chr_use_gates, 0x1c },        .{ .ownership, 0x1c },              .{ .change_player_he, 0x1c },
     .{ .damage, 0x1c },               .{ .table_request, 0x1c },          .{ .held_rounds, 0x1c },

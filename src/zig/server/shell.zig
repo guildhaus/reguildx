@@ -50,6 +50,9 @@ pub const Options = struct {
     /// UNPACED: the port's LOCKSTEP turn as soon as the games have acknowledged the last one, not after its wall
     /// time (tools/netsim.zig's fast runs)
     paced: bool = true,
+    /// TESTSETUP: the test player's setups apply in the game (frame.game_flag.test_setups); the host's word, which
+    /// the session hands to every machine
+    test_setups: bool = false,
 
     const max_line = 0x400;
 
@@ -59,10 +62,18 @@ pub const Options = struct {
         var o: Options = .{
             .trace = std.mem.indexOf(u8, line, "NETTRACE") != null,
             .paced = std.mem.indexOf(u8, line, "UNPACED") == null,
+            // the whole line as the game read it (main.c's strstr), not the truncated copy: netsim's lines with their
+            // paths can be longer
+            .test_setups = std.mem.indexOf(u8, cmd_line, "TESTSETUP") != null,
         };
         const key = "TIMESCALE=";
         if (std.mem.indexOf(u8, line, key)) |at| o.timescale = @max(1, atoi(line[at + key.len ..]));
         return o;
+    }
+
+    /// the game's flags (frame.game_flag) of these options
+    pub fn gameFlags(o: Options) i32 {
+        return if (o.test_setups) frame.game_flag.test_setups else 0;
     }
 
     /// atoi's leading digits (a sign, then digits; anything else ends them), 0 without any
@@ -208,7 +219,7 @@ pub const Shell = struct {
     /// The C server's srv_Start / srv_Open: Winsock, the listener on the game's port (decision 4: NETHDR.port), the
     /// core. The listener is opened here, on the game's thread, so that srv_Start fails when it cannot be, and the
     /// host's connection, made right after, finds it open.
-    pub fn init(gpa: Allocator, hdr: NetHdr, options: Options, quit: win.HANDLE) Error!*Shell {
+    pub fn init(gpa: Allocator, hdr: NetHdr, version: frame.Version, options: Options, quit: win.HANDLE) Error!*Shell {
         const s = try gpa.create(Shell);
         errdefer gpa.destroy(s);
         const clock = Clock.init();
@@ -219,6 +230,8 @@ pub const Shell = struct {
             .paced = options.paced,
         });
         errdefer core.deinit();
+        core.version = version;
+        core.game_flags = options.gameFlags();
         trace.write(core.out.trace.items, clock.now());
         core.clearOutput();
         var wsa: win.WSADATA = undefined;
@@ -446,4 +459,15 @@ test "the options: TIMESCALE=, NETTRACE and UNPACED anywhere on the line, in any
     try testing.expectEqual(Options{ .trace = true }, Options.parse("x.exe NETTRACEFILE"));
     try testing.expectEqual(Options{ .timescale = 20 }, Options.parse("x.exe lockstep TIMESCALE=20"));
     try testing.expectEqual(Options{ .timescale = 20, .paced = false }, Options.parse("x.exe UNPACED TIMESCALE=20"));
+}
+
+test "the options: TESTSETUP as the game read it, the game's flag" {
+    try testing.expectEqual(0, Options.parse("x.exe").gameFlags());
+    // past the copy the other options are read from
+    const path: [Options.max_line]u8 = @splat('p');
+    const long = "x.exe INI=" ++ path ++ " TESTSETUP";
+    const o = Options.parse(long);
+    try testing.expect(o.test_setups);
+    try testing.expectEqual(frame.game_flag.test_setups, o.gameFlags());
+    try testing.expect(!Options.parse("x.exe testsetup").test_setups);
 }

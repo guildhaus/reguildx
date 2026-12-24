@@ -646,10 +646,14 @@ typedef struct
 } G17LOBBYMSG;
 
 typedef struct
-    G17HELLOMSG { /* 12 bytes, the data of message 3 (cm_SendHello, cm_WaitHello) */
+    G17HELLOMSG { /* 0x1c bytes, the data of message 3 (cm_SendHello, cm_WaitHello) */
   int magic;      /* 0x00, 0xa03ef57c */
   int lobbyId; /* 0x04, the lobby record id of this player (cm_LobbyPlayerId), 0 in the request */
   int value;   /* 0x08, the second hello value (cm_LobbyHelloValue) */
+  /* the port's (include/ver.h): the sender's build and game data; the session refuses a game whose differ from the
+     host's, the answer echoes them */
+  unsigned long long build; /* 0x0c */
+  unsigned long long data;  /* 0x14 */
 } G17HELLOMSG;
 
 typedef struct
@@ -931,7 +935,10 @@ typedef struct
 #define CMSYS_SCENE_OBJ 1
 #define CMSYS_SEED 5  /* seeds the random numbers (hst_YearlyHistory): arg[0] */
 #define CMSYS_NUM_PLAYERS 6  /* ai_NumPlayers: b */
-#define CMSYS_NET_PLAYER 7  /* ai_NetPlayer, the player index of the receiver (the server's, by connection): arg[0] */
+#define CMSYS_NET_PLAYER 7  /* ai_NetPlayer, the player index of the receiver (the server's, by connection) */
+#define CMSYS_NET_PLAYER_INDEX 0
+#define CMSYS_NET_PLAYER_FLAGS 1 /* the port's: the game's flags CM_GAME_*, the host's, the same for every machine */
+#define CM_GAME_TEST_SETUPS 1    /* the test player's setups apply (testplay.h tp_SetupsOn) */
 #define CMSYS_MISSION_PARTNER 8  /* takes ai_MissionPartner: arg[0] the partner's netId */
 #define CMSYS_MISSION_MODE 9  /* ai_MissionMode (b) and its seed arg[CMSYS_MISSION_SEED] */
 #define CMSYS_MISSION_SEED 1
@@ -1022,6 +1029,7 @@ typedef struct
 #define CM_HELLO_MAGIC 0xa03ef57c /* G17HELLOMSG.magic */
 #define CM_HELLO_HOST 1           /* G17HELLOMSG.value in the answer: the first connection (SRV_HOST) */
 #define CM_HELLO_JOINED 2         /* the others */
+#define CM_HELLO_OTHER_VERSION 3  /* the port's: a game whose build or game data differ from the host's; it is closed */
 
 /* the kinds of the lobby message CMMSG_LOBBY (G17LOBBYMSG.kind; cm_ExLobby, lb_ExLobbyServerCommand) */
 #define CMLOBBY_LIST 0  /* the ids of the players in the lobby */
