@@ -16,6 +16,7 @@ struct D3SM;
 #include <stdlib.h>
 #include <d3d.h>
 #include "he.h"
+#include "he_errand.h" /* the port's: the AI's errands on every machine */
 void he_NoHandler(
     struct AIJOB *
         ev); /* unlinked, defined at the end of the unit: the empty handler of the event types without one */
@@ -225,17 +226,19 @@ void he_FreeEvents(void) {
   AIJOB *p;
   int i = 0;
 
+  he_ErrandsFreeAll(1);
   if (he_EventTop >= 0) {
     p = he_Evts;
     do {
       if ((intptr_t)p >= (intptr_t)&he_Evts[0x400])
-        return;
+        break;
       if (p->kind != 0)
         he_FreeEvent(p);
       i++;
       p++;
     } while (i <= he_EventTop);
   }
+  he_ErrandsFreeAll(0);
 }
 /* 0x53d5d0, frees the records, then asks 0x52a040 three times */
 
@@ -712,8 +715,12 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
   for (k = 0; k < 8; k++)
     ev->ids[k] = msg->ids[k];
   memcpy(ev->tail, msg->arg, sizeof(ev->tail)); /* the arguments 0x58..0xf8 */
-  he_AllocHandlersTbl[msg->type](ev);
   he_EventCnt++;
+  /* the port's: an errand's passive copy takes what its alloc handler sets from the active copy's post */
+  if (he_ErrandBegin(ev)) {
+    he_AllocHandlersTbl[msg->type](ev);
+    he_ErrandAllocated(ev);
+  }
   return ev;
 }
 /* 0x53e1f0, frees the event record `ev`: its message box text (+0x7c), its entry in he_QuickList when it is shown in the
@@ -724,6 +731,8 @@ void he_FreeEvent(AIJOB *ev) {
   int i, t;
 
   if (ev == 0)
+    return;
+  if (he_ErrandKeeps(ev)) /* the port's: an errand ends on every machine by its post */
     return;
   if (ev->text != 0) {
     mem_Free(ev->text);
@@ -1176,7 +1185,8 @@ void he_RunEvents(void) {
         iv = gm_CompareTime(&ai_Time_rec, &pb->end);
         if (iv > 0 && (unsigned char)pb->kind < 0xa7) {
           he_RecheckEventPerson(pb);
-          he_aRunHandlers[(unsigned char)pb->kind](pb);
+          if (!he_ErrandRun(pb)) /* the port's: an errand's passive copy follows the active one's posts */
+            he_aRunHandlers[(unsigned char)pb->kind](pb);
         }
       }
       i++;
@@ -2254,7 +2264,8 @@ void he_PostEventA6(void) {
   cm_SendLongMessage(&m);
 }
 void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
-  if (e->opts & HE_OPT_ONE_MACHINE)
+  /* an errand's alloc runs on its active copy alone, as a one machine's event's (he_errand.h) */
+  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsErrand(e))
     sv_SendToGroup(o, it, c, e);
   else
     sv_MoveToGroup(o, it, c, e);

@@ -5,11 +5,12 @@
 //! it drives the hashes (the summary line, one per game minute) and the detail file (the values that changed). The
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
-//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt= mkt=
-//! fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nevt1= nfight=" (the total without evt and fight, Table.inTotal).
+//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt=
+//! errand= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nevt1= nfight=" (the total without evt and fight,
+//! Table.inTotal).
 //! A detail line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element
 //! as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry
-//! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt: the records' slots
+//! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt, errand: the slots
 //! differ between machines).
 
 const std = @import("std");
@@ -67,7 +68,12 @@ pub const Row = struct {
     }
 
     pub fn ints(r: *Row, name: [*:0]const u8, a: []const i32) void {
-        for (a, 0..) |x, i| r.put(name, @intCast(i), .int, @bitCast(x));
+        r.intsAt(name, 0, a);
+    }
+
+    /// the elements of an array from its element first on
+    pub fn intsAt(r: *Row, name: [*:0]const u8, first: i16, a: []const i32) void {
+        for (a, 0..) |x, i| r.put(name, first + @as(i16, @intCast(i)), .int, @bitCast(x));
     }
 
     pub fn bytes(r: *Row, name: [*:0]const u8, a: []const u8) void {
@@ -144,6 +150,11 @@ pub const Table = enum(u8) {
     /// without, and a passive copy may end early, by the original's design (docs/zig-server.md, Open issues);
     /// netsum_diff reports it
     evt,
+    /// the AI's errands (include/he_errand.h: the computers' own work orders, an active copy on the issuer's machine
+    /// and a passive one on the others), out of evt by their kind, in the same row and in the total. Their group's
+    /// members (ids, the rank counts w14[0..1]) are local: the job orders (ai.c) and the errand's own handlers on
+    /// the active copy write them, on the home machine alone until phase 3e
+    errand,
     /// the markets: the stock blocks (gm_StockBlocks_abu7) and their goods records with the prices
     mkt,
     /// the fight's simulation of this machine's fight scene (cmfight.c cm_Sim) and its fighters' copies: only the
@@ -163,6 +174,7 @@ pub const Table = enum(u8) {
             .pos => "pos",
             .party => "party",
             .evt => "e",
+            .errand => "er",
             .mkt => "m",
             .fight => "f",
         };
@@ -171,7 +183,7 @@ pub const Table = enum(u8) {
     /// the field that names what an entry is, shown with it where it differs (an event's kind, a market record's goods)
     pub fn labelField(t: Table) ?[]const u8 {
         return switch (t) {
-            .obj, .evt => "kind",
+            .obj, .evt, .errand => "kind",
             .mkt => "item",
             else => null,
         };
@@ -706,14 +718,14 @@ test "an entry only this machine has goes to loc, not the total, counted apart" 
     try testing.expect(std.mem.endsWith(u8, w.buffered(), " nevt=1 nevt1=1 nfight=0\n"));
 }
 
-test "the markets are in the total, the events not yet" {
+test "the markets and the errands are in the total, the other events not yet" {
     var r: Row = .{};
     r.int("x", 5);
-    for ([_]Table{ .evt, .mkt }) |t| {
+    for ([_]Table{ .evt, .errand, .mkt }) |t| {
         var a: Sums = .{};
         const b: Sums = .{};
         a.add(t, 0, &r);
-        try testing.expectEqual(t == .mkt, b.total() != a.total());
+        try testing.expectEqual(t != .evt, b.total() != a.total());
     }
 }
 

@@ -151,7 +151,9 @@ int ai_WorkLoad(void) {
 
   n = 0;
   for (j = he_FindEvent(1, 0, HE_AI_WATCH_TRANSPORT); j; j = he_NextEvent()) {
-    if (j->flags == 0)
+    /* the port's: another machine's errand (he_errand.h) is not counted, the original's machine had none of them;
+       phase 3e counts every machine's jobs and trades alike */
+    if (j->flags == 0 && !(j->opts & HE_OPT_PASSIVE))
       n++;
   }
   return ai_NumPlayers * ai_TradeMsgCount + n;

@@ -53,6 +53,10 @@ export fn ns_Ints(r: *NSROW, name: [*:0]const u8, a: [*]const c_int, n: c_int) c
     rowOf(r).ints(name, a[0..@intCast(n)]);
 }
 
+export fn ns_IntsAt(r: *NSROW, name: [*:0]const u8, first: c_int, a: [*]const c_int, n: c_int) callconv(.c) void {
+    rowOf(r).intsAt(name, @intCast(first), a[0..@intCast(n)]);
+}
+
 export fn ns_Bytes(r: *NSROW, name: [*:0]const u8, a: [*]const u8, n: c_int) callconv(.c) void {
     rowOf(r).bytes(name, a[0..@intCast(n)]);
 }

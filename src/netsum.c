@@ -40,6 +40,7 @@
 #include "evt.h"
 #include "f3gm.h"
 #include "he.h"
+#include "he_errand.h"
 #include "hmt.h"
 #include "hst.h"
 #include "menu.h" /* the wind */
@@ -695,6 +696,9 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
 #define NS_EVT_TAIL_WORDS ((int)(sizeof(((AIJOB *)0)->tail) / sizeof(int)))
 #define NS_EVT_W14_WORDS ((int)(sizeof(((AIJOB *)0)->words14) / sizeof(int)))
 #define NS_EVT_IDS ((int)(sizeof(((AIJOB *)0)->ids) / sizeof(int)))
+/* rank1Count and rank2Count over words14 (sv_CountGroupMembers) */
+#define NS_EVT_GROUP_COUNTS                                                                                          \
+  ((int)((offsetof(AIJOB, rank2Count) + sizeof(int) - offsetof(AIJOB, words14)) / sizeof(int)))
 /* words14 copies the message from AIMSG.nIds on (he_CreateEvent), its flags byte too: with the copy marks */
 #define NS_EVT_FLAGS_AT ((int)(offsetof(AIMSG, flags) - offsetof(AIMSG, nIds)))
 
@@ -746,8 +750,17 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   ns_Clock(r, ns_EndNames, &e->end);
   ns_Clock(r, ns_Clock60Names, &e->clock60);
   ns_Hex(r, "text", e->text != 0 ? ns_Fnv32(e->text, e->textSize) : 0);
-  ns_Ints(r, "w14", w14, NS_EVT_W14_WORDS);
-  ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
+  if (he_IsErrand(e)) {
+    /* its group: the members and their rank counts, the active copy's (Table.errand in src/zig/netsum.zig) */
+    ns_Local(r, 1);
+    ns_Ints(r, "w14", w14, NS_EVT_GROUP_COUNTS);
+    ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
+    ns_Local(r, 0);
+    ns_IntsAt(r, "w14", NS_EVT_GROUP_COUNTS, w14 + NS_EVT_GROUP_COUNTS, NS_EVT_W14_WORDS - NS_EVT_GROUP_COUNTS);
+  } else {
+    ns_Ints(r, "w14", w14, NS_EVT_W14_WORDS);
+    ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
+  }
   ns_Ints(r, "tail", tail, NS_EVT_TAIL_WORDS);
   /* local: the copy this machine holds (active or passive), its cm send slot, its place in the event bar and its gfx
      info (each machine's display), the pointers of the tail */
@@ -819,6 +832,7 @@ static const int ns_Count[NS_TABLES] = {1,
                                         1,
                                         AI_MAX_CHARS + NS_MAX_CARTS + ANM_MAX + NS_MAX_FIGURES + 1,
                                         CM_PARTY_RECORDS,
+                                        HE_EVENTS,
                                         HE_EVENTS,
                                         NS_STOCK_BLOCKS * (1 + NS_STOCK_GOODS),
                                         NS_FIGHT_ENTRIES};
@@ -901,12 +915,13 @@ static void ns_SumObjects(void) {
         ns_WriteDetail(ns_DetailLog, NS_T_OBJ, k, 0, 0);
 }
 
-/* the events in the order of their ids; the detail file keeps each record's previous values by its slot */
+/* the events in the order of their ids, the AI's errands into their own table; the detail file keeps each record's
+   previous values by its slot */
 static void ns_SumEvents(void) {
   static unsigned char listed[HE_EVENTS];
   const AIJOB *e;
   NSROW *r;
-  int n = 0, i, s;
+  int n = 0, i, s, t;
 
   for (s = 0; s < HE_EVENTS; s++)
     if (he_Evts[s].kind != HE_NULL)
@@ -920,18 +935,20 @@ static void ns_SumEvents(void) {
     if (e->opts & HE_OPT_ONE_MACHINE)
       ns_Local(r, 1);
     ns_EvtRow(r, e);
+    t = he_IsErrand(e) ? NS_T_ERRAND : NS_T_EVT;
     if (e->opts & HE_OPT_ONE_MACHINE)
-      ns_SumLocal(NS_T_EVT, e->id, r);
+      ns_SumLocal(t, e->id, r);
     else
-      ns_SumRow(NS_T_EVT, e->id, r);
+      ns_SumRow(t, e->id, r);
     if (ns_DetailLog != 0)
-      ns_WriteDetail(ns_DetailLog, NS_T_EVT, s, e->id, r);
-    listed[s] = 1;
+      ns_WriteDetail(ns_DetailLog, t, s, e->id, r);
+    listed[s] = (unsigned char)(1 + t);
   }
   if (ns_DetailLog != 0)
     for (s = 0; s < HE_EVENTS; s++)
-      if (!listed[s])
-        ns_WriteDetail(ns_DetailLog, NS_T_EVT, s, 0, 0);
+      for (t = NS_T_EVT; t <= NS_T_ERRAND; t++)
+        if (listed[s] != 1 + t)
+          ns_WriteDetail(ns_DetailLog, t, s, 0, 0);
 }
 
 static void ns_Open(void) {
@@ -1037,6 +1054,8 @@ unsigned long long netsum_Minute(void) {
       ns_SumEvents();
       continue;
     }
+    if (t == NS_T_ERRAND)
+      continue; /* with the events */
     if (t == NS_T_OBJ) {
       ns_SumObjects();
       continue;

@@ -1,7 +1,7 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
-//! [--desync-test K=N] [game arguments...]`
+//! [--desync-test K=N] [--drop K=N] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
@@ -51,6 +51,11 @@
 //! "desync:" line or a game showed a desync (checkDesync). --desync-test K=N tests the check: player k's N-th minute's
 //! state hash is sent changed (DESYNCTEST=, include/netsum.h), and the run fails unless the server reported the
 //! hashes apart and every game showed it.
+//!
+//! --drop K=N ends player k's game at its N-th game minute without its leave (DROP=, include/netrec.h), as a crashed
+//! or unplugged machine; k above 0, the host's process holds the server. The others play on to --minutes: the run
+//! fails unless the server made the dropped player's leave and every other game took it (checkDrop). The logs are
+//! compared over the minutes all have, and those of the games that played on over theirs.
 //!
 //! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place and its executed
 //! actions by id are printed from its trace's last counts; a line of the shared regions' detector ("ai: shared
@@ -119,6 +124,8 @@ const Options = struct {
     jitter: [max_players]?u32 = @splat(null),
     /// --desync-test K=N: player k's DESYNCTEST= (include/netsum.h)
     desync_test: [max_players]?u32 = @splat(null),
+    /// --drop K=N: player k's DROP= (include/netrec.h)
+    drop: [max_players]?u32 = @splat(null),
     /// --solo: a single player game (DIRECTSTART) in place of a network game
     solo: bool = false,
     /// --load NAME: the game starts from a save (single player's DIRECTLOAD=, the network host's HOSTLOAD=)
@@ -203,6 +210,11 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDesyncTest;
             o.desync_test[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--drop") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadDrop;
+            if (v.k == 0 or v.n == 0) return error.BadDrop;
+            o.drop[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--seed") and has_value) {
             i += 1;
             o.seed = try std.fmt.parseInt(u32, args[i], 0);
@@ -218,6 +230,7 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     // a paced frame takes the timer's ticks, whatever the pattern
     if (paceOf(&o)) for (o.jitter) |j| if (j != null) return error.JitterPaced;
     if (o.solo) o.players = 1;
+    for (o.drop, 0..) |d, k| if (d != null and k >= o.players) return error.BadDrop;
     return o;
 }
 
@@ -335,6 +348,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     if (o.frame_sleep[k]) |ms| try argv.append(arena, try std.fmt.allocPrint(arena, "FRAMESLEEP={d}", .{ms}));
     if (o.jitter[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "JITTER={d}", .{seed}));
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
+    if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
     const nodraw = o.nodraw orelse if (o.timescale > 1) @as(u32, 3) else 0;
@@ -465,8 +479,9 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     var minutes = try arena.alloc(usize, o.players);
     while (true) {
         var alive: usize = 0;
-        for (games.items) |*g| {
-            if (g.running(io)) alive += 1;
+        var ended_early: usize = 0;
+        for (games.items, 0..) |*g, k| {
+            if (g.running(io)) alive += 1 else if (o.drop[k] == null) ended_early += 1;
         }
         @memset(minutes, 0);
         for (0..o.players) |k| {
@@ -488,14 +503,15 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
             try out.print("netsim: all games closed\n", .{});
             break;
         }
-        if (alive < games.items.len and o.minutes != 0) {
+        if (ended_early > 0 and o.minutes != 0) {
             try out.print("netsim: a game quit early\n", .{});
             break;
         }
-        if (o.minutes != 0 and std.mem.min(usize, minutes) >= o.minutes) {
+        const least = leastMinutes(minutes, &o);
+        if (o.minutes != 0 and least >= o.minutes) {
             const ms = start.durationTo(Io.Timestamp.now(io, .awake)).toMilliseconds();
             try out.print("netsim: {d} game minutes reached after {d} s ({d} game minutes per minute)\n", .{
-                o.minutes, @divTrunc(ms, 1000), @divTrunc(@as(i64, @intCast(std.mem.min(usize, minutes))) * 60000, @max(ms, 1)),
+                o.minutes, @divTrunc(ms, 1000), @divTrunc(@as(i64, @intCast(least)) * 60000, @max(ms, 1)),
             });
             break;
         }
@@ -510,17 +526,92 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     const code = if (o.solo) blk: {
         try out.print("netsim: single player: one log, none to compare it with\n", .{});
         break :blk 0;
-    } else try compareLogs(io, arena, run_dir, diff_exe, &o, out);
+    } else try compareAll(io, arena, run_dir, diff_exe, &o, out);
     const server = try std.fmt.allocPrint(arena, "nettrace-{s}-{d}.log", .{
         if (o.solo) "solo" else "server", games.items[0].pid,
     });
     const drop_code = try checkDrops(io, arena, dir, server, out);
     const desync_code = try checkDesync(io, arena, dir, server, games.items, &o, out);
+    const leave_code = try checkDrop(io, arena, dir, server, games.items, &o, out);
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     try reportFrames(io, arena, dir, games.items, out);
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, drop_code, desync_code, unframed_code, region_code, script_code);
+    return @max(code, drop_code, desync_code, leave_code, unframed_code, region_code, script_code);
+}
+
+/// the fewest minutes of the logs of the games that play on (a dropped game's log stops)
+fn leastMinutes(minutes: []const usize, o: *const Options) usize {
+    var least: ?usize = null;
+    for (minutes, 0..) |m, k| {
+        if (o.drop[k] == null) least = @min(least orelse m, m);
+    }
+    return least orelse 0;
+}
+
+/// The logs compared: every log over the minutes all have; with --drop, also those of the games that played on, over
+/// theirs. The worst exit code.
+fn compareAll(io: Io, arena: Allocator, run_dir: []const u8, diff_exe: []const u8, o: *const Options, out: *Io.Writer) !u8 {
+    var every: std.ArrayList(usize) = .empty;
+    var on: std.ArrayList(usize) = .empty;
+    for (0..o.players) |k| {
+        try every.append(arena, k);
+        if (o.drop[k] == null) try on.append(arena, k);
+    }
+    const code = try compareLogs(io, arena, run_dir, diff_exe, o, every.items, out);
+    if (on.items.len == every.items.len or on.items.len < 2) return code;
+    try out.print("netsim: the games that played on:\n", .{});
+    return @max(code, try compareLogs(io, arena, run_dir, diff_exe, o, on.items, out));
+}
+
+/// the server's line for a lost connection's leave (src/zig/server/session.zig announceLeave) and a game's when it
+/// takes a leave (src/cm.c)
+const leave_made = "lost in the game: its leave is made";
+const leave_taken = "cm: player index ";
+const leave_taken_tail = " left";
+
+/// --drop: the dropped games ended at their minute, the server made each one's leave and every game that played on
+/// took it. 0 when so or without --drop, 1 else, 2 the server's trace is missing.
+fn checkDrop(
+    io: Io,
+    arena: Allocator,
+    dir: Dir,
+    server_name: []const u8,
+    games: []const Game,
+    o: *const Options,
+    out: *Io.Writer,
+) !u8 {
+    const any = for (o.drop) |d| {
+        if (d != null) break true;
+    } else false;
+    if (!any) return 0;
+    const text = readOptional(io, arena, dir, server_name) orelse {
+        try out.print("netsim: no server trace {s}\n", .{server_name});
+        return 2;
+    };
+    var code: u8 = 0;
+    for (o.drop, 0..) |d, k| {
+        const n = d orelse continue;
+        const made = try std.fmt.allocPrint(arena, "player index {d} {s}", .{ k, leave_made });
+        const log = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k})) orelse "";
+        const lines = std.mem.count(u8, log, "\n");
+        const server_made = std.mem.indexOf(u8, text, made) != null;
+        try out.print("netsim: player {d} dropped at its minute {d} (its log has {d}); the server {s} its leave\n", .{
+            k, n, lines, if (server_made) "made" else "did not make",
+        });
+        if (!server_made) code = 1;
+        const taken = try std.fmt.allocPrint(arena, "{s}{d}{s}", .{ leave_taken, k, leave_taken_tail });
+        for (games, 0..) |g, j| {
+            if (o.drop[j] != null) continue;
+            const trace = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid})) orelse "";
+            if (std.mem.indexOf(u8, trace, taken) == null) {
+                try out.print("netsim: player {d} did not take player {d}'s leave\n", .{ j, k });
+                code = 1;
+            }
+        }
+    }
+    if (code == 0) try out.print("netsim: every game that played on took the dropped players' leaves\n", .{});
+    return code;
 }
 
 /// The players' logs compared (tools/netsum_diff.zig): netsum-diff's exit code
@@ -530,12 +621,13 @@ fn compareLogs(
     run_dir: []const u8,
     diff_exe: []const u8,
     o: *const Options,
+    players: []const usize,
     out: *Io.Writer,
 ) !u8 {
     var dargv: std.ArrayList([]const u8) = .empty;
     try dargv.append(arena, diff_exe);
     if (o.ignore) |ig| try dargv.appendSlice(arena, &.{ "--ignore", ig });
-    for (0..o.players) |k| try dargv.append(arena, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k}));
+    for (players) |k| try dargv.append(arena, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k}));
     try out.print("netsim: compares the logs in {s}\n", .{run_dir});
     try out.flush();
     // its output through ours: a child's own stdout did not reliably show under `zig build`
@@ -880,6 +972,18 @@ test "parseOptions takes a player's desync test" {
     try std.testing.expectEqual(@as(?u32, null), o.desync_test[0]);
     try std.testing.expectEqual(@as(?u32, 200), o.desync_test[1]);
     try std.testing.expectError(error.BadDesyncTest, parseOptions(arena.allocator(), &.{ "--desync-test", "1" }));
+}
+
+test "parseOptions takes a player's drop, never the host's" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--players", "3", "--drop", "2=300" });
+    try std.testing.expectEqual(@as(?u32, null), o.drop[1]);
+    try std.testing.expectEqual(@as(?u32, 300), o.drop[2]);
+    try std.testing.expectEqual(@as(usize, 200), leastMinutes(&.{ 200, 250, 120 }, &o));
+    try std.testing.expectError(error.BadDrop, parseOptions(arena.allocator(), &.{ "--drop", "0=300" }));
+    try std.testing.expectError(error.BadDrop, parseOptions(arena.allocator(), &.{ "--drop", "1=0" }));
+    try std.testing.expectError(error.BadDrop, parseOptions(arena.allocator(), &.{ "--drop", "2=300" }));
 }
 
 test "a game's trace: the AI's last counts and the shared regions' detector lines" {

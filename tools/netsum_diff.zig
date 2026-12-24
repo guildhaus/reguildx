@@ -2,16 +2,17 @@
 //! `zig build netsum-diff -- [--local] [--events] [--max N] <netsum-p0.log> <netsum-p1.log> ...`
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
-//! with the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, mkt), or the first whose fight
-//! differs where both machines run one (fight, not in the total: nfight above 0 in both). The events (evt) are not in
-//! the total yet (src/zig/netsum.zig Table.evt): the first minute they differ is reported, --events judges them as if
-//! they were. Where a log has its .detail file next to it, both states are rebuilt up to that minute from the field
-//! changes and the entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building,
-//! "obj 5001 kind=12" an object by its objId with its kind (its fields, its container inBld / inChr, the object
-//! holding it, the next of its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the
-//! town, "party 2" a scene party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its arrays
-//! with its place in AIJOB: "tail[3] +0xb8"), "m 87" a market's goods record (its block times 86, then the record
-//! + 1), "f 0" the fight's simulation and "f 1" .. "f 32" its fighters' copies (only where both machines have them).
+//! with the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, errand, mkt), or the first whose
+//! fight differs where both machines run one (fight, not in the total: nfight above 0 in both). The events (evt) but
+//! the AI's errands (errand) are not in the total yet (src/zig/netsum.zig Table.evt): the first minute they differ is
+//! reported, --events judges them as if they were. Where a log has its .detail file next to it, both states are
+//! rebuilt up to that minute from the field changes and the entries and fields that differ are listed: "c 17" a
+//! character (ai_Chars index), "b 5" a building, "obj 5001 kind=12" an object by its objId with its kind (its fields,
+//! its container inBld / inChr, the object holding it, the next of its list), "o" an office, "p" a player record, "g"
+//! the id counters, "pos 3" a body in the town, "party 2" a scene party record, "e 1234 kind=0xf" an event by its id
+//! with its kind (a word of its arrays with its place in AIJOB: "tail[3] +0xb8"), "er 1234 kind=0x4" one of the AI's
+//! errands, as an event, "m 87" a market's goods record (its block times 86, then the record + 1), "f 0" the fight's
+//! simulation and "f 1" .. "f 32" its fighters' copies (only where both machines have them).
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
 //! are counted, and listed with --local. An entry whose fields are all local (a one-machine event) is local too.
 //!
@@ -533,12 +534,12 @@ fn printDiff(out: *Io.Writer, d: Difference) !void {
     if (d.label.len > 0) {
         const name = table.?.labelField().?;
         // an event's kind in hex, as include/ai_types.h's HE_* have it
-        const kind = if (table == .evt) std.fmt.parseInt(u32, d.label, 10) catch null else null;
+        const kind = if (table == .evt or table == .errand) std.fmt.parseInt(u32, d.label, 10) catch null else null;
         if (kind) |k| try out.print(" {s}=0x{x}", .{ name, k }) else try out.print(" {s}={s}", .{ name, d.label });
     }
     if (d.field) |f| {
         try out.print(" {s}", .{f});
-        if (table == .evt) if (netsum.evtWordOffset(f)) |off| try out.print(" +0x{x}", .{off});
+        if (table == .evt or table == .errand) if (netsum.evtWordOffset(f)) |off| try out.print(" +0x{x}", .{off});
     }
     try out.print(": {s} / {s}\n", .{ d.a, d.b });
 }

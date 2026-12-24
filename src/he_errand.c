@@ -1,0 +1,194 @@
+/* The AI's own errands on every machine: see include/he_errand.h. The port's own (docs/zig-server.md, phase 3, step
+   3a). The copies are made by cm.c cm_MakeLongMessageEvent, run by he.c he_RunEvents, freed by he_FreeEvent. */
+#include <stddef.h>
+#include <string.h>
+#include "ai.h"
+#include "cm.h"
+#include "he.h"
+#include "ls.h" /* he_EventTop */
+#include "he_errand.h"
+
+/* where a copy is in its end, by its record's slot in he_Evts */
+enum {
+  ERRAND_RUNNING,
+  /* the active copy's code freed it here: its end is posted, the copy waits for the post */
+  ERRAND_END_SENT,
+  /* an end post arrived that this machine's code did not send (a job's last worker left it, sv.c sv_MoveToGroup):
+     the active copy runs its handler's end once more, as the one machine's event did */
+  ERRAND_END_ARRIVED,
+  /* the end is decided on every machine: the copy is freed at its next run, its handler not run again */
+  ERRAND_DONE
+};
+
+static unsigned char he_ErrandState[HE_EVENTS];
+/* the player index whose message made the copy, -1 unknown (a loaded game's) */
+static signed char he_ErrandIssuers[HE_EVENTS];
+/* the active copy's last post: a hash of what cm_SendExSetHE carries */
+static unsigned int he_ErrandPosted[HE_EVENTS];
+static int he_ErrandFreeAll;
+
+int he_IsErrandKind(int kind) {
+  switch (kind) {
+  case HE_UPGRADE_DUMMY:
+  case HE_ABBAU:
+  case HE_PRODUKTION:
+  case HE_ARBEITER_EINSTELLEN:
+  case HE_VORKOMMEN_SUCHEN:
+  case HE_NEUE_VORKOMMEN_SUCHEN:
+  case HE_AI_WATCH_TRANSPORT:
+  case HE_REPARATUR:
+  case HE_LAGERSLOTS_BAUEN:
+  case HE_LAGER_ERWEITERN:
+  case HE_KRAEUTER_SAMMELN:
+  case HE_GETIER_FANGEN:
+  case HE_SPIELER_TRAINIEREN:
+  case HE_GEB_RENOVIEREN:
+  case HE_GEB_UPGRADEN:
+  case HE_ERNTEN:
+  case HE_TALENT_SPIELER:
+  case HE_MEISTER_PRODUKTION:
+  case HE_GRABPFLEGE:
+  case HE_FRIEDHOF_TRAINIEREN:
+    return 1;
+  }
+  return 0;
+}
+
+int he_IsErrand(const AIJOB *e) {
+  return he_IsErrandKind(e->kind) && (e->opts & (HE_OPT_ACTIVE | HE_OPT_PASSIVE)) != 0;
+}
+
+static int he_ErrandSlot(const AIJOB *e) { return (int)(e - he_Evts); }
+
+/* FNV-1a over what a post carries (cm.c cm_SendExSetHE, cm_ExSetHE) */
+static unsigned int he_ErrandHash(const AIJOB *e) {
+  const unsigned char *p;
+  unsigned int h = 2166136261u;
+  size_t i;
+
+  for (p = (const unsigned char *)&e->start, i = 0; i < offsetof(AIJOB, clock60) + sizeof(e->clock60) -
+                                                          offsetof(AIJOB, start);
+       i++)
+    h = (h ^ p[i]) * 16777619u;
+  for (p = (const unsigned char *)&e->stage, i = 0; i < sizeof(e->stage); i++)
+    h = (h ^ p[i]) * 16777619u;
+  for (p = (const unsigned char *)e->tail, i = 0; i < sizeof(e->tail); i++)
+    h = (h ^ p[i]) * 16777619u;
+  return h;
+}
+
+static void he_ErrandPost(AIJOB *e) {
+  he_ErrandPosted[he_ErrandSlot(e)] = he_ErrandHash(e);
+  cm_SendExSetHE(e->stage, e);
+}
+
+/* what an alloc handler sets outside a post's words (cm_SendExSetHE), from the message alone: decided on every machine.
+   The renovation's building is its place (he_c.c he_AllocRepair; the issuers' fromId is -1), which he_FindEvent's
+   key 3 searches */
+static void he_ErrandPassiveBegin(AIJOB *e) {
+  if (e->kind == HE_GEB_RENOVIEREN)
+    e->from = e->repairBld;
+}
+
+int he_ErrandBegin(AIJOB *e) {
+  int k = he_ErrandSlot(e);
+
+  he_ErrandState[k] = ERRAND_RUNNING;
+  he_ErrandIssuers[k] = -1;
+  he_ErrandPosted[k] = 0;
+  if (!he_IsErrand(e) || he_IsActive(e))
+    return 1;
+  he_ErrandPassiveBegin(e);
+  return 0;
+}
+
+void he_ErrandAllocated(AIJOB *e) {
+  if (e->kind != 0 && he_IsErrand(e) && he_IsActive(e) && he_ErrandState[he_ErrandSlot(e)] == ERRAND_RUNNING)
+    he_ErrandPost(e);
+}
+
+void he_ErrandIssuer(AIJOB *e, int issuer) {
+  if (he_IsErrand(e))
+    he_ErrandIssuers[he_ErrandSlot(e)] = (signed char)issuer;
+}
+
+int he_ErrandKeeps(AIJOB *e) {
+  int k = he_ErrandSlot(e);
+
+  if (he_ErrandFreeAll || !he_IsErrand(e) || he_ErrandState[k] == ERRAND_END_ARRIVED ||
+      he_ErrandState[k] == ERRAND_DONE) {
+    he_ErrandState[k] = ERRAND_RUNNING;
+    he_ErrandIssuers[k] = -1;
+    return 0;
+  }
+  if (he_IsActive(e) && he_ErrandState[k] == ERRAND_RUNNING) {
+    he_SendDueNow(HE_STAGE_ENDED, e);
+    he_ErrandState[k] = ERRAND_END_SENT;
+  }
+  return 1;
+}
+
+void he_ErrandsFreeAll(int on) {
+  he_ErrandFreeAll = on;
+  if (!on)
+    return;
+  /* a loader fills the records in place (ls.c): their copies' issuers are unknown */
+  memset(he_ErrandState, ERRAND_RUNNING, sizeof(he_ErrandState));
+  memset(he_ErrandIssuers, -1, sizeof(he_ErrandIssuers));
+  memset(he_ErrandPosted, 0, sizeof(he_ErrandPosted));
+}
+
+int he_ErrandRun(AIJOB *e) {
+  int k, id;
+
+  if (!he_IsErrand(e))
+    return 0;
+  k = he_ErrandSlot(e);
+  if (he_ErrandState[k] == ERRAND_END_ARRIVED && he_IsActive(e)) {
+    id = e->id;
+    he_aRunHandlers[e->kind](e);
+    if (e->kind != 0 && e->id == id)
+      he_FreeEvent(e);
+    return 1;
+  }
+  if (he_ErrandState[k] == ERRAND_END_ARRIVED || he_ErrandState[k] == ERRAND_DONE) {
+    he_FreeEvent(e);
+    return 1;
+  }
+  /* its code freed it: the one machine's event ran no more */
+  return !he_IsActive(e) || he_ErrandState[k] == ERRAND_END_SENT;
+}
+
+void he_ErrandPostArrived(AIJOB *e) {
+  int k;
+
+  if (!he_IsErrand(e) || e->stage != HE_STAGE_ENDED)
+    return;
+  k = he_ErrandSlot(e);
+  he_ErrandState[k] = he_ErrandState[k] == ERRAND_END_SENT ? ERRAND_DONE : ERRAND_END_ARRIVED;
+}
+
+void he_PostErrands(void) {
+  AIJOB *e;
+  int k;
+
+  for (k = 0; k <= he_EventTop && k < HE_EVENTS; k++) {
+    e = &he_Evts[k];
+    if (e->kind != 0 && he_IsErrand(e) && he_IsActive(e) && he_ErrandState[k] == ERRAND_RUNNING &&
+        he_ErrandHash(e) != he_ErrandPosted[k])
+      he_ErrandPost(e);
+  }
+}
+
+void he_ErrandsIssuerLeft(int issuer) {
+  AIJOB *e;
+  int k;
+
+  for (k = 0; k <= he_EventTop && k < HE_EVENTS; k++) {
+    e = &he_Evts[k];
+    if (e->kind != 0 && he_IsErrand(e) && he_ErrandIssuers[k] == issuer) {
+      he_ErrandState[k] = ERRAND_DONE;
+      e->end = ai_Time_rec;
+    }
+  }
+}

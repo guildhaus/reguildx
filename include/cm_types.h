@@ -960,7 +960,11 @@ typedef struct
 #define CMSYS_SPEED 18  /* the game speed 0 .. 4: arg[0] */
 #define CM_SPEED_LEVELS 5  /* cm_SpeedTicks's */
 #define CM_SPEED_DEFAULT 2 /* the level the server's clock starts at */
-#define CMSYS_PLAYER_LEFT 19  /* cm_LeftPlayerId: arg[0] */
+#define CMSYS_PLAYER_LEFT 19  /* cm_LeftPlayerId: arg[CMSYS_PLAYER_LEFT_CHAR] */
+#define CMSYS_PLAYER_LEFT_CHAR 0 /* the leaver's character, its netId */
+/* the port's: CMSYS_PLAYER_LEFT_CHAR of the session's own for a connection lost in the game, which knows no netId: the
+   sender's (its player index's) human character, ai_HomeChars */
+#define CMSYS_PLAYER_LEFT_LOST (-2)
 #define CMSYS_ELECTION 20  /* a pending election (hmt_SetPendingElection): arg[0] */
 #define CMSYS_DAY_INCOMES 0x40  /* the port's: the day end's income clears, sent by the master (f3gm.c gm_SendDayIncomes) */
 #define CMSYS_PLAYER_CMD 0x41   /* the port's: a player's command as an input, run by every machine (include/pcmd.h) */

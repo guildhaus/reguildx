@@ -61,6 +61,8 @@
 //! - Inside the turns the relay holds a turn's messages and sends them on by slot when the turn closes (`relay`,
 //!   `release`); the C relayed each as it came, in the network's order.
 //! - A hello of another build or other game data than the host's is answered as such and closed (`refuseVersion`).
+//! - A connection lost in the game without its CMSYS_PLAYER_LEFT gets one made for it (`announceLeave`), so that
+//!   every game knows the departure as a quit's; the C sent none and the others never heard of it.
 //! - The net player carries the game's flags, the host's (`game_flags`).
 
 const std = @import("std");
@@ -286,6 +288,11 @@ const Conn = struct {
     group_batch: u32 = 0,
     /// the messages of the batches not yet released, in the connection's order
     held: std.Deque(Held) = .empty,
+    /// its game sent its CMSYS_PLAYER_LEFT (a quit)
+    left: bool = false,
+    /// closed in the game without one: the player index whose CMSYS_PLAYER_LEFT the session makes, after the
+    /// connection's last messages (`announceLeave`)
+    leave_due: ?u8 = null,
 
     const Held = struct { batch: u32, m: Msg };
 
@@ -455,6 +462,8 @@ pub const Session = struct {
         c.turns_done = 0;
         c.group_depth = 0;
         c.group_batch = 0;
+        c.left = false;
+        c.leave_due = null;
         s.next_id += 1;
         c.flags = .{ .new = true, .hello = true, .used = true, .host = slot == 0 };
         c.id = s.next_id;
@@ -965,6 +974,7 @@ pub const Session = struct {
         } else {
             c.flags.loading = false;
             m.sender = c.index orelse slot;
+            if (m.kind() == .sys and m.peek(frame.SysMsg).kind == @backingInt(frame.Sys.player_left)) c.left = true;
             try s.pushReceived(slot, m);
         }
     }
@@ -1197,7 +1207,31 @@ pub const Session = struct {
                     break;
                 } else try c.held.pushBack(s.gpa, .{ .batch = batch, .m = t });
             }
+            if (!c.flags.used) if (c.leave_due) |index| try s.announceLeave(@intCast(i), index);
         }
+    }
+
+    /// The port's: a closed connection's CMSYS_PLAYER_LEFT, made by the session after the messages it sent, in their
+    /// turn batch (the one its game never closed), so that every game takes the departure at the same point, as a
+    /// quit's (cm.c: ai_HomesLeft, cm_LeftPlayerId). A group it left unfinished never ends: dropped, as nothing
+    /// would relay it.
+    fn announceLeave(s: *Session, slot: Slot, index: u8) Allocator.Error!void {
+        const c = &s.conns[slot];
+        if (c.rxq.len > 0) {
+            try s.trace("the lost connection of index {d} left a group unfinished: its {d} message(s) not relayed", .{
+                index, c.rxq.len,
+            });
+            clearQueue(&c.rxq);
+        }
+        c.leave_due = null;
+        var m = Msg.server(.sys);
+        m.sender = index;
+        const sys = m.view(frame.SysMsg);
+        sys.kind = @backingInt(frame.Sys.player_left);
+        sys.arg[frame.player_left_arg.char] = frame.player_left_arg.char_lost;
+        try s.trace("player index {d} lost in the game: its leave is made", .{index});
+        if (c.turns_done == 0) return s.relayOne(slot, &m);
+        try c.held.pushBack(s.gpa, .{ .batch = c.turns_done, .m = m });
     }
 
     /// The turn batches every live connection has closed with its TURN_DONE, each by slot and then in its
@@ -1414,6 +1448,7 @@ pub const Session = struct {
         // a joined player lost without its LEAVE: the others' lobbies drop its record only on a LEAVE (cmlobby.c
         // cm_ExLobby), so it is sent for it; the C sent none and its player stayed in their lobbies
         const unannounced = s.phase == .lobby and c.flags.lobby and !c.flags.new and !c.flags.host;
+        if (s.solo == null and (s.phase == .loading or s.phase == .game) and !c.left) c.leave_due = c.index;
         const id = c.id;
         c.flags = .{};
         c.id = 0;
@@ -2449,6 +2484,7 @@ test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed conne
     t.drain();
     try t.send(0, sysMsg(.turn_done, 0));
     try t.step();
+    try expectLeave(&t, 0, 1);
     _ = try t.nextTurn(0);
 }
 
@@ -2814,6 +2850,7 @@ test "a size other than its type's closes that connection alone" {
     const r = try t.next(0, .chr_set_pos);
     try testing.expectEqual(frame.messageSize(&m, Msg.max_len).?, r.size);
     try testing.expectEqual(0xab, r.data[0]);
+    for (1..3) |k| try expectLeave(&t, 0, @intCast(k));
     _ = try t.nextTurn(0);
 }
 
@@ -2828,9 +2865,10 @@ test "a closed peer closes that connection alone, the game goes on without it" {
     try t.step();
     try testing.expect(t.traced("closes: the connection of id 3, its peer closed it"));
     try testing.expect(t.closed(2, false));
-    // what it sent before goes with its turn's batch
+    // what it sent before goes with its turn's batch, then its leave, made for it
     try t.turnDone(2);
     _ = try t.next(0, .chat);
+    try expectLeave(&t, 0, 2);
     _ = try t.nextTurn(0);
     try t.nothing(0);
     try t.send(0, sysMsg(.sync, 0));
@@ -2839,6 +2877,73 @@ test "a closed peer closes that connection alone, the game goes on without it" {
     try t.step();
     _ = try t.next(0, .sys);
     _ = try t.nextTurn(0);
+}
+
+/// the next message to `slot` is the session's CMSYS_PLAYER_LEFT for player index `index`
+fn expectLeave(t: *Test, slot: Slot, index: u8) !void {
+    const m = try t.next(slot, .sys);
+    const sys = m.peek(frame.SysMsg);
+    try testing.expectEqual(@backingInt(frame.Sys.player_left), sys.kind);
+    try testing.expectEqual(frame.player_left_arg.char_lost, sys.arg[frame.player_left_arg.char]);
+    try testing.expectEqual(index, m.sender);
+    try testing.expectEqual(frame.unsequenced, m.idx);
+}
+
+test "a connection lost in the game gets its leave made, in its turn batch after what it sent, to every game" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.running(3);
+    // the lost game's own message of the batch, and one of a game that goes on, after it by slot order
+    try t.send(1, seqMsg(.chat, 10));
+    try t.s.lose(1, .peer_closed);
+    try t.send(2, seqMsg(.chat, 20));
+    try t.step();
+    try testing.expect(t.traced("player index 1 lost in the game: its leave is made"));
+    for ([_]Slot{ 0, 2 }) |k| try t.nothing(k);
+    for ([_]Slot{ 0, 2 }) |k| try t.send(k, sysMsg(.turn_done, 0));
+    try t.step();
+    for ([_]Slot{ 0, 2 }) |k| {
+        try expectSeq(&t, k, .chat, 10);
+        try expectLeave(&t, k, 1);
+        try expectSeq(&t, k, .chat, 20);
+        _ = try t.nextTurn(k);
+        try t.nothing(k);
+    }
+    // made once: the next batches carry none
+    for ([_]Slot{ 0, 2 }) |k| try t.send(k, sysMsg(.turn_done, 0));
+    try t.step();
+    _ = try t.nextTurn(0);
+    try t.nothing(0);
+}
+
+test "a quit's own leave is relayed and none made for its close; a lost game's leave in loading goes at once" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.running(3);
+    var quit = sysMsg(.player_left, 0x123);
+    quit.idx = 7;
+    try t.send(1, quit);
+    try t.s.lose(1, .peer_closed);
+    try t.step();
+    for ([_]Slot{ 0, 2 }) |k| try t.send(k, sysMsg(.turn_done, 0));
+    try t.step();
+    const m = try t.next(0, .sys);
+    try testing.expectEqual(@backingInt(frame.Sys.player_left), m.peek(frame.SysMsg).kind);
+    try testing.expectEqual(0x123, m.peek(frame.SysMsg).arg[frame.player_left_arg.char]);
+    _ = try t.nextTurn(0);
+    try t.nothing(0);
+    try testing.expect(std.mem.indexOf(u8, t.s.out.trace.items, "its leave is made") == null);
+
+    // before its first TURN_DONE (its town loading) the batch is 0: the leave goes on as its messages do, at once
+    var u = try Test.init(2);
+    defer u.deinit();
+    u.s.paced = false;
+    try u.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    try u.s.lose(1, .failed);
+    try u.step();
+    try expectLeave(&u, 0, 1);
 }
 
 test "a full send queue closes that connection" {

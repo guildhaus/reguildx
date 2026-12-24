@@ -1,0 +1,50 @@
+/* The AI's own errands on every machine, the port's (docs/zig-server.md, phase 3, step 3a): src/he_errand.c.
+
+   The work orders a master gives his business (production, mining, deposits, harvest, herbs, animals, the master's
+   own production at a graveyard or gypsy camp), its repairs and transports' watch, grave care, training, renovation,
+   upgrades, the storage slots and the hire were events of one machine (a message's flag 1, cm.c
+   cm_MakeLongMessageEvent): the issuer's, which the AI reads them back on. With a computer's character as target they
+   are now made on every machine as a shared event's copies are: the issuer's active, the others passive.
+
+   The active copy runs as the one machine's event did: its alloc and run handlers, its draws and sends. A passive copy
+   runs neither: it follows the active one's posts (cm_SendExSetHE: the clocks, the stage and the tail), which go
+   after the copy is made and once a minute when they changed (he_PostErrands), so the copies agree at the next minute's
+   message point in what the post carries. What an alloc handler sets outside those words from the message alone is
+   set on every copy (the renovation's building). Its group (ids and the rank counts in words14: the workers the home
+   machine put on the job) is the home machine's, until the masters run on every machine (step 3e); netsum's errand
+   table has it local.
+
+   The end goes from the active copy: where its code frees it, the end is posted instead (HE_STAGE_ENDED, due now) and
+   every copy is freed at the first run after the post arrived, the same run on every machine. A copy of an issuer that
+   left the game ends at once on every machine. Single player keeps the one machine's events (no copies). */
+#ifndef HE_ERRAND_H
+#define HE_ERRAND_H
+
+struct AIJOB;
+
+/* the event kinds the AI gives itself as errands */
+int he_IsErrandKind(int kind);
+/* a copy of an errand made on every machine (a network game's; single player's are one machine's events) */
+int he_IsErrand(const struct AIJOB *e);
+
+/* he_CreateEvent: before the alloc handler, which runs on the active copy only (0: skip it) */
+int he_ErrandBegin(struct AIJOB *e);
+/* after it: the active copy's first post */
+void he_ErrandAllocated(struct AIJOB *e);
+/* cm.c: the player index of the machine whose message made the copy */
+void he_ErrandIssuer(struct AIJOB *e, int issuer);
+/* he_FreeEvent: 1 when the record stays (its end is posted, or awaited from the active copy) */
+int he_ErrandKeeps(struct AIJOB *e);
+/* he_FreeEvents: every record freed at once (a new game, a load) */
+void he_ErrandsFreeAll(int on);
+/* he_RunEvents: 1 when it ran the errand e (its handler on the active copy, the end on every copy) */
+int he_ErrandRun(struct AIJOB *e);
+/* cm.c cm_ExSetHE: a post applied to e */
+void he_ErrandPostArrived(struct AIJOB *e);
+/* cm.c cm_ExTime, after the minute's steps: the active copies whose clocks, stage or tail changed since their last
+   post are posted */
+void he_PostErrands(void);
+/* cm.c CMSYS_PLAYER_LEFT: the errands the player index made end on every machine */
+void he_ErrandsIssuerLeft(int issuer);
+
+#endif

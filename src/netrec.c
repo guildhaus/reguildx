@@ -54,6 +54,8 @@ static void nr_ProfNote(void); /* the port's fast replay's profile */
 
 static int nr_Paced = 1;    /* UNPACED: a frame takes a tick whenever the budget has one, not by the timer */
 static int nr_FrameSleep;   /* FRAMESLEEP=<ms> (netrec.h) */
+static int nr_DropAt;       /* DROP=<n> (netrec.h) */
+static int nr_DropMinutes;
 static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
 static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns to the connection's close */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
@@ -871,6 +873,14 @@ static void nr_Sync(int frame) {
 
 void netrec_FramePoll(int on) { nr_InFramePoll = on; }
 
+void netrec_DropMinute(void) {
+  if (nr_DropAt <= 0 || nr_Mode == NR_REPLAY || ++nr_DropMinutes < nr_DropAt)
+    return;
+  netsum_Trace("netrec: drops its connection at its minute %d (DROP=)", nr_DropMinutes);
+  /* no shutdown, no leave, no cleanup: the connection ends as a crashed or unplugged machine's does */
+  TerminateProcess(GetCurrentProcess(), 0);
+}
+
 void netrec_Configure(const char *cmd) {
   strncpy(nr_Cmd, cmd, sizeof(nr_Cmd) - 1);
   if (nr_Arg(cmd, "REPLAY=", nr_Path, sizeof(nr_Path))) {
@@ -896,6 +906,12 @@ void netrec_Configure(const char *cmd) {
 
     if (nr_Arg(cmd, "FRAMESLEEP=", ms, sizeof(ms)))
       nr_FrameSleep = atoi(ms);
+  }
+  {
+    char minute[12];
+
+    if (nr_Arg(cmd, "DROP=", minute, sizeof(minute)))
+      nr_DropAt = atoi(minute);
   }
   if (strstr(cmd, "NODRAW") != 0) { /* the port's NODRAW (netrec.h) */
     char level[8];

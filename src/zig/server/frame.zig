@@ -136,6 +136,8 @@ pub const Sys = enum(u8) {
     net_player = 7,
     sync = 14,
     speed = 18,
+    /// a player left the game, args `player_left_arg`; the port's session makes one for a connection lost in the game
+    player_left = 19,
     /// the port's LOCKSTEP: the sender used the last turn's ticks (session.zig)
     turn_done = 0x42,
     /// the port's LOCKSTEP, the server's: a turn's start, args `turn_arg` (session.zig)
@@ -239,6 +241,15 @@ pub const hash_arg = struct {
     pub const min = 2;
     pub const low = 3;
     pub const high = 4;
+};
+
+/// CMSYS_PLAYER_LEFT_*: the args of CMSYS_PLAYER_LEFT
+pub const player_left_arg = struct {
+    /// the leaver's character, its netId (the game's own, options.c's quit)
+    pub const char = 0;
+    /// the port's: `char` of the session's own for a lost connection, which knows no netId; every game takes the
+    /// sender's (its player index's) human character instead (cm.c)
+    pub const char_lost = -2;
 };
 
 /// CMSYS_NET_PLAYER_*: the args of CMSYS_NET_PLAYER

@@ -698,6 +698,54 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
   is the same everywhere. Per kind the worker checks what a passive copy's run does (the `opts & 4` branches) and that
   it ends with the active one; netsum's evt table shows each kind's records alike (in the total per kind once they
   are). Player-visible: none. Without it the parts that read their own orders (3c's choice included) cannot move.
+
+  Done (2026-12-24). include/he_errand.h has the whole of it, src/he_errand.c the code:
+  - **The kinds** (`he_IsErrandKind`): the job orders (harvest 0x28, herbs 0x14, animals 0x15, production 0x04,
+    mining 0x03, deposits 0x08 / 0x09, the master's production 0x8c), the cart repair 0x10, the trade watch 0x0b,
+    grave care 0x8d, the graveyard's training 0x8f, the training 0x16 and 0x60, the renovation 0x1c, the upgrades
+    0x1e and 0x02, the storage slots 0x12 / 0x13, the hire 0x06. cm_MakeLongMessageEvent turns flag 1 into 2 for
+    them when the target is no human: every machine makes the event, the sender's copy active, the others passive.
+    Single player keeps flag 1. Not in the list: the crime masters' events (0x3f, 0x40, 0x49, 0x61, 0x64) and the
+    actions' events (0x19, 0x1a, 0x2f, 0x69, 0x89, 0x8a), which 3d and 3e take with their parts; a human's own
+    errands stay his machine's.
+  - **The active copy** runs as the one machine's event did (alloc, run, draws, sends). Its first post goes after
+    its alloc handler; after the minute's steps (cm_ExTime, after the hash) `he_PostErrands` posts every active
+    copy whose clocks, stage or tail changed since its last post. A turn's messages are relayed before the next
+    turn, the next minute's first included, so the posts of a minute reach every machine before the next hash.
+  - **A passive copy** runs neither handler (the alloc's room moves go by sv_SendToGroup, as a one-machine event's
+    did, he.c he_MoveToGroup). What an alloc sets from the message alone outside a post's words is set on every
+    copy: the renovation's `from` (its building, he_AllocRepair; he_FindEvent's key 3 searches it). No errand
+    handler tests `opts & 4`, so no kind has a passive branch to check.
+  - **The end.** Where the active copy's code frees the record (he_FreeEvent), the record stays, its end is posted
+    (`HE_STAGE_ENDED`, due now) and the active copy runs no more. Every copy is freed at its first run after the post
+    (he_RunEvents), the same run on every machine. An end that this machine's code did not post (sv_MoveToGroup's
+    `he_SendDueNow(-1)` when a job's last worker left) runs the active copy's handler once more with that stage, as
+    the one machine's event did, then frees it. A new game or a load frees every record at once.
+  - **A leave** (CMSYS_PLAYER_LEFT): the errands of the leaver's player index end on every machine at once. Their
+    members' `job` was the leaver's machine's only, and until 3e no machine runs the leaver's masters: the
+    businesses were frozen before, and they still are.
+  - **ai_WorkLoad** counts the open trade watches this machine made, as the original's machine saw only its own
+    (`HE_OPT_PASSIVE` skipped). 3e counts every machine's, with the trade orders.
+  - **netsum:** the errands have a table of their own, `errand` ("er" in the detail file), in the total. Their
+    group (ids, the rank counts w14[0] and w14[1]) is local: the job orders (ai.c) and the errand's own handlers
+    write it on the active copy's machine. `evt` keeps the other events, out of the total. netsum-diff names an
+    errand's kind and its words' places as an event's.
+
+  Runs: the default check (2900 minutes): the logs agree with the errands in the total, no desync, the server
+  relayed every message, scripts 94/94 and 49/49, no detector line. Compared across the two detail files minute by
+  minute before the errand table split them off: every errand record exists on both machines in the same minutes
+  (none ends early), and its clocks, stage, tail, `from` and words agree; only the members and rank counts differ,
+  in the group kinds (0x03, 0x04, 0x08, 0x09, 0x14, 0x16, 0x28, 0x8c). Exercised: 0x03, 0x04, 0x06, 0x08, 0x09,
+  0x0b, 0x10, 0x12, 0x13, 0x14, 0x16, 0x1e, 0x28, 0x60, 0x8c; not reached in the run: 0x02, 0x15, 0x1c, 0x8d, 0x8f
+  (no hunter or graveyard business among the computers, no renovation in two years); their handlers write nothing
+  outside a post's words but the renovation's `from` (above). A temporary trace (not kept) found no code that freed,
+  posted or moved a worker into or out of a passive copy. The single player record and replay agree.
+
+  Player-visible: the computers' errands show on every machine as they do in single player (their icons over the
+  buildings, the renovation's progress in a building's panel; before, only the issuer's machine showed them). An
+  ended errand's record stays until the next game minute's event run (the original freed it at once on its
+  machine; its workers leave at the same moment as before): a master who would give the same order again in that
+  minute gives it a minute later.
 - **3b: the round's AI** (main.c main_EndRound): the renovations on the round's stream, their group (payment and
   event) from the home machine; the buildings' `budget` and `AICHAR.budget` the same everywhere, in the total.
   main_RundenBeginn for every character on every machine, its field and money sends in place, its `GAME_SOLO` rule
@@ -763,6 +811,20 @@ human host left ends by the master's message: the mask), main.c's message at the
 network error: any bit set). The leaver's own character stays a human that does nothing; his businesses' masters run
 on with his last settings after 3f (Open decision 4). netsim gets a test word for a leave at a minute
 (`--leave K=MINUTE`: the copy sends its leave and ends), run once after 3e.
+
+The session's leave is done (with 3a, 2026-12-24). A connection that closes in the loading or the game without its
+game's own `CMSYS_PLAYER_LEFT` gets one made by the session (session.zig `announceLeave`): sender its player index,
+`arg[0]` `CMSYS_PLAYER_LEFT_LOST` (-2, the session does not know the character), relayed at once before the first
+turn, else held in the turn batch after what the connection sent, as its own messages are; an unfinished group it
+left in the queue is dropped. The games take the character from `ai_HomeChars` (cm.c), so cm_LeftPlayerId, the
+parties' end and the game end's message are a quitter's. A quit's own leave is relayed and none is made at its
+close. The mask of the departed is `ai_HomesLeft` (phase 3's tools). netsim's `--drop K=MINUTE` (netrec.c DROP=)
+ends player K's game at its minute without a leave (TerminateProcess, as a lost connection); netsim compares the
+logs over the minutes they share, the survivors' to the end, and checks the server made the leave and every
+survivor took it. Tests: session.zig ("a connection lost in the game gets its leave made ...", "a quit's own
+leave is relayed ..."), netsim.zig (the word). Run (with 3a's errands in the total): 3 players, 500 minutes,
+player 2 dropped at 250: the survivors' logs agree to their end (516 minutes), all three to 250, no desync, the
+leave made and taken.
 
 #### Risks
 
@@ -857,8 +919,11 @@ history. Each names where it is and the phase that resolves it.
   town is set up (netsum.c's positions note). Not traced. Foundations.
 - **A network loaded game is not replayed** (netrec.h): a replay starts a network game as a new one (GAME_NEW), and
   the recording does not hold the machine's save. As single player's: the save's bytes in the recording.
-- **A lost connection without `CMSYS_PLAYER_LEFT`** (step 6b): its host's parties belong to nobody until the leave is
-  known. Phase 5 (the parties on every machine).
+- **A lost connection's leave without its character** (step 6b, 3a): the session makes a `CMSYS_PLAYER_LEFT` for a
+  connection lost in the game (`CMSYS_PLAYER_LEFT_LOST`), which names the player index only; the games take the
+  character from `ai_HomeChars`, so its parties end as a quitter's do (cmscene.c cm_EndsParty). A save without that
+  table (RGXSTAT1's first version) leaves the character unknown, and his parties belong to nobody. Phase 5 (the
+  parties on every machine).
 - **A save between a party's run and its end** (step 6b): the record is kept and a load asks its owner again (`state`
   is not saved). Phase 5.
 - **The fight's owner draws** (steps 6c, 6d): the weapon loss (cmfight.c cm_FightWeaponLoss, util_Random) and the
@@ -876,7 +941,8 @@ history. Each names where it is and the phase that resolves it.
   `watch_bind` (the guards picked by the attacker's machine's view, sent as a command). Phases 3 to 5.
 - **The events not in the total** (hardening, netsum's events): an event's active copy changes its record before
   its post or without one, a post carries the clocks, the stage and the tail only, and some passive copies end early
-  (the done note above lists the kinds the scripted run shows). netsum's `evt` table has them, out of the total.
+  (the done note above lists the kinds the scripted run shows). netsum's `evt` table has them, out of the total;
+  since 3a the AI's errands are in the total (table `errand`), their groups local.
   Options: (a) leave it out until phase 4 removes the active copies (recommended: the in-game check stays quiet and
   netsum-diff reports the events); (b) put in the total the part that agrees today, if any: the run shows even the
   records' lifetimes apart (0x72), so (b) needs the per-kind work phase 4 does anyway; (c) make each such change a
@@ -906,11 +972,17 @@ history. Each names where it is and the phase that resolves it.
   on two machines. Phase 4 (the one-machine events).
 - **netsum's `sel` labelled local**: ai_GrowNeeds writes it on every machine (cm_ExTime), so it is shared; into the
   total with phase 3's choice (3c).
-- **A departure the games do not hear of** (phase 3's tools): `ai_HomesLeft` comes from CMSYS_PLAYER_LEFT, which a
-  game sends when its player quits. A connection lost in the game gets none: the session makes a LEAVE in the lobby
-  only. Until the session makes a CMSYS_PLAYER_LEFT for it ("A player who leaves", above), a lost player's index
-  stays a home and its class c sends go from nobody. Needed before a part's home sends matter, at 3c; the `--leave`
-  test after 3e.
+- **The errands' groups** (3a): an errand's members (ids) and their rank counts, and each worker's `job`, are the
+  active copy's machine's: the job orders (ai.c) and the errand's alloc and run handlers move the workers there.
+  netsum has them local. 3e (the group moves in place on every machine), then into the total.
+- **The errands not seen in a run** (3a): animals 0x15, grave care 0x8d, the graveyard's training 0x8f, the
+  renovation 0x1c and the object upgrade 0x02 did not occur in the scripted run (read only: their handlers write
+  nothing a post leaves out but the renovation's `from`, which every copy sets). A test player line or a run with
+  a hunter's or a graveyard's business, before 3e moves their masters.
+- **An errand's record after its end** (3a): it stays until the next minute's event run on every machine, so
+  he_FindEvent finds it there for up to a game minute (a master's next same order a minute later). The search order
+  of he_FindEvent is the slots', which differ between machines (each makes its own one-machine events in its own
+  slots): a part that moves into a region and takes the first of several matching events has to pick by id. 3c, 3e.
 - **A slot's value of an in-place creation** (phase 3's tools): a handler run in place has s 0, so a creation's or
   hire's record is not the slot's value (cm_GetSlotValue 0). 3c, when the foreman hire moves (the record from
   cm_LastCharId, or the handler's own s for the region).

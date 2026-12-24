@@ -206,6 +206,10 @@ int netrec_Draws(int level);
    --frame-sleep K=MS gives it to one player): the frame rate's mark on the simulation shows in the checksum logs
    (docs/zig-server.md, the fixed sim tick). Unlike sdl3_Sleep it sleeps in a replay too: tools/netreplay.zig does
    not pass it on. */
+/* The port's DROP=<n>, a test's: at its n-th game minute (cm_ExTime, after the minute's state hash) the game ends at
+   once, without its leave, so that the session sees its connection lost in the game (tools/netsim.zig --drop K=N;
+   docs/zig-server.md, phase 3's "A player who leaves"). A replay ignores it. */
+void netrec_DropMinute(void);
 /* The port's JITTER=<seed>, a test's: an UNPACED game's frames inside the turns take 1 to TB_FRAME_TICKS ticks each
    (at most what the turn has left), by a pattern of the seed, where they would take one: the frames differ between
    the machines as at different frame rates, at unpaced speed (tools/netsim.zig --jitter K=SEED; docs/zig-server.md,

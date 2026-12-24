@@ -76,6 +76,7 @@ extern GAPDATA full_data_602568[];
 #include "gfx.h"
 #include "netsum.h" /* the port's checksum log */
 #include "aishared.h" /* the port's shared region */
+#include "he_errand.h" /* the port's: the AI's errands on every machine */
 #include "netrec.h" /* the port's record and replay */
 #include "pcmd.h"    /* the port's player commands as inputs */
 #include "testplay.h" /* the port's scripted test player */
@@ -3592,9 +3593,10 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
 /* 0x4c85c0, handler of type 0x1c: creates the job / message box of the long message (AIMSG, 0xf8 bytes copied
    from cm_LongMessage_arr) and its texts (after it in cm_LongMessage_arr); in a network game an event of flag 1 only
    on its target's machine. The port's: the body of the handler but for the event id (cm_ExLongMessage), the message
-   and its texts given, so that he_Notice makes the event of a message it does not send */
+   and its texts given, so that he_Notice makes the event of a message it does not send; the player index of the
+   machine whose message it is, -1 this machine's notice */
 
-static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
+static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s, int sender) {
   AICHAR *c;
   AIJOB *ev;
   const char *t2;
@@ -3606,7 +3608,10 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
     if (msg.flags & 1) {
       if (c == 0)
         return 1;
-      if (c->kind == AICHAR_NETPLAYER || (c->kind != AICHAR_PLAYER && s == 0))
+      /* the port's: a computer's errand is made on every machine, the issuer's copy active (he_errand.h) */
+      if (he_IsErrandKind(msg.type) && !AICHAR_IS_HUMAN(c->kind))
+        msg.flags = (msg.flags & ~1) | 2;
+      else if (c->kind == AICHAR_NETPLAYER || (c->kind != AICHAR_PLAYER && s == 0))
         return 1;
     }
     if (s == 0 && (msg.flags & 2))
@@ -3617,6 +3622,7 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   ev = he_CreateEvent(&msg);
   if (ev == 0)
     return 1;
+  he_ErrandIssuer(ev, sender);
   if (ev->kind == HE_MESSAGEBOX) {
     if (ev->modes & 0x10) {
       t2 = t1 + strlen(t1) + 1;
@@ -3647,7 +3653,7 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
   int r;
 
   memcpy(&msg, cm_LongMessage_arr, sizeof msg);
-  r = cm_MakeLongMessageEvent(msg, (const char *)&cm_LongMessage_arr[sizeof msg], s);
+  r = cm_MakeLongMessageEvent(msg, (const char *)&cm_LongMessage_arr[sizeof msg], s, m->sender);
   ai_EventId = id + 1;
   return r;
 }
@@ -3655,7 +3661,7 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
 
 int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
   int id = ai_EventId;
-  int r = cm_MakeLongMessageEvent(*msg, texts, 0);
+  int r = cm_MakeLongMessageEvent(*msg, texts, 0, -1);
 
   ai_EventId = id + 1;
   return r;
@@ -3683,6 +3689,7 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
   ev->clock60 = m->setHE.clock60;
   ev->stage = (signed char)m->setHE.kind;
   memcpy(ev->tail, cm_LongMessage_arr, sizeof(ev->tail));
+  he_ErrandPostArrived(ev);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 4;
@@ -3743,6 +3750,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     /* the port's: the minute's state hash (netsum.h) for the desync check, and the checksum log's line when it is
        on: the state as the messages before this one in the server's order left it */
     cm_SendStateHash(netsum_Minute());
+    netrec_DropMinute(); /* the port's DROP= test (netrec.h), off unless given */
     tp_Minute(); /* the port's scripted test player (testplay.h), off unless TESTPLAYER= */
     /* the port's: the wind (shot.c) by the minute it now shows, here on every machine at the minute's message point;
        sv_RunFrame updated it every frame, whose first frame after the minute differed between the machines */
@@ -3773,6 +3781,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     }
     lc_UpdateGoodsReserves();
     sv_MarkMasterCarts();
+    he_PostErrands(); /* the port's: what the minute changed in the AI's errands, to their passive copies */
   }
   if (s != 0)
     s->state = CM_SLOT_DONE;
@@ -3925,8 +3934,13 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       ai_ApplyOptions();
       break;
     case CMSYS_PLAYER_LEFT:
-      cm_LeftPlayerId = msg.sys.arg[0];
+      cm_LeftPlayerId = msg.sys.arg[CMSYS_PLAYER_LEFT_CHAR];
+      /* the port's: the session's own for a lost connection names its player index only */
+      if (cm_LeftPlayerId == CMSYS_PLAYER_LEFT_LOST && msg.sender < AI_HOME_SLOTS && ai_HomeChars[msg.sender] != -1)
+        cm_LeftPlayerId = ai_HomeChars[msg.sender];
       ai_HomeLeft(msg.sender); /* the port's: its player index no home any more (aishared.h) */
+      he_ErrandsIssuerLeft(msg.sender); /* the port's: its errands' active copies are gone */
+      netsum_Trace("cm: player index %d left (character %d)", msg.sender, cm_LeftPlayerId);
       break;
     case CMSYS_ELECTION:
       hmt_SetPendingElection(msg.sys.arg[0]);
