@@ -386,7 +386,14 @@ The phases after the order above, in this order (decided 2026-12-24):
    (`he_SendFeastGuestGone`, `he_SendProtectionAnswer`: a later post can undo another's change) disappear.
 5. **The simulation out of the cutscenes and interiors:** the parties and the fights run on every machine; the
    bodies' positions are kept on the simulation's side, whatever scenes a machine loaded.
-6. **Player commands throughout**, ordered by hazard (the event answers given in dialogs first), each designed so
+6. **The simulation's state owned by Zig** (decided 2026-12-24, placed here as it needs the state complete: before
+   phase 5 the positions live in the 3D engine's scene objects and the cutscenes run on copies). The records the
+   C globals in main.c hold (the characters, objects, buildings, events, markets, the history, the generators, the
+   clock and tick) move into one Zig state that hands the same symbols on to C, so the C keeps working unchanged.
+   One defined block of state: the save, the netsum, a load and a comparison work on it whole, and snapshots
+   (rollback, a resync after a desync) become possible. The C's direct access moves behind Zig piece by piece with
+   phase 7.
+7. **Player commands throughout**, ordered by hazard (the event answers given in dialogs first), each designed so
    that the tick, and the AI once it runs everywhere, can call its apply directly. The small settings migrations
    (such as feast_menu) are paused until the hardening is done.
 
