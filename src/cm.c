@@ -385,6 +385,16 @@ static unsigned short cm_TakeLongText(unsigned char *to) {
   return n;
 }
 
+/* the value a handler gives its message's slot (a hired or created character): run in place it has s 0, so it
+   keeps the value here (cm_KeepValue) for the region's slot (cm_SetHereSlot) */
+static unsigned char cm_HereKind;
+static void *cm_HereRef;
+
+static void cm_KeepValue(int kind, void *ref) {
+  cm_HereKind = (unsigned char)kind;
+  cm_HereRef = ref;
+}
+
 /* m's check (check) or handler run here as another machine's message: its long message where cm_ExecCommands puts
    it, the region suspended, the queries' cursors and the long message of the code around it kept */
 static int cm_RunHere(G17MSG *m, const unsigned char *text, unsigned short textLen, int check) {
@@ -407,6 +417,7 @@ static int cm_RunHere(G17MSG *m, const unsigned char *text, unsigned short textL
   else {
     netsum_TraceMsg("here", m);
     ai_CountApplied(m->type);
+    cm_KeepValue(0, 0);
     r = cm_Handlers[m->type](m, 0);
   }
   ai_SharedEnd(region);
@@ -414,6 +425,15 @@ static int cm_RunHere(G17MSG *m, const unsigned char *text, unsigned short textL
   memcpy(cm_LongMessage_arr, outer, sizeof(outer));
   cm_LongMsgLenVar = outerLen;
   return r;
+}
+
+/* a slot's state after its handler ran in place (r its result), with the value the handler kept, as an echo's */
+static void cm_SetHereSlot(int slot, int r) {
+  cm_TxStates_tbl[slot].state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+  if (r == 0) {
+    cm_TxStates_tbl[slot].kind = cm_HereKind;
+    cm_TxStates_tbl[slot].ref = cm_HereRef;
+  }
 }
 
 /* the group's end: every message checked against the state, then all applied in their order or none (as
@@ -432,7 +452,7 @@ static int cm_SharedGroupEnd(void) {
   for (i = 0; i < cm_SharedGroupLen; i++) {
     g = &cm_SharedGroup[i];
     r = ok ? cm_RunHere(&g->m, g->text, g->textLen, 0) : 1;
-    cm_TxStates_tbl[g->slot].state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+    cm_SetHereSlot(g->slot, r);
   }
   cm_TxStates_tbl[cm_SharedGroupSlot].state = ok ? CM_SLOT_DONE : CM_SLOT_REFUSED;
   cm_TxStates_tbl[end].state = ok ? CM_SLOT_DONE : CM_SLOT_REFUSED;
@@ -477,7 +497,7 @@ static int cm_SendShared(G17MSG *src) {
 
     slot = cm_TakeSlot(CM_SLOT_PENDING);
     r = cm_RunHere(&m, text, n, 0);
-    cm_TxStates_tbl[slot].state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+    cm_SetHereSlot(slot, r);
     return slot;
   }
   slot = cm_TakeSlot(CM_SLOT_PENDING);
@@ -2729,6 +2749,7 @@ int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
   if (k == 0xffff)
     return 1;
   cm_LastCharId = ai_Chars[k].netId;
+  cm_KeepValue(1, &ai_Chars[k]);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 1;
@@ -5248,6 +5269,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   memcpy(&c->flags1b4, &b->workSet, sizeof(b->workSet));
   if (m->hire.job != 0)
     c->budget = b->budget;
+  cm_KeepValue(1, c);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 1;

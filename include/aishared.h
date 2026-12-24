@@ -17,7 +17,11 @@
    The counts. The AI's sends by part and type, those applied in place, and its executed actions by id, traced as
    "ai: sends ..." / "ai: actions ..." once a game hour and at the day end when they changed (netrec.c), which
    tools/netsim.zig prints per player. The round's part runs in a region since step 3b (main.c main_RundenBeginn,
-   main_EndRound's renovations). */
+   main_EndRound's renovations), the character pass's choice of an action since step 3c (ai.c ai_MasterUpdate).
+
+   A region's event searches walk the records by their id and leave out a network game's one-machine events
+   (he.h he_FindOrdered, he_SeenShared); a handler run in place gives its slot the value it would give an echo's
+   (cm.c cm_KeepValue: the hired or created character). */
 #ifndef AISHARED_H
 #define AISHARED_H
 

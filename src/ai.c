@@ -32,6 +32,7 @@ typedef unsigned int SOCKET;
 #include "menu.h"  /* gm_AddTime, gm_MinutesBetween, gm_PlayerRecord, cm_SendRelations, txt_Format .. */
 #include "f3snd.h" /* ai_PlayerBuilding, ai_MarketBuilding, ai_FallbackBuilding, util_RandomF */
 #include "mem.h"
+#include "aishared.h" /* the port's shared region of the choice (phase 3c) */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -168,7 +169,8 @@ int ai_WorksForMaster(AICHAR *c) {
     return 0;
   return 1;
 }
-/* 0x47dd90, a master that this machine runs (multiplayer: ids are shared out by modulo) */
+/* 0x47dd90, a master that this machine runs (multiplayer: ids are shared out by modulo). The port's: no caller since
+   phase 3c, where ai_MasterUpdate's choice runs on every machine and its execute on the home (aishared.h) */
 
 int ai_IsLocalMaster(AICHAR *c) {
   if (!ai_WorksForMaster(c))
@@ -308,7 +310,10 @@ AICHAR *ai_FindPartner(AICHAR *c) {
   return p;
 }
 /* 0x47e360, a master of this machine looks for a free workshop of its own that needs hiring, then lets its
-   partner logic run */
+   partner logic run. The port's (docs/zig-server.md, phase 3c): the hire, the partner search and the choice of
+   the action run on every machine in the character pass's shared region (aishared.h), their sends applied in place;
+   the original ran them on the machine ai_IsLocalMaster names. Carrying the action out stays the home machine's,
+   on rand() and sending, until 3d moves it */
 
 void ai_MasterUpdate(AICHAR *c) {
   AIBLD *b;
@@ -318,8 +323,12 @@ void ai_MasterUpdate(AICHAR *c) {
   unsigned int lo, hi;
   int n, found, v;
   unsigned int sel;
+  AISHARED region;
+  int execute;
 
-  if (ai_IsLocalMaster(c) && (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
+  if (ai_WorksForMaster(c) && (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
+    region = ai_SharedBegin(AI_PART_CHARS);
+    execute = 0;
     for (n = 0x100, b = ai_lpBuildings; n; n--, b++) {
       if (b->type) {
         lo = 0;
@@ -359,13 +368,14 @@ void ai_MasterUpdate(AICHAR *c) {
       ai_Partner = ai_FindPartner(c);
       ai_FillNearRing(c);
       sel = c->act;
-      if (!c->heldRounds) {
-        if (ai_ChooseAction(c->id) &&
-            (c->act != sel || (ai_Actions[c->act].flags & 0x200)))
-          ai_ExecuteAction(c->id);
-      }
-      ai_Partner = 0;
+      if (!c->heldRounds)
+        execute = ai_ChooseAction(c->id) && (c->act != sel || (ai_Actions[c->act].flags & 0x200));
     }
+    ai_SharedEnd(region);
+    /* ai_Partner stays the search's for the execute, as in the original */
+    if (execute && ai_IsHome(c))
+      ai_ExecuteAction(c->id);
+    ai_Partner = 0;
   }
 }
 /* 0x47e560, the per-frame loop: runs the update of a share of the 768 characters (a count that follows from

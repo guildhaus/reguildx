@@ -430,6 +430,8 @@ typedef struct GMQUERIES {
   unsigned short evChr;
   unsigned char evKind;
   char evFirst;
+  char evOrdered;
+  int evAfter;
 } GMQUERIES;
 void gm_SaveQueries(GMQUERIES *q);
 void gm_RestoreQueries(const GMQUERIES *q);

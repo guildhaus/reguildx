@@ -300,9 +300,8 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Str(r, "ownName", c->ownName, sizeof(c->ownName));
   ns_Int(r, "partner", c->partner);
   ns_Uint(r, "mask", c->mask);
-  /* local: the AI's current decision (made on the machine that owns the character), the scene party */
-  ns_Local(r, 1);
-  ns_Uint(r, "ownKind", c->kind);
+  /* the needs' pick (ai_GrowNeeds, every machine) and the AI's choice and partner search, every machine's since
+     phase 3c (ai.c ai_MasterUpdate) */
   ns_Uint(r, "sel", c->sel);
   ns_Uint(r, "prev", c->prev);
   ns_Uint(r, "act", c->act);
@@ -312,6 +311,9 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "b215", c->b215);
   ns_Uint(r, "b216", c->b216);
   ns_Uint(r, "b217", c->b217);
+  /* local: the raw kind, the scene party */
+  ns_Local(r, 1);
+  ns_Uint(r, "ownKind", c->kind);
   ns_Int(r, "partyId", c->partyId);
   /* local: the job state of a worker or master (the event it works in, the order flags, budget, product, target),
      which only the machine that runs it keeps (ai_IsLocalWorker / ai_IsLocalJob: the owner's share; sv.c sets job,

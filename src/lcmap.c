@@ -1455,7 +1455,8 @@ void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
    6 / 7 second character the text 0x132f is formatted with the first character's id, the text 0x1330 + 3 * (the
    second character's sex != 0) + r, the second character's id, the text 0x1336 + r (each r = util_Random (3))
    and the local player's slot ai_PlayerSlots[ai_OwnPlayer], and shown to the second character's netId
-   (he_ShowNews 1, 0x5ec). Its only caller is ai_FindPartner (0x47ddf0) on the path that drops the partner */
+   (he_ShowNews 1, 0x5ec). Its only caller is ai_FindPartner (0x47ddf0) on the path that drops the partner. The
+   port's: he_Notice, as the search runs on every machine since phase 3c */
 
 void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;
@@ -1469,7 +1470,7 @@ void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
                                              : TXT_DYNASTY_PEACE_MALE),
                p->id, util_Random(3) + TXT_DYNASTY_PEACE_TEXT,
                ai_PlayerSlotsArr[ai_OwnPlayer].name);
-    he_ShowNews(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
+    he_Notice(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }
 /* 0x5a8f90, the feud news of a character pair (180 B, a reasoned guess at the texts' meaning): for a kind 6 / 7
@@ -1477,7 +1478,7 @@ void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
    text 0x1339 with the first character's id, the text 0x133a + 3 * (the second character's sex != 0) + r, the
    second character's id and that buffer (each r = util_Random (3)), shown to the second character's netId
    (he_ShowNews 1, 0x5ec). Its only caller is ai_FindPartner (0x47ddf0), on the branch that gives the character
-   a hated candidate as its partner */
+   a hated candidate as its partner. The port's: he_Notice, as the search runs on every machine since phase 3c */
 
 void ai_ShowFeudNews(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;
@@ -1492,12 +1493,13 @@ void ai_ShowFeudNews(AICHAR *cRec, AICHAR *pRec) {
                util_Random(3) + (p->sex != 0 ? TXT_DYNASTY_WARNING_FEMALE
                                              : TXT_DYNASTY_WARNING_MALE),
                p->id, local);
-    he_ShowNews(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
+    he_Notice(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }
 /* 0x5a9050, the partner news of a character pair (162 B, a reasoned guess at the texts' meaning): as ai_ShowFeudNews
    with the texts 0x134a + r, 0x1343 and 0x1344 + 3 * sex + r; its only caller is ai_FindPartner (0x47ddf0) on
-   the path where the courtship completes and the pair becomes partners */
+   the path where the courtship completes and the pair becomes partners. The port's: he_Notice, as the search runs
+   on every machine since phase 3c */
 
 void ai_ShowPartnerNews(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;
@@ -1512,7 +1514,7 @@ void ai_ShowPartnerNews(AICHAR *cRec, AICHAR *pRec) {
                util_Random(3) + (p->sex != 0 ? TXT_DYNASTY_WAR_FEMALE
                                              : TXT_DYNASTY_WAR_MALE),
                p->id, local);
-    he_ShowNews(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
+    he_Notice(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }
 /* 0x5a9110, shows the local player a character's text (95 B): unless the record's id is the local player's own

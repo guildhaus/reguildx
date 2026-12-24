@@ -45,6 +45,7 @@ extern char ai_aDataPathname[608];
 #include "d3_pose.h"
 #include "menu.h"
 #include "amt_ai.h"
+#include "aishared.h" /* the port's ai_HomePlayer */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -243,7 +244,9 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
     x = -1;
     m.s.lo = 0x7b4c4a0;
     m.s.hi = 0;
-    ai_PickActionBuilding(&ai_Chars[ai_PlayerId], 0, m.q, 0, 100.0f, &x);
+    /* the port's: the human of p's home machine, whose player the original's deciding machine read (ai_PlayerId),
+       as the choice runs on every machine since phase 3c */
+    ai_PickActionBuilding(ai_HomePlayer(p), 0, m.q, 0, 100.0f, &x);
     if (x == -1)
       return 0;
     o2->arg = x;

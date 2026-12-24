@@ -8281,6 +8281,8 @@ void gm_SaveQueries(GMQUERIES *q) {
   q->evChr = he_FindChr;
   q->evKind = he_FindKind;
   q->evFirst = he_FindFirst;
+  q->evOrdered = he_FindOrdered;
+  q->evAfter = he_FindAfter;
 }
 
 void gm_RestoreQueries(const GMQUERIES *q) {
@@ -8316,4 +8318,6 @@ void gm_RestoreQueries(const GMQUERIES *q) {
   he_FindChr = q->evChr;
   he_FindKind = q->evKind;
   he_FindFirst = q->evFirst;
+  he_FindOrdered = q->evOrdered;
+  he_FindAfter = q->evAfter;
 }

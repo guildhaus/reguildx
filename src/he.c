@@ -17,6 +17,7 @@ struct D3SM;
 #include <d3d.h>
 #include "he.h"
 #include "he_errand.h" /* the port's: the AI's errands on every machine */
+#include "aishared.h"  /* the port's: a shared region's searches */
 void he_NoHandler(
     struct AIJOB *
         ev); /* unlinked, defined at the end of the unit: the empty handler of the event types without one */
@@ -765,6 +766,68 @@ void he_FreeEvent(AIJOB *ev) {
   }
 }
 
+/* the port's (docs/zig-server.md, phase 3c): a shared region's searches (aishared.h). Each machine makes its
+   one-machine events in its own record slots, so the slots' order differs between the machines, and a network game's
+   one-machine event (HE_OPT_ONE_MACHINE) exists on one of them only; a part that runs on every machine walks the
+   records by their event id, which is the same everywhere, and does not see such an event */
+char he_FindOrdered;
+int he_FindAfter;
+
+int he_SeenShared(const AIJOB *e) {
+  return !ai_InShared() || GAME_SOLO() || (e->opts & HE_OPT_ONE_MACHINE) == 0;
+}
+
+/* he_NextEvent's filter: every key set matches, and at least one is set (the original's loop matches nothing
+   without a key) */
+static int he_FindMatches(const AIJOB *e) {
+  int keys = 0;
+
+  if (e->kind == 0)
+    return 0;
+  if (he_FindKind != 0xff) {
+    if ((unsigned char)e->kind != he_FindKind)
+      return 0;
+    keys++;
+  }
+  if (he_FindId != -1) {
+    if (e->id != he_FindId)
+      return 0;
+    keys++;
+  }
+  if (he_FindChr != 0xffff) {
+    if (e->chr != he_FindChr)
+      return 0;
+    keys++;
+  }
+  if (he_FindFrom != -1) {
+    if (e->from != he_FindFrom)
+      return 0;
+    keys++;
+  }
+  return keys != 0;
+}
+
+/* the match of the lowest id after the last one found (he_FindAfter) */
+static AIJOB *he_NextEventById(void) {
+  AIJOB *e, *best = 0;
+  int i;
+
+  if (main_CursorPtr == 0)
+    return 0;
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
+    e = &he_Evts[i];
+    if (!he_FindMatches(e) || !he_SeenShared(e) || (!he_FindFirst && e->id <= he_FindAfter))
+      continue;
+    if (best == 0 || e->id < best->id)
+      best = e;
+  }
+  he_FindFirst = 0;
+  main_CursorPtr = best;
+  if (best != 0)
+    he_FindAfter = best->id;
+  return best;
+}
+
 /* 0x53e300, the next event record after main_CursorPtr that passes he_FindEvent's filter (he_FindKind, he_FindId, he_FindChr,
    he_FindFrom; a record whose first filters matched stays matched through the free records after it), up to the last
    used record he_EventTop (an error when that is out of range); 0 at the end */
@@ -773,6 +836,8 @@ AIJOB *he_NextEvent(void) {
   AIJOB *last = 0;
   char match;
 
+  if (he_FindOrdered)
+    return he_NextEventById();
   if (he_EventTop < 0 || he_EventTop >= 0x400)
     err_Message("he_fn_Handlung(): invalid Handlungen_LAST");
   else
@@ -842,6 +907,7 @@ AIJOB *he_FindEvent(int n, ...) {
   he_FindFrom = -1;
   he_FindFirst = 1;
   he_FindUnused = 0;
+  he_FindOrdered = (char)ai_InShared();
   va_start(ap, n);
   for (i = n; i > 0; i--) {
     switch ((unsigned char)va_arg(ap, int)) {

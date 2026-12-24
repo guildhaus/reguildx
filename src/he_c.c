@@ -3717,12 +3717,15 @@ void he_RunRepair(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
-/* the port's: an upgrade event of the building b on this machine other than self, 0 when none */
+/* the port's: an upgrade event of the building b on this machine other than self, 0 when none; inside a shared
+   region one that every machine has (he_SeenShared): a player's upgrade is his machine's event until its mark's
+   message arrives everywhere */
 static AIJOB *he_UpgradeEventOf(AIBLD *b, AIJOB *self) {
   int i;
 
   for (i = 0; i <= he_EventTop; i++)
-    if (&he_Evts[i] != self && (unsigned char)he_Evts[i].kind == HE_GEB_UPGRADEN && he_Evts[i].from == b->id)
+    if (&he_Evts[i] != self && (unsigned char)he_Evts[i].kind == HE_GEB_UPGRADEN && he_Evts[i].from == b->id &&
+        he_SeenShared(&he_Evts[i]))
       return &he_Evts[i];
   return 0;
 }

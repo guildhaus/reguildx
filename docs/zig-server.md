@@ -816,6 +816,66 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
   arg2, b215 to b217, relationBias into the total. If the choice reads a field the master evaluation writes in place
   (flags1b4, flags1c8's local bits, budget), 3e's part that writes it comes first. Player-visible: the choice's dice
   are other numbers; a hire is in effect at once (no second hire before the echo).
+
+  Done (2026-12-24):
+  - **ai_MasterUpdate** (ai.c) runs its head for every character of the kinds 2 to 5 (ai_WorksForMaster) on every
+    machine inside `ai_SharedBegin(AI_PART_CHARS)`: the foreman hire, ai_FindPartner, ai_FillNearRing and
+    ai_ChooseAction; its gate ai_IsLocalMaster is gone from it (the function has no caller now). The execute runs after
+    the region on the character's home machine (`ai_IsHome`), on rand(), sending, with ai_Partner and the near ring as
+    the choice left them: the original's order (the choice, then its execute, then the next character) is kept. No
+    execute of a computer waits for an answer (the waits in the executes' reach, ai_UseObjPanel and the order windows,
+    are a player's), so no message runs on the home machine between two characters' choices. The pass is at cm_ExTime's
+    minute message on every machine, so no timing seam.
+  - **The in-place sends:** the hire (0x3d), the partner search's field blocks (0x16) and relations (0x1b), the
+    cannon tower decide's flag (0x19) and effect load (0x66). The partner search's three news (lcmap.c
+    ai_ShowPartingNews, ai_ShowFeudNews, ai_ShowPartnerNews, their only caller) are he_Notice: the box where the
+    partner plays, the event id counted everywhere; their texts' draws come from the stream. No quickjump news is in
+    the choice's reach: he_NoticeQuickjump's first user is the master evaluation (3e, ai.c's staff news) or an
+    execute (3d).
+  - **The slot value:** a handler run in place keeps the value it gives its slot (cm.c `cm_KeepValue`: cm_ExHire's
+    hired character, cm_ExCreateCharacter's created one), and the region's slot takes it with its state
+    (`cm_SetHereSlot`), as an echo's would. cm_LastCharId stays the creations' (it resolves the id -2 of a group);
+    the hire does not set it.
+  - **The searches:** inside a region he_FindEvent / he_NextEvent walk the records by their event id (he.c
+    `he_FindOrdered`, `he_FindAfter`, saved with the queries' cursors in GMQUERIES), the same order on every machine,
+    so every loop that takes the first of several matches (the building sales' price, amr_b.c) picks the lowest
+    id. A network game's one-machine events (HE_OPT_ONE_MACHINE) are not
+    seen there (`he_SeenShared`), nor by he_c.c he_UpgradeEventOf (he_BuildingMarks: a player's upgrade counts once
+    its mark's message has come, on every machine at once). Outside a region the searches are the original's.
+  - **The events the choice reads**, made on every machine: every kind it looks for is a flag 2 event, an errand
+    (3a), or now an errand too: the master exam 0x24 (ai_DecideChangeProfession; main.c's round task gives it on
+    the round's master machine, so the original's computer saw its exam only when that machine was its own) and the
+    graveyard owner's decay 0x89 and plunder 0x8a (ai_DecideGraveyardOwner2 / 3; his execute gives them, flag 1).
+  - **The reads of the local player:** ai_DecideGraveyardOwner2's fallback building is ai_HomePlayer's. The other kind
+    tests in the choice's reach take both human kinds alike or test the deciding character itself, a computer
+    (gm_GetCreditOffers, ai_FillNearRing, ai_FindPartner, ai_FindMasterBuilding); io_CharacterName's "you" is a text
+    shown on the player's own machine. ai_Difficulty is 2 in every network game (main.c), the same everywhere.
+  - **What the choice reads, checked by reading** (the decides and evaluations of the 73 actions, the order handlers
+    of ord_DispatchOrder in their query modes 1 and 2, and their callees): no field the master evaluation writes in
+    place (flags1b4, AICHAR.budget, prodAll, target, job, flags1c8's local bits), no room, no production setting,
+    no ai_Actions[].w3 (the executes' cache). The cannon's aim (ai_AimCannon, ai_PickBuildSite) reads the default
+    scene's objects, which every machine has.
+  - **netsum:** sel, prev, act, arg1, arg2, relationBias and b215 to b217 are in the total; ownKind and partyId stay
+    local.
+
+  Runs:
+  - The default check (2861 minutes): the logs agree with the choice in the total, no desync, the server relayed
+    every message, scripts 97/97 and 49/49, no detector line. The character pass applied in place on each machine
+    0x16 41 times, 0x1b 18 and one foreman hire 0x3d (the same counts on both); the actions executed from both homes
+    cover 28 ids (0x04, 0x05, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0e, 0x0f, 0x11, 0x13, 0x18, 0x19, 0x1a, 0x1c to 0x1e,
+    0x22, 0x24, 0x25, 0x27 to 0x29, 0x2b, 0x2d, 0x35, 0x3e, 0x45). 18 master exams of computers were errands on
+    both machines, alike. Not reached: the decay and plunder (no graveyard among the computers), the partner news (no
+    human in a computer's search).
+  - A local experiment, not kept: one foreman hire forced at year 0 09:00 (600 minutes): applied in place on both
+    machines, the logs agreed.
+  - `--solo --record` (sp.txt, 1500 minutes, through a day end; one hire in place) and its replay: the logs agree
+    (1511 minutes).
+
+  Player-visible: the choice's dice are the stream's (other numbers, decided); a hire is in effect at once, so a
+  computer whose workshop lacks a foreman hires one, not one per machine's view before the echo; the partner news
+  comes at the minute's message on the partner's machine; a computer's pending master exam keeps it from changing
+  its profession on every machine, as in single player (the original's network game saw the exam only on the
+  round's master machine).
 - **3d: the executes, a group per step,** each into the region by a table of the shared actions
   (`ai_ExecShared[act]`; ai_ExecuteAction's need block and partner field follow its execute):
   1. the dummies and the needs;
@@ -1037,23 +1097,28 @@ history. Each names where it is and the phase that resolves it.
   `ai_IsLocalWorker || ai_CanAct`, and each machine runs its own disease simulation event, so a worker whose own share
   differs from its owner's, and a human (PLAYER on his machine, his netId share's NETPLAYER elsewhere), are candidates
   on two machines. Phase 4 (the one-machine events).
-- **netsum's `sel` labelled local**: ai_GrowNeeds writes it on every machine (cm_ExTime), so it is shared; into the
-  total with phase 3's choice (3c).
 - **The errands' groups** (3a): an errand's members (ids) and their rank counts, and each worker's `job`, are the
   active copy's machine's: the job orders (ai.c) and the errand's alloc and run handlers move the workers there.
   netsum has them local. 3e (the group moves in place on every machine), then into the total.
-- **The errands not seen in a run** (3a): animals 0x15, grave care 0x8d, the graveyard's training 0x8f, the
-  renovation 0x1c and the object upgrade 0x02 did not occur in the scripted run (read only: their handlers write
-  nothing a post leaves out but the renovation's `from`, which every copy sets). The round's renovation (0x1c) runs
-  since 3b's CONDITION lines (p0.txt). A test player line or a run with a hunter's or a graveyard's business, before
-  3e moves their masters.
+- **The errands not seen in a run** (3a, 3c): animals 0x15, grave care 0x8d, the graveyard's training 0x8f, the
+  graveyard owner's decay 0x89 and plunder 0x8a (3c), the renovation 0x1c and the object upgrade 0x02 did not occur
+  in the scripted run (read only: their handlers write nothing of the record a post leaves out but the renovation's
+  `from`, which every copy sets). The round's renovation (0x1c) runs since 3b's CONDITION lines (p0.txt). A test
+  player line or a run with a hunter's or a graveyard's business, before 3e moves their masters.
 - **An errand's record after its end** (3a): it stays until the next minute's event run on every machine, so
   he_FindEvent finds it there for up to a game minute (a master's next same order a minute later). The search order
-  of he_FindEvent is the slots', which differ between machines (each makes its own one-machine events in its own
-  slots): a part that moves into a region and takes the first of several matching events has to pick by id. 3c, 3e.
-- **A slot's value of an in-place creation** (phase 3's tools): a handler run in place has s 0, so a creation's or
-  hire's record is not the slot's value (cm_GetSlotValue 0). 3c, when the foreman hire moves (the record from
-  cm_LastCharId, or the handler's own s for the region).
+  inside a region is the ids' since 3c (he_FindOrdered); outside one it is the slots', which differ between machines,
+  so a handler that takes the first of several matches on arrival still may differ (none known). 3e.
+- **A slot's value of an in-place run** (phase 3's tools, 3c): the hire and the creation keep their character for
+  the region's slot (cm.c cm_KeepValue). Another handler that gives its slot a value (a building, an object, an
+  event) gives none in place until it calls cm_KeepValue too: the step that moves its send into a region adds it.
+- **The flag 2 events' copies as the choice reads them** (3c): the choice looks for flag 2 events (the sales, the
+  advertising, the trials, the spying, the credits, the constructions) by their key fields and some of their
+  words. Their copies run their handlers on every machine, and a handler that writes a word on one machine only
+  (a draw, a home-machine branch) would part the copies; the choice would then show `act` or `arg` apart in the
+  total. The run shows none; phase 4 makes the events' records shared and checks them.
+- **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
+  ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it
   reads the rest of it. They agree while the players come back with the indexes of the saved game. Phase 4's one
   save.

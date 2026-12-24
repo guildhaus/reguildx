@@ -335,6 +335,11 @@ extern int
 extern char
     he_FindFirst; /* 0x6f2624, 1 while main_CursorPtr stands on the first record he_FindEvent found:
                      he_NextEvent tests it before stepping on */
+/* the port's: a shared region's search (aishared.h) walks the records by their id, he_FindAfter the last one found,
+   and leaves out a network game's one-machine events; he_SeenShared(e): whether the code running now may read e */
+extern char he_FindOrdered;
+extern int he_FindAfter;
+int he_SeenShared(const struct AIJOB *e);
 extern int
     he_LastSlot; /* 0x625718, the highest slot index given an event (he_OpenEventSlot), -1 = none; sv_UpdateCityPanel places the bar's end by it */
 extern int
