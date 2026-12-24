@@ -17,7 +17,8 @@
    The counts. The AI's sends by part and type, those applied in place, and its executed actions by id, traced as
    "ai: sends ..." / "ai: actions ..." once a game hour and at the day end when they changed (netrec.c), which
    tools/netsim.zig prints per player. The round's part runs in a region since step 3b (main.c main_RundenBeginn,
-   main_EndRound's renovations), the character pass's choice of an action since step 3c (ai.c ai_MasterUpdate).
+   main_EndRound's renovations), the character pass's choice of an action since step 3c (ai.c ai_MasterUpdate), and
+   the execute of the actions ai_ExecShared names since step 3d.1.
 
    A region's event searches walk the records by their id and leave out a network game's one-machine events
    (he.h he_FindOrdered, he_SeenShared); a handler run in place gives its slot the value it would give an echo's
@@ -42,6 +43,11 @@ struct AICHAR;
 #define CM_SHARED_EVENT 3
 #define CM_SHARED_SESSION 4
 int cm_SharedClass(unsigned char type);
+
+/* whether the execute of action `act` (amr_b.c ai_ExecuteAction) runs in the character pass's shared region on every
+   machine: phase 3d moves the actions a group per step (src/zig/aishared.zig execStep); the others run on their
+   character's home machine, on rand() and sending */
+int ai_ExecShared(int act);
 
 /* the index that runs the home `slot` now: itself while it plays, else the first of `players` not in `left` */
 int ai_LiveSlot(int slot, int players, unsigned int left);

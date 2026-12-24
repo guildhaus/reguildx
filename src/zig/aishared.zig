@@ -8,6 +8,8 @@
 //!   changes an event, a party or a fight (class c) exists on one machine's word until phases 4 and 5, so in a region
 //!   it is refused (it must go from the home machine, cm_HomeBegin); the session's own messages have no place in the
 //!   AI.
+//! - Which actions are carried out in the character pass's region on every machine (phase 3d, a group of actions
+//!   per step), and which still on their character's home machine.
 
 const std = @import("std");
 const frame = @import("server/frame.zig");
@@ -155,6 +157,178 @@ pub fn sendClass(t: frame.Type) SendClass {
     };
 }
 
+/// The AI's actions by their id (ai_Actions' records: amr_b.c ai_RegisterBaseActions, aip.c, am.c, am_grave.c), the
+/// original's names in the comments.
+pub const Action = enum(u8) {
+    dummy_health = 0x01, // DummyUnversehrtheit
+    dummy_job = 0x02, // DummyBeruf
+    dummy_pleasure = 0x03, // DummyVergnuegen
+    train_skill = 0x04, // Bildung
+    train_job_skill = 0x05, // Bildung (Beruf)
+    dummy_righteousness = 0x06, // DummyRechtschaffenheit
+    dummy_safety = 0x07, // DummySicherheit
+    dummy_procreation = 0x08, // DummyFortpflanzung
+    bribe = 0x09, // Bestechung
+    apply_for_office = 0x0a, // Amtsbewerbung
+    produce_good = 0x0b, // Objekt kaufen
+    buy_market_object = 0x0c, // Objekt Kaufen (Markt)
+    buy_object_ap = 0x0d, // Objekt kaufen (AP)
+    buy_room = 0x0e, // Raum kaufen
+    repair_building = 0x0f, // Repair Building
+    buy_residence = 0x10, // Wohnsitz kaufen
+    build_residence = 0x11, // Wohnsitz bauen
+    upgrade_residence_credits = 0x12, // Wohnsitz upgraden (Credits)
+    build_business = 0x13, // Betrieb bauen
+    upgrade_business_ap = 0x14, // Betrieb upgraden (AP)
+    upgrade_business_credits = 0x15, // Betrieb upgraden (Credits)
+    visit_medicus = 0x16, // Medicus ausfsuchen
+    sabotage = 0x17, // Sabotieren
+    beat_up = 0x18, // Verpruegeln
+    citizenship = 0x19, // Buergerrecht
+    save_aps = 0x1a, // ApsSparen
+    use_military_object = 0x1b, // UseObject (Military)
+    use_reputation_object = 0x1c, // UseObject (Ansehen)
+    use_aps_object = 0x1d, // UseObject (APS)
+    use_education_object = 0x1e, // UseObject (Bildung)
+    use_health_object = 0x1f, // UseObject (Unversehrtheit)
+    use_dynasty_object = 0x20, // UseObject (Dynastie)
+    use_mean_object = 0x21, // UseObject (Gemeinheit)
+    use_safety_object = 0x22, // UseObject (Sicherheit)
+    use_perfume = 0x23, // Use Parfuem
+    use_potion = 0x24, // Use Trank
+    spy = 0x25, // Spionage
+    buy_indulgence = 0x26, // Ablass Kaufen
+    use_office = 0x27, // UseAmt
+    threaten = 0x28, // Drohen
+    pamphlets = 0x29, // Pamphlete
+    denounce = 0x2a, // Anschwaerzen
+    insult = 0x2b, // Beleidigen
+    blackmail = 0x2c, // Erpressen
+    use_privileges = 0x2d, // UsePrivs
+    mayor = 0x2e, // Buergermeister
+    master_builder = 0x2f, // Baumeister
+    mayor_upgrade = 0x30, // Buergermeister upgrade
+    mayor_town_hall = 0x31, // Buergermeister Rathaus
+    dark_corner = 0x32, // Dunkle Ecke
+    take_credit = 0x33, // Kredit Nehmen
+    change_profession = 0x34, // Change Profession
+    stammtisch = 0x35, // Stammtisch
+    price_manipulation = 0x36, // Zunft Preismanipulation
+    guild_riot = 0x37, // Zunft Aufruhr
+    guild_level3 = 0x38, // Zunft Level 3
+    upgrade_guild = 0x39, // Upgrade Zunft
+    apprenticeship = 0x3a, // Berufsausbildung
+    study = 0x3b, // Studium
+    mayor_prison = 0x3c, // Buergermeister Kerker
+    graveyard_owner = 0x3d, // Graveyard Owner
+    handle_grave = 0x3e, // Handle Grave
+    seance = 0x3f, // Use Seance
+    build_domicile = 0x40, // Build Domizil
+    secret_room = 0x41, // UseSecretRoom
+    cannon_tower = 0x42, // UseCannonTower
+    build_sculpture = 0x43, // BuildSculpture
+    blood_feud = 0x44, // Blutrache
+    curse = 0x45, // Verfluchen
+    theatre = 0x46, // Theater
+    honour = 0x47, // Ehrerbietung
+    alchemy_items = 0x48, // UseAlchemistryItems
+    _,
+};
+
+/// Where an action is carried out (amr_b.c ai_ExecuteAction, after the choice in ai.c ai_MasterUpdate): on its
+/// character's home machine, on rand() and sending, or, from the step of phase 3d that moved it, in the character
+/// pass's shared region on every machine.
+pub const ExecStep = enum(u8) {
+    home,
+    /// 3d.1: the executes with no effect of their own, so only ai_ExecuteAction's need block and partner field
+    needs,
+};
+
+pub fn execStep(a: Action) ExecStep {
+    return switch (a) {
+        .dummy_health,
+        .dummy_job,
+        .dummy_pleasure,
+        .dummy_righteousness,
+        .dummy_safety,
+        .dummy_procreation,
+        .save_aps,
+        // a computer's visit is a query of its sickness (ord.c ord_MedicusOrder, kind 1): the cure is the player's
+        // window alone
+        .visit_medicus,
+        // their execute returns 0 (the original's links them to one function that does, sv_ReturnZero), so the
+        // tail sends the partner field's failure only
+        .upgrade_residence_credits,
+        .upgrade_business_credits,
+        .mayor_upgrade,
+        => .needs,
+        .train_skill,
+        .train_job_skill,
+        .bribe,
+        .apply_for_office,
+        .produce_good,
+        .buy_market_object,
+        .buy_object_ap,
+        .buy_room,
+        .repair_building,
+        .buy_residence,
+        .build_residence,
+        .build_business,
+        .upgrade_business_ap,
+        .sabotage,
+        .beat_up,
+        .citizenship,
+        .use_military_object,
+        .use_reputation_object,
+        .use_aps_object,
+        .use_education_object,
+        .use_health_object,
+        .use_dynasty_object,
+        .use_mean_object,
+        .use_safety_object,
+        .use_perfume,
+        .use_potion,
+        .spy,
+        .buy_indulgence,
+        .use_office,
+        .threaten,
+        .pamphlets,
+        .denounce,
+        .insult,
+        .blackmail,
+        .use_privileges,
+        .mayor,
+        .master_builder,
+        .mayor_town_hall,
+        .dark_corner,
+        .take_credit,
+        .change_profession,
+        .stammtisch,
+        .price_manipulation,
+        .guild_riot,
+        .guild_level3,
+        .upgrade_guild,
+        .apprenticeship,
+        .study,
+        .mayor_prison,
+        .graveyard_owner,
+        .handle_grave,
+        .seance,
+        .build_domicile,
+        .secret_room,
+        .cannon_tower,
+        .build_sculpture,
+        .blood_feud,
+        .curse,
+        .theatre,
+        .honour,
+        .alchemy_items,
+        => .home,
+        // no action has the id: ai_ExecuteAction finds no execute
+        _ => .home,
+    };
+}
+
 const testing = std.testing;
 
 test "a home slot that plays runs itself; one that left falls to the first index still playing" {
@@ -186,4 +360,20 @@ test "every type with a handler has a class, the events and the session's apart 
         if (std.enums.tagName(frame.Type, @fromBackingInt(@intCast(t))) != null) named += 1;
     }
     try testing.expectEqual(frame.type_count, named);
+}
+
+test "the executes of 3d.1 run in the region, every other action's on its home machine" {
+    const moved = [_]u8{ 0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x12, 0x15, 0x16, 0x1a, 0x30 };
+    for (0..256) |id| {
+        const step = execStep(@fromBackingInt(@as(u8, @intCast(id))));
+        const want: ExecStep = if (std.mem.indexOfScalar(u8, &moved, @intCast(id)) != null) .needs else .home;
+        try testing.expectEqual(want, step);
+    }
+}
+
+test "every action id from 1 to 0x48 has a name, none other" {
+    for (0..256) |id| {
+        const named = std.enums.tagName(Action, @fromBackingInt(@as(u8, @intCast(id)))) != null;
+        try testing.expectEqual(id >= 0x01 and id <= 0x48, named);
+    }
 }

@@ -879,6 +879,42 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
 - **3d: the executes, a group per step,** each into the region by a table of the shared actions
   (`ai_ExecShared[act]`; ai_ExecuteAction's need block and partner field follow its execute):
   1. the dummies and the needs;
+
+     Done (2026-12-24):
+     - **The split** (src/zig/aishared.zig `Action`, every action id named, and `execStep`; aishared.h
+       `ai_ExecShared`): each action id is in the switch under the step that moved its execute, or under `home`. A
+       later step moves its ids' lines from `home` to its own step. ai_MasterUpdate (ai.c) carries a moved action out
+       right after the choice, inside the character pass's region, on every machine; any other on the home machine
+       after the region, as since 3c.
+     - **Moved:** the six dummies (0x01 DummyUnversehrtheit, 0x02 DummyBeruf, 0x03 DummyVergnuegen, 0x06
+       DummyRechtschaffenheit, 0x07 DummySicherheit, 0x08 DummyFortpflanzung) and 0x1a ApsSparen, whose executes only
+       return their id; the medicus visit 0x16, which for a computer is a query: ai_ExecuteVisitMedicus asks
+       ord_MedicusOrder in its list mode (kind 1), which writes a text for a player's own kind only (the cure is the
+       player's window, ai_MedicusHandler; the original's computers never pay a medicus by this action); and the three
+       whose execute returns 0 (0x12 Wohnsitz upgraden (Credits), 0x15 Betrieb upgraden (Credits), 0x30
+       Buergermeister upgrade: the original links them to sv_ReturnZero). What remains is ai_ExecuteAction's tail:
+       the need block (0x18) and the partner field b215 (0x16), both applied in place. No draw, no event, no search,
+       no value-giving handler in reach. The plan's groups did not name the medicus visit; it is a need's
+       (Unversehrtheit) and has no effect, so it is the needs' here.
+     - **netsum:** nothing to move: the needs (`mood`) and b215 are in the total already. `ai_Actions[].w3` (the map's
+       cache) is no state between two executes: the executes that write it (0x17, 0x18, 0x1b to 0x20, 0x48) return
+       success after the write, and the tail copies w1 back at once; the moved actions never write it.
+
+     Runs:
+     - The default check (2854 minutes): the logs agree, no desync, the server relayed every message, scripts 97/97
+       and 49/49, no detector line. Executed on both machines alike: 0x08 104 and 0x1a 327 times; their 431 need
+       blocks (0x18) and the partner fields applied in place on each machine (the character pass: 0x16 55, 0x18 431,
+       0x1b 24). The need blocks of the home executes still go on the wire (466 / 343). The other dummies are never
+       chosen (their decide returns their id as 0x08's does); 0x12, 0x15 and 0x30 hand the choice to a sub-action
+       (ai_ChooseSubAction), and an execute that returns 0 is not counted.
+     - The medicus visit was not chosen, also not in a local experiment (not kept) that held every computer sick
+       (`v024` -30) from 09:00 to 16:00 of the first day (900 minutes; the logs agreed), so a test setup that makes a
+       computer sick would not bring it either. Its execute is the call its decide makes, which the choice runs in the
+       region for every computer at each visit since 3c.
+     - `--solo --record` (sp.txt, 1500 minutes, through a day end; 216 need blocks in place) and its replay: the logs
+       agree (1516 minutes).
+
+     Player-visible: none. A moved action's need change is in effect at once instead of one turn later.
   2. social and family (aip.c: partners, suitors, visits, theatre, honour, blood feud, curse; amr.c's feast);
      Relations carry ai_DifficultyScale / ai_DifficultyValue, which must be the session's (checked here);
   3. skills, profession, study, apprenticeship, citizenship (0x48 SetJob in place, the training events from home);
@@ -1117,6 +1153,10 @@ history. Each names where it is and the phase that resolves it.
   words. Their copies run their handlers on every machine, and a handler that writes a word on one machine only
   (a draw, a home-machine branch) would part the copies; the choice would then show `act` or `arg` apart in the
   total. The run shows none; phase 4 makes the events' records shared and checks them.
+- **The executes not seen in a run** (3d.1): of the moved actions only 0x08 and 0x1a are chosen in the scripted
+  run; the other dummies, the medicus visit and the three null executes take the same path (their id returned, or
+  0, then ai_ExecuteAction's tail), read only. Each later step of 3d lists its own and adds a test player line where
+  one can bring an action.
 - **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
   ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it

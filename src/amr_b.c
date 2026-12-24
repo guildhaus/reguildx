@@ -81,7 +81,9 @@ int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
 
-/* 0x495ce0, executes the current action of character i and applies its need weights */
+/* 0x495ce0, executes the current action of character i and applies its need weights. The port's (phase 3d): for an
+   action that aishared.h ai_ExecShared names, ai_MasterUpdate calls it in the character pass's shared region on every
+   machine, where its need block and partner field are applied in place */
 
 int ai_ExecuteAction(int i) {
   AICHAR *p = &ai_Chars[i];

@@ -312,8 +312,8 @@ AICHAR *ai_FindPartner(AICHAR *c) {
 /* 0x47e360, a master of this machine looks for a free workshop of its own that needs hiring, then lets its
    partner logic run. The port's (docs/zig-server.md, phase 3c): the hire, the partner search and the choice of
    the action run on every machine in the character pass's shared region (aishared.h), their sends applied in place;
-   the original ran them on the machine ai_IsLocalMaster names. Carrying the action out stays the home machine's,
-   on rand() and sending, until 3d moves it */
+   the original ran them on the machine ai_IsLocalMaster names. Carrying the action out follows in the region for
+   the actions phase 3d has moved (ai_ExecShared), else on the home machine, on rand() and sending */
 
 void ai_MasterUpdate(AICHAR *c) {
   AIBLD *b;
@@ -370,6 +370,10 @@ void ai_MasterUpdate(AICHAR *c) {
       sel = c->act;
       if (!c->heldRounds)
         execute = ai_ChooseAction(c->id) && (c->act != sel || (ai_Actions[c->act].flags & 0x200));
+      if (execute && ai_ExecShared(c->act)) {
+        ai_ExecuteAction(c->id);
+        execute = 0;
+      }
     }
     ai_SharedEnd(region);
     /* ai_Partner stays the search's for the execute, as in the original */
