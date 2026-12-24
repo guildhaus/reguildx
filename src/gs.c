@@ -51,7 +51,7 @@ extern const float gv_GraveWear[];
 /* unit split: the declarations of gv before the moved functions */
 
 /* clang-format off */
-AIDEC gv_Decisions[0x1d] = {  /* 0x611258 */
+AIDEC gv_Decisions[GV_DECISIONS] = {  /* 0x611258 */
     { 0, 1, 0, 0, 4, 0, 0, 1, 2, 0x18, 1, -1, 0, ai_DecideLawSeverity },
     { 1, 2, 0, 0, 1, 0, 0, 0, 0, 0x18, 2, -1, 0, ai_DecideLaw1 },
     { 2, 3, 0, 0, 2, 2, 6, 7, 0, 0x1a, 1, 0, 0, ai_DecideStateReligion },
@@ -774,10 +774,10 @@ int gv_CulpritGuilt(int c) {
   return sum;
 }
 /* 0x4f3a30, retires (cm_SendRetireCrime) up to n open crimes (state 1) of the culprit; every other player character
-   (kind 6 / 7, the first 8) holding evidence of one of them (ai_Evidence) is told (ai_ShowEvidenceVoidNews). Returns
-   how many crimes were retired. */
+   (kind 6 / 7, the first 8) holding evidence of one of them (ai_Evidence) is told (ai_ShowEvidenceVoidNews; the
+   port's: tell). Returns how many crimes were retired. */
 
-int gv_RetireCrimesOf(int culprit, int n) {
+int gv_RetireCrimesOf(int culprit, int n, void (*tell)(AICHAR *told, AICHAR *culprit)) {
   int cnt, i, k, j, m;
   AICHAR *c;
   int told[8];
@@ -815,7 +815,7 @@ int gv_RetireCrimesOf(int culprit, int n) {
   }
   for (j = 0; j < m; j++) {
     if (told[j] != 0)
-      ai_ShowEvidenceVoidNews(who[j], c);
+      tell(who[j], c);
   }
   return cnt;
 }

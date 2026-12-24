@@ -613,19 +613,18 @@ int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x49f7f0 */
 int ai_DecideStammtisch(int a, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2);                               /* 0x49f850 */
 int ai_ExecuteStammtisch(AICHAR *p, AIARG *s1, AIARG *s2);        /* 0x49fb80 */
-int amt_ExecutePriceMessage(struct AICHAR *c, struct G8REQ *m);   /* 0x4e9660 */
+int amt_ExecutePriceMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9660 */
 int ai_ExecutePriceManipulation(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4a0040 */
 int amt_CanUseMayorPower2(struct AICHAR *c);                      /* 0x4e94e0 */
 int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1,
                        AIARG *o2);                              /* 0x4a0090 */
-int amt_ExecuteShareMessage(struct AICHAR *c, struct G8REQ *m); /* 0x4e9a00 */
+int amt_ExecuteShareMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9a00 */
 int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2);       /* 0x4a01f0 */
 int ai_PickLikedColumn(AICHAR *p);                              /* 0x4a05e0 */
 int amt_CanUseMayorPower3(struct AICHAR *c);                    /* 0x4e95a0 */
 int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1,
                          AIARG *o2); /* 0x4a0890 */
-int amt_ExecuteMayorPowerMessage(struct AICHAR *c,
-                                 struct G8REQ *m);          /* 0x4e9ce0 */
+int amt_ExecuteMayorPowerMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9ce0 */
 int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2); /* 0x4a0940 */
 int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2); /* 0x4a0990 */

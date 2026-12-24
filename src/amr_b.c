@@ -846,7 +846,8 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x497630, execute callback of 0x497490's kind 10 */
+/* 0x497630, execute callback of 0x497490's kind 10. The port's (phase 3d.4): every machine runs it in the character
+   pass's region (aishared.h): the application's group is checked and applied in place */
 
 int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind != 10)
@@ -3454,7 +3455,7 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
     cm_SendFieldDeltas();
     cm_SendMoveGoodsUnchecked(-1, p->netId, ai_OwnPlayer, s1->arg2);
     cm_SendMoveGoodsUnchecked(ai_Chars[b->owner].netId, -1, ai_OwnPlayer, d);
-    gv_RetireCrimesOf(p->netId, (int)s1->fvalue);
+    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_ShowEvidenceVoidNews);
     ai_ShowIndulgenceNews(p, &ai_Chars[b->owner], b, d, s1->arg2);
     ai_Actions[0x26].w3[0].w = ai_Actions[0x26].w1[0].w * s1->fvalue;
     ai_Actions[0x26].w3[1].w = ai_Actions[0x26].w1[1].w * s1->fvalue;
@@ -3462,7 +3463,7 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0x26;
   }
   if (s2->kind == 0xf && o != 0) {
-    gv_RetireCrimesOf(p->netId, (int)s1->fvalue);
+    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_ShowEvidenceVoidNews);
     gm_SendMoneyDelta(p->netId, -s1->arg2);
     gm_SendMoneyDelta(ai_Chars[b->owner].netId, 1);
     ai_ShowPaymentNews(p, &ai_Chars[b->owner], b);
@@ -3489,7 +3490,9 @@ int ai_DecideUseOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   *o2 = s2;
   return 0x27;
 }
-/* 0x49cdb0, execute callback 0x27 */
+/* 0x49cdb0, execute callback 0x27. The port's (phase 3d.4): every machine runs it in the character pass's region
+   (aishared.h); the privileges' computer branches (lcamt.c, trialwin.c) apply their payments, flags, relations,
+   laws and office changes in place, tell by he_Notice and send their events from p's home machine */
 
 int ai_ExecuteUseOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
   return ai_CheckLeisureAction(p, s1, s2) ? 0x27 : 0;
@@ -5056,7 +5059,8 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x4a0040, execute callback 0x36: hands the request (3, s1->unk04, s1->unk10) of s1 (kind 0x15) to 0x4e9660 */
+/* 0x4a0040, execute callback 0x36: hands the request (3, s1->unk04, s1->unk10) of s1 (kind 0x15) to 0x4e9660. The
+   port's (phase 3d.4): every machine runs it in the character pass's region (aishared.h), so in place */
 
 int ai_ExecutePriceManipulation(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
@@ -5065,7 +5069,7 @@ int ai_ExecutePriceManipulation(AICHAR *p, AIARG *s1, AIARG *s2) {
     r.kind = 3;
     r.a = s1->ref;
     r.b = s1->arg2;
-    amt_ExecutePriceMessage(p, &r);
+    amt_ExecutePriceMessage(p, &r, 1);
     return 0x36;
   }
   return 0;
@@ -5109,7 +5113,8 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o1->ref = b;
   return 0x37;
 }
-/* 0x4a01f0, execute callback 0x37: hands the request (2, s1->unk04, s1->unk10) of s1 (kind 4) to 0x4e9a00 */
+/* 0x4a01f0, execute callback 0x37: hands the request (2, s1->unk04, s1->unk10) of s1 (kind 4) to 0x4e9a00. The
+   port's (phase 3d.4): as ai_ExecutePriceManipulation */
 
 int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
@@ -5118,7 +5123,7 @@ int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2) {
     r.kind = 2;
     r.a = s1->ref;
     r.b = s1->arg2;
-    amt_ExecuteShareMessage(p, &r);
+    amt_ExecuteShareMessage(p, &r, 1);
     return 0x37;
   }
   return 0;
@@ -5352,7 +5357,7 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x38;
 }
 /* 0x4a0940, execute callback 0x38: hands the request (s1->unk10, s1->unk04, 0) of s1 (kind 7 / 0x16) to
-   0x4e9ce0 */
+   0x4e9ce0. The port's (phase 3d.4): as ai_ExecutePriceManipulation */
 
 int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
@@ -5362,7 +5367,7 @@ int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2) {
   r.kind = s1->arg2;
   r.a = s1->ref;
   r.b = 0;
-  amt_ExecuteMayorPowerMessage(p, &r);
+  amt_ExecuteMayorPowerMessage(p, &r, 1);
   return 0x38;
 }
 /* 0x4a0990, eval callback 0x38: by the office 0x169 (0x1e..0x21) the office building (kind 0x17..0x1a); rated
@@ -5751,10 +5756,11 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x3b;
 }
 /* 0x4a1640, execute callback of "Studium" (0x3b): sends the study message 0x5f (AIMSG.study: the offer s2,
-   kind 0xe, for the child s1, kind 7, paid by p) to the character gm_FindChar(0) finds and sets flag 0x10000 of
-   that character's field 0x1c8 (the decide callback skips a child that has it; the original passes 0, not the
-   child). The port's (phase 3d.3): every machine runs it in the character pass's region (aishared.h), the flag
-   applied in place; the study goes from p's home machine */
+   kind 0xe, paid by p) to the child s1 (kind 7, its netId) and sets flag 0x10000 of the child's field 0x1c8 (the
+   decide callback skips a child that has it). The port's: fixes the original's lookup of the netId 0 (0x4a1665:
+   push 0; call gm_FindChar), which no character has, so a computer's child never studied; it is the child, as the
+   players' window (trialwin.c ai_UniversityWindow) sends it. The port's (phase 3d.3): every machine runs it in the
+   character pass's region (aishared.h), the flag applied in place; the study goes from p's home machine */
 
 int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -5762,7 +5768,7 @@ int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
 
   if (s1->kind != 7 || s2->kind != 0xe)
     return 0;
-  c = gm_FindChar(0);
+  c = gm_FindChar(s1->ref);
   if (c == 0)
     return 0;
   /* the port's: cleared, where the original sent the stack's leftover bytes in the unset fields (docs/zig-server.md,

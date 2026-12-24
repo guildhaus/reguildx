@@ -248,6 +248,9 @@ pub const ExecStep = enum(u8) {
     /// 3d.3: the careers: the skills' training, the citizenship, the change of profession, the apprenticeship and the
     /// study; their events (the training, the title news, the construction, the course) go from the home machine
     careers,
+    /// 3d.4: the offices: the application, the office privileges (laws, dismissals, the seat swap, the hearings and
+    /// interrogations, the miracle, ...) and the guild house's powers; their events go from the home machine
+    offices,
 };
 
 pub fn execStep(a: Action) ExecStep {
@@ -287,8 +290,18 @@ pub fn execStep(a: Action) ExecStep {
         .apprenticeship,
         .study,
         => .careers,
-        .bribe,
+        // an application is a group of one message, checked and applied in place (amt.c amt_ApplyForOffice)
         .apply_for_office,
+        // the office privileges of aip.c's leisure table: a computer's order handler of ord.c, kind 3 or 4
+        // (ai_CheckLeisureAction)
+        .use_office,
+        // the guild house's powers (amt.c amt_ExecutePriceMessage, ShareMessage, MayorPowerMessage): the riot is
+        // the share message's, so it is here and not with the crimes (3d.6)
+        .price_manipulation,
+        .guild_riot,
+        .guild_level3,
+        => .offices,
+        .bribe,
         .produce_good,
         .buy_market_object,
         .buy_object_ap,
@@ -312,7 +325,6 @@ pub fn execStep(a: Action) ExecStep {
         .use_potion,
         .spy,
         .buy_indulgence,
-        .use_office,
         .threaten,
         .pamphlets,
         .denounce,
@@ -322,9 +334,6 @@ pub fn execStep(a: Action) ExecStep {
         .dark_corner,
         .take_credit,
         .stammtisch,
-        .price_manipulation,
-        .guild_riot,
-        .guild_level3,
         .upgrade_guild,
         .mayor_prison,
         .graveyard_owner,
@@ -374,10 +383,11 @@ test "every type with a handler has a class, the events and the session's apart 
     try testing.expectEqual(frame.type_count, named);
 }
 
-test "the executes of 3d.1 to 3d.3 run in the region, every other action's on its home machine" {
+test "the executes of 3d.1 to 3d.4 run in the region, every other action's on its home machine" {
     const needs = [_]u8{ 0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x12, 0x15, 0x16, 0x1a, 0x30 };
     const social = [_]u8{ 0x2b, 0x2c, 0x2d, 0x44, 0x45, 0x46, 0x47 };
     const careers = [_]u8{ 0x04, 0x05, 0x19, 0x34, 0x3a, 0x3b };
+    const offices = [_]u8{ 0x0a, 0x27, 0x36, 0x37, 0x38 };
     for (0..256) |id| {
         const step = execStep(@fromBackingInt(@as(u8, @intCast(id))));
         const want: ExecStep = if (std.mem.indexOfScalar(u8, &needs, @intCast(id)) != null)
@@ -386,6 +396,8 @@ test "the executes of 3d.1 to 3d.3 run in the region, every other action's on it
             .social
         else if (std.mem.indexOfScalar(u8, &careers, @intCast(id)) != null)
             .careers
+        else if (std.mem.indexOfScalar(u8, &offices, @intCast(id)) != null)
+            .offices
         else
             .home;
         try testing.expectEqual(want, step);

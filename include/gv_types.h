@@ -77,6 +77,7 @@ typedef struct
   int tag;          /* 0x24, 'init' / 'set ' */
 } ORDINITMSG;
 
+#define GV_DECISIONS 0x1d /* the records of gv_Decisions (gs.c) */
 typedef struct
     AIDEC { /* 0x24 bytes, a record of the AI decision table 0x611258 (29 records, gv_GetTableRecord copies one) */
   unsigned char

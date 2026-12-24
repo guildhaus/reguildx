@@ -897,7 +897,7 @@ int ai_GuildGiftCallback(AIBLD *place, AIBLD *bld) {
         req.kind = 2;
         req.a = bld->id;
         req.b = fee;
-        amt_ExecuteShareMessage(&ai_Chars[ai_PlayerId], &req);
+        amt_ExecuteShareMessage(&ai_Chars[ai_PlayerId], &req, 0);
         sv_PopRequest = 2;
       } else if (d2_PointerObj == cancelBtn) {
         sv_PopRequest = 1;
@@ -999,13 +999,13 @@ void ai_GuildLevel1Window(AIBLD *building) {
         raise.kind = 3;
         raise.a = job + 1;
         raise.b = 1;
-        amt_ExecutePriceMessage(&ai_Chars[ai_PlayerId], &raise);
+        amt_ExecutePriceMessage(&ai_Chars[ai_PlayerId], &raise, 0);
         sv_PopRequest = 1;
       } else if (d2_PointerObj == buttons[1]) {
         lower.kind = 3;
         lower.a = job + 1;
         lower.b = -1;
-        amt_ExecutePriceMessage(&ai_Chars[ai_PlayerId], &lower);
+        amt_ExecutePriceMessage(&ai_Chars[ai_PlayerId], &lower, 0);
         sv_PopRequest = 1;
       } else {
         for (i = 0; i < 7; i++) {
@@ -1062,7 +1062,7 @@ int ai_GuildLevel3RequestCB(AICHAR *pick, int n) {
     if (d2_ClickId == D2CLICK_TEXT) {
       req.kind = 1;
       req.a = pick->netId;
-      amt_ExecuteMayorPowerMessage(&ai_Chars[ai_PlayerId], &req);
+      amt_ExecuteMayorPowerMessage(&ai_Chars[ai_PlayerId], &req, 0);
       sv_PopRequest = 3;
       ok = 1;
     } else if (d2_ClickId == 1) {
@@ -1105,7 +1105,7 @@ void ai_GuildLevel2RequestCB(int column) {
     if (d2_ClickId == D2CLICK_TEXT) {
       req.kind = 4;
       req.a = column;
-      amt_ExecuteMayorPowerMessage(&ai_Chars[ai_PlayerId], &req);
+      amt_ExecuteMayorPowerMessage(&ai_Chars[ai_PlayerId], &req, 0);
       sv_PopRequest = 2;
     } else if (d2_ClickId == 1) {
       sv_PopRequest = 1;
@@ -1147,7 +1147,7 @@ void ai_GuildLevel3PowerCB(int column) {
     if (d2_ClickId == D2CLICK_TEXT) {
       req.kind = 4;
       req.a = column;
-      amt_ExecuteMayorPowerMessage(&ai_Chars[ai_PlayerId], &req);
+      amt_ExecuteMayorPowerMessage(&ai_Chars[ai_PlayerId], &req, 0);
       sv_PopRequest = 2;
     } else if (d2_ClickId == 1) {
       sv_PopRequest = 1;
@@ -1439,7 +1439,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
       cm_BeginFieldBlock(me, me->netId);
       cm_AddFieldValues(4, 1, 0x1ac, &price);
       cm_SendFieldDeltas();
-      gv_RetireCrimesOf(me->netId, graves);
+      gv_RetireCrimesOf(me->netId, graves, ai_ShowEvidenceVoidNews);
       if (bld->owner != 0xffff && bld->owner != ai_PlayerId) {
         gain = (int)((float)price / log10(price));
         cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
@@ -1727,7 +1727,7 @@ void ai_ConfessionWindow(AIBLD *bld) {
             ai_ShowPaymentNews(&ai_Chars[ai_PlayerId], &ai_Chars[bld->owner],
                                bld);
           }
-          gv_RetireCrimesOf(me->netId, amount / 2);
+          gv_RetireCrimesOf(me->netId, amount / 2, ai_ShowEvidenceVoidNews);
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_BEICHTE_MENU + 5], 0);
           sv_PopRequest = 1;
         }

@@ -313,7 +313,10 @@ void gv_SortCrimesByLaw(int n, CRIME *r); /* 0x4f4390 */
 struct AIJOB *he_FindEvent(int n, ...);   /* 0x53e400, as he.h */
 extern unsigned short ai_PlayerId;        /* 0x6f25b8 */
 
-int gv_RetireCrimesOf(int p, int n);           /* 0x4f3a30 */
+struct AICHAR;
+/* 0x4f3a30. The port's: tell is lc.h ai_ShowEvidenceVoidNews where one machine runs the caller, ai_NoticeEvidenceVoid
+   where every machine does */
+int gv_RetireCrimesOf(int p, int n, void (*tell)(struct AICHAR *told, struct AICHAR *culprit));
 int gv_RetireCrimeIds(int p, int n, int *ids); /* 0x4f3b40 */
 
 int gv_RankCulprits(int *ids, int *cnt, unsigned short t); /* 0x4f3c50 */

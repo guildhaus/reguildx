@@ -6673,7 +6673,9 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
    with the 4, two buttons): the first, when the player has the 4 (sv_CheckMoney), does it and tells the spies'
    names (0x1db8, then 0x1db9 per spy, or 0x1dba when there were none); either button or a right click close it,
    then 2. The port's: the ended event's end and spyingUntil go in its message only; the original wrote them into
-   the record first, so that a machine owning the spy's event (opts 2) could run a round of it before the message */
+   the record first, so that a machine owning the spy's event (opts 2) could run a round of it before the message.
+   The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   ai_ExecuteUseOffice), the payment applied in place; the spies' ends and messages go from me's home machine */
 
 int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   AIMSG msg;
@@ -6687,6 +6689,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
   int cancel;
   int caught;
   int ret;
+  int home;
 
   ret = 2;
   if (!AICHAR_IS_HUMAN(me->kind)) {
@@ -6699,6 +6702,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
     msg.flags = 2;
     msg.time = ai_Time_rec;
     cm_SendMoneyDelta(me->netId, -4);
+    home = cm_HomeBegin(me);
     for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
       if (ev->spyingVictim == me->netId) {
         ret |= 0x10;
@@ -6710,6 +6714,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
         cm_SendLongMessage(&msg);
       }
     }
+    cm_HomeEnd(home);
     return ret;
   }
   win = d2_OpenForm(0, 0, "privillegien\\gegenspionage");
@@ -6881,7 +6886,9 @@ int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
    has less than 4, one is unknown or its goods are worth less than the price. A player (kind 6) picks them in two
    amount menus (texts 0x1dcf, 0x1dd0; none: 0), then the window (0x1dd1: the 4, the price, the two) whose first
    button, when the player has the 4 (sv_CheckMoney) and the price (sv_CheckGoodAmount), does it and tells 0x1dd2;
-   either button or a right click close it. Returns 1 once it was done, else 0 */
+   either button or a right click close it. Returns 1 once it was done, else 0. The port's (phase 3d.4): every
+   machine runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), its draws from the
+   region's stream, its sends in place, its news by he_Notice */
 
 int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
   int done;
@@ -6924,12 +6931,12 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
     if (AICHAR_IS_HUMAN(a->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER, b->id,
                  b->id);
-      he_ShowNews(a->netId, a->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
+      he_Notice(a->netId, a->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
     if (AICHAR_IS_HUMAN(b->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER, a->id,
                  a->id);
-      he_ShowNews(b->netId, b->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
+      he_Notice(b->netId, b->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
     return 0x10;
   }
@@ -7006,7 +7013,8 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
    "_NACHRICHTEN_HS_20"). The AI (not kind 6) names it in m->target: 0x10, 0x20 without the 2 or with the power used,
    0x60 for an unknown character. A player who used it gets the text 0x1ce0 and 0x81; else the amount menu (0x1dd7; none:
    2), then the window (0x1dd8) whose first button, when the player has the 2 (sv_CheckMoney), does it, waits for the
-   field message, tells 0x1dd9 and returns 0x81; the second button or a right click close it with 2 */
+   field message, tells 0x1dd9 and returns 0x81; the second button or a right click close it with 2. The port's
+   (phase 3d.4): as ai_HatredWindow's */
 
 int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   int ret;
@@ -7032,8 +7040,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_HEARING, 0);
     if (AICHAR_IS_HUMAN(target->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_EVENT_OPFER, me->id, 3);
-      he_ShowNews(target->netId, target->netId, text, 0, 0x5fb,
-                  "_NACHRICHTEN_HS_20");
+      he_Notice(target->netId, target->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
     return 0x10;
   }
@@ -7103,7 +7110,9 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
    0x1ce0 and 0x81; else the map pick of a building (0x1ddc; none or no owner: 0), the window (0x1ddd: the 5, the
    owner, the building) whose first button, when the player has the 5 (sv_CheckMoney), does it for a kind 0 worker
    in that building from a random start (none: only the payment) and tells 0x1dde: 0x81; the second button or a
-   right click close it with 0 */
+   right click close it with 0. The port's (phase 3d.4): every machine runs the AI's branch in the character pass's
+   region (amr_b.c ai_ExecuteUseOffice), the payment and the flag applied in place, the news by he_Notice; the
+   estate and the death go from me's home machine */
 
 int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   AICHAR *holder;
@@ -7148,10 +7157,13 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
     if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_EVENT_OPFER,
                  me->id, bld, target->id);
-      he_ShowNews(bld->owner, bld->owner, news, 0, 0x5fb, "_NACHRICHTEN_HS_20");
+      he_Notice(bld->owner, bld->owner, news, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
+    /* the port's: the estate goes before the death, whose sends hold events (the grave orders, the news) */
+    h = cm_HomeBegin(me);
     gm_InheritEstate(target, ai_PlayerChar);
     cm_SendKillCharacter(target->netId, 1);
+    cm_HomeEnd(h);
     return 0x10;
   }
   memset(&cfg, 0, sizeof(cfg));
@@ -7236,7 +7248,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
    names them in m->target / m->target2: 0x10, or 0x20 when it has less than 3, 0x60 when one is unknown. A player
    (kind 6) picks them in two amount menus (texts 0x1de4, 0x1de5; none: 0), then the window (0x1de6: the 3, the two)
    whose first button, when the player has the 3 (sv_CheckMoney), does it and tells 0x1de7; either button or a right
-   click close it. Returns 1 once it was done, else 0 */
+   click close it. Returns 1 once it was done, else 0. The port's (phase 3d.4): as ai_HatredWindow's */
 
 int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
   int done;
@@ -7268,12 +7280,12 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
     if (AICHAR_IS_HUMAN(a->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_EVENT_OPFER, b->id,
                  me->id);
-      he_ShowNews(a->netId, a->netId, text, 0, 0x5ec, "");
+      he_Notice(a->netId, a->netId, text, 0, 0x5ec, "");
     }
     if (AICHAR_IS_HUMAN(b->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_EVENT_OPFER, a->id,
                  me->id);
-      he_ShowNews(b->netId, b->netId, text, 0, 0x5ec, "");
+      he_Notice(b->netId, b->netId, text, 0, 0x5ec, "");
     }
     return 0x10;
   }
@@ -7437,7 +7449,9 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
    (gv_RetireCrimesOf). The AI (not kind 6) names the number in m->amount: 0, or 0x60 when it is outside 1 .. 9 or
    above its money. A player (kind 6) sets it on the window's slider (0x1dea) whose first button, when the player has
    the money (sv_CheckMoney), does it and tells 0x1deb (the number retired); either button or a right click close
-   it. Returns 1 once it was done, else 0 */
+   it. Returns 1 once it was done, else 0. The port's (phase 3d.4): every machine runs the AI's branch in the
+   character pass's region (amr_b.c ai_ExecuteUseOffice), the crimes retired and the payment in place, the void
+   evidence told by he_Notice */
 
 int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
   char text[0x100];
@@ -7452,7 +7466,7 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
   if (me->kind != AICHAR_PLAYER) {
     if (m->amount < 1 || m->amount > 9 || m->amount > me->money)
       return 0x60;
-    gv_RetireCrimesOf(me->netId, m->amount);
+    gv_RetireCrimesOf(me->netId, m->amount, ai_NoticeEvidenceVoid);
     cm_SendMoneyDelta(me->netId, -m->amount);
   }
   if (me->kind == AICHAR_PLAYER) {
@@ -7474,7 +7488,7 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
           if (sv_CheckMoney(me, n) != 0) {
             cm_SendMoneyDelta(me->netId, -n);
             txt_Format(text, TXT_PA_UNIQUE_ABBITTE_LEISTEN_MENUE_JA,
-                       gv_RetireCrimesOf(me->netId, n));
+                       gv_RetireCrimesOf(me->netId, n, ai_ShowEvidenceVoidNews));
             sv_MessageBox((intptr_t)text, 0);
             done = 1;
             sv_PopRequest = 1;
@@ -7496,7 +7510,8 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
 #define LC_MIRACLE_PICK_FLAGS4                                                 \
   0x300000 /* ai_FindPartnersRandomWalk flags of the miracle that raises a skill (bits not read) */
 /* 0x5ccc10, a miracle (ai_MiracleWindow, the miracle order's ask, rolls which = 0 .. 5): it builds the news title 0x1df7
-   (me) and tells every player (kinds 6 / 7) what happened (he_ShowNews 0x5fe; 1 tells each character on its own, 0x601).
+   (me) and tells every player (kinds 6 / 7) what happened (show 0x5fe; 1 tells each character on its own, 0x601).
+   The port's: show is he_ShowNews from the player's window, he_Notice from the AI's branch, which every machine runs
    0: a building of the kind 0x80 found by ai_PickActionBuilding: its owner gives 2 .. 4 % of his worth
       (cm_SendMoveGoodsUnchecked, the text 0x1df8).
    1: the sick: every character whose health (v024) is below -20 is healed to half of it, with a chance of one in two
@@ -7509,7 +7524,8 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
    5: the poorest of the first 8 players (kinds 5 .. 7) gets 3 .. 7 % of his worth for a building found by
       ai_PickActionBuilding (the kinds 0x1b07d43b4; the text 0x1dff). */
 
-void ai_Miracle(AICHAR *me, int which) {
+void ai_Miracle(AICHAR *me, int which,
+                int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   char text[0x400];
   char title[0x400];
   char line[0x400];
@@ -7561,12 +7577,12 @@ void ai_Miracle(AICHAR *me, int which) {
           cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, v024), &v);
           cm_SendFieldDeltas();
           if (AICHAR_IS_HUMAN(c->kind))
-            he_ShowNews(c->netId, -1, healed, 1, 0x601, 0);
+            show(c->netId, -1, healed, 1, 0x601, 0);
         } else if (AICHAR_IS_HUMAN(c->kind)) {
-          he_ShowNews(c->netId, -1, unhealed, 1, 0x601, 0);
+          show(c->netId, -1, unhealed, 1, 0x601, 0);
         }
       } else if (AICHAR_IS_HUMAN(c->kind)) {
-        he_ShowNews(c->netId, -1, title, 1, 0x601, 0);
+        show(c->netId, -1, title, 1, 0x601, 0);
       }
     }
     return;
@@ -7680,7 +7696,7 @@ void ai_Miracle(AICHAR *me, int which) {
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (AICHAR_IS_HUMAN(c->kind))
-      he_ShowNews(c->netId, -1, title, 1, 0x5fe, 0);
+      show(c->netId, -1, title, 1, 0x5fe, 0);
   }
 }
 /* 0x5cd2e0, the miracle order's ask (ord_MiracleOrder; 282 B): the character ch (its kind 6 / 7 at +2, its netId
@@ -7689,7 +7705,8 @@ void ai_Miracle(AICHAR *me, int which) {
    Kind 6: the window "privillegien\wunder", 0x476f80 / 0x475600 / 0x475f70 with the caption 0x515960
    (0x1df6, 4); click 0 (0x520f90 (4)) pays 0x4c5f60 (-4) and runs ai_Miracle (0x42ec00 (6) & 0xffff), return 1;
    click 1 sets 0x6f22a0; the pump 0x5309a0 (this, 0x657c7) and the end 0x4758f0. The second argument m is not
-   read */
+   read. The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   ai_ExecuteUseOffice), the miracle's draws from the region's stream, its sends in place, its news by he_Notice */
 
 int ai_MiracleWindow(void *chp, ORDMSG *m) {
   AICHAR *ch;
@@ -7702,7 +7719,7 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
     if (ch->money < 4)
       return 0x20;
     cm_SendMoneyDelta(ch->netId, 0xfffffffc);
-    ai_Miracle(ch, util_Random(6));
+    ai_Miracle(ch, util_Random(6), he_Notice);
     return 0x10;
   }
   if (ch->kind == AICHAR_PLAYER) {
@@ -7718,7 +7735,7 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
         if (d2_ClickId == D2CLICK_TEXT) {
           if (sv_CheckMoney(ch, 4) != 0) {
             cm_SendMoneyDelta(ch->netId, 0xfffffffc);
-            ai_Miracle(ch, util_Random(6));
+            ai_Miracle(ch, util_Random(6), he_ShowNews);
             ret = 1;
             sv_PopRequest = 1;
           }

@@ -2513,14 +2513,32 @@ int amt_CanUseMayorPower3(AICHAR *c) {
   }
   return 0;
 }
+/* the port's: the news of the guild house's powers below, by inPlace: a computer's power runs on every machine in the
+   character pass's region (aishared.h), so its news are he_Notice / he_NoticeQuickjump; a player's window runs it on
+   his machine alone, which sends them (he_ShowNews, he_MessageBoxQuickjump), as the original did */
+static void amt_Notice(int inPlace, int pid, char *text, int tflags, int news) {
+  if (inPlace)
+    he_Notice(pid, -1, text, tflags, news, "");
+  else
+    he_ShowNews(pid, -1, text, tflags, news, "");
+}
+
+static void amt_NoticeQuickjump(int inPlace, int pid, char *text, int news, int obj) {
+  if (inPlace)
+    he_NoticeQuickjump(pid, -1, text, 0, news, obj, -1, 0, "");
+  else
+    he_MessageBoxQuickjump(pid, -1, text, 0, news, obj, -1, 0, "");
+}
+
 /* 0x4e9660, executes the guild-house price message m (kind 3, +4 the job number 1 .. 7, +8 = 1 / -1 raise / lower) of the character c:
    the best building of the district (the type's level +0x247) selects the row of gm_BuildingItemGroups (0x15 bytes: the building kind and 10 goods
    ids), gm_Shuffled picks one or two of those goods and their price records (gm_FindGoods) get the factor gm_GetSkill(c, 2) times a random
    1.2 .. 2.0 (raise) or 0.5 .. 1.0 (lower); the goods go back through cm_SendGoodsDelta, m->good1 / m->good2 return them, c uses its power flag
    0x4000000 and pays 3 money (gm_SendMoneyDelta), every player character except c is told the news text (0x1655 / 0x1659 + the goods
-   names) and c gets it as a message box when it is a player character (kind 6). Always 0. */
+   names) and c gets it as a message box when it is a player character (kind 6). Always 0. The port's: the news by
+   inPlace (amt_Notice) */
 
-int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m) {
+int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
   int best;
   AIBTYPE *bt; /* the building's type */
   AIBLD *it;
@@ -2610,8 +2628,7 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m) {
                 for (i = 0; i < 768; i++) {
                   if ((ai_Chars[i].kind == AICHAR_NETPLAYER || ai_Chars[i].kind == AICHAR_PLAYER) &&
                       c->netId != ai_Chars[i].netId)
-                    he_ShowNews(ai_Chars[i].netId, -1, msg, 1, 0x5ec,
-                                "");
+                    amt_Notice(inPlace, ai_Chars[i].netId, msg, 1, 0x5ec);
                 }
                 if (c->kind == AICHAR_PLAYER)
                   sv_MessageBox((intptr_t)msg, 0x10);
@@ -2629,9 +2646,10 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m) {
    character at the object (the +0x16c pointer, the owner itself skipped) that many relations points (cm_SendRelations), the amount m->b
    leaves c (cm_SendMoveGoodsUnchecked) and m->b / count + 0x20 goes back to each of them; c pays 5 money and uses its power flag
    0x8000000, the owner gets the text 0x1663 as a quick jump, every player character the text 0x1662 (channel 0x5fd) and c the text 0x1661
-   as a message box. Returns 1 when done, 0 for another message, a missing object or its own / no owner. */
+   as a message box. Returns 1 when done, 0 for another message, a missing object or its own / no owner. The port's:
+   the news by inPlace (amt_Notice, amt_NoticeQuickjump) */
 
-int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m) {
+int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
   AIBLD *o;
   int loss, cnt, i;
   float f;
@@ -2669,8 +2687,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m) {
         cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_SHARE, 0);
         if (ai_Chars[o->owner].kind == AICHAR_NETPLAYER || ai_Chars[o->owner].kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_AUFWIEGELN_MB_OPFER, o);
-          he_MessageBoxQuickjump(ai_Chars[o->owner].netId, -1, msg, 0, 0x5fb,
-                                 o->id, -1, 0, "");
+          amt_NoticeQuickjump(inPlace, ai_Chars[o->owner].netId, msg, 0x5fb, o->id);
         }
         txt_Format(msg, TXT_ZM_AUFWIEGELN_MB_NEUTRAL, o->owner, o);
         i = 0;
@@ -2678,7 +2695,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m) {
           if (ai_Chars[i].kind == AICHAR_NETPLAYER || ai_Chars[i].kind == AICHAR_PLAYER) {
             if (c->netId != ai_Chars[i].netId &&
                 ai_Chars[i].netId != ai_Chars[o->owner].netId)
-              he_ShowNews(ai_Chars[i].netId, -1, msg, 0, 0x5fd, "");
+              amt_Notice(inPlace, ai_Chars[i].netId, msg, 0, 0x5fd);
           }
         } while (++i < 768);
         if (c->kind == AICHAR_PLAYER) {
@@ -2698,8 +2715,9 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m) {
    loses the damage roll of c's skill, the opinion of both ways; 0x20: the same one-sided (only the office owners' opinion of c).
    Every power takes 8 money of c (cm_SendMoneyDelta), sets the power bit 0x10000000 of +0x1c8 and tells the news (texts
    0x166e .. 0x1685, the channels 0x5fb / 0x5fd / 0x5fe) to the other characters and, when the kind of c is 6, to c itself.
-   Returns -1 when the damage roll is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind. */
-int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
+   Returns -1 when the damage roll is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind. The
+   port's: the news by inPlace (amt_Notice) */
+int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
   float rf;
   int ret, n, dmg, i, j, ci, id, found;
   char kind;
@@ -2725,7 +2743,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
       if (rf > 0.3f) {
         if (t->kind == AICHAR_NETPLAYER || t->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_OPFER_FUNKTIONIERT);
-          he_ShowNews(t->netId, -1, msg, 0, 0x5fb, "");
+          amt_Notice(inPlace, t->netId, msg, 0, 0x5fb);
         }
         txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_NEUTRAL_FUNKTIONIERT, t->id,
                    t->id);
@@ -2733,7 +2751,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         do {
           if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != t->netId && ai_Chars[ci].netId != c->netId)
-            he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, "");
+            amt_Notice(inPlace, ai_Chars[ci].netId, msg, 0, 0x5fe);
         } while (++ci < 768);
         if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_TAETER_FUNKTIONIERT,
@@ -2744,7 +2762,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
       } else {
         if (t->kind == AICHAR_NETPLAYER || t->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_OPFER_FEHLSCHLAG);
-          he_ShowNews(t->netId, -1, msg, 0, 0x5fb, "");
+          amt_Notice(inPlace, t->netId, msg, 0, 0x5fb);
         }
         txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_NEUTRAL_FEHLSCHLAG, t->id,
                    t->id);
@@ -2752,7 +2770,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         do {
           if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != t->netId && ai_Chars[ci].netId != c->netId)
-            he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, "");
+            amt_Notice(inPlace, ai_Chars[ci].netId, msg, 0, 0x5fe);
         } while (++ci < 768);
         if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_TAETER_FEHLSCHLAG, t->id,
@@ -2782,7 +2800,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         do {
           if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != c->netId)
-            he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fd, "");
+            amt_Notice(inPlace, ai_Chars[ci].netId, msg, 0, 0x5fd);
         } while (++ci < 768);
         if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_STEINMETZ_MB_TAETER_FUNKTIONIERT,
@@ -2796,7 +2814,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
         do {
           if ((ai_Chars[ci].kind == AICHAR_NETPLAYER || ai_Chars[ci].kind == AICHAR_PLAYER) &&
               ai_Chars[ci].netId != c->netId)
-            he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fe, "");
+            amt_Notice(inPlace, ai_Chars[ci].netId, msg, 0, 0x5fe);
         } while (++ci < 768);
         if (c->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_STEINMETZ_MB_TAETER_FEHLSCHLAG,
@@ -2845,9 +2863,9 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
               }
             }
             if (found)
-              he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fb, "");
+              amt_Notice(inPlace, ai_Chars[ci].netId, msg, 0, 0x5fb);
             else
-              he_ShowNews(ai_Chars[ci].netId, -1, msg2, 0, 0x5fe, "");
+              amt_Notice(inPlace, ai_Chars[ci].netId, msg2, 0, 0x5fe);
           }
         } while (++ci < 768);
         if (c->kind == AICHAR_PLAYER) {
@@ -2875,9 +2893,9 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m) {
               }
             }
             if (found)
-              he_ShowNews(ai_Chars[ci].netId, -1, msg, 0, 0x5fb, "");
+              amt_Notice(inPlace, ai_Chars[ci].netId, msg, 0, 0x5fb);
             else
-              he_ShowNews(ai_Chars[ci].netId, -1, msg2, 0, 0x5fe, "");
+              amt_Notice(inPlace, ai_Chars[ci].netId, msg2, 0, 0x5fe);
           }
         } while (++ci < 768);
         if (c->kind == AICHAR_PLAYER) {

@@ -517,8 +517,7 @@ int ai_AccuseWindow(AICHAR *me, AICHAR *culprit) {
 }
 /* the port's: a computer's trial (the AI's asks below) is an event, so it goes from the computer's home machine; the
    accusation runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region), the
-   draws of the judge and the assessors with it. The faith's accusation (the office privileges, 3d.4) still runs on
-   the home machine alone, where this is the plain send */
+   faith's accusation since 3d.4 (aip.c ai_CheckLeisureAction), the draws of the judge and the assessors with them */
 static int ai_OpenTrialFromHome(AICHAR *me, AICHAR *target, int n, int byFaith) {
   int home = cm_HomeBegin(me);
   int r = ai_OpenTrial(me, target, n, byFaith);
@@ -709,9 +708,10 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
    to 6 offices (amt_KindColumn, amt_GetColumnOffices). ch himself gains 100 relation to me and, a player, the news
    0x1e0a (me's id, "_NACHRICHTEN_NEU_05"); every other holder of the column loses 20 and, a player, gets the news
    0x1e0b (me, ch, me; "_NACHRICHTEN_NEU_06"). Then me's flag 0x80000 (AICHAR.flags1cc, interrogated: the window
-   refuses a second one) is set */
+   refuses a second one) is set. The port's: the news by show (lc.h) */
 
-void ai_Interrogate(AICHAR *me, AICHAR *ch) {
+void ai_Interrogate(AICHAR *me, AICHAR *ch,
+                    int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   AMTREC offices[6];
   char text[0x200];
   char news[0x200];
@@ -729,7 +729,7 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch) {
       cm_SendRelations(me->netId, offices[i].owner, 100, 1);
       if (AICHAR_IS_HUMAN(ch->kind)) {
         txt_Format(text, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_1, me->id);
-        he_ShowNews(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_05");
+        show(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_05");
       }
     } else {
       holder = gm_FindChar(offices[i].owner);
@@ -739,7 +739,7 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch) {
       if (AICHAR_IS_HUMAN(holder->kind)) {
         txt_Format(news, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_2, me->id, ch->id,
                    me->id);
-        he_ShowNews(holder->netId, -1, news, 0, 0x5fb, "_NACHRICHTEN_NEU_06");
+        show(holder->netId, -1, news, 0, 0x5fb, "_NACHRICHTEN_NEU_06");
       }
     }
   }
@@ -751,7 +751,8 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch) {
    (0x60): ai_Interrogate, 0x10. A player who already did gets the message box txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks
    the character from the amount menu (mode 0xc00, the gypsyFilter classes, kind 6, the title txt_Ptrs[TXT_PA_EINFLUSS_ERZEUGEN_INFOZEILE_1]; none:
    2) and confirms in the window "privillegien\verhoer" (the text 0x1e09 with the character's id, its two buttons):
-   the first runs ai_Interrogate (0x91), the second or a right click closes it (2) */
+   the first runs ai_Interrogate (0x91), the second or a right click closes it (2). The port's (phase 3d.4): every
+   machine runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), so in place */
 
 int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
   AMOUNTCFG cfg;
@@ -770,7 +771,7 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
       return 0x60;
     if (ch->officeKind == 0)
       return 0x60;
-    ai_Interrogate(me, ch);
+    ai_Interrogate(me, ch, he_Notice);
     return 0x10;
   }
   ret = 2;
@@ -798,7 +799,7 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
   do {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
-        ai_Interrogate(me, ch);
+        ai_Interrogate(me, ch, he_ShowNews);
         ret = 0x91;
         sv_PopRequest = 1;
       } else if (d2_PointerObj == no) {
@@ -884,7 +885,9 @@ int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
    did gets the message box txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks the holder from the amount menu (mode 0xc00,
    the gypsyFilter classes, kind 6, the title txt_Ptrs[TXT_PA_AMTSRAUSWURF_INFOZEILE]; none: 2, no office record: 0x40) and confirms in
    the window "privillegien\verhoer" (the text 0x1e0f with the holder's id): the first button, when me can pay 8
-   (sv_CheckMoney), dismisses him and waits for the flag's slot (0x91); the second or a right click closes it (2) */
+   (sv_CheckMoney), dismisses him and waits for the flag's slot (0x91); the second or a right click closes it (2).
+   The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   ai_ExecuteUseOffice), its sends in place, its news by he_Notice */
 
 int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   AICHAR *ch;
@@ -917,7 +920,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
       txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id,
                  ch->sex == 0 ? TXT_AEMTER_MAENNLICH
                               : ch->officeKind + TXT_AEMTER_WEIBLICH);
-      he_ShowNews(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_07");
+      he_Notice(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_07");
     }
     return 0x10;
   }
@@ -993,7 +996,8 @@ int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
    0xc00, the gypsyFilter classes, kind 6, the caption txt_Ptrs[TXT_PA_STADTRAT_EINFLUSS_INFOZEILE]; none: 2) and confirms in the window
    "privillegien\verhoer" (the text 0x1e17 with the holder's id and the price 4): the first button, when me can
    pay 4 (sv_CheckMoney), sends the message and waits for its slot (0x91); the second or a right click closes it
-   (2) */
+   (2). The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   ai_ExecuteUseOffice), so its message, an event, goes from me's home machine */
 
 int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   AICHAR *ch;
@@ -1004,6 +1008,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   int no;
   int slot;
   int ret;
+  int home;
 
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
@@ -1015,7 +1020,9 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
       return 0x60;
     if (ch->officeKind == 0)
       return 0x60;
+    home = cm_HomeBegin(me);
     ai_SendInterrogationRefusal(me, ch, 1);
+    cm_HomeEnd(home);
     return 0x10;
   }
   ret = 2;
@@ -1059,7 +1066,8 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
 }
 /* 0x5cf020, the interrogation order's ask, variant 2 (ord_InterrogationOrder3, the callers push (c, m)): the twin
    of ai_InterrogationWindow1 with the message 0x45 of variant 2, the office list of kind 5, the caption
-   txt_Ptrs[TXT_PA_KIRCHE_EINFLUSS_INFOZEILE] and the text 0x1e1e (the holder's id, the price 4) */
+   txt_Ptrs[TXT_PA_KIRCHE_EINFLUSS_INFOZEILE] and the text 0x1e1e (the holder's id, the price 4); the port's as
+   ai_InterrogationWindow1's */
 
 int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   AICHAR *ch;
@@ -1070,6 +1078,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   int no;
   int slot;
   int ret;
+  int home;
 
   if (me->kind != AICHAR_PLAYER) {
     if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
@@ -1081,7 +1090,9 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
       return 0x60;
     if (ch->officeKind == 0)
       return 0x60;
+    home = cm_HomeBegin(me);
     ai_SendInterrogationRefusal(me, ch, 2);
+    cm_HomeEnd(home);
     return 0x10;
   }
   ret = 2;

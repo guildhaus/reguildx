@@ -40,6 +40,7 @@
 #include "evt.h"
 #include "f3gm.h"
 #include "he.h"
+#include "gv.h"
 #include "he_errand.h"
 #include "hmt.h"
 #include "hst.h"
@@ -447,8 +448,22 @@ static void ns_TimeRow(NSROW *r) {
 static const char *const ns_AiRngNames[AI_PARTS] = {"aiRng.round", "aiRng.chars", "aiRng.masters"};
 static const char *const ns_AiDrawsNames[AI_PARTS] = {"aiDraws.round", "aiDraws.chars", "aiDraws.masters"};
 
+/* the evidence pairs (ai_Evidence) as a set, the sum of each held pair's hash: a pair takes the first free slot, and
+   the machines' slots differed in a run whose pairs agreed (docs/zig-server.md, Open issues), so a hash of the array
+   would differ */
+static unsigned int ns_EvidenceSet(void) {
+  unsigned int sum = 0;
+  int i;
+
+  for (i = 0; i < (int)(sizeof(ai_Evidence) / sizeof(ai_Evidence[0])); i++)
+    if (ai_Evidence[i][0] != -1 || ai_Evidence[i][1] != -1)
+      sum += ns_Fnv32(ai_Evidence[i], sizeof(ai_Evidence[i]));
+  return sum;
+}
+
 static void ns_GlobRow(NSROW *r) {
   int k;
+  int laws[GV_DECISIONS];
 
   /* the id counters: every machine counts the ids alike (B2, src/zig/sim/README.md), so an id one machine makes
      alone shows here */
@@ -492,6 +507,16 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "hstKeyFirst", hst_KeyFirst);
   ns_Int(r, "hstKeyLast", hst_KeyLast);
   ns_Int(r, "hstKeyNext", hst_KeyNext);
+  /* the laws (gv_Decisions' current values: cm.c's message 0x46, applied in place by the office privileges since
+     phase 3d.4), the crime records and the evidence pairs (cm.c's messages, the crimes retired in place since 3d.4) */
+  for (k = 0; k < GV_DECISIONS; k++) {
+    AIDEC rec;
+
+    laws[k] = gv_GetTableRecord(k, &rec) ? rec.cur : 0;
+  }
+  ns_Ints(r, "laws", laws, GV_DECISIONS);
+  ns_Hex(r, "crimes", ns_Fnv32(ai_Crimes, sizeof(ai_Crimes)));
+  ns_Hex(r, "evidence", ns_EvidenceSet());
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,

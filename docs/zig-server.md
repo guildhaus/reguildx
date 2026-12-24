@@ -1061,6 +1061,67 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
   4. offices and laws (amt_ApplyForOffice with the group checked in place; am_law.c; 0x27 UseAmt, the office
      privileges of aip.c's leisure table (ord.c's privilege orders, trialwin.c ai_FaithAccusationWindow);
      amt_ExecutePriceMessage, ShareMessage, MayorPowerMessage with an in-place parameter, their news by amt_Notice*);
+
+     The fix before 3d.4 (2026-12-24), from the Open issues of 3d.3:
+     - **The AI's study to the chosen child** (the original's, fixed): amr_b.c ai_ExecuteStudy sends the study (0x5f)
+       and sets the offered flag on the child its decide chose (s1->ref), as the players' window (trialwin.c
+       ai_UniversityWindow) does; the original looked up netId 0 (0x4a1665: `push 0; call gm_FindChar`), which no
+       character has, so a computer's child never studied.
+
+     Done (2026-12-24):
+     - **Moved** (aishared.zig `execStep`, `.offices`): 0x0a Amtsbewerbung, 0x27 UseAmt, 0x36 Preismanipulation,
+       0x37 Zunftaufstand and 0x38 the guild house's third power (amr_b.c ai_ExecuteApplyForOffice,
+       ai_ExecuteUseOffice, ai_ExecutePriceManipulation, ai_ExecuteGuildRiot, ai_ExecuteGuildLevel3). 0x37, which the
+       plan put with crime (6.), is the guild house's second power, its execute amt_ExecuteShareMessage alone: it moved
+       here with its two siblings.
+     - **Their reach, applied in place:** the application's group (0x44 with its checks, held and checked whole at
+       the group's end); 0x27's privileges through aip.c ai_CheckLeisureAction and ord.c's orders into the windows'
+       AI branches (lcamt.c, trialwin.c): the office messages (0x45: the dismissals, the miracle's office), the laws
+       (0x46 gv_OnDecisionValue), the seat swap (0x5c), the relations, the money, the goods (0x10), the field blocks
+       and flags, the crimes retired by the penance (gv_RetireCrimesOf, now with a `tell` callback: the AI's
+       ai_NoticeEvidenceVoid, the windows' and the indulgence's ai_ShowEvidenceVoidNews); the guild house's powers
+       (amt_ExecutePriceMessage, amt_ExecuteShareMessage, amt_ExecuteMayorPowerMessage, by `inPlace` 1: their goods,
+       relations, money, fields and office messages). Their draws (the hatred's, the conversion's, the miracle's, the
+       embezzled sum, the price's shuffle) come from the character pass's stream.
+     - **News:** he_Notice / he_NoticeQuickjump to the told player from the AI's branches (the hatred, the hearing,
+       the peace, the dismissal, the expulsion, lcamt.c ai_Miracle and trialwin.c ai_Interrogate by a `show`
+       parameter, as 3d.2's gypsy) and from the guild house's powers (amt.c amt_Notice, amt_NoticeQuickjump by
+       `inPlace`); the players' windows keep he_ShowNews / he_MessageBoxQuickjump.
+     - **Sent from home** (decision 3 (a)): the counter-espionage's SetHE and its long message, the interrogation
+       windows' refusal (HE_ERPRESSUNG, flag 2) and the expulsion's estate and death (gm_InheritEstate, 0x21 with its
+       grave orders and news) inside cm_HomeBegin / cm_HomeEnd; the faith's accusation opens its trial through
+       trialwin.c ai_OpenTrialFromHome (3d.2's).
+     - **Not moved:** the elections and the council stay with the cutscene's host (3g / phase 5): the application and
+       the office messages change amt_Table_tbl, in the total since 3c, which the council reads later. am_law.c's
+       decides run in the choice (shared since 3c); only the 0x46 handler writes a law. The buildings' powers of an
+       office (0x2e, 0x31, 0x39, 0x3c) are 3d.5's.
+     - **netsum:** the laws (gv_Decisions' current values), the crime records (ai_Crimes) and the evidence pairs
+       (ai_Evidence, as a set: Open issues) into the global row's total.
+
+     Runs:
+     - The default check (2900 minutes, twice): the logs agree, no desync, the server relayed every message, scripts
+       97/97 and 49/49, no detector line. Executed on both machines alike: 0x0a 23, 0x27 24 times; the character pass
+       applied in place on each 0x44 23, 0x45 18, 0x46 3 times. 0x27's privileges seen: the dismissal ask 0x12, the
+       laws 0x13 / 0x14, the counter-espionage 0x1d, the embezzlement 0x21, the hearing 0x27, the conversion 0x29,
+       the interrogation 0x31. 0x36 to 0x38 are not chosen (a guild house of level 2 or 3).
+     - Of five earlier default runs, one showed a desync of one minute (year 1 07:02, the harvest errand 0x28's stage
+       and end, agreeing again at 07:03); the four others and the experiments agreed. Not seen again; the harvest is
+       outside this step's reach (Open issues).
+     - Local experiments, not kept (900 to 2900 minutes): computers given the office each privilege needs and forced
+       into the rest of 0x27's privileges (the bewitching 0x1c, the seat swap 0x24 with its 0x5c, the hatred 0x25,
+       the expulsion 0x28, the peace 0x2a, the penance 0x2b, the faith's accusation 0x2c, the miracle 0x2d, the
+       dismissal 0x32, the interrogation windows 0x35 / 0x37) and a town mayor into 0x36, 0x37 and 0x38 (args set,
+       the decides need a guild house of level 2 or 3): every execute ran on both machines, home on one, the logs
+       agreed, no detector line.
+     - `--solo --record` (sp.txt, 1500 minutes, through a day end; 0x0a 10, 0x27 10) and its replay: the logs agree
+       (1523 minutes).
+
+     No test player line: the privileges need a computer in an office (the OFFICE setup gives the player one) and the
+     guild house's powers its level; their reach is the experiments'.
+
+     Player-visible: a computer's office privileges, application and guild house powers take effect at once on every
+     machine instead of a turn later; their news come to the told player as before (now from every machine's same
+     point); computers' children study at the university.
   5. buildings and money (build, upgrade, repair, credit, rooms, the guild house, the master builder; the groups that
      hold an event stay one group sent from home: a payment in place and its event sent would lose the group's
      all-or-nothing);
@@ -1300,14 +1361,19 @@ history. Each names where it is and the phase that resolves it.
   one can bring an action.
   3d.2: 0x2c, the accusation (a 0x2d visit), 0x44, 0x46 and 0x47 are not chosen in the scripted run; a local
   experiment ran 0x44, 0x47, 0x2c and 0x45 (not 0x46's play nor a trial).
-  3d.3: 0x34, 0x3a and 0x3b are not chosen in the scripted run; a local experiment ran 0x34 and 0x3a (0x3b's execute
-  does nothing: above).
-- **The AI's study goes to netId 0** (the original's, found in 3d.3): amr_b.c ai_ExecuteStudy (0x4a1665: `push 0;
-  call gm_FindChar`) sends the study and sets the offered flag on the character whose netId is 0, not on the child its
-  decide chose (s1->ref, which the players' window ai_UniversityWindow sends to); no game has that netId, so the
-  execute returns 0 and a computer never sends a child to the university (the choice can pick it again). Alike on
-  every machine. Options: (a) the chosen child, as the window (computers' children then study, their parents pay the
-  course's AP); (b) keep it.
+  3d.3: 0x34, 0x3a and 0x3b are not chosen in the scripted run; a local experiment ran 0x34 and 0x3a. 0x3b runs since
+  its fix before 3d.4 (9 times in a 900-minute run, the study event from the home machine alone).
+  3d.4: 0x36, 0x37, 0x38 and ten of 0x27's privileges are not chosen in the scripted run; local experiments ran them
+  all (3d.4's runs).
+- **The evidence pairs' slots** (3d.4): with ai_Evidence hashed as an array the total differed at year 1 06:01 while
+  the pairs agreed: the same pairs in other slots. netsum hashes them as a set. A scan that takes the first pair it
+  finds could then pick another on each machine; phase 4 (the crimes' events) makes the slots shared.
+- **A harvest errand's minute apart** (3d.4): one default run of seven showed the errand 0x28 (HE_ERNTEN) at stage
+  -1 on one machine and 2 on the other for one minute (year 1 07:02), agreeing again after. Not reproduced.
+- **Original bugs kept, seen in 3d.4:** the expulsion's news goes to the building owner's record id, not its netId
+  (lcamt.c ai_ExpelWorker's AI branch); ai_ExecuteApplyForOffice counts amt_ApplyForOffice's failure (-1) as done;
+  the dismissal's news names the office only for a woman (trialwin.c ai_DismissalHandler); the interrogation
+  windows' AI branch neither pays its 4 nor sets its flag.
 - **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
   ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it

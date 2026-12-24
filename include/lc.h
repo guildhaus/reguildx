@@ -431,9 +431,10 @@ struct AICHAR;
 struct ORDMSG;
 int ai_HatredWindow(struct AICHAR *me,
                     struct ORDMSG *m); /* 0x5cb4f0, the hatred order's ask */
-void ai_Interrogate(
-    struct AICHAR *me,
-    struct AICHAR *ch); /* 0x5ce4b0, carries out the interrogation */
+/* 0x5ce4b0, carries out the interrogation. The port's: show is he_ShowNews from the player's window, he.h he_Notice
+   from the AI's branch, which every machine runs */
+void ai_Interrogate(struct AICHAR *me, struct AICHAR *ch,
+                    int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
 int ai_InterrogationWindow(
     struct AICHAR *me,
     struct ORDMSG *m); /* 0x5ce610, the interrogation order's ask */
