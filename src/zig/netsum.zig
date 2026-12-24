@@ -5,11 +5,12 @@
 //! it drives the hashes (the summary line, one per game minute) and the detail file (the values that changed). The
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
-//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= off= plr= glob= pos= party= evt= mkt= fight=
-//! loc= rnd= srnd= nchars= nbld= nevt= nevt1= nfight=" (the total without evt and fight, Table.inTotal). A detail
-//! line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element as
-//! name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry no
-//! longer in use. The key is the entry's index, an event's id (evt: the records' slots differ between machines).
+//! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt= mkt=
+//! fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nevt1= nfight=" (the total without evt and fight, Table.inTotal).
+//! A detail line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element
+//! as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry
+//! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt: the records' slots
+//! differ between machines).
 
 const std = @import("std");
 const Writer = std.Io.Writer;
@@ -129,6 +130,10 @@ pub const Table = enum(u8) {
     time,
     chars,
     bld,
+    /// the objects the characters' inventories and the buildings' lists hold, by objId: each one's fields and its
+    /// place (its container, the object holding it, the next of its list), which the containers' first objects and
+    /// these links make the lists' structure and order
+    obj,
     off,
     plr,
     glob,
@@ -151,6 +156,7 @@ pub const Table = enum(u8) {
             .time => "time",
             .chars => "c",
             .bld => "b",
+            .obj => "obj",
             .off => "o",
             .plr => "p",
             .glob => "g",
@@ -165,7 +171,7 @@ pub const Table = enum(u8) {
     /// the field that names what an entry is, shown with it where it differs (an event's kind, a market record's goods)
     pub fn labelField(t: Table) ?[]const u8 {
         return switch (t) {
-            .evt => "kind",
+            .obj, .evt => "kind",
             .mkt => "item",
             else => null,
         };
@@ -258,10 +264,11 @@ pub fn formatWhen(buf: *[32]u8, year: i32, hour: u32, minute: i32) []const u8 {
 pub fn writeSummary(w: *Writer, when: []const u8, s: *const Sums, rnd: u32, srnd: u32) Writer.Error!void {
     try w.print("{s} total={x:0>16}", .{ when, s.total() });
     for (part_names, s.part) |name, p| try w.print(" {s}={x:0>16}", .{ name, p });
-    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d} nevt={d} nevt1={d} nfight={d}\n", .{
-        s.local,                          rnd,                              srnd,
-        s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],   s.used[@backingInt(Table.evt)],
-        s.apart[@backingInt(Table.evt)],  s.used[@backingInt(Table.fight)],
+    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d} nobj={d} nevt={d} nevt1={d}" ++
+        " nfight={d}\n", .{
+        s.local,                          rnd,                             srnd,
+        s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],  s.used[@backingInt(Table.obj)],
+        s.used[@backingInt(Table.evt)],   s.apart[@backingInt(Table.evt)], s.used[@backingInt(Table.fight)],
     });
 }
 
@@ -649,12 +656,13 @@ test "a summary line reads back as its sums" {
     try testing.expectEqualStrings(when, sw.when);
     var pos: usize = 0;
     const Want = struct { []const u8, u64, u8 }; // key, value, its hex digits (0: decimal)
-    var want: [table_count + 9]Want = undefined;
+    var want: [table_count + 10]Want = undefined;
     want[0] = .{ "total", s.total(), 16 };
     for (part_names, s.part, 1..) |name, p, k| want[k] = .{ name, p, 16 };
     want[table_count + 1 ..].* = .{
-        .{ "loc", s.local, 16 }, .{ "rnd", 0x12, 8 }, .{ "srnd", 0xabcdef01, 8 }, .{ "nchars", 2, 0 }, .{ "nbld", 1, 0 },
-        .{ "nevt", 0, 0 },       .{ "nevt1", 0, 0 },  .{ "nfight", 0, 0 },
+        .{ "loc", s.local, 16 }, .{ "rnd", 0x12, 8 }, .{ "srnd", 0xabcdef01, 8 }, .{ "nchars", 2, 0 },
+        .{ "nbld", 1, 0 },       .{ "nobj", 0, 0 },   .{ "nevt", 0, 0 },          .{ "nevt1", 0, 0 },
+        .{ "nfight", 0, 0 },
     };
     for (want) |e| {
         const f = nextField(sw.rest, &pos).?;
@@ -731,6 +739,30 @@ test "evtWordOffset names a word's place in the record" {
     try testing.expectEqual(@as(?u32, 0x90), evtWordOffset("ids[1]"));
     try testing.expectEqual(@as(?u32, null), evtWordOffset("stage"));
     try testing.expectEqual(@as(?u32, null), evtWordOffset("mood[1]"));
+}
+
+test "the objects are in the total, named by objId and kind" {
+    var r: Row = .{};
+    r.int("objId", 5001);
+    r.uint("kind", 12);
+    r.hex("flags13", 0x20);
+    var a: Sums = .{};
+    const b: Sums = .{};
+    a.add(.obj, 5001, &r);
+    try testing.expect(b.total() != a.total());
+    try testing.expectEqual(@as(u32, 1), a.used[@backingInt(Table.obj)]);
+    var c: Sums = .{};
+    c.add(.obj, 5002, &r);
+    try testing.expect(c.total() != a.total());
+    try testing.expectEqualStrings("kind", Table.obj.labelField().?);
+    var prev: Prev = .{};
+    var buf: [512]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    try writeDetail(&w, "year 1 08:00", .obj, 5001, &r, &prev);
+    r.v[2] = 0;
+    try writeDetail(&w, "year 1 08:01", .obj, 5001, &r, &prev);
+    try testing.expectEqualStrings("year 1 08:00 obj 5001 objId=5001 kind=12 flags13=0x20\n" ++
+        "year 1 08:01 obj 5001 flags13=0x0\n", w.buffered());
 }
 
 test "the positions are in the total" {

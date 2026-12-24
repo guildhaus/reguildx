@@ -561,7 +561,8 @@ void he_AllocObjectUpgrade(AIJOB *e) {
    to the player character; an owner of the kind 6 (a player character) gets the news 0x606 (0x60b when the
    building's master is a kind 1 character with AI_WORK_ORDER_ACTIVE and notify is set): the text 0x1c2b with the
    quick jump to "ob_<NAME>" of the good while the object is still in the building (not a 0xfd), else 0x1c2d;
-   the object gets the bits 0xa0. Then the sys message 4 (the building, the object's id) and the event is freed */
+   the object gets the bits 0xa0 (the port's: this machine's upgrade mark, init_MarkUpgrade). Then the sys message
+   4 (the building, the object's id) and the event is freed */
 void he_RunObjectUpgrade(AIJOB *e) {
   AIJOB *s = e;
   AIOBJ *p, *q;
@@ -651,7 +652,8 @@ void he_RunObjectUpgrade(AIJOB *e) {
         he_MessageBoxQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid,
                                b->id, -1, 0, "_NACHRICHTEN_HS_54");
       }
-      p->flags13 |= 0xa0;
+      /* the port's: the effect's mark is this machine's display state, not the shared object's flags13 */
+      init_MarkUpgrade(p->objId);
     }
     {
       HESOLDMSG m;

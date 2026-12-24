@@ -2,16 +2,16 @@
 //! `zig build netsum-diff -- [--local] [--events] [--max N] <netsum-p0.log> <netsum-p1.log> ...`
 //!
 //! The logs are matched minute by minute ("year <y> <hh>:<mm>"). The first minute whose total differs is reported
-//! with the parts that differ (time, chars, bld, off, plr, glob, pos, party, mkt), or the first whose fight differs
-//! where both machines run one (fight, not in the total: nfight above 0 in both). The events (evt) are not in the
-//! total yet (src/zig/netsum.zig Table.evt): the first minute they differ is reported, --events judges them as if they
-//! were. Where a log has its .detail
-//! file next to it, both states are rebuilt up to that minute from the field changes and the entries and fields that
-//! differ are listed: "c 17" a character (ai_Chars index), "b 5" a building, "o" an office, "p" a player record, "g"
-//! the id counters, "pos 3" a body in the town, "party 2" a scene party record, "e 1234 kind=0xf" an event by its id
-//! with its kind (a word of its arrays with its place in AIJOB: "tail[3] +0xb8"), "m 87" a market's goods record
-//! (its block times 86, then the record + 1), "f 0" the fight's simulation and "f 1" .. "f 32" its fighters' copies
-//! (only where both machines have them).
+//! with the parts that differ (time, chars, bld, obj, off, plr, glob, pos, party, mkt), or the first whose fight
+//! differs where both machines run one (fight, not in the total: nfight above 0 in both). The events (evt) are not in
+//! the total yet (src/zig/netsum.zig Table.evt): the first minute they differ is reported, --events judges them as if
+//! they were. Where a log has its .detail file next to it, both states are rebuilt up to that minute from the field
+//! changes and the entries and fields that differ are listed: "c 17" a character (ai_Chars index), "b 5" a building,
+//! "obj 5001 kind=12" an object by its objId with its kind (its fields, its container inBld / inChr, the object
+//! holding it, the next of its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the
+//! town, "party 2" a scene party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its arrays
+//! with its place in AIJOB: "tail[3] +0xb8"), "m 87" a market's goods record (its block times 86, then the record
+//! + 1), "f 0" the fight's simulation and "f 1" .. "f 32" its fighters' copies (only where both machines have them).
 //! Local fields (written ~name: the AI decisions of the owning machine, presentation) may differ by design; they
 //! are counted, and listed with --local. An entry whose fields are all local (a one-machine event) is local too.
 //!
@@ -726,6 +726,39 @@ test "an event is named by its id and kind, a word by its place; a one-machine e
     var w: Io.Writer = .fixed(&buf);
     for (diffs) |d| if (counts(d, .{ .events = true })) try printDiff(&w, d);
     try t.expectEqualStrings("  e 40 kind=0xf tail[3] +0xb8: 7 / 8\n  m 87 item=12 price: 1.5 / 2\n", w.buffered());
+}
+
+test "an object is named by its objId and kind, its field and its place in its list" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const d0 =
+        \\year 1 08:00 obj 5001 objId=5001 kind=29 inBld=53 inChr=-1 parent=-1 next=5002 flags13=0x0 job24=-1
+        \\year 1 08:00 obj 5002 objId=5002 kind=12 inBld=53 inChr=-1 parent=-1 next=-1 flags13=0x0
+        \\year 1 08:01 obj 5001 next=-1 flags13=0x40 job24=77
+        \\year 1 08:01 obj 5002 inBld=8
+    ;
+    const d1 =
+        \\year 1 08:00 obj 5001 objId=5001 kind=29 inBld=53 inChr=-1 parent=-1 next=5002 flags13=0x0 job24=-1
+        \\year 1 08:00 obj 5002 objId=5002 kind=12 inBld=53 inChr=-1 parent=-1 next=-1 flags13=0x0
+        \\year 1 08:01 obj 5001 next=-1 job24=77
+        \\year 1 08:01 obj 5002 inBld=8
+    ;
+    const minutes = try parseLog(arena,
+        \\year 1 08:00 total=a obj=1
+        \\year 1 08:01 total=b obj=2
+    );
+    const first = (try firstCounting(arena, &.{ d0, d1 }, minutes, .{ .ignore = &.{"budget"} })).?;
+    try t.expectEqualStrings("year 1 08:01", first.when);
+    try t.expectEqual(@as(usize, 1), first.diffs.len);
+    var buf: [256]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    try printDiff(&w, first.diffs[0]);
+    try t.expectEqualStrings("  obj 5001 kind=29 flags13: 0x40 / 0x0\n", w.buffered());
+    const until = whenKey("year 1 08:01").?;
+    const diffs = try diffStates(arena, try replay(arena, d0, until), try replay(arena, d1, until));
+    try t.expectEqual(@as(usize, 1), diffs.len);
+    try t.expect(counts(diffs[0], .{}) and !counts(diffs[0], .{ .ignore = &.{"obj"} }));
 }
 
 test "the events are reported, judged only with --events" {

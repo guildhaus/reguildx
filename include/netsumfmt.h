@@ -38,6 +38,7 @@ enum {
   NS_T_TIME,
   NS_T_CHARS,
   NS_T_BLD,
+  NS_T_OBJ,
   NS_T_OFF,
   NS_T_PLR,
   NS_T_GLOB,

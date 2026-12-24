@@ -2618,6 +2618,10 @@ typedef char declpad_sizeHESPYREPORT[sizeof(HESPYREPORT) == 0x1c ? 1 : -1];
    rows of the feast window (lcdom.c ai_FeastWindow); the least musicians are none, which a home without its music
    room gets (amr.c ai_EvalFest prices both by AI_FEAST_PICKS - 1 less the pick) */
 #define AI_FEAST_PICKS 6
+/* the original's upgrade mark in AIOBJ.flags13 of an object other than a cart (he_RunObjectUpgrade set it, the room's
+   scene played the upgrade effect and cleared it, init_SyncSceneObjects); the port's: kept by this machine's screen
+   (f3init.h init_MarkUpgrade), only the saves hold it in flags13 still (ls.c) */
+#define AI_OBJ_UPGRADE_MARK 0xa0
 typedef struct
     AIOBJ { /* 0x43 bytes, an object (table behind ai_Objects): carts, stores, the
                goods in a store, a workshop's level object; what gm_Query finds */
@@ -2634,7 +2638,8 @@ typedef struct
   unsigned char
       fill; /* 0x12, how full the cart is in percent (msg.n = 100 - fill; below 0x21 a cart is free for a load, ai_MeisterTrade / ai_UnloadCarts) */
   signed char
-      flags13; /* 0x13, flags: 0x20 (the guard patrol 0xa6 skips such a cart), 0xa0 set on a sold object (he_RunObjectUpgrade) */
+      flags13; /* 0x13, flags: of a cart 0x20 (under repair: the guard patrol 0xa6 skips such a cart) and 0x40
+                  (on a transport); of another object the original's 0xa0 (AI_OBJ_UPGRADE_MARK) */
   struct AIOBJ *
       list; /* 0x14, the head of the objects it holds (AIOBJ.next chains them); of the alchemist's
                object the item ids it points to (ahm_CreateAlchemist removes the first until none is left) */

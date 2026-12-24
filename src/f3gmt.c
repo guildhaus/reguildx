@@ -347,6 +347,8 @@ void gm_ClearBuildings(void) {
 
 void gm_ClearObjects(void) {
   int i;
+
+  init_ClearUpgradeMarks(); /* the port's: the screen's marks go with the objects (the original's were in them) */
   AIOBJ **list;
   AIBLD *b;
   AIOBJ *o;

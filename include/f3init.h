@@ -67,6 +67,11 @@ char init_TextureSetHook(struct D3OBJECT *o);                    /* 0x512e40 */
 char init_BuildingTextureSetHook(struct D3OBJECT *o, void *ctx); /* 0x512e80 */
 void init_SetCharacterAnimations(struct AIBLD *b);               /* 0x512f30 */
 void init_ShowBuildingScene(struct AIBLD *b, int slot);          /* 0x513050 */
+/* the port's: this machine's marks of the objects whose upgrade effect plays when it next shows their room
+   (init_SyncSceneObjects; the original's AIOBJ.flags13 bits AI_OBJ_UPGRADE_MARK) */
+void init_MarkUpgrade(int objId);
+int init_UpgradeMarked(int objId);
+void init_ClearUpgradeMarks(void);
 void init_FinishBuildingScene(struct AIBLD *b, struct AIOBJ *o); /* 0x513400 */
 struct D3FLMAP;
 void init_SetDetailLevel(struct D3FLMAP *s, char f); /* 0x513590 */

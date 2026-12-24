@@ -3423,6 +3423,51 @@ int init_SceneSlot(int key) {
 }
 
 extern unsigned char init_TextureSet; /* 0x6f1c24 */
+
+/* the port's: the objects whose upgrade effect waits until this machine shows their room, by objId (never reused).
+   The original kept the mark as the bits AI_OBJ_UPGRADE_MARK of AIOBJ.flags13: the sale event set them on the one
+   machine that ran it, the screen cleared them on the machine that showed the room, so a shared field differed
+   between the machines. A full table drops its oldest mark (that effect is not played) */
+#define INIT_UPGRADE_MARKS 64
+
+static int init_UpgradeMarks[INIT_UPGRADE_MARKS];
+static int init_NUpgradeMarks;
+
+static int init_FindUpgradeMark(int objId) {
+  int i;
+
+  for (i = 0; i < init_NUpgradeMarks; i++)
+    if (init_UpgradeMarks[i] == objId)
+      return i;
+  return -1;
+}
+
+void init_MarkUpgrade(int objId) {
+  if (init_FindUpgradeMark(objId) >= 0)
+    return;
+  if (init_NUpgradeMarks == INIT_UPGRADE_MARKS) {
+    memmove(init_UpgradeMarks, init_UpgradeMarks + 1, sizeof(init_UpgradeMarks) - sizeof(init_UpgradeMarks[0]));
+    init_NUpgradeMarks--;
+  }
+  init_UpgradeMarks[init_NUpgradeMarks++] = objId;
+}
+
+int init_UpgradeMarked(int objId) { return init_FindUpgradeMark(objId) >= 0; }
+
+/* removes the object's mark; nonzero when it had one */
+static int init_TakeUpgradeMark(int objId) {
+  int i = init_FindUpgradeMark(objId);
+
+  if (i < 0)
+    return 0;
+  memmove(init_UpgradeMarks + i, init_UpgradeMarks + i + 1,
+          (size_t)(init_NUpgradeMarks - i - 1) * sizeof(init_UpgradeMarks[0]));
+  init_NUpgradeMarks--;
+  return 1;
+}
+
+void init_ClearUpgradeMarks(void) { init_NUpgradeMarks = 0; }
+
 /* 0x511f20, a scene callback of the object o (a function start Ghidra missed, registered with 0x438e60 (0x1e0) by
    0x513050; base is the object list of the scene: the scene object's +0x14, else the scene building's list): links an
    object of the object prototypes (kind byte +0x4b = 1) with its instance record and shows / hides it.
@@ -3433,7 +3478,8 @@ extern unsigned char init_TextureSet; /* 0x6f1c24 */
    A class 2 / 0x21 / 6 object takes its instance from the scene building (gm_Query 2, 6), its mask 1 when the player
    may use it (gm_PermissionBits 0x4000); an object without an instance is hidden (classes 0x1d / 0x21 excepted).
    An instance flagged 0xa0 (+0x13) gets the effect "Effekte/upgrade2.esc" at its bounding sphere once (the flags are
-   cleared). The objects named "no_*" are hidden when the prototype after the prefix has an instance, "pfl_*" /
+   cleared; the port's: an instance with an upgrade mark, init_MarkUpgrade, the mark taken).
+   The objects named "no_*" are hidden when the prototype after the prefix has an instance, "pfl_*" /
    "vg_*" select the texture set init_TextureSet. */
 void init_SyncSceneObjects(D3OBJECT *o) {
   AIOBJ *base; /* the object list of the scene */
@@ -3551,7 +3597,7 @@ void init_SyncSceneObjects(D3OBJECT *o) {
       if (o->type != 1)
         d3if_ShowTree(o, 0);
     }
-    if (rec != 0 && (rec->flags13 & 0xa0) != 0) {
+    if (rec != 0 && init_TakeUpgradeMark(rec->objId)) {
       D3VECTOR4 center;
       float radius;
 
@@ -3567,7 +3613,6 @@ void init_SyncSceneObjects(D3OBJECT *o) {
           evt_RunScriptArgs(sc, 6, (int)center.v.x, (int)center.v.y, (int)center.v.z,
                             (int)radius, fx, o);
       }
-      rec->flags13 &= 0x5f;
     }
   }
   if (strncmp(o->name, "no_", 3) == 0) {

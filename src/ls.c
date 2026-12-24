@@ -387,10 +387,15 @@ int ls_RelinkScene(VFSFILE *f) {
 }
 /* 0x519bf0, the object list ai_Objects (0x5008 records of 0x43 bytes; the used ones have a nonzero first word): the count, then each used record in pieces (2, 4, 4, 4, 4, 1, 1 bytes and 0x1f bytes at +0x1c) */
 
+/* the port's: an object's upgrade mark (the screen's, f3init.h init_MarkUpgrade) is saved in flags13 as the original
+   kept it there, so the saves of either read alike */
+static int ls_UpgradeMarkable(const AIOBJ *o) { return ai_Goods != 0 && ai_Goods[o->id].type != AI_GOODS_CART; }
+
 int ls_WriteObjects(VFSFILE *f) {
   int n = 0;
   int i;
   AIOBJ *o;
+  signed char flags13;
 
   for (i = 0; i < 0x5008; i++) {
     if (ai_Objects[i].id != 0)
@@ -406,7 +411,10 @@ int ls_WriteObjects(VFSFILE *f) {
       LS_W(&o->holderId, 4)
       LS_W(&o->count, 4)
       LS_W(&o->fill, 1)
-      LS_W(&o->flags13, 1)
+      flags13 = o->flags13;
+      if (ls_UpgradeMarkable(o) && init_UpgradeMarked(o->objId))
+        flags13 |= AI_OBJ_UPGRADE_MARK;
+      LS_W(&flags13, 1)
       LS_W(&o->cart.bldId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
     }
   }
@@ -1441,11 +1449,13 @@ int ls_LoadScene(VFSFILE *f) {
   d3if_SelectScene(saved, 0);
   return 1;
 }
-/* 0x51d3d0, reads the object list 0x7e3f34 (after 0x4fe830 cleared it): the count, then each record in the pieces of the writer 0x519bf0; the count is kept in 0x6f1bdc. Returns 1 */
+/* 0x51d3d0, reads the object list 0x7e3f34 (after 0x4fe830 cleared it): the count, then each record in the pieces of the writer 0x519bf0; the count is kept in 0x6f1bdc. Returns 1.
+   The port's: an upgrade mark in a record's flags13 goes to the screen's marks (init_MarkUpgrade), out of flags13 */
 
 int ls_ReadObjects(VFSFILE *f) {
   int n, i;
   char *r;
+  AIOBJ *o;
 
   gm_ClearObjects();
   LS_R(&n, 4)
@@ -1459,6 +1469,11 @@ int ls_ReadObjects(VFSFILE *f) {
     LS_R(r + 0x12, 1)
     LS_R(r + 0x13, 1)
     LS_R(r + 0x1c, 0x1f)
+    o = (AIOBJ *)r;
+    if (ls_UpgradeMarkable(o) && (o->flags13 & AI_OBJ_UPGRADE_MARK) != 0) {
+      o->flags13 &= ~AI_OBJ_UPGRADE_MARK;
+      init_MarkUpgrade(o->objId);
+    }
   }
   f3gm_ObjectCount = n;
   return 1;

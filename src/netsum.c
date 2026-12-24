@@ -2,13 +2,14 @@
    use and format. The first step towards deterministic lockstep (automated network play needs a pass / fail test):
    it shows where two machines' states part, without changing either.
 
-   What it covers: every entry of the characters (ai_Chars), the buildings (ai_lpBuildings) with the objects they
-   hold, the offices (amt_Table_tbl), the player records (gm_PlayerRecsArr), the clock and the id counters. Each
-   entry is read into a flat row of named 32-bit values (NSROW, include/netsumfmt.h: floats by their bits, pointers as
-   the id of what they point to, object lists as a hash with their count), never as raw memory: no pointers, no
-   padding, nothing that only one machine has (the selection, scene objects, the camera). The same rows drive the
-   hashes and the detail file, which names an entry and field that differ. The rows, the hashes and the lines' format
-   are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
+   What it covers: every entry of the characters (ai_Chars), the buildings (ai_lpBuildings), the objects their lists
+   hold (table obj, by objId: each object's fields and its place in its list), the offices (amt_Table_tbl), the
+   player records (gm_PlayerRecsArr), the clock and the id counters. Each entry is read into a flat row of named
+   32-bit values (NSROW, include/netsumfmt.h: floats by their bits, pointers as the id of what they point to), never
+   as raw memory: no pointers, no padding, nothing that only one machine has (the selection, scene objects, the
+   camera, the upgrade effect's marks). The same rows drive the hashes and the detail file, which names an entry and
+   field that differ. The rows, the hashes and the lines' format are the port's src/zig/netsum.zig; this file reads
+   the game's state into the rows and opens the files.
 
    The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
    scripts, where they stand and face (NS_POS_STEPS); in the town only (positions inside buildings are each
@@ -64,59 +65,139 @@ static unsigned int ns_BldId(const AIBLD *b) {
 
 static unsigned int ns_JobId(const AIJOB *j) { return j != 0 ? (unsigned int)j->id : 0xffffffffu; }
 
-/* an object list: its objects (and the objects they hold), in list order, as a hash and counts */
+/* ---- the objects ----------------------------------------------------------------------------------------------- */
+
+/* where the minute's walk found an ai_Objects record: the building or character whose list holds it (directly or
+   below other objects), the object that holds it and the next one of its list, by their ids (-1 none). With the
+   containers' first objects (objFirst, invFirst) these links are the lists' structure and order */
+typedef struct NSOBJPLACE {
+  int bld;
+  int chr;
+  int parent;
+  int next;
+} NSOBJPLACE;
+
+/* a container's list: its objects (and the objects they hold), the sum of their counts, the first one's id, and the
+   records it reaches that are outside ai_Objects or already reached (a broken list: the walk stops there) */
 typedef struct NSOBJSUM {
-  unsigned long long h;
   int objects;
-  int amount; /* the sum of their counts */
-  int nodes;  /* a guard against a broken (cyclic) list */
+  int amount;
+  int first;
+  int broken;
 } NSOBJSUM;
 
-#define NS_MAX_NODES 0x10000
+/* the depth of the holding objects the walk follows */
+#define NS_MAX_OBJ_DEPTH 16
 
-static void ns_ObjList(const AIOBJ *o, NSOBJSUM *s, int depth) {
-  for (; o != 0 && s->nodes < NS_MAX_NODES; o = o->next) {
-    s->nodes++;
+static NSOBJPLACE ns_ObjPlace[AI_MAX_OBJECTS];
+static unsigned char ns_ObjFound[AI_MAX_OBJECTS];
+/* the records found, sorted by objId for the obj table (their slots need not be alike on every machine) */
+static int ns_ObjSlots[AI_MAX_OBJECTS];
+static int ns_NObjs;
+static NSOBJSUM ns_BldObjs[AI_MAX_BUILDINGS];
+static NSOBJSUM ns_CharObjs[AI_MAX_CHARS];
+
+static int ns_ObjSlot(const AIOBJ *o) {
+  if (o < ai_Objects || o >= ai_Objects + AI_MAX_OBJECTS)
+    return -1;
+  return (int)(o - ai_Objects);
+}
+
+static void ns_WalkObjects(const AIOBJ *list, int bld, int chr, int parent, NSOBJSUM *s, int depth) {
+  const AIOBJ *o;
+  NSOBJPLACE *p;
+  int k;
+
+  for (o = list; o != 0; o = o->next) {
+    k = ns_ObjSlot(o);
+    if (k < 0 || ns_ObjFound[k]) {
+      s->broken++;
+      return;
+    }
+    ns_ObjFound[k] = 1;
+    ns_ObjSlots[ns_NObjs++] = k;
     s->objects++;
     s->amount += o->count;
-    s->h = ns_Mix(s->h, o->id);
-    s->h = ns_Mix(s->h, (unsigned int)o->objId);
-    s->h = ns_Mix(s->h, (unsigned int)o->ownerId);
-    s->h = ns_Mix(s->h, (unsigned int)o->holderId);
-    s->h = ns_Mix(s->h, (unsigned int)o->count);
-    s->h = ns_Mix(s->h, o->fill);
-    s->h = ns_Mix(s->h, (unsigned char)o->flags13);
-    if (ai_Goods != 0 && ai_Goods[o->id].type == AI_GOODS_CART) {
-      /* a cart: its data holds pointers (job24, route) and a selection bit (flags20) */
-      s->h = ns_Mix(s->h, (unsigned int)o->cart.bldId);
-      s->h = ns_Mix(s->h, ns_JobId(o->cart.job24));
-      s->h = ns_Mix(s->h, (unsigned char)o->cart.escort);
-      s->h = ns_Mix(s->h, (unsigned int)o->cart.routeIdx);
-      s->h = ns_Mix(s->h, o->cart.patrolLevel);
-      s->h = ns_Mix(s->h, o->cart.patrolWait);
-      s->h = ns_Mix(s->h, o->cart.patrolOn);
-    } else
-      s->h = ns_Mix(s->h, ns_Fnv32(o->kindData, sizeof(o->kindData)));
-    if (o->list != 0 && depth < 16) {
-      s->h = ns_Mix(s->h, 0x7b); /* '{': the children apart from the next ones */
-      ns_ObjList(o->list, s, depth + 1);
-      s->h = ns_Mix(s->h, 0x7d);
-    }
+    p = &ns_ObjPlace[k];
+    p->bld = bld;
+    p->chr = chr;
+    p->parent = parent;
+    p->next = o->next != 0 ? o->next->objId : -1;
+    if (o->list != 0 && depth < NS_MAX_OBJ_DEPTH)
+      ns_WalkObjects(o->list, bld, chr, o->objId, s, depth + 1);
   }
 }
 
-static void ns_PutObjects(NSROW *r, const char *hashName, const char *countName, const char *amountName,
-                          const AIOBJ *list) {
-  NSOBJSUM s;
+static void ns_WalkList(const AIOBJ *list, int bld, int chr, NSOBJSUM *s) {
+  s->objects = 0;
+  s->amount = 0;
+  s->first = list != 0 ? list->objId : -1;
+  s->broken = 0;
+  ns_WalkObjects(list, bld, chr, -1, s, 0);
+}
 
-  s.h = NS_FNV64_BASIS;
-  s.objects = 0;
-  s.amount = 0;
-  s.nodes = 0;
-  ns_ObjList(list, &s, 0);
-  ns_Hex(r, hashName, (unsigned int)(s.h ^ (s.h >> 32)));
-  ns_Int(r, countName, s.objects);
-  ns_Int(r, amountName, s.amount);
+static int ns_ObjOrder(const void *a, const void *b) {
+  int x = ai_Objects[*(const int *)a].objId, y = ai_Objects[*(const int *)b].objId;
+
+  return x < y ? -1 : x > y;
+}
+
+/* the objects the characters' inventories and the buildings' lists hold, the characters' first */
+static void ns_CollectObjects(void) {
+  int i;
+
+  ns_NObjs = 0;
+  if (ai_Objects == 0)
+    return;
+  memset(ns_ObjFound, 0, sizeof(ns_ObjFound));
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    if (ai_Chars[i].id != AI_NO_CHAR)
+      ns_WalkList(ai_Chars[i].inventory, -1, ai_Chars[i].id, &ns_CharObjs[i]);
+  for (i = 0; ai_lpBuildings != 0 && i < AI_MAX_BUILDINGS; i++)
+    if (ai_lpBuildings[i].type != 0)
+      ns_WalkList(ai_lpBuildings[i].objList, ai_lpBuildings[i].id, -1, &ns_BldObjs[i]);
+  qsort(ns_ObjSlots, ns_NObjs, sizeof(ns_ObjSlots[0]), ns_ObjOrder);
+}
+
+static void ns_PutList(NSROW *r, const char *first, const char *count, const char *amount, const char *broken,
+                       const NSOBJSUM *s) {
+  ns_Int(r, first, s->first);
+  ns_Int(r, count, s->objects);
+  ns_Int(r, amount, s->amount);
+  ns_Int(r, broken, s->broken);
+}
+
+/* the kind data's bytes as words, the last one padded: a difference names its word */
+#define NS_OBJ_DATA_WORDS ((int)((sizeof(((AIOBJ *)0)->kindData) + sizeof(int) - 1) / sizeof(int)))
+
+static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
+  int words[NS_OBJ_DATA_WORDS];
+
+  ns_Int(r, "objId", o->objId);
+  ns_Uint(r, "kind", o->id);
+  ns_Int(r, "inBld", p->bld);
+  ns_Int(r, "inChr", p->chr);
+  ns_Int(r, "parent", p->parent);
+  ns_Int(r, "next", p->next);
+  ns_Int(r, "owner", o->ownerId);
+  ns_Int(r, "holder", o->holderId);
+  ns_Int(r, "count", o->count);
+  ns_Uint(r, "fill", o->fill);
+  ns_Hex(r, "flags13", (unsigned char)o->flags13);
+  if (ai_Goods != 0 && ai_Goods[o->id].type == AI_GOODS_CART) {
+    /* a cart: its data holds pointers (job24, route) and a selection bit (flags20) */
+    ns_Int(r, "cartBld", o->cart.bldId);
+    ns_Int(r, "job24", (int)ns_JobId(o->cart.job24));
+    ns_Int(r, "escort", o->cart.escort);
+    ns_Int(r, "routeIdx", o->cart.routeIdx);
+    ns_Uint(r, "patrolLevel", o->cart.patrolLevel);
+    ns_Uint(r, "patrolWait", o->cart.patrolWait);
+    ns_Uint(r, "patrolOn", o->cart.patrolOn);
+  } else {
+    memset(words, 0, sizeof(words));
+    memcpy(words, o->kindData, sizeof(o->kindData));
+    ns_Ints(r, "data", words, NS_OBJ_DATA_WORDS);
+  }
 }
 
 /* ---- the entries ---------------------------------------------------------------------------------------------- */
@@ -172,7 +253,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "bld", (int)ns_BldId(c->bld));
   ns_Int(r, "bld2", (int)ns_BldId(c->bld2));
   ns_Int(r, "jobDays", c->jobDays);
-  ns_PutObjects(r, "inventory", "invObjects", "invAmount", c->inventory);
+  ns_PutList(r, "invFirst", "invObjects", "invAmount", "invBroken", &ns_CharObjs[c - ai_Chars]);
   ns_Uint(r, "jobKind", c->jobKind);
   ns_Int(r, "picture", c->picture);
   ns_Int(r, "v190", c->v190);
@@ -268,7 +349,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "workSet.budget", b->workSet.budget);
   ns_Int(r, "workSet.prod", b->workSet.prod);
   ns_Int(r, "workSet.target", b->workSet.target);
-  ns_PutObjects(r, "objects", "objCount", "objAmount", b->objList);
+  ns_PutList(r, "objFirst", "objCount", "objAmount", "objBroken", &ns_BldObjs[b - ai_lpBuildings]);
   /* local: the panel's room and production scroll position, the chimney smoke effect */
   ns_Local(r, 1);
   ns_Uint(r, "mainRoom", b->mainRoom);
@@ -717,6 +798,7 @@ static int ns_FillMarket(NSROW *r, int i) {
 static const int ns_Count[NS_TABLES] = {1,
                                         AI_MAX_CHARS,
                                         AI_MAX_BUILDINGS,
+                                        AI_MAX_OBJECTS,
                                         42,
                                         16,
                                         1,
@@ -782,6 +864,26 @@ static int ns_EvtOrder(const void *a, const void *b) {
   int x = he_Evts[*(const int *)a].id, y = he_Evts[*(const int *)b].id;
 
   return x < y ? -1 : x > y;
+}
+
+/* the objects the lists hold, in the order of their objIds; the detail file keeps each record's previous values by its
+   slot */
+static void ns_SumObjects(void) {
+  NSROW *r;
+  int i, k;
+
+  for (i = 0; i < ns_NObjs; i++) {
+    k = ns_ObjSlots[i];
+    r = ns_RowStart();
+    ns_ObjRow(r, &ai_Objects[k], &ns_ObjPlace[k]);
+    ns_SumRow(NS_T_OBJ, ai_Objects[k].objId, r);
+    if (ns_DetailLog != 0)
+      ns_WriteDetail(ns_DetailLog, NS_T_OBJ, k, ai_Objects[k].objId, r);
+  }
+  if (ns_DetailLog != 0 && ai_Objects != 0)
+    for (k = 0; k < AI_MAX_OBJECTS; k++)
+      if (!ns_ObjFound[k])
+        ns_WriteDetail(ns_DetailLog, NS_T_OBJ, k, 0, 0);
 }
 
 /* the events in the order of their ids; the detail file keeps each record's previous values by its slot */
@@ -914,9 +1016,14 @@ unsigned long long netsum_Minute(void) {
   ns_MinuteStart(ai_Time_rec.year, ai_Time_rec.hour, ai_Time_rec.min);
   ns_CollectCarts();
   ns_CollectFigures();
+  ns_CollectObjects();
   for (t = 0; t < NS_TABLES; t++) {
     if (t == NS_T_EVT) {
       ns_SumEvents();
+      continue;
+    }
+    if (t == NS_T_OBJ) {
+      ns_SumObjects();
       continue;
     }
     for (i = 0; i < ns_Count[t]; i++) {

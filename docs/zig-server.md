@@ -240,6 +240,40 @@ The phases after the order above, in this order (decided 2026-12-24):
        in place (he_c.c he_AllocTransport, he_RunTransport's -1), on every copy at the same message point.
      Measured: two scripted runs agree (2846 and 2869 minutes, every message relayed, no desync in the games, 93 + 49
      lines as expected, no detector site); the first recorded. Neither run made a sale event.
+   - netsum's objects by objId. Done: table `obj` (detail `obj <objId>`, in the total), a row per object that the
+     characters' inventories and the buildings' lists hold (the set the per-container hashes covered), in the order of
+     the objIds (their records' slots need not be alike): objId, kind (AIOBJ.id), its place (inBld / inChr the
+     building or character whose list holds it, parent the object holding it, next the next of its list, by ids), owner,
+     holder, count, fill, flags13, a cart's bldId (cartBld), job24 (its event's id), escort, routeIdx and patrol fields
+     (route and the selection's flags20 left out, as before), another object's kind data as 8 words (`data[k]`, the
+     last padded). A building's and a character's row hold their list's first object (objFirst, invFirst), its count
+     and amount, and the records the walk could not follow (objBroken, invBroken: outside ai_Objects or reached twice,
+     where the old walk hashed on). The first objects and the links are the lists' structure and order, so the
+     per-container hashes are gone: the total means the same, hashed once. netsum_diff names an object's field with
+     its kind ("obj 1636 kind=121 flags13: 0xa0 / 0x0"); the detail file keeps an object's previous values by its slot,
+     as the events'. Summary line: `obj=` after `bld=`, `nobj=` after `nbld=`.
+     Cost (the scripted run, both games, a pass of netsum_Minute without files, measured with a timer since removed):
+     0.60 ms per minute on average, 1.26 ms at most, of which the objects 0.21 ms (1256 objects at the end); some
+     0.08% of a minute at the default speed. The detail file's previous values take 16 MB more (NETSUMDETAIL only).
+   - The upgrade effect's mark out of the shared object. Done: he_c.c he_RunObjectUpgrade (the sale event 2, on one
+     machine) set flags13 0xa0 (AI_OBJ_UPGRADE_MARK) of the new object when the building's owner is this machine's
+     player; f3init.c init_SyncSceneObjects played "Effekte/upgrade2.esc" for a marked object of the room this machine
+     shows and cleared the bits. The mark is now this machine's display state: f3init.c's table of marked objIds
+     (init_MarkUpgrade, the event's; taken by init_SyncSceneObjects; 64 marks, a full table drops its oldest; cleared
+     with the objects, f3gmt.c gm_ClearObjects). Readers and writers of flags13: carts 0x20 the repair bit (he_c.c's
+     repair event, the patrol, lcdom.c's transport window) and 0x40 the transport (he_c.c), both by messages or on
+     every copy, untouched; 0x80 / 0x20 of another object were only the mark (init_SyncSceneObjects's objects are no
+     carts: it takes no class 0x1d). The save keeps the original's format: ls.c writes a marked object's flags13 with
+     0xa0, and reading a save moves 0xa0 of an object other than a cart into the marks (old saves too, on every
+     machine that loads it), so flags13 never holds it while the game runs. The sale event's shared part goes by
+     messages (cm_SendExSellObject, the grave order of gv_OrderOpenSize, the STAMMTISCH message, the news, the
+     building scene's sys message 4); what stays one machine's is the event itself (its clock, its building check, the
+     sale's sender), phase 4's. The test player's p0.txt gives the foundry's master the upgrade order (WORKORDER 41.0
+     8 1): in the run below he bought an object (kind 121, year 2 10:03) on the host, whose flags13 the old code would
+     have set there alone.
+     Player-visible: none (the effect plays as before, when the owner next shows the room).
+     Measured: the scripted run agrees (2858 minutes, every message relayed, no desync in the games, 94 + 49 lines as
+     expected, no detector site); its upgrade's object has flags13 0 on both machines.
 2. **Foundations:**
    - Deterministic math for the simulation: sin, cos, atan2, pow and acos come from Windows' CRT math DLL, which can
      differ between CPUs and Windows versions (plain float arithmetic is SSE and the same everywhere).
@@ -276,15 +310,9 @@ history. Each names where it is and the phase that resolves it.
 
 - **Building 53's desync** (step 5b): one scripted run of three differed on the host alone in an object's field,
   in building 53 from year 2 11:20 (a cart's way into the foundry) and in building 18 from 13:12; not the patrol, as
-  5b assumed (no cart has a route). It has not been seen since. A recurrence can be traced only once the detail file
-  names objects: a row per object by its objId, today only a hash per building (decision pending). Then phase 3 (the
-  AI on every machine), if it is the host's AI.
-- **The upgrade effect's bits** (hardening, building 53's trace): he_c.c he_RunObjectUpgrade sets an upgraded
-  object's flags13 0xa0 on the one machine that runs the sale event, and f3init.c init_SyncSceneObjects clears them on
-  the machine that shows its room. Both machines hash that field, so a player's object upgrade sets off the desync
-  check until the owner looks at the room. Options: keep 0xa0 of a non-cart object out of the total, as display
-  state, like AICHAR.flags1c8's local bits (0x20 is the repair bit of a cart only); or keep the mark outside AIOBJ.
-  Decision pending; phase 4 removes the one-machine event.
+  5b assumed (no cart has a route), nor the upgrade mark (no sale event in those runs). It has not been seen since. A
+  recurrence now names the object and field (netsum's table obj). Then phase 3 (the AI on every machine), if it is
+  the host's AI.
 - **Interior re-entry tick** (step 5c): interior walks and fades take ticks only where the interior is loaded, so a
   character may come back to the town at another tick on a machine that shows that interior. Phase 5.
 - **The minute's tick position not saved** (step 8): a load runs the save's minute from its first tick. Foundations.
