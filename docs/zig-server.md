@@ -60,7 +60,7 @@ its relays straight back, no sockets, no delay. Then single and multiplayer shar
 lockstep clock, the day end, the speed, and the record and replay; the offline branches (no connection, the
 loopback, cm_IsDayMaster's offline case) go. What the session has to take over from single player's clock: the
 continuous speed, the clock switched off during scene loads, cutscenes and the day end, the pause and the advance to
-the day end, several human players on one PC (hotseat), and the start (the lobby's join, upload and net flags, in
+the day end, and the start (the lobby's join, upload and net flags, in
 process or shortened for one player, a saved game's load included).
 
 The order, after seam C (below), all four items done:
@@ -159,8 +159,6 @@ history. Each names where it is and the phase that resolves it.
   known. Phase 5 (the parties on every machine).
 - **A save between a party's run and its end** (step 6b): the record is kept and a load asks its owner again (`state`
   is not saved). Phase 5.
-- **Hotseat** (the in-process transport): several humans on one PC are not supported (one connection,
-  `ai_NumPlayers` 1). Not planned; the round loop stays.
 - **The fight's owner draws** (steps 6c, 6d): the weapon loss (cmfight.c cm_FightWeaponLoss, util_Random) and the
   start dialog's bribe and escort rolls (cm_FightStartDialog) are one machine's draws, their result sent; each
   outcome's end dialog runs on one machine and sends. Phase 5.
@@ -391,9 +389,7 @@ loads), sv_RunFrame's own time send and its own day end at 23:00; the offline br
 (`tb_SetFunctionOff(sv_UpdateClock, ..)` at the scenes, the cutscenes, the day end and the mission's end) is
 sv.c `sv_SetClockOff` / `sv_IsClockOff`, read by `sv_ClockRunning`. A single player game sets `ai_NumPlayers` 1:
 a load kept the count of the game before (a network game's), by which the AI gates, now online, would share the
-characters out. Hotseat (several humans on one PC: the offline `ai_IsLocalMaster` by `ai_CurrentPlayer`, the round
-loop over the human players) is no mode the menus start: a new game and the tutorial set one player, a load keeps
-the save's one player; the round loop stays. Tests: session.zig's wall-clock tests went (the minute by wall time,
+characters out. Tests: session.zig's wall-clock tests went (the minute by wall time,
 the day end and the step's order on it), the ready gate's and the day end's checks moved into the LOCKSTEP tests.
 Player-visible against item 3: none intended; a single player game loaded after a network game runs every character
 again (above), and a session that cannot open (no memory) ends the start with an error message where the game ran
@@ -421,8 +417,7 @@ agrees in three runs (2846 to 2861 minutes, every message relayed, 89 + 37 lines
   end's history dialog; the quicksave written at 10:00 and loaded by DIRECTLOAD, which ran from 10:01 through two day
   ends. Multiplayer as before: the scripted run agrees (2864 minutes, every message relayed, 89 + 37 lines as
   expected, no detector site); paced with `--frame-sleep 1=30` (1500 minutes): agrees in all 1473, no detector site.
-- Left: hotseat (more human players on one PC) is not supported (one connection, `ai_NumPlayers` 1); the record of a
-  single player game cannot be replayed (above). Both in Open issues (above).
+- Left: the record of a single player game cannot be replayed (above; in Open issues).
 
 ## Seams for handler side effects
 
@@ -1087,7 +1082,7 @@ minute (the start makes other ids).
    agrees (2873 minutes, every message relayed, 89 + 37 lines as expected, no detector site); paced with
    `--frame-sleep 1=30` (1500 minutes): agrees in all 1473 minutes, no detector site.
    Left: the session core in process (the order's item 3: the ordering and the record and replay shared with a
-   network game, a replay of single player); the turns are not recorded; hotseat not tried; the old path and the
+   network game, a replay of single player); the turns are not recorded; the old path and the
    offline branches stayed until item 4 (done). The turns of their own were replaced by the session core in process (the
    in-process transport, below); the stand at year 1 06:00 was the history dialog of the year end (hst.c
    hst_LastYearDialog), which waits for a click that AUTOPLAY did not give: the old path shows it too, and it hung

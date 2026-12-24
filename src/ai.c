@@ -171,8 +171,6 @@ int ai_WorksForMaster(AICHAR *c) {
 int ai_IsLocalMaster(AICHAR *c) {
   if (!ai_WorksForMaster(c))
     return 0;
-  /* the original's offline game took ai_CurrentPlayer's share, the player whose turn it was on one PC (a hotseat
-     the menus never start: single player has one player) */
   if (ai_NumPlayers && c->netId % ai_NumPlayers != ai_NetPlayer)
     return 0;
   return 1;
