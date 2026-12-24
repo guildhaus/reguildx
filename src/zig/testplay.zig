@@ -121,6 +121,8 @@
 //!   OFFICE <kind>                  holds the first office record of the office kind, 1 .. AMT_KINDS - 1
 //!   ROOM <room>                    the room built into the player's residence, as the room upgrade does: the salon
 //!                                  ob_SALON (23) or the music room ob_MUSIKZIMMER (24), when it has none
+//!   CONDITION <type>.<n> <level>   the state of the building of any owner (AIBLD.level), 0 .. AI_BLD_LEVEL_MAX: below
+//!                                  a roll of 90 its owner's master renovates it at the round's end
 //!
 //! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
 //! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
@@ -225,6 +227,7 @@ pub const commands = [_]Command{
     .{ .name = "HOSTFIGHT", .sig = "vv", .player = false },
     .{ .name = "FEAST", .sig = "avv" },
     .{ .name = "ROOM", .sig = "v" },
+    .{ .name = "CONDITION", .sig = "av" },
 };
 
 pub const max_steps = 256;

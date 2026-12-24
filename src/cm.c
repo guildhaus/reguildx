@@ -3831,6 +3831,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
         cm_NetFlags = (cm_NetFlags & ~CM_NET_NOT_MASTER) | CM_NET_MASTER;
       else
         cm_NetFlags = (cm_NetFlags & ~CM_NET_MASTER) | CM_NET_NOT_MASTER;
+      main_DayEndArrived(); /* the port's: the round's begin, here on every machine alike */
       break;
     case CMSYS_CLOCK:
       /* the original switched its clock update off around these writes, which its timer thread ran, and set the
@@ -3966,6 +3967,9 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       break;
     case CMSYS_DESYNC: /* the port's */
       cm_DesyncArrived(msg.sys.arg);
+      break;
+    case CMSYS_AP_EVENT: /* the port's */
+      he_ApEventArrived(msg.sys.arg);
       break;
     case CMSYS_PLAYER_CMD: /* the port's: a player's command, run by every machine (pcmd.h) */
       ret = pcmd_Arrived(&msg.sys);

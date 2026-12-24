@@ -23,6 +23,7 @@ typedef struct
 #define AI_WORK_ORDER_CARTS 0x4    /* buys the carts of a player's building (ai.c ai_MeisterCollectTrans) */
 #define AI_WORK_ORDER_UPGRADES 0x8 /* buys a player's building its upgrades (ai.c ai_BuyUpgrade) */
 #define AI_WORK_ORDERS 4           /* the checkboxes, one a flag from AI_WORK_ORDER_ACTIVE on */
+#define AI_BLD_LEVEL_MAX 100 /* AIBLD.level of a new building (f3gmt.c), kept up to it (gm_ChangeBuildingState) */
 /* marks of a building's works (AIBLD.flags5a), each set and cleared by messages of its event's machine */
 #define AIBLD_FL_UNBUILT 0x1  /* under construction until the building event clears it (he_b.c) */
 #define AIBLD_FL_FOR_SALE 0x2 /* up for sale (he_AllocTheft .. the sale, cm.c cm_CheckOwnership's test) */

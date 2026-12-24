@@ -3200,8 +3200,7 @@ void he_RunPilloryPunishment(AIJOB *e) {
     if (st >= 0) {
       if (st != 0)
         return;
-      he_AddApEvent(e->chr, txt_Ptrs[TXT_MESSAGES_PRANGER], -e->punishAmount,
-                    0);
+      he_AddApEventShared(e->chr, txt_Ptrs[TXT_MESSAGES_PRANGER], -e->punishAmount, 0);
       e->punishDays = e->punishDays - 1;
       if (e->punishDays != 0) {
         e->end = ai_Time_rec;
@@ -3356,7 +3355,7 @@ void he_RunApprenticeship(AIJOB *e) {
     e->trialRounds++;
     e->end.hour += 0x18;
     cm_SendExSetHE(e->trialRounds >= 3, e);
-    he_AddApEvent(teacher->id, text, 0, -t->trialCost);
+    he_AddApEventShared(teacher->id, text, 0, -t->trialCost);
     return;
   case 1:
     c = &ai_Chars[e->chr];
@@ -3443,7 +3442,7 @@ void he_RunUniversity(AIJOB *e) {
     e->trialSteps++;
     e->stage = e->trialSteps >= 5;
     e->end.hour += 0x18;
-    he_AddApEvent(teacher->id, text, 0, -t->trialStepCost);
+    he_AddApEventShared(teacher->id, text, 0, -t->trialStepCost);
     return;
   case 1:
     c = &ai_Chars[e->chr];
@@ -5636,7 +5635,7 @@ void he_RunLover(AIJOB *e) {
       txt_Format(text, TXT_M_VERSCHIEDENE_GELIEBTE, lover->id);
     else
       txt_Format(text, TXT_M_VERSCHIEDENE_GELIEBTE + 1, lover->id);
-    he_AddApEvent(e->chr, text, -l->loverPay, 0);
+    he_AddApEventShared(e->chr, text, -l->loverPay, 0);
     l->loverRounds++;
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->exSlot = cm_SendExSetHE(0, e);

@@ -290,6 +290,16 @@ export fn pcmd_TestHomeRoom(room: c_int) callconv(.c) c_int {
     return issue(.{ .test_setup = .{ .setup = .{ .home_room = r } } });
 }
 
+export fn pcmd_TestBuildingLevel(bld: ?*boundary.CBuilding, level: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    boundary.trace("pcmd: issue test setup building %d level %d", @as(c_int, @backingInt(b.id())), level);
+    const v = world.BuildingLevel.fromInt(level) orelse {
+        boundary.trace("pcmd: test setup building level %d not issued: not a building's level", level);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .building_level = .{ .building = b.id(), .level = v } } } });
+}
+
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
 /// from there (docs/zig-server.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.

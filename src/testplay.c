@@ -346,6 +346,7 @@ static AICHAR *tp_Candidate(int k, int *n) {
 static void tp_Setup(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *partner;
+  AIBLD *b;
   int n;
 
   switch (st->cmd) {
@@ -378,6 +379,15 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
   case TP_ROOM:
     netsum_Trace("testplayer: \"%s\" (home %d)", line, me->bld2 != 0 ? me->bld2->id : -1);
     pcmd_TestHomeRoom(st->args[0]);
+    return;
+  case TP_CONDITION:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, level %d)", line, b->id, b->owner, b->level);
+    pcmd_TestBuildingLevel(b, st->args[2]);
     return;
   }
 }
@@ -850,6 +860,7 @@ static void tp_Run(const TPSTEP *st) {
   case TP_SICK:
   case TP_OFFICE:
   case TP_ROOM:
+  case TP_CONDITION:
     tp_Setup(st, line);
     return;
   case TP_DIVORCE:

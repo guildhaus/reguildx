@@ -45,7 +45,9 @@
 # HOSTFIGHTs of year 1 are the player's without it in them: the first, a computer's attack on player 1, runs on player
 # 1's machine alone, its ready check having made player 1 the host (cmscene.c cm_CheckMaster); the second, between two
 # computers, gets a computer for its host and runs nowhere. The DEPOSE picks a held office: the column's others may
-# stand open or contested after the day's elections, which differ from run to run.
+# stand open or contested after the day's elections, which differ from run to run. The CONDITIONs run down two
+# computers' buildings (5.0, character 22's; 4.1, character 26's), so that the round's end renovates them (main.c
+# main_EndRound: a level below a roll of 90), which the run's two years do not bring by themselves; 101 is no level.
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
@@ -95,6 +97,9 @@ year 0 17:10 BUDGET 41.0 5000 expect applied
 year 0 17:15 BUDGET 41.0 20000 expect applied
 year 0 17:20 BUDGET 50.1 3000 expect refused NotOwner
 year 0 17:25 WORKORDER 41.0 8 1 expect applied
+year 0 18:00 CONDITION 5.0 10 expect applied
+year 0 18:05 CONDITION 4.1 10 expect applied
+year 0 18:10 CONDITION 4.0 101 expect not issued
 year 1 06:20 PROFESSION 9 expect applied
 year 1 06:20 PROFESSION 9 expect refused OwnProfession
 year 1 06:22 PROFESSION 16 expect not issued

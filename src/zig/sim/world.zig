@@ -618,6 +618,14 @@ pub const Building = struct {
         return b.raw.budget;
     }
 
+    pub fn level(b: Building) i32 {
+        return b.raw.level;
+    }
+
+    pub fn setLevel(b: Building, v: BuildingLevel) void {
+        b.raw.level = @intCast(v.level);
+    }
+
     pub fn setBudget(b: Building, v: Money) void {
         b.raw.budget = v.units;
     }
@@ -1059,6 +1067,18 @@ pub const TitleLevel = struct {
 
     pub fn fromInt(v: i32) ?TitleLevel {
         if (v < first or v > last) return null;
+        return .{ .level = @intCast(v) };
+    }
+};
+
+/// AIBLD.level, the building's state: renovated below a roll (main.c main_EndRound), destroyed at 0
+pub const BuildingLevel = struct {
+    level: u8,
+
+    pub const max = c.AI_BLD_LEVEL_MAX;
+
+    pub fn fromInt(v: i32) ?BuildingLevel {
+        if (v < 0 or v > max) return null;
         return .{ .level = @intCast(v) };
     }
 };

@@ -4,12 +4,12 @@
 
    What it covers: every entry of the characters (ai_Chars), the buildings (ai_lpBuildings), the objects their lists
    hold (table obj, by objId: each object's fields and its place in its list), the offices (amt_Table_tbl), the
-   player records (gm_PlayerRecsArr), the clock and the id counters. Each entry is read into a flat row of named
-   32-bit values (NSROW, include/netsumfmt.h: floats by their bits, pointers as the id of what they point to), never
-   as raw memory: no pointers, no padding, nothing that only one machine has (the selection, scene objects, the
-   camera, the upgrade effect's marks). The same rows drive the hashes and the detail file, which names an entry and
-   field that differ. The rows, the hashes and the lines' format are the port's src/zig/netsum.zig; this file reads
-   the game's state into the rows and opens the files.
+   player records (gm_PlayerRecsArr), the AP events (he_ApEvents, summed per character), the clock and the id
+   counters. Each entry is read into a flat row of named 32-bit values (NSROW, include/netsumfmt.h: floats by their
+   bits, pointers as the id of what they point to), never as raw memory: no pointers, no padding, nothing that only
+   one machine has (the selection, scene objects, the camera, the upgrade effect's marks). The same rows drive the
+   hashes and the detail file, which names an entry and field that differ. The rows, the hashes and the lines' format
+   are the port's src/zig/netsum.zig; this file reads the game's state into the rows and opens the files.
 
    The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
    scripts, where they stand and face (NS_POS_STEPS); in the town only (positions inside buildings are each
@@ -160,6 +160,22 @@ static void ns_CollectObjects(void) {
   qsort(ns_ObjSlots, ns_NObjs, sizeof(ns_ObjSlots[0]), ns_ObjOrder);
 }
 
+/* each character's AP events summed by their key, the character's slot (he.c he_SumApEvents) */
+static int ns_ApIncome[AI_MAX_CHARS], ns_ApCost[AI_MAX_CHARS];
+
+static void ns_CollectApEvents(void) {
+  const HEAPEVENT *e;
+
+  memset(ns_ApIncome, 0, sizeof(ns_ApIncome));
+  memset(ns_ApCost, 0, sizeof(ns_ApCost));
+  for (e = he_ApEvents; e < he_ApEvents + sizeof(he_ApEvents) / sizeof(he_ApEvents[0]); e++) {
+    if (e->key < 0 || e->key >= AI_MAX_CHARS)
+      continue;
+    ns_ApIncome[e->key] += e->income;
+    ns_ApCost[e->key] += e->cost;
+  }
+}
+
 static void ns_PutList(NSROW *r, const char *first, const char *count, const char *amount, const char *broken,
                        const NSOBJSUM *s) {
   ns_Int(r, first, s->first);
@@ -259,6 +275,10 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "picture", c->picture);
   ns_Int(r, "v190", c->v190);
   ns_Int(r, "money", c->money);
+  /* the sums of its AP events (he_ApEvents, whose slots differ between machines), which main_RundenBeginn adds to
+     `money` on every machine since phase 3b */
+  ns_Int(r, "apIncome", ns_ApIncome[c - ai_Chars]);
+  ns_Int(r, "apCost", ns_ApCost[c - ai_Chars]);
   ns_Int(r, "spent198", c->spent198);
   ns_Int(r, "wage", c->wage);
   ns_Int(r, "v1a0", c->v1a0);
@@ -356,15 +376,14 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "workSet.prod", b->workSet.prod);
   ns_Int(r, "workSet.target", b->workSet.target);
   ns_PutList(r, "objFirst", "objCount", "objAmount", "objBroken", &ns_BldObjs[b - ai_lpBuildings]);
+  /* the work budget, which the round change spreads over the buildings after the renovations, every machine every
+     character's since phase 3b (main.c main_EndRound) */
+  ns_Int(r, "budget", b->budget);
   /* local: the panel's room and production scroll position, the chimney smoke effect */
   ns_Local(r, 1);
   ns_Uint(r, "mainRoom", b->mainRoom);
   ns_Int(r, "prodScroll", b->prodScroll);
   ns_Int(r, "smokeEffect", b->smokeEffect);
-  /* local: the work budget, which the round change spreads over the buildings on every machine after the
-     renovations of the masters it runs (main_EndRound: those take their cost off first, with this machine's rand());
-     read by the AI of the machine that runs the master (ai.c, ai_IsLocalJob) and the owner's pages only */
-  ns_Int(r, "budget", b->budget);
   ns_Local(r, 0);
 }
 
@@ -1049,6 +1068,7 @@ unsigned long long netsum_Minute(void) {
   ns_CollectCarts();
   ns_CollectFigures();
   ns_CollectObjects();
+  ns_CollectApEvents();
   for (t = 0; t < NS_TABLES; t++) {
     if (t == NS_T_EVT) {
       ns_SumEvents();

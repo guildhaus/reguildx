@@ -750,6 +750,65 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
   event) from the home machine; the buildings' `budget` and `AICHAR.budget` the same everywhere, in the total.
   main_RundenBeginn for every character on every machine, its field and money sends in place, its `GAME_SOLO` rule
   gone (Open issues). Player-visible: none.
+
+  Done (2026-12-24):
+  - **main_RundenBeginn** runs its loop in `ai_SharedBegin(AI_PART_ROUND)` on every machine for every character of
+    the kinds 1 to 8 (the history's characters too, as the original's offline game and single player did); its gate
+    (`GAME_SOLO()`, else ai_CanAct without `AICHAR_NETPLAYER`) is gone, and the title bonus takes both human kinds.
+    Its sends, 0x19 SetField (the poisons' flags) and 0x5a MoneyDelta (the AP), are applied in place. It runs at the
+    day end's message (cm.c's `CMSYS_DAY_END` handler, main.c `main_DayEndArrived`), the same point of the message
+    stream on every machine, single player's session included. The round loop called it when its frames left the
+    day, which the turns do not keep alike (a dialog, a scene, a frame's ticks), and the AP are clamped (0 ..
+    AI_ACTION_POINTS_MAX), so a message between two machines' calls would part them. The loop still calls it for a
+    day that ended without the message (single player's advance, `gm_AllowAll`); a loaded game's first day end
+    begins no round, as before (GAME_LOADED, GAME_NETSAVED). The round's begin thus moved from after the day's last
+    frames to right after the 23:00 minute: the messages between (the minute's posts, the idle turns') now count
+    for the next round on every machine.
+  - **main_EndRound's renovations and budgets** run in the same part's region, at the message point of its second
+    sync wait (after END_ROUND), for every character. The gate (ai_IsLocalMaster, a foreman's ai_IsLocalWorker) is
+    now who renovates without the machine's share: ai_WorksForMaster (kinds 2 to 5) or a foreman. The roll
+    (util_Random(0x5a)) comes from the round's stream; the renovation's group (GROUP_BEGIN, 0x0f MoveGoods, the
+    renovation errand 0x1c, GROUP_END) goes whole from the character's home (cm_HomeBegin / cm_HomeEnd), elsewhere
+    its slots are done at once; the payment comes back as a message on every machine, as before. `value`, the
+    buildings' `budget` and `renovationSpent` follow the decision on every machine at once.
+  - **Kept for later parts:** main_EndRound's copy of the building's budget into `AICHAR.budget` keeps its gate
+    (ai_IsLocalJob) and the field stays local, unlike the plan above: the master evaluation (3e) writes it in place
+    on the home machine (ai.c, the hires, upgrades, trades), so it can go into the total only with 3e.
+    `renovationSpent` stays local too: the master evaluation, ai_ExecuteAction and the player's window write it.
+  - **Found: the AP events are local** (he.c he_ApEvents, read by main_RundenBeginn's he_SumApEvents). Besides the
+    round's own entries (now every machine's alike), five events register one on their active copy only: the
+    ransom (he_c.c he_RunRansom), the pillory (he_person.c he_RunPilloryPunishment, a flag 1 event), the
+    apprenticeship and the university's teacher costs (he_RunApprenticeship, he_RunUniversity) and the lover's pay
+    (he_RunLover). The original's machine that began a character's round counted them only when it had also run the
+    event. They now go through `he_AddApEventShared` (he.h): sent as `CMSYS_AP_EVENT`, which every machine, the
+    sender too, registers on arrival (cm.c), so the round's begin finds them alike (the sender's entry comes one turn
+    later than the original's). A minute's arrive before the next hash. Phase 4 removes the message: the events run
+    on every machine and each copy registers its own.
+  - **netsum:** the buildings' `budget` is in the total; each character's row has `apIncome` and `apCost`, its AP
+    events summed by key (netsum.c ns_CollectApEvents), in the total.
+
+  - **The test player's CONDITION** (src/zig/testplay.zig; the setup `building_level` of
+    src/zig/sim/cmd/test_setup.zig, pcmd.h `pcmd_TestBuildingLevel`, TESTSETUP only): sets the state (AIBLD.level,
+    0 .. AI_BLD_LEVEL_MAX) of a building of any owner. A building loses 2 to 4 of its level on most days and a
+    renovation needs it below a roll of 90, which the scripted run's two years never bring; p0.txt runs down two
+    computers' buildings at year 0 18:00 (5.0 and 4.1, to 10) and tries a level of 101 (not issued).
+
+  Runs:
+  - The default check (2851 minutes): the logs agree, no desync, the server relayed every message, scripts 97/97 and
+    49/49, no detector line. The round part: applied in place 0x5a 214 times on each machine (no poison flag was set,
+    so no 0x19); sent from home one renovation group (0x05, 0x06, 0x0f, 0x1c, player 0's machine; the other
+    building's roll or budget let it be), its errand and the budgets in the total, alike.
+  - Before the CONDITION lines, two local experiments, not kept: the roll's bound raised by 20 (8 renovations from
+    player 0's home, 3 from player 1's, the logs agreed), and an AP event every game hour from one machine by turns
+    through he_AddApEventShared (`apCost` agreed in every minute). None of the five events occurred in the scripted
+    run.
+  - `--solo --record` (sp.txt, 1500 minutes, through a day end) and its replay: the logs agree (1510 minutes).
+
+  Player-visible: the round's AP come at the day end's 23:00 message instead of after the day's last frames (the
+  balance page shows the same; a change in between counts for the next round); the history's characters get their
+  round's AP in a network game as in single player; the AP an event takes or charges (ransom, pillory, lover,
+  teachers) counts on every machine, so on the character's own as well. The renovation's roll is the round
+  stream's (another number than rand()'s, decided).
 - **3c: the choice.** ai_MasterUpdate's head on every machine on the character pass's stream: the foreman hire in
   place (cm_ExHire through cm_ApplyHere), ai_FindPartner in place (its news by he_Notice; its text draws stay on the
   stream), ai_FillNearRing, ai_ChooseAction. `ai_DecideGraveyardOwner2` and the decides' kind tests read
@@ -933,8 +992,16 @@ history. Each names where it is and the phase that resolves it.
   member to hand the fight to. Phase 5.
 - **Fights between computers' sides are never fought** (step 6d): the original's too. Decided: kept.
 - **`GAME_SOLO` rules that exist only for the split authority**: cm.c cm_MakeLongMessageEvent (~3393: which machine
-  makes an event), cmfight.c cm_EndFightScene (~2148: who takes a fight's health), main.c main_RundenBeginn (~3370:
-  whose characters' round begins). They go with phases 3 to 5.
+  makes an event), cmfight.c cm_EndFightScene (~2148: who takes a fight's health). They go with phases 4 and 5;
+  main.c main_RundenBeginn's went with 3b.
+- **The events' AP events sent from their active copy** (3b; decided 2026-12-24: kept until phase 4): five events
+  decide an AP event (he.c he_ApEvents) on their active copy and send it (`he_AddApEventShared`, `CMSYS_AP_EVENT`),
+  which every machine registers on arrival, so that main_RundenBeginn sums alike; one machine decides and sends,
+  as the active copies do. The table's slots differ between machines (netsum sums it by character); a full table
+  (0x100 entries) would drop another entry on each. Phase 4 removes the message: the events run on every machine
+  and each copy registers its own.
+- **`AICHAR.budget` local** (3b): main_EndRound copies the building's budget into it under ai_IsLocalJob, and the
+  master evaluation writes it in place on the home machine. 3e, then into the total.
 - **Local decisions sent from one machine** (steps 4a, 4d, 5c): the transport legs (`he_TransportStadtStadt`'s rand(),
   the active copy's), an event's characters idling (he_CharacterBehavior, the active copy's draws), a character's
   room moves by `sv_SendToGroup` from the one-machine events, `sv_IsAtDoor`'s position decisions, seam C's
@@ -977,8 +1044,9 @@ history. Each names where it is and the phase that resolves it.
   netsum has them local. 3e (the group moves in place on every machine), then into the total.
 - **The errands not seen in a run** (3a): animals 0x15, grave care 0x8d, the graveyard's training 0x8f, the
   renovation 0x1c and the object upgrade 0x02 did not occur in the scripted run (read only: their handlers write
-  nothing a post leaves out but the renovation's `from`, which every copy sets). A test player line or a run with
-  a hunter's or a graveyard's business, before 3e moves their masters.
+  nothing a post leaves out but the renovation's `from`, which every copy sets). The round's renovation (0x1c) runs
+  since 3b's CONDITION lines (p0.txt). A test player line or a run with a hunter's or a graveyard's business, before
+  3e moves their masters.
 - **An errand's record after its end** (3a): it stays until the next minute's event run on every machine, so
   he_FindEvent finds it there for up to a game minute (a master's next same order a minute later). The search order
   of he_FindEvent is the slots', which differ between machines (each makes its own one-machine events in its own

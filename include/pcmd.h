@@ -113,14 +113,16 @@ int pcmd_PatrolStep(struct AIJOB *watch, int set, int stage, int endFromEnd, int
    runs with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level
    AI_LEVEL_FIRST .. AI_LEVEL_LAST, its action points (taken into 0 .. AI_ACTION_POINTS_MAX), married to the character
    partner, sick by the disease 2, the holder of the first office record of the office kind (1 .. AMT_KINDS - 1),
-   the room (the prototype ob_SALON or ob_MUSIKZIMMER) built into its residence. The send slot, -1: none
-   (also for a level, kind or room out of its range) */
+   the room (the prototype ob_SALON or ob_MUSIKZIMMER) built into its residence, the state of the building bld of
+   any owner (AIBLD.level, 0 .. AI_BLD_LEVEL_MAX). The send slot, -1: none (also for a level, kind or room out of
+   its range) */
 int pcmd_TestLevel(int level);
 int pcmd_TestActionPoints(int points);
 int pcmd_TestSpouse(struct AICHAR *partner);
 int pcmd_TestSickness(void);
 int pcmd_TestOffice(int kind);
 int pcmd_TestHomeRoom(int room);
+int pcmd_TestBuildingLevel(struct AIBLD *bld, int level);
 
 /* not a command, the money seam for C that every machine runs alike (docs/zig-server.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

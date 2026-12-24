@@ -1279,6 +1279,28 @@ void he_CountDownApEvents(void) {
     }
   }
 }
+
+#define HE_AP_NAME_LEN sizeof(he_ApEvents[0].name)
+typedef char he_ApNameFits[CMSYS_AP_NAME * sizeof(int) + HE_AP_NAME_LEN <= CMSYS_ARGS * sizeof(int) ? 1 : -1];
+
+void he_AddApEventShared(int key, const char *name, int income, int cost) {
+  int arg[CMSYS_ARGS];
+
+  memset(arg, 0, sizeof(arg));
+  arg[CMSYS_AP_KEY] = key;
+  arg[CMSYS_AP_INCOME] = income;
+  arg[CMSYS_AP_COST] = cost;
+  strncpy((char *)&arg[CMSYS_AP_NAME], name, HE_AP_NAME_LEN - 1);
+  cm_SendExSysMessage(CMSYS_AP_EVENT, arg);
+}
+
+void he_ApEventArrived(const int *arg) {
+  char name[HE_AP_NAME_LEN];
+
+  memcpy(name, &arg[CMSYS_AP_NAME], sizeof(name) - 1);
+  name[sizeof(name) - 1] = 0;
+  he_AddApEvent(arg[CMSYS_AP_KEY], name, arg[CMSYS_AP_INCOME], arg[CMSYS_AP_COST]);
+}
 /* 0x53ef80, the sum of the values (+8) of the AP events with key (+4) `key` */
 
 int he_SumApEvents(int key) {

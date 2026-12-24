@@ -16,7 +16,8 @@
 
    The counts. The AI's sends by part and type, those applied in place, and its executed actions by id, traced as
    "ai: sends ..." / "ai: actions ..." once a game hour and at the day end when they changed (netrec.c), which
-   tools/netsim.zig prints per player. Step 3.0 moves no part into a region: the tools are there and tested. */
+   tools/netsim.zig prints per player. The round's part runs in a region since step 3b (main.c main_RundenBeginn,
+   main_EndRound's renovations). */
 #ifndef AISHARED_H
 #define AISHARED_H
 

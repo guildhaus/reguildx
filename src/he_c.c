@@ -6100,7 +6100,7 @@ void he_RunRansom(AIJOB *ev) {
     payer = gm_FindCharacterByMaster(b);
     if (!he_IsActive(ev))
       return;
-    he_AddApEvent(owner->id, txt_Ptrs[TXT_ENTFUEHRUNG_AP], -2, 0);
+    he_AddApEventShared(owner->id, txt_Ptrs[TXT_ENTFUEHRUNG_AP], -2, 0);
     txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_ENTFUEHRT,
                &x->ransomSince);
     he_ShowNews(victim->netId, victim->netId, text, 0, 0x5f0, 0);

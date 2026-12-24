@@ -3365,19 +3365,21 @@ void main_RundenBeginn(void) {
   AIFIN *rec;
   AIBLD *r;
   char *e;
-  int i, k, m, t, part;
+  int i, k, m, t;
+  AISHARED region;
 
   net_PrintStats();
   net_ClearStats();
   sprintf(hdr, "main_RundenBeginn(): init round no %i", main_Round);
-  part = ai_PartBegin(AI_PART_ROUND); /* the port's counts (aishared.h) */
+  /* the port's (docs/zig-server.md, phase 3b): on every machine for every character, its draws from the round's
+     stream and its sends applied in place. The original's network game began only the characters this machine runs
+     (ai_CanAct, which also leaves out the history's characters) and sent the results; its offline game began every
+     character, as single player and now every machine do */
+  region = ai_SharedBegin(AI_PART_ROUND);
   for (i = 0; i < 768; i++) {
     ch = &ai_Chars[i];
-    /* the port's GAME_SOLO: single player's round begins for every character on its session too, as the original's
-       offline game (ai_CanAct leaves out the history's characters) */
-    if (ch->id != 0xffff && ch->kind >= 1 && ch->kind <= 8 &&
-        (GAME_SOLO() || (ai_CanAct(ch) != 0 && ch->kind != AICHAR_NETPLAYER))) {
-      if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_COMPUTER) {
+    if (ch->id != 0xffff && ch->kind >= 1 && ch->kind <= 8) {
+      if (AICHAR_IS_HUMAN(ch->kind) || ch->kind == AICHAR_COMPUTER) {
         rec = gm_PlayerRecord(ch);
         k = 0;
         do {
@@ -3448,7 +3450,21 @@ void main_RundenBeginn(void) {
       cm_SendMoneyDelta(ch->netId, t);
     }
   }
-  ai_PartEnd(part);
+  ai_SharedEnd(region);
+}
+
+/* the port's: main_RundenBeginn ran at the day end's message (main_DayEndArrived), not yet in the round loop */
+static int main_RoundBegun;
+
+/* the port's (docs/zig-server.md, phase 3b): the round begins at the day end's message (CMSYS_DAY_END, cm.c), the
+   same point of the message stream on every machine. The round loop began it when its frames left the day, which
+   the turns do not keep alike, while the round reads and clamps what the messages between could change (the AP,
+   `money`, kept in 0 .. AI_ACTION_POINTS_MAX). Not for a loaded game's first day, whose round the loop leaves out */
+void main_DayEndArrived(void) {
+  if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) != 0 || ai_GameOver != 0 || main_RoundBegun)
+    return;
+  main_RundenBeginn();
+  main_RoundBegun = 1;
 }
 
 /* message record (0xf8 bytes) of 0x4c4b70 / 0x4e4060: kind byte +4, owner id +8, target +0xc, time stamp (the 0x770ae0 clock, 14 bytes) +0x28 .. +0x36, flag +0x36 = 1 */
@@ -3489,7 +3505,8 @@ void main_EndRound(void) {
   CHARACTER *fig;
   CHACTION *act;
   int season;
-  int win, r, k, q, part;
+  int win, r, k, q, home;
+  AISHARED region;
   CHARACTER *scene;
   int weight;
 
@@ -3682,7 +3699,10 @@ void main_EndRound(void) {
       obj = gm_QueryNext();
     }
   }
-  part = ai_PartBegin(AI_PART_ROUND); /* the port's counts (aishared.h) */
+  /* the port's (docs/zig-server.md, phase 3b): the renovations and the buildings' budgets on every machine for
+     every character, at the sync wait's message point, the draws from the round's stream; a renovation's payment
+     and event go as one group from the character's home machine (aishared.h), as its event needs one sender */
+  region = ai_SharedBegin(AI_PART_ROUND);
   k = 0;
   do {
     if (ai_Chars[k].id != 0xffff && ai_Chars[k].kind != AICHAR_PLAYER &&
@@ -3705,10 +3725,9 @@ void main_EndRound(void) {
           else if (ai_BTypesPtr[b->type].level == 3)
             weight += 8;
         }
-        /* the port's: a foreman's renovation only on the machine that runs it (ai_IsLocalWorker, the owner's
-           share). Every machine renovated it, each with its own rand(), and charged its cost once per machine */
-        if (ai_IsLocalMaster(&ai_Chars[k]) != 0 ||
-            (ai_Chars[k].kind == AICHAR_FOREMAN && ai_IsLocalWorker(&ai_Chars[k]) != 0)) {
+        /* who renovates: the original's ai_IsLocalMaster (kinds 2 .. 5) and a foreman (the port's: every machine
+           renovated one with its own rand() and charged it once per machine), now without the machine's share */
+        if (ai_WorksForMaster(&ai_Chars[k]) != 0 || ai_Chars[k].kind == AICHAR_FOREMAN) {
           if (gm_BuildingLevel(b) < util_Random(0x5a)) {
             cost = (float)gm_EquipmentValue(b, 100) * 0.005f;
             if (32.0f > cost)
@@ -3724,10 +3743,12 @@ void main_EndRound(void) {
               msg.arg[1] = 10;
               msg.to = ai_Chars[k].netId;
               msg.arg[0] = b->id;
+              home = cm_HomeBegin(&ai_Chars[k]);
               cm_BeginGroup("renovieren");
               cm_SendMoveGoods(-1, ai_Chars[k].netId, ai_OwnPlayer, (int)cost);
               cm_SendLongMessage(&msg);
               cm_EndGroup("renovieren");
+              cm_HomeEnd(home);
               fin = gm_PlayerRecord(&ai_Chars[k]);
               if (fin != 0)
                 fin->renovationSpent = (int)(fin->renovationSpent + cost);
@@ -3771,7 +3792,7 @@ void main_EndRound(void) {
     }
     k++;
   } while (k < 0x300);
-  ai_PartEnd(part);
+  ai_SharedEnd(region);
   for (k = 0; k < 0x300; k++) {
     if (ai_Chars[k].id != 0xffff) {
       ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);
@@ -5165,6 +5186,7 @@ void main_GameLoop(int ctl) {
   /* the port's LOCKSTEP: the town is loaded; from here on the game runs in the server's turns, the start and the day
      ends too (docs/zig-server.md, the fixed sim tick, step 5b); single player in turns of its own (step 7) */
   netrec_EnterTurns();
+  main_RoundBegun = 0;
   /* the rounds */
   while (ai_GameOver == 0 && (iv = sv_RunFrame(main_GameLoop, 0x20007)) != 0 &&
          main_Round < 800) {
@@ -5172,7 +5194,10 @@ void main_GameLoop(int ctl) {
     if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0) {
       ai_PlayerId = 0;
       ai_CurrentPlayer = 0;
-      main_RundenBeginn();
+      /* the port's: begun at the day end's message, unless the day ended without one (single player's advance) */
+      if (!main_RoundBegun)
+        main_RundenBeginn();
+      main_RoundBegun = 0;
     } else {
       for (i = 0; i < ai_PlayerId; i++) {
         if (ai_Chars[i].kind == AICHAR_PLAYER)
