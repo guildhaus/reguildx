@@ -82,8 +82,8 @@ Decided 2026-12-24, after a review of the state reached. Every machine runs the 
 fights from shared state with the shared generators; only the player inputs (player commands) and the session's
 messages travel. The original's split authority goes away:
 
-- the AI's share of the characters by netId modulo the players (ai.c `ai_IsLocalMaster`, `ai_CanAct`,
-  `ai_IsLocalWorker`): one machine thinks for a character and sends what it decided;
+- the AI's share of the characters by netId modulo the players (ai.c `ai_IsLocalMaster`, `ai_IsLocalJob`,
+  `ai_CanAct`, `ai_IsLocalWorker`): one machine thinks for a character and sends what it decided;
 - the events' active copies (`HE_OPT_ACTIVE`, he.h `he_IsActive`, some 79 sites) and the one-machine events
   (`HE_OPT_ONE_MACHINE`): one copy decides, the others take its posts;
 - the owner-decides-and-sends patterns (a fight's weapon loss, the start dialog's bribe and escort rolls, the
@@ -437,6 +437,9 @@ The phases after the order above, in this order (decided 2026-12-24):
      0) walk apart from 08:02 (about 1000 units a minute), the events' copies (kind 0x0f) differ from the load on.
 3. **The AI on every machine.** Its loop runs on every machine already, at the same message point: the local gates
    go, each subsystem gets its shared generator, and the AI applies its decisions in place instead of sending them.
+   Planned (below, "Phase 3: the AI on every machine"): its own errands are one machine's events, which it reads
+   back, so it takes the minimum of phase 4 first (3a); the players' masters need the production settings as a
+   player command (3f, from phase 7).
 4. **Events without active copies.** The one-machine events and the decisions of he_RunQuickList and
    cmscene.c cm_UpdateParties run in the tick on every machine; the whole-record event posts
    (`he_SendFeastGuestGone`, `he_SendProtectionAnswer`: a later post can undo another's change) disappear.
@@ -452,6 +455,278 @@ The phases after the order above, in this order (decided 2026-12-24):
 7. **Player commands throughout**, ordered by hazard (the event answers given in dialogs first), each designed so
    that the tick, and the AI once it runs everywhere, can call its apply directly. The small settings migrations
    (such as feast_menu) are paused until the hardening is done.
+
+### Phase 3: the AI on every machine (plan)
+
+Planned 2026-12-24, from an analysis of the code (nothing run). The AI's loop runs on every machine at the minute's
+message point already; what keeps it on one machine per character is the gates, rand(), the sends, the events the
+AI makes for itself and a few reads of local state. All five have to move together for a part of the AI, so the
+plan moves the AI part by part, each part completely.
+
+In plain words: today each machine thinks for its share of the computer characters with its own dice and tells the
+others what it decided. After phase 3 every machine thinks for every computer character with the same shared dice and
+writes the result straight into its own copy of the town; nothing about the computers' decisions travels any more,
+except the jobs and errands a decision starts (the events), which the old deciding machine still posts until phase 4.
+The order: first the tools and the evidence, then the computers' own errands visible on every machine, then the
+round's investments, then the computers' choice of what to do, then what they do (group by group), then the masters
+who run the businesses, last the players' own masters (which needs the players' production settings to travel).
+Each step leaves the game working and the machines in agreement, and each is checked by the default test plus a
+single player record and replay. Expected for the players: the computers behave as before, with other dice rolls;
+their decisions take effect a turn earlier (some 110 ms); a player who leaves no longer freezes his share of the
+computers.
+
+#### The map
+
+The per minute order (cm.c cm_ExTime, every machine, the server's order): the state hash (before the AI), the test
+player, the wind, he_RunEvents (every copy, the passive ones return early), the rating, ai_UpdateNeeds
+(ai_GrowNeeds for all 768: needs and `sel`, in place on every machine, shared already), then
+- ai_RunMasterEvaluation for every character (ai.c, from 6:30, no upper hour): gate ai_IsLocalJob and the local
+  flags1b4 `AI_WORK_ORDER_ACTIVE`; writes `budget` in place; dispatches by building kind to the production
+  (ai_EvaluateProduction, ...Flags, ...Category2, ...Graveyard, ...Gypsies), the guard, thieves, robbers, bank and
+  long-distance masters, which fan out to ai_UpdateProduction, ai_UpdateStaff, ai_BuySlots, ai_BuyCapacity,
+  ai_BuyUpgrade, ai_SendJobOrders, ai_MeisterCollectTrans, ai_MeisterTrade, ai_MeisterBewaffnen, ai_CalcAngriff;
+- ai_UpdateCharacters: 12.8 characters a minute from the shared cursor ai_UpdateInfo, 6 to 22 o'clock; each
+  ai_UnloadCarts (gate ai_IsLocalJob) and the v024 decay (shared since seam B); ai_MasterUpdate from 7 to 21 o'clock
+  (computers every visit, the others every other hour), gate ai_IsLocalMaster: the foreman hire (cm_SendHire),
+  ai_FindPartner (sends), ai_FillNearRing, ai_ChooseAction (amr.c: every action's eval and decide, with
+  ai_ChooseSubAction's recursion; writes prev, act, arg1, arg2 in place) and ai_ExecuteAction (amr_b.c: the exec
+  callbacks of amr_b.c, aip.c, am.c, am_grave.c, am_law.c, amt_ai.c, aicannon.c; then the need block, sent);
+- lc_UpdateGoodsReserves (32 characters a minute), sv_MarkMasterCarts (reads the local flags1b4).
+
+Per round (main.c): main_RundenBeginn (gate ai_CanAct, `GAME_SOLO` every character), main_EndRound's renovations
+(gate ai_IsLocalMaster or a foreman's ai_IsLocalWorker, util_Random(0x5a), a group of payment and event 0x1c), the
+buildings' `budget` from the goods value after this machine's renovations, `AICHAR.budget` copied under ai_IsLocalJob;
+main_BeginPlayerRound's master tasks (`CM_NET_MASTER`: main_SettleRound, gm_DailyCharacters, the wages,
+amt_CheckOffices, he_DailyEventChecks, gv_CheckRankUps, ai_RollCharFlags, he_SpawnFounders, hmt_FillCouncils), which
+compute on one machine and send. The elections decide on the council cutscene's host (cmscene.c amt_ElectOffices,
+amt_UpdateOffices). No AI step runs per tick or per frame (the fight's orders do, phase 5).
+
+The gates (file:function): ai.c ai_IsLocalMaster (ai_MasterUpdate; main.c's renovations), ai_IsLocalJob
+(ai_RunMasterEvaluation, ai_UnloadCarts; main.c's budget copy; a human owner's masters run on the human's machine),
+ai_IsLocalWorker (main.c's renovations; he_person.c he_IsAtWork and he_IsSimCandidate: the accident and disease
+simulations; it has no human case, so a human's workers fall to the owner's netId share), ai_CanAct (main.c
+main_RundenBeginn and the single player cart visibility; he_person.c he_FindGuestInn, he_IsSimCandidate; lcdom.c's
+used-up good); he_grave.c he_GraveyardRunsHere; `CM_NET_MASTER` for the round's tasks; the event copies
+(cm_MakeLongMessageEvent's flag 1 and 2, he_IsActive).
+
+The sends: 266 send sites in the AI files (ai.c 124, amr_b.c 83, aip.c 21, am.c 21, amr.c 9, am_grave.c 6, amt_ai.c
+2), some 450 with the groups' and field blocks' pieces; amt.c's 59 belong to the elections and the round (master and
+cutscene code), cmorders.c's 47 to the fight (done in 6c). By what the handler changes:
+- (a) plain state, every machine can apply it in place from the same decision, about 60% of the sites: money and
+  goods (0x0f MoveGoods, 0x10 unchecked, 0x11 SellObject, 0x14 RemoveGoods, 0x5a MoneyDelta, 0x40 GoodsDelta),
+  fields (0x16 / 0x17 field blocks, 0x18 the need block, 0x19 SetField, 0x1a FloatDelta), 0x1b Relations, 0x39
+  SetHome, 0x48 SetJob, 0x24 ProofExecuted, 0x23 RetireCrime, 0x66 EffectLoad, 0x53 the dark corner's purchase, 0x38
+  Ownership (once gm_AssignBuilding's own-player branch, ai_ProdSetting, is the same everywhere), 0x44 Application.
+- (b) a reply, a handshake, presentation or an issuer's follow-up: he_ShowNews and he_MessageBoxQuickjump (to
+  he_Notice; a Quickjump notice does not exist yet); 0x54 TableRequest (its `cm_IsIssuer` follow-up
+  he_StammtischCommand); 0x45 OfficeRecord with its cm_AwaitSlot waits (amt_ApplyOfficeMessage, as
+  amt_FillTownOffice's inPlace path does); 0x3d Hire and 0x0b CreateCharacter (the handler draws the seed from simrng
+  and reseeds rand(); the created record is the slot's value); 0x22 Crime (gv_Accuse: the sender draws the escape
+  with rand() and takes ai_NextCrimeId); 0x2c SetPlant (rebuilds the plant models); sv_SendToGroup / sv_MoveToGroup
+  (the room move by 0x30 / 0x2f, ch->job set in place, the old job's event freed).
+- (c) events, parties, fights: every cm_SendLongMessage (the AI's job orders and errands, flag 1 or 2), 0x1d SetHE
+  (-1, an event dropped), the grave orders 0x60 to 0x62, 0x67 Shots, the council cutscene's elections, cmorders.c.
+
+The AI's events are the crux. Its own work orders (ai_SendJobOrders' harvest, herbs, animals, production, deposits,
+mining; repairs, transports and their watch HE_AI_WATCH_TRANSPORT, grave care, training, renovation, upgrades, the
+storage slots) are flag 1 events with a computer as target: cm_MakeLongMessageEvent makes them on the issuing machine
+only. The AI reads them back (he_FindEvent / he_NextEvent: ai.c 58 sites, amr_b.c 18, aip.c 7, am_grave.c 4, am.c 2;
+ai_WorkLoad counts the open watch jobs), in the choice too (ai_DecideTrainSkill looks for its HE_TALENT_SPIELER). So
+no part of the AI that reads its own orders can run on another machine before those events exist there.
+
+The draws: some 320 draw sites in the AI files (ai.c 51, aip.c 56, am.c 9, am_grave.c 10, am_law.c 12, amr.c 43,
+amr_b.c 87, amt.c 15, amt_ai.c 20, aicannon.c 2, ahm*.c 13) and some 120 in the helpers they call (f3gm.c, f3gmt.c,
+gs.c, ordgrid.c, rdpoint.c, usegood.c, io_text.c's random text groups), all on rand(). Helpers shared with other
+callers: the walks of amt_ai.c (ai_PickActionBuilding, ai_FindPartnersRandomWalk, ai_FindCandidates: the events,
+rmsg.c, the player's windows), ai_UseGood, ai_EvalFest, ai_RollStudyOffers, the amt_Execute*Message (townwin.c),
+gv_Accuse, gm_GetCreditOffers, ord_RandomObjectId, gm_Shuffled. What else draws on rand() during play: the handlers
+that seed it first (shared), the events (rand() but four simrng sites in he_c.c: local or shared by the copy rule),
+rmsg.c's random messages (local), the player's windows (local), the scenes' few draws, and 85 sites of 3D
+presentation still on rand() (d3_tools.c, d3_fl.c, d3_par.c, d3_light.c, d3_engine.c), which move each machine's
+rand() by its frames. rand() therefore cannot become the AI's shared generator before phases 4 and 5; the AI needs
+its own.
+
+Local reads that would make every machine's AI differ:
+- the human's kind: `AICHAR_PLAYER` on its own machine, `AICHAR_NETPLAYER` elsewhere; in ai.c ai_DrawSettingGood's
+  callers (668, 877, 1153, 2669, 2916) and ai_SettingFactor (5210), right today only because ai_IsLocalJob runs a
+  human's masters on his machine;
+- ai_PlayerId as the reference of a computer's choice: am_grave.c ai_DecideGraveyardOwner2 (ai_PickActionBuilding
+  from the local player);
+- the production settings (lcmap.c ai_Settings, ai_ProdSetting): the goods weights of a building, made on demand
+  with a seed from rand(), changed by the owner's window, never sent, saved per machine; the masters read them
+  (ai_DrawSettingGood) for every building, computers' too;
+- the room of a body: some 25 tests `ai_Chars[x].scene && ai_Chars[x].scene->group == bld->id` in ai.c count idle
+  workers and pick them (ai_CalcMeisterWache, ai_StartBuildingWork, ai_EndWorkerPose ...); the rooms move by message
+  since step 5c, but no netsum line shows that they agree; ai.c 1283's forest planting returns without the interior's
+  map; amt_ai.c ai_PickBuildSite and aicannon.c ai_AimCannon read the default scene's objects (loaded everywhere);
+- the netsum's local fields, written in place by the machine that runs the character: prev, act, arg1, arg2 (the
+  choice), job (sv_MoveToGroup), flags1b4 (also other characters' bits, ai.c 4706-4878), budget, prodAll, target,
+  flags1c8's AI_CHF_STAFF_CHECKED, AI_CHF_MASTER_DONE and 0x10, the buildings' budget, the round's statistics
+  (renovationSpent, upgradeSpent); `sel` is labelled local but ai_GrowNeeds writes it on every machine;
+- caches: ai_TradeMsgCount (ai_WorkLoad multiplies this machine's trade sends by the players), ai_Actions[].w3
+  (changed by two decisions), amt_Flip (first value from rand(), not saved);
+- generators seeded by a clock: ahm.c ahm_ShufflePlayers (from main_EndRound's ahm_FillSteps, `srand` from each
+  machine's netrec_Clock), rmsg.c's ai_RandomSeed (the local player's random messages only).
+
+#### The tools (step 3.0, before 3a)
+
+- **The home machine.** `ai_HomeSlot(c)`: the machine the old gates name for a character (its netId share; for a
+  worker or a job its owner's, a human owner his own), remapped to a live machine when that one left (below). The
+  gates become `ai_IsHome(c)` and keep only what still is one machine's: the class (c) sends and, until a part is
+  moved, the part itself. `ai_HomePlayer(c)`: the human player of the home machine, for the reads the original made
+  of its local player (ai_PlayerId, `kind == AICHAR_PLAYER`): a shared part reads what the deciding machine read, so
+  single player and the home machine's view keep the original's choice.
+- **The shared region.** `ai_SharedBegin(stream)` / `ai_SharedEnd`: rand() draws from the stream (rng_ScopeBegin, so
+  every util_Random* in the callees takes it), and a send is applied in place: cm_QueueSend hands the message to
+  `cm_ApplyHere`, which runs its handler as another machine's message (s = 0) at once, with the long message's texts
+  where cm_ExecCommands puts them and the stream suspended (rand() the thread's own, as on arrival: the handlers
+  that seed rand() first, hire, creation, raise dead, crime, then draw the seeded numbers as on arrival; rng.c's
+  srand writes the thread's state, not a scope's). A group in the region is checked whole (cm_CheckGroup's checks
+  against the state, nothing else runs between) and applied or refused whole. The global query cursors (gm_Query,
+  gm_BuildQuery, he_FindEvent) are saved around an in-place handler: cm_ExSellObjekt walks gm_Query inside the AI's
+  own gm_Query loops. A class (c) send in a region is not applied: `cm_SendFromHome(c, ...)` sends it from the home
+  machine only; a plain cm_SendLongMessage, SetHE or grave order in a region is refused and traced ("ai: class c send
+  in a shared region"), a detector site that netsim fails on.
+- **The streams.** Three scope generators of rand()'s kind (the Microsoft LCG, 15 bits: util_Random(n) keeps its
+  modulo and its cap at 32767 for n above it, so every distribution is the original's): the round's, the character
+  pass's and the master evaluation's. Seeded from simrng's state at their first use (read, not drawn, as anm.c),
+  saved in RGXSTAT1 (appended; an older save seeds them anew), in netsum's glob row.
+- **The fixes the analysis found:** the nine AIMSG records sent without a memset (amr_b.c ai_ExecuteTrainSkill,
+  ai_ExecuteTrainJobSkill, ai_ExecuteSpy, ai_ExecuteApprenticeship, ai_ExecuteStudy; amt_ai.c ai_ExecBuildBuilding;
+  aip.c aip_ExecPamphlet, aip_ExecDrohen, aip_ExecAnschwaerzen): today one machine's stack bytes travel, computed on
+  every machine each would differ; ahm.c ahm_ShufflePlayers' seed from the machine's clock to simrng.
+- **Instruments:** netsum's character row gets its room (the body's group and script group) and job (`job`, local
+  until 3f), so the first run shows whether the rooms agree; netsim prints per player the AI's sends by message type
+  and its executed actions by id (traced counters), so that a step shows its kinds at 0 and the run shows which
+  actions it exercised at all.
+- A Quickjump notice (he.c, as he_Notice: the box with its jump on the target's machine only, an event id counted
+  everywhere).
+
+Player-visible: none but the alchemist's walk numbers (another seed). Test: the default check (the AI's send counts
+as before), the single player record and replay.
+
+#### The steps
+
+Each step: the part runs in a shared region on every machine (its draws on its stream, its class (a) and (b) sends in
+place, its class (c) sends from the home machine), its local fields go into netsum's total, its gate goes. The default
+check, `--solo --record` and its replay, and the part's counters (its sends at 0, its actions exercised; a part the
+scripted run does not reach gets a test player line first). No paced run: no step changes how ticks map to frames.
+One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
+
+- **3a: the AI's errands on every machine** (from phase 4, as its minimum). A flag 1 event whose target is a
+  computer is made on every machine: the issuer's copy active, the others passive, as flag 2's (cm.c
+  cm_MakeLongMessageEvent); its end goes from the active copy (cm_SendExSetHE -1 or the kind's post), so its lifetime
+  is the same everywhere. Per kind the worker checks what a passive copy's run does (the `opts & 4` branches) and that
+  it ends with the active one; netsum's evt table shows each kind's records alike (in the total per kind once they
+  are). Player-visible: none. Without it the parts that read their own orders (3c's choice included) cannot move.
+- **3b: the round's AI** (main.c main_EndRound): the renovations on the round's stream, their group (payment and
+  event) from the home machine; the buildings' `budget` and `AICHAR.budget` the same everywhere, in the total.
+  main_RundenBeginn for every character on every machine, its field and money sends in place, its `GAME_SOLO` rule
+  gone (Open issues). Player-visible: none.
+- **3c: the choice.** ai_MasterUpdate's head on every machine on the character pass's stream: the foreman hire in
+  place (cm_ExHire through cm_ApplyHere), ai_FindPartner in place (its news by he_Notice; its text draws stay on the
+  stream), ai_FillNearRing, ai_ChooseAction. `ai_DecideGraveyardOwner2` and the decides' kind tests read
+  ai_HomePlayer. ai_ExecuteAction stays the home machine's, outside the region, on rand(), sending. prev, act, arg1,
+  arg2, b215 to b217, relationBias into the total. If the choice reads a field the master evaluation writes in place
+  (flags1b4, flags1c8's local bits, budget), 3e's part that writes it comes first. Player-visible: the choice's dice
+  are other numbers; a hire is in effect at once (no second hire before the echo).
+- **3d: the executes, a group per step,** each into the region by a table of the shared actions
+  (`ai_ExecShared[act]`; ai_ExecuteAction's need block and partner field follow its execute):
+  1. the dummies and the needs;
+  2. social and family (aip.c: partners, suitors, visits, theatre, honour, blood feud, curse; amr.c's feast);
+     Relations carry ai_DifficultyScale / ai_DifficultyValue, which must be the session's (checked here);
+  3. skills, profession, study, apprenticeship, citizenship (0x48 SetJob in place, the training events from home);
+  4. offices and laws (amt_ApplyForOffice with the group checked in place; am_law.c; amt_ExecutePriceMessage,
+     ShareMessage, MayorPowerMessage with an in-place parameter, their news by amt_Notice*);
+  5. buildings and money (build, upgrade, repair, credit, rooms, the guild house, the master builder; the groups that
+     hold an event stay one group sent from home: a payment in place and its event sent would lose the group's
+     all-or-nothing);
+  6. crime (bribe, sabotage, beating, spying, threats, pamphlets, denouncing, the dark corner, the guild riot):
+     gv_Accuse's crime id from the counter on every machine and its escape roll from the stream, on the AI's path
+     only (the events' and windows' accusations stay until phase 4 / 7);
+  7. religion, graveyard, objects (ai_UseGood and its use callbacks, the indulgence, the secret room, alchemy, the
+     cannon tower). The duel's, feast's and trial's answers inside cutscenes (cm_TrialAskAI, ai_DuelThrow) stay
+     with phase 5.
+  After 3d.7 ai_IsLocalMaster is gone.
+- **3e: the masters of the computers' businesses** (ai_RunMasterEvaluation, ai_UnloadCarts for an owner that is no
+  human), a building kind group per step: production, staff, slots, capacity and upgrades, trade and carts, bank and
+  long-distance trade, the crime masters. The job orders' events from home (3a has them everywhere); the room moves
+  (sv_SendToGroup) in place, which every machine applies alike already. ai_WorkLoad: ai_TradeMsgCount counts every
+  master's trade orders on every machine, so the factor ai_NumPlayers goes (single player's count stays as it is).
+  flags1b4, budget, prodAll, target, job and flags1c8's local bits into the total. Prerequisite: the rooms agree
+  (3.0's netsum line); where they do not, phase 5's interior work first. Resolves building 53's desync if it was
+  the host's master. Player-visible: a trade's or job's effect a turn earlier.
+- **3f: the players' masters.** The production settings become shared state: every machine makes a building's
+  record alike (its seed from the master evaluation's stream), the owner's window changes it by a player command
+  (phase 7's, brought forward), the saves keep it. Then ai_IsLocalJob's human rule and the kind tests of
+  ai_DrawSettingGood's callers and ai_SettingFactor (an owner that is a human) go. Player-visible: none.
+- **3g: the rest of the gates.** What stays one machine's after 3f: he_person.c's simulations (he_IsAtWork,
+  he_IsSimCandidate, he_FindGuestInn) and he_grave.c he_GraveyardRunsHere, the one-machine events of phase 4, now on
+  `ai_IsHome`; the round's master tasks (`CM_NET_MASTER`) and the elections in the council cutscene, a track of
+  their own (amt.c's model is amt_FillTownOffice's inPlace path), before or with phase 4. lcdom.c's used-up good and
+  main.c's single player cart visibility read ai_HomePlayer.
+
+The mixed states: a part runs either in a region on every machine or on its home machine alone, never both; a home
+part draws rand() and sends, a shared part draws its stream and writes in place; a shared part never reads a field a
+home part writes in place: each step's fields go into the total, so the in-game desync check finds a break at its
+first minute, and netsum-diff names the field; class (c) sends go from home in both. Home parts read shared state
+freely (a message they send arrives in the server's order, as today).
+
+#### A player who leaves
+
+Today the leaver's share stops: the computers of his netId share, and their businesses' masters, are run by nobody
+(ai_NumPlayers stays, ai_IsLocalMaster names his slot). After 3c to 3e they run on every machine without him. What
+still needs a live machine is the home machine's class (c) sends: `ai_HomeSlot` maps a departed slot to the day's
+master (the first live connection, as the session names it). For that every game must know every departure: the
+session makes a `CMSYS_PLAYER_LEFT` for a connection lost without one (as its lobby makes a LEAVE), and the games keep
+a mask of the slots that left instead of the one cm_LeftPlayerId. Its uses: cmscene.c cm_EndsParty (a party whose
+human host left ends by the master's message: the mask), main.c's message at the game's end ("a player left" or a
+network error: any bit set). The leaver's own character stays a human that does nothing; his businesses' masters run
+on with his last settings after 3f (Open decision 4). netsim gets a test word for a leave at a minute
+(`--leave K=MINUTE`: the copy sends its leave and ends), run once after 3e.
+
+#### Risks
+
+- **The events (3a).** A passive copy of an AI order that runs differently, or ends early, as the hardening's events
+  table shows for other kinds (0x72's copies end early). Each kind needs its run handler read; it is the largest piece
+  of work in phase 3 and pulls phase 4's analysis forward.
+- **Local reads not yet found.** The map above is from reading, not from a run. The regions' detector catches class
+  (c) sends, the total catches state that parts; a read that only changes a draw's count shows as a stream that parts
+  (the streams are in the glob row).
+- **Rooms.** If the rooms do not agree (the interior re-entry tick, Open issues), 3e waits for phase 5's part.
+- **Timing.** Applied in place, a decision's effects are seen by the decisions after it in the same minute: no second
+  hire before an echo, a harvest's plant taken by the first worker, a group's conflict decided by the order of the
+  pass instead of the arrival; field blocks become values (cm_AddFieldDelta sends a target minus the sender's current
+  value). All deterministic; the balance shifts slightly toward fewer duplicate orders.
+- **Cost.** Each machine computes what single player's machine computes now (ai_NumPlayers 1 there: every character,
+  every master), at the same minute point; so no machine carries more AI than single player does today, and the AI's
+  messages (most of a minute's traffic) go. Not measured.
+- **Saves.** The streams are appended to RGXSTAT1; the settings move into every machine's save alike; the network
+  load's desync (each machine's own save) stays until phase 4's one save.
+
+#### Open decisions
+
+1. **Phase 3 before phase 4?** The AI's errands are one machine's events. (a) Keep the order and pull the minimum of
+   phase 4 forward (3a: the AI's own events on every machine as passive copies); (b) slice phases 3 and 4 per
+   subsystem: a subsystem's decisions and its events to everyone computes at once, active copies gone for those kinds
+   (needs phase 5's interiors for the job orders, whose workers walk inside); (c) phase 4 first, whole. Recommended:
+   (a), the smallest steps on an existing mechanism; phase 4 then removes the active copies.
+2. **The AI's generators.** (a) Three streams of rand()'s kind (round, character pass, master evaluation);
+   (b) simrng (PCG32: util_Random(n) above 32767 would reach values the original never drew, and the modulo's bias
+   changes: a change of behaviour); (c) a stream per subsystem (more saved state, no gain in correctness: every
+   machine draws alike either way). Recommended: (a).
+3. **The class (c) sends until phase 4 / 5.** (a) Sent from the home machine (`cm_SendFromHome`), decided everywhere;
+   (b) keep each deciding part wholly on its home machine until its events run everywhere. Recommended: (a): the
+   decisions agree at once, and the one machine only posts; it is the existing mechanism, removed by phase 4.
+4. **A departed player's dynasty.** (a) His businesses run on with his last settings, his character idle;
+   (b) a computer takes it over (kind 5, the AI's choice from then on); (c) frozen as today. Recommended: (a) now;
+   (b) is a feature for later.
+5. **The production settings' command (3f).** (a) Bring it forward from phase 7; (b) keep the players' masters on
+   their home machine until phase 7. Recommended: (a): it is small, and without it a human's masters stop when he
+   leaves.
+6. **The timing of an in-place change.** (a) At once (the shifts under Risks); (b) applied at the next turn on every
+   machine, a deferred queue of its own, closer to the original's moment. Recommended: (a): single player's delay
+   was one turn too, and (b) is a mechanism to keep.
 
 ## Tests
 
@@ -537,6 +812,15 @@ history. Each names where it is and the phase that resolves it.
   CPU, but by the toolchain's choice, not dmath's (a toolchain update could change it unseen); a function looked up
   at run time (GetProcAddress) or by a delay-load table is not checked. Not yet shown across CPUs: a recording
   replayed on a PC of another CPU maker or Windows version (Tests).
+- **The round's weather from every machine** (phase 3's analysis): main.c main_EndRound sends `CMSYS_WEATHER` with
+  its own netrec_Clock on every machine; each handler reseeds rand() and rolls the weather, the last in the server's
+  order wins. Alike everywhere, but N rolls where one is meant: the master's alone. Small, any time.
+- **Two machines simulate one character's disease** (phase 3's analysis): he_person.c he_IsSimCandidate is
+  `ai_IsLocalWorker || ai_CanAct`, and each machine runs its own disease simulation event, so a worker whose own share
+  differs from its owner's, and a human (PLAYER on his machine, his netId share's NETPLAYER elsewhere), are candidates
+  on two machines. Phase 4 (the one-machine events).
+- **netsum's `sel` labelled local**: ai_GrowNeeds writes it on every machine (cm_ExTime), so it is shared; into the
+  total with phase 3's choice (3c).
 - **The D3D full screen** (step 6): a game in full screen elsewhere on the machine keeps netsim's games from getting a
   Direct3D device. Postponed by the user.
 
