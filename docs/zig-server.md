@@ -63,18 +63,121 @@ continuous speed, the clock switched off during scene loads, cutscenes and the d
 the day end, several human players on one PC (hotseat), and the start (the lobby's join, upload and net flags, in
 process or shortened for one player, a saved game's load included).
 
-The order, after seam C (below):
+The order, after seam C (below), all four items done:
 1. Lockstep for play in multiplayer (done, below): the next minute once every game is done with the last and its
    wall time has passed; the window's input under the game's time base; everyone waits for the slowest machine.
    Then the inputs at fixed turns within a minute (done, below), so that every machine runs them at the same tick.
-2. The fixed sim tick (the target, decided 2026-12-23): all simulation in a fixed number of ticks per minute, the
+2. The fixed sim tick (done, below; steps 0 to 8): all simulation in a fixed number of ticks per minute, the
    same ticks on every machine; a frame runs the ticks that are due (0, 1 or several) and only draws and reads
-   input. Today some simulation runs once per frame (sv_RunFrame: he_RunQuickList, evt_StepAll, the walking), so a
-   paced game's course depends on the PC's frame rate. First an analysis of what runs per frame and what of it
+   input. Some simulation ran once per frame (sv_RunFrame: he_RunQuickList, evt_StepAll, the walking), so a
+   paced game's course depended on the PC's frame rate. First an analysis of what runs per frame and what of it
    touches shared state, then the switch.
 3. The in-process transport: single player on the session core, with a pause (done, below).
 4. The wall-clock path (the server's tick by wall time, NOLOCKSTEP / --no-lockstep) and the offline branches
    deleted (done, below: the in-process transport).
+
+### The end state: everyone computes
+
+Decided 2026-12-24, after a review of the state reached. Every machine runs the AI, the events, the parties and the
+fights from shared state with the shared generators; only the player inputs (player commands) and the session's
+messages travel. The original's split authority goes away:
+
+- the AI's share of the characters by netId modulo the players (ai.c `ai_IsLocalMaster`, `ai_CanAct`,
+  `ai_IsLocalWorker`): one machine thinks for a character and sends what it decided;
+- the events' active copies (`HE_OPT_ACTIVE`, he.h `he_IsActive`, some 79 sites) and the one-machine events
+  (`HE_OPT_ONE_MACHINE`): one copy decides, the others take its posts;
+- the owner-decides-and-sends patterns (a fight's weapon loss, the start dialog's bribe and escort rolls, the
+  transport legs, an event's characters idling);
+- rand() and util_Random as the deciding machine's local generator (netrec.c `nr_Begin`, which seeds it at the
+  connection).
+
+The rule until then: **no new mechanism where one machine decides and sends.** A subsystem a change touches moves to
+everyone computes, as the fight did (step 6c below). Seam B's named machines (below) are the original's design that
+this replaces, not a pattern for new code. The original is a deterministic relay: each machine decides its share
+with its own draws and sends the results, which every machine applies in one order. The plan up to here leads there
+and no further; the end state is a lockstep of inputs, where the session only orders the inputs and every machine's
+state follows from the start and the inputs.
+
+The phases after the order above, in this order (decided 2026-12-24):
+1. **Hardening** (small items, first; the player command migrations wait until it is done):
+   - A desync check in every game, not only netsim's: each game sends a per-minute state hash (netsum's total) as a
+     CMSYS message, the server compares them and traces and shows a mismatch.
+   - netsum covers the events (`he_Evts`, its pointer fields as ids) and the goods' prices, in the total; the fight
+     table goes into the total.
+   - A fixed message order within a turn: the session relays each connection's messages as they arrive
+     (session.zig); it holds a turn's messages and releases them by slot, then sequence, when the turn closes.
+   - The hello carries a build hash and a game-data hash; a mismatch is refused.
+   - TESTSETUP is a game flag the session gives every machine; today world.zig reads the local command line
+     (`tp_SetupsOn`).
+   - `evt_TickClock` (evt.c) counted from the game's start, as `tb_GameTicks`.
+   - The step-5b desync in building 53 traced (Open issues, below).
+2. **Foundations:**
+   - Deterministic math for the simulation: sin, cos, atan2, pow and acos come from Windows' CRT math DLL, which can
+     differ between CPUs and Windows versions (plain float arithmetic is SSE and the same everywhere).
+   - Single player's start seeds in the message stream, and a single player record and replay test.
+   - An unpaced jitter mode for netsim (one player's frames take a varying 1 to `TB_FRAME_TICKS` ticks), to replace
+     most paced runs (Tests, below).
+   - Saves keep the shared generators' state and the tick's position in the minute.
+   - A netsim test word for a network load.
+3. **The AI on every machine.** Its loop runs on every machine already, at the same message point: the local gates
+   go, each subsystem gets its shared generator, and the AI applies its decisions in place instead of sending them.
+4. **Events without active copies.** The one-machine events and the decisions of he_RunQuickList and
+   cmscene.c cm_UpdateParties run in the tick on every machine; the whole-record event posts
+   (`he_SendFeastGuestGone`, `he_SendProtectionAnswer`: a later post can undo another's change) disappear.
+5. **The simulation out of the cutscenes and interiors:** the parties and the fights run on every machine; the
+   bodies' positions are kept on the simulation's side, whatever scenes a machine loaded.
+6. **Player commands throughout**, ordered by hazard (the event answers given in dialogs first), each designed so
+   that the tick, and the AI once it runs everywhere, can call its apply directly. The small settings migrations
+   (such as feast_menu) are paused until the hardening is done.
+
+## Tests
+
+Decided 2026-12-24. The check for a change, by default: the unit tests (`zig build test`) and one unpaced scripted
+netsim run (the test player's scripts; the logs agree, every message relayed, the scripts' lines as expected, no
+detector site). A paced run (`--pace`, usually with `--frame-sleep`) only when the change touches how ticks map to
+frames: tb.c, netrec.c's pacing, the split between sv_RunFrame and sv_SimTick, the session's pacing. Once the jitter
+mode exists (Foundations, above) it replaces most paced runs. Now and then: record on one PC and replay it with
+netreplay on another. The paced runs the steps below report were each step's check then, not the rule.
+
+## Open issues
+
+Every item left open in the sections below, in one place; each section's "Left:" or "Open:" paragraph keeps its
+history. Each names where it is and the phase that resolves it.
+
+- **Building 53's desync** (step 5b): one scripted run of three differed at year 2 11:20 in the objects of the
+  town's transport building for twenty minutes; older than step 5b, not traced. Hardening.
+- **Interior re-entry tick** (step 5c): interior walks and fades take ticks only where the interior is loaded, so a
+  character may come back to the town at another tick on a machine that shows that interior. Phase 5.
+- **The minute's tick position not saved** (step 8): a load runs the save's minute from its first tick. Foundations.
+- **Generators not saved** (step 8): the shared generator's state and rand() are not in the save; a network load
+  seeds the shared generator 0 (f3init.c init_JoinNetworkGame), so a loaded game draws otherwise than the continued
+  one. Foundations (rand() goes with the end state).
+- **`evt_TickClock`** (step 8): counts every step since the process began, the menus' too; a script's GetTime reads it
+  whole. Hardening.
+- **No network load test** (step 8): netsim cannot start a network game from a save. Foundations (the test word).
+- **A lost connection without `CMSYS_PLAYER_LEFT`** (step 6b): its host's parties belong to nobody until the leave is
+  known. Phase 5 (the parties on every machine).
+- **A save between a party's run and its end** (step 6b): the record is kept and a load asks its owner again (`state`
+  is not saved). Phase 5.
+- **Hotseat** (the in-process transport): several humans on one PC are not supported (one connection,
+  `ai_NumPlayers` 1). Not planned; the round loop stays.
+- **The fight's owner draws** (steps 6c, 6d): the weapon loss (cmfight.c cm_FightWeaponLoss, util_Random) and the
+  start dialog's bribe and escort rolls (cm_FightStartDialog) are one machine's draws, their result sent; each
+  outcome's end dialog runs on one machine and sends. Phase 5.
+- **The non-member host's quick way** (step 6d): cm_RunFight with cm_SkipEvents on the one machine of a host with no
+  member to hand the fight to. Phase 5.
+- **Fights between computers' sides are never fought** (step 6d): the original's too. Decided: kept.
+- **`GAME_SOLO` rules that exist only for the split authority**: cm.c cm_MakeLongMessageEvent (~3393: which machine
+  makes an event), cmfight.c cm_EndFightScene (~2148: who takes a fight's health), main.c main_RundenBeginn (~3370:
+  whose characters' round begins). They go with phases 3 to 5.
+- **Single player record and replay** (the in-process transport): a new game seeds itself (init_SetupNewGame's
+  `srand(timeGetTime())`), so a replay lacks its seeds. Foundations.
+- **Local decisions sent from one machine** (steps 4a, 4d, 5c): the transport legs (`he_TransportStadtStadt`'s rand(),
+  the active copy's), an event's characters idling (he_CharacterBehavior, the active copy's draws), a character's
+  room moves by `sv_SendToGroup` from the one-machine events, `sv_IsAtDoor`'s position decisions, seam C's
+  `watch_bind` (the guards picked by the attacker's machine's view, sent as a command). Phases 3 to 5.
+- **The D3D full screen** (step 6): a game in full screen elsewhere on the machine keeps netsim's games from getting a
+  Direct3D device. Postponed by the user.
 
 ## Step plan
 
@@ -319,7 +422,7 @@ agrees in three runs (2846 to 2861 minutes, every message relayed, 89 + 37 lines
   ends. Multiplayer as before: the scripted run agrees (2864 minutes, every message relayed, 89 + 37 lines as
   expected, no detector site); paced with `--frame-sleep 1=30` (1500 minutes): agrees in all 1473, no detector site.
 - Left: hotseat (more human players on one PC) is not supported (one connection, `ai_NumPlayers` 1); the record of a
-  single player game cannot be replayed (above).
+  single player game cannot be replayed (above). Both in Open issues (above).
 
 ## Seams for handler side effects
 
@@ -343,6 +446,8 @@ copies alike, so the checksum logs cannot catch them.
   `sim_MoveBuildingMoney` (pcmd.h, Zig's `World.moveMoney`). A passive copy whose run falls on a local draw or on
   its own clock runs at another point of the message order on each machine: what it would send goes from the active
   copy, never in place and never as a `he_Notice`, which counts an event id.
+  Since 2026-12-24 (the end state, above) these named machines are what the plan removes: no new code sends from one
+  machine what every machine could compute.
 - **C. Event field commands** (done). Contested event fields change by player commands (`CMSYS_PLAYER_CMD`),
   compare-and-set: the first in the server's order wins, a later one is refused alike on every machine. Whole-record
   SetHE posts of a watch (the patrol event `HE_STREIFE`) became field-level commands (Zig: `World.event`, `Event`).
@@ -384,12 +489,14 @@ Decided:
 - Single player keeps the 14 ms tick, a game minute has fewer ticks at higher speeds (cm_SpeedTicks), as in
   multiplayer; a pause runs no ticks.
 - Position-dependent decisions (`sv_IsAtDoor`) stay with one named machine until a netsum line shows that positions
-  agree on every machine.
+  agree on every machine (they do since step 5c; the end state above moves them to every machine).
 
 Steps, each one worker, each checked by the scripted unpaced run (the logs agree, pos reported apart; unpaced is one
-tick per frame today) and, from step 3, by a paced run with one player's frames slowed (netsim `--frame-sleep K=MS`):
-within that one run both machines' logs agree, positions included. Runs are not compared with each other: two runs
-with the same --seed differ from the first minute (the start makes other ids).
+tick per frame today) and, from step 3 to step 5c, by a paced run with one player's frames slowed (netsim
+`--frame-sleep K=MS`), as those steps moved simulation from the frames into the ticks: within that one run both
+machines' logs agree, positions included. Since 2026-12-24 a paced run only where a change touches how ticks map to
+frames (Tests, above). Runs are not compared with each other: two runs with the same --seed differ from the first
+minute (the start makes other ids).
 0. Instruments: a test word slowing one game's frames, a netsum line for character and cart positions. Done:
    `FRAMESLEEP=<ms>` (include/netrec.h), the netsum part `pos` (the scene bodies of the characters and carts, in
    1/64 units), reported apart from the total until step 5c (now in the total, the town's bodies only). The baseline
@@ -683,7 +790,8 @@ with the same --seed differ from the first minute (the start makes other ids).
    The guard patrol event (0xa6, he_PostEventA6) is posted by the master to its own player, so only the master's
    machine has it (traced: 183 runs on the host, none on the client), and its step counts a patrolling cart's
    `cart.patrolWait` up in place, with no message (he_c.c he_PatrolStep): a cart with a route waiting at its first
-   point then has another count on the master. Open (step 6, he_RunQuickList's and the events' shared branches).
+   point then has another count on the master. Open (step 6, he_RunQuickList's and the events' shared branches;
+   Open issues, above).
    Paced with `--frame-sleep 1=30` (1500 minutes, a day end of some 11 s): agrees, pos in all 1473 minutes.
    Recorded (1500 minutes, unpaced): agrees, pos in all 1485 minutes; both replays faithful, their logs agree.
    The causes left in
@@ -718,7 +826,7 @@ with the same --seed differ from the first minute (the start makes other ids).
    height. Paced with `--frame-sleep 1=30` (1500 minutes): agrees in all 1472 minutes, pos included.
    Left: interior walks and fades take ticks only where the interior is loaded (dropped or at once elsewhere), so a
    character leaving a building may come back to the town at another tick on a machine that shows that interior;
-   not seen in these runs.
+   not seen in these runs (Open issues, above).
 6. Parties, fight, cannon shots in the tick; the wind in the minute step; `he_RunQuickList`'s shared branches.
    6 done (in part; the parties and the fight's sharing between machines are open, below):
    - The cannon balls (gv.c `gv_UpdateEffects`) fly in `sv_SimTick`, gated as the animals (a round, or a LOCKSTEP
@@ -752,8 +860,8 @@ with the same --seed differ from the first minute (the start makes other ids).
    Measured: the scripted run agrees in all 2852 minutes before the two he_person.c fixes and in all 2865 after
    them (wind included), every message relayed, 89 + 37 lines as expected, the detector lists no site. Paced with
    `--frame-sleep 1=30` (1500 minutes): agrees in all 1473 minutes. A game in full screen elsewhere on the machine
-   keeps netsim's games from getting a Direct3D device ("screen: no Direct3D device"). None of these runs has a
-   fight or a cannon shot (netsum does not cover them yet).
+   keeps netsim's games from getting a Direct3D device ("screen: no Direct3D device"; Open issues, above). None of
+   these runs has a fight or a cannon shot (netsum does not cover them yet).
    Open:
    - The parties (cmscene.c `cm_UpdateParties`, per frame) are each machine's own records by the original's design:
      the owner postpones a party in place, a non-member drops it at its time (cm_ClearParty), a member keeps it
@@ -823,7 +931,7 @@ with the same --seed differ from the first minute (the start makes other ids).
    runs through the day end and its elections into the next day.
    Left: a connection lost without its leave (no `CMSYS_PLAYER_LEFT`) leaves its host's parties to nobody until it is
    known; the other machines' games go on. A save taken between a party's run and its end keeps the record, and a load
-   asks its owner again (`state` is not saved).
+   asks its owner again (`state` is not saved). Both in Open issues (above).
    6c done: the fight between machines. Every machine that runs the fight (its members') runs it alike: from the same
    tick, with the fight's generator (cm_Random, seeded with the party's seed) drawn in the same order at the same ticks.
    - The start: each member's fight loop sends a new system message `CMSYS_FIGHT_READY` {party, its character}; the
@@ -927,7 +1035,8 @@ with the same --seed differ from the first minute (the start makes other ids).
    None of these runs pays protection money or a ransom or extends a grave, and their fights' end dialogs draw no
    loot (the mountain pass takes none). No paced run (the ticks a frame takes are unchanged).
    Left: a fight between computers' sides is not fought (above); whether it should be decided by the quick way, as
-   cm_RunFight's code for it suggests the designers meant, is open. The weapon loss stays the owner's own draw.
+   cm_RunFight's code for it suggests the designers meant, is open; decided 2026-12-24: kept. The weapon loss stays
+   the owner's own draw (Open issues, above).
 7. Single player's minute in the tick.
    7 done, with the order's item 3 in part (single player in turns; not yet on the session core): from the town loaded
    (main_GameLoop's netrec_EnterTurns) to the game's end (main_EndGame, netrec.c `netrec_LeaveTurns`), a single
@@ -1022,7 +1131,7 @@ with the same --seed differ from the first minute (the start makes other ids).
    reads it whole (the scripts in the archives not checked).
    Not kept by a save (left): the minute's tick position (a loaded game runs the save's minute from its first tick, at
    most a game minute again), the shared generator's state and rand() (the draws after a load differ from the
-   continued game's, as in the original).
+   continued game's, as in the original). These, evt_TickClock and the network load test: Open issues (above).
    Player-visible: after a load the reaper flies on from where it was; a fire's voice is heard after a load; a
    construction's builders come back after a load. Measured: single player (the test words of item 7, TIMESCALE=10),
    with a reaper posted at 07:00 for the test (not kept): the quicksave at 10:00 holds tick 10284; the loaded game
@@ -1035,4 +1144,5 @@ with the same --seed differ from the first minute (the start makes other ids).
    test player saves (options.c ai_SaveNetworkGame writes every machine's .SAV).
 
 Done when, within a paced run whose machines draw at different frame rates, the netsum logs agree, positions
-included (pos is in the total since step 5c).
+included (pos is in the total since step 5c). Reached for the runs above; the phases after the order (the end state,
+above) go on from here, and the jitter mode is to give the same check unpaced.
