@@ -311,6 +311,10 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "b215", c->b215);
   ns_Uint(r, "b216", c->b216);
   ns_Uint(r, "b217", c->b217);
+  /* its relations to every character and their memory (cm.c cm_ExRelations: a message, applied in place by the AI's
+     shared parts since phase 3c, its social actions' since 3d.2), hashed by row */
+  ns_Hex(r, "relations", ns_Fnv32(f3gmt_Relations_tbl[c - ai_Chars], sizeof(f3gmt_Relations_tbl[0])));
+  ns_Hex(r, "relationMem", ns_Fnv32(ai_RelationMem_arr[c - ai_Chars], sizeof(ai_RelationMem_arr[0])));
   /* local: the raw kind, the scene party */
   ns_Local(r, 1);
   ns_Uint(r, "ownKind", c->kind);

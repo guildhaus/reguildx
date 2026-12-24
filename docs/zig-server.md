@@ -917,9 +917,68 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
      Player-visible: none. A moved action's need change is in effect at once instead of one turn later.
   2. social and family (aip.c: partners, suitors, visits, theatre, honour, blood feud, curse; amr.c's feast);
      Relations carry ai_DifficultyScale / ai_DifficultyValue, which must be the session's (checked here);
+
+     Done (2026-12-24):
+     - **Moved** (aishared.zig `execStep`, `.social`): the visits 0x2b Beleidigen, 0x2c Erpressen and 0x2d UsePrivs,
+       whose execute (aip.c ai_CheckVisitAction) runs the visit's order handler (ord.c, kind 3) for the computer: 0x2d
+       courts (ord_ApplyForOffice, lcamt.c ai_CourtshipWindow), accuses (ord_AccusationOrder, trialwin.c
+       ai_AccusationWindow) or intimidates (ord_IntimidateOrder, ai_IntimidateContact), 0x2c blackmails
+       (ai_BlackmailBuildingListener), 0x2b insults (ai_BlackmailContact); and the gypsy camp's four (aip.c): 0x44
+       Blutrache, 0x45 Verfluchen, 0x46 Theater, 0x47 Ehrerbietung. Not here: 0x27 UseAmt, the office privileges of
+       aip.c's leisure table (ord.c's privilege orders, the laws, the faith's accusation), which is the offices' (3d.4).
+       The plan's partners are ai_FindPartner (3c); marriage and children come from the courtship event's run, and the
+       feast (amr.c ai_EvalFest) from the feast event (he_person.c he_RunFeast) and the player's window, not from an
+       action: both are the events' (phase 4).
+     - **Their reach, applied in place:** the payments (0x5a MoneyDelta: the insult's and the intimidation's 2, the
+       feud's, the play's and the homage's cost; 0x10 MoveGoodsUnchecked: the curse's), the used-up flags (0x19
+       SetField of flags1cc: feud, curse, homage), the relations (0x1b: the failed blackmail's -26, the feud's helpers,
+       the homage). Their draws (the insult's two texts, the blackmail's roll against the evidence, the trial's judge
+       and assessors in ai_OpenTrial and ai_PickPartnerRandomWalk) come from the character pass's stream. No handler in
+       reach gives its slot a value, nothing waits for an answer (the waits are the players' windows: lc_SendInsult).
+     - **Sent from home** (cm_SendFromHome, decision 3 (a)): the flag 2 events: the courtship 0x41, the blackmail
+       0x45, the insult's letter 0x47, the intimidation 0x4b, the curse's visit 0x9d, the play 0xa0; the trial 0x2c
+       through trialwin.c `ai_OpenTrialFromHome` (cm_HomeBegin around ai_OpenTrial, which the players' window calls
+       as before; the faith's accusation, still a home execute under 0x27, takes it too). ai_OpenTrial's `fromId` is
+       the sending machine's player, as the original's deciding machine sent it.
+     - **News:** the feud's (lcmap.c ai_GypsyDeliveryText, to the helpers and the victim if human) are he_Notice on
+       the execute's path; the function takes its show function now (he_ShowNews from the player's window,
+       contacts2.c ai_BloodRevengeWindow). No other execute of the group shows news (the events do, as before).
+     - **The searches and reads:** the courtship's, the accusation's and the blackmail partner's event searches
+       (HE_WERBUNG, HE_PROZESS, HE_ERPRESSUNG) are flag 2 events, by id inside the region. The order handlers read only
+       the character, its flags and level; the computer's branches test the character's own kind (`AICHAR_IS_HUMAN`,
+       never a human here). The relations' ai_DifficultyScale / ai_DifficultyValue: ai_UpdateCharacters sets them from
+       ai_Difficulty before the pass, which is 2 in every network game (main.c) and the recording's in a replay, so the
+       in-place relations carry the same values everywhere.
+     - **netsum:** the fields the group writes (money, flags1cc) were in the total. New in it: each character's
+       relations and their memory (f3gmt_Relations_tbl, ai_RelationMem_arr), a hash per row (`relations`,
+       `relationMem`), which the AI changes in place since 3c and no row showed before.
+
+     Runs:
+     - The default check (2876 minutes): the logs agree with the relations in the total, no desync, the server relayed
+       every message, scripts 97/97 and 49/49, no detector line. Executed on both machines alike: 0x2b 9, 0x2d 35, 0x45
+       4 times (in place on each: 0x5a 28, 0x10 4, 0x19 4 in the character pass). A run with a temporary trace (not
+       kept): 19 courtships, 16 intimidations and 8 insults, each event sent by its computer's home machine alone (the
+       two machines' shares: 8 and 11, 7 and 9, 1 and 7). Not chosen in the runs: 0x2c and the accusation (their decides
+       need a culprit the computer counted often, ai_DecideOfficeAcquaintance, ai_DecideCloseAcquaintance), 0x44 and
+       0x46 (no computer's gypsy camp has the elders' hide or the circus tent), 0x47 (its decide returns 0x45, the
+       original's: the choice turns a homage into a curse of strength 0, Open issues).
+     - A local experiment, not kept (600 minutes): five computers forced at 09:00 into 0x44 (the victim player 0's
+       character, the helper player 1's), 0x47, 0x2c, the accusation and 0x45. The feud's two news were notices on the
+       right machine each (the same event ids on both), the blackmail fell to its relations, the accusation found no
+       evidence (0x60), the curse's visit went from its home alone; the logs agreed.
+     - `--solo --record` (sp.txt, 1500 minutes, through a day end; 0x2b 5, 0x2d 18, 0x45 2) and its replay: the logs
+       agree (1501 minutes).
+
+     No test player line: the unreached actions need a computer's gypsy camp with its upgrades or a computer's
+     evidence, which no cheap setup gives; their reach is the experiment's.
+
+     Player-visible: the visits' and the gypsy actions' dice are the stream's (the insult's texts, the blackmail's
+     roll, the trial's judge and assessors); their payments, flags and relations are in effect at once on every
+     machine instead of a turn later; the events and news come as before, from the computer's home machine.
   3. skills, profession, study, apprenticeship, citizenship (0x48 SetJob in place, the training events from home);
-  4. offices and laws (amt_ApplyForOffice with the group checked in place; am_law.c; amt_ExecutePriceMessage,
-     ShareMessage, MayorPowerMessage with an in-place parameter, their news by amt_Notice*);
+  4. offices and laws (amt_ApplyForOffice with the group checked in place; am_law.c; 0x27 UseAmt, the office
+     privileges of aip.c's leisure table (ord.c's privilege orders, trialwin.c ai_FaithAccusationWindow);
+     amt_ExecutePriceMessage, ShareMessage, MayorPowerMessage with an in-place parameter, their news by amt_Notice*);
   5. buildings and money (build, upgrade, repair, credit, rooms, the guild house, the master builder; the groups that
      hold an event stay one group sent from home: a payment in place and its event sent would lose the group's
      all-or-nothing);
@@ -1157,6 +1216,23 @@ history. Each names where it is and the phase that resolves it.
   run; the other dummies, the medicus visit and the three null executes take the same path (their id returned, or
   0, then ai_ExecuteAction's tail), read only. Each later step of 3d lists its own and adds a test player line where
   one can bring an action.
+  3d.2: 0x2c, the accusation (a 0x2d visit), 0x44, 0x46 and 0x47 are not chosen in the scripted run; a local
+  experiment ran 0x44, 0x47, 0x2c and 0x45 (not 0x46's play nor a trial).
+- **The homage is a curse** (3d.2, the original's): aip.c ai_DecideEhrerbietung returns 0x45, and ai_ChooseAction
+  takes a decide's result as the action, so a computer's homage executes ai_ExecVerfluchen with the homage's record
+  (strength 0, its cost as the price); 0x47's execute is never chosen. Options: (a) keep it; (b) return 0x47 (the
+  port's fix: the computers pay homage as the players' window does). Pending.
+- **The blood feud's helpers** (3d.2): aip.c ai_ExecBlutrache counts a helper slot when gm_FindChar finds *no*
+  character, so a feud with fewer than four helpers walks null records (gm_Mix) and one with four takes the first
+  only. Its decide leaves the unused slots as ai_ChooseAction left them (below). Not reached in a run; check the
+  original's 0x4ab6b0 first. Options: (a) count the found helpers, as the players' window does (contacts2.c);
+  (b) keep it. Recommended (a). Pending.
+- **The choice's records not cleared** (3c, 3d.2): ai_ChooseAction clears kind, ref and arg of the two AIARG
+  records before each decide, not ref2, arg2 and fvalue, and many sub-action callers fill theirs partly
+  (ai_DecideApplyForOffice's s1); a decide that sets less carries the previous action's values or the stack's bytes
+  into `arg1` / `arg2`, which every machine computes since 3c. The total shows them alike in every run so far.
+  Options: (a) clear the records whole (the port's, as the AIMSG records of the tools); (b) keep it while the
+  total agrees. Recommended (a). Pending.
 - **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
   ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it

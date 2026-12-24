@@ -4841,7 +4841,9 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
    posts the event again (cm_SendExSetHE), pays pairPrice (cm_SendMoveGoods) and tells the partner's answer 0x1cf9
    (text 0x1d02 + a random pick by the gain); the close button tells 0x1cfa and posts the event. Returns 2. The
    port's: the rounds, the due time and the paid round (pairDrawn 0) go in the message only, the slot in the record
-   (he_RunCourtship waits on it); the original wrote them into the record first */
+   (he_RunCourtship waits on it); the original wrote them into the record first. A computer's ask runs on every
+   machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region): its courtship goes from its
+   home machine (cm_SendFromHome) */
 
 int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
   int state;
@@ -4893,7 +4895,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       msg.time = ai_Time_rec;
       msg.arg[0] = ch->netId;
       msg.arg[1] = p->netId;
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(ch, &msg);
       return 0x10;
     }
     return 0x20;
@@ -5902,7 +5904,9 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
    amount row per culprit me holds evidence of (gv_RankCulpritsAll, as the evidence book ai_EvidenceBookWindow
    lists them, "%i (%i) %s"; none: the text 0x1d50). A clicked row, the player paying 2 (sv_CheckMoney): a
    culprit with powerFlags 0x200 gives the text 0x1d52, fewer than 3 open evidences the text 0x1d51, else the
-   blackmail window ai_BlackmailWindow (closing this one once it sent) and the result 0x92; else 0x20 */
+   blackmail window ai_BlackmailWindow (closing this one once it sent) and the result 0x92; else 0x20. The AI's ask
+   runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region): its blackmail
+   goes from me's home machine (cm_SendFromHome), the relations are applied in place */
 
 int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
   int win;
@@ -5941,7 +5945,7 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
       msg.time = ai_Time_rec;
       msg.arg[0] = me->netId;
       msg.arg[1] = victim->netId;
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(me, &msg);
       return 0x10;
     }
     cm_SendRelations(me->netId, victim->netId, -26, 1);
@@ -6099,7 +6103,9 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
    order message m. Of another kind than 6 / 7 (the AI): no character m->target: 0x60; else the letter 0x47 to it
    as ai_BlackmailContactWindow sends it (not waited for), me pays 2: 0x10. A player picks the victim in the amount
    menu (mode 0x400, kind 6, the gypsy filter, the caption 0x1d66) with the letter window ai_BlackmailContactWindow
-   as its pick callback: 0x81 when the picked character is marked (powerFlags 0x400) afterwards, else 2 */
+   as its pick callback: 0x81 when the picked character is marked (powerFlags 0x400) afterwards, else 2. The AI's
+   ask runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region): its letter
+   goes from me's home machine (cm_SendFromHome), the payment is applied in place */
 
 int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
   int ret;
@@ -6129,7 +6135,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
       msg.letter.text1 = text1;
       msg.letter.text2 = text2;
       msg.letter.victim = victim->netId;
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(me, &msg);
     }
     cm_SendMoneyDelta(me->netId, -2);
     return 0x10;
@@ -6202,7 +6208,9 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
 /* 0x5c9ff0, the intimidation order's ask (ord_IntimidateOrder, kind 3) for the character me with the order message
    m. Of another kind than 6 / 7 (the AI): no character m->target: 0x60; else me pays 2 and sends the message 0x4b
    to it as ai_IntimidateWindow does: 0x10. A player picks the victim in the amount menu (mode 0x400, kind 6, the
-   gypsy filter, the caption 0x1d61) with ai_IntimidateWindow as its pick callback: 1 when one was picked, else 0 */
+   gypsy filter, the caption 0x1d61) with ai_IntimidateWindow as its pick callback: 1 when one was picked, else 0.
+   The AI's ask runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region):
+   the payment is applied in place, the message goes from me's home machine (cm_SendFromHome) */
 
 int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
   int ret;
@@ -6225,7 +6233,7 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
       msg.time = ai_Time_rec;
       msg.arg[1] = victim->netId;
       msg.arg[0] = me->netId;
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(me, &msg);
     }
     return 0x10;
   } else {

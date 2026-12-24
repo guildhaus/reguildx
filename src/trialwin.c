@@ -515,6 +515,17 @@ int ai_AccuseWindow(AICHAR *me, AICHAR *culprit) {
   d2_CloseView(win);
   return 0;
 }
+/* the port's: a computer's trial (the AI's asks below) is an event, so it goes from the computer's home machine; the
+   accusation runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region), the
+   draws of the judge and the assessors with it. The faith's accusation (the office privileges, 3d.4) still runs on
+   the home machine alone, where this is the plain send */
+static int ai_OpenTrialFromHome(AICHAR *me, AICHAR *target, int n, int byFaith) {
+  int home = cm_HomeBegin(me);
+  int r = ai_OpenTrial(me, target, n, byFaith);
+
+  cm_HomeEnd(home);
+  return r;
+}
 /* 0x5cde90, the accusation order's ask (ord_AccusationOrder, kind 3): me accuses a character it holds evidence of.
    The AI (not kind 6 / 7) names him in m->target: the trial opens (ai_OpenTrial) unless me or he holds the office
    0xd, he is unknown or me holds none of his crimes (0x60). A player gets the evidence book "privillegien\
@@ -548,7 +559,7 @@ int ai_AccusationWindow(AICHAR *me, ORDMSG *m) {
         m->target, ids, me->id); /* the original keeps the count in open[0] */
     if (open[0] == 0)
       return 0x60;
-    return ai_OpenTrial(me, ch, open[0], 0);
+    return ai_OpenTrialFromHome(me, ch, open[0], 0);
   }
   win = d2_OpenForm(0, 0, "privillegien\\Beweise_Sichten");
   d2_CentreViewWindows(win);
@@ -638,7 +649,7 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
         m->target, ids, me->id); /* the original keeps the count in open[0] */
     if (open[0] == 0)
       return 0x60;
-    return ai_OpenTrial(me, ch, open[0], 1);
+    return ai_OpenTrialFromHome(me, ch, open[0], 1);
   }
   win = d2_OpenForm(0, 0, "privillegien\\Beweise_Sichten");
   d2_CentreViewWindows(win);

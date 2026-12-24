@@ -1654,9 +1654,10 @@ void ai_NoticeEvidenceVoid(AICHAR *told, AICHAR *culprit) {
    naming the sender from is shown to each target of the kinds 6 / 7 ("_NACHRICHTEN_ZIGEUNER_06"); then the
    sender's report is built in ai_NewsText from the text 0x41ba, the targets' names (0x41bb each, the last of two
    or more with 0x41bc) and the closing text (0x41be for several, 0x41bd for one), and shown to the sender
-   ("_NACHRICHTEN_ZIGEUNER_05") */
+   ("_NACHRICHTEN_ZIGEUNER_05"). The port's: by show (lc.h) */
 
-void ai_GypsyDeliveryText(AICHAR *from, int n, AICHAR **to) {
+void ai_GypsyDeliveryText(AICHAR *from, int n, AICHAR **to,
+                          int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   char line[128];
   int i;
   int last;
@@ -1667,8 +1668,7 @@ void ai_GypsyDeliveryText(AICHAR *from, int n, AICHAR **to) {
   txt_Format(ai_NewsText, TXT_MN_BLUTRACHE_EVENT_TAETER, from->id);
   for (i = 0; i < n; i++) {
     if (to[i]->kind == 6 || to[i]->kind == 7)
-      he_ShowNews(to[i]->netId, -1, ai_NewsText, 1, 0x5fb,
-                  "_NACHRICHTEN_ZIGEUNER_06");
+      show(to[i]->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_ZIGEUNER_06");
   }
   strcpy(ai_NewsText, txt_Ptrs[TXT_MN_BLUTRACHE_EVENT_OPFER]);
   if (n > 1) {
@@ -1697,8 +1697,7 @@ void ai_GypsyDeliveryText(AICHAR *from, int n, AICHAR **to) {
     }
     strcat(ai_NewsText, txt_Ptrs[TXT_MN_BLUTRACHE_EVENT_OPFER + 3]);
   }
-  he_ShowNews(from->netId, -1, ai_NewsText, 1, 0x5fb,
-              "_NACHRICHTEN_ZIGEUNER_05");
+  show(from->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_ZIGEUNER_05");
 }
 /* 0x5a9690, tells a player character that relatives were angered by neglected graves (69 B): for a kind 6 / 7
    character the text 0x4154 with the building, shown to its netId (event 0x5fc); gv_GraveyardTurn sends it when

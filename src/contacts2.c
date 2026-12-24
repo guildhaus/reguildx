@@ -477,7 +477,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
           }
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -total);
           cm_SendSetField(ai_Chars[ai_PlayerId].netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_BLOODFEUD_USED, 0);
-          ai_GypsyDeliveryText(av, k, chosen);
+          ai_GypsyDeliveryText(av, k, chosen, he_ShowNews);
           txt_Format(msg, TXT_MN_BLUTRACHE_EVENT,
                      TXT_MN_BLUTRACHE_UEBERSCHRIFT);
           sv_MessageBox((intptr_t)msg, 0);

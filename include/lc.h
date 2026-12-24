@@ -563,10 +563,10 @@ void ai_CloseMapWindow(LCMAPWIN *m); /* 0x5a82f0 */
 const G7GRP *ai_FindItemGroup(
     struct AIBLD *
         bld); /* 0x5a84d0, the item group (am_types.h G7GRP) of a building's type byte, 0 when none */
-void ai_GypsyDeliveryText(
-    struct AICHAR *from, int n,
-    struct AICHAR **
-        to); /* 0x5a9470, the gypsys' delivery news of the sender from (a character) about its n targets to */
+/* 0x5a9470, the gypsys' delivery news of the sender from (a character) about its n targets to. The port's: show is
+   he_ShowNews where one machine runs the caller (the player's window), he.h he_Notice where every machine does */
+void ai_GypsyDeliveryText(struct AICHAR *from, int n, struct AICHAR **to,
+                          int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
 struct AICHAR;
 struct ORDMSG;
 int ai_BlackmailBuildingListener(struct AICHAR *me,

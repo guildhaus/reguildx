@@ -1507,7 +1507,8 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
   return 0x44;
 }
 /* 0x4ab6b0, execute callback of action 0x44 "Blutrache": p pays the cost, is flagged (0x1cc bit 3), the victim
-   loses standing with every helper by their relation (0x504e20), and 0x5a9470 starts the feud */
+   loses standing with every helper by their relation (0x504e20), and 0x5a9470 starts the feud. The port's (phase
+   3d.2): every machine runs it in the character pass's region (aishared.h), so the news are he_Notice */
 
 int ai_ExecBlutrache(AICHAR *p, AIARG *m, AIARG *m2) {
   AICHAR *who[4];
@@ -1536,7 +1537,7 @@ int ai_ExecBlutrache(AICHAR *p, AIARG *m, AIARG *m2) {
     d = 50 - (int)(gm_Mix(p, who[i], 4) * -50.0f);
     cm_SendRelations(o->id, who[i]->id, -d, 1);
   }
-  ai_GypsyDeliveryText(o, n, who);
+  ai_GypsyDeliveryText(o, n, who, he_Notice);
   return 0x44;
 }
 /* 0x4ab7f0, decide callback of action 0x45 "Verfluchen": p (not flagged 0x10, not of kind 3) with its best
@@ -1600,7 +1601,8 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   return 0x45;
 }
 /* 0x4ab9f0, execute callback of action 0x45 "Verfluchen": p is flagged (0x1cc bit 4), pays, and the curse goes
-   out (message 0x9d: strength, victim) */
+   out (message 0x9d: strength, victim). The port's (phase 3d.2): every machine runs it in the character pass's
+   region (aishared.h); the curse's event goes from p's home machine */
 
 int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
@@ -1615,7 +1617,7 @@ int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   msg.flags = 2;
   msg.arg[0] = m->ref2;
   msg.arg[1] = m->ref;
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 0x45;
 }
 /* 0x4abac0, decide callback of action 0x46 "Theater": p (money > 1, not of kind 3) picks its theatre (a building
@@ -1679,7 +1681,8 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   return 0;
 }
 /* 0x4abc60, execute callback of action 0x46 "Theater": p pays m->arg2 and puts on the play in building m->ref
-   (message 0xa0, length m->ref2) */
+   (message 0xa0, length m->ref2). The port's (phase 3d.2): every machine runs it in the character pass's region
+   (aishared.h); the play's event goes from p's home machine */
 
 int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
@@ -1692,7 +1695,7 @@ int ai_ExecTheater(AICHAR *p, AIARG *m, AIARG *s2) {
   msg.time = ai_Time_rec;
   msg.flags = 2;
   msg.arg[0] = m->ref2;
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 0x46;
 }
 /* 0x4abd00, decide callback of action 0x47 "Ehrerbietung": p (money >= 2, not flagged 0x20, not of kind 3) with a
