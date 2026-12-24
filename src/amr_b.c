@@ -852,7 +852,10 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind != 10)
     return 0;
-  return amt_ApplyForOffice(p, s1->ref) ? 10 : 0;
+  /* the port's: fixes the original's test of the result as nonzero (0x49764d: `neg eax; sbb eax, eax; and eax, 0xa`),
+     which counted amt_ApplyForOffice's failure (-1: no open office, or applied already) as done and its slot 0 as
+     not: the need block of an application that was never sent */
+  return amt_ApplyForOffice(p, s1->ref) >= 0 ? 10 : 0;
 }
 /* 0x497660, decide of action 11: whether the good o1 (kind 2) can be made where o2 points (a store object, a building by its type's recipe list, or a character) and its owner can pay gm_GoodsPrice (11, else 0) */
 

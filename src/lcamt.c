@@ -7106,13 +7106,12 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
    news 0x1ddf (me, the building, the worker; "_NACHRICHTEN_HS_20"), the player inherits the worker's estate
    (gm_InheritEstate) and the worker is killed (cm_SendKillCharacter). The AI (not kind 6) names the worker in
    m->target and the building in m->target2: 0x10, 0x20 without the 5, 0x60 when the power is used or one is
-   unknown (its news goes to the owner's id, not its netId, as in the original). A player who used the power gets
-   0x1ce0 and 0x81; else the map pick of a building (0x1ddc; none or no owner: 0), the window (0x1ddd: the 5, the
-   owner, the building) whose first button, when the player has the 5 (sv_CheckMoney), does it for a kind 0 worker
-   in that building from a random start (none: only the payment) and tells 0x1dde: 0x81; the second button or a
-   right click close it with 0. The port's (phase 3d.4): every machine runs the AI's branch in the character pass's
-   region (amr_b.c ai_ExecuteUseOffice), the payment and the flag applied in place, the news by he_Notice; the
-   estate and the death go from me's home machine */
+   unknown. A player who used the power gets 0x1ce0 and 0x81; else the map pick of a building (0x1ddc; none or no
+   owner: 0), the window (0x1ddd: the 5, the owner, the building) whose first button, when the player has the 5
+   (sv_CheckMoney), does it for a kind 0 worker in that building from a random start (none: only the payment) and
+   tells 0x1dde: 0x81; the second button or a right click close it with 0. The port's (phase 3d.4): every machine
+   runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), the payment and the flag
+   applied in place, the news by he_Notice; the estate and the death go from me's home machine */
 
 int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   AICHAR *holder;
@@ -7157,7 +7156,9 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
     if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_EVENT_OPFER,
                  me->id, bld, target->id);
-      he_Notice(bld->owner, bld->owner, news, 0, 0x5fb, "_NACHRICHTEN_HS_20");
+      /* the port's: fixes the original's news to the owner's record id (0x5cbf14: `mov ax, word [bld + 0x27]` pushed
+         as both netIds), which named another character or none */
+      he_Notice(ai_Chars[bld->owner].netId, ai_Chars[bld->owner].netId, news, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
     /* the port's: the estate goes before the death, whose sends hold events (the grave orders, the news) */
     h = cm_HomeBegin(me);

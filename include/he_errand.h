@@ -16,8 +16,10 @@
    table has it local.
 
    The end goes from the active copy: where its code frees it, the end is posted instead (HE_STAGE_ENDED, due now) and
-   every copy is freed at the first run after the post arrived, the same run on every machine. A copy of an issuer that
-   left the game ends at once on every machine. Single player keeps the one machine's events (no copies). */
+   every copy is freed at the first run after the post arrived, the same run on every machine. Where a worker's leave
+   ends it (sv.c sv_MoveToGroup), the end is posted too, and the active copy runs its handler's end once after the
+   post. A copy of an issuer that left the game ends at once on every machine. Single player keeps the one machine's
+   events (no copies). */
 #ifndef HE_ERRAND_H
 #define HE_ERRAND_H
 
@@ -36,6 +38,10 @@ void he_ErrandAllocated(struct AIJOB *e);
 void he_ErrandIssuer(struct AIJOB *e, int issuer);
 /* he_FreeEvent: 1 when the record stays (its end is posted, or awaited from the active copy) */
 int he_ErrandKeeps(struct AIJOB *e);
+/* sv.c sv_MoveToGroup: the worker who left e ends it, its end posted due now (another event's too, as the original
+   posted it). An errand ends at the post's message point on every machine, and a later post of the minute
+   (he_PostErrands) does not undo it */
+void he_ErrandEndDue(struct AIJOB *e);
 /* he_FreeEvents: every record freed at once (a new game, a load) */
 void he_ErrandsFreeAll(int on);
 /* he_RunEvents: 1 when it ran the errand e (its handler on the active copy, the end on every copy) */

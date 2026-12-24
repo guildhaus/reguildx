@@ -11,10 +11,12 @@
 /* where a copy is in its end, by its record's slot in he_Evts */
 enum {
   ERRAND_RUNNING,
+  /* its worker left it (he_ErrandEndDue): its end is posted, the active copy's handler waits for the post */
+  ERRAND_END_DUE,
   /* the active copy's code freed it here: its end is posted, the copy waits for the post */
   ERRAND_END_SENT,
-  /* an end post arrived that this machine's code did not send (a job's last worker left it, sv.c sv_MoveToGroup):
-     the active copy runs its handler's end once more, as the one machine's event did */
+  /* an end post arrived that no freeing sent (he_ErrandEndDue's, or another machine's code): the active copy runs its
+     handler's end once more, as the one machine's event did */
   ERRAND_END_ARRIVED,
   /* the end is decided on every machine: the copy is freed at its next run, its handler not run again */
   ERRAND_DONE
@@ -126,11 +128,26 @@ int he_ErrandKeeps(AIJOB *e) {
     he_ErrandIssuers[k] = -1;
     return 0;
   }
-  if (he_IsActive(e) && he_ErrandState[k] == ERRAND_RUNNING) {
-    he_SendDueNow(HE_STAGE_ENDED, e);
+  if (he_IsActive(e) && (he_ErrandState[k] == ERRAND_RUNNING || he_ErrandState[k] == ERRAND_END_DUE)) {
+    if (he_ErrandState[k] == ERRAND_RUNNING)
+      he_SendDueNow(HE_STAGE_ENDED, e);
     he_ErrandState[k] = ERRAND_END_SENT;
   }
   return 1;
+}
+
+void he_ErrandEndDue(AIJOB *e) {
+  int k = he_ErrandSlot(e);
+
+  if (!he_IsErrand(e)) {
+    he_SendDueNow(HE_STAGE_ENDED, e);
+    return;
+  }
+  /* posted once, from the active copy: a second end post would run its handler's end again */
+  if (!he_IsActive(e) || he_ErrandState[k] != ERRAND_RUNNING)
+    return;
+  he_ErrandState[k] = ERRAND_END_DUE;
+  he_SendDueNow(HE_STAGE_ENDED, e);
 }
 
 void he_ErrandsFreeAll(int on) {
@@ -160,8 +177,9 @@ int he_ErrandRun(AIJOB *e) {
     he_FreeEvent(e);
     return 1;
   }
-  /* its code freed it: the one machine's event ran no more */
-  return !he_IsActive(e) || he_ErrandState[k] == ERRAND_END_SENT;
+  /* its code freed it: the one machine's event ran no more; its worker left: the one machine's event ran its end next,
+     which comes with the post */
+  return !he_IsActive(e) || he_ErrandState[k] == ERRAND_END_SENT || he_ErrandState[k] == ERRAND_END_DUE;
 }
 
 void he_ErrandPostArrived(AIJOB *e) {

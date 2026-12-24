@@ -876,10 +876,18 @@ int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
   return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
+/* the port's: the text of the office the dismissed holder ch loses, by his sex. Fixes the original's (0x5cea61 and
+   0x5cec9a): a man's was always the text 0x253 (TXT_AEMTER_MAENNLICH, no office added), a woman's 0x27b plus her
+   officeKind read after the dismissal's office message, which the player's branch had awaited (officeKind 0 then)
+   and the AI's applies in place since phase 3d.4 */
+static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTREC *office) {
+  return (ch->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + office->kind;
+}
+
 /* 0x5ce950, the dismissal order's ask (ord.c, the callers push (c, m)): me has an office holder dismissed for 8
    (gm_SendMoneyDelta), once (AICHAR.flags1cc 0x40000, set with cm_SendSetField). The dismissal is the office
    message of the holder's first office (amt_GetFirstOffice, amt_SendOfficeMessage(office, 0, 0, after 13 o'clock
-   0xff else 3, 0xff)); a player holder gets the news 0x1e10 (me's id, 0x253 for a man, else 0x27b + the office).
+   0xff else 3, 0xff)); a player holder gets the news 0x1e10 (me's id, the office he loses: lc_DismissalNewsOffice).
    The AI (not kind 6) dismisses m->target: 0x20 when already done or me has less than 8, 0x60 when he is unknown
    or holds no office, 0x40 when the office has no record, else 0x10 ("_NACHRICHTEN_NEU_07"). A player who already
    did gets the message box txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks the holder from the amount menu (mode 0xc00,
@@ -917,9 +925,8 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
     gm_SendMoneyDelta(me->netId, -LC_DISMISSAL_COST);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
     if (AICHAR_IS_HUMAN(ch->kind)) {
-      txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id,
-                 ch->sex == 0 ? TXT_AEMTER_MAENNLICH
-                              : ch->officeKind + TXT_AEMTER_WEIBLICH);
+      /* the port's: fixes the original's office name (lc_DismissalNewsOffice) */
+      txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id, lc_DismissalNewsOffice(ch, &office));
       he_Notice(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_07");
     }
     return 0x10;
@@ -954,9 +961,8 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
         sv_PopRequest = 1;
         ret = 0x91;
         if (AICHAR_IS_HUMAN(ch->kind)) {
-          txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id,
-                     ch->sex == 0 ? TXT_AEMTER_MAENNLICH
-                                  : ch->officeKind + TXT_AEMTER_WEIBLICH);
+          /* the port's: fixes the original's office name (lc_DismissalNewsOffice) */
+          txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id, lc_DismissalNewsOffice(ch, &office));
           he_ShowNews(ch->netId, -1, text, 0, 0x5fb, 0);
         }
       } else if (d2_PointerObj == no) {

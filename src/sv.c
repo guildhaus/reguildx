@@ -104,6 +104,7 @@ extern SVPLATE sv_NameLabelsData[0x20];
 #include "err.h"
 #include "f3init.h"
 #include "he.h"
+#include "he_errand.h" /* the port's: the AI's errands on every machine */
 #include "hst.h"
 #include "main.h"
 #include "mem.h"
@@ -1803,24 +1804,30 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
       if (ch->scene != 0 && ch->scene->scriptId != -1)
         evt_Stop(evt_FindById(ch->scene->scriptId));
       if (old->stage < 3) {
-        old->end = ai_Time_rec;
-        old->stage = -1;
+        /* the port's: an errand ends by its post (he_errand.h). Written in place, the end reached the active copy
+           alone, and the others a minute later when a message (a dismissal's, a death's) moved the worker */
+        if (he_IsErrand(old)) {
+          he_ErrandEndDue(old);
+        } else {
+          old->end = ai_Time_rec;
+          old->stage = -1;
+        }
       }
       break;
     case HE_KRAEUTER_SAMMELN:
       sv_CountGroupMembers(old);
       if (sv_UsedGroupSlots(old) <= 0)
-        he_SendDueNow(-1, old);
+        he_ErrandEndDue(old);
       break;
     case HE_GETIER_FANGEN:
       sv_CountGroupMembers(old);
       if (sv_UsedGroupSlots(old) <= 0)
-        he_SendDueNow(-1, old);
+        he_ErrandEndDue(old);
       break;
     case HE_MEISTER_PRODUKTION:
       sv_CountGroupMembers(old);
       if (sv_UsedGroupSlots(old) <= 0)
-        he_SendDueNow(-1, old);
+        he_ErrandEndDue(old);
       break;
     case HE_UEBERFALL:
       if (sv_UsedGroupSlots(old) <= 0)

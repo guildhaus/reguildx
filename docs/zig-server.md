@@ -1106,7 +1106,7 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
        the interrogation 0x31. 0x36 to 0x38 are not chosen (a guild house of level 2 or 3).
      - Of five earlier default runs, one showed a desync of one minute (year 1 07:02, the harvest errand 0x28's stage
        and end, agreeing again at 07:03); the four others and the experiments agreed. Not seen again; the harvest is
-       outside this step's reach (Open issues).
+       outside this step's reach (found and fixed after 3d.4, below).
      - Local experiments, not kept (900 to 2900 minutes): computers given the office each privilege needs and forced
        into the rest of 0x27's privileges (the bewitching 0x1c, the seat swap 0x24 with its 0x5c, the hatred 0x25,
        the expulsion 0x28, the peace 0x2a, the penance 0x2b, the faith's accusation 0x2c, the miracle 0x2d, the
@@ -1122,6 +1122,52 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
      Player-visible: a computer's office privileges, application and guild house powers take effect at once on every
      machine instead of a turn later; their news come to the told player as before (now from every machine's same
      point); computers' children study at the university.
+
+     The fixes after 3d.4 (2026-12-24), from its Open issues:
+     - **The harvest's minute apart** (found, fixed): sv.c sv_MoveToGroup set a harvest errand's stage to -1 in
+       place when its worker left it (stage below 3), as the original's one-machine event did. Only the active
+       copy's machine has the worker's `job`, so only that copy took it; when a message's handler moved the worker
+       (a dismissal's 0x47 cm_SendCharClear, a death's 0x21, which run at a turn inside the minute), he_PostErrands
+       posted the change only after the next minute's hash: that minute apart, stage -1 against 2, then the post.
+       Reproduced at will by a local experiment (not kept): the active copy's worker cleared by a 0x47 sent after the
+       errand's post gave `er kind=0x28 stage: -1 / 2` for one minute, the reported desync. The end now goes by its
+       post on every machine (he_errand.c `he_ErrandEndDue`): the active copy sends it due now and waits
+       (`ERRAND_END_DUE`: its handler not run, he_PostErrands skips it), and at the post every copy takes stage -1;
+       the active copy runs its handler's end once (the plant given back), then every copy is freed, as for the
+       herbs', animals' and master's production's last worker (the same function now: a stage post of the minute
+       sent before the end could otherwise arrive after it and undo it). A post sent at a turn reaches every machine
+       before the next turn, the next minute's time included (session.zig `relay` before `tick`), so the end comes
+       a turn after the leave instead of at once, inside the minute. Single player and a human's harvest keep the
+       write in place.
+     - **The expulsion's news** (the original's, fixed): lcamt.c ai_ExpelWorkerWindow's AI branch tells the
+       building's owner by his netId; the original pushed the owner's record id as both netIds (0x5cbf14).
+     - **A failed application** (the original's, fixed): amr_b.c ai_ExecuteApplyForOffice counts
+       amt_ApplyForOffice's -1 (no open office, applied already) as not done; the original tested for nonzero
+       (0x49764d, `neg; sbb; and 0xa`), so a failed application spent the action's need block and a sent one in slot
+       0 did not.
+     - **The dismissal's news** (the original's, fixed): trialwin.c `lc_DismissalNewsOffice` names the office the
+       holder loses (amt_GetFirstOffice's record, read before the dismissal) by the holder's sex, in both branches.
+       The original's man got the text 0x253 ("(Ohne Amt)") with no office added (0x5cea61, 0x5cec9a), its woman
+       0x27b plus officeKind read after the office message: the player's branch had awaited it (officeKind 0:
+       "(Ohne Amt)" too), and the AI's applies it in place since 3d.4.
+     - **The interrogation's cost and flag** (no bug, nothing changed): both branches of ai_InterrogationWindow1 / 2
+       only send the event 0x45 (0x5cee5d, 0x5cef8e: ai_SendInterrogationRefusal), whose alloc handler (he_person.c
+       he_AllocBlackmail, 0x546c40) charges partner1 4 (the variant's code -4, 0x546e84) and sets AI_CHF_BLACKMAILER
+       (0x546e5f) for a computer as for a player. 3d.4's note read the player's sv_CheckMoney as the payment.
+
+     Runs:
+     - A local experiment, not kept (1330 minutes): at year 1 10:00 in the character pass's region a computer
+       interrogated an office holder (its 11 AP were 7 and flags1c8 0x100 at 10:05, on both machines), dismissed
+       player 0's councillor (the news "aus dem Amt >Kämmerer< entlassen"), expelled a worker of player 0's foundry
+       (the notice to its netId 623, record 1, shown on player 0's machine alone) and applied for an office kind no
+       record has (0, the original's 10); the logs agreed.
+     - The default check (2900 minutes) three times, the jitter seeds 1 / 2, 3 / 4 and 5 / 6: the logs agree, no
+       desync, the server relayed every message, scripts 97/97 and 49/49, no detector line.
+     - `--solo --record` (sp.txt, 1500 minutes) and its replay: the logs agree (1524 minutes).
+
+     Player-visible: a computer's dismissed or killed harvester gives back its tree a turn later (some 110 ms); the
+     dismissal's news names the office lost; a player whose worker a computer expels gets the news; a computer whose
+     application fails keeps its wish for an office.
   5. buildings and money (build, upgrade, repair, credit, rooms, the guild house, the master builder; the groups that
      hold an event stay one group sent from home: a payment in place and its event sent would lose the group's
      all-or-nothing);
@@ -1368,12 +1414,6 @@ history. Each names where it is and the phase that resolves it.
 - **The evidence pairs' slots** (3d.4): with ai_Evidence hashed as an array the total differed at year 1 06:01 while
   the pairs agreed: the same pairs in other slots. netsum hashes them as a set. A scan that takes the first pair it
   finds could then pick another on each machine; phase 4 (the crimes' events) makes the slots shared.
-- **A harvest errand's minute apart** (3d.4): one default run of seven showed the errand 0x28 (HE_ERNTEN) at stage
-  -1 on one machine and 2 on the other for one minute (year 1 07:02), agreeing again after. Not reproduced.
-- **Original bugs kept, seen in 3d.4:** the expulsion's news goes to the building owner's record id, not its netId
-  (lcamt.c ai_ExpelWorker's AI branch); ai_ExecuteApplyForOffice counts amt_ApplyForOffice's failure (-1) as done;
-  the dismissal's news names the office only for a woman (trialwin.c ai_DismissalHandler); the interrogation
-  windows' AI branch neither pays its 4 nor sets its flag.
 - **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
   ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it
