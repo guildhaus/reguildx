@@ -1002,8 +1002,62 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
 
      Player-visible: computers pay homage (a relation to the honoured, their action points spent) instead of a curse
      of no strength; a computer's blood feud with fewer than four helpers no longer reads a null record, and one with
-     four counts all four (their relations by record ids: Open issues).
+     four counts all four (their relations by record ids: fixed before 3d.3).
   3. skills, profession, study, apprenticeship, citizenship (0x48 SetJob in place, the training events from home);
+
+     The fixes before 3d.3 (2026-12-24), from the Open issues of 3d.2:
+     - **The blood feud's relations by netIds** (the original's, fixed): aip.c ai_ExecBlutrache and the players'
+       window (contacts2.c ai_BloodRevengeWindow) pass the victim's and the helpers' netIds to cm_SendRelations, which
+       cm_ExRelations looks up as netIds; the original passed their record ids (0x4ab7b6, 0x5d8a77: `mov ax, word
+       [rec]`), so the helpers' fall with the victim landed on other characters or on none.
+     - **The decides' records cleared whole:** every AIARG record a decide declares (amr_b.c, am.c, am_grave.c) is
+       zero at its declaration: those it passes to ai_ChooseSubAction (its 53 calls) and those it fills for a helper
+       and copies out (ai_DecideChangeProfession's: ref2 and fvalue reached `arg1` unset). ai_ChooseSubAction clears
+       its best records whole too: with no sub-action decided, the original handed the caller its stack's bytes (it
+       cleared kind only). The fields the original set stay set as before.
+
+     Done (2026-12-24):
+     - **Moved** (aishared.zig `execStep`, `.careers`): 0x04 Bildung and 0x05 Bildung (Beruf), 0x19 Buergerrecht,
+       0x34 Change Profession, 0x3a Berufsausbildung and 0x3b Studium (amr_b.c ai_ExecuteTrainSkill,
+       ai_ExecuteTrainJobSkill, ai_ExecuteCitizenship, ai_ExecuteChangeProfession, ai_ExecuteApprenticeship,
+       ai_ExecuteStudy).
+     - **Their reach, applied in place:** the trainings' fee (0x5a), the citizenship's payment to the town's treasury
+       (0x10 MoveGoodsUnchecked), its rank (a field block) and flag (0x19), the profession's flag `AI_CHF_BUILT`, job
+       (0x48 SetJob: gm_SetJob and the head icon, no draw) and money (0x5a), the study's offered flag (0x19). The
+       citizenship's date of the rank news (two draws) comes from the character pass's stream.
+     - **Sent from home** (decision 3 (a)): the training errand (0x16 HE_TALENT_SPIELER, flag 1 to a computer, an
+       errand since 3a), the citizenship's rank news to each human (0x69, flags 9), the apprenticeship (0x5e) and the
+       study (0x5f), flag 2 events (cm_SendFromHome); the profession's construction (0x0d, amt_ai.c
+       ai_ExecBuildBuilding) inside cm_HomeBegin / cm_HomeEnd around the call, since ai_ExecBuildBuilding is the build
+       actions' too (3d.5: a mayor's build for the town's character ai_PlayerChar, whose home is not the deciding
+       machine) and keeps its plain send.
+     - **No search, no value-giving handler, no news** in the executes' reach; the decides (in the region since 3c)
+       read the training errands and the apprenticeships by id. ai_ExecBuildBuilding reads the game's files
+       (vfs_GetPath) and the plot of the default scene, alike everywhere; netsum leaves the plot's pointer out
+       (`arg2.ref` of kind 0xc), which differs between machines.
+     - **netsum:** nothing to move: the fields they write (money, level, jobId, jobDays, flags1c8's shared bits, the
+       player record's jobByGroup, skills) are in the total already.
+
+     Runs:
+     - The default check (2871 minutes): the logs agree, no desync, the server relayed every message, scripts 97/97
+       and 49/49, no detector line. Executed on both machines alike: 0x04 180, 0x05 30, 0x19 7 times; the character
+       pass applied in place on each 0x10 7, 0x19 8, 0x5a 235 times. Not chosen: 0x34 (a computer needs 160000 of its
+       currency), 0x3a (a grown-up child without a job), 0x3b.
+     - A local experiment, not kept (900 minutes): three computers forced at 09:00 into 0x3b, 0x3a (a child without a
+       job of another computer) and 0x34 (the first title group the character may build for): the apprenticeship and
+       the construction went from their home machine alone, the job (0x48) was applied in place on both, the logs
+       agreed. The study's execute returned 0 on both machines: it sends to the character of netId 0, which no game
+       has (Open issues).
+     - `--solo --record` (sp.txt, 1500 minutes, through a day end; 0x04 85, 0x05 28, 0x19 2) and its replay: the logs
+       agree (1487 minutes).
+
+     No test player line: the unreached actions need a computer's fortune, a grown-up child or the study's fix; their
+     reach is the experiment's.
+
+     Player-visible: the trainings' fees, the citizenship and a change of profession take effect at once on every
+     machine instead of a turn later; the citizenship's news date is the stream's; the errands, the courses and the
+     construction come as before, from the computer's home machine. A blood feud's helpers now turn against the
+     victim (the original's changed other characters' relations or none).
   4. offices and laws (amt_ApplyForOffice with the group checked in place; am_law.c; 0x27 UseAmt, the office
      privileges of aip.c's leisure table (ord.c's privilege orders, trialwin.c ai_FaithAccusationWindow);
      amt_ExecutePriceMessage, ShareMessage, MayorPowerMessage with an in-place parameter, their news by amt_Notice*);
@@ -1246,16 +1300,14 @@ history. Each names where it is and the phase that resolves it.
   one can bring an action.
   3d.2: 0x2c, the accusation (a 0x2d visit), 0x44, 0x46 and 0x47 are not chosen in the scripted run; a local
   experiment ran 0x44, 0x47, 0x2c and 0x45 (not 0x46's play nor a trial).
-- **The sub-actions' records** (3c, 3d.2): ai_ChooseAction clears its records whole since the fixes after 3d.2,
-  but the decides that ask ai_ChooseSubAction pass their own s1 / s2 (53 calls, amr_b.c, am.c), many filled partly
-  (ai_DecideApplyForOffice's s1); a sub-action that sets less hands the stack's bytes on into `arg1` / `arg2`. The
-  total shows them alike in every run so far. Options: (a) clear them where they are declared; (b) keep it while
-  the total agrees.
-- **The blood feud's relations by record ids** (the original's, found with the fixes after 3d.2): ai_ExecBlutrache
-  (0x4ab789) and the players' window (contacts2.c ai_BloodRevengeWindow) pass the characters' ids to
-  cm_SendRelations, whose handler looks for netIds (cm_ExRelations), so the helpers' fall with the victim lands on
-  the characters whose netIds equal those ids, or on none. Alike on every machine. Options: (a) netIds, as the
-  homage now passes them; (b) keep it.
+  3d.3: 0x34, 0x3a and 0x3b are not chosen in the scripted run; a local experiment ran 0x34 and 0x3a (0x3b's execute
+  does nothing: above).
+- **The AI's study goes to netId 0** (the original's, found in 3d.3): amr_b.c ai_ExecuteStudy (0x4a1665: `push 0;
+  call gm_FindChar`) sends the study and sets the offered flag on the character whose netId is 0, not on the child its
+  decide chose (s1->ref, which the players' window ai_UniversityWindow sends to); no game has that netId, so the
+  execute returns 0 and a computer never sends a child to the university (the choice can pick it again). Alike on
+  every machine. Options: (a) the chosen child, as the window (computers' children then study, their parents pay the
+  course's AP); (b) keep it.
 - **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
   ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it

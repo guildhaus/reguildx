@@ -1538,7 +1538,9 @@ int ai_ExecBlutrache(AICHAR *p, AIARG *m, AIARG *m2) {
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_BLOODFEUD_USED, 0);
   for (i = 0; i < n; i++) {
     d = 50 - (int)(gm_Mix(p, who[i], 4) * -50.0f);
-    cm_SendRelations(o->id, who[i]->id, -d, 1);
+    /* the port's: fixes the original's record ids (0x4ab7b6), which cm_ExRelations looks up as netIds, so the
+       relation fell on other characters or on none */
+    cm_SendRelations(o->netId, who[i]->netId, -d, 1);
   }
   ai_GypsyDeliveryText(o, n, who, he_Notice);
   return 0x44;

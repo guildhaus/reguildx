@@ -308,7 +308,7 @@ int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
 /* 0x490690, decide of the AI method "Graveyard Owner" (0x3d): for a character with a job in the title group 0xd and a graveyard (a building of mask 0x20000000), runs its four ways and takes the first that can act from a random start; returns 0x3d with o1 / o2 of that way, else 0 */
 
 int ai_DecideGraveyardOwner(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
-  AIARG s1[4], s2[4];
+  AIARG s1[4] = {0}, s2[4] = {0};
   int r[4] = {0, 0, 0, 0};
   AIBLD *v;
   int x, i, n;

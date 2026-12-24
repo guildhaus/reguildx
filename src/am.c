@@ -92,7 +92,7 @@ int ai_FindMasterBuilding(AICHAR *p, int *out) {
 /* 0x48e120, decide of "Build Domizil" (0x40): the master's building needs an upgrade he can nearly pay */
 
 int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
-  AIARGX s1, s2;
+  AIARGX s1 = {0}, s2 = {0};
   AIBLD *bld;
   int cost, lim, m, t;
 
@@ -179,7 +179,7 @@ int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
    (chosen by util_Random(4)) pays; 0 when none applies. */
 
 int ai_DecideSecretRoom(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
-  AIARGX s1, s2;
+  AIARGX s1 = {0}, s2 = {0};
   AIBLD *bld;
   int r;
 
@@ -541,7 +541,7 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
    with his own */
 
 int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
-  AIARGX s1, s2;
+  AIARGX s1 = {0}, s2 = {0};
   AIBLD *bld, *b2;
   int r, v;
   union {
@@ -632,7 +632,7 @@ int ai_FindOwnBuilding(AICHAR *p, AIBLD **out) {
 int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   struct {
     AIARG s1, s2;
-  } L;
+  } L = {0};
   AIBLD *bl;
   int v, lim, t;
 

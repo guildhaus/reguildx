@@ -470,7 +470,9 @@ void ai_BloodRevengeWindow(AIBLD *building) {
             if (rows[i].rec != 0) {
               r = 0x32 - (int)(gm_Mix(&ai_Chars[ai_PlayerId], rows[i].rec, 4) *
                                -50.0f);
-              cm_SendRelations(rows[0].rec->id, rows[i].rec->id, -r, 1);
+              /* the port's: fixes the original's record ids (0x5d8a77), which cm_ExRelations looks up as
+                 netIds, so the relation fell on other characters or on none */
+              cm_SendRelations(rows[0].rec->netId, rows[i].rec->netId, -r, 1);
               chosen[k] = rows[i].rec;
               k++;
             }

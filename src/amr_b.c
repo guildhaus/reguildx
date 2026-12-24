@@ -241,7 +241,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (b)
     return 0;
   if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
-    AIARG s1, s2;
+    AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
     s1.ref = 0;
@@ -337,7 +337,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     else
       id = k == 3 ? 0x17 : 0x14;
     if (!gm_Query(p->bld2->objList, 1, 0, id)) {
-      AIARG s1, s2;
+      AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
       s1.ref = id;
@@ -359,7 +359,8 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   o1->arg2 = n[k];
   return 4;
 }
-/* 0x4965b0, execute of 0x4960b0 */
+/* 0x4965b0, execute of 0x4960b0. The port's (phase 3d.3): every machine runs it in the character pass's region
+   (aishared.h), the payment applied in place; the training goes from p's home machine */
 
 int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -373,7 +374,7 @@ int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.to = p->netId;
   m.fromId = -1;
   m.training.talent = (unsigned char)s1->ref;
-  cm_SendLongMessage(&m);
+  cm_SendFromHome(p, &m);
   return 4;
 }
 /* 0x496610, decide of action 5: one of the two skills its job rates highest (gm_GetJobTalents), affordable and below 252, to train (o1 kind 0xe, ref the skill, arg2 the price); else the building it needs, or the sub-actions 0xe (no job) / 0xf (none affordable) */
@@ -398,7 +399,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (b)
     return 0;
   if (p->jobId == 0) {
-    AIARG s1, s2;
+    AIARG s1 = {0}, s2 = {0};
 
     s2.kind = 0;
     s1.kind = 0xe;
@@ -415,7 +416,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   jt = gm_GetJobTalents(p->jobId);
   if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
-    AIARG s1, s2;
+    AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
     s1.ref = 0;
@@ -480,7 +481,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   sum = valid[kb] + valid[ka];
   if (sum == 0) {
-    AIARG s1, s2;
+    AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0xf;
     s1.ref = 0;
@@ -516,7 +517,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     else
       id = k == 3 ? 0x17 : 0x14;
     if (!gm_Query(p->bld2->objList, 1, 0, id)) {
-      AIARG s1, s2;
+      AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
       s1.ref = id;
@@ -538,7 +539,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   o1->arg2 = n[k];
   return 5;
 }
-/* 0x496ab0, execute of 0x496610 */
+/* 0x496ab0, execute of 0x496610. The port's (phase 3d.3): as ai_ExecuteTrainSkill */
 
 int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -552,7 +553,7 @@ int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.flags = 1;
   m.type = HE_TALENT_SPIELER;
   m.training.talent = (unsigned char)s1->ref;
-  cm_SendLongMessage(&m);
+  cm_SendFromHome(p, &m);
   return 5;
 }
 /* 0x496b10, evaluate: without an office application, the least liked (gm_Liking) of the three characters +0xb4 / +0xb8 / +0xbc of the character's event 0x2c (no judge at +0xb4) becomes the target (o1 kind 7) and the action's weights count against the moods; no such event or office kind 0xd: the guilt or mood weights */
@@ -643,7 +644,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (b)
     return 0;
   if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
-    AIARG s1, s2;
+    AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
     s1.ref = 0;
@@ -665,7 +666,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
       return 0;
   } else if (!gm_Query(p->bld2->objList, 2, 6, 0, ob_HINTERZIMMER)) {
-    AIARG s1, s2;
+    AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 2;
     s1.ref = 0x14;
@@ -802,8 +803,8 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   if (f == 0) {
     if (p->level < 2) {
-      AIARG s1;
-      AIARG s2;
+      AIARG s1 = {0};
+      AIARG s2 = {0};
 
       s1.kind = 13;
       s1.ref = 2;
@@ -821,8 +822,8 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       k = amt_GetOfficeCandidates(p, 2, list);
       if (k == 0) {
         if (util_Random(4) == 0) {
-          AIARG s1;
-          AIARG s2;
+          AIARG s1 = {0};
+          AIARG s2 = {0};
 
           s2.kind = 0x10;
           s2.ref = 0x12;
@@ -1272,8 +1273,8 @@ int ai_ExecuteBuyBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
 int ai_DecideBuildResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int i;
   int levels[4];
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   AIBLD *b;
   AIBLD *h;
   AIBTYPE *bt;
@@ -1470,8 +1471,8 @@ int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2) {
    that carries it or the house itself, weight 0.44) */
 
 int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   int item, cart;
   int r;
 
@@ -1505,7 +1506,7 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x498c70, decide: build up the character's workshops (action 0x13) */
 
 int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
-  AIARG t1, t2, s1, s2;
+  AIARG t1 = {0}, t2 = {0}, s1 = {0}, s2 = {0};
   AIBTX *bt;
   AIBLD *bl;
   AIJOB *j;
@@ -1706,7 +1707,7 @@ int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
    (ai_FindGoodToMake) and chooses the sub-action 0x15 for it (s1: the good, s2: its cart or the building) */
 
 int ai_DecideUpgradeBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
-  AIARG s1, s2;
+  AIARG s1 = {0}, s2 = {0};
   AIBLD *y;
   LARGE_INTEGER m;
   int x, z, w, r;
@@ -1789,7 +1790,7 @@ int ai_EvalSabotage(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ORDMSG buf;
   AIDEC d;
-  AIARG s1, s2;
+  AIARG s1 = {0}, s2 = {0};
   AIBLD *y;
   AICHAR *ch;
   LARGE_INTEGER mask;
@@ -1938,7 +1939,7 @@ int ai_EvalBeatUp(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ORDMSG buf;
   AIDEC d;
-  AIARG s1, s2;
+  AIARG s1 = {0}, s2 = {0};
   AICHAR *c;
   float g, t;
   int m, flags, v, r;
@@ -2085,7 +2086,9 @@ int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x49a0a0, execute callback of "Buergerrecht" (0x19): pays 16000 to the object 0x115 of the building of kind 0xf,
    raises the character to rank 2 (field 0xd) with flag 0x4000, and a character of kind 5 tells every councillor
-   (kind 6 / 7) about it with a rank message 0x69 dated 1..4 hours (and 0..49 minutes) ahead */
+   (kind 6 / 7) about it with a rank message 0x69 dated 1..4 hours (and 0..49 minutes) ahead. The port's (phase
+   3d.3): every machine runs it in the character pass's region (aishared.h), the payment and the fields applied in
+   place, the date drawn from the stream; the rank messages go from p's home machine */
 
 int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -2123,7 +2126,7 @@ int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
         m.time = t;
         m.rankUp.rank = 2;
         m.rankUp.ch = p->netId;
-        cm_SendLongMessage(&m);
+        cm_SendFromHome(p, &m);
         n++;
       }
     }
@@ -2135,8 +2138,8 @@ int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
    with o1 / o2 untouched */
 
 int ai_DecideSaveAps(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   AIACT *act;
   int r, k;
 
@@ -2180,8 +2183,8 @@ int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int id;
   int st[3];
   G9REC rec;
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   AIBLD *b;
   int i, n, sum, r;
   LARGE_INTEGER mask;
@@ -2217,7 +2220,7 @@ int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   if (st[0] < 6) {
     if (st[2] == 0) {
-      AIARG s1, s2;
+      AIARG s1 = {0}, s2 = {0};
 
       s1.ref = rec.item;
       s2.ref = p->netId;
@@ -2285,8 +2288,8 @@ int ai_ExecuteUseMilitaryObject(AICHAR *p, AIARG *s1, AIARG *s2) {
 int ai_DecideUseReputationObject(int a, AICHAR *p, int f, AIARG *o1,
                                  AIARG *o2) {
   int k, i, r;
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   int st[3];
   G9REC recs[12];
   AMTKIND kind;
@@ -2421,8 +2424,8 @@ int ai_ExecuteUseReputationObject(AICHAR *p, AIARG *s1, AIARG *s2) {
 int ai_DecideUseApsObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int k, i, r;
   int st[3];
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   G9REC recs[2];
 
   k = a;
@@ -2518,8 +2521,8 @@ int ai_ExecuteUseApsObject(AICHAR *p, AIARG *s1, AIARG *s2) {
 int ai_DecideUseEducationObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int k, i, r;
   int st[3];
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   G9REC recs[4];
 
   k = a;
@@ -2610,8 +2613,8 @@ int ai_DecideUseHealthObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int k, r;
   int st[3];
   G9REC rec;
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
 
   k = a;
   if (a == 0)
@@ -2703,8 +2706,8 @@ int ai_DecideUseDynastyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AICHAR *c;
   AIJOB *j;
   int st[3];
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   G9REC recs[3];
 
   k = a;
@@ -2861,8 +2864,8 @@ int ai_DecideUseMeanObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int v;
   LARGE_INTEGER mask;
   G9REC *rp;
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   int st[3];
   G9REC recs[12];
 
@@ -3061,8 +3064,8 @@ int ai_DecideUseSafetyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if ((st[0] != 6 || st[2] != 0) && st[1] != 10) {
       if (st[0] < 6) {
         if (st[2] == 0) {
-          AIARG s1;
-          AIARG s2;
+          AIARG s1 = {0};
+          AIARG s2 = {0};
 
           i = util_Random(10);
           while (recs[i].value != 0)
@@ -3085,8 +3088,8 @@ int ai_DecideUseSafetyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         return 0;
       }
       {
-        AIARG s1;
-        AIARG s2;
+        AIARG s1 = {0};
+        AIARG s2 = {0};
 
         i = util_Random(10);
         while (recs[i].value < 1)
@@ -3470,8 +3473,8 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
 /* 0x49cd30, decide callback 0x27: what 0x4a9a00 decides */
 
 int ai_DecideUseOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
 
   if (a != 0)
     return 0;
@@ -3509,8 +3512,8 @@ int ai_EvalThreaten(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
    else through the sub-action (kind 4, ref 3) first */
 
 int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   float g;
   AICHAR *c;
   int r;
@@ -3602,10 +3605,10 @@ int ai_EvalPamphlets(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
    ai_PickPamphletTarget finds; flag 0x100 of flags1e8 makes it rare (1 in 4) */
 
 int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
-  AIARG t1;
-  AIARG t2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
+  AIARG t1 = {0};
+  AIARG t2 = {0};
   int r;
 
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_PAMPHLETS) || util_Random(4) == 0)) {
@@ -3668,8 +3671,8 @@ int ai_ExecutePamphlets(AICHAR *p, AIARG *s1, AIARG *s2) {
    ai_DecideCharPair finds; flag 0x200 of flags1e8 makes it rare (1 in 8) */
 
 int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   int r;
 
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_DENOUNCED) || util_Random(8) == 0)) {
@@ -3749,8 +3752,8 @@ int ai_EvalInsult(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 /* 0x49d550, decide callback 0x2b: what 0x4aa120 finds for the kind 0x10 / 8 */
 
 int ai_DecideInsult(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
 
   if (f == 0) {
     memset(&s1, 0, sizeof(s1));
@@ -3792,8 +3795,8 @@ int ai_EvalBlackmail(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
 /* 0x49d6a0, decide callback 0x2c: what 0x4aa120 finds for the kind 0x10 / 4 */
 
 int ai_DecideBlackmail(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
 
   if (f == 0) {
     memset(&s1, 0, sizeof(s1));
@@ -3817,8 +3820,8 @@ int ai_ExecuteBlackmail(AICHAR *p, AIARG *s1, AIARG *s2) {
 /* 0x49d750, decide callback 0x2d: what 0x4aa120 finds */
 
 int ai_DecideUsePrivileges(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
 
   if (a != 0)
     return 0;
@@ -3941,8 +3944,8 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       return 0x2e;
     }
     {
-      AIARG s1;
-      AIARG s2;
+      AIARG s1 = {0};
+      AIARG s2 = {0};
 
       s1.kind = 5;
       s1.ref = 1;
@@ -3962,8 +3965,8 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (best == 0)
     return 0;
   {
-    AIARG s1;
-    AIARG s2;
+    AIARG s1 = {0};
+    AIARG s2 = {0};
 
     lvl = best->level;
     if (lvl - util_Random(0x20) >= 0x42)
@@ -4025,8 +4028,8 @@ int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2) {
    (as 0x499400 in am.c) */
 
 int ai_DecideMayorUpgrade(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   AIBLD *y;
   LARGE_INTEGER m;
   int n, x, w, z, r;
@@ -4071,8 +4074,8 @@ int ai_DecideMayorUpgrade(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    or upgrade it (type 0x24 -> 0x25, 0x25 -> 0x26) when the statistic and the money in its object 0x115 allow */
 
 int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   AIBLD *y;
   AIOBJ *o;
   LARGE_INTEGER m;
@@ -4190,8 +4193,8 @@ int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2) {
    (gm_PlayerSeat); upgrades type 0x11 -> 0x12, 0x12 -> 0x13 */
 
 int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   AIBLD *y;
   AIOBJ *o;
   LARGE_INTEGER m;
@@ -4338,8 +4341,8 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       continue;
     lvl = rec->level;
     if (lvl < util_Random(0x40) + 0x25) {
-      AIARG s1;
-      AIARG s2;
+      AIARG s1 = {0};
+      AIARG s2 = {0};
 
       s1.kind = 4;
       s1.ref = rec->id;
@@ -4392,8 +4395,8 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x2f;
   }
   {
-    AIARG s1;
-    AIARG s2;
+    AIARG s1 = {0};
+    AIARG s2 = {0};
 
     s1.ref = 8;
     s1.arg = 1;
@@ -4458,8 +4461,8 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
 
 int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                       AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   int q;
 
   *a = -1e30f;
@@ -4486,8 +4489,8 @@ int ai_EvalDarkCorner(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
    else what 0x4ab080 finds */
 
 int ai_DecideDarkCorner(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   int q;
 
   q = gm_TitleJob(p->id, 4);
@@ -4734,8 +4737,8 @@ int ai_EvalChangeProfession(float *a, float *b, int i, AICHAR *p, int f,
    title (gm_TitleNumber / gm_FirstTitleNumber) when it can pay for it; o1->arg2 is the title */
 
 int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
-  AIARG s1;
-  AIARG s2;
+  AIARG s1 = {0};
+  AIARG s2 = {0};
   int cnt[17];
   int own[17];
   AIFIN *q;
@@ -4796,10 +4799,15 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49f7f0, execute callback of "Change Profession" (0x34): builds the building ai_DecideChangeProfession
    chose, marks the character AI_CHF_BUILT, makes the chosen title class (s1->arg2) its job and books the
-   money delta 8 */
+   money delta 8. The port's (phase 3d.3): every machine runs it in the character pass's region (aishared.h), the
+   flag, the job and the money applied in place; the construction goes from p's home machine */
 
 int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2) {
-  if (ai_ExecBuildBuilding(p, s1, s2) != 0) {
+  int home = cm_HomeBegin(p);
+  int built = ai_ExecBuildBuilding(p, s1, s2);
+
+  cm_HomeEnd(home);
+  if (built != 0) {
     cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BUILT, 0);
     cm_SendSetJob(p->netId, s1->arg2);
     gm_SendMoneyDelta(p->netId, 8);
@@ -5401,7 +5409,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   unsigned char k;
   signed char lvl;
   int money, need, amt, n, m, credit;
-  AIARG s1, s2, b1, b2;
+  AIARG s1 = {0}, s2 = {0}, b1 = {0}, b2 = {0};
 
   if (f != 0 || o1->kind != 0 || a != 0)
     return 0;
@@ -5655,7 +5663,8 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x3a;
 }
 /* 0x4a1360, execute callback 0x3a: message 0x5e to the child s1->unk04 (kind 7): the building class s2->unk04
-   (kind 0x17) and the price s2->unk10 */
+   (kind 0x17) and the price s2->unk10. The port's (phase 3d.3): every machine runs it in the character pass's region
+   (aishared.h); the apprenticeship goes from p's home machine */
 
 int ai_ExecuteApprenticeship(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -5671,7 +5680,7 @@ int ai_ExecuteApprenticeship(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.fromId = -1;
     m.apprenticeship.bldClass = (unsigned char)s2->ref;
     m.apprenticeship.price = s2->arg2;
-    cm_SendLongMessage(&m);
+    cm_SendFromHome(p, &m);
     return 0x3a;
   }
   return 0;
@@ -5744,7 +5753,8 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 /* 0x4a1640, execute callback of "Studium" (0x3b): sends the study message 0x5f (AIMSG.study: the offer s2,
    kind 0xe, for the child s1, kind 7, paid by p) to the character gm_FindChar(0) finds and sets flag 0x10000 of
    that character's field 0x1c8 (the decide callback skips a child that has it; the original passes 0, not the
-   child) */
+   child). The port's (phase 3d.3): every machine runs it in the character pass's region (aishared.h), the flag
+   applied in place; the study goes from p's home machine */
 
 int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -5766,7 +5776,7 @@ int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.fromId = -1;
   m.study.level = (unsigned char)s2->arg2;
   m.study.child = s1->arg2;
-  cm_SendLongMessage(&m);
+  cm_SendFromHome(p, &m);
   cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STUDY_OFFERED, 0);
   return 0x3b;
 }

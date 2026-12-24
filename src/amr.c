@@ -1355,10 +1355,14 @@ int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2) {
   p = &ai_Chars[id];
   r1 = 0;
   r2 = 0;
-  b1s1.kind = 0;
-  b2s1.kind = 0;
-  b1s2.kind = 0;
-  b2s2.kind = 0;
+  /* the port's: the records cleared whole, where the original cleared kind: with no sub-action decided the caller
+     got the stack's bytes back. The decides (amr_b.c, am.c, am_grave.c) clear their own records at the
+     declaration, where the original set only the fields they ask by; both reach arg1 / arg2, which every machine
+     computes since phase 3c */
+  memset(&b1s1, 0, sizeof(b1s1));
+  memset(&b2s1, 0, sizeof(b2s1));
+  memset(&b1s2, 0, sizeof(b1s2));
+  memset(&b2s2, 0, sizeof(b2s2));
   if (ai_ActionOnStack(kind) != 0)
     return 0;
   if (p->mask == 0)

@@ -245,6 +245,9 @@ pub const ExecStep = enum(u8) {
     /// 3d.2: the social and family actions: the visits (courting, accusing, intimidating, blackmailing, insulting) and
     /// the gypsy camp's (blood feud, curse, theatre, homage); their events go from the home machine
     social,
+    /// 3d.3: the careers: the skills' training, the citizenship, the change of profession, the apprenticeship and the
+    /// study; their events (the training, the title news, the construction, the course) go from the home machine
+    careers,
 };
 
 pub fn execStep(a: Action) ExecStep {
@@ -279,6 +282,11 @@ pub fn execStep(a: Action) ExecStep {
         => .social,
         .train_skill,
         .train_job_skill,
+        .citizenship,
+        .change_profession,
+        .apprenticeship,
+        .study,
+        => .careers,
         .bribe,
         .apply_for_office,
         .produce_good,
@@ -292,7 +300,6 @@ pub fn execStep(a: Action) ExecStep {
         .upgrade_business_ap,
         .sabotage,
         .beat_up,
-        .citizenship,
         .use_military_object,
         .use_reputation_object,
         .use_aps_object,
@@ -314,14 +321,11 @@ pub fn execStep(a: Action) ExecStep {
         .mayor_town_hall,
         .dark_corner,
         .take_credit,
-        .change_profession,
         .stammtisch,
         .price_manipulation,
         .guild_riot,
         .guild_level3,
         .upgrade_guild,
-        .apprenticeship,
-        .study,
         .mayor_prison,
         .graveyard_owner,
         .handle_grave,
@@ -370,15 +374,18 @@ test "every type with a handler has a class, the events and the session's apart 
     try testing.expectEqual(frame.type_count, named);
 }
 
-test "the executes of 3d.1 and 3d.2 run in the region, every other action's on its home machine" {
+test "the executes of 3d.1 to 3d.3 run in the region, every other action's on its home machine" {
     const needs = [_]u8{ 0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x12, 0x15, 0x16, 0x1a, 0x30 };
     const social = [_]u8{ 0x2b, 0x2c, 0x2d, 0x44, 0x45, 0x46, 0x47 };
+    const careers = [_]u8{ 0x04, 0x05, 0x19, 0x34, 0x3a, 0x3b };
     for (0..256) |id| {
         const step = execStep(@fromBackingInt(@as(u8, @intCast(id))));
         const want: ExecStep = if (std.mem.indexOfScalar(u8, &needs, @intCast(id)) != null)
             .needs
         else if (std.mem.indexOfScalar(u8, &social, @intCast(id)) != null)
             .social
+        else if (std.mem.indexOfScalar(u8, &careers, @intCast(id)) != null)
+            .careers
         else
             .home;
         try testing.expectEqual(want, step);
