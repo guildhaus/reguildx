@@ -1449,7 +1449,8 @@ int ls_LoadScene(VFSFILE *f) {
   d3if_SelectScene(saved, 0);
   return 1;
 }
-/* 0x51d3d0, reads the object list 0x7e3f34 (after 0x4fe830 cleared it): the count, then each record in the pieces of the writer 0x519bf0; the count is kept in 0x6f1bdc. Returns 1.
+/* 0x51d3d0, reads the object list 0x7e3f34 (after 0x4fe830 cleared it): the count, then each record in the pieces
+   of the writer 0x519bf0; the count is kept in 0x6f1bdc. Returns 1.
    The port's: an upgrade mark in a record's flags13 goes to the screen's marks (init_MarkUpgrade), out of flags13 */
 
 int ls_ReadObjects(VFSFILE *f) {
