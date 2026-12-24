@@ -40,12 +40,15 @@ A new command is a file in `cmd/` and one line each in `command.Kind` and `comma
 `inline else`, generated at compile time: no function pointers, the same code as a hand-written switch.
 
 Rules a command's `apply` follows: it reads only state that is the same on every machine (no interface, selection,
-scene, local player or local AI), draws only from the simulation's generator and tells a player only through
-`World.notice`, never by a message.
+scene, local player or local AI), draws only from the simulation's generator, takes its sin, cos, ... from `dmath`
+(`src/zig/dmath/`, the same bits on every machine) and tells a player only through `World.notice`, never by a
+message.
 
 The test `cmd_rules.zig` checks every file of `cmd/` (the build lists the folder, so a new file is checked) and
 names the file and line of each break: it imports only `std`, `world.zig`, `wire.zig`, `command.zig`,
-`apply.zig` (not `game_c`, `boundary.zig`); no `@cImport`, `@extern`, `extern`, `export`, `@embedFile`; no
+`apply.zig`, `dmath` (not `game_c`, `boundary.zig`); no `@cImport`, `@extern`, `extern`, `export`, `@embedFile`; no
+`@sin`, `@cos`, `@tan`, `@exp`, `@exp2`, `@log`, `@log2`, `@log10` and no rounding function of `std.math` (`pow`,
+`atan2`, ...), which take whatever library the link finds; no
 `.raw` and no field of `World` or `TestWorld` (the C records and arrays behind the handles); no `std` part that
 reads the machine (`time`, `fs`, `process`, `Io.Clock`, ...) and no generator of its own (`rand`, `random`,
 `std.Random`, `std.crypto`). Tests in `cmd/` included: they set up a `TestWorld` through its helpers. The

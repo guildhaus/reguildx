@@ -565,7 +565,8 @@ void d8_SetGamma(float *offset, float *gain, float *gamma) {
   }
   d8_ApplyGamma();
 }
-/* the gamma ramp from d8_GammaOffset / d8_GammaGain / d8_Gamma */
+/* the gamma ramp from d8_GammaOffset / d8_GammaGain / d8_Gamma; the port's: (pow), the C runtime's, as presentation
+   only may (include/dmath.h) */
 void d8_ApplyGamma(void) {
   D3DGAMMARAMP ramp;
   double e0, e1, e2;
@@ -577,9 +578,9 @@ void d8_ApplyGamma(void) {
   e2 = 1.0 / d8_Gamma[2];
   for (i = 0; i < 256; i++) {
     f = i * (1.0f / 255.0f);
-    ramp.blue[i] = (WORD)(__min(1.0, __max(0.0, pow(d8_GammaGain[0] * f, e2) + d8_GammaOffset[0])) * 65535.0);
-    ramp.green[i] = (WORD)(__min(1.0, __max(0.0, pow(d8_GammaGain[1] * f, e1) + d8_GammaOffset[1])) * 65535.0);
-    ramp.red[i] = (WORD)(__min(1.0, __max(0.0, pow(d8_GammaGain[2] * f, e0) + d8_GammaOffset[2])) * 65535.0);
+    ramp.blue[i] = (WORD)(__min(1.0, __max(0.0, (pow)(d8_GammaGain[0] * f, e2) + d8_GammaOffset[0])) * 65535.0);
+    ramp.green[i] = (WORD)(__min(1.0, __max(0.0, (pow)(d8_GammaGain[1] * f, e1) + d8_GammaOffset[1])) * 65535.0);
+    ramp.red[i] = (WORD)(__min(1.0, __max(0.0, (pow)(d8_GammaGain[2] * f, e0) + d8_GammaOffset[2])) * 65535.0);
   }
   d8_Device->lpVtbl->SetGammaRamp(d8_Device, 0, &ramp);
 }

@@ -276,7 +276,68 @@ The phases after the order above, in this order (decided 2026-12-24):
      expected, no detector site); its upgrade's object has flags13 0 on both machines.
 2. **Foundations:**
    - Deterministic math for the simulation: sin, cos, atan2, pow and acos come from Windows' CRT math DLL, which can
-     differ between CPUs and Windows versions (plain float arithmetic is SSE and the same everywhere).
+     differ between CPUs and Windows versions (plain float arithmetic is SSE and the same everywhere). Done:
+     - What the game called: of the C units, fabs, sqrt, fmod, floor, ceil and floorf (exact: every correct library
+       gives the same bits), and the rounding sin, cos, atan2, acos, log10 and pow, and lrintf (the three FtoI helpers
+       of d3_engine.h, d3_fl.h, d3_light.h, the original's fistp), whose result depends on the rounding mode. Of the
+       Zig half, D3DX's rotationX and perspectiveFovLH (@sin, @cos, @tan of f32). The exe imported acos, atan2, pow and
+       lrintf from `api-ms-win-crt-math` (ucrtbase.dll, which picks SSE2 or x87 code by the CPU at run time); sin,
+       cos, tan, log10 and the exact ones came from zig's compiler_rt (musl's algorithms, static), because zig's mingw
+       import library leaves out what compiler_rt has: the same everywhere already, but by the toolchain's choice.
+     - The simulation's calls: log10 in the prices and fortunes (amr.c ai_WealthRating, ai_WealthRatingHalf,
+       ai_DuelStart; grave.c gv_LeasePrice, gv_ProtectionPrice; poker.c ai_PokerStart; amr_b.c
+       ai_ExecuteBuyIndulgence; townwin.c's donation and indulgence windows, whose sums are sent); acos in d3_vec.c
+       d3_VecAngle and acos, sin, cos in d3_interface.c d3_YawTo, the characters' turns (ch.c, chwalk.c, cmfight.c,
+       cm.c, lc.c); sin, cos in shot.c's wind (ai_InitWind, ai_UpdateWind, ai_GetDefaultEffectScale, from cm.c's
+       handler) and cannon aim (ai_SolveCannonAim, aicannon.c), sv.c sv_SetupWeather (cm.c), he.c he_SpreadGfxInfos,
+       tl/d3_mat.c d3_MatFromAngles (lc.c, sv.c); lrintf in tl/d3_fl.c's height lookups (map_Pick). Not traced
+       whether it reaches the simulation: atan2 in d3_MatToAngles (the animations' poses, tl/d3_anim.c, d3_pose.c).
+       Presentation: the particles (d3_par.c), explosions (d3_tools.c), water (d3_fl.c d3fl_UpdateWater), the
+       loaders (d3_io_t.c, d3_io_fl.c), the sky, the sound's pan and wind (d3_snd.c), the frustum (d3_engine.c), the
+       camera (sv.c sv_MouseCamera, sv_ScrollCamera), sprites (d3if_DrawSprite), the animations' blend weights
+       (d3_anim.c, cos), the gamma ramp (d8_vesa.c, pow), D3DX.
+       The rest of the sim's float work (ch.c, chwalk.c, cmfight.c, he_c.c, ...: distances) is sqrt and fmod, exact.
+     - No x87 arithmetic: the 153 C units compiled to assembly (the build's flags, -O2) hold x87 loads and stores
+       only (a function's float result comes back in st(0) on x86, which loads and stores exactly), spills of such a
+       result, one fild of a 64-bit integer (d8_vesa.c) and a negated 1; no long double. The original's inline
+       fistp (src/d3s.c) is not built (src/tl/d3s.c takes lrintf); cabinet.c and crimewin.c declare `_ftol` but
+       never call it.
+     - src/zig/dmath/ (module `dmath`): sin, cos, tan, sinf, cosf, tanf, atan, atan2, acos and log10, musl's code as
+       zig 0.17.1 ports it (compiler_rt's sin, cos, tan and log10 with their kernels and argument reduction,
+       std.math's atan, atan2 and acos), copied so that a toolchain update cannot change it: SSE arithmetic, integer
+       bit work and @sqrt, no CPU dispatch, no FMA, no libcall but floor (exact) in the reduction of huge angles. And
+       lrintf: to the nearest, a tie to the even, NaN or out of range minInt (x86's integer indefinite), by integer
+       steps, whatever the rounding mode. dmath_c.zig exports them to C as dm_*.
+     - The rule, enforced: every C unit of the game includes include/dmath.h first (build.zig's C flags,
+       `-includedmath.h`), which maps sin, cos, tan, atan, atan2, acos, log10, sinf, cosf, tanf and lrintf to dm_*
+       and makes the other rounding functions (asin, exp, log, pow, the float variants, rint and lrint ...) calls of
+       an undeclared function, a compile error, until dmath has them. Presentation that wants the runtime's names it
+       in parentheses, which a function-like macro does not expand: `(pow)(x, y)` (the gamma ramp, the only one).
+       dmath.h stops a compilation without SSE2 float math or with fast-math; dmath.zig stops one for x86 without
+       SSE2; the C flags add `-ffp-contract=off` (no fused multiply-add, whatever a target's FMA; zig's float mode is
+       strict). D3DX takes dmath's sinf, cosf, tanf. The player commands' rule (src/zig/sim/cmd_rules.zig) forbids
+       @sin, @cos, @tan, @exp, @exp2, @log, @log2, @log10 and std.math's rounding functions in cmd/ and lets it
+       import `dmath`. The third-party decoders (pl_mpeg, dr_mp3) keep the runtime: presentation. The exe now imports
+       of `api-ms-win-crt-math` pow only (and the CRT start's __setusermatherr).
+     - The float rule, for every machine's same results: float and double arithmetic in SSE2 (target pentium4, no
+       FMA), each operation rounded to its type; no -ffast-math, no FP contraction; a rounding function only from
+       dmath; float to int by C's truncation (cvttss2si) or dm_lrintf, never by a rounding mode.
+     - Against the runtime of this PC (ucrtbase.dll, 2 million arguments each, floats widened as the game passes
+       them): sin, cos, tan on [-2 pi, 2 pi] differ in 3.1%, 2.7%, 3.6% of the arguments, sin on [-1000, 1000] in
+       3.1%; atan2 on [-5000, 5000]^2 in 17.8%; acos on [-1, 1] in 7.6%; log10 of integers in [1, 1e8] in 0.02%;
+       each by 1 ulp at most, and none of them changes the result rounded to float. lrintf: the same everywhere
+       (half-integers included). Against compiler_rt, which the exe linked for sin, cos and log10: the same bits.
+     - Tests (`zig build test`, dmath_test on the game's 32-bit target and dmath_host_test on the host, whose CPU has
+       FMA, AVX2 and AVX-512): known values (sin(1e22), exact atan2 and acos points, log10 of the powers of ten),
+       symmetry, the game's ranges (sin² + cos², acos's inverse, log10 against ln), lrintf's ties and limits, and the
+       bits of eight results pinned, the same on both targets. cmd_rules' scan test has the new findings.
+     Player-visible: none. sin, cos, log10 give the bits they gave; acos and atan2 differ from the runtime's by an
+     ulp now and then, below what a float keeps.
+     Measured: the scripted run agrees (2873 minutes, every message relayed, no desync in the games, 94 + 49 lines as
+     expected, no detector site, 2 min 15 s). No paced run (the ticks a frame takes are unchanged). netsim runs both
+     games on one PC, so it cannot show that two CPUs agree. What would: the test player's run recorded on one PC
+     and replayed with netreplay on a PC of another CPU maker or Windows version (Tests), and the dmath tests' pinned
+     bits run there.
    - Single player's start seeds in the message stream, and a single player record and replay test.
    - An unpaced jitter mode for netsim (one player's frames take a varying 1 to `TB_FRAME_TICKS` ticks), to replace
      most paced runs (Tests, below).
@@ -355,6 +416,13 @@ history. Each names where it is and the phase that resolves it.
 - **After a desync the games play on apart** (hardening, the desync check): the check warns, nothing resyncs. A
   resync (the host's state sent to the others, as a network load) needs the network load and the saved generators
   (Foundations); until then a desync is for the players to notice and the traces to show. Decision pending.
+- **Deterministic math, its gaps** (Foundations): include/dmath.h covers every C unit of the game and cmd_rules the
+  player commands, but a Zig unit outside cmd/ that writes @sin (or std.math.pow) still gets whatever library the
+  link finds (today compiler_rt, static), and C's `(name)(` escape is not checked. Options: (a) a build step that
+  reads the linked exe's imports and fails on any of `api-ms-win-crt-math` but pow and __setusermatherr: it catches
+  every way to the DLL, C, Zig or a library (recommended); (b) cmd_rules' builtin scan over all of src/zig but
+  dmath/; (c) leave it to review. Not yet shown across CPUs: a recording replayed on a PC of another CPU maker or
+  Windows version (Tests). Decision pending.
 - **The D3D full screen** (step 6): a game in full screen elsewhere on the machine keeps netsim's games from getting a
   Direct3D device. Postponed by the user.
 

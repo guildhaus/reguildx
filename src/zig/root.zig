@@ -35,6 +35,8 @@ pub const netsum = @import("netsum.zig");
 const netsum_c = @import("netsum_c.zig");
 /// The hashes of the build and the game data that every game's hello carries (include/ver.h).
 pub const ver = @import("ver.zig");
+/// The deterministic math (src/zig/dmath/, a module of its own) for the C half (include/dmath.h).
+const dmath_c = @import("dmath_c.zig");
 
 comptime {
     _ = vfs_c;
@@ -42,6 +44,7 @@ comptime {
     _ = testplay_c;
     _ = netsum_c;
     _ = ver;
+    _ = dmath_c;
 }
 
 test {
@@ -56,4 +59,5 @@ test {
     _ = simrng_c;
     _ = testplay_c;
     _ = netsum_c;
+    _ = dmath_c;
 }

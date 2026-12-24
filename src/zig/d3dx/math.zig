@@ -3,6 +3,8 @@
 //! (d3dx8.zig) exports them under the SDK's names; these work on the same layouts, so it passes its pointers through.
 
 const std = @import("std");
+// sin, cos and tan: the exe's own (src/zig/dmath/), as all of the game's, not whatever library the link picks
+const dmath = @import("dmath");
 
 /// D3DMATRIX: m[row][column] is the SDK's _<row+1><column+1>.
 pub const Matrix = extern struct {
@@ -91,8 +93,8 @@ pub fn translation(x: f32, y: f32, z: f32) Matrix {
 
 /// A rotation about the x axis by angle (radians), clockwise looking along the axis towards the origin.
 pub fn rotationX(angle: f32) Matrix {
-    const s = @sin(angle);
-    const c = @cos(angle);
+    const s = dmath.sinf(angle);
+    const c = dmath.cosf(angle);
     var out = Matrix.identity;
     out.m[1][1] = c;
     out.m[1][2] = s;
@@ -103,7 +105,7 @@ pub fn rotationX(angle: f32) Matrix {
 
 /// A left-handed perspective projection: fovy the vertical field of view (radians), z mapped to 0 at zn, 1 at zf.
 pub fn perspectiveFovLH(fovy: f32, aspect: f32, zn: f32, zf: f32) Matrix {
-    const y_scale = 1 / @tan(fovy / 2);
+    const y_scale = 1 / dmath.tanf(fovy / 2);
     var out: Matrix = .{ .m = @splat(@splat(0)) };
     out.m[0][0] = y_scale / aspect;
     out.m[1][1] = y_scale;

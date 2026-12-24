@@ -44,6 +44,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .link_libc = true,
+        // the deterministic math (src/zig/dmath/), the C half's through dmath_c.zig
+        .imports = &.{.{ .name = "dmath", .module = dmathModule(b, target, optimize) }},
     });
     zig_mod.addIncludePath(b.path("include"));
     // An object, not the exe's root module: the entry point is the C WinMain, and an exe root module would
@@ -81,7 +83,10 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-        .imports = &.{.{ .name = "d3dx8_c", .module = d3dx_c.createModule() }},
+        .imports = &.{
+            .{ .name = "d3dx8_c", .module = d3dx_c.createModule() },
+            .{ .name = "dmath", .module = dmathModule(b, target, optimize) },
+        },
     }) });
     tl_mod.addObject(d3dx_obj);
     // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
@@ -272,6 +277,7 @@ pub fn build(b: *std.Build) void {
             .target = b.graph.host,
             .optimize = optimize,
             .link_libc = true, // vfs.zig and vfs_c.zig: stdio, malloc
+            .imports = &.{.{ .name = "dmath", .module = dmathModule(b, b.graph.host, optimize) }},
         }),
     });
     // include/testplay.h translated, for the test that its hand-kept numbers are testplay.zig's (testplay_c.zig)
@@ -291,7 +297,12 @@ pub fn build(b: *std.Build) void {
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",
         .filters = test_filters,
-        .root_module = b.createModule(.{ .root_source_file = b.path("src/zig/d3dx/d3dx.zig"), .target = b.graph.host, .optimize = optimize }),
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/zig/d3dx/d3dx.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "dmath", .module = dmathModule(b, b.graph.host, optimize) }},
+        }),
     });
     test_step.dependOn(&b.addRunArtifact(d3dx_test).step);
 
@@ -311,6 +322,15 @@ pub fn build(b: *std.Build) void {
     const zio_test = b.addTest(.{ .name = "zio_test", .filters = test_filters, .root_module = zio_mod });
     test_step.dependOn(&b.addRunArtifact(zio_test).step);
 
+    // The deterministic math (src/zig/dmath/): on Windows as the game's 32-bit target, and on the host, whose CPU may
+    // have FMA and more; the results the tests pin are the same on both.
+    const dmath_targets = [_]std.Build.ResolvedTarget{ zio_target, b.graph.host };
+    for (dmath_targets, [_][]const u8{ "dmath_test", "dmath_host_test" }) |t, name| {
+        const dmath_mod = dmathModule(b, t, optimize);
+        const dmath_test = b.addTest(.{ .name = name, .filters = test_filters, .root_module = dmath_mod });
+        test_step.dependOn(&b.addRunArtifact(dmath_test).step);
+    }
+
     // The sim's tests (src/zig/sim/sim.zig, without its exports sim_c.zig): the game state's records translated
     // from include/ (src/zig/sim/game_c.h, with the C half's macros) and their layouts compared with the C
     // compiler's (src/zig/sim/world_test.c, with the C half's flags). On Windows as the game's own 32-bit target, so
@@ -320,7 +340,10 @@ pub fn build(b: *std.Build) void {
         .target = zio_target,
         .optimize = optimize,
         .link_libc = true,
-        .imports = &.{.{ .name = "game_c", .module = gameC(b, zio_target, optimize, tl_macros) }},
+        .imports = &.{
+            .{ .name = "game_c", .module = gameC(b, zio_target, optimize, tl_macros) },
+            .{ .name = "dmath", .module = dmathModule(b, zio_target, optimize) },
+        },
     });
     sim_mod.addIncludePath(b.path("include"));
     sim_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
@@ -373,8 +396,17 @@ fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.Res
         .target = t,
         .optimize = optimize,
         .link_libc = true,
-        .imports = &.{.{ .name = "game_c", .module = gameC(b, t, optimize, macros) }},
+        .imports = &.{
+            .{ .name = "game_c", .module = gameC(b, t, optimize, macros) },
+            .{ .name = "dmath", .module = dmathModule(b, t, optimize) },
+        },
     }) });
+}
+
+/// The deterministic math (src/zig/dmath/dmath.zig), for t.
+fn dmathModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    const root = b.path("src/zig/dmath/dmath.zig");
+    return b.createModule(.{ .root_source_file = root, .target = t, .optimize = optimize });
 }
 
 /// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t with the C half's macros.
@@ -385,11 +417,18 @@ fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.Optim
     return tc.createModule();
 }
 
-/// Dialect crutches inherited from the MSVC 6 original; each one is a modernization item.
+/// The C half's flags: the port's float rules, and dialect crutches inherited from the MSVC 6 original (each one a
+/// modernization item).
 fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
     var flags: std.ArrayList([]const u8) = .empty;
     flags.appendSlice(b.graph.arena, &.{
         "-std=gnu17",
+        // the port's: sin, cos, ... the exe's own, the same on every machine (include/dmath.h); first, so that it
+        // includes math.h before anything else does
+        "-includedmath.h",
+        // the port's: a * b + c rounded twice, never fused, whatever the target's FMA: the same result on every
+        // machine (docs/zig-server.md, Foundations: deterministic math)
+        "-ffp-contract=off",
         "-includesdl3_time.h", // Win32's clock, sleeps and multimedia timer on SDL3
         "-includesdl3_thread.h", // Win32's threads and critical sections on SDL3
         "-includesdl3_string.h", // the MS C runtime's itoa, stricmp, strupr and wsprintfA
