@@ -34,12 +34,16 @@
 # The setups (TESTSETUP, which the netsim gives both games) put the player into the orders' preconditions, each order
 # once: it marks the player (or the spouse is gone, the disease cured or not), so the panel no longer offers it; 10 is
 # no title level, and a second setup is refused where it changes nothing. As a councillor of the office kind 14 the
-# player embezzles and has the first other office of its column deposed, which the council session decides the next
+# player embezzles and has the first other held office of its column deposed, which the council session decides the next
 # morning; the office kind 37 brings the dismissal, of the office record 0's holder (kind 1, a level any citizen may
 # apply for): player 1, whose setup gave it the record at 09:32 (a computer's holding differs from run to run). The
 # spouse is married after the courtship of 16:00 (its rounds run the next days), divorced, the player made sick and
 # the medicus paid. The FIGHT of 07:35 is against player 1 (the first other player character), at 08:05, before
-# the next lines of either player: both machines run it (docs/zig-server.md, the fight between machines).
+# the next lines of either player: both machines run it (docs/zig-server.md, the fight between machines). The
+# HOSTFIGHTs of year 1 are the player's without it in them: the first, a computer's attack on player 1, runs on player
+# 1's machine alone, its ready check having made player 1 the host (cmscene.c cm_CheckMaster); the second, between two
+# computers, gets a computer for its host and runs nowhere. The DEPOSE picks a held office: the column's others may
+# stand open or contested after the day's elections, which differ from run to run.
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
@@ -105,6 +109,8 @@ year 1 09:30 DEPOSE 0 expect issued
 year 1 09:35 OFFICE 37 expect applied
 year 1 09:40 DISMISS 0 expect issued
 year 1 09:45 DISMISS 0 expect skipped
+year 1 11:00 HOSTFIGHT 1 0 expect issued
+year 1 13:00 HOSTFIGHT 1 2 expect issued
 year 2 14:00 FEES 14.0 5 10 expect applied
 year 2 14:30 INTEREST 14.0 12 expect applied
 year 2 14:40 WORKORDER 14.2 1 0 expect refused NoWorkSettings

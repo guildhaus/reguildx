@@ -4055,14 +4055,15 @@ static void he_SendProtectionAnswer(AIJOB *p, int answer, AITIME *due) {
    ("Berufe\Messagebox_SCHUTZGELD"): it answers the protection money event 0x62 whose id it holds (AIJOB.protection*).
    A gone event or victim building frees it. Stage 0 opens the window with the news 0x1a8c (the collector, the
    amount and the building, their order by the language) and gives the answer three hours; stage 1 frees it when
-   that is over, else waits for a button: 0 pays (the event 0x62 goes on in stage 3 with the answer 1, the
-   building gets the flag 0x100 at +0x5a, its owner pays the collector, the collector's home building counts the
-   money), 1 refuses (the answer 0); the answer's time is now */
+   that is over, else waits for a button: 0 pays (the event 0x62 goes on in stage 3 with the answer 1), 1 refuses
+   (the answer 0); the answer's time is now. The port's: the payment is stage 3's alone. The original's button also
+   set the building's flag 0x100, moved the money and counted it in the home building, and stage 3 did all of it
+   again: the owner paid twice and the collector's home counted it twice */
 
 void he_RunProtectionAsk(AIJOB *e) {
   AIJOB *p;
   AIJOB *q;
-  AIBLD *b = 0, *home;
+  AIBLD *b = 0;
   AITIME now;
 
   p = he_FindEvent(1, 1, e->protectionAskEvent);
@@ -4111,14 +4112,6 @@ void he_RunProtectionAsk(AIJOB *e) {
     if (d2_ClickId == D2CLICK_TEXT) {
       e->stage = 3;
       he_SendProtectionAnswer(p, 1, &now);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x100, 0);
-      cm_SendMoveGoodsUnchecked(ai_Chars[p->chr].netId,
-                                ai_Chars[b->owner].netId, 0,
-                                q->protectionAmount);
-      if (q->protectionHome != -1) {
-        home = gm_BuildQuery(1, 1, q->protectionHome);
-        cm_SendRoundIncome(home, q->protectionAmount); /* the port's: on every machine (cm.c) */
-      }
     } else if (d2_ClickId == 1) {
       e->stage = 3;
       he_SendProtectionAnswer(p, 0, &now);

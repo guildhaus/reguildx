@@ -3651,6 +3651,21 @@ int cm_FightStartDialog(G28REC *a) {
   return res;
 }
 
+/* the port's: a draw of the fight's end (cm_FightEndDialog: the loot's share and counts, the computer's outcome, the
+   damage to the building), from the fight's generator as the simulation's last tick left it (cm_Sim.endRng), on a copy.
+   Every machine of the fight would draw the same at whatever frame its dialog runs, and the fight's generator stays
+   alike on all of them; each outcome's dialog runs on one machine, which sends its result. The original drew from
+   the fight's generator (the computer's outcome util_Random) at that machine's frame */
+static unsigned int cm_EndRandom(unsigned int n) {
+  unsigned int fight = cut_GetRandSeed();
+  unsigned int r;
+
+  cut_RandSeed(cm_Sim.endRng);
+  r = cm_Random(n);
+  cm_Sim.endRng = cut_GetRandSeed();
+  cut_RandSeed(fight);
+  return r;
+}
 /* 0x4d4d70, the end of a fight (a: the fight record, its flags say how it was fought): the weapons the fighters lose
    (cm_FightWeaponLoss, by the fight's owner), the side picked (side: by cm_FightWinner, else the side with more
    fighters standing), the dialog "cutscenes\combat_end" with that side's text (0x1189 .. 0x118f), the portrait rows of
@@ -3869,14 +3884,14 @@ void cm_FightEndDialog(G28REC *a) {
         ob = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
       v = gm_GetGoodsValue(cm_FightDefender);
       v = v < 0x9c400 ? v : 0x9c400;
-      v = (int)((float)((double)cm_Random(0x32) * 0.001 + 0.07) *
+      v = (int)((float)((double)cm_EndRandom(0x32) * 0.001 + 0.07) *
                 (v < 0 ? 0 : v));
       txt_Format(tc, (intptr_t)"$Z%T$A", v);
       cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId,
                        ai_OwnPlayer, v);
       if (ob != 0 && obj != 0) {
         for (q = gm_Query(ob->list, 1, 5); q != 0; q = gm_QueryNext()) {
-          cnt = (int)(((double)(cm_Random(0x14) + 0x50) * 0.01) * q->count);
+          cnt = (int)(((double)(cm_EndRandom(0x14) + 0x50) * 0.01) * q->count);
           if (cnt < 1)
             cnt = 1;
           sprintf(tmp, "%i %s$A", cnt,
@@ -3904,7 +3919,7 @@ void cm_FightEndDialog(G28REC *a) {
       txt_Format(tc, TXT_K_D4_FEEDBACK + 2, cm_FightAttacker->id, ca);
       cm_MessageBox((intptr_t)tc, 0);
       if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-        gm_ChangeBuildingState(ca, 0x14 - cm_Random(0x14));
+        gm_ChangeBuildingState(ca, 0x14 - cm_EndRandom(0x14));
     } else if (n == 0) {
       /* the town guards are called: every guard (title groups 10 .. 12) turns against the attacker */
       txt_Format(ba, TXT_K_D4_FEEDBACK + 3, cm_FightAttacker->id,
@@ -3973,7 +3988,7 @@ void cm_FightEndDialog(G28REC *a) {
     k = 0;
     if (!gm_TitleJob(cm_FightAttacker->id, gm_BuildingJob(bt->kind)) ||
         bt->kind == gt_MINE || bt->kind == gt_STEINBRUCH || bt->kind == gt_WALDSTUECK)
-      k = util_Random(3) + 1;
+      k = cm_EndRandom(3) + 1;
     if (k == 0) {
       txt_Format(bb, TXT_K_D4_FEEDBACK, cm_FightAttacker->id, ca);
       cm_MessageBox((intptr_t)bb, 0);
@@ -3987,14 +4002,14 @@ void cm_FightEndDialog(G28REC *a) {
         p = gm_Query(ca->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
       v = gm_GetGoodsValue(cm_FightDefender);
       v = v < 0x9c400 ? v : 0x9c400;
-      v = (int)((float)((double)cm_Random(0x32) * 0.001 + 0.07) *
+      v = (int)((float)((double)cm_EndRandom(0x32) * 0.001 + 0.07) *
                 (v < 0 ? 0 : v));
       txt_Format(tc, (intptr_t)"$Z%T$A", v);
       cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId,
                        ai_OwnPlayer, v);
       if (p != 0 && obj != 0) {
         for (q = gm_Query(p->list, 1, 5); q != 0; q = gm_QueryNext()) {
-          n = (int)(((double)(cm_Random(0x14) + 0x50) * 0.01) * q->count);
+          n = (int)(((double)(cm_EndRandom(0x14) + 0x50) * 0.01) * q->count);
           if (n < 1)
             n = 1;
           sprintf(tmp, "%i %s$A", n,
@@ -4022,7 +4037,7 @@ void cm_FightEndDialog(G28REC *a) {
       txt_Format(tc, TXT_K_D4_FEEDBACK + 2, cm_FightAttacker->id, ca);
       cm_MessageBox((intptr_t)tc, 0);
       if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-        gm_ChangeBuildingState(ca, 0x14 - cm_Random(0x14));
+        gm_ChangeBuildingState(ca, 0x14 - cm_EndRandom(0x14));
     } else if (k == 1) {
       txt_Format(bb, TXT_K_D4_FEEDBACK + 3, cm_FightAttacker->id,
                  cm_FightAttacker->id);
@@ -4414,6 +4429,7 @@ void cm_FightTick(void) {
   cm_Sim.clock++;
   if (cm_FightWinner != 0 || cm_Sim.clock >= (unsigned int)cm_SceneDuration * CM_SCENE_TICK_TICKS) {
     cm_Sim.phase = CM_FIGHT_OVER;
+    cm_Sim.endRng = cut_GetRandSeed();
     netsum_Trace("fight: party %d over at %u ticks, winner %d", cm_Sim.partyId, cm_Sim.clock,
                  cm_FightWinner != 0 ? cm_FightWinner->netId : -1);
   }

@@ -6152,8 +6152,11 @@ void he_AllocBribeOrRansom(AIJOB *e) {
    victim's figure walks back ("L\366segeld"), the guild's field 0x69, the master's player record and the guild's
    roundIncome count the ransom), 1 refuses (the master gets the message box 0x19d5 with a quick jump to the guild);
    either way the record ends (stage -1). Stage 2, the AI victim: pays as above in 79 of 100 (stage 3), else the
-   master is told 0x19d5 and the record freed. Stage 3 hands the victim's ransom event 0x3d (he_FindEvent) to the cm
-   (cm_SendExSetHE) and frees the record; stages -2 / -1 free it */
+   master is told 0x19d5 and the record freed. Stage 3 ends the victim's kidnapping, its ransom event 0x3d
+   (he_FindEvent, cm_SendExSetHE -1), and frees the record; stages -2 / -1 free it. The port's: stage 3 posts the
+   kidnapping; the original posted this record, a one-machine event it then freed, so the post found no event and the
+   kidnapping ran on until its next round, which freed it by the held rounds the payment had taken. Its news there
+   ("is free", 0x19da) went to the victim, here never a player's character, so no one saw it */
 void he_RunRansomDemand(AIJOB *ev) {
   AIJOB *x = ev;
   AIJOB *r;
@@ -6272,7 +6275,7 @@ void he_RunRansomDemand(AIJOB *ev) {
   case 3:
     for (r = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); r != 0; r = he_NextEvent()) {
       if (r->ransomVictim == x->ransomDemandVictim) {
-        ev->exSlot = cm_SendExSetHE(-1, ev);
+        ev->exSlot = cm_SendExSetHE(HE_STAGE_ENDED, r);
         break;
       }
     }

@@ -124,6 +124,11 @@
 //!                                  character table's order) other living player character, human or computer (as
 //!                                  INSULT's): up to four town guards attack, led by the player from its residence,
 //!                                  up to four workers of one building defend, led by the other
+//!   HOSTFIGHT <a> <d>              the same fight between the a-th and the d-th other living player characters (as
+//!                                  FIGHT's), the attack led by the first: the player hosts it without being in it, as
+//!                                  a machine hosts the game's own attacks of a computer; its ready check makes the
+//!                                  first human member its host (cmscene.c cm_CheckMaster), without one a computer
+//!                                  member, whose fight no machine runs
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -211,6 +216,7 @@ pub const commands = [_]Command{
     .{ .name = "APPLYOFFICE", .sig = "v", .player = false, .frame = true },
     .{ .name = "DISMISS", .sig = "v", .player = false, .frame = true },
     .{ .name = "FIGHT", .sig = "v", .player = false },
+    .{ .name = "HOSTFIGHT", .sig = "vv", .player = false },
 };
 
 pub const max_steps = 256;

@@ -1010,6 +1010,7 @@ typedef struct CMFIGHTSIM {
   unsigned int clock;          /* the simulation's ticks since its start */
   unsigned int ordersAt;       /* the clock of the computers' next orders (cm_GiveFightOrders) */
   int ready[CM_FIGHT_MEMBERS]; /* the netIds of the members whose loop runs, -1 */
+  unsigned int endRng;         /* the end's draws (cmfight.c cm_EndRandom): the fight's generator at the last tick */
 } CMFIGHTSIM;
 extern CMFIGHTSIM cm_Sim;
 /* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its

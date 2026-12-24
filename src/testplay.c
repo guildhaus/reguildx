@@ -430,7 +430,9 @@ static AICHAR *tp_OtherPlayer(int k) {
 }
 
 /* the k-th (from 0) held office of the player's office column (amt_GetColumnOfficesOwned's order) whose holder is
-   not the player, as the deposition's list offers them; 0: none */
+   not the player, as the deposition's list offers them; 0: none. Only an office in AMT_OFFICE_HELD counts: the
+   order refuses another (lcamt.c ai_DismissOfficeAsk), and which ones an election has open or contested differs from
+   run to run */
 static AICHAR *tp_OfficeOfColumn(int k) {
   AMTREC recs[AMT_OFFICES];
   AMTKIND kind;
@@ -441,7 +443,7 @@ static AICHAR *tp_OfficeOfColumn(int k) {
     return 0;
   n = amt_GetColumnOfficesOwned(kind.col, AMT_OFFICES, recs);
   for (i = 0; i < n; i++) {
-    if (recs[i].owner == (int)ai_Chars[ai_PlayerId].netId)
+    if (recs[i].owner == (int)ai_Chars[ai_PlayerId].netId || recs[i].state != AMT_OFFICE_HELD)
       continue;
     if (k-- == 0)
       return gm_FindChar(recs[i].owner);
@@ -568,12 +570,10 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
   TP_DIALOG(line, lc_ApplyForOffice(me, list[st->args[0]].kind));
 }
 
-/* the forced fight (tp_Fight): the fighters per side (the attack parties have up to six), the scene party kind of a
-   fight (cmscene.c cm_RegisterSceneKind(3, cm_RunFight, ...)), the attack parties' flags (he_c.c, he_person.c), the
-   fight's variant of the mountain pass (G28REC.fight.flags 4), its delay in minutes and the residence's building
-   type */
+/* the forced fight (tp_Fight): the fighters per side (the attack parties have up to six), the attack parties' flags
+   (he_c.c, he_person.c), the fight's variant of the mountain pass (G28REC.fight.flags 4), its delay in minutes and the
+   residence's building type */
 #define TP_FIGHTERS 4
-#define TP_PARTY_FIGHT 3
 #define TP_FIGHT_FLAGS 0xa2
 #define TP_FIGHT_PASS 4
 #define TP_FIGHT_DELAY 0x1e
@@ -626,19 +626,18 @@ static int tp_Guards(int *ids) {
   return n;
 }
 
-/* a fight the player starts against the k-th other player character (tp_OtherPlayer), as a gathering's fight starts
-   (he_person.c, the attack's variant 4: the mountain pass, no building at stake) in half an hour: the town guards
-   (AICHAR_GUARD, whose health the fight does not carry back) attack, led by the player from its residence (4.0),
-   workers of one building defend, led by the other. The party goes out by the host's message, as theirs */
-static void tp_Fight(const TPSTEP *st, const char *line) {
+/* a fight the player hosts, as a gathering's fight starts (he_person.c, the attack's variant 4: the mountain pass,
+   no building at stake) in half an hour: the town guards (AICHAR_GUARD, whose health the fight does not carry back)
+   attack, led by lead from the player's residence (4.0), workers of one building defend, led by other. The party goes
+   out by the host's message, as theirs */
+static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *other) {
   G28REC party;
   AIBLD *home = tp_OwnBuilding(TP_RESIDENCE, 0);
-  AICHAR *me = &ai_Chars[ai_PlayerId], *other = tp_OtherPlayer(st->args[0]);
   AICHAR *guard;
   int i, na, nd;
 
-  if (home == 0 || other == 0) {
-    netsum_Trace("testplayer: skipped \"%s\": no residence or no such player", line);
+  if (home == 0 || lead == 0 || other == 0 || lead == other) {
+    netsum_Trace("testplayer: skipped \"%s\": no residence or no such players", line);
     return;
   }
   memset(&party, 0, sizeof(party));
@@ -654,22 +653,27 @@ static void tp_Fight(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": %d guards, %d workers of one building", line, na, nd);
     return;
   }
-  party.kind = TP_PARTY_FIGHT;
+  party.kind = CM_PARTY_FIGHT;
   party.flags = TP_FIGHT_FLAGS;
   party.thing = -1;
   party.used = 2;
   party.variant = TP_FIGHT_PASS;
-  party.host = me->netId;
-  party.members[0] = me->netId;
+  party.host = ai_Chars[ai_PlayerId].netId;
+  party.members[0] = lead->netId;
   party.members[1] = other->netId;
   for (i = 0; i < 3; i++)
     party.fight.carts[i] = -1;
   party.fight.attackerBld = home->id;
   party.time = ai_Time_rec;
   gm_AddTime(&party.time, 0, TP_FIGHT_DELAY, 0);
-  netsum_Trace("testplayer: \"%s\" (against %u kind %d, %d guards, %d workers of building %d)", line, other->netId,
-               other->kind, na, nd, gm_FindChar(party.fight.defenders[0])->bld->id);
+  netsum_Trace("testplayer: \"%s\" (%u kind %d against %u kind %d, %d guards, %d workers of building %d)", line,
+               lead->netId, lead->kind, other->netId, other->kind, na, nd,
+               gm_FindChar(party.fight.defenders[0])->bld->id);
   cm_SendNewParty(&party);
+}
+/* the player leads the fight against the k-th other player character (tp_OtherPlayer) */
+static void tp_Fight(const TPSTEP *st, const char *line) {
+  tp_SendFight(line, &ai_Chars[ai_PlayerId], tp_OtherPlayer(st->args[0]));
 }
 static void tp_Run(const TPSTEP *st) {
   char line[TP_LINE_SIZE];
@@ -838,6 +842,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_FIGHT:
     tp_Fight(st, line);
+    return;
+  case TP_HOSTFIGHT:
+    tp_SendFight(line, tp_OtherPlayer(st->args[0]), tp_OtherPlayer(st->args[1]));
     return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);

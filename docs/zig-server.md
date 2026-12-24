@@ -774,7 +774,9 @@ with the same --seed differ from the first minute (the start makes other ids).
      (he_RunProtectionAsk's pay and he_RunProtection's stage 3 both send it); the ransom demand's stage 3 posts its
      own record, not the kidnapping's (the kidnapping ends by itself at its next run, with its news); grave.c's
      message handlers gv_ExtendGrave / gv_SetGraveHolder skip on the owner's machine (`ai_PlayerChar`) and pay in the
-     receiving machine's currency. Decided (2026-12-23): fix all three.
+     receiving machine's currency. Decided (2026-12-23): fix all three. Done (6d below): the first two fixed; the
+     graves' is no bug (their `ai_PlayerChar` is the town's character, `ai_OwnPlayer` the home town's slot, the same
+     on every machine).
    6b done: the parties' shared lifetime. A party record (G28REC, cm_Parties_arr) is alike on every machine at every
    message point: it comes by a message (0x27, as before) and every change of it goes as one, applied by every machine
    at its turn; nobody drops or changes it in place. The writes found and their fixes:
@@ -871,7 +873,61 @@ with the same --seed differ from the first minute (the start makes other ids).
    Left: the end dialog's loot (cm_FightEndDialog, cm_LootStock's cm_Random) runs on each member's machine after the
    fight; a machine that is no member but the party's host (flags 2) resolves the fight quickly (cm_SkipEvents) by its
    own draws, as before; the start dialog's bribe and escort rolls (cm_FightStartDialog, util_Random) are the
-   settler's machine's own, only their result goes to the others (its record's answer).
+   settler's machine's own, only their result goes to the others (its record's answer). Done (6d below): the end
+   dialog draws from the fight's generator at its last tick; the non-member host does not occur (its ready check
+   hands the party to a member); the start dialog's rolls stay the settler's (decided).
+   6d done: the original's handler bugs and the fight's end.
+   - The protection money (he_person.c): the asked player's pay button (he_RunProtectionAsk) set the building's flag
+     0x100, moved the money and counted it in the collector's home building, and the protection event's stage 3
+     (he_RunProtection, on its active copy) did all of it again: the owner paid twice and the home counted it twice.
+     The button now posts the answer only and stage 3 pays, as it does for a computer's building.
+   - The ransom demand (he_c.c he_RunRansomDemand): its stage 3 (a computer victim paid) posted its own record, a
+     one-machine event it then freed, so the post found no event (cm_ExSetHE's "He not found"). It now ends the
+     kidnapping (the ransom event 0x3d, stage -1), as the escape does (crimewin.c ai_HostageEscape). The kidnapping, an
+     event of the round's start, is freed at the next round's start, as before; its own end's news ("is free", 0x19da)
+     went to the victim, here never a player's character, so no one saw it; its second walk home and the guild's
+     hostage set in place to the victim and sent back to -1 are gone. A player's payment (stage 1) leaves stage 3 out,
+     in the original too (its stage 3 overwritten by -1, as the binary has it): that kidnapping ends itself with its
+     news, unchanged.
+   - The graves (grave.c gv_ExtendGrave, gv_SetGraveHolder; the other orders' handlers alike): no bug. `ai_PlayerChar`
+     is the town's character "STADT" (the owner test refuses the town's graveyard) and `ai_OwnPlayer` the home town's
+     goods slot, whose money every price is in; both are the same on every machine (saved, uploaded), so every
+     machine applies the order alike. The trace took them for the local player (their names); the comments had been
+     corrected (2026-12-21). Unchanged.
+   - The fight's end (cmfight.c): the end dialog's draws (cm_FightEndDialog: the loot's money share and goods counts,
+     the computer's outcome, the damage to a taken building) come from the fight's generator as the simulation's last
+     tick left it, on a copy (`cm_EndRandom`, `cm_Sim.endRng`). Each outcome's dialog runs on one machine (the
+     attacking player's; the defending player's against a computer; the fight owner's sends), which sends its result
+     as before; what it draws no longer depends on that machine's frames, the computer's outcome no longer on its
+     util_Random, and the fight's generator stays alike after the fight on every machine of it (netsum's fight row).
+     The weapon loss (cm_FightWeaponLoss, util_Random) stays the fight owner's draw, its result sent.
+   - The non-member host's quick way (cm_RunFight with cm_SkipEvents): traced, unchanged. The party's ready check
+     before its time (cmscene.c cm_CutsceneReady, cm_CheckMaster) makes a member the host where the host is none: the
+     first human member, else the last computer member. So a fight with a human member runs on its members' machines
+     with a member as its owner (the health back, the sends), and a fight between computers' sides gets a computer
+     host, whose fight no machine runs: it is not fought (the original's too; the raid or attack waiting for it goes on
+     once the party ends). The quick way is left for a host with no member to hand it to, on that one machine, whose
+     every result goes out by its messages (gm_AddHealth's field values and death, the weapon loss, cm_LootStock /
+     cm_LootCarts), so every machine takes it alike.
+   - Test: the test player's `HOSTFIGHT <a> <d>` (testplay.c tp_SendFight: FIGHT's party between two other player
+     characters, the player its host only); p0.txt's year 1 11:00 (a computer against player 1: the ready check makes
+     player 1 the host, its machine alone runs the fight) and 13:00 (two computers: a computer host, run nowhere).
+     DEPOSE picks the k-th office of the column in AMT_OFFICE_HELD, as the order refuses another
+     (ai_DismissOfficeAsk): the flaky line of 6c (year 1 09:30) found the column's first other office open or
+     contested after the elections, which differ from run to run. No line for the protection money, the ransom or the
+     graves: each needs a profession's building and an event that a player answers in its window (no command of the
+     test player's), or a lease that runs out after years.
+   Player-visible: the protection money is paid once, at stage 3's run, a minute after the click; the end dialog's
+   loot and the computer's outcome are other draws of the same kind.
+   Measured: the scripted run agrees (2872 minutes, every message relayed, 92 + 37 lines as expected, no detector
+   site, 2 min 46 s); its FIGHT runs on both machines; the first HOSTFIGHT's party has player 1 for its host from its
+   ready check and runs on player 1's machine alone (fight table there only), the second's a computer and runs
+   nowhere, its record ending at the same minute on both; DEPOSE picked office 17 in both runs. Single player
+   (TESTPLAYER=sp.txt, TIMESCALE=10) fights its FIGHT to the countdown, shows the end and runs through the day end.
+   None of these runs pays protection money or a ransom or extends a grave, and their fights' end dialogs draw no
+   loot (the mountain pass takes none). No paced run (the ticks a frame takes are unchanged).
+   Left: a fight between computers' sides is not fought (above); whether it should be decided by the quick way, as
+   cm_RunFight's code for it suggests the designers meant, is open. The weapon loss stays the owner's own draw.
 7. Single player's minute in the tick.
    7 done, with the order's item 3 in part (single player in turns; not yet on the session core): from the town loaded
    (main_GameLoop's netrec_EnterTurns) to the game's end (main_EndGame, netrec.c `netrec_LeaveTurns`), a single
