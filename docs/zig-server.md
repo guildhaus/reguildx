@@ -704,7 +704,11 @@ on with his last settings after 3f (Open decision 4). netsim gets a test word fo
 - **Saves.** The streams are appended to RGXSTAT1; the settings move into every machine's save alike; the network
   load's desync (each machine's own save) stays until phase 4's one save.
 
-#### Open decisions
+#### Decisions
+
+Decided 2026-12-24 by the user: 1 (a), 2 (b) simrng, 4 (a), 5 (a); 3 and 6 as recommended, (a) each. The AI's
+draws come from simrng's streams: util_Random(n) above 32767 and the modulo's bias differ from the original's
+rand(), so the computers' odds shift slightly (accepted); one stream per AI part where the plan's tools name one.
 
 1. **Phase 3 before phase 4?** The AI's errands are one machine's events. (a) Keep the order and pull the minimum of
    phase 4 forward (3a: the AI's own events on every machine as passive copies); (b) slice phases 3 and 4 per
