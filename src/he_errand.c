@@ -7,12 +7,20 @@
 #include "he.h"
 #include "ls.h" /* he_EventTop */
 #include "sv.h" /* sv_CountGroupMembers */
+#include "f3gm.h" /* GAME_SOLO */
 #include "rd.h" /* veg_FindPlantId */
 #include "aishared.h"
 #include "he_errand.h"
 
 /* he_grave.c he_AllocMasterWork's workers, ids[0..3] */
 #define HE_MASTERWORK_WORKERS 4
+/* the gang of a kidnap, a burglary, a spying, an attack or an ambush (he_c.c): ids[0..7] */
+#define HE_GANG_MEMBERS ((int)(sizeof(((AIJOB *)0)->ids) / sizeof(int)))
+/* the pickpockets (he_person.c he_RunGang), one target building each */
+#define HE_PICKPOCKETS ((int)(sizeof(((AIJOB *)0)->gangTargets) / sizeof(int)))
+/* the figures of a patrol of the surroundings (he_person.c he_RunCountryPatrol): ids[0..5] */
+#define HE_COUNTRY_PATROL_FIGURES 6
+#define HE_PATROL_GUARDS ((int)(sizeof(((AIJOB *)0)->patrolGuards) / sizeof(int)))
 
 /* where a copy is in its end, by its record's slot in he_Evts */
 enum {
@@ -64,6 +72,13 @@ int he_IsErrandKind(int kind) {
   case HE_MEISTER_PRUEFUNG:
   case HE_HAUCH_DES_VERFALLS:
   case HE_PAKT_MIT_DEM_TOD:
+  /* what the crime masters (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff) look for: the kidnap, the burglary, the spying
+     and the attack; and the pickpockets, whose crew's job they read */
+  case HE_ENTFUEHREN:
+  case HE_EINBRUCH:
+  case HE_GEB_SPIONAGE:
+  case HE_ANGRIFF:
+  case HE_TASCHENDIEB:
     return 1;
   }
   return 0;
@@ -105,6 +120,28 @@ static void he_ErrandEndHere(AIJOB *e, int state) {
   he_ErrandState[he_ErrandSlot(e)] = (unsigned char)state;
 }
 
+/* a copy every machine holds: an errand's, or a network game's shared event's (cm.c cm_MakeLongMessageEvent) */
+static int he_HasCopies(const AIJOB *e) { return !GAME_SOLO() && (e->opts & (HE_OPT_ACTIVE | HE_OPT_PASSIVE)) != 0; }
+
+/* the shared events of the crime masters whose crew joins every copy (he_CrewJoins) */
+static int he_IsCrewEvent(const AIJOB *e) {
+  switch (e->kind) {
+  case HE_STREIFE:
+  case HE_UEBERFALL:
+  case HE_UMLAND_PATROL:
+  case HE_SCHUTZGELD:
+    return he_HasCopies(e);
+  }
+  return 0;
+}
+
+/* a copy of an errand or a crime master's shared event of a business whose masters run on every machine: its members
+   and their job are alike everywhere. A job order and a crime master's event name their business as the message's
+   fromId (ai.c ai_SendJobOrders, ai_CalcMeisterWache) */
+static int he_ErrandJobsShared(const AIJOB *e) {
+  return (he_IsErrand(e) || he_IsCrewEvent(e)) && ai_BuildingMastersShared(gm_FindBuildingById(e->from));
+}
+
 /* the workers on a copy that is freed: a worker's job points to his machine's copy, which every machine frees at the
    same point. A copy keeps workers its handler did not move out by message (he_ErrandMoveOut moves them out in place,
    on the active copy alone, once their business is gone): a dangling job, which another machine's copy could not
@@ -114,13 +151,76 @@ static void he_ErrandDropWorkers(AIJOB *e) {
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
     if (c->id != 0xffff && c->job == e)
-      c->job = 0;
+      he_ErrandLeaveAtFree(e, c);
 }
 
-/* an errand of a business whose masters run on every machine: its members and their job are alike everywhere. A job
-   order names its business as the message's fromId (ai.c ai_SendJobOrders) */
-static int he_ErrandJobsShared(const AIJOB *e) {
-  return he_IsErrand(e) && ai_BuildingMastersShared(gm_FindBuildingById(e->from));
+void he_ErrandLeaveAtFree(AIJOB *e, AICHAR *c) {
+  if (he_ErrandJobsShared(e)) {
+    c->job = 0;
+    c->jobKind = 0;
+  } else if (he_HasCopies(e) && (he_IsErrand(e) || !he_IsActive(e)))
+    c->job = 0;
+  else
+    sv_MoveToGroup(0, 0, c->id, 0);
+}
+
+void he_GroupEmptied(AIJOB *e) {
+  if (he_IsErrand(e)) {
+    he_ErrandEndDue(e);
+    return;
+  }
+  /* the original's post of the end, whose members were its machine's alone. Where they are alike on every copy, every
+     machine empties the group at one point (a shared region, a death's or a leave's message): the region ends every
+     copy in place as the post would, a message's point posts once, from the active copy */
+  if (!he_ErrandJobsShared(e))
+    cm_SendExSetHE(HE_STAGE_ENDED, e);
+  else if (ai_InShared())
+    e->stage = HE_STAGE_ENDED;
+  else if (he_IsActive(e))
+    cm_SendExSetHE(HE_STAGE_ENDED, e);
+}
+
+void he_ErrandJoin(AIJOB *e, AICHAR *c) {
+  if (!he_ErrandJobsShared(e))
+    sv_MoveToGroup(0, 0, c->id, e);
+}
+
+/* the crew a crime master's message names, as its handler puts it on the job: every one found (the scene's: those
+   with a model), joined on every copy at its creation with the job kind its handler's field value would send */
+static void he_CrewJoins(AIJOB *e) {
+  AICHAR *c;
+  int i;
+
+  switch (e->kind) {
+  case HE_ENTFUEHREN:
+  case HE_EINBRUCH:
+  case HE_GEB_SPIONAGE:
+  case HE_ANGRIFF:
+  case HE_UEBERFALL:
+    for (i = 0; i < HE_GANG_MEMBERS; i++)
+      if ((c = gm_FindChar(e->ids[i])) != 0)
+        sv_JoinGroupWithKind(c->id, e);
+    break;
+  case HE_TASCHENDIEB:
+    for (i = 0; i < HE_PICKPOCKETS; i++)
+      if ((c = gm_FindChar(e->ids[i])) != 0)
+        sv_JoinGroupWithKind(c->id, e);
+    break;
+  case HE_UMLAND_PATROL:
+    for (i = 0; i < HE_COUNTRY_PATROL_FIGURES; i++)
+      if ((c = gm_FindChar(e->ids[i])) != 0 && c->scene != 0)
+        sv_JoinGroupWithKind(c->id, e);
+    break;
+  case HE_STREIFE:
+    for (i = 0; i < HE_PATROL_GUARDS; i++)
+      if ((c = gm_FindChar(e->patrolGuards[i])) != 0 && c->scene != 0)
+        sv_JoinGroupWithKind(c->id, e);
+    break;
+  case HE_SCHUTZGELD:
+    if ((c = gm_FindChar(e->protectionCollector)) != 0)
+      sv_JoinGroupWithKind(c->id, e);
+    break;
+  }
 }
 
 void he_ErrandMoveOut(AIJOB *e, AICHAR *c) {
@@ -213,6 +313,13 @@ static void he_ErrandPassiveBegin(AIJOB *e) {
     if (he_ErrandJobsShared(e) && c != 0 && (c->job == 0 || c->job->kind != HE_FRIEDHOF_TRAINIEREN))
       sv_JoinGroupHere(c->id, e);
     break;
+  /* the trainee of a crime master's training (he_c.c he_AllocStudy): he, not training, and the business there */
+  case HE_SPIELER_TRAINIEREN:
+    c = gm_FindChar(e->studyChr);
+    if (he_ErrandJobsShared(e) && c != 0 && (c->job == 0 || c->job->kind != HE_SPIELER_TRAINIEREN) &&
+        gm_BuildQuery(1, 1, e->from) != 0)
+      sv_JoinGroupHere(c->id, e);
+    break;
   }
 }
 
@@ -223,6 +330,8 @@ int he_ErrandBegin(AIJOB *e) {
   he_ErrandIssuers[k] = -1;
   he_ErrandPosted[k] = 0;
   he_ErrandAgentJoined[k] = 0;
+  if (he_ErrandJobsShared(e))
+    he_CrewJoins(e);
   if (!he_IsErrand(e) || he_IsActive(e))
     return 1;
   he_ErrandPassiveBegin(e);
@@ -244,7 +353,8 @@ int he_ErrandKeeps(AIJOB *e) {
 
   if (he_ErrandFreeAll || !he_IsErrand(e) || he_ErrandState[k] == ERRAND_END_ARRIVED ||
       he_ErrandState[k] == ERRAND_DONE) {
-    if (!he_ErrandFreeAll && he_IsErrand(e))
+    /* a shared event's copies are freed at one point too (their stage posted, or the same run's code) */
+    if (!he_ErrandFreeAll && (he_IsErrand(e) || he_ErrandJobsShared(e)))
       he_ErrandDropWorkers(e);
     he_ErrandState[k] = ERRAND_RUNNING;
     he_ErrandIssuers[k] = -1;

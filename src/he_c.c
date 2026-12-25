@@ -2649,7 +2649,7 @@ void he_RunStudy(AIJOB *e) {
                                "_NACHRICHTEN_HS_81");
       }
     }
-    sv_MoveToGroup(b, 0, c->id, 0);
+    he_ErrandMoveOut(e, c);
     he_FreeEvent(e);
     return;
   case -2:
@@ -5891,7 +5891,7 @@ void he_RunKidnap(AIJOB *ev) {
     }
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1) {
-        sv_MoveToGroup(0, 0, gm_FindChar(ev->ids[k])->id, ev);
+        he_ErrandJoin(ev, gm_FindChar(ev->ids[k]));
         cm_SendChrStop(ev->ids[k]);
         cm_SendChrGotoBuilding(ev->ids[k], b->id, room->objId, 0, 1,
                                "Entf\374hren");
@@ -6036,7 +6036,7 @@ void he_RunKidnap(AIJOB *ev) {
     }
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0)
-        sv_MoveToGroup(b, 0, c->id, 0);
+        he_ErrandMoveOut(ev, c);
     }
     he_FreeEvent(ev);
     return;
@@ -6052,7 +6052,7 @@ void he_RunKidnap(AIJOB *ev) {
           if (room != 0)
             cm_SendChrGotoBuilding(ev->ids[k], b->id, room->objId, 0, 0,
                                    "Entf\374hren");
-          sv_MoveToGroup(b, 0, c->id, 0);
+          he_ErrandMoveOut(ev, c);
         }
       }
     }
@@ -6365,7 +6365,7 @@ void he_RunBurglary(AIJOB *ev) {
     }
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
-        sv_MoveToGroup(b, 0, c->id, ev);
+        he_ErrandJoin(ev, c);
         cm_SendChrStop(ev->ids[k]);
         cm_SendChrGotoBuilding(ev->ids[k], b->id, -1, 0, 1, "Einbruch");
       }
@@ -6514,7 +6514,7 @@ void he_RunBurglary(AIJOB *ev) {
                                  "Einbruch");
           n++;
           gm_SkillPoints(c, 2);
-          sv_MoveToGroup(g, 0, c->id, 0);
+          he_ErrandMoveOut(ev, c);
         }
       }
       for (report = gm_Query(g->objList, 1, 0, ob_WEIHPLAKETTE_1); report != 0;
@@ -6635,7 +6635,7 @@ void he_RunBurglary(AIJOB *ev) {
                                  "Einbruch");
         else
           cm_SendChrGotoBuilding(ev->ids[k], -1, -1, 0, 0, "Einbruch");
-        sv_MoveToGroup(0, 0, c->id, 0);
+        he_ErrandMoveOut(ev, c);
       }
     }
     he_FreeEvent(ev);
@@ -6674,7 +6674,7 @@ void he_RunBuildingSpying(AIJOB *ev) {
       if (c != 0) {
         cm_SendChrStop(c->netId);
         cm_SendChrGotoBuilding(c->netId, b->id, -1, 0, 1, "GebSpionage");
-        sv_MoveToGroup(b, 0, c->id, ev);
+        he_ErrandJoin(ev, c);
       }
     }
     ev->end = ai_Time_rec;
@@ -6742,7 +6742,7 @@ void he_RunBuildingSpying(AIJOB *ev) {
         cm_SendChrStop(ev->ids[k]);
         cm_SendChrGotoBuilding(ev->ids[k], g->id, room->objId, 0, 0,
                                "GebSpionage");
-        sv_MoveToGroup(g, 0, c->id, 0);
+        he_ErrandMoveOut(ev, c);
         n++;
       }
     }
@@ -6813,7 +6813,7 @@ void he_RunBuildingSpying(AIJOB *ev) {
         if (g != 0)
           cm_SendChrGotoBuilding(ev->ids[k], g->id, room->objId, 0, 0,
                                  "GebSpionage");
-        sv_MoveToGroup(0, 0, c->id, 0);
+        he_ErrandMoveOut(ev, c);
       }
     }
     break;
@@ -6870,7 +6870,7 @@ void he_RunAmbush(AIJOB *ev) {
       x->ambushSkill = 0;
       for (k = 0; k < 8; k++) {
         if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
-          sv_MoveToGroup(0, 0, c->id, ev);
+          he_ErrandJoin(ev, c);
           cm_SendChrGotoBuilding(ev->ids[k], -1, -1, x->ambushPlace, 1,
                                  "\334berfall");
           x->ambushSkill += c->skills[2];
@@ -7046,7 +7046,7 @@ void he_RunAmbush(AIJOB *ev) {
         if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
           if (b != 0)
             cm_SendChrGotoBuilding(c->netId, b->id, -1, 0, 0, "\334berfall");
-          sv_MoveToGroup(0, 0, c->id, 0);
+          he_ErrandMoveOut(ev, c);
         }
       }
     }
@@ -7095,7 +7095,7 @@ void he_RunAttack(AIJOB *ev) {
         c = gm_FindChar(ev->ids[i]);
         cm_SendChrStop(ev->ids[i]);
         cm_SendChrGotoBuilding(ev->ids[i], b->id, -1, 0, 0, "Angriff");
-        sv_MoveToGroup(b, 0, c->id, ev);
+        he_ErrandJoin(ev, c);
       }
     }
     ev->end = ai_Time_rec;
@@ -7237,7 +7237,7 @@ void he_RunAttack(AIJOB *ev) {
         if (home != 0)
           cm_SendChrGotoBuilding(c->netId, home->id, room->objId, 0, 0,
                                  "Angriff");
-        sv_MoveToGroup(0, 0, c->id, 0);
+        he_ErrandMoveOut(ev, c);
       }
     }
     break;

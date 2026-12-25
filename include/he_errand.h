@@ -20,7 +20,13 @@
    every copy is freed at the first run after the post arrived, the same run on every machine. Where a worker's leave
    ends it (sv.c sv_MoveToGroup), the end is posted too, and the active copy runs its handler's end once after the
    post. A copy of an issuer that left the game ends at once on every machine. Single player keeps the one machine's
-   events (no copies). */
+   events (no copies).
+
+   The crime masters' events (their errands, the patrols, the ambush and the protection money, a network game's shared
+   events) put the crew their message names on the job on every copy at its creation, where the business's masters run
+   on every machine: their handlers' joins run on the active copy alone, and its stages long after. Their handlers move
+   the crew out by message (he_ErrandMoveOut), and the members still on a copy when every machine frees it leave it in
+   place, their job kind too. */
 #ifndef HE_ERRAND_H
 #define HE_ERRAND_H
 
@@ -45,16 +51,27 @@ int he_ErrandKeeps(struct AIJOB *e);
    (he_PostErrands) does not undo it. In a shared region (aishared.h) every copy ends it in place, as he_ErrandKeeps
    does there */
 void he_ErrandEndDue(struct AIJOB *e);
-/* a handler of e moves its worker c out of it (sv.c sv_MoveToGroup). Where the job is alike on every machine (ai.c
-   ai_BuildingMastersShared) by the message 0x47 (cm.c cm_ExChangePlayerHe), which every copy applies before the end
-   the handler posts: in place on the active copy alone, the passive copies' workers would stay on the job until their
-   free, after the next minute's masters and hash. Elsewhere in place */
+/* a handler of e moves its worker c out of it (sv.c sv_MoveToGroup). Where the job is alike on every machine (an
+   errand or a crime master's shared event of a business whose masters run there, ai.c ai_BuildingMastersShared) by
+   the message 0x47 (cm.c cm_ExChangePlayerHe), which every copy applies before the end the handler posts: in place on
+   the active copy alone, the passive copies' workers would stay on the job until their free, after the next minute's
+   masters and hash. Elsewhere in place */
 void he_ErrandMoveOut(struct AIJOB *e, struct AICHAR *c);
 /* the stage 0 run of a graveyard owner's decay or plunder (he_grave.c) puts its agent c on the job. Where the job is
    alike on every machine (ai.c ai_BuildingMastersShared) every copy does at the post of that run
    (he_ErrandPostArrived), the active one's handler not in place: a join written in place on the active copy alone,
    where no message carries it, would leave the other copies' agent on his old job. Elsewhere in place */
 void he_ErrandJoinAgent(struct AIJOB *e, struct AICHAR *c);
+/* a crime event's handler puts c on the job (sv.c sv_MoveToGroup): in place, unless the crew joined every copy at its
+   creation */
+void he_ErrandJoin(struct AIJOB *e, struct AICHAR *c);
+/* c leaves e where every machine frees it at one message point: in place with his job kind where the job is alike on
+   every machine, as the leave messages the handler sent would find no job once the copy is freed; elsewhere as sv.c
+   sv_MoveToGroup moves him */
+void he_ErrandLeaveAtFree(struct AIJOB *e, struct AICHAR *c);
+/* sv.c sv_MoveToGroup: the last member left the group event e (an ambush, an attack, a robbery, a show), whose end the
+   original posted (cm_SendExSetHE -1): an errand's as he_ErrandEndDue, in a shared region in place on every copy */
+void he_GroupEmptied(struct AIJOB *e);
 /* he_FreeEvents: every record freed at once (a new game, a load) */
 void he_ErrandsFreeAll(int on);
 /* he_RunEvents: 1 when it ran the errand e (its handler on the active copy, the end on every copy) */

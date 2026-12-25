@@ -105,6 +105,7 @@ int he_RegisterEventTypeA2();
 
 #include "ls.h"
 #include "f3init.h"
+#include "he_errand.h" /* the crime masters' crews on every machine */
 #include "d2.h"
 #include "d3_anim.h"
 #include "d3_engine.h"
@@ -1702,6 +1703,19 @@ static void he_PostPatrol(AIJOB *e, int stage, int mins, int drop, int more, int
                               drop, 0);
 }
 
+/* the port's: fixes the original's patrol, which put its guards on the job (sv_MoveToGroup at 0x545a45, 0x545c10,
+   0x545f5a) and freed itself (0x545862, 0x545885, 0x545a74) without taking them off it: they stayed busy for their
+   master (ai.c ai_CalcMeisterWache counts the guards without a job) until something else moved them. They leave it as
+   the other events' members do (he_errand.h he_ErrandLeaveAtFree) */
+static void he_FreePatrol(AIJOB *e) {
+  AICHAR *c;
+
+  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
+    if (c->id != 0xffff && c->job == e)
+      he_ErrandLeaveAtFree(e, c);
+  he_FreeEvent(e);
+}
+
 /* 0x545840, a Ghidra miss (disassembled): the run handler of the patrol event 0x43 (he_AllocPatrol); each stage
    posts the next one with cm_SendExSetHE, due after gm_AddTime (hours, minutes, seconds). While none of the four
    patrolGuards is found the event is put off a minute and ends (-1). Stage -2 runs stage 1 once and frees the event;
@@ -1727,12 +1741,12 @@ void he_RunPatrol(AIJOB *e) {
   int gone = 0, leaving = 0, paid, sum, drop = 0;
 
   if (e->stage == -1) {
-    he_FreeEvent(e);
+    he_FreePatrol(e);
     return;
   }
   if (e->opts & 4) {
     if (e->stage == -2)
-      he_FreeEvent(e);
+      he_FreePatrol(e);
     return;
   }
   if (e->stage == -2)
@@ -1746,7 +1760,7 @@ void he_RunPatrol(AIJOB *e) {
   }
   if (gone == 4) {
     if (leaving) {
-      he_FreeEvent(e);
+      he_FreePatrol(e);
       return;
     }
     e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END, HE_STAGE_ENDED, 1, 1, 0, 0, 0, 0, 0);
@@ -1769,7 +1783,7 @@ void he_RunPatrol(AIJOB *e) {
         continue;
       c = gm_FindChar(e->patrolGuards[i]);
       if (c != 0 && c->scene != 0) {
-        sv_MoveToGroup(0, 0, c->id, e);
+        he_ErrandJoin(e, c);
         cm_SendChrStop(e->patrolGuards[i]);
         cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, -1, 0, 1, "Streife");
       } else {
@@ -1783,7 +1797,7 @@ void he_RunPatrol(AIJOB *e) {
     b = gm_BuildQuery(1, 1, e->patrolStart);
     if (b == 0) {
       if (leaving)
-        he_FreeEvent(e);
+        he_FreePatrol(e);
       else
         he_PostPatrol(e, HE_STAGE_ENDED, 1, 0, 0, 0, 0);
       return;
@@ -1803,13 +1817,13 @@ void he_RunPatrol(AIJOB *e) {
         cm_SendChrStop(e->patrolGuards[i]);
         cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, o->objId, 0, 0,
                                "Streife");
-        sv_MoveToGroup(0, 0, c->id, e);
+        he_ErrandJoin(e, c);
       } else {
         drop |= 1 << i;
       }
     }
     if (leaving) {
-      he_FreeEvent(e);
+      he_FreePatrol(e);
       return;
     }
     if (paid != 0) {
@@ -1862,7 +1876,7 @@ void he_RunPatrol(AIJOB *e) {
                                     "gestik/durch_haar_fahr",
                                     "gestik/kinn_kratzen"};
 
-          sv_MoveToGroup(0, 0, c->id, e);
+          he_ErrandJoin(e, c);
           cm_SendChrStop(e->patrolGuards[i]);
           cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, -1, 0, 1,
                                  "Streife");
@@ -3982,7 +3996,7 @@ void he_RunGang(AIJOB *e) {
       } while ((o = gm_BuildNext()) != 0);
       o = pick.blds[util_Random(n)];
     }
-    sv_MoveToGroup(o, 0, member->id, e);
+    he_ErrandJoin(e, member);
     cm_SendChrStop(member->netId);
     cm_SendChrGotoBuilding(member->netId, o->id, -1, 0, 1, "Taschendieb");
     g->gangTargets[idx] = o->id;
@@ -4001,7 +4015,7 @@ void he_RunGang(AIJOB *e) {
           cm_SendChrStop(c->netId);
           cm_SendChrGotoBuilding(c->netId, s->id, room->objId, 0, 0,
                                  "Taschendieb");
-          sv_MoveToGroup(0, 0, c->id, 0);
+          he_ErrandMoveOut(e, c);
         }
       }
       sum = gm_PlayerFactor(sum, ai_OwnPlayer);
@@ -4171,7 +4185,7 @@ void he_RunProtection(AIJOB *e) {
   }
   switch (e->stage) {
   case 1:
-    sv_MoveToGroup(b, 0, c->id, e);
+    he_ErrandJoin(e, c);
     cm_SendChrStop(c->netId);
     cm_SendChrGotoBuilding(c->netId, b->id, -1, 0, 1, "Schutzgeld");
     e->end = ai_Time_rec;
@@ -4266,7 +4280,7 @@ void he_RunProtection(AIJOB *e) {
       he_ShowNews(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId, text, 0,
                   0x5f3, (char *)0);
     }
-    sv_MoveToGroup(b, 0, c->id, 0);
+    he_ErrandMoveOut(e, c);
     cm_SendChrStop(c->netId);
     cm_SendChrGotoBuilding(c->netId, e->protectionHome, e->protectionHomeRoom,
                            0, 0, "Schutzgeld");
@@ -4439,7 +4453,7 @@ void he_RunCountryPatrol(AIJOB *e) {
     for (id = e->ids, k = 6; k != 0; k--, id++) {
       c = gm_FindChar(*id);
       if (c != 0 && c->scene != 0) {
-        sv_MoveToGroup(0, 0, c->id, e);
+        he_ErrandJoin(e, c);
         cm_SendChrStop(c->netId);
         cm_SendChrGotoBuilding(c->netId, -1, -1, g->gatheringPlace, 1,
                                "Patrol");
@@ -4558,7 +4572,7 @@ void he_RunCountryPatrol(AIJOB *e) {
     for (id = e->ids, k = 6; k != 0; k--, id++) {
       c = gm_FindChar(*id);
       if (c != 0 && c->scene != 0) {
-        sv_MoveToGroup(0, 0, c->id, 0);
+        he_ErrandMoveOut(e, c);
         cm_SendChrStop(c->netId);
         cm_SendChrGotoBuilding(c->netId, g->gatheringHome, g->gatheringHomeRoom,
                                0, 0, "Patrol");

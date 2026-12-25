@@ -48,18 +48,41 @@ int ai_Init(void) {
   ai_UpdateInfo.carry = 0;
   if (!ai_LoadActionTable())
     return 0;
-  ai_WpnList[5] = 0;
-  ai_WpnList2[4] = 0;
-  ai_WpnList[1] = ob_DOLCH;
-  ai_WpnList[0] = ob_RAPIER;
-  ai_WpnList[2] = ob_GROSSSCHWERT;
-  ai_WpnList[3] = ob_SCHATTENDOLCH;
-  ai_WpnList[4] = ob_GIFTDOLCH;
-  ai_WpnList2[0] = ob_BOMBE;
-  ai_WpnList2[1] = ob_TOPFGRANATE;
-  ai_WpnList2[2] = ob_PISTOLE;
-  ai_WpnList2[3] = ob_ARMBRUST;
+  ai_ResetWeaponLists();
   return 1;
+}
+
+/* the port's: the weapon lists of the masters that run on one machine (ai_RunMasterEvaluation: a human's business's),
+   apart from the lists of those on every machine. A master's arming writes into the list it reads
+   (ai_MeisterBewaffnen, 0x489b13), so one machine's master would change what the others read */
+static int ai_WpnListOwn[AI_WPN_LIST_LEN];
+static int ai_WpnList2Own[AI_WPN_LIST_LEN];
+
+static void ai_SeedWeaponLists(int *list, int *list2) {
+  list[5] = 0;
+  list2[4] = 0;
+  list[1] = ob_DOLCH;
+  list[0] = ob_RAPIER;
+  list[2] = ob_GROSSSCHWERT;
+  list[3] = ob_SCHATTENDOLCH;
+  list[4] = ob_GIFTDOLCH;
+  list2[0] = ob_BOMBE;
+  list2[1] = ob_TOPFGRANATE;
+  list2[2] = ob_PISTOLE;
+  list2[3] = ob_ARMBRUST;
+}
+
+void ai_ResetWeaponLists(void) {
+  ai_SeedWeaponLists(ai_WpnList, ai_WpnList2);
+  ai_SeedWeaponLists(ai_WpnListOwn, ai_WpnList2Own);
+}
+
+static void ai_SwapWeaponList(int *list, int *own) {
+  int t[AI_WPN_LIST_LEN];
+
+  memcpy(t, list, sizeof(t));
+  memcpy(list, own, sizeof(t));
+  memcpy(own, t, sizeof(t));
 }
 /* 0x47da80, updates the needs of every character in use */
 
@@ -538,7 +561,7 @@ static int ai_MasterGroup(const AIBLD *b) {
 /* the groups that run on every machine; the others stay on the master's home machine (ai_IsLocalJob) */
 static int ai_MasterGroupShared(int group) {
   return group == AI_MASTERS_PRODUCTION || group == AI_MASTERS_GATHERING || group == AI_MASTERS_RAW ||
-         group == AI_MASTERS_GRAVE;
+         group == AI_MASTERS_GRAVE || group == AI_MASTERS_CRIME;
 }
 
 int ai_BuildingMastersShared(const AIBLD *b) {
@@ -575,8 +598,13 @@ static void ai_EvaluateMaster(AICHAR *c);
    ai_RunSharedMasters */
 
 void ai_RunMasterEvaluation(AICHAR *c) {
-  if (ai_MasterDue(c) && ai_IsLocalJob(c) && !ai_MasterShared(c))
+  if (ai_MasterDue(c) && ai_IsLocalJob(c) && !ai_MasterShared(c)) {
+    ai_SwapWeaponList(ai_WpnList, ai_WpnListOwn);
+    ai_SwapWeaponList(ai_WpnList2, ai_WpnList2Own);
     ai_EvaluateMaster(c);
+    ai_SwapWeaponList(ai_WpnList, ai_WpnListOwn);
+    ai_SwapWeaponList(ai_WpnList2, ai_WpnList2Own);
+  }
 }
 
 /* the port's: the masters of the groups that run on every machine (ai_MasterGroupShared), in the masters' shared
@@ -1613,7 +1641,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
         msg.patrol.guards[k] = -1;
       if (msg.patrol.guards[0] == -1)
         return;
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(ch, &msg);
       return;
     }
     r = 2;
@@ -1674,7 +1702,9 @@ void ai_CalcMeisterWache(AICHAR *ch) {
       guard = -1;
       msg.arg[0] = guard;
       /* @original found is never set before the search: the original reads the stack slot it shares with name
-         (nonzero), so the search never runs and the check is never sent */
+         (nonzero), so the search never runs and the check is never sent. The port's: that value, where unset each
+         machine's stack held its own */
+      found = 1;
       for (c = 0; !found && c < 768; c++) {
         if (ai_Chars[c].id != 0xffff && ai_Chars[c].bld == ch->bld &&
             ai_Chars[c].title && !ai_Chars[c].job && ai_Chars[c].scene &&
@@ -1685,7 +1715,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
         }
       }
       if (msg.arg[0] != -1)
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
     } else
       r = 2;
   }
@@ -1721,7 +1751,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   for (; k < 6; k++)
     msg.ids[k] = -1;
   if (msg.ids[0] != -1 && cnt >= 2)
-    cm_SendLongMessage(&msg);
+    cm_SendFromHome(ch, &msg);
   if (0) {
     /* @original disabled code, its text ours: the town and check searches in a plain ai_Grid[i][j] form. The
        original had more IL than the cell walks above; this volume (4+ blocks of C1 temporaries) lifts the
@@ -1797,6 +1827,7 @@ int ai_CalcAngriff(AICHAR *ch, int n);
    break-in / attack events (0x40 / 0x3f / 0x49) runs on it. Returns 1 when he acted (or one runs), 0 when there is
    no target or too few guards */
 int ai_CalcAngriff(AICHAR *ch, int n) {
+  AICHAR *me;
   AIOBJ *o;
   AIBLD *bb, *best;
   AIJOB *job;
@@ -1820,6 +1851,9 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
       ch->target = -1;
   }
   if (ch->target == -1) {
+    /* the port's: the human of the master's home machine, whose player the original's deciding machine read
+       (ai_PlayerChar), as the master runs on every machine */
+    me = ai_HomePlayer(ch);
     /* the grid cell value most guarded, to scale the others by */
     max = 0.0f;
     for (j = 0; j < 8; j++) {
@@ -1838,7 +1872,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
         continue;
       bt = &ai_BTypesPtr[bb->type];
       if (bb->owner != ch->bld->owner && bb->owner != 0xffff &&
-          !(bb->flags5a & 1) && bb->owner != ai_PlayerChar->id &&
+          !(bb->flags5a & 1) && bb->owner != me->id &&
           (bt->kind == gt_STADTWACHE || bt->kind == gt_DIEBESGILDE || bt->kind == gt_RAEUBERLAGER) &&
           he_NoProtectionEvent(bb)) {
         if (!bb->object || !ord_GetGridCell(&bb->object->pos, &i, &j))
@@ -1857,7 +1891,8 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
         }
       }
     }
-    ch->target = best->id;
+    /* the port's: fixes the original's crash without a building to attack (0x481a43 reads the id of none) */
+    ch->target = best != 0 ? best->id : -1;
   }
   if (best) {
     bt = &ai_BTypesPtr[best->type];
@@ -1905,7 +1940,7 @@ spy:
         }
         for (; k < 8; k++)
           msg.ids[k] = -1;
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
         return 1;
       }
     }
@@ -1956,7 +1991,7 @@ report:
         for (; k < 8; k++)
           msg.ids[k] = -1;
         if (msg.ids[0] != -1) {
-          cm_SendLongMessage(&msg);
+          cm_SendFromHome(ch, &msg);
           ch->target = -1;
         }
         return 1;
@@ -1977,6 +2012,7 @@ report:
    guard weight, only while the guild holds no hostage), a break-in on his target building (message 0x3f, once a report
    knows enough, else a spying job 0x40), an attack (ai_CalcAngriff) or, by default, pickpocketing (message 0x61) */
 void ai_CalcMeisterDiebe(AICHAR *ch) {
+  AICHAR *me;
   AIOBJ *o, *obj;
   AIBLD *bb, *best;
   AIJOB *job;
@@ -2091,13 +2127,15 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       if (max == 0.0f)
         max = 1.0f;
       best = 0;
+      /* the port's: the human of the master's home machine (ai_CalcAngriff) */
+      me = ai_HomePlayer(ch);
       bb = ai_lpBuildings;
       for (t = 256; t; t--, bb++) {
         if (!bb->type)
           continue;
         bt = &ai_BTypesPtr[bb->type];
         if (bb->owner != ch->bld->owner && bb->owner != 0xffff &&
-            !(bb->flags5a & 1) && bb->owner != ai_PlayerChar->id &&
+            !(bb->flags5a & 1) && bb->owner != me->id &&
             !gm_IsHomeType(bb) && bt->kind != gt_STATUE && he_NoProtectionEvent(bb)) {
           if (!bb->object || !ord_GetGridCell(&bb->object->pos, &i, &j))
             w = 0.0f;
@@ -2153,7 +2191,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
         t = min(n, 8);
         AI_FILL_IDS(t)
         if (msg.ids[0] != -1) {
-          cm_SendLongMessage(&msg);
+          cm_SendFromHome(ch, &msg);
           ch->target = -1;
         }
         return;
@@ -2186,7 +2224,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       msg.arg[1] = ch->bld->id;
       t = min(n, 8);
       AI_FILL_IDS(t)
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(ch, &msg);
       return;
     }
     sprintf(buf,
@@ -2259,7 +2297,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       t = min(n, util_Random(3) + 1);
       AI_FILL_IDS(t)
       if (msg.ids[0] != -1) {
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
         ch->target = -1;
       }
       return;
@@ -2281,13 +2319,14 @@ pick:
   t = min(n, 8);
   AI_FILL_IDS(t)
   if (msg.ids[0] != -1)
-    cm_SendLongMessage(&msg);
+    cm_SendFromHome(ch, &msg);
 }
 /* 0x482f00, ai_CalcMeisterRaeuber: the robber master (the Wache message names the guard master's room). k is
    zeroed at the top and not again before the protect-money pick: that loop starts from it as the original does
    (its slot is read there) */
 
 void ai_CalcMeisterRaeuber(AICHAR *ch) {
+  AICHAR *me;
   AIOBJ *obj, *room;
   AIBLD *bb, *best;
   AIBTYPE *bt;
@@ -2375,12 +2414,14 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       if (max == 0.0f)
         max = 1.0f;
       best = 0;
+      /* the port's: the human of the master's home machine (ai_CalcAngriff) */
+      me = ai_HomePlayer(ch);
       bb = ai_lpBuildings;
       for (t = 0; t < 256; t++, bb++) {
         if (bb->type) {
           bt = &ai_BTypesPtr[bb->type];
           if (bb->owner != ch->bld->owner && bb->owner != 0xffff &&
-              !(bb->flags5a & 1) && bb->owner != ai_PlayerChar->id &&
+              !(bb->flags5a & 1) && bb->owner != me->id &&
               !gm_IsHomeType(bb) && bt->kind != gt_STATUE) {
             if (!bb->object || !ord_GetGridCell(&bb->object->pos, &i, &j))
               w = 0.0f;
@@ -2399,6 +2440,9 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
           }
         }
       }
+      /* the port's: fixes the original's crash without a building to protect (0x4833bd reads the id of none) */
+      if (best == 0)
+        return;
       ch->target = best->id;
       sprintf(buf,
               "ai_CalcMeisterR\xe4uber(): Meister %s sch\xfctzt Geld bei '%s'",
@@ -2431,7 +2475,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       }
       if (msg.arg[0] == -1)
         return;
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(ch, &msg);
       return;
     }
   } else if (r < 1)
@@ -2465,7 +2509,7 @@ lauer:
   for (; t < 8; t++)
     msg.ids[t] = -1;
   if (msg.ids[0] != -1 && k >= 2)
-    cm_SendLongMessage(&msg);
+    cm_SendFromHome(ch, &msg);
 }
 /* 0x4836a0, the bank master's step (building kind 5, ai_RunMasterEvaluation), once a round (flags1c8 bit 3): steers
    the bank's interest towards the bank rate of the decision table (record 0xe, AIDEC.cur; by 1 while it is more than
@@ -4552,8 +4596,9 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
     if (found) {
       for (i = 0; i < 768; i++) {
         /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
-           one's job is his home machine's, and a record freed under him there (the original's patrol 0x43 never
-           moves its guards out: he_person.c he_RunPatrol) may hold this job on that machine alone */
+           one's job is his home machine's, and a one-machine event freed under him there (the haunting 0x88, he_grave.c
+           he_RunHaunting; a player's kidnap 0x3c freed without its building, he_c.c) may hold this job on that machine
+           alone */
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == job && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
           sv_MoveToGroup(c->bld, 0, ai_Chars[i].id, 0);
       }
@@ -4933,12 +4978,12 @@ void ai_SendFreeThieves(AICHAR *ch) {
             if (ai_Chars[i].skills[3] < ai_Chars[i].skills[2]) {
               msg.arg[1] = ai_Chars[i].netId;
               msg.thiefClass = 3;
-              cm_SendLongMessage(&msg);
+              cm_SendFromHome(c, &msg);
               n--;
             } else {
               msg.arg[1] = ai_Chars[i].netId;
               msg.thiefClass = 2;
-              cm_SendLongMessage(&msg);
+              cm_SendFromHome(c, &msg);
               n--;
             }
             ai_Chars[i].flags1c8 |= AI_CHF_STAFF_CHECKED;
@@ -5863,7 +5908,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         msg.repair.mode = 5;
         msg.repair.cost = 0;
         msg.repair.n = 100 - car->fill;
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
         car = gm_QueryNext();
         continue;
       }
@@ -6129,8 +6174,11 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           msg.n = n;
           msg.ch = ch->netId;
           if (!ai_TradeMsgOff) {
-            cm_SendLongMessage(&msg);
-            ai_TradeMsgCount++;
+            cm_SendFromHome(ch, &msg);
+            if (ai_InShared())
+              ai_SharedTradeMsgCount++;
+            else
+              ai_TradeMsgCount++;
           }
         }
       }

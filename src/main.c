@@ -5010,6 +5010,10 @@ void main_GameLoop(int ctl) {
     }
   }
   ai_InitStates();
+  /* the port's: the masters' arming writes into the weapon lists (ai.c ai_MeisterBewaffnen), which the original
+     seeded once per run of the program: a machine that played a game before would start the next with lists of its
+     own, and the masters that run on every machine read them */
+  ai_ResetWeaponLists();
   if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0 && cm_HelloOtherVersion) {
     /* the port's: the session refused this game for another build or other game data than the host's (ver.h);
        without the message the lobby would close at once on the closed connection */

@@ -226,8 +226,10 @@ typedef struct
       carry; /* 0x14, the fractional character count carried to the next frame */
 } AIUPDATE;
 extern AIUPDATE ai_UpdateInfo; /* 0xf89580 */
+/* the port's: the entries of a weapon list (ai_WpnList, ai_WpnList2) */
+#define AI_WPN_LIST_LEN 10
 extern int ai_WpnList2
-    [10]; /* 0xf8a0a0, goods ids of the second weapon list (0-terminated; ends before 0xf8a0c8) */
+    [AI_WPN_LIST_LEN]; /* 0xf8a0a0, goods ids of the second weapon list (0-terminated; ends before 0xf8a0c8) */
 extern AICHAR
     *ai_MasterLogged;   /* 0xf8a0c8, the master whose decisions are logged */
 extern int ai_CountCarts; /* 0xf8a0cc, how many of ai_Carts are set (0 .. 16) */
@@ -238,6 +240,8 @@ extern int
 
 /* this unit, in address order */
 int ai_Init(void);            /* 0x47d9e0 */
+/* the port's: the weapon lists as ai_Init seeds them, for every game's start (main.c main_GameLoop) */
+void ai_ResetWeaponLists(void);
 void ai_UpdateNeeds(void);    /* 0x47da80 */
 void ai_GrowNeeds(AICHAR *c); /* 0x47dab0 */
 int ai_WorkLimit(void); /* 0x47dd00, the AI's work limit from the rating */

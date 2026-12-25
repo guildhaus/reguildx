@@ -504,6 +504,24 @@ static unsigned int ns_EvidenceSet(void) {
   return sum;
 }
 
+/* the crime grid's cells, the fields the crime masters read (AIGRID has padding). Not the average and the sums: the
+   statistics of the round's master machine (f3gm.c ord_UpdateStatistics), there alone */
+#define NS_GRID_CELL_FIELDS 3
+
+static unsigned int ns_GridHash(void) {
+  const AIGRID *g = &ai_Grid[0][0];
+  unsigned int h = 0;
+  int i, fields[NS_GRID_CELL_FIELDS];
+
+  for (i = 0; i < (int)(sizeof(ai_Grid) / sizeof(AIGRID)); i++, g++) {
+    fields[0] = g->a;
+    fields[1] = g->b;
+    fields[2] = g->used;
+    h = h * NS_YARD_MIX + ns_Fnv32(fields, sizeof(fields));
+  }
+  return h;
+}
+
 static void ns_GlobRow(NSROW *r) {
   int k;
   int laws[GV_DECISIONS];
@@ -563,6 +581,11 @@ static void ns_GlobRow(NSROW *r) {
   /* the computers' cannon shot, aimed by the choice (aicannon.c ai_AimCannon) and fired by the execute, both on every
      machine since phase 3d.7 */
   ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
+  /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
+     at the round's start, the crimes' messages) and the weapon lists their arming writes (ai.c ai_MeisterBewaffnen) */
+  ns_Hex(r, "crimeGrid", ns_GridHash());
+  ns_Ints(r, "weapons", ai_WpnList, AI_WPN_LIST_LEN);
+  ns_Ints(r, "weapons2", ai_WpnList2, AI_WPN_LIST_LEN);
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,

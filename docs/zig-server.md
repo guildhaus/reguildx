@@ -89,31 +89,20 @@ place, its event sends from home), its local fields go into netsum's total, and 
 
 `ai_RunMasterEvaluation` and `ai_UnloadCarts` for owners that are not human move to every machine one building group
 at a time (ai.c `ai_MasterGroup`; a group moves by `ai_MasterGroupShared`). The production workshops, the herb,
-perfume and tailor workshops, the raw materials (forest, quarry, mine), the graveyard and the gypsies run there. Left,
-in this order: the crime masters (`AI_MASTERS_CRIME`, their events 0x3f, 0x40, 0x49, 0x61, 0x64), the bank and the
-long-distance trade (`AI_MASTERS_MONEY`).
+perfume and tailor workshops, the raw materials (forest, quarry, mine), the graveyard, the gypsies and the crime
+masters (town guard, thieves, robbers) run there. Left: the bank and the long-distance trade (`AI_MASTERS_MONEY`).
 
 - A group moves whole: its steps share the master's budget, flags1b4 and the work tables.
-- The raids' end in `sv_MoveToGroup` (`cm_SendExSetHE(-1)`, the crime masters' workers) is refused in a region; it
-  needs the errands' in-place end (he_errand.c).
-- A worker hired from a crime business carries the crime master's `AI_CHF_STAFF_CHECKED` from his home machine
-  (netsum's `flags1c8.staff`, in the total for the moved groups' workers) until the round clears it; it goes with
-  the crime group.
-- Local reads to remove: the room tests of the other groups (`ai_Chars[x].scene->group == bld->id`); with the last
-  group the factor `ai_NumPlayers` in `ai_WorkLoad` and the count `ai_TradeMsgCount` go. `amt_Flip` (amt.c) is the
-  offices', not the masters'.
+- Local reads to remove: the room tests (`ai_Chars[x].scene->group == bld->id`); with the last group the factor
+  `ai_NumPlayers` in `ai_WorkLoad` and the count `ai_TradeMsgCount` go. `amt_Flip` (amt.c) is the offices', not the
+  masters'.
 - One-machine code that takes a worker of such a business out of his job must do it by message, as the accident and
-  the illness do (he.c `he_LeaveJob`) and the errands' handlers do (he_errand.c `he_ErrandMoveOut`): still in place
-  in the training 0x16 (he_c.c). netsum's `job` names any other.
+  the illness do (he.c `he_LeaveJob`) and the errands' handlers do (he_errand.c `he_ErrandMoveOut`). netsum's `job`
+  names any other.
 - An errand whose alloc handler puts its workers on the job puts them there on every copy (he_errand.c
-  `he_ErrandPassiveBegin`, as for the herbs 0x14, the animals 0x15 and the harvest 0x28): still on the active copy
-  alone in the training 0x16 (`he_AllocStudy`).
+  `he_ErrandPassiveBegin`, `he_CrewJoins`).
 - Prerequisite: the rooms agree on every machine (netsum's `~room`, `~scriptRoom` have so far). Where they do not,
   phase 5's interior work comes first.
-- Before moving the crime group: a run that reaches its errands. The graveyard's grave care 0x8d, training 0x8f and
-  the owner's decay 0x89 and plunder 0x8a ran only in a local experiment (the run's graveyard has no compost heap,
-  necromancer's tower, ruins or angel statue and no raised dead). The animals 0x15 need a herbalist that makes the
-  toad slime or the toad drink (a building type the run's computers do not reach).
 - After 3e: a 3-player run, and a `--drop` run to show that a leaver's computers and businesses run on.
 
 Player-visible: a trade's or job's effect comes a turn earlier.
@@ -178,11 +167,13 @@ Pending decisions:
   the scene objects' list order, every walk's plan, the animals and shared scripts. A loaded game parts from the
   continued one from its second minute. Options: append them to RGXSTAT1 one by one (after phase 4), or keep the
   original's "a load is a new start".
-- **The patrol's guards** (original bug): the patrol 0x43 moves its guards into its group at each stage and never
-  out (he_person.c `he_RunPatrol`; the three `sv_MoveToGroup` calls at 0x545a45, 0x545c10 and 0x545f5a all join),
-  so its end leaves them on the freed record: not idle for the guard master until another move takes them, and on
-  their home machine a later record in that slot holds them. Options: move them out at the end, as the other
-  errands do (recommended, with the crime masters' group), or keep.
+- **The weapon lists** (original bug): the guard's, thieves' and robbers' arming (ai.c `ai_MeisterBewaffnen`,
+  0x489b13) stores into the weapon lists it reads (likely meant as a compare), so each arming changes what the next
+  master buys; the original seeds them once per program run. The port seeds them each game and keeps a player's
+  masters' lists apart from the computers'. Options: keep the store (now), or compare (a change of what masters buy).
+- **The guard's audit 0x64 is never sent** (original bug): its search flag is unset (0x481561), the stack slot it
+  reads is nonzero, so the search never runs. The port keeps that value. Options: keep (now), or search (computers'
+  guards start audits the original never made).
 
 Open, by the phase that resolves it:
 - **3e**: the other groups' `AICHAR.budget`, jobs and errand groups are local; an ended errand's record stays up to
@@ -201,6 +192,8 @@ Open, by the phase that resolves it:
   ai_CanAct`).
 - **Phase 4**: the evidence pairs' slots differ between machines (netsum hashes them as a set); a scan that takes the
   first pair could pick differently.
+- **Phase 4**: the ambush 0x48's passive copies draw on their own in its stage 1 (he_c.c); the protection check
+  (`he_NoProtectionEvent`) reads fields of the protection 0x62 that only its posts carry.
 - **Phase 4**: `GAME_SOLO` rules that exist only for the split authority: cm.c `cm_MakeLongMessageEvent`, cmfight.c
   `cm_EndFightScene`.
 - **Phase 4, then one save**: a network load desyncs (each machine loads its own save, whose event copies and homes
@@ -222,6 +215,9 @@ Open, by the phase that resolves it:
 - **Not reached by the scripted run**: many actions run only in local experiments (offices' privileges, guild house
   powers, the master builder, credits, denunciation, dark corner, gypsy actions); never run at all: the play 0x46, a
   computer's trial, the cannon tower 0x42, the graveyard owner's (0x3d) way 0; the graveyard owner's ways 2 and 3
-  and a computer's hunt for animals 0x15 only in a local experiment.
+  and a computer's hunt for animals 0x15 only in a local experiment; the crime masters' kidnap 0x3c and attack 0x49;
+  the graveyard's grave care 0x8d and the owner's decay 0x89 and plunder 0x8a (the run's graveyard has no compost
+  heap, necromancer's tower, ruins or angel statue and no raised dead), and the animals 0x15 (a herbalist that makes
+  the toad slime or the toad drink) only in a local experiment.
 - **netsim and full screen**: a full-screen game elsewhere on the PC keeps netsim's games from getting a Direct3D
   device. Postponed.

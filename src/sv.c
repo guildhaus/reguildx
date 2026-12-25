@@ -1844,21 +1844,23 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
       if (sv_UsedGroupSlots(old) <= 0)
         he_ErrandEndDue(old);
       break;
+    /* the port's: the end the original posted (cm_SendExSetHE -1) where the members are alike on every copy, as an
+       errand's (he_errand.h he_GroupEmptied) */
     case HE_UEBERFALL:
       if (sv_UsedGroupSlots(old) <= 0)
-        cm_SendExSetHE(-1, old);
+        he_GroupEmptied(old);
       break;
     case HE_ANGRIFF:
       if (sv_UsedGroupSlots(old) <= 0)
-        cm_SendExSetHE(-1, old);
+        he_GroupEmptied(old);
       break;
     case HE_RAUBZUG:
       if (sv_UsedGroupSlots(old) <= 0)
-        cm_SendExSetHE(-1, old);
+        he_GroupEmptied(old);
       break;
     case HE_GAUKLER_VORSTELLUNG:
       if (sv_UsedGroupSlots(old) <= 0)
-        cm_SendExSetHE(-1, old);
+        he_GroupEmptied(old);
       break;
     case HE_SPIELER_TRAINIEREN:
       he_FreeEvent(old);
