@@ -248,6 +248,9 @@ pub const Shell = struct {
     record: ?NetHdr = null,
     rng: std.Random.DefaultPrng = .init(impair_seed),
     delayed: std.ArrayList(Delayed) = .empty,
+    /// the core's phase at the last iteration: each change traces the links' counts, so that the trace shows what
+    /// the upload and the fan-out cost on the network and how long they took
+    phase: session.Phase = .lobby,
 
     /// The C server's srv_Start / srv_Open: the socket on the game's port (decision 4: NETHDR.port), the core, the
     /// announcements' socket. The socket is opened here, on the game's thread, so that srv_Start fails when it
@@ -364,6 +367,10 @@ pub const Shell = struct {
             s.announce(&h);
         }
         s.trace.write(s.core.out.trace.items, now);
+        if (s.core.phase != s.phase) {
+            s.phase = s.core.phase;
+            s.traceCounts(now);
+        }
         s.sendAll(now);
         return s.core.out.stop;
     }
@@ -422,6 +429,21 @@ pub const Shell = struct {
         if (s.core.phase != .lobby) return;
         var buf: [link.packet_max]u8 = undefined;
         s.transmit(p, link.Head.with(.info, nonce, std.mem.asBytes(&record), &buf));
+    }
+
+    /// Each live link's datagrams so far, a line each.
+    fn traceCounts(s: *Shell, now: u64) void {
+        for (&s.conns, 0..) |*c, i| {
+            if (c.peer == null or c.lost) continue;
+            const n = c.link.count;
+            var line: [256]u8 = undefined;
+            const text = std.fmt.bufPrint(
+                &line,
+                "link {d} as {s} begins: sent {d} datagrams, {d} bytes; received {d}, {d}; round trip {d} ms\n",
+                .{ i, @tagName(s.phase), n.sent, n.sent_bytes, n.received, n.received_bytes, c.link.rtt.estimate() },
+            ) catch unreachable;
+            s.trace.write(text, now);
+        }
     }
 
     fn find(s: *Shell, addr: *const sdl.NET_Address, port: u16, nonce: u32) ?*link.Link {

@@ -27,18 +27,25 @@ game ends, the server stops, and the other games end too.
 ships next to SDL3.dll). The game stream is UDP on the game's port: the server has one datagram socket there, IPv4
 and IPv6; each game has one on a port of the system's choice. On it every connection is a link (link.zig), which
 makes the two byte streams reliable and ordered as deterministic lockstep over UDP sends its inputs:
-- A packet is a head of 20 bytes (the protocol's mark "RGXL" and version, the kind, the data's length, the
-  connection's nonce, the ack, the data's stream offset) and at most 1180 bytes of the stream, 1200 in all, below
-  any path's MTU.
-- Every packet carries every byte the peer has not acknowledged, from the oldest, and the count of bytes received
-  (the ack). A lost packet is covered by the next one; no packet has a resend timer of its own. A backlog beyond
-  one packet (the save's fan-out) goes in packets of consecutive offsets, at most a window of 16 in flight; the
-  rest follows as the acks come.
+- A packet is a head of 28 bytes (the protocol's mark "RGXL" and version, the kind, the data's length, the
+  connection's nonce, the ack, the data's stream offset, the sender's stamp and the echo) and at most 1172 bytes of
+  the stream, 1200 in all, below any path's MTU.
+- While the unacknowledged bytes fit one packet (the game's messages), every packet carries all of them, from the
+  oldest, and the count of bytes received (the ack); it goes again every tick (`resend_ms`) until the ack comes. A
+  lost packet is covered by the next one, a tick later.
+- A backlog beyond one packet (a new game's city fan-out and the host's upload of it) goes in packets cut at fixed
+  stream offsets, at most a window of 16 in flight; the rest follows as the acks come. Each packet goes once, and
+  again only when its ack is overdue: the round trip's estimate and four times its deviation, at least a tick more
+  (`overdue_margin_ms`), at most a second. Bytes written behind a packet already sent go alone. The window is the
+  only limit on a link's rate (no congestion control): about 190 KB/s per joiner at a round trip of 100 ms.
+- The round trip comes from the stamps: each packet carries the sender's ms and echoes the stamp of the packet that
+  last moved its received stream on, so an ack that moves the stream on is a sample of the copy that arrived,
+  whatever went again (RFC 6298's smoothed mean and deviation, 200 ms before the first sample).
 - The receiver takes a packet's bytes from the next one its stream needs. A packet that starts beyond it (an earlier
-  one was lost) or ends before it (a duplicate) adds nothing: its bytes come again. So the bytes are handed on once
-  and in order, and the framing reads them as from a stream.
-- A side sends at once when bytes are written, again every tick (`resend_ms`) while bytes are unacknowledged, the
-  ack alone when a packet with bytes came, and a keepalive every `keepalive_ms` otherwise.
+  one was lost) is kept, up to 16, until the gap is filled; one that ends before it (a duplicate) adds nothing. So
+  the bytes are handed on once and in order, and the framing reads them as from a stream.
+- A side sends at once when bytes are written, the ack alone when a packet with bytes came, and a keepalive every
+  `keepalive_ms` otherwise.
 - The game connects with a connect packet carrying a nonce it draws, again every 250 ms, until the server's first
   packet of that nonce answers (within net.c's `NET_CONNECT_MS`). The server takes a connect from a new peer
   (address, port, nonce) into the slot the session gives and leaves it unanswered while it gives none. A packet of
@@ -52,7 +59,9 @@ The session sees only whole messages, as before: a link with no room for the nex
 full socket did. The game's end has a thread of its own (client.zig) that pumps the link every `pump_ms`, so that it
 acknowledges, resends and keeps alive whatever the game's thread does; the game's sends go out at once from its own
 thread. The server pumps its links while the session sleeps. netsim's `--loss`, `--latency` and `--latency-spread`
-lose and delay the server's datagrams both ways (shell.zig `Impair`).
+lose and delay the server's datagrams both ways (shell.zig `Impair`). At each change of the session's phase the
+server's trace has a `link` line per connection: its datagrams and bytes sent and received so far and its round
+trip, so that the upload's and the fan-out's cost and rate show.
 
 The server announces its game record by UDP to 255.255.255.255 on port 12345 (`UDP_PORT`), once per `announce_ms`;
 the menu's search (udp.c `udp_FindServers`) listens there on IPv4. A join by address (the search window's direct join,
