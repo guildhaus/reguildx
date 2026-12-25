@@ -263,7 +263,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
   message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
 - **The masters** of a computer's business whose group runs on every machine (ai.c `ai_MasterGroupShared`: the
-  production workshops and the herb, perfume and tailor workshops; `ai_MasterShared`, `ai_BuildingMastersShared`)
+  production workshops, the herb, perfume and tailor workshops and the raw materials; `ai_MasterShared`,
+  `ai_BuildingMastersShared`)
   run in the `AI_PART_MASTERS` region at the minute's start, before `he_RunEvents`: there every machine has the
   errands' posts of the last minute, and after it the active copies' machines have this minute's. Their job orders,
   hires, promotions, slots, capacity, cart buys' events, repairs and trade watches go from home; the room moves
@@ -272,6 +273,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   `ai_UnloadCarts` runs for them in the region, `main_EndRound` copies their budget on every machine, and a trade
   errand books its master's budget by a field delta from its active copy (he_b.c `he_TradeBudget`). `ai_WorkLoad`
   counts their trade orders once (`ai_SharedTradeMsgCount`) and, inside the region, every machine's trade watches.
+  A master there frees a job's workers only among the characters whose job is alike (ai.c `ai_JobShared`).
 - **Still one machine's**: the other groups' master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`) and
   their copy of `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
   and he_grave.c `he_GraveyardRunsHere`, whose accident and illness take a worker from his job by message (he.c
@@ -297,11 +299,11 @@ others passive. Single player keeps flag 1.
 - A leave ends the leaver's errands on every machine at once.
 - The members: a business whose masters run on every machine moves them on every machine (the masters' region,
   messages), and every copy recounts the rank counts at each post (the active copy's handler recounts by the hour).
-  The workers a message names (the herbs 0x14, the animals 0x15) join every copy at its creation (he_errand.c
-  `he_ErrandPassiveBegin`, sv.c `sv_JoinGroupHere`: the active copy's alloc sends the job kind). The active copy's
-  handler moves them out by the message 0x47 (`he_ErrandMoveOut`), which every copy applies before the end it posts.
-  At its final free every copy takes its workers' `job` off it. Elsewhere the members, the counts and the `job` are
-  the home machine's (local in netsum).
+  The workers a message names (the herbs 0x14, the animals 0x15, the harvest 0x28) join every copy at its creation
+  (he_errand.c `he_ErrandPassiveBegin`, sv.c `sv_JoinGroupHere`: the active copy's alloc sends the job kind). The
+  active copy's handler moves them out by the message 0x47 (`he_ErrandMoveOut`), which every copy applies before the
+  end it posts. At its final free every copy takes its workers' `job` off it. Elsewhere the members, the counts and
+  the `job` are the home machine's (local in netsum).
 
 ## A player who leaves
 

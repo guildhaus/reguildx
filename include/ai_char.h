@@ -78,10 +78,12 @@ typedef struct
 #define AI_AILMENTS_DISEASES 0xfffffff0u
 #define AI_AILMENT_DISEASE2 0x10
 
-/* AICHAR.flags1c8 bits; 1, 2, 0x10 and 0x20 are not named yet. main_BeginPlayerRound clears the round ones
+/* AICHAR.flags1c8 bits; 1, 2 and 0x20 are not named yet. main_BeginPlayerRound clears the round ones
    (all but 0xe0874703) */
 #define AI_CHF_STAFF_CHECKED 4     /* a master looked for free thieves / staff this round (ai_CheckFreeThieves) */
 #define AI_CHF_MASTER_DONE 8       /* a master's once-a-round buy or step is done (ai_BuySlots, ai_CalcMeisterBank) */
+#define AI_CHF_DEPOSITS_ORDERED 0x10 /* a mine's or quarry's master looked for new deposits this round
+                                        (ai_EvaluateProductionCategory2) */
 #define AI_CHF_MEDICUS 0x40        /* paid the medicus (ai_MedicusHandler, ord_MedicusOrder) */
 #define AI_CHF_EXPEL_USED 0x80     /* the office's worker expulsion used (ai_ExpelWorkerWindow) */
 #define AI_CHF_BLACKMAILER 0x100   /* runs a blackmail (he_AllocBlackmail, partner1) */

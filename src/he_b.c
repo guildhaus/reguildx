@@ -316,7 +316,7 @@ void he_RunExtraction(AIJOB *ev) {
   if (bld == 0) {
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].job == ev)
-        sv_MoveToGroup(0, 0, ai_Chars[i].id, 0);
+        he_ErrandMoveOut(ev, &ai_Chars[i]);
     }
     he_FreeEvent(ev);
     return;
@@ -365,7 +365,7 @@ void he_RunExtraction(AIJOB *ev) {
                                  bld->id, -1, 0, "_NACHRICHTEN_HS_07");
           for (i = 0; i < 768; i++) {
             if (ai_Chars[i].job == ev)
-              sv_MoveToGroup(bld, 0, ai_Chars[i].id, 0);
+              he_ErrandMoveOut(ev, &ai_Chars[i]);
           }
           he_FreeEvent(ev);
           return;
@@ -394,7 +394,7 @@ void he_RunExtraction(AIJOB *ev) {
     }
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].job == ev)
-        sv_MoveToGroup(bld, 0, ai_Chars[i].id, 0);
+        he_ErrandMoveOut(ev, &ai_Chars[i]);
     }
     he_FreeEvent(ev);
     return;
@@ -402,7 +402,7 @@ void he_RunExtraction(AIJOB *ev) {
   case -1:
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].job == ev)
-        sv_MoveToGroup(0, 0, ai_Chars[i].id, 0);
+        he_ErrandMoveOut(ev, &ai_Chars[i]);
     }
     he_FreeEvent(ev);
     return;
@@ -833,7 +833,7 @@ void he_RunDepositSearch(AIJOB *ev) {
                            bld->id, -1, 0, "_NACHRICHTEN_HS_08");
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
-        sv_MoveToGroup(bld, 0, rec->id, 0);
+        he_ErrandMoveOut(ev, rec);
     }
     he_FreeEvent(ev);
     return;
@@ -841,7 +841,7 @@ void he_RunDepositSearch(AIJOB *ev) {
   case -1:
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
-        sv_MoveToGroup(0, 0, rec->id, 0);
+        he_ErrandMoveOut(ev, rec);
     }
     break;
   default:
@@ -931,7 +931,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
     }
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
-        sv_MoveToGroup(bld, 0, rec->id, 0);
+        he_ErrandMoveOut(ev, rec);
     }
     he_FreeEvent(ev);
     return;
@@ -939,7 +939,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
   case -1:
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
-        sv_MoveToGroup(0, 0, rec->id, 0);
+        he_ErrandMoveOut(ev, rec);
     }
     break;
   default:

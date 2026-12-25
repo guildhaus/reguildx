@@ -256,6 +256,9 @@ void ai_RunMasterEvaluation(AICHAR *c);          /* 0x47e990 */
 void ai_RunSharedMasters(void);
 int ai_MasterShared(const AICHAR *c);
 int ai_BuildingMastersShared(const AIBLD *b);
+/* the port's: a worker, foreman or master of a business whose masters run on every machine: his job moves on every
+   machine alike (the masters' region, the messages, an errand's end, he_errand.c) */
+int ai_JobShared(const AICHAR *c);
 void ai_PlanSlots(AICHAR *ch, AIOBJ *b);         /* 0x47ec20 */
 void ai_SendRemoveEmptyGoods(AIOBJ *stall);      /* 0x47ed60 */
 void ai_EvaluateProduction(AICHAR *ch);          /* 0x47edb0 */

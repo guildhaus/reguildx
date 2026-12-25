@@ -7,6 +7,7 @@
 #include "he.h"
 #include "ls.h" /* he_EventTop */
 #include "sv.h" /* sv_CountGroupMembers */
+#include "rd.h" /* veg_FindPlantId */
 #include "aishared.h"
 #include "he_errand.h"
 
@@ -100,8 +101,9 @@ static void he_ErrandEndHere(AIJOB *e, int state) {
 }
 
 /* the workers on a copy that is freed: a worker's job points to his machine's copy, which every machine frees at the
-   same point. The original's one machine kept the pointer where code freed a job without moving its workers out (he_c.c
-   he_RunHerbGathering's cancel): a dangling job, which another machine's copy could not follow */
+   same point. A copy keeps workers its handler did not move out by message (he_ErrandMoveOut moves them out in place,
+   on the active copy alone, once their business is gone): a dangling job, which another machine's copy could not
+   follow */
 static void he_ErrandDropWorkers(AIJOB *e) {
   AICHAR *c;
 
@@ -143,6 +145,8 @@ static int he_ErrandCountsMembers(int kind) {
    key 3 searches */
 static void he_ErrandPassiveBegin(AIJOB *e) {
   AICHAR *c;
+  AIBLD *b;
+  G15PLANT *pl;
   int i;
 
   switch (e->kind) {
@@ -158,6 +162,15 @@ static void he_ErrandPassiveBegin(AIJOB *e) {
     for (i = 0; i < (e->kind == HE_KRAEUTER_SAMMELN ? e->herbsN : e->huntN); i++)
       if ((c = gm_FindChar(e->ids[i])) != 0)
         sv_JoinGroupHere(c->id, e);
+    break;
+  /* the harvester joins it where he_c.c he_AllocHarvest puts him on the job: the plant free, he not harvesting */
+  case HE_ERNTEN:
+    if (!he_ErrandJobsShared(e) || (b = gm_FindBuildingById(e->harvestBld)) == 0)
+      break;
+    pl = veg_FindPlantId(b->plants, e->harvestPlant);
+    c = gm_FindChar(e->harvestWorker);
+    if (pl != 0 && pl->fallId == -1 && c != 0 && c->jobKind != HE_ERNTEN)
+      sv_JoinGroupHere(c->id, e);
     break;
   }
 }

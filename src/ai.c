@@ -537,13 +537,18 @@ static int ai_MasterGroup(const AIBLD *b) {
 
 /* the groups that run on every machine; the others stay on the master's home machine (ai_IsLocalJob) */
 static int ai_MasterGroupShared(int group) {
-  return group == AI_MASTERS_PRODUCTION || group == AI_MASTERS_GATHERING;
+  return group == AI_MASTERS_PRODUCTION || group == AI_MASTERS_GATHERING || group == AI_MASTERS_RAW;
 }
 
 int ai_BuildingMastersShared(const AIBLD *b) {
   if (b == 0 || b->owner == 0xffff || AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
     return 0;
   return ai_MasterGroupShared(ai_MasterGroup(b));
+}
+
+int ai_JobShared(const AICHAR *c) {
+  return (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER) &&
+         ai_BuildingMastersShared(c->bld);
 }
 
 int ai_MasterShared(const AICHAR *c) {
@@ -1218,7 +1223,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   ai_BuySlots(b, ch, 10);
   ai_BuyCapacity(b, ch, 0x19);
   ai_BuyUpgrade(ch);
-  if (!(ch->flags1c8 & 0x10) && ai_BTypesPtr[ch->bld->type].kind != gt_WALDSTUECK) {
+  if (!(ch->flags1c8 & AI_CHF_DEPOSITS_ORDERED) && ai_BTypesPtr[ch->bld->type].kind != gt_WALDSTUECK) {
     for (o = gm_Query(a->list, 1, 4, 0x17); o; o = gm_QueryNext()) {
       if (o->count == 1) {
         AIMSG msg;
@@ -1234,15 +1239,14 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
         msg.arg[0] = ch->bld->id;
         msg.arg[1] = a->objId;
         msg.arg[2] = c->objId;
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
         break;
       }
     }
-    ch->flags1c8 |= 0x10;
+    ch->flags1c8 |= AI_CHF_DEPOSITS_ORDERED;
   }
-  /* @original o is never set when the message was already sent (flags1c8 &
-     0x10) or for kind 11: the original reads the stack slot it shares with a
-     (mov esi, [a]), so the setting-good test below sees the workshop object */
+  /* @original o is never set when the message was already sent (AI_CHF_DEPOSITS_ORDERED) or for kind 11: the original
+     reads the stack slot it shares with a (mov esi, [a]), so the setting-good test below sees the workshop object */
   found = 0;
   job = he_FindEvent(2, 0, HE_NEUE_VORKOMMEN_SUCHEN, 3, ch->bld->id);
   if (job) {
@@ -1337,7 +1341,9 @@ check:
         }
       } else {
         for (k = 0; k < 4; k++) {
-          if (ai_Slots[ai_arEntries[i].slot[k]].amount <
+          /* the port's: for an input the entry lacks (slot -1) the original read ai_Slots[-1].amount (0x480956),
+             which is ai_NSlots in its layout, as in ai_EvaluateProductionFlags */
+          if ((ai_arEntries[i].slot[k] >= 0 ? ai_Slots[ai_arEntries[i].slot[k]].amount : ai_NSlots) <
               ai_Goods[ai_arEntries[i].item].need[k])
             ai_arEntries[i].flags &= ~8;
         }
@@ -1380,6 +1386,8 @@ check:
       if (ai_Time_rec.hour % 2 == 0) {
         ch->flags1b4 &= ~0x20;
       } else if (!(ch->flags1b4 & 0x20)) {
+        /* alike on every machine, though a scene's: the forests' scene is loaded at the town's start everywhere
+           (main.c init_LoadTypeBScene) and kept, and the tile types come from its file */
         map = d3_Scenes_afa5[init_BuildingSceneUniverse(ch->bld)].map;
         if (!map)
           return;
@@ -4532,7 +4540,10 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
     }
     if (found) {
       for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == job)
+        /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
+           one's job is his home machine's, and a record freed under him there (the original's patrol 0x43 never
+           moves its guards out: he_person.c he_RunPatrol) may hold this job on that machine alone */
+        if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == job && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
           sv_MoveToGroup(c->bld, 0, ai_Chars[i].id, 0);
       }
     }

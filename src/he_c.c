@@ -2236,6 +2236,21 @@ void he_AllocHerbGathering(AIJOB *e) {
   gm_AddTime(&e->end, 0, 5, 0);
 }
 
+/* the port's: fixes the original's cancel, which freed the event without moving the gatherers out (stages -1 / -2 at
+   0x558425, a stage 4 without its building at 0x55813e and an event without its character at 0x557e78 / 0x557e86, all
+   to the free at 0x558493; only the stage 4 end moves them, at 0x5581b0): they stayed on the freed job, idle for their
+   master. Every exit moves them out as the stage 4 end does */
+static void he_HerbGatherersOut(AIJOB *e) {
+  AICHAR *c;
+  int i;
+
+  for (i = 0; i < e->herbsN; i++) {
+    c = gm_FindChar(e->ids[i]);
+    if (c != 0)
+      he_ErrandMoveOut(e, c);
+  }
+}
+
 /* 0x557e20, the run handler of the herb gathering event 20 (AIJOB.herbs*; allocated by he_AllocHerbGathering, which gathers the
    group). Outside the day hours of the season (gm_DayStartHours .. gm_DayEndHours) it waits 5 minutes, except when
    cancelled; without the event's character it is freed. Stage 1: the nearest building of type 0xb to the event's
@@ -2352,8 +2367,10 @@ void he_RunHerbGathering(AIJOB *e) {
         int i, amount, got;
 
         b = gm_BuildQuery(1, 1, e->from);
-        if (b == 0)
+        if (b == 0) {
+          he_HerbGatherersOut(e);
           break;
+        }
         for (i = 0; i < h->herbsN; i++) {
           c = gm_FindChar(e->ids[i]);
           if (c != 0 && sv_IsAtDoor(c, b) == 0) {
@@ -2362,11 +2379,7 @@ void he_RunHerbGathering(AIJOB *e) {
             return;
           }
         }
-        for (i = 0; i < h->herbsN; i++) {
-          c = gm_FindChar(e->ids[i]);
-          if (c != 0)
-            he_ErrandMoveOut(e, c);
-        }
+        he_HerbGatherersOut(e);
         o = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
         if (o == 0)
           break;
@@ -2419,12 +2432,14 @@ void he_RunHerbGathering(AIJOB *e) {
             }
           }
         }
+        he_HerbGatherersOut(e);
         break;
       }
       default:
         return;
       }
-    }
+    } else
+      he_HerbGatherersOut(e);
     he_FreeEvent(e);
     return;
   }
@@ -4586,7 +4601,7 @@ void he_AllocHarvest(AIJOB *e) {
   c = gm_FindChar(e->harvestWorker);
   if (pl == 0 || pl->fallId != -1) {
     if (c != 0)
-      sv_MoveToGroup(b, 0, c->id, 0);
+      he_ErrandMoveOut(e, c);
     he_FreeEvent(e);
     return;
   }
@@ -4638,7 +4653,7 @@ void he_RunHarvest(AIJOB *e) {
   c = gm_FindChar(e->harvestWorker);
   if (pl == 0 || c == 0 || (pl->fallId != -1 && pl->fallId != e->id)) {
     if (c != 0)
-      sv_MoveToGroup(b, 0, c->id, 0);
+      he_ErrandMoveOut(e, c);
     he_FreeEvent(e);
     return;
   }
@@ -4731,7 +4746,7 @@ void he_RunHarvest(AIJOB *e) {
       m.flags = 1;
       cm_SendLongMessage(&m);
     }
-    sv_MoveToGroup(b, 0, c->id, 0);
+    he_ErrandMoveOut(e, c);
     he_FreeEvent(e);
     return;
   case -2:
