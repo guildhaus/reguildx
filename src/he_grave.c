@@ -141,6 +141,8 @@ int he_RegisterEventTypeA2();
 #include "f3gm.h"
 #include "cm.h"
 #include "gv.h"
+#include "ai.h"        /* ai_JobShared */
+#include "he_errand.h" /* the AI's errands on every machine */
 #include "ahm.h"
 #include "am.h"
 #include "amt.h"
@@ -600,7 +602,7 @@ void he_RunDecay(AIJOB *e) {
   agent = gm_FindChar(d->decayAgent);
   if (e->stage == -1 || e->stage == -2) {
     if (agent != 0)
-      sv_MoveToGroup(0, 0, agent->id, 0);
+      he_ErrandMoveOut(e, agent);
     he_FreeEvent(e);
     return;
   }
@@ -610,7 +612,7 @@ void he_RunDecay(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    sv_MoveToGroup(0, 0, agent->id, e);
+    he_ErrandJoinAgent(e, agent);
     e->exSlot = -1;
     e->stage++;
     return;
@@ -751,13 +753,13 @@ void he_RunPlunder(AIJOB *e) {
   agent = gm_FindChar(p->plunderAgent);
   if (e->stage == -1 || e->stage == -2 || agent == 0 || agent->health == 0) {
     if (agent != 0)
-      sv_MoveToGroup(0, 0, agent->id, 0);
+      he_ErrandMoveOut(e, agent);
     he_FreeEvent(e);
     return;
   }
   switch (e->stage) {
   case 0:
-    sv_MoveToGroup(0, 0, agent->id, e);
+    he_ErrandJoinAgent(e, agent);
     e->stage++;
     e->exSlot = -1;
     return;
@@ -1112,7 +1114,7 @@ void he_RunMasterWork(AIJOB *e) {
   for (i = 0; i < 4; i++) {
     w = gm_FindChar(e->ids[i]);
     if (w != 0)
-      sv_MoveToGroup(0, 0, w->id, 0);
+      he_ErrandMoveOut(e, w);
   }
   he_FreeEvent(e);
 }
@@ -1183,7 +1185,9 @@ void he_RunGraveCare(AIJOB *e) {
   bld = gm_BuildQuery(1, 1, e->from);
   if (bld == 0)
     e->stage = -1;
-  entry = gv_ListEntry(bld->yard, g->graveCareSize, g->graveCareEntry);
+  /* the port's: fixes the original's crash on a graveyard that is gone (0x571755 reads the yard through a null
+     building): no building, no grave */
+  entry = bld != 0 ? gv_ListEntry(bld->yard, g->graveCareSize, g->graveCareEntry) : 0;
   if (entry == 0)
     e->stage = -1;
   if (e->stage == 0) {
@@ -1217,7 +1221,7 @@ void he_RunGraveCare(AIJOB *e) {
     }
   }
   if (w != 0)
-    sv_MoveToGroup(0, 0, w->id, 0);
+    he_ErrandMoveOut(e, w);
   he_FreeEvent(e);
 }
 /* 0x571990, the alloc of the death-due event 0x8e: the due clock (AIJOB.end) = now + 0x48 hours, stage 0 */
@@ -1366,7 +1370,7 @@ void he_RunGraveTraining(AIJOB *e) {
                              "_NACHRICHTEN_HS_81");
     }
   }
-  sv_MoveToGroup(bld, 0, ch->id, 0);
+  he_ErrandMoveOut(e, ch);
   he_FreeEvent(e);
 }
 /* 0x571f60, the alloc of the meeting event 0x90: stage 0, then paused -> nothing; the due clock = now; another
@@ -1802,6 +1806,10 @@ void he_AllocGraveyardWorkers(AIJOB *e) {
   e->clock60 = e->end;
 }
 
+/* a graveyard worker's flags1b4 bit 0: lazing (sv.c poses him "faulenzen"), not at the job (he_RunMasterWork,
+   he_RunGraveCare count him idle); ai_EndCharExtra sets it */
+#define HE_GRAVE_WORKER_LAZY 1
+
 /* the port's: whether this machine runs the workers of the graveyard b. Every machine has its own event (main.c posts
    it to the own player), and each acted on every graveyard: it read the job state its machine does not keep (job,
    flags1b4, kept by the machine that runs the worker, ai_IsLocalWorker) and every machine sent the theft, so the
@@ -1810,6 +1818,20 @@ static int he_GraveyardRunsHere(AIBLD *b) {
   if (b->owner == 0xffff)
     return (cm_NetFlags & CM_NET_MASTER) != 0;
   return ai_Chars[b->owner].netId % ai_NumPlayers == ai_NetPlayer;
+}
+
+/* the port's: the worker's pose ends and his lazing bit (flags1b4 bit 0, ai_EndCharExtra) is set to lazy. Where his job
+   is alike on every machine (ai.c ai_JobShared) the bit goes by message (cm_SendSetField), which every machine
+   applies: the masters that read it (ai.c ai_EndWorkerPose) run on every machine, this event on one. The pose is
+   this machine's display */
+static void he_GraveWorkerPose(AICHAR *ch, int lazy) {
+  if (!ai_JobShared(ch)) {
+    ai_EndCharExtra(ch, lazy);
+    return;
+  }
+  ai_EndCharExtra(ch, ch->flags1b4 & HE_GRAVE_WORKER_LAZY);
+  cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1b4), sizeof(ch->flags1b4), lazy ? HE_GRAVE_WORKER_LAZY : 0,
+                  lazy ? 0 : HE_GRAVE_WORKER_LAZY);
 }
 
 /* 0x572bf0, the run handler of the graveyard workers' event 0x93 (alloc 0x572b90, first due at 6:00), a four-stage
@@ -1851,10 +1873,10 @@ void he_RunGraveyardWorkers(AIJOB *e) {
             r = util_RandomF();
             if (r > chance) {
               ch = chars[i];
-              if (!(ch->flags1b4 & 1) &&
+              if (!(ch->flags1b4 & HE_GRAVE_WORKER_LAZY) &&
                   (ch->jobKind == HE_PRODUKTION || ch->jobKind == HE_MEISTER_PRODUKTION ||
                    ch->jobKind == HE_GRABPFLEGE))
-                ai_EndCharExtra(ch, 1);
+                he_GraveWorkerPose(ch, 1);
             } else if (r > 0.5) {
               ch = chars[i];
               if (ch->job == 0) {
@@ -1894,7 +1916,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
       gm_BuildingSkill(bld, 0x15, 1);
       for (i = 0; i < n; i++) {
         ch = chars[i];
-        if (!(ch->flags1b4 & 1))
+        if (!(ch->flags1b4 & HE_GRAVE_WORKER_LAZY))
           continue;
         if (ch->jobKind != HE_PRODUKTION && ch->jobKind != HE_MEISTER_PRODUKTION && ch->jobKind != HE_GRABPFLEGE &&
             ch->jobKind != 0)
@@ -1903,7 +1925,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
           continue;
         if (util_RandomF() > 0.75f ||
             (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE) && ch->scene != 0))
-          ai_EndCharExtra(ch, 0);
+          he_GraveWorkerPose(ch, 0);
       }
     }
     e->end = ai_Time_rec;

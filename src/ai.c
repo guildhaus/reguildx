@@ -537,7 +537,8 @@ static int ai_MasterGroup(const AIBLD *b) {
 
 /* the groups that run on every machine; the others stay on the master's home machine (ai_IsLocalJob) */
 static int ai_MasterGroupShared(int group) {
-  return group == AI_MASTERS_PRODUCTION || group == AI_MASTERS_GATHERING || group == AI_MASTERS_RAW;
+  return group == AI_MASTERS_PRODUCTION || group == AI_MASTERS_GATHERING || group == AI_MASTERS_RAW ||
+         group == AI_MASTERS_GRAVE;
 }
 
 int ai_BuildingMastersShared(const AIBLD *b) {
@@ -547,7 +548,9 @@ int ai_BuildingMastersShared(const AIBLD *b) {
 }
 
 int ai_JobShared(const AICHAR *c) {
-  return (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER) &&
+  /* the graveyard's raised dead (gv.c gv_RaiseDead) work for its master as its hired workers do */
+  return (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER ||
+          c->kind == AICHAR_UNDEAD) &&
          ai_BuildingMastersShared(c->bld);
 }
 
@@ -2672,7 +2675,7 @@ void ai_StartBuildingWork(AICHAR *ch) {
         msg.graveWork.size = p->size;
         msg.graveWork.index = gv_EntryIndex(ch->bld->yard, p);
         msg.ids[0] = f->netId;
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
       }
     }
   }
@@ -2873,7 +2876,9 @@ done:
   for (i = 0; i < ai_NEntries_pt7; i++) {
     if (ai_arEntries[i].flags & 8) {
       for (k = 0; k < 4; k++) {
-        if (ai_Slots[ai_arEntries[i].slot[k]].amount <
+        /* the port's: for an input the entry lacks (slot -1) the original read ai_Slots[-1].amount (0x4846e4), which
+           is ai_NSlots in its layout, as in ai_EvaluateProductionFlags */
+        if ((ai_arEntries[i].slot[k] >= 0 ? ai_Slots[ai_arEntries[i].slot[k]].amount : ai_NSlots) <
             ai_Goods[ai_arEntries[i].item].need[k])
           ai_arEntries[i].flags &= ~8;
       }
@@ -3123,7 +3128,9 @@ done:
   for (i = 0; i < ai_NEntries_pt7; i++) {
     if (ai_arEntries[i].flags & 8) {
       for (k = 0; k < 4; k++) {
-        if (ai_Slots[ai_arEntries[i].slot[k]].amount <
+        /* the port's: for an input the entry lacks (slot -1) the original read ai_Slots[-1].amount (0x48512b), which
+           is ai_NSlots in its layout, as in ai_EvaluateProductionFlags */
+        if ((ai_arEntries[i].slot[k] >= 0 ? ai_Slots[ai_arEntries[i].slot[k]].amount : ai_NSlots) <
             ai_Goods[ai_arEntries[i].item].need[k])
           ai_arEntries[i].flags &= ~8;
       }
@@ -4274,6 +4281,7 @@ void ai_OfferGrave(AICHAR *ch) {
   AIBLD *bld;
   unsigned int fl;
   int i, n;
+  int home;
 
   if (ai_Time_rec.hour == 7 || ai_Time_rec.hour == 0xc || ai_Time_rec.hour == 0x12) {
     fl = ch->flags1b4;
@@ -4291,8 +4299,11 @@ void ai_OfferGrave(AICHAR *ch) {
         }
         if (n < ai_BTypesPtr[bld->type].k231 + ai_BTypesPtr[bld->type].k232) {
           if (n == 0 ||
-              (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2))
+              (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2)) {
+            home = cm_HomeBegin(ch);
             gv_SendGrave(ch->bld);
+            cm_HomeEnd(home);
+          }
         }
       }
     }
@@ -4982,19 +4993,19 @@ void ai_SendFreeSpies(AICHAR *ch) {
               ai_Chars[i].flags1b4 &= ~0x10;
               msg.arg[0] = ai_Chars[i].netId;
               msg.arg[1] = 1;
-              cm_SendLongMessage(&msg);
+              cm_SendFromHome(ch, &msg);
               n--;
             } else {
               msg.arg[1] = 2;
               if (ai_Chars[i].skills[2] < ai_Chars[i].skills[4]) {
                 msg.arg[0] = ai_Chars[i].netId;
                 ai_Chars[i].flags1b4 &= ~0x10;
-                cm_SendLongMessage(&msg);
+                cm_SendFromHome(ch, &msg);
               } else {
                 msg.arg[0] = ai_Chars[i].netId;
                 ai_Chars[i].flags1b4 &= ~0x10;
                 msg.arg[1] = 4;
-                cm_SendLongMessage(&msg);
+                cm_SendFromHome(ch, &msg);
               }
               n--;
             }

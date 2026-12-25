@@ -1761,15 +1761,22 @@ static void sv_StopModelScript(AICHAR *ch) {
    stamped the end into the job first, also when the interface moves him); without
    an old job a running "Pause" / "pause" script of the model is stopped. Then he joins g (sv_AddGroupMember)
    and the new job kind (field 0x180) is sent and the job set when it changed */
-static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int sendKind);
+/* how the job kind (AICHAR.jobKind) of a move goes: the original's field value, or the port's ways */
+enum { SV_KIND_SEND, SV_KIND_NONE, SV_KIND_HERE };
 
-void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) { sv_MoveMember(o, it, c, g, 1); }
+static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay);
+
+void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) { sv_MoveMember(o, it, c, g, SV_KIND_SEND); }
 
 /* the port's: sv_MoveToGroup without the job kind's field value, for an errand's passive copy, whose active copy's
    alloc handler moves the worker and sends it (he_errand.c) */
-void sv_JoinGroupHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, 0); }
+void sv_JoinGroupHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_NONE); }
 
-static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int sendKind) {
+/* the port's: sv_MoveToGroup with the job kind written in place, for a move every machine makes at one message
+   point (he_errand.c) */
+void sv_JoinGroupWithKind(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_HERE); }
+
+static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
   AICHAR *ch;
   AIJOB *old;
   char *msg;
@@ -1890,11 +1897,12 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int sendKind) {
   } else
     newkind = 0;
   if ((ch->job != 0 && g == 0) || newkind != 0) {
-    if (sendKind) {
+    if (kindWay == SV_KIND_SEND) {
       cm_BeginFieldBlock(ch, ch->netId);
       cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobKind), &newkind);
       cm_SendFieldValues();
-    }
+    } else if (kindWay == SV_KIND_HERE)
+      ch->jobKind = newkind;
     ch->job = g;
   }
 }

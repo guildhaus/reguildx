@@ -50,6 +50,11 @@ void he_ErrandEndDue(struct AIJOB *e);
    the handler posts: in place on the active copy alone, the passive copies' workers would stay on the job until their
    free, after the next minute's masters and hash. Elsewhere in place */
 void he_ErrandMoveOut(struct AIJOB *e, struct AICHAR *c);
+/* the stage 0 run of a graveyard owner's decay or plunder (he_grave.c) puts its agent c on the job. Where the job is
+   alike on every machine (ai.c ai_BuildingMastersShared) every copy does at the post of that run
+   (he_ErrandPostArrived), the active one's handler not in place: a join written in place on the active copy alone,
+   where no message carries it, would leave the other copies' agent on his old job. Elsewhere in place */
+void he_ErrandJoinAgent(struct AIJOB *e, struct AICHAR *c);
 /* he_FreeEvents: every record freed at once (a new game, a load) */
 void he_ErrandsFreeAll(int on);
 /* he_RunEvents: 1 when it ran the errand e (its handler on the active copy, the end on every copy) */

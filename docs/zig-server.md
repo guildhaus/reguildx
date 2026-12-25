@@ -89,14 +89,16 @@ place, its event sends from home), its local fields go into netsum's total, and 
 
 `ai_RunMasterEvaluation` and `ai_UnloadCarts` for owners that are not human move to every machine one building group
 at a time (ai.c `ai_MasterGroup`; a group moves by `ai_MasterGroupShared`). The production workshops, the herb,
-perfume and tailor workshops and the raw materials (forest, quarry, mine) run there. Left, in this order: the
-graveyard and the gypsies (`AI_MASTERS_GRAVE`), the crime masters (`AI_MASTERS_CRIME`, their events 0x3f, 0x40, 0x49,
-0x61, 0x64), the bank and the long-distance trade (`AI_MASTERS_MONEY`).
+perfume and tailor workshops, the raw materials (forest, quarry, mine), the graveyard and the gypsies run there. Left,
+in this order: the crime masters (`AI_MASTERS_CRIME`, their events 0x3f, 0x40, 0x49, 0x61, 0x64), the bank and the
+long-distance trade (`AI_MASTERS_MONEY`).
 
 - A group moves whole: its steps share the master's budget, flags1b4 and the work tables.
 - The raids' end in `sv_MoveToGroup` (`cm_SendExSetHE(-1)`, the crime masters' workers) is refused in a region; it
   needs the errands' in-place end (he_errand.c).
-- Into the total with their group: `AI_CHF_STAFF_CHECKED` (crime).
+- A worker hired from a crime business carries the crime master's `AI_CHF_STAFF_CHECKED` from his home machine
+  (netsum's `flags1c8.staff`, in the total for the moved groups' workers) until the round clears it; it goes with
+  the crime group.
 - Local reads to remove: the room tests of the other groups (`ai_Chars[x].scene->group == bld->id`); with the last
   group the factor `ai_NumPlayers` in `ai_WorkLoad` and the count `ai_TradeMsgCount` go. `amt_Flip` (amt.c) is the
   offices', not the masters'.
@@ -106,14 +108,12 @@ graveyard and the gypsies (`AI_MASTERS_GRAVE`), the crime masters (`AI_MASTERS_C
 - An errand whose alloc handler puts its workers on the job puts them there on every copy (he_errand.c
   `he_ErrandPassiveBegin`, as for the herbs 0x14, the animals 0x15 and the harvest 0x28): still on the active copy
   alone in the training 0x16 (`he_AllocStudy`).
-- The production steps of the graveyard and the gypsies read `ai_Slots[-1]` for an input an entry lacks
-  (`ai_EvaluateProductionGraveyard`, `ai_EvaluateProductionGypsies`): the original's `ai_NSlots`, the port's another
-  variable. Read it as `ai_EvaluateProductionFlags` does.
 - Prerequisite: the rooms agree on every machine (netsum's `~room`, `~scriptRoom` have so far). Where they do not,
   phase 5's interior work comes first.
-- Before moving them: a test player line or a run that reaches the graveyard's businesses (the errands 0x8d, 0x8f,
-  the owner's decay 0x89 and plunder 0x8a, the object upgrade 0x02 never ran). The animals 0x15 need a herbalist
-  that makes the toad slime or the toad drink (a building type the run's computers do not reach).
+- Before moving the crime group: a run that reaches its errands. The graveyard's grave care 0x8d, training 0x8f and
+  the owner's decay 0x89 and plunder 0x8a ran only in a local experiment (the run's graveyard has no compost heap,
+  necromancer's tower, ruins or angel statue and no raised dead). The animals 0x15 need a herbalist that makes the
+  toad slime or the toad drink (a building type the run's computers do not reach).
 - After 3e: a 3-player run, and a `--drop` run to show that a leaver's computers and businesses run on.
 
 Player-visible: a trade's or job's effect comes a turn earlier.
@@ -189,6 +189,11 @@ Open, by the phase that resolves it:
   a minute; the event searches outside a region go by slot, which differs between machines.
 - **3e**: one unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen
   since. netsum's `obj` table names the field if it recurs; perhaps the host's master.
+- **Phase 4**: the graveyard's haunting 0x88 (he_grave.c `he_RunHaunting`, an event, not an errand) puts its undead
+  on and off its job on the active copy alone. A computer reaches it only with a gargoyle head, ruins or angel
+  statue in its graveyard, which computers do not buy.
+- **Phase 5**: once (one run in four) a fight's loot holder (`AIOBJ.holderId`, cmfight.c `cm_PickUpAction`, an
+  animation's callback) was set on the host only, for the minutes until the loot was delivered.
 - **Phase 4**: the events (`evt`) are not in the total: active copies change records before or without a post, a
   post carries only clocks, stage and tail, and some passive copies end early (0x72). The construction's `from` is
   set on the active copy only.
@@ -218,7 +223,7 @@ Open, by the phase that resolves it:
   dmath's; run-time lookups (GetProcAddress) are not checked; no replay across CPUs yet.
 - **Not reached by the scripted run**: many actions run only in local experiments (offices' privileges, guild house
   powers, the master builder, credits, denunciation, dark corner, gypsy actions); never run at all: the play 0x46, a
-  computer's trial, the cannon tower 0x42, the graveyard owner's (0x3d) ways 0, 2 and 3; a computer's hunt for
-  animals 0x15 only in a local experiment.
+  computer's trial, the cannon tower 0x42, the graveyard owner's (0x3d) way 0; the graveyard owner's ways 2 and 3
+  and a computer's hunt for animals 0x15 only in a local experiment.
 - **netsim and full screen**: a full-screen game elsewhere on the PC keeps netsim's games from getting a Direct3D
   device. Postponed.

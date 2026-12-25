@@ -232,10 +232,11 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
 }
 
 /* the bits of AICHAR.flags1c8 a machine keeps for itself: "sent to work" of the daily routine (he_RunRoutine, which
-   runs on the master only) and the round's "staff checked" of a crime master's AI (ai.c's master evaluation, on the
-   machine ai_IsLocalJob names); only that code reads them. NS_CHF_MASTER: the round's bits of a master's AI, alike
-   where the master runs on every machine */
-#define NS_CHF_LOCAL (AI_CHF_SENT_TO_WORK | AI_CHF_STAFF_CHECKED)
+   runs on the master only); only that code reads it. NS_CHF_STAFF: the round's "staff checked" of a master and his
+   workers (ai.c ai_CheckFreeStaff, ai_SendFreeSpies; a crime master's ai_CheckFreeThieves, ai_SendFreeThieves), alike
+   where the master runs on every machine. NS_CHF_MASTER: the round's bits of a master's AI, alike there too */
+#define NS_CHF_LOCAL AI_CHF_SENT_TO_WORK
+#define NS_CHF_STAFF AI_CHF_STAFF_CHECKED
 #define NS_CHF_MASTER (AI_CHF_MASTER_DONE | AI_CHF_DEPOSITS_ORDERED)
 
 static void ns_CharRow(NSROW *r, const AICHAR *c) {
@@ -293,7 +294,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "heldRounds", c->heldRounds);
   ns_Uint(r, "formation", c->formation);
   ns_Uint(r, "b1c5", c->b1c5);
-  ns_Hex(r, "flags1c8", c->flags1c8 & ~(NS_CHF_LOCAL | NS_CHF_MASTER));
+  ns_Hex(r, "flags1c8", c->flags1c8 & ~(NS_CHF_LOCAL | NS_CHF_STAFF | NS_CHF_MASTER));
   ns_Hex(r, "flags1cc", c->flags1cc);
   ns_Float(r, "loyalty", -1, c->loyalty);
   ns_Ints(r, "worth", c->worth, 4);
@@ -329,8 +330,10 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
      business whose masters run on every machine (ai.c ai_BuildingMastersShared) has it alike everywhere */
   ns_Local(r, !ai_JobShared(c));
   ns_Int(r, "job", (int)ns_JobId(c->job));
-  ns_Local(r, !ai_MasterShared(c));
+  /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
   ns_Hex(r, "flags1b4", c->flags1b4);
+  ns_Hex(r, "flags1c8.staff", c->flags1c8 & NS_CHF_STAFF);
+  ns_Local(r, !ai_MasterShared(c));
   ns_Int(r, "budget", c->budget);
   ns_Int(r, "prod", c->prodAll);
   ns_Int(r, "target", c->target);
@@ -344,6 +347,36 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
   ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
   ns_Local(r, 0);
+}
+
+/* a graveyard's graves (AIBLD.yard, grave.c): changed by messages on every machine (the burials, raisings, care,
+   leases), read by its master (ai.c ai_EvaluateProductionGraveyard) on every machine. The entries without their grave
+   pointer, by the GVENTRY fields; the grave records whole (no pointers) */
+#define NS_YARD_ENTRY_FIELDS 5   /* size, id, w08, until, b0c */
+#define NS_YARD_MIX 16777619u     /* the FNV prime, which mixes one entry's hash into the next */
+
+static void ns_Yard(NSROW *r, const GVYARD *g) {
+  unsigned int h;
+  const GVENTRY *e;
+  int i, fields[NS_YARD_ENTRY_FIELDS];
+
+  if (g == 0) {
+    ns_Int(r, "yard", -1);
+    return;
+  }
+  ns_Int(r, "yard.kind", g->kind);
+  ns_Hex(r, "yard.open", ns_Fnv32(g->open, sizeof(g->open)));
+  h = 0;
+  for (i = 0, e = g->entries; i < gv_EntryTotals[g->kind]; i++, e++) {
+    fields[0] = e->size;
+    fields[1] = e->id;
+    fields[2] = e->w08;
+    fields[3] = e->until;
+    fields[4] = e->b0c;
+    h = h * NS_YARD_MIX + ns_Fnv32(fields, sizeof(fields));
+  }
+  ns_Hex(r, "yard.entries", h);
+  ns_Hex(r, "yard.graves", ns_Fnv32(g->graves, gv_GraveTotals[g->kind] * (int)sizeof(GVGRAVE)));
 }
 
 static void ns_BldRow(NSROW *r, const AIBLD *b) {
@@ -378,6 +411,8 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   case gb_TOTENFELD:
   case gb_GOTTESACKER:
   case gb_FRIEDHOF:
+    ns_Yard(r, b->yard);
+    break;
   case gb_DOMIZIL:
   case gb_BURG:
   case gb_SCHLOSS:

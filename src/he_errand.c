@@ -11,6 +11,9 @@
 #include "aishared.h"
 #include "he_errand.h"
 
+/* he_grave.c he_AllocMasterWork's workers, ids[0..3] */
+#define HE_MASTERWORK_WORKERS 4
+
 /* where a copy is in its end, by its record's slot in he_Evts */
 enum {
   ERRAND_RUNNING,
@@ -30,6 +33,8 @@ static unsigned char he_ErrandState[HE_EVENTS];
 static signed char he_ErrandIssuers[HE_EVENTS];
 /* the active copy's last post: a hash of what cm_SendExSetHE carries */
 static unsigned int he_ErrandPosted[HE_EVENTS];
+/* a graveyard owner's errand whose agent joined it at its post (he_ErrandAgentJoins) */
+static unsigned char he_ErrandAgentJoined[HE_EVENTS];
 static int he_ErrandFreeAll;
 
 int he_IsErrandKind(int kind) {
@@ -125,6 +130,24 @@ void he_ErrandMoveOut(AIJOB *e, AICHAR *c) {
     sv_MoveToGroup(0, 0, c->id, 0);
 }
 
+/* the agent of a graveyard owner's errand, whom its run handler's stage 0 puts on the job (he_grave.c) */
+static AICHAR *he_ErrandAgent(const AIJOB *e) {
+  switch (e->kind) {
+  case HE_HAUCH_DES_VERFALLS:
+    return gm_FindChar(e->decayAgent);
+  case HE_PAKT_MIT_DEM_TOD:
+    return gm_FindChar(e->plunderAgent);
+  }
+  return 0;
+}
+
+static int he_ErrandAgentJoins(const AIJOB *e) { return he_ErrandAgent(e) != 0 && he_ErrandJobsShared(e); }
+
+void he_ErrandJoinAgent(AIJOB *e, AICHAR *c) {
+  if (!he_ErrandAgentJoins(e))
+    sv_MoveToGroup(0, 0, c->id, e);
+}
+
 /* the group jobs whose rank counts follow their members (sv.c sv_MoveToGroup) */
 static int he_ErrandCountsMembers(int kind) {
   switch (kind) {
@@ -172,6 +195,24 @@ static void he_ErrandPassiveBegin(AIJOB *e) {
     if (pl != 0 && pl->fallId == -1 && c != 0 && c->jobKind != HE_ERNTEN)
       sv_JoinGroupHere(c->id, e);
     break;
+  /* the workers he_grave.c's alloc handlers put on the job: the master's production's (he_AllocMasterWork), the grave
+     care's (he_AllocGraveCare) and the trainee where the training starts (he_AllocGraveTraining) */
+  case HE_MEISTER_PRODUKTION:
+    if (!he_ErrandJobsShared(e))
+      break;
+    for (i = 0; i < HE_MASTERWORK_WORKERS; i++)
+      if ((c = gm_FindChar(e->ids[i])) != 0)
+        sv_JoinGroupHere(c->id, e);
+    break;
+  case HE_GRABPFLEGE:
+    if (he_ErrandJobsShared(e) && (c = gm_FindChar(e->ids[0])) != 0)
+      sv_JoinGroupHere(c->id, e);
+    break;
+  case HE_FRIEDHOF_TRAINIEREN:
+    c = gm_FindChar(e->graveTrainingTrainee);
+    if (he_ErrandJobsShared(e) && c != 0 && (c->job == 0 || c->job->kind != HE_FRIEDHOF_TRAINIEREN))
+      sv_JoinGroupHere(c->id, e);
+    break;
   }
 }
 
@@ -181,6 +222,7 @@ int he_ErrandBegin(AIJOB *e) {
   he_ErrandState[k] = ERRAND_RUNNING;
   he_ErrandIssuers[k] = -1;
   he_ErrandPosted[k] = 0;
+  he_ErrandAgentJoined[k] = 0;
   if (!he_IsErrand(e) || he_IsActive(e))
     return 1;
   he_ErrandPassiveBegin(e);
@@ -247,6 +289,7 @@ void he_ErrandsFreeAll(int on) {
   memset(he_ErrandState, ERRAND_RUNNING, sizeof(he_ErrandState));
   memset(he_ErrandIssuers, -1, sizeof(he_ErrandIssuers));
   memset(he_ErrandPosted, 0, sizeof(he_ErrandPosted));
+  memset(he_ErrandAgentJoined, 0, sizeof(he_ErrandAgentJoined));
 }
 
 int he_ErrandRun(AIJOB *e) {
@@ -280,9 +323,16 @@ void he_ErrandPostArrived(AIJOB *e) {
      post, from the members, which every machine moves alike (sv.c sv_SendToGroup in the masters' shared region) */
   if (he_ErrandCountsMembers(e->kind))
     sv_CountGroupMembers(e);
+  k = he_ErrandSlot(e);
+  /* the post of the stage 0 run, the first past it: every copy puts the agent on the job here, the active one too,
+     whose handler left the join to it (he_ErrandJoinAgent). His job kind is written here, as the handler's field value
+     would have come with this post */
+  if (e->stage > 0 && !he_ErrandAgentJoined[k] && he_ErrandAgentJoins(e)) {
+    he_ErrandAgentJoined[k] = 1;
+    sv_JoinGroupWithKind(he_ErrandAgent(e)->id, e);
+  }
   if (e->stage != HE_STAGE_ENDED)
     return;
-  k = he_ErrandSlot(e);
   /* an end decided in place (he_ErrandEndHere) stays: an end posted before it does not run the handler's end again */
   if (he_ErrandState[k] != ERRAND_DONE)
     he_ErrandState[k] = he_ErrandState[k] == ERRAND_END_SENT ? ERRAND_DONE : ERRAND_END_ARRIVED;

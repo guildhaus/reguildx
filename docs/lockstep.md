@@ -263,21 +263,24 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
   message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
 - **The masters** of a computer's business whose group runs on every machine (ai.c `ai_MasterGroupShared`: the
-  production workshops, the herb, perfume and tailor workshops and the raw materials; `ai_MasterShared`,
-  `ai_BuildingMastersShared`)
-  run in the `AI_PART_MASTERS` region at the minute's start, before `he_RunEvents`: there every machine has the
-  errands' posts of the last minute, and after it the active copies' machines have this minute's. Their job orders,
-  hires, promotions, slots, capacity, cart buys' events, repairs and trade watches go from home; the room moves
-  (`sv_SendToGroup`) and the workers' leaves apply in place, so `job` and the errands' members agree. Each master
+  production workshops, the herb, perfume and tailor workshops, the raw materials, the graveyard and the gypsy camp;
+  `ai_MasterShared`, `ai_BuildingMastersShared`) run in the `AI_PART_MASTERS` region at the minute's start, before
+  `he_RunEvents`: there every machine has the errands' posts of the last minute, and after it the active copies'
+  machines have this minute's. Their job orders, hires, promotions, slots, capacity, cart buys' events, repairs,
+  trade watches, the graveyard's raisings, grave care and training go from home; the room moves (`sv_SendToGroup`),
+  the workers' leaves, free marks and lazing apply in place, so `job` and the errands' members agree. Each master
   starts from empty work tables (`ai_Slots`, `ai_arEntries`): the production choice reads places past their count.
   `ai_UnloadCarts` runs for them in the region, `main_EndRound` copies their budget on every machine, and a trade
   errand books its master's budget by a field delta from its active copy (he_b.c `he_TradeBudget`). `ai_WorkLoad`
   counts their trade orders once (`ai_SharedTradeMsgCount`) and, inside the region, every machine's trade watches.
-  A master there frees a job's workers only among the characters whose job is alike (ai.c `ai_JobShared`).
+  A master there frees a job's workers only among the characters whose job is alike (ai.c `ai_JobShared`: a
+  business's workers, foremen, masters and a graveyard's raised dead).
 - **Still one machine's**: the other groups' master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`) and
   their copy of `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
   and he_grave.c `he_GraveyardRunsHere`, whose accident and illness take a worker from his job by message (he.c
-  `he_LeaveJob`, 0x47); the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's host.
+  `he_LeaveJob`, 0x47) and whose graveyard workers' event sets the lazing bit of a worker whose job is alike by
+  message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`); the round's master tasks (`CM_NET_MASTER`); the
+  elections on the council cutscene's host.
 - **AP events**: five events (ransom, pillory, apprenticeship, university, lover) register an AP entry on their
   active copy only. They send it as `CMSYS_AP_EVENT` (he.h `he_AddApEventShared`), which every machine registers on
   arrival.
@@ -299,11 +302,14 @@ others passive. Single player keeps flag 1.
 - A leave ends the leaver's errands on every machine at once.
 - The members: a business whose masters run on every machine moves them on every machine (the masters' region,
   messages), and every copy recounts the rank counts at each post (the active copy's handler recounts by the hour).
-  The workers a message names (the herbs 0x14, the animals 0x15, the harvest 0x28) join every copy at its creation
-  (he_errand.c `he_ErrandPassiveBegin`, sv.c `sv_JoinGroupHere`: the active copy's alloc sends the job kind). The
-  active copy's handler moves them out by the message 0x47 (`he_ErrandMoveOut`), which every copy applies before the
-  end it posts. At its final free every copy takes its workers' `job` off it. Elsewhere the members, the counts and
-  the `job` are the home machine's (local in netsum).
+  The workers a message names (the herbs 0x14, the animals 0x15, the harvest 0x28, the master's production 0x8c,
+  the grave care 0x8d, the graveyard's training 0x8f) join every copy at its creation (he_errand.c
+  `he_ErrandPassiveBegin`, sv.c `sv_JoinGroupHere`: the active copy's alloc sends the job kind). The agent of a
+  graveyard owner's decay 0x89 or plunder 0x8a joins every copy at the post of its stage 0 run, the active one's too,
+  his job kind written in place (`he_ErrandJoinAgent`, sv.c `sv_JoinGroupWithKind`). The active copy's handler
+  moves them out by the message 0x47 (`he_ErrandMoveOut`), which every copy applies before the end it posts. At its
+  final free every copy takes its workers' `job` off it. Elsewhere the members, the counts and the `job` are the home
+  machine's (local in netsum).
 
 ## A player who leaves
 
@@ -337,9 +343,9 @@ starts cutscenes; its shared decisions read only the clock and the records and g
 src/netsum.c hashes the state at every minute's message point (cm.c `cm_ExTime`, before the AI) in every game.
 include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and the summary line.
 
-- **In the total**: time, characters, buildings, objects (`obj`, by objId), offices, player records, the global row
-  (id counters, simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes, evidence as a set, history), town
-  positions (`pos`), parties, markets (`mkt`) and the errands (`errand`).
+- **In the total**: time, characters, buildings (a graveyard's graves too), objects (`obj`, by objId), offices,
+  player records, the global row (id counters, simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes,
+  evidence as a set, history), town positions (`pos`), parties, markets (`mkt`) and the errands (`errand`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups of the businesses whose
   masters run on their home machine, a character's room, presentation) and rand() (`rnd`).

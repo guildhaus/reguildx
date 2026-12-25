@@ -74,6 +74,7 @@ void sv_CountGroupMembers(struct AIJOB *g);        /* 0x5241d0 */
 void sv_MoveToGroup(struct AIBLD *o, struct AIOBJ *it, int c,
                     struct AIJOB *g);                     /* 0x524260 */
 void sv_JoinGroupHere(int c, struct AIJOB *g);
+void sv_JoinGroupWithKind(int c, struct AIJOB *g);
 void sv_SendToGroup(struct AIBLD *o, struct AIOBJ *it, int c, struct AIJOB *g);
 int sv_IsAtDoor(struct AICHAR *g, struct AIBLD *o);       /* 0x524770 */
 int sv_IsCartAtDoor(struct AIOBJ *g, struct AIBLD *o);    /* 0x524810 */
