@@ -1,6 +1,6 @@
 /* The network game's server, the port's (src/zig/server/, srv_c.zig these exports; docs/lockstep.md): linked into
    the game, where the original loaded server.dll by game.ini's [Network] Server and called its Init. The host runs
-   it as a thread of its own process and connects to it over TCP as every other player does (main.c). It keeps no
+   it as a thread of its own process and connects to it over UDP as every other player does (main.c). It keeps no
    game: it runs the lobby, relays the host's save, steps the clock and relays every message in one order. */
 #ifndef SRV_H
 #define SRV_H

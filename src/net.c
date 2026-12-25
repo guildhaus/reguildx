@@ -1,10 +1,11 @@
-/* net.c -- TCP connections: connect, send, receive and statistics. */
+/* net.c -- the connection to the game server: connect, send, receive and statistics. */
 #line 1 "D:\\develop\\units\\net\\net.c"
 /* net.c -- D:\develop\units\net\net.c (leaked assert path).
    TCP connection to the game server over WinSock: non-blocking connect, packet receive/send state
    machine, per packet type statistics. Extent in GildeGold.exe: 0x424510..0x424f30.
    Functions are kept in their original order. Names are ours.
-   The port's: the connection is SDL3_net's stream socket (net_Conn_rec.s holds it, the exe is 32-bit).
+   The port's: the connection is the game stream over UDP (include/lnk.h; net_Conn_rec.s holds it, the exe is
+   32-bit), read and written as the original's TCP socket.
    @named_by leaked
    @boundary plausible */
 #include <stdio.h>
@@ -12,6 +13,7 @@
 #include <SDL3_net/SDL_net.h>
 #include "err.h"
 #include "net.h"
+#include "lnk.h"
 #include "cm.h"
 #ifdef REGUILD_TARGET_tl
 #include "netsum.h" /* the port's checksum log: net_LogStats */
@@ -21,7 +23,7 @@
 
 extern NETCONN net_Conn_rec;
 
-static NET_StreamSocket *net_Stream(void) { return (NET_StreamSocket *)(uintptr_t)net_Conn_rec.s; }
+static LNK *net_Link(void) { return (LNK *)(uintptr_t)net_Conn_rec.s; }
 
 /* 0x424510, logs the network error as a fatal error (err_Log level 1). The port's: SDL3_net's text of the last error
    (SDL_GetError), where the original explained the Winsock code it was given */
@@ -91,16 +93,14 @@ void net_PrintStats(void) {
   net_LogStats();
 #endif
 }
-/* 0x424990, opens a TCP connection to host:port: clears the stats and the connection, starts the network library,
+/* 0x424990, opens a connection to host:port: clears the stats and the connection, starts the network library,
    resolves host (an IP literal or a name), connects and waits up to NET_CONNECT_MS for the connection; stores the
-   connection and returns it on success, else INVALID_SOCKET. The port's: on SDL3_net, which sets no socket options
-   (the original's buffer sizes and the port's TCP_NODELAY are gone) */
+   connection and returns it on success, else INVALID_SOCKET. The port's: the game stream over UDP (lnk.h), where the
+   original's was TCP */
 #define NET_CONNECT_MS 8000 /* the original's 16 waits of 0.5 s for the socket to become writable */
-#define NET_RESOLVE_MS -1   /* no end, as gethostbyname's wait had none of its own */
 
 unsigned int net_Connect(char *host, int port) {
-  NET_Address *addr;
-  NET_StreamSocket *s;
+  LNK *l;
 
   net_ClearStats();
   net_Conn_rec.s = INVALID_SOCKET;
@@ -123,29 +123,15 @@ unsigned int net_Connect(char *host, int port) {
     }
     net_WSAStarted = 1;
   }
-  addr = NET_ResolveHostname(host);
-  if (addr == NULL || NET_WaitUntilResolved(addr, NET_RESOLVE_MS) != NET_SUCCESS) {
+  l = lnk_Open(host, port, NET_CONNECT_MS);
+  if (l == NULL) {
     net_Error();
-    goto fail;
+    net_WSAStarted = 0;
+    NET_Quit();
+    return INVALID_SOCKET;
   }
-  s = NET_CreateClient(addr, (Uint16)port, 0);
-  if (s == NULL) {
-    net_Error();
-    goto fail;
-  }
-  if (NET_WaitUntilConnected(s, NET_CONNECT_MS) != NET_SUCCESS) {
-    net_Error();
-    NET_DestroyStreamSocket(s);
-    goto fail;
-  }
-  NET_UnrefAddress(addr);
-  net_Conn_rec.s = (unsigned int)(uintptr_t)s;
+  net_Conn_rec.s = (unsigned int)(uintptr_t)l;
   return net_Conn_rec.s;
-fail:
-  NET_UnrefAddress(addr);
-  net_WSAStarted = 0;
-  NET_Quit();
-  return INVALID_SOCKET;
 }
 #ifdef REGUILD_TARGET_tl
 unsigned int net_ConnectSolo(void) {
@@ -180,7 +166,7 @@ void net_Close(void) {
 #ifdef REGUILD_TARGET_tl
     if (!netrec_Replaying()) /* a replay's connection is the recording */
 #endif
-      NET_DestroyStreamSocket(net_Stream());
+      lnk_Close(net_Link());
     net_Conn_rec.s = INVALID_SOCKET;
     net_Conn_rec.closed = 1;
   }
@@ -190,16 +176,13 @@ void net_Close(void) {
   }
 }
 int net_WaitReadable(unsigned int ms) {
-  void *s;
-
   if (net_Conn_rec.s == INVALID_SOCKET)
     return 1;
 #ifdef REGUILD_TARGET_tl
   if (net_Conn_rec.s == NET_SOLO_SOCKET)
     return srv_SoloWait(ms);
 #endif
-  s = net_Stream();
-  return NET_WaitUntilInputAvailable(&s, 1, (Sint32)ms) != 0;
+  return lnk_Wait(net_Link(), ms);
 }
 /* 0x424c80, reads the current packet from the connection (first the 3-byte header in pieces, then the rest), counts
    it, checks the sequence (a gap logs "Lost a Command" and resyncs net_SequenceVar; the last sent Sync's count
@@ -235,8 +218,7 @@ int net_Recv(void) {
   }
 #endif
   if (net_Conn_rec.rxlen < NET_HEADLEN) {
-    n = NET_ReadFromStreamSocket(net_Stream(), (char *)net_Conn_rec.rx + net_Conn_rec.rxlen,
-                                 NET_HEADLEN - net_Conn_rec.rxlen);
+    n = lnk_Read(net_Link(), (char *)net_Conn_rec.rx + net_Conn_rec.rxlen, NET_HEADLEN - net_Conn_rec.rxlen);
     if (n < 0)
       goto error;
     net_RecvBytes += n;
@@ -244,8 +226,7 @@ int net_Recv(void) {
     if (net_Conn_rec.rxlen < NET_HEADLEN)
       return 0;
   }
-  n = NET_ReadFromStreamSocket(net_Stream(), (char *)net_Conn_rec.rx + net_Conn_rec.rxlen,
-                               net_Conn_rec.rx->len - net_Conn_rec.rxlen);
+  n = lnk_Read(net_Link(), (char *)net_Conn_rec.rx + net_Conn_rec.rxlen, net_Conn_rec.rx->len - net_Conn_rec.rxlen);
   if (n < 0) {
   error:
     net_Error();
@@ -317,14 +298,12 @@ int net_Send(void) {
     return 0;
   }
 #endif
-  /* SDL3_net takes every write and keeps what the socket does not take in a buffer of its own; written only while
-     that is empty, a packet waits here as the original's waited for a full socket, and cm's send ring fills as it
-     did */
-  n = NET_GetStreamSocketPendingWrites(net_Stream());
-  if (n > 0)
+  /* a packet the link has no room for waits here as the original's waited for a full socket, and cm's send ring
+     fills as it did */
+  n = lnk_Write(net_Link(), (char *)net_Conn_rec.tx + net_Conn_rec.txlen, net_Conn_rec.tx->len - net_Conn_rec.txlen);
+  if (n == 0)
     return 0;
-  if (n < 0 || !NET_WriteToStreamSocket(net_Stream(), (char *)net_Conn_rec.tx + net_Conn_rec.txlen,
-                                        net_Conn_rec.tx->len - net_Conn_rec.txlen)) {
+  if (n < 0) {
     net_Error();
     net_Close();
     return 1;

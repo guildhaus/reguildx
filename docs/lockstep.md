@@ -7,7 +7,7 @@ and computes the rest itself.
 ## The server
 
 The server is Zig (src/zig/server/), linked into reguildx.exe and run as a thread in the host's process
-(include/srv.h `srv_Start` / `srv_Stop`). The host connects to it over TCP like any other player. When the host's
+(include/srv.h `srv_Start` / `srv_Stop`). The host connects to it over UDP like any other player. When the host's
 game ends, the server stops, and the other games end too.
 
 - frame.zig: the wire records (the G17MSG header, at most 0x91 bytes on the wire) and the one message size table.
@@ -16,20 +16,47 @@ game ends, the server stops, and the other games end too.
 - session.zig: the session core. It has no sockets and does not read the clock: events go in, per-connection output
   comes out. It runs the lobby, the save upload, the start flags and the ready gate, the SYNC barrier, the turns, the
   speed, the day end and its master, and it holds groups. Every rule has a unit test.
-- shell.zig: the sockets, the UDP announce, the loop and the trace `nettrace-server-<pid>.log`. Its `drops:` lines
-  are what netsim checks.
-- sdl.zig: the SDL3 and SDL3_net functions the server uses.
+- shell.zig: the socket, the links, the UDP announce, the loop and the trace `nettrace-server-<pid>.log`. Its
+  `drops:` lines are what netsim checks.
+- link.zig: the game stream's reliable link (below); client.zig: the game's end of it (include/lnk.h).
+- sdl.zig: the SDL3 and SDL3_net functions the server and the game's link use.
 
 **The transport.** The game (net.c, udp.c) and the server use SDL3_net (build.zig.zon's MinGW package; SDL3_net.dll
-ships next to SDL3.dll). The game connects with one stream socket. The server listens on the game's port, IPv4 and
-IPv6, and accepts the connections into its slots. Both write a message only while SDL3_net's own write buffer is
-empty, so a full socket holds back the queue as before. SDL3_net sets no socket options: the system's buffer sizes
-apply, and Nagle's algorithm stays on (SDL3_net has no TCP_NODELAY). The server announces its game record by UDP to
-255.255.255.255 on port 12345 (`UDP_PORT`), once per `announce_ms`; the game's search (udp.c `udp_FindServers`, the
-menu's list and a join by IP=) listens there on IPv4. The server thread is an SDL thread. Its clock is SDL_GetTicks,
-and it sleeps with SDL_DelayNS (a high-resolution timer) in slices, so that `srv_Stop` waits at most one slice.
-SDL3_net is started and ended on the game's thread only: by `net_Connect` / `net_Close`, `udp_Init` / `udp_Exit`,
-each search, and `srv_Start` / `srv_Stop`.
+ships next to SDL3.dll). The game stream is UDP on the game's port: the server has one datagram socket there, IPv4
+and IPv6; each game has one on a port of the system's choice. On it every connection is a link (link.zig), which
+makes the two byte streams reliable and ordered as deterministic lockstep over UDP sends its inputs:
+- A packet is a head of 20 bytes (the protocol's mark "RGXL" and version, the kind, the data's length, the
+  connection's nonce, the ack, the data's stream offset) and at most 1180 bytes of the stream, 1200 in all, below
+  any path's MTU.
+- Every packet carries every byte the peer has not acknowledged, from the oldest, and the count of bytes received
+  (the ack). A lost packet is covered by the next one; no packet has a resend timer of its own. A backlog beyond
+  one packet (the save's fan-out) goes in packets of consecutive offsets, at most a window of 16 in flight; the
+  rest follows as the acks come.
+- The receiver takes a packet's bytes from the next one its stream needs. A packet that starts beyond it (an earlier
+  one was lost) or ends before it (a duplicate) adds nothing: its bytes come again. So the bytes are handed on once
+  and in order, and the framing reads them as from a stream.
+- A side sends at once when bytes are written, again every tick (`resend_ms`) while bytes are unacknowledged, the
+  ack alone when a packet with bytes came, and a keepalive every `keepalive_ms` otherwise.
+- The game connects with a connect packet carrying a nonce it draws, again every 250 ms, until the server's first
+  packet of that nonce answers (within net.c's `NET_CONNECT_MS`). The server takes a connect from a new peer
+  (address, port, nonce) into the slot the session gives and leaves it unanswered while it gives none. A packet of
+  another nonce or protocol is not the connection's; a data packet the server cannot place is answered with a close.
+- A close packet ends the connection; a flushed close (a refusal, the leaver's own LEAVE) first waits up to a second
+  for the peer's ack of what was written. A link that hears nothing for `timeout_ms` (5 s) is lost: the server makes
+  it a loss (`Loss.silent`) and the session goes on as for a closed one (`CMSYS_PLAYER_LEFT_LOST`); the game's
+  net_Recv reports the lost connection.
+
+The session sees only whole messages, as before: a link with no room for the next message holds back the queue as a
+full socket did. The game's end has a thread of its own (client.zig) that pumps the link every `pump_ms`, so that it
+acknowledges, resends and keeps alive whatever the game's thread does; the game's sends go out at once from its own
+thread. The server pumps its links while the session sleeps. netsim's `--loss`, `--latency` and `--latency-spread`
+lose and delay the server's datagrams both ways (shell.zig `Impair`).
+
+The server announces its game record by UDP to 255.255.255.255 on port 12345 (`UDP_PORT`), once per `announce_ms`;
+the game's search (udp.c `udp_FindServers`, the menu's list and a join by IP=) listens there on IPv4. The server
+thread is an SDL thread. Its clock is SDL_GetTicks, and it sleeps with SDL_DelayNS (a high-resolution timer) in
+slices of `pump_ms`, so that `srv_Stop` waits at most one slice. SDL3_net is started and ended on the game's thread
+only: by `net_Connect` / `net_Close`, `udp_Init` / `udp_Exit`, each search, and `srv_Start` / `srv_Stop`.
 - solo.zig: the in-process transport for single player (below). srv_c.zig: the exports for the game.
 
 The server keeps no game state. It orders messages and relays them: the sender's echo keeps its `idx`, the others

@@ -1,28 +1,33 @@
-//! The server's shell (docs/lockstep.md, the server): the sockets (SDL3_net), the clock and the waits (SDL3) and the
-//! trace file around the session core (session.zig), on the server thread srv_c.zig starts. One iteration, in the
-//! order session.zig's doc gives:
+//! The server's shell (docs/lockstep.md, the server): the game stream's datagram socket and its links (link.zig),
+//! the clock and the waits (SDL3) and the trace file around the session core (session.zig), on the server thread
+//! srv_c.zig starts. One iteration, in the order session.zig's doc gives:
 //!
-//!   accept     while the core gives a slot (only its lobby does), a waiting connection into it (srv_Accept)
-//!   read       each connection's bytes as they come, cut into messages by frame.Framer; a whole message to the
-//!              core, the head of a size it refuses too (the core closes the connection for it); an end as a loss
+//!   pump       the datagrams that came, each to its connection's link; a connect from a new peer into the slot the
+//!              core gives (only its lobby does, srv_Accept), unanswered while it gives none
+//!   read       each link's bytes, cut into messages by frame.Framer; a whole message to the core, the head of a size
+//!              it refuses too (the core closes the connection for it); the peer's close or silence as a loss
 //!   step       the core's iteration at the clock's ms
-//!   closes     a flushed one's queue sent first (a refusal, the leaver's own LEAVE), then the socket closed
+//!   closes     a flushed one's queue into its link, which goes on until the peer has it all, then a close packet
 //!   announce   the core's record broadcast on UDP_PORT (the C server's udp_Announce)
 //!   trace      the core's lines to nettrace-server-<pid>.log
-//!   send       each queue's messages while the socket takes them, the rest in a later iteration
+//!   send       each queue's messages while the link has room, the rest in a later iteration; the links' packets
 //!   stop       on the core's end, or on srv_Stop's
-//!   sleep      the core's sleep, which srv_Stop cuts short
+//!   sleep      the core's sleep, which srv_Stop cuts short; the pump runs on through it, so that the links answer
+//!              and resend while the core waits
 //!
 //! Where it differs from the C's transport (decision 3): a failing connection is a loss of that connection, not the
-//! server's end; a listener that cannot open makes srv_Start fail, where the C's server ran on without one. On
-//! SDL3_net, the listener takes IPv6 connections too, and the sockets keep the system's buffer sizes and Nagle's
-//! algorithm (SDL3_net sets no socket options; the C's set TCP_NODELAY and the buffers).
+//! server's end; a socket that cannot open makes srv_Start fail, where the C's server ran on without one. The stream
+//! is a link over UDP on the game's port (the C's was TCP), IPv4 and IPv6.
+//!
+//! netsim's network (NETLOSS=, NETLATENCY=, NETJITTER=, `Impair`) loses and delays the datagrams the server sends and
+//! receives, so every game's link sees it both ways.
 
 const std = @import("std");
 const win = @import("win.zig");
 const sdl = @import("sdl.zig");
 const frame = @import("frame.zig");
 const session = @import("session.zig");
+const link = @import("link.zig");
 
 const Allocator = std.mem.Allocator;
 const Msg = frame.Msg;
@@ -36,10 +41,10 @@ pub const udp_port = 12345;
 /// broadcast goes to every interface (the loopback's too) and as IPv6 multicast, so that a game on this PC would find
 /// the server once per interface.
 const broadcast_ip = "255.255.255.255";
-/// how long a flushed close may wait for its socket to take the queue (a refusal, a LEAVE: one or two messages)
-const flush_timeout_ms = 1000;
-/// the longest sleep between two looks at srv_Stop's flag: how long srv_Stop may wait for the loop to see it
-const stop_check_ms = 20;
+/// how long a flushed close may wait for its peer to acknowledge the queue (a refusal, a LEAVE: one or two messages)
+pub const flush_timeout_ms = 1000;
+/// the longest sleep between two pumps of the links, and between two looks at srv_Stop's flag
+pub const pump_ms = 1;
 
 /// The port's switches on the game's command line, as the C server read them (srv_TimeScale,
 /// srv_VTrace): the whole line upper-cased, searched anywhere.
@@ -54,6 +59,8 @@ pub const Options = struct {
     /// TESTSETUP: the test player's setups apply in the game (frame.game_flag.test_setups); the host's word, which
     /// the session hands to every machine
     test_setups: bool = false,
+    /// netsim's network: NETLOSS=<percent>, NETLATENCY=<ms>, NETSPREAD=<ms>
+    impair: Impair = .{},
 
     const max_line = 0x400;
 
@@ -67,9 +74,16 @@ pub const Options = struct {
             // paths can be longer
             .test_setups = std.mem.indexOf(u8, cmd_line, "TESTSETUP") != null,
         };
-        const key = "TIMESCALE=";
-        if (std.mem.indexOf(u8, line, key)) |at| o.timescale = @max(1, atoi(line[at + key.len ..]));
+        if (number(line, "TIMESCALE=")) |n| o.timescale = @max(1, n);
+        if (number(line, "NETLOSS=")) |n| o.impair.loss_pct = @min(n, Impair.all);
+        if (number(line, "NETLATENCY=")) |n| o.impair.latency_ms = n;
+        if (number(line, "NETSPREAD=")) |n| o.impair.spread_ms = n;
         return o;
+    }
+
+    fn number(line: []const u8, comptime key: []const u8) ?u32 {
+        const at = std.mem.indexOf(u8, line, key) orelse return null;
+        return atoi(line[at + key.len ..]);
     }
 
     /// the game's flags (frame.game_flag) of these options
@@ -100,28 +114,6 @@ pub const Clock = struct {
 
     pub fn now(_: Clock) u64 {
         return sdl.SDL_GetTicks();
-    }
-};
-
-/// The sleeps: SDL_DelayNS, a high-resolution waitable timer as the C's Sleep (SDL_Delay, include/sdl3_time.h), in
-/// slices of at most stop_check_ms, after each of which srv_Stop's flag is read, so that srv_Stop does not wait out
-/// a long sleep (the start's pause). The end is the clock's: the slices add no overshoot of their own.
-const Waiter = struct {
-    quit: *const std.atomic.Value(bool),
-
-    fn quitting(w: *const Waiter) bool {
-        return w.quit.load(.acquire);
-    }
-
-    /// Sleeps ms (0: one SDL_DelayNS(0), where the C's Sleep(0) gave up the time slice); false: srv_Stop asked to
-    /// stop.
-    fn sleep(w: *const Waiter, ms: u32) bool {
-        const end = sdl.SDL_GetTicksNS() + @as(u64, ms) * sdl.SDL_NS_PER_MS;
-        while (true) {
-            sdl.SDL_DelayNS(@min(end -| sdl.SDL_GetTicksNS(), stop_check_ms * sdl.SDL_NS_PER_MS));
-            if (w.quitting()) return false;
-            if (sdl.SDL_GetTicksNS() >= end) return true;
-        }
     }
 };
 
@@ -174,11 +166,61 @@ pub const Trace = struct {
     }
 };
 
+/// netsim's network between the server and the games: each datagram the server sends or receives is lost by
+/// loss_pct, else delayed by latency_ms and up to spread_ms more, drawn per datagram, so that later ones can pass it.
+pub const Impair = struct {
+    loss_pct: u32 = 0,
+    latency_ms: u32 = 0,
+    spread_ms: u32 = 0,
+
+    pub const all = 100;
+
+    pub fn on(i: Impair) bool {
+        return i.loss_pct > 0 or i.latency_ms > 0 or i.spread_ms > 0;
+    }
+
+    /// a datagram's fate: null lost, else its delay in ms
+    pub fn fate(i: Impair, r: std.Random) ?u32 {
+        if (r.uintLessThan(u32, all) < i.loss_pct) return null;
+        return i.latency_ms + if (i.spread_ms > 0) r.uintAtMost(u32, i.spread_ms) else 0;
+    }
+};
+
+/// netsim's network draws from a fixed seed, so that a run's losses follow the same pattern
+const impair_seed = 0x4e45544c;
+
+const Peer = struct {
+    addr: *sdl.NET_Address,
+    port: u16,
+
+    fn is(p: Peer, addr: *const sdl.NET_Address, port: u16) bool {
+        return p.port == port and sdl.NET_CompareAddresses(p.addr, addr) == 0;
+    }
+};
+
 const Conn = struct {
-    sock: ?*sdl.NET_StreamSocket = null,
+    /// null: the slot is free
+    peer: ?Peer = null,
+    link: link.Link = undefined,
     rx: frame.Framer = .{},
     /// a loss went to the core: nothing more is read or sent until it closes the slot
     lost: bool = false,
+};
+
+/// A flushed close: its link goes on until the peer has acknowledged everything, or flush_timeout_ms has passed.
+const Closing = struct {
+    peer: ?Peer = null,
+    link: link.Link = undefined,
+    until: u64 = 0,
+};
+
+/// A datagram netsim's network holds back: inbound from or outbound to peer.
+const Delayed = struct {
+    due: u64,
+    inbound: bool,
+    peer: Peer,
+    len: u16,
+    bytes: [link.packet_max]u8,
 };
 
 pub const Error = error{ListenFailed} || Allocator.Error;
@@ -187,17 +229,22 @@ pub const Shell = struct {
     gpa: Allocator,
     core: Session,
     clock: Clock,
-    waiter: Waiter,
+    quit: *const std.atomic.Value(bool),
     trace: Trace,
-    listener: *sdl.NET_Server,
+    /// the game stream's socket on the game's port: every connection's packets
+    sock: *sdl.NET_DatagramSocket,
     /// the announcements' socket and address; without them the server is not announced, as the C's was not when
     /// its socket failed
     announcer: ?*sdl.NET_DatagramSocket,
     broadcast: ?*sdl.NET_Address,
     conns: [session.conn_count + 1]Conn = @splat(.{}),
+    closing: [session.conn_count + 1]Closing = @splat(.{}),
+    impair: Impair,
+    rng: std.Random.DefaultPrng = .init(impair_seed),
+    delayed: std.ArrayList(Delayed) = .empty,
 
-    /// The C server's srv_Start / srv_Open: the listener on the game's port (decision 4: NETHDR.port), the core,
-    /// the announcements' socket. The listener is opened here, on the game's thread, so that srv_Start fails when it
+    /// The C server's srv_Start / srv_Open: the socket on the game's port (decision 4: NETHDR.port), the core, the
+    /// announcements' socket. The socket is opened here, on the game's thread, so that srv_Start fails when it
     /// cannot be, and the host's connection, made right after, finds it open. SDL3_net runs (srv_c.zig NET_Init).
     pub fn init(
         gpa: Allocator,
@@ -221,7 +268,7 @@ pub const Shell = struct {
         trace.write(core.out.trace.items, clock.now());
         core.clearOutput();
         const port: u16 = @bitCast(hdr.port);
-        const listener = sdl.NET_CreateServer(null, port, sdl.no_properties) orelse {
+        const sock = openGameSocket(port) orelse {
             var line: [64]u8 = undefined;
             const text = std.fmt.bufPrint(&line, "fails: cannot listen on port {d}\n", .{port}) catch unreachable;
             trace.write(text, clock.now());
@@ -231,19 +278,30 @@ pub const Shell = struct {
             .gpa = gpa,
             .core = core,
             .clock = clock,
-            .waiter = .{ .quit = quit },
+            .quit = quit,
             .trace = trace,
-            .listener = listener,
+            .sock = sock,
             .announcer = openAnnouncer(),
             .broadcast = sdl.resolve(broadcast_ip),
+            .impair = options.impair,
         };
+        if (s.impair.on()) {
+            var line: [96]u8 = undefined;
+            const text = std.fmt.bufPrint(&line, "netsim: network loses {d}%, delays {d} + up to {d} ms\n", .{
+                s.impair.loss_pct, s.impair.latency_ms, s.impair.spread_ms,
+            }) catch unreachable;
+            s.trace.write(text, clock.now());
+        }
         return s;
     }
 
-    /// srv_Shutdown: every connection, the listener and the announcements' socket closed, the trace ended.
+    /// srv_Shutdown: every connection told it ends, the sockets closed, the trace ended.
     pub fn deinit(s: *Shell) void {
-        for (&s.conns) |*c| sdl.NET_DestroyStreamSocket(c.sock);
-        sdl.NET_DestroyServer(s.listener);
+        for (&s.conns) |*c| if (c.peer) |p| s.tellEnd(p, c.link.nonce);
+        for (&s.closing) |*c| if (c.peer) |p| s.tellEnd(p, c.link.nonce);
+        for (s.delayed.items) |d| sdl.NET_UnrefAddress(d.peer.addr);
+        s.delayed.deinit(s.gpa);
+        sdl.NET_DestroyDatagramSocket(s.sock);
         sdl.NET_DestroyDatagramSocket(s.announcer);
         sdl.NET_UnrefAddress(s.broadcast);
         s.core.deinit();
@@ -254,7 +312,7 @@ pub const Shell = struct {
     /// The server's loop until the core ends or srv_Stop sets its flag.
     pub fn run(s: *Shell) void {
         _ = sdl.SDL_SetCurrentThreadPriority(.high);
-        while (!s.waiter.quitting()) {
+        while (!s.quitting()) {
             const stop = s.iteration() catch blk: {
                 s.trace.write("fails: no memory, shuts down\n", s.clock.now());
                 break :blk true;
@@ -262,45 +320,111 @@ pub const Shell = struct {
             if (stop) break;
             const sleep_ms = s.core.out.sleep_ms;
             s.core.clearOutput();
-            if (!s.waiter.sleep(sleep_ms)) break;
+            const rested = s.rest(sleep_ms) catch blk: {
+                s.trace.write("fails: no memory, shuts down\n", s.clock.now());
+                break :blk false;
+            };
+            if (!rested) break;
+        }
+    }
+
+    fn quitting(s: *const Shell) bool {
+        return s.quit.load(.acquire);
+    }
+
+    /// Sleeps ms (0: one SDL_DelayNS(0), where the C's Sleep(0) gave up the time slice) on SDL's high-resolution
+    /// timer, as the C's Sleep (SDL_Delay, include/sdl3_time.h), in slices of at most pump_ms, after each of which
+    /// srv_Stop's flag is read and the links are pumped. The end is the clock's: the slices add no overshoot of
+    /// their own. false: srv_Stop asked to stop.
+    fn rest(s: *Shell, ms: u32) Allocator.Error!bool {
+        const end = sdl.SDL_GetTicksNS() + @as(u64, ms) * sdl.SDL_NS_PER_MS;
+        while (true) {
+            sdl.SDL_DelayNS(@min(end -| sdl.SDL_GetTicksNS(), pump_ms * sdl.SDL_NS_PER_MS));
+            if (s.quitting()) return false;
+            try s.pump(s.clock.now());
+            if (sdl.SDL_GetTicksNS() >= end) return true;
         }
     }
 
     /// One iteration; true: the core ended.
     fn iteration(s: *Shell) Allocator.Error!bool {
-        s.acceptAll();
-        try s.readAll();
         const now = s.clock.now();
+        try s.pump(now);
+        try s.readAll(now);
         try s.core.step(now);
-        for (s.core.out.closes.items) |c| s.close(c.slot, c.flush);
+        for (s.core.out.closes.items) |c| s.close(c.slot, c.flush, now);
         if (s.core.out.announce) |h| s.announce(&h);
         s.trace.write(s.core.out.trace.items, now);
-        try s.sendAll();
+        s.sendAll(now);
         return s.core.out.stop;
     }
 
-    fn acceptAll(s: *Shell) void {
-        while (s.core.acceptSlot()) |slot| {
-            var accepted: ?*sdl.NET_StreamSocket = null;
-            if (!sdl.NET_AcceptClient(s.listener, &accepted)) return;
-            const sock = accepted orelse return;
-            std.debug.assert(s.conns[slot].sock == null);
-            s.conns[slot] = .{ .sock = sock };
-            s.core.connect(slot);
+    /// The datagrams that came (and those netsim's network releases now) to their links, then every link's packets.
+    fn pump(s: *Shell, now: u64) Allocator.Error!void {
+        while (true) {
+            var got: ?*sdl.NET_Datagram = null;
+            // a failed receive is no loss of the socket: Windows reports an earlier send's port unreachable this way
+            if (!sdl.NET_ReceiveDatagram(s.sock, &got)) break;
+            const d = got orelse break;
+            defer sdl.NET_DestroyDatagram(d);
+            const bytes = d.buf[0..@intCast(d.buflen)];
+            if (link.Head.decode(bytes) == null) continue;
+            if (s.impair.on()) {
+                try s.hold(true, .{ .addr = d.addr, .port = d.port }, bytes, now);
+            } else try s.deliver(d.addr, d.port, bytes, now);
+        }
+        try s.release(now);
+        for (&s.conns) |*c| if (c.peer != null and !c.lost) c.link.poll(now, Sink{ .s = s, .peer = c.peer.? });
+        for (&s.closing) |*c| {
+            const p = c.peer orelse continue;
+            c.link.poll(now, Sink{ .s = s, .peer = p });
+            if (c.link.flushed() or c.link.peer_closed or c.link.timedOut(now) or now >= c.until) {
+                s.tellEnd(p, c.link.nonce);
+                sdl.NET_UnrefAddress(p.addr);
+                c.* = .{};
+            }
         }
     }
 
-    fn readAll(s: *Shell) Allocator.Error!void {
+    /// A packet from addr:port to its connection; a connect from a new peer into the slot the core gives.
+    fn deliver(s: *Shell, addr: *sdl.NET_Address, port: u16, bytes: []const u8, now: u64) Allocator.Error!void {
+        const h = link.Head.decode(bytes).?;
+        const data = bytes[link.head_len..];
+        if (s.find(addr, port, h.nonce)) |l| return l.receive(h, data, now);
+        switch (h.kind) {
+            .connect => {
+                const slot = s.core.acceptSlot() orelse return;
+                std.debug.assert(s.conns[slot].peer == null);
+                const peer: Peer = .{ .addr = sdl.NET_RefAddress(addr), .port = port };
+                s.conns[slot] = .{ .peer = peer, .link = .init(h.nonce, now) };
+                s.conns[slot].link.receive(h, data, now);
+                s.core.connect(slot);
+            },
+            // a peer of a connection that is gone (a stale packet, a timed-out game) learns it
+            .data => s.tellEnd(.{ .addr = addr, .port = port }, h.nonce),
+            else => {},
+        }
+    }
+
+    fn find(s: *Shell, addr: *const sdl.NET_Address, port: u16, nonce: u32) ?*link.Link {
+        for (&s.conns) |*c| if (c.peer) |p| if (c.link.nonce == nonce and p.is(addr, port)) return &c.link;
+        for (&s.closing) |*c| if (c.peer) |p| if (c.link.nonce == nonce and p.is(addr, port)) return &c.link;
+        return null;
+    }
+
+    fn readAll(s: *Shell, now: u64) Allocator.Error!void {
         for (&s.conns, 0..) |*c, i| {
             const slot: Slot = @intCast(i);
-            while (c.sock != null and !c.lost) {
+            while (c.peer != null and !c.lost) {
                 const into = c.rx.free();
-                const n = sdl.NET_ReadFromStreamSocket(c.sock.?, into.ptr, @intCast(into.len));
-                if (n < 0) {
-                    try s.lose(slot, .ended);
-                } else if (n == 0) {
+                const n = c.link.read(into);
+                if (n == 0) {
+                    if (c.link.peer_closed) {
+                        try s.lose(slot, .ended);
+                    } else if (c.link.timedOut(now)) try s.lose(slot, .silent);
                     break;
-                } else switch (c.rx.received(@intCast(n))) {
+                }
+                switch (c.rx.received(n)) {
                     .partial => {},
                     .whole => |m| try s.core.receive(slot, m),
                     .refused => |head| {
@@ -312,21 +436,17 @@ pub const Shell = struct {
         }
     }
 
-    /// SDL3_net takes every write and keeps what the socket does not in a buffer of its own; a message is written
-    /// only while that is empty, so that the rest waits in the core's queue as it waited for a full socket.
-    fn sendAll(s: *Shell) Allocator.Error!void {
+    /// Each queue's messages into its link while it has room for one, so that the rest waits in the core's queue as
+    /// it waited for a full socket; then the links' packets.
+    fn sendAll(s: *Shell, now: u64) void {
         for (&s.conns, 0..) |*c, i| {
-            const slot: Slot = @intCast(i);
-            while (c.sock != null and !c.lost) {
-                const sock = c.sock.?;
-                const pending = sdl.NET_GetStreamSocketPendingWrites(sock);
-                if (pending > 0) break;
-                if (pending == 0) {
-                    const m = s.core.nextSend(slot) orelse break;
-                    if (write(sock, &m)) continue;
-                }
-                try s.lose(slot, .failed);
+            const p = c.peer orelse continue;
+            if (c.lost) continue;
+            while (c.link.room() >= Msg.max_len) {
+                const m = s.core.nextSend(@intCast(i)) orelse break;
+                std.debug.assert(c.link.write(m.wire()));
             }
+            c.link.poll(now, Sink{ .s = s, .peer = p });
         }
     }
 
@@ -335,20 +455,69 @@ pub const Shell = struct {
         try s.core.lose(slot, why);
     }
 
-    /// srv_Close; a flushed close sends what is queued first, as far as the socket takes it within
-    /// flush_timeout_ms, then reads off what the peer sent, as a close with unread input resets the connection and can
-    /// lose what was sent. (The C's shut the sending side first; SDL3_net has no half close.)
-    fn close(s: *Shell, slot: Slot, flush: bool) void {
+    /// srv_Close; a flushed close puts what is queued into the link, which goes on (`closing`) until the peer has
+    /// acknowledged it, then ends; any other ends at once. Either way the peer is told by a close packet.
+    fn close(s: *Shell, slot: Slot, flush: bool, now: u64) void {
         const c = &s.conns[slot];
-        const sock = c.sock orelse return;
+        const p = c.peer orelse return;
+        defer c.* = .{};
         if (flush and !c.lost) {
-            while (s.core.nextSend(slot)) |m| if (!write(sock, &m)) break;
-            _ = sdl.NET_WaitUntilStreamSocketDrained(sock, flush_timeout_ms);
-            var scrap: [Msg.max_len]u8 = undefined;
-            while (sdl.NET_ReadFromStreamSocket(sock, &scrap, scrap.len) > 0) {}
+            while (c.link.room() >= Msg.max_len) {
+                const m = s.core.nextSend(slot) orelse break;
+                std.debug.assert(c.link.write(m.wire()));
+            }
+            for (&s.closing) |*k| if (k.peer == null) {
+                k.* = .{ .peer = p, .link = c.link, .until = now + flush_timeout_ms };
+                k.link.poll(now, Sink{ .s = s, .peer = p });
+                return;
+            };
         }
-        sdl.NET_DestroyStreamSocket(sock);
-        c.* = .{};
+        s.tellEnd(p, c.link.nonce);
+        sdl.NET_UnrefAddress(p.addr);
+    }
+
+    /// The close packet of the connection nonce to p.
+    fn tellEnd(s: *Shell, p: Peer, nonce: u32) void {
+        var buf: [link.packet_max]u8 = undefined;
+        s.transmit(p, (link.Head{ .kind = .close, .nonce = nonce }).alone(&buf));
+    }
+
+    /// A packet to p, through netsim's network when it is on; a datagram it cannot hold for lack of memory is lost.
+    fn transmit(s: *Shell, p: Peer, bytes: []const u8) void {
+        if (s.impair.on()) {
+            s.hold(false, p, bytes, s.clock.now()) catch {};
+        } else _ = sdl.NET_SendDatagram(s.sock, p.addr, p.port, bytes.ptr, @intCast(bytes.len));
+    }
+
+    /// netsim's network: the datagram lost, or held until its delay has passed.
+    fn hold(s: *Shell, inbound: bool, p: Peer, bytes: []const u8, now: u64) Allocator.Error!void {
+        const delay = s.impair.fate(s.rng.random()) orelse return;
+        const d = try s.delayed.addOne(s.gpa);
+        d.* = .{
+            .due = now + delay,
+            .inbound = inbound,
+            .peer = .{ .addr = sdl.NET_RefAddress(p.addr), .port = p.port },
+            .len = @intCast(bytes.len),
+            .bytes = undefined,
+        };
+        @memcpy(d.bytes[0..bytes.len], bytes);
+    }
+
+    /// netsim's network: the datagrams whose delay has passed, in the order they were held.
+    fn release(s: *Shell, now: u64) Allocator.Error!void {
+        var i: usize = 0;
+        while (i < s.delayed.items.len) {
+            if (s.delayed.items[i].due > now) {
+                i += 1;
+                continue;
+            }
+            const d = s.delayed.orderedRemove(i);
+            defer sdl.NET_UnrefAddress(d.peer.addr);
+            const bytes = d.bytes[0..d.len];
+            if (d.inbound) {
+                try s.deliver(d.peer.addr, d.peer.port, bytes, now);
+            } else _ = sdl.NET_SendDatagram(s.sock, d.peer.addr, d.peer.port, bytes.ptr, @intCast(bytes.len));
+        }
     }
 
     /// udp_Announce: the record once to the broadcast address
@@ -360,9 +529,23 @@ pub const Shell = struct {
     }
 };
 
-fn write(sock: *sdl.NET_StreamSocket, m: *const Msg) bool {
-    const bytes = m.wire();
-    return sdl.NET_WriteToStreamSocket(sock, bytes.ptr, @intCast(bytes.len));
+/// The links' packets to one peer (link.Link.poll's sink)
+const Sink = struct {
+    s: *Shell,
+    peer: Peer,
+
+    pub fn send(k: Sink, bytes: []const u8) void {
+        k.s.transmit(k.peer, bytes);
+    }
+};
+
+/// the game stream's socket on the game's port, every interface; without address reuse, so that a port another
+/// server holds makes srv_Start fail
+fn openGameSocket(port: u16) ?*sdl.NET_DatagramSocket {
+    const props = sdl.SDL_CreateProperties();
+    defer sdl.SDL_DestroyProperties(props);
+    _ = sdl.SDL_SetBooleanProperty(props, sdl.NET_PROP_DATAGRAM_SOCKET_REUSEADDR_BOOLEAN, false);
+    return sdl.NET_CreateDatagramSocket(null, port, props);
 }
 
 /// the announcements' datagram socket, on any port of every interface, allowed to broadcast
@@ -396,4 +579,27 @@ test "the options: TESTSETUP as the game read it, the game's flag" {
     try testing.expect(o.test_setups);
     try testing.expectEqual(frame.game_flag.test_setups, o.gameFlags());
     try testing.expect(!Options.parse("x.exe testsetup").test_setups);
+}
+
+test "the options: netsim's network, the loss at most all" {
+    const o = Options.parse("x.exe netloss=5 NETLATENCY=40 NETSPREAD=20");
+    try testing.expectEqual(Impair{ .loss_pct = 5, .latency_ms = 40, .spread_ms = 20 }, o.impair);
+    try testing.expectEqual(Impair.all, Options.parse("x.exe NETLOSS=250").impair.loss_pct);
+    try testing.expect(!Options.parse("x.exe").impair.on());
+}
+
+test "netsim's network: none loses nothing and delays nothing; all loses everything; the delay within its spread" {
+    var prng: std.Random.DefaultPrng = .init(impair_seed);
+    const r = prng.random();
+    for (0..100) |_| try testing.expectEqual(0, (Impair{}).fate(r).?);
+    for (0..100) |_| try testing.expectEqual(null, (Impair{ .loss_pct = Impair.all }).fate(r));
+    const i: Impair = .{ .loss_pct = 20, .latency_ms = 50, .spread_ms = 10 };
+    var lost: usize = 0;
+    const n = 10_000;
+    for (0..n) |_| if (i.fate(r)) |d| {
+        try testing.expect(d >= 50 and d <= 60);
+    } else {
+        lost += 1;
+    };
+    try testing.expect(lost > n / 10 and lost < n * 3 / 10);
 }

@@ -1,4 +1,5 @@
-/* net.c (D:\develop\units\net\net.c): TCP connection to the game server over WinSock (the port's: SDL3_net).
+/* net.c (D:\develop\units\net\net.c): TCP connection to the game server over WinSock (the port's: the game
+   stream over UDP, lnk.h).
    Extent in GildeGold.exe: 0x424510..0x424f30. Names are ours. */
 #ifndef NET_H
 #define NET_H
@@ -16,8 +17,8 @@ typedef struct NETPKT { /* packet header; len is unaligned */
 #pragma pack(pop)
 
 typedef struct NETCONN { /* 0x1460ae0 */
-  unsigned int s; /* SOCKET (winsock: u_int); INVALID_SOCKET (~0) when closed. The port's: SDL3_net's
-                     NET_StreamSocket *, NET_SOLO_SOCKET or a replay's (netrec_Connect) */
+  unsigned int s; /* SOCKET (winsock: u_int); INVALID_SOCKET (~0) when closed. The port's: the game stream's
+                     LNK * (lnk.h), NET_SOLO_SOCKET or a replay's (netrec_Connect) */
   NETPKT *rx;     /* 0x04, packet being received */
   NETPKT *tx;     /* 0x08, packet being sent */
   unsigned short rxlen; /* 0x0c, bytes received so far */

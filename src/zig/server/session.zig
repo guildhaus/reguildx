@@ -3,8 +3,8 @@
 //! and carries out its outputs:
 //!
 //!   events   `acceptSlot` / `connect` (a connection accepted), `receive` (a whole message, as `frame.wireLength`
-//!            frames the stream), `lose` (the peer closed, the socket failed), `step` (one iteration of the server's
-//!            loop, at the current ms)
+//!            frames the stream), `lose` (the peer closed, fell silent, the socket failed), `step` (one iteration of
+//!            the server's loop, at the current ms)
 //!   outputs  per slot a send queue (`nextSend`), and in `out`: connections to close, the announcement due, trace
 //!            lines (the `nettrace-server-<pid>.log` text, `drops:` as tools/netsim.zig parses it), the sleep before
 //!            the next step, the server's end
@@ -153,8 +153,9 @@ pub const Pace = struct {
     paced: bool = true,
 };
 
-/// how a connection was lost: its reads ended (SDL3_net tells a peer's close from a failure no more), or a send failed
-pub const Loss = enum { ended, failed };
+/// how a connection was lost: the peer closed it, nothing came from it for the link's timeout (a crashed or
+/// unplugged machine), or a send failed
+pub const Loss = enum { ended, silent, failed };
 
 pub const Close = struct {
     slot: Slot,
@@ -482,7 +483,8 @@ pub const Session = struct {
         try c.inbox.pushBack(s.gpa, .{ .msg = .{ .m = .fromWire(bytes), .len = @intCast(bytes.len) } });
     }
 
-    /// The connection of `slot` ended: its peer closed it, or its socket failed. Taken after what it received.
+    /// The connection of `slot` ended: its peer closed it or fell silent, or its socket failed. Taken after what it
+    /// received.
     pub fn lose(s: *Session, slot: Slot, why: Loss) Allocator.Error!void {
         const c = &s.conns[slot];
         if (!c.flags.used or s.phase == .stopped) return;
@@ -947,6 +949,7 @@ pub const Session = struct {
     fn lost(s: *Session, slot: Slot, why: Loss) Allocator.Error!void {
         switch (why) {
             .ended => try s.trace("closes: the connection of id {d}, it ended", .{s.conns[slot].id}),
+            .silent => try s.trace("closes: the connection of id {d}, it fell silent", .{s.conns[slot].id}),
             .failed => try s.trace("closes: the connection of id {d}, its socket failed", .{s.conns[slot].id}),
         }
         try s.close(slot, false);
@@ -2853,6 +2856,17 @@ test "a size other than its type's closes that connection alone" {
     try testing.expectEqual(0xab, r.data[0]);
     for (1..3) |k| try expectLeave(&t, 0, @intCast(k));
     _ = try t.nextTurn(0);
+}
+
+test "a silent peer is closed as a closed one" {
+    var t = try Test.init(3);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.running(3);
+    try t.s.lose(2, .silent);
+    try t.step();
+    try testing.expect(t.traced("closes: the connection of id 3, it fell silent"));
+    try testing.expect(t.closed(2, false));
 }
 
 test "a closed peer closes that connection alone, the game goes on without it" {

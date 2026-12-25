@@ -138,8 +138,6 @@ players' renovations and upgrades, ai.c `ai_BuyUpgrade`) goes into the total.
 ## Open issues
 
 Pending decisions:
-- **The game stream keeps Nagle's algorithm on**: SDL3_net cannot set TCP_NODELAY, so in a paced game the host's
-  frames advance by whole turns (a visible stutter; pace and input delay unchanged). Next: the game stream on UDP.
 - **The fight is not in the total**: only its members have its rows. Option: a second hash per party in the state
   hash message, compared among the games that send one.
 - **No resync after a desync**: the check warns and the games play on apart. A resync needs a network load that

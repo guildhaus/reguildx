@@ -42,7 +42,7 @@ const Transport = struct {
         t.core.clearOutput();
     }
 
-    /// Sleeps ms on SDL's high-resolution timer, as the server's loop does (shell.zig Waiter)
+    /// Sleeps ms on SDL's high-resolution timer, as the server's loop does (shell.zig Shell.rest)
     fn sleep(_: *const Transport, ms: u32) void {
         sdl.SDL_DelayNS(@as(u64, ms) * sdl.SDL_NS_PER_MS);
     }

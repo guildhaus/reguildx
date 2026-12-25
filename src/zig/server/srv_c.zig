@@ -1,7 +1,8 @@
 //! The server's exports for the game, the root of the game's server object (build.zig; docs/lockstep.md, the
 //! server): srv_Start and srv_Stop (include/srv.h), with which the network host runs the server as a thread of its
-//! own process (main.c), and the one message size table: cm_MessageSize and the game speeds
-//! (include/cm.h) are frame.zig's, so that the game and the server cannot disagree about a message's size.
+//! own process (main.c), the game's end of the game stream (client.zig, include/lnk.h), and the one message size
+//! table: cm_MessageSize and the game speeds (include/cm.h) are frame.zig's, so that the game and the server cannot
+//! disagree about a message's size.
 //!
 //! Where it differs from the original's server.dll (its Init / Exit, which the game loaded by LoadLibraryA from
 //! game.ini's [Network] Server):
@@ -22,6 +23,8 @@ const shell = @import("shell.zig");
 comptime {
     // single player's in-process transport, its exports (include/srv.h)
     _ = @import("solo.zig");
+    // the game's end of the game stream, its exports (include/lnk.h)
+    _ = @import("client.zig");
 }
 
 const gpa = std.heap.page_allocator;
