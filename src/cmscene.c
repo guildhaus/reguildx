@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <d3d.h>
 #include "net.h"
+#include "aishared.h" /* ai_HumanLeft */
 #include "cm.h"
 #include "cmscene.h"
 #include "d2.h"
@@ -4355,6 +4356,11 @@ int cm_PrevPartyMember(G28REC *party, int n) {
       return i;
   return 0;
 }
+/* the port's: a member whom the party's host answers for (the computer callback cm_KindsArr[].askOther): a
+   computer's character, and a human's whose player left the game (ai_HumanLeft), whom no machine answers for else,
+   so the party waited for him for ever (the original ended the game at a leave) */
+static int cm_HostAnswers(const AICHAR *c) { return !AICHAR_IS_HUMAN(c->kind) || ai_HumanLeft(c); }
+
 /* 0x4e3830, runs the scene party m for the scene context ctx: the party's cutscene records are reset (cm_ResetCutInfos),
    the owner announces the scene ("cut_type:%i", message 0x11). In the local run (ai_GameFlags & GAME_SINGLE) every member's callback
    of the scene kind (cm_KindsArr[].askPlayer for a player's character, kind 6, .askOther for the others) fills his record and its
@@ -4421,8 +4427,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
              esi over the tests and takes one scratch register step */
           if (c == 0 && party->members[i] == -1)
             continue;
-          if (c == 0 || c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER ||
-              cm_CutInfos[i].valid != 0)
+          if (c == 0 || !cm_HostAnswers(c) || cm_CutInfos[i].valid != 0)
             continue;
           r = cm_CutInfos[i];
           cm_CutChar = c;
@@ -4499,7 +4504,7 @@ void cm_RunSceneParty(G28REC *party, void *ctx) {
         if (party->host == ai_Chars[ai_PlayerId].netId) {
           for (i = 0; i < party->used; i++) {
             c = gm_FindChar(party->members[i]);
-            if (c == 0 || c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER)
+            if (c == 0 || !cm_HostAnswers(c))
               continue;
             if (i != 0 && cm_CutInfos[cm_PrevPartyMember(party, i)].valid != 1)
               continue;

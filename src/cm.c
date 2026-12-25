@@ -2913,8 +2913,10 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
   AICHAR *r2;
   AIOBJ **q;
+  AICHAR *from;
   char buf[0x200];
 
+  from = 0;
   r1 = 0;
   y = 0;
   o2 = 0;
@@ -2946,6 +2948,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
         return 1;
     } else {
       r1 = z;
+      from = z;
       p = &z->inventory;
     }
     o = gm_Query(*p, 1, 0, m->sell.item);
@@ -3106,6 +3109,15 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       sv_SetStatusText(buf);
       sb_PlaySample(0, "RollenKurz_s_01", 1, 0x3f, 0x7f, 0, 0);
     }
+  }
+  /* the port's: a character's hand shows the weapon he holds now, on every machine. The original's senders showed it
+     on their own machine (the equipment window, ai_EquipWindow) or not at all (the master's arming,
+     ai_MeisterBewaffnen, the fight's weapon loss, cm_DiscardWeapons) */
+  if (ai_FindWeaponRecord(m->sell.item) != 0) {
+    if (from != 0)
+      cm_UpdateHandObject(from);
+    if (m->sell.buyer != -1 && z != 0)
+      cm_UpdateHandObject(z);
   }
   if (m->sell.buyer != -1)
     cm_KeepValue(3, o2);

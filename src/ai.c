@@ -3504,7 +3504,9 @@ void ai_FillSlotTable(AICHAR *ch, AIOBJ *obj) {
     ai_Slots[ai_NSlots].cleared10 = 0;
     ai_Slots[ai_NSlots].make = 0;
     ai_Slots[ai_NSlots].sellAmount = 0;
-    ai_Slots[ai_NSlots].price = gm_GoodsPrice(ai_WpnList[k], ai_OwnPlayer);
+    /* the port's: fixes the original's price of the first list's good at the same place (0x486307 reads
+       [ebp + 0xf8a0e0], ai_WpnList) */
+    ai_Slots[ai_NSlots].price = gm_GoodsPrice(ai_WpnList2[k], ai_OwnPlayer);
     ai_Slots[ai_NSlots].pending = 0;
     ai_Slots[ai_NSlots].amount = 0;
     ai_Slots[ai_NSlots].rank = 0x81;
@@ -4004,70 +4006,70 @@ int ai_StartProduction(AICHAR *ch, AIENTRY *e) {
   }
   return 1;
 }
+/* the port's: the weapon a character of a crime master's building gets next, 0: none. The original found a
+   character's weapon by the goods kind 0xc (0x4877cf, 0x489ace), which only the executioner's sword and axe have; the
+   lists' weapons are of the kind 0x20, so every character counted as unarmed. Here his weapon is the one the fight
+   gives him (cm_CharWeaponAny, by the weapon records, as the equipment window finds it): one without gets the first
+   list's first, one who holds a list's weapon the list's next that fits his building (ai_GoodFitsBuilding, which the
+   original's arming tested only after its choice, 0x489be4): the hire's dagger becomes the town guard's great sword
+   or the robbers' poison dagger */
+static int ai_NextWeapon(AICHAR *c) {
+  const int *list;
+  int held, k;
+
+  held = cm_CharWeaponAny(c)->id;
+  list = ai_WpnList;
+  k = -1;
+  if (held != 0) {
+    for (k = 0; list[k] != 0 && list[k] != held; k++)
+      ;
+    if (list[k] == 0) {
+      list = ai_WpnList2;
+      for (k = 0; list[k] != 0 && list[k] != held; k++)
+        ;
+      if (list[k] == 0)
+        return 0;
+    }
+  }
+  for (k++; list[k] != 0; k++) {
+    /* not the shadow dagger while its stealth hides its holder's model from the other side by each machine's viewer
+       (cm_UpdateSceneChars), which the fight reads as his state: he stands idle and the machines' fights part */
+    if (list[k] != ob_SCHATTENDOLCH && ai_GoodFitsBuilding(c, list[k]))
+      return list[k];
+  }
+  return 0;
+}
+
+static AISLOT *ai_FindSlot(int item, int n) {
+  int j;
+
+  for (j = 0; j < n; j++) {
+    if (ai_Slots[j].item == item)
+      return &ai_Slots[j];
+  }
+  return 0;
+}
+
 /* 0x487780, adds the equipment the building's characters need (their object list at 0x178, queried for the
    prototype kind 0xc, matched against ai_WpnList / ai_WpnList2) to the slot table with the mark
-   `make` and the flag 2, then reduces the marks until make * price fits the building's limit (0x39) */
+   `make` and the flag 2, then reduces the marks until make * price fits the building's limit (0x39). The port's:
+   each character's need is ai_NextWeapon's. It fixes the original's store into the list it reads (0x48784e, the
+   second list's alike), meant as a compare, as well as its query */
 
 void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
-  AIOBJ *it;
+  AISLOT *s;
   int *p;
-  int i, j, k, n, sum, id, found;
-  unsigned int u;
+  int i, j, k, n, sum, id, found, item;
 
   n = ai_NSlots;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == ch->bld &&
         ai_Chars[i].title != 0) {
-      it = gm_Query(ai_Chars[i].inventory, 1, 4, 0xc);
-      n = ai_NSlots;
-      if (it == 0) {
-        for (j = 0; j < n; j++) {
-          if (ai_Slots[j].item == ai_WpnList[0]) {
-            ai_Slots[j].make++;
-            ai_Slots[j].flags |= 2;
-            break;
-          }
-        }
-      } else {
-        found = 0;
-        p = &ai_WpnList[1];
-        do {
-          if (p[-1] == 0 || *p == 0)
-            break;
-          u = it->id;
-          /* the port's: fixes the original's store into the list it reads (0x48784e, the second list's alike), meant
-             as a compare: a character who holds a list's weapon needs the next one, as one without needs the first.
-             Neither runs in a game: the query (0x4877cf) finds only goods of the kind 0xc, the executioner's sword
-             and axe, none of the lists' weapons (kind 0x20), so every character counts as unarmed */
-          if (u == (unsigned int)p[-1]) {
-            for (j = 0; !found && j < n; j++) {
-              if (ai_Slots[j].item == *p) {
-                ai_Slots[j].make++;
-                ai_Slots[j].flags |= 2;
-                found = 1;
-              }
-            }
-          }
-          p++;
-        } while (!found);
-        if (!found) {
-          p = &ai_WpnList2[1];
-          do {
-            if (p[-1] == 0 || *p == 0)
-              break;
-            u = it->id;
-            if (u == (unsigned int)p[-1]) {
-              for (j = 0; !found && j < n; j++) {
-                if (ai_Slots[j].item == *p) {
-                  ai_Slots[j].make++;
-                  ai_Slots[j].flags |= 2;
-                  found = 1;
-                }
-              }
-            }
-            p++;
-          } while (!found);
-        }
+      item = ai_NextWeapon(&ai_Chars[i]);
+      s = item != 0 ? ai_FindSlot(item, n) : 0;
+      if (s != 0) {
+        s->make++;
+        s->flags |= 2;
       }
     }
   }
@@ -4985,80 +4987,37 @@ void ai_SendFreeSpies(AICHAR *ch) {
 
 #define SELL_FMT "cm_RequestSellObjekt(%i, %i, %i, %i, %i, %i)"
 
-/* 0x489a70, a master hands a weapon out of a slot to a character of his building */
+/* 0x489a70, a master hands a weapon out of a slot to a character of his building. The port's: each character in
+   the building gets ai_NextWeapon's from the store when it has one, and gives the weapon he held back to the store in
+   the same group, so he holds one and the fight uses the new (cm_CharWeapon takes the first it finds). It fixes the
+   original's store into the list it reads (0x489b13, the second list's at 0x489b78), meant as a compare; its slot
+   at the list's place (from ai_Slots[1] for either list, the right one for the first list only); its query; and its
+   return at the first character without a weapon (0x489ae7), where the needs (ai_AddEquipmentNeeds) arm him */
 void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
   AICHAR *c;
   AISLOT *sel;
-  unsigned short *p;
-  int *t;
-  int i, j, found;
+  int i, item, held;
   char buf[1024];
 
-  i = 0;
-  do {
+  for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->id != 0xffff && c->bld == ch->bld && c->title && c->scene &&
         c->scene->group == c->bld->id) {
-      sel = NULL;
-      p = (unsigned short *)gm_Query(c->inventory, 1, 4, 12);
-      if (!p)
-        return;
-      found = 0;
-      t = &ai_WpnList[1];
-      while (!found) {
-        if (!t[-1] || !t[0])
-          break;
-        /* the port's: fixes the original's store into the list it reads (0x489b13, the second list's at 0x489b78),
-           meant as a compare, as in ai_AddEquipmentNeeds: a character who holds a list's weapon gets the next one
-           from the slot that has it. The original took the slot at the list's place (from ai_Slots[1] for either
-           list), which is that slot for the first list only (ai_FillSlotTable fills it in list order from 0). As in
-           ai_AddEquipmentNeeds, no list weapon is found by the query, so the first character returns */
-        if (t[-1] == *p) {
-          j = 0;
-          while (!found) {
-            if (j >= ai_NSlots)
-              break;
-            if (ai_Slots[j].item == t[0]) {
-              sel = &ai_Slots[j];
-              found = 1;
-            }
-            j++;
-          }
-        }
-        t++;
-      }
-      if (!found) {
-        t = &ai_WpnList2[1];
-        while (!found) {
-          if (!t[-1] || !t[0])
-            break;
-          if (t[-1] == *p) {
-            j = 0;
-            while (!found) {
-              if (j >= ai_NSlots)
-                break;
-              if (ai_Slots[j].item == t[0]) {
-                sel = &ai_Slots[j];
-                found = 1;
-              }
-              j++;
-            }
-          }
-          t++;
-        }
-      }
-      if (sel && sel->amount && ai_FindWeaponRecord(sel->item) &&
-          ai_GoodFitsBuilding(ch, sel->item)) {
+      item = ai_NextWeapon(c);
+      sel = item != 0 ? ai_FindSlot(item, ai_NSlots) : 0;
+      if (sel && sel->amount > 0) {
         sprintf(buf, "Meister %s bewaffnet %s mit %s", ch->first, c->first,
                 ai_Goods[sel->item].name);
-        sprintf(buf, SELL_FMT, c->netId, b->objId, sel->item, 1, ai_OwnPlayer,
-                0);
+        held = cm_CharWeaponAny(c)->id;
+        cm_BeginGroup("Meister bewaffnet");
+        if (held != 0)
+          cm_SendExSellObject(b->objId, c->netId, held, 1, ai_OwnPlayer, 0);
         cm_SendExSellObject(c->netId, b->objId, sel->item, 1, ai_OwnPlayer, 0);
+        cm_EndGroup("Meister bewaffnet");
         sel->amount--;
       }
     }
-    i++;
-  } while (i < 768);
+  }
 }
 /* 0x489cb0, the transport master's collection check, run in every odd hour: it first (the flags1b4 bit 0x80
    guard, set and cleared each call) walks the 0x5008 object records for the goods objects of kind 0x1d that

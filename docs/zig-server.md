@@ -146,15 +146,14 @@ Pending decisions:
   the scene objects' list order, every walk's plan, the animals and shared scripts. A loaded game parts from the
   continued one from its second minute. Options: append them to RGXSTAT1 one by one (after phase 4), or keep the
   original's "a load is a new start".
-- **The masters never arm** (original bug): the arming (ai.c `ai_MeisterBewaffnen`) and the equipment needs
-  (`ai_AddEquipmentNeeds`) look for a character's weapon among his goods of the kind 0xc (0x4877cf, 0x489ace), the
-  executioner's sword and axe; the lists' weapons are of the kind 0x20. So every guard, thief and robber counts as
-  unarmed: the needs order a rapier for each, and the arming stops at the first (0x489ae7). Options: keep (now), or
-  find the weapon by its record (`ai_FindWeaponRecord`, as the equipment window does) and go on past the unarmed,
-  handing them the first weapon (the masters' people get armed and upgraded, as the lists intend).
-- **The second weapon list's price** (original bug): `ai_FillSlotTable` (0x486307) prices the second list's slots
-  (bomb, pot grenade, pistol, crossbow) at the first list's goods of the same place. Options: keep (now), or their
-  own price (what the masters spend on them).
+- **The shadow dagger's stealth** (original bug): the fight hides its holder's model from the other side while none
+  of it is near (cmfight.c `cm_UpdateSceneChars`, 0x4cf000), by the machine's viewer, and reads the model's type as
+  the fighter's state (`cm_CarryOutOrder`, `cm_CheckFightWinner`, `cm_FightEndDialog`): he stands idle, a fight
+  against a side of such holders ends at once, and a network fight parts between its machines (seen with computer
+  thieves given the dagger; with those reads on the cheer's own flag, `CHARACTER.flags.hidden`, the fight runs but
+  still parts: another read of the display not found). A player can equip it; the computers' arming leaves it out
+  (ai.c `ai_NextWeapon`). Options: keep, or find every read and hide him by the drawing alone, then arm the
+  computers' thieves with it.
 
 Open, by the phase that resolves it:
 - **3f**: a player's business's `AICHAR.budget`, jobs and errand groups are local; the event searches outside a

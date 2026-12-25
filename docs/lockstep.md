@@ -332,8 +332,10 @@ others passive. Single player keeps flag 1.
 A connection that closes without its game's own `CMSYS_PLAYER_LEFT` gets one made by the session (session.zig
 `announceLeave`, arg 0 `CMSYS_PLAYER_LEFT_LOST`), relayed in its turn batch. The games take the character from
 `ai_HomeChars` and mark the index in `ai_HomesLeft`, so homes fall to a live machine. A party whose human host left
-ends by the master's message (cmscene.c `cm_EndsParty`). The leaver's character stays a human; a network save
-(the round's autosave, options.c `ai_SaveNetworkGame`) waits for the acks of the humans still in the game.
+ends by the master's message (cmscene.c `cm_EndsParty`); in a scene party the host answers for the leaver's
+character as for a computer's (cmscene.c `cm_HostAnswers`: his votes in a council session, for one). The leaver's
+character stays a human; a network save (the round's autosave, options.c `ai_SaveNetworkGame`) waits for the acks of
+the humans still in the game.
 
 ## Parties and fights
 
