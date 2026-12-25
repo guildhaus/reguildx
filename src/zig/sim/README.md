@@ -5,7 +5,7 @@ in place. A player's command is sent to the server, which puts all messages into
 it on arrival, so all machines change their state alike.
 
 The server keeps no game: it orders and relays, and the players' identical state decides every message, as in single
-player, whose session core runs in the game's process (`docs/zig-server.md`). It relays every message as sent
+player, whose session core runs in the game's process (`docs/lockstep.md`). It relays every message as sent
 (`src/zig/server/session.zig`), dropping only a type no handler knows (traced, `drops:`); a group goes on whole once its
 end is in. Every machine makes the object, plant, event, crime and party ids as its handlers do, in the server's order
 (an event of flag 1, made on one machine only, is counted on all), draws a creation's seed from the simulation's
@@ -83,8 +83,8 @@ machine's (`tools/testplay_check.zig`).
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | A command pays | `world.zig` `World.money`, `World.moveMoney` (below) | money objects moved, made and removed in place |
 | A command hands a building on | `world.zig` `World.assignBuilding` | C's `gm_AssignBuilding` (f3gmt.c), as the ownership message 0x38 runs it |
-| A command changes an event | `world.zig` `World.event`, `Event`, `World.now` | a watch's fields (patrolWait, stage, end, guards, step, round, way), compare and set by the watch's commands; the game clock (`docs/zig-server.md`, seam C) |
-| A command announces | `world.zig` `World.notice` | C's `he_Notice` (he.c): a news box on its player's machine only, one event id counted on every machine (`docs/zig-server.md`, seam A) |
+| A command changes an event | `world.zig` `World.event`, `Event`, `World.now` | a watch's fields (patrolWait, stage, end, guards, step, round, way), compare and set by the watch's commands; the game clock (`docs/lockstep.md`, seam C) |
+| A command announces | `world.zig` `World.notice` | C's `he_Notice` (he.c): a news box on its player's machine only, one event id counted on every machine (`docs/lockstep.md`, seam A) |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
 
 `command.zig`, `wire.zig`, `apply.zig` and `cmd/` never see C. They run in the tests on a `TestWorld`.

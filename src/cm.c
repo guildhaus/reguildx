@@ -2803,7 +2803,7 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
 }
 /* 0x4c6e10, handler of type 0xd: the character taker takes over the character taken (gm_TakeOverCharacter); with s,
    a grave entry the taken one holds (gv_FindHeldEntry) is ordered buried, and s's value is the taker's record. The
-   port's (docs/zig-server.md, seam B): every machine buries it in place (gv_Bury) where the issuer sent the order, from
+   port's (docs/lockstep.md, seam B): every machine buries it in place (gv_Bury) where the issuer sent the order, from
    the graveyards every machine shares; in the takeover's apply, not when the order came back */
 
 int cm_ExTakeOverCharacter(G17MSG *m, G17STAT *s) {
@@ -3720,7 +3720,7 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* the port's desync check (docs/zig-server.md, hardening): the minute's state hash to the server, which compares the
+/* the port's desync check (docs/lockstep.md): the minute's state hash to the server, which compares the
    players' (src/zig/server/session.zig) */
 static void cm_SendStateHash(unsigned long long hash) {
   int args[CMSYS_ARGS];

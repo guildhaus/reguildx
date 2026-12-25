@@ -636,7 +636,7 @@ int gv_OrderBury(AICHAR *ch, AIBLD *bld, int v, int b) {
   return cm_SendGraveOrder(&m);
 }
 /* the port's: gv_OrderBury's burial applied in place by code that every machine runs alike, where the original sent
-   it (docs/zig-server.md, seam B); gv_BuryCharacter's result, -1 as gv_OrderBury's */
+   it (docs/lockstep.md, seam B); gv_BuryCharacter's result, -1 as gv_OrderBury's */
 
 int gv_Bury(AICHAR *ch, AIBLD *bld, int v, int b) {
   GVORDER m;

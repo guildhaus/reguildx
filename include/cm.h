@@ -105,7 +105,7 @@ extern int cm_LastObjectId;           /* 0x60bd90, = -1 */
 extern int cm_LeftPlayerId;           /* 0x60bd94, = -1 */
 extern int (*cm_Handlers[0x6a])(
     G17MSG *m, G17STAT *s); /* 0x60bd98, the handler of each message type */
-/* the port's gate of seam B (docs/zig-server.md): every machine runs a message's handler, and its slot s is set
+/* the port's gate of seam B (docs/lockstep.md): every machine runs a message's handler, and its slot s is set
    only on the machine that issued the message, so a follow-up that needs that machine's local state is sent under
    it alone */
 #define cm_IsIssuer(s) ((s) != 0)
@@ -245,7 +245,7 @@ void *cm_GetSlotValue(int h);             /* 0x4c3b10 */
 void cm_BeginSendGroup(void);             /* 0x4c3b30 */
 void cm_EndSendGroup(void);               /* 0x4c3b40 */
 int cm_SendGroupState(void);              /* 0x4c3b50 */
-/* The port's waits for an answer to this machine's own messages (docs/zig-server.md, the fixed sim tick, step 2):
+/* The port's waits for an answer to this machine's own messages (docs/lockstep.md, the fixed sim tick):
    inside the server's turns (netrec_Budgeted) each step is a frame with the given mask and the network
    (sv_RunFrame(0, mask | SV_FRAME_NET), the original's own idiom: cabinet.c waits with SV_FRAME_WAIT's frames), so
    that every tick the wait takes runs its steps in a frame and the next turn runs as it comes; outside them (the
@@ -1006,7 +1006,7 @@ extern int cm_OrderTicksVal;             /* 0x92bec0 */
 void cm_RunCutOrders(CMCUTINFO *rec); /* 0x4d76a0 */
 
 extern int cm_FightPaused; /* 0x6f0ce4, fight paused */
-/* the port's: the fight's shared simulation (docs/zig-server.md, the fixed sim tick, the fight between machines):
+/* the port's: the fight's shared simulation (docs/lockstep.md, the fight between machines):
    every machine that runs the fight steps it per tick alike (cm_FightTick), from the turn the last member's
    CMSYS_FIGHT_READY arrives until a winner or the deadline */
 typedef enum {

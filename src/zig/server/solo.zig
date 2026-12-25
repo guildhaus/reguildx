@@ -1,4 +1,4 @@
-//! The port's in-process transport (docs/zig-server.md, the in-process transport): single player's game talks to a
+//! The port's in-process transport (docs/lockstep.md, the in-process transport): single player's game talks to a
 //! session core of its own (session.zig `initSolo`) as a network game talks to the server, minus the sockets and the
 //! server's thread. The game's thread drives it through net.c (include/srv.h): a send goes into the core's inbox, a
 //! receive steps it when nothing is queued and takes the next message, a wait steps it until a message comes.

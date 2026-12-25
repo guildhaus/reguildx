@@ -355,7 +355,7 @@ static AICHAR *he_GuardSeeing(HEDETECT *d, AIJOB *w) {
   return 0;
 }
 
-/* the port's: the claims of watches this machine sent that have not come back (seam C, docs/zig-server.md), so that a
+/* the port's: the claims of watches this machine sent that have not come back (seam C, docs/lockstep.md), so that a
    second attack does not claim a watch a first one claimed in the same step; the original wrote the watch at once.
    A claim's entry lapses when its slot is no longer pending: by then the watch is bound on every machine, or not. */
 #define HE_WATCH_CLAIMS 8
@@ -442,7 +442,7 @@ static void he_SendWatchGuards(HEDETECT *d) {
 #define HE_CAUGHT 1      /* a watch is bound to it: d->found, its guards sent */
 #define HE_CAUGHT_WAIT 2 /* a claim is on its way: ask again in the next run */
 
-/* the port's (seam C, docs/zig-server.md): whether a watch catches the attack d, asked by the attack's run handler
+/* the port's (seam C, docs/lockstep.md): whether a watch catches the attack d, asked by the attack's run handler
    in its detection stage, in place of the original's he_DetectAttack, which bound the watch in its own record and
    posted the whole record (cm_SendExSetHE 0x400). The watch is claimed by the command watch_bind (pcmd_BindWatch),
    which binds it on every machine (patrolWait the attack, due HE_WATCH_BIND_MINUTES on) unless another claim came
@@ -3512,7 +3512,7 @@ void he_RunBrawl(AIJOB *e) {
    field 0x5a is set to 2 (cm_SendSetField) and the round counter cleared; for an event shown when due (opts 2) at
    a building with a master, not of the type 0x27, every other player gets the news 0x17f4 ("_NACHRICHTEN_HS_43",
    the master, the building and the loot); a building of the kind 5 whose master is no player hands its object
-   list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1). The port's (docs/zig-server.md,
+   list's money to the master (cm_SendMoveGoods). No cm request is pending (exSlot -1). The port's (docs/lockstep.md,
    seam B): the event is on every machine (message flags 2) and this handler runs on each, so each sets the mark and
    moves the money itself (sim_MoveBuildingMoney, the message's move) at the event's arrival, where every machine sent
    them and they took effect when they came back: a later copy of the move could take the list's money again once it
@@ -3566,7 +3566,7 @@ void he_AllocTheft(AIJOB *e) {
    (cm_SendExSetHE -1) and the building's field 0x5a mark taken back; every round counts up and is due again in 4 +
    random 3 hours. Stages -2 / -1 take the mark back (when the building still exists) and free the event. The port's:
    every copy reaches the end stage by the same post, so each takes the mark back in place where each sent it
-   (docs/zig-server.md, seam B) */
+   (docs/lockstep.md, seam B) */
 void he_RunTheft(AIJOB *e) {
   AIJOB *t = e;
   AIBLD *b;

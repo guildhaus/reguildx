@@ -3371,7 +3371,7 @@ void main_RundenBeginn(void) {
   net_PrintStats();
   net_ClearStats();
   sprintf(hdr, "main_RundenBeginn(): init round no %i", main_Round);
-  /* the port's (docs/zig-server.md, phase 3b): on every machine for every character, its draws from the round's
+  /* the port's (docs/lockstep.md, the AI): on every machine for every character, its draws from the round's
      stream and its sends applied in place. The original's network game began only the characters this machine runs
      (ai_CanAct, which also leaves out the history's characters) and sent the results; its offline game began every
      character, as single player and now every machine do */
@@ -3456,7 +3456,7 @@ void main_RundenBeginn(void) {
 /* the port's: main_RundenBeginn ran at the day end's message (main_DayEndArrived), not yet in the round loop */
 static int main_RoundBegun;
 
-/* the port's (docs/zig-server.md, phase 3b): the round begins at the day end's message (CMSYS_DAY_END, cm.c), the
+/* the port's (docs/lockstep.md, the AI): the round begins at the day end's message (CMSYS_DAY_END, cm.c), the
    same point of the message stream on every machine. The round loop began it when its frames left the day, which
    the turns do not keep alike, while the round reads and clamps what the messages between could change (the AP,
    `money`, kept in 0 .. AI_ACTION_POINTS_MAX). Not for a loaded game's first day, whose round the loop leaves out */
@@ -3699,7 +3699,7 @@ void main_EndRound(void) {
       obj = gm_QueryNext();
     }
   }
-  /* the port's (docs/zig-server.md, phase 3b): the renovations and the buildings' budgets on every machine for
+  /* the port's (docs/lockstep.md, the AI): the renovations and the buildings' budgets on every machine for
      every character, at the sync wait's message point, the draws from the round's stream; a renovation's payment
      and event go as one group from the character's home machine (aishared.h), as its event needs one sender */
   region = ai_SharedBegin(AI_PART_ROUND);
@@ -4976,7 +4976,7 @@ void main_GameLoop(int ctl) {
     d2_CloseView(w);
   } else {
     /* the port's: single player connects to a session core of its own, in process, and runs the network game's path
-       (docs/zig-server.md, the in-process transport), where the original ran offline: its sends went straight into
+       (docs/lockstep.md, the in-process transport), where the original ran offline: its sends went straight into
        its receive list (cm_FlushSendQueue) and its clock was the frames' own (sv_RunFrame's time sends). The session
        ORs in its start flags. One player: a loaded game keeps the count of the game before (a network game's), by
        which the AI gates (ai_IsLocalJob, ai_IsLocalWorker) would share the characters out */
@@ -5184,7 +5184,7 @@ void main_GameLoop(int ctl) {
     cm_SendLongMessage(&m.msg);
   }
   /* the port's LOCKSTEP: the town is loaded; from here on the game runs in the server's turns, the start and the day
-     ends too (docs/zig-server.md, the fixed sim tick, step 5b); single player in turns of its own (step 7) */
+     ends too, single player's included (docs/lockstep.md, the lockstep clock) */
   netrec_EnterTurns();
   main_RoundBegun = 0;
   /* the rounds */

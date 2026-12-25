@@ -38,7 +38,7 @@ extern UINT tb_Delay;       /* 0xfe7a88 */
 extern TBFUNC tb_Functions[32]; /* 0xfe7aa0 */
 extern volatile LONG tb_Pending; /* the port's: the timer only counts its ticks here, the game's thread runs them */
 extern unsigned tb_SimOwed; /* the port's: ticks a poll took whose simulation step waits for the next frame */
-/* the port's (docs/zig-server.md, the fixed sim tick, step 8): the game's tick, the ticks of the turns since the game
+/* the port's (docs/lockstep.md, the fixed sim tick): the game's tick, the ticks of the turns since the game
    began (main_StartGame) or since the save it was loaded from (ls.c, the port's block at the save's end). Every
    machine takes the same ticks inside the turns, so the stamps of shared records count it, not d3_Time, which each
    process's timer moves from its own start and which a load does not restore */

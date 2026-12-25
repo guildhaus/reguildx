@@ -300,7 +300,7 @@ AICHAR *ai_FindPartner(AICHAR *c) {
   return p;
 }
 /* 0x47e360, a master of this machine looks for a free workshop of its own that needs hiring, then lets its
-   partner logic run. The port's (docs/zig-server.md, phase 3c): the hire, the partner search and the choice of
+   partner logic run. The port's (docs/lockstep.md, the shared region): the hire, the partner search and the choice of
    the action run on every machine in the character pass's shared region (aishared.h), their sends applied in place;
    the original ran them on the machine its master gate (0x47dd90) names. Carrying the action out follows in the
    region (phase 3d); what of it is an event's goes from the character's home machine (cm_HomeBegin) */
@@ -412,7 +412,7 @@ void ai_UpdateCharacters(void) {
             (c->kind == AICHAR_COMPUTER ||
              (((unsigned char)c->id ^ (unsigned char)ai_Time_rec.hour) & 1) == 0))
           ai_MasterUpdate(c);
-        /* the port's (docs/zig-server.md, seam B): decayed in place on every machine, where the original sent the
+        /* the port's (docs/lockstep.md, seam B): decayed in place on every machine, where the original sent the
            delta from each machine ai_CanAct picks (the character's own one and the one its netId falls to) and,
            for a historical character, from every machine; the walk is shared (ai_UpdateInfo is saved) */
         if (c->v024 != 0) {

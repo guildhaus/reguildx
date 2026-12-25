@@ -1346,7 +1346,7 @@ pub const World = struct {
         b.raw.owner = @backingInt(owner);
     }
 
-    /// Shows the player a news box with the text, as a command's announcement (seam A, docs/zig-server.md): he.c
+    /// Shows the player a news box with the text, as a command's announcement (seam A, docs/lockstep.md): he.c
     /// he_Notice, run by every machine's apply alike, makes the box on the player's machine only and counts one event
     /// id on every machine, so that the counter stays shared.
     pub fn notice(w: World, p: Player, picture: NewsPicture, text: NoticeText) void {

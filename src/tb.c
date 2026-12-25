@@ -43,7 +43,7 @@ void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
                             TIME_ONESHOT);
   tb_Busy = 0;
 }
-/* the port's: the one tick loop (docs/zig-server.md, the fixed sim tick). A frame first runs the simulation steps
+/* the port's: the one tick loop (docs/lockstep.md, the fixed sim tick). A frame first runs the simulation steps
    that its polls owe, oldest first, then each tick's time base and simulation step; a poll (a loop waiting for its
    own message, without frames) moves the clock alone and owes the steps, so that every tick gets exactly one step
    and no step runs outside a frame. A tick that leaves d3_Time standing (tb_Paused) has no step, nor one outside a

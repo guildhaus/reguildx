@@ -1,4 +1,4 @@
-//! The watch's claim of an attack (seam C, docs/zig-server.md): he_c.c he_DetectAttack picks the watch from the
+//! The watch's claim of an attack (seam C, docs/lockstep.md): he_c.c he_DetectAttack picks the watch from the
 //! attacker's machine's view of the guards (a guard nearer to the attacked building than the attack's range), which
 //! stays local like a click, and claims it with this command instead of writing the watch's patrolWait and end and
 //! posting its whole record. Compare and set: the first claim in the server's order binds the watch, a later one

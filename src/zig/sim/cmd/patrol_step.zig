@@ -1,4 +1,4 @@
-//! A watch's post (seam C, docs/zig-server.md), field by field in place of the original's whole record
+//! A watch's post (seam C, docs/lockstep.md), field by field in place of the original's whole record
 //! (cm_SendExSetHE, cm.c cm_ExSetHE: the times, the stage and the record's tail), which overwrote patrolWait and so
 //! could wipe a claim (watch_bind) that arrived before it. Issued by the watch's active copy (he_person.c
 //! he_AllocPatrol: the way; he_RunPatrol: its steps) and by the selection that takes guards out of it (sv.c

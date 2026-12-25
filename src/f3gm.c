@@ -2304,7 +2304,7 @@ void gm_DailyCharacters(void) {
   gm_PopulationStep();
   gm_NetMsgCount = 0;
 }
-/* the port's (docs/zig-server.md, phase 3d.7): gm_AddHealth's death (message 0x72, an event) goes from the dying
+/* the port's (docs/lockstep.md, the AI): gm_AddHealth's death (message 0x72, an event) goes from the dying
    character's home machine when the AI's shared region runs it on every machine (a computer's use of a good,
    usegood.c); elsewhere from the machine that runs the caller, as the original's */
 static void gm_SendDeathOf(AICHAR *c) {

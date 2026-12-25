@@ -1,4 +1,4 @@
-//! The server's shell (docs/zig-server.md, step 3): the sockets, the clock, the waits and the trace file around the
+//! The server's shell (docs/lockstep.md, the server): the sockets, the clock, the waits and the trace file around the
 //! session core (session.zig), on the server thread srv_c.zig starts. One iteration, in the order session.zig's doc
 //! gives:
 //!

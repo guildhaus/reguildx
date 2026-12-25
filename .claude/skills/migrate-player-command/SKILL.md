@@ -8,7 +8,7 @@ description: Migrate a player action from C to a Zig player command (src/zig/sim
 Read `src/zig/sim/README.md` first (the files, the seams). The commands already in `src/zig/sim/cmd/` are the
 examples to copy; read at least two.
 
-**Paused** (decided 2026-12-24, `docs/zig-server.md`, the end state and its phases): no migration until the
+**Paused** (`docs/zig-server.md`, the goal and the phases): no migration until the
 hardening phase is done; tell the user so if asked for one before. After it:
 - The order is by hazard, not by size: the event answers given in dialogs first (a whole-record post such as
   `he_SendProtectionAnswer` or `he_SendFeastGuestGone`, which can undo another machine's change), the small settings

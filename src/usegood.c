@@ -355,7 +355,7 @@ struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text);
 struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt, int (*pick)(AICHAR *, int));
 extern AIAMOUNTTAB ai_AmountTabs[8];
 
-/* the port's (docs/zig-server.md, phase 3d.7): a computer's use of a good (amr_b.c's and am.c's executes) runs in the
+/* the port's (docs/lockstep.md, the AI): a computer's use of a good (amr_b.c's and am.c's executes) runs in the
    character pass's shared region on every machine, so its news are notices where the told player plays (he.h
    he_Notice) and its events go from the user's home machine (cm.h cm_SendFromHome); a player's use is his window's
    (lcdom.c ai_UseGoodWindow), on his own machine, as the original's */

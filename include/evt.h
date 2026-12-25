@@ -356,7 +356,7 @@ int (*evt_GetStartScript(void *obj, int id, char *name))(
     int arg); /* 0x42b700, the event resolver (d3e_Resolve): evt_StartScript for every event, for the engine to run scripts */
 void evt_ResetNoGroup(void); /* 0x42b710, resets evt_NoGroup to -1 */
 
-/* the port's (docs/zig-server.md, the fixed sim tick, step 5; evt.c has the rule) */
+/* the port's (docs/lockstep.md, the fixed sim tick; evt.c has the rule) */
 /* marks sc, just loaded by code every machine runs at the same point, as the game's: it gets an id alike on every
    machine, steps in every tick's step there (evt_StepTick), in its own scene, and draws from a generator seeded
    alike everywhere */

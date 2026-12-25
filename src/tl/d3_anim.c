@@ -489,7 +489,7 @@ char d3anim_StepObject(D3OBJECT *obj, void *ctx) {
     return 1;
   return d3anim_Step(obj, now, dt, ((unsigned int)ctx >> 31) & 1);
 }
-/* the port's (the fixed sim tick, docs/zig-server.md): one tick's step of d3anim_StepObject (ctx = d3_Time), by
+/* the port's (the fixed sim tick, docs/lockstep.md): one tick's step of d3anim_StepObject (ctx = d3_Time), by
    one tick whatever animTime says: each of the steps a poll owes moves one tick at the same d3_Time, and the first
    step after a stretch the frames animated (a LOCKSTEP game's lobby and loading, each machine's own ticks) moves
    one tick, not that stretch's. The textures are the frame's (d3anim_AnimateTexture) */

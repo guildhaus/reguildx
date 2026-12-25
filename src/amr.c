@@ -1289,7 +1289,7 @@ int ai_ChooseAction(int i) {
   r2 = 0;
   /* the port's: the records cleared whole, where the original cleared kind (and in the loop ref and arg): a decide
      that sets less left the previous action's values or the stack's bytes in arg1 / arg2, which every machine
-     computes since phase 3c (docs/zig-server.md, 3d.2) */
+     computes (docs/lockstep.md, the AI) */
   memset(&b1s1, 0, sizeof(b1s1));
   memset(&b2s1, 0, sizeof(b2s1));
   memset(&b1s2, 0, sizeof(b1s2));

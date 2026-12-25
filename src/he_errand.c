@@ -1,5 +1,5 @@
-/* The AI's own errands on every machine: see include/he_errand.h. The port's own (docs/zig-server.md, phase 3, step
-   3a). The copies are made by cm.c cm_MakeLongMessageEvent, run by he.c he_RunEvents, freed by he_FreeEvent. */
+/* The AI's own errands on every machine: see include/he_errand.h. The port's own (docs/lockstep.md, the errands).
+   The copies are made by cm.c cm_MakeLongMessageEvent, run by he.c he_RunEvents, freed by he_FreeEvent. */
 #include <stddef.h>
 #include <string.h>
 #include "ai.h"

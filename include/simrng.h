@@ -17,7 +17,7 @@ unsigned int simrng_Draws(void);
 void simrng_Get(unsigned long long *state, unsigned long long *inc, unsigned int *draws);
 void simrng_Set(unsigned long long state, unsigned long long inc, unsigned int draws);
 
-/* The AI's streams (simrng.zig AiStreams, docs/zig-server.md phase 3): one per part of the AI that runs on every
+/* The AI's streams (simrng.zig AiStreams, docs/lockstep.md, the generators): one per part of the AI that runs on every
    machine, drawn inside its shared region (aishared.h) by rand(), util_Random and util_RandomF (src/rng.c, tr.c).
    simrng_Seed leaves them unseeded; simrng_AiBegin seeds one from the generator's state, read and not drawn. */
 #define AI_PART_ROUND 0   /* the round's AI (main.c main_EndRound, main_RundenBeginn) */

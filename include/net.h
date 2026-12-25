@@ -62,7 +62,7 @@ void net_PrintStats(void);                                 /* 0x424860 */
 unsigned int net_Connect(char *host, int port); /* 0x424990, the SOCKET */
 void net_Close(void);                           /* 0x424c30 */
 /* the port's: single player connects to a session core of its own, in process (srv.h srv_SoloOpen): the network
-   game's path without sockets (docs/zig-server.md, the in-process transport); the socket NET_SOLO_SOCKET, else
+   game's path without sockets (docs/lockstep.md, the in-process transport); the socket NET_SOLO_SOCKET, else
    INVALID_SOCKET */
 unsigned int net_ConnectSolo(void);
 int net_Recv(void); /* 0x424c80, 1 = connection lost */

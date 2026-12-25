@@ -1,4 +1,4 @@
-//! The tools of phase 3, the AI on every machine (docs/zig-server.md): what of them is plain rule, for
+//! The AI on every machine (docs/lockstep.md, the shared region): what of it is plain rule, for
 //! src/aishared.c and src/cm.c through aishared_c.zig (include/aishared.h).
 //!
 //! - The home machine's remap: a character's home is a player index (its netId share, or its human owner's); one

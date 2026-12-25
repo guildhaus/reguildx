@@ -45,7 +45,7 @@ char ch_StepSample[0x60] =
     "normal_s"; /* 0x5f1230, the step sound sample name (a buffer: chc.c SetCharacterStepSample and lc.c strcpy into it) */
 float cm_SpeedFactor = 1.0f; /* 0x5f1290, 1.0 */
 /* the port's: the original's cutscene set cm_SpeedFactor to 0.6 on the machines that show it, which slowed every
-   walk there, the town's too; the town's walks are every machine's (docs/zig-server.md, the fixed sim tick), so the
+   walk there, the town's too; the town's walks are every machine's (docs/lockstep.md, the fixed sim tick), so the
    cutscene's factor slows only the bodies outside the town (its scene's), 0 while no cutscene runs */
 float ch_SceneSpeedFactor = 0.0f;
 
@@ -1594,7 +1594,7 @@ unsigned int ch_Mix(unsigned int h) {
 
 /* the port's: a draw below n for the character's step at this tick, the same on every machine: a hash of its
    object's name ("sp_<netId>"), the tick (ch_TickKey) and the salt, so neither the order of ch_List, which differs
-   between machines, nor a local draw changes it (docs/zig-server.md, the fixed sim tick) */
+   between machines, nor a local draw changes it (docs/lockstep.md, the fixed sim tick) */
 static unsigned short ch_TickRandom(const CHARACTER *ch, unsigned int salt, unsigned short n) {
   unsigned int h = CH_FNV_BASIS;
   const char *c;

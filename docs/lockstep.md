@@ -1,0 +1,363 @@
+# The network game: how it works
+
+How the lockstep game works today. The goal and the plan are in docs/zig-server.md. Every game, single player
+included, is a session: the session orders the messages and relays them; every machine applies them at the same tick
+and computes the rest itself.
+
+## The server
+
+The server is Zig (src/zig/server/), linked into reguildx.exe and run as a thread in the host's process
+(include/srv.h `srv_Start` / `srv_Stop`). The host connects to it over TCP like any other player. When the host's
+game ends, the server stops, and the other games end too.
+
+- frame.zig: the wire records (the G17MSG header, at most 0x91 bytes on the wire) and the one message size table.
+  The game's `cm_MessageSize`, `cm_SpeedTicks` and `cm_SpeedTick` are its exports, so game and server cannot disagree.
+  The server accepts a message only at its type's exact size.
+- session.zig: the session core. It has no sockets and does not read the clock: events go in, per-connection output
+  comes out. It runs the lobby, the save upload, the start flags and the ready gate, the SYNC barrier, the turns, the
+  speed, the day end and its master, and it holds groups. Every rule has a unit test.
+- shell.zig: the sockets (ws2_32, non-blocking), the UDP announce, the loop and the trace
+  `nettrace-server-<pid>.log`. Its `drops:` lines are what netsim checks.
+- solo.zig: the in-process transport for single player (below). srv_c.zig: the exports for the game.
+
+The server keeps no game state. It orders messages and relays them: the sender's echo keeps its `idx`, the others
+get `idx = -1`, and `sender` is the player index (session.zig `Conn.index`, the index CMSYS_NET_PLAYER gave). It is
+not the connection slot. A failing connection drops only itself. The port is the game's `[Network] Port`.
+
+**The version check** (src/zig/ver.zig, include/ver.h): the hello (G17HELLOMSG) carries a build hash (Wyhash of the
+running exe's bytes) and a data hash (the files every machine's simulation reads: `data\A_Geb.dat`, `A_Obj.dat`,
+ai_method_addon.ini, alchemy_data.ini, `gamedata\ai\*.dfn`, scripts.bin, groups.bin, scenes.bin and their overlays).
+The server answers a hello whose hashes differ from the host's with `CM_HELLO_OTHER_VERSION` and closes the
+connection; the joining game says why. Single player checks nothing.
+
+**Game flags**: TESTSETUP on the host's command line goes to every machine in CMSYS_NET_PLAYER's arg 1
+(`CM_GAME_TEST_SETUPS`). Single player's session reads its own command line; a replay takes it from the recording.
+
+## The lockstep clock
+
+**Turns.** The server splits each game minute into turns of about `turn_ticks` (8) ticks of 14 ms (`TB_TICK_MS`).
+At the default speed a minute has 55 ticks in 7 turns, about 110 ms each. A turn is `CMSYS_TURN` {ticks, index,
+count}; a minute's first turn follows its `CMMSG_TIME`. The server sends the next turn once every connection has sent
+`CMSYS_TURN_DONE` for the last one and, when paced, the turn's share of the minute's wall time has passed. Everyone
+waits for the slowest machine. Unpaced, turns come as fast as the games acknowledge them. A minute that starts late
+is not caught up.
+
+**The fixed message order.** A message a connection sends after its k-th TURN_DONE belongs to its batch k. The
+server holds it (`Conn.held`) until every live connection has sent its (k+1)-th TURN_DONE. Then the batches go out
+by slot, each connection's in its own order, right before the next turn. A group keeps the batch of its outermost
+GROUP_BEGIN. The server reads SYNC, END_ROUND, SPEED and single player's TIME and CLOCK at the release, not on
+arrival. Not held: TURN_DONE, the messages the server consumes (STATE_HASH, SOLO_CLOCK) and batch 0 (the loading).
+A connection's held messages are limited like its receive queue (CM_RX_RECORDS).
+
+So every machine runs every message at the same tick, in the same order. An input made while a game waits for its
+next turn goes out with the turn after that, one turn later.
+
+**Barriers.** A turn waits only while a SYNC barrier is complete (released at the next step). It does not wait while
+a sync is still missing, because the missing sync may be a game's answer to a message that only a turn runs.
+
+**Idle turns.** While the clock stands (the start, the day end), turns go on without a minute: `CMSYS_TURN`
+{`turn_ticks`, count since the stop, `CMSYS_TURN_IDLE`} (session.zig `idleTurn`), acknowledged and paced like the
+minutes' turns. The day end's minute (`CMMSG_TIME`, then `CMSYS_DAY_END`) brings the first idle turn. At the start,
+the first idle turn comes once every game has loaded its town and sent its first TURN_DONE (netrec.c
+`netrec_EnterTurns`). The ready gate (every END_ROUND relayed, no SYNC held) is checked when the next turn is due;
+then the clock starts.
+
+**The game's side** (netrec.c). From `netrec_EnterTurns` until the connection closes, the game's time is a budget of
+ticks: the turns' ticks. While the budget has ticks left, cm_ExecCommands runs nothing (`netrec_Held`). Once the
+budget is used up, it runs the messages up to the next turn, if that turn has arrived, and the turn adds its ticks
+(`netrec_Run`). Paced, a frame takes the timer's ticks up to the budget, and ticks that come while waiting (up to
+the catch-up limit) are taken after the wait. Unpaced, a frame takes one tick, so every machine runs the same frames
+per minute. The first sync that finds the budget used up queues the TURN_DONE. Paced, a frame then waits at most
+`NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message. Outside the turns (the lobby, the loading)
+messages run on arrival and ticks come from the timer.
+
+**Waits for an own message.** An answer comes with the next turn, so a wait lasts the rest of the turn. Inside the
+turns a poll takes no ticks. A wait draws frames instead (cm.c `cm_AwaitSlot`, `cm_AwaitGroup`, `cm_AwaitStep`,
+`cm_AwaitSent`; the frame masks `SV_FRAME_WAIT`, `SV_FRAME_ROUND | SV_FRAME_SYNC`, a scene's `CM_SCENE_FRAME`).
+A loop that polls without drawing a frame would wait forever. The detector stops the game after
+`NR_UNFRAMED_LIMIT` such polls in a row and names the site ("netrec: stopped: ..."); netsim fails the run. A frame's
+own poll is marked (`netrec_FramePoll`) and does not count. The master's day steps wait one turn each
+(main.c `main_DayStep`, `cm_AwaitSent`); the pumps between bursts of sends only send (`cm_PumpSends`).
+
+**Input.** A paced game reads the window's input. Unpaced games, recordings and replays do not (`netrec_InputOff`).
+
+Rules:
+- Shared code runs only at a message point: a message's handler, the minute step (cm.c `cm_ExTime`) or a tick's step.
+- Never poll for an answer inside the turns; draw frames (cm_Await*) or continue in stages when the answer arrives
+  (the `exSlot` pattern, cmscene.c `cm_UpdateParties`).
+
+## Single player: the in-process transport
+
+Single player is a one-player session in the game's process (src/zig/server/solo.zig, session.zig `initSolo`).
+main_GameLoop connects with net.c `net_ConnectSolo` (socket `NET_SOLO_SOCKET`, so `NET_ONLINE()` holds). Sends,
+receives and waits go to `srv_SoloSend` / `srv_SoloRecv` / `srv_SoloWait`. There is no lobby and no socket. Message
+order, holds, turns, the day end and its master, and recording are the same as in a network game.
+
+- **The clock** follows the game's settings. netrec.c reports them before a TURN_DONE when they change
+  (`CMSYS_SOLO_CLOCK`): the game seconds per clock update (sv.c `sv_ClockSeconds`, 0 while the clock stands:
+  `tb_Paused`, a scene, a cutscene, the day end; sv.c `sv_ClockRunning`), `SV_CLOCK_TICKS`, and whether the day
+  ends at 23:00 (not in the tutorial). The session (`Solo`, `soloTurn`) counts ticks at that rate and sends
+  `CMMSG_TIME` when a minute is complete. A paced turn carries the ticks whose wall time has passed (at most
+  `TB_FRAME_TICKS`; a stall beyond `solo_catchup_ms` is dropped); an unpaced turn carries one tick. While the clock
+  stands, turns are idle.
+- The session tells each turn the minute's clock units (`CMSYS_TURN_UNITS`, `CMSYS_TURN_SECONDS`), so a save knows
+  its place in the minute. A loaded game sends its `CMSYS_CLOCK` with `CMSYS_CLOCK_UNITS` and an END_ROUND, and the
+  session resumes there (`Solo.resume_units`).
+- At 23:00 the session sends `CMSYS_DAY_END`. The night block of main_GameLoop stays single player's.
+- Pause, menus and focus loss set `tb_Paused`: no minutes, idle turns go on, messages still run.
+- `GAME_SOLO()` (f3gm.h: no `GAME_NETWORK`) names the rules where single player differs on purpose. A single player
+  game sets `ai_NumPlayers` to 1.
+- A path without a connection remains only for the engine's start (its hello answers itself) and the menus.
+
+## The fixed sim tick
+
+All simulation runs in ticks, the same ticks on every machine. A frame reads input, runs the ticks that are due
+(tb.c `tb_Run`, at most `TB_FRAME_TICKS` = 8) and draws the last tick's state. Per tick: `tb_Tick`, then
+`sv_SimTick`, which steps, in order: the scene objects' root motion (`d3_StepObjects`), the animals (`anm_Update`),
+the scripts (`evt_StepTick`), the characters' walks (`ch_UpdatePositions`, `ch_Update`), the cannon balls
+(`gv_UpdateEffects`) and the fight (`cm_FightTick`). It saves and restores the global query cursors (`GMQUERIES`)
+around this. A frame animates only textures by time.
+
+In a session game, a tick runs its step only inside the turns (`netrec_SimTicks`). Outside them (the lobby, the
+loading) the frames move bodies by their own time and the shared steps stand. The game's tick `tb_GameTicks` counts
+the turns' ticks since the game's start; the save keeps it.
+
+The walks:
+- The characters step in name order, ties broken by creation (`ch_Order`, `ch_Birth`), not by list slot.
+- Random walks draw from a hash of the character's name and the tick (`ch_TickKey`, sv.c `sv_NextTickKey`).
+- A body is placed on the finest terrain mesh everywhere (`CH_GROUND_LOD`), not the camera's level of detail.
+- Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
+- A walk message names its scene by a key (f3init.c `init_SceneKey` / `init_SceneSlot`), not by a slot.
+- A character's room moves by message (sv.c `sv_SendToGroup`: 0x30 and 0x2f), so every machine moves the body.
+- The cutscene's speed factor slows only bodies outside the town.
+
+Positions inside buildings are each machine's display: an interior is loaded only where it is shown. Shared logic
+must never read them. netsum's `pos` covers the town only.
+
+The weather and wind: `CMSYS_WEATHER`'s handler seeds rand() and rolls the day's weather on every machine. Readers
+use `sv_RainLevel`, `sv_SnowLevel`, `sv_HasRain`, `sv_HasSnow`, never the particle emitters. The carts' speed is set
+for every transport in the minute step (he_c.c `he_UpdateCartSpeeds`). The wind moves in the minute step.
+
+The scripts: shared scripts (evt.h `evt_Share`: the construction's Hausbau.esc and Hausbau_2.esc, the bard's
+barde_create.esc and what they start) step in every tick whatever the screen. They are ordered by id, their ids
+count above `EVT_SHARED_IDS` alike on every machine, their clock is `tb_GameTicks` (`evt_Clock`) and each has its
+own generator. All other scripts (interiors, cutscenes, effects, camera) are each machine's display: they step under
+the frame's mask, draw from the presentation generator and move bodies only in interiors and cutscene scenes.
+
+The animals (anm.c) are shared: town only, stepped per tick, with their own generator and step count (`anm_Clock`).
+A network game always uses the highest detail's 32. They are not saved.
+
+Rules:
+- Nothing shared runs per frame or reads frame time, the camera, the shown scene or presentation state.
+- A tick's step runs the same on every machine regardless of how many ticks a frame takes. The jitter run checks
+  this.
+
+## Saves
+
+- `RGXTICK1` at the end of a full save (ls.c `ls_WriteGameTicks` / `ls_ReadGameTicks`): `tb_GameTicks`. Time stamps
+  in saved records count this tick (the reaper's `reaperClock`, the fire's `burnVoiceAt`).
+- `RGXSTAT1` after it, length first (a later version appends, an older reader skips the rest): simrng's state,
+  rand()'s state, `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's
+  streams and `ai_HomeChars`. A save without it loads with simrng seeded 0, the streams unseeded and the homes
+  taken from the netId share.
+- The save format version stays 0x1005a; the original reads up to the routes and ignores the blocks.
+- The upgrade effect's mark (flags13 0xa0 of an object) lives in f3init.c's table (`init_MarkUpgrade`) while the
+  game runs. The save writes it into flags13 as the original did, and a load moves it back out.
+- A load restarts every walk and action, the animals and the scripts. Each machine of a network game loads its own
+  save (`Gamedata\network\<name>[-<SAVETAG>].SAV`).
+
+## The generators
+
+- **simrng** (src/zig/simrng.zig, PCG32): the simulation's shared generator. Single player's seed travels as
+  `CMSYS_GAME_SEED` (SEED= or the clock). A network game starts it at 0 on every machine while the city loads,
+  then takes the host's seed from the mission mode message (cm.c); a loaded game takes the saved state.
+- **The AI's streams** (simrng.zig `AiStreams`, simrng.h `simrng_Ai*`): one PCG32 stream per part (`AI_PART_ROUND`,
+  `AI_PART_CHARS`, `AI_PART_MASTER`), each seeded at its first `ai_SharedBegin` from simrng's state. The state is
+  read, not drawn. Inside a region, rand() and util_Random* draw from the part's stream (rng.c `rng_StreamBegin`).
+- **Scope generators** (rng.c `rng_ScopeBegin`): the animals' (`anm_RngBegin`) and each shared script's, seeded from
+  simrng's state (read, not drawn), so neither simrng nor rand() moves.
+- **The fight's generator** `cm_Random`, seeded with the party's seed (below).
+- **The presentation generator** (`rng_PresState`, `rng_PresRandom`): display scripts, a fight's sounds.
+- **rand()**: each machine's own. A handler that seeds it first (the weather, hire, creation, raise dead, crime)
+  draws alike everywhere. Everything else on rand() (events' active copies, windows, 3D presentation) is local.
+
+Rules: a shared draw never comes from an unseeded rand(). To seed a new generator, read simrng's state instead of
+drawing from it, so the shared sequence does not shift.
+
+## Deterministic math
+
+The float rule: float and double arithmetic in SSE2 (target pentium4), each operation rounded to its type; no
+fast-math, no FP contraction (`-ffp-contract=off`), no x87 arithmetic; rounding functions only from dmath; float to
+int by C's truncation or `dm_lrintf`, never by a rounding mode.
+
+- src/zig/dmath/ (module `dmath`, exported to C as `dm_*` by dmath_c.zig): sin, cos, tan, sinf, cosf, tanf, atan,
+  atan2, acos, log10 (musl's code, copied so a toolchain update cannot change it) and lrintf (round to nearest even,
+  by integer steps).
+- include/dmath.h is included first in every C unit (`-includedmath.h`). It maps those names to `dm_*` and turns the
+  other rounding functions (asin, exp, log, pow, ...) into compile errors. Presentation that wants the runtime's
+  writes the name in parentheses: `(pow)(x, y)` (the gamma ramp, the only one).
+- tools/mathimports.zig checks the linked exe on every `zig build`: an import from `api-ms-win-crt-math-*` other
+  than pow and `__setusermatherr`, or any math.h function from ucrtbase, msvcrt or msvcr*, fails the build.
+- The player commands' rule (src/zig/sim/cmd_rules.zig) forbids `@sin` and similar builtins in cmd/; they use
+  `dmath`.
+
+## Seams
+
+How code that every machine runs keeps one machine's side effects to one machine.
+
+- **A. Notice.** News is a local output, never a message. Shared code shows it with he.c `he_Notice` /
+  `he_NoticeQuickjump` (Zig: `World.notice`). The box appears on the machine of the player it is for, and every
+  machine counts the event id the message would have taken. Code that runs on one machine only uses `he_ShowNews`,
+  which sends.
+- **B. A handler never sends.** A follow-up that every machine can compute is written in place by every machine:
+  the field itself, `gv_Bury`, `amt_ExecuteOfficeMessage`, `sim_MoveBuildingMoney` (Zig `World.moveMoney`). The named
+  gates for what is still one machine's: cm.h `cm_IsIssuer(s)`, he.h `he_IsActive(e)`, `cm_IsDayMaster()`. These
+  gates are the original's split authority, which the plan removes; new code must not use them to decide and send.
+- **C. Event field commands.** Contested event fields change by player commands (`CMSYS_PLAYER_CMD`) with
+  compare-and-set: the first in the server's order wins, a later one is refused alike everywhere. `watch_bind`
+  (cmd/watch_bind.zig, he_c.c `he_DetectAttack`) claims a watch for an attack; `patrol_step` (cmd/patrol_step.zig)
+  carries a watch's posts field by field.
+
+## The home machine and the shared region
+
+include/aishared.h describes the whole mechanism; the code is in src/aishared.c, cm.c and src/zig/aishared.zig.
+
+**The home.** `ai_HomeSlot(c)` is the player index the original's gates give a character: its netId share of the
+players; for a worker, or a master with a job in an owned building, its owner's; for a human, his own index. A
+departed index falls to the first index still playing (aishared.zig `liveSlot`, `ai_LiveSlot`; the departed are
+`ai_HomesLeft`). `ai_IsHome(c)` asks whether this machine is the home. `ai_HomePlayer(c)` is the home's human, for
+code that read the local player. Each index's human is in `ai_HomeChars`, filled at the named character's creation
+and kept by RGXSTAT1.
+
+**The region.** Between `ai_SharedBegin(part)` and `ai_SharedEnd` a part of the AI runs on every machine alike:
+- Draws come from the part's stream.
+- A send is applied in place (cm.c `cm_RunHere`): its handler runs at once as another machine's message (s 0) with
+  the long message's texts in `cm_LongMessage_arr`, the query cursors kept (`gm_SaveQueries`) and the region
+  suspended (the handler draws from the thread's rand() and sends on the wire, as on arrival).
+- Each send takes its slot with its final state (`cm_TakeSlot`). A handler that gives its slot a value keeps it
+  (`cm_KeepValue`: a hired or created character, a bought object) and the region's slot takes it
+  (`cm_SetHereSlot`). A handler that gives a value without `cm_KeepValue` gives none in place.
+- A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole.
+- Event searches walk the records by id (he.c `he_FindOrdered`, `he_FindAfter`) and skip a network game's
+  one-machine events (`he_SeenShared`).
+- A send's class comes from aishared.zig `sendClass`. An event, party or fight message (class c) that is not sent
+  from home, a session message, a group left open and a wait for an answer are refused and traced
+  "ai: shared region: ..."; netsim fails a run on that line.
+
+**Home sends.** Between `cm_HomeBegin(c)` and `cm_HomeEnd`, and by `cm_SendFromHome(c, msg)`, sends go from c's home
+only; on the other machines their slots are done at once. Groups that hold an event go whole from home, so the
+payment and the event stay all-or-nothing. The code around a home send runs on every machine.
+
+The counts: the AI's sends by part and type, those applied in place, and the executed actions, traced hourly and at
+the day end ("ai: sends ...", "ai: actions ...") and printed by netsim.
+
+## The AI: what runs where
+
+Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, `he_RunEvents`, the
+rating, `ai_UpdateNeeds`, `ai_RunMasterEvaluation`, `ai_UpdateCharacters`, then `he_PostErrands`.
+
+- **The character pass** (ai.c `ai_MasterUpdate`, kinds 2 to 5) runs in the `AI_PART_CHARS` region on every machine:
+  the foreman hire, `ai_FindPartner`, `ai_FillNearRing`, `ai_ChooseAction` and `ai_ExecuteAction`. Events, deaths,
+  grave orders and shots it creates go from home. News goes through he_Notice.
+- **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
+  message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
+- **Still one machine's**: the master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`) and the copy of
+  `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`) and he_grave.c
+  `he_GraveyardRunsHere`; the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's host.
+- **AP events**: five events (ransom, pillory, apprenticeship, university, lover) register an AP entry on their
+  active copy only. They send it as `CMSYS_AP_EVENT` (he.h `he_AddApEventShared`), which every machine registers on
+  arrival.
+
+## The errands
+
+The AI's own work orders (include/he_errand.h, src/he_errand.c; the kinds in `he_IsErrandKind`: the job orders,
+repair, trade watch, grave care, training, renovation, upgrades, storage slots, hire) are made on every machine when
+the target is not a human: cm.c `cm_MakeLongMessageEvent` turns flag 1 into 2. The sender's copy is active, the
+others passive. Single player keeps flag 1.
+
+- The active copy runs the handlers. `he_PostErrands` (after the minute's steps) posts every active copy whose
+  clocks, stage or tail changed, so the posts arrive before the next minute's hash.
+- A passive copy runs no handler. What an alloc sets from the message alone (the renovation's `from`) is set on
+  every copy.
+- The end: where the active copy would free the record, it posts `HE_STAGE_ENDED` due now and stops; every copy is
+  freed at its first run after the post. A worker leaving its last job ends it by a post too (`he_ErrandEndDue`).
+- A leave ends the leaver's errands on every machine at once.
+- The members and rank counts, and each worker's `job`, are the active copy's machine's (local in netsum).
+
+## A player who leaves
+
+A connection that closes without its game's own `CMSYS_PLAYER_LEFT` gets one made by the session (session.zig
+`announceLeave`, arg 0 `CMSYS_PLAYER_LEFT_LOST`), relayed in its turn batch. The games take the character from
+`ai_HomeChars` and mark the index in `ai_HomesLeft`, so homes fall to a live machine. A party whose human host left
+ends by the master's message (cmscene.c `cm_EndsParty`).
+
+## Parties and fights
+
+**Parties** (cmscene.c, `G28REC`): a party record is the same on every machine at every message point. It comes by
+message (0x27) and every change goes by message: the master change (0x65), postponements (`CMSYS_PARTY_POSTPONE`),
+the cancel (0x58) and the end (`CMSYS_PARTY_END`, sent by the host's machine while the host plays, else the master's).
+No machine drops or changes a party in place. A cutscene runs on a copy of the record (`cm_RunParty`), and a machine
+that still owes a run when the end arrives runs it from a kept copy. `cm_UpdateParties` runs per frame because it
+starts cutscenes; its shared decisions read only the clock and the records and go out as messages. `done` and
+`window` are each machine's own.
+
+**The fight between machines** (cmfight.c): a fight runs on its members' machines, alike on each.
+- Each member's fight loop sends `CMSYS_FIGHT_READY`; the simulation (`cm_Sim`) starts at the tick after the last
+  human member's, seeds `cm_Random` with the party's seed and counts its own clock.
+- `cm_FightStep` per tick: the computers' orders, the winner check, every member's orders, poison, turning, bombs.
+  Its messages are made on every machine and applied at the step's end (`cm_FightQueue`, `cm_FightFlush`).
+- The player's orders and the pause (`CMSYS_FIGHT_PAUSE`) are messages applied at the turn.
+- The end dialog draws from the fight's generator as the last tick left it (`cm_EndRandom`); its result is sent by
+  one machine. The weapon loss and the start dialog's bribe and escort rolls are still one machine's draws.
+- A fight between two computers' sides gets a computer host and is not fought, as in the original.
+
+## netsum and the desync check
+
+src/netsum.c hashes the state at every minute's message point (cm.c `cm_ExTime`, before the AI) in every game.
+include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and the summary line.
+
+- **In the total**: time, characters, buildings, objects (`obj`, by objId), offices, player records, the global row
+  (id counters, simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes, evidence as a set, history), town
+  positions (`pos`), parties, markets (`mkt`) and the errands (`errand`).
+- **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
+  (only its members have it), the local fields (`loc`: an errand's group, `job`, a character's room, presentation)
+  and rand() (`rnd`).
+- Every game sends the total as `CMSYS_STATE_HASH`. The session (session.zig `Hashes`) compares a minute once every
+  game in it has sent one; a game that left is not waited for. The first minute that differs is traced and told
+  to every game (`CMSYS_DESYNC`), as is the first that agrees again. A game shows it as a chat line
+  (cm.c `cm_DesyncArrived`) and plays on.
+- tools/netsum_diff.zig compares logs and names the first differing field (`zig build netsum-diff -- <log> ...`).
+
+When a part moves to every machine, its fields go into the total so a break shows at its first minute.
+
+## Recording, replay and netsim
+
+- **Recording** (include/netrec.h, NETRECORD; netsim `--record`): every message the game receives and the ticks
+  taken at each sync. A single player recording also holds the profile, city, difficulty and a loaded game's save.
+  netreplay (`zig build netreplay -- netrec-p<k>.rec`) replays it and compares the replay's sends, state hashes
+  included, with the recorded ones. A network game loaded from a save cannot be replayed.
+- **netsim** (tools/netsim.zig, its header documents every option) starts a network game (or `--solo` a single
+  player game) on this PC and checks it: the netsum logs agree, the server dropped no message, no desync was traced
+  or shown, no shared-region or unframed-poll detector line, every test player line's `expect` holds. Unpaced is the
+  default above `--timescale 1`. `--jitter K=SEED` makes a player's frames take 1 to 8 ticks (JITTER=), which
+  exposes simulation that follows the frames. `--frame-sleep K=MS` slows a paced player. `--load NAME` starts from
+  a save (network copies get `SAVETAG=P<k>`); `--drop K=N` ends a player without its leave; `--desync-test K=N`
+  tests the desync check.
+
+## The test player and test setups
+
+The test player (src/zig/testplay.zig documents the script format and every command; src/testplay.c issues them)
+plays a script of commands at game times: `year <y> <hh>:<mm> <COMMAND> <args> expect <outcome>`. netsim's
+`--testplayer K=FILE` gives it to player k. The scripts are tests/testplay/p0.txt, p1.txt (the two-player run) and
+sp.txt (single player). Commands name things by stable identifiers (`<type>.<n>`, the player's n-th building of a
+type). Dialog commands run a dialog's button code, including its waits.
+
+Test setups are player commands (src/zig/sim/cmd/test_setup.zig) that put the game into states a short run cannot
+reach. They apply only when the host started with TESTSETUP (netsim adds it with a test player) and are refused
+`NotTesting` elsewhere. To add one:
+1. test_setup.zig: a value in `What`, a variant in `Setup`, its `encode` / `decode`, its apply and text, and tests.
+2. src/zig/sim/sim_c.zig: an export `pcmd_Test<Name>` that issues it; its declaration in include/pcmd.h.
+3. src/zig/testplay.zig: the verb in the command table and its line in the format's documentation;
+   include/testplay.h: its `TP_` number; src/testplay.c: its cases (the setup dispatch to `tp_Setup` and the call of
+   `pcmd_Test<Name>`).
+4. A script line with its `expect` in tests/testplay/, and the run that shows it applied on every machine.

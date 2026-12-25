@@ -92,7 +92,7 @@ pub fn build(b: *std.Build) void {
     // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
     // translated (game_c.h)
     tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize, tl_macros));
-    // the network game's server, which keeps no game (src/zig/server/, docs/zig-server.md): its own object, the session
+    // the network game's server, which keeps no game (src/zig/server/, docs/lockstep.md): its own object, the session
     // core and its shell on Winsock, without libc or SDL3; the host starts and stops it (include/srv.h), and its frame
     // is the game's message size table (srv_c.zig)
     tl_mod.addObject(b.addObject(.{ .name = "reguildx_server", .root_module = b.createModule(.{
@@ -391,7 +391,7 @@ pub fn build(b: *std.Build) void {
     const sim_test = b.addTest(.{ .name = "sim_test", .filters = test_filters, .root_module = sim_mod });
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
 
-    // The Zig server's tests (src/zig/server/, docs/zig-server.md): its frame and session core, and their
+    // The Zig server's tests (src/zig/server/, docs/lockstep.md): its frame and session core, and their
     // records and defines compared with the C compiler's (layout_test.c), with the C half's flags and macros. As the
     // sim's, on the game's own target.
     const server_test_mod = b.createModule(.{
@@ -454,7 +454,7 @@ fn cFlags(b: *std.Build, debt_warnings: bool) []const []const u8 {
         // includes math.h before anything else does
         "-includedmath.h",
         // the port's: a * b + c rounded twice, never fused, whatever the target's FMA: the same result on every
-        // machine (docs/zig-server.md, Foundations: deterministic math)
+        // machine (docs/lockstep.md, deterministic math)
         "-ffp-contract=off",
         "-includesdl3_time.h", // Win32's clock, sleeps and multimedia timer on SDL3
         "-includesdl3_thread.h", // Win32's threads and critical sections on SDL3

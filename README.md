@@ -16,7 +16,7 @@ rights, nothing outside the repository; the install is only read).
 ## Build
 
 ```bat
-.toolchain\zig\zig build                          :: zig-out/bin/reguildx.exe (its network server: docs/zig-server.md)
+.toolchain\zig\zig build                          :: zig-out/bin/reguildx.exe (docs/lockstep.md, docs/zig-server.md)
 .toolchain\zig\zig build run -- DIRECTWINDOW      :: stage into zig-out/run and start windowed
 .toolchain\zig\zig build test                     :: unit tests
 .toolchain\zig\zig build netsim -- --minutes 600  :: a 2-player network game on this PC, logs compared

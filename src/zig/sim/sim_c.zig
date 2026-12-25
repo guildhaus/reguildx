@@ -301,7 +301,7 @@ export fn pcmd_TestBuildingLevel(bld: ?*boundary.CBuilding, level: c_int) callco
 }
 
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
-/// from there (docs/zig-server.md, seam B): from the building's objects to the inventory of the character `to` (an
+/// from there (docs/lockstep.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.
 export fn sim_MoveBuildingMoney(bld: ?*boundary.CBuilding, to: c_int, amount: c_int) callconv(.c) c_int {
     const w = world.World.game();

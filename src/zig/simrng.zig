@@ -107,7 +107,7 @@ pub const Sim = struct {
 /// rand()'s range: RAND_MAX of the C runtime is 0x7fff
 const rand_bits = 15;
 
-/// The AI's streams (docs/zig-server.md, phase 3, the tools): a part of the AI that runs on every machine draws from
+/// The AI's streams (docs/lockstep.md, the generators): a part of the AI that runs on every machine draws from
 /// its stream (rand(), util_Random and util_RandomF inside ai_SharedBegin's region, src/rng.c), not from the
 /// machine's own rand(). One per part (include/aishared.h AI_PART_*). A stream is seeded at its first use from the
 /// simulation generator's state, read and not drawn (as the animals', anm.c), so that every machine seeds it alike

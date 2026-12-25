@@ -1,5 +1,5 @@
-/* The tools of phase 3, the AI on every machine: see include/aishared.h. The port's own (docs/zig-server.md, "The
-   tools (step 3.0, before 3a)"). The in-place sends of a shared region are cm.c's (cm_QueueSend), the rules
+/* The home machine and the shared region: see include/aishared.h. The port's own (docs/lockstep.md, the shared
+   region). The in-place sends of a shared region are cm.c's (cm_QueueSend), the rules
    src/zig/aishared.zig's. */
 #include <stdio.h>
 #include <string.h>

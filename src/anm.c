@@ -20,7 +20,7 @@
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-/* the port's: the animals are every machine's in a network game (docs/zig-server.md, the fixed sim tick, step 4b):
+/* the port's: the animals are every machine's in a network game (docs/lockstep.md, the fixed sim tick):
    the town's walks step around them. They step per tick (sv_SimTick), draw from a generator of their own, seeded
    alike on every machine, and age by the count of their steps, not by d3_Time, which each machine's own timer moves
    in the lobby and the loading. Not saved: a game's start or load begins without animals on every machine. */

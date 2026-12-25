@@ -59,7 +59,7 @@
 //!
 //! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place and its executed
 //! actions by id are printed from its trace's last counts; a line of the shared regions' detector ("ai: shared
-//! region: ", docs/zig-server.md phase 3's tools) fails the run (reportAi).
+//! region: ", docs/lockstep.md, the shared region) fails the run (reportAi).
 //!
 //! Each game's polls without a frame inside the turns (a loop that waits for its own message without drawing, the
 //! detector of include/netrec.h) are printed from its trace's last count; a game the detector stopped (such a loop
@@ -75,7 +75,7 @@
 //! to the display's refresh). --nodraw L sets the drawing's level (0 draws every frame). The wall time and the game
 //! minutes per real minute are printed at the end. The default is 20; --timescale 1 plays at normal speed, drawn.
 //!
-//! The games run in LOCKSTEP, every game's clock (docs/zig-server.md): the server sends the next turn once every
+//! The games run in LOCKSTEP, every game's clock (docs/lockstep.md): the server sends the next turn once every
 //! game has used the last one's ticks. Paced, as played, also not before the minute's wall time; unpaced
 //! (UNPACED, the default above --timescale 1; --pace / --no-pace) a frame takes one tick, so the minutes come as fast
 //! as the slowest game runs them and have the same frames whatever the PC's speed, and the games take no input. The
@@ -772,7 +772,7 @@ const ai_region_lines_max = 10;
 
 /// Each game's AI: its sends by part and message type, those applied in place in a shared region and its executed
 /// actions by id, the last count its trace has (written with the frames', src/netrec.c); then the detector of the
-/// shared regions (docs/zig-server.md, phase 3's tools: a class c send, a session message, a group left open or too
+/// shared regions (docs/lockstep.md, the shared region: a class c send, a session message, a group left open or too
 /// long, a wait for an answer inside a region). 1 when a game's detector traced a line, else 0.
 fn reportAi(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
     var code: u8 = 0;

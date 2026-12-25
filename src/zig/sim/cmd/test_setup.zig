@@ -1,6 +1,6 @@
 //! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION): they
 //! put the issuing player into the preconditions of the dialogs whose waits for an own message the test player runs
-//! (docs/zig-server.md, the fixed sim tick), or the game into states the start game cannot reach, on every machine at
+//! (docs/lockstep.md, the fixed sim tick), or the game into states the start game cannot reach, on every machine at
 //! the same message, as every command. No window issues them, only testplay.c. Refused unless the game runs with its
 //! setups on (World.testSetups: the game flag of TESTSETUP on the host's command line, which the session hands to
 //! every machine, so that all apply or all refuse).

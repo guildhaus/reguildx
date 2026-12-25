@@ -1,7 +1,7 @@
 /* The port's deterministic math (src/zig/dmath/dmath.zig): every C unit of the game includes this first (build.zig's
    C flags, -include), so that its sin, cos, ... are code compiled into the exe and give the same bits on every
    machine of a network game. Windows' C runtime, a DLL, need not: it picks its code by the CPU and changes with the
-   Windows version (docs/zig-server.md, Foundations: deterministic math).
+   Windows version (docs/lockstep.md, deterministic math).
    - Mapped to dm_*: the rounding functions the game calls (sin, cos, atan2, acos, log10) and their kin that
      dmath.zig has (tan, atan, sinf, cosf, tanf); and lrintf, whose result depends on the rounding mode.
    - The C runtime's: the exact functions (sqrt, fabs, fmod, floor, ceil, trunc, round, modf, frexp, ldexp), whose

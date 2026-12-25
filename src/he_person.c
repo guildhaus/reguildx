@@ -1643,7 +1643,7 @@ void he_RunRandomMessage(AIJOB *e) {
    other than the target and the start and not of type 0x47, within 950 of the target's object are collected, and
    up to four of them in a random order (gm_Shuffled) become its way (patrolWay, else -1); prints the
    "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0. The port's
-   (seam C, docs/zig-server.md): the start, the end, the step, the round and the free patrolWait are written on every
+   (seam C, docs/lockstep.md): the start, the end, the step, the round and the free patrolWait are written on every
    copy, the way, drawn from this machine's generator, posted by the active one as a patrol step (pcmd_PatrolStep), so
    that no whole record's post overwrites a claim of the watch (watch_bind) */
 void he_AllocPatrol(AIJOB *e) {
@@ -1713,7 +1713,7 @@ static void he_PostPatrol(AIJOB *e, int stage, int mins, int drop, int more, int
    turns home -> 1; stage 1 sends them to the start building's object 0x146 and pays the event's character for
    each guard 3 .. 6 rolls of random(v * (v + 1)) + 2v, v = skills[2] / 42 + 1 (gm_PlayerFactor of the sum: the news
    0x1a6a and cm_SendMoveGoods; "GOTO_START: %i") -> -1, the end; a building not found ends it as well.
-   The port's (seam C, docs/zig-server.md): the active copy changes nothing in place: each post is a patrol step
+   The port's (seam C, docs/lockstep.md): the active copy changes nothing in place: each post is a patrol step
    (pcmd_PatrolStep, he_PostPatrol) that applies only while patrolWait is still the one the run saw, so that it never
    wipes a claim (watch_bind), and the run waits while its last post is on its way. A watch at stage -2 is freed on
    every copy in the same run, also bound or without guards, where the original's active copy went on alone */
@@ -3292,7 +3292,7 @@ void he_RunOffspring(AIJOB *e) {
 /* 0x5493a0, the alloc handler of the trial event (type 0x5e, the run handler 0x549430): it looks for another
    running 0x5e event of its player (he_FindEvent (2, 0, 0x5e, 2, chr), skipping itself); none: the event starts
    in state 0 with unkb8 cleared and is posted, else it ends at the clock now (posted as failed). The port's: no post
-   (docs/zig-server.md, seam B): the event is on every machine (message flags 0x12) and this handler runs on each, so
+   (docs/lockstep.md, seam B): the event is on every machine (message flags 0x12) and this handler runs on each, so
    each sets the stage the post would have (cm_ExSetHE: the stage, the times and the block as this copy has them).
    Every machine posted it in the original, and a late copy could set a running trial back to stage 0 and 0 rounds;
    the end now frees the event at the next minute on every machine, not once its post came back */

@@ -1,4 +1,4 @@
-//! The server's wire records and the message size table, for the Zig server (docs/zig-server.md). Each record is
+//! The server's wire records and the message size table, for the Zig server (docs/lockstep.md). Each record is
 //! its C original byte for byte (include/cm_types.h, ls_types.h, ai_types.h; layout_test.zig compares them with the
 //! C compiler's), each constant the C define of the same name: `Type` the CMMSG_*, `Sys` the CMSYS_*, `Lobby` the
 //! CMLOBBY_*, `net` the CM_NET_*, the rest named after their define without its CM_ / SRV_ prefix.
@@ -7,7 +7,7 @@
 //! type and the size first (`Msg.size_head_len`, net.c net_Recv, the C server's srv_RecvPacket).
 //!
 //! The size table is also the game's: its cm_MessageSize, with which the players size every message they send, is
-//! `messageSize` (srv_c.zig; docs/zig-server.md, decision 5). The original's two copies disagreed on one type: the
+//! `messageSize` (srv_c.zig; docs/lockstep.md, the server). The original's two copies disagreed on one type: the
 //! server.dll's gave `chr_set_pos` 0x34, the game's 0x30. No machine sends that type, and its handler reads 0x20
 //! bytes (cm_ExChrSetPos, CMPOSMSG), so the senders' 0x30 is the table's.
 

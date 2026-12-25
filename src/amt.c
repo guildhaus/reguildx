@@ -464,7 +464,7 @@ int amt_SendOfficeMessage(unsigned char a, AICHAR *b, AICHAR *c, int d,
   return cm_SendOfficeRecord(&m);
 }
 /* the port's: amt_SendOfficeMessage's message executed in place by code that every machine runs alike, where the
-   original sent it (docs/zig-server.md, seam B); -1 as amt_SendOfficeMessage's, else amt_ExecuteOfficeMessage's */
+   original sent it (docs/lockstep.md, seam B); -1 as amt_SendOfficeMessage's, else amt_ExecuteOfficeMessage's */
 
 static int amt_ApplyOfficeMessage(unsigned char a, AICHAR *b, AICHAR *c, int d, unsigned char e) {
   AMTMSG m;
@@ -2148,7 +2148,7 @@ void amt_ElectKind22(void) {
    free plot (ai_FindBauplaetze, a random one, else the first; none: "amt_calc_zuenfte(): could not find a free place...") with the build message 0xd
    (cm_SendLongMessage). The name is the function's own error string at 0x60f11c. The port's: inPlace for code that
    every machine runs alike (amt_RecalcTownOffices): the office is set and the news shown in place, and only the day's
-   master sends the town building, whose plot needs its scene and a local draw (docs/zig-server.md, seam B) */
+   master sends the town building, whose plot needs its scene and a local draw (docs/lockstep.md, seam B) */
 
 static void amt_FillTownOffice(unsigned int kind, int inPlace) {
   AMTREC a;

@@ -559,7 +559,7 @@ int he_ShowNews(int pid, int from, char *text, int tflags, int news,
     return -1;
   return cm_SendLongMessageText(&msg, n, buf);
 }
-/* the port's: he_ShowNews as a local output (docs/zig-server.md, seam A). The original's message made the box on the
+/* the port's: he_ShowNews as a local output (docs/lockstep.md, seam A). The original's message made the box on the
    machine of `pid` only, so code that runs on every machine (a message handler, the minute step) sent one per machine
    and its player saw as many; he_Notice is called on every machine alike and makes the box where `pid` plays, as the
    message would have (cm_MakeNoticeEvent), and counts the message's event id on every machine. Where he_ShowNews
@@ -633,8 +633,8 @@ void he_MessageBoxQuickjump(int pid, int from, char *text, int tflags, int news,
   n = he_QuickjumpMessage(&msg, buf, pid, from, text, tflags, news, obj, obj2, jump, text2);
   cm_SendLongMessageText(&msg, n, buf);
 }
-/* the port's: he_MessageBoxQuickjump as a local output, as he_Notice is he_ShowNews' (docs/zig-server.md, phase 3's
-   tools): called on every machine alike, the box with its jump where `pid` plays, the event id counted everywhere.
+/* the port's: he_MessageBoxQuickjump as a local output, as he_Notice is he_ShowNews' (docs/lockstep.md, seam A):
+   called on every machine alike, the box with its jump where `pid` plays, the event id counted everywhere.
    Where the message would not be sent (`pid` no character, cm_SendLongMessageText) it counts nothing: -1, else 0 */
 int he_NoticeQuickjump(int pid, int from, char *text, int tflags, int news, int obj, int obj2, char *jump,
                        char *text2) {
@@ -766,7 +766,7 @@ void he_FreeEvent(AIJOB *ev) {
   }
 }
 
-/* the port's (docs/zig-server.md, phase 3c): a shared region's searches (aishared.h). Each machine makes its
+/* the port's (docs/lockstep.md, the shared region): a shared region's searches (aishared.h). Each machine makes its
    one-machine events in its own record slots, so the slots' order differs between the machines, and a network game's
    one-machine event (HE_OPT_ONE_MACHINE) exists on one of them only; a part that runs on every machine walks the
    records by their event id, which is the same everywhere, and does not see such an event */

@@ -1,5 +1,5 @@
-//! The server's session core (docs/zig-server.md, step 2): the rules of the server's thread (the C server's
-//! server_main.c and lb.c, deleted in step 5) without sockets or clock reads. The shell (step 3) feeds it events
+//! The server's session core (docs/lockstep.md, the server): the rules of the server's thread (the C server's
+//! server_main.c and lb.c, deleted) without sockets or clock reads. The shell (shell.zig) feeds it events
 //! and carries out its outputs:
 //!
 //!   events   `acceptSlot` / `connect` (a connection accepted), `receive` (a whole message, as `frame.wireLength`
@@ -29,9 +29,9 @@
 //!              come after this step's sync and time in the send queues, as in the C, where srv_Exec's queue
 //!              entries are sent in the next iteration after its barrier and tick. The port's LOCKSTEP ticks at the
 //!              step's end instead, a turn or a minute once every connection's TURN_DONE is relayed
-//!              (docs/zig-server.md)
+//!              (docs/lockstep.md)
 //!
-//! Single player (`initSolo`, the port's: docs/zig-server.md, the in-process transport) is a session of one
+//! Single player (`initSolo`, the port's: docs/lockstep.md, the in-process transport) is a session of one
 //! connection that the game's own thread drives (solo.zig): no lobby, its own clock rules (`Solo`).
 //!
 //! Where it deliberately differs from the C:
@@ -145,7 +145,7 @@ pub const Flags = packed struct(u32) {
     }
 };
 
-/// How the clock goes, the port's LOCKSTEP (docs/zig-server.md): a turn once every connection has acknowledged the
+/// How the clock goes, the port's LOCKSTEP (docs/lockstep.md): a turn once every connection has acknowledged the
 /// last one; paced (not the port's UNPACED) also not before its wall time (its ticks' share of the speed tick, over
 /// timescale, the port's TIMESCALE: 1 real time) has passed
 pub const Pace = struct {
@@ -161,7 +161,7 @@ pub const Close = struct {
     flush: bool,
 };
 
-/// The port's LOCKSTEP: the minute's turns, the points where the games run the inputs (docs/zig-server.md)
+/// The port's LOCKSTEP: the minute's turns, the points where the games run the inputs (docs/lockstep.md)
 const Minute = struct {
     /// the shell's ms its first turn was due
     start: u64 = 0,
@@ -195,7 +195,7 @@ const Minute = struct {
     }
 };
 
-/// The port's single player on the session core (docs/zig-server.md, the in-process transport): one connection,
+/// The port's single player on the session core (docs/lockstep.md, the in-process transport): one connection,
 /// in the game's process (solo.zig). Where its rules differ from a network game's:
 /// - No lobby, upload or fan-out: the hello's answer is followed by the start flags (host, master, started) and the
 ///   net player 0, and the game runs.
@@ -309,7 +309,7 @@ fn clearQueue(q: anytype) void {
     q.len = 0;
 }
 
-/// The port's desync check (docs/zig-server.md, hardening): every game sends its state hash of each minute
+/// The port's desync check (docs/lockstep.md): every game sends its state hash of each minute
 /// (CMSYS_STATE_HASH, netsum's total), the session compares a minute's once every game's is in. The hashes of a
 /// minute come before the sender's TURN_DONE of the minute's first turn, so in a network game a minute is judged
 /// before the next minute starts; a single player's has nothing to differ from.
@@ -718,7 +718,7 @@ pub const Session = struct {
     }
 
     /// The port's LOCKSTEP while the clock stands (the start, the day end): a turn of ticks without a minute, so
-    /// that every machine moves the same ticks there too (docs/zig-server.md, the fixed sim tick, step 5b). The
+    /// that every machine moves the same ticks there too (docs/lockstep.md, the fixed sim tick). The
     /// first comes once every game has its town (its first TURN_DONE): the loading lies outside the turns.
     fn idleTurn(s: *Session, now: u64) Allocator.Error!void {
         for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;

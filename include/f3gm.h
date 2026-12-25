@@ -321,7 +321,7 @@ extern int ai_GameFlags;                                /* 0x6f23f8 */ /* GAME_*
 #define GAME_HOST 0x10     /* the host of a network game: it starts the server */
 #define GAME_NETSAVED 0x40 /* a saved network game (the host's or a joined one) */
 #define GAME_TUTORIAL 0x80 /* the tutorial: the building windows' buttons are off */
-/* the port's: a single player game, on its in-process session (docs/zig-server.md, the in-process transport). Its
+/* the port's: a single player game, on its in-process session (docs/lockstep.md, the in-process transport). Its
    rules apart from a network game's: this machine runs every character, its clock is its own (the pause, the speed,
    the night), its saves are local. Also true with no game at all (the menus: ai_GameFlags 0) */
 #define GAME_SOLO() ((ai_GameFlags & GAME_NETWORK) == 0)

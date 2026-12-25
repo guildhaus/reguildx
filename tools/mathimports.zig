@@ -1,4 +1,4 @@
-//! The deterministic math's check on the linked exe (docs/zig-server.md, Foundations): `mathimports <exe>` reads the
+//! The deterministic math's check on the linked exe (docs/lockstep.md): `mathimports <exe>` reads the
 //! exe's import table and fails (exit 1) on an import of the C runtime's math other than the allowed ones. Its math
 //! (ucrtbase.dll behind `api-ms-win-crt-math`) picks its code by the CPU at run time, so a simulation that called it
 //! could compute otherwise on another PC; the game's rounding functions come from dmath (include/dmath.h). The check
@@ -170,8 +170,8 @@ pub fn main(init: std.process.Init) !void {
     var bad: usize = 0;
     for (list) |imp| if (forbidden(imp)) {
         if (bad == 0) try out.print("mathimports: {s} imports the C runtime's math, which differs between CPUs; " ++
-            "the game's rounding functions come from dmath (include/dmath.h, src/zig/dmath/, docs/zig-server.md " ++
-            "Foundations):\n", .{args[1]});
+            "the game's rounding functions come from dmath (include/dmath.h, src/zig/dmath/, docs/lockstep.md, " ++
+            "deterministic math):\n", .{args[1]});
         try out.print("  {s} from {s}\n", .{ imp.name, imp.dll });
         bad += 1;
     };

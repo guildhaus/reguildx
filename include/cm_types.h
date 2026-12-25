@@ -980,7 +980,7 @@ typedef struct
 #define CMSYS_TURN_SECONDS 4
 #define CMSYS_TURN_IDLE 0       /* CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while
                                    the server's clock stands */
-/* the port's single player on the in-process session (docs/zig-server.md, the in-process transport), to the server,
+/* the port's single player on the in-process session (docs/lockstep.md, the in-process transport), to the server,
    which takes it and relays none: its clock as the game runs it, sent when it changes (netrec.c) */
 #define CMSYS_SOLO_CLOCK 0x44
 #define CMSYS_SOLO_CLOCK_SECONDS 0      /* the game seconds a clock update adds (sv_ClockSeconds), 0: it stands */
@@ -999,7 +999,7 @@ typedef struct
 /* the port's: the single player's pause key in a fight (DIK_SPACE), arg[CMSYS_PARTY_ID]: the fight's simulation stops
    and goes on at a turn, as in a replay (cm_FightLoop) */
 #define CMSYS_FIGHT_PAUSE 0x48
-/* the port's desync check (docs/zig-server.md, hardening): every game's hash of its state at a minute's message point
+/* the port's desync check (docs/lockstep.md): every game's hash of its state at a minute's message point
    (netsum.h's total), to the server, which takes it and relays none; the session compares the players' hashes of a
    minute (src/zig/server/session.zig) */
 #define CMSYS_STATE_HASH 0x49

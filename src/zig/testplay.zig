@@ -77,7 +77,7 @@
 //!                                  window's rows); a building without a salon: its first object, which is no salon
 //!
 //! The dialogs' commands run the code of a dialog's button, which waits for the answer to its own message (the waits
-//! of docs/zig-server.md's fixed sim tick); they are issued at the next frame of the game screen with no window
+//! of docs/lockstep.md's fixed sim tick); they are issued at the next frame of the game screen with no window
 //! open, as a click is (one due in the same minute waits for them), and the line `testplayer: answered "<line>":
 //! <done|refused>` follows once the waits are over:
 //!

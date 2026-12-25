@@ -1221,7 +1221,7 @@ int cm_SaveAcks[8][2];   /* 0x76fa20 */
     cm_LoadBuf = 0;                                                            \
     return 0;                                                                  \
   } /* a late reader failed: the file closed, the load buffer freed */
-/* the port's block at the end of a full save (docs/zig-server.md, the fixed sim tick, step 8): a tag and the game's
+/* the port's block at the end of a full save (docs/lockstep.md, the fixed sim tick): a tag and the game's
    tick (tb_GameTicks), which the stamps in the saved records count (the reaper's flight, he_person.c; the fire's
    voice, he_c.c). The original and the port's earlier versions stop reading before it, and their saves end without
    it */
@@ -1252,7 +1252,7 @@ static void ls_ReadGameTicks(VFSFILE *h) {
       j->burnVoiceAt = 0;
   }
 }
-/* the port's block after the tick (docs/zig-server.md, Foundations): the generators and single player's place in the
+/* the port's block after the tick (docs/lockstep.md, saves): the generators and single player's place in the
    minute, so that a loaded game draws on as the saved one did, from the tick it was saved at. Its length comes first:
    a later version appends, an older reader skips what it does not know. Not in it: the presentation's generator
    (rng_PresRand, this machine's view), the shared scripts' generators (evt.c: the scripts are not saved, they start

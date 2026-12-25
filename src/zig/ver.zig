@@ -1,4 +1,4 @@
-//! The port's version check (include/ver.h, docs/zig-server.md, hardening): a hash of the build, the running exe's
+//! The port's version check (include/ver.h, docs/lockstep.md): a hash of the build, the running exe's
 //! bytes, and one of the game data the simulation reads, which every game's hello carries; the session refuses a
 //! game whose hashes differ from the host's. Two machines that run other code or read other tables would compute
 //! apart from the first minute on.

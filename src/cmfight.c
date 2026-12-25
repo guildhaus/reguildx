@@ -4402,7 +4402,7 @@ static void cm_FightStep(void) {
   cm_UpdateBombs();
   cm_UpdateGrenades();
 }
-/* the port's (the fixed sim tick, the fight between machines, docs/zig-server.md): the fight's simulation in the
+/* the port's (the fight between machines, docs/lockstep.md): the fight's simulation in the
    tick's step (sv_SimTick). The original ran it in the fight loop's frames, the orders and the winner on the fight
    owner's machine, which sent their effects, and the blows' damage on each machine by its own draws: the members saw
    other fights, and the health that left the fight was the owner's at its frame. Here every machine of the fight

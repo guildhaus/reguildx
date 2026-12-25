@@ -1893,7 +1893,7 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
    the building's object, else the object itself) is within 750.0 of the model's body and the model is idle (no
    queued action); or when the model's group is the building's id. The port's: the distance only in the town, as
    sv_IsCartAtDoor: a model inside a building stands in that building's own coordinates, and its place there is
-   each machine's display (docs/zig-server.md, the fixed sim tick, step 4) */
+   each machine's display (docs/lockstep.md, the fixed sim tick) */
 
 int sv_IsAtDoor(AICHAR *g, AIBLD *o) {
   CHARACTER *dst;
@@ -5028,7 +5028,7 @@ void sv_RunFramesUntilStopped(int id) {
    The job is announced (cm_SendExSetHE) afterwards, with the guards taken out of its patrol (patrolGuards) in the
    message only: the original took them out of the record first, where the owner's patrol (he_RunPatrol) and the
    watch's search (he_DetectAttack) read them before the others' records changed. The port's (seam C,
-   docs/zig-server.md): of a patrol only the guards taken out are posted, as a patrol step (pcmd_PatrolStep), since
+   docs/lockstep.md): of a patrol only the guards taken out are posted, as a patrol step (pcmd_PatrolStep), since
    the whole record's post could wipe a claim of the watch (watch_bind) */
 void sv_SendSelectedToBuilding(void) {
   AIJOB *job;
@@ -7548,13 +7548,13 @@ void sv_ResetTickKey(void) {
   sv_TickKeyStart = 0;
 }
 
-/* the fixed sim tick (docs/zig-server.md): one tick's step. Step 3: the root motion of every scene's objects and
-   the characters' actions, which the original ran once per frame by the frame's time and only while the screen
-   drew the world (d3_Animate). Step 4b: the animals, which the original stepped in the game screen's frames
+/* the fixed sim tick (docs/lockstep.md): one tick's step. The root motion of every scene's objects and the
+   characters' actions, which the original ran once per frame by the frame's time and only while the screen drew
+   the world (d3_Animate). The animals, which the original stepped in the game screen's frames
    (sv_HandleRightClick): in a round (ai_GameState), in a LOCKSTEP game in every step of the turns, as each machine
-   enters and leaves the game screen at its own frame there. Step 5: the scripts (evt_StepAll in the frames of a
+   enters and leaves the game screen at its own frame there. The scripts (evt_StepAll in the frames of a
    screen with mask 0x200), between the animals and the characters as there: the shared ones whatever the screen,
-   the others under the frame's mask as before (evt.h evt_Share). Step 6: the cannon balls (gv_UpdateEffects, after
+   the others under the frame's mask as before (evt.h evt_Share). The cannon balls (gv_UpdateEffects, after
    the characters as in the TL's frame), gated as the animals, and the fight's simulation (cm_FightTick), after the
    characters as the fight loop's frame after sv_RunFrame */
 int sv_SimTick(void) {

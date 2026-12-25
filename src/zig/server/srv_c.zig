@@ -1,6 +1,6 @@
-//! The server's exports for the game, the root of the game's server object (build.zig; docs/zig-server.md, decision
-//! 1 (b)): srv_Start and srv_Stop (include/srv.h), with which the network host runs the server as a thread of its
-//! own process (main.c), and the one message size table (decision 5): cm_MessageSize and the game speeds
+//! The server's exports for the game, the root of the game's server object (build.zig; docs/lockstep.md, the
+//! server): srv_Start and srv_Stop (include/srv.h), with which the network host runs the server as a thread of its
+//! own process (main.c), and the one message size table: cm_MessageSize and the game speeds
 //! (include/cm.h) are frame.zig's, so that the game and the server cannot disagree about a message's size.
 //!
 //! Where it differs from the original's server.dll (its Init / Exit, which the game loaded by LoadLibraryA from

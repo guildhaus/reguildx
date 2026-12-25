@@ -12,7 +12,7 @@
 # the setup ROOM builds one (TESTSETUP, below), then the music room the musicians need; a room is built once, 25 is
 # none of a home's. 6 is no pick, two kept (-1) are no command; the joinery has no salon, so its FEAST names its first
 # object. No feast is planned, which would refuse the picks (its refusal is covered by the unit tests).
-# The dialogs' commands (docs/zig-server.md, the fixed sim tick): the joinery's store has its first slot row below the
+# The dialogs' commands (docs/lockstep.md, the fixed sim tick): the joinery's store has its first slot row below the
 # type's limit (3 of 4), its second at it (2 of 2) and a capacity of 1 of 3: one slot of the first row is bought, then
 # none, the order bringing it to the limit; the capacity's upgrade is bought once, not while it runs (from 15:10:
 # player 0's FIGHT runs from 08:05, its scene up to some five hours of the clock, whose frames hold the dialogs back).

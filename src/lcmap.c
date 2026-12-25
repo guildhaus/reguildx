@@ -1544,7 +1544,7 @@ void ai_ShowCharacterNews(AICHAR *cRec, char *text) {
 /* 0x5a9170, tells a player character about another character (74 B): for a kind 6 / 7 character the text 0x20c6
    with the other character's id, shown to its netId (event 0x5fa, the second text "_NACHRICHTEN_HS_46"); called by
    cm_ExAddStraftat with the culprit and the character to tell. The port's: a he_Notice, the handler runs it on
-   every machine, where its issuer sent the news (docs/zig-server.md, seams A and B) */
+   every machine, where its issuer sent the news (docs/lockstep.md, seams A and B) */
 
 void ai_NotifyPlayerOfChar(AICHAR *cRec, AICHAR *pRec) {
   AICHAR *c;

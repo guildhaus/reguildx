@@ -1,4 +1,4 @@
-# the test player of an unattended single player game (docs/zig-server.md, the fixed sim tick, step 7), from the
+# the test player of an unattended single player game (docs/lockstep.md, the fixed sim tick), from the
 # repository: zig build netsim -- --solo --testplayer 0=../../tests/testplay/sp.txt (add --record for a recording
 # that zig build netreplay -- netrec-p0.rec replays). --solo --load QUICKSAVE then loads the quicksave of 10:00
 # (Resources/gamedata/saves/QUICKSAVE.SAV of the run directory), whose later lines need a script of their own: a

@@ -92,7 +92,7 @@ int pcmd_SetMasterBudget(struct AIBLD *bld, int budget);
    none */
 int pcmd_TownBuyout(struct AIBLD *bld);
 
-/* the watch's claim of an attack (seam C, docs/zig-server.md; he_c.c he_DetectAttack, issued by the machine
+/* the watch's claim of an attack (seam C, docs/lockstep.md; he_c.c he_DetectAttack, issued by the machine
    holding the attack event): binds the watch (a patrol event HE_STREIFE not of the character attacker, a netId, and
    with a guard) to the attack event attack while its patrolWait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
    first claim in the server's order wins, a later one is refused on every machine; the send slot, -1: none */
@@ -124,7 +124,7 @@ int pcmd_TestOffice(int kind);
 int pcmd_TestHomeRoom(int room);
 int pcmd_TestBuildingLevel(struct AIBLD *bld, int level);
 
-/* not a command, the money seam for C that every machine runs alike (docs/zig-server.md, seam B): World.moveMoney
+/* not a command, the money seam for C that every machine runs alike (docs/lockstep.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the
    objects of bld to the inventory of the character to (an index of ai_Chars); 0 moved, -1 refused (nothing changed:
    no such holder, too little money, the object table full) */

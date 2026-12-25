@@ -1,4 +1,4 @@
-/* The tools of phase 3, the AI on every machine (docs/zig-server.md, "The tools (step 3.0, before 3a)"), the port's:
+/* The AI on every machine (docs/lockstep.md, the home machine and the shared region), the port's:
    src/aishared.c, the in-place sends in src/cm.c, the rules in src/zig/aishared.zig.
 
    The home machine. A character's home is the player index the original's gates give it (its master's gate
@@ -16,9 +16,8 @@
 
    The counts. The AI's sends by part and type, those applied in place, and its executed actions by id, traced as
    "ai: sends ..." / "ai: actions ..." once a game hour and at the day end when they changed (netrec.c), which
-   tools/netsim.zig prints per player. The round's part runs in a region since step 3b (main.c main_RundenBeginn,
-   main_EndRound's renovations), the character pass's choice of an action since step 3c (ai.c ai_MasterUpdate), and
-   its execute since phase 3d.
+   tools/netsim.zig prints per player. The round's part runs in a region (main.c main_RundenBeginn, main_EndRound's
+   renovations), and so does the character pass's choice of an action and its execute (ai.c ai_MasterUpdate).
 
    A region's event searches walk the records by their id and leave out a network game's one-machine events
    (he.h he_FindOrdered, he_SeenShared); a handler run in place gives its slot the value it would give an echo's

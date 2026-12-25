@@ -127,7 +127,7 @@ extern char he_OptsPathArr
 #define HE_PATROL_SET_ROUND 0x8
 #define HE_PATROL_SET_WAY 0x10
 #define HE_PATROL_SET_RELEASE 0x20 /* patrolWait back to HE_WATCH_FREE */
-/* the port's gate of seam B (docs/zig-server.md): every machine runs a shared event's alloc and run handlers, so a
+/* the port's gate of seam B (docs/lockstep.md): every machine runs a shared event's alloc and run handlers, so a
    follow-up that needs local state is sent by the active copy alone */
 #define he_IsActive(e) (((e)->opts & HE_OPT_ACTIVE) != 0)
 int he_ShowNews(int pid, int from, char *text, int tflags, int news,

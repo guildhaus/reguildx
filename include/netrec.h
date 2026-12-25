@@ -38,7 +38,7 @@
    buttons, the cursor) is left out from then on (netrec_InputOff): a background window's cursor would otherwise
    steer the hover picks, and a replay has no input.
 
-   A single player game (the in-process session, docs/zig-server.md) is recorded as a network client is: its game
+   A single player game (the in-process session, docs/lockstep.md) is recorded as a network client is: its game
    takes the session's messages. What its start takes from outside goes with them: a new game's seed is a message
    (CMSYS_GAME_SEED, from netrec_Clock); the player's profile, the city and the difficulty, which the menus or the
    command line set before the connection, and a loaded game's save are in the header (netrec_SoloStart).
@@ -92,7 +92,7 @@ void netrec_Sent(const void *msg);
    game, the timer only counts them: tb.c), TB_FRAME_TICKS at most, and runs their simulation steps with those a
    poll owes (tb_Run) */
 void netrec_Pump(void);
-/* The port's LOCKSTEP (docs/zig-server.md), every game's clock (single player's on its in-process session): the
+/* The port's LOCKSTEP (docs/lockstep.md), every game's clock (single player's on its in-process session): the
    time base runs on the game's thread from the connection on, as in a record, and inside the server's turns (from
    netrec_EnterTurns, the town loaded, on) the game's time is a budget of ticks: each minute's ticks (as many as the
    wall clock gives it at the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks), and while the
@@ -120,7 +120,7 @@ void netrec_EnterTurns(void);
    (the engine's start, the menus) at every tick */
 int netrec_SimTicks(void);
 
-/* The port's detector of the polls without a frame (docs/zig-server.md, the fixed sim tick, step 2): a poll inside
+/* The port's detector of the polls without a frame (docs/lockstep.md, the fixed sim tick): a poll inside
    the turns with no frame's sync since the last sync is a loop that waits without frames (nr_Wait's, the frame's own
    wait for the next turn, aside). Counted by the poll's call site, the first NR_SITES sites by name; the network
    trace gets each new site, and once a game hour and at the day end the counts when they changed ("netrec: polls
@@ -204,11 +204,11 @@ int netrec_Draws(int level);
 /* The port's FRAMESLEEP=<ms>, a test's: every frame's sync (netrec_Pump, and the event pumps of the loading loops)
    sleeps that long, so that this game runs fewer frames than the others on the same PC (tools/netsim.zig
    --frame-sleep K=MS gives it to one player): the frame rate's mark on the simulation shows in the checksum logs
-   (docs/zig-server.md, the fixed sim tick). Unlike sdl3_Sleep it sleeps in a replay too: tools/netreplay.zig does
+   (docs/lockstep.md, the fixed sim tick). Unlike sdl3_Sleep it sleeps in a replay too: tools/netreplay.zig does
    not pass it on. */
 /* The port's DROP=<n>, a test's: at its n-th game minute (cm_ExTime, after the minute's state hash) the game ends at
    once, without its leave, so that the session sees its connection lost in the game (tools/netsim.zig --drop K=N;
-   docs/zig-server.md, phase 3's "A player who leaves"). A replay ignores it. */
+   docs/lockstep.md, "A player who leaves"). A replay ignores it. */
 void netrec_DropMinute(void);
 /* The port's JITTER=<seed>, a test's: an UNPACED game's frames inside the turns take 1 to TB_FRAME_TICKS ticks each
    (at most what the turn has left), by a pattern of the seed, where they would take one: the frames differ between

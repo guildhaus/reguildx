@@ -332,9 +332,9 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "target", c->target);
   /* local: the bits of flags1c8 that one machine sets for itself with no message (NS_CHF_LOCAL) */
   ns_Hex(r, "flags1c8.local", c->flags1c8 & NS_CHF_LOCAL);
-  /* local until shown alike (docs/zig-server.md, phase 3's tools): the body's room, its group (a building's id) and
-     its script's group, which the masters' AI counts its idle workers by; moved by message since step 5c, but an
-     interior's walks and fades take ticks only where it is shown (Open issues) */
+  /* local until shown alike (docs/lockstep.md, netsum): the body's room, its group (a building's id) and
+     its script's group, which the masters' AI counts its idle workers by; moved by message, but an
+     interior's walks and fades take ticks only where it is shown (docs/zig-server.md, Open issues) */
   ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
   ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
   ns_Local(r, 0);
@@ -586,7 +586,7 @@ static void ns_CollectCarts(void) {
 }
 
 /* a scene character's place in the town: 0 without a body there. A place inside a building is each machine's own
-   display (docs/zig-server.md, the fixed sim tick, step 4): a machine loads an interior only while it shows it */
+   display (docs/lockstep.md, the fixed sim tick): a machine loads an interior only while it shows it */
 static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o;
 

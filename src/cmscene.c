@@ -4850,7 +4850,7 @@ void cm_SendPartyNote(AICHAR *a, G28REC *b, char *text, char *extra) {
 }
 /* The port's: the party start check (cm_UpdateParties) goes on at the frame its answer is in. The original waited for
    each answer with polls inside the frame; a poll takes no tick's step once the sim tick is fixed, and a frame wait
-   there would run cm_UpdateParties again (docs/zig-server.md, the fixed sim tick).
+   there would run cm_UpdateParties again (docs/lockstep.md, the fixed sim tick).
    The port's shared lifetime: a party record is alike on every machine at every message point. The original's
    machines each kept their own: the owner postponed it in place, the master took over an ownerless one in place, a
    machine that did not run it dropped it at its time and one that ran it at its cutscene's end, so the shared

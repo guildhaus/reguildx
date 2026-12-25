@@ -1,4 +1,4 @@
-/* The AI's own errands on every machine, the port's (docs/zig-server.md, phase 3, step 3a): src/he_errand.c.
+/* The AI's own errands on every machine, the port's (docs/lockstep.md, the errands): src/he_errand.c.
 
    The work orders a master gives his business (production, mining, deposits, harvest, herbs, animals, the master's
    own production at a graveyard or gypsy camp), its repairs and transports' watch, grave care, training, renovation,

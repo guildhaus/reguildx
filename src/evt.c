@@ -24,7 +24,7 @@
 #include "simrng.h" /* simrng_State */
 #include "tb.h"     /* tb_GameTicks */
 
-/* the port's (docs/zig-server.md, the fixed sim tick, step 5): the scripts the game's shared code starts on every
+/* the port's (docs/lockstep.md, the fixed sim tick): the scripts the game's shared code starts on every
    machine at the same point (evt_Share: the construction's workers and the bard's crowd, bodies in the town that the
    shared walks step around, and the construction's count of placed objects, he_PlaceGebaeudeObject) step in every
    tick's step whatever the machine shows, in their own scene, wait by the count of those steps and draw from a
