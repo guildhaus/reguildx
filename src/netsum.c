@@ -742,7 +742,7 @@ extern AICHAR cm_FightersTbl[32];
 #define NS_FIGHT_ENTRIES (1 + 32)
 
 /* the fight's simulation on this machine (cmfight.c cm_Sim), which only the fight's machines run: its clock, the
-   fight's generator and the members' orders (cm_CutInfos' entries, by their bytes) */
+   fight's generator, the members' orders (cm_CutInfos' entries, by their bytes) and the goods' holders in it */
 static int ns_FightRow(NSROW *r) {
   int i, n;
 
@@ -758,6 +758,10 @@ static int ns_FightRow(NSROW *r) {
   n = cm_FightRecord != 0 ? cm_FightRecord->used : 0;
   for (i = 0; i < n && i < CM_FIGHT_MEMBERS; i++)
     ns_Hex(r, "orders", ns_Fnv32(cm_CutInfos[i].entries, sizeof(cm_CutInfos[i].entries)));
+  for (i = 0; i < cm_Sim.nWares; i++) {
+    ns_Int(r, "ware", cm_Sim.wares[i].objId);
+    ns_Int(r, "holder", cm_Sim.wares[i].holder);
+  }
   return 1;
 }
 

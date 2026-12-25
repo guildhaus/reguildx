@@ -1016,6 +1016,14 @@ typedef enum {
   CM_FIGHT_OVER     /* decided: nothing more is taken */
 } CMFIGHTPHASE;
 #define CM_FIGHT_MEMBERS 16 /* G28REC.members */
+#define CM_FIGHT_CARTS 3    /* G28REC.fight.carts */
+#define CM_CART_WARES 3     /* the goods of a cart the scene shows as "WARE_0<n>" (cm_SetupFightScene) */
+#define CM_FIGHT_WARES (CM_FIGHT_CARTS * CM_CART_WARES)
+/* the port's: a good's holder in the fight (cmfight.c cm_WareHolder), where the original wrote AIOBJ.holderId */
+typedef struct CMFIGHTWARE {
+  int objId;
+  int holder;
+} CMFIGHTWARE;
 typedef struct CMFIGHTSIM {
   CMFIGHTPHASE phase;
   int partyId;
@@ -1023,6 +1031,8 @@ typedef struct CMFIGHTSIM {
   unsigned int ordersAt;       /* the clock of the computers' next orders (cm_GiveFightOrders) */
   int ready[CM_FIGHT_MEMBERS]; /* the netIds of the members whose loop runs, -1 */
   unsigned int endRng;         /* the end's draws (cmfight.c cm_EndRandom): the fight's generator at the last tick */
+  int nWares;
+  CMFIGHTWARE wares[CM_FIGHT_WARES];
 } CMFIGHTSIM;
 extern CMFIGHTSIM cm_Sim;
 /* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its

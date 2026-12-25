@@ -741,6 +741,33 @@ int cm_UpdateGrenades() {
 /* 0x4ceb70, the game record the object c stands for (its owner) */
 
 void *cm_ObjectOwner(D3OBJECT *c) { return c->owner; }
+
+/* the port's: the holder the fight gave the good q (a pick-up, a carrier's death), else its AIOBJ.holderId. The
+   original wrote AIOBJ.holderId in place, on the fight's machines alone and partly in an animation's callback, so
+   the machines that do not run the fight kept the old holder until the goods moved on. The fight's outcome reaches
+   every machine by the sale of the end dialog (cm_FightEndDialog) */
+static int cm_WareHolder(const AIOBJ *q) {
+  int i;
+
+  for (i = 0; i < cm_Sim.nWares; i++) {
+    if (cm_Sim.wares[i].objId == q->objId)
+      return cm_Sim.wares[i].holder;
+  }
+  return q->holderId;
+}
+
+static void cm_SetWareHolder(const AIOBJ *q, int holder) {
+  int i;
+
+  for (i = 0; i < cm_Sim.nWares && cm_Sim.wares[i].objId != q->objId; i++)
+    ;
+  if (i == CM_FIGHT_WARES)
+    return;
+  if (i == cm_Sim.nWares)
+    cm_Sim.nWares++;
+  cm_Sim.wares[i].objId = q->objId;
+  cm_Sim.wares[i].holder = holder;
+}
 /* 0x4ceb80, waits for the event id to end, then stops it */
 
 void cm_WaitEventStop(int id) {
@@ -1894,6 +1921,7 @@ void cm_SetupFightScene(G28REC *rec) {
 
   cm_FightTakeParty(rec->id);
   cm_Sim.phase = CM_FIGHT_SETUP;
+  cm_Sim.nWares = 0;
   border = 10;
   if (rec->fight.flags & 1) {
     if (rec->fight.flags & 8)
@@ -2462,15 +2490,15 @@ D3OBJECT *cm_NearestEscapeObject(AICHAR *c) {
   }
   return res;
 }
-/* 0x4d2550, a callback: collects the objects "WARE_" whose owner (+0x200, a record with the side in +0xa) is not the side
-   of the character c into cm_PointList[cm_PointCount++] */
+/* 0x4d2550, a callback: collects the objects "WARE_" whose good (its owner, +0x200) has a holder (cm_WareHolder, the
+   original's +0xa) other than the side of the character c into cm_PointList[cm_PointCount++] */
 
 char cm_CollectWareObject(D3OBJECT *o, void *ctx) {
   AICHAR *c = ctx;
   AICHAR *side = c->side;
 
   if (strncmp(o->name, "WARE_", 5) == 0 &&
-      ((AIOBJ *)o->owner)->holderId != side->id)
+      cm_WareHolder((AIOBJ *)o->owner) != side->id)
     cm_PointList[cm_PointCount++] = o;
   return 1;
 }
@@ -3010,7 +3038,7 @@ int cm_CheckDeath(AICHAR *c) {
       d3_SetWorldPosRot(ware, &c->scene->obj->pos, &c->scene->obj->matrix);
       d3if_Show(ware, 1);
       c->fightWare = 0;
-      ((AIOBJ *)cm_ObjectOwner(ware))->holderId = cm_FightDefender->id;
+      cm_SetWareHolder(cm_ObjectOwner(ware), cm_FightDefender->id);
     }
     sv_SetStatusText(buf);
     return 1;
@@ -3165,7 +3193,9 @@ void cm_CheerAction(CHACTION *ev) {
   ch_SetVisible(b->cheer.fighter->scene, 0);
 }
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
-   attacker side as its owner (AIOBJ.holderId), is carried by the fighter (AICHAR.v1ac) and hidden on the ground */
+   attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.holderId), is carried by the fighter
+   (AICHAR.v1ac) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
+   tick on every machine of the fight (sv_SimTick) */
 
 void cm_PickUpAction(CHACTION *ev) {
   CHACTION *b = ev;
@@ -3175,7 +3205,7 @@ void cm_PickUpAction(CHACTION *ev) {
 
   p = cm_ObjectOwner(o);
   if (p != 0) {
-    p->holderId = cm_FightAttacker->id;
+    cm_SetWareHolder(p, cm_FightAttacker->id);
     att->fightWare = o;
   }
   d3if_ShowTree(o, 0);
@@ -3350,8 +3380,8 @@ int cm_LootList(int x, int y, int mode) {
     q = gm_Query(0, 2, 7, 1, cm_FightRecord->fight.carts[i]);
     q = gm_Query(q->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
     for (q = gm_Query(q->list, 1, 5); q != 0; q = gm_QueryNext()) {
-      if (mode != 0 && !(mode == 1 && q->holderId == ai_PlayerId) &&
-          !(mode == 2 && q->holderId != ai_PlayerId))
+      if (mode != 0 && !(mode == 1 && cm_WareHolder(q) == ai_PlayerId) &&
+          !(mode == 2 && cm_WareHolder(q) != ai_PlayerId))
         continue;
       px = x + (j % 5) * 120;
       py = y + (j / 5) * 96;
@@ -3832,9 +3862,7 @@ void cm_FightEndDialog(G28REC *a) {
       p = gm_Query(0, 2, 7, 1, id);
       p = gm_Query(p->list, 1, 0, ob_LAGERFLAECHE_TRANSPORT);
       for (q = gm_Query(p->list, 1, 5); q != 0; q = gm_QueryNext()) {
-        if (side == cm_FightAttacker)
-          q->holderId = cm_FightAttacker->id;
-        if (q->holderId == cm_FightAttacker->id) {
+        if (side == cm_FightAttacker || cm_WareHolder(q) == cm_FightAttacker->id) {
           if (obj != 0 && cm_FightOwner == ai_Chars[ai_PlayerId].netId) {
             gm_ObjectBuildingOwner(q);
             cm_SendExSellObject(obj->objId, q->ownerId, q->id, q->count,
@@ -4651,7 +4679,7 @@ void cm_FightSlotCheer(CMCUTENTRY *f) {
   }
 }
 /* 0x4d7000, the fighter slot f picks up the object lying at its place (dummy): the object (0x449690) is marked as
-   owned by the character's side (AIOBJ.holderId), event 0x4d3ae0 */
+   held by the character's side (cm_SetWareHolder, the original's AIOBJ.holderId), event 0x4d3ae0 */
 
 void cm_FightSlotPickUp(CMCUTENTRY *f) {
   AICHAR *c, *side;
@@ -4664,7 +4692,7 @@ void cm_FightSlotPickUp(CMCUTENTRY *f) {
     ch_StopActions(c->scene);
     o = d3_FindObject(0, 0x40, 0, f->dummy);
     if (o != 0) {
-      ((AIOBJ *)o->owner)->holderId = side->id;
+      cm_SetWareHolder(o->owner, side->id);
       ev = ch_AddActionCB(c->scene, cm_PickUpAction, 5, 0x2e, 1);
       ev->pickUp.fighter = c;
       ev->pickUp.object = o;

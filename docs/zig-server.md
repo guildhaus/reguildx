@@ -192,8 +192,6 @@ Open, by the phase that resolves it:
 - **Phase 4**: the graveyard's haunting 0x88 (he_grave.c `he_RunHaunting`, an event, not an errand) puts its undead
   on and off its job on the active copy alone. A computer reaches it only with a gargoyle head, ruins or angel
   statue in its graveyard, which computers do not buy.
-- **Phase 5**: once (one run in four) a fight's loot holder (`AIOBJ.holderId`, cmfight.c `cm_PickUpAction`, an
-  animation's callback) was set on the host only, for the minutes until the loot was delivered.
 - **Phase 4**: the events (`evt`) are not in the total: active copies change records before or without a post, a
   post carries only clocks, stage and tail, and some passive copies end early (0x72). The construction's `from` is
   set on the active copy only.
@@ -210,6 +208,8 @@ Open, by the phase that resolves it:
 - **Phases 4 and 5**: decisions still sent from one machine: transport legs (`he_TransportStadtStadt`'s rand()), an
   event's characters idling (`he_CharacterBehavior`), room moves from one-machine events, `sv_IsAtDoor`,
   `watch_bind`'s choice of guards.
+- **Phase 5**: while a fight runs on one machine only, town bodies part there by small steps (`pos`: a defender's
+  own body, an event's extra created during the fight), seen only in a local experiment with a long cart fight.
 - **Phase 5**: interior walks take ticks only where the interior is loaded, so a character may re-enter the town at
   another tick on a machine that shows it (not seen so far).
 - **Phase 5**: the fight's owner draws (weapon loss, the start dialog's bribe and escort rolls); the quick way of a

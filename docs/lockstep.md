@@ -334,6 +334,9 @@ starts cutscenes; its shared decisions read only the clock and the records and g
 - `cm_FightStep` per tick: the computers' orders, the winner check, every member's orders, poison, turning, bombs.
   Its messages are made on every machine and applied at the step's end (`cm_FightQueue`, `cm_FightFlush`).
 - The player's orders and the pause (`CMSYS_FIGHT_PAUSE`) are messages applied at the turn.
+- The holder of a cart's goods the fighters pick up or drop is the fight's own (`cm_Sim.wares`, cmfight.c
+  `cm_WareHolder`; the original's `AIOBJ.holderId`), not the goods' record; the loot reaches every machine by the
+  end's sales.
 - The end dialog draws from the fight's generator as the last tick left it (`cm_EndRandom`); its result is sent by
   one machine. The weapon loss and the start dialog's bribe and escort rolls are still one machine's draws.
 - A fight between two computers' sides gets a computer host and is not fought, as in the original.
