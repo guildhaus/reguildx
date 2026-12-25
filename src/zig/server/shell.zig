@@ -8,7 +8,8 @@
 //!              it refuses too (the core closes the connection for it); the peer's close or silence as a loss
 //!   step       the core's iteration at the clock's ms
 //!   closes     a flushed one's queue into its link, which goes on until the peer has it all, then a close packet
-//!   announce   the core's record broadcast on UDP_PORT (the C server's udp_Announce)
+//!   announce   the core's record broadcast on UDP_PORT (the C server's udp_Announce), and kept as the answer to a
+//!              query on the game port (a join by address)
 //!   trace      the core's lines to nettrace-server-<pid>.log
 //!   send       each queue's messages while the link has room, the rest in a later iteration; the links' packets
 //!   stop       on the core's end, or on srv_Stop's
@@ -61,6 +62,8 @@ pub const Options = struct {
     test_setups: bool = false,
     /// netsim's network: NETLOSS=<percent>, NETLATENCY=<ms>, NETSPREAD=<ms>
     impair: Impair = .{},
+    /// not NOUPNP: the router is asked to forward the game port (upnp.zig); netsim's games leave the router alone
+    upnp: bool = true,
 
     const max_line = 0x400;
 
@@ -70,6 +73,7 @@ pub const Options = struct {
         var o: Options = .{
             .trace = std.mem.indexOf(u8, line, "NETTRACE") != null,
             .paced = std.mem.indexOf(u8, line, "UNPACED") == null,
+            .upnp = std.mem.indexOf(u8, line, "NOUPNP") == null,
             // the whole line as the game read it (main.c's strstr), not the truncated copy: netsim's lines with their
             // paths can be longer
             .test_setups = std.mem.indexOf(u8, cmd_line, "TESTSETUP") != null,
@@ -240,6 +244,8 @@ pub const Shell = struct {
     conns: [session.conn_count + 1]Conn = @splat(.{}),
     closing: [session.conn_count + 1]Closing = @splat(.{}),
     impair: Impair,
+    /// the last announcement's record, a query's answer while the lobby accepts
+    record: ?NetHdr = null,
     rng: std.Random.DefaultPrng = .init(impair_seed),
     delayed: std.ArrayList(Delayed) = .empty,
 
@@ -353,7 +359,10 @@ pub const Shell = struct {
         try s.readAll(now);
         try s.core.step(now);
         for (s.core.out.closes.items) |c| s.close(c.slot, c.flush, now);
-        if (s.core.out.announce) |h| s.announce(&h);
+        if (s.core.out.announce) |h| {
+            s.record = h;
+            s.announce(&h);
+        }
         s.trace.write(s.core.out.trace.items, now);
         s.sendAll(now);
         return s.core.out.stop;
@@ -390,6 +399,7 @@ pub const Shell = struct {
     fn deliver(s: *Shell, addr: *sdl.NET_Address, port: u16, bytes: []const u8, now: u64) Allocator.Error!void {
         const h = link.Head.decode(bytes).?;
         const data = bytes[link.head_len..];
+        if (h.kind == .query) return s.answerQuery(.{ .addr = addr, .port = port }, h.nonce);
         if (s.find(addr, port, h.nonce)) |l| return l.receive(h, data, now);
         switch (h.kind) {
             .connect => {
@@ -404,6 +414,14 @@ pub const Shell = struct {
             .data => s.tellEnd(.{ .addr = addr, .port = port }, h.nonce),
             else => {},
         }
+    }
+
+    /// A query's answer: the game's record, while the lobby takes players; none after it, as no announcement goes.
+    fn answerQuery(s: *Shell, p: Peer, nonce: u32) void {
+        const record = s.record orelse return;
+        if (s.core.phase != .lobby) return;
+        var buf: [link.packet_max]u8 = undefined;
+        s.transmit(p, link.Head.with(.info, nonce, std.mem.asBytes(&record), &buf));
     }
 
     fn find(s: *Shell, addr: *const sdl.NET_Address, port: u16, nonce: u32) ?*link.Link {
@@ -568,6 +586,7 @@ test "the options: TIMESCALE=, NETTRACE and UNPACED anywhere on the line, in any
     try testing.expectEqual(Options{ .trace = true }, Options.parse("x.exe NETTRACEFILE"));
     try testing.expectEqual(Options{ .timescale = 20 }, Options.parse("x.exe lockstep TIMESCALE=20"));
     try testing.expectEqual(Options{ .timescale = 20, .paced = false }, Options.parse("x.exe UNPACED TIMESCALE=20"));
+    try testing.expectEqual(Options{ .upnp = false }, Options.parse("x.exe noupnp"));
 }
 
 test "the options: TESTSETUP as the game read it, the game's flag" {

@@ -19,6 +19,8 @@ const win = @import("win.zig");
 const sdl = @import("sdl.zig");
 const frame = @import("frame.zig");
 const shell = @import("shell.zig");
+const portmap = @import("portmap.zig");
+const upnp = @import("upnp.zig");
 
 comptime {
     // single player's in-process transport, its exports (include/srv.h)
@@ -37,10 +39,11 @@ var quit: std.atomic.Value(bool) = .init(false);
 /// include/ver.h: the host's build and game data, which a joining game's must equal
 extern fn ver_Get(build: *u64, data: *u64) callconv(.c) void;
 
-/// Starts the server for the game's record hdr. 1: started, 0: not (the game says it has no server). SDL3_net is
-/// started here and ended by srv_Stop, both on the game's thread, as net.c and udp.c start and end it: its count of
-/// starts does not keep an end on one thread from racing a start on another.
-export fn srv_Start(hdr: *const frame.NetHdr) callconv(.c) c_int {
+/// Starts the server for the game's record hdr, and with forward nonzero and without NOUPNP the router's forwarding
+/// of its port (upnp.zig). 1: started, 0: not (the game says it has no server). SDL3_net is started here and ended by
+/// srv_Stop, both on the game's thread, as net.c and udp.c start and end it: its count of starts does not keep an end
+/// on one thread from racing a start on another.
+export fn srv_Start(hdr: *const frame.NetHdr, forward: c_int) callconv(.c) c_int {
     srv_Stop();
     if (!sdl.NET_Init()) return 0;
     quit.store(false, .release);
@@ -57,6 +60,7 @@ export fn srv_Start(hdr: *const frame.NetHdr) callconv(.c) c_int {
         sdl.NET_Quit();
         return 0;
     };
+    if (forward != 0 and options.upnp) _ = upnp.start(@bitCast(hdr.port));
     return 1;
 }
 
@@ -66,7 +70,43 @@ export fn srv_Stop() callconv(.c) void {
     running = null;
     quit.store(true, .release);
     sdl.SDL_WaitThread(thread, null);
+    upnp.stop();
+    logPortMap();
+    upnp.release();
     sdl.NET_Quit();
+}
+
+/// include/srv.h SRVPORTMAP
+const PortMap = extern struct {
+    state: portmap.State,
+    port: c_int,
+    err: c_int,
+    ip: [portmap.ip_max]u8,
+};
+
+/// The forwarding's status into out (state off when none runs); its change count. Writes the forwarding's log lines
+/// that came since into the game's logs.
+export fn srv_PortMap(out: *PortMap) callconv(.c) c_uint {
+    logPortMap();
+    var s: portmap.Status = .{};
+    const n = upnp.read(&s);
+    out.* = .{ .state = s.state, .port = s.external_port, .err = s.err, .ip = s.external_ip };
+    return n;
+}
+
+/// include/netsum.h and err.h: the network trace, and net.c's error log channel
+extern fn netsum_Trace(fmt: [*:0]const u8, ...) callconv(.c) void;
+extern fn err_Log(file: [*:0]const u8, line: c_int, text: [*:0]const u8, channel: c_int) callconv(.c) void;
+const err_channel_net = 1;
+
+/// on the game's thread only: neither log may be written from two threads
+fn logPortMap() void {
+    var line: [upnp.line_max]u8 = undefined;
+    while (upnp.takeLine(&line)) {
+        const text: [*:0]const u8 = @ptrCast(&line);
+        netsum_Trace("%s", text);
+        err_Log(@src().file, @intCast(@src().line), text, err_channel_net);
+    }
 }
 
 fn serverThread(param: ?*anyopaque) callconv(.c) c_int {

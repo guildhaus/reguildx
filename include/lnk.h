@@ -16,5 +16,11 @@ int lnk_Write(LNK *l, const void *bytes, int len);
 int lnk_Read(LNK *l, void *out, int len);
 /* waits up to ms for bytes to read; nonzero: there are, or the connection is lost */
 int lnk_Wait(LNK *l, unsigned int ms);
+/* the game record of the server at host:port, a join by address, which hears no LAN announcement: asks until the
+   server answers or timeout_ms passed; the record's byte count in out (at most size), 0 when none came */
+int lnk_Query(const char *host, int port, int timeout_ms, void *out, int size);
+/* the typed join address text ("host", "host:port", "[ipv6]:port") split: the host into host (size bytes with its
+   0), the port into port when the text names one; 1: an address, 0: none (nothing changed) */
+int lnk_ParseAddress(const char *text, char *host, int size, int *port);
 
 #endif

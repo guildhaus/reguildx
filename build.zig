@@ -105,6 +105,15 @@ pub fn build(b: *std.Build) void {
     // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
     // translated (game_c.h)
     tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize, tl_macros));
+    // miniupnpc (build.zig.zon), the host's port forwarding by UPnP IGD (src/zig/server/upnp.zig): a third-party
+    // library, built here without the game's flags and linked in, so the release carries no DLL of it. It calls
+    // Winsock and iphlpapi (the default route's interface) itself.
+    const miniupnpc_dir = b.dependency("miniupnpc", .{}).path("");
+    const miniupnpc = miniupnpcLibrary(b, target, miniupnpc_dir);
+    tl_mod.linkLibrary(miniupnpc);
+    const miniupnpc_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/server/miniupnpc_c.h"), .target = target, .optimize = optimize, .link_libc = true });
+    miniupnpc_c.addIncludePath(miniupnpc_dir.path(b, "include"));
+    miniupnpc_c.defineCMacro("MINIUPNP_STATICLIB", null);
     // the network game's server, which keeps no game (src/zig/server/, docs/lockstep.md): its own object, the session
     // core and its shell on SDL3 and SDL3_net, without libc; the host starts and stops it (include/srv.h), and its frame
     // is the game's message size table (srv_c.zig)
@@ -112,11 +121,14 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/zig/server/srv_c.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "zio", .module = b.createModule(.{
-            .root_source_file = b.path("src/zig/zio.zig"),
-            .target = target,
-            .optimize = optimize,
-        }) }},
+        .imports = &.{
+            .{ .name = "zio", .module = b.createModule(.{
+                .root_source_file = b.path("src/zig/zio.zig"),
+                .target = target,
+                .optimize = optimize,
+            }) },
+            .{ .name = "miniupnpc", .module = miniupnpc_c.createModule() },
+        },
     }) }));
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
@@ -259,7 +271,8 @@ pub fn build(b: *std.Build) void {
     stage.dependOn(b.getInstallStep());
 
     // ---- dist: the release zip, <prefix>/dist/reguildx-<version>.zip (tools/dist.zig, README.md) --------------
-    // Only the exe and files of ours, SDL3's and SDL3_net's: nothing of the game's, so it builds without the install.
+    // Only the exe and files of ours, SDL3's, SDL3_net's and miniupnpc's licence: nothing of the game's, so it builds
+    // without the install.
     // Unzipped into the install: reguildx.exe next to GildeGold.exe, and the reguildx folder (its DLLs, the assembly
     // manifest the exe names, the readme); the game makes the rest there itself (main.c main_OwnDir).
     const version = b.option([]const u8, "version", "the release's version, in the zip's name (default: git describe)");
@@ -282,6 +295,7 @@ pub fn build(b: *std.Build) void {
         .{ "reguildx/README.txt", b.path("res/dist/README.txt") },
         .{ "reguildx/SDL3-LICENSE.txt", sdl3_dir.path(b, "LICENSE.txt") },
         .{ "reguildx/SDL3_net-LICENSE.txt", sdl3_net_dir.path(b, "LICENSE.txt") },
+        .{ "reguildx/miniupnpc-LICENSE.txt", miniupnpc_dir.path(b, "LICENSE") },
     }) |f| {
         dist_run.addArg(f[0]);
         dist_run.addFileArg(f[1]);
@@ -296,6 +310,29 @@ pub fn build(b: *std.Build) void {
     });
     dist.dependOn(&install_dist.step);
     dist.dependOn(&mathimports_run.step);
+
+    // ---- upnp: the router checked with the host's port forwarding (src/zig/server/upnp_check.zig) -------------
+    const upnp_check_mod = b.createModule(.{
+        .root_source_file = b.path("src/zig/server/upnp_check.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "miniupnpc", .module = miniupnpc_c.createModule() }},
+    });
+    upnp_check_mod.addObjectFile(sdl3_lib);
+    upnp_check_mod.addObjectFile(sdl3_net_lib);
+    upnp_check_mod.linkLibrary(miniupnpc);
+    // next to SDL3's DLLs, which Windows finds there
+    const upnp_check_dir = b.addWriteFiles();
+    const upnp_check_exe = b.addExecutable(.{ .name = "upnp_check", .root_module = upnp_check_mod });
+    const upnp_check_bin = upnp_check_dir.addCopyFile(upnp_check_exe.getEmittedBin(), "upnp_check.exe");
+    _ = upnp_check_dir.addCopyFile(sdl3_dll, "SDL3.dll");
+    _ = upnp_check_dir.addCopyFile(sdl3_net_dll, "SDL3_net.dll");
+    const upnp_check_run = std.Build.Step.Run.create(b, "run upnp_check");
+    upnp_check_run.addFileArg(upnp_check_bin);
+    upnp_check_run.addPassthruArgs();
+    upnp_check_run.has_side_effects = true;
+    b.step("upnp", "check the router: forward a UDP port by UPnP, list it, remove it (`zig build upnp -- [port]`)").dependOn(&upnp_check_run.step);
 
     // ---- run: stage, then start the staged game in its run directory (`zig build run -- DIRECTWINDOW`) --------
     const game = std.Build.Step.Run.create(b, "run reguildx.exe");
@@ -633,6 +670,25 @@ fn tlSources(b: *std.Build, game_sources: []const []const u8) []const []const u8
 fn contains(list: []const []const u8, s: []const u8) bool {
     for (list) |x| if (std.mem.eql(u8, x, s)) return true;
     return false;
+}
+
+/// miniupnpc's library, static, with the system libraries it calls (Winsock, iphlpapi's GetBestRoute). -O2 without
+/// UBSan's traps, as the C half (cModule): its read of GetAdaptersAddresses' records in a malloc'd buffer is
+/// misaligned for their 8-byte fields on x86, which x86 reads, and the trap would end the game.
+fn miniupnpcLibrary(b: *std.Build, target: std.Build.ResolvedTarget, dir: std.Build.LazyPath) *std.Build.Step.Compile {
+    const mod = b.createModule(.{ .target = target, .optimize = .fast, .link_libc = true, .sanitize_c = .off });
+    mod.addCSourceFiles(.{
+        .root = dir.path(b, "src"),
+        .files = &.{ "addr_is_reserved.c", "connecthostport.c", "igd_desc_parse.c", "minisoap.c", "minissdpc.c", "miniupnpc.c", "miniwget.c", "minixml.c", "portlistingparse.c", "receivedata.c", "upnpcommands.c", "upnpdev.c", "upnperrors.c", "upnpreplyparse.c" },
+        .flags = &.{ "-std=gnu17", "-DMINIUPNP_STATICLIB", "-DNDEBUG", "-D_WIN32_WINNT=0x0601" },
+    });
+    // its strings (the user agent), which its Makefile writes; Windows 7 as the API level: its search takes the
+    // default route's interface by Vista's calls
+    mod.addIncludePath(b.path("third_party/miniupnpc"));
+    mod.addIncludePath(dir.path(b, "include"));
+    mod.linkSystemLibrary("ws2_32", .{});
+    mod.linkSystemLibrary("iphlpapi", .{});
+    return b.addLibrary(.{ .name = "miniupnpc", .linkage = .static, .root_module = mod });
 }
 
 fn concat(b: *std.Build, lists: []const []const []const u8) []const []const u8 {

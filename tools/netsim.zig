@@ -1,7 +1,8 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
-//! [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [game arguments...]`
+//! [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--join ADDRESS]
+//! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
@@ -61,6 +62,11 @@
 //! NETLATENCY=, NETSPREAD= on the host, whose process holds the server; src/zig/server/shell.zig `Impair`): each
 //! datagram of the game stream, both ways, is lost by PCT percent, else delayed by MS and up to the spread more, so
 //! that later ones can pass it. The links (src/zig/server/link.zig) must make up for it: the logs still agree.
+//!
+//! The joiners join by address as a player who types it: IP=127.0.0.1 (--join ADDRESS: IP=ADDRESS, e.g.
+//! 127.0.0.1:7531), the game's record from the host's answer on the game port (main.c main_FindDirectGame). The host
+//! gets NOUPNP, so that a run leaves the router alone (its games are killed at the end, and a forwarding would stay
+//! until its lease ends; `zig build upnp` checks the router instead).
 //!
 //! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place and its executed
 //! actions by id are printed from its trace's last counts; a line of the shared regions' detector ("ai: shared
@@ -141,6 +147,8 @@ const Options = struct {
     loss_pct: u32 = 0,
     latency_ms: u32 = 0,
     latency_spread_ms: u32 = 0,
+    /// --join ADDRESS: the joiners' IP=
+    join: []const u8 = "127.0.0.1",
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -239,6 +247,9 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--latency-spread") and has_value) {
             i += 1;
             o.latency_spread_ms = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--join") and has_value) {
+            i += 1;
+            o.join = args[i];
         } else if (std.mem.eql(u8, a, "--solo")) {
             o.solo = true;
         } else if (std.mem.eql(u8, a, "--load") and has_value) {
@@ -373,6 +384,7 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
     if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
     if (k == 0) {
+        try argv.append(arena, "NOUPNP");
         if (o.loss_pct > 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NETLOSS={d}", .{o.loss_pct}));
         if (o.latency_ms > 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NETLATENCY={d}", .{o.latency_ms}));
         if (o.latency_spread_ms > 0)
@@ -492,11 +504,11 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         sleepMs(io, 250);
     }
 
-    // the other players, one after the other: a joiner listens on UDP_PORT for the host's announcement
-    // (main_FindDirectGame), and a second one started meanwhile cannot bind it, finds no game and its lobby waits
-    // for 0 players
+    // the other players, one after the other: a joiner whose query the host does not answer listens on UDP_PORT
+    // for its announcement (main_FindDirectGame), and a second one started meanwhile cannot bind it
+    const join_role = try std.fmt.allocPrint(arena, "IP={s}", .{o.join});
     for (1..o.players) |k| {
-        const g = try startGame(io, arena, dir, k, run_dir, exe, "IP=127.0.0.1", &o);
+        const g = try startGame(io, arena, dir, k, run_dir, exe, join_role, &o);
         try games.append(arena, g);
         try out.print("netsim: player started (pid {d})\n", .{g.pid});
         try out.flush();

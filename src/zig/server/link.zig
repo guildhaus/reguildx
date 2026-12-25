@@ -13,6 +13,9 @@
 //!   connect  the connecting side, until the first packet of its nonce answers
 //!   data     bytes and the ack, or the ack alone (an answer, a keepalive)
 //!   close    no more bytes come from the sender; a peer that does not know the nonce answers with one
+//!   query    no connection: a joining game asks the server for its game record (a join by address, which hears no
+//!            LAN announcement)
+//!   info     the server's answer to a query of that nonce: the record, as the announcement carries it
 
 const std = @import("std");
 const frame = @import("frame.zig");
@@ -22,7 +25,7 @@ pub const magic: u32 = 0x4c584752;
 /// the packet format's version; a packet of another is not this link's
 pub const version: u8 = 1;
 
-pub const Kind = enum(u8) { connect = 1, data = 2, close = 3, _ };
+pub const Kind = enum(u8) { connect = 1, data = 2, close = 3, query = 4, info = 5, _ };
 
 /// a packet's bytes at most: below IPv6's minimum MTU (1280) less its and UDP's heads, so that no path fragments it
 pub const packet_max = 1200;
@@ -72,6 +75,14 @@ pub const Head = struct {
             .seq = std.mem.readInt(u32, b[16..20], .little),
         };
         return if (h.len == b.len - head_len) h else null;
+    }
+
+    /// The packet of kind and nonce with the bytes data (at most data_max) in out.
+    pub fn with(kind: Kind, nonce: u32, data: []const u8, out: *[packet_max]u8) []const u8 {
+        std.debug.assert(data.len <= data_max);
+        (Head{ .kind = kind, .nonce = nonce, .len = @intCast(data.len) }).encode(out[0..head_len]);
+        @memcpy(out[head_len..][0..data.len], data);
+        return out[0 .. head_len + data.len];
     }
 
     /// The packet of this head alone (len 0) in out.
@@ -207,7 +218,7 @@ pub const Link = struct {
                 l.rx.push(data[had..][0..take]);
                 l.rx_seq +%= @intCast(take);
             },
-            _ => {},
+            .query, .info, _ => {},
         }
     }
 
@@ -301,6 +312,22 @@ test "a packet's head round trips; a datagram of another protocol, version or le
     buf[4] = version + 1;
     try testing.expectEqual(null, Head.decode(buf[0 .. head_len + 3]));
     try testing.expectEqual(null, Head.decode("RGX"));
+}
+
+test "a query's answer carries the record whole; a link's receive passes over a query and an info" {
+    var buf: [packet_max]u8 = undefined;
+    const record = "a game record";
+    const p = Head.with(.info, 9, record, &buf);
+    const h = Head.decode(p).?;
+    try testing.expectEqual(Kind.info, h.kind);
+    try testing.expectEqual(9, h.nonce);
+    try testing.expectEqualSlices(u8, record, p[head_len..]);
+    const l = try newLink(9);
+    defer testing.allocator.destroy(l);
+    l.receive(h, p[head_len..], 1);
+    l.receive((Head{ .kind = .query, .nonce = 9 }), "", 2);
+    try testing.expectEqual(0, l.readable());
+    try testing.expect(!l.ack_owed and !l.peer_closed);
 }
 
 test "bytes arrive in order and are acknowledged; the ack frees the sender's buffer" {

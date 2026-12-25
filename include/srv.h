@@ -8,10 +8,35 @@
 struct NETHDR;
 
 /* starts the server for the network game record hdr on its port, the listener open when it returns (a server still
-   running is stopped first); 1: started, 0: not */
-int srv_Start(const struct NETHDR *hdr);
-/* stops the server and waits for its thread's end; nothing when none runs */
+   running is stopped first); with forward nonzero (and without NOUPNP on the command line) it asks the router by
+   UPnP to forward the port to this PC while it runs (src/zig/server/upnp.zig). 1: started, 0: not */
+int srv_Start(const struct NETHDR *hdr, int forward);
+/* stops the server and waits for its thread's end, the forwarding removed; nothing when none runs */
 void srv_Stop(void);
+
+/* SRVPORTMAP.state, the router's forwarding of the game port (src/zig/server/portmap.zig State) */
+#define SRV_FORWARD_OFF 0       /* not asked */
+#define SRV_FORWARD_SEARCHING 1 /* the router not answered yet */
+#define SRV_FORWARD_OPEN 2      /* forwarded: others join at ip:port */
+#define SRV_FORWARD_NO_ROUTER 3 /* no UPnP router answered */
+#define SRV_FORWARD_REFUSED 4   /* the router refused (err: its UPnP error) */
+#define SRV_FORWARD_PRIVATE 5   /* the router's internet address (ip) is private: a second router or carrier NAT */
+#define SRV_FORWARD_IP_MAX 46
+/* SRVPORTMAP.err of a router that does not let this PC forward: UPnP's "Action not authorized", and the FRITZ!Box's
+   "Not available Action" while its "allow independent port sharing" is off for the PC */
+#define SRV_FORWARD_NOT_AUTHORIZED 606
+#define SRV_FORWARD_NOT_AVAILABLE 403
+
+typedef struct SRVPORTMAP {
+  int state;
+  int port; /* the external port */
+  int err;
+  char ip[SRV_FORWARD_IP_MAX]; /* the router's internet address, "" while unknown */
+} SRVPORTMAP;
+
+/* the forwarding's status into out; returns a count that changes with it. Writes the forwarding's log lines into the
+   network trace and the error log */
+unsigned int srv_PortMap(SRVPORTMAP *out);
 
 /* The port's single player on the session core (src/zig/server/solo.zig, docs/lockstep.md, the in-process
    transport): a session of its own in the game's process and thread, which net.c talks to as to a server, minus the

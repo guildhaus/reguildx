@@ -8,6 +8,7 @@ const win = @import("win.zig");
 const sdl = @import("sdl.zig");
 const link = @import("link.zig");
 const shell = @import("shell.zig");
+const address = @import("address.zig");
 
 const gpa = std.heap.page_allocator;
 
@@ -170,6 +171,58 @@ fn connect(c: *Client, timeout_ms: u32) bool {
         if (c.take(Client.now())) return !c.link.peer_closed;
     }
     return false;
+}
+
+/// The game record of the server at host:port (a join by address): a query, again every connect_retry_ms, until
+/// the server's info answers or timeout_ms has passed. Starts and ends SDL3_net itself, on the game's thread. The
+/// record's byte count in out (at most size), 0 when none came.
+export fn lnk_Query(host: [*:0]const u8, port: c_int, timeout_ms: c_int, out: [*]u8, size: c_int) callconv(.c) c_int {
+    if (!sdl.NET_Init()) return 0;
+    defer sdl.NET_Quit();
+    const server = sdl.NET_ResolveHostname(host) orelse return 0;
+    defer sdl.NET_UnrefAddress(server);
+    if (sdl.NET_WaitUntilResolved(server, resolve_forever) != .success) return 0;
+    const sock = sdl.NET_CreateDatagramSocket(null, 0, sdl.no_properties) orelse return 0;
+    defer sdl.NET_DestroyDatagramSocket(sock);
+    const nonce = drawNonce();
+    var buf: [link.packet_max]u8 = undefined;
+    const ask = (link.Head{ .kind = .query, .nonce = nonce }).alone(&buf);
+    const start = Client.now();
+    var asked: ?u64 = null;
+    while (Client.now() - start < @as(u64, @intCast(timeout_ms))) {
+        const t = Client.now();
+        if (asked == null or t - asked.? >= connect_retry_ms) {
+            _ = sdl.NET_SendDatagram(sock, server, @intCast(port), ask.ptr, @intCast(ask.len));
+            asked = t;
+        }
+        var socks = [_]*anyopaque{sock};
+        _ = sdl.NET_WaitUntilInputAvailable(&socks, socks.len, connect_retry_ms);
+        while (true) {
+            var got: ?*sdl.NET_Datagram = null;
+            if (!sdl.NET_ReceiveDatagram(sock, &got)) break;
+            const d = got orelse break;
+            defer sdl.NET_DestroyDatagram(d);
+            const bytes = d.buf[0..@intCast(d.buflen)];
+            const h = link.Head.decode(bytes) orelse continue;
+            if (h.kind != .info or h.nonce != nonce or d.port != port) continue;
+            if (sdl.NET_CompareAddresses(d.addr, server) != 0) continue;
+            const n = @min(h.len, @as(usize, @intCast(size)));
+            @memcpy(out[0..n], bytes[link.head_len..][0..n]);
+            return @intCast(n);
+        }
+    }
+    return 0;
+}
+
+/// The join address text (address.zig): its host into host (at most size - 1 bytes and the 0), its port into port
+/// when it names one. 1: an address, 0: none (host and port unchanged).
+export fn lnk_ParseAddress(text: [*:0]const u8, host: [*]u8, size: c_int, port: *c_int) callconv(.c) c_int {
+    const a = address.parse(std.mem.span(text)) orelse return 0;
+    if (a.host.len + 1 > size) return 0;
+    @memcpy(host[0..a.host.len], a.host);
+    host[a.host.len] = 0;
+    if (a.port) |p| port.* = p;
+    return 1;
 }
 
 /// Closes the connection: the bytes written so far go first (the leaver's LEAVE), within shell.flush_timeout_ms,

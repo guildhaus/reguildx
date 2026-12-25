@@ -161,6 +161,20 @@ void cm_LobbyAddChat(int id, int to, char *text) {
   if (cm_LobbyChatCount < 15)
     cm_LobbyChatCount++;
 }
+#define CM_LOBBY_CHAT_LINES (int)(sizeof(cm_LobbyChat) / sizeof(cm_LobbyChat[0]))
+/* the port's: a line of this game's own (no player's: id -1) into the lobby chat ring, from name, to nobody else */
+void cm_LobbyAddNote(const char *name, const char *text) {
+  G18LOG *l = &cm_LobbyChat[cm_ChatNxtLobby];
+
+  snprintf(l->name, sizeof(l->name), "%s", name);
+  snprintf(l->text, sizeof(l->text), "%s", text);
+  l->id = -1;
+  l->to = 0;
+  if (++cm_ChatNxtLobby >= CM_LOBBY_CHAT_LINES)
+    cm_ChatNxtLobby = 0;
+  if (cm_LobbyChatCount < CM_LOBBY_CHAT_LINES)
+    cm_LobbyChatCount++;
+}
 /* 0x4cd480, the first line the lobby chat window reads: sets the read index cm_LobbyChatPos to
    cm_ChatNxtLobby - cm_LobbyChatCount (to cm_ChatNxtLobby + 1 when that is negative) and returns that
    line of the ring cm_LobbyChat; 0 when the ring is empty */

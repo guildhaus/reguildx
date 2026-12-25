@@ -167,6 +167,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "rng.h"    /* rng_PresRand */
 #include "testplay.h" /* the port's scripted test player */
 #include "srv.h"      /* the port's server, linked in */
+#include "lnk.h"      /* the port's join by address: lnk_ParseAddress, lnk_Query */
 #include "assets.h"   /* the port's patched archives */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
@@ -1071,7 +1072,7 @@ static int main_SetupHostSaved(void) {
    (version >= 0x10054: the second text and two more fields); returns 1 on success */
 int main_JoinNetworkGame(void) { return ai_JoinGameWindow() != 0 && main_SetupHostSaved(); }
 /* 0x532c30, the "Menu\CHOOSENETWORK_IP" dialog: asks for the host address (the INI value [Network] Host, default 127.0.0.1), stores the entered address in 0x75e1c0 and in the INI file 0x75e480; returns 1 when
-   confirmed */
+   confirmed. The port's: the address may name a host on the internet and its port ("host:port", main_JoinAddress) */
 
 int main_EnterHostAddress(void) {
   char buf[260];
@@ -1107,6 +1108,8 @@ int main_EnterHostAddress(void) {
         i++;
       } while (c != 0);
       WritePrivateProfileStringA("Network", "Host", buf, ai_OptionsFileArray);
+      /* the port's: no earlier game's record; the host's answer gives it (main_FindDirectGame) */
+      memset(&cm_GameNet, 0, sizeof(cm_GameNet));
       sv_PopRequest = 1;
     }
     run = sv_RunFrame(main_EnterHostAddress, 0x24087);
@@ -4876,38 +4879,52 @@ void main_CreateStartCouple(void) {
   }
 }
 
-/* the port's: the game record of a join by the command line's IP= (no menu, so no game search filled cm_GameNet).
-   Without it the lobby takes the game for 0 players, finds them all ready at once and leaves before it is shown;
-   the client then waits for a save game that never comes. Listens for the hosts' announcements as the search
-   window does (udp_FindServers) and takes main_NetHost's, or the only one found: a host on this PC announces
-   from its network address, not 127.0.0.1. A saved game is joined with this machine's save (main_JoinSaved). The
-   scan is repeated until it finds the game or MAIN_FIND_GAME_MS of wall time passed: a host's server that did not
-   announce yet (a busy PC, a high TIMESCALE) made a single scan find none, and the client then waited forever. */
-#define MAIN_FIND_GAME_MS 20000
-static void main_FindDirectGame(void) {
-  UDPSERVER recs[8];
-  int n, i, pick = -1;
-  DWORD start = GetTickCount();
+/* the port's: the joined host's address, main_NetHost as typed ("host", "host:port", "[IPv6]:port"; lnk.h
+   lnk_ParseAddress) into host (MAIN_HOST_LEN bytes) and port, the port the game's own when it names none */
+#define MAIN_HOST_LEN 0x80
+static void main_JoinAddress(char *host, int *port) {
+  *port = ls_stPathSave.port;
+  if (!lnk_ParseAddress(main_NetHost, host, MAIN_HOST_LEN, port))
+    snprintf(host, MAIN_HOST_LEN, "%s", main_NetHost);
+}
 
-  do {
+/* the port's: the game record of a join by address (IP= on the command line, the search window's direct join: no
+   list entry filled cm_GameNet). Without it the lobby takes the game for 0 players, finds them all ready at once
+   and leaves before it is shown; the client then waits for a save game that never comes. The host's server
+   answers a query on the game port with the record its announcements carry (lnk.h lnk_Query), across the internet
+   too, where no announcement comes; until MAIN_FIND_GAME_MS passed, as a host's server may not run yet (a busy PC).
+   Without an answer, one scan of the LAN's announcements as the search window's (udp_FindServers), host's or the
+   only one found. A saved game is joined with this machine's save (main_JoinSaved). */
+#define MAIN_FIND_GAME_MS 20000
+#define MAIN_RECORD_MAX 0x100
+static void main_FindDirectGame(const char *host, int port) {
+  UDPSERVER recs[8];
+  char record[MAIN_RECORD_MAX];
+  int n, i, pick = -1;
+
+  n = lnk_Query(host, port, MAIN_FIND_GAME_MS / sdl3_TimeScale, record, sizeof(record));
+  if (n > 0 && udp_TakeRecord(record, n, host, &recs[0])) {
+    pick = 0;
+    netsum_Trace("join: the host %s:%d answered", host, port);
+  } else {
     /* the host announces every 3 s, TIMESCALE times as often (src/zig/server/session.zig announce_ms) */
     n = udp_FindServers(UDP_PORT, (UDP_SCAN_MS + 1000) / sdl3_TimeScale, recs, 8);
     for (i = 0; i < n; i++) {
-      if (strcmp(recs[i].ip, main_NetHost) == 0)
+      if (strcmp(recs[i].ip, host) == 0)
         pick = i;
     }
     if (pick < 0 && n == 1)
       pick = 0;
-  } while (pick < 0 && GetTickCount() - start < MAIN_FIND_GAME_MS);
-  if (pick >= 0 && (recs[pick].flags == UDP_GAME_NEW || recs[pick].flags == UDP_GAME_SAVED))
+    netsum_Trace("join: the host %s:%d did not answer, %d announcement(s)", host, port, n);
+  }
+  if (pick >= 0)
     memcpy(&cm_GameNet, &recs[pick], sizeof(cm_GameNet));
   /* a saved game (HOSTLOAD=) is joined as the menu's search joins it: not a new game, with this machine's save */
   if (pick >= 0 && recs[pick].flags == UDP_GAME_SAVED) {
     ai_GameFlags &= ~GAME_NEW;
     main_JoinSaved(&recs[pick]);
   }
-  netsum_Trace("join: %d announcement(s), took %d (%s, %d players)", n, pick, pick >= 0 ? recs[pick].ip : "-",
-               cm_GameNet.info.game.players);
+  netsum_Trace("join: took %d (%s, %d players)", pick, pick >= 0 ? recs[pick].ip : "-", cm_GameNet.info.game.players);
 }
 
 /* 0x53bb20, the main game loop of the process (the dialog callback of the process level, `ctl` = 0 on the first
@@ -4936,6 +4953,8 @@ void main_GameLoop(int ctl) {
     int rest[CMSYS_ARGS - CMSYS_CLOCK_UNITS - 1];
   } clk;
   char ap[0x104], ab[0x104];
+  char host[MAIN_HOST_LEN]; /* the port's: main_NetHost without its port (main_JoinAddress) */
+  int port;
   G28REC party;
   FILE *sav, *bak;
   void *data;
@@ -4972,7 +4991,8 @@ void main_GameLoop(int ctl) {
       d2_CentreViewWindows(w);
       io_PrintText(TXT_NETWORK_START);
       sv_RunFrame(0, 0x24087);
-      iv = srv_Start(&ls_stPathSave.net);
+      /* the port's: the router forwards the game port while the server runs ([Network] UPnP, default on) */
+      iv = srv_Start(&ls_stPathSave.net, GetPrivateProfileIntA("Network", "UPnP", 1, ai_OptionsFileArray));
       netsum_Trace("host: server start %d (%d players, %s)", iv, ls_stPathSave.net.players, ls_stPathSave.net.name);
       if (iv == 0) {
         sv_FrameMask = 0x66087;
@@ -4985,10 +5005,12 @@ void main_GameLoop(int ctl) {
       }
       udp_Init(0x3039);
       main_UdpOpen = 1;
-    } else if (cm_GameNet.flags == 0)
-      main_FindDirectGame(); /* the port's: a join by IP= has no game record from the menu */
-    netsum_Trace("connects to %s:%d", main_NetHost, ls_stPathSave.port);
-    net_Connect(main_NetHost, ls_stPathSave.port);
+    }
+    main_JoinAddress(host, &port);
+    if ((ai_GameFlags & GAME_HOST) == 0 && cm_GameNet.flags == 0)
+      main_FindDirectGame(host, port); /* the port's: a join by address has no game record from the menu */
+    netsum_Trace("connects to %s:%d", host, port);
+    net_Connect(host, port);
     netsum_Trace("connected (%d)", NET_ONLINE());
     d2_CloseView(w);
   } else {

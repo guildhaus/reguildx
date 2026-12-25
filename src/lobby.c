@@ -2,6 +2,7 @@
 #include "d2_types.h"
 #include "txt_views.h"
 #include <windows.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include "d3.h"
@@ -41,6 +42,7 @@ extern GAPDATA full_data_629188[];
 #include "gfx.h"
 #include "d3_io_a.h"
 #include "main.h"
+#include "srv.h" /* the port's: the host's forwarding of the game port (srv_PortMap) */
 #include "mission.h"
 #include "menu.h"
 #include "ch.h"
@@ -68,6 +70,7 @@ CMLOBBYPLAYER *
 int lobby_Rows
     [8]; /* 0x6f5e80, the text control of each line of the player list */
 int lobby_MyRow; /* 0x6f5ea0, the player list line of this player */
+static void lobby_ShowForward(void); /* the port's: the host's internet address */
 int *
     lobby_StatePtr; /* 0x6f5ea4, cm's lobby state (cm_LobbyState): [1] a lobby message came in */
 
@@ -289,6 +292,7 @@ int lobby_Screen(void) {
       }
     }
     d2_ClickId = -1;
+    lobby_ShowForward();
     if (lobby_StatePtr[1] != 0) {
       if (cm_LobbyAllReady() != 0)
         sv_PopRequest = 1;
@@ -364,6 +368,74 @@ void lobby_AddChatScroll(void) {
     sv_CreateScrollButtons(0, 0, d2_LastWindow, s, 0x35, &a, &b, &c);
   }
 }
+/* the port's: the host's forwarding of the game port by the router (srv.h srv_PortMap): the line below the city
+   with the internet address others join at, and when the router has answered, the chat's note of the address or of
+   what to do without one. A chat line holds LOBBY_NOTE_LEN characters, so a note takes several. */
+#define LOBBY_FORWARD_UNSEEN 0xffffffffu
+#define LOBBY_NOTE_LEN 0x40
+static int lobby_ForwardText = -1;
+static unsigned int lobby_ForwardSeen;
+
+static void lobby_Note(const char *fmt, ...) {
+  char text[LOBBY_NOTE_LEN];
+  va_list ap;
+
+  va_start(ap, fmt);
+  vsnprintf(text, sizeof(text), fmt, ap);
+  va_end(ap);
+  cm_LobbyAddNote("reguildx", text);
+}
+
+static void lobby_ShowForward(void) {
+  SRVPORTMAP pm;
+  char text[0x100];
+  unsigned int seen;
+  int port;
+
+  if (lobby_ForwardText == -1)
+    return;
+  seen = srv_PortMap(&pm);
+  if (seen == lobby_ForwardSeen)
+    return;
+  lobby_ForwardSeen = seen;
+  port = (unsigned short)cm_GameNet.info.game.port;
+  switch (pm.state) {
+  case SRV_FORWARD_SEARCHING:
+    sprintf(text, "Internet: asking the router...");
+    break;
+  case SRV_FORWARD_OPEN:
+    if (pm.ip[0] != 0)
+      sprintf(text, "Internet: %s:%d", pm.ip, pm.port);
+    else
+      sprintf(text, "Internet: port %d open", pm.port);
+    lobby_Note("Others join over the internet at %s:%d", pm.ip[0] != 0 ? pm.ip : "this router's address", pm.port);
+    break;
+  case SRV_FORWARD_NO_ROUTER:
+  case SRV_FORWARD_REFUSED:
+  case SRV_FORWARD_PRIVATE:
+    if (pm.state == SRV_FORWARD_NO_ROUTER) {
+      sprintf(text, "Internet: no UPnP router");
+      lobby_Note("No router answered by UPnP.");
+    } else if (pm.state == SRV_FORWARD_REFUSED) {
+      sprintf(text, "Internet: the router refused (%d)", pm.err);
+      lobby_Note("The router refused to forward the port (%d).", pm.err);
+      if (pm.err == SRV_FORWARD_NOT_AUTHORIZED || pm.err == SRV_FORWARD_NOT_AVAILABLE)
+        lobby_Note("Its settings may allow this PC to open ports by UPnP.");
+    } else {
+      sprintf(text, "Internet: the router's address is private");
+      lobby_Note("The router's internet address %s is private.", pm.ip);
+    }
+    lobby_Note("To host over the internet, forward UDP port %d", port);
+    lobby_Note("on the router to this PC. LAN games need nothing.");
+    break;
+  default:
+    sprintf(text, "Internet: UPnP off");
+    break;
+  }
+  d2_SetObjText(lobby_ForwardText, text);
+  lobby_ShowChat();
+}
+
 /* 0x58aa30, shows the city of the network game on part 2 of the lobby form: the city's emblem picture
    "_STADTWAPPEN_<NAME>" (upcased; "_STADTWAPPEN_BERLIN" when there is none), right of it the city name and
    below that the label TXT_LOBBY_CITY_INFO + 2 with the game's player count */
@@ -400,6 +472,12 @@ void lobby_ShowCity(void) {
   obj = d2_CreateWinText(x, 0x19, city, d2_LastWindow);
   sprintf(name, "%s: %d", txt_Ptrs[TXT_LOBBY_CITY_INFO + 2], players);
   d2_CreateWinText(x, d2_Objs_ptr[obj].h + 0x1b, name, d2_LastWindow);
+  /* the port's: the host's line of the internet address below (lobby_ShowForward) */
+  lobby_ForwardText = -1;
+  if ((ai_GameFlags & GAME_HOST) != 0) {
+    lobby_ForwardText = d2_CreateWinText(x, d2_Objs_ptr[obj].h * 2 + 0x1d, "", d2_LastWindow);
+    lobby_ForwardSeen = LOBBY_FORWARD_UNSEEN;
+  }
 }
 /* 0x58aba0, the current player's info window (384 B): the coat of the player's lobby record, control 3 of the
    lobby form and the chart picture of the coat (5, 10); below the picture the honour title of the sex with the

@@ -24,6 +24,10 @@
             .url = "https://builds.zigtools.org/zls-x86_64-windows-0.17.0.zip",
             .hash = "N-V-__8AAE5JAQEFYJjcQnWw0S53xXJZFbV8BcEL9sjqy773",
         },
+        .miniupnpc = .{
+            .url = "https://miniupnp.tuxfamily.org/files/miniupnpc-2.3.5.tar.gz",
+            .hash = "N-V-__8AAEAoCQDrTiSQPeUL0pMP0sK96ItjzUENyi8sCy0J",
+        },
     },
     .paths = .{""},
 }

@@ -618,6 +618,7 @@ RTPOINT *rt_CopyPoints(RTPOINT *p); /* 0x4bda00, rt.h */
 
 CMLOBBYPLAYER *cm_LobbyRecord(int id);            /* 0x4cd380 */
 void cm_LobbyAddChat(int id, int to, char *text); /* 0x4cd3c0 */
+void cm_LobbyAddNote(const char *name, const char *text); /* the port's: a line of this game's own */
 G18LOG *cm_LobbyChatFirst(void);                  /* 0x4cd480 */
 G18LOG *cm_LobbyChatNextLine(void);               /* 0x4cd4c0 */
 void cm_LobbyClearChat(void);                     /* 0x4cd500 */

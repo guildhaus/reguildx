@@ -68,11 +68,32 @@ void udp_Send(char *buf, int len) {
   if (udp_Socket != NULL && udp_Broadcast != NULL)
     NET_SendDatagram(udp_Socket, udp_Broadcast, udp_Port, buf, len);
 }
+/* the port's: the server record out of an announcement's len bytes, from ip (as udp_FindServers takes one, and a
+   join by address its query's answer, lnk.h lnk_Query); 1: a game's record, 0: none */
+int udp_TakeRecord(const void *buf, int len, const char *ip, UDPSERVER *out) {
+  UDPPACKET pkt;
+
+  ZERO_AT(&pkt, sizeof(pkt));
+  memcpy(&pkt, buf, len < (int)sizeof(pkt) ? len : sizeof(pkt));
+  if (len < 6 || pkt.magic != NETHDR_SIZE || (pkt.version != NETHDR_NEW && pkt.version != NETHDR_SAVED) ||
+      pkt.type != NETHDR_TYPE || ip == NULL)
+    return 0;
+  ZERO_AT(out, sizeof(*out));
+  SDL_strlcpy(out->ip, ip, sizeof(out->ip));
+  if (pkt.version == NETHDR_NEW) {
+    out->info.v1 = pkt.v1;
+    out->flags = UDP_GAME_NEW;
+  } else {
+    out->info.v4 = pkt.v4;
+    out->flags = UDP_GAME_SAVED;
+  }
+  return 1;
+}
 /* 0x401ea0, collects the servers that answer on port within timeout ms; returns their count. The port's: waits for
    the answers where the original polled its socket */
 
 int udp_FindServers(unsigned short port, DWORD timeout, UDPSERVER *list, int max) {
-  UDPPACKET pkt;
+  UDPSERVER rec;
   NET_Address *any;
   NET_DatagramSocket *s;
   NET_Datagram *d;
@@ -104,11 +125,8 @@ int udp_FindServers(unsigned short port, DWORD timeout, UDPSERVER *list, int max
     if (NET_WaitUntilInputAvailable((void **)&s, 1, (Sint32)(timeout - elapsed)) <= 0)
       continue;
     while (n < max && NET_ReceiveDatagram(s, &d) && d != NULL) {
-      ZERO_AT(&pkt, sizeof(pkt));
-      memcpy(&pkt, d->buf, d->buflen < (int)sizeof(pkt) ? d->buflen : sizeof(pkt));
       ip = NET_GetAddressString(d->addr);
-      if (d->buflen >= 6 && pkt.magic == NETHDR_SIZE && (pkt.version == NETHDR_NEW || pkt.version == NETHDR_SAVED) &&
-          pkt.type == NETHDR_TYPE && ip != NULL) {
+      if (udp_TakeRecord(d->buf, d->buflen, ip, &rec)) {
         int found = 0;
         for (i = 0; i < n; i++) {
           if (!strcmp(list[i].ip, ip)) {
@@ -116,17 +134,8 @@ int udp_FindServers(unsigned short port, DWORD timeout, UDPSERVER *list, int max
             break;
           }
         }
-        if (!found) {
-          SDL_strlcpy(list[n].ip, ip, sizeof(list[n].ip));
-          if (pkt.version == NETHDR_NEW) {
-            list[n].info.v1 = pkt.v1;
-            list[n].flags = UDP_GAME_NEW;
-          } else {
-            list[n].info.v4 = pkt.v4;
-            list[n].flags = UDP_GAME_SAVED;
-          }
-          n++;
-        }
+        if (!found)
+          list[n++] = rec;
       }
       NET_DestroyDatagram(d);
     }

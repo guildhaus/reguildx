@@ -19,6 +19,8 @@ game ends, the server stops, and the other games end too.
 - shell.zig: the socket, the links, the UDP announce, the loop and the trace `nettrace-server-<pid>.log`. Its
   `drops:` lines are what netsim checks.
 - link.zig: the game stream's reliable link (below); client.zig: the game's end of it (include/lnk.h).
+- portmap.zig and upnp.zig: the router's forwarding of the game port while the server runs (below, playing over
+  the internet).
 - sdl.zig: the SDL3 and SDL3_net functions the server and the game's link use.
 
 **The transport.** The game (net.c, udp.c) and the server use SDL3_net (build.zig.zon's MinGW package; SDL3_net.dll
@@ -53,7 +55,11 @@ thread. The server pumps its links while the session sleeps. netsim's `--loss`, 
 lose and delay the server's datagrams both ways (shell.zig `Impair`).
 
 The server announces its game record by UDP to 255.255.255.255 on port 12345 (`UDP_PORT`), once per `announce_ms`;
-the game's search (udp.c `udp_FindServers`, the menu's list and a join by IP=) listens there on IPv4. The server
+the menu's search (udp.c `udp_FindServers`) listens there on IPv4. A join by address (the search window's direct join,
+IP= on the command line) asks the server itself: a query packet (no connection, a nonce of its own) on the game
+port, again every 250 ms, which the server answers with an info packet of the last announcement's record while the
+lobby takes players (client.zig `lnk_Query`, shell.zig `answerQuery`; main.c `main_FindDirectGame`). Only when no
+answer comes within 20 s does the game scan the LAN's announcements once. The server
 thread is an SDL thread. Its clock is SDL_GetTicks, and it sleeps with SDL_DelayNS (a high-resolution timer) in
 slices of `pump_ms`, so that `srv_Stop` waits at most one slice. SDL3_net is started and ended on the game's thread
 only: by `net_Connect` / `net_Close`, `udp_Init` / `udp_Exit`, each search, and `srv_Start` / `srv_Stop`.
@@ -62,6 +68,29 @@ only: by `net_Connect` / `net_Close`, `udp_Init` / `udp_Exit`, each search, and 
 The server keeps no game state. It orders messages and relays them: the sender's echo keeps its `idx`, the others
 get `idx = -1`, and `sender` is the player index (session.zig `Conn.index`, the index CMSYS_NET_PLAYER gave). It is
 not the connection slot. A failing connection drops only itself. The port is the game's `[Network] Port`.
+
+**Playing over the internet.** A joiner types the host's address as "host", "host:port" or "[IPv6]:port"
+(address.zig; the port is the game's own when it names none) and joins by address as above: the game stream and the
+query need only the game port, UDP, to reach the host. The host's router forwards it:
+- While the server runs, a thread of its own (upnp.zig, on miniupnpc, built from build.zig.zon's source and linked
+  in) asks the router by UPnP IGD: the search (2 s, on the default route's interface), the router's internet address
+  (GetExternalIPAddress), then AddPortMapping of the game port's UDP to this PC with a lease of 3600 s and the
+  description "reguildx". The external port is the game port, or the next of 8 when another PC holds it (718); a
+  router of permanent forwardings only (725) gets one without a lease. The lease is renewed at half its time; a
+  renewal the router refuses forwards again. srv_Stop removes the forwarding (DeletePortMapping) and waits for the
+  thread; a crashed game's forwarding ends with its lease.
+- The steps (portmap.zig `Mapper`) have unit tests on a test router; `zig build upnp -- [port [description URL]]`
+  runs them against this PC's router (or a test router's description) and confirms the router lists the forwarding
+  and then no more.
+- The host's lobby shows the outcome below the city (lobby.c `lobby_ShowForward`, srv.h `srv_PortMap`): the internet
+  address and port to give the others, or why there is none (no UPnP router, a refusal with the router's error, a
+  router whose own internet address is private), with notes in the chat on what to do: forward UDP on the game port
+  to this PC by hand. The forwarding's lines ("upnp: ...") go into the network trace and the error log when the game's
+  thread next reads its status.
+- `[Network] UPnP=0` in game.INI, or NOUPNP on the command line, leaves the router alone (netsim's host has NOUPNP:
+  its games are killed at the end, and a forwarding would stay until its lease ends).
+- Nothing gets through a router whose own internet address is private (carrier-grade NAT, DS-Lite's IPv4, a second
+  router): there is no relay or NAT traversal.
 
 **The version check** (src/zig/ver.zig, include/ver.h): the hello (G17HELLOMSG) carries a build hash (Wyhash of the
 running exe's bytes) and a data hash (the files every machine's simulation reads: `data\A_Geb.dat`, `A_Obj.dat`,
