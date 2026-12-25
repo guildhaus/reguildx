@@ -34,3 +34,4 @@
 {"v":1,"id":["01MAQC8Z0SP5064EXYGW3EE2D7","01MAQAXA7EWMA8J6JCYW9Y5JJP"],"add.issue":{"id":"01MAQC8Z0S101YDQ6Q1XCF8V5V","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"Add an appropriate license","rank":"feffffffffffffffffffffff"}}
 {"v":1,"id":["01MAQC9JNZ6TJ45J3Q869MCMMA","01MAQC8Z0SP5064EXYGW3EE2D7"],"edit.description":{"id":"01MAQC8Z0S101YDQ6Q1XCF8V5V","md":"Find out which license suits this project best and then add it"}}
 {"v":1,"id":["01MAQE039FK1F3DQ9KBABND9MS","01MAQC9JNZ6TJ45J3Q869MCMMA"],"edit.description":{"id":"01MAPRWG6GA3QHHWE37N2PV4EZ","md":"See https://gafferongames.com/post/deterministic_lockstep/ for a way to implement deterministic lockstep with UDP"}}
+{"v":1,"id":["01MAQFSA8E7655Z3ZYYDMXAA75","01MAQE9W5REG6MGWPVJSCE4F6N"],"edit.description":{"id":"01MAPRWG4JD5H1097948T64ZHR","md":"- Host should forward port via UPnP. Easiest setup for users."}}
