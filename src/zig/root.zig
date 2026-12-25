@@ -20,8 +20,10 @@ pub const form = @import("form.zig");
 pub const form_patch = @import("form_patch.zig");
 /// Zip archives, written (the game reads them through zio.zig).
 pub const zip = @import("zip.zig");
-/// The archives made of assets/ (tools/form.zig).
+/// The archives made of assets/ (tools/form.zig), and assets_c.zig the game's own making of them where it runs from
+/// the install (include/assets.h; it reads archives through vfs.zig, so Windows only, as vfs).
 pub const assets = @import("assets.zig");
+const assets_c = if (builtin.os.tag == .windows) @import("assets_c.zig") else struct {};
 /// The simulation's random generator, and simrng_c.zig its simrng_* for the C half (include/simrng.h).
 pub const simrng = @import("simrng.zig");
 const simrng_c = @import("simrng_c.zig");
@@ -44,6 +46,7 @@ const dmath_c = @import("dmath_c.zig");
 
 comptime {
     _ = vfs_c;
+    _ = assets_c;
     _ = simrng_c;
     _ = aishared_c;
     _ = testplay_c;
@@ -61,6 +64,7 @@ test {
     _ = @import("form_patch.zig");
     _ = @import("zip.zig");
     _ = @import("assets.zig");
+    _ = assets_c;
     _ = simrng_c;
     _ = aishared_c;
     _ = testplay_c;

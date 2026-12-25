@@ -101,6 +101,7 @@ extern unsigned char ai_GfxResolution;  /* 0x6f2f94 (menu.c: OPTIONBYTES): @orig
 extern struct SCREENMODE ai_ScreenModes[];
 
 extern unsigned char main_GfxPath[];
+extern char main_OwnDir[MAX_PATH];
 
 void main_EndGame(void);
 void main_CloseLoadingScreen(void);
@@ -166,6 +167,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "rng.h"    /* rng_PresRand */
 #include "testplay.h" /* the port's scripted test player */
 #include "srv.h"      /* the port's server, linked in */
+#include "assets.h"   /* the port's patched archives */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define ai_NumPlayersW (*(int *)&ai_NumPlayers)  /* 0x62489c, ai_NumPlayers as the dword around it: @original main_ChooseCity reads the count as mov ecx,[0x62489c]; and ecx,0xff (0x537319), main_PlayerCountDialog the same after its clamp (0x53281b) */
@@ -392,13 +394,27 @@ int main_GetScreenSaver(void) {
 
 int main_Init(void) {
   char dir[260];
+  char msg[MAX_PATH];
 
+  /* the port's: the logs in its own folder, not the install's (main_OwnDir) */
+  if (main_OwnDir[0] != 0) {
+    strcpy(err_Dir, main_OwnDir);
+    err_Dir[strlen(err_Dir) - 1] = 0;
+  }
   err_Init(main_Exit, d3io_NoopCallback, main_Window, 0x10);
   mem_Init(48000);
   tr_startup(0x80);
   sprintf(dir, "%sgamedata\\Screenshots", (char *)main_GfxPath);
   CreateDirectoryA(dir, 0);
-  vfs_Init((char *)main_GfxPath, 0);
+  if (main_BaseGfxPath[0] != 0) {
+    /* the port's: its patched archives made from the install's (assets.h) */
+    if (assets_Write((char *)main_GfxPath, main_BaseGfxPath, msg, sizeof(msg)) == 0) {
+      snprintf(dir, sizeof(dir), "assets: %s\n", msg);
+      err_Write(dir, ERR_LOG, 1);
+    }
+    vfs_InitBase((char *)main_GfxPath, main_BaseGfxPath, 0);
+  } else
+    vfs_Init((char *)main_GfxPath, 0);
   tb_Init(TB_TICK_MS, 0);
   return 1;
 }
@@ -1551,7 +1567,7 @@ void main_Menue(void) {
         d2_EnableObject(win, 0);
         if (ai_FilePickWindow(0x24087, 1, "$Z$[Load INI$]", main_CitiesDir,
                               ".INI", ini) != 0) {
-          sprintf(path, "%s%s", main_GfxPath, ini);
+          main_GfxFile(path, ini); /* the port's: the install's below the own folder */
           GetPrivateProfileStringA("A - ALLGEMEIN", "Stadtname", "Unknown",
                                    city, 0x60, path);
           main_StartCityGame(city, 0);
@@ -1561,7 +1577,7 @@ void main_Menue(void) {
         d2_EnableObject(win, 0);
         if (ai_FilePickWindow(0x24087, 1, "$Z$[Load INI$]", main_CitiesDir,
                               ".INI", ini2) != 0) {
-          sprintf(path2, "%s%s", main_GfxPath, ini2);
+          main_GfxFile(path2, ini2);
           GetPrivateProfileStringA("A - ALLGEMEIN", "Stadtname", "Unknown",
                                    city2, 0x60, path2);
           main_StartCityGame(city2, 1);
@@ -5478,6 +5494,36 @@ static int main_UnquotedArg(const char *cmd, const char *name, char *out, int si
   out[k] = 0;
   return 1;
 }
+/* the port's: main_OwnDir set up where the exe is in the install. Its options are its own game.INI, a copy of the
+   install's on the first start, so the original's options and its keys stay as they are */
+static void main_SetupOwnDir(void) {
+  char path[MAX_PATH];
+
+  snprintf(path, sizeof(path), "%s\\GildeGold.exe", main_AppDir);
+  if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES)
+    return;
+  snprintf(main_OwnDir, sizeof(main_OwnDir), "%s\\reguildx\\", main_AppDir);
+  CreateDirectoryA(main_OwnDir, 0);
+  snprintf(ai_OptionsFileArray, sizeof(ai_OptionsFileArray), "%sgame.INI", main_OwnDir);
+}
+
+/* the port's: the own Resources folder as the vfs root, the install's GfxPath below it (main_OwnDir) */
+static void main_SetupOwnResources(void) {
+  char path[MAX_PATH];
+
+  strcpy(main_BaseGfxPath, (char *)main_GfxPath);
+  snprintf((char *)main_GfxPath, sizeof(main_BaseGfxPath) /* main_GfxPath's too */, "%sResources\\", main_OwnDir);
+  CreateDirectoryA((char *)main_GfxPath, 0);
+  /* main_Init's screenshot folder is made below it */
+  snprintf(path, sizeof(path), "%sgamedata", (char *)main_GfxPath);
+  CreateDirectoryA(path, 0);
+}
+
+void main_GfxFile(char *out, const char *rel) {
+  if (vfs_GetPath((char *)rel, vfs_Root, 0, out) == 0)
+    sprintf(out, "%s%s", (char *)main_GfxPath, rel);
+}
+
 /* 0x53ccf0, the program entry (WinMain: instance, previous, command line, show): reads game.INI (Network / Gfx / Sound / General), parses the command line (STADT=" BERUF=" IP=" PORT=" MO_MONEY FULLSCREEN DIRECTWINDOW), starts the engine
    (main_CreateWindow / main_Init / main_OpenScreen / main_OpenEngine), then runs the main menu or the direct start (a fixed player profile with the BERUF=" job) and the game loop until the program quits */
 
@@ -5514,12 +5560,18 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   *p = 0;
   p = strrchr(ai_OptionsFileArray, '\\');
   strcpy(p + 1, "game.INI");
-  /* the port's INI=<file>: the options are that file next to the exe instead of game.INI, so that copies on one PC
-     do not write one file at the same time (tools/netsim.zig gives each its own); the command line is upper-cased
-     here already for it */
+  main_SetupOwnDir();
+  p = strrchr(ai_OptionsFileArray, '\\');
+  /* the port's INI=<file>: the options are that file next to the exe (in main_OwnDir) instead of game.INI, so that
+     copies on one PC do not write one file at the same time (tools/netsim.zig gives each its own); the command line
+     is upper-cased here already for it */
   strupr(cmd);
   if (main_UnquotedArg(cmd, "INI=", num, sizeof(num)) && strpbrk(num, "\\/:") == 0)
     strcpy(p + 1, num);
+  if (main_OwnDir[0] != 0) {
+    snprintf(bm, sizeof(bm), "%s\\game.INI", main_AppDir);
+    CopyFileA(bm, ai_OptionsFileArray, TRUE);
+  }
   he_LoadMessageFilter(ai_OptionsFileArray);
   /* the original read game.ini's [Network] Server here, its server.dll, into ai_aDataPathname + 0x100 and its folder
      into ls_stPathSave.netDir; the port's server is linked in (srv.h) */
@@ -5548,6 +5600,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
                            main_GamePath, 0x104, ai_OptionsFileArray);
   GetPrivateProfileStringA("General", "MoviePath", "\\project\\movie\\",
                            main_MoviePath, 0x104, ai_OptionsFileArray);
+  if (main_OwnDir[0] != 0)
+    main_SetupOwnResources();
   GetPrivateProfileStringA("General", "Language", "german", txt_Language, 0x40,
                            ai_OptionsFileArray);
   ls_LanguageOf(txt_Language);
@@ -6048,6 +6102,11 @@ main_Family_gw7; /* 0x75e180, the character creation's family and talents */
 char main_NetHost
     [0x80]; /* 0x75e1c0, the network host address ([Network] Host of game.INI, read with size 0x80 at 0x53ccf0; up to main_AppDir 0x75e240) */
 char main_AppDir[288]; /* 0x75e240 */
+/* the port's own folder, reguildx\ next to the exe (with its '\'), where reguildx.exe runs from the install (next to
+   GildeGold.exe): its options, its Resources (the vfs root, with the install's below it) and its logs, so that
+   nothing of the original's is written; empty elsewhere (the staged run directory, tools/stage.zig) */
+char main_OwnDir[MAX_PATH];
+char main_BaseGfxPath[264];
 char main_NetSaveName_str
     [MAX_PATH]; /* 0x75e360, the network game's city / save name (sprintf "%s/%s.net", read for "gamedata/network/%s.SAV"); size: 257..288 bytes, as LINK's pad puts ai_OptionsFileArray (32-aligned) at 0x75e480 and no code reads past the name (tools/exe/commongaps.py); MAX_PATH taken */
 int main_PlatformNT_dx7; /* 0x75e62c, the OS is NT based (dwPlatformId != VER_PLATFORM_WIN32_WINDOWS) */

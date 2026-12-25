@@ -48,6 +48,9 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "dmath", .module = dmathModule(b, target, optimize) }},
     });
     zig_mod.addIncludePath(b.path("include"));
+    // the patches of assets/, built in: run from the install, the game makes its archives itself (assets_c.zig)
+    const asset_patches = assetPatches(b);
+    zig_mod.addImport("asset_patches", asset_patches);
     // An object, not the exe's root module: the entry point is the C WinMain, and an exe root module would
     // make zig's start code add its own.
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
@@ -114,7 +117,13 @@ pub fn build(b: *std.Build) void {
         tl_mod.linkSystemLibrary(lib, .{});
     // not named GildeGold_TL.exe: GOG's install registers a compatibility database ("GOG.com The Guild") that gives
     // any GildeGold.exe / GildeGold_TL.exe Windows' IgnoreAltTab fix, which blocks Alt+Tab
-    const tl = b.addExecutable(.{ .name = "reguildx", .root_module = tl_mod });
+    // Its manifest takes SDL3.dll from the private assembly in the reguildx folder next to it (res/reguildx.manifest):
+    // the install gets no file of ours but the exe and that folder.
+    const tl = b.addExecutable(.{
+        .name = "reguildx",
+        .root_module = tl_mod,
+        .win32_manifest = b.path("res/reguildx.exe.manifest"),
+    });
     tl.subsystem = .windows;
     // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
     tl.linker_dynamicbase = false;
@@ -229,11 +238,50 @@ pub fn build(b: *std.Build) void {
     stage_run.addDirectoryArg(run_dir);
     stage_run.addArtifactArg(tl);
     stage_run.addDirectoryArg(packed_dir);
-    stage_run.addFileArg(sdl3_arch.path(b, "bin/SDL3.dll"));
+    const sdl3_dll = sdl3_arch.path(b, "bin/SDL3.dll");
+    stage_run.addFileArg(sdl3_dll);
+    stage_run.addFileArg(b.path(assembly_manifest));
     stage_run.has_side_effects = true;
     const stage = b.step("stage", "build, then stage the run directory (links to the install, its own Resources and game.ini)");
     stage.dependOn(&stage_run.step);
     stage.dependOn(b.getInstallStep());
+
+    // ---- dist: the release zip, <prefix>/dist/reguildx-<version>.zip (tools/dist.zig, README.md) --------------
+    // Only the exe and files of ours or SDL3's: nothing of the game's, so it builds without the install. Unzipped
+    // into the install: reguildx.exe next to GildeGold.exe, and the reguildx folder (its SDL3.dll, the assembly
+    // manifest the exe names, the readme); the game makes the rest there itself (main.c main_OwnDir).
+    const version = b.option([]const u8, "version", "the release's version, in the zip's name (default: git describe)");
+    const dist_mod = b.createModule(.{
+        .root_source_file = b.path("tools/dist.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+        .imports = &.{.{ .name = "zio", .module = b.createModule(.{ .root_source_file = b.path("src/zig/zio.zig") }) }},
+    });
+    const dist_run = b.addRunArtifact(b.addExecutable(.{ .name = "dist", .root_module = dist_mod }));
+    // git's state is no input the build sees
+    dist_run.has_side_effects = true;
+    const dist_dir = dist_run.addOutputDirectoryArg("dist");
+    dist_run.addArg(version orelse "-");
+    // the folder first: an unzip on MSYS takes "reguildx" for an existing reguildx.exe
+    for ([_]struct { []const u8, std.Build.LazyPath }{
+        .{ "reguildx/reguildx.manifest", b.path(assembly_manifest) },
+        .{ "reguildx/SDL3.dll", sdl3_dll },
+        .{ "reguildx/README.txt", b.path("res/dist/README.txt") },
+        .{ "reguildx/SDL3-LICENSE.txt", sdl3_dir.path(b, "LICENSE.txt") },
+    }) |f| {
+        dist_run.addArg(f[0]);
+        dist_run.addFileArg(f[1]);
+    }
+    dist_run.addArg("reguildx.exe");
+    dist_run.addArtifactArg(tl);
+    const dist = b.step("dist", "the release zip: <prefix>/dist/reguildx-<version>.zip (-Dversion=, default: git)");
+    const install_dist = b.addInstallDirectory(.{
+        .source_dir = dist_dir,
+        .install_dir = .prefix,
+        .install_subdir = "dist",
+    });
+    dist.dependOn(&install_dist.step);
+    dist.dependOn(&mathimports_run.step);
 
     // ---- run: stage, then start the staged game in its run directory (`zig build run -- DIRECTWINDOW`) --------
     const game = std.Build.Step.Run.create(b, "run reguildx.exe");
@@ -288,7 +336,10 @@ pub fn build(b: *std.Build) void {
             .target = b.graph.host,
             .optimize = optimize,
             .link_libc = true, // vfs.zig and vfs_c.zig: stdio, malloc
-            .imports = &.{.{ .name = "dmath", .module = dmathModule(b, b.graph.host, optimize) }},
+            .imports = &.{
+                .{ .name = "dmath", .module = dmathModule(b, b.graph.host, optimize) },
+                .{ .name = "asset_patches", .module = asset_patches },
+            },
         }),
     });
     // include/testplay.h translated, for the test that its hand-kept numbers are testplay.zig's (testplay_c.zig)
@@ -317,6 +368,8 @@ pub fn build(b: *std.Build) void {
     const netsim_test = b.addTest(.{ .name = "netsim_test", .filters = test_filters, .root_module = netsim_mod });
     test_step.dependOn(&b.addRunArtifact(netsim_test).step);
     const netreplay_test = b.addTest(.{ .name = "netreplay_test", .filters = test_filters, .root_module = netreplay_mod });
+    const dist_test = b.addTest(.{ .name = "dist_test", .filters = test_filters, .root_module = dist_mod });
+    test_step.dependOn(&b.addRunArtifact(dist_test).step);
     test_step.dependOn(&b.addRunArtifact(netreplay_test).step);
     const mathimports_test = b.addTest(.{ .name = "mathimports_test", .filters = test_filters, .root_module = mathimports_mod });
     test_step.dependOn(&b.addRunArtifact(mathimports_test).step);
@@ -414,6 +467,24 @@ pub fn build(b: *std.Build) void {
     }
     const server_test = b.addTest(.{ .name = "server_test", .filters = test_filters, .root_module = server_test_mod });
     test_step.dependOn(&b.addRunArtifact(server_test).step);
+}
+
+/// The private assembly's manifest (res/reguildx.exe.manifest names it): reguildx\\reguildx.manifest next to the exe.
+const assembly_manifest = "res/reguildx.manifest";
+
+/// assets/ as a module: `files`, each patch's name under assets/ (with '/') and its source, embedded.
+fn assetPatches(b: *std.Build) *std.Build.Module {
+    const wf = b.addWriteFiles();
+    var index: std.ArrayList(u8) = .empty;
+    index.appendSlice(b.graph.arena, "pub const files = [_]struct { []const u8, [:0]const u8 }{\n") catch @panic("OOM");
+    for (listAssets(b, "assets")) |f| {
+        const name = std.mem.replaceOwned(u8, b.graph.arena, f["assets/".len..], "\\", "/") catch @panic("OOM");
+        _ = wf.addCopyFile(b.path(f), name);
+        const line = "    .{{ \"{0f}\", @embedFile(\"{0f}\") }},\n";
+        index.print(b.graph.arena, line, .{std.zig.fmtString(name)}) catch @panic("OOM");
+    }
+    index.appendSlice(b.graph.arena, "};\n") catch @panic("OOM");
+    return b.createModule(.{ .root_source_file = wf.add("asset_patches.zig", index.items) });
 }
 
 /// The sim's object with the exports of root, which sees the records translated with the artifact's macros.

@@ -46,21 +46,23 @@ pub const Source = struct {
 
 const max_path = 0x400;
 
-/// The data's hash: each file's name and its hash, an absent one's marked, in the list's order. The paths of `bases`
-/// end in a separator (the C's main_GamePath / main_GfxPath / the exe's directory).
-pub fn dataHash(src: Source, bases: std.enums.EnumArray(Base, []const u8)) u64 {
+/// The data's hash: each file's name and its hash, an absent one's marked, in the list's order. Each base is a list
+/// of directories, a file taken from the first that has it, as the vfs reads its root above its base; empty ones are
+/// left out. Their paths end in a separator (the C's main_GamePath / main_GfxPath and main_BaseGfxPath / the exe's
+/// directory).
+pub fn dataHash(src: Source, bases: std.enums.EnumArray(Base, []const []const u8)) u64 {
     var h = Hasher.init(0);
     var path: [max_path]u8 = undefined;
     for (data_files) |f| {
         h.update(f.name);
-        const full = std.fmt.bufPrintSentinel(&path, "{s}{s}", .{ bases.get(f.base), f.name }, 0) catch {
-            h.update(&.{@backingInt(Mark.too_long)});
-            continue;
-        };
-        if (src.hashFile(src.ctx, full)) |fh| {
-            h.update(&.{@backingInt(Mark.present)});
-            h.update(std.mem.asBytes(&fh));
-        } else h.update(&.{@backingInt(Mark.absent)});
+        const mark: Mark, const fh: ?u64 = for (bases.get(f.base)) |dir| {
+            if (dir.len == 0) continue;
+            const full = std.fmt.bufPrintSentinel(&path, "{s}{s}", .{ dir, f.name }, 0) catch
+                break .{ .too_long, null };
+            if (src.hashFile(src.ctx, full)) |found| break .{ .present, found };
+        } else .{ .absent, null };
+        h.update(&.{@backingInt(mark)});
+        if (fh) |x| h.update(std.mem.asBytes(&x));
     }
     return h.final();
 }
@@ -76,6 +78,7 @@ var cached: ?VerHashes = null;
 
 extern var main_GamePath: [264]u8;
 extern var main_GfxPath: [264]u8;
+extern var main_BaseGfxPath: [264]u8;
 extern "kernel32" fn GetModuleFileNameA(module: ?*anyopaque, name: [*]u8, size: u32) callconv(.winapi) u32;
 
 const stdio = struct {
@@ -104,9 +107,9 @@ fn compute() VerHashes {
         // an exe that cannot be read hashes as 0: a host that refuses everyone shows the fault
         .build = stdio.hashFile(&unused, path) orelse 0,
         .data = dataHash(src, .init(.{
-            .game = std.mem.sliceTo(&main_GamePath, 0),
-            .gfx = std.mem.sliceTo(&main_GfxPath, 0),
-            .exe_dir = path[0..dir_end],
+            .game = &.{std.mem.sliceTo(&main_GamePath, 0)},
+            .gfx = &.{ std.mem.sliceTo(&main_GfxPath, 0), std.mem.sliceTo(&main_BaseGfxPath, 0) },
+            .exe_dir = &.{path[0..dir_end]},
         })),
     };
 }
@@ -140,7 +143,12 @@ const FakeFiles = struct {
     }
 
     fn hash(self: *FakeFiles) u64 {
-        const bases: std.enums.EnumArray(Base, []const u8) = .init(.{ .game = "G\\", .gfx = "R\\", .exe_dir = "E\\" });
+        return self.hashIn(&.{"R\\"});
+    }
+
+    fn hashIn(self: *FakeFiles, gfx: []const []const u8) u64 {
+        const bases: std.enums.EnumArray(Base, []const []const u8) =
+            .init(.{ .game = &.{"G\\"}, .gfx = gfx, .exe_dir = &.{"E\\"} });
         return dataHash(.{ .ctx = self, .hashFile = hashFile }, bases);
     }
 };
@@ -157,4 +165,16 @@ test "the data's hash follows the files' bytes, and tells an absent file from an
     try testing.expect(base.hash() != changed.hash());
     try testing.expect(base.hash() != overlay.hash());
     try testing.expect(base.hash() != moved.hash());
+}
+
+test "the data's hash takes a file from the first directory of a base that has it, as the vfs" {
+    var flat: FakeFiles = .{ .files = &.{ .{ "G\\data\\A_Geb.dat", "geb" }, .{ "R\\scripts.bin", "s" } } };
+    var layered: FakeFiles = .{ .files = &.{ .{ "G\\data\\A_Geb.dat", "geb" }, .{ "B\\scripts.bin", "s" } } };
+    var over: FakeFiles = .{ .files = &.{
+        .{ "G\\data\\A_Geb.dat", "geb" }, .{ "O\\scripts.bin", "s" }, .{ "B\\scripts.bin", "other" },
+    } };
+    try testing.expectEqual(flat.hash(), layered.hashIn(&.{ "O\\", "B\\" }));
+    try testing.expectEqual(flat.hash(), over.hashIn(&.{ "O\\", "B\\" }));
+    try testing.expectEqual(flat.hash(), flat.hashIn(&.{ "R\\", "" }));
+    try testing.expect(flat.hash() != over.hashIn(&.{ "B\\", "O\\" }));
 }

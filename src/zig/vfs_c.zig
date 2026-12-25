@@ -25,12 +25,17 @@ export var vfs_Root: ?*Dir = null;
 /// 0x431490: builds the tree from root (unk: ignore case, 0 from the game). 1 when the root could be read. A
 /// tree from an earlier call is left as it is (the original's too): its directories stay valid.
 export fn vfs_Init(root: ?[*:0]const u8, unk: c_char) callconv(.c) c_char {
+    return vfs_InitBase(root, null, unk);
+}
+
+/// Ours: vfs_Init with a base below the root (vfs.zig), 0 for none.
+export fn vfs_InitBase(root: ?[*:0]const u8, base: ?[*:0]const u8, unk: c_char) callconv(.c) c_char {
     open_count = 0;
     state.ignore_case = unk != 0;
     state.root = null;
     vfs_Root = null;
     // (the original formatted the root and the current directory into a message it never showed)
-    state.load(std.mem.span(root orelse return 0)) catch {};
+    state.load(std.mem.span(root orelse return 0), if (base) |p| std.mem.span(p) else null) catch {};
     vfs_Root = state.root;
     return @intFromBool(vfs_Root != null);
 }

@@ -390,8 +390,11 @@ void err_Init(void (*started)(void), void (*crashCB)(HANDLE), HWND hwnd,
   SetUnhandledExceptionFilter(err_ExceptionFilter);
   t = time(NULL);
   GetWindowText(hwnd, title, sizeof(title));
-  GetModuleFileName(NULL, err_Dir, 260);
-  *strrchr(err_Dir, '\\') = 0;
+  /* the port's: a folder set before (main_OwnDir) is kept */
+  if (err_Dir[0] == 0) {
+    GetModuleFileName(NULL, err_Dir, 260);
+    *strrchr(err_Dir, '\\') = 0;
+  }
   sprintf(err_Buffer,
           "* ------------------------------------------------------------ "
           "*\n[%s], Date: %s",

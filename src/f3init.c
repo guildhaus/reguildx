@@ -4498,7 +4498,8 @@ int init_LoadCityINI(char *city, int slot) {
   if (slot == 0)
     memset(ai_PlayerSlotsArr, 0, sizeof ai_PlayerSlotsArr);
   s = &ai_PlayerSlotsArr[slot];
-  sprintf(ini, "%s%s/%s.ini", main_GfxPath, main_CitiesDir, city);
+  snprintf(val, sizeof(val), "%s/%s.ini", main_CitiesDir, city);
+  main_GfxFile(ini, val); /* the port's: the install's below the own folder */
   GetPrivateProfileStringA("A - ALLGEMEIN", "Stadtname", "Unknown", val, sizeof(val),
                            ini);
   strcpy(s->name, val);

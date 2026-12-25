@@ -46,6 +46,7 @@ extern char main_CitiesDir
     [128]; /* 0x6248b8, "gamedata/cities": the folder of the city files */
 extern unsigned char main_GfxPath
     [264]; /* 0x624588, the GfxPath option of game.INI (default \project\gfx\): the vfs root and the base of the city ini / save paths */
+extern char main_BaseGfxPath[264]; /* the port's: the install's GfxPath, read below main_GfxPath (main_OwnDir) */
 extern char main_NetHost
     [0x80]; /* 0x75e1c0, the network host address (game.INI [Network] Host) */
 extern char main_NetSaveName_str[MAX_PATH]; /* 0x75e360, the network game's name */
@@ -56,6 +57,7 @@ void main_ShutdownModules(void); /* 0x5316d0 */
 void main_Exit(void);            /* 0x531750, the exit handler */
 void main_ActivateApp(int active); /* 0x531780's WM_ACTIVATEAPP: the program activated / deactivated (the game window's focus, sdl3_platform.c) */
 void main_BuildVersionString(char *out);
+void main_GfxFile(char *out, const char *rel); /* the port's: the real path of rel below the vfs root */
 unsigned main_CreateMutex(void **mutex); /* 0x531b50 */
 void main_SetScreenSaver(unsigned on);   /* 0x531b80 */
 int main_Init(void);                     /* 0x531ba0 */

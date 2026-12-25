@@ -5,11 +5,16 @@
 //! wins, or the one of the higher-ranking archive, so the order of the directory scan can decide (`collide`); a
 //! directory added after the tree was built is never searched (error.NotInTree).
 //!
+//! The port's base: a second folder scanned into the same tree below the root (the install's Resources, when
+//! reguildx.exe runs from the install with its own folder as the root). Of two files with one name the root's
+//! wins, whatever their dates; the game writes into the root only, so the base is never changed.
+//!
 //! Paths are in the ANSI code page: the Win32 A functions and C stdio are used, as std.Io would read them as WTF-8.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const zio = @import("zio.zig");
+const zip_file = @import("zip.zig");
 const Allocator = std.mem.Allocator;
 
 /// By rank: the index is an entry's `ext`, a lower one wins a name collision.
@@ -26,20 +31,24 @@ pub const Vfs = struct {
     root: ?*Dir = null,
     files: ?*File = null,
 
-    pub const Options = struct { ignore_case: bool = false };
+    pub const Options = struct {
+        ignore_case: bool = false,
+        /// read where the root has no file of the name; never written
+        base: ?[]const u8 = null,
+    };
     pub const InitError = error{ OutOfMemory, RootNotFound };
 
     pub fn init(gpa: Allocator, root_path: []const u8, options: Options) InitError!Vfs {
         var v: Vfs = .{ .gpa = gpa, .ignore_case = options.ignore_case };
-        try v.load(root_path);
+        try v.load(root_path, options.base);
         return v;
     }
 
     /// A path that does not end with a slash and has a '.' anywhere is taken for an archive, as the original
-    /// did: error.RootNotFound.
-    pub fn load(v: *Vfs, root_path: []const u8) InitError!void {
+    /// did: error.RootNotFound. A base that cannot be read leaves the root alone.
+    pub fn load(v: *Vfs, root_path: []const u8, base_path: ?[]const u8) InitError!void {
         std.debug.assert(v.root == null);
-        v.root = try v.addRoot(root_path) orelse return error.RootNotFound;
+        v.root = try v.addRoot(root_path, base_path) orelse return error.RootNotFound;
     }
 
     pub fn deinit(v: *Vfs) void {
@@ -139,10 +148,11 @@ pub const Vfs = struct {
         defer gpa.free(given);
         v.upperCase(tmp);
         var found = v.findIn(tmp, dir);
-        if (found == null or found.?.entry.zip != null) {
+        // the root may lack the directories of an archive's or the base's file
+        if (found == null or found.?.entry.zip != null or found.?.entry.base) {
             if (!try makeDirs(gpa, given, dir)) return error.CannotCreateDirectory;
             if (found == null) {
-                try v.addFilePath(tmp, dir, null, 0, 0, 0, date_written);
+                try v.addFilePath(tmp, dir, .root, null, 0, 0, 0, date_written);
                 found = v.findIn(tmp, dir);
             }
         }
@@ -151,6 +161,7 @@ pub const Vfs = struct {
         f.entry.date = date_written;
         f.entry.zip = null;
         f.entry.pos = 0;
+        f.entry.base = false;
         const p = try entryPath(f, null).allocZ(gpa);
         defer gpa.free(p);
         toBackslashes(p);
@@ -262,6 +273,7 @@ pub const Vfs = struct {
             d.entries.deinit(v.gpa);
             v.freeDir(d.child);
             v.gpa.free(d.name);
+            if (d.base_name) |n| v.gpa.free(n);
             v.gpa.destroy(d);
         }
     }
@@ -280,27 +292,47 @@ pub const Vfs = struct {
         return null;
     }
 
-    fn addFile(v: *Vfs, name: []const u8, d: *Dir, zip: ?*Dir, pos: u32, num: u32, ext: u32, date: u32) Allocator.Error!void {
+    fn addFile(
+        v: *Vfs,
+        name: []const u8,
+        d: *Dir,
+        layer: Layer,
+        zip: ?*Dir,
+        pos: u32,
+        num: u32,
+        ext: u32,
+        date: u32,
+    ) Allocator.Error!void {
+        const base = layer == .base;
         if (d.sorted) {
-            if (v.findEntry(name, d, false)) |f| return collide(f.entry, zip, pos, num, ext, date);
+            if (v.findEntry(name, d, false)) |f| return collide(f.entry, base, zip, pos, num, ext, date);
             const at = std.sort.lowerBound(Entry, d.entries.items, NameQuery{ .v = v, .name = name }, orderEntry);
             const owned = try v.gpa.dupeSentinel(u8, name, 0);
             errdefer v.gpa.free(owned);
-            try d.entries.insert(v.gpa, at, .{ .name = owned, .date = date, .zip = zip, .pos = pos, .num = num, .ext = ext });
+            try d.entries.insert(v.gpa, at, entryOf(owned, base, zip, pos, num, ext, date));
         } else {
             for (d.entries.items) |*e| {
-                if (v.eql(name, e.name)) return collide(e, zip, pos, num, ext, date);
+                if (v.eql(name, e.name)) return collide(e, base, zip, pos, num, ext, date);
             }
             const owned = try v.gpa.dupeSentinel(u8, name, 0);
             errdefer v.gpa.free(owned);
-            try d.entries.append(v.gpa, .{ .name = owned, .date = date, .zip = zip, .pos = pos, .num = num, .ext = ext });
+            try d.entries.append(v.gpa, entryOf(owned, base, zip, pos, num, ext, date));
         }
+    }
+
+    fn entryOf(name: [:0]u8, base: bool, zip: ?*Dir, pos: u32, num: u32, ext: u32, date: u32) Entry {
+        return .{ .name = name, .date = date, .zip = zip, .pos = pos, .num = num, .ext = ext, .base = base };
     }
 
     /// The new file replaces e when it is newer, was written by the game or comes from a higher-ranking archive
     /// (a loose file ranks highest); with the same date, a loose file takes the place of an archive's. So an
-    /// older loose file wins over an archive's only when it is added second.
-    fn collide(e: *Entry, zip: ?*Dir, pos: u32, num: u32, ext: u32, date: u32) void {
+    /// older loose file wins over an archive's only when it is added second. Between the root and the base, the
+    /// root's file wins.
+    fn collide(e: *Entry, base: bool, zip: ?*Dir, pos: u32, num: u32, ext: u32, date: u32) void {
+        if (e.base != base) {
+            if (!base) e.* = entryOf(e.name, false, zip, pos, num, ext, date);
+            return;
+        }
         if (date > e.date or date == date_written or ext < e.ext) {
             e.date = date;
             e.zip = zip;
@@ -316,7 +348,17 @@ pub const Vfs = struct {
     }
 
     /// A path ending with '/' adds nothing.
-    fn addFilePath(v: *Vfs, path: []const u8, d: *Dir, zip: ?*Dir, pos: u32, num: u32, ext: u32, date: u32) Allocator.Error!void {
+    fn addFilePath(
+        v: *Vfs,
+        path: []const u8,
+        d: *Dir,
+        layer: Layer,
+        zip: ?*Dir,
+        pos: u32,
+        num: u32,
+        ext: u32,
+        date: u32,
+    ) Allocator.Error!void {
         if (path.len > 0 and path[path.len - 1] == '/') return;
         var cur = d;
         var rest = path;
@@ -324,7 +366,7 @@ pub const Vfs = struct {
             cur = try v.getSubDir(rest[0 .. i + 1], cur);
             rest = rest[i + 1 ..];
         }
-        try v.addFile(rest, cur, zip, pos, num, ext, date);
+        try v.addFile(rest, cur, layer, zip, pos, num, ext, date);
     }
 
     fn finishFiles(v: *const Vfs, first: *Dir) void {
@@ -336,48 +378,80 @@ pub const Vfs = struct {
         }
     }
 
-    /// Named with the whole path.
-    fn addRoot(v: *Vfs, path: []const u8) Allocator.Error!?*Dir {
+    /// Named with the whole path; the base's path is kept with it.
+    fn addRoot(v: *Vfs, path: []const u8, base_path: ?[]const u8) Allocator.Error!?*Dir {
         const slashed = try v.gpa.dupe(u8, path);
         defer v.gpa.free(slashed);
         toSlashes(slashed);
         if (looksLikeArchive(slashed)) return null;
-        const root = try v.addDir(slashed, null) orelse return null;
+        const root = try v.addDir(slashed, null, .root) orelse return null;
+        errdefer v.freeDir(root);
+        if (base_path) |bp| {
+            root.base_name = try v.scanPath(bp);
+            if (!try v.scanInto(root, root.base_name.?, .base)) {
+                v.gpa.free(root.base_name.?);
+                root.base_name = null;
+            }
+        }
         v.finishFiles(root);
         return root;
     }
 
-    /// The files of a directory are added in the order FindFirstFile/FindNextFile give them.
-    fn addDir(v: *Vfs, path: []const u8, parent: ?*Dir) Allocator.Error!?*Dir {
-        const gpa = v.gpa;
-        var dpath: std.ArrayList(u8) = .empty;
-        defer dpath.deinit(gpa);
-        try dpath.appendSlice(gpa, path);
-        v.upperCase(dpath.items);
-        if (!std.mem.endsWith(u8, dpath.items, "/")) try dpath.append(gpa, '/');
+    /// `path` with '/' and a trailing one, upper-cased as the tree's names.
+    fn scanPath(v: *Vfs, path: []const u8) Allocator.Error![:0]u8 {
+        const slash: []const u8 = if (std.mem.endsWith(u8, path, "/") or std.mem.endsWith(u8, path, "\\")) "" else "/";
+        const dpath = try std.mem.concatWithSentinel(v.gpa, u8, &.{ path, slash }, 0);
+        toSlashes(dpath);
+        v.upperCase(dpath);
+        return dpath;
+    }
 
-        var scan = try DirScan.open(gpa, dpath.items) orelse return null;
+    /// The files of a directory are added in the order FindFirstFile/FindNextFile give them.
+    fn addDir(v: *Vfs, path: []const u8, parent: ?*Dir, layer: Layer) Allocator.Error!?*Dir {
+        const dpath = try v.scanPath(path);
+        defer v.gpa.free(dpath);
+        var scan = try DirScan.open(v.gpa, dpath) orelse return null;
         defer scan.close();
-        const d = try v.getSubDir(if (parent != null) lastComponent(dpath.items) else dpath.items, parent);
-        var buf: std.ArrayList(u8) = .empty;
-        defer buf.deinit(gpa);
-        while (scan.next()) |fd| try v.addScanned(d, dpath.items, fd, &buf);
+        // a directory of both the root and the base is one
+        const d = try v.getSubDir(if (parent != null) lastComponent(dpath) else dpath, parent);
+        try v.addAll(d, dpath, &scan, layer);
         return d;
     }
 
-    fn addScanned(v: *Vfs, d: *Dir, dpath: []const u8, fd: *const win32.WIN32_FIND_DATAA, buf: *std.ArrayList(u8)) Allocator.Error!void {
+    /// False when the directory cannot be read.
+    fn scanInto(v: *Vfs, d: *Dir, dpath: []const u8, layer: Layer) Allocator.Error!bool {
+        var scan = try DirScan.open(v.gpa, dpath) orelse return false;
+        defer scan.close();
+        try v.addAll(d, dpath, &scan, layer);
+        return true;
+    }
+
+    fn addAll(v: *Vfs, d: *Dir, dpath: []const u8, scan: *DirScan, layer: Layer) Allocator.Error!void {
+        var buf: std.ArrayList(u8) = .empty;
+        defer buf.deinit(v.gpa);
+        while (scan.next()) |fd| try v.addScanned(d, dpath, fd, &buf, layer);
+    }
+
+    fn addScanned(
+        v: *Vfs,
+        d: *Dir,
+        dpath: []const u8,
+        fd: *const win32.WIN32_FIND_DATAA,
+        buf: *std.ArrayList(u8),
+        layer: Layer,
+    ) Allocator.Error!void {
         buf.clearRetainingCapacity();
         try buf.appendSlice(v.gpa, dpath);
         try buf.appendSlice(v.gpa, std.mem.sliceTo(&fd.cFileName, 0));
         if (fd.dwFileAttributes & win32.FILE_ATTRIBUTE_DIRECTORY != 0) {
             try buf.append(v.gpa, '/');
-            _ = try v.addDir(buf.items, d);
+            _ = try v.addDir(buf.items, d, layer);
             return;
         }
         const file = buf.items[dpath.len..];
         v.upperCase(file);
-        if (v.archiveRank(file)) |rank| return v.addZip(buf.items, d, rank);
-        try v.addFile(file, d, null, 0, 0, 0, dosDate(fd.ftLastWriteTime));
+        if (v.archiveRank(file)) |rank| return v.addZip(buf.items, d, layer, rank);
+        try v.addFile(file, d, layer, null, 0, 0, 0, dosDate(fd.ftLastWriteTime));
     }
 
     fn archiveRank(v: *const Vfs, name: []const u8) ?u32 {
@@ -389,7 +463,7 @@ pub const Vfs = struct {
     }
 
     /// Entries of size 0 are left out.
-    fn addZip(v: *Vfs, path: []const u8, d: ?*Dir, ext: u32) Allocator.Error!void {
+    fn addZip(v: *Vfs, path: []const u8, d: ?*Dir, layer: Layer, ext: u32) Allocator.Error!void {
         const gpa = v.gpa;
         const zpath = try gpa.dupeSentinel(u8, path, 0);
         defer gpa.free(zpath);
@@ -407,7 +481,7 @@ pub const Vfs = struct {
                 toSlashes(cur.name);
                 if (cur.size > 0) {
                     const p = zip.getPos() orelse zio.Zip.Pos{ .pos = 0, .num = 0 };
-                    try v.addFilePath(cur.name, r, r, p.pos, p.num, ext, cur.date);
+                    try v.addFilePath(cur.name, r, layer, r, p.pos, p.num, ext, cur.date);
                 }
             }
             zip.next() catch break;
@@ -419,7 +493,7 @@ pub const Vfs = struct {
     fn openEntry(v: *Vfs, e: *const Entry, d: *Dir, zdir: *Dir) Allocator.Error!?*zio.Zip {
         const gpa = v.gpa;
         if (e.ext >= exts.len) return null;
-        var archive = archivePath(zdir);
+        var archive = archivePath(zdir, e.base);
         archive.b = exts[e.ext];
         const p = try archive.allocZ(gpa);
         defer gpa.free(p);
@@ -459,6 +533,8 @@ pub const Vfs = struct {
 /// Its name ends with '/'; the root's is its whole path.
 pub const Dir = struct {
     name: [:0]u8,
+    /// the root's: the base's whole path, when it has one
+    base_name: ?[:0]u8 = null,
     parent: ?*Dir,
     next: ?*Dir = null,
     child: ?*Dir = null,
@@ -481,7 +557,12 @@ pub const Entry = struct {
     num: u32,
     /// index into exts
     ext: u32,
+    /// found in the base: its real path starts with the base's
+    base: bool = false,
 };
+
+/// Where a scanned file was found.
+const Layer = enum { root, base };
 
 pub const Found = struct { entry: *Entry, dir: *Dir };
 
@@ -492,6 +573,8 @@ pub const Path = struct {
     stop: ?*Dir,
     a: []const u8,
     b: []const u8 = "",
+    /// the base's path in place of the root's
+    base: bool = false,
 
     pub fn len(p: Path) usize {
         var n = p.a.len + p.b.len;
@@ -499,7 +582,7 @@ pub const Path = struct {
         while (it) |d| {
             const up = d.parent orelse break;
             if (p.stop == up) break;
-            n += up.name.len;
+            n += p.nameOf(up).len;
             it = up;
         }
         return n;
@@ -528,26 +611,34 @@ pub const Path = struct {
         while (it) |d| {
             const up = d.parent orelse break;
             if (p.stop == up) break;
-            end -= up.name.len;
-            @memcpy(out[end..][0..up.name.len], up.name);
+            const name = p.nameOf(up);
+            end -= name.len;
+            @memcpy(out[end..][0..name.len], name);
             it = up;
         }
+    }
+
+    fn nameOf(p: Path, d: *const Dir) []const u8 {
+        if (p.base and d.parent == null) if (d.base_name) |n| return n;
+        return d.name;
     }
 };
 
 /// With stop null it starts with the root's path, which makes it the real file's.
 pub fn entryPath(f: Found, stop: ?*Dir) Path {
     if (stop == f.dir) return .{ .from = null, .stop = stop, .a = f.entry.name };
-    return .{ .from = f.dir, .stop = stop, .a = f.dir.name, .b = f.entry.name };
+    var p: Path = .{ .from = f.dir, .stop = stop, .a = undefined, .b = f.entry.name, .base = f.entry.base };
+    p.a = p.nameOf(f.dir);
+    return p;
 }
 
 pub fn dirPath(d: *Dir, stop: ?*Dir) Path {
     return .{ .from = d, .stop = stop, .a = d.name };
 }
 
-/// The archive's real path without its extension.
-fn archivePath(d: *Dir) Path {
-    return .{ .from = d, .stop = null, .a = d.name[0..d.name.len -| 1] };
+/// The archive's real path without its extension, in the base or the root.
+fn archivePath(d: *Dir, base: bool) Path {
+    return .{ .from = d, .stop = null, .a = d.name[0..d.name.len -| 1], .base = base };
 }
 
 fn strupr(s: []u8) void {
@@ -620,6 +711,31 @@ fn zipEntry(zip: *zio.Zip, buf: *[0x100]u8) ?ZipEntry {
     const info = zip.current() orelse return null;
     const name = zip.name(buf[0 .. buf.len - 1]) catch return null;
     return .{ .name = name, .size = info.size, .date = info.dos_date };
+}
+
+/// Every entry of the archive at `path` with its bytes, in `arena`, the names with '/' (entries of size 0 left
+/// out, as the tree does); null when it cannot be read.
+pub fn readArchive(gpa: Allocator, arena: Allocator, path: [:0]const u8) Allocator.Error!?[]zip_file.Entry {
+    const z = openZip(gpa, path) orelse return null;
+    defer closeZip(z);
+    var entries: std.ArrayList(zip_file.Entry) = .empty;
+    var name_buf: [0x100]u8 = undefined;
+    while (true) {
+        if (zipEntry(z, &name_buf)) |cur| if (cur.size > 0) {
+            z.openEntry() catch |err| switch (err) {
+                error.OutOfMemory => |e| return e,
+                else => return null,
+            };
+            const data = try arena.alloc(u8, cur.size);
+            var got: usize = 0;
+            while (got < data.len) got += z.read(data[got..]) catch return null;
+            z.closeEntry() catch return null;
+            toSlashes(cur.name);
+            try entries.append(arena, .{ .name = try arena.dupe(u8, cur.name), .data = data });
+        };
+        z.next() catch break;
+    }
+    return entries.items;
 }
 
 /// False when a directory cannot be made.
@@ -934,7 +1050,7 @@ fn memoryVfs(files: []const []const u8) !Vfs {
     var v: Vfs = .{ .gpa = testing.allocator };
     v.root = try v.getSubDir("R/", null);
     errdefer v.deinit();
-    for (files) |p| try v.addFilePath(p, v.root.?, null, 0, 0, 0, 0);
+    for (files) |p| try v.addFilePath(p, v.root.?, .root, null, 0, 0, 0, 0);
     v.finishFiles(v.root.?);
     return v;
 }
@@ -960,8 +1076,8 @@ test "vfs: of two files with one name, the newer, the written or the higher-rank
         defer v.deinit();
         const unsorted = try v.getSubDir("D/", v.root);
         const any_archive = v.root;
-        try v.addFile("F", unsorted, if (c.first.zip) any_archive else null, 1, 1, c.first.ext, c.first.date);
-        try v.addFile("F", unsorted, if (c.second.zip) any_archive else null, 2, 2, c.second.ext, c.second.date);
+        try v.addFile("F", unsorted, .root, if (c.first.zip) any_archive else null, 1, 1, c.first.ext, c.first.date);
+        try v.addFile("F", unsorted, .root, if (c.second.zip) any_archive else null, 2, 2, c.second.ext, c.second.date);
         const e = unsorted.entries.items[0];
         try expectEqual(1, unsorted.entries.items.len);
         try expectEqual(c.zip, e.zip != null);
@@ -1008,7 +1124,7 @@ test "vfs: paths are relative to a stop directory, from the root's path without 
     try expectEqualStrings("K", try entryPath(k, x).bufPrintZ(&buf));
     try expectEqualStrings("X/", try dirPath(x, a).bufPrintZ(&buf));
     try expectEqualStrings("R/A/X/", try dirPath(x, null).bufPrintZ(&buf));
-    try expectEqualStrings("R/A/X", try archivePath(x).bufPrintZ(&buf));
+    try expectEqualStrings("R/A/X", try archivePath(x, false).bufPrintZ(&buf));
     try expectError(error.NoSpaceLeft, dirPath(x, null).bufPrintZ(buf[0..6]));
 }
 
@@ -1041,19 +1157,18 @@ fn writeTestFile(path: [:0]const u8, data: []const u8) !void {
 }
 
 test "vfs: archives mount under their base name, .bin1 over .bin; a file written through the tree overrides" {
-    const zip = @import("zip.zig");
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var root_buf: [64]u8 = undefined;
     const root = try std.fmt.bufPrintSentinel(&root_buf, ".zig-cache/tmp/{s}/", .{tmp.sub_path}, 0);
     var path: [0x100]u8 = undefined;
-    for ([_]struct { name: []const u8, entries: []const zip.Entry }{
+    for ([_]struct { name: []const u8, entries: []const zip_file.Entry }{
         .{ .name = "pack.bin", .entries = &.{ .{ .name = "x/y.txt", .data = "bin" }, .{ .name = "empty", .data = "" }, .{ .name = "c.txt", .data = "from bin 0123456789" } } },
         .{ .name = "pack.bin1", .entries = &.{.{ .name = "x/y.txt", .data = "bin1" }} },
     }) |a| {
         var out: std.Io.Writer.Allocating = .init(testing.allocator);
         defer out.deinit();
-        try zip.write(&out.writer, a.entries);
+        try zip_file.write(&out.writer, a.entries);
         try writeTestFile(try std.fmt.bufPrintSentinel(&path, "{s}{s}", .{ root, a.name }, 0), out.written());
     }
 
@@ -1092,4 +1207,62 @@ test "vfs: archives mount under their base name, .bin1 over .bin; a file written
     try expectError(error.NotInTree, v.open("new/n.sav", .{ .write = true }));
 
     try expectError(error.RootNotFound, Vfs.init(testing.allocator, try std.fmt.bufPrint(&path, "{s}none/", .{root}), .{}));
+}
+
+test "vfs: a base fills in below the root; the root's file wins, and a write goes to the root" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var root_buf: [64]u8 = undefined;
+    var base_buf: [64]u8 = undefined;
+    const root = try std.fmt.bufPrintSentinel(&root_buf, ".zig-cache/tmp/{s}/own/", .{tmp.sub_path}, 0);
+    const base = try std.fmt.bufPrintSentinel(&base_buf, ".zig-cache/tmp/{s}/base", .{tmp.sub_path}, 0);
+    try tmp.dir.createDirPath(testing.io, "own");
+    try tmp.dir.createDirPath(testing.io, "base/data");
+    var path: [0x100]u8 = undefined;
+    for ([_]struct { name: []const u8, entries: []const zip_file.Entry }{
+        .{ .name = "base/pack.bin", .entries = &.{
+            .{ .name = "a.txt", .data = "base a" },
+            .{ .name = "b.txt", .data = "base b" },
+        } },
+        .{ .name = "own/pack.bin5", .entries = &.{.{ .name = "a.txt", .data = "own a" }} },
+    }) |a| {
+        var out: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer out.deinit();
+        try zip_file.write(&out.writer, a.entries);
+        const at = try std.fmt.bufPrintSentinel(&path, ".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, a.name }, 0);
+        try writeTestFile(at, out.written());
+    }
+    try writeTestFile(try std.fmt.bufPrintSentinel(&path, "{s}/data/only.txt", .{base}, 0), "base only");
+    try writeTestFile(try std.fmt.bufPrintSentinel(&path, "{s}/data/both.txt", .{base}, 0), "base both");
+    try writeTestFile(try std.fmt.bufPrintSentinel(&path, "{s}data.txt", .{root}, 0), "own loose");
+
+    var v = try Vfs.init(testing.allocator, root, .{ .base = base });
+    defer v.deinit();
+    var buf: [64]u8 = undefined;
+    for ([_][2][]const u8{
+        .{ "pack/a.txt", "own a" },
+        .{ "pack/b.txt", "base b" },
+        .{ "data/only.txt", "base only" },
+        .{ "data.txt", "own loose" },
+    }) |c| {
+        const f = try v.open(c[0], .{ .gzip = false });
+        defer f.close();
+        try expectEqualStrings(c[1], buf[0..try f.read(&buf)]);
+    }
+    const only = v.find("data/only.txt").?;
+    try expect(only.entry.base);
+    var real: [0x100]u8 = undefined;
+    try expect(std.ascii.endsWithIgnoreCase(try entryPath(only, null).bufPrintZ(&real), "/base/DATA/ONLY.TXT"));
+
+    // written through the tree: the root's from then on, the base's file unchanged
+    const w = try v.open("data/both.txt", .{ .write = true, .gzip = false });
+    try expectEqual(8, try w.write("own both"));
+    w.close();
+    try expect(!v.find("data/both.txt").?.entry.base);
+    const r = try v.open("data/both.txt", .{ .gzip = false });
+    try expectEqualStrings("own both", buf[0..try r.read(&buf)]);
+    r.close();
+    const kept = fopen(try std.fmt.bufPrintSentinel(&path, "{s}/data/both.txt", .{base}, 0), "rb").?;
+    defer _ = fclose(kept);
+    try expectEqualStrings("base both", buf[0..fread(&buf, 1, buf.len, kept)]);
 }

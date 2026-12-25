@@ -1,0 +1,43 @@
+# A pushed tag v* builds the release zip (zig build dist, README.md "Install a release") and attaches it to the
+# tag's GitHub release. No game install here: the zip holds only the exe, SDL3 and files of ours.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pinned zig (tools/bootstrap, without a game install)
+        shell: cmd
+        run: tools\bootstrap.cmd -NoGame
+
+      - name: Format
+        shell: cmd
+        run: .toolchain\zig\zig fmt --check src/zig tools build.zig
+
+      - name: Unit tests
+        shell: cmd
+        run: .toolchain\zig\zig build test
+
+      - name: Release zip
+        shell: cmd
+        env:
+          TAG: ${{ github.ref_name }}
+        run: .toolchain\zig\zig build dist -Dversion=%TAG%
+
+      - name: GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: >-
+          gh release create "$TAG" "zig-out/dist/reguildx-$TAG.zip"
+          --verify-tag --title "reguildx $TAG" --notes-file res/dist/README.txt

@@ -37,6 +37,7 @@ long vfs_ftell(VFSFILE *f);                                /* 0x431170 */
 VFSFILE *vfs_MemOpen(unsigned char *buf, unsigned int size,
                      char *mode);    /* 0x4311d0 */
 char vfs_Init(char *root, char unk); /* 0x431490 */
+char vfs_InitBase(char *root, char *base, char unk); /* ours: vfs_Init with a base below the root (vfs.zig) */
 void vfs_Exit(char warn);            /* 0x431510 */
 
 /* Ours (the original's callers read the directory's fields): the number of files of d, and the name of

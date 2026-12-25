@@ -32,7 +32,7 @@ pub const Output = struct {
 };
 
 /// The archive suffixes, the one the vfs prefers first (vfs_Ext).
-const suffixes = [_][]const u8{ ".bin5", ".bin4", ".bin3", ".bin2", ".bin1", ".bin0", ".bin" };
+pub const suffixes = [_][]const u8{ ".bin5", ".bin4", ".bin3", ".bin2", ".bin1", ".bin0", ".bin" };
 
 /// The archives `patches` make of `originals` (forms.bin5; none without patches), in `arena`. error.Invalid
 /// with `message` set (in `arena`) when a patch does not apply.

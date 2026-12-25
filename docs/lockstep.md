@@ -26,9 +26,11 @@ not the connection slot. A failing connection drops only itself. The port is the
 
 **The version check** (src/zig/ver.zig, include/ver.h): the hello (G17HELLOMSG) carries a build hash (Wyhash of the
 running exe's bytes) and a data hash (the files every machine's simulation reads: `data\A_Geb.dat`, `A_Obj.dat`,
-ai_method_addon.ini, alchemy_data.ini, `gamedata\ai\*.dfn`, scripts.bin, groups.bin, scenes.bin and their overlays).
-The server answers a hello whose hashes differ from the host's with `CM_HELLO_OTHER_VERSION` and closes the
-connection; the joining game says why. Single player checks nothing.
+ai_method_addon.ini, alchemy_data.ini, `gamedata\ai\*.dfn`, scripts.bin, groups.bin, scenes.bin and their overlays;
+run from the install, each from the own `reguildx\Resources` where it is there, else the install's, as the vfs reads
+them). A release's players have the same exe, so the same build hash. The server answers a hello whose hashes
+differ from the host's with `CM_HELLO_OTHER_VERSION` and closes the connection; the joining game says why. Single
+player checks nothing.
 
 **Game flags**: TESTSETUP on the host's command line goes to every machine in CMSYS_NET_PLAYER's arg 1
 (`CM_GAME_TEST_SETUPS`). Single player's session reads its own command line; a replay takes it from the recording.

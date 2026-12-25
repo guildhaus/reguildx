@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- reguildx.exe's: SDL3.dll comes from the private assembly in the reguildx folder next to the exe
+     (res/reguildx.manifest), so that the install's own folder gets no file but reguildx.exe -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="reguildx" version="1.0.0.0" processorArchitecture="x86"/>
+    </dependentAssembly>
+  </dependency>
+</assembly>

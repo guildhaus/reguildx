@@ -8,14 +8,18 @@
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
 //! staging rewrites only its GfxPath (to <run dir>\Resources\). The install's server folder (its server.dll) is linked
 //! as any other and not used: the game's server is linked into the exe. Delete <run dir>/game.ini for a fresh copy,
-//! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll) are copied
-//! next to the exes.
+//! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll and the manifest of
+//! the exe's private assembly) are copied into <run dir>/reguildx/, where the exe's manifest has Windows load
+//! them from; it is not the game's own folder there (main.c main_OwnDir: no GildeGold.exe in the run directory).
 
 const std = @import("std");
 const builtin = @import("builtin");
 const Io = std.Io;
 const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
+
+/// the exe's private assembly (res/reguildx.exe.manifest)
+const assembly_dir = "reguildx";
 
 /// the install's loose files copied into the run directory (once)
 const copied = [_][]const u8{ ".ini", ".dll", ".def", ".sdb", ".info" };
@@ -73,7 +77,9 @@ pub fn main(init: std.process.Init) !void {
     try stageResources(arena, io, game, run, run_path, assets_path);
 
     try copyIfDifferent(arena, io, tl_path, run, "reguildx.exe");
-    for (args[5..]) |extra| try copyIfDifferent(arena, io, extra, run, std.fs.path.basename(extra));
+    var assembly = try run.createDirPathOpen(io, assembly_dir, .{});
+    defer assembly.close(io);
+    for (args[5..]) |extra| try copyIfDifferent(arena, io, extra, assembly, std.fs.path.basename(extra));
 
     // the game's asset root, and where it writes through the vfs
     const gfx_path = try std.mem.concat(arena, u8, &.{ try std.mem.replaceOwned(u8, arena, run_path, "/", "\\"), "\\Resources\\" });

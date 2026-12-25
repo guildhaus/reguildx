@@ -11,6 +11,8 @@
 #define ERR_CONSOLE 0x08 /* write to a console */
 #define ERR_TIME 0x20    /* prefix log lines with timeGetTime() */
 
+extern char err_Dir[260]; /* 0x1463460, the logs' folder: the exe's, or the port's own set before err_Init */
+
 void err_Write(char *text, unsigned int flags, int channel); /* 0x4214a0 */
 void err_Init(void (*started)(void), void (*crashCB)(HANDLE), HWND hwnd,
               unsigned int flags);                           /* 0x4220b0 */

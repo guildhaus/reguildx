@@ -1231,7 +1231,7 @@ HRESULT WINAPI D3DXSaveSurfaceToFileA(LPCSTR file, int format, struct IDirect3DS
 
 /* tl:0x5780b0, the TL's: the screen surface saved by D3DX as a bmp (D3DXIFF_BMP) under the game's path */
 void ai_SaveScreenshot(void) {
-  char name[0x80];
+  char name[MAX_PATH]; /* the port's: 0x80 in the original, too short for the own folder (main_OwnDir) */
   int n;
 
   sv_SetStatusText("");

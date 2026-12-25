@@ -6,6 +6,7 @@
 # Everything else (SDL3, the decoders' headers, ZLS) is a dependency in build.zig.zon, fetched by `zig build`.
 #
 #   tools\bootstrap.cmd "C:\Program Files\GOG Galaxy\Games\The Guild Gold"
+#   tools\bootstrap.cmd -NoGame    zig only: enough for `zig build`, `test` and `dist` (the release workflow)
 #
 # Re-running is cheap: the pinned zig already installed is skipped, and without a path the saved one is kept
 # (asked for when there is none). To move to a new zig, change $version, $url and $sha256 below.
@@ -13,7 +14,8 @@
 
 param(
   [string]$GameDir,  # the game install (its folder holds GildeGold.exe and Resources\forms.bin0)
-  [switch]$Force     # reinstall zig even when the pinned version is present
+  [switch]$Force,    # reinstall zig even when the pinned version is present
+  [switch]$NoGame    # no game install: skip asking for one (forms, assets, stage and run need it)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +30,9 @@ New-Item -ItemType Directory -Force $root | Out-Null
 
 # ---- the game install ----------------------------------------------------------------------------------------
 $saved = Join-Path $root 'game-dir'
-if (-not $GameDir -and (Test-Path $saved)) {
+if ($NoGame) {
+  Write-Host 'game: none (-NoGame)'
+} elseif (-not $GameDir -and (Test-Path $saved)) {
   Write-Host "game: $((Get-Content $saved -Raw).Trim())"
 } else {
   if (-not $GameDir) { $GameDir = Read-Host 'Path to The Guild Gold install' }

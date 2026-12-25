@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- the private assembly reguildx.exe's manifest names (res/reguildx.exe.manifest): Windows looks for it as
+     reguildx\reguildx.manifest next to the exe, and loads the files it lists from that folder -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="reguildx" version="1.0.0.0" processorArchitecture="x86"/>
+  <file name="SDL3.dll"/>
+</assembly>
