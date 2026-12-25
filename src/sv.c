@@ -1761,7 +1761,15 @@ static void sv_StopModelScript(AICHAR *ch) {
    stamped the end into the job first, also when the interface moves him); without
    an old job a running "Pause" / "pause" script of the model is stopped. Then he joins g (sv_AddGroupMember)
    and the new job kind (field 0x180) is sent and the job set when it changed */
-void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
+static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int sendKind);
+
+void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) { sv_MoveMember(o, it, c, g, 1); }
+
+/* the port's: sv_MoveToGroup without the job kind's field value, for an errand's passive copy, whose active copy's
+   alloc handler moves the worker and sends it (he_errand.c) */
+void sv_JoinGroupHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, 0); }
+
+static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int sendKind) {
   AICHAR *ch;
   AIJOB *old;
   char *msg;
@@ -1882,9 +1890,11 @@ void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
   } else
     newkind = 0;
   if ((ch->job != 0 && g == 0) || newkind != 0) {
-    cm_BeginFieldBlock(ch, ch->netId);
-    cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobKind), &newkind);
-    cm_SendFieldValues();
+    if (sendKind) {
+      cm_BeginFieldBlock(ch, ch->netId);
+      cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobKind), &newkind);
+      cm_SendFieldValues();
+    }
     ch->job = g;
   }
 }

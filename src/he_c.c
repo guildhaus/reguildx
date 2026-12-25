@@ -148,6 +148,7 @@ int he_RegisterEventTypeA2();
 #include "am.h"
 #include "amt.h"
 #include "pcmd.h" /* sim_MoveBuildingMoney */
+#include "he_errand.h" /* he_ErrandMoveOut */
 #include "mission.h"
 #include "rmsg.h"
 /* clang-format off */
@@ -2364,7 +2365,7 @@ void he_RunHerbGathering(AIJOB *e) {
         for (i = 0; i < h->herbsN; i++) {
           c = gm_FindChar(e->ids[i]);
           if (c != 0)
-            sv_MoveToGroup(0, 0, c->id, 0);
+            he_ErrandMoveOut(e, c);
         }
         o = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
         if (o == 0)
@@ -2518,7 +2519,7 @@ void he_RunAnimalHunt(AIJOB *e) {
     for (i = 0; i < h->huntN; i++) {
       c = gm_FindChar(e->ids[i]);
       if (c != 0)
-        sv_MoveToGroup(c->bld, 0, c->id, 0);
+        he_ErrandMoveOut(e, c);
     }
     he_FreeEvent(e);
     return;

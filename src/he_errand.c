@@ -100,14 +100,27 @@ static void he_ErrandEndHere(AIJOB *e, int state) {
 }
 
 /* the workers on a copy that is freed: a worker's job points to his machine's copy, which every machine frees at the
-   same point. The original's one machine kept the pointer where code freed a job without moving its workers out (he_b.c
-   he_RunProduktion without its store): a dangling job, which another machine's copy could not follow */
+   same point. The original's one machine kept the pointer where code freed a job without moving its workers out (he_c.c
+   he_RunHerbGathering's cancel): a dangling job, which another machine's copy could not follow */
 static void he_ErrandDropWorkers(AIJOB *e) {
   AICHAR *c;
 
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
     if (c->id != 0xffff && c->job == e)
       c->job = 0;
+}
+
+/* an errand of a business whose masters run on every machine: its members and their job are alike everywhere. A job
+   order names its business as the message's fromId (ai.c ai_SendJobOrders) */
+static int he_ErrandJobsShared(const AIJOB *e) {
+  return he_IsErrand(e) && ai_BuildingMastersShared(gm_FindBuildingById(e->from));
+}
+
+void he_ErrandMoveOut(AIJOB *e, AICHAR *c) {
+  if (he_ErrandJobsShared(e))
+    cm_SendCharClear(c->netId, 0, 0);
+  else
+    sv_MoveToGroup(0, 0, c->id, 0);
 }
 
 /* the group jobs whose rank counts follow their members (sv.c sv_MoveToGroup) */
@@ -129,8 +142,24 @@ static int he_ErrandCountsMembers(int kind) {
    The renovation's building is its place (he_c.c he_AllocRepair; the issuers' fromId is -1), which he_FindEvent's
    key 3 searches */
 static void he_ErrandPassiveBegin(AIJOB *e) {
-  if (e->kind == HE_GEB_RENOVIEREN)
+  AICHAR *c;
+  int i;
+
+  switch (e->kind) {
+  case HE_GEB_RENOVIEREN:
     e->from = e->repairBld;
+    break;
+  /* the gatherers and hunters the message names join it (he_c.c he_AllocHerbGathering, he_AllocAnimalHunt) on every
+     copy where their job is alike on every machine */
+  case HE_KRAEUTER_SAMMELN:
+  case HE_GETIER_FANGEN:
+    if (!he_ErrandJobsShared(e))
+      break;
+    for (i = 0; i < (e->kind == HE_KRAEUTER_SAMMELN ? e->herbsN : e->huntN); i++)
+      if ((c = gm_FindChar(e->ids[i])) != 0)
+        sv_JoinGroupHere(c->id, e);
+    break;
+  }
 }
 
 int he_ErrandBegin(AIJOB *e) {

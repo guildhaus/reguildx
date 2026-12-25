@@ -642,6 +642,13 @@ void he_RunProduktion(AIJOB *ev) {
         p->productionStaff;
     if (gm_FindById(0, &store, 0, p->productionStore) == 0 ||
         (store->id != ob_LAGERFLAECHE && store->id != ob_LAGERFLAECHE_ALLGEMEIN)) {
+      /* the port's: fixes the original's free without its workers (0x569a1a / 0x569a32 jump to 0x56a0cd, past the
+         leave loop at 0x56a0a3): they stayed on the freed job, busy for their master, until a production event in the
+         same record took them up. They leave as at the stage -1 exit */
+      for (rec = ai_Chars; rec < &ai_Chars[AI_MAX_CHARS]; rec++) {
+        if (rec->job == ev)
+          he_ErrandMoveOut(ev, rec);
+      }
       he_FreeEvent(ev);
       return;
     }
@@ -758,7 +765,7 @@ void he_RunProduktion(AIJOB *ev) {
     }
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
-        sv_MoveToGroup(bld, 0, rec->id, 0);
+        he_ErrandMoveOut(ev, rec);
     }
     if (bld != 0)
       cm_SendUpdateSmoke(bld->id);
@@ -771,7 +778,7 @@ void he_RunProduktion(AIJOB *ev) {
       cm_SendUpdateSmoke(bld->id);
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
-        sv_MoveToGroup(0, 0, rec->id, 0);
+        he_ErrandMoveOut(ev, rec);
     }
     he_FreeEvent(ev);
     return;

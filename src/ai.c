@@ -536,7 +536,9 @@ static int ai_MasterGroup(const AIBLD *b) {
 }
 
 /* the groups that run on every machine; the others stay on the master's home machine (ai_IsLocalJob) */
-static int ai_MasterGroupShared(int group) { return group == AI_MASTERS_PRODUCTION; }
+static int ai_MasterGroupShared(int group) {
+  return group == AI_MASTERS_PRODUCTION || group == AI_MASTERS_GATHERING;
+}
 
 int ai_BuildingMastersShared(const AIBLD *b) {
   if (b == 0 || b->owner == 0xffff || AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
@@ -1070,7 +1072,9 @@ done:
   for (i = 0; i < ai_NEntries_pt7; i++) {
     if (ai_arEntries[i].flags & 8) {
       for (k = 0; k < 4; k++) {
-        if (ai_Slots[ai_arEntries[i].slot[k]].amount <
+        /* the port's: for an input the entry lacks (slot -1) the original read ai_Slots[-1].amount (0x47fe2e), which
+           is ai_NSlots in its layout (0xf86a28); the port's memory before ai_Slots is another variable */
+        if ((ai_arEntries[i].slot[k] >= 0 ? ai_Slots[ai_arEntries[i].slot[k]].amount : ai_NSlots) <
             ai_Goods[ai_arEntries[i].item].need[k])
           ai_arEntries[i].flags &= ~8;
       }

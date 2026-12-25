@@ -13,8 +13,8 @@
    message point in what the post carries. What an alloc handler sets outside those words from the message alone is
    set on every copy (the renovation's building). Its group (ids and the rank counts in words14) is alike on every
    machine where the business's masters run on every machine (ai.c ai_BuildingMastersShared): they move its workers
-   there, every copy recounts at a post, and a freed copy takes its workers' job off it; elsewhere it is the home
-   machine's, local in netsum.
+   there, the workers its message names join every copy, its handlers move them out by message, every copy recounts
+   at a post, and a freed copy takes its workers' job off it; elsewhere it is the home machine's, local in netsum.
 
    The end goes from the active copy: where its code frees it, the end is posted instead (HE_STAGE_ENDED, due now) and
    every copy is freed at the first run after the post arrived, the same run on every machine. Where a worker's leave
@@ -25,6 +25,7 @@
 #define HE_ERRAND_H
 
 struct AIJOB;
+struct AICHAR;
 
 /* the event kinds the AI gives itself as errands */
 int he_IsErrandKind(int kind);
@@ -44,6 +45,11 @@ int he_ErrandKeeps(struct AIJOB *e);
    (he_PostErrands) does not undo it. In a shared region (aishared.h) every copy ends it in place, as he_ErrandKeeps
    does there */
 void he_ErrandEndDue(struct AIJOB *e);
+/* a handler of e moves its worker c out of it (sv.c sv_MoveToGroup). Where the job is alike on every machine (ai.c
+   ai_BuildingMastersShared) by the message 0x47 (cm.c cm_ExChangePlayerHe), which every copy applies before the end
+   the handler posts: in place on the active copy alone, the passive copies' workers would stay on the job until their
+   free, after the next minute's masters and hash. Elsewhere in place */
+void he_ErrandMoveOut(struct AIJOB *e, struct AICHAR *c);
 /* he_FreeEvents: every record freed at once (a new game, a load) */
 void he_ErrandsFreeAll(int on);
 /* he_RunEvents: 1 when it ran the errand e (its handler on the active copy, the end on every copy) */

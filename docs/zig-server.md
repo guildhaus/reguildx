@@ -88,10 +88,10 @@ place, its event sends from home), its local fields go into netsum's total, and 
 ### 3e: the masters of the computers' businesses
 
 `ai_RunMasterEvaluation` and `ai_UnloadCarts` for owners that are not human move to every machine one building group
-at a time (ai.c `ai_MasterGroup`; a group moves by `ai_MasterGroupShared`). The production workshops run there. Left,
-in this order: the herb and animal workshops (`AI_MASTERS_GATHERING`), the raw materials (`AI_MASTERS_RAW`), the
-graveyard and the gypsies (`AI_MASTERS_GRAVE`), the crime masters (`AI_MASTERS_CRIME`, their events 0x3f, 0x40,
-0x49, 0x61, 0x64), the bank and the long-distance trade (`AI_MASTERS_MONEY`).
+at a time (ai.c `ai_MasterGroup`; a group moves by `ai_MasterGroupShared`). The production workshops and the herb,
+perfume and tailor workshops run there. Left, in this order: the raw materials (`AI_MASTERS_RAW`), the graveyard and
+the gypsies (`AI_MASTERS_GRAVE`), the crime masters (`AI_MASTERS_CRIME`, their events 0x3f, 0x40, 0x49, 0x61, 0x64),
+the bank and the long-distance trade (`AI_MASTERS_MONEY`).
 
 - A group moves whole: its steps share the master's budget, flags1b4 and the work tables.
 - The raids' end in `sv_MoveToGroup` (`cm_SendExSetHE(-1)`, the crime masters' workers) is refused in a region; it
@@ -101,11 +101,20 @@ graveyard and the gypsies (`AI_MASTERS_GRAVE`), the crime masters (`AI_MASTERS_C
   planting, which returns without the interior's map; with the last group the factor `ai_NumPlayers` in
   `ai_WorkLoad` and the count `ai_TradeMsgCount` go. `amt_Flip` (amt.c) is the offices', not the masters'.
 - One-machine code that takes a worker of such a business out of his job must do it by message, as the accident and
-  the illness do (he.c `he_LeaveJob`). netsum's `job` names any other.
+  the illness do (he.c `he_LeaveJob`) and the errands' handlers do (he_errand.c `he_ErrandMoveOut`): still in place
+  in the mining 3, the searches 8 and 9, the harvest 0x28 and the training 0x16 (he_b.c, he_c.c). netsum's `job`
+  names any other.
+- An errand whose alloc handler puts its workers on the job puts them there on every copy (he_errand.c
+  `he_ErrandPassiveBegin`, as for the herbs 0x14 and the animals 0x15): still on the active copy alone in the harvest
+  0x28 (`he_AllocHarvest`) and the training 0x16 (`he_AllocStudy`).
+- The production steps of the other groups read `ai_Slots[-1]` for an input an entry lacks
+  (`ai_EvaluateProductionCategory2`, `ai_EvaluateProductionGraveyard`, `ai_EvaluateProductionGypsies`): the
+  original's `ai_NSlots`, the port's another variable. Read it as `ai_EvaluateProductionFlags` does.
 - Prerequisite: the rooms agree on every machine (netsum's `~room`, `~scriptRoom` have so far). Where they do not,
   phase 5's interior work comes first.
-- Before moving them: a test player line or a run that reaches the hunters' and the graveyard's businesses (the
-  errands 0x15, 0x8d, 0x8f, the owner's decay 0x89 and plunder 0x8a, the object upgrade 0x02 never ran).
+- Before moving them: a test player line or a run that reaches the graveyard's businesses (the errands 0x8d, 0x8f,
+  the owner's decay 0x89 and plunder 0x8a, the object upgrade 0x02 never ran). The animals 0x15 need a herbalist
+  that makes the toad slime or the toad drink (a building type the run's computers do not reach).
 - After 3e: a 3-player run, and a `--drop` run to show that a leaver's computers and businesses run on.
 
 Player-visible: a trade's or job's effect comes a turn earlier.
@@ -170,6 +179,10 @@ Pending decisions:
   the scene objects' list order, every walk's plan, the animals and shared scripts. A loaded game parts from the
   continued one from its second minute. Options: append them to RGXSTAT1 one by one (after phase 4), or keep the
   original's "a load is a new start".
+- **The herb gathering's cancel** (original bug): its stages -1 / -2 and a stage 4 without its building free the
+  event without moving the gatherers out (0x558425 .. 0x558494, he_c.c `he_RunHerbGathering`), so in single player
+  they stay on the freed job, idle for their master until an event in the same record takes them. A network game
+  clears their job when the copy is freed. Options: move them out as the stage 4 end does (recommended), or keep.
 
 Open, by the phase that resolves it:
 - **3e**: the other groups' `AICHAR.budget`, jobs and errand groups are local; an ended errand's record stays up to
@@ -205,6 +218,7 @@ Open, by the phase that resolves it:
   dmath's; run-time lookups (GetProcAddress) are not checked; no replay across CPUs yet.
 - **Not reached by the scripted run**: many actions run only in local experiments (offices' privileges, guild house
   powers, the master builder, credits, denunciation, dark corner, gypsy actions); never run at all: the play 0x46, a
-  computer's trial, the cannon tower 0x42, the graveyard owner's (0x3d) ways 0, 2 and 3.
+  computer's trial, the cannon tower 0x42, the graveyard owner's (0x3d) ways 0, 2 and 3; a computer's hunt for
+  animals 0x15 only in a local experiment.
 - **netsim and full screen**: a full-screen game elsewhere on the PC keeps netsim's games from getting a Direct3D
   device. Postponed.
