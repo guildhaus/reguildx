@@ -148,7 +148,7 @@ int ai_ExecGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   msg.arg[3] = o->arg2;
   msg.arg[0] = o->arg;
   msg.ids[0] = o->ref;
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 0x3d;
 }
 /* 0x490170, way 1 of the "Graveyard Owner" decide (ai_DecideGraveyardOwner): two random factors 2..4 whose product the money must cover, a 0x211 object in the graveyard and no event 0x90 of it pending; picks a building (mask 0x1a07c43b4) of the partner, else of its own; o2 = the two factors (arg, ref) and the building (ref2) */
@@ -201,7 +201,7 @@ int ai_ExecGraveyardOwner1(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   msg.arg[1] = o->ref;
   msg.arg[2] = o->arg;
   msg.arg[0] = o->ref2;
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 0x3d;
 }
 /* 0x490350, way 2 of the "Graveyard Owner" decide (ai_DecideGraveyardOwner): with a 0x204 object in the graveyard and no event 0x89 of it pending, picks one of its characters and a partner chain for message 0x89 and a building of the partner (else one of the player's, mask 0x7b4c4a0) */
@@ -269,7 +269,7 @@ int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   msg.arg[3] = o->arg2;
   msg.arg[0] = o->arg;
   msg.ids[0] = o->ref;
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 0x3d;
 }
 /* 0x490570, decide of method 0x8a */
@@ -302,7 +302,7 @@ int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *unused, AIARG *o) {
   msg.time = ai_Time_rec;
   msg.arg[0] = o->ref;
   msg.ids[0] = o->ref;
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 0x3d;
 }
 /* 0x490690, decide of the AI method "Graveyard Owner" (0x3d): for a character with a job in the title group 0xd and a graveyard (a building of mask 0x20000000), runs its four ways and takes the first that can act from a random start; returns 0x3d with o1 / o2 of that way, else 0 */
@@ -346,7 +346,8 @@ int ai_DecideGraveyardOwner(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   } while (n != 0);
   return 0;
 }
-/* 0x490830, the execute callback of "Graveyard Owner" */
+/* 0x490830, the execute callback of "Graveyard Owner". The port's (phase 3d.7): every machine runs it in the
+   character pass's region; each way's event goes from p's home machine */
 
 int ai_ExecGraveyardOwner(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIARG *a = s1;
@@ -447,19 +448,26 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   o1->arg = v;
   return 0x3e;
 }
-/* 0x490b90, the execute callback of "Handle Grave": reserves the grave ai_DecideHandleGrave picked (kind 4), or moves the grave with its second entry (kind 5) */
+/* 0x490b90, the execute callback of "Handle Grave": reserves the grave ai_DecideHandleGrave picked (kind 4), or moves
+   the grave with its second entry (kind 5). The port's (phase 3d.7): every machine runs it in the character pass's
+   region; the grave order (a class c message, aishared.zig) goes from p's home machine */
 
 int ai_ExecHandleGrave(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIARG *a = s1;
+  int home;
 
   gm_FindById((AIBLD **)&s1, 0, 0, a->ref2);
   if (s1 != 0) {
     if (a->arg2 == 4) {
+      home = cm_HomeBegin(p);
       gv_OrderReserveGrave(p, (AIBLD *)s1, a->ref, 10, a->arg);
+      cm_HomeEnd(home);
       return 0x3e;
     }
     if (a->arg2 == 5) {
+      home = cm_HomeBegin(p);
       gv_OrderMoveGrave(p, a->ref, (AIBLD *)s1, s2->ref, s2->arg2, a->arg);
+      cm_HomeEnd(home);
       return 0x3e;
     }
   }

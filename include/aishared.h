@@ -1,11 +1,11 @@
 /* The tools of phase 3, the AI on every machine (docs/zig-server.md, "The tools (step 3.0, before 3a)"), the port's:
    src/aishared.c, the in-place sends in src/cm.c, the rules in src/zig/aishared.zig.
 
-   The home machine. A character's home is the player index the original's gates give it (ai.c ai_IsLocalMaster,
-   ai_IsLocalJob, ai_IsLocalWorker): its netId share of the players; for a worker or a job in an owned building its
-   owner's; a human's his own index. One that left the game falls to the first index still in it (ai_LiveSlot).
-   What still is one machine's after a part runs on every machine (an event's message, until phases 4 and 5) goes
-   from the home machine only (cm_HomeBegin).
+   The home machine. A character's home is the player index the original's gates give it (its master's gate
+   0x47dd90, ai.c ai_IsLocalJob, ai_IsLocalWorker): its netId share of the players; for a worker or a job in an owned
+   building its owner's; a human's his own index. One that left the game falls to the first index still in it
+   (ai_LiveSlot). What still is one machine's after a part runs on every machine (an event's message, until phases 4
+   and 5) goes from the home machine only (cm_HomeBegin).
 
    The shared region. Between ai_SharedBegin(part) and ai_SharedEnd a part of the AI runs on every machine alike: its
    draws come from the part's stream (simrng.h, rng.h rng_StreamBegin), and a send (cm.c cm_QueueSend) is applied in
@@ -18,7 +18,7 @@
    "ai: sends ..." / "ai: actions ..." once a game hour and at the day end when they changed (netrec.c), which
    tools/netsim.zig prints per player. The round's part runs in a region since step 3b (main.c main_RundenBeginn,
    main_EndRound's renovations), the character pass's choice of an action since step 3c (ai.c ai_MasterUpdate), and
-   the execute of the actions ai_ExecShared names since step 3d.1.
+   its execute since phase 3d.
 
    A region's event searches walk the records by their id and leave out a network game's one-machine events
    (he.h he_FindOrdered, he_SeenShared); a handler run in place gives its slot the value it would give an echo's
@@ -43,11 +43,6 @@ struct AICHAR;
 #define CM_SHARED_EVENT 3
 #define CM_SHARED_SESSION 4
 int cm_SharedClass(unsigned char type);
-
-/* whether the execute of action `act` (amr_b.c ai_ExecuteAction) runs in the character pass's shared region on every
-   machine: phase 3d moves the actions a group per step (src/zig/aishared.zig execStep); the others run on their
-   character's home machine, on rand() and sending */
-int ai_ExecShared(int act);
 
 /* the index that runs the home `slot` now: itself while it plays, else the first of `players` not in `left` */
 int ai_LiveSlot(int slot, int players, unsigned int left);

@@ -1579,9 +1579,11 @@ history. Each names where it is and the phase that resolves it.
   town's treasury (the town has no guild house).
   3d.6: 0x2a and 0x32 are not chosen in the scripted run (0x09 and 0x17 in one of two runs); local experiments ran
   all eight, the dark corner's purchase and robbery with a corner made in the town's taverns for the run.
-- **0x35 Stammtisch with 3d.7** (3d.5; decided after 3d.5: option (a)): no group of the plan's 3d named the
-  regulars' table; it goes with 3d.7, before ai_IsLocalMaster goes. Its execute sends 0x54 TableRequest (its
-  `cm_IsIssuer` follow-up he_StammtischCommand) and a flag in one group; it runs on its home machine until then.
+  3d.7: a local experiment ran 0x1b to 0x24, 0x26, 0x35 (join, leave), 0x3d (way 1), 0x3e, 0x41 and 0x48; not the
+  cannon 0x42 (no computer has a domizil with a tower) nor 0x3d's ways 0, 2 and 3.
+- **Two original bugs of the goods** (3d.7, binary-checked; decision pending): a computer's Schädelbrand
+  (ai_UseGoodWeakenSkills2, 0x5d066b) sends no skill message, only the news; ai_UseGoodHarmBuilding passes a record
+  id as the relation's netId (0x5d1c7d), as the feud did.
 - **The credit decide's latent test** (3d.5, read only): ai_DecideTakeCredit's 0x33 branch tests `best < 0 &&
   best > 2` (0x49f17b..0x49f184, never true) and with no offer rated above 0 would read the record before its offers;
   the bank rate's range (10 .. 25, gs.c) rates every offer above 0, so it cannot happen. Kept as the original's.
@@ -1589,8 +1591,6 @@ history. Each names where it is and the phase that resolves it.
   the pairs agreed: the same pairs in other slots. netsum hashes them as a set. A scan that takes the first pair it
   finds could then pick another on each machine; phase 4 (the crimes' events) makes the slots shared. 3d.6's reach
   writes a pair (the dark corner's proof) and scans none.
-- **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
-  ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it
   reads the rest of it. They agree while the players come back with the indexes of the saved game. Phase 4's one
   save.

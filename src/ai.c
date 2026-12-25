@@ -169,16 +169,6 @@ int ai_WorksForMaster(AICHAR *c) {
     return 0;
   return 1;
 }
-/* 0x47dd90, a master that this machine runs (multiplayer: ids are shared out by modulo). The port's: no caller since
-   phase 3c, where ai_MasterUpdate's choice runs on every machine and its execute on the home (aishared.h) */
-
-int ai_IsLocalMaster(AICHAR *c) {
-  if (!ai_WorksForMaster(c))
-    return 0;
-  if (ai_NumPlayers && c->netId % ai_NumPlayers != ai_NetPlayer)
-    return 0;
-  return 1;
-}
 /* 0x47ddf0, looks for a partner (a character that suits this one) and sends the messages about it; returns
    the partner when the two have met enough, else 0 */
 
@@ -312,8 +302,8 @@ AICHAR *ai_FindPartner(AICHAR *c) {
 /* 0x47e360, a master of this machine looks for a free workshop of its own that needs hiring, then lets its
    partner logic run. The port's (docs/zig-server.md, phase 3c): the hire, the partner search and the choice of
    the action run on every machine in the character pass's shared region (aishared.h), their sends applied in place;
-   the original ran them on the machine ai_IsLocalMaster names. Carrying the action out follows in the region for
-   the actions phase 3d has moved (ai_ExecShared), else on the home machine, on rand() and sending */
+   the original ran them on the machine its master gate (0x47dd90) names. Carrying the action out follows in the
+   region (phase 3d); what of it is an event's goes from the character's home machine (cm_HomeBegin) */
 
 void ai_MasterUpdate(AICHAR *c) {
   AIBLD *b;
@@ -370,15 +360,11 @@ void ai_MasterUpdate(AICHAR *c) {
       sel = c->act;
       if (!c->heldRounds)
         execute = ai_ChooseAction(c->id) && (c->act != sel || (ai_Actions[c->act].flags & 0x200));
-      if (execute && ai_ExecShared(c->act)) {
+      /* ai_Partner stays the search's for the execute, as in the original */
+      if (execute)
         ai_ExecuteAction(c->id);
-        execute = 0;
-      }
     }
     ai_SharedEnd(region);
-    /* ai_Partner stays the search's for the execute, as in the original */
-    if (execute && ai_IsHome(c))
-      ai_ExecuteAction(c->id);
     ai_Partner = 0;
   }
 }

@@ -3725,7 +3725,7 @@ void main_EndRound(void) {
           else if (ai_BTypesPtr[b->type].level == 3)
             weight += 8;
         }
-        /* who renovates: the original's ai_IsLocalMaster (kinds 2 .. 5) and a foreman (the port's: every machine
+        /* who renovates: the original's master gate (0x47dd90: kinds 2 .. 5) and a foreman (the port's: every machine
            renovated one with its own rand() and charged it once per machine), now without the machine's share */
         if (ai_WorksForMaster(&ai_Chars[k]) != 0 || ai_Chars[k].kind == AICHAR_FOREMAN) {
           if (gm_BuildingLevel(b) < util_Random(0x5a)) {
@@ -4979,7 +4979,7 @@ void main_GameLoop(int ctl) {
        (docs/zig-server.md, the in-process transport), where the original ran offline: its sends went straight into
        its receive list (cm_FlushSendQueue) and its clock was the frames' own (sv_RunFrame's time sends). The session
        ORs in its start flags. One player: a loaded game keeps the count of the game before (a network game's), by
-       which the AI gates (ai_IsLocalMaster, ai_IsLocalWorker) would share the characters out */
+       which the AI gates (ai_IsLocalJob, ai_IsLocalWorker) would share the characters out */
     cm_NetFlags = 0;
     ai_NumPlayers = 1;
     netrec_SoloStart(ai_CityName, (ai_GameFlags & GAME_LOADED) != 0 ? main_NetSaveName_str : 0);

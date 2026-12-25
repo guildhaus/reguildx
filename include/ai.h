@@ -241,7 +241,6 @@ void ai_GrowNeeds(AICHAR *c); /* 0x47dab0 */
 int ai_WorkLimit(void); /* 0x47dd00, the AI's work limit from the rating */
 int ai_WorkLoad(void);  /* 0x47dd30, the current AI work load */
 int ai_WorksForMaster(AICHAR *c);  /* 0x47dd70 */
-int ai_IsLocalMaster(AICHAR *c);   /* 0x47dd90, the master this machine runs */
 AICHAR *ai_FindPartner(AICHAR *c); /* 0x47ddf0 */
 void ai_MasterUpdate(AICHAR *c);   /* 0x47e360 */
 void ai_UpdateCharacters(void);    /* 0x47e560 */

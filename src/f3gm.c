@@ -91,6 +91,7 @@ extern struct D2COLKEY
 #define d2_TransparentBytes ((unsigned char *)&d2_TransparentCol)  /* 0x6f0454, the key's bytes r, g, b (shp.h's D2COLKEY .r / .g / .b; shp.h is not included here): unk_LoadIconNames stores them one by one */
 /* clang-format on */
 #include "cm.h"
+#include "aishared.h"
 #include "d3_sm.h"
 #define ORD_FLAG_BLOCKED                                                       \
   0x400000 /* the privilege flag that blocks the misappropriation order (0x4f6b40) */
@@ -2303,13 +2304,27 @@ void gm_DailyCharacters(void) {
   gm_PopulationStep();
   gm_NetMsgCount = 0;
 }
+/* the port's (docs/zig-server.md, phase 3d.7): gm_AddHealth's death (message 0x72, an event) goes from the dying
+   character's home machine when the AI's shared region runs it on every machine (a computer's use of a good,
+   usegood.c); elsewhere from the machine that runs the caller, as the original's */
+static void gm_SendDeathOf(AICHAR *c) {
+  AIMSG m;
+  int home;
+
+  if (!ai_InShared()) {
+    GM_SENDDEATH(m, c);
+    return;
+  }
+  home = cm_HomeBegin(c);
+  GM_SENDDEATH(m, c);
+  cm_HomeEnd(home);
+}
 /* 0x4fca40, changes the life of the character id by d and returns the new life value (-1 for a free slot, a
    kind 10 character or a dead one; 0 when the change kills it: health 0 and the death message 0x72). A raised
    dead person (kind 0x14) has its life f01c moved by d; every other character has v024 moved by d, its life
    being f01c (or the line from f010 over the years up to f020) plus v024, not below 0 */
 
 float gm_AddHealth(unsigned short id, int d) {
-  AIMSG m;
   unsigned char b;
   AICHAR *c;
   float a, f;
@@ -2330,7 +2345,7 @@ float gm_AddHealth(unsigned short id, int d) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValue(1, 1, (char *)&c->health - cm_FieldObject, &b);
       cm_SendFieldValues();
-      GM_SENDDEATH(m, c);
+      gm_SendDeathOf(c);
       return 0.0f;
     }
     cm_BeginFieldBlock(c, c->netId);
@@ -2346,7 +2361,7 @@ float gm_AddHealth(unsigned short id, int d) {
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldValue(1, 1, (char *)&c->health - cm_FieldObject, &b);
     cm_SendFieldValues();
-    GM_SENDDEATH(m, c);
+    gm_SendDeathOf(c);
     return 0.0f;
   }
   cm_SendFloatDelta(c->netId, 0x1c, a);

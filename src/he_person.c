@@ -219,7 +219,8 @@ void ai_ShowTributeClaimNews(struct AICHAR *param_1, struct AICHAR *param_2);
    the news 0x1893 .. 0x189d: 'join' (with a full table now), 'leav' (the last one gone; a table that was full tells
    every other player too), 'cler' (cleared), 'new ' (a new meeting, to every player but the owner), and 'exec'
    (the meeting is held: every member pays the owner the price of the goods 0x179 + 0x17a, and all the members and
-   the owner rise in each other's relations) */
+   the owner rise in each other's relations). The port's: 'join', 'leav' and 'cler' come from the table request's
+   handler, which every machine runs (cm.c cm_ExTableRequest), so their news are notices (he_NoticeQuickjump) */
 void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
   AICHAR *boss;
   int n;
@@ -272,8 +273,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
     txt_Format(big, TXT_MN_STAMMTISCH_MB_MBER_DEL, inn);
     for (j = 0; j < n; j++) {
       if (mem[j]->kind == 6 || mem[j]->kind == 7)
-        he_MessageBoxQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                               "");
+        he_NoticeQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     break;
   case 'join':
@@ -283,8 +283,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
     txt_Format(big, TXT_MN_STAMMTISCH_MB_MBER_ADD, inn, fig->id);
     for (j = 0; j < n; j++) {
       if (mem[j]->kind == 6 || mem[j]->kind == 7)
-        he_MessageBoxQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                               "");
+        he_NoticeQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     if (AICHAR_IS_HUMAN(boss->kind)) {
       if (++n == 4) {
@@ -297,8 +296,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
       } else {
         txt_Format(big, TXT_MN_STAMMTISCH_MB_WIRT_ADD, inn, fig->id);
       }
-      he_MessageBoxQuickjump(boss->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                             "");
+      he_NoticeQuickjump(boss->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     break;
   case 'leav':
@@ -309,8 +307,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
     for (j = 0; j < n; j++) {
       if ((mem[j]->kind == 6 || mem[j]->kind == 7) &&
           mem[j]->netId != fig->netId)
-        he_MessageBoxQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                               "");
+        he_NoticeQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     if (AICHAR_IS_HUMAN(boss->kind)) {
       if (n - 1 == 0) {
@@ -323,8 +320,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
       } else {
         txt_Format(big, TXT_MN_STAMMTISCH_MB_WIRT_SUB, inn, fig->id);
       }
-      he_MessageBoxQuickjump(boss->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                             "");
+      he_NoticeQuickjump(boss->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     if (n == 4) {
       txt_Format(big, TXT_MN_STAMMTISCH_MB_HPLR_POS, inn);
@@ -336,8 +332,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
               break;
           }
           if (k < 4)
-            he_MessageBoxQuickjump(c->netId, -1, big, 0, 0x5ec, inn->id, -1, 0,
-                                   "");
+            he_NoticeQuickjump(c->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
         }
       }
     }

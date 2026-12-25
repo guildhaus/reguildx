@@ -805,6 +805,21 @@ found:
   return 1;
 }
 
+/* the port's (phase 3d.7): a ball (message 0x67, class c in aishared.zig) goes from the firing character's home
+   machine: a computer's shot is decided on every machine in the character pass's region (aicannon.c ai_FireCannon),
+   a player's in his window (svcannon.c) on his own machine, as the original's */
+static int gv_SendShotFromHome(const AICHAR *ch, GVSHOTMSG *m) {
+  int home;
+  int r;
+
+  if (ch->kind == AICHAR_PLAYER)
+    return cm_SendShots(m);
+  home = cm_HomeBegin(ch);
+  r = cm_SendShots(m);
+  cm_HomeEnd(home);
+  return r;
+}
+
 /* 0x4eeb70, fires up to three cannon balls (a, b, d: SHOTREC, b and d may be 0) of the character ch at the building bld: unless the
    building's effect slot is busy (flag 2), the first ball pays (gm_SendMoneyDelta(-cost), cm_SendMoveGoodsUnchecked of x; the ball a
    also files an accusation, gv_Accuse (8, 1, ch)), and each ball is sent as message 0x67 (GVSHOTMSG); returns the last answer, -1
@@ -850,7 +865,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
         m.shot = *a;
         first = 0;
         v2 = 0.0f;
-        r = cm_SendShots(&m);
+        r = gv_SendShotFromHome(ch, &m);
       }
       if (b != 0) {
         if (first) {
@@ -863,7 +878,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
         m.mode = mode;
         m.shot = *b;
         v2 = 0.0f;
-        r = cm_SendShots(&m);
+        r = gv_SendShotFromHome(ch, &m);
       }
       if (d != 0) {
         if (first) {
@@ -874,7 +889,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
         m.v = v2;
         m.mode = mode;
         m.shot = *d;
-        r = cm_SendShots(&m);
+        r = gv_SendShotFromHome(ch, &m);
       }
       return r;
     }

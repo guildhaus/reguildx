@@ -1445,7 +1445,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
         cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
         slot = cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_OwnPlayer,
                                 gain);
-        ai_ShowIndulgenceNews(me, &ai_Chars[bld->owner], bld, gain, price);
+        ai_ShowIndulgenceNews(me, &ai_Chars[bld->owner], bld, gain, price, he_ShowNews);
       } else {
         slot = cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
       }
@@ -1724,8 +1724,7 @@ void ai_ConfessionWindow(AIBLD *bld) {
           gm_SendMoneyDelta(me->netId, -amount);
           if (bld->owner != 0xffff && bld->owner != ai_PlayerId) {
             gm_SendMoneyDelta(ai_Chars[bld->owner].netId, 1);
-            ai_ShowPaymentNews(&ai_Chars[ai_PlayerId], &ai_Chars[bld->owner],
-                               bld);
+            ai_ShowPaymentNews(&ai_Chars[ai_PlayerId], &ai_Chars[bld->owner], bld, he_ShowNews);
           }
           gv_RetireCrimesOf(me->netId, amount / 2, ai_ShowEvidenceVoidNews);
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_BEICHTE_MENU + 5], 0);

@@ -34,6 +34,7 @@
 #include <windows.h>
 #include "ai.h"
 #include "anm.h"
+#include "am.h" /* the cannon shot */
 #include "amt.h"
 #include "ch.h"
 #include "cm.h"
@@ -231,8 +232,9 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
 }
 
 /* the bits of AICHAR.flags1c8 a machine keeps for itself: "sent to work" of the daily routine (he_RunRoutine, which
-   runs on the master only), the round's "staff checked" / "done" of a master's AI (ai.c, on the machine that runs it,
-   ai_IsLocalMaster) and 0x10, the search for new deposits posted (ai.c, once per master); only that code reads them */
+   runs on the master only), the round's "staff checked" / "done" of a master's AI (ai.c's master evaluation, on the
+   machine ai_IsLocalJob names) and 0x10, the search for new deposits posted (ai.c, once per master); only that code
+   reads them */
 #define NS_CHF_LOCAL (AI_CHF_SENT_TO_WORK | AI_CHF_STAFF_CHECKED | AI_CHF_MASTER_DONE | 0x10)
 
 static void ns_CharRow(NSROW *r, const AICHAR *c) {
@@ -517,6 +519,9 @@ static void ns_GlobRow(NSROW *r) {
   ns_Ints(r, "laws", laws, GV_DECISIONS);
   ns_Hex(r, "crimes", ns_Fnv32(ai_Crimes, sizeof(ai_Crimes)));
   ns_Hex(r, "evidence", ns_EvidenceSet());
+  /* the computers' cannon shot, aimed by the choice (aicannon.c ai_AimCannon) and fired by the execute, both on every
+     machine since phase 3d.7 */
+  ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,

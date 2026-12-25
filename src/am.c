@@ -366,7 +366,10 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   s2->arg = a[sel];
   return 1;
 }
-/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3 */
+/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3. The port's
+   (phase 3d.7): every machine runs it in the character pass's region (the building's walk from its stream), the
+   payments applied in place; the secret room's event (flag 2) goes from p's home machine, no group with them in the
+   original */
 
 int ai_ExecSecretRoom(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   switch (s1->arg2) {
@@ -421,7 +424,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
     msg.car = v;
   }
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 1;
 }
 /* 0x48ec90, execute of "UseSecretRoom" (0x41), way 1: pays the amount of s1 in money, message 0x99 to the character of s1 */
@@ -463,7 +466,7 @@ int ai_ExecSecretRoom1(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
     msg.car = v;
   }
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 1;
 }
 /* 0x48edc0, execute of "UseSecretRoom" (0x41), way 2: pays the goods amount of s2 and the money of s1, message 0x99 to the character of s1 */
@@ -506,7 +509,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     ai_PickActionBuilding(c, 0, m.q, 0, 100.0f, &v);
     msg.car = v;
   }
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 1;
 }
 /* 0x48ef10, execute of "UseSecretRoom" (0x41), way 3: pays the goods amount of s2, message 0x99 to no character (ch -1), building by ai_PickActionBuilding */
@@ -538,7 +541,7 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   m.s.hi = 0;
   ai_PickActionBuilding(p, 0, m.q, 0, 100.0f, &v);
   msg.car = v;
-  cm_SendLongMessage(&msg);
+  cm_SendFromHome(p, &msg);
   return 1;
 }
 /* 0x48f010, decide kind 0x42: a master without a second level object wants one, or a building to pair
@@ -598,7 +601,9 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
   o2->ref = b2->id;
   return 0x42;
 }
-/* 0x48f1e0, execute of "UseCannonTower" (0x42): fires the shot from the building of s1->ref at the one of s2->ref */
+/* 0x48f1e0, execute of "UseCannonTower" (0x42): fires the shot from the building of s1->ref at the one of s2->ref.
+   The port's (phase 3d.7): every machine runs it in the character pass's region (the scatter from its stream), the
+   payment and the accusation applied in place, the balls from p's home machine (gv.c gv_FireShots) */
 
 int ai_ExecCannonTower(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AIBLD *x, *y;

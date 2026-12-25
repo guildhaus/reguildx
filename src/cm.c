@@ -5916,8 +5916,9 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
 /* 0x4cc510, handler of message 0x54 (cm_SendTableRequest): the seats of the table (object kind 0x12d) in the
    building m->table.bldId: 'join' seats the character m->table.charId in the first free seat (not twice), 'leav'
    frees its seat, 'cler' frees it everywhere (refused while the building's owner is another living character not of
-   kind 0xf); the inn meeting script he_StammtischCommand hears of it when s is given. s->state is 2 (refused) unless the
-   request is carried out; returns 1 when refused, 0 when done */
+   kind 0xf); the inn meeting script he_StammtischCommand hears of it when s is given (the port's: on every machine,
+   its news notices, as a computer's request is applied in place on every machine since phase 3d.7). s->state is 2
+   (refused) unless the request is carried out; returns 1 when refused, 0 when done */
 
 int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
   AIBLD *b;
@@ -5949,8 +5950,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
       return 1;
     if (s != 0)
       s->state = CM_SLOT_DONE;
-    if (cm_IsIssuer(s)) /* seam B: its news boxes with a quick jump have no notice form yet */
-      he_StammtischCommand(m->table.op, b, q, m->table.charId);
+    he_StammtischCommand(m->table.op, b, q, m->table.charId);
     q->seats[j] = m->table.charId;
     return 0;
   }
@@ -5969,8 +5969,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
       return 1;
     if (s != 0)
       s->state = CM_SLOT_DONE;
-    if (cm_IsIssuer(s)) /* seam B: its news boxes with a quick jump have no notice form yet */
-      he_StammtischCommand(m->table.op, b, q, m->table.charId);
+    he_StammtischCommand(m->table.op, b, q, m->table.charId);
     q->seats[j] = -1;
     return 0;
   }
@@ -5989,8 +5988,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
       return 1;
     if (s != 0)
       s->state = CM_SLOT_DONE;
-    if (cm_IsIssuer(s)) /* seam B: its news boxes with a quick jump have no notice form yet */
-      he_StammtischCommand(m->table.op, b, q, m->table.charId);
+    he_StammtischCommand(m->table.op, b, q, m->table.charId);
     for (j = 0; j < 4; j++) {
       if (q->seats[j] == m->table.charId)
         q->seats[j] = -1;

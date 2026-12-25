@@ -81,9 +81,9 @@ int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
 
-/* 0x495ce0, executes the current action of character i and applies its need weights. The port's (phase 3d): for an
-   action that aishared.h ai_ExecShared names, ai_MasterUpdate calls it in the character pass's shared region on every
-   machine, where its need block and partner field are applied in place */
+/* 0x495ce0, executes the current action of character i and applies its need weights. The port's (phase 3d):
+   ai_MasterUpdate calls it in the character pass's shared region on every machine, where its need block and partner
+   field are applied in place */
 
 int ai_ExecuteAction(int i) {
   AICHAR *p = &ai_Chars[i];
@@ -3406,7 +3406,8 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
   }
   return 0;
 }
-/* 0x49c880, execute callback 0x0c: the character buys the good s1->unk04 from s2->unk04 at its price */
+/* 0x49c880, execute callback 0x0c: the character buys the good s1->unk04 from s2->unk04 at its price. The port's
+   (phase 3d.7): every machine runs it in the character pass's region, the purchase applied in place */
 
 int ai_ExecuteBuyMarketObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind != 2)
@@ -3481,7 +3482,8 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0;
 }
 /* 0x49cb60, execute callback 0x26: pays the rent (s2->kind 0x12, with a message) or takes over the rooms
-   (s2->kind 0xf) of the building s1->unk04 */
+   (s2->kind 0xf) of the building s1->unk04. The port's (phase 3d.7): every machine runs it in the character pass's
+   region, its payments and the crimes retired applied in place, its news notices where the told player plays */
 
 int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIBLD *b;
@@ -3502,18 +3504,18 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
     cm_SendFieldDeltas();
     cm_SendMoveGoodsUnchecked(-1, p->netId, ai_OwnPlayer, s1->arg2);
     cm_SendMoveGoodsUnchecked(ai_Chars[b->owner].netId, -1, ai_OwnPlayer, d);
-    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_ShowEvidenceVoidNews);
-    ai_ShowIndulgenceNews(p, &ai_Chars[b->owner], b, d, s1->arg2);
+    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_NoticeEvidenceVoid);
+    ai_ShowIndulgenceNews(p, &ai_Chars[b->owner], b, d, s1->arg2, he_Notice);
     ai_Actions[0x26].w3[0].w = ai_Actions[0x26].w1[0].w * s1->fvalue;
     ai_Actions[0x26].w3[1].w = ai_Actions[0x26].w1[1].w * s1->fvalue;
     ai_Actions[0x26].w3[2].w = ai_Actions[0x26].w1[2].w * s1->fvalue;
     return 0x26;
   }
   if (s2->kind == 0xf && o != 0) {
-    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_ShowEvidenceVoidNews);
+    gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_NoticeEvidenceVoid);
     gm_SendMoneyDelta(p->netId, -s1->arg2);
     gm_SendMoneyDelta(ai_Chars[b->owner].netId, 1);
-    ai_ShowPaymentNews(p, &ai_Chars[b->owner], b);
+    ai_ShowPaymentNews(p, &ai_Chars[b->owner], b, he_Notice);
     return 0x26;
   }
   return 0;
@@ -4998,7 +5000,9 @@ noop:
   return 0x35;
 }
 /* 0x49fb80, execute callback of "Stammtisch" (0x35): sends the 'join' / 'leav' request ai_DecideStammtisch chose
-   (cm_SendTableRequest) and marks the character AI_CHF_STAMMTISCH ('noop' only marks it) */
+   (cm_SendTableRequest) and marks the character AI_CHF_STAMMTISCH ('noop' only marks it). The port's (phase 3d.7):
+   every machine runs it in the character pass's region, the group (the request and the flag) checked and applied in
+   place; the request's news come from its handler on every machine (cm.c cm_ExTableRequest) */
 
 int ai_ExecuteStammtisch(AICHAR *p, AIARG *s1, AIARG *s2) {
   G17TABLEMSG r;

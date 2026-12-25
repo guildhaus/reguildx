@@ -474,6 +474,8 @@ void ai_ShowCharacterNews(struct AICHAR *cRec, char *text); /* 0x5a9110 */
 void ai_ShowEvidenceVoidNews(struct AICHAR *toldRec,
                              struct AICHAR *culpritRec); /* 0x5a9430 */
 void ai_NoticeEvidenceVoid(struct AICHAR *told, struct AICHAR *culprit);
+/* the port's: ai_ShowTributeClaimNews (0x5a8d80) by he_Notice, for a computer's claim, which every machine runs */
+void ai_NoticeTributeClaim(struct AICHAR *collector, struct AICHAR *payer);
 void ai_TellGraveNeglect(struct AICHAR *plRec, int bld); /* 0x5a9690 */
 void ai_NotifySale(
     struct AICHAR *owner, struct AICHAR *buyer, int bld, int size, int price,
@@ -716,11 +718,12 @@ int ai_InventoryHas(struct AICHAR *ch, int id);              /* 0x5ba6b0 */
 void ai_ObjectAngle(void *out_, struct D3OBJECT *plot);      /* 0x58fd90 */
 void ai_ObjectPosition(struct D3VECTOR *out,
                        struct D3OBJECT *plot); /* 0x58fd40 */
-void ai_ShowIndulgenceNews(struct AICHAR *buyer, struct AICHAR *ownerRec,
-                           struct AIBLD *bld, int share,
-                           int amount); /* 0x5a8b80 */
-void ai_ShowPaymentNews(struct AICHAR *buyer, struct AICHAR *ownerRec,
-                        struct AIBLD *bld);  /* 0x5a8c00 */
+/* 0x5a8b80, 0x5a8c00. The port's: show is he_ShowNews from the player's window, he_Notice from a computer's execute,
+   which every machine runs (amr_b.c ai_ExecuteBuyIndulgence) */
+void ai_ShowIndulgenceNews(struct AICHAR *buyer, struct AICHAR *ownerRec, struct AIBLD *bld, int share, int amount,
+                           int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
+void ai_ShowPaymentNews(struct AICHAR *buyer, struct AICHAR *ownerRec, struct AIBLD *bld,
+                        int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
 struct G9DOMIZIL *ai_FindUsableGood(int id); /* 0x5ba620 */
 int ai_PassesPartnerFilter(
     unsigned short me, unsigned short id, struct AMOUNTCFG *cfg,

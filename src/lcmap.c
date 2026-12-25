@@ -1313,10 +1313,10 @@ int ai_LoadSettings(VFSFILE *f) {
 /* 0x5a8b80, the news of an indulgence purchase with two values (123 B): for the owner character of the kinds
    6 / 7 the text 0x20b6 (0x20b7 when the owner's kind byte +0xc is 0, else 0x20b8 / 0x20b9 by the clock
    ai_Time_rec.year > 0x74) with the buyer's id, the building, the amount and the owner's share into ai_NewsText, shown
-   to the owner's netId (he_ShowNews, kind 0x5ff); nothing for another owner kind */
+   to the owner's netId (he_ShowNews, kind 0x5ff); nothing for another owner kind. The port's: by show (lc.h) */
 
-void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
-                           int share, int amount) {
+void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld, int share, int amount,
+                           int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   AICHAR *owner;
   int text;
 
@@ -1328,21 +1328,23 @@ void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
       text = (0x75 <= ai_Time_rec.year) + 0x20b8;
     txt_Format(ai_NewsText, TXT_MESSAGES_ABLASS, buyer->id, bld, amount, share,
                text);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ff, "");
+    show(owner->netId, -1, ai_NewsText, 0, 0x5ff, "");
   }
 }
 /* 0x5a8c00, the news of a payment to a building's owner (79 B): for an owner character of the kinds 6 / 7 the
    text 0x20ba with the payer's id and the building into ai_NewsText, shown to the owner's netId (he_ShowNews,
    kind 0x5ec); nothing for another owner kind. Both callers pay money to the building's owner
-   (ai_ExecuteBuyIndulgence 0x49cb60 on taking over the rooms, ai_ConfessionWindow 0x5a2b60 at the church) */
+   (ai_ExecuteBuyIndulgence 0x49cb60 on taking over the rooms, ai_ConfessionWindow 0x5a2b60 at the church). The port's:
+   by show (lc.h) */
 
-void ai_ShowPaymentNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld) {
+void ai_ShowPaymentNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
+                        int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   AICHAR *owner;
 
   owner = ownerRec;
   if (AICHAR_IS_HUMAN(owner->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_BEICHTE, buyer->id, bld);
-    he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5ec, "");
+    show(owner->netId, -1, ai_NewsText, 0, 0x5ec, "");
   }
 }
 /* 0x5a8c50, the news of a purchase in a building (84 B): for the building owner of the kinds 6 / 7 the text
@@ -1422,6 +1424,16 @@ void ai_ShowTributeClaimNews(AICHAR *collectorRec, AICHAR *payerRec) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_ABGERISSEN, collector->id);
     he_ShowNews(payer->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
+}
+/* the port's: ai_ShowTributeClaimNews by he_Notice, for a computer's claim (usegood.c ai_UseGoodTributeClaim), which
+   every machine runs. The original's test (kind 6 or not 7) tells each machine's own player only, which differs
+   between machines; he_Notice tells a human where he plays and nobody else */
+
+void ai_NoticeTributeClaim(AICHAR *collector, AICHAR *payer) {
+  txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_SCHUTZKREUZ);
+  he_Notice(collector->netId, -1, ai_NewsText, 0, 0x5fb, "");
+  txt_Format(ai_NewsText, TXT_MESSAGES_PAMPHLET_ABGERISSEN, collector->id);
+  he_Notice(payer->netId, -1, ai_NewsText, 0, 0x5fb, "");
 }
 /* 0x5a8e10, the church service helper's news (texts TXT_MESSAGES_PREDIGT_*) (201 B, a reasoned guess at the texts' meaning): the helper gets the text
    0x20c1 with the owner's id and the building (event 0x5fb) when it is a kind 6 / 7 character; then the text

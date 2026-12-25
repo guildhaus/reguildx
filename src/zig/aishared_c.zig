@@ -14,12 +14,6 @@ export fn cm_SharedClass(t: u8) callconv(.c) c_int {
     return @backingInt(aishared.sendClass(@fromBackingInt(@intCast(t))));
 }
 
-/// whether action `act`'s execute runs in the character pass's shared region on every machine (aishared.execStep)
-export fn ai_ExecShared(act: c_int) callconv(.c) c_int {
-    const id = std.math.cast(u8, act) orelse return 0;
-    return @intFromBool(aishared.execStep(@fromBackingInt(id)) != .home);
-}
-
 const std = @import("std");
 
 test "include/aishared.h numbers the send classes as aishared.zig" {
@@ -39,14 +33,4 @@ test "the C layer's live slot and class" {
     try std.testing.expectEqual(@as(c_int, 3), cm_SharedClass(0x1c));
     try std.testing.expectEqual(@as(c_int, 0), cm_SharedClass(0x5a));
     try std.testing.expectEqual(@as(c_int, 4), cm_SharedClass(0xff));
-    try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x1a));
-    try std.testing.expectEqual(@as(c_int, 0), ai_ExecShared(0x1b));
-    try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x44));
-    try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x3b));
-    try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x27));
-    try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x0f));
-    try std.testing.expectEqual(@as(c_int, 0), ai_ExecShared(0x0c));
-    try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x32));
-    try std.testing.expectEqual(@as(c_int, 0), ai_ExecShared(0x35));
-    try std.testing.expectEqual(@as(c_int, 0), ai_ExecShared(-1));
 }
