@@ -36,3 +36,4 @@
 {"v":1,"id":["01MAQE039FK1F3DQ9KBABND9MS","01MAQC9JNZ6TJ45J3Q869MCMMA"],"edit.description":{"id":"01MAPRWG6GA3QHHWE37N2PV4EZ","md":"See https://gafferongames.com/post/deterministic_lockstep/ for a way to implement deterministic lockstep with UDP"}}
 {"v":1,"id":["01MAQFSA8E7655Z3ZYYDMXAA75","01MAQE9W5REG6MGWPVJSCE4F6N"],"edit.description":{"id":"01MAPRWG4JD5H1097948T64ZHR","md":"- Host should forward port via UPnP. Easiest setup for users."}}
 {"v":1,"id":["01MAQK247P2D9XH50BP8DBPPP8","01MAQJSGJWQ01QWGNSGATP1DGT"],"add.issue":{"id":"01MAQK247NM8FQRTG6B8K3GCSB","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"\"Direkte Verbindung\" Window overlaps input with text","rank":"ffbfffffffffffffffffffff"}}
+{"v":1,"id":["01MAQK2YF6QM1FWE64519J244P","01MAQK247P2D9XH50BP8DBPPP8"],"edit.description":{"id":"01MAQK247NM8FQRTG6B8K3GCSB","md":"The text description and the input field where user inputs ip overlap and therefore the input is hard to read"}}
