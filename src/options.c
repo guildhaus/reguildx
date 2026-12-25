@@ -37,6 +37,7 @@
 #include "sblib.h"
 #include "sv.h"
 #include "cm.h" /* cm_AwaitSlot, cm_AwaitStep: the waits for an own message */
+#include "aishared.h" /* ai_HumanLeft */
 #include "tr.h"
 #include "poker.h"
 #include "mission.h"
@@ -1286,6 +1287,25 @@ int ai_Quicksave(void) {
    and .SAV (flag 5) saves (ls_SaveGame) and clears the status line. Void; outside a network game it only
    clears the slots. */
 
+/* the port's: every human still in the game has acknowledged the save, where the original waited for as many acks as
+   humans. A player who left acks no more, while his character stays a human: the round's autosave waited for him,
+   and the next day end found the round loop still here. ai_NumPlayers keeps him (the homes' count). A leave during
+   the wait ends it alike on every machine: the acks and the leave run at the same message points */
+static int ai_SaveAcked(void) {
+  const AICHAR *c;
+  int i, acks = 0, humans = 0;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    c = &ai_Chars[i];
+    if (c->id != 0xffff && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c))
+      humans++;
+  }
+  for (i = 0; i < CM_SAVE_ACKS; i++)
+    if (cm_SaveAcks[i][0] != -1 && ((c = gm_FindChar(cm_SaveAcks[i][0])) == 0 || !ai_HumanLeft(c)))
+      acks++;
+  return acks >= humans;
+}
+
 void ai_SaveNetworkGame(char *saveName, char *name) {
   char path[MAX_PATH];
   LSHDR hdr;
@@ -1297,7 +1317,7 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   static unsigned char hdrBuf[0x10000]; /* the port's: the save header in memory (about 0xe200 bytes) */
 
   sv_FrameMask |= 0x20000;
-  for (i = 0; i < 8; i++)
+  for (i = 0; i < CM_SAVE_ACKS; i++)
     cm_SaveAcks[i][0] = -1;
   if ((ai_GameFlags & GAME_NETWORK) == 0)
     return;
@@ -1334,15 +1354,8 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   /* the port's: the acks come with a later turn, so the wait draws the frames of the save's own sync waits
      (sv_BroadcastText) in place of the original's polls, and ends at the frame that ran the last ack (the original
      polled once more) */
-  for (;;) {
-    n = 0;
-    for (i = 0; i < 8; i++)
-      if (cm_SaveAcks[i][0] != -1)
-        n++;
-    if (n >= ai_NumPlayers)
-      break;
+  while (!ai_SaveAcked())
     cm_AwaitStep(sv_FrameMask | SV_FRAME_SYNC);
-  }
   sv_BroadcastText(sv_FrameMask, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SAVE]);
   main_NetSavePath(path, saveName, "SRV");
   ls_SaveGame(path, name, 6);

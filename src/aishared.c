@@ -61,6 +61,8 @@ static int ai_HumanSlot(const AICHAR *h) {
   return (int)(h->netId % (unsigned int)ai_Players());
 }
 
+int ai_HumanLeft(const AICHAR *h) { return (int)((ai_HomesLeft >> ai_HumanSlot(h)) & 1u); }
+
 int ai_HomeSlot(const AICHAR *c) {
   const AICHAR *o = c;
   int slot;

@@ -528,6 +528,7 @@ extern int cm_RequestedSaveSlot;    /* 0x6f25c8 */
 extern char cm_RequestedSaveName[]; /* 0x6f25d0 */
 extern unsigned int
     ai_nSeedMission; /* 0x75e120, the random seed of the missions (as mission.h) */
+#define CM_SAVE_ACKS 8 /* cm_SaveAcks' slots */
 extern int cm_SaveAcks[][2]; /* 0x76fa20 */
 extern int ai_Evidence
     [0x800]

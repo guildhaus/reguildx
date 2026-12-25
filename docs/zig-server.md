@@ -160,9 +160,6 @@ Open, by the phase that resolves it:
 - **3f**: a player's business's `AICHAR.budget`, jobs and errand groups are local; the event searches outside a
   region go by slot, which differs between machines.
 - **Phase 4**: an ended errand's record stays up to a minute.
-- **A leave and the round end**: after a player dropped, the games that play on stop at the second round end
-  (year 1 23:00; `--players 3 --drop 2=700`): neither tells the server it is ready (the flag 0x40), and the clock
-  waits. The first round end after the leave passes; without a leave the second passes too. Cause not found.
 - One unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen since.
   netsum's `obj` table names the field if it recurs.
 - **Phase 4**: the graveyard's haunting 0x88 (he_grave.c `he_RunHaunting`, an event, not an errand) puts its undead

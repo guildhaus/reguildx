@@ -60,6 +60,8 @@ extern unsigned int ai_HomesLeft;
 void ai_ResetHomes(void);
 void ai_SetHomeChar(int slot, int netId);
 void ai_HomeLeft(int slot);
+/* 1 when the human h's player index left the game: his character stays a human that no machine plays */
+int ai_HumanLeft(const struct AICHAR *h);
 
 /* the part the AI code runs in (AI_PART_*, simrng.h; AI_PART_NONE outside), for its counts; returns the one before */
 int ai_PartBegin(int part);
