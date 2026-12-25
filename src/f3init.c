@@ -3186,6 +3186,7 @@ void init_PrepareTownScene(void) {
   init_RebuildQuadTree();
   ai_CheckBuildSites();
   d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);
+  ch_SaveTownGround();
 }
 /* 0x511810, scene object callback: an object of the type 0 / 1 / 3 / 4 (+0x220) gets the flag 4 in +0x213 */
 

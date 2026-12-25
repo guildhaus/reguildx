@@ -3926,7 +3926,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
       d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);
       d3if_SelectScene(save, 1);
-      ch_Saved0 = 0;
+      ch_SaveTownGround();
       break;
     case CMSYS_BANNERS:
       sv_ColourBanners(msg.sys.arg[0]);

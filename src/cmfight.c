@@ -2125,6 +2125,12 @@ void cm_SetupFightScene(G28REC *rec) {
       sc->entries[sc->size * (k + 1) - i - 1].type = 0xd;
     }
   }
+  /* the port's: the ground the fighters' path searches restore (ch_RestoreGround) is the built map's, saved here on
+     every machine of the fight. The original's ch_Update saved it at its first frame in a scene other than the last
+     saved one (the town's is not counted): a machine whose last fight or cutscene had taken the same scene slot
+     kept that one's ground, and the machines fought apart */
+  ch_SaveGround(sc);
+  ch_Saved1 = d3_DefaultScene;
   if (b != 0)
     cm_DefenseFactor = (float)gm_BuildingSkill(b, 6, 1) + 1.4f;
   else

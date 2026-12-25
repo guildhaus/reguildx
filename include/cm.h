@@ -519,7 +519,6 @@ extern signed char ai_MissionMode;  /* 0x624580 */
 extern unsigned char ai_NumPlayers; /* 0x62489c */
 extern int
     ai_MissionPartner; /* 0x6248a0, the netId of the other player in a network mission (-1 none; set by message 8, cleared by 10) */
-extern struct D3SCENE *ch_Saved0; /* 0x631084 */
 extern struct D3FLMAP
     *d3_Terrain;             /* 0x633738, d3_fl.c: the current terrain map */
 extern int ai_TradeMsgCount; /* 0x6f046c */

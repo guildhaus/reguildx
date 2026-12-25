@@ -1513,6 +1513,18 @@ void ch_SaveGround(struct D3SM *hmap) {
     for (j = 0; j < h->size; j++)
       buf[h->size * j + i] = h->entries[h->size * j + i].type;
 }
+/* the port's: the town's ground types as its height map was last built (f3init.c init_PrepareTownScene, cm.c
+   CMSYS_REBUILD_HMAP), which ch_RestoreGround writes back after each path search. The original saved them again
+   whenever the shown scene changed (ch_Update): a machine that showed an interior, a cutscene or a fight took the
+   town's map as it then stood, the others kept their older save (the one taken while the town loads comes before
+   init_PrepareTownScene's build), and their restores wrote the older ground into the town's map, so the walks
+   parted */
+void ch_SaveTownGround(void) {
+  if (d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap) {
+    ch_SaveGround(d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap);
+    ch_Saved0 = &d3_Scenes_afa5[D3_DEFAULT_SCENE];
+  }
+}
 /* 0x404ed0, writes the saved ground types of the changed rectangle back into the height map */
 
 void ch_RestoreGround(struct D3SM *hmap) {
@@ -1709,16 +1721,13 @@ int ch_Update(void) {
   ch_StepSounds = 0;
   if (!ch_Enabled)
     return 0;
-  if (ch_Saved0 != d3_DefaultScene || ch_Saved1 != d3_DefaultScene) {
-    if (d3_Scenes_afa5[0].hmap && ch_Saved0 != d3_DefaultScene) {
-      ch_SaveGround(d3_Scenes_afa5[0].hmap);
-      ch_Saved0 = d3_DefaultScene;
-    }
-    if (d3_DefaultScene && d3_CurrentScene && d3_DefaultScene->hmap &&
-        ch_Saved1 != d3_DefaultScene) {
-      ch_SaveGround(d3_DefaultScene->hmap);
-      ch_Saved1 = d3_DefaultScene;
-    }
+  /* the port's: the town's ground once after ch_Reset, then at its map's builds (ch_SaveTownGround), not at a change
+     of the shown scene */
+  if (ch_Saved0 == 0)
+    ch_SaveTownGround();
+  if (d3_DefaultScene && d3_CurrentScene && d3_DefaultScene->hmap && ch_Saved1 != d3_DefaultScene) {
+    ch_SaveGround(d3_DefaultScene->hmap);
+    ch_Saved1 = d3_DefaultScene;
   }
   ch_SortOrder();
   for (k = 0; k < ch_NOrder; k++) {

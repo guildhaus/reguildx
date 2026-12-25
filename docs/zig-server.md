@@ -208,8 +208,6 @@ Open, by the phase that resolves it:
 - **Phases 4 and 5**: decisions still sent from one machine: transport legs (`he_TransportStadtStadt`'s rand()), an
   event's characters idling (`he_CharacterBehavior`), room moves from one-machine events, `sv_IsAtDoor`,
   `watch_bind`'s choice of guards.
-- **Phase 5**: while a fight runs on one machine only, town bodies part there by small steps (`pos`: a defender's
-  own body, an event's extra created during the fight), seen only in a local experiment with a long cart fight.
 - **Phase 5**: interior walks take ticks only where the interior is loaded, so a character may re-enter the town at
   another tick on a machine that shows it (not seen so far).
 - **Phase 5**: the fight's owner draws (weapon loss, the start dialog's bribe and escort rolls); the quick way of a

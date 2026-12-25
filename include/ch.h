@@ -258,6 +258,7 @@ int ch_PlaceOnGround(CHARACTER *ch,
                                           type is 0 or 0xd); returns the ground
                                           type (0: none) */
 void ch_SaveGround(struct D3SM *hmap); /* 0x404e60 */
+void ch_SaveTownGround(void);           /* the port's: the town's built ground into ch_arGround0 (ch.c) */
 
 /* ---- 0x404360..0x405810 (worker ch2): action queue, camera presets, ground map ---- */
 struct D3OBJECT;
@@ -520,7 +521,7 @@ int ch_QueueAnim(CHARACTER *ch, char *name, int n); /* 0x4057a0 */
 
 extern int ch_StepSounds;  /* 0x631060 */
 extern int ch_Enabled;     /* 0x5f12a4 */
-extern D3SCENE *ch_Saved0; /* 0x631084, scene whose ground ch_arGround0 holds */
+extern D3SCENE *ch_Saved0; /* 0x631084, scene whose ground ch_arGround0 holds; the port's: the town once saved */
 extern D3SCENE *ch_Saved1; /* 0x631088, the same for ch_arGround1 */
 extern int ch_LastUpdate;  /* 0x5f1224 */
 

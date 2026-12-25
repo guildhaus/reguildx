@@ -127,6 +127,9 @@ The walks:
 - Random walks draw from a hash of the character's name and the tick (`ch_TickKey`, sv.c `sv_NextTickKey`).
 - A body is placed on the finest terrain mesh everywhere (`CH_GROUND_LOD`), not the camera's level of detail.
 - Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
+- A path search marks the walkers around it in the town's map and then writes the saved ground back
+  (`ch_RestoreGround`). That save is the town's map as last built (ch.c `ch_SaveTownGround`: the town's setup,
+  `CMSYS_REBUILD_HMAP`), not a save taken when the shown scene changes.
 - A walk message names its scene by a key (f3init.c `init_SceneKey` / `init_SceneSlot`), not by a slot.
 - A character's room moves by message (sv.c `sv_SendToGroup`: 0x30 and 0x2f), so every machine moves the body.
 - The cutscene's speed factor slows only bodies outside the town.
@@ -340,6 +343,11 @@ starts cutscenes; its shared decisions read only the clock and the records and g
 - The end dialog draws from the fight's generator as the last tick left it (`cm_EndRandom`); its result is sent by
   one machine. The weapon loss and the start dialog's bribe and escort rolls are still one machine's draws.
 - A fight between two computers' sides gets a computer host and is not fought, as in the original.
+- The fight scene's ground, which its path searches write back, is saved once its map is built
+  (`cm_SetupFightScene`), on every machine of the fight.
+
+**A duel** (cmscene.c `cm_RunDuel`) runs on each human duellist's machine. Its hits and healing go out from the
+host's machine alone (`cm_DuelBooksHere`), as its office loss and relations do.
 
 ## netsum and the desync check
 

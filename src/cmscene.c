@@ -2102,6 +2102,11 @@ int cm_DuelVariant(int n) {
   cm_DuelVariantPos = cm_DuelVariantPos + 1;
   return r;
 }
+/* the port's: whether this machine books the duel m's health, its host's alone, as the duel's office loss and
+   relations go (cm_RunDuel). Every human duellist's machine runs the duel (cm_UpdateParties), and each booked the
+   hits and the healing, so two human duellists took them twice */
+static int cm_DuelBooksHere(const G28REC *m) { return m->host == ai_Chars[ai_PlayerId].netId; }
+
 /* 0x4de640, the pistol shot of a duel (the action cm_DuelRound queues: a->shot.shooter shoots at a->shot.target): the hit
    chance gm_GetSkill(shooter, 3) * 0.8 (* 1.5 with the item 0x16f, * 0.66 for the fighter who lost the insult round), on a hit
    the damage 5 + (0..15) when the other won the roll round, else 15 + (0..30) (* 0.75 when the target has the item 0x2b5), added
@@ -2157,7 +2162,8 @@ void cm_DuelShotAction(CHACTION *a) {
       snd_PlayVoice(tg->id, 0, "_DUELL_INTRO_C2_AUSWAHL_SCHIESSEN_TREFFER", n);
       b = (float)(tg->f01c * 0.01 * dmg);
       tg->v024 = (int)(tg->v024 - b);
-      gm_AddHealth(tg->id, (int)-b);
+      if (cm_DuelBooksHere(cm_CurrentFight))
+        gm_AddHealth(tg->id, (int)-b);
     } else {
       if (tg->scene->actions == 0)
         ch_QueueAnim(tg->scene, "kampf/stich_ausweichen", 1);
@@ -2495,7 +2501,8 @@ void cm_RunDuel(G28REC *m) {
   if (hita == 0) {
     if (cm_DuelScore[0] != 0) {
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_JA, ca.id);
-      gm_AddHealth(ca.id, (int)(cm_DuelScore[0] * 5.0));
+      if (cm_DuelBooksHere(m))
+        gm_AddHealth(ca.id, (int)(cm_DuelScore[0] * 5.0));
       ca.v024 = (int)(ca.v024 + cm_DuelScore[0] * 5.0);
     } else
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_NICHTS, ca.id, ca.id);
@@ -2509,7 +2516,8 @@ void cm_RunDuel(G28REC *m) {
   if (hitb == 0) {
     if (cm_DuelScore[1] != 0) {
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_JA, cb.id);
-      gm_AddHealth(cb.id, (int)(cm_DuelScore[1] * 5.0));
+      if (cm_DuelBooksHere(m))
+        gm_AddHealth(cb.id, (int)(cm_DuelScore[1] * 5.0));
       cb.v024 = (int)(cb.v024 + cm_DuelScore[1] * 5.0);
     } else
       io_PrintText(TXT_DUELL_INTRO_D1_HEILEN_NICHTS, cb.id, cb.id);
