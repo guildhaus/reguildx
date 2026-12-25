@@ -153,7 +153,8 @@ pub const Pace = struct {
     paced: bool = true,
 };
 
-pub const Loss = enum { peer_closed, failed };
+/// how a connection was lost: its reads ended (SDL3_net tells a peer's close from a failure no more), or a send failed
+pub const Loss = enum { ended, failed };
 
 pub const Close = struct {
     slot: Slot,
@@ -945,7 +946,7 @@ pub const Session = struct {
 
     fn lost(s: *Session, slot: Slot, why: Loss) Allocator.Error!void {
         switch (why) {
-            .peer_closed => try s.trace("closes: the connection of id {d}, its peer closed it", .{s.conns[slot].id}),
+            .ended => try s.trace("closes: the connection of id {d}, it ended", .{s.conns[slot].id}),
             .failed => try s.trace("closes: the connection of id {d}, its socket failed", .{s.conns[slot].id}),
         }
         try s.close(slot, false);
@@ -2023,7 +2024,7 @@ test "lobby: a joined player lost without its LEAVE gets one made for it; one th
     var t = try Test.init(4);
     defer t.deinit();
     try t.lobby(3);
-    try t.s.lose(2, .peer_closed);
+    try t.s.lose(2, .ended);
     try t.step();
     try testing.expect(t.closed(2, false));
     for (0..2) |i| {
@@ -2479,7 +2480,7 @@ test "LOCKSTEP (UNPACED): a held group holds the TURN_DONE in it; a closed conne
     _ = try t.next(1, .group_begin);
     _ = try t.next(1, .group_end);
     _ = try t.nextTurn(1);
-    try t.s.lose(1, .peer_closed);
+    try t.s.lose(1, .ended);
     try t.step();
     t.drain();
     try t.send(0, sysMsg(.turn_done, 0));
@@ -2860,10 +2861,10 @@ test "a closed peer closes that connection alone, the game goes on without it" {
     t.s.paced = false;
     try t.running(3);
     try t.send(2, client(.chat));
-    try t.s.lose(2, .peer_closed);
+    try t.s.lose(2, .ended);
     try t.send(2, client(.chat));
     try t.step();
-    try testing.expect(t.traced("closes: the connection of id 3, its peer closed it"));
+    try testing.expect(t.traced("closes: the connection of id 3, it ended"));
     try testing.expect(t.closed(2, false));
     // what it sent before goes with its turn's batch, then its leave, made for it
     try t.turnDone(2);
@@ -2896,7 +2897,7 @@ test "a connection lost in the game gets its leave made, in its turn batch after
     try t.running(3);
     // the lost game's own message of the batch, and one of a game that goes on, after it by slot order
     try t.send(1, seqMsg(.chat, 10));
-    try t.s.lose(1, .peer_closed);
+    try t.s.lose(1, .ended);
     try t.send(2, seqMsg(.chat, 20));
     try t.step();
     try testing.expect(t.traced("player index 1 lost in the game: its leave is made"));
@@ -2925,7 +2926,7 @@ test "a quit's own leave is relayed and none made for its close; a lost game's l
     var quit = sysMsg(.player_left, 0x123);
     quit.idx = 7;
     try t.send(1, quit);
-    try t.s.lose(1, .peer_closed);
+    try t.s.lose(1, .ended);
     try t.step();
     for ([_]Slot{ 0, 2 }) |k| try t.send(k, sysMsg(.turn_done, 0));
     try t.step();
@@ -3067,7 +3068,7 @@ test "the desync check: a game that left is not waited for, a hash it sent befor
     try t.running(3);
     // minute 1: the third game sent its differing hash and left
     try t.send(2, hashMsg(1, 0xb));
-    try t.s.lose(2, .peer_closed);
+    try t.s.lose(2, .ended);
     try t.send(0, hashMsg(1, 0xa));
     try t.step();
     try testing.expectEqual(@as(usize, 1), t.s.hashes.pending.items.len);
@@ -3084,7 +3085,7 @@ test "the desync check: a game that left is not waited for, a hash it sent befor
     try t.send(0, hashMsg(3, 0xd));
     try t.step();
     try testing.expectEqual(@as(usize, 1), t.s.hashes.pending.items.len);
-    try t.s.lose(1, .peer_closed);
+    try t.s.lose(1, .ended);
     try t.step();
     try testing.expectEqual(@as(usize, 0), t.s.hashes.pending.items.len);
     try testing.expect(nextDesync(&t, 0) == null);

@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const win = @import("win.zig");
+const sdl = @import("sdl.zig");
 const frame = @import("frame.zig");
 const shell = @import("shell.zig");
 
@@ -25,49 +26,47 @@ comptime {
 
 const gpa = std.heap.page_allocator;
 
-const Running = struct {
-    thread: win.HANDLE,
-    quit: win.HANDLE,
-};
-
 /// the server thread of the last srv_Start; only the game's thread starts and stops it
-var running: ?Running = null;
+var running: ?*sdl.SDL_Thread = null;
+/// srv_Stop's word to the running server (shell.zig Waiter)
+var quit: std.atomic.Value(bool) = .init(false);
 
 /// include/ver.h: the host's build and game data, which a joining game's must equal
 extern fn ver_Get(build: *u64, data: *u64) callconv(.c) void;
 
-/// Starts the server for the game's record hdr. 1: started, 0: not (the game says it has no server).
+/// Starts the server for the game's record hdr. 1: started, 0: not (the game says it has no server). SDL3_net is
+/// started here and ended by srv_Stop, both on the game's thread, as net.c and udp.c start and end it: its count of
+/// starts does not keep an end on one thread from racing a start on another.
 export fn srv_Start(hdr: *const frame.NetHdr) callconv(.c) c_int {
     srv_Stop();
-    const quit = win.CreateEventW(null, 1, 0, null) orelse return 0;
+    if (!sdl.NET_Init()) return 0;
+    quit.store(false, .release);
     const options = shell.Options.parse(std.mem.span(win.GetCommandLineA()));
     var build: u64 = 0;
     var data: u64 = 0;
     ver_Get(&build, &data);
-    const server = shell.Shell.init(gpa, hdr.*, .{ .build = build, .data = data }, options, quit) catch {
-        _ = win.CloseHandle(quit);
+    const server = shell.Shell.init(gpa, hdr.*, .{ .build = build, .data = data }, options, &quit) catch {
+        sdl.NET_Quit();
         return 0;
     };
-    const thread = win.CreateThread(null, 0, serverThread, server, 0, null) orelse {
+    running = sdl.SDL_CreateThreadRuntime(serverThread, "server", server, null, null) orelse {
         server.deinit();
-        _ = win.CloseHandle(quit);
+        sdl.NET_Quit();
         return 0;
     };
-    running = .{ .thread = thread, .quit = quit };
     return 1;
 }
 
 /// Stops the server and waits until its thread has ended; nothing when none runs.
 export fn srv_Stop() callconv(.c) void {
-    const r = running orelse return;
+    const thread = running orelse return;
     running = null;
-    _ = win.SetEvent(r.quit);
-    _ = win.WaitForSingleObject(r.thread, win.INFINITE);
-    _ = win.CloseHandle(r.thread);
-    _ = win.CloseHandle(r.quit);
+    quit.store(true, .release);
+    sdl.SDL_WaitThread(thread, null);
+    sdl.NET_Quit();
 }
 
-fn serverThread(param: ?*anyopaque) callconv(.winapi) u32 {
+fn serverThread(param: ?*anyopaque) callconv(.c) c_int {
     const server: *shell.Shell = @ptrCast(@alignCast(param.?));
     server.run();
     server.deinit();

@@ -4,4 +4,5 @@
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="reguildx" version="1.0.0.0" processorArchitecture="x86"/>
   <file name="SDL3.dll"/>
+  <file name="SDL3_net.dll"/>
 </assembly>

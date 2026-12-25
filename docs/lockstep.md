@@ -16,8 +16,20 @@ game ends, the server stops, and the other games end too.
 - session.zig: the session core. It has no sockets and does not read the clock: events go in, per-connection output
   comes out. It runs the lobby, the save upload, the start flags and the ready gate, the SYNC barrier, the turns, the
   speed, the day end and its master, and it holds groups. Every rule has a unit test.
-- shell.zig: the sockets (ws2_32, non-blocking), the UDP announce, the loop and the trace
-  `nettrace-server-<pid>.log`. Its `drops:` lines are what netsim checks.
+- shell.zig: the sockets, the UDP announce, the loop and the trace `nettrace-server-<pid>.log`. Its `drops:` lines
+  are what netsim checks.
+- sdl.zig: the SDL3 and SDL3_net functions the server uses.
+
+**The transport.** The game (net.c, udp.c) and the server use SDL3_net (build.zig.zon's MinGW package; SDL3_net.dll
+ships next to SDL3.dll). The game connects with one stream socket. The server listens on the game's port, IPv4 and
+IPv6, and accepts the connections into its slots. Both write a message only while SDL3_net's own write buffer is
+empty, so a full socket holds back the queue as before. SDL3_net sets no socket options: the system's buffer sizes
+apply, and Nagle's algorithm stays on (SDL3_net has no TCP_NODELAY). The server announces its game record by UDP to
+255.255.255.255 on port 12345 (`UDP_PORT`), once per `announce_ms`; the game's search (udp.c `udp_FindServers`, the
+menu's list and a join by IP=) listens there on IPv4. The server thread is an SDL thread. Its clock is SDL_GetTicks,
+and it sleeps with SDL_DelayNS (a high-resolution timer) in slices, so that `srv_Stop` waits at most one slice.
+SDL3_net is started and ended on the game's thread only: by `net_Connect` / `net_Close`, `udp_Init` / `udp_Exit`,
+each search, and `srv_Start` / `srv_Stop`.
 - solo.zig: the in-process transport for single player (below). srv_c.zig: the exports for the game.
 
 The server keeps no game state. It orders messages and relays them: the sender's echo keeps its `idx`, the others

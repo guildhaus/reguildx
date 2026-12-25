@@ -8,9 +8,9 @@
 //! menu changes it, the run configuration's FULLSCREEN / DIRECTWINDOW argument overrides its window mode, and
 //! staging rewrites only its GfxPath (to <run dir>\Resources\). The install's server folder (its server.dll) is linked
 //! as any other and not used: the game's server is linked into the exe. Delete <run dir>/game.ini for a fresh copy,
-//! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll and the manifest of
-//! the exe's private assembly) are copied into <run dir>/reguildx/, where the exe's manifest has Windows load
-//! them from; it is not the game's own folder there (main.c main_OwnDir: no GildeGold.exe in the run directory).
+//! <run dir>/Resources/gamedata for a fresh gamedata. Files after the assets dir (SDL3.dll, SDL3_net.dll and the
+//! manifest of the exe's private assembly) are copied into <run dir>/reguildx/, where the exe's manifest has Windows
+//! load them from; it is not the game's own folder there (main.c main_OwnDir: no GildeGold.exe in the run directory).
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -57,8 +57,9 @@ pub fn main(init: std.process.Init) !void {
     var it = game.iterate();
     while (try it.next(io)) |entry| {
         switch (entry.kind) {
-            // the install's folders, linked (Resources is the run's own, below)
-            .directory => if (!std.mem.eql(u8, entry.name, "Resources") and !exists(io, run, entry.name)) {
+            // the install's folders, linked (Resources and the assembly are the run's own, below): a release unzipped
+            // into the install has a reguildx folder, which staging would otherwise write into
+            .directory => if (!runsOwn(entry.name) and !exists(io, run, entry.name)) {
                 const target = try std.fs.path.join(arena, &.{ game_path, entry.name });
                 const link = try std.fs.path.join(arena, &.{ run_path, entry.name });
                 try linkDir(arena, io, target, link);
@@ -291,6 +292,10 @@ fn copyIfDifferent(arena: Allocator, io: Io, src_path: []const u8, dest_dir: Dir
     else |_|
         false;
     if (!same) try Dir.copyFile(cwd, src_path, dest_dir, dest_name, io, .{});
+}
+
+fn runsOwn(folder: []const u8) bool {
+    return std.mem.eql(u8, folder, "Resources") or std.mem.eql(u8, folder, assembly_dir);
 }
 
 fn fatal(comptime fmt: []const u8, args: anytype) noreturn {

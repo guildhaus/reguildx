@@ -4,10 +4,12 @@
    TCP connection to the game server over WinSock: non-blocking connect, packet receive/send state
    machine, per packet type statistics. Extent in GildeGold.exe: 0x424510..0x424f30.
    Functions are kept in their original order. Names are ours.
+   The port's: the connection is SDL3_net's stream socket (net_Conn_rec.s holds it, the exe is 32-bit).
    @named_by leaked
    @boundary plausible */
 #include <stdio.h>
-#include <winsock2.h>
+#include <stdint.h>
+#include <SDL3_net/SDL_net.h>
 #include "err.h"
 #include "net.h"
 #include "cm.h"
@@ -19,115 +21,12 @@
 
 extern NETCONN net_Conn_rec;
 
-/* 0x424510, logs the Winsock error err as a fatal error (err_Log level 1) with the error's English explanation, or "Unknown winsock error <n>" for a code the switch does not know */
-void net_Error(int err) {
-  char buf[256];
+static NET_StreamSocket *net_Stream(void) { return (NET_StreamSocket *)(uintptr_t)net_Conn_rec.s; }
 
-  switch (err) {
-  case WSANOTINITIALISED:
-    /* clang-format off */
-#line 49
-    err_Log(__FILE__, __LINE__, "WSANOTINITIALISED", 1);
-    /* clang-format on */
-    break;
-  case WSAENETDOWN:
-    /* clang-format off */
-#line 51
-    err_Log(__FILE__, __LINE__, "WSAENETDOWN: The network subsystem has failed!", 1);
-    /* clang-format on */
-    break;
-  case WSAEFAULT:
-    /* clang-format off */
-#line 53
-    err_Log(__FILE__, __LINE__, "WSAEFAULT: The buf parameter is not completely contained in a valid part of the user address space", 1);
-    /* clang-format on */
-    break;
-  case WSAENOTCONN:
-    /* clang-format off */
-#line 55
-    err_Log(__FILE__, __LINE__, "WSAENOTCONN: The socket is not connected.", 1);
-    /* clang-format on */
-    break;
-  case WSAEINTR:
-    /* clang-format off */
-#line 57
-    err_Log(__FILE__, __LINE__, "WSAEINTR: The (blocking) call was canceled through WSACancelBlockingCall.", 1);
-    /* clang-format on */
-    break;
-  case WSAEINPROGRESS:
-    /* clang-format off */
-#line 59
-    err_Log(__FILE__, __LINE__, "WSAEINPROGRESS: A blocking Windows Sockets 1.1 call is in progress, or the service provider is still processing a callback function.", 1);
-    /* clang-format on */
-    break;
-  case WSAENETRESET:
-    /* clang-format off */
-#line 61
-    err_Log(__FILE__, __LINE__, "WSAENETRESET: The connection has been broken due to the keep-alive activity detecting a failure while the operation was in progress.", 1);
-    /* clang-format on */
-    break;
-  case WSAENOTSOCK:
-    /* clang-format off */
-#line 63
-    err_Log(__FILE__, __LINE__, "WSAENOTSOCK: The descriptor is not a socket.", 1);
-    /* clang-format on */
-    break;
-  case WSAEOPNOTSUPP:
-    /* clang-format off */
-#line 65
-    err_Log(__FILE__, __LINE__, "WSAEOPNOTSUPP: MSG_OOB was specified, but the socket is not stream-style such as type SOCK_STREAM, OOB data is not supported in the communication domain associated with this socket, or the socket is unidirectional and supports only send operations.", 1);
-    /* clang-format on */
-    break;
-  case WSAESHUTDOWN:
-    /* clang-format off */
-#line 67
-    err_Log(__FILE__, __LINE__, "WSAESHUTDOWN: The socket has been shut down; it is not possible to receive on a socket after shutdown has been invoked with how set to SD_RECEIVE or SD_BOTH.", 1);
-    /* clang-format on */
-    break;
-  case WSAEWOULDBLOCK:
-    /* clang-format off */
-#line 69
-    err_Log(__FILE__, __LINE__, "WSAEWOULDBLOCK: The socket is marked as nonblocking and the receive operation would block.", 1);
-    /* clang-format on */
-    break;
-  case WSAEMSGSIZE:
-    /* clang-format off */
-#line 71
-    err_Log(__FILE__, __LINE__, "WSAEMSGSIZE: The message was too large to fit into the specified buffer and was truncated.", 1);
-    /* clang-format on */
-    break;
-  case WSAEINVAL:
-    /* clang-format off */
-#line 73
-    err_Log(__FILE__, __LINE__, "WSAEINVAL: The socket has not been bound with bind, or an unknown flag was specified, or MSG_OOB was specified for a socket with SO_OOBINLINE enabled or (for byte stream sockets only) len was zero or negative.", 1);
-    /* clang-format on */
-    break;
-  case WSAECONNABORTED:
-    /* clang-format off */
-#line 75
-    err_Log(__FILE__, __LINE__, "WSAECONNABORTED: The virtual circuit was terminated due to a time-out or other failure. The application should close the socket as it is no longer usable.", 1);
-    /* clang-format on */
-    break;
-  case WSAETIMEDOUT:
-    /* clang-format off */
-#line 77
-    err_Log(__FILE__, __LINE__, "WSAETIMEDOUT: The connection has been dropped because of a network failure or because the peer system failed to respond.", 1);
-    /* clang-format on */
-    break;
-  case WSAECONNRESET:
-    /* clang-format off */
-#line 79
-    err_Log(__FILE__, __LINE__, "WSAECONNRESET: The virtual circuit was reset by the remote side executing a hard or abortive close. The application should close the socket as it is no longer usable. On a UPD-datagram socket this error would indicate that a previous send operation resulted in an ICMP >Port Unreachable< message.", 1);
-    /* clang-format on */
-    break;
-  default:
-    sprintf(buf, "Unknown winsock error %u!!!", err);
-    /* clang-format off */
-#line 81
-    err_Log(__FILE__, __LINE__, buf, 1);
-    /* clang-format on */
-    break;
-  }
+/* 0x424510, logs the network error as a fatal error (err_Log level 1). The port's: SDL3_net's text of the last error
+   (SDL_GetError), where the original explained the Winsock code it was given */
+void net_Error(void) {
+  err_Log(__FILE__, __LINE__, (char *)SDL_GetError(), 1);
 }
 /* 0x4247e0, clears the network statistics: the per-packet-type table net_Stats and the received / sent packet and byte totals */
 
@@ -192,19 +91,16 @@ void net_PrintStats(void) {
   net_LogStats();
 #endif
 }
-/* 0x424990, opens a nonblocking TCP connection to host:port: clears the stats and the connection, WSAStartup, a socket with the buffer options and nonblocking mode, the address from the IP literal or gethostbyname, connect (WSAEWOULDBLOCK accepted), then waits up to 16 * 0.5 s for the socket to become writable; stores the connection and returns the socket on success, else INVALID_SOCKET (fail: shutdown, closesocket; cleanup: WSACleanup) */
+/* 0x424990, opens a TCP connection to host:port: clears the stats and the connection, starts the network library,
+   resolves host (an IP literal or a name), connects and waits up to NET_CONNECT_MS for the connection; stores the
+   connection and returns it on success, else INVALID_SOCKET. The port's: on SDL3_net, which sets no socket options
+   (the original's buffer sizes and the port's TCP_NODELAY are gone) */
+#define NET_CONNECT_MS 8000 /* the original's 16 waits of 0.5 s for the socket to become writable */
+#define NET_RESOLVE_MS -1   /* no end, as gethostbyname's wait had none of its own */
 
-SOCKET net_Connect(char *host, int port) {
-  u_long opt;
-  int len;
-  struct timeval tv;
-  struct sockaddr_in addr;
-  char buf[128];
-  fd_set fds;
-  WSADATA wsa;
-  SOCKET s;
-  struct hostent *he;
-  int i, r;
+unsigned int net_Connect(char *host, int port) {
+  NET_Address *addr;
+  NET_StreamSocket *s;
 
   net_ClearStats();
   net_Conn_rec.s = INVALID_SOCKET;
@@ -220,75 +116,35 @@ SOCKET net_Connect(char *host, int port) {
     return net_Conn_rec.s = netrec_Connect();
 #endif
 
-  WSAStartup(MAKEWORD(2, 0), &wsa);
-  net_WSAStarted = 1;
-  s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-  if (s == INVALID_SOCKET)
-    goto cleanup;
-  opt = 1;
-  if (setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (char *)&opt, sizeof(opt)) == SOCKET_ERROR)
-    goto fail;
-  opt = 1;
-  if (setsockopt(s, SOL_SOCKET, SO_DONTLINGER, (char *)&opt, sizeof(opt)) == SOCKET_ERROR)
-    goto fail;
-  opt = 0x40000;
-  if (setsockopt(s, SOL_SOCKET, SO_RCVBUF, (char *)&opt, sizeof(opt)) == SOCKET_ERROR)
-    goto fail;
-  opt = 0x20000;
-  if (setsockopt(s, SOL_SOCKET, SO_SNDBUF, (char *)&opt, sizeof(opt)) == SOCKET_ERROR)
-    goto fail;
-  /* the port's: the messages are small and sent one by one, so Nagle's algorithm held each back until the one
-     before was acknowledged */
-  opt = 1;
-  if (setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (char *)&opt, sizeof(opt)) == SOCKET_ERROR)
-    goto fail;
-  opt = 1;
-  if (ioctlsocket(s, FIONBIO, &opt) == SOCKET_ERROR)
-    goto fail;
-
-  addr.sin_family = AF_INET;
-  addr.sin_addr.s_addr = inet_addr(host);
-  if (addr.sin_addr.s_addr == INADDR_NONE) {
-    he = gethostbyname(host);
-    if (he == NULL)
-      goto fail;
-    memcpy(&addr.sin_addr, he->h_addr_list[0], sizeof(addr.sin_addr));
+  if (!net_WSAStarted) {
+    if (!NET_Init()) {
+      net_Error();
+      return INVALID_SOCKET;
+    }
+    net_WSAStarted = 1;
   }
-  addr.sin_port = htons(port);
-  if (connect(s, (struct sockaddr *)&addr, sizeof(addr)) != 0 &&
-      WSAGetLastError() != WSAEWOULDBLOCK) {
-    net_Error(WSAGetLastError());
+  addr = NET_ResolveHostname(host);
+  if (addr == NULL || NET_WaitUntilResolved(addr, NET_RESOLVE_MS) != NET_SUCCESS) {
+    net_Error();
     goto fail;
   }
-  tv.tv_sec = 0;
-  tv.tv_usec = 500000;
-  i = 0;
-  do {
-    fds.fd_array[0] = s;
-    fds.fd_count = 1;
-    r = select(1, NULL, &fds, NULL, &tv);
-    if (r == SOCKET_ERROR)
-      break;
-    if (r == 0)
-      continue;
-    len = 4;
-    if (getsockopt(s, SOL_SOCKET, SO_SNDBUF, (char *)&opt, &len) !=
-        SOCKET_ERROR)
-      sprintf(buf, "getsockopt SO_SNDBUF: %d", opt);
-    len = 4;
-    if (getsockopt(s, SOL_SOCKET, SO_RCVBUF, (char *)&opt, &len) !=
-        SOCKET_ERROR)
-      sprintf(buf, "getsockopt SO_RCVBUF: %d", opt);
-    net_Conn_rec.s = s;
-    return s;
-  } while (++i < 16);
-  net_Error(WSAGetLastError());
+  s = NET_CreateClient(addr, (Uint16)port, 0);
+  if (s == NULL) {
+    net_Error();
+    goto fail;
+  }
+  if (NET_WaitUntilConnected(s, NET_CONNECT_MS) != NET_SUCCESS) {
+    net_Error();
+    NET_DestroyStreamSocket(s);
+    goto fail;
+  }
+  NET_UnrefAddress(addr);
+  net_Conn_rec.s = (unsigned int)(uintptr_t)s;
+  return net_Conn_rec.s;
 fail:
-  shutdown(s, SD_BOTH);
-  closesocket(s);
-cleanup:
+  NET_UnrefAddress(addr);
   net_WSAStarted = 0;
-  WSACleanup();
+  NET_Quit();
   return INVALID_SOCKET;
 }
 #ifdef REGUILD_TARGET_tl
@@ -307,7 +163,8 @@ unsigned int net_ConnectSolo(void) {
   return net_Conn_rec.s;
 }
 #endif
-/* 0x424c30, closes the connection if one is open (shutdown both directions, closesocket) and marks it closed; then WSACleanup clears net_WSAStarted */
+/* 0x424c30, closes the connection if one is open and marks it closed; then ends the network library net_Connect
+   started (net_WSAStarted) */
 
 void net_Close(void) {
   if (net_Conn_rec.s != INVALID_SOCKET) {
@@ -320,20 +177,20 @@ void net_Close(void) {
       return;
     }
 #endif
-    shutdown(net_Conn_rec.s, SD_BOTH);
-    closesocket(net_Conn_rec.s);
+#ifdef REGUILD_TARGET_tl
+    if (!netrec_Replaying()) /* a replay's connection is the recording */
+#endif
+      NET_DestroyStreamSocket(net_Stream());
     net_Conn_rec.s = INVALID_SOCKET;
     net_Conn_rec.closed = 1;
   }
-  WSACleanup();
-  net_WSAStarted = 0;
+  if (net_WSAStarted) {
+    net_WSAStarted = 0;
+    NET_Quit();
+  }
 }
-#define NET_MS_PER_S 1000
-#define NET_US_PER_MS 1000
-
 int net_WaitReadable(unsigned int ms) {
-  fd_set fds;
-  struct timeval tv;
+  void *s;
 
   if (net_Conn_rec.s == INVALID_SOCKET)
     return 1;
@@ -341,13 +198,13 @@ int net_WaitReadable(unsigned int ms) {
   if (net_Conn_rec.s == NET_SOLO_SOCKET)
     return srv_SoloWait(ms);
 #endif
-  FD_ZERO(&fds);
-  FD_SET(net_Conn_rec.s, &fds);
-  tv.tv_sec = ms / NET_MS_PER_S;
-  tv.tv_usec = ms % NET_MS_PER_S * NET_US_PER_MS;
-  return select(1, &fds, NULL, NULL, &tv) != 0;
+  s = net_Stream();
+  return NET_WaitUntilInputAvailable(&s, 1, (Sint32)ms) != 0;
 }
-/* 0x424c80, reads the current packet from the connection (first the 3-byte header in pieces, then the rest), counts it, checks the sequence (a gap logs "Lost a Command" and resyncs net_SequenceVar; the last sent Sync's count cm_LastSyncCount is tolerated) and hands the packet to net_Count; returns 1 when the connection is lost (EOF / error with Close), else 0 */
+/* 0x424c80, reads the current packet from the connection (first the 3-byte header in pieces, then the rest), counts
+   it, checks the sequence (a gap logs "Lost a Command" and resyncs net_SequenceVar; the last sent Sync's count
+   cm_LastSyncCount is tolerated) and hands the packet to net_Count; returns 1 when the connection is lost (its end or
+   an error, logged, with Close), else 0 */
 
 int net_Recv(void) {
   char buf[256];
@@ -378,30 +235,23 @@ int net_Recv(void) {
   }
 #endif
   if (net_Conn_rec.rxlen < NET_HEADLEN) {
-    n = recv(net_Conn_rec.s, (char *)net_Conn_rec.rx + net_Conn_rec.rxlen,
-             NET_HEADLEN - net_Conn_rec.rxlen, 0);
-    if (n == 0)
-      goto lost;
-    if (n == SOCKET_ERROR)
+    n = NET_ReadFromStreamSocket(net_Stream(), (char *)net_Conn_rec.rx + net_Conn_rec.rxlen,
+                                 NET_HEADLEN - net_Conn_rec.rxlen);
+    if (n < 0)
       goto error;
     net_RecvBytes += n;
     net_Conn_rec.rxlen += n;
     if (net_Conn_rec.rxlen < NET_HEADLEN)
       return 0;
   }
-  n = recv(net_Conn_rec.s, (char *)net_Conn_rec.rx + net_Conn_rec.rxlen,
-           net_Conn_rec.rx->len - net_Conn_rec.rxlen, 0);
-  if (n == 0) {
-    net_Close();
-    return 1;
-  }
-  if (n == SOCKET_ERROR) {
+  n = NET_ReadFromStreamSocket(net_Stream(), (char *)net_Conn_rec.rx + net_Conn_rec.rxlen,
+                               net_Conn_rec.rx->len - net_Conn_rec.rxlen);
+  if (n < 0) {
   error:
-    n = WSAGetLastError();
-    if (n == WSAEWOULDBLOCK)
-      return 0;
-    net_Error(n);
+    net_Error();
+#ifdef REGUILD_TARGET_tl
   lost:
+#endif
     net_Close();
   ret1:
     return 1;
@@ -467,32 +317,28 @@ int net_Send(void) {
     return 0;
   }
 #endif
-  {
-    n = send(net_Conn_rec.s, (char *)net_Conn_rec.tx + net_Conn_rec.txlen,
-             net_Conn_rec.tx->len - net_Conn_rec.txlen, 0);
-    if (n == SOCKET_ERROR) {
-      n = WSAGetLastError();
-      if (n != WSAEWOULDBLOCK) {
-        net_Error(n);
-        net_Close();
-        return 1;
-      }
-    } else {
-      net_Conn_rec.txlen += n;
-      net_SentBytes += n;
-      if (net_Conn_rec.txlen == net_Conn_rec.tx->len) {
-        net_Count(net_Conn_rec.tx, net_Conn_rec.txlen, 0);
-        net_Conn_rec.tx = NULL;
-        net_Conn_rec.txlen = 0;
-      }
-    }
+  /* SDL3_net takes every write and keeps what the socket does not take in a buffer of its own; written only while
+     that is empty, a packet waits here as the original's waited for a full socket, and cm's send ring fills as it
+     did */
+  n = NET_GetStreamSocketPendingWrites(net_Stream());
+  if (n > 0)
+    return 0;
+  if (n < 0 || !NET_WriteToStreamSocket(net_Stream(), (char *)net_Conn_rec.tx + net_Conn_rec.txlen,
+                                        net_Conn_rec.tx->len - net_Conn_rec.txlen)) {
+    net_Error();
+    net_Close();
+    return 1;
   }
+  net_SentBytes += net_Conn_rec.tx->len - net_Conn_rec.txlen;
+  net_Count(net_Conn_rec.tx, net_Conn_rec.tx->len, 0);
+  net_Conn_rec.tx = NULL;
+  net_Conn_rec.txlen = 0;
   return 0;
 }
 
 extern int net_SequenceVar;
 extern NETSTAT net_Stats[NET_TYPES];
-int net_WSAStarted = 0; /* 0x633160, server:0x10031234 */
+int net_WSAStarted = 0; /* 0x633160, server:0x10031234; the port's: net_Connect started SDL3_net (NET_Init) */
 int net_UnreadBss[4] = {
     0}; /* 0x633164, server:0x10031238, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 unsigned int net_RecvBytes = 0;   /* 0x633174, server:0x10031248 */

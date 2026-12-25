@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const win = @import("win.zig");
+const sdl = @import("sdl.zig");
 const frame = @import("frame.zig");
 const session = @import("session.zig");
 const shell = @import("shell.zig");
@@ -17,14 +18,11 @@ const gpa = std.heap.page_allocator;
 
 /// the connection: single player's only one, the host's slot
 const slot: session.Slot = 0;
-/// a waitable timer's due time counts 100 ns, negative for a relative one
-const timer_units_per_ms = 10_000;
 
 const Transport = struct {
     core: session.Session,
     clock: shell.Clock,
     trace: shell.Trace,
-    timer: ?win.HANDLE,
     /// the core closed the connection or ended: the game's next send or receive finds it lost
     lost: bool = false,
 
@@ -44,12 +42,9 @@ const Transport = struct {
         t.core.clearOutput();
     }
 
-    /// Sleeps ms on the high-resolution timer, as the server's loop does (shell.zig Waiter)
-    fn sleep(t: *const Transport, ms: u32) void {
-        const timer = t.timer orelse return win.Sleep(ms);
-        const due: i64 = -@as(i64, ms) * timer_units_per_ms;
-        if (win.SetWaitableTimer(timer, &due, 0, null, null, 0) == 0) return win.Sleep(ms);
-        _ = win.WaitForSingleObject(timer, win.INFINITE);
+    /// Sleeps ms on SDL's high-resolution timer, as the server's loop does (shell.zig Waiter)
+    fn sleep(_: *const Transport, ms: u32) void {
+        sdl.SDL_DelayNS(@as(u64, ms) * sdl.SDL_NS_PER_MS);
     }
 };
 
@@ -68,13 +63,10 @@ export fn srv_SoloOpen() callconv(.c) c_int {
         return 0;
     };
     core.game_flags = options.gameFlags();
-    const high_res = win.CREATE_WAITABLE_TIMER_HIGH_RESOLUTION;
     t.* = .{
         .core = core,
         .clock = clock,
         .trace = .open(options.trace, clock.now(), "solo"),
-        .timer = win.CreateWaitableTimerExW(null, null, high_res, win.TIMER_ALL_ACCESS) orelse
-            win.CreateWaitableTimerExW(null, null, 0, win.TIMER_ALL_ACCESS),
     };
     t.trace.write(t.core.out.trace.items, clock.now());
     t.core.clearOutput();
@@ -90,7 +82,6 @@ export fn srv_SoloClose() callconv(.c) void {
     current = null;
     t.core.deinit();
     t.trace.close();
-    if (t.timer) |h| _ = win.CloseHandle(h);
     gpa.destroy(t);
 }
 

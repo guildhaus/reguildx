@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- reguildx.exe's: SDL3.dll comes from the private assembly in the reguildx folder next to the exe
+<!-- reguildx.exe's: SDL3.dll and SDL3_net.dll come from the private assembly in the reguildx folder next to the exe
      (res/reguildx.manifest), so that the install's own folder gets no file but reguildx.exe -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <dependency>

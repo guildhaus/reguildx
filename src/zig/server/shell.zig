@@ -1,6 +1,6 @@
-//! The server's shell (docs/lockstep.md, the server): the sockets, the clock, the waits and the trace file around the
-//! session core (session.zig), on the server thread srv_c.zig starts. One iteration, in the order session.zig's doc
-//! gives:
+//! The server's shell (docs/lockstep.md, the server): the sockets (SDL3_net), the clock and the waits (SDL3) and the
+//! trace file around the session core (session.zig), on the server thread srv_c.zig starts. One iteration, in the
+//! order session.zig's doc gives:
 //!
 //!   accept     while the core gives a slot (only its lobby does), a waiting connection into it (srv_Accept)
 //!   read       each connection's bytes as they come, cut into messages by frame.Framer; a whole message to the
@@ -9,15 +9,18 @@
 //!   closes     a flushed one's queue sent first (a refusal, the leaver's own LEAVE), then the socket closed
 //!   announce   the core's record broadcast on UDP_PORT (the C server's udp_Announce)
 //!   trace      the core's lines to nettrace-server-<pid>.log
-//!   send       each queue's messages as the socket takes them, a partial send continued in the next iteration
+//!   send       each queue's messages while the socket takes them, the rest in a later iteration
 //!   stop       on the core's end, or on srv_Stop's
 //!   sleep      the core's sleep, which srv_Stop cuts short
 //!
 //! Where it differs from the C's transport (decision 3): a failing connection is a loss of that connection, not the
-//! server's end; a listener that cannot open makes srv_Start fail, where the C's server ran on without one.
+//! server's end; a listener that cannot open makes srv_Start fail, where the C's server ran on without one. On
+//! SDL3_net, the listener takes IPv6 connections too, and the sockets keep the system's buffer sizes and Nagle's
+//! algorithm (SDL3_net sets no socket options; the C's set TCP_NODELAY and the buffers).
 
 const std = @import("std");
 const win = @import("win.zig");
+const sdl = @import("sdl.zig");
 const frame = @import("frame.zig");
 const session = @import("session.zig");
 
@@ -29,16 +32,14 @@ const Slot = session.Slot;
 
 /// udp_types.h UDP_PORT: where the games look for a server's announcement
 pub const udp_port = 12345;
-/// srv_Open's listen backlog
-const backlog = 5;
-/// srv_Open's buffers of the listener, srv_Accept's of a connection
-const listener_buffer = 0x20000;
-const conn_buffer = 0x10000;
+/// udp.c's UDP_BROADCAST: the limited broadcast as the C's udp_Announce sent it, on one interface. SDL3_net's own
+/// broadcast goes to every interface (the loopback's too) and as IPv6 multicast, so that a game on this PC would find
+/// the server once per interface.
+const broadcast_ip = "255.255.255.255";
 /// how long a flushed close may wait for its socket to take the queue (a refusal, a LEAVE: one or two messages)
 const flush_timeout_ms = 1000;
-const ms_per_s = 1000;
-/// a waitable timer's due time counts 100 ns, negative for a relative one
-const timer_units_per_ms = 10_000;
+/// the longest sleep between two looks at srv_Stop's flag: how long srv_Stop may wait for the loop to see it
+const stop_check_ms = 20;
 
 /// The port's switches on the game's command line, as the C server read them (srv_TimeScale,
 /// srv_VTrace): the whole line upper-cased, searched anywhere.
@@ -93,55 +94,34 @@ pub const Options = struct {
 /// 1 ms resolution matters: at TIMESCALE 10 a minute is 77 ms and the loop sleeps 1 ms, where GetTickCount's own
 /// 15.6 ms steps would make the minutes uneven.
 pub const Clock = struct {
-    freq: u64,
-
     pub fn init() Clock {
-        var f: i64 = 0;
-        _ = win.QueryPerformanceFrequency(&f);
-        return .{ .freq = @intCast(@max(f, 1)) };
+        return .{};
     }
 
-    pub fn now(c: Clock) u64 {
-        var t: i64 = 0;
-        _ = win.QueryPerformanceCounter(&t);
-        const ticks: u64 = @intCast(@max(t, 0));
-        return ticks / c.freq * ms_per_s + ticks % c.freq * ms_per_s / c.freq;
+    pub fn now(_: Clock) u64 {
+        return sdl.SDL_GetTicks();
     }
 };
 
-/// The sleeps: a high-resolution waitable timer as SDL_Delay's (the C's Sleep, include/sdl3_time.h), waited for
-/// together with srv_Stop's event, so that srv_Stop does not wait out a sleep.
+/// The sleeps: SDL_DelayNS, a high-resolution waitable timer as the C's Sleep (SDL_Delay, include/sdl3_time.h), in
+/// slices of at most stop_check_ms, after each of which srv_Stop's flag is read, so that srv_Stop does not wait out
+/// a long sleep (the start's pause). The end is the clock's: the slices add no overshoot of their own.
 const Waiter = struct {
-    quit: win.HANDLE,
-    timer: ?win.HANDLE,
-
-    fn init(quit: win.HANDLE) Waiter {
-        const high_res = win.CREATE_WAITABLE_TIMER_HIGH_RESOLUTION;
-        const timer = win.CreateWaitableTimerExW(null, null, high_res, win.TIMER_ALL_ACCESS) orelse
-            win.CreateWaitableTimerExW(null, null, 0, win.TIMER_ALL_ACCESS);
-        return .{ .quit = quit, .timer = timer };
-    }
-
-    fn deinit(w: *Waiter) void {
-        if (w.timer) |t| _ = win.CloseHandle(t);
-    }
+    quit: *const std.atomic.Value(bool),
 
     fn quitting(w: *const Waiter) bool {
-        return win.WaitForSingleObject(w.quit, 0) == win.WAIT_OBJECT_0;
+        return w.quit.load(.acquire);
     }
 
-    /// Sleeps ms (0: gives up the time slice, as Sleep(0)); false: srv_Stop asked to stop.
+    /// Sleeps ms (0: one SDL_DelayNS(0), where the C's Sleep(0) gave up the time slice); false: srv_Stop asked to
+    /// stop.
     fn sleep(w: *const Waiter, ms: u32) bool {
-        if (ms == 0) {
-            win.Sleep(0);
-            return !w.quitting();
+        const end = sdl.SDL_GetTicksNS() + @as(u64, ms) * sdl.SDL_NS_PER_MS;
+        while (true) {
+            sdl.SDL_DelayNS(@min(end -| sdl.SDL_GetTicksNS(), stop_check_ms * sdl.SDL_NS_PER_MS));
+            if (w.quitting()) return false;
+            if (sdl.SDL_GetTicksNS() >= end) return true;
         }
-        const t = w.timer orelse return win.WaitForSingleObject(w.quit, ms) != win.WAIT_OBJECT_0;
-        const due: i64 = -@as(i64, ms) * timer_units_per_ms;
-        if (win.SetWaitableTimer(t, &due, 0, null, null, 0) == 0)
-            return win.WaitForSingleObject(w.quit, ms) != win.WAIT_OBJECT_0;
-        const handles = [_]win.HANDLE{ w.quit, t };
-        return win.WaitForMultipleObjects(handles.len, &handles, 0, win.INFINITE) != win.WAIT_OBJECT_0;
     }
 };
 
@@ -195,17 +175,13 @@ pub const Trace = struct {
 };
 
 const Conn = struct {
-    sock: win.SOCKET = win.INVALID_SOCKET,
+    sock: ?*sdl.NET_StreamSocket = null,
     rx: frame.Framer = .{},
-    tx: Msg = .zero,
-    /// bytes of tx sent; tx_size 0: none in flight
-    tx_sent: u16 = 0,
-    tx_size: u16 = 0,
     /// a loss went to the core: nothing more is read or sent until it closes the slot
     lost: bool = false,
 };
 
-pub const Error = error{ WinsockFailed, ListenFailed } || Allocator.Error;
+pub const Error = error{ListenFailed} || Allocator.Error;
 
 pub const Shell = struct {
     gpa: Allocator,
@@ -213,13 +189,23 @@ pub const Shell = struct {
     clock: Clock,
     waiter: Waiter,
     trace: Trace,
-    listener: win.SOCKET,
+    listener: *sdl.NET_Server,
+    /// the announcements' socket and address; without them the server is not announced, as the C's was not when
+    /// its socket failed
+    announcer: ?*sdl.NET_DatagramSocket,
+    broadcast: ?*sdl.NET_Address,
     conns: [session.conn_count + 1]Conn = @splat(.{}),
 
-    /// The C server's srv_Start / srv_Open: Winsock, the listener on the game's port (decision 4: NETHDR.port), the
-    /// core. The listener is opened here, on the game's thread, so that srv_Start fails when it cannot be, and the
-    /// host's connection, made right after, finds it open.
-    pub fn init(gpa: Allocator, hdr: NetHdr, version: frame.Version, options: Options, quit: win.HANDLE) Error!*Shell {
+    /// The C server's srv_Start / srv_Open: the listener on the game's port (decision 4: NETHDR.port), the core,
+    /// the announcements' socket. The listener is opened here, on the game's thread, so that srv_Start fails when it
+    /// cannot be, and the host's connection, made right after, finds it open. SDL3_net runs (srv_c.zig NET_Init).
+    pub fn init(
+        gpa: Allocator,
+        hdr: NetHdr,
+        version: frame.Version,
+        options: Options,
+        quit: *const std.atomic.Value(bool),
+    ) Error!*Shell {
         const s = try gpa.create(Shell);
         errdefer gpa.destroy(s);
         const clock = Clock.init();
@@ -234,14 +220,8 @@ pub const Shell = struct {
         core.game_flags = options.gameFlags();
         trace.write(core.out.trace.items, clock.now());
         core.clearOutput();
-        var wsa: win.WSADATA = undefined;
-        if (win.WSAStartup(win.winsock_version, &wsa) != 0) {
-            trace.write("fails: Winsock does not start\n", clock.now());
-            return error.WinsockFailed;
-        }
-        errdefer _ = win.WSACleanup();
         const port: u16 = @bitCast(hdr.port);
-        const listener = openListener(port) orelse {
+        const listener = sdl.NET_CreateServer(null, port, sdl.no_properties) orelse {
             var line: [64]u8 = undefined;
             const text = std.fmt.bufPrint(&line, "fails: cannot listen on port {d}\n", .{port}) catch unreachable;
             trace.write(text, clock.now());
@@ -251,31 +231,29 @@ pub const Shell = struct {
             .gpa = gpa,
             .core = core,
             .clock = clock,
-            .waiter = .init(quit),
+            .waiter = .{ .quit = quit },
             .trace = trace,
             .listener = listener,
+            .announcer = openAnnouncer(),
+            .broadcast = sdl.resolve(broadcast_ip),
         };
         return s;
     }
 
-    /// srv_Shutdown: every connection and the listener closed, Winsock and the trace ended.
+    /// srv_Shutdown: every connection, the listener and the announcements' socket closed, the trace ended.
     pub fn deinit(s: *Shell) void {
-        for (&s.conns) |*c| if (c.sock != win.INVALID_SOCKET) {
-            _ = win.shutdown(c.sock, win.SD_BOTH);
-            _ = win.closesocket(c.sock);
-        };
-        _ = win.shutdown(s.listener, win.SD_BOTH);
-        _ = win.closesocket(s.listener);
-        _ = win.WSACleanup();
+        for (&s.conns) |*c| sdl.NET_DestroyStreamSocket(c.sock);
+        sdl.NET_DestroyServer(s.listener);
+        sdl.NET_DestroyDatagramSocket(s.announcer);
+        sdl.NET_UnrefAddress(s.broadcast);
         s.core.deinit();
-        s.waiter.deinit();
         s.trace.close();
         s.gpa.destroy(s);
     }
 
-    /// The server's loop until the core ends or srv_Stop's event is set.
+    /// The server's loop until the core ends or srv_Stop sets its flag.
     pub fn run(s: *Shell) void {
-        _ = win.SetThreadPriority(win.GetCurrentThread(), win.THREAD_PRIORITY_HIGHEST);
+        _ = sdl.SDL_SetCurrentThreadPriority(.high);
         while (!s.waiter.quitting()) {
             const stop = s.iteration() catch blk: {
                 s.trace.write("fails: no memory, shuts down\n", s.clock.now());
@@ -295,7 +273,7 @@ pub const Shell = struct {
         const now = s.clock.now();
         try s.core.step(now);
         for (s.core.out.closes.items) |c| s.close(c.slot, c.flush);
-        if (s.core.out.announce) |h| announce(&h);
+        if (s.core.out.announce) |h| s.announce(&h);
         s.trace.write(s.core.out.trace.items, now);
         try s.sendAll();
         return s.core.out.stop;
@@ -303,17 +281,10 @@ pub const Shell = struct {
 
     fn acceptAll(s: *Shell) void {
         while (s.core.acceptSlot()) |slot| {
-            const sock = win.accept(s.listener, null, null);
-            if (sock == win.INVALID_SOCKET) return;
-            setInt(sock, win.SOL_SOCKET, win.SO_RCVBUF, conn_buffer);
-            setInt(sock, win.SOL_SOCKET, win.SO_SNDBUF, conn_buffer);
-            // the messages are small and relayed one by one: Nagle's algorithm held each back until the one
-            // before was acknowledged
-            setInt(sock, win.IPPROTO_TCP, win.TCP_NODELAY, 1);
-            // an accepted socket takes the listener's mode; set again, the reads and sends rely on it
-            var nonblocking: c_ulong = 1;
-            _ = win.ioctlsocket(sock, win.FIONBIO, &nonblocking);
-            std.debug.assert(s.conns[slot].sock == win.INVALID_SOCKET);
+            var accepted: ?*sdl.NET_StreamSocket = null;
+            if (!sdl.NET_AcceptClient(s.listener, &accepted)) return;
+            const sock = accepted orelse return;
+            std.debug.assert(s.conns[slot].sock == null);
             s.conns[slot] = .{ .sock = sock };
             s.core.connect(slot);
         }
@@ -322,14 +293,13 @@ pub const Shell = struct {
     fn readAll(s: *Shell) Allocator.Error!void {
         for (&s.conns, 0..) |*c, i| {
             const slot: Slot = @intCast(i);
-            while (c.sock != win.INVALID_SOCKET and !c.lost) {
+            while (c.sock != null and !c.lost) {
                 const into = c.rx.free();
-                const n = win.recv(c.sock, into.ptr, @intCast(into.len), 0);
-                if (n == 0) {
-                    try s.lose(slot, .peer_closed);
-                } else if (n < 0) {
-                    if (win.WSAGetLastError() == win.WSAEWOULDBLOCK) break;
-                    try s.lose(slot, .failed);
+                const n = sdl.NET_ReadFromStreamSocket(c.sock.?, into.ptr, @intCast(into.len));
+                if (n < 0) {
+                    try s.lose(slot, .ended);
+                } else if (n == 0) {
+                    break;
                 } else switch (c.rx.received(@intCast(n))) {
                     .partial => {},
                     .whole => |m| try s.core.receive(slot, m),
@@ -342,24 +312,20 @@ pub const Shell = struct {
         }
     }
 
+    /// SDL3_net takes every write and keeps what the socket does not in a buffer of its own; a message is written
+    /// only while that is empty, so that the rest waits in the core's queue as it waited for a full socket.
     fn sendAll(s: *Shell) Allocator.Error!void {
         for (&s.conns, 0..) |*c, i| {
             const slot: Slot = @intCast(i);
-            while (c.sock != win.INVALID_SOCKET and !c.lost) {
-                if (c.tx_size == 0) {
-                    c.tx = s.core.nextSend(slot) orelse break;
-                    c.tx_size = c.tx.size;
-                    c.tx_sent = 0;
+            while (c.sock != null and !c.lost) {
+                const sock = c.sock.?;
+                const pending = sdl.NET_GetStreamSocketPendingWrites(sock);
+                if (pending > 0) break;
+                if (pending == 0) {
+                    const m = s.core.nextSend(slot) orelse break;
+                    if (write(sock, &m)) continue;
                 }
-                const rest = c.tx.bytes()[c.tx_sent..c.tx_size];
-                const n = win.send(c.sock, rest.ptr, @intCast(rest.len), 0);
-                if (n <= 0) {
-                    if (n < 0 and win.WSAGetLastError() == win.WSAEWOULDBLOCK) break;
-                    try s.lose(slot, .failed);
-                    break;
-                }
-                c.tx_sent += @intCast(n);
-                if (c.tx_sent == c.tx_size) c.tx_size = 0;
+                try s.lose(slot, .failed);
             }
         }
     }
@@ -370,81 +336,41 @@ pub const Shell = struct {
     }
 
     /// srv_Close; a flushed close sends what is queued first, as far as the socket takes it within
-    /// flush_timeout_ms, then lets the peer read it: the connection is shut for sending and what it sent is read
-    /// off, as a close with unread input resets it and can lose what was sent.
+    /// flush_timeout_ms, then reads off what the peer sent, as a close with unread input resets the connection and can
+    /// lose what was sent. (The C's shut the sending side first; SDL3_net has no half close.)
     fn close(s: *Shell, slot: Slot, flush: bool) void {
         const c = &s.conns[slot];
-        if (c.sock == win.INVALID_SOCKET) return;
+        const sock = c.sock orelse return;
         if (flush and !c.lost) {
-            const deadline = s.clock.now() + flush_timeout_ms;
-            flushing: while (true) {
-                if (c.tx_size == 0) {
-                    c.tx = s.core.nextSend(slot) orelse break;
-                    c.tx_size = c.tx.size;
-                    c.tx_sent = 0;
-                }
-                const rest = c.tx.bytes()[c.tx_sent..c.tx_size];
-                const n = win.send(c.sock, rest.ptr, @intCast(rest.len), 0);
-                if (n <= 0) {
-                    if (n == 0 or win.WSAGetLastError() != win.WSAEWOULDBLOCK) break :flushing;
-                    if (s.clock.now() > deadline) break :flushing;
-                    win.Sleep(1);
-                    continue;
-                }
-                c.tx_sent += @intCast(n);
-                if (c.tx_sent == c.tx_size) c.tx_size = 0;
-            }
-            _ = win.shutdown(c.sock, win.SD_SEND);
+            while (s.core.nextSend(slot)) |m| if (!write(sock, &m)) break;
+            _ = sdl.NET_WaitUntilStreamSocketDrained(sock, flush_timeout_ms);
             var scrap: [Msg.max_len]u8 = undefined;
-            while (win.recv(c.sock, &scrap, scrap.len, 0) > 0) {}
-        } else {
-            _ = win.shutdown(c.sock, win.SD_BOTH);
+            while (sdl.NET_ReadFromStreamSocket(sock, &scrap, scrap.len) > 0) {}
         }
-        _ = win.closesocket(c.sock);
+        sdl.NET_DestroyStreamSocket(sock);
         c.* = .{};
+    }
+
+    /// udp_Announce: the record once to the broadcast address
+    fn announce(s: *Shell, hdr: *const NetHdr) void {
+        const sock = s.announcer orelse return;
+        const to = s.broadcast orelse return;
+        const bytes = std.mem.asBytes(hdr);
+        _ = sdl.NET_SendDatagram(sock, to, udp_port, bytes, bytes.len);
     }
 };
 
-/// srv_Open: the non-blocking TCP listener on port, null when it cannot be opened
-fn openListener(port: u16) ?win.SOCKET {
-    const sock = win.socket(win.AF_INET, win.SOCK_STREAM, win.IPPROTO_TCP);
-    if (sock == win.INVALID_SOCKET) return null;
-    var nonblocking: c_ulong = 1;
-    const addr = win.sockaddr_in.of(win.INADDR_ANY, port);
-    if (!setIntOk(sock, win.SOL_SOCKET, win.SO_REUSEADDR, 1) or
-        !setIntOk(sock, win.SOL_SOCKET, win.SO_DONTLINGER, 1) or
-        !setIntOk(sock, win.SOL_SOCKET, win.SO_RCVBUF, listener_buffer) or
-        !setIntOk(sock, win.SOL_SOCKET, win.SO_SNDBUF, listener_buffer) or
-        win.ioctlsocket(sock, win.FIONBIO, &nonblocking) == win.SOCKET_ERROR or
-        win.bind(sock, &addr, @sizeOf(win.sockaddr_in)) == win.SOCKET_ERROR or
-        win.listen(sock, backlog) == win.SOCKET_ERROR)
-    {
-        _ = win.shutdown(sock, win.SD_BOTH);
-        _ = win.closesocket(sock);
-        return null;
-    }
-    return sock;
+fn write(sock: *sdl.NET_StreamSocket, m: *const Msg) bool {
+    const bytes = m.wire();
+    return sdl.NET_WriteToStreamSocket(sock, bytes.ptr, @intCast(bytes.len));
 }
 
-/// udp_Announce: the record once to the broadcast address, from a datagram socket of its own
-fn announce(hdr: *const NetHdr) void {
-    const sock = win.socket(win.AF_INET, win.SOCK_DGRAM, 0);
-    if (sock == win.INVALID_SOCKET) return;
-    defer _ = win.closesocket(sock);
-    setInt(sock, win.SOL_SOCKET, win.SO_BROADCAST, 1);
-    const local = win.sockaddr_in.of(win.INADDR_ANY, 0);
-    _ = win.bind(sock, &local, @sizeOf(win.sockaddr_in));
-    const to = win.sockaddr_in.of(win.INADDR_BROADCAST, udp_port);
-    const bytes = std.mem.asBytes(hdr);
-    _ = win.sendto(sock, bytes, bytes.len, 0, &to, @sizeOf(win.sockaddr_in));
-}
-
-fn setIntOk(sock: win.SOCKET, level: c_int, name: c_int, value: c_int) bool {
-    return win.setsockopt(sock, level, name, &value, @sizeOf(c_int)) != win.SOCKET_ERROR;
-}
-
-fn setInt(sock: win.SOCKET, level: c_int, name: c_int, value: c_int) void {
-    _ = setIntOk(sock, level, name, value);
+/// the announcements' datagram socket, on any port of every interface, allowed to broadcast
+fn openAnnouncer() ?*sdl.NET_DatagramSocket {
+    const props = sdl.SDL_CreateProperties();
+    defer sdl.SDL_DestroyProperties(props);
+    _ = sdl.SDL_SetBooleanProperty(props, sdl.NET_PROP_DATAGRAM_SOCKET_ALLOW_BROADCAST_BOOLEAN, true);
+    return sdl.NET_CreateDatagramSocket(null, 0, props);
 }
 
 const testing = std.testing;

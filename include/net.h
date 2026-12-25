@@ -1,4 +1,4 @@
-/* net.c (D:\develop\units\net\net.c): TCP connection to the game server over WinSock.
+/* net.c (D:\develop\units\net\net.c): TCP connection to the game server over WinSock (the port's: SDL3_net).
    Extent in GildeGold.exe: 0x424510..0x424f30. Names are ours. */
 #ifndef NET_H
 #define NET_H
@@ -16,7 +16,8 @@ typedef struct NETPKT { /* packet header; len is unaligned */
 #pragma pack(pop)
 
 typedef struct NETCONN { /* 0x1460ae0 */
-  unsigned int s; /* SOCKET (winsock: u_int); INVALID_SOCKET (~0) when closed */
+  unsigned int s; /* SOCKET (winsock: u_int); INVALID_SOCKET (~0) when closed. The port's: SDL3_net's
+                     NET_StreamSocket *, NET_SOLO_SOCKET or a replay's (netrec_Connect) */
   NETPKT *rx;     /* 0x04, packet being received */
   NETPKT *tx;     /* 0x08, packet being sent */
   unsigned short rxlen; /* 0x0c, bytes received so far */
@@ -45,7 +46,7 @@ extern NETCONN net_Conn_rec;   /* 0x1460ae0 */
 #define NET_ONLINE() (net_Conn_rec.s != -1)
 #define NET_OFFLINE() (net_Conn_rec.s == -1)
 /* the port's: net_Conn_rec.s of single player's connection to its in-process session (net_ConnectSolo), no socket:
-   Winsock's sockets are multiples of 4 */
+   SDL3_net's sockets are aligned allocations */
 #define NET_SOLO_SOCKET 0xfffffffeu
 extern int net_SequenceVar;        /* 0x1460ac4, last received sequence number */
 extern int net_WSAStarted; /* 0x633160 */
@@ -55,7 +56,7 @@ extern unsigned int net_SentPackets; /* 0x633180 */
 extern unsigned int net_SentBytes;   /* 0x63317c */
 extern NETSTAT net_Stats[NET_TYPES]; /* 0x1460b00 */
 
-void net_Error(int err);                                   /* 0x424510 */
+void net_Error(void);                                      /* 0x424510, SDL_GetError's text */
 void net_ClearStats(void);                                 /* 0x4247e0 */
 void net_Count(NETPKT *pkt, unsigned int size, char recv); /* 0x424810 */
 void net_PrintStats(void);                                 /* 0x424860 */

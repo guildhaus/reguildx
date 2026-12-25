@@ -8,6 +8,10 @@
             .url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-mingw.zip",
             .hash = "N-V-__8AAFB_LQEUkNyiNHyXNgJPTB9hVJsn2Xn67P4KTGeu",
         },
+        .sdl3_net = .{
+            .url = "https://github.com/libsdl-org/SDL_net/releases/download/release-3.2.0/SDL3_net-devel-3.2.0-mingw.zip",
+            .hash = "N-V-__8AAH-iBwC2mSxyQcMNQigRZ04dX3RnsMDpsRtCGGcr",
+        },
         .pl_mpeg = .{
             .url = "https://github.com/phoboslab/pl_mpeg/archive/c871f2be022ece7ef4f64230b4fb8e1fb9eb6023.tar.gz",
             .hash = "N-V-__8AALCIAgB4Qox9C4wcjHXNYu70bdzbzRTle3bAn0c9",

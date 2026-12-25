@@ -26,6 +26,12 @@ pub fn build(b: *std.Build) void {
         b.dependency("sdl3", .{}).path("");
     // the package's 32-bit half: include/, lib/libSDL3.dll.a, bin/SDL3.dll
     const sdl3_arch = sdl3_dir.path(b, "i686-w64-mingw32");
+    // SDL3_net's MinGW development package, the game's and the server's networking: the same layout
+    const sdl3_net_dir: std.Build.LazyPath = if (b.option([]const u8, "sdl3-net-dir", "SDL3_net's MinGW development package (default: build.zig.zon's)")) |dir|
+        b.graph.cwdRelativePath(dir)
+    else
+        b.dependency("sdl3_net", .{}).path("");
+    const sdl3_net_arch = sdl3_net_dir.path(b, "i686-w64-mingw32");
     // the game install tools/bootstrap saved (never written); only forms, assets, stage and run need it
     const game_dir_opt = savedGameDir(b);
     const game_dir = game_dir_opt orelse "";
@@ -63,10 +69,12 @@ pub fn build(b: *std.Build) void {
     const tl_sources = tlSources(b, listCSources(b, "src"));
     const tl_macros: []const []const u8 = &.{"REGUILD_TARGET_tl=1"};
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
-    // its import library (staged next to the exe)
+    // its import library (staged next to the exe); the network (net.c, udp.c, the server) on SDL3_net the same way
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c", "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" };
     const sdl3_include = sdl3_arch.path(b, "include");
     const sdl3_lib = sdl3_arch.path(b, "lib/libSDL3.dll.a");
+    const sdl3_net_include = sdl3_net_arch.path(b, "include");
+    const sdl3_net_lib = sdl3_net_arch.path(b, "lib/libSDL3_net.dll.a");
     // the decoders' headers (pl_mpeg.h, dr_mp3.h): their repositories at a pinned commit, build.zig.zon's
     const decoder_includes = [_]std.Build.LazyPath{ b.dependency("pl_mpeg", .{}).path(""), b.dependency("dr_libs", .{}).path("") };
 
@@ -75,8 +83,10 @@ pub fn build(b: *std.Build) void {
     const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }), tl_macros);
     tl_mod.addIncludePath(b.path("include/dx8"));
     tl_mod.addIncludePath(sdl3_include);
+    tl_mod.addIncludePath(sdl3_net_include);
     for (decoder_includes) |dir| tl_mod.addIncludePath(dir);
     tl_mod.addObjectFile(sdl3_lib);
+    tl_mod.addObjectFile(sdl3_net_lib);
     tl_mod.addObject(zig_obj);
     // D3DX: its own object, the game's only (the server has no Direct3D); it sees d3dx8.h and d3d8.h translated
     const d3dx_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/d3dx8_c.h"), .target = target, .optimize = optimize });
@@ -96,7 +106,7 @@ pub fn build(b: *std.Build) void {
     // translated (game_c.h)
     tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize, tl_macros));
     // the network game's server, which keeps no game (src/zig/server/, docs/lockstep.md): its own object, the session
-    // core and its shell on Winsock, without libc or SDL3; the host starts and stops it (include/srv.h), and its frame
+    // core and its shell on SDL3 and SDL3_net, without libc; the host starts and stops it (include/srv.h), and its frame
     // is the game's message size table (srv_c.zig)
     tl_mod.addObject(b.addObject(.{ .name = "reguildx_server", .root_module = b.createModule(.{
         .root_source_file = b.path("src/zig/server/srv_c.zig"),
@@ -113,12 +123,12 @@ pub fn build(b: *std.Build) void {
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
     tl_mod.addCSourceFiles(.{ .root = b.path("third_party/dr_mp3"), .files = &.{"dr_mp3.c"}, .flags = &.{"-std=gnu17"} });
     addGuidLibs(b, tl_mod);
-    for ([_][]const u8{ "d3d8", "uuid", "ole32", "ws2_32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
+    for ([_][]const u8{ "d3d8", "uuid", "ole32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
         tl_mod.linkSystemLibrary(lib, .{});
     // not named GildeGold_TL.exe: GOG's install registers a compatibility database ("GOG.com The Guild") that gives
     // any GildeGold.exe / GildeGold_TL.exe Windows' IgnoreAltTab fix, which blocks Alt+Tab
-    // Its manifest takes SDL3.dll from the private assembly in the reguildx folder next to it (res/reguildx.manifest):
-    // the install gets no file of ours but the exe and that folder.
+    // Its manifest takes SDL3.dll and SDL3_net.dll from the private assembly in the reguildx folder next to it
+    // (res/reguildx.manifest): the install gets no file of ours but the exe and that folder.
     const tl = b.addExecutable(.{
         .name = "reguildx",
         .root_module = tl_mod,
@@ -161,7 +171,7 @@ pub fn build(b: *std.Build) void {
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
     const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const std.Build.LazyPath }{
-        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, decoder_includes[0], decoder_includes[1] } },
+        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, sdl3_net_include, decoder_includes[0], decoder_includes[1] } },
     };
     for (cdb_groups) |g| {
         cdb_run.addArg("--group");
@@ -240,6 +250,8 @@ pub fn build(b: *std.Build) void {
     stage_run.addDirectoryArg(packed_dir);
     const sdl3_dll = sdl3_arch.path(b, "bin/SDL3.dll");
     stage_run.addFileArg(sdl3_dll);
+    const sdl3_net_dll = sdl3_net_arch.path(b, "bin/SDL3_net.dll");
+    stage_run.addFileArg(sdl3_net_dll);
     stage_run.addFileArg(b.path(assembly_manifest));
     stage_run.has_side_effects = true;
     const stage = b.step("stage", "build, then stage the run directory (links to the install, its own Resources and game.ini)");
@@ -247,8 +259,8 @@ pub fn build(b: *std.Build) void {
     stage.dependOn(b.getInstallStep());
 
     // ---- dist: the release zip, <prefix>/dist/reguildx-<version>.zip (tools/dist.zig, README.md) --------------
-    // Only the exe and files of ours or SDL3's: nothing of the game's, so it builds without the install. Unzipped
-    // into the install: reguildx.exe next to GildeGold.exe, and the reguildx folder (its SDL3.dll, the assembly
+    // Only the exe and files of ours, SDL3's and SDL3_net's: nothing of the game's, so it builds without the install.
+    // Unzipped into the install: reguildx.exe next to GildeGold.exe, and the reguildx folder (its DLLs, the assembly
     // manifest the exe names, the readme); the game makes the rest there itself (main.c main_OwnDir).
     const version = b.option([]const u8, "version", "the release's version, in the zip's name (default: git describe)");
     const dist_mod = b.createModule(.{
@@ -266,8 +278,10 @@ pub fn build(b: *std.Build) void {
     for ([_]struct { []const u8, std.Build.LazyPath }{
         .{ "reguildx/reguildx.manifest", b.path(assembly_manifest) },
         .{ "reguildx/SDL3.dll", sdl3_dll },
+        .{ "reguildx/SDL3_net.dll", sdl3_net_dll },
         .{ "reguildx/README.txt", b.path("res/dist/README.txt") },
         .{ "reguildx/SDL3-LICENSE.txt", sdl3_dir.path(b, "LICENSE.txt") },
+        .{ "reguildx/SDL3_net-LICENSE.txt", sdl3_net_dir.path(b, "LICENSE.txt") },
     }) |f| {
         dist_run.addArg(f[0]);
         dist_run.addFileArg(f[1]);
