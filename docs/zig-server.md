@@ -1235,12 +1235,109 @@ One 3-player run after 3d and after 3e, for the shares (netId modulo 3).
      Player-visible: the goods and rooms a computer buys for its buildings are there at once on every machine
      instead of a turn later; its purchases, upgrades, renovations, credits and constructions come as before, from
      its home machine.
+
+     The fixes after 3d.5 (2026-12-25), from its Open issues (decided by the user: all three; each address checked
+     against the binary again):
+     - **The master builder's new well** (the original's, fixed): amr_b.c ai_DecideMasterBuilder's last branch sets
+       the record's kind 5, which ai_CanBuildType asks first; the original set the type 8 and the count only
+       (0x49ea30, 0x49ea38: the kind byte at the record's start is never written), so its builder never built a new
+       well.
+     - **The guild house's masters** (the original's, fixed): ai_EvalUpgradeGuild and ai_DecideUpgradeGuild leave out
+       a character whose second office is not one of the four guild masters' (AMT_TOWN_OFFICE_FIRST ..
+       AMT_TOWN_OFFICE_LAST); the original's `k < 0x1e && k > 0x21` (0x4a09b2, 0x4a0aa9: `jae` past the second test)
+       was never true, so every character rated the action and took the joiners' house.
+     - **The credits of the domicile, the sculpture and a new business** (the original's, fixed):
+       ai_DecideTakeCredit takes the asks of 0x40 and 0x43 too (the original's list 0x33, 0x13, 0x10, 0x11 at
+       0x49eef4), and ai_DecideBuildBusiness asks for its construction's credit with 0x13, as for its other two (the
+       original pushed 0, 0x4990f5). The callers return the credit's choice (0x33, the bank and the offer) as their
+       own: the credit's execute (3d.5) pays the offer's sum, and the next visit's decide finds the money and builds
+       or upgrades. The offer's sum is above the shortfall; for the sculpture, which counts half the money, a sum
+       below twice the shortfall leaves it short again, and the next visit asks again (as the business's and the
+       residences' credits do).
+     - **0x35 Stammtisch** (decided: option (a)): it goes with 3d.7, before ai_IsLocalMaster goes.
+
+     Runs:
+     - Local experiments, not kept (1000 and 1100 minutes, year 0): a computer made master builder for the call and
+       the decide's last branch forced (the year, the treasury, the roll and the upgrades skipped) decided 0x2f with
+       kind 5, type 8 and a plot, its construction went from its home machine, and the town's wells were 4 at 09:00
+       and 5 at 21:00 on both machines. With the town hall and its treasury standing in for a guild house (the town
+       has none), no character without a guild office rated 0x39 (the original's: every one), and a computer given
+       the office 0x21 rated it and chose the stand-in's repair (0x0f, its level lowered for the call), carried out
+       on both machines. Computers asking with 0x40, 0x43 and 0x13 were granted 0x33 (offers of 39701 to 61830),
+       each credit's group went from its home machine, and their money had risen by the sum on both machines half an
+       hour later. The logs agreed, no detector line.
+
+     Player-visible: a computer master builder builds new wells (from year 4, when the town's treasury holds enough
+     and a roll of 1 in 8 lets it); in a town with guild houses only the four guild masters repair or upgrade their
+     own house, from its treasury or with a credit from their money, where every character used the joiners' house;
+     a computer slightly short of a domicile's, a sculpture's or a new business's price takes a credit instead of
+     waiting for its money.
   6. crime (bribe, sabotage, beating, spying, threats, pamphlets, denouncing, the dark corner, the guild riot):
      gv_Accuse's crime id from the counter on every machine and its escape roll from the stream, on the AI's path
      only (the events' and windows' accusations stay until phase 4 / 7);
+
+     Done (2026-12-25):
+     - **Moved** (aishared.zig `execStep`, `.crime`): 0x09 Bestechung, 0x17 Sabotieren, 0x18 Verpruegeln, 0x25
+       Spionage, 0x28 Drohen, 0x29 Pamphlete, 0x2a Anschwaerzen and 0x32 Dunkle Ecke (amr_b.c ai_ExecuteBribe,
+       ai_ExecuteSabotage, ai_ExecuteBeatUp, ai_ExecuteSpy, ai_ExecuteThreaten with aip.c aip_ExecDrohen,
+       ai_ExecutePamphlets with aip_ExecPamphlet, ai_ExecuteDenounce with aip_ExecAnschwaerzen, ai_ExecuteDarkCorner
+       with aip.c ai_ExecMessage74 and ai_ExecBuyDunkleEcke). The guild riot 0x37 moved with 3d.4; the crime
+       masters' events stay with 3e.
+     - **Applied in place:** the bribe's payment (0x0f MoveGoods), relation (0x1b) and flag (0x19, AI_CHF3_BRIBED);
+       the flags of the pamphlets, the denunciation and the dark corner (0x19 of flags1e8, flags1cc); the dark
+       corner's purchase, a group checked whole (0x53 'buy ' with the seller's news in its handler, 0x24 the proof
+       into ai_Evidence, 0x10 the price to the shop's owner); the robbery's cost (0x5a), which the original sent in
+       no group with its event. The draws (the beating's object, ord_RandomObjectId; the threat's chance; the
+       pamphlet's variant) come from the character pass's stream.
+     - **Sent from home** (decision 3 (a)): the sabotage 0x19 and the beating 0x1a (flag 1 to the computer itself),
+       the spying 0x18 and the pamphlet 0x35 (flag 2), each a group of its event alone; the threat's group (the
+       threat 0x2e, flag 2, by chance, and its cost) and the denunciation's (0x2f, flag 1 to the told character, and
+       its cost) whole, as 3d.5's groups that hold an event; the robbery 0x74 (flag 2) by cm_SendFromHome.
+     - **News:** the bribe's news to a bribed human is he_Notice. The purchase's news is its handler's (cm.c
+       cm_ExDarkCorner, he_Notice since seam C).
+     - **The searches and reads:** no event search, no value-giving handler, no wait in the executes' reach; they
+       read the characters, the buildings and the default scene's building objects (ord_RandomObjectId), alike
+       everywhere. The evidence: the purchase's proof takes its pair's slot or the first free one
+       (gv_EvidenceSlot), so the set agrees while the slots may not (netsum hashes it as a set); no code in the
+       group's reach takes the first of several pairs. The corner's offers are crime ids in the corner object,
+       looked up by id (gv_EvidencePrice, gv_FindCrime). No execute accuses: the crimes are the events' (their
+       handlers call gv_Accuse on their copies), so the plan's gv_Accuse has nothing to move here; it goes with the
+       events (phase 4) and the windows (phase 7).
+     - **The events 0x19, 0x1a and 0x2f** (3a left them out of the errands for their parts): no code of the AI
+       looks for them, so they stay one machine's, made from the home machine as the original's deciding machine
+       made them.
+     - **netsum:** nothing to move: money, flags1e8, flags1cc, the relations, the objects (the corner's offers in
+       its data words), the crimes and the evidence are in the total.
+
+     Runs:
+     - The default check (2900 minutes) twice, the jitter seeds 1 / 2 and 3 / 4: the logs agree (2885 and 2848
+       minutes), no desync, the server relayed every message, scripts 97/97 and 49/49, no detector line. Executed on
+       both machines alike: 0x09 1 / 0, 0x17 0 / 1, 0x18 5 / 3, 0x25 32 / 32, 0x28 2 / 1, 0x29 18 / 15 times; the
+       character pass applied in place on each machine (first run, every moved group's) 0x0f 1, 0x10 5, 0x19 57,
+       0x1b 46, 0x5a 238 times.
+       Not chosen: 0x2a (its decide, after the house and its library, needs one character near and another 50 to 100
+       units from both, then a roll: aip.c ai_DecideCharPair) and 0x32 (the town's two taverns have no dark corner,
+       an upgrade no computer bought in the runs).
+     - Local experiments, not kept (1000 and 1100 minutes): computers forced into 0x09, 0x17, 0x18, 0x28, 0x29 and
+       0x2a against player 0's character (the denunciation told to player 1's) and 0x25 by its decide; a dark corner
+       made in both taverns on every machine at the same point, then a computer's purchase of an offered crime in
+       the other's (0x53, 0x24 and 0x10 applied in place once on each machine) and a robbery from its own (0x74 from
+       its home): each executed on both machines, its events from the home machine alone, the logs agreed, no
+       detector line.
+     - `--solo --record` (sp.txt, 1500 minutes, through a day end; 0x18 1, 0x25 30, 0x29 7) and its replay: the logs
+       agree (1511 minutes).
+
+     No test player line: 0x2a needs two characters placed around a computer, 0x32 a tavern's dark corner; their
+     reach is the experiments'.
+
+     Player-visible: a computer's bribe, its pamphlets' and denunciations' marks and its dark corner purchases take
+     effect at once on every machine instead of a turn later; the crimes' dice (the beaten's object, the threat's
+     chance, the pamphlet's text) are the stream's; the sabotage, beating, spying, threat, pamphlet, denunciation
+     and robbery come as before, from the computer's home machine; the bribed player's news comes at the minute's
+     message.
   7. religion, graveyard, objects (ai_UseGood and its use callbacks, the indulgence, the secret room, alchemy, the
-     cannon tower). The duel's, feast's and trial's answers inside cutscenes (cm_TrialAskAI, ai_DuelThrow) stay
-     with phase 5.
+     cannon tower), and the regulars' table 0x35 Stammtisch (decided after 3d.5). The duel's, feast's and trial's
+     answers inside cutscenes (cm_TrialAskAI, ai_DuelThrow) stay with phase 5.
   After 3d.7 ai_IsLocalMaster is gone.
 - **3e: the masters of the computers' businesses** (ai_RunMasterEvaluation, ai_UnloadCarts for an owner that is no
   human), a building kind group per step: production, staff, slots, capacity and upgrades, trade and carts, bank and
@@ -1480,36 +1577,18 @@ history. Each names where it is and the phase that resolves it.
   3d.5: 0x10, 0x2e, 0x2f, 0x31, 0x33, 0x39, 0x3c, 0x40 and 0x43 are not chosen in the scripted run (0x0d and 0x14
   never are: their decide returns 0); local experiments ran each of them, 0x39 and 0x0b's treasury path against the
   town's treasury (the town has no guild house).
-- **0x35 Stammtisch has no step** (3d.5): no group of the plan's 3d names the regulars' table. Its execute sends
-  0x54 TableRequest (its `cm_IsIssuer` follow-up he_StammtischCommand) and a flag in one group. Options: (a) with
-  3d.7, the last group, which must take it before ai_IsLocalMaster goes (recommended); (b) a step of its own. It
-  runs on its home machine until then, as since 3c.
-- **The master builder never builds a well** (the original's, 3d.5; binary-verified): ai_DecideMasterBuilder's last
-  branch sets the plan's type 8 and its count (0x49ea30, 0x49ea38) but never the record's kind 5, which
-  ai_CanBuildType asks first (0x4a5140): the original's byte there is the stack's (0 after a failed repair
-  sub-action), the port's 0 (its records start cleared, 3d.3), so the builder's new well is never built; the upgrades
-  of the wells (types 8 to 9, 9 to 10) and their repairs are. Options: (a) set the kind 5, so a computer builder
-  builds a new well when the town's treasury holds (1000 .. 3999) * 32 and a roll of 1 in 8 (a new building on a
-  plot, its full value from the treasury; recommended: the code's evident intent); (b) keep it. Not changed: it
-  changes what the players see.
-- **Every character may upgrade the joiners' guild house** (the original's, 3d.5; binary-verified): the guild
-  house's eval and decide (ai_EvalUpgradeGuild 0x4a0990, ai_DecideUpgradeGuild 0x4a0a70) test the second office as
-  `k < 0x1e && k > 0x21` (0x4a09b2..0x4a09b8, 0x4a0aa9..0x4a0aaf: below 0x1e the test of 0x21 always passes), never
-  true, so every character, not only the four guild masters (offices 0x1e .. 0x21), rates the action and, with no
-  guild office, takes the joiners' house (the chain's last branch): its repair and upgrade from the guild's
-  treasury, or a credit from its own money into it. Options: (a) `||`, only the guild masters, each his own house
-  (recommended); (b) keep it. Not changed: the scripted town has no guild house, so no run shows it; it changes
-  what the players see in a town that has one.
-- **Credits the decides ask for and never get** (the original's, 3d.5; binary-verified): ai_DecideTakeCredit takes
-  only the kinds 0x33, 0x13, 0x10 and 0x11 (0x49eef4..0x49ef06), while the domicile (0x48e270: 0x40), the sculpture
-  (0x48f400: 0x43) and a new business's construction (0x4990f5: 0) ask with others, so a computer short of less
-  than a quarter of their price waits for its money instead. Options: (a) keep it (recommended: a computer's
-  economy, no fault a player sees); (b) let the decide take them. Latent, no change: the same decide's 0x33 branch
-  tests `best < 0 && best > 2` (0x49f17b..0x49f184) and with no offer rated above 0 would read the record before
-  its offers; the bank rate's range (10 .. 25, gs.c) rates every offer above 0.
+  3d.6: 0x2a and 0x32 are not chosen in the scripted run (0x09 and 0x17 in one of two runs); local experiments ran
+  all eight, the dark corner's purchase and robbery with a corner made in the town's taverns for the run.
+- **0x35 Stammtisch with 3d.7** (3d.5; decided after 3d.5: option (a)): no group of the plan's 3d named the
+  regulars' table; it goes with 3d.7, before ai_IsLocalMaster goes. Its execute sends 0x54 TableRequest (its
+  `cm_IsIssuer` follow-up he_StammtischCommand) and a flag in one group; it runs on its home machine until then.
+- **The credit decide's latent test** (3d.5, read only): ai_DecideTakeCredit's 0x33 branch tests `best < 0 &&
+  best > 2` (0x49f17b..0x49f184, never true) and with no offer rated above 0 would read the record before its offers;
+  the bank rate's range (10 .. 25, gs.c) rates every offer above 0, so it cannot happen. Kept as the original's.
 - **The evidence pairs' slots** (3d.4): with ai_Evidence hashed as an array the total differed at year 1 06:01 while
   the pairs agreed: the same pairs in other slots. netsum hashes them as a set. A scan that takes the first pair it
-  finds could then pick another on each machine; phase 4 (the crimes' events) makes the slots shared.
+  finds could then pick another on each machine; phase 4 (the crimes' events) makes the slots shared. 3d.6's reach
+  writes a pair (the dark corner's proof) and scans none.
 - **ai_IsLocalMaster has no caller** (3c): ai_MasterUpdate's choice runs on every machine and its execute on
   ai_IsHome. The function (0x47dd90) is kept for its references in the comments; 3d.7 deletes it.
 - **The homes of a network load** (phase 3's tools): each machine reads `ai_HomeChars` from its own save, as it

@@ -46,5 +46,7 @@ test "the C layer's live slot and class" {
     try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x27));
     try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x0f));
     try std.testing.expectEqual(@as(c_int, 0), ai_ExecShared(0x0c));
+    try std.testing.expectEqual(@as(c_int, 1), ai_ExecShared(0x32));
+    try std.testing.expectEqual(@as(c_int, 0), ai_ExecShared(0x35));
     try std.testing.expectEqual(@as(c_int, 0), ai_ExecShared(-1));
 }

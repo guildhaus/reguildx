@@ -745,7 +745,9 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x4972d0, execute of 0x496e40: pays the companion, with a message to the player */
+/* 0x4972d0, execute of 0x496e40: pays the companion, with a message to the player. The port's (phase 3d.6): every
+   machine runs it in the character pass's region, the payment, relation and flag applied in place, the news a
+   notice where the bribed player plays */
 
 int ai_ExecuteBribe(AICHAR *p, AIARG *s1, AIARG *s2) {
   char buf[0x400];
@@ -768,7 +770,7 @@ int ai_ExecuteBribe(AICHAR *p, AIARG *s1, AIARG *s2) {
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1e8), 4, AI_CHF3_BRIBED, 0);
   if (AICHAR_IS_HUMAN(c->kind)) {
     txt_Format(buf, TXT_MN_BESTECHEN_MB_OPFER, p->id, s2->arg);
-    he_ShowNews(c->netId, -1, buf, 0, 0x5fb, "_NACHRICHTEN_HS_22");
+    he_Notice(c->netId, -1, buf, 0, 0x5fb, "_NACHRICHTEN_HS_22");
   }
   return 9;
 }
@@ -1650,7 +1652,9 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       if ((float)(v2 - lim) / v2 < 0.25f) {
         o1->kind = 0x12;
         o1->arg = v2 - lim;
-        return ai_DecideTakeCredit(0, p, b, o1, o2);
+        /* the port's: fixes the original's ask with 0 (0x4990f5), which the credit's decide refuses, so a computer
+           short of a new business's price never got its credit; asked as the business's other credits are */
+        return ai_DecideTakeCredit(0x13, p, b, o1, o2);
       }
       return 0;
     }
@@ -1920,11 +1924,13 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x499a90, execute of 0x499660 */
+/* 0x499a90, execute of 0x499660. The port's (phase 3d.6): every machine runs it in the character pass's region; the
+   sabotage (an event) goes from p's home machine */
 
 int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
   AIBLD *bl;
+  int home;
 
   if (s1->kind != 4)
     return 0;
@@ -1941,9 +1947,11 @@ int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
   msg.flags = 1;
   msg.arg[0] = bl->id;
   msg.arg[9] = s1->arg2;
+  home = cm_HomeBegin(p);
   cm_BeginGroup("sabotage");
   cm_SendLongMessage(&msg);
   cm_EndGroup("sabotage");
+  cm_HomeEnd(home);
   ai_Actions[0x17].w3[0].w = ai_Actions[0x17].w1[0].w * s1->fvalue;
   ai_Actions[0x17].w3[1].w = ai_Actions[0x17].w1[1].w * s1->fvalue;
   ai_Actions[0x17].w3[2].w = ai_Actions[0x17].w1[2].w * s1->fvalue;
@@ -2062,11 +2070,13 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x499f20, execute of 0x499c10 */
+/* 0x499f20, execute of 0x499c10. The port's (phase 3d.6): every machine runs it in the character pass's region (the
+   object's draws from its stream); the beating (an event) goes from p's home machine */
 
 int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
   AICHAR *c;
+  int home;
 
   if (s1->kind != 7)
     return 0;
@@ -2088,9 +2098,11 @@ int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
   ai_Actions[0x18].w3[1].w = ai_Actions[0x18].w1[1].w * s1->fvalue;
   ai_Actions[0x18].w3[2].w = ai_Actions[0x18].w1[2].w * s1->fvalue;
   ai_Actions[0x18].w3[3].w = ai_Actions[0x18].w1[3].w * s1->fvalue;
+  home = cm_HomeBegin(p);
   cm_BeginGroup("pruegel");
   cm_SendLongMessage(&msg);
   cm_EndGroup("pruegel");
+  cm_HomeEnd(home);
   return 0x18;
 }
 /* 0x49a020, decide: action 0x19 for a character with flag 0x4000 and little money */
@@ -3338,10 +3350,12 @@ int ai_DecideSpy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->arg2 = 0;
   return 0x25;
 }
-/* 0x49c700, execute callback 0x25: sends the "spionage" message */
+/* 0x49c700, execute callback 0x25: sends the "spionage" message. The port's (phase 3d.6): every machine runs it in
+   the character pass's region; the spying (an event) goes from p's home machine */
 
 int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
+  int home;
 
   if (s1->kind != 7)
     return 0;
@@ -3358,9 +3372,11 @@ int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.arg[0] = -1;
   m.arg[6] = s1->ref;
   m.amount[2] = s1->arg2;
+  home = cm_HomeBegin(p);
   cm_BeginGroup("spionage");
   cm_SendLongMessage(&m);
   cm_EndGroup("spionage");
+  cm_HomeEnd(home);
   return 0x25;
 }
 /* 0x49c790, callback 0x0c: buy the good s1->unk04 at the place that sells it, if the character can pay
@@ -4444,6 +4460,9 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     AIARG s1 = {0};
     AIARG s2 = {0};
 
+    /* the port's: fixes the original's missing kind (0x49ea30, 0x49ea38 set the type and count only), which
+       ai_CanBuildType asks first, so the original's builder never built a new well */
+    s1.kind = 5;
     s1.ref = 8;
     s1.arg = 1;
     s2.kind = 0;
@@ -4566,7 +4585,8 @@ int ai_DecideDarkCorner(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49ee20, execute callback of "Dunkle Ecke" (0x32): s1 kind 4 with s2 kind 1 runs the message 0x74 on that
    building (ai_ExecMessage74); s1 kind 0x13 with s2 kind 4 sets bit 0x2000000 of field 0x1cc and buys the dark
-   corner (ai_ExecBuyDunkleEcke); s1 kind 0 only sets that bit */
+   corner (ai_ExecBuyDunkleEcke); s1 kind 0 only sets that bit. The port's (phase 3d.6): every machine runs it in
+   the character pass's region, the flag and the purchase applied in place, the robbery's event from p's home */
 
 int ai_ExecuteDarkCorner(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind == 4 && s2->kind == 1) {
@@ -4587,10 +4607,10 @@ int ai_ExecuteDarkCorner(AICHAR *p, AIARG *s1, AIARG *s2) {
 #define AI_WORKSHOP_KINDS_HI 0 /* the same mask's kinds 32..63: none */
 #define AI_CREDIT_KINDS                                                        \
   0x7d4390 /* mask of the building kinds (1 << kind) a credit is taken for: 4, 7, 8, 9, 14, 16, 18..22 */
-/* 0x49eec0, decide callback of "Kredit Nehmen" (0x33; also asked by 0x13 / 0x10 / 0x11 with o1 kind 0x12, the sum
-   needed): unless the character already runs more credits (events 0x23) than a random 0..9, picks one of its own
-   buildings of the kinds AI_CREDIT_KINDS whose budget is below the hour-based limit of its class (for 0x33 only)
-   and a kind-5 building of someone else, then the best of that building's three gm_GetCreditOffers */
+/* 0x49eec0, decide callback of "Kredit Nehmen" (0x33; also asked by 0x13 / 0x10 / 0x11 / 0x40 / 0x43 with o1 kind
+   0x12, the sum needed): unless the character already runs more credits (events 0x23) than a random 0..9, picks one
+   of its own buildings of the kinds AI_CREDIT_KINDS whose budget is below the hour-based limit of its class (for 0x33
+   only) and a kind-5 building of someone else, then the best of that building's three gm_GetCreditOffers */
 
 int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int lim[4];
@@ -4603,7 +4623,9 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   lim[0] = ai_RandomStrides[util_Random(0x10)];
   if (p->kind == AICHAR_CITIZEN)
     return 0;
-  if (a != 0x33 && a != 0x13 && a != 0x10 && a != 0x11)
+  /* the port's: fixes the original's list (0x49eef4), which left out the domicile (0x40) and the sculpture (0x43)
+     that ask for a credit too, so a computer short of their price never got it */
+  if (a != 0x33 && a != 0x13 && a != 0x10 && a != 0x11 && a != 0x40 && a != 0x43)
     return 0;
   n = 0;
   if (he_FindEvent(2, 0, HE_KREDIT, 2, p->id) != 0) {
@@ -5426,7 +5448,10 @@ int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   *a = -100.0f;
   *b = -100.0f;
   k = p->secondOffice;
-  if (k < 0x1e && k > 0x21)
+  /* the port's: fixes the original's `k < 0x1e && k > 0x21` (0x4a09b2), never true, so every character rated
+     the joiners' guild house and took it from the chain's last branch; only the four guild masters act, each on
+     his own house */
+  if (k < AMT_TOWN_OFFICE_FIRST || k > AMT_TOWN_OFFICE_LAST)
     return 0;
   if (k == 0x1e)
     bl = gm_BuildQuery(1, 5, gt_ZUNFTHAUS_PARFUMEURE);
@@ -5464,7 +5489,10 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (f != 0 || o1->kind != 0 || a != 0)
     return 0;
   k = p->secondOffice;
-  if (k < 0x1e && k > 0x21)
+  /* the port's: fixes the original's `k < 0x1e && k > 0x21` (0x4a0aa9), never true, so every character rated
+     the joiners' guild house and took it from the chain's last branch; only the four guild masters act, each on
+     his own house */
+  if (k < AMT_TOWN_OFFICE_FIRST || k > AMT_TOWN_OFFICE_LAST)
     return 0;
   if (k == 0x1e)
     bl = gm_BuildQuery(1, 5, gt_ZUNFTHAUS_PARFUMEURE);

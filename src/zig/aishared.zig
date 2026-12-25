@@ -256,6 +256,9 @@ pub const ExecStep = enum(u8) {
     /// credit; a group that holds an event (an upgrade, a renovation, a construction, a sale, a credit) goes whole
     /// from the home machine
     buildings,
+    /// 3d.6: crime: the bribe, sabotage, beating, spying, threats, pamphlets, denouncing and the dark corner; their
+    /// events (and a group that holds one whole) go from the home machine
+    crime,
 };
 
 pub fn execStep(a: Action) ExecStep {
@@ -327,9 +330,15 @@ pub fn execStep(a: Action) ExecStep {
         .upgrade_business_ap,
         => .buildings,
         .bribe,
-        .buy_market_object,
         .sabotage,
         .beat_up,
+        .spy,
+        .threaten,
+        .pamphlets,
+        .denounce,
+        .dark_corner,
+        => .crime,
+        .buy_market_object,
         .use_military_object,
         .use_reputation_object,
         .use_aps_object,
@@ -340,12 +349,8 @@ pub fn execStep(a: Action) ExecStep {
         .use_safety_object,
         .use_perfume,
         .use_potion,
-        .spy,
         .buy_indulgence,
-        .threaten,
-        .pamphlets,
-        .denounce,
-        .dark_corner,
+        // the regulars' table goes with 3d.7 (decided)
         .stammtisch,
         .graveyard_owner,
         .handle_grave,
@@ -392,7 +397,7 @@ test "every type with a handler has a class, the events and the session's apart 
     try testing.expectEqual(frame.type_count, named);
 }
 
-test "the executes of 3d.1 to 3d.5 run in the region, every other action's on its home machine" {
+test "the executes of 3d.1 to 3d.6 run in the region, every other action's on its home machine" {
     const needs = [_]u8{ 0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x12, 0x15, 0x16, 0x1a, 0x30 };
     const social = [_]u8{ 0x2b, 0x2c, 0x2d, 0x44, 0x45, 0x46, 0x47 };
     const careers = [_]u8{ 0x04, 0x05, 0x19, 0x34, 0x3a, 0x3b };
@@ -401,6 +406,7 @@ test "the executes of 3d.1 to 3d.5 run in the region, every other action's on it
         0x0b, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x13, 0x14,
         0x2e, 0x2f, 0x31, 0x33, 0x39, 0x3c, 0x40, 0x43,
     };
+    const crime = [_]u8{ 0x09, 0x17, 0x18, 0x25, 0x28, 0x29, 0x2a, 0x32 };
     for (0..256) |id| {
         const step = execStep(@fromBackingInt(@as(u8, @intCast(id))));
         const want: ExecStep = if (std.mem.indexOfScalar(u8, &needs, @intCast(id)) != null)
@@ -413,6 +419,8 @@ test "the executes of 3d.1 to 3d.5 run in the region, every other action's on it
             .offices
         else if (std.mem.indexOfScalar(u8, &buildings, @intCast(id)) != null)
             .buildings
+        else if (std.mem.indexOfScalar(u8, &crime, @intCast(id)) != null)
+            .crime
         else
             .home;
         try testing.expectEqual(want, step);
