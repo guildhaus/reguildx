@@ -139,6 +139,7 @@ int he_RegisterEventTypeA2();
 #include "sv.h"
 #include "f3gm.h"
 #include "cm.h"
+#include "he_errand.h" /* the port's: the AI's errands on every machine */
 #include "gv.h"
 #include "ahm.h"
 #include "am.h"
@@ -1013,6 +1014,19 @@ void he_AllocTrade(AIJOB *ev) {
     ev->modes = 4;
 }
 
+/* the port's: an errand's trade (he_errand.h, a network game's) books its master's budget by a field delta from its
+   active copy, which every machine applies: the original wrote it in place on its one machine, whose master
+   evaluation alone read it, while a computer's master evaluates on every machine (ai.c ai_MasterShared) */
+static void he_TradeBudget(AIJOB *ev, AICHAR *chr, int v) {
+  if (!he_IsErrand(ev)) {
+    chr->budget += v;
+    return;
+  }
+  cm_BeginFieldBlock(chr, chr->netId);
+  cm_AddFieldDelta(sizeof(chr->budget), 1, AI_FIELD(AICHAR, budget), &v);
+  cm_SendFieldDeltas();
+}
+
 /* 0x56a960, the run handler of the trade event 0xb (he_AllocTrade): a cart (t->cart) of the character t->tradeChr trades
    at the building t->tradeBld. Stage -2 restarts it for the player's character. While its move or message send is still
    open it waits a minute. Without the cart or the building it is freed; a transport event 0xf of the character
@@ -1135,7 +1149,7 @@ void he_RunTrade(AIJOB *ev) {
             cm_SendExSellObject(store->objId, cargo->objId, g->id, put,
                                 ai_OwnPlayer, price);
             if (chr != 0)
-              chr->budget += price * put;
+              he_TradeBudget(ev, chr, price * put);
             if ((have -= put) != 0)
               t->tradeMoveSlot = cm_SendExSellObject(
                   -1, cargo->objId, g->id, have, ai_OwnPlayer,
@@ -1183,7 +1197,7 @@ void he_RunTrade(AIJOB *ev) {
                     (&ai_Goods[g->id])->name);
           left -= price * n;
           if (chr != 0)
-            chr->budget -= price * n;
+            he_TradeBudget(ev, chr, -price * n);
         }
         if (n == 0 && t->tradeTries != 0) {
           flags |= 1;

@@ -6,6 +6,8 @@
 #include "cm.h"
 #include "he.h"
 #include "ls.h" /* he_EventTop */
+#include "sv.h" /* sv_CountGroupMembers */
+#include "aishared.h"
 #include "he_errand.h"
 
 /* where a copy is in its end, by its record's slot in he_Evts */
@@ -89,6 +91,40 @@ static void he_ErrandPost(AIJOB *e) {
   cm_SendExSetHE(e->stage, e);
 }
 
+/* the end a post due now brings (he.c he_SendDueNow), decided in a shared region on every copy alike (aishared.h): the
+   region's code ends the errand on every machine at once */
+static void he_ErrandEndHere(AIJOB *e, int state) {
+  e->end = ai_Time_rec;
+  e->stage = HE_STAGE_ENDED;
+  he_ErrandState[he_ErrandSlot(e)] = (unsigned char)state;
+}
+
+/* the workers on a copy that is freed: a worker's job points to his machine's copy, which every machine frees at the
+   same point. The original's one machine kept the pointer where code freed a job without moving its workers out (he_b.c
+   he_RunProduktion without its store): a dangling job, which another machine's copy could not follow */
+static void he_ErrandDropWorkers(AIJOB *e) {
+  AICHAR *c;
+
+  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
+    if (c->id != 0xffff && c->job == e)
+      c->job = 0;
+}
+
+/* the group jobs whose rank counts follow their members (sv.c sv_MoveToGroup) */
+static int he_ErrandCountsMembers(int kind) {
+  switch (kind) {
+  case HE_ABBAU:
+  case HE_PRODUKTION:
+  case HE_VORKOMMEN_SUCHEN:
+  case HE_NEUE_VORKOMMEN_SUCHEN:
+  case HE_KRAEUTER_SAMMELN:
+  case HE_GETIER_FANGEN:
+  case HE_MEISTER_PRODUKTION:
+    return 1;
+  }
+  return 0;
+}
+
 /* what an alloc handler sets outside a post's words (cm_SendExSetHE), from the message alone: decided on every machine.
    The renovation's building is its place (he_c.c he_AllocRepair; the issuers' fromId is -1), which he_FindEvent's
    key 3 searches */
@@ -124,9 +160,15 @@ int he_ErrandKeeps(AIJOB *e) {
 
   if (he_ErrandFreeAll || !he_IsErrand(e) || he_ErrandState[k] == ERRAND_END_ARRIVED ||
       he_ErrandState[k] == ERRAND_DONE) {
+    if (!he_ErrandFreeAll && he_IsErrand(e))
+      he_ErrandDropWorkers(e);
     he_ErrandState[k] = ERRAND_RUNNING;
     he_ErrandIssuers[k] = -1;
     return 0;
+  }
+  if (ai_InShared()) {
+    he_ErrandEndHere(e, ERRAND_DONE);
+    return 1;
   }
   if (he_IsActive(e) && (he_ErrandState[k] == ERRAND_RUNNING || he_ErrandState[k] == ERRAND_END_DUE)) {
     if (he_ErrandState[k] == ERRAND_RUNNING)
@@ -141,6 +183,11 @@ void he_ErrandEndDue(AIJOB *e) {
 
   if (!he_IsErrand(e)) {
     he_SendDueNow(HE_STAGE_ENDED, e);
+    return;
+  }
+  if (ai_InShared()) {
+    if (he_ErrandState[k] == ERRAND_RUNNING)
+      he_ErrandEndHere(e, ERRAND_END_ARRIVED);
     return;
   }
   /* posted once, from the active copy: a second end post would run its handler's end again */
@@ -185,10 +232,18 @@ int he_ErrandRun(AIJOB *e) {
 void he_ErrandPostArrived(AIJOB *e) {
   int k;
 
-  if (!he_IsErrand(e) || e->stage != HE_STAGE_ENDED)
+  if (!he_IsErrand(e))
+    return;
+  /* the active copy's handler recounts its group by the hour (he_b.c he_RunProduktion): every copy counts at the
+     post, from the members, which every machine moves alike (sv.c sv_SendToGroup in the masters' shared region) */
+  if (he_ErrandCountsMembers(e->kind))
+    sv_CountGroupMembers(e);
+  if (e->stage != HE_STAGE_ENDED)
     return;
   k = he_ErrandSlot(e);
-  he_ErrandState[k] = he_ErrandState[k] == ERRAND_END_SENT ? ERRAND_DONE : ERRAND_END_ARRIVED;
+  /* an end decided in place (he_ErrandEndHere) stays: an end posted before it does not run the handler's end again */
+  if (he_ErrandState[k] != ERRAND_DONE)
+    he_ErrandState[k] = he_ErrandState[k] == ERRAND_END_SENT ? ERRAND_DONE : ERRAND_END_ARRIVED;
 }
 
 void he_PostErrands(void) {

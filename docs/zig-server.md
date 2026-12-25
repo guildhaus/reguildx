@@ -87,22 +87,21 @@ place, its event sends from home), its local fields go into netsum's total, and 
 
 ### 3e: the masters of the computers' businesses
 
-`ai_RunMasterEvaluation` and `ai_UnloadCarts` for owners that are not human, in the `AI_PART_MASTER` region, one
-building kind group per step: production; staff; slots, capacity and upgrades; trade and carts; bank and
-long-distance trade; the crime masters (their events 0x3f, 0x40, 0x49, 0x61, 0x64).
+`ai_RunMasterEvaluation` and `ai_UnloadCarts` for owners that are not human move to every machine one building group
+at a time (ai.c `ai_MasterGroup`; a group moves by `ai_MasterGroupShared`). The production workshops run there. Left,
+in this order: the herb and animal workshops (`AI_MASTERS_GATHERING`), the raw materials (`AI_MASTERS_RAW`), the
+graveyard and the gypsies (`AI_MASTERS_GRAVE`), the crime masters (`AI_MASTERS_CRIME`, their events 0x3f, 0x40,
+0x49, 0x61, 0x64), the bank and the long-distance trade (`AI_MASTERS_MONEY`).
 
-- The job orders' events go from home (3a already makes the errands on every machine). The room moves
-  (`sv_SendToGroup`) apply in place, so an errand's members, their rank counts and each worker's `job` become the
-  same on every machine.
-- `ai_WorkLoad`: `ai_TradeMsgCount` counts every master's trade orders on every machine, and the factor
-  `ai_NumPlayers` goes (single player's count stays as it is). It also counts every machine's trade watches, not
-  only this machine's.
-- main_EndRound's copy of the building's budget into `AICHAR.budget` loses its gate.
-- Into the total: `flags1b4`, `AICHAR.budget`, `prodAll`, `target`, `job`, flags1c8's local bits
-  (`AI_CHF_STAFF_CHECKED`, `AI_CHF_MASTER_DONE`, 0x10), the errands' groups, `renovationSpent`.
-- Local reads to remove: about 25 tests of a body's room in ai.c (`ai_Chars[x].scene->group == bld->id`, idle
-  workers); ai.c's forest planting, which returns without the interior's map; the caches `ai_TradeMsgCount` and
-  `amt_Flip`. The human-kind tests of the production settings belong to 3f.
+- A group moves whole: its steps share the master's budget, flags1b4 and the work tables.
+- The raids' end in `sv_MoveToGroup` (`cm_SendExSetHE(-1)`, the crime masters' workers) is refused in a region; it
+  needs the errands' in-place end (he_errand.c).
+- Into the total with their groups: flags1c8's 0x10 (raw materials) and `AI_CHF_STAFF_CHECKED` (crime).
+- Local reads to remove: the room tests of the other groups (`ai_Chars[x].scene->group == bld->id`), the forest
+  planting, which returns without the interior's map; with the last group the factor `ai_NumPlayers` in
+  `ai_WorkLoad` and the count `ai_TradeMsgCount` go. `amt_Flip` (amt.c) is the offices', not the masters'.
+- One-machine code that takes a worker of such a business out of his job must do it by message, as the accident and
+  the illness do (he.c `he_LeaveJob`). netsum's `job` names any other.
 - Prerequisite: the rooms agree on every machine (netsum's `~room`, `~scriptRoom` have so far). Where they do not,
   phase 5's interior work comes first.
 - Before moving them: a test player line or a run that reaches the hunters' and the graveyard's businesses (the
@@ -120,7 +119,8 @@ seed from rand(), changed by the owner's window, never sent, saved per machine) 
 - the saves keep it on every machine alike.
 
 Then `ai_IsLocalJob`'s human rule goes, and so do the kind tests (`AICHAR_PLAYER` on the own machine,
-`AICHAR_NETPLAYER` elsewhere) in `ai_DrawSettingGood`'s callers and `ai_SettingFactor`.
+`AICHAR_NETPLAYER` elsewhere) in `ai_DrawSettingGood`'s callers and `ai_SettingFactor`. `renovationSpent` (the
+players' renovations and upgrades, ai.c `ai_BuyUpgrade`) goes into the total.
 
 **A player who leaves**: his businesses run on with his last settings; his character stays a human who does nothing.
 
@@ -172,8 +172,8 @@ Pending decisions:
   original's "a load is a new start".
 
 Open, by the phase that resolves it:
-- **3e**: `AICHAR.budget` and the errands' groups are local; an ended errand's record stays up to a minute; the
-  event searches outside a region go by slot, which differs between machines.
+- **3e**: the other groups' `AICHAR.budget`, jobs and errand groups are local; an ended errand's record stays up to
+  a minute; the event searches outside a region go by slot, which differs between machines.
 - **3e**: one unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen
   since. netsum's `obj` table names the field if it recurs; perhaps the host's master.
 - **Phase 4**: the events (`evt`) are not in the total: active copies change records before or without a post, a

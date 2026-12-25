@@ -11,9 +11,10 @@
    runs neither: it follows the active one's posts (cm_SendExSetHE: the clocks, the stage and the tail), which go
    after the copy is made and once a minute when they changed (he_PostErrands), so the copies agree at the next minute's
    message point in what the post carries. What an alloc handler sets outside those words from the message alone is
-   set on every copy (the renovation's building). Its group (ids and the rank counts in words14: the workers the home
-   machine put on the job) is the home machine's, until the masters run on every machine (step 3e); netsum's errand
-   table has it local.
+   set on every copy (the renovation's building). Its group (ids and the rank counts in words14) is alike on every
+   machine where the business's masters run on every machine (ai.c ai_BuildingMastersShared): they move its workers
+   there, every copy recounts at a post, and a freed copy takes its workers' job off it; elsewhere it is the home
+   machine's, local in netsum.
 
    The end goes from the active copy: where its code frees it, the end is posted instead (HE_STAGE_ENDED, due now) and
    every copy is freed at the first run after the post arrived, the same run on every machine. Where a worker's leave
@@ -40,7 +41,8 @@ void he_ErrandIssuer(struct AIJOB *e, int issuer);
 int he_ErrandKeeps(struct AIJOB *e);
 /* sv.c sv_MoveToGroup: the worker who left e ends it, its end posted due now (another event's too, as the original
    posted it). An errand ends at the post's message point on every machine, and a later post of the minute
-   (he_PostErrands) does not undo it */
+   (he_PostErrands) does not undo it. In a shared region (aishared.h) every copy ends it in place, as he_ErrandKeeps
+   does there */
 void he_ErrandEndDue(struct AIJOB *e);
 /* he_FreeEvents: every record freed at once (a new game, a load) */
 void he_ErrandsFreeAll(int on);

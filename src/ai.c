@@ -144,7 +144,11 @@ int ai_WorkLimit(void) {
   return n;
 }
 /* 0x47dd30, the current AI work load: the number of players times the trade messages sent since the last
-   reset, plus the open trade jobs (kind 0xb whose flags byte is still 0) */
+   reset, plus the open trade jobs (kind 0xb whose flags byte is still 0). The port's: the masters that run on every
+   machine (ai_MasterShared) count their trade messages alike everywhere (ai_SharedTradeMsgCount), and every open
+   trade job, which is an errand on every machine (he_errand.h); the masters still on their home machine count as the
+   original did, this machine's trade messages times the players and this machine's trade jobs, plus the shared
+   ones */
 
 int ai_WorkLoad(void) {
   int n;
@@ -152,12 +156,12 @@ int ai_WorkLoad(void) {
 
   n = 0;
   for (j = he_FindEvent(1, 0, HE_AI_WATCH_TRANSPORT); j; j = he_NextEvent()) {
-    /* the port's: another machine's errand (he_errand.h) is not counted, the original's machine had none of them;
-       phase 3e counts every machine's jobs and trades alike */
-    if (j->flags == 0 && !(j->opts & HE_OPT_PASSIVE))
+    if (j->flags == 0 && (ai_InShared() || !(j->opts & HE_OPT_PASSIVE)))
       n++;
   }
-  return ai_NumPlayers * ai_TradeMsgCount + n;
+  if (ai_InShared())
+    return ai_SharedTradeMsgCount + n;
+  return ai_SharedTradeMsgCount + ai_NumPlayers * ai_TradeMsgCount + n;
 }
 /* 0x47dd70, a character kind that works for a master (2..5) */
 
@@ -491,78 +495,168 @@ void ai_ResetJob(AICHAR *c) {
     c->flags1b4 |= AI_WORK_ORDER_ACTIVE;
   }
 }
+/* the port's: the masters' groups by the step ai_RunMasterEvaluation dispatches a building to. A group moves to every
+   machine whole: its steps (production, staff, slots, capacity, upgrades, the carts and the trade) share the
+   master's budget, flags1b4, the round's flags1c8 bit and the tables ai_Slots / ai_arEntries, which a step left on
+   the home machine would write in place under a step that runs everywhere */
+enum {
+  AI_MASTERS_NONE,
+  /* ai_EvaluateProduction: the smithy, the stonemason, the carpenter, the tavern, the church */
+  AI_MASTERS_PRODUCTION,
+  /* ai_EvaluateProductionFlags: the herbalist, the perfumery, the tailor (their herbs and animals) */
+  AI_MASTERS_GATHERING,
+  /* ai_EvaluateProductionCategory2: the forest, the quarry, the mine (deposits, harvest, the forest's planting) */
+  AI_MASTERS_RAW,
+  /* ai_EvaluateProductionGraveyard, ai_EvaluateProductionGypsies */
+  AI_MASTERS_GRAVE,
+  /* ai_CalcMeisterWache, ai_CalcMeisterDiebe, ai_CalcMeisterRaeuber */
+  AI_MASTERS_CRIME,
+  /* ai_CalcMeisterBank, ai_CalcMeisterFernhaendler */
+  AI_MASTERS_MONEY
+};
+
+static int ai_MasterGroup(const AIBLD *b) {
+  int cls = gm_BuildingClass(b->type);
+  char k = ai_BTypesPtr[b->type].kind;
+
+  if (cls == 2)
+    return AI_MASTERS_RAW;
+  if (cls != 1 && cls != 4) {
+    if (k == gt_STADTWACHE || k == gt_DIEBESGILDE || k == gt_RAEUBERLAGER)
+      return AI_MASTERS_CRIME;
+    if (k == gt_GELDLEIHE || k == gt_LAGERHAUS)
+      return AI_MASTERS_MONEY;
+    return AI_MASTERS_NONE;
+  }
+  if (k == gt_PARFUMERIE || k == gt_KRAEUTERLADEN || k == gt_SCHNEIDEREI)
+    return AI_MASTERS_GATHERING;
+  if (k == gt_FRIEDHOF || k == gt_ZIGEUNERLAGER)
+    return AI_MASTERS_GRAVE;
+  return AI_MASTERS_PRODUCTION;
+}
+
+/* the groups that run on every machine; the others stay on the master's home machine (ai_IsLocalJob) */
+static int ai_MasterGroupShared(int group) { return group == AI_MASTERS_PRODUCTION; }
+
+int ai_BuildingMastersShared(const AIBLD *b) {
+  if (b == 0 || b->owner == 0xffff || AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
+    return 0;
+  return ai_MasterGroupShared(ai_MasterGroup(b));
+}
+
+int ai_MasterShared(const AICHAR *c) {
+  if ((c->kind != AICHAR_FOREMAN && c->kind != AICHAR_MASTER) || c->jobId == 0)
+    return 0;
+  return ai_BuildingMastersShared(c->bld);
+}
+
+static int ai_MasterDue(const AICHAR *c) {
+  return ai_Time_rec.hour >= 6 && (ai_Time_rec.hour != 6 || ai_Time_rec.min >= 0x1e) &&
+         (c->flags1b4 & AI_WORK_ORDER_ACTIVE);
+}
+
+static void ai_EvaluateMaster(AICHAR *c);
+
 /* 0x47e990, runs the evaluation of a master from 6:30 on, for a local job whose flags1b4 has AI_WORK_ORDER_ACTIVE
    (the logged master writes its budget lines first): sets the budget of the building's owner, fills ai_Watch for the
    player's building, then calls the step of the building's kind: production (the classes 1 / 4: kinds 0xe / 8 /
    0x20, 0x1d, 0x1f, the rest), class 2, or the masters of the guard (0x13), thieves (4), robbers (0x10), bank (5)
-   and long-distance trader (9) */
+   and long-distance trader (9). The port's: a master of a group that runs on every machine is left to
+   ai_RunSharedMasters */
 
 void ai_RunMasterEvaluation(AICHAR *c) {
+  if (ai_MasterDue(c) && ai_IsLocalJob(c) && !ai_MasterShared(c))
+    ai_EvaluateMaster(c);
+}
+
+/* the port's: the masters of the groups that run on every machine (ai_MasterGroupShared), in the masters' shared
+   region (aishared.h) at the minute's message point before the events run (cm.c cm_ExTime). There every machine has
+   what the errands' active copies changed in the last minute (their posts, he_errand.h); after the events the active
+   copy's machine alone has this minute's */
+
+void ai_RunSharedMasters(void) {
+  AISHARED region;
+  AICHAR *c;
+
+  ai_SharedTradeMsgCount = 0;
+  region = ai_SharedBegin(AI_PART_MASTERS);
+  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++) {
+    if (c->id != 0xffff && ai_MasterDue(c) && ai_MasterShared(c)) {
+      /* the port's: the production choice scans the entries in a random order of all 32 places, as many as the
+         count (0x47f1be: perm[i] for i below ai_NEntries_pt7), so it reads places past the count, which the master
+         evaluated before left: another workshop's goods, chosen as this one's product. The masters before differ
+         between machines, so each master here starts from empty tables, whose places past the count hold no good */
+      memset(ai_arEntries, 0, sizeof(ai_arEntries));
+      memset(ai_Slots, 0, sizeof(ai_Slots));
+      ai_EvaluateMaster(c);
+    }
+  }
+  ai_SharedEnd(region);
+}
+
+/* ai_RunMasterEvaluation's body after its tests */
+static void ai_EvaluateMaster(AICHAR *c) {
   char buf[256];
   AIWATCH *w;
-  int t;
   char k;
 
-  if (ai_Time_rec.hour >= 6 && (ai_Time_rec.hour != 6 || ai_Time_rec.min >= 0x1e) &&
-      ai_IsLocalJob(c) && (c->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
-    if (c == ai_MasterLogged) {
-      sprintf(buf, "Evaluation von Meister %s in %s beginnt...",
-              ai_MasterLogged->first, ai_MasterLogged->bld->name);
-      sprintf(buf, "Aktuelles Budget: %li", ai_MasterLogged->budget);
-      sprintf(buf,
-              "Tats\xe4"
-              "chlich verf\xfc"
-              "gbares Budget: %li",
-              gm_GetGoodsValue(&ai_Chars[c->bld->owner]));
-    }
-    if (c->bld->owner == c->id)
-      c->budget = gm_GetGoodsValue(c);
-    if (c->bld == ai_PlayerBuilding || c->bld == ai_FallbackBuilding) {
-      w = &ai_Watch;
-      w->bld = c->bld;
-      w->ch = c;
-      w->owner = &ai_Chars[c->bld->owner];
-      w->budget = c->budget;
-    }
-    if (gm_BuildingClass(c->bld->type) != 1 &&
-        gm_BuildingClass(c->bld->type) != 4) {
-      if (gm_BuildingClass(c->bld->type) == 2) {
-        ai_EvaluateProductionCategory2(c);
-        return;
-      }
-      k = ai_BTypesPtr[c->bld->type].kind;
-      if (k == gt_STADTWACHE) {
-        ai_CalcMeisterWache(c);
-        return;
-      }
-      if (k == gt_DIEBESGILDE) {
-        ai_CalcMeisterDiebe(c);
-        return;
-      }
-      if (k == gt_RAEUBERLAGER) {
-        ai_CalcMeisterRaeuber(c);
-        return;
-      }
-      if (k == gt_GELDLEIHE) {
-        ai_CalcMeisterBank(c);
-        return;
-      }
-      if (k != gt_LAGERHAUS)
-        return;
-      ai_CalcMeisterFernhaendler(c);
+  if (c == ai_MasterLogged) {
+    sprintf(buf, "Evaluation von Meister %s in %s beginnt...",
+            ai_MasterLogged->first, ai_MasterLogged->bld->name);
+    sprintf(buf, "Aktuelles Budget: %li", ai_MasterLogged->budget);
+    sprintf(buf,
+            "Tats\xe4"
+            "chlich verf\xfc"
+            "gbares Budget: %li",
+            gm_GetGoodsValue(&ai_Chars[c->bld->owner]));
+  }
+  if (c->bld->owner == c->id)
+    c->budget = gm_GetGoodsValue(c);
+  if (c->bld == ai_PlayerBuilding || c->bld == ai_FallbackBuilding) {
+    w = &ai_Watch;
+    w->bld = c->bld;
+    w->ch = c;
+    w->owner = &ai_Chars[c->bld->owner];
+    w->budget = c->budget;
+  }
+  if (gm_BuildingClass(c->bld->type) != 1 &&
+      gm_BuildingClass(c->bld->type) != 4) {
+    if (gm_BuildingClass(c->bld->type) == 2) {
+      ai_EvaluateProductionCategory2(c);
       return;
     }
     k = ai_BTypesPtr[c->bld->type].kind;
-    if (k != gt_PARFUMERIE && k != gt_KRAEUTERLADEN && k != gt_SCHNEIDEREI) {
-      if (k == gt_FRIEDHOF)
-        ai_EvaluateProductionGraveyard(c);
-      else if (k == gt_ZIGEUNERLAGER)
-        ai_EvaluateProductionGypsies(c);
-      else
-        ai_EvaluateProduction(c);
-    } else
-      ai_EvaluateProductionFlags(c);
+    if (k == gt_STADTWACHE) {
+      ai_CalcMeisterWache(c);
+      return;
+    }
+    if (k == gt_DIEBESGILDE) {
+      ai_CalcMeisterDiebe(c);
+      return;
+    }
+    if (k == gt_RAEUBERLAGER) {
+      ai_CalcMeisterRaeuber(c);
+      return;
+    }
+    if (k == gt_GELDLEIHE) {
+      ai_CalcMeisterBank(c);
+      return;
+    }
+    if (k != gt_LAGERHAUS)
+      return;
+    ai_CalcMeisterFernhaendler(c);
+    return;
   }
+  k = ai_BTypesPtr[c->bld->type].kind;
+  if (k != gt_PARFUMERIE && k != gt_KRAEUTERLADEN && k != gt_SCHNEIDEREI) {
+    if (k == gt_FRIEDHOF)
+      ai_EvaluateProductionGraveyard(c);
+    else if (k == gt_ZIGEUNERLAGER)
+      ai_EvaluateProductionGypsies(c);
+    else
+      ai_EvaluateProduction(c);
+  } else
+    ai_EvaluateProductionFlags(c);
 }
 /* 0x47ec20, the master's open slots: how much of an item to make */
 
@@ -4108,7 +4202,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           msg.flags = 2;
           msg.time = ai_Time_rec;
           msg.arg[0] = ai_Chars[i].netId;
-          cm_SendLongMessage(&msg);
+          cm_SendFromHome(ch, &msg);
         }
       }
       n = 0;
@@ -4150,7 +4244,7 @@ void ai_UpdateStaff(AICHAR *ch) {
           msg.hireRoom = -1;
           msg.hireFlag = 1;
           msg.hireTitle = ai_BTypesPtr[ch->bld->type].title2;
-          cm_SendLongMessage(&msg);
+          cm_SendFromHome(ch, &msg);
           ch->budget -= v;
         }
       }
@@ -4319,6 +4413,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   char buf[1024];
   int a, d, ma, mb, x, y;
   int cnt, r;
+  int home;
 
   if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE) && (int)util_Random(100) >= n) {
     a = b->level.lvl1c;
@@ -4345,6 +4440,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
       msg.arg[2] = y != 0;
       cnt = msg.arg[2] + msg.arg[1];
       msg.arg[3] = 1;
+      home = cm_HomeBegin(c);
       cm_BeginGroup("AI-Slots");
       cm_SendLongMessage(&msg);
       cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_OwnPlayer, 8000);
@@ -4367,6 +4463,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
                              c->bld->id, -1, 0, 0);
       c->budget += cnt * -8000;
       cm_EndGroup("AI-Slots");
+      cm_HomeEnd(home);
       c->flags1c8 |= AI_CHF_MASTER_DONE;
     }
   }
@@ -4376,6 +4473,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
 void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
   AICHAR *c = ch;
   AIMSG msg;
+  int home;
 
   if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE)) {
     if ((int)util_Random(100) >= n) {
@@ -4390,12 +4488,14 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
         msg.arg[0] = b->objId;
         msg.arg[1] = 1;
         msg.arg[3] = 1;
+        home = cm_HomeBegin(c);
         cm_BeginGroup("AI-kapazit\344t");
         cm_SendLongMessage(&msg);
         cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_OwnPlayer,
                          0x3200);
         c->budget += -0x3200;
         cm_EndGroup("AI-kapazit\344t");
+        cm_HomeEnd(home);
         c->flags1c8 |= AI_CHF_MASTER_DONE;
       }
     }
@@ -4493,7 +4593,7 @@ void ai_SendJobOrders(AIINFO *info) {
         msg.arg[3] = k;
         msg.arg[0] = info->ch->bld->id;
         msg.arg[1] = ai_Chars[i].netId;
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(info->ch, &msg);
         info->z2++;
       }
     }
@@ -4526,7 +4626,7 @@ void ai_SendJobOrders(AIINFO *info) {
     }
     msg.goodsOrder.count = (unsigned char)msg.nIds;
     if (msg.nIds != 0 && msg.goodsOrder.item != 0) {
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(info->ch, &msg);
       info->z1++;
       return;
     }
@@ -4572,7 +4672,7 @@ void ai_SendJobOrders(AIINFO *info) {
     }
     msg.goodsOrder.count = (unsigned char)msg.nIds;
     if (msg.nIds != 0 && msg.goodsOrder.item != 0) {
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(info->ch, &msg);
       info->z1++;
       return;
     }
@@ -4604,7 +4704,7 @@ void ai_SendJobOrders(AIINFO *info) {
         }
       }
       if (msg.nIds != 0 && msg.itemId != 0) {
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(info->ch, &msg);
         info->z1++;
         return;
       }
@@ -4647,7 +4747,7 @@ void ai_SendJobOrders(AIINFO *info) {
         msg.arg[5] = info->b->objId;
         msg.arg[4] = info->c->objId;
       }
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(info->ch, &msg);
     } else {
       if (info->n1 <= 1 || info->z1 != 0)
         total = info->n2 / info->n1 + info->z2;
@@ -5039,7 +5139,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
           msg.n = own->id;
           msg.ch = ch->bld->id;
           msg.jobId = -1;
-          cm_SendLongMessage(&msg);
+          cm_SendFromHome(ch, &msg);
           sprintf(buf,
                   "ai_MeisterCollectTrans(): Verlorener Transporter wird von "
                   "%s nach %s geschickt",
@@ -5138,13 +5238,18 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
     ch->flags1b4 &= ~0x80;
   }
 }
-/* 0x48a380, the unload order of the stolen goods carts of a master's building */
+/* 0x48a380, the unload order of the stolen goods carts of a master's building. The port's: a master of a group that
+   runs on every machine (ai_MasterShared) orders in the masters' shared region, the order from its home machine */
 
 void ai_UnloadCarts(AICHAR *ch) {
   AIOBJ *car;
   int id, fill;
+  int shared = ai_MasterShared(ch);
+  AISHARED region;
 
-  if (ai_IsLocalJob(ch) && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
+  if ((shared || ai_IsLocalJob(ch)) && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
+    if (shared)
+      region = ai_SharedBegin(AI_PART_MASTERS);
     for (car = gm_Query(ch->bld->objList, 3, 6, 4, 0x1d, 3, ch->bld->owner);
          car; car = gm_QueryNext()) {
       AIMSG msg;
@@ -5163,9 +5268,11 @@ void ai_UnloadCarts(AICHAR *ch) {
         msg.repair.car = id;
         msg.repair.cost = 0;
         msg.repair.n = 100 - fill;
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
       }
     }
+    if (shared)
+      ai_SharedEnd(region);
   }
 }
 /* 0x48a4d0, the trade master's round (returns 1; a building of type 0x116 goes to ai_MeisterTradeAllgemein):
@@ -5316,7 +5423,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         msg.repair.mode = 5;
         msg.repair.cost = 0;
         msg.repair.n = 100 - car->fill;
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
         car = gm_QueryNext();
         continue;
       }
@@ -5615,8 +5722,11 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           msg.n = n;
           msg.ch = ch->netId;
           if (!ai_TradeMsgOff) {
-            cm_SendLongMessage(&msg);
-            ai_TradeMsgCount++;
+            cm_SendFromHome(ch, &msg);
+            if (ai_InShared())
+              ai_SharedTradeMsgCount++;
+            else
+              ai_TradeMsgCount++;
           }
         }
       }
@@ -6326,6 +6436,7 @@ int ai_TradeMsgCount =
     0; /* 0x6f046c, the trade messages sent since the last reset */
 int ai_TradeMsgOff; /* 0xf86a24, read-only in every source: nonzero suppresses the trade
                                           message and its count (never set in this build) */
+int ai_SharedTradeMsgCount;
 int ai_NSlots;          /* 0xf86a28 */
 int ai_NEntries_pt7;        /* 0xf86a2c */
 AISLOT ai_Slots[128];   /* 0xf86a40 */

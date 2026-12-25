@@ -152,8 +152,8 @@ pub const Table = enum(u8) {
     evt,
     /// the AI's errands (include/he_errand.h: the computers' own work orders, an active copy on the issuer's machine
     /// and a passive one on the others), out of evt by their kind, in the same row and in the total. Their group's
-    /// members (ids, the rank counts w14[0..1]) are local: the job orders (ai.c) and the errand's own handlers on
-    /// the active copy write them, on the home machine alone until phase 3e
+    /// members (ids, the rank counts w14[0..1]) are local where the business's masters run on its home machine
+    /// (src/netsum.c ns_EvtRow): the job orders (ai.c) write them there alone
     errand,
     /// the markets: the stock blocks (gm_StockBlocks_abu7) and their goods records with the prices
     mkt,

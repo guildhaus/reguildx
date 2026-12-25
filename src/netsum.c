@@ -232,10 +232,18 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
 }
 
 /* the bits of AICHAR.flags1c8 a machine keeps for itself: "sent to work" of the daily routine (he_RunRoutine, which
-   runs on the master only), the round's "staff checked" / "done" of a master's AI (ai.c's master evaluation, on the
+   runs on the master only), the round's "staff checked" of a crime master's AI (ai.c's master evaluation, on the
    machine ai_IsLocalJob names) and 0x10, the search for new deposits posted (ai.c, once per master); only that code
-   reads them */
-#define NS_CHF_LOCAL (AI_CHF_SENT_TO_WORK | AI_CHF_STAFF_CHECKED | AI_CHF_MASTER_DONE | 0x10)
+   reads them. NS_CHF_JOB adds the round's "done" of a master's AI, alike where the master runs on every machine */
+#define NS_CHF_LOCAL (AI_CHF_SENT_TO_WORK | AI_CHF_STAFF_CHECKED | 0x10)
+#define NS_CHF_JOB (NS_CHF_LOCAL | AI_CHF_MASTER_DONE)
+
+/* a worker, foreman or master of a business whose masters run on every machine: his job moves on every machine alike
+   (ai.c ai_SendJobOrders in the masters' shared region, the messages, an errand's end, he_errand.c) */
+static int ns_WorksShared(const AICHAR *c) {
+  return (c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN || c->kind == AICHAR_MASTER) &&
+         ai_BuildingMastersShared(c->bld);
+}
 
 static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "id", c->id);
@@ -292,7 +300,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "heldRounds", c->heldRounds);
   ns_Uint(r, "formation", c->formation);
   ns_Uint(r, "b1c5", c->b1c5);
-  ns_Hex(r, "flags1c8", c->flags1c8 & ~NS_CHF_LOCAL);
+  ns_Hex(r, "flags1c8", c->flags1c8 & ~NS_CHF_JOB);
   ns_Hex(r, "flags1cc", c->flags1cc);
   ns_Float(r, "loyalty", -1, c->loyalty);
   ns_Ints(r, "worth", c->worth, 4);
@@ -322,14 +330,19 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Local(r, 1);
   ns_Uint(r, "ownKind", c->kind);
   ns_Int(r, "partyId", c->partyId);
-  /* local: the job state of a worker or master (the event it works in, the order flags, budget, product, target),
-     which only the machine that runs it keeps (ai_IsLocalWorker / ai_IsLocalJob: the owner's share; sv.c sets job,
-     ai_ResetJob and main.c the budget there, with no message); the others hold the copy of the hire (cm_ExHire) */
+  /* the job state of a worker or master (the event it works in, the order flags, budget, product, target): local
+     where only the machine that runs it keeps it (ai_IsLocalWorker / ai_IsLocalJob: the owner's share; sv.c sets job,
+     ai_ResetJob and main.c the budget there, with no message; the others hold the copy of the hire, cm_ExHire). A
+     business whose masters run on every machine (ai.c ai_BuildingMastersShared) has it alike everywhere */
+  ns_Local(r, !ns_WorksShared(c));
   ns_Int(r, "job", (int)ns_JobId(c->job));
+  ns_Local(r, !ai_MasterShared(c));
   ns_Hex(r, "flags1b4", c->flags1b4);
   ns_Int(r, "budget", c->budget);
   ns_Int(r, "prod", c->prodAll);
   ns_Int(r, "target", c->target);
+  ns_Hex(r, "flags1c8.done", c->flags1c8 & AI_CHF_MASTER_DONE);
+  ns_Local(r, 1);
   /* local: the bits of flags1c8 that one machine sets for itself with no message (NS_CHF_LOCAL) */
   ns_Hex(r, "flags1c8.local", c->flags1c8 & NS_CHF_LOCAL);
   /* local until shown alike (docs/lockstep.md, netsum): the body's room, its group (a building's id) and
@@ -806,8 +819,9 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   ns_Clock(r, ns_Clock60Names, &e->clock60);
   ns_Hex(r, "text", e->text != 0 ? ns_Fnv32(e->text, e->textSize) : 0);
   if (he_IsErrand(e)) {
-    /* its group: the members and their rank counts, the active copy's (Table.errand in src/zig/netsum.zig) */
-    ns_Local(r, 1);
+    /* its group: the members and their rank counts, the home machine's (Table.errand in src/zig/netsum.zig), alike
+       where its business's masters run on every machine (ai.c ai_BuildingMastersShared) */
+    ns_Local(r, !ai_BuildingMastersShared(gm_FindBuildingById(e->from)));
     ns_Ints(r, "w14", w14, NS_EVT_GROUP_COUNTS);
     ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
     ns_Local(r, 0);

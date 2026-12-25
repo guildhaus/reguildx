@@ -193,6 +193,8 @@ extern char ai_AmbushSpots[8][32]; /* 0x625720, "sp_AUFLAUERLEGEN_NORDEN" ... */
 extern AICHAR *ai_Partner;         /* 0x6f0468 */
 extern int
     ai_TradeMsgCount; /* 0x6f046c, the trade messages sent since the last reset */
+/* the port's: the trade messages of the masters that run on every machine this minute (ai_WorkLoad) */
+extern int ai_SharedTradeMsgCount;
 extern float
     ai_Rating; /* 0x6f1ba0, the smoothed game rating (statistics out[5]; the running rating ai_RatingBase follows it) */
 extern unsigned char ai_OwnPlayer; /* 0x6f1bc5 */
@@ -249,6 +251,11 @@ int ai_IsLocalWorker(AICHAR *c);   /* 0x47e840 */
 int ai_IsLocalJob(AICHAR *c);      /* 0x47e8b0 */
 void ai_ResetJob(AICHAR *c);       /* 0x47e940 */
 void ai_RunMasterEvaluation(AICHAR *c);          /* 0x47e990 */
+/* the port's: the masters that run on every machine (a computer's business of a group ai.c moved there), in the
+   masters' shared region at the minute's message point (cm.c cm_ExTime); the others run on their home machine */
+void ai_RunSharedMasters(void);
+int ai_MasterShared(const AICHAR *c);
+int ai_BuildingMastersShared(const AIBLD *b);
 void ai_PlanSlots(AICHAR *ch, AIOBJ *b);         /* 0x47ec20 */
 void ai_SendRemoveEmptyGoods(AIOBJ *stall);      /* 0x47ed60 */
 void ai_EvaluateProduction(AICHAR *ch);          /* 0x47edb0 */

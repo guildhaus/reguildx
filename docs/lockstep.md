@@ -253,17 +253,29 @@ the day end ("ai: sends ...", "ai: actions ...") and printed by netsim.
 
 ## The AI: what runs where
 
-Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, `he_RunEvents`, the
-rating, `ai_UpdateNeeds`, `ai_RunMasterEvaluation`, `ai_UpdateCharacters`, then `he_PostErrands`.
+Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters
+(`ai_RunSharedMasters`), `he_RunEvents`, the rating, `ai_UpdateNeeds`, `ai_RunMasterEvaluation`,
+`ai_UpdateCharacters`, then `he_PostErrands`.
 
 - **The character pass** (ai.c `ai_MasterUpdate`, kinds 2 to 5) runs in the `AI_PART_CHARS` region on every machine:
   the foreman hire, `ai_FindPartner`, `ai_FillNearRing`, `ai_ChooseAction` and `ai_ExecuteAction`. Events, deaths,
   grave orders and shots it creates go from home. News goes through he_Notice.
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
   message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
-- **Still one machine's**: the master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`) and the copy of
-  `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`) and he_grave.c
-  `he_GraveyardRunsHere`; the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's host.
+- **The masters** of a computer's business whose group runs on every machine (ai.c `ai_MasterGroupShared`: the
+  production workshops; `ai_MasterShared`, `ai_BuildingMastersShared`) run in the `AI_PART_MASTERS` region at the
+  minute's start, before `he_RunEvents`: there every machine has the errands' posts of the last minute, and after it
+  the active copies' machines have this minute's. Their job orders, hires, promotions, slots, capacity, cart buys'
+  events, repairs and trade watches go from home; the room moves (`sv_SendToGroup`) and the workers' leaves apply in
+  place, so `job` and the errands' members agree. Each master starts from empty work tables (`ai_Slots`,
+  `ai_arEntries`): the production choice reads places past their count. `ai_UnloadCarts` runs for them in the region,
+  `main_EndRound` copies their budget on every machine, and a trade errand books its master's budget by a field
+  delta from its active copy (he_b.c `he_TradeBudget`). `ai_WorkLoad` counts their trade orders once
+  (`ai_SharedTradeMsgCount`) and, inside the region, every machine's trade watches.
+- **Still one machine's**: the other groups' master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`) and
+  their copy of `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
+  and he_grave.c `he_GraveyardRunsHere`, whose accident and illness take a worker from his job by message (he.c
+  `he_LeaveJob`, 0x47); the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's host.
 - **AP events**: five events (ransom, pillory, apprenticeship, university, lover) register an AP entry on their
   active copy only. They send it as `CMSYS_AP_EVENT` (he.h `he_AddApEventShared`), which every machine registers on
   arrival.
@@ -281,8 +293,12 @@ others passive. Single player keeps flag 1.
   every copy.
 - The end: where the active copy would free the record, it posts `HE_STAGE_ENDED` due now and stops; every copy is
   freed at its first run after the post. A worker leaving its last job ends it by a post too (`he_ErrandEndDue`).
+  Inside a shared region every copy decides the end in place instead (`he_ErrandEndHere`).
 - A leave ends the leaver's errands on every machine at once.
-- The members and rank counts, and each worker's `job`, are the active copy's machine's (local in netsum).
+- The members: a business whose masters run on every machine moves them on every machine (the masters' region,
+  messages), and every copy recounts the rank counts at each post (the active copy's handler recounts by the hour).
+  At its final free every copy takes its workers' `job` off it. Elsewhere the members, the counts and the `job` are
+  the home machine's (local in netsum).
 
 ## A player who leaves
 
@@ -320,8 +336,8 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   (id counters, simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes, evidence as a set, history), town
   positions (`pos`), parties, markets (`mkt`) and the errands (`errand`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
-  (only its members have it), the local fields (`loc`: an errand's group, `job`, a character's room, presentation)
-  and rand() (`rnd`).
+  (only its members have it), the local fields (`loc`: the job state and errand groups of the businesses whose
+  masters run on their home machine, a character's room, presentation) and rand() (`rnd`).
 - Every game sends the total as `CMSYS_STATE_HASH`. The session (session.zig `Hashes`) compares a minute once every
   game in it has sent one; a game that left is not waited for. The first minute that differs is traced and told
   to every game (`CMSYS_DESYNC`), as is the first that agrees again. A game shows it as a chat line

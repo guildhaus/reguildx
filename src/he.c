@@ -2429,6 +2429,18 @@ void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
     }
   }
 }
+/* the port's: a worker an accident or illness takes from his job leaves it by the message 0x47 (cm_ExChangePlayerHe),
+   which every machine applies. The simulations that roll them run on one machine (he_person.c, he_grave.c), while the
+   job of a business whose masters run on every machine is alike everywhere (ai.c ai_BuildingMastersShared); the
+   original left it in place on its machine. In a shared region every machine runs the code, and the leave is in
+   place */
+static void he_LeaveJob(AICHAR *c) {
+  if (ai_InShared())
+    sv_MoveToGroup(0, 0, c->id, 0);
+  else
+    cm_SendCharClear(c->netId, 0, 0);
+}
+
 /* 0x5414a0, the accident of the character c at its workplace bld (the accident simulation he_RunAccidentSim rolls it):
    for value <= 0 it dies (its script stopped, the death message 0x71 posted, from the event ev's character or
    else the boss), and a playing boss (kind 6 / 7) gets the news 0x1bb0, or 0x414a for a kind 0x14 character,
@@ -2444,7 +2456,7 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
   float half;
 
   if (value <= 0.0f) {
-    sv_MoveToGroup(0, 0, c->id, 0);
+    he_LeaveJob(c);
     if (c->scene != 0 && c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
     memset(&m, 0, sizeof(m));
@@ -2476,7 +2488,7 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
   half = gm_CharacterBaseHealth(c) * 0.5f;
   if (value < half && he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
       c->scene != 0) {
-    sv_MoveToGroup(0, 0, c->id, 0);
+    he_LeaveJob(c);
     if (c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, 0);
@@ -2538,7 +2550,7 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
   half = gm_CharacterBaseHealth(c) * 0.5f;
   if (value < half && he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
       c->scene != 0) {
-    sv_MoveToGroup(0, 0, c->id, 0);
+    he_LeaveJob(c);
     if (c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
     if (obj == -1)

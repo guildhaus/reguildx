@@ -3778,6 +3778,13 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     /* the port's: the wind (shot.c) by the minute it now shows, here on every machine at the minute's message point;
        sv_RunFrame updated it every frame, whose first frame after the minute differed between the machines */
     ai_UpdateWind();
+    memset(&ai_Watch, 0, sizeof(ai_Watch));
+    /* the port's: the masters that run on every machine, before the events run (ai.c ai_RunSharedMasters) */
+    if (cm_RunCharacters) {
+      part = ai_PartBegin(AI_PART_MASTERS);
+      ai_RunSharedMasters();
+      ai_PartEnd(part);
+    }
     if (cm_RunEvents) {
       he_RunEvents();
       he_UpdateCartSpeeds();
@@ -3789,7 +3796,6 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     }
     if (cm_RunCharacters)
       ai_UpdateNeeds();
-    memset(&ai_Watch, 0, sizeof(ai_Watch));
     if (cm_RunCharacters) {
       ai_TradeMsgCount = 0;
       part = ai_PartBegin(AI_PART_MASTERS); /* the port's counts (aishared.h) */
