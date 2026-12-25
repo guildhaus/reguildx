@@ -5,3 +5,7 @@
 /.zed/settings.json
 /.toolchain/
 /zig-pkg/
+
+# [epiq]: local hydrated state is never committed
+.epiq/events/
+.epiq/log/
