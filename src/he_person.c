@@ -1706,15 +1706,8 @@ static void he_PostPatrol(AIJOB *e, int stage, int mins, int drop, int more, int
 /* the port's: fixes the original's patrol, which put its guards on the job (sv_MoveToGroup at 0x545a45, 0x545c10,
    0x545f5a) and freed itself (0x545862, 0x545885, 0x545a74) without taking them off it: they stayed busy for their
    master (ai.c ai_CalcMeisterWache counts the guards without a job) until something else moved them. They leave it as
-   the other events' members do (he_errand.h he_ErrandLeaveAtFree) */
-static void he_FreePatrol(AIJOB *e) {
-  AICHAR *c;
-
-  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
-    if (c->id != 0xffff && c->job == e)
-      he_ErrandLeaveAtFree(e, c);
-  he_FreeEvent(e);
-}
+   the other events' members do (he_errand.h he_ErrandFreeCrew) */
+static void he_FreePatrol(AIJOB *e) { he_ErrandFreeCrew(e); }
 
 /* 0x545840, a Ghidra miss (disassembled): the run handler of the patrol event 0x43 (he_AllocPatrol); each stage
    posts the next one with cm_SendExSetHE, due after gm_AddTime (hours, minutes, seconds). While none of the four
@@ -4168,7 +4161,10 @@ void he_RunProtection(AIJOB *e) {
   if (e->stage == -1 || e->stage == -2) {
     if (b != 0 && he_IsActive(e))
       cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x100);
-    he_FreeEvent(e);
+    /* the port's: fixes the original's free with the collector on the job (0x54b984), where stage 4 did not move
+       him out: a cancel, or the victim's building gone or without an owner (the end posted at 0x54b909). He stayed
+       on the freed job, idle for his master; he leaves it as the patrol's guards do */
+    he_ErrandFreeCrew(e);
     return;
   }
   if ((e->opts & 4) != 0)
@@ -4324,12 +4320,15 @@ void he_RunAudit(AIJOB *e) {
   b = gm_BuildQuery(1, 1, a->auditBld);
   c = gm_FindChar(a->auditInspector);
   if (e->stage == -2 || c == 0 || b == 0 || b->owner == 0xffff) {
-    he_FreeEvent(e);
+    /* the port's: fixes the original's cancel and missing building or owner, which freed the event with the
+       inspector on it (0x54ba59 .. 0x54ba75 to the free at 0x54be06; only stage 2 moves him out): he would have
+       stayed on the freed job, idle for his master. He leaves it as at stage 2 */
+    he_ErrandFreeMember(e, c);
     return;
   }
   switch (e->stage) {
   case 0:
-    sv_MoveToGroup(b, 0, c->id, e);
+    he_ErrandJoin(e, c);
     cm_SendChrStop(c->netId);
     cm_SendChrGotoBuilding(c->netId, b->id, -1, 0, 1,
                            "BetriebsPr\xfc"
@@ -4385,7 +4384,7 @@ void he_RunAudit(AIJOB *e) {
     e->stage = 2;
     return;
   case 2:
-    sv_MoveToGroup(b, 0, c->id, 0);
+    he_ErrandMoveOut(e, c);
     cm_SendChrStop(c->netId);
     cm_SendChrGotoBuilding(c->netId, a->auditHome, a->auditHomeRoom, 0, 0,
                            "BetriebsPr\xfc"

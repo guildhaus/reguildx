@@ -57,6 +57,10 @@ void he_ErrandEndDue(struct AIJOB *e);
    the active copy alone, the passive copies' workers would stay on the job until their free, after the next minute's
    masters and hash. Elsewhere in place */
 void he_ErrandMoveOut(struct AIJOB *e, struct AICHAR *c);
+/* the port's: e's handler frees it at an end that left its member c on the job (the original's training kinds and the
+   audit): c is moved out first, as he_ErrandMoveOut moves him, and e freed unless his leave freed it
+   (sv.c sv_MoveToGroup's training kinds) */
+void he_ErrandFreeMember(struct AIJOB *e, struct AICHAR *c);
 /* the stage 0 run of a graveyard owner's decay or plunder (he_grave.c) puts its agent c on the job. Where the job is
    alike on every machine (ai.c ai_BuildingMastersShared) every copy does at the post of that run
    (he_ErrandPostArrived), the active one's handler not in place: a join written in place on the active copy alone,
@@ -69,6 +73,9 @@ void he_ErrandJoin(struct AIJOB *e, struct AICHAR *c);
    every machine, as the leave messages the handler sent would find no job once the copy is freed; elsewhere as sv.c
    sv_MoveToGroup moves him */
 void he_ErrandLeaveAtFree(struct AIJOB *e, struct AICHAR *c);
+/* the port's: a shared event's handler, which every copy runs at the free (the patrol, the protection money), frees e
+   with the members the original left on it: each leaves as he_ErrandLeaveAtFree has him */
+void he_ErrandFreeCrew(struct AIJOB *e);
 /* sv.c sv_MoveToGroup: the last member left the group event e (an ambush, an attack, a robbery, a show), whose end the
    original posted (cm_SendExSetHE -1): an errand's as he_ErrandEndDue, in a shared region in place on every copy */
 void he_GroupEmptied(struct AIJOB *e);

@@ -1299,15 +1299,8 @@ void he_AllocGraveTraining(AIJOB *e) {
 /* the port's: fixes the original's cancel and missing building, which freed the event without taking the trainee off
    it (stages -1 / -2 at 0x571c4f, the building gone at 0x571ccc and at the end at 0x571e6c, all to the free at
    0x571f3e; only the end moves him, at 0x571f24): he stayed on the freed job, idle for his master. Every exit moves
-   him out as the end does. His leave in place frees the event already (sv.c sv_MoveToGroup's training kinds) */
-static void he_GraveTrainingFree(AIJOB *e) {
-  AICHAR *ch = gm_FindChar(e->graveTrainingTrainee);
-
-  if (ch != 0 && ch->job == e)
-    he_ErrandMoveOut(e, ch);
-  if (e->kind != 0)
-    he_FreeEvent(e);
-}
+   him out as the end does (he_errand.h he_ErrandFreeMember) */
+static void he_GraveTrainingFree(AIJOB *e) { he_ErrandFreeMember(e, gm_FindChar(e->graveTrainingTrainee)); }
 /* 0x571c30, the run handler of the training job 0x8f (ai_SendFreeSpies posts its message for the free characters
    of a graveyard building: the trainee's netId, the skill index 1 / 2 / 4, the object 0x211's id; alloc
    he_AllocGraveTraining): only at the stages -2 .. 0, -1 / -2 free the event. Stage 0, while the trainee's skill is

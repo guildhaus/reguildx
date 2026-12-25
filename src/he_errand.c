@@ -73,12 +73,13 @@ int he_IsErrandKind(int kind) {
   case HE_HAUCH_DES_VERFALLS:
   case HE_PAKT_MIT_DEM_TOD:
   /* what the crime masters (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff) look for: the kidnap, the burglary, the spying
-     and the attack; and the pickpockets, whose crew's job they read */
+     and the attack; and the pickpockets and the town guard's audit, whose crew's job they read */
   case HE_ENTFUEHREN:
   case HE_EINBRUCH:
   case HE_GEB_SPIONAGE:
   case HE_ANGRIFF:
   case HE_TASCHENDIEB:
+  case HE_BETRIEBS_PRUEFUNG:
     return 1;
   }
   return 0;
@@ -220,7 +221,20 @@ static void he_CrewJoins(AIJOB *e) {
     if ((c = gm_FindChar(e->protectionCollector)) != 0)
       sv_JoinGroupWithKind(c->id, e);
     break;
+  case HE_BETRIEBS_PRUEFUNG:
+    if ((c = gm_FindChar(e->auditInspector)) != 0)
+      sv_JoinGroupWithKind(c->id, e);
+    break;
   }
+}
+
+void he_ErrandFreeCrew(AIJOB *e) {
+  AICHAR *c;
+
+  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
+    if (c->id != 0xffff && c->job == e)
+      he_ErrandLeaveAtFree(e, c);
+  he_FreeEvent(e);
 }
 
 void he_ErrandMoveOut(AIJOB *e, AICHAR *c) {
@@ -228,6 +242,13 @@ void he_ErrandMoveOut(AIJOB *e, AICHAR *c) {
     cm_SendCharClear(c->netId, 0, 0);
   else
     sv_MoveToGroup(0, 0, c->id, 0);
+}
+
+void he_ErrandFreeMember(AIJOB *e, AICHAR *c) {
+  if (c != 0 && c->job == e)
+    he_ErrandMoveOut(e, c);
+  if (e->kind != 0)
+    he_FreeEvent(e);
 }
 
 /* the agent of a graveyard owner's errand, whom its run handler's stage 0 puts on the job (he_grave.c) */

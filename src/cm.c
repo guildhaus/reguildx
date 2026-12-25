@@ -3797,7 +3797,8 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     if (cm_RunCharacters)
       ai_UpdateNeeds();
     if (cm_RunCharacters) {
-      ai_TradeMsgCount = 0;
+      /* the port's: the players' masters on their home machine; the trade count was reset at the minute's start
+         (ai.c ai_RunSharedMasters) */
       part = ai_PartBegin(AI_PART_MASTERS); /* the port's counts (aishared.h) */
       for (c = ai_Chars; (intptr_t)c < (intptr_t)&ai_Chars[0x300]; c++) {
         if (c->id != 0xffff)

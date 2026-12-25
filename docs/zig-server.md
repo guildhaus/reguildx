@@ -68,11 +68,11 @@ Done:
   the hello, TESTSETUP as a game flag.
 - Foundations: deterministic math, single player's seed in the message stream, record and replay of single player,
   the jitter mode, the generators' state in saves, a netsim network load.
-- Phase 3 up to 3d: the tools (home machine, shared region, AI streams), the AI's errands on every machine (3a), the
-  round's AI (3b), the choice (3c) and every action's execute (3d) on every machine. `ai_IsLocalMaster` is gone.
+- Phase 3 up to 3e: the tools (home machine, shared region, AI streams), the AI's errands on every machine (3a), the
+  round's AI (3b), the choice (3c), every action's execute (3d) and the masters of the computers' businesses (3e) on
+  every machine. `ai_IsLocalMaster` is gone.
 
 Remaining:
-- **3e**: the masters of the computers' businesses.
 - **3f**: the players' masters and the production settings command.
 - **3g**: the remaining gates.
 - **Phase 4**: events without active copies.
@@ -84,28 +84,6 @@ Remaining:
 
 Each step: the part runs in a shared region on every machine (its draws on its stream, its plain and reply sends in
 place, its event sends from home), its local fields go into netsum's total, and its gate goes.
-
-### 3e: the masters of the computers' businesses
-
-`ai_RunMasterEvaluation` and `ai_UnloadCarts` for owners that are not human move to every machine one building group
-at a time (ai.c `ai_MasterGroup`; a group moves by `ai_MasterGroupShared`). The production workshops, the herb,
-perfume and tailor workshops, the raw materials (forest, quarry, mine), the graveyard, the gypsies and the crime
-masters (town guard, thieves, robbers) run there. Left: the bank and the long-distance trade (`AI_MASTERS_MONEY`).
-
-- A group moves whole: its steps share the master's budget, flags1b4 and the work tables.
-- Local reads to remove: the room tests (`ai_Chars[x].scene->group == bld->id`); with the last group the factor
-  `ai_NumPlayers` in `ai_WorkLoad` and the count `ai_TradeMsgCount` go. `amt_Flip` (amt.c) is the offices', not the
-  masters'.
-- One-machine code that takes a worker of such a business out of his job must do it by message, as the accident and
-  the illness do (he.c `he_LeaveJob`) and the errands' handlers do (he_errand.c `he_ErrandMoveOut`). netsum's `job`
-  names any other.
-- An errand whose alloc handler puts its workers on the job puts them there on every copy (he_errand.c
-  `he_ErrandPassiveBegin`, `he_CrewJoins`).
-- Prerequisite: the rooms agree on every machine (netsum's `~room`, `~scriptRoom` have so far). Where they do not,
-  phase 5's interior work comes first.
-- After 3e: a 3-player run, and a `--drop` run to show that a leaver's computers and businesses run on.
-
-Player-visible: a trade's or job's effect comes a turn earlier.
 
 ### 3f: the players' masters
 
@@ -136,7 +114,8 @@ players' renovations and upgrades, ai.c `ai_BuyUpgrade`) goes into the total.
 - **Local reads not yet found.** The map of phase 3 comes from reading the code. The region's detector catches event
   sends, the total catches state that parts, and the streams in the global row catch a read that only changes the
   number of draws.
-- **Rooms.** If they stop agreeing (the interior re-entry tick), 3e waits for phase 5.
+- **Rooms.** The computers' masters read them on every machine (`ai_Chars[x].scene->group == bld->id`, netsum's
+  `~room`, `~scriptRoom`). If they stop agreeing (the interior re-entry tick), phase 5's interior work comes first.
 - **Timing.** Applied in place, a decision's effects are seen by later decisions in the same minute (no duplicate
   hire, a group's conflict decided by the pass order). Deterministic; the balance shifts slightly toward fewer
   duplicate orders.
@@ -167,19 +146,25 @@ Pending decisions:
   the scene objects' list order, every walk's plan, the animals and shared scripts. A loaded game parts from the
   continued one from its second minute. Options: append them to RGXSTAT1 one by one (after phase 4), or keep the
   original's "a load is a new start".
-- **The weapon lists** (original bug): the guard's, thieves' and robbers' arming (ai.c `ai_MeisterBewaffnen`,
-  0x489b13) stores into the weapon lists it reads (likely meant as a compare), so each arming changes what the next
-  master buys; the original seeds them once per program run. The port seeds them each game and keeps a player's
-  masters' lists apart from the computers'. Options: keep the store (now), or compare (a change of what masters buy).
-- **The guard's audit 0x64 is never sent** (original bug): its search flag is unset (0x481561), the stack slot it
-  reads is nonzero, so the search never runs. The port keeps that value. Options: keep (now), or search (computers'
-  guards start audits the original never made).
+- **The masters never arm** (original bug): the arming (ai.c `ai_MeisterBewaffnen`) and the equipment needs
+  (`ai_AddEquipmentNeeds`) look for a character's weapon among his goods of the kind 0xc (0x4877cf, 0x489ace), the
+  executioner's sword and axe; the lists' weapons are of the kind 0x20. So every guard, thief and robber counts as
+  unarmed: the needs order a rapier for each, and the arming stops at the first (0x489ae7). Options: keep (now), or
+  find the weapon by its record (`ai_FindWeaponRecord`, as the equipment window does) and go on past the unarmed,
+  handing them the first weapon (the masters' people get armed and upgraded, as the lists intend).
+- **The second weapon list's price** (original bug): `ai_FillSlotTable` (0x486307) prices the second list's slots
+  (bomb, pot grenade, pistol, crossbow) at the first list's goods of the same place. Options: keep (now), or their
+  own price (what the masters spend on them).
 
 Open, by the phase that resolves it:
-- **3e**: the other groups' `AICHAR.budget`, jobs and errand groups are local; an ended errand's record stays up to
-  a minute; the event searches outside a region go by slot, which differs between machines.
-- **3e**: one unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen
-  since. netsum's `obj` table names the field if it recurs; perhaps the host's master.
+- **3f**: a player's business's `AICHAR.budget`, jobs and errand groups are local; the event searches outside a
+  region go by slot, which differs between machines.
+- **Phase 4**: an ended errand's record stays up to a minute.
+- **A leave and the round end**: after a player dropped, the games that play on stop at the second round end
+  (year 1 23:00; `--players 3 --drop 2=700`): neither tells the server it is ready (the flag 0x40), and the clock
+  waits. The first round end after the leave passes; without a leave the second passes too. Cause not found.
+- One unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen since.
+  netsum's `obj` table names the field if it recurs.
 - **Phase 4**: the graveyard's haunting 0x88 (he_grave.c `he_RunHaunting`, an event, not an errand) puts its undead
   on and off its job on the active copy alone. A computer reaches it only with a gargoyle head, ruins or angel
   statue in its graveyard, which computers do not buy.

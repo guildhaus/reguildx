@@ -265,25 +265,23 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   grave orders and shots it creates go from home. News goes through he_Notice.
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
   message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
-- **The masters** of a computer's business whose group runs on every machine (ai.c `ai_MasterGroupShared`: the
-  production workshops, the herb, perfume and tailor workshops, the raw materials, the graveyard, the gypsy camp and
-  the crime masters (town guard, thieves, robbers); `ai_MasterShared`, `ai_BuildingMastersShared`) run in the
-  `AI_PART_MASTERS` region at the minute's start, before `he_RunEvents`: there every machine has the errands' posts
-  of the last minute, and after it the active copies' machines have this minute's. Their job orders, hires,
-  promotions, slots, capacity, cart buys' events, repairs, trade watches, the graveyard's raisings, grave care and
-  training and the crime masters' events go from home; where the original read the local player, they read their
-  home's human (`ai_HomePlayer`); the room moves (`sv_SendToGroup`), the workers' leaves, free marks and lazing apply
-  in place, so `job` and the errands' members agree. Each master starts from empty work tables (`ai_Slots`,
-  `ai_arEntries`): the production choice reads places past their count. `ai_UnloadCarts` runs for them in the
-  region, `main_EndRound` copies their budget on every machine, and a trade errand books its master's budget by a
-  field delta from its active copy (he_b.c `he_TradeBudget`). `ai_WorkLoad` counts their trade orders once
-  (`ai_SharedTradeMsgCount`) and, inside the region, every machine's trade watches.
+- **The masters** of a computer's business (ai.c `ai_BuildingMastersShared`, `ai_MasterShared`: every master with a
+  job in a building a computer owns) run in the `AI_PART_MASTERS` region at the minute's start, before
+  `he_RunEvents`: there every machine has the errands' posts of the last minute, and after it the active copies'
+  machines have this minute's. Their job orders, hires, promotions, slots, capacity, cart buys' events, repairs, trade
+  watches, the graveyard's raisings, grave care and training and the crime masters' events go from home; where the
+  original read the local player, they read their home's human (`ai_HomePlayer`); the room moves (`sv_SendToGroup`),
+  the workers' leaves, free marks and lazing, the bank's interest and the money moves of the bank and the
+  long-distance trader apply in place, so `job` and the errands' members agree. Each master starts from empty work
+  tables (`ai_Slots`, `ai_arEntries`): the production choice reads places past their count. `ai_UnloadCarts` runs
+  for them in the region, `main_EndRound` copies their budget on every machine, and a trade errand books its master's
+  budget by a field delta from its active copy (he_b.c `he_TradeBudget`). `ai_WorkLoad` counts the minute's trade
+  messages (`ai_TradeMsgCount`, reset at the region's start) and every open trade job, an errand on every machine.
   A master there frees a job's workers only among the characters whose job is alike (ai.c `ai_JobShared`: a
-  business's workers, foremen, masters and a graveyard's raised dead). The weapon lists of the arming
-  (`ai_MeisterBewaffnen`, which writes them) are seeded each game; a player's masters, still on their home machine,
-  arm from their own pair.
-- **Still one machine's**: the other groups' master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`) and
-  their copy of `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
+  business's workers, foremen, masters and a graveyard's raised dead).
+- **Still one machine's**: a player's business's master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`: the
+  local player's), after the region in the minute, adding its trade messages to the count, and its copy of
+  `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
   and he_grave.c `he_GraveyardRunsHere`, whose accident and illness take a worker from his job by message (he.c
   `he_LeaveJob`, 0x47) and whose graveyard workers' event sets the lazing bit of a worker whose job is alike by
   message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`); the round's master tasks (`CM_NET_MASTER`); the
@@ -296,7 +294,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 
 The AI's own work orders (include/he_errand.h, src/he_errand.c; the kinds in `he_IsErrandKind`: the job orders,
 repair, trade watch, grave care, training, renovation, upgrades, storage slots, hire, and the crime masters' kidnap,
-burglary, building spying, attack and pickpockets) are made on every machine when
+burglary, building spying, attack, pickpockets and the town guard's audit) are made on every machine when
 the target is not a human: cm.c `cm_MakeLongMessageEvent` turns flag 1 into 2. The sender's copy is active, the
 others passive. Single player keeps flag 1.
 
@@ -324,6 +322,10 @@ others passive. Single player keeps flag 1.
   leaves go by 0x47, and at the final free every copy takes the rest off the job in place (`he_ErrandLeaveAtFree`).
   A group emptied by leaves ends on every copy at that point (`he_GroupEmptied`: in a region in place, at a
   message's point by the active copy's post).
+- Where the original freed a job with its workers still on it (a training, a kidnap or an audit cancelled or without
+  its building, a protection money without its victim), they leave it there in every game: an errand's by
+  `he_ErrandMoveOut` (`he_ErrandFreeMember`), a shared event's, which every copy frees, in place
+  (`he_ErrandFreeCrew`).
 
 ## A player who leaves
 
@@ -367,11 +369,11 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
 
 - **In the total**: time, characters, buildings (a graveyard's graves too), objects (`obj`, by objId), offices,
   player records, the global row (id counters, simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes,
-  evidence as a set, history, the crime grid's counts, the weapon lists), town positions (`pos`), parties, markets
-  (`mkt`) and the errands (`errand`).
+  evidence as a set, history, the crime grid's counts), town positions (`pos`), parties, markets (`mkt`) and the
+  errands (`errand`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
-  (only its members have it), the local fields (`loc`: the job state and errand groups of the businesses whose
-  masters run on their home machine, a character's room, presentation) and rand() (`rnd`).
+  (only its members have it), the local fields (`loc`: the job state and errand groups of the players' businesses, a
+  character's room, presentation) and rand() (`rnd`).
 - Every game sends the total as `CMSYS_STATE_HASH`. The session (session.zig `Hashes`) compares a minute once every
   game in it has sent one; a game that left is not waited for. The first minute that differs is traced and told
   to every game (`CMSYS_DESYNC`), as is the first that agrees again. A game shows it as a chat line

@@ -2585,6 +2585,13 @@ void he_AllocStudy(AIJOB *e) {
    character, the building) goes to the event's character with the quick jump to the building's room (object 0x60
    of a type kind 4, 0x145 of kind 0x13, else gm_GetGebaeudeHauptraum; none: no news) and "_NACHRICHTEN_HS_81";
    the character leaves the group and the event is freed. Stages -2 / -1 free the event */
+
+/* the port's: fixes the original's cancel, missing building and missing character, which freed the event without
+   taking the trainee off it (stage 0 without the building at 0x558abe, stage 1 without the building or the character
+   at 0x558cae / 0x558cb6, stages -1 / -2, all to the free at 0x558dae; only the end moves him, at 0x558d94): he
+   stayed on the freed job, idle for his master. Every exit moves him out as the end does */
+static void he_StudyFree(AIJOB *e) { he_ErrandFreeMember(e, gm_FindChar(e->studyChr)); }
+
 void he_RunStudy(AIJOB *e) {
   AIJOB *s = e;
   AICHAR *c;
@@ -2658,7 +2665,7 @@ void he_RunStudy(AIJOB *e) {
   default:
     return;
   }
-  he_FreeEvent(e);
+  he_StudyFree(e);
 }
 /* 0x558de0, the allocation handler of the event type 0x17: its due clock starts as the event's own clock (AIJOB.ev17Due) */
 
@@ -6052,6 +6059,11 @@ void he_RunKidnap(AIJOB *ev) {
           if (room != 0)
             cm_SendChrGotoBuilding(ev->ids[k], b->id, room->objId, 0, 0,
                                    "Entf\374hren");
+          he_ErrandMoveOut(ev, c);
+        } else if (c->job == ev) {
+          /* the port's: fixes the original's cancel without the target building, which freed the event with the gang
+             on it (0x5610b6 skips the leave at 0x5610e9, to the free at 0x561100): they stayed on the freed job, idle
+             for their master. They leave it as with the building */
           he_ErrandMoveOut(ev, c);
         }
       }

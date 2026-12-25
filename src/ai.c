@@ -48,41 +48,18 @@ int ai_Init(void) {
   ai_UpdateInfo.carry = 0;
   if (!ai_LoadActionTable())
     return 0;
-  ai_ResetWeaponLists();
+  ai_WpnList[5] = 0;
+  ai_WpnList2[4] = 0;
+  ai_WpnList[1] = ob_DOLCH;
+  ai_WpnList[0] = ob_RAPIER;
+  ai_WpnList[2] = ob_GROSSSCHWERT;
+  ai_WpnList[3] = ob_SCHATTENDOLCH;
+  ai_WpnList[4] = ob_GIFTDOLCH;
+  ai_WpnList2[0] = ob_BOMBE;
+  ai_WpnList2[1] = ob_TOPFGRANATE;
+  ai_WpnList2[2] = ob_PISTOLE;
+  ai_WpnList2[3] = ob_ARMBRUST;
   return 1;
-}
-
-/* the port's: the weapon lists of the masters that run on one machine (ai_RunMasterEvaluation: a human's business's),
-   apart from the lists of those on every machine. A master's arming writes into the list it reads
-   (ai_MeisterBewaffnen, 0x489b13), so one machine's master would change what the others read */
-static int ai_WpnListOwn[AI_WPN_LIST_LEN];
-static int ai_WpnList2Own[AI_WPN_LIST_LEN];
-
-static void ai_SeedWeaponLists(int *list, int *list2) {
-  list[5] = 0;
-  list2[4] = 0;
-  list[1] = ob_DOLCH;
-  list[0] = ob_RAPIER;
-  list[2] = ob_GROSSSCHWERT;
-  list[3] = ob_SCHATTENDOLCH;
-  list[4] = ob_GIFTDOLCH;
-  list2[0] = ob_BOMBE;
-  list2[1] = ob_TOPFGRANATE;
-  list2[2] = ob_PISTOLE;
-  list2[3] = ob_ARMBRUST;
-}
-
-void ai_ResetWeaponLists(void) {
-  ai_SeedWeaponLists(ai_WpnList, ai_WpnList2);
-  ai_SeedWeaponLists(ai_WpnListOwn, ai_WpnList2Own);
-}
-
-static void ai_SwapWeaponList(int *list, int *own) {
-  int t[AI_WPN_LIST_LEN];
-
-  memcpy(t, list, sizeof(t));
-  memcpy(list, own, sizeof(t));
-  memcpy(own, t, sizeof(t));
 }
 /* 0x47da80, updates the needs of every character in use */
 
@@ -167,11 +144,10 @@ int ai_WorkLimit(void) {
   return n;
 }
 /* 0x47dd30, the current AI work load: the number of players times the trade messages sent since the last
-   reset, plus the open trade jobs (kind 0xb whose flags byte is still 0). The port's: the masters that run on every
-   machine (ai_MasterShared) count their trade messages alike everywhere (ai_SharedTradeMsgCount), and every open
-   trade job, which is an errand on every machine (he_errand.h); the masters still on their home machine count as the
-   original did, this machine's trade messages times the players and this machine's trade jobs, plus the shared
-   ones */
+   reset, plus the open trade jobs (kind 0xb whose flags byte is still 0). The port's: the trade messages of the
+   minute and every open trade job, without the factor. The original's machine saw its own share of the masters'
+   messages and jobs, the factor standing for the others'; the computers' masters run on every machine and their
+   trade jobs are errands there (he_errand.h), so every machine counts them all */
 
 int ai_WorkLoad(void) {
   int n;
@@ -179,12 +155,10 @@ int ai_WorkLoad(void) {
 
   n = 0;
   for (j = he_FindEvent(1, 0, HE_AI_WATCH_TRANSPORT); j; j = he_NextEvent()) {
-    if (j->flags == 0 && (ai_InShared() || !(j->opts & HE_OPT_PASSIVE)))
+    if (j->flags == 0)
       n++;
   }
-  if (ai_InShared())
-    return ai_SharedTradeMsgCount + n;
-  return ai_SharedTradeMsgCount + ai_NumPlayers * ai_TradeMsgCount + n;
+  return ai_TradeMsgCount + n;
 }
 /* 0x47dd70, a character kind that works for a master (2..5) */
 
@@ -486,7 +460,8 @@ int ai_IsLocalWorker(AICHAR *c) {
   return 1;
 }
 /* 0x47e8b0, whether this machine runs this character's job: kinds 1 / 2 with a job in an owned
-   building whose owner is not kind 7, and (multiplayer) the owner's net id is this machine's share */
+   building whose owner is not kind 7, and (multiplayer) the owner's net id is this machine's share. The port's: only
+   a job in the local player's business; a computer's runs on every machine (ai_MasterShared) */
 
 int ai_IsLocalJob(AICHAR *c) {
   unsigned short id;
@@ -500,9 +475,7 @@ int ai_IsLocalJob(AICHAR *c) {
   id = c->bld->owner;
   if (id == 0xffff)
     return 0;
-  if (ai_Chars[id].kind == AICHAR_NETPLAYER)
-    return 0;
-  if (ai_Chars[id].kind != AICHAR_PLAYER && ai_Chars[id].netId % ai_NumPlayers != ai_NetPlayer)
+  if (ai_Chars[id].kind != AICHAR_PLAYER)
     return 0;
   return 1;
 }
@@ -518,56 +491,10 @@ void ai_ResetJob(AICHAR *c) {
     c->flags1b4 |= AI_WORK_ORDER_ACTIVE;
   }
 }
-/* the port's: the masters' groups by the step ai_RunMasterEvaluation dispatches a building to. A group moves to every
-   machine whole: its steps (production, staff, slots, capacity, upgrades, the carts and the trade) share the
-   master's budget, flags1b4, the round's flags1c8 bit and the tables ai_Slots / ai_arEntries, which a step left on
-   the home machine would write in place under a step that runs everywhere */
-enum {
-  AI_MASTERS_NONE,
-  /* ai_EvaluateProduction: the smithy, the stonemason, the carpenter, the tavern, the church */
-  AI_MASTERS_PRODUCTION,
-  /* ai_EvaluateProductionFlags: the herbalist, the perfumery, the tailor (their herbs and animals) */
-  AI_MASTERS_GATHERING,
-  /* ai_EvaluateProductionCategory2: the forest, the quarry, the mine (deposits, harvest, the forest's planting) */
-  AI_MASTERS_RAW,
-  /* ai_EvaluateProductionGraveyard, ai_EvaluateProductionGypsies */
-  AI_MASTERS_GRAVE,
-  /* ai_CalcMeisterWache, ai_CalcMeisterDiebe, ai_CalcMeisterRaeuber */
-  AI_MASTERS_CRIME,
-  /* ai_CalcMeisterBank, ai_CalcMeisterFernhaendler */
-  AI_MASTERS_MONEY
-};
-
-static int ai_MasterGroup(const AIBLD *b) {
-  int cls = gm_BuildingClass(b->type);
-  char k = ai_BTypesPtr[b->type].kind;
-
-  if (cls == 2)
-    return AI_MASTERS_RAW;
-  if (cls != 1 && cls != 4) {
-    if (k == gt_STADTWACHE || k == gt_DIEBESGILDE || k == gt_RAEUBERLAGER)
-      return AI_MASTERS_CRIME;
-    if (k == gt_GELDLEIHE || k == gt_LAGERHAUS)
-      return AI_MASTERS_MONEY;
-    return AI_MASTERS_NONE;
-  }
-  if (k == gt_PARFUMERIE || k == gt_KRAEUTERLADEN || k == gt_SCHNEIDEREI)
-    return AI_MASTERS_GATHERING;
-  if (k == gt_FRIEDHOF || k == gt_ZIGEUNERLAGER)
-    return AI_MASTERS_GRAVE;
-  return AI_MASTERS_PRODUCTION;
-}
-
-/* the groups that run on every machine; the others stay on the master's home machine (ai_IsLocalJob) */
-static int ai_MasterGroupShared(int group) {
-  return group == AI_MASTERS_PRODUCTION || group == AI_MASTERS_GATHERING || group == AI_MASTERS_RAW ||
-         group == AI_MASTERS_GRAVE || group == AI_MASTERS_CRIME;
-}
-
+/* the port's: a computer's business, whose masters run on every machine (ai_RunSharedMasters); a player's run on his
+   home machine (ai_IsLocalJob) until his production settings are shared state */
 int ai_BuildingMastersShared(const AIBLD *b) {
-  if (b == 0 || b->owner == 0xffff || AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
-    return 0;
-  return ai_MasterGroupShared(ai_MasterGroup(b));
+  return b != 0 && b->owner != 0xffff && !AICHAR_IS_HUMAN(ai_Chars[b->owner].kind);
 }
 
 int ai_JobShared(const AICHAR *c) {
@@ -594,20 +521,14 @@ static void ai_EvaluateMaster(AICHAR *c);
    (the logged master writes its budget lines first): sets the budget of the building's owner, fills ai_Watch for the
    player's building, then calls the step of the building's kind: production (the classes 1 / 4: kinds 0xe / 8 /
    0x20, 0x1d, 0x1f, the rest), class 2, or the masters of the guard (0x13), thieves (4), robbers (0x10), bank (5)
-   and long-distance trader (9). The port's: a master of a group that runs on every machine is left to
-   ai_RunSharedMasters */
+   and long-distance trader (9). The port's: a computer's master is left to ai_RunSharedMasters */
 
 void ai_RunMasterEvaluation(AICHAR *c) {
-  if (ai_MasterDue(c) && ai_IsLocalJob(c) && !ai_MasterShared(c)) {
-    ai_SwapWeaponList(ai_WpnList, ai_WpnListOwn);
-    ai_SwapWeaponList(ai_WpnList2, ai_WpnList2Own);
+  if (ai_MasterDue(c) && ai_IsLocalJob(c))
     ai_EvaluateMaster(c);
-    ai_SwapWeaponList(ai_WpnList, ai_WpnListOwn);
-    ai_SwapWeaponList(ai_WpnList2, ai_WpnList2Own);
-  }
 }
 
-/* the port's: the masters of the groups that run on every machine (ai_MasterGroupShared), in the masters' shared
+/* the port's: the masters of the computers' businesses (ai_BuildingMastersShared), in the masters' shared
    region (aishared.h) at the minute's message point before the events run (cm.c cm_ExTime). There every machine has
    what the errands' active copies changed in the last minute (their posts, he_errand.h); after the events the active
    copy's machine alone has this minute's */
@@ -616,7 +537,8 @@ void ai_RunSharedMasters(void) {
   AISHARED region;
   AICHAR *c;
 
-  ai_SharedTradeMsgCount = 0;
+  /* the minute's count (ai_WorkLoad), which a player's masters add to on their home machine after this */
+  ai_TradeMsgCount = 0;
   region = ai_SharedBegin(AI_PART_MASTERS);
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++) {
     if (c->id != 0xffff && ai_MasterDue(c) && ai_MasterShared(c)) {
@@ -1701,10 +1623,9 @@ void ai_CalcMeisterWache(AICHAR *ch) {
       msg.arg[3] = o->objId;
       guard = -1;
       msg.arg[0] = guard;
-      /* @original found is never set before the search: the original reads the stack slot it shares with name
-         (nonzero), so the search never runs and the check is never sent. The port's: that value, where unset each
-         machine's stack held its own */
-      found = 1;
+      /* the port's: fixes the original's search flag, never set before the search (0x481561 reads the stack slot it
+         shares with name, nonzero): the search never ran and no check was ever sent. The first idle guard goes */
+      found = 0;
       for (c = 0; !found && c < 768; c++) {
         if (ai_Chars[c].id != 0xffff && ai_Chars[c].bld == ch->bld &&
             ai_Chars[c].title && !ai_Chars[c].job && ai_Chars[c].scene &&
@@ -4114,8 +4035,11 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
           if (p[-1] == 0 || *p == 0)
             break;
           u = it->id;
-          p[-1] = u;
-          if (u != 0) {
+          /* the port's: fixes the original's store into the list it reads (0x48784e, the second list's alike), meant
+             as a compare: a character who holds a list's weapon needs the next one, as one without needs the first.
+             Neither runs in a game: the query (0x4877cf) finds only goods of the kind 0xc, the executioner's sword
+             and axe, none of the lists' weapons (kind 0x20), so every character counts as unarmed */
+          if (u == (unsigned int)p[-1]) {
             for (j = 0; !found && j < n; j++) {
               if (ai_Slots[j].item == *p) {
                 ai_Slots[j].make++;
@@ -4132,8 +4056,7 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
             if (p[-1] == 0 || *p == 0)
               break;
             u = it->id;
-            p[-1] = u;
-            if (u != 0) {
+            if (u == (unsigned int)p[-1]) {
               for (j = 0; !found && j < n; j++) {
                 if (ai_Slots[j].item == *p) {
                   ai_Slots[j].make++;
@@ -4866,12 +4789,10 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   }
   if (found && util_Random(0x80) < 0x20)
     return 0;
-  if (!found) {
-    if (((float)ai_Chars[i].skills[3] < 252.0f ||
-         (float)ai_Chars[i].skills[2] < 252.0f) &&
-        util_Random(0x80) > 0x60)
-      return 0;
-  }
+  /* the port's: fixes the original's read past ai_Chars when none is found (0x4893ce: the search's counter at 768,
+     its skills test on gm_PlayerRecsArr[0]'s job bytes, always below 252): the roll alone, as it ran */
+  if (!found && util_Random(0x80) > 0x60)
+    return 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == c->bld &&
         ai_Chars[i].title && ai_Chars[i].job == 0 &&
@@ -4912,14 +4833,11 @@ int ai_CheckFreeStaff(AICHAR *ch) {
   }
   if (found && util_Random(0x80) < 0x60)
     return 0;
-  if (!found) {
-    /* @original why: the original indexes with the search loop's counter here, which has run out to 768
-       (one past ai_Chars) when nothing was found; the master's own skills (c->skills[1]..) were likely meant */
-    if (((float)ai_Chars[i].skills[1] < 252.0f || (float)ai_Chars[i].skills[2] < 252.0f ||
-         (float)ai_Chars[i].skills[4] < 252.0f) &&
-        util_Random(0x80) > 0x20)
-      return 0;
-  }
+  /* the port's: fixes the original's read past ai_Chars when none is found (0x489582: the search's counter at 768,
+     its skills test on gm_PlayerRecsArr[0]'s job bytes, always below 252): the roll alone, as it ran. The master's
+     own skills (c->skills[1]..) were likely meant */
+  if (!found && util_Random(0x80) > 0x20)
+    return 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == c->bld &&
         ai_Chars[i].title &&
@@ -5070,7 +4988,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
 /* 0x489a70, a master hands a weapon out of a slot to a character of his building */
 void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
   AICHAR *c;
-  AISLOT *sel, *q;
+  AISLOT *sel;
   unsigned short *p;
   int *t;
   int i, j, found;
@@ -5086,48 +5004,47 @@ void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
       if (!p)
         return;
       found = 0;
-      q = &ai_Slots[1];
       t = &ai_WpnList[1];
       while (!found) {
         if (!t[-1] || !t[0])
           break;
-        t[-1] = *p;
-        if (t[-1] != 0) {
+        /* the port's: fixes the original's store into the list it reads (0x489b13, the second list's at 0x489b78),
+           meant as a compare, as in ai_AddEquipmentNeeds: a character who holds a list's weapon gets the next one
+           from the slot that has it. The original took the slot at the list's place (from ai_Slots[1] for either
+           list), which is that slot for the first list only (ai_FillSlotTable fills it in list order from 0). As in
+           ai_AddEquipmentNeeds, no list weapon is found by the query, so the first character returns */
+        if (t[-1] == *p) {
           j = 0;
           while (!found) {
             if (j >= ai_NSlots)
               break;
             if (ai_Slots[j].item == t[0]) {
-              sel = q;
+              sel = &ai_Slots[j];
               found = 1;
             }
             j++;
           }
         }
         t++;
-        q++;
       }
       if (!found) {
-        q = &ai_Slots[1];
         t = &ai_WpnList2[1];
         while (!found) {
           if (!t[-1] || !t[0])
             break;
-          t[-1] = *p;
-          if (t[-1] != 0) {
+          if (t[-1] == *p) {
             j = 0;
             while (!found) {
               if (j >= ai_NSlots)
                 break;
               if (ai_Slots[j].item == t[0]) {
-                sel = q;
+                sel = &ai_Slots[j];
                 found = 1;
               }
               j++;
             }
           }
           t++;
-          q++;
         }
       }
       if (sel && sel->amount && ai_FindWeaponRecord(sel->item) &&
@@ -5794,10 +5711,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
           msg.ch = ch->netId;
           if (!ai_TradeMsgOff) {
             cm_SendFromHome(ch, &msg);
-            if (ai_InShared())
-              ai_SharedTradeMsgCount++;
-            else
-              ai_TradeMsgCount++;
+            ai_TradeMsgCount++;
           }
         }
       }
@@ -6175,10 +6089,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
           msg.ch = ch->netId;
           if (!ai_TradeMsgOff) {
             cm_SendFromHome(ch, &msg);
-            if (ai_InShared())
-              ai_SharedTradeMsgCount++;
-            else
-              ai_TradeMsgCount++;
+            ai_TradeMsgCount++;
           }
         }
       }
@@ -6225,7 +6136,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             msg.repair.mode = 5;
             msg.repair.cost = 0;
             msg.repair.n = 100 - car->fill;
-            cm_SendLongMessage(&msg);
+            cm_SendFromHome(ch, &msg);
         } else {
             memset(&msg, 0, sizeof(msg));
             if (ai_WorkLoad() > ai_WorkLimit())
@@ -6335,7 +6246,7 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
             msg.n = n;
             msg.ch = ch->netId;
             if (!ai_TradeMsgOff) {
-                cm_SendLongMessage(&msg);
+                cm_SendFromHome(ch, &msg);
                 ai_TradeMsgCount++;
             }
         }
@@ -6379,7 +6290,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       msg.repair.mode = 5;
       msg.repair.cost = 0;
       msg.repair.n = 100 - car->fill;
-      cm_SendLongMessage(&msg);
+      cm_SendFromHome(ch, &msg);
     } else {
       memset(&msg, 0, sizeof(msg));
       if (ai_WorkLoad() > ai_WorkLimit())
@@ -6497,7 +6408,7 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       msg.n = n;
       msg.ch = ch->netId;
       if (!ai_TradeMsgOff) {
-        cm_SendLongMessage(&msg);
+        cm_SendFromHome(ch, &msg);
         ai_TradeMsgCount++;
       }
     }
@@ -6510,7 +6421,6 @@ int ai_TradeMsgCount =
     0; /* 0x6f046c, the trade messages sent since the last reset */
 int ai_TradeMsgOff; /* 0xf86a24, read-only in every source: nonzero suppresses the trade
                                           message and its count (never set in this build) */
-int ai_SharedTradeMsgCount;
 int ai_NSlots;          /* 0xf86a28 */
 int ai_NEntries_pt7;        /* 0xf86a2c */
 AISLOT ai_Slots[128];   /* 0xf86a40 */

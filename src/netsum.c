@@ -324,10 +324,10 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Local(r, 1);
   ns_Uint(r, "ownKind", c->kind);
   ns_Int(r, "partyId", c->partyId);
-  /* the job state of a worker or master (the event it works in, the order flags, budget, product, target): local
-     where only the machine that runs it keeps it (ai_IsLocalWorker / ai_IsLocalJob: the owner's share; sv.c sets job,
-     ai_ResetJob and main.c the budget there, with no message; the others hold the copy of the hire, cm_ExHire). A
-     business whose masters run on every machine (ai.c ai_BuildingMastersShared) has it alike everywhere */
+  /* the job state of a worker or master (the event it works in, the order flags, budget, product, target): alike
+     everywhere in a computer's business, whose masters run on every machine (ai.c ai_BuildingMastersShared); local in
+     a player's, which his home machine runs (ai_IsLocalJob; sv.c sets job, ai_ResetJob and main.c the budget there,
+     with no message; the others hold the copy of the hire, cm_ExHire) */
   ns_Local(r, !ai_JobShared(c));
   ns_Int(r, "job", (int)ns_JobId(c->job));
   /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
@@ -582,10 +582,8 @@ static void ns_GlobRow(NSROW *r) {
      machine since phase 3d.7 */
   ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
   /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
-     at the round's start, the crimes' messages) and the weapon lists their arming writes (ai.c ai_MeisterBewaffnen) */
+     at the round's start, the crimes' messages) */
   ns_Hex(r, "crimeGrid", ns_GridHash());
-  ns_Ints(r, "weapons", ai_WpnList, AI_WPN_LIST_LEN);
-  ns_Ints(r, "weapons2", ai_WpnList2, AI_WPN_LIST_LEN);
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,
