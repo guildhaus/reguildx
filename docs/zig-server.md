@@ -162,11 +162,6 @@ Then `ai_IsLocalJob`'s human rule goes, and so do the kind tests (`AICHAR_PLAYER
 ## Open issues
 
 Pending decisions:
-- **Two original bugs of the goods** (found in 3d.7, checked in the binary): a computer's Schädelbrand
-  (`ai_UseGoodWeakenSkills2`, 0x5d0530) sends no skill message, only the news; `ai_UseGoodHarmBuilding` (0x5d1b30)
-  passes a record id to `cm_SendRelations` where a netId is needed.
-- **Latent crash and hang candidates** (usegood.c): `ai_UseGoodCharmOtherSex` reads an uninitialized `pick[]`;
-  `ai_UseGoodCharmOfficials`' loop may not end with fewer than three office holders.
 - **The fight is not in the total**: only its members have its rows. Option: a second hash per party in the state
   hash message, compared among the games that send one.
 - **No resync after a desync**: the check warns and the games play on apart. A resync needs a network load that

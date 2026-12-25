@@ -784,8 +784,8 @@ int ai_UseGoodNoEffect(AICHAR *ch, G8USE *use) { return 1; }
 /* 0x5d0530, the use callback of the Domizil good 0x17d (reached through its table entry +0x14), the twin of
    ai_UseGoodWeakenSkills: a player (kind 6) picks the target character with the same special-amount menu (prompt
    0x9c) and sends it the skill-bonus message 0x82: skill 0 loses 1/6 and skill 4 loses 1/3 for 24 hours (flags
-   2); for any other user the target is use->target (gm_FindChar) and no message is sent. A player target (kind
-   6 / 7) gets the news 0xff6 (key 0x5fb). Returns 1, 0 without a target. */
+   2); for any other user the target is use->target (gm_FindChar) and the original sends no message. A player
+   target (kind 6 / 7) gets the news 0xff6 (key 0x5fb). Returns 1, 0 without a target. */
 
 int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
@@ -824,6 +824,19 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
   } else {
     target = gm_FindChar(use->target);
     if (target != 0) {
+      /* the port's: fixes the original's missing skill message (0x5d066b sends only the news), so a computer's
+         Schädelbrand had no effect while a player target was told it worked */
+      AIMSG msg;
+      msg.type = HE_TALENT_BONUS;
+      msg.to = target->netId;
+      msg.fromId = -1;
+      msg.flags = 2;
+      msg.skillBonus.skill1 = 0;
+      msg.skillBonus.bonus1 = -1.0f / 6.0f;
+      msg.skillBonus.skill2 = 4;
+      msg.skillBonus.bonus2 = -1.0f / 3.0f;
+      msg.skillBonus.hours = 24;
+      cm_SendFromHome(ch, &msg);
       if (AICHAR_IS_HUMAN(target->kind)) {
         txt_Format(news, TXT_OBJ_SUB_MB_OPFER_SCHAEDELBRAND_ERFOLG);
         he_Notice(target->netId, -1, news, 0, 0x5fb, 0);
@@ -1305,6 +1318,11 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
       break;
     }
   }
+  /* the port's: fixes the original's pick left unset when a search finds no one (0x5d1462, 0x5d14e5, 0x5d1575 take
+     the stale stack slot and read through it), a crash when no office holder is of the other sex; the good then
+     does nothing and stays */
+  if (n == 0)
+    return 0;
   id = util_Random(0x300);
   for (n = 0x300; n != 0; n--, id = (id + 7) % 0x300) {
     if (id != ch->id && id != pick[0]->id && ai_Chars[id].id != 0xffff &&
@@ -1313,6 +1331,8 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
       break;
     }
   }
+  if (n == 0)
+    return 0;
   id = util_Random(0x300);
   for (n = 0x300; n != 0; n--, id = (id + 13) % 0x300) {
     if (id != ch->id && id != pick[0]->id && id != pick[1]->id &&
@@ -1322,6 +1342,8 @@ int ai_UseGoodCharmOtherSex(AICHAR *ch, G8USE *use) {
       break;
     }
   }
+  if (n == 0)
+    return 0;
   cm_SendRelations(ch->netId, pick[0]->netId, 20, 1);
   cm_SendRelations(ch->netId, pick[1]->netId, 20, 1);
   cm_SendRelations(ch->netId, pick[2]->netId, 20, 1);
@@ -1507,11 +1529,11 @@ int ai_UseGoodDrainSkill(AICHAR *ch, G8USE *use) {
    the class filter 0x1a0744300, kind 6) and then with the special-amount menu (the gypsy filter, mode 0x400,
    leaving out the building's owner: option14 3, ids[0]; the prompt txt_Ptrs[TXT_M_VERSCHIEDENE_OPFER]), else the character
    use->target (gm_FindChar) and the building use->arg (gm_FindById); a missing one -> 0. The character's
-   relation to the building's owner falls by 20 + a random 0 .. 31 (cm_SendRelations, handed the character's
-   id), and every kind 0 character in the building loses 10 .. 30% of its life (gm_AddHealth). A player
-   character (kind 6 / 7) gets the news 0x100b (the owner, the building; key 0x5fb), a player user sees the
-   text 0x109b (the character, the owner, the building) inside 0xfe8 in the use-object panel. Marks the use
-   handled and returns 1. */
+   relation to the building's owner falls by 20 + a random 0 .. 31 (cm_SendRelations; the original hands it
+   the character's record id), and every kind 0 character in the building loses 10 .. 30% of its life
+   (gm_AddHealth). A player character (kind 6 / 7) gets the news 0x100b (the owner, the building; key 0x5fb), a
+   player user sees the text 0x109b (the character, the owner, the building) inside 0xfe8 in the use-object
+   panel. Marks the use handled and returns 1. */
 
 int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
   AIBLD *bld;
@@ -1549,8 +1571,9 @@ int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
     if (bld == 0)
       return 0;
   }
-  cm_SendRelations(target->id, ai_Chars[bld->owner].netId,
-                   -20 - util_Random(0x20), 1);
+  /* the port's: fixes the original's record id (0x5d1c7d: `mov dx, word [edi]`), which cm_ExRelations looks up as
+     a netId, so the relation of another character or of none changed */
+  cm_SendRelations(target->netId, ai_Chars[bld->owner].netId, -20 - util_Random(0x20), 1);
   for (i = 0; i < 0x300; i++) {
     if (ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].bld == bld)
       gm_AddHealth(i, -((util_RandomF() * 0.2f + 0.1f) * ai_Chars[i].f01c));
