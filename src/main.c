@@ -3486,6 +3486,52 @@ void main_DayEndArrived(void) {
   main_RoundBegun = 1;
 }
 
+/* the port's: this machine's player's round figures, taken at the day end for its round report */
+static AIFIN main_ReportFigures;
+
+/* the port's (docs/lockstep.md, the round change): the original's round report (0x539870) rolled its own player's
+   round figures into missionMoney and cleared them, on that machine alone, while the masters, the round's
+   renovations and the windows' player command round_spending book every player's on every machine. At the day end's
+   message every machine does it for every human's record and keeps its own player's figures for its report; a
+   booking after the message goes into the next round's. The computers' records, which the original never cleared,
+   are left as they were */
+void main_CloseRoundFigures(void) {
+  unsigned int done = 0;
+  AIFIN *fin;
+  int slot, i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    if (!AICHAR_IS_HUMAN(ai_Chars[i].kind))
+      continue;
+    fin = gm_PlayerRecord(&ai_Chars[i]);
+    if (fin == 0)
+      continue;
+    slot = (int)(fin - gm_PlayerRecsArr);
+    if (done & (1u << slot))
+      continue;
+    done |= 1u << slot;
+    fin->missionMoney[AI_MISSION_MONEY_TRADE] += ai_Chars[i].v1a0 + ai_Chars[i].v1a4;
+    if (i == ai_PlayerId)
+      main_ReportFigures = *fin;
+    fin->missionMoney[AI_MISSION_MONEY_THEFT] += fin->gangTakings + fin->burglaryTakings;
+    fin->missionMoney[AI_MISSION_MONEY_LOOT] += fin->lootTakings;
+    fin->missionMoney[AI_MISSION_MONEY_RANSOM] += fin->ransomTakings;
+    fin->missionMoney[AI_MISSION_MONEY_MADE] += fin->madeValue;
+    fin->burglaryTakings = 0;
+    fin->gangTakings = 0;
+    fin->lootTakings = 0;
+    fin->ransomTakings = 0;
+    fin->madeValue = 0;
+    fin->spyPaid = 0;
+    fin->upgradeSpent = 0;
+    fin->renovationSpent = 0;
+    fin->loansRepaid = 0;
+    fin->customerPaid = 0;
+    fin->cartSpent = 0;
+    fin->buildPaid = 0;
+  }
+}
+
 /* message record (0xf8 bytes) of 0x4c4b70 / 0x4e4060: kind byte +4, owner id +8, target +0xc, time stamp (the 0x770ae0 clock, 14 bytes) +0x28 .. +0x36, flag +0x36 = 1 */
 /* clang-format off */
 int gm_CharacterIncomes(unsigned short id, GMINCOME *out, unsigned char flags);  /* 0x4fa4b0, @original why: f3gm.c
@@ -3919,7 +3965,8 @@ void main_ReplaceFigure(unsigned p) {
    round record's (AIFIN, gm_PlayerRecord) costs and incomes (texts 0x2005 .. 0x204e), the balance of every
    building the player owns or masters (gm_BuildingBalance), the interest of the loans its banks gave and of its
    own loans (the loan events, interest * 0.01 * amount, truncated per step), the office wages and the other
-   incomes (GMINCOME); then the round parts are rolled into AIFIN.missionMoney and cleared. When the balance goes
+   incomes (GMINCOME); then the round parts are rolled into AIFIN.missionMoney and cleared (the port's: at the
+   day end, main_CloseRoundFigures). When the balance goes
    negative (gm_IsBankrupt) a bankruptcy scene party (kind 9) runs and, with main_ReplaceFigureOn set, the
    figure is replaced (main_ReplaceFigure) */
 
@@ -3932,7 +3979,7 @@ void main_RoundReport(void) {
   AIJOB *loans[9];
   ORDWAGES wages;
   D2FADE *fade;
-  AIFIN *fin;
+  AIFIN *fin, *fig;
   AIBLD *b;
   AIJOB *o;
   int iv, cash, v, t, win, nrow, i, j, k;
@@ -3950,8 +3997,6 @@ void main_RoundReport(void) {
       sv_RunFrame(0, sv_FrameMask);
   }
   fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-  fin->missionMoney[4] +=
-      ai_Chars[ai_PlayerId].v1a0 + ai_Chars[ai_PlayerId].v1a4;
   d3_SetObjectPos(d3_pCamera, &fin->camPos.v);
   d3_SetObjectRot(d3_pCamera, &fin->camRot);
   if (main_GfxOn != 0) {
@@ -3978,61 +4023,62 @@ void main_RoundReport(void) {
       io_PrintText(TXT_AR_2_PUNKTE_VERKAUF, ai_Chars[ai_PlayerId].wage);
     if (ai_Chars[ai_PlayerId].spent198 != 0)
       io_PrintText(TXT_AR_2_PUNKTE_EINKAUF, ai_Chars[ai_PlayerId].spent198);
-    /* the round's record: the costs, then the incomes */
-    if (fin->upgradeSpent != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_GEB_ERWEITERUNG, fin->upgradeSpent);
-      cash -= fin->upgradeSpent;
-      costs = fin->upgradeSpent;
+    /* the round's record: the costs, then the incomes (the port's: as the day end took them) */
+    fig = &main_ReportFigures;
+    if (fig->upgradeSpent != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_GEB_ERWEITERUNG, fig->upgradeSpent);
+      cash -= fig->upgradeSpent;
+      costs = fig->upgradeSpent;
     }
-    if (fin->renovationSpent != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_REPERATUR, fin->renovationSpent);
-      cash -= fin->renovationSpent;
-      costs += fin->renovationSpent;
+    if (fig->renovationSpent != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_REPERATUR, fig->renovationSpent);
+      cash -= fig->renovationSpent;
+      costs += fig->renovationSpent;
     }
-    if (fin->loansRepaid != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_TILGUNG, fin->loansRepaid);
-      cash -= fin->loansRepaid;
-      costs += fin->loansRepaid;
+    if (fig->loansRepaid != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_TILGUNG, fig->loansRepaid);
+      cash -= fig->loansRepaid;
+      costs += fig->loansRepaid;
     }
-    if (fin->customerPaid != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_HANDGELD, fin->customerPaid);
-      cash -= fin->customerPaid;
-      costs += fin->customerPaid;
+    if (fig->customerPaid != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_HANDGELD, fig->customerPaid);
+      cash -= fig->customerPaid;
+      costs += fig->customerPaid;
     }
-    if (fin->buildPaid != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_GEB_BAU, fin->buildPaid);
-      cash -= fin->buildPaid;
-      costs += fin->buildPaid;
+    if (fig->buildPaid != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_GEB_BAU, fig->buildPaid);
+      cash -= fig->buildPaid;
+      costs += fig->buildPaid;
     }
-    if (fin->spyPaid != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_FINSTERE_MASSNAHMEN, fin->spyPaid);
-      cash -= fin->spyPaid;
-      costs += fin->spyPaid;
+    if (fig->spyPaid != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_FINSTERE_MASSNAHMEN, fig->spyPaid);
+      cash -= fig->spyPaid;
+      costs += fig->spyPaid;
     }
-    if (fin->burglaryTakings != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_EINBRUCH, fin->burglaryTakings);
-      cash += fin->burglaryTakings;
-      income += fin->burglaryTakings;
+    if (fig->burglaryTakings != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_EINBRUCH, fig->burglaryTakings);
+      cash += fig->burglaryTakings;
+      income += fig->burglaryTakings;
     }
-    if (fin->gangTakings != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_TASCHENDIEBSTAHL, fin->gangTakings);
-      cash += fin->gangTakings;
-      income += fin->gangTakings;
+    if (fig->gangTakings != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_TASCHENDIEBSTAHL, fig->gangTakings);
+      cash += fig->gangTakings;
+      income += fig->gangTakings;
     }
-    if (fin->lootTakings != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_PLUENDERUNG, fin->lootTakings);
-      cash += fin->lootTakings;
-      income += fin->lootTakings;
+    if (fig->lootTakings != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_PLUENDERUNG, fig->lootTakings);
+      cash += fig->lootTakings;
+      income += fig->lootTakings;
     }
-    if (fin->ransomTakings != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_LOESEGELD, fin->ransomTakings);
-      cash += fin->ransomTakings;
-      income += fin->ransomTakings;
+    if (fig->ransomTakings != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_LOESEGELD, fig->ransomTakings);
+      cash += fig->ransomTakings;
+      income += fig->ransomTakings;
     }
-    if (fin->cartSpent != 0) {
-      io_PrintText(TXT_AR_2_PUNKTE_SONSTIGE, fin->cartSpent);
-      cash -= fin->cartSpent;
-      costs += fin->cartSpent;
+    if (fig->cartSpent != 0) {
+      io_PrintText(TXT_AR_2_PUNKTE_SONSTIGE, fig->cartSpent);
+      cash -= fig->cartSpent;
+      costs += fig->cartSpent;
     }
     if (cash == 0)
       io_PrintText(TXT_AR_2_PUNKTE_KEINE_UMSAETZE);
@@ -4154,23 +4200,8 @@ void main_RoundReport(void) {
     }
     sv_DestroyScrollForm();
   }
-  /* the round's parts go into the totals and are cleared */
-  fin->missionMoney[0] += fin->gangTakings + fin->burglaryTakings;
-  fin->burglaryTakings = 0;
-  fin->missionMoney[1] += fin->lootTakings;
-  fin->gangTakings = 0;
-  fin->missionMoney[2] += fin->ransomTakings;
-  fin->lootTakings = 0;
-  fin->missionMoney[3] += fin->madeValue;
-  fin->ransomTakings = 0;
-  fin->madeValue = 0;
-  fin->spyPaid = 0;
-  fin->upgradeSpent = 0;
-  fin->renovationSpent = 0;
-  fin->loansRepaid = 0;
-  fin->customerPaid = 0;
-  fin->cartSpent = 0;
-  fin->buildPaid = 0;
+  /* the round's parts went into the totals and were cleared at the day end (the port's: main_CloseRoundFigures) */
+  memset(&main_ReportFigures, 0, sizeof(main_ReportFigures));
   if (fade != 0) {
     d2_ReleaseFade(fade);
     fade = 0;

@@ -20,6 +20,7 @@
 #include "gv.h"
 #include "f3init.h"
 #include "sv.h" /* sv_SendToJob */
+#include "sv_t.h" /* ai_ScriptQuery */
 
 int tp_SetupsOn;
 static int tp_On;
@@ -493,6 +494,84 @@ static void tp_Staff(const TPSTEP *st, const char *line) {
   }
   netsum_Trace("testplayer: \"%s\" (building %d, worker %d)", line, b->id, worker->netId);
   lc_FireWorker(b, worker);
+}
+
+/* the k-th (from 0) upgrade of bld's type that bld lacks, as the master's ai.c ai_BuyUpgrade's first pass finds
+   them (the type's slots: a workshop's goods, of type 2 or 6, then its upgrades), and its workshop; 0: none */
+static int tp_Upgrade(AIBLD *bld, int k, AIOBJ **rec) {
+  AIBTYPE *bt = &ai_BTypesPtr[bld->type];
+  int first = 0;
+  int good, i;
+
+  for (i = 0; i < bt->nslots; i++) {
+    good = bt->objs[i] & 0x7fff;
+    if (good == 0)
+      continue;
+    if (ai_Goods[good].type == 2 || ai_Goods[good].type == 6)
+      first = good;
+    else if (first != 0 && gm_Query(bld->objList, 2, 6, 0, good) == 0 && k-- == 0) {
+      *rec = gm_Query(bld->objList, 1, 0, first);
+      return *rec != 0 ? good : 0;
+    }
+  }
+  return 0;
+}
+
+/* the purchases whose figures the round report shows, on the player's building, each paid from the player's money
+   (sv_CheckGoodAmount's): a new cart of the kind (ai_BuyCartWindow, below LC_CARTS_MAX carts), the renovation's part
+   (ai_RenovationWindow, a level below 100) and the tech tree's k-th upgrade the building lacks, paid in goods
+   (ai_TechTreeWindow, where the script query allows it and none of it is on order), each confirmed */
+static void tp_Purchase(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIOBJ *rec = 0;
+  AIJOB *o;
+  int arg = st->args[2];
+  int price, points, good = 0;
+
+  if (b == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  if (st->cmd == TP_CART) {
+    if (arg < 0 || arg >= LC_CART_KINDS || gm_BuildingCarts(b, 0) >= LC_CARTS_MAX) {
+      netsum_Trace("testplayer: skipped \"%s\": no cart kind %d, or building %d has %d carts", line, arg, b->id,
+                   gm_BuildingCarts(b, 0));
+      return;
+    }
+    price = lc_CartPrice(arg);
+  } else if (st->cmd == TP_RENOVATE) {
+    if (arg < LC_RENOVATE_QUARTER || arg > LC_RENOVATE_ALL || b->level >= 100) {
+      netsum_Trace("testplayer: skipped \"%s\": no part %d, or building %d at level %d", line, arg, b->id, b->level);
+      return;
+    }
+    price = lc_RenovationCost(b, arg, &points);
+  } else {
+    good = tp_Upgrade(b, arg, &rec);
+    if (good == 0 || ai_ScriptQuery(0x2b, b, 0, good) == 0 || ai_Goods[good].noSale != 0) {
+      netsum_Trace("testplayer: skipped \"%s\": building %d offers no upgrade %d paid in goods (goods %d)", line,
+                   b->id, arg, good);
+      return;
+    }
+    for (o = he_FindEvent(2, 0, HE_UPGRADE_DUMMY, 3, b->id); o != 0; o = he_NextEvent())
+      if (o->saleObj == rec->objId && o->saleGood == good)
+        break;
+    if (o != 0) {
+      netsum_Trace("testplayer: skipped \"%s\": building %d has the goods %d on order", line, b->id, good);
+      return;
+    }
+    price = lc_TechPrice(good);
+  }
+  if (gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer) < price) {
+    netsum_Trace("testplayer: skipped \"%s\": not the money for a price of %d", line, price);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, price %d, goods %d)", line, b->id, price, good);
+  if (st->cmd == TP_CART)
+    lc_BuyCart(b, arg);
+  else if (st->cmd == TP_RENOVATE)
+    lc_Renovate(b, points, price);
+  else
+    lc_BuyTech(b, rec, good);
 }
 
 /* the setups (pcmd.h pcmd_Test*), player commands that every machine applies alike */
@@ -1045,6 +1124,11 @@ static void tp_Run(const TPSTEP *st) {
   case TP_HIREWORKER:
   case TP_FIRE:
     tp_Staff(st, line);
+    return;
+  case TP_CART:
+  case TP_RENOVATE:
+  case TP_UPGRADE:
+    tp_Purchase(st, line);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

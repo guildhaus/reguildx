@@ -465,6 +465,27 @@ pub const Money = struct {
     }
 };
 
+/// A line of the round report that a player's windows book in his record (RoundFigures).
+pub const Spending = enum(u3) {
+    upgrade = c.AI_SPENT_UPGRADE,
+    renovation = c.AI_SPENT_RENOVATION,
+    repaid = c.AI_SPENT_REPAID,
+    dark = c.AI_SPENT_DARK,
+    other = c.AI_SPENT_OTHER,
+
+    pub const count = c.AI_SPENT_KINDS;
+};
+
+/// A sum booked on a spending line: above 0.
+pub const Spent = struct {
+    units: u31,
+
+    pub fn fromInt(v: i32) ?Spent {
+        if (v <= 0) return null;
+        return .{ .units = @intCast(v) };
+    }
+};
+
 /// A master's budget as the player enters it, in the player's currency (World.budgetMoney gives it in money): the
 /// master letter's budget counter and the masters page of the statistics.
 pub const MasterBudget = struct {
@@ -1115,6 +1136,32 @@ fn fieldsOf(comptime T: type) ?struct { []const [:0]const u8, []const type } {
 fn isAnonymous(field: []const u8) bool {
     return std.mem.startsWith(u8, field, "unnamed_");
 }
+
+/// A player's record of the round's figures (AIFIN), which every machine clears at the day end (main.c
+/// main_CloseRoundFigures).
+pub const RoundFigures = struct {
+    raw: *c.AIFIN,
+
+    pub fn spent(r: RoundFigures, kind: Spending) i32 {
+        return r.line(kind).*;
+    }
+
+    /// added as the original's += did, which wrapped in the image
+    pub fn book(r: RoundFigures, kind: Spending, amount: Spent) void {
+        const l = r.line(kind);
+        l.* +%= amount.units;
+    }
+
+    fn line(r: RoundFigures, kind: Spending) *align(1) c_int {
+        return switch (kind) {
+            .upgrade => &r.raw.upgradeSpent,
+            .renovation => &r.raw.renovationSpent,
+            .repaid => &r.raw.loansRepaid,
+            .dark => &r.raw.spyPaid,
+            .other => &r.raw.cartSpent,
+        };
+    }
+};
 
 pub const Player = struct {
     raw: *c.AICHAR,
@@ -1962,6 +2009,11 @@ pub const World = struct {
         p.raw.jobId = n;
     }
 
+    /// null: p has no player record
+    pub fn roundFigures(w: World, p: Player) ?RoundFigures {
+        return .{ .raw = w.playerRecord(p) orelse return null };
+    }
+
     fn playerRecord(w: World, p: Player) ?*c.AIFIN {
         // as f3gmt.c gm_PlayerRecord
         const kind = std.enums.fromInt(CharKind, p.raw.kind) orelse return null;
@@ -2407,6 +2459,10 @@ pub const TestWorld = struct {
 
     const chars_and_records_size = @sizeOf(@FieldType(TestWorld, "chars")) +
         @sizeOf(@FieldType(TestWorld, "player_records"));
+
+    pub fn setRecord(_: *TestWorld, p: Player, slot: u4) void {
+        p.raw.w050 = @as(u16, c.AI_PLAYER_RECORD) | slot;
+    }
 
     pub fn setRecordJob(t: *TestWorld, p: Player, slot: u4, job: u8, group: u8) void {
         p.raw.w050 = @as(u16, c.AI_PLAYER_RECORD) | slot;

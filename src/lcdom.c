@@ -2022,6 +2022,16 @@ int gm_LevelPayout(int v, int kind);
    it in the player's record (AIFIN.cartSpent) and moves the item to the building (cm_SendExSellObject), then
    closes; the frame pump is sv_RunFrame (this, 0x677c7) */
 
+int lc_CartPrice(int kind) { return (int)gm_ItemPrice(ob_KARREN + kind, 100); }
+
+void lc_BuyCart(AIBLD *bld, int kind) {
+  int price = lc_CartPrice(kind);
+
+  cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
+  pcmd_BookSpending(AI_SPENT_OTHER, price); /* the port's: a player command (pcmd.h) */
+  cm_SendExSellObject(bld->id, -1, ob_KARREN + kind, 1, ai_OwnPlayer, 0);
+}
+
 void ai_BuyCartWindow(AIBLD *bld) {
   int buyButton;
   int list;
@@ -2030,14 +2040,12 @@ void ai_BuyCartWindow(AIBLD *bld) {
   char text2[0x400];
   int win;
   int price;
-  int item;
   int kind;
   int k;
-  AIFIN *fin;
 
   kind = 0;
-  if (gm_BuildingCarts(bld, 0) >= 3) {
-    txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_ZUVIELE_KARREN, 3);
+  if (gm_BuildingCarts(bld, 0) >= LC_CARTS_MAX) {
+    txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_ZUVIELE_KARREN, LC_CARTS_MAX);
     sv_MessageBox((intptr_t)text, 0);
     return;
   }
@@ -2061,8 +2069,7 @@ void ai_BuyCartWindow(AIBLD *bld) {
         if (d2_PointerObj == ids[k])
           kind = k;
     } else if (d2_ClickId == D2CLICK_TEXT && d2_PointerObj == buyButton) {
-      item = kind + 0x134;
-      price = (int)gm_ItemPrice(item, 100);
+      price = lc_CartPrice(kind);
       if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) !=
           0) {
         switch (ls_GetLanguage()) {
@@ -2076,18 +2083,13 @@ void ai_BuyCartWindow(AIBLD *bld) {
           break;
         }
         if (sv_MessageBox((intptr_t)text2, 0x101) != 0) {
-          cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
-                                    ai_OwnPlayer, price);
-          fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-          if (fin != 0)
-            fin->cartSpent += price;
-          cm_SendExSellObject(bld->id, -1, item, 1, ai_OwnPlayer, 0);
+          lc_BuyCart(bld, kind);
           sv_PopRequest = 1;
         }
       }
     }
     if (d2_arRadios[list].sel != -1) {
-      price = (int)gm_ItemPrice(kind + 0x134, 100);
+      price = lc_CartPrice(kind);
       txt_Format(text, TXT_M_HANDEL_TRANSPORT_MB_KARREN_BESTELLEN + 2,
                  kind * 2 + TXT_OBJ_KARREN_NAME, price);
       d2_SetCaption(buyButton, text);
@@ -3876,15 +3878,12 @@ int lc_StoreCapacityOffered(AIBLD *bld, AIOBJ *store) {
 static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *running, int n,
                             int second) {
   AIMSG msg;
-  AIFIN *prec;
   int slot;
 
   slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
   if (cm_AwaitSlot(slot, SV_FRAME_WAIT) != CM_SLOT_DONE)
     return cm_GetSlotState(slot);
-  prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-  if (prec != 0)
-    prec->cartSpent += price;
+  pcmd_BookSpending(AI_SPENT_OTHER, price); /* the port's: a player command (pcmd.h) */
   if (running != 0) {
     (*running)++;
     return CM_SLOT_DONE;
@@ -4722,7 +4721,6 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
   int amount;
   int slot;
   int relation;
-  AIFIN *rec;
   AIWINDOWROW row;
   char news[0x400];
 
@@ -4762,9 +4760,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
       amount = gm_PlayerFactor(value, ai_OwnPlayer);
       if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_OwnPlayer) == 0)
         continue;
-      rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-      if (rec != 0)
-        rec->spyPaid += amount;
+      pcmd_BookSpending(AI_SPENT_DARK, amount); /* the port's: a player command (pcmd.h) */
       cm_SendMoveGoods(ch->netId, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
                        amount);
       relation =
@@ -5679,11 +5675,53 @@ void ai_SellBuildingWindow(AIBLD *bld) {
    money (sv_CheckGoodAmount, counted in the player record's renovationSpent). A right click, the building gone
    or no longer enterable (flags5a 0x400) close it */
 
+/* the port's, ai_RenovationWindow's: the renovation message of points for bld (the original's window left the
+   message's other fields as its stack had them) */
+static void lc_RenovationOrder(AIBLD *bld, int points, AIMSG *msg) {
+  memset(msg, 0, sizeof(*msg));
+  msg->type = HE_GEB_RENOVIEREN;
+  msg->to = ai_Chars[ai_PlayerId].netId;
+  msg->arg[0] = bld->id;
+  msg->fromId = -1;
+  msg->flags = 1;
+  msg->arg[1] = points;
+}
+
+int lc_RenovationCost(AIBLD *bld, int part, int *points) {
+  int missing = 100 - bld->level;
+  float perPoint = (float)gm_EquipmentValue(bld, 100) * 0.005f;
+  float total;
+
+  if (128.0f > perPoint)
+    perPoint = 128.0f;
+  total = missing * perPoint;
+  switch (part) {
+  case LC_RENOVATE_QUARTER:
+    *points = (int)(missing * 0.25);
+    return (int)(total * 0.25);
+  case LC_RENOVATE_HALF:
+    *points = (int)(missing * 0.5);
+    return (int)(total * 0.5);
+  default:
+    *points = missing;
+    return (int)total;
+  }
+}
+
+void lc_Renovate(AIBLD *bld, int points, int cost) {
+  AIMSG msg;
+
+  pcmd_BookSpending(AI_SPENT_RENOVATION, cost); /* the port's: a player command (pcmd.h) */
+  lc_RenovationOrder(bld, points, &msg);
+  cm_BeginGroup("renovieren");
+  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, cost);
+  cm_SendLongMessage(&msg);
+  cm_EndGroup("renovieren");
+}
+
 void ai_RenovationWindow(AIBLD *bld) {
   int bldId;
-  int missing;
-  float perPoint;
-  float total;
+  int pointsAll, pointsHalf, pointsQuarter;
   int win;
   int text;
   int costAll;
@@ -5697,27 +5735,20 @@ void ai_RenovationWindow(AIBLD *bld) {
   int points;
   AIBLD *found;
   AIOBJ *treasury;
-  AIFIN *fin;
   AIMSG msg;
 
   bldId = bld->id;
-  perPoint = (float)gm_EquipmentValue(bld, 100);
-  missing = 100 - bld->level;
-  if (missing <= 0) {
+  if (100 - bld->level <= 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_RENOVIEREN_NICHT_MOEGLICH],
                   4);
     return;
   }
-  perPoint *= 0.005f;
-  if (128.0f > perPoint)
-    perPoint = 128.0f;
   win = d2_OpenForm(0, 0, "Panel\\Gebaeude_Renovieren");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 2);
-  total = missing * perPoint;
-  costAll = (int)total;
-  costHalf = (int)(total * 0.5);
-  costQuarter = (int)(total * 0.25);
+  costAll = lc_RenovationCost(bld, LC_RENOVATE_ALL, &pointsAll);
+  costHalf = lc_RenovationCost(bld, LC_RENOVATE_HALF, &pointsHalf);
+  costQuarter = lc_RenovationCost(bld, LC_RENOVATE_QUARTER, &pointsQuarter);
   text = io_PrintText(TXT_MN_GEBAEUDE_RENOVIEREN, bld, costQuarter, costHalf,
                       costAll);
   btnQuarter = d2_GetWinObj(win, 2, text);
@@ -5737,19 +5768,14 @@ void ai_RenovationWindow(AIBLD *bld) {
           d2_PointerObj == btnAll) {
         cost = 0;
         points = 0;
-        msg.type = HE_GEB_RENOVIEREN;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.arg[0] = bld->id;
-        msg.fromId = -1;
-        msg.flags = 1;
         if (d2_PointerObj == btnQuarter) {
-          points = (int)(missing * 0.25);
+          points = pointsQuarter;
           cost = costQuarter;
         } else if (d2_PointerObj == btnHalf) {
-          points = (int)(missing * 0.5);
+          points = pointsHalf;
           cost = costHalf;
         } else if (d2_PointerObj == btnAll) {
-          points = missing;
+          points = pointsAll;
           cost = costAll;
         }
         if (bld->owner == ai_PlayerChar->id) {
@@ -5757,7 +5783,7 @@ void ai_RenovationWindow(AIBLD *bld) {
           if (treasury == 0 || sv_CheckStock((short *)treasury, treasury->list,
                                              cost, ai_OwnPlayer) == 0)
             continue;
-          msg.arg[1] = points;
+          lc_RenovationOrder(bld, points, &msg);
           cm_BeginGroup("renovieren");
           cm_SendMoveGoods(-1, treasury->objId, ai_OwnPlayer, cost);
           cm_SendLongMessage(&msg);
@@ -5767,14 +5793,7 @@ void ai_RenovationWindow(AIBLD *bld) {
           if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer) ==
               0)
             continue;
-          fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-          if (fin != 0)
-            fin->renovationSpent += cost;
-          msg.arg[1] = points;
-          cm_BeginGroup("renovieren");
-          cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, cost);
-          cm_SendLongMessage(&msg);
-          cm_EndGroup("renovieren");
+          lc_Renovate(bld, points, cost);
           sv_PopRequest = 1;
         }
       } else if (d2_PointerObj == btnClose) {

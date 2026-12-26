@@ -87,6 +87,16 @@
 //!                                  for a column without its running job (PRODUCE orders it)
 //!   HIREWORKER <type>.<n> <row>    the personnel book's hire of the applicant row (from 0) for the player's building
 //!   FIRE <type>.<n> <k>            the personnel book's fire of the k-th worker of the player's building
+//!   CART <type>.<n> <kind>         a new cart of the kind, 0 .. LC_CART_KINDS - 1, for the player's building (the
+//!                                  new cart window's buy button, confirmed), below LC_CARTS_MAX carts; its price
+//!                                  booked on the round report's line (the player command round_spending)
+//!   RENOVATE <type>.<n> <part>     the renovation of the player's building below level 100, a quarter, half or all
+//!                                  of the missing points (LC_RENOVATE_QUARTER .. LC_RENOVATE_ALL, the renovation
+//!                                  window's buttons), paid from the player's money and booked as CART's
+//!   UPGRADE <type>.<n> <k>         the k-th upgrade the player's building lacks (its type's slots after their
+//!                                  workshop, as its master buys them, ai.c ai_BuyUpgrade), paid in goods (the tech
+//!                                  tree's node, confirmed) and booked as CART's; skipped while it is on order or
+//!                                  the tree takes action points for it
 //!
 //! The dialogs' commands run the code of a dialog's button, which waits for the answer to its own message (the waits
 //! of docs/lockstep.md's fixed sim tick); they are issued at the next frame of the game screen with no window
@@ -252,6 +262,9 @@ pub const commands = [_]Command{
     .{ .name = "JOB", .sig = "avv" },
     .{ .name = "HIREWORKER", .sig = "bv", .player = false },
     .{ .name = "FIRE", .sig = "bv", .player = false },
+    .{ .name = "CART", .sig = "bv" },
+    .{ .name = "RENOVATE", .sig = "bv" },
+    .{ .name = "UPGRADE", .sig = "bv" },
 };
 
 pub const max_steps = 256;

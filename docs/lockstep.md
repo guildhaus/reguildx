@@ -344,6 +344,13 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   grave orders and shots it creates go from home. News goes through he_Notice.
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
   message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
+- **The round's figures** (a player record's lines of the round report, AIFIN): the masters, the round's
+  renovations and the message of the goods made book them in place on every machine, the windows by the player
+  command `round_spending` (cmd/round_spending.zig: upgrades, renovations, loans repaid, the dark deeds, the other
+  purchases). At the day end's message every machine rolls every human's record into its totals and clears it
+  (main.c `main_CloseRoundFigures`), keeping its own player's figures for its round report; a booking after the
+  message goes into the next round's report. Events and fights book their takings and fees on the machine that
+  runs them.
 - **The masters** of an owned business, a computer's or a human's (ai.c `ai_BuildingMastersShared`,
   `ai_MasterShared`: every master with a job in an owned building) run in the `AI_PART_MASTERS` region at the
   minute's start, before `he_RunEvents`: there every machine has the errands' posts of the last minute, and after it
@@ -474,7 +481,8 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   (`pos`), parties, markets (`mkt`) and the errands (`errand`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
-  human's own job, a player record's round statistics, a character's room, presentation) and rand() (`rnd`).
+  human's own job, the round's figures events and fights book and their totals, a character's room, presentation)
+  and rand() (`rnd`).
 - Every game sends the total as `CMSYS_STATE_HASH`. The session (session.zig `Hashes`) compares a minute once every
   game in it has sent one; a game that left is not waited for. The first minute that differs is traced and told
   to every game (`CMSYS_DESYNC`), as is the first that agrees again. A game shows it as a chat line

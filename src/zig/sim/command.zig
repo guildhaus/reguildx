@@ -36,6 +36,7 @@ pub const Kind = enum(i32) {
     feast_menu,
     production_setting,
     job_move,
+    round_spending,
 };
 
 pub const Command = union(Kind) {
@@ -60,6 +61,7 @@ pub const Command = union(Kind) {
     feast_menu: @import("cmd/feast_menu.zig"),
     production_setting: @import("cmd/production_setting.zig"),
     job_move: @import("cmd/job_move.zig"),
+    round_spending: @import("cmd/round_spending.zig"),
 };
 
 pub const Message = struct {

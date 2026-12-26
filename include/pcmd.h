@@ -122,6 +122,12 @@ int pcmd_PatrolStep(struct AIJOB *watch, int set, int stage, int endFromEnd, int
    give (production, mining, the deposits, the guild's attack). The send slot, -1: none */
 int pcmd_JobMove(struct AICHAR *worker, struct AIJOB *job);
 
+/* the windows' spending on a line of the player's round report: amount (above 0) added to the line kind
+   (AI_SPENT_UPGRADE .. AI_SPENT_KINDS - 1) of the issuer's player record on arrival, which every machine clears at
+   the day end (main.c main_CloseRoundFigures); refused for an issuer without a record. The send slot, -1: none (also
+   for another kind or a sum of 0 or below) */
+int pcmd_BookSpending(int kind, int amount);
+
 /* the scripted test player's setups (src/zig/sim/cmd/test_setup.zig; testplay.c), applied only in a game whose host
    runs with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level
    AI_LEVEL_FIRST .. AI_LEVEL_LAST, its action points (taken into 0 .. AI_ACTION_POINTS_MAX), married to the character

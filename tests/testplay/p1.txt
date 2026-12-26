@@ -22,6 +22,9 @@
 # worker (PRODUCE), which he joins again, a no-op but for the job kind; player 0's foundry worker is not the player's
 # to move; the window has no 16th column; then the worker leaves the job, which ends without him. A worker is hired for
 # the first applicant row and fired once he came.
+# The round report's lines (the player command round_spending): a new cart for the joinery (one of its three), the
+# kind 3 none; the residence run down by the setup CONDITION, then half of it renovated; 5 is no part. Each booking's
+# outcome is its round_spending's, and the day end clears the lines on every machine.
 # The setups (TESTSETUP): level 3 brings the insult order and the office application. The insult goes to the second
 # player character, a computer, who answers at once by a draw (he_person.c he_AllocInsult: util_RandomF() plus its
 # mix of feelings): it declines, and the panel offers the insult again, or it takes up the quarrel and challenges the
@@ -71,6 +74,11 @@ year 0 15:15 STORESLOT 50.0 1 expect skipped
 year 0 15:20 STORESLOT 50.0 2 expect skipped
 year 0 15:25 STORECAP 50.0 expect issued
 year 0 15:30 STORECAP 50.0 expect skipped
+year 0 15:35 CART 50.0 0 expect applied
+year 0 15:37 CART 50.0 3 expect skipped
+year 0 15:40 CONDITION 4.0 60 expect applied
+year 0 15:45 RENOVATE 4.0 1 expect applied
+year 0 15:47 RENOVATE 4.0 5 expect skipped
 year 0 17:25 BUDGET 41.0 3000 expect refused NotOwner
 year 0 17:27 SETTING 41.0 0 10 -1 expect refused NotOwner
 year 1 07:30 TREATMENT 4.0 3 expect applied

@@ -1,0 +1,14 @@
+# the test player of player 2 in the run of a player who leaves (docs/lockstep.md, a player who leaves): as a
+# stonemason (--profession 2=58) the masonry 47.0 (f3init.c init_OpenTown), whose master runs it with the player's
+# settings until and after his game ends at its minute 200 (09:20), without its leave:
+# zig build netsim -- --players 3 --minutes 1500 --profession 0=51 --profession 1=69 --profession 2=58 --testplayer 2=../../tests/testplay/p2.txt --drop 2=200 --jitter 0=1 --jitter 1=2 MO_MONEY
+# (paths from the run directory zig-out/run). Each line's `expect` (src/zig/testplay.zig) is checked by the netsim.
+# Why: the master is hired at 06:40 and comes some 15 minutes later; the orders 1, 2 and 4 let him run the masonry,
+# hire its staff and trade with its carts (ai.c), with a budget and the first good's weight; every line lies before
+# the drop.
+year 0 06:40 HIRE 47.0 expect issued
+year 0 07:30 WORKORDER 47.0 1 1 expect applied
+year 0 07:32 WORKORDER 47.0 2 1 expect applied
+year 0 07:33 WORKORDER 47.0 4 1 expect applied
+year 0 07:35 BUDGET 47.0 5000 expect applied
+year 0 07:40 SETTING 47.0 0 60 120 expect applied

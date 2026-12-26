@@ -2816,6 +2816,52 @@ void lc_PlayerInJail(void) {
 }
 extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
 
+/* the port's, ai_TechTreeWindow's: the research message of the goods good for bld (goods type 6 a building's
+   research, else an upgrade into the workshop rec), to the building's master */
+static void lc_TechOrder(AIBLD *b, AIOBJ *rec, int good, AIMSG *msg) {
+  memset(msg, 0, sizeof(*msg));
+  msg->flags = 1;
+  msg->to = ai_Chars[b->masterId].netId;
+  msg->fromId = b->id;
+  msg->time = ai_Time_rec;
+  if (ai_Goods[good].type == 6) {
+    msg->type = HE_OBJEKT_BAUEN;
+    msg->arg[0] = b->id;
+    msg->arg[2] = good;
+    msg->arg[1] = msg->to;
+  } else {
+    msg->type = HE_UPGRADE_DUMMY;
+    msg->arg[1] = rec->objId;
+    msg->itemId = (unsigned short)good;
+  }
+}
+
+int lc_TechPrice(int good) {
+  return (int)((int)gm_ItemPrice(good, 100) * (float)(ai_Difficulty * 0.25 + 0.5));
+}
+
+int lc_BuyTech(AIBLD *b, AIOBJ *rec, int good) {
+  AIOBJ *treasury;
+  AIMSG msg;
+  int cost = lc_TechPrice(good);
+  int slot;
+
+  lc_TechOrder(b, rec, good, &msg);
+  ai_CampaignStep(0x2b, b, 0, good);
+  cm_BeginGroup("upgrade");
+  if (b->owner != ai_PlayerChar->id) {
+    cm_SendMoveGoods(-1, ai_Chars[b->owner].netId, ai_OwnPlayer, cost);
+    pcmd_BookSpending(AI_SPENT_UPGRADE, cost); /* the port's: a player command (pcmd.h) */
+  } else {
+    treasury = gm_ClassTreasury(b);
+    if (treasury != 0)
+      cm_SendMoveGoodsUnchecked(-1, treasury->objId, ai_OwnPlayer, cost);
+  }
+  slot = cm_SendLongMessage(&msg);
+  cm_EndGroup("upgrade");
+  return slot;
+}
+
 /* 0x591bf0, the tech tree window of the building bld (1593 B): for the player's building it is run by
    ai_RunAllows (0x200) between the campaign steps 0x11 (bld, 0 / 1, room); the research object of the room
    (gm_Query (objList, 1, 0, room), else (1, 4, 2)) opens "techtree\TechTree" (gm_TechTreeWindow; a failure shows
@@ -2836,7 +2882,6 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
   AIOBJ *treasury;
   AIGOOD *good;
   AICHAR *me;
-  AIFIN *prec;
   int win;
   int button;
   AIOBJ *found;
@@ -2846,7 +2891,6 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
   int id;
   int k;
   int i;
-  float factor;
 
   b = bld;
   if (bld == ai_PlayerBuilding) {
@@ -2886,7 +2930,6 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
             break;
         }
         if (k < gm_CntNodeTree) {
-          memset(&msg, 0, sizeof(msg));
           i = id - 0xdf;
           if (ai_ScriptQuery(0x2b, bld, 0, i) == 0)
             continue;
@@ -2897,30 +2940,12 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
             found = gm_Query(b->objList, 2, 6, 0, i);
           if (found == 0) {
             /* research it */
-            if (ai_Goods[i].type == 6) {
-              msg.flags = 1;
-              msg.type = HE_OBJEKT_BAUEN;
-              msg.fromId = b->id;
-              msg.to = ai_Chars[b->masterId].netId;
-              msg.time = ai_Time_rec;
-              msg.arg[0] = b->id;
-              msg.arg[2] = i;
-              msg.arg[1] = msg.to;
-            } else {
-              msg.flags = 1;
-              msg.type = HE_UPGRADE_DUMMY;
-              msg.to = ai_Chars[b->masterId].netId;
-              msg.fromId = b->id;
-              msg.time = ai_Time_rec;
-              msg.arg[1] = rec->objId;
-              msg.itemId = (unsigned short)i;
-            }
+            lc_TechOrder(b, rec, i, &msg);
             cost = good->noSale;
             if (cost == 0) {
               /* paid in goods: the price by the difficulty */
               ok = 0;
-              factor = (float)(ai_Difficulty * 0.25 + 0.5);
-              cost = (int)((int)gm_ItemPrice(i, 100) * factor);
+              cost = lc_TechPrice(i);
               if (b->owner != ai_PlayerChar->id) {
                 if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost,
                                        ai_OwnPlayer) != 0)
@@ -2936,22 +2961,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
               }
               if (ok == 0 || sv_MessageBox((intptr_t)text, 1) == 0)
                 goto redraw;
-              ai_CampaignStep(0x2b, bld, 0, i);
-              cm_BeginGroup("upgrade");
-              if (b->owner != ai_PlayerChar->id) {
-                cm_SendMoveGoods(-1, ai_Chars[b->owner].netId, ai_OwnPlayer,
-                                 cost);
-                prec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-                if (prec != 0)
-                  prec->upgradeSpent += cost;
-              } else {
-                treasury = gm_ClassTreasury(b);
-                if (treasury != 0)
-                  cm_SendMoveGoodsUnchecked(-1, treasury->objId, ai_OwnPlayer,
-                                            cost);
-              }
-              slot = cm_SendLongMessage(&msg);
-              cm_EndGroup("upgrade");
+              slot = lc_BuyTech(b, rec, i);
             } else {
               /* paid in money */
               txt_Format(text, TXT_TECHTREE_MB + 1, cost, bld, i * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -7497,7 +7507,6 @@ void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
   char text[0x400];
   AICHAR *borrower;
   AICHAR *owner;
-  AIFIN *fin;
 
   borrower = gm_FindChar(loan->loanPartner);
   txt_Format(text, TXT_MN_KREDITE_NEHMER_TILGEN, loan->loanAmount);
@@ -7509,9 +7518,7 @@ void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
     return;
   owner = &ai_Chars[bank->owner];
   cm_SendMoveGoods(bank->id, loan->loanPartner, ai_OwnPlayer, loan->loanAmount);
-  fin = gm_PlayerRecord(borrower);
-  if (fin != 0)
-    fin->loansRepaid += loan->loanAmount;
+  pcmd_BookSpending(AI_SPENT_REPAID, loan->loanAmount); /* the port's: a player command (pcmd.h) */
   if (owner->kind != AICHAR_COMPUTER) {
     txt_Format(news, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, borrower->id, bank,
                loan->loanAmount);

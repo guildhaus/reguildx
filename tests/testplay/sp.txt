@@ -5,9 +5,13 @@
 # loaded game would run every line before its time at once.
 # 4.0 is the player's residence; single player's quicksave is written before it returns (done).
 # The FIGHT of 07:35 is against the first other player character, a computer, whose side the fight's AI leads.
+# The residence (4.5 of any owner, a recorded game being seeded), run down by the setup CONDITION, is renovated
+# whole: the round report's line by round_spending.
 year 0 07:00 WAGE 4.0 130 expect applied
 year 0 07:35 FIGHT 0 expect issued
 year 0 09:00 TREATMENT 4.0 2 expect applied
 year 0 10:00 QUICKSAVE expect issued
 year 0 12:00 WAGE 4.0 110 expect applied
+year 0 12:10 CONDITION 4.5 60 expect applied
+year 0 12:15 RENOVATE 4.0 2 expect applied
 year 1 07:00 WAGE 4.0 120 expect applied

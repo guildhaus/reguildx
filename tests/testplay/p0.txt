@@ -35,6 +35,8 @@
 # not while that courtship runs. The foundry's production setting (SETTING) is refused before its master comes, then its
 # first good set to 60 with the sales factor 125, its second to 30 (the others give or take the difference, the
 # factor kept); the joinery's setting is player 1's, and the residence has no goods, so no setting is sent.
+# The foundry's first upgrade it lacks is bought from the tech tree before its master comes (UPGRADE, the round
+# report's line by round_spending); it has no 9th.
 # The setups (TESTSETUP, which the netsim gives both games) put the player into the orders' preconditions, each order
 # once: it marks the player (or the spouse is gone, the disease cured or not), so the panel no longer offers it; 10 is
 # no title level, and a second setup is refused where it changes nothing. As a councillor of the office kind 14 the
@@ -92,6 +94,8 @@ year 0 15:56 SETTING 41.0 0 60 -1 expect refused NoMaster
 year 0 15:57 BUDGET 41.0 5000 expect refused NoMaster
 year 0 15:58 STORESLOT 41.0 1 expect skipped
 year 0 15:59 STORESLOT 41.0 2 expect skipped
+year 0 15:59 UPGRADE 41.0 0 expect applied
+year 0 15:59 UPGRADE 41.0 8 expect skipped
 year 0 16:00 HIRE 41.0 expect issued
 year 0 16:10 HIRE 41.0 expect skipped
 year 0 17:00 WORKORDER 41.0 2 1 expect applied

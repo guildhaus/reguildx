@@ -2490,6 +2490,13 @@ extern int declpad_aijob_44;
 /* the titles of the town guard (the title group 10) */
 #define GM_TITLE_GUARD_FIRST 0x34
 #define GM_TITLE_GUARD_LAST 0x39
+/* the totals of AIFIN.missionMoney, by the round's figures rolled into them (main.c main_CloseRoundFigures) */
+#define AI_MISSION_MONEY_THEFT 0  /* burglaryTakings + gangTakings */
+#define AI_MISSION_MONEY_LOOT 1   /* lootTakings */
+#define AI_MISSION_MONEY_RANSOM 2 /* ransomTakings */
+#define AI_MISSION_MONEY_MADE 3   /* madeValue */
+#define AI_MISSION_MONEY_TRADE 4  /* the character's AICHAR.v1a0 + v1a4 */
+#define AI_MISSION_MONEYS 5
 typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
   unsigned short
       w00; /* 0x00, the character's AICHAR.w050 (cm.c 0x4c6cd0 copies it) */
@@ -2509,7 +2516,7 @@ typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
                     with the building's AIBLD.roundIncome) */
   int spyPaid; /* 0x28, the money the player paid to the cabinet's spies (ai_CabinetSpyWindow adds each payment) */
   int missionMoney
-      [5]; /* 0x2c .. 0x3f, the money statistics: the round report (main_RoundReport) adds the
+      [AI_MISSION_MONEYS]; /* 0x2c .. 0x3f, the money statistics: the round report (main_RoundReport) adds the
               round parts in ([0] burglaryTakings + gangTakings, [1] lootTakings, [2] ransomTakings, [3]
               madeValue, [4] the character's AICHAR.v1a4 + v1a0); read by the mission conditions, converted with
               gm_ConvertMoney: 0x38 by the types 1 / 6 / 14 / 22 / 32, 0x2c + 0x34 by
@@ -2552,6 +2559,15 @@ typedef struct AIFIN { /* what gm_PlayerRecord finds for a character */
   camRot;      /* 0x9c, its rotation (D3OBJECT.rotation; f3init restores .y) */
   int savedA8; /* 0xa8, an int the save game keeps; no other reader known */
 } AIFIN;       /* 0xac bytes, the 16 records of gm_PlayerRecsArr */
+
+/* the port's: the round report's lines a player's windows book in his record by the player command round_spending
+   (pcmd.h pcmd_BookSpending) */
+#define AI_SPENT_UPGRADE 0    /* upgradeSpent */
+#define AI_SPENT_RENOVATION 1 /* renovationSpent */
+#define AI_SPENT_REPAID 2     /* loansRepaid */
+#define AI_SPENT_DARK 3       /* spyPaid */
+#define AI_SPENT_OTHER 4      /* cartSpent */
+#define AI_SPENT_KINDS 5
 
 typedef struct
     AIRECIPE { /* 0xb8 bytes, a goods list: filled by gm_StallGoodsList / gm_BuildingGoodsList

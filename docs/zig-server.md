@@ -50,7 +50,7 @@ The check for every change:
 
 Only when relevant:
 - **Single player record and replay**, for a change that single player runs differently:
-  `netsim -- --solo --record --testplayer 0=../../tests/testplay/sp.txt`, then `zig build netreplay -- netrec-p0.rec`.
+  `netsim -- --solo --record --minutes 1600 --testplayer 0=../../tests/testplay/sp.txt`, then `zig build netreplay -- netrec-p0.rec`.
 - **A paced run** (`--pace --timescale 1 --frame-sleep 1=30`), only for a change to the pacing itself (netrec.c's
   paced sync, the catch-up, `NR_WAIT_MS`, the session's turn schedule on wall time, TIMESCALE), the window's input
   path or the input's delay.
@@ -68,15 +68,16 @@ Done:
   the hello, TESTSETUP as a game flag.
 - Foundations: deterministic math, single player's seed in the message stream, record and replay of single player,
   the jitter mode, the generators' state in saves, a netsim network load.
-- Phase 3 up to 3e: the tools (home machine, shared region, AI streams), the AI's errands on every machine (3a), the
+- Phase 3 up to 3f: the tools (home machine, shared region, AI streams), the AI's errands on every machine (3a), the
   round's AI (3b), the choice (3c), every action's execute (3d) and the masters of the computers' businesses (3e) on
   every machine. `ai_IsLocalMaster` is gone. The players' production settings are shared state, changed by a player
   command (3f.1); a player's business's errands are made on every machine, and the windows move workers into and
   out of jobs by a player command (3f.2); a player's business's masters run on every machine with the computers' and
-  `ai_IsLocalJob` is gone (3f.3a).
+  `ai_IsLocalJob` is gone (3f.3a); the round's figures that the masters and the windows book are shared state, the
+  windows' by a player command, and every machine clears them at the day end (3f.3b); a player who leaves keeps his
+  businesses running with his last settings on the machines that play on (3f.4).
 
 Remaining:
-- **3f**: the players' masters.
 - **3g**: the remaining gates.
 - **Phase 4**: events without active copies.
 - **Phase 5**: the simulation out of the cutscenes and interiors.
@@ -87,19 +88,6 @@ Remaining:
 
 Each step: the part runs in a shared region on every machine (its draws on its stream, its plain and reply sends in
 place, its event sends from home), its local fields go into netsum's total, and its gate goes.
-
-### 3f: the players' masters
-
-A player's business's masters run on every machine (docs/lockstep.md). What remains, in sub-steps that each leave
-the game agreeing:
-
-- **3f.3b, the round's statistics.** A player record's `upgradeSpent`, `renovationSpent` and `cartSpent` are booked
-  in place by the player's windows on his machine alone (lc.c's upgrade, lcdom.c's renovation window, cart purchase
-  and store order) and cleared by his own round report alone (main.c `main_RoundReport`); the masters and the
-  round's renovations book them on every machine. They go into the total once the windows book them by a player
-  command and every machine clears every record at one point of the round change.
-- **3f.4, a player who leaves**: his businesses run on with his last settings, his character stays a human who does
-  nothing; a `--drop` run shows it.
 
 ### 3g: the remaining gates
 
@@ -151,6 +139,12 @@ Pending decisions:
 
 Open, by the phase that resolves it:
 - **Phase 4**: an ended errand's record stays up to a minute.
+- **Phases 4 and 5**: the round's figures that events and fights book (burglaries, gangs, ransoms, loot, customers,
+  constructions, the fees of sabotage, spying and brawls) and the mission totals they roll into are booked on the
+  machine that runs them; netsum keeps them local. Original bug: the pickpocket gang 0x61 books its takings only
+  when its leader is the local player (he_person.c, 0x54a7b0, `AICHAR_PLAYER`), so a gang whose event another
+  machine runs leaves its human's report without them; recommended: book for any human once the gang runs on every
+  machine (phase 4).
 - One unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen since.
   netsum's `obj` table names the field if it recurs.
 - **Phase 4**: the graveyard's haunting 0x88 (he_grave.c `he_RunHaunting`, an event, not an errand) puts its undead

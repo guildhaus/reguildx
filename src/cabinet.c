@@ -90,6 +90,7 @@ extern SHOTRESULT ai_ShotTable[3];
 #include "io_text.h"
 #include "main.h"
 #include "mem.h"
+#include "pcmd.h" /* the port's player commands as inputs */
 #include "sblib.h"
 #include "tb.h"
 #include "tr.h"
@@ -320,10 +321,8 @@ void ai_CabinetSpyWindow(AIBLD *rec) {
           AIMSG msg;
           int pick;
           LARGE_INTEGER mask;
-          AIFIN *fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
 
-          if (fin != 0)
-            fin->spyPaid += amount;
+          pcmd_BookSpending(AI_SPENT_DARK, amount); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_OwnPlayer, amount);
           memset(&msg, 0, sizeof(msg));
@@ -441,10 +440,7 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
                 0 &&
             sv_CheckMoney(&ai_Chars[ai_PlayerId], amt[i]) == 1 &&
             ai_CanSpyOn(rec) != 0) {
-          AIFIN *fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-
-          if (fin != 0)
-            fin->spyPaid += cost[i];
+          pcmd_BookSpending(AI_SPENT_DARK, cost[i]); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_OwnPlayer, cost[i]);
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
@@ -669,10 +665,7 @@ void ai_CabinetIntrigueWindow(AIBLD *rec) {
                 0 &&
             sv_CheckMoney(&ai_Chars[ai_PlayerId], 0x10) == 1 &&
             ai_CanSpyOn(rec) != 0) {
-          AIFIN *fin = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
-
-          if (fin != 0)
-            fin->spyPaid += price;
+          pcmd_BookSpending(AI_SPENT_DARK, price); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
                                     ai_OwnPlayer, price);
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -0x10);

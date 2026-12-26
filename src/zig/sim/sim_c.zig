@@ -282,6 +282,19 @@ export fn pcmd_JobMove(worker: ?*boundary.CChar, job: ?*boundary.CEvent) callcon
     return issue(.{ .job_move = .{ .worker = q.netId(), .job = if (e) |x| x.id() else null } });
 }
 
+export fn pcmd_BookSpending(kind: c_int, amount: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue round spending kind %d amount %d", kind, amount);
+    const k = std.enums.fromInt(world.Spending, kind) orelse {
+        boundary.trace("pcmd: round spending kind %d not issued: not a spending line", kind);
+        return -1;
+    };
+    const v = world.Spent.fromInt(amount) orelse {
+        boundary.trace("pcmd: round spending kind %d not issued: not above 0", kind);
+        return -1;
+    };
+    return issue(.{ .round_spending = .{ .line = k, .amount = v } });
+}
+
 export fn pcmd_TestLevel(level: c_int) callconv(.c) c_int {
     boundary.trace("pcmd: issue test setup level %d", level);
     const v = world.TitleLevel.fromInt(level) orelse {

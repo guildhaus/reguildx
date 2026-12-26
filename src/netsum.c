@@ -484,22 +484,25 @@ static void ns_PlayerRow(NSROW *r, const AIFIN *p) {
   ns_Int(r, "saved70", p->saved70);
   ns_Bytes(r, "jobByGroup", p->jobByGroup, sizeof(p->jobByGroup));
   ns_Int(r, "savedA8", p->savedA8);
-  /* local: the round's money statistics and their totals. Each machine keeps its own player's: main_RoundReport rolls
-     and clears only that record, the mission conditions read only it, and its sums are partly booked by the player's
-     own pages (the spies, carts, upgrades) and events (burglaries, gangs, ransoms) with no message */
+  /* the round's figures that every machine books (the masters, the windows' player command round_spending, the
+     message of the goods made) and clears at the day end (main.c main_CloseRoundFigures), and the totals they roll
+     into */
+  ns_Int(r, "madeValue", p->madeValue);
+  ns_Ints(r, "missionMoney3", &p->missionMoney[AI_MISSION_MONEY_MADE], AI_MISSION_MONEYS - AI_MISSION_MONEY_MADE);
+  ns_Int(r, "upgradeSpent", p->upgradeSpent);
+  ns_Int(r, "renovationSpent", p->renovationSpent);
+  ns_Int(r, "loansRepaid", p->loansRepaid);
+  ns_Int(r, "cartSpent", p->cartSpent);
+  /* local: the figures an event or a fight books on the machine that runs it (docs/zig-server.md, Open issues), and
+     the totals they roll into */
   ns_Local(r, 1);
   ns_Int(r, "burglaryTakings", p->burglaryTakings);
   ns_Int(r, "gangTakings", p->gangTakings);
   ns_Int(r, "lootTakings", p->lootTakings);
   ns_Int(r, "ransomTakings", p->ransomTakings);
-  ns_Int(r, "madeValue", p->madeValue);
   ns_Int(r, "spyPaid", p->spyPaid);
-  ns_Ints(r, "missionMoney", p->missionMoney, 5);
-  ns_Int(r, "upgradeSpent", p->upgradeSpent);
-  ns_Int(r, "renovationSpent", p->renovationSpent);
-  ns_Int(r, "loansRepaid", p->loansRepaid);
+  ns_Ints(r, "missionMoney", p->missionMoney, AI_MISSION_MONEY_MADE);
   ns_Int(r, "customerPaid", p->customerPaid);
-  ns_Int(r, "cartSpent", p->cartSpent);
   ns_Int(r, "buildPaid", p->buildPaid);
   /* local: the odds of the dice and poker games, which the round change sets on the player's own machine only (and
      only that machine's games read); not the camera at all (camAngle, camPos, camRot: each player's own view) */

@@ -3865,6 +3865,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
         cm_NetFlags = (cm_NetFlags & ~CM_NET_NOT_MASTER) | CM_NET_MASTER;
       else
         cm_NetFlags = (cm_NetFlags & ~CM_NET_MASTER) | CM_NET_NOT_MASTER;
+      main_CloseRoundFigures(); /* the port's: before the round begins, the loaded game's first day's too */
       main_DayEndArrived(); /* the port's: the round's begin, here on every machine alike */
       break;
     case CMSYS_CLOCK:

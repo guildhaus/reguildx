@@ -641,6 +641,25 @@ int lc_StoreCapacityOffered(struct AIBLD *bld, struct AIOBJ *store);
    confirmed), each paid by the player and waited for, its order sent once paid; the payment's slot state */
 int lc_BuyStoreSlot(struct AIBLD *bld, struct AIOBJ *store, int row);
 int lc_BuyStoreCapacity(struct AIBLD *bld, struct AIOBJ *store);
+/* the port's: the purchases of the windows whose figures the round report shows (the player command round_spending),
+   for the test player (testplay.c) as well. A building's carts at most (lcdom.c ai_BuyCartWindow); the price of a new
+   cart of the kind (0 .. 2, the item ob_KARREN + kind) and its purchase, paid by the player and moved to bld */
+#define LC_CARTS_MAX 3
+#define LC_CART_KINDS 3
+int lc_CartPrice(int kind);
+void lc_BuyCart(struct AIBLD *bld, int kind);
+/* ai_RenovationWindow's buttons: a quarter, half or all of the points bld lacks; the part's cost and points, and the
+   renovation the player pays from his own money */
+#define LC_RENOVATE_QUARTER 0
+#define LC_RENOVATE_HALF 1
+#define LC_RENOVATE_ALL 2
+int lc_RenovationCost(struct AIBLD *bld, int part, int *points);
+void lc_Renovate(struct AIBLD *bld, int points, int cost);
+/* lc.c ai_TechTreeWindow's research or upgrade of the goods good paid in goods (AIGOOD.noSale 0): its price by the
+   difficulty, and its purchase into the workshop rec of b, confirmed, by b's owner or the town's treasury; the
+   research message's send slot */
+int lc_TechPrice(int good);
+int lc_BuyTech(struct AIBLD *b, struct AIOBJ *rec, int good);
 /* the personnel books' buttons (lcdom.c): the hire of the applicant row row (its running hire marked, else the hire's
    order with the hire's room room, flag and title) and the fire of c */
 void lc_HireWorker(struct AIBLD *bld, int row, struct AIOBJ *room, int flag, int title);
