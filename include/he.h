@@ -109,6 +109,9 @@ extern char he_OptsPathArr
 /* AIJOB.opts 1: in a network game the event is on one machine only, its target player's, or for a computer the
    machine its message came from (cm.c cm_MakeLongMessageEvent) */
 #define HE_OPT_ONE_MACHINE 0x1
+/* AIJOB.opts 8: the record is listed in the event bar's quick list (he_QuickList), whose runner runs it every frame;
+   a shared question's window only (he.c he_RunQuickList) */
+#define HE_OPT_IN_BAR 0x8
 /* AIJOB.opts 0x10: its run handler runs every frame, whatever its due clock (he_RunEveryFrameEvents); a shared kind's
    record runs at every minute's pass instead (he.c he_RunSharedEvents) */
 #define HE_OPT_EVERY_FRAME 0x10
@@ -305,6 +308,13 @@ void he_TopUpCharMoney(void);
 void he_PostEvent67(void);
 void he_InnReport(void);
 void he_DailyEventChecks(void);
+/* the port's (docs/lockstep.md, the town's daily affairs): the church services 0x2b, the applicants 0x86, the council
+   0xa2, the lease auction 0x67 and the alchemists' days 0x98 where they are due, posted in the day's turn on every
+   machine (main.c main_DayTurn), where the original's daily checks posted them from the day master's machine */
+void he_PostDailyEvents(void);
+/* an older network save's council 0xa2 (he_council.c): a passive copy whose alloc set nothing (opts 4) and that its
+   first post has not reached takes the due its active copy's alloc gave it at the same start */
+void he_ShareLoadedCouncil(struct AIJOB *e);
 void he_PostEvent3a(void);
 void he_PostEvent3b(void);
 void he_PostEvent73(void);

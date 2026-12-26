@@ -351,7 +351,8 @@ int hmt_Exit(void) {
   return 0;
 }
 /* 0x4ace40, once a year is reached: the end of the current event (object 0x26) and the current person (object
-   0x27) are announced to the human players (kind 6 / 7) */
+   0x27) are announced to the human players (kind 6 / 7). The port's: the council's step 0 in the events' region
+   (he_council.c he_RunCouncil), so its news are notices */
 
 void hmt_Update(void) {
   int year;
@@ -375,8 +376,7 @@ void hmt_Update(void) {
           txt_Format(text, TXT_NEW_KAISER_TOD, ce->id);
           for (i = 0; i < 768; i++) {
             if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
-              he_ShowNews(ai_Chars[i].netId, -1, text, 0, 0x602,
-                          "_NACHRICHTEN_NEU_00");
+              he_Notice(ai_Chars[i].netId, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_00");
           }
         }
       }
@@ -390,8 +390,7 @@ void hmt_Update(void) {
           txt_Format(text, TXT_NEW_PAPST_TOD, cp->id);
           for (i = 0; i < 768; i++) {
             if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
-              he_ShowNews(ai_Chars[i].netId, -1, text, 0, 0x602,
-                          "_NACHRICHTEN_NEU_02");
+              he_Notice(ai_Chars[i].netId, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_02");
           }
         }
       }
@@ -458,7 +457,8 @@ void hmt_SetPendingElection(int v) { hmt_PendingElection = v; }
 /* 0x4ad1c0, the yearly election (years 1..3 of 4, ai_Time_rec.year % 4): the four best candidates (score 0x4ad3e0)
    among the characters of the right group (hmt_ElectionGroupBits) without the excluded one (hmt_ElectionExcludedBits) get the
    office hmt_ElectionOfficeBits; human players are told
-   Q2 also needs the 0x5176d0/0x53dda0 renames (blocked like hmt_Update) and amt_GetSuperiorOfficeHolder */
+   Q2 also needs the 0x5176d0/0x53dda0 renames (blocked like hmt_Update) and amt_GetSuperiorOfficeHolder.
+   The port's: the council's step 2 in the events' region, its news notices */
 void hmt_Election(void) {
   HMTCAND best[4];
   char text[256];
@@ -513,21 +513,18 @@ void hmt_Election(void) {
           if (AICHAR_IS_HUMAN(c->kind)) {
             txt_Format(text, TXT_NEW_AMT_ANNOUNCE,
                        (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + type);
-            he_ShowNews(c->netId, -1, text, 0, 0x5fd, "_NACHRICHTEN_NEU_14");
+            he_Notice(c->netId, -1, text, 0, 0x5fd, "_NACHRICHTEN_NEU_14");
           }
         }
       }
     }
   }
 }
-/* 0x4ad3b0, the election step message: sends sub type 0x14 with v (the election index, -1 for none) */
+/* 0x4ad3b0, the election step message: sends sub type 0x14 with v (the election index, -1 for none). The port's: the
+   council runs in the events' region on every machine (he_council.c he_RunCouncil), which has no place for a system
+   message, so the election is set in place, as the message's arrival set it on every machine */
 
-void hmt_SendElectionMessage(int v) {
-  int msg[CMSYS_ARGS];
-
-  msg[0] = v;
-  cm_SendExSysMessage(CMSYS_ELECTION, msg);
-}
+void hmt_SendElectionMessage(int v) { hmt_SetPendingElection(v); }
 /* 0x4ad3e0, the election score of candidate c for the office of obj: relation to obj's holder (0x50c550, * 0.01,
    twice if `twice`), (age byte + 1) * 0.1 * 2, and the two titles (0x166 / 0x167) weighted against title 0x1b */
 
@@ -567,7 +564,10 @@ void hmt_ClearOffices(void) {
 /* 0x4ad580, decides election hmt_PendingElection: the best scored (0x4ad3e0, relation counted twice) of up to four
    candidates gets the office object, the human players get message 0xa5; without a holder the candidates lose
    the office bit
-   Q1/Q2 also open (placeholder name, cm_SendLongMessage and the 0x5176d0/0x53dda0 rename block) */
+   Q1/Q2 also open (placeholder name, cm_SendLongMessage and the 0x5176d0/0x53dda0 rename block)
+   The port's: the council's step 4 in the events' region. The award 0xa5 is a question (he_person.c
+   he_RunOfficeAward): its message is cleared (the original's words and ids were its stack's) and lists its record
+   for its window (flag 8), where the original's one-machine record (flag 1) opened its window at its runs */
 
 void hmt_DecideElection(void) {
   HMTCAND cand[4];
@@ -617,11 +617,12 @@ void hmt_DecideElection(void) {
           if (win->kind == AICHAR_PLAYER || win->kind == AICHAR_NETPLAYER || win->kind == AICHAR_COMPUTER) {
             AIMSG msg;
 
+            memset(&msg, 0, sizeof(msg));
             msg.type = HE_REICHSAMT_VERGABE;
             msg.to = win->netId;
             msg.time = ai_Time_rec;
             msg.fromId = -1;
-            msg.flags = 1;
+            msg.flags = HE_OPT_IN_BAR;
             msg.arg[5] = type;
             msg.arg[4] = msg.to;
             cm_SendLongMessage(&msg);

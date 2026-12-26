@@ -244,9 +244,10 @@ Rules:
   in saved records count this tick (the reaper's `reaperClock`, the fire's `burnVoiceAt`).
 - `RGXSTAT1` after it, length first (a later version appends, an older reader skips the rest): simrng's state,
   rand()'s state, `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's
-  streams, `ai_HomeChars` and whether the day's town routines are due. A save without it loads with simrng seeded 0,
-  the streams unseeded and the homes taken from the netId share; one whose block ends before a part's stream
-  (`AI_PART_EVENTS`'s) loads with that stream unseeded, one before the routines' mark with none due.
+  streams, `ai_HomeChars`, whether the day's town routines are due and the sex of the applicants' next new applicant
+  (amt.c `amt_Flip`). A save without it loads with simrng seeded 0, the streams unseeded and the homes taken from
+  the netId share; one whose block ends before a part's stream (`AI_PART_EVENTS`'s) loads with that stream unseeded,
+  one before the routines' mark with none due, one before the applicants' sex with it drawn.
 - A load takes the copy marks off the records of the shared event kinds (he.c `he_ShareLoadedEvents`). A town
   simulation's record that has them is a machine's own copy, which each machine's save held under its own id: the
   load drops it and, after the streams, makes the town's one (`he_RemakeLoadedTownSims`, the shared events). So it
@@ -259,7 +260,11 @@ Rules:
   The population, the bard and the walks, made by message with one id everywhere, keep their records. A network
   game's town's and history's events that have them are dropped (a fire, its burnings and the storm end, the
   history's questions go unasked): each was one machine's record or followed its machine's own draws and frames;
-  the plague, whose copies took every change from its active copy's posts, keeps its record.
+  the plague, whose copies took every change from its active copy's posts, keeps its record. So do the town's daily
+  affairs, as the town's records (an alchemist's day keeps its alchemist): a council's passive copy that its first
+  post had not reached takes the due its active copy's alloc gave it (he_council.c `he_ShareLoadedCouncil`), the
+  applicants' creation slots, which no load keeps, are let go. An election's award 0xa5 that has them is dropped in
+  every game: the original's was one machine's, without the event bar's listing its question's window needs.
 - A load runs the event bar's records' handlers once to show their windows again (ls.c `ls_FixupAfterLoad`), but a
   shared kind's: its question's window opens per frame.
 - The save format version stays 0x1005a; the original reads up to the routes and ignores the blocks.
@@ -385,7 +390,8 @@ A kind joins by its line in `shared_kinds` once its handlers read and write only
 `he_IsActive` gate, no local player, no per-frame run: flag 8 but for a question's window). The kinds: the delay 0x80
 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
 (`he_RunConversion`, its turns of faith field deltas in place), the questions (below), the town's simulations, the
-deaths, a human's own events, the town's routines and the town's and the history's events (below).
+deaths, a human's own events, the town's routines, the town's and the history's events and the town's daily affairs
+(below).
 
 **The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
 (`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
@@ -474,6 +480,32 @@ offer on the machine of the player it named (flag 1), the others on every machin
   0x10); they run at every minute's pass.
 - A burning's helpers are those its building's body holds (`CHARACTER.group`), as the routine reads them.
 
+**The town's daily affairs**: a church's service 0x2b (he_person.c `he_RunChurchService`), one per church; the
+applicants for the open offices 0x86 (`he_RunApplicants`), the council's year 0xa2 (he_council.c `he_RunCouncil`) and
+the lease auction of a forest, quarry or mine 0x67 (he_person.c `he_RunLeaseAuction`), one each for the town; an
+alchemist's laboratory day 0x98 (he_recipe.c `he_RunAlchemistDay`), one per residence with an alchemist. The
+original's daily event checks posted them from the day master's machine (flag 2: every machine's copy, the master's
+active, the others following its posts) to its player; the port's day's turn posts them in place on every machine
+(he.c `he_PostDailyEvents`, main.c `main_DayTurn`, the round's region), where they are due, as town records of no
+character but an alchemist's day. The church's sermon window posts its church's service where it has none.
+- They run in the events' region on every machine: their draws come from the events' stream, their sends apply in
+  place, so no post waits for its send slot (`exSlot`), and their news are notices. The applicants are made in place
+  and kept by their netIds (the original kept their creation's send slots), set up for the office a minute on as
+  before; the sex of the next one (amt.c `amt_Flip`) is in netsum's global row and the save's state block.
+- The council's steps: the history's figures' end and beginning (hmt.c `hmt_Update`, `hmt_Begin`: their offices,
+  deaths and creations in place), the year's election (`hmt_Election`, the candidates' office bits in place) and its
+  decision (`hmt_ClearOffices`, `hmt_DecideElection`). The pending election (`hmt_PendingElection`) is set in place,
+  where the original sent the system message `CMSYS_ELECTION`, which a region has no place for.
+- The decision's award 0xa5 is a question (below) to the winner and to every other human.
+- The church service pays its takings by the richest character searched afresh (f3gm.c `gm_HandOutMoney` in a region),
+  as `gm_FindRichest`'s cache is each machine's.
+- The lease auction looks at the buildings of the first index's human still playing and makes him its party's host
+  (`ai_FirstHomePlayer`), where the original's were the day master's player's.
+- An alchemist's day reads the research of its residence (ahm.c `ahm_ResearchState`). A network game's research
+  events 0x95 .. 0x97 are their owner's machine's (flag 1), which a shared search does not see (`he_SeenShared`):
+  there the state is the residence's job order's alone, as the original's day master saw it for another machine's
+  alchemist.
+
 **The questions.** A question is a shared kind whose record asks its character, a human, in a window of the event
 bar (flag 8; he.h `HE_QUESTION_ASKING`):
 - The record waits in the stage `HE_QUESTION_ASKING` until its end (`he_AskQuestion`, at its creation for a human).
@@ -504,7 +536,11 @@ master exam's announcement 0x25 (he_c.c `he_RunMasterExamNotice`), which the tit
 period is served: it asks without an end, as the original's box waited for its click, and looks every minute whether
 it still holds (`he_ExamNoticeHolds`: its human still in the game, told, in the job he was asked in); a passed exam,
 which changes the job, ends it, where the original's passed exam 0x26, one machine's record, ended it from its alloc.
-Its yes selects the study in the asker's panel (`he_ExamNoticeClick`); any answer frees it.
+Its yes selects the study in the asker's panel (`he_ExamNoticeClick`); any answer frees it. The election's award
+0xa5 (he_person.c `he_RunOfficeAward`, the council's decision makes it for the winner and every other human, its
+message listed for the event bar, flag 8) asks without an end while its human plays and the awarded character
+exists, as the original's box waited for its click; any answer frees it, as does the next run of a computer's (the
+original's day master made the winner's, a computer's too, and never ran nor freed that one).
 
 The history's questions go to the humans (above). The donation 0x54 (he_person.c `he_RunDonation`) asks from its
 start without an end, as the original's box waited for its click, while its human plays: yes moves 3% of his worth
@@ -543,8 +579,9 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
     extra drawn from the round's stream), in the original's order. Every message before the barrier is in the
     incomes and cleared by them, every one after it is kept.
   - The second barrier follows the master's office check (`amt_CheckOffices`, after the wages as in the original),
-    the daily event checks, the rank-ups, the message record, the founders and the councils (the round start's
-    parties, the elections and every human's round report come before both): the citizens' daily flags (amr_b.c
+    the inns' daily checks (he.c `he_DailyEventChecks`), the rank-ups, the message record, the founders and the
+    councils (the round start's parties, the elections and every human's round report come before both): the town's
+    daily affairs (he.c `he_PostDailyEvents`, the shared events), the citizens' daily flags (amr_b.c
     `ai_RollCharFlags`, drawn from the round's stream), the statistics (`ord_UpdateStatistics`, its message 0x41 in
     place) and the relations' decay (`cm_SendRelations` kinds 3 and 4).
 
@@ -710,9 +747,9 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
 
 - **In the total**: time, characters, buildings (a graveyard's graves and a human's production setting too),
   objects (`obj`, by objId), offices, player records, the global row (id counters, simrng, the AI's streams,
-  `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the crime grid's counts, the town's rating
-  and statistics, the income sums' histories), town positions (`pos`), parties, markets (`mkt`), the errands
-  (`errand`) and the shared kinds' events (`sevt`).
+  `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the applicants' sex, the crime grid's counts,
+  the town's rating and statistics, the income sums' histories), town positions (`pos`), parties, markets (`mkt`),
+  the errands (`errand`) and the shared kinds' events (`sevt`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
   human's own job, the round's figures events and fights book and their totals, a character's room, presentation)

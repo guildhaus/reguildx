@@ -3511,14 +3511,16 @@ static void main_DayIncomesTurn(void) {
   ai_SharedEnd(region);
 }
 
-/* the port's (docs/lockstep.md, the day's turn): the day master's steps 9 to 11, in place on every machine in the
-   round's region at the second of the day's barriers, after the master's other steps have arrived. So the statistics
-   and the relations come after the founders and the councils */
+/* the port's (docs/lockstep.md, the day's turn): the town's daily affairs of the daily event checks and the day
+   master's steps 9 to 11, in place on every machine in the round's region at the second of the day's barriers, after
+   the master's other steps have arrived. So the town's daily affairs, the statistics and the relations come after
+   the founders and the councils */
 static void main_DayTurn(void) {
   AISHARED region;
   int i;
 
   region = ai_SharedBegin(AI_PART_ROUND);
+  he_PostDailyEvents();
   ai_RollCharFlags();
   ord_UpdateStatistics();
   for (i = 0; i < AI_MAX_CHARS; i++)
@@ -4698,9 +4700,9 @@ static void main_AwaitDayTurn(void (*turn)(void)) {
 }
 
 /* 0x53b2e0, starts the player's round: dumps every character and clears its round flags, takes the kind 6 one as the player, a random CD check loop (main_CheckCD, text 0x79), the parties, the round intro page, the alchemists' plants and the kind 7 buildings, then the daily steps of the world (each followed by sv_PumpNet / Sleep(100), main_SettleRound for every living character) or only the income histories when this machine is not the master; the goal fanfare and the outro, the yearly history.
-   The port's: the worth mood, the incomes and their histories, the upkeep, the wages, the citizens' flags, the
-   statistics and the relations run in the day's turn on every machine (main_DayIncomesTurn, main_DayTurn), at two
-   barriers among the master's steps */
+   The port's: the worth mood, the incomes and their histories, the upkeep, the wages, the town's daily affairs of
+   the daily event checks, the citizens' flags, the statistics and the relations run in the day's turn on every
+   machine (main_DayIncomesTurn, main_DayTurn), at two barriers among the master's steps */
 void main_BeginPlayerRound(void) {
   int cur = -1;
   int sv = snd_AmbientOn;

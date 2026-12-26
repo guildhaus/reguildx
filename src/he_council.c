@@ -370,21 +370,33 @@ void he_RunGraveyardTheft(AIJOB *ev);
 int he_RegisterEventTypeA2(void) {
   return he_SetEventHandlers(HE_HANSE_POLITIK, he_AllocCouncil, he_RunCouncil) != 0;
 }
+/* the hour of the council's day: its stage 0 (he_RunCouncil's stage 4 sets it) */
+#define HE_COUNCIL_HOUR 0xa
+
 /* 0x573280, the alloc of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (AIJOB.opts & 4) or
    while the hour (ai_Time_rec.hour) is 0xa or less; else the due clock AIJOB.end = now + 24 hours (0x4fe140), its hour 0xa,
-   minute and second 0, stage 0 */
+   minute and second 0, stage 0.
+   @original the day is added to the new record's cleared clock, not to now: a record made after the year 0 runs its
+   first stage at the next minute's pass, and the cycle takes its hours from its stage 4 on.
+   The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its every record run alike */
 
 void he_AllocCouncil(AIJOB *e) {
 
-  if (e->opts & 4)
-    return;
-  if (ai_Time_rec.hour <= 0xa)
+  if (ai_Time_rec.hour <= HE_COUNCIL_HOUR)
     return;
   gm_AddTime(&e->end, 0x18, 0, 0);
-  e->end.hour = 0xa;
+  e->end.hour = HE_COUNCIL_HOUR;
   e->end.min = 0;
   e->end.sec = 0;
   e->stage = 0;
+}
+
+void he_ShareLoadedCouncil(AIJOB *e) {
+  if ((e->opts & HE_OPT_PASSIVE) == 0 || e->stage != 0 || e->end.year != 0 || e->end.hour != 0 || e->end.min != 0 ||
+      e->end.sec != 0 || e->start.hour <= HE_COUNCIL_HOUR)
+    return;
+  gm_AddTime(&e->end, 0x18, 0, 0);
+  e->end.hour = HE_COUNCIL_HOUR;
 }
 
 void hmt_Update();           /* 0x4ace40, hmt_Update */
@@ -396,11 +408,10 @@ void hmt_DecideElection();   /* 0x4ad580 */
 /* 0x5732d0, the run of the event 0xa2 (the daily Hanseatic League politics): nothing while paused (AIJOB.opts & 4); the
    stage 0 .. 4 picks the step, each schedules the next state with 0x4c4c60: 0 hmt_Update and +2 hours, 1 hmt_Begin and
    +2 hours, 2 hmt_Election and the time of day 0x16 (0x4fe1e0), 3 hmt_ClearOffices and the time of day 6:05 with the day +1,
-   4 hmt_DecideElection and the time of day 0xa */
+   4 hmt_DecideElection and the time of day 0xa.
+   The port's: it runs in the events' region on every machine, its steps' sends in place and their news notices */
 void he_RunCouncil(AIJOB *e) {
 
-  if (e->opts & 4)
-    return;
   switch (e->stage) {
   case 0:
     hmt_Update();
@@ -425,7 +436,7 @@ void he_RunCouncil(AIJOB *e) {
     return;
   case 4:
     hmt_DecideElection();
-    gm_SetTime(&e->end, 0xa, 0, 0);
+    gm_SetTime(&e->end, HE_COUNCIL_HOUR, 0, 0);
     cm_SendExSetHE(0, e);
     return;
   }

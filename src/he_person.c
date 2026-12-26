@@ -433,13 +433,13 @@ void he_RunStammtisch(AIJOB *e) {
 }
 /* 0x542490, a Ghidra miss (disassembled): the event of the building `from`: sets its end clock to a day ahead at 7:00;
    with the building gone it is posted again (key -1), else a building without an object of kind 0x1b5 gets one
-   (cm_SendCreateSermon, its value all -1) and the event is posted (key 0) */
+   (cm_SendCreateSermon, its value all -1) and the event is posted (key 0).
+   The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its sends in place. The new object's value
+   is cleared: the original's left its `enabled` (paid for) the stack's, which the message carried to every machine */
 void he_AllocChurchService(AIJOB *e) {
   AIBLD *bld = 0;
   G17B7 v;
 
-  if ((e->opts & 4) != 0)
-    return;
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = 7;
@@ -450,12 +450,12 @@ void he_AllocChurchService(AIJOB *e) {
     return;
   }
   if (gm_Query(bld->objList, 1, 0, ob_THEMA_PREDIGT) == 0) {
+    memset(&v, 0, sizeof(v));
     v.sermon.text1 = -1;
     v.sermon.text2 = -1;
     v.sermon.priest = -1;
     cm_SendCreateSermon(bld->id, v);
   }
-  e->exSlot = -1;
   cm_SendExSetHE(0, e);
 }
 
@@ -467,7 +467,9 @@ void ai_ShowSermonNews(struct AICHAR *param_1, struct AICHAR *param_2,
    0x1b5), a player's helper is hired when the object says so (hired): then stage 1 in an hour, else again in a day.
    Stage 1 waits 1 .. 2 hours. Stage 2: the hired helper is done: its news (ai_ShowSermonNews), the object is
    reset (no helper), and when the service pays out (gm_HandOutMoney) its owner gets the takings (the news 0x19a7 for a
-   player) and the building's field 0x69 the amount; again in a day at 7:00 */
+   player) and the building's field 0x69 the amount; again in a day at 7:00.
+   The port's: it runs in the events' region on every machine; its sends apply in place, so no post waits (exSlot),
+   and its news are notices */
 void he_RunChurchService(AIJOB *e) {
   AIBLD *bld = 0;
   AIOBJ *t;
@@ -478,11 +480,6 @@ void he_RunChurchService(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   gm_FindById(&bld, 0, 0, e->from);
   if (bld == 0) {
     cm_SendExSetHE(-1, e);
@@ -500,32 +497,32 @@ void he_RunChurchService(AIJOB *e) {
     if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       if (t != 0 && t->sermon.enabled != 0) {
         gm_AddTime(&e->end, 1, 0, 0);
-        e->exSlot = cm_SendExSetHE(1, e);
+        cm_SendExSetHE(1, e);
       } else {
         gm_AddTime(&e->end, 0x18, 0, 0);
         e->end.hour = 7;
-        e->exSlot = cm_SendExSetHE(0, e);
+        cm_SendExSetHE(0, e);
       }
     } else {
       if (t != 0) {
         if (ai_ChooseObjectTarget(&ai_Chars[bld->owner], t) != 0) {
           gm_AddTime(&e->end, 1, 0, 0);
-          e->exSlot = cm_SendExSetHE(1, e);
+          cm_SendExSetHE(1, e);
         } else {
           gm_AddTime(&e->end, 0x18, 0, 0);
           e->end.hour = 7;
-          e->exSlot = cm_SendExSetHE(0, e);
+          cm_SendExSetHE(0, e);
         }
       } else {
         gm_AddTime(&e->end, 0x18, 0, 0);
         e->end.hour = 7;
-        e->exSlot = cm_SendExSetHE(0, e);
+        cm_SendExSetHE(0, e);
       }
     }
     return;
   case 1:
     gm_AddTime(&e->end, util_Random(2) + 1, 0, 0);
-    e->exSlot = cm_SendExSetHE(2, e);
+    cm_SendExSetHE(2, e);
     return;
   case 2:
     if (t != 0 && t->sermon.enabled != 0) {
@@ -551,8 +548,7 @@ void he_RunChurchService(AIJOB *e) {
       if (gm_HandOutMoney(bld, &out) != 0) {
         if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
           txt_Format(buf, TXT_MN_GOTTESDIENST_ABRECHNUNG, out.count, out.sum);
-          he_ShowNews(ai_Chars[bld->owner].netId, -1, buf, 0, 0x5ff,
-                      "");
+          he_Notice(ai_Chars[bld->owner].netId, -1, buf, 0, 0x5ff, "");
         }
         cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_OwnPlayer, out.sum);
         cm_BeginFieldBlock(bld, bld->id);
@@ -562,7 +558,7 @@ void he_RunChurchService(AIJOB *e) {
     }
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 7;
-    e->exSlot = cm_SendExSetHE(0, e);
+    cm_SendExSetHE(0, e);
   }
 }
 /* 0x542960, the alloc handler of the offer event 0x2c between the figures partner1 (+0xac) and partner2 (+0xb0):
@@ -4634,23 +4630,23 @@ void he_RunAccidentSim(AIJOB *e) {
   }
 }
 /* 0x54c870, the allocation handler of the auction event 0x67: unless the event is paused (opts 4) its due clock is
-   now plus a day at 9:00, and it is posted at once (cm_SendExSetHE 0, state 0, the slot in exSlot) */
+   now plus a day at 9:00, and it is posted at once (cm_SendExSetHE 0, state 0, the slot in exSlot). The port's: a
+   shared kind (docs/lockstep.md, the town's daily affairs), its post in place */
 void he_StartLeaseAuction(AIJOB *e) {
-
-  if ((e->opts & 4) == 0) {
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0x18, 0, 0);
-    e->end.hour = 9;
-    e->end.min = 0;
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0x18, 0, 0);
+  e->end.hour = 9;
+  e->end.min = 0;
+  cm_SendExSetHE(0, e);
 }
 /* 0x54c8e0, a Ghidra miss: the run handler of the auction event 0x67 (AIJOB.auction*: the building +0xac, the start
    price +0xb0). Stage -1 frees it; a not yet started event waits. Stage 0 announces the auction (the news 0x11be
    with the building and the price, 0x601, to every living player character; no building: the event ends) and
    is due the next day at 13:30 (stage 1). Stage 1 invites as bidders up to 8 living player characters (kind 6 /
    7, not held, worth at least the price), then the 8 worthiest such characters of the kinds 3 .. 5, and posts the
-   auction party (G28REC kind 10, cm_RunAuction) for 30 minutes from now when there is one; the event ends */
+   auction party (G28REC kind 10, cm_RunAuction) for 30 minutes from now when there is one; the event ends.
+   The port's: it runs in the events' region on every machine, its news notices, the party made in place; its host
+   is the first index's human still playing (ai_FirstHomePlayer), where the original's was the day master's player */
 void he_RunLeaseAuction(AIJOB *e) {
   AIJOB *a = e;
   AIBLD *b;
@@ -4658,14 +4654,13 @@ void he_RunLeaseAuction(AIJOB *e) {
   int best[8];
   int val[8];
   G28REC party;
+  AICHAR *host;
   char text[0x200];
 
   if (e->stage == -1) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   switch (e->stage) {
   case 0:
     b = gm_BuildQuery(1, 1, a->auctionBld);
@@ -4677,13 +4672,12 @@ void he_RunLeaseAuction(AIJOB *e) {
     for (k = 0; k < 0x300; k++) {
       if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
           ai_Chars[k].health > 0)
-        he_ShowNews(ai_Chars[k].netId, ai_Chars[k].netId, text, 0, 0x601,
-                    (char *)0);
+        he_Notice(ai_Chars[k].netId, ai_Chars[k].netId, text, 0, 0x601, (char *)0);
     }
     e->end.year++;
     e->end.hour = 0xd;
     e->end.min = 0x1e;
-    e->exSlot = cm_SendExSetHE(1, e);
+    cm_SendExSetHE(1, e);
     return;
   case 1:
     memset(best, -1, sizeof(best));
@@ -4729,7 +4723,8 @@ void he_RunLeaseAuction(AIJOB *e) {
         party.members[n++] = best[i];
     }
     if (n != 0) {
-      party.host = ai_Chars[ai_PlayerId].netId;
+      host = ai_FirstHomePlayer();
+      party.host = host != 0 ? host->netId : -1;
       party.auction.price = a->auctionPrice;
       party.kind = 0xa;
       party.flags = 0x22;
@@ -4744,7 +4739,7 @@ void he_RunLeaseAuction(AIJOB *e) {
     } else
       e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0x18, 0, 0);
-    e->exSlot = cm_SendExSetHE(-1, e);
+    cm_SendExSetHE(-1, e);
     return;
   }
 }
@@ -7322,23 +7317,42 @@ void he_RunSkillBonus(AIJOB *e) {
 /* 0x552880, the start handler of the applicants event 0x86 (its run handler he_RunApplicants): unless its option 4
    says it is not started yet, the due clock is now at 17:00, moved a day on when it was already past 17:00; the
    office is unset, the highest kind looked at is 0x1b, both applicant handles are -1 and the event is posted at
-   once (its cm slot kept in exSlot) */
+   once (its cm slot kept in exSlot). The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its post
+   in place */
 
 void he_StartApplicants(AIJOB *e) {
   AIJOB *a = e;
 
-  if ((e->opts & 4) == 0) {
-    e->end = ai_Time_rec;
-    if (e->end.hour >= 0x11)
-      gm_AddTime(&e->end, 0x18, 0, 0);
-    e->end.hour = 0x11;
-    e->end.min = 0;
-    a->applicantsOffice = 0;
-    a->applicantsMaxKind = 0x1b;
-    a->applicantsApplicant[0] = -1;
-    a->applicantsApplicant[1] = -1;
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  e->end = ai_Time_rec;
+  if (e->end.hour >= 0x11)
+    gm_AddTime(&e->end, 0x18, 0, 0);
+  e->end.hour = 0x11;
+  e->end.min = 0;
+  a->applicantsOffice = 0;
+  a->applicantsMaxKind = 0x1b;
+  a->applicantsApplicant[0] = -1;
+  a->applicantsApplicant[1] = -1;
+  cm_SendExSetHE(0, e);
+}
+
+/* the port's: an applicant amt_CreateApplicant made in place, by his netId (-1 none or refused), where the original
+   kept the creation's send slot, which is each machine's */
+static int he_ApplicantMade(int slot) {
+  AICHAR *c;
+
+  if (slot == -1 || cm_GetSlotState(slot) != CM_SLOT_DONE || (c = cm_GetSlotValue(slot)) == 0)
+    return -1;
+  return c->netId;
+}
+
+/* the applicant of the netId made at stage 0 is set up for the office (-1 none); the original's stage 1 did it once
+   his creation had arrived, or let go of a refused one */
+static void he_InitApplicant(AIJOB *ap, int k) {
+  AICHAR *c = gm_FindChar(ap->applicantsApplicant[k]);
+
+  if (c != 0)
+    amt_InitApplicant(c, ap->applicantsOffice);
+  ap->applicantsApplicant[k] = -1;
 }
 
 /* 0x552920, the run handler of the applicants event 0x86 (its alloc handler he_StartApplicants): stage -1 / -2 free it,
@@ -7347,21 +7361,16 @@ void he_StartApplicants(AIJOB *e) {
    only two times in three); no kind (or maxKind 0): it starts over a day later at 17 o'clock with maxKind 0x1b.
    Stage 1 waits for both created characters (cm_GetSlotState 1: initialised as applicants, amt_InitApplicant; 2: gone)
    and when both are done posts the event 5 minutes later; else, as after stage 0, the event is posted again now
-   (cm_SendExSetHE 1) */
+   (cm_SendExSetHE 1).
+   The port's: it runs in the events' region on every machine. The applicants are made in place at stage 0 and kept
+   by their netIds, which stage 1 sets up, a minute on as before; no post waits */
 void he_RunApplicants(AIJOB *e) {
   AIJOB *ap = e;
-  int done, r;
-  AICHAR *c;
 
   if (e->stage == -1 || e->stage == -2) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 0:
     if (ap->applicantsMaxKind == 0) {
@@ -7372,7 +7381,7 @@ void he_RunApplicants(AIJOB *e) {
       ap->applicantsMaxKind = 0x1b;
       ap->applicantsApplicant[0] = -1;
       ap->applicantsApplicant[1] = -1;
-      e->exSlot = cm_SendExSetHE(0, e);
+      cm_SendExSetHE(0, e);
       return;
     }
     ap->applicantsOffice = amt_GetOpenOffice(ap->applicantsMaxKind);
@@ -7384,55 +7393,25 @@ void he_RunApplicants(AIJOB *e) {
       ap->applicantsMaxKind = 0x1b;
       ap->applicantsApplicant[0] = -1;
       ap->applicantsApplicant[1] = -1;
-      e->exSlot = cm_SendExSetHE(0, e);
+      cm_SendExSetHE(0, e);
       return;
     }
-    ap->applicantsApplicant[0] = amt_CreateApplicant(ap->applicantsOffice);
+    ap->applicantsApplicant[0] = he_ApplicantMade(amt_CreateApplicant(ap->applicantsOffice));
     ap->applicantsApplicant[1] =
-        util_Random(3) != 0 ? amt_CreateApplicant(ap->applicantsOffice) : -1;
+        util_Random(3) != 0 ? he_ApplicantMade(amt_CreateApplicant(ap->applicantsOffice)) : -1;
     break;
   case 1:
-    done = 0;
-    if (ap->applicantsApplicant[0] == -1) {
-      done = 1;
-    } else {
-      r = cm_GetSlotState(ap->applicantsApplicant[0]);
-      if (r == CM_SLOT_DONE) {
-        done = r;
-        c = (AICHAR *)cm_GetSlotValue(ap->applicantsApplicant[0]);
-        amt_InitApplicant(c, ap->applicantsOffice);
-        ap->applicantsApplicant[0] = -1;
-      } else if (r == CM_SLOT_REFUSED) {
-        ap->applicantsApplicant[0] = -1;
-        done = 1;
-      }
-    }
-    if (ap->applicantsApplicant[1] == -1) {
-      done++;
-    } else {
-      r = cm_GetSlotState(ap->applicantsApplicant[1]);
-      if (r == CM_SLOT_DONE) {
-        done++;
-        c = (AICHAR *)cm_GetSlotValue(ap->applicantsApplicant[1]);
-        amt_InitApplicant(c, ap->applicantsOffice);
-        ap->applicantsApplicant[1] = -1;
-      } else if (r == CM_SLOT_REFUSED) {
-        ap->applicantsApplicant[1] = -1;
-        done++;
-      }
-    }
-    if (done == 2) {
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 5, 0);
-      e->exSlot = cm_SendExSetHE(0, e);
-      return;
-    }
-    break;
+    he_InitApplicant(ap, 0);
+    he_InitApplicant(ap, 1);
+    e->end = ai_Time_rec;
+    gm_AddTime(&e->end, 0, 5, 0);
+    cm_SendExSetHE(0, e);
+    return;
   default:
     return;
   }
   e->end = ai_Time_rec;
-  e->exSlot = cm_SendExSetHE(1, e);
+  cm_SendExSetHE(1, e);
 }
 
 int ai_TutorialOpenIntro();
@@ -7474,7 +7453,8 @@ void he_RunTutorialIntro(AIJOB *ev) {
   }
 }
 /* 0x552c30, the alloc handler of the imperial office award event 0xa5 (AIJOB.award*): the due clock AIJOB.end
-   and the award's clock (0xac) are now, stage 0 */
+   and the award's clock (0xac) are now, stage 0. The port's: a shared question (he.h HE_QUESTION_ASKING) that asks a
+   human from its start, without an end, as the original's window waited for its click */
 
 void he_StartOfficeAward(AIJOB *e) {
   AIJOB *a = e;
@@ -7482,131 +7462,124 @@ void he_StartOfficeAward(AIJOB *e) {
   e->end = ai_Time_rec;
   a->awardWhen = ai_Time_rec;
   e->stage = 0;
+  if (e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+    he_AskQuestion(e, 0);
 }
-/* 0x552ca0, the run handler of the imperial office award event 0xa5 (AIJOB.award*: the character +0xbc gets the
-   office +0xc0, 0x23 .. 0x25), run only on the game of its player (AIJOB.chr is ai_PlayerId) in a running game once
-   it is due. Freed, ended, without its player or its character it frees the event. Stage 0 opens the window
-   ("SPECIAL\TITEL" when the character is the player's own, "SPECIAL\TITEL_ANDERE" for another one); for the own
-   character it plays the fanfare, the herald's address by the character's title (9 / 8 / other: _02 / _01 / _00)
-   and sex, the office's voice (the voice buffer keeps the address for another office kind) and the click sound and
-   shows the news 0x42ab / 0x42af / 0x42ad (offices 0x25 / 0x24 / 0x23) with the address text 0x42a5 .. 0x42aa,
-   the award's clock and the office's text by sex; for another character the news 0x42ac / 0x42b0 / 0x42ae with
-   the character; then the news 0x161c below (stage 1). Stage 1 frees the event when the window is answered
-   (button 0, or the event bar's confirmation of its slot); without a window it starts over */
-void he_RunOfficeAward(AIJOB *e) {
+
+/* the award e still holds: its character a human still in the game and the awarded character there */
+static int he_OfficeAwardHolds(AIJOB *e) {
+  AICHAR *own = e->chr != AI_NO_CHAR ? &ai_Chars[e->chr] : 0;
+
+  return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
+         gm_FindChar(e->awardCh) != 0;
+}
+
+/* 0x552ca0's stage 0, the window of the imperial office award 0xa5 (he.h HEWINDOW): "SPECIAL\TITEL" when the
+   awarded character AIJOB.awardCh is the asked one, "SPECIAL\TITEL_ANDERE" for another one; for the own character
+   it plays the fanfare, the herald's address by the character's title (9 / 8 / other: _02 / _01 / _00) and sex, the
+   office's voice (the voice buffer keeps the address for another office kind) and the click sound and shows the
+   news 0x42ab / 0x42af / 0x42ad (offices 0x25 / 0x24 / 0x23) with the address text 0x42a5 .. 0x42aa, the award's
+   clock and the office's text by sex; for another character the news 0x42ac / 0x42b0 / 0x42ae with the character;
+   then the news 0x161c below */
+static void he_OfficeAwardWindow(AIJOB *e) {
   AIJOB *a = e;
   AICHAR *own, *c;
   int addrNews, officeNews;
 
   own = &ai_Chars[e->chr];
-  if (ai_PlayerId != e->chr || ai_GameState == 0)
-    return;
-  if (gm_CompareTime(&e->end, &ai_Time_rec) == 1)
-    return;
   c = gm_FindChar(a->awardCh);
-  if (e->stage == -2 || e->stage == -1 || own->id == 0xffff || c == 0) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
-    he_FreeEvent(e);
+  if (c == 0)
     return;
-  }
-  switch (e->stage) {
-  case 0:
-    if (e->slot == 0) {
-      if (c == own)
-        he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL", 0x5fd);
-      else
-        he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL_ANDERE", 0x5fe);
-    }
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    d2_CentreViewWindows(e->slot->win);
-    d2_SetForm(e->slot->win, 1);
-    if (c == own) {
-      char voice[0x200];
+  if (c == own)
+    he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL", 0x5fd);
+  else
+    he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL_ANDERE", 0x5fe);
+  if (e->slot == 0)
+    return;
+  d2_CentreViewWindows(e->slot->win);
+  d2_SetForm(e->slot->win, 1);
+  if (c == own) {
+    char voice[0x200];
 
-      officeNews = 0;
-      if (c->level == 9) {
-        addrNews = 0x42a9;
-        if (c->sex == 1)
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_02");
-        else
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_M_02");
-      } else if (c->level == 8) {
-        addrNews = 0x42a7;
-        if (c->sex == 1)
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_01");
-        else
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_M_01");
-      } else {
-        addrNews = 0x42a5;
-        if (c->sex == 1)
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_00");
-        else
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_M_00");
-      }
+    officeNews = 0;
+    if (c->level == 9) {
+      addrNews = 0x42a9;
       if (c->sex == 1)
-        addrNews++;
-      snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftLang", 0, 100);
-      snd_QueueVoice(-7, 0, voice, 0, 100);
-      if (a->awardOffice == 0x25) {
-        officeNews = TXT_NEW_AMT_REICHSKANZLER;
-        if (c->sex == 1)
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_00");
-        else
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_00");
-      } else if (a->awardOffice == 0x24) {
-        officeNews = TXT_NEW_AMT_GRAUE_EMINENZ;
-        if (c->sex == 1)
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_02");
-        else
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_02");
-      } else if (a->awardOffice == 0x23) {
-        officeNews = TXT_NEW_AMT_REICHSMARSCHALL;
-        if (c->sex == 1)
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_01");
-        else
-          strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_01");
-      }
-      snd_QueueVoice(-7, 0, voice, 0, 100);
-      snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
-      io_PrintText(officeNews, addrNews, &a->awardWhen,
-                   c->sex == 0 ? TXT_AEMTER_MAENNLICH : a->awardOffice + TXT_AEMTER_WEIBLICH);
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_02");
+      else
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_M_02");
+    } else if (c->level == 8) {
+      addrNews = 0x42a7;
+      if (c->sex == 1)
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_01");
+      else
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_M_01");
     } else {
-      officeNews = 0;
-      if (a->awardOffice == 0x25)
-        officeNews = TXT_NEW_AMT_REICHSKANZLER + 1;
-      else if (a->awardOffice == 0x24)
-        officeNews = TXT_NEW_AMT_GRAUE_EMINENZ + 1;
-      else if (a->awardOffice == 0x23)
-        officeNews = TXT_NEW_AMT_REICHSMARSCHALL + 1;
-      io_PrintText(officeNews, c->id,
-                   c->sex == 0 ? TXT_AEMTER_MAENNLICH : a->awardOffice + TXT_AEMTER_WEIBLICH);
+      addrNews = 0x42a5;
+      if (c->sex == 1)
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_W_00");
+      else
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_ANREDE_HS_M_00");
     }
-    d2_SetForm(e->slot->win, 2);
-    io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
-    e->stage = 1;
-    return;
-  case 1:
-    if (e->slot == 0) {
-      e->stage = 0;
-      return;
+    if (c->sex == 1)
+      addrNews++;
+    snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftLang", 0, 100);
+    snd_QueueVoice(-7, 0, voice, 0, 100);
+    if (a->awardOffice == 0x25) {
+      officeNews = TXT_NEW_AMT_REICHSKANZLER;
+      if (c->sex == 1)
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_00");
+      else
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_00");
+    } else if (a->awardOffice == 0x24) {
+      officeNews = TXT_NEW_AMT_GRAUE_EMINENZ;
+      if (c->sex == 1)
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_02");
+      else
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_02");
+    } else if (a->awardOffice == 0x23) {
+      officeNews = TXT_NEW_AMT_REICHSMARSCHALL;
+      if (c->sex == 1)
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_01");
+      else
+        strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_01");
     }
-    if (gfx_ClickedForm != e->slot->win && he_SlotConfirmed == 0)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    if (he_SlotConfirmed == 0 || he_ActiveSlot != e->slot)
-      return;
-    he_SlotConfirmed = 0;
-    he_ReleaseSlot(e);
-    he_FreeEvent(e);
+    snd_QueueVoice(-7, 0, voice, 0, 100);
+    snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
+    /* the news' tokens take the award's clock (%D), the address (%s) and the office (%2s) in this order; the
+       decompiled call passed the address first, which %D read as a clock's address, and the male office as
+       "(Ohne Amt)" (amt.c amt_OfficeNewsText: the sex's table plus the office) */
+    io_PrintText(officeNews, &a->awardWhen, addrNews,
+                 (c->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + a->awardOffice);
+  } else {
+    officeNews = 0;
+    if (a->awardOffice == 0x25)
+      officeNews = TXT_NEW_AMT_REICHSKANZLER + 1;
+    else if (a->awardOffice == 0x24)
+      officeNews = TXT_NEW_AMT_GRAUE_EMINENZ + 1;
+    else if (a->awardOffice == 0x23)
+      officeNews = TXT_NEW_AMT_REICHSMARSCHALL + 1;
+    io_PrintText(officeNews, c->id, (c->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + a->awardOffice);
   }
+  d2_SetForm(e->slot->win, 2);
+  io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
+}
+
+/* 0x552ca0, the run handler of the imperial office award event 0xa5 (AIJOB.award*: the character +0xbc gets the
+   office +0xc0, 0x23 .. 0x25), run only on the game of its player (AIJOB.chr is ai_PlayerId) in a running game once
+   it is due. Freed, ended, without its player or its character it frees the event. Stage 0 opens the window
+   (he_OfficeAwardWindow; none: the event is freed). Stage 1 frees the event when the window is answered (button 0,
+   or the event bar's confirmation of its slot); without a window it starts over.
+   The port's: a shared question (he.h HE_QUESTION_ASKING), its window he_OfficeAwardWindow, its click the command
+   event_answer; this handler runs in the events' region on every machine: the record asks while it holds
+   (he_OfficeAwardHolds), any answer or any other stage frees it. A computer's award, which the original's day
+   master made and never ran nor freed, is freed at its first run */
+void he_RunOfficeAward(AIJOB *e) {
+  if (e->stage == HE_QUESTION_ASKING && he_OfficeAwardHolds(e)) {
+    e->end = ai_Time_rec;
+    return;
+  }
+  he_FreeEvent(e);
 }
 
 void he_FreeEventNow(AIJOB *r); /* 0x56f040 */
@@ -7763,5 +7736,8 @@ int he_RegisterEventTypes22(void) {
   if (he_SetEventHandlers(HE_TUTORIAL_INTRO, he_AllocTutorialIntro, he_RunTutorialIntro) !=
       0)
     return 1;
-  return he_SetEventHandlers(HE_REICHSAMT_VERGABE, he_StartOfficeAward, he_RunOfficeAward) != 0;
+  if (he_SetEventHandlers(HE_REICHSAMT_VERGABE, he_StartOfficeAward, he_RunOfficeAward) != 0)
+    return 1;
+  he_SetQuestionWindow(HE_REICHSAMT_VERGABE, he_OfficeAwardWindow);
+  return 0;
 }

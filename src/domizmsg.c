@@ -293,15 +293,15 @@ void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
 /* 0x5a9ca0, the Domizil news _NACHRICHTEN_DOMIZIL_04 of the building bld to the character to (98 B): for a
    kind 6 / 7 character, the text 0x407a with the first and family names of c and bld as its third argument
    (the original pushes the record pointer), then the quick-jump message 0x5ec with the building's id
-   (he_LabIncident case 2 sends it after the building's level +0x5c fell) */
+   (he_LabIncident case 2 sends it after the building's level +0x5c fell). The port's: a notice, as the alchemist's
+   day runs on every machine, as the age's, the task's and the place's messages below */
 
 void ai_DomizilMessage04(AICHAR *to, AICHAR *c, AIBLD *bld) {
   if (!AICHAR_IS_HUMAN(to->kind))
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_GEB_SCHADEN, c->first,
              c->family, bld);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_04");
+  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9d00, the Domizil message of the age research (94 B): for a kind 6 / 7 character the text 0x407b with the
    character's name and family (+0x30 / +0x40) into ai_NewsText, then the quick-jump message 0x5ec to its netId
@@ -320,8 +320,7 @@ void ai_DomizilMessageAge(AICHAR *toRec, AICHAR *cRec, AIBLD *bldRec) {
   bld = bldRec;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_VERLETZUNG, c->first,
              c->family);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_04");
+  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9d60, the Domizil message of a task (114 B): for a kind 6 / 7 character the text 0x407c with the
    character's name and family (+0x30 / +0x40), the building and the task kind text 0x9a8 + 2 * the object's
@@ -334,8 +333,7 @@ void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE, c->first,
              c->family, bld, obj->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id,
-                         obj->objId, 0, "_NACHRICHTEN_DOMIZIL_04");
+  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9dd0, the Domizil message of a place's lowered value (98 B): for a kind 6 / 7 character the text 0x407f
    with the character's name and family (+0x30 / +0x40) and the place's goods name text 0x9a8 + 2 * id into
@@ -347,8 +345,7 @@ void ai_DomizilMessagePlace(AICHAR *to, AICHAR *c, AIBLD *bld, int placeId) {
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_REZEPT_VERLUST, c->first,
              c->family, placeId * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-  he_MessageBoxQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0,
-                         "_NACHRICHTEN_DOMIZIL_04");
+  he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9e40, the Domizil message 12 (76 B): the text 0x4070 with the building and the text 0x4071 + level into
    ai_NewsText, then the quick-jump message 0x5ec to the character's netId (+4) with the building's id (+1) and

@@ -1472,7 +1472,8 @@ void ai_NoticeTributeClaim(AICHAR *collector, AICHAR *payer) {
    0x20c1 with the owner's id and the building (event 0x5fb) when it is a kind 6 / 7 character; then the text
    0x20c2 with the building, the owner's id, the owner's sex variant (0x20c3 / 0x20c4, from the byte +9) and the
    helper's id goes to every other kind 6 / 7 character of the 0x300 ai_Chars records (event 0x5ec). Its only
-   caller is the church service run handler (0x542590) when the sermon object's helper figure +0x1e is let go */
+   caller is the church service run handler (0x542590) when the sermon object's helper figure +0x1e is let go.
+   The port's: notices, as the church service runs on every machine */
 
 void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   AICHAR *owner;
@@ -1484,7 +1485,7 @@ void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   helper = helperRec;
   if (AICHAR_IS_HUMAN(helper->kind)) {
     txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_OPFER, owner->id, bld);
-    he_ShowNews(helper->netId, -1, ai_NewsText, 0, 0x5fb, "");
+    he_Notice(helper->netId, -1, ai_NewsText, 0, 0x5fb, "");
   }
   txt_Format(ai_NewsText, TXT_MESSAGES_PREDIGT_ALLE, bld, owner->id,
              (owner->sex != 0) + TXT_MESSAGES_PREDIGT_ALLE_REPLACE, helper->id);
@@ -1492,7 +1493,7 @@ void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
   do {
     c = (AICHAR *)(p - 2);
     if (c != owner && c != helper && AICHAR_IS_HUMAN(c->kind))
-      he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
+      he_Notice(c->netId, -1, ai_NewsText, 0, 0x5ec, "");
     p += 0x21c;
   } while ((intptr_t)p < (intptr_t)&ai_Chars[0x300].kind);
 }

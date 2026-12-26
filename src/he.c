@@ -1297,6 +1297,14 @@ static const unsigned char he_HistoryKinds[] = {
     HE_EVT_KOMMENTARE,         HE_EVT_STADTFEST,   HE_EVT_SPENDE,               HE_EVT_BETEILIGUNG_MSG,
     HE_EVT_BETEILIGUNG,        HE_EVT_SOELDNER_PLUENDERN, HE_EVT_SOELDNER_MARODIEREN, HE_AUFRUHR,
     HE_MEISTER_PRUEFUNG_ANGEBOT, HE_MEISTER_PRUEFUNG_FRAGE};
+/* the town's daily affairs (he_PostDailyEvents): a network game's copies were made on every machine from the day
+   master's message to his player (flag 2), his copy active and the others following its posts, which carry what
+   the handlers keep; they are kept as the town's */
+static const unsigned char he_DailyKinds[] = {HE_GOTTESDIENST, HE_BEWERBER, HE_HANSE_POLITIK, HE_ALCHIMIST_LABOR,
+                                              HE_PACHT};
+/* the election's award 0xa5: the original's was one machine's (flag 1) without a window of the event bar, which the
+   port's question needs (hmt.c hmt_DecideElection) */
+static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
 static int he_TownDayDue;
 
@@ -1316,11 +1324,27 @@ static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
 static int he_LoadedCopyDropped(const AIJOB *e) {
   if ((e->opts & HE_COPY_MARKS) == 0)
     return 0;
-  if (HE_KIND_IN(e->kind, he_TownSimKinds))
+  if (HE_KIND_IN(e->kind, he_TownSimKinds) || HE_KIND_IN(e->kind, he_AwardKinds))
     return 1;
   if (HE_KIND_IN(e->kind, he_TownDayKinds) || HE_KIND_IN(e->kind, he_HistoryKinds))
     return !GAME_SOLO();
   return HE_KIND_IN(e->kind, he_HumanKinds) && (!GAME_SOLO() || HE_KIND_IN(e->kind, he_RecastKinds));
+}
+
+/* an older save's record of the town's daily affairs as the port's: the town's, of no character, but an
+   alchemist's day; the council's passive copy that its post has not reached yet takes the due its active copy's
+   alloc set (he_council.c he_ShareLoadedCouncil); the applicants' send slots (stage 1), which no load keeps, none */
+static void he_ShareLoadedDaily(AIJOB *e) {
+  if (e->kind != HE_ALCHIMIST_LABOR) {
+    e->chr = AI_NO_CHAR;
+    e->netId = -1;
+  }
+  if (e->kind == HE_HANSE_POLITIK)
+    he_ShareLoadedCouncil(e);
+  if (e->kind == HE_BEWERBER && e->stage == 1) {
+    e->applicantsApplicant[0] = -1;
+    e->applicantsApplicant[1] = -1;
+  }
 }
 
 void he_ShareLoadedEvents(void) {
@@ -1339,6 +1363,8 @@ void he_ShareLoadedEvents(void) {
       he_FreeEvent(e);
       continue;
     }
+    if ((e->opts & HE_COPY_MARKS) != 0 && HE_KIND_IN(e->kind, he_DailyKinds))
+      he_ShareLoadedDaily(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }
@@ -1781,7 +1807,9 @@ void he_PostEvent6b(void) { HE_ONCE(0x6b) }
 
 void he_PostEvent7a(void) { HE_ONCE(0x7a) }
 /* 0x53f190, posts the church service event 0x2b (HE_GOTTESDIENST) for every church (gt_KIRCHE) that has none yet (the message's fromId is the
-   building); once one building has its event, the rest of the walk posts nothing */
+   building); once one building has its event, the rest of the walk posts nothing. The port's: the town's record, of
+   no character, where the original's went to its machine's player; in the day's turn it is made in place
+   (he_PostDailyEvents) */
 void he_PostChurchServices(void) {
   AIMSG m;
   int found = 0;
@@ -1799,33 +1827,32 @@ void he_PostChurchServices(void) {
     if (!found) {
       m.type = HE_GOTTESDIENST;
       m.time = ai_Time_rec;
-      m.flags = 2;
-      m.to = ai_PlayerChar->netId;
+      m.to = -1;
       m.fromId = b->id;
       m.service.mode = 0;
       cm_SendLongMessage(&m);
     }
   }
 }
-/* 0x53f270, posts the events 0x86 and 0xa2 to the player's character, each when none exists yet */
+/* 0x53f270, posts the events 0x86 and 0xa2 to the player's character, each when none exists yet. The port's: the
+   town's records, of no character. The original's recheck (he_RecheckEventPerson) ended the records of the day
+   master's character at its death: the council, which has no ended stage, stood still for good */
 void he_PostPlayerEvents86a2(void) {
   AIMSG m;
 
   if (he_FindEvent(1, 0, HE_BEWERBER) == 0) {
     memset(&m, 0, sizeof(m));
     m.type = HE_BEWERBER;
-    m.to = ai_PlayerChar->netId;
+    m.to = -1;
     m.fromId = -1;
-    m.flags = 2;
     m.time = ai_Time_rec;
     cm_SendLongMessage(&m);
   }
   if (he_FindEvent(1, 0, HE_HANSE_POLITIK) == 0) {
     memset(&m, 0, sizeof(m));
     m.type = HE_HANSE_POLITIK;
-    m.to = ai_PlayerChar->netId;
+    m.to = -1;
     m.fromId = -1;
-    m.flags = 2;
     m.time = ai_Time_rec;
     cm_SendLongMessage(&m);
   }
@@ -1845,7 +1872,6 @@ void he_PostWorkshopEvents98(void) {
       m.type = HE_ALCHIMIST_LABOR;
       m.to = o->netId;
       m.fromId = b->id;
-      m.flags = 2;
       m.time = ai_Time_rec;
       cm_SendLongMessage(&m);
     }
@@ -2565,25 +2591,29 @@ void he_SpawnFounders(void) {
 /* 0x540c90, from the year 8 on, in 1 of 4 calls, when no event 0x67 runs: posts the auction message 0x67 about one of
    the player's buildings of the kinds 0x20 / 0x1e / 0x1f (the first of each kind, gm_BuildQuery; one of them at
    random): arg[0] its id, arg[1] its daySum plus ((5 - the AI decision 7's cur) * 0.1 + 0.7) * 0.5 * (earnings +
-   daySum), or, when that is not positive, 1 .. 2 times its equipment value */
+   daySum), or, when that is not positive, 1 .. 2 times its equipment value.
+   The port's: the player is the first index's still playing (ai_FirstHomePlayer), where the original's was the day
+   master's; the record is the town's, of no character, and its message is cleared (the original's words and ids
+   were its stack's) */
 void he_PostEvent67(void) {
   AIMSG m;
   AIDEC dec;
   AIBLD *cand[3];
   AIBLD *a, *b, *c, *f;
+  AICHAR *p = ai_FirstHomePlayer();
   int n, amt, pick;
 
-  if (ai_Time_rec.year >= 8 && util_Random(4) == 0 &&
+  if (p != 0 && ai_Time_rec.year >= 8 && util_Random(4) == 0 &&
       he_FindEvent(1, 0, HE_PACHT) == 0) {
     a = gm_BuildQuery(1, 0, gb_MINE);
     b = gm_BuildQuery(1, 0, gb_WALDSTUECK);
     c = gm_BuildQuery(1, 0, gb_STEINBRUCH);
     n = 0;
-    if (a != 0 && a->owner == ai_PlayerChar->id)
+    if (a != 0 && a->owner == p->id)
       cand[n++] = a;
-    if (b != 0 && b->owner == ai_PlayerChar->id)
+    if (b != 0 && b->owner == p->id)
       cand[n++] = b;
-    if (c != 0 && c->owner == ai_PlayerChar->id)
+    if (c != 0 && c->owner == p->id)
       cand[n++] = c;
     if (n != 0) {
       pick = util_Random(n);
@@ -2591,9 +2621,10 @@ void he_PostEvent67(void) {
       f = cand[pick];
       amt = (int)((f->earnings + f->daySum) *
                   (((5 - dec.cur) * 0.1f + 0.7f) * 0.5f));
+      memset(&m, 0, sizeof(m));
       m.type = HE_PACHT;
       m.time = ai_Time_rec;
-      m.to = ai_PlayerChar->netId;
+      m.to = -1;
       m.fromId = f->id;
       m.arg[0] = f->id;
       m.arg[1] = f->daySum + amt;
@@ -2601,7 +2632,6 @@ void he_PostEvent67(void) {
         amt = gm_EquipmentValue(f, 100);
         m.arg[1] = (int)((util_RandomF() + 1.0f) * amt);
       }
-      m.flags = 2;
       cm_SendLongMessage(&m);
     }
   }
@@ -2645,15 +2675,19 @@ void he_InnReport(void) {
     }
   }
 }
-/* 0x540fe0, the daily event checks */
+/* 0x540fe0, the daily event checks. The port's: the day master's are the inns'; the town's daily affairs are
+   he_PostDailyEvents' */
 
 void he_DailyEventChecks(void) {
-  he_PostChurchServices();
-  he_PostPlayerEvents86a2();
-  he_PostEvent67();
   he_ClearInnDarkCorner();
   he_InnStaffLeave();
   he_InnReport();
+}
+
+void he_PostDailyEvents(void) {
+  he_PostChurchServices();
+  he_PostPlayerEvents86a2();
+  he_PostEvent67();
   he_PostWorkshopEvents98();
 }
 /* 0x541010, posts the message 0x3a (from -1, flag 1) to the player's character. The port's (as he_PostEvent3b,

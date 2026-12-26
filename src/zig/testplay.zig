@@ -207,8 +207,9 @@
 //!   ANSWER <kind> <answer>         the click on the window of the question of the event kind (54 the feast
 //!                                  invitation 0x36, 99 the protection 0x63, 37 the master exam's announcement
 //!                                  0x25, which the title period's check brings; 84 the donation 0x54, 85 the
-//!                                  investment 0x55, 126 the exam offer's question 0x7e, which HISTORY brings) that
-//!                                  asks the player, the first by id: 0 yes, 1 no, 2 another click (HE_ANSWER_*);
+//!                                  investment 0x55, 126 the exam offer's question 0x7e, which HISTORY brings; 165
+//!                                  the election's award 0xa5, which the council's elections bring from the year 6)
+//!                                  that asks the player, the first by id: 0 yes, 1 no, 2 another click (HE_ANSWER_*);
 //!                                  skipped when none asks. Issued in the minute as the other windows' commands are:
 //!                                  no wait, and a scene's frames (a fight's) do not hold it back
 //!

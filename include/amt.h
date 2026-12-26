@@ -51,6 +51,8 @@ int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4
 void cm_SendMoneyDelta(int charId, int delta);                   /* 0x4c5f60 */
 int sv_MessageBox(intptr_t text, unsigned flags);       /* 0x521150, sv.c */
 extern int amt_Flip;                  /* 0x60f118, 2 at the start */
+/* amt_Flip: the next applicant's sex is drawn */
+#define AMT_FLIP_DRAW 2
 #include "am_types.h"                 /* G7GRP */
 extern G7GRP gm_BuildingItemGroups[]; /* 0x61a348 */
 int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char player,

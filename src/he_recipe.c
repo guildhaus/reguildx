@@ -543,14 +543,15 @@ void he_RunTrainShare(AIJOB *e) {
   r->ahmResearchClock = ai_Time_rec;
   gm_AddTime(&e->end, 1, 0, 0);
 }
-/* 0x56dd20, the alloc of the research event 0x98 (not while paused, flags +0x78 & 4): the clock +0x52 = now, the hour set to a random 9 .. 16 (or 13 on the next day from 20 on), +0xac = 0, +0xb0 / +0xb4 = -1, and the handler scheduled (0x4c4c60) into +0x84 */
+/* 0x56dd20, the alloc of the research event 0x98 (not while paused, flags +0x78 & 4): the clock +0x52 = now, the hour
+   set to a random 9 .. 16 (or 13 on the next day from 20 on), +0xac = 0, +0xb0 / +0xb4 = -1, and the handler
+   scheduled (0x4c4c60) into +0x84.
+   The port's: a shared kind (docs/lockstep.md, the town's daily affairs), its draw the events' stream's */
 
 void he_AllocAlchemistDay(AIJOB *e) {
   AIJOB *d = e;
   int h;
 
-  if (e->opts & 4)
-    return;
   e->end = ai_Time_rec;
   if (e->end.hour > 0x13) {
     e->end.hour = 0xd;
@@ -562,7 +563,7 @@ void he_AllocAlchemistDay(AIJOB *e) {
   d->ahmDayBonus = 0;
   d->ahmDayPayloadB0 = -1;
   d->ahmDayPayloadB4 = -1;
-  e->exSlot = cm_SendExSetHE(0, e);
+  cm_SendExSetHE(0, e);
 }
 /* 0x56ddc0, true when the room `kind` of the building b (0x24b the alchemist's laboratory, 0x256 the cannon
    room, 0x266 the cabinet) is locked (a task runs in it): its object (0x4ffe90 (b->objList, 2, 6, 0, kind))
@@ -585,7 +586,11 @@ int he_RoomBusy(AIBLD *b, unsigned short kind) {
    day hours and a random quarter hour; a pending bonus adds 0.25 .. 0.5 to the record's value; else a roll of
    0.25 .. 0.5 above the record's value runs the laboratory scene he_LabIncident with the research state
    (ahm_ResearchState), otherwise the value changes by the state: 1 -0.1 .. -0.2, 2 -0.1 .. -0.25, 3 / 4 -0.1 .. -0.3,
-   none +0.05 .. +0.2 (ahm_SendAddValue); then the event goes on (cm_SendExSetHE 0) */
+   none +0.05 .. +0.2 (ahm_SendAddValue); then the event goes on (cm_SendExSetHE 0).
+   The port's: it runs in the events' region on every machine, its sends in place, the incident's news notices. A
+   network game's research events 0x95 .. 0x97 are their owner's machine's (flag 1), which a shared search does not
+   see: the state is the job order's alone there, as the original's day master saw it for any other machine's
+   alchemist */
 void he_RunAlchemistDay(AIJOB *e) {
   AIJOB *d = e;
   AICHAR *c;
@@ -601,8 +606,6 @@ void he_RunAlchemistDay(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
   if (c == 0 || ahm_HasRecord(c) == 0 || e->stage == -2 || e->stage == -1) {
     cm_SendExSetHE(-1, e);
     return;

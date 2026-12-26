@@ -1281,6 +1281,8 @@ typedef struct LSSTATE {
   LSAISTREAM aiMore[AI_PARTS - LS_STATE_V2_PARTS];
   /* appended: whether the day's town routines are still to be made (he.h he_TownDayBegins) */
   int townDayDue;
+  /* appended: the sex of the applicants' event's next new applicant (amt.c amt_CreateApplicant), shared state */
+  int applicantFlip;
 } LSSTATE;
 /* what a save of the block's first, second and third version holds */
 #define LS_STATE_V1 offsetof(LSSTATE, ai)
@@ -1305,6 +1307,7 @@ static int ls_WriteGameState(VFSFILE *f) {
   }
   memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
   s.townDayDue = he_TownDayIsDue();
+  s.applicantFlip = amt_Flip;
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1315,7 +1318,8 @@ static int ls_WriteGameState(VFSFILE *f) {
    simulation's generator from seed 0, as a network load did, its clock at the minute's start, and leaves the others
    as they are. One of the block's first version has no AI streams (they start unseeded, simrng.h) nor homes (the
    netId shares stand in, aishared.c); one of its second version has the streams of the first parts only, the later
-   parts' start unseeded; one before its fourth version has the day's town routines made */
+   parts' start unseeded; one before its fourth version has the day's town routines made; one before its fifth
+   version draws the next applicant's sex (amt.h AMT_FLIP_DRAW) */
 static void ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
@@ -1328,6 +1332,7 @@ static void ls_ReadGameState(VFSFILE *h) {
     simrng_Seed(0);
     netrec_SetMinuteUnits(0);
     he_SetTownDayDue(0);
+    amt_Flip = AMT_FLIP_DRAW;
     return;
   }
   simrng_Set(s.simState, s.simInc, s.simDraws);
@@ -1351,6 +1356,7 @@ static void ls_ReadGameState(VFSFILE *h) {
   anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
   he_SetTownDayDue(s.townDayDue);
+  amt_Flip = n >= sizeof(s) ? s.applicantFlip : AMT_FLIP_DRAW;
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }

@@ -600,6 +600,8 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "hmtEvent", hmt_CurrentEvent);
   ns_Int(r, "hmtNextEvent", hmt_Event);
   ns_Int(r, "hmtElection", hmt_PendingElection);
+  /* the sex the applicants' event gives its next new applicant (amt.c amt_CreateApplicant) */
+  ns_Int(r, "amtFlip", amt_Flip);
   ns_Int(r, "hstKeyFirst", hst_KeyFirst);
   ns_Int(r, "hstKeyLast", hst_KeyLast);
   ns_Int(r, "hstKeyNext", hst_KeyNext);
