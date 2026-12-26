@@ -146,8 +146,8 @@ pub const Table = enum(u8) {
     pos,
     party,
     /// the events (he_Evts) by their id; a one-machine event (HE_OPT_ONE_MACHINE) only in loc (Sums.addLocal). Not
-    /// in the total yet (inTotal): an event's active copy (HE_OPT_ACTIVE) changes its record before it posts it or
-    /// without, and a passive copy may end early, by the original's design (docs/zig-server.md, Open issues);
+    /// in the total (inTotal): an event's active copy (HE_OPT_ACTIVE) changes its record before it posts it or
+    /// without, and a passive copy may end early, by the original's design;
     /// netsum_diff reports it
     evt,
     /// the AI's errands (include/he_errand.h: the computers' own work orders, an active copy on the issuer's machine

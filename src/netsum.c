@@ -342,7 +342,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Hex(r, "flags1c8.local", c->flags1c8 & NS_CHF_LOCAL);
   /* local until shown alike (docs/lockstep.md, netsum): the body's room, its group (a building's id) and
      its script's group, which the masters' AI counts its idle workers by; moved by message, but an
-     interior's walks and fades take ticks only where it is shown (docs/zig-server.md, Open issues) */
+     interior's walks and fades take ticks only where it is shown */
   ns_Int(r, "room", c->scene != 0 ? c->scene->group : -1);
   ns_Int(r, "scriptRoom", c->scene != 0 ? c->scene->scriptGroup : -1);
   ns_Local(r, 0);
@@ -493,8 +493,7 @@ static void ns_PlayerRow(NSROW *r, const AIFIN *p) {
   ns_Int(r, "renovationSpent", p->renovationSpent);
   ns_Int(r, "loansRepaid", p->loansRepaid);
   ns_Int(r, "cartSpent", p->cartSpent);
-  /* local: the figures an event or a fight books on the machine that runs it (docs/zig-server.md, Open issues), and
-     the totals they roll into */
+  /* local: the figures an event or a fight books on the machine that runs it, and the totals they roll into */
   ns_Local(r, 1);
   ns_Int(r, "burglaryTakings", p->burglaryTakings);
   ns_Int(r, "gangTakings", p->gangTakings);
@@ -524,8 +523,7 @@ static const char *const ns_AiRngNames[AI_PARTS] = {"aiRng.round", "aiRng.chars"
 static const char *const ns_AiDrawsNames[AI_PARTS] = {"aiDraws.round", "aiDraws.chars", "aiDraws.masters"};
 
 /* the evidence pairs (ai_Evidence) as a set, the sum of each held pair's hash: a pair takes the first free slot, and
-   the machines' slots differed in a run whose pairs agreed (docs/zig-server.md, Open issues), so a hash of the array
-   would differ */
+   the machines' slots differed in a run whose pairs agreed, so a hash of the array would differ */
 static unsigned int ns_EvidenceSet(void) {
   unsigned int sum = 0;
   int i;

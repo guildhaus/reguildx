@@ -8,22 +8,16 @@ description: Migrate a player action from C to a Zig player command (src/zig/sim
 Read `src/zig/sim/README.md` first (the files, the seams). The commands already in `src/zig/sim/cmd/` are the
 examples to copy; read at least two.
 
-**Paused** (`docs/zig-server.md`, the goal and the phases): no migration until the
-hardening phase is done; tell the user so if asked for one before. After it:
-- The order is by hazard, not by size: the event answers given in dialogs first (a whole-record post such as
-  `he_SendProtectionAnswer` or `he_SendFeastGuestGone`, which can undo another machine's change), the small settings
-  last. This replaces "the smallest one" in step 1 below.
-- Design `apply` so that the tick, and the AI once it runs on every machine, can call it directly, not only the
-  message handler: no issuer-only state in it, its checks and effects complete in itself.
+- Design `apply` so that the tick and the AI can call it directly, not only the message handler: no issuer-only
+  state in it, its checks and effects complete in itself.
 - Never add a mechanism where one machine decides and sends the result; what every machine can compute, every
   machine computes.
-- Tests: the unit tests and one unpaced scripted netsim run (step 6); no paced run, which only a change to how ticks
-  map to frames needs (`docs/zig-server.md`, Tests).
+- Tests: the unit tests and one unpaced scripted netsim run (step 6); no paced run, which only a change to the
+  pacing needs (`docs/lockstep.md`, Checking a change).
 
 ## 1. Understand the C original
 
-- Unless the user names the command: list the field sends left in the interface and take the smallest one whose
-  state fits an existing handle in `world.zig`; say which ones you passed over and why.
+- Unless the user names the command, take the next one in the migration's order, which epiq keeps.
 - Find the call site in the interface that sends the change: `cm_BeginFieldBlock` + `cm_AddFieldValue` /
   `cm_SendFieldDeltas` / `cm_SendFieldValues`, or another `cm_Send*`.
 - Note: the record fields written, their valid values (the UI's sliders, lists, input limits), and who may do it.

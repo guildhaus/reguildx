@@ -1,8 +1,7 @@
 # The network game: how it works
 
-How the lockstep game works today. The goal and the plan are in docs/zig-server.md. Every game, single player
-included, is a session: the session orders the messages and relays them; every machine applies them at the same tick
-and computes the rest itself.
+How the lockstep game works. Every game, single player included, is a session: the session orders the messages and
+relays them; every machine applies them at the same tick and computes the rest itself.
 
 ## The server
 
@@ -55,8 +54,8 @@ makes the two byte streams reliable and ordered as deterministic lockstep over U
   it a loss (`Loss.silent`) and the session goes on as for a closed one (`CMSYS_PLAYER_LEFT_LOST`); the game's
   net_Recv reports the lost connection.
 
-The session sees only whole messages, as before: a link with no room for the next message holds back the queue as a
-full socket did. The game's end has a thread of its own (client.zig) that pumps the link every `pump_ms`, so that it
+The session sees only whole messages: a link with no room for the next message holds back the queue as a full socket
+would. The game's end has a thread of its own (client.zig) that pumps the link every `pump_ms`, so that it
 acknowledges, resends and keeps alive whatever the game's thread does; the game's sends go out at once from its own
 thread. The server pumps its links while the session sleeps. netsim's `--loss`, `--latency` and `--latency-spread`
 lose and delay the server's datagrams both ways (shell.zig `Impair`). At each change of the session's phase the
@@ -182,11 +181,11 @@ order, holds, turns, the day end and its master, and recording are the same as i
 - The session tells each turn the minute's clock units (`CMSYS_TURN_UNITS`, `CMSYS_TURN_SECONDS`), so a save knows
   its place in the minute. A loaded game sends its `CMSYS_CLOCK` with `CMSYS_CLOCK_UNITS` and an END_ROUND, and the
   session resumes there (`Solo.resume_units`).
-- At 23:00 the session sends `CMSYS_DAY_END`. The night block of main_GameLoop stays single player's.
+- At 23:00 the session sends `CMSYS_DAY_END`. The night block of main_GameLoop is single player's.
 - Pause, menus and focus loss set `tb_Paused`: no minutes, idle turns go on, messages still run.
 - `GAME_SOLO()` (f3gm.h: no `GAME_NETWORK`) names the rules where single player differs on purpose. A single player
   game sets `ai_NumPlayers` to 1.
-- A path without a connection remains only for the engine's start (its hello answers itself) and the menus.
+- A path without a connection exists only for the engine's start (its hello answers itself) and the menus.
 
 ## The fixed sim tick
 
@@ -294,8 +293,8 @@ How code that every machine runs keeps one machine's side effects to one machine
   which sends.
 - **B. A handler never sends.** A follow-up that every machine can compute is written in place by every machine:
   the field itself, `gv_Bury`, `amt_ExecuteOfficeMessage`, `sim_MoveBuildingMoney` (Zig `World.moveMoney`). The named
-  gates for what is still one machine's: cm.h `cm_IsIssuer(s)`, he.h `he_IsActive(e)`, `cm_IsDayMaster()`. These
-  gates are the original's split authority, which the plan removes; new code must not use them to decide and send.
+  gates for what runs on one machine: cm.h `cm_IsIssuer(s)`, he.h `he_IsActive(e)`, `cm_IsDayMaster()`. These gates
+  are the original's split authority; new code does not use them to decide and send.
 - **C. Event field commands.** Contested event fields change by player commands (`CMSYS_PLAYER_CMD`) with
   compare-and-set: the first in the server's order wins, a later one is refused alike everywhere. `watch_bind`
   (cmd/watch_bind.zig, he_c.c `he_DetectAttack`) claims a watch for an attack; `patrol_step` (cmd/patrol_step.zig)
@@ -385,7 +384,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   (he.c `he_LeaveJob`, 0x47), the graveyard workers' event sets the lazing bit of a worker whose job is alike by
   message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`). A used-up good (lcdom.c `lc_UpdateGoodsReserves`)
   is sold from its holder's home.
-- **Still one machine's**: the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's
+- **On one machine**: the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's
   host.
 - **AP events**: five events (ransom, pillory, apprenticeship, university, lover) register an AP entry on their
   active copy only. They send it as `CMSYS_AP_EVENT` (he.h `he_AddApEventShared`), which every machine registers on
@@ -468,7 +467,7 @@ starts cutscenes; its shared decisions read only the clock and the records and g
   stands within reach (`cm_Unseen`, from the bodies' positions): no enemy chooses him, and an attack on him ends. The
   display hides him by this machine's viewer (`cm_UpdateSceneChars`), the drawing alone.
 - The end dialog draws from the fight's generator as the last tick left it (`cm_EndRandom`); its result is sent by
-  one machine. The weapon loss and the start dialog's bribe and escort rolls are still one machine's draws.
+  one machine. The weapon loss and the start dialog's bribe and escort rolls are one machine's draws.
 - A fight between two computers' sides gets a computer host and is not fought, as in the original.
 - The fight scene's ground, which its path searches write back, is saved once its map is built
   (`cm_SetupFightScene`), on every machine of the fight.
@@ -495,7 +494,7 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   (cm.c `cm_DesyncArrived`) and plays on.
 - tools/netsum_diff.zig compares logs and names the first differing field (`zig build netsum-diff -- <log> ...`).
 
-When a part moves to every machine, its fields go into the total so a break shows at its first minute.
+A part that runs on every machine has its fields in the total, so a break shows at its first minute.
 
 ## Recording, replay and netsim
 
@@ -528,3 +527,31 @@ reach. They apply only when the host started with TESTSETUP (netsim adds it with
    include/testplay.h: its `TP_` number; src/testplay.c: its cases (the setup dispatch to `tp_Setup` and the call of
    `pcmd_Test<Name>`).
 4. A script line with its `expect` in tests/testplay/, and the run that shows it applied on every machine.
+
+## Checking a change
+
+- **The unit tests**: `.toolchain\zig\zig build test`.
+- **The scripted run**: an unpaced two-player netsim run in which both test players play their scripts and each
+  machine's frames take 1 to 8 ticks:
+
+```bat
+.toolchain\zig\zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 ^
+  --testplayer 0=../../tests/testplay/p0.txt --testplayer 1=../../tests/testplay/p1.txt ^
+  --jitter 0=1 --jitter 1=2 MO_MONEY
+```
+
+  It passes when the logs agree, the server relayed every message, no desync was reported, every script line's
+  `expect` holds and no detector line appears: the simulation follows the turns, not the frames, on every machine.
+- **Single player record and replay**: `zig build netsim -- --solo --record --minutes 1600
+  --testplayer 0=../../tests/testplay/sp.txt`, then `zig build netreplay -- netrec-p0.rec`. It checks single
+  player's own rules (`GAME_SOLO()`) and that its recording replays with the same sends and state hashes.
+- **A paced run** (`--pace --timescale 1 --frame-sleep 1=30`): the pacing itself (netrec.c's paced sync, the
+  catch-up, `NR_WAIT_MS`, the session's turn schedule on wall time, TIMESCALE), the window's input path and the
+  input's delay, which unpaced runs do not read.
+- **A 3-player run** (`--players 3`): the homes split among more than two machines.
+- **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
+  live machine and the others play on alike.
+- **Code the scripted run does not reach**: a test player line or a test setup (above); otherwise a local experiment
+  (forced decisions, not committed) whose logs agree.
+- **Another PC**: a recording made on one PC and replayed on another CPU maker or Windows version checks the
+  deterministic math across machines.

@@ -32,12 +32,12 @@ when the value is a multiple of the element size.
 
     uv run --no-project --with libclang python tools/names/sizes.py <root> sizes.json
 
-Applied (names round 4) were all `sizeof(var)` / `sizeof(T)` forms and the multiples whose element is a struct
-(`0x100 * sizeof(AIBLD)`, `0x5008 * sizeof(AIOBJ)`, `0x58 * sizeof(AIBTYPE)`, ...), with the typedef names for clang's
-`struct X`; multiples of plain types (`0x8000 * sizeof(short)`) and forms longer than 48 characters were left as
-they were. sizeof is unsigned, but every site is a constant call argument: the images stayed equal.
+The rule: every `sizeof(var)` / `sizeof(T)` form and every multiple whose element is a struct
+(`0x100 * sizeof(AIBLD)`, `0x5008 * sizeof(AIOBJ)`, `0x58 * sizeof(AIBTYPE)`, ...) is written so, with the typedef
+names for clang's `struct X`; multiples of plain types (`0x8000 * sizeof(short)`) and forms longer than 48
+characters stay literals. sizeof is unsigned, but every site is a constant call argument: the images stay equal.
 
-## textids.py: text ids still written as numbers
+## textids.py: text ids written as numbers
 
 `textids.py` lists every literal inside the text arguments of io_PrintText / txt_Format / sv_MessageBox(Green) /
 cm_MessageBox (from the format on) and inside txt_Ptrs[..] subscripts, with the call's format argument.
@@ -46,16 +46,16 @@ cm_MessageBox (from the format on) and inside txt_Ptrs[..] subscripts, with the 
 
 The slot of a literal is read from the game's text files: each .res file of Resources/textbin_german.bin is
 `n, first slot, last slot, n offsets (u32), n keys of 0x50 bytes ("_GROUP+k"), n flag bytes, the text size (u32),
-the texts`, so slot first + i has key i. A literal became TXT_GROUP (k == 0) or TXT_GROUP + k when the format token
-it feeds takes a text ("%s" "%S" "%t" "%mt"); numbers that only look like slots stayed (amounts for "%T", years, the
-window pictures of "%ii" / "%ib", util_Random's counts, record indices). Names round 5 (166 + 39 sites) took the
-groups the code reaches only this way into include/txt_views.h. By hand: `month + (TXT_MONATSNAMEN - 1)` and
+the texts`, so slot first + i has key i. A literal is written TXT_GROUP (k == 0) or TXT_GROUP + k when the format
+token it feeds takes a text ("%s" "%S" "%t" "%mt"); numbers that only look like slots stay numbers (amounts for "%T",
+years, the window pictures of "%ii" / "%ib", util_Random's counts, record indices). The groups the code reaches only
+this way are in include/txt_views.h. Written by hand: `month + (TXT_MONATSNAMEN - 1)` and
 `column + (TXT_ZM_POLITIK_POLITIK - 1)` (1-based indices; the slot's own key is the group before),
 `type * 14 + (TXT_GEB_KEIN_GEBAEUDE_NAME + 14)` (the next building kind's name), and lc.c's
 `TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ob_MARKTSTAND_...` (the object named by the string beside it).
 
-Note: libclang's offsets are byte offsets; the tools decode the sources as latin-1 so that they index the text.
-(Before names round 5 they decoded UTF-8 and missed the literals behind the first non-ASCII character of a file.)
+Note: libclang's offsets are byte offsets; the tools decode the sources as latin-1 so that they index the text
+(decoded as UTF-8, the literals behind a file's first non-ASCII character would be missed).
 
 scan.py also takes character literals ('G', '!', ' '): the decompiler printed some ids as characters
 (`bl->type == 'G'` is gb_KONTOR, `bt->kind != '!'` gt_STATUE, ai_FindItemGroup's `c == ' '` gb_MINE). They are named

@@ -1,8 +1,8 @@
 # The sim
 
-The game's rules in Zig, on the game's state. Today the state still lives in C's records; the sim reads and writes it
-in place. A player's command is sent to the server, which puts all messages into one order, and every machine applies
-it on arrival, so all machines change their state alike.
+The game's rules in Zig, on the game's state. The state lives in C's records; the sim reads and writes it in place.
+A player's command is sent to the server, which puts all messages into one order, and every machine applies it on
+arrival, so all machines change their state alike.
 
 The server keeps no game: it orders and relays, and the players' identical state decides every message, as in single
 player, whose session core runs in the game's process (`docs/lockstep.md`). It relays every message as sent
@@ -13,8 +13,8 @@ generator in the handler, and resolves the last created ids (-2 / -3 / -4) as si
 the id counters (`netsum.c`, table g), so an id one machine makes alone shows at once. What the server keeps is the
 session: the connections, the lobby, the net flags, the sync barrier, the game speed and the clock, which starts at the
 host's save game's (its header, the one part of the save it reads) and gives the day end, the first connection becoming
-the day's master. The goal is a game that follows deterministically from the ordered inputs. No rule or state of the
-game goes into the server.
+the day's master. The game follows deterministically from the ordered inputs. No rule or state of the game is in the
+server.
 
 ## Files
 

@@ -212,8 +212,8 @@ int netrec_Draws(int level);
 void netrec_DropMinute(void);
 /* The port's JITTER=<seed>, a test's: an UNPACED game's frames inside the turns take 1 to TB_FRAME_TICKS ticks each
    (at most what the turn has left), by a pattern of the seed, where they would take one: the frames differ between
-   the machines as at different frame rates, at unpaced speed (tools/netsim.zig --jitter K=SEED; docs/zig-server.md,
-   Tests). A paced game ignores it. A record holds the ticks taken, so a replay needs no JITTER.
+   the machines as at different frame rates, at unpaced speed (tools/netsim.zig --jitter K=SEED; docs/lockstep.md,
+   Checking a change). A paced game ignores it. A record holds the ticks taken, so a replay needs no JITTER.
    Every game counts its frames inside the turns by the ticks they took, the simulation steps they ran (the owed ones
    apart), the ticks without a step (paused, or a loading loop's pump) and the frames of more than one tick inside a
    wait for an own message (cm_AwaitStep), traced with the detector's counts: "netrec: frames by ticks taken: ...",

@@ -38,7 +38,7 @@ rights, nothing outside the repository; the install is only read).
 ## Build
 
 ```bat
-.toolchain\zig\zig build                          :: zig-out/bin/reguildx.exe (docs/lockstep.md, docs/zig-server.md)
+.toolchain\zig\zig build                          :: zig-out/bin/reguildx.exe (docs/lockstep.md)
 .toolchain\zig\zig build run -- DIRECTWINDOW      :: stage into zig-out/run and start windowed
 .toolchain\zig\zig build test                     :: unit tests
 .toolchain\zig\zig build dist                     :: the release zip in zig-out/dist (needs no game install)

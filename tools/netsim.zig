@@ -35,8 +35,9 @@
 //!
 //! --jitter K=SEED makes player k's frames inside the turns take 1 to TB_FRAME_TICKS ticks each by a pattern of SEED
 //! (JITTER=, include/netrec.h) where an unpaced frame takes one: the machines' frames differ as at different frame
-//! rates, at unpaced speed, so the logs show a simulation that follows the frames (docs/zig-server.md, Tests);
-//! repeatable, unpaced only. Each game's frames by the ticks they took are printed from its trace (reportFrames).
+//! rates, at unpaced speed, so the logs show a simulation that follows the frames (docs/lockstep.md, Checking a
+//! change); repeatable, unpaced only. Each game's frames by the ticks they took are printed from its trace
+//! (reportFrames).
 //!
 //! --solo runs a single player game instead (DIRECTSTART, one copy on its in-process session; --players is 1): its
 //! log has none to compare with, the other checks hold; with --record its recording replays as a network one's.

@@ -1819,7 +1819,7 @@ void he_AllocGraveyardWorkers(AIJOB *e) {
 /* the port's: whether this machine runs the workers of the graveyard b. Every machine has its own event (main.c posts
    it to the own player), and each acted on every graveyard: every machine sent the theft, so the graveyard was robbed
    once per machine. Now the owner's home machine does (aishared.h), an unowned one's the first still playing. The
-   event stays one machine's until phase 4 (docs/zig-server.md) */
+   event stays one machine's */
 static int he_GraveyardRunsHere(AIBLD *b) {
   if (b->owner == 0xffff)
     return ai_IsFirstHome();
