@@ -122,7 +122,8 @@ extern int cm_UnreadBss;
    the fight owner's frames, which sent its effects as messages. Its messages are applied at the step's end
    (cm_FightLocal), so an entry no longer waits for its last order's slot (the original's orderSlot not pending, which
    read this machine's send ring); the hit is rolled from the fight's generator (cm_Random, the original's rand()) and
-   the real characters' AI_CHF_FOUGHT goes from the owner alone */
+   the real characters' AI_CHF_FOUGHT goes from the owner alone. An attack ends on a target gone or one the shadow
+   dagger hides (cm_Gone, cm_Unseen), where the original read the target's model, hidden by this machine's display */
 void cm_RunCutOrders(CMCUTINFO *rec) {
   AICHAR *tgt = 0;
   D3SM *h = d3_DefaultScene->hmap;
@@ -193,7 +194,7 @@ void cm_RunCutOrders(CMCUTINFO *rec) {
     case 2:
       p->orderSlot = -1;
       x = cm_FindFighter(p->stateArg);
-      if (x != 0 && (x->health == 0 || x->scene->obj->type == 1 || c == 0 ||
+      if (x != 0 && (x->health == 0 || cm_Gone(x) || cm_Unseen(x) || c == 0 ||
                      c->health == 0)) {
         m.charId = c->netId;
         m.state = 0;

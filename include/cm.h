@@ -659,6 +659,8 @@ int ai_LedSelectBits(int idx, struct AICHAR *c);              /* 0x4ce170 */
 float cm_CharObjDistXZ(struct AICHAR *c, struct D3OBJECT *o); /* 0x4ce1b0 */
 float cm_CharCellDistXZ(struct AICHAR *c, int x, int y);      /* 0x4ce200 */
 int cm_OtherBuilding(struct AICHAR *a, struct AICHAR *b);     /* 0x4ce270 */
+int cm_Unseen(struct AICHAR *c); /* the port's: the shadow dagger's holder hidden from the other side */
+int cm_Gone(struct AICHAR *c);   /* the port's: the fighter left the fight (his cheer hid him) */
 struct CMBOMB *cm_LayBomb(struct D3VECTOR *p);                /* 0x4ce290 */
 char d3sm_GetVertex(struct D3SM *h, int x, int z,
                     struct D3VECTOR *out);      /* 0x45f100, d3_sm.c */

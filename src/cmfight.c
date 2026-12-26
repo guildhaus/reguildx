@@ -484,6 +484,32 @@ float cm_CharCellDistXZ(AICHAR *c, int x, int y) {
 /* 0x4ce270, 1 when the two characters are not in the same building (+0x16c) */
 
 int cm_OtherBuilding(AICHAR *a, AICHAR *b) { return a->bld != b->bld; }
+
+/* the original's display shows the shadow dagger's holder to the other side only while a living fighter of another
+   building stands this close (0x4cf000) */
+#define CM_SHADOW_REACH 100.0f
+
+/* the port's: whether the fighter c, holding the shadow dagger, is hidden from the other side: its scent confuses the
+   thief's opponents so that they cannot find him unless one stands close by (the dagger's text in Text_E_Objekte).
+   The original hid his model in the display by each machine's viewer (cm_UpdateSceneChars) and the fight read the
+   model; here it follows from the bodies' positions, alike on every machine of the fight */
+int cm_Unseen(AICHAR *c) {
+  AICHAR *d;
+  int i;
+
+  if (c->health == 0 || cm_CharWeapon(c)->id != ob_SCHATTENDOLCH)
+    return 0;
+  for (i = 0; i < 32; i++) {
+    d = ai_SceneCharsEntries[i];
+    if (d != 0 && cm_OtherBuilding(c, d) != 0 && d->health != 0 &&
+        cm_CharObjDistXZ(c, d->scene->obj) < CM_SHADOW_REACH)
+      return 0;
+  }
+  return 1;
+}
+/* the port's: whether the fighter c left the fight, his cheer at the escape having hidden him (cm_CheerAction,
+   ch_SetVisible). The original read his model's type (1: hidden), which the shadow dagger's display sets too */
+int cm_Gone(AICHAR *c) { return c->scene->flags.hidden; }
 /* 0x4ce290, a bomb object "ob_BOMBE" at the position p in a free slot of the 32 (object, time) of cm_Bombs */
 
 CMBOMB *cm_LayBomb(D3VECTOR *p) {
@@ -1010,7 +1036,9 @@ static void cm_TurnFighters(void) {
 /* 0x4cf000, the update of the scene characters (ai_SceneCharsEntries) in the fight loop's frames: a character
    holding weapon 0x172 is shown to the others only near them (faded by the distance to the nearest one in another
    building, rest 255) or half-transparent when cm_CutChar sees it (0x800); ends with the damage numbers. The port's:
-   the poison and the fighters' turn run per tick (cm_PoisonStep, cm_TurnFighters by cm_FightTick) */
+   the poison and the fighters' turn run per tick (cm_PoisonStep, cm_TurnFighters by cm_FightTick). The holder's
+   hiding here is the drawing alone, by this machine's viewer; the fight finds him by cm_Unseen. A holder gone from
+   the fight stays hidden (the original showed him again) */
 
 void cm_UpdateSceneChars() {
   AICHAR *c, *d;
@@ -1024,7 +1052,7 @@ void cm_UpdateSceneChars() {
     if (c == 0)
       continue;
     w = cm_CharWeapon(c);
-    if (w != 0 && w->id == ob_SCHATTENDOLCH) {
+    if (w != 0 && w->id == ob_SCHATTENDOLCH && !cm_Gone(c)) {
       fl = 0;
       if (cm_CutChar != 0)
         fl = ai_LedSelectBits(cm_CutChar->id, c);
@@ -1211,7 +1239,7 @@ void cm_UpdatePointer() {
 }
 
 /* 0x4cf9c0, refreshes the portrait boxes cm_arPortraits: after a click a portrait's checked state becomes its
-   character's selection; each box of a character whose body is of type 1 hides its window and frame, the others
+   character's selection; each box of a character gone (cm_Gone) hides its window and frame, the others
    show the selection, the name with the health in percent ("%1N1 %i%"), the picture of the weapon (replaced when the
    weapon changed) and, for a kind 1 / 2 weapon, the count left; cm_SelectedCount counts the selected ones */
 
@@ -1239,7 +1267,7 @@ void cm_UpdatePortraits() {
     if (cm_arPortraits[i].win == -1)
       continue;
     c = cm_arPortraits[i].c;
-    if (c->scene->obj->type == 1) {
+    if (cm_Gone(c)) {
       d2_EnableObject(d2_WinsTbl[cm_arPortraits[i].win].parent, 0);
       d2_EnableObject(d2_WinsTbl[cm_arPortraits[i].frame].parent, 0);
       continue;
@@ -2302,7 +2330,8 @@ void cm_FightOutro(char *a) {
 /* 0x4d1f10, the enemy of the fighter c to go for: among the scene characters ai_SceneCharsEntries of another side
    (cm_OtherBuilding) still alive, the one whose distance to c weighted by its health ratio (gm_HealthRatio) is less
    than the plain distance of the one found before (from 1e6 on); 0 when none. The loops for a weapon of kind 2 and
-   for the others are the same */
+   for the others are the same. The port's: not a shadow dagger's holder his enemies cannot find (cm_Unseen); the
+   original chose him and his attack order ended at its next step, the target's model hidden (cmorders.c) */
 
 AICHAR *cm_NearestEnemy(AICHAR *c) {
   float best;
@@ -2315,7 +2344,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
   if (cm_CharWeapon(c)->kind != 2) {
     for (i = 0; i < 32; i++) {
       if (ai_SceneCharsEntries[i] != 0 && cm_OtherBuilding(c, ai_SceneCharsEntries[i]) != 0 &&
-          ai_SceneCharsEntries[i]->health != 0) {
+          ai_SceneCharsEntries[i]->health != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
         d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
           res = ai_SceneCharsEntries[i];
@@ -2326,7 +2355,7 @@ AICHAR *cm_NearestEnemy(AICHAR *c) {
   } else {
     for (i = 0; i < 32; i++) {
       if (ai_SceneCharsEntries[i] != 0 && cm_OtherBuilding(c, ai_SceneCharsEntries[i]) != 0 &&
-          ai_SceneCharsEntries[i]->health != 0) {
+          ai_SceneCharsEntries[i]->health != 0 && !cm_Unseen(ai_SceneCharsEntries[i])) {
         d = cm_CharObjDistXZ(c, ai_SceneCharsEntries[i]->scene->obj);
         if (gm_HealthRatio(ai_SceneCharsEntries[i]) * d < best) {
           res = ai_SceneCharsEntries[i];
@@ -2949,7 +2978,7 @@ void cm_CarryOutOrder(CMCUTINFO *rec, AICHAR *c) {
   if (c != 0 && c->scene != 0) {
     if (c->health == 0)
       return;
-    if (c->scene->obj->type == 1)
+    if (cm_Gone(c))
       return;
   }
   switch (c->formation) {
@@ -3217,7 +3246,7 @@ void cm_PickUpAction(CHACTION *ev) {
   d3if_ShowTree(o, 0);
 }
 /* 0x4d3b30, decides the fight of rec: the winner known already (cm_FightWinner), else the attacker cm_FightAttacker
-   when no attacker of rec stands any more (health neither 0 nor 4, the body not hidden: type 1), the defender
+   when no attacker of rec stands any more (health neither 0 nor 4, not gone: cm_Gone), the defender
    cm_FightDefender when no defender does, and the defender too when the attacker's side owns every "sp_CONQUER" flag;
    the winner's cutscene entry (cm_CutEntrySlot, the record of the first leader of cm_FightRecord) is sent with state 5
    (cm_SendCutEntry). Returns the winner, 0 while the fight goes on */
@@ -3241,7 +3270,7 @@ AICHAR *cm_CheckFightWinner(G28REC *rec) {
   for (i = 0; i < 16; i++) {
     if (rec->fight.defenders[i] != -1) {
       c = cm_FindFighter(rec->fight.defenders[i]);
-      if (c->health != 0 && c->health != 4 && c->scene->obj->type != 1)
+      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
         nDef++;
     }
   }
@@ -3249,7 +3278,7 @@ AICHAR *cm_CheckFightWinner(G28REC *rec) {
   for (i = 0; i < 16; i++) {
     if (rec->fight.attackers[i] != -1) {
       c = cm_FindFighter(rec->fight.attackers[i]);
-      if (c->health != 0 && c->health != 4 && c->scene->obj->type != 1)
+      if (c->health != 0 && c->health != 4 && !cm_Gone(c))
         nAtt++;
     }
   }
@@ -3753,7 +3782,7 @@ void cm_FightEndDialog(G28REC *a) {
       id = a->fight.defenders[i];
       if (id != -1) {
         c = cm_FindFighter(id);
-        if (c->health != 0 && c->health != 4 && c->scene->obj->type != 1)
+        if (c->health != 0 && c->health != 4 && !cm_Gone(c))
           na++;
       }
     }
@@ -3762,7 +3791,7 @@ void cm_FightEndDialog(G28REC *a) {
       id = a->fight.attackers[i];
       if (id != -1) {
         c = cm_FindFighter(id);
-        if (c->health != 0 && c->health != 4 && c->scene->obj->type != 1)
+        if (c->health != 0 && c->health != 4 && !cm_Gone(c))
           nb++;
       }
     }

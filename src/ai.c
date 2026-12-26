@@ -4011,8 +4011,8 @@ int ai_StartProduction(AICHAR *ch, AIENTRY *e) {
    lists' weapons are of the kind 0x20, so every character counted as unarmed. Here his weapon is the one the fight
    gives him (cm_CharWeaponAny, by the weapon records, as the equipment window finds it): one without gets the first
    list's first, one who holds a list's weapon the list's next that fits his building (ai_GoodFitsBuilding, which the
-   original's arming tested only after its choice, 0x489be4): the hire's dagger becomes the town guard's great sword
-   or the robbers' poison dagger */
+   original's arming tested only after its choice, 0x489be4): the hire's dagger becomes the town guard's great sword,
+   the thieves' shadow dagger or the robbers' poison dagger */
 static int ai_NextWeapon(AICHAR *c) {
   const int *list;
   int held, k;
@@ -4032,9 +4032,7 @@ static int ai_NextWeapon(AICHAR *c) {
     }
   }
   for (k++; list[k] != 0; k++) {
-    /* not the shadow dagger while its stealth hides its holder's model from the other side by each machine's viewer
-       (cm_UpdateSceneChars), which the fight reads as his state: he stands idle and the machines' fights part */
-    if (list[k] != ob_SCHATTENDOLCH && ai_GoodFitsBuilding(c, list[k]))
+    if (ai_GoodFitsBuilding(c, list[k]))
       return list[k];
   }
   return 0;

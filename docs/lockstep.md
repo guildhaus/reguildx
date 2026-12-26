@@ -435,6 +435,10 @@ starts cutscenes; its shared decisions read only the clock and the records and g
 - The holder of a cart's goods the fighters pick up or drop is the fight's own (`cm_Sim.wares`, cmfight.c
   `cm_WareHolder`; the original's `AIOBJ.holderId`), not the goods' record; the loot reaches every machine by the
   end's sales.
+- No decision reads a fighter's model. One who escaped is gone by his character's hidden flag (cmfight.c
+  `cm_Gone`); the shadow dagger's holder is hidden from the other side while no living fighter of another building
+  stands within reach (`cm_Unseen`, from the bodies' positions): no enemy chooses him, and an attack on him ends. The
+  display hides him by this machine's viewer (`cm_UpdateSceneChars`), the drawing alone.
 - The end dialog draws from the fight's generator as the last tick left it (`cm_EndRandom`); its result is sent by
   one machine. The weapon loss and the start dialog's bribe and escort rolls are still one machine's draws.
 - A fight between two computers' sides gets a computer host and is not fought, as in the original.

@@ -146,14 +146,6 @@ Pending decisions:
   the scene objects' list order, every walk's plan, the animals and shared scripts. A loaded game parts from the
   continued one from its second minute. Options: append them to RGXSTAT1 one by one (after phase 4), or keep the
   original's "a load is a new start".
-- **The shadow dagger's stealth** (original bug): the fight hides its holder's model from the other side while none
-  of it is near (cmfight.c `cm_UpdateSceneChars`, 0x4cf000), by the machine's viewer, and reads the model's type as
-  the fighter's state (`cm_CarryOutOrder`, `cm_CheckFightWinner`, `cm_FightEndDialog`): he stands idle, a fight
-  against a side of such holders ends at once, and a network fight parts between its machines (seen with computer
-  thieves given the dagger; with those reads on the cheer's own flag, `CHARACTER.flags.hidden`, the fight runs but
-  still parts: another read of the display not found). A player can equip it; the computers' arming leaves it out
-  (ai.c `ai_NextWeapon`). Options: keep, or find every read and hide him by the drawing alone, then arm the
-  computers' thieves with it.
 
 Open, by the phase that resolves it:
 - **3f**: a player's business's `AICHAR.budget`, jobs and errand groups are local; the event searches outside a
@@ -199,6 +191,8 @@ Open, by the phase that resolves it:
   and a computer's hunt for animals 0x15 only in a local experiment; the crime masters' kidnap 0x3c and attack 0x49;
   the graveyard's grave care 0x8d and the owner's decay 0x89 and plunder 0x8a (the run's graveyard has no compost
   heap, necromancer's tower, ruins or angel statue and no raised dead), and the animals 0x15 (a herbalist that makes
-  the toad slime or the toad drink) only in a local experiment.
+  the toad slime or the toad drink) only in a local experiment; a fighter with the shadow dagger only in a local
+  experiment (the forced fight's first attacker and defender given it, both sides by the players' orders or by the
+  computers').
 - **netsim and full screen**: a full-screen game elsewhere on the PC keeps netsim's games from getting a Direct3D
   device. Postponed.
