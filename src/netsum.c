@@ -541,7 +541,8 @@ static unsigned int ns_EvidenceSet(void) {
 }
 
 /* the crime grid's cells, the fields the crime masters read (AIGRID has padding). Not the average and the sums: the
-   statistics of the round's master machine (f3gm.c ord_UpdateStatistics), there alone */
+   sums are the statistics' scratch (f3gm.c ord_ComputeStatistics rebuilds them first), made at a new game's setup on
+   the host alone and not saved */
 #define NS_GRID_CELL_FIELDS 3
 
 static unsigned int ns_GridHash(void) {
@@ -620,6 +621,12 @@ static void ns_GlobRow(NSROW *r) {
   /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
      at the round's start, the crimes' messages) */
   ns_Hex(r, "crimeGrid", ns_GridHash());
+  /* the town's rating: the day's statistics (main.c main_DayTurn, the message 0x41 in place) and the running rating
+     the minute step moves (ord_AdvanceRatingBase), which the markets' demand reads */
+  ns_Float(r, "rating", -1, ai_Rating);
+  ns_Float(r, "ratingBase", -1, ai_RatingBase);
+  ns_Float(r, "ratingRate", -1, ord_RatingRate);
+  ns_Hex(r, "statistics", ns_Fnv32(&ord_StatisticsInfo, sizeof(ord_StatisticsInfo)));
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,

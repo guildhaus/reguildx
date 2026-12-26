@@ -1200,6 +1200,10 @@ void gm_UpdateWorthMood(void) {
   int i, k, sum, cnt, avg, a, v;
   float q, lim;
 
+  /* the port's: a fresh search, alike on every machine (main.c main_DayTurn). The cache is each machine's own: the
+     richest of that machine's first search in the game year (a tavern's, a price's); the original's single player
+     game ran this at the new year's 6:00, its cache then a year old */
+  gm_RichestChar = 0;
   gm_FindRichest(&id, &top);
   gm_NetMsgCount = 0;
   for (i = 0; i < 0x300; i++) {

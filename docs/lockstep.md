@@ -408,7 +408,21 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   the foreman hire, `ai_FindPartner`, `ai_FillNearRing`, `ai_ChooseAction` and `ai_ExecuteAction`. Events, deaths,
   grave orders and shots it creates go from home. News goes through he_Notice.
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
-  message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
+  message (`main_DayEndArrived`); the day's turn (below); `main_EndRound`'s renovations and buildings' budgets after
+  END_ROUND.
+- **The day's turn** (main.c `main_DayTurn`): the day master's tasks that read and write only what every machine has
+  alike run in place on every machine, in the round's region: the worth mood (f3gm.c `gm_UpdateWorthMood`, the
+  richest character searched afresh, `gm_FindRichest`'s cache being each machine's), the citizens' daily flags
+  (amr_b.c `ai_RollCharFlags`, drawn from the round's stream), the statistics (`ord_UpdateStatistics`, its message
+  0x41 in place) and the relations' decay (`cm_SendRelations` kinds 3 and 4). It runs at the day's barrier: at the
+  end of `main_BeginPlayerRound` every machine sends a sync (`main_AwaitDayTurn`, cm.c `cm_SendDayBarrier`) and draws
+  frames until it comes back; the server answers every machine still playing at the same turn's start, and the
+  answer, known by its send slot (a sync carries no arguments), runs the day's turn (cm.c `CMSYS_SYNC`). So it
+  follows the day end's message, every human's round report, the elections and the round start's parties (the
+  council), and the day master's other steps, which run in its frame with their waits (`main_DayStep`) before its
+  sync and send their results; it comes before `main_EndRound` and the next day's clock. The clock stands at the old
+  day's 23:00 then; single player's is at the next day's 6:00, its night sent before (main.c `main_GameLoop`). A
+  machine that left is not waited for.
 - **The round's figures** (a player record's lines of the round report, AIFIN): the masters, the round's
   renovations and the message of the goods made book them in place on every machine, the windows by the player
   command `round_spending` (cmd/round_spending.zig: upgrades, renovations, loans repaid, the dark deeds, the other
@@ -449,8 +463,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   (he.c `he_LeaveJob`, 0x47), the graveyard workers' event sets the lazing bit of a worker whose job is alike by
   message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`). A used-up good (lcdom.c `lc_UpdateGoodsReserves`)
   is sold from its holder's home.
-- **On one machine**: the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's
-  host.
+- **On one machine**: the day master's other tasks (`CM_NET_MASTER`: main.c `main_BeginPlayerRound`'s steps, the
+  elections and offices, the round's events and figures); the elections on the council cutscene's host.
 - **AP events**: five events (ransom, pillory, apprenticeship, university, lover) register an AP entry on their
   active copy only. They send it as `CMSYS_AP_EVENT` (he.h `he_AddApEventShared`), which every machine registers on
   arrival.
@@ -569,7 +583,8 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
 
 - **In the total**: time, characters, buildings (a graveyard's graves and a human's production setting too),
   objects (`obj`, by objId), offices, player records, the global row (id counters, simrng, the AI's streams,
-  `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the crime grid's counts), town positions
+  `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the crime grid's counts, the town's rating
+  and statistics), town positions
   (`pos`), parties, markets (`mkt`), the errands (`errand`) and the shared kinds' events (`sevt`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a

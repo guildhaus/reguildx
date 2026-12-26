@@ -264,6 +264,9 @@ int cm_AwaitSent(unsigned mask);
 /* the original's pump between bursts of sends in the day end's steps (sv_PumpNet), which kept the send queue short;
    inside the turns it only sends: the answers wait for the next turn anyway, and a poll there takes no ticks */
 void cm_PumpSends(void);
+/* the port's: the day's barrier (docs/lockstep.md, the day's turn), a sync whose answer runs main.c main_DayTurn on
+   arrival; its send slot */
+int cm_SendDayBarrier(void);
 void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
                      void *v); /* 0x4c3c00 */
