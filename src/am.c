@@ -151,7 +151,7 @@ ok:
   return 0x40;
 }
 /* 0x48e370, execute of action 0x40 "Build Domizil": on a building (kind 4) pays 0.3 of the value of the building
-   kind s1->ref for the upgrade with message 0x1e, else builds (ai_ExecBuildBuilding). The port's (phase 3d.5): every
+   kind s1->ref for the upgrade with message 0x1e, else builds (ai_ExecBuildBuilding). The port's: every
    machine runs it in the character pass's region; the upgrade's group and the construction go from p's home machine */
 
 int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
@@ -366,8 +366,8 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   s2->arg = a[sel];
   return 1;
 }
-/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3. The port's
-   (phase 3d.7): every machine runs it in the character pass's region (the building's walk from its stream), the
+/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3. The port's:
+   every machine runs it in the character pass's region (the building's walk from its stream), the
    payments applied in place; the secret room's event (flag 2) goes from p's home machine, no group with them in the
    original */
 
@@ -602,7 +602,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
   return 0x42;
 }
 /* 0x48f1e0, execute of "UseCannonTower" (0x42): fires the shot from the building of s1->ref at the one of s2->ref.
-   The port's (phase 3d.7): every machine runs it in the character pass's region (the scatter from its stream), the
+   The port's: every machine runs it in the character pass's region (the scatter from its stream), the
    payment and the accusation applied in place, the balls from p's home machine (gv.c gv_FireShots) */
 
 int ai_ExecCannonTower(AICHAR *p, AIARGX *s1, AIARGX *s2) {
@@ -695,7 +695,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0x43;
 }
-/* 0x48f500, execute of action 0x43. The port's (phase 3d.5): every machine runs it in the character pass's region;
+/* 0x48f500, execute of action 0x43. The port's: every machine runs it in the character pass's region;
    the upgrade's group and the construction go from p's home machine */
 
 int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2) {

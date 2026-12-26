@@ -394,7 +394,7 @@ void ai_UseObjPanel(char *text) {
    two flags and the start time ai_Time_rec as field deltas, one without is sold from the character
    (cm_SendExSellObject); a good with a law accuses the character (gv_Accuse, the home building's id). A player
    (kind 6) whose callback did not report the use sees the panel, with the text 0xfe8 (rank + 1) on effect.
-   Returns the callback's result (1 without one). The port's (phase 3d.7): a computer's use runs on every machine in
+   Returns the callback's result (1 without one). The port's: a computer's use runs on every machine in
    the character pass's region, its fields, sale and crimes applied in place, its callbacks' news and events by
    ug_News / ug_SendEvent */
 
@@ -1418,7 +1418,7 @@ done:
    walks the running tribute events 0x35 (0x53e400 (1, 0, 0x35) / 0x53e300) and, for each whose collector
    ev->tributeChr is ch->netId, shows the tribute claim news 0x5a8d80 (ch, the payer record ai_Chars[ev->chr]),
    and sends the event with its end time ai_Time_rec (he_SendDueNow, -1; the original set the end in the record
-   first, 0x4c4c60). Returns 1. The port's (phase 3d.7): a computer's claim tells by notices and posts the event
+   first, 0x4c4c60). Returns 1. The port's: a computer's claim tells by notices and posts the event
    from its home machine (ug_News) */
 
 int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {

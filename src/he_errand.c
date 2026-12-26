@@ -67,7 +67,7 @@ int he_IsErrandKind(int kind) {
   case HE_MEISTER_PRODUKTION:
   case HE_GRABPFLEGE:
   case HE_FRIEDHOF_TRAINIEREN:
-  /* phase 3c: what the choice of an action (on every machine) looks for: a computer's master exam, which the round's
+  /* the port's: what the choice of an action (on every machine) looks for: a computer's master exam, which the round's
      master machine gives, and the graveyard owner's decay and plunder, which his execute gives */
   case HE_MEISTER_PRUEFUNG:
   case HE_HAUCH_DES_VERFALLS:

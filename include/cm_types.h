@@ -1015,7 +1015,7 @@ typedef struct
    game's seed comes with CMSYS_MISSION_MODE */
 #define CMSYS_GAME_SEED 0x4b
 /* the port's: an AP event (he.h he_AddApEventShared) that an event's active copy registered, for the other machines:
-   main.c main_RundenBeginn sums every character's AP events on every machine since phase 3b */
+   main.c main_RundenBeginn sums every character's AP events on every machine */
 #define CMSYS_AP_EVENT 0x4c
 #define CMSYS_AP_KEY 0
 #define CMSYS_AP_INCOME 1

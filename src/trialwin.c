@@ -516,8 +516,8 @@ int ai_AccuseWindow(AICHAR *me, AICHAR *culprit) {
   return 0;
 }
 /* the port's: a computer's trial (the AI's asks below) is an event, so it goes from the computer's home machine; the
-   accusation runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region), the
-   faith's accusation since 3d.4 (aip.c ai_CheckLeisureAction), the draws of the judge and the assessors with them */
+   accusation runs on every machine (aip.c ai_CheckVisitAction in the character pass's region), the
+   faith's accusation too (aip.c ai_CheckLeisureAction), the draws of the judge and the assessors with them */
 static int ai_OpenTrialFromHome(AICHAR *me, AICHAR *target, int n, int byFaith) {
   int home = cm_HomeBegin(me);
   int r = ai_OpenTrial(me, target, n, byFaith);
@@ -751,7 +751,7 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch,
    (0x60): ai_Interrogate, 0x10. A player who already did gets the message box txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks
    the character from the amount menu (mode 0xc00, the gypsyFilter classes, kind 6, the title txt_Ptrs[TXT_PA_EINFLUSS_ERZEUGEN_INFOZEILE_1]; none:
    2) and confirms in the window "privillegien\verhoer" (the text 0x1e09 with the character's id, its two buttons):
-   the first runs ai_Interrogate (0x91), the second or a right click closes it (2). The port's (phase 3d.4): every
+   the first runs ai_Interrogate (0x91), the second or a right click closes it (2). The port's: every
    machine runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), so in place */
 
 int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
@@ -879,7 +879,7 @@ int lc_DismissOfficeHolder(AICHAR *me, AMTREC *office) {
 /* the port's: the text of the office the dismissed holder ch loses, by his sex. Fixes the original's (0x5cea61 and
    0x5cec9a): a man's was always the text 0x253 (TXT_AEMTER_MAENNLICH, no office added), a woman's 0x27b plus her
    officeKind read after the dismissal's office message, which the player's branch had awaited (officeKind 0 then)
-   and the AI's applies in place since phase 3d.4 */
+   and the AI's applies in place */
 static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTREC *office) {
   return (ch->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + office->kind;
 }
@@ -894,7 +894,7 @@ static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTREC *office) {
    the gypsyFilter classes, kind 6, the title txt_Ptrs[TXT_PA_AMTSRAUSWURF_INFOZEILE]; none: 2, no office record: 0x40) and confirms in
    the window "privillegien\verhoer" (the text 0x1e0f with the holder's id): the first button, when me can pay 8
    (sv_CheckMoney), dismisses him and waits for the flag's slot (0x91); the second or a right click closes it (2).
-   The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), its sends in place, its news by he_Notice */
 
 int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
@@ -1002,7 +1002,7 @@ int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
    0xc00, the gypsyFilter classes, kind 6, the caption txt_Ptrs[TXT_PA_STADTRAT_EINFLUSS_INFOZEILE]; none: 2) and confirms in the window
    "privillegien\verhoer" (the text 0x1e17 with the holder's id and the price 4): the first button, when me can
    pay 4 (sv_CheckMoney), sends the message and waits for its slot (0x91); the second or a right click closes it
-   (2). The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   (2). The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), so its message, an event, goes from me's home machine */
 
 int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {

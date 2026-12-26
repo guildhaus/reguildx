@@ -81,7 +81,7 @@ int ai_UpgradeResidenceExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_UpgradeBusinessExec(AICHAR *p, AIARG *s1, AIARG *s2);
 int ai_MayorUpgradeExec(AICHAR *p, AIARG *s1, AIARG *s2);
 
-/* 0x495ce0, executes the current action of character i and applies its need weights. The port's (phase 3d):
+/* 0x495ce0, executes the current action of character i and applies its need weights. The port's:
    ai_MasterUpdate calls it in the character pass's shared region on every machine, where its need block and partner
    field are applied in place */
 
@@ -359,7 +359,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   o1->arg2 = n[k];
   return 4;
 }
-/* 0x4965b0, execute of 0x4960b0. The port's (phase 3d.3): every machine runs it in the character pass's region
+/* 0x4965b0, execute of 0x4960b0. The port's: every machine runs it in the character pass's region
    (aishared.h), the payment applied in place; the training goes from p's home machine */
 
 int ai_ExecuteTrainSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -539,7 +539,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   o1->arg2 = n[k];
   return 5;
 }
-/* 0x496ab0, execute of 0x496610. The port's (phase 3d.3): as ai_ExecuteTrainSkill */
+/* 0x496ab0, execute of 0x496610. The port's: as ai_ExecuteTrainSkill */
 
 int ai_ExecuteTrainJobSkill(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -745,7 +745,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x4972d0, execute of 0x496e40: pays the companion, with a message to the player. The port's (phase 3d.6): every
+/* 0x4972d0, execute of 0x496e40: pays the companion, with a message to the player. The port's: every
    machine runs it in the character pass's region, the payment, relation and flag applied in place, the news a
    notice where the bribed player plays */
 
@@ -848,7 +848,7 @@ int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x497630, execute callback of 0x497490's kind 10. The port's (phase 3d.4): every machine runs it in the character
+/* 0x497630, execute callback of 0x497490's kind 10. The port's: every machine runs it in the character
    pass's region (aishared.h): the application's group is checked and applied in place */
 
 int ai_ExecuteApplyForOffice(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -951,7 +951,7 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   return v < (int)gm_GoodsPrice(o1->ref, ai_OwnPlayer) ? 0 : 11;
 }
 /* 0x4979d0, execute of action 11 (ai_DecideProduceGood): orders the good from the object / building / character o2
-   names at its price (action 0x39: pays the object s1->ref2 first). The port's (phase 3d.5): every machine runs it in
+   names at its price (action 0x39: pays the object s1->ref2 first). The port's: every machine runs it in
    the character pass's region, the payment and the purchase applied in place */
 
 int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -1034,7 +1034,7 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     n++;
   return n >= t->maxObjects ? 0 : 14;
 }
-/* 0x497c80, execute of 0x497af0. The port's (phase 3d.5): every machine runs it in the character pass's region; the
+/* 0x497c80, execute of 0x497af0. The port's: every machine runs it in the character pass's region; the
    purchase is applied in place, its room made on every machine at the same point, so its objects' ids agree */
 
 int ai_ExecuteBuyRoom(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -1103,7 +1103,7 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x497ee0, execute of 0x497cf0: pays for the renovation. The port's (phase 3d.5): every machine runs it in the
+/* 0x497ee0, execute of 0x497cf0: pays for the renovation. The port's: every machine runs it in the
    character pass's region (aishared.h); the group of the payment and the renovation errand goes whole from p's home
    machine (a payment applied in place and its event sent would lose the group's all-or-nothing), as main.c's round
    renovation does */
@@ -1265,7 +1265,7 @@ found:
   }
   return 16;
 }
-/* the port's (phase 3d.5): gm_SellBuilding's group (the seller's news, the payment, the ownership, the offer's end)
+/* the port's: gm_SellBuilding's group (the seller's news, the payment, the ownership, the offer's end)
    holds an event, so it goes whole from p's home machine; every machine runs the code around it alike */
 static void ai_SellBuildingFromHome(AICHAR *p, int id, AIJOB *offer) {
   int home = cm_HomeBegin(p);
@@ -1467,8 +1467,8 @@ found:
   return 0x11;
 }
 /* 0x498a80, execute callback of "Wohnsitz bauen" (0x11): pays 0.3 of the new type's value and sends the upgrade of
-   the house (message group "building_upgrade"), or builds the new house (ai_ExecBuildBuilding). The port's (phase
-   3d.5): every machine runs it in the character pass's region; the upgrade's group (its payment and its errand) and
+   the house (message group "building_upgrade"), or builds the new house (ai_ExecBuildBuilding). The port's:
+   every machine runs it in the character pass's region; the upgrade's group (its payment and its errand) and
    the construction go from p's home machine */
 
 int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -1699,7 +1699,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   *o2 = s2;
   return 0x13;
 }
-/* 0x499290, execute of 0x498c70: pays a job, upgrades a building or runs 0x4a5320. The port's (phase 3d.5): every
+/* 0x499290, execute of 0x498c70: pays a job, upgrades a building or runs 0x4a5320. The port's: every
    machine runs it in the character pass's region; the purchase's and the upgrade's groups and the construction go
    from p's home machine, the flag AI_CHF_BUILT is applied in place */
 
@@ -1924,7 +1924,7 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x499a90, execute of 0x499660. The port's (phase 3d.6): every machine runs it in the character pass's region; the
+/* 0x499a90, execute of 0x499660. The port's: every machine runs it in the character pass's region; the
    sabotage (an event) goes from p's home machine */
 
 int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -2070,7 +2070,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x499f20, execute of 0x499c10. The port's (phase 3d.6): every machine runs it in the character pass's region (the
+/* 0x499f20, execute of 0x499c10. The port's: every machine runs it in the character pass's region (the
    object's draws from its stream); the beating (an event) goes from p's home machine */
 
 int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -2130,8 +2130,8 @@ int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x49a0a0, execute callback of "Buergerrecht" (0x19): pays 16000 to the object 0x115 of the building of kind 0xf,
    raises the character to rank 2 (field 0xd) with flag 0x4000, and a character of kind 5 tells every councillor
-   (kind 6 / 7) about it with a rank message 0x69 dated 1..4 hours (and 0..49 minutes) ahead. The port's (phase
-   3d.3): every machine runs it in the character pass's region (aishared.h), the payment and the fields applied in
+   (kind 6 / 7) about it with a rank message 0x69 dated 1..4 hours (and 0..49 minutes) ahead. The port's:
+   every machine runs it in the character pass's region (aishared.h), the payment and the fields applied in
    place, the date drawn from the stream; the rank messages go from p's home machine */
 
 int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -3350,7 +3350,7 @@ int ai_DecideSpy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->arg2 = 0;
   return 0x25;
 }
-/* 0x49c700, execute callback 0x25: sends the "spionage" message. The port's (phase 3d.6): every machine runs it in
+/* 0x49c700, execute callback 0x25: sends the "spionage" message. The port's: every machine runs it in
    the character pass's region; the spying (an event) goes from p's home machine */
 
 int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -3406,8 +3406,8 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
   }
   return 0;
 }
-/* 0x49c880, execute callback 0x0c: the character buys the good s1->unk04 from s2->unk04 at its price. The port's
-   (phase 3d.7): every machine runs it in the character pass's region, the purchase applied in place */
+/* 0x49c880, execute callback 0x0c: the character buys the good s1->unk04 from s2->unk04 at its price. The port's:
+   every machine runs it in the character pass's region, the purchase applied in place */
 
 int ai_ExecuteBuyMarketObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind != 2)
@@ -3482,7 +3482,7 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0;
 }
 /* 0x49cb60, execute callback 0x26: pays the rent (s2->kind 0x12, with a message) or takes over the rooms
-   (s2->kind 0xf) of the building s1->unk04. The port's (phase 3d.7): every machine runs it in the character pass's
+   (s2->kind 0xf) of the building s1->unk04. The port's: every machine runs it in the character pass's
    region, its payments and the crimes retired applied in place, its news notices where the told player plays */
 
 int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -3539,7 +3539,7 @@ int ai_DecideUseOffice(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   *o2 = s2;
   return 0x27;
 }
-/* 0x49cdb0, execute callback 0x27. The port's (phase 3d.4): every machine runs it in the character pass's region
+/* 0x49cdb0, execute callback 0x27. The port's: every machine runs it in the character pass's region
    (aishared.h); the privileges' computer branches (lcamt.c, trialwin.c) apply their payments, flags, relations,
    laws and office changes in place, tell by he_Notice and send their events from p's home machine */
 
@@ -4043,7 +4043,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
 }
 /* 0x49dc10, execute callback 0x2e: upgrades ("upgr_arbeiter_unterk", s2->kind 4) or builds
-   ("bau_arbeiter_unterk") the workers' lodging, paid to 0x504a80(1). The port's (phase 3d.5): every machine runs it
+   ("bau_arbeiter_unterk") the workers' lodging, paid to 0x504a80(1). The port's: every machine runs it
    in the character pass's region; either group (the treasury's payment with the upgrade errand or with the town's
    construction) goes whole from the mayor's home machine */
 
@@ -4217,8 +4217,8 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->arg = 1;
   return 0x31;
 }
-/* 0x49e230, execute callback 0x31: upgrades the town hall ("upgr_rathaus"), paid to 0x504a80(1). The port's (phase
-   3d.5): every machine runs it in the character pass's region, the group goes whole from the mayor's home machine */
+/* 0x49e230, execute callback 0x31: upgrades the town hall ("upgr_rathaus"), paid to 0x504a80(1). The port's:
+   every machine runs it in the character pass's region, the group goes whole from the mayor's home machine */
 
 int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG m;
@@ -4343,7 +4343,7 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->arg2 = 0;
   return 0x3c;
 }
-/* 0x49e680, execute callback 0x3c: upgrades ("upgr_kerker"), paid to 0x504a80(1). The port's (phase 3d.5): every
+/* 0x49e680, execute callback 0x3c: upgrades ("upgr_kerker"), paid to 0x504a80(1). The port's: every
    machine runs it in the character pass's region, the group goes whole from the mayor's home machine */
 
 int ai_ExecuteMayorPrison(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -4479,8 +4479,8 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49ea90, execute callback of "Baumeister" (0x2f): upgrades the well ("upgr_brunnen", s2->kind 4: pays 0.3
    of the new type's value, sends the upgrade message 0x1e) or builds it ("bau_brunnen"), paid from the seat
-   object of player 1; then doubles weight s1->arg2 (1..3) of the action's second weight set. The port's (phase
-   3d.5): every machine runs it in the character pass's region; either group (the treasury's payment with the upgrade
+   object of player 1; then doubles weight s1->arg2 (1..3) of the action's second weight set. The port's:
+   every machine runs it in the character pass's region; either group (the treasury's payment with the upgrade
    errand or with the town's construction) goes whole from the builder's home machine */
 
 int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -4587,7 +4587,7 @@ int ai_DecideDarkCorner(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49ee20, execute callback of "Dunkle Ecke" (0x32): s1 kind 4 with s2 kind 1 runs the message 0x74 on that
    building (ai_ExecMessage74); s1 kind 0x13 with s2 kind 4 sets bit 0x2000000 of field 0x1cc and buys the dark
-   corner (ai_ExecBuyDunkleEcke); s1 kind 0 only sets that bit. The port's (phase 3d.6): every machine runs it in
+   corner (ai_ExecBuyDunkleEcke); s1 kind 0 only sets that bit. The port's: every machine runs it in
    the character pass's region, the flag and the purchase applied in place, the robbery's event from p's home */
 
 int ai_ExecuteDarkCorner(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -4737,8 +4737,8 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x33;
 }
 /* 0x49f370, execute callback 0x33: the AI credit ("AI Kredit"): message 0x23 from the lender's building s1->unk04
-   to the owner of s1->unk08, the offer s2 (0x14) attached; the money is paid; always returns 0. The port's (phase
-   3d.5): every machine runs it in the character pass's region; the group (the money, the credit event and the
+   to the owner of s1->unk08, the offer s2 (0x14) attached; the money is paid; always returns 0. The port's:
+   every machine runs it in the character pass's region; the group (the money, the credit event and the
    building's budget) goes whole from p's home machine */
 
 int ai_ExecuteTakeCredit(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -4875,7 +4875,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x49f7f0, execute callback of "Change Profession" (0x34): builds the building ai_DecideChangeProfession
    chose, marks the character AI_CHF_BUILT, makes the chosen title class (s1->arg2) its job and books the
-   money delta 8. The port's (phase 3d.3): every machine runs it in the character pass's region (aishared.h), the
+   money delta 8. The port's: every machine runs it in the character pass's region (aishared.h), the
    flag, the job and the money applied in place; the construction goes from p's home machine */
 
 int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -5000,7 +5000,7 @@ noop:
   return 0x35;
 }
 /* 0x49fb80, execute callback of "Stammtisch" (0x35): sends the 'join' / 'leav' request ai_DecideStammtisch chose
-   (cm_SendTableRequest) and marks the character AI_CHF_STAMMTISCH ('noop' only marks it). The port's (phase 3d.7):
+   (cm_SendTableRequest) and marks the character AI_CHF_STAMMTISCH ('noop' only marks it). The port's:
    every machine runs it in the character pass's region, the group (the request and the flag) checked and applied in
    place; the request's news come from its handler on every machine (cm.c cm_ExTableRequest) */
 
@@ -5131,7 +5131,7 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0;
 }
 /* 0x4a0040, execute callback 0x36: hands the request (3, s1->unk04, s1->unk10) of s1 (kind 0x15) to 0x4e9660. The
-   port's (phase 3d.4): every machine runs it in the character pass's region (aishared.h), so in place */
+   port's: every machine runs it in the character pass's region (aishared.h), so in place */
 
 int ai_ExecutePriceManipulation(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
@@ -5185,7 +5185,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x37;
 }
 /* 0x4a01f0, execute callback 0x37: hands the request (2, s1->unk04, s1->unk10) of s1 (kind 4) to 0x4e9a00. The
-   port's (phase 3d.4): as ai_ExecutePriceManipulation */
+   port's: as ai_ExecutePriceManipulation */
 
 int ai_ExecuteGuildRiot(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
@@ -5428,7 +5428,7 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x38;
 }
 /* 0x4a0940, execute callback 0x38: hands the request (s1->unk10, s1->unk04, 0) of s1 (kind 7 / 0x16) to
-   0x4e9ce0. The port's (phase 3d.4): as ai_ExecutePriceManipulation */
+   0x4e9ce0. The port's: as ai_ExecutePriceManipulation */
 
 int ai_ExecuteGuildLevel3(AICHAR *p, AIARG *s1, AIARG *s2) {
   G8REQ r;
@@ -5610,7 +5610,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 }
 /* 0x4a0e60, execute callback 0x39: pays the credit (s1 kind 1, s2 kind 0x12) into the treasury s1->unk04, or
    upgrades the guild hall ("upgr_ai_zunfthaus", s1 kind 4, s2 kind 1) for 30 % of the price of type s1->unk04. The
-   port's (phase 3d.5): every machine runs it in the character pass's region; the credit's payment is applied in
+   port's: every machine runs it in the character pass's region; the credit's payment is applied in
    place, the upgrade's group (the payment and the errand) goes whole from p's home machine */
 
 int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -5750,7 +5750,7 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x3a;
 }
 /* 0x4a1360, execute callback 0x3a: message 0x5e to the child s1->unk04 (kind 7): the building class s2->unk04
-   (kind 0x17) and the price s2->unk10. The port's (phase 3d.3): every machine runs it in the character pass's region
+   (kind 0x17) and the price s2->unk10. The port's: every machine runs it in the character pass's region
    (aishared.h); the apprenticeship goes from p's home machine */
 
 int ai_ExecuteApprenticeship(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -5841,7 +5841,7 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
    kind 0xe, paid by p) to the child s1 (kind 7, its netId) and sets flag 0x10000 of the child's field 0x1c8 (the
    decide callback skips a child that has it). The port's: fixes the original's lookup of the netId 0 (0x4a1665:
    push 0; call gm_FindChar), which no character has, so a computer's child never studied; it is the child, as the
-   players' window (trialwin.c ai_UniversityWindow) sends it. The port's (phase 3d.3): every machine runs it in the
+   players' window (trialwin.c ai_UniversityWindow) sends it. The port's: every machine runs it in the
    character pass's region (aishared.h), the flag applied in place; the study goes from p's home machine */
 
 int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {

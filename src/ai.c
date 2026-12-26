@@ -32,7 +32,7 @@ typedef unsigned int SOCKET;
 #include "menu.h"  /* gm_AddTime, gm_MinutesBetween, gm_PlayerRecord, cm_SendRelations, txt_Format .. */
 #include "f3snd.h" /* ai_PlayerBuilding, ai_MarketBuilding, ai_FallbackBuilding, util_RandomF */
 #include "mem.h"
-#include "aishared.h" /* the port's shared region of the choice (phase 3c) */
+#include "aishared.h" /* the port's shared region of the choice */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -304,7 +304,7 @@ AICHAR *ai_FindPartner(AICHAR *c) {
    partner logic run. The port's (docs/lockstep.md, the shared region): the hire, the partner search and the choice of
    the action run on every machine in the character pass's shared region (aishared.h), their sends applied in place;
    the original ran them on the machine its master gate (0x47dd90) names. Carrying the action out follows in the
-   region (phase 3d); what of it is an event's goes from the character's home machine (cm_HomeBegin) */
+   region; what of it is an event's goes from the character's home machine (cm_HomeBegin) */
 
 void ai_MasterUpdate(AICHAR *c) {
   AIBLD *b;

@@ -27,7 +27,7 @@ const assets_c = if (builtin.os.tag == .windows) @import("assets_c.zig") else st
 /// The simulation's random generator, and simrng_c.zig its simrng_* for the C half (include/simrng.h).
 pub const simrng = @import("simrng.zig");
 const simrng_c = @import("simrng_c.zig");
-/// The rules of phase 3's tools, the AI on every machine (the home's remap, the sends' classes in a shared region),
+/// The rules of the AI on every machine (the home's remap, the sends' classes in a shared region),
 /// and aishared_c.zig their exports for the C half (include/aishared.h).
 pub const aishared = @import("aishared.zig");
 const aishared_c = @import("aishared_c.zig");

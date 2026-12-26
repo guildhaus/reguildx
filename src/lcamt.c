@@ -4858,7 +4858,7 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
    (text 0x1d02 + a random pick by the gain); the close button tells 0x1cfa and posts the event. Returns 2. The
    port's: the rounds, the due time and the paid round (pairDrawn 0) go in the message only, the slot in the record
    (he_RunCourtship waits on it); the original wrote them into the record first. A computer's ask runs on every
-   machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region): its courtship goes from its
+   machine (aip.c ai_CheckVisitAction in the character pass's region): its courtship goes from its
    home machine (cm_SendFromHome) */
 
 int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
@@ -5921,7 +5921,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
    lists them, "%i (%i) %s"; none: the text 0x1d50). A clicked row, the player paying 2 (sv_CheckMoney): a
    culprit with powerFlags 0x200 gives the text 0x1d52, fewer than 3 open evidences the text 0x1d51, else the
    blackmail window ai_BlackmailWindow (closing this one once it sent) and the result 0x92; else 0x20. The AI's ask
-   runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region): its blackmail
+   runs on every machine (aip.c ai_CheckVisitAction in the character pass's region): its blackmail
    goes from me's home machine (cm_SendFromHome), the relations are applied in place */
 
 int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
@@ -6120,7 +6120,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
    as ai_BlackmailContactWindow sends it (not waited for), me pays 2: 0x10. A player picks the victim in the amount
    menu (mode 0x400, kind 6, the gypsy filter, the caption 0x1d66) with the letter window ai_BlackmailContactWindow
    as its pick callback: 0x81 when the picked character is marked (powerFlags 0x400) afterwards, else 2. The AI's
-   ask runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region): its letter
+   ask runs on every machine (aip.c ai_CheckVisitAction in the character pass's region): its letter
    goes from me's home machine (cm_SendFromHome), the payment is applied in place */
 
 int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
@@ -6225,7 +6225,7 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
    m. Of another kind than 6 / 7 (the AI): no character m->target: 0x60; else me pays 2 and sends the message 0x4b
    to it as ai_IntimidateWindow does: 0x10. A player picks the victim in the amount menu (mode 0x400, kind 6, the
    gypsy filter, the caption 0x1d61) with ai_IntimidateWindow as its pick callback: 1 when one was picked, else 0.
-   The AI's ask runs on every machine since phase 3d.2 (aip.c ai_CheckVisitAction in the character pass's region):
+   The AI's ask runs on every machine (aip.c ai_CheckVisitAction in the character pass's region):
    the payment is applied in place, the message goes from me's home machine (cm_SendFromHome) */
 
 int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
@@ -6690,7 +6690,7 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
    names (0x1db8, then 0x1db9 per spy, or 0x1dba when there were none); either button or a right click close it,
    then 2. The port's: the ended event's end and spyingUntil go in its message only; the original wrote them into
    the record first, so that a machine owning the spy's event (opts 2) could run a round of it before the message.
-   The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), the payment applied in place; the spies' ends and messages go from me's home machine */
 
 int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
@@ -6902,7 +6902,7 @@ int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
    has less than 4, one is unknown or its goods are worth less than the price. A player (kind 6) picks them in two
    amount menus (texts 0x1dcf, 0x1dd0; none: 0), then the window (0x1dd1: the 4, the price, the two) whose first
    button, when the player has the 4 (sv_CheckMoney) and the price (sv_CheckGoodAmount), does it and tells 0x1dd2;
-   either button or a right click close it. Returns 1 once it was done, else 0. The port's (phase 3d.4): every
+   either button or a right click close it. Returns 1 once it was done, else 0. The port's: every
    machine runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), its draws from the
    region's stream, its sends in place, its news by he_Notice */
 
@@ -7029,8 +7029,8 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
    "_NACHRICHTEN_HS_20"). The AI (not kind 6) names it in m->target: 0x10, 0x20 without the 2 or with the power used,
    0x60 for an unknown character. A player who used it gets the text 0x1ce0 and 0x81; else the amount menu (0x1dd7; none:
    2), then the window (0x1dd8) whose first button, when the player has the 2 (sv_CheckMoney), does it, waits for the
-   field message, tells 0x1dd9 and returns 0x81; the second button or a right click close it with 2. The port's
-   (phase 3d.4): as ai_HatredWindow's */
+   field message, tells 0x1dd9 and returns 0x81; the second button or a right click close it with 2. The port's:
+   as ai_HatredWindow's */
 
 int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   int ret;
@@ -7125,7 +7125,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
    unknown. A player who used the power gets 0x1ce0 and 0x81; else the map pick of a building (0x1ddc; none or no
    owner: 0), the window (0x1ddd: the 5, the owner, the building) whose first button, when the player has the 5
    (sv_CheckMoney), does it for a kind 0 worker in that building from a random start (none: only the payment) and
-   tells 0x1dde: 0x81; the second button or a right click close it with 0. The port's (phase 3d.4): every machine
+   tells 0x1dde: 0x81; the second button or a right click close it with 0. The port's: every machine
    runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), the payment and the flag
    applied in place, the news by he_Notice; the estate and the death go from me's home machine */
 
@@ -7265,7 +7265,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
    names them in m->target / m->target2: 0x10, or 0x20 when it has less than 3, 0x60 when one is unknown. A player
    (kind 6) picks them in two amount menus (texts 0x1de4, 0x1de5; none: 0), then the window (0x1de6: the 3, the two)
    whose first button, when the player has the 3 (sv_CheckMoney), does it and tells 0x1de7; either button or a right
-   click close it. Returns 1 once it was done, else 0. The port's (phase 3d.4): as ai_HatredWindow's */
+   click close it. Returns 1 once it was done, else 0. The port's: as ai_HatredWindow's */
 
 int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
   int done;
@@ -7466,7 +7466,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
    (gv_RetireCrimesOf). The AI (not kind 6) names the number in m->amount: 0, or 0x60 when it is outside 1 .. 9 or
    above its money. A player (kind 6) sets it on the window's slider (0x1dea) whose first button, when the player has
    the money (sv_CheckMoney), does it and tells 0x1deb (the number retired); either button or a right click close
-   it. Returns 1 once it was done, else 0. The port's (phase 3d.4): every machine runs the AI's branch in the
+   it. Returns 1 once it was done, else 0. The port's: every machine runs the AI's branch in the
    character pass's region (amr_b.c ai_ExecuteUseOffice), the crimes retired and the payment in place, the void
    evidence told by he_Notice */
 
@@ -7722,7 +7722,7 @@ void ai_Miracle(AICHAR *me, int which,
    Kind 6: the window "privillegien\wunder", 0x476f80 / 0x475600 / 0x475f70 with the caption 0x515960
    (0x1df6, 4); click 0 (0x520f90 (4)) pays 0x4c5f60 (-4) and runs ai_Miracle (0x42ec00 (6) & 0xffff), return 1;
    click 1 sets 0x6f22a0; the pump 0x5309a0 (this, 0x657c7) and the end 0x4758f0. The second argument m is not
-   read. The port's (phase 3d.4): every machine runs the AI's branch in the character pass's region (amr_b.c
+   read. The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), the miracle's draws from the region's stream, its sends in place, its news by he_Notice */
 
 int ai_MiracleWindow(void *chp, ORDMSG *m) {

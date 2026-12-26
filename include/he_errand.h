@@ -2,10 +2,10 @@
 
    The work orders a master gives his business (production, mining, deposits, harvest, herbs, animals, the master's
    own production at a graveyard or gypsy camp), its repairs and transports' watch, grave care, training, renovation,
-   upgrades, the storage slots and the hire, and since step 3c the master exam and the graveyard owner's decay and
-   plunder, were events of one machine (a message's flag 1, cm.c cm_MakeLongMessageEvent): the issuer's, which the AI
-   reads them back on. They are now made on every machine, a human's as a computer's, as a shared event's copies
-   are: the issuer's active, the others passive.
+   upgrades, the storage slots, the hire, the master exam and the graveyard owner's decay and plunder are made on
+   every machine, a human's as a computer's, as a shared event's copies are: the issuer's active, the others passive.
+   The original made them events of one machine (a message's flag 1, cm.c cm_MakeLongMessageEvent): the issuer's,
+   which the AI reads them back on.
 
    The active copy runs as the one machine's event did: its alloc and run handlers, its draws and sends. A passive copy
    runs neither: it follows the active one's posts (cm_SendExSetHE: the clocks, the stage and the tail), which go

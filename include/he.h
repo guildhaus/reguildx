@@ -219,10 +219,10 @@ int he_SumApEvents(int key);
 HEAPEVENT *he_AddApEvent(
     int key, char *name, int income,
     int cost); /* 0x53eec0, registers an AP event, returns it (0 when full) */
-/* the port's: an event's AP event on every machine. The event runs on one machine (its active copy) until phase 4,
-   and main_RundenBeginn sums every character's on every machine (phase 3b): sent (CMSYS_AP_EVENT), and every
+/* the port's: an event's AP event on every machine. The event runs on one machine (its active copy), and
+   main_RundenBeginn sums every character's on every machine: sent (CMSYS_AP_EVENT), and every
    machine, the sender too, registers it when it arrives (he_ApEventArrived, cm.c's handler), at the same point of
-   the message stream; phase 4 makes it every copy's own registration again */
+   the message stream */
 void he_AddApEventShared(int key, const char *name, int income, int cost);
 void he_ApEventArrived(const int *arg);
 int he_SumApEventCosts(int key);

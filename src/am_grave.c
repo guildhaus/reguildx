@@ -245,7 +245,7 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
     m.s.lo = 0x7b4c4a0;
     m.s.hi = 0;
     /* the port's: the human of p's home machine, whose player the original's deciding machine read (ai_PlayerId),
-       as the choice runs on every machine since phase 3c */
+       as the choice runs on every machine */
     ai_PickActionBuilding(ai_HomePlayer(p), 0, m.q, 0, 100.0f, &x);
     if (x == -1)
       return 0;
@@ -346,7 +346,7 @@ int ai_DecideGraveyardOwner(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   } while (n != 0);
   return 0;
 }
-/* 0x490830, the execute callback of "Graveyard Owner". The port's (phase 3d.7): every machine runs it in the
+/* 0x490830, the execute callback of "Graveyard Owner". The port's: every machine runs it in the
    character pass's region; each way's event goes from p's home machine */
 
 int ai_ExecGraveyardOwner(AICHAR *p, AIARG *s1, AIARG *s2) {
@@ -449,7 +449,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   return 0x3e;
 }
 /* 0x490b90, the execute callback of "Handle Grave": reserves the grave ai_DecideHandleGrave picked (kind 4), or moves
-   the grave with its second entry (kind 5). The port's (phase 3d.7): every machine runs it in the character pass's
+   the grave with its second entry (kind 5). The port's: every machine runs it in the character pass's
    region; the grave order (a class c message, aishared.zig) goes from p's home machine */
 
 int ai_ExecHandleGrave(AICHAR *p, AIARG *s1, AIARG *s2) {

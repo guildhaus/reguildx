@@ -1266,7 +1266,7 @@ typedef struct LSSTATE {
   unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
   unsigned int minuteUnits; /* single player's place in the minute (netrec_MinuteUnits), 0 in a network game */
-  /* appended (phase 3's tools, aishared.h): the AI's streams and each player index's human */
+  /* appended (aishared.h): the AI's streams and each player index's human */
   struct {
     unsigned long long state, inc;
     unsigned int draws, seeded;

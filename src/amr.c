@@ -1358,7 +1358,7 @@ int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2) {
   /* the port's: the records cleared whole, where the original cleared kind: with no sub-action decided the caller
      got the stack's bytes back. The decides (amr_b.c, am.c, am_grave.c) clear their own records at the
      declaration, where the original set only the fields they ask by; both reach arg1 / arg2, which every machine
-     computes since phase 3c */
+     computes */
   memset(&b1s1, 0, sizeof(b1s1));
   memset(&b2s1, 0, sizeof(b2s1));
   memset(&b1s2, 0, sizeof(b1s2));

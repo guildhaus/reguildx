@@ -5921,7 +5921,7 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
    building m->table.bldId: 'join' seats the character m->table.charId in the first free seat (not twice), 'leav'
    frees its seat, 'cler' frees it everywhere (refused while the building's owner is another living character not of
    kind 0xf); the inn meeting script he_StammtischCommand hears of it when s is given (the port's: on every machine,
-   its news notices, as a computer's request is applied in place on every machine since phase 3d.7). s->state is 2
+   its news notices, as a computer's request is applied in place on every machine). s->state is 2
    (refused) unless the request is carried out; returns 1 when refused, 0 when done */
 
 int cm_ExTableRequest(G17MSG *m, G17STAT *s) {

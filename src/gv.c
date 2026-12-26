@@ -805,7 +805,7 @@ found:
   return 1;
 }
 
-/* the port's (phase 3d.7): a ball (message 0x67, class c in aishared.zig) goes from the firing character's home
+/* the port's: a ball (message 0x67, class c in aishared.zig) goes from the firing character's home
    machine: a computer's shot is decided on every machine in the character pass's region (aicannon.c ai_FireCannon),
    a player's in his window (svcannon.c) on his own machine, as the original's */
 static int gv_SendShotFromHome(const AICHAR *ch, GVSHOTMSG *m) {

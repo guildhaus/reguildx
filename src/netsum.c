@@ -281,7 +281,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "v190", c->v190);
   ns_Int(r, "money", c->money);
   /* the sums of its AP events (he_ApEvents, whose slots differ between machines), which main_RundenBeginn adds to
-     `money` on every machine since phase 3b */
+     `money` on every machine */
   ns_Int(r, "apIncome", ns_ApIncome[c - ai_Chars]);
   ns_Int(r, "apCost", ns_ApCost[c - ai_Chars]);
   ns_Int(r, "spent198", c->spent198);
@@ -305,8 +305,8 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Str(r, "ownName", c->ownName, sizeof(c->ownName));
   ns_Int(r, "partner", c->partner);
   ns_Uint(r, "mask", c->mask);
-  /* the needs' pick (ai_GrowNeeds, every machine) and the AI's choice and partner search, every machine's since
-     phase 3c (ai.c ai_MasterUpdate) */
+  /* the needs' pick (ai_GrowNeeds, every machine) and the AI's choice and partner search, every machine's (ai.c
+     ai_MasterUpdate) */
   ns_Uint(r, "sel", c->sel);
   ns_Uint(r, "prev", c->prev);
   ns_Uint(r, "act", c->act);
@@ -317,7 +317,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "b216", c->b216);
   ns_Uint(r, "b217", c->b217);
   /* its relations to every character and their memory (cm.c cm_ExRelations: a message, applied in place by the AI's
-     shared parts since phase 3c, its social actions' since 3d.2), hashed by row */
+     shared parts and its social actions), hashed by row */
   ns_Hex(r, "relations", ns_Fnv32(f3gmt_Relations_tbl[c - ai_Chars], sizeof(f3gmt_Relations_tbl[0])));
   ns_Hex(r, "relationMem", ns_Fnv32(ai_RelationMem_arr[c - ai_Chars], sizeof(ai_RelationMem_arr[0])));
   /* local: the raw kind, the scene party */
@@ -455,7 +455,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   ns_Int(r, "workSet.target", b->workSet.target);
   ns_PutList(r, "objFirst", "objCount", "objAmount", "objBroken", &ns_BldObjs[b - ai_lpBuildings]);
   /* the work budget, which the round change spreads over the buildings after the renovations, every machine every
-     character's since phase 3b (main.c main_EndRound) */
+     character's (main.c main_EndRound) */
   ns_Int(r, "budget", b->budget);
   ns_Setting(r, b);
   /* local: the panel's room and production scroll position, the chimney smoke effect */
@@ -598,8 +598,8 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "hstKeyFirst", hst_KeyFirst);
   ns_Int(r, "hstKeyLast", hst_KeyLast);
   ns_Int(r, "hstKeyNext", hst_KeyNext);
-  /* the laws (gv_Decisions' current values: cm.c's message 0x46, applied in place by the office privileges since
-     phase 3d.4), the crime records and the evidence pairs (cm.c's messages, the crimes retired in place since 3d.4) */
+  /* the laws (gv_Decisions' current values: cm.c's message 0x46, applied in place by the office privileges), the
+     crime records and the evidence pairs (cm.c's messages, the crimes retired in place) */
   for (k = 0; k < GV_DECISIONS; k++) {
     AIDEC rec;
 
@@ -609,7 +609,7 @@ static void ns_GlobRow(NSROW *r) {
   ns_Hex(r, "crimes", ns_Fnv32(ai_Crimes, sizeof(ai_Crimes)));
   ns_Hex(r, "evidence", ns_EvidenceSet());
   /* the computers' cannon shot, aimed by the choice (aicannon.c ai_AimCannon) and fired by the execute, both on every
-     machine since phase 3d.7 */
+     machine */
   ns_Hex(r, "cannonShot", ns_Fnv32(&ai_CannonShot, sizeof(ai_CannonShot)));
   /* what the crime masters read on every machine besides their buildings and people: the crime grid (ord.c's counts
      at the round's start, the crimes' messages) */
