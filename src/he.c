@@ -1518,7 +1518,8 @@ static AIJOB *he_NextSharedDue(int after, int below) {
 /* the port's: the shared kinds' records on every machine, in the events' region. The original's pass went by the
    records' slots, which differ between machines; the ids do not. A record made during the pass runs from the next
    minute on, as one made into a slot the pass had passed did; a handler may free any record, its own too, as the
-   next one is looked up afresh */
+   next one is looked up afresh. A record waits for no send slot (exSlot): its sends applied in place, and the slot
+   number it kept is each machine's, whose send ring may by now have lent it to a send of its own still on the way */
 static void he_RunSharedEvents(void) {
   int below = ai_EventId, after = -1;
   AISHARED region;
@@ -1529,6 +1530,7 @@ static void he_RunSharedEvents(void) {
     after = e->id;
     ai_CountEventRun(e->kind, 1);
     he_RecheckEventPerson(e);
+    e->exSlot = -1;
     he_aRunHandlers[(unsigned char)e->kind](e);
   }
   ai_SharedEnd(region);

@@ -384,6 +384,10 @@ records are one state on every machine:
   `cm_SendEvent`). A record made in place gives its slot the record (`cm_KeepValue`). In the events' region such a
   message of a kind that is not shared goes from the home of the character it names (the message's `to`, the
   record's `chr`, the leaver; none: the first index still playing), outside a group (cm.c `cm_SendEventFromHome`).
+- **No send slot to wait for.** A record's run starts with its send slot cleared (`exSlot` -1, he.c
+  `he_RunSharedEvents`): its sends applied in place, and the slot number it kept is each machine's own, which that
+  machine's send ring lends again to a later send (every in-place send takes a number too) that may still be on its
+  way there. A slot's value is read in the run that made the send.
 - **Checked whole.** Their rows are netsum's table `sevt`, in the total.
 
 A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike (no
@@ -457,8 +461,10 @@ the town's carts 0xa6 (`he_RunPatrolEvent`) from the day master's machine, and e
 - The night watchman draws his calls on every machine; his bell and words are each machine's presentation, played
   where the town is shown and, for the words, the speech switch is on. Each of its waiting runs adds a second to the
   game clock, as the original's did on each machine with its own watchman.
-- The routine and the walks read a body's room (`CHARACTER.group`, `scriptGroup`), which netsum keeps local, as
-  sv.c `sv_IsAtDoor` and the masters do.
+- The routine and the walks read a body's room (`CHARACTER.group`, `scriptGroup`), whether its action queue is
+  empty (`sv_IsAtDoor`) and the town's bodies (`ch_Count`), which netsum keeps local, as the masters do. A body's
+  actions step by the ticks on every machine, so these change with its town position and presence, which are in the
+  total, but for an interior shown on one machine (its fades take time there): there they differ with the position.
 
 **The town's and the history's events**: the day's disaster (f3gm.c `ord_UpdateMessageEvent`, the day master's step
 of the day's turn: the fire 0x4e, the storm 0x50, the plague 0x59) and the yearly history's text commands (hst.c,
