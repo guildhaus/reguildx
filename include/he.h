@@ -141,8 +141,15 @@ extern char he_OptsPathArr
 int he_KindShared(int kind);
 /* the port's: the live record of the event id `id`, 0 none; no search cursor moves (he_FindEvent's do) */
 struct AIJOB *he_EventById(int id);
-/* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them */
+/* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them; an older
+   save's machine copy of a town simulation is dropped, he_RemakeLoadedTownSims makes the town's own */
 void he_ShareLoadedEvents(void);
+/* the port's (docs/lockstep.md, the shared events): the town's one record of each simulation (the accident 0x66,
+   the disease 0x70, the inn 0x68), made in place on every machine where there is none, its id counted as a
+   message's */
+void he_MakeTownSims(void);
+/* after a load whose save held machine copies of the town simulations (he_ShareLoadedEvents): the town's records */
+void he_RemakeLoadedTownSims(void);
 /* the port's questions (docs/lockstep.md, the questions): a shared kind whose record asks its character, a human, in
    a window of the event bar. The record waits in the stage HE_QUESTION_ASKING until its end; the window opens only
    on the machine where the asked character plays, and its click is the player command event_answer

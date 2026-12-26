@@ -1460,6 +1460,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     LS_LOADFAIL
   ls_ReadGameTicks(h);
   ls_ReadGameState(h);
+  /* after the streams: the records' alloc handlers run in the events' region */
+  he_RemakeLoadedTownSims();
   vfs_fclose(h);
   sv_RefreshBanners();
   init_PrepareTownScene();

@@ -7896,7 +7896,9 @@ void he_AllocDiePlayer(AIJOB *ev) {
    his figure's follow script (0x4284a0 / 0x429e90) and moves him out of his group; stage 1 waits until that script
    is gone; stage 2 clears his health, his building and his scene record, lays the figure down (0x405610, 0x40b2f0
    (obj, 0x36, 1): the animation name "bewegung/zu_boden_sinken" at +0xf0) and runs again an hour later; stage 3
-   informs the owner 0x4c4e00 (netId, 1) when the event option 2 is set; then the record is freed */
+   informs the owner 0x4c4e00 (netId, 1) when the event option 2 is set; then the record is freed. The port's: a
+   shared kind (he.h he_KindShared), one record run in the events' region on every machine. Its stage 1 waits one run,
+   not for the script, which is each machine's display (docs/lockstep.md, the scripts), and stage 3 kills in place */
 
 void he_RunDiePlayer(AIJOB *ev) {
   AICHAR *p, *q;
@@ -7917,8 +7919,6 @@ void he_RunDiePlayer(AIJOB *ev) {
   case 1:
     q = gm_FindChar(ev->ownerCh);
     if (q != 0) {
-      if (q->scene != 0 && q->scene->scriptId != -1)
-        return;
       ev->stage++;
       return;
     }
@@ -7942,7 +7942,7 @@ void he_RunDiePlayer(AIJOB *ev) {
     break;
   case 3:
     q = gm_FindChar(ev->ownerCh);
-    if (q != 0 && he_IsActive(ev))
+    if (q != 0)
       cm_SendKillCharacter(q->netId, 1);
     break;
   case -2:
@@ -7980,6 +7980,16 @@ void he_AllocKillPlayer(AIJOB *ev) {
   x->killParty = -1;
   ev->exSlot = -1;
 }
+/* the port's: he_RunKillPlayer's inheritance of dead by heir and dead's kill, from dead's home. gm_InheritEstate
+   reads the local player (the heir of stage 5, the class 2 buildings' owner); the grave order it sends names dead,
+   whom a kill applied before it could have removed */
+static void he_KillInherited(AICHAR *dead, AICHAR *heir) {
+  int home = cm_HomeBegin(dead);
+
+  gm_InheritEstate(dead, heir);
+  cm_SendKillCharacter(dead->netId, gm_MayRemoveChar(dead));
+  cm_HomeEnd(home);
+}
 /* 0x565db0, the run handler of the kill-player event 0x72 (AIJOB.kill*; alloc handler he_AllocKillPlayer): stages -1 / -2 and
    a character gone free the record; while the character is in a scene party (partyId, not in stage 6) the next run
    is 5 minutes ahead. Stage 0: no scene character: a posted event (opts 2) goes to stage 3, else freed; its script is
@@ -7991,7 +8001,13 @@ void he_AllocKillPlayer(AIJOB *ev) {
    (ai_FindSuccessor; none: stage 5) inherits (gm_InheritEstate) and, for kinds 5 / 6 / 7, a lower b00d is raised
    to the dead one's; the character is killed (cm_SendKillCharacter), the record freed. Stage 5: the player's
    character inherits. Stage 6 polls the party's slot (2: stage 4, else party = its value, stage 7 in two hours).
-   Stage 7: a living character frees the record; a party gone: stage 4, else two hours more */
+   Stage 7: a living character frees the record; a party gone: stage 4, else two hours more.
+   The port's: a shared kind (he.h he_KindShared), one record run in the events' region on every machine. Where the
+   original's passive copy freed itself in stage 0 for a character without a scene body, the one record goes on to
+   stage 3 as the active copy did. Stage 1 waits one run, not for the script, which is each machine's display
+   (docs/lockstep.md, the scripts). The news is a notice; the party is made in place, its id kept (the send slot is
+   each machine's own); the inheritance, which reads the local player, and the kill after it go from the dead one's
+   home (cm.h cm_HomeBegin), in the original's order */
 void he_RunKillPlayer(AIJOB *ev) {
   AIJOB *x = ev;
   AICHAR *p, *h;
@@ -8019,28 +8035,20 @@ void he_RunKillPlayer(AIJOB *ev) {
   switch (ev->stage) {
   case 0:
     if (p->scene == 0) {
-      if (!he_IsActive(ev)) {
-        he_FreeEvent(ev);
-        return;
-      }
       ev->stage = 3;
       return;
     }
     if (p->scene->scriptId != -1)
       evt_Stop(evt_FindById(p->scene->scriptId));
     sv_MoveToGroup(0, 0, p->id, 0);
-    if (he_IsActive(ev) && (q = p->bld) != 0 &&
-        AICHAR_IS_HUMAN(ai_Chars[q->owner].kind)) {
+    if ((q = p->bld) != 0 && AICHAR_IS_HUMAN(ai_Chars[q->owner].kind)) {
       txt_Format(text, TXT_NEV_EMPLOYEE_DIES, p->id, q);
-      he_MessageBoxQuickjump(ai_Chars[p->bld->owner].netId, p->bld->id, text, 0,
-                             0x60a, p->bld->id, -1, "", "");
+      he_NoticeQuickjump(ai_Chars[p->bld->owner].netId, p->bld->id, text, 0, 0x60a, p->bld->id, -1, "", "");
     }
     p->bld = 0;
     ev->stage++;
     return;
   case 1:
-    if (p->scene != 0 && p->scene->scriptId != -1)
-      return;
     ev->stage++;
     return;
   case 2:
@@ -8072,7 +8080,9 @@ void he_RunKillPlayer(AIJOB *ev) {
     m.used = 1;
     m.host = id;
     m.members[0] = id;
-    x->killSlot = cm_SendNewParty(&m);
+    r = cm_SendNewParty(&m);
+    if (cm_GetSlotState(r) == CM_SLOT_DONE)
+      x->killParty = ((G28REC *)cm_GetSlotValue(r))->id; /* the slot's value: the new party */
     gm_AddTime(&ev->end, 0, 1, 0);
     ev->stage = 6;
     return;
@@ -8082,32 +8092,24 @@ void he_RunKillPlayer(AIJOB *ev) {
       ev->stage = 5;
       return;
     }
-    gm_InheritEstate(p, h);
     if ((p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER || p->kind == AICHAR_COMPUTER) && p->level > h->level) {
       cm_BeginFieldBlock(h, h->netId);
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &p->level);
       cm_SendFieldDeltas();
     }
-    cm_SendKillCharacter(p->netId, gm_MayRemoveChar(p));
+    he_KillInherited(p, h);
     he_FreeEvent(ev);
     return;
   case 5:
-    gm_InheritEstate(p, ai_PlayerChar);
-    cm_SendKillCharacter(p->netId, gm_MayRemoveChar(p));
+    he_KillInherited(p, ai_PlayerChar);
     he_FreeEvent(ev);
     return;
   case 6:
-    r = cm_GetSlotState(x->killSlot);
-    if (r == CM_SLOT_PENDING)
-      return;
-    if (r == CM_SLOT_REFUSED) {
-      ev->end = ai_Time_rec;
+    ev->end = ai_Time_rec;
+    if (x->killParty == -1) {
       ev->stage = 4;
       return;
     }
-    ev->end = ai_Time_rec;
-    x->killParty = ((G28REC *)cm_GetSlotValue(x->killSlot))
-                       ->id; /* the slot's value: the new party */
     gm_AddTime(&ev->end, 2, 0, 0);
     ev->stage = 7;
     return;

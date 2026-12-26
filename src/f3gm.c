@@ -2291,20 +2291,13 @@ void gm_DailyCharacters(void) {
   gm_PopulationStep();
   gm_NetMsgCount = 0;
 }
-/* the port's (docs/lockstep.md, the AI): gm_AddHealth's death (message 0x72, an event) goes from the dying
-   character's home machine when the AI's shared region runs it on every machine (a computer's use of a good,
-   usegood.c); elsewhere from the machine that runs the caller, as the original's */
+/* the port's (docs/lockstep.md, the shared events): the death 0x72 is a shared kind, so where a shared region runs
+   gm_AddHealth on every machine (a computer's use of a good, usegood.c; the town's simulations) its record is made
+   in place; elsewhere it goes from the machine that runs the caller, as the original's */
 static void gm_SendDeathOf(AICHAR *c) {
   AIMSG m;
-  int home;
 
-  if (!ai_InShared()) {
-    GM_SENDDEATH(m, c);
-    return;
-  }
-  home = cm_HomeBegin(c);
   GM_SENDDEATH(m, c);
-  cm_HomeEnd(home);
 }
 /* 0x4fca40, changes the life of the character id by d and returns the new life value (-1 for a free slot, a
    kind 10 character or a dead one; 0 when the change kills it: health 0 and the death message 0x72). A raised

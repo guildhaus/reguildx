@@ -106,7 +106,6 @@ int he_RegisterEventTypeA2();
 #include "ls.h"
 #include "f3init.h"
 #include "he_errand.h" /* the crime masters' crews on every machine */
-#include "aishared.h" /* the simulations' homes */
 #include "d2.h"
 #include "d3_anim.h"
 #include "d3_engine.h"
@@ -4548,9 +4547,9 @@ void he_AllocSim(AIJOB *e) {
 }
 
 /* 0x54c510, the test of a character for the accident simulation: alive (id not 0xffff, health not 0), kind 0, with
-   a building whose id is the building of its model record (the one it was sent to): then whether this machine runs
-   it. The original's gate 0x47e840 took the owner's netId share; the port's takes its home (aishared.h), which
-   falls to a machine still playing */
+   a building whose id is the building of its model record (the one it was sent to). The original then asked its
+   gate 0x47e840 (the owner's netId share) whether this machine's copy of the simulation runs it; the port's town
+   simulation runs every character on every machine */
 int he_IsAtWork(AICHAR *rec) {
   AICHAR *c = rec;
   int ok = 1;
@@ -4559,10 +4558,7 @@ int he_IsAtWork(AICHAR *rec) {
     ok = 0;
   if (c->health == 0)
     ok = 0;
-  if (c->kind == AICHAR_WORKER && ok && c->bld != 0 && c->scene != 0 &&
-      c->scene->group == c->bld->id)
-    return ai_IsHome(rec);
-  return 0;
+  return c->kind == AICHAR_WORKER && ok && c->bld != 0 && c->scene != 0 && c->scene->group == c->bld->id;
 }
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -4959,8 +4955,9 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
 
   if (c->id == 0xffff || c->health == 0 || c->kind != AICHAR_WORKER)
     return 0;
-  /* the original's gate 0x47e7f0 (its netId share, or the own player); the port's: its home */
-  if (c->scene == 0 || !ai_IsHome(rec) || AI_IS_HISTORY_CHAR(rec))
+  /* the original's gate 0x47e7f0 (its netId share, or the own player) chose this machine's copy of the simulation;
+     the port's town simulation keeps only the gate's leaving out of the history's characters */
+  if (c->scene == 0 || AI_IS_HISTORY_CHAR(rec))
     return 0;
   for (i = 0; i < 16; i++) {
     b = tab[i].inn;
@@ -5604,9 +5601,10 @@ void he_RunLover(AIJOB *e) {
   e->exSlot = cm_SendExSetHE(-1, e);
 }
 /* 0x54eb80, a Ghidra miss: the figure record test of the street simulation: alive, kind below 10, and (0x47e840 or
-   0x47e7f0 non zero). The port's: its home is this machine (aishared.h), where the original's two gates could pick
-   two machines for one character (a worker by his owner's netId share and by his own, a human by his own machine and
-   his netId share), and each simulated his disease; a worker counts whatever his flags, as 0x47e840 let him */
+   0x47e7f0 non zero). The original's two gates chose this machine's copy of the simulation and could pick two
+   machines for one character (a worker by his owner's netId share and by his own, a human by his own machine and his
+   netId share), each simulating his disease; the port's town simulation runs every character once, keeping only the
+   gates' leaving out of the history's characters (a worker counts whatever his flags, as 0x47e840 let him) */
 
 int he_IsSimCandidate(AICHAR *rec) {
   AICHAR *c = rec;
@@ -5616,8 +5614,6 @@ int he_IsSimCandidate(AICHAR *rec) {
   if (c->health == 0)
     return 0;
   if (c->kind >= AICHAR_FIRST_SPECIAL)
-    return 0;
-  if (!ai_IsHome(rec))
     return 0;
   return c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN || !AI_IS_HISTORY_CHAR(c);
 }
@@ -5629,7 +5625,8 @@ int he_IsSimCandidate(AICHAR *rec) {
    skill 8 * 0.0125 * 20 (0.02 for a home of kind other than 2). gm_CatchDisease draws the disease and its health;
    a worker whose building has an owner is reported (he_CharIllness), else a player figure (kind 6 / 7) healthier
    than that hears the news 0x163c. After all 0x300 the round is over: due the next day at 10:00, else due in 30
-   minutes, the next day at 10:00 once that is 18:00 or later */
+   minutes, the next day at 10:00 once that is 18:00 or later. The port's: the town's one record, run in the events'
+   region (he.h he_KindShared), its news a notice */
 void he_RunDiseaseSim(AIJOB *e) {
   AICHAR *c;
   AIBLD *b;
@@ -5694,7 +5691,7 @@ void he_RunDiseaseSim(AIJOB *e) {
                  AICHAR_IS_HUMAN(ai_Chars[cur].kind)) {
           txt_Format(text, TXT_NEV_SPIELER_KRANK,
                      kind + TXT_NEV_ARBEITER_KRANK_TOD);
-          he_ShowNews(ai_Chars[cur].netId, -1, text, 0, 0x5f7, "");
+          he_Notice(ai_Chars[cur].netId, -1, text, 0, 0x5f7, "");
         }
       }
     }

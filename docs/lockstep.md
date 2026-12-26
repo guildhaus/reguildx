@@ -247,7 +247,9 @@ Rules:
   streams and `ai_HomeChars`. A save without it loads with simrng seeded 0, the streams unseeded and the homes
   taken from the netId share; one whose block ends before a part's stream (`AI_PART_EVENTS`'s) loads with that
   stream unseeded.
-- A load takes the copy marks off the records of the shared event kinds (he.c `he_ShareLoadedEvents`).
+- A load takes the copy marks off the records of the shared event kinds (he.c `he_ShareLoadedEvents`). A town
+  simulation's record that has them is a machine's own copy, which each machine's save held under its own id: the
+  load drops it and, after the streams, makes the town's one (`he_RemakeLoadedTownSims`, the shared events).
 - The save format version stays 0x1005a; the original reads up to the routes and ignores the blocks.
 - The upgrade effect's mark (flags13 0xa0 of an object) lives in f3init.c's table (`init_MarkUpgrade`) while the
   game runs. The save writes it into flags13 as the original did, and a load moves it back out.
@@ -369,8 +371,26 @@ records are one state on every machine:
 A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike (no
 `he_IsActive` gate, no local player, no per-frame run: flag 0x10, or flag 8 but for a question's window). The kinds:
 the delay 0x80 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
-(`he_RunConversion`, its turns of faith field deltas in place), and the questions the feast invitation 0x36 and the
-protection money's question 0x63.
+(`he_RunConversion`, its turns of faith field deltas in place), the questions the feast invitation 0x36 and the
+protection money's question 0x63, the town's simulations and the deaths (below).
+
+**The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
+(`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
+`main_EndRound` makes the missing ones in place on every machine at the weather's point (he.c `he_MakeTownSims`, no
+message; the id counted as a message's), not in the tutorial. Each round of one visits every character once, as each
+machine's copy of the original did for the characters of its machine: the accident and the disease 12 characters
+every 30 minutes from 10:00 to 18:00 in a stride drawn from the events' stream, the inn 0x180 characters at 22:30 and
+22:45. Their candidates (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`) leave out the history's characters.
+What they roll applies in place: the health and ailments, a worker's leave (he.c `he_LeaveJob`), his way home, the
+inn's sales as one group; the boss's and a player's news are notices (`he_WorkerNews`, `he_Notice`). The plague and a
+graveyard's illness, which run on one machine, send theirs.
+
+**The deaths**: a worker's death by accident or illness 0x71 (he_c.c `he_RunDiePlayer`) and a character's death 0x72
+(`he_RunKillPlayer`, sent by `gm_AddHealth` and the daily step; in a region made in place). They lay the body down
+and kill the character in place. A stage that waited for the body's script to end waits one run: the script is each
+machine's display. The death's funeral party is made in place and the record keeps its id; its inheritance
+(f3gmt.c `gm_InheritEstate`, which reads the local player) and the kill after it go from the dead one's home, in the
+original's order, so the grave order reaches every machine before the kill.
 
 **The questions.** A question is a shared kind whose record asks its character, a human, in a window of the event
 bar (flag 8; he.h `HE_QUESTION_ASKING`):
@@ -466,14 +486,12 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   (`ai_SettingView`, `ai_SpreadSettingWeight`) and sends it at its exit as the player command `production_setting`
   (cmd/production_setting.zig), which makes the record on arrival where the building has none. The saves keep the
   chain on every machine alike; the master draws from the seed (`ai_SettingRandom`) on every machine.
-- **The simulations' events** (accident 0x66, disease 0x70, inn 0x68, graveyard workers 0x93) are one-machine
-  events, one on each machine. Each takes the characters whose home it is (he_person.c `he_IsAtWork`,
-  `he_IsSimCandidate`, `he_FindGuestInn`: `ai_IsHome`, the history's characters left out) and the graveyards whose
+- **The graveyard workers' event** 0x93 is a one-machine event, one on each machine. It takes the graveyards whose
   owner's home it is, an unowned one's the first index still playing (he_grave.c `he_GraveyardRunsHere`,
-  `ai_IsFirstHome`). Their draws are that machine's; the accident and illness take a worker from his job by message
-  (he.c `he_LeaveJob`, 0x47), the graveyard workers' event sets the lazing bit of a worker whose job is alike by
-  message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`). A used-up good (lcdom.c `lc_UpdateGoodsReserves`)
-  is sold from its holder's home.
+  `ai_IsFirstHome`). Its draws are that machine's; its illness takes a worker from his job by message (he.c
+  `he_LeaveJob`, 0x47), and it sets the lazing bit of a worker whose job is alike by message (he_grave.c
+  `he_GraveWorkerPose`, `cm_SendSetField`). The town's simulations are shared events (above). A used-up good (lcdom.c
+  `lc_UpdateGoodsReserves`) is sold from its holder's home.
 - **On one machine**: the day master's other tasks (`CM_NET_MASTER`: main.c `main_BeginPlayerRound`'s steps, the
   elections and offices, the round's events and figures); the elections on the council cutscene's host.
 - **AP events**: five events (ransom, pillory, apprenticeship, university, lover) register an AP entry on their

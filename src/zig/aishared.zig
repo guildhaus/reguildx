@@ -49,6 +49,11 @@ pub const shared_kinds = [_]u8{
     0x81, // HE_BEKEHRUNG, the conversion (he_person.c he_RunConversion)
     0x36, // HE_FEST_MSG, the feast invitation, a question (he_person.c he_RunFeastInvitation)
     0x63, // HE_SCHUTZGELD_MSG, the protection money's question (he_person.c he_RunProtectionAsk)
+    0x66, // HE_SIM_UNFALL, the town's accident simulation (he_person.c he_RunAccidentSim)
+    0x70, // HE_SIM_KRANKHEITEN, the town's disease simulation (he_person.c he_RunDiseaseSim)
+    0x68, // HE_SIM_WIRTSHAUS, the town's inn simulation (he_person.c he_RunInnSim)
+    0x71, // HE_DIE_PLAYER, a worker's death by accident or illness (he_c.c he_RunDiePlayer)
+    0x72, // HE_KILL_PLAYER, a character's death (he_c.c he_RunKillPlayer)
 };
 
 const shared_table: [256]bool = blk: {
@@ -215,15 +220,16 @@ test "an event's messages apply in place for a shared kind only" {
     for ([_]frame.Type{ .long_message, .set_he, .change_player_he }) |t| {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x80));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x81));
-        // the accident, the message box
-        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x66));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x66));
+        // the kidnap, the message box
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3c));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place
     try testing.expectEqual(SendClass.event, sendClassOf(.shots, 0x80));
-    try testing.expectEqual(SendClass.in_place, sendClassOf(.new_party, 0x66));
-    try testing.expectEqual(SendClass.in_place, sendClassOf(.money_delta, 0x66));
+    try testing.expectEqual(SendClass.in_place, sendClassOf(.new_party, 0x3c));
+    try testing.expectEqual(SendClass.in_place, sendClassOf(.money_delta, 0x3c));
     try testing.expectEqual(SendClass.session, sendClassOf(.sys, 0x80));
 }
 

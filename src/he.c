@@ -1265,12 +1265,68 @@ AIJOB *he_EventById(int id) {
   return 0;
 }
 
+#define HE_COPY_MARKS (HE_OPT_ONE_MACHINE | HE_OPT_ACTIVE | HE_OPT_PASSIVE)
+
+/* the original's round posted each simulation to its own player (main.c main_EndRound), so a network game held one
+   record per machine, each over the characters of its machine */
+static const unsigned char he_TownSimKinds[] = {HE_SIM_UNFALL, HE_SIM_KRANKHEITEN, HE_SIM_WIRTSHAUS};
+static int he_TownSimsDropped;
+
+static int he_IsTownSim(int kind) {
+  unsigned int k;
+
+  for (k = 0; k < sizeof(he_TownSimKinds); k++)
+    if (he_TownSimKinds[k] == kind)
+      return 1;
+  return 0;
+}
+
 void he_ShareLoadedEvents(void) {
+  AIJOB *e;
   int i;
 
-  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++)
-    if (he_Evts[i].kind != 0 && he_KindShared(he_Evts[i].kind))
-      he_Evts[i].opts &= ~(HE_OPT_ONE_MACHINE | HE_OPT_ACTIVE | HE_OPT_PASSIVE);
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
+    e = &he_Evts[i];
+    if (e->kind == 0 || !he_KindShared(e->kind))
+      continue;
+    /* each machine's save held its own copy under its own id: no two machines could keep alike ones */
+    if (he_IsTownSim(e->kind) && (e->opts & HE_COPY_MARKS) != 0) {
+      he_FreeEvent(e);
+      he_TownSimsDropped = 1;
+      continue;
+    }
+    e->opts &= ~HE_COPY_MARKS;
+  }
+}
+
+/* the town's record of the shared kind `kind`, made in place; one event id counted whether it is made or not, as a
+   message's (cm.c cm_ExLongMessage), so the counter stays alike where one machine's records are full */
+static void he_MakeTownEvent(int kind) {
+  AIMSG msg;
+  int id = ai_EventId;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = (unsigned char)kind;
+  msg.to = -1;
+  msg.fromId = -1;
+  msg.time = ai_Time_rec;
+  he_CreateEvent(&msg);
+  ai_EventId = id + 1;
+}
+
+void he_MakeTownSims(void) {
+  unsigned int k;
+
+  for (k = 0; k < sizeof(he_TownSimKinds); k++)
+    if (he_FindEvent(1, 0, he_TownSimKinds[k]) == 0)
+      he_MakeTownEvent(he_TownSimKinds[k]);
+}
+
+void he_RemakeLoadedTownSims(void) {
+  if (!he_TownSimsDropped)
+    return;
+  he_TownSimsDropped = 0;
+  he_MakeTownSims();
 }
 
 /* the due record of a shared kind with the lowest id above `after` and below `below`, 0 none */
@@ -2593,15 +2649,43 @@ void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
   }
 }
 /* the port's: a worker an accident or illness takes from his job leaves it by the message 0x47 (cm_ExChangePlayerHe),
-   which every machine applies. The simulations that roll them run on one machine (he_person.c, he_grave.c), while the
-   job of a business whose masters run on every machine is alike everywhere (ai.c ai_BuildingMastersShared); the
-   original left it in place on its machine. In a shared region every machine runs the code, and the leave is in
-   place */
+   which every machine applies, where one machine rolls it (the plague, he_person.c; a graveyard's, he_grave.c), as
+   the job of a business whose masters run on every machine is alike everywhere (ai.c ai_BuildingMastersShared); the
+   original left it in place on its machine. The town's simulations run in the events' region on every machine, and
+   there the leave is in place */
 static void he_LeaveJob(AICHAR *c) {
   if (ai_InShared())
     sv_MoveToGroup(0, 0, c->id, 0);
   else
     cm_SendCharClear(c->netId, 0, 0);
+}
+
+/* the port's: the boss's news of an accident or illness at the building bldId. The town's simulations run in the
+   events' region on every machine, so theirs is a notice (seam A); the plague's and a graveyard's run on one machine,
+   which sends it */
+static void he_WorkerNews(int pid, int bldId, char *text, int news, char *text2) {
+  if (ai_InShared())
+    he_NoticeQuickjump(pid, bldId, text, 0, news, bldId, -1, 0, text2);
+  else
+    he_MessageBoxQuickjump(pid, bldId, text, 0, news, bldId, -1, 0, text2);
+}
+
+/* the death message 0x71 of c: to the event ev's character, else the boss. The port's: the town's simulations have
+   no character (he_MakeTownSims) */
+static void he_SendDie(AIJOB *ev, AICHAR *c, AICHAR *boss) {
+  AIMSG m;
+
+  memset(&m, 0, sizeof(m));
+  m.type = HE_DIE_PLAYER;
+  if (ev != 0 && ev->chr != AI_NO_CHAR)
+    m.to = ai_Chars[ev->chr].netId;
+  else
+    m.to = boss->netId;
+  m.fromId = -1;
+  m.time = ai_Time_rec;
+  m.flags = 2;
+  m.arg[0] = c->netId;
+  cm_SendLongMessage(&m);
 }
 
 /* 0x5414a0, the accident of the character c at its workplace bld (the accident simulation he_RunAccidentSim rolls it):
@@ -2613,7 +2697,6 @@ static void he_LeaveJob(AICHAR *c) {
 
 void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
                      float value, int quiet) {
-  AIMSG m;
   char buf[0x800];
   int place, obj;
   float half;
@@ -2622,30 +2705,18 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
     he_LeaveJob(c);
     if (c->scene != 0 && c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
-    memset(&m, 0, sizeof(m));
-    m.type = HE_DIE_PLAYER;
-    if (ev != 0)
-      m.to = ai_Chars[ev->chr].netId;
-    else
-      m.to = boss->netId;
-    m.fromId = -1;
-    m.time = ai_Time_rec;
-    m.flags = 2;
-    m.arg[0] = c->netId;
-    cm_SendLongMessage(&m);
+    he_SendDie(ev, c, boss);
     if (!AICHAR_IS_HUMAN(boss->kind))
       return;
     if (quiet != 0)
       return;
     if (c->kind == AICHAR_UNDEAD) {
       txt_Format(buf, TXT_NEV_GEHILFE_TOT, c->id, bld);
-      he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1,
-                             0, "_NACHRICHTEN_FRIEDHOF_05");
+      he_WorkerNews(boss->netId, bld->id, buf, 0x60a, "_NACHRICHTEN_FRIEDHOF_05");
       return;
     }
     txt_Format(buf, TXT_NEV_ARBEITER_UNFALL_TOD, c->id, bld);
-    he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1, 0,
-                           "_NACHRICHTEN_HS_62");
+    he_WorkerNews(boss->netId, bld->id, buf, 0x60a, "_NACHRICHTEN_HS_62");
     return;
   }
   half = gm_CharacterBaseHealth(c) * 0.5f;
@@ -2662,21 +2733,18 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
     if (!AICHAR_IS_HUMAN(boss->kind))
       return;
     txt_Format(buf, TXT_NEV_ARBEITER_UNFALL_GEHT, c->id, bld);
-    he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1, 0,
-                           "_NACHRICHTEN_HS_61");
+    he_WorkerNews(boss->netId, bld->id, buf, 0x60a, "_NACHRICHTEN_HS_61");
     return;
   }
   if (!AICHAR_IS_HUMAN(boss->kind))
     return;
   if (c->kind == AICHAR_UNDEAD) {
     txt_Format(buf, TXT_NEV_GEHILFE_UNFALL, c->id, bld);
-    he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1, 0,
-                           "_NACHRICHTEN_FRIEDHOF_04");
+    he_WorkerNews(boss->netId, bld->id, buf, 0x60a, "_NACHRICHTEN_FRIEDHOF_04");
     return;
   }
   txt_Format(buf, TXT_NEV_ARBEITER_UNFALL, c->id, bld);
-  he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x60a, bld->id, -1, 0,
-                         "_NACHRICHTEN_HS_61");
+  he_WorkerNews(boss->netId, bld->id, buf, 0x60a, "_NACHRICHTEN_HS_61");
 }
 /* 0x5417d0, the illness of the character c at the workplace bld (the callers roll it: gm_CatchDisease's disease
    and value, the plague): for value <= 0 a playing boss (kind 6 / 7) gets the news 0x1632 and the death message
@@ -2686,7 +2754,6 @@ void he_CharAccident(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
 
 void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
                     float value) {
-  AIMSG m;
   char buf[0x800];
   int place, obj;
   float half;
@@ -2694,20 +2761,9 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
   if (value <= 0.0f) {
     if (AICHAR_IS_HUMAN(boss->kind)) {
       txt_Format(buf, TXT_NEV_ARBEITER_KRANK_TOD, c->id, bld);
-      he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1,
-                             0, 0);
+      he_WorkerNews(boss->netId, bld->id, buf, 0x5ed, 0);
     }
-    memset(&m, 0, sizeof(m));
-    m.type = HE_DIE_PLAYER;
-    if (ev != 0)
-      m.to = ai_Chars[ev->chr].netId;
-    else
-      m.to = boss->netId;
-    m.fromId = -1;
-    m.time = ai_Time_rec;
-    m.flags = 2;
-    m.arg[0] = c->netId;
-    cm_SendLongMessage(&m);
+    he_SendDie(ev, c, boss);
     return;
   }
   half = gm_CharacterBaseHealth(c) * 0.5f;
@@ -2723,15 +2779,13 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
     if (!AICHAR_IS_HUMAN(boss->kind))
       return;
     txt_Format(buf, TXT_NEV_ARBEITER_KRANK_GEHT, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
-    he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1, 0,
-                           0);
+    he_WorkerNews(boss->netId, bld->id, buf, 0x5ed, 0);
     return;
   }
   if (!AICHAR_IS_HUMAN(boss->kind))
     return;
   txt_Format(buf, TXT_NEV_ARBEITER_KRANK, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
-  he_MessageBoxQuickjump(boss->netId, bld->id, buf, 0, 0x5ed, bld->id, -1, 0,
-                         0);
+  he_WorkerNews(boss->netId, bld->id, buf, 0x5ed, 0);
 }
 /* 0x541a50, the run handler of the event types 0x29 / 0x2f / 0x25: sets the event's end clock (AIJOB.end) to
    ai_Time_rec, so it is due at once. The TL defines it in he_person (tl:0x5318e0, before he_RunDenounceMsg; the TL's

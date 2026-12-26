@@ -3652,26 +3652,10 @@ void main_EndRound(void) {
   util_Seed(simrng_State());
   sv_SetupWeather(&wx, 1);
   sv_SetClockOff(1);
-  if ((ai_GameFlags & GAME_TUTORIAL) == 0) {
-    if (he_FindEvent(1, 0, HE_SIM_UNFALL) == 0) {
-      AIMSG msg;
-
-      MAIN_NOTE(msg, 0x66);
-      cm_SendLongMessage(&msg);
-    }
-    if (he_FindEvent(1, 0, 0x70) == 0) {
-      AIMSG msg;
-
-      MAIN_NOTE(msg, 0x70);
-      cm_SendLongMessage(&msg);
-    }
-    if (he_FindEvent(1, 0, 0x68) == 0) {
-      AIMSG msg;
-
-      MAIN_NOTE(msg, 0x68);
-      cm_SendLongMessage(&msg);
-    }
-  }
+  /* the port's: the simulations are the town's, one record each made in place on every machine at the weather's
+     point; the original posted them to the own player (MAIN_NOTE), one per machine over that machine's characters */
+  if ((ai_GameFlags & GAME_TUTORIAL) == 0)
+    he_MakeTownSims();
   if (cm_TutorialActive != 0 && he_FindEvent(1, 0, 0x85) == 0) {
     AIMSG msg;
 
