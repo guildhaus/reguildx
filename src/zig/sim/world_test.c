@@ -103,6 +103,10 @@ int he_Notice(int pid, int from, char *text, int tflags, int news,
   return -1;
 }
 
+void tp_RunHistory(int command) {
+  (void)command;
+}
+
 void sv_SetJobHere(int c, AIJOB *g) {
   (void)c;
   (void)g;

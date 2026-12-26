@@ -133,8 +133,10 @@ int pcmd_BookSpending(int kind, int amount);
    AI_LEVEL_FIRST .. AI_LEVEL_LAST, its action points (taken into 0 .. AI_ACTION_POINTS_MAX), married to the character
    partner, sick by the disease 2, the holder of the first office record of the office kind (1 .. AMT_KINDS - 1),
    the room (the prototype ob_SALON or ob_MUSIKZIMMER) built into its residence, the state of the building bld of
-   any owner (AIBLD.level, 0 .. AI_BLD_LEVEL_MAX). The send slot, -1: none (also for a level, kind or room out of
-   its range) */
+   any owner (AIBLD.level, 0 .. AI_BLD_LEVEL_MAX), the upgrade's piece (the prototype ob_DIEBESGILDE_GEFAENGNIS of
+   a thieves' guild, ob_ENGELSSTATUE, ob_GARGOYLENKOPF or ob_RUINEN of a graveyard) in the building bld of any owner,
+   the history's text command (testplay.h HST_*) run on every machine. The send slot, -1: none (also for a level,
+   kind, room, piece or command out of its range) */
 int pcmd_TestLevel(int level);
 int pcmd_TestActionPoints(int points);
 int pcmd_TestSpouse(struct AICHAR *partner);
@@ -142,6 +144,8 @@ int pcmd_TestSickness(void);
 int pcmd_TestOffice(int kind);
 int pcmd_TestHomeRoom(int room);
 int pcmd_TestBuildingLevel(struct AIBLD *bld, int level);
+int pcmd_TestPiece(struct AIBLD *bld, int piece);
+int pcmd_TestHistory(int command);
 
 /* not a command, the money seam for C that every machine runs alike (docs/lockstep.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

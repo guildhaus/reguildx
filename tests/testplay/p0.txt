@@ -52,6 +52,21 @@
 # stand open or contested after the day's elections, which differ from run to run. The CONDITIONs run down two
 # computers' buildings (5.0, character 22's; 4.1, character 26's), so that the round's end renovates them (main.c
 # main_EndRound: a level below a roll of 90), which the run's two years do not bring by themselves; 101 is no level.
+# The computers' jobs a short run does not bring (src/zig/testplay.zig, KIDNAP, ATTACK, HAUNT): the setup PIECE gives
+# the thieves' guild 11.0 (a computer's, the town's only one) the prison its kidnapping needs, once; a residence's
+# class holds no piece. The guild then kidnaps the owner of 5.0 (a computer) with one of its people and attacks the
+# robber baron's fortress 39.0 with two, before its master sends them anywhere (from 07:00); the residence is no
+# thieves' guild, and 9 is more people than a message names. No haunting runs: the haunting 0x88 is a one-machine
+# event, whose run puts its haunter into its group on the running machine alone (he_grave.c he_RunHaunting), so that
+# his job differs between the machines; the residence is no graveyard.
+year 0 06:05 PIECE 11.0 101 expect applied
+year 0 06:07 PIECE 11.0 101 expect refused HasPiece
+year 0 06:09 PIECE 4.0 101 expect refused OtherClass
+year 0 06:15 KIDNAP 11.0 5.0 1 expect issued
+year 0 06:20 ATTACK 11.0 39.0 2 expect issued
+year 0 06:22 KIDNAP 4.0 5.0 1 expect skipped
+year 0 06:24 ATTACK 11.0 39.0 9 expect skipped
+year 0 06:28 HAUNT 4.0 1 expect skipped
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner

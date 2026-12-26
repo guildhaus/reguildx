@@ -32,6 +32,15 @@
 # once a turn ran the party's notice (cmscene.c cm_RunSceneParty); so no line follows the insult, and a run may have
 # no duel. The player then takes the office record 0 (the first of the kind 1), which player 0 dismisses it from at
 # 09:40 (after player 0's deposition of 09:30 picked its target); that opens it for applications; one applies once.
+# The setups PIECE put the graveyard 72.0's (a computer's) gargoyle head, ruins and angel statue in, each once, for
+# its owner's haunting, decay and pact; 23 is a room, no piece. HISTORY runs the history's faith change (the
+# conversion 0x81) and the guild seats' break (the delay 0x80) on every machine, events of the shared kinds; 16 is
+# neither.
+year 0 06:05 PIECE 72.0 508 expect applied
+year 0 06:07 PIECE 72.0 516 expect applied
+year 0 06:09 PIECE 72.0 507 expect applied
+year 0 06:11 PIECE 72.0 508 expect refused HasPiece
+year 0 06:13 PIECE 72.0 23 expect not issued
 year 0 06:45 PATROL 41.0 0 2 expect refused NotOwner
 year 0 06:47 PATROLON 41.0 0 0 expect refused NotOwner
 year 0 07:05 RESERVE 50.1 0 4 expect refused NotWorker
@@ -44,6 +53,9 @@ year 0 07:35 JOB 50.0 0 0 expect applied
 year 0 07:40 JOB 41.0 0 -1 expect refused NotLed
 year 0 07:45 JOB 50.0 0 15 expect skipped
 year 0 08:00 WAGE 4.0 55 expect applied
+year 0 08:02 HISTORY 15 expect applied
+year 0 08:04 HISTORY 17 expect applied
+year 0 08:06 HISTORY 16 expect not issued
 year 0 09:00 JOB 50.0 0 -1 expect applied
 year 0 10:00 HIREWORKER 50.0 0 expect issued
 year 0 11:30 FIRE 50.0 1 expect issued

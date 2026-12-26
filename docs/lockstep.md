@@ -558,6 +558,13 @@ reach. They apply only when the host started with TESTSETUP (netsim adds it with
    `pcmd_Test<Name>`).
 4. A script line with its `expect` in tests/testplay/, and the run that shows it applied on every machine.
 
+What a computer does only by a rare draw or after years (a fight, a crime master's kidnapping or attack, a graveyard
+owner's haunting) the test player sends as that computer's own message, from its machine (FIGHT, HOSTFIGHT, KIDNAP,
+ATTACK, HAUNT): no player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap
+0x3c, the attack 0x49 and the shared kinds' events 0x80 and 0x81. A haunting 0x88 (HAUNT) is a one-machine event:
+its run puts the haunter into its group on the running machine alone (he_grave.c he_RunHaunting), so his job, alike
+in netsum's total, differs; the scripted run has none.
+
 ## Checking a change
 
 - **The unit tests**: `.toolchain\zig\zig build test`.

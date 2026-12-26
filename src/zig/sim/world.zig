@@ -387,6 +387,32 @@ pub const HomeRoom = enum(u16) {
     music_room = c.ob_MUSIKZIMMER,
 };
 
+/// A piece a building's upgrade adds, of the ones the crime masters' and the graveyard owners' choices look for: the
+/// thieves' guild's prison a kidnapping needs (ai.c ai_CalcMeisterDiebe, he_c.c he_RunKidnap's cell), the
+/// graveyard's angel statue, gargoyle head and ruins its owner's ways 3, 0 and 2 need (am_grave.c
+/// ai_DecideGraveyardOwner3, 0, 2: the pact 0x8a, the haunting 0x88, the decay 0x89).
+pub const BuildingPiece = enum(u16) {
+    prison = c.ob_DIEBESGILDE_GEFAENGNIS,
+    angel_statue = c.ob_ENGELSSTATUE,
+    gargoyle_head = c.ob_GARGOYLENKOPF,
+    ruins = c.ob_RUINEN,
+
+    /// the building class (AIBTYPE.kind) whose upgrades hold the piece
+    fn kind(p: BuildingPiece) u8 {
+        return switch (p) {
+            .prison => c.gt_DIEBESGILDE,
+            .angel_statue, .gargoyle_head, .ruins => c.gt_FRIEDHOF,
+        };
+    }
+};
+
+/// A text command of the yearly history (hst.c hst_CommandCallbacks' index), run with testplay.c tp_RunHistory's
+/// arguments.
+pub const HistoryCommand = enum(u8) {
+    faith_change = c.HST_FAITH_CHANGE,
+    break_guild_seats = c.HST_BREAK_GUILD_SEATS,
+};
+
 /// One of the order flags of the work settings that the master letter's checkboxes set (AIWORKSET.flags).
 pub const WorkOrder = enum(u4) {
     active = c.AI_WORK_ORDER_ACTIVE,
@@ -1453,6 +1479,9 @@ pub const World = struct {
     /// what World.moveToJob runs; the tests' worlds write the job and its kind only
     move_to_job: *const fn (Person, ?Event) void = jobFields,
     spare_setting: ?*c.G8SETTING = null,
+    /// what World.runHistory runs; the tests' worlds keep the command in history_log
+    run_history: *const fn (World, HistoryCommand) void = logHistory,
+    history_log: ?*?HistoryCommand = null,
 
     pub fn game() World {
         return .{
@@ -1484,7 +1513,24 @@ pub const World = struct {
             .settings = &c.ai_Settings,
             .make_setting = gameMakeSetting,
             .move_to_job = gameMoveToJob,
+            .run_history = gameRunHistory,
         };
+    }
+
+    /// The history's text command, as the yearly history runs it (hst.c hst_ParseCommandline_2nd_Pass), on every
+    /// machine in the events' region, where the shared kinds' events it makes apply in place (testplay.c
+    /// tp_RunHistory).
+    pub fn runHistory(w: World, k: HistoryCommand) void {
+        w.run_history(w, k);
+    }
+
+    fn gameRunHistory(_: World, k: HistoryCommand) void {
+        c.tp_RunHistory(@backingInt(k));
+    }
+
+    fn logHistory(w: World, k: HistoryCommand) void {
+        const l = w.history_log orelse return;
+        l.* = k;
     }
 
     fn gameMakeSetting(_: World, b: Building) ?*c.G8SETTING {
@@ -1797,10 +1843,31 @@ pub const World = struct {
     /// he_RunRoomUpgrade, cm.c cm_ExSellObjekt: gm_AddObjekt, gm_CreateObject, whose kindData is 0 for a room); its id
     /// the next of ai_NextObjectId. Refused when the object table is full, before anything changes.
     pub fn addRoom(w: World, b: Building, r: HomeRoom) ObjectError!Object {
+        return w.addUpgradeObject(b, @backingInt(r));
+    }
+
+    fn addUpgradeObject(w: World, b: Building, proto: u16) ObjectError!Object {
         if (w.object_counters == null) return error.ObjectsFull;
         const o = w.freeObject() orelse return error.ObjectsFull;
-        w.createObject(.{ .building = b }, o, @backingInt(r), 1);
+        w.createObject(.{ .building = b }, o, proto, 1);
         return .{ .raw = o };
+    }
+
+    /// Whether the building's class holds the piece among its upgrades (BuildingPiece.kind).
+    pub fn takesPiece(w: World, b: Building, p: BuildingPiece) bool {
+        if (b.raw.type >= w.building_types.len) return false;
+        return w.building_types[b.raw.type].kind == p.kind();
+    }
+
+    /// Whether the building has the piece, as the choices ask (gm_Query of the list itself).
+    pub fn hasPiece(_: World, b: Building, p: BuildingPiece) bool {
+        return firstOf(cField(b.raw, "objList").*, @backingInt(p)) != null;
+    }
+
+    /// A new piece at the end of the building's objects, as addRoom adds a room: the upgrade's stage 0 (he_c.c
+    /// he_RunRoomUpgrade) adds both alike.
+    pub fn addPiece(w: World, b: Building, p: BuildingPiece) ObjectError!Object {
+        return w.addUpgradeObject(b, @backingInt(p));
     }
 
     /// The building's feast, planned or running: the first event of the kind HE_FEST from it, as lcdom.c
@@ -2066,6 +2133,7 @@ pub const TestWorld = struct {
     settings: [2]c.G8SETTING = @splat(.{}),
     settings_head: [*c]c.G8SETTING = null,
     spare_setting: ?*c.G8SETTING = null,
+    history_run: ?HistoryCommand = null,
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -2097,12 +2165,18 @@ pub const TestWorld = struct {
             .offices = &t.offices,
             .settings = &t.settings_head,
             .spare_setting = t.spare_setting,
+            .history_log = &t.history_run,
         };
     }
 
     /// the setups on, as TESTSETUP turns them on in a game
     pub fn allowTestSetups(t: *TestWorld) void {
         t.test_setups = true;
+    }
+
+    /// the history command World.runHistory ran last; null: none
+    pub fn historyRun(t: *const TestWorld) ?HistoryCommand {
+        return t.history_run;
     }
 
     /// Record i as an office of the kind without an owner, open for applications (amt_InitTable).
@@ -2381,6 +2455,12 @@ pub const TestWorld = struct {
     /// gt_WOHNUNG for the houses addBuilding makes: a class whose owner works its buildings (World.worksBuilding)
     pub fn classifyHouses(t: *TestWorld) void {
         t.building_types[c.gb_HAUS].kind = c.gt_WOHNUNG;
+    }
+
+    /// b a graveyard, of the class whose upgrades hold the graveyard's pieces
+    pub fn makeGraveyard(tw: *TestWorld, b: Building) void {
+        b.raw.type = c.gb_FRIEDHOF;
+        tw.building_types[c.gb_FRIEDHOF].kind = c.gt_FRIEDHOF;
     }
 
     pub fn setClass(tw: *TestWorld, b: Building, t: u8, class: u8, group: u8, jobs: []const u8) void {

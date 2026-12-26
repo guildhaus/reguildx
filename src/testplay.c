@@ -21,6 +21,9 @@
 #include "f3init.h"
 #include "sv.h" /* sv_SendToJob */
 #include "sv_t.h" /* ai_ScriptQuery */
+#include "hst.h"
+#include "aishared.h"
+#include "ch.h" /* CHARACTER, a character's scene: its group */
 
 int tp_SetupsOn;
 static int tp_On;
@@ -621,7 +624,109 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: \"%s\" (building %d of %d, level %d)", line, b->id, b->owner, b->level);
     pcmd_TestBuildingLevel(b, st->args[2]);
     return;
+  case TP_PIECE:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d)", line, b->id, b->owner);
+    pcmd_TestPiece(b, st->args[2]);
+    return;
+  case TP_HISTORY:
+    netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_EventId);
+    pcmd_TestHistory(st->args[0]);
+    return;
   }
+}
+
+void tp_RunHistory(int command) {
+  /* the commands' arguments after their names: a fifth of the faith KATHOLISCH names, in two groups; the number
+     ai_CommandBreakGuildSeats reads and drops */
+  char faith[] = "-KATHOLISCH_20_2";
+  char seats[] = "-0";
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+
+  if (command == HST_FAITH_CHANGE)
+    ai_CommandFaithChange(0, 0, faith);
+  else if (command == HST_BREAK_GUILD_SEATS)
+    ai_CommandBreakGuildSeats(0, 0, seats);
+  ai_SharedEnd(region);
+}
+
+/* the crime master's people KIDNAP and ATTACK send (tp_Crime): the kidnapping's most (ai_CalcMeisterDiebe: one to
+   three by a draw), every id of a message */
+#define TP_KIDNAPPERS 3
+#define TP_CREW_IDS ((int)(sizeof(((AIMSG *)0)->ids) / sizeof(int)))
+
+/* up to n people of b into ids as its master picks them (ai.c AI_FILL_IDS: titled, no job), wherever they stand
+   (the master takes those standing in it: at the day's start they come from their homes), -1 for the rest of
+   TP_CREW_IDS; their count */
+static int tp_Crew(const AIBLD *b, int n, int *ids) {
+  const AICHAR *c;
+  int i, k = 0;
+
+  for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
+    c = &ai_Chars[i];
+    if (c->id != AI_NO_CHAR && c->health != 0 && c->bld == b && c->title && !c->job)
+      ids[k++] = c->netId;
+  }
+  for (i = k; i < TP_CREW_IDS; i++)
+    ids[i] = -1;
+  return k;
+}
+
+/* KIDNAP and ATTACK: the message the crime master of the building from sends (ai.c ai_CalcMeisterDiebe's kidnapping,
+   ai_CalcAngriff's attack) against the building to with up to the script's number of people, from this machine */
+static void tp_Crime(const TPSTEP *st, const char *line) {
+  AIBLD *from = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIBLD *to = tp_AnyBuilding(st->args[2], st->args[3]);
+  int most = st->cmd == TP_KIDNAP ? TP_KIDNAPPERS : TP_CREW_IDS;
+  AIMSG msg;
+  int kind, n;
+
+  if (st->args[4] < 1 || st->args[4] > most) {
+    netsum_Trace("testplayer: skipped \"%s\": not 1 .. %d people", line, most);
+    return;
+  }
+  if (from == 0 || to == 0 || from->owner == AI_NO_CHAR || to->owner == AI_NO_CHAR || from->owner == to->owner) {
+    netsum_Trace("testplayer: skipped \"%s\": no two buildings of two owners", line);
+    return;
+  }
+  kind = ai_BTypesPtr[from->type].kind;
+  memset(&msg, 0, sizeof(msg));
+  msg.to = ai_Chars[from->owner].netId;
+  msg.fromId = from->id;
+  msg.time = ai_Time_rec;
+  msg.flags = 1;
+  if (st->cmd == TP_KIDNAP) {
+    if (kind != gt_DIEBESGILDE || gm_Query(from->objList, 1, 0, ob_DIEBESGILDE_GEFAENGNIS) == 0 ||
+        from->hostage != -1) {
+      netsum_Trace("testplayer: skipped \"%s\": building %d is no thieves' guild with a prison and no hostage", line,
+                   from->id);
+      return;
+    }
+    msg.type = HE_ENTFUEHREN;
+    msg.arg[0] = ai_Chars[to->owner].netId;
+    msg.arg[1] = to->id;
+    msg.arg[2] = from->id;
+  } else {
+    if (kind != gt_DIEBESGILDE && kind != gt_STADTWACHE) {
+      netsum_Trace("testplayer: skipped \"%s\": building %d is no thieves' guild or town guard", line, from->id);
+      return;
+    }
+    msg.type = HE_ANGRIFF;
+    msg.arg[0] = to->id;
+    msg.arg[1] = from->id;
+  }
+  n = tp_Crew(from, st->args[4], msg.ids);
+  if (n == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free", line, from->id);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d of %d against building %d of %d, %d people, event id %d)", line,
+               from->id, from->owner, to->id, to->owner, n, ai_EventId);
+  cm_SendLongMessage(&msg);
 }
 
 /* whether the privileges panel offers the order to the player: ord_DispatchOrder's list query without a partner,
@@ -675,6 +780,65 @@ static AICHAR *tp_OtherPlayer(int k) {
       return c;
   }
   return 0;
+}
+
+/* the haunting's price (AIJOB.hauntPaid) the graveyard owner's way 0 sets (am_grave.c ai_DecideGraveyardOwner0) */
+#define TP_HAUNT_PAID 4
+
+/* HAUNT's haunter: one of the graveyard's raised dead without a job, as the owner picks them (am_grave.c
+   ai_PickRandomBuildingChar), else one of its workers (a short run raises few); 0 none */
+static AICHAR *tp_Haunter(const AIBLD *b) {
+  AICHAR *worker = 0;
+  AICHAR *c;
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    c = &ai_Chars[i];
+    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || c->job)
+      continue;
+    if (c->kind == AICHAR_UNDEAD)
+      return c;
+    if (c->kind == AICHAR_WORKER && worker == 0)
+      worker = c;
+  }
+  return worker;
+}
+
+/* HAUNT: the graveyard owner's haunting 0x88 of the k-th other player character (tp_OtherPlayer) at its home, the
+   message am_grave.c ai_ExecGraveyardOwner0 sends, from this machine */
+static void tp_Haunt(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AICHAR *victim = tp_OtherPlayer(st->args[2]);
+  AICHAR *haunter;
+  AIBLD *home;
+  AIMSG msg;
+
+  if (b == 0 || b->owner == AI_NO_CHAR || ai_BTypesPtr[b->type].kind != gt_FRIEDHOF || victim == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no owned graveyard %d.%d or no such player", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  home = victim->bld2 != 0 ? victim->bld2 : victim->bld;
+  haunter = tp_Haunter(b);
+  if (home == 0 || haunter == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player %u has no home or graveyard %d nobody free", line,
+                 victim->netId, b->id);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_SPUK;
+  msg.flags = 2;
+  msg.to = ai_Chars[b->owner].netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  msg.arg[0] = home->id;
+  msg.arg[1] = victim->netId;
+  msg.arg[2] = haunter->netId;
+  msg.arg[3] = TP_HAUNT_PAID;
+  msg.ids[0] = haunter->netId;
+  netsum_Trace("testplayer: \"%s\" (graveyard %d of %d, %u kind %d haunts %u at building %d, event id %d)", line,
+               b->id, b->owner, haunter->netId, haunter->kind, victim->netId, home->id, ai_EventId);
+  cm_SendLongMessage(&msg);
 }
 
 /* the k-th (from 0) held office of the player's office column (amt_GetColumnOfficesOwned's order) whose holder is
@@ -1096,7 +1260,16 @@ static void tp_Run(const TPSTEP *st) {
   case TP_OFFICE:
   case TP_ROOM:
   case TP_CONDITION:
+  case TP_PIECE:
+  case TP_HISTORY:
     tp_Setup(st, line);
+    return;
+  case TP_KIDNAP:
+  case TP_ATTACK:
+    tp_Crime(st, line);
+    return;
+  case TP_HAUNT:
+    tp_Haunt(st, line);
     return;
   case TP_DIVORCE:
   case TP_MEDICUS:

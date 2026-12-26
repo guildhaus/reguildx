@@ -151,6 +151,15 @@
 //!                                  ob_SALON (23) or the music room ob_MUSIKZIMMER (24), when it has none
 //!   CONDITION <type>.<n> <level>   the state of the building of any owner (AIBLD.level), 0 .. AI_BLD_LEVEL_MAX: below
 //!                                  a roll of 90 its owner's master renovates it at the round's end
+//!   PIECE <type>.<n> <piece>       an upgrade's piece in the building of any owner, as the upgrade adds it, when it
+//!                                  has none: a thieves' guild's prison ob_DIEBESGILDE_GEFAENGNIS (101), which its
+//!                                  master's kidnapping needs; a graveyard's angel statue ob_ENGELSSTATUE (507),
+//!                                  gargoyle head ob_GARGOYLENKOPF (508) or ruins ob_RUINEN (516), which its owner's
+//!                                  pact, haunting and decay need
+//!   HISTORY <command>              the yearly history's text command, run on every machine: GLAUBENSWECHSEL
+//!                                  HST_FAITH_CHANGE (15: a fifth of the faith KATHOLISCH names, in two groups, the
+//!                                  conversion 0x81) or GILDENSITZE_BRACH HST_BREAK_GUILD_SEATS (17: the guild seats'
+//!                                  holders out, the delay 0x80)
 //!
 //! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
 //! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
@@ -164,6 +173,20 @@
 //!                                  a machine hosts the game's own attacks of a computer; its ready check makes the
 //!                                  first human member its host (cmscene.c cm_CheckMaster), without one a computer
 //!                                  member, whose fight no machine runs
+//!
+//! The computers' jobs a short run does not bring go out as their own message would, from the issuing machine (no
+//! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
+//! waits for the year 7 - the difficulty (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff); a graveyard owner's haunting
+//! needs two raised dead, which a short run does not raise (am_grave.c ai_DecideGraveyardOwner0):
+//!
+//!   KIDNAP <type>.<n> <type>.<n> <k>  the kidnapping 0x3c of the second building's owner from it by the first
+//!                                  building (of any owner, a thieves' guild with its prison and no hostage) with up
+//!                                  to k (1 .. 3) of its free people (titled, no job, as its master picks them, but
+//!                                  wherever they stand)
+//!   ATTACK <type>.<n> <type>.<n> <k>  the attack 0x49 on the second building by the first (of any owner, a thieves'
+//!                                  guild or a town guard) with up to k (1 .. 8) of its free people
+//!   HAUNT <type>.<n> <k>           the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
+//!                                  the graveyard of any owner: one of its raised dead haunts, else one of its workers
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
@@ -265,6 +288,11 @@ pub const commands = [_]Command{
     .{ .name = "CART", .sig = "bv" },
     .{ .name = "RENOVATE", .sig = "bv" },
     .{ .name = "UPGRADE", .sig = "bv" },
+    .{ .name = "PIECE", .sig = "av" },
+    .{ .name = "HISTORY", .sig = "v" },
+    .{ .name = "KIDNAP", .sig = "aav", .player = false },
+    .{ .name = "ATTACK", .sig = "aav", .player = false },
+    .{ .name = "HAUNT", .sig = "av", .player = false },
 };
 
 pub const max_steps = 256;

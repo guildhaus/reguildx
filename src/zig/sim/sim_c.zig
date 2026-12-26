@@ -349,6 +349,27 @@ export fn pcmd_TestBuildingLevel(bld: ?*boundary.CBuilding, level: c_int) callco
     return issue(.{ .test_setup = .{ .setup = .{ .building_level = .{ .building = b.id(), .level = v } } } });
 }
 
+export fn pcmd_TestPiece(bld: ?*boundary.CBuilding, piece: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    boundary.trace("pcmd: issue test setup building %d piece %d", @as(c_int, @backingInt(b.id())), piece);
+    const v = std.math.cast(u16, piece) orelse 0;
+    const p = std.enums.fromInt(world.BuildingPiece, v) orelse {
+        boundary.trace("pcmd: test setup piece %d not issued: not an upgrade's piece", piece);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .piece = .{ .building = b.id(), .piece = p } } } });
+}
+
+export fn pcmd_TestHistory(cmd: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup history command %d", cmd);
+    const v = std.math.cast(u8, cmd) orelse 0;
+    const k = std.enums.fromInt(world.HistoryCommand, v) orelse {
+        boundary.trace("pcmd: test setup history command %d not issued: not one the setup runs", cmd);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .history = k } } });
+}
+
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
 /// from there (docs/lockstep.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.

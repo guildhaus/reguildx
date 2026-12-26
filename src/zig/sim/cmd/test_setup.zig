@@ -1,9 +1,9 @@
-//! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION): they
-//! put the issuing player into the preconditions of the dialogs whose waits for an own message the test player runs
-//! (docs/lockstep.md, the fixed sim tick), or the game into states the start game cannot reach, on every machine at
-//! the same message, as every command. No window issues them, only testplay.c. Refused unless the game runs with its
-//! setups on (World.testSetups: the game flag of TESTSETUP on the host's command line, which the session hands to
-//! every machine, so that all apply or all refuse).
+//! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION,
+//! PIECE, HISTORY): they put the issuing player into the preconditions of the dialogs whose waits for an own message
+//! the test player runs (docs/lockstep.md, the fixed sim tick), or the game into states the start game cannot reach,
+//! on every machine at the same message, as every command. No window issues them, only testplay.c. Refused unless the
+//! game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command line, which the
+//! session hands to every machine, so that all apply or all refuse).
 //!
 //! level: the title level as the title ceremony sets it (he_RunTitleCeremony's field delta of AICHAR.level), at once
 //! instead of the citizenship and one rank a day by the worth (gv_CheckRankUp). action_points: AICHAR.money, as
@@ -16,6 +16,11 @@
 //! price and hours; refused for a residence the player does not own or that has the room. building_level: the state
 //! (AIBLD.level) of a building of any owner, so that its owner's master renovates it at the round's end (main.c
 //! main_EndRound), which the scripted run's two years do not bring.
+//! piece: an upgrade's piece (World.addPiece) in a building of any owner whose class holds it, as the upgrade adds
+//! it: the thieves' guild's prison a kidnapping needs, the graveyard's pieces its owner's haunting, decay and pact
+//! need, which a computer buys at random over years; refused for another class's building and one that has it.
+//! history: the yearly history's text command (World.runHistory), which a run's history texts may never hold; its
+//! events (the conversion 0x81, the delay 0x80) are shared kinds.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -24,7 +29,17 @@ const TestSetup = @This();
 
 setup: Setup,
 
-pub const What = enum(i32) { level = 1, action_points, spouse, sickness, office, home_room, building_level };
+pub const What = enum(i32) {
+    level = 1,
+    action_points,
+    spouse,
+    sickness,
+    office,
+    home_room,
+    building_level,
+    piece,
+    history,
+};
 
 pub const Setup = union(What) {
     level: world.TitleLevel,
@@ -34,11 +49,15 @@ pub const Setup = union(What) {
     office: world.OfficeKind,
     home_room: world.HomeRoom,
     building_level: BuildingLevel,
+    piece: Piece,
+    history: world.HistoryCommand,
 };
 
 pub const BuildingLevel = struct { building: world.BuildingId, level: world.BuildingLevel };
+pub const Piece = struct { building: world.BuildingId, piece: world.BuildingPiece };
 
-// ---- the wire: [0] what, [1] its value (sickness: none, 0), [2] building_level's building (the others: 0) ----------
+// ---- the wire: [0] what, [1] its value (sickness: none, 0), [2] the building of building_level and piece (the
+// others: 0) ----------------------------------------------------------------------------------------------------------
 
 pub const arg_count = 3;
 
@@ -47,6 +66,7 @@ pub fn encode(ts: TestSetup, args: *[arg_count]i32) void {
     args[1] = ts.value();
     args[2] = switch (ts.setup) {
         .building_level => |v| @backingInt(v.building),
+        .piece => |v| @backingInt(v.building),
         else => 0,
     };
 }
@@ -60,6 +80,8 @@ fn value(ts: TestSetup) i32 {
         .office => |v| v.kind,
         .home_room => |v| @backingInt(v),
         .building_level => |v| v.level.level,
+        .piece => |v| @backingInt(v.piece),
+        .history => |v| @backingInt(v),
     };
 }
 
@@ -77,6 +99,11 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
             .building = @fromBackingInt(args[2]),
             .level = world.BuildingLevel.fromInt(v) orelse return error.BadValue,
         } },
+        .piece => .{ .piece = .{
+            .building = @fromBackingInt(args[2]),
+            .piece = std.enums.fromInt(world.BuildingPiece, v) orelse return error.BadValue,
+        } },
+        .history => .{ .history = std.enums.fromInt(world.HistoryCommand, v) orelse return error.BadValue },
     } };
 }
 
@@ -94,13 +121,17 @@ pub const ApplyError = error{
     NoHome,
     HasRoom,
     NoBuilding,
+    OtherClass,
+    HasPiece,
 } || world.World.ObjectError;
 
 pub const Effect = struct {
     player: world.Player,
-    /// what the setup changed, as it was (spouse, owner: a netId, -1 none); home_room: the residence's id
+    /// what the setup changed, as it was (spouse, owner: a netId, -1 none); home_room: the residence's id; history:
+    /// none, 0
     before: i32,
     office: ?world.Office = null,
+    /// home_room's room, piece's piece
     room: ?world.Object = null,
     building: ?world.Building = null,
 };
@@ -154,6 +185,16 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             b.setLevel(v.level);
             return effect;
         },
+        .piece => |v| {
+            const b = w.building(v.building) orelse return error.NoBuilding;
+            if (!w.takesPiece(b, v.piece)) return error.OtherClass;
+            if (w.hasPiece(b, v.piece)) return error.HasPiece;
+            return .{ .player = p, .before = @backingInt(b.id()), .room = try w.addPiece(b, v.piece), .building = b };
+        },
+        .history => |k| {
+            w.runHistory(k);
+            return .{ .player = p, .before = 0 };
+        },
     }
 }
 
@@ -189,6 +230,10 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
         .building_level => |v| try out.print("level of building {d} {d} -> {d}", .{
             @backingInt(v.building), e.before, e.building.?.level(),
         }),
+        .piece => |v| try out.print("piece {d} in building {d}: object {d}", .{
+            @backingInt(v.piece), e.before, @backingInt(e.room.?.id()),
+        }),
+        .history => |k| try out.print("history command {d}", .{@backingInt(k)}),
     }
 }
 
@@ -238,6 +283,10 @@ test "encode and decode: a round trip" {
         .{ .home_room = .music_room },
         .{ .building_level = .{ .building = home_id, .level = .{ .level = 0 } } },
         .{ .building_level = .{ .building = home_id, .level = .{ .level = world.BuildingLevel.max } } },
+        .{ .piece = .{ .building = home_id, .piece = .prison } },
+        .{ .piece = .{ .building = home_id, .piece = .ruins } },
+        .{ .history = .faith_change },
+        .{ .history = .break_guild_seats },
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }
@@ -246,7 +295,7 @@ test "decode: refuses garbage, clamps the action points" {
     const level = @backingInt(What.level);
     const office = @backingInt(What.office);
     try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
-    for ([_]i32{ 0, @backingInt(What.building_level) + 1, -1 }) |what| {
+    for ([_]i32{ 0, @backingInt(What.history) + 1, -1 }) |what| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1, 0 }));
     }
     for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
@@ -258,6 +307,12 @@ test "decode: refuses garbage, clamps the action points" {
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.sickness), 1, 0 }));
     const no_room = @backingInt(world.HomeRoom.salon) - 1;
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.home_room), no_room, 0 }));
+    // a room is no piece; the history command between the two
+    const piece = @backingInt(What.piece);
+    const salon = @backingInt(world.HomeRoom.salon);
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, piece, salon, 0 }));
+    const between = @backingInt(world.HistoryCommand.faith_change) + 1;
+    try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.history), between, 0 }));
     const bld_level = @backingInt(What.building_level);
     for ([_]i32{ -1, world.BuildingLevel.max + 1 }) |v| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, bld_level, v, @backingInt(home_id) }));
@@ -409,6 +464,41 @@ test "apply: a building's level, of any building; refused for one that is gone" 
     const gone: world.BuildingId = @fromBackingInt(@as(i32, 999));
     const no_building = setupCmd(.{ .building_level = .{ .building = gone, .level = low } });
     try expectRefused(&t, &s.w, p623, no_building, error.NoBuilding);
+}
+
+test "apply: a graveyard's pieces, of any owner; refused for another class, twice and for a building that is gone" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const yard_id: world.BuildingId = @fromBackingInt(@as(i32, 428));
+    const yard = s.w.building(yard_id).?;
+    t.makeGraveyard(yard);
+    const gargoyle = setupCmd(.{ .piece = .{ .building = yard_id, .piece = .gargoyle_head } });
+    const e = try sim_apply.apply(&s.w, p623, gargoyle);
+    try testing.expectEqual(@backingInt(yard_id), e.test_setup.before);
+    try testing.expectEqual(yard_id, s.w.objectBuilding(e.test_setup.room.?).?.id());
+    try testing.expect(s.w.hasPiece(yard, .gargoyle_head));
+    try testing.expect(!s.w.hasPiece(yard, .ruins));
+    const objects = t.objectsAndCountersBytes();
+    try testing.expectError(error.HasPiece, sim_apply.apply(&s.w, p623, gargoyle));
+    // the prison is a thieves' guild's; the house's class holds no piece
+    const prison = setupCmd(.{ .piece = .{ .building = yard_id, .piece = .prison } });
+    try testing.expectError(error.OtherClass, sim_apply.apply(&s.w, p623, prison));
+    const house = setupCmd(.{ .piece = .{ .building = home_id, .piece = .ruins } });
+    try testing.expectError(error.OtherClass, sim_apply.apply(&s.w, p623, house));
+    const gone = setupCmd(.{ .piece = .{ .building = @fromBackingInt(@as(i32, 999)), .piece = .ruins } });
+    try testing.expectError(error.NoBuilding, sim_apply.apply(&s.w, p623, gone));
+    try testing.expectEqualSlices(u8, &objects, &t.objectsAndCountersBytes());
+}
+
+test "apply: a history command runs, refused without the setups on" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    _ = try sim_apply.apply(&s.w, p623, setupCmd(.{ .history = .break_guild_seats }));
+    try testing.expectEqual(world.HistoryCommand.break_guild_seats, t.historyRun().?);
+    var off: world.TestWorld = .{};
+    const w = sim_apply.testWorld(&off).w;
+    try expectRefused(&off, &w, p623, setupCmd(.{ .history = .faith_change }), error.NotTesting);
+    try testing.expectEqual(@as(?world.HistoryCommand, null), off.historyRun());
 }
 
 test "apply: refused without the setups on" {

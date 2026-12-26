@@ -25,12 +25,21 @@ enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP
        TP_OFFICE = 27, TP_DIVORCE = 28, TP_MEDICUS = 29, TP_INSULT = 30, TP_EMBEZZLE = 31, TP_DEPOSE = 32,
        TP_APPLYOFFICE = 33, TP_DISMISS = 34, TP_FIGHT = 35, TP_HOSTFIGHT = 36,
        TP_FEAST = 37, TP_ROOM = 38, TP_CONDITION = 39, TP_SETTING = 40, TP_PRODUCE = 41, TP_JOB = 42,
-       TP_HIREWORKER = 43, TP_FIRE = 44, TP_CART = 45, TP_RENOVATE = 46, TP_UPGRADE = 47 };
+       TP_HIREWORKER = 43, TP_FIRE = 44, TP_CART = 45, TP_RENOVATE = 46, TP_UPGRADE = 47, TP_PIECE = 48,
+       TP_HISTORY = 49, TP_KIDNAP = 50, TP_ATTACK = 51, TP_HAUNT = 52 };
 
 /* whether the test setups (pcmd.h pcmd_Test*) apply: a game flag, the host's command line's TESTSETUP, which the
    session hands to every machine with its net player (cm.c CMSYS_NET_PLAYER), so that every machine applies or
    refuses a setup alike */
 extern int tp_SetupsOn;
+
+/* the yearly history's text commands a test setup runs (hst.c hst_CommandCallbacks' indexes): GLAUBENSWECHSEL
+   (ai_CommandFaithChange) and GILDENSITZE_BRACH (ai_CommandBreakGuildSeats) */
+#define HST_FAITH_CHANGE 15
+#define HST_BREAK_GUILD_SEATS 17
+/* the test setup's run of the history text command (HST_*) on every machine, in the events' region: the events of
+   the shared kinds it makes apply in place, as their messages do there (include/aishared.h) */
+void tp_RunHistory(int command);
 
 /* reads the script file (TESTPLAYER=<file>, from the command line by main.c) */
 void tp_Configure(const char *file);
