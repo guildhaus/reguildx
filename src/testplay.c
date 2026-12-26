@@ -24,6 +24,7 @@
 #include "hst.h"
 #include "aishared.h"
 #include "ch.h" /* CHARACTER, a character's scene: its group */
+#include "he.h" /* the questions */
 
 int tp_SetupsOn;
 static int tp_On;
@@ -841,6 +842,125 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
   cm_SendLongMessage(&msg);
 }
 
+/* the feast window's guests at most, its time (lcdom.c ai_FeastWindow: tomorrow at 20:00) and the question kinds
+   ANSWER takes */
+#define TP_FEAST_GUESTS 4
+#define TP_FEAST_DAYS_HOURS 0x18
+#define TP_FEAST_HOUR 0x14
+
+/* INVITE: the feast window's invitation (lcdom.c ai_FeastWindow's OK) of the player's building b with its salon:
+   the feast event 0x37, the salon's guests and each guest's invitation 0x36 (a human's asks him, he.h
+   HE_QUESTION_ASKING), from this machine; the other player characters k1 and k2 (tp_OtherPlayer, -1 none) */
+static void tp_Invite(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIOBJ *table = b != 0 ? gm_Query(b->objList, 1, 0, ob_SALON) : 0;
+  AICHAR *guests[TP_FEAST_GUESTS] = {0};
+  AITIME when;
+  AIJOB *ev;
+  AIMSG msg;
+  int k, n = 0, none = -1;
+
+  if (table == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d with a salon", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  for (ev = he_FindEvent(1, 0, HE_FEST); ev != 0; ev = he_NextEvent())
+    if (ev->from == b->id)
+      break;
+  if (ev != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d has its feast planned", line, b->id);
+    return;
+  }
+  for (k = 2; k < 4; k++)
+    if (st->args[k] >= 0 && (guests[n] = tp_OtherPlayer(st->args[k])) != 0)
+      n++;
+  if (n == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no such player", line);
+    return;
+  }
+  when = ai_Time_rec;
+  gm_AddTime(&when, TP_FEAST_DAYS_HOURS, 0, 0);
+  when.hour = TP_FEAST_HOUR;
+  when.min = 0;
+  netsum_Trace("testplayer: \"%s\" (building %d, %d guests, event id %d)", line, b->id, n, ai_EventId);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_FEST;
+  msg.flags = 2;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  cm_SendLongMessage(&msg);
+  for (k = 0; k < TP_FEAST_GUESTS; k++) {
+    cm_BeginFieldBlock(table, table->objId);
+    cm_AddFieldDelta(sizeof(int), 1, AI_FIELD(AIOBJ, feast.guests[k]), k < n ? (int *)&guests[k]->netId : &none);
+    cm_SendFieldDeltas();
+    if (k >= n)
+      continue;
+    msg.type = HE_FEST_MSG;
+    msg.to = guests[k]->netId;
+    msg.inviteWhen = when;
+    msg.flags = AICHAR_IS_HUMAN(guests[k]->kind) ? 9 : 1;
+    cm_SendLongMessage(&msg);
+  }
+}
+
+/* PROTECT: the protection money 0x62 the first robbers' camp (gt_RAEUBERLAGER) no human owns demands of the
+   player's building b, with one of its free people as collector, the message ai.c ai_CalcMeisterRaeuber sends; the
+   victim's question 0x63 follows from the collector's arrival */
+static void tp_Protect(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AIBLD *camp = 0;
+  AIOBJ *room;
+  AIMSG msg;
+  int i;
+
+  for (i = 0; ai_lpBuildings != 0 && i < AI_MAX_BUILDINGS && camp == 0; i++)
+    if (ai_lpBuildings[i].type != gb_NULL && ai_lpBuildings[i].owner != AI_NO_CHAR &&
+        !AICHAR_IS_HUMAN(ai_Chars[ai_lpBuildings[i].owner].kind) &&
+        ai_BTypesPtr[ai_lpBuildings[i].type].kind == gt_RAEUBERLAGER)
+      camp = &ai_lpBuildings[i];
+  room = camp != 0 ? gm_GetGebaeudeHauptraum(camp) : 0;
+  if (b == 0 || room == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of the player or no robbers' camp (%d)", line,
+                 st->args[0], st->args[1], camp != 0 ? camp->id : -1);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  if (tp_Crew(camp, 1, msg.ids) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the robbers' camp %d has nobody free", line, camp->id);
+    return;
+  }
+  msg.type = HE_SCHUTZGELD;
+  msg.to = ai_Chars[camp->owner].netId;
+  msg.fromId = camp->id;
+  msg.time = ai_Time_rec;
+  msg.flags = 2;
+  msg.arg[0] = msg.ids[0];
+  msg.arg[1] = b->id;
+  msg.arg[4] = camp->id;
+  msg.arg[5] = room->objId;
+  for (i = 0; i < TP_CREW_IDS; i++)
+    msg.ids[i] = 0;
+  netsum_Trace("testplayer: \"%s\" (camp %d of %d, collector %d, building %d, event id %d)", line, camp->id,
+               camp->owner, msg.arg[0], b->id, ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
+/* ANSWER: the click on the question window of the kind (he.h HE_QUESTION_ASKING) that asks the player, the first by
+   id, with the answer (HE_ANSWER_*); not the window's own check of an answer sent, so that a second one in the same
+   minute shows the command's refusal */
+static void tp_Answer(const TPSTEP *st, const char *line) {
+  AIJOB *e = he_QuestionFor(ai_PlayerId, st->args[0]);
+
+  if (e == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no question of the kind 0x%x asks the player", line, st->args[0]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (event %d)", line, e->id);
+  he_AnswerQuestion(e, st->args[1]);
+}
+
 /* the k-th (from 0) held office of the player's office column (amt_GetColumnOfficesOwned's order) whose holder is
    not the player, as the deposition's list offers them; 0: none. Only an office in AMT_OFFICE_HELD counts: the
    order refuses another (lcamt.c ai_DismissOfficeAsk), and which ones an election has open or contested differs from
@@ -1270,6 +1390,15 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_HAUNT:
     tp_Haunt(st, line);
+    return;
+  case TP_INVITE:
+    tp_Invite(st, line);
+    return;
+  case TP_PROTECT:
+    tp_Protect(st, line);
+    return;
+  case TP_ANSWER:
+    tp_Answer(st, line);
     return;
   case TP_DIVORCE:
   case TP_MEDICUS:

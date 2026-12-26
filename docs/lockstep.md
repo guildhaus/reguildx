@@ -301,7 +301,8 @@ How code that every machine runs keeps one machine's side effects to one machine
 - **C. Event field commands.** Contested event fields change by player commands (`CMSYS_PLAYER_CMD`) with
   compare-and-set: the first in the server's order wins, a later one is refused alike everywhere. `watch_bind`
   (cmd/watch_bind.zig, he_c.c `he_DetectAttack`) claims a watch for an attack; `patrol_step` (cmd/patrol_step.zig)
-  carries a watch's posts field by field.
+  carries a watch's posts field by field; `event_answer` (cmd/event_answer.zig) answers a question (the shared
+  events, below).
 
 ## The home machine and the shared region
 
@@ -350,7 +351,8 @@ records are one state on every machine:
   ascending id (the slots differ between machines; the ids, counted on every machine, do not): each next record is
   looked up afresh, so a handler may free any record, its own too. A record made during the pass (its id at or above
   the counter at the pass's start) runs from the next minute on. Then the other records run by slot, as before. The
-  per-frame runners (`he_RunQuickList`, `he_RunEveryFrameEvents`) leave the shared kinds out.
+  per-frame runners (`he_RunQuickList`, `he_RunEveryFrameEvents`) leave the shared kinds out, but for a question's
+  window (below).
 - **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
   (aishared.zig `sendClassOf`; the kind is the new record's, the posted record's, or the leaver's job's: cm.c
   `cm_SendEvent`). A record made in place gives its slot the record (`cm_KeepValue`). In the events' region such a
@@ -359,9 +361,36 @@ records are one state on every machine:
 - **Checked whole.** Their rows are netsum's table `sevt`, in the total.
 
 A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike (no
-`he_IsActive` gate, no local player, no per-frame flag 8 or 0x10). The kinds: the delay 0x80 (`he_RunDelay`, whose
-existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81 (`he_RunConversion`, its turns of faith
-field deltas in place).
+`he_IsActive` gate, no local player, no per-frame run: flag 0x10, or flag 8 but for a question's window). The kinds:
+the delay 0x80 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
+(`he_RunConversion`, its turns of faith field deltas in place), and the questions the feast invitation 0x36 and the
+protection money's question 0x63.
+
+**The questions.** A question is a shared kind whose record asks its character, a human, in a window of the event
+bar (flag 8; he.h `HE_QUESTION_ASKING`):
+- The record waits in the stage `HE_QUESTION_ASKING` until its end (`he_AskQuestion`, at its creation for a human).
+  `he_RunQuickList` runs only its window per frame (he.c `he_RunQuestionWindow`, the kind's opener given by
+  `he_SetQuestionWindow`): it opens on the machine where the asked character plays (`AICHAR_PLAYER`), and its click
+  (the text button yes, button 1 no, any other dismisses) sends the player command `event_answer` (event id, stage,
+  answer; `he_AnswerQuestion`) and keeps the window shut until the record moves on. A window is presentation: one
+  that cannot open waits for a free slot, and the bar's room frees no shared record (`he_FreeOldestSlot`); a full
+  quick list leaves a shared record unlisted, without its window, but made.
+- On arrival every machine checks the command: the record is a question (world.zig `Question`), it asks the
+  issuer's character and still waits in the stage the window showed, the asking one; a second or late answer is
+  refused alike (`Stale`, `NoEvent` once freed). It sets the stage `HE_QUESTION_ANSWERED` + the answer and the end
+  to the clock, so the record runs at the next minute's pass.
+- The run handler decides in the events' region: on the answer, on the time's end (the kind's own rule for no
+  answer), or, for a computer asked, by its own rule from the events' stream. Its news are `he_Notice`'s, its
+  changes in place.
+- A question kind: its line in `shared_kinds` and in world.zig `Question`, its window opener, and its run handler on
+  `HE_QUESTION_ASKING` and the answered stages.
+
+The feast invitation 0x36 (he_person.c `he_RunFeastInvitation`): a human guest answers within a day, a computer's
+master exam (`ai_MasterExamPassed`) decides two hours after the invitation, and so does it for a human who did not
+answer; a guest who declines or fails leaves the feast's guests in place (the salon's field delta, or the feast event's
+field on its every copy). The protection money's question 0x63 (`he_RunProtectionAsk`): the owner answers within three
+hours; the answer goes into the protection money event 0x62 in place on its every copy while that waits for it
+(stage 3, answer 2), and makes it due; without an answer the event reports none after its own three hours.
 
 ## The AI: what runs where
 
@@ -467,11 +496,12 @@ others passive. Single player keeps flag 1.
 
 A connection that closes without its game's own `CMSYS_PLAYER_LEFT` gets one made by the session (session.zig
 `announceLeave`, arg 0 `CMSYS_PLAYER_LEFT_LOST`), relayed in its turn batch. The games take the character from
-`ai_HomeChars` and mark the index in `ai_HomesLeft`, so homes fall to a live machine. A party whose human host left
-ends by the master's message (cmscene.c `cm_EndsParty`); in a scene party the host answers for the leaver's
-character as for a computer's (cmscene.c `cm_HostAnswers`: his votes in a council session, for one). The leaver's
-character stays a human; a network save (the round's autosave, options.c `ai_SaveNetworkGame`) waits for the acks of
-the humans still in the game.
+`ai_HomeChars` and mark the index in `ai_HomesLeft`, so homes fall to a live machine. A question that asks the
+leaver waits out its time and takes its kind's rule for no answer (the shared events, the questions). A party whose
+human host left ends by the master's message (cmscene.c `cm_EndsParty`); in a scene party the host answers for the
+leaver's character as for a computer's (cmscene.c `cm_HostAnswers`: his votes in a council session, for one). The
+leaver's character stays a human; a network save (the round's autosave, options.c `ai_SaveNetworkGame`) waits for
+the acks of the humans still in the game.
 
 ## Parties and fights
 
@@ -563,7 +593,8 @@ owner's haunting) the test player sends as that computer's own message, from its
 ATTACK, HAUNT): no player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap
 0x3c, the attack 0x49 and the shared kinds' events 0x80 and 0x81. A haunting 0x88 (HAUNT) is a one-machine event:
 its run puts the haunter into its group on the running machine alone (he_grave.c he_RunHaunting), so his job, alike
-in netsum's total, differs; the scripted run has none.
+in netsum's total, differs; the scripted run has none. INVITE and PROTECT bring the questions 0x36 and 0x63 as a
+feast's and a robbers' camp's messages, and ANSWER clicks their window.
 
 ## Checking a change
 

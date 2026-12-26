@@ -137,12 +137,35 @@ extern char he_OptsPathArr
    (src/zig/aishared.zig shared_kinds). Every machine makes such a record from its message without copy marks (cm.c
    cm_MakeLongMessageEvent), runs its alloc handler (he_CreateEvent) and its run handler (he_RunEvents, in the order
    of the records' ids, not their slots) in the events' region (aishared.h, AI_PART_EVENTS), where its posts and
-   messages apply in place; the per-frame runners (he_RunQuickList, he_RunEveryFrameEvents) leave it out */
+   messages apply in place; the per-frame runners leave it out, but for a question's window (he_RunQuickList) */
 int he_KindShared(int kind);
 /* the port's: the live record of the event id `id`, 0 none; no search cursor moves (he_FindEvent's do) */
 struct AIJOB *he_EventById(int id);
 /* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them */
 void he_ShareLoadedEvents(void);
+/* the port's questions (docs/lockstep.md, the questions): a shared kind whose record asks its character, a human, in
+   a window of the event bar. The record waits in the stage HE_QUESTION_ASKING until its end; the window opens only
+   on the machine where the asked character plays, and its click is the player command event_answer
+   (pcmd_EventAnswer), which on every machine sets the stage HE_QUESTION_ANSWERED + the answer and makes the record
+   due, so that its run handler acts on the answer in the events' region. src/zig/sim/world.zig Question lists the
+   kinds the command takes */
+#define HE_QUESTION_ASKING 1
+#define HE_QUESTION_ANSWERED 0x40
+/* the answers: the window's text button (D2CLICK_TEXT), its button 1, any other click on it */
+#define HE_ANSWER_YES 0
+#define HE_ANSWER_NO 1
+#define HE_ANSWER_DISMISS 2
+#define HE_ANSWERS 3
+typedef void (*HEWINDOW)(struct AIJOB *ev);
+/* the question kind's window: opens ev's slot with its text (he_OpenEventSlot), presentation only */
+void he_SetQuestionWindow(int kind, HEWINDOW open);
+/* a question's record from now on waits `hours` for the answer */
+void he_AskQuestion(struct AIJOB *ev, int hours);
+/* the answer of this machine's player to the question ev (HE_ANSWER_*), as its window's click sends it: the player
+   command, the window closed until the record moves on; the send slot, -1 none */
+int he_AnswerQuestion(struct AIJOB *ev, int answer);
+/* the first question of the kind, by id, that asks the character `chr` (an index of ai_Chars) now; 0 none */
+struct AIJOB *he_QuestionFor(int chr, int kind);
 /* the port's gate of seam B (docs/lockstep.md): every machine runs a shared event's alloc and run handlers, so a
    follow-up that needs local state is sent by the active copy alone */
 #define he_IsActive(e) (((e)->opts & HE_OPT_ACTIVE) != 0)

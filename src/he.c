@@ -151,6 +151,7 @@ int he_RegisterEventTypeA2();
 #include "amt.h"
 #include "mission.h"
 #include "rmsg.h"
+#include "pcmd.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
@@ -271,7 +272,9 @@ int he_FreeOldestSlot(void) {
 
   oldest = ai_Time_rec;
   for (i = 0; i < 16; i++) {
+    /* the port's: a shared kind's record is the same on every machine, so a window's room frees none */
     if (he_EventSlots_tbl[i].ev != 0 && he_EventSlots_tbl[i].obj != -1 &&
+        !he_KindShared(he_EventSlots_tbl[i].ev->kind) &&
         gm_CompareTime(&he_EventSlots_tbl[i].ev->start, &oldest) < 0) {
       oldest = he_EventSlots_tbl[i].ev->start;
       best = he_EventSlots_tbl[i].ev;
@@ -695,11 +698,15 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
     for (j = 0; j < 0x100; j++)
       if (he_QuickList[j] == 0)
         break;
-    if (j == 0x100)
+    /* the port's: a shared kind's record is made on every machine whatever its list holds, unlisted when full (no
+       window) */
+    if (j == 0x100 && !he_KindShared(msg->type))
       return 0;
-    he_QuickList[j] = ev;
-    if (j > he_QuickTop)
-      he_QuickTop = j;
+    if (j < 0x100) {
+      he_QuickList[j] = ev;
+      if (j > he_QuickTop)
+        he_QuickTop = j;
+    }
   }
   ev->kind = msg->type;
   ev->id = ai_EventId;
@@ -745,7 +752,17 @@ void he_FreeEvent(AIJOB *ev) {
     mem_Free(ev->text);
     ev->text = 0;
   }
-  if (ev->opts & 8) {
+  if ((ev->opts & 8) != 0 && he_KindShared(ev->kind)) {
+    /* the port's: a shared kind's record, unlisted where the list was full (he_CreateEvent), is freed alike */
+    if (ev->slot != 0)
+      he_ReleaseSlot(ev);
+    for (i = 0; i < 0x100; i++)
+      if (he_QuickList[i] == ev)
+        he_QuickList[i] = 0;
+    for (t = he_QuickTop; t >= 0 && he_QuickList[t] == 0; t--)
+      ;
+    he_QuickTop = t < 0 ? 0 : t;
+  } else if (ev->opts & 8) {
     for (i = 0; i < 0x100; i++)
       if (he_QuickList[i] == ev)
         break;
@@ -1322,7 +1339,89 @@ void he_RunEvents(void) {
     } while (i <= he_EventTop);
   }
 }
-/* 0x53edf0, runs the run handler of the quick list records (0x74db40) */
+/* ---- the questions (he.h HE_QUESTION_ASKING) ------------------------------------------------------------------ */
+
+static HEWINDOW he_QuestionWindows[HE_KINDS];
+/* the questions this machine's player answered whose command has not arrived yet: their windows stay shut. A ring
+   of event ids + 1 (0 empty; the ids only grow), as many as the bar's slots */
+#define HE_ANSWERS_SENT 16
+static int he_AnswersSent[HE_ANSWERS_SENT];
+static int he_AnswersSentNext;
+
+void he_SetQuestionWindow(int kind, HEWINDOW open) {
+  if (kind >= 0 && kind < HE_KINDS)
+    he_QuestionWindows[kind] = open;
+}
+
+void he_AskQuestion(AIJOB *ev, int hours) {
+  ev->start = ai_Time_rec;
+  ev->end = ai_Time_rec;
+  gm_AddTime(&ev->end, hours, 0, 0);
+  ev->stage = HE_QUESTION_ASKING;
+}
+
+static int he_AnswerSent(int id) {
+  int i;
+
+  for (i = 0; i < HE_ANSWERS_SENT; i++)
+    if (he_AnswersSent[i] == id + 1)
+      return 1;
+  return 0;
+}
+
+int he_AnswerQuestion(AIJOB *ev, int answer) {
+  int slot = pcmd_EventAnswer(ev, ev->stage, answer);
+
+  if (slot < 0)
+    return slot;
+  he_AnswersSent[he_AnswersSentNext] = ev->id + 1;
+  he_AnswersSentNext = (he_AnswersSentNext + 1) % HE_ANSWERS_SENT;
+  if (ev->slot != 0)
+    he_ReleaseSlot(ev);
+  return slot;
+}
+
+AIJOB *he_QuestionFor(int chr, int kind) {
+  AIJOB *e, *best = 0;
+  int i;
+
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
+    e = &he_Evts[i];
+    if (e->kind == kind && e->kind != 0 && e->chr == chr && e->stage == HE_QUESTION_ASKING &&
+        (best == 0 || e->id < best->id))
+      best = e;
+  }
+  return best;
+}
+
+/* the window of a shared question per frame, its presentation only: open while the record asks this machine's
+   player, its click the answer. The record's stage, end and fate are the events' region's (he_RunEvents) */
+static void he_RunQuestionWindow(AIJOB *ev) {
+  HEWINDOW open = he_QuestionWindows[(unsigned char)ev->kind];
+  int asks;
+
+  if (open == 0)
+    return;
+  asks = ev->stage == HE_QUESTION_ASKING && ev->chr != AI_NO_CHAR && ai_Chars[ev->chr].kind == AICHAR_PLAYER &&
+         !he_AnswerSent(ev->id);
+  if (!asks) {
+    if (ev->slot != 0)
+      he_ReleaseSlot(ev);
+    return;
+  }
+  if (ev->slot == 0) {
+    open(ev);
+    return;
+  }
+  if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
+    return;
+  he_AnswerQuestion(ev, d2_ClickId == D2CLICK_TEXT ? HE_ANSWER_YES
+                        : d2_ClickId == 1          ? HE_ANSWER_NO
+                                                   : HE_ANSWER_DISMISS);
+}
+
+/* 0x53edf0, runs the run handler of the quick list records (0x74db40). The port's: a shared kind's record only its
+   question's window (he_RunQuestionWindow) */
 
 void he_RunQuickList(void) {
   AIJOB *pb;
@@ -1333,7 +1432,9 @@ void he_RunQuickList(void) {
       if (i >= 0x100)
         return;
       pb = he_QuickList[i];
-      if (pb != 0 && pb->kind < HE_KINDS && !he_KindShared(pb->kind)) {
+      if (pb != 0 && pb->kind < HE_KINDS && he_KindShared(pb->kind))
+        he_RunQuestionWindow(pb);
+      else if (pb != 0 && pb->kind < HE_KINDS) {
         he_RecheckEventPerson(pb);
         he_aRunHandlers[pb->kind](pb);
       }

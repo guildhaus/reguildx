@@ -46,6 +46,8 @@ pub const SendClass = enum(c_int) {
 pub const shared_kinds = [_]u8{
     0x80, // HE_VERZOEGERUNG, the delay of the town offices' recalculation (he_person.c he_RunDelay)
     0x81, // HE_BEKEHRUNG, the conversion (he_person.c he_RunConversion)
+    0x36, // HE_FEST_MSG, the feast invitation, a question (he_person.c he_RunFeastInvitation)
+    0x63, // HE_SCHUTZGELD_MSG, the protection money's question (he_person.c he_RunProtectionAsk)
 };
 
 const shared_table: [256]bool = blk: {

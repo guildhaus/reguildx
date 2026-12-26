@@ -128,6 +128,13 @@ int pcmd_JobMove(struct AICHAR *worker, struct AIJOB *job);
    for another kind or a sum of 0 or below) */
 int pcmd_BookSpending(int kind, int amount);
 
+/* a question window's click (he.c he_AnswerQuestion): the answer (HE_ANSWER_*) of the issuer to the question ev, a
+   shared kind's record that asks him, in its stage `stage`. On arrival every machine sets the record's stage
+   HE_QUESTION_ANSWERED + the answer and its end to the clock; refused unless the record is a question (world.zig
+   Question) for the issuer's character and still in that stage, its asking one (a second or late answer). The send
+   slot, -1: none (also for an answer that is none of HE_ANSWER_*) */
+int pcmd_EventAnswer(struct AIJOB *ev, int stage, int answer);
+
 /* the scripted test player's setups (src/zig/sim/cmd/test_setup.zig; testplay.c), applied only in a game whose host
    runs with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level
    AI_LEVEL_FIRST .. AI_LEVEL_LAST, its action points (taken into 0 .. AI_ACTION_POINTS_MAX), married to the character

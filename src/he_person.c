@@ -986,15 +986,98 @@ void he_AllocDueInTwo(AIJOB *e) {
   e->stage = 0;
 }
 #endif
-/* the port's: the feast's (HE_FEST, on every machine) guest slot i freed by a post of the feast, at one message point
-   on every machine. The original freed it in place on the invited character's machine, where this invitation (a
-   one-machine event) runs, and posted the invitation, which it frees right after: the host's and the other machines'
-   feasts kept the guest who declined */
-static void he_SendFeastGuestGone(AIJOB *feast, int i) {
-  AIJOB next = *feast;
+void he_AllocDueInTwo(AIJOB *e);
 
-  next.festGuests[i] = -1;
-  cm_SendExSetHE(feast->stage, &next);
+/* the feast invitation's time to answer (the original's stage 0 of 0x543ac0) and its stage that decides by the
+   master exam (a computer's guest, a human's past that time) */
+#define HE_INVITATION_ASK_HOURS 0x18
+#define HE_INVITATION_EXAM 2
+
+/* the port's alloc handler of the feast invitation 0x36: he_AllocDueInTwo, and a human guest is asked at once for a
+   day (the original's stage 0, which the window's per-frame run took at once) */
+void he_AllocFeastInvitation(AIJOB *e) {
+  he_AllocDueInTwo(e);
+  if (e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+    he_AskQuestion(e, HE_INVITATION_ASK_HOURS);
+}
+/* the examiner of the feast invitation e and where its guests are: the owner of the building e->from with its feast
+   table object (examAt 0), or the host of the feast event examFeast (examAt 1); 0 when gone */
+static AICHAR *he_InvitationHost(AIJOB *e, AIBLD **bld, AIOBJ **table, AIJOB **feast) {
+  *bld = 0;
+  *table = 0;
+  *feast = 0;
+  if (e->examAt == 0) {
+    gm_FindById(bld, 0, 0, e->from);
+    if (*bld == 0)
+      return 0;
+    *table = gm_Query((*bld)->objList, 1, 0, ob_SALON);
+    if (*table == 0 || (*bld)->owner == 0xffff)
+      return 0;
+    return &ai_Chars[(*bld)->owner];
+  }
+  if (e->examAt == 1) {
+    *feast = he_EventById(e->examFeast);
+    if (*feast == 0 || (*feast)->kind != HE_FEST)
+      return 0;
+    return &ai_Chars[(*feast)->chr];
+  }
+  return 0;
+}
+/* the guest place of the candidate cand in the feast's table or event, 4 none */
+static int he_InvitedAt(AIJOB *e, AIOBJ *table, AIJOB *feast, AICHAR *cand) {
+  int i;
+
+  for (i = 0; i < 4; i++)
+    if ((e->examAt == 0 ? table->feast.guests[i] : feast->festGuests[i]) == (int)cand->netId)
+      break;
+  return i;
+}
+/* the candidate stays a guest: the examiner hears it, while the candidate is a guest */
+static void he_InvitationAccepted(AIJOB *e, AIOBJ *table, AIJOB *feast, AICHAR *master, AICHAR *cand) {
+  char buf[0x200];
+
+  if (he_InvitedAt(e, table, feast, cand) < 4) {
+    txt_Format(buf, TXT_MN_FEST_EINLADUNG_ANGENOMMEN, cand->id);
+    he_Notice(master->netId, -1, buf, 0, 0x5ec, 0);
+  }
+}
+/* the candidate leaves the feast's guests (the table's field by a field delta, in place in the events' region, or
+   the feast event's field in place on its every copy) and the examiner hears it, while the candidate is a guest */
+static void he_InvitationDeclined(AIJOB *e, AIOBJ *table, AIJOB *feast, AICHAR *master, AICHAR *cand) {
+  char buf[0x200];
+  int none = -1;
+  int i = he_InvitedAt(e, table, feast, cand);
+
+  if (i == 4)
+    return;
+  if (e->examAt == 0) {
+    cm_BeginFieldBlock(table, table->objId);
+    cm_AddFieldDelta(sizeof(int), 1, AI_FIELD(AIOBJ, feast.guests[i]), &none);
+    cm_SendFieldDeltas();
+  } else
+    feast->festGuests[i] = none;
+  txt_Format(buf, TXT_MN_FEST_EINLADUNG_ABGELEHNT, cand->id);
+  he_Notice(master->netId, -1, buf, 0, 0x5ec, 0);
+}
+/* the window of the feast invitation 0x36 (he.h HEWINDOW): the text 0x1770 / 0x1771 and the voice */
+static void he_FeastInvitationWindow(AIJOB *e) {
+  AIBLD *bld;
+  AIOBJ *table;
+  AIJOB *feast;
+  AICHAR *master = he_InvitationHost(e, &bld, &table, &feast);
+  AICHAR *cand = &ai_Chars[e->chr];
+
+  if (master == 0)
+    return;
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
+  if (e->slot == 0)
+    return;
+  d2_SetForm(e->slot->win, 0);
+  if (e->examAt == 0)
+    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG, bld->owner, cand->id, e->examText, bld, master->id, cand->id);
+  else
+    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG + 1, bld->owner, cand->id, e->examText, master->id, cand->id);
+  snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_28", 0);
 }
 /* 0x543ac0, a Ghidra miss (disassembled): the run handler of the master exam at a feast (kind 0x36). The examiner is
    the owner of the building e->from, the guests read from its feast table object (gm_Query kind 0x17), or (examAt 1)
@@ -1004,176 +1087,48 @@ static void he_SendFeastGuestGone(AIJOB *feast, int i) {
    due in a day. Stage 1 waits for the answer in that window (d2_ClickId 0: passed, 1: failed) or for the due time
    (then stage 2); stage 2 decides by ai_MasterExamPassed. Passed: the examiner hears 0x1785; failed: the candidate
    leaves the feast's guests (the table's field, or the feast event re-posted) and the examiner hears 0x1786; either
-   only while the candidate is a guest. The text 0x1771 reads the owner of a null building: kept as the original */
+   only while the candidate is a guest. The text 0x1771 reads the owner of a null building: kept as the original.
+   The port's: a shared question (he.h HE_QUESTION_ASKING). The window is he_FeastInvitationWindow, its click the
+   command event_answer; this handler runs in the events' region on every machine: the computer's exam draws from its
+   stream, the news are he_Notice's, and a declined guest leaves the feast in place, where the original's one machine
+   sent the table's field delta or posted the feast's whole record */
 void he_RunFeastInvitation(AIJOB *e) {
-  AIBLD *bld = 0;
-  AIOBJ *table = 0;
-  AIJOB *feast = 0;
+  AIBLD *bld;
+  AIOBJ *table;
+  AIJOB *feast;
   AICHAR *master, *cand;
-  int i, none;
-  char buf[0x200];
 
   if (e->stage == -1 || e->stage == -2) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
     he_FreeEvent(e);
     return;
   }
-  if (e->examAt == 0) {
-    gm_FindById(&bld, 0, 0, e->from);
-    if (bld == 0) {
-      if (e->slot != 0)
-        he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    table = gm_Query(bld->objList, 1, 0, ob_SALON);
-    if (table == 0 || bld->owner == 0xffff) {
-      if (e->slot != 0)
-        he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    master = &ai_Chars[bld->owner];
-    if (master == 0) {
-      if (e->slot != 0)
-        he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-  } else if (e->examAt == 1) {
-    feast = he_FindEvent(2, 1, e->examFeast, 0, HE_FEST);
-    if (feast == 0) {
-      if (e->slot != 0)
-        he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    master = &ai_Chars[feast->chr];
-    if (master == 0) {
-      if (e->slot != 0)
-        he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-  } else {
+  master = he_InvitationHost(e, &bld, &table, &feast);
+  if (master == 0) {
     he_FreeEvent(e);
     return;
   }
   cand = &ai_Chars[e->chr];
   if (!AICHAR_IS_HUMAN(cand->kind))
-    e->stage = 2;
+    e->stage = HE_INVITATION_EXAM;
   switch (e->stage) {
   case 0:
-    he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    d2_SetForm(e->slot->win, 0);
-    if (e->examAt == 0)
-      io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG, bld->owner, cand->id,
-                   e->examText, bld, master->id, cand->id);
+    he_AskQuestion(e, HE_INVITATION_ASK_HOURS);
+    return;
+  case HE_QUESTION_ASKING:
+  case HE_INVITATION_EXAM:
+    if (ai_MasterExamPassed(master, cand) == 1)
+      he_InvitationAccepted(e, table, feast, master, cand);
     else
-      io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG + 1, bld->owner, cand->id,
-                   e->examText, master->id, cand->id);
-    e->start = ai_Time_rec;
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0x18, 0, 0);
-    snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_28", 0);
-    e->stage++;
-    return;
-  case 1:
-    if (gm_CompareTime(&ai_Time_rec, &e->end) > 0) {
-      he_ReleaseSlot(e);
-      e->stage++;
-      return;
-    }
-    if (gfx_ClickedForm != e->slot->win)
-      return;
-    none = -1;
-    if (d2_ClickId == -1)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      if (e->examAt == 0) {
-        for (i = 0; i < 4; i++)
-          if (table->feast.guests[i] == cand->netId)
-            break;
-      } else {
-        for (i = 0; i < 4; i++)
-          if (feast->festGuests[i] == cand->netId)
-            break;
-      }
-      if (i < 4) {
-        txt_Format(buf, TXT_MN_FEST_EINLADUNG_ANGENOMMEN, cand->id);
-        he_ShowNews(master->netId, -1, buf, 0, 0x5ec, 0);
-      }
-    } else if (d2_ClickId == 1) {
-      if (e->examAt == 0) {
-        for (i = 0; i < 4; i++)
-          if (table->feast.guests[i] == cand->netId) {
-            cm_BeginFieldBlock(table, table->objId);
-            cm_AddFieldDelta(4, 1, 0x1c + i * 4,
-                             &none); /* table->festGuests[i] = -1 */
-            cm_SendFieldDeltas();
-            break;
-          }
-      } else {
-        for (i = 0; i < 4; i++)
-          if (feast->festGuests[i] == cand->netId) {
-            he_SendFeastGuestGone(feast, i);
-            break;
-          }
-      }
-      if (i < 4) {
-        txt_Format(buf, TXT_MN_FEST_EINLADUNG_ABGELEHNT, cand->id);
-        he_ShowNews(master->netId, -1, buf, 0, 0x5ec, 0);
-      }
-    }
-    he_ReleaseSlot(e);
-    he_FreeEvent(e);
-    return;
-  case 2:
-    if (ai_MasterExamPassed(master, cand) == 1) {
-      if (e->examAt == 0) {
-        for (i = 0; i < 4; i++)
-          if (table->feast.guests[i] == cand->netId)
-            break;
-      } else {
-        for (i = 0; i < 4; i++)
-          if (feast->festGuests[i] == cand->netId)
-            break;
-      }
-      if (i < 4) {
-        txt_Format(buf, TXT_MN_FEST_EINLADUNG_ANGENOMMEN, cand->id);
-        he_ShowNews(master->netId, -1, buf, 0, 0x5ec, 0);
-      }
-    } else {
-      none = -1;
-      if (e->examAt == 0) {
-        for (i = 0; i < 4; i++)
-          if (table->feast.guests[i] == cand->netId) {
-            cm_BeginFieldBlock(table, table->objId);
-            cm_AddFieldDelta(4, 1, 0x1c + i * 4,
-                             &none); /* table->festGuests[i] = -1 */
-            cm_SendFieldDeltas();
-            break;
-          }
-      } else {
-        for (i = 0; i < 4; i++)
-          if (feast->festGuests[i] == cand->netId) {
-            he_SendFeastGuestGone(feast, i);
-            break;
-          }
-      }
-      if (i < 4) {
-        txt_Format(buf, TXT_MN_FEST_EINLADUNG_ABGELEHNT, cand->id);
-        he_ShowNews(master->netId, -1, buf, 0, 0x5ec, 0);
-      }
-    }
-    he_FreeEvent(e);
-    return;
+      he_InvitationDeclined(e, table, feast, master, cand);
+    break;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    he_InvitationAccepted(e, table, feast, master, cand);
+    break;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+    he_InvitationDeclined(e, table, feast, master, cand);
+    break;
   }
+  he_FreeEvent(e);
 }
 /* 0x544070, a Ghidra miss (disassembled): the alloc handler of the tribute event 0x35, once it is started (opts bit 4
    clear). Without its collector (tributeChr) the event is re-posted; with more than four tribute events running it is
@@ -4035,23 +3990,47 @@ void he_RunGang(AIJOB *e) {
 
 int ls_GetLanguage(); /* 0x5190a0 */
 
+/* the protection question's time to answer (the original's stage 0 of 0x54ae60); the stage of the protection
+   money event 0x62 that waits for the answer and its answer then (he_RunProtection's stage 2 for a player owner) */
+#define HE_PROTECTION_ASK_HOURS 3
+#define HE_PROTECTION_ASKED 3
+#define HE_PROTECTION_ASKED_PLAYER 2
+
 /* 0x54ae20, the alloc handler of the protection-ask event 0x63 (he_RunProtectionAsk): the due clock +0x52 is the
-   clock now, two minutes on */
+   clock now, two minutes on. The port's: the question asks at once for its three hours (the original's stage 0, which
+   the window's per-frame run took at once) */
 
 void he_AllocProtectionAsk(AIJOB *e) {
-
-  e->end = ai_Time_rec;
-  gm_AddTime(&e->end, 0, 2, 0);
+  he_AskQuestion(e, HE_PROTECTION_ASK_HOURS);
 }
-/* the port's: the answer and due clock of the protection-money event p (on every machine) by a post of p, at one
-   message point on every machine. The original wrote them in place first on the asked player's machine, where this
-   question (a one-machine event) runs, so that p came due there before the post reached the others */
-static void he_SendProtectionAnswer(AIJOB *p, int answer, AITIME *due) {
-  AIJOB next = *p;
+/* the protection money event the question 0x63 e answers and its victim building, both or 0 */
+static AIJOB *he_ProtectionAsked(AIJOB *e, AIBLD **b) {
+  AIJOB *p = he_EventById(e->protectionAskEvent);
 
-  next.protectionAnswer = answer;
-  next.end = *due;
-  cm_SendExSetHE(3, &next);
+  *b = p != 0 ? gm_FindBuildingById(p->protectionVictim) : 0;
+  return *b != 0 ? p : 0;
+}
+/* the window of the question 0x63 (he.h HEWINDOW): the news 0x1a8c with the collector, the amount and the
+   building, their order by the language, and the voice */
+static void he_ProtectionAskWindow(AIJOB *e) {
+  AIBLD *b;
+  AIJOB *p = he_ProtectionAsked(e, &b);
+
+  if (p == 0)
+    return;
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_SCHUTZGELD", 0x5f3);
+  if (e->slot == 0)
+    return;
+  d2_SetForm(e->slot->win, 0);
+  switch (ls_GetLanguage()) {
+  case 0:
+    io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->chr, p->protectionAmount, b);
+    break;
+  case 1:
+    io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->chr, b, p->protectionAmount);
+    break;
+  }
+  snd_QueueVoice(-7, 0, "_NACHRICHTEN_HS_34", 0, 0);
 }
 /* 0x54ae60, a Ghidra miss: the run handler of the event 0x63, the protection money question to a player victim
    ("Berufe\Messagebox_SCHUTZGELD"): it answers the protection money event 0x62 whose id it holds (AIJOB.protection*).
@@ -4060,69 +4039,36 @@ static void he_SendProtectionAnswer(AIJOB *p, int answer, AITIME *due) {
    that is over, else waits for a button: 0 pays (the event 0x62 goes on in stage 3 with the answer 1), 1 refuses
    (the answer 0); the answer's time is now. The port's: the payment is stage 3's alone. The original's button also
    set the building's flag 0x100, moved the money and counted it in the home building, and stage 3 did all of it
-   again: the owner paid twice and the collector's home counted it twice */
+   again: the owner paid twice and the collector's home counted it twice.
+   The port's: a shared question (he.h HE_QUESTION_ASKING). The window is he_ProtectionAskWindow, its click the
+   command event_answer; this handler runs in the events' region on every machine and writes the answer into the
+   event 0x62 in place, where the original's asked machine posted its whole record. An answer counts only while the
+   event 0x62 still waits for it (stage 3, answer 2): the original's answer in the last minute came after the event's
+   own three hours had reported no answer and ran its stage 3 again. Freed, it returns: the original went on into
+   the switch with the cleared record (stage 0) and freed it a second time */
 
 void he_RunProtectionAsk(AIJOB *e) {
-  AIJOB *p;
-  AIJOB *q;
-  AIBLD *b = 0;
-  AITIME now;
+  AIBLD *b;
+  AIJOB *p = he_ProtectionAsked(e, &b);
 
-  p = he_FindEvent(1, 1, e->protectionAskEvent);
-  q = p;
-  if (p != 0)
-    b = gm_BuildQuery(1, 1, q->protectionVictim);
-  if (e->stage == -2 || e->stage == -1 || p == 0 || b == 0) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
+  if (e->stage == -2 || e->stage == -1 || p == 0) {
     he_FreeEvent(e);
+    return;
   }
   switch (e->stage) {
   case 0:
-    he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_SCHUTZGELD", 0x5f3);
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    d2_SetForm(e->slot->win, 0);
-    switch (ls_GetLanguage()) {
-    case 0:
-      io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->chr, q->protectionAmount,
-                   b);
-      break;
-    case 1:
-      io_PrintText(TXT_MN_RAEUBER_SCHUTZGELD_MSGS, p->chr, b,
-                   q->protectionAmount);
-      break;
-    }
-    e->start = ai_Time_rec;
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 3, 0, 0);
-    snd_QueueVoice(-7, 0, "_NACHRICHTEN_HS_34", 0, 0);
-    e->stage++;
+    he_AskQuestion(e, HE_PROTECTION_ASK_HOURS);
     return;
-  case 1:
-    if (gm_CompareTime(&ai_Time_rec, &e->end) > 0) {
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+    if (p->stage == HE_PROTECTION_ASKED && p->protectionAnswer == HE_PROTECTION_ASKED_PLAYER) {
+      p->protectionAnswer = e->stage == HE_QUESTION_ANSWERED + HE_ANSWER_YES;
+      p->end = ai_Time_rec;
     }
-    if (gfx_ClickedForm != e->slot->win || d2_ClickId == -1)
-      return;
-    /* the original's offline game answered at 6:00 of today */
-    now = ai_Time_rec;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      e->stage = 3;
-      he_SendProtectionAnswer(p, 1, &now);
-    } else if (d2_ClickId == 1) {
-      e->stage = 3;
-      he_SendProtectionAnswer(p, 0, &now);
-    }
-    he_ReleaseSlot(e);
-    he_FreeEvent(e);
+    break;
   }
+  he_FreeEvent(e);
 }
-
 /* 0x54b170, the alloc handler of the protection-money event 0x62 (he_RunProtection): its slot is -1 and, when its
    opts bit 2 is clear, its answer is -1 (open), its due clock two minutes on, stage 1, and it is posted
    (cm_SendExSetHE 1, the slot kept) */
@@ -7718,8 +7664,9 @@ int he_RegisterEventTypes22(void) {
     return 1;
   if (he_SetEventHandlers(HE_FEST, he_AllocFeast, he_RunFeast) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_FEST_MSG, he_AllocDueInTwo, he_RunFeastInvitation) != 0)
+  if (he_SetEventHandlers(HE_FEST_MSG, he_AllocFeastInvitation, he_RunFeastInvitation) != 0)
     return 1;
+  he_SetQuestionWindow(HE_FEST_MSG, he_FeastInvitationWindow);
   if (he_SetEventHandlers(HE_PAMPHLET, he_AllocPamphlet, he_RunPamphlet) != 0)
     return 1;
   if (he_SetEventHandlers(HE_WERBUNG, he_AllocCourtship, he_RunCourtship) != 0)
@@ -7783,6 +7730,7 @@ int he_RegisterEventTypes22(void) {
   if (he_SetEventHandlers(HE_SCHUTZGELD_MSG, he_AllocProtectionAsk, he_RunProtectionAsk) !=
       0)
     return 1;
+  he_SetQuestionWindow(HE_SCHUTZGELD_MSG, he_ProtectionAskWindow);
   if (he_SetEventHandlers(HE_SCHUTZGELD, he_StartProtection, he_RunProtection) != 0)
     return 1;
   sv_RegisterActivity(0x62, 0x0, 0x0, 0x50e, -1);

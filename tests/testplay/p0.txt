@@ -59,6 +59,12 @@
 # thieves' guild, and 9 is more people than a message names. No haunting runs: the haunting 0x88 is a one-machine
 # event, whose run puts its haunter into its group on the running machine alone (he_grave.c he_RunHaunting), so that
 # his job differs between the machines; the residence is no graveyard.
+# The questions (docs/lockstep.md): player 1 invites the player to its feast at 14:05; the player declines, and the
+# second answer of the same minute finds the question answered; no protection question asks it then. At the start, while
+# its people are free (later in the day they may all be out), the robbers' camp demands protection money for the
+# residence; its collector walks from a quarter of an hour to two and a half (the residence's place), then asks for
+# three hours, and the player pays at 09:00, the fight running.
+year 0 06:03 PROTECT 4.0 expect issued
 year 0 06:05 PIECE 11.0 101 expect applied
 year 0 06:07 PIECE 11.0 101 expect refused HasPiece
 year 0 06:09 PIECE 4.0 101 expect refused OtherClass
@@ -82,6 +88,7 @@ year 0 07:20 PATROLON 41.0 0 1 expect applied
 year 0 07:25 RESERVE 41.0 0 2 expect applied
 year 0 07:30 RESERVE 41.0 0 1 expect applied
 year 0 07:35 FIGHT 0 expect issued
+year 0 09:00 ANSWER 99 0 expect applied
 year 0 09:00 TREATMENT 4.0 4 expect applied
 year 0 10:00 WAGE 99.3 80 expect skipped
 year 0 10:30 FLY 4.0 1 expect unparsed
@@ -94,6 +101,9 @@ year 0 13:30 CREST 8 expect not issued
 year 0 13:40 FEAST 4.0 0 -1 expect refused NotOwner
 year 0 14:00 FEES 4.0 5 10 expect refused NotBank
 year 0 14:30 FEES 15.0 5 10 expect skipped
+year 0 14:30 ANSWER 54 1 expect applied
+year 0 14:30 ANSWER 54 0 expect refused Stale
+year 0 14:32 ANSWER 99 0 expect skipped
 year 0 14:40 INTEREST 4.0 12 expect refused NotBank
 year 0 14:50 INTEREST 15.0 12 expect skipped
 year 0 14:55 ESCORT 4.0 0 1 expect skipped

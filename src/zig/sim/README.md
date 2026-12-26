@@ -83,7 +83,7 @@ machine's (`tools/testplay_check.zig`).
 | Zig reads and writes C's state | `world.zig` (the game's arrays, through `World` and the handles), `boundary.zig` (the local player) | in place, no copies |
 | A command pays | `world.zig` `World.money`, `World.moveMoney` (below) | money objects moved, made and removed in place |
 | A command hands a building on | `world.zig` `World.assignBuilding` | C's `gm_AssignBuilding` (f3gmt.c), as the ownership message 0x38 runs it |
-| A command changes an event | `world.zig` `World.event`, `Event`, `World.now` | a watch's fields (patrolWait, stage, end, guards, step, round, way), compare and set by the watch's commands; the game clock (`docs/lockstep.md`, seam C) |
+| A command changes an event | `world.zig` `World.event`, `Event`, `World.now` | a watch's fields (patrolWait, stage, end, guards, step, round, way), compare and set by the watch's commands; a question's stage and end (`Event.answer`); the game clock (`docs/lockstep.md`, seam C) |
 | A command announces | `world.zig` `World.notice` | C's `he_Notice` (he.c): a news box on its player's machine only, one event id counted on every machine (`docs/lockstep.md`, seam A) |
 | C types translated | `game_c.h` → the `game_c` module (`build.zig`, `addTranslateC`) | imported only by `world.zig` and `boundary.zig` |
 

@@ -36,6 +36,12 @@
 # its owner's haunting, decay and pact; 23 is a room, no piece. HISTORY runs the history's faith change (the
 # conversion 0x81) and the guild seats' break (the delay 0x80) on every machine, events of the shared kinds; 16 is
 # neither.
+# The questions (docs/lockstep.md): with its salon the player invites player 0 and a computer (the second other player
+# character) to a feast; player 0 is asked and declines (p0.txt), the computer's exam decides two hours later on every
+# machine; a second invitation finds the feast planned. At the start the robbers' camp demands protection money for the
+# joinery with another of its people (p0.txt's took the first), which the player refuses at 09:05 (its collector walks
+# from a quarter of an hour to two and a half, then asks for three hours).
+year 0 06:04 PROTECT 50.0 expect issued
 year 0 06:05 PIECE 72.0 508 expect applied
 year 0 06:07 PIECE 72.0 516 expect applied
 year 0 06:09 PIECE 72.0 507 expect applied
@@ -57,6 +63,7 @@ year 0 08:02 HISTORY 15 expect applied
 year 0 08:04 HISTORY 17 expect applied
 year 0 08:06 HISTORY 16 expect not issued
 year 0 09:00 JOB 50.0 0 -1 expect applied
+year 0 09:05 ANSWER 99 1 expect applied
 year 0 10:00 HIREWORKER 50.0 0 expect issued
 year 0 11:30 FIRE 50.0 1 expect issued
 year 0 11:00 TREATMENT 4.0 1 expect applied
@@ -75,6 +82,8 @@ year 0 13:30 FEAST 4.0 6 -1 expect not issued
 year 0 13:32 FEAST 4.0 -1 -1 expect not issued
 year 0 13:34 FEAST 50.0 0 -1 expect refused NotSalon
 year 0 14:00 CREST 7 expect refused Taken
+year 0 14:05 INVITE 4.0 0 1 expect issued
+year 0 14:07 INVITE 4.0 0 -1 expect skipped
 year 0 14:15 FEES 4.0 20 0 expect refused NotBank
 year 0 14:30 INTEREST 4.0 99 expect refused NotBank
 year 0 14:45 ESCORT 4.0 0 2 expect skipped

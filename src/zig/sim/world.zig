@@ -998,8 +998,43 @@ pub const WindowJob = enum(u8) {
     }
 };
 
+/// The kinds of event that ask a human a question (include/he.h HE_QUESTION_ASKING): shared kinds
+/// (src/zig/aishared.zig shared_kinds) whose window the player answers by the command event_answer.
+pub const Question = enum(u8) {
+    feast_invitation = c.HE_FEST_MSG,
+    protection = c.HE_SCHUTZGELD_MSG,
+};
+
+/// A question's answer, its window's button (include/he.h HE_ANSWER_*).
+pub const Answer = enum(i32) {
+    yes = c.HE_ANSWER_YES,
+    no = c.HE_ANSWER_NO,
+    dismiss = c.HE_ANSWER_DISMISS,
+
+    comptime {
+        std.debug.assert(@typeInfo(Answer).@"enum".field_names.len == c.HE_ANSWERS);
+    }
+};
+
+/// the stage in which a question waits for its answer
+pub const question_asking: i32 = c.HE_QUESTION_ASKING;
+/// an answered question's stage, plus the answer
+pub const question_answered: i32 = c.HE_QUESTION_ANSWERED;
+
 pub const Event = struct {
     raw: *c.AIJOB,
+
+    /// null: no question
+    pub fn question(e: Event) ?Question {
+        return std.enums.fromInt(Question, e.raw.kind);
+    }
+
+    /// The question answered: its stage HE_QUESTION_ANSWERED + the answer, due at `now`, so that its run in the
+    /// events' region acts on it.
+    pub fn answer(e: Event, a: Answer, now: Time) void {
+        e.raw.stage = question_answered + @backingInt(a);
+        e.setEnd(now);
+    }
 
     pub fn id(e: Event) EventId {
         return @fromBackingInt(e.raw.id);
@@ -2257,6 +2292,12 @@ pub const TestWorld = struct {
         return .{ .raw = &t.events[i] };
     }
 
+    /// Record i as the question of the kind to the character for_net_id, waiting for the answer.
+    pub fn addQuestion(t: *TestWorld, i: usize, id: i32, kind: Question, for_net_id: u32) Event {
+        t.events[i] = .{ .kind = @backingInt(kind), .id = id, .netId = @bitCast(for_net_id), .stage = question_asking };
+        return .{ .raw = &t.events[i] };
+    }
+
     /// Record i as an event of another kind, a burglary (HE_EINBRUCH).
     pub fn addAttack(t: *TestWorld, i: usize, id: i32, for_net_id: u32) Event {
         t.events[i] = .{ .kind = c.HE_EINBRUCH, .id = id, .netId = @bitCast(for_net_id) };
@@ -2775,6 +2816,18 @@ test "event handle: a watch's binding, guards, stage, end, step, round and way" 
     e.setPatrolWay(way);
     try std.testing.expectEqual(way, e.patrolWay());
     try std.testing.expectEqual(@as(i32, -1), cField(e.raw, "patrolWay")[1]);
+}
+
+test "event handle: a question's kind and its answer" {
+    var t: TestWorld = .{};
+    const q = t.addQuestion(0, 7, .protection, 624);
+    const watch = t.addWatch(1, 8, 624, .{ 1, -1, -1, -1 });
+    try std.testing.expectEqual(@as(?Question, .protection), q.question());
+    try std.testing.expectEqual(null, watch.question());
+    const now: Time = .{ .year = 1, .hour = 9, .min = 30, .sec = 0 };
+    q.answer(.no, now);
+    try std.testing.expectEqual(@as(i32, c.HE_QUESTION_ANSWERED + c.HE_ANSWER_NO), q.stage());
+    try std.testing.expectEqual(now, q.end());
 }
 
 test "PatrolStep: only 0 .. the way's length" {

@@ -295,6 +295,17 @@ export fn pcmd_BookSpending(kind: c_int, amount: c_int) callconv(.c) c_int {
     return issue(.{ .round_spending = .{ .line = k, .amount = v } });
 }
 
+export fn pcmd_EventAnswer(event: ?*boundary.CEvent, stage: c_int, answer: c_int) callconv(.c) c_int {
+    const e: world.Event = .{ .raw = event orelse return -1 };
+    const id: c_int = @backingInt(e.id());
+    boundary.trace("pcmd: issue event answer event %d stage %d answer %d", id, stage, answer);
+    const a = std.enums.fromInt(world.Answer, answer) orelse {
+        boundary.trace("pcmd: event answer event %d not issued: no answer", id);
+        return -1;
+    };
+    return issue(.{ .event_answer = .{ .event = e.id(), .stage = stage, .answer = a } });
+}
+
 export fn pcmd_TestLevel(level: c_int) callconv(.c) c_int {
     boundary.trace("pcmd: issue test setup level %d", level);
     const v = world.TitleLevel.fromInt(level) orelse {

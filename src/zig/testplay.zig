@@ -188,6 +188,23 @@
 //!   HAUNT <type>.<n> <k>           the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
 //!                                  the graveyard of any owner: one of its raised dead haunts, else one of its workers
 //!
+//! The questions (docs/lockstep.md, the questions) come to the player from another's feast or a robbers' camp; the
+//! test player brings them as their own messages and answers in the window:
+//!
+//!   INVITE <type>.<n> <k1> <k2>    the feast window's invitation from the player's building with its salon (lcdom.c
+//!                                  ai_FeastWindow's OK): the feast tomorrow at 20:00 with the k1-th and k2-th other
+//!                                  player characters (as INSULT's; -1 none) as guests, each invited (the event
+//!                                  0x36: a human is asked, a computer's exam decides two hours later), unless the
+//!                                  building has its feast planned
+//!   PROTECT <type>.<n>             the protection money 0x62 the first robbers' camp no human owns demands of the
+//!                                  player's building with one of its free people (ai.c ai_CalcMeisterRaeuber):
+//!                                  once the collector is there, the question 0x63 asks the player
+//!   ANSWER <kind> <answer>         the click on the window of the question of the event kind (54 the feast
+//!                                  invitation 0x36, 99 the protection 0x63) that asks the player, the first by id:
+//!                                  0 yes, 1 no, 2 another click (HE_ANSWER_*); skipped when none asks. Issued in the
+//!                                  minute as the other windows' commands are: no wait, and a scene's frames (a
+//!                                  fight's) do not hold it back
+//!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so
 //! an umlaut is a byte such as \xfc (u umlaut). A text has at most max_text bytes.
@@ -293,6 +310,9 @@ pub const commands = [_]Command{
     .{ .name = "KIDNAP", .sig = "aav", .player = false },
     .{ .name = "ATTACK", .sig = "aav", .player = false },
     .{ .name = "HAUNT", .sig = "av", .player = false },
+    .{ .name = "INVITE", .sig = "bvv", .player = false },
+    .{ .name = "PROTECT", .sig = "b", .player = false },
+    .{ .name = "ANSWER", .sig = "vv" },
 };
 
 pub const max_steps = 256;
