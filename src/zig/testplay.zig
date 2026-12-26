@@ -75,6 +75,11 @@
 //!   FEAST <type>.<n> <menu> <music>  the menu and the musicians of the next feast of the home of any owner, 0 the
 //!                                  best .. AI_FEAST_PICKS - 1, the least (no musicians), -1 kept (the feast
 //!                                  window's rows); a building without a salon: its first object, which is no salon
+//!   SETTING <type>.<n> <place> <weight> <factor>  the production setting of the building of any owner, as the
+//!                                  master letter sends it at its exit: the goods at <place> (from 0, -1 none) given
+//!                                  <weight> percent by the goods slider's spread, the factor slider at <factor>
+//!                                  percent, AI_SETTING_FACTOR_MIN .. AI_SETTING_FACTOR_MAX (-1 kept); skipped for
+//!                                  a building without goods
 //!
 //! The dialogs' commands run the code of a dialog's button, which waits for the answer to its own message (the waits
 //! of docs/lockstep.md's fixed sim tick); they are issued at the next frame of the game screen with no window
@@ -164,6 +169,7 @@
 //!   year 2 15:20 BUDGET 41.0 5000 expect applied
 //!   year 2 15:30 BUYOUT 32.0 expect applied
 //!   year 2 15:35 FEAST 4.0 2 -1 expect applied
+//!   year 2 15:37 SETTING 41.0 0 60 120 expect applied
 //!   year 2 15:40 QUICKSAVE expect issued
 //!   year 2 15:45 STORESLOT 50.0 1 expect issued
 //!   year 2 15:50 STORECAP 50.0 expect issued
@@ -228,6 +234,7 @@ pub const commands = [_]Command{
     .{ .name = "FEAST", .sig = "avv" },
     .{ .name = "ROOM", .sig = "v" },
     .{ .name = "CONDITION", .sig = "av" },
+    .{ .name = "SETTING", .sig = "avvv" },
 };
 
 pub const max_steps = 256;

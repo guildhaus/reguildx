@@ -257,6 +257,12 @@ int ai_BuildingMastersShared(const AIBLD *b);
 /* the port's: a worker, foreman or master of a business whose masters run on every machine: his job moves on every
    machine alike (the masters' region, the messages, an errand's end, he_errand.c) */
 int ai_JobShared(const AICHAR *c);
+/* the production settings (lcmap.c, ai_bld.h G8SETTING) */
+G8SETTING *ai_FindSetting(int id);                               /* 0x5a84b0 */
+void *ai_ProdSetting(AIBLD *bld);                                /* 0x5a8560 */
+void ai_FillSettingWeights(AIBLD *bld, G8SETTING *rec);          /* 0x5a83b0 */
+void ai_SpreadSettingWeight(G8SETTING *rec, int good, unsigned char weight);
+int ai_SettingView(AIBLD *bld, G8SETTING *view);
 void ai_PlanSlots(AICHAR *ch, AIOBJ *b);         /* 0x47ec20 */
 void ai_SendRemoveEmptyGoods(AIOBJ *stall);      /* 0x47ed60 */
 void ai_EvaluateProduction(AICHAR *ch);          /* 0x47edb0 */

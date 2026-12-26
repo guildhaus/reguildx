@@ -379,6 +379,37 @@ static void ns_Yard(NSROW *r, const GVYARD *g) {
   ns_Hex(r, "yard.graves", ns_Fnv32(g->graves, gv_GraveTotals[g->kind] * (int)sizeof(GVGRAVE)));
 }
 
+/* a human's building's production setting (lcmap.c): made on every machine and changed by the player's command
+   (pcmd.h pcmd_SetProductionSetting). Its seed is local: the master who draws from it runs on his owner's machine */
+static void ns_Setting(NSROW *r, const AIBLD *b) {
+  const G8SETTING *s = ai_FindSetting(b->id);
+  int goods[AI_SETTING_SLOTS];
+  int weights[AI_SETTING_SLOTS];
+  unsigned int locks;
+  int i;
+
+  if (s == 0) {
+    ns_Int(r, "setting", 0);
+    return;
+  }
+  locks = 0;
+  for (i = 0; i < AI_SETTING_SLOTS; i++) {
+    goods[i] = s->slots[i].good;
+    weights[i] = s->slots[i].weight;
+    if (s->slots[i].lock != 0)
+      locks |= 1u << i;
+  }
+  ns_Int(r, "setting", 1);
+  ns_Ints(r, "setting.goods", goods, AI_SETTING_SLOTS);
+  ns_Ints(r, "setting.weights", weights, AI_SETTING_SLOTS);
+  ns_Hex(r, "setting.locks", locks);
+  ns_Uint(r, "setting.rotate", s->rotate);
+  ns_Float(r, "setting.factor", -1, s->factor);
+  ns_Local(r, 1);
+  ns_Int(r, "setting.seed", s->seed);
+  ns_Local(r, 0);
+}
+
 static void ns_BldRow(NSROW *r, const AIBLD *b) {
   int words[12];
 
@@ -429,6 +460,7 @@ static void ns_BldRow(NSROW *r, const AIBLD *b) {
   /* the work budget, which the round change spreads over the buildings after the renovations, every machine every
      character's since phase 3b (main.c main_EndRound) */
   ns_Int(r, "budget", b->budget);
+  ns_Setting(r, b);
   /* local: the panel's room and production scroll position, the chimney smoke effect */
   ns_Local(r, 1);
   ns_Uint(r, "mainRoom", b->mainRoom);

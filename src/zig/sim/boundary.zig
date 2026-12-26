@@ -13,6 +13,7 @@ pub const CObject = c.AIOBJ;
 pub const CEvent = c.AIJOB;
 pub const CChar = c.AICHAR;
 pub const CSysMessage = c.G17SYSMSG;
+pub const CSetting = c.G8SETTING;
 
 /// This machine's player, null before a game. Local: never read by a command's effect.
 pub fn localPlayer() ?world.Player {

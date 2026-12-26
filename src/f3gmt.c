@@ -1842,7 +1842,8 @@ int gm_FreeBuilding(AIBLD *b) {
     return -1;
   if (b->type == 0)
     return -2;
-  if (b->owner != 0xffff && ai_Chars[b->owner].kind == AICHAR_PLAYER)
+  /* the port's: every human's, as gm_CreateBuilding makes it */
+  if (b->owner != 0xffff && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
     ai_FreeProdSetting(b->id);
   switch (b->type) {
   case gb_WALDSTUECK:
@@ -1969,7 +1970,8 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   b->priceFactor = 1.0f;
   b->level = 100;
   b->smokeEffect = -1;
-  if (own != 0xffff && ai_Chars[own].kind == AICHAR_PLAYER)
+  /* the port's: every human's (kind 6 on his machine, 7 on the others), so that every machine has the setting */
+  if (own != 0xffff && AICHAR_IS_HUMAN(ai_Chars[own].kind))
     ai_ProdSetting(b);
   memset(&b->workSet, 0, sizeof(b->workSet));
   b->workSet.flags |= AI_WORK_ORDER_ACTIVE;
@@ -2549,9 +2551,10 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
   if (own != 0xffff) {
     o = bd->owner;
     if (o != own) {
-      if (o != 0xffff && ai_Chars[o].kind == AICHAR_PLAYER)
+      /* the port's: every human's, as gm_CreateBuilding makes it */
+      if (o != 0xffff && AICHAR_IS_HUMAN(ai_Chars[o].kind))
         ai_FreeProdSetting(bd->id);
-      if (ai_Chars[own].kind == AICHAR_PLAYER)
+      if (AICHAR_IS_HUMAN(ai_Chars[own].kind))
         ai_ProdSetting(b);
     }
     o = bd->owner;

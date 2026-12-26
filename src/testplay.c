@@ -204,6 +204,24 @@ static void tp_Profession(const TPSTEP *st, const char *line) {
   pcmd_ChangeProfession(group);
 }
 
+/* the master letter's goods slider and factor slider on its copy of the setting, sent as its exit sends it (lcamt.c
+   ai_MasterLetterSettings) */
+static void tp_Setting(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  G8SETTING view;
+  int place = st->args[2];
+
+  if (b == 0 || !ai_SettingView(b, &view)) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d with goods", line, st->args[0], st->args[1]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, setting %s, factor %d)", line, b->id, b->owner,
+               ai_FindSetting(b->id) != 0 ? "kept" : "new", (int)(view.factor * 100.0f));
+  if (place >= 0 && place < AI_SETTING_SLOTS)
+    ai_SpreadSettingWeight(&view, view.slots[place].good, (unsigned char)st->args[3]);
+  pcmd_SetProductionSetting(b, &view, st->args[4]);
+}
+
 /* ai_MasterLetterWindow's choice of the hire window (a building without a master whose letter is no notice) and
    ai_MasterHireWindow's request; the master walks to the building's main object, where the window takes the room its
    panel shows */
@@ -834,6 +852,9 @@ static void tp_Run(const TPSTEP *st) {
     netsum_Trace("testplayer: \"%s\" (building %d of %d, object %d of type %d, menu %d, music %d)", line, b->id,
                  b->owner, room->objId, room->id, room->feast.essen, room->feast.musik);
     pcmd_SetFeastMenu(room, st->args[2], st->args[3]);
+    return;
+  case TP_SETTING:
+    tp_Setting(st, line);
     return;
   case TP_HIRE:
     tp_Hire(st, line);

@@ -6,6 +6,7 @@ struct VFSFILE;
 
 #include "am_types.h" /* G9DOMIZIL, the Domizil table's entry (ai_DomizilTable) */
 #include "ai_types.h" /* AITIME, the goods-reserve clock (LCSETTINGS.reserveTime) */
+#include "ai_bld.h"   /* G8SETTING, the production settings */
 #include "portable.h" /* intptr_t: a text id or a string in one parameter */
 
 struct AIBLD;
@@ -225,38 +226,6 @@ extern int ai_DragStartY;  /* 0x6f26b8 */
 extern int ai_Dragging;    /* 0x6f26bc, 1 while the town map is dragged */
 extern struct D3OBJECT **
     ai_PlacementSites; /* 0x6f26b0, the candidate site list of the running building placement (the map window marks each entry) */
-/* The production settings chain (0x6f26c0, the head ai_Settings): one 0x4c-byte record per building, the seed at +4,
-   the rotation byte at +8, seven {good, weight, lock} slots at +0xc (stride 8) and the factor at +0x44 */
-typedef struct G8SLOT { /* one slot of a setting (stride 8) */
-  int good;             /* +0x00, the good id of the slot */
-  unsigned char
-      weight; /* +0x04, the slot's weight in percent (ai_FillSettingWeights sums the seven to 100) */
-  unsigned char
-      lock; /* +0x05, 1 when the row is locked (ai_MasterLetterSettings toggles it) */
-  char pad06[2];
-} G8SLOT;
-typedef struct
-    G8SETTING { /* 0x4c bytes, a production setting record (the next at +0x48) */
-  int bldId; /* +0x00, the id of the building it is for (G8BLD.id; the chain's key, ai_FindSetting / ai_FindSettingSlots) */
-  int seed;  /* +0x04, the LCG state of the record's random */
-  unsigned char
-      rotate; /* +0x08, the rotation index ai_SetSettingWeight advances */
-  char pad09[3];
-  G8SLOT slots
-      [7]; /* +0x0c, the seven good slots (ai_FindSettingSlots returns this table) */
-  float
-      factor; /* +0x44, the weight factor (1.0f at creation, ai_SettingFactor) */
-  struct G8SETTING *
-      next; /* +0x48, the next setting of the chain (ai_FreeSettingChain frees it first) */
-} G8SETTING;
-typedef struct
-    G8SETTAIL { /* the tail a setting's slot table points at: the seven slots, then the factor */
-  G8SLOT slots[7];
-  float
-      factor; /* +0x38 of the table (= +0x44 of the record), ai_SettingFactor */
-} G8SETTAIL;
-extern G8SETTING *
-    ai_Settings; /* 0x6f26c0, the head of the production settings chain, 0: none */
 extern char ai_NewsText
     [1024]; /* 0x6f26c8, the shared text buffer of the unit's news messages (txt_Format into it, he_ShowNews reads it) */
 extern char ai_NewsSecond
@@ -711,9 +680,6 @@ int lc_DeposeOffice(struct AICHAR *me, struct AICHAR *owner, struct AICHAR *ch);
 int lc_ApplyForOffice(struct AICHAR *me, unsigned int office);
 /* the dismissal's first button (trialwin.c ai_DismissalHandler): me has the office record office freed */
 int lc_DismissOfficeHolder(struct AICHAR *me, struct AMTREC *office);
-/* the weight factor of a production setting in percent (G8SETTAIL.factor * 100): the master letter's slider */
-#define LC_SETTING_FACTOR_MIN 0x32
-#define LC_SETTING_FACTOR_MAX 0x96
 int ai_InventoryHas(struct AICHAR *ch, int id);              /* 0x5ba6b0 */
 void ai_ObjectAngle(void *out_, struct D3OBJECT *plot);      /* 0x58fd90 */
 void ai_ObjectPosition(struct D3VECTOR *out,

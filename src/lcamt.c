@@ -2875,7 +2875,7 @@ void ai_LawBookInfoWindow(int textId, int lawText) {
    AI_WORK_ORDER_CARTS / AI_WORK_ORDER_UPGRADES; else those controls are -1), the budget counter (text
    TXT_MN_MEISTERBRIEF_MENU_BUDGET, AI_MASTER_BUDGET_MIN .. AI_MASTER_BUDGET_MAX, the converted budget *budget) and,
    for a class other than gt_GELDLEIHE with a production setting, the weight factor slider (text
-   TXT_MEISTERBRIEF_SELLNIVEAU, LC_SETTING_FACTOR_MIN .. LC_SETTING_FACTOR_MAX, the setting's factor in percent) into
+   TXT_MEISTERBRIEF_SELLNIVEAU, AI_SETTING_FACTOR_MIN .. AI_SETTING_FACTOR_MAX, the setting's factor in percent) into
    *factorCtrl (else -1) */
 
 void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
@@ -2927,10 +2927,10 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   d2_SetObjValue(ctrl, AI_MASTER_BUDGET_MIN, AI_MASTER_BUDGET_MAX, *budget);
   if (type->kind != gt_GELDLEIHE && setting != 0) {
     io_PrintText(TXT_MEISTERBRIEF_SELLNIVEAU);
-    ctrl = d2_WinOpenSlider(100, 300, 200, LC_SETTING_FACTOR_MIN, LC_SETTING_FACTOR_MAX, 0x7b, 0x1002,
+    ctrl = d2_WinOpenSlider(100, 300, 200, AI_SETTING_FACTOR_MIN, AI_SETTING_FACTOR_MAX, 0x7b, 0x1002,
                             d2_LastWindow);
     *factorCtrl = ctrl;
-    d2_SetObjValue(ctrl, LC_SETTING_FACTOR_MIN, LC_SETTING_FACTOR_MAX, (int)(setting->factor * 100.0f));
+    d2_SetObjValue(ctrl, AI_SETTING_FACTOR_MIN, AI_SETTING_FACTOR_MAX, (int)(setting->factor * 100.0f));
     return;
   }
   *factorCtrl = -1;
@@ -3105,12 +3105,20 @@ void ai_ShowSettingGoods(int win, G8SLOT *slots, int *sliders, int *locks) {
    AICHAR.flags1b4 into the building's too). The exit writes the chosen budget into the building and adds the
    difference to the master's budget (the port's: the player command pcmd_SetMasterBudget, sent when the counter
    changed, refused unless the issuer owns the building and it has a master; the original sent both as field
-   blocks, the difference against this machine's budget) */
+   blocks, the difference against this machine's budget). The port's: the goods weights, locks and factor change the
+   letter's own copy of the setting (lcmap.c ai_SettingView, ai_SpreadSettingWeight), which the exit sends as the
+   player command pcmd_SetProductionSetting when it changed; the original changed the record in place, made it at
+   the first opening and refreshed its goods (ai_RefreshProdSetting, which finds them all there: every spread keeps
+   the goods and the sum), all unsent */
 
 void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   static const unsigned int orders[AI_WORK_ORDERS] = {AI_WORK_ORDER_ACTIVE, AI_WORK_ORDER_STAFF,
                                                       AI_WORK_ORDER_CARTS, AI_WORK_ORDER_UPGRADES};
   int hasSetting;
+  G8SETTING view;
+  G8SETTING was;
+  int factor;
+  int factorWas;
   G8SLOT *slots;
   int budget;
   int budgetCtrl;
@@ -3124,18 +3132,21 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   int locks[7];
   int i;
 
-  hasSetting = 1;
   workTab = -1;
   goodsTab = -1;
   factorCtrl = -1;
-  slots = ai_FindSettingSlots(bld->id);
   memset(sliders, -1, sizeof(sliders));
-  if (slots == 0 && (slots = ai_ProdSetting(bld)) == 0) {
-    ai_MasterLetterPage = 0;
-    hasSetting = 0;
+  hasSetting = ai_SettingView(bld, &view);
+  slots = 0;
+  factorWas = -1;
+  if (hasSetting) {
+    slots = view.slots;
+    was = view;
+    factorWas = (int)(view.factor * 100.0f);
   } else {
-    ai_RefreshProdSetting(bld);
+    ai_MasterLetterPage = 0;
   }
+  factor = factorWas;
   win = d2_OpenForm(0, 0, "berufe\\_meisterbrief_2");
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
@@ -3168,14 +3179,15 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
             break;
         if (i < 7 && sliders[i] != -1) {
           d2_ClickId = -1;
-          ai_SetSettingWeight(bld, slots[i].good, d2_GetObjValue(sliders[i]));
+          ai_SpreadSettingWeight(&view, slots[i].good, d2_GetObjValue(sliders[i]));
           for (i = 0; i < 7; i++)
             if (sliders[i] != -1)
               d2_SetObjValue(sliders[i], 0, 100, slots[i].weight);
         }
       } else if (ai_MasterLetterPage == 0 && factorCtrl != -1 &&
                  d2_PointerObj == factorCtrl) {
-        ai_SetSettingFactor(bld, d2_GetObjValue(factorCtrl) * 0.01f);
+        factor = d2_GetObjValue(factorCtrl);
+        view.factor = factor * 0.01f;
       }
     }
     if (dm_L.lclick != 0 && d2_PointerObj != -1) {
@@ -3199,7 +3211,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
             if (d2_PointerObj == sliders[i])
               break;
           if (i < 7) {
-            ai_SetSettingWeight(bld, slots[i].good, d2_GetObjValue(sliders[i]));
+            ai_SpreadSettingWeight(&view, slots[i].good, d2_GetObjValue(sliders[i]));
             for (i = 0; i < 7; i++)
               if (sliders[i] != -1)
                 d2_SetObjValue(sliders[i], 0, 100, slots[i].weight);
@@ -3241,6 +3253,10 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   /* the port's: the budget as the player's command (pcmd.h), the master's difference taken on arrival */
   if (budget != gm_ConvertMoney(bld->budget, ai_OwnPlayer))
     pcmd_SetMasterBudget(bld, budget);
+  /* the port's: the setting as the player's command (pcmd.h) */
+  if (hasSetting && (memcmp(view.slots, was.slots, sizeof(view.slots)) != 0 || view.rotate != was.rotate ||
+                     factor != factorWas))
+    pcmd_SetProductionSetting(bld, &view, factor != factorWas ? factor : -1);
   d2_CloseView(win);
 }
 /* 0x5c3200, opens the master letter of the player's building (448 B .. its switch tables 0x5c3360 / 0x5c3374):

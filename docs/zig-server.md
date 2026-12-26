@@ -70,10 +70,11 @@ Done:
   the jitter mode, the generators' state in saves, a netsim network load.
 - Phase 3 up to 3e: the tools (home machine, shared region, AI streams), the AI's errands on every machine (3a), the
   round's AI (3b), the choice (3c), every action's execute (3d) and the masters of the computers' businesses (3e) on
-  every machine. `ai_IsLocalMaster` is gone.
+  every machine. `ai_IsLocalMaster` is gone. The players' production settings are shared state, changed by a player
+  command (3f.1).
 
 Remaining:
-- **3f**: the players' masters and the production settings command.
+- **3f**: the players' masters.
 - **3g**: the remaining gates.
 - **Phase 4**: events without active copies.
 - **Phase 5**: the simulation out of the cutscenes and interiors.
@@ -87,17 +88,23 @@ place, its event sends from home), its local fields go into netsum's total, and 
 
 ### 3f: the players' masters
 
-The production settings (lcmap.c `ai_Settings`, `ai_ProdSetting`: a building's goods weights, made on demand with a
-seed from rand(), changed by the owner's window, never sent, saved per machine) become shared state:
-- every machine makes a building's record alike, its seed from the master evaluation's stream;
-- the owner's window changes it by a player command (brought forward from phase 7);
-- the saves keep it on every machine alike.
+The production settings are shared state (docs/lockstep.md). A player's business's masters still run on his machine
+alone. What remains, in sub-steps that each leave the game agreeing:
 
-Then `ai_IsLocalJob`'s human rule goes, and so do the kind tests (`AICHAR_PLAYER` on the own machine,
-`AICHAR_NETPLAYER` elsewhere) in `ai_DrawSettingGood`'s callers and `ai_SettingFactor`. `renovationSpent` (the
-players' renovations and upgrades, ai.c `ai_BuyUpgrade`) goes into the total.
-
-**A player who leaves**: his businesses run on with his last settings; his character stays a human who does nothing.
+- **3f.2, the business's events and jobs alike.** A human's business's errand kinds (cm.c `cm_MakeLongMessageEvent`,
+  `he_IsErrandKind`) are made on every machine as a computer's are, the sender's copy active: today flag 1, on the
+  human's machine alone. Their senders are his masters and his windows: lc.c's production (`HE_PRODUKTION`) and
+  mining (`HE_ABBAU`), lcdom.c's hire (`HE_ARBEITER_EINSTELLEN`), repair, storage slots and capacity, renovation,
+  upgrades and harvest. The windows' moves of a worker into or out of a job (sv.c `sv_MoveToGroup`, in place on the
+  player's machine) become messages or player commands. netsum's `job`, the masters' job fields and the errand groups
+  of a human's business go into the total (`ai_JobShared`, netsum.c `ns_WorksShared`).
+- **3f.3, the masters move.** `ai_BuildingMastersShared` holds for a human's business, `ai_IsLocalJob`'s human rule
+  goes, and so do the kind tests (`AICHAR_PLAYER` on the own machine) in `ai_DrawSettingGood`'s callers and
+  `ai_SettingFactor`'s: `AICHAR_IS_HUMAN`. A setting's seed goes into the total. `renovationSpent` (ai.c
+  `ai_BuyUpgrade`, and the renovation window, lcdom.c, which books it in place) and `upgradeSpent` go into the total
+  by a message or a player command.
+- **3f.4, a player who leaves**: his businesses run on with his last settings, his character stays a human who does
+  nothing; a `--drop` run shows it.
 
 ### 3g: the remaining gates
 
@@ -193,6 +200,7 @@ Open, by the phase that resolves it:
   heap, necromancer's tower, ruins or angel statue and no raised dead), and the animals 0x15 (a herbalist that makes
   the toad slime or the toad drink) only in a local experiment; a fighter with the shadow dagger only in a local
   experiment (the forced fight's first attacker and defender given it, both sides by the players' orders or by the
-  computers').
+  computers'); a human's building without a production setting (one bought in the tutorial while the player is a
+  computer, an older save's), which the master letter's command makes, only in the unit tests.
 - **netsim and full screen**: a full-screen game elsewhere on the PC keeps netsim's games from getting a Direct3D
   device. Postponed.

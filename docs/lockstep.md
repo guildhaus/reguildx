@@ -358,6 +358,14 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   messages (`ai_TradeMsgCount`, reset at the region's start) and every open trade job, an errand on every machine.
   A master there frees a job's workers only among the characters whose job is alike (ai.c `ai_JobShared`: a
   business's workers, foremen, masters and a graveyard's raised dead).
+- **The production settings** (lcmap.c `ai_Settings`: a human's building's goods weights and sales factor, which
+  its master reads, `ai_DrawSettingGood`, `ai_SettingFactor`) are shared state. Every machine makes a human's
+  building's record when the building is made or handed to him (f3gmt.c `gm_CreateBuilding`, `gm_AssignBuilding`),
+  its seed drawn from the masters' stream (lcmap.c `ai_SettingSeed`). The master letter changes its own copy
+  (`ai_SettingView`, `ai_SpreadSettingWeight`) and sends it at its exit as the player command `production_setting`
+  (cmd/production_setting.zig), which makes the record on arrival where the building has none. The saves keep the
+  chain on every machine alike. Only the seed moves on one machine: the master that draws from it runs on his
+  owner's.
 - **Still one machine's**: a player's business's master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`: the
   local player's), after the region in the minute, adding its trade messages to the count, and its copy of
   `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
@@ -453,13 +461,13 @@ host's machine alone (`cm_DuelBooksHere`), as its office loss and relations do.
 src/netsum.c hashes the state at every minute's message point (cm.c `cm_ExTime`, before the AI) in every game.
 include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and the summary line.
 
-- **In the total**: time, characters, buildings (a graveyard's graves too), objects (`obj`, by objId), offices,
-  player records, the global row (id counters, simrng, the AI's streams, `gameTick`, weather, wind, laws, crimes,
-  evidence as a set, history, the crime grid's counts), town positions (`pos`), parties, markets (`mkt`) and the
-  errands (`errand`).
+- **In the total**: time, characters, buildings (a graveyard's graves and a human's production setting too),
+  objects (`obj`, by objId), offices, player records, the global row (id counters, simrng, the AI's streams,
+  `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the crime grid's counts), town positions
+  (`pos`), parties, markets (`mkt`) and the errands (`errand`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
-  (only its members have it), the local fields (`loc`: the job state and errand groups of the players' businesses, a
-  character's room, presentation) and rand() (`rnd`).
+  (only its members have it), the local fields (`loc`: the job state and errand groups of the players' businesses,
+  a production setting's seed, a character's room, presentation) and rand() (`rnd`).
 - Every game sends the total as `CMSYS_STATE_HASH`. The session (session.zig `Hashes`) compares a minute once every
   game in it has sent one; a game that left is not waited for. The first minute that differs is traced and told
   to every game (`CMSYS_DESYNC`), as is the first that agrees again. A game shows it as a chat line

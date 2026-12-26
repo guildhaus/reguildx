@@ -478,6 +478,105 @@ pub const MasterBudget = struct {
     }
 };
 
+/// The goods places of a production setting (ProductionSetting).
+pub const setting_slots = c.AI_SETTING_SLOTS;
+
+/// A goods weight of a production setting in percent: the master letter's goods sliders.
+pub const SettingWeight = struct {
+    percent: u8,
+
+    pub const max = c.AI_SETTING_WEIGHT_TOTAL;
+
+    pub fn clamp(v: i32) SettingWeight {
+        return .{ .percent = @intCast(std.math.clamp(v, 0, max)) };
+    }
+};
+
+pub const SettingWeights = [setting_slots]SettingWeight;
+
+/// The goods places whose weight a spread leaves as it is (the master letter's goods pictures).
+pub const SettingLocks = std.bit_set.Integer(setting_slots);
+
+/// The place a production setting's next spread starts at (lcmap.c ai_SetSettingWeight).
+pub const SettingSlot = struct {
+    index: std.math.IntFittingRange(0, setting_slots - 1),
+
+    pub fn fromInt(v: i32) ?SettingSlot {
+        if (v < 0 or v >= setting_slots) return null;
+        return .{ .index = @intCast(v) };
+    }
+};
+
+/// A production setting's sales factor in percent: the master letter's slider.
+pub const SettingFactor = struct {
+    percent: u8,
+
+    pub const min = c.AI_SETTING_FACTOR_MIN;
+    pub const max = c.AI_SETTING_FACTOR_MAX;
+
+    pub fn clamp(v: i32) SettingFactor {
+        return .{ .percent = @intCast(std.math.clamp(v, min, max)) };
+    }
+};
+
+/// A building's production setting (lcmap.c, the chain ai_Settings): the goods its master draws his next product by
+/// (ai_DrawSettingGood) and the factor he sells at (ai.c ai_SettingFactor).
+pub const ProductionSetting = struct {
+    raw: *c.G8SETTING,
+
+    /// 0: an empty place
+    pub fn good(s: ProductionSetting, i: usize) i32 {
+        return s.raw.slots[i].good;
+    }
+
+    pub fn weight(s: ProductionSetting, i: usize) u8 {
+        return s.raw.slots[i].weight;
+    }
+
+    pub fn weights(s: ProductionSetting) SettingWeights {
+        var out: SettingWeights = undefined;
+        for (&out, 0..) |*x, i| x.* = .{ .percent = s.weight(i) };
+        return out;
+    }
+
+    /// Of the used places: what a spread moves keeps it.
+    pub fn weightSum(s: ProductionSetting) u32 {
+        var sum: u32 = 0;
+        for (s.raw.slots) |slot| {
+            if (slot.good != 0) sum += slot.weight;
+        }
+        return sum;
+    }
+
+    pub fn locks(s: ProductionSetting) SettingLocks {
+        var out: SettingLocks = .empty;
+        for (s.raw.slots, 0..) |slot, i| out.setValue(i, slot.lock != 0);
+        return out;
+    }
+
+    pub fn rotate(s: ProductionSetting) u8 {
+        return s.raw.rotate;
+    }
+
+    /// As the master letter's slider shows it (lcamt.c ai_ShowWorkSettingsPage).
+    pub fn factorPercent(s: ProductionSetting) i32 {
+        return @intFromFloat(s.raw.factor * 100.0);
+    }
+
+    pub fn set(s: ProductionSetting, w: SettingWeights, l: SettingLocks, r: SettingSlot) void {
+        for (&s.raw.slots, w, 0..) |*slot, x, i| {
+            slot.weight = x.percent;
+            slot.lock = @intFromBool(l.isSet(i));
+        }
+        s.raw.rotate = r.index;
+    }
+
+    /// As the master letter's slider set it (lcamt.c ai_MasterLetterSettings: the percent times 0.01f).
+    pub fn setFactor(s: ProductionSetting, f: SettingFactor) void {
+        s.raw.factor = @as(f32, @floatFromInt(f.percent)) * 0.01;
+    }
+};
+
 pub const BuildingName = struct {
     bytes: [stored_name_len]u8,
     len: u8,
@@ -1255,6 +1354,11 @@ pub const World = struct {
     offices: []c.AMTREC = &.{},
     /// what World.giveOffice runs; the tests' worlds write the record and the holder's office kind only
     give_office: *const fn (Office, Player) void = giveOfficeFields,
+    /// the head of the production settings chain (lcmap.c ai_Settings); null: none
+    settings: ?*[*c]c.G8SETTING = null,
+    /// what World.makeProductionSetting runs; the tests' worlds link spare_setting
+    make_setting: *const fn (World, Building) ?*c.G8SETTING = linkSpareSetting,
+    spare_setting: ?*c.G8SETTING = null,
 
     pub fn game() World {
         return .{
@@ -1283,7 +1387,41 @@ pub const World = struct {
             .test_setups = c.tp_SetupsOn != 0,
             .offices = &c.amt_Table_tbl,
             .give_office = gameGiveOffice,
+            .settings = &c.ai_Settings,
+            .make_setting = gameMakeSetting,
         };
+    }
+
+    fn gameMakeSetting(_: World, b: Building) ?*c.G8SETTING {
+        _ = c.ai_ProdSetting(b.raw);
+        return c.ai_FindSetting(b.raw.id);
+    }
+
+    /// spare_setting for b at the chain's head, as ai_ProdSetting links a new one: for the tests, which have no C game
+    fn linkSpareSetting(w: World, b: Building) ?*c.G8SETTING {
+        const s = w.spare_setting orelse return null;
+        const head = w.settings orelse return null;
+        s.bldId = b.raw.id;
+        s.next = head.*;
+        head.* = s;
+        return s;
+    }
+
+    /// As lcmap.c ai_FindSetting finds it by the building's id.
+    pub fn productionSetting(w: World, b: Building) ?ProductionSetting {
+        const head = w.settings orelse return null;
+        var s: ?*c.G8SETTING = head.*;
+        while (s) |r| : (s = r.next) {
+            if (r.bldId == b.raw.id) return .{ .raw = r };
+        }
+        return null;
+    }
+
+    /// A new setting of the building, as the master letter's first opening made it (lcmap.c ai_ProdSetting: the goods
+    /// of its type, even weights, a seed from the masters' stream); null for a building without goods.
+    pub fn makeProductionSetting(w: World, b: Building) ?ProductionSetting {
+        const s = w.make_setting(w, b) orelse return null;
+        return .{ .raw = s };
     }
 
     fn gameGiveOffice(o: Office, p: Player) void {
@@ -1808,6 +1946,9 @@ pub const TestWorld = struct {
     clock: c.AITIME = .{},
     test_setups: bool = false,
     offices: [4]c.AMTREC = @splat(.{ .owner = Office.no_owner, .x14 = Office.no_owner }),
+    settings: [2]c.G8SETTING = @splat(.{}),
+    settings_head: [*c]c.G8SETTING = null,
+    spare_setting: ?*c.G8SETTING = null,
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -1837,6 +1978,8 @@ pub const TestWorld = struct {
             .clock = &t.clock,
             .test_setups = t.test_setups,
             .offices = &t.offices,
+            .settings = &t.settings_head,
+            .spare_setting = t.spare_setting,
         };
     }
 
@@ -2130,6 +2273,45 @@ pub const TestWorld = struct {
         p.raw.money = v;
     }
 
+    /// Record i as b's production setting at the chain's head, as ai_ProdSetting links one: the goods (0 an empty
+    /// place)
+    /// and their weights, the factor 1.0.
+    pub fn addSetting(
+        t: *TestWorld,
+        i: usize,
+        b: Building,
+        goods: [setting_slots]i32,
+        weights: [setting_slots]u8,
+    ) ProductionSetting {
+        t.fillSetting(i, goods, weights);
+        t.settings[i].bldId = b.raw.id;
+        t.settings[i].next = t.settings_head;
+        t.settings_head = &t.settings[i];
+        return .{ .raw = &t.settings[i] };
+    }
+
+    /// Record i as the setting World.makeProductionSetting links (goods and weights as addSetting's); call before
+    /// world().
+    pub fn spareSetting(t: *TestWorld, i: usize, goods: [setting_slots]i32, weights: [setting_slots]u8) void {
+        t.fillSetting(i, goods, weights);
+        t.spare_setting = &t.settings[i];
+    }
+
+    fn fillSetting(t: *TestWorld, i: usize, goods: [setting_slots]i32, weights: [setting_slots]u8) void {
+        t.settings[i] = .{ .factor = 1.0 };
+        for (&t.settings[i].slots, goods, weights) |*slot, g, x| {
+            slot.good = g;
+            slot.weight = x;
+        }
+    }
+
+    /// The setting records and the chain's head as bytes: equal before and after shows that nothing wrote any.
+    pub fn settingsBytes(t: *const TestWorld) [settings_size]u8 {
+        return std.mem.toBytes(t.settings) ++ std.mem.toBytes(t.settings_head);
+    }
+
+    const settings_size = @sizeOf(@FieldType(TestWorld, "settings")) + @sizeOf(@FieldType(TestWorld, "settings_head"));
+
     /// All character and player record bytes: equal before and after shows that nothing wrote any of them.
     pub fn charsAndRecordsBytes(t: *const TestWorld) [chars_and_records_size]u8 {
         return std.mem.toBytes(t.chars) ++ std.mem.toBytes(t.player_records);
@@ -2190,7 +2372,7 @@ test "the records' sizes and field offsets are the C compiler's" {
         .{ "AIBLD", c.AIBLD },     .{ "AICHAR", c.AICHAR }, .{ "AIOBJ", c.AIOBJ }, .{ "G17SYSMSG", c.G17SYSMSG },
         .{ "AIBTYPE", c.AIBTYPE }, .{ "AIGOOD", c.AIGOOD }, .{ "AIFIN", c.AIFIN }, .{ "AIJOB", c.AIJOB },
         .{ "AITIME", c.AITIME },   .{ "AMTREC", c.AMTREC },
-    };
+    } ++ .{ .{ "G8SETTING", c.G8SETTING }, .{ "G8SLOT", c.G8SLOT } };
     var checked: usize = 0;
     for (entries) |e| {
         const name = std.mem.span(e.name);

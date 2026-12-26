@@ -182,6 +182,34 @@ export fn pcmd_SetMasterBudget(bld: ?*boundary.CBuilding, budget: c_int) callcon
     return issue(.{ .master_budget = .{ .building = b.id(), .budget = world.MasterBudget.clamp(budget) } });
 }
 
+export fn pcmd_SetProductionSetting(
+    bld: ?*boundary.CBuilding,
+    view: ?*const boundary.CSetting,
+    factor: c_int,
+) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const v = view orelse return -1;
+    const id: c_int = @backingInt(b.id());
+    boundary.trace("pcmd: issue production setting building %d next %d factor %d", id, @as(c_int, v.rotate), factor);
+    var weights: world.SettingWeights = undefined;
+    var locks: world.SettingLocks = .empty;
+    for (&weights, v.slots, 0..) |*x, slot, i| {
+        x.* = .clamp(slot.weight);
+        locks.setValue(i, slot.lock != 0);
+    }
+    const rotate = world.SettingSlot.fromInt(v.rotate) orelse {
+        boundary.trace("pcmd: production setting building %d not issued: no place", id);
+        return -1;
+    };
+    return issue(.{ .production_setting = .{
+        .building = b.id(),
+        .weights = weights,
+        .locks = locks,
+        .rotate = rotate,
+        .factor = if (factor < 0) null else world.SettingFactor.clamp(factor),
+    } });
+}
+
 export fn pcmd_TownBuyout(bld: ?*boundary.CBuilding) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
     boundary.trace("pcmd: issue town buyout building %d", @as(c_int, @backingInt(b.id())));

@@ -16,7 +16,8 @@
 # type's limit (3 of 4), its second at it (2 of 2) and a capacity of 1 of 3: one slot of the first row is bought, then
 # none, the order bringing it to the limit; the capacity's upgrade is bought once, not while it runs (from 15:10:
 # player 0's FIGHT runs from 08:05, its scene up to some five hours of the clock, whose frames hold the dialogs back).
-# Only the host may quicksave. The courtship list's second candidate is courted.
+# Only the host may quicksave. The courtship list's second candidate is courted. The joinery's production setting
+# (SETTING) is refused while it has no master, the foundry's as player 0's.
 # The setups (TESTSETUP): level 3 brings the insult order and the office application. The insult goes to the second
 # player character, a computer, who answers at once by a draw (he_person.c he_AllocInsult: util_RandomF() plus its
 # mix of feelings): it declines, and the panel offers the insult again, or it takes up the quarrel and challenges the
@@ -53,12 +54,14 @@ year 0 14:30 INTEREST 4.0 99 expect refused NotBank
 year 0 14:45 ESCORT 4.0 0 2 expect skipped
 year 0 15:00 WORKORDER 50.0 2 1 expect refused NoMaster
 year 0 15:05 BUDGET 50.0 3000 expect refused NoMaster
+year 0 15:07 SETTING 50.0 0 40 110 expect refused NoMaster
 year 0 15:10 STORESLOT 50.0 1 expect issued
 year 0 15:15 STORESLOT 50.0 1 expect skipped
 year 0 15:20 STORESLOT 50.0 2 expect skipped
 year 0 15:25 STORECAP 50.0 expect issued
 year 0 15:30 STORECAP 50.0 expect skipped
 year 0 17:25 BUDGET 41.0 3000 expect refused NotOwner
+year 0 17:27 SETTING 41.0 0 10 -1 expect refused NotOwner
 year 1 07:30 TREATMENT 4.0 3 expect applied
 year 1 08:30 NAME 4.0 "" expect applied
 year 1 09:10 LEVEL 3 expect applied

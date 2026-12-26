@@ -108,6 +108,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "am.h"
 #include "amt.h"
 #include "gv.h"
+#include "simrng.h" /* the port's: a setting's seed */
 #include "hst.h"
 #include "hmt.h"
 #include "mission.h"
@@ -1041,6 +1042,14 @@ G8SLOT *ai_FindSettingSlots(int bldId) {
   }
   return 0;
 }
+/* the port's: a new setting's seed from the masters' stream (simrng.h), where the original took this machine's
+   rand(): every machine makes the record (f3gmt.c gm_CreateBuilding, gm_AssignBuilding, the master letter's command)
+   and its master draws from it */
+static int ai_SettingSeed(void) {
+  simrng_AiBegin(AI_PART_MASTERS);
+  return simrng_AiRand(AI_PART_MASTERS);
+}
+
 /* 0x5a8560, the production setting of the building bld, created on demand (338 B): its
    slots when the chain ai_Settings has one for the building's id (ai_FindSettingSlots); else, for a building with an
    item group (ai_FindItemGroup), a zeroed record ("hp_AddProdSetting") keyed by the id with a random seed, the
@@ -1058,7 +1067,7 @@ void *ai_ProdSetting(AIBLD *bld) {
     if (rec != 0) {
       D3_ZERO_AT(rec, sizeof(G8SETTING));
       rec->bldId = bld->id;
-      rec->seed = rand();
+      rec->seed = ai_SettingSeed();
       rec->factor = 1.0f;
       ai_FillSettingWeights(bld, rec);
       ai_Settings = rec;
@@ -1076,13 +1085,33 @@ void *ai_ProdSetting(AIBLD *bld) {
     return 0;
   D3_ZERO_AT(rec, sizeof(G8SETTING));
   rec->bldId = bld->id;
-  rec->seed = rand();
+  rec->seed = ai_SettingSeed();
   rec->factor = 1.0f;
   ai_FillSettingWeights(bld, rec);
   rec->next = ai_Settings;
   ai_Settings = rec;
   return rec->slots;
 }
+/* the port's: the master letter's own copy of bld's setting (pcmd.h pcmd_SetProductionSetting): the record, else
+   one as ai_ProdSetting would make it, its seed left out (the command makes the record on arrival); 0 for a building
+   without goods */
+int ai_SettingView(AIBLD *bld, G8SETTING *view) {
+  G8SETTING *rec = ai_FindSetting(bld->id);
+
+  if (rec != 0) {
+    *view = *rec;
+    view->next = 0;
+    return 1;
+  }
+  if (ai_FindItemGroup(bld) == 0)
+    return 0;
+  memset(view, 0, sizeof(*view));
+  view->bldId = bld->id;
+  view->factor = 1.0f;
+  ai_FillSettingWeights(bld, view);
+  return 1;
+}
+
 /* 0x5a86c0, the setting of the building id bldId removed (75 B): the list 0x6f26c0 is relinked and the record
    freed (mem_Free); -1 when the building has none */
 
@@ -1114,7 +1143,12 @@ int ai_FreeProdSetting(int bldId) {
    within 0 .. the free total), where the rotation then stays */
 
 void ai_SetSettingWeight(AIBLD *bld, int good, unsigned char weight) {
-  G8SETTING *rec;
+  ai_SpreadSettingWeight(ai_FindSetting(bld->id), good, weight);
+}
+
+/* the port's: ai_SetSettingWeight's rule on the record rec, which the master letter keeps as its own copy until it
+   sends the setting (lcamt.c ai_MasterLetterSettings, pcmd.h) */
+void ai_SpreadSettingWeight(G8SETTING *rec, int good, unsigned char weight) {
   int total;
   int count;
   int slot;
@@ -1122,15 +1156,14 @@ void ai_SetSettingWeight(AIBLD *bld, int good, unsigned char weight) {
   int rest;
   int i;
 
-  rec = ai_FindSetting(bld->id);
-  total = 100;
+  total = AI_SETTING_WEIGHT_TOTAL;
   if (good == 0)
     return;
   count = 0;
-  for (i = 0; i < 7; i++)
+  for (i = 0; i < AI_SETTING_SLOTS; i++)
     if (rec->slots[i].good != 0)
       count++;
-  for (i = 0; i < 7; i++) {
+  for (i = 0; i < AI_SETTING_SLOTS; i++) {
     if (rec->slots[i].good != 0 && rec->slots[i].lock != 0) {
       total -= rec->slots[i].weight;
       count--;
@@ -1138,7 +1171,7 @@ void ai_SetSettingWeight(AIBLD *bld, int good, unsigned char weight) {
   }
   if (weight > total || count < 2)
     return;
-  for (slot = 0; slot < 7; slot++) {
+  for (slot = 0; slot < AI_SETTING_SLOTS; slot++) {
     if (rec->slots[slot].good == good && weight != rec->slots[slot].weight) {
       step = rec->slots[slot].weight < weight ? -1 : 1;
       rest = abs(rec->slots[slot].weight - weight);
@@ -1150,7 +1183,7 @@ void ai_SetSettingWeight(AIBLD *bld, int good, unsigned char weight) {
           rec->slots[i].weight += step;
           rest--;
         }
-        i = (i + 1) % 7;
+        i = (i + 1) % AI_SETTING_SLOTS;
       }
       rec->slots[slot].weight = weight;
       rec->rotate = i;
