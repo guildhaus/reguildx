@@ -50,7 +50,8 @@ The check for every change:
 
 Only when relevant:
 - **Single player record and replay**, for a change that single player runs differently:
-  `netsim -- --solo --record --minutes 1600 --testplayer 0=../../tests/testplay/sp.txt`, then `zig build netreplay -- netrec-p0.rec`.
+  `netsim -- --solo --record --minutes 1600 --testplayer 0=../../tests/testplay/sp.txt`, then
+  `zig build netreplay -- netrec-p0.rec`.
 - **A paced run** (`--pace --timescale 1 --frame-sleep 1=30`), only for a change to the pacing itself (netrec.c's
   paced sync, the catch-up, `NR_WAIT_MS`, the session's turn schedule on wall time, TIMESCALE), the window's input
   path or the input's delay.
