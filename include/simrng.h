@@ -23,7 +23,8 @@ void simrng_Set(unsigned long long state, unsigned long long inc, unsigned int d
 #define AI_PART_ROUND 0   /* the round's AI (main.c main_EndRound, main_RundenBeginn) */
 #define AI_PART_CHARS 1   /* the character pass (ai.c ai_UpdateCharacters) */
 #define AI_PART_MASTERS 2 /* the masters' evaluation (ai.c ai_RunSharedMasters) */
-#define AI_PARTS 3
+#define AI_PART_EVENTS 3  /* the shared events' handlers (he.c he_RunEvents, he_CreateEvent; he.h he_KindShared) */
+#define AI_PARTS 4
 void simrng_AiBegin(int part);
 int simrng_AiRand(int part);
 int simrng_AiRandom(int part, unsigned short n);

@@ -6,12 +6,12 @@
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
 //! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt=
-//! errand= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nevt1= nfight=" (the total without evt and fight,
-//! Table.inTotal).
+//! errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nevt1= nfight=" (the total without evt and
+//! fight, Table.inTotal).
 //! A detail line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element
 //! as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry
-//! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt, errand: the slots
-//! differ between machines).
+//! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt, errand, sevt: the
+//! slots differ between machines).
 
 const std = @import("std");
 const Writer = std.Io.Writer;
@@ -155,6 +155,9 @@ pub const Table = enum(u8) {
     /// members (ids, the rank counts w14[0..1]) are local where the business's masters run on its home machine
     /// (src/netsum.c ns_EvtRow): the job orders (ai.c) write them there alone
     errand,
+    /// the events of the shared kinds (include/he.h he_KindShared): one record on every machine, without copies,
+    /// run alike in the events' region; out of evt by their kind, in the same row and in the total
+    sevt,
     /// the markets: the stock blocks (gm_StockBlocks_abu7) and their goods records with the prices
     mkt,
     /// the fight's simulation of this machine's fight scene (cmfight.c cm_Sim) and its fighters' copies: only the
@@ -175,6 +178,7 @@ pub const Table = enum(u8) {
             .party => "party",
             .evt => "e",
             .errand => "er",
+            .sevt => "se",
             .mkt => "m",
             .fight => "f",
         };
@@ -183,7 +187,7 @@ pub const Table = enum(u8) {
     /// the field that names what an entry is, shown with it where it differs (an event's kind, a market record's goods)
     pub fn labelField(t: Table) ?[]const u8 {
         return switch (t) {
-            .obj, .evt, .errand => "kind",
+            .obj, .evt, .errand, .sevt => "kind",
             .mkt => "item",
             else => null,
         };
@@ -718,10 +722,10 @@ test "an entry only this machine has goes to loc, not the total, counted apart" 
     try testing.expect(std.mem.endsWith(u8, w.buffered(), " nevt=1 nevt1=1 nfight=0\n"));
 }
 
-test "the markets and the errands are in the total, the other events not yet" {
+test "the markets, the errands and the shared events are in the total, the other events not" {
     var r: Row = .{};
     r.int("x", 5);
-    for ([_]Table{ .evt, .errand, .mkt }) |t| {
+    for ([_]Table{ .evt, .errand, .sevt, .mkt }) |t| {
         var a: Sums = .{};
         const b: Sums = .{};
         a.add(t, 0, &r);

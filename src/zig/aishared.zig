@@ -5,9 +5,9 @@
 //!   that left the game is replaced by the first that is still in it, which every game names alike.
 //! - What a send does inside a shared region (cm.c cm_QueueSend): the message classes of the plan's map. A message
 //!   whose handler changes plain state, answers or presents is applied in place on every machine; one that makes or
-//!   changes an event, a party or a fight (class c) exists on one machine's word until phases 4 and 5, so in a region
-//!   it is refused (it must go from the home machine, cm_HomeBegin); the session's own messages have no place in the
-//!   AI.
+//!   changes an event, a party or a fight (class c) exists on one machine's word, so in a region it is refused (it
+//!   must go from the home machine, cm_HomeBegin), unless it makes or changes an event of a shared kind
+//!   (`shared_kinds`), which every machine runs alike; the session's own messages have no place in the AI.
 
 const std = @import("std");
 const frame = @import("server/frame.zig");
@@ -38,6 +38,35 @@ pub const SendClass = enum(c_int) {
     /// the session's and the lobby's messages and the server's own
     session = 4,
 };
+
+/// The event kinds (include/ai_types.h HE_*) whose records are shared simulation (docs/lockstep.md, the shared
+/// events): every machine makes them from their message without copy marks and runs their handlers in the events'
+/// region (he.c he_RunEvents, in the order of their ids), and their messages apply in place there. A kind joins by
+/// its line here once its handlers read and write only what every machine has alike.
+pub const shared_kinds = [_]u8{
+    0x80, // HE_VERZOEGERUNG, the delay of the town offices' recalculation (he_person.c he_RunDelay)
+    0x81, // HE_BEKEHRUNG, the conversion (he_person.c he_RunConversion)
+};
+
+const shared_table: [256]bool = blk: {
+    var t: [256]bool = @splat(false);
+    for (shared_kinds) |k| t[k] = true;
+    break :blk t;
+};
+
+pub fn kindShared(kind: u8) bool {
+    return shared_table[kind];
+}
+
+/// the class of a send that names an event of the kind `kind` (null: none, or a message about no event): the
+/// messages of an event (its creation, its post, a member's leave) apply in place for a shared kind
+pub fn sendClassOf(t: frame.Type, kind: ?u8) SendClass {
+    const k = kind orelse return sendClass(t);
+    return switch (t) {
+        .long_message, .set_he, .change_player_he => if (kindShared(k)) .in_place else .event,
+        else => sendClass(t),
+    };
+}
 
 pub fn sendClass(t: frame.Type) SendClass {
     return switch (t) {
@@ -167,6 +196,32 @@ test "a home slot that plays runs itself; one that left falls to the first index
     try testing.expectEqual(0, liveSlot(0, 0, 0));
     // a single player's game: index 0
     try testing.expectEqual(0, liveSlot(0, 1, 0));
+}
+
+test "an event's messages apply in place for a shared kind only" {
+    for ([_]frame.Type{ .long_message, .set_he, .change_player_he }) |t| {
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x80));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x81));
+        // the accident, the message box
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x66));
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
+        try testing.expectEqual(SendClass.event, sendClassOf(t, null));
+    }
+    // a party's or a fight's message stays class c whatever kind it names; a plain one stays in place
+    try testing.expectEqual(SendClass.event, sendClassOf(.new_party, 0x80));
+    try testing.expectEqual(SendClass.event, sendClassOf(.shots, 0x80));
+    try testing.expectEqual(SendClass.in_place, sendClassOf(.money_delta, 0x66));
+    try testing.expectEqual(SendClass.session, sendClassOf(.sys, 0x80));
+}
+
+test "the shared kinds' table holds each listed kind and no other" {
+    var n: usize = 0;
+    for (0..256) |k| {
+        if (kindShared(@intCast(k))) n += 1;
+    }
+    try testing.expectEqual(shared_kinds.len, n);
+    for (shared_kinds) |k| try testing.expect(kindShared(k));
+    try testing.expect(!kindShared(0));
 }
 
 test "every type with a handler has a class, the events and the session's apart from the in-place ones" {

@@ -16,9 +16,10 @@
    machine's display).
    The events (table evt): every live record of he_Evts, by its id (the records' slots differ between machines: a
    one-machine event takes one on its machine only); its pointers and each machine's copy marks local. A one-machine
-   event (HE_OPT_ONE_MACHINE) exists on one machine by today's design: all of its row local, counted apart (nevt1).
-   Not in the total yet: the active copies run ahead of the passive ones and a passive copy may end early, by the
-   original's design (src/zig/netsum.zig Table.evt).
+   event (HE_OPT_ONE_MACHINE) exists on one machine by design: all of its row local, counted apart (nevt1). Not in
+   the total: the active copies run ahead of the passive ones and a passive copy may end early, by the original's
+   design (src/zig/netsum.zig Table.evt). The AI's errands (table errand) and the shared kinds' events (table sevt,
+   he.h he_KindShared) are in it.
    The markets (table mkt): the stock blocks and their goods records (gm_StockBlocks_abu7: demand, stock, prices).
    The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
    The fight (table fight): the simulation of this machine's fight scene and its fighters' copies, which only the
@@ -519,8 +520,10 @@ static void ns_TimeRow(NSROW *r) {
   ns_Int(r, "sec", ai_Time_rec.sec);
 }
 
-static const char *const ns_AiRngNames[AI_PARTS] = {"aiRng.round", "aiRng.chars", "aiRng.masters"};
-static const char *const ns_AiDrawsNames[AI_PARTS] = {"aiDraws.round", "aiDraws.chars", "aiDraws.masters"};
+static const char *const ns_AiRngNames[AI_PARTS] = {"aiRng.round", "aiRng.chars", "aiRng.masters",
+                                                         "aiRng.events"};
+static const char *const ns_AiDrawsNames[AI_PARTS] = {"aiDraws.round", "aiDraws.chars",
+                                                           "aiDraws.masters", "aiDraws.events"};
 
 /* the evidence pairs (ai_Evidence) as a set, the sum of each held pair's hash: a pair takes the first free slot, and
    the machines' slots differed in a run whose pairs agreed, so a hash of the array would differ */
@@ -986,6 +989,7 @@ static const int ns_Count[NS_TABLES] = {1,
                                         CM_PARTY_RECORDS,
                                         HE_EVENTS,
                                         HE_EVENTS,
+                                        HE_EVENTS,
                                         NS_STOCK_BLOCKS * (1 + NS_STOCK_GOODS),
                                         NS_FIGHT_ENTRIES};
 
@@ -1067,8 +1071,8 @@ static void ns_SumObjects(void) {
         ns_WriteDetail(ns_DetailLog, NS_T_OBJ, k, 0, 0);
 }
 
-/* the events in the order of their ids, the AI's errands into their own table; the detail file keeps each record's
-   previous values by its slot */
+/* the events in the order of their ids, the AI's errands and the shared kinds' events into their own tables; the
+   detail file keeps each record's previous values by its slot */
 static void ns_SumEvents(void) {
   static unsigned char listed[HE_EVENTS];
   const AIJOB *e;
@@ -1087,7 +1091,7 @@ static void ns_SumEvents(void) {
     if (e->opts & HE_OPT_ONE_MACHINE)
       ns_Local(r, 1);
     ns_EvtRow(r, e);
-    t = he_IsErrand(e) ? NS_T_ERRAND : NS_T_EVT;
+    t = he_IsErrand(e) ? NS_T_ERRAND : he_KindShared(e->kind) ? NS_T_SEVT : NS_T_EVT;
     if (e->opts & HE_OPT_ONE_MACHINE)
       ns_SumLocal(t, e->id, r);
     else
@@ -1098,7 +1102,7 @@ static void ns_SumEvents(void) {
   }
   if (ns_DetailLog != 0)
     for (s = 0; s < HE_EVENTS; s++)
-      for (t = NS_T_EVT; t <= NS_T_ERRAND; t++)
+      for (t = NS_T_EVT; t <= NS_T_SEVT; t++)
         if (listed[s] != 1 + t)
           ns_WriteDetail(ns_DetailLog, t, s, 0, 0);
 }
@@ -1207,7 +1211,7 @@ unsigned long long netsum_Minute(void) {
       ns_SumEvents();
       continue;
     }
-    if (t == NS_T_ERRAND)
+    if (t == NS_T_ERRAND || t == NS_T_SEVT)
       continue; /* with the events */
     if (t == NS_T_OBJ) {
       ns_SumObjects();

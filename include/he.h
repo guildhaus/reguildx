@@ -100,6 +100,8 @@ extern int
                              (he_IsMessageKindFiltered / he_SetMessageKindFiltered) */
 extern char he_OptsPathArr
     [256]; /* 0x6fa0e0, the options INI path he_LoadMessageFilter copies from ai_OptionsFileArray */
+/* the event kinds with handlers: a record's kind below it runs (he_SetEventHandlers' range) */
+#define HE_KINDS 0xa7
 /* AIJOB.opts 2: this machine holds the event's active copy, the machine its message came from; the others' copies
    are passive (4) */
 #define HE_OPT_ACTIVE 0x2
@@ -131,6 +133,16 @@ extern char he_OptsPathArr
 #define HE_PATROL_SET_ROUND 0x8
 #define HE_PATROL_SET_WAY 0x10
 #define HE_PATROL_SET_RELEASE 0x20 /* patrolWait back to HE_WATCH_FREE */
+/* the port's (docs/lockstep.md, the shared events): an event kind whose records are shared simulation
+   (src/zig/aishared.zig shared_kinds). Every machine makes such a record from its message without copy marks (cm.c
+   cm_MakeLongMessageEvent), runs its alloc handler (he_CreateEvent) and its run handler (he_RunEvents, in the order
+   of the records' ids, not their slots) in the events' region (aishared.h, AI_PART_EVENTS), where its posts and
+   messages apply in place; the per-frame runners (he_RunQuickList, he_RunEveryFrameEvents) leave it out */
+int he_KindShared(int kind);
+/* the port's: the live record of the event id `id`, 0 none; no search cursor moves (he_FindEvent's do) */
+struct AIJOB *he_EventById(int id);
+/* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them */
+void he_ShareLoadedEvents(void);
 /* the port's gate of seam B (docs/lockstep.md): every machine runs a shared event's alloc and run handlers, so a
    follow-up that needs local state is sent by the active copy alone */
 #define he_IsActive(e) (((e)->opts & HE_OPT_ACTIVE) != 0)

@@ -111,6 +111,8 @@ int ai_PartBegin(int part) {
 
 void ai_PartEnd(int prev) { ai_CurPart = prev; }
 
+int ai_CurrentPart(void) { return ai_CurPart; }
+
 AISHARED ai_SharedBegin(int part) {
   AISHARED prev;
 
@@ -152,11 +154,16 @@ void ai_SharedRefused(const char *what, int type) {
 
 /* ---- the counts --------------------------------------------------------------------------------------------- */
 
-static const char *const ai_PartNames[AI_PARTS] = {"round", "chars", "masters"};
+static const char *const ai_PartNames[AI_PARTS] = {"round", "chars", "masters", "events"};
 static unsigned int ai_Sends[AI_PARTS][CMMSG_COUNT];
 static unsigned int ai_Applied[AI_PARTS][CMMSG_COUNT];
 static unsigned int ai_Executed[AI_ACTION_IDS];
 static unsigned int ai_SendsReported, ai_AppliedReported, ai_ExecutedReported;
+/* the event kinds a record's byte can name; the runs of the shared kinds' handlers and of this machine's own */
+#define AI_EVENT_KINDS 0x100
+enum { AI_RUN_LOCAL, AI_RUN_SHARED, AI_RUN_WAYS };
+static unsigned int ai_EventRuns[AI_RUN_WAYS][AI_EVENT_KINDS];
+static unsigned int ai_EventRunsReported;
 
 static void ai_Count(unsigned int table[AI_PARTS][CMMSG_COUNT], int type) {
   if (ai_CurPart >= 0 && ai_CurPart < AI_PARTS && type >= 0 && type < CMMSG_COUNT)
@@ -170,6 +177,11 @@ void ai_CountApplied(int type) { ai_Count(ai_Applied, type); }
 void ai_CountAction(int act) {
   if (act >= 0 && act < AI_ACTION_IDS)
     ai_Executed[act]++;
+}
+
+void ai_CountEventRun(int kind, int shared) {
+  if (kind >= 0 && kind < AI_EVENT_KINDS)
+    ai_EventRuns[shared ? AI_RUN_SHARED : AI_RUN_LOCAL][kind]++;
 }
 
 /* a line's room: per part and type " 0x..:count" (11 characters at most) and the part's name */
@@ -197,6 +209,30 @@ static void ai_ReportTable(const char *head, unsigned int table[AI_PARTS][CMMSG_
   netsum_Trace("%s", buf);
 }
 
+/* "ai: events: shared 0x80:3 | local 0x66:120 ...", when the total changed since the last line */
+static void ai_ReportEventRuns(void) {
+  static char buf[64 + AI_RUN_WAYS * AI_EVENT_KINDS * 16];
+  unsigned int shared = 0, total = 0;
+  int k, n;
+
+  for (k = 0; k < AI_EVENT_KINDS; k++) {
+    shared += ai_EventRuns[AI_RUN_SHARED][k];
+    total += ai_EventRuns[AI_RUN_SHARED][k] + ai_EventRuns[AI_RUN_LOCAL][k];
+  }
+  if (total == ai_EventRunsReported)
+    return;
+  ai_EventRunsReported = total;
+  n = sprintf(buf, "ai: events: shared %u", shared);
+  for (k = 0; k < AI_EVENT_KINDS; k++)
+    if (ai_EventRuns[AI_RUN_SHARED][k] != 0)
+      n += sprintf(buf + n, " 0x%02x:%u", k, ai_EventRuns[AI_RUN_SHARED][k]);
+  n += sprintf(buf + n, " | local %u", total - shared);
+  for (k = 0; k < AI_EVENT_KINDS; k++)
+    if (ai_EventRuns[AI_RUN_LOCAL][k] != 0)
+      n += sprintf(buf + n, " 0x%02x:%u", k, ai_EventRuns[AI_RUN_LOCAL][k]);
+  netsum_Trace("%s", buf);
+}
+
 void ai_ReportCounts(void) {
   char buf[64 + AI_ACTION_IDS * 12];
   unsigned int total = 0;
@@ -204,6 +240,7 @@ void ai_ReportCounts(void) {
 
   ai_ReportTable("ai: sends:", ai_Sends, &ai_SendsReported);
   ai_ReportTable("ai: applied in place:", ai_Applied, &ai_AppliedReported);
+  ai_ReportEventRuns();
   for (a = 0; a < AI_ACTION_IDS; a++)
     total += ai_Executed[a];
   if (total == ai_ExecutedReported)

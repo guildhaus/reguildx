@@ -468,12 +468,59 @@ void cm_SharedClose(void) {
   cm_SharedGroupEnd();
 }
 
+/* the event a send names: a long message's new record by its kind, a post's record, the record of the job a
+   character leaves (0x47); its kind, -1 none, and the character whose home sends it (0 none) */
+static int cm_SendEvent(const G17MSG *src, AICHAR **c) {
+  const AIMSG *msg = (const AIMSG *)cm_SplitMsg.data;
+  AIJOB *e = 0;
+
+  *c = 0;
+  switch (src->type) {
+  case CMMSG_LONG_MESSAGE:
+    if (cm_SplitLenMsg == 0)
+      return -1;
+    *c = gm_FindChar(msg->to);
+    return msg->type;
+  case CMMSG_SET_HE:
+    e = he_EventById(src->setHE.id);
+    break;
+  case CMMSG_CHANGE_PLAYER_HE:
+    *c = gm_FindChar(src->clear.charId);
+    if (*c != 0)
+      e = (*c)->job;
+    break;
+  default:
+    return -1;
+  }
+  if (e == 0)
+    return -1;
+  if (*c == 0 && e->chr != 0xffff)
+    *c = &ai_Chars[e->chr];
+  return e->kind;
+}
+
+/* an event's send of a kind that is not shared, in the events' region: from the home of the character it names
+   (the first index still playing for none), its slot done at once elsewhere */
+static int cm_SendEventFromHome(G17MSG *src, AICHAR *c) {
+  int prev = cm_Home;
+  int r;
+
+  cm_Home = (c != 0 ? ai_IsHome(c) : ai_IsFirstHome()) ? CM_HOME_HERE : CM_HOME_ELSEWHERE;
+  r = cm_QueueSend(src);
+  cm_Home = prev;
+  return r;
+}
+
 /* a send inside a shared region: applied in place, held in its group, or refused (aishared.h) */
 static int cm_SendShared(G17MSG *src) {
   CMSHAREDMSG *g;
   int k, slot, r;
+  AICHAR *c;
 
-  k = cm_SharedClass(src->type);
+  k = cm_SharedClassOf(src->type, cm_SendEvent(src, &c));
+  if (k == CM_SHARED_EVENT && ai_CurrentPart() == AI_PART_EVENTS && cm_SharedGroupLen == CM_NO_GROUP &&
+      (src->type == CMMSG_LONG_MESSAGE || src->type == CMMSG_SET_HE || src->type == CMMSG_CHANGE_PLAYER_HE))
+    return cm_SendEventFromHome(src, c);
   if (k == CM_SHARED_EVENT || k == CM_SHARED_SESSION) {
     ai_SharedRefused(k == CM_SHARED_EVENT ? "a class c send refused" : "a session message refused", src->type);
     cm_TakeLongText(0);
@@ -3637,6 +3684,9 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s, int se
   const char *t2;
 
   c = gm_FindChar(msg.to);
+  /* the port's: a shared kind's record is the same on every machine, no machine's copy (he.h he_KindShared) */
+  if (he_KindShared(msg.type))
+    msg.flags &= ~(HE_OPT_ONE_MACHINE | HE_OPT_ACTIVE | HE_OPT_PASSIVE);
   /* the port's: a network game's rule (another machine's player, a computer of a message this machine did not send),
      where single player's one machine makes every event, on its in-process session too */
   if (!GAME_SOLO()) {
@@ -3675,7 +3725,8 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s, int se
     s->state = CM_SLOT_DONE;
     s->kind = 4;
     s->ref = ev;
-  }
+  } else if (he_KindShared(ev->kind))
+    cm_KeepValue(4, ev); /* made in place (cm_RunHere): the slot's value, as the echo's */
   return 0;
 }
 /* the port's: every machine counts one event id for every event message, whether it makes the event or not (flag 1:

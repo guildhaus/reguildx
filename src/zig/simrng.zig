@@ -113,7 +113,7 @@ const rand_bits = 15;
 /// machine's own rand(). One per part (include/aishared.h AI_PART_*). A stream is seeded at its first use from the
 /// simulation generator's state, read and not drawn (as the animals', anm.c), so that every machine seeds it alike
 /// and the simulation's own draws stay as they were.
-pub const ai_parts = 3;
+pub const ai_parts = 4;
 /// the streams' PCG sequences: ai_stream_base + the part, apart from the simulation's `stream`
 pub const ai_stream_base: u64 = 0x52475841; // "RGXA"
 

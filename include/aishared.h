@@ -4,8 +4,8 @@
    The home machine. A character's home is the player index the original's gates give it (its master's gate
    0x47dd90, the job's 0x47e8b0, the worker's 0x47e840): its netId share of the players; for a worker or a job in an
    owned building its owner's; a human's his own index. One that left the game falls to the first index still in it
-   (ai_LiveSlot). What still is one machine's after a part runs on every machine (an event's message, until phases 4
-   and 5) goes from the home machine only (cm_HomeBegin).
+   (ai_LiveSlot). What still is one machine's after a part runs on every machine (an event's message of a kind that
+   is not shared, he.h he_KindShared) goes from the home machine only (cm_HomeBegin).
 
    The shared region. Between ai_SharedBegin(part) and ai_SharedEnd a part of the AI runs on every machine alike: its
    draws come from the part's stream (simrng.h, rng.h rng_StreamBegin), and a send (cm.c cm_QueueSend) is applied in
@@ -13,6 +13,8 @@
    cursors kept (f3gm.h gm_SaveQueries); a group is checked whole and applied or refused whole. A message of an event,
    a party or a fight (class c) is refused there unless it goes from home, and a session's message too; each refusal
    and each wait for an answer inside a region is traced "ai: shared region: " (tools/netsim.zig fails a run on it).
+   An event's message (its creation, post or a member's leave) of a shared kind applies in place like plain state;
+   in the events' region (AI_PART_EVENTS) one of another kind goes from the home of the character it names.
 
    The counts. The AI's sends by part and type, those applied in place, and its executed actions by id, traced as
    "ai: sends ..." / "ai: actions ..." once a game hour and at the day end when they changed (netrec.c), which
@@ -42,6 +44,8 @@ struct AICHAR;
 #define CM_SHARED_EVENT 3
 #define CM_SHARED_SESSION 4
 int cm_SharedClass(unsigned char type);
+/* the class of a send that names an event of the kind `kind` (-1: none) */
+int cm_SharedClassOf(unsigned char type, int kind);
 
 /* the index that runs the home `slot` now: itself while it plays, else the first of `players` not in `left` */
 int ai_LiveSlot(int slot, int players, unsigned int left);
@@ -68,6 +72,7 @@ int ai_HumanLeft(const struct AICHAR *h);
 /* the part the AI code runs in (AI_PART_*, simrng.h; AI_PART_NONE outside), for its counts; returns the one before */
 int ai_PartBegin(int part);
 void ai_PartEnd(int prev);
+int ai_CurrentPart(void);
 
 typedef struct AISHARED {
   int part;
@@ -86,6 +91,8 @@ void ai_SharedRefused(const char *what, int type);
 void ai_CountSend(int type);
 void ai_CountApplied(int type);
 void ai_CountAction(int act);
+/* a run of an event's handler (he.c he_RunEvents): of a shared kind in the events' region, or this machine's own */
+void ai_CountEventRun(int kind, int shared);
 void ai_ReportCounts(void);
 
 #endif

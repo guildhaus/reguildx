@@ -1259,6 +1259,14 @@ static void ls_ReadGameTicks(VFSFILE *h) {
    again after a load), the fight's (a fight runs inside its scene and is never saved) */
 static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '1'};
 
+/* an AI stream as the save holds it (simrng.h simrng_AiGet) */
+typedef struct LSAISTREAM {
+  unsigned long long state, inc;
+  unsigned int draws, seeded;
+} LSAISTREAM;
+/* the AI's parts a save of the block's second version holds: AI_PART_ROUND .. AI_PART_MASTERS */
+#define LS_STATE_V2_PARTS 3
+
 typedef struct LSSTATE {
   unsigned long long simState, simInc; /* the simulation's generator (simrng.h) */
   unsigned int simDraws;
@@ -1266,15 +1274,15 @@ typedef struct LSSTATE {
   unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
   unsigned int minuteUnits; /* single player's place in the minute (netrec_MinuteUnits), 0 in a network game */
-  /* appended (aishared.h): the AI's streams and each player index's human */
-  struct {
-    unsigned long long state, inc;
-    unsigned int draws, seeded;
-  } ai[AI_PARTS];
+  /* appended (aishared.h): the AI's streams of its first parts and each player index's human */
+  LSAISTREAM ai[LS_STATE_V2_PARTS];
   int homeChars[AI_HOME_SLOTS];
+  /* appended: the streams of the parts after them */
+  LSAISTREAM aiMore[AI_PARTS - LS_STATE_V2_PARTS];
 } LSSTATE;
-/* what a save of the block's first version holds */
+/* what a save of the block's first and second version holds */
 #define LS_STATE_V1 offsetof(LSSTATE, ai)
+#define LS_STATE_V2 offsetof(LSSTATE, aiMore)
 
 static int ls_WriteGameState(VFSFILE *f) {
   LSSTATE s;
@@ -1287,8 +1295,11 @@ static int ls_WriteGameState(VFSFILE *f) {
   s.mission = ai_nSeedMission;
   anm_GetState(&s.anm);
   s.minuteUnits = netrec_MinuteUnits();
-  for (k = 0; k < AI_PARTS; k++)
-    simrng_AiGet(k, &s.ai[k].state, &s.ai[k].inc, &s.ai[k].draws, &s.ai[k].seeded);
+  for (k = 0; k < AI_PARTS; k++) {
+    LSAISTREAM *a = k < LS_STATE_V2_PARTS ? &s.ai[k] : &s.aiMore[k - LS_STATE_V2_PARTS];
+
+    simrng_AiGet(k, &a->state, &a->inc, &a->draws, &a->seeded);
+  }
   memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
@@ -1299,7 +1310,8 @@ static int ls_WriteGameState(VFSFILE *f) {
 /* the generators from the save's end. A save without them (the original's, the port's before) starts the
    simulation's generator from seed 0, as a network load did, its clock at the minute's start, and leaves the others
    as they are. One of the block's first version has no AI streams (they start unseeded, simrng.h) nor homes (the
-   netId shares stand in, aishared.c) */
+   netId shares stand in, aishared.c); one of its second version has the streams of the first parts only, the later
+   parts' start unseeded */
 static void ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
@@ -1314,9 +1326,15 @@ static void ls_ReadGameState(VFSFILE *h) {
     return;
   }
   simrng_Set(s.simState, s.simInc, s.simDraws);
-  if (n >= sizeof(s)) {
-    for (k = 0; k < AI_PARTS; k++)
+  if (n >= LS_STATE_V2) {
+    simrng_AiReset();
+    for (k = 0; k < LS_STATE_V2_PARTS; k++)
       simrng_AiSet(k, s.ai[k].state, s.ai[k].inc, s.ai[k].draws, s.ai[k].seeded);
+    for (k = LS_STATE_V2_PARTS; k < AI_PARTS && n >= sizeof(s); k++) {
+      const LSAISTREAM *a = &s.aiMore[k - LS_STATE_V2_PARTS];
+
+      simrng_AiSet(k, a->state, a->inc, a->draws, a->seeded);
+    }
     for (k = 0; k < AI_HOME_SLOTS; k++)
       ai_SetHomeChar(k, s.homeChars[k]);
   } else {
@@ -1406,6 +1424,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     goto close;
   if (ls_ReadEventTables(h) == 0)
     LS_CLOSEFAIL
+  he_ShareLoadedEvents();
   if (ls_ReadParties(h) == 0)
     LS_CLOSEFAIL
   if (ls_ReadHistory(h) == 0)

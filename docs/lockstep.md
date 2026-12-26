@@ -241,7 +241,9 @@ Rules:
 - `RGXSTAT1` after it, length first (a later version appends, an older reader skips the rest): simrng's state,
   rand()'s state, `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's
   streams and `ai_HomeChars`. A save without it loads with simrng seeded 0, the streams unseeded and the homes
-  taken from the netId share.
+  taken from the netId share; one whose block ends before a part's stream (`AI_PART_EVENTS`'s) loads with that
+  stream unseeded.
+- A load takes the copy marks off the records of the shared event kinds (he.c `he_ShareLoadedEvents`).
 - The save format version stays 0x1005a; the original reads up to the routes and ignores the blocks.
 - The upgrade effect's mark (flags13 0xa0 of an object) lives in f3init.c's table (`init_MarkUpgrade`) while the
   game runs. The save writes it into flags13 as the original did, and a load moves it back out.
@@ -254,8 +256,9 @@ Rules:
   `CMSYS_GAME_SEED` (SEED= or the clock). A network game starts it at 0 on every machine while the city loads,
   then takes the host's seed from the mission mode message (cm.c); a loaded game takes the saved state.
 - **The AI's streams** (simrng.zig `AiStreams`, simrng.h `simrng_Ai*`): one PCG32 stream per part (`AI_PART_ROUND`,
-  `AI_PART_CHARS`, `AI_PART_MASTER`), each seeded at its first `ai_SharedBegin` from simrng's state. The state is
-  read, not drawn. Inside a region, rand() and util_Random* draw from the part's stream (rng.c `rng_StreamBegin`).
+  `AI_PART_CHARS`, `AI_PART_MASTERS`, `AI_PART_EVENTS`), each seeded at its first `ai_SharedBegin` from simrng's
+  state. The state is read, not drawn. Inside a region, rand() and util_Random* draw from the part's stream (rng.c
+  `rng_StreamBegin`).
 - **Scope generators** (rng.c `rng_ScopeBegin`): the animals' (`anm_RngBegin`) and each shared script's, seeded from
   simrng's state (read, not drawn), so neither simrng nor rand() moves.
 - **The fight's generator** `cm_Random`, seeded with the party's seed (below).
@@ -322,22 +325,49 @@ and kept by RGXSTAT1.
 - A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole.
 - Event searches walk the records by id (he.c `he_FindOrdered`, `he_FindAfter`) and skip a network game's
   one-machine events (`he_SeenShared`).
-- A send's class comes from aishared.zig `sendClass`. An event, party or fight message (class c) that is not sent
-  from home, a session message, a group left open and a wait for an answer are refused and traced
-  "ai: shared region: ..."; netsim fails a run on that line.
+- A send's class comes from aishared.zig `sendClass`; an event's message (its creation `long_message`, its post
+  `set_he`, a member's leave `change_player_he`) of a shared kind is plain state (`sendClassOf`, below). An event,
+  party or fight message (class c) that is not sent from home, a session message, a group left open and a wait for an
+  answer are refused and traced "ai: shared region: ..."; netsim fails a run on that line.
 
 **Home sends.** Between `cm_HomeBegin(c)` and `cm_HomeEnd`, and by `cm_SendFromHome(c, msg)`, sends go from c's home
 only; on the other machines their slots are done at once. Groups that hold an event go whole from home, so the
 payment and the event stay all-or-nothing. The code around a home send runs on every machine.
 
-The counts: the AI's sends by part and type, those applied in place, and the executed actions, traced hourly and at
-the day end ("ai: sends ...", "ai: actions ...") and printed by netsim.
+The counts: the AI's sends by part and type, those applied in place, the executed actions and the events' handler
+runs by kind, shared and local, traced hourly and at the day end ("ai: sends ...", "ai: actions ...", "ai: events:
+shared ... | local ...") and printed by netsim.
+
+## The shared events
+
+An event kind is shared simulation when it is listed in aishared.zig `shared_kinds` (he.h `he_KindShared`). Its
+records are one state on every machine:
+- **Made everywhere.** Its message makes the record on every machine without copy marks: cm.c
+  `cm_MakeLongMessageEvent` takes off flags 1, 2 and 4, in single player too, so its handlers never see an active
+  or passive copy. Its alloc handler runs in the events' region (`AI_PART_EVENTS`, he.c `he_CreateEvent`), at the
+  message's point or in place.
+- **Run in id order.** `he_RunEvents` first runs the due records of the shared kinds in the events' region, by
+  ascending id (the slots differ between machines; the ids, counted on every machine, do not): each next record is
+  looked up afresh, so a handler may free any record, its own too. A record made during the pass (its id at or above
+  the counter at the pass's start) runs from the next minute on. Then the other records run by slot, as before. The
+  per-frame runners (`he_RunQuickList`, `he_RunEveryFrameEvents`) leave the shared kinds out.
+- **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
+  (aishared.zig `sendClassOf`; the kind is the new record's, the posted record's, or the leaver's job's: cm.c
+  `cm_SendEvent`). A record made in place gives its slot the record (`cm_KeepValue`). In the events' region such a
+  message of a kind that is not shared goes from the home of the character it names (the message's `to`, the
+  record's `chr`, the leaver; none: the first index still playing), outside a group (cm.c `cm_SendEventFromHome`).
+- **Checked whole.** Their rows are netsum's table `sevt`, in the total.
+
+A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike (no
+`he_IsActive` gate, no local player, no per-frame flag 8 or 0x10). The kinds: the delay 0x80 (`he_RunDelay`, whose
+existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81 (`he_RunConversion`, its turns of faith
+field deltas in place).
 
 ## The AI: what runs where
 
 Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters
-(`ai_RunSharedMasters`), `he_RunEvents`, the rating, `ai_UpdateNeeds`, `ai_UpdateCharacters`, then
-`he_PostErrands`.
+(`ai_RunSharedMasters`), `he_RunEvents` (the shared events, then the others), the rating, `ai_UpdateNeeds`,
+`ai_UpdateCharacters`, then `he_PostErrands`.
 
 - **The character pass** (ai.c `ai_MasterUpdate`, kinds 2 to 5) runs in the `AI_PART_CHARS` region on every machine:
   the foreman hire, `ai_FindPartner`, `ai_FillNearRing`, `ai_ChooseAction` and `ai_ExecuteAction`. Events, deaths,
@@ -483,7 +513,7 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
 - **In the total**: time, characters, buildings (a graveyard's graves and a human's production setting too),
   objects (`obj`, by objId), offices, player records, the global row (id counters, simrng, the AI's streams,
   `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the crime grid's counts), town positions
-  (`pos`), parties, markets (`mkt`) and the errands (`errand`).
+  (`pos`), parties, markets (`mkt`), the errands (`errand`) and the shared kinds' events (`sevt`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
   human's own job, the round's figures events and fights book and their totals, a character's room, presentation)

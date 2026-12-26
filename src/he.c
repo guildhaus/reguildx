@@ -719,7 +719,13 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
   he_EventCnt++;
   /* the port's: an errand's passive copy takes what its alloc handler sets from the active copy's post */
   if (he_ErrandBegin(ev)) {
-    he_AllocHandlersTbl[msg->type](ev);
+    if (he_KindShared(ev->kind)) {
+      AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+
+      he_AllocHandlersTbl[msg->type](ev);
+      ai_SharedEnd(region);
+    } else
+      he_AllocHandlersTbl[msg->type](ev);
     he_ErrandAllocated(ev);
   }
   return ev;
@@ -1233,13 +1239,68 @@ void he_RecheckPersonEvents(unsigned short *pl) {
     iv = he_NextEvent();
   }
 }
-/* 0x53ed70, the per-frame run of the event records: updates the gfx infos, then calls the run handler (0x758600) of every record (not 0x18 flagged) that is due */
+AIJOB *he_EventById(int id) {
+  int i;
+
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++)
+    if (he_Evts[i].kind != 0 && he_Evts[i].id == id)
+      return &he_Evts[i];
+  return 0;
+}
+
+void he_ShareLoadedEvents(void) {
+  int i;
+
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++)
+    if (he_Evts[i].kind != 0 && he_KindShared(he_Evts[i].kind))
+      he_Evts[i].opts &= ~(HE_OPT_ONE_MACHINE | HE_OPT_ACTIVE | HE_OPT_PASSIVE);
+}
+
+/* the due record of a shared kind with the lowest id above `after` and below `below`, 0 none */
+static AIJOB *he_NextSharedDue(int after, int below) {
+  AIJOB *e, *best = 0;
+  int i;
+
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
+    e = &he_Evts[i];
+    if (e->kind == 0 || !he_KindShared(e->kind) || e->id <= after || e->id >= below ||
+        (unsigned char)e->kind >= HE_KINDS || gm_CompareTime(&ai_Time_rec, &e->end) <= 0)
+      continue;
+    if (best == 0 || e->id < best->id)
+      best = e;
+  }
+  return best;
+}
+
+/* the port's: the shared kinds' records on every machine, in the events' region. The original's pass went by the
+   records' slots, which differ between machines; the ids do not. A record made during the pass runs from the next
+   minute on, as one made into a slot the pass had passed did; a handler may free any record, its own too, as the
+   next one is looked up afresh */
+static void he_RunSharedEvents(void) {
+  int below = ai_EventId, after = -1;
+  AISHARED region;
+  AIJOB *e;
+
+  region = ai_SharedBegin(AI_PART_EVENTS);
+  while ((e = he_NextSharedDue(after, below)) != 0) {
+    after = e->id;
+    ai_CountEventRun(e->kind, 1);
+    he_RecheckEventPerson(e);
+    he_aRunHandlers[(unsigned char)e->kind](e);
+  }
+  ai_SharedEnd(region);
+}
+
+/* 0x53ed70, the per-frame run of the event records: updates the gfx infos, then calls the run handler (0x758600) of
+   every record (not 0x18 flagged) that is due. The port's: the shared kinds' records run first, by
+   he_RunSharedEvents */
 
 void he_RunEvents(void) {
   int iv, i;
   AIJOB *pb;
 
   he_RemoveStaleGfxInfos();
+  he_RunSharedEvents();
   i = 0;
   if (he_EventTop >= 0) {
     pb = he_Evts;
@@ -1249,7 +1310,8 @@ void he_RunEvents(void) {
       if (pb->kind != 0 && (pb->opts & 0x18) == 0) {
         he_AddEventGfxInfo(pb);
         iv = gm_CompareTime(&ai_Time_rec, &pb->end);
-        if (iv > 0 && (unsigned char)pb->kind < 0xa7) {
+        if (iv > 0 && (unsigned char)pb->kind < HE_KINDS && !he_KindShared(pb->kind)) {
+          ai_CountEventRun(pb->kind, 0);
           he_RecheckEventPerson(pb);
           if (!he_ErrandRun(pb)) /* the port's: an errand's passive copy follows the active one's posts */
             he_aRunHandlers[(unsigned char)pb->kind](pb);
@@ -1271,7 +1333,7 @@ void he_RunQuickList(void) {
       if (i >= 0x100)
         return;
       pb = he_QuickList[i];
-      if (pb != 0 && pb->kind < 0xa7) {
+      if (pb != 0 && pb->kind < HE_KINDS && !he_KindShared(pb->kind)) {
         he_RecheckEventPerson(pb);
         he_aRunHandlers[pb->kind](pb);
       }
@@ -1290,8 +1352,8 @@ void he_RunEveryFrameEvents(void) {
     do {
       if ((int)pb >= (int)(he_Evts + 0x400))
         return;
-      if (pb->kind != 0 && (pb->opts & 0x10) != 0 &&
-          (unsigned char)pb->kind < 0xa7) {
+      if (pb->kind != 0 && (pb->opts & 0x10) != 0 && (unsigned char)pb->kind < HE_KINDS &&
+          !he_KindShared(pb->kind)) {
         he_RecheckEventPerson(pb);
         he_aRunHandlers[(unsigned char)pb->kind](pb);
       }

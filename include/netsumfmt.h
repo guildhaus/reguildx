@@ -35,8 +35,8 @@ unsigned int ns_Fnv32(const void *p, int n);
 unsigned long long ns_Mix(unsigned long long h, unsigned int v);
 
 /* the tables, in the summary line's order (netsum.zig Table) */
-/* NS_T_FIGHT only on the machines of a fight, NS_T_EVT not alike yet: not in the total (netsum.zig Table.inTotal);
-   NS_T_ERRAND the AI's errands (he_errand.h), in it */
+/* NS_T_FIGHT only on the machines of a fight, NS_T_EVT not alike: not in the total (netsum.zig Table.inTotal);
+   NS_T_ERRAND the AI's errands (he_errand.h) and NS_T_SEVT the shared kinds' events (he.h he_KindShared), in it */
 enum {
   NS_T_TIME,
   NS_T_CHARS,
@@ -49,6 +49,7 @@ enum {
   NS_T_PARTY,
   NS_T_EVT,
   NS_T_ERRAND,
+  NS_T_SEVT,
   NS_T_MKT,
   NS_T_FIGHT,
   NS_TABLES

@@ -69,9 +69,10 @@
 //! gets NOUPNP, so that a run leaves the router alone (its games are killed at the end, and a forwarding would stay
 //! until its lease ends; `zig build upnp` checks the router instead).
 //!
-//! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place and its executed
-//! actions by id are printed from its trace's last counts; a line of the shared regions' detector ("ai: shared
-//! region: ", docs/lockstep.md, the shared region) fails the run (reportAi).
+//! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place, its executed
+//! actions by id and its events' handler runs by kind, shared and local, are printed from its trace's last counts;
+//! a line of the shared regions' detector ("ai: shared region: ", docs/lockstep.md, the shared region) fails the run
+//! (reportAi).
 //!
 //! Each game's polls without a frame inside the turns (a loop that waits for its own message without drawing, the
 //! detector of include/netrec.h) are printed from its trace's last count; a game the detector stopped (such a loop
@@ -807,15 +808,16 @@ fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *I
 }
 
 /// the AI's counts and its shared regions' detector, as each game traces them (src/aishared.c)
-const ai_count_markers = [_][]const u8{ "ai: sends:", "ai: applied in place:", "ai: actions:" };
+const ai_count_markers = [_][]const u8{ "ai: sends:", "ai: applied in place:", "ai: actions:", "ai: events:" };
 const ai_region_marker = "ai: shared region: ";
 /// the detector's lines printed at most per game
 const ai_region_lines_max = 10;
 
-/// Each game's AI: its sends by part and message type, those applied in place in a shared region and its executed
-/// actions by id, the last count its trace has (written with the frames', src/netrec.c); then the detector of the
-/// shared regions (docs/lockstep.md, the shared region: a class c send, a session message, a group left open or too
-/// long, a wait for an answer inside a region). 1 when a game's detector traced a line, else 0.
+/// Each game's AI: its sends by part and message type, those applied in place in a shared region, its executed
+/// actions by id and its events' handler runs by kind (shared, local), the last count its trace has (written with
+/// the frames', src/netrec.c); then the detector of the shared regions (docs/lockstep.md, the shared region: a class
+/// c send, a session message, a group left open or too long, a wait for an answer inside a region). 1 when a game's
+/// detector traced a line, else 0.
 fn reportAi(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
     var code: u8 = 0;
     for (games, 0..) |g, k| {
