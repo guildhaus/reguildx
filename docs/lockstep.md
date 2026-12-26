@@ -256,7 +256,10 @@ Rules:
   still playing gets the checks he has none of (`he_MakeLoadedHumanEvents`). A network game's copies of the day's
   routines are dropped too and made anew after the streams (`he_RemakeLoadedTownDay`): the routine's "sent to work"
   marks, which only the day master's routine set, cleared, the market supervisor trading from the load's minute on.
-  The population, the bard and the walks, made by message with one id everywhere, keep their records.
+  The population, the bard and the walks, made by message with one id everywhere, keep their records. A network
+  game's town's and history's events that have them are dropped (a fire, its burnings and the storm end, the
+  history's questions go unasked): each was one machine's record or followed its machine's own draws and frames;
+  the plague, whose copies took every change from its active copy's posts, keeps its record.
 - A load runs the event bar's records' handlers once to show their windows again (ls.c `ls_FixupAfterLoad`), but a
   shared kind's: its question's window opens per frame.
 - The save format version stays 0x1005a; the original reads up to the routes and ignores the blocks.
@@ -369,7 +372,8 @@ records are one state on every machine:
   looked up afresh, so a handler may free any record, its own too. A record made during the pass (its id at or above
   the counter at the pass's start) runs from the next minute on. Then the other records run by slot, as before. The
   per-frame runners (`he_RunQuickList`, `he_RunEveryFrameEvents`) leave the shared kinds out, but for a question's
-  window (below).
+  window (below). A record whose message asked for a run at every frame (flag 0x10, `HE_OPT_EVERY_FRAME`) runs at
+  every pass instead, whatever its due clock (he.c `he_NextSharedDue`).
 - **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
   (aishared.zig `sendClassOf`; the kind is the new record's, the posted record's, or the leaver's job's: cm.c
   `cm_SendEvent`). A record made in place gives its slot the record (`cm_KeepValue`). In the events' region such a
@@ -378,11 +382,10 @@ records are one state on every machine:
 - **Checked whole.** Their rows are netsum's table `sevt`, in the total.
 
 A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike (no
-`he_IsActive` gate, no local player, no per-frame run: flag 0x10, or flag 8 but for a question's window). The kinds:
-the delay 0x80 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
-(`he_RunConversion`, its turns of faith field deltas in place), the questions the feast invitation 0x36, the
-protection money's question 0x63 and the master exam's announcement 0x25, the town's simulations, the deaths, a
-human's own events and the town's routines (below).
+`he_IsActive` gate, no local player, no per-frame run: flag 8 but for a question's window). The kinds: the delay 0x80
+(`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
+(`he_RunConversion`, its turns of faith field deltas in place), the questions (below), the town's simulations, the
+deaths, a human's own events, the town's routines and the town's and the history's events (below).
 
 **The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
 (`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
@@ -451,6 +454,26 @@ the town's carts 0xa6 (`he_RunPatrolEvent`) from the day master's machine, and e
 - The routine and the walks read a body's room (`CHARACTER.group`, `scriptGroup`), which netsum keeps local, as
   sv.c `sv_IsAtDoor` and the masters do.
 
+**The town's and the history's events**: the day's disaster (f3gm.c `ord_UpdateMessageEvent`, the day master's step
+of the day's turn: the fire 0x4e, the storm 0x50, the plague 0x59) and the yearly history's text commands (hst.c,
+`hst_YearlyHistory(1)` on the host: the festival 0x53, the riot 0x7d, the fire and the storm, the mercenaries'
+plunder 0x57 and marauding 0x58, the robber knights' countdown 0x51, the comment 0x52, the plague, the siege's exam
+offer 0x7f, the donation 0x54 and the investment 0x55) post their records as messages, which make them on every
+machine at the message's point. The original made the fire, the festival, the riot, the mercenaries and the exam
+offer on the machine of the player it named (flag 1), the others on every machine, the sender's copy active.
+- They run in the events' region on every machine: their draws come from the events' stream, their sends apply in
+  place, their news are notices. A fire's burnings 0x4f (he_c.c `he_RunBurn`; also a sabotage's and an explosion's)
+  are made in place, the burning building's people fetch water and its state falls once for the town; its flames,
+  their sounds and scripts are each machine's display, the owner's voices play where he plays. The storm writes the
+  next hours' weather (`sv_Weather`, shared). The plague's carriers are made in place and kept by their netIds, its
+  infections and the sick workers' leave apply in place. The investment's return 0x56 is made in place on a yes.
+- The plague's reaper 0x78 (he_person.c `he_RunReaper`), a figure flying over the town with its music, is each
+  human's display: the plague makes it where he plays, its id counted on every machine (`he_ShowReaper`, as a
+  notice's); it runs every frame there and is local in netsum.
+- The comment 0x52, the robber knights' countdown 0x51 and the investment's return 0x56 ran at every frame (flag
+  0x10); they run at every minute's pass.
+- A burning's helpers are those its building's body holds (`CHARACTER.group`), as the routine reads them.
+
 **The questions.** A question is a shared kind whose record asks its character, a human, in a window of the event
 bar (flag 8; he.h `HE_QUESTION_ASKING`):
 - The record waits in the stage `HE_QUESTION_ASKING` until its end (`he_AskQuestion`, at its creation for a human).
@@ -482,6 +505,15 @@ period is served: it asks without an end, as the original's box waited for its c
 it still holds (`he_ExamNoticeHolds`: its human still in the game, told, in the job he was asked in); a passed exam,
 which changes the job, ends it, where the original's passed exam 0x26, one machine's record, ended it from its alloc.
 Its yes selects the study in the asker's panel (`he_ExamNoticeClick`); any answer frees it.
+
+The history's questions go to the humans (above). The donation 0x54 (he_person.c `he_RunDonation`) asks from its
+start without an end, as the original's box waited for its click, while its human plays: yes moves 3% of his worth
+from him to him (the original's move) and raises his relation to every character with a profession, no lowers it.
+The investment 0x55 (`he_RunInvestmentOffer`) keeps 5% of his worth at its start and asks for three hours: yes makes
+the return 0x56 in place, which after four passes pays him twice or half the fee by a draw against his first skill.
+The siege's exam offer 0x7f (`he_RunExamOffer`) asks its question 0x7e (`he_RunExamQuestion`) for two hours; yes marks
+the offer accepted in place, and the offer, eight hours on, costs the accepted human health and pays him, or tells him
+he declined. Another click frees each without an answer.
 
 ## The AI: what runs where
 
@@ -728,11 +760,13 @@ reach. They apply only when the host started with TESTSETUP (netsim adds it with
 What a computer does only by a rare draw or after years (a fight, a crime master's kidnapping or attack, a graveyard
 owner's haunting) the test player sends as that computer's own message, from its machine (FIGHT, HOSTFIGHT, KIDNAP,
 ATTACK, HAUNT): no player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap
-0x3c, the attack 0x49 and the shared kinds' events 0x80 and 0x81. A haunting 0x88 (HAUNT) is a one-machine event:
+0x3c, the attack 0x49 and the shared kinds' events 0x80, 0x81, the history's questions 0x54, 0x55 and 0x7e with the
+return 0x56 and the exam offer 0x7f. A haunting 0x88 (HAUNT) is a one-machine event:
 its run puts the haunter into its group on the running machine alone (he_grave.c he_RunHaunting), so his job, alike
 in netsum's total, differs; the scripted run has none. INVITE and PROTECT bring the questions 0x36 and 0x63 as a
 feast's and a robbers' camp's messages, and ANSWER clicks their window; the scripted run's title period's check asks
-player 1 the master exam's announcement 0x25 on its third day, which ANSWER answers too.
+player 1 the master exam's announcement 0x25 on its third day, which ANSWER answers too, as the history's questions
+the setup HISTORY brings.
 
 ## Checking a change
 

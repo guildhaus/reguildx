@@ -1593,7 +1593,7 @@ void ai_NotifyPlayerOfChar(AICHAR *cRec, AICHAR *pRec) {
 /* 0x5a91c0, the plague news to every player character (91 B): a random 0 .. 2 picks the news text 0x20c7 + r and
    the sound key "_KATASTROPHE_PEST_HS_0%i" (r + 0), formatted with r into the 256-byte buffer; every kind 6 / 7
    character gets the text and the sound with the event 0x600 to its netId. Called by the plague event's init
-   (he_BeginPlague, "HE_EVT_PEST") after its message */
+   (he_BeginPlague, "HE_EVT_PEST") after its message. The port's: notices, as the plague runs on every machine */
 
 void ai_PlagueNews(void) {
   char local[256];
@@ -1606,13 +1606,13 @@ void ai_PlagueNews(void) {
   c = ai_Chars;
   do {
     if (AICHAR_IS_HUMAN(c->kind))
-      he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x600, local);
+      he_Notice(c->netId, -1, ai_NewsText, 0, 0x600, local);
     c++;
   } while ((intptr_t)&c->kind < (intptr_t)&ai_Chars[0x300].kind);
 }
 /* 0x5a9240, a plague message (112 B; bld, the building he_RunPlague passes, is not read): util_Random (2) picks the sound "_KATASTROPHE_PEST_HS_0<v + 3>" and the
    text 0x20ca + the value; a character of the kind 6 / 7 sends the text and the sound with the news 0x600 to its
-   netId */
+   netId. The port's: a notice, as the plague runs on every machine */
 
 void ai_PlagueMessage(AICHAR *c, void *bld) {
   char local[64];
@@ -1622,7 +1622,7 @@ void ai_PlagueMessage(AICHAR *c, void *bld) {
   if (AICHAR_IS_HUMAN(c->kind)) {
     sprintf(local, "_KATASTROPHE_PEST_HS_0%i", v + 3);
     txt_Format(ai_NewsText, v + TXT_MESSAGES_PEST_EVT);
-    he_ShowNews(c->netId, -1, ai_NewsText, 0, 0x600, local);
+    he_Notice(c->netId, -1, ai_NewsText, 0, 0x600, local);
   }
 }
 /* 0x5a92b0, a plague message to every kind 6 character (119 B): util_Random (2) picks the sound

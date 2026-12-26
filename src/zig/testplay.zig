@@ -156,10 +156,15 @@
 //!                                  master's kidnapping needs; a graveyard's angel statue ob_ENGELSSTATUE (507),
 //!                                  gargoyle head ob_GARGOYLENKOPF (508) or ruins ob_RUINEN (516), which its owner's
 //!                                  pact, haunting and decay need
-//!   HISTORY <command>              the yearly history's text command, run on every machine: GLAUBENSWECHSEL
-//!                                  HST_FAITH_CHANGE (15: a fifth of the faith KATHOLISCH names, in two groups, the
-//!                                  conversion 0x81) or GILDENSITZE_BRACH HST_BREAK_GUILD_SEATS (17: the guild seats'
-//!                                  holders out, the delay 0x80)
+//!   HISTORY <command>              the yearly history's text command, run on every machine: BELAGERUNG_START
+//!                                  HST_SIEGE_START (1: the exam offer 0x7f to every human, which at 9 to 12
+//!                                  o'clock, or at once past them, asks the question 0x7e for two hours and decides
+//!                                  eight hours later), GLAUBENSWECHSEL HST_FAITH_CHANGE (15: a fifth of the
+//!                                  faith KATHOLISCH names, in two groups, the conversion 0x81), GILDENSITZE_BRACH
+//!                                  HST_BREAK_GUILD_SEATS (17: the guild seats' holders out, the delay 0x80),
+//!                                  SPENDE_ANSEHEN HST_DONATION (22: the donation's question 0x54 to the first eight
+//!                                  humans from 12 o'clock) or BETEILIGUNG HST_PARTICIPATION (23: the investment's
+//!                                  question 0x55 to them from 10 o'clock, its return 0x56 on a yes)
 //!
 //! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
 //! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
@@ -201,10 +206,11 @@
 //!                                  once the collector is there, the question 0x63 asks the player
 //!   ANSWER <kind> <answer>         the click on the window of the question of the event kind (54 the feast
 //!                                  invitation 0x36, 99 the protection 0x63, 37 the master exam's announcement
-//!                                  0x25, which the title period's check brings) that asks the player, the first by id:
-//!                                  0 yes, 1 no, 2 another click (HE_ANSWER_*); skipped when none asks. Issued in the
-//!                                  minute as the other windows' commands are: no wait, and a scene's frames (a
-//!                                  fight's) do not hold it back
+//!                                  0x25, which the title period's check brings; 84 the donation 0x54, 85 the
+//!                                  investment 0x55, 126 the exam offer's question 0x7e, which HISTORY brings) that
+//!                                  asks the player, the first by id: 0 yes, 1 no, 2 another click (HE_ANSWER_*);
+//!                                  skipped when none asks. Issued in the minute as the other windows' commands are:
+//!                                  no wait, and a scene's frames (a fight's) do not hold it back
 //!
 //! A text is written in double quotes, as the game's bytes: \" a quote, \\ a backslash, \xHH any other byte (two
 //! hex digits, not 00); a byte from space to '~' but the two stands for itself. The game's text is Windows-1252, so

@@ -35,7 +35,10 @@
 # The setups PIECE put the graveyard 72.0's (a computer's) gargoyle head, ruins and angel statue in, each once, for
 # its owner's haunting, decay and pact; 23 is a room, no piece. HISTORY runs the history's faith change (the
 # conversion 0x81) and the guild seats' break (the delay 0x80) on every machine, events of the shared kinds; 16 is
-# neither.
+# neither. HISTORY 22, 23 and 1 bring both players the donation 0x54 from 12:00, the investment 0x55 from 10:00 and
+# the siege's exam offer 0x7f, whose question 0x7e asks at once: the player invests at 10:05 (the return pays four
+# minutes later), gives at 12:05 and takes the exam at 14:10; player 0 lets the investment's three hours pass,
+# refuses the donation and closes the exam's question (p0.txt).
 # The questions (docs/lockstep.md): with its salon the player invites player 0 and a computer (the second other player
 # character) to a feast; player 0 is asked and declines (p0.txt), the computer's exam decides two hours later on every
 # machine; a second invitation finds the feast planned. At the start the robbers' camp demands protection money for the
@@ -62,11 +65,16 @@ year 0 08:00 WAGE 4.0 55 expect applied
 year 0 08:02 HISTORY 15 expect applied
 year 0 08:04 HISTORY 17 expect applied
 year 0 08:06 HISTORY 16 expect not issued
+year 0 08:08 HISTORY 22 expect applied
+year 0 08:10 HISTORY 23 expect applied
 year 0 09:00 JOB 50.0 0 -1 expect applied
 year 0 09:05 ANSWER 99 1 expect applied
 year 0 10:00 HIREWORKER 50.0 0 expect issued
+year 0 10:05 ANSWER 85 0 expect applied
 year 0 11:30 FIRE 50.0 1 expect issued
 year 0 11:00 TREATMENT 4.0 1 expect applied
+year 0 12:05 ANSWER 84 0 expect applied
+year 0 12:07 ANSWER 84 0 expect skipped
 year 0 12:30 NAME 4.0 "\xc4rger & \xd6l" expect applied
 year 0 13:00 WAGE 4.0 200 expect applied
 year 0 13:10 FEAST 4.0 2 -1 expect refused NotSalon
@@ -82,8 +90,10 @@ year 0 13:30 FEAST 4.0 6 -1 expect not issued
 year 0 13:32 FEAST 4.0 -1 -1 expect not issued
 year 0 13:34 FEAST 50.0 0 -1 expect refused NotSalon
 year 0 14:00 CREST 7 expect refused Taken
+year 0 14:02 HISTORY 1 expect applied
 year 0 14:05 INVITE 4.0 0 1 expect issued
 year 0 14:07 INVITE 4.0 0 -1 expect skipped
+year 0 14:10 ANSWER 126 0 expect applied
 year 0 14:15 FEES 4.0 20 0 expect refused NotBank
 year 0 14:30 INTEREST 4.0 99 expect refused NotBank
 year 0 14:45 ESCORT 4.0 0 2 expect skipped

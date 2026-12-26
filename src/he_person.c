@@ -2722,7 +2722,8 @@ void he_AllocTownFestival(AIJOB *e) {
    living character (health >= 2) of kind 5 / 6 / 7 looks for a building of the kinds 7 / 22
    (ai_PickActionBuilding); kinds 6 / 7 get the news; with a building found it is paid 1% of its worth times
    2 .. 5 by the own player (cm_SendMoveGoodsUnchecked) and kinds 6 / 7 get the news 0x10c3 (the building, the
-   amount); then frees the event */
+   amount); then frees the event. The port's: one record for the town in the events' region on every machine, its
+   payments in place and its news notices, where the original's ran on the machine of the player it was posted to */
 
 void he_RunTownFestival(AIJOB *ev) {
   char news[0x800];
@@ -2756,13 +2757,13 @@ void he_RunTownFestival(AIJOB *ev) {
       if (ai_PickActionBuilding(c, 4, kinds.q, 0, 100.0f, &at) != 0)
         gm_FindById(&bld, 0, 0, at);
       if (AICHAR_IS_HUMAN(c->kind))
-        he_ShowNews(c->netId, -1, news, 0x20, 0x601, (char *)0);
+        he_Notice(c->netId, -1, news, 0x20, 0x601, (char *)0);
       if (bld != 0) {
         amount = (int)(gm_GetWorth(c->id) * 0.01f) * (util_Random(4) + 2);
         cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer, amount);
         if (AICHAR_IS_HUMAN(c->kind)) {
           txt_Format(line, TXT_H2_FEST + 1, bld, amount);
-          he_ShowNews(c->netId, -1, line, 0, 0x5ff, (char *)0);
+          he_Notice(c->netId, -1, line, 0, 0x5ff, (char *)0);
         }
       }
     }
@@ -2770,132 +2771,112 @@ void he_RunTownFestival(AIJOB *ev) {
   }
   he_FreeEvent(ev);
 }
-/* 0x5485b0, the run handler of the master exam fee event 0x54: stage -1 / -2 releases its slot and frees it; once
-   started, stage 0 opens the message box "Berufe\Messagebox_Meisterpruefung" with the news 0x10b1 (the character,
-   the fee: 3% of its worth) and goes to stage 1; stage 1 waits for the answer: yes (0) moves the fee between the
-   player's character and the event's character (cm_SendMoveGoods) and changes the character's relation to jobs by
-   +8, no (1) by -6; both release the slot and free the event */
+/* the share of his worth the donation 0x54 asks of its human (the original's 0.03f) and the investment 0x55 (0.05f) */
+#define HE_DONATION_SHARE 0.03f
+#define HE_INVESTMENT_SHARE 0.05f
+/* the relation to every character with a profession a donation's yes and no change (gm_ChangeRelationToJobs) */
+#define HE_DONATION_YES_RELATION 8
+#define HE_DONATION_NO_RELATION (-6)
+/* the investment offer's time to answer (the original's due clock, its start + 3 hours) */
+#define HE_INVESTMENT_ASK_HOURS 3
+/* the investment's return 0x56 message's AIMSG.fee.what: the runs it waits before it pays (AIJOB.paymentWait) */
+#define HE_INVESTMENT_RETURN_WAIT 4
+
+/* the window of the donation 0x54 (he.h HEWINDOW): the news 0x10b1 with the character and the fee */
+static void he_DonationWindow(AIJOB *e) {
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
+  if (e->slot == 0)
+    return;
+  d2_SetForm(e->slot->win, 0);
+  io_PrintText((intptr_t)"$C");
+  io_PrintText(TXT_H2_SPENDE_ANSEHEN, e->chr, (int)(gm_GetWorth(e->chr) * HE_DONATION_SHARE));
+}
+/* 0x5485b0, the run handler of the donation event 0x54 (the SPENDE_ANSEHEN text command, hst.c
+   ai_CommandViewDonation, posts it to the first eight humans): stage -1 / -2 releases its slot and frees it; once
+   started, stage 0 opens the message box "Berufe\Messagebox_Meisterpruefung" with the news 0x10b1 (the character, the
+   fee: 3% of its worth) and goes to stage 1; stage 1 waits for the answer without an end: yes (0) moves the fee
+   between the player's character and the event's character (cm_SendMoveGoods) and changes the character's relation
+   to jobs by +8, no (1) by -6; both release the slot and free the event. The player's character is the event's own,
+   so the fee moves from him to him.
+   The port's: a shared question (he.h HE_QUESTION_ASKING) without an end, as the original's box waited for its click.
+   The window is he_DonationWindow, its click the command event_answer; this handler runs in the events' region on
+   every machine and asks while its human plays; another click frees it, as the feast invitation's does */
 
 void he_RunDonation(AIJOB *e) {
-  int fee;
+  AICHAR *c = e->chr != AI_NO_CHAR ? &ai_Chars[e->chr] : 0;
 
-  if (e->stage == -1 || e->stage == -2) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
+  if (c == 0 || !AICHAR_IS_HUMAN(c->kind) || ai_HumanLeft(c)) {
     he_FreeEvent(e);
     return;
   }
-  if (gm_CompareTime(&ai_Time_rec, &e->start) == -1)
-    return;
   switch (e->stage) {
   case 0:
-    fee = (int)(gm_GetWorth(e->chr) * 0.03f);
-    if (e->slot == 0)
-      he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-    d2_SetForm(e->slot->win, 0);
-    io_PrintText((intptr_t)"$C");
-    io_PrintText(TXT_H2_SPENDE_ANSEHEN, e->chr, fee);
-    e->stage = 1;
+    he_AskQuestion(e, 0);
     return;
-  case 1:
-    if (e->slot == 0) {
-      e->stage = 0;
-      return;
-    }
-    if (gfx_ClickedForm == e->slot->win && d2_ClickId != -1) {
-      if (d2_ClickId == D2CLICK_TEXT) {
-        cm_SendMoveGoods(ai_PlayerChar->netId, ai_Chars[e->chr].netId,
-                         ai_OwnPlayer, (int)(gm_GetWorth(e->chr) * 0.03f));
-        gm_ChangeRelationToJobs(e->chr, 8);
-        he_ReleaseSlot(e);
-        he_FreeEvent(e);
-        return;
-      }
-      if (d2_ClickId == 1) {
-        gm_ChangeRelationToJobs(e->chr, -6);
-        he_ReleaseSlot(e);
-        he_FreeEvent(e);
-        return;
-      }
-    }
+  case HE_QUESTION_ASKING:
+    e->end = ai_Time_rec;
+    return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    cm_SendMoveGoods(c->netId, c->netId, ai_OwnPlayer, (int)(gm_GetWorth(e->chr) * HE_DONATION_SHARE));
+    gm_ChangeRelationToJobs(e->chr, HE_DONATION_YES_RELATION);
+    break;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+    gm_ChangeRelationToJobs(e->chr, HE_DONATION_NO_RELATION);
+    break;
   }
+  he_FreeEvent(e);
 }
-/* 0x548750, the alloc handler of the master exam payment event 0x55 (he_RunInvestmentOffer): the due (end) clock is
-   the start clock 3 hours ahead */
+/* 0x548750, the alloc handler of the investment offer event 0x55 (he_RunInvestmentOffer): the due (end) clock is
+   the start clock 3 hours ahead. The port's: due at its start, when it asks for those 3 hours, where the original's
+   window ran every frame from its start */
 
-void he_AllocInvestmentOffer(AIJOB *e) {
-
-  e->end = e->start;
-  gm_AddTime(&e->end, 3, 0, 0);
+void he_AllocInvestmentOffer(AIJOB *e) { e->end = e->start; }
+/* the window of the investment offer 0x55 (he.h HEWINDOW): the news 0x10b4 with the character and the fee */
+static void he_InvestmentOfferWindow(AIJOB *e) {
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
+  if (e->slot == 0)
+    return;
+  d2_SetForm(e->slot->win, 0);
+  io_PrintText((intptr_t)"$C");
+  io_PrintText(TXT_H2_BETEILIGUNG, e->chr, e->examPayFee);
 }
-/* 0x548790, a Ghidra miss: the run handler of the master exam payment event 0x55: stage -1 / -2 releases its slot
-   and frees it; once started, stage 0 keeps the fee (5% of the character's worth), opens the message box
+/* 0x548790, a Ghidra miss: the run handler of the investment offer event 0x55 (the BETEILIGUNG text command, hst.c
+   ai_CommandParticipation, posts it to the first eight humans): stage -1 / -2 releases its slot and frees it; once
+   started, stage 0 keeps the fee (5% of the character's worth), opens the message box
    "Berufe\Messagebox_Meisterpruefung" with the news 0x10b4 and goes to stage 1 (no box: frees the event); stage 1
    ends the event past its end time, else waits for the answer: yes (0) moves the fee between the player's character
-   and the event's character (cm_SendMoveGoodsUnchecked) and posts the AI message 0x56 (flags 0x11) with it to the
-   character, no (1) only ends it */
+   and the event's character (cm_SendMoveGoodsUnchecked; the player's character is the event's own) and posts the AI
+   message 0x56 (flags 0x11) with it to the character, no (1) only ends it.
+   The port's: a shared question (he.h HE_QUESTION_ASKING) for 3 hours. The window is he_InvestmentOfferWindow, its
+   click the command event_answer; this handler runs in the events' region on every machine, where the return 0x56
+   is made in place */
 
 void he_RunInvestmentOffer(AIJOB *e) {
+  AICHAR *c = e->chr != AI_NO_CHAR ? &ai_Chars[e->chr] : 0;
   AIMSG m;
-  int fee;
 
-  if (e->stage == -1 || e->stage == -2) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
+  if (c == 0 || !AICHAR_IS_HUMAN(c->kind)) {
     he_FreeEvent(e);
     return;
   }
-  if (gm_CompareTime(&ai_Time_rec, &e->start) == -1)
-    return;
   switch (e->stage) {
   case 0:
-    fee = (int)(gm_GetWorth(e->chr) * 0.05f);
-    e->examPayFee = fee;
-    if (e->slot == 0)
-      he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    d2_SetForm(e->slot->win, 0);
-    io_PrintText((intptr_t)"$C");
-    io_PrintText(TXT_H2_BETEILIGUNG, e->chr, fee);
-    e->stage = 1;
+    e->examPayFee = (int)(gm_GetWorth(e->chr) * HE_INVESTMENT_SHARE);
+    he_AskQuestion(e, HE_INVESTMENT_ASK_HOURS);
     return;
-  case 1:
-    if (gm_CompareTime(&ai_Time_rec, &e->end) > 0) {
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    if (e->slot == 0) {
-      e->stage = 0;
-      return;
-    }
-    if (gfx_ClickedForm == e->slot->win && d2_ClickId != -1) {
-      if (d2_ClickId == D2CLICK_TEXT) {
-        memset(&m, 0, sizeof(m));
-        fee = e->examPayFee;
-        cm_SendMoveGoodsUnchecked(ai_PlayerChar->netId, ai_Chars[e->chr].netId,
-                                  ai_OwnPlayer, fee);
-        m.type = HE_EVT_BETEILIGUNG;
-        m.fromId = -1;
-        m.to = ai_Chars[e->chr].netId;
-        m.flags = 0x11;
-        m.fee.what = 4;
-        m.fee.amount = fee;
-        cm_SendLongMessage(&m);
-        he_ReleaseSlot(e);
-        he_FreeEvent(e);
-        return;
-      }
-      if (d2_ClickId == 1) {
-        he_ReleaseSlot(e);
-        he_FreeEvent(e);
-        return;
-      }
-    }
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    cm_SendMoveGoodsUnchecked(c->netId, c->netId, ai_OwnPlayer, e->examPayFee);
+    memset(&m, 0, sizeof(m));
+    m.type = HE_EVT_BETEILIGUNG;
+    m.fromId = -1;
+    m.to = c->netId;
+    m.flags = 0x11;
+    m.fee.what = HE_INVESTMENT_RETURN_WAIT;
+    m.fee.amount = e->examPayFee;
+    cm_SendLongMessage(&m);
+    break;
   }
+  he_FreeEvent(e);
 }
 #ifdef REGUILD_TARGET_tl
 /* tl:0x536fd0, he_AllocNextDay at this place in the TL */
@@ -2908,7 +2889,8 @@ void he_AllocNextDay(AIJOB *e) {
 /* 0x5489b0, a Ghidra miss: the run handler of the payment event 0x56: stage -2 frees it; at stage 0 it counts
    wait down, then rolls random(0x100) against the character's first skill / 2 + 64: below it the character gets
    twice the amount (the news 0x10b5), else half of it (the news 0x10b6), both by cm_SendMoveGoods from the own
-   player; then frees the event */
+   player; then frees the event. The port's: in the events' region on every machine, at every minute's pass where the
+   original's ran at every frame (flag 0x10, he.c he_NextSharedDue), its payment in place and its news notices */
 
 void he_RunInvestmentReturn(AIJOB *e) {
   AIJOB *p = e;
@@ -2928,14 +2910,12 @@ void he_RunInvestmentReturn(AIJOB *e) {
   r = util_Random(0x100);
   if (r < ai_Chars[e->chr].skills[0] * 0.5 + 64.0) {
     txt_Format(text, TXT_H2_BETEILIGUNG + 1, p->paymentAmount * 2);
-    he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff,
-                (char *)0);
+    he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff, (char *)0);
     cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_OwnPlayer,
                      p->paymentAmount * 2);
   } else {
     txt_Format(text, TXT_H2_BETEILIGUNG + 2, (int)(p->paymentAmount * 0.5f));
-    he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff,
-                (char *)0);
+    he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff, (char *)0);
     cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_OwnPlayer,
                      (int)(p->paymentAmount * 0.5f));
   }
@@ -2957,7 +2937,8 @@ void he_AllocRandomHalf(AIJOB *e) {
    and sells a quarter (at least 1) of every good in its store object (0x2a, else 0x116) for the own player
    (cm_SendExSellObject, logged as "cm_RequestSellObjekt(..)" into a buffer nobody reads), adding up their prices;
    a character of kind 6 with a total gets the news 0x10b7 (the building, the total) in a quick-jump box; then frees
-   the event */
+   the event. The port's: in the events' region on every machine, its sales in place and its news a notice to a human
+   owner, where the original's ran on the machine of its human, or a computer's on the history's */
 
 void he_RunMercenaryPlunder(AIJOB *e) {
   char text[0x418];
@@ -3010,10 +2991,9 @@ void he_RunMercenaryPlunder(AIJOB *e) {
       }
     }
   }
-  if (ai_Chars[e->chr].kind == AICHAR_PLAYER && total != 0) {
+  if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) && total != 0) {
     txt_Format(text, TXT_H2_SOELDNER_PLUENDERN, b, total);
-    he_MessageBoxQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text,
-                           0, 0x5ec, b->id, -1, 0, (char *)0);
+    he_NoticeQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
   }
   he_FreeEvent(e);
 }
@@ -3029,7 +3009,7 @@ void he_AllocRandomHalf(AIJOB *e) {
 /* 0x548de0, a Ghidra miss: the run handler of event 0x58: stage -2 frees it; at stage 0 it collects up to 16 of
    the character's buildings (gm_BuildQuery key 4) of class 6, picks one at random and lowers its state by 50
    (gm_ChangeBuildingState); a character of kind 6 gets the news 0x10b8 (the building) in a quick-jump box; then
-   frees the event */
+   frees the event. The port's: as he_RunMercenaryPlunder's */
 
 void he_RunMercenaryMarauding(AIJOB *e) {
   char text[0x418];
@@ -3061,10 +3041,9 @@ void he_RunMercenaryMarauding(AIJOB *e) {
   b = sel[util_Random(n)];
   if (b != 0)
     gm_ChangeBuildingState(b, -50);
-  if (ai_Chars[e->chr].kind == AICHAR_PLAYER) {
+  if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
     txt_Format(text, TXT_H2_SOELDNER_MARODIEREN, b);
-    he_MessageBoxQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text,
-                           0, 0x5ec, b->id, -1, 0, (char *)0);
+    he_NoticeQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
   }
   he_FreeEvent(e);
 }
@@ -3516,11 +3495,33 @@ void he_RunTraining(AIJOB *e) {
     he_FreeEvent(e);
   }
 }
+/* the port's: the reaper 0x78 of the plague msg is the display of the human it names, made where he plays and in
+   the frames' rand() (its flight follows the frames), its event id counted on every machine, as a notice's (cm.c
+   cm_MakeNoticeEvent). The original's plague sent it to every human, flag 1: made on his machine alone */
+static void he_ShowReaper(AIMSG *msg) {
+  AISHARED region = ai_SharedSuspend();
+
+  cm_MakeNoticeEvent(msg, "");
+  ai_SharedEnd(region);
+}
+/* the plague's carriers */
+#define HE_PLAGUE_CARRIERS 4
+
+/* the netId of the carrier the spawn's send slot made (in place, he_BeginPlague), -1 none */
+static int he_SpawnedCarrier(int slot) {
+  AICHAR *r;
+
+  if (cm_GetSlotState(slot) == CM_SLOT_DONE && (r = cm_GetSlotValue(slot)) != 0)
+    return r->netId;
+  return -1;
+}
 /* 0x549ce0, begins the plague event 0x59 (its run handler 0x54a020 calls it at stage 5): from a random one of the
    0x100 buildings on, the first whose type is of kind 7 starts it: a random walk index and step, the AI message
    0x78 (flags 9) about it to every player character (kind 6 / 7), four carriers ("PEST", kind 0xe, job 0x12)
    created at it, it is their home; due a minute from now, posted at stage 0, and the plague news
-   (ai_PlagueNews). Without such a building the event is posted as failed */
+   (ai_PlagueNews). Without such a building the event is posted as failed. The port's: the reaper is each human's
+   display (he_ShowReaper), the carriers are made in place and kept by their netIds at once, where the original kept
+   their send slots until stage 0 (the slots differ between machines) */
 
 void he_BeginPlague(AIJOB *e) {
   AIJOB *p = e;
@@ -3550,17 +3551,12 @@ void he_BeginPlague(AIJOB *e) {
       for (i = 0; i < 768; i++) {
         if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
           msg.to = ai_Chars[i].netId;
-          cm_SendLongMessage(&msg);
+          he_ShowReaper(&msg);
         }
       }
-      p->plagueCarriers[0] =
-          cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, b->id, -1, 0x12, 0, 0, "PEST");
-      p->plagueCarriers[1] =
-          cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, b->id, -1, 0x12, 0, 0, "PEST");
-      p->plagueCarriers[2] =
-          cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, b->id, -1, 0x12, 0, 0, "PEST");
-      p->plagueCarriers[3] =
-          cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, b->id, -1, 0x12, 0, 0, "PEST");
+      for (i = 0; i < HE_PLAGUE_CARRIERS; i++)
+        p->plagueCarriers[i] =
+            he_SpawnedCarrier(cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, b->id, -1, 0x12, 0, 0, "PEST"));
       p->plagueHome = b->id;
       gm_AddTime(&e->end, 0, 1, 0);
       e->exSlot = cm_SendExSetHE(0, e);
@@ -3582,8 +3578,6 @@ float util_RandomF2();
 void he_StartPlague(AIJOB *e) {
   AIJOB *found;
 
-  if ((e->opts & 4) != 0)
-    return;
   found = he_FindEvent(1, 0, HE_EVT_PEST);
   while (found != 0) {
     if (found != e) {
@@ -3608,7 +3602,10 @@ void he_StartPlague(AIJOB *e) {
    it, a random share of them (at least one) and with 1 in 8 a character of kind 1 in it catch the plague
    (gm_CatchPlague), the owner with 1 in 256; any infection posts the plague message, and each value below 1000
    makes the character ill (he_CharIllness, illness 1). While left counts down it goes on to the next target,
-   else the carriers go home. Stage 3 waits until every carrier is home, then the event ends */
+   else the carriers go home. Stage 3 waits until every carrier is home, then the event ends.
+   The port's: one record for the town in the events' region on every machine, its posts, the carriers' walks, their
+   infections and the sick workers' leave in place, its news notices; the original's copy on every machine took its
+   active copy's posts, which alone ran it. Stage 0 finds the carriers' ids (he_BeginPlague) */
 
 void he_RunPlague(AIJOB *e) {
   AIJOB *p = e;
@@ -3618,44 +3615,30 @@ void he_RunPlague(AIJOB *e) {
   int *carrier;
   unsigned lo, hi;
   int i, n, k, cnt, m, any;
-  AICHAR *r;
   float a, otherValue;
   float value[16];
   int ids[16];
   char text[0x200];
 
   if (e->stage == -1 || e->stage == -2) {
-    if (he_IsActive(e)) {
-      carrier = p->plagueCarriers;
-      for (i = 4; i != 0; i--) {
-        c = gm_FindChar(*carrier);
-        if (c != 0) {
-          cm_SendChrStop(c->netId);
-          cm_SendKillCharacter(c->netId, 1);
-        }
-        carrier++;
+    carrier = p->plagueCarriers;
+    for (i = 4; i != 0; i--) {
+      c = gm_FindChar(*carrier);
+      if (c != 0) {
+        cm_SendChrStop(c->netId);
+        cm_SendKillCharacter(c->netId, 1);
       }
+      carrier++;
     }
     he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
   if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
   if (e->stage == 5)
     he_BeginPlague(e);
   switch (e->stage) {
   case 0:
-    carrier = p->plagueCarriers;
-    for (i = 4; i != 0; i--) {
-      if (cm_GetSlotState(*carrier) == CM_SLOT_DONE &&
-          (r = cm_GetSlotValue(*carrier)) != 0)
-        *carrier = r->netId;
-      else
-        *carrier = -1;
-      carrier++;
-    }
     gm_AddTime(&e->end, 0, 1, 0);
     e->exSlot = cm_SendExSetHE(1, e);
     break;
@@ -7047,7 +7030,9 @@ void he_InitSixGroupEvent(AIJOB *e) {
    to 6): of the variant 1 an official of level 9 / 6 sends an office message two times in three; every official who
    is not of kind 3 loses 3 x level + random(3 x level) of opinion with each character whose building he owns, and a
    player character among them who lost any is told (0x10bd / 0x10bf); then the next stage an hour later. Other
-   stages free the event */
+   stages free the event. The port's: one record for the town in the events' region on every machine, its office
+   messages and opinions in place and its news notices, where the original's ran on the machine of the player it was
+   posted to */
 void he_RunSixGroupEvent(AIJOB *ev) {
   AMTKIND kind;
   AMTREC offices[6];
@@ -7064,7 +7049,7 @@ void he_RunSixGroupEvent(AIJOB *ev) {
       txt_Format(text, TXT_H2_AUFSTAND, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
     for (i = 0; i < 768; i++) {
       if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
-        he_ShowNews(ai_Chars[i].netId, -1, text, 0x20, 0x600, "");
+        he_Notice(ai_Chars[i].netId, -1, text, 0x20, 0x600, "");
     }
     ev->stage = 0;
     gm_AddTime(&ev->end, 1, 0, 0);
@@ -7096,10 +7081,10 @@ void he_RunSixGroupEvent(AIJOB *ev) {
         if (hit != 0 && AICHAR_IS_HUMAN(p->kind)) {
           if (ev->grpMode == 0) {
             txt_Format(text, TXT_H2_AUFRUHR + 1, p->id);
-            he_ShowNews(p->netId, -1, text, 1, 0x5fd, "");
+            he_Notice(p->netId, -1, text, 1, 0x5fd, "");
           } else {
             txt_Format(text, TXT_H2_AUFSTAND + 1, p->id);
-            he_ShowNews(p->netId, -1, text, 1, 0x5fd, "");
+            he_Notice(p->netId, -1, text, 1, 0x5fd, "");
           }
         }
       }
@@ -7119,56 +7104,44 @@ void he_AllocDueInTwo(AIJOB *e) {
   e->stage = 0;
 }
 #endif
+/* the siege's exam question's time to answer (the original's due clock, he_AllocDueInTwo) */
+#define HE_EXAM_QUESTION_HOURS 2
+
+/* the port's alloc handler of the exam offer's question 0x7e: he_AllocDueInTwo, and its human is asked at once for
+   those two hours (the original's stage 0, which the window's per-frame run took at once) */
+void he_AllocExamQuestion(AIJOB *e) {
+  he_AllocDueInTwo(e);
+  he_AskQuestion(e, HE_EXAM_QUESTION_HOURS);
+}
+/* the window of the exam offer's question 0x7e (he.h HEWINDOW): the question 0x10b9 with the own player's town and
+   the character */
+static void he_ExamQuestionWindow(AIJOB *e) {
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
+  if (e->slot == 0)
+    return;
+  d2_CentreViewWindows(e->slot->win);
+  d2_SetForm(e->slot->win, 0);
+  io_PrintText((intptr_t)"$C");
+  io_PrintText(TXT_H2_BELAGERUNG_START, ai_PlayerSlotsArr[ai_OwnPlayer].townName, e->chr);
+}
 /* 0x552090, the run handler of the master exam question 0x7e (its alloc handler he_AllocDueInTwo): the stages -1 / -2
    free it (and its slot); stage 0 opens the slot "Berufe\Messagebox_Meisterpruefung" (none: the event is freed),
    centres it and prints the question 0x10b9 (the own player's name, the character), then waits in stage 1: past
    the due time, or on the second answer, it ends; the first answer marks the character's exam event (examId, found
-   with he_FindEvent) accepted. No slot in stage 1 opens it again */
+   with he_FindEvent) accepted. No slot in stage 1 opens it again.
+   The port's: a shared question (he.h HE_QUESTION_ASKING) for two hours. The window is he_ExamQuestionWindow, its
+   click the command event_answer; this handler runs in the events' region on every machine and marks the offer
+   0x7f, a shared kind too, in place; another click frees it, as the feast invitation's does. The original's yes read
+   the offer it found without a check: one gone meanwhile crashed it */
 void he_RunExamQuestion(AIJOB *e) {
+  AIJOB *offer;
 
-  if (e->stage == -1 || e->stage == -2) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
-    he_FreeEvent(e);
-    return;
+  if (e->stage == HE_QUESTION_ANSWERED + HE_ANSWER_YES) {
+    offer = he_EventById(e->examBoxExamId);
+    if (offer != 0 && offer->kind == HE_MEISTER_PRUEFUNG_ANGEBOT && offer->chr == e->chr)
+      offer->examOfferAccepted = 1;
   }
-  switch (e->stage) {
-  case 0:
-    if (e->slot == 0)
-      he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    d2_CentreViewWindows(e->slot->win);
-    d2_SetForm(e->slot->win, 0);
-    io_PrintText((intptr_t)"$C");
-    io_PrintText(TXT_H2_BELAGERUNG_START, ai_PlayerSlotsArr[ai_OwnPlayer].townName,
-                 e->chr);
-    e->stage = 1;
-    return;
-  case 1:
-    if (gm_CompareTime(&ai_Time_rec, &e->end) > 0) {
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    if (e->slot == 0) {
-      e->stage = 0;
-      return;
-    }
-    if (gfx_ClickedForm != e->slot->win || d2_ClickId == -1)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      he_FindEvent(2, 2, e->chr, 1, e->examBoxExamId)->examOfferAccepted = 1;
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-    } else if (d2_ClickId == 1) {
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-    }
-    return;
-  }
+  he_FreeEvent(e);
 }
 
 /* 0x552200, the stage-0 start handler of the master exam offer event 0x7f (its run handler he_RunExamOffer): the
@@ -7189,7 +7162,8 @@ void he_StartExamOffer(AIJOB *e) {
    character, this event's id, due in two hours, flags 9), and waits 8 hours (stage 1); then, accepted (he_RunExamQuestion
    set accepted), the character loses (1 - skill 3) / 2 of its health (the skill at least 0.1), the own player is
    paid 6% of its worth times the skill (cm_SendMoveGoodsUnchecked) and the character is told 0x10ba, else 0x10bb;
-   then, as any other stage, the event is freed */
+   then, as any other stage, the event is freed. The port's: in the events' region on every machine, its question made
+   and its payment in place, its news notices, where the original's ran on the machine of its human (flag 1) */
 void he_RunExamOffer(AIJOB *e) {
   float skill;
   int worth, pay;
@@ -7229,10 +7203,10 @@ void he_RunExamOffer(AIJOB *e) {
       pay = (int)(worth * skill * 0.06f);
       cm_SendMoveGoodsUnchecked(e->examOfferChr, -1, ai_OwnPlayer, pay);
       txt_Format(text, TXT_H2_BELAGERUNG_START + 1, pay);
-      he_ShowNews(e->examOfferChr, -1, text, 0x20, 0x5fd, "");
+      he_Notice(e->examOfferChr, -1, text, 0x20, 0x5fd, "");
     } else {
       txt_Format(text, TXT_H2_BELAGERUNG_START + 2);
-      he_ShowNews(e->examOfferChr, -1, text, 0x20, 0x5fd, "");
+      he_Notice(e->examOfferChr, -1, text, 0x20, 0x5fd, "");
     }
     he_FreeEvent(e);
   }
@@ -7693,9 +7667,11 @@ int he_RegisterEventTypes22(void) {
     return 1;
   if (he_SetEventHandlers(HE_EVT_SPENDE, he_AllocDueIsStart, he_RunDonation) != 0)
     return 1;
+  he_SetQuestionWindow(HE_EVT_SPENDE, he_DonationWindow);
   if (he_SetEventHandlers(HE_EVT_BETEILIGUNG_MSG, he_AllocInvestmentOffer, he_RunInvestmentOffer) !=
       0)
     return 1;
+  he_SetQuestionWindow(HE_EVT_BETEILIGUNG_MSG, he_InvestmentOfferWindow);
   if (he_SetEventHandlers(HE_EVT_BETEILIGUNG, he_AllocNextDay, he_RunInvestmentReturn) != 0)
     return 1;
   if (he_SetEventHandlers(HE_EVT_SOELDNER_PLUENDERN, he_AllocRandomHalf, he_RunMercenaryPlunder) != 0)
@@ -7771,8 +7747,9 @@ int he_RegisterEventTypes22(void) {
     return 1;
   if (he_SetEventHandlers(HE_AUFRUHR, he_InitSixGroupEvent, he_RunSixGroupEvent) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG_FRAGE, he_AllocDueInTwo, he_RunExamQuestion) != 0)
+  if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG_FRAGE, he_AllocExamQuestion, he_RunExamQuestion) != 0)
     return 1;
+  he_SetQuestionWindow(HE_MEISTER_PRUEFUNG_FRAGE, he_ExamQuestionWindow);
   if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG_ANGEBOT, he_StartExamOffer, he_RunExamOffer) != 0)
     return 1;
   if (he_SetEventHandlers(HE_VERZOEGERUNG, he_StartDue, he_RunDelay) != 0)

@@ -109,6 +109,9 @@ extern char he_OptsPathArr
 /* AIJOB.opts 1: in a network game the event is on one machine only, its target player's, or for a computer the
    machine its message came from (cm.c cm_MakeLongMessageEvent) */
 #define HE_OPT_ONE_MACHINE 0x1
+/* AIJOB.opts 0x10: its run handler runs every frame, whatever its due clock (he_RunEveryFrameEvents); a shared kind's
+   record runs at every minute's pass instead (he.c he_RunSharedEvents) */
+#define HE_OPT_EVERY_FRAME 0x10
 /* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
 #define HE_STAGE_ENDED (-1)
 /* AIJOB.stage of a job a window gives its workers (lc.c ai_ProductionWindow, the mining and deposit windows): it

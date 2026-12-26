@@ -34,10 +34,14 @@ enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP
    refuses a setup alike */
 extern int tp_SetupsOn;
 
-/* the yearly history's text commands a test setup runs (hst.c hst_CommandCallbacks' indexes): GLAUBENSWECHSEL
-   (ai_CommandFaithChange) and GILDENSITZE_BRACH (ai_CommandBreakGuildSeats) */
+/* the yearly history's text commands a test setup runs (hst.c hst_CommandCallbacks' indexes): BELAGERUNG_START
+   (ai_CommandSiegeStart), GLAUBENSWECHSEL (ai_CommandFaithChange), GILDENSITZE_BRACH (ai_CommandBreakGuildSeats),
+   SPENDE_ANSEHEN (ai_CommandViewDonation) and BETEILIGUNG (ai_CommandParticipation) */
+#define HST_SIEGE_START 1
 #define HST_FAITH_CHANGE 15
 #define HST_BREAK_GUILD_SEATS 17
+#define HST_DONATION 22
+#define HST_PARTICIPATION 23
 /* the test setup's run of the history text command (HST_*) on every machine, in the events' region: the events of
    the shared kinds it makes apply in place, as their messages do there (include/aishared.h) */
 void tp_RunHistory(int command);

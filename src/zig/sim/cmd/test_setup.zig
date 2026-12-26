@@ -20,7 +20,8 @@
 //! it: the thieves' guild's prison a kidnapping needs, the graveyard's pieces its owner's haunting, decay and pact
 //! need, which a computer buys at random over years; refused for another class's building and one that has it.
 //! history: the yearly history's text command (World.runHistory), which a run's history texts may never hold; its
-//! events (the conversion 0x81, the delay 0x80) are shared kinds.
+//! events (the conversion 0x81, the delay 0x80, the exam offer 0x7f, the donation 0x54, the investment 0x55) are
+//! shared kinds.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -287,6 +288,9 @@ test "encode and decode: a round trip" {
         .{ .piece = .{ .building = home_id, .piece = .ruins } },
         .{ .history = .faith_change },
         .{ .history = .break_guild_seats },
+        .{ .history = .siege_start },
+        .{ .history = .donation },
+        .{ .history = .participation },
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }

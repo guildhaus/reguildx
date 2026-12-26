@@ -643,15 +643,22 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
 
 void tp_RunHistory(int command) {
   /* the commands' arguments after their names: a fifth of the faith KATHOLISCH names, in two groups; the number
-     ai_CommandBreakGuildSeats reads and drops */
+     ai_CommandBreakGuildSeats reads and drops; the siege's, the donation's and the participation's read none */
   char faith[] = "-KATHOLISCH_20_2";
   char seats[] = "-0";
+  char none[] = "";
   AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
 
   if (command == HST_FAITH_CHANGE)
     ai_CommandFaithChange(0, 0, faith);
   else if (command == HST_BREAK_GUILD_SEATS)
     ai_CommandBreakGuildSeats(0, 0, seats);
+  else if (command == HST_SIEGE_START)
+    ai_CommandSiegeStart(0, 0, none);
+  else if (command == HST_DONATION)
+    ai_CommandViewDonation(0, 0, none);
+  else if (command == HST_PARTICIPATION)
+    ai_CommandParticipation(0, 0, none);
   ai_SharedEnd(region);
 }
 

@@ -1287,6 +1287,16 @@ static const unsigned char he_RecastKinds[] = {HE_MEISTER_PRUEFUNG_MSG, HE_RANDO
 static const unsigned char he_TownDayKinds[] = {HE_SIM_PERSONAL, HE_MARKT_SUPERVISOR, HE_STADTWACHE_STREIFE,
                                                 HE_NACHTWAECHTER};
 static int he_TownDayDropped;
+/* the town's and the history's events whose network game's record was one machine's (the fire 0x4e, the festival
+   0x53, the riot 0x7d, the mercenaries 0x57 / 0x58, the siege's exam offer 0x7f and its question 0x7e, the donation
+   0x54, the investment 0x55 and its return 0x56: flag 1, on the machine of its player or of the computer's message) or
+   whose copies followed each machine's own draws and frames (a burning 0x4f, the storm 0x50, the comment 0x52, the
+   robber knights' countdown 0x51). The plague 0x59's copies took every change from its active copy's posts */
+static const unsigned char he_HistoryKinds[] = {
+    HE_EVT_GROSS_BRAND,        HE_EVT_BRAND,       HE_EVT_WIRBELSTURM,          HE_EVT_RAUBRITTER,
+    HE_EVT_KOMMENTARE,         HE_EVT_STADTFEST,   HE_EVT_SPENDE,               HE_EVT_BETEILIGUNG_MSG,
+    HE_EVT_BETEILIGUNG,        HE_EVT_SOELDNER_PLUENDERN, HE_EVT_SOELDNER_MARODIEREN, HE_AUFRUHR,
+    HE_MEISTER_PRUEFUNG_ANGEBOT, HE_MEISTER_PRUEFUNG_FRAGE};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
 static int he_TownDayDue;
 
@@ -1308,7 +1318,7 @@ static int he_LoadedCopyDropped(const AIJOB *e) {
     return 0;
   if (HE_KIND_IN(e->kind, he_TownSimKinds))
     return 1;
-  if (HE_KIND_IN(e->kind, he_TownDayKinds))
+  if (HE_KIND_IN(e->kind, he_TownDayKinds) || HE_KIND_IN(e->kind, he_HistoryKinds))
     return !GAME_SOLO();
   return HE_KIND_IN(e->kind, he_HumanKinds) && (!GAME_SOLO() || HE_KIND_IN(e->kind, he_RecastKinds));
 }
@@ -1460,7 +1470,9 @@ void he_MakeLoadedHumanEvents(void) {
   ai_SharedEnd(region);
 }
 
-/* the due record of a shared kind with the lowest id above `after` and below `below`, 0 none */
+/* the due record of a shared kind with the lowest id above `after` and below `below`, 0 none. One whose message asked
+   for a run every frame (the history's comment 0x52 and the robber knights' countdown 0x51, the investment's return
+   0x56) is due at every minute's pass: the original's ran at each of its machine's frames, whatever its due clock */
 static AIJOB *he_NextSharedDue(int after, int below) {
   AIJOB *e, *best = 0;
   int i;
@@ -1468,7 +1480,8 @@ static AIJOB *he_NextSharedDue(int after, int below) {
   for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
     e = &he_Evts[i];
     if (e->kind == 0 || !he_KindShared(e->kind) || e->id <= after || e->id >= below ||
-        (unsigned char)e->kind >= HE_KINDS || gm_CompareTime(&ai_Time_rec, &e->end) <= 0)
+        (unsigned char)e->kind >= HE_KINDS ||
+        ((e->opts & HE_OPT_EVERY_FRAME) == 0 && gm_CompareTime(&ai_Time_rec, &e->end) <= 0))
       continue;
     if (best == 0 || e->id < best->id)
       best = e;
@@ -1649,7 +1662,7 @@ void he_RunEveryFrameEvents(void) {
     do {
       if ((int)pb >= (int)(he_Evts + 0x400))
         return;
-      if (pb->kind != 0 && (pb->opts & 0x10) != 0 && (unsigned char)pb->kind < HE_KINDS &&
+      if (pb->kind != 0 && (pb->opts & HE_OPT_EVERY_FRAME) != 0 && (unsigned char)pb->kind < HE_KINDS &&
           !he_KindShared(pb->kind)) {
         he_RecheckEventPerson(pb);
         he_aRunHandlers[(unsigned char)pb->kind](pb);
@@ -2757,10 +2770,10 @@ void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
   }
 }
 /* the port's: a worker an accident or illness takes from his job leaves it by the message 0x47 (cm_ExChangePlayerHe),
-   which every machine applies, where one machine rolls it (the plague, he_person.c; a graveyard's, he_grave.c), as
-   the job of a business whose masters run on every machine is alike everywhere (ai.c ai_BuildingMastersShared); the
-   original left it in place on its machine. The town's simulations run in the events' region on every machine, and
-   there the leave is in place */
+   which every machine applies, where one machine rolls it (a graveyard's, he_grave.c), as the job of a business whose
+   masters run on every machine is alike everywhere (ai.c ai_BuildingMastersShared); the original left it in place on
+   its machine. The town's simulations and the plague run in the events' region on every machine, and there the leave
+   is in place */
 static void he_LeaveJob(AICHAR *c) {
   if (ai_InShared())
     sv_MoveToGroup(0, 0, c->id, 0);
@@ -2768,8 +2781,8 @@ static void he_LeaveJob(AICHAR *c) {
     cm_SendCharClear(c->netId, 0, 0);
 }
 
-/* the port's: the boss's news of an accident or illness at the building bldId. The town's simulations run in the
-   events' region on every machine, so theirs is a notice (seam A); the plague's and a graveyard's run on one machine,
+/* the port's: the boss's news of an accident or illness at the building bldId. The town's simulations and the plague
+   run in the events' region on every machine, so theirs is a notice (seam A); a graveyard's runs on one machine,
    which sends it */
 static void he_WorkerNews(int pid, int bldId, char *text, int news, char *text2) {
   if (ai_InShared())

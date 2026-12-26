@@ -7322,7 +7322,11 @@ void he_AllocFire(AIJOB *ev) {
    scene positions (d3_PointToWorld, at most 1e8 away) as the new center (none: -1); stage 2 (no center: on to 3)
    sets the center's entry in blds[] to -1 and sends the explosion message 0x4f for it (to the event's character,
    the building, 25, the flag 1 and this event's id), back to stage 1 in 10 minutes; stage 3 waits (10 minutes) while
-   a burning event 0x4f of this fire runs, then plays "Brand_Ende" and frees the record; stages -2 / -1 free it */
+   a burning event 0x4f of this fire runs, then plays "Brand_Ende" and frees the record; stages -2 / -1 free it.
+   The port's: the town's record runs in the events' region on every machine, its burnings made in place, its voices
+   played on every machine, where the original's ran on the machine of the player it was posted to (flag 1). The
+   burning's message is cleared first: the original's left its words beyond those it set as the stack held them, and
+   the burning keeps them (its last voice's tick, burnVoiceAt) */
 void he_RunFire(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *c, *b;
@@ -7370,6 +7374,7 @@ void he_RunFire(AIJOB *ev) {
 
         if (x->fireBlds[k] == c->id) {
           x->fireBlds[k] = -1;
+          memset(&m, 0, sizeof(m));
           m.type = HE_EVT_BRAND;
           m.to = ai_Chars[ev->chr].netId;
           m.fromId = c->id;
@@ -7455,7 +7460,11 @@ void he_AllocBurn(AIJOB *ev) {
    less that times the rain factor); the player hears "Brand_Zerstoert" (level 25 / 10 / 0 voices, at most every
    0x20d ticks); below state 3 back to stage 0; the helpers at the door ("dummy_TUER", 80 away) go back into the
    building, the others to the water; burnt down or gone: the event ends (cm_SendExSetHE). Stages -2 / -1: the
-   helpers are sent back into the building, the three scripts stopped, the building's sound freed, the record freed */
+   helpers are sent back into the building, the three scripts stopped, the building's sound freed, the record freed.
+   The port's: one record for the town in the events' region on every machine, where the original's copy on every
+   machine played the flames and its active copy alone sent the helpers and burnt the building. The flames, their
+   sounds and scripts are each machine's display; the owner's box is a notice, his voices play where he plays, and
+   the last voice's tick counts on every machine for a human owner, where the original's counted on his machine */
 void he_RunBurn(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b, *n;
@@ -7464,11 +7473,11 @@ void he_RunBurn(AIJOB *ev) {
   EVTSCRIPT *sc;
   struct SBSAMPLE *smp;
   struct D3SOUND *snd;
-  int i, k, dmg, left, scene;
+  int i, k, dmg, left, scene, voice;
   float f, f6;
   double r;
 
-  if (he_IsActive(ev) && ev->exSlot != -1) {
+  if (ev->exSlot != -1) {
     if (cm_GetSlotState(ev->exSlot) == CM_SLOT_PENDING)
       return;
     ev->exSlot = -1;
@@ -7499,13 +7508,11 @@ void he_RunBurn(AIJOB *ev) {
           smp = sb_GetSample(0, "Stichflamme_s");
           if (smp != 0)
             d3snd_PlayAt(smp, b->object, 0x6b, 2200.0f);
-          if (b->owner == ai_PlayerId) {
+          if (b->owner == ai_PlayerId)
             snd_QueueVoice(-8, 0, "Brand_Betroffen", 0, 100);
-            if (x->burnNews != 0) {
-              txt_Format(text, TXT_GROSSBRAND, b);
-              he_MessageBoxQuickjump(ai_Chars[ai_PlayerId].netId, -1, text, 0,
-                                     0x5ed, b->id, -1, 0, "");
-            }
+          if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) && x->burnNews != 0) {
+            txt_Format(text, TXT_GROSSBRAND, b);
+            he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5ed, b->id, -1, 0, "");
           }
         }
         o = d3_FindObject(b->object, 0x100, 0, names[x->burnState]);
@@ -7525,7 +7532,7 @@ void he_RunBurn(AIJOB *ev) {
             sc->group = 0;
           }
         }
-      } else if (he_IsActive(ev)) {
+      } else {
         ev->exSlot = cm_SendExSetHE(-1, ev);
         return;
       }
@@ -7538,7 +7545,7 @@ void he_RunBurn(AIJOB *ev) {
     }
     if (b == 0)
       ev->end = ai_Time_rec;
-    if (he_IsActive(ev) && x->burnState == 1) {
+    if (x->burnState == 1) {
       k = 0;
       n = gm_NearestBuilding(b, 3);
       if (n != 0) {
@@ -7549,7 +7556,9 @@ void he_RunBurn(AIJOB *ev) {
               k < 16) {
             c = &ai_Chars[i];
             x->burnHelpers[k] = c->netId;
-            cm_SendCharClear(x->burnHelpers[k], 0, 0);
+            /* the effect of the original's cm_SendCharClear (cm.c cm_ExChangePlayerHe) in place: its message names
+               the helper's job, a kind that is not shared, so it would go from his home after the walk below */
+            sv_MoveToGroup(c->bld, 0, c->id, 0);
             cm_SendChrStop(x->burnHelpers[k]);
             cm_SendChrGotoBuilding(x->burnHelpers[k], n->id, -1, 0, 1, "Brand");
             cm_SendChrAnim(x->burnHelpers[k], "arbeit/schoepfen",
@@ -7563,8 +7572,6 @@ void he_RunBurn(AIJOB *ev) {
       x->burnState++;
     return;
   case 1:
-    if (!he_IsActive(ev))
-      return;
     b = gm_BuildQuery(1, 1, x->burnBld);
     if (x->burnDuration > 0 && b != 0) {
       D3VECTOR4 p;
@@ -7580,16 +7587,13 @@ void he_RunBurn(AIJOB *ev) {
       gm_ChangeBuildingState(b, -dmg);
       /* the port's: by the game's tick, which comes with a save; tb_Calls began anew with each process, so a loaded
          fire kept quiet until this one's count passed the saving one's */
-      if (b->owner == ai_PlayerId && tb_GameTicks > x->burnVoiceAt + 0x20d) {
+      if (b->owner != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[b->owner].kind) &&
+          tb_GameTicks > x->burnVoiceAt + 0x20d) {
         left = b->level - dmg;
-        if (left <= 0) {
-          snd_QueueVoice(-8, 0, "Brand_Zerstoert", 2, 100);
-          x->burnVoiceAt = tb_GameTicks;
-        } else if (left <= 10) {
-          snd_QueueVoice(-8, 0, "Brand_Zerstoert", 1, 100);
-          x->burnVoiceAt = tb_GameTicks;
-        } else if (left <= 25) {
-          snd_QueueVoice(-8, 0, "Brand_Zerstoert", 0, 100);
+        voice = left <= 0 ? 2 : left <= 10 ? 1 : left <= 25 ? 0 : -1;
+        if (voice != -1) {
+          if (b->owner == ai_PlayerId)
+            snd_QueueVoice(-8, 0, "Brand_Zerstoert", voice, 100);
           x->burnVoiceAt = tb_GameTicks;
         }
       }
@@ -7631,7 +7635,7 @@ void he_RunBurn(AIJOB *ev) {
     char name[0x100];
 
     b = gm_BuildQuery(1, 1, x->burnBld);
-    if (he_IsActive(ev) && b != 0) {
+    if (b != 0) {
       for (k = 0; k < 16; k++) {
         if (x->burnHelpers[k] != -1) {
           cm_SendChrStop(x->burnHelpers[k]);
@@ -7686,7 +7690,10 @@ void he_AllocStorm(AIJOB *ev) {
 }
 /* 0x565410, the run handler of the storm event (type 0x50, its alloc handler 0x5652b0): state 0 writes the storm forecast into
    sv_Weather for the three hours after now (clouds 1000, storm 3) and runs again two hours ahead; state 1 damages the stock of
-   the 16 buildings the alloc handler collected (gm_ChangeBuildingState, -(random(5) + 5)) once, then frees the record */
+   the 16 buildings the alloc handler collected (gm_ChangeBuildingState, -(random(5) + 5)) once, then frees the record.
+   Nothing sets stormDue (the alloc handler leaves it, the messages' word is 0), so no storm damages a building.
+   The port's: one record for the town in the events' region on every machine, where the original's copy on every
+   machine wrote the forecast and its active copy alone damaged the buildings */
 
 void he_RunStormEvent(AIJOB *e) {
   AIBLD *b;
@@ -7706,7 +7713,7 @@ void he_RunStormEvent(AIJOB *e) {
     int n, dmg;
     AIBLD *b;
 
-    if (he_IsActive(e) && e->stormDue != 0) {
+    if (e->stormDue != 0) {
       for (n = 0; n < 0x10; n++) {
         if (e->stormBlds[n] != -1 &&
             (b = gm_BuildQuery(1, 1, e->stormBlds[n])) != 0) {

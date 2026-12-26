@@ -68,6 +68,23 @@ pub const shared_kinds = [_]u8{
     0x3b, // HE_MARKT_SUPERVISOR, the market supervisor (he_c.c he_RunMarketSupervisor)
     0xa6, // HE_STADTWACHE_STREIFE, the guard patrol of the town's carts (he_c.c he_RunPatrolEvent)
     0x73, // HE_NACHTWAECHTER, the night watchman (he_c.c he_RunNightWatch)
+    // the town's and the history's events (the day's disaster, f3gm.c ord_UpdateMessageEvent; the yearly history's
+    // text commands, hst.c)
+    0x4e, // HE_EVT_GROSS_BRAND, the fire (he_c.c he_RunFire)
+    0x4f, // HE_EVT_BRAND, a building's burning (he_c.c he_RunBurn)
+    0x50, // HE_EVT_WIRBELSTURM, the storm (he_c.c he_RunStormEvent)
+    0x51, // HE_EVT_RAUBRITTER, the robber knights' countdown (he_person.c he_RunRobberKnights)
+    0x52, // HE_EVT_KOMMENTARE, the history's comment (he_person.c he_RunComment)
+    0x53, // HE_EVT_STADTFEST, the town festival (he_person.c he_RunTownFestival)
+    0x54, // HE_EVT_SPENDE, the donation, a question (he_person.c he_RunDonation)
+    0x55, // HE_EVT_BETEILIGUNG_MSG, the investment offer, a question (he_person.c he_RunInvestmentOffer)
+    0x56, // HE_EVT_BETEILIGUNG, the investment's return (he_person.c he_RunInvestmentReturn)
+    0x57, // HE_EVT_SOELDNER_PLUENDERN, the mercenaries' plunder (he_person.c he_RunMercenaryPlunder)
+    0x58, // HE_EVT_SOELDNER_MARODIEREN, the mercenaries' marauding (he_person.c he_RunMercenaryMarauding)
+    0x59, // HE_EVT_PEST, the plague (he_person.c he_RunPlague)
+    0x7d, // HE_AUFRUHR, the riot or uprising (he_person.c he_RunSixGroupEvent)
+    0x7f, // HE_MEISTER_PRUEFUNG_ANGEBOT, the siege's exam offer (he_person.c he_RunExamOffer)
+    0x7e, // HE_MEISTER_PRUEFUNG_FRAGE, the exam offer's question (he_person.c he_RunExamQuestion)
 };
 
 const shared_table: [256]bool = blk: {
@@ -236,10 +253,12 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x81));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x66));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x42));
-        // the kidnap, the message box, a tip
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x59));
+        // the kidnap, the message box, a tip, the plague's reaper
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3c));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x78));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place

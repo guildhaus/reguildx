@@ -5585,7 +5585,8 @@ int cm_ExSetJob(G17MSG *m, G17STAT *s) {
 }
 /* 0x4cba10, handler of message 0x49 (sent by 0x4c59f0, he.c's spy "SPIONAGE"): creates a character of the kind with
    job and title (gm_CreateCharacter) at the building bldId (an id cm_ResolveId maps; -1: none), in its room objId
-   (-1: none), without a workplace, as kind 0xd, holding the item; cm_LastCharId is its id */
+   (-1: none), without a workplace, as kind 0xd, holding the item; cm_LastCharId is its id. The port's: in place it
+   keeps the character for the region's slot, as a hire does (the plague's carriers, he_person.c he_BeginPlague) */
 int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
   AIBLD *b;
   AIOBJ *t;
@@ -5622,6 +5623,7 @@ int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
     cm_UpdateHandObject(&ai_Chars[id]);
   }
   cm_LastCharId = ai_Chars[id].netId;
+  cm_KeepValue(1, &ai_Chars[id]);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 1;

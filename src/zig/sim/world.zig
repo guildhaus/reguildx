@@ -410,8 +410,11 @@ pub const BuildingPiece = enum(u16) {
 /// A text command of the yearly history (hst.c hst_CommandCallbacks' index), run with testplay.c tp_RunHistory's
 /// arguments.
 pub const HistoryCommand = enum(u8) {
+    siege_start = c.HST_SIEGE_START,
     faith_change = c.HST_FAITH_CHANGE,
     break_guild_seats = c.HST_BREAK_GUILD_SEATS,
+    donation = c.HST_DONATION,
+    participation = c.HST_PARTICIPATION,
 };
 
 /// One of the order flags of the work settings that the master letter's checkboxes set (AIWORKSET.flags).
@@ -1005,6 +1008,9 @@ pub const Question = enum(u8) {
     feast_invitation = c.HE_FEST_MSG,
     protection = c.HE_SCHUTZGELD_MSG,
     master_exam = c.HE_MEISTER_PRUEFUNG_MSG,
+    donation = c.HE_EVT_SPENDE,
+    investment = c.HE_EVT_BETEILIGUNG_MSG,
+    exam_offer = c.HE_MEISTER_PRUEFUNG_FRAGE,
 
     comptime {
         // an answer moves a record that every machine runs alike only where its kind is shared

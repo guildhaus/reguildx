@@ -1880,7 +1880,8 @@ typedef struct
       int plagueStep; /* 0xb4, the walk's step, a random ai_RandomStrides entry */
       char plaguePadb8[4];
       int plagueCarriers
-          [4]; /* 0xbc, the four carriers: the cm slots of their creation, then their ids */
+          [4]; /* 0xbc, the four carriers: the cm slots of their creation, then their ids (the port's: their
+                  ids at once, -1 none) */
       int plagueTarget; /* 0xcc, the id of the building the carriers are sent to */
       int plagueHome; /* 0xd0, the id of the start building, where they go back after each target */
     };

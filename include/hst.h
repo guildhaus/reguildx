@@ -67,6 +67,8 @@ int ai_CommandLawChange(G12ROW *row, int slot, char *fmt);       /* 0x4b0b50 */
 int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt);     /* 0x4b0d40 */
 int ai_CommandRiot(G12ROW *row, int slot, char *fmt);            /* 0x4b0fd0 */
 int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt); /* 0x4b1060 */
+int ai_CommandViewDonation(G12ROW *row, int slot, char *fmt);    /* 0x4b1880 */
+int ai_CommandParticipation(G12ROW *row, int slot, char *fmt);   /* 0x4b1950 */
 void hst_ResetLists(void);                                       /* 0x4b1f30 */
 
 /* declared in other units' headers before (moved to the owner) */
