@@ -1200,9 +1200,9 @@ void gm_UpdateWorthMood(void) {
   int i, k, sum, cnt, avg, a, v;
   float q, lim;
 
-  /* the port's: a fresh search, alike on every machine (main.c main_DayTurn). The cache is each machine's own: the
-     richest of that machine's first search in the game year (a tavern's, a price's); the original's single player
-     game ran this at the new year's 6:00, its cache then a year old */
+  /* the port's: a fresh search, alike on every machine (main.c main_DayIncomesTurn). The cache is each machine's own:
+     the richest of that machine's first search in the game year (a tavern's, a price's); the original's single
+     player game ran this at the new year's 6:00, its cache then a year old */
   gm_RichestChar = 0;
   gm_FindRichest(&id, &top);
   gm_NetMsgCount = 0;
@@ -1300,43 +1300,8 @@ void gm_EndDayIncomes(unsigned flags) {
     if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
       ai_lpBuildings[i].loot = 0;
   }
-  /* the port's: amt_RecalcTownOffices runs on every machine in gm_DayIncomesArrived, where the original's offline game
-     ran it here */
-}
-/* the port's: the day end's clears of the incomes in a network game, at one place of the message stream. Each machine
-   cleared wage, spent198 and the buildings' roundIncome / loot itself, the master after a second of its day steps
-   (main_SettleRound pays wages by message), a client at once: the credits that arrived in between (cm_ExSellObject,
-   the wage deltas) were cleared on one machine and kept on the other. Now the master sends CMSYS_DAY_INCOMES after
-   its gm_EndDayIncomes (3) and waits until it is back, and every machine clears when it arrives (gm_DayIncomesArrived):
-   the credits before it are gone everywhere, the ones after it are kept everywhere. The same for roundInterest and
-   round51, which only the master cleared (main_SettleRound) */
-void gm_SendDayIncomes(void) {
-  int q;
-
-  q = cm_SendExSysMessage(CMSYS_DAY_INCOMES, 0);
-  cm_AwaitSlot(q, SV_FRAME_ROUND_WAIT);
-}
-
-/* the port's: the handler of CMSYS_DAY_INCOMES (cm_ExSysMessage): a client runs its gm_EndDayIncomes (2) (the income
-   history) now, then every machine clears what the day end clears and recalculates the town offices under
-   HE_VERZOEGERUNG (amt_RecalcTownOffices) */
-void gm_DayIncomesArrived(void) {
-  int i;
-
-  if ((cm_NetFlags & CM_NET_MASTER) == 0)
-    gm_EndDayIncomes(2);
-  for (i = 0; i < 0x300; i++) {
-    ai_Chars[i].wage = 0;
-    ai_Chars[i].spent198 = 0;
-  }
-  for (i = 0; i < 0x100; i++) {
-    ai_lpBuildings[i].roundIncome = 0;
-    ai_lpBuildings[i].roundInterest = 0;
-    ai_lpBuildings[i].round51 = 0;
-    if (ai_lpBuildings[i].type >= 11 && ai_lpBuildings[i].type <= 13)
-      ai_lpBuildings[i].loot = 0;
-  }
-  amt_RecalcTownOffices();
+  /* the port's: main.c main_DayIncomesTurn runs amt_RecalcTownOffices right after, where the original's offline game
+     ran it inside the incomes */
 }
 /* 0x4fad60, finds the richest character (the highest gm_GetWorth of the used records of kind < 10 that are alive),
    searching again only when the cached one is gone or the game year has advanced; out: its id (-1 when none) and

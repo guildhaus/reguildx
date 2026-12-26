@@ -75,7 +75,6 @@ int main_NetworkMenu(void);
 int main_CheckCD(void); /* 0x53b830, the CD check: always 1 in this build */
 void main_DayEndArrived(void); /* the port's: the round's begin at the day end's message (cm.c CMSYS_DAY_END) */
 void main_CloseRoundFigures(void); /* the port's: the round figures rolled and cleared there, on every machine */
-void main_DayTurn(void); /* the port's: the day's tasks in place, at the day's barrier's echo (cm.c CMSYS_SYNC) */
 
 /* declared in other units' headers before (moved to the owner) */
 void main_GameLoop(int ctl);   /* 0x53bb20 */

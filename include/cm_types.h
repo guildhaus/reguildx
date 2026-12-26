@@ -964,7 +964,6 @@ typedef struct
    sender's (its player index's) human character, ai_HomeChars */
 #define CMSYS_PLAYER_LEFT_LOST (-2)
 #define CMSYS_ELECTION 20  /* a pending election (hmt_SetPendingElection): arg[0] */
-#define CMSYS_DAY_INCOMES 0x40  /* the port's: the day end's income clears, sent by the master (f3gm.c gm_SendDayIncomes) */
 #define CMSYS_PLAYER_CMD 0x41   /* the port's: a player's command as an input, run by every machine (include/pcmd.h) */
 #define CMSYS_TURN_DONE 0x42    /* the port's LOCKSTEP (netrec.h): the sender used the last turn's ticks; the server
                                    takes it and relays none */

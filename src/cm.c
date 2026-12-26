@@ -711,8 +711,10 @@ int cm_AwaitGroup(unsigned mask) {
 int cm_AwaitSent(unsigned mask) { return cm_AwaitSlot(cm_LastSent, mask); }
 
 static int cm_DayBarrier = CM_SLOT_NONE;
+static void (*cm_DayBarrierTurn)(void);
 
-int cm_SendDayBarrier(void) {
+int cm_SendDayBarrier(void (*turn)(void)) {
+  cm_DayBarrierTurn = turn;
   cm_DayBarrier = cm_SendExSysMessage(CMSYS_SYNC, 0);
   return cm_DayBarrier;
 }
@@ -4053,15 +4055,12 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       if (cm_FightPauseArrived(msg.sys.arg) == 0)
         ret = CM_SLOT_REFUSED;
       break;
-    case CMSYS_DAY_INCOMES: /* the port's */
-      gm_DayIncomesArrived();
-      break;
     case CMSYS_SYNC:
       /* the port's: the server answers each machine with its own sync alone, every one at the same turn's start; a
          sync carries no arguments, so its send slot names the day's barrier */
       if (s != 0 && cm_DayBarrier != CM_SLOT_NONE && s == &cm_TxStates_tbl[cm_DayBarrier & (CM_SEND_SLOTS - 1)]) {
         cm_DayBarrier = CM_SLOT_NONE;
-        main_DayTurn();
+        cm_DayBarrierTurn();
       }
       break;
     case CMSYS_DESYNC: /* the port's */

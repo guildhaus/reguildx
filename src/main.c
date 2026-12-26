@@ -3487,17 +3487,38 @@ void main_DayEndArrived(void) {
   main_RoundBegun = 1;
 }
 
-/* the port's (docs/lockstep.md, the day's turn): the day master's tasks that read and write only what every machine
-   has alike, in place on every machine in the round's region at the day's barrier (main_AwaitDayTurn), after the
-   master's other day steps have arrived, in the original's order among themselves (main_BeginPlayerRound's steps 4,
-   9, 10 and 11). So the worth mood, the original's fourth step, reads the worth after the incomes, the upkeep and the
-   wages, and the statistics and the relations come after the founders and the councils */
-void main_DayTurn(void) {
+/* the port's (docs/lockstep.md, the day's turn): the day master's steps 4 to 6 but the office check, in place on
+   every machine in the round's region at the first of the day's barriers (main_AwaitDayTurn), after the master's
+   steps 1 to 3 have arrived. The town offices are recalculated between the incomes and the upkeep outside the region:
+   the town building they may build goes from the day's master alone (amt.c amt_FillTownOffice) */
+static void main_DayIncomesTurn(void) {
   AISHARED region;
   int i;
 
   region = ai_SharedBegin(AI_PART_ROUND);
   gm_UpdateWorthMood();
+  gm_EndDayIncomes(3);
+  ai_SharedEnd(region);
+  /* main_SettleRound clears these on the day's master alone, in place */
+  for (i = 0; i < AI_MAX_BUILDINGS; i++) {
+    ai_lpBuildings[i].roundInterest = 0;
+    ai_lpBuildings[i].round51 = 0;
+  }
+  amt_RecalcTownOffices();
+  region = ai_SharedBegin(AI_PART_ROUND);
+  gm_CharacterUpkeep();
+  gm_PayAllCharacterWages();
+  ai_SharedEnd(region);
+}
+
+/* the port's (docs/lockstep.md, the day's turn): the day master's steps 9 to 11, in place on every machine in the
+   round's region at the second of the day's barriers, after the master's other steps have arrived. So the statistics
+   and the relations come after the founders and the councils */
+static void main_DayTurn(void) {
+  AISHARED region;
+  int i;
+
+  region = ai_SharedBegin(AI_PART_ROUND);
   ai_RollCharFlags();
   ord_UpdateStatistics();
   for (i = 0; i < AI_MAX_CHARS; i++)
@@ -4695,19 +4716,20 @@ static void main_DayStep(void) {
   Sleep(100);
 }
 
-/* the port's (docs/lockstep.md, the day's turn): every machine's barrier after the day master's steps; each machine's
-   own sync comes back at the same turn's start once every machine still playing sent one, and runs the day's turn
-   there (cm.c CMSYS_SYNC, main_DayTurn) */
-static void main_AwaitDayTurn(void) {
+/* the port's (docs/lockstep.md, the day's turn): every machine's barrier after a part of the day master's steps; each
+   machine's own sync comes back at the same turn's start once every machine still playing sent one, and runs turn
+   there (cm.c CMSYS_SYNC) */
+static void main_AwaitDayTurn(void (*turn)(void)) {
   int w;
 
-  w = cm_SendDayBarrier();
+  w = cm_SendDayBarrier(turn);
   cm_AwaitSlot(w, SV_FRAME_ROUND_WAIT);
 }
 
 /* 0x53b2e0, starts the player's round: dumps every character and clears its round flags, takes the kind 6 one as the player, a random CD check loop (main_CheckCD, text 0x79), the parties, the round intro page, the alchemists' plants and the kind 7 buildings, then the daily steps of the world (each followed by sv_PumpNet / Sleep(100), main_SettleRound for every living character) or only the income histories when this machine is not the master; the goal fanfare and the outro, the yearly history.
-   The port's: the worth mood, the citizens' flags, the statistics and the relations run in the day's turn on every
-   machine (main_DayTurn), at the barrier after the master's steps */
+   The port's: the worth mood, the incomes and their histories, the upkeep, the wages, the citizens' flags, the
+   statistics and the relations run in the day's turn on every machine (main_DayIncomesTurn, main_DayTurn), at two
+   barriers among the master's steps */
 void main_BeginPlayerRound(void) {
   int cur = -1;
   int sv = snd_AmbientOn;
@@ -4785,9 +4807,7 @@ void main_BeginPlayerRound(void) {
   }
   gm_UpdatePlayers();
   ord_AppendStatisticsRound();
-  if ((cm_NetFlags & CM_NET_MASTER) == 0) {
-    /* the port's: gm_EndDayIncomes (2) runs when the master's CMSYS_DAY_INCOMES arrives (f3gm.c) */
-  } else {
+  if ((cm_NetFlags & CM_NET_MASTER) != 0) {
     gv_SendCrimes();
     main_DayStep();
     for (i = 0; i < 0x300; i++) {
@@ -4797,11 +4817,9 @@ void main_BeginPlayerRound(void) {
     main_DayStep();
     gm_DailyCharacters();
     main_DayStep();
-    gm_EndDayIncomes(3);
-    gm_SendDayIncomes(); /* the port's (f3gm.c) */
-    gm_CharacterUpkeep();
-    main_DayStep();
-    gm_PayAllCharacterWages();
+  }
+  main_AwaitDayTurn(main_DayIncomesTurn);
+  if ((cm_NetFlags & CM_NET_MASTER) != 0) {
     amt_CheckOffices();
     main_DayStep();
     he_DailyEventChecks();
@@ -4821,7 +4839,7 @@ void main_BeginPlayerRound(void) {
     /* the councils' last sends arrive before the barrier: a sync's answer can come ahead of a batch */
     main_DayStep();
   }
-  main_AwaitDayTurn();
+  main_AwaitDayTurn(main_DayTurn);
   for (i = 0; i < 0x300; i++)
     ai_Chars[i].goodsMask = 0;
   if (main_GfxOn != 0) {

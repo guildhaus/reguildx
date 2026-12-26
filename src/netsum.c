@@ -627,6 +627,8 @@ static void ns_GlobRow(NSROW *r) {
   ns_Float(r, "ratingBase", -1, ai_RatingBase);
   ns_Float(r, "ratingRate", -1, ord_RatingRate);
   ns_Hex(r, "statistics", ns_Fnv32(&ord_StatisticsInfo, sizeof(ord_StatisticsInfo)));
+  /* the income sums' histories, which the day's incomes move on every machine (main.c main_DayIncomesTurn) */
+  ns_Hex(r, "incomeHistory", ns_Fnv32(gm_IncomeHistory, sizeof(gm_IncomeHistory)));
 }
 
 /* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message (cmscene.c,

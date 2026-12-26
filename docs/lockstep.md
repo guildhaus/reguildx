@@ -410,19 +410,30 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
   message (`main_DayEndArrived`); the day's turn (below); `main_EndRound`'s renovations and buildings' budgets after
   END_ROUND.
-- **The day's turn** (main.c `main_DayTurn`): the day master's tasks that read and write only what every machine has
-  alike run in place on every machine, in the round's region: the worth mood (f3gm.c `gm_UpdateWorthMood`, the
-  richest character searched afresh, `gm_FindRichest`'s cache being each machine's), the citizens' daily flags
-  (amr_b.c `ai_RollCharFlags`, drawn from the round's stream), the statistics (`ord_UpdateStatistics`, its message
-  0x41 in place) and the relations' decay (`cm_SendRelations` kinds 3 and 4). It runs at the day's barrier: at the
-  end of `main_BeginPlayerRound` every machine sends a sync (`main_AwaitDayTurn`, cm.c `cm_SendDayBarrier`) and draws
-  frames until it comes back; the server answers every machine still playing at the same turn's start, and the
-  answer, known by its send slot (a sync carries no arguments), runs the day's turn (cm.c `CMSYS_SYNC`). So it
-  follows the day end's message, every human's round report, the elections and the round start's parties (the
-  council), and the day master's other steps, which run in its frame with their waits (`main_DayStep`) before its
-  sync and send their results; it comes before `main_EndRound` and the next day's clock. The clock stands at the old
-  day's 23:00 then; single player's is at the next day's 6:00, its night sent before (main.c `main_GameLoop`). A
-  machine that left is not waited for.
+- **The day's turn** (main.c `main_DayIncomesTurn`, `main_DayTurn`): the day master's tasks that read and write
+  only what every machine has alike run in place on every machine, in the round's region, in two parts at two
+  barriers among the master's other steps. Each barrier is a sync every machine sends (`main_AwaitDayTurn`, cm.c
+  `cm_SendDayBarrier`) while it draws frames until it comes back; the server answers every machine still playing at
+  the same turn's start, and the answer, known by its send slot (a sync carries no arguments), runs its part (cm.c
+  `CMSYS_SYNC`). The master's steps run in its frames with their waits (`main_DayStep`) and send their results, so
+  everything they send arrives before the next barrier's answer.
+  - The first barrier follows the master's crimes, round settlements and daily characters: the worth mood (f3gm.c
+    `gm_UpdateWorthMood`, the richest character searched afresh, `gm_FindRichest`'s cache being each machine's), the
+    incomes (`gm_EndDayIncomes`: the taxes, the income sums' histories, every fourth year's loyalty shift, the clears
+    of the wages, of the spending and of the buildings' round sums), the town offices recalculated under
+    `HE_VERZOEGERUNG` (amt.c `amt_RecalcTownOffices`, outside the region: the town building it may build goes from
+    the master alone), the upkeep (`gm_CharacterUpkeep`) and the wages (`gm_PayAllCharacterWages`, the citizens'
+    extra drawn from the round's stream), in the original's order. Every message before the barrier is in the
+    incomes and cleared by them, every one after it is kept.
+  - The second barrier follows the master's office check (`amt_CheckOffices`, after the wages as in the original),
+    the daily event checks, the rank-ups, the message record, the founders and the councils (the round start's
+    parties, the elections and every human's round report come before both): the citizens' daily flags (amr_b.c
+    `ai_RollCharFlags`, drawn from the round's stream), the statistics (`ord_UpdateStatistics`, its message 0x41 in
+    place) and the relations' decay (`cm_SendRelations` kinds 3 and 4).
+
+  Both come before `main_EndRound` and the next day's clock. The clock stands at the old day's 23:00 then; single
+  player's is at the next day's 6:00, its night sent before (main.c `main_GameLoop`). A machine that left is not
+  waited for.
 - **The round's figures** (a player record's lines of the round report, AIFIN): the masters, the round's
   renovations and the message of the goods made book them in place on every machine, the windows by the player
   command `round_spending` (cmd/round_spending.zig: upgrades, renovations, loans repaid, the dark deeds, the other
@@ -584,8 +595,8 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
 - **In the total**: time, characters, buildings (a graveyard's graves and a human's production setting too),
   objects (`obj`, by objId), offices, player records, the global row (id counters, simrng, the AI's streams,
   `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the crime grid's counts, the town's rating
-  and statistics), town positions
-  (`pos`), parties, markets (`mkt`), the errands (`errand`) and the shared kinds' events (`sevt`).
+  and statistics, the income sums' histories), town positions (`pos`), parties, markets (`mkt`), the errands
+  (`errand`) and the shared kinds' events (`sevt`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
   (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
   human's own job, the round's figures events and fights book and their totals, a character's room, presentation)
