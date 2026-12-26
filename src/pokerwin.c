@@ -635,7 +635,7 @@ void ai_PokerSeatPanel(int seat, int n, int *cards) {
     d2_WinOpenPic(x - 0x37, h / 2 - d2_Pics[pic].h / 2, pic,
                   ai_PokerUi.panel[seat].win);
   } else {
-    pic = ai_Chars[ai_PlayerId].picture;
+    pic = gm_Portrait(&ai_Chars[ai_PlayerId]);
     d2_WinOpenPic(x - 0x37, h / 2 - d2_Pics[pic].h / 2, pic,
                   ai_PokerUi.panel[0].win);
   }

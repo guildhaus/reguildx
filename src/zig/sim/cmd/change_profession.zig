@@ -6,8 +6,9 @@
 //! points, as sv_CheckMoney refuses. Not checked here: the master's exam that blocks the window (he_FindEvent of
 //! HE_MEISTER_BESTANDEN), an event, and the events are no state known equal on every machine (netsum.c does not cover
 //! them); the issuing machine checks it. The original sent the job (cm_SendSetJob, whose handler also chose the
-//! portrait again, gm_ChooseHeadIcon, from the model and the character id, neither of which a job changes) and the
-//! action points (cm_SendMoneyDelta).
+//! portrait again, gm_ChooseHeadIcon, which gives a character with its own name and a picture, as a player has, that
+//! picture back: its head record is its own name's, whose heads are the picture) and the action points
+//! (cm_SendMoneyDelta).
 
 const std = @import("std");
 const world = @import("../world.zig");

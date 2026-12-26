@@ -24,7 +24,7 @@ typedef struct CHANIM { /* what CHARACTER.anim points to */
 
 struct CHACTION;
 
-typedef struct CHARACTER { /* 0x244 bytes */
+typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int id;                  /* index in ch_List, -1 once deleted */
   int kind;                /* 0x04, 1 person, 2 animal (| 8 horse) */
   char name[0x20];         /* 0x08, mesh name */
@@ -140,6 +140,8 @@ typedef struct CHARACTER { /* 0x244 bytes */
                    path_Terrain[type] for this character; all three readers pass it
                    straight to path_Find's type argument) */
   char pad241[0x3];
+  int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
+                   only: the original wrote it into the owner's AICHAR.picture */
 } CHARACTER;
 
 typedef struct

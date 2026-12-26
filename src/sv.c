@@ -2090,7 +2090,7 @@ void sv_UpdateMemberList(AIBLD *g) {
     y = n * 0x4e;
     sv_MemberLines_list[n].frame = d2_WinOpenPic(6, y, 0x5dc, d2_LastWindow);
     sv_MemberLines_list[n].check =
-        d2_WinOpenPic(8, y + 0x11, ai_Chars[i].picture, d2_LastWindow);
+        d2_WinOpenPic(8, y + 0x11, gm_Portrait(&ai_Chars[i]), d2_LastWindow);
     sv_MemberLines_list[n].text =
         d2_CreateWinText(0, y + 4, "", d2_LastWindow);
     sv_D2Objs[sv_MemberLines_list[n].text].centred = 1;
@@ -3926,8 +3926,8 @@ void sv_OpenDefaultPanel(void) {
    several selected the text "%i %s" (ai_SelectedCount, TXT_SEL_ARBEITER); for the character c its name markup and
    health in percent ("%s %i%%"), the opinion bar (sv_PanelHealthBar: gm_Opinion of the player for c, -127 .. 127),
    the standing picture c->ref54 for the kinds 5 / 6 / 7, for the title job groups 10 .. 12 the pictures 0x5df / 0x5e0
-   with the value bars of the skills[2] / skills[3]; then the portrait (sv_PanelPortrait: c->picture, interactive, its
-   user record c; the picture 0x521 for none) */
+   with the value bars of the skills[2] / skills[3]; then the portrait (sv_PanelPortrait: gm_Portrait(c),
+   interactive, its user record c; the picture 0x521 for none) */
 void sv_OpenPersonPanel(AICHAR *c) {
   char text[512];
   int opinion, group, health, x, skill;
@@ -3968,7 +3968,7 @@ void sv_OpenPersonPanel(AICHAR *c) {
   d2_SetForm(sv_PanelForm, 0);
   x = (d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1;
   if (c != 0) {
-    sv_PanelPortrait = d2_WinOpenPic(x, 0x38, c->picture, d2_LastWindow);
+    sv_PanelPortrait = d2_WinOpenPic(x, 0x38, gm_Portrait(c), d2_LastWindow);
     d2_Objs_ptr[sv_PanelPortrait].user = c;
     d2_Objs_ptr[sv_PanelPortrait].interactive = 1;
     return;
@@ -5302,7 +5302,7 @@ void sv_HandleSelectionMouse(void) {
         if (c->bld != 0 && c->bld->id == c->scene->group &&
             (ai_FallbackBuilding != 0 ||
              (sv_PanelShown != 0 && sv_PanelShown->id != ob_WIRTSHAUS_ARBEITSRAUM)))
-          d2_AddPointerItem(c->picture, 1);
+          d2_AddPointerItem(gm_Portrait(c), 1);
       }
     }
     sv_SelectionFlagsTab[j] = c->selected;

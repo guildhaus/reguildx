@@ -700,7 +700,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
   }
   d2_SetForm(w.form, 2);
   d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x18, 0x1e, 0x6c7, w.win2);
-  d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, owner->picture, w.win2);
+  d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, gm_Portrait(owner), w.win2);
   w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32, 0,
                               100, 0x75, 0x42, d2_LastWindow);
   d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
@@ -782,7 +782,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
       d2_SetForm(w.form, 2);
       io_PrintText((intptr_t)"$C");
       d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x18, 0x1e, 0x6c7, k);
-      d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, owner->picture,
+      d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, gm_Portrait(owner),
                     k);
       w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32,
                                   0, 100, 0x75, 0x42, d2_LastWindow);
@@ -942,7 +942,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
   }
   d2_SetForm(w.form, 2);
   d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x18, 0x1e, 0x6c7, w.win2);
-  d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, owner->picture, w.win2);
+  d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, gm_Portrait(owner), w.win2);
   w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32, 0,
                               100, 0x75, 0x42, d2_LastWindow);
   d2_SetObjValue(w.slider, 0, 100, (int)(rec->value * 100.0f));
@@ -1021,7 +1021,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
       d2_SetForm(w.form, 2);
       io_PrintText((intptr_t)"$C");
       d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x18, 0x1e, 0x6c7, w.win2);
-      d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, owner->picture,
+      d2_WinOpenPic(d2_LastWindowPtr->w / 2 - 0x16, 0x20, gm_Portrait(owner),
                     w.win2);
       w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32,
                                   0, 100, 0x75, 0x42, d2_LastWindow);

@@ -416,7 +416,7 @@ void ai_FillPersonnelRow(AICHAR *ch, G9DOMIZILROW *row, int bars) {
 
   bt = &ai_BTypesPtr[ch->bld->type];
   d2_SetForm(row->view, 3);
-  row->icon = d2_WinOpenPic(row->x + 2, row->y, ch->picture, d2_LastWindow);
+  row->icon = d2_WinOpenPic(row->x + 2, row->y, gm_Portrait(ch), d2_LastWindow);
   io_CharacterName(ch->id, 1, 1, text);
   d2_SetObjText(row->text, text);
   d2_Objs_ptr[row->text].centred = 1;
@@ -1422,7 +1422,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
       if (c != 0) {
         if (rows[i].icon == -1) {
           d2_SetForm(rows[i].view, 3);
-          rows[i].icon = d2_WinOpenPic(rows[i].x + 0x1a, rows[i].y, c->picture, d2_LastWindow);
+          rows[i].icon = d2_WinOpenPic(rows[i].x + 0x1a, rows[i].y, gm_Portrait(c), d2_LastWindow);
           io_CharacterName(c->id, 1, 1, nameText);
           d2_SetObjText(rows[i].text, nameText);
           d2_Objs_ptr[rows[i].text].centred = 1;
@@ -1919,7 +1919,7 @@ void ai_HelperBook(AIBLD *bld, char *model) {
       if (c != 0) {
         if (rows[i].icon == -1) {
           d2_SetForm(rows[i].view, 3);
-          rows[i].icon = d2_WinOpenPic(rows[i].x + 0x1a, rows[i].y, c->picture, d2_LastWindow);
+          rows[i].icon = d2_WinOpenPic(rows[i].x + 0x1a, rows[i].y, gm_Portrait(c), d2_LastWindow);
           io_CharacterName(c->id, 1, 1, nameText);
           d2_SetObjText(rows[i].text, nameText);
           d2_Objs_ptr[rows[i].text].centred = 1;
@@ -7777,7 +7777,7 @@ int ai_UpdateEquipRows(int view, int form) {
             d2_WinOpenPic(0, r * 0x78, 0x74c, d2_LastWindow);
         d2_Objs_ptr[ai_EquipRowTab[r].frame].interactive = 1;
         ai_EquipRowTab[r].portrait = d2_WinOpenPic(
-            0x10, r * 0x78 + 5, ai_EquipRowTab[r].ch->picture, d2_LastWindow);
+            0x10, r * 0x78 + 5, gm_Portrait(ai_EquipRowTab[r].ch), d2_LastWindow);
         ai_EquipRowTab[r].window = d2_CreateChildWindow(
             0x40, r * 0x78, 0xb4, 0x50, 0x10, d2_LastWindow);
         d2_SetObjFont(d2_WinsTbl[ai_EquipRowTab[r].window].parent, 0x54);

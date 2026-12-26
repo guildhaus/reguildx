@@ -9736,7 +9736,7 @@ int gm_IsUnderAge(unsigned short id);
 typedef struct
     LCPICKROW { /* 0x20 bytes, one character row of ai_PickBuildingChar */
   int icon;     /* 0x00, the row's picture object 0x5db, the click target */
-  int portrait; /* 0x04, the character's portrait (AICHAR.picture) */
+  int portrait; /* 0x04, the character's portrait (gm_Portrait) */
   int name;     /* 0x08, the name text */
   int bar;      /* 0x0c, the liking slider (disabled: a bar) */
   int pad10;

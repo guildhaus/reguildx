@@ -215,6 +215,10 @@ The walks:
 Positions inside buildings are each machine's display: an interior is loaded only where it is shown. Shared logic
 must never read them. netsum's `pos` covers the town only.
 
+A character's portrait: `AICHAR.picture` is its head record's (f3gm.c `gm_ChooseHeadIcon`), shared. The head a body
+shows in an interior is the body's own (`CHARACTER.portrait`, `gm_ShowHeadIcon`), and windows draw that one when there
+is one (`gm_Portrait`).
+
 The weather and wind: main.c `main_EndRound` rolls the day's weather once, in place on every machine, rand() seeded
 from simrng's state (read, not drawn). Readers
 use `sv_RainLevel`, `sv_SnowLevel`, `sv_HasRain`, `sv_HasSnow`, never the particle emitters. The carts' speed is set

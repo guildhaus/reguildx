@@ -334,6 +334,9 @@ extern int ai_CharCount;                                /* 0x6f1bc0 */
 extern int ai_NextObjectId;                             /* 0x61a654 */
 int gm_AddObjekt(int id, int proto, int n);             /* 0x500970 */
 void gm_ChooseHeadIcon(struct AICHAR *c);               /* 0x4fb890 */
+int gm_RecordHeadIcon(struct AICHAR *c);
+void gm_ShowHeadIcon(struct AICHAR *c);
+int gm_Portrait(const struct AICHAR *c);
 struct CHARACTER *gm_PlaceOnStage(int id, int a, int b, struct D3VECTOR *p,
                                   struct D3VECTOR *ori); /* 0x4fbd10 */
 struct AIOBJ *gm_Query(void *list, int n, ...);          /* 0x4ffe90 */

@@ -260,8 +260,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char
       selected; /* 0x188, nonzero: the character is in the player's selection (sv_ClearSelection clears it, sv_HandleObjects sets it) */
   char pad189[3];
-  int picture; /* 0x18c, the portrait picture (sv.c: the person panel, the member list; the player's
-                  INIT_PLAYER.modelId, main_CreateStartCouple) */
+  int picture; /* 0x18c, the portrait picture of the head record (gm_ChooseHeadIcon; the player's INIT_PLAYER.modelId,
+                  main_CreateStartCouple), shared. Windows draw gm_Portrait: the head the body shows when it has one */
   int v190; /* 0x190, a sum the round change prints on the player's balance page (text 0x1eff, main.c 0x5384e0) */
   int money;    /* 0x194, the character's action points, 0 .. AI_ACTION_POINTS_MAX (sv_CheckMoney, cm_ExMoneyDelta) */
   int spent198; /* 0x198, the money paid for goods bought (cm.c 0x4c70b0 adds count * price, unless the

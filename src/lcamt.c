@@ -580,8 +580,8 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
       continue;
     if (row->rec->kind == 6 || row->rec->kind == 7 || row->rec->kind == 5)
       d2_WinOpenPic(left - 0x20, y, row->rec->ref54, d2_LastWindow);
-    row->portrait = d2_WinOpenPic(x - d2_Pics[row->rec->picture].w / 2 - 3,
-                                  y + 1, row->rec->picture, d2_LastWindow);
+    row->portrait = d2_WinOpenPic(x - d2_Pics[gm_Portrait(row->rec)].w / 2 - 3,
+                                  y + 1, gm_Portrait(row->rec), d2_LastWindow);
     d2_WinOpenPic(left + 3, y + 3, row->icons[0], d2_LastWindow);
     if (row->icons[1] != 0)
       d2_WinOpenPic(left + 3, d2_Pics[0x5da].h + y - 0x13, row->icons[1],
@@ -701,8 +701,8 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
           rows[i].rec->kind == 5)
         d2_WinOpenPic(left - 0x20, y, rows[i].rec->ref54, d2_LastWindow);
       rows[i].portrait =
-          d2_WinOpenPic(x - d2_Pics[rows[i].rec->picture].w / 2 - 3, y + 1,
-                        rows[i].rec->picture, d2_LastWindow);
+          d2_WinOpenPic(x - d2_Pics[gm_Portrait(rows[i].rec)].w / 2 - 3, y + 1,
+                        gm_Portrait(rows[i].rec), d2_LastWindow);
       d2_WinOpenPic(left + 3, y + 3, rows[i].icons[0], d2_LastWindow);
       if (rows[i].icons[1] != 0)
         d2_WinOpenPic(left + 3, d2_Pics[0x5da].h + y - 0x13, rows[i].icons[1],
@@ -852,8 +852,8 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
   row->ctl[0] = d2_WinOpenPic(x, frameY, 0x5da, d2_LastWindow);
   row->ctl[1] = -1;
   if (row->rec != 0) {
-    row->portrait = d2_WinOpenPic(cx - d2_Pics[row->rec->picture].w / 2 - 3,
-                                  y + 0x1d, row->rec->picture, d2_LastWindow);
+    row->portrait = d2_WinOpenPic(cx - d2_Pics[gm_Portrait(row->rec)].w / 2 - 3,
+                                  y + 0x1d, gm_Portrait(row->rec), d2_LastWindow);
     d2_WinOpenPic(x + 3, y + 0x1f, row->icons[0], d2_LastWindow);
     if (row->icons[1] != 0)
       d2_WinOpenPic(x + 3, d2_Pics[0x5da].h + y + 9, row->icons[1],
@@ -910,8 +910,8 @@ int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
   row->ctl[0] = d2_WinOpenPic(x, y, 0x5da, d2_LastWindow);
   row->ctl[1] = -1;
   if (row->rec != 0) {
-    row->portrait = d2_WinOpenPic(cx - d2_Pics[row->rec->picture].w / 2 - 3,
-                                  y + 1, row->rec->picture, d2_LastWindow);
+    row->portrait = d2_WinOpenPic(cx - d2_Pics[gm_Portrait(row->rec)].w / 2 - 3,
+                                  y + 1, gm_Portrait(row->rec), d2_LastWindow);
     d2_WinOpenPic(x + 3, y + 3, row->icons[0], d2_LastWindow);
     if (row->icons[1] != 0)
       d2_WinOpenPic(x + 3, d2_Pics[0x5da].h + y - 0x13, row->icons[1],
@@ -3612,7 +3612,7 @@ int ai_PassesMapPickFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
 typedef struct
     LCPICKROW { /* 0x20 bytes, one character row of ai_PickBuildingChar */
   int icon;     /* 0x00, the row's picture object 0x5db, the click target */
-  int portrait; /* 0x04, the character's portrait (AICHAR.picture) */
+  int portrait; /* 0x04, the character's portrait (gm_Portrait) */
   int name;     /* 0x08, the name text */
   int bar;      /* 0x0c, the liking slider (disabled: a bar) */
   int pad10;
@@ -3722,7 +3722,7 @@ AICHAR *ai_PickBuildingChar(AIBLD *bld, AMOUNTCFG *cfg, char *caption,
             }
             liking = (int)gm_Liking(ai_PlayerId, rows[i].id, 1);
             rows[i].portrait = d2_WinOpenPic(
-                0x98, y + 1, ai_Chars[rows[i].id].picture, d2_LastWindow);
+                0x98, y + 1, gm_Portrait(&ai_Chars[rows[i].id]), d2_LastWindow);
             txt_Format(text, (intptr_t)"%1N3", rows[i].id);
             label = d2_CreateWinText(0x96 - (0xa0 - w) / 2, h + y - 0x46, text,
                                      d2_LastWindow);
@@ -3932,7 +3932,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       parents[0].x = half - w + w / 2 - 0x5a;
       parents[0].y = 10;
       if (parents[0].id != 0xffff) {
-        d2_WinOpenPic(half - w - 0x58, 12, ai_Chars[parents[0].id].picture,
+        d2_WinOpenPic(half - w - 0x58, 12, gm_Portrait(&ai_Chars[parents[0].id]),
                       d2_LastWindow);
         d2_Objs_ptr[parents[0].ctrl].style = 3;
         d2_Objs_ptr[parents[0].ctrl].user = &ai_Chars[parents[0].id];
@@ -3944,7 +3944,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       parents[1].x = half + w / 2 + 0x5a;
       parents[1].y = 10;
       if (parents[1].id != 0xffff) {
-        d2_WinOpenPic(half + 0x5c, 12, ai_Chars[parents[1].id].picture,
+        d2_WinOpenPic(half + 0x5c, 12, gm_Portrait(&ai_Chars[parents[1].id]),
                       d2_LastWindow);
         d2_Objs_ptr[parents[1].ctrl].style = 3;
         d2_Objs_ptr[parents[1].ctrl].user = &ai_Chars[parents[1].id];
@@ -3960,7 +3960,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
         row[2].x = half - w + w / 2 - 0x10;
         row[2].y = 0x96;
         if (row[2].id != 0xffff) {
-          d2_WinOpenPic(half - w - 0xe, 0x98, ai_Chars[row[2].id].picture,
+          d2_WinOpenPic(half - w - 0xe, 0x98, gm_Portrait(&ai_Chars[row[2].id]),
                         d2_LastWindow);
           d2_Objs_ptr[row[2].ctrl].style = 3;
           d2_Objs_ptr[row[2].ctrl].user = &ai_Chars[row[2].id];
@@ -3972,7 +3972,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
         row[3].x = half + w / 2 + 0x10;
         row[3].y = 0x96;
         if (row[3].id != 0xffff) {
-          d2_WinOpenPic(half + 0x12, 0x98, ai_Chars[row[3].id].picture,
+          d2_WinOpenPic(half + 0x12, 0x98, gm_Portrait(&ai_Chars[row[3].id]),
                         d2_LastWindow);
           d2_Objs_ptr[row[3].ctrl].style = 3;
           d2_Objs_ptr[row[3].ctrl].user = &ai_Chars[row[3].id];
@@ -3985,7 +3985,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
         row[2].x = half - w / 2 + w / 2;
         row[2].y = 0x96;
         if (row[2].id != 0xffff) {
-          d2_WinOpenPic(half - w / 2 + 2, 0x98, ai_Chars[row[2].id].picture,
+          d2_WinOpenPic(half - w / 2 + 2, 0x98, gm_Portrait(&ai_Chars[row[2].id]),
                         d2_LastWindow);
           d2_Objs_ptr[row[2].ctrl].style = 3;
           d2_Objs_ptr[row[2].ctrl].user = &ai_Chars[row[2].id];
@@ -4005,7 +4005,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
           row[i].ctrl = d2_WinOpenPic(siblingX[i], 0x96, 0x5db, d2_LastWindow);
           row[i].x = w / 2 + siblingX[i];
           row[i].y = 0x96;
-          d2_WinOpenPic(siblingX[i] + 2, row[i].y + 2, ai_Chars[row[i].id].picture, d2_LastWindow);
+          d2_WinOpenPic(siblingX[i] + 2, row[i].y + 2, gm_Portrait(&ai_Chars[row[i].id]), d2_LastWindow);
           d2_Objs_ptr[row[i].ctrl].style = 3;
           d2_Objs_ptr[row[i].ctrl].user = &ai_Chars[row[i].id];
         }
@@ -4019,7 +4019,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
           row[i].x = siblingX[i - 4] + w / 2;
           row[i].y = 0x96;
           d2_WinOpenPic(siblingX[i - 4] + 2, row[i].y + 2,
-                        ai_Chars[row[i].id].picture,
+                        gm_Portrait(&ai_Chars[row[i].id]),
                         d2_LastWindow);
           d2_Objs_ptr[row[i].ctrl].style = 3;
           d2_Objs_ptr[row[i].ctrl].user = &ai_Chars[row[i].id];
@@ -4064,7 +4064,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
             children[i].ctrl = d2_WinOpenPic(oddX[i], 0x122, 0x5db, d2_LastWindow);
             children[i].x = w / 2 + oddX[i];
             children[i].y = 0x122;
-            d2_WinOpenPic(oddX[i] + 2, children[i].y + 2, ai_Chars[children[i].id].picture, d2_LastWindow);
+            d2_WinOpenPic(oddX[i] + 2, children[i].y + 2, gm_Portrait(&ai_Chars[children[i].id]), d2_LastWindow);
             d2_Objs_ptr[children[i].ctrl].style = 3;
             d2_Objs_ptr[children[i].ctrl].user = &ai_Chars[children[i].id];
           }
@@ -4079,7 +4079,7 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
             children[i].ctrl = d2_WinOpenPic(evenX[i], 0x122, 0x5db, d2_LastWindow);
             children[i].x = w / 2 + evenX[i];
             children[i].y = 0x122;
-            d2_WinOpenPic(evenX[i] + 2, children[i].y + 2, ai_Chars[children[i].id].picture, d2_LastWindow);
+            d2_WinOpenPic(evenX[i] + 2, children[i].y + 2, gm_Portrait(&ai_Chars[children[i].id]), d2_LastWindow);
             d2_Objs_ptr[children[i].ctrl].style = 3;
             d2_Objs_ptr[children[i].ctrl].user = &ai_Chars[children[i].id];
           }

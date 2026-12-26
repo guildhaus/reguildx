@@ -289,7 +289,7 @@ typedef struct
 } AIEQUIPSLOT;
 typedef struct AIEQUIPROW { /* 0x40 bytes, one row */
   struct AICHAR *ch;        /* 0x00, the scene character shown, 0: a free row */
-  int portrait; /* 0x04, the character's portrait picture object (AICHAR.picture), -1 none */
+  int portrait; /* 0x04, the character's portrait picture object (gm_Portrait), -1 none */
   int frame; /* 0x08, the row's frame picture object (picture 0x74c), -1 none */
   int window; /* 0x0c, the row's child window (name, health and skill bars), -1 none */
   AIEQUIPSLOT slot

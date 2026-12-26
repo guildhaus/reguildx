@@ -4153,7 +4153,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
           ch_SetVisible(t, 1);
           ch_PlaceOnGround(c->scene, 0);
           gm_SelectModelVariant(c);
-          gm_ChooseHeadIcon(c);
+          gm_ShowHeadIcon(c); /* the original's gm_ChooseHeadIcon, whose picture would follow what this machine shows */
           i++;
         } else
           ch_SetVisible(t, 0);

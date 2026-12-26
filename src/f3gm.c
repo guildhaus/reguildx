@@ -1721,95 +1721,113 @@ int gm_HeadIconNumber(char *name) {
    first scene and the icon names loaded: the first texture name of the body's current texture set containing
    "kopf" / "KOPF" / "HEAD" / "head" whose "%s_ICON.bmp" is an icon. Without them: one of the head icons of its head
    record (resolved as gm_ResolveHeadIcons does, "zigeunermeister" without the suffix), picked by its id modulo the
-   number of resolved heads. Else the picture 0x639. */
+   number of resolved heads. Else the picture 0x639.
+   The port splits it. The model's head exists where its scene is shown, so the head texture's icon is the body's
+   own portrait (gm_ShowHeadIcon), local; the picture, shared state (netsum's total, the save, a grave's icon), comes
+   from the head record alone on every machine. */
 
 void gm_ChooseHeadIcon(AICHAR *c) {
+  if (c == 0)
+    return;
+  c->picture = gm_RecordHeadIcon(c);
+  gm_ShowHeadIcon(c);
+}
+
+/* gm_ChooseHeadIcon's choice without a model: one of the head icons of c's head record by its id, else 0x639 */
+
+int gm_RecordHeadIcon(AICHAR *c) {
   char name[128], icon[128], suffix[128];
-  char *u, *part;
+  char *u;
   GMHEAD *rec;
+  int j, h, k;
+
+  rec = gm_CharNameRecord(c->id);
+  k = 0;
+  if (rec->heads[0] == 0xff) {
+    strcpy(name, rec->name);
+    u = strrchr(name, '_');
+    if (u != 0) {
+      strcpy(suffix, u + 1);
+      *u = 0;
+    }
+    rec->heads[0] = 0;
+    for (h = 0; h < 4; h++) {
+      sprintf(icon, "%s_HEAD%i_%s_ICON.bmp", name, h, suffix);
+      if (strstr(name, "zigeunermeister") != 0)
+        sprintf(icon, "%s_HEAD%i_ICON.bmp", name, h);
+      rec->heads[h] = 0xff;
+      for (j = 0; j < gm_IconNameCount; j++) {
+        if (gm_IconNames[j * 0x30] == 0)
+          break;
+        if (stricmp(icon, gm_IconNames + j * 0x30) == 0) {
+          rec->heads[h] = j;
+          break;
+        }
+      }
+    }
+  }
+  for (; k < 4; k++) {
+    if (rec->heads[k] == 0xff)
+      break;
+  }
+  if (k != 0)
+    return rec->heads[c->netId % k] + 0x639;
+  return 0x639;
+}
+
+/* gm_ChooseHeadIcon's choice with a model: the portrait of the head c's body shows (CHARACTER.portrait), the picture
+   0x639 when its texture set names no head icon. A model in the first scene keeps its portrait, as the original kept
+   the picture there */
+
+void gm_ShowHeadIcon(AICHAR *c) {
+  char icon[128];
+  char *part;
   CHARACTER *m;
   D3SURF *surf;
   D3BGF *ops;
-  int i, j, h, k, found, set;
+  int i, j, set;
 
-  found = 0;
-  i = 0;
   if (c == 0)
     return;
   m = c->scene;
-  if (m != 0 && gm_IconNames != 0) {
-    if (m->scene == d3_Scenes_afa5)
-      return;
-    surf = &m->obj->material->surf[0];
-    ops = surf->mesh;
-    set = surf->texSet;
-    if (ops->ntex > 0) {
-      do {
-        if (found != 0)
+  if (m == 0 || gm_IconNames == 0 || m->scene == d3_Scenes_afa5)
+    return;
+  surf = &m->obj->material->surf[0];
+  ops = surf->mesh;
+  set = surf->texSet;
+  for (i = 0; i < ops->ntex; i++) {
+    part = ops->texnames + (ops->ntex * set + i) * 0x40;
+    if (*part != 0 &&
+        (strstr(part, "kopf") != 0 || strstr(part, "KOPF") != 0 || strstr(part, "HEAD") != 0 ||
+         strstr(part, "head") != 0)) {
+      sprintf(icon, "%s_ICON.bmp", part);
+      for (j = 0; j < gm_IconNameCount; j++) {
+        if (gm_IconNames[j * 0x30] == 0)
+          break;
+        if (stricmp(icon, gm_IconNames + j * 0x30) == 0) {
+          m->portrait = j + 0x639;
           return;
-        part = ops->texnames + (ops->ntex * set + i) * 0x40;
-        if (*part != 0 &&
-            (strstr(part, "kopf") != 0 || strstr(part, "KOPF") != 0 ||
-             strstr(part, "HEAD") != 0 || strstr(part, "head") != 0)) {
-          sprintf(icon, "%s_ICON.bmp", part);
-          for (j = 0; j < gm_IconNameCount; j++) {
-            if (gm_IconNames[j * 0x30] == 0)
-              break;
-            if (stricmp(icon, gm_IconNames + j * 0x30) == 0) {
-              found = 1;
-              c->picture = j + 0x639;
-              break;
-            }
-          }
-        }
-        i++;
-      } while (i < ops->ntex);
-      if (found != 0)
-        return;
-    }
-  } else {
-    rec = gm_CharNameRecord(c->id);
-    k = 0;
-    if (rec->heads[0] == 0xff) {
-      strcpy(name, rec->name);
-      u = strrchr(name, '_');
-      if (u != 0) {
-        strcpy(suffix, u + 1);
-        *u = 0;
-      }
-      rec->heads[0] = 0;
-      for (h = 0; h < 4; h++) {
-        sprintf(icon, "%s_HEAD%i_%s_ICON.bmp", name, h, suffix);
-        if (strstr(name, "zigeunermeister") != 0)
-          sprintf(icon, "%s_HEAD%i_ICON.bmp", name, h);
-        rec->heads[h] = 0xff;
-        for (j = 0; j < gm_IconNameCount; j++) {
-          if (gm_IconNames[j * 0x30] == 0)
-            break;
-          if (stricmp(icon, gm_IconNames + j * 0x30) == 0) {
-            rec->heads[h] = j;
-            break;
-          }
         }
       }
-    }
-    for (; k < 4; k++) {
-      if (rec->heads[k] == 0xff)
-        break;
-    }
-    if (k != 0) {
-      c->picture = rec->heads[c->netId % k] + 0x639;
-      return;
     }
   }
-  c->picture = 0x639;
+  m->portrait = 0x639;
+}
+
+/* the portrait the player sees: the head the character's body shows, else its picture */
+
+int gm_Portrait(const AICHAR *c) {
+  if (c->scene != 0 && c->scene->portrait != 0)
+    return c->scene->portrait;
+  return c->picture;
 }
 /* 0x4fbb80, creates the model of the character c (its model, ch_Create with the model name of its head record)
    in the scene scene: at the dummy named dummy of the object group obj when there is one (in world
    coordinates), else at p (the zero vector when p is 0; no model at all when p and ori are both 0), named
    "sp_<netId>", its body linked back to c (owner, pickId = id | 0x3000000) and turned to ori when given; copies
-   the model name to c's own head name and chooses the variant and the head icon. The current scene is selected
-   again at the end. Returns the model (0 when scene is negative). */
+   the model name to c's own head name and chooses the variant and the body's portrait (gm_ShowHeadIcon; the original
+   chose c's picture, gm_ChooseHeadIcon). The current scene is selected again at the end. Returns the model (0 when
+   scene is negative). */
 
 CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
                               D3OBJECT *obj, char *dummy) {
@@ -1860,7 +1878,7 @@ CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
       while ((*d++ = *s++) != 0)
         ;
       gm_SelectModelVariant(c);
-      gm_ChooseHeadIcon(c);
+      gm_ShowHeadIcon(c);
     }
   }
 done:

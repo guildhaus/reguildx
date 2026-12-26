@@ -1273,7 +1273,7 @@ void cm_UpdatePortraits() {
       continue;
     }
     if (c->selected != 0) {
-      d2_AddPointerItem(c->picture, 1);
+      d2_AddPointerItem(gm_Portrait(c), 1);
       d2_SetObjValue(cm_arPortraits[i].portrait, 1);
       cm_SelectedCount++;
     } else
@@ -1348,7 +1348,7 @@ void cm_BuildPortraits() {
     d2_WinsTbl[cm_arPortraits[n].win].mt = 0;
     d2_WinsTbl[cm_arPortraits[n].win].font = 0x54;
     cm_arPortraits[n].portrait =
-        d2_WinOpenPic(0x28, 0x11, c->picture, d2_LastWindow);
+        d2_WinOpenPic(0x28, 0x11, gm_Portrait(c), d2_LastWindow);
     d2_Objs_ptr[cm_arPortraits[n].portrait].checkable = 1;
     cm_arPortraits[n].text = d2_CreateWinText(0, 0, "", d2_LastWindow);
     d2_Objs_ptr[cm_arPortraits[n].text].font = 0x54;
@@ -3465,7 +3465,7 @@ void cm_FightPortraits(int *ids, int x, int y) {
     px = (i % 6 + 1) * w + x;
     py = y + i / 6 * 100;
     d2_WinOpenPic(px - 0x10, py, 0x5da, d2_LastWindow);
-    d2_WinOpenPic(px - 4, py, c->picture, d2_LastWindow);
+    d2_WinOpenPic(px - 4, py, gm_Portrait(c), d2_LastWindow);
     v = gm_SkillPoints(c, 3);
     sv_ValueBar(px, py + 0x3c, (int)(double)(float)v, 0x4eb);
     t = d2_CreateWinText(px - 0x24, py - 0x11, "", d2_LastWindow);
@@ -4009,7 +4009,7 @@ void cm_FightEndDialog(G28REC *a) {
           px = col * 80 + 0x30;
           py = row * 100;
           d2_WinOpenPic(px, py, 0x5db, d2_LastWindow);
-          d2_WinOpenPic(px + 2, py, c->picture, d2_LastWindow);
+          d2_WinOpenPic(px + 2, py, gm_Portrait(c), d2_LastWindow);
           sv_ValueBar(px, py + 0x3c, c->skills[3], 0x4eb);
           h = 0;
           if (c->health == 0) {
