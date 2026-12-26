@@ -1762,7 +1762,7 @@ static void sv_StopModelScript(AICHAR *ch) {
    an old job a running "Pause" / "pause" script of the model is stopped. Then he joins g (sv_AddGroupMember)
    and the new job kind (field 0x180) is sent and the job set when it changed */
 /* how the job kind (AICHAR.jobKind) of a move goes: the original's field value, or the port's ways */
-enum { SV_KIND_SEND, SV_KIND_NONE, SV_KIND_HERE };
+enum { SV_KIND_SEND, SV_KIND_NONE, SV_KIND_HERE, SV_KIND_SET };
 
 static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay);
 
@@ -1775,6 +1775,12 @@ void sv_JoinGroupHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_NONE)
 /* the port's: sv_MoveToGroup with the job kind written in place, for a move every machine makes at one message
    point (he_errand.c) */
 void sv_JoinGroupWithKind(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_HERE); }
+
+/* the port's: the move of a player command (pcmd.h pcmd_JobMove), which every machine applies at its arrival: the job
+   kind written in place, a leave's 0 also where this machine's character has no job. A player's masters move his
+   workers in place on his home machine alone, so their jobs differ between the machines; the kind, which those moves
+   send by message, does not */
+void sv_SetJobHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_SET); }
 
 static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
   AICHAR *ch;
@@ -1789,8 +1795,11 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
     return;
   ch = &ai_Chars[c];
   old = ch->job;
-  if (old == g)
+  if (old == g) {
+    if (kindWay == SV_KIND_SET)
+      ch->jobKind = g != 0 ? g->kind : 0;
     return;
+  }
   if (o == 0)
     o = ch->bld;
   if (it != 0 && (w = sv_RoomScene(o, it, ch)) >= 0) {
@@ -1898,12 +1907,12 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
     newkind = g->kind;
   } else
     newkind = 0;
-  if ((ch->job != 0 && g == 0) || newkind != 0) {
+  if ((ch->job != 0 && g == 0) || newkind != 0 || kindWay == SV_KIND_SET) {
     if (kindWay == SV_KIND_SEND) {
       cm_BeginFieldBlock(ch, ch->netId);
       cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobKind), &newkind);
       cm_SendFieldValues();
-    } else if (kindWay == SV_KIND_HERE)
+    } else if (kindWay != SV_KIND_NONE)
       ch->jobKind = newkind;
     ch->job = g;
   }
@@ -2206,7 +2215,7 @@ void sv_UpdateMemberList(AIBLD *g) {
   if (d2_ClickId == 0x51d) {
     for (n = 0; n < 0x20; n++)
       if (sv_MemberLines_list[n].selected != 0)
-        sv_MoveToGroup(g, 0, sv_MemberLines_list[n].chr, 0);
+        sv_LeaveJob(&ai_Chars[sv_MemberLines_list[n].chr]);
     sv_ClearSelection();
   }
   if (sv_SelectedChrPtr != 0 && sv_SelectedChrPtr->selected == 0)
@@ -5104,7 +5113,7 @@ void sv_SendSelectedToBuilding(void) {
                 break;
               }
             }
-            sv_MoveToGroup(sv_ClickedBuildingObj, 0, c->id, 0);
+            sv_LeaveJob(c);
             cm_SendChrStop(c->netId);
             cm_SendChrGotoBuilding(c->netId, sv_ClickedBuildingObj->id,
                                    room->objId, 0, 0, 0);
@@ -5132,7 +5141,7 @@ void sv_SendSelectedToBuilding(void) {
             break;
           }
         }
-        sv_MoveToGroup(sv_ClickedBuildingObj, 0, c->id, 0);
+        sv_LeaveJob(c);
         cm_SendChrStop(c->netId);
         cm_SendChrGotoBuilding(c->netId, sv_ClickedBuildingObj->id, room->objId, 0,
                                0, 0);
@@ -5228,7 +5237,7 @@ void sv_HandleSelectionMouse(void) {
             } while (ix < 0 || ix >= map->size || iy < 0 || iy >= map->size ||
                      cell == 0 || cell == 0xd);
             if (c->bld != 0)
-              sv_MoveToGroup(c->bld, 0, c->id, 0);
+              sv_LeaveJob(c);
             if (c->scene->scriptId != -1 &&
                 (sc = evt_FindById(c->scene->scriptId)) != 0)
               evt_Stop(sc);
@@ -5256,7 +5265,7 @@ void sv_HandleSelectionMouse(void) {
         if (c != 0 && c->selected != 0) {
           cm_SendChrStop(c->netId);
           if (c->bld != 0)
-            sv_MoveToGroup(c->bld, 0, c->id, 0);
+            sv_LeaveJob(c);
           if (sv_ClickedContact->id != ob_AUSSEN_RAUM)
             t = init_ObjectSceneUniverse(sv_ClickedContact);
           else if (ai_FallbackBuilding != 0)
@@ -8403,23 +8412,16 @@ int sv_FrameMask; /* 0x760638 */
    folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in sv_UpdatePanel points */
 int sv_PickNothing(AICHAR *c, int n) { return 0; }
 
-/* the port's: sv_MoveToGroup for code that runs on one machine (the interface, lc.c's windows; the job's AI, ai.c
-   ai_SendJobOrders; the alloc handler of an event on one machine, he.c he_MoveToGroup). The original queued the
-   model's move into the room in place there only: a worker sent from his home into his workshop's room stood in the
-   workshop on that machine and at home on the others, and later left through another door. Now (single player too) the
-   move goes by the original's messages for a model sent into a room, which every machine queues at their point: 0x30
-   (cm_ExChrMoveToUniverse: the move, between two fades) and 0x2f (cm_ExChrWalkToDummy: the 0x39 to a place in the
-   room where the room is loaded, as positions inside buildings are each machine's display). Where 0x30 differs:
-   the main room (ob_AUSSEN_RAUM) of a building that is no home (the kind ZIGEUNERLAGER's) is the town, as for the
-   hired workers and the customers it sends */
-void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
-  AICHAR *ch;
-
-  if (c >= AI_MAX_CHARS) {
-    sv_MoveToGroup(o, it, c, g);
-    return;
-  }
-  ch = &ai_Chars[c];
+/* the port's: sv_MoveToGroup for code that runs on one machine (the job's AI, ai.c ai_SendJobOrders; the alloc
+   handler of an event on one machine, he.c he_MoveToGroup; the windows' room move, sv_SendToJob). The original
+   queued the model's move into the room in place there only: a worker sent from his home into his workshop's room
+   stood in the workshop on that machine and at home on the others, and later left through another door. Now (single
+   player too) the move goes by the original's messages for a model sent into a room, which every machine queues at
+   their point: 0x30 (cm_ExChrMoveToUniverse: the move, between two fades) and 0x2f (cm_ExChrWalkToDummy: the 0x39
+   to a place in the room where the room is loaded, as positions inside buildings are each machine's display). Where
+   0x30 differs: the main room (ob_AUSSEN_RAUM) of a building that is no home (the kind ZIGEUNERLAGER's) is the town,
+   as for the hired workers and the customers it sends */
+static void sv_SendRoomMove(AIBLD *o, AIOBJ *it, AICHAR *ch, AIJOB *g) {
   if (o == 0)
     o = ch->bld;
   if (ch->job != g && it != 0 && sv_RoomScene(o, it, ch) >= 0) {
@@ -8427,5 +8429,29 @@ void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
     cm_RequestChrMove(ch->netId, o->id, it->objId, "");
     sv_StopModelScript(ch);
   }
+}
+
+void sv_SendToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
+  if (c >= AI_MAX_CHARS) {
+    sv_MoveToGroup(o, it, c, g);
+    return;
+  }
+  sv_SendRoomMove(o, it, &ai_Chars[c], g);
   sv_MoveToGroup(o, 0, c, g);
+}
+
+/* the port's: sv_SendToGroup of the player's windows: the room move by its messages, the job move by the player's
+   command (pcmd.h pcmd_JobMove), which every machine applies */
+void sv_SendToJob(AIBLD *o, AIOBJ *it, int c, AIJOB *g) {
+  if (c >= AI_MAX_CHARS)
+    return;
+  sv_SendRoomMove(o, it, &ai_Chars[c], g);
+  pcmd_JobMove(&ai_Chars[c], g);
+}
+
+/* the port's: the interface's sv_MoveToGroup(o, 0, c, 0), the leave of a job, by the player's command (pcmd.h
+   pcmd_JobMove); none for a character without a job, whom the original's move left as he was */
+void sv_LeaveJob(AICHAR *c) {
+  if (c->job != 0 || c->jobKind != 0)
+    pcmd_JobMove(c, 0);
 }

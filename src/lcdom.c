@@ -637,6 +637,46 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
     }
   }
 }
+/* the port's: the personnel books' hire and fire buttons, for the test player (testplay.c) as well */
+void lc_HireWorker(AIBLD *bld, int row, AIOBJ *room, int flag, int title) {
+  AIJOB *job;
+  AIMSG msg;
+
+  job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, bld->id);
+  if (job != 0) {
+    /* the hire's tail, which its active copy, this machine's (cm.c cm_MakeLongMessageEvent), posts */
+    job->tourCounters[row] = 1;
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_ARBEITER_EINSTELLEN;
+  msg.flags = 1;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = bld->id;
+  msg.time = ai_Time_rec;
+  msg.hireRows[row] = 1;
+  if (gm_IsHomeType(bld) != 0)
+    msg.hireRoom = -1;
+  else
+    msg.hireRoom = room->objId;
+  msg.hireFlag = flag;
+  msg.hireTitle = title;
+  cm_SendLongMessage(&msg);
+}
+
+void lc_FireWorker(AIBLD *bld, AICHAR *c) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_ENTLASSEN;
+  msg.flags = 1;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = bld->id;
+  msg.time = ai_Time_rec;
+  msg.arg[0] = c->netId;
+  cm_SendLongMessage(&msg);
+}
+
 /* 0x5aab80, the personnel book of the building bld (ob_PERSONALBUCH, the book model model; 5511 B): four pages
    ("Buch\Personalbuch_1" .. _4, the thieves' guild classes 4 / 0x13 / 0x10 their own first page). Page 1 holds
    the wage slider (AIBLD.wageRate AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX), the workers' treatment list (AIBLD.workRate, the texts 0x1a2e ..
@@ -1065,25 +1105,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
       }
     }
     if (d2_PointerObj == hireButton && sel != -1) {
-      job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, bld->id);
-      if (job != 0) {
-        job->tourCounters[sel] = 1;
-      } else {
-        memset(&msg, 0, sizeof(msg));
-        msg.type = HE_ARBEITER_EINSTELLEN;
-        msg.flags = 1;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
-        msg.hireRows[sel] = 1;
-        if (gm_IsHomeType(bld) != 0)
-          msg.hireRoom = -1;
-        else
-          msg.hireRoom = sv_PanelShown->objId;
-        msg.hireFlag = 1;
-        msg.hireTitle = bt->title2;
-        cm_SendLongMessage(&msg);
-      }
+      lc_HireWorker(bld, sel, sv_PanelShown, 1, bt->title2);
       sel = -1;
       for (k = 0; k < 3; k++) {
         d2_SetForm(book->views[k], 2);
@@ -1098,14 +1120,7 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
           d2_SetForm(book->views[k], 2);
           io_PrintText((intptr_t)"$C");
         }
-        memset(&msg, 0, sizeof(msg));
-        msg.type = HE_ENTLASSEN;
-        msg.flags = 1;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
-        msg.arg[0] = rows[sel].ch->netId;
-        cm_SendLongMessage(&msg);
+        lc_FireWorker(bld, rows[sel].ch);
         sel = -1;
       }
     } else if (d2_PointerObj == promoteButton && sel != -1) {
@@ -1497,25 +1512,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
       }
     }
     if (d2_PointerObj == hireButton && sel != -1) {
-      job = he_FindEvent(2, 0, HE_ARBEITER_EINSTELLEN, 3, bld->id);
-      if (job != 0) {
-        job->tourCounters[sel] = 1;
-      } else {
-        memset(&msg, 0, sizeof(msg));
-        msg.type = HE_ARBEITER_EINSTELLEN;
-        msg.flags = 1;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
-        msg.hireRows[sel] = 1;
-        if (gm_IsHomeType(bld) != 0)
-          msg.hireRoom = -1;
-        else
-          msg.hireRoom = sv_PanelShown->objId;
-        msg.hireFlag = 0;
-        msg.hireTitle = 0x13;
-        cm_SendLongMessage(&msg);
-      }
+      lc_HireWorker(bld, sel, sv_PanelShown, 0, 0x13);
       sel = -1;
       for (k = 0; k < 3; k++) {
         d2_SetForm(book->views[k], 2);
@@ -1528,14 +1525,7 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
           d2_SetForm(book->views[k], 2);
           io_PrintText((intptr_t)"$C");
         }
-        memset(&msg, 0, sizeof(msg));
-        msg.type = HE_ENTLASSEN;
-        msg.flags = 1;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.fromId = bld->id;
-        msg.time = ai_Time_rec;
-        msg.arg[0] = rows[sel].ch->netId;
-        cm_SendLongMessage(&msg);
+        lc_FireWorker(bld, rows[sel].ch);
         sel = -1;
       }
     } else if (d2_PointerObj == promoteButton && sel != -1) {
@@ -8161,7 +8151,7 @@ void ai_TrainingWindow(AIBLD *bld) {
               msg.arg[6] = sv_PanelShown->objId;
             else
               msg.arg[6] = -1;
-            sv_MoveToGroup(bld, 0, ai_Chars[i].id, 0);
+            sv_LeaveJob(&ai_Chars[i]);
             cm_SendLongMessage(&msg);
             count++;
           }
@@ -8190,7 +8180,7 @@ void ai_TrainingWindow(AIBLD *bld) {
               msg.thiefClass = 3;
             else
               msg.thiefClass = 2;
-            sv_MoveToGroup(bld, 0, ai_Chars[i].id, 0);
+            sv_LeaveJob(&ai_Chars[i]);
             cm_SendLongMessage(&msg);
             count++;
           }

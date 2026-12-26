@@ -274,6 +274,14 @@ export fn pcmd_PatrolStep(
     return issue(.{ .patrol_step = f });
 }
 
+export fn pcmd_JobMove(worker: ?*boundary.CChar, job: ?*boundary.CEvent) callconv(.c) c_int {
+    const q: world.Person = .{ .raw = worker orelse return -1 };
+    const e: ?world.Event = if (job) |j| .{ .raw = j } else null;
+    const job_id: c_int = if (e) |x| @backingInt(x.id()) else @FieldType(command.Command, "job_move").no_job;
+    boundary.trace("pcmd: issue job move worker %u job %d", @as(c_uint, @backingInt(q.netId())), job_id);
+    return issue(.{ .job_move = .{ .worker = q.netId(), .job = if (e) |x| x.id() else null } });
+}
+
 export fn pcmd_TestLevel(level: c_int) callconv(.c) c_int {
     boundary.trace("pcmd: issue test setup level %d", level);
     const v = world.TitleLevel.fromInt(level) orelse {

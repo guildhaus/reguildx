@@ -156,6 +156,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "ahm.h"
 #include "menu.h"
 #include "sv.h"
+#include "pcmd.h" /* pcmd_JobMove */
 #include "sv_quickjump.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
@@ -689,7 +690,7 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
              pp++) {
           ch = *pp;
           if (ch != 0 && ch->selected != 0)
-            sv_MoveToGroup(0, 0, ch->id, ev);
+            pcmd_JobMove(ch, ev);
         }
       }
     } else if (d2_PointerObj == cancel)

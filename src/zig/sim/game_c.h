@@ -9,3 +9,6 @@
 #include "he.h"
 #include "netsum.h"
 #include "testplay.h"
+/* of include/sv.h, which pulls in windows.h: the move of the job command (cmd/job_move.zig) */
+struct AIJOB;
+void sv_SetJobHere(int c, struct AIJOB *g);

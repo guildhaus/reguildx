@@ -641,6 +641,18 @@ int lc_StoreCapacityOffered(struct AIBLD *bld, struct AIOBJ *store);
    confirmed), each paid by the player and waited for, its order sent once paid; the payment's slot state */
 int lc_BuyStoreSlot(struct AIBLD *bld, struct AIOBJ *store, int row);
 int lc_BuyStoreCapacity(struct AIBLD *bld, struct AIOBJ *store);
+/* the personnel books' buttons (lcdom.c): the hire of the applicant row row (its running hire marked, else the hire's
+   order with the hire's room room, flag and title) and the fire of c */
+void lc_HireWorker(struct AIBLD *bld, int row, struct AIOBJ *room, int flag, int title);
+void lc_FireWorker(struct AIBLD *bld, struct AICHAR *c);
+/* the production window's parts (lc.c ai_ProductionWindow): its columns' goods, goods[0 .. n) and the kinds of
+   room's goods not among them (each once, at most LC_PRODUCTION_COLUMNS), their count; the text of the box refusing
+   the order of good (no room in store for a batch, an input short), 0 none; and the job of good of bld, found or
+   ordered and waited for, 0 none */
+#define LC_PRODUCTION_COLUMNS 16
+int lc_ProductionGoods(struct AIOBJ *room, int *goods, int n);
+int lc_ProductionRefusal(struct AIOBJ *store, int good);
+struct AIJOB *lc_ProductionJob(struct AIBLD *bld, struct AIOBJ *store, int good);
 /* the courtship's confirm (lcamt.c ai_CourtshipConfirm): the courtship message of the player and the character
    partner, waited for; its slot state */
 int lc_SendCourtship(struct AICHAR *partner);

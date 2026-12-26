@@ -381,8 +381,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 
 The AI's own work orders (include/he_errand.h, src/he_errand.c; the kinds in `he_IsErrandKind`: the job orders,
 repair, trade watch, grave care, training, renovation, upgrades, storage slots, hire, and the crime masters' kidnap,
-burglary, building spying, attack, pickpockets and the town guard's audit) are made on every machine when
-the target is not a human: cm.c `cm_MakeLongMessageEvent` turns flag 1 into 2. The sender's copy is active, the
+burglary, building spying, attack, pickpockets and the town guard's audit) are made on every machine, a
+human's as a computer's: cm.c `cm_MakeLongMessageEvent` turns flag 1 into 2. The sender's copy is active, the
 others passive. Single player keeps flag 1.
 
 - The active copy runs the handlers. `he_PostErrands` (after the minute's steps) posts every active copy whose
@@ -403,6 +403,11 @@ others passive. Single player keeps flag 1.
   moves them out by the message 0x47 (`he_ErrandMoveOut`), which every copy applies before the end it posts. At its
   final free every copy takes its workers' `job` off it. Elsewhere the members, the counts and the `job` are the home
   machine's (local in netsum).
+- The player's windows (the production, mining and deposit windows, the thieves' guild's attack and pickpocket
+  windows, the member list, the selection's orders, the training) move a worker into or out of a job by the player
+  command `job_move` (src/zig/sim/cmd/job_move.zig, sv.c `sv_SendToJob`, `sv_LeaveJob`): every machine moves him at
+  its arrival, the job kind written in place (sv.c `sv_SetJobHere`), and a job waiting for its first workers (stage
+  `HE_JOB_WAITING`) starts work (`HE_JOB_WORKING`) in that move. The room move goes by its messages (0x30, 0x2f).
 - The crime masters' crews: an errand's or a shared flag 2 event's (the patrol 0x43, the ambush 0x48, the protection
   0x62, the country patrol 0x65) of a business whose masters run on every machine join every copy at its creation,
   their job kind written in place (`he_CrewJoins`); the handlers' joins are then no-ops (`he_ErrandJoin`), their

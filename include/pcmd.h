@@ -116,6 +116,12 @@ int pcmd_BindWatch(struct AIJOB *watch, int attack, int attacker);
 int pcmd_PatrolStep(struct AIJOB *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds, int step,
                     int round, int drop, const int *way);
 
+/* the windows' move of the character worker into the job job or, job 0, out of his job (sv.c sv_SendToJob, the
+   member list, the orders of the selection, the training): on arrival every machine moves him (sv.c sv_SetJobHere);
+   refused unless the issuer owns the worker's building (he leads him) and the building of the job, a kind the windows
+   give (production, mining, the deposits, the guild's attack). The send slot, -1: none */
+int pcmd_JobMove(struct AICHAR *worker, struct AIJOB *job);
+
 /* the scripted test player's setups (src/zig/sim/cmd/test_setup.zig; testplay.c), applied only in a game whose host
    runs with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level
    AI_LEVEL_FIRST .. AI_LEVEL_LAST, its action points (taken into 0 .. AI_ACTION_POINTS_MAX), married to the character

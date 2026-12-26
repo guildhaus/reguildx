@@ -246,6 +246,78 @@ void ai_LayoutProdGoodsList(int param_1, int param_2, int param_3,
                             struct AIBLD *param_4);
 char *itoa(int, char *, int);
 
+/* the port's: ai_ProductionWindow's parts (lc.h) */
+int lc_ProductionGoods(AIOBJ *room, int *goods, int n) {
+  AIOBJ *item;
+  int fresh;
+  int k;
+
+  for (item = gm_Query(room->list, 1, 5); item != 0; item = gm_QueryNext()) {
+    if (item->count <= 1)
+      continue;
+    fresh = 1;
+    for (k = 0; fresh && k < n; k++)
+      if (goods[k] == item->id)
+        fresh = 0;
+    if (fresh && n < LC_PRODUCTION_COLUMNS)
+      goods[n++] = item->id;
+  }
+  return n;
+}
+
+int lc_ProductionRefusal(AIOBJ *store, int good) {
+  AIGOOD *g = &ai_Goods[good];
+  AIOBJ *item;
+  int k;
+
+  if (gm_FreeCapacity(store, good, g->batch) == 0)
+    return g->type == 0x25 || g->type == 0x17 ? TXT_M_HANDEL_PRODUKTION_KEIN_SLOT_FREI
+                                              : TXT_M_HANDEL_PRODUKTION_KEIN_SLOT_FREI + 1;
+  for (k = 0; k < 4; k++) {
+    if (g->in[k] == 0)
+      break;
+    if (g->in[k] != 0xffff) {
+      item = gm_Query(store->list, 1, 0, g->in[k]);
+      if (item == 0 || item->count < g->need[k])
+        return TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT;
+    }
+  }
+  return 0;
+}
+
+AIJOB *lc_ProductionJob(AIBLD *bld, AIOBJ *store, int good) {
+  AIJOB *job;
+  AIMSG msg;
+  int slot;
+
+  for (job = he_FindEvent(2, 0, HE_PRODUKTION, 3, bld->id); job != 0; job = he_NextEvent())
+    if (job->prodGood == good)
+      return job;
+  if (ai_ScriptQuery(0x20, bld, 0, good) != 1)
+    return 0;
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_PRODUKTION;
+  if (bld->owner != 0xffff)
+    msg.to = ai_Chars[bld->owner].netId;
+  else
+    msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = bld->id;
+  msg.time = ai_Time_rec;
+  msg.itemId = (unsigned short)good;
+  msg.nIds = 0;
+  msg.reserved14 = 0;
+  msg.flags = 1;
+  msg.arg[1] = -1;
+  msg.arg[4] = bld->id;
+  msg.arg[5] = store->objId;
+  slot = cm_SendLongMessage(&msg);
+  while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
+    sv_RunFrame(0, 0x20007);
+  job = (AIJOB *)cm_GetSlotValue(slot);
+  ai_CampaignStep(0x20, 0, 0, 0);
+  return job;
+}
+
 /* 0x58bd60, the production window "Handel\Handel_PRODUKTION" of the building bld (2335 B): returns 0 at once when
    sv_CheckCharacterFlag refuses; opens the form (tutorial step 0x1f), the player bar (2 for the building class
    0x1e), the frame by the building class (texts 0x72f / 0x70f / 0x713 / 0x717, else 0x70b) and the scroll buttons.
@@ -261,15 +333,14 @@ char *itoa(int, char *, int);
 int ai_ProductionWindow(AIBLD *bld) {
   int win;
   int ncols;
+  int goods[LC_PRODUCTION_COLUMNS];
+  int refusal;
   int any;
   int c;
   int k;
-  int ok;
-  int fresh;
   int first;
   int text;
   AIBTYPE *type;
-  int slot;
   int down;
   int up;
   int bar;
@@ -277,12 +348,10 @@ int ai_ProductionWindow(AIBLD *bld) {
   AIOBJ *room;
   AIOBJ *store;
   AIOBJ *item;
-  AIGOOD *g;
   AIJOB *job;
   int i;
   LCPRODCOL *col;
   AICHAR *ch;
-  AIMSG msg;
 
   first = 1;
   if (sv_CheckCharacterFlag(bld) != 0)
@@ -345,70 +414,22 @@ int ai_ProductionWindow(AIBLD *bld) {
           }
           continue;
         }
-        ok = 1;
-        g = &ai_Goods[ai_ProdColumns_arr[c].good];
-        if (gm_FreeCapacity(store, ai_ProdColumns_arr[c].good, g->batch) == 0) {
-          if (g->type == 0x25 || g->type == 0x17)
-            sv_MessageBox(
-                (intptr_t)txt_Ptrs[TXT_M_HANDEL_PRODUKTION_KEIN_SLOT_FREI], 0);
-          else
-            sv_MessageBox(
-                (intptr_t)txt_Ptrs[TXT_M_HANDEL_PRODUKTION_KEIN_SLOT_FREI + 1],
-                0);
+        refusal = lc_ProductionRefusal(store, ai_ProdColumns_arr[c].good);
+        if (refusal != 0) {
+          sv_MessageBox((intptr_t)txt_Ptrs[refusal], 0);
           continue;
         }
-        for (k = 0; k < 4; k++) {
-          if (g->in[k] == 0)
-            break;
-          if (g->in[k] != 0xffff) {
-            item = gm_Query(store->list, 1, 0, g->in[k]);
-            if (item == 0 || item->count < g->need[k])
-              ok = 0;
-          }
-        }
-        if (!ok) {
-          sv_MessageBox(
-              (intptr_t)txt_Ptrs[TXT_M_HANDEL_PRODUKTION_ROHSTOFF_FEHLT], ok);
-          continue;
-        }
-        for (job = he_FindEvent(2, 0, HE_PRODUKTION, 3, bld->id); job != 0;
-             job = he_NextEvent())
-          if (job->prodGood == ai_ProdColumns_arr[c].good)
-            break;
-        if (job == 0 &&
-            ai_ScriptQuery(0x20, bld, 0, ai_ProdColumns_arr[c].good) == 1) {
-          memset(&msg, 0, sizeof(msg));
-          msg.type = HE_PRODUKTION;
-          if (bld->owner != 0xffff)
-            msg.to = ai_Chars[bld->owner].netId;
-          else
-            msg.to = ai_Chars[ai_PlayerId].netId;
-          msg.fromId = bld->id;
-          msg.time = ai_Time_rec;
-          msg.itemId = (unsigned short)ai_ProdColumns_arr[c].good;
-          msg.nIds = 0;
-          msg.reserved14 = 0;
-          msg.flags = 1;
-          msg.arg[1] = -1;
-          msg.arg[4] = bld->id;
-          msg.arg[5] = store->objId;
-          slot = cm_SendLongMessage(&msg);
-          while (slot != -1 && cm_GetSlotState(slot) == CM_SLOT_PENDING)
-            sv_RunFrame(0, 0x20007);
-          job = (AIJOB *)cm_GetSlotValue(slot);
-          ai_CampaignStep(0x20, 0, 0, 0);
-        }
+        job = lc_ProductionJob(bld, store, ai_ProdColumns_arr[c].good);
         snd_PlayFavourComment();
         for (i = 0; i < 0x20; i++) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
           if (sv_MemberLines_list[i].selected != 0) {
-            sv_SendToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
+            sv_SendToJob(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
             ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
           }
         }
-        if (job != 0 && job->stage == 0)
-          job->stage = 1;
+        /* the port's: the stage set to 1 here goes with the first worker's job command (pcmd.h pcmd_JobMove) */
       }
     }
     if (dm_L.rup != 0) {
@@ -427,21 +448,9 @@ int ai_ProductionWindow(AIBLD *bld) {
         sv_CameraFollow();
       }
     }
-    /* the columns: each kind of goods in the room once */
-    item = gm_Query(room->list, 1, 5);
-    if (item != 0) {
-      do {
-        if (item->count > 1) {
-          fresh = 1;
-          for (k = 0; fresh && k < ncols; k++)
-            if (ai_ProdColumns_arr[k].good == item->id)
-              fresh = 0;
-          if (fresh && ncols < 16)
-            ai_ProdColumns_arr[ncols++].good = item->id;
-        }
-        item = gm_QueryNext();
-      } while (item != 0);
-    }
+    ncols = lc_ProductionGoods(room, goods, ncols);
+    for (c = 0; c < ncols; c++)
+      ai_ProdColumns_arr[c].good = goods[c];
     for (c = 0, col = ai_ProdColumns_arr; c < ncols; c++, col++) {
       col->maxAmount = 0x7fffffff;
       for (k = 0; k < 4; k++) {
@@ -3187,12 +3196,10 @@ int ai_SearchResourceWindow(AIBLD *bld) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
           if (sv_MemberLines_list[i].selected != 0) {
-            sv_SendToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
+            sv_SendToJob(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
             ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
           }
         }
-        if (job->stage == 0)
-          job->stage = 1;
       }
     }
     if (dm_L.rup != 0) {
@@ -3362,12 +3369,10 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
           if (sv_MemberLines_list[i].selected != 0) {
-            sv_SendToGroup(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
+            sv_SendToJob(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
             ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
           }
         }
-        if (job->stage == 0)
-          job->stage = 1;
       }
     }
     if (dm_L.rup != 0) {
@@ -3535,12 +3540,10 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
                 target = sv_PanelShown;
                 if (target == 0)
                   target = gm_Query(bld->objList, 1, 0, ob_AUSSEN_RAUM);
-                sv_SendToGroup(bld, target, sv_MemberLines_list[i].chr, job);
+                sv_SendToJob(bld, target, sv_MemberLines_list[i].chr, job);
                 ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
               }
             }
-            if (job->stage == 0)
-              job->stage = 1;
           }
         }
         /* an input picture of the column picks that input */
@@ -4051,7 +4054,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
         for (ch = ai_SceneCharsEntries; (intptr_t)ch < (intptr_t)&ai_SceneCharsEntries[32];
              ch++)
           if (*ch != 0 && (*ch)->selected != 0)
-            sv_MoveToGroup(0, 0, (*ch)->id, ev);
+            pcmd_JobMove(*ch, ev);
       }
     } else if (d2_PointerObj == cancel)
       sv_PopRequest = 1;

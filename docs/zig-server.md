@@ -71,7 +71,8 @@ Done:
 - Phase 3 up to 3e: the tools (home machine, shared region, AI streams), the AI's errands on every machine (3a), the
   round's AI (3b), the choice (3c), every action's execute (3d) and the masters of the computers' businesses (3e) on
   every machine. `ai_IsLocalMaster` is gone. The players' production settings are shared state, changed by a player
-  command (3f.1).
+  command (3f.1); a player's business's errands are made on every machine, and the windows move workers into and
+  out of jobs by a player command (3f.2).
 
 Remaining:
 - **3f**: the players' masters.
@@ -91,18 +92,13 @@ place, its event sends from home), its local fields go into netsum's total, and 
 The production settings are shared state (docs/lockstep.md). A player's business's masters still run on his machine
 alone. What remains, in sub-steps that each leave the game agreeing:
 
-- **3f.2, the business's events and jobs alike.** A human's business's errand kinds (cm.c `cm_MakeLongMessageEvent`,
-  `he_IsErrandKind`) are made on every machine as a computer's are, the sender's copy active: today flag 1, on the
-  human's machine alone. Their senders are his masters and his windows: lc.c's production (`HE_PRODUKTION`) and
-  mining (`HE_ABBAU`), lcdom.c's hire (`HE_ARBEITER_EINSTELLEN`), repair, storage slots and capacity, renovation,
-  upgrades and harvest. The windows' moves of a worker into or out of a job (sv.c `sv_MoveToGroup`, in place on the
-  player's machine) become messages or player commands. netsum's `job`, the masters' job fields and the errand groups
-  of a human's business go into the total (`ai_JobShared`, netsum.c `ns_WorksShared`).
 - **3f.3, the masters move.** `ai_BuildingMastersShared` holds for a human's business, `ai_IsLocalJob`'s human rule
   goes, and so do the kind tests (`AICHAR_PLAYER` on the own machine) in `ai_DrawSettingGood`'s callers and
-  `ai_SettingFactor`'s: `AICHAR_IS_HUMAN`. A setting's seed goes into the total. `renovationSpent` (ai.c
-  `ai_BuyUpgrade`, and the renovation window, lcdom.c, which books it in place) and `upgradeSpent` go into the total
-  by a message or a player command.
+  `ai_SettingFactor`'s: `AICHAR_IS_HUMAN`. With them the masters' in-place moves of his workers (ai.c, his home
+  machine alone today) run on every machine, and netsum's `job`, the masters' job fields and the errand groups of a
+  human's business go into the total (`ai_JobShared`, netsum.c `ns_WorksShared`): they cannot before, as the masters
+  write them. A setting's seed goes into the total. `renovationSpent` (ai.c `ai_BuyUpgrade`, and the renovation
+  window, lcdom.c, which books it in place) and `upgradeSpent` go into the total by a message or a player command.
 - **3f.4, a player who leaves**: his businesses run on with his last settings, his character stays a human who does
   nothing; a `--drop` run shows it.
 

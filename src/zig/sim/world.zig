@@ -936,6 +936,22 @@ pub const PatrolSet = packed struct(u6) {
 };
 
 /// An event record (he_Evts; AIJOB), with the fields of a watch, the patrol event HE_STREIFE.
+/// The jobs the player's windows put a building's workers on (AIJOB.kind): lc.c ai_ProductionWindow, the mining and
+/// deposit windows, the thieves' guild's attack and pickpocket windows (lc.c, crimewin.c).
+pub const WindowJob = enum(u8) {
+    production = c.HE_PRODUKTION,
+    mining = c.HE_ABBAU,
+    deposits = c.HE_VORKOMMEN_SUCHEN,
+    new_deposits = c.HE_NEUE_VORKOMMEN_SUCHEN,
+    attack = c.HE_ANGRIFF,
+
+    /// whether it waits for its first workers before it works (Event.startWork): all but the attack, which its
+    /// message makes with its crew
+    pub fn waitsForWorkers(k: WindowJob) bool {
+        return k != .attack;
+    }
+};
+
 pub const Event = struct {
     raw: *c.AIJOB,
 
@@ -1023,6 +1039,24 @@ pub const Event = struct {
 
     pub fn setPatrolWay(e: Event, way: PatrolWay) void {
         for (cField(e.raw, "patrolWay"), way) |*o, v| o.* = if (v) |b| @backingInt(b) else no_building;
+    }
+
+    /// the building it belongs to (AIJOB.from)
+    pub fn from(e: Event) BuildingId {
+        return @fromBackingInt(e.raw.from);
+    }
+
+    /// null: no job a window gives
+    pub fn windowJob(e: Event) ?WindowJob {
+        return std.enums.fromInt(WindowJob, e.raw.kind);
+    }
+
+    /// A job waiting for its first workers starts work (he_b.c he_RunProduktion's stage 1, which ends a job without
+    /// workers); its stage before.
+    pub fn startWork(e: Event) i32 {
+        const before = e.raw.stage;
+        if (before == c.HE_JOB_WAITING) e.raw.stage = c.HE_JOB_WORKING;
+        return before;
     }
 
     /// a way point without a building
@@ -1221,6 +1255,19 @@ pub const Person = struct {
     pub fn family(q: Person) u16 {
         return q.raw.w050;
     }
+
+    /// the building the character works for (AICHAR.bld); null: none. Its owner leads him (f3gmt.c
+    /// gm_PermissionBits' 0x800, which lets a player select him)
+    pub fn workplace(q: Person) ?Building {
+        const b: ?*c.AIBLD = cField(q.raw, "bld").*;
+        return .{ .raw = b orelse return null };
+    }
+
+    /// the kind of his job (AICHAR.jobKind), 0: none. Alike on every machine where the job itself is not: a player's
+    /// masters move his workers on his home machine alone and send the kind (sv.c sv_MoveToGroup)
+    pub fn jobKind(q: Person) u8 {
+        return q.raw.jobKind;
+    }
 };
 
 /// An office kind (AMTREC.kind, AICHAR.officeKind): an index of amt_Kinds, not 0 (none).
@@ -1358,6 +1405,8 @@ pub const World = struct {
     settings: ?*[*c]c.G8SETTING = null,
     /// what World.makeProductionSetting runs; the tests' worlds link spare_setting
     make_setting: *const fn (World, Building) ?*c.G8SETTING = linkSpareSetting,
+    /// what World.moveToJob runs; the tests' worlds write the job and its kind only
+    move_to_job: *const fn (Person, ?Event) void = jobFields,
     spare_setting: ?*c.G8SETTING = null,
 
     pub fn game() World {
@@ -1389,6 +1438,7 @@ pub const World = struct {
             .give_office = gameGiveOffice,
             .settings = &c.ai_Settings,
             .make_setting = gameMakeSetting,
+            .move_to_job = gameMoveToJob,
         };
     }
 
@@ -1523,6 +1573,23 @@ pub const World = struct {
     /// banners. The C function, not a copy: every other ownership change runs it too, and its scene's part is C's.
     pub fn assignBuilding(w: World, b: Building, master: CharId, owner: CharId) void {
         w.assign_building(b, master, owner);
+    }
+
+    /// Moves q into the job e or, null, out of his job, as every machine moves him at one message point: sv.c
+    /// sv_SetJobHere (sv_MoveToGroup with the job kind written in place: the groups' member lists and counts, the old
+    /// job's end where its last worker left). The C function: the masters' moves run it too.
+    pub fn moveToJob(w: World, q: Person, e: ?Event) void {
+        w.move_to_job(q, e);
+    }
+
+    fn gameMoveToJob(q: Person, e: ?Event) void {
+        c.sv_SetJobHere(q.raw.id, if (e) |x| x.raw else null);
+    }
+
+    /// of what sv_SetJobHere does, the job and its kind: for the tests, which have no C game
+    fn jobFields(q: Person, e: ?Event) void {
+        q.raw.job = if (e) |x| x.raw else null;
+        q.raw.jobKind = if (e) |x| x.raw.kind else 0;
     }
 
     /// Whether b is a forest, a quarry or a mine, the class 2 of f3gmt.c gm_BuildingClass: leased, never built.
@@ -2070,6 +2137,29 @@ pub const TestWorld = struct {
     pub fn addAttack(t: *TestWorld, i: usize, id: i32, for_net_id: u32) Event {
         t.events[i] = .{ .kind = c.HE_EINBRUCH, .id = id, .netId = @bitCast(for_net_id) };
         return .{ .raw = &t.events[i] };
+    }
+
+    /// AIJOB.stage of a window's job before and after its first workers (Event.startWork)
+    pub const job_waiting: i32 = c.HE_JOB_WAITING;
+    pub const job_working: i32 = c.HE_JOB_WORKING;
+
+    /// Record i as the building's job of the kind, waiting for its first workers.
+    pub fn addJob(t: *TestWorld, i: usize, id: i32, kind: WindowJob, b: Building) Event {
+        t.events[i] = .{ .kind = @backingInt(kind), .id = id, .from = b.raw.id, .stage = c.HE_JOB_WAITING };
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// Record i as a worker of the building without a job; its CharId i.
+    pub fn addWorker(t: *TestWorld, i: u16, net_id: u32, b: Building) Person {
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .health = alive };
+        cField(&t.chars[i], "bld").* = b.raw;
+        return .{ .raw = &t.chars[i] };
+    }
+
+    /// q's job; null: none
+    pub fn jobOf(_: *TestWorld, q: Person) ?EventId {
+        const e: *c.AIJOB = q.raw.job orelse return null;
+        return @fromBackingInt(e.id);
     }
 
     /// All event records as bytes: equal before and after shows that nothing wrote any of them.

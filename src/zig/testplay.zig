@@ -80,6 +80,13 @@
 //!                                  <weight> percent by the goods slider's spread, the factor slider at <factor>
 //!                                  percent, AI_SETTING_FACTOR_MIN .. AI_SETTING_FACTOR_MAX (-1 kept); skipped for
 //!                                  a building without goods
+//!   JOB <type>.<n> <k> <column>    the production window's move of the building's k-th worker (from 0, in the
+//!                                  characters' order) of any owner into the production job of the window's column
+//!                                  (from 0, lc.h lc_ProductionGoods), -1 out of his job (the member list's button);
+//!                                  skipped for an own building whose master runs it (the window stays shut), and
+//!                                  for a column without its running job (PRODUCE orders it)
+//!   HIREWORKER <type>.<n> <row>    the personnel book's hire of the applicant row (from 0) for the player's building
+//!   FIRE <type>.<n> <k>            the personnel book's fire of the k-th worker of the player's building
 //!
 //! The dialogs' commands run the code of a dialog's button, which waits for the answer to its own message (the waits
 //! of docs/lockstep.md's fixed sim tick); they are issued at the next frame of the game screen with no window
@@ -92,6 +99,12 @@
 //!                                  window's first button and ai_NewStorageSlotWindow's choice, lcdom.c
 //!                                  lc_BuyStoreSlot), when the window offers it, for LC_STORE_SLOT_PRICE
 //!   STORECAP <type>.<n>            the store's capacity upgrade (its second button, confirmed: lc_BuyStoreCapacity)
+//!   PRODUCE <type>.<n> <column> <k>  the production window's click on a column (from 0) with the building's k-th
+//!                                  worker marked: the player's building's running job of its goods, else its order
+//!                                  (lc.h lc_ProductionJob), answered refused when none came; then the worker's move
+//!                                  into it (a player command, sv.c sv_SendToJob), in the frame the order came back,
+//!                                  as the window's: a job without workers ends at its next runs. Skipped as the
+//!                                  window boxes it (no room for a batch, an input short) or stays shut (its master)
 //!   COURT <k>                      courts the k-th (from 0) candidate of the courtship list (the courtship order's
 //!                                  confirm, lcamt.c lc_SendCourtship), when unmarried and courting nobody
 //!   DIVORCE                        divorces the player's spouse (the divorce order's first button, lc_Divorce), for
@@ -235,6 +248,10 @@ pub const commands = [_]Command{
     .{ .name = "ROOM", .sig = "v" },
     .{ .name = "CONDITION", .sig = "av" },
     .{ .name = "SETTING", .sig = "avvv" },
+    .{ .name = "PRODUCE", .sig = "bvv", .frame = true },
+    .{ .name = "JOB", .sig = "avv" },
+    .{ .name = "HIREWORKER", .sig = "bv", .player = false },
+    .{ .name = "FIRE", .sig = "bv", .player = false },
 };
 
 pub const max_steps = 256;

@@ -25,6 +25,7 @@ const SIMLAYOUT sim_layout[] = {
     SIM_FIELD(AICHAR, jobId), SIM_FIELD(AICHAR, jobDays), SIM_FIELD(AICHAR, w050), SIM_FIELD(AICHAR, bld),
     SIM_FIELD(AICHAR, flags1b4), SIM_FIELD(AICHAR, budget), SIM_FIELD(AICHAR, health), SIM_FIELD(AICHAR, sex),
     SIM_FIELD(AICHAR, level), SIM_FIELD(AICHAR, ailments), SIM_FIELD(AICHAR, relatives), SIM_FIELD(AICHAR, officeKind),
+    SIM_FIELD(AICHAR, job), SIM_FIELD(AICHAR, jobKind),
     SIM_SIZE(AIOBJ),          SIM_FIELD(AIOBJ, id),       SIM_FIELD(AIOBJ, objId),   SIM_FIELD(AIOBJ, count),
     SIM_FIELD(AIOBJ, holderId), SIM_FIELD(AIOBJ, cart.escort), SIM_FIELD(AIOBJ, cart.patrolLevel),
     SIM_FIELD(AIOBJ, cart.patrolOn), SIM_FIELD(AIOBJ, next), SIM_FIELD(AIOBJ, ownerId), SIM_FIELD(AIOBJ, reserve),
@@ -98,4 +99,9 @@ int he_Notice(int pid, int from, char *text, int tflags, int news,
   (void)news;
   (void)text2;
   return -1;
+}
+
+void sv_SetJobHere(int c, AIJOB *g) {
+  (void)c;
+  (void)g;
 }

@@ -18,6 +18,10 @@
 # player 0's FIGHT runs from 08:05, its scene up to some five hours of the clock, whose frames hold the dialogs back).
 # Only the host may quicksave. The courtship list's second candidate is courted. The joinery's production setting
 # (SETTING) is refused while it has no master, the foundry's as player 0's.
+# The joinery's production window (it has no master, so the window stays open): its first column's job with its
+# worker (PRODUCE), which he joins again, a no-op but for the job kind; player 0's foundry worker is not the player's
+# to move; the window has no 16th column; then the worker leaves the job, which ends without him. A worker is hired for
+# the first applicant row and fired once he came.
 # The setups (TESTSETUP): level 3 brings the insult order and the office application. The insult goes to the second
 # player character, a computer, who answers at once by a draw (he_person.c he_AllocInsult: util_RandomF() plus its
 # mix of feelings): it declines, and the panel offers the insult again, or it takes up the quarrel and challenges the
@@ -32,7 +36,14 @@ year 0 07:10 ESCORT 50.0 0 1 expect applied
 year 0 07:15 PATROL 50.0 0 4 expect applied
 year 0 07:20 PATROLON 50.0 0 1 expect applied
 year 0 07:25 RESERVE 50.0 0 3 expect applied
+year 0 07:30 PRODUCE 50.0 0 0 expect applied
+year 0 07:35 JOB 50.0 0 0 expect applied
+year 0 07:40 JOB 41.0 0 -1 expect refused NotLed
+year 0 07:45 JOB 50.0 0 15 expect skipped
 year 0 08:00 WAGE 4.0 55 expect applied
+year 0 09:00 JOB 50.0 0 -1 expect applied
+year 0 10:00 HIREWORKER 50.0 0 expect issued
+year 0 11:30 FIRE 50.0 1 expect issued
 year 0 11:00 TREATMENT 4.0 1 expect applied
 year 0 12:30 NAME 4.0 "\xc4rger & \xd6l" expect applied
 year 0 13:00 WAGE 4.0 200 expect applied

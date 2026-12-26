@@ -3643,8 +3643,8 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s, int se
     if (msg.flags & 1) {
       if (c == 0)
         return 1;
-      /* the port's: a computer's errand is made on every machine, the issuer's copy active (he_errand.h) */
-      if (he_IsErrandKind(msg.type) && !AICHAR_IS_HUMAN(c->kind))
+      /* the port's: an errand is made on every machine, the issuer's copy active (he_errand.h) */
+      if (he_IsErrandKind(msg.type))
         msg.flags = (msg.flags & ~1) | 2;
       else if (c->kind == AICHAR_NETPLAYER || (c->kind != AICHAR_PLAYER && s == 0))
         return 1;

@@ -19,6 +19,7 @@
 #include "amt.h"
 #include "gv.h"
 #include "f3init.h"
+#include "sv.h" /* sv_SendToJob */
 
 int tp_SetupsOn;
 static int tp_On;
@@ -358,6 +359,140 @@ static AICHAR *tp_Candidate(int k, int *n) {
 
   ai_FindCandidateIds(&ai_Chars[ai_PlayerId], n, ids);
   return k >= 0 && k < *n ? gm_FindChar(ids[k]) : 0;
+}
+
+/* JOB's column of a move out of his job */
+#define TP_NO_COLUMN (-1)
+/* the personnel book's applicant rows a hire names (AIMSG.hireRows) */
+#define TP_HIRE_ROWS ((int)(sizeof(((AIMSG *)0)->hireRows) / sizeof(int)))
+
+/* whether the building's master runs it, which keeps the player's windows of it shut (sv_CheckCharacterFlag) */
+static int tp_MasterRuns(AIBLD *b) {
+  AICHAR *master = gm_FindCharacterByMaster(b);
+
+  return master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0;
+}
+
+/* the building's k-th worker in the characters' order, 0: none */
+static AICHAR *tp_Worker(AIBLD *b, int k) {
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    if (ai_Chars[i].id == AI_NO_CHAR || ai_Chars[i].kind != AICHAR_WORKER || ai_Chars[i].health == 0 ||
+        ai_Chars[i].bld != b)
+      continue;
+    if (k-- == 0)
+      return &ai_Chars[i];
+  }
+  return 0;
+}
+
+/* the goods of the production window's column of b, -1 none; its store in *store */
+static int tp_ColumnGood(AIBLD *b, int column, AIOBJ **store) {
+  AIOBJ *room = gm_Query(b->objList, 2, 6, 0, ob_POTENTIAL);
+  int goods[LC_PRODUCTION_COLUMNS];
+
+  *store = gm_Query(b->objList, 2, 6, 0, ob_LAGERFLAECHE);
+  if (room == 0 || *store == 0 || column < 0 || column >= lc_ProductionGoods(room, goods, 0))
+    return -1;
+  return goods[column];
+}
+
+static void tp_Produce(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AICHAR *worker;
+  AIOBJ *store;
+  AIJOB *job;
+  int good;
+  int refusal;
+
+  if (b == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  if (tp_MasterRuns(b)) {
+    netsum_Trace("testplayer: skipped \"%s\": the master of building %d runs it", line, b->id);
+    return;
+  }
+  good = tp_ColumnGood(b, st->args[2], &store);
+  if (good < 0) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d's window has no column %d", line, b->id, st->args[2]);
+    return;
+  }
+  refusal = lc_ProductionRefusal(store, good);
+  if (refusal != 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the window boxes the goods %d (text %d)", line, good, refusal);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, goods %d)", line, b->id, good);
+  tp_InDialog = 1;
+  job = lc_ProductionJob(b, store, good);
+  tp_InDialog = 0;
+  tp_Answered(line, job != 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED);
+  if (job == 0)
+    return;
+  netsum_Trace("testplayer: production job %d, stage %d", job->id, job->stage);
+  /* the window's marked member, sent to the job in the frame its order came back */
+  worker = tp_Worker(b, st->args[3]);
+  if (worker != 0)
+    sv_SendToJob(b, 0, worker->id, job);
+}
+
+static void tp_Job(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AICHAR *worker = b != 0 ? tp_Worker(b, st->args[2]) : 0;
+  AIOBJ *store;
+  AIJOB *job = 0;
+  int good;
+
+  if (worker == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no worker %d of a building %d.%d", line, st->args[2], st->args[0],
+                 st->args[1]);
+    return;
+  }
+  if (b->owner == ai_PlayerId && tp_MasterRuns(b)) {
+    netsum_Trace("testplayer: skipped \"%s\": the master of building %d runs it", line, b->id);
+    return;
+  }
+  if (st->args[3] != TP_NO_COLUMN) {
+    good = tp_ColumnGood(b, st->args[3], &store);
+    for (job = good >= 0 ? he_FindEvent(2, 0, HE_PRODUKTION, 3, b->id) : 0; job != 0; job = he_NextEvent())
+      if (job->prodGood == good)
+        break;
+    if (job == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": building %d has no job of column %d", line, b->id, st->args[3]);
+      return;
+    }
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, worker %d, job kind %d)", line, b->id, b->owner,
+               worker->netId, worker->jobKind);
+  pcmd_JobMove(worker, job);
+}
+
+static void tp_Staff(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  AICHAR *worker;
+
+  if (b == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player has no building %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  if (st->cmd == TP_HIREWORKER) {
+    if (st->args[2] < 0 || st->args[2] >= TP_HIRE_ROWS) {
+      netsum_Trace("testplayer: skipped \"%s\": no applicant row %d", line, st->args[2]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d)", line, b->id);
+    lc_HireWorker(b, st->args[2], gm_BuildingMainObject(b), 1, ai_BTypesPtr[b->type].title2);
+    return;
+  }
+  worker = tp_Worker(b, st->args[2]);
+  if (worker == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d has no worker %d", line, b->id, st->args[2]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, worker %d)", line, b->id, worker->netId);
+  lc_FireWorker(b, worker);
 }
 
 /* the setups (pcmd.h pcmd_Test*), player commands that every machine applies alike */
@@ -900,6 +1035,16 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_APPLYOFFICE:
     tp_ApplyOffice(st, line);
+    return;
+  case TP_PRODUCE:
+    tp_Produce(st, line);
+    return;
+  case TP_JOB:
+    tp_Job(st, line);
+    return;
+  case TP_HIREWORKER:
+  case TP_FIRE:
+    tp_Staff(st, line);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

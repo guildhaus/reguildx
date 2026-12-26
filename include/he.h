@@ -109,6 +109,10 @@ extern char he_OptsPathArr
 #define HE_OPT_ONE_MACHINE 0x1
 /* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
 #define HE_STAGE_ENDED (-1)
+/* AIJOB.stage of a job a window gives its workers (lc.c ai_ProductionWindow, the mining and deposit windows): it
+   waits until the window has put its first workers on it, then works (he_b.c he_RunProduktion's stage 1) */
+#define HE_JOB_WAITING 0
+#define HE_JOB_WORKING 1
 /* AIJOB.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
 #define HE_WATCH_FREE (-1)
 /* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */

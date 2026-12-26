@@ -76,6 +76,9 @@ void sv_MoveToGroup(struct AIBLD *o, struct AIOBJ *it, int c,
 void sv_JoinGroupHere(int c, struct AIJOB *g);
 void sv_JoinGroupWithKind(int c, struct AIJOB *g);
 void sv_SendToGroup(struct AIBLD *o, struct AIOBJ *it, int c, struct AIJOB *g);
+void sv_SendToJob(struct AIBLD *o, struct AIOBJ *it, int c, struct AIJOB *g);
+void sv_SetJobHere(int c, struct AIJOB *g);
+void sv_LeaveJob(struct AICHAR *c);
 int sv_IsAtDoor(struct AICHAR *g, struct AIBLD *o);       /* 0x524770 */
 int sv_IsCartAtDoor(struct AIOBJ *g, struct AIBLD *o);    /* 0x524810 */
 int sv_CharStateIcons(struct AICHAR *c, int *out);        /* 0x524900 */
