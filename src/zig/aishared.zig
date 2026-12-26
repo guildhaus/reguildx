@@ -60,6 +60,14 @@ pub const shared_kinds = [_]u8{
     0x42, // HE_RANDOM_EVENT, a random message of the day (he_person.c he_RunRandomMessage)
     0x4a, // HE_RANDOM_GESELLE, a random journeyman a random message sends (he_person.c he_RunGeselle)
     0x4c, // HE_MISSION_SUPERVISOR, the mission check (he_b.c he_RunMissionCheck)
+    // the town's routines, one each for the town (he.c he_MakeTownDay)
+    0x6d, // HE_SIM_EINWANDERUNG, the population (he_person.c he_RunPopulation)
+    0x6b, // HE_BARDE, the bard (he_person.c he_RunBard)
+    0x7a, // HE_SPAZIERGANG, the walks through town (he_person.c he_RunWalk)
+    0x3a, // HE_SIM_PERSONAL, the daily routine (he_c.c he_RunRoutine)
+    0x3b, // HE_MARKT_SUPERVISOR, the market supervisor (he_c.c he_RunMarketSupervisor)
+    0xa6, // HE_STADTWACHE_STREIFE, the guard patrol of the town's carts (he_c.c he_RunPatrolEvent)
+    0x73, // HE_NACHTWAECHTER, the night watchman (he_c.c he_RunNightWatch)
 };
 
 const shared_table: [256]bool = blk: {

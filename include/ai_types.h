@@ -1850,7 +1850,8 @@ typedef struct
       float
           populationChance; /* 0xb0, the chance of the next newcomer (or death) */
       float populationStep; /* 0xb4, what each failed draw takes off chance */
-      int populationSlot; /* 0xb8, the cm slot of the newcomer being created, -1: none */
+      int populationNewcomer; /* 0xb8, the netId of the newcomer created, -1: none (the port's: the original kept
+                                 the creation's cm slot, which differs between the machines) */
     };
     struct { /* of the lover event 0x6f ("Geliebte"; its init he_StartLover,
                 run handler he_RunLover) */

@@ -1281,6 +1281,14 @@ static const unsigned char he_HumanKinds[] = {HE_TITEL_FRIST, HE_MEISTER_PRUEFUN
    (he_c.c he_RunMasterExamNotice), the journeyman's character in place of his hire's slot (he_person.c
    he_AllocGeselle) */
 static const unsigned char he_RecastKinds[] = {HE_MEISTER_PRUEFUNG_MSG, HE_RANDOM_GESELLE};
+/* the town's routines of the day: the original's round posted the routine 0x3a, the market supervisor 0x3b and the
+   guard patrol 0xa6 from the day master's machine to its player, the night watchman 0x73 from every machine to its
+   own (main.c main_GameLoop, flag 1), so a network game's save holds that machine's only */
+static const unsigned char he_TownDayKinds[] = {HE_SIM_PERSONAL, HE_MARKT_SUPERVISOR, HE_STADTWACHE_STREIFE,
+                                                HE_NACHTWAECHTER};
+static int he_TownDayDropped;
+/* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
+static int he_TownDayDue;
 
 static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
   unsigned int k;
@@ -1300,6 +1308,8 @@ static int he_LoadedCopyDropped(const AIJOB *e) {
     return 0;
   if (HE_KIND_IN(e->kind, he_TownSimKinds))
     return 1;
+  if (HE_KIND_IN(e->kind, he_TownDayKinds))
+    return !GAME_SOLO();
   return HE_KIND_IN(e->kind, he_HumanKinds) && (!GAME_SOLO() || HE_KIND_IN(e->kind, he_RecastKinds));
 }
 
@@ -1314,6 +1324,8 @@ void he_ShareLoadedEvents(void) {
     if (he_LoadedCopyDropped(e)) {
       if (HE_KIND_IN(e->kind, he_TownSimKinds))
         he_TownSimsDropped = 1;
+      if (HE_KIND_IN(e->kind, he_TownDayKinds))
+        he_TownDayDropped = 1;
       he_FreeEvent(e);
       continue;
     }
@@ -1349,6 +1361,48 @@ void he_RemakeLoadedTownSims(void) {
     return;
   he_TownSimsDropped = 0;
   he_MakeTownSims();
+}
+
+/* the town's lasting routines where there are none (the population 0x6d, the bard 0x6b, the walk 0x7a; the original's
+   new game posted them once, f3init.c init_OpenTown), then the day's */
+static void he_MakeTownRoutines(void) {
+  he_PostEvent6d();
+  he_PostEvent6b();
+  he_PostEvent7a();
+  he_PostEvent3a();
+  he_PostEvent3b();
+  he_PostEventA6();
+  he_PostEvent73();
+}
+
+void he_TownDayBegins(void) { he_TownDayDue = 1; }
+
+int he_TownDayIsDue(void) { return he_TownDayDue; }
+
+void he_SetTownDayDue(int due) { he_TownDayDue = due != 0; }
+
+void he_MakeTownDay(void) {
+  if (!he_TownDayDue)
+    return;
+  he_TownDayDue = 0;
+  he_MakeTownRoutines();
+}
+
+void he_RemakeLoadedTownDay(void) {
+  AIJOB *market;
+  int i;
+
+  if (!he_TownDayDropped)
+    return;
+  he_TownDayDropped = 0;
+  /* the routine's "sent to work" was the day master's own bit, set on his machine alone */
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    ai_Chars[i].flags1c8 &= ~AI_CHF_SENT_TO_WORK;
+  he_MakeTownRoutines();
+  /* the supervisor trades the minutes since its last run: from now, not from the morning's 5:00 */
+  market = he_FindEvent(1, 0, HE_MARKT_SUPERVISOR);
+  if (market != 0)
+    market->clock60 = ai_Time_rec;
 }
 
 /* the random messages a human gets at most each day (the original's ai_PostRandomMessages(3, ...)) */
@@ -1699,18 +1753,11 @@ int he_SumApEventCosts(int key) {
   return sum;
 }
 
-/* the 0x6d / 0x6b / 0x7a events of the current player when none exists yet (one message of 0xf8 bytes) */
+/* the 0x6d / 0x6b / 0x7a events when none exists yet. The original posted them to the current player (flag 2: the
+   host's copy active); the port's are the town's records, made in place on every machine (he_MakeTownDay) */
 #define HE_ONCE(typ)                                                           \
-  AIMSG m;                                                                     \
-  if (he_FindEvent(1, 0, typ) == 0) {                                          \
-    memset(&m, 0, sizeof(m));                                                  \
-    m.type = typ;                                                              \
-    m.fromId = -1;                                                             \
-    m.flags = 2;                                                               \
-    m.to = ai_Chars[ai_PlayerId].netId;                                        \
-    m.time = ai_Time_rec;                                                          \
-    cm_SendLongMessage(&m);                                                    \
-  }
+  if (he_FindEvent(1, 0, typ) == 0)                                            \
+    he_MakeTownEvent(typ);
 
 /* 0x53efe0, posts the event 0x6d (once) */
 void he_PostEvent6d(void) { HE_ONCE(0x6d) }
@@ -2596,65 +2643,40 @@ void he_DailyEventChecks(void) {
   he_InnReport();
   he_PostWorkshopEvents98();
 }
-/* 0x541010, posts the message 0x3a (from -1, flag 1) to the player's character */
+/* 0x541010, posts the message 0x3a (from -1, flag 1) to the player's character. The port's (as he_PostEvent3b,
+   he_PostEvent73, he_PostEventA6): the town's record, made in place on every machine (he_MakeTownDay) */
 
-void he_PostEvent3a(void) {
-  AIMSG m;
-
-  m.type = HE_SIM_PERSONAL;
-  m.fromId = -1;
-  m.flags = 1;
-  m.to = ai_Chars[ai_PlayerId].netId;
-  cm_SendLongMessage(&m);
-}
+void he_PostEvent3a(void) { he_MakeTownEvent(HE_SIM_PERSONAL); }
 /* 0x541060, posts the message 0x3b (now, from -1, flag 1) to the player's character, after freeing a running event 0x3b */
 
 void he_PostEvent3b(void) {
-  AIMSG m;
   AIJOB *ev;
 
   ev = he_FindEvent(1, 0, HE_MARKT_SUPERVISOR);
   if (ev != 0)
     he_FreeEvent(ev);
-  m.type = HE_MARKT_SUPERVISOR;
-  m.fromId = -1;
-  m.flags = 1;
-  m.to = ai_Chars[ai_PlayerId].netId;
-  m.time = ai_Time_rec;
-  cm_SendLongMessage(&m);
+  he_MakeTownEvent(HE_MARKT_SUPERVISOR);
 }
 /* 0x5410f0, posts the event 0x73 to the player character (its netId), from -1, flag 1, at the current ai_Time_rec;
    replaces a running event 0x73 first */
 
 void he_PostEvent73(void) {
-  AIMSG m;
   AIJOB *r;
 
   r = he_FindEvent(1, 0, HE_NACHTWAECHTER);
   if (r != 0)
     he_FreeEvent(r);
-  m.type = HE_NACHTWAECHTER;
-  m.to = ai_PlayerChar->netId;
-  m.fromId = -1;
-  m.flags = 1;
-  m.time = ai_Time_rec;
-  cm_SendLongMessage(&m);
+  he_MakeTownEvent(HE_NACHTWAECHTER);
 }
 /* 0x541170, posts the message 0xa6 (now, from -1, flag 1) to the player's character, after freeing a running event 0xa6 */
 
 void he_PostEventA6(void) {
-  AIMSG m;
   AIJOB *ev;
 
   ev = he_FindEvent(1, 0, HE_STADTWACHE_STREIFE);
   if (ev != 0)
     he_FreeEvent(ev);
-  m.type = HE_STADTWACHE_STREIFE;
-  m.fromId = -1;
-  m.flags = 1;
-  m.to = ai_Chars[ai_PlayerId].netId;
-  m.time = ai_Time_rec;
-  cm_SendLongMessage(&m);
+  he_MakeTownEvent(HE_STADTWACHE_STREIFE);
 }
 void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
   /* an errand's alloc runs on its active copy alone, as a one machine's event's (he_errand.h) */

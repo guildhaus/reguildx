@@ -5363,7 +5363,8 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
    a rich one (goods worth over 3200) goes to an inn half the time (he_PickNearBuilding, "Go to wirtshaus"), else
    home ("Go home"; up to 0x40 of the players'); with any sent, the event is due in 5 minutes. Two hours past the day
    end every remaining one with an own building moves at once (to the inn, its place or the door "dummy_TUER") and
-   the record is freed */
+   the record is freed. The port's: the town's record runs on every machine (he.c he_MakeTownDay), its sends and the
+   "sent to work" mark in place, where the original's ran on the day master's machine */
 void he_RunRoutine(AIJOB *ev) {
   AIJOB *r = ev;
   AICHAR *c;
@@ -5590,7 +5591,9 @@ void he_AllocMarket(AIJOB *ev) {
    with the game flag 0x80) or buy 1 .. 3 a quarter of the time; the other players' buildings (1 .. 3, up to the first empty slot) sell from
    their object 0x1db and buy into 0x1dc. Each mean is kept between a quarter (at least 1) and three times the
    demand and reset by a random roll when it strays beyond 1.5 / 2.5 times or below 0.4 / 0.8 times of it; the
-   price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed, else it is due in an hour */
+   price is refreshed (gm_StockPrice) on most rolls. From 22:00 the record is freed, else it is due in an hour. The
+   port's: the town's record runs on every machine (he.c he_MakeTownDay), its sends in place, where the original's ran
+   on the day master's machine */
 void he_RunMarketSupervisor(AIJOB *ev) {
   GMSTOCK *rec;
   GMSTOCK s;
@@ -8153,6 +8156,11 @@ void he_AllocNightWatch(AIJOB *ev) {
   ev->end.hour = (unsigned short)gm_DayStartHours[gm_ClockSeason(&ai_Time_rec)];
   ev->end.min = 0;
 }
+/* the port's: the night watchman's calls are drawn from the events' stream on every machine alike, the bell and his
+   words played where the town is shown (ai_GameState) and, for his words, the speech switch is on; the original drew
+   them only where both held */
+static int he_NightWatchCalls(void) { return util_Random(10) > 7; }
+
 /* 0x566370, the run handler of the night watchman event 0x73 (AIJOB.nightWatch*): freed once the year changed since its
    start; the season (gm_ClockSeason) picks the morning hour gm_DayStartHours[] and the evening hour
    gm_DayEndHours[]. Stage 0 waits for the morning hour (hour in [h, h + 1)), then rings the bell
@@ -8164,13 +8172,14 @@ void he_AllocNightWatch(AIJOB *ev) {
    second to the game clock ai_Time_rec (gm_AddTime on ai_Time_rec, not on the due clock) */
 void he_RunNightWatch(AIJOB *ev) {
   AIJOB *x = ev;
-  int season;
+  int season, calls, saying, speak;
 
   if (ai_Time_rec.year != ev->start.year) {
     he_FreeEvent(ev);
     return;
   }
   season = gm_ClockSeason(&ai_Time_rec);
+  speak = ai_GameSwitches.byte[1] != 0 && ai_GameState != 0;
   switch (ev->stage) {
   case 0:
     if (!(ai_Time_rec.hour >= gm_DayStartHours[season] &&
@@ -8178,10 +8187,11 @@ void he_RunNightWatch(AIJOB *ev) {
       ev->end = ai_Time_rec;
       break;
     }
+    calls = he_NightWatchCalls();
+    saying = calls && he_NightWatchCalls();
     if (ai_GameState != 0)
       snd_QueueVoice(-7, 0, "_NACHTWAECHTER_GLOCKEN_SFX_SHORT", -1, 0xfa);
-    if (ai_GameSwitches.byte[1] != 0 && ai_GameState != 0 &&
-        util_Random(10) > 7 && ai_GameState != 0) {
+    if (speak && calls) {
       snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_ANKUENDIGUNGEN",
                      -1, 0xfa);
       if (gm_DayStartHours[season] == 7.0f) {
@@ -8198,7 +8208,7 @@ void he_RunNightWatch(AIJOB *ev) {
         snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_MORGENS_ZEIT_9",
                        -1, 0x3e8);
       }
-      if (util_Random(10) > 7)
+      if (saying)
         snd_QueueVoice(x->nightWatchSpeaker, 0,
                        "_NACHTWAECHTER_MORGENS_SPRUECHE", -1, 0x3e8);
     }
@@ -8213,10 +8223,11 @@ void he_RunNightWatch(AIJOB *ev) {
       ev->end = ai_Time_rec;
       break;
     }
+    calls = he_NightWatchCalls();
+    saying = calls && he_NightWatchCalls();
     if (ai_GameState != 0)
       snd_QueueVoice(-7, 0, "_NACHTWAECHTER_GLOCKEN_SFX_SHORT", -1, 0xfa);
-    if (ai_GameSwitches.byte[1] != 0 && ai_GameState != 0 &&
-        util_Random(10) > 7 && ai_GameState != 0) {
+    if (speak && calls) {
       snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_ANKUENDIGUNGEN",
                      -1, 0xfa);
       if (gm_DayEndHours[season] == 19.0f) {
@@ -8233,7 +8244,7 @@ void he_RunNightWatch(AIJOB *ev) {
         snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_ABENDS_ZEIT_9",
                        -1, 0xfa);
       }
-      if (util_Random(10) > 7)
+      if (saying)
         snd_QueueVoice(x->nightWatchSpeaker, 0,
                        "_NACHTWAECHTER_ABENDS_SPRUECHE", -1, 0x3e8);
     }
@@ -8247,12 +8258,11 @@ void he_RunNightWatch(AIJOB *ev) {
       ev->end = ai_Time_rec;
       break;
     }
-    if (ai_GameState != 0) {
+    calls = he_NightWatchCalls();
+    if (ai_GameState != 0)
       snd_QueueVoice(-7, 0, "_NACHTWAECHTER_GLOCKEN_SFX_SHORT", -1, 0xfa);
-      if (ai_GameSwitches.byte[1] != 0 && util_Random(10) > 7)
-        snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_NACHTS_ENDE",
-                       -1, 0xfa);
-    }
+    if (speak && calls)
+      snd_QueueVoice(x->nightWatchSpeaker, 0, "_NACHTWAECHTER_NACHTS_ENDE", -1, 0xfa);
     he_FreeEvent(ev);
     return;
   case -2:
@@ -8847,8 +8857,9 @@ static void he_SendPatrolWait(AIJOB *ev, AIOBJ *c, unsigned char wait) {
    (12, 8, 4, 2, 0); once at that building's door (and the building is no town market, or the cart belongs to the
    patrol building) it moves on to the next point of the route (wrapping to 0; the field send's cm slot goes to
    ev->exSlot), else, in a building, it sends the message 0xf (the cart, the building it is in, the point's building).
-   The port's: the wait count goes by the same field send, not in place. The event exists on the master's machine
-   only (he_PostEventA6 posts it to the master's player), so the original's count differed there (seam B) */
+   The port's: the wait count goes by the same field send, where the original's day master counted it in place on his
+   machine alone (seam B); the town's one record runs in the events' region on every machine, where the sends apply in
+   place and the repair and the transport go from their owner's home */
 void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
   AICHAR *owner;
   RTPOINT *p;
@@ -8939,17 +8950,24 @@ void he_PatrolStep(AIJOB *ev, AIOBJ *c) {
 float he_CharsNear(AICHAR *a, D3OBJECT *o) {
   return cm_CharObjDistXZ(a, o) - 1850.0f;
 }
+static int he_PatrolCartOrder(const void *a, const void *b) {
+  int x = (*(AIOBJ *const *)a)->objId, y = (*(AIOBJ *const *)b)->objId;
+
+  return x < y ? -1 : x > y;
+}
+
 /* 0x568220, the run handler of the guard patrol event 0xa6 (only while the game state byte ai_GameState is set; waits for
    the sound handle exSlot): state 0 looks up the patrol building (kind 0x44) and calls he_PatrolStep for every guard group
    cart (gm_Query (0, 2, 7, 4, 0x1d)) that has a route, is not flagged and has a pause counter; it runs again 15 minutes
-   later; the negative states free the record */
+   later; the negative states free the record. The port's: the town's one record runs in the events' region on every
+   machine, whatever this machine shows (ai_GameState, which the original's day master read), and steps the carts by
+   their objId, as their records' places in ai_Objects differ between the machines */
 
 void he_RunPatrolEvent(AIJOB *e) {
+  static AIOBJ *carts[AI_MAX_OBJECTS];
   AIOBJ *g;
-  int st;
+  int st, n, k;
 
-  if (ai_GameState == 0)
-    return;
   if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
   st = e->stage;
@@ -8960,11 +8978,15 @@ void he_RunPatrolEvent(AIJOB *e) {
     if (st != 0)
       return;
     he_PatrolBuilding = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
-    for (g = gm_Query(0, 2, 7, 4, AI_GOODS_CART); g != 0; g = gm_QueryNext()) {
+    n = 0;
+    for (g = gm_Query(0, 2, 7, 4, AI_GOODS_CART); g != 0 && n < AI_MAX_OBJECTS; g = gm_QueryNext()) {
       if (g->cart.route != 0 && (g->cart.flags20 & 1) == 0 && (g->flags13 & 0x20) == 0 &&
           g->cart.patrolOn != AI_CART_PATROL_OFF)
-        he_PatrolStep(e, g);
+        carts[n++] = g;
     }
+    qsort(carts, n, sizeof(carts[0]), he_PatrolCartOrder);
+    for (k = 0; k < n; k++)
+      he_PatrolStep(e, carts[k]);
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 0xf, 0);
     return;

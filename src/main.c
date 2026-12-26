@@ -3656,6 +3656,10 @@ void main_EndRound(void) {
      point; the original posted them to the own player (MAIN_NOTE), one per machine over that machine's characters */
   if ((ai_GameFlags & GAME_TUTORIAL) == 0)
     he_MakeTownSims();
+  /* the port's: the town's routines of the new day, made in place at its first minute (he.h he_TownDayBegins); the
+     original's day master posted the routine, the market supervisor and the guard patrol and every machine its own
+     night watchman after END_ROUND (main_GameLoop), outside the message order */
+  he_TownDayBegins();
   if (cm_TutorialActive != 0 && he_FindEvent(1, 0, 0x85) == 0) {
     AIMSG msg;
 
@@ -5314,19 +5318,6 @@ void main_GameLoop(int ctl) {
           cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
           cm_SendExSysMessage(CMSYS_END_ROUND, 0);
         }
-      }
-      if ((ai_GameFlags & GAME_LOADED) == 0) {
-        cm_BeginSendGroup();
-        if ((ai_GameFlags & GAME_SINGLE) != 0 || (cm_NetFlags & CM_NET_MASTER) != 0) {
-          he_PostEvent3a();
-          he_PostEvent3b();
-          he_PostEventA6();
-        }
-        he_PostEvent73();
-        cm_EndSendGroup();
-        /* the port's: inside the turns these waits draw the frames of main_EndRound's sync wait, in which a save
-           request waits for the game screen as it did behind the original's polls */
-        iv = cm_AwaitGroup(SV_FRAME_ROUND_WAIT);
       }
       /* the autosave: the old one is kept as autosave.bak; a network host asks the clients for theirs */
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETSAVED)) == 0 && main_AutoSaveOn != 0 &&

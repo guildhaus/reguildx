@@ -232,11 +232,9 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
   ns_Float(r, fvalue, -1, a->fvalue);
 }
 
-/* the bits of AICHAR.flags1c8 a machine keeps for itself: "sent to work" of the daily routine (he_RunRoutine, which
-   runs on the master only); only that code reads it. NS_CHF_STAFF: the round's "staff checked" of a master and his
-   workers (ai.c ai_CheckFreeStaff, ai_SendFreeSpies; a crime master's ai_CheckFreeThieves, ai_SendFreeThieves), alike
-   where the master runs on every machine. NS_CHF_MASTER: the round's bits of a master's AI, alike there too */
-#define NS_CHF_LOCAL AI_CHF_SENT_TO_WORK
+/* NS_CHF_STAFF: the round's "staff checked" of a master and his workers (ai.c ai_CheckFreeStaff, ai_SendFreeSpies; a
+   crime master's ai_CheckFreeThieves, ai_SendFreeThieves), alike where the master runs on every machine.
+   NS_CHF_MASTER: the round's bits of a master's AI, alike there too */
 #define NS_CHF_STAFF AI_CHF_STAFF_CHECKED
 #define NS_CHF_MASTER (AI_CHF_MASTER_DONE | AI_CHF_DEPOSITS_ORDERED)
 
@@ -295,7 +293,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "heldRounds", c->heldRounds);
   ns_Uint(r, "formation", c->formation);
   ns_Uint(r, "b1c5", c->b1c5);
-  ns_Hex(r, "flags1c8", c->flags1c8 & ~(NS_CHF_LOCAL | NS_CHF_STAFF | NS_CHF_MASTER));
+  ns_Hex(r, "flags1c8", c->flags1c8 & ~(NS_CHF_STAFF | NS_CHF_MASTER));
   ns_Hex(r, "flags1cc", c->flags1cc);
   ns_Float(r, "loyalty", -1, c->loyalty);
   ns_Ints(r, "worth", c->worth, 4);
@@ -342,8 +340,6 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "target", c->target);
   ns_Hex(r, "flags1c8.master", c->flags1c8 & NS_CHF_MASTER);
   ns_Local(r, 1);
-  /* local: the bits of flags1c8 that one machine sets for itself with no message (NS_CHF_LOCAL) */
-  ns_Hex(r, "flags1c8.local", c->flags1c8 & NS_CHF_LOCAL);
   /* local until shown alike (docs/lockstep.md, netsum): the body's room, its group (a building's id) and
      its script's group, which the masters' AI counts its idle workers by; moved by message, but an
      interior's walks and fades take ticks only where it is shown */
@@ -570,6 +566,8 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "plantId", veg_NextId);
   ns_Int(r, "crimeId", ai_NextCrimeId);
   ns_Int(r, "partyId", ai_NextPartyId);
+  /* the round's mark that the next minute makes the town's routines of the day (he.h he_TownDayBegins) */
+  ns_Int(r, "townDayDue", he_TownDayIsDue());
   ns_Uint(r, "numPlayers", ai_NumPlayers);
   /* what the player commands pay in (src/zig/sim/world.zig World.currency, moveMoney): the home town's slot and its
      money good, from the city file and the saves; the object records in use, which a money object made or removed

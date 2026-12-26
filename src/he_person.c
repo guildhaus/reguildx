@@ -5179,7 +5179,8 @@ void he_StartBard(AIJOB *e) {
    sets the due clock 3 + random(4) ahead at 10:00; stage 1 shows the news 0x1e29 to every player figure (kinds 6 /
    7); stage 2 creates the bard (SpecialEvents\barde\barde_create.esc, marked 'DrBh', run with the record's text
    set) and keeps it until 20:00, then stops it; it frees the gfx info once the own player has the flag 0x20000;
-   stage 3 clears the flag 0x20000 of everybody and ends the event a day later at 6:00 */
+   stage 3 clears the flag 0x20000 of everybody and ends the event a day later at 6:00. The port's: the town's
+   record runs on every machine (he.c he_MakeTownDay); its news are notices, the flags clear in place */
 
 void he_RunBard(AIJOB *e) {
   char text[0x200];
@@ -5216,7 +5217,7 @@ void he_RunBard(AIJOB *e) {
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].id != 0xffff &&
           AICHAR_IS_HUMAN(ai_Chars[i].kind))
-        he_ShowNews(ai_Chars[i].netId, e->id, text, 0, 0x601, "");
+        he_Notice(ai_Chars[i].netId, e->id, text, 0, 0x601, "");
     }
     gm_AddTime(&e->end, 0, 5, 0);
     e->exSlot = cm_SendExSetHE(2, e);
@@ -5255,11 +5256,9 @@ void he_RunBard(AIJOB *e) {
     e->stage = 3;
     return;
   case 3:
-    if (he_IsActive(e)) {
-      for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_BARD_SONG) != 0)
-          cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BARD_SONG);
-      }
+    for (i = 0; i < 768; i++) {
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_BARD_SONG) != 0)
+        cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BARD_SONG);
     }
     e->end = ai_Time_rec;
     e->end.year++;
@@ -5269,8 +5268,7 @@ void he_RunBard(AIJOB *e) {
       he_FreeGfxInfo(e->gfx);
       e->gfx = 0;
     }
-    if (he_IsActive(e))
-      e->exSlot = cm_SendExSetHE(0, e);
+    e->exSlot = cm_SendExSetHE(0, e);
     e->exSlot = -1;
     return;
   }
@@ -5296,13 +5294,14 @@ void he_StartPopulation(AIJOB *e) {
    (> 0.3) -> stage 6, deaths; else stage 7 from 15:00. Stage 2 draws against chance every hour until 20:00: a
    newcomer is created (cm_SendCreateCharacter, stage 3: it gets a free home, (51 .. 100) * 32 money and its fields
    2 / 0xc set); stage 6 likewise kills a homeless figure of kind 0 without a workplace (-2000 health); stage 7 gives
-   a homeless figure of kind 0 / 1 a free home every ten minutes until 22:00, then the event rests until 6:00 */
+   a homeless figure of kind 0 / 1 a free home every ten minutes until 22:00, then the event rests until 6:00. The
+   port's: the town's record runs on every machine (he.c he_MakeTownDay), its sends in place */
 
 void he_RunPopulation(AIJOB *e) {
   AIJOB *p = e;
   AIBLD *b;
   AICHAR *c;
-  int found, zero, id, n, i, j;
+  int found, zero, id, n, i, j, slot;
   ORDKIND kind;
   ORDSTATS st;
   float x;
@@ -5351,9 +5350,11 @@ void he_RunPopulation(AIJOB *e) {
       return;
     }
     if (util_RandomF() > p->populationChance) {
-      p->populationSlot = -1;
-      p->populationSlot = cm_SendCreateCharacter(
-          0xff, -1, -1, util_Random(0xc) + 0xf, -1, 0, 0, 2);
+      p->populationNewcomer = -1;
+      slot = cm_SendCreateCharacter(0xff, -1, -1, util_Random(0xc) + 0xf, -1, 0, 0, 2);
+      c = cm_GetSlotState(slot) == CM_SLOT_DONE ? (AICHAR *)cm_GetSlotValue(slot) : 0;
+      if (c != 0)
+        p->populationNewcomer = c->netId;
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 0, 1);
       e->exSlot = cm_SendExSetHE(3, e);
@@ -5365,25 +5366,14 @@ void he_RunPopulation(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(2, e);
     break;
   case 3:
-    if (cm_GetSlotState(p->populationSlot) == CM_SLOT_PENDING) {
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 0, 1);
-      e->exSlot = cm_SendExSetHE(3, e);
-      break;
-    }
-    if (cm_GetSlotState(p->populationSlot) == CM_SLOT_REFUSED) {
-      gm_AddTime(&e->end, 1, 0, 0);
-      p->populationSlot = -1;
-      e->exSlot = cm_SendExSetHE(6, e);
-      return;
-    }
-    c = (AICHAR *)cm_GetSlotValue(p->populationSlot);
+    /* the original waited here for the creation's slot; a refused one went on as no newcomer */
+    c = gm_FindChar(p->populationNewcomer);
     b = 0;
     id = util_Random(2);
     zero = 0;
     if (c == 0) {
       gm_AddTime(&e->end, 1, 0, 0);
-      p->populationSlot = -1;
+      p->populationNewcomer = -1;
       e->exSlot = cm_SendExSetHE(6, e);
       return;
     }
@@ -5432,7 +5422,7 @@ void he_RunPopulation(AIJOB *e) {
         n--;
         i = (i + 1) % 0x300;
       } while (n != 0);
-      p->populationSlot = -1;
+      p->populationNewcomer = -1;
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 0x1e, 0);
       e->exSlot = cm_SendExSetHE(1, e);
@@ -6767,8 +6757,11 @@ int he_StepWalkSlot(HEWALKSLOT *s) {
    0x402c20, the second first when (n - m) / (n + 1) is below 0.66); its building is its own (bld2)
    or one picked for the player (ai_PickActionBuilding); a random roll below n / 10 gives none; else the character
    gets the bit 0x40000000 of field 0x1c8, the slot its id, the building, stage 1, state 9 (0x29 with +0x1f0), a
-   random step and the building's index, and it is placed on the stage there: the result is the message's handle */
+   random step and the building's index, and it is placed on the stage there: the result is the message's handle. The
+   port's: the town's record runs on every machine (he.c he_MakeTownDay), its partner and building looked for the
+   human of the first index still playing, the host's, whose machine ran the original's active copy */
 int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
+  AICHAR *host = ai_FirstHomePlayer();
   int kinds[2];
   int tgt = -1;
   unsigned short id;
@@ -6784,24 +6777,21 @@ int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
   kinds[0] = HE_WALK_PARTNERS1;
   kinds[1] = HE_WALK_PARTNERS2;
   if (n + sv_HasSnow() + (sv_HasRain() ? 2 : 0) * 2 >= 10 ||
-      slot->state != 0 || ai_Time_rec.hour < 0xb)
+      slot->state != 0 || ai_Time_rec.hour < 0xb || host == 0)
     return -1;
   if ((float)(n - m) / (float)(n + 1) < 0.66f) {
     kinds[0] = HE_WALK_PARTNERS2;
     kinds[1] = HE_WALK_PARTNERS1;
   }
-  if (ai_FindPartnersRandomWalk(&ai_Chars[ai_PlayerId], 1, &kinds[0], 0.0f,
-                                100.0f, &id) == 0 &&
-      ai_FindPartnersRandomWalk(&ai_Chars[ai_PlayerId], 1, &kinds[1], 0.0f,
-                                100.0f, &id) == 0)
+  if (ai_FindPartnersRandomWalk(host, 1, &kinds[0], 0.0f, 100.0f, &id) == 0 &&
+      ai_FindPartnersRandomWalk(host, 1, &kinds[1], 0.0f, 100.0f, &id) == 0)
     return -1;
   ch = &ai_Chars[id];
   mask.s.lo = 0xa7f4c3a0;
   mask.s.hi = 1; /* HE_WALK_BUILDINGS, set as two dwords */
   if (ch->bld2 != 0)
     tgt = ch->bld2->id;
-  else if (ai_PickActionBuilding(&ai_Chars[ai_PlayerId], 0, mask.q, 0, 100.0f,
-                                 &tgt) == 0)
+  else if (ai_PickActionBuilding(host, 0, mask.q, 0, 100.0f, &tgt) == 0)
     return -1;
   if (util_RandomF() > n * 0.1f) {
     AIBLD *bld;

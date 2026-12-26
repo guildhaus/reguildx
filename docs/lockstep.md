@@ -244,16 +244,19 @@ Rules:
   in saved records count this tick (the reaper's `reaperClock`, the fire's `burnVoiceAt`).
 - `RGXSTAT1` after it, length first (a later version appends, an older reader skips the rest): simrng's state,
   rand()'s state, `ai_nSeedMission`, the animals' generator and clocks, single player's place in its minute, the AI's
-  streams and `ai_HomeChars`. A save without it loads with simrng seeded 0, the streams unseeded and the homes
-  taken from the netId share; one whose block ends before a part's stream (`AI_PART_EVENTS`'s) loads with that
-  stream unseeded.
+  streams, `ai_HomeChars` and whether the day's town routines are due. A save without it loads with simrng seeded 0,
+  the streams unseeded and the homes taken from the netId share; one whose block ends before a part's stream
+  (`AI_PART_EVENTS`'s) loads with that stream unseeded, one before the routines' mark with none due.
 - A load takes the copy marks off the records of the shared event kinds (he.c `he_ShareLoadedEvents`). A town
   simulation's record that has them is a machine's own copy, which each machine's save held under its own id: the
   load drops it and, after the streams, makes the town's one (`he_RemakeLoadedTownSims`, the shared events). So it
   does with a human's own event that has them (the shared events, a human's own events), each machine's save holding
   its player's only; single player's one machine held every human's and keeps them, but for the master exam's
   announcement 0x25 and the journeyman 0x4a, whose records the port reads otherwise. After the streams every human
-  still playing gets the checks he has none of (`he_MakeLoadedHumanEvents`).
+  still playing gets the checks he has none of (`he_MakeLoadedHumanEvents`). A network game's copies of the day's
+  routines are dropped too and made anew after the streams (`he_RemakeLoadedTownDay`): the routine's "sent to work"
+  marks, which only the day master's routine set, cleared, the market supervisor trading from the load's minute on.
+  The population, the bard and the walks, made by message with one id everywhere, keep their records.
 - A load runs the event bar's records' handlers once to show their windows again (ls.c `ls_FixupAfterLoad`), but a
   shared kind's: its question's window opens per frame.
 - The save format version stays 0x1005a; the original reads up to the routes and ignores the blocks.
@@ -378,8 +381,8 @@ A kind joins by its line in `shared_kinds` once its handlers read and write only
 `he_IsActive` gate, no local player, no per-frame run: flag 0x10, or flag 8 but for a question's window). The kinds:
 the delay 0x80 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
 (`he_RunConversion`, its turns of faith field deltas in place), the questions the feast invitation 0x36, the
-protection money's question 0x63 and the master exam's announcement 0x25, the town's simulations, the deaths and a
-human's own events (below).
+protection money's question 0x63 and the master exam's announcement 0x25, the town's simulations, the deaths, a
+human's own events and the town's routines (below).
 
 **The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
 (`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
@@ -420,6 +423,33 @@ from a generator seeded by the machine's clock, after the round's page.
   a journeyman runs on (his hire is made), the announcement ends (below).
 - The tips 0x84 and the tutorial's tour 0x85 and intro 0x87 stay one machine's presentation (`MAIN_NOTE`, flag 1):
   their records are local in netsum, and every machine counts their messages' event ids.
+
+**The town's routines**: one record each for the town, with no character. The original's round posted the daily
+routine 0x3a (he_c.c `he_RunRoutine`), the market supervisor 0x3b (`he_RunMarketSupervisor`) and the guard patrol of
+the town's carts 0xa6 (`he_RunPatrolEvent`) from the day master's machine, and every machine its own night watchman
+0x73 (`he_RunNightWatch`); its new game's host posted the population 0x6d (he_person.c `he_RunPopulation`), the bard
+0x6b (`he_RunBard`) and the walks through town 0x7a (`he_RunWalk`), the host's copies active.
+- main.c `main_EndRound` marks the day's routines due at the weather's point (he.c `he_TownDayBegins`), and the next
+  minute (cm.c `cm_ExTime`, before `he_RunEvents`) makes them in place on every machine with the new day's clock
+  (`he_MakeTownDay`; their ids counted as messages'): the population, the bard and the walks where there are none,
+  then the routine, the market supervisor, the guard patrol and the night watchman, each replacing a running one as
+  the original's post did (but the routine). The mark is in netsum's global row and RGXSTAT1, so a save between the
+  round and its first minute (the round's autosave) makes them after its load.
+- They run once per minute pass for the town, so a patrol step, a market trade or a newcomer happens once, whatever
+  the number of machines. Their draws come from the events' stream, their sends apply in place, their news are
+  notices; what they make of a kind that is not shared goes from its character's home (the patrol's cart repair
+  0x10 and transport 0x0f).
+- The routine's "sent to work" mark (`AI_CHF_SENT_TO_WORK`) is set in place and in netsum's total. The population
+  keeps its newcomer's netId, not the creation's slot. The walks look for their partners and buildings for the human
+  of the first index still playing (`ai_FirstHomePlayer`), the host's, as the original's active copy did.
+- The guard patrol steps the carts by objId, whatever this machine shows; the original's day master skipped it while
+  his machine did not show the town (`ai_GameState`). The cart commands `cart_patrol_on` and `cart_patrol_level`
+  set what it reads; its own changes (a cart's wait and route point) are field values applied in place.
+- The night watchman draws his calls on every machine; his bell and words are each machine's presentation, played
+  where the town is shown and, for the words, the speech switch is on. Each of its waiting runs adds a second to the
+  game clock, as the original's did on each machine with its own watchman.
+- The routine and the walks read a body's room (`CHARACTER.group`, `scriptGroup`), which netsum keeps local, as
+  sv.c `sv_IsAtDoor` and the masters do.
 
 **The questions.** A question is a shared kind whose record asks its character, a human, in a window of the event
 bar (flag 8; he.h `HE_QUESTION_ASKING`):

@@ -143,7 +143,8 @@ int he_KindShared(int kind);
 struct AIJOB *he_EventById(int id);
 /* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them; an older
    save's machine copy of a town simulation is dropped, he_RemakeLoadedTownSims makes the town's own, and so is a
-   network game's machine copy of a human's own event (he_MakeLoadedHumanEvents) */
+   network game's machine copy of a human's own event (he_MakeLoadedHumanEvents) and of a day's routine
+   (he_RemakeLoadedTownDay) */
 void he_ShareLoadedEvents(void);
 /* the port's (docs/lockstep.md, the shared events): the town's one record of each simulation (the accident 0x66,
    the disease 0x70, the inn 0x68), made in place on every machine where there is none, its id counted as a
@@ -151,6 +152,16 @@ void he_ShareLoadedEvents(void);
 void he_MakeTownSims(void);
 /* after a load whose save held machine copies of the town simulations (he_ShareLoadedEvents): the town's records */
 void he_RemakeLoadedTownSims(void);
+/* the port's (docs/lockstep.md, the town's routines): the round (main.c main_EndRound) marks the day's routines due;
+   the next minute (cm.c cm_ExTime) makes them in place on every machine with the new day's clock: the population
+   0x6d, the bard 0x6b and the walk 0x7a where there are none, the routine 0x3a, the market supervisor 0x3b, the
+   guard patrol 0xa6 and the night watchman 0x73 anew. The mark is shared state, kept by the save */
+void he_TownDayBegins(void);
+int he_TownDayIsDue(void);
+void he_SetTownDayDue(int due);
+void he_MakeTownDay(void);
+/* after a load whose save held a machine's copies of the day's routines (he_ShareLoadedEvents): the town's records */
+void he_RemakeLoadedTownDay(void);
 /* the port's (docs/lockstep.md, the shared events): each human's own events, made in place on every machine for every
    human still playing at the round's end: the title period's check 0x7c and the mission check 0x4c where he has
    none, and his random messages 0x42 of the day, drawn from the events' stream */

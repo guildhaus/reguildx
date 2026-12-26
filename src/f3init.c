@@ -2564,9 +2564,8 @@ void init_OpenTown(void) {
     m2.flags = 1;
     cm_SendLongMessage(&m2);
   }
-  he_PostEvent6d();
-  he_PostEvent6b();
-  he_PostEvent7a();
+  /* the port's: the population 0x6d, the bard 0x6b and the walk 0x7a are the town's records, made in place on every
+     machine at the first minute (he.c he_MakeTownDay), where the original's host posted them here */
   he_PostChurchServices();
   for (i = 0; i < 0x2ff; i++) {
     c = &ai_Chars[i];

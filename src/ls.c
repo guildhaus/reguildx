@@ -1279,10 +1279,13 @@ typedef struct LSSTATE {
   int homeChars[AI_HOME_SLOTS];
   /* appended: the streams of the parts after them */
   LSAISTREAM aiMore[AI_PARTS - LS_STATE_V2_PARTS];
+  /* appended: whether the day's town routines are still to be made (he.h he_TownDayBegins) */
+  int townDayDue;
 } LSSTATE;
-/* what a save of the block's first and second version holds */
+/* what a save of the block's first, second and third version holds */
 #define LS_STATE_V1 offsetof(LSSTATE, ai)
 #define LS_STATE_V2 offsetof(LSSTATE, aiMore)
+#define LS_STATE_V3 offsetof(LSSTATE, townDayDue)
 
 static int ls_WriteGameState(VFSFILE *f) {
   LSSTATE s;
@@ -1301,6 +1304,7 @@ static int ls_WriteGameState(VFSFILE *f) {
     simrng_AiGet(k, &a->state, &a->inc, &a->draws, &a->seeded);
   }
   memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
+  s.townDayDue = he_TownDayIsDue();
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1311,7 +1315,7 @@ static int ls_WriteGameState(VFSFILE *f) {
    simulation's generator from seed 0, as a network load did, its clock at the minute's start, and leaves the others
    as they are. One of the block's first version has no AI streams (they start unseeded, simrng.h) nor homes (the
    netId shares stand in, aishared.c); one of its second version has the streams of the first parts only, the later
-   parts' start unseeded */
+   parts' start unseeded; one before its fourth version has the day's town routines made */
 static void ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
@@ -1323,6 +1327,7 @@ static void ls_ReadGameState(VFSFILE *h) {
       n < LS_STATE_V1 || !LS_RD(&s, n < sizeof(s) ? n : sizeof(s))) {
     simrng_Seed(0);
     netrec_SetMinuteUnits(0);
+    he_SetTownDayDue(0);
     return;
   }
   simrng_Set(s.simState, s.simInc, s.simDraws);
@@ -1330,7 +1335,7 @@ static void ls_ReadGameState(VFSFILE *h) {
     simrng_AiReset();
     for (k = 0; k < LS_STATE_V2_PARTS; k++)
       simrng_AiSet(k, s.ai[k].state, s.ai[k].inc, s.ai[k].draws, s.ai[k].seeded);
-    for (k = LS_STATE_V2_PARTS; k < AI_PARTS && n >= sizeof(s); k++) {
+    for (k = LS_STATE_V2_PARTS; k < AI_PARTS && n >= LS_STATE_V3; k++) {
       const LSAISTREAM *a = &s.aiMore[k - LS_STATE_V2_PARTS];
 
       simrng_AiSet(k, a->state, a->inc, a->draws, a->seeded);
@@ -1345,6 +1350,7 @@ static void ls_ReadGameState(VFSFILE *h) {
   ai_nSeedMission = s.mission;
   anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
+  he_SetTownDayDue(s.townDayDue);
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }
@@ -1462,6 +1468,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   ls_ReadGameState(h);
   /* after the streams: the records' alloc handlers run in the events' region */
   he_RemakeLoadedTownSims();
+  he_RemakeLoadedTownDay();
   he_MakeLoadedHumanEvents();
   vfs_fclose(h);
   sv_RefreshBanners();

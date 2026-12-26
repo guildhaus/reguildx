@@ -3862,6 +3862,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
       ai_PartEnd(part);
     }
     if (cm_RunEvents) {
+      he_MakeTownDay(); /* the port's: the day's town routines, at its first minute (he.h he_TownDayBegins) */
       he_RunEvents();
       he_UpdateCartSpeeds();
     }
