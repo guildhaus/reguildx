@@ -6,6 +6,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("game_c");
+const aishared = @import("aishared");
 
 pub const BuildingId = enum(i32) { _ };
 pub const ObjectId = enum(i32) { _ };
@@ -1003,6 +1004,15 @@ pub const WindowJob = enum(u8) {
 pub const Question = enum(u8) {
     feast_invitation = c.HE_FEST_MSG,
     protection = c.HE_SCHUTZGELD_MSG,
+    master_exam = c.HE_MEISTER_PRUEFUNG_MSG,
+
+    comptime {
+        // an answer moves a record that every machine runs alike only where its kind is shared
+        for (std.enums.values(Question)) |q| {
+            if (!aishared.kindShared(@backingInt(q)))
+                @compileError("a question kind not in shared_kinds: " ++ @tagName(q));
+        }
+    }
 };
 
 /// A question's answer, its window's button (include/he.h HE_ANSWER_*).

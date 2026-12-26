@@ -142,7 +142,8 @@ int he_KindShared(int kind);
 /* the port's: the live record of the event id `id`, 0 none; no search cursor moves (he_FindEvent's do) */
 struct AIJOB *he_EventById(int id);
 /* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them; an older
-   save's machine copy of a town simulation is dropped, he_RemakeLoadedTownSims makes the town's own */
+   save's machine copy of a town simulation is dropped, he_RemakeLoadedTownSims makes the town's own, and so is a
+   network game's machine copy of a human's own event (he_MakeLoadedHumanEvents) */
 void he_ShareLoadedEvents(void);
 /* the port's (docs/lockstep.md, the shared events): the town's one record of each simulation (the accident 0x66,
    the disease 0x70, the inn 0x68), made in place on every machine where there is none, its id counted as a
@@ -150,6 +151,12 @@ void he_ShareLoadedEvents(void);
 void he_MakeTownSims(void);
 /* after a load whose save held machine copies of the town simulations (he_ShareLoadedEvents): the town's records */
 void he_RemakeLoadedTownSims(void);
+/* the port's (docs/lockstep.md, the shared events): each human's own events, made in place on every machine for every
+   human still playing at the round's end: the title period's check 0x7c and the mission check 0x4c where he has
+   none, and his random messages 0x42 of the day, drawn from the events' stream */
+void he_MakeHumanEvents(void);
+/* after a load: the checks of he_MakeHumanEvents where a human has none */
+void he_MakeLoadedHumanEvents(void);
 /* the port's questions (docs/lockstep.md, the questions): a shared kind whose record asks its character, a human, in
    a window of the event bar. The record waits in the stage HE_QUESTION_ASKING until its end; the window opens only
    on the machine where the asked character plays, and its click is the player command event_answer
@@ -166,6 +173,9 @@ void he_RemakeLoadedTownSims(void);
 typedef void (*HEWINDOW)(struct AIJOB *ev);
 /* the question kind's window: opens ev's slot with its text (he_OpenEventSlot), presentation only */
 void he_SetQuestionWindow(int kind, HEWINDOW open);
+typedef void (*HECLICK)(struct AIJOB *ev, int answer);
+/* what the question kind's window shows on its click (HE_ANSWER_*) before the answer goes, presentation only */
+void he_SetQuestionClick(int kind, HECLICK click);
 /* a question's record from now on waits `hours` for the answer */
 void he_AskQuestion(struct AIJOB *ev, int hours);
 /* the answer of this machine's player to the question ev (HE_ANSWER_*), as its window's click sends it: the player

@@ -200,7 +200,8 @@
 //!                                  player's building with one of its free people (ai.c ai_CalcMeisterRaeuber):
 //!                                  once the collector is there, the question 0x63 asks the player
 //!   ANSWER <kind> <answer>         the click on the window of the question of the event kind (54 the feast
-//!                                  invitation 0x36, 99 the protection 0x63) that asks the player, the first by id:
+//!                                  invitation 0x36, 99 the protection 0x63, 37 the master exam's announcement
+//!                                  0x25, which the title period's check brings) that asks the player, the first by id:
 //!                                  0 yes, 1 no, 2 another click (HE_ANSWER_*); skipped when none asks. Issued in the
 //!                                  minute as the other windows' commands are: no wait, and a scene's frames (a
 //!                                  fight's) do not hold it back

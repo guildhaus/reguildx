@@ -151,6 +151,7 @@ int he_RegisterEventTypeA2();
 #include "he_errand.h" /* he_ErrandMoveOut */
 #include "mission.h"
 #include "rmsg.h"
+#include "aishared.h" /* the port's: a human who left the game */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
@@ -4320,98 +4321,103 @@ void he_RunMasterExam(AIJOB *e) {
   }
 }
 
-/* 0x55cc10, the run handler of the master exam announcement, event 0x25 (its init he_RunDueNow), once due. Stage 0
-   opens the event box "Berufe\Messagebox_Meisterpruefung" (picture 0x5fd; none: the event is freed); for the
-   character AIJOB.ownerCh it speaks the training voice of its title group (gm_TitleGroup of its jobId: the
-   "BERUF_TRAINING_SPIELER_MAENNLICH" / "_WEIBLICH" variant group - 1, from the ADDON_ bank for the groups above
-   12) and prints the text 0x159a (the character, the text 0x1556 + titles left + 1, the group's text from 0x159b,
-   0x15ab for a woman); stage 1. Stage 1 waits for the answer: yes (d2_ClickId 0) selects the object of the
-   kind 0x13 of the character's home bld2 in the panel (sv_SelectPanelObject), yes and no (1) close the box and
-   free the event. Stages -2 / -1 close and free */
-void he_RunMasterExamNotice(AIJOB *ev) {
+/* the master exam announcement e still holds: its character a human still in the game, told that his title period is
+   served (he_RunTitleDue) and in the job he was asked in */
+static int he_ExamNoticeHolds(AIJOB *e) {
+  AICHAR *c = gm_FindChar(e->ownerCh);
+
+  return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c) && (c->flags1c8 & AI_CHF_TITLE_TOLD) != 0 &&
+         c->jobId == e->examNoticeJob;
+}
+
+/* the port's alloc handler of the master exam announcement 0x25: he_RunDueNow, and a human is asked at once (the
+   original's stage 0, which the box's per-frame run took at once). It asks until he answers, passes the exam or
+   leaves the game: without an end of its own, as the original's box waited for its click, due at once, so that it
+   looks each minute whether it still holds */
+void he_AllocExamNotice(AIJOB *e) {
+  AICHAR *c = gm_FindChar(e->ownerCh);
+
+  he_RunDueNow(e);
+  if (c == 0 || !AICHAR_IS_HUMAN(c->kind))
+    return;
+  e->examNoticeJob = c->jobId;
+  he_AskQuestion(e, 0);
+}
+
+/* 0x55cc10's stage 0, the window of the master exam announcement 0x25 (he.h HEWINDOW): the event box
+   "Berufe\Messagebox_Meisterpruefung" (picture 0x5fd); for the character AIJOB.ownerCh the training voice of its
+   title group (gm_TitleGroup of its jobId: the "BERUF_TRAINING_SPIELER_MAENNLICH" / "_WEIBLICH" variant group - 1,
+   from the ADDON_ bank for the groups above 12) and the text 0x159a (the character, the text 0x1556 + titles left +
+   1, the group's text from 0x159b, 0x15ab for a woman) */
+static void he_ExamNoticeWindow(AIJOB *ev) {
   AICHAR *c;
-  AIOBJ *o;
   struct SBBANK *bank;
   int left, group, text;
 
-  if (gm_CompareTime(&ai_Time_rec, &ev->end) < 0)
+  he_OpenEventSlot(ev, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5fd);
+  if (ev->slot == 0)
     return;
-  switch (ev->stage) {
-  case 0:
-    he_OpenEventSlot(ev, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5fd);
-    if (ev->slot == 0) {
-      he_FreeEvent(ev);
-      return;
-    }
-    c = gm_FindChar(ev->ownerCh);
-    if (c != 0) {
-      left = gm_TitlesLeft(c->jobId) + 1;
-      text = (c->sex != 0 ? 0x10 : 0) + 0x159b;
-      group = gm_TitleGroup(c->jobId);
-      if (c->sex == 0) {
-        if (group <= 12) {
-          bank = sb_FindBank("BERUF_TRAINING_SPIELER_MAENNLICH");
-          snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_MAENNLICH",
-                         group - 1, 0);
-        } else {
-          bank = sb_FindBank("ADDON_BERUF_TRAINING_SPIELER_MAENNLICH");
-          snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_MAENNLICH",
-                         group - 13, 0);
-        }
-      } else {
-        if (group <= 12) {
-          bank = sb_FindBank("BERUF_TRAINING_SPIELER_WEIBLICH");
-          snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_WEIBLICH", group - 1,
-                         0);
-        } else {
-          bank = sb_FindBank("ADDON_BERUF_TRAINING_SPIELER_WEIBLICH");
-          snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_WEIBLICH",
-                         group - 13, 0);
-        }
-      }
-      io_PrintText(TXT_BERUF_ANNOUNCE, c->id,
-                   left + (TXT_PROZESS_7_STRAFEN_HINRICHTUNGSART + 4),
-                   group + text, 4);
-    }
-    ev->stage++;
+  c = gm_FindChar(ev->ownerCh);
+  if (c == 0)
     return;
-  case 1:
-    if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      c = gm_FindChar(ev->ownerCh);
-      if (c->bld2 != 0) {
-        o = gm_Query((void *)c->bld2->objList, 2, 0, ob_ARBEITSZIMMER, 6);
-        sv_SelectPanelObject(c->bld2, o->objId, "");
-      }
-      he_ReleaseSlot(ev);
-      he_FreeEvent(ev);
-      return;
+  left = gm_TitlesLeft(c->jobId) + 1;
+  text = (c->sex != 0 ? 0x10 : 0) + 0x159b;
+  group = gm_TitleGroup(c->jobId);
+  if (c->sex == 0) {
+    if (group <= 12) {
+      bank = sb_FindBank("BERUF_TRAINING_SPIELER_MAENNLICH");
+      snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_MAENNLICH", group - 1, 0);
+    } else {
+      bank = sb_FindBank("ADDON_BERUF_TRAINING_SPIELER_MAENNLICH");
+      snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_MAENNLICH", group - 13, 0);
     }
-    if (d2_ClickId == 1) {
-      he_ReleaseSlot(ev);
-      he_FreeEvent(ev);
+  } else {
+    if (group <= 12) {
+      bank = sb_FindBank("BERUF_TRAINING_SPIELER_WEIBLICH");
+      snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_WEIBLICH", group - 1, 0);
+    } else {
+      bank = sb_FindBank("ADDON_BERUF_TRAINING_SPIELER_WEIBLICH");
+      snd_QueueVoice(-8, bank, "BERUF_TRAINING_SPIELER_WEIBLICH", group - 13, 0);
     }
+  }
+  io_PrintText(TXT_BERUF_ANNOUNCE, c->id, left + (TXT_PROZESS_7_STRAFEN_HINRICHTUNGSART + 4), group + text, 4);
+}
+
+/* 0x55cc10's stage 1, the click on the announcement's window (he.h HECLICK): yes selects the object of the kind 0x13
+   of the character's home bld2 in the panel (sv_SelectPanelObject) */
+static void he_ExamNoticeClick(AIJOB *ev, int answer) {
+  AICHAR *c;
+  AIOBJ *o;
+
+  if (answer != HE_ANSWER_YES)
     return;
-  case -2:
-  case -1:
-    he_ReleaseSlot(ev);
-    he_FreeEvent(ev);
-    return;
+  c = gm_FindChar(ev->ownerCh);
+  if (c != 0 && c->bld2 != 0) {
+    o = gm_Query((void *)c->bld2->objList, 2, 0, ob_ARBEITSZIMMER, 6);
+    sv_SelectPanelObject(c->bld2, o->objId, "");
   }
 }
-/* 0x55ce00, the allocation handler of the passed master exam event 0x26: the event 0x25 record of the same character
-   is ended (stage -1), the due clock is now */
 
-void he_AllocMasterExamPass(AIJOB *e) {
-  AIJOB *exam;
-
-  gm_FindChar(e->ownerCh);
-  exam = he_FindEvent(2, 2, e->chr, 0, HE_MEISTER_PRUEFUNG_MSG);
-  if (exam != 0)
-    exam->stage = -1;
-  e->end = ai_Time_rec;
+/* 0x55cc10, the run handler of the master exam announcement, event 0x25 (its init he_RunDueNow), once due. Stage 0
+   opens the event box (he_ExamNoticeWindow; none: the event is freed); stage 1 waits for the answer: yes
+   (d2_ClickId 0) selects the study in the panel (he_ExamNoticeClick), yes and no (1) close the box and free the
+   event. Stages -2 / -1 close and free.
+   The port's: a shared question (he.h HE_QUESTION_ASKING). Its window and click are he_ExamNoticeWindow and
+   he_ExamNoticeClick, the click's answer the command event_answer; this handler runs in the events' region on
+   every machine: the record asks while it holds (he_ExamNoticeHolds), any answer or any other stage frees it. The
+   passed exam ended it from its own record (he_AllocMasterExamPass) */
+void he_RunMasterExamNotice(AIJOB *ev) {
+  if (ev->stage == HE_QUESTION_ASKING && he_ExamNoticeHolds(ev)) {
+    ev->end = ai_Time_rec;
+    return;
+  }
+  he_FreeEvent(ev);
 }
+/* 0x55ce00, the allocation handler of the passed master exam event 0x26: the event 0x25 record of the same character
+   is ended (stage -1), the due clock is now. The port's: this record is one machine's and the announcement 0x25 a
+   shared question, which ends itself once the exam is passed (he_RunMasterExamNotice) */
+
+void he_AllocMasterExamPass(AIJOB *e) { e->end = ai_Time_rec; }
 /* 0x55ce60, the run handler of the passed master exam, event 0x26 (AIJOB.examPass*), on the player's own machine
    (ai_PlayerId is AIJOB.chr) while a game runs and once started; the first run notes the character's job and
    newJob = job - 1. Stage 0 opens the event box "Berufe\Meisterpruefung_BESTANDEN" (none: the event is freed),
@@ -8565,6 +8571,9 @@ void he_RunTitleDue(AIJOB *ev) {
   AIMSG m;
   AITIME due;
 
+  /* the port's: a human who left the game gets no more of his own events (he.c he_MakeHumanEvents) */
+  if (ev->stage == 0 && ai_HumanLeft(&ai_Chars[ev->chr]))
+    ev->stage = -1;
   switch (ev->stage) {
   case 0:
     if ((ai_Chars[ev->chr].flags1c8 & AI_CHF_TITLE_TOLD) != 0) {
@@ -8580,7 +8589,8 @@ void he_RunTitleDue(AIJOB *ev) {
       m.arg[2] = 2;
       m.arg[0] = m.to = ai_Chars[ev->chr].netId;
       cm_SendLongMessage(&m);
-      /* the port's: by a message, as the event runs on one machine only; its own |= left the others behind */
+      /* the port's: by a message, which the events' region applies in place; the original's |= on its one machine
+         left the others behind */
       cm_SendSetField(ai_Chars[ev->chr].netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_TITLE_TOLD, 0);
       ev->end = ai_Time_rec;
       gm_AddTime(&ev->end, 4, 0, 0);
@@ -9013,8 +9023,10 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG, he_AllocDueIsStart, he_RunMasterExam) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG_MSG, he_RunDueNow, he_RunMasterExamNotice) != 0)
+  if (he_SetEventHandlers(HE_MEISTER_PRUEFUNG_MSG, he_AllocExamNotice, he_RunMasterExamNotice) != 0)
     return 1;
+  he_SetQuestionWindow(HE_MEISTER_PRUEFUNG_MSG, he_ExamNoticeWindow);
+  he_SetQuestionClick(HE_MEISTER_PRUEFUNG_MSG, he_ExamNoticeClick);
   if (he_SetEventHandlers(HE_MEISTER_BESTANDEN, he_AllocMasterExamPass, he_RunMasterExamPassed) !=
       0)
     return 1;

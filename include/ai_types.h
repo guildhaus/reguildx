@@ -1185,6 +1185,8 @@ typedef struct
             int partner2; /* 0xb0, of a pair event the second partner's netId */
             int id2; /* 0xb0, a second id: a building (kind 100) or a character (kind 0x89) as
                         sv_SpeakPicked looks them up */
+            int examNoticeJob; /* 0xb0, the port's: of the master exam announcement 0x25 its character's job when
+                                  asked (he_RunMasterExamNotice) */
           };
           int id3; /* 0xb4, a third word: of the blackmail event (he_AllocBlackmail) its variant 0 / 1 / 2 */
           int unkb8; /* 0xb8, a job-kind specific payload word: of a harvest job (0x28) the
@@ -1753,8 +1755,8 @@ typedef struct
                         news box's jump target's second word */
       unsigned short geselleNewsId; /* 0xb8, the text id of the news */
       char gesellePadba[2];
-      int geselleSlot; /* 0xbc, the cm slot of the journeyman's creation (cm_SendHire); its value
-                      is the new character */
+      int geselleHired; /* 0xbc, the port's: the netId of the journeyman its hire made (cm_SendHire, in place),
+                           -1 none; the original kept the hire's cm slot, which differs between machines */
     };
     struct { /* of the master exam payment event (he_RunInvestmentOffer) */
       char examPayPadac[0x4];

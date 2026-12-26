@@ -1462,6 +1462,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   ls_ReadGameState(h);
   /* after the streams: the records' alloc handlers run in the events' region */
   he_RemakeLoadedTownSims();
+  he_MakeLoadedHumanEvents();
   vfs_fclose(h);
   sv_RefreshBanners();
   init_PrepareTownScene();
@@ -2608,7 +2609,9 @@ int ls_FixupAfterLoad(void) {
         j->kind == HE_MESSAGEBOX || j->kind == HE_MEISTER_PRUEFUNG_MSG || j->kind == HE_PRODUKTION_FERTIG_MSG || j->kind == HE_NEUE_VORKOMMEN_SUCHEN_MSG ||
         j->kind == HE_MEISTER_BESTANDEN || (j->opts & 8) != 0) {
       v = j->stage;
-      if (v != 0) {
+      /* the port's: a shared kind's record is no window's: its run is the events' region's, its question's window
+         opens per frame (he.c he_RunQuestionWindow) */
+      if (v != 0 && !he_KindShared(j->kind)) {
         j->stage = 0;
         ai_GameState = 2;
         if (j->kind == HE_MESSAGEBOX)

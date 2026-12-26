@@ -1272,13 +1272,35 @@ AIJOB *he_EventById(int id) {
 static const unsigned char he_TownSimKinds[] = {HE_SIM_UNFALL, HE_SIM_KRANKHEITEN, HE_SIM_WIRTSHAUS};
 static int he_TownSimsDropped;
 
-static int he_IsTownSim(int kind) {
+/* a human's own events: the original's machine made them for its own player alone (main.c main_EndRound's MAIN_NOTE,
+   flag 1; a random message's journeyman, the title period's announcement), so a network game's save holds its
+   player's only */
+static const unsigned char he_HumanKinds[] = {HE_TITEL_FRIST, HE_MEISTER_PRUEFUNG_MSG, HE_RANDOM_EVENT,
+                                              HE_RANDOM_GESELLE, HE_MISSION_SUPERVISOR};
+/* of those, the kinds whose record the port reads otherwise than the original wrote it: the announcement's asked job
+   (he_c.c he_RunMasterExamNotice), the journeyman's character in place of his hire's slot (he_person.c
+   he_AllocGeselle) */
+static const unsigned char he_RecastKinds[] = {HE_MEISTER_PRUEFUNG_MSG, HE_RANDOM_GESELLE};
+
+static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
   unsigned int k;
 
-  for (k = 0; k < sizeof(he_TownSimKinds); k++)
-    if (he_TownSimKinds[k] == kind)
+  for (k = 0; k < n; k++)
+    if (kinds[k] == kind)
       return 1;
   return 0;
+}
+
+#define HE_KIND_IN(kind, kinds) he_KindIn(kind, kinds, sizeof(kinds))
+
+/* an older save's record e of a shared kind that is no state every machine can keep: each machine's save held its own
+   copy under its own id. Single player's one machine held every human's, so it keeps those it reads as written */
+static int he_LoadedCopyDropped(const AIJOB *e) {
+  if ((e->opts & HE_COPY_MARKS) == 0)
+    return 0;
+  if (HE_KIND_IN(e->kind, he_TownSimKinds))
+    return 1;
+  return HE_KIND_IN(e->kind, he_HumanKinds) && (!GAME_SOLO() || HE_KIND_IN(e->kind, he_RecastKinds));
 }
 
 void he_ShareLoadedEvents(void) {
@@ -1289,10 +1311,10 @@ void he_ShareLoadedEvents(void) {
     e = &he_Evts[i];
     if (e->kind == 0 || !he_KindShared(e->kind))
       continue;
-    /* each machine's save held its own copy under its own id: no two machines could keep alike ones */
-    if (he_IsTownSim(e->kind) && (e->opts & HE_COPY_MARKS) != 0) {
+    if (he_LoadedCopyDropped(e)) {
+      if (HE_KIND_IN(e->kind, he_TownSimKinds))
+        he_TownSimsDropped = 1;
       he_FreeEvent(e);
-      he_TownSimsDropped = 1;
       continue;
     }
     e->opts &= ~HE_COPY_MARKS;
@@ -1327,6 +1349,61 @@ void he_RemakeLoadedTownSims(void) {
     return;
   he_TownSimsDropped = 0;
   he_MakeTownSims();
+}
+
+/* the random messages a human gets at most each day (the original's ai_PostRandomMessages(3, ...)) */
+#define HE_RANDOM_MESSAGES_MAX 3
+
+/* a human whose own events run: one who left the game gets none, as his machine took its records with it */
+static int he_HumanPlays(const AICHAR *h) {
+  return h->id != 0xffff && AICHAR_IS_HUMAN(h->kind) && !ai_HumanLeft(h);
+}
+
+/* the human h's own record of the kind, made from its message, which a shared kind's region applies in place */
+static void he_SendHumanEvent(const AICHAR *h, int kind, int from) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = (unsigned char)kind;
+  msg.to = h->netId;
+  msg.fromId = from;
+  msg.time = ai_Time_rec;
+  cm_SendLongMessage(&msg);
+}
+
+/* in the events' region: the title period's check 0x7c and, while the missions run (not the single mission of the
+   mode 5, which the game's start makes), the mission check 0x4c, for every human still playing who has none */
+static void he_MakeHumanChecks(void) {
+  AICHAR *h;
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    h = &ai_Chars[i];
+    if (!he_HumanPlays(h))
+      continue;
+    if (he_FindEvent(2, 0, HE_TITEL_FRIST, 2, h->id) == 0)
+      he_SendHumanEvent(h, HE_TITEL_FRIST, -1);
+    if (ai_MissionMode != 5 && ai_MissionMode > -1 && he_FindEvent(2, 0, HE_MISSION_SUPERVISOR, 2, h->id) == 0)
+      he_SendHumanEvent(h, HE_MISSION_SUPERVISOR, h->netId);
+  }
+}
+
+void he_MakeHumanEvents(void) {
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+  int i;
+
+  he_MakeHumanChecks();
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    if (he_HumanPlays(&ai_Chars[i]))
+      ai_PostRandomMessages(HE_RANDOM_MESSAGES_MAX, ai_Chars[i].netId);
+  ai_SharedEnd(region);
+}
+
+void he_MakeLoadedHumanEvents(void) {
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+
+  he_MakeHumanChecks();
+  ai_SharedEnd(region);
 }
 
 /* the due record of a shared kind with the lowest id above `after` and below `below`, 0 none */
@@ -1398,6 +1475,7 @@ void he_RunEvents(void) {
 /* ---- the questions (he.h HE_QUESTION_ASKING) ------------------------------------------------------------------ */
 
 static HEWINDOW he_QuestionWindows[HE_KINDS];
+static HECLICK he_QuestionClicks[HE_KINDS];
 /* the questions this machine's player answered whose command has not arrived yet: their windows stay shut. A ring
    of event ids + 1 (0 empty; the ids only grow), as many as the bar's slots */
 #define HE_ANSWERS_SENT 16
@@ -1407,6 +1485,11 @@ static int he_AnswersSentNext;
 void he_SetQuestionWindow(int kind, HEWINDOW open) {
   if (kind >= 0 && kind < HE_KINDS)
     he_QuestionWindows[kind] = open;
+}
+
+void he_SetQuestionClick(int kind, HECLICK click) {
+  if (kind >= 0 && kind < HE_KINDS)
+    he_QuestionClicks[kind] = click;
 }
 
 void he_AskQuestion(AIJOB *ev, int hours) {
@@ -1454,7 +1537,8 @@ AIJOB *he_QuestionFor(int chr, int kind) {
    player, its click the answer. The record's stage, end and fate are the events' region's (he_RunEvents) */
 static void he_RunQuestionWindow(AIJOB *ev) {
   HEWINDOW open = he_QuestionWindows[(unsigned char)ev->kind];
-  int asks;
+  HECLICK click;
+  int asks, answer;
 
   if (open == 0)
     return;
@@ -1471,9 +1555,11 @@ static void he_RunQuestionWindow(AIJOB *ev) {
   }
   if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
     return;
-  he_AnswerQuestion(ev, d2_ClickId == D2CLICK_TEXT ? HE_ANSWER_YES
-                        : d2_ClickId == 1          ? HE_ANSWER_NO
-                                                   : HE_ANSWER_DISMISS);
+  answer = d2_ClickId == D2CLICK_TEXT ? HE_ANSWER_YES : d2_ClickId == 1 ? HE_ANSWER_NO : HE_ANSWER_DISMISS;
+  click = he_QuestionClicks[(unsigned char)ev->kind];
+  if (click != 0)
+    click(ev, answer);
+  he_AnswerQuestion(ev, answer);
 }
 
 /* 0x53edf0, runs the run handler of the quick list records (0x74db40). The port's: a shared kind's record only its

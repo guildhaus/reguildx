@@ -474,6 +474,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "game_c", .module = gameC(b, zio_target, optimize, tl_macros) },
             .{ .name = "dmath", .module = dmathModule(b, zio_target, optimize) },
+            .{ .name = "aishared", .module = aisharedModule(b, zio_target, optimize) },
         },
     });
     sim_mod.addIncludePath(b.path("include"));
@@ -548,8 +549,14 @@ fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.Res
         .imports = &.{
             .{ .name = "game_c", .module = gameC(b, t, optimize, macros) },
             .{ .name = "dmath", .module = dmathModule(b, t, optimize) },
+            .{ .name = "aishared", .module = aisharedModule(b, t, optimize) },
         },
     }) });
+}
+
+/// The shared AI's rules (src/zig/aishared.zig), for t: the sim checks its question kinds against the shared kinds.
+fn aisharedModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    return b.createModule(.{ .root_source_file = b.path("src/zig/aishared.zig"), .target = t, .optimize = optimize });
 }
 
 /// The deterministic math (src/zig/dmath/dmath.zig), for t.

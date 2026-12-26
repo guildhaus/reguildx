@@ -3662,12 +3662,10 @@ void main_EndRound(void) {
     MAIN_NOTE(msg, 0x85);
     cm_SendLongMessage(&msg);
   }
-  if (he_FindEvent(1, 0, 0x7c) == 0) {
-    AIMSG msg;
-
-    MAIN_NOTE(msg, 0x7c);
-    cm_SendLongMessage(&msg);
-  }
+  /* the port's: each human's title period's check, mission check and random messages, made in place on every
+     machine; the original posted them to its own player (MAIN_NOTE), the random messages after the round's page and
+     the mission check after END_ROUND, outside the message order */
+  he_MakeHumanEvents();
   if (he_FindEvent(1, 0, 0x93) == 0) {
     AIMSG msg;
 
@@ -3742,7 +3740,6 @@ void main_EndRound(void) {
   }
   cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
                             -he_SumApEventCosts(ai_PlayerId));
-  ai_PostRandomMessages(3, ai_Chars[ai_PlayerId].netId);
   cm_SendExSysMessage(CMSYS_END_ROUND, 0);
   if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
@@ -3760,20 +3757,6 @@ void main_EndRound(void) {
   }
   if (sv_PanelForm != -1)
     d2_SetViewEnabled(sv_PanelForm, 1);
-  if (ai_MissionMode != 5 && ai_MissionMode > -1 &&
-      he_FindEvent(2, 0, 0x4c, 2, ai_PlayerId) == 0) {
-    AIMSG msg;
-
-    memset(&msg, 0, sizeof(msg));
-    msg.type = 0x4c;
-    msg.to = ai_Chars[ai_PlayerId].netId;
-    msg.fromId = msg.to;
-    msg.nIds = 0;
-    msg.reserved14 = 0;
-    msg.time = ai_Time_rec;
-    msg.flags = 1;
-    cm_SendLongMessage(&msg);
-  }
   if ((ai_GameFlags & GAME_SINGLE) != 0) {
     b = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
     obj = gm_Query(b->objList, 1, 4, 0x1d);

@@ -2062,11 +2062,14 @@ void he_AllocMissionCheck(AIJOB *ev) {
    (ai_MissionMode negative) it frees the event; it finds the running mission (ai_Missions) of its character, none:
    due in 30 minutes; by its stage (-2 / -1 free) 0 checks the mission before 22 h (ai_IsMissionFulfilled: fulfilled,
    stage 1), 1 tells its owner with the system message 8 (before 22 h, outside a network mission: stage 2), 2 waits
-   for that message's slot (1: stage 0, due in a day; else back to stage 1) */
+   for that message's slot (1: stage 0, due in a day; else back to stage 1).
+   The port's: a shared kind, one per human (he.c he_MakeHumanEvents), run in the events' region on every machine,
+   where a system message has no place: stage 1 makes its owner the mission partner in place, as the message's
+   arrival did (cm.c CMSYS_MISSION_PARTNER: taken while there is none and the owner lives, else refused), and goes on
+   as the answer; stage 2 is an older save's record that sent the message */
 void he_RunMissionCheck(AIJOB *e) {
-  AIJOB *m = e;
-  int msg[CMSYS_ARGS];
-  int i, h;
+  int i;
+  int owner;
 
   if (ai_MissionMode <= -1) {
     he_FreeEvent(e);
@@ -2095,22 +2098,25 @@ void he_RunMissionCheck(AIJOB *e) {
     break;
   case 1:
     gm_AddTime(&e->end, 0, 1, 0);
+    owner = ai_Missions[i].owner;
     if (ai_Missions[i].fulfilled == 1 && ai_Time_rec.hour < 0x16 &&
         ai_MissionPartner == -1) {
-      msg[0] = ai_Missions[i].owner;
-      m->missionCheckSlot = cm_SendExSysMessage(CMSYS_MISSION_PARTNER, msg);
-      e->stage = 2;
+      if (gm_FindChar(owner) != 0) {
+        ai_MissionPartner = owner;
+        e->stage = 0;
+        gm_AddTime(&e->end, 0x18, 0, 0);
+        return;
+      }
+      e->stage = 1;
+      gm_AddTime(&e->end, 0, 0x1e, 0);
       return;
     }
     gm_AddTime(&e->end, 1, 0, 0);
     e->stage = 1;
     break;
   case 2:
-    h = cm_GetSlotState(m->missionCheckSlot);
     gm_AddTime(&e->end, 0, 1, 0);
-    if (h == CM_SLOT_PENDING)
-      return;
-    if (h == CM_SLOT_DONE) {
+    if (ai_MissionPartner == ai_Missions[i].owner) {
       e->stage = 0;
       gm_AddTime(&e->end, 0x18, 0, 0);
       return;

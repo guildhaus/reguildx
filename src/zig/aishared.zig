@@ -54,6 +54,12 @@ pub const shared_kinds = [_]u8{
     0x68, // HE_SIM_WIRTSHAUS, the town's inn simulation (he_person.c he_RunInnSim)
     0x71, // HE_DIE_PLAYER, a worker's death by accident or illness (he_c.c he_RunDiePlayer)
     0x72, // HE_KILL_PLAYER, a character's death (he_c.c he_RunKillPlayer)
+    // a human's own events, one per human (he.c he_MakeHumanEvents)
+    0x7c, // HE_TITEL_FRIST, the title period's check (he_c.c he_RunTitleDue)
+    0x25, // HE_MEISTER_PRUEFUNG_MSG, the master exam's announcement, a question (he_c.c he_RunMasterExamNotice)
+    0x42, // HE_RANDOM_EVENT, a random message of the day (he_person.c he_RunRandomMessage)
+    0x4a, // HE_RANDOM_GESELLE, a random journeyman a random message sends (he_person.c he_RunGeselle)
+    0x4c, // HE_MISSION_SUPERVISOR, the mission check (he_b.c he_RunMissionCheck)
 };
 
 const shared_table: [256]bool = blk: {
@@ -221,9 +227,11 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x80));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x81));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x66));
-        // the kidnap, the message box
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x42));
+        // the kidnap, the message box, a tip
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3c));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place

@@ -110,6 +110,9 @@ year 1 09:15 INSULT 1 expect issued
 year 1 09:32 OFFICE 1 expect applied
 year 1 09:50 APPLYOFFICE 0 expect issued
 year 1 09:55 APPLYOFFICE 0 expect skipped
+year 2 13:30 ANSWER 37 0 expect applied
+year 2 13:30 ANSWER 37 1 expect refused Stale
+year 2 13:32 ANSWER 37 0 expect skipped
 year 2 14:46 STOCK 14.2 100 expect refused NotOwner
 year 2 14:52 STOCK 14.0 100 expect refused NotOwner
 year 2 15:12 CELLAR 4.0 100 expect refused NotCellar

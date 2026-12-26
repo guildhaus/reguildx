@@ -1,8 +1,10 @@
-/* rmsg.c -- The AI's message callbacks. */
+/* rmsg.c -- The AI's message callbacks. The port's: they run in a random message's event 0x42, a shared kind, in the
+   events' region on every machine alike (docs/lockstep.md, the shared events): their draws are its stream's, their
+   changes apply in place and their news are notices (he_Notice, he_NoticeQuickjump), where the original's ran on
+   their human's machine and sent them */
 #include <string.h>
 #include <windows.h>
 #include "rmsg.h"
-#include "netrec.h"
 #include "ahm.h"
 #include "amt.h"
 #include "anm.h"
@@ -41,7 +43,7 @@ int ai_MsgRewardPct1to3(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf,
+  he_Notice(c->netId, c->netId, buf,
               strlen(buf) > 0x100 ? 0x100 < strlen(buf) : 0, 0x603, 0);
   return 0;
 }
@@ -62,7 +64,7 @@ int ai_MsgRewardPct2to4(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6660, message 2: c gets 2..5 % of the worth of the first character (kind 3 / 4) that applied for an
@@ -110,7 +112,7 @@ found:
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, c->id,
              r[i].kind + TXT_AEMTER_MAENNLICH, v);
   cm_SendMoveGoodsUnchecked(m->id, p->netId, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6830, message: c pays 1..3 % of 0x50a640 (not for officeKind 0x0e) */
@@ -130,7 +132,7 @@ int ai_MsgPayPct1to3(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6920, message: c pays 1..4 % (not if 0x504ad0 of jobId is 7) */
@@ -150,7 +152,7 @@ int ai_MsgPayPct1to4(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6a20, message 5: 2..5 %, with a number 3..8 in the text */
@@ -169,7 +171,7 @@ int ai_MsgRewardPct2to5(G14MSG *m) {
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, util_Random(6) + 3,
              v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6b10, message 6 and 8: 1..3 %, the same body as message 0 (the two table entries share it) */
@@ -187,7 +189,7 @@ int ai_MsgRewardPct1to3Type68(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6bf0, message: one of up to 12 buildings of the 0x501190(1, 5, 0x16) list is chosen (0x501190(1, 1, id)),
@@ -214,7 +216,7 @@ int ai_MsgPayForBuilding(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6d30, message: c pays 2..4 % */
@@ -232,7 +234,7 @@ int ai_MsgPayPct2to4(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6e10, message 10: c pays (1..2) * 1.25 % */
@@ -250,7 +252,7 @@ int ai_MsgPayPct125(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.0125);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b6ef0, message 11: c pays (2..4) / 120 */
@@ -268,7 +270,7 @@ int ai_MsgPayPctOver120(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.008333333333333333);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 
@@ -294,7 +296,7 @@ int ai_MsgPayPct1to3Type0c(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b70f0, does nothing. static: the exe keeps this `ret` beside the identical d3io_NoopCallback (0x44ee40); LINK 6
@@ -318,7 +320,7 @@ int ai_MsgPayPct2to4Type0d(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b7200, message 0x0e: c pays 1..2 % of its worth (0x50a640), skipped with item 0x290 and when the amount is above the worth */
@@ -340,7 +342,7 @@ int ai_MsgPayPct1to2Type0e(G14MSG *m) {
     return 0;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b7310, message 0x0f: c pays 1..4 % of its worth (0x50a640), skipped with item 0x290 and for title group 7 (gm_TitleGroup of jobId) */
@@ -362,7 +364,7 @@ int ai_MsgPayPct1to4Type0f(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b7430, message 0x10: c pays 1..4 % of its worth (0x50a640) when it holds an office (officeKind or secondOffice), skipped with item 0x290 */
@@ -384,7 +386,7 @@ int ai_MsgPayPct1to4OfficeType10(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b7550, message 0x11: c pays 1..3 % of its worth (0x50a640), with the building ai_PickActionBuilding finds (kind
@@ -414,7 +416,7 @@ int ai_MsgPayPct1to3BuildingType11(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, r, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b76b0, message: v = 1..2 % of 0x50a640 (not with item 0x290; types 0x12 and 0x13) */
@@ -434,7 +436,7 @@ int ai_MsgPayPct1to2Type1213(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b77b0, message 0x14: c pays v = 1..3 % of its worth (0x50a640), a number 2..16 in the text,
@@ -456,7 +458,7 @@ int ai_MsgPayPct1to3Count2to16Type14(G14MSG *m) {
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
              util_Random(0xf) + 2, v);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b78c0, message 0x15: c befriends a random character (ai_FindPartnersRandomWalk, filter bits 0x600c00,
@@ -479,7 +481,7 @@ int ai_MsgPartnerRelation4to10Type15(G14MSG *m) {
   n = util_Random(4) * 2 + 4;
   cm_SendRelations(c->netId, p->netId, n, 1);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, p->id);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b79c0, message 0x16: as 0x4b78c0 but only for a partner whose liking of c is 33..100; the relation rises
@@ -501,7 +503,7 @@ int ai_MsgPartnerRelation6to14Type16(G14MSG *m) {
   n = util_Random(5) * 2 + 6;
   cm_SendRelations(c->netId, p->netId, n, 1);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, p->id);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b7ac0, message 0x17: as 0x4b79c0 (liking 33..100) but the partner must be male, and the relation rises
@@ -523,7 +525,7 @@ int ai_MsgPartnerRelation6to18Type17(G14MSG *m) {
   n = util_Random(7) * 2 + 6;
   cm_SendRelations(c->netId, p->netId, n, 1);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, p->id);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b7bc0, message 0x18: the holders of up to 16 buildings of the gm_BuildQuery(1, 5, 7) list (each once) get a
@@ -565,7 +567,7 @@ int ai_MsgBuildingOwnerRelationsType18(G14MSG *m) {
   k = util_Random(4) + 2.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
   return 0;
 }
@@ -603,7 +605,7 @@ int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
     else
       return 0x400;
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, s + TXT_GILDENNAMEN, v);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     return 0;
   }
   return 0x400;
@@ -630,7 +632,7 @@ int ai_MsgPartnerRelationMinus6to14Type1a(G14MSG *m) {
   cm_SendRelations(c->netId, p->netId, -n, 1);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, p->id,
              p->id);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b8060, message 0x1b: as 0x4b78c0 but c's relation to the random partner (liking 0..100) falls by 10..38;
@@ -656,7 +658,7 @@ int ai_MsgPartnerRelationMinus10to38Type1b(G14MSG *m) {
   n = util_Random(15) * 2 + 10;
   cm_SendRelations(c->netId, p->netId, -n, 1);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b81a0, message 0x1c: as 0x4b78c0, negative (0..100, -4..-18; not with item 0x290) */
@@ -679,7 +681,7 @@ int ai_MsgPartnerRelationMinus4to18Type1c(G14MSG *m) {
   n = util_Random(8) * 2 + 4;
   cm_SendRelations(c->netId, p->netId, -n, 1);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, p->id);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b82c0, message 0x1d: one of c's buildings (0x501190(1, 3, id), up to 8 of kind 1 / 2) and one of up to 6 characters
@@ -721,7 +723,7 @@ int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
   if (util_Random(2)) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b,
                (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     x = (int)(p->f01c * 0.3);
     y = (int)(p->f01c * 0.1);
     gm_AddHealth(p->id, -(util_Random(x) + y));
@@ -772,7 +774,7 @@ int ai_MsgWorkerKilledType1e(G14MSG *m) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b,
                (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id,
                p->id);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     gm_AddHealth(p->id, (int)-(p->f01c + 1.0f));
   }
   return 0;
@@ -811,7 +813,7 @@ int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
     return 0x400;
   if (util_Random(2)) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     x = (int)(c->f01c * 0.25);
     y = (int)(c->f01c * 0.05);
     gm_AddHealth(c->id, -(util_Random(x) + y));
@@ -834,7 +836,7 @@ int ai_MsgLoseMoney2to4Type20(G14MSG *m) {
   if (c->money < s)
     return 0x400;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, s);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   gm_SendMoneyDelta(c->netId, -s);
   return 0;
 }
@@ -851,7 +853,7 @@ int ai_MsgGainMoney3to5Type21(G14MSG *m) {
   s = util_Random(3) + 3;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
              gm_PlayerFactor(1, ai_OwnPlayer), s);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   gm_SendMoneyDelta(c->netId, s);
   return 0;
 }
@@ -907,13 +909,14 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
   else
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4b8c80, message 0x23: as 0x4b8a10, but the chosen job is sent with the time as its end (he_SendDueNow; the
    original stamped the record first, 0x52), 0x4c5010 / 0x4c4c60 are told, and the text gets the value s of the cart
-   and its 0x4ffe90 (2, 5, 6) goods (0x5087f0). It runs in a random event of flag 1, on its character's machine
-   only, while the transport job is on every machine */
+   and its 0x4ffe90 (2, 5, 6) goods (0x5087f0). The original ran it on its character's machine only, while the
+   transport job is on every machine; the port's region sends the job's post from its character's home (cm.c
+   cm_SendEventFromHome) */
 
 int ai_MsgJobTime(G14MSG *m) {
   AICHAR *c;
@@ -965,7 +968,7 @@ int ai_MsgJobTime(G14MSG *m) {
     else
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                  ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name, s);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
 }
@@ -1015,7 +1018,7 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name,
                ai_PlayerSlotsArr[u->playerSlot].name);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   return 0;
 }
 /* 0x4b9180, message 0x25: c pays 1..2 % of its worth (0x50a640); then as 0x24 (0x4b8f70), but the text names the
@@ -1069,7 +1072,7 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
     else
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                  ai_PlayerSlotsArr[u->playerSlot].name, v);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
 }
@@ -1116,7 +1119,7 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
   gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, w, u, s);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
 }
@@ -1159,7 +1162,7 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
   gm_FindById(&u, 0, 0, j->transportGoal);
   if (w != 0 && u != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, w, u, s);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
 }
@@ -1217,7 +1220,7 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
       txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                  ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name, &t,
                  ai_PlayerSlotsArr[u->playerSlot].name);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   }
   return 0;
 }
@@ -1267,7 +1270,7 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                ai_PlayerSlotsArr[0].name, ai_PlayerSlotsArr[u->playerSlot].name, s,
                ai_PlayerSlotsArr[u->playerSlot].name);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x5ef, 0);
   return 0;
 }
 /* 0x4b9cd0, message 0x2b: one worker p (kind 0, title set) of one of c's category-1 buildings b is picked, and
@@ -1313,7 +1316,7 @@ int ai_MsgWorkerStop(G14MSG *m) {
 
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                (p->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + (unsigned char)p->title, p->id, b);
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_ENTLASSEN;
     msg.flags = 1;
@@ -1360,7 +1363,7 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
   t = (p->sex ? 0x230 : 0x20d) + (unsigned char)p->title;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, t, p->id, p->id,
              t);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4ba0c0, message 0x2e: frees the main object of one of c's class-1 / 2 buildings. One of those buildings is
@@ -1410,7 +1413,8 @@ int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
     msg.fromId = b->id;
     msg.flags = 1;
     msg.freeBuilding.bld = msg.fromId;
-    msg.to = ai_Chars[ai_PlayerId].netId;
+    /* the port's: its human, whose machine alone ran the original's message, to its local player */
+    msg.to = c->netId;
     msg.time = ai_Time_rec;
     /* the text id at 0x64 is the message's 16-bit news text field (freeBuilding.textId) */
     msg.freeBuilding.textId = m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS;
@@ -1457,7 +1461,7 @@ int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
     return 0x400;
   cm_SendAddSkill(p->netId, 1, (signed char)min(s, util_Random(10) + 5));
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, TXT_TALENTE + 1, p->id, b);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4ba470, message 0x30: as 0x2f (0x4ba2d0), the worker loses 5..14 of skill 0x81 (skipped with item 0x290) */
@@ -1497,7 +1501,7 @@ int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
   cm_SendAddSkill(p->netId, 1, -(signed char)min(s, util_Random(10) + 5));
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, b, p->id,
              TXT_TALENTE + 1);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4ba630, message 0x31: one of c's buildings of kind 1 / 2 gets item 0x134 / 0x135 (cm_SendExSellObject); the text
@@ -1559,8 +1563,7 @@ int ai_MsgBuildingGetsItemType31(G14MSG *m) {
     return 0x400;
   cm_SendExSellObject(b->id, -1, util_Random(2) + 0x134, 1, ai_OwnPlayer, 0);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id);
-  he_MessageBoxQuickjump(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603,
-                         b->id, -1, 0, 0);
+  he_NoticeQuickjump(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, b->id, -1, 0, 0);
   return 0;
 }
 /* 0x4ba840, takes a share f of the goods (0x4ffe90 (1, 5) list, more than 1 each) of the object (2, 6, 0, 0x2a) of
@@ -1621,7 +1624,7 @@ int ai_MsgTakeBuildingGoodsPct13to25Type32(G14MSG *m) {
       (b = gm_BuildQuery(1, 1, id)) != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b,
                (int)(f * 100.0f));
-    he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+    he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
     return 0;
   }
   return 0x400;
@@ -1643,8 +1646,7 @@ int ai_MsgTakeBuildingGoodsPct5to19Type33(G14MSG *m) {
       (b = gm_BuildQuery(1, 1, id)) != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, b,
                (int)(f * 100.0f));
-    he_MessageBoxQuickjump(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603,
-                           b->id, -1, 0, 0);
+    he_NoticeQuickjump(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, b->id, -1, 0, 0);
     return 0;
   }
   return 0x400;
@@ -1666,8 +1668,7 @@ int ai_MsgTakeBuildingGoodsPct5to24Type34(G14MSG *m) {
       (b = gm_BuildQuery(1, 1, id)) != 0) {
     txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
                (int)(f * 100.0f), b);
-    he_MessageBoxQuickjump(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603,
-                           b->id, -1, 0, 0);
+    he_NoticeQuickjump(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, b->id, -1, 0, 0);
     return 0;
   }
   return 0x400;
@@ -1701,7 +1702,7 @@ int ai_MsgLoseGood(G14MSG *m) {
   e = a[util_Random(n)];
   cm_SendExSellObject(-1, c->netId, e->id, 1, ai_OwnPlayer, 0);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, e->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bae20, message (if 0..255 is not above c's skill 0x82): c gets 1..3 % of 0x50a640 */
@@ -1720,7 +1721,7 @@ int ai_MsgRewardPct1to3Skill82Type39(G14MSG *m) {
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
   return 0;
 }
@@ -1740,7 +1741,7 @@ int ai_MsgAddSkill8to24Type3a(G14MSG *m) {
     return 0x400;
   cm_SendAddSkill(c->netId, s, (signed char)min(d, util_Random(0x11) + 8));
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, s + TXT_TALENTE);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bb030, message: c loses 6..17 of one of the skills 0x80..0x84 (not with item 0x290) */
@@ -1761,7 +1762,7 @@ int ai_MsgLoseSkill6to17Type3b(G14MSG *m) {
     return 0x400;
   cm_SendAddSkill(c->netId, s, -(signed char)min(d, util_Random(0xc) + 6));
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, s + TXT_TALENTE);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bb150, message type 0x3c for an ailing character c (its ailment counters v02c not 0): c pays 1..4 % of 0x50a640 */
@@ -1780,7 +1781,7 @@ int ai_MsgPayPct1to4Type3c(G14MSG *m) {
   k = util_Random(4) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
   return 0;
 }
@@ -1803,7 +1804,7 @@ int ai_MsgSeasonAilingType3d(G14MSG *m) {
   gm_ClockToDate(&t, &d);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
              gm_Season(&d) + TXT_JAHRESZEITEN);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bb330, message 0x3e: c (not holding item 0x290) catches a minor disease (gm_CatchMinorDisease; nothing caught
@@ -1823,7 +1824,7 @@ int ai_MsgPayMinorDisease(G14MSG *m) {
   if (!gm_CatchMinorDisease(c))
     return 0x400;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
   return 0;
 }
@@ -1842,7 +1843,7 @@ int ai_MsgCatchUpperDisease(G14MSG *m) {
   if (!gm_CatchUpperDisease(c))
     return 0x400;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bb4f0, message 0x40: c cures one of the minor diseases 2..5; 0x400 when none is cured */
@@ -1857,7 +1858,7 @@ int ai_MsgCureMinorDisease(G14MSG *m) {
   if (!gm_CureMinorDisease(c))
     return 0x400;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bb590, message 0x41: c cures one of the upper diseases 5..8; 0x400 when none is cured */
@@ -1872,7 +1873,7 @@ int ai_MsgCureUpperDisease(G14MSG *m) {
   if (!gm_CureUpperDisease(c))
     return 0x400;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bb630, message 0x42 .. 0x44: the text only (the news of c), no effect */
@@ -1885,7 +1886,7 @@ int ai_MsgNewsOnly(G14MSG *m) {
   if (c == 0)
     return 1;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS);
-  he_ShowNews(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
+  he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
 /* 0x4bb6c0, runs the message m through ai_MsgCallbacks (from the 8th day on): -1 without m, 0x400 without its
@@ -1937,13 +1938,15 @@ unsigned int ai_RandomSeed = 0; /* 0x6f0730, random seed of the messages */
 unsigned int ai_NextRandom(unsigned int n);
 
 /* 0x4bb720, posts 0..n random messages for character id (AIMSG type 0x42, aiMsg.car = id and aiMsg.type = a random
-   message type 0 .. 0x44); returns the number; reseeds ai_RandomSeed with timeGetTime() */
+   message type 0 .. 0x44); returns the number; reseeds ai_RandomSeed with timeGetTime(). The port's: it runs in the
+   events' region on every machine (he.c he_MakeHumanEvents), so the number and the types are drawn from its stream
+   and the messages apply in place; ai_NextRandom, the original's generator here, reseeded from each machine's
+   clock, has no caller */
 int ai_PostRandomMessages(int n, int id) {
   int k, i;
   AIMSG msg;
 
-  k = ai_NextRandom(n + 1);
-  ai_RandomSeed = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
+  k = util_Random(n + 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_RANDOM_EVENT;
   msg.to = id;
@@ -1951,7 +1954,7 @@ int ai_PostRandomMessages(int n, int id) {
   msg.time = ai_Time_rec;
   msg.flags = 1;
   for (i = k; i > 0; i--) {
-    msg.aiMsg.type = ai_NextRandom(0x45);
+    msg.aiMsg.type = util_Random(0x45);
     msg.aiMsg.car = id;
     cm_SendLongMessage(&msg);
   }

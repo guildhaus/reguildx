@@ -249,7 +249,13 @@ Rules:
   stream unseeded.
 - A load takes the copy marks off the records of the shared event kinds (he.c `he_ShareLoadedEvents`). A town
   simulation's record that has them is a machine's own copy, which each machine's save held under its own id: the
-  load drops it and, after the streams, makes the town's one (`he_RemakeLoadedTownSims`, the shared events).
+  load drops it and, after the streams, makes the town's one (`he_RemakeLoadedTownSims`, the shared events). So it
+  does with a human's own event that has them (the shared events, a human's own events), each machine's save holding
+  its player's only; single player's one machine held every human's and keeps them, but for the master exam's
+  announcement 0x25 and the journeyman 0x4a, whose records the port reads otherwise. After the streams every human
+  still playing gets the checks he has none of (`he_MakeLoadedHumanEvents`).
+- A load runs the event bar's records' handlers once to show their windows again (ls.c `ls_FixupAfterLoad`), but a
+  shared kind's: its question's window opens per frame.
 - The save format version stays 0x1005a; the original reads up to the routes and ignores the blocks.
 - The upgrade effect's mark (flags13 0xa0 of an object) lives in f3init.c's table (`init_MarkUpgrade`) while the
   game runs. The save writes it into flags13 as the original did, and a load moves it back out.
@@ -371,8 +377,9 @@ records are one state on every machine:
 A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike (no
 `he_IsActive` gate, no local player, no per-frame run: flag 0x10, or flag 8 but for a question's window). The kinds:
 the delay 0x80 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
-(`he_RunConversion`, its turns of faith field deltas in place), the questions the feast invitation 0x36 and the
-protection money's question 0x63, the town's simulations and the deaths (below).
+(`he_RunConversion`, its turns of faith field deltas in place), the questions the feast invitation 0x36, the
+protection money's question 0x63 and the master exam's announcement 0x25, the town's simulations, the deaths and a
+human's own events (below).
 
 **The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
 (`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
@@ -392,6 +399,28 @@ machine's display. The death's funeral party is made in place and the record kee
 (f3gmt.c `gm_InheritEstate`, which reads the local player) and the kill after it go from the dead one's home, in the
 original's order, so the grave order reaches every machine before the kill.
 
+**A human's own events**: the title period's check 0x7c (he_c.c `he_RunTitleDue`), the mission check 0x4c (he_b.c
+`he_RunMissionCheck`), the random messages 0x42 (he_person.c `he_RunRandomMessage`, rmsg.c's callbacks) and the
+journeyman 0x4a one of them sends (`he_RunGeselle`), one set per human. main.c `main_EndRound` makes them in place on
+every machine at the weather's point for every human still playing (he.c `he_MakeHumanEvents`, in the events'
+region): the check of each kind he has none of (the mission check while missions run, not the single mission of the
+mode 5, whose check the game's start sends), and his random messages of the day, their number and types drawn from
+the events' stream. The original's round posted them to its own player (`MAIN_NOTE`, flag 1), the random messages,
+from a generator seeded by the machine's clock, after the round's page.
+- Where the original read its local player they read the record's human: the journeyman's news goes to the random
+  message's character (rmsg.c `ai_MsgFreeBuildingObjectType2e`).
+- Their changes apply in place: the random messages' money, relations, skills, health, goods and field deltas, the
+  journeyman's hire, whose character the record keeps (`geselleHired`, the original kept the hire's slot), and his
+  walk, the told mark of the title check. Their news are notices. What they make of another kind goes from its
+  character's home (a dismissal 0x31, a transport's post).
+- The mission check makes its owner the mission partner in place (`ai_MissionPartner`, the effect of the system
+  message `CMSYS_MISSION_PARTNER`, which has no place in a region). Missions run in single player only: a network
+  game's host sends the mode -1.
+- A human who left gets none any more: none is made for him, his title check and his random messages end unrun;
+  a journeyman runs on (his hire is made), the announcement ends (below).
+- The tips 0x84 and the tutorial's tour 0x85 and intro 0x87 stay one machine's presentation (`MAIN_NOTE`, flag 1):
+  their records are local in netsum, and every machine counts their messages' event ids.
+
 **The questions.** A question is a shared kind whose record asks its character, a human, in a window of the event
 bar (flag 8; he.h `HE_QUESTION_ASKING`):
 - The record waits in the stage `HE_QUESTION_ASKING` until its end (`he_AskQuestion`, at its creation for a human).
@@ -408,15 +437,21 @@ bar (flag 8; he.h `HE_QUESTION_ASKING`):
 - The run handler decides in the events' region: on the answer, on the time's end (the kind's own rule for no
   answer), or, for a computer asked, by its own rule from the events' stream. Its news are `he_Notice`'s, its
   changes in place.
-- A question kind: its line in `shared_kinds` and in world.zig `Question`, its window opener, and its run handler on
-  `HE_QUESTION_ASKING` and the answered stages.
+- A question kind: its line in `shared_kinds` and in world.zig `Question` (whose build fails on a kind that is not
+  shared), its window opener, what its click shows on the asking machine where it shows more than the answer
+  (`he_SetQuestionClick`), and its run handler on `HE_QUESTION_ASKING` and the answered stages.
 
 The feast invitation 0x36 (he_person.c `he_RunFeastInvitation`): a human guest answers within a day, a computer's
 master exam (`ai_MasterExamPassed`) decides two hours after the invitation, and so does it for a human who did not
 answer; a guest who declines or fails leaves the feast's guests in place (the salon's field delta, or the feast event's
 field on its every copy). The protection money's question 0x63 (`he_RunProtectionAsk`): the owner answers within three
 hours; the answer goes into the protection money event 0x62 in place on its every copy while that waits for it
-(stage 3, answer 2), and makes it due; without an answer the event reports none after its own three hours.
+(stage 3, answer 2), and makes it due; without an answer the event reports none after its own three hours. The
+master exam's announcement 0x25 (he_c.c `he_RunMasterExamNotice`), which the title check sends a human whose title
+period is served: it asks without an end, as the original's box waited for its click, and looks every minute whether
+it still holds (`he_ExamNoticeHolds`: its human still in the game, told, in the job he was asked in); a passed exam,
+which changes the job, ends it, where the original's passed exam 0x26, one machine's record, ended it from its alloc.
+Its yes selects the study in the asker's panel (`he_ExamNoticeClick`); any answer frees it.
 
 ## The AI: what runs where
 
@@ -546,7 +581,8 @@ others passive. Single player keeps flag 1.
 A connection that closes without its game's own `CMSYS_PLAYER_LEFT` gets one made by the session (session.zig
 `announceLeave`, arg 0 `CMSYS_PLAYER_LEFT_LOST`), relayed in its turn batch. The games take the character from
 `ai_HomeChars` and mark the index in `ai_HomesLeft`, so homes fall to a live machine. A question that asks the
-leaver waits out its time and takes its kind's rule for no answer (the shared events, the questions). A party whose
+leaver waits out its time and takes its kind's rule for no answer (the shared events, the questions). His own
+events stop (the shared events, a human's own events). A party whose
 human host left is not readied any more and ends by the master's message (cmscene.c `cm_EndsParty`); in a scene
 party the host answers for the leaver's character as for a computer's (cmscene.c `cm_HostAnswers`: his votes in a
 council session, for one). The leaver's character stays a human; a network save (the round's autosave, options.c
@@ -665,7 +701,8 @@ ATTACK, HAUNT): no player command. The scripted run reaches with them and the se
 0x3c, the attack 0x49 and the shared kinds' events 0x80 and 0x81. A haunting 0x88 (HAUNT) is a one-machine event:
 its run puts the haunter into its group on the running machine alone (he_grave.c he_RunHaunting), so his job, alike
 in netsum's total, differs; the scripted run has none. INVITE and PROTECT bring the questions 0x36 and 0x63 as a
-feast's and a robbers' camp's messages, and ANSWER clicks their window.
+feast's and a robbers' camp's messages, and ANSWER clicks their window; the scripted run's title period's check asks
+player 1 the master exam's announcement 0x25 on its third day, which ANSWER answers too.
 
 ## Checking a change
 

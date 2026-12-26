@@ -152,6 +152,7 @@ int he_RegisterEventTypeA2();
 #include "amt.h"
 #include "mission.h"
 #include "rmsg.h"
+#include "aishared.h" /* the port's: a human who left the game */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define util_RandomInt ((int (*)(unsigned short))util_Random)  /* 0x42ec00 as tr.c defines it (the headers declare it unsigned short): @original he_RunInnSim reads the full int result (util_Random(4) + 3, no 16-bit mask); every other caller of this unit reads 16 bits */
@@ -1590,7 +1591,8 @@ void he_AllocRandomMessage(AIJOB *e) {
    the event is cancelled (stage -2), then frees the event record */
 void he_RunRandomMessage(AIJOB *e) {
 
-  if (e->stage != -2)
+  /* the port's: a human who left the game gets no more of his own events (he.c he_MakeHumanEvents) */
+  if (e->stage != -2 && e->chr != AI_NO_CHAR && !ai_HumanLeft(&ai_Chars[e->chr]))
     ai_RunMessage(&e->msg);
   he_FreeEvent(e);
 }
@@ -2543,19 +2545,24 @@ void he_RunInsult(AIJOB *e) {
   }
 }
 /* 0x547ee0, the alloc handler of the "RndGeselle" (a random journeyman) event 0x4a (its run handler he_RunGeselle):
-   the building g->geselleBldId must exist (else the event is freed); g->geselleSlot is cm_SendHire's slot for the journeyman
-   of the building's kind record byte at +0x22f (0x24d bytes per kind, ai_BTypesPtr); the clock is six units ahead */
+   the building g->geselleBldId must exist (else the event is freed); the journeyman of the building's kind record
+   byte at +0x22f (0x24d bytes per kind, ai_BTypesPtr) is hired (cm_SendHire); the clock is six units ahead.
+   The port's: the hire applies in place in the events' region (a shared kind), so its character is known at once */
 
 void he_AllocGeselle(AIJOB *e) {
   AIJOB *g = e;
   AIBLD *b = 0;
   AIBTYPE *t;
+  AICHAR *c;
+  int slot;
 
   gm_FindById(&b, 0, 0, g->geselleBldId);
   if (b == 0)
     he_FreeEvent(e);
   t = &ai_BTypesPtr[b->type];
-  g->geselleSlot = cm_SendHire(b, AICHAR_WORKER, t->title, 0);
+  slot = cm_SendHire(b, AICHAR_WORKER, t->title, 0);
+  c = cm_GetSlotState(slot) == CM_SLOT_DONE ? (AICHAR *)cm_GetSlotValue(slot) : 0;
+  g->geselleHired = c != 0 ? (int)c->netId : -1;
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, 6, 0);
 }
@@ -2563,7 +2570,9 @@ void he_AllocGeselle(AIJOB *e) {
    pushes the end four units ahead, frees the event at stage -2 or when its building is gone; at stage 0, once the
    cm slot is answered, sends the new character it holds to the building ("RndGeselle"), shows the news newsId
    (the character, its title text 0x20d / 0x230 by sex + title, the building) to the receiver in a quick-jump
-   message box and frees the event; the receiver's record (chr) is looked up but never used */
+   message box and frees the event; the receiver's record (chr) is looked up but never used.
+   The port's: the journeyman is the hire's character (he_AllocGeselle); the walk applies in place in the events'
+   region and the news is a notice */
 
 void he_RunGeselle(AIJOB *e) {
   char text[0x200];
@@ -2578,16 +2587,15 @@ void he_RunGeselle(AIJOB *e) {
   gm_FindById(0, 0, &chr, e->geselleChrId);
   if (e->stage == -2 || bld == 0)
     he_FreeEvent(e);
-  if (e->stage == 0 && cm_GetSlotState(e->geselleSlot) != CM_SLOT_PENDING) {
-    c = (AICHAR *)cm_GetSlotValue(e->geselleSlot);
+  if (e->stage == 0) {
+    c = e->geselleHired != -1 ? gm_FindChar(e->geselleHired) : 0;
     if (c != 0) {
       title = (c->sex ? 0x230 : 0x20d) + (unsigned char)c->title;
       cm_SendChrGotoBuilding(c->netId, e->geselleBldId, e->geselleBldArg, 0, 0,
                              "RndGeselle");
       txt_Format(text, e->geselleNewsId, c->id, title, bld);
-      he_MessageBoxQuickjump(e->geselleChrId, e->geselleChrId, text, 0, 0x5ec,
-                             e->geselleBldId, e->geselleBldArg, 0,
-                             "_NACHRICHTEN_HS_00");
+      he_NoticeQuickjump(e->geselleChrId, e->geselleChrId, text, 0, 0x5ec, e->geselleBldId, e->geselleBldArg, 0,
+                         "_NACHRICHTEN_HS_00");
     }
     he_FreeEvent(e);
   }
