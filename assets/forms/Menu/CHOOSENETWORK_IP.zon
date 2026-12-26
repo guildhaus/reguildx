@@ -1,0 +1,13 @@
+// The direct-connect dialog: the original puts the address field at x 128, on the line of its label ("IP-Adresse
+// eingeben:", about 170 px wide from x 24), so the two overlap. The field moves under the label, where it also has
+// the window's width for a host and port.
+.{
+    .original = "4c422dc2405e9bea6c8c70cf893d62bfe3c749ac5cb34e1c1c94b7d5bc4ed043",
+    .windows = .{
+        .@"0" = .{
+            .items = .{
+                .@"0" = .{ .input = .{ .x = 24, .y = 108, .flags = 0x1, .w = 48, .h = 23 } },
+            },
+        },
+    },
+}
