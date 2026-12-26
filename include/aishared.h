@@ -60,6 +60,8 @@ int ai_IsHome(const struct AICHAR *c);
 struct AICHAR *ai_HomePlayer(const struct AICHAR *c);
 /* whether this machine runs the first index still playing: the home of what no character owns */
 int ai_IsFirstHome(void);
+/* the human character of the first index still playing (ai_HomePlayer's rule), for what no character owns */
+struct AICHAR *ai_FirstHomePlayer(void);
 
 /* each player index's human character (its netId, -1 unknown): the creation of the named character (cm.c, by its
    message's sender) or the save; and the indexes that left (CMSYS_PLAYER_LEFT's sender). ai_ResetHomes at a

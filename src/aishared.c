@@ -77,8 +77,7 @@ int ai_IsHome(const AICHAR *c) { return ai_HomeSlot(c) == ai_NetPlayer; }
 
 int ai_IsFirstHome(void) { return ai_LiveSlot(0, ai_Players(), ai_HomesLeft) == ai_NetPlayer; }
 
-AICHAR *ai_HomePlayer(const AICHAR *c) {
-  int slot = ai_HomeSlot(c);
+static AICHAR *ai_SlotPlayer(int slot) {
   AICHAR *p, *first = 0;
   int i;
 
@@ -96,6 +95,10 @@ AICHAR *ai_HomePlayer(const AICHAR *c) {
   }
   return first;
 }
+
+AICHAR *ai_HomePlayer(const AICHAR *c) { return ai_SlotPlayer(ai_HomeSlot(c)); }
+
+AICHAR *ai_FirstHomePlayer(void) { return ai_SlotPlayer(ai_LiveSlot(0, ai_Players(), ai_HomesLeft)); }
 
 /* ---- the parts and the shared region ------------------------------------------------------------------------ */
 

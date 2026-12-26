@@ -321,10 +321,13 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
      shared parts and its social actions), hashed by row */
   ns_Hex(r, "relations", ns_Fnv32(f3gmt_Relations_tbl[c - ai_Chars], sizeof(f3gmt_Relations_tbl[0])));
   ns_Hex(r, "relationMem", ns_Fnv32(ai_RelationMem_arr[c - ai_Chars], sizeof(ai_RelationMem_arr[0])));
-  /* local: the raw kind, the scene party */
+  /* the scene party it is in: written by messages (the ready, the end, the cutscene's end; cmscene.c); the pending
+     parties' run at the day end sets a player's own until its message puts it back (ai_RunPendingParties), while no
+     minute runs */
+  ns_Int(r, "partyId", c->partyId);
+  /* local: the raw kind */
   ns_Local(r, 1);
   ns_Uint(r, "ownKind", c->kind);
-  ns_Int(r, "partyId", c->partyId);
   /* the job state of a worker or master (the event it works in, the order flags, budget, product, target): alike
      everywhere in an owned business, whose masters run on every machine (ai.c ai_BuildingMastersShared); local
      elsewhere (an unowned building's, a human's own) */

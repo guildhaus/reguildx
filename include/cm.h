@@ -1279,6 +1279,8 @@ extern int cm_PartyTurn; /* 0x6f0d78 */
 void cm_ExecCutscene(G28REC *party); /* 0x4e4060, runs the scene party m */
 int cm_UpdateParties(
     void); /* 0x4e4060's caller: runs every done party within its hour (cm_ExecCutscene) */
+/* the port's: the parties' decisions before their time, in the minute step on every machine (cmscene.c) */
+void cm_DecideParties(void);
 int cm_IsPartyMember(
     int id,
     G28REC *

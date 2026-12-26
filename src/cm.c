@@ -3856,6 +3856,8 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
       he_RunEvents();
       he_UpdateCartSpeeds();
     }
+    /* the port's: the parties' adoption, ready and check (cmscene.c), which the original's owner made per frame */
+    cm_DecideParties();
     if (cm_RunRating) {
       ord_AdvanceRatingBase();
       if (ai_Time_rec.min % 6 == 0)

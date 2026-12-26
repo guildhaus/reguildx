@@ -162,7 +162,7 @@ own poll is marked (`netrec_FramePoll`) and does not count. The master's day ste
 Rules:
 - Shared code runs only at a message point: a message's handler, the minute step (cm.c `cm_ExTime`) or a tick's step.
 - Never poll for an answer inside the turns; draw frames (cm_Await*) or continue in stages when the answer arrives
-  (the `exSlot` pattern, cmscene.c `cm_UpdateParties`).
+  (the `exSlot` pattern).
 
 ## Single player: the in-process transport
 
@@ -397,8 +397,8 @@ hours; the answer goes into the protection money event 0x62 in place on its ever
 ## The AI: what runs where
 
 Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters
-(`ai_RunSharedMasters`), `he_RunEvents` (the shared events, then the others), the rating, `ai_UpdateNeeds`,
-`ai_UpdateCharacters`, then `he_PostErrands`.
+(`ai_RunSharedMasters`), `he_RunEvents` (the shared events, then the others), the parties' decisions
+(cmscene.c `cm_DecideParties`), the rating, `ai_UpdateNeeds`, `ai_UpdateCharacters`, then `he_PostErrands`.
 
 - **The character pass** (ai.c `ai_MasterUpdate`, kinds 2 to 5) runs in the `AI_PART_CHARS` region on every machine:
   the foreman hire, `ai_FindPartner`, `ai_FillNearRing`, `ai_ChooseAction` and `ai_ExecuteAction`. Events, deaths,
@@ -500,10 +500,10 @@ A connection that closes without its game's own `CMSYS_PLAYER_LEFT` gets one mad
 `announceLeave`, arg 0 `CMSYS_PLAYER_LEFT_LOST`), relayed in its turn batch. The games take the character from
 `ai_HomeChars` and mark the index in `ai_HomesLeft`, so homes fall to a live machine. A question that asks the
 leaver waits out its time and takes its kind's rule for no answer (the shared events, the questions). A party whose
-human host left ends by the master's message (cmscene.c `cm_EndsParty`); in a scene party the host answers for the
-leaver's character as for a computer's (cmscene.c `cm_HostAnswers`: his votes in a council session, for one). The
-leaver's character stays a human; a network save (the round's autosave, options.c `ai_SaveNetworkGame`) waits for
-the acks of the humans still in the game.
+human host left is not readied any more and ends by the master's message (cmscene.c `cm_EndsParty`); in a scene
+party the host answers for the leaver's character as for a computer's (cmscene.c `cm_HostAnswers`: his votes in a
+council session, for one). The leaver's character stays a human; a network save (the round's autosave, options.c
+`ai_SaveNetworkGame`) waits for the acks of the humans still in the game.
 
 ## Parties and fights
 
@@ -517,8 +517,24 @@ order: a new party takes its id from every machine's counter (`ai_NextPartyId`) 
 place never goes on the wire, and one from home (`cm_HomeBegin`) only goes on the wire, so no change applies twice;
 the region's parties and the wire's count their ids in the one message order. A cutscene runs on a copy of the
 record (`cm_RunParty`), and a machine that still owes a run when the end arrives runs it from a kept copy.
-`cm_UpdateParties` runs per frame because it starts cutscenes; its shared decisions read only the clock and the
-records and go out as messages. `done` and `window` are each machine's own.
+
+A party's decisions before its time run in the minute step on every machine (cmscene.c `cm_DecideParties`, in
+`cm_ExTime` after `he_RunEvents`), in the events' region, by ascending id; a party made during the pass is decided
+from the next minute. Each request applies in place at once:
+- An ownerless party (host -1) gets the human of the first index still playing as its host (`ai_FirstHomePlayer`).
+- Within the hour before its time, while not ready (`state` 0) and while its host is a human still in the game (the
+  original asked on the host's machine; `ai_HumanLeft`), the ready check (`cm_CutsceneReady`): the members' leaves
+  (a party without flag 0x80, single player's), a human member in another party (`AICHAR.partyId`) postpones it by
+  30 minutes, the master check (`cm_CheckMaster`: a host who is no member gives way to the first human member, and
+  the party is postponed by 5 minutes), then the ready (0x59), which sets `state` and the members' `partyId`; a
+  refused ready postpones it by 30 minutes. A postponement to 22:00 or later goes on by 9 hours.
+- Then the kind's check (`cm_KindsArr[].check`, the trial's, the fight's, the duel's, ...): its notes and news are
+  notices (`cm_SendPartyNote` in a region, `he_Notice`), its changes in place; 0 cancels the party (0x58).
+
+Per frame (`cm_UpdateParties`, each machine) stays what is this machine's own: whether it runs the party once its
+time has come (`done`: no check, its player a member running in it, or its host with flags 2), the run of a done
+party within its hour, the owed runs (`cm_RunOwedParties`), and its end (`cm_EndsParty`, `CMSYS_PARTY_END`).
+`done` and `window` are each machine's own.
 
 **The fight between machines** (cmfight.c): a fight runs on its members' machines, alike on each.
 - Each member's fight loop sends `CMSYS_FIGHT_READY`; the simulation (`cm_Sim`) starts at the tick after the last
