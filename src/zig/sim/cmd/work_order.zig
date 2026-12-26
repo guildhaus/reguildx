@@ -4,7 +4,7 @@
 //! a master (World.buildingMaster) and whose letter shows the work settings (World.hasWorkSettings), as only then
 //! lcamt.c ai_MasterLetterWindow opens ai_MasterLetterSettings. The original sent the master's whole flags to the
 //! master and the building as field deltas; the port sets the one flag in both and leaves the master's other bits,
-//! the marks of the AI of the machine that runs him, as they are.
+//! his AI's marks, as they are.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -61,7 +61,7 @@ pub fn writeRefused(f: WorkOrder, issuer: world.NetId, err: anyerror, out: *std.
     try out.print("pcmd: work order by {d} building {d} refused: {s}", .{ @backingInt(issuer), @backingInt(f.building), @errorName(err) });
 }
 
-/// The building's flag before and after; the master's flag is set alike, his other bits are local (netsum.c).
+/// The building's flag before and after; the master's flag is set alike.
 pub fn writeApplied(_: WorkOrder, issuer: world.NetId, e: Effect, out: *std.Io.Writer) std.Io.Writer.Error!void {
     const b = e.building;
     const now = b.workOrder(e.order);

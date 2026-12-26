@@ -22,7 +22,7 @@ void simrng_Set(unsigned long long state, unsigned long long inc, unsigned int d
    simrng_Seed leaves them unseeded; simrng_AiBegin seeds one from the generator's state, read and not drawn. */
 #define AI_PART_ROUND 0   /* the round's AI (main.c main_EndRound, main_RundenBeginn) */
 #define AI_PART_CHARS 1   /* the character pass (ai.c ai_UpdateCharacters) */
-#define AI_PART_MASTERS 2 /* the masters' evaluation (ai.c ai_RunMasterEvaluation) */
+#define AI_PART_MASTERS 2 /* the masters' evaluation (ai.c ai_RunSharedMasters) */
 #define AI_PARTS 3
 void simrng_AiBegin(int part);
 int simrng_AiRand(int part);

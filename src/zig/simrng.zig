@@ -8,7 +8,7 @@
 //! simulation state: in the message handlers (cm_Handlers, run by every machine on the server's one order of
 //! messages) and in what they run, but only on paths that every machine takes. It stays on rand() when one machine
 //! makes it alone, or on a path chosen by state that differs between machines:
-//!   - the AI of the characters a machine runs (ai_IsLocalJob, ai_IsLocalWorker, ai_CanAct ...) and the master
+//!   - the AI of the characters a machine runs (ai_IsLocalWorker, ai_CanAct ...) and the master
 //!     machine's tasks (CM_NET_MASTER): their results travel as messages;
 //!   - the events (he_Evts): an event whose message has flag 1 exists on its target's machine only (cm_ExLongMessage),
 //!     so all its draws are that machine's (the accident and disease simulations, the graveyard workers, the night

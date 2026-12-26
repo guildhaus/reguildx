@@ -5,12 +5,9 @@
 //!
 //! The rule is the windows': a character the issuer leads, whose building (AICHAR.bld) he owns (f3gmt.c
 //! gm_PermissionBits' 0x800, without which he cannot select him), into a job of a building the issuer owns of the
-//! kinds the windows give (world.WindowJob). A job waiting for its first workers starts work in the same move, as the
-//! windows set its stage after their moves: on its own the job's next run would find it without workers and end it.
-//!
-//! What the command does not decide: his job before. A player's masters move his workers on his home machine alone
-//! (3f.3, docs/zig-server.md), so it differs between the machines; the move takes him out of whichever job he has
-//! there, and writes the job kind, which is alike, on every machine.
+//! kinds the windows give (world.WindowJob), unless its master runs it: the windows that join stay shut then (sv.c
+//! sv_CheckCharacterFlag). A job waiting for its first workers starts work in the same move, as the windows set its
+//! stage after their moves: on its own the job's next run would find it without workers and end it.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -42,7 +39,7 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!JobMove {
 
 // ---- the rule -------------------------------------------------------------------------------------------------
 
-pub const ApplyError = error{ NoWorker, NotLed, NoJob, NotWindowJob, NotOwner };
+pub const ApplyError = error{ NoWorker, NotLed, NoJob, NotWindowJob, NotOwner, MasterRuns };
 
 pub const Effect = struct {
     worker: world.Person,
@@ -64,6 +61,9 @@ pub fn apply(f: JobMove, w: *const world.World, p: world.Player) ApplyError!Effe
     const kind = e.windowJob() orelse return error.NotWindowJob;
     const b = w.building(e.from()) orelse return error.NotOwner;
     if (!b.isOwnedBy(p)) return error.NotOwner;
+    if (w.buildingMaster(b)) |m| {
+        if (m.workOrder(.active)) return error.MasterRuns;
+    }
     w.moveToJob(q, e);
     return .{ .worker = q, .kind = effect.kind, .stage = if (kind.waitsForWorkers()) e.startWork() else e.stage() };
 }
@@ -176,6 +176,21 @@ test "apply: refusals change nothing" {
     try testing.expectError(error.NotOwner, sim_apply.apply(&s.w, p623, move(900, 59)));
     try testing.expectEqualSlices(u8, &chars, &t.buildingsAndCharsBytes());
     try testing.expectEqualSlices(u8, &events, &t.eventsBytes());
+}
+
+test "apply: a master who runs the building keeps its jobs shut, not the leave" {
+    var t: world.TestWorld = .{};
+    const s = jobWorld(&t);
+    const m = t.addMaster(3, s.worker.workplace().?);
+    const events = t.eventsBytes();
+    try testing.expectError(error.MasterRuns, sim_apply.apply(&s.w, p623, move(900, 57)));
+    try testing.expectEqual(@as(?world.EventId, null), t.jobOf(s.worker));
+    try testing.expectEqualSlices(u8, &events, &t.eventsBytes());
+    m.setWorkOrder(.active, false);
+    _ = try sim_apply.apply(&s.w, p623, move(900, 57));
+    m.setWorkOrder(.active, true);
+    _ = try sim_apply.apply(&s.w, p623, move(900, null));
+    try testing.expectEqual(@as(?world.EventId, null), t.jobOf(s.worker));
 }
 
 test "the trace lines" {

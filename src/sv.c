@@ -1777,9 +1777,7 @@ void sv_JoinGroupHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_NONE)
 void sv_JoinGroupWithKind(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_HERE); }
 
 /* the port's: the move of a player command (pcmd.h pcmd_JobMove), which every machine applies at its arrival: the job
-   kind written in place, a leave's 0 also where this machine's character has no job. A player's masters move his
-   workers in place on his home machine alone, so their jobs differ between the machines; the kind, which those moves
-   send by message, does not */
+   kind written in place, a leave's 0 also where the character has no job */
 void sv_SetJobHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_SET); }
 
 static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {

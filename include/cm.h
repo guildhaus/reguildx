@@ -483,7 +483,6 @@ int rt_PointCount(struct RTPOINT *p); /* 0x4bdaa0, rt.h */
 extern int ai_NetPlayer;                       /* 0x1460af4 */
 void ai_UpdateNeeds(void);                     /* 0x47da80 */
 void ai_UpdateCharacters(void);                /* 0x47e560 */
-void ai_RunMasterEvaluation(struct AICHAR *c); /* 0x47e990 */
 void ai_SetFirstMission(int owner, int type);  /* 0x4b3bd0 */
 struct G28REC *cm_PartyById(
     int id); /* 0x4e50a0, the used party with the id: its record, 0 without */

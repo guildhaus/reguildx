@@ -3777,7 +3777,6 @@ static void cm_DesyncArrived(const int *arg) {
    on and the world's steps run (events, the rating base, the characters, the goods reserves, the master carts) */
 
 int cm_ExTime(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
   int part;
 
   if (gm_CompareTime(&ai_Time_rec, &m->time) < 0) {
@@ -3791,7 +3790,8 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
        sv_RunFrame updated it every frame, whose first frame after the minute differed between the machines */
     ai_UpdateWind();
     memset(&ai_Watch, 0, sizeof(ai_Watch));
-    /* the port's: the masters that run on every machine, before the events run (ai.c ai_RunSharedMasters) */
+    /* the port's: the masters, on every machine before the events run (ai.c ai_RunSharedMasters); the original ran
+       each on its machine after ai_UpdateNeeds */
     if (cm_RunCharacters) {
       part = ai_PartBegin(AI_PART_MASTERS);
       ai_RunSharedMasters();
@@ -3809,14 +3809,6 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     if (cm_RunCharacters)
       ai_UpdateNeeds();
     if (cm_RunCharacters) {
-      /* the port's: the players' masters on their home machine; the trade count was reset at the minute's start
-         (ai.c ai_RunSharedMasters) */
-      part = ai_PartBegin(AI_PART_MASTERS); /* the port's counts (aishared.h) */
-      for (c = ai_Chars; (intptr_t)c < (intptr_t)&ai_Chars[0x300]; c++) {
-        if (c->id != 0xffff)
-          ai_RunMasterEvaluation(c);
-      }
-      ai_PartEnd(part);
       part = ai_PartBegin(AI_PART_CHARS);
       ai_UpdateCharacters();
       ai_PartEnd(part);

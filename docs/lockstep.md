@@ -336,26 +336,30 @@ the day end ("ai: sends ...", "ai: actions ...") and printed by netsim.
 ## The AI: what runs where
 
 Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters
-(`ai_RunSharedMasters`), `he_RunEvents`, the rating, `ai_UpdateNeeds`, `ai_RunMasterEvaluation`,
-`ai_UpdateCharacters`, then `he_PostErrands`.
+(`ai_RunSharedMasters`), `he_RunEvents`, the rating, `ai_UpdateNeeds`, `ai_UpdateCharacters`, then
+`he_PostErrands`.
 
 - **The character pass** (ai.c `ai_MasterUpdate`, kinds 2 to 5) runs in the `AI_PART_CHARS` region on every machine:
   the foreman hire, `ai_FindPartner`, `ai_FillNearRing`, `ai_ChooseAction` and `ai_ExecuteAction`. Events, deaths,
   grave orders and shots it creates go from home. News goes through he_Notice.
 - **The round** runs in the `AI_PART_ROUND` region: `main_RundenBeginn` for every character at the day end's
   message (`main_DayEndArrived`); `main_EndRound`'s renovations and buildings' budgets after END_ROUND.
-- **The masters** of a computer's business (ai.c `ai_BuildingMastersShared`, `ai_MasterShared`: every master with a
-  job in a building a computer owns) run in the `AI_PART_MASTERS` region at the minute's start, before
-  `he_RunEvents`: there every machine has the errands' posts of the last minute, and after it the active copies'
-  machines have this minute's. Their job orders, hires, promotions, slots, capacity, cart buys' events, repairs, trade
-  watches, the graveyard's raisings, grave care and training and the crime masters' events go from home; where the
-  original read the local player, they read their home's human (`ai_HomePlayer`); the room moves (`sv_SendToGroup`),
-  the workers' leaves, free marks and lazing, the bank's interest and the money moves of the bank and the
-  long-distance trader apply in place, so `job` and the errands' members agree. Each master starts from empty work
+- **The masters** of an owned business, a computer's or a human's (ai.c `ai_BuildingMastersShared`,
+  `ai_MasterShared`: every master with a job in an owned building) run in the `AI_PART_MASTERS` region at the
+  minute's start, before `he_RunEvents`: there every machine has the errands' posts of the last minute, and after it
+  the active copies' machines have this minute's. Their job orders, hires, promotions, slots, capacity, cart buys'
+  events, repairs, trade watches, the renovations and upgrades a human's master buys, the graveyard's raisings, grave
+  care and training and the crime masters' events go from home; where the original read the local player, they read
+  their home's human (`ai_HomePlayer`), and where it tested the owner's kind on the master's machine, a human owner
+  (`AICHAR_IS_HUMAN`: his production setting); the room moves (`sv_SendToGroup`), the workers' leaves, free marks and
+  lazing, the bank's interest and the money moves of the bank and the long-distance trader apply in place, so `job`
+  and the errands' members agree. Each master starts from empty work
   tables (`ai_Slots`, `ai_arEntries`): the production choice reads places past their count. `ai_UnloadCarts` runs
-  for them in the region, `main_EndRound` copies their budget on every machine, and a trade errand books its master's
-  budget by a field delta from its active copy (he_b.c `he_TradeBudget`). `ai_WorkLoad` counts the minute's trade
-  messages (`ai_TradeMsgCount`, reset at the region's start) and every open trade job, an errand on every machine.
+  for them in the region, `main_EndRound` copies their budget on every machine, the player's budget and order flags
+  change by player commands (`master_budget`, `work_order`), a graveyard worker's lazing bit goes by message (he_grave.c
+  `he_GraveWorkerPose`, the player's blow too), and a trade errand books its master's budget by a field delta from its
+  active copy (he_b.c `he_TradeBudget`). `ai_WorkLoad` counts the minute's trade messages (`ai_TradeMsgCount`, reset
+  at the region's start) and every open trade job, an errand on every machine.
   A master there frees a job's workers only among the characters whose job is alike (ai.c `ai_JobShared`: a
   business's workers, foremen, masters and a graveyard's raised dead).
 - **The production settings** (lcmap.c `ai_Settings`: a human's building's goods weights and sales factor, which
@@ -364,11 +368,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   its seed drawn from the masters' stream (lcmap.c `ai_SettingSeed`). The master letter changes its own copy
   (`ai_SettingView`, `ai_SpreadSettingWeight`) and sends it at its exit as the player command `production_setting`
   (cmd/production_setting.zig), which makes the record on arrival where the building has none. The saves keep the
-  chain on every machine alike. Only the seed moves on one machine: the master that draws from it runs on his
-  owner's.
-- **Still one machine's**: a player's business's master evaluation and `ai_UnloadCarts` (gate `ai_IsLocalJob`: the
-  local player's), after the region in the minute, adding its trade messages to the count, and its copy of
-  `AICHAR.budget`; he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
+  chain on every machine alike; the master draws from the seed (`ai_SettingRandom`) on every machine.
+- **Still one machine's**: he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
   and he_grave.c `he_GraveyardRunsHere`, whose accident and illness take a worker from his job by message (he.c
   `he_LeaveJob`, 0x47) and whose graveyard workers' event sets the lazing bit of a worker whose job is alike by
   message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`); the round's master tasks (`CM_NET_MASTER`); the
@@ -407,7 +408,8 @@ others passive. Single player keeps flag 1.
   windows, the member list, the selection's orders, the training) move a worker into or out of a job by the player
   command `job_move` (src/zig/sim/cmd/job_move.zig, sv.c `sv_SendToJob`, `sv_LeaveJob`): every machine moves him at
   its arrival, the job kind written in place (sv.c `sv_SetJobHere`), and a job waiting for its first workers (stage
-  `HE_JOB_WAITING`) starts work (`HE_JOB_WORKING`) in that move. The room move goes by its messages (0x30, 0x2f).
+  `HE_JOB_WAITING`) starts work (`HE_JOB_WORKING`) in that move; a join is refused while the building's master runs it,
+  as the windows stay shut then (sv.c `sv_CheckCharacterFlag`). The room move goes by its messages (0x30, 0x2f).
 - The crime masters' crews: an errand's or a shared flag 2 event's (the patrol 0x43, the ambush 0x48, the protection
   0x62, the country patrol 0x65) of a business whose masters run on every machine join every copy at its creation,
   their job kind written in place (`he_CrewJoins`); the handlers' joins are then no-ops (`he_ErrandJoin`), their
@@ -471,8 +473,8 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   `gameTick`, weather, wind, laws, crimes, evidence as a set, history, the crime grid's counts), town positions
   (`pos`), parties, markets (`mkt`) and the errands (`errand`).
 - **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
-  (only its members have it), the local fields (`loc`: the job state and errand groups of the players' businesses,
-  a production setting's seed, a character's room, presentation) and rand() (`rnd`).
+  (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
+  human's own job, a player record's round statistics, a character's room, presentation) and rand() (`rnd`).
 - Every game sends the total as `CMSYS_STATE_HASH`. The session (session.zig `Hashes`) compares a minute once every
   game in it has sent one; a game that left is not waited for. The first minute that differs is traced and told
   to every game (`CMSYS_DESYNC`), as is the first that agrees again. A game shows it as a chat line

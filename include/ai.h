@@ -246,11 +246,9 @@ void ai_MasterUpdate(AICHAR *c);   /* 0x47e360 */
 void ai_UpdateCharacters(void);    /* 0x47e560 */
 int ai_CanAct(AICHAR *c);          /* 0x47e7f0 */
 int ai_IsLocalWorker(AICHAR *c);   /* 0x47e840 */
-int ai_IsLocalJob(AICHAR *c);      /* 0x47e8b0 */
 void ai_ResetJob(AICHAR *c);       /* 0x47e940 */
-void ai_RunMasterEvaluation(AICHAR *c);          /* 0x47e990 */
-/* the port's: the masters of the computers' businesses, which run on every machine, in the masters' shared region at
-   the minute's message point (cm.c cm_ExTime); a player's run on his home machine */
+/* 0x47e990 for every master, the port's: the masters of the owned businesses, which run on every machine, in the
+   masters' shared region at the minute's message point (cm.c cm_ExTime) */
 void ai_RunSharedMasters(void);
 int ai_MasterShared(const AICHAR *c);
 int ai_BuildingMastersShared(const AIBLD *b);

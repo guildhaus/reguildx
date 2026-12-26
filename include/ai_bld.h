@@ -18,7 +18,7 @@ typedef struct
 /* the order flags of the work settings (AIWORKSET.flags, AICHAR.flags1b4) that the master letter's checkboxes set
    (lcamt.c ai_ShowWorkSettingsPage, the texts TXT_MN_MEISTERBRIEF_MENU_AKTIV .. _UPGRADES); the higher bits of
    AICHAR.flags1b4 are the local AI's marks */
-#define AI_WORK_ORDER_ACTIVE 0x1   /* the master runs the building (ai.c ai_RunMasterEvaluation), not its owner */
+#define AI_WORK_ORDER_ACTIVE 0x1   /* the master runs the building (ai.c ai_RunSharedMasters), not its owner */
 #define AI_WORK_ORDER_STAFF 0x2    /* hires the staff of a player's building (ai.c ai_UpdateStaff) */
 #define AI_WORK_ORDER_CARTS 0x4    /* buys the carts of a player's building (ai.c ai_MeisterCollectTrans) */
 #define AI_WORK_ORDER_UPGRADES 0x8 /* buys a player's building its upgrades (ai.c ai_BuyUpgrade) */

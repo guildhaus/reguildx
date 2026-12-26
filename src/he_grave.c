@@ -1827,9 +1827,9 @@ static int he_GraveyardRunsHere(AIBLD *b) {
 
 /* the port's: the worker's pose ends and his lazing bit (flags1b4 bit 0, ai_EndCharExtra) is set to lazy. Where his job
    is alike on every machine (ai.c ai_JobShared) the bit goes by message (cm_SendSetField), which every machine
-   applies: the masters that read it (ai.c ai_EndWorkerPose) run on every machine, this event on one. The pose is
-   this machine's display */
-static void he_GraveWorkerPose(AICHAR *ch, int lazy) {
+   applies: the masters that read it (ai.c ai_EndWorkerPose) run on every machine, this event and the player's blow
+   (svgrave.c ai_GraveyardSchlag) on one. The pose is this machine's display */
+void he_GraveWorkerPose(AICHAR *ch, int lazy) {
   if (!ai_JobShared(ch)) {
     ai_EndCharExtra(ch, lazy);
     return;

@@ -757,8 +757,7 @@ pub const Master = struct {
         return cField(m.raw, "flags1b4").* & o.flag() != 0;
     }
 
-    /// Only the flag: the other bits of AICHAR.flags1b4 are the marks of the AI of the machine that runs the master
-    /// (netsum.c: local), which differ between machines.
+    /// Only the flag: the other bits of AICHAR.flags1b4 are the marks of the master's AI.
     pub fn setWorkOrder(m: Master, o: WorkOrder, on: bool) void {
         setFlag(cField(m.raw, "flags1b4"), o.flag(), on);
     }
@@ -767,7 +766,7 @@ pub const Master = struct {
         return cField(m.raw, "budget").*;
     }
 
-    /// Any change: the AI of the machine that runs the master takes its spending off the budget unchecked (ai.c).
+    /// Any change: the master's AI takes its spending off the budget unchecked (ai.c).
     pub fn addBudget(m: Master, by: i32) void {
         cField(m.raw, "budget").* +%= by;
     }
@@ -1263,8 +1262,7 @@ pub const Person = struct {
         return .{ .raw = b orelse return null };
     }
 
-    /// the kind of his job (AICHAR.jobKind), 0: none. Alike on every machine where the job itself is not: a player's
-    /// masters move his workers on his home machine alone and send the kind (sv.c sv_MoveToGroup)
+    /// the kind of his job (AICHAR.jobKind), 0: none
     pub fn jobKind(q: Person) u8 {
         return q.raw.jobKind;
     }

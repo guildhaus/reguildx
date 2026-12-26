@@ -4,10 +4,9 @@
 //! difference to the building's before, as both windows sent it (the building's as a value, the master's as a
 //! delta). Only for a building the issuing player owns (Building.isOwnedBy) that has a master
 //! (World.buildingMaster), as only then either window offers the budget (the letter's settings need the master,
-//! the page lists the player's buildings with one). Both budgets are read by the AI of the machine that runs the
-//! master only (ai.c ai_IsLocalJob: the owner's); a human's building has its budget from messages alone (f3gmt.c
-//! gm_CreateBuilding, f3init.c init_GiveFirstPlayerBuildings, this command), main_EndRound spreads only the
-//! computers'.
+//! the page lists the player's buildings with one). Both budgets are read by the master's AI (ai.c
+//! ai_RunSharedMasters); a human's building has its budget from messages alone (f3gmt.c gm_CreateBuilding, f3init.c
+//! init_GiveFirstPlayerBuildings, this command), main_EndRound spreads only the computers'.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -59,7 +58,7 @@ pub fn writeRefused(f: MasterBudget, issuer: world.NetId, err: anyerror, out: *s
     });
 }
 
-/// The building's budget before and after; the master's own budget is local (netsum.c), only its change is shown.
+/// The building's budget before and after and the master's change.
 pub fn writeApplied(_: MasterBudget, issuer: world.NetId, e: Effect, out: *std.Io.Writer) std.Io.Writer.Error!void {
     const b = e.building;
     const now = b.budget();

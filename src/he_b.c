@@ -1023,7 +1023,7 @@ void he_AllocTrade(AIJOB *ev) {
 
 /* the port's: an errand's trade (he_errand.h, a network game's) books its master's budget by a field delta from its
    active copy, which every machine applies: the original wrote it in place on its one machine, whose master
-   evaluation alone read it, while a computer's master evaluates on every machine (ai.c ai_MasterShared) */
+   evaluation alone read it, while a master evaluates on every machine (ai.c ai_MasterShared) */
 static void he_TradeBudget(AIJOB *ev, AICHAR *chr, int v) {
   if (!he_IsErrand(ev)) {
     chr->budget += v;

@@ -3815,8 +3815,8 @@ void main_EndRound(void) {
   for (k = 0; k < 0x300; k++) {
     if (ai_Chars[k].id != 0xffff) {
       ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);
-      /* the port's: a master that runs on every machine (ai.c ai_MasterShared) gets it on every machine */
-      if (ai_IsLocalJob(&ai_Chars[k]) != 0 || ai_MasterShared(&ai_Chars[k]))
+      /* the port's: every master of an owned business (ai.c ai_MasterShared), as it runs on every machine */
+      if (ai_MasterShared(&ai_Chars[k]))
         ai_Chars[k].budget = ai_Chars[k].bld->budget;
     }
   }
@@ -5018,7 +5018,7 @@ void main_GameLoop(int ctl) {
        (docs/lockstep.md, the in-process transport), where the original ran offline: its sends went straight into
        its receive list (cm_FlushSendQueue) and its clock was the frames' own (sv_RunFrame's time sends). The session
        ORs in its start flags. One player: a loaded game keeps the count of the game before (a network game's), by
-       which the AI gates (ai_IsLocalJob, ai_IsLocalWorker) would share the characters out */
+       which the AI gates (ai_IsLocalWorker, ai_CanAct) would share the characters out */
     cm_NetFlags = 0;
     ai_NumPlayers = 1;
     netrec_SoloStart(ai_CityName, (ai_GameFlags & GAME_LOADED) != 0 ? main_NetSaveName_str : 0);

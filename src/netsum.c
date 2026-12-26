@@ -325,9 +325,8 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "ownKind", c->kind);
   ns_Int(r, "partyId", c->partyId);
   /* the job state of a worker or master (the event it works in, the order flags, budget, product, target): alike
-     everywhere in a computer's business, whose masters run on every machine (ai.c ai_BuildingMastersShared); local in
-     a player's, which his home machine runs (ai_IsLocalJob; sv.c sets job, ai_ResetJob and main.c the budget there,
-     with no message; the others hold the copy of the hire, cm_ExHire) */
+     everywhere in an owned business, whose masters run on every machine (ai.c ai_BuildingMastersShared); local
+     elsewhere (an unowned building's, a human's own) */
   ns_Local(r, !ai_JobShared(c));
   ns_Int(r, "job", (int)ns_JobId(c->job));
   /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
@@ -380,7 +379,7 @@ static void ns_Yard(NSROW *r, const GVYARD *g) {
 }
 
 /* a human's building's production setting (lcmap.c): made on every machine and changed by the player's command
-   (pcmd.h pcmd_SetProductionSetting). Its seed is local: the master who draws from it runs on his owner's machine */
+   (pcmd.h pcmd_SetProductionSetting); its seed moves by the master's draws (ai.c), on every machine */
 static void ns_Setting(NSROW *r, const AIBLD *b) {
   const G8SETTING *s = ai_FindSetting(b->id);
   int goods[AI_SETTING_SLOTS];
@@ -405,9 +404,7 @@ static void ns_Setting(NSROW *r, const AIBLD *b) {
   ns_Hex(r, "setting.locks", locks);
   ns_Uint(r, "setting.rotate", s->rotate);
   ns_Float(r, "setting.factor", -1, s->factor);
-  ns_Local(r, 1);
   ns_Int(r, "setting.seed", s->seed);
-  ns_Local(r, 0);
 }
 
 static void ns_BldRow(NSROW *r, const AIBLD *b) {

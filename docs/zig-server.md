@@ -72,7 +72,8 @@ Done:
   round's AI (3b), the choice (3c), every action's execute (3d) and the masters of the computers' businesses (3e) on
   every machine. `ai_IsLocalMaster` is gone. The players' production settings are shared state, changed by a player
   command (3f.1); a player's business's errands are made on every machine, and the windows move workers into and
-  out of jobs by a player command (3f.2).
+  out of jobs by a player command (3f.2); a player's business's masters run on every machine with the computers' and
+  `ai_IsLocalJob` is gone (3f.3a).
 
 Remaining:
 - **3f**: the players' masters.
@@ -89,16 +90,14 @@ place, its event sends from home), its local fields go into netsum's total, and 
 
 ### 3f: the players' masters
 
-The production settings are shared state (docs/lockstep.md). A player's business's masters still run on his machine
-alone. What remains, in sub-steps that each leave the game agreeing:
+A player's business's masters run on every machine (docs/lockstep.md). What remains, in sub-steps that each leave
+the game agreeing:
 
-- **3f.3, the masters move.** `ai_BuildingMastersShared` holds for a human's business, `ai_IsLocalJob`'s human rule
-  goes, and so do the kind tests (`AICHAR_PLAYER` on the own machine) in `ai_DrawSettingGood`'s callers and
-  `ai_SettingFactor`'s: `AICHAR_IS_HUMAN`. With them the masters' in-place moves of his workers (ai.c, his home
-  machine alone today) run on every machine, and netsum's `job`, the masters' job fields and the errand groups of a
-  human's business go into the total (`ai_JobShared`, netsum.c `ns_WorksShared`): they cannot before, as the masters
-  write them. A setting's seed goes into the total. `renovationSpent` (ai.c `ai_BuyUpgrade`, and the renovation
-  window, lcdom.c, which books it in place) and `upgradeSpent` go into the total by a message or a player command.
+- **3f.3b, the round's statistics.** A player record's `upgradeSpent`, `renovationSpent` and `cartSpent` are booked
+  in place by the player's windows on his machine alone (lc.c's upgrade, lcdom.c's renovation window, cart purchase
+  and store order) and cleared by his own round report alone (main.c `main_RoundReport`); the masters and the
+  round's renovations book them on every machine. They go into the total once the windows book them by a player
+  command and every machine clears every record at one point of the round change.
 - **3f.4, a player who leaves**: his businesses run on with his last settings, his character stays a human who does
   nothing; a `--drop` run shows it.
 
@@ -151,8 +150,6 @@ Pending decisions:
   original's "a load is a new start".
 
 Open, by the phase that resolves it:
-- **3f**: a player's business's `AICHAR.budget`, jobs and errand groups are local; the event searches outside a
-  region go by slot, which differs between machines.
 - **Phase 4**: an ended errand's record stays up to a minute.
 - One unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen since.
   netsum's `obj` table names the field if it recurs.

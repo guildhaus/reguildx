@@ -459,26 +459,6 @@ int ai_IsLocalWorker(AICHAR *c) {
     return 0;
   return 1;
 }
-/* 0x47e8b0, whether this machine runs this character's job: kinds 1 / 2 with a job in an owned
-   building whose owner is not kind 7, and (multiplayer) the owner's net id is this machine's share. The port's: only
-   a job in the local player's business; a computer's runs on every machine (ai_MasterShared) */
-
-int ai_IsLocalJob(AICHAR *c) {
-  unsigned short id;
-
-  if (c->kind != AICHAR_FOREMAN && c->kind != AICHAR_MASTER)
-    return 0;
-  if (c->jobId == 0)
-    return 0;
-  if (c->bld == 0)
-    return 0;
-  id = c->bld->owner;
-  if (id == 0xffff)
-    return 0;
-  if (ai_Chars[id].kind != AICHAR_PLAYER)
-    return 0;
-  return 1;
-}
 /* 0x47e940, resets the job state of a working character (kinds 1 / 2 with a job): clears the 16 bytes
    at 0x1b4 (the flags, budget, product and target) and sets AI_WORK_ORDER_ACTIVE */
 
@@ -491,11 +471,14 @@ void ai_ResetJob(AICHAR *c) {
     c->flags1b4 |= AI_WORK_ORDER_ACTIVE;
   }
 }
-/* the port's: a computer's business, whose masters run on every machine (ai_RunSharedMasters); a player's run on his
-   home machine (ai_IsLocalJob) until his production settings are shared state */
-int ai_BuildingMastersShared(const AIBLD *b) {
-  return b != 0 && b->owner != 0xffff && !AICHAR_IS_HUMAN(ai_Chars[b->owner].kind);
-}
+/* the port's: an owned business, whose masters run on every machine (ai_RunSharedMasters). The original ran a
+   master on the machine of its owner's netId share (0x47e8b0, ai_IsLocalJob) */
+int ai_BuildingMastersShared(const AIBLD *b) { return b != 0 && b->owner != 0xffff; }
+
+/* the original's test of the owner's kind 6 (AICHAR_PLAYER) in a master's step, true on the owner's machine alone,
+   where the original ran a human's master as the owner's netId share fell (0x47e8b0): the master follows the human's
+   production setting (lcmap.c ai_DrawSettingGood, ai_SettingFactor) on every machine */
+static int ai_HumanBusiness(const AICHAR *ch) { return AICHAR_IS_HUMAN(ai_Chars[ch->bld->owner].kind); }
 
 int ai_JobShared(const AICHAR *c) {
   /* the graveyard's raised dead (gv.c gv_RaiseDead) work for its master as its hired workers do */
@@ -517,27 +500,16 @@ static int ai_MasterDue(const AICHAR *c) {
 
 static void ai_EvaluateMaster(AICHAR *c);
 
-/* 0x47e990, runs the evaluation of a master from 6:30 on, for a local job whose flags1b4 has AI_WORK_ORDER_ACTIVE
-   (the logged master writes its budget lines first): sets the budget of the building's owner, fills ai_Watch for the
-   player's building, then calls the step of the building's kind: production (the classes 1 / 4: kinds 0xe / 8 /
-   0x20, 0x1d, 0x1f, the rest), class 2, or the masters of the guard (0x13), thieves (4), robbers (0x10), bank (5)
-   and long-distance trader (9). The port's: a computer's master is left to ai_RunSharedMasters */
-
-void ai_RunMasterEvaluation(AICHAR *c) {
-  if (ai_MasterDue(c) && ai_IsLocalJob(c))
-    ai_EvaluateMaster(c);
-}
-
-/* the port's: the masters of the computers' businesses (ai_BuildingMastersShared), in the masters' shared
-   region (aishared.h) at the minute's message point before the events run (cm.c cm_ExTime). There every machine has
-   what the errands' active copies changed in the last minute (their posts, he_errand.h); after the events the active
-   copy's machine alone has this minute's */
+/* 0x47e990's gate, the original's per character after the events (ai_RunMasterEvaluation): a master from 6:30 on
+   whose flags1b4 has AI_WORK_ORDER_ACTIVE, of a job on this machine (0x47e8b0). The port's: the masters of the owned
+   businesses (ai_BuildingMastersShared), in the masters' shared region (aishared.h) at the minute's message point
+   before the events run (cm.c cm_ExTime). There every machine has what the errands' active copies changed in the last
+   minute (their posts, he_errand.h); after the events the active copy's machine alone has this minute's */
 
 void ai_RunSharedMasters(void) {
   AISHARED region;
   AICHAR *c;
 
-  /* the minute's count (ai_WorkLoad), which a player's masters add to on their home machine after this */
   ai_TradeMsgCount = 0;
   region = ai_SharedBegin(AI_PART_MASTERS);
   for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++) {
@@ -554,7 +526,10 @@ void ai_RunSharedMasters(void) {
   ai_SharedEnd(region);
 }
 
-/* ai_RunMasterEvaluation's body after its tests */
+/* 0x47e990's body after its tests: the logged master writes its budget lines first, sets the budget of the
+   building's owner, fills ai_Watch for the player's building, then calls the step of the building's kind:
+   production (the classes 1 / 4: kinds 0xe / 8 / 0x20, 0x1d, 0x1f, the rest), class 2, or the masters of the guard
+   (0x13), thieves (4), robbers (0x10), bank (5) and long-distance trader (9) */
 static void ai_EvaluateMaster(AICHAR *c) {
   char buf[256];
   AIWATCH *w;
@@ -721,7 +696,7 @@ void ai_EvaluateProduction(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
+  if (ai_HumanBusiness(ch) &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -930,7 +905,7 @@ void ai_EvaluateProductionFlags(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
+  if (ai_HumanBusiness(ch) &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -1207,7 +1182,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
       sv_MoveToGroup(ch->bld, 0, ch->id, job);
     found = 1;
   }
-  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER) {
+  if (ai_HumanBusiness(ch)) {
     id = ai_DrawSettingGood(ch->bld);
     if (o) {
       for (i = 0; i < 32; i++) {
@@ -2432,7 +2407,7 @@ lauer:
   if (msg.ids[0] != -1 && k >= 2)
     cm_SendFromHome(ch, &msg);
 }
-/* 0x4836a0, the bank master's step (building kind 5, ai_RunMasterEvaluation), once a round (flags1c8 bit 3): steers
+/* 0x4836a0, the bank master's step (building kind 5, ai_RunSharedMasters), once a round (flags1c8 bit 3): steers
    the bank's interest towards the bank rate of the decision table (record 0xe, AIDEC.cur; by 1 while it is more than
    3 off, else down by 1 .. 3 with no credit event 0x23 running, up with more than 3), then balances the bank's money
    of the three foreign currencies against the budget (3/20 .. 6/20, a 3% exchange) and its own money ("Bankmeister") */
@@ -2514,7 +2489,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
   }
   ch->flags1c8 |= AI_CHF_MASTER_DONE;
 }
-/* 0x483a60, the step of a long-distance trader (Fernhaendler) master, building kind 9 (ai_RunMasterEvaluation): in
+/* 0x483a60, the step of a long-distance trader (Fernhaendler) master, building kind 9 (ai_RunSharedMasters): in
    every third hour it buys slots / capacity, collects the building's carts (objects of kind 0x1d) no trade event 0xb
    runs with into ai_Carts (none: ai_MeisterCollectTrans buys one), lets ai_BuildTradeOffers decide the trade and runs
    ai_MeisterTradeFernEinkauf or ...2 by the ratio of the first slot and entry; a watched building gets its slots copied */
@@ -2742,7 +2717,7 @@ void ai_EvaluateProductionGraveyard(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
+  if (ai_HumanBusiness(ch) &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -2991,7 +2966,7 @@ void ai_EvaluateProductionGypsies(AICHAR *ch) {
   }
   if (found)
     goto done;
-  if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER &&
+  if (ai_HumanBusiness(ch) &&
       (id = ai_DrawSettingGood(ch->bld)) != 0) {
     for (i = 0; i < 32; i++) {
       if (ai_arEntries[i].item == id) {
@@ -4278,7 +4253,9 @@ void ai_OfferGrave(AICHAR *ch) {
     ch->flags1b4 &= ~0x40;
   }
 }
-/* 0x487fb0, buys a renovation of the building or an upgrade of the workshop */
+/* 0x487fb0, buys a renovation of the building or an upgrade of the workshop (a human's business only). The port's:
+   each payment and its event go as one group from the master's home machine (aishared.h), as the event needs one
+   sender */
 
 void ai_BuyUpgrade(AICHAR *ch) {
   AIBLD *bld;
@@ -4291,6 +4268,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
   unsigned int flags;
   int i, cost, ret;
   int first;
+  int home;
 
   ret = 0;
   first = 0xfd;
@@ -4323,11 +4301,13 @@ void ai_BuyUpgrade(AICHAR *ch) {
       msg.flags = 1;
       msg.arg[0] = ch->bld->id;
       msg.arg[1] = 100 - ch->bld->level;
+      home = cm_HomeBegin(ch);
       cm_BeginGroup("renovieren");
       cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
                        (int)f);
       cm_SendLongMessage(&msg);
       cm_EndGroup("renovieren");
+      cm_HomeEnd(home);
       fin = gm_PlayerRecord(&ai_Chars[ch->bld->owner]);
       if (fin)
         fin->renovationSpent = (int)(fin->renovationSpent + f);
@@ -4383,11 +4363,13 @@ void ai_BuyUpgrade(AICHAR *ch) {
       fin = gm_PlayerRecord(&ai_Chars[ch->bld->masterId]);
       if (fin)
         fin->upgradeSpent += cost;
+      home = cm_HomeBegin(ch);
       cm_BeginGroup("upgrade_meister_ai");
       cm_SendMoveGoods(-1, ai_Chars[ch->bld->masterId].netId, ai_OwnPlayer,
                        cost);
       cm_SendLongMessage(&msg2);
       cm_EndGroup("upgrade_meister_ai");
+      cm_HomeEnd(home);
       ch->budget -= cost;
     }
   }
@@ -4520,8 +4502,7 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
       for (i = 0; i < 768; i++) {
         /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
            one's job is his home machine's, and a one-machine event freed under him there (the haunting 0x88, he_grave.c
-           he_RunHaunting; a player's kidnap 0x3c freed without its building, he_c.c) may hold this job on that machine
-           alone */
+           he_RunHaunting) may hold this job on that machine alone */
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == job && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
           sv_MoveToGroup(c->bld, 0, ai_Chars[i].id, 0);
       }
@@ -5183,18 +5164,17 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
     ch->flags1b4 &= ~0x80;
   }
 }
-/* 0x48a380, the unload order of the stolen goods carts of a master's building. The port's: a master of a group that
-   runs on every machine (ai_MasterShared) orders in the masters' shared region, the order from its home machine */
+/* 0x48a380, the unload order of the stolen goods carts of a master's building. The port's: a master of an owned
+   business (ai_MasterShared) orders in the masters' shared region on every machine, the order from its home machine;
+   the original's gate was its job's machine (0x47e8b0) */
 
 void ai_UnloadCarts(AICHAR *ch) {
   AIOBJ *car;
   int id, fill;
-  int shared = ai_MasterShared(ch);
   AISHARED region;
 
-  if ((shared || ai_IsLocalJob(ch)) && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
-    if (shared)
-      region = ai_SharedBegin(AI_PART_MASTERS);
+  if (ai_MasterShared(ch) && (ch->flags1b4 & AI_WORK_ORDER_ACTIVE)) {
+    region = ai_SharedBegin(AI_PART_MASTERS);
     for (car = gm_Query(ch->bld->objList, 3, 6, 4, 0x1d, 3, ch->bld->owner);
          car; car = gm_QueryNext()) {
       AIMSG msg;
@@ -5216,8 +5196,7 @@ void ai_UnloadCarts(AICHAR *ch) {
         cm_SendFromHome(ch, &msg);
       }
     }
-    if (shared)
-      ai_SharedEnd(region);
+    ai_SharedEnd(region);
   }
 }
 /* 0x48a4d0, the trade master's round (returns 1; a building of type 0x116 goes to ai_MeisterTradeAllgemein):
@@ -5261,7 +5240,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
       for (i = 0; i < ai_NEntries_pt7; i++) {
         if (!(ai_arEntries[i].flags & 6) &&
             (!(ai_arEntries[i].flags & 8) || ai_arEntries[i].amount > 3)) {
-          if (ai_Chars[ch->bld->owner].kind == AICHAR_PLAYER) {
+          if (ai_HumanBusiness(ch)) {
             f = ai_SettingFactor(ch->bld);
             g = gm_GoodsPrice(ai_arEntries[i].item, ai_OwnPlayer);
             if (f <= g / gm_ItemPrice(ai_arEntries[i].item, 100)) {
