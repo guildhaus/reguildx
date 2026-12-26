@@ -88,8 +88,9 @@ Remaining:
 
 ## Next: phase 4
 
-Phase 4 is planned and tracked as epiq tickets, one per step below (Later phases); each step leaves the game agreeing
-and follows the Rules.
+Phase 4 is tracked in epiq: the goal "Lockstep phase 4: events without active copies" holds its tickets (P4.01 to
+P4.39 in order, each naming what it depends on, and the approved original bug fixes P4.B*, tagged `original-bug`).
+The goal's description holds the decisions made for it.
 
 ### Risks
 
@@ -105,28 +106,8 @@ and follows the Rules.
 
 ## Later phases
 
-- **4. Events without active copies.** The one-machine events and the decisions of `he_RunQuickList` and
-  `cm_UpdateParties` run in the tick on every machine. The whole-record posts (`he_SendFeastGuestGone`,
-  `he_SendProtectionAnswer`) and the `CMSYS_AP_EVENT` message disappear; the events go into the total; one save for
-  every machine. With it, the day master's tasks (main.c `main_BeginPlayerRound`, `CM_NET_MASTER`), modelled on amt.c
-  `amt_FillTownOffice`'s in-place path, in this order:
-  1. An ordered point: the tasks run in the `AI_PART_ROUND` region at a message every machine applies (as
-     `gm_DayIncomesArrived`), not at the master's frame; `main_DayStep` goes, and a step that reads a field after
-     its own send reads it before (main_SettleRound's opinion after `cm_SendRelations`).
-  2. In place: the relations loop, `ai_RollCharFlags`, `gm_UpdateWorthMood` (f3gm.c `gm_FindRichest`'s cache is
-     each machine's), `ord_UpdateStatistics`.
-  3. The incomes: `gm_EndDayIncomes(3)` with `gm_DayIncomesArrived`'s clears (`CMSYS_DAY_INCOMES` goes),
-     `gm_CharacterUpkeep`, `gm_PayAllCharacterWages`.
-  4. `gv_SendCrimes` (its job events' search).
-  5. The new characters: `gm_DailyCharacters`, `he_SpawnFounders`, `hmt_FillCouncils` (`cm_KeepValue`, deaths and
-     the baptism from home, news by `he_Notice`).
-  6. `main_SettleRound` with `gv_GraveyardTurn`.
-  7. The offices: `amt_CheckOffices` (the deputies, office 0x22, the town offices in place, the town building's send
-     from home, now `cm_IsDayMaster`), main.c's `amt_UpdateOffices`.
-  8. `gv_CheckRankUps`, `main_UpdateFigures` (the master exam 0x24 from home).
-  9. The events the master posts: `he_DailyEventChecks` (the yearly elections' `HE_HANSE_POLITIK`, the lease
-     `HE_PACHT`), `ord_UpdateMessageEvent`, a new game's `he_PostEvent3a` / `3b` / `A6`.
-  The yearly history's seed (hst.c `CMSYS_SEED`) is display. The council session's elections are phase 5's.
+- **4. Events without active copies.** Every event, the day's tasks and the party records run as one shared
+  simulation on every machine; the epiq goal (Next) holds the plan.
 - **5. The simulation out of the cutscenes and interiors.** Parties and fights run on every machine; the bodies'
   positions live on the simulation's side, whatever scenes a machine has loaded.
 - **6. The simulation's state owned by Zig.** The records main.c's globals hold (characters, objects, buildings,
@@ -148,42 +129,10 @@ Pending decisions:
   original's "a load is a new start".
 
 Open, by the phase that resolves it:
-- **Phase 4**: an ended errand's record stays up to a minute.
-- **Phases 4 and 5**: the round's figures that events and fights book (burglaries, gangs, ransoms, loot, customers,
-  constructions, the fees of sabotage, spying and brawls) and the mission totals they roll into are booked on the
-  machine that runs them; netsum keeps them local. Original bug: the pickpocket gang 0x61 books its takings only
-  when its leader is the local player (he_person.c, 0x54a7b0, `AICHAR_PLAYER`), so a gang whose event another
-  machine runs leaves its human's report without them; recommended: book for any human once the gang runs on every
-  machine (phase 4).
+- **Phase 5**: the round's figures that fights book (loot) and the mission totals they roll into are booked on the
+  fight's owner machine; netsum keeps them local. Those that events book are phase 4's (epiq).
 - One unexplained desync in building objects (buildings 53 and 18, the host only, one run in three), not seen since.
   netsum's `obj` table names the field if it recurs.
-- **Phase 4**: the graveyard's haunting 0x88 (he_grave.c `he_RunHaunting`, an event, not an errand) puts its undead
-  on and off its job on the active copy alone. A computer reaches it only with a gargoyle head, ruins or angel
-  statue in its graveyard, which computers do not buy.
-- **Phase 4**: the events (`evt`) are not in the total: active copies change records before or without a post, a
-  post carries only clocks, stage and tail, and some passive copies end early (0x72). The construction's `from` is
-  set on the active copy only.
-- **Phase 4**: the flag 2 events the choice reads run their handlers on every machine; a handler that writes a word
-  on one machine only would part the choice.
-- **Phase 4**: the evidence pairs' slots differ between machines (netsum hashes them as a set); a scan that takes the
-  first pair could pick differently.
-- **Phase 4**: the ambush 0x48's passive copies draw on their own in its stage 1 (he_c.c); the protection check
-  (`he_NoProtectionEvent`) reads fields of the protection 0x62 that only its posts carry.
-- **Phase 4, the day master's tasks**: the original gives the day master's own player (`ai_PlayerChar`) what no
-  machine-independent rule decides, so it depends on who is master that day: main_SettleRound's foreman and work
-  order of the kinds 0xb .. 0xd and its equipment message 0x1b (0x53a520), the ownerless buildings it hands to him;
-  grave.c `gv_GraveyardTurn` treats his graveyard as unowned (0x4f1de0); amt.c `amt_ElectDeputies` leaves him out
-  (0x4e88a0); `amt_FillTownOffice` builds the town building for him (0x4e8dc0); `he_SpawnFounders` counts his
-  buildings as nobody's (0x53f6b0); `he_PostEvent67` auctions only his buildings (0x540c90); the ord visits go
-  to him (0x4f9220). Each needs a rule before its step moves; recommended: every human alike, as single player
-  treats its one player.
-- **Phase 4**: `GAME_SOLO` rules that exist only for the split authority: cm.c `cm_MakeLongMessageEvent`, cmfight.c
-  `cm_EndFightScene`.
-- **Phase 4, then one save**: a network load desyncs (each machine loads its own save, whose event copies and homes
-  differ; the minute runs again from its first tick).
-- **Phases 4 and 5**: decisions still sent from one machine: transport legs (`he_TransportStadtStadt`'s rand()), an
-  event's characters idling (`he_CharacterBehavior`), room moves from one-machine events, `sv_IsAtDoor`,
-  `watch_bind`'s choice of guards.
 - **Phase 5**: interior walks take ticks only where the interior is loaded, so a character may re-enter the town at
   another tick on a machine that shows it (not seen so far).
 - **Phase 5**: the fight's owner draws (weapon loss, the start dialog's bribe and escort rolls); the quick way of a
