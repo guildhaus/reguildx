@@ -2,7 +2,7 @@
    src/aishared.c, the in-place sends in src/cm.c, the rules in src/zig/aishared.zig.
 
    The home machine. A character's home is the player index the original's gates give it (its master's gate
-   0x47dd90, the job's 0x47e8b0, ai.c ai_IsLocalWorker): its netId share of the players; for a worker or a job in an
+   0x47dd90, the job's 0x47e8b0, the worker's 0x47e840): its netId share of the players; for a worker or a job in an
    owned building its owner's; a human's his own index. One that left the game falls to the first index still in it
    (ai_LiveSlot). What still is one machine's after a part runs on every machine (an event's message, until phases 4
    and 5) goes from the home machine only (cm_HomeBegin).
@@ -51,6 +51,8 @@ int ai_LiveSlot(int slot, int players, unsigned int left);
 int ai_HomeSlot(const struct AICHAR *c);
 int ai_IsHome(const struct AICHAR *c);
 struct AICHAR *ai_HomePlayer(const struct AICHAR *c);
+/* whether this machine runs the first index still playing: the home of what no character owns */
+int ai_IsFirstHome(void);
 
 /* each player index's human character (its netId, -1 unknown): the creation of the named character (cm.c, by its
    message's sender) or the save; and the indexes that left (CMSYS_PLAYER_LEFT's sender). ai_ResetHomes at a

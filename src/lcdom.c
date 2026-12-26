@@ -127,6 +127,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "menu.h"
 #include "sv.h"
 #include "sv_quickjump.h"
+#include "aishared.h" /* the used-up good's home */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -7435,11 +7436,12 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
    per call from lc_Settings.reserveCursor on; each Domizil good with a duration (G9DOMIZIL.minutes) that is active loses
    the minutes since its own stamp; when its time runs out it turns inactive, the character of kind 6 gets the
    news 0x1bc9 (_NACHRICHTEN_HS_37, the good's name text), the good 0x178 clears the flag 0x20 of its building's
-   word 0x5a, and a character that can act (ai_CanAct) and is not of kind 7 sells it (one, cm_SendExSellObject);
+   word 0x5a, and a character that can act (0x47e7f0) and is not of kind 7 sells it (one, cm_SendExSellObject);
    a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on. The port's: every
    machine runs it (cm_ExTime) and told its own player; now every human player's news is a he_Notice, and every
    machine clears the flag 0x20 itself, where each sent it (docs/lockstep.md, seam B). The sale stays sent, by the
-   machine that runs the character (ai_CanAct) */
+   character's home machine (aishared.h): a human's own one, or for one who left the first machine still playing,
+   which the kind 7 test of the original left out */
 
 void lc_UpdateGoodsReserves(void) {
   char text[0x400];
@@ -7482,7 +7484,7 @@ void lc_UpdateGoodsReserves(void) {
             if (bld != 0)
               bld->flags5a &= ~AIBLD_FL_UNKENDUNK;
           }
-          if (ai_CanAct(&ai_Chars[i]) && ai_Chars[i].kind != AICHAR_NETPLAYER)
+          if (ai_IsHome(&ai_Chars[i]) && !AI_IS_HISTORY_CHAR(&ai_Chars[i]))
             cm_SendExSellObject(-1, o->ownerId, o->id, 1, ai_OwnPlayer, 0);
         } else if (o->good.active != 0) {
           o->good.active = 0;

@@ -8,7 +8,7 @@
 //! simulation state: in the message handlers (cm_Handlers, run by every machine on the server's one order of
 //! messages) and in what they run, but only on paths that every machine takes. It stays on rand() when one machine
 //! makes it alone, or on a path chosen by state that differs between machines:
-//!   - the AI of the characters a machine runs (ai_IsLocalWorker, ai_CanAct ...) and the master
+//!   - what a character's home machine runs alone (aishared.h ai_IsHome: the simulations' events) and the master
 //!     machine's tasks (CM_NET_MASTER): their results travel as messages;
 //!   - the events (he_Evts): an event whose message has flag 1 exists on its target's machine only (cm_ExLongMessage),
 //!     so all its draws are that machine's (the accident and disease simulations, the graveyard workers, the night
@@ -19,8 +19,9 @@
 //! A draw that one machine makes alone must never take this generator: the others would not advance it, and every
 //! later draw would differ (the checksum log's simRng / simDraws show it at once).
 //!
-//! A handler that seeds rand() from its message (util_Seed(m->seed): the creation of characters, the weather,
-//! crimes) already draws the same numbers everywhere, as long as nothing local draws in between; those stay.
+//! A handler that seeds rand() from its message (util_Seed(m->seed): the creation of characters, crimes), and the
+//! day's weather seeded from this generator's state (main.c main_EndRound), already draw the same numbers everywhere,
+//! as long as nothing local draws in between; those stay.
 //!
 //! The seed: the same on every machine of a game. Every machine starts a network game from seed 0 (the city's
 //! buildings draw their names while it loads); the host draws the game's seed (ai_nSeedMission, from the clock,

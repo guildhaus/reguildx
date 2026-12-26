@@ -216,7 +216,8 @@ The walks:
 Positions inside buildings are each machine's display: an interior is loaded only where it is shown. Shared logic
 must never read them. netsum's `pos` covers the town only.
 
-The weather and wind: `CMSYS_WEATHER`'s handler seeds rand() and rolls the day's weather on every machine. Readers
+The weather and wind: main.c `main_EndRound` rolls the day's weather once, in place on every machine, rand() seeded
+from simrng's state (read, not drawn). Readers
 use `sv_RainLevel`, `sv_SnowLevel`, `sv_HasRain`, `sv_HasSnow`, never the particle emitters. The carts' speed is set
 for every transport in the minute step (he_c.c `he_UpdateCartSpeeds`). The wind moves in the minute step.
 
@@ -260,8 +261,8 @@ Rules:
   simrng's state (read, not drawn), so neither simrng nor rand() moves.
 - **The fight's generator** `cm_Random`, seeded with the party's seed (below).
 - **The presentation generator** (`rng_PresState`, `rng_PresRandom`): display scripts, a fight's sounds.
-- **rand()**: each machine's own. A handler that seeds it first (the weather, hire, creation, raise dead, crime)
-  draws alike everywhere. Everything else on rand() (events' active copies, windows, 3D presentation) is local.
+- **rand()**: each machine's own. A handler that seeds it first (hire, creation, raise dead, crime) and the weather's
+  roll draw alike everywhere. Everything else on rand() (events' active copies, windows, 3D presentation) is local.
 
 Rules: a shared draw never comes from an unseeded rand(). To seed a new generator, read simrng's state instead of
 drawing from it, so the shared sequence does not shift.
@@ -376,11 +377,16 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   (`ai_SettingView`, `ai_SpreadSettingWeight`) and sends it at its exit as the player command `production_setting`
   (cmd/production_setting.zig), which makes the record on arrival where the building has none. The saves keep the
   chain on every machine alike; the master draws from the seed (`ai_SettingRandom`) on every machine.
-- **Still one machine's**: he_person.c's simulations (`he_IsAtWork`, `he_IsSimCandidate`, `he_FindGuestInn`)
-  and he_grave.c `he_GraveyardRunsHere`, whose accident and illness take a worker from his job by message (he.c
-  `he_LeaveJob`, 0x47) and whose graveyard workers' event sets the lazing bit of a worker whose job is alike by
-  message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`); the round's master tasks (`CM_NET_MASTER`); the
-  elections on the council cutscene's host.
+- **The simulations' events** (accident 0x66, disease 0x70, inn 0x68, graveyard workers 0x93) are one-machine
+  events, one on each machine. Each takes the characters whose home it is (he_person.c `he_IsAtWork`,
+  `he_IsSimCandidate`, `he_FindGuestInn`: `ai_IsHome`, the history's characters left out) and the graveyards whose
+  owner's home it is, an unowned one's the first index still playing (he_grave.c `he_GraveyardRunsHere`,
+  `ai_IsFirstHome`). Their draws are that machine's; the accident and illness take a worker from his job by message
+  (he.c `he_LeaveJob`, 0x47), the graveyard workers' event sets the lazing bit of a worker whose job is alike by
+  message (he_grave.c `he_GraveWorkerPose`, `cm_SendSetField`). A used-up good (lcdom.c `lc_UpdateGoodsReserves`)
+  is sold from its holder's home.
+- **Still one machine's**: the round's master tasks (`CM_NET_MASTER`); the elections on the council cutscene's
+  host.
 - **AP events**: five events (ransom, pillory, apprenticeship, university, lover) register an AP entry on their
   active copy only. They send it as `CMSYS_AP_EVENT` (he.h `he_AddApEventShared`), which every machine registers on
   arrival.

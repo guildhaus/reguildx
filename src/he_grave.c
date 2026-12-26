@@ -148,6 +148,7 @@ int he_RegisterEventTypeA2();
 #include "amt.h"
 #include "mission.h"
 #include "rmsg.h"
+#include "aishared.h" /* the graveyard workers' home */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
 #define HE_LOVER_FLAG                                                          \
@@ -1816,13 +1817,13 @@ void he_AllocGraveyardWorkers(AIJOB *e) {
 #define HE_GRAVE_WORKER_LAZY 1
 
 /* the port's: whether this machine runs the workers of the graveyard b. Every machine has its own event (main.c posts
-   it to the own player), and each acted on every graveyard: it read the job state its machine does not keep (job,
-   flags1b4, kept by the machine that runs the worker, ai_IsLocalWorker) and every machine sent the theft, so the
-   graveyard was robbed once per machine. Now the machine of the owner's share does, an unowned one the master's */
+   it to the own player), and each acted on every graveyard: every machine sent the theft, so the graveyard was robbed
+   once per machine. Now the owner's home machine does (aishared.h), an unowned one's the first still playing. The
+   event stays one machine's until phase 4 (docs/zig-server.md) */
 static int he_GraveyardRunsHere(AIBLD *b) {
   if (b->owner == 0xffff)
-    return (cm_NetFlags & CM_NET_MASTER) != 0;
-  return ai_Chars[b->owner].netId % ai_NumPlayers == ai_NetPlayer;
+    return ai_IsFirstHome();
+  return ai_IsHome(&ai_Chars[b->owner]);
 }
 
 /* the port's: the worker's pose ends and his lazing bit (flags1b4 bit 0, ai_EndCharExtra) is set to lazy. Where his job

@@ -3832,11 +3832,12 @@ int cm_ExGameOver(G17MSG *m, G17STAT *s) {
 }
 extern int ai_PermsDirty; /* sv.c: the panel's building permissions are out of date */
 /* 0x4c89b0, handler of type 0x20, the system message, on a copy of it by its kind: 0 seeds the random numbers and
-   sets up the weather, 2 the day end request (and the net flags 8 / 0x10), 3 sets the game clock (with the clock
-   update off), 4 shows a building's scene, 5 seeds, 6 the number of players, 7 the net player, 8 / 10 take / end
-   the mission partner (2 in the state when it is not ours), 9 the mission mode, 12 rebuilds the default scene's
-   height map, 13 colours the banners, 15 a save request, 16 a save acknowledgement, 17 counts a notice, 18 sets
-   the game speed (0..4), 19 the player who left, 20 a pending election; the state 1 (2: refused) */
+   sets up the weather (the port rolls it in place, main.c main_EndRound, and has no kind 0), 2 the day end request
+   (and the net flags 8 / 0x10), 3 sets the game clock (with the clock update off), 4 shows a building's scene, 5
+   seeds, 6 the number of players, 7 the net player, 8 / 10 take / end the mission partner (2 in the state when it is
+   not ours), 9 the mission mode, 12 rebuilds the default scene's height map, 13 colours the banners, 15 a save
+   request, 16 a save acknowledgement, 17 counts a notice, 18 sets the game speed (0..4), 19 the player who left, 20
+   a pending election; the state 1 (2: refused) */
 
 int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
   int ret = 1;
@@ -3850,15 +3851,6 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
 
     kind = msg.sys.kind;
     switch (kind) {
-    case CMSYS_WEATHER: {
-      AITIME t;
-
-      memset(&t, 0, sizeof(t));
-      t.year = msg.sys.arg[CMSYS_WEATHER_YEAR];
-      util_Seed(msg.sys.arg[CMSYS_WEATHER_SEED]);
-      sv_SetupWeather(&t, 1);
-      break;
-    }
     case CMSYS_DAY_END:
       cm_DayEndRequest = 1;
       if (msg.sys.arg[0] != 0)

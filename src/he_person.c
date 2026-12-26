@@ -106,6 +106,7 @@ int he_RegisterEventTypeA2();
 #include "ls.h"
 #include "f3init.h"
 #include "he_errand.h" /* the crime masters' crews on every machine */
+#include "aishared.h" /* the simulations' homes */
 #include "d2.h"
 #include "d3_anim.h"
 #include "d3_engine.h"
@@ -4601,7 +4602,9 @@ void he_AllocSim(AIJOB *e) {
 }
 
 /* 0x54c510, the test of a character for the accident simulation: alive (id not 0xffff, health not 0), kind 0, with
-   a building whose id is the building of its model record (the one it was sent to): then ai_IsLocalWorker, else 0 */
+   a building whose id is the building of its model record (the one it was sent to): then whether this machine runs
+   it. The original's gate 0x47e840 took the owner's netId share; the port's takes its home (aishared.h), which
+   falls to a machine still playing */
 int he_IsAtWork(AICHAR *rec) {
   AICHAR *c = rec;
   int ok = 1;
@@ -4612,7 +4615,7 @@ int he_IsAtWork(AICHAR *rec) {
     ok = 0;
   if (c->kind == AICHAR_WORKER && ok && c->bld != 0 && c->scene != 0 &&
       c->scene->group == c->bld->id)
-    return ai_IsLocalWorker(rec);
+    return ai_IsHome(rec);
   return 0;
 }
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -5010,7 +5013,8 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
 
   if (c->id == 0xffff || c->health == 0 || c->kind != AICHAR_WORKER)
     return 0;
-  if (c->scene == 0 || ai_CanAct(rec) == 0)
+  /* the original's gate 0x47e7f0 (its netId share, or the own player); the port's: its home */
+  if (c->scene == 0 || !ai_IsHome(rec) || AI_IS_HISTORY_CHAR(rec))
     return 0;
   for (i = 0; i < 16; i++) {
     b = tab[i].inn;
@@ -5653,7 +5657,10 @@ void he_RunLover(AIJOB *e) {
   gm_AddTime(&e->end, 0, 2, 0);
   e->exSlot = cm_SendExSetHE(-1, e);
 }
-/* 0x54eb80, a Ghidra miss: the figure record test of the street simulation: alive, kind below 10, and (0x47e840 or 0x47e7f0 non zero) */
+/* 0x54eb80, a Ghidra miss: the figure record test of the street simulation: alive, kind below 10, and (0x47e840 or
+   0x47e7f0 non zero). The port's: its home is this machine (aishared.h), where the original's two gates could pick
+   two machines for one character (a worker by his owner's netId share and by his own, a human by his own machine and
+   his netId share), and each simulated his disease; a worker counts whatever his flags, as 0x47e840 let him */
 
 int he_IsSimCandidate(AICHAR *rec) {
   AICHAR *c = rec;
@@ -5664,9 +5671,9 @@ int he_IsSimCandidate(AICHAR *rec) {
     return 0;
   if (c->kind >= AICHAR_FIRST_SPECIAL)
     return 0;
-  if (ai_IsLocalWorker(rec) != 0)
-    return 1;
-  return ai_CanAct(rec) != 0;
+  if (!ai_IsHome(rec))
+    return 0;
+  return c->kind == AICHAR_WORKER || c->kind == AICHAR_FOREMAN || !AI_IS_HISTORY_CHAR(c);
 }
 /* 0x54ebd0, the run handler of the disease simulation, event 0x70 (AIJOB.sim*, the twin of he_RunAccidentSim; the text
    "RunSimKrankheiten: calculating at <Day ..>" is formatted and never shown). Freed (stage -2) it frees the event.

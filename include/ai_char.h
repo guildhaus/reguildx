@@ -122,6 +122,8 @@ typedef struct
 #define AI_CHF2_OFFICE25 0x800          /* holds the office kind 0x25 (+0.5 on skill 2) */
 #define AI_CHF2_HISTEVENT 0x1000        /* the historical event character (hmt_Create) */
 #define AI_CHF2_HISTPERSON 0x2000       /* the historical person character (hmt_Create) */
+/* a character of the history (hmt_Create), which the original's gate 0x47e7f0 left out */
+#define AI_IS_HISTORY_CHAR(c) (((c)->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) != 0)
 #define AI_CHF2_CHAT_HELD 0x20000       /* held a chat at the tailor's (ai_TailorChatWindow) */
 #define AI_CHF2_DISMISSAL_USED 0x40000  /* had an office holder dismissed (ai_DismissalHandler) */
 #define AI_CHF2_INTERROGATED 0x80000    /* held an interrogation (ai_Interrogate) */

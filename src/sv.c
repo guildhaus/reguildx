@@ -7434,7 +7434,7 @@ void sv_UpdateWeather(void) {
   }
 }
 /* The port's: the weather the game reads (a cart's speed, a fire's burning, the walks through town) from the hour's
-   clouds and the winter weather, which every machine rolls alike (CMSYS_WEATHER's seed, the home town's chances)
+   clouds and the winter weather, which every machine rolls alike (main_EndRound's seed, the home town's chances)
    and the saves keep. The original read the emitters: whether sv_SetupWeather made them (by the winter weather,
    as here) and their particle counts, which follow the frames: sv_UpdateWeather sets these levels only at a frame of
    the game screen, d3t_DrawRain / d3t_DrawSnow ramp the count to them over a second of each machine's own time. */

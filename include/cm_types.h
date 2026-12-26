@@ -924,9 +924,7 @@ typedef struct
 /* the kinds of the system message CMMSG_SYS (G17SYSMSG.kind, data[0]; cm_SendExSysMessage, cm_ExSysMessage) */
 /* the payload (G17SYSMSG: arg[n] the ints, b the first byte) of each kind is noted with it; the struct cannot get a
    named view: any member added to its union changes VC6's code for unrelated functions (like an enum) */
-#define CMSYS_WEATHER 0  /* sets up the weather: arg[CMSYS_WEATHER_YEAR] the year, arg[CMSYS_WEATHER_SEED] a seed */
-#define CMSYS_WEATHER_YEAR 0
-#define CMSYS_WEATHER_SEED 1
+/* 0, the original's weather (a seed), is gone: every machine rolls the day's weather in place (main.c main_EndRound) */
 #define CMSYS_END_ROUND 1  /* sent when a round's turn is done; no kind of the handler */
 #define CMSYS_DAY_END 2  /* the server's day end: arg[0] 1 makes the receiver CM_NET_MASTER, 0 CM_NET_NOT_MASTER */
 #define CMSYS_CLOCK 3  /* sets the game clock: time */

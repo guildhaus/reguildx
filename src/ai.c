@@ -414,8 +414,8 @@ void ai_UpdateCharacters(void) {
              (((unsigned char)c->id ^ (unsigned char)ai_Time_rec.hour) & 1) == 0))
           ai_MasterUpdate(c);
         /* the port's (docs/lockstep.md, seam B): decayed in place on every machine, where the original sent the
-           delta from each machine ai_CanAct picks (the character's own one and the one its netId falls to) and,
-           for a historical character, from every machine; the walk is shared (ai_UpdateInfo is saved) */
+           delta from each machine its gate 0x47e7f0 picks (the character's own one and the one its netId falls
+           to) and, for a historical character, from every machine; the walk is shared (ai_UpdateInfo is saved) */
         if (c->v024 != 0) {
           whole = c->v024;
           whole = -whole - (int)(whole * -0.89f);
@@ -434,30 +434,6 @@ void ai_UpdateCharacters(void) {
     }
     sprintf(buf, "Next Player: %i", ai_UpdateInfo.start);
   }
-}
-/* 0x47e7f0, the character can act now (this machine runs it, and no flag 0x3000) */
-
-int ai_CanAct(AICHAR *c) {
-  if ((c->kind == AICHAR_PLAYER || c->netId % ai_NumPlayers == ai_NetPlayer) &&
-      (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0)
-    return 1;
-  return 0;
-}
-/* 0x47e840, whether this machine runs this worker (kinds 0 / 1): the building owner's net id is this
-   machine's share of the players (multiplayer); a single player runs every worker */
-
-int ai_IsLocalWorker(AICHAR *c) {
-  unsigned short id;
-  AICHAR *o;
-
-  if (c->kind != AICHAR_WORKER && c->kind != AICHAR_FOREMAN)
-    return 0;
-  o = c;
-  if (c->bld != 0 && (id = c->bld->owner) != 0xffff)
-    o = &ai_Chars[id];
-  if (o->netId % ai_NumPlayers != ai_NetPlayer)
-    return 0;
-  return 1;
 }
 /* 0x47e940, resets the job state of a working character (kinds 1 / 2 with a job): clears the 16 bytes
    at 0x1b4 (the flags, budget, product and target) and sets AI_WORK_ORDER_ACTIVE */

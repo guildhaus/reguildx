@@ -40,7 +40,7 @@ void ai_HomeLeft(int slot) {
 
 static int ai_Players(void) { return ai_NumPlayers != 0 ? ai_NumPlayers : 1; }
 
-/* a worker, foreman or master with a job in a building someone owns runs for the owner (ai_IsLocalWorker,
+/* a worker, foreman or master with a job in a building someone owns runs for the owner (0x47e840,
    0x47e8b0); a master without a job runs for itself (the original's master gate, 0x47dd90) */
 static int ai_WorksForOwner(const AICHAR *c) {
   if (c->bld == 0 || c->bld->owner == 0xffff)
@@ -74,6 +74,8 @@ int ai_HomeSlot(const AICHAR *c) {
 }
 
 int ai_IsHome(const AICHAR *c) { return ai_HomeSlot(c) == ai_NetPlayer; }
+
+int ai_IsFirstHome(void) { return ai_LiveSlot(0, ai_Players(), ai_HomesLeft) == ai_NetPlayer; }
 
 AICHAR *ai_HomePlayer(const AICHAR *c) {
   int slot = ai_HomeSlot(c);

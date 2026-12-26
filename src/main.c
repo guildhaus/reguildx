@@ -31,6 +31,7 @@
 #include "d3_int_io.h"
 #include "err.h"
 #include "tr.h"
+#include "simrng.h" /* the port's weather seed */
 #include "vfs.h"
 #include "tb.h"
 #include "msx.h"
@@ -3373,7 +3374,7 @@ void main_EndGame(void) {
   ai_PlayerBuilding = 0;
   ai_FallbackBuilding = 0;
 }
-/* 0x538140, "main_RundenBeginn": the start of a game round (main_Round): for every active character (kind 1 .. 8; in a network game only those ai_CanAct allows, not kind 7) the one-shot message texts are queued as AP events (he_AddApEvent decrements the counter byte of an existing entry): the outstanding bills of the title groups of the kinds 6 / 5, the items 0x2c1 / 0x15b / 0x2c4, the flags 0x100000 / 0x200000 of flags1cc (sent back cleared), the guild house (bld2) and the buildings of the character; finally the money delta (the free capacity of what it carries + 4 + the sum of the AP events of the character) */
+/* 0x538140, "main_RundenBeginn": the start of a game round (main_Round): for every active character (kind 1 .. 8; in a network game only those 0x47e7f0 allows, not kind 7) the one-shot message texts are queued as AP events (he_AddApEvent decrements the counter byte of an existing entry): the outstanding bills of the title groups of the kinds 6 / 5, the items 0x2c1 / 0x15b / 0x2c4, the flags 0x100000 / 0x200000 of flags1cc (sent back cleared), the guild house (bld2) and the buildings of the character; finally the money delta (the free capacity of what it carries + 4 + the sum of the AP events of the character) */
 
 void main_RundenBeginn(void) {
   GMCARRY carry;
@@ -3392,7 +3393,7 @@ void main_RundenBeginn(void) {
   sprintf(hdr, "main_RundenBeginn(): init round no %i", main_Round);
   /* the port's (docs/lockstep.md, the AI): on every machine for every character, its draws from the round's
      stream and its sends applied in place. The original's network game began only the characters this machine runs
-     (ai_CanAct, which also leaves out the history's characters) and sent the results; its offline game began every
+     (0x47e7f0, which also leaves out the history's characters) and sent the results; its offline game began every
      character, as single player and now every machine do */
   region = ai_SharedBegin(AI_PART_ROUND);
   for (i = 0; i < 768; i++) {
@@ -3555,14 +3556,9 @@ int gm_CharacterIncomes(unsigned short id, GMINCOME *out, unsigned char flags); 
 void main_EndRound(void) {
   GMCARRY
   carry; /* what gm_CollectCarried collects (the original's buffer sits at +0x1a8 of a 0x3b8 frame) */
-  struct {
-    int clock0;
-    int tick;
-    char pad[0x74];
-  } sysmsg;
   AICHAR *ch;
   short rid;
-  AITIME clk;
+  AITIME clk, wx;
   D2FADE *fade;
   AIFIN *fin;
   AIBLD *b = 0;
@@ -3570,7 +3566,7 @@ void main_EndRound(void) {
   CHARACTER *fig;
   CHACTION *act;
   int season;
-  int win, r, k, q, home;
+  int win, r, k, home;
   AISHARED region;
   CHARACTER *scene;
   int weight;
@@ -3608,10 +3604,13 @@ void main_EndRound(void) {
   sv_SeasonState = sv_ClockSeason(&clk);
   gm_FindRichest(&rid, &k);
   k = 0;
-  sysmsg.clock0 = clk.year;
-  sysmsg.tick = netrec_Clock(); /* the port's netrec_Clock (netrec.h) */
-  q = cm_SendExSysMessage(CMSYS_WEATHER, &sysmsg);
-  cm_AwaitSlot(q, SV_FRAME_ROUND_WAIT);
+  /* the port's: the day's weather is rolled once, in place on every machine, rand() seeded from simrng's state
+     (read, not drawn). The original's round sent the system message 0 (the year and its machine's clock as the
+     seed) from every machine, and each arrival rolled the day anew: the last one in the order stood */
+  memset(&wx, 0, sizeof(wx));
+  wx.year = clk.year;
+  util_Seed(simrng_State());
+  sv_SetupWeather(&wx, 1);
   sv_SetClockOff(1);
   if ((ai_GameFlags & GAME_TUTORIAL) == 0) {
     if (he_FindEvent(1, 0, HE_SIM_UNFALL) == 0) {
@@ -3757,7 +3756,7 @@ void main_EndRound(void) {
     while (obj != 0) {
       scene = obj->sceneObj;
       b = gm_BuildQuery(1, 1, obj->cart.bldId);
-      if (b != 0 && (ch = &ai_Chars[b->owner]) != 0 && ai_CanAct(ch) != 0)
+      if (b != 0 && (ch = &ai_Chars[b->owner]) != 0 && ai_IsHome(ch) && !AI_IS_HISTORY_CHAR(ch))
         ch_SetVisible(scene, 1);
       else
         ch_SetVisible(scene, 0);
@@ -5049,7 +5048,7 @@ void main_GameLoop(int ctl) {
        (docs/lockstep.md, the in-process transport), where the original ran offline: its sends went straight into
        its receive list (cm_FlushSendQueue) and its clock was the frames' own (sv_RunFrame's time sends). The session
        ORs in its start flags. One player: a loaded game keeps the count of the game before (a network game's), by
-       which the AI gates (ai_IsLocalWorker, ai_CanAct) would share the characters out */
+       which the AI gates (0x47e840, 0x47e7f0) would share the characters out */
     cm_NetFlags = 0;
     ai_NumPlayers = 1;
     netrec_SoloStart(ai_CityName, (ai_GameFlags & GAME_LOADED) != 0 ? main_NetSaveName_str : 0);

@@ -244,8 +244,6 @@ int ai_WorksForMaster(AICHAR *c);  /* 0x47dd70 */
 AICHAR *ai_FindPartner(AICHAR *c); /* 0x47ddf0 */
 void ai_MasterUpdate(AICHAR *c);   /* 0x47e360 */
 void ai_UpdateCharacters(void);    /* 0x47e560 */
-int ai_CanAct(AICHAR *c);          /* 0x47e7f0 */
-int ai_IsLocalWorker(AICHAR *c);   /* 0x47e840 */
 void ai_ResetJob(AICHAR *c);       /* 0x47e940 */
 /* 0x47e990 for every master, the port's: the masters of the owned businesses, which run on every machine, in the
    masters' shared region at the minute's message point (cm.c cm_ExTime) */
