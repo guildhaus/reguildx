@@ -107,6 +107,7 @@ const zig_values = .{
     .{ "CMSYS_CLOCK_UNITS", frame.clock_arg.units },
     .{ "CMSYS_TURN_IDLE", frame.turn_count_idle },
     .{ "CMSYS_SOLO_CLOCK", @backingInt(frame.Sys.solo_clock) },
+    .{ "CMSYS_PARTY_POSTPONE", @backingInt(frame.Sys.party_postpone) },
     .{ "CMSYS_SOLO_CLOCK_SECONDS", frame.solo_clock_arg.seconds },
     .{ "CMSYS_SOLO_CLOCK_UPDATE_TICKS", frame.solo_clock_arg.update_ticks },
     .{ "CMSYS_SOLO_CLOCK_DAY_END", frame.solo_clock_arg.day_end },

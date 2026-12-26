@@ -10,8 +10,9 @@
    The shared region. Between ai_SharedBegin(part) and ai_SharedEnd a part of the AI runs on every machine alike: its
    draws come from the part's stream (simrng.h, rng.h rng_StreamBegin), and a send (cm.c cm_QueueSend) is applied in
    place: its handler runs at once as another machine's message (s 0), with the stream suspended and the queries'
-   cursors kept (f3gm.h gm_SaveQueries); a group is checked whole and applied or refused whole. A message of an event,
-   a party or a fight (class c) is refused there unless it goes from home, and a session's message too; each refusal
+   cursors kept (f3gm.h gm_SaveQueries); a group is checked whole and applied or refused whole. A party record's
+   changes apply in place too, its postponement (a system message) included. A message of an event, a fight or a
+   cutscene's own (class c) is refused there unless it goes from home, and a session's message too; each refusal
    and each wait for an answer inside a region is traced "ai: shared region: " (tools/netsim.zig fails a run on it).
    An event's message (its creation, post or a member's leave) of a shared kind applies in place like plain state;
    in the events' region (AI_PART_EVENTS) one of another kind goes from the home of the character it names.
@@ -23,7 +24,7 @@
 
    A region's event searches walk the records by their id and leave out a network game's one-machine events
    (he.h he_FindOrdered, he_SeenShared); a handler run in place gives its slot the value it would give an echo's
-   (cm.c cm_KeepValue: the hired or created character). */
+   (cm.c cm_KeepValue: the hired or created character, the new party). */
 #ifndef AISHARED_H
 #define AISHARED_H
 
@@ -46,6 +47,8 @@ struct AICHAR;
 int cm_SharedClass(unsigned char type);
 /* the class of a send that names an event of the kind `kind` (-1: none) */
 int cm_SharedClassOf(unsigned char type, int kind);
+/* the class of a system message of the kind `kind` (CMSYS_*) */
+int cm_SharedSysClass(unsigned char kind);
 
 /* the index that runs the home `slot` now: itself while it plays, else the first of `players` not in `left` */
 int ai_LiveSlot(int slot, int players, unsigned int left);

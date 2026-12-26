@@ -144,6 +144,9 @@ pub const Sys = enum(u8) {
     turn = 0x43,
     /// the port's single player on the session core: the game's clock, args `solo_clock_arg` (session.zig `Solo`)
     solo_clock = 0x44,
+    /// the port's: a party's owner moves its time (cmscene.c cm_PartyPostponeArrived); plain state in a shared region
+    /// (aishared.zig `sysClass`)
+    party_postpone = 0x45,
     /// the port's desync check: a game's state hash of a minute, args `hash_arg` (session.zig)
     state_hash = 0x49,
     /// the port's desync check, the server's: the players' hashes of a minute differ or agree again, args

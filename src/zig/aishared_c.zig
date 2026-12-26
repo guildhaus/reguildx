@@ -20,6 +20,11 @@ export fn cm_SharedClassOf(t: u8, kind: c_int) callconv(.c) c_int {
     return @backingInt(aishared.sendClassOf(@fromBackingInt(@intCast(t)), k));
 }
 
+/// the class of a system message of the kind `kind`, a CM_SHARED_* (aishared.sysClass)
+export fn cm_SharedSysClass(kind: u8) callconv(.c) c_int {
+    return @backingInt(aishared.sysClass(@fromBackingInt(kind)));
+}
+
 /// whether the event kind is shared simulation (aishared.shared_kinds)
 export fn he_KindShared(kind: c_int) callconv(.c) c_int {
     const k = std.math.cast(u8, kind) orelse return 0;
@@ -48,6 +53,8 @@ test "the C layer's live slot and class" {
     try std.testing.expectEqual(@as(c_int, 0), cm_SharedClassOf(0x1c, 0x80));
     try std.testing.expectEqual(@as(c_int, 3), cm_SharedClassOf(0x1c, 0x66));
     try std.testing.expectEqual(@as(c_int, 3), cm_SharedClassOf(0x1c, -1));
+    try std.testing.expectEqual(@as(c_int, 0), cm_SharedSysClass(0x45));
+    try std.testing.expectEqual(@as(c_int, 4), cm_SharedSysClass(0x0e));
     try std.testing.expectEqual(@as(c_int, 1), he_KindShared(0x81));
     try std.testing.expectEqual(@as(c_int, 0), he_KindShared(0x66));
     try std.testing.expectEqual(@as(c_int, 0), he_KindShared(0x180));

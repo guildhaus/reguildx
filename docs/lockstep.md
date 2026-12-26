@@ -327,9 +327,11 @@ and kept by RGXSTAT1.
 - Event searches walk the records by id (he.c `he_FindOrdered`, `he_FindAfter`) and skip a network game's
   one-machine events (`he_SeenShared`).
 - A send's class comes from aishared.zig `sendClass`; an event's message (its creation `long_message`, its post
-  `set_he`, a member's leave `change_player_he`) of a shared kind is plain state (`sendClassOf`, below). An event,
-  party or fight message (class c) that is not sent from home, a session message, a group left open and a wait for an
-  answer are refused and traced "ai: shared region: ..."; netsim fails a run on that line.
+  `set_he`, a member's leave `change_player_he`) of a shared kind is plain state (`sendClassOf`, below), and so are a
+  party record's changes (parties and fights, below), its postponement `CMSYS_PARTY_POSTPONE` the one system message
+  (`sysClass`). An event's, a fight's or a cutscene's own message (class c: `cut_info`, `alloc_cutscene`, `cut_entry`,
+  `cut_entry_update`, `damage`, `fight_command`) that is not sent from home, a session message, a group left open and
+  a wait for an answer are refused and traced "ai: shared region: ..."; netsim fails a run on that line.
 
 **Home sends.** Between `cm_HomeBegin(c)` and `cm_HomeEnd`, and by `cm_SendFromHome(c, msg)`, sends go from c's home
 only; on the other machines their slots are done at once. Groups that hold an event go whole from home, so the
@@ -506,12 +508,17 @@ the acks of the humans still in the game.
 ## Parties and fights
 
 **Parties** (cmscene.c, `G28REC`): a party record is the same on every machine at every message point. It comes by
-message (0x27) and every change goes by message: the master change (0x65), postponements (`CMSYS_PARTY_POSTPONE`),
-the cancel (0x58) and the end (`CMSYS_PARTY_END`, sent by the host's machine while the host plays, else the master's).
-No machine drops or changes a party in place. A cutscene runs on a copy of the record (`cm_RunParty`), and a machine
-that still owes a run when the end arrives runs it from a kept copy. `cm_UpdateParties` runs per frame because it
-starts cutscenes; its shared decisions read only the clock and the records and go out as messages. `done` and
-`window` are each machine's own.
+message (0x27) and every change goes by message: the members' joins (0x29) and leaves (0x2a), the master change
+(0x65), postponements (`CMSYS_PARTY_POSTPONE`), the ready (0x59), the cancel (0x58) and the end (`CMSYS_PARTY_END`,
+sent by the host's machine while the host plays, else the master's). No machine drops or changes a party on its own.
+In a shared region these messages but the end apply in place on every machine, at the same point of the message
+order: a new party takes its id from every machine's counter (`ai_NextPartyId`) and its seed from simrng
+(`cm_DrawSeed`), and its send's slot holds the record at once (`cm_KeepValue`), as an echo's would. A send applied in
+place never goes on the wire, and one from home (`cm_HomeBegin`) only goes on the wire, so no change applies twice;
+the region's parties and the wire's count their ids in the one message order. A cutscene runs on a copy of the
+record (`cm_RunParty`), and a machine that still owes a run when the end arrives runs it from a kept copy.
+`cm_UpdateParties` runs per frame because it starts cutscenes; its shared decisions read only the clock and the
+records and go out as messages. `done` and `window` are each machine's own.
 
 **The fight between machines** (cmfight.c): a fight runs on its members' machines, alike on each.
 - Each member's fight loop sends `CMSYS_FIGHT_READY`; the simulation (`cm_Sim`) starts at the tick after the last

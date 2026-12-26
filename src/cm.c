@@ -517,7 +517,11 @@ static int cm_SendShared(G17MSG *src) {
   int k, slot, r;
   AICHAR *c;
 
-  k = cm_SharedClassOf(src->type, cm_SendEvent(src, &c));
+  if (src->type == CMMSG_SYS) {
+    c = 0;
+    k = cm_SharedSysClass(src->data[0]);
+  } else
+    k = cm_SharedClassOf(src->type, cm_SendEvent(src, &c));
   if (k == CM_SHARED_EVENT && ai_CurrentPart() == AI_PART_EVENTS && cm_SharedGroupLen == CM_NO_GROUP &&
       (src->type == CMMSG_LONG_MESSAGE || src->type == CMMSG_SET_HE || src->type == CMMSG_CHANGE_PLAYER_HE))
     return cm_SendEventFromHome(src, c);
@@ -4068,7 +4072,8 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     s->state = ret;
     s->ref = 0;
   }
-  return 0;
+  /* the port's: run in place (cm_RunHere) the slot's state comes from the result; the original returned 0 */
+  return ret == CM_SLOT_REFUSED;
 }
 /* 0x4c8de0, handler of type 0x21: kills the character the message names (its netId) with its mode
    (cm_SendKillCharacter), after stopping the event script it runs */
@@ -4269,7 +4274,8 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
       s->state = CM_SLOT_DONE;
       s->kind = 9;
       s->ref = o;
-    }
+    } else
+      cm_KeepValue(9, o); /* made in place (cm_RunHere): the slot's value, as the echo's */
   }
   if (o->kind == 5) {
     if (ai_Chars[ai_PlayerId].netId != o->members[0] && !(ai_GameFlags & GAME_NETWORK))

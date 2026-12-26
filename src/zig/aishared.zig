@@ -4,10 +4,11 @@
 //! - The home machine's remap: a character's home is a player index (its netId share, or its human owner's); one
 //!   that left the game is replaced by the first that is still in it, which every game names alike.
 //! - What a send does inside a shared region (cm.c cm_QueueSend): the message classes of the plan's map. A message
-//!   whose handler changes plain state, answers or presents is applied in place on every machine; one that makes or
-//!   changes an event, a party or a fight (class c) exists on one machine's word, so in a region it is refused (it
-//!   must go from the home machine, cm_HomeBegin), unless it makes or changes an event of a shared kind
-//!   (`shared_kinds`), which every machine runs alike; the session's own messages have no place in the AI.
+//!   whose handler changes plain state, answers or presents is applied in place on every machine, a party record's
+//!   changes too (its records are alike on every machine); one that makes or changes an event or a fight, or a
+//!   cutscene's own (class c), exists on one machine's word, so in a region it is refused (it must go from the home
+//!   machine, cm_HomeBegin), unless it makes or changes an event of a shared kind (`shared_kinds`), which every
+//!   machine runs alike; the session's own messages have no place in the AI, but for a party's postponement.
 
 const std = @import("std");
 const frame = @import("server/frame.zig");
@@ -33,7 +34,7 @@ pub const SendClass = enum(c_int) {
     in_place = 0,
     group_begin = 1,
     group_end = 2,
-    /// class c: an event, a party or a fight; refused in a region
+    /// class c: an event, a fight or a cutscene's own; refused in a region
     event = 3,
     /// the session's and the lobby's messages and the server's own
     session = 4,
@@ -78,17 +79,12 @@ pub fn sendClass(t: frame.Type) SendClass {
         .set_he,
         .change_player_he,
         .cut_info,
-        .new_party,
         .alloc_cutscene,
-        .add_party_member,
-        .leave_party,
         .cut_entry,
         .cut_entry_update,
         .damage,
         .fight_command,
         .message_record,
-        .cancel_party,
-        .cutscene_ready,
         .grave_order,
         .grave_move,
         .raise_dead,
@@ -176,6 +172,12 @@ pub fn sendClass(t: frame.Type) SendClass {
         .spy_report,
         .create_alchemist,
         .alchemist_order,
+        // a party record's changes (cmscene.c): its id comes from every machine's counter, its seed from simrng
+        .new_party,
+        .add_party_member,
+        .leave_party,
+        .cancel_party,
+        .cutscene_ready,
         .master_change,
         .effect,
         .set_route,
@@ -183,6 +185,15 @@ pub fn sendClass(t: frame.Type) SendClass {
         => .in_place,
         // no handler: the server drops it (frame.type_count)
         _ => .session,
+    };
+}
+
+/// the class of a system message of the kind `kind`: the session's, but for a party's postponement, a change of its
+/// record (cmscene.c cm_PartyPostponeArrived)
+pub fn sysClass(kind: frame.Sys) SendClass {
+    return switch (kind) {
+        .party_postpone => .in_place,
+        else => .session,
     };
 }
 
@@ -209,9 +220,9 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
-    // a party's or a fight's message stays class c whatever kind it names; a plain one stays in place
-    try testing.expectEqual(SendClass.event, sendClassOf(.new_party, 0x80));
+    // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place
     try testing.expectEqual(SendClass.event, sendClassOf(.shots, 0x80));
+    try testing.expectEqual(SendClass.in_place, sendClassOf(.new_party, 0x66));
     try testing.expectEqual(SendClass.in_place, sendClassOf(.money_delta, 0x66));
     try testing.expectEqual(SendClass.session, sendClassOf(.sys, 0x80));
 }
@@ -234,6 +245,11 @@ test "every type with a handler has a class, the events and the session's apart 
     try testing.expectEqual(SendClass.in_place, sendClass(.money_delta));
     try testing.expectEqual(SendClass.in_place, sendClass(.field_deltas));
     try testing.expectEqual(SendClass.in_place, sendClass(.hire));
+    const party = [_]frame.Type{ .new_party, .add_party_member, .leave_party, .cancel_party, .cutscene_ready };
+    for (party ++ [_]frame.Type{.master_change}) |t| try testing.expectEqual(SendClass.in_place, sendClass(t));
+    // a cutscene's own messages stay class c
+    for ([_]frame.Type{ .cut_info, .alloc_cutscene, .cut_entry, .cut_entry_update, .damage, .fight_command }) |t|
+        try testing.expectEqual(SendClass.event, sendClass(t));
     try testing.expectEqual(SendClass.session, sendClass(.sys));
     try testing.expectEqual(SendClass.session, sendClass(.time));
     try testing.expectEqual(SendClass.group_begin, sendClass(.group_begin));
@@ -243,4 +259,10 @@ test "every type with a handler has a class, the events and the session's apart 
         if (std.enums.tagName(frame.Type, @fromBackingInt(@intCast(t))) != null) named += 1;
     }
     try testing.expectEqual(frame.type_count, named);
+}
+
+test "a system message is the session's, a party's postponement plain state" {
+    try testing.expectEqual(SendClass.in_place, sysClass(.party_postpone));
+    try testing.expectEqual(SendClass.session, sysClass(.sync));
+    try testing.expectEqual(SendClass.session, sysClass(.day_end));
 }
