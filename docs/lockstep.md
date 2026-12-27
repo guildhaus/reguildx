@@ -176,11 +176,12 @@ for a turn not yet received, the first one too: ticks taken after such a wait wo
 it would wait at every turn from then on. Unpaced, a frame takes one tick, so every machine runs the same frames per
 minute. The first sync that finds the budget used up queues the TURN_DONE, one per turn. When the next turn is received
 already (the lookahead), the same frame runs it (sv.c `sv_RunFrame` polls while the budget is used up). Otherwise,
-paced, a frame waits at most `NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message. While the game window
-is minimised or hidden (netsim's games), a paced frame whose budget has ticks left but finds none counted waits for the
-timer's next tick or the window's input, `NR_WAIT_MS` at most (`netrec_AwaitTick`): with turns in hand nothing else
-holds it, and such a window's present does not wait for the display, so it would run thousands of frames a second. A
-shown window's present waits for the display and draws at its rate, above the ticks' (about 71 a second).
+paced, a frame waits at most `NR_WAIT_MS` and is drawn anyway (at FPS='s rate until its slot); unpaced, it waits for a
+message. A message ends the wait at once. While the game window is minimised or hidden (netsim's games), a paced frame
+whose budget has ticks left but finds none counted waits for the timer's next tick or the window's input, `NR_WAIT_MS`
+at most (`netrec_AwaitTick`): with turns in hand nothing else holds it, and such a window's present does not wait for
+the display, so it would run thousands of frames a second. A shown window's present waits for the display and draws
+at its rate, above the ticks' (about 71 a second).
 
 **A frame across turns.** With a lookahead the frame goes on into the turn it ran (netrec.c `netrec_NextTurn`): it
 takes that turn's ticks, the timer's up to `TB_FRAME_TICKS` in all (unpaced: those its one tick or its JITTER pattern
@@ -290,10 +291,10 @@ onto a raised floor, which eases up by a quarter of the height a step, is drawn 
 anew every frame, and once more at its tick when it stops. `worldMatrix`, `pos`, `matrix`, the level of detail and
 the surface stay the tick's. Between two drawings `cameraMatrix` is the last drawing's until the object's next write.
 The shadows take the drawn world (tl/d3s.c through `d3_DrawnWorld` and `d3_DrawnPoint`), and a blended frame
-projects a blended object's shadow anew. The screen's readers (picking `d3_GetBounds`, the screen boxes of
-d3_interface.c, the band selection of sv.c) take `cameraMatrix` as the last drawing drew it (`d3_DrawnMatrix`): a
-click hits what is shown, and the command it makes carries no matrix. `[Gfx] Interpolate=0` in game.INI draws every
-object at its tick.
+projects a blended object's shadow anew; the mirror reflects the drawn worlds too (tl/d3_mir.c). The screen's readers
+(picking `d3_GetBounds`, the screen boxes of d3_interface.c, the band selection of sv.c) take `cameraMatrix` as the
+last drawing drew it (`d3_DrawnMatrix`): a click hits what is shown, and the command it makes carries no matrix.
+`[Gfx] Interpolate=0` in game.INI draws every object at its tick.
 
 In a session game, a tick runs its step only inside the turns (`netrec_SimTicks`). Outside them (the lobby, the
 loading) the frames move bodies by their own time and the shared steps stand. The game's tick `tb_GameTicks` counts
@@ -1022,21 +1023,22 @@ day, which ANSWER answers too, as the history's questions the setup HISTORY brin
 - **A paced run over a network delay** (`--pace --timescale 1 --latency 50`): the lookahead's turns in flight. The
   frames' report shows the waits for a turn; `LOOKAHEAD=<ms>` among the arguments runs the same with another
   lookahead.
-- **A run at a display's frame rate** (`--timescale 1 --minutes 30 --fps 0=144 DRAWLOG=8`): `--fps K=HZ`
-  (FPS=<hz>) makes player k's minimised window draw HZ frames a second inside the turns, as a shown window does on a
-  display of that rate, whatever ticks are due (paced only; netrec.c `netrec_AwaitTick`). DRAWLOG=<n> makes each
-  game log, for every frame that draws the town, the wall time, the simulation steps so far, the share of the way to
-  the next tick it draws (`tb_Alpha`), the 3D drawing's time (`d3_RenderUs`) and the tick and drawn places of the
-  first n shown walkers, their first n carts and the first n animals (netrec.h, ch.c `ch_DrawLog`; the drawn place
-  is the one the drawing took, `d3_DrawnPoint`; while a shadow of it is shown, the place that shadow was projected
-  for, `d3_DrawnShadow`). netsim then reports per game and kind how smoothly it draws them
-  (tools/drawlog_check.zig): the share of a moving object's frames in which its drawn place changes and how even its
-  drawn progress keeps up with the wall clock (the coefficient of variation of its rate, the progress being the step
-  and the share of the step's move drawn; drawn at the ticks about 1), and it fails a drawn
-  place that goes back along the object's way within a step or leaves the segment between its last two tick places,
-  or a jump (a step along the ground longer than `max_move`, a body placed by a message) not drawn at its tick place
-  at once, and a shadow projected for another place than the drawn one. At 144 frames a second nearly every frame
-  changes a moving object's place; with `Interpolate=0` about half do.
+- **A run at a display's frame rate** (`--timescale 1 --minutes 30 --fps 0=144 DRAWLOG=8`): `--fps K=HZ` (FPS=<hz>)
+  makes player k's minimised window draw HZ frames a second inside the turns, as a shown window does on a display of
+  that rate, whatever ticks are due (paced only; netrec.c `netrec_AwaitTick`). A frame that waits for a turn waits for
+  its slot too; a message that comes meanwhile ends the wait at once, runs, and the frame is drawn in its slot
+  (`netrec_AwaitDraw`). DRAWLOG=<n> makes each game log, for every frame that draws the town, the wall time, the
+  simulation steps so far, the share of the way to the next tick it draws (`tb_Alpha`), the 3D drawing's time
+  (`d3_RenderUs`) and the tick and drawn places of the first n shown walkers, their first n carts and the first n
+  animals (netrec.h, ch.c `ch_DrawLog`; the drawn place is the one the drawing took, `d3_DrawnPoint`; while a shadow of
+  it is shown, the place that shadow was projected for, `d3_DrawnShadow`). netsim then reports per game and kind how
+  smoothly it draws them (tools/drawlog_check.zig): the share of a moving object's frames in which its drawn place
+  changes and how even its drawn progress keeps up with the wall clock (the coefficient of variation of its rate, the
+  progress being the step and the share of the step's move drawn; drawn at the ticks about 1), and it fails a drawn
+  place that goes back along the object's way within a step or leaves the segment between its last two tick places, or a
+  jump (a step along the ground longer than `max_move`, a body placed by a message) not drawn at its tick place at once,
+  and a shadow projected for another place than the drawn one. At 144 frames a second nearly every frame changes a
+  moving object's place; with `Interpolate=0` about half do.
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike.

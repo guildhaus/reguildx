@@ -68,7 +68,7 @@ void d3_MirRender(D3OBJECT *obj) {
   if (obj && obj->info && obj->info->mesh && obj->info->mesh->tlflags & 4) {
     if (!(obj->stateFlags & D3OF_WORLDCURRENT) || !(obj->stateFlags & D3OF_CAMCURRENT))
       d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
-    D3DXMatrixInverse(&m, 0, (D3DXMATRIX *)&obj->material->worldMatrix);
+    D3DXMatrixInverse(&m, 0, (D3DXMATRIX *)d3_DrawnWorld(obj)); /* the port's: as cameraMatrix below, the drawn one */
     D3DXMatrixTranspose(&m, &m);
     D3DXPlaneTransform(&p, (D3DXPLANE *)obj->info->mesh->plane, &m);
     D3DXMatrixReflect(&r, &p);
@@ -113,8 +113,8 @@ char d3_MirDrawObject(D3OBJECT *obj, D3MATRIX *reflect) {
     lit = 0;
     if (!(obj->stateFlags & D3OF_WORLDCURRENT))
       d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
-    D3DXMatrixMultiply((D3DXMATRIX *)&obj->material->unk15fc, (D3DXMATRIX *)&obj->material->worldMatrix,
-                       (D3DXMATRIX *)reflect);
+    /* the port's: the image of the place the drawing put it */
+    D3DXMatrixMultiply((D3DXMATRIX *)&obj->material->unk15fc, (D3DXMATRIX *)d3_DrawnWorld(obj), (D3DXMATRIX *)reflect);
     D3DXMatrixTranslation(&t, -d3_pCamera->pos.x, -d3_pCamera->pos.y, -d3_pCamera->pos.z);
     D3DXMatrixMultiply((D3DXMATRIX *)&obj->material->unk15fc, (D3DXMATRIX *)&obj->material->unk15fc, &t);
     D3DXMatrixMultiply((D3DXMATRIX *)&obj->material->unk15fc, (D3DXMATRIX *)&obj->material->unk15fc,

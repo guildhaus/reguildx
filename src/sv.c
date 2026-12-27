@@ -7742,6 +7742,7 @@ l64:
   if ((mask & SV_FRAME_SCRIPTS) != 0 && !d3_ObjectsByTick)
     evt_StepLocal();
   netrec_Prof(NR_PROF_LOGIC); /* the port's replay profile (netrec.h) */
+  netrec_AwaitDraw();
   tb_FrameAlpha();
   if (ai_FrameWait == 0 &&
       ((mask & 0x80) == 0 || (d2_FlushDirty(), ai_FrameWait == 0)) &&

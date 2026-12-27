@@ -103,8 +103,12 @@ void netrec_Pump(void);
    The port's FPS=<hz>, a test's: inside the turns, paced, such a frame waits for the next of hz slots a second on the
    wall clock instead, whatever ticks are counted, so that a hidden window draws as a shown one on a display of hz
    (tools/netsim.zig --fps K=HZ), single player's while its budget is used up too: its session makes the next turn
-   at the frame's poll. Unpaced it does nothing */
+   at the frame's poll. A network game's frame that waits for a turn waits for its slot after its sync instead
+   (netrec.c nr_Wait), where a message ends the wait at once. Unpaced it does nothing */
 void netrec_AwaitTick(void);
+/* sv_RunFrame, before its drawing: FPS='s frame that a message woke while it waited for a turn (netrec.c nr_Wait)
+   ran that message at once; it is drawn in the slot it waited for, as a display's frame is */
+void netrec_AwaitDraw(void);
 /* the port's: whether the frame's drawing stands between the last two ticks (tb_FrameAlpha): paced inside the
    turns and not replayed, where the frames come at a display's rate, a shown window's or FPS='s, not at the ticks'.
    A hidden window's frame waits for its tick (netrec_AwaitTick) and draws it whole */

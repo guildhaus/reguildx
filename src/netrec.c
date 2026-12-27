@@ -162,6 +162,10 @@ static void nr_ReportFrames(void) {
 
 const char *netrec_Site;
 static int nr_InWait; /* nr_Wait polls: the frame's own wait for the next turn, not a loop's */
+static int nr_Slotted; /* FPS=: the frame waited for its slot (netrec_AwaitTick), nr_Wait does not wait again */
+static Uint64 nr_DrawSlot; /* FPS=: the slot a message's arrival woke the frame before (netrec_AwaitDraw) */
+static void nr_AwaitSlotOrMessage(void);
+static int nr_Shown(void);
 /* netrec_AwaitMessage: cm_TailSeqNo at the last poll, and whether a send came between it and the poll before */
 static int nr_PollSeq, nr_PollAfterSend;
 static int nr_InFramePoll; /* sv_RunFrame's own poll (netrec_FramePoll) */
@@ -365,6 +369,19 @@ static void nr_TurnDone(void) {
     nr_DoneAt = SDL_GetTicks();
 }
 
+/* nr_Wait's wait for a message. A frame at FPS='s rate waits until its slot, unless it waited for it before its sync
+   (netrec_AwaitTick), so that it is drawn in its slot as a display's frame is */
+static void nr_WaitOnce(void) {
+  if (GAME_SOLO() && netrec_Blends())
+    return;
+  if (nr_Paced && nr_Fps > 0 && !nr_Shown()) {
+    if (!nr_Slotted)
+      nr_AwaitSlotOrMessage();
+    return;
+  }
+  net_WaitReadable(NR_WAIT_MS);
+}
+
 /* after the TURN_DONE (nr_Sync), the wait until any message comes (the next turn, or one that a frame must run: a
    SYNC another machine waits for). Paced, one wait of NR_WAIT_MS at most, so that the frame is drawn and the window's
    input taken while the clock stands; unpaced, until the message. Single player's frame that blends does not wait:
@@ -383,8 +400,8 @@ static void nr_Wait(void) {
     cm_ReceiveMessages();
     if (cm_RecvCount != count)
       break;
-    if (nr_Mode != NR_REPLAY && !(GAME_SOLO() && netrec_Blends()))
-      net_WaitReadable(NR_WAIT_MS);
+    if (nr_Mode != NR_REPLAY)
+      nr_WaitOnce();
     if (nr_Paced)
       break;
     if (nr_Mode != NR_REPLAY)
@@ -1186,10 +1203,41 @@ void netrec_Sent(const void *msg) {
 }
 
 /* FPS=: the next of hz slots a second on the wall clock, as a display's refresh comes whatever the ticks */
-static void nr_AwaitSlot(void) {
-  Uint64 slot = SDL_NS_PER_SECOND / (Uint64)nr_Fps, now = SDL_GetTicksNS();
+static Uint64 nr_NextSlot(Uint64 now) {
+  Uint64 slot = SDL_NS_PER_SECOND / (Uint64)nr_Fps;
 
-  SDL_DelayPrecise((now / slot + 1) * slot - now);
+  return (now / slot + 1) * slot;
+}
+
+static void nr_AwaitSlot(void) {
+  Uint64 now = SDL_GetTicksNS();
+
+  SDL_DelayPrecise(nr_NextSlot(now) - now);
+}
+
+/* FPS=, a frame that waits for a turn: until its slot, or until a message comes, which ends the wait at once; such a
+   frame runs the turn now and is drawn in its slot (netrec_AwaitDraw). It looks every NR_SLICE_NS, the link's pump's
+   period (the message is not readable sooner): a wait on the connection would take a minimised window's coarse
+   timer resolution, and wake late */
+#define NR_SLICE_NS (1 * SDL_NS_PER_MS)
+
+static void nr_AwaitSlotOrMessage(void) {
+  Uint64 now = SDL_GetTicksNS(), end = nr_NextSlot(now);
+
+  while (now < end && !net_WaitReadable(0)) {
+    SDL_DelayPrecise(end - now < NR_SLICE_NS ? end - now : NR_SLICE_NS);
+    now = SDL_GetTicksNS();
+  }
+  if (now < end)
+    nr_DrawSlot = end;
+}
+
+void netrec_AwaitDraw(void) {
+  Uint64 now = SDL_GetTicksNS();
+
+  if (nr_DrawSlot > now)
+    SDL_DelayPrecise(nr_DrawSlot - now);
+  nr_DrawSlot = 0;
 }
 
 /* a shown window's present waits for the display, which holds the frame at the display's rate */
@@ -1222,10 +1270,13 @@ int netrec_Owed(long long *stamp) {
 void netrec_AwaitTick(void) {
   Uint64 end, now;
 
+  nr_Slotted = 0;
+  nr_DrawSlot = 0;
   if (!nr_Clocked || nr_Mode == NR_REPLAY || nr_FrameSleep > 0 || tb_TickEvent == 0)
     return;
-  /* outside the turns every game's frames take the timer's ticks, an unpaced one's too. Single player's frame that
-     waits for a turn waits for its slot all the same: its session makes the turn at the frame's poll */
+  /* outside the turns every game's frames take the timer's ticks, an unpaced one's too. A network game's frame that
+     waits for a turn waits in nr_Wait, after its sync, where a message ends the wait; single player's waits for its
+     slot all the same: its session makes the turn at the frame's poll */
   if (nr_Budgeted && (!nr_Paced || (netrec_Waiting() && !GAME_SOLO())))
     return;
   /* the display holds the frame at its rate, above the ticks' */
@@ -1233,6 +1284,7 @@ void netrec_AwaitTick(void) {
     return;
   if (nr_Budgeted && nr_Fps > 0) {
     nr_AwaitSlot();
+    nr_Slotted = 1;
     return;
   }
   /* single player's ticks are its turns', which its frame waits for in nr_Wait */
@@ -1264,6 +1316,7 @@ void netrec_Pump(void) {
     tb_RunPending(1);
   if (netrec_Waiting())
     nr_Wait();
+  nr_Slotted = 0;
   /* the port's NODRAW: a frame begins, drawn once every NR_DRAW_TICKS of d3_Time on the game's time base, so that
      a replay draws the frames its recording drew; else once every NR_DRAW_MS (netrec.h) */
   if (nr_NoDraw != 0 && nr_Clocked) {

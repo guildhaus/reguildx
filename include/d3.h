@@ -376,7 +376,7 @@ extern int d3_Interpolate;
    was blended (D3MESH.drawPoint), else its tick's */
 void d3_DrawnPoint(D3OBJECT *obj, D3VECTOR *out);
 /* the port's: the world matrix the last drawing drew obj with: D3MESH.drawWorld when it was blended, else worldMatrix.
-   Its shadows take it (d3s.c) */
+   Its shadows (d3s.c) and its mirror image (d3_mir.c) take it */
 D3MATRIX *d3_DrawnWorld(D3OBJECT *obj);
 /* the port's: d3_UpdateWorldMatrix, but cameraMatrix as the last drawing drew obj, for the screen's readers (picking,
    screen boxes, the band); this machine's only, a pick becomes a player command */
