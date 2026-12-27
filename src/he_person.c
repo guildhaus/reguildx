@@ -1597,8 +1597,6 @@ void he_RunRandomMessage(AIJOB *e) {
    other than the target and the start and not of type 0x47, within 950 of the target's object are collected, and
    up to four of them in a random order (gm_Shuffled) become its way (patrolWay, else -1); prints the
    "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0.
-   @original the target is read unchecked (0x5456f7): a watch of a building gone by its message's arrival crashes
-   the game, which now runs it on every machine. Kept.
    The port's: a shared kind (he_errand.h), its alloc in the events' region on every machine: the way drawn from the
    events' stream and set as a patrol step in place (pcmd.h sim_PatrolStepHere) */
 void he_AllocPatrol(AIJOB *e) {
@@ -1622,6 +1620,12 @@ void he_AllocPatrol(AIJOB *e) {
     return;
   memset(cand, -1, sizeof(cand));
   target = gm_BuildQuery(1, 1, e->patrolTarget);
+  /* the port's: fixes the original's target, read without a test (0x5456f7): a watch whose target is gone by its
+     message's arrival ends at its first run, which frees it as its other ends (he_FreePatrol) */
+  if (target == 0) {
+    e->stage = HE_STAGE_ENDED;
+    return;
+  }
   for (b = gm_BuildQuery(1, 6); b != 0; b = gm_BuildNext()) {
     if (n >= 8)
       break;
