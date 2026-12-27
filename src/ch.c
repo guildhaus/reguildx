@@ -742,18 +742,22 @@ int ch_MoveToScene(CHARACTER *ch, D3SCENE *scene) {
   }
   return 0;
 }
-/* 0x4034e0, puts obj 70 units behind the character */
+/* 0x4034e0, puts obj 70 units behind the character. The port's: the body's place is the one a world update gives
+   the matrix's translation row (d3_MatToWorld), where the original read the row as it stood: 0 after the body's
+   last rotation (d3_MatFromAngles), as at every cart's creation, so the cart began 70 units behind the world's
+   origin; the body's place only after a drawing or another world update, which each machine runs at its own frames */
 
 CHTRANSPORT *ch_AttachTransport(CHARACTER *ch, D3OBJECT *obj) {
   CHTRANSPORT *t = mem_Alloc(sizeof(CHTRANSPORT), "ch:ch_AttachTransport");
+  D3OBJECT *body = ch->obj;
   D3VECTOR4 pos;
 
-  pos.x = 0.0f * ch->obj->matrix._11 + 0.0f * ch->obj->matrix._21 -
-          70.0f * ch->obj->matrix._31 + ch->obj->matrix._41;
-  pos.y = 0.0f * ch->obj->matrix._12 + 0.0f * ch->obj->matrix._22 -
-          70.0f * ch->obj->matrix._32 + ch->obj->matrix._42;
-  pos.z = 0.0f * ch->obj->matrix._13 + 0.0f * ch->obj->matrix._23 -
-          70.0f * ch->obj->matrix._33 + ch->obj->matrix._43;
+  pos.x = 0.0f * body->matrix._11 + 0.0f * body->matrix._21 - 70.0f * body->matrix._31 +
+          ((body->pos.x - body->pivot.x) + body->posOffset.x);
+  pos.y = 0.0f * body->matrix._12 + 0.0f * body->matrix._22 - 70.0f * body->matrix._32 +
+          ((body->pos.y - body->pivot.y) + body->posOffset.y);
+  pos.z = 0.0f * body->matrix._13 + 0.0f * body->matrix._23 - 70.0f * body->matrix._33 +
+          ((body->pos.z - body->pivot.z) + body->posOffset.z);
   d3_SetObjectPos(obj, &pos.v);
   d3_SetObjectRot(obj, &ch->obj->rotation);
   obj->flags &= ~D3OF_INQUAD;

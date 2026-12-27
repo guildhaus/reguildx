@@ -263,6 +263,8 @@ The walks:
 - The characters step in name order, ties broken by creation (`ch_Order`, `ch_Birth`), not by list slot.
 - Random walks draw from a hash of the character's name and the tick (`ch_TickKey`, sv.c `sv_NextTickKey`).
 - A body is placed on the finest terrain mesh everywhere (`CH_GROUND_LOD`), not the camera's level of detail.
+- A new cart starts 70 units behind its body's place (ch.c `ch_AttachTransport`), taken from the body's position,
+  offset and pivot, not from the body's matrix, whose translation row only a drawing or another world update fills.
 - Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
 - A path search marks the walkers around it in the town's map and then writes the saved ground back
   (`ch_RestoreGround`). That save is the town's map as last built (ch.c `ch_SaveTownGround`: the town's setup,
