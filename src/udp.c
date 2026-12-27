@@ -90,7 +90,8 @@ int udp_TakeRecord(const void *buf, int len, const char *ip, UDPSERVER *out) {
   return 1;
 }
 /* 0x401ea0, collects the servers that answer on port within timeout ms; returns their count. The port's: waits for
-   the answers where the original polled its socket */
+   the answers where the original polled its socket, and a server is its address and game port (NETHDR.port), where
+   the original's was its address: two games hosted on one PC are two */
 
 int udp_FindServers(unsigned short port, DWORD timeout, UDPSERVER *list, int max) {
   UDPSERVER rec;
@@ -129,7 +130,7 @@ int udp_FindServers(unsigned short port, DWORD timeout, UDPSERVER *list, int max
       if (udp_TakeRecord(d->buf, d->buflen, ip, &rec)) {
         int found = 0;
         for (i = 0; i < n; i++) {
-          if (!strcmp(list[i].ip, ip)) {
+          if (!strcmp(list[i].ip, ip) && list[i].info.game.port == rec.info.game.port) {
             found = 1;
             break;
           }

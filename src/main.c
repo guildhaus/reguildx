@@ -4940,14 +4940,16 @@ static void main_JoinAddress(char *host, int *port) {
    and leaves before it is shown; the client then waits for a save game that never comes. The host's server
    answers a query on the game port with the record its announcements carry (lnk.h lnk_Query), across the internet
    too, where no announcement comes; until MAIN_FIND_GAME_MS passed, as a host's server may not run yet (a busy PC).
-   Without an answer, one scan of the LAN's announcements as the search window's (udp_FindServers), host's or the
-   only one found. A saved game is joined with this machine's save (main_JoinSaved). */
+   Without an answer, one scan of the LAN's announcements as the search window's (udp_FindServers): the one of host
+   and port, else the only one found on the port. The port too, as the record carries it (NETHDR.port): two games
+   hosted on one PC (netsim's runs from two checkouts) announce from the same address on their own ports. A saved
+   game is joined with this machine's save (main_JoinSaved). */
 #define MAIN_FIND_GAME_MS 20000
 #define MAIN_RECORD_MAX 0x100
 static void main_FindDirectGame(const char *host, int port) {
   UDPSERVER recs[8];
   char record[MAIN_RECORD_MAX];
-  int n, i, pick = -1;
+  int n, i, on_port, pick = -1;
 
   n = lnk_Query(host, port, MAIN_FIND_GAME_MS / sdl3_TimeScale, record, sizeof(record));
   if (n > 0 && udp_TakeRecord(record, n, host, &recs[0])) {
@@ -4956,12 +4958,19 @@ static void main_FindDirectGame(const char *host, int port) {
   } else {
     /* the host announces every 3 s, TIMESCALE times as often (src/zig/server/session.zig announce_ms) */
     n = udp_FindServers(UDP_PORT, (UDP_SCAN_MS + 1000) / sdl3_TimeScale, recs, 8);
+    on_port = 0;
     for (i = 0; i < n; i++) {
+      if ((unsigned short)recs[i].info.game.port != (unsigned short)port)
+        continue;
       if (strcmp(recs[i].ip, host) == 0)
         pick = i;
+      on_port++;
     }
-    if (pick < 0 && n == 1)
-      pick = 0;
+    /* a host typed by name, or this PC's own games, whose announcements come from its LAN address */
+    for (i = 0; pick < 0 && on_port == 1 && i < n; i++) {
+      if ((unsigned short)recs[i].info.game.port == (unsigned short)port)
+        pick = i;
+    }
     netsum_Trace("join: the host %s:%d did not answer, %d announcement(s)", host, port, n);
   }
   if (pick >= 0)

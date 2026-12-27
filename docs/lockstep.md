@@ -67,7 +67,9 @@ the menu's search (udp.c `udp_FindServers`) listens there on IPv4. A join by add
 IP= on the command line) asks the server itself: a query packet (no connection, a nonce of its own) on the game
 port, again every 250 ms, which the server answers with an info packet of the last announcement's record while the
 lobby takes players (client.zig `lnk_Query`, shell.zig `answerQuery`; main.c `main_FindDirectGame`). Only when no
-answer comes within 20 s does the game scan the LAN's announcements once. The server
+answer comes within 20 s does the game scan the LAN's announcements once and take the one of the host's address and
+the game port (the record's `NETHDR.port`), else the only one on that port: two games hosted on one PC announce from
+one address. The scan lists a server per address and port (udp.c `udp_FindServers`). The server
 thread is an SDL thread. Its clock is SDL_GetTicks, and it sleeps with SDL_DelayNS (a high-resolution timer) in
 slices of `pump_ms`, so that `srv_Stop` waits at most one slice. SDL3_net is started and ended on the game's thread
 only: by `net_Connect` / `net_Close`, `udp_Init` / `udp_Exit`, each search, and `srv_Start` / `srv_Stop`.
@@ -859,5 +861,20 @@ the setup HISTORY brings.
   live machine and the others play on alike.
 - **Code the scripted run does not reach**: a test player line or a test setup (above); otherwise a local experiment
   (forced decisions, not committed) whose logs agree.
+- **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
+  run's game port is its own: the first free one from 7531 up (`--port N` names one), in every player's options
+  file and the joiners' `IP=127.0.0.1:<port>`; a host whose server finds the port taken meanwhile starts again on the
+  next. Each checkout stages its own `zig-out/run`, with its own junctions into the install, its own Resources and
+  game.ini, so the logs and saves stay apart. A new worktree needs, before its first `zig build netsim`:
+  - `.toolchain/game-dir`, copied from the first checkout (`.toolchain/` is not in git);
+  - the first checkout's toolchain by its absolute path, e.g.
+    `<first checkout>\.toolchain\zig\zig build netsim -- ...`; its packages (`zig-pkg`) come
+    from the global cache on the first build;
+  - for runs alike to the first checkout's, its `zig-out/run/game.ini` copied in (staging keeps a game.ini there
+    and rewrites only its GfxPath; a fresh one is the install's, with other options).
+
+  Windows may ask once whether the worktree's reguildx.exe may use the network; netsim's games talk over the
+  loopback and run without the answer. Before a worktree is removed, its junctions go as links only
+  (`cmd /c rmdir zig-out\run\Data` and the others), never deleted recursively into the install.
 - **Another PC**: a recording made on one PC and replayed on another CPU maker or Windows version checks the
   deterministic math across machines.

@@ -1,15 +1,15 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
-//! [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--join ADDRESS]
+//! [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--port N] [--join ADDRESS]
 //! [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
-//! open, the other players with IP=127.0.0.1; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND NETSUMDETAIL
-//! NETTRACE, so that the game needs no clicks (the lobby, the pages of a day) and every machine writes its checksum log
-//! (include/netsum.h). Further arguments are passed to every game. MINIMIZED: the windows start minimised and do not
-//! take the focus, so that they do not cover the user's windows. NOSOUND: no audio device, so that a run does not
-//! depend on the PC's audio (and the copies do not play over each other).
+//! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
+//! NETSUMDETAIL NETTRACE, so that the game needs no clicks (the lobby, the pages of a day) and every machine writes
+//! its checksum log (include/netsum.h). Further arguments are passed to every game. MINIMIZED: the windows start
+//! minimised and do not take the focus, so that they do not cover the user's windows. NOSOUND: no audio device, so
+//! that a run does not depend on the PC's audio (and the copies do not play over each other).
 //!
 //! --minutes M ends the game once every machine's log has M game minutes; without it the games run until their
 //! windows are closed. --timeout S ends them after S seconds. Then the logs are compared (tools/netsum_diff.zig;
@@ -64,7 +64,12 @@
 //! datagram of the game stream, both ways, is lost by PCT percent, else delayed by MS and up to the spread more, so
 //! that later ones can pass it. The links (src/zig/server/link.zig) must make up for it: the logs still agree.
 //!
-//! The joiners join by address as a player who types it: IP=127.0.0.1 (--join ADDRESS: IP=ADDRESS, e.g.
+//! The game port is the run's own, so that runs from two checkouts play at once (docs/lockstep.md, Checking a
+//! change): the first from 7531 up that no socket of this PC holds (freePort), or --port N. It goes into every
+//! player's options file ([Network] Port). A host whose server cannot bind it after all (another run took it
+//! meanwhile) is ended and started again on the next free one.
+//!
+//! The joiners join by address as a player who types it: IP=127.0.0.1:<port> (--join ADDRESS: IP=ADDRESS, e.g.
 //! 127.0.0.1:7531), the game's record from the host's answer on the game port (main.c main_FindDirectGame). The host
 //! gets NOUPNP, so that a run leaves the router alone (its games are killed at the end, and a forwarding would stay
 //! until its lease ends; `zig build upnp` checks the router instead).
@@ -149,8 +154,10 @@ const Options = struct {
     loss_pct: u32 = 0,
     latency_ms: u32 = 0,
     latency_spread_ms: u32 = 0,
-    /// --join ADDRESS: the joiners' IP=
-    join: []const u8 = "127.0.0.1",
+    /// --port N: the game port; null: the first free one (freePort)
+    port: ?u16 = null,
+    /// --join ADDRESS: the joiners' IP=; null: 127.0.0.1 on the game port
+    join: ?[]const u8 = null,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -249,6 +256,10 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--latency-spread") and has_value) {
             i += 1;
             o.latency_spread_ms = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--port") and has_value) {
+            i += 1;
+            o.port = try std.fmt.parseInt(u16, args[i], 10);
+            if (o.port == 0) return error.BadPort;
         } else if (std.mem.eql(u8, a, "--join") and has_value) {
             i += 1;
             o.join = args[i];
@@ -343,14 +354,16 @@ fn setIniValue(arena: Allocator, ini: []const u8, section: []const u8, key: []co
     return out.items;
 }
 
-/// netsim-p<k>.ini: the run's game.ini with the player name Spieler<k+1>, the coat of arms k and --profession's
-/// Beruf. Each its own coat: the server gives a player whose coat is taken a free one, which the lobby then writes
-/// back to the file, so a replay of the recording (which reads the file again) would join with another coat than the
-/// recording did
-fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize, profession: ?u32) ![]const u8 {
+/// netsim-p<k>.ini: the run's game.ini with the game port, the player name Spieler<k+1>, the coat of arms k and
+/// --profession's Beruf. Each its own coat: the server gives a player whose coat is taken a free one, which the
+/// lobby then writes back to the file, so a replay of the recording (which reads the file again) would join with
+/// another coat than the recording did
+fn writeIni(io: Io, arena: Allocator, dir: Dir, k: usize, port: u16, profession: ?u32) ![]const u8 {
     const ini = try dir.readFileAlloc(io, "game.ini", arena, .unlimited);
     const name = try std.fmt.allocPrint(arena, "netsim-p{d}.ini", .{k});
-    const named = try setIniValue(arena, ini, "Network", "Name", try std.fmt.allocPrint(arena, "Spieler{d}", .{k + 1}));
+    const ported = try setIniValue(arena, ini, "Network", "Port", try std.fmt.allocPrint(arena, "{d}", .{port}));
+    const player_name = try std.fmt.allocPrint(arena, "Spieler{d}", .{k + 1});
+    const named = try setIniValue(arena, ported, "Network", "Name", player_name);
     const coat = try setIniValue(arena, named, "Network", "Wappen", try std.fmt.allocPrint(arena, "{d}", .{k}));
     const text = if (profession) |n| try setIniValue(arena, coat, "Network", "Beruf", try std.fmt.allocPrint(arena, "{d}", .{n})) else coat;
     try dir.writeFile(io, .{ .sub_path = name, .data = text });
@@ -368,8 +381,18 @@ fn seedOf(o: *const Options, k: usize) ?u32 {
     return base +% @as(u32, @intCast(k));
 }
 
-fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, exe: []const u8, role: []const u8, o: *const Options) !Game {
-    const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k, o.profession[k])});
+fn startGame(
+    io: Io,
+    arena: Allocator,
+    dir: Dir,
+    k: usize,
+    run_dir: []const u8,
+    exe: []const u8,
+    role: []const u8,
+    port: u16,
+    o: *const Options,
+) !Game {
+    const ini = try std.fmt.allocPrint(arena, "INI={s}", .{try writeIni(io, arena, dir, k, port, o.profession[k])});
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{
         exe, "DIRECTWINDOW", "MINIMIZED", "MULTI", "AUTOPLAY", "NOSOUND", "NETSUMDETAIL", "NETTRACE", ini, role,
@@ -409,6 +432,39 @@ fn startGame(io: Io, arena: Allocator, dir: Dir, k: usize, run_dir: []const u8, 
         .stderr = .ignore,
     });
     return .{ .child = child, .pid = GetProcessId(child.id.?) };
+}
+
+/// include/net.h NET_DEFAULT_PORT, game.ini's [Network] Port when unset
+const default_port = 7531;
+/// the ports freePort tries, and the host's starts on a port another run took meanwhile
+const port_tries = 64;
+
+/// The first port from `from` up that no UDP socket of this PC holds, IPv4 or IPv6 (the server binds both,
+/// without address reuse: src/zig/server/shell.zig openGameSocket).
+fn freePort(io: Io, from: u16) !u16 {
+    var port = from;
+    for (0..port_tries) |_| {
+        if (portFree(io, port)) return port;
+        port = std.math.add(u16, port, 1) catch break;
+    }
+    return error.NoFreePort;
+}
+
+fn portFree(io: Io, port: u16) bool {
+    const addrs = [_]Io.net.IpAddress{
+        .{ .ip4 = .unspecified(port) },
+        .{ .ip6 = .unspecified(port) },
+    };
+    for (addrs) |a| {
+        const opts: std.Io.net.IpAddress.BindOptions = .{ .mode = .dgram, .ip6_only = if (a == .ip6) true else null };
+        const sock = a.bind(io, opts) catch |err| switch (err) {
+            // a PC without IPv6
+            error.AddressFamilyUnsupported, error.AddressUnavailable => continue,
+            else => return false,
+        };
+        sock.close(io);
+    }
+    return true;
 }
 
 /// how long a joiner may take to find the host's announcement (UDP_SCAN_MS + 1000 in main_FindDirectGame, and the
@@ -473,9 +529,10 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     defer for (games.items) |*g| g.stop(io);
     const start = Io.Timestamp.now(io, .awake);
 
+    var port = o.port orelse try freePort(io, default_port);
     if (o.solo) {
         const role = if (o.load) |name| try std.fmt.allocPrint(arena, "DIRECTLOAD={s}", .{name}) else "DIRECTSTART";
-        try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, role, &o));
+        try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, role, port, &o));
         try out.print("netsim: single player game started (pid {d})\n", .{games.items[0].pid});
         try out.flush();
     }
@@ -484,33 +541,47 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
         try std.fmt.allocPrint(arena, "HOSTLOAD={s}", .{name})
     else
         try std.fmt.allocPrint(arena, "HOST={d}", .{o.players});
-    if (!o.solo) {
-        try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, host_role, &o));
-        try out.print("netsim: host started (pid {d}), {d} players\n", .{ games.items[0].pid, o.players });
+    var tries: u32 = 0;
+    host: while (!o.solo) : (tries += 1) {
+        const host = try startGame(io, arena, dir, 0, run_dir, exe, host_role, port, &o);
+        if (games.items.len == 0) try games.append(arena, host) else games.items[0] = host;
+        try out.print("netsim: host started (pid {d}), {d} players, game port {d}\n", .{ host.pid, o.players, port });
         try out.flush();
-    }
-    const host_trace = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{games.items[0].pid});
-    while (!o.solo) {
-        if (!games.items[0].running(io)) {
-            try out.print("netsim: the host quit before its lobby opened\n", .{});
+        const host_trace = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{host.pid});
+        while (true) {
+            if (!games.items[0].running(io)) {
+                try out.print("netsim: the host quit before its lobby opened\n", .{});
+                return 2;
+            }
+            if (readOptional(io, gpa, dir, host_trace)) |text| {
+                defer gpa.free(text);
+                if (std.mem.indexOf(u8, text, "lobby: opens") != null) break :host;
+                // main.c: srv_Start's 0, its socket not bound; then a message box waits for a click
+                if (std.mem.indexOf(u8, text, "host: server start 0") != null) break;
+            }
+            if (elapsedS(io, start) > 120) {
+                try out.print("netsim: the host's lobby did not open within 120 s\n", .{});
+                return 2;
+            }
+            sleepMs(io, 250);
+        }
+        games.items[0].stop(io);
+        if (o.port != null or tries + 1 == port_tries) {
+            try out.print("netsim: the host's server cannot bind the game port {d}\n", .{port});
             return 2;
         }
-        if (readOptional(io, gpa, dir, host_trace)) |text| {
-            defer gpa.free(text);
-            if (std.mem.indexOf(u8, text, "lobby: opens") != null) break;
-        }
-        if (elapsedS(io, start) > 120) {
-            try out.print("netsim: the host's lobby did not open within 120 s\n", .{});
-            return 2;
-        }
-        sleepMs(io, 250);
+        try out.print("netsim: the game port {d} was taken meanwhile, the host starts again\n", .{port});
+        port = try freePort(io, port + 1);
     }
 
     // the other players, one after the other: a joiner whose query the host does not answer listens on UDP_PORT
     // for its announcement (main_FindDirectGame), and a second one started meanwhile cannot bind it
-    const join_role = try std.fmt.allocPrint(arena, "IP={s}", .{o.join});
+    const join_role = if (o.join) |a|
+        try std.fmt.allocPrint(arena, "IP={s}", .{a})
+    else
+        try std.fmt.allocPrint(arena, "IP=127.0.0.1:{d}", .{port});
     for (1..o.players) |k| {
-        const g = try startGame(io, arena, dir, k, run_dir, exe, join_role, &o);
+        const g = try startGame(io, arena, dir, k, run_dir, exe, join_role, port, &o);
         try games.append(arena, g);
         try out.print("netsim: player started (pid {d})\n", .{g.pid});
         try out.flush();
@@ -965,6 +1036,24 @@ fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *con
 
 test {
     _ = check;
+}
+
+test "parseOptions takes the game port" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqual(@as(?u16, null), (try parseOptions(arena.allocator(), &.{})).port);
+    try std.testing.expectEqual(@as(?u16, 47531), (try parseOptions(arena.allocator(), &.{ "--port", "47531" })).port);
+    try std.testing.expectError(error.BadPort, parseOptions(arena.allocator(), &.{ "--port", "0" }));
+}
+
+test "freePort passes over a port a socket holds" {
+    const io = std.testing.io;
+    const held: Io.net.IpAddress = .{ .ip4 = .unspecified(0) };
+    const sock = try held.bind(io, .{ .mode = .dgram });
+    defer sock.close(io);
+    const port = sock.address.getPort();
+    try std.testing.expect(!portFree(io, port));
+    try std.testing.expect(try freePort(io, port) != port);
 }
 
 test "parseOptions takes the test players' scripts" {
