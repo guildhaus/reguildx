@@ -6071,7 +6071,9 @@ void he_RunKidnap(AIJOB *ev) {
     return;
   case -2:
   case -1:
-    b = gm_BuildQuery(1, 1, x->kidnapTarget);
+    /* the port's: fixes the original's cancel, which sent the gang to the target building's main room (0x56105f
+       reads kidnapTarget): a cancelled gang walked on to its victim's building, not home. It goes to the guild */
+    b = gm_BuildQuery(1, 1, x->kidnapGuild);
     if (b != 0)
       room = gm_GetGebaeudeHauptraum(b);
     for (k = 0; k < 8; k++) {
@@ -6083,9 +6085,9 @@ void he_RunKidnap(AIJOB *ev) {
                                    "Entf\374hren");
           he_ErrandMoveOut(ev, c);
         } else if (c->job == ev) {
-          /* the port's: fixes the original's cancel without the target building, which freed the event with the gang
-             on it (0x5610b6 skips the leave at 0x5610e9, to the free at 0x561100): they stayed on the freed job, idle
-             for their master. They leave it as with the building */
+          /* the port's: fixes the original's cancel without its building, which freed the event with the gang on it
+             (0x5610b6 skips the leave at 0x5610e9, to the free at 0x561100): they stayed on the freed job, idle for
+             their master. They leave it as with the building */
           he_ErrandMoveOut(ev, c);
         }
       }
