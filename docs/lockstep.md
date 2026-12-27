@@ -760,8 +760,9 @@ one, an attack at its stage 3 as after its fight.
   group, and so the end or recount of the job he leaves, an errand's), its news notices (lcmap.c `ai_HauntingText`).
   The walk's send slot, each machine's own, is not kept. The haunter's leave frees the record, as in the original
   (`sv_MoveMember`), so the years it was meant to be kept never come; the original's post and years after that leave,
-  written into the freed slot, are left out. An older save's haunting puts its haunter on the job on every machine
-  while he is on his way (he.c `he_ShareLoadedHaunting`).
+  written into the freed slot, are left out. An end takes the haunter off its job only when he is on it (the
+  original's put him on it). An older save's haunting puts its haunter on the job on every machine while he is on his
+  way (he.c `he_ShareLoadedHaunting`).
 
 ## A player who leaves
 
@@ -884,12 +885,12 @@ reach. They apply only when the host started with TESTSETUP (netsim adds it with
 
 What a computer does only by a rare draw or after years (a fight, a crime master's kidnapping or attack, a graveyard
 owner's haunting) the test player sends as that computer's own message, from its machine (FIGHT, HOSTFIGHT, KIDNAP,
-ATTACK, HAUNT): no player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap
-0x3c, the attack 0x49, the haunting 0x88 (of a human, its haunter taken from his job; and one that ends at once, its
-haunter joining it) and the shared kinds' events 0x80, 0x81, the history's questions 0x54, 0x55 and 0x7e with the
-return 0x56 and the exam offer 0x7f. It does not reach a graveyard owner's decay 0x89 and plunder 0x8a with its offer
-0x8b to a human, nor a graveyard's grave care 0x8d, whose hand-over needs a used grave, and training 0x8f: a local
-experiment sends them as the computer's own messages (forcing the plunder's victim, reserving a grave).
+ATTACK, HAUNT): no player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap 0x3c,
+the attack 0x49, the haunting 0x88 (of a human, its haunter taken from his job; and one that ends at once, its haunter
+staying on his job) and the shared kinds' events 0x80, 0x81, the history's questions 0x54, 0x55 and 0x7e with the return
+0x56 and the exam offer 0x7f. It does not reach a graveyard owner's decay 0x89 and plunder 0x8a with its offer 0x8b to a
+human, nor a graveyard's grave care 0x8d, whose hand-over needs a used grave, and training 0x8f: a local experiment
+sends them as the computer's own messages (forcing the plunder's victim, reserving a grave).
 INVITE and PROTECT bring the questions 0x36 and 0x63 as a feast's and a robbers' camp's messages, and ANSWER clicks
 their window; the scripted run's title period's check asks player 1 the master exam's announcement 0x25 on its third
 day, which ANSWER answers too, as the history's questions the setup HISTORY brings.

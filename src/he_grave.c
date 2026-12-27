@@ -429,18 +429,15 @@ void ai_HauntingText(struct AICHAR *param_1, struct AICHAR *param_2,
                      struct AITIME *param_3); /* 0x5a9910 */
 
 /* 0x56fda0, the run handler of the graveyard owner's haunting event 0x88 (alloc he_AllocHaunting; am.c's
-   ai_ExecGraveyardOwner0 / sv_t.c post it): without the haunter the event is freed; the stages -1 / -2 put the
-   haunter into the event's group (sv_MoveToGroup) and free it; a paused event or one whose cm slot is still busy
+   ai_ExecGraveyardOwner0 / sv_t.c post it): without the haunter the event is freed; the stages -1 / -2 take the
+   haunter out of the event's group (sv_MoveToGroup) and free it; a paused event or one whose cm slot is still busy
    waits. Stage 0 puts the haunter in the group and sends it to the victim's building ("HEIMSUCHUNG", stage 2), or
    ends the event; stage 2 waits 4 minutes while it walks, then a day at the building, telling the event's
    character and the victim (ai_HauntingText), stage 3; stage 3 sends it back to its own building (stage 4), stage
    4 waits until it is there, takes it out of the group and keeps the event (stage 5) for max (paid / 2, 1) + 1
    more years; stage 5 ends it. A haunter without a building ends the event.
    @original the haunter's leave at stage 4 frees the record (sv.c sv_MoveMember's kind 0x88, 0x52453b), so the
-   stage 5 and its years never come: the owner may haunt the victim again at once. The end's move (0x5700fd) names
-   the event, not 0: a haunter not in the group (the alloc's end) joins the record it frees, leaving whatever job he
-   had, and keeps the job kind 0x88, which the owner's picks pass over (am_grave.c ai_PickRandomBuildingChar). Both
-   kept.
+   stage 5 and its years never come: the owner may haunt the victim again at once. Kept.
    The port's: a shared kind, its alloc and runs in the events' region on every machine: its sends in place, its
    news notices (lcmap.c ai_HauntingText), so the haunter's moves and the job they end are alike everywhere */
 void he_RunHaunting(AIJOB *e) {
@@ -455,8 +452,14 @@ void he_RunHaunting(AIJOB *e) {
     return;
   }
   if (e->stage == -1 || e->stage == -2) {
-    sv_MoveToGroup(0, 0, haunter->id, e);
-    he_FreeEvent(e);
+    /* the original's bug, fixed: its move named the event, not 0 (0x5700fd), so a haunter not in the group (the
+       alloc's end of a duplicate) joined the record it freed, leaving whatever job he had, and kept the job kind
+       0x88, which the owner's picks pass over for good (am_grave.c ai_PickRandomBuildingChar); one in the group
+       kept it too. His leave frees the record (sv.c sv_MoveMember) */
+    if (haunter->job == e)
+      sv_MoveToGroup(0, 0, haunter->id, 0);
+    if (e->kind != 0)
+      he_FreeEvent(e);
     return;
   }
   if (e->opts & 4)
