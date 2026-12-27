@@ -729,9 +729,9 @@ of the herbs, the animals or the master's production ends it in place (`he_Erran
 once (`he_FreeEvent`); in a network game its workers leave it then (`he_ErrandAtFree`, `he_ErrandLeaveAtFree`), single
 player keeps the original's job on the freed record. Their news are notices (`he_Notice`, `he_NoticeQuickjump`), the
 sale's scene refreshed in place (cm.c `cm_ShowBuildingScene`), and the local player the original's machine read is the
-home's human (`ai_HomePlayer`): the pickpockets' leader takes his own takings where he is his home's human, the kidnap
-tells the town of a victim who is the master's home's human or a computer; the skill training tells its trainee where he
-is a human (the original's record was his own machine's). The grave care hands its care to the grave in place (grave.c
+home's human (`ai_HomePlayer`): the pickpockets' leader takes his own takings where he is his home's human; the skill
+training tells its trainee where he is a human (the original's record was his own machine's). The kidnap tells the town
+of every player's and computer's kidnapping. The grave care hands its care to the grave in place (grave.c
 `gv_AdjustEntryHere`), as a grave order has no place in a region. What they send of a one-machine kind goes from its
 character's home (cm.c `cm_SendEventFromHome`): the plunder's offer 0x8b to a human victim, whose window and answer are
 his machine's, the skill training's level up 0x6a and the passed exam 0x26. Their group's members (`ids`, the rank

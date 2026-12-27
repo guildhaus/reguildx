@@ -6010,9 +6010,10 @@ void he_RunKidnap(AIJOB *ev) {
                    TXT_MN_DIEBESGILDE_ENTFUEHRUNG_EVENT_NPCVERSUCH_GELUNGEN);
         he_Notice(victim->netId, victim->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_26");
       }
-      /* the port's: the original's machine's player (kind 6) is the master's home's: another machine's human victim
-         (kind 7) told no one else there */
-      if (victim == ai_HomePlayer(master) || victim->kind == AICHAR_COMPUTER) {
+      /* the port's: fixes the original's town news, which tested the victim for its own machine's player or a
+         computer (0x560df2, kinds 6 / 5): another machine's human victim (kind 7) was kept from the town. Every
+         player's and computer's kidnapping is told */
+      if (AICHAR_IS_HUMAN(victim->kind) || victim->kind == AICHAR_COMPUTER) {
         for (k = 0; k < 768; k++) {
           if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
               ai_Chars[k].netId != victim->netId &&
