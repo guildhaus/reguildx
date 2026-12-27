@@ -183,7 +183,8 @@
 //! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
 //! waits for the year 7 - the difficulty (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff); a graveyard owner's haunting
 //! needs two raised dead, which a short run does not raise (am_grave.c ai_DecideGraveyardOwner0), his meeting a
-//! necromancer's tower (ai_DecideGraveyardOwner1):
+//! necromancer's tower (ai_DecideGraveyardOwner1), a graveyard worker's theft his owner's dislike, which a short run
+//! does not bring (he_grave.c he_RunGraveyardWorkers):
 //!
 //!   KIDNAP <type>.<n> <type>.<n> <k>  the kidnapping 0x3c of the second building's owner from it by the first
 //!                                  building (of any owner, a thieves' guild with its prison and no hostage) with up
@@ -199,6 +200,10 @@
 //!   MEET <type>.<n> <type>.<n> <radius> <kind>  the meeting 0x90 of the graveyard (of any owner) over the second
 //!                                  building, its fog of the radius and the kind (0 .. 2) bringing diseases around it
 //!                                  four times, half an hour apart
+//!   THEFT <type>.<n>               the theft 0x94 by one of the people of the graveyard (of any owner), the first
+//!                                  without a job, else the first but its owner: the owner's opinion of him set to -50
+//!                                  (at which the graveyard workers' event sends the theft's message by a draw), then
+//!                                  that message to the owner: a piece of a good of the graveyard's store is lost
 //!
 //! A graveyard's offers and the seance's pact go out as their messages would, from the issuing machine: a lease runs
 //! out at a year's turn, a plunder picks its victim by a draw, a seance's sacrifice succeeds by one:
@@ -345,6 +350,7 @@ pub const commands = [_]Command{
     .{ .name = "PACT", .sig = "v", .player = false },
     .{ .name = "OFFER", .sig = "avv", .player = false },
     .{ .name = "LEASE", .sig = "avv", .player = false },
+    .{ .name = "THEFT", .sig = "a", .player = false },
 };
 
 pub const max_steps = 256;

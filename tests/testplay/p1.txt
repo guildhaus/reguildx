@@ -41,12 +41,12 @@
 # first brings its fog and diseases around it four times, the second finds it and ends at once. The graveyard's offers
 # ask player 0 (OFFER, LEASE, p0.txt answers): a grave lease of the evening, which nobody answers, ends at its due time
 # in the night; the next morning player 0 pays the plunder's price, extends a lease and refuses another, and a second
-# plunder offer, to a payer, ends at once. HISTORY runs the history's faith change (the conversion 0x81) and the guild
-# seats' break (the delay 0x80) on every machine, events of the shared kinds; 16 is neither. HISTORY 22, 23 and 1 bring
-# both players the donation 0x54 from 12:00, the investment 0x55 from 10:00 and the siege's exam offer 0x7f, whose
-# question 0x7e asks at once: the player invests at 10:05 (the return pays four minutes later), gives at 12:05 and takes
-# the exam at 14:10; player 0 lets the investment's three hours pass, refuses the donation and closes the exam's
-# question (p0.txt).
+# plunder offer, to a payer, ends at once. One of the graveyard's people breaks a piece of its store's goods (THEFT),
+# alike on every machine. HISTORY runs the history's faith change (the conversion 0x81) and the guild seats' break (the
+# delay 0x80) on every machine, events of the shared kinds; 16 is neither. HISTORY 22, 23 and 1 bring both players the
+# donation 0x54 from 12:00, the investment 0x55 from 10:00 and the siege's exam offer 0x7f, whose question 0x7e asks at
+# once: the player invests at 10:05 (the return pays four minutes later), gives at 12:05 and takes the exam at 14:10;
+# player 0 lets the investment's three hours pass, refuses the donation and closes the exam's question (p0.txt).
 # The questions (docs/lockstep.md): with its salon the player invites player 0 and a computer (the second other player
 # character) to a feast; player 0 is asked and declines (p0.txt), the computer's exam decides two hours later on every
 # machine; a second invitation finds the feast planned. At the start the robbers' camp demands protection money for the
@@ -136,6 +136,7 @@ year 1 09:15 INSULT 1 expect issued
 year 1 09:32 OFFICE 1 expect applied
 year 1 09:50 APPLYOFFICE 0 expect issued
 year 1 09:55 APPLYOFFICE 0 expect skipped
+year 1 11:00 THEFT 72.0 expect issued
 year 2 10:00 HAUNT 72.0 0 1 expect issued
 year 2 13:30 ANSWER 37 0 expect applied
 year 2 13:30 ANSWER 37 1 expect refused Stale

@@ -984,6 +984,61 @@ static void tp_Lease(const TPSTEP *st, const char *line) {
   cm_SendLongMessage(&msg);
 }
 
+/* THEFT's opinion of the graveyard's owner of his worker: between the lowest at which the graveyard workers' event
+   sends the theft's message (he_grave.c he_RunGraveyardWorkers: above -random(0x4a)) and the highest at which the
+   theft goes on (he_RunGraveyardTheft: -0x1a) */
+#define TP_THEFT_OPINION (-50)
+
+/* THEFT's thief: the first of the graveyard's people (the characters whose building it is, as the graveyard workers'
+   event takes them) without a job, else the first other than its owner */
+static AICHAR *tp_Thief(const AIBLD *b) {
+  AICHAR *pick = 0;
+  AICHAR *c;
+  int i;
+
+  for (i = 0; i < AI_MAX_CHARS; i++) {
+    c = &ai_Chars[i];
+    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || i == b->owner)
+      continue;
+    if (c->job == 0)
+      return c;
+    if (pick == 0)
+      pick = c;
+  }
+  return pick;
+}
+
+/* THEFT: the graveyard worker's theft 0x94 by one of the graveyard's people (tp_Thief): its owner's opinion of him
+   set to TP_THEFT_OPINION (cm_SendRelations), then the message he_grave.c he_RunGraveyardWorkers sends, from this
+   machine */
+static void tp_Theft(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Graveyard(st, line);
+  AICHAR *owner, *worker;
+  AIMSG msg;
+  int before;
+
+  if (b == 0)
+    return;
+  worker = tp_Thief(b);
+  if (worker == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": graveyard %d has nobody", line, b->id);
+    return;
+  }
+  owner = &ai_Chars[b->owner];
+  before = gm_Opinion(owner->id, worker->id);
+  cm_SendRelations(owner->netId, worker->netId, TP_THEFT_OPINION - before, 0);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_FRIEDHOF_DIEBSTAHL;
+  msg.to = owner->netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  msg.flags = 1;
+  msg.arg[0] = worker->netId;
+  netsum_Trace("testplayer: \"%s\" (graveyard %d of %u, %u kind %d, job kind %d, opinion %d, event id %d)", line,
+               b->id, owner->netId, worker->netId, worker->kind, worker->jobKind, before, ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
 /* the feast window's guests at most, its time (lcdom.c ai_FeastWindow: tomorrow at 20:00) and the question kinds
    ANSWER takes */
 #define TP_FEAST_GUESTS 4
@@ -1553,6 +1608,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_LEASE:
     tp_Lease(st, line);
+    return;
+  case TP_THEFT:
+    tp_Theft(st, line);
     return;
   case TP_DIVORCE:
   case TP_MEDICUS:

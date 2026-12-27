@@ -1859,9 +1859,9 @@ void he_AllocGraveyardWorkers(AIJOB *e) {
    30 minutes (3 back to 0).
    @original stage 0 took the next graveyard only after an owned one (0x572dc6), so a graveyard without an owner
    (0xffff) held it in an endless loop and the game hung. Fixed: it is skipped.
-   @original the theft's message names the event's character by its index (AIJOB.chr, 0x572d5e) where a netId
+   @original the theft's message named the event's character by its index (AIJOB.chr, 0x572d5e) where a netId
    belongs: its own player's index, the netId of no character (the town's buildings and objects take the first
-   ids), so no theft is made. Kept: the town's record has no character (0xffff).
+   ids), so no theft was ever made. Fixed: it names the graveyard's owner, whom the theft's news tells.
    The port's: the town's one record (he.c he_MakeGraveyardWorkers), a shared kind run in the events' region on every
    machine, where each machine's original ran its own over every graveyard: its draws from the events' stream, the
    lazing bit and the pose in place (the masters that read the bit run on every machine), the theft's message in
@@ -1904,7 +1904,7 @@ void he_RunGraveyardWorkers(AIJOB *e) {
                 if (-util_Random(0x4a) < v) {
                   memset(&msg, 0, sizeof(msg));
                   msg.type = HE_FRIEDHOF_DIEBSTAHL;
-                  msg.to = e->chr;
+                  msg.to = ai_Chars[bld->owner].netId;
                   msg.fromId = bld->id;
                   msg.time = ai_Time_rec;
                   msg.flags = 1;
@@ -1977,7 +1977,8 @@ void he_AllocDueIsStart(AIJOB *ev) { ev->end = ev->start; }
    list) is picked at random and sold away (cm_SendExSellObject (-1, the store, its good, 1, ai_OwnPlayer, 0)), the
    player of the event is told (the text 0x414b with 0x229, the building and the good's name 0x9a8 + 2 * good, their
    order by the language; the voice "_NACHRICHTEN_FRIEDHOF_06", the quick jump to the building's main object), and
-   the event is freed. "Theft" is a reasoned guess from the sale to nobody and the news.
+   the event is freed. The news says that the worker broke the good at play ("Eine wertvolle Ware geht zu Bruch"):
+   "theft" is the port's name for it.
    The port's: a shared kind, run in the events' region on every machine: its draw from the events' stream, its sale
    in place, its news a notice */
 void he_RunGraveyardTheft(AIJOB *ev) {
