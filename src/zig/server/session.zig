@@ -2440,8 +2440,8 @@ test "LOCKSTEP (UNPACED): a minute's ticks spread over its turns, the remainder 
     try t.running(2);
     // relayed with its turn's batch, before the second turn; it sets the next minute's length
     try t.send(1, sysMsg(.speed, 0));
-    // 770 ms at the default speed: 55 ticks in 14 turns
-    for ([_]u32{ 55, 82, 83 }, [_]u32{ 14, 21, 21 }, 0..) |ticks, turns, minute| {
+    // 770 ms at the default speed: 55 ticks in 28 turns
+    for ([_]u32{ 55, 82, 83 }, [_]u32{ 28, 41, 42 }, 0..) |ticks, turns, minute| {
         try testing.expectEqual(turns, t.s.minute.turns);
         var sum = t.s.minute.turnTicks(0);
         for (1..turns) |k| {
@@ -2687,19 +2687,19 @@ fn expectTurn(t: *Test, slot: Slot, k: i32) !void {
 
 test "lookahead: the ms as whole turns, rounded up; the setting is clamped; single player's session keeps none" {
     const turn_ms = frame.turn_ticks * frame.tick_ms;
-    try testing.expectEqual(1, frame.lookaheadTurns(0));
-    try testing.expectEqual(1, frame.lookaheadTurns(1));
+    try testing.expectEqual(2, frame.lookaheadTurns(0));
+    try testing.expectEqual(2, frame.lookaheadTurns(turn_ms));
     try testing.expectEqual(frame.lookaheadTurns(frame.lookahead_min_ms), frame.lookaheadTurns(0));
-    try testing.expectEqual(1, frame.lookaheadTurns(turn_ms));
-    try testing.expectEqual(2, frame.lookaheadTurns(turn_ms + 1));
-    try testing.expectEqual(2, frame.lookaheadTurns(frame.lookahead_default_ms));
+    try testing.expectEqual(2, frame.lookaheadTurns(2 * turn_ms));
+    try testing.expectEqual(3, frame.lookaheadTurns(2 * turn_ms + 1));
+    try testing.expectEqual(4, frame.lookaheadTurns(frame.lookahead_default_ms));
     try testing.expectEqual(frame.lookaheadTurns(frame.lookahead_max_ms), frame.lookaheadTurns(60000));
     var t = try Test.init(2);
     defer t.deinit();
     var far = try Session.init(testing.allocator, t.s.hdr, .{ .lookahead = 1000 });
     defer far.deinit();
     try testing.expectEqual(frame.lookaheadTurns(frame.lookahead_max_ms), far.lookahead);
-    try testing.expect(std.mem.indexOf(u8, far.out.trace.items, "the turns: 18 in flight beyond the next") != null);
+    try testing.expect(std.mem.indexOf(u8, far.out.trace.items, "the turns: 36 in flight beyond the next") != null);
     var solo = try Session.initSolo(testing.allocator, .{ .lookahead = 2 });
     defer solo.deinit();
     try testing.expectEqual(0, solo.lookahead);

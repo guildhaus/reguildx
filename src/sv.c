@@ -7625,7 +7625,8 @@ extern void (*sv_FrameCb)();
 extern int d2_HintAllowed; /* tl:0x628090, gfx.c */
 #endif
 int sv_RunFrame(void (*cb)(), unsigned mask) {
-  int r, i, inSync;
+  int r, i, inSync, more;
+  unsigned frame;
   AIBLD *c;
   G28REC *party;
   float master;
@@ -7640,6 +7641,7 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   sv_InFrameSync = 1;
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
   sv_InFrameSync = inSync;
+  frame = netrec_Frame();
   /* the port's: the bodies move per tick wherever the ticks run steps; outside them (a LOCKSTEP game's lobby and
      loading, each machine's own ticks, before the town has turns) the frames move them by their time as the original
      did */
@@ -7721,13 +7723,20 @@ l64:
         sv_Advancing != 0)
       sv_PopRequest = 1;
   }
-  /* the port's LOCKSTEP: polls while the minute's ticks are used up (netrec.h) */
+  /* the port's LOCKSTEP: polls while the minute's ticks are used up, and runs the turns received already up to the
+     frame's ticks (netrec.h) */
   if ((mask & 0x20000) != 0 && ((unsigned)d3_Time > (unsigned)cm_nStepNextNet || netrec_Waiting())) {
-    cm_FlushSendQueue();
-    netrec_FramePoll(1);
-    cm_ReceiveMessages();
-    netrec_FramePoll(0);
-    cm_ExecCommands();
+    do {
+      cm_FlushSendQueue();
+      netrec_FramePoll(1);
+      cm_ReceiveMessages();
+      netrec_FramePoll(0);
+      cm_ExecCommands();
+      inSync = sv_InFrameSync;
+      sv_InFrameSync = 1;
+      more = netrec_NextTurn(frame); /* its ticks are the frame's: they step (sv_SimTick) */
+      sv_InFrameSync = inSync;
+    } while (more);
     cm_nStepNextNet = d3_Time + 7;
   }
   if (r == 0 || sv_QuickJump.panelFlag != 0)

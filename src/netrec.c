@@ -61,6 +61,11 @@ static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns t
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
 static int nr_Lookahead;  /* the last turn's CMSYS_TURN_LOOKAHEAD */
+/* the frame's next turn (netrec_NextTurn): the frames' syncs so far, the turns run, those run at the last frame's
+   sync, the ticks the frame took, the ticks it still takes unpaced, and whether an answer to an own message ran */
+static unsigned int nr_FrameNo, nr_TurnsRun, nr_SyncTurns;
+static unsigned int nr_FrameTaken, nr_FrameWant;
+static int nr_OwnRan;
 /* JITTER=<seed> (netrec.h): unpaced, the ticks a frame takes follow this generator's pattern */
 static int nr_Jitter;
 static unsigned int nr_JitterState;
@@ -103,13 +108,19 @@ static Uint64 nr_DoneAt; /* SDL_GetTicks of the TURN_DONE whose next turn has no
 static int nr_TurnRan;
 static unsigned int nr_TurnWaits, nr_TurnWaitMs, nr_TurnWaitMax;
 
-static void nr_NoteFrame(unsigned int n, unsigned int owed, unsigned int steps) {
-  nr_FrameTicks[n < TB_FRAME_TICKS ? n : TB_FRAME_TICKS]++;
+/* a frame's sync, or its next turn's (more): then the frame moves to the bucket of the ticks it took in all */
+static void nr_NoteFrame(unsigned int n, unsigned int owed, unsigned int steps, int more) {
+  unsigned int before = more ? nr_FrameTaken : 0;
+
+  if (more)
+    nr_FrameTicks[before < TB_FRAME_TICKS ? before : TB_FRAME_TICKS]--;
+  nr_FrameTaken = before + n;
+  nr_FrameTicks[nr_FrameTaken < TB_FRAME_TICKS ? nr_FrameTaken : TB_FRAME_TICKS]++;
   nr_FrameSteps += steps;
   nr_FrameOwed += owed;
   if (n + owed > steps)
     nr_FrameStepless += n + owed - steps;
-  if (n > 1 && cm_Awaiting)
+  if (before <= 1 && nr_FrameTaken > 1 && cm_Awaiting)
     nr_AwaitMulti++;
 }
 
@@ -229,9 +240,12 @@ int netrec_Held(const void *msg) {
 void netrec_Run(const void *msg) {
   const G17MSG *m = msg;
 
+  if (m->idx != CM_UNSEQUENCED)
+    nr_OwnRan = 1;
   if (m->type != CMMSG_SYS)
     return;
   if (m->data[0] == CMSYS_TURN) {
+    nr_TurnsRun++;
     if (nr_DoneAt != 0) {
       unsigned int ms = (unsigned int)(SDL_GetTicks() - nr_DoneAt);
 
@@ -827,10 +841,14 @@ static void nr_Begin(void) {
    (nr_Budgeted) take the timer's ticks up to the budget at the frames' syncs, paced, or one a frame unpaced (JITTER:
    its pattern's); a poll there takes none, so every tick of the turns runs its simulation step in a frame (tb_Run),
    at the same message point on every machine (the waits for an own message draw frames there, cm_AwaitSlot). A
-   frame takes TB_FRAME_TICKS at most, the rest stay owed (the carry, the timer's count); a replay takes what its
-   recording took (the cap is in the recorded counts) */
-static void nr_Sync(int frame) {
+   frame takes TB_FRAME_TICKS at most, its next turns' included (NR_SYNC_MORE, netrec_NextTurn), the rest stay owed
+   (the carry, the timer's count); a replay takes what its recording took (the cap is in the recorded counts) */
+enum { NR_SYNC_POLL, NR_SYNC_FRAME, NR_SYNC_MORE };
+
+static void nr_Sync(int kind) {
   unsigned int n = 0, owed, steps;
+  int frame = kind != NR_SYNC_POLL;
+  int room = TB_FRAME_TICKS - (kind == NR_SYNC_MORE ? (int)nr_FrameTaken : 0);
 
   if (!nr_Clocked)
     return;
@@ -841,8 +859,8 @@ static void nr_Sync(int frame) {
     } else if (nr_Budgeted && nr_Paced) {
       int left = nr_BudgetEnd - tb_Calls;
 
-      if (left > TB_FRAME_TICKS)
-        left = TB_FRAME_TICKS;
+      if (left > room)
+        left = room;
       nr_Carry += (int)InterlockedExchange(&tb_Pending, 0);
       /* with turns in flight a wait for one not yet received is a delay beyond the lookahead: the clock stands
          through it. Taken after it, its ticks would use up the turns the game holds ahead, and it would wait at
@@ -859,10 +877,14 @@ static void nr_Sync(int frame) {
       int left = nr_BudgetEnd - tb_Calls;
 
       InterlockedExchange(&tb_Pending, 0);
+      /* the frame's ticks, drawn once: those beyond the turn's end go to its next turns (netrec_NextTurn). Without
+         a lookahead (single player) a frame has no next turn, and one that waits draws none: its pattern stays the
+         frames' that take ticks */
+      if (kind == NR_SYNC_FRAME)
+        nr_FrameWant = left > 0 || nr_Lookahead > 0 ? (nr_Jitter ? nr_JitterTicks() : 1) : 0;
       if (left > 0) {
-        n = nr_Jitter ? nr_JitterTicks() : 1;
-        if (n > (unsigned int)left)
-          n = (unsigned int)left;
+        n = nr_FrameWant < (unsigned int)left ? nr_FrameWant : (unsigned int)left;
+        nr_FrameWant -= n;
       }
     } else {
       n = (unsigned int)tb_Pending;
@@ -888,7 +910,13 @@ static void nr_Sync(int frame) {
   } else
     InterlockedExchange(&tb_Pending, 0);
   nr_Syncs++;
+  if (kind == NR_SYNC_FRAME) {
+    nr_FrameNo++;
+    nr_FrameTaken = 0;
+    nr_OwnRan = 0;
+  }
   if (frame) {
+    nr_SyncTurns = nr_TurnsRun;
     nr_FramedOutsideWait = 1;
     nr_UnframedRun = 0;
   } else if (!nr_InWait && !nr_InFramePoll) {
@@ -902,11 +930,26 @@ static void nr_Sync(int frame) {
   owed = frame ? tb_SimOwed : 0;
   steps = tb_Run(n, frame);
   if (frame && nr_Budgeted)
-    nr_NoteFrame(n, owed, steps);
+    nr_NoteFrame(n, owed, steps, kind == NR_SYNC_MORE);
   nr_TurnDone();
 }
 
 void netrec_FramePoll(int on) { nr_InFramePoll = on; }
+
+unsigned int netrec_Frame(void) { return nr_FrameNo; }
+
+int netrec_NextTurn(unsigned int frame) {
+  /* only the frame whose sync came last: one nested in a message's handler (a dialog, a wait) took its own ticks.
+     An answer to an own message ends the frame's turns too: the wait for it goes on before the next turn's ticks,
+     as when the next frame took them */
+  if (!nr_Clocked || !nr_Budgeted || nr_Lookahead <= 0 || frame != nr_FrameNo || nr_TurnsRun == nr_SyncTurns ||
+      nr_OwnRan || nr_FrameTaken >= TB_FRAME_TICKS || netrec_Waiting())
+    return 0;
+  netrec_Prof(NR_PROF_LOGIC);
+  nr_Sync(NR_SYNC_MORE);
+  netrec_Prof(NR_PROF_TICKS);
+  return netrec_Waiting();
+}
 
 void netrec_DropMinute(void) {
   if (nr_DropAt <= 0 || nr_Mode == NR_REPLAY || ++nr_DropMinutes < nr_DropAt)
@@ -993,7 +1036,7 @@ void netrec_Poll(void) {
   if (!nr_Begun)
     nr_Begin();
   nr_Polls++;
-  nr_Sync(0);
+  nr_Sync(NR_SYNC_POLL);
   if (nr_Mode == NR_RECORD) {
     /* once per poll: a copy that is stopped (netsim ends its games) loses at most the last poll's messages */
     if (nr_Dirty && nr_File != 0)
@@ -1105,7 +1148,7 @@ void netrec_Pump(void) {
   if (nr_FrameSleep > 0)
     SDL_Delay((Uint32)nr_FrameSleep);
   if (nr_Clocked)
-    nr_Sync(1);
+    nr_Sync(NR_SYNC_FRAME);
   else
     tb_RunPending(1);
   if (netrec_Waiting())

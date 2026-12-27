@@ -115,24 +115,27 @@ player checks nothing.
 
 ## The lockstep clock
 
-**Turns.** The server splits each game minute into turns of about `turn_ticks` (4) ticks of 14 ms (`TB_TICK_MS`).
-At the default speed a minute has 55 ticks in 14 turns, about 55 ms each. A frame runs into one turn at most, so
-inside the turns it takes at most a turn's ticks. A turn is `CMSYS_TURN` {ticks, index,
-count, lookahead}; a minute's first turn follows its `CMMSG_TIME`. A game sends `CMSYS_TURN_DONE` for each turn it
-has used up; its first one, before any turn, says that its town is loaded.
+**Turns.** The server splits each game minute into turns of about `turn_ticks` (2) ticks of 14 ms (`TB_TICK_MS`).
+At the default speed a minute has 55 ticks in 28 turns, about 28 ms each. A frame runs on across the turns its game
+holds already, up to `TB_FRAME_TICKS` (8) ticks (the game's side, below), so the turn's length sets neither a
+frame's ticks nor a frame rate the game needs; each turn costs a `CMSYS_TURN` to every game and a TURN_DONE from
+each. A turn is `CMSYS_TURN` {ticks, index, count, lookahead}; a minute's first turn follows its `CMMSG_TIME`. A
+game sends `CMSYS_TURN_DONE` for each turn it has used up; its first one, before any turn, says that its town is
+loaded.
 
 The server keeps L turns in flight beyond the one the games need next, the lookahead: turn k + 1 + L is sent once
 every TURN_DONE of turn k has arrived and, when paced, once its share of the minute's wall time is at most L turns
 away (`turn_ticks` ticks each). Turns 1 to L + 1 go once every game has its town. The host's `[Network] Lookahead` in
-game.INI sets it in ms (frame.zig `lookahead_default_ms`: 112; at least `lookahead_min_ms`, one turn, at most
-`lookahead_max_ms`: 1000), rounded up to whole turns (`lookaheadTurns`: 112 ms are 2 turns); LOOKAHEAD=<ms> on the
+game.INI sets it in ms (frame.zig `lookahead_default_ms`: 112; at least `lookahead_min_ms`: 56, at most
+`lookahead_max_ms`: 1000), rounded up to whole turns (`lookaheadTurns`: 112 ms are 4 turns); LOOKAHEAD=<ms> on the
 host's command line goes before it, and the server's trace names L ("the turns: ..."). Single player's session has
 none (below).
 - Stall-free while L turns cover the round trip and a frame: a game holds the next turn when it has used one. A
   longer delay makes every game wait for the slowest machine, but only while it lasts.
 - An input made during turn k runs before turn k + 1 + L: L turns later than without a lookahead (below).
 - Without a turn in flight a game would run each turn in one frame and then stand, even without a network delay, and
-  a round trip longer than a turn would slow the game down: hence the minimum.
+  a round trip longer than the lookahead slows the game down: hence the minimum, which covers a LAN's round trip and
+  a frame.
 - Unpaced, turns come as fast as the games acknowledge them.
 - Paced, a minute that starts late is not caught up, nor is an idle turn a whole turn late. After such a stall the
   turns go as the TURN_DONEs come, the next L within their lead again.
@@ -173,10 +176,26 @@ for a turn not yet received, the first one too: ticks taken after such a wait wo
 it would wait at every turn from then on. Unpaced, a frame takes one tick, so every machine runs the same frames per
 minute. The first sync that finds the budget used up queues the TURN_DONE, one per turn. When the next turn is received
 already (the lookahead), the same frame runs it (sv.c `sv_RunFrame` polls while the budget is used up). Otherwise,
-paced, a frame waits at most `NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message. The frames' report in
-the trace ("netrec: frames by ticks taken: ...", netsim prints it) counts the paced waits for a turn not yet received of
-a tick or more, their ms and the longest. Outside the turns (the lobby, the loading) messages run on arrival and ticks
-come from the timer.
+paced, a frame waits at most `NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message.
+
+**A frame across turns.** With a lookahead the frame goes on into the turn it ran (netrec.c `netrec_NextTurn`): it
+takes that turn's ticks, the timer's up to `TB_FRAME_TICKS` in all (unpaced: those its one tick or its JITTER pattern
+left), queues its TURN_DONE when they use it up, polls, runs the next turn's messages if that turn is received, and so
+on. So a frame takes 1 to 8 ticks whatever the turn's length, and a slow frame catches up the turns it holds instead of
+waiting a frame for each.
+- The order is that of frames that each run one turn: a turn's messages (sv_RunFrame's poll, the place they run
+  between two frames) before its ticks, and every message at the same tick on every machine.
+- A message's handler that draws frames itself (a dialog, a scene's wait, an own message's wait) ends the frame's
+  turns: the frames it drew took their own ticks (`netrec_Frame` names the frame whose sync came last). An answer to
+  an own message ends them too, so that a wait for it (cm_Await*, its frame returning to the waiting loop) goes on
+  before the next turn's ticks.
+- Single player's session has no lookahead: its turns come one per TURN_DONE and carry the wall time's ticks, so its
+  frames run one turn each.
+- A recording holds each such sync's ticks like a frame's; the replay goes on into the next turn at the same points.
+
+The frames' report in the trace ("netrec: frames by ticks taken: ...", netsim prints it) counts the frames by the ticks
+they took and the paced waits for a turn not yet received of a tick or more, their ms and the longest. Outside the
+turns (the lobby, the loading) messages run on arrival and ticks come from the timer.
 
 **Waits for an own message.** An answer to a message sent during turn k comes before turn k + L + 1, so a wait lasts
 the rest of the turn and L turns more. Inside the turns a poll takes no ticks. A wait draws frames instead (cm.c
@@ -841,11 +860,10 @@ A part that runs on every machine has its fields in the total, so a break shows 
 - **netsim** (tools/netsim.zig, its header documents every option) starts a network game (or `--solo` a single
   player game) on this PC and checks it: the netsum logs agree, the server dropped no message, no desync was traced
   or shown, no shared-region or unframed-poll detector line, every test player line's `expect` holds. Unpaced is the
-  default above `--timescale 1`. `--jitter K=SEED` makes a player's frames take 1 to 8 ticks, up to the turn's end
-  (1 to `turn_ticks` inside the turns; JITTER=), which
-  exposes simulation that follows the frames. `--frame-sleep K=MS` slows a paced player. `--load NAME` starts from
-  a save (network copies get `SAVETAG=P<k>`); `--drop K=N` ends a player without its leave; `--desync-test K=N`
-  tests the desync check.
+  default above `--timescale 1`. `--jitter K=SEED` makes a player's frames take 1 to 8 ticks, across the turns it
+  holds (JITTER=), which exposes simulation that follows the frames. `--frame-sleep K=MS` slows a paced player.
+  `--load NAME` starts from a save (network copies get `SAVETAG=P<k>`); `--drop K=N` ends a player without its
+  leave; `--desync-test K=N` tests the desync check.
 
 ## The test player and test setups
 
@@ -880,7 +898,7 @@ the setup HISTORY brings.
 
 - **The unit tests**: `.toolchain\zig\zig build test`.
 - **The scripted run**: an unpaced two-player netsim run in which both test players play their scripts and each
-  machine's frames take 1 to `turn_ticks` ticks:
+  machine's frames take 1 to 8 ticks:
 
 ```bat
 .toolchain\zig\zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 ^
