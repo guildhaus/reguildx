@@ -104,9 +104,15 @@ void netrec_Pump(void);
    wall clock instead, whatever ticks are counted, so that a hidden window draws as a shown one on a display of hz
    (tools/netsim.zig --fps K=HZ); unpaced it does nothing */
 void netrec_AwaitTick(void);
+/* the port's: whether the frame's drawing stands between the last two ticks (tb_FrameAlpha): paced inside the
+   turns and not replayed, where the frames come at a display's rate, a shown window's or FPS='s, not at the ticks'.
+   A hidden window's frame waits for its tick (netrec_AwaitTick) and draws it whole */
+int netrec_Blends(void);
+/* the port's: the timer's counts not yet taken, tb_Pending and the paced carry */
+int netrec_Owed(void);
 /* The port's DRAWLOG=<n>, a test's: each frame inside the turns that draws the town (sv_RunFrame) writes a line to
    drawlog-<process id>.log in the working directory: the wall ms, the simulation steps so far (tb_SimSteps), the
-   share of the way to the next tick that the frame draws (alpha, 1: the last tick's state) and the first n of the
+   share of the way to the next tick that the frame draws (tb_Alpha, 1: the last tick's state) and the first n of the
    town's shown walkers in the step's order, each with its tick's position and its drawn one (ch_DrawLog), at most
    NR_DRAWLOG_MAX. tools/netsim.zig checks how smooth the drawn movement is (tools/drawlog_check.zig). Off, the
    frame tests netrec_DrawLog alone */

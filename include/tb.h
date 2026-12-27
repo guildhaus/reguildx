@@ -46,6 +46,18 @@ extern unsigned tb_SimOwed; /* the port's: ticks a poll took whose simulation st
 extern unsigned tb_GameTicks;
 /* the port's: the simulation steps run since the process began (sv_SimTick), each machine's own count */
 extern unsigned tb_SimSteps;
+/* the port's: the performance counter at the timer's last count (tb_TimerProc), and the counts taken or dropped
+   since the last that ran a simulation step (tb_Run: a paused clock's, the slowed one's between its advances, those
+   outside the turns; netrec.c: the paced carry dropped while a turn waits or beyond the catch-up) */
+extern volatile LONGLONG tb_CountQpc;
+extern unsigned tb_SinceStep;
+/* the port's: the share of the way from the last simulation step to the next that this frame draws (tb_FrameAlpha),
+   presentation only. The frames of a display faster than the ticks draw the moving objects between their last two
+   tick states; 1 draws the last tick's state, as every frame that does not blend (netrec_Blends) */
+extern float tb_Alpha;
+/* the port's: tb_Alpha for the frame about to draw, from the wall clock since the last step's count (stamped by the
+   timer, src/zig/drawclock.zig); it never goes back within one step */
+float tb_FrameAlpha(void);
 
 void err_Message(char *text); /* 0x4222b0 */
 

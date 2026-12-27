@@ -6,6 +6,7 @@
 #include "err.h"
 #include "sv.h" /* sv_SimTick */
 #include "netrec.h" /* netrec_SimTicks */
+#include "drawclock.h"
 
 /* the port's: one tick of the time base, the work of the original's timer callback (0x42e7b0), on the game's
    thread (tb_Run) */
@@ -37,6 +38,12 @@ void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
   if (tb_Busy)
     return;
   tb_Busy = 1;
+  {
+    LARGE_INTEGER now;
+
+    QueryPerformanceCounter(&now);
+    InterlockedExchange64(&tb_CountQpc, now.QuadPart); /* 32-bit: two stores, which a frame could read halfway */
+  }
   InterlockedIncrement(&tb_Pending);
   if (tb_TickEvent != 0)
     SetEvent(tb_TickEvent);
@@ -64,15 +71,19 @@ unsigned tb_Run(unsigned n, int frame) {
   while (n-- != 0) {
     t = d3_Time;
     tb_Tick();
+    tb_SinceStep++;
     if (d3_Time == t)
       continue;
     if (netrec_Budgeted())
       tb_GameTicks++;
     if (!sim)
       continue;
-    if (frame)
-      steps += (unsigned)sv_SimTick();
-    else
+    if (frame) {
+      if (sv_SimTick()) {
+        steps++;
+        tb_SinceStep = 0;
+      }
+    } else
       tb_SimOwed++;
   }
   tb_SimSteps += steps;
@@ -85,6 +96,26 @@ void tb_RunPending(int frame) {
     n = TB_FRAME_TICKS;
   InterlockedExchangeAdd(&tb_Pending, -n); /* the timer only adds: the ticks beyond a frame's stay counted */
   tb_Run((unsigned)n, frame);
+}
+float tb_FrameAlpha(void) {
+  static double unitsPerCount;
+  LARGE_INTEGER now, freq;
+  LONGLONG stamp;
+  int owed, blend = netrec_Blends();
+
+  if (unitsPerCount == 0) {
+    QueryPerformanceFrequency(&freq);
+    unitsPerCount = (double)freq.QuadPart * TB_TICK_MS / 1000.0 / sdl3_TimeScale;
+  }
+  /* the stamp and the owed counts of one count: the timer thread stamps before it counts */
+  do {
+    owed = netrec_Owed();
+    stamp = InterlockedCompareExchange64(&tb_CountQpc, 0, 0);
+  } while (owed != netrec_Owed());
+  QueryPerformanceCounter(&now);
+  tb_Alpha = drawclock_Alpha((unsigned long long)now.QuadPart, (unsigned long long)stamp, (unsigned)owed,
+                             tb_SinceStep, unitsPerCount, tb_Slow ? 20 : 1, tb_SimSteps, blend);
+  return tb_Alpha;
 }
 /* 0x42e8c0, starts the timer with the given delay in milliseconds. */
 
@@ -188,3 +219,6 @@ HANDLE tb_TickEvent = 0;
 unsigned tb_SimOwed = 0;
 unsigned tb_GameTicks = 0;
 unsigned tb_SimSteps = 0;
+volatile LONGLONG tb_CountQpc = 0;
+unsigned tb_SinceStep = 0;
+float tb_Alpha = 1.0f;

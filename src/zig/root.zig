@@ -43,6 +43,9 @@ const netsum_c = @import("netsum_c.zig");
 pub const ver = @import("ver.zig");
 /// The deterministic math (src/zig/dmath/, a module of its own) for the C half (include/dmath.h).
 const dmath_c = @import("dmath_c.zig");
+/// The frames' blend between the last two ticks, and drawclock_c.zig its clock for the C half (include/drawclock.h).
+pub const drawclock = @import("drawclock.zig");
+const drawclock_c = @import("drawclock_c.zig");
 
 comptime {
     _ = vfs_c;
@@ -53,6 +56,7 @@ comptime {
     _ = netsum_c;
     _ = ver;
     _ = dmath_c;
+    _ = drawclock_c;
 }
 
 test {
@@ -70,4 +74,5 @@ test {
     _ = testplay_c;
     _ = netsum_c;
     _ = dmath_c;
+    _ = drawclock_c;
 }

@@ -255,6 +255,13 @@ the scripts (`evt_StepTick`), the characters' walks (`ch_UpdatePositions`, `ch_U
 (`gv_UpdateEffects`) and the fight (`cm_FightTick`). It saves and restores the global query cursors (`GMQUERIES`)
 around this. A frame animates only textures by time.
 
+The blend clock (tb.c `tb_FrameAlpha`, src/zig/drawclock.zig): each frame computes `tb_Alpha`, the share of the way
+from the last step to the next on the wall clock. The timer stamps each count (`tb_CountQpc`); the last step was due
+the counts not yet taken (`netrec_Owed`: `tb_Pending` and the paced carry) and those taken or dropped without a step
+(`tb_SinceStep`: a paused clock, a wait for a turn) before the last stamp. It never goes back within one step, so it
+holds at 1 while the clock stands. It is 1 unless the frame blends (`netrec_Blends`: paced inside the turns, not a
+replay, a shown window or FPS=). It is presentation only: the simulation never reads it.
+
 In a session game, a tick runs its step only inside the turns (`netrec_SimTicks`). Outside them (the lobby, the
 loading) the frames move bodies by their own time and the shared steps stand. The game's tick `tb_GameTicks` counts
 the turns' ticks since the game's start; the save keeps it.
@@ -966,7 +973,7 @@ day, which ANSWER answers too, as the history's questions the setup HISTORY brin
   (FPS=<hz>) makes player k's minimised window draw HZ frames a second inside the turns, as a shown window does on a
   display of that rate, whatever ticks are due (paced only; netrec.c `netrec_AwaitTick`). DRAWLOG=<n> makes each
   game log, for every frame that draws the town, the wall ms, the simulation steps so far, the share of the way to
-  the next tick it draws (alpha) and the first n shown walkers' tick and drawn positions (netrec.h, ch.c
+  the next tick it draws (`tb_Alpha`) and the first n shown walkers' tick and drawn positions (netrec.h, ch.c
   `ch_DrawLog`). netsim then reports per game how smoothly it draws them (tools/drawlog_check.zig): the share of a
   moving walker's frames in which its drawn position changes and how even its drawn steps are (their coefficient of
   variation), and it fails a drawn position that goes back along the walker's way or leaves the segment between its

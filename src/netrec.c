@@ -874,14 +874,18 @@ static void nr_Sync(int kind) {
       /* with turns in flight a wait for one not yet received is a delay beyond the lookahead: the clock stands
          through it. Taken after it, its ticks would use up the turns the game holds ahead, and it would wait at
          every turn from then on */
-      if (left <= 0 && nr_Lookahead > 0 && !nr_TurnEndFrom(cm_FifoRecv))
+      if (left <= 0 && nr_Lookahead > 0 && !nr_TurnEndFrom(cm_FifoRecv)) {
+        tb_SinceStep += (unsigned)nr_Carry;
         nr_Carry = 0;
+      }
       n = left <= 0 ? 0 : (unsigned int)(nr_Carry < left ? nr_Carry : left);
       nr_Carry -= (int)n;
       /* the ticks left over beyond the catch-up are dropped: the budget is used up (or this frame's cap), and the
          turns wait for this machine anyway */
-      if (nr_Carry > NR_CATCHUP_TICKS)
+      if (nr_Carry > NR_CATCHUP_TICKS) {
+        tb_SinceStep += (unsigned)(nr_Carry - NR_CATCHUP_TICKS);
         nr_Carry = NR_CATCHUP_TICKS;
+      }
     } else if (nr_Budgeted) {
       int left = nr_BudgetEnd - tb_Calls;
 
@@ -1171,6 +1175,15 @@ static void nr_AwaitSlot(void) {
   SDL_DelayPrecise((now / slot + 1) * slot - now);
 }
 
+/* a shown window's present waits for the display, which holds the frame at the display's rate */
+static int nr_Shown(void) { return main_Window != 0 && IsWindowVisible(main_Window) && !IsIconic(main_Window); }
+
+int netrec_Blends(void) {
+  return nr_Clocked && nr_Mode != NR_REPLAY && nr_Budgeted && nr_Paced && (nr_Fps > 0 || nr_Shown());
+}
+
+int netrec_Owed(void) { return (int)tb_Pending + nr_Carry; }
+
 void netrec_AwaitTick(void) {
   Uint64 end, now;
 
@@ -1179,8 +1192,8 @@ void netrec_AwaitTick(void) {
   /* outside the turns every game's frames take the timer's ticks, an unpaced one's too */
   if (nr_Budgeted && (!nr_Paced || netrec_Waiting()))
     return;
-  /* a shown window's present waits for the display, which holds the frame at the display's rate, above the ticks' */
-  if (main_Window != 0 && IsWindowVisible(main_Window) && !IsIconic(main_Window))
+  /* the display holds the frame at its rate, above the ticks' */
+  if (nr_Shown())
     return;
   if (nr_Budgeted && nr_Fps > 0) {
     nr_AwaitSlot();
@@ -1241,9 +1254,6 @@ void netrec_Pump(void) {
 int netrec_DrawLog;
 static FILE *nr_DrawFile;
 
-/* the share of the way to the next tick the frame draws: the last tick's state */
-static float nr_DrawAlpha(void) { return 1.0f; }
-
 void netrec_DrawFrame(void) {
   static char line[64 + NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER];
   char name[40];
@@ -1262,7 +1272,7 @@ void netrec_DrawFrame(void) {
     setvbuf(nr_DrawFile, 0, _IOFBF, 1 << 16);
     netsum_Trace("netrec: draws its frames' walkers to %s", name);
   }
-  n = sprintf(line, "%llu %u %g", (unsigned long long)SDL_GetTicks(), tb_SimSteps, (double)nr_DrawAlpha());
+  n = sprintf(line, "%llu %u %g", (unsigned long long)SDL_GetTicks(), tb_SimSteps, (double)tb_Alpha);
   n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
   line[n++] = '\n';
   fwrite(line, 1, (size_t)n, nr_DrawFile);
