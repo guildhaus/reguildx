@@ -276,6 +276,10 @@ The walks:
 Positions inside buildings are each machine's display: an interior is loaded only where it is shown. Shared logic
 must never read them. netsum's `pos` covers the town only.
 
+The idle animation of a body in the shown interior (ch.c `ch_StartIdle`, where the last drawing did not cull it) is
+each machine's presentation: it plays in a slot of the mesh beside the body's own, without root motion, is not the
+body's `slot` and ends before the body's own animations start (`CHARACTER.idle`).
+
 A character's portrait: `AICHAR.picture` is its head record's (f3gm.c `gm_ChooseHeadIcon`), shared. The head a body
 shows in an interior is the body's own (`CHARACTER.portrait`, `gm_ShowHeadIcon`), and windows draw that one when there
 is one (`gm_Portrait`).

@@ -77,9 +77,9 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
           : 1; /* 0x400, the fighter has fled: its escape flag is up (cm_PlantEscapeFlag) */
       unsigned short unk11 : 1;
       unsigned short idlePending
-          : 1; /* 0x1000, the character still needs its idle animation started:
-                   ch_CreateMesh sets it, ch_Update attaches sitzend/stehen and
-                   clears it when that fails, the save loader clears it */
+          : 1; /* 0x1000, the body may play its idle animation: ch_CreateMesh sets
+                   it, the save loader clears it (the original's ch_Update cleared it
+                   when the attach failed; the port's keeps that in CHARACTER.idle) */
       unsigned short unk13 : 3;
     };
     unsigned short all; /* 0x8c, the same bits as a word */
@@ -142,7 +142,12 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   char pad241[0x3];
   int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
                    only: the original wrote it into the owner's AICHAR.picture */
+  int idle; /* the idle animation this machine plays on the body (ch_Update), presentation only: CH_IDLE_* */
 } CHARACTER;
+#define CH_IDLE_NONE 0
+#define CH_IDLE_STAND 1 /* stehen/stehen_newnoise */
+#define CH_IDLE_SIT 2   /* sitzend/sitz_newnoise */
+#define CH_IDLE_NEVER -1 /* the body has no idle animation: not tried again */
 
 typedef struct
     CHTRANSPORT { /* 0x18 bytes, what CHARACTER.transport points to */

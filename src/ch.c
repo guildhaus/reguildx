@@ -1744,6 +1744,47 @@ int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist) {
   }
   return n;
 }
+/* the port's: the idle animation as each machine's presentation. The original attached it as the body's slot
+   (ch->slot, flags 0x2000) to an idle body in the shown interior that its last drawing did not cull: the slot,
+   its root motion, a pause (ch_PauseAnim) and a morph out of it (ch_CheckAniMorph) then differed by machine. It
+   runs in a slot of the mesh beside the shared ones, without root motion (the idles have none: their moves differ
+   by float noise only), and goes before the body's own animations need a slot */
+static const char *ch_IdleName(CHARACTER *ch, int idle, char *buf) {
+  sprintf(buf, "%s_%s", idle == CH_IDLE_SIT ? "sitzend/sitz_newnoise" : "stehen/stehen_newnoise", ch->body);
+  vfs_ToSlashes(buf);
+  return buf;
+}
+
+static void ch_StartIdle(CHARACTER *ch) {
+  int idle = ch->flags.all & 0x10 ? CH_IDLE_SIT : CH_IDLE_STAND;
+  char name[272];
+  char file[272];
+  CHANIMFLAGS f;
+  D3ANIMSLOT *s;
+
+  ch_IdleName(ch, idle, name);
+  sprintf(file, "character/%s/%s_%s.baf", ch->body,
+          idle == CH_IDLE_SIT ? "sitzend/sitz_newnoise" : "stehen/stehen_newnoise", ch->body);
+  memset(&f, 0, sizeof(f));
+  f.b8 = 1;
+  if (!d3_FindAnim(name))
+    d3_LoadAnimStream(file, name, 0);
+  s = d3anim_StartAnim(&ch->obj->material->surf[0], name, f.anim);
+  if (!s) {
+    ch->idle = CH_IDLE_NEVER;
+    return;
+  }
+  s->timeout = d3t_SceneIndex(ch->scene) ? ch_MotionTimeout : -1;
+  ch->idle = idle;
+}
+
+static void ch_EndIdle(CHARACTER *ch) {
+  char name[272];
+
+  d3_ReleaseTexture(&ch->obj->material->surf[0], ch_IdleName(ch, ch->idle, name));
+  ch->idle = CH_IDLE_NONE;
+}
+
 /* 0x405310, per frame: runs the characters' actions (the port's: per tick, in ch_Order's order) */
 
 int ch_Update(void) {
@@ -1781,14 +1822,10 @@ int ch_Update(void) {
       if (animal)
         prev = anm_RngBegin();
       act = CH_ACTIONS(ch_List[i]);
+      if (ch_List[i]->idle > 0 && (act || ch_List[i]->slot || ch_List[i]->next || ch_List[i]->morph))
+        ch_EndIdle(ch_List[i]);
       ch_CheckAniMorph(ch_List[i]);
       if (act) {
-        if ((ch_List[i]->flags.all & 0x2000) && ch_List[i]->slot) {
-          d3_ReleaseTexture(&ch_List[i]->obj->material->surf[0],
-                            ch_List[i]->slot->data->name);
-          ch_List[i]->slot = 0;
-          ch_List[i]->flags.all &= ~0x2000;
-        }
         ch_UpdateAction(ch_List[i]);
       } else if ((ch_List[i]->scene == d3_DefaultScene || ch_InTown(ch_List[i])) &&
                  !(ch_List[i]->flags.all & 0x32) &&
@@ -1807,28 +1844,11 @@ int ch_Update(void) {
         ch_PlaceTransport(ch_List[i], 0);
       if (ch_List[i]->lowPolyBody)
         ch_UpdateLowPoly(ch_List[i]);
-      if (!act && d3_DefaultScene == ch_List[i]->scene && d3_CurrentScene &&
-          !ch_List[i]->slot && (ch_List[i]->flags.all & 0x1000) &&
-          !(ch_List[i]->flags.all & 2) &&
-          !(ch_List[i]->obj->material->flags & 0x40)) {
-        if (ch_List[i]->flags.all & 0x10) {
-          ch_AttachAni(ch_List[i], "sitzend/sitz_newnoise", 0);
-          if (ch_List[i]->slot) {
-            ch_List[i]->slot->flags.b[0] = 0;
-            ch_List[i]->slot->flags.b[1] &= ~0x10;
-            ch_List[i]->flags.all |= 0x2000;
-          } else
-            ch_List[i]->flags.all &= ~0x1000;
-        } else {
-          ch_AttachAni(ch_List[i], "stehen/stehen_newnoise", 0);
-          if (ch_List[i]->slot) {
-            ch_List[i]->slot->flags.b[0] = 0;
-            ch_List[i]->slot->flags.b[1] &= ~0x10;
-            ch_List[i]->flags.all |= 0x2000;
-          } else
-            ch_List[i]->flags.all &= ~0x1000;
-        }
-      }
+      /* the original's test: the body in the shown interior, drawn (not culled) at the last drawing */
+      if (!act && ch_List[i]->idle == CH_IDLE_NONE && d3_DefaultScene == ch_List[i]->scene && d3_CurrentScene &&
+          !ch_List[i]->slot && !ch_List[i]->next && !ch_List[i]->morph && ch_List[i]->flags.idlePending &&
+          !ch_List[i]->flags.holdAnim && !(ch_List[i]->obj->material->flags & 0x40))
+        ch_StartIdle(ch_List[i]);
       if (ch_List[i] && ch_List[i]->scene != ch_List[i]->obj->scene)
         err_Message("ch_Update(): invalid c->universe!");
       if (animal)
