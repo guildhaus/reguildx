@@ -836,6 +836,7 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
       h = h2;
     if (!d3t_SceneIndex(ch->scene))
       h += 3.0f;
+    d3_DrawCapture(obj); /* the port's: before the direct write */
     if (now)
       obj->pos.y = h;
     else
@@ -2530,6 +2531,7 @@ int ch_FollowGround(CHACTION *a) {
         }
         if (!d3t_SceneIndex(ch->scene))
           y += 3.0f;
+        d3_DrawCapture(obj); /* the port's: before the direct write */
         obj->pos.y += (y - obj->pos.y) * 0.25f;
         d3_SetObjectPos(obj, &obj->pos);
       }

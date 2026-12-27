@@ -227,6 +227,7 @@ char d3if_Show(D3OBJECT *obj, char show) {
         if (obj->type0 == 5 || obj->type0 == 6)
           d3_LightInvalidate(0);
         obj->type = obj->type0;
+        d3draw_Snap(&obj->drawPrev); /* the port's: shown where it stands, not drawn from where it was hidden */
         return 1;
       }
     } else if (obj->type != 1) {
@@ -258,6 +259,7 @@ char d3if_ShowCB(D3OBJECT *obj, char show) {
       if (obj->type0 == 5)
         d3_LightInvalidate(0);
       obj->type = obj->type0;
+      d3draw_Snap(&obj->drawPrev); /* the port's: as d3if_Show */
       return 1;
     }
   } else if (obj->type != 1) {
@@ -665,6 +667,7 @@ char d3if_MoveCB(D3OBJECT *obj, D3IFMOVE *m) {
 #ifndef REGUILD_TARGET_tl /* the TL's (tl:0x43bd00) keeps no light records (the hardware lights) */
   d3_ForEachObject(m->from, 0, 7, (D3OBJECTCB)d3_LightRemoveRecords, obj);
 #endif
+  d3_DrawCapture(obj); /* the port's: drawPrev.scene keeps the scene before the move */
   obj->scene = m->to;
   for (p = m->from->parHead; p != &d3_ParEnd; p = next) {
     next = p->next;

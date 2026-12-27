@@ -169,6 +169,7 @@ int ocmd_KillObject(D3OBJECT **obj) {
 
 int ocmd_SetPos(D3OBJECT **obj, float *x, float *y, float *z) {
   if (*obj) {
+    d3_DrawCapture(*obj); /* the port's: before the direct write */
     (*obj)->pos.x = *x;
     (*obj)->pos.y = *y;
     (*obj)->pos.z = *z;
@@ -184,6 +185,7 @@ int ocmd_SetPos(D3OBJECT **obj, float *x, float *y, float *z) {
 
 int ocmd_SetAngle(D3OBJECT **obj, float *x, float *y, float *z) {
   if (*obj) {
+    d3_DrawCapture(*obj); /* the port's: before the direct write */
     (*obj)->rotation.x = *x * OCMD_DEG;
     (*obj)->rotation.y = *y * OCMD_DEG;
     (*obj)->rotation.z = *z * OCMD_DEG;

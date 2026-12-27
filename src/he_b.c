@@ -1615,6 +1615,7 @@ D3OBJECT *he_CreateConstruction(D3VECTOR *rot, D3VECTOR *pos,
   init_StripTorches(obj);
   d3t_DropObject(obj, 1, 0);
   if (obj->pos.y < pos->y) {
+    d3_DrawCapture(obj); /* the port's: before the direct write */
     obj->pos.x = pos->x;
     obj->pos.y = pos->y;
     obj->pos.z = pos->z;

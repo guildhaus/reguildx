@@ -7583,6 +7583,7 @@ int sv_SimTick(void) {
 
   if (!sv_InFrameSync)
     return 0;
+  d3draw_BeginStep();
   inGame = ai_GameState != 0 || netrec_Budgeted();
   gm_SaveQueries(&queries);
   d3_StepObjects();
@@ -7606,6 +7607,7 @@ int sv_SimTick(void) {
     gv_UpdateEffects();
   cm_FightTick();
   gm_RestoreQueries(&queries);
+  d3draw_EndStep();
   return 1;
 }
 

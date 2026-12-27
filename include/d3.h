@@ -8,6 +8,7 @@ typedef struct D3SURF
     D3SURF; /* below: a surface of a mesh (D3MESH.surf), what D3OBJECT.info points to */
 struct D3ANIMSLOT;
 
+#include <stddef.h>    /* offsetof: the port's checks */
 #include "d3_types.h" /* D3VECTOR, D3VECTOR4, D3SCENE, D3TEXFLAGS */
 
 typedef struct D3MATRIX {
@@ -141,6 +142,18 @@ typedef struct
       on; /* 0x1a8, the light reaches the object being lit (d3_light.c) */
   char pad1a9[0x3];
 } D3LIGHTINFO;
+
+/* the port's: an object's transform before the simulation step that last moved it, for the frames drawn between
+   two ticks (src/zig/drawprev.zig, docs/lockstep.md, the blend clock). Draw-only: the simulation never reads it */
+typedef struct D3DRAWPREV {
+  D3VECTOR pos;    /* D3OBJECT.pos before the step's first write */
+  D3VECTOR offset; /* posOffset */
+  D3VECTOR rot;    /* rotation */
+  D3SCENE *scene;
+  unsigned int stamp; /* the step (d3draw_Step) they were taken in, or the one the object was placed in at once */
+  unsigned char snap; /* placed at once since (created, shown, moved outside a step): drawn where it is */
+  char pad[3];
+} D3DRAWPREV;
 
 struct D3OBJECT {
   union {
@@ -325,7 +338,19 @@ struct D3OBJECT {
   int mask; /* 0x224, the object's mask bits, tested against the pick mask
                (d3if_PickCB: p->mask && !(obj->mask & p->mask)); 1 for the sun rays,
                -1 / 0 from the loader */
+  D3DRAWPREV drawPrev; /* the port's, after the original's fields, which keep their offsets */
 };
+typedef char d3_chk_drawprev[offsetof(D3OBJECT, drawPrev) == offsetof(D3OBJECT, mask) + 4 ? 1 : -1];
+typedef char d3_chk_drawprev_size[sizeof(void *) != 4 || sizeof(D3DRAWPREV) == 48 ? 1 : -1]; /* drawprev.zig's */
+/* the port's D3DRAWPREV hook (src/zig/drawprev.zig): sv_SimTick brackets each step; d3_DrawCapture before a write
+   of an object's pos, posOffset, rotation or scene, d3draw_Snap where it is placed at once */
+void d3draw_BeginStep(void);
+void d3draw_EndStep(void);
+unsigned int d3draw_Step(void);
+void d3draw_Capture(D3DRAWPREV *prev, const D3VECTOR *pos, const D3VECTOR *offset, const D3VECTOR *rot,
+                    D3SCENE *scene);
+void d3draw_Snap(D3DRAWPREV *prev);
+void d3_DrawCapture(D3OBJECT *obj);
 
 /* D3OBJECT's flag bits by name for the sites that use masks on the four bytes (state, objectFlags, stateFlags,
    flags): D3OF_x is the bit's mask in its byte. Six bits sit in another byte in the TL (D3OBJBITS above): for
@@ -1213,7 +1238,8 @@ struct D3PARTSYS { /* 0x31c bytes */
   float size;   /* 0xe4, initial particle size */
   D3OBJECT
   obj; /* 0xe8, the embedded object (0x228 bytes, up to 0x310): par_Create sets its
-          flags, parent and scene; par_Draw takes its world matrix */
+          flags, parent and scene; par_Draw takes its world matrix. The port's object is longer (drawPrev), so the
+          fields below lie further than their offsets say */
   D3PARTCB callback; /* 0x310 */
   D3PARTSYS *next;   /* 0x314 */
   D3PARTSYS *prev;   /* 0x318 */

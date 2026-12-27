@@ -46,6 +46,10 @@ const dmath_c = @import("dmath_c.zig");
 /// The frames' blend between the last two ticks, and drawclock_c.zig its clock for the C half (include/drawclock.h).
 pub const drawclock = @import("drawclock.zig");
 const drawclock_c = @import("drawclock_c.zig");
+/// The draw-only transform before the step that last moved an object, and drawprev_c.zig its hook for the C half
+/// (include/d3.h D3DRAWPREV).
+pub const drawprev = @import("drawprev.zig");
+const drawprev_c = @import("drawprev_c.zig");
 
 comptime {
     _ = vfs_c;
@@ -57,6 +61,7 @@ comptime {
     _ = ver;
     _ = dmath_c;
     _ = drawclock_c;
+    _ = drawprev_c;
 }
 
 test {
@@ -75,4 +80,5 @@ test {
     _ = netsum_c;
     _ = dmath_c;
     _ = drawclock_c;
+    _ = drawprev_c;
 }

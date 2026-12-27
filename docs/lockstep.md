@@ -262,6 +262,14 @@ the counts not yet taken (`netrec_Owed`: `tb_Pending` and the paced carry) and t
 holds at 1 while the clock stands. It is 1 unless the frame blends (`netrec_Blends`: paced inside the turns, not a
 replay, a shown window or FPS=). It is presentation only: the simulation never reads it.
 
+Each object keeps its transform from before the step that last moved it (`D3OBJECT.drawPrev`, src/zig/drawprev.zig),
+for the frames between two ticks. `sv_SimTick` brackets each step (`d3draw_BeginStep`, `d3draw_EndStep`). The first
+write of an object's place, offset, angles or scene in a step (the setters `d3_SetObjectPos`, `d3_SetObject078`,
+`d3_SetObjectRot`, a scene move, `d3_DrawCapture` before a direct write) copies the values before it and the step
+(`stamp`). A write outside a step, the object's creation (`d3_InitObject`, a clone's too) and its showing
+(`d3if_Show`) place it at once (`snap`), and later writes in that step take nothing. Draw-only: the simulation never
+reads them.
+
 In a session game, a tick runs its step only inside the turns (`netrec_SimTicks`). Outside them (the lobby, the
 loading) the frames move bodies by their own time and the shared steps stand. The game's tick `tb_GameTicks` counts
 the turns' ticks since the game's start; the save keeps it.

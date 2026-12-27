@@ -649,9 +649,13 @@ void d3_UpdateAll(unsigned char full) {
     d3_Terrain->dirty = 1; /* tl: byte 0x8036 of the TL's D3FLMAP (open: d3_fl.h is the exe's) */
   /* tl:0x431cd0 ends here: the TL does not reset the shadow object (d3s_Object) */
 }
+void d3_DrawCapture(D3OBJECT *obj) {
+  d3draw_Capture(&obj->drawPrev, &obj->pos, &obj->posOffset, &obj->rotation, obj->scene);
+}
 /* 0x43b790, moves an object to pos, redoing its transform (the whole scene for the camera) and its shadows */
 
 void d3_SetObjectPos(D3OBJECT *obj, const D3VECTOR *pos) {
+  d3_DrawCapture(obj);
   if (obj == d3_pCamera)
     d3_UpdateAll(1);
   else
@@ -674,6 +678,7 @@ void d3_SetObjectPosXYZ(D3OBJECT *obj, float x, float y, float z) {
 /* 0x43b820, sets the object position offset (D3OBJECT.posOffset, added to pos by the update). */
 
 void d3_SetObject078(D3OBJECT *obj, const D3VECTOR *v) {
+  d3_DrawCapture(obj);
   d3_UpdateObject(obj, 1);
   d3_ForEachObject2(d3_DefaultScene, obj, 0xc0, d3s_ResetShadows);
   obj->posOffset.x = v->x;
@@ -686,6 +691,7 @@ void d3_SetObject078(D3OBJECT *obj, const D3VECTOR *v) {
 void d3_SetObjectRot(D3OBJECT *obj, const D3VECTOR *rot) {
   D3VECTOR4 v;
 
+  d3_DrawCapture(obj);
   d3_UpdateObject(obj, 1);
   obj->rotation.x = rot->x;
   obj->rotation.y = rot->y;
@@ -1200,6 +1206,7 @@ and every 15 (the light and its seven keys); finally the angles and position are
 void d3_InitObject(D3OBJECT *obj) {
   unsigned int i;
 
+  d3draw_Snap(&obj->drawPrev); /* the port's: before its setters below, whose captures it ends for this step */
   for (i = 0; i < 10; i++) {
     obj->views[i].pos.x = 0;
     obj->views[i].pos.y = 0;
