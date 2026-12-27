@@ -435,9 +435,9 @@ void ai_HauntingText(struct AICHAR *param_1, struct AICHAR *param_2,
    ends the event; stage 2 waits 4 minutes while it walks, then a day at the building, telling the event's
    character and the victim (ai_HauntingText), stage 3; stage 3 sends it back to its own building (stage 4), stage
    4 waits until it is there, takes it out of the group and keeps the event (stage 5) for max (paid / 2, 1) + 1
-   more years; stage 5 ends it. A haunter without a building ends the event.
-   @original the haunter's leave at stage 4 frees the record (sv.c sv_MoveMember's kind 0x88, 0x52453b), so the
-   stage 5 and its years never come: the owner may haunt the victim again at once. Kept.
+   more years; stage 5 ends it. A haunter without a building ends the event. While the event lives, its owner
+   haunts the victim no more (he_AllocHaunting) nor spreads pamphlets on, sabotages, beats or threatens him
+   (he_NoEvent88Pair), and the computer's graveyard haunts no one else (am_grave.c ai_DecideGraveyardOwner0).
    The port's: a shared kind, its alloc and runs in the events' region on every machine: its sends in place, its
    news notices (lcmap.c ai_HauntingText), so the haunter's moves and the job they end are alike everywhere */
 void he_RunHaunting(AIJOB *e) {
@@ -524,13 +524,11 @@ void he_RunHaunting(AIJOB *e) {
       return;
     }
     e->end = ai_Time_rec;
-    sv_MoveToGroup(0, 0, haunter->id, 0);
-    /* the port's: the leave freed the record, into whose slot the original still wrote its post and years. That slot
-       differs between the machines and a later record there keeps an end its alloc does not set; the post named the
-       id 0 */
-    if (e->kind == 0)
-      return;
+    /* the original's bug, fixed: the haunter's leave freed the record (sv.c sv_MoveMember, 0x52453b) before the
+       stage 5 was posted, so its years never came and the owner could haunt the victim again at once. A leave at
+       stage 5 keeps it */
     e->exSlot = cm_SendExSetHE(5, e);
+    sv_MoveToGroup(0, 0, haunter->id, 0);
     years = h->hauntPaid >> 1;
     if (years < 1)
       years = 1;

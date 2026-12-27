@@ -758,11 +758,11 @@ one, an attack at its stage 3 as after its fight.
   every machine as copies (flag 2, the sender's active), is a shared kind too: its alloc and runs in the events'
   region on every machine, its sends in place (the owner's payment, the haunter's walks, his moves into and out of its
   group, and so the end or recount of the job he leaves, an errand's), its news notices (lcmap.c `ai_HauntingText`).
-  The walk's send slot, each machine's own, is not kept. The haunter's leave frees the record, as in the original
-  (`sv_MoveMember`), so the years it was meant to be kept never come; the original's post and years after that leave,
-  written into the freed slot, are left out. An end takes the haunter off its job only when he is on it (the
-  original's put him on it). An older save's haunting puts its haunter on the job on every machine while he is on his
-  way (he.c `he_ShareLoadedHaunting`).
+  The walk's send slot, each machine's own, is not kept. The haunter's leave on his way ends the haunting
+  (`sv_MoveMember`); back home he leaves it at stage 5, and the record is kept for its years, in which its owner does
+  not haunt that victim again, and ends on every machine at their end (the original freed it at that leave). An end
+  takes the haunter off its job only when he is on it (the original's put him on it). An older save's haunting puts its
+  haunter on the job on every machine while he is on his way (he.c `he_ShareLoadedHaunting`).
 
 ## A player who leaves
 

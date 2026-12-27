@@ -1863,7 +1863,10 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
       he_FreeEvent(old);
       break;
     case HE_SPUK:
-      he_FreeEvent(old);
+      /* the original's bug, fixed: it freed the haunting also at the haunter's leave back home (0x52453b), so the
+         years it is kept at stage 5 (he_grave.c he_RunHaunting) never came. A leave on his way ends it */
+      if (old->stage != 5)
+        he_FreeEvent(old);
       break;
     case HE_HAUCH_DES_VERFALLS:
       he_FreeEvent(old);
