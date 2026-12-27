@@ -15,6 +15,7 @@
 #include "ts_texture.h"
 #include "d3_pose.h"
 #include "d3_io_t.h" /* D3BGF: the meshes d3anim_CreateMorphAnim morphs between */
+#include "tb.h"      /* tb_Alpha: the frames drawn between two ticks */
 
 extern D3ANIMDATA
     d3engine_First; /* tl:0xfe74c0, list head */
@@ -496,9 +497,27 @@ char d3anim_StepObject(D3OBJECT *obj, void *ctx) {
    one tick, not that stretch's. The textures are the frame's (d3anim_AnimateTexture) */
 char d3anim_TickObject(D3OBJECT *obj, void *ctx) {
   unsigned int now = (unsigned int)ctx & 0x7fffffff;
+  D3MESH *m = obj->material;
+  D3ANIMSLOT *s;
+  D3ANIMPREV *p;
+  int i, j;
 
   if (obj == d3_pCamera) /* it moves by the frame's time, d3anim_StepCamera */
     return 1;
+  if (m) { /* the phase the step begins with, for the frames drawn before the next (d3anim_DrawPhase) */
+    for (i = 0; i < m->nsurf && i < 4; i++)
+      for (j = 0; j < 3; j++) {
+        s = &m->surf[i].slots[j];
+        p = &m->animPrev[i][j];
+        p->data = s->data;
+        p->frame = s->frame;
+        p->nextFrame = s->nextFrame;
+        p->subFrame = s->subFrame;
+        p->frameTime = s->frameTime;
+        p->reverse = s->flags.b[1] & 2;
+      }
+    m->animStep = d3draw_Step();
+  }
   obj->animTime = now;
   return d3anim_Step(obj, now, 1, 1);
 }
@@ -1757,6 +1776,72 @@ void d3anim_BlendWeights(D3ANIMSLOT *s, float *a, float *b) {
   *b = r;
 }
 
+/* the port's: the key frames and blend weights (as d3anim_BlendWeights': a toward next, b toward frame) slot j of
+   the surf s is drawn with. A frame drawn between two ticks (tb_Alpha below 1) draws the phase alpha of the way from
+   the one the last step began with (D3MESH.animPrev) to the tick's: within one key frame segment, or on from the
+   segment before into the tick's. Another animation, another direction, a segment further on or a phase that goes
+   back (a loop's restart, a new start of the same animation) is drawn at the tick. Draw-only */
+static void d3anim_DrawPhase(D3SURF *s, int j, D3ANIMSLOT *sl, int *frame, int *next, float *a, float *b) {
+  D3MESH *m = s->owner ? s->owner->material : 0;
+  D3ANIMPREV *p;
+  D3ANIMSLOT was;
+  float alpha = d3_Interpolate ? tb_Alpha : 1.0f;
+  float from, to, drawn, rest, unused;
+  int i;
+
+  *frame = sl->frame;
+  *next = sl->nextFrame;
+  d3anim_BlendWeights(sl, a, b);
+  if (alpha >= 1.0f || m == 0 || m->animStep != d3draw_Step())
+    return;
+  i = (int)(s - m->surf);
+  if (i < 0 || i >= 4)
+    return;
+  p = &m->animPrev[i][j];
+  if (p->data != sl->data || p->reverse != (sl->flags.b[1] & 2))
+    return;
+  was = *sl;
+  was.frame = p->frame;
+  was.nextFrame = p->nextFrame;
+  was.subFrame = p->subFrame;
+  was.frameTime = p->frameTime;
+  d3anim_BlendWeights(&was, &from, &unused);
+  from = max(0.0f, min(from, 1.0f));
+  to = max(0.0f, min(*a, 1.0f));
+  if (p->frame == sl->frame && p->nextFrame == sl->nextFrame) {
+    if (to < from)
+      return;
+    drawn = from + (to - from) * alpha;
+  } else if (p->nextFrame == sl->frame) {
+    rest = 1.0f - from;
+    drawn = (rest + to) * alpha;
+    if (drawn < rest) {
+      *frame = p->frame;
+      *next = p->nextFrame;
+      drawn += from;
+    } else
+      drawn -= rest;
+  } else
+    return;
+  *a = drawn;
+  *b = 1.0f - drawn;
+}
+
+int d3_DrawnAnim(D3OBJECT *obj, char *out, int size) {
+  D3MESH *m = obj->material;
+  D3ANIMSLOT *sl;
+  float a, b;
+  int n;
+
+  if (m == 0 || m->nsurf == 0 || !m->surf[0].active || (sl = d3anim_GetMainSlot(&m->surf[0])) == 0 || !sl->data)
+    return 0;
+  d3anim_BlendWeights(sl, &a, &b);
+  n = snprintf(out, (size_t)size, " m %p %d %d %.4f", (void *)sl->data, sl->frame, sl->nextFrame, a);
+  if (n < size && m->animFrame == d3draw_Frames() && m->animData == sl->data)
+    n += snprintf(out + n, (size_t)(size - n), " %d %d %.4f", m->animFrom, m->animTo, m->animShare);
+  return n < size ? n : size - 1;
+}
+
 /* an animated mesh vertex (D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1) */
 typedef struct D3ANIMVERT {
   float x, y, z;
@@ -1852,6 +1937,7 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
   float sx1, sy1, sz1, bx1, by1, bz1, sx2, sy2, sz2, bx2, by2, bz2;
   int n, k, j, i;
   int *t;
+  int from, to; /* the port's: the key frames the slot is drawn between (d3anim_DrawPhase) */
 
   main = d3anim_GetMainSlot(s);
   m = s->mesh;
@@ -1864,8 +1950,9 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
         k = 0;
       else
         k = n;
-      sx1 = (sl->weight) * sl->data->frames[sl->frame].scale.x;
-      f1 = &sl->data->frames[sl->frame];
+      d3anim_DrawPhase(s, j, sl, &from, &to, &w[k][1], &w[k][0]);
+      sx1 = (sl->weight) * sl->data->frames[from].scale.x;
+      f1 = &sl->data->frames[from];
       S[k][0] = sx1;
       sy1 = (sl->weight) * f1->scale.y;
       S[k][1] = sy1;
@@ -1877,8 +1964,8 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
       B[k][1] = by1;
       bz1 = (sl->weight) * f1->base.z;
       B[k][2] = bz1;
-      sx2 = (sl->weight) * sl->data->frames[sl->nextFrame].scale.x;
-      f2 = &sl->data->frames[sl->nextFrame];
+      sx2 = (sl->weight) * sl->data->frames[to].scale.x;
+      f2 = &sl->data->frames[to];
       S[k][3] = sx2;
       sy2 = (sl->weight) * f2->scale.y;
       S[k][4] = sy2;
@@ -1890,7 +1977,13 @@ void d3anim_WriteVerts(D3SURF *s, int *repeat, D3ANIMVERT *v, float *radius) {
       B[k][4] = by2;
       bz2 = (sl->weight) * f2->base.z;
       B[k][5] = bz2;
-      d3anim_BlendWeights(sl, &w[k][1], &w[k][0]);
+      if (k == 0 && s->owner && s->owner->material && s == &s->owner->material->surf[0]) {
+        s->owner->material->animFrame = d3draw_Frames();
+        s->owner->material->animData = sl->data;
+        s->owner->material->animFrom = from;
+        s->owner->material->animTo = to;
+        s->owner->material->animShare = w[k][1];
+      }
       S[k][0] = (w[k][0]) * sx1;
       S[k][1] = (w[k][0]) * sy1;
       S[k][2] = (w[k][0]) * sz1;

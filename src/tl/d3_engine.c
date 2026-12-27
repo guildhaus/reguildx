@@ -1383,6 +1383,8 @@ void d3_AddObjectDrawData(D3OBJECT *obj) {
     obj->material->flags |= 0x40;
     obj->material->drawFrame = 0; /* the port's */
     obj->material->shadowFrame = 0;
+    obj->material->animStep = 0;
+    obj->material->animFrame = 0;
   }
 }
 /* 0x43d0e0, unlinks obj from its siblings and parent. */

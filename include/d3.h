@@ -372,6 +372,10 @@ unsigned int d3draw_Frames(void);
 int d3draw_Blend(const D3BLENDNODE *nodes, int n, D3MATRIX *world, D3VECTOR *point);
 /* the port's [Gfx] Interpolate of game.INI (main.c), default 1: 0 draws every object at its tick */
 extern int d3_Interpolate;
+/* the port's (DRAWLOG=, netrec.h): " m <anim> <frame> <next> <share>" for the tick's phase of obj's main vertex
+   animation slot, then " <frame> <next> <share>" for the one the last drawing drew, when it drew it; the characters
+   written */
+int d3_DrawnAnim(D3OBJECT *obj, char *out, int size);
 /* the port's: where the last drawing drew obj's place (pos + posOffset through the parents), the drawn place when it
    was blended (D3MESH.drawPoint), else its tick's */
 void d3_DrawnPoint(D3OBJECT *obj, D3VECTOR *out);
@@ -1019,6 +1023,16 @@ typedef struct
 #endif
 } D3MESHSUB;
 
+/* the port's: a vertex animation slot's phase before the simulation step that last stepped it (d3anim_TickObject),
+   for the frames drawn between two ticks (d3anim_WriteVerts). Draw-only: the simulation never reads it */
+typedef struct D3ANIMPREV {
+  struct D3ANIMDATA *data;
+  int frame, nextFrame, subFrame;
+  float frameTime;
+  unsigned char reverse; /* flags.b[1] & 2 */
+  char pad[3];
+} D3ANIMPREV;
+
 typedef struct
     D3MESH { /* 0x970 bytes (tl: 0x1640), what D3OBJECT::material points to ("d3:AddObjectDrawData") */
   void (*freeCallback)(
@@ -1082,6 +1096,14 @@ typedef struct
   D3VECTOR shadowAt;
   unsigned int shadowFrame; /* the drawing that did, 0: none */
   unsigned char shadowSimple;
+  /* the port's: each surf's slots' phases before the step animStep (d3draw_Step), and the main slot of the surf the
+     drawing animFrame (d3draw_Frames) wrote last: its key frames and the share of the way between them it drew */
+  D3ANIMPREV animPrev[4][3];
+  unsigned int animStep;
+  unsigned int animFrame;
+  struct D3ANIMDATA *animData;
+  int animFrom, animTo;
+  float animShare;
 } D3MESH;
 
 typedef struct D3ANIMKEY { /* 0x58 bytes */

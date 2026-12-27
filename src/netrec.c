@@ -1343,7 +1343,8 @@ void netrec_Pump(void) {
 
 /* ---- the port's DRAWLOG= (netrec.h) --------------------------------------------------------------------------- */
 
-#define NR_DRAWLOG_WALKER 160 /* an object's part of a line, at most: its kind, name, birth and nine coordinates */
+/* an object's part of a line, at most: its kind, name, birth, nine coordinates and a walker's animation phases */
+#define NR_DRAWLOG_WALKER 240
 
 int netrec_DrawLog;
 int netrec_CamTest;

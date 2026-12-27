@@ -126,9 +126,9 @@ int netrec_Owed(long long *stamp);
    (tb_SimSteps), the share of the way to the next tick that the frame draws (tb_Alpha, 1: the last tick's state),
    the 3D drawing's wall time in microseconds (d3_RenderUs), the camera's place and what moves it (sv_DrawLogCamera)
    and the first n of the town's shown walkers in the step's order, their first n carts and the first n animals, those
-   on the screen first, each with its tick's place, its drawn one and its shadow's (ch_DrawLog), n at most
-   NR_DRAWLOG_MAX. tools/netsim.zig checks how smooth the drawn movement is (tools/drawlog_check.zig). Off, the frame
-   tests netrec_DrawLog alone */
+   on the screen first, each with its tick's place, its drawn one and its shadow's, a walker's with its vertex
+   animation's phase at the tick and as drawn (ch_DrawLog, d3_DrawnAnim), n at most NR_DRAWLOG_MAX. tools/netsim.zig
+   checks how smooth the drawn movement is (tools/drawlog_check.zig). Off, the frame tests netrec_DrawLog alone */
 #define NR_DRAWLOG_MAX 64
 extern int netrec_DrawLog;
 void netrec_DrawFrame(void);

@@ -22,6 +22,12 @@
 //! it moves: the mean change of its rate from one frame to the next, relative to their mean (0 even, about 2 when
 //! every other frame stands). A move longer than `camera_jump` in one frame is a cut, counted apart.
 //!
+//! A walker may go on with ` m <anim> <frame> <next> <share>`, its main vertex animation's phase at the tick (the key
+//! frames and the share of the way between them), and ` <frame> <next> <share>` as the frame drew it. Over the frames
+//! of a step whose tick phase moved on from the step before's, after a frame that drew the same animation: the share
+//! in which the drawn phase changes; and it fails a drawn phase that goes back within a step: a share that falls
+//! within one segment, or a segment that is not the next one on.
+//!
 //! A jump (a step's move along the ground longer than `snap_distance`, or a tick place that changes without a step: a
 //! body placed by a message) is no movement: its frame must draw the tick place exactly. A line the game did not end
 //! (its log cut off at the end of the run) is left out.
@@ -75,6 +81,10 @@ pub const KindReport = struct {
     /// the frames that show the object's shadow, and those whose shadow is not at the drawn place
     shadows: usize = 0,
     shadow_misses: usize = 0,
+    /// the frames of a running vertex animation, those whose drawn phase changed and those whose went back
+    anim_frames: usize = 0,
+    anim_changed: usize = 0,
+    anim_back: usize = 0,
     /// the longest step's tick move drawn as a movement, and the shortest jump
     longest_move: f32 = 0,
     shortest_jump: f32 = 0,
@@ -85,7 +95,7 @@ pub const KindReport = struct {
     cv_max: f64 = 0,
 
     fn failed(r: KindReport) bool {
-        return r.backwards > 0 or r.off_segment > 0 or r.jump_misses > 0 or r.shadow_misses > 0;
+        return r.backwards > 0 or r.off_segment > 0 or r.jump_misses > 0 or r.shadow_misses > 0 or r.anim_back > 0;
     }
 };
 
@@ -156,6 +166,29 @@ pub const Report = struct {
     }
 };
 
+/// a vertex animation's phase: the animation, its key frames and the share of the way between them
+const Phase = struct {
+    anim: u64,
+    from: i32,
+    to: i32,
+    share: f32,
+
+    fn same(a: Phase, b: Phase) bool {
+        return a.anim == b.anim and a.from == b.from and a.to == b.to and @abs(a.share - b.share) <= anim_eps;
+    }
+};
+
+/// the log's shares have four decimals
+const anim_eps: f32 = 0.0002;
+
+fn parsePhase(it: *std.mem.TokenIterator(u8, .scalar), anim: u64) ?Phase {
+    const from = std.fmt.parseInt(i32, it.peek() orelse return null, 10) catch return null;
+    _ = it.next();
+    const to = std.fmt.parseInt(i32, it.next() orelse return null, 10) catch return null;
+    const share = std.fmt.parseFloat(f32, it.next() orelse return null) catch return null;
+    return .{ .anim = anim, .from = from, .to = to, .share = share };
+}
+
 const Object = struct {
     kind: Kind,
     serial: u32,
@@ -172,7 +205,49 @@ const Object = struct {
     n: usize = 0,
     sum: f64 = 0,
     sum_sq: f64 = 0,
+    /// the vertex animation: the tick phase at anim_serial, whether it moved on from the step before's, and the
+    /// last drawn phase, its frame and step
+    anim_serial: ?u32 = null,
+    anim_tick: ?Phase = null,
+    anim_moved: bool = false,
+    anim_drawn: ?Phase = null,
+    anim_frame: usize = 0,
+    anim_drawn_serial: u32 = 0,
 };
+
+fn judgeAnim(k: *KindReport, w: *Object, serial: u32, frame: usize, tick: ?Phase, drawn: ?Phase) void {
+    const t = tick orelse {
+        w.anim_tick = null;
+        w.anim_drawn = null;
+        return;
+    };
+    if (w.anim_serial != serial) {
+        w.anim_moved = if (w.anim_tick) |b|
+            w.anim_serial.? + 1 == serial and b.anim == t.anim and !b.same(t)
+        else
+            false;
+        w.anim_serial = serial;
+        w.anim_tick = t;
+    }
+    const d = drawn orelse {
+        w.anim_drawn = null;
+        return;
+    };
+    if (w.anim_drawn) |p| if (w.anim_frame + 1 == frame and p.anim == d.anim) {
+        if (w.anim_moved) {
+            k.anim_frames += 1;
+            if (!p.same(d)) k.anim_changed += 1;
+        }
+        if (w.anim_drawn_serial == serial) {
+            if (p.from == d.from and p.to == d.to) {
+                if (d.share < p.share - anim_eps) k.anim_back += 1;
+            } else if (p.to != d.from) k.anim_back += 1;
+        }
+    };
+    w.anim_drawn = d;
+    w.anim_frame = frame;
+    w.anim_drawn_serial = serial;
+}
 
 fn sub(a: Vec, b: Vec) Vec {
     return .{ a[0] - b[0], a[1] - b[1], a[2] - b[2] };
@@ -306,8 +381,17 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
                 r.kinds[@backingInt(kind)].shadows += 1;
                 if (len(sub(shadow, drawn)) > eps) r.kinds[@backingInt(kind)].shadow_misses += 1;
             };
+            var anim_tick: ?Phase = null;
+            var anim_drawn: ?Phase = null;
+            if (it.peek()) |t| if (std.mem.eql(u8, t, "m")) {
+                _ = it.next();
+                const anim = std.hash.Wyhash.hash(0, it.next() orelse break);
+                anim_tick = parsePhase(&it, anim) orelse break;
+                anim_drawn = parsePhase(&it, anim);
+            };
             const k = &r.kinds[@backingInt(kind)];
             const e = try objects.getOrPut(gpa, key);
+            if (e.found_existing) judgeAnim(k, e.value_ptr, serial, frame, anim_tick, anim_drawn);
             if (!e.found_existing) {
                 k.objects += 1;
                 e.value_ptr.* = .{
@@ -318,6 +402,7 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
                     .drawn = drawn,
                     .frame = frame,
                 };
+                judgeAnim(k, e.value_ptr, serial, frame, anim_tick, anim_drawn);
                 continue;
             }
             const w = e.value_ptr;
@@ -429,6 +514,16 @@ pub fn write(out: *std.Io.Writer, prefix: []const u8, r: Report) !void {
             c.jumps,
         });
     }
+    for (r.kinds, 0..) |k, i| if (k.anim_frames > 0 or k.anim_back > 0) {
+        try out.print("{s}the {s}' animations: frames of a running phase {d}, drawn phase changed in {d:.1}%, " ++
+            "back within a step {d}\n", .{
+            prefix,
+            @as(Kind, @fromBackingInt(@intCast(i))).plural(),
+            k.anim_frames,
+            percent(k.anim_changed, k.anim_frames),
+            k.anim_back,
+        });
+    };
     for (r.kinds, 0..) |k, i| {
         try out.print("{s}{d} {s}: moving frames {d}, drawn place changed in {d:.1}%, backwards {d}, off the " ++
             "segment {d}; drawn progress' rate's variation {d:.2} (least {d:.2}, most {d:.2}, {d} {s}); " ++
@@ -560,4 +655,24 @@ test "the camera: a scroll that moves every other frame, and whole runs only" {
     try std.testing.expectEqual(@as(usize, 0), r.camera[@backingInt(CameraMode.flight)].runs);
     try std.testing.expectEqual(@as(usize, 1), r.camera[@backingInt(CameraMode.flight)].jumps);
     try std.testing.expectEqual(@as(usize, 1), r.camera[@backingInt(CameraMode.flight)].frames);
+}
+
+test "a walker's animation phase: drawn between the ticks, and one that goes back" {
+    const text =
+        \\0 1 1 0 w:t#1 0 0 0 0 0 0 m a1 0 1 0.2000 0 1 0.2000
+        \\7 2 0.3 0 w:t#1 0 0 0 0 0 0 m a1 0 1 0.6000 0 1 0.3200
+        \\14 2 0.6 0 w:t#1 0 0 0 0 0 0 m a1 0 1 0.6000 0 1 0.4400
+        \\21 3 0.2 0 w:t#1 0 0 0 0 0 0 m a1 1 2 0.1000 0 1 0.7000
+        \\28 3 0.8 0 w:t#1 0 0 0 0 0 0 m a1 1 2 0.1000 1 2 0.0200
+        \\35 3 0.9 0 w:t#1 0 0 0 0 0 0 m a1 1 2 0.1000 1 2 0.0100
+        \\42 4 0.1 0 w:t#1 0 0 0 0 0 0 m a2 0 1 0.1000 0 1 0.1000
+        \\49 4 0.5 0 w:t#1 0 0 0 0 0 0 m a2 0 1 0.1000
+        \\
+    ;
+    const r = try analyze(std.testing.allocator, text);
+    const k = r.kinds[@backingInt(Kind.walker)];
+    try std.testing.expectEqual(@as(usize, 5), k.anim_frames);
+    try std.testing.expectEqual(@as(usize, 5), k.anim_changed);
+    try std.testing.expectEqual(@as(usize, 1), k.anim_back);
+    try std.testing.expect(r.failed());
 }

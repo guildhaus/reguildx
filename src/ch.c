@@ -1693,8 +1693,8 @@ static void ch_SortOrder(void) {
 }
 
 /* one object's part of a DRAWLOG line: its kind (w a walker's body, c its cart, a an animal), its character's name
-   and birth, its tick's place, the place the last drawing drew it at and, while a shadow of it is shown, the place
-   that shadow was projected for */
+   and birth, its tick's place, the place the last drawing drew it at, while a shadow of it is shown, the place
+   that shadow was projected for and, a walker's, its main vertex animation's phase at the tick and as drawn */
 static int ch_DrawLogObject(char *buf, int size, char kind, const CHARACTER *ch, D3OBJECT *obj) {
   D3VECTOR drawn, shadow;
   int n;
@@ -1705,6 +1705,8 @@ static int ch_DrawLogObject(char *buf, int size, char kind, const CHARACTER *ch,
                drawn.y, drawn.z);
   if (n < size && d3_DrawnShadow(obj, &shadow))
     n += snprintf(buf + n, (size_t)(size - n), " s %.3f %.3f %.3f", shadow.x, shadow.y, shadow.z);
+  if (n < size && kind == 'w')
+    n += d3_DrawnAnim(obj, buf + n, size - n);
   return n;
 }
 
