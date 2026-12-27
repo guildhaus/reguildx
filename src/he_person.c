@@ -1871,9 +1871,6 @@ void he_AllocRaid(AIJOB *e) {
    (only with opts 2) sends the living raiders back to the start building's object 0x146 -> -1; stage -1
    sends them to its main room and frees the event. The opts tests of the stages 0 and 2 are
    @original `(opts == 0) & 2`, never true.
-   @original none of its buildings is checked where it is read: the target at stage 3 (0x546567), the start
-   building at the stages 3 and -1 (0x546bc8), its guard room at stage 1 (0x5463ed), a raider's scene character at
-   stage 2 (0x5464b4); one gone crashes the game, which now runs it on every machine. Kept.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine as the active copy ran it:
    its draws from the events' stream, its sends in place, the party too, whose id it keeps in the run that made it
    (stage 4 takes it at once); its news are notices. The party's host is the human of the first index still playing
@@ -1921,13 +1918,15 @@ void he_RunRaid(AIJOB *e) {
     return;
   case 1:
     home = gm_BuildQuery(1, 1, e->raidStart);
-    if (home == 0) {
+    /* the port's: fixes the original's guard room, read without a test (0x5463ed): without it the raid ends as
+       without its start building */
+    o = home != 0 ? gm_Query(home->objList, 1, 0, ob_STADTWACHE_WACHZIMMER) : 0;
+    if (o == 0) {
       e->end = ai_Time_rec;
       gm_AddTime(&e->end, 0, 1, 0);
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    o = gm_Query(home->objList, 1, 0, ob_STADTWACHE_WACHZIMMER);
     for (i = 0; i < 8; i++) {
       if (e->ids[i] == -1)
         continue;
@@ -1952,9 +1951,11 @@ void he_RunRaid(AIJOB *e) {
     if ((e->opts == 0) & 2)
       return;
     idle = 1;
+    /* the port's: fixes the original's scene character, read without a test (0x5464b4): a raider without one is
+       idle, as the attack's (he_c.c he_RunAttack) */
     for (i = 0; i < 8; i++) {
       if (e->ids[i] != -1 && (c = gm_FindChar(e->ids[i])) != 0 &&
-          c->scene->actions != 0) {
+          c->scene != 0 && c->scene->actions != 0) {
         idle = 0;
         break;
       }
@@ -1968,10 +1969,23 @@ void he_RunRaid(AIJOB *e) {
     return;
   case 3:
     b = gm_BuildQuery(1, 1, e->raidTarget);
+    home = gm_BuildQuery(1, 1, e->raidStart);
+    /* the port's: fixes the original's stage 3, which read the target (0x546567) and the start building (0x5465c3)
+       without a test: without its start building the raid is freed, as its end could send the raiders nowhere;
+       without its target or the target's owner it ends, as at stage 0 */
+    if (home == 0) {
+      he_ErrandFreeCrew(e);
+      return;
+    }
+    if (b == 0 || b->owner == 0xffff) {
+      e->end = ai_Time_rec;
+      gm_AddTime(&e->end, 0, 1, 0);
+      e->exSlot = cm_SendExSetHE(-1, e);
+      return;
+    }
     c = &ai_Chars[b->owner];
     raider = &ai_Chars[e->chr];
     defence = (float)(gm_BuildingSkill(b, 5, 1) * 0.01 + 1.0);
-    home = gm_BuildQuery(1, 1, e->raidStart);
     o = gm_Query(home->objList, 1, 0, ob_WEIHPLAKETTE_1);
     for (; o != 0; o = gm_QueryNext())
       if (o->report.bld == b->id)
@@ -2069,11 +2083,19 @@ void he_RunRaid(AIJOB *e) {
     return;
   case -1:
     home = gm_BuildQuery(1, 1, e->raidStart);
+    /* the port's: fixes the original's end, which read the start building (0x546b8c, 0x546bc8) and its main room
+       (0x546bd2) without a test: without the building the raiders leave the job where they stand, without the room
+       they are not sent */
+    if (home == 0) {
+      he_ErrandFreeCrew(e);
+      return;
+    }
     o = gm_GetGebaeudeHauptraum(home);
     for (i = 0; i < 8; i++) {
       if (e->ids[i] != -1 && (c = gm_FindChar(e->ids[i])) != 0) {
         cm_SendChrStop(e->ids[i]);
-        cm_SendChrGotoBuilding(e->ids[i], home->id, o->objId, 0, 0, "Razzia");
+        if (o != 0)
+          cm_SendChrGotoBuilding(e->ids[i], home->id, o->objId, 0, 0, "Razzia");
         sv_MoveToGroup(home, 0, c->id, 0);
       }
     }
