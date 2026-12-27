@@ -9,6 +9,10 @@ into the folder of your The Guild Gold install (the one with GildeGold.exe), the
 the game's data from the install and writes only into its own `reguildx` folder (its options, saves, screenshots
 and logs), so GildeGold.exe keeps working as before. To uninstall, delete `reguildx.exe` and the `reguildx` folder.
 
+The game is drawn at the display's frame rate: people, carts, animals, their animations, the camera, water, weather and
+smoke move smoothly between the simulation's steps. `Interpolate=0` under `[Gfx]` in `reguildx\game.INI` draws them
+at the steps instead, as the original did.
+
 ### Play over the internet
 
 The host starts a network game as usual. Its router is asked by UPnP to forward the game's port (UDP 7531, the
