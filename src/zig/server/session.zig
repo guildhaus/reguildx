@@ -28,8 +28,8 @@
 //!              tick, then the received messages into the queues, then the relay (srv_Exec): the relay's messages
 //!              come after this step's sync and time in the send queues, as in the C, where srv_Exec's queue
 //!              entries are sent in the next iteration after its barrier and tick. The port's LOCKSTEP ticks at the
-//!              step's end instead, a turn or a minute once every connection's TURN_DONE is relayed
-//!              (docs/lockstep.md)
+//!              step's end instead, the turn batches and the turns in turn, as far as the games' TURN_DONEs and the
+//!              lookahead allow (docs/lockstep.md)
 //!
 //! Single player (`initSolo`, the port's: docs/lockstep.md, the in-process transport) is a session of one
 //! connection that the game's own thread drives (solo.zig): no lobby, its own clock rules (`Solo`).
@@ -87,7 +87,7 @@ pub const announce_ms = 3000;
 pub const start_pause_ms = 2000;
 /// srv_Main's Sleep per iteration (divided by the TIMESCALE in the upload's and fan-out's loops)
 pub const loop_ms = 15;
-/// the game loop's sleep: the port's turns come as fast as the games acknowledge them (LOCKSTEP)
+/// the game loop's sleep: the port's turns go as soon as the games' TURN_DONEs allow (LOCKSTEP)
 pub const game_loop_ms = 1;
 /// the game's upload and fan-out loops sleep only every this many iterations
 pub const pace_every = 16;
@@ -132,9 +132,7 @@ pub const Flags = packed struct(u32) {
     closing: bool = false,
     new: bool = false,
     game: bool = false,
-    /// the port's LOCKSTEP: its CMSYS_TURN_DONE since the last turn
-    turn_done: bool = false,
-    reserved: u16 = 0,
+    reserved: u17 = 0,
 
     fn live(f: Flags) bool {
         return @as(u32, @bitCast(f)) != 0;
@@ -145,12 +143,15 @@ pub const Flags = packed struct(u32) {
     }
 };
 
-/// How the clock goes, the port's LOCKSTEP (docs/lockstep.md): a turn once every connection has acknowledged the
-/// last one; paced (not the port's UNPACED) also not before its wall time (its ticks' share of the speed tick, over
-/// timescale, the port's TIMESCALE: 1 real time) has passed
+/// How the clock goes, the port's LOCKSTEP (docs/lockstep.md): turn k + lookahead + 1 once every connection has
+/// acknowledged turn k; paced (not the port's UNPACED) also not before it is `lookahead` turns from its wall time
+/// (its ticks' share of the speed tick, over timescale, the port's TIMESCALE: 1 real time)
 pub const Pace = struct {
     timescale: u32 = 1,
     paced: bool = true,
+    /// the turns in flight beyond the next, L (frame.lookaheadTurns of the host's setting in a game); single
+    /// player's session has none
+    lookahead: u32 = 0,
 };
 
 /// how a connection was lost: the peer closed it, nothing came from it for the link's timeout (a crashed or
@@ -282,8 +283,9 @@ const Conn = struct {
     rxq: Queue = .empty,
     /// to be sent (SRVCLIENT.txq)
     txq: Queue = .empty,
-    /// the port's turn order (`Session.relay`): the TURN_DONEs the relay took. A message the connection sent after
-    /// its k-th belongs to turn batch k; batch 0, before its town is loaded, lies outside the turns
+    /// the port's turn order (`Session.relay`): the TURN_DONEs the relay took, the k-th when its game has used
+    /// turn k - 1. A message the connection sent after its k-th belongs to turn batch k; batch 0, before its town is
+    /// loaded, lies outside the turns
     turns_done: u32 = 0,
     /// the groups the relay is inside of, and the batch of their outermost GROUP_BEGIN, which the whole group keeps
     group_depth: u32 = 0,
@@ -314,7 +316,7 @@ fn clearQueue(q: anytype) void {
 /// The port's desync check (docs/lockstep.md): every game sends its state hash of each minute
 /// (CMSYS_STATE_HASH, netsum's total), the session compares a minute's once every game's is in. The hashes of a
 /// minute come before the sender's TURN_DONE of the minute's first turn, so in a network game a minute is judged
-/// before the next minute starts; a single player's has nothing to differ from.
+/// once every game has used that turn; a single player's has nothing to differ from.
 const Hashes = struct {
     /// the minutes whose hashes are not all in, oldest first
     pending: std.ArrayList(Entry) = .empty,
@@ -386,6 +388,10 @@ pub const Session = struct {
     hashes: Hashes = .{},
     /// the port's turn order: the next turn batch to release (`release`); batch 0 is relayed as it comes
     next_batch: u32 = 1,
+    /// the turns sent since the game began, the idle ones too: turn n follows batch n - 1 - lookahead
+    turns_sent: u32 = 0,
+    /// Pace.lookahead, at most frame.lookahead_max_ms' turns
+    lookahead: u32 = 0,
     /// the port's: the host's build and game data (its process's, srv_c.zig); a hello with others is refused. null:
     /// none checked (single player, the tests that do not set it)
     version: ?frame.Version = null,
@@ -402,6 +408,7 @@ pub const Session = struct {
             .max_conns = 2,
             .timescale = @max(clock_pace.timescale, 1),
             .paced = clock_pace.paced,
+            .lookahead = @min(clock_pace.lookahead, frame.lookaheadTurns(frame.lookahead_max_ms)),
         };
         if (hdr.version == NetHdr.version_new or hdr.version == NetHdr.version_saved) {
             s.hdr.joined = 0;
@@ -410,18 +417,22 @@ pub const Session = struct {
         try s.trace("start: port {d}, waits for {d} connection(s), header version 0x{x}", .{
             @as(u16, @bitCast(hdr.port)), s.max_conns, @as(u16, @bitCast(hdr.version)),
         });
+        try s.trace("the turns: {d} in flight beyond the next", .{s.lookahead});
         return s;
     }
 
     /// The port's single player (`Solo`): a session for one connection, which the in-process transport accepts at
-    /// once. Its clock is LOCKSTEP's, paced and scaled as `clock_pace` says.
+    /// once. Its clock is LOCKSTEP's, paced and scaled as `clock_pace` says, without turns in flight: its game has no
+    /// round trip to cover, and an input runs at its next frame's turn.
     pub fn initSolo(gpa: Allocator, clock_pace: Pace) Allocator.Error!Session {
         var hdr = std.mem.zeroes(NetHdr);
         hdr.type = NetHdr.type_game;
         hdr.version = NetHdr.version_new;
         hdr.size = @sizeOf(NetHdr);
         hdr.players = 1;
-        var s = try init(gpa, hdr, clock_pace);
+        var pace_solo = clock_pace;
+        pace_solo.lookahead = 0;
+        var s = try init(gpa, hdr, pace_solo);
         s.solo = .{};
         try s.trace("single player: in process, the turns {s}", .{if (s.paced) "paced" else "unpaced"});
         return s;
@@ -685,29 +696,54 @@ pub const Session = struct {
         };
         try s.receiveAll();
         try s.relay();
-        if (!s.anyConn("turn_done", false)) try s.release();
-        // a minute that waited only for the hash of a connection closed since is complete now
-        try s.compareHashes();
-        // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is released
-        // before the next turn. One still waiting for a sync does not: a game runs messages only at turns, and the
-        // missing sync can be the answer to one (the non-member's to a scene party's notice, cmscene.c
-        // cm_RunSceneParty, sv.c sv_RunFrame), which would wait for a turn the barrier withholds. The C's wall clock
-        // stood for any held sync, its games ran messages as they came.
-        const complete = s.anyConn("sync", true) and !s.anyConn("sync", false);
-        if (s.solo != null) {
-            if (!complete and !s.anyConn("turn_done", false)) try s.soloTurn(now);
-            return false;
-        }
-        if (!complete and !s.anyConn("turn_done", false) and (!s.paced or s.next_clock <= now)) {
-            if (s.ready) {
+        // the batches and the turns alternate, turn n right after batch n - lookahead - 1, so that the stream's order
+        // follows from the games' messages alone, whatever the timing (the pacing's too)
+        while (true) {
+            try s.release();
+            // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is
+            // released before the next turn. One still waiting for a sync does not: a game runs messages only at
+            // turns, and the missing sync can be the answer to one (the non-member's to a scene party's notice,
+            // cmscene.c cm_RunSceneParty, sv.c sv_RunFrame), which would wait for a turn the barrier withholds. The
+            // C's wall clock stood for any held sync, its games ran messages as they came.
+            const complete = s.anyConn("sync", true) and !s.anyConn("sync", false);
+            if (complete or !s.turnDue()) break;
+            if (s.solo != null) {
+                try s.soloTurn(now);
+                break;
+            }
+            const sent = s.turns_sent;
+            if (s.paced and s.next_clock > now + s.lead()) {
+                break;
+            } else if (s.ready) {
                 if (s.minute.sent < s.minute.turns) try s.turn() else try s.tick(now);
             } else if (!s.anyConn("sync", true) and !s.anyConn("lobby_ready", false)) {
                 try s.startClock(now);
             } else {
                 try s.idleTurn(now);
             }
+            if (s.turns_sent == sent) break;
         }
+        // a minute that waited only for the hash of a connection closed since is complete now
+        try s.compareHashes();
         return false;
+    }
+
+    /// The next turn may go: every game has its town (its first TURN_DONE), and fewer than lookahead + 1 turns
+    /// are in flight, those whose batch before is not released yet (`release`)
+    fn turnDue(s: *const Session) bool {
+        var any = false;
+        for (s.conns[0..conn_count]) |c| {
+            if (!c.flags.live()) continue;
+            if (c.turns_done == 0) return false;
+            any = true;
+        }
+        return any and s.turns_sent < s.next_batch + s.lookahead;
+    }
+
+    /// paced, how far ahead of its wall time a turn may go: the lookahead's turns, so that the games hold them
+    /// before they need them
+    fn lead(s: *const Session) u64 {
+        return @as(u64, s.lookahead) * frame.turn_ticks * frame.tick_ms / s.timescale;
     }
 
     /// The ready gate: every connection's END_ROUND is in and no SYNC barrier waits; the minutes start, the first now.
@@ -724,7 +760,7 @@ pub const Session = struct {
     /// that every machine moves the same ticks there too (docs/lockstep.md, the fixed sim tick). The
     /// first comes once every game has its town (its first TURN_DONE): the loading lies outside the turns.
     fn idleTurn(s: *Session, now: u64) Allocator.Error!void {
-        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
+        s.turns_sent += 1;
         for (s.conns[0..conn_count], 0..) |c, i| {
             if (c.flags.live()) {
                 var m = Msg.server(.sys);
@@ -733,6 +769,7 @@ pub const Session = struct {
                 sys.arg[frame.turn_arg.ticks] = frame.turn_ticks;
                 sys.arg[frame.turn_arg.index] = @intCast(s.idle_turns);
                 sys.arg[frame.turn_arg.count] = frame.turn_count_idle;
+                sys.arg[frame.turn_arg.lookahead] = @intCast(s.lookahead);
                 try s.push(@intCast(i), &m);
             }
         }
@@ -745,7 +782,7 @@ pub const Session = struct {
     /// The port's LOCKSTEP: the minute's next turn to every connection. A game runs what came before it once its
     /// clock has used the turns before (netrec.h), so every machine runs an input at the same tick.
     fn turn(s: *Session) Allocator.Error!void {
-        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
+        s.turns_sent += 1;
         const k = s.minute.sent;
         for (s.conns[0..conn_count], 0..) |c, i| {
             if (c.flags.live()) {
@@ -755,6 +792,7 @@ pub const Session = struct {
                 sys.arg[frame.turn_arg.ticks] = @intCast(s.minute.turnTicks(k));
                 sys.arg[frame.turn_arg.index] = @intCast(k);
                 sys.arg[frame.turn_arg.count] = @intCast(s.minute.turns);
+                sys.arg[frame.turn_arg.lookahead] = @intCast(s.lookahead);
                 try s.push(@intCast(i), &m);
             }
         }
@@ -765,7 +803,6 @@ pub const Session = struct {
     /// A game minute: the time to every connection, at the day's end the day end, the first connection the
     /// day's master, and the wait for every connection's END_ROUND.
     fn tick(s: *Session, now: u64) Allocator.Error!void {
-        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
         try s.sendMinute(true);
         const minute = s.speed_tick / s.timescale;
         // the day end's minute has a turn without a minute: the day end runs in such turns until the ready gate
@@ -846,7 +883,7 @@ pub const Session = struct {
         const running = s.ready and o.seconds > 0;
         if (running) ticks = @min(ticks, o.minuteTicks());
         if (o.sent_at) |*at| at.* += ticks * frame.tick_ms;
-        for (s.conns[0..conn_count]) |*c| c.flags.turn_done = false;
+        s.turns_sent += 1;
         for (s.conns[0..conn_count], 0..) |c, i| {
             if (c.flags.live()) {
                 var m = Msg.server(.sys);
@@ -1174,12 +1211,14 @@ pub const Session = struct {
     ///
     /// The port's turn order: the C relayed each message to every connection as it came, so which player's message
     /// came first in a turn was the network's timing. A message of a connection's turn batch k (sent after its k-th
-    /// TURN_DONE) is held until every connection has sent its (k+1)-th, and the batch goes on by slot, each
-    /// connection's in its order, before the next turn (`release`). A game runs a turn's messages only once it has
-    /// that next turn, so the hold costs no time; a message sent while the game waits for the next turn belongs to
-    /// the one after it. Taken at once: the TURN_DONE, which closes the batch, and the messages the server consumes
-    /// without relaying them; also every message of batch 0 (the loading, whose waits for an own message poll
-    /// without turns).
+    /// TURN_DONE, while its game runs turn k) is held until every connection has sent its (k+1)-th, and the batch
+    /// goes on by slot, each connection's in its order, right before turn k + lookahead + 1 (`release`): every game
+    /// runs it once it has used turn k + lookahead. Without a lookahead the hold costs no time (a game runs a turn's
+    /// messages only once it has the next turn); each turn of lookahead delays an input by a turn and keeps a turn
+    /// more in the games' hands, so that none waits for its next turn while the TURN_DONEs and the turn are on the
+    /// way. Taken at once: the TURN_DONE, which closes the batch, and the messages the server consumes without
+    /// relaying them; also every message of batch 0 (the loading, whose waits for an own message poll without
+    /// turns).
     fn relay(s: *Session) Allocator.Error!void {
         for (0..conn_count) |i| {
             const c = &s.conns[i];
@@ -1239,14 +1278,15 @@ pub const Session = struct {
     }
 
     /// The turn batches every live connection has closed with its TURN_DONE, each by slot and then in its
-    /// connection's order, to every connection. A closed connection's held messages go with their batch.
+    /// connection's order, to every connection, batch k once turn k + lookahead has gone: right before turn
+    /// k + lookahead + 1. A closed connection's held messages go with their batch.
     fn release(s: *Session) Allocator.Error!void {
         var all_done: ?u32 = null;
         for (s.conns[0..conn_count]) |c| {
             if (c.flags.live()) all_done = @min(all_done orelse c.turns_done, c.turns_done);
         }
         const upto = all_done orelse return;
-        while (s.next_batch < upto) : (s.next_batch += 1) {
+        while (s.next_batch < upto and s.next_batch + s.lookahead <= s.turns_sent) : (s.next_batch += 1) {
             for (0..conn_count) |i| {
                 const held = &s.conns[i].held;
                 while (held.len > 0 and held.at(0).batch <= s.next_batch) {
@@ -1298,7 +1338,6 @@ pub const Session = struct {
         switch (@as(frame.Sys, @fromBackingInt(sys.kind))) {
             .end_round => c.flags.lobby_ready = true,
             .sync => c.flags.sync = true,
-            .turn_done => c.flags.turn_done = true,
             .speed => {
                 const level = std.math.clamp(sys.arg[0], 0, frame.speed_ticks.len - 1);
                 s.speed_tick = frame.speed_ticks[@intCast(level)];
@@ -2401,8 +2440,8 @@ test "LOCKSTEP (UNPACED): a minute's ticks spread over its turns, the remainder 
     try t.running(2);
     // relayed with its turn's batch, before the second turn; it sets the next minute's length
     try t.send(1, sysMsg(.speed, 0));
-    // 770 ms at the default speed: 55 ticks in 7 turns
-    for ([_]u32{ 55, 82, 83 }, [_]u32{ 7, 10, 10 }, 0..) |ticks, turns, minute| {
+    // 770 ms at the default speed: 55 ticks in 14 turns
+    for ([_]u32{ 55, 82, 83 }, [_]u32{ 14, 21, 21 }, 0..) |ticks, turns, minute| {
         try testing.expectEqual(turns, t.s.minute.turns);
         var sum = t.s.minute.turnTicks(0);
         for (1..turns) |k| {
@@ -2639,9 +2678,196 @@ test "LOCKSTEP paced: on time, the turns and minutes keep their schedule; the sp
     try testing.expectEqual(start + ms + frame.speed_ticks[0] / t.s.minute.turns, t.s.next_clock);
 }
 
+/// the next message to `slot` is a turn of the minute, its index k
+fn expectTurn(t: *Test, slot: Slot, k: i32) !void {
+    const turn = try t.nextTurn(slot);
+    try testing.expect(turn.arg[frame.turn_arg.count] != frame.turn_count_idle);
+    try testing.expectEqual(k, turn.arg[frame.turn_arg.index]);
+}
+
+test "lookahead: the ms as whole turns, rounded up; the setting is clamped; single player's session keeps none" {
+    const turn_ms = frame.turn_ticks * frame.tick_ms;
+    try testing.expectEqual(1, frame.lookaheadTurns(0));
+    try testing.expectEqual(1, frame.lookaheadTurns(1));
+    try testing.expectEqual(frame.lookaheadTurns(frame.lookahead_min_ms), frame.lookaheadTurns(0));
+    try testing.expectEqual(1, frame.lookaheadTurns(turn_ms));
+    try testing.expectEqual(2, frame.lookaheadTurns(turn_ms + 1));
+    try testing.expectEqual(2, frame.lookaheadTurns(frame.lookahead_default_ms));
+    try testing.expectEqual(frame.lookaheadTurns(frame.lookahead_max_ms), frame.lookaheadTurns(60000));
+    var t = try Test.init(2);
+    defer t.deinit();
+    var far = try Session.init(testing.allocator, t.s.hdr, .{ .lookahead = 1000 });
+    defer far.deinit();
+    try testing.expectEqual(frame.lookaheadTurns(frame.lookahead_max_ms), far.lookahead);
+    try testing.expect(std.mem.indexOf(u8, far.out.trace.items, "the turns: 18 in flight beyond the next") != null);
+    var solo = try Session.initSolo(testing.allocator, .{ .lookahead = 2 });
+    defer solo.deinit();
+    try testing.expectEqual(0, solo.lookahead);
+}
+
+test "lookahead (UNPACED): lookahead + 1 turns go at the start, then each turn's TURN_DONE brings one more" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    t.s.lookahead = 2;
+    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.step();
+    // no turn before every game has its town, however many may be in flight
+    try t.nothing(0);
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    for (0..2) |i| {
+        _ = try t.next(@intCast(i), .time);
+        // each tells the games the lookahead (netrec.c's clock stands while it waits for a turn)
+        try testing.expectEqual(2, (try t.nextTurn(@intCast(i))).arg[frame.turn_arg.lookahead]);
+        for (1..3) |k| try expectTurn(&t, @intCast(i), @intCast(k));
+        try t.nothing(@intCast(i));
+    }
+    // a game a turn ahead holds nothing back; the slowest one's TURN_DONE brings the next turn
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.step();
+    try t.nothing(0);
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    try expectTurn(&t, 0, 3);
+    try t.nothing(0);
+    try t.send(1, sysMsg(.turn_done, 0));
+    try t.step();
+    try expectTurn(&t, 0, 4);
+    try t.nothing(0);
+}
+
+test "lookahead (UNPACED): batch k goes right before turn k + lookahead + 1, alike whenever the TURN_DONEs came" {
+    // the same games' messages, the TURN_DONEs one step at a time and all in one step: the same stream
+    var streams: [2][16]Msg = undefined;
+    var lens: [2]usize = .{ 0, 0 };
+    for (0..2) |run| {
+        var t = try Test.init(2);
+        defer t.deinit();
+        t.s.paced = false;
+        t.s.lookahead = 1;
+        try t.running(2);
+        // batch 1: game 0's chat 1; batch 2: game 1's chat 12, game 0's chat 2
+        try t.send(0, seqMsg(.chat, 1));
+        try t.send(0, sysMsg(.turn_done, 0));
+        try t.send(0, seqMsg(.chat, 2));
+        if (run == 0) try t.step();
+        try t.send(1, sysMsg(.turn_done, 0));
+        if (run == 0) try t.step();
+        try t.send(1, seqMsg(.chat, 12));
+        try t.send(1, sysMsg(.turn_done, 0));
+        if (run == 0) try t.step();
+        try t.send(0, sysMsg(.turn_done, 0));
+        try t.step();
+        while (t.s.nextSend(1)) |m| : (lens[run] += 1) streams[run][lens[run]] = m;
+    }
+    for (streams, lens) |stream, len| {
+        try testing.expectEqual(5, len);
+        try testing.expectEqual(1, stream[0].seq);
+        try testing.expectEqual(@backingInt(frame.Sys.turn), stream[1].peek(frame.SysMsg).kind);
+        try testing.expectEqual(2, stream[1].peek(frame.SysMsg).arg[frame.turn_arg.index]);
+        try testing.expectEqual(2, stream[2].seq);
+        try testing.expectEqual(12, stream[3].seq);
+        try testing.expectEqual(3, stream[4].peek(frame.SysMsg).arg[frame.turn_arg.index]);
+    }
+    for (streams[0][0..lens[0]], streams[1][0..lens[1]]) |a, b| try testing.expectEqualSlices(u8, a.wire(), b.wire());
+}
+
+test "lookahead (UNPACED): a complete SYNC barrier is answered right after its batch, before the next turn" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    t.s.lookahead = 1;
+    try t.running(2);
+    try t.send(0, sysMsg(.sync, 0));
+    try t.send(1, sysMsg(.sync, 0));
+    // turn 2 is due with this batch, but the barrier keeps it
+    try t.turnDone(2);
+    try t.nothing(0);
+    // a game ahead: its TURN_DONE of turn 2 brings no batch before the answer
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.step();
+    try testing.expectEqual(@backingInt(frame.Sys.sync), (try t.next(0, .sys)).peek(frame.SysMsg).kind);
+    try expectTurn(&t, 0, 2);
+    try t.nothing(0);
+}
+
+test "lookahead (UNPACED): a lost game holds no turn back, its leave goes with its batch" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    t.s.lookahead = 1;
+    try t.running(2);
+    try t.send(1, seqMsg(.chat, 10));
+    try t.s.lose(1, .ended);
+    try t.step();
+    try t.nothing(0);
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.step();
+    try expectSeq(&t, 0, .chat, 10);
+    try expectLeave(&t, 0, 1);
+    try expectTurn(&t, 0, 2);
+    try t.nothing(0);
+}
+
+test "lookahead paced: a turn goes lookahead turns ahead of its wall time, once its TURN_DONEs allow" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.timescale = 5;
+    t.s.lookahead = 1;
+    try t.running(2);
+    // the start's two turns: the second's wall time lies within the lead
+    try testing.expectEqual(2, t.s.turns_sent);
+    const lead = frame.turn_ticks * frame.tick_ms / 5;
+    const start = t.s.minute.start;
+    try testing.expectEqual(t.s.minute.due(1), t.s.next_clock);
+    try t.send(0, sysMsg(.turn_done, 0));
+    try t.send(1, sysMsg(.turn_done, 0));
+    t.now = t.s.next_clock - lead - loop_ms - 1;
+    try t.step();
+    try t.nothing(0);
+    t.now = t.s.next_clock - lead - loop_ms;
+    try t.step();
+    try expectTurn(&t, 0, 2);
+    try t.nothing(0);
+    // its wall time come, a turn still waits for the TURN_DONEs of the turn lookahead + 1 before it
+    t.now = t.s.minute.due(3);
+    try t.step();
+    try t.nothing(0);
+    try t.turnDone(2);
+    try expectTurn(&t, 0, 3);
+    try t.nothing(0);
+    try testing.expectEqual(start, t.s.minute.start);
+}
+
+test "lookahead paced: after a stall a turn goes as its TURN_DONEs come, the next within the lead again" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.timescale = 5;
+    t.s.lookahead = 1;
+    try t.inGame(2, &saveGame(save.newest, 3, 10, 0));
+    t.s.conns[0].flags.lobby_ready = false;
+    try t.turnDone(2);
+    const ms = frame.turn_ticks * frame.tick_ms / 5;
+    for (0..2) |k| try testing.expectEqual(@as(i32, @intCast(k)), (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+    try t.nothing(0);
+    // a game stalled for many turns: the late turn now, and the one after it within the lead
+    t.now += 10 * ms;
+    try t.turnDone(2);
+    try testing.expectEqual(2, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+    try t.nothing(0);
+    try t.turnDone(2);
+    try testing.expectEqual(3, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+    try t.nothing(0);
+    try testing.expect(t.s.next_clock > t.now);
+}
+
 test "the speed: CMSYS_SPEED's level, clamped at both ends" {
     var t = try Test.init(2);
     defer t.deinit();
+    t.s.paced = false;
     try t.running(2);
     for ([_]i32{ 0, 4, 9, -3 }, [_]u32{ 1155, 385, 385, 1155 }) |level, ms| {
         try t.send(1, sysMsg(.speed, level));

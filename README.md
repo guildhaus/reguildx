@@ -23,6 +23,9 @@ in a German install), and type that address.
   the device). `UPnP=0` under `[Network]` in `reguildx\game.INI` turns the asking off.
 - A router whose own internet address is private (carrier-grade NAT, DS-Lite) cannot be reached from the internet
   by forwarding.
+- The game runs every player's actions on all machines a moment after they are made, so that a network delay does
+  not halt it. `Lookahead=` under `[Network]` in the host's `reguildx\game.INI` sets that moment in ms (112 by
+  default, at least 56, in steps of 56 ms): it covers a round trip about as long, and every action waits as long.
 
 ## Setup
 

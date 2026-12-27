@@ -33,11 +33,11 @@
 //! --frame-sleep K=MS makes player k's every frame sleep MS milliseconds (FRAMESLEEP=, include/netrec.h), so that it
 //! runs fewer frames than the others (paced: what a slow PC's frames do to the simulation); repeatable.
 //!
-//! --jitter K=SEED makes player k's frames inside the turns take 1 to TB_FRAME_TICKS ticks each by a pattern of SEED
-//! (JITTER=, include/netrec.h) where an unpaced frame takes one: the machines' frames differ as at different frame
-//! rates, at unpaced speed, so the logs show a simulation that follows the frames (docs/lockstep.md, Checking a
-//! change); repeatable, unpaced only. Each game's frames by the ticks they took are printed from its trace
-//! (reportFrames).
+//! --jitter K=SEED makes player k's frames inside the turns take 1 to TB_FRAME_TICKS ticks each, up to the turn's end
+//! (so 1 to the server's turn_ticks), by a pattern of SEED (JITTER=, include/netrec.h) where an unpaced frame takes
+//! one: the machines' frames differ as at different frame rates, at unpaced speed, so the logs show a simulation that
+//! follows the frames (docs/lockstep.md, Checking a change); repeatable, unpaced only. Each game's frames by the ticks
+//! they took, and paced its waits for a turn not yet received, are printed from its trace (reportFrames).
 //!
 //! --solo runs a single player game instead (DIRECTSTART, one copy on its in-process session; --players is 1): its
 //! log has none to compare with, the other checks hold; with --record its recording replays as a network one's.
@@ -93,11 +93,12 @@
 //! to the display's refresh). --nodraw L sets the drawing's level (0 draws every frame). The wall time and the game
 //! minutes per real minute are printed at the end. The default is 20; --timescale 1 plays at normal speed, drawn.
 //!
-//! The games run in LOCKSTEP, every game's clock (docs/lockstep.md): the server sends the next turn once every
-//! game has used the last one's ticks. Paced, as played, also not before the minute's wall time; unpaced
-//! (UNPACED, the default above --timescale 1; --pace / --no-pace) a frame takes one tick, so the minutes come as fast
-//! as the slowest game runs them and have the same frames whatever the PC's speed, and the games take no input. The
-//! timescale still paces the lobby and the loading.
+//! The games run in LOCKSTEP, every game's clock (docs/lockstep.md): the server sends turn k + 1 + L once every game
+//! has used turn k, L the lookahead in turns (the host's [Network] Lookahead of its options file in ms; LOOKAHEAD=<ms>
+//! among the game arguments goes before it). Paced, as played, also not before the lookahead's turns ahead of its wall
+//! time; unpaced (UNPACED, the default above --timescale 1; --pace / --no-pace) a frame takes one tick, so the minutes
+//! come as fast as the slowest game runs them and have the same frames whatever the PC's speed, and the games take no
+//! input. The timescale still paces the lobby and the loading.
 //!
 //! Each game gets its own options file, netsim-p<k>.ini (INI=, copied from the run's game.ini at each start, the
 //! player named "Spieler<k+1>"): two copies writing game.ini at the same moment damaged it. The run directory's old
@@ -864,7 +865,8 @@ fn reportUnframed(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: 
     return code;
 }
 
-/// Each game's frames inside the turns by the ticks they took, its steps and waits: the last count its trace has
+/// Each game's frames inside the turns by the ticks they took, its steps and waits (for an own message's answer,
+/// for a turn not yet received): the last count its trace has
 /// (written with the detector's, src/netrec.c nr_ReportFrames)
 fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !void {
     const marker = "netrec: frames by ticks taken: ";

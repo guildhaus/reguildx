@@ -104,6 +104,7 @@ const zig_values = .{
     .{ "CMSYS_TURN_COUNT", frame.turn_arg.count },
     .{ "CMSYS_TURN_UNITS", frame.turn_arg.units },
     .{ "CMSYS_TURN_SECONDS", frame.turn_arg.seconds },
+    .{ "CMSYS_TURN_LOOKAHEAD", frame.turn_arg.lookahead },
     .{ "CMSYS_CLOCK_UNITS", frame.clock_arg.units },
     .{ "CMSYS_TURN_IDLE", frame.turn_count_idle },
     .{ "CMSYS_SOLO_CLOCK", @backingInt(frame.Sys.solo_clock) },

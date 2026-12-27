@@ -975,6 +975,8 @@ typedef struct
    it adds (netrec_MinuteUnits); 0 in a network game and in a turn without a minute */
 #define CMSYS_TURN_UNITS 3
 #define CMSYS_TURN_SECONDS 4
+/* the turns the server keeps in flight beyond the next (docs/lockstep.md, turns); 0 in single player */
+#define CMSYS_TURN_LOOKAHEAD 5
 #define CMSYS_TURN_IDLE 0       /* CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while
                                    the server's clock stands */
 /* the port's single player on the in-process session (docs/lockstep.md, the in-process transport), to the server,

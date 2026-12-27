@@ -40,14 +40,16 @@ var quit: std.atomic.Value(bool) = .init(false);
 extern fn ver_Get(build: *u64, data: *u64) callconv(.c) void;
 
 /// Starts the server for the game's record hdr, and with forward nonzero and without NOUPNP the router's forwarding
-/// of its port (upnp.zig). 1: started, 0: not (the game says it has no server). SDL3_net is started here and ended by
-/// srv_Stop, both on the game's thread, as net.c and udp.c start and end it: its count of starts does not keep an end
-/// on one thread from racing a start on another.
-export fn srv_Start(hdr: *const frame.NetHdr, forward: c_int) callconv(.c) c_int {
+/// of its port (upnp.zig). lookahead_ms: the turns in flight in ms (frame.lookahead_default_ms), negative for the
+/// default; LOOKAHEAD= on the command line goes before it. 1: started, 0: not (the game says it has no server).
+/// SDL3_net is started here and ended by srv_Stop, both on the game's thread, as net.c and udp.c start and end it:
+/// its count of starts does not keep an end on one thread from racing a start on another.
+export fn srv_Start(hdr: *const frame.NetHdr, forward: c_int, lookahead_ms: c_int) callconv(.c) c_int {
     srv_Stop();
     if (!sdl.NET_Init()) return 0;
     quit.store(false, .release);
-    const options = shell.Options.parse(std.mem.span(win.GetCommandLineA()));
+    var options = shell.Options.parse(std.mem.span(win.GetCommandLineA()));
+    if (options.lookahead_ms == null and lookahead_ms >= 0) options.lookahead_ms = @intCast(lookahead_ms);
     var build: u64 = 0;
     var data: u64 = 0;
     ver_Get(&build, &data);

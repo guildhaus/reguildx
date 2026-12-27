@@ -54,8 +54,8 @@ pub const Options = struct {
     timescale: u32 = 1,
     /// NETTRACE: the trace file
     trace: bool = false,
-    /// UNPACED: the port's LOCKSTEP turn as soon as the games have acknowledged the last one, not after its wall
-    /// time (tools/netsim.zig's fast runs)
+    /// UNPACED: the port's LOCKSTEP turn as soon as the games' TURN_DONEs allow, not after its wall time
+    /// (tools/netsim.zig's fast runs)
     paced: bool = true,
     /// TESTSETUP: the test player's setups apply in the game (frame.game_flag.test_setups); the host's word, which
     /// the session hands to every machine
@@ -64,6 +64,9 @@ pub const Options = struct {
     impair: Impair = .{},
     /// not NOUPNP: the router is asked to forward the game port (upnp.zig); netsim's games leave the router alone
     upnp: bool = true,
+    /// LOOKAHEAD=<ms>: the turns in flight (frame.lookahead_default_ms), before game.INI's [Network] Lookahead
+    /// (srv_Start)
+    lookahead_ms: ?u32 = null,
 
     const max_line = 0x400;
 
@@ -82,6 +85,7 @@ pub const Options = struct {
         if (number(line, "NETLOSS=")) |n| o.impair.loss_pct = @min(n, Impair.all);
         if (number(line, "NETLATENCY=")) |n| o.impair.latency_ms = n;
         if (number(line, "NETSPREAD=")) |n| o.impair.spread_ms = n;
+        o.lookahead_ms = number(line, "LOOKAHEAD=");
         return o;
     }
 
@@ -270,6 +274,7 @@ pub const Shell = struct {
         var core = try Session.init(gpa, hdr, .{
             .timescale = options.timescale,
             .paced = options.paced,
+            .lookahead = frame.lookaheadTurns(options.lookahead_ms orelse frame.lookahead_default_ms),
         });
         errdefer core.deinit();
         core.version = version;
@@ -609,6 +614,9 @@ test "the options: TIMESCALE=, NETTRACE and UNPACED anywhere on the line, in any
     try testing.expectEqual(Options{ .timescale = 20 }, Options.parse("x.exe lockstep TIMESCALE=20"));
     try testing.expectEqual(Options{ .timescale = 20, .paced = false }, Options.parse("x.exe UNPACED TIMESCALE=20"));
     try testing.expectEqual(Options{ .upnp = false }, Options.parse("x.exe noupnp"));
+    try testing.expectEqual(Options{ .lookahead_ms = 0 }, Options.parse("x.exe lookahead=0"));
+    const unpaced = Options.parse("x.exe LOOKAHEAD=168 UNPACED");
+    try testing.expectEqual(Options{ .lookahead_ms = 168, .paced = false }, unpaced);
 }
 
 test "the options: TESTSETUP as the game read it, the game's flag" {

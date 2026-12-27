@@ -197,9 +197,25 @@ pub const speed_ticks = [_]u32{ 1155, 937, 770, 577, 385 };
 pub const speed_default = 2;
 /// TB_TICK_MS: the ms of wall time a tick of the game's time base stands for
 pub const tick_ms = 14;
-/// the port's LOCKSTEP: the ticks a turn of a minute aims at (some 110 ms at real time): an input waits for the next
-/// turn
-pub const turn_ticks = 8;
+/// the port's LOCKSTEP: the ticks a turn of a minute aims at (some 56 ms at real time). A frame runs into one turn
+/// at most, so it takes at most this many ticks inside the turns (TB_FRAME_TICKS caps it outside)
+pub const turn_ticks = 4;
+/// the port's: the wall time of the turns a network game's server keeps in flight beyond the next ([Network]
+/// Lookahead, LOOKAHEAD=; docs/lockstep.md, turns), in ms: stall-free while L turns cover the round trip and a
+/// frame, and an input waits L turns more (`lookaheadTurns`)
+pub const lookahead_default_ms = 112;
+/// beyond it an input's wait would be longer than any round trip it saves
+pub const lookahead_max_ms = 1000;
+/// one turn: without a turn in flight every turn runs in one frame and then the clock stands, even without a
+/// network delay, and a round trip longer than a turn slows the game down
+pub const lookahead_min_ms = turn_ticks * tick_ms;
+
+/// the lookahead's ms as whole turns L, rounded up, between lookahead_min_ms' and lookahead_max_ms'
+pub fn lookaheadTurns(ms: u32) u32 {
+    const turn_ms = turn_ticks * tick_ms;
+    const clamped: u32 = std.math.clamp(ms, lookahead_min_ms, lookahead_max_ms);
+    return (clamped + turn_ms - 1) / turn_ms;
+}
 
 /// CMSYS_TURN_*: the args of the port's CMSYS_TURN
 pub const turn_arg = struct {
@@ -210,6 +226,9 @@ pub const turn_arg = struct {
     /// so that a save can keep its place in the minute; 0 in a network game and in a turn without a minute
     pub const units = 3;
     pub const seconds = 4;
+    /// the session's lookahead L in turns (`lookaheadTurns`): with one the game's clock stands while it waits for a
+    /// turn (netrec.c), so that it holds the turns in flight again after the wait
+    pub const lookahead = 5;
 };
 /// CMSYS_TURN_COUNT of a turn without a minute: the start's and the day end's, while the server's clock stands
 pub const turn_count_idle = 0;

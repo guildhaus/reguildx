@@ -60,6 +60,7 @@ static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not y
 static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns to the connection's close */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
+static int nr_Lookahead;  /* the last turn's CMSYS_TURN_LOOKAHEAD */
 /* JITTER=<seed> (netrec.h): unpaced, the ticks a frame takes follow this generator's pattern */
 static int nr_Jitter;
 static unsigned int nr_JitterState;
@@ -95,6 +96,12 @@ static unsigned int nr_JitterTicks(void) {
 static unsigned int nr_FrameTicks[TB_FRAME_TICKS + 1]; /* the frames inside the turns by the ticks they took */
 static unsigned int nr_FrameSteps, nr_FrameOwed, nr_FrameStepless, nr_AwaitMulti;
 static unsigned int nr_FramesReported;
+/* the waits for the next turn, from a TURN_DONE that found none received (after the first turn: the start's wait
+   for the slowest loading is not the network's) to the turn's run, those of a tick or more: what the lookahead
+   saves (docs/lockstep.md) */
+static Uint64 nr_DoneAt; /* SDL_GetTicks of the TURN_DONE whose next turn has not run yet, 0 none */
+static int nr_TurnRan;
+static unsigned int nr_TurnWaits, nr_TurnWaitMs, nr_TurnWaitMax;
 
 static void nr_NoteFrame(unsigned int n, unsigned int owed, unsigned int steps) {
   nr_FrameTicks[n < TB_FRAME_TICKS ? n : TB_FRAME_TICKS]++;
@@ -107,7 +114,7 @@ static void nr_NoteFrame(unsigned int n, unsigned int owed, unsigned int steps) 
 }
 
 static void nr_ReportFrames(void) {
-  char buf[200 + (TB_FRAME_TICKS + 1) * 12];
+  char buf[400 + (TB_FRAME_TICKS + 1) * 12];
   unsigned int frames = 0;
   int i, n;
 
@@ -119,8 +126,10 @@ static void nr_ReportFrames(void) {
   n = sprintf(buf, "netrec: frames by ticks taken:");
   for (i = 0; i <= TB_FRAME_TICKS; i++)
     n += sprintf(buf + n, " %d:%u", i, nr_FrameTicks[i]);
-  sprintf(buf + n, "; steps %u, owed %u, ticks without a step %u, multi-tick frames in an own message's wait %u",
-          nr_FrameSteps, nr_FrameOwed, nr_FrameStepless, nr_AwaitMulti);
+  sprintf(buf + n,
+          "; steps %u, owed %u, ticks without a step %u, multi-tick frames in an own message's wait %u; "
+          "waits for a turn of a tick or more %u, %u ms, the longest %u ms",
+          nr_FrameSteps, nr_FrameOwed, nr_FrameStepless, nr_AwaitMulti, nr_TurnWaits, nr_TurnWaitMs, nr_TurnWaitMax);
   netsum_Trace("%s", buf);
 }
 
@@ -223,6 +232,22 @@ void netrec_Run(const void *msg) {
   if (m->type != CMMSG_SYS)
     return;
   if (m->data[0] == CMSYS_TURN) {
+    if (nr_DoneAt != 0) {
+      unsigned int ms = (unsigned int)(SDL_GetTicks() - nr_DoneAt);
+
+      if (ms >= TB_TICK_MS) {
+        nr_TurnWaits++;
+        nr_TurnWaitMs += ms;
+        if (ms > nr_TurnWaitMax)
+          nr_TurnWaitMax = ms;
+      }
+      nr_DoneAt = 0;
+    }
+    nr_Lookahead = m->sys.arg[CMSYS_TURN_LOOKAHEAD];
+    /* the wait for the first turn (for the slowest game's town) is not owed either: see nr_Sync */
+    if (!nr_TurnRan && nr_Lookahead > 0)
+      nr_Carry = 0;
+    nr_TurnRan = 1;
     if (m->sys.arg[CMSYS_TURN_COUNT] != CMSYS_TURN_IDLE) {
       nr_MinuteTurn.from = nr_BudgetEnd;
       nr_MinuteTurn.ticks = m->sys.arg[CMSYS_TURN_TICKS];
@@ -270,6 +295,9 @@ void netrec_EnterTurns(void) {
   nr_BudgetEnd = tb_Calls;
   nr_Carry = 0;
   nr_Acked = 0;
+  nr_TurnRan = 0;
+  nr_DoneAt = 0;
+  nr_Lookahead = 0;
   nr_SoloClockSent = 0;
 }
 
@@ -305,6 +333,8 @@ static void nr_TurnDone(void) {
     nr_ReportSoloClock();
   memset(args, 0, sizeof(args));
   nr_Acked = cm_SendExSysMessage(CMSYS_TURN_DONE, args) >= 0;
+  if (nr_Acked && nr_TurnRan && !nr_TurnEndFrom(cm_FifoRecv))
+    nr_DoneAt = SDL_GetTicks();
 }
 
 /* after the TURN_DONE (nr_Sync), the wait until any message comes (the next turn, or one that a frame must run: a
@@ -814,6 +844,11 @@ static void nr_Sync(int frame) {
       if (left > TB_FRAME_TICKS)
         left = TB_FRAME_TICKS;
       nr_Carry += (int)InterlockedExchange(&tb_Pending, 0);
+      /* with turns in flight a wait for one not yet received is a delay beyond the lookahead: the clock stands
+         through it. Taken after it, its ticks would use up the turns the game holds ahead, and it would wait at
+         every turn from then on */
+      if (left <= 0 && nr_Lookahead > 0 && !nr_TurnEndFrom(cm_FifoRecv))
+        nr_Carry = 0;
       n = left <= 0 ? 0 : (unsigned int)(nr_Carry < left ? nr_Carry : left);
       nr_Carry -= (int)n;
       /* the ticks left over beyond the catch-up are dropped: the budget is used up (or this frame's cap), and the

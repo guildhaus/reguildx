@@ -115,49 +115,77 @@ player checks nothing.
 
 ## The lockstep clock
 
-**Turns.** The server splits each game minute into turns of about `turn_ticks` (8) ticks of 14 ms (`TB_TICK_MS`).
-At the default speed a minute has 55 ticks in 7 turns, about 110 ms each. A turn is `CMSYS_TURN` {ticks, index,
-count}; a minute's first turn follows its `CMMSG_TIME`. The server sends the next turn once every connection has sent
-`CMSYS_TURN_DONE` for the last one and, when paced, the turn's share of the minute's wall time has passed. Everyone
-waits for the slowest machine. Unpaced, turns come as fast as the games acknowledge them. A minute that starts late
-is not caught up.
+**Turns.** The server splits each game minute into turns of about `turn_ticks` (4) ticks of 14 ms (`TB_TICK_MS`).
+At the default speed a minute has 55 ticks in 14 turns, about 55 ms each. A frame runs into one turn at most, so
+inside the turns it takes at most a turn's ticks. A turn is `CMSYS_TURN` {ticks, index,
+count, lookahead}; a minute's first turn follows its `CMMSG_TIME`. A game sends `CMSYS_TURN_DONE` for each turn it
+has used up; its first one, before any turn, says that its town is loaded.
 
-**The fixed message order.** A message a connection sends after its k-th TURN_DONE belongs to its batch k. The
-server holds it (`Conn.held`) until every live connection has sent its (k+1)-th TURN_DONE. Then the batches go out
-by slot, each connection's in its own order, right before the next turn. A group keeps the batch of its outermost
+The server keeps L turns in flight beyond the one the games need next, the lookahead: turn k + 1 + L is sent once
+every TURN_DONE of turn k has arrived and, when paced, once its share of the minute's wall time is at most L turns
+away (`turn_ticks` ticks each). Turns 1 to L + 1 go once every game has its town. The host's `[Network] Lookahead` in
+game.INI sets it in ms (frame.zig `lookahead_default_ms`: 112; at least `lookahead_min_ms`, one turn, at most
+`lookahead_max_ms`: 1000), rounded up to whole turns (`lookaheadTurns`: 112 ms are 2 turns); LOOKAHEAD=<ms> on the
+host's command line goes before it, and the server's trace names L ("the turns: ..."). Single player's session has
+none (below).
+- Stall-free while L turns cover the round trip and a frame: a game holds the next turn when it has used one. A
+  longer delay makes every game wait for the slowest machine, but only while it lasts.
+- An input made during turn k runs before turn k + 1 + L: L turns later than without a lookahead (below).
+- Without a turn in flight a game would run each turn in one frame and then stand, even without a network delay, and
+  a round trip longer than a turn would slow the game down: hence the minimum.
+- Unpaced, turns come as fast as the games acknowledge them.
+- Paced, a minute that starts late is not caught up, nor is an idle turn a whole turn late. After such a stall the
+  turns go as the TURN_DONEs come, the next L within their lead again.
+
+**The fixed message order.** A message a connection sends after its k-th TURN_DONE belongs to its batch k: its game
+runs turn k then. The server holds it (`Conn.held`) until every live connection has sent its (k+1)-th TURN_DONE and
+turn k + L has gone. Then the batch goes out by slot, each connection's in its own order, right before turn
+k + L + 1 (session.zig `release`, `turnDue`). The batches and the turns alternate, so the stream's order follows from
+the games' messages alone, not from the network's or the pacing's timing. A group keeps the batch of its outermost
 GROUP_BEGIN. The server reads SYNC, END_ROUND, SPEED and single player's TIME and CLOCK at the release, not on
 arrival. Not held: TURN_DONE, the messages the server consumes (STATE_HASH, SOLO_CLOCK) and batch 0 (the loading).
 A connection's held messages are limited like its receive queue (CM_RX_RECORDS).
 
-So every machine runs every message at the same tick, in the same order. An input made while a game waits for its
-next turn goes out with the turn after that, one turn later.
+So every machine runs every message at the same tick, in the same order. An input made during turn k runs once
+turn k + L is used up, at the start of turn k + L + 1; one made while a game waits for its next turn goes with the
+batch of that turn.
 
 **Barriers.** A turn waits only while a SYNC barrier is complete (released at the next step). It does not wait while
-a sync is still missing, because the missing sync may be a game's answer to a message that only a turn runs.
+a sync is still missing, because the missing sync may be a game's answer to a message that only a turn runs. The
+answers go to every game right after the batch that completed the barrier, before the next turn; the turns already
+in flight run meanwhile.
 
 **Idle turns.** While the clock stands (the start, the day end), turns go on without a minute: `CMSYS_TURN`
-{`turn_ticks`, count since the stop, `CMSYS_TURN_IDLE`} (session.zig `idleTurn`), acknowledged and paced like the
-minutes' turns. The day end's minute (`CMMSG_TIME`, then `CMSYS_DAY_END`) brings the first idle turn. At the start,
-the first idle turn comes once every game has loaded its town and sent its first TURN_DONE (netrec.c
-`netrec_EnterTurns`). The ready gate (every END_ROUND relayed, no SYNC held) is checked when the next turn is due;
-then the clock starts.
+{`turn_ticks`, count since the stop, `CMSYS_TURN_IDLE`} (session.zig `idleTurn`), acknowledged, paced and kept in
+flight like the minutes' turns. The day end's minute (`CMMSG_TIME`, then `CMSYS_DAY_END`) brings the first idle turn.
+At the start, the first idle turns come once every game has loaded its town and sent its first TURN_DONE (netrec.c
+`netrec_EnterTurns`). The ready gate (every END_ROUND relayed, no SYNC held) is checked when the next turn is due,
+after the batch before it; then the clock starts. So what a turn is (idle or a minute's) follows from the batches
+before it alone.
 
 **The game's side** (netrec.c). From `netrec_EnterTurns` until the connection closes, the game's time is a budget of
-ticks: the turns' ticks. While the budget has ticks left, cm_ExecCommands runs nothing (`netrec_Held`). Once the
-budget is used up, it runs the messages up to the next turn, if that turn has arrived, and the turn adds its ticks
-(`netrec_Run`). Paced, a frame takes the timer's ticks up to the budget, and ticks that come while waiting (up to
-the catch-up limit) are taken after the wait. Unpaced, a frame takes one tick, so every machine runs the same frames
-per minute. The first sync that finds the budget used up queues the TURN_DONE. Paced, a frame then waits at most
-`NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message. Outside the turns (the lobby, the loading)
-messages run on arrival and ticks come from the timer.
+ticks: the turns' ticks. While the budget has ticks left, cm_ExecCommands runs nothing (`netrec_Held`). Once the budget
+is used up, it runs the messages up to the next turn, if that turn has arrived, and the turn adds its ticks
+(`netrec_Run`); the turns received later wait in the receive queue with their batches. Paced, a frame takes the timer's
+ticks up to the budget, and ticks that come while waiting (up to the catch-up limit) are taken after the wait. With
+turns in flight (every turn tells the lookahead, `CMSYS_TURN_LOOKAHEAD`) the clock stands instead while the game waits
+for a turn not yet received, the first one too: ticks taken after such a wait would use up the turns it holds ahead, and
+it would wait at every turn from then on. Unpaced, a frame takes one tick, so every machine runs the same frames per
+minute. The first sync that finds the budget used up queues the TURN_DONE, one per turn. When the next turn is received
+already (the lookahead), the same frame runs it (sv.c `sv_RunFrame` polls while the budget is used up). Otherwise,
+paced, a frame waits at most `NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message. The frames' report in
+the trace ("netrec: frames by ticks taken: ...", netsim prints it) counts the paced waits for a turn not yet received of
+a tick or more, their ms and the longest. Outside the turns (the lobby, the loading) messages run on arrival and ticks
+come from the timer.
 
-**Waits for an own message.** An answer comes with the next turn, so a wait lasts the rest of the turn. Inside the
-turns a poll takes no ticks. A wait draws frames instead (cm.c `cm_AwaitSlot`, `cm_AwaitGroup`, `cm_AwaitStep`,
-`cm_AwaitSent`; the frame masks `SV_FRAME_WAIT`, `SV_FRAME_ROUND | SV_FRAME_SYNC`, a scene's `CM_SCENE_FRAME`).
-A loop that polls without drawing a frame would wait forever. The detector stops the game after
-`NR_UNFRAMED_LIMIT` such polls in a row and names the site ("netrec: stopped: ..."); netsim fails the run. A frame's
-own poll is marked (`netrec_FramePoll`) and does not count. The master's day steps wait one turn each
-(main.c `main_DayStep`, `cm_AwaitSent`); the pumps between bursts of sends only send (`cm_PumpSends`).
+**Waits for an own message.** An answer to a message sent during turn k comes before turn k + L + 1, so a wait lasts
+the rest of the turn and L turns more. Inside the turns a poll takes no ticks. A wait draws frames instead (cm.c
+`cm_AwaitSlot`, `cm_AwaitGroup`, `cm_AwaitStep`, `cm_AwaitSent`; the frame masks `SV_FRAME_WAIT`,
+`SV_FRAME_ROUND | SV_FRAME_SYNC`, a scene's `CM_SCENE_FRAME`). A loop that polls without drawing a frame would wait
+forever. The detector stops the game after `NR_UNFRAMED_LIMIT` such polls in a row and names the site ("netrec:
+stopped: ..."); netsim fails the run. A frame's own poll is marked (`netrec_FramePoll`) and does not count. The
+master's day steps wait L + 1 turns each (main.c `main_DayStep`, `cm_AwaitSent`), and so do the day's two barriers;
+the pumps between bursts of sends only send (`cm_PumpSends`).
 
 **Input.** A paced game reads the window's input. Unpaced games, recordings and replays do not (`netrec_InputOff`).
 
@@ -171,7 +199,8 @@ Rules:
 Single player is a one-player session in the game's process (src/zig/server/solo.zig, session.zig `initSolo`).
 main_GameLoop connects with net.c `net_ConnectSolo` (socket `NET_SOLO_SOCKET`, so `NET_ONLINE()` holds). Sends,
 receives and waits go to `srv_SoloSend` / `srv_SoloRecv` / `srv_SoloWait`. There is no lobby and no socket. Message
-order, holds, turns, the day end and its master, and recording are the same as in a network game.
+order, holds, turns, the day end and its master, and recording are the same as in a network game, without a
+lookahead: there is no round trip to cover, and an input runs at the next frame's turn.
 
 - **The clock** follows the game's settings. netrec.c reports them before a TURN_DONE when they change
   (`CMSYS_SOLO_CLOCK`): the game seconds per clock update (sv.c `sv_ClockSeconds`, 0 while the clock stands:
@@ -812,7 +841,8 @@ A part that runs on every machine has its fields in the total, so a break shows 
 - **netsim** (tools/netsim.zig, its header documents every option) starts a network game (or `--solo` a single
   player game) on this PC and checks it: the netsum logs agree, the server dropped no message, no desync was traced
   or shown, no shared-region or unframed-poll detector line, every test player line's `expect` holds. Unpaced is the
-  default above `--timescale 1`. `--jitter K=SEED` makes a player's frames take 1 to 8 ticks (JITTER=), which
+  default above `--timescale 1`. `--jitter K=SEED` makes a player's frames take 1 to 8 ticks, up to the turn's end
+  (1 to `turn_ticks` inside the turns; JITTER=), which
   exposes simulation that follows the frames. `--frame-sleep K=MS` slows a paced player. `--load NAME` starts from
   a save (network copies get `SAVETAG=P<k>`); `--drop K=N` ends a player without its leave; `--desync-test K=N`
   tests the desync check.
@@ -850,7 +880,7 @@ the setup HISTORY brings.
 
 - **The unit tests**: `.toolchain\zig\zig build test`.
 - **The scripted run**: an unpaced two-player netsim run in which both test players play their scripts and each
-  machine's frames take 1 to 8 ticks:
+  machine's frames take 1 to `turn_ticks` ticks:
 
 ```bat
 .toolchain\zig\zig build netsim -- --minutes 2900 --profession 0=51 --profession 1=69 ^
@@ -864,8 +894,11 @@ the setup HISTORY brings.
   --testplayer 0=../../tests/testplay/sp.txt`, then `zig build netreplay -- netrec-p0.rec`. It checks single
   player's own rules (`GAME_SOLO()`) and that its recording replays with the same sends and state hashes.
 - **A paced run** (`--pace --timescale 1 --frame-sleep 1=30`): the pacing itself (netrec.c's paced sync, the
-  catch-up, `NR_WAIT_MS`, the session's turn schedule on wall time, TIMESCALE), the window's input path and the
-  input's delay, which unpaced runs do not read.
+  catch-up, `NR_WAIT_MS`, the session's turn schedule on wall time and its lead, TIMESCALE), the window's input path
+  and the input's delay, which unpaced runs do not read.
+- **A paced run over a network delay** (`--pace --timescale 1 --latency 50`): the lookahead's turns in flight. The
+  frames' report shows the waits for a turn; `LOOKAHEAD=<ms>` among the arguments runs the same with another
+  lookahead.
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike.

@@ -98,12 +98,12 @@ void netrec_Pump(void);
    wall clock gives it at the speed) in turns of some TURN_TICKS (src/zig/server/frame.zig turn_ticks), and while the
    server's clock stands (the start, the day end) turns of TURN_TICKS without a minute (CMSYS_TURN_IDLE). The game's
    frames take the timer's ticks up to the budget (UNPACED, a test's: one each frame), its polls none. The first sync
-   that finds the budget used queues CMSYS_TURN_DONE; a frame then waits on the socket for a message, at most
-   NR_WAIT_MS so that the frame is still drawn and its input taken (UNPACED: until any message comes); the server
-   sends the next turn once every game has sent its and the turn's wall time has passed (UNPACED: at once). Every
-   message received after a turn runs at the next one, when the budget is used up (netrec_Held): every machine runs
-   an input at the same tick. Outside the budget (the lobby, the loading) the ticks are the timer's and the messages
-   run as they come.
+   that finds the budget used queues CMSYS_TURN_DONE, one per turn used; the next turn runs at once when it is
+   received already (the server keeps the lookahead's turns in flight, docs/lockstep.md), else a frame waits on the
+   socket for a message, at most NR_WAIT_MS so that the frame is still drawn and its input taken (UNPACED: until any
+   message comes). Every message received after a turn runs at the next one, when the budget is used up
+   (netrec_Held): every machine runs an input at the same tick. Outside the budget (the lobby, the loading) the
+   ticks are the timer's and the messages run as they come.
    Nonzero while the budget is used up: sv_RunFrame then polls every frame, so that the next turn runs as it comes,
    with the messages before it (a SYNC another machine waits for), though d3_Time stands */
 int netrec_Waiting(void);

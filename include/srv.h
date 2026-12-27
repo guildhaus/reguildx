@@ -9,8 +9,12 @@ struct NETHDR;
 
 /* starts the server for the network game record hdr on its port, the listener open when it returns (a server still
    running is stopped first); with forward nonzero (and without NOUPNP on the command line) it asks the router by
-   UPnP to forward the port to this PC while it runs (src/zig/server/upnp.zig). 1: started, 0: not */
-int srv_Start(const struct NETHDR *hdr, int forward);
+   UPnP to forward the port to this PC while it runs (src/zig/server/upnp.zig). lookahead_ms: the wall time of the
+   turns the server keeps in flight beyond the next, rounded up to whole turns (docs/lockstep.md, turns),
+   SRV_LOOKAHEAD_DEFAULT for the server's default; LOOKAHEAD=<ms> on the command line goes before it. 1: started, 0:
+   not */
+#define SRV_LOOKAHEAD_DEFAULT (-1)
+int srv_Start(const struct NETHDR *hdr, int forward, int lookahead_ms);
 /* stops the server and waits for its thread's end, the forwarding removed; nothing when none runs */
 void srv_Stop(void);
 
