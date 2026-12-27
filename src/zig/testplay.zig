@@ -197,9 +197,10 @@
 //!                                  it (crimewin.c ai_CityWatchCrewWindow), which only a human's town guard has
 //!   HAUNT <type>.<n> <k> <busy>    the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
 //!                                  the graveyard of any owner: one of its raised dead haunts, else one of its
-//!                                  workers, not haunting already; with busy 0 one without a job, with 1 one on a job
-//!                                  (one of the graveyard's errands: a production, the grave care, a training), which
-//!                                  the haunting takes him from; else one of the other kind
+//!                                  workers, else another of its people but its owner, not haunting already; with
+//!                                  busy 0 one without a job, with 1 one on a job (one of the graveyard's errands: a
+//!                                  production, the grave care, a training), which the haunting takes him from,
+//!                                  before one of the other kind
 //!   MEET <type>.<n> <type>.<n> <radius> <kind>  the meeting 0x90 of the graveyard (of any owner) over the second
 //!                                  building, its fog of the radius and the kind (0 .. 2) bringing diseases around it
 //!                                  four times, half an hour apart

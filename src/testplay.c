@@ -805,9 +805,10 @@ static AICHAR *tp_OtherPlayer(int k) {
 #define TP_HAUNT_PAID 4
 
 /* HAUNT's haunter: one of the graveyard's raised dead, as the owner picks them (am_grave.c ai_PickRandomBuildingChar:
-   not haunting already), else one of its workers (a short run raises few); without a job, or for busy one on a job
-   (one of the graveyard's errands: a production, the grave care, a training), which the haunting takes him from;
-   else one of the other kind; 0 none */
+   not haunting already), else one of its workers (a short run raises few), else another of its people but its owner
+   (a run's course may take its workers: one its owner dislikes quits by a draw at a round's end, main.c
+   main_EndRound); without a job, or for busy one on a job (one of the graveyard's errands: a production, the grave
+   care, a training), which the haunting takes him from, before one of the other kind; 0 none */
 static AICHAR *tp_Haunter(const AIBLD *b, int busy) {
   AICHAR *pick = 0;
   AICHAR *c;
@@ -815,11 +816,10 @@ static AICHAR *tp_Haunter(const AIBLD *b, int busy) {
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || c->jobKind == HE_SPUK)
+    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || c->jobKind == HE_SPUK || i == b->owner)
       continue;
-    if (c->kind != AICHAR_UNDEAD && c->kind != AICHAR_WORKER)
-      continue;
-    rank = ((c->job != 0) == (busy != 0)) * 2 + (c->kind == AICHAR_UNDEAD);
+    rank = ((c->job != 0) == (busy != 0)) * 4 + (c->kind == AICHAR_UNDEAD) * 2 +
+           (c->kind == AICHAR_UNDEAD || c->kind == AICHAR_WORKER);
     if (rank > best) {
       best = rank;
       pick = c;
@@ -843,10 +843,13 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
     return;
   }
   home = victim->bld2 != 0 ? victim->bld2 : victim->bld;
+  if (home == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player %u has no home", line, victim->netId);
+    return;
+  }
   haunter = tp_Haunter(b, st->args[3]);
-  if (home == 0 || haunter == 0) {
-    netsum_Trace("testplayer: skipped \"%s\": the player %u has no home or graveyard %d nobody to haunt", line,
-                 victim->netId, b->id);
+  if (haunter == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": graveyard %d has nobody to haunt", line, b->id);
     return;
   }
   memset(&msg, 0, sizeof(msg));
