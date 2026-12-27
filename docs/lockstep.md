@@ -779,9 +779,9 @@ message elsewhere, run in the events' region on every machine, their news notice
   machine at the weather's point of `main_EndRound` where there is none (he.c `he_MakeGraveyardWorkers`, the id
   counted as a message's), where each machine's original posted its own over every graveyard. Its draws come from the
   events' stream; the lazing of a worker whose job is alike (`ai_EndCharExtra`, the bit and the pose) and his return
-  apply in place. Its theft message 0x94 names the record's character, none, so no theft is made, as in the original,
-  which named its player by his index (`he_RunGraveyardWorkers`); a theft made (`he_RunGraveyardTheft`) sells in
-  place.
+  apply in place. It skips a graveyard without an owner, on which the original's loop never went on, so that the game
+  hung. Its theft message 0x94 names the record's character, none, so no theft is made, as in the original, which
+  named its player by his index (`he_RunGraveyardWorkers`); a theft made (`he_RunGraveyardTheft`) sells in place.
 - The meeting 0x90 (`he_RunMeeting`) and its fog 0x91 (`he_RunMeetingScene`): the meeting's alloc makes the fog in
   place, pays and holds its four rounds of diseases in place; the fog's script is each machine's display, its id
   local in netsum (`ns_EvtPtrs`), checked each minute where the original's copies checked each frame. A meeting

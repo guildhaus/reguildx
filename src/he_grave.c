@@ -1856,8 +1856,9 @@ void he_AllocGraveyardWorkers(AIJOB *e) {
    each graveyard: its player-led workers of the job 0 / 4 / 0x8c / 0x8d other than the master
    (gm_FindCharacterByMaster) end their job (ai_EndCharExtra (.., 0)) above 0.75, or below it when the master is
    player-led and the worker has a model. Both stages are due again in 20 + random(20) minutes, the stages 2 and 3 in
-   30 minutes (3 back to 0). While a graveyard has no owner (0xffff) stage 0 never takes the next one: the original's
-   loop is written so.
+   30 minutes (3 back to 0).
+   @original stage 0 took the next graveyard only after an owned one (0x572dc6), so a graveyard without an owner
+   (0xffff) held it in an endless loop and the game hung. Fixed: it is skipped.
    @original the theft's message names the event's character by its index (AIJOB.chr, 0x572d5e) where a netId
    belongs: its own player's index, the netId of no character (the town's buildings and objects take the first
    ids), so no theft is made. Kept: the town's record has no character (0xffff).
@@ -1915,8 +1916,8 @@ void he_RunGraveyardWorkers(AIJOB *e) {
             i++;
           }
         }
-        bld = gm_BuildNext();
       }
+      bld = gm_BuildNext();
     }
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 0x14 + util_Random(0x14), 0);
