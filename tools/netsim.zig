@@ -980,13 +980,21 @@ fn reportUnframed(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: 
     return code;
 }
 
+/// a game's trace line when its window comes to count as shown (src/netrec.c nr_Shown)
+const shown_marker = "netrec: the window is shown ";
+
 /// Each game's frames inside the turns by the ticks they took, its steps and waits (for an own message's answer,
 /// for a turn not yet received): the last count its trace has
-/// (written with the detector's, src/netrec.c nr_ReportFrames)
+/// (written with the detector's, src/netrec.c nr_ReportFrames); and when its window counted shown
 fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !void {
     const marker = "netrec: frames by ticks taken: ";
     for (games, 0..) |g, k| {
         const text = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid})) orelse continue;
+        // a window counted shown is not held to the ticks' rate nor to FPS='s by the present: it may draw at any rate
+        if (std.mem.indexOf(u8, text, shown_marker)) |first| try out.print(
+            "netsim: player {d}'s window was shown {d} time(s), the first: {s}\n",
+            .{ k, std.mem.count(u8, text, shown_marker), lineAt(text[first + shown_marker.len ..]) },
+        );
         const at = std.mem.lastIndexOf(u8, text, marker) orelse {
             try out.print("netsim: player {d} has no count of its frames' ticks\n", .{k});
             continue;

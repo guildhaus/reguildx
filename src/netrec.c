@@ -374,7 +374,7 @@ static void nr_TurnDone(void) {
 static void nr_WaitOnce(void) {
   if (GAME_SOLO() && netrec_Blends())
     return;
-  if (nr_Paced && nr_Fps > 0 && !nr_Shown()) {
+  if (nr_Paced && nr_Fps > 0) {
     if (!nr_Slotted)
       nr_AwaitSlotOrMessage();
     return;
@@ -1242,8 +1242,17 @@ void netrec_AwaitDraw(void) {
   nr_DrawSlot = 0;
 }
 
-/* a shown window's present waits for the display, which holds the frame at the display's rate */
-static int nr_Shown(void) { return main_Window != 0 && IsWindowVisible(main_Window) && !IsIconic(main_Window); }
+/* a shown window's present waits for the display, which holds the frame at the display's rate. Its changes are
+   traced: a window counted shown whose present does not wait draws as fast as it can */
+static int nr_Shown(void) {
+  static int was = -1;
+  int shown = main_Window != 0 && IsWindowVisible(main_Window) && !IsIconic(main_Window);
+
+  if (shown != was && nr_Clocked)
+    netsum_Trace("netrec: the window is %s at tick %lu", shown ? "shown" : "hidden", (unsigned long)d3_Time);
+  was = shown;
+  return shown;
+}
 
 int netrec_Blends(void) {
   return nr_Clocked && nr_Mode != NR_REPLAY && nr_Budgeted && nr_Paced && (nr_Fps > 0 || nr_Shown());
@@ -1283,14 +1292,14 @@ void netrec_AwaitTick(void) {
      slot all the same: its session makes the turn at the frame's poll */
   if (nr_Budgeted && (!nr_Paced || (netrec_Waiting() && !GAME_SOLO())))
     return;
-  /* the display holds the frame at its rate, above the ticks' */
-  if (nr_Shown())
-    return;
   if (nr_Budgeted && nr_Fps > 0) {
     nr_AwaitSlot();
     nr_Slotted = 1;
     return;
   }
+  /* the display holds the frame at its rate, above the ticks' */
+  if (nr_Shown())
+    return;
   /* single player's ticks are its turns', which its frame waits for in nr_Wait */
   if (nr_Budgeted && (nr_Carry > 0 || GAME_SOLO()))
     return;

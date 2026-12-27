@@ -2670,6 +2670,11 @@ void sv_EaseCameraHeight(void) {
   }
   sv_CameraHeightStep = 0.0f;
 }
+/* the port's: whether the pointer at a screen border moves the camera. Not in a game started MINIMIZED (netsim's,
+   netreplay's) nor under CAMTEST, whose scrolls are its keys': a hidden window's pointer may stand at a border, and
+   would scroll the camera to the map's edge */
+static int sv_BorderScrolls(void) { return main_Minimized == 0 && !netrec_CamTest; }
+
 /* 0x525ff0, the mouse at the screen border moves the camera to one of its preset views: the border states sv_BorderViewX /
    sv_BorderViewY (-1, 0, 1) step by the mouse position against the window di_MinX .. di_MaxX / di_MinY .. di_MaxY (x: left
    views[3], right views[4]; y: above views[1], below views[2]; both 0: the saved view savedPos / savedRot), a view whose position
@@ -2681,6 +2686,8 @@ void sv_BorderCameraView(void) {
   D3VECTOR4 dir, pos;
   D3VECTOR4 none;
 
+  if (!sv_BorderScrolls())
+    return;
   left = di_MinX + 1;
   right = di_MaxX - 1;
   top = di_MinY + 1;
@@ -2814,9 +2821,8 @@ int sv_ScrollCamera(void) {
      at the first), so that a frame between two ticks moves too */
   dt = tb_ClockTicks(&sv_ScrollClock) * 0.4f;
   dt = min(dt, 4.0);
-  /* CAMTEST's scroll is its keys': the hidden window's pointer may stand at a border */
-  mx = netrec_CamTest ? (di_MinX + di_MaxX) / 2 : dm_L.x;
-  my = netrec_CamTest ? (di_MinY + di_MaxY) / 2 : dm_L.y;
+  mx = sv_BorderScrolls() ? dm_L.x : (di_MinX + di_MaxX) / 2;
+  my = sv_BorderScrolls() ? dm_L.y : (di_MinY + di_MaxY) / 2;
   f = 5.0 * dt;
   if ((my == di_MinY && mx < di_MinX + 0x40) ||
       (my < di_MinY + 0x40 && mx == di_MinX)) {
