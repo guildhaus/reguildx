@@ -1785,7 +1785,7 @@ static void d3anim_DrawPhase(D3SURF *s, int j, D3ANIMSLOT *sl, int *frame, int *
   D3MESH *m = s->owner ? s->owner->material : 0;
   D3ANIMPREV *p;
   D3ANIMSLOT was;
-  float alpha = d3_Interpolate ? tb_Alpha : 1.0f;
+  float alpha = d3_DrawAlpha();
   float from, to, drawn, rest, unused;
   int i;
 

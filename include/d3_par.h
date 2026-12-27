@@ -48,6 +48,9 @@ typedef union PARCOL {
 struct TSTEXTURE *tex_GetFrame(int index, unsigned char frame); /* 0x460b00 */
 void par_SetDir(D3PARTSYS *ps, D3VECTOR *dir, float roll);      /* 0x455a40 */
 void par_Draw(D3PARTSYS *ps);                           /* 0x455a90, draw */
+/* the port's (d3_DrawLogEffects): "<system>:<index> <tick x y z> <drawn x y z>" of the first particle that the frame
+   drew between two ticks, "-" when none */
+int par_DrawLog(char *out);
 char par_EmitterCB0(D3PARTSYS *ps, unsigned long time); /* 0x456350 */
 char par_EmitterCB1(D3PARTSYS *ps, unsigned long time); /* 0x456b60 */
 char par_EmitterCB2(D3PARTSYS *ps, unsigned long time); /* 0x457460 */

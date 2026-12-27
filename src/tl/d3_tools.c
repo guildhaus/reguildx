@@ -1033,6 +1033,7 @@ D3TRAIN *d3t_CreateRain(int count) {
   rain->newwindx = 1.0f;
   rain->newwindz = 0.0f;
   rain->time2c = d3_Time;
+  rain->drawLag = 0;
   rain->time30 = d3_Time;
   rain->time34 = d3_Time;
   rain->time38 = d3_Time;
@@ -1288,8 +1289,10 @@ void d3t_DrawRain(D3TRAIN *rain) {
           done * rain->newwindz / total + left * rain->oldwindz / total;
     }
   }
-  dt = (d3_Time - rain->time2c) * 0.1f;
+  /* the port's: the drops fall by the drawn time, in the frames between two ticks too */
+  dt = d3_DrawTicks(rain->time2c, rain->drawLag) * 0.1f;
   rain->time2c = d3_Time;
+  rain->drawLag = d3_DrawLag();
   if (!rain->count)
     return;
 
@@ -1369,6 +1372,7 @@ D3TSNOW *d3t_CreateSnow(int count) {
   snow->newwindx = 1.0f;
   snow->newwindz = 0.0f;
   snow->time5c = d3_Time;
+  snow->drawLag = 0;
   snow->time60 = d3_Time;
   snow->time64 = d3_Time;
   snow->time68 = d3_Time;
@@ -1617,8 +1621,10 @@ void d3t_DrawSnow(D3TSNOW *Snow) {
           done * Snow->newwindz / total + left * Snow->oldwindz / total;
     }
   }
-  dt = (d3_Time - Snow->time5c) * 0.1f;
+  /* the port's: the flakes fall by the drawn time, in the frames between two ticks too */
+  dt = d3_DrawTicks(Snow->time5c, Snow->drawLag) * 0.1f;
   Snow->time5c = d3_Time;
+  Snow->drawLag = d3_DrawLag();
 
   d3t_UpdateSnow(Snow, dt);
   d3_BeginScene(0, 0, 0);
@@ -2248,11 +2254,15 @@ float d3t_SmoothStep(float a, float b, float x) {
    (0.0002 rad steps while more than 0.01 off), fades by the camera's yaw / pitch angle to the sun
    (d3t_SmoothStep) and by the 500 ms fade in / out, then sets the object alpha (128 * fade * the two angles) */
 
+/* the port's: the turn's last read (d3_DrawTicks) */
+static unsigned long d3t_SunTurnTick;
+static float d3t_SunTurnLag;
+
 void d3t_UpdateSunRays(D3OBJECT *obj) {
   D3VECTOR4 pos;
   D3OBJECT *light;
   D3TEXFLAGS f;
-  float d, a, s1, s2, fade;
+  float d, a, s1, s2, fade, since, turn;
 
   if (!obj || !obj->info || !d3_pCamera)
     return;
@@ -2261,11 +2271,15 @@ void d3t_UpdateSunRays(D3OBJECT *obj) {
           &obj->pos, 0.0001f))
     d3_SetObjectPos(obj, &pos.v);
   light = d3_FindObject(0, 8, 0, "pLicht");
+  /* the port's: the turn by the drawn ticks, the original's per frame, which turned the faster the more frames */
+  turn = 0.0002f * d3_DrawTicks(d3t_SunTurnTick, d3t_SunTurnLag);
+  d3t_SunTurnTick = d3_Time;
+  d3t_SunTurnLag = d3_DrawLag();
   if (light) {
     d = light->rotation.y - obj->rotation.y;
     if (fabs(d) >= (double)0.01f) {
       D3VECTOR rot;
-      d = (d > 0.0f ? 0.0002f : -0.0002f) + obj->rotation.y;
+      d = (d > 0.0f ? min(turn, d) : max(-turn, d)) + obj->rotation.y;
       d3_SetObjectRot(obj, D3T_VSET(rot, 0.0f, d, 0.0f));
     }
   }
@@ -2278,12 +2292,14 @@ void d3t_UpdateSunRays(D3OBJECT *obj) {
   a = (float)fmod(d3_pCamera->rotation.x, 6.2831855f);
   a = (float)fmod(a, 6.2831855f);
   s2 = d3t_SmoothStep(-1.1780972f, 0.0f, a);
+  /* the port's: the fades by the drawn time, which a fade started in this tick is short of */
+  since = (float)max(0.0, d3_DrawTime() - d3t_SunFadeStart);
   if (d3t_SunFade == 1) {
-    fade = ((float)d3_Time - d3t_SunFadeStart) * 0.002f;
+    fade = since * 0.002f;
     if (fade >= 1.0)
       d3t_SunFade = 0;
   } else if (d3t_SunFade == -1) {
-    fade = 1.0f - ((float)d3_Time - d3t_SunFadeStart) * 0.002f;
+    fade = 1.0f - since * 0.002f;
     if (fade <= 0.0) { /* tl:0x416865: compared with a double */
       d3t_SunFade = 0;
       d3t_RemoveSunRays(obj);

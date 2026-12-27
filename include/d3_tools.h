@@ -42,6 +42,7 @@ typedef struct
   D3VECTOR4 campos;          /* 0x70 */
   D3VECTOR4 cam04c;          /* 0x80 */
   struct TSTEXTURE *Texture; /* 0x90 */
+  float drawLag;             /* the port's: the drawn time's lag behind time5c (d3_DrawTicks) */
 } D3TSNOW;
 
 typedef struct D3TRAINDROP { /* 0x28 bytes */
@@ -66,6 +67,7 @@ typedef struct
   int time30, time34, time38, time3c;
   D3VECTOR4 campos; /* 0x40 */
   D3VECTOR4 cam04c; /* 0x50 */
+  float drawLag;    /* the port's: the drawn time's lag behind time2c (d3_DrawTicks) */
 } D3TRAIN;
 
 int d3t_PlaceObject(

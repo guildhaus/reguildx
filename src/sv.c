@@ -3226,14 +3226,17 @@ int sv_MouseCamera(void) {
    position become the view (sv_ViewRotEntries / sv_CamPos_arr). Returns sv_CameraScrolled. Without a camera it puts the mouse back to
    the absolute screen window once and returns 0 */
 /* the port's CAMTEST (netrec.h), a loop on the wall clock: a scroll to the right, one to the left, a flight 600
-   units along x and one back to where it began, each followed by a pause */
+   units along x and one back to where it began, each followed by a pause. Each pause begins with a cannon ball's
+   smoke and earth below the camera, particles for DRAWLOG= to follow (the town has none of its own until a fight
+   or a building's effect) */
 static void sv_CamTest(void) {
   enum { SCROLL_MS = 2000, PAUSE_MS = 1500, FLIGHT_MS = 3000, FLIGHT_STEP = 40 };
   static ULONGLONG start;
   static int phase = -1;
   static D3VECTOR4 home;
   ULONGLONG now = GetTickCount64(), t;
-  D3VECTOR4 to;
+  D3VECTOR4 to, rise;
+  D3COLOR grey;
   int p;
 
   sv_CamTestKey = 0;
@@ -3257,6 +3260,18 @@ static void sv_CamTest(void) {
   if (p == phase)
     return;
   phase = p;
+  if (p == 1 || p == 3) {
+    to.x = d3_pCamera->pos.x;
+    to.y = d3t_GetMeanHeight(&d3_pCamera->pos);
+    to.z = d3_pCamera->pos.z;
+    rise.x = -50.0f;
+    rise.y = 0.0f;
+    rise.z = 38.0f;
+    grey.r = grey.g = grey.b = 0xc0;
+    grey.a = 0x3f;
+    d3t_CreateSmoke(0, &to.v, 0x1e, 15.0f, 50.0f, 100.0f, 150.0f, 140.0f, 35.0f, &rise.v, 0x190, 6, grey);
+    d3t_CreateEarth(0, &to.v, 0x1e, 5.0f, 2.5f, 1.0f, 3.0f, -3.0f, 4.0f, 7.0f, 8.0f, grey);
+  }
   if (p == 4) {
     home.x = d3_pCamera->pos.x;
     home.y = d3_pCamera->pos.y;

@@ -187,8 +187,10 @@ char d3sky_Draw(D3SKY *s) {
   if (s) {
   if (s->num_buffer == -1)
     d3sky_Build(s);
-  s->dt = (float)(d3_Time - s->lasttime);
+  /* the port's: by the drawn time, so that the layers fade and drift in the frames between two ticks too */
+  s->dt = d3_DrawTicks(s->lasttime, s->drawLag);
   s->lasttime = d3_Time;
+  s->drawLag = d3_DrawLag();
   if (s->layers) {
     for (l = s->layers; l; l = l->next) {
       if ((l->fade = l->fadespeed * s->dt + l->fade) > 1.0) {
@@ -389,6 +391,7 @@ D3SKY *d3sky_Create(float horizon, float fogstart, float fogscale) {
     s->layers = 0;
     s->horizon = horizon;
     s->lasttime = d3_Time;
+    s->drawLag = 0;
     s->dt = 0;
     s->fogstart = fogstart;
     s->fogscale = fogscale;

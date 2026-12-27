@@ -91,6 +91,7 @@ typedef struct D3SKY { /* 0xacc bytes */
   unsigned char fog[D3SKY_ROWS * D3SKY_COLS];     /* tl:0x60 */
   D3VECTOR4 dir[D3SKY_ROWS * D3SKY_COLS];          /* tl:0x90, view direction per vertex; w = its angle */
 #endif
+  float drawLag; /* the port's: the drawn time's lag behind lasttime (d3_DrawTicks) */
 } D3SKY;
 
 void d3sky_Init(struct D3SKY *s,

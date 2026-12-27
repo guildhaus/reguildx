@@ -1351,7 +1351,8 @@ int netrec_CamTest;
 static FILE *nr_DrawFile;
 
 void netrec_DrawFrame(void) {
-  static char line[128 + 3 * NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER]; /* the camera, walkers, carts and animals */
+  /* the camera, the effects, walkers, carts and animals */
+  static char line[384 + 3 * NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER];
   char name[40];
   int n;
 
@@ -1371,6 +1372,7 @@ void netrec_DrawFrame(void) {
   n = sprintf(line, "%llu %u %g %u", (unsigned long long)(SDL_GetTicksNS() / 1000), tb_SimSteps, (double)tb_Alpha,
               d3_RenderUs);
   n += sv_DrawLogCamera(line + n);
+  n += d3_DrawLogEffects(line + n, (int)sizeof(line) - n - 1);
   n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
   line[n++] = '\n';
   fwrite(line, 1, (size_t)n, nr_DrawFile);

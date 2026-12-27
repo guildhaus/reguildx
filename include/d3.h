@@ -370,8 +370,23 @@ unsigned int d3draw_Frames(void);
 /* 1 and the drawn world matrix and place (pos + posOffset through the parents) of nodes[0] when it or a parent is
    drawn between two ticks in this frame; 0 when its tick's transform is drawn */
 int d3draw_Blend(const D3BLENDNODE *nodes, int n, D3MATRIX *world, D3VECTOR *point);
-/* the port's [Gfx] Interpolate of game.INI (main.c), default 1: 0 draws every object at its tick */
+/* the port's [Gfx] Interpolate of game.INI (main.c), default 1: 0 draws every object and effect at its tick */
 extern int d3_Interpolate;
+/* the port's: the share of the way from the tick before to the last that the frame draws (tb_Alpha, 1 with
+   Interpolate=0) */
+float d3_DrawAlpha(void);
+/* the port's: the frame's drawn time in ticks, d3_Time - 1 + d3_DrawAlpha(), the time the objects are drawn at. The
+   effects that move by the time and that nothing shared reads (the sun rays' fade) take it, so that they move in
+   every frame; a frame drawn at its tick takes d3_Time, as the original */
+double d3_DrawTime(void);
+/* the port's: the drawn ticks since a reader's last read, which left the d3_Time stamp, the drawn time lag ticks
+   behind it (d3_DrawLag then). The readers keep the original's stamp, which their creation and their commands set
+   too (lag 0 there), and step by the drawn time (the rain, the snow, the sky, the water) */
+float d3_DrawTicks(unsigned long stamp, float lag);
+float d3_DrawLag(void);
+/* the port's (DRAWLOG=, netrec.h): " e <water> <particle>", the shown water's first wave phase and the first moving
+   particle's place at its tick and as drawn (d3fl_DrawLog, par_DrawLog); the characters written */
+int d3_DrawLogEffects(char *out, int size);
 /* the port's (DRAWLOG=, netrec.h): " m <anim> <frame> <next> <share>" for the tick's phase of obj's main vertex
    animation slot, then " <frame> <next> <share>" for the one the last drawing drew, when it drew it; the characters
    written */
@@ -1313,6 +1328,12 @@ struct D3PARTSYS { /* 0x31c bytes */
   D3PARTCB callback; /* 0x310 */
   D3PARTSYS *next;   /* 0x314 */
   D3PARTSYS *prev;   /* 0x318 */
+  /* the port's, after the original's fields: each particle's place before the callback's last step (w 1 when it was
+     alive then), the d3_Time of that step and the ticks it took, for the frames between two ticks (par_Draw).
+     Draw-only */
+  D3VECTOR4 *drawFrom;
+  unsigned long drawTick;
+  unsigned long drawSpan;
 };
 
 D3PARTSYS *par_Create(int count, char *tex, D3TEXFLAGS flags, float size,

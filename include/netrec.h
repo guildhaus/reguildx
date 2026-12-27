@@ -124,8 +124,9 @@ int netrec_Owed(long long *stamp);
 /* The port's DRAWLOG=<n>, a test's: each frame inside the turns that draws the town (sv_RunFrame) writes a line to
    drawlog-<process id>.log in the working directory: the wall time in microseconds, the simulation steps so far
    (tb_SimSteps), the share of the way to the next tick that the frame draws (tb_Alpha, 1: the last tick's state),
-   the 3D drawing's wall time in microseconds (d3_RenderUs), the camera's place and what moves it (sv_DrawLogCamera)
-   and the first n of the town's shown walkers in the step's order, their first n carts and the first n animals, those
+   the 3D drawing's wall time in microseconds (d3_RenderUs), the camera's place and what moves it (sv_DrawLogCamera),
+   the water's wave phase and a particle's tick and drawn places (d3_DrawLogEffects) and the first n of the town's
+   shown walkers in the step's order, their first n carts and the first n animals, those
    on the screen first, each with its tick's place, its drawn one and its shadow's, a walker's with its vertex
    animation's phase at the tick and as drawn (ch_DrawLog, d3_DrawnAnim), n at most NR_DRAWLOG_MAX. tools/netsim.zig
    checks how smooth the drawn movement is (tools/drawlog_check.zig). Off, the frame tests netrec_DrawLog alone */
@@ -133,8 +134,8 @@ int netrec_Owed(long long *stamp);
 extern int netrec_DrawLog;
 void netrec_DrawFrame(void);
 /* The port's CAMTEST, a test's: the town's camera moves by itself on the wall clock, in a loop of a scroll to the
-   right, one to the left and a flight there and back (sv.c sv_CamTest), so that DRAWLOG= logs how it moves at the
-   frame rate of the run */
+   right, one to the left and a flight there and back, with smoke and earth below it at each pause (sv.c sv_CamTest),
+   so that DRAWLOG= logs how it and the particles move at the frame rate of the run */
 extern int netrec_CamTest;
 /* cm_ReceiveMessages, a poll that brought no message, outside the turns (the lobby, the loading; inside them a
    loop's poll takes no ticks and the frames wait): when nothing was sent since the poll before and nothing waits to

@@ -19,6 +19,7 @@
 #include "ts_texture.h"
 #include "d3_pose.h"
 #include "rng.h" /* rng_PresRand, the port's presentation generator */
+#include "tb.h"  /* TB_FRAME_TICKS */
 
 void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
                       unsigned char twosided); /* tl:0x4307d0, d3_scene */
@@ -110,6 +111,7 @@ void par_Delete(D3PARTSYS *ps) {
   ps->texs = 0;
   mem_Free(ps->live);
   ps->live = 0;
+  mem_Free(ps->drawFrom);
   mem_Free(ps);
 }
 
@@ -142,6 +144,9 @@ D3PARTSYS *par_Create(int count, char *tex, D3TEXFLAGS flags, float size,
       ps->particles = mem_Alloc(count * 0x54, "d3_par:Particles");
       ps->texs = mem_Alloc(ps->count * 4, "d3_par:TexIndices");
       ps->live = mem_Alloc(ps->count * 4, "d3_par:PartIndices");
+      ps->drawFrom = mem_Alloc(ps->count * sizeof(D3VECTOR4), "d3_par:DrawFrom");
+      ps->drawTick = d3_Time;
+      ps->drawSpan = 0;
       i = 0;
       ps->v00.x = 0;
       ps->v00.y = 0;
@@ -168,6 +173,7 @@ D3PARTSYS *par_Create(int count, char *tex, D3TEXFLAGS flags, float size,
           PAR_AT(ps, j)->flags &= 0xfe;
           PAR_AT(ps, j)->frame = 0;
           PAR_AT(ps, j)->color = 0xffffffff;
+          ps->drawFrom[i].w = 0.0f;
           i++;
           j += sizeof(D3PARTICLE);
         } while (i < ps->count);
@@ -213,6 +219,70 @@ typedef struct PARPOINT {
   DWORD color;
 } PARPOINT;
 
+char d3t_BloodCB(D3PARTSYS *ps, unsigned long time);
+void ocmd_ParticleCB(D3PARTSYS *ps, unsigned long time);
+
+/* the port's: before a callback's step, each particle's place, which the frames until the next step draw from.
+   The callbacks step once a tick, when the time has moved on; the blood's two move their particles at every call
+   instead, in every frame already, and are drawn as they are */
+static void par_TakeFrom(D3PARTSYS *ps) {
+  D3PARTICLE *p;
+  int i;
+
+  if (ps->drawTick == d3_Time)
+    return;
+  if (ps->callback == d3t_BloodCB || ps->callback == (D3PARTCB)ocmd_ParticleCB)
+    ps->drawSpan = 0;
+  else
+    ps->drawSpan = d3_Time - ps->drawTick;
+  ps->drawTick = d3_Time;
+  for (i = 0, p = ps->particles; i < ps->count; i++, p++) {
+    ps->drawFrom[i].x = p->pos.x;
+    ps->drawFrom[i].y = p->pos.y;
+    ps->drawFrom[i].z = p->pos.z;
+    ps->drawFrom[i].w = p->flags & 1 ? 1.0f : 0.0f;
+  }
+}
+
+/* the port's: a particle's place as the frame draws it. The step's move per tick, (alpha - 1) of it: back from the
+   tick's place by the share of the step the frame is short of it, as the objects are drawn. A particle born or born
+   anew in the step (dead before, or a move longer than PAR_SNAP) is drawn at its tick. Returns 1 when the drawn place
+   is not the tick's */
+#define PAR_SNAP 50.0f
+static int par_Drawn(const D3PARTSYS *ps, const D3PARTICLE *p, D3VECTOR *out) {
+  const D3VECTOR4 *from = &ps->drawFrom[p - ps->particles];
+  float k = (d3_DrawAlpha() - 1.0f) / (float)ps->drawSpan, dx, dy, dz;
+
+  out->x = p->pos.x;
+  out->y = p->pos.y;
+  out->z = p->pos.z;
+  if (ps->drawSpan == 0 || ps->drawSpan > TB_FRAME_TICKS || from->w == 0.0f || k == 0.0f)
+    return 0;
+  dx = p->pos.x - from->x;
+  dy = p->pos.y - from->y;
+  dz = p->pos.z - from->z;
+  if (fabs(dx) > PAR_SNAP || fabs(dy) > PAR_SNAP || fabs(dz) > PAR_SNAP || (dx == 0.0f && dy == 0.0f && dz == 0.0f))
+    return 0;
+  out->x += dx * k;
+  out->y += dy * k;
+  out->z += dz * k;
+  return 1;
+}
+
+int par_DrawLog(char *out) {
+  D3PARTSYS *ps;
+  D3PARTICLE *p;
+  D3VECTOR d;
+  int i, k;
+
+  for (ps = d3_ParHead, k = 0; ps != &d3_ParEnd; ps = ps->next, k++)
+    for (i = 0, p = ps->particles; i < ps->count; i++, p++)
+      if ((p->flags & 1) && p->a > 0 && par_Drawn(ps, p, &d))
+        return sprintf(out, " %d:%d %.4f %.4f %.4f %.4f %.4f %.4f", k, i, (double)p->pos.x, (double)p->pos.y,
+                       (double)p->pos.z, (double)d.x, (double)d.y, (double)d.z);
+  return sprintf(out, " -");
+}
+
 /* tl:0x447ff0 (0x455a90), per-frame update and draw of a particle system: runs its callback (no callback or a zero
    return deletes the system), lists the live particles with their textures (the animation frame's), then draws
    them texture by texture as point lists from d3_ParVB in the system's world transform: each particle's own size
@@ -231,6 +301,8 @@ void par_Draw(D3PARTSYS *ps) {
   int i, k, n, cnt;
   unsigned int j;
 
+  if (ps->callback)
+    par_TakeFrom(ps);
   if (ps->callback && ps->callback(ps, d3_Time)) {
     d3_TriCnt_val += ps->count * 2;
     d3_VertexCount += ps->count * 4;
@@ -260,9 +332,7 @@ void par_Draw(D3PARTSYS *ps) {
           for (k = i; k < n; k++) {
             if (ps->texs[k] == ps->texs[i]) {
               p = ps->live[k];
-              vs->x = p->pos.x;
-              vs->y = p->pos.y;
-              vs->z = p->pos.z;
+              par_Drawn(ps, p, (D3VECTOR *)&vs->x); /* the port's: was its tick's place */
               vs->size = p->size;
               if (tex->flags.b[2] & 1)
                 vs->color = D3DCOLOR_ARGB(p->a, p->r * p->a >> 8, p->g * p->a >> 8, p->b * p->a >> 8);
@@ -281,9 +351,7 @@ void par_Draw(D3PARTSYS *ps) {
           for (k = i; k < n; k++) {
             if (ps->texs[k] == ps->texs[i]) {
               p = ps->live[k];
-              v->x = p->pos.x;
-              v->y = p->pos.y;
-              v->z = p->pos.z;
+              par_Drawn(ps, p, (D3VECTOR *)&v->x); /* the port's: was its tick's place */
               size += p->size;
               if (tex->flags.b[2] & 1)
                 v->color = D3DCOLOR_ARGB(p->a, p->r * p->a >> 8, p->g * p->a >> 8, p->b * p->a >> 8);
@@ -317,6 +385,8 @@ void par_StepAll(void) {
 
   for (ps = d3_ParHead; ps != &d3_ParEnd; ps = next) {
     next = ps->next;
+    if (ps->callback)
+      par_TakeFrom(ps);
     if (!(ps->callback && ps->callback(ps, d3_Time)))
       par_Delete(ps);
   }

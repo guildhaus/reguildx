@@ -3,7 +3,9 @@
 //! `<wall us> <steps> <alpha> <render us>` and, per object, ` <kind>:<name>#<birth> <tick x y z> <drawn x y z>`,
 //! kind w a walker's body, c its cart, a an animal, and ` s <x y z>` while a shadow of it is shown: the place that
 //! shadow was projected for, which must be the drawn one. The header may go on with ` v <x y z> <mode>`, the
-//! camera's place and what moves it: f a flight, s the scroll, e the height's easing, - nothing.
+//! camera's place and what moves it: f a flight, s the scroll, e the height's easing, - nothing; then
+//! ` e <water> <particle>`, the effects: the shown water's first wave phase (`-` without water) and the first particle
+//! drawn between two ticks, `<system>:<index> <tick x y z> <drawn x y z>` (`-` without one).
 //!
 //! An object moves at a frame when its tick place at the frame's step differs from the one at the step before,
 //! known when a frame of that step logged it (a frame that ran more than one step since the last has none, and is
@@ -28,6 +30,9 @@
 //! in which the drawn phase changes; and it fails a drawn phase that goes back within a step: a share that falls
 //! within one segment, or a segment that is not the next one on.
 //!
+//! The effects: the share of the frames, after a frame that logged it too, in which the water's phase changes, and
+//! the share in which the same particle's drawn place changes, beside that in which its tick place does.
+//!
 //! A jump (a step's move along the ground longer than `snap_distance`, or a tick place that changes without a step: a
 //! body placed by a message) is no movement: its frame must draw the tick place exactly. A line the game did not end
 //! (its log cut off at the end of the run) is left out.
@@ -42,6 +47,9 @@ const camera_runs_max = 256;
 pub const camera_jump: f32 = 200;
 /// the log's coordinates have three decimals
 const eps: f32 = 0.01;
+/// the water's phase has five decimals, a particle's coordinates four
+const water_eps: f32 = 0.00002;
+const particle_eps: f32 = 0.0002;
 /// an object's coefficient of variation counts from this many moving frames
 const cv_min_frames = 20;
 
@@ -159,6 +167,13 @@ pub const Report = struct {
     render_us_mean: f64 = 0,
     kinds: [3]KindReport = @splat(.{}),
     camera: [3]CameraReport = @splat(.{}),
+    /// the frames that logged the water after a frame that did, and those whose phase changed
+    water_frames: usize = 0,
+    water_changed: usize = 0,
+    /// the frames that logged the particle the frame before logged, those whose drawn place and tick place changed
+    particle_frames: usize = 0,
+    particle_changed: usize = 0,
+    particle_tick_changed: usize = 0,
 
     pub fn failed(r: Report) bool {
         for (r.kinds) |k| if (k.failed()) return true;
@@ -316,6 +331,10 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
     var first_us: ?u64 = null;
     var last_serial: ?u32 = null;
     var render_sum: f64 = 0;
+    var water: ?f32 = null;
+    var particle_key: [32]u8 = undefined;
+    var particle_key_len: usize = 0;
+    var particle: ?[2]Vec = null;
     const ended = if (std.mem.lastIndexOfScalar(u8, text, '\n')) |i| text[0 .. i + 1] else "";
     var lines = std.mem.splitScalar(u8, ended, '\n');
     while (lines.next()) |raw| {
@@ -370,6 +389,31 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
             }
             camera = place;
             camera_us = us;
+        };
+        if (it.peek()) |t| if (std.mem.eql(u8, t, "e")) {
+            _ = it.next();
+            const w = it.next() orelse continue;
+            const phase: ?f32 = std.fmt.parseFloat(f32, w) catch null;
+            if (phase) |now| if (water) |was| {
+                r.water_frames += 1;
+                if (@abs(now - was) > water_eps) r.water_changed += 1;
+            };
+            water = phase;
+            const key = it.next() orelse continue;
+            if (std.mem.eql(u8, key, "-") or key.len > particle_key.len) {
+                particle = null;
+            } else {
+                const tick = parseVec(&it) orelse continue;
+                const drawn = parseVec(&it) orelse continue;
+                if (particle) |was| if (std.mem.eql(u8, key, particle_key[0..particle_key_len])) {
+                    r.particle_frames += 1;
+                    if (len(sub(drawn, was[1])) > particle_eps) r.particle_changed += 1;
+                    if (len(sub(tick, was[0])) > particle_eps) r.particle_tick_changed += 1;
+                };
+                @memcpy(particle_key[0..key.len], key);
+                particle_key_len = key.len;
+                particle = .{ tick, drawn };
+            }
         };
         while (it.next()) |key| {
             const tick = parseVec(&it) orelse break;
@@ -512,6 +556,17 @@ pub fn write(out: *std.Io.Writer, prefix: []const u8, r: Report) !void {
             c.median("run_us") / 1e3,
             if (c.rate_changes > 0) c.rate_change_sum / @as(f64, @floatFromInt(c.rate_changes)) else 0,
             c.jumps,
+        });
+    }
+    if (r.water_frames > 0 or r.particle_frames > 0) {
+        try out.print("{s}the effects: the water's frames {d}, its phase changed in {d:.1}%; a particle's frames " ++
+            "{d}, its drawn place changed in {d:.1}% (its tick place in {d:.1}%)\n", .{
+            prefix,
+            r.water_frames,
+            percent(r.water_changed, r.water_frames),
+            r.particle_frames,
+            percent(r.particle_changed, r.particle_frames),
+            percent(r.particle_tick_changed, r.particle_frames),
         });
     }
     for (r.kinds, 0..) |k, i| if (k.anim_frames > 0 or k.anim_back > 0) {
@@ -675,4 +730,22 @@ test "a walker's animation phase: drawn between the ticks, and one that goes bac
     try std.testing.expectEqual(@as(usize, 5), k.anim_changed);
     try std.testing.expectEqual(@as(usize, 1), k.anim_back);
     try std.testing.expect(r.failed());
+}
+
+test "the effects: the water's phase and a particle drawn between the ticks" {
+    const text =
+        \\0 1 1 0 v 0 0 0 - e 0.10000 0:3 1 0 0 0.5000 0 0
+        \\7 1 1 0 v 0 0 0 - e 0.10500 0:3 1 0 0 0.7500 0 0
+        \\14 2 1 0 e 0.11000 0:3 2 0 0 1.2500 0 0 w:t#1 0 0 0 0 0 0
+        \\21 2 1 0 e 0.11000 1:0 5 5 5 4 4 4
+        \\28 3 1 0 e - -
+        \\
+    ;
+    const r = try analyze(std.testing.allocator, text);
+    try std.testing.expectEqual(@as(usize, 3), r.water_frames);
+    try std.testing.expectEqual(@as(usize, 2), r.water_changed);
+    try std.testing.expectEqual(@as(usize, 2), r.particle_frames);
+    try std.testing.expectEqual(@as(usize, 2), r.particle_changed);
+    try std.testing.expectEqual(@as(usize, 1), r.particle_tick_changed);
+    try std.testing.expectEqual(@as(usize, 1), r.kinds[@backingInt(Kind.walker)].objects);
 }

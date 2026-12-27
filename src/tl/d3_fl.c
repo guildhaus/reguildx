@@ -1701,11 +1701,14 @@ D3VERTEX *d3fl_TileBox(D3FLMAP *map, D3FLTILE *t, int tx, int ty) {
   D3FL_CORNER(7, x0, z1, h)
   return d3fl_Box;
 }
-/* tl:0x439030, animates n water regions: texture frame, texture offsets and the 16 wave vectors */
+/* the port's: the regions' stamps the last update left (all alike) and how far the drawn time was behind them */
+static unsigned long d3fl_WaterTick;
+static float d3fl_WaterLag;
 
+/* tl:0x439030, animates n water regions: texture frame, texture offsets and the 16 wave vectors */
 void d3fl_UpdateWater(unsigned long time, unsigned int n, D3FLREGION *r) {
   unsigned int k;
-  int i, dt;
+  int i;
   float t, *w;
   D3VECTOR4 v;
   float f;
@@ -1715,9 +1718,10 @@ void d3fl_UpdateWater(unsigned long time, unsigned int n, D3FLREGION *r) {
       r->tex2 =
           tex_GetFrame(r->tex - tst_Textures,
                        time / d3_AnimDiv[r->tex->speed - 1] % r->tex->frames);
-    dt = time - r->time;
-    if (dt > 0) {
-      t = (float)dt;
+    /* the port's: the waves and the offsets by the drawn time, so that they move in the frames between two ticks
+       too; the texture's frames stay on the ticks */
+    t = d3_DrawTicks(r->time, r->time == d3fl_WaterTick ? d3fl_WaterLag : 0.0f);
+    if (t > 0.0f) {
       r->uOfs = (float)fmod(t * r->scrollSpeedU + r->uOfs, 1.0);
       r->vOfs = (float)fmod(t * r->scrollSpeedV + r->vOfs, 1.0);
       for (i = 0; i < 4; i++)
@@ -1737,9 +1741,17 @@ void d3fl_UpdateWater(unsigned long time, unsigned int n, D3FLREGION *r) {
         w[2] = v.z * r->amp[2];
         w[3] = v.w * r->amp[3];
       }
-      r->time = time;
     }
+    r->time = time;
   }
+  d3fl_WaterTick = time;
+  d3fl_WaterLag = d3_DrawLag();
+}
+/* the port's (d3_DrawLogEffects): the first region's first wave phase, "-" without water */
+int d3fl_DrawLog(D3FLMAP *map, char *out) {
+  if (map == 0 || map->nregions <= 0 || map->regions == 0)
+    return sprintf(out, "-");
+  return sprintf(out, "%.5f", (double)map->regions[0].wavePhase[0]);
 }
 /* tl:0x439230, fills a tile's water vertex buffer (the points moved by the waves, lit from the light map, alpha from
    the wave height) and draws its regions' triangles with their textures 

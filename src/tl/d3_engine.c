@@ -465,6 +465,30 @@ D3SURF *d3_SelectSurf(D3OBJECT *obj) {
 
 int d3_Interpolate = 1;
 
+float d3_DrawAlpha(void) { return d3_Interpolate ? tb_Alpha : 1.0f; }
+
+double d3_DrawTime(void) { return (double)d3_Time - 1.0 + d3_DrawAlpha(); }
+
+float d3_DrawLag(void) { return 1.0f - d3_DrawAlpha(); }
+
+float d3_DrawTicks(unsigned long stamp, float lag) {
+  float t = (float)(long)(d3_Time - stamp) - d3_DrawLag() + lag;
+
+  /* a stamp set by a command or a creation in this tick counts from the tick, which the drawn time is short of */
+  return t > 0.0f ? t : 0.0f;
+}
+
+int d3_DrawLogEffects(char *out, int size) {
+  int n;
+
+  if (size < 192)
+    return 0;
+  n = sprintf(out, " e ");
+  n += d3fl_DrawLog(d3_Terrain, out + n);
+  n += par_DrawLog(out + n);
+  return n;
+}
+
 /* the port's: cameraMatrix from a world matrix, as d3_UpdateWorldMatrix makes it */
 static void d3_CameraMatrixOf(D3OBJECT *obj, D3OBJECT *camera, D3MATRIX *world) {
   D3MATRIX m;
@@ -1838,7 +1862,7 @@ void d3_Render(unsigned int mask, char flag) {
     if (d3_Terrain)
       d3fl_Prepare(d3_Terrain);
     d3e_MirObject = 0;
-    d3draw_Frame(d3_Interpolate ? tb_Alpha : 1.0f); /* the port's: the moving objects between two ticks */
+    d3draw_Frame(d3_DrawAlpha()); /* the port's: the moving objects between two ticks */
     d3_LightCollect(d3_pCamera, d3d_Cfg.shadows != 0);
     if (flag)
       d3_LightUpdate();
