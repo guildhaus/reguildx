@@ -100,7 +100,7 @@ void tb_RunPending(int frame) {
 float tb_FrameAlpha(void) {
   static double unitsPerCount;
   LARGE_INTEGER now, freq;
-  LONGLONG stamp;
+  long long stamp, again;
   int owed, blend = netrec_Blends();
 
   if (unitsPerCount == 0) {
@@ -108,10 +108,9 @@ float tb_FrameAlpha(void) {
     unitsPerCount = (double)freq.QuadPart * TB_TICK_MS / 1000.0 / sdl3_TimeScale;
   }
   /* the stamp and the owed counts of one count: the timer thread stamps before it counts */
-  do {
-    owed = netrec_Owed();
-    stamp = InterlockedCompareExchange64(&tb_CountQpc, 0, 0);
-  } while (owed != netrec_Owed());
+  do
+    owed = netrec_Owed(&stamp);
+  while (owed != netrec_Owed(&again));
   QueryPerformanceCounter(&now);
   tb_Alpha = drawclock_Alpha((unsigned long long)now.QuadPart, (unsigned long long)stamp, (unsigned)owed,
                              tb_SinceStep, unitsPerCount, tb_Slow ? 20 : 1, tb_SimSteps, blend);

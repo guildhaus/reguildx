@@ -193,8 +193,9 @@ waiting a frame for each.
   turns: the frames it drew took their own ticks (`netrec_Frame` names the frame whose sync came last). An answer to
   an own message ends them too, so that a wait for it (cm_Await*, its frame returning to the waiting loop) goes on
   before the next turn's ticks.
-- Single player's session has no lookahead: its turns come one per TURN_DONE and carry the wall time's ticks, so its
-  frames run one turn each.
+- Single player's session has no lookahead: its turns come one per TURN_DONE and carry the wall time's ticks. Paced,
+  the frame goes on into the turn its poll brought, which holds the ticks due by then; unpaced, its frames run one
+  turn each.
 - A recording holds each such sync's ticks like a frame's; the replay goes on into the next turn at the same points.
 
 The frames' report in the trace ("netrec: frames by ticks taken: ...", netsim prints it) counts the frames by the ticks
@@ -237,6 +238,10 @@ lookahead: there is no round trip to cover, and an input runs at the next frame'
   `CMMSG_TIME` when a minute is complete. A paced turn carries the ticks whose wall time has passed (at most
   `TB_FRAME_TICKS`; a stall beyond `solo_catchup_ms` is dropped); an unpaced turn carries one tick. While the clock
   stands, turns are idle.
+- Paced, the session's turns are the game's clock: a frame takes their ticks as they come, not the timer's counts,
+  whose phase is not the session's. The session makes a turn when the game polls or waits once a tick is due: a
+  hidden window's frame waits for it (netrec.c `nr_Wait`, `NR_WAIT_MS` at most); a frame that blends (FPS=, a shown
+  window) does not, it waits for its slot or the display and takes the turn at its poll.
 - The session tells each turn the minute's clock units (`CMSYS_TURN_UNITS`, `CMSYS_TURN_SECONDS`), so a save knows
   its place in the minute. A loaded game sends its `CMSYS_CLOCK` with `CMSYS_CLOCK_UNITS` and an END_ROUND, and the
   session resumes there (`Solo.resume_units`).
@@ -260,7 +265,9 @@ from the last step to the next on the wall clock. The timer counts on its own th
 on the performance counter (a high-resolution waitable timer, src/sdl3/sdl3_time.c), so its counts come evenly, a
 minimised window's too. It stamps each count (`tb_CountQpc`); the last step was due
 the counts not yet taken (`netrec_Owed`: `tb_Pending` and the paced carry) and those taken or dropped without a step
-(`tb_SinceStep`: a paused clock, a wait for a turn) before the last stamp. It never goes back within one step, so it
+(`tb_SinceStep`: a paused clock, a wait for a turn) before the last stamp. Paced single player's ticks are its
+session's turns': the stamp is when the last turn's last tick was due on the session's clock (`srv_SoloDue`), and the
+ticks not yet taken are those of the turns run. It never goes back within one step, so it
 holds at 1 while the clock stands. It is 1 unless the frame blends (`netrec_Blends`: paced inside the turns, not a
 replay, a shown window or FPS=). It is presentation only: the simulation never reads it.
 

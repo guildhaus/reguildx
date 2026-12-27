@@ -102,14 +102,18 @@ void netrec_Pump(void);
    and under FRAMESLEEP none.
    The port's FPS=<hz>, a test's: inside the turns, paced, such a frame waits for the next of hz slots a second on the
    wall clock instead, whatever ticks are counted, so that a hidden window draws as a shown one on a display of hz
-   (tools/netsim.zig --fps K=HZ); unpaced it does nothing */
+   (tools/netsim.zig --fps K=HZ), single player's while its budget is used up too: its session makes the next turn
+   at the frame's poll. Unpaced it does nothing */
 void netrec_AwaitTick(void);
 /* the port's: whether the frame's drawing stands between the last two ticks (tb_FrameAlpha): paced inside the
    turns and not replayed, where the frames come at a display's rate, a shown window's or FPS='s, not at the ticks'.
    A hidden window's frame waits for its tick (netrec_AwaitTick) and draws it whole */
 int netrec_Blends(void);
-/* the port's: the timer's counts not yet taken, tb_Pending and the paced carry */
-int netrec_Owed(void);
+/* the port's: the ticks due and not yet taken, and in *stamp the performance counter when the last tick was due
+   (tb_FrameAlpha). A network game's are the timer's counts (tb_Pending and the paced carry, stamped tb_CountQpc);
+   paced single player's are the ticks of the turns run and not yet taken, its session's turns being its clock
+   (srv_SoloDue) */
+int netrec_Owed(long long *stamp);
 /* The port's DRAWLOG=<n>, a test's: each frame inside the turns that draws the town (sv_RunFrame) writes a line to
    drawlog-<process id>.log in the working directory: the wall time in microseconds, the simulation steps so far
    (tb_SimSteps), the share of the way to the next tick that the frame draws (tb_Alpha, 1: the last tick's state),

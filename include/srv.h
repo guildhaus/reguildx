@@ -53,5 +53,8 @@ int srv_SoloSend(const void *bytes, unsigned int len);
 int srv_SoloRecv(void *out);
 /* waits up to ms for a message; 1: one waits or the connection is lost, 0: none came */
 int srv_SoloWait(unsigned int ms);
+/* paced: when the last tick of the turns sent so far was due on the wall clock, in SDL_GetTicksNS's ns; 0 unpaced or
+   before the first turn */
+unsigned long long srv_SoloDue(void);
 
 #endif

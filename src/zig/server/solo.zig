@@ -106,6 +106,14 @@ export fn srv_SoloRecv(out: [*]u8) callconv(.c) c_int {
     return 1;
 }
 
+/// When the last tick of the turns sent so far was due, in SDL_GetTicksNS's ns; 0 unpaced or before the first turn.
+export fn srv_SoloDue() callconv(.c) u64 {
+    const t = current orelse return 0;
+    const o = t.core.solo orelse return 0;
+    const at = o.sent_at orelse return 0;
+    return at * sdl.SDL_NS_PER_MS / t.core.timescale;
+}
+
 /// Waits up to ms for a message from the session, stepping it meanwhile. 1: one waits (or the connection is lost),
 /// 0: none came.
 export fn srv_SoloWait(ms: c_uint) callconv(.c) c_int {
