@@ -557,8 +557,6 @@ static void nr_Load(void) {
   short *slotType;
   int *slotNth;
   int typeCount[0x100];
-  char lastKind = 0;
-  unsigned int lastPoll = 0;
 
   f = fopen(nr_Path, "rb");
   if (f == 0)
@@ -621,8 +619,6 @@ static void nr_Load(void) {
 
       if (q + 7 + len > end)
         break; /* the last record, cut off when the recording copy was stopped */
-      lastKind = (char)q[0];
-      lastPoll = nr_GetU32(q + 1);
       r.poll = nr_GetU32(q + 1);
       r.len = len;
       r.data = q + 7;
@@ -670,15 +666,18 @@ static void nr_Load(void) {
   }
   free(slotType);
   free(slotNth);
-  /* the port's: the messages a poll received are whole once a later record follows them (the poll's sends, a clock
-     step of a later sync, the next poll's messages). A file that ends with received messages was stopped while it
-     wrote them (a copy stopped by netsim: the buffer is written when it fills, not only at the polls), so that poll's
-     may be cut short; a replay given only part of them takes another path at its end. It ends before that poll */
-  if (lastKind == 'R') {
+  /* the port's: a copy that was stopped (netsim ends its games) may have written any part of its last poll's records:
+     the buffer is written at each poll and also whenever it fills. A poll's messages are written after the poll's
+     write, so everything before the last poll's first message is whole: its messages, its ticks, its sends. The
+     replay ends before that poll, at the poll after the messages before it, and compares the sends made by then. A
+     whole last poll is left out too: the file cannot tell it from a cut one */
+  if (nr_NRecv > 0) {
+    unsigned int last = nr_Recv[nr_NRecv - 1].poll;
+
     n = (unsigned int)nr_NRecv;
-    while (nr_NRecv > 0 && nr_Recv[nr_NRecv - 1].poll == lastPoll)
+    while (nr_NRecv > 0 && nr_Recv[nr_NRecv - 1].poll == last)
       nr_NRecv--;
-    netsum_Trace("replay: %s: the messages of its last poll %u (%u) may be cut short: left out", nr_Path, lastPoll,
+    netsum_Trace("replay: %s: the messages of its last poll %u (%u) may be cut short: left out", nr_Path, last,
                  n - (unsigned int)nr_NRecv);
   }
   for (n = 0; n < 0x100; n++) {
@@ -1048,7 +1047,7 @@ void netrec_Poll(void) {
   nr_PollSeq = cm_TailSeqNo;
   nr_Sync(NR_SYNC_POLL);
   if (nr_Mode == NR_RECORD) {
-    /* once per poll: a copy that is stopped (netsim ends its games) loses at most the last poll's messages */
+    /* once per poll: a copy that is stopped (netsim ends its games) leaves whole records up to its last poll's */
     if (nr_Dirty && nr_File != 0)
       fflush(nr_File);
     nr_Dirty = 0;
