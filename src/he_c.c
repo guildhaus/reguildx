@@ -333,7 +333,8 @@ void he_EndPersonEvents(AICHAR *p) {
 }
 
 /* the first guard of the watch w that stands closer to d's building than d's range (the 3D distance of its body to the
-   building's object), 0: none; this machine's view of the scene */
+   building's object), 0: none; this machine's view of the scene, but for a shared run's (he_WatchCatchesHere), which
+   sees the bodies in the town alone: one in an interior stands in its coordinates, each machine's display */
 static AICHAR *he_GuardSeeing(HEDETECT *d, AIJOB *w) {
   AICHAR *seen;
   D3OBJECT *a, *b;
@@ -344,7 +345,7 @@ static AICHAR *he_GuardSeeing(HEDETECT *d, AIJOB *w) {
     if (w->patrolGuards[i] == -1)
       continue;
     seen = gm_FindChar(w->patrolGuards[i]);
-    if (seen == 0)
+    if (seen == 0 || (ai_InShared() && (seen->scene == 0 || !ch_InTown(seen->scene))))
       continue;
     a = d->bld->object;
     b = seen->scene->obj;
@@ -401,7 +402,8 @@ static void he_KeepWatchClaim(int watch, int slot) {
    (intptr_t): the callers treat their HEDETECT as escaped (he_RunBurglary keeps d.found loaded across gv_Accuse;
    @original: a HEDETECT * parameter frees d for the allocator, he_RunRobbery byte -> draft, he_RunBurglary 10 bytes
    shorter). The port's (seam C): it only picks the watch, from this machine's view, and skips one this machine claimed
-   already; he_WatchCatches claims it and he_SendWatchGuards does the rest of the original's work */
+   already; he_WatchCatches claims it and he_SendWatchGuards does the rest of the original's work. In a shared region
+   the claims in flight, this machine's own, are not read (he_WatchCatchesHere) */
 int he_DetectAttack(intptr_t p) {
   HEDETECT *d = (HEDETECT *)p;
   AIJOB *e;
@@ -409,7 +411,7 @@ int he_DetectAttack(intptr_t p) {
   if (d->bld == 0 || d->bld->object == 0)
     return 0;
   for (e = he_FindEvent(1, 0, HE_STREIFE); e != 0; e = he_NextEvent()) {
-    if (e->patrolWait != HE_WATCH_FREE || e->netId == d->ev->netId || he_WatchClaimed(e->id))
+    if (e->patrolWait != HE_WATCH_FREE || e->netId == d->ev->netId || (!ai_InShared() && he_WatchClaimed(e->id)))
       continue;
     if (he_GuardSeeing(d, e) != 0) {
       d->found = e;
@@ -475,6 +477,16 @@ static int he_WatchCatches(HEDETECT *d, int *slot, int *watch) {
   *watch = d->found->id;
   he_KeepWatchClaim(*watch, *slot);
   return HE_CAUGHT_WAIT;
+}
+
+/* the port's: he_WatchCatches for an attack of a shared kind (he.h he_KindShared), whose run every machine makes at
+   one point of the events' region: there the watch is bound in place by watch_bind's rule (pcmd.h sim_BindWatchHere),
+   as the command's arrival binds it, so its guards go in the same run; HE_CAUGHT with d->found, or HE_CAUGHT_NOT */
+static int he_WatchCatchesHere(HEDETECT *d) {
+  if (he_DetectAttack((intptr_t)d) == 0 || sim_BindWatchHere(d->found, d->ev->id, d->ev->netId) != 0)
+    return HE_CAUGHT_NOT;
+  he_SendWatchGuards(d);
+  return HE_CAUGHT;
 }
 /* 0x553cc0, 1 unless the building `p` has a protection money event 0x62 that was paid (AIJOB.protectionVictim is its
    id and answer 1): only an unprotected building is attacked or robbed; a null building gives 1 */
@@ -5858,7 +5870,10 @@ void he_AllocKidnap(AIJOB *ev) {
    6 / 5, every other player (0x19c0), makes it the guild's hostage (field 0x65), holds the victim (message 0x5b, 5)
    and sends the master the ransom message 0x3d; a failed one tells the master 0x19bd and the victim 0x19bf and costs
    each gang member half its life value plus a random share. The gang is released (sv_MoveToGroup) and the record
-   freed. Stages -2 / -1 send the gang back to the target building and free the record */
+   freed. Stages -2 / -1 send the gang back to the target building and free the record.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, its sends in place, its news notices; the ransom message 0x3d, of a kind that is not shared, goes from the
+   master's home (cm.c cm_SendEventFromHome) */
 void he_RunKidnap(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b;
@@ -5929,6 +5944,13 @@ void he_RunKidnap(AIJOB *ev) {
       return;
     }
     room = gm_GetGebaeudeHauptraum(b);
+    /* the port's: fixes the original's stage 2, which used the guild's main room and its cell without a test: a guild
+       without either is cancelled as one without the guild */
+    cell = gm_Query(b->objList, 1, 0, ob_DIEBESGILDE_GEFAENGNIS);
+    if (room == 0 || cell == 0) {
+      ev->stage = -1;
+      return;
+    }
     sum = 0.0f;
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1) {
@@ -5941,13 +5963,15 @@ void he_RunKidnap(AIJOB *ev) {
     }
     ratio = (gm_BuildingSkill(b, 0xf, 1) * 0.01f + 1.0) *
             ((n * 0.1f + 1.0f) * (sum / n));
-    ratio /= victim->skills[3];
+    /* the port's: fixes the original's division by a victim's skill 3 of 0, whose infinite odds made every kidnap of
+       him succeed: he counts as of the skill 1 */
+    ratio /= victim->skills[3] != 0 ? victim->skills[3] : 1;
     if (util_RandomF() + 0.5f < ratio)
       ok = 1;
     if (ai_InventoryHas(victim, ob_FAHNENBRAEU_PILSENER) != 0) {
       if (AICHAR_IS_HUMAN(master->kind)) {
         txt_Format(text, TXT_OBJ_SUB_MB_TAETER_ENTFUEHRUNG);
-        he_ShowNews(master->netId, -1, text, 0, 0x5fa, 0);
+        he_Notice(master->netId, -1, text, 0, 0x5fa, 0);
       }
       ev->stage = -1;
       return;
@@ -5957,7 +5981,6 @@ void he_RunKidnap(AIJOB *ev) {
         ev->stage = -1;
         return;
       }
-      cell = gm_Query(b->objList, 1, 0, ob_DIEBESGILDE_GEFAENGNIS);
       if (victim->scene != 0) {
         cm_SendChrStop(victim->netId);
         cm_RequestChrMoveToUniverse(victim->netId, b->id, cell->objId,
@@ -5967,24 +5990,24 @@ void he_RunKidnap(AIJOB *ev) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_ENTFUEHRUNG_EVENT_SPIELERVERSUCH_GELUNGEN,
                    TXT_MN_DIEBESGILDE_ENTFUEHRUNG_DIEB, victim->id, victim->id, b);
-        he_MessageBoxQuickjump(master->netId, master->netId, text, 0, 0x5fa,
-                               b->id, cell->objId, 0, "_NACHRICHTEN_HS_71");
+        he_NoticeQuickjump(master->netId, master->netId, text, 0, 0x5fa, b->id, cell->objId, 0,
+                           "_NACHRICHTEN_HS_71");
       }
       if (AICHAR_IS_HUMAN(victim->kind)) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_ENTFUEHRUNG_EVENT_NPCVERSUCH_GELUNGEN);
-        he_ShowNews(victim->netId, victim->netId, text, 0, 0x5fb,
-                    "_NACHRICHTEN_HS_26");
+        he_Notice(victim->netId, victim->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_26");
       }
-      if (victim->kind == AICHAR_PLAYER || victim->kind == AICHAR_COMPUTER) {
+      /* the port's: the original's machine's player (kind 6) is the master's home's: another machine's human victim
+         (kind 7) told no one else there */
+      if (victim == ai_HomePlayer(master) || victim->kind == AICHAR_COMPUTER) {
         for (k = 0; k < 768; k++) {
           if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
               ai_Chars[k].netId != victim->netId &&
               ai_Chars[k].netId != master->netId) {
             txt_Format(text, TXT_MN_DIEBESGILDE_ENTFUEHRUNG_EVENT_ALLE_GELUNGEN,
                        victim->id);
-            he_ShowNews(ai_Chars[k].netId, -1, text, 0, 0x5ec,
-                        "_NACHRICHTEN_HS_73");
+            he_Notice(ai_Chars[k].netId, -1, text, 0, 0x5ec, "_NACHRICHTEN_HS_73");
           }
         }
       }
@@ -6012,14 +6035,13 @@ void he_RunKidnap(AIJOB *ev) {
             text,
             TXT_MN_DIEBESGILDE_ENTFUEHRUNG_EVENT_SPIELERVERSUCH_MISSLUNGEN,
             victim->id, TXT_MN_DIEBESGILDE_ENTFUEHRUNG_DIEB);
-        he_ShowNews(master->netId, master->netId, text, 1, 0x5f0,
-                    "_NACHRICHTEN_HS_72");
+        he_Notice(master->netId, master->netId, text, 1, 0x5f0, "_NACHRICHTEN_HS_72");
       }
       if (AICHAR_IS_HUMAN(victim->kind)) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_ENTFUEHRUNG_EVENT_NPCVERSUCH_MISSLUNGEN,
                    master->id);
-        he_ShowNews(victim->netId, victim->netId, text, 1, 0x5fa, 0);
+        he_Notice(victim->netId, victim->netId, text, 1, 0x5fa, 0);
       }
       for (k = 0; k < 8; k++) {
         if (ev->ids[k] != -1) {
@@ -6321,25 +6343,28 @@ void he_AllocBurglary(AIJOB *ev) {
   gm_AddTime(&ev->end, 0, 0, 1);
 }
 /* 0x561a20, the run handler of the burglary event 0x3f ("Einbruch", AIJOB.burglary*; its alloc handler
-   he_AllocBurglary): the gang is the up to 8 characters of AIJOB.ids (-1: none); the function runs to 0x5628dc with its
-   jump table 0x5628bc. Stage 0 sends the gang (sv_MoveToGroup into the event) to the target building (none: cancelled)
-   and waits 4 minutes; stage 1 waits (4 minutes more) until every member with a model stands at the target's door, then
-   stage 2 in a second. Stage 2 asks the watch (he_DetectAttack, range 5000; the port's: claimed and waited for,
-   he_WatchCatches): a patrol that sees it accuses the event's character (gv_Accuse 0x17, the cm slot kept) and is bound
-   (stage 3); else the gang breaks in (stage 5 in 15 minutes). Stage 3 waits for the accusation, then the patrol's
-   character executes the proof (stage 4, 10 minutes); stage 4 waits (6 minutes) while the patrol is still bound, then
-   the guild's master pays the patrol's character a reward (gm_PlayerFactor of 550 + a random 0 .. 199; the news 0x19ea
-   / 0x19eb), the patrol's start building counts it (field 0x65), every gang member loses 100 + a random 0 .. 99 health
-   and the gang walks back to the guild ("Entdeckt"); the record ends. Stage 5 brings the gang into the guild
-   (gm_SkillPoints 2 each) and rolls the theft: the guild's spy report on the target (object 0xca: reportKnow %, at
-   least 0.1 %) less 0.35 * 1 % of the target's skill 7 against a random number, and only an unprotected target
-   (he_NoProtectionEvent); the accusation 0x17 is made either way. A theft moves the share of the owner's worth
-   (gm_BuildingValues) times 1 .. 1.05 and the guild's skill 1 bonus from the owner to the master, and with a guild
-   store (0x116) each goods of the target's stall (0x2a) but 0x1c1 .. 0x1c7 and 0x2af / 0x2b0, by half a chance, n * 0.1
-   of its amount (at least 1, n the gang's size) is sold into the store and counted at its price; the loot list goes to
-   the master (0x19e6, "_NACHRICHTEN_HS_74") and the owner is told 0x19e8 ("_NACHRICHTEN_HS_27"); a failed one tells the
-   master 0x19e7 ("_NACHRICHTEN_HS_75") and the owner 0x19e9. The spy report moves out of the guild and the record is
-   freed. Stages -2 / -1 send the gang back to the guild and free it */
+   he_AllocBurglary): the gang is the up to 8 characters of AIJOB.ids (-1: none); the function runs to 0x5628dc with
+   its jump table 0x5628bc. Stage 0 sends the gang (sv_MoveToGroup into the event) to the target building (none:
+   cancelled) and waits 4 minutes; stage 1 waits (4 minutes more) until every member with a model stands at the
+   target's door, then stage 2 in a second. Stage 2 asks the watch (he_DetectAttack, range 5000): a patrol that sees
+   it is bound, the event's character accused (gv_Accuse 0x17, the cm slot kept) (stage 3); else the gang breaks in
+   (stage 5 in 15 minutes). Stage 3 waits for the accusation, then the patrol's character executes the proof (stage
+   4, 10 minutes); stage 4 waits (6 minutes) while the patrol is still bound, then the guild's master pays the
+   patrol's character a reward (gm_PlayerFactor of 550 + a random 0 .. 199; the news 0x19ea / 0x19eb), the patrol's
+   start building counts it (field 0x65), every gang member loses 100 + a random 0 .. 99 health and the gang walks
+   back to the guild ("Entdeckt"); the record ends. Stage 5 brings the gang into the guild (gm_SkillPoints 2 each)
+   and rolls the theft: the guild's spy report on the target (object 0xca: reportKnow %, at least 0.1 %) less 0.35 *
+   1 % of the target's skill 7 against a random number, and only an unprotected target (he_NoProtectionEvent); the
+   accusation 0x17 is made either way. A theft moves the share of the owner's worth (gm_BuildingValues) times 1 ..
+   1.05 and the guild's skill 1 bonus from the owner to the master, and with a guild store (0x116) each goods of the
+   target's stall (0x2a) but 0x1c1 .. 0x1c7 and 0x2af / 0x2b0, by half a chance, n * 0.1 of its amount (at least 1, n
+   the gang's size) is sold into the store and counted at its price; the loot list goes to the master (0x19e6,
+   "_NACHRICHTEN_HS_74") and the owner is told 0x19e8 ("_NACHRICHTEN_HS_27"); a failed one tells the master 0x19e7
+   ("_NACHRICHTEN_HS_75") and the owner 0x19e9. The spy report moves out of the guild and the record is freed. Stages
+   -2 / -1 send the gang back to the guild and free it.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, its sends in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read
+   in the run that made it (burglaryCrime); its news are notices */
 void he_RunBurglary(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b, *g, *gb;
@@ -6351,7 +6376,7 @@ void he_RunBurglary(AIJOB *ev) {
   CRIME *cr;
   char text[0x200];
   char line[0x100];
-  int k, ok, amt, skill;
+  int k, ok, amt, skill, slot;
   int n = 0;
   AIOBJ *report = 0;
   float know, sk;
@@ -6391,7 +6416,6 @@ void he_RunBurglary(AIJOB *ev) {
     ev->end = ai_Time_rec;
     gm_AddTime(&ev->end, 0, 0, 1);
     ev->stage = 2;
-    x->burglarySlot = -1; /* the port's: no claim of a watch yet (he_WatchCatches) */
     return;
   case 2:
     b = gm_BuildQuery(1, 1, x->targetBld);
@@ -6403,13 +6427,12 @@ void he_RunBurglary(AIJOB *ev) {
       d.range = 5000.0f;
       d.ev = ev;
       d.found = 0;
-      switch (he_WatchCatches(&d, &x->burglarySlot, &x->burglaryWatch)) {
-      case HE_CAUGHT_WAIT:
-        return;
-      case HE_CAUGHT:
+      if (he_WatchCatchesHere(&d) == HE_CAUGHT) {
         patrol = d.found;
-        x->burglarySlot =
-            gv_Accuse(0x17, 1, ai_Chars[ev->chr].netId, owner->netId, b->id);
+        x->burglaryWatch = patrol->id;
+        slot = gv_Accuse(0x17, 1, ai_Chars[ev->chr].netId, owner->netId, b->id);
+        cr = slot != -1 ? (CRIME *)cm_GetSlotValue(slot) : 0;
+        x->burglaryCrime = cr != 0 ? cr->id : -1;
         x->burglaryGuardBld = patrol->patrolStart;
         ev->stage = 3;
         ev->end = ai_Time_rec;
@@ -6421,18 +6444,14 @@ void he_RunBurglary(AIJOB *ev) {
     gm_AddTime(&ev->end, 0, 0xf, 0);
     return;
   case 3:
-    if (x->burglarySlot != -1 && cm_GetSlotState(x->burglarySlot) == CM_SLOT_PENDING)
-      return;
     b = gm_BuildQuery(1, 1, x->targetBld);
     w = he_FindEvent(1, 1, x->burglaryWatch);
-    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->burglarySlot == -1) {
+    if (b == 0 || w == 0 || w->patrolWait != ev->id || x->burglaryCrime == -1) {
       ev->stage = -1;
       return;
     }
     guard = &ai_Chars[w->chr];
-    cr = (CRIME *)cm_GetSlotValue(x->burglarySlot);
-    if (guard != 0 && cr != 0)
-      cm_SendProofExecuted(cr->id, guard->netId);
+    cm_SendProofExecuted(x->burglaryCrime, guard->netId);
     ev->stage = 4;
     gm_AddTime(&ev->end, 0, 10, 0);
     return;
@@ -6445,7 +6464,9 @@ void he_RunBurglary(AIJOB *ev) {
     else {
       b = gm_BuildQuery(1, 1, x->targetBld);
       if (b != 0) {
-        int reward;
+        /* the port's: the original sent the guard building its reward uninitialised when there was no guard or
+           master (the guild gone); a shared run sends the same everywhere, none */
+        int reward = 0;
 
         g = gm_BuildQuery(1, 1, x->burglaryGuild);
         if (g != 0)
@@ -6455,13 +6476,11 @@ void he_RunBurglary(AIJOB *ev) {
           reward = gm_PlayerFactor(util_Random(200) + 0x226, ai_OwnPlayer);
           txt_Format(text, TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_ENTDECKT, b,
                      reward, guard->id);
-          he_ShowNews(master->netId, master->netId, text, 1, 0x5f0,
-                      "_NACHRICHTEN_HS_76");
+          he_Notice(master->netId, master->netId, text, 1, 0x5f0, "_NACHRICHTEN_HS_76");
           txt_Format(text,
                      TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_ENTDECKT_STADTWACHE, b,
                      reward);
-          he_ShowNews(guard->netId, guard->netId, text, 1, 0x5f0,
-                      "_NACHRICHTEN_HS_77");
+          he_Notice(guard->netId, guard->netId, text, 1, 0x5f0, "_NACHRICHTEN_HS_77");
           cm_SendMoveGoodsUnchecked(guard->netId, master->netId, ai_OwnPlayer,
                                     reward);
         }
@@ -6589,15 +6608,13 @@ void he_RunBurglary(AIJOB *ev) {
                    TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_SPIELERVERSUCH_GELUNGEN,
                    TXT_MN_DIEBESGILDE_ENTFUEHRUNG_DIEB, owner->id, b);
         strcat(text, loot);
-        he_MessageBoxQuickjump(master->netId, master->netId, text, 1, 0x5f0,
-                               b->id, -1, 0, "_NACHRICHTEN_HS_74");
+        he_NoticeQuickjump(master->netId, master->netId, text, 1, 0x5f0, b->id, -1, 0, "_NACHRICHTEN_HS_74");
       }
       if (AICHAR_IS_HUMAN(owner->kind)) {
         txt_Format(text,
                    TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_OPFERVERSUCH_GELUNGEN, b,
                    money);
-        he_MessageBoxQuickjump(owner->netId, owner->netId, text, 0, 0x5f0,
-                               b->id, -1, 0, "_NACHRICHTEN_HS_27");
+        he_NoticeQuickjump(owner->netId, owner->netId, text, 0, 0x5f0, b->id, -1, 0, "_NACHRICHTEN_HS_27");
       }
     } else {
       b = gm_BuildQuery(1, 1, x->targetBld);
@@ -6606,15 +6623,13 @@ void he_RunBurglary(AIJOB *ev) {
           txt_Format(
               text, TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_SPIELERVERSUCH_MISSLUNGEN,
               owner->id, b, TXT_MN_DIEBESGILDE_ENTFUEHRUNG_DIEB);
-          he_MessageBoxQuickjump(master->netId, master->netId, text, 1, 0x5f0,
-                                 b->id, -1, 0, "_NACHRICHTEN_HS_75");
+          he_NoticeQuickjump(master->netId, master->netId, text, 1, 0x5f0, b->id, -1, 0, "_NACHRICHTEN_HS_75");
         }
         if (AICHAR_IS_HUMAN(owner->kind)) {
           txt_Format(text,
                      TXT_MN_DIEBESGILDE_EINBRUCH_EVENT_OPFERVERSUCH_MISSLUNGEN,
                      b);
-          he_MessageBoxQuickjump(owner->netId, owner->netId, text, 1, 0x5f0,
-                                 b->id, -1, 0, 0);
+          he_NoticeQuickjump(owner->netId, owner->netId, text, 1, 0x5f0, b->id, -1, 0, 0);
         }
       }
     }
@@ -6651,7 +6666,9 @@ void he_RunBurglary(AIJOB *ev) {
    stall goods, its skill 7 and the knowledge: n * the mean skill 2 points (at least 42) / 4 by the target's rank,
    + a random -2 .. 1, within 2 .. 100; a player master (kind 6 / 7) without a character of the building with the
    flag 1 (+0x1b4) gets the message box 0x19f8 ("_NACHRICHTEN_HS_78", a quick jump to the main object). The record is
-   freed. Stages -2 / -1 send the spies back and free it */
+   freed. Stages -2 / -1 send the spies back and free it.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draw from the events'
+   stream, its sends (the report too) in place, its news a notice */
 void he_RunBuildingSpying(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b, *g;
@@ -6794,9 +6811,8 @@ void he_RunBuildingSpying(AIJOB *ev) {
                    TXT_MN_DIEBESGILDE_SPIONAGE_EVENT_SPIELERVERSUCH_GELUNGEN,
                    spy->id, owner->id, b);
         obj = gm_BuildingMainObject(g);
-        he_MessageBoxQuickjump(master->netId, master->netId, text, 1, 0x5f0,
-                               x->bldSpyHome, obj->objId, 0,
-                               "_NACHRICHTEN_HS_78");
+        he_NoticeQuickjump(master->netId, master->netId, text, 1, 0x5f0, x->bldSpyHome, obj->objId, 0,
+                           "_NACHRICHTEN_HS_78");
       }
     }
     he_FreeEvent(ev);
@@ -7074,12 +7090,17 @@ void he_AllocDueInOne(AIJOB *ev) {
    out of the start building. Not above it the attack fails (0x114b with the start building's fight role to the
    event's character, 0x1c56 to a player owner; stage 5). Stage 3 waits for the party's slot and keeps its id (stage
    4), stage 4 waits (5 minutes) until the party is over (stage 5 in a second); stages 5 / -2 / -1 send the gang to
-   the start building's main room and free the record */
+   the start building's main room and free the record.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, its sends in place, the party too, whose id it keeps in the run that made it (stage 3 takes it at once);
+   its news are notices. The party's host is the human of the first index still playing (ai_FirstHomePlayer), where
+   the original's was its machine's player: the parties' decisions give a host who is no member's place to the first
+   human member, else to the last member, a computer (cmscene.c cm_CheckMaster) */
 void he_RunAttack(AIJOB *ev) {
   AIBLD *b, *home;
-  AICHAR *c, *owner, *me;
+  AICHAR *c, *owner, *me, *host;
   AIOBJ *o, *room = 0;
-  G28REC party;
+  G28REC party, *made;
   char text[0x800];
   int i, n, k, loot, role;
   float chance = 1.0f, defence;
@@ -7117,14 +7138,16 @@ void he_RunAttack(AIJOB *ev) {
     return;
   case 2:
     b = gm_BuildQuery(1, 1, ev->raidTarget);
-    if (b == 0) {
+    /* the port's: fixes the original's stage 2, which read the start building's objects without a test: an attack
+       whose start building is gone ends, as at stage 0 */
+    home = gm_BuildQuery(1, 1, ev->raidStart);
+    if (b == 0 || home == 0) {
       ev->stage = -1;
       return;
     }
     owner = &ai_Chars[b->owner];
     me = &ai_Chars[ev->chr];
     defence = (float)(gm_BuildingSkill(b, 5, 1) * 0.01 + 1.0);
-    home = gm_BuildQuery(1, 1, ev->raidStart);
     o = gm_Query(home->objList, 1, 0, ob_WEIHPLAKETTE_1);
     for (; o != 0; o = gm_QueryNext())
       if (o->report.bld == b->id)
@@ -7139,7 +7162,7 @@ void he_RunAttack(AIJOB *ev) {
       party.flags = 0xa2;
       party.thing = b->id;
       party.used = 2;
-      party.host = ai_Chars[ai_PlayerId].netId;
+      party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
       party.members[0] = me->netId;
       party.members[1] = owner->netId;
       party.variant = 2;
@@ -7168,7 +7191,9 @@ void he_RunAttack(AIJOB *ev) {
       if (k != 0 && n != 0) {
         party.time = ai_Time_rec;
         gm_AddTime(&party.time, 0, 0x1e, 0);
-        ev->raidSlot = cm_SendNewParty(&party);
+        made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+        ev->raidSlot = -1;
+        ev->raidParty = made != 0 ? made->id : -1;
         ev->end = ai_Time_rec;
         gm_AddTime(&ev->end, 0, 0, 1);
         ev->stage = 3;
@@ -7179,12 +7204,10 @@ void he_RunAttack(AIJOB *ev) {
         if (home != 0)
           cm_SendRoundIncome(home, loot); /* the port's: on every machine (cm.c) */
         txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_OPFER, b, loot);
-        he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0,
-                               b->id, -1, 0, (char *)0);
+        he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
         txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_TAETER,
                    b->owner, b, loot);
-        he_MessageBoxQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f0,
-                               b->id, -1, 0, (char *)0);
+        he_NoticeQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
         ev->end = ai_Time_rec;
         gm_AddTime(&ev->end, 0, 0, 1);
         ev->stage = 5;
@@ -7198,19 +7221,14 @@ void he_RunAttack(AIJOB *ev) {
     role = cm_FightRole(home) + TXT_K_ALLGEMEIN_ORGAS;
     txt_Format(text, TXT_K_B2B_EVENT_ANGREIFER_TARNUNG_NICHT_DURCHSCHAUT, role,
                b->owner, b, role);
-    he_MessageBoxQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f0, b->id,
-                           -1, 0, (char *)0);
+    he_NoticeQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
     if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
       txt_Format(text, TXT_NEV_KAMPF_TARNUNG, b);
-      he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0,
-                             b->id, -1, 0, (char *)0);
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
     }
     ev->stage = 5;
     return;
   case 3:
-    if (cm_GetSlotState(ev->raidSlot) == CM_SLOT_PENDING)
-      return;
-    ev->raidParty = ((G28REC *)cm_GetSlotValue(ev->raidSlot))->id;
     ev->end = ai_Time_rec;
     gm_AddTime(&ev->end, 0, 1, 0);
     ev->stage = 4;

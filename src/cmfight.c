@@ -75,6 +75,7 @@ extern GAPDATA full_data_602568[];
 #include "gfx.h"
 #include "rng.h"
 #include "netsum.h"
+#include "aishared.h" /* ai_InShared */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 #define d3sm_PickK ((int (*)(D3SM *, int, int, int *, int *))d3sm_Pick)  /* 0x45f2b0 (d3_sm.c: char d3sm_Pick(D3SM *, int, int, int *, int *)): @original this unit's callers read an int result (byte-matched cm_UpdatePointer 0x4cf73a: and eax, 0xff after the call) */
@@ -3314,6 +3315,12 @@ AICHAR *cm_CheckFightWinner(G28REC *rec) {
    most 0x9c400) is moved from the loser's record to the winner's (money message 0x4c47e0), then each object of the
    loser's stock (0x4ffe90 list 1) is moved to the winner (0x4c4880, 80 .. 99 % of its count) and its price added; the
    value goes to the winner's record (0x506430, AIFIN.lootTakings) */
+/* the loot's draw: the fight's generator, but in a shared region (an attack of a shared kind's, he_c.c he_RunAttack,
+   which loots without a fight) the region's stream: the fight's generator is its members' machines' alone */
+static unsigned int cm_LootRandom(unsigned int n) {
+  return ai_InShared() ? util_Random((unsigned short)n) : cm_Random(n);
+}
+
 int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
   AIOBJ *oa, *ob, *q;
   AIFIN *fin;
@@ -3324,11 +3331,11 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
   v = gm_GetGoodsValue(t);
   v = v < 0 ? 0 : v;
   v = v < 0x9c400 ? v : 0x9c400;
-  v = (int)(((double)(unsigned int)cm_Random(0x32) * 0.001 + 0.07) * v);
+  v = (int)(((double)(unsigned int)cm_LootRandom(0x32) * 0.001 + 0.07) * v);
   cm_SendMoveGoods(d->netId, t->netId, ai_OwnPlayer, v);
   if (ob != 0 && oa != 0) {
     for (q = gm_Query(ob->list, 1, 5); q != 0; q = gm_QueryNext()) {
-      cnt = (int)(((double)(unsigned int)(cm_Random(0x14) + 0x50) * 0.01) *
+      cnt = (int)(((double)(unsigned int)(cm_LootRandom(0x14) + 0x50) * 0.01) *
                   (double)q->count);
       if (cnt < 1)
         cnt = 1;

@@ -13,10 +13,8 @@
 
 /* he_grave.c he_AllocMasterWork's workers, ids[0..3] */
 #define HE_MASTERWORK_WORKERS 4
-/* the gang of a kidnap, a burglary, a spying, an attack or an ambush (he_c.c): ids[0..7] */
+/* the gang of an ambush (he_c.c he_RunAmbush): ids[0..7] */
 #define HE_GANG_MEMBERS ((int)(sizeof(((AIJOB *)0)->ids) / sizeof(int)))
-/* the pickpockets (he_person.c he_RunGang), one target building each */
-#define HE_PICKPOCKETS ((int)(sizeof(((AIJOB *)0)->gangTargets) / sizeof(int)))
 /* the figures of a patrol of the surroundings (he_person.c he_RunCountryPatrol): ids[0..5] */
 #define HE_COUNTRY_PATROL_FIGURES 6
 #define HE_PATROL_GUARDS ((int)(sizeof(((AIJOB *)0)->patrolGuards) / sizeof(int)))
@@ -72,7 +70,8 @@ int he_IsErrandKind(int kind) {
   case HE_HAUCH_DES_VERFALLS:
   case HE_PAKT_MIT_DEM_TOD:
   /* what the crime masters (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff) look for: the kidnap, the burglary, the spying
-     and the attack; and the pickpockets and the town guard's audit, whose crew's job they read */
+     and the attack; and the pickpockets and the town guard's audit, whose crew's job they read. Shared kinds, as a
+     business's errands */
   case HE_ENTFUEHREN:
   case HE_EINBRUCH:
   case HE_GEB_SPIONAGE:
@@ -88,7 +87,7 @@ int he_IsErrand(const AIJOB *e) {
   return he_IsErrandKind(e->kind) && (e->opts & (HE_OPT_ACTIVE | HE_OPT_PASSIVE)) != 0;
 }
 
-int he_IsBusinessErrand(int kind) { return he_IsErrandKind(kind) && he_KindShared(kind); }
+int he_IsSharedErrand(int kind) { return he_IsErrandKind(kind) && he_KindShared(kind); }
 
 static int he_ErrandSlot(const AIJOB *e) { return (int)(e - he_Evts); }
 
@@ -147,7 +146,7 @@ static int he_ErrandJobsShared(const AIJOB *e) {
 /* the workers on a copy that is freed: a worker's job points to his machine's copy, which every machine frees at the
    same point. A copy keeps workers its handler did not move out by message (he_ErrandMoveOut moves them out in place,
    on the active copy alone, once their business is gone): a dangling job, which another machine's copy could not
-   follow. A business's errand, one record in another slot on each machine, drops them too in a network game */
+   follow. A shared errand, one record in another slot on each machine, drops them too in a network game */
 static void he_ErrandDropWorkers(AIJOB *e) {
   AICHAR *c;
 
@@ -157,7 +156,7 @@ static void he_ErrandDropWorkers(AIJOB *e) {
 }
 
 void he_ErrandLeaveAtFree(AIJOB *e, AICHAR *c) {
-  if (he_ErrandJobsShared(e) || he_IsBusinessErrand(e->kind)) {
+  if (he_ErrandJobsShared(e) || he_IsSharedErrand(e->kind)) {
     c->job = 0;
     c->jobKind = 0;
   } else if (he_HasCopies(e) && (he_IsErrand(e) || !he_IsActive(e)))
@@ -167,7 +166,7 @@ void he_ErrandLeaveAtFree(AIJOB *e, AICHAR *c) {
 }
 
 void he_GroupEmptied(AIJOB *e) {
-  if (he_IsErrand(e)) {
+  if (he_IsErrand(e) || he_IsSharedErrand(e->kind)) {
     he_ErrandEndDue(e);
     return;
   }
@@ -194,17 +193,8 @@ static void he_CrewJoins(AIJOB *e) {
   int i;
 
   switch (e->kind) {
-  case HE_ENTFUEHREN:
-  case HE_EINBRUCH:
-  case HE_GEB_SPIONAGE:
-  case HE_ANGRIFF:
   case HE_UEBERFALL:
     for (i = 0; i < HE_GANG_MEMBERS; i++)
-      if ((c = gm_FindChar(e->ids[i])) != 0)
-        sv_JoinGroupWithKind(c->id, e);
-    break;
-  case HE_TASCHENDIEB:
-    for (i = 0; i < HE_PICKPOCKETS; i++)
       if ((c = gm_FindChar(e->ids[i])) != 0)
         sv_JoinGroupWithKind(c->id, e);
     break;
@@ -220,10 +210,6 @@ static void he_CrewJoins(AIJOB *e) {
     break;
   case HE_SCHUTZGELD:
     if ((c = gm_FindChar(e->protectionCollector)) != 0)
-      sv_JoinGroupWithKind(c->id, e);
-    break;
-  case HE_BETRIEBS_PRUEFUNG:
-    if ((c = gm_FindChar(e->auditInspector)) != 0)
       sv_JoinGroupWithKind(c->id, e);
     break;
   }
@@ -339,9 +325,9 @@ int he_ErrandKeeps(AIJOB *e) {
   if (he_ErrandFreeAll || !he_IsErrand(e) || he_ErrandState[k] == ERRAND_END_ARRIVED ||
       he_ErrandState[k] == ERRAND_DONE) {
     /* a shared event's copies are freed at one point too (their stage posted, or the same run's code), and so is a
-       business's errand, at once by its own run. Single player keeps the original's job on the freed record */
+       shared errand, at once by its own run. Single player keeps the original's job on the freed record */
     if (!he_ErrandFreeAll &&
-        (he_IsErrand(e) || he_ErrandJobsShared(e) || (he_IsBusinessErrand(e->kind) && !GAME_SOLO())))
+        (he_IsErrand(e) || he_ErrandJobsShared(e) || (he_IsSharedErrand(e->kind) && !GAME_SOLO())))
       he_ErrandDropWorkers(e);
     he_ErrandState[k] = ERRAND_RUNNING;
     he_ErrandIssuers[k] = -1;
@@ -362,7 +348,7 @@ int he_ErrandKeeps(AIJOB *e) {
 void he_ErrandEndDue(AIJOB *e) {
   int k = he_ErrandSlot(e);
 
-  if (he_IsBusinessErrand(e->kind)) {
+  if (he_IsSharedErrand(e->kind)) {
     e->end = ai_Time_rec;
     e->stage = HE_STAGE_ENDED;
     return;

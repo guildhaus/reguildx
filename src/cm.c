@@ -4187,7 +4187,8 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
       s->state = CM_SLOT_DONE;
       s->kind = 6;
       s->ref = rec;
-    }
+    } else
+      cm_KeepValue(6, rec); /* made in place (cm_RunHere): the slot's value, as the echo's */
     return 0;
   }
   return -1;

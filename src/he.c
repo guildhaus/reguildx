@@ -1365,11 +1365,22 @@ static void he_ShareLoadedDaily(AIJOB *e) {
   }
 }
 
-/* an older save's business errand (he_errand.h) as the port's: the send slots it kept, which no load keeps, none, a
+/* an older save's shared errand (he_errand.h) as the port's: the send slots it kept, which no load keeps, none, a
    production's done make as sent; a sale's made object, which its slot alone named, none (the sale ends without its
-   effects); a customers spawn's, which its slot alone named, spawned anew */
-static void he_ShareLoadedBusiness(AIJOB *e) {
+   effects); a customers spawn's, which its slot alone named, spawned anew; a burglary's accusation, which its slot
+   alone named, none (it ends as an unreported one); an attack's party, which its slot alone named, none (it ends as
+   after its fight) */
+static void he_ShareLoadedErrand(AIJOB *e) {
   switch (e->kind) {
+  case HE_EINBRUCH:
+    if (e->stage == 3)
+      e->burglaryCrime = -1;
+    break;
+  case HE_ANGRIFF:
+    if (e->stage == 3)
+      e->raidParty = -1;
+    e->raidSlot = -1;
+    break;
   case HE_PRODUKTION:
     if (e->productionSlot >= 0)
       e->productionSlot = HE_PRODUCTION_SENT;
@@ -1411,8 +1422,8 @@ void he_ShareLoadedEvents(void) {
     }
     if ((e->opts & HE_COPY_MARKS) != 0 && HE_KIND_IN(e->kind, he_DailyKinds))
       he_ShareLoadedDaily(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && he_IsBusinessErrand(e->kind))
-      he_ShareLoadedBusiness(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && he_IsSharedErrand(e->kind))
+      he_ShareLoadedErrand(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }
@@ -2790,9 +2801,9 @@ void he_PostEventA6(void) {
   he_MakeTownEvent(HE_STADTWACHE_STREIFE);
 }
 void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
-  /* an errand's alloc runs on its active copy alone, as a one machine's event's (he_errand.h); a business's errand's
+  /* an errand's alloc runs on its active copy alone, as a one machine's event's (he_errand.h); a shared errand's
      room move goes by its messages too, applied in place in the events' region */
-  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsErrand(e) || he_IsBusinessErrand(e->kind))
+  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsErrand(e) || he_IsSharedErrand(e->kind))
     sv_SendToGroup(o, it, c, e);
   else
     sv_MoveToGroup(o, it, c, e);

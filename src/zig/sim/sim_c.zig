@@ -7,6 +7,7 @@ const world = @import("world.zig");
 const boundary = @import("boundary.zig");
 const command = @import("command.zig");
 const arrive = @import("arrive.zig");
+const WatchBind = @import("cmd/watch_bind.zig");
 
 export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
@@ -391,6 +392,26 @@ export fn sim_MoveBuildingMoney(bld: ?*boundary.CBuilding, to: c_int, amount: c_
     const payee = w.inventory(@fromBackingInt(at)) orelse return -1;
     const n = world.Money.fromInt(amount) orelse return -1;
     w.moveMoney(payer, payee, n) catch return -1;
+    return 0;
+}
+
+/// watch_bind's rule for an attack of a shared kind, which every machine runs at one point (docs/lockstep.md, seam C):
+/// the watch bound in place, as the command's arrival binds it. 0: bound, -1: refused, nothing changed.
+export fn sim_BindWatchHere(watch: ?*boundary.CEvent, attack: c_int, attacker: c_int) callconv(.c) c_int {
+    const e: world.Event = .{ .raw = watch orelse return -1 };
+    if (attack < 0) return -1;
+    const f: WatchBind = .{
+        .watch = e.id(),
+        .attack = @fromBackingInt(attack),
+        .attacker = @fromBackingInt(@as(u32, @bitCast(attacker))),
+    };
+    const w = world.World.game();
+    const id: c_int = @backingInt(f.watch);
+    _ = f.bindHere(&w) catch |err| {
+        boundary.trace("pcmd: watch bind here watch %d attack %d refused: %s", id, attack, @errorName(err).ptr);
+        return -1;
+    };
+    boundary.trace("pcmd: watch bind here watch %d attack %d", id, attack);
     return 0;
 }
 

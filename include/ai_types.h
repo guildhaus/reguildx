@@ -1328,7 +1328,8 @@ typedef struct
              0x5461c0; the raiders are ids[]) */
           int raidTarget; /* 0xac, the id of the building raided */
           int raidStart; /* 0xb0, the id of the building the raiders start from and go back to */
-          int raidSlot; /* 0xb4, the cm send slot of the raid's fight party (cm_SendNewParty) */
+          int raidSlot; /* 0xb4, the cm send slot of the raid's fight party (cm_SendNewParty); an attack's
+                           (he_c.c he_RunAttack) none, -1: its party made in place gives raidParty at once */
           int raidParty; /* 0xb8, the id of that party (cm_GetSlotValue of the slot; cm_PartyById) */
         };
         struct
@@ -2270,7 +2271,8 @@ typedef struct
                 the gang is AIJOB.ids */
       char burglaryPadac[4]; /* 0xac: AIJOB.targetBld */
       int burglaryGuild; /* 0xb0, the id of the thieves' guild the gang comes from */
-      int burglarySlot; /* 0xb4, the cm slot of the accusation (gv_Accuse) when the watch saw it, -1: none */
+      int burglaryCrime; /* 0xb4, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
+                            the original kept the accusation's cm slot, the port reads it in the run that sent it */
       int burglaryWatch; /* 0xb8, the id of the patrol event 0x43 that saw it (HEDETECT.found) */
       int burglaryGuardBld; /* 0xbc, that patrol's start building (patrolStart), which counts the reward */
     };

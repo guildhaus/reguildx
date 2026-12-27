@@ -108,6 +108,13 @@ pub const shared_kinds = [_]u8{
     0x1c, // HE_GEB_RENOVIEREN, a building's renovation (he_c.c he_RunRepair)
     0x1e, // HE_GEB_UPGRADEN, a building's upgrade (he_c.c he_RunUpgrade)
     0x28, // HE_ERNTEN, a harvest (he_c.c he_RunHarvest)
+    // the crime masters' errands and the town guard's audit (he_errand.h)
+    0x3c, // HE_ENTFUEHREN, a kidnap (he_c.c he_RunKidnap)
+    0x3f, // HE_EINBRUCH, a burglary (he_c.c he_RunBurglary)
+    0x40, // HE_GEB_SPIONAGE, a building's spying (he_c.c he_RunBuildingSpying)
+    0x49, // HE_ANGRIFF, an attack on a building (he_c.c he_RunAttack)
+    0x61, // HE_TASCHENDIEB, the pickpockets (he_person.c he_RunGang)
+    0x64, // HE_BETRIEBS_PRUEFUNG, the town guard's audit (he_person.c he_RunAudit)
 };
 
 const shared_table: [256]bool = blk: {
@@ -279,8 +286,10 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x59));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x04));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x28));
-        // the kidnap, the message box, a tip, the plague's reaper, a transport
-        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3c));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x3c));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x49));
+        // the ransom, the message box, a tip, the plague's reaper, a transport
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3d));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x78));

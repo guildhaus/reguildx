@@ -51,11 +51,11 @@ test "the C layer's live slot and class" {
     try std.testing.expectEqual(@as(c_int, 0), cm_SharedClass(0x5a));
     try std.testing.expectEqual(@as(c_int, 4), cm_SharedClass(0xff));
     try std.testing.expectEqual(@as(c_int, 0), cm_SharedClassOf(0x1c, 0x80));
-    try std.testing.expectEqual(@as(c_int, 3), cm_SharedClassOf(0x1c, 0x3c));
+    try std.testing.expectEqual(@as(c_int, 3), cm_SharedClassOf(0x1c, 0x3d));
     try std.testing.expectEqual(@as(c_int, 3), cm_SharedClassOf(0x1c, -1));
     try std.testing.expectEqual(@as(c_int, 0), cm_SharedSysClass(0x45));
     try std.testing.expectEqual(@as(c_int, 4), cm_SharedSysClass(0x0e));
     try std.testing.expectEqual(@as(c_int, 1), he_KindShared(0x81));
-    try std.testing.expectEqual(@as(c_int, 0), he_KindShared(0x3c));
+    try std.testing.expectEqual(@as(c_int, 0), he_KindShared(0x3d));
     try std.testing.expectEqual(@as(c_int, 0), he_KindShared(0x180));
 }

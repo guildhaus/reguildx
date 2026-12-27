@@ -986,13 +986,26 @@ void cm_SessionAskAI(CMCUTINFO *r, CMSESSIONREQ *m) {
    original does. All available: the participants of kind 6 / 7 get their invitation (texts 0x11d0 .. 0x11d5 with
    0x11d7, cm_SendPartyNote), 1. Else every participant of kind 6 / 7 but the held one is told why (texts 0x11d8 ..
    0x11df; the port's he_Notice, as the check runs on every machine, cm_DecideParties), the crimes go back to open
-   (cm_SendHandOverCrimes), 0 */
+   (cm_SendHandOverCrimes), 0.
+   The port's: a held participant's kidnap is that a thieves' guild holds him as its hostage (AIBLD.hostage, which the
+   kidnap 0x3c sets, he_c.c he_RunKidnap), where the original looked for his ransom event 0x3d: its copies run at
+   each machine's frames (flag 0x10) and free themselves there, so a shared check does not see them as one state */
+
+/* whether a thieves' guild holds c as its hostage */
+static int cm_IsHostage(const AICHAR *c) {
+  const AIBLD *b;
+  int i;
+
+  for (i = 0, b = ai_lpBuildings; i < AI_MAX_BUILDINGS; i++, b++)
+    if (b->type != 0 && ai_BTypesPtr[b->type].kind == gt_DIEBESGILDE && b->hostage == c->netId)
+      return 1;
+  return 0;
+}
 
 int cm_CheckTrial(G28REC *p) {
   char intro[0x40];
   char msg[0x200];
   AICHAR *c0, *c1, *c2, *c3, *c4, *c5, *held;
-  AIJOB *ev;
   int code;
 
   held = 0;
@@ -1003,11 +1016,8 @@ int cm_CheckTrial(G28REC *p) {
   else if (c0->heldRounds != 0) {
     held = c0;
     code = 7;
-    for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-      if (ev->ownerCh == c0->netId) {
-        code = 6;
-        break;
-      }
+    if (cm_IsHostage(c0))
+      code = 6;
   }
   c1 = gm_FindChar(p->members[1]);
   if (code == 0) {
@@ -1016,11 +1026,8 @@ int cm_CheckTrial(G28REC *p) {
     else if (c0->heldRounds != 0) {
       held = c0;
       code = 7;
-      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ownerCh == c0->netId) {
-          code = 6;
-          break;
-        }
+      if (cm_IsHostage(c0))
+        code = 6;
     }
   }
   c2 = gm_FindChar(p->members[2]);
@@ -1030,11 +1037,8 @@ int cm_CheckTrial(G28REC *p) {
     else if (c2->heldRounds != 0) {
       held = c2;
       code = 7;
-      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ownerCh == c2->netId) {
-          code = 6;
-          break;
-        }
+      if (cm_IsHostage(c2))
+        code = 6;
     }
   }
   c3 = gm_FindChar(p->members[3]);
@@ -1044,11 +1048,8 @@ int cm_CheckTrial(G28REC *p) {
     else if (c3->heldRounds != 0) {
       held = c3;
       code = 7;
-      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ownerCh == c3->netId) {
-          code = 6;
-          break;
-        }
+      if (cm_IsHostage(c3))
+        code = 6;
     }
   }
   c4 = gm_FindChar(p->members[4]);
@@ -1058,11 +1059,8 @@ int cm_CheckTrial(G28REC *p) {
     else if (c4->heldRounds != 0) {
       held = c4;
       code = 7;
-      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ownerCh == c4->netId) {
-          code = 6;
-          break;
-        }
+      if (cm_IsHostage(c4))
+        code = 6;
     }
   }
   c5 = gm_FindChar(p->members[5]);
@@ -1072,11 +1070,8 @@ int cm_CheckTrial(G28REC *p) {
     else if (c5->heldRounds != 0) {
       held = c5;
       code = 7;
-      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ownerCh == c5->netId) {
-          code = 6;
-          break;
-        }
+      if (cm_IsHostage(c5))
+        code = 6;
     }
   }
   if (code == 0) {

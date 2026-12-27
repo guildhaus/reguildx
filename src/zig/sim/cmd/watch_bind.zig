@@ -8,7 +8,9 @@
 //! yet (patrolWait HE_WATCH_FREE), not of the attacker's character (the event's netId) and with a guard, as
 //! he_DetectAttack skips the others. Bound, it is due HE_WATCH_BIND_MINUTES from the arrival, when its run
 //! (he_person.c he_RunPatrol) waits for its guards and frees it again (patrol_step's release). Any player may issue it:
-//! the attack event, flag 1, lives on the attacker's machine only, so no other machine can check it.
+//! the attack event, flag 1, lives on the attacker's machine only, so no other machine can check it. An attack of a
+//! shared kind, which every machine runs at one point, binds by the same rule in place (`bindHere`, sim_c.zig
+//! sim_BindWatchHere).
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -53,6 +55,11 @@ pub const Effect = struct {
 pub const bind_minutes = world.watch_bind_minutes;
 
 pub fn apply(f: WatchBind, w: *const world.World, _: world.Player) ApplyError!Effect {
+    return f.bindHere(w);
+}
+
+/// the rule, whoever asks: the command's arrival, or a shared attack's run in place
+pub fn bindHere(f: WatchBind, w: *const world.World) ApplyError!Effect {
     const e = w.event(f.watch) orelse return error.NoEvent;
     if (!e.isWatch()) return error.NotWatch;
     if (e.character() == f.attacker) return error.OwnWatch;

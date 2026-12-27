@@ -3820,7 +3820,10 @@ void he_StartGang(AIJOB *e) {
    target: of up to 32 random characters (alive, kind below 10, not of title 1 / 2, not the leader) the first
    whose goods are worth the take; it notices the thief when its skill 2 beats the thief's by more than a roll of
    0x7e (the news 0x19f3), else it loses the take (the news 0x19f2); then the member walks to a random building of
-   a random other kind (10 / 5 / 7 / 0x16 / 0xf, kind 10 when there is none) */
+   a random other kind (10 / 5 / 7 / 0x16 / 0xf, kind 10 when there is none).
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, its sends in place, its news notices. The leader's own takings and news went to the original's machine's
+   player (kind 6), the issuer's: here the leader where he is his home's human (aishared.h ai_HomePlayer) */
 
 void he_RunGang(AIJOB *e) {
   AIJOB *g = e;
@@ -3902,15 +3905,13 @@ void he_RunGang(AIJOB *e) {
             if (AICHAR_IS_HUMAN(victim->kind)) {
               txt_Format(text,
                          TXT_MN_DIEBESGILDE_TDIEBSTAHL_EVENT_OPFER_ABWEHR);
-              he_ShowNews(victim->netId, victim->netId, text, 0, 0x5f0,
-                          (char *)0);
+              he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, (char *)0);
             }
           } else {
             cm_SendMoveGoodsUnchecked(-1, victim->netId, ai_OwnPlayer, v);
             if (AICHAR_IS_HUMAN(victim->kind)) {
               txt_Format(text, TXT_MN_DIEBESGILDE_TDIEBSTAHL_EVENT_OPFER, v);
-              he_ShowNews(victim->netId, victim->netId, text, 0, 0x5f0,
-                          "_NACHRICHTEN_HS_19");
+              he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, "_NACHRICHTEN_HS_19");
             }
           }
         }
@@ -3957,15 +3958,14 @@ void he_RunGang(AIJOB *e) {
       amt = (int)((gm_BuildingSkill(s, 1, 1) * 0.01f + 1.0f) * sum);
       cm_SendMoveGoodsUnchecked(leader->netId, -1, ai_OwnPlayer, amt);
       cm_SendRoundIncome(s, amt); /* the port's: on every machine (cm.c) */
-      if (leader->kind == AICHAR_PLAYER) {
+      if (leader == ai_HomePlayer(leader)) {
         fin = gm_PlayerRecord(leader);
         if (fin != 0)
           fin->gangTakings += amt;
         c = gm_FindCharacterByMaster(s);
         if (c == 0 || (c->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0) {
           txt_Format(text, TXT_MN_DIEBESGILDE_TDIEBSTAHL_BEUTE, amt);
-          he_ShowNews(leader->netId, leader->netId, text, 0, 0x5f0,
-                      "");
+          he_Notice(leader->netId, leader->netId, text, 0, 0x5f0, "");
         }
       }
     }
@@ -4240,7 +4240,9 @@ void he_StartAudit(AIJOB *e) {
    (100 - the building's level) * 0.01; when it is at most 0.2 and no cart (gm_Query kind 0x1d) of the building
    is filled below 80%, nobody is fined (the news 0x1a76 to the character, 0x1a78 to the owner); else the owner
    pays the character equipment value * shortfall * 0.07 (the news 0x1a75 / 0x1a77 to players). Stage 2 sends the
-   inspector home and frees the event */
+   inspector home and frees the event.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its sends in place, its news
+   notices */
 void he_RunAudit(AIJOB *e) {
   AIJOB *a = e;
   AIBLD *b;
@@ -4288,13 +4290,11 @@ void he_RunAudit(AIJOB *e) {
     if (!(shortfall > 0.2) && found == 0) {
       txt_Format(text, TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_MB_PRUEFER_NIX,
                  b->owner, b);
-      he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0,
-                  0x5f0, "_NACHRICHTEN_HS_88");
+      he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f0, "_NACHRICHTEN_HS_88");
       txt_Format(text, TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_MB_BESITZER_NIX,
                  e->chr, b);
-      he_MessageBoxQuickjump(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId,
-                             text, 0, 0x5f0, b->id, -1, 0,
-                             "_NACHRICHTEN_HS_86");
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId, text, 0, 0x5f0, b->id, -1, 0,
+                         "_NACHRICHTEN_HS_86");
       e->stage = 2;
       return;
     }
@@ -4304,15 +4304,13 @@ void he_RunAudit(AIJOB *e) {
     if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
       txt_Format(text, TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_MB_PRUEFER, fine,
                  b->owner, b);
-      he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0,
-                  0x5f0, "_NACHRICHTEN_HS_87");
+      he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f0, "_NACHRICHTEN_HS_87");
     }
     if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
       txt_Format(text, TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_MB_BESITZER, e->chr,
                  b, fine);
-      he_MessageBoxQuickjump(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId,
-                             text, 0, 0x5f0, b->id, -1, 0,
-                             "_NACHRICHTEN_HS_86");
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId, text, 0, 0x5f0, b->id, -1, 0,
+                         "_NACHRICHTEN_HS_86");
     }
     e->stage = 2;
     return;

@@ -104,6 +104,9 @@ int pcmd_TownBuyout(struct AIBLD *bld);
    with a guard) to the attack event attack while its patrolWait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
    first claim in the server's order wins, a later one is refused on every machine; the send slot, -1: none */
 int pcmd_BindWatch(struct AIJOB *watch, int attack, int attacker);
+/* pcmd_BindWatch's rule applied in place, for an attack of a shared kind that every machine runs at one point
+   (he_c.c he_WatchCatchesHere): 0 bound, -1 refused */
+int sim_BindWatchHere(struct AIJOB *watch, int attack, int attacker);
 
 /* a watch's post (seam C; he_person.c he_AllocPatrol / he_RunPatrol, issued by its active copy, and the selection's
    sv.c sv_SendSelectedToBuilding) in place of the whole record's cm_SendExSetHE, which could wipe a claim: the parts

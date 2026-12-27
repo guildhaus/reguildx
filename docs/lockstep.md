@@ -325,7 +325,8 @@ How code that every machine runs keeps one machine's side effects to one machine
   are the original's split authority; new code does not use them to decide and send.
 - **C. Event field commands.** Contested event fields change by player commands (`CMSYS_PLAYER_CMD`) with
   compare-and-set: the first in the server's order wins, a later one is refused alike everywhere. `watch_bind`
-  (cmd/watch_bind.zig, he_c.c `he_DetectAttack`) claims a watch for an attack; `patrol_step` (cmd/patrol_step.zig)
+  (cmd/watch_bind.zig, he_c.c `he_DetectAttack`) claims a watch for an attack, and an attack of a shared kind binds
+  by its rule in place (`sim_BindWatchHere`); `patrol_step` (cmd/patrol_step.zig)
   carries a watch's posts field by field; `event_answer` (cmd/event_answer.zig) answers a question (the shared
   events, below).
 
@@ -398,7 +399,7 @@ A kind joins by its line in `shared_kinds` once its handlers read and write only
 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
 (`he_RunConversion`, its turns of faith field deltas in place), the questions (below), the town's simulations, the
 deaths, a human's own events, the town's routines, the town's and the history's events, the town's daily affairs and
-a business's errands (below).
+the shared errands (below).
 
 **The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
 (`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
@@ -609,8 +610,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   minute's start, before `he_RunEvents`: there every machine has the errands' posts of the last minute, and after it
   the active copies' machines have this minute's. Their job orders, hires, promotions, slots, capacity, cart buys'
   events, repairs, trade watches, the renovations and upgrades a human's master buys, the graveyard's raisings, grave
-  care and training and the crime masters' events go from home (a business's errands made at the message's point on
-  every machine, below); where the original read the local player, they read
+  care and training and the crime masters' events go from home (a shared errand made at the message's point on every
+  machine, below); where the original read the local player, they read
   their home's human (`ai_HomePlayer`), and where it tested the owner's kind on the master's machine, a human owner
   (`AICHAR_IS_HUMAN`: his production setting); the room moves (`sv_SendToGroup`), the workers' leaves, free marks and
   lazing, the bank's interest and the money moves of the bank and the long-distance trader apply in place, so `job`
@@ -644,30 +645,39 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 
 ## The errands
 
-**A business's errands** are shared kinds (he_errand.c `he_IsBusinessErrand`): the sale 0x02, the extraction 0x03,
-the production 0x04, the customers 0x06, the deposit searches 0x08 and 0x09, the trade watch 0x0b, the cart repair
+**The shared errands** are shared kinds (he_errand.c `he_IsSharedErrand`). A business's: the sale 0x02, the extraction
+0x03, the production 0x04, the customers 0x06, the deposit searches 0x08 and 0x09, the trade watch 0x0b, the cart repair
 0x10, the storage slots 0x12, the store extension 0x13, the herbs 0x14, the animals 0x15, the renovation 0x1c, the
-building upgrade 0x1e and the harvest 0x28. One record on every machine, run in the events' region; no posts, no
-`he_ErrandState`. Their sends apply in place (the goods, the hire's spawn, the plant), and a run reads a send's value
-in the run that made it: the production keeps what its make did (he.h `HE_PRODUCTION_SENT`), the sale the object it
-made (`saleMade`), the customers event the spawned customer; the trade watch, the harvest and the production wait on
-no slot. The trade watch's messages 0xf (the transport 0x0f, an active copy's event of the character's machine) go
-from the character's home and arrive before the next minute: the watch reads the transports (`transportCart`,
-`transportGoal`), which every copy sets from its message, at the next run. The room moves go by message in place
-(he.c `he_MoveToGroup`, `sv_SendToGroup`), the leaves by 0x47 in place (`he_ErrandMoveOut`); a worker leaving the
-last job of the herbs or the animals ends it in place (`he_ErrandEndDue`). An ended record is freed at once
-(`he_FreeEvent`); in a network game its workers leave it then (`he_ErrandKeeps`, `he_ErrandLeaveAtFree`), single
-player keeps the original's job on the freed record. Their news are notices (`he_Notice`, `he_NoticeQuickjump`), the
-sale's scene refreshed in place (cm.c `cm_ShowBuildingScene`), and the local player the original's machine read is
-the home's human (`ai_HomePlayer`). An older save's record (with copy marks) loses its slots (he.c
-`he_ShareLoadedBusiness`): a sale at its stage 2 ends without its effects, a customers spawn at its stage 2 spawns
-anew.
+building upgrade 0x1e and the harvest 0x28. The crime masters' and the town guard's: the kidnap 0x3c, the burglary 0x3f,
+the building spying 0x40, the attack 0x49, the pickpockets 0x61 and the audit 0x64. One record on every machine, run in
+the events' region; no posts, no `he_ErrandState`. Their sends apply in place (the goods, the hire's spawn, the plant),
+and a run reads a send's value in the run that made it: the production keeps what its make did (he.h
+`HE_PRODUCTION_SENT`), the sale the object it made (`saleMade`), the customers event the spawned customer; the trade
+watch, the harvest and the production wait on no slot. The trade watch's messages 0xf (the transport 0x0f, an active
+copy's event of the character's machine) go from the character's home and arrive before the next minute: the watch reads
+the transports (`transportCart`, `transportGoal`), which every copy sets from its message, at the next run. A burglary
+the watch sees binds the watch in place by `watch_bind`'s rule (he_c.c `he_WatchCatchesHere`, pcmd.h
+`sim_BindWatchHere`): the guards it reads are the ones in the town, whose bodies every machine has alike, and the claims
+in flight, one machine's own, are not read; it keeps the accusation's crime (`burglaryCrime`, cm.c `cm_ExAddStraftat`'s
+kept value). An attack keeps its fight party's id in the run that made it; its host is the human of the first index
+still playing (`ai_FirstHomePlayer`), and a loot without a fight draws from the region's stream (cmfight.c
+`cm_LootStock`). The kidnap's ransom 0x3d, a one-machine kind of active and passive copies run each frame, goes from the
+master's home (cm.c `cm_SendEventFromHome`); a trial's held participant is one a thieves' guild holds as its hostage
+(`AIBLD.hostage`, cmscene.c `cm_IsHostage`), not one his ransom's copy names. The room moves go by message in place
+(he.c `he_MoveToGroup`, `sv_SendToGroup`), the leaves by 0x47 in place (`he_ErrandMoveOut`); a worker leaving the last
+job of the herbs or the animals ends it in place (`he_ErrandEndDue`). An ended record is freed at once (`he_FreeEvent`);
+in a network game its workers leave it then (`he_ErrandKeeps`, `he_ErrandLeaveAtFree`), single player keeps the
+original's job on the freed record. Their news are notices (`he_Notice`, `he_NoticeQuickjump`), the sale's scene
+refreshed in place (cm.c `cm_ShowBuildingScene`), and the local player the original's machine read is the home's human
+(`ai_HomePlayer`): the pickpockets' leader takes his own takings where he is his home's human, the kidnap tells the town
+of a victim who is the master's home's human or a computer. An older save's record (with copy marks) loses its slots
+(he.c `he_ShareLoadedErrand`): a sale at its stage 2 ends without its effects, a customers spawn at its stage 2 spawns
+anew, a burglary at its stage 3 ends as an unreported one, an attack at its stage 3 as after its fight.
 
-The other work orders (include/he_errand.h, src/he_errand.c; the kinds in `he_IsErrandKind` that are not shared:
-the master's production, grave care, training, the master exam, the graveyard owner's decay and plunder, and the crime
-masters' kidnap, burglary, building spying, attack, pickpockets and the town guard's audit) are made on every machine, a
-human's as a computer's: cm.c `cm_MakeLongMessageEvent` turns flag 1 into 2. The sender's copy is active, the
-others passive. Single player keeps flag 1.
+The other work orders (include/he_errand.h, src/he_errand.c; the kinds in `he_IsErrandKind` that are not shared: the
+master's production, grave care, training, the master exam and the graveyard owner's decay and plunder) are made on
+every machine, a human's as a computer's: cm.c `cm_MakeLongMessageEvent` turns flag 1 into 2. The sender's copy is
+active, the others passive. Single player keeps flag 1.
 
 - The active copy runs the handlers. `he_PostErrands` (after the minute's steps) posts every active copy whose
   clocks, stage or tail changed, so the posts arrive before the next minute's hash.
@@ -699,8 +709,8 @@ others passive. Single player keeps flag 1.
   message's point by the active copy's post).
 - Where the original freed a job with its workers still on it (a training, a kidnap or an audit cancelled or without
   its building, a protection money without its victim), they leave it there in every game: an errand's by
-  `he_ErrandMoveOut` (`he_ErrandFreeMember`), a shared event's, which every copy frees, in place
-  (`he_ErrandFreeCrew`).
+  `he_ErrandMoveOut` (`he_ErrandFreeMember`; a shared errand's in place), a shared event's, which every copy frees, in
+  place (`he_ErrandFreeCrew`).
 - A character left on a record that is freed (a one-machine event's worker, as the beating 0x1a's thugs) keeps a
   job that stays a freed record in a network game (he.c `he_DetachFreedJob`), not the slot: the next record made there
   differs between the machines, and his next move would leave it (sv.c `sv_MoveMember`), ending or recounting a shared
