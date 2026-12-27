@@ -519,9 +519,10 @@ unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
 /* the port's: ch's place in this machine's order of creation (ties ch_Order's names) */
 unsigned int ch_Birth(const CHARACTER *ch);
 /* the port's DRAWLOG= (netrec.h): the first n of the town's shown walkers in the step's order into buf, their first
-   n carts and the first n animals, each " <kind>:<name>#<birth> <tick x y z> <drawn x y z>" (kind w a walker, c its
-   cart, a an animal; the tick's place, offsets included, and the place the last drawing drew, d3_DrawnPoint); the
-   length written */
+   n carts and the first n animals, those the last drawing put on the screen first, each
+   " <kind>:<name>#<birth> <tick x y z> <drawn x y z>" (kind w a walker, c its cart, a an animal; the tick's place,
+   offsets included, and the place the last drawing drew, d3_DrawnPoint) and " s <x y z>" while a shadow of it is
+   shown (d3_DrawnShadow); the length written */
 int ch_DrawLog(char *buf, int size, int n);
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist); /* 0x405260 */
 int ch_Update(void);                                         /* 0x405310 */

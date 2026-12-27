@@ -6607,7 +6607,7 @@ void sv_UpdateBand(void) {
     obj = c->scene->obj;
     if (obj->info == 0)
       continue;
-    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+    d3_DrawnMatrix(obj, d3_pCamera); /* the port's: the band takes the bodies where they are drawn */
     v = obj->info->mesh->GetBox(obj, obj->info, &obj->material->cameraMatrix);
     if (v == 0)
       continue;
@@ -6720,7 +6720,7 @@ void sv_UpdateBandLed(void) {
     obj = c->scene->obj;
     if (obj->info == 0)
       continue;
-    d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+    d3_DrawnMatrix(obj, d3_pCamera); /* the port's: the band takes the bodies where they are drawn */
     v = obj->info->mesh->GetBox(obj, obj->info, &obj->material->cameraMatrix);
     if (v == 0)
       continue;

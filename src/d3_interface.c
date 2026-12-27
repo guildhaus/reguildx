@@ -922,7 +922,7 @@ char d3if_ScreenBox(D3OBJECT *obj, D3RECT *r) {
     }
     if (obj->material && !(obj->material->flags & 0x40) && (info = obj->info) &&
         info->mesh) {
-      d3_UpdateWorldMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 0);
+      d3_DrawnMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera); /* the port's: where it is drawn */
       b = info->mesh->GetBox(obj, info, &obj->material->cameraMatrix);
       r->top = 0x10000;
       r->left = 0x10000;
@@ -1316,7 +1316,7 @@ char d3_CornerCB(D3OBJECT *obj, D3CORNERCTX *c) {
       ident._12 = ident._13 = ident._14 = ident._21 = ident._23 = ident._24 = ident._31 = ident._32 = ident._34 =
           ident._41 = ident._42 = ident._43 = 0.0f;
       ident._11 = ident._22 = ident._33 = ident._44 = 1.0f;
-      d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+      d3_DrawnMatrix(obj, d3_pCamera); /* the port's: where it is drawn */
       pts = mem_Alloc(m->nverts * 2 * sizeof(D3VECTOR), "!d3:TransformedPoints");
       if (obj->info->active && (m->tlflags & 2)) {
         verts = mem_Alloc(m->nverts * sizeof(D3ANIMVERT), "!d3int:GetTextureBBoxVertices");

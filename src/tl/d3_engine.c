@@ -508,6 +508,8 @@ static int d3_DrawTransform(D3OBJECT *obj, int changed) {
     return 0;
   if (m->drawFrame && !drawn) /* the last drawing's blend: the tick's again */
     obj->D3OF_CAMCURRENT_B &= ~D3OF_CAMCURRENT;
+  if (drawn || m->drawFrame) /* its shadows follow (d3s.c, d3_DrawnWorld) */
+    d3s_ResetShadows(obj);
   d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
   if (drawn)
     d3_CameraMatrixOf(obj, d3_pCamera, &m->drawWorld);
@@ -515,11 +517,55 @@ static int d3_DrawTransform(D3OBJECT *obj, int changed) {
   return 1;
 }
 
+static int d3_DrawnNow(D3OBJECT *obj) {
+  return obj->material && obj->material->drawFrame && obj->material->drawFrame == d3draw_Frames();
+}
+
 void d3_DrawnPoint(D3OBJECT *obj, D3VECTOR *out) {
-  if (obj->material && obj->material->drawFrame && obj->material->drawFrame == d3draw_Frames())
+  if (d3_DrawnNow(obj))
     *out = obj->material->drawPoint;
   else
     d3_PointToWorld(obj, &obj->pos, out);
+}
+
+D3MATRIX *d3_DrawnWorld(D3OBJECT *obj) {
+  return d3_DrawnNow(obj) ? &obj->material->drawWorld : &obj->material->worldMatrix;
+}
+
+void d3_DrawnMatrix(D3OBJECT *obj, D3OBJECT *camera) {
+  d3_UpdateWorldMatrix(obj, camera, 0);
+  if (d3_DrawnNow(obj))
+    d3_CameraMatrixOf(obj, camera, &obj->material->drawWorld);
+}
+
+void d3_ShadowTaken(D3OBJECT *obj, const D3MATRIX *world, const D3VECTOR *place) {
+  D3MESH *m = obj->material;
+
+  if (world)
+    m->shadowWorld = *world;
+  else
+    m->shadowAt = *place;
+  m->shadowFrame = d3draw_Frames();
+  m->shadowSimple = world == 0;
+}
+
+int d3_DrawnShadow(D3OBJECT *obj, D3VECTOR *out) {
+  D3MESH *m = obj->material;
+  D3MATRIX *w;
+
+  if (!m || !m->shadowFrame || !(obj->D3OF_SHADOWVISIBLE_B & D3OF_SHADOWVISIBLE))
+    return 0;
+  if (m->shadowSimple) {
+    *out = m->shadowAt;
+    return 1;
+  }
+  /* the matrix's place, as far from its translation as the drawn place is from the drawn matrix's */
+  w = d3_DrawnWorld(obj);
+  d3_DrawnPoint(obj, out);
+  out->x += m->shadowWorld._41 - w->_41;
+  out->y += m->shadowWorld._42 - w->_42;
+  out->z += m->shadowWorld._43 - w->_43;
+  return 1;
 }
 
 char d3_DrawObjectCB(D3OBJECT *obj) {
@@ -1336,6 +1382,7 @@ void d3_AddObjectDrawData(D3OBJECT *obj) {
     obj->material->frameStamp = -1;
     obj->material->flags |= 0x40;
     obj->material->drawFrame = 0; /* the port's */
+    obj->material->shadowFrame = 0;
   }
 }
 /* 0x43d0e0, unlinks obj from its siblings and parent. */
@@ -1513,7 +1560,7 @@ char d3_GetBounds(D3OBJECT *obj, D3OBJECT *camera, D3VECTOR *center,
     } else {
       info = obj->info;
       if (info && info->mesh) {
-        d3_UpdateWorldMatrix(obj, camera, 0);
+        d3_DrawnMatrix(obj, camera); /* the port's: picked where it is drawn */
         box = info->mesh->GetBox(obj, info, &obj->material->cameraMatrix);
         if (box) {
           c.x = box->x;

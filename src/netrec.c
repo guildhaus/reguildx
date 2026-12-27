@@ -1250,7 +1250,7 @@ void netrec_Pump(void) {
 
 /* ---- the port's DRAWLOG= (netrec.h) --------------------------------------------------------------------------- */
 
-#define NR_DRAWLOG_WALKER 112 /* an object's part of a line, at most: its kind, name, birth and six coordinates */
+#define NR_DRAWLOG_WALKER 160 /* an object's part of a line, at most: its kind, name, birth and nine coordinates */
 
 int netrec_DrawLog;
 static FILE *nr_DrawFile;
@@ -1273,7 +1273,8 @@ void netrec_DrawFrame(void) {
     setvbuf(nr_DrawFile, 0, _IOFBF, 1 << 16);
     netsum_Trace("netrec: draws its frames' walkers to %s", name);
   }
-  n = sprintf(line, "%llu %u %g %u", (unsigned long long)SDL_GetTicks(), tb_SimSteps, (double)tb_Alpha, d3_RenderUs);
+  n = sprintf(line, "%llu %u %g %u", (unsigned long long)(SDL_GetTicksNS() / 1000), tb_SimSteps, (double)tb_Alpha,
+              d3_RenderUs);
   n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
   line[n++] = '\n';
   fwrite(line, 1, (size_t)n, nr_DrawFile);

@@ -111,12 +111,12 @@ int netrec_Blends(void);
 /* the port's: the timer's counts not yet taken, tb_Pending and the paced carry */
 int netrec_Owed(void);
 /* The port's DRAWLOG=<n>, a test's: each frame inside the turns that draws the town (sv_RunFrame) writes a line to
-   drawlog-<process id>.log in the working directory: the wall ms, the simulation steps so far (tb_SimSteps), the
-   share of the way to the next tick that the frame draws (tb_Alpha, 1: the last tick's state), the 3D drawing's
-   wall time in microseconds (d3_RenderUs) and the first n of the town's shown walkers in the step's order, their
-   first n carts and the first n animals, each with its tick's place and its drawn one (ch_DrawLog), n at most
-   NR_DRAWLOG_MAX. tools/netsim.zig checks how smooth the drawn movement is (tools/drawlog_check.zig). Off, the
-   frame tests netrec_DrawLog alone */
+   drawlog-<process id>.log in the working directory: the wall time in microseconds, the simulation steps so far
+   (tb_SimSteps), the share of the way to the next tick that the frame draws (tb_Alpha, 1: the last tick's state),
+   the 3D drawing's wall time in microseconds (d3_RenderUs) and the first n of the town's shown walkers in the step's
+   order, their first n carts and the first n animals, those on the screen first, each with its tick's place, its
+   drawn one and its shadow's (ch_DrawLog), n at most NR_DRAWLOG_MAX. tools/netsim.zig checks how smooth the drawn
+   movement is (tools/drawlog_check.zig). Off, the frame tests netrec_DrawLog alone */
 #define NR_DRAWLOG_MAX 64
 extern int netrec_DrawLog;
 void netrec_DrawFrame(void);

@@ -1693,46 +1693,58 @@ static void ch_SortOrder(void) {
 }
 
 /* one object's part of a DRAWLOG line: its kind (w a walker's body, c its cart, a an animal), its character's name
-   and birth, its tick's place and the place the last drawing drew it at */
+   and birth, its tick's place, the place the last drawing drew it at and, while a shadow of it is shown, the place
+   that shadow was projected for */
 static int ch_DrawLogObject(char *buf, int size, char kind, const CHARACTER *ch, D3OBJECT *obj) {
-  D3VECTOR drawn;
+  D3VECTOR drawn, shadow;
+  int n;
 
   d3_DrawnPoint(obj, &drawn);
-  return snprintf(buf, (size_t)size, " %c:%s#%u %.3f %.3f %.3f %.3f %.3f %.3f", kind, ch->obj->name, ch_Birth(ch),
-                  obj->pos.x + obj->posOffset.x, obj->pos.y + obj->posOffset.y, obj->pos.z + obj->posOffset.z,
-                  drawn.x, drawn.y, drawn.z);
+  n = snprintf(buf, (size_t)size, " %c:%s#%u %.3f %.3f %.3f %.3f %.3f %.3f", kind, ch->obj->name, ch_Birth(ch),
+               obj->pos.x + obj->posOffset.x, obj->pos.y + obj->posOffset.y, obj->pos.z + obj->posOffset.z, drawn.x,
+               drawn.y, drawn.z);
+  if (n < size && d3_DrawnShadow(obj, &shadow))
+    n += snprintf(buf + n, (size_t)(size - n), " s %.3f %.3f %.3f", shadow.x, shadow.y, shadow.z);
+  return n;
 }
+
+/* whether the last drawing culled obj */
+static int ch_Culled(const D3OBJECT *obj) { return obj->material == 0 || (obj->material->flags & 0x40) != 0; }
 
 int ch_DrawLog(char *buf, int size, int n) {
   /* an order of its own: ch_Order is the step's, which the neighbour searches between two steps read too */
   static int order[CH_MAX];
-  int i, k, len = 0, count = 0, walkers = n, carts = n, animals = n;
+  int i, k, pass, len = 0, count = 0, walkers = n, carts = n, animals = n;
   const CHARACTER *ch;
+  D3OBJECT *cart;
 
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i])
       order[count++] = i;
   qsort(order, count, sizeof(order[0]), ch_OrderCmp);
-  for (k = 0; k < count && len < size; k++) {
-    ch = ch_List[order[k]];
-    if (ch->obj == 0 || !ch_InTown(ch) || ch->flags.hidden)
-      continue;
-    if (anm_Index(ch) >= 0) {
-      if (animals > 0) {
-        len += ch_DrawLogObject(buf + len, size - len, 'a', ch, ch->obj);
-        animals--;
+  /* those on the screen first, whose drawing and shadows are seen */
+  for (pass = 0; pass < 2; pass++)
+    for (k = 0; k < count && len < size; k++) {
+      ch = ch_List[order[k]];
+      if (ch->obj == 0 || !ch_InTown(ch) || ch->flags.hidden)
+        continue;
+      if (anm_Index(ch) >= 0) {
+        if (animals > 0 && ch_Culled(ch->obj) == pass) {
+          len += ch_DrawLogObject(buf + len, size - len, 'a', ch, ch->obj);
+          animals--;
+        }
+        continue;
       }
-      continue;
+      if (walkers > 0 && ch_Culled(ch->obj) == pass) {
+        len += ch_DrawLogObject(buf + len, size - len, 'w', ch, ch->obj);
+        walkers--;
+      }
+      cart = ch->transport ? ch->transport->obj : 0;
+      if (cart && carts > 0 && ch_Culled(cart) == pass && len < size) {
+        len += ch_DrawLogObject(buf + len, size - len, 'c', ch, cart);
+        carts--;
+      }
     }
-    if (walkers > 0) {
-      len += ch_DrawLogObject(buf + len, size - len, 'w', ch, ch->obj);
-      walkers--;
-    }
-    if (ch->transport && ch->transport->obj && carts > 0 && len < size) {
-      len += ch_DrawLogObject(buf + len, size - len, 'c', ch, ch->transport->obj);
-      carts--;
-    }
-  }
   return len < size ? len : size - 1;
 }
 

@@ -608,7 +608,7 @@ void d3s_UpdateObjectAt(D3OBJECT *obj) {
     d3_PointToWorld(light, &light->pos, &lpos.v);
     d3_DirToWorld(light, &d3_ZAxis.v, &ldir.v);
     y = d3s_GetGround(obj, info, light);
-    verts = info->mesh->GetBox(obj, info, &obj->material->worldMatrix);
+    verts = info->mesh->GetBox(obj, info, d3_DrawnWorld(obj)); /* the port's: where the drawing put it */
     for (k = 8, box = verts; k; k--, box++) {
       if (light->objectFlags & D3OF_KEEPDIR) {
         f = -((box->y - y) / ldir.y);
@@ -652,7 +652,7 @@ float d3s_GetGround(D3OBJECT *obj, D3SURF *info, D3OBJECT *light) {
 
   y = 0.0f;
   found = 0;
-  d3_PointToWorld(obj, &obj->pos, &pos.v);
+  d3_DrawnPoint(obj, &pos.v); /* the port's: where the drawing put it */
   if (obj->parent) {
     p = obj->parent;
     while (p) {
@@ -675,7 +675,7 @@ float d3s_GetGround(D3OBJECT *obj, D3SURF *info, D3OBJECT *light) {
     if (obj->objectFlags & 0x10) /* tl:0x44c9c6: the exe's fake-shadow test on bit 0x10, the bit d3_ClipObject
                                     reads as mirrored (include/d3.h); its name here is open */
       return pos.y - info->mesh->radius + obj->material->groundOffset;
-    box = info->mesh->GetBox(obj, info, &obj->material->worldMatrix);
+    box = info->mesh->GetBox(obj, info, d3_DrawnWorld(obj));
     y = 1e10f;
     for (i = 8; i; i--, box++)
       y = min(y, box->y);
@@ -758,7 +758,7 @@ char d3s_Update(D3OBJECT *obj, D3OBJECT *light, D3FLMAP *t, float y) {
     d3_DirToWorld(light, &d3_ZAxis.v, &ldir.v);
   } else {
     eps = 1.0f;
-    d3_PointToWorld(obj, &obj->pos, &opos.v);
+    d3_DrawnPoint(obj, &opos.v);
     ldir.x = opos.x - lpos.x;
     ldir.y = opos.y - lpos.y;
     ldir.z = opos.z - lpos.z;
@@ -1179,14 +1179,16 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t, D3VECTOR
   x0 = z0 = 1e10f;
   x1 = z1 = -1e10f;
   if (slot->simple) {
-    d3_PointToWorld(obj, &obj->pos, &pos.v);
+    d3_DrawnPoint(obj, &pos.v); /* the port's: where the drawing put it */
+    d3_ShadowTaken(obj, 0, &pos.v);
     y += 5.0f;
     x0 = pos.x - 16.0f;
     x1 = pos.x + 16.0f;
     z0 = pos.z - 16.0f;
     z1 = pos.z + 16.0f;
   } else {
-    v = info->mesh->GetBox(obj, info, &obj->material->worldMatrix);
+    d3_ShadowTaken(obj, d3_DrawnWorld(obj), 0);
+    v = info->mesh->GetBox(obj, info, &obj->material->shadowWorld);
     for (m = 8; m; m--, v++) {
       if (light->objectFlags & D3OF_KEEPDIR) {
         f = -((v->y - y) / ldir->y);
@@ -1308,7 +1310,7 @@ void d3s_Project(D3OBJECT *obj, D3SURF *info, D3SURF *mesh, D3FLMAP *t, D3VECTOR
       lv.w = 1.0f;
     }
     D3DXMatrixShadow(&ms, &lv, &plane);
-    D3DXMatrixMultiply(&ms, (D3DXMATRIX *)&obj->material->worldMatrix, &ms);
+    D3DXMatrixMultiply(&ms, (D3DXMATRIX *)&obj->material->shadowWorld, &ms);
     D3DXMatrixTranslation(&mt, 0, -y - 1.0f, 0);
     D3DXMatrixMultiply(&ms, &ms, &mt);
     D3DXMatrixRotationX(&mt, -1.57079637f);

@@ -375,6 +375,16 @@ extern int d3_Interpolate;
 /* the port's: where the last drawing drew obj's place (pos + posOffset through the parents), the drawn place when it
    was blended (D3MESH.drawPoint), else its tick's */
 void d3_DrawnPoint(D3OBJECT *obj, D3VECTOR *out);
+/* the port's: the world matrix the last drawing drew obj with: D3MESH.drawWorld when it was blended, else worldMatrix.
+   Its shadows take it (d3s.c) */
+D3MATRIX *d3_DrawnWorld(D3OBJECT *obj);
+/* the port's: d3_UpdateWorldMatrix, but cameraMatrix as the last drawing drew obj, for the screen's readers (picking,
+   screen boxes, the band); this machine's only, a pick becomes a player command */
+void d3_DrawnMatrix(D3OBJECT *obj, D3OBJECT *camera);
+/* the port's: a shadow of obj is projected now (d3s_Project) from the world matrix world, or a simple one from place;
+   d3_DrawnShadow gives the place its last one was projected for (DRAWLOG), 0 when no shadow of obj is shown */
+void d3_ShadowTaken(D3OBJECT *obj, const D3MATRIX *world, const D3VECTOR *place);
+int d3_DrawnShadow(D3OBJECT *obj, D3VECTOR *out);
 /* the port's: the wall time of the last d3_Render in microseconds (DRAWLOG, netrec.h) */
 extern unsigned int d3_RenderUs;
 
@@ -1066,6 +1076,12 @@ typedef struct
   D3MATRIX drawWorld;
   D3VECTOR drawPoint; /* the drawn place: pos + posOffset through the parents' drawn transforms */
   unsigned int drawFrame;
+  /* the port's: what its last shadow was projected from (d3s_Project, d3_ShadowTaken): a simple shadow's place, else
+     the world matrix */
+  D3MATRIX shadowWorld;
+  D3VECTOR shadowAt;
+  unsigned int shadowFrame; /* the drawing that did, 0: none */
+  unsigned char shadowSimple;
 } D3MESH;
 
 typedef struct D3ANIMKEY { /* 0x58 bytes */

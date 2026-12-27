@@ -1,7 +1,8 @@
 //! The netsim's check of how smoothly a game draws its moving objects (tools/netsim.zig): a game started with
 //! DRAWLOG=<n> writes drawlog-<pid>.log (include/netrec.h), a line per frame that draws the town:
-//! `<wall ms> <steps> <alpha> <render us>` and, per object, ` <kind>:<name>#<birth> <tick x y z> <drawn x y z>`,
-//! kind w a walker's body, c its cart, a an animal.
+//! `<wall us> <steps> <alpha> <render us>` and, per object, ` <kind>:<name>#<birth> <tick x y z> <drawn x y z>`,
+//! kind w a walker's body, c its cart, a an animal, and ` s <x y z>` while a shadow of it is shown: the place that
+//! shadow was projected for, which must be the drawn one.
 //!
 //! An object moves at a frame when its tick place at the frame's step differs from the one at the step before,
 //! known when a frame of that step logged it (a frame that ran more than one step since the last has none, and is
@@ -10,9 +11,10 @@
 //! - that the drawn place never goes back along its way: within a step, its share of the step's tick move never
 //!   falls (from one step to the next the way goes on, also where it turns);
 //! - that it lies on the segment from the step before's tick place to the step's;
-//! - the coefficient of variation of the drawn progress per frame (zeros included), per object: the progress is the
-//!   step plus the drawn place's share of the step's tick move, so even drawing gives 0 whatever the object's speed,
-//!   drawing at the ticks about 1.
+//! - the coefficient of variation of the drawn progress' rate from frame to frame (zeros included), per object: the
+//!   progress is the step plus the drawn place's share of the step's tick move, its rate that per wall time, so
+//!   drawing that keeps up with the wall clock gives 0 whatever the object's speed and the frames' timing, drawing
+//!   at the ticks about 1 at two frames a tick.
 //! A jump (a step's move along the ground longer than `snap_distance`, or a tick place that changes without a step: a
 //! body placed by a message) is no movement: its frame must draw the tick place exactly. A line the game did not end
 //! (its log cut off at the end of the run) is left out.
@@ -60,6 +62,9 @@ pub const KindReport = struct {
     off_segment: usize = 0,
     jumps: usize = 0,
     jump_misses: usize = 0,
+    /// the frames that show the object's shadow, and those whose shadow is not at the drawn place
+    shadows: usize = 0,
+    shadow_misses: usize = 0,
     /// the longest step's tick move drawn as a movement, and the shortest jump
     longest_move: f32 = 0,
     shortest_jump: f32 = 0,
@@ -70,14 +75,14 @@ pub const KindReport = struct {
     cv_max: f64 = 0,
 
     fn failed(r: KindReport) bool {
-        return r.backwards > 0 or r.off_segment > 0 or r.jump_misses > 0;
+        return r.backwards > 0 or r.off_segment > 0 or r.jump_misses > 0 or r.shadow_misses > 0;
     }
 };
 
 pub const Report = struct {
     frames: usize = 0,
-    /// wall ms from the first frame to the last
-    span_ms: u64 = 0,
+    /// wall µs from the first frame to the last
+    span_us: u64 = 0,
     /// frames by the steps run since the frame before: none, one, more
     no_step: usize = 0,
     one_step: usize = 0,
@@ -100,9 +105,11 @@ const Object = struct {
     before: ?Vec,
     drawn: Vec,
     frame: usize,
-    /// the drawn place's share of the step's tick move at the last judged frame, and that frame's step: the progress
+    /// the drawn place's share of the step's tick move at the last judged frame, that frame's step (the progress) and
+    /// its wall time
     share: f32 = 0,
     share_serial: ?u32 = null,
+    share_us: u64 = 0,
     n: usize = 0,
     sum: f64 = 0,
     sum_sq: f64 = 0,
@@ -148,22 +155,22 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
     var r: Report = .{};
     var objects: std.StringHashMapUnmanaged(Object) = .empty;
     defer objects.deinit(gpa);
-    var first_ms: ?u64 = null;
+    var first_us: ?u64 = null;
     var last_serial: ?u32 = null;
     var render_sum: f64 = 0;
     const ended = if (std.mem.lastIndexOfScalar(u8, text, '\n')) |i| text[0 .. i + 1] else "";
     var lines = std.mem.splitScalar(u8, ended, '\n');
     while (lines.next()) |raw| {
         var it = std.mem.tokenizeScalar(u8, std.mem.trimEnd(u8, raw, "\r"), ' ');
-        const ms = std.fmt.parseInt(u64, it.next() orelse continue, 10) catch continue;
+        const us = std.fmt.parseInt(u64, it.next() orelse continue, 10) catch continue;
         const serial = std.fmt.parseInt(u32, it.next() orelse continue, 10) catch continue;
         _ = it.next() orelse continue;
         const render_us = std.fmt.parseInt(u32, it.next() orelse continue, 10) catch continue;
         r.frames += 1;
         render_sum += @floatFromInt(render_us);
         const frame = r.frames;
-        if (first_ms == null) first_ms = ms;
-        r.span_ms = ms - first_ms.?;
+        if (first_us == null) first_us = us;
+        r.span_us = us - first_us.?;
         if (last_serial) |l| {
             if (serial == l) r.no_step += 1 else if (serial == l + 1) r.one_step += 1 else r.more_steps += 1;
         }
@@ -172,6 +179,12 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
             const tick = parseVec(&it) orelse break;
             const drawn = parseVec(&it) orelse break;
             const kind = Kind.of(key);
+            if (it.peek()) |t| if (std.mem.eql(u8, t, "s")) {
+                _ = it.next();
+                const shadow = parseVec(&it) orelse break;
+                r.kinds[@backingInt(kind)].shadows += 1;
+                if (len(sub(shadow, drawn)) > eps) r.kinds[@backingInt(kind)].shadow_misses += 1;
+            };
             const k = &r.kinds[@backingInt(kind)];
             const e = try objects.getOrPut(gpa, key);
             if (!e.found_existing) {
@@ -226,14 +239,16 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
             const share = segmentShare(drawn, b, tick);
             if (w.share_serial == serial and (share - w.share) * travel_len < -eps) k.backwards += 1;
             if (segmentDistance(drawn, b, tick) > eps) k.off_segment += 1;
-            if (w.share_serial) |last| if (serial - last <= 1) {
+            if (w.share_serial) |last| if (serial - last <= 1 and us > w.share_us) {
                 const progress: f64 = @as(f64, @floatFromInt(serial - last)) + share - w.share;
+                const rate = progress / @as(f64, @floatFromInt(us - w.share_us));
                 w.n += 1;
-                w.sum += progress;
-                w.sum_sq += progress * progress;
+                w.sum += rate;
+                w.sum_sq += rate * rate;
             };
             w.share = share;
             w.share_serial = serial;
+            w.share_us = us;
         }
     }
     if (r.frames > 0) r.render_us_mean = render_sum / @as(f64, @floatFromInt(r.frames));
@@ -265,7 +280,7 @@ fn percent(part: usize, whole: usize) f64 {
 
 /// the report's lines, each after `prefix`
 pub fn write(out: *std.Io.Writer, prefix: []const u8, r: Report) !void {
-    const secs = @as(f64, @floatFromInt(r.span_ms)) / 1000;
+    const secs = @as(f64, @floatFromInt(r.span_us)) / 1e6;
     try out.print("{s}{d} frames drawn ({d:.1} a second; after the frame before: no step {d:.1}%, one {d:.1}%, " ++
         "more {d:.1}%), the 3D drawing {d:.0} us a frame\n", .{
         prefix,
@@ -278,8 +293,10 @@ pub fn write(out: *std.Io.Writer, prefix: []const u8, r: Report) !void {
     });
     for (r.kinds, 0..) |k, i| {
         try out.print("{s}{d} {s}: moving frames {d}, drawn place changed in {d:.1}%, backwards {d}, off the " ++
-            "segment {d}; drawn progress' variation {d:.2} (least {d:.2}, most {d:.2}, {d} {s}); longest move " ++
-            "{d:.2}; jumps {d} (shortest {d:.1}), not drawn at the tick {d}\n", .{
+            "segment {d}; drawn progress' rate's variation {d:.2} (least {d:.2}, most {d:.2}, {d} {s}); " ++
+            "longest move " ++
+            "{d:.2}; jumps {d} (shortest {d:.1}), not drawn at the tick {d}; shadows shown {d}, not at the drawn " ++
+            "place {d}\n", .{
             prefix,                                           k.objects,
             @as(Kind, @fromBackingInt(@intCast(i))).plural(), k.moving,
             percent(k.changed, k.moving),                     k.backwards,
@@ -288,6 +305,7 @@ pub fn write(out: *std.Io.Writer, prefix: []const u8, r: Report) !void {
             k.cv_objects,                                     @as(Kind, @fromBackingInt(@intCast(i))).plural(),
             k.longest_move,                                   k.jumps,
             k.shortest_jump,                                  k.jump_misses,
+            k.shadows,                                        k.shadow_misses,
         });
     }
 }
@@ -299,7 +317,7 @@ test "a walker drawn at its tick: half of the frames at twice the step rate chan
     for (0..100) |f| {
         const s = f / 2;
         const x: f32 = @floatFromInt(s);
-        try w.print("{d} {d} 1 900 w:sp_1#1 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7, s, x, x });
+        try w.print("{d} {d} 1 900 w:sp_1#1 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7000, s, x, x });
     }
     const r = try analyze(std.testing.allocator, w.buffered());
     const k = r.kinds[@backingInt(Kind.walker)];
@@ -339,7 +357,7 @@ test "interpolated drawing changes every frame, evenly" {
         const s = f / 2;
         const x: f32 = @floatFromInt(s);
         const drawn = x - 0.5 + 0.5 * @as(f32, @floatFromInt(f % 2));
-        try w.print("{d} {d} 0.5 0 a:b#2 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7, s, x, @max(0, drawn) });
+        try w.print("{d} {d} 0.5 0 a:b#2 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7000, s, x, @max(0, drawn) });
     }
     const r = try analyze(std.testing.allocator, w.buffered());
     const k = r.kinds[@backingInt(Kind.animal)];
@@ -347,6 +365,22 @@ test "interpolated drawing changes every frame, evenly" {
     try std.testing.expect(!r.failed());
     try std.testing.expect(k.cv_mean < 0.05);
     try std.testing.expectApproxEqAbs(@as(f32, 1), k.longest_move, 1e-6);
+}
+
+test "a shadow is judged against the drawn place" {
+    const text =
+        \\0 1 1 0 w:t#1 0 0 0 0 0 0 s 0 0 0
+        \\7 2 0.5 0 w:t#1 2 0 0 1 0 0 s 1 0 0 w:u#2 5 0 5 5 0 5
+        \\14 2 0.9 0 w:t#1 2 0 0 1.8 0 0 s 2 0 0 a:v#3 1 1 1 1 1 1 s 1 1 1
+        \\
+    ;
+    const r = try analyze(std.testing.allocator, text);
+    const k = r.kinds[@backingInt(Kind.walker)];
+    try std.testing.expectEqual(@as(usize, 2), k.objects);
+    try std.testing.expectEqual(@as(usize, 3), k.shadows);
+    try std.testing.expectEqual(@as(usize, 1), k.shadow_misses);
+    try std.testing.expectEqual(@as(usize, 1), r.kinds[@backingInt(Kind.animal)].shadows);
+    try std.testing.expect(r.failed());
 }
 
 test "a drawn place that turns with its way at a step is no step back" {
