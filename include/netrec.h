@@ -92,12 +92,22 @@ void netrec_Sent(const void *msg);
    game, the timer only counts them: tb.c), TB_FRAME_TICKS at most, and runs their simulation steps with those a
    poll owes (tb_Run) */
 void netrec_Pump(void);
-/* sv_RunFrame, before its sync: paced, while the turns' budget has ticks left but the timer has counted none, the
-   frame waits for its next tick or the window's input, NR_WAIT_MS at most. With turns in hand nothing else holds a
-   frame (netrec_Waiting is 0), and a window whose present does not wait for the display (a minimised one; netsim's)
-   would draw the same clock thousands of times a second, a core busy. The wait only moves the wall time at which
-   the frame takes the timer's ticks, as a frame rate does; unpaced, in a replay and under FRAMESLEEP none */
+/* sv_RunFrame, before its sync: while the game window is minimised or hidden (netsim's games) and the timer has
+   counted no tick, the frame waits for its next tick or the window's input, NR_WAIT_MS at most: from the connection
+   on outside the turns (the lobby, the loading's frames), and inside them paced while the budget has ticks left.
+   Nothing else holds such a frame (inside the turns netrec_Waiting is 0), and such a window's present does not wait
+   for the display: it would draw the same clock thousands of times a second, a core busy. A shown window's present
+   waits for the display, which holds its frames at the display's rate, above the ticks'. The wait only moves the
+   wall time at which the frame takes the timer's ticks, as a frame rate does; inside the turns unpaced, in a replay
+   and under FRAMESLEEP none */
 void netrec_AwaitTick(void);
+/* cm_ReceiveMessages, a poll that brought no message, outside the turns (the lobby, the loading; inside them a
+   loop's poll takes no ticks and the frames wait): when nothing was sent since the poll before and nothing waits to
+   be sent, the poll is a loop's that waits for a message (an answer, the game's transfer, the start), and it waits
+   for the connection's next message, NR_WAIT_MS at most, which wakes it at once. A loop that sends (the save's
+   upload) runs on, and so does sv_RunFrame's own poll. Polls run as before, fewer of them: a record holds them as
+   they ran, and a replay does not wait */
+void netrec_AwaitMessage(void);
 /* The port's LOCKSTEP (docs/lockstep.md), every game's clock (single player's on its in-process session): the
    time base runs on the game's thread from the connection on, as in a record, and inside the server's turns (from
    netrec_EnterTurns, the town loaded, on) the game's time is a budget of ticks: each minute's ticks (as many as the

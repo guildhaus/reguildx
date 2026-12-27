@@ -962,8 +962,10 @@ int(cm_ReceiveMessages)(void) {
     netrec_Poll(); /* the port's record and replay (netrec.h) */
     if (net_Conn_rec.rx != 0) {
       net_Recv();
-      if (net_Conn_rec.rx != 0)
+      if (net_Conn_rec.rx != 0) {
+        netrec_AwaitMessage(); /* the port's: a loop that waits for a message does not spin (netrec.h) */
         return 0;
+      }
     }
     do {
       cm_RecvCount++;

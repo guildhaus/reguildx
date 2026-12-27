@@ -46,8 +46,8 @@ static void nr_ProfNote(void); /* the port's fast replay's profile */
 
 /* ---- the port's LOCKSTEP (netrec.h): the server's turns are a budget of ticks ---------------------------------- */
 
-/* a paced frame's longest wait (for the socket, nr_Wait; for the timer's tick, netrec_AwaitTick), so that the window's
-   events are pumped too */
+/* the longest wait of a frame or a loop (for the socket, nr_Wait and netrec_AwaitMessage; for the timer's tick,
+   netrec_AwaitTick), so that the window's events are pumped too */
 #define NR_WAIT_MS 10
 /* paced: a round trip of a turn's acknowledgement up to this long costs the clock nothing, the ticks that came
    while the game waited for the next turn are taken after it */
@@ -103,9 +103,10 @@ static unsigned int nr_JitterTicks(void) {
 static unsigned int nr_FrameTicks[TB_FRAME_TICKS + 1]; /* the frames inside the turns by the ticks they took */
 static unsigned int nr_FrameSteps, nr_FrameOwed, nr_FrameStepless, nr_AwaitMulti;
 static unsigned int nr_FramesReported;
-/* the waits for the next turn, from a TURN_DONE that found none received (after the first turn: the start's wait
-   for the slowest loading is not the network's) to the turn's run, those of a tick or more: what the lookahead
-   saves (docs/lockstep.md) */
+/* a network game's waits for the next turn, from a TURN_DONE that found none received (after the first turn: the
+   start's wait for the slowest loading is not the network's) to the turn's run, those of a tick or more: what the
+   lookahead saves (docs/lockstep.md). Single player's turns come one per TURN_DONE when its clock gives them, so its
+   frames wait for every one: no stall */
 static Uint64 nr_DoneAt; /* SDL_GetTicks of the TURN_DONE whose next turn has not run yet, 0 none */
 static int nr_TurnRan;
 static unsigned int nr_TurnWaits, nr_TurnWaitMs, nr_TurnWaitMax;
@@ -156,6 +157,8 @@ static void nr_ReportFrames(void) {
 
 const char *netrec_Site;
 static int nr_InWait; /* nr_Wait polls: the frame's own wait for the next turn, not a loop's */
+/* netrec_AwaitMessage: cm_TailSeqNo at the last poll, and whether a send came between it and the poll before */
+static int nr_PollSeq, nr_PollAfterSend;
 static int nr_InFramePoll; /* sv_RunFrame's own poll (netrec_FramePoll) */
 /* a frame's sync came since the last poll outside nr_Wait (nr_Wait's polls aside: the frame's own poll after them
    would look like a loop's) */
@@ -349,7 +352,7 @@ static void nr_TurnDone(void) {
     nr_ReportSoloClock();
   memset(args, 0, sizeof(args));
   nr_Acked = cm_SendExSysMessage(CMSYS_TURN_DONE, args) >= 0;
-  if (nr_Acked && nr_TurnRan && !nr_TurnEndFrom(cm_FifoRecv))
+  if (nr_Acked && nr_TurnRan && !GAME_SOLO() && !nr_TurnEndFrom(cm_FifoRecv))
     nr_DoneAt = SDL_GetTicks();
 }
 
@@ -1041,6 +1044,8 @@ void netrec_Poll(void) {
   if (!nr_Begun)
     nr_Begin();
   nr_Polls++;
+  nr_PollAfterSend = cm_TailSeqNo != nr_PollSeq;
+  nr_PollSeq = cm_TailSeqNo;
   nr_Sync(NR_SYNC_POLL);
   if (nr_Mode == NR_RECORD) {
     /* once per poll: a copy that is stopped (netsim ends its games) loses at most the last poll's messages */
@@ -1149,14 +1154,26 @@ void netrec_Sent(const void *msg) {
 void netrec_AwaitTick(void) {
   Uint64 end, now;
 
-  if (!nr_Clocked || nr_Mode == NR_REPLAY || !nr_Paced || !nr_Budgeted || nr_FrameSleep > 0 || netrec_Waiting() ||
-      nr_Carry > 0 || tb_TickEvent == 0)
+  if (!nr_Clocked || nr_Mode == NR_REPLAY || nr_FrameSleep > 0 || tb_TickEvent == 0)
+    return;
+  /* outside the turns every game's frames take the timer's ticks, an unpaced one's too */
+  if (nr_Budgeted && (!nr_Paced || netrec_Waiting() || nr_Carry > 0))
+    return;
+  /* a shown window's present waits for the display, which holds the frame at the display's rate, above the ticks' */
+  if (main_Window != 0 && IsWindowVisible(main_Window) && !IsIconic(main_Window))
     return;
   end = SDL_GetTicks() + NR_WAIT_MS;
   /* the event may stand from a tick the last frame took already: the count decides */
   while (tb_Pending == 0 && (now = SDL_GetTicks()) < end)
     if (MsgWaitForMultipleObjects(1, &tb_TickEvent, FALSE, (DWORD)(end - now), QS_ALLINPUT) != WAIT_OBJECT_0)
       break;
+}
+
+void netrec_AwaitMessage(void) {
+  if (!nr_Clocked || nr_Budgeted || nr_Mode == NR_REPLAY || nr_InFramePoll || nr_PollAfterSend ||
+      cm_SendFifo_ptr != 0 || net_Conn_rec.tx != 0)
+    return;
+  net_WaitReadable(NR_WAIT_MS);
 }
 
 void netrec_Pump(void) {
