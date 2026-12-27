@@ -355,8 +355,9 @@ static void nr_TurnDone(void) {
 
 /* after the TURN_DONE (nr_Sync), the wait until any message comes (the next turn, or one that a frame must run: a
    SYNC another machine waits for). Paced, one wait of NR_WAIT_MS at most, so that the frame is drawn and the window's
-   input taken while the clock stands; unpaced, until the message. A replay polls as its recording did: until the
-   poll that brought the recorded message */
+   input taken while the clock stands; unpaced, until the message. A replay polls as its recording did, without the
+   waits: paced once, unpaced until the poll that brought the recorded message. A paced replay that polled on would
+   take the polls of the recording's next frames, so their messages and ticks would come in other frames */
 static void nr_Wait(void) {
   int count = cm_RecvCount;
 
@@ -366,12 +367,14 @@ static void nr_Wait(void) {
   while (nr_Acked && netrec_Waiting() && NET_ONLINE() && cm_RecvCount == count && !nr_TurnEndFrom(cm_FifoRecv)) {
     cm_FlushSendQueue();
     cm_ReceiveMessages();
-    if (cm_RecvCount == count && nr_Mode != NR_REPLAY) {
+    if (cm_RecvCount != count)
+      break;
+    if (nr_Mode != NR_REPLAY)
       net_WaitReadable(NR_WAIT_MS);
-      if (nr_Paced)
-        break;
+    if (nr_Paced)
+      break;
+    if (nr_Mode != NR_REPLAY)
       SDL_PumpEvents();
-    }
   }
   nr_InWait = 0;
 }
