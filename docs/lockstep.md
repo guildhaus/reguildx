@@ -256,7 +256,9 @@ the scripts (`evt_StepTick`), the characters' walks (`ch_UpdatePositions`, `ch_U
 around this. A frame animates only textures by time.
 
 The blend clock (tb.c `tb_FrameAlpha`, src/zig/drawclock.zig): each frame computes `tb_Alpha`, the share of the way
-from the last step to the next on the wall clock. The timer stamps each count (`tb_CountQpc`); the last step was due
+from the last step to the next on the wall clock. The timer counts on its own thread, at 14 ms multiples of its start
+on the performance counter (a high-resolution waitable timer, src/sdl3/sdl3_time.c), so its counts come evenly, a
+minimised window's too. It stamps each count (`tb_CountQpc`); the last step was due
 the counts not yet taken (`netrec_Owed`: `tb_Pending` and the paced carry) and those taken or dropped without a step
 (`tb_SinceStep`: a paused clock, a wait for a turn) before the last stamp. It never goes back within one step, so it
 holds at 1 while the clock stands. It is 1 unless the frame blends (`netrec_Blends`: paced inside the turns, not a
