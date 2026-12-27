@@ -669,16 +669,23 @@ void tp_RunHistory(int command) {
 #define TP_CREW_IDS ((int)(sizeof(((AIMSG *)0)->ids) / sizeof(int)))
 
 /* up to n people of b into ids as its master picks them (ai.c AI_FILL_IDS: titled, no job), wherever they stand
-   (the master takes those standing in it: at the day's start they come from their homes), -1 for the rest of
+   (the master takes those standing in it: at the day's start they come from their homes); with busy, then
+   those on a watch, then those on a country patrol, whom a town guard's windows send as the player selected them
+   (crimewin.c): its master may keep all of them on these all day, the patrol's out of the town. -1 for the rest of
    TP_CREW_IDS; their count */
-static int tp_Crew(const AIBLD *b, int n, int *ids) {
+static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
+  static const int jobs[] = {0, HE_STREIFE, HE_UMLAND_PATROL};
   const AICHAR *c;
-  int i, k = 0;
+  int i, pass, k = 0;
 
-  for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
-    c = &ai_Chars[i];
-    if (c->id != AI_NO_CHAR && c->health != 0 && c->bld == b && c->title && !c->job)
-      ids[k++] = c->netId;
+  for (pass = 0; pass < (busy ? 3 : 1); pass++) {
+    for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
+      c = &ai_Chars[i];
+      if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || !c->title)
+        continue;
+      if (c->job == 0 ? pass == 0 : pass != 0 && c->job->kind == jobs[pass])
+        ids[k++] = c->netId;
+    }
   }
   for (i = k; i < TP_CREW_IDS; i++)
     ids[i] = -1;
@@ -738,13 +745,76 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
     msg.arg[0] = to->id;
     msg.arg[1] = from->id;
   }
-  n = tp_Crew(from, st->args[4], msg.ids);
+  n = tp_Crew(from, st->args[4], st->cmd == TP_RAID, msg.ids);
   if (n == 0) {
-    netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free", line, from->id);
+    netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free%s", line, from->id,
+                 st->cmd == TP_RAID ? " or on a watch or patrol" : "");
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d of %d against building %d of %d, %d people, event id %d)", line,
                from->id, from->owner, to->id, to->owner, n, ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
+/* WATCH: the watch a human's city watch window (crimewin.c ai_CityWatchWindow) sends from the town guard from to the
+   building to, with up to the script's number of people, as the owner's message from this machine */
+static void tp_Watch(const TPSTEP *st, const char *line) {
+  AIBLD *from = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIBLD *to = tp_AnyBuilding(st->args[2], st->args[3]);
+  int most = (int)(sizeof(((AIMSG *)0)->patrol.guards) / sizeof(int));
+  int ids[TP_CREW_IDS];
+  AIMSG msg;
+  int i, n;
+
+  if (st->args[4] < 1 || st->args[4] > most) {
+    netsum_Trace("testplayer: skipped \"%s\": not 1 .. %d people", line, most);
+    return;
+  }
+  if (from == 0 || to == 0 || from->owner == AI_NO_CHAR) {
+    netsum_Trace("testplayer: skipped \"%s\": no owned building and another", line);
+    return;
+  }
+  if (ai_BTypesPtr[from->type].kind != gt_STADTWACHE) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d is no town guard", line, from->id);
+    return;
+  }
+  n = tp_Crew(from, st->args[4], 1, ids);
+  if (n == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free or on a watch or patrol", line, from->id);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_STREIFE;
+  msg.to = ai_Chars[from->owner].netId;
+  msg.fromId = from->id;
+  msg.time = ai_Time_rec;
+  msg.flags = 2;
+  msg.patrol.target = to->id;
+  msg.patrol.bld = from->id;
+  for (i = 0; i < most; i++)
+    msg.patrol.guards[i] = ids[i];
+  netsum_Trace("testplayer: \"%s\" (building %d of %d to building %d, %d people, event id %d)", line, from->id,
+               from->owner, to->id, n, ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
+/* DEMOLISH: the building window's demolition (lcdom.c), its owner's message, from this machine */
+static void tp_Demolish(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIMSG msg;
+
+  if (b == 0 || b->owner == AI_NO_CHAR) {
+    netsum_Trace("testplayer: skipped \"%s\": no owned building %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GEB_ABREISSEN;
+  msg.flags = 1;
+  msg.to = ai_Chars[b->owner].netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  msg.arg[0] = b->id;
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, event id %d)", line, b->id, b->owner, ai_EventId);
   cm_SendLongMessage(&msg);
 }
 
@@ -1138,7 +1208,7 @@ static void tp_Protect(const TPSTEP *st, const char *line) {
     return;
   }
   memset(&msg, 0, sizeof(msg));
-  if (tp_Crew(camp, 1, msg.ids) == 0) {
+  if (tp_Crew(camp, 1, 0, msg.ids) == 0) {
     netsum_Trace("testplayer: skipped \"%s\": the robbers' camp %d has nobody free", line, camp->id);
     return;
   }
@@ -1599,6 +1669,12 @@ static void tp_Run(const TPSTEP *st) {
   case TP_ATTACK:
   case TP_RAID:
     tp_Crime(st, line);
+    return;
+  case TP_WATCH:
+    tp_Watch(st, line);
+    return;
+  case TP_DEMOLISH:
+    tp_Demolish(st, line);
     return;
   case TP_HAUNT:
     tp_Haunt(st, line);

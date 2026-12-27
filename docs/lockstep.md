@@ -972,17 +972,22 @@ reach. They apply only when the host started with TESTSETUP (netsim adds it with
 4. A script line with its `expect` in tests/testplay/, and the run that shows it applied on every machine.
 
 What a computer does only by a rare draw or after years (a fight, a crime master's kidnapping or attack, a graveyard
-owner's haunting, a graveyard worker's theft), and a human's town guard's raid, the test player sends as that computer's
-own message, from its machine (FIGHT, HOSTFIGHT, KIDNAP, ATTACK, RAID, HAUNT, MEET, OFFER, LEASE, PACT, THEFT): no
-player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap 0x3c (and one cancelled
-before its gang set off), the attack 0x49, the raid 0x44, the haunting 0x88 (of a human, its haunter taken from his job,
-and of one by a haunter without a job; and one that ends at once, its haunter staying on his job), the meeting 0x90 with
-its fog 0x91 (and one that ends at once), the questions 0x8b (paid, and one that ends at once) and 0x92 (extended,
-refused, unanswered), the pact 0x8e's record, the theft 0x94 and the shared kinds' events 0x80, 0x81, the history's
-questions 0x54, 0x55 and 0x7e with the return 0x56 and the exam offer 0x7f; the graveyard workers' event 0x93 runs every
-day. It does not reach a graveyard owner's decay 0x89 and plunder 0x8a, nor a graveyard's grave care 0x8d, whose
-hand-over needs a used grave, and training 0x8f, nor the pact's due day 72 hours on: a local experiment sends them as
-the computer's own messages (forcing the plunder's victim, reserving a grave) and shortens the pact's time.
+owner's haunting, a graveyard worker's theft), a human's town guard's raid and watch, and a building's demolition, the
+test player sends as that computer's or owner's own message, from its machine (FIGHT, HOSTFIGHT, KIDNAP, ATTACK, RAID,
+WATCH, DEMOLISH, HAUNT, MEET, OFFER, LEASE, PACT, THEFT): no player command. The scripted run reaches with them and the
+setups PIECE and HISTORY the kidnap 0x3c (and one cancelled before its gang set off), the attack 0x49, the raid 0x44
+(and ones whose target or start building is demolished under them), the watch 0x43 of a building without a scene object
+and of one demolished under it, the demolition 0x20, the haunting 0x88 (of a human, its haunter taken from his job, and
+of one by a haunter without a job; and one that ends at once, its haunter staying on his job), the meeting 0x90 with its
+fog 0x91 (and one that ends at once), the questions 0x8b (paid, and one that ends at once) and 0x92 (extended, refused,
+unanswered), the pact 0x8e's record, the theft 0x94 and the shared kinds' events 0x80, 0x81, the history's questions
+0x54, 0x55 and 0x7e with the return 0x56 and the exam offer 0x7f; the graveyard workers' event 0x93 runs every day. It
+does not reach a graveyard owner's decay 0x89 and plunder 0x8a, nor a graveyard's grave care 0x8d, whose hand-over needs
+a used grave, and training 0x8f, nor the pact's due day 72 hours on: a local experiment sends them as the computer's own
+messages (forcing the plunder's victim, reserving a grave) and shortens the pact's time. Nor does it reach a watch whose
+target is gone by its message's arrival, which needs a message in flight across the demolition, or a watch's walk home
+without a guard room, which every town guard has: a local experiment sends the watch with a gone building's id or drops
+the room.
 INVITE and PROTECT bring the questions 0x36 and 0x63 as a feast's and a robbers' camp's messages, and ANSWER clicks
 their window; the scripted run's title period's check asks player 1 the master exam's announcement 0x25 on its third
 day, which ANSWER answers too, as the history's questions the setup HISTORY brings.

@@ -193,8 +193,10 @@
 //!   ATTACK <type>.<n> <type>.<n> <k>  the attack 0x49 on the second building by the first (of any owner, a thieves'
 //!                                  guild or a town guard) with up to k (1 .. 8) of its free people
 //!   RAID <type>.<n> <type>.<n> <k>  the raid 0x44 on the second building by the first (of any owner, a town guard)
-//!                                  with up to k (1 .. 6) of its free people, as the town guard's raid window sends
-//!                                  it (crimewin.c ai_CityWatchCrewWindow), which only a human's town guard has
+//!                                  with up to k (1 .. 6) of its free people, then of those on a watch or a country
+//!                                  patrol, as the town guard's raid window sends it (crimewin.c
+//!                                  ai_CityWatchCrewWindow, the people the player selected), which only a human's
+//!                                  town guard has
 //!   HAUNT <type>.<n> <k> <busy>    the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
 //!                                  the graveyard of any owner: one of its raised dead haunts, else one of its
 //!                                  workers, else another of its people but its owner, not haunting already; with
@@ -208,6 +210,12 @@
 //!                                  without a job, else the first but its owner: the owner's opinion of him set to -50
 //!                                  (at which the graveyard workers' event sends the theft's message by a draw), then
 //!                                  that message to the owner: a piece of a good of the graveyard's store is lost
+//!   WATCH <type>.<n> <type>.<n> <k>  the watch 0x43 of the second building (of any owner) by the first (of any
+//!                                  owner, a town guard) with up to k (1 .. 4) of its free people, then of those on
+//!                                  a watch or a country patrol, as a human's city watch window sends it (crimewin.c
+//!                                  ai_CityWatchWindow)
+//!   DEMOLISH <type>.<n>            the demolition 0x20 of the building of any owner, as its owner's building window
+//!                                  sends it (lcdom.c): its people are sent home, five minutes later it is gone
 //!
 //! A graveyard's offers and the seance's pact go out as their messages would, from the issuing machine: a lease runs
 //! out at a year's turn, a plunder picks its victim by a draw, a seance's sacrifice succeeds by one:
@@ -356,6 +364,8 @@ pub const commands = [_]Command{
     .{ .name = "LEASE", .sig = "avv", .player = false },
     .{ .name = "THEFT", .sig = "a", .player = false },
     .{ .name = "RAID", .sig = "aav", .player = false },
+    .{ .name = "WATCH", .sig = "aav", .player = false },
+    .{ .name = "DEMOLISH", .sig = "a", .player = false },
 };
 
 pub const max_steps = 256;
@@ -672,6 +682,20 @@ test "values only: a profession, a building's type and site" {
     try std.testing.expectEqualStrings("year 1 06:30 BUILD 14 2", try format(&buf, step));
     try std.testing.expectEqual(@as(c_int, 1), (try Script.parseLine("year 1 06:20 PROFESSION 9")).nargs);
     try std.testing.expectError(error.BadArgument, Script.parseLine("year 1 06:30 BUILD 14.0 2"));
+}
+
+test "a computer's message: two buildings and a count, or one building" {
+    var buf: [128]u8 = undefined;
+    const watch = try Script.parseLine("year 2 17:10 watch 45.0 71.0 1");
+    try std.testing.expectEqual(@as(c_int, 5), watch.nargs);
+    try std.testing.expectEqual([5]c_int{ 45, 0, 71, 0, 1 }, watch.args[0..5].*);
+    try std.testing.expectEqualStrings("year 2 17:10 WATCH 45.0 71.0 1", try format(&buf, watch));
+    const demolish = try Script.parseLine("year 2 17:00 Demolish 50.1");
+    try std.testing.expectEqual(@as(c_int, 2), demolish.nargs);
+    try std.testing.expect(!commands[@intCast(demolish.cmd - 1)].player);
+    try std.testing.expectEqualStrings("year 2 17:00 DEMOLISH 50.1", try format(&buf, demolish));
+    try std.testing.expectError(error.ExtraArgument, Script.parseLine("year 2 17:00 DEMOLISH 50.1 1"));
+    try std.testing.expectError(error.MissingArgument, Script.parseLine("year 2 17:10 WATCH 45.0 71.0"));
 }
 
 test "a dialog's command: without arguments, issued at a frame" {

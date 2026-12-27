@@ -1620,9 +1620,10 @@ void he_AllocPatrol(AIJOB *e) {
     return;
   memset(cand, -1, sizeof(cand));
   target = gm_BuildQuery(1, 1, e->patrolTarget);
-  /* the port's: fixes the original's target, read without a test (0x5456f7): a watch whose target is gone by its
-     message's arrival ends at its first run, which frees it as its other ends (he_FreePatrol) */
-  if (target == 0) {
+  /* the port's: fixes the original's target and its scene object, read without a test (0x5456f7; 0x545709,
+     0x54570f): a watch whose target is gone by its message's arrival, or has no scene object (the transport
+     buildings, one under construction), ends at its first run, which frees it as its other ends (he_FreePatrol) */
+  if (target == 0 || target->object == 0) {
     e->stage = HE_STAGE_ENDED;
     return;
   }
@@ -1762,8 +1763,10 @@ void he_RunPatrol(AIJOB *e) {
           sum += util_Random((v + 1) * v) + v * 2;
         paid++;
         cm_SendChrStop(e->patrolGuards[i]);
-        cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, o->objId, 0, 0,
-                               "Streife");
+        /* the port's: fixes the original's guard room, read without a test (0x545a27; its query 0x54593f): a
+           start building without one sends nobody home, and the watch ends as with it */
+        if (o != 0)
+          cm_SendChrGotoBuilding(e->patrolGuards[i], b->id, o->objId, 0, 0, "Streife");
         he_ErrandJoin(e, c);
       } else {
         drop |= 1 << i;
