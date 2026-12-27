@@ -308,8 +308,10 @@ Rules:
   the netId share; one whose block ends before a part's stream (`AI_PART_EVENTS`'s) loads with that stream unseeded,
   one before the routines' mark with none due, one before the applicants' sex with it drawn.
 - A load takes the copy marks off the records of the shared event kinds (he.c `he_ShareLoadedEvents`). A town
-  simulation's record that has them is a machine's own copy, which each machine's save held under its own id: the
-  load drops it and, after the streams, makes the town's one (`he_RemakeLoadedTownSims`, the shared events). So it
+  simulation's record or the graveyard workers' that has them is a machine's own copy, which each machine's save held
+  under its own id: the load drops it and, after the streams, makes the town's one (`he_RemakeLoadedTownSims`, the
+  shared events, the graveyards' events). An older save's plunder offer 0x8b or grave lease offer 0x92 at the stage 0
+  asks as the question until its end (`he_ShareLoadedOffer`). So it
   does with a human's own event that has them (the shared events, a human's own events), each machine's save holding
   its player's only; single player's one machine held every human's and keeps them, but for the master exam's
   announcement 0x25 and the journeyman 0x4a, whose records the port reads otherwise. After the streams every human
@@ -431,7 +433,8 @@ records are one state on every machine:
 - **Made everywhere.** Its message makes the record on every machine without copy marks: cm.c
   `cm_MakeLongMessageEvent` takes off flags 1, 2 and 4, in single player too, so its handlers never see an active
   or passive copy. Its alloc handler runs in the events' region (`AI_PART_EVENTS`, he.c `he_CreateEvent`), at the
-  message's point or in place.
+  message's point or in place. Every machine counts one event id for an event message, made or not, and keeps the
+  ids its alloc counted for the records it made in place (cm.c `cm_CountEventId`), so no two records share an id.
 - **Run in id order.** `he_RunEvents` first runs the due records of the shared kinds in the events' region, by
   ascending id (the slots differ between machines; the ids, counted on every machine, do not): the pass lists the
   shared records once (id and slot) and sorts them by id, then runs each that still holds its id and is due, so a
@@ -456,7 +459,7 @@ A kind joins by its line in `shared_kinds` once its handlers read and write only
 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
 (`he_RunConversion`, its turns of faith field deltas in place), the questions (below), the town's simulations, the
 deaths, a human's own events, the town's routines, the town's and the history's events, the town's daily affairs, the
-errands and the graveyard owner's haunting (below).
+errands, the graveyard owner's haunting and the graveyards' events (below).
 
 **The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
 (`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
@@ -618,6 +621,9 @@ The siege's exam offer 0x7f (`he_RunExamOffer`) asks its question 0x7e (`he_RunE
 the offer accepted in place, and the offer, eight hours on, costs the accepted human health and pays him, or tells him
 he declined. Another click frees each without an answer.
 
+A graveyard's plunder offer 0x8b and grave lease offer 0x92 ask until their end (the graveyards' events); a dismissed
+window refuses at once, where the original's closed window let the offer run to its end.
+
 ## The AI: what runs where
 
 Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, the wind, the shared masters
@@ -674,8 +680,9 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   and the errands' members agree. Each master starts from empty work
   tables (`ai_Slots`, `ai_arEntries`): the production choice reads places past their count. `ai_UnloadCarts` runs
   for them in the region, `main_EndRound` copies their budget on every machine, the player's budget and order flags
-  change by player commands (`master_budget`, `work_order`), a graveyard worker's lazing bit goes by message (he_grave.c
-  `he_GraveWorkerPose`, the player's blow too), and a trade watch books its master's budget in place (he_b.c
+  change by player commands (`master_budget`, `work_order`), a graveyard worker's lazing bit is set in place by the
+  graveyard workers' event (the graveyards' events) and cleared by the player's blow's message (svgrave.c
+  `ai_GraveyardSchlag`), and a trade watch books its master's budget in place (he_b.c
   `he_RunTrade`). `ai_WorkLoad` counts the minute's trade messages (`ai_TradeMsgCount`, reset
   at the region's start) and every open trade job, an errand on every machine.
   A master there frees a job's workers only among the characters whose job is alike (ai.c `ai_JobShared`: a
@@ -687,11 +694,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   (`ai_SettingView`, `ai_SpreadSettingWeight`) and sends it at its exit as the player command `production_setting`
   (cmd/production_setting.zig), which makes the record on arrival where the building has none. The saves keep the
   chain on every machine alike; the master draws from the seed (`ai_SettingRandom`) on every machine.
-- **The graveyard workers' event** 0x93 is a one-machine event, one on each machine. It takes the graveyards whose
-  owner's home it is, an unowned one's the first index still playing (he_grave.c `he_GraveyardRunsHere`,
-  `ai_IsFirstHome`). Its draws are that machine's; its illness takes a worker from his job by message (he.c
-  `he_LeaveJob`, 0x47), and it sets the lazing bit of a worker whose job is alike by message (he_grave.c
-  `he_GraveWorkerPose`, `cm_SendSetField`). The town's simulations are shared events (above). A used-up good (lcdom.c
+- The town's simulations and the graveyards' events are shared events (above, below). A used-up good (lcdom.c
   `lc_UpdateGoodsReserves`) is sold from its holder's home.
 - **On one machine**: the day master's other tasks (`CM_NET_MASTER`: main.c `main_BeginPlayerRound`'s steps, the
   elections and offices, the round's events and figures); the elections on the council cutscene's host.
@@ -733,8 +736,8 @@ home's human (`ai_HomePlayer`): the pickpockets' leader takes his own takings wh
 training tells its trainee where he is a human (the original's record was his own machine's). The kidnap tells the town
 of every player's and computer's kidnapping. The grave care hands its care to the grave in place (grave.c
 `gv_AdjustEntryHere`), as a grave order has no place in a region. What they send of a one-machine kind goes from its
-character's home (cm.c `cm_SendEventFromHome`): the plunder's offer 0x8b to a human victim, whose window and answer are
-his machine's, the skill training's level up 0x6a and the passed exam 0x26. Their group's members (`ids`, the rank
+character's home (cm.c `cm_SendEventFromHome`): the skill training's level up 0x6a and the passed exam 0x26. The
+plunder's offer 0x8b is a question (the graveyards' events), made in place. Their group's members (`ids`, the rank
 counts) are in netsum's total where the business's masters run on every machine (ai.c `ai_BuildingMastersShared`), local
 elsewhere. An older save's record (with copy marks) loses its slots (he.c `he_ShareLoadedErrand`): a sale at its stage 2
 ends without its effects, a customers spawn at its stage 2 spawns anew, a burglary at its stage 3 ends as an unreported
@@ -769,6 +772,29 @@ one, an attack at its stage 3 as after its fight.
   not haunt that victim again, and ends on every machine at their end (the original freed it at that leave). An end
   takes the haunter off its job only when he is on it (the original's put him on it). An older save's haunting puts its
   haunter on the job on every machine while he is on his way (he.c `he_ShareLoadedHaunting`).
+
+**The graveyards' events** (he_grave.c) are shared kinds, made in place where a shared record sends them and by
+message elsewhere, run in the events' region on every machine, their news notices:
+- The graveyard workers' event 0x93 (`he_RunGraveyardWorkers`) is one record for the town, made in place on every
+  machine at the weather's point of `main_EndRound` where there is none (he.c `he_MakeGraveyardWorkers`, the id
+  counted as a message's), where each machine's original posted its own over every graveyard. Its draws come from the
+  events' stream; the lazing of a worker whose job is alike (`ai_EndCharExtra`, the bit and the pose) and his return
+  apply in place. Its theft message 0x94 names the record's character, none, so no theft is made, as in the original,
+  which named its player by his index (`he_RunGraveyardWorkers`); a theft made (`he_RunGraveyardTheft`) sells in
+  place.
+- The meeting 0x90 (`he_RunMeeting`) and its fog 0x91 (`he_RunMeetingScene`): the meeting's alloc makes the fog in
+  place, pays and holds its four rounds of diseases in place; the fog's script is each machine's display, its id
+  local in netsum (`ns_EvtPtrs`), checked each minute where the original's copies checked each frame. A meeting
+  that ends is freed at once (the original went on with the freed record).
+- The seance's pact 0x8e (`he_RunDeathDue`), made from the seance's message: 72 hours later its human pays, or his
+  descendants, else he, lose their health, in place.
+- The plunder offer 0x8b (`he_RunPlunderOffer`) and the grave lease offer 0x92 (`he_RunGraveLease`) are questions
+  (below) to a human, made at their stage `HE_QUESTION_ASKING` (`he_AllocPlunderOffer`, `he_AllocGraveLease`) with
+  the original's end: six hours, from 23:00 the next noon. A plunder offer whose victim paid already or whose
+  graveyard owner is gone ends at once (`he_PlunderOfferHolds`); its yes pays the price (`he_PlunderTakePrice`),
+  any other answer or none fails it (`he_PlunderFailNews`). The lease's yes extends the grave
+  (`he_AnswerGraveLease`), any other answer or none frees it (`he_ExamCancelled`), both in place (grave.c
+  `gv_ExtendGraveHere`, `gv_SetGraveHolderHere`), as a grave order has no place in a region.
 
 ## A player who leaves
 
@@ -891,12 +917,17 @@ reach. They apply only when the host started with TESTSETUP (netsim adds it with
 
 What a computer does only by a rare draw or after years (a fight, a crime master's kidnapping or attack, a graveyard
 owner's haunting) the test player sends as that computer's own message, from its machine (FIGHT, HOSTFIGHT, KIDNAP,
-ATTACK, HAUNT): no player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap 0x3c,
-the attack 0x49, the haunting 0x88 (of a human, its haunter taken from his job; and one that ends at once, its haunter
-staying on his job) and the shared kinds' events 0x80, 0x81, the history's questions 0x54, 0x55 and 0x7e with the return
-0x56 and the exam offer 0x7f. It does not reach a graveyard owner's decay 0x89 and plunder 0x8a with its offer 0x8b to a
-human, nor a graveyard's grave care 0x8d, whose hand-over needs a used grave, and training 0x8f: a local experiment
-sends them as the computer's own messages (forcing the plunder's victim, reserving a grave).
+ATTACK, HAUNT, MEET, OFFER, LEASE, PACT): no player command. The scripted run reaches with them and the setups PIECE
+and HISTORY the kidnap 0x3c (and one cancelled before its gang set off), the attack 0x49, the haunting 0x88 (of a
+human, its haunter taken from his job, and of one by a haunter without a job; and one that ends at once, its haunter
+staying on his job), the meeting 0x90 with its fog 0x91 (and one that ends at once), the questions 0x8b (paid, and one
+that ends at once) and 0x92 (extended, refused, unanswered), the pact 0x8e's record and the shared kinds' events 0x80,
+0x81, the history's questions 0x54, 0x55 and 0x7e with the return 0x56 and the exam offer 0x7f; the graveyard workers'
+event 0x93 runs every day. It does not reach a graveyard owner's decay 0x89 and plunder 0x8a, nor a graveyard's grave
+care 0x8d, whose hand-over needs a used grave, and training 0x8f, nor the pact's due day 72 hours on and a graveyard
+worker's theft 0x94, which no message makes: a local experiment sends them as the computer's own messages (forcing
+the plunder's victim, reserving a grave), shortens the pact's time and names the graveyard's owner in the theft's
+message.
 INVITE and PROTECT bring the questions 0x36 and 0x63 as a feast's and a robbers' camp's messages, and ANSWER clicks
 their window; the scripted run's title period's check asks player 1 the master exam's announcement 0x25 on its third
 day, which ANSWER answers too, as the history's questions the setup HISTORY brings.

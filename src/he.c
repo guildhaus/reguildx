@@ -1285,6 +1285,10 @@ AIJOB *he_EventById(int id) {
    record per machine, each over the characters of its machine */
 static const unsigned char he_TownSimKinds[] = {HE_SIM_UNFALL, HE_SIM_KRANKHEITEN, HE_SIM_WIRTSHAUS};
 static int he_TownSimsDropped;
+/* the graveyards' workers: the original's round posted their event to its own player (main.c main_EndRound's
+   MAIN_NOTE, flag 1), each machine's over every graveyard */
+static const unsigned char he_GraveyardWorkerKinds[] = {HE_FRIEDHOF_ARBEITER};
+static int he_GraveyardWorkersDropped;
 
 /* a human's own events: the original's machine made them for its own player alone (main.c main_EndRound's MAIN_NOTE,
    flag 1; a random message's journeyman, the title period's announcement), so a network game's save holds its
@@ -1338,7 +1342,8 @@ static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
 static int he_LoadedCopyDropped(const AIJOB *e) {
   if ((e->opts & HE_COPY_MARKS) == 0)
     return 0;
-  if (HE_KIND_IN(e->kind, he_TownSimKinds) || HE_KIND_IN(e->kind, he_AwardKinds))
+  if (HE_KIND_IN(e->kind, he_TownSimKinds) || HE_KIND_IN(e->kind, he_GraveyardWorkerKinds) ||
+      HE_KIND_IN(e->kind, he_AwardKinds))
     return 1;
   if (HE_KIND_IN(e->kind, he_TownDayKinds) || HE_KIND_IN(e->kind, he_HistoryKinds))
     return !GAME_SOLO();
@@ -1412,6 +1417,13 @@ static void he_ShareLoadedHaunting(AIJOB *e) {
   }
 }
 
+/* an older save's plunder offer 0x8b or grave lease offer 0x92 as the port's question, asked until its due time:
+   the original's stage 0 opened the window that its stage 1, HE_QUESTION_ASKING, waited on */
+static void he_ShareLoadedOffer(AIJOB *e) {
+  if (e->stage == 0)
+    e->stage = HE_QUESTION_ASKING;
+}
+
 void he_ShareLoadedEvents(void) {
   AIJOB *e;
   int i;
@@ -1423,6 +1435,8 @@ void he_ShareLoadedEvents(void) {
     if (he_LoadedCopyDropped(e)) {
       if (HE_KIND_IN(e->kind, he_TownSimKinds))
         he_TownSimsDropped = 1;
+      if (HE_KIND_IN(e->kind, he_GraveyardWorkerKinds))
+        he_GraveyardWorkersDropped = 1;
       if (HE_KIND_IN(e->kind, he_TownDayKinds))
         he_TownDayDropped = 1;
       he_FreeEvent(e);
@@ -1434,6 +1448,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedErrand(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_SPUK)
       he_ShareLoadedHaunting(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_PAKT_ANGEBOT || e->kind == HE_GRABPACHT))
+      he_ShareLoadedOffer(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }
@@ -1450,7 +1466,7 @@ static void he_MakeTownEvent(int kind) {
   msg.fromId = -1;
   msg.time = ai_Time_rec;
   he_CreateEvent(&msg);
-  ai_EventId = id + 1;
+  cm_CountEventId(id);
 }
 
 void he_MakeTownSims(void) {
@@ -1462,10 +1478,19 @@ void he_MakeTownSims(void) {
 }
 
 void he_RemakeLoadedTownSims(void) {
+  if (he_GraveyardWorkersDropped) {
+    he_GraveyardWorkersDropped = 0;
+    he_MakeGraveyardWorkers();
+  }
   if (!he_TownSimsDropped)
     return;
   he_TownSimsDropped = 0;
   he_MakeTownSims();
+}
+
+void he_MakeGraveyardWorkers(void) {
+  if (he_FindEvent(1, 0, HE_FRIEDHOF_ARBEITER) == 0)
+    he_MakeTownEvent(HE_FRIEDHOF_ARBEITER);
 }
 
 /* the town's lasting routines where there are none (the population 0x6d, the bard 0x6b, the walk 0x7a; the original's

@@ -1798,7 +1798,8 @@ void ai_TellGravesPaid(AICHAR *plRec, int bld, int paid, int sum) {
 }
 /* 0x5a97e0, the news of a grave lease extended, to the graveyard's owner (159 B, he_AnswerGraveLease): as
    ai_NotifySale with the text 0x414f: the lessee's id, the graveyard bld, the grave size's name (ai_GraveNames),
-   the price and the owner's share (the language 1 swaps the building and the size name), without a news key */
+   the price and the owner's share (the language 1 swaps the building and the size name), without a news key.
+   The port's: the grave lease's answer runs in the events' region on every machine, so a notice (he.c he_Notice) */
 
 void ai_ShowGraveOrderExtended(AICHAR *owner, AICHAR *lessee, int bld, int size,
                                int price, int share) {
@@ -1815,11 +1816,12 @@ void ai_ShowGraveOrderExtended(AICHAR *owner, AICHAR *lessee, int bld, int size,
                ai_GraveNames[size], bld, price, share);
     break;
   }
-  he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fc, "");
+  he_Notice(owner->netId, -1, ai_NewsText, 0, 0x5fc, "");
 }
 /* 0x5a9880, the news of a grave order cancelled, to the graveyard's owner (139 B, he_AnswerGraveLease): as
    ai_ShowGraveOrderExtended with the text 0x4150: the character's id, the graveyard bld and the grave size's
-   name (ai_GraveNames), the language 1 swapping the building and the size name */
+   name (ai_GraveNames), the language 1 swapping the building and the size name. The port's: a notice, as
+   ai_ShowGraveOrderExtended's */
 
 void ai_ShowGraveOrderCancelled(AICHAR *owner, AICHAR *lessee, int bld,
                                 int size) {
@@ -1836,7 +1838,7 @@ void ai_ShowGraveOrderCancelled(AICHAR *owner, AICHAR *lessee, int bld,
                ai_GraveNames[size], bld);
     break;
   }
-  he_ShowNews(owner->netId, -1, ai_NewsText, 0, 0x5fc, "");
+  he_Notice(owner->netId, -1, ai_NewsText, 0, 0x5fc, "");
 }
 /* 0x5a9910, the haunting text of a grave owner's event 0x88 to its victim (124 B, he_RunHaunting): the
    character's id (twice) and the event's end time around a random variant of the text 0x409c .. 0x409e in

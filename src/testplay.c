@@ -856,6 +856,134 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
   cm_SendLongMessage(&msg);
 }
 
+/* an owned graveyard of any owner, else 0 and the line traced as skipped */
+static AIBLD *tp_Graveyard(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+
+  if (b != 0 && b->owner != AI_NO_CHAR && ai_BTypesPtr[b->type].kind == gt_FRIEDHOF && b->yard != 0)
+    return b;
+  netsum_Trace("testplayer: skipped \"%s\": no owned graveyard %d.%d", line, st->args[0], st->args[1]);
+  return 0;
+}
+
+/* MEET: the graveyard owner's meeting 0x90, the fog of the radius and the kind (0 .. 2) over the building to, the
+   message am_grave.c ai_ExecGraveyardOwner1 sends, from this machine */
+static void tp_Meet(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Graveyard(st, line);
+  AIBLD *to = tp_AnyBuilding(st->args[2], st->args[3]);
+  AIMSG msg;
+
+  if (b == 0)
+    return;
+  if (to == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[2], st->args[3]);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_TREFFEN;
+  msg.flags = 2;
+  msg.to = ai_Chars[b->owner].netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  msg.arg[0] = to->id;
+  msg.arg[1] = st->args[4];
+  msg.arg[2] = st->args[5];
+  netsum_Trace("testplayer: \"%s\" (graveyard %d of %d over building %d, event id %d)", line, b->id, b->owner, to->id,
+               ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
+/* PACT: the player's pact 0x8e of the seance's sacrifice for the amount, due 72 hours later, the message svgrave.c
+   ai_SeanceSacrifice sends (without the seance), from this machine */
+static void tp_Pact(const TPSTEP *st, const char *line) {
+  AIMSG msg;
+
+  if (st->args[0] <= 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no amount", line);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_PAKT_FRIST;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = -1;
+  msg.time = ai_Time_rec;
+  msg.flags = 1;
+  msg.arg[0] = st->args[0];
+  netsum_Trace("testplayer: \"%s\" (event id %d)", line, ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
+/* the k-th other player character (tp_OtherPlayer) when a human, else 0 and the line traced as skipped */
+static AICHAR *tp_OtherHuman(int k, const char *line) {
+  AICHAR *c = tp_OtherPlayer(k);
+
+  if (c != 0 && AICHAR_IS_HUMAN(c->kind))
+    return c;
+  netsum_Trace("testplayer: skipped \"%s\": the other player %d is no human", line, k);
+  return 0;
+}
+
+/* OFFER: the plunder offer 0x8b of the graveyard owner's plunder to the k-th other player character, a human, for the
+   price, the message he_grave.c he_RunPlunder sends, from this machine; its agent one of the graveyard's people
+   (HAUNT's pick), else none */
+static void tp_Offer(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Graveyard(st, line);
+  AICHAR *victim, *agent;
+  AIMSG msg;
+
+  if (b == 0 || (victim = tp_OtherHuman(st->args[2], line)) == 0)
+    return;
+  agent = tp_Haunter(b, 0);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_PAKT_ANGEBOT;
+  msg.to = victim->netId;
+  msg.fromId = victim->netId;
+  msg.time = ai_Time_rec;
+  msg.flags = 9;
+  msg.arg[0] = ai_Chars[b->owner].netId;
+  msg.arg[1] = agent != 0 ? (int)agent->netId : -1;
+  msg.arg[2] = victim->netId;
+  msg.arg[3] = st->args[3];
+  netsum_Trace("testplayer: \"%s\" (graveyard %d of %d to %u, event id %d)", line, b->id, b->owner, victim->netId,
+               ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
+/* the grave lease's years (grave.c gv_GraveyardTurn) */
+#define TP_LEASE_YEARS 10
+
+/* LEASE: the grave lease offer 0x92 of the graveyard to the k-th other player character, a human, for the price and
+   the first free grave of the smallest size, so that an answer changes no one's grave, the message grave.c
+   gv_GraveyardTurn sends for a lease that runs out, from this machine */
+static void tp_Lease(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_Graveyard(st, line);
+  AICHAR *lessee;
+  GVENTRY *e;
+  AIMSG msg;
+
+  if (b == 0 || (lessee = tp_OtherHuman(st->args[2], line)) == 0)
+    return;
+  e = gv_FindEntry(0, b, 0, gv_EntryIsFree, 0);
+  if (e == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": graveyard %d has no free grave", line, b->id);
+    return;
+  }
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GRABPACHT;
+  msg.to = lessee->netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  msg.flags = 9;
+  msg.lease.bld = b->id;
+  msg.lease.size = 0;
+  msg.lease.entry = (unsigned char)gv_EntryIndex(b->yard, e);
+  msg.lease.price = st->args[3];
+  msg.lease.years = TP_LEASE_YEARS;
+  netsum_Trace("testplayer: \"%s\" (graveyard %d of %d to %u, entry %d, event id %d)", line, b->id, b->owner,
+               lessee->netId, msg.lease.entry, ai_EventId);
+  cm_SendLongMessage(&msg);
+}
+
 /* the feast window's guests at most, its time (lcdom.c ai_FeastWindow: tomorrow at 20:00) and the question kinds
    ANSWER takes */
 #define TP_FEAST_GUESTS 4
@@ -1413,6 +1541,18 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_ANSWER:
     tp_Answer(st, line);
+    return;
+  case TP_MEET:
+    tp_Meet(st, line);
+    return;
+  case TP_PACT:
+    tp_Pact(st, line);
+    return;
+  case TP_OFFER:
+    tp_Offer(st, line);
+    return;
+  case TP_LEASE:
+    tp_Lease(st, line);
     return;
   case TP_DIVORCE:
   case TP_MEDICUS:

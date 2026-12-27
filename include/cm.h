@@ -479,6 +479,8 @@ int cm_ExLongMessage(
    message from another machine, and counts one event id (he_Notice); cm_ExLongMessage's result: 1 when the event is
    another machine's */
 int cm_MakeNoticeEvent(struct AIMSG *msg, const char *texts);
+/* the port's: after an event message that began at the event id `id`: that one id counted, made or not */
+void cm_CountEventId(int id);
 int cm_ExSetHE(
     G17MSG *m,
     G17STAT *

@@ -787,20 +787,35 @@ int gv_ReserveGrave(GVORDER *m) {
 }
 /* 0x4f0700, the message 0x4c60b0 type 2 (graveyard id +4 of g, object id +1 of o, value v, byte b, short s, int x); -1 when g or o is 0 or b is -1 */
 
+static int gv_ExtendOrder(GVORDER *m, AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
+  if (ch == 0 || bld == 0 || b == -1)
+    return 0;
+  m->chr = ch->netId;
+  m->bld = bld->id;
+  m->size = v;
+  m->entry = (unsigned char)b;
+  m->type = 2;
+  m->years = s;
+  m->price = x;
+  return 1;
+}
+
 int gv_OrderExtendGrave(AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
   GVORDER m;
 
-  if (ch != 0 && bld != 0 && b != -1) {
-    m.chr = ch->netId;
-    m.bld = bld->id;
-    m.size = v;
-    m.entry = (unsigned char)b;
-    m.type = 2;
-    m.years = s;
-    m.price = x;
-    return cm_SendGraveOrder(&m);
-  }
-  return -1;
+  if (gv_ExtendOrder(&m, ch, bld, v, b, s, x) == 0)
+    return -1;
+  return cm_SendGraveOrder(&m);
+}
+/* the port's: gv_OrderExtendGrave's extension applied in place by code that every machine runs alike, where the
+   original sent it (docs/lockstep.md, seam B); gv_ExtendGrave's result, -1 as gv_OrderExtendGrave's */
+
+int gv_ExtendGraveHere(AICHAR *ch, AIBLD *bld, int v, int b, short s, int x) {
+  GVORDER m;
+
+  if (gv_ExtendOrder(&m, ch, bld, v, b, s, x) == 0)
+    return -1;
+  return gv_ExtendGrave(&m);
 }
 /* 0x4f0770, graveyard order type 2 (GVORDER m): extends the lease of the entry m->entry of the size m->size of the graveyard
    building m->bld by m->years (GVENTRY.until); with a price the character m->chr pays it (gm_AddNegative) and the owner
@@ -843,22 +858,35 @@ int gv_ExtendGrave(GVORDER *m) {
    `size` of the graveyard building o to the character c (its AICHAR.netId), or frees the entry when c is 0 (netId
    -1); returns the sender's result, -1 when o is 0 or entry is -1 */
 
+static int gv_HolderOrder(GVORDER *m, AICHAR *c, AIBLD *o, int size, int entry) {
+  if (o == 0 || entry == -1)
+    return 0;
+  m->chr = c == 0 ? -1 : c->netId;
+  m->bld = o->id;
+  m->type = 3;
+  m->size = size;
+  m->entry = (unsigned char)entry;
+  m->years = 0;
+  m->price = 0;
+  return 1;
+}
+
 int gv_OrderSetGraveHolder(AICHAR *c, AIBLD *o, int size, int entry) {
   GVORDER m;
-  int chr;
 
-  if (o != 0 && entry != -1) {
-    chr = c == 0 ? -1 : c->netId;
-    m.chr = chr;
-    m.bld = o->id;
-    m.type = 3;
-    m.size = size;
-    m.entry = (unsigned char)entry;
-    m.years = 0;
-    m.price = 0;
-    return cm_SendGraveOrder(&m);
-  }
-  return -1;
+  if (gv_HolderOrder(&m, c, o, size, entry) == 0)
+    return -1;
+  return cm_SendGraveOrder(&m);
+}
+/* the port's: gv_OrderSetGraveHolder's change applied in place, as gv_ExtendGraveHere; gv_SetGraveHolder's result, -1
+   as gv_OrderSetGraveHolder's */
+
+int gv_SetGraveHolderHere(AICHAR *c, AIBLD *o, int size, int entry) {
+  GVORDER m;
+
+  if (gv_HolderOrder(&m, c, o, size, entry) == 0)
+    return -1;
+  return gv_SetGraveHolder(&m);
 }
 /* 0x4f0970, graveyard order type 3 (GVORDER m, sent by gv_OrderSetGraveHolder): makes the character m->chr the holder of
    the entry m->entry of the size m->size of the graveyard building m->bld (GVENTRY.id its netId, GVENTRY.w08 its

@@ -86,7 +86,6 @@ extern SHOTRESULT ai_ShotTable[3];
 #include "f3snd.h"
 #include "gv.h"
 #include "he.h"
-#include "he_grave.h" /* the port's he_GraveWorkerPose */
 #include "io_text.h"
 #include "main.h"
 #include "mem.h"
@@ -2147,14 +2146,16 @@ void ai_GraveSeance(AIBLD *rec) {
    with the at-work flag bit 0 of +0x1b4 and the left button (dm_L.lup) is latched: ends its extra (ai_EndCharExtra,
    0), sends the player character's relation change towards it (-5, 0), then starts its role pose
    "locations/friedhof/schlag_FRIEDHOF.esc" (sv_StartPoseScript) and marks that script to run in its own scene. The
-   port's: the bit by message where the masters that read it run on every machine (he_GraveWorkerPose) */
+   port's: the bit by message, as the masters and the graveyard workers' event 0x93 that read it run on every machine
+   (he_grave.c he_RunGraveyardWorkers); the pose ends here, each machine's display */
 void ai_GraveyardSchlag(AIBLD *unused) {
   AICHAR *c;
   EVTSCRIPT *script;
 
   c = ai_PickedChar;
   if (c != 0 && (c->flags1b4 & 1) != 0 && dm_L.lup != 0) {
-    he_GraveWorkerPose(c, 0);
+    ai_EndCharExtra(c, 1);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1b4), sizeof(c->flags1b4), 0, 1);
     c = ai_PickedChar;
     cm_SendRelations(ai_Chars[ai_PlayerId].netId, c->netId, -5, 0);
     script = sv_StartPoseScript(ai_PickedChar,

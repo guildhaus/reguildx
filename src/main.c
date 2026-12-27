@@ -3672,12 +3672,9 @@ void main_EndRound(void) {
      machine; the original posted them to its own player (MAIN_NOTE), the random messages after the round's page and
      the mission check after END_ROUND, outside the message order */
   he_MakeHumanEvents();
-  if (he_FindEvent(1, 0, 0x93) == 0) {
-    AIMSG msg;
-
-    MAIN_NOTE(msg, 0x93);
-    cm_SendLongMessage(&msg);
-  }
+  /* the port's: the graveyards' workers are the town's, one record made in place on every machine; the original posted
+     it to the own player (MAIN_NOTE), one per machine over every graveyard */
+  he_MakeGraveyardWorkers();
   if (he_FindEvent(1, 0, 0x84) == 0 && ai_GamePanel.byte[3] != 0) {
     AIMSG msg;
 

@@ -165,8 +165,12 @@ void he_ShareLoadedEvents(void);
    the disease 0x70, the inn 0x68), made in place on every machine where there is none, its id counted as a
    message's */
 void he_MakeTownSims(void);
-/* after a load whose save held machine copies of the town simulations (he_ShareLoadedEvents): the town's records */
+/* after a load whose save held machine copies of the town simulations or the graveyards' workers
+   (he_ShareLoadedEvents): the town's records */
 void he_RemakeLoadedTownSims(void);
+/* the port's (docs/lockstep.md, the shared events): the town's one record of the graveyards' workers 0x93, made in
+   place on every machine where there is none, its id counted as a message's */
+void he_MakeGraveyardWorkers(void);
 /* the port's (docs/lockstep.md, the town's routines): the round (main.c main_EndRound) marks the day's routines due;
    the next minute (cm.c cm_ExTime) makes them in place on every machine with the new day's clock: the population
    0x6d, the bard 0x6b and the walk 0x7a where there are none, the routine 0x3a, the market supervisor 0x3b, the

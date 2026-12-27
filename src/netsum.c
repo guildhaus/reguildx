@@ -879,6 +879,7 @@ static const struct {
     {HE_MESSAGEBOX, offsetof(AIJOB, msgBoxVoice)},     /* the spoken text's sample */
     {HE_OBJEKT_BAUEN, offsetof(AIJOB, researchAlwin)}, /* the loader's record (ls_ReadEventTables) */
     {HE_ERNTEN, offsetof(AIJOB, harvestScript)},       /* the cutscene where this machine shows the building */
+    {HE_TREFFEN_SZENE, offsetof(AIJOB, meetSceneObj)}, /* the meeting's fog script */
 };
 
 /* a row of the errand table: an AI's errand */

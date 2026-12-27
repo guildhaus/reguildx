@@ -231,9 +231,13 @@ int gv_ReserveGrave(GVORDER *m);                  /* 0x4f0490 */
 int gv_OrderExtendGrave(struct AICHAR *c, struct AIBLD *o, int v, int b,
                         short s, int x); /* 0x4f0700 */
 int gv_ExtendGrave(GVORDER *m);          /* 0x4f0770 */
+int gv_ExtendGraveHere(struct AICHAR *c, struct AIBLD *o, int v, int b, short s,
+                       int x); /* the port's: gv_OrderExtendGrave applied in place */
 int gv_OrderSetGraveHolder(struct AICHAR *c, struct AIBLD *o, int size,
                            int entry); /* 0x4f0900 */
 int gv_SetGraveHolder(GVORDER *m);     /* 0x4f0970 */
+int gv_SetGraveHolderHere(struct AICHAR *c, struct AIBLD *o, int size,
+                          int entry); /* the port's: gv_OrderSetGraveHolder applied in place */
 int gv_OrderOpenSize(struct AICHAR *c, struct AIBLD *o,
                      int size);                                /* 0x4f0a90 */
 int gm_AddObjekt(int id, int proto, int n);                    /* 0x500970 */

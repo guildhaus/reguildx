@@ -3745,7 +3745,13 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
 }
 /* the port's: every machine counts one event id for every event message, whether it makes the event or not (flag 1:
    only on its target's machine; a filtered message box), so that a shared event has the same id everywhere and the
-   counter stays shared; the original's clients adopted the server's count of these messages (nextEventId) */
+   counter stays shared; the original's clients adopted the server's count of these messages (nextEventId). The
+   ids the event's alloc counted for the events it made in place (a shared kind's message, a notice) stay counted:
+   the count set back to its own would give the next event one of theirs */
+void cm_CountEventId(int id) {
+  if (ai_EventId < id + 1)
+    ai_EventId = id + 1;
+}
 
 int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
   int id = ai_EventId;
@@ -3754,7 +3760,7 @@ int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
 
   memcpy(&msg, cm_LongMessage_arr, sizeof msg);
   r = cm_MakeLongMessageEvent(msg, (const char *)&cm_LongMessage_arr[sizeof msg], s);
-  ai_EventId = id + 1;
+  cm_CountEventId(id);
   return r;
 }
 /* the port's: as another machine's message (s 0), so that every machine applies the same rule to it */
@@ -3763,7 +3769,7 @@ int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
   int id = ai_EventId;
   int r = cm_MakeLongMessageEvent(*msg, texts, 0);
 
-  ai_EventId = id + 1;
+  cm_CountEventId(id);
   return r;
 }
 /* 0x4c87a0, handler of type 0x1d ("cm_ExSetHE"): sets the start, end and clock60 times, the stage and the argument

@@ -182,7 +182,8 @@
 //! The computers' jobs a short run does not bring go out as their own message would, from the issuing machine (no
 //! player's command either): a crime master's kidnapping is one pick in some sixty and needs a prison, his attack
 //! waits for the year 7 - the difficulty (ai.c ai_CalcMeisterDiebe, ai_CalcAngriff); a graveyard owner's haunting
-//! needs two raised dead, which a short run does not raise (am_grave.c ai_DecideGraveyardOwner0):
+//! needs two raised dead, which a short run does not raise (am_grave.c ai_DecideGraveyardOwner0), his meeting a
+//! necromancer's tower (ai_DecideGraveyardOwner1):
 //!
 //!   KIDNAP <type>.<n> <type>.<n> <k>  the kidnapping 0x3c of the second building's owner from it by the first
 //!                                  building (of any owner, a thieves' guild with its prison and no hostage) with up
@@ -195,6 +196,20 @@
 //!                                  workers, not haunting already; with busy 0 one without a job, with 1 one on a job
 //!                                  (one of the graveyard's errands: a production, the grave care, a training), which
 //!                                  the haunting takes him from; else one of the other kind
+//!   MEET <type>.<n> <type>.<n> <radius> <kind>  the meeting 0x90 of the graveyard (of any owner) over the second
+//!                                  building, its fog of the radius and the kind (0 .. 2) bringing diseases around it
+//!                                  four times, half an hour apart
+//!
+//! A graveyard's offers and the seance's pact go out as their messages would, from the issuing machine: a lease runs
+//! out at a year's turn, a plunder picks its victim by a draw, a seance's sacrifice succeeds by one:
+//!
+//!   OFFER <type>.<n> <k> <price>   the plunder offer 0x8b of the graveyard's (of any owner) plunder to the k-th other
+//!                                  player character (as INSULT's), a human, who is asked to pay the price
+//!   LEASE <type>.<n> <k> <price>   the grave lease offer 0x92 of the graveyard (of any owner) to the k-th other player
+//!                                  character, a human, for its first free grave of the smallest size: he is asked to
+//!                                  extend it for the price
+//!   PACT <amount>                  the player's pact 0x8e of a seance's sacrifice: 72 hours later the player pays
+//!                                  the amount, or his descendants die
 //!
 //! The questions (docs/lockstep.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
@@ -211,7 +226,9 @@
 //!                                  invitation 0x36, 99 the protection 0x63, 37 the master exam's announcement
 //!                                  0x25, which the title period's check brings; 84 the donation 0x54, 85 the
 //!                                  investment 0x55, 126 the exam offer's question 0x7e, which HISTORY brings; 165
-//!                                  the election's award 0xa5, which the council's elections bring from the year 6)
+//!                                  the election's award 0xa5, which the council's elections bring from the year 6;
+//!                                  139 the plunder offer 0x8b and 146 the grave lease offer 0x92, which OFFER and
+//!                                  LEASE bring)
 //!                                  that asks the player, the first by id: 0 yes, 1 no, 2 another click (HE_ANSWER_*);
 //!                                  skipped when none asks. Issued in the minute as the other windows' commands are:
 //!                                  no wait, and a scene's frames (a fight's) do not hold it back
@@ -324,6 +341,10 @@ pub const commands = [_]Command{
     .{ .name = "INVITE", .sig = "bvv", .player = false },
     .{ .name = "PROTECT", .sig = "b", .player = false },
     .{ .name = "ANSWER", .sig = "vv" },
+    .{ .name = "MEET", .sig = "aavv", .player = false },
+    .{ .name = "PACT", .sig = "v", .player = false },
+    .{ .name = "OFFER", .sig = "avv", .player = false },
+    .{ .name = "LEASE", .sig = "avv", .player = false },
 };
 
 pub const max_steps = 256;

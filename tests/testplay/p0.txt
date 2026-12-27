@@ -58,14 +58,19 @@
 # robber baron's fortress 39.0 with two, before its master sends them anywhere (from 07:00); a second kidnapping of
 # the same minute names the same person, not on the job yet, and is cancelled as the guild runs one: its cancel leaves
 # the first kidnapping's gang on it (he_c.c he_RunKidnap). The residence is no thieves' guild, and 9 is more people
-# than a message names; nor is it a graveyard, which a haunting needs (p1.txt's).
+# than a message names; nor is it a graveyard, which a haunting needs: the graveyard 72.0's owner haunts the second
+# other player character by one of its people without a job (p1.txt's haunter is taken from his job), once p1.txt's
+# second haunting of the year 2 ended, as its people are few.
 # The questions (docs/lockstep.md): player 1 invites the player to its feast at 14:05; the player declines, and the
 # second answer of the same minute finds the question answered; no protection question asks it then. At the start, while
 # its people are free (later in the day they may all be out), the robbers' camp demands protection money for the
 # residence; its collector walks from a quarter of an hour to two and a half (the residence's place), then asks for
 # three hours, and the player pays at 09:00, the fight running. Player 1's history commands (p1.txt) ask the player
 # too: it lets the investment's three hours pass, refuses the donation at 12:05 and closes the siege's exam question
-# with another click at 14:10.
+# with another click at 14:10. The graveyard 72.0's offers (p1.txt's OFFER and LEASE): the player lets the evening's
+# grave lease pass; the next morning it pays the plunder's price, which makes it a payer, so that the second plunder
+# offer finds no question, extends one lease and refuses the other. Its seance's pact (PACT) falls due after the run; 0
+# is no amount.
 year 0 06:03 PROTECT 4.0 expect issued
 year 0 06:05 PIECE 11.0 101 expect applied
 year 0 06:07 PIECE 11.0 101 expect refused HasPiece
@@ -80,6 +85,8 @@ year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped
 year 0 06:40 PATROL 14.0 0 4 expect refused NotOwner
 year 0 06:42 PATROLON 14.0 0 1 expect refused NotOwner
+year 0 06:44 PACT 100 expect issued
+year 0 06:46 PACT 0 expect skipped
 year 0 06:50 PATROL 14.0 0 5 expect not issued
 year 0 06:52 PATROLON 14.0 0 2 expect not issued
 year 0 06:55 RESERVE 50.1 0 2 expect refused NotWorker
@@ -146,7 +153,11 @@ year 1 06:20 PROFESSION 9 expect refused OwnProfession
 year 1 06:22 PROFESSION 16 expect not issued
 year 1 06:40 PROFESSION 9 expect skipped
 year 1 06:45 BUILD 14 0 expect issued
+year 1 07:35 ANSWER 139 0 expect applied
+year 1 07:45 ANSWER 146 0 expect applied
+year 1 07:55 ANSWER 139 0 expect skipped
 year 1 08:00 WAGE 4.0 150 expect applied
+year 1 08:05 ANSWER 146 1 expect applied
 year 1 09:00 NAME 4.0 "Gro\xdfes \"Haus\"" expect applied
 year 1 09:10 LEVEL 5 expect applied
 year 1 09:10 LEVEL 10 expect not issued
@@ -161,6 +172,7 @@ year 1 09:40 DISMISS 0 expect issued
 year 1 09:45 DISMISS 0 expect skipped
 year 1 11:00 HOSTFIGHT 1 0 expect issued
 year 1 13:00 HOSTFIGHT 1 2 expect issued
+year 2 10:30 HAUNT 72.0 1 0 expect issued
 year 2 14:00 FEES 14.0 5 10 expect applied
 year 2 14:30 INTEREST 14.0 12 expect applied
 year 2 14:40 WORKORDER 14.2 1 0 expect refused NoWorkSettings
