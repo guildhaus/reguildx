@@ -965,20 +965,35 @@ int gv_OpenSize(GVORDER *m) {
 }
 /* 0x4f0c20, the message 0x4c60b0 type 5 (graveyard id -1, object id +1 of o, value v, byte b, int x); -1 when o is 0 or b is -1 */
 
+static int gv_AdjustOrder(GVORDER *m, AIBLD *bld, int v, int b, int x) {
+  if (bld == 0 || b == -1)
+    return 0;
+  m->bld = bld->id;
+  m->entry = (unsigned char)b;
+  m->type = 5;
+  m->chr = -1;
+  m->size = v;
+  m->years = 0;
+  m->price = x;
+  return 1;
+}
+
 int gv_OrderAdjustEntry(AIBLD *bld, int v, int b, int x) {
   GVORDER m;
 
-  if (bld != 0 && b != -1) {
-    m.bld = bld->id;
-    m.entry = (unsigned char)b;
-    m.type = 5;
-    m.chr = -1;
-    m.size = v;
-    m.years = 0;
-    m.price = x;
-    return cm_SendGraveOrder(&m);
-  }
-  return -1;
+  if (gv_AdjustOrder(&m, bld, v, b, x) == 0)
+    return -1;
+  return cm_SendGraveOrder(&m);
+}
+/* the port's: gv_OrderAdjustEntry's change applied in place by code that every machine runs alike, where the original
+   sent it (docs/lockstep.md, seam B); gv_AdjustEntry's result, -1 as gv_OrderAdjustEntry's */
+
+int gv_AdjustEntryHere(AIBLD *bld, int v, int b, int x) {
+  GVORDER m;
+
+  if (gv_AdjustOrder(&m, bld, v, b, x) == 0)
+    return -1;
+  return gv_AdjustEntry(&m);
 }
 /* 0x4f0c80, graveyard order type 5 (GVORDER m, sent by gv_OrderAdjustEntry): adds m->price (here a signed delta) to the
    byte GVENTRY.b0c of the entry m->entry of the size m->size of the graveyard building m->bld, clamped to 0 .. 0xff.

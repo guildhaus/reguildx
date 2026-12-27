@@ -1762,15 +1762,11 @@ static void sv_StopModelScript(AICHAR *ch) {
    an old job a running "Pause" / "pause" script of the model is stopped. Then he joins g (sv_AddGroupMember)
    and the new job kind (field 0x180) is sent and the job set when it changed */
 /* how the job kind (AICHAR.jobKind) of a move goes: the original's field value, or the port's ways */
-enum { SV_KIND_SEND, SV_KIND_NONE, SV_KIND_HERE, SV_KIND_SET };
+enum { SV_KIND_SEND, SV_KIND_HERE, SV_KIND_SET };
 
 static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay);
 
 void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) { sv_MoveMember(o, it, c, g, SV_KIND_SEND); }
-
-/* the port's: sv_MoveToGroup without the job kind's field value, for an errand's passive copy, whose active copy's
-   alloc handler moves the worker and sends it (he_errand.c) */
-void sv_JoinGroupHere(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_NONE); }
 
 /* the port's: sv_MoveToGroup with the job kind written in place, for a move every machine makes at one message
    point (he_errand.c) */
@@ -1826,14 +1822,8 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
       if (ch->scene != 0 && ch->scene->scriptId != -1)
         evt_Stop(evt_FindById(ch->scene->scriptId));
       if (old->stage < 3) {
-        /* the port's: an errand ends by its post (he_errand.h). Written in place, the end reached the active copy
-           alone, and the others a minute later when a message (a dismissal's, a death's) moved the worker */
-        if (he_IsErrand(old)) {
-          he_ErrandEndDue(old);
-        } else {
-          old->end = ai_Time_rec;
-          old->stage = -1;
-        }
+        old->end = ai_Time_rec;
+        old->stage = -1;
       }
       break;
     case HE_KRAEUTER_SAMMELN:
@@ -1910,7 +1900,7 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay) {
       cm_BeginFieldBlock(ch, ch->netId);
       cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobKind), &newkind);
       cm_SendFieldValues();
-    } else if (kindWay != SV_KIND_NONE)
+    } else
       ch->jobKind = newkind;
     ch->job = g;
   }

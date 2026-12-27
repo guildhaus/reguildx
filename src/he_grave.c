@@ -546,7 +546,7 @@ void he_AllocDecay(AIJOB *e) {
   if (r != 0) {
     if (per != 0) {
       txt_Format(text, TXT_MN_ALTERN_LASSEN_BEREITS_ALTERN_LASSEN, per->id);
-      he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
+      he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
     }
     e->exSlot = cm_SendExSetHE(-1, e);
     he_FreeEvent(e);
@@ -590,7 +590,9 @@ void ai_GraveyardMessagePlain(struct AICHAR *param_1, struct AICHAR *param_2,
    else ai_GraveyardMessagePlain); then the event ends (stage -1)
    @original case 1 ends with break where the other cases return: VC6 then merges case 1's walk call into case
    3's copy (push text; push 1; jmp), as in he_RunPlunder; the age sum is a named local (one temporary more,
-   which puts stage 3's registers on stage 1's) */
+   which puts stage 3's registers on stage 1's).
+   The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its draws
+   from the events' stream, its sends in place, its news notices (lcmap.c ai_TellGraveWorkSuccess) */
 void he_RunDecay(AIJOB *e) {
   AIJOB *d = e;
   AICHAR *agent, *victim, *per;
@@ -613,7 +615,7 @@ void he_RunDecay(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    he_ErrandJoinAgent(e, agent);
+    sv_MoveToGroup(0, 0, agent->id, e);
     e->exSlot = -1;
     e->stage++;
     return;
@@ -741,7 +743,10 @@ void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
    building (stage 1 again) up to 5, else stage 3; stage 3 sends the agent home (stage 4), stage 4 waits 4
    minutes while it is busy there; a missing agent or home ends the event.
    @original case 1 ends with break where the other cases return: VC6 then merges case 2's closing stage++ into
-   case 3's copy as the original does (with return it takes case 1's, and case 2's jumps become near jumps) */
+   case 3's copy as the original does (with return it takes case 1's, and case 2's jumps become near jumps).
+   The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its draws
+   from the events' stream, its sends in place, its news notices (he_PlunderNews); the offer 0x8b, a one-machine
+   kind, goes from its victim's home (cm.c cm_SendEventFromHome) */
 void he_RunPlunder(AIJOB *e) {
   unsigned short idx;
   int deal[4];
@@ -760,7 +765,7 @@ void he_RunPlunder(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    he_ErrandJoinAgent(e, agent);
+    sv_MoveToGroup(0, 0, agent->id, e);
     e->stage++;
     e->exSlot = -1;
     return;
@@ -846,6 +851,14 @@ void he_RunPlunder(AIJOB *e) {
     return;
   }
 }
+/* the port's: the plunder's news to its owner pid. The plunder 0x8a runs in the events' region on every machine, so
+   its news is a notice (seam A); the offer 0x8b runs on its victim's machine, which sends it */
+static void he_PlunderNews(int pid, char *text) {
+  if (ai_InShared())
+    he_Notice(pid, -1, text, 1, 0x5f4, 0);
+  else
+    he_ShowNews(pid, -1, text, 1, 0x5f4, 0);
+}
 /* 0x570bf0, a plunder message: 0x4c4830 (a[0], b + 4, the byte 0x6f1bc5, a[3]), 0x4c4a60 (b + 4, 0x1cc, 4, 1, 0), the text 0x40fe to a[0] (flag 1, 0x5f4) */
 
 void he_PlunderTakePrice(int *a, AICHAR *c) {
@@ -854,7 +867,7 @@ void he_PlunderTakePrice(int *a, AICHAR *c) {
   cm_SendMoveGoodsUnchecked(a[0], c->netId, ai_OwnPlayer, a[3]);
   cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
   txt_Format(text, TXT_MN_EVT_VERSICHERUNG, c->id, a[3]);
-  he_ShowNews(a[0], -1, text, 1, 0x5f4, 0);
+  he_PlunderNews(a[0], text);
 }
 /* 0x570c70, the text 0x40ff (the character's id) to a[0] (flag 1, 0x5f4) */
 
@@ -862,7 +875,7 @@ void he_PlunderFailNews(int *a, AICHAR *c) {
   char text[0x400];
 
   txt_Format(text, TXT_MN_EVT_VERSICHERUNG + 1, c->id);
-  he_ShowNews(a[0], -1, text, 1, 0x5f4, 0);
+  he_PlunderNews(a[0], text);
 }
 
 /* 0x570cc0, the run handler of the plunder offer 0x8b (he_RunPlunder sends it to a player victim; its words over
@@ -951,6 +964,8 @@ void he_AllocMasterWork(AIJOB *e) {
   int i, n = 0;
   AIJOB *p = e;
   AIBLD *bld = gm_BuildQuery(1, 1, e->from);
+  /* the original's bug, kept for now: it reads the building's object list without a null test (0x570f12), so a
+     building gone by the message's arrival crashes the game, now on every machine */
   struct AIOBJ *grp = gm_Query(bld->objList, 2, 0, ob_AUSSEN_RAUM, 6);
   AICHAR *w;
 
@@ -985,7 +1000,9 @@ void he_AllocMasterWork(AIJOB *e) {
    0x412c / 0x412d / 0x412e else; a full store 0x4225 / 0x412f; the voices "_NACHRICHTEN_ZIGEUNER_03" /
    "_NACHRICHTEN_FRIEDHOF_01"); then the workers leave the group and the event is freed. The 1.0f is a literal
    (VC6's pooled 1.0f, 0x5eb780): spelled as an object VC6 loads it first and keeps the rate on
-   the FPU stack (fld / fadd st, st(1)), which the original's fadd [0x5eb780] does not. */
+   the FPU stack (fld / fadd st, st(1)), which the original's fadd [0x5eb780] does not.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its sends in place, its
+   news notices */
 void he_RunMasterWork(AIJOB *e) {
   AIJOB *p = e;
   char voice[0x98];
@@ -1091,8 +1108,7 @@ void he_RunMasterWork(AIJOB *e) {
       strcat(text, what);
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
         if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE))
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                                 bld->id, -1, 0, voice);
+          he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, voice);
       }
     } else {
       if (bt->kind == gt_ZIGEUNERLAGER) {
@@ -1107,8 +1123,7 @@ void he_RunMasterWork(AIJOB *e) {
       }
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
         if (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE))
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                                 bld->id, -1, 0, voice);
+          he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, voice);
       }
     }
   }
@@ -1154,7 +1169,10 @@ void he_AllocGraveCare(AIJOB *e) {
    takes the minutes off `left` (at 0 the job ends) and ends it too when the entry's b0c + the care reaches
    0xff. An ended job hands the whole care to the grave (gv_OrderAdjustEntry) and tells a player master who is
    not at work of it (the text 0x4126 / 0x411e, the voice "_NACHRICHTEN_FRIEDHOF_02"); the worker leaves the
-   group and the event is freed. */
+   group and the event is freed.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: the care handed to the
+   grave in place (gv_AdjustEntryHere, as a grave order has no place in a region), its other sends in place, its
+   news a notice */
 void he_RunGraveCare(AIJOB *e) {
   AIJOB *g = e;
   char text[0x400];
@@ -1210,15 +1228,14 @@ void he_RunGraveCare(AIJOB *e) {
     return;
   n = (int)g->graveCareCare;
   if (entry != 0 && n > 0) {
-    gv_OrderAdjustEntry(bld, g->graveCareSize, g->graveCareEntry, n);
+    gv_AdjustEntryHere(bld, g->graveCareSize, g->graveCareEntry, n);
     if (w != 0) {
       master = gm_FindCharacterByMaster(bld);
       txt_Format(text, TXT_MN_GRABPFLEGE_EVENT_ENDE,
                  TXT_MN_GRABPFLEGE_UEBERSCHRIFT, w->id, bld);
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
           (master == 0 || !(master->flags1b4 & AI_WORK_ORDER_ACTIVE)))
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                               bld->id, -1, 0, "_NACHRICHTEN_FRIEDHOF_02");
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_FRIEDHOF_02");
     }
   }
   if (w != 0)
@@ -1312,7 +1329,9 @@ static void he_GraveTrainingFree(AIJOB *e) { he_ErrandFreeMember(e, gm_FindChar(
    at work is told (the text 0x1bc8 at the object, else at the building's main room; the voice
    "_NACHRICHTEN_HS_81"), the trainee leaves the group and the event is freed. The gain's spelling
    S * ((minutes / 30.0) * 8.0) gives the original's fmul order (the parentheses keep 1/30 and 8.0 apart and
-   unfolded, the building factor first; he_RunStudy byte with it). */
+   unfolded, the building factor first; he_RunStudy byte with it).
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its sends in place, its
+   news a notice */
 void he_RunGraveTraining(AIJOB *e) {
   AIJOB *t = e;
   char text[0x200];
@@ -1371,9 +1390,8 @@ void he_RunGraveTraining(AIJOB *e) {
       obj = gm_GetGebaeudeHauptraum(bld);
     if (obj != 0) {
       txt_Format(text, TXT_NEV_TRAINING_ABGESCHLOSSEN, ch->id, bld);
-      he_MessageBoxQuickjump(ai_Chars[e->chr].netId, e->from, text, 0, 0x5f2,
-                             bld->id, obj->objId, "",
-                             "_NACHRICHTEN_HS_81");
+      he_NoticeQuickjump(ai_Chars[e->chr].netId, e->from, text, 0, 0x5f2, bld->id, obj->objId, "",
+                         "_NACHRICHTEN_HS_81");
     }
   }
   he_ErrandMoveOut(e, ch);

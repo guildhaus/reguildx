@@ -3443,7 +3443,11 @@ void he_StartTraining(AIJOB *e) {
    a random part of range, at most to the cap 252 (cm_SendAddSkill). For a player character (kind 6) a new level
    (the value / 42) posts the AI message 0x6a (flags 9) with the skill and its level, else the news 0x16f2 with
    the skill's name 0x16f3 + skill and the sound "tal_0<skill>"; then the skills' message (cm_SendSkillsChanged)
-   and the event is freed */
+   and the event is freed.
+   The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its draw from
+   the events' stream, its sends in place, its news a notice. The original's machine's player (kind 6) was the
+   character's own, on whose machine alone its record was: here any human (kind 6 / 7); the level's message 0x6a, a
+   one-machine kind, goes from his home (cm.c cm_SendEventFromHome) */
 
 void he_RunTraining(AIJOB *e) {
   AIJOB *t = e;
@@ -3465,7 +3469,7 @@ void he_RunTraining(AIJOB *e) {
     if ((float)(cur + rise) > 252.0f)
       rise = (int)(252.0f - (float)cur);
     cm_SendAddSkill(c->netId, skill, rise);
-    if (c->kind == AICHAR_PLAYER) {
+    if (AICHAR_IS_HUMAN(c->kind)) {
       skill = t->trainSkill;
       cur = c->skills[skill];
       level = (int)((cur + rise) * (1.0f / 42.0f));
@@ -3483,8 +3487,7 @@ void he_RunTraining(AIJOB *e) {
         sprintf(sound, "tal_0%i", skill);
         txt_Format(text, (intptr_t)"%s%s", TXT_SKILLMSG_SMALL_HEAD,
                    t->trainSkill + TXT_SKILLMSG_SMALL_TEXT);
-        he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0,
-                    0x5fd, sound);
+        he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5fd, sound);
       }
     }
     cm_SendSkillsChanged(c->netId);

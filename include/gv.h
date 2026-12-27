@@ -239,6 +239,7 @@ int gv_OrderOpenSize(struct AICHAR *c, struct AIBLD *o,
 int gm_AddObjekt(int id, int proto, int n);                    /* 0x500970 */
 int gv_OpenSize(GVORDER *m);                                   /* 0x4f0af0 */
 int gv_OrderAdjustEntry(struct AIBLD *o, int v, int b, int x); /* 0x4f0c20 */
+int gv_AdjustEntryHere(struct AIBLD *o, int v, int b, int x); /* the port's: gv_OrderAdjustEntry applied in place */
 int gv_AdjustEntry(GVORDER *m);                                /* 0x4f0c80 */
 int gv_OrderNewDead(struct AIBLD *o, int x);                   /* 0x4f0d70 */
 int gv_AddNewDead(struct GVORDER *m);                          /* 0x4f0dd0 */

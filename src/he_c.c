@@ -2577,7 +2577,9 @@ void he_AllocStudy(AIJOB *e) {
    a field delta of the skill byte. Stage 1: unless the building's master has AI_WORK_ORDER_ACTIVE, the news 0x1bc8 (the
    character, the building) goes to the event's character with the quick jump to the building's room (object 0x60
    of a type kind 4, 0x145 of kind 0x13, else gm_GetGebaeudeHauptraum; none: no news) and "_NACHRICHTEN_HS_81";
-   the character leaves the group and the event is freed. Stages -2 / -1 free the event */
+   the character leaves the group and the event is freed. Stages -2 / -1 free the event.
+   The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its sends in
+   place, its news a notice */
 
 /* the port's: fixes the original's cancel, missing building and missing character, which freed the event without
    taking the trainee off it (stage 0 without the building at 0x558abe, stage 1 without the building or the character
@@ -2644,9 +2646,7 @@ void he_RunStudy(AIJOB *e) {
         q = gm_GetGebaeudeHauptraum(b);
       if (q != 0) {
         txt_Format(text, TXT_NEV_TRAINING_ABGESCHLOSSEN, c->id, b);
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, e->from, text, 0, 0x5f2,
-                               b->id, q->objId, "",
-                               "_NACHRICHTEN_HS_81");
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, e->from, text, 0, 0x5f2, b->id, q->objId, "", "_NACHRICHTEN_HS_81");
       }
     }
     he_ErrandMoveOut(e, c);
@@ -4277,7 +4277,9 @@ void he_RunKredit(AIJOB *e) {
 /* 0x55cb00, the run handler of the event 0x24 (AIJOB.ev24*): stage 0 counts daysLeft down; once it is below 0 and the
    character AIJOB.ownerCh is found, a player character (kind 6 / 7) gets the long message 0x26 (to and arg[0] the
    character, from -1, now, flags 9), the character's job becomes jobId - 1 (cm_SendSetJob) and the event is freed.
-   Stages -2 / -1 free the event */
+   Stages -2 / -1 free the event.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: the job in place, the passed
+   exam 0x26, a one-machine kind, from its character's home (cm.c cm_SendEventFromHome) */
 
 void he_RunMasterExam(AIJOB *e) {
   AIJOB *w = e;

@@ -724,17 +724,14 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
     ev->ids[k] = msg->ids[k];
   memcpy(ev->tail, msg->arg, sizeof(ev->tail)); /* the arguments 0x58..0xf8 */
   he_EventCnt++;
-  /* the port's: an errand's passive copy takes what its alloc handler sets from the active copy's post */
-  if (he_ErrandBegin(ev)) {
-    if (he_KindShared(ev->kind)) {
-      AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+  he_ErrandBegin(ev);
+  if (he_KindShared(ev->kind)) {
+    AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
 
-      he_AllocHandlersTbl[msg->type](ev);
-      ai_SharedEnd(region);
-    } else
-      he_AllocHandlersTbl[msg->type](ev);
-    he_ErrandAllocated(ev);
-  }
+    he_AllocHandlersTbl[msg->type](ev);
+    ai_SharedEnd(region);
+  } else
+    he_AllocHandlersTbl[msg->type](ev);
   return ev;
 }
 /* the port's: the job of a character whose record was freed under him, in a network game. The original left his job on
@@ -762,8 +759,7 @@ void he_FreeEvent(AIJOB *ev) {
 
   if (ev == 0)
     return;
-  if (he_ErrandKeeps(ev)) /* the port's: an errand ends on every machine by its post */
-    return;
+  he_ErrandAtFree(ev);
   if (ev->text != 0) {
     mem_Free(ev->text);
     ev->text = 0;
@@ -1631,8 +1627,7 @@ void he_RunEvents(void) {
         if (iv > 0 && (unsigned char)pb->kind < HE_KINDS && !he_KindShared(pb->kind)) {
           ai_CountEventRun(pb->kind, 0);
           he_RecheckEventPerson(pb);
-          if (!he_ErrandRun(pb)) /* the port's: an errand's passive copy follows the active one's posts */
-            he_aRunHandlers[(unsigned char)pb->kind](pb);
+          he_aRunHandlers[(unsigned char)pb->kind](pb);
         }
       }
       i++;
@@ -2801,9 +2796,8 @@ void he_PostEventA6(void) {
   he_MakeTownEvent(HE_STADTWACHE_STREIFE);
 }
 void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
-  /* an errand's alloc runs on its active copy alone, as a one machine's event's (he_errand.h); a shared errand's
-     room move goes by its messages too, applied in place in the events' region */
-  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsErrand(e) || he_IsSharedErrand(e->kind))
+  /* a shared errand's room move goes by its messages, applied in place in the events' region (he_errand.h) */
+  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsSharedErrand(e->kind))
     sv_SendToGroup(o, it, c, e);
   else
     sv_MoveToGroup(o, it, c, e);

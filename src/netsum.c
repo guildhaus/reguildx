@@ -881,8 +881,8 @@ static const struct {
     {HE_ERNTEN, offsetof(AIJOB, harvestScript)},       /* the cutscene where this machine shows the building */
 };
 
-/* a row of the errand table: an AI's errand, a shared errand's one record too */
-static int ns_EvtIsErrand(const AIJOB *e) { return he_IsErrand(e) || he_IsSharedErrand(e->kind); }
+/* a row of the errand table: an AI's errand */
+static int ns_EvtIsErrand(const AIJOB *e) { return he_IsSharedErrand(e->kind); }
 
 static void ns_Clock(NSROW *r, const char *const names[4], const AITIME *t) {
   ns_Int(r, names[0], t->year);

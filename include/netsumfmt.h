@@ -36,8 +36,8 @@ unsigned long long ns_Mix(unsigned long long h, unsigned int v);
 
 /* the tables, in the summary line's order (netsum.zig Table) */
 /* NS_T_FIGHT only on the machines of a fight, NS_T_EVT not alike: not in the total (netsum.zig Table.inTotal);
-   NS_T_ERRAND the AI's errands (he_errand.h, a business's of a shared kind too) and NS_T_SEVT the other shared
-   kinds' events (he.h he_KindShared), in it */
+   NS_T_ERRAND the AI's errands (he_errand.h, shared kinds) and NS_T_SEVT the other shared kinds' events (he.h
+   he_KindShared), in it */
 enum {
   NS_T_TIME,
   NS_T_CHARS,

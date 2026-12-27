@@ -1862,7 +1862,9 @@ void ai_HauntingText(AICHAR *chr, AICHAR *victim, AITIME *end) {
 }
 /* 0x5a9990, tells a character of the graveyard work's outcome (69 B): the text 0x40a8 with one of the three
    sub-texts 0x40a9 .. 0x40ab (util_Random(3)) into ai_NewsText, shown to its netId (1, event 0x5fb, the sound
-   "_NACHRICHTEN_FRIEDHOF_12"); he_RunDecay sends it after he_SetLifeByAge set the second character's value */
+   "_NACHRICHTEN_FRIEDHOF_12"); he_RunDecay sends it after he_SetLifeByAge set the second character's value.
+   The port's: this and the graveyard news below are he_RunDecay's, a shared kind's run on every machine (he_errand.h),
+   so they are notices (he.c he_Notice) */
 
 void ai_TellGraveWorkSuccess(AICHAR *chRec) {
   unsigned int v;
@@ -1872,7 +1874,7 @@ void ai_TellGraveWorkSuccess(AICHAR *chRec) {
   v = util_Random(3);
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_OPFER,
              (v & 0xffff) + TXT_MN_ALTERN_LASSEN_EVENT_OPFER_ALTER);
-  he_ShowNews(c->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_FRIEDHOF_12");
+  he_Notice(c->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_FRIEDHOF_12");
 }
 /* 0x5a99e0, tells a character that the graveyard work failed (69 B): the text 0x40ac with one of the three
    sub-texts 0x40a9 .. 0x40ab (util_Random(3)) into ai_NewsText, shown to its netId (1, event 0x5fb, the sound
@@ -1886,7 +1888,7 @@ void ai_TellGraveWorkFailure(AICHAR *chRec) {
   v = util_Random(3);
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_OPFER_ABWEHR,
              (v & 0xffff) + TXT_MN_ALTERN_LASSEN_EVENT_OPFER_ALTER);
-  he_ShowNews(c->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_FRIEDHOF_13");
+  he_Notice(c->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_FRIEDHOF_13");
 }
 /* 0x5a9a30, the graveyard news of the two characters worker / other to `to` (188 B): the text 0x40ad (0x40a3,
    worker's id, its building +0x16c, other's id); with detail the text 0x40ae (0x230 for a feminine worker, else 0x20d,
@@ -1903,7 +1905,7 @@ void ai_GraveyardMessage(AICHAR *to, AICHAR *worker, AICHAR *other,
                (worker->sex ? TXT_PERSONAL_WEIBLICH : TXT_PERSONAL_MAENNLICH) + worker->title);
     strcat(ai_NewsText, ai_NewsSecond);
   }
-  he_ShowNews(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
+  he_Notice(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
 }
 /* 0x5a9af0, the graveyard news of the worker / other characters to `to`, without a detail sentence (83 B):
    the text 0x40af (0x40a3, the worker's id, its building +0x16c, the other's id) into ai_NewsText, shown to
@@ -1922,7 +1924,7 @@ void ai_GraveyardMessagePlain(AICHAR *toRec, AICHAR *workerRec,
   txt_Format(ai_NewsText, TXT_MN_ALTERN_LASSEN_EVENT_MISSERFOLG,
              TXT_MN_ALTERN_LASSEN_UEBERSCHRIFT, worker->id, worker->bld,
              other->id);
-  he_ShowNews(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
+  he_Notice(to->netId, -1, ai_NewsText, 0, 0x5fa, "_NACHRICHTEN_FRIEDHOF_00");
 }
 
 /* the unit's data in the original's order. .rdata: its named constants 0x5eed18 .. 0x5eed88 (after lc.c's literals,

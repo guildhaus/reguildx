@@ -73,7 +73,6 @@ int sv_UsedGroupSlots(struct AIJOB *g);            /* 0x5241b0 */
 void sv_CountGroupMembers(struct AIJOB *g);        /* 0x5241d0 */
 void sv_MoveToGroup(struct AIBLD *o, struct AIOBJ *it, int c,
                     struct AIJOB *g);                     /* 0x524260 */
-void sv_JoinGroupHere(int c, struct AIJOB *g);
 void sv_JoinGroupWithKind(int c, struct AIJOB *g);
 void sv_SendToGroup(struct AIBLD *o, struct AIOBJ *it, int c, struct AIJOB *g);
 void sv_SendToJob(struct AIBLD *o, struct AIOBJ *it, int c, struct AIJOB *g);

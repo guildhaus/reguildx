@@ -115,6 +115,15 @@ pub const shared_kinds = [_]u8{
     0x49, // HE_ANGRIFF, an attack on a building (he_c.c he_RunAttack)
     0x61, // HE_TASCHENDIEB, the pickpockets (he_person.c he_RunGang)
     0x64, // HE_BETRIEBS_PRUEFUNG, the town guard's audit (he_person.c he_RunAudit)
+    // the trainings, a graveyard's or gypsy camp's errands and a computer's master exam (he_errand.h)
+    0x16, // HE_SPIELER_TRAINIEREN, a crime master's training (he_c.c he_RunStudy)
+    0x60, // HE_TALENT_SPIELER, a character's skill training (he_person.c he_RunTraining)
+    0x8f, // HE_FRIEDHOF_TRAINIEREN, a graveyard's training (he_grave.c he_RunGraveTraining)
+    0x8c, // HE_MEISTER_PRODUKTION, the master's own production (he_grave.c he_RunMasterWork)
+    0x8d, // HE_GRABPFLEGE, the grave care (he_grave.c he_RunGraveCare)
+    0x89, // HE_HAUCH_DES_VERFALLS, the graveyard owner's decay (he_grave.c he_RunDecay)
+    0x8a, // HE_PAKT_MIT_DEM_TOD, the graveyard owner's plunder (he_grave.c he_RunPlunder)
+    0x24, // HE_MEISTER_PRUEFUNG, a computer's master exam (he_c.c he_RunMasterExam)
 };
 
 const shared_table: [256]bool = blk: {
@@ -288,12 +297,16 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x28));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x3c));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x49));
-        // the ransom, the message box, a tip, the plague's reaper, a transport
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x60));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x8d));
+        // the ransom, the message box, a tip, the plague's reaper, a transport, the plunder's offer, the haunting
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3d));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x78));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x0f));
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x8b));
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x88));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place
