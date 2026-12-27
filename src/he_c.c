@@ -3191,11 +3191,12 @@ void he_RunSpying(AIJOB *e) {
 
 /* 0x55a5f0, the allocation handler of the brawl event 26 (AIJOB.brawl*, "PRUEGEL"; run handler he_RunBrawl): due now;
    without a hiring building (AIJOB.from -1) the first building of the kind 0x16, else 0xf, is taken; the thug is
-   spawned there (cm_SendSpawnCharacter, "PRUEGEL"; its slot kept, no thug yet), and the building it goes to is
-   the victim's home, else the victim's first building, else one of the gypsyFilter kinds the event's character
-   picks (ai_PickActionBuilding, up to 100.0); none at all: the original reads the id through a null building.
-   @original the victim is read unchecked: a victim gone by the message's arrival crashes the game, as one without a
-   meeting building does (0x55a691, 0x55a714). Kept.
+   spawned there (cm_SendSpawnCharacter, "PRUEGEL"; its slot kept, no thug yet), and the building it goes to is the
+   victim's home, else the victim's first building, else one of the gypsyFilter kinds the event's character picks
+   (ai_PickActionBuilding, up to 100.0).
+   The port's: fixes the original's victim and meeting building, read without a test (0x55a691, 0x55a714): a victim gone
+   by the message's arrival, or none of the buildings, crashed the game. Such a beating ends at its first run, which
+   kills its thug (stage -1).
    The port's: a shared kind, its alloc in the events' region on every machine: the spawn applies in place, so the
    thug's netId is kept at once, where the original kept the slot for its run's stage 0 */
 void he_AllocBrawl(AIJOB *e) {
@@ -3217,6 +3218,10 @@ void he_AllocBrawl(AIJOB *e) {
   br->brawlThug = c != 0 ? c->netId : -1;
   br->brawlCrime = -1;
   victim = gm_FindChar(br->brawlVictim);
+  if (victim == 0) {
+    e->stage = HE_STAGE_ENDED;
+    return;
+  }
   if (victim->bld2 != 0)
     home = victim->bld2;
   else
@@ -3225,6 +3230,10 @@ void he_AllocBrawl(AIJOB *e) {
     if (ai_PickActionBuilding(&ai_Chars[e->chr], 6, gypsyFilter, (int)home,
                               100.0f, &at) != 0)
       home = gm_BuildQuery(1, 1, at);
+  }
+  if (home == 0) {
+    e->stage = HE_STAGE_ENDED;
+    return;
   }
   br->brawlMeet = home->id;
 }
