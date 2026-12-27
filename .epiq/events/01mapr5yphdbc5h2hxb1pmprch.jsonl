@@ -499,3 +499,4 @@
 {"v":1,"id":["01MAVNYNGCP8G0308XZE52M4QV","01MAVNYNFS5ER2FEH583WQZ3T9"],"move.node":{"id":"01MAVNWYR529HA00YMS3SSYKSG","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"7fffffffffffffffffffffff"}}
 {"v":1,"id":["01MAVNYNGX1SQF73DKNXR7W2JV","01MAVNYNGCP8G0308XZE52M4QV"],"move.node":{"id":"01MAVHRA5PSZMT8X29RN3S1CDS","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"bfffffffffffffffffffffff"}}
 {"v":1,"id":["01MAWFVTPX8SYTCSHM9T1WENXR","01MAWFNRP966ZGM73PVN5B2XW5"],"add.issue":{"id":"01MAWFVTPWZ7VG1B3E6J0WA2B7","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"Savegame preview screenshot rendering is bugged","rank":"fffffffffcb7cb7cb7cb7cb6"}}
+{"v":1,"id":["01MAWFWX7FYDZD4CV4FTQPTS5J","01MAWFVTPX8SYTCSHM9T1WENXR"],"edit.description":{"id":"01MAWFVTPWZ7VG1B3E6J0WA2B7","md":"The colors are not correct. In the original non-TL exe the savegame preview screenshots are rendered correctly"}}
