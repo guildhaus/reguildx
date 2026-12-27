@@ -388,21 +388,24 @@ pub const HomeRoom = enum(u16) {
     music_room = c.ob_MUSIKZIMMER,
 };
 
-/// A piece a building's upgrade adds, of the ones the crime masters' and the graveyard owners' choices look for: the
-/// thieves' guild's prison a kidnapping needs (ai.c ai_CalcMeisterDiebe, he_c.c he_RunKidnap's cell), the
-/// graveyard's angel statue, gargoyle head and ruins its owner's ways 3, 0 and 2 need (am_grave.c
-/// ai_DecideGraveyardOwner3, 0, 2: the pact 0x8a, the haunting 0x88, the decay 0x89).
+/// A piece a building's upgrade adds, of the ones the crime masters', the graveyard owners' and the innkeepers' choices
+/// look for: the thieves' guild's prison a kidnapping needs (ai.c ai_CalcMeisterDiebe, he_c.c he_RunKidnap's cell),
+/// the graveyard's angel statue, gargoyle head and ruins its owner's ways 3, 0 and 2 need (am_grave.c
+/// ai_DecideGraveyardOwner3, 0, 2: the pact 0x8a, the haunting 0x88, the decay 0x89), the inn's dark corner its
+/// robbery 0x74 needs (he_person.c he_StartDarkCorner).
 pub const BuildingPiece = enum(u16) {
     prison = c.ob_DIEBESGILDE_GEFAENGNIS,
     angel_statue = c.ob_ENGELSSTATUE,
     gargoyle_head = c.ob_GARGOYLENKOPF,
     ruins = c.ob_RUINEN,
+    dark_corner = c.ob_DUNKLE_ECKE,
 
     /// the building class (AIBTYPE.kind) whose upgrades hold the piece
     fn kind(p: BuildingPiece) u8 {
         return switch (p) {
             .prison => c.gt_DIEBESGILDE,
             .angel_statue, .gargoyle_head, .ruins => c.gt_FRIEDHOF,
+            .dark_corner => c.gt_WIRTSHAUS,
         };
     }
 };

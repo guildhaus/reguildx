@@ -99,8 +99,8 @@ int pcmd_SetProductionSetting(struct AIBLD *bld, const struct G8SETTING *view, i
    none */
 int pcmd_TownBuyout(struct AIBLD *bld);
 
-/* the watch's claim of an attack (seam C, docs/lockstep.md; he_c.c he_DetectAttack, issued by the machine
-   holding the attack event): binds the watch (a patrol event HE_STREIFE not of the character attacker, a netId, and
+/* the watch's claim of an attack (seam C, docs/lockstep.md), which no code issues: every attack binds in place
+   (sim_BindWatchHere): binds the watch (a patrol event HE_STREIFE not of the character attacker, a netId, and
    with a guard) to the attack event attack while its patrolWait is HE_WATCH_FREE, due in HE_WATCH_BIND_MINUTES; the
    first claim in the server's order wins, a later one is refused on every machine; the send slot, -1: none */
 int pcmd_BindWatch(struct AIJOB *watch, int attack, int attacker);

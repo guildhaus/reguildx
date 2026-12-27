@@ -49,11 +49,12 @@ static int he_IsErrandKind(int kind) {
   case HE_TASCHENDIEB:
   case HE_BETRIEBS_PRUEFUNG:
   /* the crews whose job the crime masters read too: the watches, the raids, the ambushes and the patrols of the
-     surroundings */
+     surroundings; and the robbers' camp's robbery, whose gang its workers are, as the raid's are the town guard's */
   case HE_STREIFE:
   case HE_RAZZIA:
   case HE_UEBERFALL:
   case HE_UMLAND_PATROL:
+  case HE_RAUBZUG:
     return 1;
   }
   return 0;

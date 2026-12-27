@@ -4173,7 +4173,9 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
       pos.y = b->object->pos.y;
       pos.z = b->object->pos.z;
     }
-    for (j = he_FindEvent(1, 0, HE_SPIONAGE); j != 0; j = he_NextEvent()) {
+    /* the port's: by the spyings' ids, the same on every machine, where the original walked its record slots: the
+       news (he_Notice counts event ids) and the evidence's first refusal follow the walk */
+    for (j = he_FindKindById(HE_SPIONAGE); j != 0; j = he_NextEvent()) {
       if (j->spyingVictim == ai_Crimes[slot].culprit) {
         if (gv_AddEvidence(rec->id, ai_Chars[j->chr].netId) == 0)
           break;

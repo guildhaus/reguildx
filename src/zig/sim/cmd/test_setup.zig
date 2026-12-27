@@ -18,7 +18,8 @@
 //! main_EndRound), which the scripted run's two years do not bring.
 //! piece: an upgrade's piece (World.addPiece) in a building of any owner whose class holds it, as the upgrade adds
 //! it: the thieves' guild's prison a kidnapping needs, the graveyard's pieces its owner's haunting, decay and pact
-//! need, which a computer buys at random over years; refused for another class's building and one that has it.
+//! need, the inn's dark corner its robbery needs, which a computer buys at random over years; refused for another
+//! class's building and one that has it.
 //! history: the yearly history's text command (World.runHistory), which a run's history texts may never hold; its
 //! events (the conversion 0x81, the delay 0x80, the exam offer 0x7f, the donation 0x54, the investment 0x55) are
 //! shared kinds.

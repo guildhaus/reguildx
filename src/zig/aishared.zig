@@ -116,11 +116,17 @@ pub const shared_kinds = [_]u8{
     0x61, // HE_TASCHENDIEB, the pickpockets (he_person.c he_RunGang)
     0x64, // HE_BETRIEBS_PRUEFUNG, the town guard's audit (he_person.c he_RunAudit)
     // the crime masters' crew events: the watches, the town guard's raid and patrol of the surroundings, the
-    // robbers' ambush (he_errand.h)
+    // robbers' ambush and robbery (he_errand.h)
     0x43, // HE_STREIFE, a watch (he_person.c he_RunPatrol)
     0x44, // HE_RAZZIA, a raid on a building (he_person.c he_RunRaid)
     0x48, // HE_UEBERFALL, an ambush of transports (he_c.c he_RunAmbush)
     0x65, // HE_UMLAND_PATROL, a patrol of the surroundings (he_person.c he_RunCountryPatrol)
+    0x75, // HE_RAUBZUG, a robbers' camp's robbery of a building (he_c.c he_RunRobbery)
+    // the dark deeds, each done by a figure spawned for it
+    0x18, // HE_SPIONAGE, the spying on a character (he_c.c he_RunSpying)
+    0x19, // HE_SABOTAGE, a building's sabotage (he_c.c he_RunSabotage)
+    0x1a, // HE_PRUEGEL, a character's beating (he_c.c he_RunBrawl)
+    0x74, // HE_DUNKLE_ECKE, an inn's dark corner (he_person.c he_RunDarkCorner)
     // the trainings, a graveyard's or gypsy camp's errands and a computer's master exam (he_errand.h)
     0x16, // HE_SPIELER_TRAINIEREN, a crime master's training (he_c.c he_RunStudy)
     0x60, // HE_TALENT_SPIELER, a character's skill training (he_person.c he_RunTraining)
@@ -319,6 +325,11 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x94));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x43));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x48));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x18));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x19));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x1a));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x74));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x75));
         // the ransom, the message box, a tip, the plague's reaper, a transport, the protection money
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x62));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3d));

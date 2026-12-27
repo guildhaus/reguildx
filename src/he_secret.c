@@ -878,7 +878,8 @@ int he_SecretRoomCatchSpy(AICHAR *agent, AIJOB *ev, AIJOB *spy) {
     guard = (s->secretRoomStrength + 1) * 0.5f;
     skill = gm_GetSkill(employer, 2);
     if (gm_GetSkill(victim, 2) + guard > skill + spyBonus) {
-      spy->exSlot = cm_SendExSetHE(-1, spy);
+      /* by message only: the spying is a shared kind, its record every machine's */
+      cm_SendExSetHE(-1, spy);
       txt_Format(text, TXT_MN_SPIONE_AUSSCHALTEN_EVENT_PLAYER, victim->id);
       he_ShowNews(employer->netId, -1, text, 1, 0x5fb,
                   "_NACHRICHTEN_DOMIZIL_10");

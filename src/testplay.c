@@ -692,9 +692,24 @@ static int tp_Crew(const AIBLD *b, int n, int busy, int *ids) {
   return k;
 }
 
-/* KIDNAP, ATTACK and RAID: the message the crime master of the building from sends (ai.c ai_CalcMeisterDiebe's
-   kidnapping, ai_CalcAngriff's attack), or a town guard's raid window, against the building to with up to the
-   script's number of people, from this machine */
+/* ROBBERY's gang: up to n of b's people as tp_Crew picks them, then those on an ambush, whom a camp's master may keep
+   on it all day (the robbery window sends whom the player selected), but its owner; their count */
+static int tp_Gang(const AIBLD *b, int n, int *ids) {
+  const AICHAR *c;
+  int i, k = tp_Crew(b, n, 0, ids);
+
+  for (i = 0; i < AI_MAX_CHARS && k < n; i++) {
+    c = &ai_Chars[i];
+    if (c->id != AI_NO_CHAR && c->health != 0 && c->bld == b && c->title && i != b->owner && c->job != 0 &&
+        c->job->kind == HE_UEBERFALL)
+      ids[k++] = c->netId;
+  }
+  return k;
+}
+
+/* KIDNAP, ATTACK, RAID and ROBBERY: the message the crime master of the building from sends (ai.c
+   ai_CalcMeisterDiebe's kidnapping, ai_CalcAngriff's attack), or a town guard's raid window, a robbers' camp's robbery
+   window (lc.c), against the building to with up to the script's number of people, from this machine */
 static void tp_Crime(const TPSTEP *st, const char *line) {
   AIBLD *from = tp_AnyBuilding(st->args[0], st->args[1]);
   AIBLD *to = tp_AnyBuilding(st->args[2], st->args[3]);
@@ -736,6 +751,14 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
     msg.flags = 2;
     msg.arg[0] = to->id;
     msg.arg[1] = from->id;
+  } else if (st->cmd == TP_ROBBERY) {
+    if (kind != gt_RAEUBERLAGER) {
+      netsum_Trace("testplayer: skipped \"%s\": building %d is no robbers' camp", line, from->id);
+      return;
+    }
+    msg.type = HE_RAUBZUG;
+    msg.arg[0] = to->id;
+    msg.arg[1] = from->id;
   } else {
     if (kind != gt_DIEBESGILDE && kind != gt_STADTWACHE) {
       netsum_Trace("testplayer: skipped \"%s\": building %d is no thieves' guild or town guard", line, from->id);
@@ -745,10 +768,13 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
     msg.arg[0] = to->id;
     msg.arg[1] = from->id;
   }
-  n = tp_Crew(from, st->args[4], st->cmd == TP_RAID, msg.ids);
+  if (st->cmd == TP_ROBBERY)
+    n = tp_Gang(from, st->args[4], msg.ids);
+  else
+    n = tp_Crew(from, st->args[4], st->cmd == TP_RAID, msg.ids);
   if (n == 0) {
     netsum_Trace("testplayer: skipped \"%s\": building %d has nobody free%s", line, from->id,
-                 st->cmd == TP_RAID ? " or on a watch or patrol" : "");
+                 st->cmd == TP_RAID ? " or on a watch or patrol" : st->cmd == TP_ROBBERY ? " or on an ambush" : "");
     return;
   }
   netsum_Trace("testplayer: \"%s\" (building %d of %d against building %d of %d, %d people, event id %d)", line,
@@ -851,6 +877,74 @@ static int tp_Offered(const char *line, int order) {
                "0x%x, flags 0x%x 0x%x, office %d)",
                line, order, me->level, me->relatives[0], me->ailments, me->flags1c8, me->flags1cc, me->officeKind);
   return 0;
+}
+
+/* SABOTAGE: the player's sabotage window's order (lcdom.c ai_SabotageCallback) against the building of another owner,
+   at the window's price, from the player's residence, from this machine */
+static void tp_Sabotage(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  ORDMSG arg;
+  AIMSG msg;
+  int price;
+
+  if (b == 0 || b->owner == AI_NO_CHAR || b->owner == ai_PlayerId) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of another owner", line, st->args[0], st->args[1]);
+    return;
+  }
+  if (he_NoProtectionEvent(b) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": building %d is protected", line, b->id);
+    return;
+  }
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = 1;
+  price = (int)(gm_GetWorth(me->id) * 0.02f + gm_EquipmentValue(b, 100) * 0.05f);
+  if (ord_DispatchOrder(0x1b, me, &arg) & 2)
+    price /= 2;
+  if (!tp_Affords(line, 0, price))
+    return;
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_SABOTAGE;
+  msg.to = me->netId;
+  msg.fromId = me->bld2 != 0 ? me->bld2->id : -1;
+  msg.time = ai_Time_rec;
+  msg.flags = 1;
+  msg.sabotage.price = price;
+  msg.sabotage.bld = b->id;
+  netsum_Trace("testplayer: \"%s\" (building %d of %d, price %d, event id %d)", line, b->id, b->owner, price,
+               ai_EventId);
+  cm_BeginGroup("sabotage");
+  cm_SendLongMessage(&msg);
+  cm_EndGroup("sabotage");
+}
+
+/* DARKCORNER: the dark corner window's robbery (lc.c ai_DarkCornerTable) of the inn with its dark corner, as its
+   owner's message from the inn's work room, from this machine */
+static void tp_DarkCorner(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  AIOBJ *room;
+  AIMSG msg;
+
+  if (b == 0 || b->owner == AI_NO_CHAR || ai_BTypesPtr[b->type].kind != gt_WIRTSHAUS ||
+      gm_Query(b->objList, 2, 6, 0, ob_DUNKLE_ECKE) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no owned inn %d.%d with a dark corner", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  room = gm_Query(b->objList, 1, 0, ob_WIRTSHAUS_ARBEITSRAUM);
+  if (room == 0)
+    room = gm_GetGebaeudeHauptraum(b);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_DUNKLE_ECKE;
+  msg.flags = 2;
+  msg.to = ai_Chars[b->owner].netId;
+  msg.fromId = b->id;
+  msg.time = ai_Time_rec;
+  msg.arg[1] = b->id;
+  msg.arg[2] = room != 0 ? room->objId : -1;
+  netsum_Trace("testplayer: \"%s\" (inn %d of %d, room %d, event id %d)", line, b->id, b->owner, msg.arg[2],
+               ai_EventId);
+  cm_SendLongMessage(&msg);
 }
 
 /* the k-th (from 0, in the character table's order) other living player character, human or computer: a computer
@@ -1668,6 +1762,7 @@ static void tp_Run(const TPSTEP *st) {
   case TP_KIDNAP:
   case TP_ATTACK:
   case TP_RAID:
+  case TP_ROBBERY:
     tp_Crime(st, line);
     return;
   case TP_WATCH:
@@ -1675,6 +1770,12 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_DEMOLISH:
     tp_Demolish(st, line);
+    return;
+  case TP_SABOTAGE:
+    tp_Sabotage(st, line);
+    return;
+  case TP_DARKCORNER:
+    tp_DarkCorner(st, line);
     return;
   case TP_HAUNT:
     tp_Haunt(st, line);

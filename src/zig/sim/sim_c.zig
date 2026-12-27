@@ -436,7 +436,7 @@ export fn sim_MoveBuildingMoney(bld: ?*boundary.CBuilding, to: c_int, amount: c_
     return 0;
 }
 
-/// watch_bind's rule for an attack of a shared kind, which every machine runs at one point (docs/lockstep.md, seam C):
+/// watch_bind's rule for an attack, a shared kind, which every machine runs at one point (docs/lockstep.md, seam C):
 /// the watch bound in place, as the command's arrival binds it. 0: bound, -1: refused, nothing changed.
 export fn sim_BindWatchHere(watch: ?*boundary.CEvent, attack: c_int, attacker: c_int) callconv(.c) c_int {
     const e: world.Event = .{ .raw = watch orelse return -1 };

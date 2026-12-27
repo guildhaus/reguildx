@@ -1,16 +1,14 @@
-//! The watch's claim of an attack (seam C, docs/lockstep.md): he_c.c he_DetectAttack picks the watch from the
-//! attacker's machine's view of the guards (a guard nearer to the attacked building than the attack's range), which
-//! stays local like a click, and claims it with this command instead of writing the watch's patrolWait and end and
-//! posting its whole record. Compare and set: the first claim in the server's order binds the watch, a later one
-//! finds it bound and is refused on every machine alike; the losing attack sends nothing.
+//! The watch's binding to an attack (seam C, docs/lockstep.md), in place of the original's write of the watch's
+//! patrolWait and end and the post of its whole record. Every attack (he_c.c: the burglary, the sabotage, the beating,
+//! the robbery) is a shared kind, which every machine runs at one point: the watch he_DetectAttack picks binds by this
+//! rule in place (`bindHere`, sim_c.zig sim_BindWatchHere, he_c.c he_WatchCatchesHere). As a command
+//! (pcmd_BindWatch), which no code issues, it binds at its arrival: compare and set, the first in the server's order
+//! binds the watch, a later one finds it bound and is refused on every machine alike.
 //!
 //! The rule is the shared part of the original's choice: a watch (the patrol event HE_STREIFE), not bound to an attack
 //! yet (patrolWait HE_WATCH_FREE), not of the attacker's character (the event's netId) and with a guard, as
 //! he_DetectAttack skips the others. Bound, it is due HE_WATCH_BIND_MINUTES from the arrival, when its run
-//! (he_person.c he_RunPatrol) waits for its guards and frees it again (patrol_step's release). Any player may issue it:
-//! the attack event, flag 1, lives on the attacker's machine only, so no other machine can check it. An attack of a
-//! shared kind, which every machine runs at one point, binds by the same rule in place (`bindHere`, sim_c.zig
-//! sim_BindWatchHere).
+//! (he_person.c he_RunPatrol) waits for its guards and frees it again (patrol_step's release).
 
 const std = @import("std");
 const world = @import("../world.zig");

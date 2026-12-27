@@ -4387,10 +4387,9 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
        ev = he_NextEvent()) {
     if (ev->spyingVictim == ch->netId) {
       txt_Format(text, TXT_MN_NEU_SPIONAGE_FEEDBACK + 2, ch->id);
-      /* the slot stays in the record: the owner's he_RunSpying waits on it, so it runs no round of the event
-         until the end reaches it */
+      /* the end goes by message: every machine's record ends at its message point */
       if (sv_MessageBox((intptr_t)text, 0x101) != 0)
-        ev->exSlot = he_SendDueNow(-1, ev);
+        he_SendDueNow(-1, ev);
       return 0;
     }
     running++;

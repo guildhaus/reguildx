@@ -1679,8 +1679,8 @@ static void he_FreePatrol(AIJOB *e) { he_ErrandFreeCrew(e); }
    0x1a6a and cm_SendMoveGoods; "GOTO_START: %i") -> -1, the end; a building not found ends it as well.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, each post a patrol step in place (pcmd.h sim_PatrolStepHere, he_PostPatrol), its sends in place, its news
-   a notice. A claim of a one-machine attack (watch_bind) binds it at that command's message point. A watch at stage
-   -2 is freed in the same run, also bound or without guards */
+   a notice. An attack binds it in place (he_c.c he_WatchCatchesHere). A watch at stage -2 is freed in the same run,
+   also bound or without guards */
 void he_RunPatrol(AIJOB *e) {
   AIBLD *b;
   AIOBJ *o;
@@ -5701,16 +5701,19 @@ void he_RunDiseaseSim(AIJOB *e) {
 /* 0x54ef70, the init of the "Dunkle Ecke" (dark corner) robbery event 0x74: no carrier, a random walk over the
    buildings, 5 + random(4) steps, due a minute from now; it ends at once when another player's robbery runs at the
    same victim, or the victim building or its job table (object 0x12c) is gone; else the job table gets the year,
-   and the carrier figure (cm_SendSpawnCharacter 0xe "DunkleEcke") is spawned at the victim */
+   and the carrier figure (cm_SendSpawnCharacter 0xe "DunkleEcke") is spawned at the victim.
+   The port's: a shared kind, its alloc in the events' region on every machine, no copies (no opts 4): its draws from
+   the events' stream, the group applied in place at its end, so the carrier's netId is kept at once (the original
+   kept the spawn's slot for its run's stage 0) */
 
 void he_StartDarkCorner(AIJOB *e) {
   AIJOB *d = e;
   AIJOB *o;
   AIBLD *bld;
   AIOBJ *jt;
+  AICHAR *c;
+  int slot;
 
-  if ((e->opts & 4) != 0)
-    return;
   d->darkCornerCarrier = -1;
   d->darkCornerCursor = util_Random(0x100);
   d->darkCornerStep = ai_RandomStrides[util_Random(0x10)];
@@ -5740,10 +5743,32 @@ void he_StartDarkCorner(AIJOB *e) {
     cm_SendFieldDeltas();
   }
   cm_BeginGroup("Dunkle Ecke");
-  d->darkCornerCarrier =
-      cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, bld->id, -1, 0, 0, 0, "DunkleEcke");
+  slot = cm_SendSpawnCharacter(AICHAR_SPAWN_CARRIER, bld->id, -1, 0, 0, 0, "DunkleEcke");
   e->exSlot = cm_SendExSetHE(0, e);
   cm_EndGroup("Dunkle Ecke");
+  c = slot != -1 ? (AICHAR *)cm_GetSlotValue(slot) : 0;
+  if (c != 0)
+    d->darkCornerCarrier = c->netId;
+}
+
+/* the port's: the open crimes of others since the robbery's start (state 1, not the victim owner's) the dark corner
+   takes as proofs, up to want of them into loot, the lowest crime ids first; their count. The original walked
+   ai_Crimes from a random slot with a random stride (0x54f632, 0x54f901) */
+static int he_DarkCornerProofs(const AIJOB *e, const AIBLD *bld, int want, int *loot) {
+  int i, k, pick, last = -1;
+
+  for (k = 0; k < want; k++) {
+    pick = -1;
+    for (i = 0; i < 0x200; i++)
+      if (ai_Crimes[i].id != -1 && ai_Crimes[i].id > last && ai_Crimes[i].state == 1 &&
+          ai_Crimes[i].culprit != ai_Chars[bld->owner].netId && gm_CompareTime(&e->start, &ai_Crimes[i].time) != 1 &&
+          (pick == -1 || ai_Crimes[i].id < ai_Crimes[pick].id))
+        pick = i;
+    if (pick == -1)
+      break;
+    last = loot[k] = ai_Crimes[pick].id;
+  }
+  return k;
 }
 /* 0x54f160, the run handler of the "Dunkle Ecke" robbery event 0x74 (AIJOB.darkCorner*): stage 0 waits for the carrier
    figure (its id once spawned, else a day later stage 4); stage 1 walks the buildings to the next target of a kind
@@ -5752,7 +5777,14 @@ void he_StartDarkCorner(AIJOB *e) {
    target owner's skill 2, then sends the carrier on (stage 1) or, its steps done, to the victim (stage 3); stage 3
    at the victim (stage 4 at once) takes up to loot (0 .. 3; stage 4 draws it against the victim owner's skill 2)
    open crimes of others from ai_Crimes as proofs (cm_SendProofExecuted), writes them into the victim's job table
-   and tells its owner (the news 0x18a9 / 0x18aa); freed with the flag 2 it removes the carrier */
+   and tells its owner (the news 0x18a9 / 0x18aa); freed with the flag 2 it removes the carrier.
+   @original the stage 2 reads the skill of a target's owner unchecked (gm_GetSkill of ai_Chars[0xffff], 0x54f482);
+   the walk takes ownerless buildings of its kinds too (an empty house, the town hall).
+   The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
+   in place, its news notices; the carrier, kept by the alloc, is killed by every machine's run, where the original's
+   active copy killed it (its passive copies had no carrier). An ownerless target counts a skill of 0, where the
+   port's read would leave the character table, each machine's own memory. The proofs are the lowest crime ids
+   (he_DarkCornerProofs) */
 
 void he_RunDarkCorner(AIJOB *e) {
   char text[0x400];
@@ -5767,25 +5799,17 @@ void he_RunDarkCorner(AIJOB *e) {
   float skill;
 
   if (e->stage == -1 || e->stage == -2) {
-    if (he_IsActive(e)) {
-      c = gm_FindChar(d->darkCornerCarrier);
-      if (c != 0) {
-        cm_SendChrStop(c->netId);
-        cm_SendKillCharacter(c->netId, 1);
-      }
+    c = gm_FindChar(d->darkCornerCarrier);
+    if (c != 0) {
+      cm_SendChrStop(c->netId);
+      cm_SendKillCharacter(c->netId, 1);
     }
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
   switch (e->stage) {
   case 0:
-    if (cm_GetSlotState(d->darkCornerCarrier) == CM_SLOT_DONE) {
-      d->darkCornerCarrier =
-          ((AICHAR *)cm_GetSlotValue(d->darkCornerCarrier))->netId;
+    if (gm_FindChar(d->darkCornerCarrier) != 0) {
       gm_AddTime(&e->end, 0, 1, 0);
       e->exSlot = cm_SendExSetHE(1, e);
       return;
@@ -5851,7 +5875,7 @@ void he_RunDarkCorner(AIJOB *e) {
       return;
     }
     d->darkCornerSteps--;
-    skill = gm_GetSkill(&ai_Chars[bld->owner], 2);
+    skill = bld->owner != 0xffff ? gm_GetSkill(&ai_Chars[bld->owner], 2) : 0.0f;
     if (d->darkCornerLoot < 1)
       d->darkCornerLoot++;
     else
@@ -5888,23 +5912,10 @@ void he_RunDarkCorner(AIJOB *e) {
     }
     d->darkCornerLoot = MAX(MIN(d->darkCornerLoot, 3), 0);
     if (d->darkCornerLoot != 0) {
-      int w;
-
       loot[0] = -1;
       loot[1] = -1;
       loot[2] = -1;
-      idx = util_Random(0x200);
-      w = ai_CharWalkSteps[util_Random(8)];
-      n = 0x200;
-      i = 0;
-      while (n != 0 && i < d->darkCornerLoot) {
-        if (ai_Crimes[idx].id != -1 && ai_Crimes[idx].state == 1 &&
-            ai_Crimes[idx].culprit != ai_Chars[bld->owner].netId &&
-            gm_CompareTime(&e->start, &ai_Crimes[idx].time) != 1)
-          loot[i++] = ai_Crimes[idx].id;
-        n--;
-        idx = (idx + w) % 0x200;
-      }
+      i = he_DarkCornerProofs(e, bld, d->darkCornerLoot, loot);
       d->darkCornerLoot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
@@ -5919,12 +5930,10 @@ void he_RunDarkCorner(AIJOB *e) {
     }
     if (d->darkCornerLoot != 0) {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT);
-      he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec,
-                             bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
     } else {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT + 1);
-      he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec,
-                             bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
     }
     e->exSlot = cm_SendExSetHE(-1, e);
     break;
@@ -5940,23 +5949,10 @@ void he_RunDarkCorner(AIJOB *e) {
       d->darkCornerLoot += util_RandomF() * 0.66f < s ? 1 : 0;
     }
     if (d->darkCornerLoot != 0) {
-      int w;
-
       loot[0] = -1;
       loot[1] = -1;
       loot[2] = -1;
-      idx = util_Random(0x200);
-      w = ai_CharWalkSteps[util_Random(8)];
-      n = 0x200;
-      i = 0;
-      while (n != 0 && i < d->darkCornerLoot) {
-        if (ai_Crimes[idx].id != -1 && ai_Crimes[idx].state == 1 &&
-            ai_Crimes[idx].culprit != ai_Chars[bld->owner].netId &&
-            gm_CompareTime(&e->start, &ai_Crimes[idx].time) != 1)
-          loot[i++] = ai_Crimes[idx].id;
-        n--;
-        idx = (idx + w) % 0x200;
-      }
+      i = he_DarkCornerProofs(e, bld, d->darkCornerLoot, loot);
       d->darkCornerLoot = i;
       for (k = 0; k < i; k++)
         cm_SendProofExecuted(loot[k], ai_Chars[bld->owner].netId);
@@ -5971,12 +5967,10 @@ void he_RunDarkCorner(AIJOB *e) {
     }
     if (d->darkCornerLoot != 0) {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT);
-      he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec,
-                             bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
     } else {
       txt_Format(text, TXT_MN_DUNKLE_ECKE_EVENT + 1);
-      he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec,
-                             bld->id, d->darkCornerAmount, 0, "");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5ec, bld->id, d->darkCornerAmount, 0, "");
     }
     e->end = ai_Time_rec;
     e->exSlot = cm_SendExSetHE(-1, e);

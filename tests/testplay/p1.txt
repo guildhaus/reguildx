@@ -56,6 +56,12 @@
 # machine; a second invitation finds the feast planned. At the start the robbers' camp demands protection money for the
 # joinery with another of its people (p0.txt's took the first), which the player refuses at 09:05 (its collector walks
 # from a quarter of an hour to two and a half, then asks for three hours).
+# The dark deeds (docs/lockstep.md), each its window's order: the setup PIECE gives the inn 53.0 (a computer's) a dark
+# corner, whose robbery (DARKCORNER, its owner's) walks its carrier through the town's buildings for most of a day and
+# hands the owner open crimes of others as proofs; the inn 53.1 has none. The player's saboteur blows up the building
+# 47.0 (a computer's), unless a watch catches him; 50.0 is the player's own joinery. The robbers' camp 39.0 (a
+# computer's) robs the building 5.0 with one or two of its people on an ambush (ROBBERY): a watch that sees the gang at
+# the door catches it, else it breaks in; 11.0 is no camp.
 year 0 06:04 PROTECT 50.0 expect issued
 year 0 06:05 PIECE 72.0 508 expect applied
 year 0 06:07 PIECE 72.0 516 expect applied
@@ -140,6 +146,9 @@ year 1 09:15 INSULT 1 expect issued
 year 1 09:32 OFFICE 1 expect applied
 year 1 09:50 APPLYOFFICE 0 expect issued
 year 1 09:55 APPLYOFFICE 0 expect skipped
+year 1 14:00 PIECE 53.0 300 expect applied
+year 1 14:02 DARKCORNER 53.0 expect issued
+year 1 14:04 DARKCORNER 53.1 expect skipped
 year 2 10:00 HAUNT 72.0 0 1 expect issued
 year 2 11:00 THEFT 72.0 expect issued
 year 2 13:30 ANSWER 37 0 expect applied
@@ -151,3 +160,7 @@ year 2 15:12 CELLAR 4.0 100 expect refused NotCellar
 year 2 15:22 BUYOUT 4.0 expect refused NotResource
 year 2 15:42 QUICKSAVE expect skipped
 year 2 16:02 COURT 1 expect issued
+year 2 16:30 ROBBERY 39.0 5.0 2 expect issued
+year 2 16:32 ROBBERY 11.0 5.0 1 expect skipped
+year 2 16:56 SABOTAGE 47.0 expect issued
+year 2 16:58 SABOTAGE 50.0 expect skipped

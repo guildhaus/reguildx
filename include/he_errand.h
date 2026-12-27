@@ -6,11 +6,11 @@
    he_KindShared): a business's (the production, mining, deposits, harvest, herbs and animals, the item sales, the
    customers, the cart repairs, the trade watches, the storage slots and capacity, the renovations and upgrades), the
    crime masters' (the kidnap, the burglary, the building spying, the attack, the pickpockets, the town guard's audit,
-   the watches, the raids, the patrols of the surroundings and the ambushes), the trainings (a crime master's, a
-   character's skill, a graveyard's), a graveyard's or gypsy camp's (the master's own production, grave care, the
-   owner's decay and plunder) and a computer's master exam. One record on every machine, run in the events' region,
-   freed at once where its code frees it; their handlers move their workers in place, and a freed record's workers
-   leave it in place in a network game.
+   the watches, the raids, the patrols of the surroundings, the ambushes and the robbers' camp's robberies), the
+   trainings (a crime master's, a character's skill, a graveyard's), a graveyard's or gypsy camp's (the master's own
+   production, grave care, the owner's decay and plunder) and a computer's master exam. One record on every machine,
+   run in the events' region, freed at once where its code frees it; their handlers move their workers in place, and a
+   freed record's workers leave it in place in a network game.
 
    The protection money (in a network game an active copy on one machine and passive ones on the others) puts the
    collector its message names on the job on every copy at its creation, where the business's masters run on every

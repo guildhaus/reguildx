@@ -1678,7 +1678,9 @@ typedef struct
           sabotageBlasts; /* 0xc2, the explosions set off so far (stage 5) */
       char sabotagePadc3;
       int sabotageSaboteur; /* 0xc4, the netId of the saboteur (the character the spawn request made), -1: none */
-      int sabotageSlot; /* 0xc8, the cm slot of the pending request (the spawn, the walk, the accusation), -1: none */
+      int sabotageCrime; /* 0xc8, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
+                            the original kept its pending cm requests' slot here, the port reads each in the run that
+                            sent it */
       int sabotageWatch; /* 0xcc, the id of the watch event that caught the saboteur (HEDETECT.found, AIJOB.patrolGuards / patrolWait) */
       int sabotageFee;   /* 0xd0, the money the event's character pays for it */
     };
@@ -1694,7 +1696,8 @@ typedef struct
       AITIME
       spyingUntil; /* 0xc8, the end: 3 days (4 when order 0x26 answers 2) + AIJOB.spyingDays from now */
       char spyingPadd6[2];
-      int spyingSpy; /* 0xd8, the cm slot of the spy's creation, then its netId; -1: none */
+      int spyingSpy; /* 0xd8, the netId of the spy its creation made, -1: none; the original kept the creation's cm
+                        slot here until its run's stage 0 */
       char spyingPaddc[8];
       int spyingFee; /* 0xe4, the money the event's character pays for the spy */
       int spyingDays; /* 0xe8, the days of spying asked for */
@@ -1708,8 +1711,9 @@ typedef struct
       int brawlVictim; /* 0xb4, the netId of the character beaten up (gm_FindChar; the run handler's
                       money moves and accusation name it) */
       char brawlPadb8[0x10];
-      int brawlThug; /* 0xc8, the netId of the thug (the run handler takes it from the spawn slot), -1: none */
-      int brawlSlot; /* 0xcc, the cm slot of the pending request (the spawn, the walk) */
+      int brawlThug; /* 0xc8, the netId of the thug the spawn made, -1: none */
+      int brawlCrime; /* 0xcc, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
+                         the original kept its pending cm requests' slot here (the spawn, the walk, the accusation) */
       int brawlMeet; /* 0xd0, the id of the building the thug goes to: the victim's home, else one of
                     its buildings, else one of the gypsyFilter kinds near it */
       int brawlWatch; /* 0xd4, the id of the watch event that caught the thug (HEDETECT.found, AIJOB.patrolGuards / patrolWait) */
@@ -1868,7 +1872,8 @@ typedef struct
     };
     struct { /* of the "Dunkle Ecke" robbery event 0x74 (its init
                 he_StartDarkCorner, run handler 0x54f160) */
-      int darkCornerCarrier; /* 0xac, the cm slot of the carrier figure, then its id; -1: none */
+      int darkCornerCarrier; /* 0xac, the netId of the carrier figure its creation made, -1: none; the original
+                                kept the creation's cm slot here until its run's stage 0 */
       int darkCornerVictim; /* 0xb0, the id of the victim building */
       int darkCornerAmount; /* 0xb4, the amount */
       int darkCornerTarget; /* 0xb8, the next target building, -1 at the start */
@@ -2366,7 +2371,8 @@ typedef struct
          laid out as the burglary's AIJOB.burglary*; the gang is AIJOB.ids */
       int robberyTarget; /* 0xac, the id of the building raided */
       int robberyHome; /* 0xb0, the id of the gang's building, where it goes back to */
-      int robberySlot; /* 0xb4, the cm slot of the accusation (gv_Accuse) when the watch saw it, -1: none */
+      int robberyCrime; /* 0xb4, the id of the crime the accusation made (gv_Accuse) when the watch saw it, -1: none;
+                           the original kept the accusation's cm slot */
       int robberyWatch; /* 0xb8, the id of the patrol event 0x43 that saw it (HEDETECT.found) */
       int robberyGuardBld; /* 0xbc, that patrol's start building (patrolStart), which counts the reward */
     };

@@ -155,7 +155,8 @@
 //!                                  has none: a thieves' guild's prison ob_DIEBESGILDE_GEFAENGNIS (101), which its
 //!                                  master's kidnapping needs; a graveyard's angel statue ob_ENGELSSTATUE (507),
 //!                                  gargoyle head ob_GARGOYLENKOPF (508) or ruins ob_RUINEN (516), which its owner's
-//!                                  pact, haunting and decay need
+//!                                  pact, haunting and decay need; an inn's dark corner ob_DUNKLE_ECKE (300), which
+//!                                  its robbery (DARKCORNER) needs
 //!   HISTORY <command>              the yearly history's text command, run on every machine: BELAGERUNG_START
 //!                                  HST_SIEGE_START (1: the exam offer 0x7f to every human, which at 9 to 12
 //!                                  o'clock, or at once past them, asks the question 0x7e for two hours and decides
@@ -216,6 +217,17 @@
 //!                                  ai_CityWatchWindow)
 //!   DEMOLISH <type>.<n>            the demolition 0x20 of the building of any owner, as its owner's building window
 //!                                  sends it (lcdom.c): its people are sent home, five minutes later it is gone
+//!   SABOTAGE <type>.<n>            the sabotage 0x19 of the building of another owner (of any owner), as the
+//!                                  player's sabotage window sends it at its price (lcdom.c ai_SabotageCallback): a
+//!                                  saboteur hired at the player's residence walks there and blows it up, unless a
+//!                                  watch near it catches him
+//!   DARKCORNER <type>.<n>          the robbery 0x74 of the inn's dark corner (of any owner, an inn with one: PIECE),
+//!                                  as its owner's dark corner window sends it (lc.c ai_DarkCornerTable): a carrier
+//!                                  walks the town and brings the owner proofs of others' crimes
+//!   ROBBERY <type>.<n> <type>.<n> <k>  the robbery 0x75 of the second building by the first (of any owner, a robbers'
+//!                                  camp) with up to k (1 .. 8) of its free people, then of those on an ambush but its
+//!                                  owner, as the camp's robbery window sends it (lc.c, the people the player
+//!                                  selected), which only a human's camp has
 //!
 //! A graveyard's offers and the seance's pact go out as their messages would, from the issuing machine: a lease runs
 //! out at a year's turn, a plunder picks its victim by a draw, a seance's sacrifice succeeds by one:
@@ -366,6 +378,9 @@ pub const commands = [_]Command{
     .{ .name = "RAID", .sig = "aav", .player = false },
     .{ .name = "WATCH", .sig = "aav", .player = false },
     .{ .name = "DEMOLISH", .sig = "a", .player = false },
+    .{ .name = "SABOTAGE", .sig = "a", .player = false },
+    .{ .name = "DARKCORNER", .sig = "a", .player = false },
+    .{ .name = "ROBBERY", .sig = "aav", .player = false },
 };
 
 pub const max_steps = 256;
@@ -696,6 +711,15 @@ test "a computer's message: two buildings and a count, or one building" {
     try std.testing.expectEqualStrings("year 2 17:00 DEMOLISH 50.1", try format(&buf, demolish));
     try std.testing.expectError(error.ExtraArgument, Script.parseLine("year 2 17:00 DEMOLISH 50.1 1"));
     try std.testing.expectError(error.MissingArgument, Script.parseLine("year 2 17:10 WATCH 45.0 71.0"));
+    const robbery = try Script.parseLine("year 2 17:20 robbery 39.0 5.0 2");
+    try std.testing.expectEqual([5]c_int{ 39, 0, 5, 0, 2 }, robbery.args[0..5].*);
+    try std.testing.expectEqualStrings("year 2 17:20 ROBBERY 39.0 5.0 2", try format(&buf, robbery));
+    const sabotage = try Script.parseLine("year 2 17:30 Sabotage 47.0");
+    try std.testing.expect(!commands[@intCast(sabotage.cmd - 1)].player);
+    try std.testing.expectEqualStrings("year 2 17:30 SABOTAGE 47.0", try format(&buf, sabotage));
+    const corner = try Script.parseLine("year 2 17:40 darkcorner 53.0");
+    try std.testing.expectEqualStrings("year 2 17:40 DARKCORNER 53.0", try format(&buf, corner));
+    try std.testing.expectError(error.BadArgument, Script.parseLine("year 2 17:40 DARKCORNER 53"));
 }
 
 test "a dialog's command: without arguments, issued at a frame" {

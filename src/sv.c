@@ -5049,7 +5049,7 @@ void sv_RunFramesUntilStopped(int id) {
    message only: the original took them out of the record first, where the owner's patrol (he_RunPatrol) and the
    watch's search (he_DetectAttack) read them before the others' records changed. The port's (seam C,
    docs/lockstep.md): of a patrol only the guards taken out are posted, as a patrol step (pcmd_PatrolStep), since
-   the whole record's post could wipe a claim of the watch (watch_bind) */
+   the whole record's post could wipe the watch's binding to an attack (watch_bind's rule) */
 void sv_SendSelectedToBuilding(void) {
   AIJOB *job;
   AICHAR *c;

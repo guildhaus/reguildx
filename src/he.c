@@ -736,9 +736,8 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
 }
 /* the port's: the job of a character whose record was freed under him, in a network game. The original left his job on
    the freed slot, which the next record made takes: his next move left that record (sv.c sv_MoveMember), whose kind may
-   end it or drop a member. The slots differ between the machines and a one-machine event's worker (the sabotage 0x19,
-   the beating 0x1a) is one machine's, so that move hit a shared record on one machine alone. This record stays as a
-   freed one: cleared, never made, its id 0 as the freed slot's was */
+   end it or drop a member. The slots differ between the machines, so that move hit another record on each machine.
+   This record stays as a freed one: cleared, never made, its id 0 as the freed slot's was */
 static AIJOB he_FreedJob;
 
 static void he_DetachFreedJob(const AIJOB *ev) {
@@ -809,6 +808,7 @@ void he_FreeEvent(AIJOB *ev) {
    records by their event id, which is the same everywhere, and does not see such an event */
 char he_FindOrdered;
 int he_FindAfter;
+static char he_FindById;
 
 int he_SeenShared(const AIJOB *e) {
   return !ai_InShared() || GAME_SOLO() || (e->opts & HE_OPT_ONE_MACHINE) == 0;
@@ -944,7 +944,7 @@ AIJOB *he_FindEvent(int n, ...) {
   he_FindFrom = -1;
   he_FindFirst = 1;
   he_FindUnused = 0;
-  he_FindOrdered = (char)ai_InShared();
+  he_FindOrdered = (char)(ai_InShared() || he_FindById);
   va_start(ap, n);
   for (i = n; i > 0; i--) {
     switch ((unsigned char)va_arg(ap, int)) {
@@ -972,6 +972,15 @@ AIJOB *he_FindEvent(int n, ...) {
   if (i >= 0x400)
     main_CursorPtr = 0;
   return he_NextEvent();
+}
+
+AIJOB *he_FindKindById(int kind) {
+  AIJOB *e;
+
+  he_FindById = 1;
+  e = he_FindEvent(1, HE_FIND_KIND, kind);
+  he_FindById = 0;
+  return e;
 }
 
 /* 0x53e4e0, spreads the gfx infos over the object `obj` (at most 0x20) on a circle around its position: radius 100 (0 for
@@ -1369,10 +1378,13 @@ static void he_ShareLoadedDaily(AIJOB *e) {
 /* an older save's shared errand (he_errand.h) as the port's: the send slots it kept, which no load keeps, none, a
    production's done make as sent; a sale's made object, which its slot alone named, none (the sale ends without its
    effects); a customers spawn's, which its slot alone named, spawned anew; a burglary's accusation, which its slot
-   alone named, none (it ends as an unreported one); an attack's, a raid's, an ambush's party, which its slot alone
-   named, none (each ends as after its fight; a patrol of the surroundings waiting on it goes home) */
+   alone named, none (it ends as an unreported one), a robbery's too; an attack's, a raid's, an ambush's party, which
+   its slot alone named, none (each ends as after its fight; a patrol of the surroundings waiting on it goes home) */
 static void he_ShareLoadedErrand(AIJOB *e) {
   switch (e->kind) {
+  case HE_RAUBZUG:
+    e->robberyCrime = -1;
+    break;
   case HE_RAZZIA:
     if (e->stage == 4)
       e->raidParty = -1;
@@ -1420,6 +1432,28 @@ static void he_ShareLoadedErrand(AIJOB *e) {
   }
 }
 
+/* an older save's dark deed as the port's: the send slots it kept, which no load keeps, none. A sabotage's, a
+   beating's accusation, which its slot alone named, none (it ends as an unreported one); a spy or carrier its stage 0
+   still waits for, which its slot alone named, none (the spying is due at its end, the dark corner a day later) */
+static void he_ShareLoadedDeed(AIJOB *e) {
+  switch (e->kind) {
+  case HE_SABOTAGE:
+    e->sabotageCrime = -1;
+    break;
+  case HE_PRUEGEL:
+    e->brawlCrime = -1;
+    break;
+  case HE_SPIONAGE:
+    if (e->stage == 0)
+      e->spyingSpy = -1;
+    break;
+  case HE_DUNKLE_ECKE:
+    if (e->stage == 0)
+      e->darkCornerCarrier = -1;
+    break;
+  }
+}
+
 /* an older save's haunting as the port's: its haunter on his way (the stages 2 to 4) on its job on every machine,
    where only the active copy's machine had moved him (the job kind came to every machine by its field value). The
    job still holds the loaded event id here, which ls.c ls_FixupAfterLoad resolves */
@@ -1463,6 +1497,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedErrand(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_SPUK)
       he_ShareLoadedHaunting(e);
+    if ((e->opts & HE_COPY_MARKS) != 0)
+      he_ShareLoadedDeed(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_PAKT_ANGEBOT || e->kind == HE_GRABPACHT))
       he_ShareLoadedOffer(e);
     e->opts &= ~HE_COPY_MARKS;
