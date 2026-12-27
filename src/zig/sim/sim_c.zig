@@ -8,6 +8,7 @@ const boundary = @import("boundary.zig");
 const command = @import("command.zig");
 const arrive = @import("arrive.zig");
 const WatchBind = @import("cmd/watch_bind.zig");
+const PatrolStep = @import("cmd/patrol_step.zig");
 
 export fn pcmd_SetLabour(bld: ?*boundary.CBuilding, wage: c_int, treatment: c_int) callconv(.c) c_int {
     const b: world.Building = .{ .raw = bld orelse return -1 };
@@ -258,21 +259,61 @@ export fn pcmd_PatrolStep(
         round,
         drop,
     );
-    const Step = @FieldType(command.Command, "patrol_step");
     const scalars = [_]i32{ set, stage, end_from_end, end_minutes, end_seconds, step, round, drop };
-    var values: Step.Values = @splat(0);
-    comptime std.debug.assert(scalars.len + world.patrol_way == values.len);
-    @memcpy(values[0..scalars.len], &scalars);
-    const way_set: world.PatrolSet = .{ .way = true };
-    if (set & @as(u6, @bitCast(way_set)) != 0) {
-        const w = way orelse return -1;
-        @memcpy(values[scalars.len..], w[0..world.patrol_way]);
-    }
-    const f = Step.fromValues(e.id(), e.patrolWait(), values) catch {
+    const f = patrolStepOf(e, scalars, way) orelse {
         boundary.trace("pcmd: patrol step watch %d not issued: a value out of its range", id);
         return -1;
     };
     return issue(.{ .patrol_step = f });
+}
+
+/// pcmd_PatrolStep's step for a watch of a shared kind, whose run every machine makes at one point (docs/lockstep.md,
+/// seam C): applied in place by the command's rule. 0: applied, -1: refused or a value out of its range, nothing
+/// changed.
+export fn sim_PatrolStepHere(
+    watch: ?*boundary.CEvent,
+    set: c_int,
+    stage: c_int,
+    end_from_end: c_int,
+    end_minutes: c_int,
+    end_seconds: c_int,
+    step: c_int,
+    round: c_int,
+    drop: c_int,
+    way: ?[*]const c_int,
+) callconv(.c) c_int {
+    const e: world.Event = .{ .raw = watch orelse return -1 };
+    const id: c_int = @backingInt(e.id());
+    const scalars = [_]i32{ set, stage, end_from_end, end_minutes, end_seconds, step, round, drop };
+    const f = patrolStepOf(e, scalars, way) orelse {
+        boundary.trace("pcmd: patrol step here watch %d: a value out of its range", id);
+        return -1;
+    };
+    const w = world.World.game();
+    const effect = f.stepHere(&w) catch |err| {
+        boundary.trace("pcmd: patrol step here watch %d refused: %s", id, @errorName(err).ptr);
+        return -1;
+    };
+    var buf: [512]u8 = undefined;
+    var out: std.Io.Writer = .fixed(buf[0 .. buf.len - 1]);
+    f.writeHere(effect, &out) catch {};
+    buf[out.end] = 0;
+    boundary.trace("%s", &buf);
+    return 0;
+}
+
+/// The step of the C caller's words (pcmd.h pcmd_PatrolStep's after the watch), computed from the watch's patrolWait
+/// now; null: a value out of its range.
+fn patrolStepOf(e: world.Event, scalars: [8]i32, way: ?[*]const c_int) ?PatrolStep {
+    var values: PatrolStep.Values = @splat(0);
+    comptime std.debug.assert(scalars.len + world.patrol_way == values.len);
+    @memcpy(values[0..scalars.len], &scalars);
+    const way_set: world.PatrolSet = .{ .way = true };
+    if (scalars[0] & @as(u6, @bitCast(way_set)) != 0) {
+        const w = way orelse return null;
+        @memcpy(values[scalars.len..], w[0..world.patrol_way]);
+    }
+    return PatrolStep.fromValues(e.id(), e.patrolWait(), values) catch null;
 }
 
 export fn pcmd_JobMove(worker: ?*boundary.CChar, job: ?*boundary.CEvent) callconv(.c) c_int {

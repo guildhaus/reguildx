@@ -129,7 +129,7 @@ int he_RegisterEventTypeA2();
 #include "lc.h"
 #include "ai_bld.h"
 #include "f3gm_carry.h"
-#include "pcmd.h" /* pcmd_PatrolStep */
+#include "pcmd.h" /* sim_PatrolStepHere */
 #include "ai_char.h"
 #include "f3gm_types.h" /* AIGOOD / GM_GOOD (the goods prototypes) */
 #include "gv_types.h"
@@ -1596,10 +1596,11 @@ void he_RunRandomMessage(AIJOB *e) {
    4 clear): the start clock is now; of the buildings of kind 6 (gm_BuildQuery 1, 6) up to 8 with a scene object,
    other than the target and the start and not of type 0x47, within 950 of the target's object are collected, and
    up to four of them in a random order (gm_Shuffled) become its way (patrolWay, else -1); prints the
-   "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0. The port's
-   (seam C, docs/lockstep.md): the start, the end, the step, the round and the free patrolWait are written on every
-   copy, the way, drawn from this machine's generator, posted by the active one as a patrol step (pcmd_PatrolStep), so
-   that no whole record's post overwrites a claim of the watch (watch_bind) */
+   "STREIFE_INIT" line (not shown), its first step is due in a second, and it is posted with key 0.
+   @original the target is read unchecked (0x5456f7): a watch of a building gone by its message's arrival crashes
+   the game, which now runs it on every machine. Kept.
+   The port's: a shared kind (he_errand.h), its alloc in the events' region on every machine: the way drawn from the
+   events' stream and set as a patrol step in place (pcmd.h sim_PatrolStepHere) */
 void he_AllocPatrol(AIJOB *e) {
   AIBLD *target, *b;
   D3OBJECT *p, *q;
@@ -1641,19 +1642,17 @@ void he_AllocPatrol(AIJOB *e) {
     gm_Shuffled((unsigned char)n, pick);
     for (k = 0; k < n && k < 4; k++)
       way[k] = cand[pick[k]];
-    e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_WAY, 0, 0, 0, 0, 0, 0, 0, way);
+    sim_PatrolStepHere(e, HE_PATROL_SET_WAY, 0, 0, 0, 0, 0, 0, 0, way);
   }
   sprintf(buf, "STREIFE_INIT: Target: %i, Way: %i, %i, %i, %i, Start: %i",
           e->patrolTarget, e->patrolWay[0], e->patrolWay[1], e->patrolWay[2],
           e->patrolWay[3], e->patrolStart);
 }
 
-/* the port's (seam C): he_RunPatrol's post of the next stage, due mins minutes from now, the guards of drop (bit k:
-   patrolGuards[k]) dropped and the parts of more (HE_PATROL_SET_STEP / _ROUND) set; its slot in exSlot, for which
-   the run waits */
+/* the port's: he_RunPatrol's post of the next stage, due mins minutes from now, the guards of drop (bit k:
+   patrolGuards[k]) dropped and the parts of more (HE_PATROL_SET_STEP / _ROUND) set, as a patrol step in place */
 static void he_PostPatrol(AIJOB *e, int stage, int mins, int drop, int more, int step, int round) {
-  e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END | more, stage, 0, mins, 0, step, round,
-                              drop, 0);
+  sim_PatrolStepHere(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END | more, stage, 0, mins, 0, step, round, drop, 0);
 }
 
 /* the port's: fixes the original's patrol, which put its guards on the job (sv_MoveToGroup at 0x545a45, 0x545c10,
@@ -1673,10 +1672,10 @@ static void he_FreePatrol(AIJOB *e) { he_ErrandFreeCrew(e); }
    turns home -> 1; stage 1 sends them to the start building's object 0x146 and pays the event's character for
    each guard 3 .. 6 rolls of random(v * (v + 1)) + 2v, v = skills[2] / 42 + 1 (gm_PlayerFactor of the sum: the news
    0x1a6a and cm_SendMoveGoods; "GOTO_START: %i") -> -1, the end; a building not found ends it as well.
-   The port's (seam C, docs/lockstep.md): the active copy changes nothing in place: each post is a patrol step
-   (pcmd_PatrolStep, he_PostPatrol) that applies only while patrolWait is still the one the run saw, so that it never
-   wipes a claim (watch_bind), and the run waits while its last post is on its way. A watch at stage -2 is freed on
-   every copy in the same run, also bound or without guards, where the original's active copy went on alone */
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, each post a patrol step in place (pcmd.h sim_PatrolStepHere, he_PostPatrol), its sends in place, its news
+   a notice. A claim of a one-machine attack (watch_bind) binds it at that command's message point. A watch at stage
+   -2 is freed in the same run, also bound or without guards */
 void he_RunPatrol(AIJOB *e) {
   AIBLD *b;
   AIOBJ *o;
@@ -1697,8 +1696,6 @@ void he_RunPatrol(AIJOB *e) {
   }
   if (e->stage == -2)
     leaving = 1;
-  else if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
   for (i = 0; i < 4; i++) {
     if (gm_FindChar(e->patrolGuards[i]) != 0)
       break;
@@ -1709,7 +1706,7 @@ void he_RunPatrol(AIJOB *e) {
       he_FreePatrol(e);
       return;
     }
-    e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END, HE_STAGE_ENDED, 1, 1, 0, 0, 0, 0, 0);
+    sim_PatrolStepHere(e, HE_PATROL_SET_STAGE | HE_PATROL_SET_END, HE_STAGE_ENDED, 1, 1, 0, 0, 0, 0, 0);
     return;
   }
   stage = e->stage;
@@ -1775,8 +1772,7 @@ void he_RunPatrol(AIJOB *e) {
     if (paid != 0) {
       pay = gm_PlayerFactor(sum, ai_OwnPlayer);
       txt_Format(text, TXT_MN_STADTWACHE_STREIFE_ENDE, pay);
-      he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, b->id,
-                             -1, 0, (char *)0);
+      he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
       cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_OwnPlayer, pay);
     }
     he_PostPatrol(e, HE_STAGE_ENDED, 2, drop, 0, 0, 0);
@@ -1796,7 +1792,7 @@ void he_RunPatrol(AIJOB *e) {
       if (e->patrolGuards[i] != -1 &&
           (c = gm_FindChar(e->patrolGuards[i])) != 0 && c->scene != 0 &&
           c->scene->actions != 0) {
-        e->exSlot = pcmd_PatrolStep(e, HE_PATROL_SET_END, 0, 1, 4, 0, 0, 0, 0, 0);
+        sim_PatrolStepHere(e, HE_PATROL_SET_END, 0, 1, 4, 0, 0, 0, 0, 0);
         return;
       }
     }
@@ -1845,22 +1841,21 @@ void he_RunPatrol(AIJOB *e) {
     return;
   }
 }
-/* 0x546100, the alloc handler of the raid event 0x44 ("Razzia", its run handler he_RunRaid): when it runs when due
-   and its target building (gm_BuildQuery kind 1) is gone, it ends the event at once; either way it posts the event
-   again in a second */
+/* 0x546100, the alloc handler of the raid event 0x44 ("Razzia", its run handler he_RunRaid): on its active copy,
+   when its target building (gm_BuildQuery kind 1) is gone, it posts the event's end in a second; either way it then
+   posts the stage 0 in a second, the post that counts. The port's: a shared kind (he_errand.h), its alloc in the
+   events' region on every machine, its posts in place */
 
 void he_AllocRaid(AIJOB *e) {
 
-  if (he_IsActive(e)) {
-    if (gm_BuildQuery(1, 1, e->raidTarget) == 0) {
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 0, 1);
-      e->exSlot = cm_SendExSetHE(-1, e);
-    }
+  if (gm_BuildQuery(1, 1, e->raidTarget) == 0) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 0, 1);
-    e->exSlot = cm_SendExSetHE(0, e);
+    e->exSlot = cm_SendExSetHE(-1, e);
   }
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0, 0, 1);
+  e->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x5461c0, a Ghidra miss (disassembled): the run handler of the raid event 0x44 ("Razzia"; the raiders are ids[],
    the buildings raidTarget / raidStart). It waits for the event's cm send slot (exSlot); stage -2 (left) runs
@@ -1875,28 +1870,28 @@ void he_AllocRaid(AIJOB *e) {
    stage 4 waits for the party's slot and keeps its id -> 5, stage 5 until the party is over -> 1; stage 1
    (only with opts 2) sends the living raiders back to the start building's object 0x146 -> -1; stage -1
    sends them to its main room and frees the event. The opts tests of the stages 0 and 2 are
-   @original `(opts == 0) & 2`, never true. */
+   @original `(opts == 0) & 2`, never true.
+   @original none of its buildings is checked where it is read: the target at stage 3 (0x546567), the start
+   building at the stages 3 and -1 (0x546bc8), its guard room at stage 1 (0x5463ed), a raider's scene character at
+   stage 2 (0x5464b4); one gone crashes the game, which now runs it on every machine. Kept.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine as the active copy ran it:
+   its draws from the events' stream, its sends in place, the party too, whose id it keeps in the run that made it
+   (stage 4 takes it at once); its news are notices. The party's host is the human of the first index still playing
+   (ai_FirstHomePlayer), where the original's was its machine's player, as the attack's (he_c.c he_RunAttack) */
 void he_RunRaid(AIJOB *e) {
   AIBLD *b, *home;
-  AICHAR *c, *raider;
+  AICHAR *c, *raider, *host;
   AIOBJ *o;
-  G28REC party;
+  G28REC party, *made;
   char text[0x800];
   int i, n, k, loot, role;
   float chance = 1.0f, defence;
   int leaving = 0, idle;
 
   if (e->stage == -2) {
-    if (!he_IsActive(e)) {
-      he_FreeEvent(e);
-      return;
-    }
     leaving = 1;
     e->stage = 1;
   }
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   switch (e->stage) {
   case 0:
     if ((e->opts == 0) & 2)
@@ -1925,8 +1920,6 @@ void he_RunRaid(AIJOB *e) {
     e->exSlot = cm_SendExSetHE(2, e);
     return;
   case 1:
-    if (!he_IsActive(e))
-      return;
     home = gm_BuildQuery(1, 1, e->raidStart);
     if (home == 0) {
       e->end = ai_Time_rec;
@@ -1974,8 +1967,6 @@ void he_RunRaid(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(2, e);
     return;
   case 3:
-    if (!he_IsActive(e))
-      return;
     b = gm_BuildQuery(1, 1, e->raidTarget);
     c = &ai_Chars[b->owner];
     raider = &ai_Chars[e->chr];
@@ -1994,7 +1985,7 @@ void he_RunRaid(AIJOB *e) {
       party.kind = 3;
       party.flags = 0xa2;
       party.thing = b->id;
-      party.host = ai_Chars[ai_PlayerId].netId;
+      party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
       party.used = 2;
       party.variant = 2;
       party.members[0] = raider->netId;
@@ -2024,7 +2015,9 @@ void he_RunRaid(AIJOB *e) {
       if (k != 0 && n != 0) {
         party.time = ai_Time_rec;
         gm_AddTime(&party.time, 0, 0x1e, 0);
-        e->raidSlot = cm_SendNewParty(&party);
+        made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+        e->raidSlot = -1;
+        e->raidParty = made != 0 ? made->id : -1;
         e->end = ai_Time_rec;
         gm_AddTime(&e->end, 0, 0, 1);
         e->stage = 4;
@@ -2035,11 +2028,10 @@ void he_RunRaid(AIJOB *e) {
              TXT_K_ALLGEMEIN_ORGAS;
       txt_Format(text, TXT_K_B2B_EVENT_ANGREIFER_TARNUNG_NICHT_DURCHSCHAUT,
                  role, b->owner, b, role);
-      he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x5f0, (char *)0);
+      he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5f0, (char *)0);
       if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
         txt_Format(text, TXT_NEV_KAMPF_TARNUNG, b);
-        he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0,
-                               b->id, -1, 0, (char *)0);
+        he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
       }
       e->stage = -1;
       return;
@@ -2049,23 +2041,18 @@ void he_RunRaid(AIJOB *e) {
     loot = cm_LootStock(b, home, &ai_Chars[e->chr], &ai_Chars[b->owner]);
     if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
       txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_OPFER, b, loot);
-      he_MessageBoxQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0,
-                             b->id, -1, 0, (char *)0);
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
     }
     if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind)) {
       txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_TAETER, b->owner,
                  b, loot);
-      he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x5f0, (char *)0);
+      he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5f0, (char *)0);
     }
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 0, 1);
     e->stage = 1;
     return;
   case 4:
-    if (cm_GetSlotState(e->raidSlot) == CM_SLOT_PENDING)
-      return;
-    e->raidParty = ((G28REC *)cm_GetSlotValue(e->raidSlot))
-                       ->id; /* the slot's value: the party record made */
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 1, 0);
     e->stage = 5;
@@ -2081,15 +2068,13 @@ void he_RunRaid(AIJOB *e) {
     e->stage = 1;
     return;
   case -1:
-    if (he_IsActive(e)) {
-      home = gm_BuildQuery(1, 1, e->raidStart);
-      o = gm_GetGebaeudeHauptraum(home);
-      for (i = 0; i < 8; i++) {
-        if (e->ids[i] != -1 && (c = gm_FindChar(e->ids[i])) != 0) {
-          cm_SendChrStop(e->ids[i]);
-          cm_SendChrGotoBuilding(e->ids[i], home->id, o->objId, 0, 0, "Razzia");
-          sv_MoveToGroup(home, 0, c->id, 0);
-        }
+    home = gm_BuildQuery(1, 1, e->raidStart);
+    o = gm_GetGebaeudeHauptraum(home);
+    for (i = 0; i < 8; i++) {
+      if (e->ids[i] != -1 && (c = gm_FindChar(e->ids[i])) != 0) {
+        cm_SendChrStop(e->ids[i]);
+        cm_SendChrGotoBuilding(e->ids[i], home->id, o->objId, 0, 0, "Razzia");
+        sv_MoveToGroup(home, 0, c->id, 0);
       }
     }
     he_FreeEvent(e);
@@ -4351,17 +4336,20 @@ void he_StartCountryPatrol(AIJOB *e) {
    event 0x48 at the same place of another character: on a coin toss the two meet in a fight party (G28REC kind 3,
    in 30 minutes: the opponent's figures defend, ours raid, stage 3), else the figures idle about the place
    (he_CharacterBehavior) for ten minutes more. Stage 3 waits for the party's slot (stage 4 with its id, stage 5
-   without), stage 4 waits until the party is over, stage 5 sends the figures home and ends the event */
+   without), stage 4 waits until the party is over, stage 5 sends the figures home and ends the event.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, its posts and sends in place, the party too, whose id it keeps in the run that made it (stage 3 takes it).
+   The party's host is the human of the first index still playing (ai_FirstHomePlayer), where the original's was its
+   machine's player, as the attack's (he_c.c he_RunAttack) */
 void he_RunCountryPatrol(AIJOB *e) {
   AIJOB *g = e;
   AIJOB *p, *q;
-  AICHAR *c;
+  AICHAR *c, *host;
   D3OBJECT *o;
   int *id;
   int i, k, n, freeIt, scene;
   unsigned short mine, theirs;
-  int *r;
-  G28REC party;
+  G28REC party, *made;
   AITIME giveUp;
   D3VECTOR4 pos;
 
@@ -4437,7 +4425,7 @@ void he_RunCountryPatrol(AIJOB *e) {
         party.thing = -1;
         party.used = 2;
         party.variant = 4;
-        party.host = ai_Chars[ai_PlayerId].netId;
+        party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
         party.members[0] = ai_Chars[mine].netId;
         party.members[1] = ai_Chars[theirs].netId;
         for (i = 0; i < 16; i++) {
@@ -4458,7 +4446,9 @@ void he_RunCountryPatrol(AIJOB *e) {
         party.fight.attackerBld = g->gatheringHome;
         party.time = ai_Time_rec;
         gm_AddTime(&party.time, 0, 0x1e, 0);
-        g->gatheringPartySlot = cm_SendNewParty(&party);
+        made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+        g->gatheringPartySlot = -1;
+        g->gatheringParty = made != 0 ? made->id : -1;
         e->stage = 3;
         gm_AddTime(&e->end, 0, 10, 0);
         e->exSlot = cm_SendExSetHE(3, e);
@@ -4466,32 +4456,20 @@ void he_RunCountryPatrol(AIJOB *e) {
       }
     }
     gm_AddTime(&e->end, 0, 10, 0);
-    /* the port's: the active copy finds the place in the town whatever scene its machine shows; the original idled
-       the figures only on a machine showing the town (he_CharacterBehavior) */
-    if (he_IsActive(e)) {
-      scene = d3_CurrentScene;
-      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      if ((o = d3_FindObject(0, 0x140, 0, g->gatheringPlace)) != 0) {
-        d3_PointToWorld(o, &o->pos, &pos.v);
-        he_CharacterBehavior(e, &pos.v);
-      }
-      d3if_SelectScene(scene, 1);
+    /* the port's: the place found in the town whatever scene the machine shows; the original idled the figures only
+       on a machine showing the town (he_CharacterBehavior) */
+    scene = d3_CurrentScene;
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+    if ((o = d3_FindObject(0, 0x140, 0, g->gatheringPlace)) != 0) {
+      d3_PointToWorld(o, &o->pos, &pos.v);
+      he_CharacterBehavior(e, &pos.v);
     }
+    d3if_SelectScene(scene, 1);
     e->exSlot = cm_SendExSetHE(2, e);
     return;
   case 3:
     gm_AddTime(&e->end, 0, 1, 0);
-    if (cm_GetSlotState(g->gatheringPartySlot) == CM_SLOT_PENDING) {
-      e->exSlot = cm_SendExSetHE(3, e);
-      return;
-    }
-    r = (int *)cm_GetSlotValue(g->gatheringPartySlot);
-    if (r == 0) {
-      e->exSlot = cm_SendExSetHE(5, e);
-      return;
-    }
-    g->gatheringParty = *r;
-    e->exSlot = cm_SendExSetHE(4, e);
+    e->exSlot = cm_SendExSetHE(g->gatheringParty == -1 ? 5 : 4, e);
     return;
   case 4:
     gm_AddTime(&e->end, 0, 5, 0);

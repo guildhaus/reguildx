@@ -108,16 +108,19 @@ int pcmd_BindWatch(struct AIJOB *watch, int attack, int attacker);
    (he_c.c he_WatchCatchesHere): 0 bound, -1 refused */
 int sim_BindWatchHere(struct AIJOB *watch, int attack, int attacker);
 
-/* a watch's post (seam C; he_person.c he_AllocPatrol / he_RunPatrol, issued by its active copy, and the selection's
-   sv.c sv_SendSelectedToBuilding) in place of the whole record's cm_SendExSetHE, which could wipe a claim: the parts
-   of set (HE_PATROL_SET_*): the stage (HE_STAGE_ENDED or HE_PATROL_TARGET .. HE_PATROL_NEXT), the end
-   (endMinutes and endSeconds, 0 .. 59 each, after the clock or, endFromEnd 1, after the end), patrolStep (0 ..
-   the way's length), patrolRound (0 .. 255), patrolWay (way, -1: none), the release of the bound attack; bit k of
-   drop clears patrolGuards[k]. A step that sets the stage, end, step or round or releases applies only while the
-   watch's patrolWait is still the one it was computed from, the issuer's at the call. The send slot, -1: none (also
-   for a value out of its range) */
+/* a watch's post (seam C; the selection's sv.c sv_SendSelectedToBuilding) in place of the whole record's
+   cm_SendExSetHE, which could wipe a claim: the parts of set (HE_PATROL_SET_*): the stage (HE_STAGE_ENDED or
+   HE_PATROL_TARGET .. HE_PATROL_NEXT), the end (endMinutes and endSeconds, 0 .. 59 each, after the clock or,
+   endFromEnd 1, after the end), patrolStep (0 .. the way's length), patrolRound (0 .. 255), patrolWay (way, -1:
+   none), the release of the bound attack; bit k of drop clears patrolGuards[k]. A step that sets the stage, end,
+   step or round or releases applies only while the watch's patrolWait is still the one it was computed from, the
+   issuer's at the call. The send slot, -1: none (also for a value out of its range) */
 int pcmd_PatrolStep(struct AIJOB *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds, int step,
                     int round, int drop, const int *way);
+/* pcmd_PatrolStep's step applied in place, for the run of a watch, a shared kind that every machine runs at one
+   point (he_person.c he_AllocPatrol, he_RunPatrol): 0 applied, -1 refused or out of its range */
+int sim_PatrolStepHere(struct AIJOB *watch, int set, int stage, int endFromEnd, int endMinutes, int endSeconds,
+                       int step, int round, int drop, const int *way);
 
 /* the windows' move of the character worker into the job job or, job 0, out of his job (sv.c sv_SendToJob, the
    member list, the orders of the selection, the training): on arrival every machine moves him (sv.c sv_SetJobHere);

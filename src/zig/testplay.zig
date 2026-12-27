@@ -192,6 +192,9 @@
 //!                                  wherever they stand)
 //!   ATTACK <type>.<n> <type>.<n> <k>  the attack 0x49 on the second building by the first (of any owner, a thieves'
 //!                                  guild or a town guard) with up to k (1 .. 8) of its free people
+//!   RAID <type>.<n> <type>.<n> <k>  the raid 0x44 on the second building by the first (of any owner, a town guard)
+//!                                  with up to k (1 .. 6) of its free people, as the town guard's raid window sends
+//!                                  it (crimewin.c ai_CityWatchCrewWindow), which only a human's town guard has
 //!   HAUNT <type>.<n> <k> <busy>    the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
 //!                                  the graveyard of any owner: one of its raised dead haunts, else one of its
 //!                                  workers, not haunting already; with busy 0 one without a job, with 1 one on a job
@@ -351,6 +354,7 @@ pub const commands = [_]Command{
     .{ .name = "OFFER", .sig = "avv", .player = false },
     .{ .name = "LEASE", .sig = "avv", .player = false },
     .{ .name = "THEFT", .sig = "a", .player = false },
+    .{ .name = "RAID", .sig = "aav", .player = false },
 };
 
 pub const max_steps = 256;

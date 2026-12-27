@@ -662,9 +662,10 @@ void tp_RunHistory(int command) {
   ai_SharedEnd(region);
 }
 
-/* the crime master's people KIDNAP and ATTACK send (tp_Crime): the kidnapping's most (ai_CalcMeisterDiebe: one to
-   three by a draw), every id of a message */
+/* the crime master's people KIDNAP, ATTACK and RAID send (tp_Crime): the kidnapping's most (ai_CalcMeisterDiebe:
+   one to three by a draw), the raid window's (crimewin.c ai_CityWatchCrewWindow), every id of a message */
 #define TP_KIDNAPPERS 3
+#define TP_RAIDERS 6
 #define TP_CREW_IDS ((int)(sizeof(((AIMSG *)0)->ids) / sizeof(int)))
 
 /* up to n people of b into ids as its master picks them (ai.c AI_FILL_IDS: titled, no job), wherever they stand
@@ -684,12 +685,13 @@ static int tp_Crew(const AIBLD *b, int n, int *ids) {
   return k;
 }
 
-/* KIDNAP and ATTACK: the message the crime master of the building from sends (ai.c ai_CalcMeisterDiebe's kidnapping,
-   ai_CalcAngriff's attack) against the building to with up to the script's number of people, from this machine */
+/* KIDNAP, ATTACK and RAID: the message the crime master of the building from sends (ai.c ai_CalcMeisterDiebe's
+   kidnapping, ai_CalcAngriff's attack), or a town guard's raid window, against the building to with up to the
+   script's number of people, from this machine */
 static void tp_Crime(const TPSTEP *st, const char *line) {
   AIBLD *from = tp_AnyBuilding(st->args[0], st->args[1]);
   AIBLD *to = tp_AnyBuilding(st->args[2], st->args[3]);
-  int most = st->cmd == TP_KIDNAP ? TP_KIDNAPPERS : TP_CREW_IDS;
+  int most = st->cmd == TP_KIDNAP ? TP_KIDNAPPERS : st->cmd == TP_RAID ? TP_RAIDERS : TP_CREW_IDS;
   AIMSG msg;
   int kind, n;
 
@@ -718,6 +720,15 @@ static void tp_Crime(const TPSTEP *st, const char *line) {
     msg.arg[0] = ai_Chars[to->owner].netId;
     msg.arg[1] = to->id;
     msg.arg[2] = from->id;
+  } else if (st->cmd == TP_RAID) {
+    if (kind != gt_STADTWACHE) {
+      netsum_Trace("testplayer: skipped \"%s\": building %d is no town guard", line, from->id);
+      return;
+    }
+    msg.type = HE_RAZZIA;
+    msg.flags = 2;
+    msg.arg[0] = to->id;
+    msg.arg[1] = from->id;
   } else {
     if (kind != gt_DIEBESGILDE && kind != gt_STADTWACHE) {
       netsum_Trace("testplayer: skipped \"%s\": building %d is no thieves' guild or town guard", line, from->id);
@@ -1583,6 +1594,7 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_KIDNAP:
   case TP_ATTACK:
+  case TP_RAID:
     tp_Crime(st, line);
     return;
   case TP_HAUNT:

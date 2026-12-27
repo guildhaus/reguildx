@@ -1,8 +1,9 @@
 //! A watch's post (seam C, docs/lockstep.md), field by field in place of the original's whole record
 //! (cm_SendExSetHE, cm.c cm_ExSetHE: the times, the stage and the record's tail), which overwrote patrolWait and so
-//! could wipe a claim (watch_bind) that arrived before it. Issued by the watch's active copy (he_person.c
-//! he_AllocPatrol: the way; he_RunPatrol: its steps) and by the selection that takes guards out of it (sv.c
-//! sv_SendSelectedToBuilding: drop).
+//! could wipe a claim (watch_bind) that arrived before it. Issued by the selection that takes guards out of a watch
+//! (sv.c sv_SendSelectedToBuilding: drop). The watch's own run (he_person.c he_AllocPatrol: the way; he_RunPatrol:
+//! its steps), which every machine makes at one point of the events' region, steps it by the same rule in place
+//! (`stepHere`, sim_c.zig sim_PatrolStepHere).
 //!
 //! A step of the run (the stage, the end, the step, the round or the release) is computed from the watch as its
 //! issuer saw it: it applies only while patrolWait is still the one it saw (wait), so that a step computed before a
@@ -149,6 +150,11 @@ pub const Effect = struct {
 };
 
 pub fn apply(f: PatrolStep, w: *const world.World, _: world.Player) ApplyError!Effect {
+    return f.stepHere(w);
+}
+
+/// the rule, whoever asks: the command's arrival, or a watch's run in place
+pub fn stepHere(f: PatrolStep, w: *const world.World) ApplyError!Effect {
     const e = w.event(f.watch) orelse return error.NoEvent;
     if (!e.isWatch()) return error.NotWatch;
     if (f.runs() and e.patrolWait() != f.wait) return error.Stale;
@@ -187,8 +193,18 @@ pub fn writeRefused(f: PatrolStep, issuer: world.NetId, err: anyerror, out: *std
 }
 
 pub fn writeApplied(f: PatrolStep, issuer: world.NetId, e: Effect, out: *std.Io.Writer) std.Io.Writer.Error!void {
+    try out.print("pcmd: patrol step by {d} watch {d}:", .{ @backingInt(issuer), @backingInt(e.watch.id()) });
+    try f.writeEffect(e, out);
+}
+
+/// A step in place (`stepHere`).
+pub fn writeHere(f: PatrolStep, e: Effect, out: *std.Io.Writer) std.Io.Writer.Error!void {
+    try out.print("pcmd: patrol step here watch {d}:", .{@backingInt(e.watch.id())});
+    try f.writeEffect(e, out);
+}
+
+fn writeEffect(f: PatrolStep, e: Effect, out: *std.Io.Writer) std.Io.Writer.Error!void {
     const x = e.watch;
-    try out.print("pcmd: patrol step by {d} watch {d}:", .{ @backingInt(issuer), @backingInt(x.id()) });
     if (f.stage != null) try out.print(" stage {d} -> {d}", .{ e.stage, x.stage() });
     if (f.end != null) try out.print(" end {f} -> {f}", .{ e.end, x.end() });
     if (f.step != null) try out.print(" step {d} -> {d}", .{ e.step, x.patrolStep() });

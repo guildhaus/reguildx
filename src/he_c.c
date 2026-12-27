@@ -6875,7 +6875,13 @@ void he_AllocAmbush(AIJOB *ev) {
    objects in fight.carts, the carts' escorts armed (ai_ArmGateGuards; one cart of escort 2: kinds 2 and 1), the gang
    as raiders, in 15 minutes (stage 2). Else it waits 10 .. 14 minutes more until the event's time is up (then the
    cm ends it). Stage 2 waits for the party's slot (no party: cm slot 1), stage 3 waits (5 minutes) while the party
-   runs, then ends a second later. Stages -2 / -1 send the gang (option 2) home and free the record */
+   runs, then ends a second later. Stages -2 / -1 send the gang (option 2) home and free the record.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine as the active copy ran it:
+   its draws from the events' stream (the passive copies' own waits of the stage 1 drew from their machines' rand()),
+   its sends in place, the party too, whose id it keeps in the run that made it (stage 2 takes it at once). The
+   party's host is the human of the first index still playing (ai_FirstHomePlayer), where the original's was its
+   machine's player, as the attack's (he_RunAttack). The transports it looks at are their copies on each machine,
+   their creation's fields (the cart, the character) alike */
 void he_RunAmbush(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b;
@@ -6886,173 +6892,167 @@ void he_RunAmbush(AIJOB *ev) {
   AIJOB *carts[3];
   D3OBJECT *o;
   D3VECTOR4 pos;
-  int *p;
+  AICHAR *host;
+  G28REC *made;
   int k, n, all, nearby, rich, scene, owner, chance, value, level;
 
-  if (ev->exSlot != -1 && cm_GetSlotState(ev->exSlot) == CM_SLOT_PENDING)
-    return;
-  ev->exSlot = -1;
   switch (ev->stage) {
   case 0:
-    if (he_IsActive(ev)) {
-      n = 0;
+    n = 0;
+    x->ambushSkill = 0;
+    for (k = 0; k < 8; k++) {
+      if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
+        he_ErrandJoin(ev, c);
+        cm_SendChrGotoBuilding(ev->ids[k], -1, -1, x->ambushPlace, 1, "\334berfall");
+        x->ambushSkill += c->skills[2];
+        n++;
+      }
+    }
+    if (n != 0)
+      x->ambushSkill /= n;
+    else {
+      ev->exSlot = cm_SendExSetHE(-1, ev);
       x->ambushSkill = 0;
-      for (k = 0; k < 8; k++) {
-        if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
-          he_ErrandJoin(ev, c);
-          cm_SendChrGotoBuilding(ev->ids[k], -1, -1, x->ambushPlace, 1,
-                                 "\334berfall");
-          x->ambushSkill += c->skills[2];
-          n++;
-        }
-      }
-      if (n != 0)
-        x->ambushSkill /= n;
-      else {
-        ev->exSlot = cm_SendExSetHE(-1, ev);
-        x->ambushSkill = 0;
-        return;
-      }
+      return;
     }
     ev->end = ai_Time_rec;
     gm_AddTime(&ev->end, 0, 0x1e, 0);
     ev->stage++;
     return;
   case 1:
-    if (he_IsActive(ev)) {
-      all = 1;
-      cartObj[0] = 0;
-      cartObj[1] = 0;
-      cartObj[2] = 0;
-      n = 0;
-      owner = -1;
-      scene = d3_CurrentScene;
-      d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-      o = d3_FindObject(0, 0x100, 0, x->ambushPlace);
-      if (o != 0)
-        d3_PointToWorld(o, &o->pos, &pos.v);
-      for (k = 0; k < 8; k++) {
-        if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 &&
-            d3_VecEqual(&c->scene->obj->pos, &pos.v, 25000.0f) == 0) {
-          all = 0;
-          break;
-        }
+    all = 1;
+    cartObj[0] = 0;
+    cartObj[1] = 0;
+    cartObj[2] = 0;
+    n = 0;
+    owner = -1;
+    scene = d3_CurrentScene;
+    d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+    o = d3_FindObject(0, 0x100, 0, x->ambushPlace);
+    if (o != 0)
+      d3_PointToWorld(o, &o->pos, &pos.v);
+    /* the port's: a member not in the town is not at the place: a body in an interior stands in its coordinates,
+       each machine's display (the original read them on its one machine), and one without a body has no place
+       (the original read his scene character unchecked, 0x5632cd) */
+    for (k = 0; k < 8; k++) {
+      if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 &&
+          (c->scene == 0 || !ch_InTown(c->scene) || d3_VecEqual(&c->scene->obj->pos, &pos.v, 25000.0f) == 0)) {
+        all = 0;
+        break;
       }
+    }
+    /* the port's: without the place pos is never set (the original walked them near it, 0x563303), and the walks
+       near it would differ between the machines */
+    if (o != 0)
       he_CharacterBehavior(ev, &pos.v);
-      busy = he_FindEvent(1, 0, HE_EVT_RAUBRITTER);
-      t = he_FindEvent(1, 0, HE_TRANSPORT);
-      for (; all != 0 && o != 0 && t != 0 && n < 3; t = he_NextEvent()) {
-        AIRECIPE goods;
-        CHARACTER *task;
+    busy = he_FindEvent(1, 0, HE_EVT_RAUBRITTER);
+    t = he_FindEvent(1, 0, HE_TRANSPORT);
+    for (; all != 0 && o != 0 && t != 0 && n < 3; t = he_NextEvent()) {
+      AIRECIPE goods;
+      CHARACTER *task;
 
-        if (t->transportAmbushed != 0 || t->chr == ev->chr ||
-            (owner != -1 && owner != ai_Chars[t->chr].netId))
-          continue;
-        nearby = 0;
-        rich = 0;
-        cart = gm_FindObjectInst(t->transportCart);
-        if (cart == 0)
-          continue;
-        task = cart->sceneObj;
-        if (d3_VecEqual(&task->obj->pos, &pos.v, 1500.0f) != 0)
-          nearby = 1;
-        gm_StallGoodsList(cart, &goods);
-        value = goods.value;
-        if (value <= 0)
-          continue;
-        level = (int)(x->ambushSkill * 0.023809524f);
-        if (level == 0 && value > 100 && value < 500)
+      if (t->transportAmbushed != 0 || t->chr == ev->chr ||
+          (owner != -1 && owner != ai_Chars[t->chr].netId))
+        continue;
+      nearby = 0;
+      rich = 0;
+      cart = gm_FindObjectInst(t->transportCart);
+      if (cart == 0)
+        continue;
+      task = cart->sceneObj;
+      if (d3_VecEqual(&task->obj->pos, &pos.v, 1500.0f) != 0)
+        nearby = 1;
+      gm_StallGoodsList(cart, &goods);
+      value = goods.value;
+      if (value <= 0)
+        continue;
+      level = (int)(x->ambushSkill * 0.023809524f);
+      if (level == 0 && value > 100 && value < 500)
+        rich = 1;
+      else if (level == 1) {
+        if (value > 200 && value < 750)
           rich = 1;
-        else if (level == 1) {
-          if (value > 200 && value < 750)
-            rich = 1;
-        } else if (level == 2) {
-          if (value > 300 && value < 1000)
-            rich = 1;
-        } else if (level == 3) {
-          if (value > 500 && value < 1500)
-            rich = 1;
-        } else if (level == 4) {
-          if (value > 600 && value < 1750)
-            rich = 1;
-        } else if (level == 5 && value > 700)
+      } else if (level == 2) {
+        if (value > 300 && value < 1000)
           rich = 1;
-        if (rich != 0 || nearby != 0) {
-          carts[n] = t;
-          owner = ai_Chars[t->chr].netId;
-          t->transportAmbushed = 1;
-          cartObj[n] = gm_Query(0, 2, 7, 1, t->transportCart);
-          n++;
-        }
+      } else if (level == 3) {
+        if (value > 500 && value < 1500)
+          rich = 1;
+      } else if (level == 4) {
+        if (value > 600 && value < 1750)
+          rich = 1;
+      } else if (level == 5 && value > 700)
+        rich = 1;
+      if (rich != 0 || nearby != 0) {
+        carts[n] = t;
+        owner = ai_Chars[t->chr].netId;
+        t->transportAmbushed = 1;
+        cartObj[n] = gm_Query(0, 2, 7, 1, t->transportCart);
+        n++;
       }
-      chance = busy != 0 ? 30 : 80;
-      if (gm_AllowAll)
-        chance = 0;
-      d3if_SelectScene(scene, 1);
-      if (n != 0 && cm_FindPartyOfKind(3, -1) == 0 &&
-          util_Random(100) > chance) {
-        G28REC party;
+    }
+    chance = busy != 0 ? 30 : 80;
+    if (gm_AllowAll)
+      chance = 0;
+    d3if_SelectScene(scene, 1);
+    if (n != 0 && cm_FindPartyOfKind(3, -1) == 0 &&
+        util_Random(100) > chance) {
+      G28REC party;
 
-        b = gm_BuildQuery(1, 1, ev->from);
-        if (b == 0)
-          break;
-        memset(&party, 0, sizeof(party));
-        party.kind = 3;
-        party.flags = 0xa2;
-        party.thing = -1;
-        party.used = 2;
-        party.host = ai_Chars[ai_PlayerId].netId;
-        party.members[0] = ai_Chars[b->owner].netId;
-        party.members[1] = owner;
-        party.variant = 1;
-        if (o != 0 && strstr(o->name, "STADT") != 0)
-          party.variant |= 8;
-        for (k = 0; k < 16; k++) {
-          party.fight.attackers[k] = -1;
-          party.fight.defenders[k] = -1;
-        }
-        for (k = 0; k < 3; k++) {
-          if (cartObj[k] != 0)
-            party.fight.carts[k] = cartObj[k]->objId;
-          else
-            party.fight.carts[k] = -1;
-        }
-        for (k = 0; k < n; k++) {
-          if (cartObj[k]->cart.escort == 2 && n == 1) {
-            ai_ArmGateGuards(&party, cartObj[k]->cart.escort);
-            ai_ArmGateGuards(&party, 1);
-          } else
-            ai_ArmGateGuards(&party, cartObj[k]->cart.escort);
-        }
-        party.fight.attackerBld = b->id;
-        memcpy(party.fight.attackers, ev->ids, sizeof(ev->ids));
-        party.time = ai_Time_rec;
-        gm_AddTime(&party.time, 0, 0xf, 0);
-        x->ambushPartySlot = cm_SendNewParty(&party);
-        ev->end = ai_Time_rec;
-        ev->stage = 2;
-        return;
+      b = gm_BuildQuery(1, 1, ev->from);
+      if (b == 0)
+        break;
+      memset(&party, 0, sizeof(party));
+      party.kind = 3;
+      party.flags = 0xa2;
+      party.thing = -1;
+      party.used = 2;
+      party.host = (host = ai_FirstHomePlayer()) != 0 ? host->netId : -1;
+      party.members[0] = ai_Chars[b->owner].netId;
+      party.members[1] = owner;
+      party.variant = 1;
+      if (o != 0 && strstr(o->name, "STADT") != 0)
+        party.variant |= 8;
+      for (k = 0; k < 16; k++) {
+        party.fight.attackers[k] = -1;
+        party.fight.defenders[k] = -1;
       }
+      for (k = 0; k < 3; k++) {
+        if (cartObj[k] != 0)
+          party.fight.carts[k] = cartObj[k]->objId;
+        else
+          party.fight.carts[k] = -1;
+      }
+      for (k = 0; k < n; k++) {
+        if (cartObj[k]->cart.escort == 2 && n == 1) {
+          ai_ArmGateGuards(&party, cartObj[k]->cart.escort);
+          ai_ArmGateGuards(&party, 1);
+        } else
+          ai_ArmGateGuards(&party, cartObj[k]->cart.escort);
+      }
+      party.fight.attackerBld = b->id;
+      memcpy(party.fight.attackers, ev->ids, sizeof(ev->ids));
+      party.time = ai_Time_rec;
+      gm_AddTime(&party.time, 0, 0xf, 0);
+      made = (G28REC *)cm_GetSlotValue(cm_SendNewParty(&party));
+      x->ambushPartySlot = -1;
+      x->ambushParty = made != 0 ? made->id : -1;
+      ev->end = ai_Time_rec;
+      ev->stage = 2;
+      return;
     }
     if (gm_CompareTime(&ai_Time_rec, &x->ambushUntil) < 0) {
       ev->end = ai_Time_rec;
       gm_AddTime(&ev->end, 0, util_Random(5) + 10, 0);
       return;
     }
-    /* the port's: by the active copy only (seam B), where every copy posted the end; the passive copies' runs fall
-       on local draws (util_Random above), so they cannot end it in place at one point of the message order */
-    if (he_IsActive(ev))
-      ev->exSlot = cm_SendExSetHE(-1, ev);
+    ev->exSlot = cm_SendExSetHE(-1, ev);
     return;
   case 2:
-    if (cm_GetSlotState(x->ambushPartySlot) == CM_SLOT_PENDING)
-      return;
-    p = (int *)cm_GetSlotValue(x->ambushPartySlot);
-    if (p == 0) {
+    if (x->ambushParty == -1) {
       ev->exSlot = cm_SendExSetHE(1, ev);
       return;
     }
-    x->ambushParty = *p;
     ev->end = ai_Time_rec;
     gm_AddTime(&ev->end, 0, 1, 0);
     ev->stage = 3;
@@ -7069,14 +7069,12 @@ void he_RunAmbush(AIJOB *ev) {
     return;
   case -2:
   case -1:
-    if (he_IsActive(ev)) {
-      b = gm_BuildQuery(1, 1, ev->from);
-      for (k = 0; k < 8; k++) {
-        if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
-          if (b != 0)
-            cm_SendChrGotoBuilding(c->netId, b->id, -1, 0, 0, "\334berfall");
-          he_ErrandMoveOut(ev, c);
-        }
+    b = gm_BuildQuery(1, 1, ev->from);
+    for (k = 0; k < 8; k++) {
+      if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
+        if (b != 0)
+          cm_SendChrGotoBuilding(c->netId, b->id, -1, 0, 0, "\334berfall");
+        he_ErrandMoveOut(ev, c);
       }
     }
     break;

@@ -57,10 +57,11 @@
 # class holds no piece. The guild then kidnaps the owner of 5.0 (a computer) with one of its people and attacks the
 # robber baron's fortress 39.0 with two, before its master sends them anywhere (from 07:00); a second kidnapping of
 # the same minute names the same person, not on the job yet, and is cancelled as the guild runs one: its cancel leaves
-# the first kidnapping's gang on it (he_c.c he_RunKidnap). The residence is no thieves' guild, and 9 is more people
-# than a message names; nor is it a graveyard, which a haunting needs: the graveyard 72.0's owner haunts the second
-# other player character by one of its people without a job (p1.txt's haunter is taken from his job), once p1.txt's
-# second haunting of the year 2 ended, as its people are few.
+# the first kidnapping's gang on it (he_c.c he_RunKidnap). The town guard 45.0 (a computer's) raids the computer's
+# joinery 50.1 with two of its people (RAID, a human's window's order), the thieves' guild is no town guard. The
+# residence is no thieves' guild, and 9 is more people than a message names; nor is it a graveyard, which a haunting
+# needs: the graveyard 72.0's owner haunts the second other player character by one of its people without a job
+# (p1.txt's haunter is taken from his job), once p1.txt's second haunting of the year 2 ended, as its people are few.
 # The questions (docs/lockstep.md): player 1 invites the player to its feast at 14:05; the player declines, and the
 # second answer of the same minute finds the question answered; no protection question asks it then. At the start, while
 # its people are free (later in the day they may all be out), the robbers' camp demands protection money for the
@@ -80,6 +81,8 @@ year 0 06:15 KIDNAP 11.0 5.0 1 expect issued
 year 0 06:20 ATTACK 11.0 39.0 2 expect issued
 year 0 06:22 KIDNAP 4.0 5.0 1 expect skipped
 year 0 06:24 ATTACK 11.0 39.0 9 expect skipped
+year 0 06:26 RAID 45.0 50.1 2 expect issued
+year 0 06:27 RAID 11.0 50.1 1 expect skipped
 year 0 06:28 HAUNT 4.0 1 0 expect skipped
 year 0 06:30 PROFESSION 9 expect skipped
 year 0 06:35 BUILD 14 0 expect skipped

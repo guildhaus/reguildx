@@ -8,12 +8,6 @@
 #include "aishared.h"
 #include "he_errand.h"
 
-/* the gang of an ambush (he_c.c he_RunAmbush): ids[0..7] */
-#define HE_GANG_MEMBERS ((int)(sizeof(((AIJOB *)0)->ids) / sizeof(int)))
-/* the figures of a patrol of the surroundings (he_person.c he_RunCountryPatrol): ids[0..5] */
-#define HE_COUNTRY_PATROL_FIGURES 6
-#define HE_PATROL_GUARDS ((int)(sizeof(((AIJOB *)0)->patrolGuards) / sizeof(int)))
-
 static int he_ErrandFreeAll;
 
 /* the kinds the original made events of one machine, its issuer's, which the AI reads back */
@@ -54,6 +48,12 @@ static int he_IsErrandKind(int kind) {
   case HE_ANGRIFF:
   case HE_TASCHENDIEB:
   case HE_BETRIEBS_PRUEFUNG:
+  /* the crews whose job the crime masters read too: the watches, the raids, the ambushes and the patrols of the
+     surroundings */
+  case HE_STREIFE:
+  case HE_RAZZIA:
+  case HE_UEBERFALL:
+  case HE_UMLAND_PATROL:
     return 1;
   }
   return 0;
@@ -64,21 +64,11 @@ int he_IsSharedErrand(int kind) { return he_IsErrandKind(kind) && he_KindShared(
 /* a copy every machine holds: a network game's shared event's (cm.c cm_MakeLongMessageEvent) */
 static int he_HasCopies(const AIJOB *e) { return !GAME_SOLO() && (e->opts & (HE_OPT_ACTIVE | HE_OPT_PASSIVE)) != 0; }
 
-/* the shared events of the crime masters whose crew joins every copy (he_CrewJoins) */
-static int he_IsCrewEvent(const AIJOB *e) {
-  switch (e->kind) {
-  case HE_STREIFE:
-  case HE_UEBERFALL:
-  case HE_UMLAND_PATROL:
-  case HE_SCHUTZGELD:
-    return he_HasCopies(e);
-  }
-  return 0;
-}
+/* the crime masters' event whose crew joins every copy (he_CrewJoins): the protection money */
+static int he_IsCrewEvent(const AIJOB *e) { return e->kind == HE_SCHUTZGELD && he_HasCopies(e); }
 
-/* a copy of a crime master's shared event of a business whose masters run on every machine: its members and their
-   job are alike everywhere. A crime master's event names its business as the message's fromId
-   (ai.c ai_CalcMeisterWache) */
+/* a copy of the protection money of a business whose masters run on every machine: its members and their job are
+   alike everywhere. A crime master's event names its business as the message's fromId (ai.c ai_CalcMeisterRaeuber) */
 static int he_ErrandJobsShared(const AIJOB *e) {
   return he_IsCrewEvent(e) && ai_BuildingMastersShared(gm_FindBuildingById(e->from));
 }
@@ -126,33 +116,13 @@ void he_ErrandJoin(AIJOB *e, AICHAR *c) {
     sv_MoveToGroup(0, 0, c->id, e);
 }
 
-/* the crew a crime master's message names, as its handler puts it on the job: every one found (the scene's: those
-   with a model), joined on every copy at its creation with the job kind its handler's field value would send */
+/* the collector the protection money's message names, as its handler puts him on the job, joined on every copy at
+   its creation with the job kind its handler's field value would send */
 static void he_CrewJoins(AIJOB *e) {
   AICHAR *c;
-  int i;
 
-  switch (e->kind) {
-  case HE_UEBERFALL:
-    for (i = 0; i < HE_GANG_MEMBERS; i++)
-      if ((c = gm_FindChar(e->ids[i])) != 0)
-        sv_JoinGroupWithKind(c->id, e);
-    break;
-  case HE_UMLAND_PATROL:
-    for (i = 0; i < HE_COUNTRY_PATROL_FIGURES; i++)
-      if ((c = gm_FindChar(e->ids[i])) != 0 && c->scene != 0)
-        sv_JoinGroupWithKind(c->id, e);
-    break;
-  case HE_STREIFE:
-    for (i = 0; i < HE_PATROL_GUARDS; i++)
-      if ((c = gm_FindChar(e->patrolGuards[i])) != 0 && c->scene != 0)
-        sv_JoinGroupWithKind(c->id, e);
-    break;
-  case HE_SCHUTZGELD:
-    if ((c = gm_FindChar(e->protectionCollector)) != 0)
-      sv_JoinGroupWithKind(c->id, e);
-    break;
-  }
+  if ((c = gm_FindChar(e->protectionCollector)) != 0)
+    sv_JoinGroupWithKind(c->id, e);
 }
 
 void he_ErrandFreeCrew(AIJOB *e) {

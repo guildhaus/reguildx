@@ -115,6 +115,12 @@ pub const shared_kinds = [_]u8{
     0x49, // HE_ANGRIFF, an attack on a building (he_c.c he_RunAttack)
     0x61, // HE_TASCHENDIEB, the pickpockets (he_person.c he_RunGang)
     0x64, // HE_BETRIEBS_PRUEFUNG, the town guard's audit (he_person.c he_RunAudit)
+    // the crime masters' crew events: the watches, the town guard's raid and patrol of the surroundings, the
+    // robbers' ambush (he_errand.h)
+    0x43, // HE_STREIFE, a watch (he_person.c he_RunPatrol)
+    0x44, // HE_RAZZIA, a raid on a building (he_person.c he_RunRaid)
+    0x48, // HE_UEBERFALL, an ambush of transports (he_c.c he_RunAmbush)
+    0x65, // HE_UMLAND_PATROL, a patrol of the surroundings (he_person.c he_RunCountryPatrol)
     // the trainings, a graveyard's or gypsy camp's errands and a computer's master exam (he_errand.h)
     0x16, // HE_SPIELER_TRAINIEREN, a crime master's training (he_c.c he_RunStudy)
     0x60, // HE_TALENT_SPIELER, a character's skill training (he_person.c he_RunTraining)
@@ -311,7 +317,10 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x88));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x8b));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x94));
-        // the ransom, the message box, a tip, the plague's reaper, a transport
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x43));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x48));
+        // the ransom, the message box, a tip, the plague's reaper, a transport, the protection money
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x62));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3d));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));

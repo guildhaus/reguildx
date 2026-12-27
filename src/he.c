@@ -1369,10 +1369,25 @@ static void he_ShareLoadedDaily(AIJOB *e) {
 /* an older save's shared errand (he_errand.h) as the port's: the send slots it kept, which no load keeps, none, a
    production's done make as sent; a sale's made object, which its slot alone named, none (the sale ends without its
    effects); a customers spawn's, which its slot alone named, spawned anew; a burglary's accusation, which its slot
-   alone named, none (it ends as an unreported one); an attack's party, which its slot alone named, none (it ends as
-   after its fight) */
+   alone named, none (it ends as an unreported one); an attack's, a raid's, an ambush's party, which its slot alone
+   named, none (each ends as after its fight; a patrol of the surroundings waiting on it goes home) */
 static void he_ShareLoadedErrand(AIJOB *e) {
   switch (e->kind) {
+  case HE_RAZZIA:
+    if (e->stage == 4)
+      e->raidParty = -1;
+    e->raidSlot = -1;
+    break;
+  case HE_UEBERFALL:
+    if (e->stage == 2) {
+      e->ambushParty = -1;
+      e->stage = 3;
+    }
+    e->ambushPartySlot = -1;
+    break;
+  case HE_UMLAND_PATROL:
+    e->gatheringPartySlot = -1;
+    break;
   case HE_EINBRUCH:
     if (e->stage == 3)
       e->burglaryCrime = -1;
@@ -2875,9 +2890,10 @@ void he_SetEventChar(AIJOB *e, int pl) {
 /* 0x541280, the idle behaviour of the event's characters (ids[], 8 of them) in the default scene: each one whose scene
    character has no queued action either walks to 1 .. 3 points near pos (rd_PointsNear, actions 0x2d tagged
    "he_CharacterBehavior"; 41 of 100) or plays one of three gestures twice, each 1 .. 3 times.
-   The port's: the event's active copy sends the walks and gestures (cm_SendChrWalkTo, cm_SendChrAnim), which every
-   machine queues at the message's point, whatever scene the active copy's machine shows. The original queued them
-   in place on any machine whose run reached here while it showed the town: the town's bodies walked there only */
+   The port's: its callers, the ambush and the patrol of the surroundings, are shared kinds, run in the events'
+   region on every machine: the draws from the events' stream, the walks and gestures (cm_SendChrWalkTo,
+   cm_SendChrAnim) applied in place, whatever scene the machine shows. The original queued them in place on any
+   machine whose run reached here while it showed the town: the town's bodies walked there only */
 void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
   int *id;
   int k, n;
@@ -2887,8 +2903,6 @@ void he_CharacterBehavior(AIJOB *ev, D3VECTOR *pos) {
   float py;
   D3VECTOR4 *p;
 
-  if (!he_IsActive(ev))
-    return;
   for (id = ev->ids, k = 8; k != 0; k--, id++) {
     if (*id != -1 && (c = gm_FindChar(*id)) != 0 && c->scene != 0 && c->scene->actions == 0) {
       if (util_Random(100) > 40) {
