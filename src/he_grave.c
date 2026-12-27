@@ -964,11 +964,17 @@ void he_AllocMasterWork(AIJOB *e) {
   int i, n = 0;
   AIJOB *p = e;
   AIBLD *bld = gm_BuildQuery(1, 1, e->from);
-  /* the original's bug, kept for now: it reads the building's object list without a null test (0x570f12), so a
-     building gone by the message's arrival crashes the game, now on every machine */
-  struct AIOBJ *grp = gm_Query(bld->objList, 2, 0, ob_AUSSEN_RAUM, 6);
+  struct AIOBJ *grp;
   AICHAR *w;
 
+  /* the original's bug, fixed: it read the building's object list without a null test (0x570f12), so a building
+     gone by the message's arrival crashed the game. Every machine runs this alloc at the message's point on the
+     same buildings, so every machine frees the record alike */
+  if (bld == 0) {
+    he_FreeEvent(e);
+    return;
+  }
+  grp = gm_Query(bld->objList, 2, 0, ob_AUSSEN_RAUM, 6);
   for (i = 0; i < 4; i++) {
     w = gm_FindChar(e->ids[i]);
     if (w != 0) {
