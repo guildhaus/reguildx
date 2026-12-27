@@ -1863,8 +1863,8 @@ done:
    in the building's scene (a home type) or the object's (else the scene 0). The model (gm_CreateCharModel)
    stands at the dummy "dummy_TUER" of the building's object, or at the object's own dummy (ch_FindDummy,
    else "dummy_EINGANG") at p turned to ori; it preloads "bewegung/gehen", gets a and b as its group and
-   script group, and is hidden when the shown building (ai_PlayerBuilding / ai_FallbackBuilding) is another.
-   Returns the model or 0. */
+   script group, and is hidden when the shown building (ai_PlayerBuilding / ai_FallbackBuilding) is another (the
+   port's: not at a door in the town, ch_HideForView). Returns the model or 0. */
 
 CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
   int saved;
@@ -1908,7 +1908,7 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
           c->scene->scriptGroup = b;
           if ((ai_PlayerBuilding != 0 && ai_PlayerBuilding != o) ||
               (ai_FallbackBuilding != 0 && ai_FallbackBuilding != o))
-            ch_SetVisible(c->scene, 0);
+            ch_HideForView(c->scene);
           return c->scene;
         }
       }

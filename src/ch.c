@@ -51,6 +51,11 @@ float ch_SceneSpeedFactor = 0.0f;
 
 int ch_InTown(const CHARACTER *ch) { return ch->scene == &d3_Scenes_afa5[D3_DEFAULT_SCENE]; }
 
+void ch_HideForView(CHARACTER *ch) {
+  if (!ch_InTown(ch))
+    ch_SetVisible(ch, 0);
+}
+
 float ch_WalkSpeedFactor(const CHARACTER *ch) {
   if (ch_SceneSpeedFactor != 0.0f && !ch_InTown(ch))
     return ch_SceneSpeedFactor;

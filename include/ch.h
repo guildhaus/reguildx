@@ -648,6 +648,10 @@ float ch_WalkSpeedFactor(const CHARACTER *ch); /* the port's: cm_SpeedFactor, or
 /* the port's: the character is in the town's scene, whose walks every machine steps alike (docs/lockstep.md, the
    fixed sim tick); the other scenes are each machine's display */
 int ch_InTown(const CHARACTER *ch);
+/* the port's: hides the body for what this machine shows (the people of the building it shows), but not in the town,
+   where a body's visibility is shared: the town's walks step around the shown bodies and start a shown idle one's step
+   aside (ch_Update) on every machine alike */
+void ch_HideForView(CHARACTER *ch);
 void ch_ActWalk(CHACTION *a);               /* 0x4097d0, action 0x2d */
 void ch_ActWalkCells(CHACTION *a);          /* 0x409bd0, action 0x3a */
 

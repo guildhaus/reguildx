@@ -4796,7 +4796,7 @@ void sv_HandleObjects(void) {
 }
 /* 0x52b2a0, collects into ai_SceneCharsEntries the characters whose scene character (AICHAR.model, its +0x2c) belongs to the
    building b (b == 0: the ones in no building, -1), at most 31; past the eighth one of a building the scene character
-   is hidden */
+   is hidden (the port's: not one at the building's door in the town, ch_HideForView) */
 void sv_CollectGroupCharacters(AIBLD *b) {
   int n, i;
   AICHAR *c;
@@ -4811,7 +4811,7 @@ void sv_CollectGroupCharacters(AIBLD *b) {
       if (c->scene != 0 && c->scene->group == b->id) {
         ai_SceneCharsEntries[n++] = c;
         if (n > 8)
-          ch_SetVisible(c->scene, 0);
+          ch_HideForView(c->scene);
       }
     }
   } else {
