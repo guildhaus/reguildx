@@ -8237,8 +8237,10 @@ void he_RunNightWatch(AIJOB *ev) {
    The port's: fixes the original's proof of the stage 3, which went to the character whose netId is the patrol event's
    id (gm_FindChar of AIJOB.robberyWatch, 0x566c96), mostly none: it goes to the patrol's character, who also gets the
    stage 4's reward, as the burglary's does (he_RunBurglary).
-   @original the stage 1 asks for the door of a target gone (sv_IsAtDoor of none, 0x5669e6), and the stages 2 and 5 read
-   the owner of a target without one (ai_Chars[0xffff], 0x566aed, 0x566fb0). Kept.
+   The port's: fixes the original's target gone or without an owner: the stage 1 asked for the door of none
+   (sv_IsAtDoor, 0x5669e6), the stage 2 broke into none (0x566ba2), the stages 2 and 5 read the owner ai_Chars[0xffff]
+   (0x566aed, 0x566fb0). Such a robbery sends its gang home and ends at its next run, as one without its player does
+   (stage -2).
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its sends in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read in
    the run that made it (robberyCrime); its news are notices */
@@ -8278,6 +8280,10 @@ void he_RunRobbery(AIJOB *ev) {
   case 1:
     id = x->robberyTarget;
     b = gm_BuildQuery(1, 1, id);
+    if (b == 0 || b->owner == AI_NO_CHAR) {
+      ev->stage = -2;
+      return;
+    }
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 &&
           c->scene != 0 && sv_IsAtDoor(c, b) == 0) {
@@ -8292,7 +8298,11 @@ void he_RunRobbery(AIJOB *ev) {
     return;
   case 2:
     b = gm_BuildQuery(1, 1, x->robberyTarget);
-    if (b != 0) {
+    if (b == 0 || b->owner == AI_NO_CHAR) {
+      ev->stage = -2;
+      return;
+    }
+    {
       HEDETECT d;
 
       owner = &ai_Chars[b->owner];
@@ -8390,7 +8400,7 @@ void he_RunRobbery(AIJOB *ev) {
   case 5:
     b = gm_BuildQuery(1, 1, x->robberyTarget);
     master = gm_FindChar(ai_Chars[ev->chr].netId);
-    if (b == 0 || master == 0) {
+    if (b == 0 || b->owner == AI_NO_CHAR || master == 0) {
       ev->stage = -2;
       return;
     }
