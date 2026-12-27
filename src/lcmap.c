@@ -1841,7 +1841,8 @@ void ai_ShowGraveOrderCancelled(AICHAR *owner, AICHAR *lessee, int bld,
 /* 0x5a9910, the haunting text of a grave owner's event 0x88 to its victim (124 B, he_RunHaunting): the
    character's id (twice) and the event's end time around a random variant of the text 0x409c .. 0x409e in
    0x409b, the language 1 putting the end time last; shown to the victim's netId (1, 0x5fb,
-   "_NACHRICHTEN_FRIEDHOF_11") */
+   "_NACHRICHTEN_FRIEDHOF_11").
+   The port's: he_RunHaunting's, a shared kind's run on every machine, so a notice (he.c he_Notice) */
 
 void ai_HauntingText(AICHAR *chr, AICHAR *victim, AITIME *end) {
   switch (ls_GetLanguage()) {
@@ -1857,8 +1858,7 @@ void ai_HauntingText(AICHAR *chr, AICHAR *victim, AITIME *end) {
                chr->id, end);
     break;
   }
-  he_ShowNews(victim->netId, -1, ai_NewsText, 1, 0x5fb,
-              "_NACHRICHTEN_FRIEDHOF_11");
+  he_Notice(victim->netId, -1, ai_NewsText, 1, 0x5fb, "_NACHRICHTEN_FRIEDHOF_11");
 }
 /* 0x5a9990, tells a character of the graveyard work's outcome (69 B): the text 0x40a8 with one of the three
    sub-texts 0x40a9 .. 0x40ab (util_Random(3)) into ai_NewsText, shown to its netId (1, event 0x5fb, the sound

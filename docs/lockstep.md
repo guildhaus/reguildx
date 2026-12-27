@@ -449,8 +449,8 @@ A kind joins by its line in `shared_kinds` once its handlers read and write only
 `he_IsActive` gate, no local player, no per-frame run: flag 8 but for a question's window). The kinds: the delay 0x80
 (`he_RunDelay`, whose existence `amt_RecalcTownOffices` reads at the day end), the conversion 0x81
 (`he_RunConversion`, its turns of faith field deltas in place), the questions (below), the town's simulations, the
-deaths, a human's own events, the town's routines, the town's and the history's events, the town's daily affairs and
-the errands (below).
+deaths, a human's own events, the town's routines, the town's and the history's events, the town's daily affairs, the
+errands and the graveyard owner's haunting (below).
 
 **The town's simulations** (he_person.c): the accident 0x66 (`he_RunAccidentSim`), the disease 0x70
 (`he_RunDiseaseSim`) and the inn 0x68 (`he_RunInnSim`) are one record each for the town, with no character. main.c
@@ -754,6 +754,14 @@ one, an attack at its stage 3 as after its fight.
   job that stays a freed record in a network game (he.c `he_DetachFreedJob`), not the slot: the next record made there
   differs between the machines, and his next move would leave it (sv.c `sv_MoveMember`), ending or recounting a shared
   record on one machine alone.
+- The graveyard owner's haunting 0x88 (he_grave.c `he_RunHaunting`), no errand, whose message the original made on
+  every machine as copies (flag 2, the sender's active), is a shared kind too: its alloc and runs in the events'
+  region on every machine, its sends in place (the owner's payment, the haunter's walks, his moves into and out of its
+  group, and so the end or recount of the job he leaves, an errand's), its news notices (lcmap.c `ai_HauntingText`).
+  The walk's send slot, each machine's own, is not kept. The haunter's leave frees the record, as in the original
+  (`sv_MoveMember`), so the years it was meant to be kept never come; the original's post and years after that leave,
+  written into the freed slot, are left out. An older save's haunting puts its haunter on the job on every machine
+  while he is on his way (he.c `he_ShareLoadedHaunting`).
 
 ## A player who leaves
 
@@ -877,11 +885,11 @@ reach. They apply only when the host started with TESTSETUP (netsim adds it with
 What a computer does only by a rare draw or after years (a fight, a crime master's kidnapping or attack, a graveyard
 owner's haunting) the test player sends as that computer's own message, from its machine (FIGHT, HOSTFIGHT, KIDNAP,
 ATTACK, HAUNT): no player command. The scripted run reaches with them and the setups PIECE and HISTORY the kidnap
-0x3c, the attack 0x49 and the shared kinds' events 0x80, 0x81, the history's questions 0x54, 0x55 and 0x7e with the
-return 0x56 and the exam offer 0x7f. A haunting 0x88 (HAUNT) is a one-machine event:
-its run puts the haunter into its group on the running machine alone (he_grave.c he_RunHaunting), so his job, alike
-in netsum's total, differs; the scripted run has none. Nor does it reach a graveyard owner's decay 0x89 and plunder
-0x8a or a graveyard's grave care 0x8d and training 0x8f: a local experiment sends them as the computer's own messages.
+0x3c, the attack 0x49, the haunting 0x88 (of a human, its haunter taken from his job; and one that ends at once, its
+haunter joining it) and the shared kinds' events 0x80, 0x81, the history's questions 0x54, 0x55 and 0x7e with the
+return 0x56 and the exam offer 0x7f. It does not reach a graveyard owner's decay 0x89 and plunder 0x8a with its offer
+0x8b to a human, nor a graveyard's grave care 0x8d, whose hand-over needs a used grave, and training 0x8f: a local
+experiment sends them as the computer's own messages (forcing the plunder's victim, reserving a grave).
 INVITE and PROTECT bring the questions 0x36 and 0x63 as a feast's and a robbers' camp's messages, and ANSWER clicks
 their window; the scripted run's title period's check asks player 1 the master exam's announcement 0x25 on its third
 day, which ANSWER answers too, as the history's questions the setup HISTORY brings.

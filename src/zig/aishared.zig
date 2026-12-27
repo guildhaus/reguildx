@@ -123,6 +123,7 @@ pub const shared_kinds = [_]u8{
     0x8d, // HE_GRABPFLEGE, the grave care (he_grave.c he_RunGraveCare)
     0x89, // HE_HAUCH_DES_VERFALLS, the graveyard owner's decay (he_grave.c he_RunDecay)
     0x8a, // HE_PAKT_MIT_DEM_TOD, the graveyard owner's plunder (he_grave.c he_RunPlunder)
+    0x88, // HE_SPUK, the graveyard owner's haunting (he_grave.c he_RunHaunting)
     0x24, // HE_MEISTER_PRUEFUNG, a computer's master exam (he_c.c he_RunMasterExam)
 };
 
@@ -299,14 +300,14 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x49));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x60));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x8d));
-        // the ransom, the message box, a tip, the plague's reaper, a transport, the plunder's offer, the haunting
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x88));
+        // the ransom, the message box, a tip, the plague's reaper, a transport, the plunder's offer
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3d));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x78));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x0f));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x8b));
-        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x88));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place

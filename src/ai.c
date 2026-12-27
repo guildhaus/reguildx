@@ -4477,8 +4477,8 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
     if (found) {
       for (i = 0; i < 768; i++) {
         /* the port's: in the masters' shared region only the characters whose job is alike on every machine. Another
-           one's job is his home machine's, and a one-machine event freed under him there (the haunting 0x88, he_grave.c
-           he_RunHaunting) may hold this job on that machine alone */
+           one's job is his home machine's (a one-machine event's, as the beating 0x1a's thugs), in a slot that may be
+           this job's on one machine alone */
         if (ai_Chars[i].id != 0xffff && ai_Chars[i].job == job && (!ai_InShared() || ai_JobShared(&ai_Chars[i])))
           sv_MoveToGroup(c->bld, 0, ai_Chars[i].id, 0);
       }

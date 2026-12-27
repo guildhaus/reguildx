@@ -190,8 +190,11 @@
 //!                                  wherever they stand)
 //!   ATTACK <type>.<n> <type>.<n> <k>  the attack 0x49 on the second building by the first (of any owner, a thieves'
 //!                                  guild or a town guard) with up to k (1 .. 8) of its free people
-//!   HAUNT <type>.<n> <k>           the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
-//!                                  the graveyard of any owner: one of its raised dead haunts, else one of its workers
+//!   HAUNT <type>.<n> <k> <busy>    the haunting 0x88 of the k-th other player character (as INSULT's) at its home by
+//!                                  the graveyard of any owner: one of its raised dead haunts, else one of its
+//!                                  workers, not haunting already; with busy 0 one without a job, with 1 one on a job
+//!                                  (one of the graveyard's errands: a production, the grave care, a training), which
+//!                                  the haunting takes him from; else one of the other kind
 //!
 //! The questions (docs/lockstep.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
@@ -317,7 +320,7 @@ pub const commands = [_]Command{
     .{ .name = "HISTORY", .sig = "v" },
     .{ .name = "KIDNAP", .sig = "aav", .player = false },
     .{ .name = "ATTACK", .sig = "aav", .player = false },
-    .{ .name = "HAUNT", .sig = "av", .player = false },
+    .{ .name = "HAUNT", .sig = "avv", .player = false },
     .{ .name = "INVITE", .sig = "bvv", .player = false },
     .{ .name = "PROTECT", .sig = "b", .player = false },
     .{ .name = "ANSWER", .sig = "vv" },

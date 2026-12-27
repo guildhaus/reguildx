@@ -412,7 +412,7 @@ void he_AllocHaunting(AIJOB *e) {
   if (r != 0) {
     e->exSlot = cm_SendExSetHE(-1, e);
     txt_Format(text, TXT_MN_HEIMSUCHUNG_BEREITS_ERSCHRECKT, h->hauntVictim);
-    he_ShowNews(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
+    he_Notice(ai_Chars[e->chr].netId, -1, text, 0, 0x5fa, 0);
     return;
   }
   e->end = ai_Time_rec;
@@ -429,13 +429,20 @@ void ai_HauntingText(struct AICHAR *param_1, struct AICHAR *param_2,
                      struct AITIME *param_3); /* 0x5a9910 */
 
 /* 0x56fda0, the run handler of the graveyard owner's haunting event 0x88 (alloc he_AllocHaunting; am.c's
-   ai_ExecGraveyardOwner0 / sv_t.c post it): without the haunter the event is freed; the stages -1 / -2 take the
-   haunter out of the event's group (sv_MoveToGroup) and free it; a paused event or one whose cm slot is still busy
+   ai_ExecGraveyardOwner0 / sv_t.c post it): without the haunter the event is freed; the stages -1 / -2 put the
+   haunter into the event's group (sv_MoveToGroup) and free it; a paused event or one whose cm slot is still busy
    waits. Stage 0 puts the haunter in the group and sends it to the victim's building ("HEIMSUCHUNG", stage 2), or
    ends the event; stage 2 waits 4 minutes while it walks, then a day at the building, telling the event's
    character and the victim (ai_HauntingText), stage 3; stage 3 sends it back to its own building (stage 4), stage
    4 waits until it is there, takes it out of the group and keeps the event (stage 5) for max (paid / 2, 1) + 1
-   more years; stage 5 ends it. A haunter without a building ends the event. */
+   more years; stage 5 ends it. A haunter without a building ends the event.
+   @original the haunter's leave at stage 4 frees the record (sv.c sv_MoveMember's kind 0x88, 0x52453b), so the
+   stage 5 and its years never come: the owner may haunt the victim again at once. The end's move (0x5700fd) names
+   the event, not 0: a haunter not in the group (the alloc's end) joins the record it frees, leaving whatever job he
+   had, and keeps the job kind 0x88, which the owner's picks pass over (am_grave.c ai_PickRandomBuildingChar). Both
+   kept.
+   The port's: a shared kind, its alloc and runs in the events' region on every machine: its sends in place, its
+   news notices (lcmap.c ai_HauntingText), so the haunter's moves and the job they end are alike everywhere */
 void he_RunHaunting(AIJOB *e) {
   AIJOB *h = e;
   AICHAR *haunter, *victim;
@@ -468,8 +475,8 @@ void he_RunHaunting(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    h->hauntWalkSlot = cm_SendChrGotoBuilding(haunter->netId, bld->id, -1, 0, 1,
-                                              "HEIMSUCHUNG");
+    /* the walk's slot is not kept: an in-place send's is each machine's own, and nothing reads it */
+    cm_SendChrGotoBuilding(haunter->netId, bld->id, -1, 0, 1, "HEIMSUCHUNG");
     cm_SendExSetHE(2, e);
     return;
   case 2:
@@ -499,8 +506,7 @@ void he_RunHaunting(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    h->hauntWalkSlot = cm_SendChrGotoBuilding(haunter->netId, haunter->bld->id,
-                                              -1, 0, 0, "HEIMSUCHUNG");
+    cm_SendChrGotoBuilding(haunter->netId, haunter->bld->id, -1, 0, 0, "HEIMSUCHUNG");
     e->exSlot = cm_SendExSetHE(4, e);
     return;
   case 4:
@@ -516,6 +522,11 @@ void he_RunHaunting(AIJOB *e) {
     }
     e->end = ai_Time_rec;
     sv_MoveToGroup(0, 0, haunter->id, 0);
+    /* the port's: the leave freed the record, into whose slot the original still wrote its post and years. That slot
+       differs between the machines and a later record there keeps an end its alloc does not set; the post named the
+       id 0 */
+    if (e->kind == 0)
+      return;
     e->exSlot = cm_SendExSetHE(5, e);
     years = h->hauntPaid >> 1;
     if (years < 1)

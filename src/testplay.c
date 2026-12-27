@@ -793,23 +793,28 @@ static AICHAR *tp_OtherPlayer(int k) {
 /* the haunting's price (AIJOB.hauntPaid) the graveyard owner's way 0 sets (am_grave.c ai_DecideGraveyardOwner0) */
 #define TP_HAUNT_PAID 4
 
-/* HAUNT's haunter: one of the graveyard's raised dead without a job, as the owner picks them (am_grave.c
-   ai_PickRandomBuildingChar), else one of its workers (a short run raises few); 0 none */
-static AICHAR *tp_Haunter(const AIBLD *b) {
-  AICHAR *worker = 0;
+/* HAUNT's haunter: one of the graveyard's raised dead, as the owner picks them (am_grave.c ai_PickRandomBuildingChar:
+   not haunting already), else one of its workers (a short run raises few); without a job, or for busy one on a job
+   (one of the graveyard's errands: a production, the grave care, a training), which the haunting takes him from;
+   else one of the other kind; 0 none */
+static AICHAR *tp_Haunter(const AIBLD *b, int busy) {
+  AICHAR *pick = 0;
   AICHAR *c;
-  int i;
+  int i, rank, best = -1;
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || c->job)
+    if (c->id == AI_NO_CHAR || c->health == 0 || c->bld != b || c->jobKind == HE_SPUK)
       continue;
-    if (c->kind == AICHAR_UNDEAD)
-      return c;
-    if (c->kind == AICHAR_WORKER && worker == 0)
-      worker = c;
+    if (c->kind != AICHAR_UNDEAD && c->kind != AICHAR_WORKER)
+      continue;
+    rank = ((c->job != 0) == (busy != 0)) * 2 + (c->kind == AICHAR_UNDEAD);
+    if (rank > best) {
+      best = rank;
+      pick = c;
+    }
   }
-  return worker;
+  return pick;
 }
 
 /* HAUNT: the graveyard owner's haunting 0x88 of the k-th other player character (tp_OtherPlayer) at its home, the
@@ -827,9 +832,9 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
     return;
   }
   home = victim->bld2 != 0 ? victim->bld2 : victim->bld;
-  haunter = tp_Haunter(b);
+  haunter = tp_Haunter(b, st->args[3]);
   if (home == 0 || haunter == 0) {
-    netsum_Trace("testplayer: skipped \"%s\": the player %u has no home or graveyard %d nobody free", line,
+    netsum_Trace("testplayer: skipped \"%s\": the player %u has no home or graveyard %d nobody to haunt", line,
                  victim->netId, b->id);
     return;
   }
@@ -844,8 +849,10 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
   msg.arg[2] = haunter->netId;
   msg.arg[3] = TP_HAUNT_PAID;
   msg.ids[0] = haunter->netId;
-  netsum_Trace("testplayer: \"%s\" (graveyard %d of %d, %u kind %d haunts %u at building %d, event id %d)", line,
-               b->id, b->owner, haunter->netId, haunter->kind, victim->netId, home->id, ai_EventId);
+  netsum_Trace("testplayer: \"%s\" (graveyard %d of %d, %u kind %d, job kind %d, haunts %u at building %d, event id "
+               "%d)",
+               line, b->id, b->owner, haunter->netId, haunter->kind, haunter->jobKind, victim->netId, home->id,
+               ai_EventId);
   cm_SendLongMessage(&msg);
 }
 

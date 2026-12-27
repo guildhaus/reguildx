@@ -1400,6 +1400,18 @@ static void he_ShareLoadedErrand(AIJOB *e) {
   }
 }
 
+/* an older save's haunting as the port's: its haunter on his way (the stages 2 to 4) on its job on every machine,
+   where only the active copy's machine had moved him (the job kind came to every machine by its field value). The
+   job still holds the loaded event id here, which ls.c ls_FixupAfterLoad resolves */
+static void he_ShareLoadedHaunting(AIJOB *e) {
+  AICHAR *c = gm_FindChar(e->hauntHaunter);
+
+  if (c != 0 && e->stage >= 2 && e->stage <= 4) {
+    c->job = (AIJOB *)(intptr_t)e->id;
+    c->jobKind = HE_SPUK;
+  }
+}
+
 void he_ShareLoadedEvents(void) {
   AIJOB *e;
   int i;
@@ -1420,6 +1432,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedDaily(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && he_IsSharedErrand(e->kind))
       he_ShareLoadedErrand(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_SPUK)
+      he_ShareLoadedHaunting(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }
