@@ -38,7 +38,14 @@ verbinden" in a German install), and type that address.
     reguildx\game.INI turns the asking off.
   - A router whose own internet address is private (carrier-grade NAT, DS-Lite) cannot be reached by forwarding.
 
-reguildx\miniupnpc-LICENSE.txt is the licence of miniupnpc, which reguildx uses for UPnP.
+License
+-------
+reguildx\LICENSE.txt is reguildx's licence (MIT). It covers only reguildx's own code: The Guild Gold, its data,
+names and all other rights in it belong to their owners.
+
+The other licences in the reguildx folder are those of the libraries reguildx contains: SDL3 and SDL3_net
+(SDL3-LICENSE.txt, SDL3_net-LICENSE.txt), miniupnpc for UPnP (miniupnpc-LICENSE.txt) and pl_mpeg for the
+movies (pl_mpeg-LICENSE.txt).
 
 Uninstall
 ---------

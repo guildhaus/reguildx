@@ -271,8 +271,8 @@ pub fn build(b: *std.Build) void {
     stage.dependOn(b.getInstallStep());
 
     // ---- dist: the release zip, <prefix>/dist/reguildx-<version>.zip (tools/dist.zig, README.md) --------------
-    // Only the exe and files of ours, SDL3's, SDL3_net's and miniupnpc's licence: nothing of the game's, so it builds
-    // without the install.
+    // Only the exe, files of ours and the licences of ours, SDL3's, SDL3_net's, miniupnpc's and pl_mpeg's: nothing of
+    // the game's, so it builds without the install.
     // Unzipped into the install: reguildx.exe next to GildeGold.exe, and the reguildx folder (its DLLs, the assembly
     // manifest the exe names, the readme); the game makes the rest there itself (main.c main_OwnDir).
     const version = b.option([]const u8, "version", "the release's version, in the zip's name (default: git describe)");
@@ -293,9 +293,12 @@ pub fn build(b: *std.Build) void {
         .{ "reguildx/SDL3.dll", sdl3_dll },
         .{ "reguildx/SDL3_net.dll", sdl3_net_dll },
         .{ "reguildx/README.txt", b.path("res/dist/README.txt") },
+        .{ "reguildx/LICENSE.txt", b.path("LICENSE") },
         .{ "reguildx/SDL3-LICENSE.txt", sdl3_dir.path(b, "LICENSE.txt") },
         .{ "reguildx/SDL3_net-LICENSE.txt", sdl3_net_dir.path(b, "LICENSE.txt") },
         .{ "reguildx/miniupnpc-LICENSE.txt", miniupnpc_dir.path(b, "LICENSE") },
+        // pl_mpeg.h names its licence only by SPDX id; the text with the copyright line of its earlier header
+        .{ "reguildx/pl_mpeg-LICENSE.txt", b.path("res/dist/pl_mpeg-LICENSE.txt") },
     }) |f| {
         dist_run.addArg(f[0]);
         dist_run.addFileArg(f[1]);

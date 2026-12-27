@@ -1,5 +1,5 @@
 # A pushed tag v* builds the release zip (zig build dist, README.md "Install a release") and attaches it to the
-# tag's GitHub release. No game install here: the zip holds only the exe, SDL3 and files of ours.
+# tag's GitHub release. No game install here: the zip holds only the exe, SDL3, files of ours and licences.
 name: release
 
 on:

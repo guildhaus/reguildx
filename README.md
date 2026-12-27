@@ -56,3 +56,10 @@ rights, nothing outside the repository; the install is only read).
 A pushed tag `v*` builds the zip on GitHub and attaches it to the tag's release (`.github/workflows/release.yml`).
 
 To use another install, run the bootstrap again with its path.
+
+## License
+
+reguildx's own code is under the MIT license ([LICENSE](LICENSE)). It covers only the contributors' own work: The
+Guild Gold, its data, names and all other rights in it belong to their owners, and reguildx ships none of the game's
+files. Third-party code keeps its own license (SDL3 and SDL3_net: zlib, miniupnpc: BSD-3-Clause, pl_mpeg: MIT,
+dr_mp3: public domain or MIT No Attribution); the release zip carries the notices they require.
