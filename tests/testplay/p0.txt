@@ -55,8 +55,10 @@
 # The computers' jobs a short run does not bring (src/zig/testplay.zig, KIDNAP, ATTACK, HAUNT): the setup PIECE gives
 # the thieves' guild 11.0 (a computer's, the town's only one) the prison its kidnapping needs, once; a residence's
 # class holds no piece. The guild then kidnaps the owner of 5.0 (a computer) with one of its people and attacks the
-# robber baron's fortress 39.0 with two, before its master sends them anywhere (from 07:00); the residence is no
-# thieves' guild, and 9 is more people than a message names; nor is it a graveyard, which a haunting needs (p1.txt's).
+# robber baron's fortress 39.0 with two, before its master sends them anywhere (from 07:00); a second kidnapping of
+# the same minute names the same person, not on the job yet, and is cancelled as the guild runs one: its cancel leaves
+# the first kidnapping's gang on it (he_c.c he_RunKidnap). The residence is no thieves' guild, and 9 is more people
+# than a message names; nor is it a graveyard, which a haunting needs (p1.txt's).
 # The questions (docs/lockstep.md): player 1 invites the player to its feast at 14:05; the player declines, and the
 # second answer of the same minute finds the question answered; no protection question asks it then. At the start, while
 # its people are free (later in the day they may all be out), the robbers' camp demands protection money for the
@@ -68,6 +70,7 @@ year 0 06:03 PROTECT 4.0 expect issued
 year 0 06:05 PIECE 11.0 101 expect applied
 year 0 06:07 PIECE 11.0 101 expect refused HasPiece
 year 0 06:09 PIECE 4.0 101 expect refused OtherClass
+year 0 06:15 KIDNAP 11.0 5.0 1 expect issued
 year 0 06:15 KIDNAP 11.0 5.0 1 expect issued
 year 0 06:20 ATTACK 11.0 39.0 2 expect issued
 year 0 06:22 KIDNAP 4.0 5.0 1 expect skipped

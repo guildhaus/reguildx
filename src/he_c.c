@@ -6077,20 +6077,18 @@ void he_RunKidnap(AIJOB *ev) {
     b = gm_BuildQuery(1, 1, x->kidnapGuild);
     if (b != 0)
       room = gm_GetGebaeudeHauptraum(b);
+    /* the port's: fixes the original's cancel, which stopped every named member and took him off whatever job he had
+       (0x5610ac, 0x5610e9): a kidnap cancelled at its stage 0, as one of a guild that runs a kidnap already
+       (he_AllocKidnap), pulled the members it named out of that running kidnap. Only the members on this record stop,
+       go and leave it. It also fixes the cancel without its building, which freed the event with the gang on it
+       (0x5610b6 skips the leave at 0x5610e9, to the free at 0x561100): they stayed on the freed job, idle for their
+       master. They leave it as with the building */
     for (k = 0; k < 8; k++) {
-      if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0) {
+      if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 && c->job == ev) {
         cm_SendChrStop(ev->ids[k]);
-        if (b != 0) {
-          if (room != 0)
-            cm_SendChrGotoBuilding(ev->ids[k], b->id, room->objId, 0, 0,
-                                   "Entf\374hren");
-          he_ErrandMoveOut(ev, c);
-        } else if (c->job == ev) {
-          /* the port's: fixes the original's cancel without its building, which freed the event with the gang on it
-             (0x5610b6 skips the leave at 0x5610e9, to the free at 0x561100): they stayed on the freed job, idle for
-             their master. They leave it as with the building */
-          he_ErrandMoveOut(ev, c);
-        }
+        if (room != 0)
+          cm_SendChrGotoBuilding(ev->ids[k], b->id, room->objId, 0, 0, "Entf\374hren");
+        he_ErrandMoveOut(ev, c);
       }
     }
     he_FreeEvent(ev);
