@@ -259,7 +259,15 @@ All simulation runs in ticks, the same ticks on every machine. A frame reads inp
 `sv_SimTick`, which steps, in order: the scene objects' root motion (`d3_StepObjects`), the animals (`anm_Update`),
 the scripts (`evt_StepTick`), the characters' walks (`ch_UpdatePositions`, `ch_Update`), the cannon balls
 (`gv_UpdateEffects`) and the fight (`cm_FightTick`). It saves and restores the global query cursors (`GMQUERIES`)
-around this. A frame animates only textures by time.
+around this. A frame animates only textures by time, and the camera.
+
+The camera is each machine's own and moves by the frame's time, not by the ticks: its flight (the shown camera's
+path, `d3_StepCamera` from sv_RunFrame, not while `tb_Paused`; every other object's path steps per tick), the
+scroll's speed (`sv_ScrollCamera`) and the height's easing (`sv_EaseCameraHeight`, a fifteenth of the way per tick of
+time). The frame's time is on the wall clock where the ticks follow it (paced, not a replay: `netrec_WallClock`),
+else the ticks taken, at most `TB_CAMERA_TICKS` (tb.c `tb_FrameClock`, `tb_ClockTicks`). A flight's place takes the
+fraction of its time too, so a frame between two ticks moves it. Nothing shared reads the camera: the culling, the
+level of detail, the sounds, the picking and the player's camera record (saved, not hashed) are presentation.
 
 The blend clock (tb.c `tb_FrameAlpha`, src/zig/drawclock.zig): each frame computes `tb_Alpha`, the share of the way
 from the last step to the next on the wall clock. The timer counts on its own thread, at 14 ms multiples of its start
@@ -1061,16 +1069,20 @@ announcement 0x25 on its third day, which ANSWER answers too, as the history's q
   its slot too; a message that comes meanwhile ends the wait at once, runs, and the frame is drawn in its slot
   (`netrec_AwaitDraw`). DRAWLOG=<n> makes each game log, for every frame that draws the town, the wall time, the
   simulation steps so far, the share of the way to the next tick it draws (`tb_Alpha`), the 3D drawing's time
-  (`d3_RenderUs`) and the tick and drawn places of the first n shown walkers, their first n carts and the first n
-  animals (netrec.h, ch.c `ch_DrawLog`; the drawn place is the one the drawing took, `d3_DrawnPoint`; while a shadow of
-  it is shown, the place that shadow was projected for, `d3_DrawnShadow`). netsim then reports per game and kind how
-  smoothly it draws them (tools/drawlog_check.zig): the share of a moving object's frames in which its drawn place
-  changes and how even its drawn progress keeps up with the wall clock (the coefficient of variation of its rate, the
-  progress being the step and the share of the step's move drawn; drawn at the ticks about 1), and it fails a drawn
-  place that goes back along the object's way within a step or leaves the segment between its last two tick places, or a
-  jump (a step along the ground longer than `max_move`, a body placed by a message) not drawn at its tick place at once,
-  and a shadow projected for another place than the drawn one. At 144 frames a second nearly every frame changes a
-  moving object's place; with `Interpolate=0` about half do.
+  (`d3_RenderUs`), the camera's place and what moves it (`sv_DrawLogCamera`) and the tick and drawn places of the first
+  n shown walkers, their first n carts and the first n animals (netrec.h, ch.c `ch_DrawLog`; the drawn place is the one
+  the drawing took, `d3_DrawnPoint`; while a shadow of it is shown, the place that shadow was projected for,
+  `d3_DrawnShadow`). netsim then reports per game and kind how smoothly it draws them (tools/drawlog_check.zig): the
+  share of a moving object's frames in which its drawn place changes and how even its drawn progress keeps up with the
+  wall clock (the coefficient of variation of its rate, the progress being the step and the share of the step's move
+  drawn; drawn at the ticks about 1), and it fails a drawn place that goes back along the object's way within a step or
+  leaves the segment between its last two tick places, or a jump (a step along the ground longer than `max_move`, a body
+  placed by a message) not drawn at its tick place at once, and a shadow projected for another place than the drawn one.
+  At 144 frames a second nearly every frame changes a moving object's place; with `Interpolate=0` about half do. CAMTEST
+  moves the camera by itself (sv.c `sv_CamTest`: a scroll each way and a flight there and back, in a loop on the wall
+  clock); the checker reports, by what moves it, the share of its frames that move it, its speed, the median distance
+  and time of a scroll or a flight and how evenly it moves from frame to frame. Its scrolls and flights go as far in as
+  long at 60 as at 144 frames a second.
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike.

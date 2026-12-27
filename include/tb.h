@@ -58,6 +58,21 @@ extern float tb_Alpha;
 /* the port's: tb_Alpha for the frame about to draw, from the wall clock since the last step's count (stamped by the
    timer, src/zig/drawclock.zig); it never goes back within one step */
 float tb_FrameAlpha(void);
+/* the port's: the frame's time in ticks, a fraction too, since the frame before (tb_FrameClock), for what moves by
+   it and not by the ticks' steps: the camera. On the wall clock (TIMESCALE's) where it runs on it
+   (netrec_WallClock), else the ticks taken, so that an unpaced game and a replay move it as their ticks; at most
+   TB_CAMERA_TICKS, so that a stall does not throw it */
+#define TB_CAMERA_TICKS 10
+extern float tb_FrameTicks;
+void tb_FrameClock(void);
+/* the port's: a reader's own clock of the frame's time, for a reader that a frame may run twice or skip (the
+   camera's scroll and height): the ticks since its last read as tb_FrameTicks counts them, those of the frame when
+   it stood longer than TB_CAMERA_TICKS */
+typedef struct TBCLOCK {
+  LONGLONG qpc;
+  unsigned long time;
+} TBCLOCK;
+float tb_ClockTicks(TBCLOCK *c);
 
 void err_Message(char *text); /* 0x4222b0 */
 

@@ -2,7 +2,8 @@
 //! DRAWLOG=<n> writes drawlog-<pid>.log (include/netrec.h), a line per frame that draws the town:
 //! `<wall us> <steps> <alpha> <render us>` and, per object, ` <kind>:<name>#<birth> <tick x y z> <drawn x y z>`,
 //! kind w a walker's body, c its cart, a an animal, and ` s <x y z>` while a shadow of it is shown: the place that
-//! shadow was projected for, which must be the drawn one.
+//! shadow was projected for, which must be the drawn one. The header may go on with ` v <x y z> <mode>`, the
+//! camera's place and what moves it: f a flight, s the scroll, e the height's easing, - nothing.
 //!
 //! An object moves at a frame when its tick place at the frame's step differs from the one at the step before,
 //! known when a frame of that step logged it (a frame that ran more than one step since the last has none, and is
@@ -15,6 +16,12 @@
 //!   progress is the step plus the drawn place's share of the step's tick move, its rate that per wall time, so
 //!   drawing that keeps up with the wall clock gives 0 whatever the object's speed and the frames' timing, drawing
 //!   at the ticks about 1 at two frames a tick.
+//! The camera, by what moves it: the share of its frames in which its place changes, its distance per wall time,
+//! the median distance and wall time of a run of frames moved so (the runs at the log's ends left out; a run that
+//! another move of the game's ends or prolongs does not shift the median) and how evenly
+//! it moves: the mean change of its rate from one frame to the next, relative to their mean (0 even, about 2 when
+//! every other frame stands). A move longer than `camera_jump` in one frame is a cut, counted apart.
+//!
 //! A jump (a step's move along the ground longer than `snap_distance`, or a tick place that changes without a step: a
 //! body placed by a message) is no movement: its frame must draw the tick place exactly. A line the game did not end
 //! (its log cut off at the end of the run) is left out.
@@ -24,6 +31,9 @@ const Allocator = std.mem.Allocator;
 
 /// a step's move along the ground (x, z) longer than this is a jump, drawn at once: src/zig/drawblend.zig max_move
 pub const snap_distance: f32 = 16;
+const camera_runs_max = 256;
+/// a camera's move in one frame longer than this is a jump (a cut to another view), no movement
+pub const camera_jump: f32 = 200;
 /// the log's coordinates have three decimals
 const eps: f32 = 0.01;
 /// an object's coefficient of variation counts from this many moving frames
@@ -79,6 +89,54 @@ pub const KindReport = struct {
     }
 };
 
+pub const CameraMode = enum(u2) {
+    flight,
+    scroll,
+    ease,
+
+    fn of(c: u8) ?CameraMode {
+        return switch (c) {
+            'f' => .flight,
+            's' => .scroll,
+            'e' => .ease,
+            else => null,
+        };
+    }
+
+    fn name(m: CameraMode) []const u8 {
+        return switch (m) {
+            .flight => "flights",
+            .scroll => "scrolls",
+            .ease => "height easings",
+        };
+    }
+};
+
+pub const CameraReport = struct {
+    frames: usize = 0,
+    changed: usize = 0,
+    jumps: usize = 0,
+    distance: f64 = 0,
+    us: u64 = 0,
+    /// the runs of frames moved so, whole ones only: their count, and the distance and wall time of the first
+    /// `camera_runs_max`
+    runs: usize = 0,
+    run_distance: [camera_runs_max]f64 = undefined,
+    run_us: [camera_runs_max]f64 = undefined,
+
+    /// the relative changes of the rate between two frames of a run: their count and sum
+    rate_changes: usize = 0,
+    rate_change_sum: f64 = 0,
+
+    fn median(c: *const CameraReport, comptime field: []const u8) f64 {
+        const n = @min(c.runs, camera_runs_max);
+        if (n == 0) return 0;
+        var v = @field(c, field);
+        std.mem.sort(f64, v[0..n], {}, std.sort.asc(f64));
+        return if (n % 2 == 1) v[n / 2] else (v[n / 2 - 1] + v[n / 2]) / 2;
+    }
+};
+
 pub const Report = struct {
     frames: usize = 0,
     /// wall µs from the first frame to the last
@@ -90,6 +148,7 @@ pub const Report = struct {
     /// the 3D drawing's wall time per frame, Âµs
     render_us_mean: f64 = 0,
     kinds: [3]KindReport = @splat(.{}),
+    camera: [3]CameraReport = @splat(.{}),
 
     pub fn failed(r: Report) bool {
         for (r.kinds) |k| if (k.failed()) return true;
@@ -151,8 +210,32 @@ fn parseVec(it: *std.mem.TokenIterator(u8, .scalar)) ?Vec {
     return v;
 }
 
+/// the camera's run of frames moved by one mode
+const CameraRun = struct {
+    mode: ?CameraMode = null,
+    /// whether the run began after the log's first frame
+    whole: bool = false,
+    distance: f64 = 0,
+    us: u64 = 0,
+    rate: ?f64 = null,
+};
+
+fn endRun(r: *Report, run: CameraRun) void {
+    const m = run.mode orelse return;
+    if (!run.whole) return;
+    const c = &r.camera[@backingInt(m)];
+    if (c.runs < camera_runs_max) {
+        c.run_distance[c.runs] = run.distance;
+        c.run_us[c.runs] = @floatFromInt(run.us);
+    }
+    c.runs += 1;
+}
+
 pub fn analyze(gpa: Allocator, text: []const u8) !Report {
     var r: Report = .{};
+    var camera: ?Vec = null;
+    var camera_us: u64 = 0;
+    var run: CameraRun = .{};
     var objects: std.StringHashMapUnmanaged(Object) = .empty;
     defer objects.deinit(gpa);
     var first_us: ?u64 = null;
@@ -175,6 +258,44 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
             if (serial == l) r.no_step += 1 else if (serial == l + 1) r.one_step += 1 else r.more_steps += 1;
         }
         last_serial = serial;
+        if (it.peek()) |t| if (std.mem.eql(u8, t, "v")) {
+            _ = it.next();
+            const place = parseVec(&it) orelse continue;
+            const mode_text: []const u8 = it.next() orelse "-";
+            const mode = CameraMode.of(mode_text[0]);
+            if (mode != run.mode) {
+                endRun(&r, run);
+                run = .{ .mode = mode, .whole = camera != null };
+            }
+            camera: {
+                const before = camera orelse break :camera;
+                const m = mode orelse break :camera;
+                const c = &r.camera[@backingInt(m)];
+                const d: f64 = len(sub(place, before));
+                const dt = us - camera_us;
+                if (d > camera_jump) {
+                    c.jumps += 1;
+                    run.rate = null;
+                    break :camera;
+                }
+                c.frames += 1;
+                if (d > eps) c.changed += 1;
+                c.distance += d;
+                c.us += dt;
+                run.distance += d;
+                run.us += dt;
+                if (dt > 0) {
+                    const rate = d / @as(f64, @floatFromInt(dt));
+                    if (run.rate) |last| if (rate + last > 0) {
+                        c.rate_changes += 1;
+                        c.rate_change_sum += @abs(rate - last) / ((rate + last) / 2);
+                    };
+                    run.rate = rate;
+                }
+            }
+            camera = place;
+            camera_us = us;
+        };
         while (it.next()) |key| {
             const tick = parseVec(&it) orelse break;
             const drawn = parseVec(&it) orelse break;
@@ -291,6 +412,23 @@ pub fn write(out: *std.Io.Writer, prefix: []const u8, r: Report) !void {
         percent(r.more_steps, r.frames -| 1),
         r.render_us_mean,
     });
+    for (r.camera, 0..) |c, i| {
+        if (c.frames == 0) continue;
+        const us_f: f64 = @floatFromInt(c.us);
+        try out.print("{s}the camera's {s}: frames {d}, its place changed in {d:.1}%, {d:.1} units a second; " ++
+            "{d} whole, each {d:.1} units in {d:.0} ms; the rate's change from frame to frame {d:.3}; jumps {d}\n", .{
+            prefix,
+            @as(CameraMode, @fromBackingInt(@intCast(i))).name(),
+            c.frames,
+            percent(c.changed, c.frames),
+            if (c.us > 0) c.distance / us_f * 1e6 else 0,
+            c.runs,
+            c.median("run_distance"),
+            c.median("run_us") / 1e3,
+            if (c.rate_changes > 0) c.rate_change_sum / @as(f64, @floatFromInt(c.rate_changes)) else 0,
+            c.jumps,
+        });
+    }
     for (r.kinds, 0..) |k, i| {
         try out.print("{s}{d} {s}: moving frames {d}, drawn place changed in {d:.1}%, backwards {d}, off the " ++
             "segment {d}; drawn progress' rate's variation {d:.2} (least {d:.2}, most {d:.2}, {d} {s}); " ++
@@ -397,4 +535,29 @@ test "a drawn place that turns with its way at a step is no step back" {
     const k = r.kinds[@backingInt(Kind.walker)];
     try std.testing.expectEqual(@as(usize, 4), k.moving);
     try std.testing.expect(!r.failed());
+}
+
+test "the camera: a scroll that moves every other frame, and whole runs only" {
+    const text =
+        \\0 1 1 0 v 0 0 0 -
+        \\7 1 1 0 v 0 0 0 s
+        \\14 1 1 0 v 2 0 0 s
+        \\21 1 1 0 v 2 0 0 s
+        \\28 1 1 0 v 4 0 0 s
+        \\35 1 1 0 v 4 0 0 -
+        \\42 1 1 0 v 4 0 0 f
+        \\49 1 1 0 v 900 0 0 f
+        \\
+    ;
+    const r = try analyze(std.testing.allocator, text);
+    const c = r.camera[@backingInt(CameraMode.scroll)];
+    try std.testing.expectEqual(@as(usize, 4), c.frames);
+    try std.testing.expectEqual(@as(usize, 2), c.changed);
+    try std.testing.expectApproxEqAbs(@as(f64, 4), c.distance, 1e-9);
+    try std.testing.expectEqual(@as(usize, 1), c.runs);
+    try std.testing.expectApproxEqAbs(@as(f64, 28), c.median("run_us"), 1e-9);
+    try std.testing.expectApproxEqAbs(@as(f64, 2), c.rate_change_sum / @as(f64, @floatFromInt(c.rate_changes)), 1e-9);
+    try std.testing.expectEqual(@as(usize, 0), r.camera[@backingInt(CameraMode.flight)].runs);
+    try std.testing.expectEqual(@as(usize, 1), r.camera[@backingInt(CameraMode.flight)].jumps);
+    try std.testing.expectEqual(@as(usize, 1), r.camera[@backingInt(CameraMode.flight)].frames);
 }

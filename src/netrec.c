@@ -1044,6 +1044,8 @@ void netrec_Configure(const char *cmd) {
     if (nr_Arg(cmd, "DRAWLOG=", n, sizeof(n)) && atoi(n) > 0)
       netrec_DrawLog = atoi(n) < NR_DRAWLOG_MAX ? atoi(n) : NR_DRAWLOG_MAX;
   }
+  if (strstr(cmd, "CAMTEST") != 0)
+    netrec_CamTest = 1;
   {
     char minute[12];
 
@@ -1247,6 +1249,8 @@ int netrec_Blends(void) {
   return nr_Clocked && nr_Mode != NR_REPLAY && nr_Budgeted && nr_Paced && (nr_Fps > 0 || nr_Shown());
 }
 
+int netrec_WallClock(void) { return !nr_Clocked || (nr_Paced && nr_Mode != NR_REPLAY); }
+
 int netrec_Owed(long long *stamp) {
   if (GAME_SOLO() && nr_Budgeted && nr_Paced) {
     LARGE_INTEGER now, freq;
@@ -1342,10 +1346,11 @@ void netrec_Pump(void) {
 #define NR_DRAWLOG_WALKER 160 /* an object's part of a line, at most: its kind, name, birth and nine coordinates */
 
 int netrec_DrawLog;
+int netrec_CamTest;
 static FILE *nr_DrawFile;
 
 void netrec_DrawFrame(void) {
-  static char line[64 + 3 * NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER]; /* walkers, carts and animals */
+  static char line[128 + 3 * NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER]; /* the camera, walkers, carts and animals */
   char name[40];
   int n;
 
@@ -1364,6 +1369,7 @@ void netrec_DrawFrame(void) {
   }
   n = sprintf(line, "%llu %u %g %u", (unsigned long long)(SDL_GetTicksNS() / 1000), tb_SimSteps, (double)tb_Alpha,
               d3_RenderUs);
+  n += sv_DrawLogCamera(line + n);
   n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
   line[n++] = '\n';
   fwrite(line, 1, (size_t)n, nr_DrawFile);

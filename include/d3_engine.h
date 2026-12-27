@@ -508,6 +508,8 @@ extern int d3_Busy; /* 0x633b04, nesting guard of d3_Render/d3_Animate */
    animates the textures; else d3_Animate steps them by the frame's time as the original did */
 extern char d3_ObjectsByTick;
 void d3_StepObjects(void);
+/* the port's: the shown camera's flight by the frame's time, ticks of it (sv_RunFrame, tb_FrameTicks) */
+void d3_StepCamera(float ticks);
 extern unsigned char d3_FogByDistance; /* 0x6334a5 */
 extern int
     d3e_MirObject; /* 0x63344c, the object the frame's mirror was built for (0 none) */

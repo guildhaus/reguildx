@@ -1946,13 +1946,25 @@ static void d3_StepScenes(unsigned int flags, D3OBJECTCB cb, unsigned long now, 
 /* the port's (the fixed sim tick, docs/lockstep.md): d3_Animate's object step for one tick, by sv_SimTick
    whether or not the frame draws the world: the root motion that moves the characters and carts, the paths, the
    animations whose end the walks wait for. Every scene's objects step, as d3_Animate's `all`: a character in a
-   building's scene walks whatever scene this machine shows */
+   building's scene walks whatever scene this machine shows. The shown camera is not among them (d3_StepCamera) */
 void d3_StepObjects(void) {
   if (d3_Busy < 0)
     d3_Busy = 0;
   if (d3_EngineReady && !d3_Busy && d3_pCamera) {
     d3_Busy = 1;
     d3_StepScenes(D3_ANIM_MESHES | D3_ANIM_TYPES, (D3OBJECTCB)d3anim_TickObject, d3_Time, 1);
+    d3_Busy--;
+  }
+}
+/* the port's: the shown camera's flight while the objects step per tick, by the frame's time, as the original's
+   d3_Animate moved it: nothing the simulation reads follows the camera, and by ticks it would stand in the frames
+   between two ticks */
+void d3_StepCamera(float ticks) {
+  if (d3_Busy < 0)
+    d3_Busy = 0;
+  if (d3_ObjectsByTick && d3_EngineReady && !d3_Busy && d3_pCamera && d3_pCamera->path) {
+    d3_Busy = 1;
+    d3anim_StepCamera(d3_pCamera, ticks);
     d3_Busy--;
   }
 }

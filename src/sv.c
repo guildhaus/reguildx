@@ -2634,12 +2634,15 @@ void sv_PlaceCamera(float f) {
   sv_CamPos_arr.y = d3_pCamera->pos.y;
   sv_CamPos_arr.z = d3_pCamera->pos.z;
 }
+static TBCLOCK sv_EaseClock, sv_ScrollClock; /* the port's: their frames' time (tb_ClockTicks) */
+
 /* 0x525ee0, eases the camera's height toward the wanted one (the near / far height blended by sv_CameraHeightFactor over the
    terrain's mean height, against the camera's height with its offset): more than 5 off, a fifteenth of the difference per call,
-   at most 10, moves it (not while a camera move runs); the step is kept in sv_CameraHeightStep, 0 when within 5 */
-
+   at most 10, moves it (not while a camera move runs); the step is kept in sv_CameraHeightStep, 0 when within 5. The
+   port's: a fifteenth per tick of the frame's time (tb_ClockTicks), at most 10 a tick: per call it eased faster the
+   higher the frame rate */
 void sv_EaseCameraHeight(void) {
-  float d, step;
+  float d, step, keep, n, ticks;
   D3VECTOR4 pos;
 
   if (d3_pCamera == 0)
@@ -2647,12 +2650,15 @@ void sv_EaseCameraHeight(void) {
   d = d3t_GetMeanHeight(&d3_pCamera->pos);
   d = (sv_CameraHeightFar - sv_CameraHeightNear) * sv_CameraHeightFactor +
       sv_CameraHeightNear + d - (d3_pCamera->posOffset.y + d3_pCamera->pos.y);
+  ticks = tb_ClockTicks(&sv_EaseClock);
   if (5.0 < fabs(d)) {
-    step = d * 0.06666667f;
+    for (keep = 1.0f, n = ticks; n >= 1.0f; n -= 1.0f)
+      keep *= 1.0f - 0.06666667f;
+    step = d * (1.0f - keep * (1.0f - 0.06666667f * n));
     if (step > 0.0f)
-      step = step < 10.0f ? step : 10.0f;
+      step = min(step, 10.0f * ticks);
     else if (step < 0.0f)
-      step = step > -10.0f ? step : -10.0f;
+      step = max(step, -10.0f * ticks);
     pos.x = d3_pCamera->pos.x;
     pos.y = d3_pCamera->pos.y;
     pos.z = d3_pCamera->pos.z;
@@ -2770,15 +2776,20 @@ void sv_BorderCameraView(void) {
   d3t_PlaceObjectV(d3_pCamera, &pos.v, &dir.v, ai_CameraStep, 8);
   sv_BorderMoved = 1;
 }
+/* the port's CAMTEST (netrec.h): the arrow key its loop holds, 0 for none */
+static int sv_CamTestKey;
+
+static int sv_ScrollKey(int key) { return kb_Down[key] != 0 || sv_CamTestKey == key; }
+
 /* 0x5263a0, one frame of the camera scroll by the screen border (a 0x40-pixel zone of the mouse window) or the
    arrow keys: the x / y scroll velocities sv_ScrollVelX / Y start at +-10 and grow by 5 * dt (dt = 0.4 * the
-   elapsed ms, at most 4) up to +-50, decay to 0 otherwise; d2_PointerLook gets the direction (1 .. 8, 5 .. 8
+   frame's ticks, at most 4) up to +-50, decay to 0 otherwise; d2_PointerLook gets the direction (1 .. 8, 5 .. 8
    the corners). The camera moves by the velocities rotated into the view (by the view's heading, or by the
    matrix rows when it looks straight down), slower inside a building, clamped to the height map 20 cells in,
    unless the move equals the last one (&sv_ScrollLastMove.v). Returns 1 when the camera moved */
 
 int sv_ScrollCamera(void) {
-  int moved, my;
+  int moved, mx, my;
   float dt; /* the frame time factor, at most 4 */
   float k, f;
   D3VECTOR4 dst;
@@ -2799,16 +2810,16 @@ int sv_ScrollCamera(void) {
     d2_PointerLook = 0;
   if (d3t_CamMove != 0 || d3t_CamMoving != 0)
     return 0;
-  if (sv_ScrollTime != 0)
-    dt = (unsigned)(d3_Time - sv_ScrollTime) * 0.4;
-  else
-    dt = 1.0f;
+  /* the port's: the frame's time, a fraction of a tick too (the original: the d3_Time ticks since the last call, 1
+     at the first), so that a frame between two ticks moves too */
+  dt = tb_ClockTicks(&sv_ScrollClock) * 0.4f;
   dt = min(dt, 4.0);
-  sv_ScrollTime = d3_Time;
-  my = dm_L.y;
+  /* CAMTEST's scroll is its keys': the hidden window's pointer may stand at a border */
+  mx = netrec_CamTest ? (di_MinX + di_MaxX) / 2 : dm_L.x;
+  my = netrec_CamTest ? (di_MinY + di_MaxY) / 2 : dm_L.y;
   f = 5.0 * dt;
-  if ((my == di_MinY && dm_L.x < di_MinX + 0x40) ||
-      (my < di_MinY + 0x40 && dm_L.x == di_MinX)) {
+  if ((my == di_MinY && mx < di_MinX + 0x40) ||
+      (my < di_MinY + 0x40 && mx == di_MinX)) {
     if (sv_ScrollVelY == 0.0f)
       sv_ScrollVelY = 10.0f;
     if (sv_ScrollVelY < 50.0)
@@ -2820,8 +2831,8 @@ int sv_ScrollCamera(void) {
     d2_PointerLook = 5;
     xmoved = 1;
     ymoved = 1;
-  } else if ((my == di_MinY && dm_L.x > di_MaxX - 0x40) ||
-             (my < di_MinY + 0x40 && dm_L.x == di_MaxX)) {
+  } else if ((my == di_MinY && mx > di_MaxX - 0x40) ||
+             (my < di_MinY + 0x40 && mx == di_MaxX)) {
     if (sv_ScrollVelY == 0.0f)
       sv_ScrollVelY = 10.0f;
     if (sv_ScrollVelY < 50.0)
@@ -2833,8 +2844,8 @@ int sv_ScrollCamera(void) {
     d2_PointerLook = 6;
     xmoved = 1;
     ymoved = 1;
-  } else if ((my == di_MaxY && dm_L.x > di_MaxX - 0x40) ||
-             (my > di_MaxY - 0x40 && dm_L.x == di_MaxX)) {
+  } else if ((my == di_MaxY && mx > di_MaxX - 0x40) ||
+             (my > di_MaxY - 0x40 && mx == di_MaxX)) {
     if (sv_ScrollVelY == 0.0f)
       sv_ScrollVelY = -10.0f;
     if (-50.0 < sv_ScrollVelY)
@@ -2846,8 +2857,8 @@ int sv_ScrollCamera(void) {
     d2_PointerLook = 8;
     xmoved = 1;
     ymoved = 1;
-  } else if ((my == di_MaxY && dm_L.x < di_MinX + 0x40) ||
-             (my > di_MaxY - 0x40 && dm_L.x == di_MinX)) {
+  } else if ((my == di_MaxY && mx < di_MinX + 0x40) ||
+             (my > di_MaxY - 0x40 && mx == di_MinX)) {
     if (sv_ScrollVelY == 0.0f)
       sv_ScrollVelY = -10.0f;
     if (-50.0 < sv_ScrollVelY)
@@ -2859,28 +2870,28 @@ int sv_ScrollCamera(void) {
     d2_PointerLook = 7;
     xmoved = 1;
     ymoved = 1;
-  } else if (dm_L.x == di_MinX || kb_Down[DIK_LEFT] != 0) {
+  } else if (mx == di_MinX || sv_ScrollKey(DIK_LEFT)) {
     if (sv_ScrollVelX == 0.0f)
       sv_ScrollVelX = -10.0f;
     if (-50.0 < sv_ScrollVelX)
       sv_ScrollVelX -= f;
     d2_PointerLook = 4;
     xmoved = 1;
-  } else if (dm_L.x == di_MaxX || kb_Down[DIK_RIGHT] != 0) {
+  } else if (mx == di_MaxX || sv_ScrollKey(DIK_RIGHT)) {
     if (sv_ScrollVelX == 0.0f)
       sv_ScrollVelX = 10.0f;
     if (sv_ScrollVelX < 50.0)
       sv_ScrollVelX += f;
     d2_PointerLook = 3;
     xmoved = 1;
-  } else if (my == di_MaxY || kb_Down[DIK_DOWN] != 0) {
+  } else if (my == di_MaxY || sv_ScrollKey(DIK_DOWN)) {
     if (sv_ScrollVelY == 0.0f)
       sv_ScrollVelY = -10.0f;
     if (-50.0 < sv_ScrollVelY)
       sv_ScrollVelY -= f;
     ymoved = 1;
     d2_PointerLook = 1;
-  } else if (my == di_MinY || kb_Down[DIK_UP] != 0) {
+  } else if (my == di_MinY || sv_ScrollKey(DIK_UP)) {
     if (sv_ScrollVelY == 0.0f)
       sv_ScrollVelY = 10.0f;
     if (sv_ScrollVelY < 50.0)
@@ -2910,6 +2921,9 @@ int sv_ScrollCamera(void) {
         sv_ScrollVelY = 0.0f;
     }
   }
+  /* the port's: the original's last growth goes past 50 by up to a frame's, more the slower the frames */
+  sv_ScrollVelX = max(-50.0f, min(sv_ScrollVelX, 50.0f));
+  sv_ScrollVelY = max(-50.0f, min(sv_ScrollVelY, 50.0f));
   if (d3_pCamera != 0 && (sv_ScrollVelX != 0.0f || sv_ScrollVelY != 0.0f)) {
     if (ai_FallbackBuilding != 0)
       dt *= 0.5;
@@ -3211,11 +3225,79 @@ int sv_MouseCamera(void) {
    without a selected building, the player's camera record (position, rotation, angle factor); then the camera's rotation and
    position become the view (sv_ViewRotEntries / sv_CamPos_arr). Returns sv_CameraScrolled. Without a camera it puts the mouse back to
    the absolute screen window once and returns 0 */
+/* the port's CAMTEST (netrec.h), a loop on the wall clock: a scroll to the right, one to the left, a flight 600
+   units along x and one back to where it began, each followed by a pause */
+static void sv_CamTest(void) {
+  enum { SCROLL_MS = 2000, PAUSE_MS = 1500, FLIGHT_MS = 3000, FLIGHT_STEP = 40 };
+  static ULONGLONG start;
+  static int phase = -1;
+  static D3VECTOR4 home;
+  ULONGLONG now = GetTickCount64(), t;
+  D3VECTOR4 to;
+  int p;
+
+  sv_CamTestKey = 0;
+  if (!netrec_CamTest || d3_CurrentScene != 0)
+    return;
+  if (start == 0)
+    start = now;
+  t = (now - start) % (2 * (SCROLL_MS + PAUSE_MS) + 2 * FLIGHT_MS);
+  if (t < SCROLL_MS)
+    sv_CamTestKey = DIK_RIGHT, p = 0;
+  else if (t < SCROLL_MS + PAUSE_MS)
+    p = 1;
+  else if (t < 2 * SCROLL_MS + PAUSE_MS)
+    sv_CamTestKey = DIK_LEFT, p = 2;
+  else if (t < 2 * (SCROLL_MS + PAUSE_MS))
+    p = 3;
+  else if (t < 2 * (SCROLL_MS + PAUSE_MS) + FLIGHT_MS)
+    p = 4;
+  else
+    p = 5;
+  if (p == phase)
+    return;
+  phase = p;
+  if (p == 4) {
+    home.x = d3_pCamera->pos.x;
+    home.y = d3_pCamera->pos.y;
+    home.z = d3_pCamera->pos.z;
+  }
+  if (p == 4 || p == 5) {
+    to = home;
+    if (p == 4)
+      to.x += 600.0f;
+    sv_CamPos_arr.x = to.x;
+    sv_CamPos_arr.y = to.y;
+    sv_CamPos_arr.z = to.z;
+    d3anim_FreePath(d3_pCamera);
+    d3t_CamMoving = 0;
+    d3t_CamMove = 0;
+    d3t_PlaceObjectV(d3_pCamera, &to.v, &d3_pCamera->rotation, FLIGHT_STEP, 8);
+  }
+}
+
+int sv_DrawLogCamera(char *out) {
+  char mode = '-';
+
+  if (d3_pCamera == 0)
+    return 0;
+  if (d3t_CamMove != 0)
+    mode = 'f';
+  else if (sv_ScrollVelX != 0.0f || sv_ScrollVelY != 0.0f)
+    mode = 's';
+  else if (sv_CameraHeightStep != 0.0f)
+    mode = 'e';
+  return sprintf(out, " v %.3f %.3f %.3f %c", (double)(d3_pCamera->pos.x + d3_pCamera->posOffset.x),
+                 (double)(d3_pCamera->pos.y + d3_pCamera->posOffset.y),
+                 (double)(d3_pCamera->pos.z + d3_pCamera->posOffset.z), mode);
+}
+
 int sv_UpdateCamera(void) {
   AIFIN *rec;
 
   if (d3_pCamera != 0 && tb_Paused == 0) {
     if (sv_BandActive == 0 && ai_DragWindow == -1) {
+      sv_CamTest();
       if (dm_L.rhold == 0)
         sv_CameraScrolled = sv_ScrollCamera();
       if ((sv_FrameMask & 0x8000) == 0)
@@ -7744,6 +7826,7 @@ l64:
   netrec_Prof(NR_PROF_LOGIC); /* the port's replay profile (netrec.h) */
   netrec_AwaitDraw();
   tb_FrameAlpha();
+  tb_FrameClock();
   if (ai_FrameWait == 0 &&
       ((mask & 0x80) == 0 || (d2_FlushDirty(), ai_FrameWait == 0)) &&
       (mask & 0x40) != 0 && sv_WorldOn != 0) {
@@ -7751,6 +7834,8 @@ l64:
       sv_UpdateSkyPhase(&ai_Time_rec);
     if (d3_CurrentScene == 0)
       d3q_Mark(d3_QuadTree, d3_pCamera, d3_FrameCount);
+    if (tb_Paused == 0)
+      d3_StepCamera(tb_FrameTicks);
     d3t_UpdateCamera();
     d3if_ClearView();
   }

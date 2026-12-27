@@ -116,6 +116,38 @@ float tb_FrameAlpha(void) {
                              tb_SinceStep, unitsPerCount, tb_Slow ? 20 : 1, tb_SimSteps, blend);
   return tb_Alpha;
 }
+/* the ticks since the clock's last read, on the wall clock or the ticks taken (tb.h, tb_FrameTicks); -1 when it
+   was not read before */
+static double tb_Since(TBCLOCK *c) {
+  static double unitsPerCount;
+  LARGE_INTEGER now, freq;
+  double ticks = -1;
+
+  if (unitsPerCount == 0) {
+    QueryPerformanceFrequency(&freq);
+    unitsPerCount = (double)freq.QuadPart * TB_TICK_MS / 1000.0 / sdl3_TimeScale;
+  }
+  QueryPerformanceCounter(&now);
+  if (c->qpc != 0)
+    ticks = netrec_WallClock() ? (double)(now.QuadPart - c->qpc) / unitsPerCount : (double)(d3_Time - c->time);
+  c->qpc = now.QuadPart;
+  c->time = d3_Time;
+  return ticks;
+}
+
+void tb_FrameClock(void) {
+  static TBCLOCK clock;
+  double ticks = tb_Since(&clock);
+
+  tb_FrameTicks = (float)(ticks < 0 ? 0 : ticks > TB_CAMERA_TICKS ? TB_CAMERA_TICKS : ticks);
+}
+
+float tb_ClockTicks(TBCLOCK *c) {
+  double ticks = tb_Since(c);
+
+  /* a reader that stood (a flight, a dialog, the pause) goes on by the frame's time, not by its stand */
+  return ticks < 0 || ticks > TB_CAMERA_TICKS ? tb_FrameTicks : (float)ticks;
+}
 /* 0x42e8c0, starts the timer with the given delay in milliseconds. */
 
 int tb_Init(UINT delay, int oneshot) {
@@ -221,3 +253,4 @@ unsigned tb_SimSteps = 0;
 volatile LONGLONG tb_CountQpc = 0;
 unsigned tb_SinceStep = 0;
 float tb_Alpha = 1.0f;
+float tb_FrameTicks = 0.0f;

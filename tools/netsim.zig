@@ -42,12 +42,15 @@
 //! --fps K=HZ makes player k's minimised window draw HZ frames a second inside the turns (FPS=, include/netrec.h), as
 //! a shown window on a display of HZ does, whatever ticks are due; repeatable, paced only.
 //!
-//! DRAWLOG=<n> among the game arguments makes every game write, for each frame that draws the town, the first n of
-//! the town's walkers', their carts' and the animals' tick and drawn places (include/netrec.h). Each game's log is
-//! then checked for how smoothly it draws them, by kind (tools/drawlog_check.zig, reportDrawLogs): the frames drawn
-//! and the 3D drawing's time, the share of the frames in which a moving object's drawn place changes, how even its
-//! drawn steps are, and the failures: a drawn place that goes back along the object's way or leaves the segment
-//! between its last two tick places, or a jump not drawn at once at its tick place.
+//! DRAWLOG=<n> among the game arguments makes every game write, for each frame that draws the town, the camera's
+//! place and the first n of the town's walkers', their carts' and the animals' tick and drawn places
+//! (include/netrec.h). Each game's log is then checked for how smoothly it draws them, by kind
+//! (tools/drawlog_check.zig, reportDrawLogs): the frames drawn and the 3D drawing's time, the share of the frames in
+//! which a moving object's drawn place changes, how even its drawn steps are, and the failures: a drawn place that
+//! goes back along the object's way or leaves the segment between its last two tick places, or a jump not drawn at
+//! once at its tick place; and for the camera, by what moves it, the share of its frames that move it, its speed and
+//! how even its steps are. CAMTEST among them moves every game's camera by itself (a scroll each way and a flight
+//! there and back, on the wall clock), for that check.
 //!
 //! --solo runs a single player game instead (DIRECTSTART, one copy on its in-process session; --players is 1): its
 //! log has none to compare with, the other checks hold; with --record its recording replays as a network one's.
