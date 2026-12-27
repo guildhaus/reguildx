@@ -21,6 +21,7 @@
 #include "f3init.h" /* init_PlayerProfileData: single player's start */
 #include "vfs.h"    /* a loaded single player save's bytes */
 #include "aishared.h" /* the AI's counts, reported with the frames' */
+#include "ch.h"       /* DRAWLOG='s walkers */
 #include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"
@@ -56,6 +57,7 @@ static void nr_ProfNote(void); /* the port's fast replay's profile */
 
 static int nr_Paced = 1;    /* UNPACED: a frame takes a tick whenever the budget has one, not by the timer */
 static int nr_FrameSleep;   /* FRAMESLEEP=<ms> (netrec.h) */
+static int nr_Fps;          /* FPS=<hz> (netrec.h) */
 static int nr_DropAt;       /* DROP=<n> (netrec.h) */
 static int nr_DropMinutes;
 static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
@@ -993,6 +995,18 @@ void netrec_Configure(const char *cmd) {
       nr_FrameSleep = atoi(ms);
   }
   {
+    char hz[12];
+
+    if (nr_Arg(cmd, "FPS=", hz, sizeof(hz)) && atoi(hz) > 0)
+      nr_Fps = atoi(hz);
+  }
+  {
+    char n[12];
+
+    if (nr_Arg(cmd, "DRAWLOG=", n, sizeof(n)) && atoi(n) > 0)
+      netrec_DrawLog = atoi(n) < NR_DRAWLOG_MAX ? atoi(n) : NR_DRAWLOG_MAX;
+  }
+  {
     char minute[12];
 
     if (nr_Arg(cmd, "DROP=", minute, sizeof(minute)))
@@ -1150,16 +1164,29 @@ void netrec_Sent(const void *msg) {
   }
 }
 
+/* FPS=: the next of hz slots a second on the wall clock, as a display's refresh comes whatever the ticks */
+static void nr_AwaitSlot(void) {
+  Uint64 slot = SDL_NS_PER_SECOND / (Uint64)nr_Fps, now = SDL_GetTicksNS();
+
+  SDL_DelayPrecise((now / slot + 1) * slot - now);
+}
+
 void netrec_AwaitTick(void) {
   Uint64 end, now;
 
   if (!nr_Clocked || nr_Mode == NR_REPLAY || nr_FrameSleep > 0 || tb_TickEvent == 0)
     return;
   /* outside the turns every game's frames take the timer's ticks, an unpaced one's too */
-  if (nr_Budgeted && (!nr_Paced || netrec_Waiting() || nr_Carry > 0))
+  if (nr_Budgeted && (!nr_Paced || netrec_Waiting()))
     return;
   /* a shown window's present waits for the display, which holds the frame at the display's rate, above the ticks' */
   if (main_Window != 0 && IsWindowVisible(main_Window) && !IsIconic(main_Window))
+    return;
+  if (nr_Budgeted && nr_Fps > 0) {
+    nr_AwaitSlot();
+    return;
+  }
+  if (nr_Budgeted && nr_Carry > 0)
     return;
   end = SDL_GetTicks() + NR_WAIT_MS;
   /* the event may stand from a tick the last frame took already: the count decides */
@@ -1205,6 +1232,40 @@ void netrec_Pump(void) {
     nr_DrawnFrames += nr_DrawThis;
   }
   netrec_Prof(NR_PROF_TICKS);
+}
+
+/* ---- the port's DRAWLOG= (netrec.h) --------------------------------------------------------------------------- */
+
+#define NR_DRAWLOG_WALKER 112 /* a walker's part of a line, at most: its name, birth and six coordinates */
+
+int netrec_DrawLog;
+static FILE *nr_DrawFile;
+
+/* the share of the way to the next tick the frame draws: the last tick's state */
+static float nr_DrawAlpha(void) { return 1.0f; }
+
+void netrec_DrawFrame(void) {
+  static char line[64 + NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER];
+  char name[40];
+  int n;
+
+  if (!nr_Budgeted || !netrec_Draws(3))
+    return;
+  if (nr_DrawFile == 0) {
+    sprintf(name, "drawlog-%lu.log", (unsigned long)GetCurrentProcessId());
+    nr_DrawFile = fopen(name, "w");
+    if (nr_DrawFile == 0) {
+      netsum_Trace("netrec: cannot write %s", name);
+      netrec_DrawLog = 0;
+      return;
+    }
+    setvbuf(nr_DrawFile, 0, _IOFBF, 1 << 16);
+    netsum_Trace("netrec: draws its frames' walkers to %s", name);
+  }
+  n = sprintf(line, "%llu %u %g", (unsigned long long)SDL_GetTicks(), tb_SimSteps, (double)nr_DrawAlpha());
+  n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
+  line[n++] = '\n';
+  fwrite(line, 1, (size_t)n, nr_DrawFile);
 }
 
 int netrec_InputOff(void) { return nr_Clocked && (nr_Mode != NR_OFF || !nr_Paced); }

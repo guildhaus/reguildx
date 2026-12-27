@@ -7878,6 +7878,8 @@ l2:
   if (ai_FrameWait == 0 && (mask & 0x80) != 0 && netrec_Draws(1)) /* the port's NODRAW=1 (netrec.h) */
     dd_Flip();
   netrec_Prof(NR_PROF_PRESENT);
+  if (netrec_DrawLog != 0 && ai_FrameWait == 0 && (mask & 0xc0) == 0xc0 && sv_WorldOn != 0 && d3_CurrentScene == 0)
+    netrec_DrawFrame();
 #else
   if (ai_FrameWait == 0 && (mask & 0x80) != 0 &&
       d2_LockSurface(d2_ScreenSurf) != 0) {

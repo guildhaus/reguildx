@@ -99,8 +99,20 @@ void netrec_Pump(void);
    for the display: it would draw the same clock thousands of times a second, a core busy. A shown window's present
    waits for the display, which holds its frames at the display's rate, above the ticks'. The wait only moves the
    wall time at which the frame takes the timer's ticks, as a frame rate does; inside the turns unpaced, in a replay
-   and under FRAMESLEEP none */
+   and under FRAMESLEEP none.
+   The port's FPS=<hz>, a test's: inside the turns, paced, such a frame waits for the next of hz slots a second on the
+   wall clock instead, whatever ticks are counted, so that a hidden window draws as a shown one on a display of hz
+   (tools/netsim.zig --fps K=HZ); unpaced it does nothing */
 void netrec_AwaitTick(void);
+/* The port's DRAWLOG=<n>, a test's: each frame inside the turns that draws the town (sv_RunFrame) writes a line to
+   drawlog-<process id>.log in the working directory: the wall ms, the simulation steps so far (tb_SimSteps), the
+   share of the way to the next tick that the frame draws (alpha, 1: the last tick's state) and the first n of the
+   town's shown walkers in the step's order, each with its tick's position and its drawn one (ch_DrawLog), at most
+   NR_DRAWLOG_MAX. tools/netsim.zig checks how smooth the drawn movement is (tools/drawlog_check.zig). Off, the
+   frame tests netrec_DrawLog alone */
+#define NR_DRAWLOG_MAX 64
+extern int netrec_DrawLog;
+void netrec_DrawFrame(void);
 /* cm_ReceiveMessages, a poll that brought no message, outside the turns (the lobby, the loading; inside them a
    loop's poll takes no ticks and the frames wait): when nothing was sent since the poll before and nothing waits to
    be sent, the poll is a loop's that waits for a message (an answer, the game's transfer, the start), and it waits

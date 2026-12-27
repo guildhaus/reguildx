@@ -44,6 +44,8 @@ extern unsigned tb_SimOwed; /* the port's: ticks a poll took whose simulation st
    machine takes the same ticks inside the turns, so the stamps of shared records count it, not d3_Time, which each
    process's timer moves from its own start and which a load does not restore */
 extern unsigned tb_GameTicks;
+/* the port's: the simulation steps run since the process began (sv_SimTick), each machine's own count */
+extern unsigned tb_SimSteps;
 
 void err_Message(char *text); /* 0x4222b0 */
 

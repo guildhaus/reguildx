@@ -1,8 +1,8 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
-//! [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--port N] [--join ADDRESS]
-//! [game arguments...]`
+//! [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--port N]
+//! [--join ADDRESS] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
@@ -38,6 +38,16 @@
 //! differ as at different frame rates, at unpaced speed, so the logs show a simulation that follows the frames
 //! (docs/lockstep.md, Checking a change); repeatable, unpaced only. Each game's frames by the ticks they took, and
 //! paced its waits for a turn not yet received, are printed from its trace (reportFrames).
+//!
+//! --fps K=HZ makes player k's minimised window draw HZ frames a second inside the turns (FPS=, include/netrec.h), as
+//! a shown window on a display of HZ does, whatever ticks are due; repeatable, paced only.
+//!
+//! DRAWLOG=<n> among the game arguments makes every game write, for each frame that draws the town, the first n of
+//! the town's walkers' tick and drawn positions (include/netrec.h). Each game's log is then checked for how smoothly
+//! it draws them (tools/drawlog_check.zig, reportDrawLogs): the frames drawn, the share of the frames in which a
+//! moving walker's drawn position changes, how even its drawn steps are, and the failures: a drawn position that goes
+//! back along the walker's way or leaves the segment between its last two tick positions, or a jump not drawn at
+//! once at its tick position.
 //!
 //! --solo runs a single player game instead (DIRECTSTART, one copy on its in-process session; --players is 1): its
 //! log has none to compare with, the other checks hold; with --record its recording replays as a network one's.
@@ -107,6 +117,7 @@
 const std = @import("std");
 const testplay = @import("testplay");
 const check = @import("testplay_check.zig");
+const drawcheck = @import("drawlog_check.zig");
 const Io = std.Io;
 const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
@@ -143,6 +154,8 @@ const Options = struct {
     frame_sleep: [max_players]?u32 = @splat(null),
     /// --jitter K=SEED: player k's JITTER= (include/netrec.h)
     jitter: [max_players]?u32 = @splat(null),
+    /// --fps K=HZ: player k's FPS= (include/netrec.h)
+    fps: [max_players]?u32 = @splat(null),
     /// --desync-test K=N: player k's DESYNCTEST= (include/netsum.h)
     desync_test: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
@@ -235,6 +248,11 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadJitter;
             o.jitter[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--fps") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadFps;
+            if (v.n == 0) return error.BadFps;
+            o.fps[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--desync-test") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDesyncTest;
@@ -275,6 +293,8 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     }
     // a paced frame takes the timer's ticks, whatever the pattern
     if (paceOf(&o)) for (o.jitter) |j| if (j != null) return error.JitterPaced;
+    // an unpaced frame takes its ticks at once, whatever the wall clock
+    if (!paceOf(&o)) for (o.fps) |f| if (f != null) return error.FpsUnpaced;
     if (o.solo) o.players = 1;
     // single player has no network
     if (o.solo and (o.loss_pct > 0 or o.latency_ms > 0 or o.latency_spread_ms > 0)) return error.NetworkSolo;
@@ -407,6 +427,7 @@ fn startGame(
     };
     if (o.frame_sleep[k]) |ms| try argv.append(arena, try std.fmt.allocPrint(arena, "FRAMESLEEP={d}", .{ms}));
     if (o.jitter[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "JITTER={d}", .{seed}));
+    if (o.fps[k]) |hz| try argv.append(arena, try std.fmt.allocPrint(arena, "FPS={d}", .{hz}));
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
     if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
     if (k == 0) {
@@ -511,7 +532,8 @@ fn deleteOldLogs(io: Io, dir: Dir, out: *Io.Writer) !void {
             (std.mem.endsWith(u8, e.name, ".log") or std.mem.endsWith(u8, e.name, ".detail"));
         const old_trace = std.mem.startsWith(u8, e.name, "nettrace-") and std.mem.endsWith(u8, e.name, ".log");
         const old_rec = std.ascii.startsWithIgnoreCase(e.name, "netrec-p") and std.ascii.endsWithIgnoreCase(e.name, ".rec");
-        if (!(old_sum or old_trace or old_rec) or e.name.len > names[0].len or n == names.len) continue;
+        const old_draw = std.mem.startsWith(u8, e.name, "drawlog-") and std.mem.endsWith(u8, e.name, ".log");
+        if (!(old_sum or old_trace or old_rec or old_draw) or e.name.len > names[0].len or n == names.len) continue;
         @memcpy(names[n][0..e.name.len], e.name);
         lens[n] = e.name.len;
         n += 1;
@@ -650,9 +672,10 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     const leave_code = try checkDrop(io, arena, dir, server, games.items, &o, out);
     const unframed_code = try reportUnframed(io, arena, dir, games.items, out);
     try reportFrames(io, arena, dir, games.items, out);
+    const draw_code = try reportDrawLogs(io, gpa, dir, games.items, out);
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
-    return @max(code, drop_code, desync_code, leave_code, unframed_code, region_code, script_code);
+    return @max(code, drop_code, desync_code, leave_code, unframed_code, draw_code, region_code, script_code);
 }
 
 /// the fewest minutes of the logs of the games that play on (a dropped game's log stops)
@@ -880,6 +903,24 @@ fn reportFrames(io: Io, arena: Allocator, dir: Dir, games: []const Game, out: *I
     }
 }
 
+/// Each game's drawing of its walkers (DRAWLOG=, tools/drawlog_check.zig), from its drawlog-<pid>.log: 1 when a
+/// drawn position went back, left its segment or missed a jump's tick position, else 0 (also without the logs).
+fn reportDrawLogs(io: Io, gpa: Allocator, dir: Dir, games: []const Game, out: *Io.Writer) !u8 {
+    var code: u8 = 0;
+    for (games, 0..) |g, k| {
+        var buf: [64]u8 = undefined;
+        const name = try std.fmt.bufPrint(&buf, "drawlog-{d}.log", .{g.pid});
+        const text = readOptional(io, gpa, dir, name) orelse continue;
+        defer gpa.free(text);
+        const r = try drawcheck.analyze(gpa, text);
+        try out.print("netsim: player {d}'s drawing: ", .{k});
+        try drawcheck.write(out, r);
+        try out.writeAll("\n");
+        if (r.failed()) code = 1;
+    }
+    return code;
+}
+
 /// the AI's counts and its shared regions' detector, as each game traces them (src/aishared.c)
 const ai_count_markers = [_][]const u8{ "ai: sends:", "ai: applied in place:", "ai: actions:", "ai: events:" };
 const ai_region_marker = "ai: shared region: ";
@@ -1038,6 +1079,7 @@ fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *con
 
 test {
     _ = check;
+    _ = drawcheck;
 }
 
 test "parseOptions takes the game port" {
@@ -1109,6 +1151,16 @@ test "parseOptions takes a player's jitter, unpaced only" {
     try std.testing.expectError(error.BadJitter, parseOptions(arena.allocator(), &.{ "--jitter", "9=7" }));
     try std.testing.expectError(error.JitterPaced, parseOptions(arena.allocator(), &.{ "--jitter", "0=7", "--pace" }));
     try std.testing.expectError(error.JitterPaced, parseOptions(arena.allocator(), &.{ "--jitter", "0=7", "--timescale", "1" }));
+}
+
+test "parseOptions takes a player's frame rate, paced only" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--fps", "0=144", "--timescale", "1" });
+    try std.testing.expectEqual(@as(?u32, 144), o.fps[0]);
+    try std.testing.expectEqual(@as(?u32, null), o.fps[1]);
+    try std.testing.expectError(error.BadFps, parseOptions(arena.allocator(), &.{ "--fps", "0=0", "--pace" }));
+    try std.testing.expectError(error.FpsUnpaced, parseOptions(arena.allocator(), &.{ "--fps", "0=144" }));
 }
 
 test "parseOptions takes a player's desync test" {

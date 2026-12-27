@@ -75,6 +75,7 @@ unsigned tb_Run(unsigned n, int frame) {
     else
       tb_SimOwed++;
   }
+  tb_SimSteps += steps;
   return steps;
 }
 void tb_RunPending(int frame) {
@@ -186,3 +187,4 @@ volatile LONG tb_Pending = 0; /* the port's: the ticks counted for it since it l
 HANDLE tb_TickEvent = 0;
 unsigned tb_SimOwed = 0;
 unsigned tb_GameTicks = 0;
+unsigned tb_SimSteps = 0;

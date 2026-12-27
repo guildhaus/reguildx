@@ -956,6 +956,17 @@ day, which ANSWER answers too, as the history's questions the setup HISTORY brin
 - **A paced run over a network delay** (`--pace --timescale 1 --latency 50`): the lookahead's turns in flight. The
   frames' report shows the waits for a turn; `LOOKAHEAD=<ms>` among the arguments runs the same with another
   lookahead.
+- **A run at a display's frame rate** (`--timescale 1 --minutes 30 --fps 0=144 DRAWLOG=8`): `--fps K=HZ`
+  (FPS=<hz>) makes player k's minimised window draw HZ frames a second inside the turns, as a shown window does on a
+  display of that rate, whatever ticks are due (paced only; netrec.c `netrec_AwaitTick`). DRAWLOG=<n> makes each
+  game log, for every frame that draws the town, the wall ms, the simulation steps so far, the share of the way to
+  the next tick it draws (alpha) and the first n shown walkers' tick and drawn positions (netrec.h, ch.c
+  `ch_DrawLog`). netsim then reports per game how smoothly it draws them (tools/drawlog_check.zig): the share of a
+  moving walker's frames in which its drawn position changes and how even its drawn steps are (their coefficient of
+  variation), and it fails a drawn position that goes back along the walker's way or leaves the segment between its
+  last two tick positions, or a jump (a step longer than 30 units, a body placed by a message) not drawn at its tick
+  position at once. The frames draw the last tick's state: at 144 frames a second about half of a moving walker's
+  frames change its position.
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike.

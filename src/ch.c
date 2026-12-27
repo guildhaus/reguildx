@@ -1687,6 +1687,37 @@ static void ch_SortOrder(void) {
   qsort(ch_Order, ch_NOrder, sizeof(ch_Order[0]), ch_OrderCmp);
 }
 
+/* where the frame draws the body: the last tick's state */
+static void ch_DrawnPos(const CHARACTER *ch, D3VECTOR *out) {
+  out->x = ch->obj->pos.x + ch->obj->posOffset.x;
+  out->y = ch->obj->pos.y + ch->obj->posOffset.y;
+  out->z = ch->obj->pos.z + ch->obj->posOffset.z;
+}
+
+int ch_DrawLog(char *buf, int size, int n) {
+  /* an order of its own: ch_Order is the step's, which the neighbour searches between two steps read too */
+  static int order[CH_MAX];
+  int i, k, len = 0, count = 0;
+  const CHARACTER *ch;
+  D3VECTOR drawn;
+
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i])
+      order[count++] = i;
+  qsort(order, count, sizeof(order[0]), ch_OrderCmp);
+  for (k = 0; k < count && n > 0 && len < size; k++) {
+    ch = ch_List[order[k]];
+    if (ch->obj == 0 || !ch_InTown(ch) || ch->flags.hidden || anm_Index(ch) >= 0)
+      continue;
+    ch_DrawnPos(ch, &drawn);
+    len += snprintf(buf + len, (size_t)(size - len), " %s#%u %.3f %.3f %.3f %.3f %.3f %.3f", ch->obj->name,
+                    ch_Birth(ch), ch->obj->pos.x + ch->obj->posOffset.x, ch->obj->pos.y + ch->obj->posOffset.y,
+                    ch->obj->pos.z + ch->obj->posOffset.z, drawn.x, drawn.y, drawn.z);
+    n--;
+  }
+  return len < size ? len : size - 1;
+}
+
 /* the port's: whether the walks step around o. The original took the characters whose body or low-poly body was
    shown, which the camera's distance (ch_UpdateLowPoly) and the group on screen decide on each machine; the
    shared walks take the ones not hidden (ch_SetVisible), as a near camera shows them */

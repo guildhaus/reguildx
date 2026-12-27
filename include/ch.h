@@ -513,6 +513,10 @@ extern int ch_TickStep; /* the port's: nonzero while ch_Update runs as the tick'
 unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
 /* the port's: ch's place in this machine's order of creation (ties ch_Order's names) */
 unsigned int ch_Birth(const CHARACTER *ch);
+/* the port's DRAWLOG= (netrec.h): the first n of the town's shown walkers in the step's order into buf, each
+   " <name>#<birth> <tick x y z> <drawn x y z>" (the tick's position and the drawn one, offsets included); the
+   length written */
+int ch_DrawLog(char *buf, int size, int n);
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist); /* 0x405260 */
 int ch_Update(void);                                         /* 0x405310 */
 int ch_StopActions(CHARACTER *ch);                           /* 0x405610 */
