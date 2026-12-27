@@ -1036,7 +1036,7 @@ void he_AllocTrade(AIJOB *ev) {
 /* 0x56a960, the run handler of the trade event 0xb (he_AllocTrade): a cart (t->cart) of the character t->tradeChr trades
    at the building t->tradeBld. Stage -2 restarts it for the player's character. While its move or message send is still
    open it waits a minute (the port's: no wait; its moves apply in place in the events' region, its messages 0xf go
-   from the character's home and arrive before the next minute, he.c he_RunSharedEvents; the slots stay -1, and the
+   from the character's home and arrive before the next minute, he.c he_RunSharedPass; the slots stay -1, and the
    budget changes in place, which every machine's master reads alike). Without the cart or the building it is freed; a
    transport event 0xf of the character for the same cart makes it wait 5 minutes (going to this building) or frees
    it. A cart not at the building (ai_CartAtBuilding, unless deferred) frees it. With nothing to sell or buy in its

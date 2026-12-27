@@ -1010,6 +1010,7 @@ pub const WindowJob = enum(u8) {
 pub const Question = enum(u8) {
     feast_invitation = c.HE_FEST_MSG,
     protection = c.HE_SCHUTZGELD_MSG,
+    ransom_demand = c.HE_LOESEGELD,
     master_exam = c.HE_MEISTER_PRUEFUNG_MSG,
     donation = c.HE_EVT_SPENDE,
     investment = c.HE_EVT_BETEILIGUNG_MSG,

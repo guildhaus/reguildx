@@ -1091,6 +1091,23 @@ static void tp_Pact(const TPSTEP *st, const char *line) {
   cm_SendLongMessage(&msg);
 }
 
+/* SENTENCE: the trial's sentence of the other player character k, as the trial's host passes it (cmscene.c
+   cm_RunTrial); only the pillory's and the fine's, whose judges it does not read */
+static void tp_Sentence(const TPSTEP *st, const char *line) {
+  AICHAR *c = tp_OtherPlayer(st->args[0]);
+
+  if (st->args[1] < 0 || st->args[1] > 3) {
+    netsum_Trace("testplayer: skipped \"%s\": no pillory or fine", line);
+    return;
+  }
+  if (c == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no other player %d", line, st->args[0]);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (character %d, event id %d)", line, c->id, ai_EventId);
+  gv_PassSentence(c, st->args[1], 0, 0, 0);
+}
+
 /* the k-th other player character (tp_OtherPlayer) when a human, else 0 and the line traced as skipped */
 static AICHAR *tp_OtherHuman(int k, const char *line) {
   AICHAR *c = tp_OtherPlayer(k);
@@ -1794,6 +1811,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_PACT:
     tp_Pact(st, line);
+    return;
+  case TP_SENTENCE:
+    tp_Sentence(st, line);
     return;
   case TP_OFFER:
     tp_Offer(st, line);

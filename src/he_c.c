@@ -6045,7 +6045,11 @@ struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
    AP event of text 0x3fd8 (-2), and when the guild has a character whose master it is with the flag 1 (+0x1b4), the
    victim gets the ransom message 0x3e: its worth (at most 1604000) times 2 / 4 / 6 / 10 % by its held rounds
    1 / 2 / 3 / 4 or more. The news and the message only for an event with option 2. Stages -2 / -1 release the
-   victim (heldRounds 0) and free the record */
+   victim (heldRounds 0) and free the record. Its message asks for a run at every frame (0x10), which the original's
+   round start alone gave it (main.c main_BeginPlayerRound, he_RunEveryFrameEvents).
+   The port's: a shared kind, run once a round on every machine in the events' region at the day end's message
+   (he.c he_RunRoundEvents), before the held rounds' count down: its sends in place, the demand 0x3e made in place, the
+   AP event registered in place (he_AddApEventShared), its news notices */
 void he_RunRansom(AIJOB *ev) {
   AIJOB *x = ev;
   AICHAR *victim, *owner, *payer;
@@ -6066,30 +6070,23 @@ void he_RunRansom(AIJOB *ev) {
     if (b->hostage == -1)
       b->hostage = victim->netId;
     if (victim->heldRounds <= 0) {
-      int none = -1;
+      int none = -1, bld, obj;
 
-      if (he_IsActive(ev)) {
-        int bld, obj;
-
-        txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_FREI);
-        he_ShowNews(victim->netId, victim->netId, text, 0, 0x5fb, 0);
-        if (victim->scene != 0 &&
-            he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
-          cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
-        cm_BeginFieldBlock(b, b->id);
-        cm_AddFieldDelta(4, 1, (char *)&b->hostage - cm_FieldObject, &none);
-        cm_SendFieldDeltas();
-      }
+      txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_FREI);
+      he_Notice(victim->netId, victim->netId, text, 0, 0x5fb, 0);
+      if (victim->scene != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
+        cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
+      cm_BeginFieldBlock(b, b->id);
+      cm_AddFieldDelta(4, 1, (char *)&b->hostage - cm_FieldObject, &none);
+      cm_SendFieldDeltas();
       he_FreeEvent(ev);
       return;
     }
     payer = gm_FindCharacterByMaster(b);
-    if (!he_IsActive(ev))
-      return;
     he_AddApEventShared(owner->id, txt_Ptrs[TXT_ENTFUEHRUNG_AP], -2, 0);
     txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_ENTFUEHRT,
                &x->ransomSince);
-    he_ShowNews(victim->netId, victim->netId, text, 0, 0x5f0, 0);
+    he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, 0);
     if (payer == 0 || !(payer->flags1b4 & AI_WORK_ORDER_ACTIVE))
       return;
     if (victim->heldRounds >= 4)
@@ -6132,6 +6129,58 @@ void he_AllocBribeOrRansom(AIJOB *e) {
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 1, util_Random(0x1e) - 0x14, 0);
 }
+
+/* the port's: the ransom demand 0x3e's alloc in the events' region on every machine: he_AllocBribeOrRansom's due
+   clock, and a human victim is asked without an end, as the original's window waited for its click */
+static void he_AllocRansomDemand(AIJOB *e) {
+  he_AllocBribeOrRansom(e);
+  if (e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+    he_AskQuestion(e, 0);
+}
+
+/* 0x5614c0's stage 0, the window of the ransom demand 0x3e (he.h HEWINDOW): "Diebesgilde_Loesegeld_Msg" with the
+   demand 0x19cb */
+static void he_RansomDemandWindow(AIJOB *ev) {
+  he_OpenEventSlot(ev, 0, 0, "locations\\diebesgilde\\Diebesgilde_Loesegeld_Msg", 0x5ec);
+  if (ev->slot == 0)
+    return;
+  d2_SetForm(ev->slot->win, 0);
+  io_PrintText(TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_LOESEGELD_ANFRAGE, ev->ransomDemandRansom);
+}
+
+/* the ransom paid: the master is told 0x19d4, the guild's hostage field is -1, the victim released (minus his held
+   rounds) and paid from, his figure walks back ("L\366segeld"); the guild's loot, the master's round figures and the
+   guild's roundIncome count the ransom. The human's answer passes the guild found or 0, the computer's the one it
+   found (he_RunRansomDemand) */
+static void he_PayRansom(AIJOB *ev, AICHAR *victim, AICHAR *master, AIBLD *b, int newsFrom) {
+  AIJOB *x = ev;
+  AIFIN *fin;
+  char text[0x200];
+  int none = -1, bld, obj;
+
+  txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_POSITIV, victim->id, x->ransomDemandRansom, victim->id);
+  he_Notice(master->netId, newsFrom, text, 0, 0x5fa, 0);
+  if (b != 0) {
+    cm_BeginFieldBlock(b, b->id);
+    cm_AddFieldDelta(4, 1, (char *)&b->hostage - cm_FieldObject, &none);
+    cm_SendFieldDeltas();
+  }
+  cm_SendHeldRounds(victim->netId, -victim->heldRounds, 0);
+  cm_SendMoveGoodsUnchecked(master->netId, victim->netId, ai_OwnPlayer, x->ransomDemandRansom);
+  if (victim->scene != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
+    cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
+  if (b != 0) {
+    fin = gm_PlayerRecord(master);
+    cm_BeginFieldBlock(b, b->id);
+    cm_AddFieldValues(4, 1, 0x69, &x->ransomDemandRansom); /* 0x69: AIBLD.loot */
+    cm_SendFieldDeltas();
+    if (fin != 0)
+      fin->ransomTakings += x->ransomDemandRansom;
+    cm_SendRoundIncome(b, x->ransomDemandRansom); /* the port's: on every machine (cm.c) */
+  }
+  ev->stage = 3;
+}
+
 /* 0x5614c0, the run handler of the ransom demand event 0x3e (AIJOB.ransomDemand*; he_RunRansom sends its message, alloc handler
    he_AllocBribeOrRansom): no victim or master: freed. A victim that is no player character (kind 6 / 7) decides when the
    event is due (stage 2). Stage 0 opens the window "locations\diebesgilde\Diebesgilde_Loesegeld_Msg" with the
@@ -6144,13 +6193,16 @@ void he_AllocBribeOrRansom(AIJOB *e) {
    (he_FindEvent, cm_SendExSetHE -1), and frees the record; stages -2 / -1 free it. The port's: stage 3 posts the
    kidnapping; the original posted this record, a one-machine event it then freed, so the post found no event and the
    kidnapping ran on until its next round, which freed it by the held rounds the payment had taken. Its news there
-   ("is free", 0x19da) went to the victim, here never a player's character, so no one saw it */
+   ("is free", 0x19da) went to the victim, here never a player's character, so no one saw it.
+   The port's: a shared question (he.h HE_QUESTION_ASKING) to a human victim, its window he_RansomDemandWindow, its
+   click the command event_answer; this handler runs in the events' region on every machine: the record asks while
+   its victim plays, its answer pays (yes) or refuses (no) as the original's buttons did, another click ends it; its
+   draws from the events' stream, its sends in place, its news notices */
 void he_RunRansomDemand(AIJOB *ev) {
   AIJOB *x = ev;
   AIJOB *r;
   AICHAR *victim, *master;
   AIBLD *b;
-  AIFIN *fin;
   char text[0x200];
 
   victim = gm_FindChar(x->ransomDemandVictim);
@@ -6170,94 +6222,42 @@ void he_RunRansomDemand(AIJOB *ev) {
   case -1:
     he_FreeEvent(ev);
     return;
-  case 0:
-    he_OpenEventSlot(
-        ev, 0, 0, "locations\\diebesgilde\\Diebesgilde_Loesegeld_Msg", 0x5ec);
-    d2_SetForm(ev->slot->win, 0);
-    io_PrintText(TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_LOESEGELD_ANFRAGE,
-                 x->ransomDemandRansom);
-    ev->stage++;
-    return;
-  case 1:
-    if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
+  case HE_QUESTION_ASKING:
+    if (AICHAR_IS_HUMAN(victim->kind) && !ai_HumanLeft(victim)) {
+      ev->end = ai_Time_rec;
       return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      int none, bld, obj;
-
-      none = -1;
-      b = gm_BuildQuery(1, 1, ev->from);
-      txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_POSITIV,
-                 victim->id, x->ransomDemandRansom, victim->id);
-      he_ShowNews(master->netId, master->netId, text, 0, 0x5fa, 0);
-      if (b != 0) {
-        cm_BeginFieldBlock(b, b->id);
-        cm_AddFieldDelta(4, 1, (char *)&b->hostage - cm_FieldObject, &none);
-        cm_SendFieldDeltas();
-      }
-      cm_SendHeldRounds(victim->netId, -victim->heldRounds, 0);
-      cm_SendMoveGoodsUnchecked(master->netId, victim->netId, ai_OwnPlayer,
-                                x->ransomDemandRansom);
-      if (victim->scene != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
-        cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
-      if (b != 0) {
-        fin = gm_PlayerRecord(master);
-        cm_BeginFieldBlock(b, b->id);
-        cm_AddFieldValues(4, 1, 0x69,
-                          &x->ransomDemandRansom); /* 0x69: AIBLD.loot */
-        cm_SendFieldDeltas();
-        if (fin != 0)
-          fin->ransomTakings += x->ransomDemandRansom;
-        cm_SendRoundIncome(b, x->ransomDemandRansom); /* the port's: on every machine (cm.c) */
-      }
-      ev->stage = 3;
-    } else if (d2_ClickId == 1) {
-      b = gm_BuildQuery(1, 1, ev->from);
-      if (b == 0) {
-        he_FreeEvent(ev);
-        return;
-      }
-      txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_NEGATIV,
-                 victim->id);
-      he_MessageBoxQuickjump(master->netId, master->netId, text, 0, 0x5f0,
-                             b->id, -1, 0, 0);
     }
+    he_FreeEvent(ev);
+    return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    he_PayRansom(ev, victim, master, gm_BuildQuery(1, 1, ev->from), master->netId);
+    return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+    b = gm_BuildQuery(1, 1, ev->from);
+    if (b == 0) {
+      he_FreeEvent(ev);
+      return;
+    }
+    txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_NEGATIV, victim->id);
+    he_NoticeQuickjump(master->netId, master->netId, text, 0, 0x5f0, b->id, -1, 0, 0);
+    ev->stage = -1;
+    return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_DISMISS:
     ev->stage = -1;
     return;
   case 2:
     if (util_Random(100) > 0x14) {
-      int none, bld, obj;
-
-      none = -1;
       b = gm_BuildQuery(1, 1, ev->from);
       if (b == 0) {
         he_FreeEvent(ev);
         return;
       }
-      txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_POSITIV,
-                 victim->id, x->ransomDemandRansom, victim->id);
-      he_ShowNews(master->netId, ev->from, text, 0, 0x5fa, 0);
-      cm_BeginFieldBlock(b, b->id);
-      cm_AddFieldDelta(4, 1, (char *)&b->hostage - cm_FieldObject, &none);
-      cm_SendFieldDeltas();
-      cm_SendHeldRounds(victim->netId, -victim->heldRounds, 0);
-      cm_SendMoveGoodsUnchecked(master->netId, victim->netId, ai_OwnPlayer,
-                                x->ransomDemandRansom);
-      if (victim->scene != 0 && he_FindFigurePlace(victim, &bld, &obj, 0) != 0)
-        cm_SendChrGotoBuilding(victim->netId, bld, obj, 0, 0, "L\366segeld");
-      cm_BeginFieldBlock(b, b->id);
-      cm_AddFieldValues(4, 1, 0x69,
-                        &x->ransomDemandRansom); /* 0x69: AIBLD.loot */
-      cm_SendFieldDeltas();
-      fin = gm_PlayerRecord(master);
-      if (fin != 0)
-        fin->ransomTakings += x->ransomDemandRansom;
-      cm_SendRoundIncome(b, x->ransomDemandRansom); /* the port's: on every machine (cm.c) */
-      ev->stage = 3;
+      he_PayRansom(ev, victim, master, b, ev->from);
       return;
     }
     txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_ANTWORT_NEGATIV,
                victim->id);
-    he_ShowNews(master->netId, master->netId, text, 0, 0x5fb, 0);
+    he_Notice(master->netId, master->netId, text, 0, 0x5fb, 0);
     he_FreeEvent(ev);
     return;
   case 3:
@@ -9039,8 +9039,9 @@ int he_RegisterEventTypes02(void) {
   sv_RegisterActivity(60, 0, 0, 1284, -1);
   if (he_SetEventHandlers(HE_SPIELER_ENTFUEHRT, he_AllocRansom, he_RunRansom) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_LOESEGELD, he_AllocBribeOrRansom, he_RunRansomDemand) != 0)
+  if (he_SetEventHandlers(HE_LOESEGELD, he_AllocRansomDemand, he_RunRansomDemand) != 0)
     return 1;
+  he_SetQuestionWindow(HE_LOESEGELD, he_RansomDemandWindow);
   if (he_SetEventHandlers(HE_EINBRUCH, he_AllocBurglary, he_RunBurglary) != 0)
     return 1;
   sv_RegisterActivity(63, 0, 0, 1290, -1);

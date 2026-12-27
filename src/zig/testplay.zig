@@ -229,8 +229,9 @@
 //!                                  owner, as the camp's robbery window sends it (lc.c, the people the player
 //!                                  selected), which only a human's camp has
 //!
-//! A graveyard's offers and the seance's pact go out as their messages would, from the issuing machine: a lease runs
-//! out at a year's turn, a plunder picks its victim by a draw, a seance's sacrifice succeeds by one:
+//! A graveyard's offers, the seance's pact and a trial's sentence go out as their messages would, from the issuing
+//! machine: a lease runs out at a year's turn, a plunder picks its victim by a draw, a seance's sacrifice succeeds by
+//! one:
 //!
 //!   OFFER <type>.<n> <k> <price>   the plunder offer 0x8b of the graveyard's (of any owner) plunder to the k-th other
 //!                                  player character (as INSULT's), a human, who is asked to pay the price
@@ -239,6 +240,9 @@
 //!                                  extend it for the price
 //!   PACT <amount>                  the player's pact 0x8e of a seance's sacrifice: 72 hours later the player pays
 //!                                  the amount, or his descendants die
+//!   SENTENCE <k> <sentence>        the trial's sentence (gs.c gv_PassSentence) of the k-th other player character
+//!                                  (as INSULT's): 0 / 2 the pillory 0x5c of one / three days, 1 / 3 the fine 0x5b
+//!                                  of 3% of his worth in one / four daily payments
 //!
 //! The questions (docs/lockstep.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
@@ -257,7 +261,7 @@
 //!                                  investment 0x55, 126 the exam offer's question 0x7e, which HISTORY brings; 165
 //!                                  the election's award 0xa5, which the council's elections bring from the year 6;
 //!                                  139 the plunder offer 0x8b and 146 the grave lease offer 0x92, which OFFER and
-//!                                  LEASE bring)
+//!                                  LEASE bring; 62 the ransom demand 0x3e to a kidnapped player)
 //!                                  that asks the player, the first by id: 0 yes, 1 no, 2 another click (HE_ANSWER_*);
 //!                                  skipped when none asks. Issued in the minute as the other windows' commands are:
 //!                                  no wait, and a scene's frames (a fight's) do not hold it back
@@ -381,6 +385,7 @@ pub const commands = [_]Command{
     .{ .name = "SABOTAGE", .sig = "a", .player = false },
     .{ .name = "DARKCORNER", .sig = "a", .player = false },
     .{ .name = "ROBBERY", .sig = "aav", .player = false },
+    .{ .name = "SENTENCE", .sig = "vv", .player = false },
 };
 
 pub const max_steps = 256;
@@ -714,6 +719,9 @@ test "a computer's message: two buildings and a count, or one building" {
     const robbery = try Script.parseLine("year 2 17:20 robbery 39.0 5.0 2");
     try std.testing.expectEqual([5]c_int{ 39, 0, 5, 0, 2 }, robbery.args[0..5].*);
     try std.testing.expectEqualStrings("year 2 17:20 ROBBERY 39.0 5.0 2", try format(&buf, robbery));
+    const sentence = try Script.parseLine("year 0 11:00 sentence 1 3");
+    try std.testing.expect(!commands[@intCast(sentence.cmd - 1)].player);
+    try std.testing.expectEqualStrings("year 0 11:00 SENTENCE 1 3", try format(&buf, sentence));
     const sabotage = try Script.parseLine("year 2 17:30 Sabotage 47.0");
     try std.testing.expect(!commands[@intCast(sabotage.cmd - 1)].player);
     try std.testing.expectEqualStrings("year 2 17:30 SABOTAGE 47.0", try format(&buf, sabotage));

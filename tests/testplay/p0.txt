@@ -73,6 +73,8 @@
 # leases may fill it by the next day), and lets the evening's lease pass; the next morning it pays the plunder's price,
 # which makes it a payer, so that the second plunder offer finds no question. Its seance's pact (PACT) falls due after
 # the run; 0 is no amount.
+# The trial's sentences (SENTENCE, as the trial's host passes them): a fine of four daily payments for the second other
+# player character, a computer, and a pillory of three days for player 1; 9 is no sentence the verb passes.
 # Buildings go (DEMOLISH, the owner's message of the building window: five minutes later the building is gone): the
 # town guard 45.0 (a computer's) raids the computer's joinery 50.1 a minute before that is gone, so that the raid's
 # first look whether its raider stands idle (two minutes after its start) comes after, and it ends without its target;
@@ -163,6 +165,9 @@ year 0 17:36 SETTING 4.0 0 50 -1 expect skipped
 year 0 18:00 CONDITION 5.0 10 expect applied
 year 0 18:05 CONDITION 4.1 10 expect applied
 year 0 18:10 CONDITION 4.0 101 expect not issued
+year 0 18:15 SENTENCE 1 3 expect issued
+year 0 18:16 SENTENCE 0 2 expect issued
+year 0 18:17 SENTENCE 0 9 expect skipped
 year 1 06:20 PROFESSION 9 expect applied
 year 1 06:20 PROFESSION 9 expect refused OwnProfession
 year 1 06:22 PROFESSION 16 expect not issued

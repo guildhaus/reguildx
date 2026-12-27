@@ -724,7 +724,6 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
     ev->ids[k] = msg->ids[k];
   memcpy(ev->tail, msg->arg, sizeof(ev->tail)); /* the arguments 0x58..0xf8 */
   he_EventCnt++;
-  he_ErrandBegin(ev);
   if (he_KindShared(ev->kind)) {
     AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
 
@@ -1332,6 +1331,9 @@ static const unsigned char he_DailyKinds[] = {HE_GOTTESDIENST, HE_BEWERBER, HE_H
 /* the election's award 0xa5: the original's was one machine's (flag 1) without a window of the event bar, which the
    port's question needs (hmt.c hmt_DecideElection) */
 static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
+/* the ransom demand 0x3e and the trial's sentences 0x5b and 0x5c: the original made each on the machine of its
+   character (flag 1), a computer's on its sender's */
+static const unsigned char he_OneMachineKinds[] = {HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER};
 /* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
 static int he_TownDayDue;
 
@@ -1354,7 +1356,8 @@ static int he_LoadedCopyDropped(const AIJOB *e) {
   if (HE_KIND_IN(e->kind, he_TownSimKinds) || HE_KIND_IN(e->kind, he_GraveyardWorkerKinds) ||
       HE_KIND_IN(e->kind, he_AwardKinds))
     return 1;
-  if (HE_KIND_IN(e->kind, he_TownDayKinds) || HE_KIND_IN(e->kind, he_HistoryKinds))
+  if (HE_KIND_IN(e->kind, he_TownDayKinds) || HE_KIND_IN(e->kind, he_HistoryKinds) ||
+      HE_KIND_IN(e->kind, he_OneMachineKinds))
     return !GAME_SOLO();
   return HE_KIND_IN(e->kind, he_HumanKinds) && (!GAME_SOLO() || HE_KIND_IN(e->kind, he_RecastKinds));
 }
@@ -1473,6 +1476,13 @@ static void he_ShareLoadedOffer(AIJOB *e) {
     e->stage = HE_QUESTION_ASKING;
 }
 
+/* single player's older ransom demand 0x3e to the human as the port's question: the original's stage 0 opened the
+   window that its stage 1, HE_QUESTION_ASKING, waited on */
+static void he_ShareLoadedDemand(AIJOB *e) {
+  if (e->stage == 0 && e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+    e->stage = HE_QUESTION_ASKING;
+}
+
 void he_ShareLoadedEvents(void) {
   AIJOB *e;
   int i;
@@ -1501,6 +1511,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedDeed(e);
     if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_PAKT_ANGEBOT || e->kind == HE_GRABPACHT))
       he_ShareLoadedOffer(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_LOESEGELD)
+      he_ShareLoadedDemand(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }
@@ -1641,10 +1653,16 @@ void he_MakeLoadedHumanEvents(void) {
   ai_SharedEnd(region);
 }
 
-/* whether the record e of a shared kind is due. One whose message asked for a run every frame (the history's comment
-   0x52 and the robber knights' countdown 0x51, the investment's return 0x56) is due at every minute's pass: the
-   original's ran at each of its machine's frames, whatever its due clock */
+/* a shared kind whose message asked for a run every frame (0x10) that the original's round start alone gave it (its
+   one caller of he_RunEveryFrameEvents, main.c main_BeginPlayerRound): the kidnapping's ransom 0x3d */
+static int he_RunsByRound(int kind) { return kind == HE_SPIELER_ENTFUEHRT; }
+
+/* whether the record e of a shared kind is due at a minute's pass. One whose message asked for a run every frame (the
+   history's comment 0x52 and the robber knights' countdown 0x51, the investment's return 0x56) is due at every
+   minute's pass, one that runs by the round at none */
 static int he_SharedDue(const AIJOB *e) {
+  if (he_RunsByRound(e->kind))
+    return 0;
   return (e->opts & HE_OPT_EVERY_FRAME) != 0 || gm_CompareTime(&ai_Time_rec, &e->end) > 0;
 }
 
@@ -1661,21 +1679,23 @@ static int he_SharedPassOrder(const void *a, const void *b) {
   return (x > y) - (x < y);
 }
 
-/* the port's: the shared kinds' records on every machine, in the events' region. The original's pass went by the
+/* the port's: the shared kinds' records on every machine, in the events' region: at a minute's pass those that are
+   due, at the round's those that run by the round, whatever their due clock. The original's pass went by the
    records' slots, which differ between machines; the ids do not. A record made during the pass (its id at or above
-   the counter at its start) runs from the next minute on, as one made into a slot the pass had passed did. The
+   the counter at its start) runs from the next pass on, as one made into a slot the pass had passed did. The
    records are listed by id once; each one's slot is looked at afresh when its turn comes, so a handler may free any
    record, its own too, or make one due that comes later. A record waits for no send slot (exSlot): its sends applied
    in place, and the slot number it kept is each machine's, whose send ring may by now have lent it to a send of its
    own still on the way */
-static void he_RunSharedEvents(void) {
+static void he_RunSharedPass(int round) {
   int below = ai_EventId, n = 0, i;
   AISHARED region;
   AIJOB *e;
 
   for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
     e = &he_Evts[i];
-    if (e->kind != 0 && (unsigned char)e->kind < HE_KINDS && he_KindShared(e->kind) && e->id < below) {
+    if (e->kind != 0 && (unsigned char)e->kind < HE_KINDS && he_KindShared(e->kind) && e->id < below &&
+        he_RunsByRound(e->kind) == round) {
       he_SharedPass[n].id = e->id;
       he_SharedPass[n].slot = i;
       n++;
@@ -1685,7 +1705,7 @@ static void he_RunSharedEvents(void) {
   region = ai_SharedBegin(AI_PART_EVENTS);
   for (i = 0; i < n; i++) {
     e = &he_Evts[he_SharedPass[i].slot];
-    if (e->kind == 0 || e->id != he_SharedPass[i].id || !he_SharedDue(e))
+    if (e->kind == 0 || e->id != he_SharedPass[i].id || (!round && !he_SharedDue(e)))
       continue;
     ai_CountEventRun(e->kind, 1);
     he_RecheckEventPerson(e);
@@ -1695,16 +1715,18 @@ static void he_RunSharedEvents(void) {
   ai_SharedEnd(region);
 }
 
+void he_RunRoundEvents(void) { he_RunSharedPass(1); }
+
 /* 0x53ed70, the per-frame run of the event records: updates the gfx infos, then calls the run handler (0x758600) of
    every record (not 0x18 flagged) that is due. The port's: the shared kinds' records run first, by
-   he_RunSharedEvents */
+   he_RunSharedPass */
 
 void he_RunEvents(void) {
   int iv, i;
   AIJOB *pb;
 
   he_RemoveStaleGfxInfos();
-  he_RunSharedEvents();
+  he_RunSharedPass(0);
   i = 0;
   if (he_EventTop >= 0) {
     pb = he_Evts;
@@ -1910,6 +1932,10 @@ typedef char he_ApNameFits[CMSYS_AP_NAME * sizeof(int) + HE_AP_NAME_LEN <= CMSYS
 void he_AddApEventShared(int key, const char *name, int income, int cost) {
   int arg[CMSYS_ARGS];
 
+  if (ai_InShared()) {
+    he_AddApEvent(key, (char *)name, income, cost);
+    return;
+  }
   memset(arg, 0, sizeof(arg));
   arg[CMSYS_AP_KEY] = key;
   arg[CMSYS_AP_INCOME] = income;

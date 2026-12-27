@@ -3471,6 +3471,9 @@ void main_RundenBeginn(void) {
     }
   }
   ai_SharedEnd(region);
+  /* the port's: the original's round start ran the ransom (main_BeginPlayerRound) after this sum, so that its AP event
+     counts at the next round's */
+  he_RunRoundEvents();
 }
 
 /* the port's: main_RundenBeginn ran at the day end's message (main_DayEndArrived), not yet in the round loop */

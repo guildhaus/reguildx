@@ -112,8 +112,9 @@ extern char he_OptsPathArr
 /* AIJOB.opts 8: the record is listed in the event bar's quick list (he_QuickList), whose runner runs it every frame;
    a shared question's window only (he.c he_RunQuickList) */
 #define HE_OPT_IN_BAR 0x8
-/* AIJOB.opts 0x10: its run handler runs every frame, whatever its due clock (he_RunEveryFrameEvents); a shared kind's
-   record runs at every minute's pass instead (he.c he_RunSharedEvents) */
+/* AIJOB.opts 0x10: its run handler runs whatever its due clock, at the round's start (he_RunEveryFrameEvents, whose
+   one caller is main.c main_BeginPlayerRound); a shared kind's record runs at every minute's pass instead, the
+   ransom's once a round (he.c he_RunSharedPass) */
 #define HE_OPT_EVERY_FRAME 0x10
 /* AIJOB.stage of an ended event, the stage cm_SendExSetHE(-1, e) posts: the run handlers free it when next due */
 #define HE_STAGE_ENDED (-1)
@@ -123,7 +124,7 @@ extern char he_OptsPathArr
 #define HE_JOB_WORKING 1
 /* the port's AIJOB.productionSlot: what a production's last make or order did (he_b.c he_RunProduktion), taken in
    the run that sent it, where the original kept the send's slot to ask in a later run. The send applies in place in
-   the events' region, and a slot's number is each machine's own (he.c he_RunSharedEvents) */
+   the events' region, and a slot's number is each machine's own (he.c he_RunSharedPass) */
 #define HE_PRODUCTION_NONE (-1) /* none since the last refusal */
 #define HE_PRODUCTION_SENT (-2)
 #define HE_PRODUCTION_REFUSED (-3)
@@ -281,6 +282,10 @@ void he_RecheckPersonEvents(unsigned short *pl);
 void he_RunEvents(void);
 void he_RunQuickList(void);
 void he_RunEveryFrameEvents(void);
+/* the port's: the shared records that run once a round (the ransom 0x3d), on every machine in the events' region at
+   the day end's message, after the round's AP events are summed (main.c main_RundenBeginn) and before the held
+   rounds count down */
+void he_RunRoundEvents(void);
 void he_AgeCarryRecs(void);
 
 void he_CountDownApEvents(void);
@@ -301,10 +306,10 @@ int he_SumApEvents(int key);
 HEAPEVENT *he_AddApEvent(
     int key, char *name, int income,
     int cost); /* 0x53eec0, registers an AP event, returns it (0 when full) */
-/* the port's: an event's AP event on every machine. The event runs on one machine (its active copy), and
-   main_RundenBeginn sums every character's on every machine: sent (CMSYS_AP_EVENT), and every
-   machine, the sender too, registers it when it arrives (he_ApEventArrived, cm.c's handler), at the same point of
-   the message stream */
+/* the port's: an event's AP event on every machine, which main_RundenBeginn sums for every character there. A shared
+   region (a shared kind's run) registers it in place, as every machine runs the event; an event of one machine sends
+   it (CMSYS_AP_EVENT), and every machine, the sender too, registers it when it arrives (he_ApEventArrived, cm.c's
+   handler), at the same point of the message stream */
 void he_AddApEventShared(int key, const char *name, int income, int cost);
 void he_ApEventArrived(const int *arg);
 int he_SumApEventCosts(int key);

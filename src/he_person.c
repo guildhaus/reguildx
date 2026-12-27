@@ -3089,7 +3089,9 @@ void he_RunPreventEscort(AIJOB *e) {
 /* 0x548fa0, the run handler of the fine event 0x5b (the trial's sentence 1, gv_PassSentence: 3% of the character's
    worth): a stage of -2 or below ends it, a negative one frees it, and at stage 0 it takes the amount +0xac from the
    event's character (cm_SendMoveGoods with -1 as the destination, under the own player) and counts one payment
-   down; with payments left it is posted again 0x18 hours on, else it is freed */
+   down; with payments left it is posted again 0x18 hours on, else it is freed.
+   The port's: a shared kind, made where its message arrives and run in the events' region on every machine, its
+   payment in place; the original's was the machine's of its character (flag 1), a computer's the trial host's */
 
 #ifndef REGUILD_TARGET_tl /* the TL defines it before he_RunPilloryPunishment (tl:0x537640) */
 void he_RunFinePayment(AIJOB *e) {
@@ -3145,7 +3147,8 @@ void he_RunFinePayment(AIJOB *e) {
 /* 0x549080, the run handler of the pillory-punishment event 0x5c (the trial's sentences 0 and 2, gv_PassSentence):
    a stage of -2 or below ends it, a negative one frees it, and at stage 0 it registers an AP event of the event's
    character (e->chr) named TXT_MESSAGES_PRANGER, the negated amount +0xac as its income, counts one payment down
-   and, with payments left, posts the event again 0x18 hours on, else frees it */
+   and, with payments left, posts the event again 0x18 hours on, else frees it.
+   The port's: a shared kind as the fine, its AP event registered in place on every machine (he_AddApEventShared) */
 
 void he_RunPilloryPunishment(AIJOB *e) {
   int st = e->stage;
@@ -4074,19 +4077,18 @@ void he_RunProtectionAsk(AIJOB *e) {
 }
 /* 0x54b170, the alloc handler of the protection-money event 0x62 (he_RunProtection): its slot is -1 and, when its
    opts bit 2 is clear, its answer is -1 (open), its due clock two minutes on, stage 1, and it is posted
-   (cm_SendExSetHE 1, the slot kept) */
+   (cm_SendExSetHE 1, the slot kept). The port's: a shared kind (he_errand.h), its alloc in the events' region on
+   every machine, its post in place */
 
 void he_StartProtection(AIJOB *e) {
   AIJOB *p = e;
 
   e->exSlot = -1;
-  if ((e->opts & 4) == 0) {
-    p->protectionAnswer = -1;
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0, 2, 0);
-    e->stage = 1;
-    e->exSlot = cm_SendExSetHE(1, e);
-  }
+  p->protectionAnswer = -1;
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0, 2, 0);
+  e->stage = 1;
+  e->exSlot = cm_SendExSetHE(1, e);
 }
 /* 0x54b1e0, a Ghidra miss: the run handler of the protection money event 0x62 ("Schutzgeld", AIJOB.protection*: the
    collector +0xac, the victim building +0xb0, the amount, the answer, the collector's home building and room).
@@ -4098,7 +4100,11 @@ void he_StartProtection(AIJOB *e) {
    1 (pays) for an owner whose sel is 0xb or when a roll stays below 0.001 * its mood[11][2], else a coin toss.
    Stage 3 reports: paid, the building gets the flag 0x100, the owner pays the collector, the home building
    counts it, the news 0x1a8d, stage 4 in 48 hours; refused (0x1a8e) or else (0x1a8f), stage 4 in five minutes.
-   Stage 4 shows the news 0x1a90 to both when paid and sends the collector home */
+   Stage 4 shows the news 0x1a90 to both when paid and sends the collector home.
+   @original stage 2 reads the collector's model without a check (0x54b318): a collector without one crashes the
+   game, which now runs it on every machine. Kept.
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
+   stream, its posts and sends in place, the question 0x63 made in place; its news are notices */
 
 void he_RunProtection(AIJOB *e) {
   AIBLD *b, *home;
@@ -4109,7 +4115,7 @@ void he_RunProtection(AIJOB *e) {
   b = gm_BuildQuery(1, 1, e->protectionVictim);
   c = gm_FindChar(e->protectionCollector);
   if (e->stage == -1 || e->stage == -2) {
-    if (b != 0 && he_IsActive(e))
+    if (b != 0)
       cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x100);
     /* the port's: fixes the original's free with the collector on the job (0x54b984), where stage 4 did not move
        him out: a cancel, or the victim's building gone or without an owner (the end posted at 0x54b909). He stayed
@@ -4117,11 +4123,6 @@ void he_RunProtection(AIJOB *e) {
     he_ErrandFreeCrew(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
-  if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
-    return;
-  e->exSlot = -1;
   if (c == 0 || b == 0 || b->owner == 0xffff) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
@@ -4196,8 +4197,7 @@ void he_RunProtection(AIJOB *e) {
       e->exSlot = cm_SendExSetHE(4, e);
       txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 1, b->owner, b,
                  e->protectionAmount);
-      he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0,
-                  0x5f3, "_NACHRICHTEN_HS_84");
+      he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_84");
       return;
     }
     if (e->protectionAnswer == 0) {
@@ -4206,8 +4206,7 @@ void he_RunProtection(AIJOB *e) {
       e->stage = 4;
       e->exSlot = cm_SendExSetHE(4, e);
       txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 2, b->owner, b);
-      he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0,
-                  0x5f3, "_NACHRICHTEN_HS_85");
+      he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_85");
       return;
     }
     e->end = ai_Time_rec;
@@ -4215,16 +4214,13 @@ void he_RunProtection(AIJOB *e) {
     e->stage = 4;
     e->exSlot = cm_SendExSetHE(4, e);
     txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 3, b->owner, b);
-    he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3,
-                "_NACHRICHTEN_HS_85");
+    he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3, "_NACHRICHTEN_HS_85");
     return;
   case 4:
     if (e->protectionAnswer == 1) {
       txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 4, b);
-      he_ShowNews(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0,
-                  0x5f3, (char *)0);
-      he_ShowNews(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId, text, 0,
-                  0x5f3, (char *)0);
+      he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5f3, (char *)0);
+      he_Notice(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId, text, 0, 0x5f3, (char *)0);
     }
     he_ErrandMoveOut(e, c);
     cm_SendChrStop(c->netId);

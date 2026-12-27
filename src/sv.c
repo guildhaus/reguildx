@@ -1761,16 +1761,12 @@ static void sv_StopModelScript(AICHAR *ch) {
    stamped the end into the job first, also when the interface moves him); without
    an old job a running "Pause" / "pause" script of the model is stopped. Then he joins g (sv_AddGroupMember)
    and the new job kind (field 0x180) is sent and the job set when it changed */
-/* how the job kind (AICHAR.jobKind) of a move goes: the original's field value, or the port's ways */
-enum { SV_KIND_SEND, SV_KIND_HERE, SV_KIND_SET };
+/* how the job kind (AICHAR.jobKind) of a move goes: the original's field value, or a player command's in place */
+enum { SV_KIND_SEND, SV_KIND_SET };
 
 static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, AIJOB *g, int kindWay);
 
 void sv_MoveToGroup(AIBLD *o, AIOBJ *it, int c, AIJOB *g) { sv_MoveMember(o, it, c, g, SV_KIND_SEND); }
-
-/* the port's: sv_MoveToGroup with the job kind written in place, for a move every machine makes at one message
-   point (he_errand.c) */
-void sv_JoinGroupWithKind(int c, AIJOB *g) { sv_MoveMember(0, 0, c, g, SV_KIND_HERE); }
 
 /* the port's: the move of a player command (pcmd.h pcmd_JobMove), which every machine applies at its arrival: the job
    kind written in place, a leave's 0 also where the character has no job */

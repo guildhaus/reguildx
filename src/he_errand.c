@@ -5,7 +5,6 @@
 #include "he.h"
 #include "sv.h" /* sv_MoveToGroup */
 #include "f3gm.h" /* GAME_SOLO */
-#include "aishared.h"
 #include "he_errand.h"
 
 static int he_ErrandFreeAll;
@@ -49,12 +48,14 @@ static int he_IsErrandKind(int kind) {
   case HE_TASCHENDIEB:
   case HE_BETRIEBS_PRUEFUNG:
   /* the crews whose job the crime masters read too: the watches, the raids, the ambushes and the patrols of the
-     surroundings; and the robbers' camp's robbery, whose gang its workers are, as the raid's are the town guard's */
+     surroundings; and the robbers' camp's robbery and protection money, whose gang and collector its workers are, as
+     the raid's are the town guard's */
   case HE_STREIFE:
   case HE_RAZZIA:
   case HE_UEBERFALL:
   case HE_UMLAND_PATROL:
   case HE_RAUBZUG:
+  case HE_SCHUTZGELD:
     return 1;
   }
   return 0;
@@ -62,22 +63,8 @@ static int he_IsErrandKind(int kind) {
 
 int he_IsSharedErrand(int kind) { return he_IsErrandKind(kind) && he_KindShared(kind); }
 
-/* a copy every machine holds: a network game's shared event's (cm.c cm_MakeLongMessageEvent) */
-static int he_HasCopies(const AIJOB *e) { return !GAME_SOLO() && (e->opts & (HE_OPT_ACTIVE | HE_OPT_PASSIVE)) != 0; }
-
-/* the crime masters' event whose crew joins every copy (he_CrewJoins): the protection money */
-static int he_IsCrewEvent(const AIJOB *e) { return e->kind == HE_SCHUTZGELD && he_HasCopies(e); }
-
-/* a copy of the protection money of a business whose masters run on every machine: its members and their job are
-   alike everywhere. A crime master's event names its business as the message's fromId (ai.c ai_CalcMeisterRaeuber) */
-static int he_ErrandJobsShared(const AIJOB *e) {
-  return he_IsCrewEvent(e) && ai_BuildingMastersShared(gm_FindBuildingById(e->from));
-}
-
-/* the members on a record that is freed: a member's job points to his machine's copy or record, which every machine
-   frees at the same point. A record keeps members its handler did not move out (he_ErrandMoveOut moves them out by
-   message, on the active copy alone, once their business is gone): a dangling job, which another machine's copy
-   could not follow. A shared errand, one record in another slot on each machine, drops them too in a network game */
+/* the members on a record that is freed: a member's job points to its record, one in another slot on each machine,
+   which a network game drops at the same point */
 static void he_ErrandDropWorkers(AIJOB *e) {
   AICHAR *c;
 
@@ -87,44 +74,21 @@ static void he_ErrandDropWorkers(AIJOB *e) {
 }
 
 void he_ErrandLeaveAtFree(AIJOB *e, AICHAR *c) {
-  if (he_ErrandJobsShared(e) || he_IsSharedErrand(e->kind)) {
+  if (he_IsSharedErrand(e->kind)) {
     c->job = 0;
     c->jobKind = 0;
-  } else if (he_HasCopies(e) && !he_IsActive(e))
-    c->job = 0;
-  else
+  } else
     sv_MoveToGroup(0, 0, c->id, 0);
 }
 
 void he_GroupEmptied(AIJOB *e) {
-  if (he_IsSharedErrand(e->kind)) {
+  if (he_IsSharedErrand(e->kind))
     he_ErrandEndDue(e);
-    return;
-  }
-  /* the original's post of the end, whose members were its machine's alone. Where they are alike on every copy, every
-     machine empties the group at one point (a shared region, a death's or a leave's message): the region ends every
-     copy in place as the post would, a message's point posts once, from the active copy */
-  if (!he_ErrandJobsShared(e))
-    cm_SendExSetHE(HE_STAGE_ENDED, e);
-  else if (ai_InShared())
-    e->stage = HE_STAGE_ENDED;
-  else if (he_IsActive(e))
+  else
     cm_SendExSetHE(HE_STAGE_ENDED, e);
 }
 
-void he_ErrandJoin(AIJOB *e, AICHAR *c) {
-  if (!he_ErrandJobsShared(e))
-    sv_MoveToGroup(0, 0, c->id, e);
-}
-
-/* the collector the protection money's message names, as its handler puts him on the job, joined on every copy at
-   its creation with the job kind its handler's field value would send */
-static void he_CrewJoins(AIJOB *e) {
-  AICHAR *c;
-
-  if ((c = gm_FindChar(e->protectionCollector)) != 0)
-    sv_JoinGroupWithKind(c->id, e);
-}
+void he_ErrandJoin(AIJOB *e, AICHAR *c) { sv_MoveToGroup(0, 0, c->id, e); }
 
 void he_ErrandFreeCrew(AIJOB *e) {
   AICHAR *c;
@@ -136,10 +100,8 @@ void he_ErrandFreeCrew(AIJOB *e) {
 }
 
 void he_ErrandMoveOut(AIJOB *e, AICHAR *c) {
-  if (he_ErrandJobsShared(e))
-    cm_SendCharClear(c->netId, 0, 0);
-  else
-    sv_MoveToGroup(0, 0, c->id, 0);
+  (void)e;
+  sv_MoveToGroup(0, 0, c->id, 0);
 }
 
 void he_ErrandFreeMember(AIJOB *e, AICHAR *c) {
@@ -149,14 +111,9 @@ void he_ErrandFreeMember(AIJOB *e, AICHAR *c) {
     he_FreeEvent(e);
 }
 
-void he_ErrandBegin(AIJOB *e) {
-  if (he_ErrandJobsShared(e))
-    he_CrewJoins(e);
-}
-
 void he_ErrandAtFree(AIJOB *e) {
   /* single player keeps the original's job on a freed shared errand */
-  if (!he_ErrandFreeAll && (he_ErrandJobsShared(e) || (he_IsSharedErrand(e->kind) && !GAME_SOLO())))
+  if (!he_ErrandFreeAll && he_IsSharedErrand(e->kind) && !GAME_SOLO())
     he_ErrandDropWorkers(e);
 }
 
