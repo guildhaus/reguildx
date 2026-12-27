@@ -7639,6 +7639,7 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   sv_FrameMask = mask;
   inSync = sv_InFrameSync;
   sv_InFrameSync = 1;
+  netrec_AwaitTick();
   sv_PumpMessages(); /* the port's: the frame's due ticks and their simulation steps run here first (tb_Run) */
   sv_InFrameSync = inSync;
   frame = netrec_Frame();

@@ -38,6 +38,8 @@ void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
     return;
   tb_Busy = 1;
   InterlockedIncrement(&tb_Pending);
+  if (tb_TickEvent != 0)
+    SetEvent(tb_TickEvent);
   if (tb_OneShot)
     tb_Timer = timeSetEvent(tb_Delay, tb_Caps.wPeriodMin + 5, tb_TimerProc, 0,
                             TIME_ONESHOT);
@@ -92,6 +94,8 @@ int tb_Init(UINT delay, int oneshot) {
     return 0;
   tb_Delay = delay;
   tb_OneShot = oneshot;
+  if (tb_TickEvent == 0)
+    tb_TickEvent = CreateEventA(NULL, FALSE, FALSE, NULL);
   if (oneshot)
     tb_Timer = timeSetEvent(delay, tb_Caps.wPeriodMin + 5, tb_TimerProc, 0,
                             TIME_ONESHOT);
@@ -179,5 +183,6 @@ TIMECAPS tb_Caps;     /* 0xfe7a80 */
 UINT tb_Delay;        /* 0xfe7a88 */
 TBFUNC tb_Functions[32];  /* 0xfe7aa0 */
 volatile LONG tb_Pending = 0; /* the port's: the ticks counted for it since it last took them */
+HANDLE tb_TickEvent = 0;
 unsigned tb_SimOwed = 0;
 unsigned tb_GameTicks = 0;

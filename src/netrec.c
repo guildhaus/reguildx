@@ -46,7 +46,9 @@ static void nr_ProfNote(void); /* the port's fast replay's profile */
 
 /* ---- the port's LOCKSTEP (netrec.h): the server's turns are a budget of ticks ---------------------------------- */
 
-#define NR_WAIT_MS 10 /* the wait for the socket between two receives, so that the window's events are pumped too */
+/* a paced frame's longest wait (for the socket, nr_Wait; for the timer's tick, netrec_AwaitTick), so that the window's
+   events are pumped too */
+#define NR_WAIT_MS 10
 /* paced: a round trip of a turn's acknowledgement up to this long costs the clock nothing, the ticks that came
    while the game waited for the next turn are taken after it */
 #define NR_CATCHUP_MS 250
@@ -1139,6 +1141,19 @@ void netrec_Sent(const void *msg) {
     nr_SlotDiffs++;
     nr_SendDiff("takes another slot", m, nth, r);
   }
+}
+
+void netrec_AwaitTick(void) {
+  Uint64 end, now;
+
+  if (!nr_Clocked || nr_Mode == NR_REPLAY || !nr_Paced || !nr_Budgeted || nr_FrameSleep > 0 || netrec_Waiting() ||
+      nr_Carry > 0 || tb_TickEvent == 0)
+    return;
+  end = SDL_GetTicks() + NR_WAIT_MS;
+  /* the event may stand from a tick the last frame took already: the count decides */
+  while (tb_Pending == 0 && (now = SDL_GetTicks()) < end)
+    if (MsgWaitForMultipleObjects(1, &tb_TickEvent, FALSE, (DWORD)(end - now), QS_ALLINPUT) != WAIT_OBJECT_0)
+      break;
 }
 
 void netrec_Pump(void) {

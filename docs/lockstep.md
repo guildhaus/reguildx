@@ -176,7 +176,10 @@ for a turn not yet received, the first one too: ticks taken after such a wait wo
 it would wait at every turn from then on. Unpaced, a frame takes one tick, so every machine runs the same frames per
 minute. The first sync that finds the budget used up queues the TURN_DONE, one per turn. When the next turn is received
 already (the lookahead), the same frame runs it (sv.c `sv_RunFrame` polls while the budget is used up). Otherwise,
-paced, a frame waits at most `NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message.
+paced, a frame waits at most `NR_WAIT_MS` and is drawn anyway; unpaced, it waits for a message. A paced frame whose
+budget has ticks left but finds none counted waits for the timer's next tick or the window's input, `NR_WAIT_MS` at
+most (`netrec_AwaitTick`): with turns in hand nothing else holds it, and a window whose present does not wait for the
+display (minimised) would run thousands of frames a second.
 
 **A frame across turns.** With a lookahead the frame goes on into the turn it ran (netrec.c `netrec_NextTurn`): it
 takes that turn's ticks, the timer's up to `TB_FRAME_TICKS` in all (unpaced: those its one tick or its JITTER pattern

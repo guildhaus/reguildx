@@ -92,6 +92,12 @@ void netrec_Sent(const void *msg);
    game, the timer only counts them: tb.c), TB_FRAME_TICKS at most, and runs their simulation steps with those a
    poll owes (tb_Run) */
 void netrec_Pump(void);
+/* sv_RunFrame, before its sync: paced, while the turns' budget has ticks left but the timer has counted none, the
+   frame waits for its next tick or the window's input, NR_WAIT_MS at most. With turns in hand nothing else holds a
+   frame (netrec_Waiting is 0), and a window whose present does not wait for the display (a minimised one; netsim's)
+   would draw the same clock thousands of times a second, a core busy. The wait only moves the wall time at which
+   the frame takes the timer's ticks, as a frame rate does; unpaced, in a replay and under FRAMESLEEP none */
+void netrec_AwaitTick(void);
 /* The port's LOCKSTEP (docs/lockstep.md), every game's clock (single player's on its in-process session): the
    time base runs on the game's thread from the connection on, as in a record, and inside the server's turns (from
    netrec_EnterTurns, the town loaded, on) the game's time is a budget of ticks: each minute's ticks (as many as the
