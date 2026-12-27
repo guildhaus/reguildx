@@ -5641,6 +5641,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
      into ls_stPathSave.netDir; the port's server is linked in (srv.h) */
   main_TextureDivider =
       GetPrivateProfileIntA("Gfx", "TextureDivider", 0, ai_OptionsFileArray);
+  d3_Interpolate = GetPrivateProfileIntA("Gfx", "Interpolate", 1, ai_OptionsFileArray) != 0; /* the port's */
   snd_MusicEnabled = GetPrivateProfileIntA("Sound", "msx", 0, ai_OptionsFileArray);
   main_AmbientSoundOn =
       GetPrivateProfileIntA("Sound", "ambient", 0, ai_OptionsFileArray);

@@ -1,28 +1,78 @@
-//! The netsim's check of how smoothly a game draws its walkers (tools/netsim.zig): a game started with DRAWLOG=<n>
-//! writes drawlog-<pid>.log (include/netrec.h), a line per frame that draws the town:
-//! `<wall ms> <steps> <alpha>` and, per walker, ` <name>#<birth> <tick x y z> <drawn x y z>`.
+//! The netsim's check of how smoothly a game draws its moving objects (tools/netsim.zig): a game started with
+//! DRAWLOG=<n> writes drawlog-<pid>.log (include/netrec.h), a line per frame that draws the town:
+//! `<wall ms> <steps> <alpha> <render us>` and, per object, ` <kind>:<name>#<birth> <tick x y z> <drawn x y z>`,
+//! kind w a walker's body, c its cart, a an animal.
 //!
-//! A walker moves at a frame when its tick position at the frame's step differs from the one at the step before,
+//! An object moves at a frame when its tick place at the frame's step differs from the one at the step before,
 //! known when a frame of that step logged it (a frame that ran more than one step since the last has none, and is
-//! not judged). Over the frames in which a walker moves, after a frame that logged it too:
-//! - the share in which its drawn position changes;
-//! - that the drawn position never goes back along the direction of travel (the step's tick move);
-//! - that it lies on the segment from the step before's tick position to the step's;
-//! - the coefficient of variation of the drawn step lengths (zeros included), per walker.
-//! A jump (a step's move longer than `snap_distance`, or a tick position that changes without a step: a body
-//! placed by a message) is no movement: its frame must draw the tick position exactly.
+//! not judged). Over the frames in which an object moves, after a frame that logged it too, per kind:
+//! - the share in which its drawn place changes;
+//! - that the drawn place never goes back along its way: within a step, its share of the step's tick move never
+//!   falls (from one step to the next the way goes on, also where it turns);
+//! - that it lies on the segment from the step before's tick place to the step's;
+//! - the coefficient of variation of the drawn progress per frame (zeros included), per object: the progress is the
+//!   step plus the drawn place's share of the step's tick move, so even drawing gives 0 whatever the object's speed,
+//!   drawing at the ticks about 1.
+//! A jump (a step's move along the ground longer than `snap_distance`, or a tick place that changes without a step: a
+//! body placed by a message) is no movement: its frame must draw the tick place exactly. A line the game did not end
+//! (its log cut off at the end of the run) is left out.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-/// a step's move longer than this is a jump (a walk's step is a few units)
-pub const snap_distance: f32 = 30;
+/// a step's move along the ground (x, z) longer than this is a jump, drawn at once: src/zig/drawblend.zig max_move
+pub const snap_distance: f32 = 16;
 /// the log's coordinates have three decimals
 const eps: f32 = 0.01;
-/// a walker's coefficient of variation counts from this many moving frames
+/// an object's coefficient of variation counts from this many moving frames
 const cv_min_frames = 20;
 
 const Vec = [3]f32;
+
+pub const Kind = enum(u2) {
+    walker,
+    cart,
+    animal,
+
+    fn of(key: []const u8) Kind {
+        if (key.len < 2 or key[1] != ':') return .walker;
+        return switch (key[0]) {
+            'c' => .cart,
+            'a' => .animal,
+            else => .walker,
+        };
+    }
+
+    fn plural(k: Kind) []const u8 {
+        return switch (k) {
+            .walker => "walkers",
+            .cart => "carts",
+            .animal => "animals",
+        };
+    }
+};
+
+pub const KindReport = struct {
+    objects: usize = 0,
+    moving: usize = 0,
+    changed: usize = 0,
+    backwards: usize = 0,
+    off_segment: usize = 0,
+    jumps: usize = 0,
+    jump_misses: usize = 0,
+    /// the longest step's tick move drawn as a movement, and the shortest jump
+    longest_move: f32 = 0,
+    shortest_jump: f32 = 0,
+    /// the objects' coefficients of variation: their count, mean (weighted by moving frames), least and most
+    cv_objects: usize = 0,
+    cv_mean: f64 = 0,
+    cv_min: f64 = 0,
+    cv_max: f64 = 0,
+
+    fn failed(r: KindReport) bool {
+        return r.backwards > 0 or r.off_segment > 0 or r.jump_misses > 0;
+    }
+};
 
 pub const Report = struct {
     frames: usize = 0,
@@ -32,31 +82,27 @@ pub const Report = struct {
     no_step: usize = 0,
     one_step: usize = 0,
     more_steps: usize = 0,
-    walkers: usize = 0,
-    moving: usize = 0,
-    changed: usize = 0,
-    backwards: usize = 0,
-    off_segment: usize = 0,
-    jumps: usize = 0,
-    jump_misses: usize = 0,
-    /// the walkers' coefficients of variation: their count, mean (weighted by moving frames), least and most
-    cv_walkers: usize = 0,
-    cv_mean: f64 = 0,
-    cv_min: f64 = 0,
-    cv_max: f64 = 0,
+    /// the 3D drawing's wall time per frame, µs
+    render_us_mean: f64 = 0,
+    kinds: [3]KindReport = @splat(.{}),
 
     pub fn failed(r: Report) bool {
-        return r.backwards > 0 or r.off_segment > 0 or r.jump_misses > 0;
+        for (r.kinds) |k| if (k.failed()) return true;
+        return false;
     }
 };
 
-const Walker = struct {
+const Object = struct {
+    kind: Kind,
     serial: u32,
     tick: Vec,
-    /// the tick position at the step before `serial`, null when no frame logged it
+    /// the tick place at the step before `serial`, null when no frame logged it
     before: ?Vec,
     drawn: Vec,
     frame: usize,
+    /// the drawn place's share of the step's tick move at the last judged frame, and that frame's step: the progress
+    share: f32 = 0,
+    share_serial: ?u32 = null,
     n: usize = 0,
     sum: f64 = 0,
     sum_sq: f64 = 0,
@@ -74,11 +120,21 @@ fn len(a: Vec) f32 {
     return @sqrt(dot(a, a));
 }
 
+fn ground(a: Vec) f32 {
+    return @sqrt(a[0] * a[0] + a[2] * a[2]);
+}
+
+/// the share of the way from a to b nearest to p, 0 .. 1
+fn segmentShare(p: Vec, a: Vec, b: Vec) f32 {
+    const ab = sub(b, a);
+    const l2 = dot(ab, ab);
+    return if (l2 == 0) 0 else std.math.clamp(dot(sub(p, a), ab) / l2, 0, 1);
+}
+
 /// the distance of p from the segment a..b
 fn segmentDistance(p: Vec, a: Vec, b: Vec) f32 {
     const ab = sub(b, a);
-    const l2 = dot(ab, ab);
-    const t = if (l2 == 0) 0 else std.math.clamp(dot(sub(p, a), ab) / l2, 0, 1);
+    const t = segmentShare(p, a, b);
     return len(sub(p, .{ a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t }));
 }
 
@@ -90,17 +146,21 @@ fn parseVec(it: *std.mem.TokenIterator(u8, .scalar)) ?Vec {
 
 pub fn analyze(gpa: Allocator, text: []const u8) !Report {
     var r: Report = .{};
-    var walkers: std.StringHashMapUnmanaged(Walker) = .empty;
-    defer walkers.deinit(gpa);
+    var objects: std.StringHashMapUnmanaged(Object) = .empty;
+    defer objects.deinit(gpa);
     var first_ms: ?u64 = null;
     var last_serial: ?u32 = null;
-    var lines = std.mem.splitScalar(u8, text, '\n');
+    var render_sum: f64 = 0;
+    const ended = if (std.mem.lastIndexOfScalar(u8, text, '\n')) |i| text[0 .. i + 1] else "";
+    var lines = std.mem.splitScalar(u8, ended, '\n');
     while (lines.next()) |raw| {
         var it = std.mem.tokenizeScalar(u8, std.mem.trimEnd(u8, raw, "\r"), ' ');
         const ms = std.fmt.parseInt(u64, it.next() orelse continue, 10) catch continue;
         const serial = std.fmt.parseInt(u32, it.next() orelse continue, 10) catch continue;
         _ = it.next() orelse continue;
+        const render_us = std.fmt.parseInt(u32, it.next() orelse continue, 10) catch continue;
         r.frames += 1;
+        render_sum += @floatFromInt(render_us);
         const frame = r.frames;
         if (first_ms == null) first_ms = ms;
         r.span_ms = ms - first_ms.?;
@@ -111,21 +171,35 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
         while (it.next()) |key| {
             const tick = parseVec(&it) orelse break;
             const drawn = parseVec(&it) orelse break;
-            const e = try walkers.getOrPut(gpa, key);
+            const kind = Kind.of(key);
+            const k = &r.kinds[@backingInt(kind)];
+            const e = try objects.getOrPut(gpa, key);
             if (!e.found_existing) {
-                r.walkers += 1;
-                e.value_ptr.* = .{ .serial = serial, .tick = tick, .before = null, .drawn = drawn, .frame = frame };
+                k.objects += 1;
+                e.value_ptr.* = .{
+                    .kind = kind,
+                    .serial = serial,
+                    .tick = tick,
+                    .before = null,
+                    .drawn = drawn,
+                    .frame = frame,
+                };
                 continue;
             }
             const w = e.value_ptr;
             const follows = w.frame + 1 == frame;
             var jumped = false;
+            var jump_len: f32 = 0;
             if (serial != w.serial) {
                 w.before = if (serial == w.serial + 1) w.tick else null;
                 w.serial = serial;
                 w.tick = tick;
-                if (w.before) |b| jumped = len(sub(tick, b)) > snap_distance;
+                if (w.before) |b| {
+                    jump_len = ground(sub(tick, b));
+                    jumped = jump_len > snap_distance;
+                }
             } else if (len(sub(tick, w.tick)) > eps) {
+                jump_len = len(sub(tick, w.tick));
                 w.tick = tick;
                 jumped = true;
             }
@@ -134,42 +208,54 @@ pub fn analyze(gpa: Allocator, text: []const u8) !Report {
                 w.frame = frame;
             }
             if (jumped) {
-                // the frames of this step after the jump stand at its tick position
+                // the frames of this step after the jump stand at its tick place
                 w.before = tick;
-                r.jumps += 1;
-                if (len(sub(drawn, tick)) > eps) r.jump_misses += 1;
+                k.jumps += 1;
+                if (k.jumps == 1 or jump_len < k.shortest_jump) k.shortest_jump = jump_len;
+                if (len(sub(drawn, tick)) > eps) k.jump_misses += 1;
                 continue;
             }
             const b = w.before orelse continue;
             const travel = sub(tick, b);
             const travel_len = len(travel);
             if (travel_len <= eps or !follows) continue;
-            r.moving += 1;
-            const step = sub(drawn, w.drawn);
-            const step_len = len(step);
-            if (step_len > eps) r.changed += 1;
-            if (dot(step, travel) / travel_len < -eps) r.backwards += 1;
-            if (segmentDistance(drawn, b, tick) > eps) r.off_segment += 1;
-            w.n += 1;
-            w.sum += step_len;
-            w.sum_sq += @as(f64, step_len) * step_len;
+            k.moving += 1;
+            k.longest_move = @max(k.longest_move, travel_len);
+            const step_len = len(sub(drawn, w.drawn));
+            if (step_len > eps) k.changed += 1;
+            const share = segmentShare(drawn, b, tick);
+            if (w.share_serial == serial and (share - w.share) * travel_len < -eps) k.backwards += 1;
+            if (segmentDistance(drawn, b, tick) > eps) k.off_segment += 1;
+            if (w.share_serial) |last| if (serial - last <= 1) {
+                const progress: f64 = @as(f64, @floatFromInt(serial - last)) + share - w.share;
+                w.n += 1;
+                w.sum += progress;
+                w.sum_sq += progress * progress;
+            };
+            w.share = share;
+            w.share_serial = serial;
         }
     }
-    var weighted: f64 = 0;
-    var weights: f64 = 0;
-    var vit = walkers.valueIterator();
+    if (r.frames > 0) r.render_us_mean = render_sum / @as(f64, @floatFromInt(r.frames));
+    var weighted: [3]f64 = @splat(0);
+    var weights: [3]f64 = @splat(0);
+    var vit = objects.valueIterator();
     while (vit.next()) |w| {
         if (w.n < cv_min_frames or w.sum == 0) continue;
+        const i = @backingInt(w.kind);
+        const k = &r.kinds[i];
         const n: f64 = @floatFromInt(w.n);
         const mean = w.sum / n;
         const cv = @sqrt(@max(0, w.sum_sq / n - mean * mean)) / mean;
-        if (r.cv_walkers == 0 or cv < r.cv_min) r.cv_min = cv;
-        if (r.cv_walkers == 0 or cv > r.cv_max) r.cv_max = cv;
-        r.cv_walkers += 1;
-        weighted += cv * n;
-        weights += n;
+        if (k.cv_objects == 0 or cv < k.cv_min) k.cv_min = cv;
+        if (k.cv_objects == 0 or cv > k.cv_max) k.cv_max = cv;
+        k.cv_objects += 1;
+        weighted[i] += cv * n;
+        weights[i] += n;
     }
-    if (weights > 0) r.cv_mean = weighted / weights;
+    for (&r.kinds, 0..) |*k, i| if (weights[i] > 0) {
+        k.cv_mean = weighted[i] / weights[i];
+    };
     return r;
 }
 
@@ -177,55 +263,72 @@ fn percent(part: usize, whole: usize) f64 {
     return if (whole == 0) 0 else @as(f64, @floatFromInt(part)) * 100 / @as(f64, @floatFromInt(whole));
 }
 
-pub fn write(out: *std.Io.Writer, r: Report) !void {
+/// the report's lines, each after `prefix`
+pub fn write(out: *std.Io.Writer, prefix: []const u8, r: Report) !void {
     const secs = @as(f64, @floatFromInt(r.span_ms)) / 1000;
-    try out.print("{d} frames drawn ({d:.1} a second; after the frame before: no step {d:.1}%, one {d:.1}%, more " ++
-        "{d:.1}%), {d} walkers; moving frames {d}, drawn position changed in {d:.1}%, backwards {d}, off the " ++
-        "segment {d}; step lengths' variation {d:.2} (least {d:.2}, most {d:.2}, {d} walkers); jumps {d}, not " ++
-        "drawn at the tick {d}", .{
-        r.frames,                             if (secs > 0) @as(f64, @floatFromInt(r.frames)) / secs else 0,
-        percent(r.no_step, r.frames -| 1),    percent(r.one_step, r.frames -| 1),
-        percent(r.more_steps, r.frames -| 1), r.walkers,
-        r.moving,                             percent(r.changed, r.moving),
-        r.backwards,                          r.off_segment,
-        r.cv_mean,                            r.cv_min,
-        r.cv_max,                             r.cv_walkers,
-        r.jumps,                              r.jump_misses,
+    try out.print("{s}{d} frames drawn ({d:.1} a second; after the frame before: no step {d:.1}%, one {d:.1}%, " ++
+        "more {d:.1}%), the 3D drawing {d:.0} us a frame\n", .{
+        prefix,
+        r.frames,
+        if (secs > 0) @as(f64, @floatFromInt(r.frames)) / secs else 0,
+        percent(r.no_step, r.frames -| 1),
+        percent(r.one_step, r.frames -| 1),
+        percent(r.more_steps, r.frames -| 1),
+        r.render_us_mean,
     });
+    for (r.kinds, 0..) |k, i| {
+        try out.print("{s}{d} {s}: moving frames {d}, drawn place changed in {d:.1}%, backwards {d}, off the " ++
+            "segment {d}; drawn progress' variation {d:.2} (least {d:.2}, most {d:.2}, {d} {s}); longest move " ++
+            "{d:.2}; jumps {d} (shortest {d:.1}), not drawn at the tick {d}\n", .{
+            prefix,                                           k.objects,
+            @as(Kind, @fromBackingInt(@intCast(i))).plural(), k.moving,
+            percent(k.changed, k.moving),                     k.backwards,
+            k.off_segment,                                    k.cv_mean,
+            k.cv_min,                                         k.cv_max,
+            k.cv_objects,                                     @as(Kind, @fromBackingInt(@intCast(i))).plural(),
+            k.longest_move,                                   k.jumps,
+            k.shortest_jump,                                  k.jump_misses,
+        });
+    }
 }
 
 test "a walker drawn at its tick: half of the frames at twice the step rate change" {
     // two frames per step, the walker one unit a step along x
-    var buf: [4096]u8 = undefined;
+    var buf: [8192]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buf);
     for (0..100) |f| {
         const s = f / 2;
         const x: f32 = @floatFromInt(s);
-        try w.print("{d} {d} 1 sp_1#1 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7, s, x, x });
+        try w.print("{d} {d} 1 900 w:sp_1#1 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7, s, x, x });
     }
     const r = try analyze(std.testing.allocator, w.buffered());
+    const k = r.kinds[@backingInt(Kind.walker)];
     try std.testing.expectEqual(@as(usize, 100), r.frames);
-    try std.testing.expectEqual(@as(usize, 1), r.walkers);
-    try std.testing.expectEqual(@as(usize, 98), r.moving);
-    try std.testing.expectEqual(@as(usize, 49), r.changed);
+    try std.testing.expectEqual(@as(usize, 1), k.objects);
+    try std.testing.expectEqual(@as(usize, 98), k.moving);
+    try std.testing.expectEqual(@as(usize, 49), k.changed);
     try std.testing.expect(!r.failed());
-    try std.testing.expectApproxEqAbs(@as(f64, 1), r.cv_mean, 0.05);
+    try std.testing.expectApproxEqAbs(@as(f64, 1), k.cv_mean, 0.05);
+    try std.testing.expectApproxEqAbs(@as(f64, 900), r.render_us_mean, 1e-9);
 }
 
-test "a drawn position behind the segment, backwards and a missed jump are found" {
+test "a drawn place behind the segment, backwards and a missed jump are found, by kind" {
     const text =
-        \\0 1 1 a#1 0 0 0 0 0 0
-        \\7 2 1 a#1 1 0 0 1 0 0
-        \\14 3 1 a#1 2 0 0 0.5 0 0
-        \\21 4 1 a#1 100 0 0 50 0 0
+        \\0 1 1 0 c:a#1 0 0 0 0 0 0
+        \\7 2 0.5 0 c:a#1 1 0 0 0.6 0 0
+        \\14 2 0.7 0 c:a#1 1 0 0 0.4 0 0
+        \\21 3 1 0 c:a#1 2 0 0 0.5 0 0
+        \\28 4 1 0 c:a#1 100 0 0 50 0 0
         \\
-    ;
+    ++ "35 5 1 0 c:a#1 100 0 0 1"; // cut off at the end of the run
     const r = try analyze(std.testing.allocator, text);
-    try std.testing.expectEqual(@as(usize, 2), r.moving);
-    try std.testing.expectEqual(@as(usize, 1), r.backwards);
-    try std.testing.expectEqual(@as(usize, 1), r.off_segment);
-    try std.testing.expectEqual(@as(usize, 1), r.jumps);
-    try std.testing.expectEqual(@as(usize, 1), r.jump_misses);
+    const k = r.kinds[@backingInt(Kind.cart)];
+    try std.testing.expectEqual(@as(usize, 3), k.moving);
+    try std.testing.expectEqual(@as(usize, 1), k.backwards);
+    try std.testing.expectEqual(@as(usize, 1), k.off_segment);
+    try std.testing.expectEqual(@as(usize, 1), k.jumps);
+    try std.testing.expectEqual(@as(usize, 1), k.jump_misses);
+    try std.testing.expectEqual(@as(usize, 0), r.kinds[@backingInt(Kind.walker)].objects);
     try std.testing.expect(r.failed());
 }
 
@@ -236,10 +339,28 @@ test "interpolated drawing changes every frame, evenly" {
         const s = f / 2;
         const x: f32 = @floatFromInt(s);
         const drawn = x - 0.5 + 0.5 * @as(f32, @floatFromInt(f % 2));
-        try w.print("{d} {d} 0.5 b#2 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7, s, x, @max(0, drawn) });
+        try w.print("{d} {d} 0.5 0 a:b#2 {d:.3} 0 0 {d:.3} 0 0\n", .{ f * 7, s, x, @max(0, drawn) });
     }
     const r = try analyze(std.testing.allocator, w.buffered());
-    try std.testing.expectEqual(r.moving, r.changed);
+    const k = r.kinds[@backingInt(Kind.animal)];
+    try std.testing.expectEqual(k.moving, k.changed);
     try std.testing.expect(!r.failed());
-    try std.testing.expect(r.cv_mean < 0.05);
+    try std.testing.expect(k.cv_mean < 0.05);
+    try std.testing.expectApproxEqAbs(@as(f32, 1), k.longest_move, 1e-6);
+}
+
+test "a drawn place that turns with its way at a step is no step back" {
+    // one tick behind: the place goes on along x, then turns back along x at step 3
+    const text =
+        \\0 1 1 0 w:t#1 0 0 0 0 0 0
+        \\7 2 0.5 0 w:t#1 2 0 0 1 0 0
+        \\14 2 0.9 0 w:t#1 2 0 0 1.8 0 0
+        \\21 3 0.3 0 w:t#1 0 0 0 1.4 0 0
+        \\28 3 0.8 0 w:t#1 0 0 0 0.4 0 0
+        \\
+    ;
+    const r = try analyze(std.testing.allocator, text);
+    const k = r.kinds[@backingInt(Kind.walker)];
+    try std.testing.expectEqual(@as(usize, 4), k.moving);
+    try std.testing.expect(!r.failed());
 }

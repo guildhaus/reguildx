@@ -22,6 +22,7 @@
 #include "vfs.h"    /* a loaded single player save's bytes */
 #include "aishared.h" /* the AI's counts, reported with the frames' */
 #include "ch.h"       /* DRAWLOG='s walkers */
+#include "d3.h"       /* DRAWLOG='s d3_RenderUs */
 #include <SDL3/SDL.h> /* the fast replay's clock and profile */
 
 #define NR_MAGIC "RGXNREC1"
@@ -1249,13 +1250,13 @@ void netrec_Pump(void) {
 
 /* ---- the port's DRAWLOG= (netrec.h) --------------------------------------------------------------------------- */
 
-#define NR_DRAWLOG_WALKER 112 /* a walker's part of a line, at most: its name, birth and six coordinates */
+#define NR_DRAWLOG_WALKER 112 /* an object's part of a line, at most: its kind, name, birth and six coordinates */
 
 int netrec_DrawLog;
 static FILE *nr_DrawFile;
 
 void netrec_DrawFrame(void) {
-  static char line[64 + NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER];
+  static char line[64 + 3 * NR_DRAWLOG_MAX * NR_DRAWLOG_WALKER]; /* walkers, carts and animals */
   char name[40];
   int n;
 
@@ -1272,7 +1273,7 @@ void netrec_DrawFrame(void) {
     setvbuf(nr_DrawFile, 0, _IOFBF, 1 << 16);
     netsum_Trace("netrec: draws its frames' walkers to %s", name);
   }
-  n = sprintf(line, "%llu %u %g", (unsigned long long)SDL_GetTicks(), tb_SimSteps, (double)tb_Alpha);
+  n = sprintf(line, "%llu %u %g %u", (unsigned long long)SDL_GetTicks(), tb_SimSteps, (double)tb_Alpha, d3_RenderUs);
   n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
   line[n++] = '\n';
   fwrite(line, 1, (size_t)n, nr_DrawFile);

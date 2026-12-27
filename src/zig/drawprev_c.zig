@@ -3,7 +3,7 @@
 
 const drawprev = @import("drawprev.zig");
 
-var hook: drawprev.Hook = .{};
+pub var hook: drawprev.Hook = .{};
 
 /// sv_SimTick: a step begins
 export fn d3draw_BeginStep() callconv(.c) void {

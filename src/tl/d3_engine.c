@@ -463,6 +463,65 @@ D3SURF *d3_SelectSurf(D3OBJECT *obj) {
    tie on their address temporaries' keys (both id & 3 == 3) and the image loads pts[8].z first (tl:0x4317cf);
    the paren moves the strength-reduced pts[i].z address temporary 0x20f -> 0x216 (c2ids --keys), below pts[8].z. */
 
+int d3_Interpolate = 1;
+
+/* the port's: cameraMatrix from a world matrix, as d3_UpdateWorldMatrix makes it */
+static void d3_CameraMatrixOf(D3OBJECT *obj, D3OBJECT *camera, D3MATRIX *world) {
+  D3MATRIX m;
+
+  if (camera && !(obj->state & D3OF_NOCAMERA)) {
+    m = *world;
+    m._41 -= camera->pos.x + camera->posOffset.x;
+    m._42 -= camera->pos.y + camera->posOffset.y;
+    m._43 -= camera->pos.z + camera->posOffset.z;
+    d3_MatMul43(&m, &camera->matrix, &obj->material->cameraMatrix);
+  } else
+    obj->material->cameraMatrix = *world;
+  obj->material->camera = camera;
+  obj->D3OF_CAMCURRENT_B |= D3OF_CAMCURRENT;
+}
+
+/* the port's: the frame's transform of a mesh (src/zig/drawblend.zig): between its last two tick states when it or a
+   parent moved in the last step, into cameraMatrix and the mesh's drawWorld; the tick's otherwise. worldMatrix, pos,
+   matrix and the surface stay the tick's, which the game reads. Returns whether cameraMatrix was made anew */
+static int d3_DrawTransform(D3OBJECT *obj, int changed) {
+  D3BLENDNODE nodes[D3_BLEND_DEPTH];
+  D3MESH *m = obj->material;
+  D3OBJECT *p;
+  unsigned int step = d3draw_Step();
+  int n = 0, moved = 0, drawn = 0;
+
+  for (p = obj; p && n < D3_BLEND_DEPTH; p = p->parent, n++) {
+    moved |= p->drawPrev.stamp == step && !p->drawPrev.snap;
+    nodes[n].prev = &p->drawPrev;
+    nodes[n].pos = &p->pos;
+    nodes[n].offset = &p->posOffset;
+    nodes[n].rot = &p->rotation;
+    nodes[n].pivot = &p->pivot;
+    nodes[n].matrix = &p->matrix;
+    nodes[n].scene = p->scene;
+    nodes[n].negated = p->type == 3;
+  }
+  if (moved && !p)
+    drawn = d3draw_Blend(nodes, n, &m->drawWorld, &m->drawPoint);
+  if (!drawn && !m->drawFrame && !changed)
+    return 0;
+  if (m->drawFrame && !drawn) /* the last drawing's blend: the tick's again */
+    obj->D3OF_CAMCURRENT_B &= ~D3OF_CAMCURRENT;
+  d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+  if (drawn)
+    d3_CameraMatrixOf(obj, d3_pCamera, &m->drawWorld);
+  m->drawFrame = drawn ? d3draw_Frames() : 0;
+  return 1;
+}
+
+void d3_DrawnPoint(D3OBJECT *obj, D3VECTOR *out) {
+  if (obj->material && obj->material->drawFrame && obj->material->drawFrame == d3draw_Frames())
+    *out = obj->material->drawPoint;
+  else
+    d3_PointToWorld(obj, &obj->pos, out);
+}
+
 char d3_DrawObjectCB(D3OBJECT *obj) {
   D3SURF *s;
   D3MESH *m;
@@ -483,8 +542,7 @@ char d3_DrawObjectCB(D3OBJECT *obj) {
     obj->bits.dirty = 0;
     if (m->frameStamp == d3_FrameCount) {
       m->flags |= 0x40;
-    } else if (dirty || obj->bits.reclip) {
-      d3_UpdateWorldMatrix(obj, d3_pCamera, 0);
+    } else if (d3_DrawTransform(obj, dirty || obj->bits.reclip)) { /* the port's: the drawn transform */
       m->flags = d3_ClipObject(obj, s, &obj->material->cameraMatrix);
       *(int *)&s->pts[8].x = 0;
       *(int *)&s->pts[8].y = 0;
@@ -1277,6 +1335,7 @@ void d3_AddObjectDrawData(D3OBJECT *obj) {
     obj->material->lightScale = 1.0f;
     obj->material->frameStamp = -1;
     obj->material->flags |= 0x40;
+    obj->material->drawFrame = 0; /* the port's */
   }
 }
 /* 0x43d0e0, unlinks obj from its siblings and parent. */
@@ -1718,6 +1777,9 @@ void d3_Render(unsigned int mask, char flag) {
   if (d3_Busy < 0)
     d3_Busy = 0;
   if (d3_EngineReady && !d3_Busy && d3_pCamera) {
+    LARGE_INTEGER t0, t1, f; /* the port's d3_RenderUs */
+
+    QueryPerformanceCounter(&t0);
     d3_Busy = 1;
     cull = D3DCULL_CCW;
     d8_Device->lpVtbl->Clear(d8_Device, 1, (D3DRECT *)&d3engine_ViewportInfo, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER,
@@ -1727,6 +1789,7 @@ void d3_Render(unsigned int mask, char flag) {
     if (d3_Terrain)
       d3fl_Prepare(d3_Terrain);
     d3e_MirObject = 0;
+    d3draw_Frame(d3_Interpolate ? tb_Alpha : 1.0f); /* the port's: the moving objects between two ticks */
     d3_LightCollect(d3_pCamera, d3d_Cfg.shadows != 0);
     if (flag)
       d3_LightUpdate();
@@ -1801,8 +1864,12 @@ void d3_Render(unsigned int mask, char flag) {
     d3_StatTexBytes = d3_TextureBytes_az7;
     d3_StatTexSwitches = d3_TexSwitches_val;
     d3_Busy--;
+    QueryPerformanceCounter(&t1);
+    QueryPerformanceFrequency(&f);
+    d3_RenderUs = (unsigned int)((t1.QuadPart - t0.QuadPart) * 1000000 / f.QuadPart);
   }
 }
+unsigned int d3_RenderUs = 0;
 char d3_ObjectsByTick = 0;
 
 /* the types d3_Animate steps besides its mask's: 3, 1 and 2 (d3_TypeInMask) */

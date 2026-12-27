@@ -272,6 +272,18 @@ write of an object's place, offset, angles or scene in a step (the setters `d3_S
 (`d3if_Show`) place it at once (`snap`), and later writes in that step take nothing. Draw-only: the simulation never
 reads them.
 
+The drawn transform (tl/d3_engine.c `d3_DrawObjectCB`, src/zig/drawblend.zig): a mesh drawn while `tb_Alpha` is
+below 1 whose chain (the mesh and its parents) holds an object the last step moved is drawn between its two tick
+states. Such an object's place and offset go alpha of the way from `drawPrev`, its angles the shorter way round; the
+world matrix is composed through the parents as `d3_MatToWorld` does, each blended or at its tick, into
+`D3MESH.drawWorld`, and `cameraMatrix` is made from it. An object is drawn at its tick when its stamp is not the last
+step's, it was placed at once (`snap`), its scene changed, or its place moved more than `max_move` (16 units) along
+the ground in the step: walkers, animals and carts go at most 4.5 units a step, the builders 6.2 (DRAWLOG); a climb
+onto a raised floor, which eases up by a quarter of the height a step, is drawn along its way. A mesh drawn so is made
+anew every frame, and once more at its tick when it stops. `worldMatrix`, `pos`, `matrix`, the level of detail and
+the surface stay the tick's. Between two drawings `cameraMatrix` is the last drawing's until the object's next write.
+`[Gfx] Interpolate=0` in game.INI draws every object at its tick.
+
 In a session game, a tick runs its step only inside the turns (`netrec_SimTicks`). Outside them (the lobby, the
 loading) the frames move bodies by their own time and the shared steps stand. The game's tick `tb_GameTicks` counts
 the turns' ticks since the game's start; the save keeps it.
@@ -998,13 +1010,16 @@ day, which ANSWER answers too, as the history's questions the setup HISTORY brin
   (FPS=<hz>) makes player k's minimised window draw HZ frames a second inside the turns, as a shown window does on a
   display of that rate, whatever ticks are due (paced only; netrec.c `netrec_AwaitTick`). DRAWLOG=<n> makes each
   game log, for every frame that draws the town, the wall ms, the simulation steps so far, the share of the way to
-  the next tick it draws (`tb_Alpha`) and the first n shown walkers' tick and drawn positions (netrec.h, ch.c
-  `ch_DrawLog`). netsim then reports per game how smoothly it draws them (tools/drawlog_check.zig): the share of a
-  moving walker's frames in which its drawn position changes and how even its drawn steps are (their coefficient of
-  variation), and it fails a drawn position that goes back along the walker's way or leaves the segment between its
-  last two tick positions, or a jump (a step longer than 30 units, a body placed by a message) not drawn at its tick
-  position at once. The frames draw the last tick's state: at 144 frames a second about half of a moving walker's
-  frames change its position.
+  the next tick it draws (`tb_Alpha`), the 3D drawing's time (`d3_RenderUs`) and the tick and drawn places of the
+  first n shown walkers, their first n carts and the first n animals (netrec.h, ch.c `ch_DrawLog`; the drawn place
+  is the one the drawing took, `d3_DrawnPoint`). netsim then reports per game and kind how smoothly it draws them
+  (tools/drawlog_check.zig): the share of a moving object's frames in which its drawn place changes and how even its
+  drawn progress is (the coefficient of variation of its step and share of the step's move, frame to frame; drawn
+  at the ticks about 1), and it fails a drawn
+  place that goes back along the object's way within a step or leaves the segment between its last two tick places,
+  or a jump (a step along the ground longer than `max_move`, a body placed by a message) not drawn at its tick place
+  at once. At 144 frames a second nearly every frame changes a moving object's place; with `Interpolate=0` about
+  half do.
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike.

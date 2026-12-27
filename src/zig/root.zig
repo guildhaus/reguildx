@@ -50,6 +50,10 @@ const drawclock_c = @import("drawclock_c.zig");
 /// (include/d3.h D3DRAWPREV).
 pub const drawprev = @import("drawprev.zig");
 const drawprev_c = @import("drawprev_c.zig");
+/// The transform a frame draws a moving object with between its last two ticks, and drawblend_c.zig its exports for
+/// the C half (include/d3.h D3BLENDNODE).
+pub const drawblend = @import("drawblend.zig");
+const drawblend_c = @import("drawblend_c.zig");
 
 comptime {
     _ = vfs_c;
@@ -62,6 +66,7 @@ comptime {
     _ = dmath_c;
     _ = drawclock_c;
     _ = drawprev_c;
+    _ = drawblend_c;
 }
 
 test {
@@ -81,4 +86,5 @@ test {
     _ = dmath_c;
     _ = drawclock_c;
     _ = drawprev_c;
+    _ = drawblend_c;
 }

@@ -1692,33 +1692,46 @@ static void ch_SortOrder(void) {
   qsort(ch_Order, ch_NOrder, sizeof(ch_Order[0]), ch_OrderCmp);
 }
 
-/* where the frame draws the body: the last tick's state */
-static void ch_DrawnPos(const CHARACTER *ch, D3VECTOR *out) {
-  out->x = ch->obj->pos.x + ch->obj->posOffset.x;
-  out->y = ch->obj->pos.y + ch->obj->posOffset.y;
-  out->z = ch->obj->pos.z + ch->obj->posOffset.z;
+/* one object's part of a DRAWLOG line: its kind (w a walker's body, c its cart, a an animal), its character's name
+   and birth, its tick's place and the place the last drawing drew it at */
+static int ch_DrawLogObject(char *buf, int size, char kind, const CHARACTER *ch, D3OBJECT *obj) {
+  D3VECTOR drawn;
+
+  d3_DrawnPoint(obj, &drawn);
+  return snprintf(buf, (size_t)size, " %c:%s#%u %.3f %.3f %.3f %.3f %.3f %.3f", kind, ch->obj->name, ch_Birth(ch),
+                  obj->pos.x + obj->posOffset.x, obj->pos.y + obj->posOffset.y, obj->pos.z + obj->posOffset.z,
+                  drawn.x, drawn.y, drawn.z);
 }
 
 int ch_DrawLog(char *buf, int size, int n) {
   /* an order of its own: ch_Order is the step's, which the neighbour searches between two steps read too */
   static int order[CH_MAX];
-  int i, k, len = 0, count = 0;
+  int i, k, len = 0, count = 0, walkers = n, carts = n, animals = n;
   const CHARACTER *ch;
-  D3VECTOR drawn;
 
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i])
       order[count++] = i;
   qsort(order, count, sizeof(order[0]), ch_OrderCmp);
-  for (k = 0; k < count && n > 0 && len < size; k++) {
+  for (k = 0; k < count && len < size; k++) {
     ch = ch_List[order[k]];
-    if (ch->obj == 0 || !ch_InTown(ch) || ch->flags.hidden || anm_Index(ch) >= 0)
+    if (ch->obj == 0 || !ch_InTown(ch) || ch->flags.hidden)
       continue;
-    ch_DrawnPos(ch, &drawn);
-    len += snprintf(buf + len, (size_t)(size - len), " %s#%u %.3f %.3f %.3f %.3f %.3f %.3f", ch->obj->name,
-                    ch_Birth(ch), ch->obj->pos.x + ch->obj->posOffset.x, ch->obj->pos.y + ch->obj->posOffset.y,
-                    ch->obj->pos.z + ch->obj->posOffset.z, drawn.x, drawn.y, drawn.z);
-    n--;
+    if (anm_Index(ch) >= 0) {
+      if (animals > 0) {
+        len += ch_DrawLogObject(buf + len, size - len, 'a', ch, ch->obj);
+        animals--;
+      }
+      continue;
+    }
+    if (walkers > 0) {
+      len += ch_DrawLogObject(buf + len, size - len, 'w', ch, ch->obj);
+      walkers--;
+    }
+    if (ch->transport && ch->transport->obj && carts > 0 && len < size) {
+      len += ch_DrawLogObject(buf + len, size - len, 'c', ch, ch->transport->obj);
+      carts--;
+    }
   }
   return len < size ? len : size - 1;
 }

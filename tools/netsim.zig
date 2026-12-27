@@ -43,11 +43,11 @@
 //! a shown window on a display of HZ does, whatever ticks are due; repeatable, paced only.
 //!
 //! DRAWLOG=<n> among the game arguments makes every game write, for each frame that draws the town, the first n of
-//! the town's walkers' tick and drawn positions (include/netrec.h). Each game's log is then checked for how smoothly
-//! it draws them (tools/drawlog_check.zig, reportDrawLogs): the frames drawn, the share of the frames in which a
-//! moving walker's drawn position changes, how even its drawn steps are, and the failures: a drawn position that goes
-//! back along the walker's way or leaves the segment between its last two tick positions, or a jump not drawn at
-//! once at its tick position.
+//! the town's walkers', their carts' and the animals' tick and drawn places (include/netrec.h). Each game's log is
+//! then checked for how smoothly it draws them, by kind (tools/drawlog_check.zig, reportDrawLogs): the frames drawn
+//! and the 3D drawing's time, the share of the frames in which a moving object's drawn place changes, how even its
+//! drawn steps are, and the failures: a drawn place that goes back along the object's way or leaves the segment
+//! between its last two tick places, or a jump not drawn at once at its tick place.
 //!
 //! --solo runs a single player game instead (DIRECTSTART, one copy on its in-process session; --players is 1): its
 //! log has none to compare with, the other checks hold; with --record its recording replays as a network one's.
@@ -913,9 +913,8 @@ fn reportDrawLogs(io: Io, gpa: Allocator, dir: Dir, games: []const Game, out: *I
         const text = readOptional(io, gpa, dir, name) orelse continue;
         defer gpa.free(text);
         const r = try drawcheck.analyze(gpa, text);
-        try out.print("netsim: player {d}'s drawing: ", .{k});
-        try drawcheck.write(out, r);
-        try out.writeAll("\n");
+        var pbuf: [48]u8 = undefined;
+        try drawcheck.write(out, try std.fmt.bufPrint(&pbuf, "netsim: player {d}'s drawing: ", .{k}), r);
         if (r.failed()) code = 1;
     }
     return code;

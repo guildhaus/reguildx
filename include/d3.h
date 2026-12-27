@@ -351,6 +351,32 @@ void d3draw_Capture(D3DRAWPREV *prev, const D3VECTOR *pos, const D3VECTOR *offse
                     D3SCENE *scene);
 void d3draw_Snap(D3DRAWPREV *prev);
 void d3_DrawCapture(D3OBJECT *obj);
+/* the port's: one object of the chain whose drawn transform d3draw_Blend composes, the drawn object first, then its
+   parents (src/zig/drawblend.zig Node) */
+typedef struct D3BLENDNODE {
+  const D3DRAWPREV *prev;
+  const D3VECTOR *pos, *offset, *rot, *pivot;
+  const D3MATRIX *matrix;
+  D3SCENE *scene;
+  unsigned char negated; /* the matrix is that of the negated angles (d3_SetObjectRot, type 3) */
+  char pad[3];
+} D3BLENDNODE;
+#define D3_BLEND_DEPTH 16 /* a deeper chain is drawn at its tick */
+/* d3_Render, before its objects: the frame draws the objects that moved in the last step alpha of the way from their
+   transform before it (1: every object at its tick) */
+void d3draw_Frame(float alpha);
+/* the drawings since the start, counting the one under way */
+unsigned int d3draw_Frames(void);
+/* 1 and the drawn world matrix and place (pos + posOffset through the parents) of nodes[0] when it or a parent is
+   drawn between two ticks in this frame; 0 when its tick's transform is drawn */
+int d3draw_Blend(const D3BLENDNODE *nodes, int n, D3MATRIX *world, D3VECTOR *point);
+/* the port's [Gfx] Interpolate of game.INI (main.c), default 1: 0 draws every object at its tick */
+extern int d3_Interpolate;
+/* the port's: where the last drawing drew obj's place (pos + posOffset through the parents), the drawn place when it
+   was blended (D3MESH.drawPoint), else its tick's */
+void d3_DrawnPoint(D3OBJECT *obj, D3VECTOR *out);
+/* the port's: the wall time of the last d3_Render in microseconds (DRAWLOG, netrec.h) */
+extern unsigned int d3_RenderUs;
 
 /* D3OBJECT's flag bits by name for the sites that use masks on the four bytes (state, objectFlags, stateFlags,
    flags): D3OF_x is the bit's mask in its byte. Six bits sit in another byte in the TL (D3OBJBITS above): for
@@ -1034,6 +1060,12 @@ typedef struct
   unsigned char
       flags; /* 0x96d, 0x40 = no vertex animation (d3anim_StepObject) */
   char pad96e[0x2];
+  /* the port's, after the original's fields: the transform the drawing d3draw_Frames() == drawFrame drew the object
+     with between two ticks (d3_DrawObjectCB, src/zig/drawblend.zig); cameraMatrix is made from drawWorld then.
+     drawFrame 0: cameraMatrix is the tick's. Presentation only */
+  D3MATRIX drawWorld;
+  D3VECTOR drawPoint; /* the drawn place: pos + posOffset through the parents' drawn transforms */
+  unsigned int drawFrame;
 } D3MESH;
 
 typedef struct D3ANIMKEY { /* 0x58 bytes */
