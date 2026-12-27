@@ -121,6 +121,15 @@ extern char he_OptsPathArr
    waits until the window has put its first workers on it, then works (he_b.c he_RunProduktion's stage 1) */
 #define HE_JOB_WAITING 0
 #define HE_JOB_WORKING 1
+/* the port's AIJOB.productionSlot: what a production's last make or order did (he_b.c he_RunProduktion), taken in
+   the run that sent it, where the original kept the send's slot to ask in a later run. The send applies in place in
+   the events' region, and a slot's number is each machine's own (he.c he_RunSharedEvents) */
+#define HE_PRODUCTION_NONE (-1) /* none since the last refusal */
+#define HE_PRODUCTION_SENT (-2)
+#define HE_PRODUCTION_REFUSED (-3)
+#define HE_PRODUCTION_NO_INPUTS (-4) /* refused for want of the inputs or room (cm.c cm_ExMakeGoods' kind 8) */
+/* AIJOB.customersPerson when the customers event's spawn made none (he_c.c he_RunHireWorker) */
+#define HE_NO_CUSTOMER (-1)
 /* AIJOB.patrolWait of a watch (the patrol event HE_STREIFE) that no attack is bound to */
 #define HE_WATCH_FREE (-1)
 /* the minutes a watch bound to an attack waits before its run looks again (he_c.c he_DetectAttack's gm_AddTime) */

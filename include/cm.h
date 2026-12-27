@@ -327,6 +327,9 @@ int cm_SendLongMessageText(struct AIMSG *msg, unsigned int len,
 int cm_SendExSetHE(int kind, struct AIJOB *p);             /* 0x4c4c60 */
 int cm_SendTime(AITIME *t);                             /* 0x4c4d40 */
 int cm_SendExSysMessage(unsigned char id, void *msg);   /* 0x4c4db0 */
+/* the port's: CMSYS_BUILDING_SCENE's effect, the building bld's scene shown anew at its room obj (an objId; none:
+   its outer room): each machine's display, which shared code shows in place */
+void cm_ShowBuildingScene(int bld, int obj);
 void cm_SendKillCharacter(int a, int b);                /* 0x4c4e00 */
 int cm_SendCrime(void *crime);                              /* 0x4c4e40 */
 int cm_SendRetireCrime(int a, int b);                   /* 0x4c4e90 */

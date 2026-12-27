@@ -868,8 +868,9 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
 /* words14 copies the message from AIMSG.nIds on (he_CreateEvent), its flags byte too: with the copy marks */
 #define NS_EVT_FLAGS_AT ((int)(offsetof(AIMSG, flags) - offsetof(AIMSG, nIds)))
 
-/* the tail words that hold a pointer to an object of this machine's: in the tail as 0, whether set local; a post of
-   the record (cm_ExSetHE) copies the sender's pointer to the others, so the word itself is no state */
+/* the tail words that hold a pointer to an object of this machine's, or what only this machine's display sets: in
+   the tail as 0, whether set local; a post of the record (cm_ExSetHE) copies the sender's pointer to the others, so
+   the word itself is no state */
 static const struct {
   unsigned char kind;
   int offset; /* in AIJOB */
@@ -877,7 +878,11 @@ static const struct {
     {HE_SENSENMANN, offsetof(AIJOB, reaper)},          /* the reaper's scene object */
     {HE_MESSAGEBOX, offsetof(AIJOB, msgBoxVoice)},     /* the spoken text's sample */
     {HE_OBJEKT_BAUEN, offsetof(AIJOB, researchAlwin)}, /* the loader's record (ls_ReadEventTables) */
+    {HE_ERNTEN, offsetof(AIJOB, harvestScript)},       /* the cutscene where this machine shows the building */
 };
+
+/* a row of the errand table: an AI's errand, a business's one record too */
+static int ns_EvtIsErrand(const AIJOB *e) { return he_IsErrand(e) || he_IsBusinessErrand(e->kind); }
 
 static void ns_Clock(NSROW *r, const char *const names[4], const AITIME *t) {
   ns_Int(r, names[0], t->year);
@@ -916,7 +921,7 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   ns_Clock(r, ns_EndNames, &e->end);
   ns_Clock(r, ns_Clock60Names, &e->clock60);
   ns_Hex(r, "text", e->text != 0 ? ns_Fnv32(e->text, e->textSize) : 0);
-  if (he_IsErrand(e)) {
+  if (ns_EvtIsErrand(e)) {
     /* its group: the members and their rank counts, the home machine's (Table.errand in src/zig/netsum.zig), alike
        where its business's masters run on every machine (ai.c ai_BuildingMastersShared) */
     ns_Local(r, !ai_BuildingMastersShared(gm_FindBuildingById(e->from)));
@@ -1103,7 +1108,7 @@ static void ns_SumEvents(void) {
     if (e->opts & HE_OPT_ONE_MACHINE)
       ns_Local(r, 1);
     ns_EvtRow(r, e);
-    t = he_IsErrand(e) ? NS_T_ERRAND : he_KindShared(e->kind) ? NS_T_SEVT : NS_T_EVT;
+    t = ns_EvtIsErrand(e) ? NS_T_ERRAND : he_KindShared(e->kind) ? NS_T_SEVT : NS_T_EVT;
     if (e->opts & HE_OPT_ONE_MACHINE)
       ns_SumLocal(t, e->id, r);
     else

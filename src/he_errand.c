@@ -8,7 +8,6 @@
 #include "ls.h" /* he_EventTop */
 #include "sv.h" /* sv_CountGroupMembers */
 #include "f3gm.h" /* GAME_SOLO */
-#include "rd.h" /* veg_FindPlantId */
 #include "aishared.h"
 #include "he_errand.h"
 
@@ -89,6 +88,8 @@ int he_IsErrand(const AIJOB *e) {
   return he_IsErrandKind(e->kind) && (e->opts & (HE_OPT_ACTIVE | HE_OPT_PASSIVE)) != 0;
 }
 
+int he_IsBusinessErrand(int kind) { return he_IsErrandKind(kind) && he_KindShared(kind); }
+
 static int he_ErrandSlot(const AIJOB *e) { return (int)(e - he_Evts); }
 
 /* FNV-1a over what a post carries (cm.c cm_SendExSetHE, cm_ExSetHE) */
@@ -146,7 +147,7 @@ static int he_ErrandJobsShared(const AIJOB *e) {
 /* the workers on a copy that is freed: a worker's job points to his machine's copy, which every machine frees at the
    same point. A copy keeps workers its handler did not move out by message (he_ErrandMoveOut moves them out in place,
    on the active copy alone, once their business is gone): a dangling job, which another machine's copy could not
-   follow */
+   follow. A business's errand, one record in another slot on each machine, drops them too in a network game */
 static void he_ErrandDropWorkers(AIJOB *e) {
   AICHAR *c;
 
@@ -156,7 +157,7 @@ static void he_ErrandDropWorkers(AIJOB *e) {
 }
 
 void he_ErrandLeaveAtFree(AIJOB *e, AICHAR *c) {
-  if (he_ErrandJobsShared(e)) {
+  if (he_ErrandJobsShared(e) || he_IsBusinessErrand(e->kind)) {
     c->job = 0;
     c->jobKind = 0;
   } else if (he_HasCopies(e) && (he_IsErrand(e) || !he_IsActive(e)))
@@ -269,53 +270,16 @@ void he_ErrandJoinAgent(AIJOB *e, AICHAR *c) {
     sv_MoveToGroup(0, 0, c->id, e);
 }
 
-/* the group jobs whose rank counts follow their members (sv.c sv_MoveToGroup) */
-static int he_ErrandCountsMembers(int kind) {
-  switch (kind) {
-  case HE_ABBAU:
-  case HE_PRODUKTION:
-  case HE_VORKOMMEN_SUCHEN:
-  case HE_NEUE_VORKOMMEN_SUCHEN:
-  case HE_KRAEUTER_SAMMELN:
-  case HE_GETIER_FANGEN:
-  case HE_MEISTER_PRODUKTION:
-    return 1;
-  }
-  return 0;
-}
+/* the group jobs with copies whose rank counts follow their members (sv.c sv_MoveToGroup) */
+static int he_ErrandCountsMembers(int kind) { return kind == HE_MEISTER_PRODUKTION; }
 
-/* what an alloc handler sets outside a post's words (cm_SendExSetHE), from the message alone: decided on every machine.
-   The renovation's building is its place (he_c.c he_AllocRepair; the issuers' fromId is -1), which he_FindEvent's
-   key 3 searches */
+/* what an alloc handler sets outside a post's words (cm_SendExSetHE), from the message alone: decided on every
+   machine */
 static void he_ErrandPassiveBegin(AIJOB *e) {
   AICHAR *c;
-  AIBLD *b;
-  G15PLANT *pl;
   int i;
 
   switch (e->kind) {
-  case HE_GEB_RENOVIEREN:
-    e->from = e->repairBld;
-    break;
-  /* the gatherers and hunters the message names join it (he_c.c he_AllocHerbGathering, he_AllocAnimalHunt) on every
-     copy where their job is alike on every machine */
-  case HE_KRAEUTER_SAMMELN:
-  case HE_GETIER_FANGEN:
-    if (!he_ErrandJobsShared(e))
-      break;
-    for (i = 0; i < (e->kind == HE_KRAEUTER_SAMMELN ? e->herbsN : e->huntN); i++)
-      if ((c = gm_FindChar(e->ids[i])) != 0)
-        sv_JoinGroupHere(c->id, e);
-    break;
-  /* the harvester joins it where he_c.c he_AllocHarvest puts him on the job: the plant free, he not harvesting */
-  case HE_ERNTEN:
-    if (!he_ErrandJobsShared(e) || (b = gm_FindBuildingById(e->harvestBld)) == 0)
-      break;
-    pl = veg_FindPlantId(b->plants, e->harvestPlant);
-    c = gm_FindChar(e->harvestWorker);
-    if (pl != 0 && pl->fallId == -1 && c != 0 && c->jobKind != HE_ERNTEN)
-      sv_JoinGroupHere(c->id, e);
-    break;
   /* the workers he_grave.c's alloc handlers put on the job: the master's production's (he_AllocMasterWork), the grave
      care's (he_AllocGraveCare) and the trainee where the training starts (he_AllocGraveTraining) */
   case HE_MEISTER_PRODUKTION:
@@ -374,8 +338,10 @@ int he_ErrandKeeps(AIJOB *e) {
 
   if (he_ErrandFreeAll || !he_IsErrand(e) || he_ErrandState[k] == ERRAND_END_ARRIVED ||
       he_ErrandState[k] == ERRAND_DONE) {
-    /* a shared event's copies are freed at one point too (their stage posted, or the same run's code) */
-    if (!he_ErrandFreeAll && (he_IsErrand(e) || he_ErrandJobsShared(e)))
+    /* a shared event's copies are freed at one point too (their stage posted, or the same run's code), and so is a
+       business's errand, at once by its own run. Single player keeps the original's job on the freed record */
+    if (!he_ErrandFreeAll &&
+        (he_IsErrand(e) || he_ErrandJobsShared(e) || (he_IsBusinessErrand(e->kind) && !GAME_SOLO())))
       he_ErrandDropWorkers(e);
     he_ErrandState[k] = ERRAND_RUNNING;
     he_ErrandIssuers[k] = -1;
@@ -396,6 +362,11 @@ int he_ErrandKeeps(AIJOB *e) {
 void he_ErrandEndDue(AIJOB *e) {
   int k = he_ErrandSlot(e);
 
+  if (he_IsBusinessErrand(e->kind)) {
+    e->end = ai_Time_rec;
+    e->stage = HE_STAGE_ENDED;
+    return;
+  }
   if (!he_IsErrand(e)) {
     he_SendDueNow(HE_STAGE_ENDED, e);
     return;
@@ -450,8 +421,8 @@ void he_ErrandPostArrived(AIJOB *e) {
 
   if (!he_IsErrand(e))
     return;
-  /* the active copy's handler recounts its group by the hour (he_b.c he_RunProduktion): every copy counts at the
-     post, from the members, which every machine moves alike (sv.c sv_SendToGroup in the masters' shared region) */
+  /* every copy counts at the post, from the members, which every machine moves alike (sv.c sv_SendToGroup in the
+     masters' shared region) */
   if (he_ErrandCountsMembers(e->kind))
     sv_CountGroupMembers(e);
   k = he_ErrandSlot(e);

@@ -557,7 +557,8 @@ void he_AllocObjectUpgrade(AIJOB *e) {
 
 /* 0x553e90, the run handler of the sale event 2 (AIJOB.sale*; its init he_AllocObjectUpgrade sets it due after the good's
    production time): stage 0 goes to 1; stage 1, once due, sells the object obj of the building AIJOB.from
-   (cm_SendExSellObject: the good, one piece, to the own player) and keeps the send slot (stage 2); a gone
+   (cm_SendExSellObject: the good, one piece, to the own player) and keeps the send slot (stage 2; the port's: the
+   object the send made, AIJOB.saleMade, as the send applies in place); a gone
    building frees the event. Stage 2 waits for the slot and its object: a grave (0x1f9 / 0x1fd / 0x201) opens a
    grave order of the size 1 / 2 / 3 for the building's owner (gv_OrderOpenSize), a 0x12d sends the message 0x2a
    to the player character; an owner of the kind 6 (a player character) gets the news 0x606 (0x60b when the
@@ -586,14 +587,14 @@ void he_RunObjectUpgrade(AIJOB *e) {
       return;
     }
     gm_Query(b->objList, 1, 1, s->saleObj);
-    s->saleSlot =
-        cm_SendExSellObject(s->saleObj, -1, s->saleGood, 1, ai_OwnPlayer, 0);
+    p = (AIOBJ *)cm_GetSlotValue(cm_SendExSellObject(s->saleObj, -1, s->saleGood, 1, ai_OwnPlayer, 0));
+    s->saleMade = p != 0 ? p->objId : -1;
     e->stage = e->stage + 1;
     return;
   case 2:
-    if (cm_GetSlotState(s->saleSlot) == CM_SLOT_PENDING)
-      return;
-    p = (AIOBJ *)cm_GetSlotValue(s->saleSlot);
+    p = 0;
+    if (s->saleMade != -1)
+      gm_FindById(0, &p, 0, s->saleMade);
     b = gm_BuildQuery(1, 1, e->from);
     if (b == 0 || p == 0) {
       he_FreeEvent(e);
@@ -611,13 +612,13 @@ void he_RunObjectUpgrade(AIJOB *e) {
 
       D3_ZERO(&msg, sizeof(msg));
       msg.type = HE_STAMMTISCH;
-      msg.to = ai_PlayerChar->netId;
+      msg.to = ai_HomePlayer(&ai_Chars[b->owner])->netId; /* the original's machine's player */
       msg.fromId = b->id;
       msg.arg[0] = b->id;
       msg.flags = 2;
       cm_SendLongMessage(&msg);
     }
-    if (ai_Chars[b->owner].kind == AICHAR_PLAYER) {
+    if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
       char text[0x400];
       char jump[0x80];
       char name[0x80];
@@ -638,8 +639,8 @@ void he_RunObjectUpgrade(AIJOB *e) {
         sprintf(jump, "ob_%s", name);
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_INNENOBJEKT_UPGRADE,
                    b, s->saleGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-        he_MessageBoxQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid,
-                               b->id, s->saleObj, jump, "_NACHRICHTEN_HS_53");
+        he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid, b->id, s->saleObj, jump,
+                           "_NACHRICHTEN_HS_53");
       } else {
         tid = 0x606;
         if (ai_BTypesPtr[b->type].kind != gt_GEFAENGNIS) {
@@ -651,22 +652,17 @@ void he_RunObjectUpgrade(AIJOB *e) {
         }
         txt_Format(text, TXT_NEV_SPIELER_UPGRADE_GEBAEUDE_AUSSENOBJEKT_UPGRADE,
                    b, s->saleGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
-        he_MessageBoxQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid,
-                               b->id, -1, 0, "_NACHRICHTEN_HS_54");
+        he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, tid, b->id, -1, 0, "_NACHRICHTEN_HS_54");
       }
-      /* the port's: the effect's mark is this machine's display state, not the shared object's flags13 */
-      init_MarkUpgrade(p->objId);
+      /* the port's: the effect's mark is this machine's display state, not the shared object's flags13; the
+         original's machine was the owner's */
+      if (&ai_Chars[b->owner] == ai_PlayerChar)
+        init_MarkUpgrade(p->objId);
     }
-    {
-      HESOLDMSG m;
-
-      q = gm_Query(b->objList, 1, 1, s->saleObj);
-      m.due = ai_Time_rec;
-      gm_AddTime(&m.due, 0, 0, 1);
-      m.sold.bld = b->id;
-      m.sold.objId = q->objId;
-      cm_SendExSysMessage(CMSYS_BUILDING_SCENE, &m);
-    }
+    /* the port's: the sys message 4 (one second later) refreshed the scene on every machine; a shared run shows it
+       in place, as a sys message is no shared send. The original read the sold object without a test */
+    q = gm_Query(b->objList, 1, 1, s->saleObj);
+    cm_ShowBuildingScene(b->id, q != 0 ? q->objId : -1);
     he_FreeEvent(e);
   }
 }
@@ -682,7 +678,8 @@ void he_AllocHire(AIJOB *ev) {
    free it, stage 0 goes to 1. Stage 1, once due: the building AIJOB.from (gone: freed); when the job cost of its
    kind (gm_JobCost for the owner) is above the owner's goods value (gm_GetGoodsValue) the owner gets the news
    0x1a40 and the event is freed; else the first kind with customers left (count[] > 0) has a customer of the kind
-   `kind` spawned at the building (cm_SendHire, its slot), none: freed; due an hour later (stage 2). Stage 2
+   `kind` spawned at the building (cm_SendHire, its slot; the port's: the spawned customer's netId, as the send
+   applies in place), none: freed; due an hour later (stage 2). Stage 2
    waits for the spawn: none ("Einwohnerlimit erreicht!", the population limit) frees the event; else the customer
    (person) walks to the target object's entrance ("dummy_EINGANG"; the building's main object when target is -1),
    stage 3 an hour later. Stage 3 serves one: the customer pays the job cost (cm_SendMoveGoodsUnchecked) to the
@@ -715,14 +712,14 @@ void he_RunHireWorker(AIJOB *e) {
     cost = (int)gm_JobCost(owner, b->type, -1, 1);
     if (cost > gm_GetGoodsValue(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_PERSONALBUCH_KEIN_GELD, b);
-      he_MessageBoxQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2,
-                             b->id, c->customersTarget, 0, 0);
+      he_NoticeQuickjump(ai_Chars[b->owner].netId, e->from, text, 0, 0x5f2, b->id, c->customersTarget, 0, 0);
       he_FreeEvent(e);
       return;
     }
     for (i = 0; i < 12; i++) {
       if (c->tourCounters[i] > 0) {
-        c->customersSlot = cm_SendHire(b, AICHAR_WORKER, c->hireTitle, 0);
+        p = (AICHAR *)cm_GetSlotValue(cm_SendHire(b, AICHAR_WORKER, c->hireTitle, 0));
+        c->customersPerson = p != 0 ? p->netId : HE_NO_CUSTOMER;
         break;
       }
     }
@@ -733,16 +730,11 @@ void he_RunHireWorker(AIJOB *e) {
     e->stage = e->stage + 1;
     return;
   case 2:
-    if (c->customersSlot == -1 || cm_GetSlotState(c->customersSlot) == CM_SLOT_PENDING)
-      return;
-    p = (AICHAR *)cm_GetSlotValue(c->customersSlot);
-    if (p == 0) {
-      he_ShowNews(ai_Chars[e->chr].netId, -1, "$2AEinwohnerlimit erreicht!", 0,
-                  0x5f2, 0);
+    if (c->customersPerson == HE_NO_CUSTOMER) {
+      he_Notice(ai_Chars[e->chr].netId, -1, "$2AEinwohnerlimit erreicht!", 0, 0x5f2, 0);
       he_FreeEvent(e);
       return;
     }
-    c->customersPerson = p->netId;
     b = gm_BuildQuery(1, 1, e->from);
     if (b == 0)
       break;
@@ -771,13 +763,11 @@ void he_RunHireWorker(AIJOB *e) {
           m = gm_FindCharacterByMaster(b);
           txt_Format(text, TXT_NEV_ARBEITER_PLUS, cost, p->id, b);
           if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
-            he_MessageBoxQuickjump(ai_Chars[e->chr].netId, b->id, text, 0,
-                                   0x60c, b->id, c->customersTarget, 0,
-                                   "_NACHRICHTEN_HS_00");
+            he_NoticeQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x60c, b->id, c->customersTarget, 0,
+                               "_NACHRICHTEN_HS_00");
           else
-            he_MessageBoxQuickjump(ai_Chars[e->chr].netId, b->id, text, 0,
-                                   0x5f2, b->id, c->customersTarget, 0,
-                                   "_NACHRICHTEN_HS_00");
+            he_NoticeQuickjump(ai_Chars[e->chr].netId, b->id, text, 0, 0x5f2, b->id, c->customersTarget, 0,
+                               "_NACHRICHTEN_HS_00");
         }
         cm_SendMoveGoodsUnchecked(p->netId, ai_Chars[e->chr].netId,
                                   ai_OwnPlayer, cost);
@@ -1826,11 +1816,9 @@ void he_RunCartRepair(AIJOB *e) {
       txt_Format(text, TXT_NEV_KARREN_REPARATUR_FERTIG, o->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       q = gm_BuildingMainObject(gm_FindBuildingById(e->from));
       if (q != 0)
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                               e->from, q->objId, 0, "_NACHRICHTEN_HS_55");
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, e->from, q->objId, 0, "_NACHRICHTEN_HS_55");
       else
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                               e->from, -1, 0, "_NACHRICHTEN_HS_55");
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, e->from, -1, 0, "_NACHRICHTEN_HS_55");
     }
     cm_SendSetField(o->objId, AI_FIELD(AIOBJ, flags13), 1, 0, 0x20);
     v = (char)r->cartRepairTarget;
@@ -2122,11 +2110,9 @@ void he_RunSlotOrder(AIJOB *e) {
       q = gm_BuildingMainObject(b);
       txt_Format(text, TXT_NEV_LAGER_SLOT, b);
       if (q != 0)
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid, b->id,
-                               q->objId, 0, 0);
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid, b->id, q->objId, 0, 0);
       else
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid, b->id,
-                               -1, 0, 0);
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid, b->id, -1, 0, 0);
       he_FreeEvent(e);
       return;
     }
@@ -2188,11 +2174,9 @@ void he_RunStoreExtension(AIJOB *e) {
         q = gm_BuildingMainObject(b);
         txt_Format(text, TXT_NEV_LAGER_KAPAZITAET, b);
         if (q != 0)
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid,
-                                 b->id, q->objId, 0, 0);
+          he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid, b->id, q->objId, 0, 0);
         else
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid,
-                                 b->id, -1, 0, 0);
+          he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, tid, b->id, -1, 0, 0);
         he_FreeEvent(e);
         return;
       } else {
@@ -2406,16 +2390,14 @@ void he_RunHerbGathering(AIJOB *e) {
           strcat(text, line);
           if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
               (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
-            he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                                   b->id, h->herbsRoom, 0, 0);
+            he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, b->id, h->herbsRoom, 0, 0);
           break;
         }
         txt_Format(text, TXT_MN_KRAEUTER_EVENT_GEFUNDEN_KEIN_PLATZ,
                    TXT_MN_KRAEUTER_INFOZEILE, b);
         if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
             (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0))
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                                 b->id, h->herbsRoom, 0, 0);
+          he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, b->id, h->herbsRoom, 0, 0);
         break;
       }
       case -2:
@@ -2519,13 +2501,11 @@ void he_RunAnimalHunt(AIJOB *e) {
       if (AICHAR_IS_HUMAN(ai_Chars[e->chr].kind) &&
           (m == 0 || (m->flags1b4 & AI_WORK_ORDER_ACTIVE) == 0)) {
         if (q != 0) {
-          he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                                 b->id, -1, 0, 0);
+          he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
           e->stage = -1;
           return;
         }
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec,
-                               b->id, q->objId, 0, 0);
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, b->id, q->objId, 0, 0);
       }
     }
     e->stage = -1;
@@ -3726,8 +3706,7 @@ void he_RunRepair(AIJOB *e) {
                TXT_GEB_KEIN_GEBAEUDE_NAME + b->type * 14);
     if (e->chr != 0xffff &&
         AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
-      he_MessageBoxQuickjump(ai_Chars[e->chr].netId, -1, text, 0, news, b->id,
-                             -1, 0, "_NACHRICHTEN_HS_68");
+      he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, news, b->id, -1, 0, "_NACHRICHTEN_HS_68");
     e->stage = -1;
     return;
   case -2:
@@ -3819,19 +3798,17 @@ void he_RunUpgrade(AIJOB *e) {
       if (m != 0 && (m->flags1b4 & AI_WORK_ORDER_ACTIVE) != 0)
         news = 0x60b;
       me = &ai_Chars[e->chr];
-      if (me->kind == AICHAR_PLAYER) {
+      if (AICHAR_IS_HUMAN(me->kind)) {
         txt_Format(text, TXT_MN_GEBAEUDE_EVENT_UPGRADE, b);
-        he_MessageBoxQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId,
-                               text, 0, news, b->id, -1, 0,
-                               "_NACHRICHTEN_HS_51");
+        he_NoticeQuickjump(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, news, b->id, -1, 0,
+                           "_NACHRICHTEN_HS_51");
       }
-      if (me->kind == AICHAR_COMPUTER || me->kind == AICHAR_PLAYER) {
+      if (me->kind == AICHAR_COMPUTER || AICHAR_IS_HUMAN(me->kind)) {
         for (i = 0; i < 768; i++) {
           if (AICHAR_IS_HUMAN(ai_Chars[i].kind) && i != me->id) {
             txt_Format(text, TXT_NEV_GEGNER_UPGRADE_GEBAEUDE_AUFSTUFEN, e->chr,
                        e->chr, (TXT_GEB_KEIN_GEBAEUDE_NAME + 14) + b->type * 14);
-            he_MessageBoxQuickjump(ai_Chars[i].netId, -1, text, 0, 0x607, b->id,
-                                   -1, 0, "_NACHRICHTEN_HS_52");
+            he_NoticeQuickjump(ai_Chars[i].netId, -1, text, 0, 0x607, b->id, -1, 0, "_NACHRICHTEN_HS_52");
           }
         }
       }
@@ -4594,7 +4571,8 @@ void he_RunMoneyMessenger(AIJOB *e) {
    harvestPlant and the worker harvestWorker. A plant missing or held by another event (fallId) lets the worker leave
    the building's group and frees the record, as does a missing worker or one already harvesting (job kind 0x28).
    Else the worker joins the group at the building's object 0xfd, the plant is taken under the event's id
-   (cm_SetPlant, fall 1; its send slot to harvestSlot), no script runs yet and the plant's type is noted */
+   (cm_SetPlant, fall 1; its send slot to harvestSlot, the port's -1: the send applies in place), no script runs yet
+   and the plant's type is noted */
 void he_AllocHarvest(AIJOB *e) {
   AIBLD *b;
   AICHAR *c;
@@ -4624,19 +4602,22 @@ void he_AllocHarvest(AIJOB *e) {
   }
   o = gm_Query(b->objList, 1, 0, ob_AUSSEN_RAUM);
   he_MoveToGroup(e, b, o, c->id);
-  e->harvestSlot = cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->type, 1, e->id);
+  cm_SetPlant(e->harvestBld, pl->x, pl->z, pl->type, 1, e->id);
+  e->harvestSlot = -1;
   e->harvestType = pl->type;
   e->harvestScript = -1;
 }
 /* 0x55d5c0, the run handler of the harvest event, by its stage (the jump table 0x55dbc0 after the code): the building
    harvestBld, its plant harvestPlant and the worker harvestWorker; a missing plant or one another event holds (fallId)
-   lets the worker leave the building's group (0x524260) and frees the record. Stage 0 waits for the plant message slot,
-   then in the building's scene plays the cutscene "Ernten_start_<tree>" ("%slocations/<type>/<script>_<type>.esc" at
-   the spot "sp_<worker>", the worker's scene character runs it), else drops the slot; due in a second. Stage 1: due in
-   the plant's state x the goods' work time / 4 minutes. Stage 2 stops the script and plays "Ernten_end_<tree>"; due in
-   ten minutes. Stage 3 clears the plant (cm_SetPlant), sells the yield 1 << (state - 1) of the goods into the store
-   object 0x2a (0x4c4880), posts the next harvest order (message 0x28, ai_SendJobOrders' kind) for the first plant of
-   the same tree at the same or a later state within the tree's reach, lets the worker go and frees the record.
+   lets the worker leave the building's group (0x524260) and frees the record. Stage 0 waits for the plant message slot
+   (the port's: none, harvestSlot -1), then where this machine shows the building's scene plays the cutscene
+   "Ernten_start_<tree>" ("%slocations/<type>/<script>_<type>.esc" at the spot "sp_<worker>", the worker's scene
+   character runs it; harvestScript is each machine's own, netsum.c ns_EvtPtrs), else drops the slot; due in a
+   second. Stage 1: due in the plant's state x the goods' work time / 4 minutes. Stage 2 stops the script and plays
+   "Ernten_end_<tree>"; due in ten minutes. Stage 3 clears the plant (cm_SetPlant), sells the yield 1 << (state - 1)
+   of the goods into the store object 0x2a (0x4c4880), posts the next harvest order (message 0x28, ai_SendJobOrders'
+   kind) for the first plant of the same tree at the same or a later state within the tree's reach, lets the worker
+   go and frees the record.
    Stages -2 / -1 put the plant back under the event's id and free the record. The case -2 / -1 body and the shared
    tails lie after the last case (0x55db60 ..), the jump table after them: one function, 0x55d5c0 .. 0x55dbd8. */
 
@@ -4676,8 +4657,6 @@ void he_RunHarvest(AIJOB *e) {
     AIMSG m;
 
   case 0:
-    if (cm_GetSlotState(e->harvestSlot) == CM_SLOT_PENDING)
-      return;
     if (d3_CurrentScene == init_BuildingSceneUniverse(b)) {
       struct VFSDIR *dir;
       bt = &ai_BTypesPtr[b->type];

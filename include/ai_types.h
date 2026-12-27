@@ -1265,7 +1265,8 @@ typedef struct
               harvestType; /* 0xbc, the plant's type (G15PLANT.type) when the alloc handler took it */
           char padharvbe[2];
           int harvestSlot; /* 0xc0, the cm send slot of the plant message (cm_SetPlant (.., 1) of the alloc
-                              handler); the run handler waits on it (cm_GetSlotState), -1: dropped */
+                              handler); the run handler waits on it (cm_GetSlotState), -1: dropped (the port's
+                              always: the send applies in place) */
         };
         struct
         { /* 0xac, of the feast event (its run handler 0x5437c0), read when its
@@ -1436,7 +1437,8 @@ typedef struct
           saleGood; /* 0xac, the goods it makes / sells (gm_UpdateTechTree; its production time AIGOOD.workTime) */
       char salePadae[2];
       int saleObj; /* 0xb0, the object sold (its objId: gm_Query key 1 in the building's list) */
-      int saleSlot; /* 0xb4, the send slot of the sale (cm_SendExSellObject), asked in stage 2 */
+      int saleMade; /* 0xb4, the objId of the object the sale made (cm_SendExSellObject in place), -1 none; the
+                       original kept the send slot to ask in stage 2 (he_c.c he_RunObjectUpgrade) */
       int saleNotify; /* 0xb8, nonzero: a master's kind 1 character with flags1b4 bit 0 makes the news
                      0x60b (reasoned: who sets it is not read yet) */
     };
@@ -1498,8 +1500,9 @@ typedef struct
           [12]; /* 0xb0 .. 0xdc, the twelve ware counters it hands over one by one;
                    ai_UpdateStaff counts the nonzero ones as staff already busy */
       int customersTarget; /* 0xe0, the objId the customer walks to, -1: the building's main object */
-      int customersSlot;   /* 0xe4, the spawn's send slot, -1 none */
-      int customersPerson; /* 0xe8, the netId of the spawned customer */
+      int customersSlot;   /* 0xe4, the spawn's send slot, -1 none; the port keeps the message's value (he_c.c
+                              he_RunHireWorker reads the spawn in the run that sent it) */
+      int customersPerson; /* 0xe8, the netId of the spawned customer, HE_NO_CUSTOMER: none spawned */
     };
     struct
     { /* of the offer event 0x2c (the wedding offer: he_AllocTrial / he_RunTrial,
@@ -1955,8 +1958,9 @@ typedef struct
       unsigned short tradeSell[3]; /* 0xd0, per sell slot the good, 0: none */
       unsigned short tradeBuy[3];  /* 0xd6, per buy slot the good, 0: none */
       int tradeBuyAmount[3];       /* 0xdc, per buy slot the amount wanted */
-      int tradeMoveSlot; /* 0xe8, the cm send slot of the last goods move (cm_SendExSellObject), -1: none */
-      int tradeMsgSlot; /* 0xec, the cm send slot of the move-on message 0xf, -1: none */
+      int tradeMoveSlot; /* 0xe8, the cm send slot of the last goods move (cm_SendExSellObject), -1: none (the
+                            port's always: the move applies in place, he_b.c he_RunTrade) */
+      int tradeMsgSlot; /* 0xec, the cm send slot of the move-on message 0xf, -1: none (the port's always) */
       unsigned char
           tradeTries; /* 0xf0, AIJOB.modes: the half-hour retries left for a buy that found nothing
                      (4 from the alloc handler when the character exists) */
@@ -1976,7 +1980,8 @@ typedef struct
       int productionBld;       /* 0xbc, the producing building's id */
       int productionStore; /* 0xc0, the id of the object the goods are made in (kind 0x2a / 0x116: its list
                           holds the inputs, cm_SendMakeGoods' target) */
-      int productionSlot; /* 0xc4, the cm send slot of the last make / order message (cm_GetSlotState), -1: none */
+      int productionSlot; /* 0xc4, the cm send slot of the last make / order message (cm_GetSlotState), -1: none;
+                             the port's: what it did, he.h HE_PRODUCTION_SENT */
       int productionLacking; /* 0xc8, 1 once a shortage was reported (its news box event 0x11 is freed when the work resumes) */
       float productionRate;  /* 0xcc, (the owner's mean liking - 0.5) * 0.25 */
       unsigned char

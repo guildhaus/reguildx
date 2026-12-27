@@ -2886,7 +2886,7 @@ void he_AllocNextDay(AIJOB *e) {
    wait down, then rolls random(0x100) against the character's first skill / 2 + 64: below it the character gets
    twice the amount (the news 0x10b5), else half of it (the news 0x10b6), both by cm_SendMoveGoods from the own
    player; then frees the event. The port's: in the events' region on every machine, at every minute's pass where the
-   original's ran at every frame (flag 0x10, he.c he_NextSharedDue), its payment in place and its news notices */
+   original's ran at every frame (flag 0x10, he.c he_SharedDue), its payment in place and its news notices */
 
 void he_RunInvestmentReturn(AIJOB *e) {
   AIJOB *p = e;

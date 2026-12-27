@@ -1,17 +1,23 @@
 /* The AI's own errands on every machine, the port's (docs/lockstep.md, the errands): src/he_errand.c.
 
-   The work orders a master gives his business (production, mining, deposits, harvest, herbs, animals, the master's
-   own production at a graveyard or gypsy camp), its repairs and transports' watch, grave care, training, renovation,
-   upgrades, the storage slots, the hire, the master exam and the graveyard owner's decay and plunder are made on
-   every machine, a human's as a computer's, as a shared event's copies are: the issuer's active, the others passive.
    The original made them events of one machine (a message's flag 1, cm.c cm_MakeLongMessageEvent): the issuer's,
    which the AI reads them back on.
+
+   A business's errands (he_IsBusinessErrand: the production, mining, deposits, harvest, herbs and animals, the
+   item sales, the customers, the cart repairs, the trade watches, the storage slots and capacity, the renovations and
+   upgrades) are shared kinds (he.h he_KindShared): one record on every machine, run in the events' region, freed at
+   once where its code frees it; their handlers move their workers in place, and a freed record's workers leave it in
+   place in a network game. The rest of this header is the other errands'.
+
+   The master's own production at a graveyard or gypsy camp, grave care, training, the master exam and the graveyard
+   owner's decay and plunder and the crime masters' errands are made on every machine, a human's as a computer's, as a
+   shared event's copies are: the issuer's active, the others passive.
 
    The active copy runs as the one machine's event did: its alloc and run handlers, its draws and sends. A passive copy
    runs neither: it follows the active one's posts (cm_SendExSetHE: the clocks, the stage and the tail), which go
    after the copy is made and once a minute when they changed (he_PostErrands), so the copies agree at the next minute's
    message point in what the post carries. What an alloc handler sets outside those words from the message alone is
-   set on every copy (the renovation's building). Its group (ids and the rank counts in words14) is alike on every
+   set on every copy (the workers it names). Its group (ids and the rank counts in words14) is alike on every
    machine where the business's masters run on every machine (ai.c ai_BuildingMastersShared): they move its workers
    there, the workers its message names join every copy, its handlers move them out by message, every copy recounts
    at a post, and a freed copy takes its workers' job off it; elsewhere it is the home machine's, local in netsum.
@@ -37,6 +43,8 @@ struct AICHAR;
 int he_IsErrandKind(int kind);
 /* a copy of an errand made on every machine (a network game's; single player's are one machine's events) */
 int he_IsErrand(const struct AIJOB *e);
+/* an errand kind that is a shared kind, a business's: no copies */
+int he_IsBusinessErrand(int kind);
 
 /* he_CreateEvent: before the alloc handler, which runs on the active copy only (0: skip it) */
 int he_ErrandBegin(struct AIJOB *e);
@@ -49,7 +57,7 @@ int he_ErrandKeeps(struct AIJOB *e);
 /* sv.c sv_MoveToGroup: the worker who left e ends it, its end posted due now (another event's too, as the original
    posted it). An errand ends at the post's message point on every machine, and a later post of the minute
    (he_PostErrands) does not undo it. In a shared region (aishared.h) every copy ends it in place, as he_ErrandKeeps
-   does there */
+   does there. A business's errand ends in place: every machine moves its workers at one point */
 void he_ErrandEndDue(struct AIJOB *e);
 /* a handler of e moves its worker c out of it (sv.c sv_MoveToGroup). Where the job is alike on every machine (an
    errand or a crime master's shared event of a business whose masters run there, ai.c ai_BuildingMastersShared) by
@@ -70,8 +78,8 @@ void he_ErrandJoinAgent(struct AIJOB *e, struct AICHAR *c);
    creation */
 void he_ErrandJoin(struct AIJOB *e, struct AICHAR *c);
 /* c leaves e where every machine frees it at one message point: in place with his job kind where the job is alike on
-   every machine, as the leave messages the handler sent would find no job once the copy is freed; elsewhere as sv.c
-   sv_MoveToGroup moves him */
+   every machine or e is a business's errand, as the leave messages the handler sent would find no job once the copy
+   is freed; elsewhere as sv.c sv_MoveToGroup moves him */
 void he_ErrandLeaveAtFree(struct AIJOB *e, struct AICHAR *c);
 /* the port's: a shared event's handler, which every copy runs at the free (the patrol, the protection money), frees e
    with the members the original left on it: each leaves as he_ErrandLeaveAtFree has him */

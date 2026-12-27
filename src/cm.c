@@ -427,13 +427,13 @@ static int cm_RunHere(G17MSG *m, const unsigned char *text, unsigned short textL
   return r;
 }
 
-/* a slot's state after its handler ran in place (r its result), with the value the handler kept, as an echo's */
+/* a slot's state after its handler ran in place (r its result), with the value the handler kept, as an echo's; a
+   refusal's kind too (cm_ExMakeGoods' missing inputs) */
 static void cm_SetHereSlot(int slot, int r) {
   cm_TxStates_tbl[slot].state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
-  if (r == 0) {
-    cm_TxStates_tbl[slot].kind = cm_HereKind;
+  cm_TxStates_tbl[slot].kind = cm_HereKind;
+  if (r == 0)
     cm_TxStates_tbl[slot].ref = cm_HereRef;
-  }
 }
 
 /* the group's end: every message checked against the state, then all applied in their order or none (as
@@ -449,6 +449,8 @@ static int cm_SharedGroupEnd(void) {
     if (cm_RunHere(&g->m, g->text, g->textLen, 1) != 0)
       ok = 0;
   }
+  if (!ok)
+    cm_KeepValue(0, 0);
   for (i = 0; i < cm_SharedGroupLen; i++) {
     g = &cm_SharedGroup[i];
     r = ok ? cm_RunHere(&g->m, g->text, g->textLen, 0) : 1;
@@ -3235,6 +3237,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   if (n >= v)
     n = v;
   if (n == 0) {
+    cm_KeepValue(8, 0); /* the port's: in place (cm_RunHere) the refusal's kind goes to the region's slot */
     if (s != 0)
       s->kind = 8;
     return 1;
@@ -3243,6 +3246,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
     if (g->in[i] != 0) {
       o = gm_Query(y->list, 1, 0, g->in[i]);
       if (o == 0) {
+        cm_KeepValue(8, 0);
         if (s != 0)
           s->kind = 8;
         return 1;
@@ -3261,6 +3265,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   } else {
     o = gm_CreateObject(y->objId, m->make.item, g->batch * n);
     if (o == 0) {
+      cm_KeepValue(6, 0);
       if (s != 0)
         s->kind = 6;
       return 1;
@@ -3897,6 +3902,19 @@ int cm_ExGameOver(G17MSG *m, G17STAT *s) {
     s->state = CM_SLOT_DONE;
   return 0;
 }
+void cm_ShowBuildingScene(int bld, int obj) {
+  AIBLD *b;
+  AIOBJ *o;
+
+  b = gm_BuildQuery(1, 1, bld);
+  if (b == 0)
+    return;
+  o = gm_Query(b->objList, 1, 1, obj);
+  if (o != 0)
+    init_ShowBuildingScene(b, o->id);
+  else
+    init_ShowBuildingScene(b, ob_AUSSEN_RAUM);
+}
 extern int ai_PermsDirty; /* sv.c: the panel's building permissions are out of date */
 /* 0x4c89b0, handler of type 0x20, the system message, on a copy of it by its kind: 0 seeds the random numbers and
    sets up the weather (the port rolls it in place, main.c main_EndRound, and has no kind 0), 2 the day end request
@@ -3910,8 +3928,6 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
   int ret = 1;
   unsigned char kind;
   int i, k, save;
-  struct AIBLD *b;
-  AIOBJ *o;
 
   {
     G17MSG msg = *m;
@@ -3936,14 +3952,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       ai_Time_rec.hour = ((AITIME *)msg.sys.arg)->hour;
       break;
     case CMSYS_BUILDING_SCENE:
-      b = gm_BuildQuery(1, 1, msg.sys.arg[CMSYS_SCENE_BLD]);
-      if (b != 0) {
-        o = gm_Query(b->objList, 1, 1, msg.sys.arg[CMSYS_SCENE_OBJ]);
-        if (o != 0)
-          init_ShowBuildingScene(b, o->id);
-        else
-          init_ShowBuildingScene(b, ob_AUSSEN_RAUM);
-      }
+      cm_ShowBuildingScene(msg.sys.arg[CMSYS_SCENE_BLD], msg.sys.arg[CMSYS_SCENE_OBJ]);
       break;
     case CMSYS_SEED:
       util_Seed(msg.sys.arg[0]);

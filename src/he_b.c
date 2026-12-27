@@ -140,6 +140,7 @@ int he_RegisterEventTypeA2();
 #include "f3gm.h"
 #include "cm.h"
 #include "he_errand.h" /* the port's: the AI's errands on every machine */
+#include "aishared.h"  /* the port's: ai_HomePlayer */
 #include "gv.h"
 #include "ahm.h"
 #include "am.h"
@@ -321,7 +322,8 @@ void he_RunExtraction(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  if (bld->owner != 0xffff && &ai_Chars[bld->owner] != ai_PlayerChar)
+  /* the port's: the player the original's machine read is its issuer's, the owner's home's (aishared.h) */
+  if (bld->owner != 0xffff && &ai_Chars[bld->owner] != ai_HomePlayer(&ai_Chars[bld->owner]))
     owner = &ai_Chars[bld->owner];
   switch (ev->stage) {
   case 0:
@@ -361,8 +363,7 @@ void he_RunExtraction(AIJOB *ev) {
         if (stock == 0) {
           txt_Format(text, TXT_NEV_VORKOMMEN_ERSCHOEPFT,
                      ev->incomeGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld);
-          he_MessageBoxQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f1,
-                                 bld->id, -1, 0, "_NACHRICHTEN_HS_07");
+          he_NoticeQuickjump(ai_Chars[ev->chr].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_07");
           for (i = 0; i < 768; i++) {
             if (ai_Chars[i].job == ev)
               he_ErrandMoveOut(ev, &ai_Chars[i]);
@@ -435,7 +436,7 @@ void he_AllocProduktion(AIJOB *ev) {
   p->productionAmount = v;
   p->productionAmount2 = v;
   gm_AddTime(&ev->end, 0, 0, 1);
-  p->productionSlot = -1;
+  p->productionSlot = HE_PRODUCTION_NONE;
   p->productionLacking = 0;
   for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
     if (rec->job == ev)
@@ -446,6 +447,29 @@ void he_AllocProduktion(AIJOB *ev) {
 }
 
 int he_HasEvent9f(AICHAR *a);
+
+/* cm.c cm_ExMakeGoods' refusal kind of a slot: the inputs or the room missing */
+#define HE_SLOT_NO_INPUTS 8
+
+/* what the make or order of the slot `slot` did, as AIJOB.productionSlot keeps it (he.h HE_PRODUCTION_SENT) */
+static int he_ProductionSent(int slot) {
+  if (cm_GetSlotState(slot) != CM_SLOT_REFUSED)
+    return HE_PRODUCTION_SENT;
+  return cm_TxStates_tbl[slot].kind == HE_SLOT_NO_INPUTS ? HE_PRODUCTION_NO_INPUTS : HE_PRODUCTION_REFUSED;
+}
+
+/* the port's: the first of this machine's news boxes that the event of the id `from` sent (its fromId), freed where it
+   shows, whatever the code around: each machine's display, which a shared region's search does not see
+   (he_SeenShared) */
+static void he_DropNewsOf(int from) {
+  int i;
+
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++)
+    if (he_Evts[i].kind == HE_MESSAGEBOX && he_Evts[i].from == from) {
+      he_FreeEvent(&he_Evts[i]);
+      return;
+    }
+}
 
 /* 0x569210, the run handler of the production event (he_AllocProduktion; "he_RunProduktion()"): without a character
    it frees itself (the debug text names the building). Stage 1 goes to 2 when no workers are left (the words +0x14 /
@@ -479,7 +503,6 @@ void he_RunProduktion(AIJOB *ev) {
   AICHAR *master;
   AIOBJ *mainObj;
   AIOBJ *o;
-  AIJOB *box;
   AIGOOD *g;
   int news;
   int n;
@@ -500,16 +523,14 @@ void he_RunProduktion(AIJOB *ev) {
       ev->stage++; /* no workers left: on to stage 2 */
       return;
     }
-    if (p->productionSlot != -1) {
-      if (cm_GetSlotState(p->productionSlot) == CM_SLOT_PENDING)
-        return;
+    if (p->productionSlot != HE_PRODUCTION_NONE) {
       gm_FindById(&bld, 0, 0, p->productionBld);
       if (bld == 0) {
         ev->stage = -1;
         return;
       }
       bt = &ai_BTypesPtr[bld->type];
-      if (cm_GetSlotState(p->productionSlot) == CM_SLOT_REFUSED) {
+      if (p->productionSlot == HE_PRODUCTION_REFUSED || p->productionSlot == HE_PRODUCTION_NO_INPUTS) {
         worker = 0;
         name[0] = 0;
         master = gm_FindCharacterByMaster(bld);
@@ -531,7 +552,7 @@ void he_RunProduktion(AIJOB *ev) {
                        p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             strcpy(name, "_NACHRICHTEN_HS_05");
           } else {
-            if (cm_TxStates_tbl[p->productionSlot].kind != 8)
+            if (p->productionSlot != HE_PRODUCTION_NO_INPUTS)
               goto wait;
             txt_Format(text, TXT_NEV_PRODUKTION_ROHSTOFF_FEHLT, bld,
                        p->productionGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -567,18 +588,17 @@ void he_RunProduktion(AIJOB *ev) {
             if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE))
               news = 0x60d;
             if (name[0] != 0)
-              he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, ev->id, text,
-                                     0, news, bld->id, mainObj->objId, 0, name);
+              he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, mainObj->objId, 0,
+                                 name);
             else
-              he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, ev->id, text,
-                                     0, news, bld->id, mainObj->objId, 0, 0);
+              he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, mainObj->objId, 0, 0);
           }
           if (bld != 0 && bld->smokeEffect != -1)
             cm_SendUpdateSmoke(bld->id);
           p->productionLacking = 1;
         }
       wait:
-        p->productionSlot = -1;
+        p->productionSlot = HE_PRODUCTION_NONE;
         gm_AddTime(&ev->end, 0, 5, 0);
         return;
       }
@@ -671,9 +691,7 @@ void he_RunProduktion(AIJOB *ev) {
         }
       }
       if (p->productionLacking != 0) {
-        box = he_FindEvent(2, 0, HE_MESSAGEBOX, 3, ev->id);
-        if (box != 0)
-          he_FreeEvent(box);
+        he_DropNewsOf(ev->id);
         p->productionLacking = 0;
         if (ev->gfx != 0) {
           he_FreeGfxInfo(ev->gfx);
@@ -693,12 +711,10 @@ void he_RunProduktion(AIJOB *ev) {
           units++;
         }
         if (units != 0)
+          p->productionSlot = he_ProductionSent(cm_SendMakeGoods(p->productionStore, p->productionGood, units));
+        else if (p->productionSlot == HE_PRODUCTION_NONE && gm_Query(store->list, 1, 0, p->productionGood) == 0)
           p->productionSlot =
-              cm_SendMakeGoods(p->productionStore, p->productionGood, units);
-        else if (p->productionSlot == -1 &&
-                 gm_Query(store->list, 1, 0, p->productionGood) == 0)
-          p->productionSlot = cm_SendExSellObject(
-              store->objId, -1, p->productionGood, 0, ai_OwnPlayer, 0);
+              he_ProductionSent(cm_SendExSellObject(store->objId, -1, p->productionGood, 0, ai_OwnPlayer, 0));
         ev->clock60 = ev->end;
         gm_AddTime(&ev->end, 0, 1, 0);
       }
@@ -737,16 +753,14 @@ void he_RunProduktion(AIJOB *ev) {
       if (master != 0 && (master->flags1b4 & AI_WORK_ORDER_ACTIVE))
         news = 0x60d;
       if (mainObj != 0)
-        he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0,
-                               news, bld->id, mainObj->objId, 0, name);
+        he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, mainObj->objId, 0, name);
       else
-        he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0,
-                               news, bld->id, -1, 0, name);
+        he_NoticeQuickjump(ai_Chars[bld->owner].netId, ev->id, text, 0, news, bld->id, -1, 0, name);
     }
     if (bld != 0 && p->productionLacking == 0 && bld->smokeEffect != -1)
       cm_SendUpdateSmoke(bld->id);
     p->productionLacking = 1;
-    p->productionSlot = -1;
+    p->productionSlot = HE_PRODUCTION_NONE;
     gm_AddTime(&ev->end, 0, 5, 0);
     ev->clock60 = ev->end;
     return;
@@ -829,8 +843,7 @@ void he_RunDepositSearch(AIJOB *ev) {
                         0);
     txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
                s->searchGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
-    he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1,
-                           bld->id, -1, 0, "_NACHRICHTEN_HS_08");
+    he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_08");
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
         he_ErrandMoveOut(ev, rec);
@@ -926,8 +939,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
                           0);
       txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
                  found->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
-      he_MessageBoxQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1,
-                             bld->id, -1, 0, "_NACHRICHTEN_HS_08");
+      he_NoticeQuickjump(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f1, bld->id, -1, 0, "_NACHRICHTEN_HS_08");
     }
     for (rec = ai_Chars; (intptr_t)rec < (intptr_t)&ai_Chars[768]; rec++) {
       if (rec->job == ev)
@@ -1013,7 +1025,7 @@ void he_AllocTrade(AIJOB *ev) {
     if (ev->flags != 0)
       gm_AddTime(&ev->end, 1, 0x1e, 0);
     else
-      p->tradeMsgSlot = cm_SendLongMessage(&msg);
+      cm_SendLongMessage(&msg);
   } else
     he_FreeEvent(ev);
   ev->modes = 0;
@@ -1021,28 +1033,17 @@ void he_AllocTrade(AIJOB *ev) {
     ev->modes = 4;
 }
 
-/* the port's: an errand's trade (he_errand.h, a network game's) books its master's budget by a field delta from its
-   active copy, which every machine applies: the original wrote it in place on its one machine, whose master
-   evaluation alone read it, while a master evaluates on every machine (ai.c ai_MasterShared) */
-static void he_TradeBudget(AIJOB *ev, AICHAR *chr, int v) {
-  if (!he_IsErrand(ev)) {
-    chr->budget += v;
-    return;
-  }
-  cm_BeginFieldBlock(chr, chr->netId);
-  cm_AddFieldDelta(sizeof(chr->budget), 1, AI_FIELD(AICHAR, budget), &v);
-  cm_SendFieldDeltas();
-}
-
 /* 0x56a960, the run handler of the trade event 0xb (he_AllocTrade): a cart (t->cart) of the character t->tradeChr trades
    at the building t->tradeBld. Stage -2 restarts it for the player's character. While its move or message send is still
-   open it waits a minute. Without the cart or the building it is freed; a transport event 0xf of the character
-   for the same cart makes it wait 5 minutes (going to this building) or frees it. A cart not at the building
-   (ai_CartAtBuilding, unless deferred) frees it. With nothing to sell or buy in its slots (at most the cart
-   object's slot count, 3) the cargo of the cart object (0x1dd) goes into the building's store (kind 0x2a, else
-   0x116). Else the sell slots for this building sell their goods: what the store has room for at 0.9 of the
-   price (booked to the character's money +0x1b8), the rest at 0.8 to nobody; or the buy slots buy up to their
-   amount of what the store (the market object of a market building) holds beyond its reserve, at 1.1 of the
+   open it waits a minute (the port's: no wait; its moves apply in place in the events' region, its messages 0xf go
+   from the character's home and arrive before the next minute, he.c he_RunSharedEvents; the slots stay -1, and the
+   budget changes in place, which every machine's master reads alike). Without the cart or the building it is freed; a
+   transport event 0xf of the character for the same cart makes it wait 5 minutes (going to this building) or frees
+   it. A cart not at the building (ai_CartAtBuilding, unless deferred) frees it. With nothing to sell or buy in its
+   slots (at most the cart object's slot count, 3) the cargo of the cart object (0x1dd) goes into the building's
+   store (kind 0x2a, else 0x116). Else the sell slots for this building sell their goods: what the store has room for
+   at 0.9 of the price (booked to the character's money +0x1b8), the rest at 0.8 to nobody; or the buy slots buy up to
+   their amount of what the store (the market object of a market building) holds beyond its reserve, at 1.1 of the
    price (a market) or the building's price factor, as far as the money of the character and its master reach
    ("Meister %s (%s) kauft ..."); a buy that found nothing is tried again every half hour up to t->tradeTries times
    (before 20:00). Then the cart moves on to the building of the first slot left, else home (ev->from): the
@@ -1068,6 +1069,7 @@ void he_RunTrade(AIJOB *ev) {
   AIOBJ *g;
   int i;
   int found;
+  int moved = 0; /* the port's: whether the cargo went to the store, where the original asked the last move's slot */
 
   n = 0;
   flags = left = 0;
@@ -1076,21 +1078,8 @@ void he_RunTrade(AIJOB *ev) {
   chr = 0;
   if (ev->stage == -2) {
     ev->stage = 0;
-    he_SetEventChar(ev, ai_PlayerChar->id);
-  }
-  if (t->tradeMoveSlot != -1) {
-    if (cm_GetSlotState(t->tradeMoveSlot) == CM_SLOT_PENDING) {
-      gm_AddTime(&ev->end, 0, 1, 0);
-      return;
-    }
-    t->tradeMoveSlot = -1;
-  }
-  if (t->tradeMsgSlot != -1) {
-    if (cm_GetSlotState(t->tradeMsgSlot) == CM_SLOT_PENDING) {
-      gm_AddTime(&ev->end, 0, 1, 0);
-      return;
-    }
-    t->tradeMsgSlot = -1;
+    /* the port's: the player the original's machine read is the character's home's (aishared.h) */
+    he_SetEventChar(ev, (ev->chr != 0xffff ? ai_HomePlayer(&ai_Chars[ev->chr]) : ai_FirstHomePlayer())->id);
   }
   gm_FindById(0, &cart, 0, t->cart);
   gm_FindById(&bld, 0, 0, t->tradeBld);
@@ -1119,15 +1108,13 @@ void he_RunTrade(AIJOB *ev) {
   }
   if (found == 0) {
     if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
-      for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext())
-        t->tradeMoveSlot = cm_SendExSellObject(
-            store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
+      for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
+        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
     } else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) != 0) {
-      for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext())
-        t->tradeMoveSlot = cm_SendExSellObject(
-            store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
+      for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
+        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
     }
-    if (t->tradeMoveSlot == -1)
+    if (!moved)
       goto done;
     goto wait;
   }
@@ -1156,11 +1143,10 @@ void he_RunTrade(AIJOB *ev) {
             cm_SendExSellObject(store->objId, cargo->objId, g->id, put,
                                 ai_OwnPlayer, price);
             if (chr != 0)
-              he_TradeBudget(ev, chr, price * put);
+              chr->budget += price * put;
             if ((have -= put) != 0)
-              t->tradeMoveSlot = cm_SendExSellObject(
-                  -1, cargo->objId, g->id, have, ai_OwnPlayer,
-                  (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 0.8));
+              cm_SendExSellObject(-1, cargo->objId, g->id, have, ai_OwnPlayer,
+                                  (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 0.8));
           }
         }
         t->tradeSell[i] = 0;
@@ -1194,8 +1180,7 @@ void he_RunTrade(AIJOB *ev) {
           n = min(n, left / price);
           n = n < 0 ? 0 : n;
           if (n != 0)
-            t->tradeMoveSlot = cm_SendExSellObject(
-                cargo->objId, store->objId, g->id, n, ai_OwnPlayer, price);
+            cm_SendExSellObject(cargo->objId, store->objId, g->id, n, ai_OwnPlayer, price);
           if (chr != 0 && chr->bld != 0)
             sprintf(buf,
                     "Meister %s (%s) kauft f\xfcr %li Credits (hat %li) %li "
@@ -1204,7 +1189,7 @@ void he_RunTrade(AIJOB *ev) {
                     (&ai_Goods[g->id])->name);
           left -= price * n;
           if (chr != 0)
-            he_TradeBudget(ev, chr, -price * n);
+            chr->budget -= price * n;
         }
         if (n == 0 && t->tradeTries != 0) {
           flags |= 1;
@@ -1258,7 +1243,7 @@ void he_RunTrade(AIJOB *ev) {
     gm_AddTime(&ev->end, 0, 5, 0);
     return;
   }
-  t->tradeMsgSlot = cm_SendLongMessage(&m);
+  cm_SendLongMessage(&m);
   gm_AddTime(&ev->end, 0, 10, 0);
   return;
 moving:

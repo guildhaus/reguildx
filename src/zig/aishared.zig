@@ -92,6 +92,22 @@ pub const shared_kinds = [_]u8{
     0xa5, // HE_REICHSAMT_VERGABE, an election's award, a question (he_person.c he_RunOfficeAward)
     0x98, // HE_ALCHIMIST_LABOR, an alchemist's laboratory day (he_recipe.c he_RunAlchemistDay)
     0x67, // HE_PACHT, the lease auction of a forest, quarry or mine (he_person.c he_RunLeaseAuction)
+    // a business's errands: the work orders, its repairs, trade watches, hires and building work (he_errand.h)
+    0x02, // HE_UPGRADE_DUMMY, an item's sale into a building (he_c.c he_RunObjectUpgrade)
+    0x03, // HE_ABBAU, the mining (he_b.c he_RunExtraction)
+    0x04, // HE_PRODUKTION, the production (he_b.c he_RunProduktion)
+    0x06, // HE_ARBEITER_EINSTELLEN, the customers (he_c.c he_RunHireWorker)
+    0x08, // HE_VORKOMMEN_SUCHEN, a deposit search (he_b.c he_RunDepositSearch)
+    0x09, // HE_NEUE_VORKOMMEN_SUCHEN, a new deposit search (he_b.c he_RunNewDepositSearch)
+    0x0b, // HE_AI_WATCH_TRANSPORT, a trade watch of a cart (he_b.c he_RunTrade)
+    0x10, // HE_REPARATUR, a cart's repair (he_c.c he_RunCartRepair)
+    0x12, // HE_LAGERSLOTS_BAUEN, the storage slots (he_c.c he_RunSlotOrder)
+    0x13, // HE_LAGER_ERWEITERN, the storage capacity (he_c.c he_RunStoreExtension)
+    0x14, // HE_KRAEUTER_SAMMELN, the herb gathering (he_c.c he_RunHerbGathering)
+    0x15, // HE_GETIER_FANGEN, the animal hunt (he_c.c he_RunAnimalHunt)
+    0x1c, // HE_GEB_RENOVIEREN, a building's renovation (he_c.c he_RunRepair)
+    0x1e, // HE_GEB_UPGRADEN, a building's upgrade (he_c.c he_RunUpgrade)
+    0x28, // HE_ERNTEN, a harvest (he_c.c he_RunHarvest)
 };
 
 const shared_table: [256]bool = blk: {
@@ -261,11 +277,14 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x66));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x42));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x59));
-        // the kidnap, the message box, a tip, the plague's reaper
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x04));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x28));
+        // the kidnap, the message box, a tip, the plague's reaper, a transport
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x3c));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x78));
+        try testing.expectEqual(SendClass.event, sendClassOf(t, 0x0f));
         try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place

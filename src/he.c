@@ -737,6 +737,22 @@ AIJOB *he_CreateEvent(AIMSG *msg) {
   }
   return ev;
 }
+/* the port's: the job of a character whose record was freed under him, in a network game. The original left his job on
+   the freed slot, which the next record made takes: his next move left that record (sv.c sv_MoveMember), whose kind may
+   end it or drop a member. The slots differ between the machines and a one-machine event's worker (the sabotage 0x19,
+   the beating 0x1a) is one machine's, so that move hit a shared record on one machine alone. This record stays as a
+   freed one: cleared, never made, its id 0 as the freed slot's was */
+static AIJOB he_FreedJob;
+
+static void he_DetachFreedJob(const AIJOB *ev) {
+  AICHAR *c;
+
+  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
+    if (c->job == ev)
+      c->job = &he_FreedJob;
+  memset(&he_FreedJob, 0, sizeof(he_FreedJob));
+}
+
 /* 0x53e1f0, frees the event record `ev`: its message box text (+0x7c), its entry in he_QuickList when it is shown in the
    event bar (flags 8: releases its slot first, shrinks he_QuickTop), counts it off (he_EventCnt), clears it and,
    when it was the last used record, shrinks he_EventTop */
@@ -780,6 +796,8 @@ void he_FreeEvent(AIJOB *ev) {
     }
   }
   he_EventCnt--;
+  if (!GAME_SOLO())
+    he_DetachFreedJob(ev);
   memset(ev, 0, sizeof(AIJOB));
   if (ev == &he_Evts[he_EventTop]) {
     t = he_EventTop;
@@ -1347,6 +1365,34 @@ static void he_ShareLoadedDaily(AIJOB *e) {
   }
 }
 
+/* an older save's business errand (he_errand.h) as the port's: the send slots it kept, which no load keeps, none, a
+   production's done make as sent; a sale's made object, which its slot alone named, none (the sale ends without its
+   effects); a customers spawn's, which its slot alone named, spawned anew */
+static void he_ShareLoadedBusiness(AIJOB *e) {
+  switch (e->kind) {
+  case HE_PRODUKTION:
+    if (e->productionSlot >= 0)
+      e->productionSlot = HE_PRODUCTION_SENT;
+    else
+      e->productionSlot = HE_PRODUCTION_NONE;
+    break;
+  case HE_AI_WATCH_TRANSPORT:
+    e->tradeMoveSlot = -1;
+    e->tradeMsgSlot = -1;
+    break;
+  case HE_ERNTEN:
+    e->harvestSlot = -1;
+    break;
+  case HE_UPGRADE_DUMMY:
+    e->saleMade = -1;
+    break;
+  case HE_ARBEITER_EINSTELLEN:
+    if (e->stage == 2)
+      e->stage = 1;
+    break;
+  }
+}
+
 void he_ShareLoadedEvents(void) {
   AIJOB *e;
   int i;
@@ -1365,6 +1411,8 @@ void he_ShareLoadedEvents(void) {
     }
     if ((e->opts & HE_COPY_MARKS) != 0 && HE_KIND_IN(e->kind, he_DailyKinds))
       he_ShareLoadedDaily(e);
+    if ((e->opts & HE_COPY_MARKS) != 0 && he_IsBusinessErrand(e->kind))
+      he_ShareLoadedBusiness(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }
@@ -1496,38 +1544,52 @@ void he_MakeLoadedHumanEvents(void) {
   ai_SharedEnd(region);
 }
 
-/* the due record of a shared kind with the lowest id above `after` and below `below`, 0 none. One whose message asked
-   for a run every frame (the history's comment 0x52 and the robber knights' countdown 0x51, the investment's return
-   0x56) is due at every minute's pass: the original's ran at each of its machine's frames, whatever its due clock */
-static AIJOB *he_NextSharedDue(int after, int below) {
-  AIJOB *e, *best = 0;
-  int i;
+/* whether the record e of a shared kind is due. One whose message asked for a run every frame (the history's comment
+   0x52 and the robber knights' countdown 0x51, the investment's return 0x56) is due at every minute's pass: the
+   original's ran at each of its machine's frames, whatever its due clock */
+static int he_SharedDue(const AIJOB *e) {
+  return (e->opts & HE_OPT_EVERY_FRAME) != 0 || gm_CompareTime(&ai_Time_rec, &e->end) > 0;
+}
 
-  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
-    e = &he_Evts[i];
-    if (e->kind == 0 || !he_KindShared(e->kind) || e->id <= after || e->id >= below ||
-        (unsigned char)e->kind >= HE_KINDS ||
-        ((e->opts & HE_OPT_EVERY_FRAME) == 0 && gm_CompareTime(&ai_Time_rec, &e->end) <= 0))
-      continue;
-    if (best == 0 || e->id < best->id)
-      best = e;
-  }
-  return best;
+/* a pass's shared records in the order of their ids: an id and its record's slot */
+typedef struct HESHAREDREC {
+  int id, slot;
+} HESHAREDREC;
+
+static HESHAREDREC he_SharedPass[HE_EVENTS];
+
+static int he_SharedPassOrder(const void *a, const void *b) {
+  int x = ((const HESHAREDREC *)a)->id, y = ((const HESHAREDREC *)b)->id;
+
+  return (x > y) - (x < y);
 }
 
 /* the port's: the shared kinds' records on every machine, in the events' region. The original's pass went by the
-   records' slots, which differ between machines; the ids do not. A record made during the pass runs from the next
-   minute on, as one made into a slot the pass had passed did; a handler may free any record, its own too, as the
-   next one is looked up afresh. A record waits for no send slot (exSlot): its sends applied in place, and the slot
-   number it kept is each machine's, whose send ring may by now have lent it to a send of its own still on the way */
+   records' slots, which differ between machines; the ids do not. A record made during the pass (its id at or above
+   the counter at its start) runs from the next minute on, as one made into a slot the pass had passed did. The
+   records are listed by id once; each one's slot is looked at afresh when its turn comes, so a handler may free any
+   record, its own too, or make one due that comes later. A record waits for no send slot (exSlot): its sends applied
+   in place, and the slot number it kept is each machine's, whose send ring may by now have lent it to a send of its
+   own still on the way */
 static void he_RunSharedEvents(void) {
-  int below = ai_EventId, after = -1;
+  int below = ai_EventId, n = 0, i;
   AISHARED region;
   AIJOB *e;
 
+  for (i = 0; i <= he_EventTop && i < HE_EVENTS; i++) {
+    e = &he_Evts[i];
+    if (e->kind != 0 && (unsigned char)e->kind < HE_KINDS && he_KindShared(e->kind) && e->id < below) {
+      he_SharedPass[n].id = e->id;
+      he_SharedPass[n].slot = i;
+      n++;
+    }
+  }
+  qsort(he_SharedPass, n, sizeof(he_SharedPass[0]), he_SharedPassOrder);
   region = ai_SharedBegin(AI_PART_EVENTS);
-  while ((e = he_NextSharedDue(after, below)) != 0) {
-    after = e->id;
+  for (i = 0; i < n; i++) {
+    e = &he_Evts[he_SharedPass[i].slot];
+    if (e->kind == 0 || e->id != he_SharedPass[i].id || !he_SharedDue(e))
+      continue;
     ai_CountEventRun(e->kind, 1);
     he_RecheckEventPerson(e);
     e->exSlot = -1;
@@ -2728,8 +2790,9 @@ void he_PostEventA6(void) {
   he_MakeTownEvent(HE_STADTWACHE_STREIFE);
 }
 void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
-  /* an errand's alloc runs on its active copy alone, as a one machine's event's (he_errand.h) */
-  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsErrand(e))
+  /* an errand's alloc runs on its active copy alone, as a one machine's event's (he_errand.h); a business's errand's
+     room move goes by its messages too, applied in place in the events' region */
+  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsErrand(e) || he_IsBusinessErrand(e->kind))
     sv_SendToGroup(o, it, c, e);
   else
     sv_MoveToGroup(o, it, c, e);
