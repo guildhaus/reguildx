@@ -2653,8 +2653,9 @@ void he_AllocSabotage(AIJOB *e) {
    stage is 6. 6: back home (else 4 more minutes) it is cancelled. 7: the accusation answered, the proof goes to the
    watch (cm_SendProofExecuted), the stage is 8 in 10 minutes. 8: while the watch event still holds it 6 more minutes,
    then the saboteur walks home (stage 6). Stages -2 / -1 kill the saboteur and free the event.
-   @original the proof of the stage 7 goes to the character whose netId is the watch event's id (gm_FindChar of
-   AIJOB.sabotageWatch, 0x55929b), mostly none, where the watch's guard was meant. Kept.
+   The port's: fixes the original's proof of the stage 7, which went to the character whose netId is the watch event's
+   id (gm_FindChar of AIJOB.sabotageWatch, 0x55929b), mostly none: it goes to the watch's character, as the burglary's
+   does (he_RunBurglary).
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read in the run that made
    it (sabotageCrime); its news are notices. The blasts' smoke, earth and explosion are each machine's display, drawn
@@ -2745,9 +2746,7 @@ void he_RunSabotage(AIJOB *e) {
       e->stage = -1;
       return;
     }
-    c = gm_FindChar(x->sabotageWatch);
-    if (c != 0)
-      cm_SendProofExecuted(x->sabotageCrime, c->netId);
+    cm_SendProofExecuted(x->sabotageCrime, ai_Chars[w->chr].netId);
     e->stage = 8;
     gm_AddTime(&e->end, 0, 10, 0);
     return;
@@ -3242,8 +3241,9 @@ void he_AllocBrawl(AIJOB *e) {
    both (0x173b / 0x173a) and the victim pays (2 with the item 0x2b4, else 1 less), a loss tells both (0x173d / 0x173c);
    then the accusation (gv_Accuse 0x15) and, for a victim not a player, a relation loss of 25. 5: back home (else 4 more
    minutes) it is cancelled. Stages -2 / -1 kill the thug and free the event.
-   @original the proof of the stage 8 goes to the character whose netId is the watch event's id (gm_FindChar of
-   AIJOB.brawlWatch, 0x55aa8a), mostly none, where the watch's guard was meant. Kept.
+   The port's: fixes the original's proof of the stage 8, which went to the character whose netId is the watch event's
+   id (gm_FindChar of AIJOB.brawlWatch, 0x55aa8a), mostly none: it goes to the watch's character, as the burglary's does
+   (he_RunBurglary).
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read in the run that made
    it (brawlCrime); its news are notices */
@@ -3331,9 +3331,7 @@ void he_RunBrawl(AIJOB *e) {
       e->stage = -1;
       return;
     }
-    c = gm_FindChar(br->brawlWatch);
-    if (c != 0)
-      cm_SendProofExecuted(br->brawlCrime, c->netId);
+    cm_SendProofExecuted(br->brawlCrime, ai_Chars[w->chr].netId);
     e->stage = 9;
     gm_AddTime(&e->end, 0, 10, 0);
     return;
@@ -8236,10 +8234,11 @@ void he_RunNightWatch(AIJOB *ev) {
    at its price (no store: the loot is lost); the player gets the loot list (0x1a85), the owner 0x1a86; a failed robbery
    tells the player 0x19e7 and the owner 0x19e9; freed. Stages -2 / -1 send the gang home ("Raubzug") and free the
    record.
-   @original the proof of the stage 3 goes to the character whose netId is the patrol event's id (gm_FindChar of
-   AIJOB.robberyWatch, 0x566c96), mostly none, where the patrol's guard was meant. The stage 1 asks for the door of a
-   target gone (sv_IsAtDoor of none, 0x5669e6), and the stages 2 and 5 read the owner of a target without one
-   (ai_Chars[0xffff], 0x566aed, 0x566fb0). Kept.
+   The port's: fixes the original's proof of the stage 3, which went to the character whose netId is the patrol event's
+   id (gm_FindChar of AIJOB.robberyWatch, 0x566c96), mostly none: it goes to the patrol's character, who also gets the
+   stage 4's reward, as the burglary's does (he_RunBurglary).
+   @original the stage 1 asks for the door of a target gone (sv_IsAtDoor of none, 0x5669e6), and the stages 2 and 5 read
+   the owner of a target without one (ai_Chars[0xffff], 0x566aed, 0x566fb0). Kept.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its sends in place, so the watch is bound in place (he_WatchCatchesHere) and the accusation's crime read in
    the run that made it (robberyCrime); its news are notices */
@@ -8332,9 +8331,7 @@ void he_RunRobbery(AIJOB *ev) {
       ev->stage = -1;
       return;
     }
-    guard = gm_FindChar(x->robberyWatch);
-    if (guard != 0)
-      cm_SendProofExecuted(x->robberyCrime, guard->netId);
+    cm_SendProofExecuted(x->robberyCrime, ai_Chars[w->chr].netId);
     ev->stage = 4;
     gm_AddTime(&ev->end, 0, 10, 0);
     return;
