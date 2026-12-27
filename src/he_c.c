@@ -5876,6 +5876,14 @@ void he_AllocKidnap(AIJOB *ev) {
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
    stream, its sends in place, its news notices; the ransom message 0x3d, of a kind that is not shared, goes from the
    master's home (cm.c cm_SendEventFromHome) */
+static int he_GangMemberGone(AIJOB *ev) {
+  int k;
+
+  for (k = 0; k < 8; k++)
+    if (ev->ids[k] != -1 && gm_FindChar(ev->ids[k]) == 0)
+      return 1;
+  return 0;
+}
 void he_RunKidnap(AIJOB *ev) {
   AIJOB *x = ev;
   AIBLD *b;
@@ -5897,7 +5905,9 @@ void he_RunKidnap(AIJOB *ev) {
       return;
     }
     room = gm_GetGebaeudeHauptraum(b);
-    if (room == 0) {
+    /* the port's: fixes the original's stages 0 to 2, which read every member of the gang without a test (0x56099f,
+       0x560a67, 0x560be9): a kidnap whose member is gone is cancelled, as one without its building */
+    if (room == 0 || he_GangMemberGone(ev)) {
       ev->stage = -1;
       return;
     }
@@ -5915,7 +5925,7 @@ void he_RunKidnap(AIJOB *ev) {
     return;
   case 1:
     b = gm_FindBuildingById(x->kidnapTarget);
-    if (b == 0) {
+    if (b == 0 || he_GangMemberGone(ev)) {
       ev->stage = -1;
       return;
     }
@@ -5937,8 +5947,8 @@ void he_RunKidnap(AIJOB *ev) {
     victim = gm_FindChar(x->kidnapVictim);
     master = gm_FindChar(ai_Chars[ev->chr].netId);
     b = gm_BuildQuery(1, 1, x->kidnapGuild);
-    if (b == 0 || victim == 0 || master == 0 || victim->heldRounds != 0)
-      cancel = 1; /* no guild, victim or master, or a held victim */
+    if (b == 0 || victim == 0 || master == 0 || victim->heldRounds != 0 || he_GangMemberGone(ev))
+      cancel = 1; /* no guild, victim or master, a held victim, or (the port's) a gone member */
     else
       cancel = 0;
     if (cancel) {
@@ -7111,7 +7121,9 @@ void he_RunAttack(AIJOB *ev) {
   case 0:
     b = gm_BuildQuery(1, 1, ev->raidTarget);
     home = gm_BuildQuery(1, 1, ev->raidStart);
-    if (b == 0 || home == 0)
+    /* the port's: fixes the original's stages 0 and 1, which read every member of the gang without a test (0x563a69,
+       0x563ae4): an attack whose member is gone ends, here as one without its buildings, before anyone set off */
+    if (b == 0 || home == 0 || he_GangMemberGone(ev))
       break;
     for (i = 0; i < 8; i++) {
       if (ev->ids[i] != -1) {
@@ -7126,6 +7138,10 @@ void he_RunAttack(AIJOB *ev) {
     ev->stage = 1;
     return;
   case 1:
+    if (he_GangMemberGone(ev)) {
+      ev->stage = -1;
+      return;
+    }
     for (i = 0; i < 8; i++) {
       if (ev->ids[i] != -1 && (c = gm_FindChar(ev->ids[i]))->scene != 0 &&
           c->scene->actions != 0) {
@@ -7254,9 +7270,10 @@ void he_RunAttack(AIJOB *ev) {
     for (i = 0; i < 8; i++) {
       if (ev->ids[i] != -1 && (c = gm_FindChar(ev->ids[i])) != 0) {
         cm_SendChrStop(c->netId);
+        /* the port's: fixes the original's end, which read the start building's main room without a test (0x56426a):
+           without one the gang walks to the building, as it set off to the target's */
         if (home != 0)
-          cm_SendChrGotoBuilding(c->netId, home->id, room->objId, 0, 0,
-                                 "Angriff");
+          cm_SendChrGotoBuilding(c->netId, home->id, room != 0 ? room->objId : -1, 0, 0, "Angriff");
         he_ErrandMoveOut(ev, c);
       }
     }
