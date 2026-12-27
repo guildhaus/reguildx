@@ -4772,8 +4772,7 @@ void cm_ExecCutscene(G28REC *m) {
       cm_CutInfos[i].ready = 0;
       cm_CutInfos[i].fresh = 0;
       cm_CutInfos[i].valid = 0;
-      if (party->members[i] != -1 &&
-          (c = gm_FindChar(party->members[i])) != 0) {
+      if (party->members[i] != -1 && (c = gm_FindChar(party->members[i])) != 0 && c->partyId == party->id) {
         int v = -1;
 
         cm_BeginFieldBlock(c, c->netId);
@@ -4785,7 +4784,11 @@ void cm_ExecCutscene(G28REC *m) {
   if (party->host != -1) {
     int v = -1;
 
-    if ((c = gm_FindChar(party->host)) != 0) {
+    /* the port's: only a link to this party is cleared. The original (0x4e480a) cleared the host's on every
+       machine at its cutscene's end, also where the host was no member and was in another party by then (a fight
+       of computers he hosts while his own fight runs): that party's fight then waited for his ready for ever
+       (cmfight.c cm_FightReadyArrived), and so did the day's end */
+    if ((c = gm_FindChar(party->host)) != 0 && c->partyId == party->id) {
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValue(4, 1, (char *)&c->partyId - cm_FieldObject, &v);
       cm_SendFieldValues();
