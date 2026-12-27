@@ -347,6 +347,37 @@ pub fn build(b: *std.Build) void {
     game.step.dependOn(stage);
     b.step("run", "stage, then start the game (reguildx.exe; arguments after --, e.g. DIRECTWINDOW or FULLSCREEN)").dependOn(&game.step);
 
+    // ---- dump: a full minidump of a running game (tools/dump.zig), 32-bit like the game ---------------------
+    const dump_mod = b.createModule(.{
+        .root_source_file = b.path("tools/dump.zig"),
+        .target = target,
+        .optimize = .debug,
+    });
+    dump_mod.linkSystemLibrary("dbghelp", .{});
+    const dump_exe = b.addExecutable(.{ .name = "dump", .root_module = dump_mod });
+    const dump_run = b.addRunArtifact(dump_exe);
+    dump_run.addPassthruArgs();
+    dump_run.has_side_effects = true;
+    const dump_step = b.step("dump", "write a full minidump of a running game (`zig build dump -- <pid> [file]`)");
+    dump_step.dependOn(&dump_run.step);
+
+    // ---- stacks: a game's threads' stacks by cdb from a dump or a running game (tools/stacks.zig) -------------
+    // netsim's --dump-on-stall uses cdb too; reguildx.pdb is installed beside reguildx.exe
+    const cdb_path = cdbPath(b);
+    const sym_dir = b.graph.path(.install_prefix, "bin");
+    const stacks_mod = b.createModule(.{
+        .root_source_file = b.path("tools/stacks.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const stacks_run = b.addRunArtifact(b.addExecutable(.{ .name = "stacks", .root_module = stacks_mod }));
+    stacks_run.addArg(cdb_path);
+    stacks_run.addDirectoryArg(sym_dir);
+    stacks_run.addPassthruArgs();
+    stacks_run.has_side_effects = true;
+    const stacks_step = b.step("stacks", "a game's threads' stacks by cdb (`zig build stacks -- <dump or pid>`)");
+    stacks_step.dependOn(&stacks_run.step);
+
     // ---- netsim: stage, then a network game on this PC without the menus, its logs compared (tools/netsim.zig) --
     const netsim_mod = b.createModule(.{
         .root_source_file = b.path("tools/netsim.zig"),
@@ -355,11 +386,15 @@ pub fn build(b: *std.Build) void {
     });
     // the test player's script format, for the check of its outcomes (tools/testplay_check.zig)
     netsim_mod.addImport("testplay", b.createModule(.{ .root_source_file = b.path("src/zig/testplay.zig") }));
+    netsim_mod.addImport("stacks", stacks_mod);
     const netsim = b.addExecutable(.{ .name = "netsim", .root_module = netsim_mod });
     const netsim_run = b.addRunArtifact(netsim);
     netsim_run.addDirectoryArg(run_dir);
     netsim_run.addFileArg(run_dir.path(b, "reguildx.exe"));
     netsim_run.addArtifactArg(netsum_diff);
+    netsim_run.addArtifactArg(dump_exe);
+    netsim_run.addArg(cdb_path);
+    netsim_run.addDirectoryArg(sym_dir);
     netsim_run.addPassthruArgs();
     netsim_run.has_side_effects = true;
     netsim_run.step.dependOn(stage);
@@ -629,6 +664,17 @@ fn savedGameDir(b: *std.Build) ?[]const u8 {
     const no_bom = if (std.mem.startsWith(u8, text, bom)) text[bom.len..] else text;
     const dir = std.mem.trim(u8, no_bom, " \t\r\n");
     return if (dir.len == 0) null else dir;
+}
+
+/// tools/bootstrap's cdb: the one beside the zig that builds (a worktree builds with its first checkout's
+/// toolchain, docs/lockstep.md), else the checkout's own, which need not exist (tools/stacks.zig says so)
+fn cdbPath(b: *std.Build) []const u8 {
+    const sub_path = "cdb/cdb.exe";
+    if (std.fs.path.dirname(b.graph.zig_exe)) |zig_dir| if (std.fs.path.dirname(zig_dir)) |toolchain| {
+        const beside = std.fs.path.join(b.graph.arena, &.{ toolchain, sub_path }) catch @panic("OOM");
+        if (std.Io.Dir.cwd().access(b.graph.io, beside, .{})) |_| return beside else |_| {}
+    };
+    return b.root.joinString(b.graph.arena, ".toolchain/" ++ sub_path) catch @panic("OOM");
 }
 
 /// Every file under `sub_path` (a directory argument alone is not hashed: each file is an input of its own).

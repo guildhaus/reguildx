@@ -35,8 +35,9 @@ Windows only, with The Guild Gold installed. From the repository root, with the 
 tools\bootstrap.cmd "C:\Program Files\GOG Galaxy\Games\The Guild Gold"
 ```
 
-This installs the pinned Zig into `.toolchain/zig` and saves the game's path in `.toolchain/game-dir` (no admin
-rights, nothing outside the repository; the install is only read).
+This installs the pinned Zig into `.toolchain/zig`, the pinned cdb (Microsoft's console debugger, a 44 MB download;
+`-NoDebugger` skips it) into `.toolchain/cdb` and saves the game's path in `.toolchain/game-dir` (no admin rights,
+nothing outside the repository; the install is only read).
 
 ## Build
 
@@ -51,6 +52,8 @@ rights, nothing outside the repository; the install is only read).
 .toolchain\zig\zig build netreplay -- netrec-p1.rec :: replays player 1's recording, its log compared
 .toolchain\zig\zig build upnp -- 47531          :: forwards a UDP port by UPnP on this PC's router, lists it, removes it
 .toolchain\zig\zig build netsim -- --testplayer 0=tp.txt ... :: player 0 issues the commands of the script tp.txt (src/zig/testplay.zig)
+.toolchain\zig\zig build dump -- 1234 [file]        :: a full minidump of the running game with pid 1234
+.toolchain\zig\zig build stacks -- reguildx-1234.dmp :: its threads' stacks and source lines by cdb (or a pid)
 ```
 
 A pushed tag `v*` builds the zip on GitHub and attaches it to the tag's release (`.github/workflows/release.yml`).

@@ -2,7 +2,7 @@
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
 //! [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--port N]
-//! [--join ADDRESS] [game arguments...]`
+//! [--join ADDRESS] [--dump-on-stall S] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
@@ -97,6 +97,12 @@
 //! on the issuing machine and, for a player command that arrived, the same on every other machine. A line whose time
 //! the run did not reach is listed, not a failure. The exit code is the worst of the checks.
 //!
+//! --dump-on-stall S watches for a hang: once no game's log has grown for S seconds, each game is dumped
+//! (tools/dump.zig) to stall-p<k>.dmp in the run directory and its main thread's stack printed by cdb
+//! (tools/stacks.zig), then the games are stopped, the checks run on what the logs have, and the run ends with a
+//! "netsim: stalled" line and exit code 3. 0 turns it off; the default is 120, past the longest pause of a run that
+//! does not hang (printed at the end as the logs' longest pause).
+//!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
 //! time) and leaves out the drawing (NODRAW, include/netrec.h: one frame every 2 s, so that the frames are not held
@@ -118,6 +124,7 @@ const std = @import("std");
 const testplay = @import("testplay");
 const check = @import("testplay_check.zig");
 const drawcheck = @import("drawlog_check.zig");
+const stacks = @import("stacks");
 const Io = std.Io;
 const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
@@ -131,6 +138,9 @@ const min_players = 2;
 const max_players = 8;
 
 const default_timescale = 20;
+const default_dump_on_stall_s = 120;
+/// netsim's exit code for a hang caught by --dump-on-stall (netsum-diff's 0 to 2 for the logs)
+const stalled_code = 3;
 /// --loss's percent of every datagram
 const all_lost = 100;
 
@@ -172,6 +182,8 @@ const Options = struct {
     port: ?u16 = null,
     /// --join ADDRESS: the joiners' IP=; null: 127.0.0.1 on the game port
     join: ?[]const u8 = null,
+    /// --dump-on-stall S: the seconds without a log's growth that are a hang; 0 none
+    dump_on_stall_s: u32 = default_dump_on_stall_s,
     game_args: std.ArrayList([]const u8) = .empty,
 };
 
@@ -182,23 +194,41 @@ pub fn main(init: std.process.Init) !void {
     var buf: [4096]u8 = undefined;
     var fw = Io.File.stdout().writer(io, &buf);
     const out = &fw.interface;
-    if (args.len < 4) {
-        try out.print("usage: netsim <run dir> <reguildx.exe> <netsum-diff.exe> [options]\n", .{});
+    if (args.len < 7) {
+        try out.writeAll("usage: netsim <run dir> <reguildx.exe> <netsum-diff.exe> <dump.exe> <cdb.exe> " ++
+            "<symbol dir> [options]\n");
         try out.flush();
         std.process.exit(2);
     }
     // absolute, as the games and netsum-diff run in the run directory
     const cwd = Dir.cwd();
     const run_dir = try cwd.realPathFileAlloc(io, args[1], arena);
-    const exe = try cwd.realPathFileAlloc(io, args[2], arena);
-    const diff_exe = try cwd.realPathFileAlloc(io, args[3], arena);
-    const code = run(io, init.gpa, arena, run_dir, exe, diff_exe, args[4..], out) catch |err| blk: {
+    const tools: Tools = .{
+        .exe = try cwd.realPathFileAlloc(io, args[2], arena),
+        .diff = try cwd.realPathFileAlloc(io, args[3], arena),
+        .dump = try cwd.realPathFileAlloc(io, args[4], arena),
+        // cdb only when bootstrap installed it
+        .cdb = args[5],
+        .sym_dir = args[6],
+        .env = init.environ_map,
+    };
+    const code = run(io, init.gpa, arena, run_dir, tools, args[7..], out) catch |err| blk: {
         out.print("netsim: {t}\n", .{err}) catch {};
         break :blk 2;
     };
     out.flush() catch {};
     std.process.exit(code);
 }
+
+/// the programs netsim runs: the game, netsum-diff, and for --dump-on-stall the dump writer, cdb and the game's symbols
+const Tools = struct {
+    exe: []const u8,
+    diff: []const u8,
+    dump: []const u8,
+    cdb: []const u8,
+    sym_dir: []const u8,
+    env: *const std.process.Environ.Map,
+};
 
 fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     var o: Options = .{};
@@ -282,6 +312,9 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--join") and has_value) {
             i += 1;
             o.join = args[i];
+        } else if (std.mem.eql(u8, a, "--dump-on-stall") and has_value) {
+            i += 1;
+            o.dump_on_stall_s = try std.fmt.parseInt(u32, args[i], 10);
         } else if (std.mem.eql(u8, a, "--solo")) {
             o.solo = true;
         } else if (std.mem.eql(u8, a, "--load") and has_value) {
@@ -533,7 +566,9 @@ fn deleteOldLogs(io: Io, dir: Dir, out: *Io.Writer) !void {
         const old_trace = std.mem.startsWith(u8, e.name, "nettrace-") and std.mem.endsWith(u8, e.name, ".log");
         const old_rec = std.ascii.startsWithIgnoreCase(e.name, "netrec-p") and std.ascii.endsWithIgnoreCase(e.name, ".rec");
         const old_draw = std.mem.startsWith(u8, e.name, "drawlog-") and std.mem.endsWith(u8, e.name, ".log");
-        if (!(old_sum or old_trace or old_rec or old_draw) or e.name.len > names[0].len or n == names.len) continue;
+        const old_dump = std.mem.startsWith(u8, e.name, "stall-p") and std.mem.endsWith(u8, e.name, ".dmp");
+        const old = old_sum or old_trace or old_rec or old_draw or old_dump;
+        if (!old or e.name.len > names[0].len or n == names.len) continue;
         @memcpy(names[n][0..e.name.len], e.name);
         lens[n] = e.name.len;
         n += 1;
@@ -542,7 +577,16 @@ fn deleteOldLogs(io: Io, dir: Dir, out: *Io.Writer) !void {
         try out.print("netsim: cannot delete {s}: {t}\n", .{ names[k][0..lens[k]], err });
 }
 
-fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe: []const u8, args: []const []const u8, out: *Io.Writer) !u8 {
+fn run(
+    io: Io,
+    gpa: Allocator,
+    arena: Allocator,
+    run_dir: []const u8,
+    tools: Tools,
+    args: []const []const u8,
+    out: *Io.Writer,
+) !u8 {
+    const exe = tools.exe;
     const o = try parseOptions(arena, args);
     var dir = try Dir.cwd().openDir(io, run_dir, .{ .iterate = true });
     defer dir.close(io);
@@ -614,6 +658,11 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     // runs until the minutes are reached, the timeout, or every window is closed
     var last_report: i64 = 0;
     var minutes = try arena.alloc(usize, o.players);
+    const grown = try arena.alloc(usize, o.players);
+    @memset(grown, 0);
+    var grew_at = Io.Timestamp.now(io, .awake);
+    var longest_pause_s: i64 = 0;
+    var stalled = false;
     while (true) {
         var alive: usize = 0;
         var ended_early: usize = 0;
@@ -628,6 +677,12 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
                 minutes[k] = std.mem.count(u8, text, "\n");
             }
         }
+        if (!std.mem.eql(usize, minutes, grown)) {
+            @memcpy(grown, minutes);
+            grew_at = Io.Timestamp.now(io, .awake);
+        }
+        const pause_s = elapsedS(io, grew_at);
+        longest_pause_s = @max(longest_pause_s, pause_s);
         const secs = elapsedS(io, start);
         if (secs - last_report >= 15) {
             last_report = secs;
@@ -656,14 +711,21 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
             try out.print("netsim: timeout after {d} s\n", .{secs});
             break;
         }
+        if (o.dump_on_stall_s != 0 and ended_early == 0 and pause_s >= o.dump_on_stall_s) {
+            try out.print("netsim: stalled: no game's log grew for {d} s, each game is dumped\n", .{pause_s});
+            try dumpStalled(io, arena, run_dir, tools, games.items, out);
+            stalled = true;
+            break;
+        }
         sleepMs(io, 1000);
     }
     for (games.items) |*g| g.stop(io);
+    try out.print("netsim: the logs' longest pause: {d} s\n", .{longest_pause_s});
 
     const code = if (o.solo) blk: {
         try out.print("netsim: single player: one log, none to compare it with\n", .{});
         break :blk 0;
-    } else try compareAll(io, arena, run_dir, diff_exe, &o, out);
+    } else try compareAll(io, arena, run_dir, tools.diff, &o, out);
     const server = try std.fmt.allocPrint(arena, "nettrace-{s}-{d}.log", .{
         if (o.solo) "solo" else "server", games.items[0].pid,
     });
@@ -675,7 +737,33 @@ fn run(io: Io, gpa: Allocator, arena: Allocator, run_dir: []const u8, exe: []con
     const draw_code = try reportDrawLogs(io, gpa, dir, games.items, out);
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
+    if (stalled) {
+        try out.print("netsim: stalled at game minutes", .{});
+        for (minutes, 0..) |m, k| try out.print(" p{d}={d}", .{ k, m });
+        try out.print(": the dumps are stall-p<k>.dmp in {s} (`zig build stacks -- <dump>`)\n", .{run_dir});
+        return stalled_code;
+    }
     return @max(code, drop_code, desync_code, leave_code, unframed_code, draw_code, region_code, script_code);
+}
+
+/// --dump-on-stall: each game dumped to stall-p<k>.dmp in the run directory, and its main thread's stack printed
+fn dumpStalled(
+    io: Io,
+    arena: Allocator,
+    run_dir: []const u8,
+    tools: Tools,
+    games: []const Game,
+    out: *Io.Writer,
+) !void {
+    for (games, 0..) |g, k| {
+        if (g.done) continue;
+        const path = try std.fs.path.join(arena, &.{ run_dir, try std.fmt.allocPrint(arena, "stall-p{d}.dmp", .{k}) });
+        try out.flush();
+        if (!try stacks.dump(io, arena, tools.dump, g.pid, path, out)) continue;
+        try out.print("netsim: player {d}'s main thread (pid {d}):\n", .{ k, g.pid });
+        try out.flush();
+        _ = try stacks.write(io, arena, tools.env, tools.cdb, tools.sym_dir, .{ .dump = path }, .main, out);
+    }
 }
 
 /// the fewest minutes of the logs of the games that play on (a dropped game's log stops)
@@ -1079,6 +1167,7 @@ fn checkScripts(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *con
 test {
     _ = check;
     _ = drawcheck;
+    _ = stacks;
 }
 
 test "parseOptions takes the game port" {
@@ -1097,6 +1186,15 @@ test "freePort passes over a port a socket holds" {
     const port = sock.address.getPort();
     try std.testing.expect(!portFree(io, port));
     try std.testing.expect(try freePort(io, port) != port);
+}
+
+test "parseOptions takes the stall's seconds, 0 none" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqual(default_dump_on_stall_s, (try parseOptions(arena.allocator(), &.{})).dump_on_stall_s);
+    try std.testing.expectEqual(0, (try parseOptions(arena.allocator(), &.{ "--dump-on-stall", "0" })).dump_on_stall_s);
+    const o = try parseOptions(arena.allocator(), &.{ "--dump-on-stall", "30" });
+    try std.testing.expectEqual(30, o.dump_on_stall_s);
 }
 
 test "parseOptions takes the test players' scripts" {

@@ -15,9 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Pinned zig (tools/bootstrap, without a game install)
+      - name: Pinned zig (tools/bootstrap, without a game install or debugger)
         shell: cmd
-        run: tools\bootstrap.cmd -NoGame
+        run: tools\bootstrap.cmd -NoGame -NoDebugger
 
       - name: Format
         shell: cmd

@@ -1030,6 +1030,14 @@ day, which ANSWER answers too, as the history's questions the setup HISTORY brin
   live machine and the others play on alike.
 - **Code the scripted run does not reach**: a test player line or a test setup (above); otherwise a local experiment
   (forced decisions, not committed) whose logs agree.
+- **A hang**: netsim watches every run for one (`--dump-on-stall S`, 120 s by default, 0 off). Once no game's log
+  has grown for S seconds, it dumps each game to `stall-p<k>.dmp` in the run directory, prints each one's main
+  thread with its source lines and the locals of its top frames in the game, stops the games and ends with a
+  "netsim: stalled" line and exit code 3. The end of a run prints the logs' longest pause (under 20 s in the
+  scripted run). `zig build stacks -- <dump>` prints every thread of a dump, `zig build stacks -- <pid>` those of a
+  running game (attached noninvasively: the game runs on), and `zig build dump -- <pid>` writes a dump. The cdb of
+  `.toolchain/cdb` reads them (tools/bootstrap.cmd installs it), with the symbols of `zig-out/bin/reguildx.pdb`: a
+  dump read after a rebuild has none for the game.
 - **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
   run's game port is its own: the first free one from 7531 up (`--port N` names one), in every player's options
   file and the joiners' `IP=127.0.0.1:<port>`; a host whose server finds the port taken meanwhile starts again on the
