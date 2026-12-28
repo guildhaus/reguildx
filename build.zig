@@ -13,6 +13,10 @@
 
 const std = @import("std");
 
+/// Every function of the game keeps its frame pointer, the target's default made explicit: cdb (`zig build stacks`)
+/// walks the EBP chain, and lld-link's PDB has no FPO records that would take it past a frame without one.
+const omit_frame_pointer = false;
+
 pub fn build(b: *std.Build) void {
     const target = b.resolveTargetQuery(.{ .cpu_arch = .x86, .os_tag = .windows, .abi = .gnu });
     // The Zig half's mode. Default safe: it keeps its safety checks (bounds, overflow) at full speed.
@@ -49,6 +53,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/zig/root.zig"),
         .target = target,
         .optimize = optimize,
+        .omit_frame_pointer = omit_frame_pointer,
         .link_libc = true,
         // the deterministic math (src/zig/dmath/), the C half's through dmath_c.zig
         .imports = &.{.{ .name = "dmath", .module = dmathModule(b, target, optimize) }},
@@ -93,6 +98,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/zig/d3dx8.zig"),
         .target = target,
         .optimize = optimize,
+        .omit_frame_pointer = omit_frame_pointer,
         .link_libc = true,
         .imports = &.{
             .{ .name = "d3dx8_c", .module = d3dx_c.createModule() },
@@ -119,11 +125,13 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/zig/server/srv_c.zig"),
         .target = target,
         .optimize = optimize,
+        .omit_frame_pointer = omit_frame_pointer,
         .imports = &.{
             .{ .name = "zio", .module = b.createModule(.{
                 .root_source_file = b.path("src/zig/zio.zig"),
                 .target = target,
                 .optimize = optimize,
+                .omit_frame_pointer = omit_frame_pointer,
             }) },
             .{ .name = "miniupnpc", .module = miniupnpc_c.createModule() },
         },
@@ -565,6 +573,7 @@ fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.Res
         .root_source_file = b.path(root),
         .target = t,
         .optimize = optimize,
+        .omit_frame_pointer = omit_frame_pointer,
         .link_libc = true,
         .imports = &.{
             .{ .name = "game_c", .module = gameC(b, t, optimize) },
@@ -576,13 +585,23 @@ fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.Res
 
 /// The shared AI's rules (src/zig/aishared.zig), for t: the sim checks its question kinds against the shared kinds.
 fn aisharedModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
-    return b.createModule(.{ .root_source_file = b.path("src/zig/aishared.zig"), .target = t, .optimize = optimize });
+    return b.createModule(.{
+        .root_source_file = b.path("src/zig/aishared.zig"),
+        .target = t,
+        .optimize = optimize,
+        .omit_frame_pointer = omit_frame_pointer,
+    });
 }
 
 /// The deterministic math (src/zig/dmath/dmath.zig), for t.
 fn dmathModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     const root = b.path("src/zig/dmath/dmath.zig");
-    return b.createModule(.{ .root_source_file = root, .target = t, .optimize = optimize });
+    return b.createModule(.{
+        .root_source_file = root,
+        .target = t,
+        .optimize = optimize,
+        .omit_frame_pointer = omit_frame_pointer,
+    });
 }
 
 /// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t.
@@ -702,7 +721,13 @@ fn contains(list: []const []const u8, s: []const u8) bool {
 /// UBSan's traps, as the C half (cModule): its read of GetAdaptersAddresses' records in a malloc'd buffer is
 /// misaligned for their 8-byte fields on x86, which x86 reads, and the trap would end the game.
 fn miniupnpcLibrary(b: *std.Build, target: std.Build.ResolvedTarget, dir: std.Build.LazyPath) *std.Build.Step.Compile {
-    const mod = b.createModule(.{ .target = target, .optimize = .fast, .link_libc = true, .sanitize_c = .off });
+    const mod = b.createModule(.{
+        .target = target,
+        .optimize = .fast,
+        .link_libc = true,
+        .sanitize_c = .off,
+        .omit_frame_pointer = omit_frame_pointer,
+    });
     mod.addCSourceFiles(.{
         .root = dir.path(b, "src"),
         .files = &.{ "addr_is_reserved.c", "connecthostport.c", "igd_desc_parse.c", "minisoap.c", "minissdpc.c", "miniupnpc.c", "miniwget.c", "minixml.c", "portlistingparse.c", "receivedata.c", "upnpcommands.c", "upnpdev.c", "upnperrors.c", "upnpreplyparse.c" },
@@ -733,6 +758,7 @@ fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, flags: []const []con
         .strip = false,
         .sanitize_c = .off,
         .stack_protector = false,
+        .omit_frame_pointer = omit_frame_pointer,
     });
     mod.addIncludePath(b.path("include"));
     mod.addCSourceFiles(.{ .root = b.path("."), .files = sources, .flags = flags });
