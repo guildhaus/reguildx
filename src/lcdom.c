@@ -5471,6 +5471,10 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
           int none;
 
           none = -1;
+          /* fixes the original's bug, which sent the messages 0x37 and 0x36 (0x5b65e1, 0x5b66a3) from a message it
+             never cleared: the stack's leftover words in the fields it does not set, and no time */
+          memset(&msg, 0, sizeof(msg));
+          msg.time = ai_Time_rec;
           msg.type = HE_FEST;
           msg.arg[5] = 0;
           msg.flags = 2;
