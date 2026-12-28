@@ -472,7 +472,7 @@ int ai_CondMissionMoney3(AICHAR *c, G13TYPE *t) {
 
   if (f == 0)
     return 0;
-  return gm_ConvertMoney(f->missionMoney[3], ai_OwnPlayer) > t->goal;
+  return gm_ConvertMoney(f->missionMoney[3], ai_TownSlot) > t->goal;
 }
 /* 0x4b4590, mission condition (types 2 / 7): the titles left in the job title group of c's title number
    (AICHAR.jobId, gm_TitlesLeft) reach t->goal */
@@ -490,13 +490,13 @@ int ai_CondRankTimed(AICHAR *c, G13MIS *m, G13TYPE *t) {
    and buildings in player money) reaches t->goal */
 
 int ai_CondWorth(AICHAR *c, G13TYPE *t) {
-  return gm_ConvertMoney(gm_GetWorth(c->id), ai_OwnPlayer) >= t->goal;
+  return gm_ConvertMoney(gm_GetWorth(c->id), ai_TownSlot) >= t->goal;
 }
 /* 0x4b4630, mission condition (type 31): the amount of the character's city currency (gm_CharCurrency, in
    player money) reaches t->goal */
 
 int ai_CondMoney(AICHAR *c, G13TYPE *t) {
-  return gm_ConvertMoney(gm_CharCurrency(c, ai_OwnPlayer), ai_OwnPlayer) >=
+  return gm_ConvertMoney(gm_CharCurrency(c, ai_TownSlot), ai_TownSlot) >=
          t->goal;
 }
 /* 0x4b4670, mission condition (types 4 / 9 / 29): at least t->goal of the character's five skills (AICHAR.skills,
@@ -568,7 +568,7 @@ int ai_CondMissionMoney02(AICHAR *c, G13TYPE *t) {
   if (f == 0)
     return 0;
   return gm_ConvertMoney(f->missionMoney[0] + f->missionMoney[2],
-                         ai_OwnPlayer) > t->goal;
+                         ai_TownSlot) > t->goal;
 }
 /* 0x4b4870, mission condition (types 26 / 37): the player record's saved money statistic missionMoney[1]
    (0x30), converted to player money, is above t->goal. The statistic's category is unknown (no writer in the
@@ -578,7 +578,7 @@ int ai_CondMissionMoney1(AICHAR *c, G13TYPE *t) {
 
   if (f == 0)
     return 0;
-  return gm_ConvertMoney(f->missionMoney[1], ai_OwnPlayer) > t->goal;
+  return gm_ConvertMoney(f->missionMoney[1], ai_TownSlot) > t->goal;
 }
 /* 0x4b48b0, mission condition (type 27): the player record's saved money statistic missionMoney[4] (0x3c),
    converted to player money, is above t->goal. The statistic's category is unknown (no writer in the build, it
@@ -589,7 +589,7 @@ int ai_CondMissionMoney4(AICHAR *c, G13TYPE *t) {
 
   if (f == 0)
     return 0;
-  return gm_ConvertMoney(f->missionMoney[4], ai_OwnPlayer) > t->goal;
+  return gm_ConvertMoney(f->missionMoney[4], ai_TownSlot) > t->goal;
 }
 
 typedef struct G13STAT { /* 0x0c bytes, filled by 0x4b51f0 */

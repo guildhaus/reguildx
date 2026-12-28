@@ -122,7 +122,7 @@ int cm_SendCommand(void *p);                    /* 0x4c61b0 */
 extern signed char f3gmt_Relations_tbl[768][768];      /* 0x7e5360 */
 extern signed char ai_RelationMem_arr[768][768]; /* 0x889f80 */
 extern int ai_CharCount;           /* 0x6f1bc0, the number of characters */
-extern unsigned char ai_OwnPlayer; /* 0x6f1bc5 */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 extern int ai_NextObjectId;        /* 0x61a654 */
 
 int ahm_SaveWalk(void *f); /* 0x4ebfb0 */

@@ -2300,7 +2300,7 @@ void he_TopUpCharMoney(void) {
       if (ai_Chars[i].kind == AICHAR_COMPUTER) {
         have = gm_GetGoodsValue(&ai_Chars[i]);
         if (have < level) {
-          slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_OwnPlayer,
+          slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
                                   level - have);
           n++;
         }
@@ -2309,7 +2309,7 @@ void he_TopUpCharMoney(void) {
                   ai_Time_rec.year % 4 == (int)(ai_Chars[i].netId & 3))) {
         have = gm_GetGoodsValue(&ai_Chars[i]);
         if (have < level) {
-          slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_OwnPlayer,
+          slot = cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
                                   level - have);
           n++;
         }
@@ -2330,7 +2330,7 @@ void he_TopUpCharMoney(void) {
     if (b->type != 0) {                                                        \
       bt = &ai_BTypesPtr[b->type];                                                \
       if (bt->kind == (k) &&                                                   \
-          (b->owner == 0xffff || b->owner == ai_PlayerChar->id))               \
+          (b->owner == 0xffff || b->owner == ai_TownChar->id))               \
         break;                                                                 \
     }                                                                          \
   }
@@ -2362,7 +2362,7 @@ void he_TopUpCharMoney(void) {
       int two;                                                                 \
       two = 2;                                                                 \
       c = (AICHAR *)cm_GetSlotValue(slot);                                     \
-      cm_SendMoveGoods(c->netId, -1, ai_OwnPlayer, amt);                       \
+      cm_SendMoveGoods(c->netId, -1, ai_TownSlot, amt);                       \
       cm_BeginFieldBlock(c, c->netId);                                         \
       cm_AddFieldDelta(1, 1, 0xd, &two);                                       \
       extra;                                                                   \
@@ -2524,7 +2524,7 @@ char cm_EventNames[115][0x20] = {
    money, its title from the kind's group).
    The port's: every machine runs it in the round's region at the day's second barrier (main.c main_DayTurn), each
    founder created in place and read from the region's slot. The player whose buildings count with nobody's is the
-   town's character "STADT" (ai_PlayerChar), the same on every machine */
+   town's character "STADT" (ai_TownChar), the same on every machine */
 void he_SpawnFounders(void) {
   int cnt[0x21]; /* the buildings per kind */
   int own[0x21]; /* the player's or nobody's per kind */
@@ -2549,7 +2549,7 @@ void he_SpawnFounders(void) {
       bt = &ai_BTypesPtr[b->type];
       if (bt->kind < 0x21) {
         cnt[bt->kind]++;
-        if (b->owner == 0xffff || b->owner == ai_PlayerChar->id)
+        if (b->owner == 0xffff || b->owner == ai_TownChar->id)
           own[bt->kind]++;
         else if (bt->kind == gt_KIRCHE) {
           if (ai_Chars[b->owner].faith == 0)
@@ -2838,7 +2838,7 @@ void he_SpawnFounders(void) {
           if (b->type != 0) {
             bt = &ai_BTypesPtr[b->type];
             if (bt->kind == gt_KIRCHE &&
-                (b->owner == 0xffff || b->owner == ai_PlayerChar->id)) {
+                (b->owner == 0xffff || b->owner == ai_TownChar->id)) {
               HE_OFFER_FOUND(7);
               break;
             }

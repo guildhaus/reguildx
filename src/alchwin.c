@@ -181,7 +181,7 @@ void ai_AlchemistCandidates(AIBLD *obj) {
   }
   if (n == 0) {
     txt_Format(msg, TXT_MN_ALCHIMISTENVERTRAG_NOT_POSSIBLE,
-               ai_PlayerSlotsArr[ai_OwnPlayer].name);
+               ai_PlayerSlotsArr[ai_TownSlot].name);
     sv_MessageBoxGreen(
         (intptr_t)txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_UEBERSCHRIFT],
         (intptr_t)msg, 0);
@@ -302,7 +302,7 @@ int ai_AlchemistSendHire(AIBLD *obj, AHMSTEP *step, int value) {
   if (cm_GetSlotState(slot) != CM_SLOT_DONE)
     return 0;
   ahm_ClearStep(step);
-  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, value);
+  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, value);
   return 1;
 }
 
@@ -311,7 +311,7 @@ int ai_AlchemistHire(AIBLD *obj, AHMSTEP *step, int value) {
   AICHAR *owner;
 
   owner = ahm_OwnerChar(obj);
-  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], value, ai_OwnPlayer)) {
+  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], value, ai_TownSlot)) {
     if (owner) {
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_ALCHIMISTENVERTRAG_MISC], 0x100);
     } else {
@@ -918,11 +918,11 @@ int ai_AlchemistFundWindow(AIBLD *obj, AHMREC *rec) {
   d2_SetForm(win, 0);
   sv_FitForm(d2_LastWindow);
   d2_SetForm(win, 1);
-  v = io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_PRAEMIE, TXT_BERUFE_MAENNLICH + 82, ai_OwnPlayer);
+  v = io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_PRAEMIE, TXT_BERUFE_MAENNLICH + 82, ai_TownSlot);
   field = d2_GetWinObj(win, 1, v);
-  d2_SetObjValue(field, gm_ConvertMoney(tenth, ai_OwnPlayer),
-                 gm_ConvertMoney(points, ai_OwnPlayer),
-                 gm_ConvertMoney(tenth, ai_OwnPlayer));
+  d2_SetObjValue(field, gm_ConvertMoney(tenth, ai_TownSlot),
+                 gm_ConvertMoney(points, ai_TownSlot),
+                 gm_ConvertMoney(tenth, ai_TownSlot));
   d2_SetForm(win, 2);
   v = io_PrintText(TXT_MN_ALCHIMISTENVERTRAG_PRAEMIE + 1);
   ok = d2_GetWinObj(win, 2, v);
@@ -940,13 +940,13 @@ int ai_AlchemistFundWindow(AIBLD *obj, AHMREC *rec) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
-        v = gm_PlayerFactor(d2_GetObjValue(field), ai_OwnPlayer);
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], v, ai_OwnPlayer)) {
+        v = gm_PlayerFactor(d2_GetObjValue(field), ai_TownSlot);
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], v, ai_TownSlot)) {
           ahm_SendAddValue(owner, (float)v / (float)points * share * 0.75f);
           done = 1;
           sv_PopRequest = 1;
           cm_SendMoveGoods(owner->netId, ai_Chars[ai_PlayerId].netId,
-                           ai_OwnPlayer, v);
+                           ai_TownSlot, v);
         }
       } else if (d2_PointerObj == cancel) {
         sv_PopRequest = 1;

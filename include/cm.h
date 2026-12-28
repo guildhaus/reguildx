@@ -201,7 +201,7 @@ int gm_AddObjekt(int id, int proto, int n);  /* 0x500970, hmt.h: void * n */
 int gm_AddNegative(int id, int good, int n); /* 0x500ae0 */
 extern struct AIGOOD
     *ai_Goods; /* 0x91aaf0, the goods (0x41 bytes each, the kind at 0) */
-extern unsigned char ai_OwnPlayer;                        /* 0x6f1bc5 */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 int gm_ListAmount(struct AIOBJ *l, struct AIOBJ *o);      /* 0x50aaf0 */
 int gm_ListStock(struct AIOBJ *l, int item);              /* 0x50ab50 */
 int gm_RemoveObject(struct AIOBJ **list, unsigned item);  /* 0x4ffff0 */
@@ -219,7 +219,7 @@ extern int cm_NetFlags;                           /* 0x6f2594, flags */
 extern unsigned cm_dwLoadSize;     /* 0xa68d28, size of the load buffer */
 extern char *cm_LoadBuf;         /* 0xf31140, the load buffer ("cm_LoadBuf") */
 extern unsigned cm_LoadReceived; /* 0xf81220, bytes in it */
-extern struct AICHAR *ai_PlayerChar; /* 0x6f1bf8, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
+extern struct AICHAR *ai_TownChar; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 
 /* 0x4c3180, the size in bytes of the game message m by its type: the port's is the server's table (src/zig/server/
    srv_c.zig, frame.zig), the one the server checks every message against */

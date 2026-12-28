@@ -412,7 +412,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       r2 = gv_FindEntry(0, bld, 0, gv_EntryIsFree, k);
       if (r2 != 0) {
         v = gv_MovePrice(p, r->size, r2->size, &i);
-        m = gm_CharCurrency(p, ai_OwnPlayer);
+        m = gm_CharCurrency(p, ai_TownSlot);
         if ((int)(m * 0.22f) <= v)
           return 0;
         o1->arg2 = 5;
@@ -438,7 +438,7 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     int t3;
 
     v = gv_LeasePrice(p, 0xff, r2->size, 1, &t3);
-    m = gm_CharCurrency(p, ai_OwnPlayer);
+    m = gm_CharCurrency(p, ai_TownSlot);
   }
   if ((int)(m * 0.22f) < v)
     return 0;

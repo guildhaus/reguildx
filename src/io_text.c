@@ -92,8 +92,8 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
     rec = (unsigned char *)tmp;
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
-  if ((char *)rec == (char *)ai_PlayerChar) {
-    strcpy(out, ai_PlayerSlotsArr[ai_OwnPlayer].name);
+  if ((char *)rec == (char *)ai_TownChar) {
+    strcpy(out, ai_PlayerSlotsArr[ai_TownSlot].name);
     if (c == 2)
       strcat(out, "'s");
     return 1;
@@ -311,8 +311,8 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
     rec = (unsigned char *)tmp;
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
-  if ((char *)rec == (char *)ai_PlayerChar) {
-    strcpy(out, ai_PlayerSlotsArr[ai_OwnPlayer].name);
+  if ((char *)rec == (char *)ai_TownChar) {
+    strcpy(out, ai_PlayerSlotsArr[ai_TownSlot].name);
     if (c == 2)
       strcat(out, "s");
     return 1;
@@ -724,7 +724,7 @@ int io_PrintText(intptr_t fmt, ...) {
         break;
       case 'T':
         if (buf[pos - 1] == '%') {
-          gm_FormatAmount(va_arg(ap, int), ai_OwnPlayer, tmp);
+          gm_FormatAmount(va_arg(ap, int), ai_TownSlot, tmp);
           memmove(&buf[pos - 1 + strlen(tmp)], &buf[pos + 1],
                   strlen(buf) + 1 - pos);
           memcpy(&buf[pos - 1], tmp, strlen(tmp));
@@ -1421,7 +1421,7 @@ void txt_Format(char *out, intptr_t id0, ...) {
         break;
       case 'T':
         if (buf[pos - 1] == '%') {
-          gm_FormatAmount(va_arg(ap, int), ai_OwnPlayer, tmp);
+          gm_FormatAmount(va_arg(ap, int), ai_TownSlot, tmp);
           memmove(&buf[pos - 1 + strlen(tmp)], &buf[pos + 1],
                   strlen(buf) + 1 - pos);
           memcpy(&buf[pos - 1], tmp, strlen(tmp));

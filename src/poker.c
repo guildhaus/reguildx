@@ -48,13 +48,13 @@ int ai_PokerStart(AICHAR *p, G10GAME *g) {
   ai_PokerTab = g;
   memset(g, 0, sizeof(G10GAME));
   ai_PokerTab->seat[0].who = p;
-  k = gm_ConvertMoney(gm_SumListAmounts(p->inventory, ai_OwnPlayer),
-                      ai_OwnPlayer);
+  k = gm_ConvertMoney(gm_SumListAmounts(p->inventory, ai_TownSlot),
+                      ai_TownSlot);
   d = k;
   if (10000.0 > d)
     d = 10000.0;
   ai_PokerTab->money =
-      gm_PlayerFactor((int)(d / (log10(d) + 1.0) * 0.1f), ai_OwnPlayer);
+      gm_PlayerFactor((int)(d / (log10(d) + 1.0) * 0.1f), ai_TownSlot);
   ai_PokerTab->stake = ai_PokerTab->money / (util_Random(3) + 7);
   ai_PokerTab->stake2 = ai_PokerTab->stake;
   ai_PokerTab->winner = 4;
@@ -398,9 +398,9 @@ void ai_PokerPayStakes(void) {
     if (ai_PokerTab->seat[i].foldedAt < 0) {
       ai_PokerTab->pot += ai_PokerTab->stake2;
       if (i == 0) {
-        gm_PlayerFactor(ai_PokerTab->stake2, ai_OwnPlayer);
+        gm_PlayerFactor(ai_PokerTab->stake2, ai_TownSlot);
         cm_SendMoveGoodsUnchecked(-1, ai_PokerTab->seat[0].who->netId,
-                                  ai_OwnPlayer, ai_PokerTab->stake2);
+                                  ai_TownSlot, ai_PokerTab->stake2);
       }
       ai_PokerTab->seat[i].bet += ai_PokerTab->stake2;
     }
@@ -885,7 +885,7 @@ void ai_PokerExchange(int k) { ai_PokerSwapCard(&ai_PokerTab->seat[0], k); }
 
 void ai_PokerAnte(void) {
   ai_PokerTab->pot = ai_PokerTab->stake2 * 3;
-  cm_SendMoveGoodsUnchecked(-1, ai_PokerTab->seat[0].who->netId, ai_OwnPlayer,
+  cm_SendMoveGoodsUnchecked(-1, ai_PokerTab->seat[0].who->netId, ai_TownSlot,
                             ai_PokerTab->stake2);
 }
 /* 0x4a8690, ends the round: the winner into winner, the pot to the player if he won, all cards back */
@@ -896,7 +896,7 @@ void ai_PokerEndRound(void) {
   ai_PokerTab->winner = (short)ai_PokerShowdown();
   if (ai_PokerTab->winner == 0)
     cm_SendMoveGoodsUnchecked(ai_PokerTab->seat[0].who->netId, -1,
-                              ai_OwnPlayer, ai_PokerTab->pot);
+                              ai_TownSlot, ai_PokerTab->pot);
   for (i = 0; i < 24; i++) {
     ai_PokerDeck[i].owner = 3;
     ai_PokerDeck[i].shown = 0;

@@ -613,15 +613,15 @@ int ai_TokenMoney(int mode, G12ROW *row, int k, char *fmt, char *out) {
     ai_SplitTokenFormat(fmt, buf, &n1, &n2);
     n1 = atoi(fmt + n1);
     txt_Format(out, (intptr_t)buf,
-               gm_ConvertMoney((int)(v * (n1 * 0.01f)), ai_OwnPlayer),
-               ai_OwnPlayer);
+               gm_ConvertMoney((int)(v * (n1 * 0.01f)), ai_TownSlot),
+               ai_TownSlot);
     return 1;
   }
   return 0;
 }
 /* 0x4af2c0, text token: n percent of the count of the first goods of type 9 in the stock (object 0x115) of
    building 0x50b010(1), as a money text: txt_Format (out, the split format, gm_ConvertMoney (amount,
-   ai_OwnPlayer), ai_OwnPlayer) */
+   ai_TownSlot), ai_TownSlot) */
 
 int ai_TokenCityTreasury(int mode, G12ROW *row, int k, char *fmt, char *out) {
   char buf[512];
@@ -648,8 +648,8 @@ int ai_TokenCityTreasury(int mode, G12ROW *row, int k, char *fmt, char *out) {
   ai_SplitTokenFormat(fmt, buf, &n1, &n2);
   n1 = atoi(fmt + n1);
   txt_Format(out, (intptr_t)buf,
-             gm_ConvertMoney((int)(v * (n1 * 0.01f)), ai_OwnPlayer),
-             ai_OwnPlayer);
+             gm_ConvertMoney((int)(v * (n1 * 0.01f)), ai_TownSlot),
+             ai_TownSlot);
   return 1;
 }
 
@@ -972,7 +972,7 @@ int ai_TokenRandomPlayer(int mode, G12ROW *row, int k, char *fmt, char *out) {
   return 1;
 }
 /* 0x4afdd0, the FEST text command (callback 0x601b50[0], name 0x601070[0]) "-n" (n > 0): sends message 0x53
-   for the character ai_PlayerChar, today 12:00 */
+   for the character ai_TownChar, today 12:00 */
 
 int ai_CommandFest(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
@@ -982,7 +982,7 @@ int ai_CommandFest(G12ROW *row, int slot, char *fmt) {
   if (atoi(fmt + 1) > 0) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_EVT_STADTFEST;
-    msg.to = ai_PlayerChar->netId;
+    msg.to = ai_TownChar->netId;
     msg.fromId = -1;
     msg.flags = 1;
     /* clang-format off */
@@ -1019,14 +1019,14 @@ int ai_CommandSiegeStart(G12ROW *row, int slot, char *fmt) {
   return 1;
 }
 /* 0x4aff30, the AUFSTAND text command (callback 0x601b50[2]): sends message 0x7d (arg 1) for the character
-   ai_PlayerChar, today 8:00 */
+   ai_TownChar, today 8:00 */
 
 int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_AUFRUHR;
-  msg.to = ai_PlayerChar->netId;
+  msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.flags = 1;
   msg.car = 1;
@@ -1040,13 +1040,13 @@ int ai_CommandUprising(G12ROW *row, int slot, char *fmt) {
 /* the 0x4e / 0x50 event messages (the BRAND / WIRBELSTURM commands): an AIMSG (0xf8 bytes) with the event's
    value at 0x9c (1000 in both; the same dword is a name / a flag byte in the other long-message kinds) */
 /* 0x4affc0, the BRAND text command (callback 0x601b50[3], name 0x601070[3]): sends message 0x4e (value 1000) for
-   the character ai_PlayerChar, today 7:00 */
+   the character ai_TownChar, today 7:00 */
 int ai_CommandFire(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_GROSS_BRAND;
-  msg.to = ai_PlayerChar->netId;
+  msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.disaster.target = -1;
   msg.flags = 1;
@@ -1064,7 +1064,7 @@ int ai_CommandTornado(G12ROW *row, int slot, char *fmt) {
 
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_WIRBELSTURM;
-  msg.to = ai_PlayerChar->netId;
+  msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.disaster.target = -1;
   msg.flags = 2;
@@ -1342,7 +1342,7 @@ int ai_CommandOfficeInventoryPlus(G12ROW *row, int slot, char *fmt) {
   for (i = 0; i < 0x300; i++) {
     if (ai_IsLivingCharacter((unsigned short)i) &&
         (ai_Chars[i].officeKind != 0 || ai_Chars[i].secondOffice != 0))
-      cm_SendExSellObject(ai_Chars[i].netId, -1, v, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(ai_Chars[i].netId, -1, v, 1, ai_TownSlot, 0);
   }
   return 1;
 }
@@ -1507,7 +1507,7 @@ int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
   m = max(min(m, n / 3), 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_BEKEHRUNG;
-  msg.to = ai_PlayerChar->netId;
+  msg.to = ai_TownChar->netId;
   msg.ch = rel;
   msg.fromId = -1;
   msg.flags = 2;
@@ -1520,14 +1520,14 @@ int ai_CommandFaithChange(G12ROW *row, int slot, char *fmt) {
   return 1;
 }
 /* 0x4b0fd0, the AUFRUHR text command (callback 0x601b50[16], name 0x601070[16]), the same message as 0x4aff30
-   (AUFSTAND) with car 0: message 0x7d for the character ai_PlayerChar, today 8:00 */
+   (AUFSTAND) with car 0: message 0x7d for the character ai_TownChar, today 8:00 */
 
 int ai_CommandRiot(G12ROW *row, int slot, char *fmt) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_AUFRUHR;
-  msg.to = ai_PlayerChar->netId;
+  msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.flags = 1;
   msg.car = 0;
@@ -1557,7 +1557,7 @@ int ai_CommandBreakGuildSeats(G12ROW *row, int slot, char *fmt) {
   atoi(fmt + 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_VERZOEGERUNG;
-  msg.to = ai_PlayerChar->netId;
+  msg.to = ai_TownChar->netId;
   msg.fromId = -1;
   msg.flags = 2;
   msg.car = 4;
@@ -1611,38 +1611,38 @@ int ai_CommandDemand(G12ROW *row, int slot, char *fmt) {
     switch (j) {
     case 0:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
+        p = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
         if (p->item != 0 && p->amount != 0) {
           AIWEAPON *r = ai_FindWeaponRecord(p->item);
 
           if (r != 0 && r->id != 0) {
-            e = gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
+            e = gm_StockBlocks_abu7[ai_TownSlot].goods[i];
             e.mean = (f + 1.0f) * e.demand;
             e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
-            cm_SendGoodsRecord(&e, ai_OwnPlayer);
+            cm_SendGoodsRecord(&e, ai_TownSlot);
           }
         }
       }
       break;
     case 1:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
+        p = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
         if (p->item != 0 && p->amount != 0 && ai_Goods[p->item].type == 8) {
           e = *p;
           e.mean = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
-          cm_SendGoodsRecord(&e, ai_OwnPlayer);
+          cm_SendGoodsRecord(&e, ai_TownSlot);
         }
       }
       break;
     case 2:
       for (i = 0; i < 0x55; i++) {
-        p = &gm_StockBlocks_abu7[ai_OwnPlayer].goods[i];
+        p = &gm_StockBlocks_abu7[ai_TownSlot].goods[i];
         if (p->item != 0 && p->amount != 0 && ai_Goods[p->item].type == 0x20) {
           e = *p;
           e.mean = (f + 1.0f) * e.demand;
           e.price = gm_ItemPrice(p->item, 100) * (f + 1.0f);
-          cm_SendGoodsRecord(&e, ai_OwnPlayer);
+          cm_SendGoodsRecord(&e, ai_TownSlot);
         }
       }
       break;
@@ -1722,7 +1722,7 @@ int ai_CommandRemoteTradeRaider(G12ROW *row, int slot, char *fmt) {
   if (n > 0) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_EVT_RAUBRITTER;
-    msg.to = ai_PlayerChar->netId;
+    msg.to = ai_TownChar->netId;
     msg.fromId = -1;
     msg.flags = 0x12;
     msg.countdownRuns = (unsigned char)n;
@@ -1816,7 +1816,7 @@ int ai_CommandComments(G12ROW *row, int slot, char *fmt) {
       hst_KeyNext = pos + 6;
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_EVT_KOMMENTARE;
-      msg.to = ai_PlayerChar->netId;
+      msg.to = ai_TownChar->netId;
       msg.car = pos - hst_KeyFirst;
       msg.fromId = -1;
       msg.flags = 0x12;
@@ -1844,7 +1844,7 @@ int ai_CommandPlague(G12ROW *row, int slot, char *fmt) {
   n = max(min(10, n), 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_PEST;
-  msg.to = ai_PlayerChar->netId;
+  msg.to = ai_TownChar->netId;
   msg.car = n;
   msg.fromId = -1;
   msg.flags = 2;
@@ -1869,7 +1869,7 @@ int ai_CommandInventoryPlus(G12ROW *row, int k, char *fmt) {
       tolower((int)(s + 1)); /* sic: a pointer */
       v = gm_FindObjectProto(s);
       if (v != 0) {
-        cm_SendExSellObject(c->netId, -1, v, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(c->netId, -1, v, 1, ai_TownSlot, 0);
         return 1;
       }
     }
@@ -1900,7 +1900,7 @@ void hst_LoadPlayerTexts(void) {
   }
   hst_TextFirst = -1;
   hst_TextLast = -1;
-  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_OwnPlayer].name);
+  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_TownSlot].name);
   if (txt_FilesTbl[txt_FindFile(path)].buf == 0 && !txt_ReloadTextFile(path)) {
     hst_TextsOn = 0;
     return;
@@ -1927,7 +1927,7 @@ void hst_ResetPlayerTexts(void) {
       hst_Lists[i].e[j].token = 0xffff;
     }
   }
-  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_OwnPlayer].name);
+  sprintf(path, "historie\\text_H_%s", ai_PlayerSlotsArr[ai_TownSlot].name);
   txt_FreeFile(path);
   hst_TextFirst = -1;
   hst_TextLast = -1;
@@ -2604,17 +2604,17 @@ int hst_ParseDate(int k, int mode, int *year, char *name) {
     switch (known) {
     case 0:
       txt_Format(name, (intptr_t)"%s, %i %s %i",
-                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.day,
+                 ai_PlayerSlotsArr[ai_TownSlot].townName, date.day,
                  date.month + (TXT_MONATSNAMEN - 1), date.year);
       break;
     case 1:
       txt_Format(name, (intptr_t)"%s, %s %i",
-                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.month + (TXT_MONATSNAMEN - 1),
+                 ai_PlayerSlotsArr[ai_TownSlot].townName, date.month + (TXT_MONATSNAMEN - 1),
                  date.year);
       break;
     case 2:
       txt_Format(name, (intptr_t)"%s, %i",
-                 ai_PlayerSlotsArr[ai_OwnPlayer].townName, date.year);
+                 ai_PlayerSlotsArr[ai_TownSlot].townName, date.year);
       break;
     }
   }

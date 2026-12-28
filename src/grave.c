@@ -648,7 +648,7 @@ int gv_Bury(AICHAR *ch, AIBLD *bld, int v, int b) {
 /* 0x4f0240, graveyard order (p: +4 the character, +8 the graveyard building, +0xc the grave size, +0x10 the entry): buries
    the dead character in the graves of that entry, in the first free grave or else the one buried longest ago (GVGRAVE.year):
    its id, names, skills, offices, sex and portrait and the burial year (ai_Time_rec); returns 0, or a negative reason: -1 no
-   building or one without owner or the town's (ai_PlayerChar), -2 no graveyard, -3 no graveyard record, -4 the size is not open,
+   building or one without owner or the town's (ai_TownChar), -2 no graveyard, -3 no graveyard record, -4 the size is not open,
    -6 no character, -7 no such entry or its w08 is not the character's AICHAR.w050 */
 
 int gv_BuryCharacter(int *p) {
@@ -663,7 +663,7 @@ int gv_BuryCharacter(int *p) {
 
   gm_FindById(&bld, 0, 0, p[2]);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -748,7 +748,7 @@ int gv_ReserveGrave(GVORDER *m) {
 
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -770,10 +770,10 @@ int gv_ReserveGrave(GVORDER *m) {
     for (i = 0; i < gv_EntryCounts[m->size]; i++)
       e->grave[i].id = -1;
     if (m->price > 0) {
-      gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
+      gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
                      m->price);
       gm_AddObjekt(ai_Chars[bld->owner].netId,
-                   ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
+                   ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
                    (int)(m->price * gv_SaleShares[m->size]));
       owner = &ai_Chars[bld->owner];
       /* the port's: a human owner on every machine (ai_NotifySale's he_Notice), where its own machine sent it */
@@ -830,7 +830,7 @@ int gv_ExtendGrave(GVORDER *m) {
 
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -847,9 +847,9 @@ int gv_ExtendGrave(GVORDER *m) {
     return -7;
   e->until += m->years;
   if (m->price > 0) {
-    gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood, m->price);
+    gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,
-                 ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
+                 ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
                  (int)(m->price * gv_SaleShares[m->size]));
   }
   return 0;
@@ -905,7 +905,7 @@ int gv_SetGraveHolder(GVORDER *m) {
   key = 0xffff;
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -958,7 +958,7 @@ int gv_OpenSize(GVORDER *m) {
 
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -1035,7 +1035,7 @@ int gv_AdjustEntry(GVORDER *m) {
 
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -1091,7 +1091,7 @@ int gv_AddNewDead(GVORDER *m) {
 
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      (char *)&ai_Chars[bld->owner] == (char *)ai_PlayerChar)
+      (char *)&ai_Chars[bld->owner] == (char *)ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -1139,7 +1139,7 @@ int gv_MoveGrave(GVMOVE *m) {
     return -6;
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return -1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return -2;
@@ -1182,9 +1182,9 @@ moved:
   dst->b0c = 0xff;
   src->until = 0xff;
   if (m->price > 0) {
-    gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood, m->price);
+    gm_AddNegative(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood, m->price);
     gm_AddObjekt(ai_Chars[bld->owner].netId,
-                 ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
+                 ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
                  (int)(m->price * gv_SaleShares[m->to]));
   }
   return 0;
@@ -1192,14 +1192,14 @@ moved:
 /* 0x4f1170, sends a raising of a dead person (GVRAISE, message 0x62, cm_SendRaiseDead): the dead GVGRAVE.id `grave` of the
    entry `entry` of the size `size` of the graveyard building o, as kind `kind` (0x1b / 0x1c); first files gv_Accuse (0x1b,
    1, the owner's netId, -1, the building's id). Returns the sender's result, -1 when the building has no owner, is the
-   town's (ai_PlayerChar) or entry is -1 */
+   town's (ai_TownChar) or entry is -1 */
 
 int gv_OrderRaiseDead(AIBLD *o, int size, int entry, int grave, int kind) {
   unsigned short owner;
   GVRAISE m;
 
   owner = o->owner;
-  if (owner != 0xffff && owner != ai_PlayerChar->id && entry != -1) {
+  if (owner != 0xffff && owner != ai_TownChar->id && entry != -1) {
     m.bld = o->id;
     m.size = size;
     m.entry = (unsigned char)entry;
@@ -1217,7 +1217,7 @@ int gv_OrderRaiseDead(AIBLD *o, int size, int entry, int grave, int kind) {
    all others random -0x20 .. 0x1f; it is placed at the building. The grave record is cleared; when the entry's id was
    this dead person's, it passes to the first other dead of the entry (none: the entry is freed). Returns the new
    character's id, 0xffff (no such entry or grave, no free slot) or a negative reason as gv_BuryCharacter (-6 another
-   kind, -1 no owner or the town's building (ai_PlayerChar), -2 not a graveyard, -3 no GVYARD, -4 the size not open) */
+   kind, -1 no owner or the town's building (ai_TownChar), -2 not a graveyard, -3 no GVYARD, -4 the size not open) */
 
 unsigned gv_RaiseDead(GVRAISE *m) {
   AIBLD *bld;
@@ -1231,7 +1231,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
     return (unsigned)-6;
   gm_FindById(&bld, 0, 0, m->bld);
   if (bld == 0 || bld->owner == 0xffff ||
-      &ai_Chars[bld->owner] == ai_PlayerChar)
+      &ai_Chars[bld->owner] == ai_TownChar)
     return (unsigned)-1;
   if (ai_BTypesPtr[bld->type].kind != gt_FRIEDHOF)
     return (unsigned)-2;
@@ -1364,7 +1364,7 @@ int gv_SendGrave(AIBLD *bld) {
 }
 /* 0x4f1660, the daily decay of a raised dead person c (kind 0x14, gv_RaiseDead; the daily character step of f3gm.c
    0x4fbe90 removes it when this returns 1): its life value f01c loses f014 less 50 * gv_PreserveRate of its graveyard
-   (cm_SendFloatDelta), all of it (-1000) when the graveyard is gone, has no owner or is the town's (ai_PlayerChar). Returns 1
+   (cm_SendFloatDelta), all of it (-1000) when the graveyard is gone, has no owner or is the town's (ai_TownChar). Returns 1
    when the life value is used up, 0 while some is left and for other or dead characters */
 
 int gv_DecayRaisedDead(AICHAR *c) {
@@ -1373,7 +1373,7 @@ int gv_DecayRaisedDead(AICHAR *c) {
 
   if (c != 0 && c->kind == AICHAR_UNDEAD && c->health != 0) {
     bld = c->bld;
-    if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_PlayerChar->id) {
+    if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_TownChar->id) {
       cm_SendFloatDelta(c->netId, 0x1c, -1000.0f);
     } else {
       loss = c->f014 - gv_PreserveRate(bld) * 50.0f;
@@ -1611,7 +1611,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
   nrel = 0;
   paid = 0;
   sum = 0;
-  if (bld->owner != 0xffff && bld->owner != ai_PlayerChar->id)
+  if (bld->owner != 0xffff && bld->owner != ai_TownChar->id)
     pl = &ai_Chars[bld->owner];
   e = gv_FindEntry(0, bld, 0, gv_EntryIsUsed, 0xff);
   while (e != 0) {
@@ -1665,7 +1665,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
         m.lease.price = price;
         m.lease.years = 10;
         cm_SendLongMessage(&m);
-      } else if ((int)(gm_CharCurrency(c, ai_OwnPlayer) * 0.44f) > price) {
+      } else if ((int)(gm_CharCurrency(c, ai_TownSlot) * 0.44f) > price) {
         gv_ExtendGraveHere(c, bld, e->size, gv_EntryIndex(bld->yard, e), 10, price);
         paid++;
         sum += share;
@@ -1693,7 +1693,7 @@ GVENTRY *gv_FindWornEntry(AIBLD *bld, unsigned char m) {
   GVENTRY *e;
 
   best = 0;
-  if (bld->owner != 0xffff && bld->owner != ai_PlayerChar->id &&
+  if (bld->owner != 0xffff && bld->owner != ai_TownChar->id &&
       gm_Query(bld->objList, 2, 4, 0x1f8, 6) != 0) {
     for (e = gv_FindEntry(0, bld, 0, gv_EntryIsUsed, 0xff); e != 0;
          e = gv_FindEntry(0, bld, e, gv_EntryIsUsed, 0xff)) {
@@ -1713,7 +1713,7 @@ int gv_LeasePrice(AICHAR *c, unsigned char care, int kind, int flag, int *out) {
   double x, v;
   int r;
 
-  x = (double)gm_ConvertMoney(gm_GetWorth(c->id), ai_OwnPlayer);
+  x = (double)gm_ConvertMoney(gm_GetWorth(c->id), ai_TownSlot);
   x = max(min(1000000.0, x), 10000.0);
   v = log10(x);
   v = v * v * 100.0;
@@ -1725,7 +1725,7 @@ int gv_LeasePrice(AICHAR *c, unsigned char care, int kind, int flag, int *out) {
     v *= 0.75;
   if (flag == 0)
     v = (0.7f * (care / 255.0) + 0.3f) * (v * 0.75);
-  r = gm_PlayerFactor((int)v, ai_OwnPlayer);
+  r = gm_PlayerFactor((int)v, ai_TownSlot);
   *out = (int)(r * gv_SaleShares[kind]);
   return r;
 }
@@ -1747,9 +1747,9 @@ int gv_MovePrice(AICHAR *c, int k1, int k2, int *out) {
 int gv_ProtectionPrice(AICHAR *c) {
   double x;
 
-  x = (double)gm_ConvertMoney(gm_GetWorth(c->id), ai_OwnPlayer);
+  x = (double)gm_ConvertMoney(gm_GetWorth(c->id), ai_TownSlot);
   x = max(min(100000.0, x), 10000.0);
-  return gm_PlayerFactor((int)(x / (log10(x) + 1.0) * 0.1f), ai_OwnPlayer);
+  return gm_PlayerFactor((int)(x / (log10(x) + 1.0) * 0.1f), ai_TownSlot);
 }
 /* 0x4f2540, finds the grave entry held by the character a (gv_EntryHeldBy, any size) in the first graveyard building
    (kind 0x1d) of the 256 that has one: *o = the building, *e = the entry, 1; 0 (both 0) when none has */

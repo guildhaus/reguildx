@@ -1521,10 +1521,10 @@ void main_GiveStartBuildings(int p) {
     l = gm_Query(b->objList, 1, 0, 0x13);
     if (l != 0)
       gm_ShowSlotObjects(b, l, p);
-    cm_SendExSellObject(b->id, -1, 0x15, 1, ai_OwnPlayer, 0);
-    cm_SendExSellObject(b->id, -1, 0x17, 1, ai_OwnPlayer, 0);
-    cm_SendExSellObject(b->id, -1, 0x18, 1, ai_OwnPlayer, 0);
-    cm_SendExSellObject(b->id, -1, 0x14, 1, ai_OwnPlayer, 0);
+    cm_SendExSellObject(b->id, -1, 0x15, 1, ai_TownSlot, 0);
+    cm_SendExSellObject(b->id, -1, 0x17, 1, ai_TownSlot, 0);
+    cm_SendExSellObject(b->id, -1, 0x18, 1, ai_TownSlot, 0);
+    cm_SendExSellObject(b->id, -1, 0x14, 1, ai_TownSlot, 0);
   }
   b = gm_BuildQuery(1, 0, 0x20);
   if (b != 0) {
@@ -1538,7 +1538,7 @@ void main_GiveStartBuildings(int p) {
     o = gm_Query(b->objList, 2, 6, 0, 0x2a);
     if (o != 0) {
       cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 0x19, ai_OwnPlayer, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1d0, 0x19, ai_TownSlot, 0);
       cm_EndSendGroup();
       while (cm_SendGroupState() == 0)
         sv_PumpNet();
@@ -1550,10 +1550,10 @@ void main_GiveStartBuildings(int p) {
     o = gm_Query(b->objList, 2, 6, 0, 0x2a);
     if (o != 0) {
       cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 0x14, ai_OwnPlayer, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d7, 0xf, ai_OwnPlayer, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d6, 0xf, ai_OwnPlayer, 0);
-      cm_SendExSellObject(o->objId, -1, 0x158, 10, ai_OwnPlayer, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1d0, 0x14, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1d7, 0xf, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1d6, 0xf, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, 0x158, 10, ai_TownSlot, 0);
       cm_EndSendGroup();
       while (cm_SendGroupState() == 0)
         sv_PumpNet();
@@ -1571,7 +1571,7 @@ void main_GiveStartBuildings(int p) {
   b = gm_BuildQuery(1, 0, 0x14);
   if (b != 0) {
     gm_AssignBuilding(b, p, p);
-    cm_SendExSellObject(b->id, -1, 0xf7, 1, ai_OwnPlayer, 0);
+    cm_SendExSellObject(b->id, -1, 0xf7, 1, ai_TownSlot, 0);
   }
   b = gm_BuildQuery(1, 0, 0x32);
   if (b != 0) {
@@ -1579,9 +1579,9 @@ void main_GiveStartBuildings(int p) {
     o = gm_Query(b->objList, 2, 6, 0, 0x2a);
     if (o != 0) {
       cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1cb, 10, ai_OwnPlayer, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1cc, 10, ai_OwnPlayer, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 10, ai_OwnPlayer, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1cb, 10, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1cc, 10, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1d0, 10, ai_TownSlot, 0);
       cm_EndSendGroup();
       while (cm_SendGroupState() == 0)
         sv_PumpNet();
@@ -1603,9 +1603,9 @@ void main_GiveStartBuildings(int p) {
     o = gm_Query(b->objList, 2, 6, 0, 0x2a);
     if (o != 0) {
       cm_BeginSendGroup();
-      cm_SendExSellObject(o->objId, -1, 0x1cb, 10, ai_OwnPlayer, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1cc, 10, ai_OwnPlayer, 0);
-      cm_SendExSellObject(o->objId, -1, 0x1d0, 10, ai_OwnPlayer, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1cb, 10, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1cc, 10, ai_TownSlot, 0);
+      cm_SendExSellObject(o->objId, -1, 0x1d0, 10, ai_TownSlot, 0);
       cm_EndSendGroup();
       while (cm_SendGroupState() == 0)
         sv_PumpNet();
@@ -3562,7 +3562,7 @@ void main_EndRound(void) {
     sv_DestroyScrollForm();
     d2_HidePicture(); /* tl: the background picture (d2.c) */
   }
-  cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
+  cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot,
                             -he_SumApEventCosts(ai_PlayerId));
   cm_SendExSysMessage(CMSYS_END_ROUND, 0);
   if ((ai_GameFlags & GAME_NETWORK) != 0)
@@ -3640,7 +3640,7 @@ void main_EndRound(void) {
               msg.arg[0] = b->id;
               home = cm_HomeBegin(&ai_Chars[k]);
               cm_BeginGroup("renovieren");
-              cm_SendMoveGoods(-1, ai_Chars[k].netId, ai_OwnPlayer, (int)cost);
+              cm_SendMoveGoods(-1, ai_Chars[k].netId, ai_TownSlot, (int)cost);
               cm_SendLongMessage(&msg);
               cm_EndGroup("renovieren");
               cm_HomeEnd(home);
@@ -4150,13 +4150,10 @@ void main_UpdateFigures(void) {
   }
 }
 
-#define MAIN_ME                                                                \
-  ai_PlayerChar /* the player's character (ai_PlayerChar: unsigned short *) */
-
 /* 0x53a520, settles the round for the player pl: every building of pl loses its round sums and the 0x3800 flags; the kinds 4 / 0x10 / 0x13 (stores) age their objects (+0x37 by the
-   rank of the target building, message 0x2b / 0xe), the kind 5 clears its three records and pays the owner level * 16000 below a worth of 160000, the kinds 0xb .. 0xd (the player's) check the
-   master (cm_SendHire / flags1b4 bit 0), the kind 0x1d runs the graveyard; a building whose master is the player gets the 0x1b equipment message; buildings of a player that is gone or
-   kind 0 / 0xd go to the player (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down (gm_ChangeBuildingState -2 .. -4 with 69 percent). Then every building of pl
+   rank of the target building, message 0x2b / 0xe), the kind 5 clears its three records and pays the owner level * 16000 below a worth of 160000, the kinds 0xb .. 0xd (the town's) check the
+   master (cm_SendHire / flags1b4 bit 0), the kind 0x1d runs the graveyard; a building whose master is the town gets the 0x1b equipment message; buildings of an owner that is gone or
+   a spawned one or a worker go to the town (cm_SendOwnership, 0x1b, a 0x31 for every character living there); most kinds wear down (gm_ChangeBuildingState -2 .. -4 with 69 percent). Then every building of pl
    pays its workers (gm_ListWorkers's lists: wage * wageRate / 100, AICHAR.wage), places the ones without a figure on the stage, moves their opinion of pl by wageRate / workRate, lets the
    unhappy ones quit (message 0x33 / 0x34 in 4 .. 9 hours) and lose 10 percent of the skills +0x82 / +0x83 above 42, pays the others of the list, and moves the goods of gm_BuildingBalance's summary.
    sv_PumpNet and Sleep(20) every 0x20 messages.
@@ -4218,11 +4215,11 @@ void main_SettleRound(unsigned short pl) {
           cm_SendFieldValues();
           if (ai_Chars[pl].kind != AICHAR_PLAYER && ai_Chars[pl].kind != AICHAR_NETPLAYER &&
               gm_GetGoodsValue(&ai_Chars[pl]) < 160000) {
-            cm_SendMoveGoods(ai_Chars[pl].netId, -1, ai_OwnPlayer,
+            cm_SendMoveGoods(ai_Chars[pl].netId, -1, ai_TownSlot,
                              (unsigned char)bt->level * 16000);
           }
         } else if (kind == 0xd || kind == 0xc || kind == 0xb) {
-          if (c->owner == MAIN_ME->id) {
+          if (c->owner == ai_TownChar->id) {
             AICHAR *m = gm_FindCharacterByMaster(c);
 
             if (m == 0) {
@@ -4240,7 +4237,7 @@ void main_SettleRound(unsigned short pl) {
           }
         } else if (kind == 0x1d)
           gv_GraveyardTurn(c);
-        if (c->masterId == MAIN_ME->id && (c->flags5a & 3) == 0) {
+        if (c->masterId == ai_TownChar->id && (c->flags5a & 3) == 0) {
           kind = bt->kind;
           if (kind != 1 && kind != 3 && kind != 6 && kind != 10 && kind != 11 &&
               kind != 12 && kind != 13 && kind != 15 && kind != 0x1c &&
@@ -4249,7 +4246,7 @@ void main_SettleRound(unsigned short pl) {
             AIMSG msg1; /* 0x1b to the master; 0x34 */
 
             msg1.type = 0x1b;
-            msg1.to = MAIN_ME->netId;
+            msg1.to = ai_TownChar->netId;
             msg1.fromId = -1;
             msg1.flags = 2;
             msg1.arg[0] = c->id;
@@ -4259,7 +4256,7 @@ void main_SettleRound(unsigned short pl) {
         }
         if (ai_Chars[pl].kind == AICHAR_SPAWNED || ai_Chars[pl].kind == AICHAR_WORKER ||
             ai_Chars[pl].netId == -1) {
-          cm_SendOwnership(c->id, MAIN_ME->netId, MAIN_ME->netId);
+          cm_SendOwnership(c->id, ai_TownChar->netId, ai_TownChar->netId);
           kind = bt->kind;
           if (kind != 0xd && kind != 0xc && kind != 0xb) {
             AIMSG
@@ -4267,7 +4264,7 @@ void main_SettleRound(unsigned short pl) {
             int i;
 
             msg2.type = 0x1b;
-            msg2.to = MAIN_ME->netId;
+            msg2.to = ai_TownChar->netId;
             msg2.fromId = -1;
             msg2.flags = 2;
             msg2.arg[0] = c->id;
@@ -4277,7 +4274,7 @@ void main_SettleRound(unsigned short pl) {
               if (ai_Chars[i].bld == c) {
                 memset(&msg2, 0, sizeof(msg2));
                 msg2.type = 0x31;
-                msg2.to = MAIN_ME->netId;
+                msg2.to = ai_TownChar->netId;
                 msg2.fromId = c->id;
                 msg2.flags = 1;
                 msg2.time = ai_Time_rec;
@@ -4313,7 +4310,7 @@ void main_SettleRound(unsigned short pl) {
         AICHAR *r = ahm_OwnerChar(p);
 
         if (r != 0) {
-          cm_SendMoveGoodsUnchecked(r->netId, ps->netId, ai_OwnPlayer,
+          cm_SendMoveGoodsUnchecked(r->netId, ps->netId, ai_TownSlot,
                                     ahm_ObjectValue(p));
         }
       } else {
@@ -4352,7 +4349,7 @@ void main_SettleRound(unsigned short pl) {
                 if (q->kind != AICHAR_UNDEAD)
                   cm_SendMoveGoodsUnchecked(
                       ai_Chars[workers[1 + pass * 12 + j]].netId,
-                      ai_Chars[pl].netId, ai_OwnPlayer, wage);
+                      ai_Chars[pl].netId, ai_TownSlot, wage);
                 if (p->wageRate < 100 && gm_Opinion(pl, q->id) > -0x78) {
                   m = (100 - p->wageRate) / 3;
                   if (m < 1)
@@ -4439,7 +4436,7 @@ void main_SettleRound(unsigned short pl) {
               AICHAR *q = &ai_Chars[w];
 
               cm_SendMoveGoodsUnchecked(ai_Chars[w].netId, ai_Chars[pl].netId,
-                                        ai_OwnPlayer, wage2);
+                                        ai_TownSlot, wage2);
               cm_BeginFieldBlock(q, q->netId);
               cm_AddFieldDelta(4, 1, 0x19c, &wage2);
               cm_SendFieldDeltas();
@@ -4456,12 +4453,12 @@ void main_SettleRound(unsigned short pl) {
       int v;
 
       if (sum[0xc] != 0 && (o = gm_Query(p->objList, 2, 6, 0, 0xe8)) != 0 &&
-          (v = gm_SumListAmounts(o->list, ai_OwnPlayer)) > 0) {
-        cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_OwnPlayer, v);
+          (v = gm_SumListAmounts(o->list, ai_TownSlot)) > 0) {
+        cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_TownSlot, v);
       }
       if (sum[0xf] != 0 && (o = gm_Query(p->objList, 1, 0, 0xf0)) != 0 &&
-          (v = gm_SumListAmounts(o->list, ai_OwnPlayer)) > 0) {
-        cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_OwnPlayer, v);
+          (v = gm_SumListAmounts(o->list, ai_TownSlot)) > 0) {
+        cm_SendMoveGoods(ai_Chars[p->owner].netId, o->objId, ai_TownSlot, v);
       }
     }
     p = gm_BuildNext();
@@ -4685,9 +4682,9 @@ void main_CreateStartCouple(void) {
     cm_SendRelations(mother->netId, a->netId, 0x7f, 0);
     cm_SendRelations(father->netId, mother->netId, 0x7f, 0);
     cm_SendRelations(mother->netId, father->netId, 0x7f, 0);
-    cm_SendMoveGoods(father->netId, -1, ai_OwnPlayer,
+    cm_SendMoveGoods(father->netId, -1, ai_TownSlot,
                      (util_Random(0x200) + 500) * 0x20);
-    cm_SendMoveGoods(mother->netId, -1, ai_OwnPlayer,
+    cm_SendMoveGoods(mother->netId, -1, ai_TownSlot,
                      (util_Random(0x200) + 500) * 0x20);
     if (ai_MissionMode > -1)
       ai_NewMission(a->netId, init_PlayerProfileData.mission, 0);
@@ -4929,9 +4926,9 @@ void main_GameLoop(int ctl) {
         return;
       }
       main_CreateStartCouple();
-      init_SetupNewGame(ai_OwnPlayer);
+      init_SetupNewGame(ai_TownSlot);
       init_LocalData();
-      init_FillMarkets(ai_OwnPlayer);
+      init_FillMarkets(ai_TownSlot);
       main_SetLoadProgress(0, 100);
       main_SetLoadProgress(0, 100);
       if (init_BonusStart != 0)
@@ -5000,8 +4997,8 @@ void main_GameLoop(int ctl) {
       for (i = 0; i < 0x300; i++) {
         if (ai_Chars[i].health != 0 &&
             AICHAR_IS_HUMAN(ai_Chars[i].kind))
-          cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_OwnPlayer,
-                           gm_PlayerFactor(iv, ai_OwnPlayer));
+          cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
+                           gm_PlayerFactor(iv, ai_TownSlot));
       }
     }
     if ((ai_GameFlags & GAME_NEW) != 0)

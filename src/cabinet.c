@@ -315,7 +315,7 @@ void ai_CabinetSpyWindow(AIBLD *rec) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnPay) {
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_OwnPlayer) !=
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_TownSlot) !=
                 0 &&
             ai_CanSpyOn(rec) != 0) {
           AIMSG msg;
@@ -324,7 +324,7 @@ void ai_CabinetSpyWindow(AIBLD *rec) {
 
           pcmd_BookSpending(AI_SPENT_DARK, amount); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
-                                    ai_OwnPlayer, amount);
+                                    ai_TownSlot, amount);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_GEHEIMRAUM;
           msg.flags = 2;
@@ -436,13 +436,13 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnPay) {
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost[i], ai_OwnPlayer) !=
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost[i], ai_TownSlot) !=
                 0 &&
             sv_CheckMoney(&ai_Chars[ai_PlayerId], amt[i]) == 1 &&
             ai_CanSpyOn(rec) != 0) {
           pcmd_BookSpending(AI_SPENT_DARK, cost[i]); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
-                                    ai_OwnPlayer, cost[i]);
+                                    ai_TownSlot, cost[i]);
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -amt[i]);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_GEHEIMRAUM;
@@ -661,13 +661,13 @@ void ai_CabinetIntrigueWindow(AIBLD *rec) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == btnPay) {
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) !=
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) !=
                 0 &&
             sv_CheckMoney(&ai_Chars[ai_PlayerId], 0x10) == 1 &&
             ai_CanSpyOn(rec) != 0) {
           pcmd_BookSpending(AI_SPENT_DARK, price); /* the port's: a player command (pcmd.h) */
           cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
-                                    ai_OwnPlayer, price);
+                                    ai_TownSlot, price);
           gm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -0x10);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_GEHEIMRAUM;

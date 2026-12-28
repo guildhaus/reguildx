@@ -57,7 +57,7 @@ extern int amt_Flip;                  /* 0x60f118, 2 at the start */
 extern G7GRP gm_BuildingItemGroups[]; /* 0x61a348 */
 int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char player,
                               int amount);     /* 0x4c4830 */
-extern unsigned char ai_OwnPlayer;        /* 0x6f1bc5 */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
                      void *v);                                    /* 0x4c3c00 */

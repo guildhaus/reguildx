@@ -1030,7 +1030,7 @@ void sv_UpdateGroundplan(unsigned flags) {
     sv_GroundplanScene = d3_CurrentScene;
   }
   if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0) {
-    strcpy(name, ai_PlayerSlotsArr[ai_OwnPlayer].name);
+    strcpy(name, ai_PlayerSlotsArr[ai_TownSlot].name);
     strupr(name);
     sprintf(path, "_STADTWAPPEN_%s", name);
     pic = d2_FindPic(path);
@@ -1358,7 +1358,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
                  sv_ButtonCompare);
     if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0) {
       if (sv_ButtonCityStats == -1) {
-        strcpy(name, ai_PlayerSlotsArr[ai_OwnPlayer].name);
+        strcpy(name, ai_PlayerSlotsArr[ai_TownSlot].name);
         strupr(name);
         sprintf(arms, "_STADTWAPPEN_%s", name);
         pic = d2_FindPic(arms);
@@ -1376,7 +1376,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       } else if (sv_ButtonCityStats != -1)
         strcpy(d2_Objs_ptr[sv_ButtonCityStats].u.caption, "");
       d2_SetFont(0x56);
-      strcpy(name, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
+      strcpy(name, ai_PlayerSlotsArr[ai_TownSlot].townName);
       d2_DrawTextBox(d2_ScreenWidth - 0x70, 0x5d, 0x68, 0x14, d2_ScreenSurf, name,
                      8);
     } else if (sv_ButtonCityStats != -1) {
@@ -1388,13 +1388,13 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       if (ai_FallbackBuilding != 0 && ai_FallbackBuilding->type == gb_KONTOR)
         who = ai_FallbackBuilding->playerSlot;
       else
-        who = ai_OwnPlayer;
+        who = ai_TownSlot;
       n = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, who) +
           sv_PendingMoney;
     } else {
       n = gm_SumListMoney(gm_PlayerSeat(sv_ResearchClass)->list) +
           sv_PendingMoney;
-      who = ai_OwnPlayer;
+      who = ai_TownSlot;
     }
     if (sv_PanelMoneyText != -1) {
       if (n != 0) {
@@ -2156,8 +2156,8 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
 
   gm_ClockToDate(t, &date);
   season = sv_ClockSeason(t);
-  sv_CloudChance = ai_PlayerSlotsArr[ai_OwnPlayer].rainChance[season];
-  sv_SeasonClimate = ai_PlayerSlotsArr[ai_OwnPlayer].snowChance[season];
+  sv_CloudChance = ai_PlayerSlotsArr[ai_TownSlot].rainChance[season];
+  sv_SeasonClimate = ai_PlayerSlotsArr[ai_TownSlot].snowChance[season];
   if (reroll != 0) {
     if (season == 3) {
       sv_WinterWx_idx = (util_Random(100) < sv_CloudChance / 2) + 1;
@@ -3602,7 +3602,7 @@ void sv_RefreshBanners(void) {
   while (o != 0) {
     if (o->owner != 0xffff)
       c = &ai_Chars[o->owner];
-    if (c != 0 && (char *)c != (char *)ai_PlayerChar &&
+    if (c != 0 && (char *)c != (char *)ai_TownChar &&
         ((t = c->kind) == 6 || t == 7 || t == 5) && (o->flags5a & 1) == 0) {
       sv_RemoveBanners(o);
       sv_CreateBanners(o);
@@ -3657,7 +3657,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
   sv_PanelBldPic = d2_WinOpenPic((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1, 0x48,
                                  b->type + 0x427, d2_LastWindow);
   d2_Objs_ptr[sv_PanelBldPic].interactive = 1;
-  if (b->owner != 0xffff && b->owner != ai_PlayerChar->id)
+  if (b->owner != 0xffff && b->owner != ai_TownChar->id)
     d2_Objs_ptr[sv_PanelBldPic].user = &ai_Chars[b->owner];
   if (b->type == gb_KONTOR || b->type == gb_MARKTPLATZ || b->type == gb_MARKTFLECK)
     sv_PanelHealthBar = -1;

@@ -176,13 +176,13 @@ int ai_DuelStart(AICHAR *p, AGDUEL *d, int k) {
   d->stake = 0;
   stats = ai_MakeDuelOpponent(k);
   d->total = 0;
-  m = gm_ConvertMoney(gm_GetWorth(p->id), ai_OwnPlayer);
+  m = gm_ConvertMoney(gm_GetWorth(p->id), ai_TownSlot);
   x = m;
   if (10000.0 > x)
     x = 10000.0;
   r = gm_PlayerFactor(
       (int)((x / (log10(x) + 1.0) * 0.10000000149011612) * (k * 0.25f)),
-      ai_OwnPlayer);
+      ai_TownSlot);
   d->stake = r;
   d->raiseAmount = (int)(r * 0.1f);
   d->kind1 = 0;
@@ -901,7 +901,7 @@ int ai_WealthRating(AICHAR *a, AICHAR *b) {
 
   x = gm_GetWorth(a->id);
   y = gm_GetWorth(b->id);
-  d = gm_ConvertMoney(y, ai_OwnPlayer) + gm_ConvertMoney(x, ai_OwnPlayer);
+  d = gm_ConvertMoney(y, ai_TownSlot) + gm_ConvertMoney(x, ai_TownSlot);
   if (10000.0 > d)
     d = 10000.0;
   return (int)((d / (log10(d) + 1.0) * 0.1f) * 32.0);
@@ -914,7 +914,7 @@ int ai_WealthRatingHalf(AICHAR *a, AICHAR *b) {
 
   x = gm_GetWorth(a->id);
   y = gm_GetWorth(b->id);
-  d = gm_ConvertMoney(y, ai_OwnPlayer) + gm_ConvertMoney(x, ai_OwnPlayer);
+  d = gm_ConvertMoney(y, ai_TownSlot) + gm_ConvertMoney(x, ai_TownSlot);
   if (10000.0 > d)
     d = 10000.0;
   return (int)((d / (log10(d) + 1.0) * 0.05f) * 32.0);
@@ -1027,7 +1027,7 @@ int ai_EvalFest(AIGRP *g, int send) {
   w = gm_GetWorth(g->leader->id);
   g->cost = (int)((float)(10 - g->musik - g->essen) * w * g->n * 0.001f);
   if (send)
-    cm_SendMoveGoods(-1, g->leader->netId, ai_OwnPlayer, g->cost);
+    cm_SendMoveGoods(-1, g->leader->netId, ai_TownSlot, g->cost);
   return 0;
 }
 /* 0x494d40, the favor (Gunst) a payment of n buys the payer a with the target b: (a's level - b's

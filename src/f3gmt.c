@@ -566,7 +566,7 @@ void gm_SyncMarket(unsigned p) {
   if (ai_MarketBuilding == 0)
     return;
   stock = gm_StockBlocks_abu7[p].goods;
-  if (p == ai_OwnPlayer) {
+  if (p == ai_TownSlot) {
     for (i = 0; i < 0x55; i++)
       stock[i].amount = 0;
     b = gm_BuildQuery(1, 6);
@@ -598,21 +598,21 @@ void gm_SyncMarket(unsigned p) {
       if (o != 0) {
         o2 = gm_Query(o->list, 1, 0, ob_POTENTIAL);
         if (o2 == 0) {
-          h = cm_SendExSellObject(o->objId, -1, ob_POTENTIAL, 1, ai_OwnPlayer, 0);
+          h = cm_SendExSellObject(o->objId, -1, ob_POTENTIAL, 1, ai_TownSlot, 0);
           GM_WAIT(h);
           o2 = (AIOBJ *)cm_GetSlotValue(h);
         }
         if (g->amount != 0) {
           m = gm_Query(o2->list, 1, 0, g->item);
           if (m == 0) {
-            h = cm_SendExSellObject(o2->objId, -1, g->item, 1, ai_OwnPlayer, 0);
+            h = cm_SendExSellObject(o2->objId, -1, g->item, 1, ai_TownSlot, 0);
             GM_WAIT(h);
           }
         } else {
           m = gm_Query(o2->list, 1, 0, g->item);
           if (m != 0) {
             h = cm_SendExSellObject(-1, o2->objId, g->item, m->count,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
             GM_WAIT(h);
           }
         }
@@ -686,7 +686,7 @@ void gm_RefreshGoodsLists(unsigned p) {
   if (ai_MarketBuilding == 0)
     return;
   stock = gm_StockBlocks_abu7[p].goods;
-  if (p != ai_OwnPlayer)
+  if (p != ai_TownSlot)
     return;
   for (i = 0; i < 0x55; i++)
     stock[i].amount = 0;
@@ -745,7 +745,7 @@ void gm_RandomMarketShake(int unused) {
   if (util_Random(2) != 0) {
     for (n = util_Random(2); n > 0; n--) {
       k = util_Random(0x54);
-      g = &gm_StockBlocks_abu7[ai_OwnPlayer].goods[k];
+      g = &gm_StockBlocks_abu7[ai_TownSlot].goods[k];
       if (g->item != 0 && g->amount != 0) {
         rec = *g;
         if (util_Random(1) != 0) {
@@ -755,7 +755,7 @@ void gm_RandomMarketShake(int unused) {
           rec.mean = rec.demand * 0.5;
           rec.price = gm_ItemPrice(g->item, 100) * 0.5;
         }
-        cm_SendGoodsDelta(&rec, ai_OwnPlayer);
+        cm_SendGoodsDelta(&rec, ai_TownSlot);
       }
     }
   }
@@ -830,7 +830,7 @@ void gm_UpdatePrices(unsigned p, void *t) {
           (float)(((float)a - gm_StockBlocks_abu7[p].goods[i].demand) * 0.5 +
                   gm_StockBlocks_abu7[p].goods[i].demand);
     }
-    if (p == ai_OwnPlayer)
+    if (p == ai_TownSlot)
       gm_StockBlocks_abu7[p].goods[i].stock = gm_GoodsStock(p, i);
     else
       gm_StockBlocks_abu7[p].goods[i].stock = gm_StockBlocks_abu7[p].goods[i].baseStock;
@@ -908,7 +908,7 @@ float gm_StockPrice(int p, int n) {
   id = gm_StockBlocks_abu7[p].goods[n].item;
   good = (char *)ai_Goods + id * 0x41;
   mk = gm_FindMarketObject(id);
-  if (mk == 0 && p != ai_OwnPlayer && (b = gm_FindPlayerBuilding(p)) != 0)
+  if (mk == 0 && p != ai_TownSlot && (b = gm_FindPlayerBuilding(p)) != 0)
     mk = gm_Query(b->objList, 2, 0, ob_IMPORTLAGER, 6);
   count = 0.0f;
   if (mk != 0) {
@@ -1580,7 +1580,7 @@ int gm_BuildKindObjects(AIBLD *b) {
   }
   return 0;
 }
-/* 0x500c20, collects the offers of the goods id from the 0x58 buildings into gm_Offers_xx7 (count f3gmt_NOffers_cnt): the market building offers what its market object (gm_FindMarketObject) holds, any other building flags the goods in its store object (0xff) and offers what its stall (0x2a) holds; the supply is the stall's amount (gm_ListAmount) less a quarter of its stock (gm_ListStock) times the goods' +0x1c, not below 0; each offer's price is gm_GoodsPrice(goods, ai_OwnPlayer) times the building's price factor, and the offers are sorted by price, highest first. Returns 0, 1 without the tables */
+/* 0x500c20, collects the offers of the goods id from the 0x58 buildings into gm_Offers_xx7 (count f3gmt_NOffers_cnt): the market building offers what its market object (gm_FindMarketObject) holds, any other building flags the goods in its store object (0xff) and offers what its stall (0x2a) holds; the supply is the stall's amount (gm_ListAmount) less a quarter of its stock (gm_ListStock) times the goods' +0x1c, not below 0; each offer's price is gm_GoodsPrice(goods, ai_TownSlot) times the building's price factor, and the offers are sorted by price, highest first. Returns 0, 1 without the tables */
 
 int gm_CollectOffers(int goods) {
   AIBLD *b;
@@ -1641,7 +1641,7 @@ int gm_CollectOffers(int goods) {
   }
   for (i = 0; i < f3gmt_NOffers_cnt; i++)
     gm_Offers_xx7[i].price =
-        gm_GoodsPrice(goods, ai_OwnPlayer) * gm_Offers_xx7[i].bld->priceFactor;
+        gm_GoodsPrice(goods, ai_TownSlot) * gm_Offers_xx7[i].bld->priceFactor;
   for (i = 0; i < f3gmt_NOffers_cnt; i++) {
     for (j = i + 1; j < f3gmt_NOffers_cnt; j++) {
       if (gm_Offers_xx7[j].price > gm_Offers_xx7[i].price) {
@@ -2598,7 +2598,7 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
       cnt--;
     } while (cnt != 0);
     ch = &ai_Chars[own];
-    if ((char *)ch != (char *)ai_PlayerChar && bd->object != 0 &&
+    if ((char *)ch != (char *)ai_TownChar && bd->object != 0 &&
         ((t = ch->kind) == 6 || t == 7 || t == 5)) {
       scn = d3_CurrentScene;
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -2687,13 +2687,13 @@ void gm_SellBuilding(int id, int buyer, int price, AIJOB *job, int boss) {
     txt_Format(buf, TXT_MN_GEBAEUDE_EVENT_VERKAUFT, bl, ch->id, price);
     he_MessageBoxQuickjump(ai_Chars[bl->masterId].netId, -1, buf, 0, 0x5ff,
                            bl->id, -1, 0, "_NACHRICHTEN_HS_30");
-    cm_SendMoveGoodsUnchecked(ai_Chars[bl->masterId].netId, buyer, ai_OwnPlayer,
+    cm_SendMoveGoodsUnchecked(ai_Chars[bl->masterId].netId, buyer, ai_TownSlot,
                               price);
     cm_SendOwnership(bl->id, ch->netId, ch->netId);
     if (boss != 0 && *k == 2)
       cm_SendBoss(ch->netId, bl->id);
   } else {
-    cm_SendMoveGoods(-1, buyer, ai_OwnPlayer, price);
+    cm_SendMoveGoods(-1, buyer, ai_TownSlot, price);
     cm_SendOwnership(bl->id, ch->netId, ch->netId);
     if (boss != 0 && *k == 2)
       cm_SendBoss(ch->netId, bl->id);
@@ -2764,7 +2764,7 @@ AIOBJ *gm_AllocRaum(AIBLD *b, unsigned n) {
     }
   }
   if ((o->id >= 0x92 && o->id <= 0x97) || o->id == ob_MARKTSTAND_OKKULT) {
-    s = gm_StockBlocks_abu7[ai_OwnPlayer].goods;
+    s = gm_StockBlocks_abu7[ai_TownSlot].goods;
     g = gm_Query(o->list, 1, 0, ob_LAGERFLAECHE_ALLGEMEIN);
     if (g != 0) {
       g->cap[0] = 0xc;
@@ -4609,7 +4609,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   for (j = 0; j < 0x100; j++) {
     bl = &ai_lpBuildings[j];
     if (bl->type != 0 && gm_BuildingClass(bl->type) == 2 && bl->owner == ca->id)
-      gm_AssignBuilding(bl, ai_PlayerChar->id, ai_PlayerChar->id);
+      gm_AssignBuilding(bl, ai_TownChar->id, ai_TownChar->id);
   }
   sa = ca->id;
   worth = gm_GetWorth(sa);
@@ -4718,21 +4718,21 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
   taken = 0;
   if (gv_FindHeldEntry(dead, &s, &e) != 0) {
     gv_OrderBury(dead, s, e->size, gv_EntryIndex(s->yard, e));
-    if (heir != 0 && heir != ai_PlayerChar && e->id == dead->netId)
+    if (heir != 0 && heir != ai_TownChar && e->id == dead->netId)
       gv_OrderSetGraveHolder(heir, s, e->size, gv_EntryIndex(s->yard, e));
   }
   s = gm_BuildQuery(1, 4, dead->id);
   while (s != 0) {
     k = gm_BuildingClass(s->type);
     if (k == 2)
-      cm_SendOwnership(s->id, ai_PlayerChar->netId, ai_PlayerChar->netId);
+      cm_SendOwnership(s->id, ai_TownChar->netId, ai_TownChar->netId);
     else {
       cm_SendOwnership(s->id, heir->netId, heir->netId);
       taken = 1;
     }
-    if (heir == ai_PlayerChar && k != 2 && (s->flags5a & 1) == 0) {
+    if (heir == ai_TownChar && k != 2 && (s->flags5a & 1) == 0) {
       m.type = HE_GEB_VERKAUFEN;
-      m.to = ai_PlayerChar->netId;
+      m.to = ai_TownChar->netId;
       m.fromId = -1;
       m.flags = 2;
       m.arg[0] = s->id;
@@ -4743,7 +4743,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
         if (c->bld == s && c->netId != dead->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
-          m.to = ai_PlayerChar->netId;
+          m.to = ai_TownChar->netId;
           m.fromId = s->id;
           m.flags = 1;
           m.time = ai_Time_rec;
@@ -4755,12 +4755,12 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
     blds[n++] = s;
     s = gm_BuildNext();
   }
-  if (heir != ai_PlayerChar) {
+  if (heir != ai_TownChar) {
     int kind; /* the kind a heir with a building gets */
 
     k = gm_CharSumAmounts(dead);
     kind = dead->kind == AICHAR_COMPUTER ? AICHAR_COMPUTER : AICHAR_FOUNDER;
-    cm_SendMoveGoods(heir->netId, -1, ai_OwnPlayer, k);
+    cm_SendMoveGoods(heir->netId, -1, ai_TownSlot, k);
     k = gm_GetWorth(dead->id);
     cm_BeginFieldBlock(heir, heir->netId);
     cm_AddFieldValues(4, 1, (char *)&heir->v1a8 - cm_FieldObject, &k);
@@ -4770,7 +4770,7 @@ void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
   }
   if (!AICHAR_IS_HUMAN(heir->kind)) {
     if ((dead->kind == AICHAR_PLAYER || dead->kind == AICHAR_NETPLAYER || dead->kind == AICHAR_COMPUTER) &&
-        heir == ai_PlayerChar) {
+        heir == ai_TownChar) {
       for (i = 0; i < 0x300; i++) {
         c = &ai_Chars[i];
         if (AICHAR_IS_HUMAN(c->kind) && c->netId != dead->netId) {
@@ -4837,7 +4837,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
   own = c->bld2;
   n = 0;
   bestv = 0;
-  pl = ai_PlayerChar;
+  pl = ai_TownChar;
   b = gm_BuildQuery(1, 3, c->id);
   while (b != 0) {
     h = 0;
@@ -4873,7 +4873,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
 
       cm_SendOwnership(h->id, pl->netId, pl->netId);
       m.type = HE_GEB_VERKAUFEN;
-      m.to = ai_PlayerChar->netId;
+      m.to = ai_TownChar->netId;
       m.fromId = -1;
       m.flags = 2;
       m.arg[0] = h->id;
@@ -4884,7 +4884,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
         if (t->bld == h && t->netId != c->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
-          m.to = ai_PlayerChar->netId;
+          m.to = ai_TownChar->netId;
           m.fromId = h->id;
           m.flags = 1;
           m.time = ai_Time_rec;
@@ -4895,14 +4895,14 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     }
     b = gm_BuildNext();
   }
-  cm_SendMoveGoods(pl->netId, -1, ai_OwnPlayer, gm_CharSumAmounts(c));
+  cm_SendMoveGoods(pl->netId, -1, ai_TownSlot, gm_CharSumAmounts(c));
   o = gm_Query(c->inventory, 1, 5);
   while (o != 0) {
     cm_SendMoveObject(c->netId, -1, o->objId);
     o = gm_QueryNext();
   }
-  cm_SendMoveGoods(c->netId, -1, ai_OwnPlayer,
-                   gm_PlayerFactor(0x5dc, ai_OwnPlayer));
+  cm_SendMoveGoods(c->netId, -1, ai_TownSlot,
+                   gm_PlayerFactor(0x5dc, ai_TownSlot));
   if (flag != 0) {
     char health, skill, b1b0, b1b1;
     int none, age, v194, v198, wage, v1a0, v1a4, v1a8, v024, w028;
@@ -4953,7 +4953,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     }
     cm_SendFieldValues();
   }
-  txt_Format(out, TXT_NEV_TOD_NET, c->id, gm_PlayerFactor(0x5dc, ai_OwnPlayer));
+  txt_Format(out, TXT_NEV_TOD_NET, c->id, gm_PlayerFactor(0x5dc, ai_TownSlot));
   if (best != 0) {
     char buf[0x800];
 
@@ -5758,12 +5758,12 @@ int gm_BuildingBalance(AIBLD *b, unsigned id, int *out) {
     if (*kind == 7) {
       o = gm_Query(bld->objList, 2, 6, 0, ob_SPENDENKAESTCHEN);
       if (o) {
-        out[0xc] += gm_SumListAmounts(o->list, ai_OwnPlayer);
+        out[0xc] += gm_SumListAmounts(o->list, ai_TownSlot);
         income += out[0xc];
       }
       o = gm_Query(bld->objList, 2, 6, 0, ob_KIRCHE_ALTARRAUM);
       if (o) {
-        out[0xf] += gm_SumListAmounts(o->list, ai_OwnPlayer);
+        out[0xf] += gm_SumListAmounts(o->list, ai_TownSlot);
         income += out[0xf];
       }
       out[0xd] += bld->earnings;
@@ -6147,7 +6147,7 @@ int gm_OwnerWorth(AIBLD *b, int flag) {
   if (flag != 0 && (stall = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
     o = gm_Query(stall->list, 1, 5);
     while (o != 0) {
-      v += gm_GoodsPrice(o->id, ai_OwnPlayer);
+      v += gm_GoodsPrice(o->id, ai_TownSlot);
       o = gm_QueryNext();
     }
   }
@@ -6230,7 +6230,7 @@ int gm_GetGoodsValue(AICHAR *c) {
   AIOBJ *o;
 
   s = 0;
-  o = gm_Query(c->inventory, 1, 0, PLW54(ai_OwnPlayer));
+  o = gm_Query(c->inventory, 1, 0, PLW54(ai_TownSlot));
   while (o) {
     s += o->count;
     o = gm_QueryNext();
@@ -6422,7 +6422,7 @@ int gm_GetCreditOffers(AIBLD *b, AICHAR *p, unsigned cnt, ORDCREDIT *out) {
   all = 0;
   if (p == 0 || b == 0 || bank->owner == 0xffff || cnt == 0)
     return 0;
-  budget = gm_SumSlotAmounts(bank->objList, ai_OwnPlayer);
+  budget = gm_SumSlotAmounts(bank->objList, ai_TownSlot);
   if (ch->kind == AICHAR_PLAYER) {
     if (ai_Time_rec.year < 6 && ai_Chars[bank->owner].kind != AICHAR_PLAYER &&
         ai_Chars[bank->owner].kind != AICHAR_NETPLAYER) {
@@ -6431,7 +6431,7 @@ int gm_GetCreditOffers(AIBLD *b, AICHAR *p, unsigned cnt, ORDCREDIT *out) {
       if ((f = (float)budget) < add) {
         add = GM_MIN(add, 64000.0f);
         budget = (int)(f + add);
-        cm_SendMoveGoods(bank->id, -1, ai_OwnPlayer, (int)add);
+        cm_SendMoveGoods(bank->id, -1, ai_TownSlot, (int)add);
       }
     }
     for (i = 0; i < 3; i++) {
@@ -7405,7 +7405,7 @@ int gm_AddToTreasury(int a) {
 
   b = gm_FirstBuilding(1);
   o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
-  return cm_SendMoveGoodsUnchecked(-1, o->objId, ai_OwnPlayer, a);
+  return cm_SendMoveGoodsUnchecked(-1, o->objId, ai_TownSlot, a);
 }
 /* 0x50c520, the opinion of the character a of the character b (0x7f for oneself) */
 
@@ -8195,8 +8195,8 @@ int ai_NextPlayerNumber = 0; /* 0x6f1bbc */
 int ai_CharCount = 0;        /* 0x6f1bc0 */
 unsigned char gm_UnreadByte =
     0; /* 0x6f1bc4, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
-unsigned char ai_OwnPlayer =
-    0; /* 0x6f1bc5, not the local player but the home town's slot of ai_PlayerSlotsArr (0, the town slots of init_LoadCityINI; the saves carry it, the same on every machine) (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
+unsigned char ai_TownSlot =
+    0; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
 AIBLD *ai_MarketBuilding =
     0; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 int ls_SpareInt = 0;       /* 0x6f1bcc */
@@ -8215,7 +8215,7 @@ int gm_QueryUnreadBss =
     0; /* 0x6f1bec, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 AIBLD *gm_BQCursor = 0;    /* 0x6f1bf0, the current building of the query */
 AIOBJ *gm_QueryCursor = 0; /* 0x6f1bf4, the current record */
-AICHAR *ai_PlayerChar = 0; /* 0x6f1bf8, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
+AICHAR *ai_TownChar = 0; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 unsigned short
     gm_KindObjNum; /* 0x76fdc4, common: tentative as in the original (the common block past LIBC's
                         .bss; gm_BuildKindObjects keeps it in a word register only when VC6 does not

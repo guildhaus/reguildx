@@ -331,7 +331,7 @@ void ai_BuyBuildingWindow(void) {
         if (d2_PointerObj == rows[i].control &&
             rows[i].bld->owner != ai_PlayerId &&
             sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], rows[i].sale->salePrice,
-                               ai_OwnPlayer) != 0)
+                               ai_TownSlot) != 0)
           sv_SelectPanelObject(rows[i].bld, -1, "");
       }
     }
@@ -348,7 +348,7 @@ void ai_GuildCashWindow(AIBLD *bld) {
   int win;
 
   room = gm_Query(bld->objList, 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(room->list, ai_OwnPlayer);
+  money = gm_SumListAmounts(room->list, ai_TownSlot);
   win = d2_OpenForm(0, 0, "locations\\zunfthaus\\gildenkasse");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
@@ -457,14 +457,14 @@ void ai_CitizenRightWindow(AIBLD *b) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_RATHAUS_BUERGERRECHT_MENUE, me->id, 16000,
-               ai_PlayerSlotsArr[ai_OwnPlayer].townName);
+               ai_PlayerSlotsArr[ai_TownSlot].townName);
   d2_ClickId = -1;
   do {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT &&
-          sv_CheckGoodAmount(me, 16000, ai_OwnPlayer) != 0) {
+          sv_CheckGoodAmount(me, 16000, ai_TownSlot) != 0) {
         AIMSG msg;
         char text[0x200];
 
@@ -797,7 +797,7 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
   text = 0;
   type = &ai_BTypesPtr[bld->type];
   box = gm_Query(bld->objList, 2, 6, 0, ob_ZUNFTKASSE);
-  cash = gm_SumListAmounts(box->list, ai_OwnPlayer);
+  cash = gm_SumListAmounts(box->list, ai_TownSlot);
   worth = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
   if (type->kind == gt_ZUNFTHAUS_PARFUMEURE && ai_Chars[ai_PlayerId].secondOffice == 0x1e)
     master = 1;
@@ -818,13 +818,13 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
     int limit;
 
     text = io_PrintText(TXT_MN_ZUNFTHAUS_GILDENKASSE_MENUE + 1,
-                        ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 +
+                        ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
                             TXT_OBJ_KEIN_OBJEKT_NAME);
     ai_AmountLimit(0x640, worth, 0x20, &limit);
     d2_SetObjValue(d2_GetWinObj(win, 1, text),
-                   gm_ConvertMoney(0x640, ai_OwnPlayer),
-                   gm_ConvertMoney(limit, ai_OwnPlayer),
-                   gm_ConvertMoney(0x640, ai_OwnPlayer));
+                   gm_ConvertMoney(0x640, ai_TownSlot),
+                   gm_ConvertMoney(limit, ai_TownSlot),
+                   gm_ConvertMoney(0x640, ai_TownSlot));
     payBtn = d2_GetWinObj(win, 1, text + 1);
     cancelBtn = d2_GetWinObj(win, 1, text + 2);
   }
@@ -835,11 +835,11 @@ void ai_GuildCashPayWindow(AIBLD *bld) {
     if (master && d2_ClickId != -1) {
       if (d2_PointerObj == payBtn) {
         sum = d2_GetObjValue(d2_GetWinObj(win, 1, text));
-        sum = gm_PlayerFactor(sum, ai_OwnPlayer);
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], sum, ai_OwnPlayer) !=
+        sum = gm_PlayerFactor(sum, ai_TownSlot);
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], sum, ai_TownSlot) !=
             0) {
           cm_SendMoveGoods(box->objId, ai_Chars[ai_PlayerId].netId,
-                           ai_OwnPlayer, sum);
+                           ai_TownSlot, sum);
           sv_PopRequest = 1;
         }
       } else if (d2_PointerObj == cancelBtn) {
@@ -869,7 +869,7 @@ int ai_GuildGiftCallback(AIBLD *place, AIBLD *bld) {
   int giveBtn;
 
   fee = (int)max(gm_GetWorth(ai_Chars[ai_PlayerId].id) * 0.01f, 160.0f);
-  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], fee, ai_OwnPlayer) == 0)
+  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], fee, ai_TownSlot) == 0)
     return 0;
   win = d2_OpenForm(0, 0, "LOCATIONS\\ZUNFTHAUS\\LEVEL2");
   d2_CentreViewWindows(win);
@@ -892,7 +892,7 @@ int ai_GuildGiftCallback(AIBLD *place, AIBLD *bld) {
       sv_PopRequest = 1;
     if (d2_ClickId != -1) {
       if (d2_PointerObj == giveBtn &&
-          sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], fee, ai_OwnPlayer) != 0) {
+          sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], fee, ai_TownSlot) != 0) {
         req.kind = 2;
         req.a = bld->id;
         req.b = fee;
@@ -1316,20 +1316,20 @@ void ai_DonationWindow(AIBLD *bld) {
   io_PrintText(TXT_MN_SPENDENKAESTCHEN_MENU);
   if (!ok) {
     io_PrintText(TXT_MN_SPENDENKAESTCHEN_MENU + 1, ai_PlayerId,
-                 ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 +
+                 ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
                      TXT_OBJ_KEIN_OBJEKT_NAME);
   } else {
     int amount;
 
     v = io_PrintText(TXT_MN_SPENDENKAESTCHEN_MENU + 2, ai_PlayerId, bld->owner,
                      TXT_RELIGION_KATHOLIKEN,
-                     ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 +
+                     ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
                          TXT_OBJ_KEIN_OBJEKT_NAME);
     ai_AmountLimit(least, money, 0x20, &amount);
     slider = d2_GetWinObj(win, 1, v);
-    d2_SetObjValue(slider, gm_ConvertMoney(least, ai_OwnPlayer),
-                   gm_ConvertMoney(amount, ai_OwnPlayer),
-                   gm_ConvertMoney(least, ai_OwnPlayer));
+    d2_SetObjValue(slider, gm_ConvertMoney(least, ai_TownSlot),
+                   gm_ConvertMoney(amount, ai_TownSlot),
+                   gm_ConvertMoney(least, ai_TownSlot));
     d2_SetForm(win, 2);
     v = io_PrintText(TXT_MN_SPENDENKAESTCHEN_MENU + 3);
     giveBtn = d2_GetWinObj(win, 2, v);
@@ -1342,11 +1342,11 @@ void ai_DonationWindow(AIBLD *bld) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == giveBtn) {
         gift = d2_GetObjValue(slider);
-        gift = gm_PlayerFactor(gift, ai_OwnPlayer);
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], gift, ai_OwnPlayer) !=
+        gift = gm_PlayerFactor(gift, ai_TownSlot);
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], gift, ai_TownSlot) !=
             0) {
           cm_SendMoveGoods(box->objId, ai_Chars[ai_PlayerId].netId,
-                           ai_OwnPlayer, gift);
+                           ai_TownSlot, gift);
           rel = (float)(gift * 0xff) / total;
           cm_SendRelations(ai_Chars[ai_PlayerId].netId,
                            ai_Chars[bld->owner].netId, (int)rel, 1);
@@ -1433,7 +1433,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1 && d2_PointerObj == buyBtn &&
                sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price,
-                                  ai_OwnPlayer) != 0) {
+                                  ai_TownSlot) != 0) {
       me = &ai_Chars[ai_PlayerId];
       cm_BeginFieldBlock(me, me->netId);
       cm_AddFieldValues(4, 1, 0x1ac, &price);
@@ -1441,12 +1441,12 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
       gv_RetireCrimesOf(me->netId, graves, ai_ShowEvidenceVoidNews);
       if (bld->owner != 0xffff && bld->owner != ai_PlayerId) {
         gain = (int)((float)price / log10(price));
-        cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
-        slot = cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_OwnPlayer,
+        cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
+        slot = cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_TownSlot,
                                 gain);
         ai_ShowIndulgenceNews(me, &ai_Chars[bld->owner], bld, gain, price, he_ShowNews);
       } else {
-        slot = cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
+        slot = cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
       }
       cm_AwaitSlot(slot, SV_FRAME_WAIT);
       txt_Format(buf, TXT_MN_ABLASSKAUF_TOP5, me->donated,
@@ -1509,7 +1509,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
         sv_PopRequest = 1;
       if (d2_ClickId != -1) {
         if (d2_PointerObj == convertBtn) {
-          if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) !=
+          if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) !=
               0) {
             faith = 1 - me->faith;
             cm_SendMoveGoodsUnchecked(-1, me->netId, 0, price);
@@ -1576,7 +1576,7 @@ void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
       sv_PopRequest = 1;
     if (d2_ClickId != -1) {
       if (d2_PointerObj == convertBtn) {
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) !=
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) !=
             0) {
           faith = owner->faith;
           cm_SendMoveGoodsUnchecked(owner->netId, me->netId, 0, price);
@@ -1810,7 +1810,7 @@ void ai_SermonWindow(AIBLD *bld) {
     msg.type = HE_GOTTESDIENST;
     msg.time = ai_Time_rec;
     msg.flags = 2;
-    msg.to = ai_PlayerChar->netId;
+    msg.to = ai_TownChar->netId;
     msg.fromId = bld->id;
     msg.service.mode = 0;
     slot = cm_SendLongMessage(&msg);
@@ -2178,7 +2178,7 @@ void lc_BribeJailer(AICHAR *jailer, int amount) {
   msg.arg[1] = jailer->netId;
   msg.arg[2] = amount;
   cm_BeginGroup("kerkermeister_bestechen");
-  cm_SendMoveGoods(jailer->netId, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, amount);
+  cm_SendMoveGoods(jailer->netId, ai_Chars[ai_PlayerId].netId, ai_TownSlot, amount);
   cm_SendLongMessage(&msg);
   cm_EndGroup("kerkermeister_bestechen");
 }
@@ -2224,18 +2224,18 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
   win = d2_OpenForm(0, 0, "locations\\kerker\\kerker_bestechen");
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
-  textId = io_PrintText(TXT_MN_KERKER_BESTECHEN_MENUE, ai_OwnPlayer,
-                        ai_OwnPlayer, jailer->id);
+  textId = io_PrintText(TXT_MN_KERKER_BESTECHEN_MENUE, ai_TownSlot,
+                        ai_TownSlot, jailer->id);
   slider = d2_GetWinObj(win, 1, textId);
   bribeBtn = d2_GetWinObj(win, 1, textId + 1);
   money = gm_CharMoney(ai_PlayerId);
-  d2_SetObjValue(slider, 0x96, gm_ConvertMoney(money, ai_OwnPlayer), 0xfa);
+  d2_SetObjValue(slider, 0x96, gm_ConvertMoney(money, ai_TownSlot), 0xfa);
   d2_SetPointerSprite(0, 0);
   do {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     if (d2_ClickId != -1 && d2_PointerObj == bribeBtn) {
-      lc_BribeJailer(jailer, gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer));
+      lc_BribeJailer(jailer, gm_PlayerFactor(d2_GetObjValue(slider), ai_TownSlot));
       sv_PopRequest = 1;
     }
   } while (sv_RunFrame(ai_DungeonBribeWindow, 0x677c7) != 0);

@@ -453,7 +453,7 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
 /* 0x4f9220, advances the message event record 0x91b480 (ORDMSGREC): disabled it does nothing; idle (phase 0) it
    adds random * scale + base to the accumulator and, above the limit, counts the message, timestamps the record,
    picks the next phase from a 16-entry table chosen by the stage (stage 0 goes straight to phase 3, stage 4 resets
-   the stage), sends the long message 0x59 / 0x4e / 0x50 to the player (character ai_PlayerChar, gm_AddTime later)
+   the stage), sends the long message 0x59 / 0x4e / 0x50 to the player (character ai_TownChar, gm_AddTime later)
    and finally the whole record (message 0x4c5e80, tag 'set '); running, it returns while he_FindEvent (1, 0, the
    phase's event) exists, else clears the phase and the accumulator. */
 void ord_UpdateMessageEvent(void) {
@@ -502,7 +502,7 @@ void ord_UpdateMessageEvent(void) {
     }
     if (r.phase == 1) {
       msg.type = 0x59;
-      msg.to = ai_PlayerChar->netId;
+      msg.to = ai_TownChar->netId;
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 2;
@@ -516,7 +516,7 @@ void ord_UpdateMessageEvent(void) {
       cm_SendLongMessage(&msg);
     } else if (r.phase == 2) {
       msg.type = 0x4e;
-      msg.to = ai_PlayerChar->netId;
+      msg.to = ai_TownChar->netId;
       msg.fromId = -1;
       msg.disaster.target = -1;
       msg.flags = 1;
@@ -530,7 +530,7 @@ void ord_UpdateMessageEvent(void) {
       cm_SendLongMessage(&msg);
     } else if (r.phase == 3) {
       msg.type = 0x50;
-      msg.to = ai_PlayerChar->netId;
+      msg.to = ai_TownChar->netId;
       msg.fromId = -1;
       msg.time = ai_Time_rec;
       msg.flags = 2;
@@ -925,7 +925,7 @@ int gm_IncomeKind3(unsigned id, GMINCOME *out, unsigned char flags) {
       b = gm_FirstBuilding(1);
       o = gm_Query(b->objList, 2, 6, 0, 0x115);
       if (gm_GetGoodsValue(&ai_Chars[id]) >= n)
-        cm_SendMoveGoodsUnchecked(o->objId, ai_Chars[id].netId, ai_OwnPlayer,
+        cm_SendMoveGoodsUnchecked(o->objId, ai_Chars[id].netId, ai_TownSlot,
                                   n);
     }
     if (flags & 2) {
@@ -1062,7 +1062,7 @@ void gm_CharacterUpkeep(void) {
   seat = gm_PlayerSeat(1);
   gv_GetTableRecord(5, &rec);
   rate = 0xe - rec.cur;
-  rate = gm_PlayerFactor(rate, ai_OwnPlayer);
+  rate = gm_PlayerFactor(rate, ai_TownSlot);
   gm_NetMsgCount = 0;
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
@@ -1396,7 +1396,7 @@ int gm_HandOutMoney(AIBLD *b, GMHANDOUT *out) {
                    160.0f) *
                   p);
         sum += v;
-        cm_SendMoveGoodsUnchecked(-1, c->netId, ai_OwnPlayer, v);
+        cm_SendMoveGoodsUnchecked(-1, c->netId, ai_TownSlot, v);
         n++;
         if (c->loyalty < 0.95f && c->loyalty > 0.05f)
           cm_SendFloatDelta(c->netId, 0x1d0, lo);
@@ -2584,7 +2584,7 @@ void gm_PopulationStep(void) {
         if (c->level < 2)
           cm_AddFieldValue(1, 1, (char *)&c->level - cm_FieldObject, &level);
         cm_SendFieldValues();
-        cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer,
+        cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot,
                                   (util_Random(0x800) + 0x800) * level * 0x20);
         settled++;
       }
@@ -2603,7 +2603,7 @@ void gm_PopulationStep(void) {
     if (cm_GetSlotState(h) == CM_SLOT_DONE) {
       settled++;
       nc = (AICHAR *)(cm_GetSlotValue(h));
-      cm_SendMoveGoodsUnchecked(nc->netId, -1, ai_OwnPlayer,
+      cm_SendMoveGoodsUnchecked(nc->netId, -1, ai_TownSlot,
                                 (util_Random(0x2000) + 10000) * 0x40);
     }
   }
@@ -2619,7 +2619,7 @@ void gm_PopulationStep(void) {
       if (cm_GetSlotState(h) == CM_SLOT_DONE) {
         int office = util_Random(0xc) + 10;
         nc = (AICHAR *)(cm_GetSlotValue(h));
-        cm_SendMoveGoodsUnchecked(nc->netId, -1, ai_OwnPlayer,
+        cm_SendMoveGoodsUnchecked(nc->netId, -1, ai_TownSlot,
                                   (util_Random(0x400) + 0x400) * 0x40);
         cm_BeginFieldBlock(nc, nc->netId);
         cm_AddFieldValue(1, 1, (char *)&nc->prevOffice - cm_FieldObject,

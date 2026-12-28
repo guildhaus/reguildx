@@ -1448,9 +1448,9 @@ void cm_RunTrial(G28REC *m) {
 
       if (m->host == ai_Chars[ai_PlayerId].netId) {
         fee = plan.rating30 / 3;
-        cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_OwnPlayer, fee);
-        cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_OwnPlayer, fee);
-        cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_OwnPlayer, fee);
+        cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_TownSlot, fee);
+        cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_TownSlot, fee);
+        cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_TownSlot, fee);
       }
       strcpy(path, "cutscenes\\prozess\\folter\\");
       pathEnd = path + strlen(path);
@@ -1709,9 +1709,9 @@ void cm_RunTrial(G28REC *m) {
     io_PrintText(TXT_PROZESS_7_SCHULDIG + 2);
     if (m->host == ai_Chars[ai_PlayerId].netId) {
       fee = plan.rating2c / 3;
-      cm_SendMoveGoodsUnchecked(c2->netId, c1->netId, ai_OwnPlayer, fee);
-      cm_SendMoveGoodsUnchecked(c3->netId, c1->netId, ai_OwnPlayer, fee);
-      cm_SendMoveGoodsUnchecked(c4->netId, c1->netId, ai_OwnPlayer, fee);
+      cm_SendMoveGoodsUnchecked(c2->netId, c1->netId, ai_TownSlot, fee);
+      cm_SendMoveGoodsUnchecked(c3->netId, c1->netId, ai_TownSlot, fee);
+      cm_SendMoveGoodsUnchecked(c4->netId, c1->netId, ai_TownSlot, fee);
     }
     cm_WaitTicks(6);
     io_PrintText((intptr_t)"$C");
@@ -1734,9 +1734,9 @@ void cm_RunTrial(G28REC *m) {
     cm_WaitTicks(4);
     if (m->host == ai_Chars[ai_PlayerId].netId) {
       fee = plan.rating2c / 3;
-      cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_OwnPlayer, fee);
-      cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_OwnPlayer, fee);
-      cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_OwnPlayer, fee);
+      cm_SendMoveGoodsUnchecked(c2->netId, c0->netId, ai_TownSlot, fee);
+      cm_SendMoveGoodsUnchecked(c3->netId, c0->netId, ai_TownSlot, fee);
+      cm_SendMoveGoodsUnchecked(c4->netId, c0->netId, ai_TownSlot, fee);
     }
   }
   if (m->host == ai_Chars[ai_PlayerId].netId) {
@@ -3603,7 +3603,7 @@ void cm_RunAuction(G28REC *m) {
       cm_AddFieldDelta(4, 1, 0x69, &price);
       cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, exchangeFee), &year);
       cm_SendFieldDeltas();
-      cm_SendOwnership(b->id, ai_PlayerChar->netId, w->netId);
+      cm_SendOwnership(b->id, ai_TownChar->netId, w->netId);
       first = gm_FirstBuilding(1);
       q = gm_Query(first->objList, 2, 6, 0, ob_STADTKASSE);
       if (w == holder)
@@ -3622,7 +3622,7 @@ void cm_RunAuction(G28REC *m) {
     d2_SetForm(form, 0);
     io_PrintText(TXT_CUT_PACHT + 3, b);
     if (m->host == G20_ME)
-      cm_SendOwnership(b->id, ai_PlayerChar->netId, ai_PlayerChar->netId);
+      cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
   }
   cm_QueueVoice(speaker, bankBids, "_VERSTEIGERUNG_GEBOTE", 8, 0x1f4);
   cm_WaitEvent(
@@ -3667,15 +3667,15 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, CMAUCTION *m) {
     return;
   worth = gm_GetGoodsValue(c);
   ai_AmountLimit(price, worth, 0x20, &lim);
-  lo = gm_ConvertMoney(price, ai_OwnPlayer);
-  hi = gm_ConvertMoney(lim, ai_OwnPlayer);
+  lo = gm_ConvertMoney(price, ai_TownSlot);
+  hi = gm_ConvertMoney(lim, ai_TownSlot);
   if (worth < price)
     return;
   view = d2_OpenForm(0, 0, "cutscenes\\pacht");
   d2_PlaceMainWindow(view, 3);
   d2_ClickId = -1;
   d2_SetForm(view, 0);
-  t = io_PrintText(TXT_CUT_PACHT_MENU, ai_OwnPlayer);
+  t = io_PrintText(TXT_CUT_PACHT_MENU, ai_TownSlot);
   io_PrintText(TXT_CUT_PACHT_MENU + 1);
   box = d2_GetWinObj(view, 0, t);
   d2_SetObjValue(box, lo, hi, lo);
@@ -3691,7 +3691,7 @@ void cm_AuctionAskPlayer(CMCUTINFO *r, CMAUCTION *m) {
         ; /* passes */
       else if (d2_ClickId == D2CLICK_TEXT) {
         r->session.click = 1;
-        r->session.answer = gm_PlayerFactor(d2_GetObjValue(box), ai_OwnPlayer);
+        r->session.answer = gm_PlayerFactor(d2_GetObjValue(box), ai_TownSlot);
       }
     }
   }

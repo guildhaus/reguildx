@@ -18,7 +18,7 @@ typedef struct RTMARK { /* 8 bytes, rt_Marks[8] */
 
 extern RTMARK rt_Marks[8];         /* 0xf812a0 */
 extern int rt_MarkCount;           /* 0x6f0750, the marks used */
-extern unsigned char ai_OwnPlayer; /* 0x6f1bc5, the player */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 extern D2OBJ *d2_Objs_ptr;             /* 0xf8f080, 0x2ec bytes each (d2.c) */
 
 extern int d2_ClickId;  /* 0xf8a668 */

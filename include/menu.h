@@ -214,7 +214,7 @@ int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char player,
 struct AIMSG;
 int cm_SendLongMessage(
     struct AIMSG *msg); /* 0x4c4b70, cm.c: sends a long (0xf8 bytes) message */
-extern unsigned char ai_OwnPlayer; /* 0x6f1bc5, the player's own goods slot */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 void sv_ButtonRow(int f, int y, int *out, int n,
                   ...); /* 0x52e350, rt.h: a row of n buttons, ids in out[] */
 void ai_ApplyVolumes(

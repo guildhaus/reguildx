@@ -2727,7 +2727,7 @@ int cm_CheckTableRequest(G17MSG *m) {
     k = b->owner;
     if (k != 0xffff) {
       c = &ai_Chars[k];
-      if (c != 0 && c != ai_PlayerChar && c->health != 0 && c->kind != AICHAR_DEAD)
+      if (c != 0 && c != ai_TownChar && c->health != 0 && c->kind != AICHAR_DEAD)
         return 1;
     }
     return gm_Query(b->objList, 2, 6, 0, ob_STAMMTISCH) == 0;
@@ -3133,12 +3133,12 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
     GMSTOCK *g;
 
     if (y2 == 0 && y != 0 && y->id == ob_LAGERFLAECHE_TRANSPORT) {
-      g = gm_FindGoods(ai_OwnPlayer, m->sell.item);
+      g = gm_FindGoods(ai_TownSlot, m->sell.item);
       if (g != 0)
         g->daily[2] += m->sell.count;
     }
     if (ys != 0 && ys->id == ob_LAGERFLAECHE_TRANSPORT) {
-      g = gm_FindGoods(ai_OwnPlayer, m->sell.item);
+      g = gm_FindGoods(ai_TownSlot, m->sell.item);
       if (g != 0)
         g->daily[3] += m->sell.count;
     }
@@ -3297,7 +3297,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
         return 1;
       }
       o->count -= g->need[i] * n;
-      st = gm_FindGoods(ai_OwnPlayer, g->in[i]);
+      st = gm_FindGoods(ai_TownSlot, g->in[i]);
       if (st != 0)
         st->daily[1] += g->batch * n;
       if (o->count == 0)
@@ -3325,7 +3325,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   b = gm_ObjectBuilding(y);
   if (b != 0)
     b->roundIncome += v;
-  st = gm_FindGoods(ai_OwnPlayer, m->make.item);
+  st = gm_FindGoods(ai_TownSlot, m->make.item);
   if (st != 0)
     st->daily[0] += g->batch * n;
   f = gm_PlayerRecord(r);
@@ -5270,7 +5270,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
       break;
     }
   }
-  gm_RefreshGoodsLists(ai_OwnPlayer);
+  gm_RefreshGoodsLists(ai_TownSlot);
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
@@ -6132,7 +6132,7 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
       return 1;
     if (b->owner != 0xffff) {
       ch = &ai_Chars[b->owner];
-      if (ch != 0 && (char *)ch != (char *)ai_PlayerChar && ch->health != 0 &&
+      if (ch != 0 && (char *)ch != (char *)ai_TownChar && ch->health != 0 &&
           ch->kind != AICHAR_DEAD)
         return 1;
     }

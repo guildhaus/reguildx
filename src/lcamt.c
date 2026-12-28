@@ -2911,7 +2911,7 @@ void ai_ShowWorkSettingsPage(int win, int *budgetCtrl, int *budget, int *checks,
   }
   ctrl = d2_GetWinObj(
       win, 2,
-      io_PrintText(TXT_MN_MEISTERBRIEF_MENU_BUDGET, charId, ai_OwnPlayer));
+      io_PrintText(TXT_MN_MEISTERBRIEF_MENU_BUDGET, charId, ai_TownSlot));
   *budgetCtrl = ctrl;
   d2_SetObjValue(ctrl, AI_MASTER_BUDGET_MIN, AI_MASTER_BUDGET_MAX, *budget);
   if (type->kind != gt_GELDLEIHE && setting != 0) {
@@ -3141,7 +3141,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   sv_FitForm(d2_LastWindow);
   d2_CentreViewWindows(win);
   d2_SetPointerSprite(0, 0);
-  budget = gm_ConvertMoney(bld->budget, ai_OwnPlayer);
+  budget = gm_ConvertMoney(bld->budget, ai_TownSlot);
   set = ch->workSet;
   if (ai_MasterLetterPage == 0)
     ai_ShowWorkSettingsPage(win, &budgetCtrl, &budget, checks, bld, ch->id,
@@ -3240,7 +3240,7 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
   if (ai_MasterLetterPage == 0)
     budget = d2_GetObjValue(budgetCtrl);
   /* the port's: the budget as the player's command (pcmd.h), the master's difference taken on arrival */
-  if (budget != gm_ConvertMoney(bld->budget, ai_OwnPlayer))
+  if (budget != gm_ConvertMoney(bld->budget, ai_TownSlot))
     pcmd_SetMasterBudget(bld, budget);
   /* the port's: the setting as the player's command (pcmd.h) */
   if (hasSetting && (memcmp(view.slots, was.slots, sizeof(view.slots)) != 0 || view.rotate != was.rotate ||
@@ -3338,7 +3338,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
     goto reject;
   if (ai_Chars[id].heldRounds > 0)
     goto reject;
-  if (&ai_Chars[id] == ai_PlayerChar)
+  if (&ai_Chars[id] == ai_TownChar)
     goto reject;
   if (cfg == 0)
     goto accept;
@@ -3504,7 +3504,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
       ownerOk = bld->owner != me->id && bld->owner != 0xffff;
       break;
     case 7:
-      ownerOk = bld->owner != me->id && bld->owner != ai_PlayerChar->id &&
+      ownerOk = bld->owner != me->id && bld->owner != ai_TownChar->id &&
                 bld->owner != 0xffff;
       break;
     }
@@ -3584,7 +3584,7 @@ int ai_PassesMapPickFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
       ownerOk = bld->owner != me->id && bld->owner != 0xffff;
       break;
     case 7:
-      ownerOk = bld->owner != me->id && bld->owner != ai_PlayerChar->id &&
+      ownerOk = bld->owner != me->id && bld->owner != ai_TownChar->id &&
                 bld->owner != 0xffff;
       break;
     }
@@ -4571,13 +4571,13 @@ int ai_GiftWindow(AICHAR *giver, AICHAR *chr) {
     slider = d2_GetWinObj(
         win, 1,
         io_PrintText(TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK_MENU + 1, chr->id,
-                     ai_OwnPlayer));
+                     ai_TownSlot));
     text = io_PrintText(TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK_MENU + 2);
     giveBtn = d2_GetWinObj(win, 1, text);
     closeBtn = d2_GetWinObj(win, 1, text + 1);
-    d2_SetObjValue(slider, gm_ConvertMoney(least, ai_OwnPlayer),
-                   gm_ConvertMoney(most, ai_OwnPlayer),
-                   gm_ConvertMoney(least, ai_OwnPlayer));
+    d2_SetObjValue(slider, gm_ConvertMoney(least, ai_TownSlot),
+                   gm_ConvertMoney(most, ai_TownSlot),
+                   gm_ConvertMoney(least, ai_TownSlot));
   }
   given = 0;
   d2_ClickId = -1;
@@ -4586,12 +4586,12 @@ int ai_GiftWindow(AICHAR *giver, AICHAR *chr) {
       sv_PopRequest = 1;
     if (d2_ClickId != -1 && !used) {
       if (d2_PointerObj == giveBtn) {
-        amount = gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer);
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_OwnPlayer)) {
+        amount = gm_PlayerFactor(d2_GetObjValue(slider), ai_TownSlot);
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_TownSlot)) {
           unsigned int flags = giver->flags1c8 | 0x20;
 
           cm_BeginGroup("gift");
-          cm_SendMoveGoods(chr->netId, giver->netId, ai_OwnPlayer, amount);
+          cm_SendMoveGoods(chr->netId, giver->netId, ai_TownSlot, amount);
           cm_BeginFieldBlock(giver, giver->netId);
           cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, flags1c8), &flags);
           cm_SendFieldDeltas();
@@ -4955,7 +4955,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       }
       if (i < 3) {
         price = prices[i];
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer)) {
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot)) {
           rounds = 0;
           p = gm_FindChar(partner);
           left = picks[i] - level;
@@ -4980,7 +4980,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
           }
           sent.pairDrawn = 0;
           cm_SendExSetHE(0, &sent);
-          cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
+          cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, price);
           sv_MessageBox((intptr_t)answer, 0);
           sv_PopRequest = 1;
         }
@@ -5341,7 +5341,7 @@ void ai_CityStatsPanel(void) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_STADTINFOS_REICHTUM_INFOS_UEBERSCHRIFT,
-               ai_PlayerSlotsArr[ai_OwnPlayer].townName, &ai_Time_rec);
+               ai_PlayerSlotsArr[ai_TownSlot].townName, &ai_Time_rec);
   ord_GetStatistics(&stats);
   d2_SetForm(win, 2);
   io_PrintText(TXT_STADTINFOS_REICHTUM_INFOS_EINWOHNER, (int)ai_RatingBase);
@@ -5639,7 +5639,7 @@ int lc_PayMedicus(AICHAR *ch, int price, char *text) {
   if ((short)util_Random(2) != 0) {
     txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 1);
     strcat(text, note);
-    cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
+    cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, price);
     gm_CureDisease(ch);
   } else {
     txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 2);
@@ -5675,7 +5675,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
     cm_SendMoneyDelta(ch->netId, -LC_MEDICUS_COST);
     cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
     if ((short)util_Random(2) != 0) {
-      cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, price);
+      cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, price);
       gm_AddHealth(ch->id, heal);
       gm_CureDisease(ch);
     }
@@ -5694,7 +5694,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
         if (sv_CheckMoney(ch, LC_MEDICUS_COST) != 0 &&
-            sv_CheckGoodAmount(ch, price, ai_OwnPlayer) != 0) {
+            sv_CheckGoodAmount(ch, price, ai_TownSlot) != 0) {
           lc_PayMedicus(ch, price, text);
           yes = -1;
           no = -1;
@@ -5735,7 +5735,7 @@ int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
   cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
   slot = cm_SendFieldValues();
   cm_AwaitSlot(slot, SV_FRAME_WAIT);
-  slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_OwnPlayer, price);
+  slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_TownSlot, price);
   return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
@@ -5773,7 +5773,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
     cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[0]), &none);
     cm_AddFieldValue(2, 1, AI_FIELD(AICHAR, w050), &none);
     cm_SendFieldDeltas();
-    slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_OwnPlayer,
+    slot = cm_SendMoveGoods(spouse->netId, ch->netId, ai_TownSlot,
                             (int)(worth * 0.08));
     /* the port's: a poll, not a frame wait (cm_AwaitSlot): a computer's ask would come from its planning inside
        sv_RunFrame, which a frame would enter again; no planning asks for the divorce (order 0xe) */
@@ -5798,7 +5798,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
     if (d2_ClickId != -1) {
       if (d2_ClickId == D2CLICK_TEXT) {
         if (sv_CheckMoney(ch, LC_DIVORCE_COST) != 0 &&
-            sv_CheckGoodAmount(ch, price, ai_OwnPlayer) != 0) {
+            sv_CheckGoodAmount(ch, price, ai_TownSlot) != 0) {
           lc_Divorce(ch, spouse, price);
           io_PrintText((intptr_t)"$C");
           io_PrintText(TXT_PA_SCHEIDUNG_JA);
@@ -6926,7 +6926,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
     o2 = gm_Opinion(b->id, a->id);
     cm_SendRelations(a->netId, b->netId, r1 - o1 - 0x7f, 1);
     cm_SendRelations(b->netId, a->netId, r2 - o2 - 0x7f, 1);
-    cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
+    cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
     cm_SendMoneyDelta(me->netId, -4);
     if (AICHAR_IS_HUMAN(a->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER, b->id,
@@ -6967,7 +6967,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
     if (d2_ClickId != -1) {
       if (d2_PointerObj == ok) {
         if (sv_CheckMoney(me, 4) != 0 &&
-            sv_CheckGoodAmount(me, price, ai_OwnPlayer) != 0) {
+            sv_CheckGoodAmount(me, price, ai_TownSlot) != 0) {
           int r1, r2, o1, o2;
 
           r1 = util_Random(0x1e) + 3;
@@ -6976,7 +6976,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
           o2 = gm_Opinion(b->id, a->id);
           cm_SendRelations(a->netId, b->netId, r1 - o1 - 0x7f, 1);
           cm_SendRelations(b->netId, a->netId, r2 - o2 - 0x7f, 1);
-          cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
+          cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
           cm_SendMoneyDelta(me->netId, -4);
           txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_JA, a->id, b->id);
           sv_MessageBox((intptr_t)text, 0);
@@ -7162,7 +7162,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
     }
     /* the port's: the estate goes before the death, whose sends hold events (the grave orders, the news) */
     h = cm_HomeBegin(me);
-    gm_InheritEstate(target, ai_PlayerChar);
+    gm_InheritEstate(target, ai_TownChar);
     cm_SendKillCharacter(target->netId, 1);
     cm_HomeEnd(h);
     return 0x10;
@@ -7227,7 +7227,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
               he_ShowNews(owner->netId, owner->netId, news, 0, 0x5fb,
                           "_NACHRICHTEN_HS_20");
             }
-            gm_InheritEstate(worker, ai_PlayerChar);
+            gm_InheritEstate(worker, ai_TownChar);
             cm_SendKillCharacter(worker->netId, 1);
           }
           ret = 0x81;
@@ -7379,7 +7379,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
     price = (int)((float)gm_GetWorth(me->id) * 0.06f);
     if (gm_GetGoodsValue(me) < price)
       return 0x20;
-    cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
+    cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
     cm_SendMoneyDelta(me->netId, -6);
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
@@ -7413,8 +7413,8 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
         skill = me->skills[4];
         faith = me->faith;
         if (sv_CheckMoney(me, 6) != 0 &&
-            sv_CheckGoodAmount(me, price, ai_OwnPlayer) != 0) {
-          cm_SendMoveGoods(-1, me->netId, ai_OwnPlayer, price);
+            sv_CheckGoodAmount(me, price, ai_TownSlot) != 0) {
+          cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
           cm_SendMoneyDelta(me->netId, -6);
           /* @original: the loop's strength-reduced pointer is based on c->kind (ai_Chars+2: cmp byte
              [esi],0xa, faith at [esi+0xa]), which VC6 picks only with a second kind reference, as in
@@ -7553,9 +7553,9 @@ void ai_Miracle(AICHAR *me, int which,
     c = &ai_Chars[bld->owner];
     worth = gm_GetWorth(c->id);
     price = (int)((util_Random(3) + 2) * (worth * 0.01));
-    cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer, price);
+    cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot, price);
     txt_Format(text, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_MADONNA, c->id, bld,
-               c->id, price, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
+               c->id, price, ai_PlayerSlotsArr[ai_TownSlot].townName);
     strcat(title, text);
   } else if (which == 1) {
     int v;
@@ -7687,7 +7687,7 @@ void ai_Miracle(AICHAR *me, int which,
       return;
     price = (int)((float)(util_Random(5) + 3) * worth * 0.01f);
     gm_FindById(&bld, 0, 0, out);
-    cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer, price);
+    cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot, price);
     txt_Format(text, TXT_PA_UNIQUE_WUNDER_WIRKEN_WUNDER_GOLDREGEN, c->id, bld,
                c->id, price);
     strcat(title, text);

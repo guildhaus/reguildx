@@ -582,7 +582,7 @@ void ai_PlanSlots(AICHAR *ch, AIOBJ *b) {
     s = &ai_Slots[i];
     if (!(s->flags & 0x20) && !(s->flags & 0x200) && s->pending == 0 &&
         s->amount < gm_ListStock(b, s->item) / 4) {
-      f = gm_GoodsPrice(s->item, ai_OwnPlayer) / gm_ItemPrice(s->item, 100);
+      f = gm_GoodsPrice(s->item, ai_TownSlot) / gm_ItemPrice(s->item, 100);
       if (f < 0.8f) {
         n = s->capacity;
         s->bld = 0;
@@ -1722,7 +1722,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
   }
   if (ch->target == -1) {
     /* the port's: the human of the master's home machine, whose player the original's deciding machine read
-       (ai_PlayerChar), as the master runs on every machine */
+       (ai_TownChar), as the master runs on every machine */
     me = ai_HomePlayer(ch);
     /* the grid cell value most guarded, to scale the others by */
     max = 0.0f;
@@ -2434,29 +2434,29 @@ void ai_CalcMeisterBank(AICHAR *ch) {
       sum += d;
       cm_BeginGroup("Bankmeister");
       cm_SendMoveGoods(ch->bld->id, -1, i, d);
-      cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+      cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                        (int)(d * 1.03));
       cm_EndGroup("Bankmeister");
     } else if (v > m * 6 / 20) {
       d = v - m * 4 / 20;
       sum -= d;
       cm_BeginGroup("Bankmeister");
-      cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, ai_OwnPlayer, d);
+      cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, ai_TownSlot, d);
       cm_SendMoveGoods(-1, ch->bld->id, i, (int)(d * 1.03));
       cm_EndGroup("Bankmeister");
     }
   }
-  v = gm_SumSlotAmounts(ch->bld->objList, ai_OwnPlayer);
+  v = gm_SumSlotAmounts(ch->bld->objList, ai_TownSlot);
   m = ch->budget;
   if (!(v < m * 1.5) || m - sum <= 0) {
     b = ch->bld;
     if (ai_Chars[b->owner].kind != AICHAR_PLAYER && ai_Chars[b->owner].kind != AICHAR_NETPLAYER &&
         v > m * 2)
-      cm_SendMoveGoods(ai_Chars[b->owner].netId, b->id, ai_OwnPlayer,
+      cm_SendMoveGoods(ai_Chars[b->owner].netId, b->id, ai_TownSlot,
                        (int)(v - m * 2.25));
   } else {
     b = ch->bld;
-    cm_SendMoveGoods(b->id, ai_Chars[b->owner].netId, ai_OwnPlayer,
+    cm_SendMoveGoods(b->id, ai_Chars[b->owner].netId, ai_TownSlot,
                      (int)((m - sum) * 0.8));
   }
   ch->flags1c8 |= AI_CHF_MASTER_DONE;
@@ -3423,7 +3423,7 @@ void ai_FillSlotTable(AICHAR *ch, AIOBJ *obj) {
     ai_Slots[ai_NSlots].cleared10 = 0;
     ai_Slots[ai_NSlots].make = 0;
     ai_Slots[ai_NSlots].sellAmount = 0;
-    ai_Slots[ai_NSlots].price = gm_GoodsPrice(ai_WpnList[k], ai_OwnPlayer);
+    ai_Slots[ai_NSlots].price = gm_GoodsPrice(ai_WpnList[k], ai_TownSlot);
     ai_Slots[ai_NSlots].pending = 0;
     ai_Slots[ai_NSlots].amount = 0;
     ai_Slots[ai_NSlots].rank = 0x81;
@@ -3448,7 +3448,7 @@ void ai_FillSlotTable(AICHAR *ch, AIOBJ *obj) {
     ai_Slots[ai_NSlots].sellAmount = 0;
     /* the port's: fixes the original's price of the first list's good at the same place (0x486307 reads
        [ebp + 0xf8a0e0], ai_WpnList) */
-    ai_Slots[ai_NSlots].price = gm_GoodsPrice(ai_WpnList2[k], ai_OwnPlayer);
+    ai_Slots[ai_NSlots].price = gm_GoodsPrice(ai_WpnList2[k], ai_TownSlot);
     ai_Slots[ai_NSlots].pending = 0;
     ai_Slots[ai_NSlots].amount = 0;
     ai_Slots[ai_NSlots].rank = 0x81;
@@ -3607,10 +3607,10 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
       o = gm_Query(bld->objList, 2, 0, ob_LAGERFLAECHE, 6);
       if (o) {
         for (it = gm_Query(o->list, 1, 5); it; it = gm_QueryNext()) {
-          q = gm_FindGoods(ai_OwnPlayer, it->id);
+          q = gm_FindGoods(ai_TownSlot, it->id);
           if (q && q->amount) {
             price =
-                gm_GoodsPrice(it->id, ai_OwnPlayer) * bld->priceRate * 0.01f;
+                gm_GoodsPrice(it->id, ai_TownSlot) * bld->priceRate * 0.01f;
             diff = gm_ItemPrice(it->id, 100) - price;
             for (i = 0; i < ai_NSlots; i++)
               if (ai_Slots[i].item == it->id)
@@ -3658,7 +3658,7 @@ void ai_BuildTradeOffers(AICHAR *ch, AIOBJ *store, int f) {
     p = gm_FindMarketObject(ai_Slots[i].item);
     if (p != 0) {
       price = gm_ItemPrice(ai_Slots[i].item, 100);
-      diff = gm_GoodsPrice(ai_Slots[i].item, ai_OwnPlayer) - price;
+      diff = gm_GoodsPrice(ai_Slots[i].item, ai_TownSlot) - price;
       if (ai_NEntries_pt7 < 0x20) {
         ai_arEntries[ai_NEntries_pt7].item = ai_Slots[i].item;
         ai_arEntries[ai_NEntries_pt7].slot[0] = -1;
@@ -3783,9 +3783,9 @@ void ai_CalcEntryCost(AIENTRY *e0) {
         s = &ai_Slots[e->slot[k]];
         if (!(s->price > -1e10)) {
           if (s->entry != -1)
-            s->price = gm_GoodsPrice(s->item, ai_OwnPlayer) * 0.9;
+            s->price = gm_GoodsPrice(s->item, ai_TownSlot) * 0.9;
           else
-            s->price = gm_GoodsPrice(s->item, ai_OwnPlayer);
+            s->price = gm_GoodsPrice(s->item, ai_TownSlot);
         }
         e->materialCost =
             ai_Goods[e->item].need[k] * s->price + e->materialCost;
@@ -3794,7 +3794,7 @@ void ai_CalcEntryCost(AIENTRY *e0) {
     e->materialCost = e->materialCost / ai_Goods[e->item].batch;
     e->objectValue = gm_ObjectValue(e->item);
     e->cost = e->objectValue + e->materialCost;
-    e->price = gm_GoodsPrice(e->item, ai_OwnPlayer);
+    e->price = gm_GoodsPrice(e->item, ai_TownSlot);
     e->margin = (e->price - e->cost) / ai_Goods[e->item].workTime;
   }
 }
@@ -4270,7 +4270,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
       msg.arg[1] = 100 - ch->bld->level;
       home = cm_HomeBegin(ch);
       cm_BeginGroup("renovieren");
-      cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+      cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                        (int)f);
       cm_SendLongMessage(&msg);
       cm_EndGroup("renovieren");
@@ -4332,7 +4332,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
         fin->upgradeSpent += cost;
       home = cm_HomeBegin(ch);
       cm_BeginGroup("upgrade_meister_ai");
-      cm_SendMoveGoods(-1, ai_Chars[ch->bld->masterId].netId, ai_OwnPlayer,
+      cm_SendMoveGoods(-1, ai_Chars[ch->bld->masterId].netId, ai_TownSlot,
                        cost);
       cm_SendLongMessage(&msg2);
       cm_EndGroup("upgrade_meister_ai");
@@ -4382,7 +4382,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
       home = cm_HomeBegin(c);
       cm_BeginGroup("AI-Slots");
       cm_SendLongMessage(&msg);
-      cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_OwnPlayer, 8000);
+      cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_TownSlot, 8000);
       switch (ls_GetLanguage()) {
       case 0:
         if (cnt == 1)
@@ -4430,7 +4430,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
         home = cm_HomeBegin(c);
         cm_BeginGroup("AI-kapazit\344t");
         cm_SendLongMessage(&msg);
-        cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_OwnPlayer,
+        cm_SendMoveGoods(-1, ai_Chars[c->bld->owner].netId, ai_TownSlot,
                          0x3200);
         c->budget += -0x3200;
         cm_EndGroup("AI-kapazit\344t");
@@ -4957,8 +4957,8 @@ void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
         held = cm_CharWeaponAny(c)->id;
         cm_BeginGroup("Meister bewaffnet");
         if (held != 0)
-          cm_SendExSellObject(b->objId, c->netId, held, 1, ai_OwnPlayer, 0);
-        cm_SendExSellObject(c->netId, b->objId, sel->item, 1, ai_OwnPlayer, 0);
+          cm_SendExSellObject(b->objId, c->netId, held, 1, ai_TownSlot, 0);
+        cm_SendExSellObject(c->netId, b->objId, sel->item, 1, ai_TownSlot, 0);
         cm_EndGroup("Meister bewaffnet");
         sel->amount--;
       }
@@ -5045,9 +5045,9 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
     bt = &ai_BTypesPtr[ch->bld->type];
     if (bt->kind == gt_LAGERHAUS) {
       if (n - n136 == 0) {
-        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(ob_KARREN, 100));
-        cm_SendExSellObject(ch->bld->id, -1, ob_KARREN, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(ch->bld->id, -1, ob_KARREN, 1, ai_TownSlot, 0);
         sprintf(buf, "ai_MeisterCollectTrans(): Transporter f\xfcr %s gekauft",
                 ch->bld->name);
         return;
@@ -5062,9 +5062,9 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         price = (int)gm_ItemPrice(ob_KARREN_GROSS, 100);
         if (ch->budget <= price * 2)
           return;
-        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(ob_KARREN_GROSS, 100));
-        cm_SendExSellObject(ch->bld->id, -1, ob_KARREN_GROSS, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(ch->bld->id, -1, ob_KARREN_GROSS, 1, ai_TownSlot, 0);
         sprintf(buf,
                 "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
@@ -5082,9 +5082,9 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         price = (int)gm_ItemPrice(item, 100);
         if (ch->budget <= price * 2)
           return;
-        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(item, 100));
-        cm_SendExSellObject(ch->bld->id, -1, item, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(ch->bld->id, -1, item, 1, ai_TownSlot, 0);
         sprintf(buf,
                 "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
@@ -5098,9 +5098,9 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
              ai_Chars[ch->bld->owner].kind == AICHAR_NETPLAYER) &&
             !(ch->flags1b4 & AI_WORK_ORDER_CARTS))
           return;
-        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+        cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                          (int)gm_ItemPrice(ob_KARREN, 100));
-        cm_SendExSellObject(ch->bld->id, -1, ob_KARREN, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(ch->bld->id, -1, ob_KARREN, 1, ai_TownSlot, 0);
         sprintf(buf, "ai_MeisterCollectTrans(): Transporter f\xfcr %s gekauft",
                 ch->bld->name);
         return;
@@ -5118,9 +5118,9 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
       price = (int)gm_ItemPrice(ob_KARREN_MITTEL, 100);
       if (ch->budget <= price * 2)
         return;
-      cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+      cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                        (int)gm_ItemPrice(ob_KARREN_MITTEL, 100));
-      cm_SendExSellObject(ch->bld->id, -1, ob_KARREN_MITTEL, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(ch->bld->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
       sprintf(buf,
               "ai_MeisterCollectTrans(): Um %li:%li Uhr zus\xe4tzlichen "
               "Transporter f\xfcr %s gekauft",
@@ -5209,7 +5209,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             (!(ai_arEntries[i].flags & 8) || ai_arEntries[i].amount > 3)) {
           if (ai_HumanBusiness(ch)) {
             f = ai_SettingFactor(ch->bld);
-            g = gm_GoodsPrice(ai_arEntries[i].item, ai_OwnPlayer);
+            g = gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
             if (f <= g / gm_ItemPrice(ai_arEntries[i].item, 100)) {
               ai_arEntries[i].sellAmount = ai_arEntries[i].amount;
               if (ch == ai_MasterLogged)
@@ -5221,7 +5221,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             }
           } else {
             f = gm_ItemPrice(ai_arEntries[i].item, 100) /
-                gm_GoodsPrice(ai_arEntries[i].item, ai_OwnPlayer);
+                gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
             if (f < 1.0f && util_RandomF() * 1.25f + 0.25 >= f) {
               ai_arEntries[i].sellAmount = ai_arEntries[i].amount;
               if (ch == ai_MasterLogged)
@@ -5238,7 +5238,7 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
         v = min(ch->budget, gm_GetGoodsValue(&ai_Chars[ch->bld->owner]));
         for (i = 0; v < 32000 && i < ai_NEntries_pt7; i++) {
           if (!(ai_arEntries[i].flags & 6)) {
-            k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_OwnPlayer);
+            k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
             n = 32000 / k;
             if (n < 1)
               n = 1;
@@ -5362,9 +5362,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 n = min(rec.amount[i], stA.max[j] - stA.amount[j]);
                 if (n) {
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
-                          n, ai_OwnPlayer, 0);
+                          n, ai_TownSlot, 0);
                   cm_SendExSellObject(b->objId, market->objId, rec.item[i], n,
-                                      ai_OwnPlayer, 0);
+                                      ai_TownSlot, 0);
                 }
                 rec.amount[i] -= n;
                 if (!rec.amount[i])
@@ -5382,9 +5382,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                 if (rec.amount[i] < n)
                   n = rec.amount[i];
                 sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i], n,
-                        ai_OwnPlayer, 0);
+                        ai_TownSlot, 0);
                 cm_SendExSellObject(b->objId, market->objId, rec.item[i], n,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
                 rec.amount[i] -= n;
                 if (!rec.amount[i])
                   rec.item[i] = 0;
@@ -5406,21 +5406,21 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                           ai_Goods[stA.item[j]].name);
                   sprintf(
                       buf, SELL_FMT, -1, b->objId, stA.item[j], stA.amount[j],
-                      ai_OwnPlayer,
-                      (double)(int)gm_GoodsPrice(stA.item[j], ai_OwnPlayer));
+                      ai_TownSlot,
+                      (double)(int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
                   cm_SendExSellObject(
-                      -1, b->objId, stA.item[j], stA.amount[j], ai_OwnPlayer,
-                      (int)gm_GoodsPrice(stA.item[j], ai_OwnPlayer));
-                  ch->budget += gm_GoodsPrice(stA.item[j], ai_OwnPlayer);
+                      -1, b->objId, stA.item[j], stA.amount[j], ai_TownSlot,
+                      (int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
+                  ch->budget += gm_GoodsPrice(stA.item[j], ai_TownSlot);
                   stA.item[j] = 0;
                   stA.amount[j] = 0;
                   n = gm_ListStock(b, rec.item[i]);
                   if (rec.amount[i] < n)
                     n = rec.amount[i];
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
-                          n, ai_OwnPlayer, 0);
+                          n, ai_TownSlot, 0);
                   cm_SendExSellObject(b->objId, market->objId, rec.item[i], n,
-                                      ai_OwnPlayer, 0);
+                                      ai_TownSlot, 0);
                   rec.amount[i] -= n;
                   if (!rec.amount[i])
                     rec.item[i] = 0;
@@ -5437,12 +5437,12 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                     "%li Einheiten %s",
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
-                    rec.amount[i], ai_OwnPlayer,
-                    (double)(int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
+                    rec.amount[i], ai_TownSlot,
+                    (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
             cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i],
-                                ai_OwnPlayer,
-                                (int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
-            ch->budget += gm_GoodsPrice(rec.item[i], ai_OwnPlayer);
+                                ai_TownSlot,
+                                (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+            ch->budget += gm_GoodsPrice(rec.item[i], ai_TownSlot);
             rec.item[i] = 0;
             rec.amount[i] = 0;
           }
@@ -5466,9 +5466,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               if (!rec.item[j] || rec.item[j] == stA.item[i]) {
                 v = min(lim, stA.amount[i]);
                 sprintf(buf, SELL_FMT, market->objId, b->objId, stA.item[i], v,
-                        ai_OwnPlayer, 0);
+                        ai_TownSlot, 0);
                 cm_SendExSellObject(market->objId, b->objId, stA.item[i], v,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
                 msg.item[nsell] = stA.item[i];
                 msg.dst[nsell] = ai_MarketBuilding->id;
                 nsell++;
@@ -5502,9 +5502,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               if (!rec.item[j] || rec.item[j] == stB.item[i]) {
                 v = min(lim, stB.amount[i]);
                 sprintf(buf, SELL_FMT, market->objId, b->objId, stB.item[i], v,
-                        ai_OwnPlayer, 0);
+                        ai_TownSlot, 0);
                 cm_SendExSellObject(market->objId, b->objId, stB.item[i], v,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
                 msg.item[nsell] = stB.item[i];
                 msg.dst[nsell] = ai_MarketBuilding->id;
                 nsell++;
@@ -5528,9 +5528,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
             if (!rec.item[j] || rec.item[j] == ai_arEntries[i].item) {
               v = min(lim, ai_arEntries[i].sellAmount);
               sprintf(buf, SELL_FMT, market->objId, b->objId,
-                      ai_arEntries[i].item, v, ai_OwnPlayer, 0);
+                      ai_arEntries[i].item, v, ai_TownSlot, 0);
               cm_SendExSellObject(market->objId, b->objId, ai_arEntries[i].item,
-                                  v, ai_OwnPlayer, 0);
+                                  v, ai_TownSlot, 0);
               msg.item[nsell] = ai_arEntries[i].item;
               msg.dst[nsell] = ai_MarketBuilding->id;
               nsell++;
@@ -5550,12 +5550,12 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
                     ch->bld->name, ai_Slots[i].sellAmount,
                     ai_Goods[ai_Slots[i].item].name);
             sprintf(buf, SELL_FMT, -1, b->objId, ai_Slots[i].item,
-                    ai_Slots[i].sellAmount, ai_OwnPlayer,
-                    (int)gm_GoodsPrice(ai_Slots[i].item, ai_OwnPlayer));
+                    ai_Slots[i].sellAmount, ai_TownSlot,
+                    (int)gm_GoodsPrice(ai_Slots[i].item, ai_TownSlot));
             cm_SendExSellObject(
                 -1, b->objId, ai_Slots[i].item, ai_Slots[i].sellAmount,
-                ai_OwnPlayer,
-                (int)gm_GoodsPrice(ai_Slots[i].item, ai_OwnPlayer));
+                ai_TownSlot,
+                (int)gm_GoodsPrice(ai_Slots[i].item, ai_TownSlot));
             ai_Slots[i].sellAmount = 0;
           } else {
             int lim = gm_ListStock(market, ai_Slots[i].item);
@@ -5563,9 +5563,9 @@ int ai_MeisterTrade(AICHAR *ch, AIOBJ *b) {
               if (!rec.item[j] || rec.item[j] == ai_Slots[i].item) {
                 v = min(lim, ai_Slots[i].sellAmount);
                 sprintf(buf, SELL_FMT, market->objId, b->objId,
-                        ai_Slots[i].item, v, ai_OwnPlayer, 0);
+                        ai_Slots[i].item, v, ai_TownSlot, 0);
                 cm_SendExSellObject(market->objId, b->objId, ai_Slots[i].item,
-                                    v, ai_OwnPlayer, 0);
+                                    v, ai_TownSlot, 0);
                 msg.item[nsell] = ai_Slots[i].item;
                 msg.dst[nsell] = ai_MarketBuilding->id;
                 nsell++;
@@ -5659,7 +5659,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
             (!(ai_arEntries[i].flags & 8) ||
              ai_arEntries[i].amount > gm_ListStock(b, ai_arEntries[i].item) / 3)) {
           g = gm_ItemPrice(ai_arEntries[i].item, 100);
-          f = g / gm_GoodsPrice(ai_arEntries[i].item, ai_OwnPlayer);
+          f = g / gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
           if (f < 1.0f && f <= util_RandomF() * 1.25f) {
             ai_arEntries[i].sellAmount = ai_arEntries[i].amount;
             if (ch == ai_MasterLogged)
@@ -5674,7 +5674,7 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
         v = min(ch->budget, gm_GetGoodsValue(&ai_Chars[ch->bld->owner]));
         for (i = 0; v < 32000 && i < ai_NEntries_pt7; i++) {
           if (!(ai_arEntries[i].flags & 6)) {
-            k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_OwnPlayer);
+            k = (int)gm_GoodsPrice(ai_arEntries[i].item, ai_TownSlot);
             n = 32000 / k;
             if (n < 1)
               n = 1;
@@ -5772,9 +5772,9 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 n = min(rec.amount[i], stA.max[j] - stA.amount[j]);
                 if (n) {
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
-                          n, ai_OwnPlayer, 0);
+                          n, ai_TownSlot, 0);
                   cm_SendExSellObject(b->objId, market->objId, rec.item[i], n,
-                                      ai_OwnPlayer, 0);
+                                      ai_TownSlot, 0);
                 }
                 rec.amount[i] -= n;
                 if (!rec.amount[i])
@@ -5793,9 +5793,9 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 if (rec.amount[i] < n)
                   n = rec.amount[i];
                 sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i], n,
-                        ai_OwnPlayer, 0);
+                        ai_TownSlot, 0);
                 cm_SendExSellObject(b->objId, market->objId, rec.item[i], n,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
                 rec.amount[i] -= n;
                 if (!rec.amount[i])
                   rec.item[i] = 0;
@@ -5817,21 +5817,21 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                           ai_Goods[stA.item[j]].name);
                   sprintf(
                       buf, SELL_FMT, -1, b->objId, stA.item[j], stA.amount[j],
-                      ai_OwnPlayer,
-                      (double)(int)gm_GoodsPrice(stA.item[j], ai_OwnPlayer));
+                      ai_TownSlot,
+                      (double)(int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
                   cm_SendExSellObject(
-                      -1, b->objId, stA.item[j], stA.amount[j], ai_OwnPlayer,
-                      (int)gm_GoodsPrice(stA.item[j], ai_OwnPlayer));
-                  ch->budget += gm_GoodsPrice(stA.item[j], ai_OwnPlayer);
+                      -1, b->objId, stA.item[j], stA.amount[j], ai_TownSlot,
+                      (int)gm_GoodsPrice(stA.item[j], ai_TownSlot));
+                  ch->budget += gm_GoodsPrice(stA.item[j], ai_TownSlot);
                   stA.item[j] = 0;
                   stA.amount[j] = 0;
                   n = gm_ListStock(b, rec.item[i]);
                   if (rec.amount[i] < n)
                     n = rec.amount[i];
                   sprintf(buf, SELL_FMT, b->objId, market->objId, rec.item[i],
-                          n, ai_OwnPlayer, 0);
+                          n, ai_TownSlot, 0);
                   cm_SendExSellObject(b->objId, market->objId, rec.item[i], n,
-                                      ai_OwnPlayer, 0);
+                                      ai_TownSlot, 0);
                   rec.amount[i] -= n;
                   if (!rec.amount[i])
                     rec.item[i] = 0;
@@ -5848,12 +5848,12 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                     "\"%s\" von %li Einheiten %s",
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
-                    rec.amount[i], ai_OwnPlayer,
-                    (double)(int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
+                    rec.amount[i], ai_TownSlot,
+                    (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
             cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i],
-                                ai_OwnPlayer,
-                                (int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
-            ch->budget += gm_GoodsPrice(rec.item[i], ai_OwnPlayer);
+                                ai_TownSlot,
+                                (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+            ch->budget += gm_GoodsPrice(rec.item[i], ai_TownSlot);
             rec.item[i] = 0;
             rec.amount[i] = 0;
           }
@@ -5877,9 +5877,9 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
               if (!rec.item[j] || rec.item[j] == stA.item[i]) {
                 n = min(lim, stA.amount[i]);
                 sprintf(buf, SELL_FMT, market->objId, b->objId, stA.item[i], n,
-                        ai_OwnPlayer, 0);
+                        ai_TownSlot, 0);
                 cm_SendExSellObject(market->objId, b->objId, stA.item[i], n,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
                 msg.item[nsell] = stA.item[i];
                 msg.dst[nsell] = ai_MarketBuilding->id;
                 nsell++;
@@ -5904,9 +5904,9 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
               if (stock < n)
                 n = stock;
               sprintf(buf, SELL_FMT, market->objId, b->objId,
-                      ai_arEntries[i].item, n, ai_OwnPlayer, 0);
+                      ai_arEntries[i].item, n, ai_TownSlot, 0);
               cm_SendExSellObject(market->objId, b->objId, ai_arEntries[i].item,
-                                  n, ai_OwnPlayer, 0);
+                                  n, ai_TownSlot, 0);
               msg.item[nsell] = ai_arEntries[i].item;
               msg.dst[nsell] = ai_MarketBuilding->id;
               nsell++;
@@ -5926,12 +5926,12 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                     ch->bld->name, ai_Slots[i].sellAmount,
                     ai_Goods[ai_Slots[i].item].name);
             sprintf(buf, SELL_FMT, -1, b->objId, ai_Slots[i].item,
-                    ai_Slots[i].sellAmount, ai_OwnPlayer,
-                    (int)gm_GoodsPrice(ai_Slots[i].item, ai_OwnPlayer));
+                    ai_Slots[i].sellAmount, ai_TownSlot,
+                    (int)gm_GoodsPrice(ai_Slots[i].item, ai_TownSlot));
             cm_SendExSellObject(
                 -1, b->objId, ai_Slots[i].item, ai_Slots[i].sellAmount,
-                ai_OwnPlayer,
-                (int)gm_GoodsPrice(ai_Slots[i].item, ai_OwnPlayer));
+                ai_TownSlot,
+                (int)gm_GoodsPrice(ai_Slots[i].item, ai_TownSlot));
             ai_Slots[i].sellAmount = 0;
           } else {
             stock = gm_ListStock(market, ai_Slots[i].item);
@@ -5941,9 +5941,9 @@ int ai_MeisterTradeAllgemein(AICHAR *ch, AIOBJ *b) {
                 if (stock < n)
                   n = stock;
                 sprintf(buf, SELL_FMT, market->objId, b->objId,
-                        ai_Slots[i].item, n, ai_OwnPlayer, 0);
+                        ai_Slots[i].item, n, ai_TownSlot, 0);
                 cm_SendExSellObject(market->objId, b->objId, ai_Slots[i].item,
-                                    n, ai_OwnPlayer, 0);
+                                    n, ai_TownSlot, 0);
                 msg.item[nsell] = ai_Slots[i].item;
                 msg.dst[nsell] = ai_MarketBuilding->id;
                 nsell++;
@@ -6064,11 +6064,11 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                     if (rec.amount[i]) {
                         sprintf(buf, "ai_MeisterTradeFernEinkauf(): Fake-Verkauf aus Auto in \"%s\" von %li Einheiten %s",
                                 ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
-                        sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i], rec.amount[i], ai_OwnPlayer,
-                                (double)(int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
-                        cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i], ai_OwnPlayer,
-                                     (int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
-                        ch->budget += gm_GoodsPrice(rec.item[i], ai_OwnPlayer);
+                        sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
+                                (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+                        cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i], ai_TownSlot,
+                                     (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+                        ch->budget += gm_GoodsPrice(rec.item[i], ai_TownSlot);
                         rec.item[i] = 0;
                         rec.amount[i] = 0;
                     }
@@ -6110,12 +6110,12 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                     d = exp[i] * 9 / 8;
                     cm_BeginGroup("Fernh\xe4ndler");
                     cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, i, d);
-                    cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer, (int)(d * 1.03));
+                    cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot, (int)(d * 1.03));
                     cm_EndGroup("Fernh\xe4ndler");
                 } else if (v > exp[i] * 2) {
                     d = v - exp[i] * 9 / 8;
                     cm_BeginGroup("Fernh\xe4ndler");
-                    cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, ai_OwnPlayer, d);
+                    cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, ai_TownSlot, d);
                     cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, i, (int)(d * 1.03));
                     cm_EndGroup("Fernh\xe4ndler");
                 }
@@ -6126,9 +6126,9 @@ int ai_MeisterTradeFernEinkauf(AICHAR *ch, AIOBJ *b) {
                     for (m = 0; m < rec.n; m++) {
                         if (!rec.item[m]) {
                             sprintf(buf, SELL_FMT, market->objId, b->objId, ai_arEntries[i].item,
-                                    min(amt, ai_arEntries[i].buyAmount), ai_OwnPlayer, 0);
+                                    min(amt, ai_arEntries[i].buyAmount), ai_TownSlot, 0);
                             cm_SendExSellObject(market->objId, b->objId, ai_arEntries[i].item,
-                                                 min(amt, ai_arEntries[i].buyAmount), ai_OwnPlayer, 0);
+                                                 min(amt, ai_arEntries[i].buyAmount), ai_TownSlot, 0);
                             msg.item[nA] = ai_arEntries[i].item;
                             msg.dst[nA] = ai_arEntries[i].bld->id;
                             nA++;
@@ -6223,12 +6223,12 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
                     "\"%s\" von %li Einheiten %s",
                     ch->bld->name, rec.amount[i], ai_Goods[rec.item[i]].name);
             sprintf(buf, SELL_FMT, -1, market->objId, rec.item[i],
-                    rec.amount[i], ai_OwnPlayer,
-                    (double)(int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
+                    rec.amount[i], ai_TownSlot,
+                    (double)(int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
             cm_SendExSellObject(-1, market->objId, rec.item[i], rec.amount[i],
-                                ai_OwnPlayer,
-                                (int)gm_GoodsPrice(rec.item[i], ai_OwnPlayer));
-            ch->budget += gm_GoodsPrice(rec.item[i], ai_OwnPlayer);
+                                ai_TownSlot,
+                                (int)gm_GoodsPrice(rec.item[i], ai_TownSlot));
+            ch->budget += gm_GoodsPrice(rec.item[i], ai_TownSlot);
             rec.item[i] = 0;
             rec.amount[i] = 0;
           }
@@ -6236,9 +6236,9 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
       }
       amt = gm_ListStock(market, ai_arEntries[0].item);
       sprintf(buf, SELL_FMT, market->objId, b->objId, ai_arEntries[0].item,
-              min(amt, ai_arEntries[0].buyAmount), ai_OwnPlayer, 0);
+              min(amt, ai_arEntries[0].buyAmount), ai_TownSlot, 0);
       cm_SendExSellObject(market->objId, b->objId, ai_arEntries[0].item,
-                          min(amt, ai_arEntries[0].buyAmount), ai_OwnPlayer, 0);
+                          min(amt, ai_arEntries[0].buyAmount), ai_TownSlot, 0);
       msg.item[nA] = ai_arEntries[0].item;
       msg.dst[nA] = ai_arEntries[0].bld->id;
       nA++;
@@ -6251,10 +6251,10 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
             if (!rec.item[m]) {
               sprintf(buf, SELL_FMT, market->objId, b->objId,
                       ai_arEntries[i].item, min(amt, ai_arEntries[i].buyAmount),
-                      ai_OwnPlayer, 0);
+                      ai_TownSlot, 0);
               cm_SendExSellObject(market->objId, b->objId, ai_arEntries[i].item,
                                   min(amt, ai_arEntries[i].buyAmount),
-                                  ai_OwnPlayer, 0);
+                                  ai_TownSlot, 0);
               msg.item[nA] = ai_arEntries[i].item;
               msg.dst[nA] = ai_arEntries[i].bld->id;
               nA++;
@@ -6287,13 +6287,13 @@ int ai_MeisterTradeFernEinkauf2(AICHAR *ch, AIOBJ *b) {
           d = exp[i] * 9 / 8;
           cm_BeginGroup("Fernh\xe4ndler");
           cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, i, d);
-          cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_OwnPlayer,
+          cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, ai_TownSlot,
                            (int)(d * 1.03));
           cm_EndGroup("Fernh\xe4ndler");
         } else if (v > exp[i] * 2) {
           d = v - exp[i] * 9 / 8;
           cm_BeginGroup("Fernh\xe4ndler");
-          cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, ai_OwnPlayer, d);
+          cm_SendMoveGoods(ai_Chars[ch->bld->owner].netId, -1, ai_TownSlot, d);
           cm_SendMoveGoods(-1, ai_Chars[ch->bld->owner].netId, i,
                            (int)(d * 1.03));
           cm_EndGroup("Fernh\xe4ndler");

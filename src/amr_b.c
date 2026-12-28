@@ -682,7 +682,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     }
     return r;
   }
-  m = gm_CharCurrency(p, ai_OwnPlayer);
+  m = gm_CharCurrency(p, ai_TownSlot);
   lim = (int)(m * 0.33f);
   if (o1->kind == 0) {
     if (p->appliedOffice) {
@@ -761,7 +761,7 @@ int ai_ExecuteBribe(AICHAR *p, AIARG *s1, AIARG *s2) {
   c = gm_FindChar(s1->ref);
   if (!c)
     return 0;
-  cm_SendMoveGoods(c->netId, p->netId, ai_OwnPlayer, s2->arg);
+  cm_SendMoveGoods(c->netId, p->netId, ai_TownSlot, s2->arg);
   if (p->flags1cc & AI_CHF2_OFFICE25)
     k = 6.0f;
   else
@@ -940,7 +940,7 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return 0;
     if (!owner)
       return 0;
-    v = gm_CharCurrency(owner, ai_OwnPlayer);
+    v = gm_CharCurrency(owner, ai_TownSlot);
     o1->arg2 = 0;
   } else {
     v = o2->arg2;
@@ -948,7 +948,7 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   if (o1->fvalue > 0.0f && o1->fvalue < 1.0f)
     v = (int)(v * o1->fvalue);
-  return v < (int)gm_GoodsPrice(o1->ref, ai_OwnPlayer) ? 0 : 11;
+  return v < (int)gm_GoodsPrice(o1->ref, ai_TownSlot) ? 0 : 11;
 }
 /* 0x4979d0, execute of action 11 (ai_DecideProduceGood): orders the good from the object / building / character o2
    names at its price (action 0x39: pays the object s1->ref2 first). The port's: every machine runs it in
@@ -980,16 +980,16 @@ int ai_ExecuteProduceGood(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind != 2)
     return 0;
   if (s1->arg2 == 0x39) {
-    price = (int)gm_GoodsPrice(s1->ref, ai_OwnPlayer);
+    price = (int)gm_GoodsPrice(s1->ref, ai_TownSlot);
     gm_FindById(0, &it, 0, s1->ref2);
     if (!it)
       return 0;
-    cm_SendMoveGoods(-1, it->objId, ai_OwnPlayer, price);
-    cm_SendExSellObject(id, -1, s1->ref, s1->arg, ai_OwnPlayer, 0);
+    cm_SendMoveGoods(-1, it->objId, ai_TownSlot, price);
+    cm_SendExSellObject(id, -1, s1->ref, s1->arg, ai_TownSlot, 0);
     return 0x39;
   }
-  cm_SendExSellObject(id, -1, s1->ref, s1->arg, ai_OwnPlayer,
-                      (int)gm_GoodsPrice(s1->ref, ai_OwnPlayer));
+  cm_SendExSellObject(id, -1, s1->ref, s1->arg, ai_TownSlot,
+                      (int)gm_GoodsPrice(s1->ref, ai_TownSlot));
   return 11;
 }
 /* 0x497af0, decide: sell a good (o1, kind 2) to a building (o2, kind 4) with room for it (action 14) */
@@ -1018,10 +1018,10 @@ int ai_DecideBuyRoom(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (bld->owner == 0xffff)
     return 0;
   c = &ai_Chars[bld->owner];
-  v = gm_CharCurrency(c, ai_OwnPlayer);
+  v = gm_CharCurrency(c, ai_TownSlot);
   if (o1->fvalue > 0.0f && o1->fvalue < 1.0f)
     v = (int)(v * o1->fvalue);
-  if (v < (int)gm_GoodsPrice(o1->ref, ai_OwnPlayer))
+  if (v < (int)gm_GoodsPrice(o1->ref, ai_TownSlot))
     return 0;
   t = &AI_BTX[bld->type];
   n = 0;
@@ -1045,8 +1045,8 @@ int ai_ExecuteBuyRoom(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0;
   if (s1->kind != 2)
     return 0;
-  cm_SendExSellObject(bld->id, -1, s1->ref, s1->arg, ai_OwnPlayer,
-                      (int)gm_GoodsPrice(s1->ref, ai_OwnPlayer));
+  cm_SendExSellObject(bld->id, -1, s1->ref, s1->arg, ai_TownSlot,
+                      (int)gm_GoodsPrice(s1->ref, ai_TownSlot));
   return 14;
 }
 /* 0x497cf0, decide: renovate the character's worst building (action 15) */
@@ -1071,7 +1071,7 @@ int ai_DecideRepairBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     }
     if (!best)
       return 0;
-    lim = gm_CharCurrency(p, ai_OwnPlayer) * 0.95f;
+    lim = gm_CharCurrency(p, ai_TownSlot) * 0.95f;
     v = d < 0x32 ? 50 : 30;
     f = ai_RepairCost(best, v);
     if (f == 0.0f || f > lim)
@@ -1122,7 +1122,7 @@ int ai_ExecuteRepairBuilding(AICHAR *p, AIARG *s1, AIARG *s2) {
   msg.arg[1] = s1->arg2;
   home = cm_HomeBegin(p);
   cm_BeginGroup("renovieren");
-  cm_SendMoveGoods(-1, s2->ref, ai_OwnPlayer, (int)s1->fvalue);
+  cm_SendMoveGoods(-1, s2->ref, ai_TownSlot, (int)s1->fvalue);
   cm_SendLongMessage(&msg);
   cm_EndGroup("renovieren");
   cm_HomeEnd(home);
@@ -1172,7 +1172,7 @@ int ai_DecideBuyBuilding(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   }
   return 0;
 found:
-  lim = (int)(gm_CharCurrency(p, ai_OwnPlayer) * 0.66f);
+  lim = (int)(gm_CharCurrency(p, ai_TownSlot) * 0.66f);
   r = ord_DispatchOrder(1, p, &buf);
   if (r == 2 || r == 4)
     ok[0] = 1;
@@ -1338,7 +1338,7 @@ int ai_DecideBuildResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
      test of i, or a found flag, lays out the shared returns differently) */
   return 0;
 found:
-  money = (int)(gm_CharCurrency(p, ai_OwnPlayer) * 0.66f);
+  money = (int)(gm_CharCurrency(p, ai_TownSlot) * 0.66f);
   s2.kind = 0;
   s2.ref = 0;
   s2.arg = 0;
@@ -1486,7 +1486,7 @@ int ai_ExecuteBuildResidence(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.arg[0] = s2->ref;
     home = cm_HomeBegin(p);
     cm_BeginGroup("building_upgrade");
-    cm_SendMoveGoods(-1, p->netId, ai_OwnPlayer,
+    cm_SendMoveGoods(-1, p->netId, ai_TownSlot,
                      (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
     cm_SendLongMessage(&m);
     cm_EndGroup("building_upgrade");
@@ -1555,7 +1555,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return 0;
   } else if (b == 1 && o1->kind != 5)
     return 0;
-  lim = (int)(gm_CharCurrency(p, ai_OwnPlayer) * 0.66f);
+  lim = (int)(gm_CharCurrency(p, ai_TownSlot) * 0.66f);
   s2.kind = 0;
   s2.ref = 0;
   s2.arg = 0;
@@ -1725,7 +1725,7 @@ int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
     msg.arg[0] = s2->ref;
     home = cm_HomeBegin(p);
     cm_BeginGroup("building_upgrade");
-    cm_SendMoveGoods(-1, p->netId, ai_OwnPlayer,
+    cm_SendMoveGoods(-1, p->netId, ai_TownSlot,
                      (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
@@ -1833,7 +1833,7 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   float g;
   int m, x, v, r;
 
-  m = gm_CharCurrency(p, ai_OwnPlayer);
+  m = gm_CharCurrency(p, ai_TownSlot);
   if (!b) {
     if (p->bld2 == 0 && p->kind != AICHAR_CITIZEN) {
       s1.kind = 0;
@@ -1984,7 +1984,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   float g, t;
   int m, flags, v, r;
 
-  m = gm_CharCurrency(p, ai_OwnPlayer);
+  m = gm_CharCurrency(p, ai_TownSlot);
   if (!b) {
     memset(&buf, 0, sizeof(buf));
     buf.kind = 1;
@@ -2117,7 +2117,7 @@ int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return 0;
   {
     if (p->level < 2 && (p->flags1c8 & AI_CHF_CITIZENSHIP_DUE)) {
-      m = gm_CharCurrency(p, ai_OwnPlayer);
+      m = gm_CharCurrency(p, ai_TownSlot);
       if (m >= 0 && !(m * 0.44f < 16000.0f)) {
         o1->kind = 0xd;
         o1->ref = 2;
@@ -3326,7 +3326,7 @@ int ai_DecideSpy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   flags = AI_CHAIN_SPY;
   r = util_Random(3);
-  money = gm_CharCurrency(p, ai_OwnPlayer);
+  money = gm_CharCurrency(p, ai_TownSlot);
   if (f != 0)
     return 0;
   if (ai_PickPartnerChain(p, 1, (int *)&flags, 0,
@@ -3392,10 +3392,10 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
     if (bld != 0) {
       obj = gm_Query(bld->list, 1, 0, s1->ref);
       if (obj != 0 && gm_ListAmount(bld, obj) >= 1) {
-        money = gm_CharCurrency(p, ai_OwnPlayer);
+        money = gm_CharCurrency(p, ai_TownSlot);
         if (s1->fvalue > 0.0f && s1->fvalue < 1.0f)
           money = (int)(money * s1->fvalue);
-        if (money >= (int)gm_GoodsPrice(s1->ref, ai_OwnPlayer)) {
+        if (money >= (int)gm_GoodsPrice(s1->ref, ai_TownSlot)) {
           o->kind = 1;
           o->ref = bld->objId;
           o->arg = 1;
@@ -3412,8 +3412,8 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
 int ai_ExecuteBuyMarketObject(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind != 2)
     return 0;
-  cm_SendExSellObject(p->netId, s2->ref, s1->ref, s1->arg, ai_OwnPlayer,
-                      (int)gm_GoodsPrice(s1->ref, ai_OwnPlayer));
+  cm_SendExSellObject(p->netId, s2->ref, s1->ref, s1->arg, ai_TownSlot,
+                      (int)gm_GoodsPrice(s1->ref, ai_TownSlot));
   return 0xc;
 }
 /* 0x49c8e0, decide callback 0x26 "Ablass Kaufen": on its year / hour slot, a character guilty enough buys an
@@ -3442,7 +3442,7 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
           b = list[util_Random(i)];
           if (p->money < 4) {
             /* the price: the character's worth, its guilt and the owner's liking, clamped */
-            money = gm_CharCurrency(p, ai_OwnPlayer);
+            money = gm_CharCurrency(p, ai_TownSlot);
             worth = gm_GetWorth(p->id) * 0.005f;
             w = (int)((float)((200.0f - gm_Liking(p->id, b->owner, 1)) *
                               0.01f) *
@@ -3502,8 +3502,8 @@ int ai_ExecuteBuyIndulgence(AICHAR *p, AIARG *s1, AIARG *s2) {
     cm_BeginFieldBlock(p, p->netId);
     cm_AddFieldValues(4, 1, 0x1ac, &s1->arg2);
     cm_SendFieldDeltas();
-    cm_SendMoveGoodsUnchecked(-1, p->netId, ai_OwnPlayer, s1->arg2);
-    cm_SendMoveGoodsUnchecked(ai_Chars[b->owner].netId, -1, ai_OwnPlayer, d);
+    cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s1->arg2);
+    cm_SendMoveGoodsUnchecked(ai_Chars[b->owner].netId, -1, ai_TownSlot, d);
     gv_RetireCrimesOf(p->netId, (int)s1->fvalue, ai_NoticeEvidenceVoid);
     ai_ShowIndulgenceNews(p, &ai_Chars[b->owner], b, d, s1->arg2, he_Notice);
     ai_Actions[0x26].w3[0].w = ai_Actions[0x26].w1[0].w * s1->fvalue;
@@ -3946,7 +3946,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (b == 0)
     return 0;
   o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(o->list, ai_OwnPlayer);
+  money = gm_SumListAmounts(o->list, ai_TownSlot);
   ord_GetStatistics(&d);
   rec = ai_lpBuildings;
   for (n = 0x100; n != 0; n--, rec++) {
@@ -4065,7 +4065,7 @@ int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.time = ai_Time_rec;
     m.arg[0] = s2->ref;
     cm_BeginGroup("upgr_arbeiter_unterk");
-    cm_SendMoveGoods(-1, c->objId, ai_OwnPlayer,
+    cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
                      (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
     cm_SendLongMessage(&m);
     cm_EndGroup("upgr_arbeiter_unterk");
@@ -4073,9 +4073,9 @@ int ai_ExecuteMayor(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0x2e;
   }
   cm_BeginGroup("bau_arbeiter_unterk");
-  built = ai_ExecBuildBuilding(ai_PlayerChar, s1, s2);
+  built = ai_ExecBuildBuilding(ai_TownChar, s1, s2);
   if (built != 0)
-    cm_SendMoveGoods(-1, c->objId, ai_OwnPlayer, gm_BuildingKindValue(s1->ref));
+    cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(s1->ref));
   cm_EndGroup("bau_arbeiter_unterk");
   cm_HomeEnd(home);
   return built != 0 ? 0x2e : 0;
@@ -4151,7 +4151,7 @@ int ai_DecideMayorTownHall(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (y == 0)
     return 0;
   o = gm_Query(y->objList, 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(o->list, ai_OwnPlayer);
+  money = gm_SumListAmounts(o->list, ai_TownSlot);
   if (!(y->flags5a & 4) && y->level < util_Random(0x40) + 0x25) {
     s1.kind = 4;
     s1.ref = y->id;
@@ -4241,7 +4241,7 @@ int ai_ExecuteMayorTownHall(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.arg[0] = s2->ref;
   home = cm_HomeBegin(p);
   cm_BeginGroup("upgr_rathaus");
-  cm_SendMoveGoods(-1, c->objId, ai_OwnPlayer,
+  cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
                    (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
   cm_SendLongMessage(&m);
   cm_EndGroup("upgr_rathaus");
@@ -4277,7 +4277,7 @@ int ai_DecideMayorPrison(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o = gm_PlayerSeat(1);
   if (o == 0)
     return 0;
-  money = gm_SumListAmounts(o->list, ai_OwnPlayer);
+  money = gm_SumListAmounts(o->list, ai_TownSlot);
   if (!(y->flags5a & 4) && y->level < util_Random(0x40) + 0x25) {
     s1.kind = 4;
     s1.ref = y->id;
@@ -4367,7 +4367,7 @@ int ai_ExecuteMayorPrison(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.arg[0] = s2->ref;
   home = cm_HomeBegin(p);
   cm_BeginGroup("upgr_kerker");
-  cm_SendMoveGoods(-1, c->objId, ai_OwnPlayer,
+  cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
                    (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
   cm_SendLongMessage(&m);
   cm_EndGroup("upgr_kerker");
@@ -4396,7 +4396,7 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (b == 0)
     return 0;
   o = gm_Query(b->objList, 2, 6, 0, ob_STADTKASSE);
-  money = gm_SumListAmounts(o->list, ai_OwnPlayer);
+  money = gm_SumListAmounts(o->list, ai_TownSlot);
   if (money < (util_Random(3000) + 1000) * 32)
     return 0;
   rec = ai_lpBuildings;
@@ -4501,7 +4501,7 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
     m.time = ai_Time_rec;
     m.arg[0] = s2->ref;
     cm_BeginGroup("upgr_brunnen");
-    cm_SendMoveGoods(-1, c->objId, ai_OwnPlayer,
+    cm_SendMoveGoods(-1, c->objId, ai_TownSlot,
                      (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
     cm_SendLongMessage(&m);
     cm_EndGroup("upgr_brunnen");
@@ -4512,9 +4512,9 @@ int ai_ExecuteMasterBuilder(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0x2f;
   }
   cm_BeginGroup("bau_brunnen");
-  built = ai_ExecBuildBuilding(ai_PlayerChar, s1, s2);
+  built = ai_ExecBuildBuilding(ai_TownChar, s1, s2);
   if (built != 0)
-    cm_SendMoveGoods(-1, c->objId, ai_OwnPlayer, gm_BuildingKindValue(s1->ref));
+    cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(s1->ref));
   cm_EndGroup("bau_brunnen");
   cm_HomeEnd(home);
   if (built == 0)
@@ -4767,7 +4767,7 @@ int ai_ExecuteTakeCredit(AICHAR *p, AIARG *s1, AIARG *s2) {
   v = s2->ref;
   home = cm_HomeBegin(p);
   cm_BeginGroup("AI Kredit");
-  cm_SendMoveGoods(p->netId, a->id, ai_OwnPlayer, s2->ref);
+  cm_SendMoveGoods(p->netId, a->id, ai_TownSlot, s2->ref);
   cm_SendLongMessage(&m);
   if (b != 0) {
     cm_BeginFieldBlock(b, b->id);
@@ -4825,7 +4825,7 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   q = gm_PlayerRecord(p);
   if (p->kind != AICHAR_COMPUTER || p->money < 4 || q == 0)
     return 0;
-  money = gm_CharCurrency(p, ai_OwnPlayer);
+  money = gm_CharCurrency(p, ai_TownSlot);
   if (money / 32 < 5000)
     return 0;
   for (j = he_FindEvent(1, 0, HE_MEISTER_PRUEFUNG); j != 0; j = he_NextEvent()) {
@@ -5162,7 +5162,7 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (amt_CanUseMayorPower2(p) != 1)
     return 0;
   v = (int)max(gm_GetWorth(p->id) * 0.01f, 160.0f);
-  if (v > (int)(gm_CharCurrency(p, ai_OwnPlayer) * 0.22f))
+  if (v > (int)(gm_CharCurrency(p, ai_TownSlot) * 0.22f))
     return 0;
   m.LowPart = 0x807d4190;
   m.HighPart = 1;
@@ -5509,7 +5509,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (bl == 0)
     return 0;
   o = gm_Query(bl->objList, 2, 6, 0, ob_ZUNFTKASSE);
-  money = gm_SumListAmounts(o->list, ai_OwnPlayer);
+  money = gm_SumListAmounts(o->list, ai_TownSlot);
   lvl = bl->level;
   credit = 0;
   if (lvl < util_Random(0x10) + 0x32 && !(bl->flags5a & 4)) {
@@ -5554,7 +5554,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       b2.arg = 1;
     }
     b2.fvalue = 0.0f;
-    amt = (int)gm_GoodsPrice(f, ai_OwnPlayer);
+    amt = (int)gm_GoodsPrice(f, ai_TownSlot);
     if (amt < money)
       credit = 1;
     else {
@@ -5567,7 +5567,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     }
   }
   if (credit != 0) {
-    m = gm_CharCurrency(p, ai_OwnPlayer);
+    m = gm_CharCurrency(p, ai_TownSlot);
     if (m < 80000)
       return 0;
     if ((int)((m - 80000) * 0.25f) < amt + 0x20)
@@ -5596,7 +5596,7 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     o2->arg = 1;
     return 0x39;
   }
-  m = gm_CharCurrency(p, ai_OwnPlayer);
+  m = gm_CharCurrency(p, ai_TownSlot);
   if (m < 80000)
     return 0;
   if ((int)((m - 80000) * 0.5f) < amt + 0x20)
@@ -5623,7 +5623,7 @@ int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2) {
     gm_FindById(0, &o, 0, s1->ref);
     if (o == 0)
       return 0;
-    cm_SendMoveGoods(o->objId, p->netId, ai_OwnPlayer, s2->arg);
+    cm_SendMoveGoods(o->objId, p->netId, ai_TownSlot, s2->arg);
     return 0x39;
   }
   if (s1->kind != 4 || s2->kind != 1)
@@ -5643,7 +5643,7 @@ int ai_ExecuteUpgradeGuild(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.arg[0] = s1->ref2;
   home = cm_HomeBegin(p);
   cm_BeginGroup("upgr_ai_zunfthaus");
-  cm_SendMoveGoods(-1, o->objId, ai_OwnPlayer,
+  cm_SendMoveGoods(-1, o->objId, ai_TownSlot,
                    (int)(gm_BuildingKindValue(s1->ref) * 0.3f));
   cm_SendLongMessage(&m);
   cm_EndGroup("upgr_ai_zunfthaus");
@@ -5726,7 +5726,7 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   if (best == 0)
     return 0;
   price = (int)(gm_GetWorth(p->id) * 0.015f);
-  if (gm_CharCurrency(p, ai_OwnPlayer) < price * 6)
+  if (gm_CharCurrency(p, ai_TownSlot) < price * 6)
     return 0;
   q = util_Random(0xf) + 1;
   if (p->kind == AICHAR_COMPUTER) {
@@ -5827,7 +5827,7 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (!(s[m] < s[2]))
       m = 2;
   }
-  if (gm_CharCurrency(p, ai_OwnPlayer) < rec[m].price * 10)
+  if (gm_CharCurrency(p, ai_TownSlot) < rec[m].price * 10)
     return 0;
   o1->kind = 7;
   o1->ref = best->netId;

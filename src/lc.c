@@ -1286,10 +1286,10 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
           (int)(bld->type == gb_KONTOR
                     ? gm_GoodsPrice(slot->good, (unsigned char)bld->playerSlot)
                 : bt->kind == gt_MARKTPLATZ
-                    ? gm_GoodsPrice(slot->good, ai_OwnPlayer) * 1.1
-                    : gm_GoodsPrice(slot->good, ai_OwnPlayer) *
+                    ? gm_GoodsPrice(slot->good, ai_TownSlot) * 1.1
+                    : gm_GoodsPrice(slot->good, ai_TownSlot) *
                           bld->priceFactor),
-          ai_OwnPlayer, text);
+          ai_TownSlot, text);
       if (slot->priceText == -1)
         slot->priceText = d2_CreateWinText(slot->x + 0x10, slot->y + 0x40, text,
                                            d2_LastWindow);
@@ -1303,8 +1303,8 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input,
       gm_FormatAmount(
           (int)(bld->type == gb_KONTOR
                     ? gm_GoodsPrice(slot->good, (unsigned char)bld->playerSlot)
-                    : gm_GoodsPrice(slot->good, ai_OwnPlayer) * 0.9),
-          ai_OwnPlayer, text);
+                    : gm_GoodsPrice(slot->good, ai_TownSlot) * 0.9),
+          ai_TownSlot, text);
       if (slot->buyPriceText == -1)
         slot->buyPriceText = d2_CreateWinText(slot->x + 0x10, slot->y + 0x49,
                                               text, d2_LastWindow);
@@ -2296,7 +2296,7 @@ int lc_BuildGroupOpen(int group) {
 
 /* the port's: ai_ConstructionWindow's build order once lc_GebaeudeAusrichten chose the site and the model, for the
    test player (testplay.c) as well: the event HE_GEBAEUDE_BAUEN of the kind, whose run pays its cost
-   (he_RunConstruction); one of LC_BUILD_GROUP_TOWN the player's office builds for the town (ai_PlayerChar) */
+   (he_RunConstruction); one of LC_BUILD_GROUP_TOWN the player's office builds for the town (ai_TownChar) */
 void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model) {
   AIMSG msg;
 
@@ -2306,7 +2306,7 @@ void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model)
   msg.fromId = msg.to = ai_Chars[ai_PlayerId].netId;
   msg.time = ai_Time_rec;
   if (group == LC_BUILD_GROUP_TOWN)
-    msg.build.owner = ai_PlayerChar->netId;
+    msg.build.owner = ai_TownChar->netId;
   else
     msg.build.owner = msg.to;
   msg.build.kind = kind;
@@ -2423,7 +2423,7 @@ void ai_ConstructionWindow(void) {
           d2_Objs_ptr[ctl].style = 3;
           d2_Objs_ptr[ctl].u.capfont = 0x54;
           gm_FormatAmount(gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind),
-                          ai_OwnPlayer, amount);
+                          ai_TownSlot, amount);
           text = d2_CreateWinText((n % 3) * 70 + 2, (n / 3) * 0x5a + 0x3f,
                                   "", d2_LastWindow);
           d2_SetObjFont(text, 0x54);
@@ -2453,11 +2453,11 @@ void ai_ConstructionWindow(void) {
       if ((seat != 0 &&
            sv_CheckStock((short *)seat, seat->list,
                          gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind),
-                         ai_OwnPlayer)) ||
+                         ai_TownSlot)) ||
           (seat == 0 &&
            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId],
                               gm_BuildingKindCost(&ai_Chars[ai_PlayerId], kind),
-                              ai_OwnPlayer))) {
+                              ai_TownSlot))) {
         d2_SetViewEnabled(view, 0);
         site = lc_GebaeudeAusrichten(kind, model);
         if (site != 0) {
@@ -2847,13 +2847,13 @@ int lc_BuyTech(AIBLD *b, AIOBJ *rec, int good) {
   lc_TechOrder(b, rec, good, &msg);
   ai_CampaignStep(0x2b, b, 0, good);
   cm_BeginGroup("upgrade");
-  if (b->owner != ai_PlayerChar->id) {
-    cm_SendMoveGoods(-1, ai_Chars[b->owner].netId, ai_OwnPlayer, cost);
+  if (b->owner != ai_TownChar->id) {
+    cm_SendMoveGoods(-1, ai_Chars[b->owner].netId, ai_TownSlot, cost);
     pcmd_BookSpending(AI_SPENT_UPGRADE, cost); /* the port's: a player command (pcmd.h) */
   } else {
     treasury = gm_ClassTreasury(b);
     if (treasury != 0)
-      cm_SendMoveGoodsUnchecked(-1, treasury->objId, ai_OwnPlayer, cost);
+      cm_SendMoveGoodsUnchecked(-1, treasury->objId, ai_TownSlot, cost);
   }
   slot = cm_SendLongMessage(&msg);
   cm_EndGroup("upgrade");
@@ -2944,15 +2944,15 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
               /* paid in goods: the price by the difficulty */
               ok = 0;
               cost = lc_TechPrice(i);
-              if (b->owner != ai_PlayerChar->id) {
+              if (b->owner != ai_TownChar->id) {
                 if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost,
-                                       ai_OwnPlayer) != 0)
+                                       ai_TownSlot) != 0)
                   ok = 1;
                 txt_Format(text, TXT_TECHTREE_MB, cost, bld, i * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
               } else {
                 treasury = gm_ClassTreasury(b);
                 if (sv_CheckStock((short *)treasury, treasury->list, cost,
-                                  ai_OwnPlayer) != 0)
+                                  ai_TownSlot) != 0)
                   ok = 1;
                 txt_Format(text, TXT_TECHTREE_MB_STADT, cost, bld,
                            i * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -6157,7 +6157,7 @@ void ai_TavernDiceWindow(AIBLD *bld) {
   ctlPlay = -1;
   ctlLeave = -1;
   ctlRules = -1;
-  money = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_OwnPlayer);
+  money = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);
   fin = gm_PlayerRecord(pc);
   win = d2_OpenForm(0, 0, "locations\\wirtshaus\\WSIntro");
   d2_SetForm(win, 0);
@@ -6799,7 +6799,7 @@ void ai_DarkCornerBuy(AIBLD *bld, AIOBJ *corner) {
             id = cur[sel];
             cost = vals[sel];
             if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost,
-                                   ai_OwnPlayer) != 0) {
+                                   ai_TownSlot) != 0) {
               req[0] = 'buy ';
               req[2] = bld->id;
               req[1] = ai_Chars[ai_PlayerId].netId;
@@ -7259,7 +7259,7 @@ void ai_MarketStandListener(AIBLD *market) {
   sv_RegisterNamePlate("ob_SCHWARZES_BRETT",
                        txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * ob_SCHWARZES_BRETT], 0x10);
   sv_RegisterNamePlate("ob_TRIBUENE", txt_Ptrs[TXT_BARDE_CONTACT], 0x10);
-  if (strcmp(ai_PlayerSlotsArr[ai_OwnPlayer].name, "Nuernberg") == 0) {
+  if (strcmp(ai_PlayerSlotsArr[ai_TownSlot].name, "Nuernberg") == 0) {
     fleck1 = sv_RegisterNamePlate(
         "contact_MARKTFLECKEN_01",
         txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_POOL + MARKET_FLECK_NAME], 0x10);
@@ -7343,18 +7343,18 @@ void ai_WineCellarWindow(void) {
   io_PrintText(TXT_MN_WEINKELLER_MENUE);
   d2_SetForm(win, 2);
   ctl = d2_GetWinObj(win, 2,
-                     io_PrintText(TXT_MN_WEINKELLER_MENUE + 1, ai_OwnPlayer));
+                     io_PrintText(TXT_MN_WEINKELLER_MENUE + 1, ai_TownSlot));
   d2_SetObjValue(ctl, 0,
-                 max(gm_ConvertMoney(cellar, ai_OwnPlayer) +
-                         gm_ConvertMoney(own, ai_OwnPlayer),
-                     gm_ConvertMoney(cellar, ai_OwnPlayer)),
-                 gm_ConvertMoney(cellar, ai_OwnPlayer));
+                 max(gm_ConvertMoney(cellar, ai_TownSlot) +
+                         gm_ConvertMoney(own, ai_TownSlot),
+                     gm_ConvertMoney(cellar, ai_TownSlot)),
+                 gm_ConvertMoney(cellar, ai_TownSlot));
   d2_SetPointerSprite(0, 0);
   while (sv_RunFrame(ai_WineCellarWindow, 0x677c7) != 0) {
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
-      slider = gm_PlayerFactor(d2_GetObjValue(ctl), ai_OwnPlayer);
+      slider = gm_PlayerFactor(d2_GetObjValue(ctl), ai_TownSlot);
       /* the port's: the cellar's money as the player's command (pcmd.h), the difference moved on arrival */
       if (slider != cellar)
         pcmd_SetCellarMoney(sv_PanelShown, slider);
@@ -7410,7 +7410,7 @@ int lc_TakeCredit(AIBLD *bank, AICHAR *c, const ORDCREDIT *offer) {
   msg.arg[2] = offer->amount;
   msg.arg[3] = offer->term;
   msg.arg[5] = offer->interest;
-  cm_SendMoveGoodsUnchecked(c->netId, bank->id, ai_OwnPlayer, offer->amount);
+  cm_SendMoveGoodsUnchecked(c->netId, bank->id, ai_TownSlot, offer->amount);
   return cm_SendLongMessage(&msg);
 }
 
@@ -7494,7 +7494,7 @@ void ai_RepayLoan(AIBLD *bank, AIJOB *loan) {
   txt_Format(text, TXT_MN_KREDITE_NEHMER_TILGEN, loan->loanAmount);
   if (bank == 0)
     return;
-  if (sv_CheckGoodAmount(borrower, loan->loanAmount, ai_OwnPlayer) == 0)
+  if (sv_CheckGoodAmount(borrower, loan->loanAmount, ai_TownSlot) == 0)
     return;
   if (sv_MessageBox((intptr_t)text, 1) == 0)
     return;
@@ -7513,7 +7513,7 @@ int lc_RepayLoan(AIBLD *bank, AIJOB *loan) {
 
   if (loan->stage != 0 || borrower == 0)
     return -1;
-  cm_SendMoveGoods(bank->id, loan->loanPartner, ai_OwnPlayer, loan->loanAmount);
+  cm_SendMoveGoods(bank->id, loan->loanPartner, ai_TownSlot, loan->loanAmount);
   pcmd_BookSpending(AI_SPENT_REPAID, loan->loanAmount); /* the port's: a player command (pcmd.h) */
   if (owner->kind != AICHAR_COMPUTER) {
     txt_Format(news, TXT_MN_KREDITE_NEHMER_EVENTS_GETILGT, borrower->id, bank, loan->loanAmount);
@@ -7576,7 +7576,7 @@ void ai_CreditListWindow(AIBLD *bank) {
   d2_WinsTbl[d2_LastWindow].padb = 0x18;
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_KREDITE_NEHMER_UEBERSCHRIFT,
-               ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+               ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   d2_SetPointerSprite(0, 0);
   while (sv_RunFrame(ai_CreditListWindow, 0x677c7) != 0) {
     if (rebuild) {
@@ -7772,25 +7772,25 @@ void ai_CreditReleaseWindow(AIBLD *bank) {
   d2_CentreViewWindows(win);
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_KREDITE_GEBER_FREIGABE);
-  stock = gm_SumSlotAmounts(bank->objList, ai_OwnPlayer);
+  stock = gm_SumSlotAmounts(bank->objList, ai_TownSlot);
   d2_SetForm(win, 2);
   text = io_PrintText(TXT_MN_KREDITE_GEBER_FREIGABE + 1,
-                      ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 +
+                      ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
                           TXT_OBJ_KEIN_OBJEKT_NAME);
   interestCtl = d2_GetWinObj(win, 2, text);
   moneyCtl = d2_GetWinObj(win, 2, text + 1);
   d2_SetObjValue(interestCtl, AI_BANK_INTEREST_MIN, AI_BANK_INTEREST_MAX, bank->interest);
   own = gm_GetGoodsValue(&ai_Chars[bank->owner]);
-  d2_SetObjValue(moneyCtl, 0, gm_ConvertMoney(own, ai_OwnPlayer),
-                 gm_ConvertMoney(stock, ai_OwnPlayer));
+  d2_SetObjValue(moneyCtl, 0, gm_ConvertMoney(own, ai_TownSlot),
+                 gm_ConvertMoney(stock, ai_TownSlot));
   d2_SetPointerSprite(0, 0);
   while (sv_RunFrame(ai_CreditReleaseWindow, 0x677c7) != 0) {
     if (dm_L.rup != 0 || d2_ClickId == 1)
       sv_PopRequest = 1;
     sv_PendingMoney =
-        stock - gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_OwnPlayer);
+        stock - gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_TownSlot);
     if (d2_ClickId == D2CLICK_TEXT) {
-      value = gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_OwnPlayer);
+      value = gm_PlayerFactor(d2_GetObjValue(moneyCtl), ai_TownSlot);
       /* the port's: the bank's money as the player's command (pcmd.h), the difference moved on arrival */
       if (value != stock)
         pcmd_SetBankStock(bank, value);
@@ -7889,7 +7889,7 @@ void ai_CreditGiverWindow(AIBLD *bank) {
       }
       d2_SetForm(win, 2);
       io_PrintText(TXT_MN_KREDITE_GEBER_ANZEIGE_PERSONEN,
-                   ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 +
+                   ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
                        TXT_OBJ_KEIN_OBJEKT_NAME);
       if (count == 0)
         io_PrintText(TXT_NIEMAND);
@@ -7946,7 +7946,7 @@ void ai_SortExchangeRows(LCEXCHROW *rows) {
   }
   for (i = 0; i < n; i++) {
     for (j = i + 1; j < n; j++) {
-      own = ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood;
+      own = ai_PlayerSlotsArr[ai_TownSlot].moneyGood;
       if (rows[i].good == own)
         strcpy(nameA, "AAAAAAAAA");
       else if (rows[i].good == 0)
@@ -8212,7 +8212,7 @@ void ai_ExchangeWindow(AIBLD *bank) {
   io_PrintText(TXT_MN_GELDWECHSEL_NEHMER_UEBERSCHRIFT);
   d2_SetForm(win, 2);
   io_PrintText(TXT_MN_GELDWECHSEL_NEHMER_EINLEITUNG, bank->messengerFee,
-               ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 +
+               ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 +
                    TXT_OBJ_KEIN_OBJEKT_NAME,
                bank->exchangeFee);
   d2_CopyCaption(txt_Ptrs[TXT_MN_GELDWECHSEL_NEHMER_INFOZEILE_START]);
@@ -8336,11 +8336,11 @@ void ai_ExchangeWindow(AIBLD *bank) {
             cost = gm_CurrencyFactor(amount, bought);
             cm_BeginGroup("kredit");
             cm_SendExSellObject(-1, ai_Chars[ai_PlayerId].netId, sold, paid,
-                                ai_OwnPlayer, 0);
+                                ai_TownSlot, 0);
             cm_SendExSellObject(ai_Chars[ai_PlayerId].netId, -1, bought,
-                                cost - fee, ai_OwnPlayer, 0);
-            cm_SendExSellObject(-1, bank->id, bought, cost, ai_OwnPlayer, 0);
-            cm_SendExSellObject(bank->id, -1, sold, paid + fee, ai_OwnPlayer,
+                                cost - fee, ai_TownSlot, 0);
+            cm_SendExSellObject(-1, bank->id, bought, cost, ai_TownSlot, 0);
+            cm_SendExSellObject(bank->id, -1, sold, paid + fee, ai_TownSlot,
                                 0);
             slot = cm_EndGroup("kredit");
             while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
@@ -8392,12 +8392,12 @@ void ai_ExchangeWindow(AIBLD *bank) {
             cm_BeginGroup("kredit");
             paid = value;
             cm_SendExSellObject(-1, ai_Chars[ai_PlayerId].netId, sold, paid,
-                                ai_OwnPlayer, 0);
+                                ai_TownSlot, 0);
             amount = value - fee;
             cm_SendExSellObject(ai_Chars[ai_PlayerId].netId, -1, bought, amount,
-                                ai_OwnPlayer, 0);
-            cm_SendExSellObject(-1, bank->id, bought, amount, ai_OwnPlayer, 0);
-            cm_SendExSellObject(bank->id, -1, sold, paid, ai_OwnPlayer, 0);
+                                ai_TownSlot, 0);
+            cm_SendExSellObject(-1, bank->id, bought, amount, ai_TownSlot, 0);
+            cm_SendExSellObject(bank->id, -1, sold, paid, ai_TownSlot, 0);
             slot = cm_EndGroup("kredit");
             while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
               sv_RunFrame(0, 0x677c7);
@@ -8482,7 +8482,7 @@ void lc_SendMoneyMessenger(AIBLD *bank, int good, int amount, unsigned char play
   value = gm_CurrencyFactor(amount, good);
   fee = value * (bank->messengerFee * 0.01);
   fee = __max(fee, gm_CurrencyFactor(1, good));
-  cm_SendExSellObject(-1, bank->id, good, value, ai_OwnPlayer, 0);
+  cm_SendExSellObject(-1, bank->id, good, value, ai_TownSlot, 0);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_GELDBOTE;
   msg.fromId = -1;

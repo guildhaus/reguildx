@@ -588,8 +588,8 @@ static void ns_GlobRow(NSROW *r) {
   /* what the player commands pay in (src/zig/sim/world.zig World.currency, moveMoney): the home town's slot and its
      money good, from the city file and the saves; the object records in use, which a money object made or removed
      counts */
-  ns_Uint(r, "ownPlayer", ai_OwnPlayer);
-  ns_Uint(r, "currency", ai_OwnPlayer < GM_PLAYER_SLOTS ? ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood : 0);
+  ns_Uint(r, "ownPlayer", ai_TownSlot);
+  ns_Uint(r, "currency", ai_TownSlot < GM_PLAYER_SLOTS ? ai_PlayerSlotsArr[ai_TownSlot].moneyGood : 0);
   ns_Int(r, "objectsInUse", f3gm_ObjectCount);
   /* the simulation's generator (simrng.zig): every machine draws the same, so it is shared */
   ns_Hex(r, "simRng", simrng_State());

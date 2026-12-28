@@ -224,9 +224,9 @@ void ai_PokerBetControl(int on) {
                                 0x7b, 2, d2_LastWindow);
       ai_PokerUi.betSlider = slider;
       d2_SetObjValue(ai_PokerUi.betSlider,
-                     gm_ConvertMoney(ai_PokerState.stake, ai_OwnPlayer),
-                     gm_ConvertMoney(ai_PokerState.money, ai_OwnPlayer),
-                     gm_ConvertMoney(ai_PokerState.stake, ai_OwnPlayer), 1);
+                     gm_ConvertMoney(ai_PokerState.stake, ai_TownSlot),
+                     gm_ConvertMoney(ai_PokerState.money, ai_TownSlot),
+                     gm_ConvertMoney(ai_PokerState.stake, ai_TownSlot), 1);
     } else {
       d2_EnableObject(ai_PokerUi.betSlider, on);
     }
@@ -272,7 +272,7 @@ int ai_PokerGame(void) {
   rec = gm_PlayerRecord(&ai_Chars[ai_PlayerId]);
   if (rec == 0)
     return 0;
-  worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_OwnPlayer);
+  worth = gm_ConvertMoney(gm_GetWorth(ai_PlayerId), ai_TownSlot);
   if (util_RandomF() < rec->pokerChance && ai_Time_rec.hour > 11 &&
       worth >= 10000) {
     rec->pokerChance = rec->pokerChance * 0.66f - 0.1f;
@@ -323,7 +323,7 @@ int ai_PokerGame(void) {
           io_PrintText((intptr_t)text);
           if (d2_ClickId != -1 && ai_PokerUi.buttons[0] == d2_PointerObj) {
             ai_PokerState.stake2 = gm_PlayerFactor(
-                d2_GetObjValue(ai_PokerUi.betSlider), ai_OwnPlayer);
+                d2_GetObjValue(ai_PokerUi.betSlider), ai_TownSlot);
             mask = ai_PokerStep();
           }
         } else {
@@ -363,7 +363,7 @@ int ai_PokerGame(void) {
           if (ai_PokerUi.buttons[0] == d2_PointerObj) {
             if (ai_PokerState.turn == 0)
               ai_PokerState.stake2 = gm_PlayerFactor(
-                  d2_GetObjValue(ai_PokerUi.betSlider), ai_OwnPlayer);
+                  d2_GetObjValue(ai_PokerUi.betSlider), ai_TownSlot);
             mask = ai_PokerStep();
             ai_PokerSeatPanel(0, 4, ai_PokerState.seat[0].card);
             ai_PokerSeatPanel(1, 4, ai_PokerState.seat[1].card);
@@ -401,7 +401,7 @@ int ai_PokerGame(void) {
           if (ai_PokerUi.buttons[0] == d2_PointerObj) {
             if (ai_PokerState.turn == 0)
               ai_PokerState.stake2 = gm_PlayerFactor(
-                  d2_GetObjValue(ai_PokerUi.betSlider), ai_OwnPlayer);
+                  d2_GetObjValue(ai_PokerUi.betSlider), ai_TownSlot);
             mask = ai_PokerStep();
             ai_PokerSeatPanel(0, 4, ai_PokerState.seat[0].card);
             ai_PokerSeatPanel(1, 4, ai_PokerState.seat[1].card);
@@ -524,7 +524,7 @@ int ai_PokerGame(void) {
           if (ai_PokerUi.buttons[0] == d2_PointerObj) {
             if (ai_PokerState.turn == 0)
               ai_PokerState.stake2 = gm_PlayerFactor(
-                  d2_GetObjValue(ai_PokerUi.betSlider), ai_OwnPlayer);
+                  d2_GetObjValue(ai_PokerUi.betSlider), ai_TownSlot);
             mask = ai_PokerStep();
             ai_PokerSeatPanel(0, 5, ai_PokerState.seat[0].card);
             ai_PokerSeatPanel(1, 5, ai_PokerState.seat[1].card);

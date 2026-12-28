@@ -376,7 +376,7 @@ void he_RunExtraction(AIJOB *ev) {
         if (n >= stock->count)
           n = stock->count;
         cm_SendExSellObject(ev->incomeTo, ev->incomeFrom, ev->incomeGood, n,
-                            ai_OwnPlayer, 0);
+                            ai_TownSlot, 0);
         ev->incomeAmount += good->workTime;
         ev->incomeAmountF = (float)ev->incomeAmount;
       }
@@ -715,7 +715,7 @@ void he_RunProduktion(AIJOB *ev) {
           p->productionSlot = he_ProductionSent(cm_SendMakeGoods(p->productionStore, p->productionGood, units));
         else if (p->productionSlot == HE_PRODUCTION_NONE && gm_Query(store->list, 1, 0, p->productionGood) == 0)
           p->productionSlot =
-              he_ProductionSent(cm_SendExSellObject(store->objId, -1, p->productionGood, 0, ai_OwnPlayer, 0));
+              he_ProductionSent(cm_SendExSellObject(store->objId, -1, p->productionGood, 0, ai_TownSlot, 0));
         ev->clock60 = ev->end;
         gm_AddTime(&ev->end, 0, 1, 0);
       }
@@ -840,7 +840,7 @@ void he_RunDepositSearch(AIJOB *ev) {
     g = (&ai_Goods[s->searchGood]);
     amount = (util_Random(g->batch * 40) + g->batch * 40) *
              (ev->words14[0] + ev->words14[1]);
-    cm_SendExSellObject(s->searchStore, -1, s->searchGood, amount, ai_OwnPlayer,
+    cm_SendExSellObject(s->searchStore, -1, s->searchGood, amount, ai_TownSlot,
                         0);
     txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
                s->searchGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
@@ -915,7 +915,7 @@ void he_RunNewDepositSearch(AIJOB *ev) {
         break;
     }
     if (found != 0) {
-      cm_SendExSellObject(src->objId, -1, found->id, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(src->objId, -1, found->id, 1, ai_TownSlot, 0);
       gm_BuildKindObjects(bld);
       for (i = 0; i < gm_KindObjNum; i++) {
         g = (&ai_Goods[gm_KindObjs[i]]);
@@ -930,13 +930,13 @@ void he_RunNewDepositSearch(AIJOB *ev) {
           }
         }
         if (ok)
-          cm_SendExSellObject(src->objId, -1, gm_KindObjs[i], 3, ai_OwnPlayer,
+          cm_SendExSellObject(src->objId, -1, gm_KindObjs[i], 3, ai_TownSlot,
                               0);
       }
       g = (&ai_Goods[found->id]);
       amount = (util_Random(g->batch * 30) + g->batch * 30) *
                (ev->words14[0] + ev->words14[1]);
-      cm_SendExSellObject(s->search9Store, -1, found->id, amount, ai_OwnPlayer,
+      cm_SendExSellObject(s->search9Store, -1, found->id, amount, ai_TownSlot,
                           0);
       txt_Format(text, TXT_NEV_VORKOMMEN_GEFUNDEN,
                  found->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, bld, amount);
@@ -1116,10 +1116,10 @@ void he_RunTrade(AIJOB *ev) {
   if (found == 0) {
     if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE)) != 0) {
       for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
-        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
+        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
     } else if ((store = gm_Query(bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN)) != 0) {
       for (g = gm_Query(cargo->list, 1, 5); g != 0; g = gm_QueryNext(), moved = 1)
-        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_OwnPlayer, 0);
+        cm_SendExSellObject(store->objId, cargo->objId, g->id, g->count, ai_TownSlot, 0);
     }
     if (!moved)
       goto done;
@@ -1144,16 +1144,16 @@ void he_RunTrade(AIJOB *ev) {
 
             have = gm_ListAmount(cargo, g);
             put = gm_FreeCapacity(store, g->id, have);
-            price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 0.9);
+            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 0.9);
             if (have < put)
               put = have;
             cm_SendExSellObject(store->objId, cargo->objId, g->id, put,
-                                ai_OwnPlayer, price);
+                                ai_TownSlot, price);
             if (chr != 0)
               chr->budget += price * put;
             if ((have -= put) != 0)
-              cm_SendExSellObject(-1, cargo->objId, g->id, have, ai_OwnPlayer,
-                                  (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 0.8));
+              cm_SendExSellObject(-1, cargo->objId, g->id, have, ai_TownSlot,
+                                  (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 0.8));
           }
         }
         t->tradeSell[i] = 0;
@@ -1162,7 +1162,7 @@ void he_RunTrade(AIJOB *ev) {
     }
   } else {
     if (chr != 0 && chr->bld != 0) {
-      left = gm_CharCurrency(&ai_Chars[chr->bld->owner], ai_OwnPlayer);
+      left = gm_CharCurrency(&ai_Chars[chr->bld->owner], ai_TownSlot);
       if (left >= chr->budget)
         left = chr->budget;
     }
@@ -1177,17 +1177,17 @@ void he_RunTrade(AIJOB *ev) {
           if (g == 0)
             continue;
           if (ai_BTypesPtr[bld->type].kind == gt_MARKTPLATZ)
-            price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 1.1);
+            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1);
           else
             price =
-                (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * bld->priceFactor);
+                (int)(gm_GoodsPrice(g->id, ai_TownSlot) * bld->priceFactor);
           n = min(t->tradeBuyAmount[i],
                   gm_ListAmount(store, g) -
                       ((unsigned)gm_ListStock(store, g->id) * g->reserve / AI_GOODS_RESERVE_QUARTERS));
           n = min(n, left / price);
           n = n < 0 ? 0 : n;
           if (n != 0)
-            cm_SendExSellObject(cargo->objId, store->objId, g->id, n, ai_OwnPlayer, price);
+            cm_SendExSellObject(cargo->objId, store->objId, g->id, n, ai_TownSlot, price);
           if (chr != 0 && chr->bld != 0)
             sprintf(buf,
                     "Meister %s (%s) kauft f\xfcr %li Credits (hat %li) %li "
@@ -1297,7 +1297,7 @@ void he_RunBuildObject(AIJOB *e) {
     if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
       return;
     r->researchSlot = cm_SendExSellObject(r->researchBuyer, -1, r->researchGood,
-                                          1, ai_OwnPlayer, 0);
+                                          1, ai_TownSlot, 0);
     e->stage++;
     /* fall through */
   case 1:
@@ -1690,13 +1690,13 @@ void he_RunConstruction(AIJOB *e) {
   case 0:
     if (gm_CompareTime(&e->end, &ai_Time_rec) > 0)
       break;
-    if (c->constructPayer != ai_PlayerChar->netId) {
+    if (c->constructPayer != ai_TownChar->netId) {
       ch = gm_FindChar(c->constructPayer);
       if (ch == 0) {
         cm_SendExSetHE(-1, e);
         break;
       }
-      slot = cm_SendMoveGoods(-1, c->constructPayer, ai_OwnPlayer, c->constructCarry);
+      slot = cm_SendMoveGoods(-1, c->constructPayer, ai_TownSlot, c->constructCarry);
       fin = gm_PlayerRecord(ch);
       if (fin != 0)
         fin->buildPaid += c->constructCarry;

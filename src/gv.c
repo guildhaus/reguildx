@@ -722,7 +722,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
       if (arg->recs[i].mode == 1) {
         msg.type = HE_EVT_BRAND;
         if (hit->owner == 0xffff)
-          msg.to = ai_PlayerChar->netId;
+          msg.to = ai_TownChar->netId;
         else
           msg.to = ai_Chars[hit->owner].netId;
         msg.fromId = hit->id;
@@ -858,7 +858,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
       if (a != 0) {
         gv_Accuse(8, 1, ch->netId, -1, -1);
         gm_SendMoneyDelta(ch->netId, -cost);
-        cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_OwnPlayer, x);
+        cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_TownSlot, x);
         m.id = bld->id;
         m.v = v2;
         m.mode = mode;
@@ -870,7 +870,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
       if (b != 0) {
         if (first) {
           gm_SendMoneyDelta(ch->netId, -cost);
-          cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_OwnPlayer, x);
+          cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_TownSlot, x);
           first = 0;
         }
         m.id = bld->id;
@@ -883,7 +883,7 @@ int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
       if (d != 0) {
         if (first) {
           gm_SendMoneyDelta(ch->netId, -cost);
-          cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_OwnPlayer, x);
+          cm_SendMoveGoodsUnchecked(-1, ch->netId, ai_TownSlot, x);
         }
         m.id = bld->id;
         m.v = v2;

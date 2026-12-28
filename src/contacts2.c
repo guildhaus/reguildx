@@ -588,14 +588,14 @@ void ai_CurseWindow(AIBLD *building) {
       sv_PopRequest = 1;
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == ids[0]) {
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], v, ai_OwnPlayer) != 0) {
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], v, ai_TownSlot) != 0) {
           char name[100];
           AIMSG msg;
 
           cm_SendSetField(ai_Chars[ai_PlayerId].netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_CURSE_USED, 0);
           if (ai_PlayerId != building->owner)
             cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId,
-                                      ai_OwnPlayer, (v > 1 ? v : 1) * 32000);
+                                      ai_TownSlot, (v > 1 ? v : 1) * 32000);
           memset(&msg, 0, sizeof(msg));
           msg.type = HE_ZIGEUNER_BESUCH;
           msg.fromId = -1;

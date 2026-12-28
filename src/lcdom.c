@@ -315,11 +315,11 @@ int ai_AskBonusAmount(void) {
 
   ret = 0;
   mask = sv_FrameMask;
-  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x140, ai_OwnPlayer) == 0)
+  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x140, ai_TownSlot) == 0)
     return 0;
   win = d2_OpenForm(0, 0, "misc\\Messagebox");
   ctrl = d2_GetWinObj(win, 0,
-                      io_PrintText(TXT_MN_PERSONALBUCH_PRAEMIE, ai_OwnPlayer));
+                      io_PrintText(TXT_MN_PERSONALBUCH_PRAEMIE, ai_TownSlot));
   v = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
   if (v >= 0x12c0)
     v = 0x12c0;
@@ -937,13 +937,13 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
               per = amount / nWorkers;
               rel = per / 3;
               if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId],
-                                     gm_PlayerFactor(amount, ai_OwnPlayer),
-                                     ai_OwnPlayer) != 0) {
+                                     gm_PlayerFactor(amount, ai_TownSlot),
+                                     ai_TownSlot) != 0) {
                 for (k = 0; k < n; k++) {
                   if (rows[k].ch != 0) {
                     cm_BeginGroup("pay_worker");
-                    cm_SendMoveGoods(rows[k].ch->netId, -1, ai_OwnPlayer,
-                                     gm_PlayerFactor(per, ai_OwnPlayer));
+                    cm_SendMoveGoods(rows[k].ch->netId, -1, ai_TownSlot,
+                                     gm_PlayerFactor(per, ai_TownSlot));
                     cm_SendRelations(ai_Chars[ai_PlayerId].netId,
                                      rows[k].ch->netId, rel, 0);
                     cm_EndGroup("pay_worker");
@@ -951,14 +951,14 @@ void ai_PersonnelBook(AIBLD *bld, char *model) {
                 }
                 if (masterRow.ch != 0) {
                   cm_BeginGroup("pay_meister");
-                  cm_SendMoveGoods(masterRow.ch->netId, -1, ai_OwnPlayer,
-                                   gm_PlayerFactor(per, ai_OwnPlayer));
+                  cm_SendMoveGoods(masterRow.ch->netId, -1, ai_TownSlot,
+                                   gm_PlayerFactor(per, ai_TownSlot));
                   cm_SendRelations(ai_Chars[ai_PlayerId].netId,
                                    masterRow.ch->netId, rel, 0);
                   cm_EndGroup("pay_meister");
                 }
-                cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
-                                 gm_PlayerFactor(amount, ai_OwnPlayer));
+                cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot,
+                                 gm_PlayerFactor(amount, ai_TownSlot));
               }
             }
           }
@@ -1340,20 +1340,20 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
         per = amount / nWorkers;
         rel = per / 3;
         if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId],
-                               gm_PlayerFactor(amount, ai_OwnPlayer),
-                               ai_OwnPlayer) != 0) {
+                               gm_PlayerFactor(amount, ai_TownSlot),
+                               ai_TownSlot) != 0) {
           for (k = 0; k < n; k++) {
             if (rows[k].ch != 0) {
               cm_BeginGroup("pay_worker");
-              cm_SendMoveGoods(rows[k].ch->netId, -1, ai_OwnPlayer,
-                               gm_PlayerFactor(per, ai_OwnPlayer));
+              cm_SendMoveGoods(rows[k].ch->netId, -1, ai_TownSlot,
+                               gm_PlayerFactor(per, ai_TownSlot));
               cm_SendRelations(ai_Chars[ai_PlayerId].netId, rows[k].ch->netId,
                                rel, 0);
               cm_EndGroup("pay_worker");
             }
           }
-          cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
-                           gm_PlayerFactor(amount, ai_OwnPlayer));
+          cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot,
+                           gm_PlayerFactor(amount, ai_TownSlot));
         }
       }
     }
@@ -1563,11 +1563,11 @@ int ai_AskHelperBonus(void) {
 
   ret = 0;
   mask = sv_FrameMask;
-  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x140, ai_OwnPlayer) == 0)
+  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], 0x140, ai_TownSlot) == 0)
     return 0;
   win = d2_OpenForm(0, 0, "misc\\Messagebox");
   ctrl = d2_GetWinObj(win, 0,
-                      io_PrintText(TXT_MN_GEHILFENBUCH_PRAEMIE, ai_OwnPlayer));
+                      io_PrintText(TXT_MN_GEHILFENBUCH_PRAEMIE, ai_TownSlot));
   v = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
   if (v >= 0x12c0)
     v = 0x12c0;
@@ -1764,20 +1764,20 @@ void ai_HelperBook(AIBLD *bld, char *model) {
           per = amount / nWorkers;
           rel = per / 3;
           if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId],
-                                 gm_PlayerFactor(amount, ai_OwnPlayer),
-                                 ai_OwnPlayer) != 0) {
+                                 gm_PlayerFactor(amount, ai_TownSlot),
+                                 ai_TownSlot) != 0) {
             for (i = 0; i < n; i++) {
               if (rows[i].ch != 0) {
                 cm_BeginGroup("pay_worker");
-                cm_SendMoveGoods(rows[i].ch->netId, -1, ai_OwnPlayer,
-                                 gm_PlayerFactor(per, ai_OwnPlayer));
+                cm_SendMoveGoods(rows[i].ch->netId, -1, ai_TownSlot,
+                                 gm_PlayerFactor(per, ai_TownSlot));
                 cm_SendRelations(ai_Chars[ai_PlayerId].netId, rows[i].ch->netId,
                                  rel, 0);
                 cm_EndGroup("pay_worker");
               }
             }
-            cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
-                             gm_PlayerFactor(amount, ai_OwnPlayer));
+            cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot,
+                             gm_PlayerFactor(amount, ai_TownSlot));
           }
         }
       }
@@ -2023,9 +2023,9 @@ int lc_CartPrice(int kind) { return (int)gm_ItemPrice(ob_KARREN + kind, 100); }
 void lc_BuyCart(AIBLD *bld, int kind) {
   int price = lc_CartPrice(kind);
 
-  cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
+  cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, price);
   pcmd_BookSpending(AI_SPENT_OTHER, price); /* the port's: a player command (pcmd.h) */
-  cm_SendExSellObject(bld->id, -1, ob_KARREN + kind, 1, ai_OwnPlayer, 0);
+  cm_SendExSellObject(bld->id, -1, ob_KARREN + kind, 1, ai_TownSlot, 0);
 }
 
 void ai_BuyCartWindow(AIBLD *bld) {
@@ -2066,7 +2066,7 @@ void ai_BuyCartWindow(AIBLD *bld) {
           kind = k;
     } else if (d2_ClickId == D2CLICK_TEXT && d2_PointerObj == buyButton) {
       price = lc_CartPrice(kind);
-      if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) !=
+      if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) !=
           0) {
         switch (ls_GetLanguage()) {
         case 0:
@@ -2137,7 +2137,7 @@ void ai_SellCarts(int n, AIOBJ **carts) {
   if (sv_MessageBox((intptr_t)text, 0x101) != 0) {
     for (i = 0; i < n; i++)
       cm_SendFreeObject(carts[i]->objId);
-    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, price);
+    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_TownSlot, price);
   }
 }
 /* 0x5ae6b0, sends the transport order of a cart from one building to another (440 B, ai_TransportWindow per
@@ -2177,7 +2177,7 @@ int ai_SendTransportOrder(unsigned int who, AIOBJ *cart, AIBLD *from,
     if (cart->cart.escort != 0) {
       gm_StallGoodsList(cart, &goods);
       fee = gm_LevelPayout(goods.value, cart->cart.escort);
-      cm_SendMoveGoodsUnchecked(-1, ai_Chars[who].netId, ai_OwnPlayer, fee);
+      cm_SendMoveGoodsUnchecked(-1, ai_Chars[who].netId, ai_TownSlot, fee);
     }
     if (who == ai_PlayerId)
       ai_CampaignStep(0x24, to, 0, 0);
@@ -2405,7 +2405,7 @@ int ai_TransportFromLager(int lagerId, AIOBJ *cart, AIBLD *bld, int priced,
 }
 /* 0x5af010, the transport window's goods total (388 B): every picked slot of the goods grids ai_ProdGoods2 and
    ai_ProdGoods adds its amount (its check control) times the goods price at the owner (the building's player
-   slot for the kind 0x47, else ai_OwnPlayer), times 1.1 at the market class 0xa, else times bld->priceFactor;
+   slot for the kind 0x47, else ai_TownSlot), times 1.1 at the market class 0xa, else times bld->priceFactor;
    the modes 2 / 4 take the plain price at the building's player slot instead. sv_PendingMoney becomes the
    negated total. The second argument is not read */
 
@@ -2423,7 +2423,7 @@ void ai_TransportGoodsTotal(AIBLD *bld, float factor, int mode) {
   if (bld->type == gb_KONTOR)
     owner = bld->playerSlot;
   else
-    owner = ai_OwnPlayer;
+    owner = ai_TownSlot;
   for (i = 0; i < 8; i++) {
     slot = &ai_ProdGoods2[i];
     if (slot->check == -1 || d2_GetObjValue(slot->check) == 0)
@@ -2633,7 +2633,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                  txt_Ptrs[TXT_M_HANDEL_TRANSPORT_OPTIONEN + 3]);
     btn2 = btns[2];
     btn3 = btns[3];
-    owner = ai_OwnPlayer;
+    owner = ai_TownSlot;
     btn1 = btns[1];
     btn0 = btns[0];
   } else {
@@ -3254,7 +3254,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                 if (v > 0) {
                   empty = gm_FreeCapacity(stall, item, v);
                   total = empty * price;
-                  limit = gm_PlayerFactor(1, ai_OwnPlayer);
+                  limit = gm_PlayerFactor(1, ai_TownSlot);
                   if ((int)(total * applied - total) < limit)
                     applied = 1.0f;
                   if (mode8) {
@@ -3361,7 +3361,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
               v = d2_GetObjValue(ai_ProdGoods2[k].check);
               if (v > 0) {
                 cm_SendExSellObject(-1, stall->objId, ai_ProdGoods2[k].good, v,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
                 d2_SetObjValue(ai_ProdGoods2[k].check, 0,
                                ai_ProdGoods2[k].amount, 0);
               } else if (v < 0) {
@@ -3374,7 +3374,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
               v = d2_GetObjValue(ai_ProdGoods[k].check);
               if (v > 0) {
                 cm_SendExSellObject(-1, stall->objId, ai_ProdGoods[k].good, v,
-                                    ai_OwnPlayer, 0);
+                                    ai_TownSlot, 0);
                 d2_SetObjValue(ai_ProdGoods[k].check, 0, ai_ProdGoods[k].amount,
                                0);
               } else if (v < 0) {
@@ -3394,7 +3394,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
               item = d2_Objs_ptr[ctl].pic - 0xdf;
               v = d2_GetObjValue(ctl);
               if (v > 0) {
-                cm_SendExSellObject(-1, sobj->objId, item, v, ai_OwnPlayer, 0);
+                cm_SendExSellObject(-1, sobj->objId, item, v, ai_TownSlot, 0);
                 d2_SetObjValue(ctl, 0, goods.amount[k], 0);
               }
             }
@@ -3499,7 +3499,7 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
         txt_Format(text3, TXT_M_HANDEL_TRANSPORT_MB_KARREN_REPARIEREN, j, k,
                    date.day, date.month, date.year);
         if (sv_MessageBox((intptr_t)text3, 0x101) != 0 &&
-            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], j, ai_OwnPlayer) !=
+            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], j, ai_TownSlot) !=
                 0) {
           cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, owner, j);
           for (i = 0; i <= 15; i++) {
@@ -3600,7 +3600,7 @@ void ai_LoadTownMap(void) {
     d2_FreeShape((struct D2SHP *)rt_MapSurface, 0);
     rt_MapSurface = 0;
   }
-  sprintf(path, "%sbmp\\maps\\%s.bmp", d2_szGfxDir, ai_PlayerSlotsArr[ai_OwnPlayer].name);
+  sprintf(path, "%sbmp\\maps\\%s.bmp", d2_szGfxDir, ai_PlayerSlotsArr[ai_TownSlot].name);
   bmp = d2_LoadBmpSurface(path);
   if (bmp != 0) {
     rt_MapSurface = (D2SURF *)d2_GrabShape(0, 0, bmp->w, bmp->h, bmp, 0x100);
@@ -3826,7 +3826,7 @@ static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *
   AIMSG msg;
   int slot;
 
-  slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
+  slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, price);
   if (cm_AwaitSlot(slot, SV_FRAME_WAIT) != CM_SLOT_DONE)
     return cm_GetSlotState(slot);
   pcmd_BookSpending(AI_SPENT_OTHER, price); /* the port's: a player command (pcmd.h) */
@@ -3955,12 +3955,12 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
         if (slots2 != 0)
           level2 += slots2->slotOrder1d;
         choice = ai_NewStorageSlotWindow(store, bld, level, level2);
-        gm_SumListAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer);
+        gm_SumListAmounts(ai_Chars[ai_PlayerId].inventory, ai_TownSlot);
         if ((choice == LC_STORE_ROW_FIRST || choice == LC_STORE_ROW_SECOND) &&
-            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], LC_STORE_SLOT_PRICE, ai_OwnPlayer) != 0)
+            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], LC_STORE_SLOT_PRICE, ai_TownSlot) != 0)
           lc_BuyStoreSlot(bld, store, choice);
       } else if (d2_PointerObj == btn1 && (ai_GameFlags & GAME_TUTORIAL) == 0) {
-        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], LC_STORE_CAPACITY_PRICE, ai_OwnPlayer) != 0) {
+        if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], LC_STORE_CAPACITY_PRICE, ai_TownSlot) != 0) {
           char text[0x400];
 
           txt_Format(text, TXT_M_HANDEL_LAGEROPTIONEN_MB_KAPAZITAET_ERHOEHEN, LC_STORE_CAPACITY_PRICE);
@@ -4245,7 +4245,7 @@ int ai_SabotageCallback(AICHAR *ch, AIBLD *target) {
                 gm_EquipmentValue(target, 100) * 0.05f);
   if (ord_DispatchOrder(0x1b, &ai_Chars[ai_PlayerId], &arg) & 2)
     price /= 2;
-  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) == 0)
+  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) == 0)
     return 0;
   for (ev = he_FindEvent(2, 2, ai_PlayerId, 0, HE_SABOTAGE); ev != 0;
        ev = he_NextEvent()) {
@@ -4403,7 +4403,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
     if (click == -1)
       continue;
     if (d2_PointerObj == buttons[0] &&
-        sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) != 0) {
+        sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) != 0) {
       msg.type = HE_SPIONAGE;
       msg.flags = 2;
       msg.to = ai_Chars[ai_PlayerId].netId;
@@ -4467,7 +4467,7 @@ int ai_BeatingCallback(AICHAR *ch, int n) {
       return 0;
     }
   }
-  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) == 0)
+  if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) == 0)
     return 0;
   if (he_NoEvent4bPair(ch, &ai_Chars[ai_PlayerId]) == 0) {
     txt_Format(buf.text, TXT_MN_VERPRUEGELN_FEEDBACK + 2, ch->id);
@@ -4699,15 +4699,15 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
   d2_CentreViewWindows(win);
   d2_SetPointerSprite(0, 0);
   d2_SetForm(win, 1);
-  text = io_PrintText(TXT_MN_BESTECHEN_AUSWAHL, ch->id, ai_OwnPlayer);
+  text = io_PrintText(TXT_MN_BESTECHEN_AUSWAHL, ch->id, ai_TownSlot);
   slider = d2_GetWinObj(win, 1, text);
   ok = d2_GetWinObj(win, 1, text + 1);
   max = (int)(abs(gm_GetWorth(ai_PlayerId) + gm_GetWorth(ch->id)) * 0.00078431371f);
   goods = gm_GetGoodsValue(&ai_Chars[ai_PlayerId]);
   ai_AmountLimit(max, goods, 0x20, &limit);
-  d2_SetObjValue(slider, gm_ConvertMoney(max, ai_OwnPlayer),
-                 gm_ConvertMoney(limit, ai_OwnPlayer),
-                 gm_ConvertMoney(max, ai_OwnPlayer));
+  d2_SetObjValue(slider, gm_ConvertMoney(max, ai_TownSlot),
+                 gm_ConvertMoney(limit, ai_TownSlot),
+                 gm_ConvertMoney(max, ai_TownSlot));
   cancel = d2_GetWinObj(win, 1, io_PrintText(TXT_MN_BESTECHEN_AUSWAHL + 1));
   memset(&row, 0xff, sizeof(row));
   row.win = win;
@@ -4725,11 +4725,11 @@ int ai_BribeAmountCB(AICHAR *ch, int n, int a, int b) {
       continue;
     if (d2_PointerObj == ok) {
       value = d2_GetObjValue(slider);
-      amount = gm_PlayerFactor(value, ai_OwnPlayer);
-      if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_OwnPlayer) == 0)
+      amount = gm_PlayerFactor(value, ai_TownSlot);
+      if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_TownSlot) == 0)
         continue;
       pcmd_BookSpending(AI_SPENT_DARK, amount); /* the port's: a player command (pcmd.h) */
-      cm_SendMoveGoods(ch->netId, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
+      cm_SendMoveGoods(ch->netId, ai_Chars[ai_PlayerId].netId, ai_TownSlot,
                        amount);
       relation =
           (int)(amount *
@@ -5596,7 +5596,7 @@ void lc_SellBuilding(AIBLD *bld, int price) {
   msg.flags = 2;
   msg.to = ai_Chars[ai_PlayerId].netId;
   msg.arg[0] = bld->id;
-  msg.arg[1] = gm_PlayerFactor(price, ai_OwnPlayer);
+  msg.arg[1] = gm_PlayerFactor(price, ai_TownSlot);
   cm_SendLongMessage(&msg);
 }
 
@@ -5618,12 +5618,12 @@ void ai_SellBuildingWindow(AIBLD *bld) {
   win = d2_OpenForm(0, 0, "Panel\\Gebaeude_Verkaufen_pergament");
   d2_CentreViewWindows(win);
   value = gm_EquipmentValue(bld, bld->level);
-  value = gm_ConvertMoney(value, ai_OwnPlayer);
+  value = gm_ConvertMoney(value, ai_TownSlot);
   d2_SetForm(win, 2);
   slider = d2_GetWinObj(
       win, 2,
       io_PrintText(TXT_MN_GEBAEUDE_VERKAUFEN, bld,
-                   ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME));
+                   ai_PlayerSlotsArr[ai_TownSlot].moneyGood * 2 + TXT_OBJ_KEIN_OBJEKT_NAME));
   d2_SetObjValue(slider, (int)(value * 0.5), (int)(value * 1.5), value);
   d2_SetPointerSprite(0, 0);
   sv_RunFrame(0, 0x677c7);
@@ -5691,7 +5691,7 @@ void lc_Renovate(AIBLD *bld, int points, int cost) {
   pcmd_BookSpending(AI_SPENT_RENOVATION, cost); /* the port's: a player command (pcmd.h) */
   lc_RenovationOrder(bld, points, &msg);
   cm_BeginGroup("renovieren");
-  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, cost);
+  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, cost);
   cm_SendLongMessage(&msg);
   cm_EndGroup("renovieren");
 }
@@ -5755,19 +5755,19 @@ void ai_RenovationWindow(AIBLD *bld) {
           points = pointsAll;
           cost = costAll;
         }
-        if (bld->owner == ai_PlayerChar->id) {
+        if (bld->owner == ai_TownChar->id) {
           treasury = gm_ClassTreasury(bld);
           if (treasury == 0 || sv_CheckStock((short *)treasury, treasury->list,
-                                             cost, ai_OwnPlayer) == 0)
+                                             cost, ai_TownSlot) == 0)
             continue;
           lc_RenovationOrder(bld, points, &msg);
           cm_BeginGroup("renovieren");
-          cm_SendMoveGoods(-1, treasury->objId, ai_OwnPlayer, cost);
+          cm_SendMoveGoods(-1, treasury->objId, ai_TownSlot, cost);
           cm_SendLongMessage(&msg);
           cm_EndGroup("renovieren");
           sv_PopRequest = 1;
         } else {
-          if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer) ==
+          if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_TownSlot) ==
               0)
             continue;
           lc_Renovate(bld, points, cost);
@@ -5841,7 +5841,7 @@ void lc_UpgradeRoom(AIBLD *bld, int good, int price) {
   msg.roomUpgrade.bld = bld->id;
   msg.roomUpgrade.good = (unsigned short)good;
   cm_BeginGroup("room_upgrade");
-  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
+  cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, price);
   cm_SendLongMessage(&msg);
   cm_EndGroup("room_upgrade");
 }
@@ -5955,7 +5955,7 @@ void ai_RoomUpgradeWindow(AIBLD *bld) {
             sv_MessageBox(
                 (intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_RAEUME_ERWEITERN + 2], 0);
           } else if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price,
-                                        ai_OwnPlayer) != 0) {
+                                        ai_TownSlot) != 0) {
             lc_UpgradeRoom(bld, rows[i].good, price);
           }
           break;
@@ -6063,7 +6063,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
 
     if (sv_MessageBox((intptr_t)text, 0x11) == 0)
       return;
-    if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_OwnPlayer) == 0)
+    if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], price, ai_TownSlot) == 0)
       return;
     found = gm_FindBuildingById(bldId);
     if ((bld->flags5a & 0x400) != 0 || found == 0)
@@ -6076,7 +6076,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
     msg.time = ai_Time_rec;
     msg.arg[0] = bld->id;
     cm_BeginGroup("building_upgrade");
-    cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, price);
+    cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, price);
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
     txt_Format(done, TXT_MN_GEBAEUDE_GEB_UPGRADEN + 5, bld->type * 0xe + (TXT_GEB_KEIN_GEBAEUDE_NAME + 14));
@@ -6092,7 +6092,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
     treasury = gm_Query(first->objList, 2, 6, 0, ob_STADTKASSE);
     if (sv_MessageBox((intptr_t)text, 0x11) == 0)
       return;
-    if (sv_CheckStock((short *)treasury, treasury->list, price, ai_OwnPlayer) !=
+    if (sv_CheckStock((short *)treasury, treasury->list, price, ai_TownSlot) !=
         0) {
       AIMSG msg;
 
@@ -6104,7 +6104,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
       msg.time = ai_Time_rec;
       msg.arg[0] = bld->id;
       cm_BeginGroup("building_upgrade");
-      cm_SendMoveGoods(-1, treasury->objId, ai_OwnPlayer, price);
+      cm_SendMoveGoods(-1, treasury->objId, ai_TownSlot, price);
       cm_SendLongMessage(&msg);
       cm_EndGroup("building_upgrade");
     }
@@ -6112,7 +6112,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
     treasury = gm_ClassTreasury(bld);
     if (sv_MessageBox((intptr_t)text, 0x11) == 0 || treasury == 0)
       return;
-    if (sv_CheckStock((short *)treasury, treasury->list, price, ai_OwnPlayer) !=
+    if (sv_CheckStock((short *)treasury, treasury->list, price, ai_TownSlot) !=
         0) {
       AIMSG msg;
 
@@ -6124,7 +6124,7 @@ void ai_UpgradeBuilding(AIBLD *bld) {
       msg.time = ai_Time_rec;
       msg.arg[0] = bld->id;
       cm_BeginGroup("building_upgrade");
-      cm_SendMoveGoods(-1, treasury->objId, ai_OwnPlayer, price);
+      cm_SendMoveGoods(-1, treasury->objId, ai_TownSlot, price);
       cm_SendLongMessage(&msg);
       cm_EndGroup("building_upgrade");
     }
@@ -6171,10 +6171,10 @@ void ai_BuyBuildingOfferWindow(AIBLD *bld) {
   win = d2_OpenForm(0, 0, "Panel\\Gebaeude_Verkaufen_pergament");
   d2_CentreViewWindows(win);
   value = gm_EquipmentValue(bld, bld->level);
-  value = gm_ConvertMoney(value, ai_OwnPlayer);
+  value = gm_ConvertMoney(value, ai_TownSlot);
   d2_SetForm(win, 2);
   text = io_PrintText(TXT_MN_GEBAEUDE_KAUFANGEBOT, bld->masterId, bld,
-                      ai_OwnPlayer);
+                      ai_TownSlot);
   slider = d2_GetWinObj(win, 2, text);
   d2_SetObjValue(slider, (int)(value * 0.5), (int)(value * 10.0), value);
   d2_SetPointerSprite(0, 0);
@@ -6188,9 +6188,9 @@ void ai_BuyBuildingOfferWindow(AIBLD *bld) {
     if (d2_ClickId == D2CLICK_TEXT) {
       if (sv_CheckGoodAmount(
               &ai_Chars[ai_PlayerId],
-              gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer),
-              ai_OwnPlayer) != 0)
-        lc_OfferForBuilding(bld, gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer));
+              gm_PlayerFactor(d2_GetObjValue(slider), ai_TownSlot),
+              ai_TownSlot) != 0)
+        lc_OfferForBuilding(bld, gm_PlayerFactor(d2_GetObjValue(slider), ai_TownSlot));
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {
       sv_PopRequest = 1;
@@ -6862,7 +6862,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
   remaining = amount;
   take = value < amount ? value : amount;
   if (take > 0) {
-    cm_SendMoveGoods(to, ch->netId, ai_OwnPlayer, take);
+    cm_SendMoveGoods(to, ch->netId, ai_TownSlot, take);
     remaining = amount - take;
     paid = take;
   }
@@ -6888,7 +6888,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
         g = ai_Goods + item->id;
         if (g->type == 0x17 || g->type == 0x25)
           continue;
-        price = (int)(gm_GoodsPrice(item->id, ai_OwnPlayer) * 0.5);
+        price = (int)(gm_GoodsPrice(item->id, ai_TownSlot) * 0.5);
         if (price == 0)
           continue;
         n = remaining / price;
@@ -6896,7 +6896,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
           n = 1;
         if (n >= gm_ListAmount(store, item))
           n = gm_ListAmount(store, item);
-        cm_SendExSellObject(-1, store->objId, item->id, n, ai_OwnPlayer, 0);
+        cm_SendExSellObject(-1, store->objId, item->id, n, ai_TownSlot, 0);
         remaining -= n * price;
         sold += n * price;
         paid += n * price;
@@ -6925,7 +6925,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
         g = ai_Goods + item->id;
         if (g->type != 0x17 && g->type != 0x25)
           continue;
-        price = (int)(gm_GoodsPrice(item->id, ai_OwnPlayer) * 0.5);
+        price = (int)(gm_GoodsPrice(item->id, ai_TownSlot) * 0.5);
         if (price == 0)
           continue;
         n = remaining / price;
@@ -6933,7 +6933,7 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
           n = 1;
         if (n >= gm_ListAmount(store, item))
           n = gm_ListAmount(store, item);
-        cm_SendExSellObject(-1, store->objId, item->id, n, ai_OwnPlayer, 0);
+        cm_SendExSellObject(-1, store->objId, item->id, n, ai_TownSlot, 0);
         remaining -= n * price;
         paid += n * price;
         sold += n * price;
@@ -6943,13 +6943,13 @@ int ai_LiquidateAssets(int to, AICHAR *ch, int amount, char *note) {
     }
   }
   if (sold != 0) {
-    cm_SendMoveGoods(to, -1, ai_OwnPlayer, sold);
+    cm_SendMoveGoods(to, -1, ai_TownSlot, sold);
     txt_Format(text, TXT_MN_KREDITE_EVENTS_NICHT_GENUG_GELD, sold);
     strcat(note, text);
     return paid;
   }
   if (remaining > 0)
-    cm_SendMoveGoodsUnchecked(to, ch->netId, ai_OwnPlayer, remaining);
+    cm_SendMoveGoodsUnchecked(to, ch->netId, ai_TownSlot, remaining);
   return paid;
 }
 /* 0x5b9730, the plant bar of a building with a vegetation map (ai_WoodKontorContact's panel button): the ground
@@ -7077,7 +7077,7 @@ void ob_HandleBepflanzung(AIBLD *bld) {
         cost = (int)(price * 0.5);
         if (cost <= 0x400)
           cost = 0x400;
-        cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, cost);
+        cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, cost);
         veg_LoadModel(plant, 0);
         obj = plant->obj;
         if (obj != 0) {
@@ -7216,18 +7216,18 @@ void ai_GelageWindow(AIBLD *bld) {
   d2_SetForm(win, 1);
   io_PrintText(TXT_MN_GELAGE_UEBERSCHRIFT);
   d2_SetForm(win, 2);
-  text = io_PrintText(TXT_MN_GELAGE_MENUE, ai_OwnPlayer);
+  text = io_PrintText(TXT_MN_GELAGE_MENUE, ai_TownSlot);
   slider = d2_GetWinObj(win, 2, text);
   ok = d2_GetWinObj(win, 2, text + 1);
   d2_SetObjValue(
       slider, 100,
       min(1000, gm_ConvertMoney(gm_GetGoodsValue(&ai_Chars[ai_PlayerId]),
-                                ai_OwnPlayer)),
+                                ai_TownSlot)),
       100);
   while (sv_RunFrame(ai_GelageWindow, 0x677c7) != 0) {
     if (d2_ClickId == D2CLICK_TEXT) {
       if (ok != -1 && d2_PointerObj == ok) {
-        cost = gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer);
+        cost = gm_PlayerFactor(d2_GetObjValue(slider), ai_TownSlot);
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_GELAGE;
         msg.flags = 1;
@@ -7236,7 +7236,7 @@ void ai_GelageWindow(AIBLD *bld) {
         msg.fromId = bld->id;
         msg.time = ai_Time_rec;
         cm_BeginGroup("party");
-        cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, cost);
+        cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, cost);
         cm_SendLongMessage(&msg);
         cm_EndGroup("party");
         sv_PopRequest = 1;
@@ -7478,7 +7478,7 @@ void lc_UpdateGoodsReserves(void) {
               bld->flags5a &= ~AIBLD_FL_UNKENDUNK;
           }
           if (ai_IsHome(&ai_Chars[i]) && !AI_IS_HISTORY_CHAR(&ai_Chars[i]))
-            cm_SendExSellObject(-1, o->ownerId, o->id, 1, ai_OwnPlayer, 0);
+            cm_SendExSellObject(-1, o->ownerId, o->id, 1, ai_TownSlot, 0);
         } else if (o->good.active != 0) {
           o->good.active = 0;
         }
@@ -7541,7 +7541,7 @@ int ai_UseGoodWindow(AIOBJ *o) {
               if (ai_InvSlots_tbl[i].obj != 0 &&
                   (n = d2_GetObjValue(ai_InvSlots_tbl[i].ctl)) != 0) {
                 cm_SendExSellObject(-1, ai_InvChar->netId,
-                                    ai_InvSlots_tbl[i].obj->id, n, ai_OwnPlayer, 0);
+                                    ai_InvSlots_tbl[i].obj->id, n, ai_TownSlot, 0);
                 d2_SetObjValue(ai_InvSlots_tbl[i].ctl, 0, 999, 0);
               }
             }
@@ -7912,7 +7912,7 @@ void ai_EquipWindow(AIBLD *bld) {
             }
             if (ai_GoodFitsBuilding(ch, ai_ProdGoods[k].good) != 0) {
               cm_SendExSellObject(ch->netId, store->objId, ai_ProdGoods[k].good,
-                                  1, ai_OwnPlayer, 0);
+                                  1, ai_TownSlot, 0);
               d2_SetObjValue(ai_ProdGoods[k].check, 0, ai_ProdGoods[k].amount,
                              d2_GetObjValue(ai_ProdGoods[k].check) - 1, 0);
             } else {
@@ -7935,7 +7935,7 @@ void ai_EquipWindow(AIBLD *bld) {
           if (ai_FindWeaponRecord(ai_ProdGoods2[k].good) != 0) {
             if (ai_GoodFitsBuilding(ch, ai_ProdGoods2[k].good) != 0) {
               cm_SendExSellObject(ch->netId, store->objId,
-                                  ai_ProdGoods2[k].good, 1, ai_OwnPlayer, 0);
+                                  ai_ProdGoods2[k].good, 1, ai_TownSlot, 0);
               d2_SetObjValue(ai_ProdGoods2[k].check, 0, ai_ProdGoods2[k].amount,
                              d2_GetObjValue(ai_ProdGoods2[k].check) - 1, 0);
             } else {
@@ -7968,7 +7968,7 @@ void ai_EquipWindow(AIBLD *bld) {
           if (ai_EquipRowTab[i].slot[k].pic != -1 &&
               d2_GetObjValue(ai_EquipRowTab[i].slot[k].pic) != 0)
             cm_SendExSellObject(store->objId, ai_EquipRowTab[i].ch->netId,
-                                ai_EquipRowTab[i].slot[k].obj, 1, ai_OwnPlayer,
+                                ai_EquipRowTab[i].slot[k].obj, 1, ai_TownSlot,
                                 0);
       }
       cm_EndSendGroup();
@@ -8560,7 +8560,7 @@ int ai_OpenMasterListPage(void) {
         ai_MasterRows[count].input = d2_WinOpenInput(
             0xea, count * 0x3e + 0x14, 0x40, 0x40, 0x82, d2_LastWindow);
         d2_SetObjValue(ai_MasterRows[count].input, AI_MASTER_BUDGET_MIN, AI_MASTER_BUDGET_MAX,
-                       gm_ConvertMoney(bld->budget, ai_OwnPlayer));
+                       gm_ConvertMoney(bld->budget, ai_TownSlot));
         ai_MasterRows[count].budget =
             d2_GetObjValue(ai_MasterRows[count].input);
         ai_MasterRows[count].bld = bld;

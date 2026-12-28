@@ -509,7 +509,7 @@ int ai_OpenItemTooltip(int idx) {
     io_PrintText(TXT_TOOLTIP_OBJEKTE_KOSTENUNDBAUZEIT + 2, item->noSale);
   else
     io_PrintText(TXT_TOOLTIP_OBJEKTE_KOSTENUNDBAUZEIT,
-                 (int)gm_GoodsPrice(idx, ai_OwnPlayer),
+                 (int)gm_GoodsPrice(idx, ai_TownSlot),
                  (int)gm_ItemPrice(idx, 0x64));
   bld = ai_PlayerBuilding;
   if (bld == 0) {

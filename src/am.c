@@ -112,7 +112,7 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
       cost = (int)(gm_BuildingKindValue(t + 1) * 0.3f);
       if (!ai_CanBuildType(a, p, 0, &s2, &s1, 0))
         return 0;
-      m = gm_SumListAmounts(p->inventory, ai_OwnPlayer);
+      m = gm_SumListAmounts(p->inventory, ai_TownSlot);
       lim = (int)(m * 0.95f);
       if (lim < cost) {
         if ((float)(cost - lim) / cost < 0.25f) {
@@ -132,7 +132,7 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     if (!ai_CanBuildType(a, p, 0, &s1, &s2, 1))
       return 0;
     cost = gm_BuildingKindCost(p, s1.ref);
-    m = gm_SumListAmounts(p->inventory, ai_OwnPlayer);
+    m = gm_SumListAmounts(p->inventory, ai_TownSlot);
     lim = (int)(m * 0.95f);
     if (lim < cost) {
       if ((float)(cost - lim) / cost < 0.25f) {
@@ -169,7 +169,7 @@ int ai_ExecBuildDomizil(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     home = cm_HomeBegin(p);
     cm_BeginGroup("building_upgrade");
     v = gm_BuildingKindValue(s1->ref);
-    cm_SendMoveGoods(-1, p->netId, ai_OwnPlayer, (int)(v * 0.3f));
+    cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(v * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
     cm_HomeEnd(home);
@@ -250,7 +250,7 @@ int ai_DecideSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   if (!ai_PickPartnerChain(p, 1, &flags, 0, util_Random(0x20) + 25.0f, &cid))
     return 0;
   c = &ai_Chars[cid];
-  m = gm_SumListAmounts(p->inventory, ai_OwnPlayer);
+  m = gm_SumListAmounts(p->inventory, ai_TownSlot);
   lim = (int)(m * 0.25f);
   {
     int s1v = gm_GetWorth(p->id);
@@ -320,7 +320,7 @@ int ai_DecideSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
     sel = 0;
   else
     return 0;
-  gm_SumListAmounts(p->inventory, ai_OwnPlayer);
+  gm_SumListAmounts(p->inventory, ai_TownSlot);
   sum = gm_GetWorth(p->id) + gm_GetWorth(c->id);
   a[3] = (int)(sum * 0.01f);
   a[4] = (int)(sum * 0.015f);
@@ -348,7 +348,7 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   int s, m, lim, sel, a[3];
 
   s = gm_GetWorth(p->id);
-  m = gm_SumListAmounts(p->inventory, ai_OwnPlayer);
+  m = gm_SumListAmounts(p->inventory, ai_TownSlot);
   lim = (int)(m * 0.25f);
   a[0] = (int)(s * 0.01f);
   a[1] = (int)(s * 0.015f);
@@ -400,7 +400,7 @@ int ai_ExecSecretRoom0(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   c = gm_FindChar(s1->ref2);
   if (!c)
     return 0;
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_OwnPlayer, s2->arg);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
   gm_SendMoneyDelta(p->netId, -16);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
@@ -485,7 +485,7 @@ int ai_ExecSecretRoom2(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   c = gm_FindChar(s1->ref2);
   if (!c)
     return 0;
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_OwnPlayer, s2->arg);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
   gm_SendMoneyDelta(p->netId, -(int)s1->arg);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
@@ -524,7 +524,7 @@ int ai_ExecSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   AIMSG msg;
   int v;
 
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_OwnPlayer, s2->arg);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, s2->arg);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.fromId = s1->ref2;
@@ -663,7 +663,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     v = (int)(gm_BuildingKindValue(t) * 0.3f);
     if (!ai_CanBuildType(a, p, 0, &L.s2, &L.s1, 0))
       return 0;
-    lim = (int)(gm_SumListAmounts(p->inventory, ai_OwnPlayer) * 0.5f);
+    lim = (int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.5f);
     if (lim < v) {
       if ((float)(v - lim) / v < 0.25f) {
         o1->arg = v - lim;
@@ -681,7 +681,7 @@ int ai_DecideBuildSculpture(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (!ai_CanBuildType(a, p, 0, &L.s1, &L.s2, 1))
       return 0;
     v = gm_BuildingKindCost(p, L.s1.ref);
-    lim = (int)(gm_SumListAmounts(p->inventory, ai_OwnPlayer) * 0.5f);
+    lim = (int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.5f);
     if (lim < v) {
       if ((float)(v - lim) / v < 0.25f) {
         o1->arg = v - lim;
@@ -713,7 +713,7 @@ int ai_ExecBuildSculpture(AICHAR *p, AIARG *s1, AIARG *s2) {
     home = cm_HomeBegin(p);
     cm_BeginGroup("building_upgrade");
     v = gm_BuildingKindValue(s1->ref);
-    cm_SendMoveGoods(-1, p->netId, ai_OwnPlayer, (int)(v * 0.3f));
+    cm_SendMoveGoods(-1, p->netId, ai_TownSlot, (int)(v * 0.3f));
     cm_SendLongMessage(&msg);
     cm_EndGroup("building_upgrade");
     cm_HomeEnd(home);
@@ -840,7 +840,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
 
   if (s1->kind == 2) {
     if (s1->arg2 == 1) {
-      cm_SendExSellObject(p->netId, -1, s1->ref, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(p->netId, -1, s1->ref, 1, ai_TownSlot, 0);
       cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_ALCHEMY_USED, 0);
       return 0x48;
     }
@@ -851,7 +851,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
         if (o) {
           q = gm_Query(o->list, 2, 6, 0, s1->ref);
           if (q && q->count > 1) {
-            cm_SendExSellObject(p->netId, o->objId, s1->ref, 1, ai_OwnPlayer,
+            cm_SendExSellObject(p->netId, o->objId, s1->ref, 1, ai_TownSlot,
                                 0);
             return 0x48;
           }

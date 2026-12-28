@@ -239,7 +239,7 @@ void cm_DiscardWeapons(AICHAR *c) {
   for (q = gm_Query(ch->inventory, 1, 5); q != 0; q = gm_QueryNext()) {
     id = q->id;
     if (ai_FindWeaponRecord(id) != 0)
-      cm_SendExSellObject(-1, ch->netId, id, q->count, ai_OwnPlayer, 0);
+      cm_SendExSellObject(-1, ch->netId, id, q->count, ai_TownSlot, 0);
   }
 }
 /* 0x4cdb80, after a fight, of a character c with the flag 0x20000000: with the chance c->b1c5 in 10 its weapons are
@@ -1871,7 +1871,7 @@ int cm_FreeNetIdSlot(int *a) {
   i = cm_FreeNetIdSlot(rec->fight.defenders);                                  \
   rec->fight.defenders[i] = ai_KindBChars[i]->netId;                           \
   cm_DiscardWeapons(ai_KindBChars[i]);                                         \
-  cm_SendExSellObject(ai_KindBChars[i]->netId, -1, ITEM, 1, ai_OwnPlayer, 0);  \
+  cm_SendExSellObject(ai_KindBChars[i]->netId, -1, ITEM, 1, ai_TownSlot, 0);  \
   gm_AddHealth(ai_KindBChars[i]->id, -ai_KindBChars[i]->v024);                 \
   skill = SKILL;                                                               \
   cm_BeginFieldBlock(ai_KindBChars[i], ai_KindBChars[i]->netId);               \
@@ -2060,7 +2060,7 @@ void cm_SetupFightScene(G28REC *rec) {
     cm_BeginSendGroup();
     for (i = 0; i < 3; i++) {
       if (rec->fight.carts[i] != -1)
-        cm_SendExSellObject(-2, -1, ob_DOLCH, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(-2, -1, ob_DOLCH, 1, ai_TownSlot, 0);
     }
     cm_EndSendGroup();
     cm_AwaitGroup(CM_FIGHT_SETUP_FRAME);
@@ -3331,15 +3331,15 @@ int cm_LootStock(AIBLD *a, AIBLD *b, AICHAR *d, AICHAR *t) {
   v = v < 0 ? 0 : v;
   v = v < 0x9c400 ? v : 0x9c400;
   v = (int)(((double)(unsigned int)cm_LootRandom(0x32) * 0.001 + 0.07) * v);
-  cm_SendMoveGoods(d->netId, t->netId, ai_OwnPlayer, v);
+  cm_SendMoveGoods(d->netId, t->netId, ai_TownSlot, v);
   if (ob != 0 && oa != 0) {
     for (q = gm_Query(ob->list, 1, 5); q != 0; q = gm_QueryNext()) {
       cnt = (int)(((double)(unsigned int)(cm_LootRandom(0x14) + 0x50) * 0.01) *
                   (double)q->count);
       if (cnt < 1)
         cnt = 1;
-      cm_SendExSellObject(oa->objId, ob->objId, q->id, cnt, ai_OwnPlayer, 0);
-      v = (int)(gm_GoodsPrice(q->id, ai_OwnPlayer) * cnt + v);
+      cm_SendExSellObject(oa->objId, ob->objId, q->id, cnt, ai_TownSlot, 0);
+      v = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * cnt + v);
     }
   }
   fin = gm_PlayerRecord(d);
@@ -3373,15 +3373,15 @@ int cm_LootCarts(G28REC *a, AIBLD *b, AICHAR *d, AICHAR *t, float f) {
             x = 1.0f;
           cnt = (int)x;
           if (ob != 0)
-            cm_SendExSellObject(ob->objId, q->ownerId, q->id, cnt, ai_OwnPlayer,
+            cm_SendExSellObject(ob->objId, q->ownerId, q->id, cnt, ai_TownSlot,
                                 0);
           else
-            cm_SendExSellObject(-1, q->ownerId, q->id, cnt, ai_OwnPlayer, 0);
-          dmg = (int)(gm_GoodsPrice(q->id, ai_OwnPlayer) * cnt + dmg);
+            cm_SendExSellObject(-1, q->ownerId, q->id, cnt, ai_TownSlot, 0);
+          dmg = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * cnt + dmg);
         }
         if (ob == 0) {
           dmg = (int)(dmg * 0.5);
-          cm_SendMoveGoods(d->netId, -1, ai_OwnPlayer, dmg);
+          cm_SendMoveGoods(d->netId, -1, ai_TownSlot, dmg);
         }
         fin = gm_PlayerRecord(cm_FightAttacker);
         if (fin != 0)
@@ -3440,9 +3440,9 @@ int cm_LootList(int x, int y, int mode) {
       d2_Objs_ptr[t2].w = 0x50;
       d2_Objs_ptr[t2].centred = 1;
       txt_Format(buf, (intptr_t)"%T",
-                 (int)gm_GoodsPrice(q->id, ai_OwnPlayer) * q->count);
+                 (int)gm_GoodsPrice(q->id, ai_TownSlot) * q->count);
       d2_SetObjText(t2, buf);
-      total = (int)(gm_GoodsPrice(q->id, ai_OwnPlayer) * q->count + total);
+      total = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * q->count + total);
       j++;
     }
   }
@@ -3629,7 +3629,7 @@ int cm_FightStartDialog(G28REC *a) {
           gm_StallGoodsList(bld, &rc);
           for (k = 0; k < rc.count; k++)
             total =
-                (int)(gm_GoodsPrice(rc.item[k], ai_OwnPlayer) * rc.amount[k] +
+                (int)(gm_GoodsPrice(rc.item[k], ai_TownSlot) * rc.amount[k] +
                       total);
         }
       }
@@ -3907,9 +3907,9 @@ void cm_FightEndDialog(G28REC *a) {
           if (obj != 0 && cm_FightOwner == ai_Chars[ai_PlayerId].netId) {
             gm_ObjectBuildingOwner(q);
             cm_SendExSellObject(obj->objId, q->ownerId, q->id, q->count,
-                                ai_OwnPlayer, 0);
+                                ai_TownSlot, 0);
           }
-          gm_GoodsPrice(q->id, ai_OwnPlayer);
+          gm_GoodsPrice(q->id, ai_TownSlot);
         }
       }
     }
@@ -3957,7 +3957,7 @@ void cm_FightEndDialog(G28REC *a) {
                 (v < 0 ? 0 : v));
       txt_Format(tc, (intptr_t)"$Z%T$A", v);
       cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId,
-                       ai_OwnPlayer, v);
+                       ai_TownSlot, v);
       if (ob != 0 && obj != 0) {
         for (q = gm_Query(ob->list, 1, 5); q != 0; q = gm_QueryNext()) {
           cnt = (int)(((double)(cm_EndRandom(0x14) + 0x50) * 0.01) * q->count);
@@ -3967,9 +3967,9 @@ void cm_FightEndDialog(G28REC *a) {
                   txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id]);
           strcat(tc, tmp);
           if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-            cm_SendExSellObject(obj->objId, ob->objId, q->id, cnt, ai_OwnPlayer,
+            cm_SendExSellObject(obj->objId, ob->objId, q->id, cnt, ai_TownSlot,
                                 0);
-          v = (int)(gm_GoodsPrice(q->id, ai_OwnPlayer) * cnt + v);
+          v = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * cnt + v);
         }
       }
       d2_SetForm(win, 1);
@@ -4021,7 +4021,7 @@ void cm_FightEndDialog(G28REC *a) {
           if (c->health == 0) {
             h = (int)(c->skills[3] * 0.023809524f + 1.0f);
             d2_WinOpenPic(px + 6, py + 6, 0x3b, d2_LastWindow);
-            h = gm_PlayerFactor(h * 40, ai_OwnPlayer);
+            h = gm_PlayerFactor(h * 40, ai_TownSlot);
           }
           if (side == cm_FightAttacker) {
             if (c->health > 0) {
@@ -4042,7 +4042,7 @@ void cm_FightEndDialog(G28REC *a) {
          player's) the defender's, the only one that runs this then. Every machine of the fight paid it, and booked it
          only in its own roundIncome */
       if (total != 0 && cm_FightAttacker->kind != AICHAR_NETPLAYER)
-        cm_SendMoveGoods(cm_FightAttacker->netId, -1, ai_OwnPlayer, total);
+        cm_SendMoveGoods(cm_FightAttacker->netId, -1, ai_TownSlot, total);
       else if (ai_PlayerId == cm_FightAttacker->id)
         io_PrintText(TXT_K_WEITERE_MELDUNGEN_KEIN_KOPFGELD);
       if (a->fight.attackerBld != -1 && cm_FightAttacker->kind != AICHAR_NETPLAYER) {
@@ -4075,7 +4075,7 @@ void cm_FightEndDialog(G28REC *a) {
                 (v < 0 ? 0 : v));
       txt_Format(tc, (intptr_t)"$Z%T$A", v);
       cm_SendMoveGoods(cm_FightAttacker->netId, cm_FightDefender->netId,
-                       ai_OwnPlayer, v);
+                       ai_TownSlot, v);
       if (p != 0 && obj != 0) {
         for (q = gm_Query(p->list, 1, 5); q != 0; q = gm_QueryNext()) {
           n = (int)(((double)(cm_EndRandom(0x14) + 0x50) * 0.01) * q->count);
@@ -4085,9 +4085,9 @@ void cm_FightEndDialog(G28REC *a) {
                   txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id]);
           strcat(tc, tmp);
           if (ai_Chars[ai_PlayerId].netId == cm_FightOwner)
-            cm_SendExSellObject(obj->objId, p->objId, q->id, n, ai_OwnPlayer,
+            cm_SendExSellObject(obj->objId, p->objId, q->id, n, ai_TownSlot,
                                 0);
-          v = (int)(gm_GoodsPrice(q->id, ai_OwnPlayer) * n + v);
+          v = (int)(gm_GoodsPrice(q->id, ai_TownSlot) * n + v);
         }
       }
       d2_SetForm(win, 1);

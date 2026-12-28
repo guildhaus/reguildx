@@ -316,8 +316,8 @@ void ai_BuildTownMap(LCMAPWIN *m) {
   int n;
 
   hm = d3_Scenes_afa5[0].hmap;
-  originX = ai_PlayerSlotsArr[ai_OwnPlayer].townX;
-  originY = ai_PlayerSlotsArr[ai_OwnPlayer].townY;
+  originX = ai_PlayerSlotsArr[ai_TownSlot].townX;
+  originY = ai_PlayerSlotsArr[ai_TownSlot].townY;
   for (j = 0; j < 0x100; j++) {
     m->marks[j].ctrl = -1;
     m->marks[j].bld = 0;
@@ -723,8 +723,8 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
   unsigned char kind;
 
   hm = d3_Scenes_afa5[0].hmap;
-  originX = ai_PlayerSlotsArr[ai_OwnPlayer].townX;
-  originY = ai_PlayerSlotsArr[ai_OwnPlayer].townY;
+  originX = ai_PlayerSlotsArr[ai_TownSlot].townX;
+  originY = ai_PlayerSlotsArr[ai_TownSlot].townY;
   d2_LastWindow = m->screen;
   d2_LastWindowPtr = &d2_WinsTbl[m->screen];
   win = d2_LastWindowPtr;
@@ -1456,7 +1456,7 @@ void ai_ShowSermonNews(AICHAR *ownerRec, AICHAR *helperRec, int bld) {
 /* 0x5a8ee0, the parting news of a character pair (162 B, a reasoned guess at the texts' meaning): for a kind
    6 / 7 second character the text 0x132f is formatted with the first character's id, the text 0x1330 + 3 * (the
    second character's sex != 0) + r, the second character's id, the text 0x1336 + r (each r = util_Random (3))
-   and the local player's slot ai_PlayerSlots[ai_OwnPlayer], and shown to the second character's netId
+   and the home town's slot ai_PlayerSlots[ai_TownSlot], and shown to the second character's netId
    (he_ShowNews 1, 0x5ec). Its only caller is ai_FindPartner (0x47ddf0) on the path that drops the partner. The
    port's: he_Notice, as the search runs on every machine */
 
@@ -1471,7 +1471,7 @@ void ai_ShowPartingNews(AICHAR *cRec, AICHAR *pRec) {
                util_Random(3) + (p->sex != 0 ? TXT_DYNASTY_PEACE_FEMALE
                                              : TXT_DYNASTY_PEACE_MALE),
                p->id, util_Random(3) + TXT_DYNASTY_PEACE_TEXT,
-               ai_PlayerSlotsArr[ai_OwnPlayer].name);
+               ai_PlayerSlotsArr[ai_TownSlot].name);
     he_Notice(p->netId, -1, ai_NewsText, 1, 0x5ec, 0);
   }
 }

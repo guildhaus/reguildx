@@ -812,7 +812,7 @@ void he_RunPlunder(AIJOB *e) {
     if (ai_PickPartnerRandomWalk(&ai_Chars[e->chr], PLUNDER_PARTNER_FLAGS, 4,
                                  p->plunderVictims, 0, 100.0f, &idx) != 0) {
       price = gv_ProtectionPrice(&ai_Chars[idx]);
-      worth = gm_ConvertMoney(gm_GetWorth(idx), ai_OwnPlayer);
+      worth = gm_ConvertMoney(gm_GetWorth(idx), ai_TownSlot);
       p->plunderVictims[p->plunderAt] = idx;
       if (worth > price && !(ai_Chars[idx].flags1cc & 1)) {
         if (AICHAR_IS_HUMAN(ai_Chars[idx].kind)) {
@@ -878,7 +878,7 @@ static void he_PlunderNews(int pid, char *text) { he_Notice(pid, -1, text, 1, 0x
 void he_PlunderTakePrice(int *a, AICHAR *c) {
   char text[0x400];
 
-  cm_SendMoveGoodsUnchecked(a[0], c->netId, ai_OwnPlayer, a[3]);
+  cm_SendMoveGoodsUnchecked(a[0], c->netId, ai_TownSlot, a[3]);
   cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 1, 0);
   txt_Format(text, TXT_MN_EVT_VERSICHERUNG, c->id, a[3]);
   he_PlunderNews(a[0], text);
@@ -1100,7 +1100,7 @@ void he_RunMasterWork(AIJOB *e) {
     master = gm_FindCharacterByMaster(bld);
     n = gm_FreeCapacity(store, p->masterworkGood, n);
     if (n != 0) {
-      cm_SendExSellObject(store->objId, -1, p->masterworkGood, n, ai_OwnPlayer,
+      cm_SendExSellObject(store->objId, -1, p->masterworkGood, n, ai_TownSlot,
                           0);
       if (bt->kind == gt_ZIGEUNERLAGER) {
         txt_Format(text, TXT_MN_ZUTATEN_SUCHEN_ZIGEUNER_EVENT_GEFUNDEN,
@@ -1284,9 +1284,9 @@ void he_RunDeathDue(AIJOB *e) {
     return;
   ch = gm_FindChar(e->netId);
   if (ch != 0) {
-    money = gm_CharCurrency(ch, ai_OwnPlayer);
+    money = gm_CharCurrency(ch, ai_TownSlot);
     if (money > d->deathDuePrice)
-      cm_SendMoveGoods(-1, ch->netId, ai_OwnPlayer, d->deathDuePrice);
+      cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, d->deathDuePrice);
     else {
       found = 0;
       for (i = 0; i < 5; i++) {
@@ -1578,7 +1578,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
       hi = 1 << ((unsigned char)bt->kind - 0x20);
     else
       lo = 1 << (unsigned char)bt->kind;
-    if (rec->owner == 0xffff || rec->owner == ai_PlayerChar->id)
+    if (rec->owner == 0xffff || rec->owner == ai_TownChar->id)
       continue;
     if (rec->object == 0)
       continue;
@@ -1971,7 +1971,7 @@ void he_AllocDueIsStart(AIJOB *ev) { ev->end = ev->start; }
    worker without a job whose owner's opinion beat a random draw; arg[0], here AIJOB.graveTheftWorker, is his netId):
    -2 / -1 free the event. Stage 0: a missing worker or one without a building ends it, and so does an owner's
    opinion of him above -26. Else one object of the building's store (the object 0x2a, else 0x116 in its object
-   list) is picked at random and sold away (cm_SendExSellObject (-1, the store, its good, 1, ai_OwnPlayer, 0)), the
+   list) is picked at random and sold away (cm_SendExSellObject (-1, the store, its good, 1, ai_TownSlot, 0)), the
    player of the event is told (the text 0x414b with 0x229, the building and the good's name 0x9a8 + 2 * good, their
    order by the language; the voice "_NACHRICHTEN_FRIEDHOF_06", the quick jump to the building's main object), and
    the event is freed. The news says that the worker broke the good at play ("Eine wertvolle Ware geht zu Bruch"):
@@ -2029,8 +2029,8 @@ void he_RunGraveyardTheft(AIJOB *ev) {
   obj = objs[util_Random(n)];
   if (obj == 0)
     goto done;
-  gm_GoodsPrice(obj->id, ai_OwnPlayer);
-  cm_SendExSellObject(-1, store->objId, obj->id, 1, ai_OwnPlayer, 0);
+  gm_GoodsPrice(obj->id, ai_TownSlot);
+  cm_SendExSellObject(-1, store->objId, obj->id, 1, ai_TownSlot, 0);
   switch (ls_GetLanguage()) {
   case 0:
   case 2:

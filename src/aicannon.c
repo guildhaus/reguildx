@@ -146,7 +146,7 @@ int ai_AimCannon(AICHAR *p, AIBLD *b, AIBLD *t) {
   n = gv_CannonCost(p, r, k, r2 + 1, &x, &cost);
   if (n == 0)
     return 0;
-  if ((int)(gm_SumListAmounts(p->inventory, ai_OwnPlayer) * 0.25f) < cost)
+  if ((int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.25f) < cost)
     return 0;
   ai_CannonShot.a.x = pa.x;
   ai_CannonShot.a.y = pa.y;

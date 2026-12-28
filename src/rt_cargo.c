@@ -81,10 +81,10 @@ void rt_UnloadAtPoint(AIOBJ *c, char pl) {
           price = 0;
           if ((short)b->owner != (short)o->id) {
             if (*t == 10)
-              price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 1.1f);
+              price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
             else
               price =
-                  (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * b->priceFactor);
+                  (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->priceFactor);
           }
           if (gm_CharCurrency(o, pl) >= price * n)
             cm_SendExSellObject(st->objId, ci.stall->objId, s[0], n, pl, price);
@@ -146,11 +146,11 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
         n = gm_FreeCapacity(ci.stall, s[0], n);
         if (b->owner != o->id) {
           if (t->kind == gt_MARKTPLATZ)
-            price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * 1.1f);
+            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * 1.1f);
           else if (t->kind == gt_KONTOR)
             price = (int)(gm_GoodsPrice(g->id, b->playerSlot) * 1.1f);
           else
-            price = (int)(gm_GoodsPrice(g->id, ai_OwnPlayer) * b->priceFactor);
+            price = (int)(gm_GoodsPrice(g->id, ai_TownSlot) * b->priceFactor);
         }
         if (n > 0) {
           if (gm_CharCurrency(o, pl) < n * price) {

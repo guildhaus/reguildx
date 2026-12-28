@@ -110,7 +110,7 @@ void hmt_ApplyRecord(AICHAR *p, int d, unsigned short k) {
   int i;
   unsigned char v;
 
-  cm_SendMoveGoods(-1, p->netId, ai_OwnPlayer, d);
+  cm_SendMoveGoods(-1, p->netId, ai_TownSlot, d);
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BARD_SONG, 0);
   e = hmt_GetRecord(k);
   if (e != 0) {
@@ -712,7 +712,7 @@ void hmt_FillCouncils(void) {
       money = (int)(gv_RankWorth[7] * ((util_RandomF() + 1.0f) * 0.5f));
       title = titles[i];
       p = cm_GetSlotValue(h);
-      cm_SendMoveGoods(p->netId, -1, ai_OwnPlayer, money);
+      cm_SendMoveGoods(p->netId, -1, ai_TownSlot, money);
       cm_BeginFieldBlock(p, p->netId);
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &rank);
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, prevOffice), &title);
@@ -799,7 +799,7 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   for (j = 0; j < 5; j++)
     c->skills[j] = (unsigned char)(util_Random(0x2a) + 210.0f);
   c->level = 9;
-  gm_AddObjekt(c->netId, ai_PlayerSlotsArr[ai_OwnPlayer].moneyGood,
+  gm_AddObjekt(c->netId, ai_PlayerSlotsArr[ai_TownSlot].moneyGood,
                HMT_START_MONEY);
   /* the port's: every human player is told (he_NoticeAll), where each machine told its own (the first of kind 6) by a
      message from every machine's spawn handler */

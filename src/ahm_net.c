@@ -158,7 +158,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   o->ahm->slots[0].v = m->value;
   if (place != 0)
     gm_AddObjekt(place->objId, m->proto.plr.id, 2);
-  gm_RefreshGoodsLists(ai_OwnPlayer);
+  gm_RefreshGoodsLists(ai_TownSlot);
   c->flags1cc |= AI_CHF2_ALCHEMIST;
   return c->id;
 }
@@ -237,7 +237,7 @@ int ahm_AddPlace(AHMORDER *m, AHMREC *rec, AIBLD *o) {
       r->slots[i].v = m->value.f;
       if (sp != 0)
         gm_AddObjekt(sp->objId, m->id, 2);
-      gm_RefreshGoodsLists(ai_OwnPlayer);
+      gm_RefreshGoodsLists(ai_TownSlot);
       return 1;
     }
     i++;

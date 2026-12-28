@@ -1113,7 +1113,7 @@ void ai_HookChapter5Step2(int arg) {
   r = gm_FindMarketObject(ob_SILBERRING);
   id = ai_Chars[ai_PlayerId].netId;
   cm_SendMoveGoodsUnchecked(id, -1, 0, 0x2bc0);
-  cm_SendExSellObject(r->objId, -1, ob_SILBERRING, 3, ai_OwnPlayer, 0);
+  cm_SendExSellObject(r->objId, -1, ob_SILBERRING, 3, ai_TownSlot, 0);
 }
 /* 0x577290, the query callback of the run record FTInitChapter5Step2: once its goal is done (goalDone > 0) it
    allows only the event 0x29 on the market object 0x155 (and sets goalDone back to 1), refusing everything else;

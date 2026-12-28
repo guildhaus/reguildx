@@ -1558,15 +1558,15 @@ pub const World = struct {
             .player_records = &c.gm_PlayerRecsArr,
             .title_groups = &c.gm_TitleGroups,
             .building_jobs = &c.gm_BuildingJobs,
-            // the money good of the home town's player slot, as the interface pays with ai_OwnPlayer: the city file
+            // the money good of the home town's slot, as the interface pays with ai_TownSlot: the city file
             // and the saves give both, the same on every machine (netsum.c's table g holds them)
-            .currency = if (c.ai_OwnPlayer < c.GM_PLAYER_SLOTS) c.ai_PlayerSlotsArr[c.ai_OwnPlayer].moneyGood else 0,
-            .currency_rate = if (c.ai_OwnPlayer < c.GM_PLAYER_SLOTS)
-                currencyRate(c.ai_PlayerSlotsArr[c.ai_OwnPlayer].moneyGood)
+            .currency = if (c.ai_TownSlot < c.GM_PLAYER_SLOTS) c.ai_PlayerSlotsArr[c.ai_TownSlot].moneyGood else 0,
+            .currency_rate = if (c.ai_TownSlot < c.GM_PLAYER_SLOTS)
+                currencyRate(c.ai_PlayerSlotsArr[c.ai_TownSlot].moneyGood)
             else
                 0,
             .object_counters = .{ .next_id = &c.ai_NextObjectId, .in_use = &c.f3gm_ObjectCount },
-            .town_char = if (@as(?*c.AICHAR, c.ai_PlayerChar)) |t| CharId.of(t.id) else null,
+            .town_char = if (@as(?*c.AICHAR, c.ai_TownChar)) |t| CharId.of(t.id) else null,
             .events = &c.he_Evts,
             .clock = &c.ai_Time_rec,
             .assign_building = gameAssignBuilding,
@@ -1718,7 +1718,7 @@ pub const World = struct {
         l.text_len = text.bytes.len;
     }
 
-    /// The town's character "STADT" (ai.h ai_PlayerChar): no player, the owner of the town's buildings, the same on
+    /// The town's character "STADT" (ai.h ai_TownChar): no player, the owner of the town's buildings, the same on
     /// every machine.
     pub fn town(w: World) ?CharId {
         return w.town_char;

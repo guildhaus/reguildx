@@ -1399,7 +1399,7 @@ int amt_InitApplicant(AICHAR *c, int k) {
     return 0;
   x = util_Random(r.i3 - r.i2 + 1);
   a = x + r.i2;
-  cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer, a);
+  cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot, a);
   x = util_Random(r.i5 - r.i4 + 1);
   b = x + r.i4;
   cm_BeginFieldBlock(c, c->netId);
@@ -1916,7 +1916,7 @@ void amt_ElectDeputies(void) {
   it = gm_BuildQuery(1, 5, gt_DIEBESGILDE);
   while (it != 0 && n < 16) {
     id = it->owner;
-    if (id != 0xffff && id != ai_PlayerChar->id && (it->flags5a & 1) == 0) {
+    if (id != 0xffff && id != ai_TownChar->id && (it->flags5a & 1) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->jobId;
@@ -1936,7 +1936,7 @@ void amt_ElectDeputies(void) {
   it = gm_BuildQuery(1, 5, gt_RAEUBERLAGER);
   while (it != 0 && n < 16) {
     id = it->owner;
-    if (id != 0xffff && id != ai_PlayerChar->id && (it->flags5a & 1) == 0) {
+    if (id != 0xffff && id != ai_TownChar->id && (it->flags5a & 1) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->jobId;
@@ -2218,11 +2218,11 @@ void amt_CalcZuenfte(unsigned int kind) {
       strupr(gb + 2);
       sprintf(name, "%sgebaeude/*%s.ogr", ai_aDataPathname, gb);
       m.type = HE_GEBAEUDE_BAUEN;
-      m.to = ai_PlayerChar->netId;
+      m.to = ai_TownChar->netId;
       m.fromId = -1;
       m.time = ai_Time_rec;
       m.flags = 2;
-      m.build.owner = ai_PlayerChar->netId;
+      m.build.owner = ai_TownChar->netId;
       m.build.kind = bld;
       m.build.cost = 0;
       m.build.pos.x = pos.x;
@@ -2554,19 +2554,19 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
                 f = (util_RandomF() + 1.0f) * f * 0.4f + 1.2f;
               else
                 f = 1.0 - ((util_RandomF() + 1.0f) * f * 0.3f + 0.2);
-              p = gm_FindGoods(ai_OwnPlayer, id);
+              p = gm_FindGoods(ai_TownSlot, id);
               if (p != 0) {
                 rec = *p;
                 rec.mean = rec.demand * f;
-                rec.price = gm_GoodsValue(ai_OwnPlayer, id);
-                cm_SendGoodsDelta(&rec, ai_OwnPlayer);
+                rec.price = gm_GoodsValue(ai_TownSlot, id);
+                cm_SendGoodsDelta(&rec, ai_TownSlot);
                 m->good1 = id;
-                p = gm_FindGoods(ai_OwnPlayer, id2);
+                p = gm_FindGoods(ai_TownSlot, id2);
                 if (p != 0) {
                   rec = *p;
                   rec.mean = rec.demand * f;
-                  rec.price = gm_GoodsValue(ai_OwnPlayer, id2);
-                  cm_SendGoodsDelta(&rec, ai_OwnPlayer);
+                  rec.price = gm_GoodsValue(ai_TownSlot, id2);
+                  cm_SendGoodsDelta(&rec, ai_TownSlot);
                   m->good2 = id2;
                 }
                 cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_PRICE, 0);
@@ -2620,7 +2620,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
         f = gm_GetSkill(c, 4);
         f = (util_RandomF() + 1.0f) * f * 15.0f;
         loss = (int)((f + 5.0) * 2.55f);
-        cm_SendMoveGoodsUnchecked(-1, c->netId, ai_OwnPlayer, m->b);
+        cm_SendMoveGoodsUnchecked(-1, c->netId, ai_TownSlot, m->b);
         i = 0;
         cnt = 0;
         do {
@@ -2637,7 +2637,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
           for (i = 0; i < 768; i++) {
             if (ai_Chars[i].id != 0xffff && ai_Chars[i].bld == o &&
                 o->owner != i)
-              cm_SendMoveGoodsUnchecked(ai_Chars[i].netId, -1, ai_OwnPlayer,
+              cm_SendMoveGoodsUnchecked(ai_Chars[i].netId, -1, ai_TownSlot,
                                         loss);
           }
         }

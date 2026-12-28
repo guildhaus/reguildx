@@ -460,7 +460,7 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
       cm_SendFieldDeltas();
     }
     if (entry->minutes == 0)
-      cm_SendExSellObject(-1, ch->netId, use->obj->id, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(-1, ch->netId, use->obj->id, 1, ai_TownSlot, 0);
     if (entry->law != -1) {
       if (ch->bld2 != 0)
         gv_Accuse(entry->law, 1, ch->netId, -1, ch->bld2->id);
@@ -1632,7 +1632,7 @@ int ai_UseGoodSpoilStock(AICHAR *ch, G8USE *use) {
         n = (int)((util_RandomF() * 0.2f + 0.1f) * item->count) < 1
                 ? 1
                 : (int)((util_RandomF() * 0.2f + 0.1f) * item->count);
-        cm_SendExSellObject(-1, store->objId, item->id, n, ai_OwnPlayer, 0);
+        cm_SendExSellObject(-1, store->objId, item->id, n, ai_TownSlot, 0);
       }
     }
   }

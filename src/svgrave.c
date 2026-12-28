@@ -975,7 +975,7 @@ int ai_GraveMoveConfirm(AIBLD *rec, int from, unsigned char entry, int to) {
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
         if (cost == 0 ||
-            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer)) {
+            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_TownSlot)) {
           h = gv_OrderMoveGrave(&ai_Chars[ai_PlayerId], to, rec, from, entry,
                                 cost);
           while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
@@ -1139,7 +1139,7 @@ int ai_GraveRentConfirm(AIBLD *rec, int size) {
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == yes) {
         if (cost == 0 ||
-            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_OwnPlayer)) {
+            sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost, ai_TownSlot)) {
           h = gv_OrderReserveGrave(&ai_Chars[ai_PlayerId], rec, size, 10, cost);
           while (h != -1 && cm_GetSlotState(h) == CM_SLOT_PENDING)
             sv_RunFrame(0, 0x20007);
@@ -1898,7 +1898,7 @@ void ai_SeanceGhost(AIBLD *rec, GVSEANCE *ev) {
   } else if (mode == 1) {
     r = util_Random(0x200);
     n = (r + 0x200) << 5;
-    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, n);
+    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_TownSlot, n);
     io_PrintText(TXT_MN_SEANCE_SEANCE_1_RES + 1, TXT_MN_SEANCE_UEBERSCHRIFT, n);
     snd_QueueVoice(voice, 0, "GEIST_KOMMT", util_Random(8), 0xfa);
   } else {
@@ -1939,7 +1939,7 @@ void ai_SeanceSacrifice(AIBLD *rec, GVSEANCE *ev) {
   } else {
     amount =
         min(max((int)(gm_GetWorth(ai_PlayerId) * 0.25f), 0x27100), 0xc3500);
-    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, amount);
+    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_TownSlot, amount);
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_PAKT_FRIST;
     msg.to = ai_Chars[ai_PlayerId].netId;
@@ -2035,7 +2035,7 @@ void ai_SeanceGift(AIBLD *rec, GVSEANCE *ev) {
   d2_ClickId = -1;
   d2_SetForm(win, 1);
   if (mode == 0) {
-    cm_SendExSellObject(ai_Chars[ai_PlayerId].netId, -1, item, 1, ai_OwnPlayer,
+    cm_SendExSellObject(ai_Chars[ai_PlayerId].netId, -1, item, 1, ai_TownSlot,
                         0);
     he_SetLifeByAge(&ai_Chars[ai_PlayerId], 2);
     io_PrintText(TXT_MN_SEANCE_SEANCE_3_RES, TXT_MN_SEANCE_UEBERSCHRIFT,
@@ -2044,7 +2044,7 @@ void ai_SeanceGift(AIBLD *rec, GVSEANCE *ev) {
   } else if (mode == 1) {
     r = util_Random(0x400);
     n = (r + 1000) << 5;
-    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_OwnPlayer, n);
+    cm_SendMoveGoods(ai_Chars[ai_PlayerId].netId, -1, ai_TownSlot, n);
     io_PrintText(TXT_MN_SEANCE_SEANCE_3_RES + 1, TXT_MN_SEANCE_UEBERSCHRIFT, n);
     snd_PlayVoice(voice, 0, "GEIST_KOMMT", util_Random(8));
   } else {

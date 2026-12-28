@@ -244,13 +244,13 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
   }
   switch (cmd) {
   case 'exec':
-    amt = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_OwnPlayer) +
-                gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_OwnPlayer));
+    amt = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_TownSlot) +
+                gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_TownSlot));
     total = 0;
     txt_Format(big, TXT_MN_STAMMTISCH_MB_MBER_EXEC, inn, amt);
     for (j = 0; j < n; j++) {
       pm = mem[j];
-      cm_SendMoveGoodsUnchecked(boss->netId, pm->netId, ai_OwnPlayer, amt);
+      cm_SendMoveGoodsUnchecked(boss->netId, pm->netId, ai_TownSlot, amt);
       total += amt;
       if (AICHAR_IS_HUMAN(pm->kind))
         he_NoticeQuickjump(pm->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
@@ -380,7 +380,7 @@ void he_RunStammtisch(AIJOB *e) {
     return;
   }
   if (bld->owner != 0xffff && (boss = &ai_Chars[bld->owner]) != 0 &&
-      boss != ai_PlayerChar && boss->health != 0 && boss->kind != AICHAR_DEAD) {
+      boss != ai_TownChar && boss->health != 0 && boss->kind != AICHAR_DEAD) {
     if (m->innState == 1) {
       he_StammtischCommand('new ', bld, table, -1);
       m->innState--;
@@ -545,7 +545,7 @@ void he_RunChurchService(AIJOB *e) {
           txt_Format(buf, TXT_MN_GOTTESDIENST_ABRECHNUNG, out.count, out.sum);
           he_Notice(ai_Chars[bld->owner].netId, -1, buf, 0, 0x5ff, "");
         }
-        cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_OwnPlayer, out.sum);
+        cm_SendMoveGoods(ai_Chars[bld->owner].netId, -1, ai_TownSlot, out.sum);
         cm_BeginFieldBlock(bld, bld->id);
         cm_AddFieldDelta(4, 1, 0x69, &out.sum);
         cm_SendFieldDeltas();
@@ -1772,10 +1772,10 @@ void he_RunPatrol(AIJOB *e) {
       return;
     }
     if (paid != 0) {
-      pay = gm_PlayerFactor(sum, ai_OwnPlayer);
+      pay = gm_PlayerFactor(sum, ai_TownSlot);
       txt_Format(text, TXT_MN_STADTWACHE_STREIFE_ENDE, pay);
       he_NoticeQuickjump(ai_Chars[e->chr].netId, -1, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
-      cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_OwnPlayer, pay);
+      cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_TownSlot, pay);
     }
     he_PostPatrol(e, HE_STAGE_ENDED, 2, drop, 0, 0, 0);
     sprintf(line, "GOTO_START: %i", b->id);
@@ -2750,7 +2750,7 @@ void he_RunTownFestival(AIJOB *ev) {
     he_FreeEvent(ev);
     return;
   }
-  txt_Format(news, TXT_H2_FEST, ai_PlayerSlotsArr[ai_OwnPlayer].townName,
+  txt_Format(news, TXT_H2_FEST, ai_PlayerSlotsArr[ai_TownSlot].townName,
              util_Random(3) + TXT_H2_FEST_REPLACE);
   kinds.s.lo =
       (1 << 22) |
@@ -2768,7 +2768,7 @@ void he_RunTownFestival(AIJOB *ev) {
         he_Notice(c->netId, -1, news, 0x20, 0x601, (char *)0);
       if (bld != 0) {
         amount = (int)(gm_GetWorth(c->id) * 0.01f) * (util_Random(4) + 2);
-        cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer, amount);
+        cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot, amount);
         if (AICHAR_IS_HUMAN(c->kind)) {
           txt_Format(line, TXT_H2_FEST + 1, bld, amount);
           he_Notice(c->netId, -1, line, 0, 0x5ff, (char *)0);
@@ -2825,7 +2825,7 @@ void he_RunDonation(AIJOB *e) {
     e->end = ai_Time_rec;
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoods(c->netId, c->netId, ai_OwnPlayer, (int)(gm_GetWorth(e->chr) * HE_DONATION_SHARE));
+    cm_SendMoveGoods(c->netId, c->netId, ai_TownSlot, (int)(gm_GetWorth(e->chr) * HE_DONATION_SHARE));
     gm_ChangeRelationToJobs(e->chr, HE_DONATION_YES_RELATION);
     break;
   case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
@@ -2873,7 +2873,7 @@ void he_RunInvestmentOffer(AIJOB *e) {
     he_AskQuestion(e, HE_INVESTMENT_ASK_HOURS);
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoodsUnchecked(c->netId, c->netId, ai_OwnPlayer, e->examPayFee);
+    cm_SendMoveGoodsUnchecked(c->netId, c->netId, ai_TownSlot, e->examPayFee);
     memset(&m, 0, sizeof(m));
     m.type = HE_EVT_BETEILIGUNG;
     m.fromId = -1;
@@ -2918,12 +2918,12 @@ void he_RunInvestmentReturn(AIJOB *e) {
   if (r < ai_Chars[e->chr].skills[0] * 0.5 + 64.0) {
     txt_Format(text, TXT_H2_BETEILIGUNG + 1, p->paymentAmount * 2);
     he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff, (char *)0);
-    cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_OwnPlayer,
+    cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_TownSlot,
                      p->paymentAmount * 2);
   } else {
     txt_Format(text, TXT_H2_BETEILIGUNG + 2, (int)(p->paymentAmount * 0.5f));
     he_Notice(ai_Chars[e->chr].netId, ai_Chars[e->chr].netId, text, 0, 0x5ff, (char *)0);
-    cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_OwnPlayer,
+    cm_SendMoveGoods(ai_Chars[e->chr].netId, -1, ai_TownSlot,
                      (int)(p->paymentAmount * 0.5f));
   }
   he_FreeEvent(e);
@@ -2980,10 +2980,10 @@ void he_RunMercenaryPlunder(AIJOB *e) {
         if (amount < 1)
           amount = 1;
         sprintf(log, "cm_RequestSellObjekt(%i, %i, %i, %i, %i, %i)", -1,
-                store->objId, good->id, amount, ai_OwnPlayer, 0);
-        cm_SendExSellObject(-1, store->objId, good->id, amount, ai_OwnPlayer,
+                store->objId, good->id, amount, ai_TownSlot, 0);
+        cm_SendExSellObject(-1, store->objId, good->id, amount, ai_TownSlot,
                             0);
-        total = (int)(gm_GoodsPrice(good->id, ai_OwnPlayer) * amount + total);
+        total = (int)(gm_GoodsPrice(good->id, ai_TownSlot) * amount + total);
       }
     }
   }
@@ -3093,7 +3093,7 @@ void he_RunFinePayment(AIJOB *e) {
     if (st >= 0) {
       if (st != 0)
         return;
-      cm_SendMoveGoods(-1, ai_Chars[e->chr].netId, ai_OwnPlayer,
+      cm_SendMoveGoods(-1, ai_Chars[e->chr].netId, ai_TownSlot,
                        e->punishAmount);
       e->punishDays = e->punishDays - 1;
       if (e->punishDays != 0) {
@@ -3859,7 +3859,7 @@ void he_RunGang(AIJOB *e) {
     if (b != 0) {
       lvl = (int)(member->skills[2] * (1.0f / 42.0f) + 1.0f);
       loot = (util_Random((lvl + 1) * lvl) + lvl * 2) * 2;
-      v = gm_PlayerFactor(loot, ai_OwnPlayer);
+      v = gm_PlayerFactor(loot, ai_TownSlot);
       if (g->gangMembers != 0) {
         victim = 0;
         tries = 0x20;
@@ -3884,7 +3884,7 @@ void he_RunGang(AIJOB *e) {
               he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, (char *)0);
             }
           } else {
-            cm_SendMoveGoodsUnchecked(-1, victim->netId, ai_OwnPlayer, v);
+            cm_SendMoveGoodsUnchecked(-1, victim->netId, ai_TownSlot, v);
             if (AICHAR_IS_HUMAN(victim->kind)) {
               txt_Format(text, TXT_MN_DIEBESGILDE_TDIEBSTAHL_EVENT_OPFER, v);
               he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, "_NACHRICHTEN_HS_19");
@@ -3930,9 +3930,9 @@ void he_RunGang(AIJOB *e) {
           he_ErrandMoveOut(e, c);
         }
       }
-      sum = gm_PlayerFactor(sum, ai_OwnPlayer);
+      sum = gm_PlayerFactor(sum, ai_TownSlot);
       amt = (int)((gm_BuildingSkill(s, 1, 1) * 0.01f + 1.0f) * sum);
-      cm_SendMoveGoodsUnchecked(leader->netId, -1, ai_OwnPlayer, amt);
+      cm_SendMoveGoodsUnchecked(leader->netId, -1, ai_TownSlot, amt);
       cm_SendRoundIncome(s, amt); /* the port's: on every machine (cm.c) */
       if (leader == ai_HomePlayer(leader)) {
         fin = gm_PlayerRecord(leader);
@@ -4751,7 +4751,7 @@ static void he_TitleCeremonyWindow(AIJOB *e) {
     else if (t->titleTitle != 2)
       io_PrintText(
           TXT_VERLEIHUNG_TITEL_ERHALTEN,
-          ai_PlayerSlotsArr[ai_OwnPlayer].townName, &e->start, c->id,
+          ai_PlayerSlotsArr[ai_TownSlot].townName, &e->start, c->id,
           (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH : t->titleTitle + TXT_TITEL_WEIBLICH));
     else {
       if (c->sex != 0)
@@ -4759,7 +4759,7 @@ static void he_TitleCeremonyWindow(AIJOB *e) {
       else
         text = TXT_TITEL_MAENNLICH + 2;
       io_PrintText(TXT_VERLEIHUNG_TITEL_ERHALTEN + 1,
-                   ai_PlayerSlotsArr[ai_OwnPlayer].townName, &e->start, c->id,
+                   ai_PlayerSlotsArr[ai_TownSlot].townName, &e->start, c->id,
                    text);
     }
     if (t->titleTitle == 2) {
@@ -4937,11 +4937,11 @@ int he_FindGuestInn(AICHAR *rec, HEINN *tab, int *out) {
 #define HE_INN_SALE(r, drink, good, price)                                     \
   {                                                                            \
     cm_BeginGroup("SIM_WIRTSHAUS");                                            \
-    cm_SendExSellObject(-1, (r).drink->ownerId, good, 1, ai_OwnPlayer, 0);     \
-    cm_SendMoveGoodsUnchecked(-1, ai_Chars[i].netId, ai_OwnPlayer,             \
+    cm_SendExSellObject(-1, (r).drink->ownerId, good, 1, ai_TownSlot, 0);     \
+    cm_SendMoveGoodsUnchecked(-1, ai_Chars[i].netId, ai_TownSlot,             \
                               (int)((float)price * 0.65f));                    \
     cm_SendMoveGoodsUnchecked(ai_Chars[(r).inn->owner].netId, -1,              \
-                              ai_OwnPlayer, price);                            \
+                              ai_TownSlot, price);                            \
     cm_BeginFieldBlock((r).inn, (r).inn->id);                                  \
     cm_AddFieldValues(4, 1, (char *)&(r).inn->takings - cm_FieldObject,    \
                       &price);                                                 \
@@ -4990,8 +4990,8 @@ void he_RunInnSim(AIJOB *e) {
   for (i = first; i < end; i++) {
     if (he_FindGuestInn(&ai_Chars[i], inns, &idx) == 0)
       continue;
-    price1 = (int)(gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_OwnPlayer) * 1.5);
-    price2 = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_OwnPlayer) * 1.5);
+    price1 = (int)(gm_GoodsPrice(ob_KOERNERMAHZEIT, ai_TownSlot) * 1.5);
+    price2 = (int)(gm_GoodsPrice(ob_DUENNBIER, ai_TownSlot) * 1.5);
     guests = util_RandomInt(4) + 3;
     wealth = gm_GetGoodsValue(&ai_Chars[i]);
     lim = price1 > price2 ? price1 : price2;
@@ -5317,7 +5317,7 @@ void he_RunPopulation(AIJOB *e) {
     }
     if (found != 0)
       cm_SendBoss(c->netId, b->id);
-    cm_SendMoveGoodsUnchecked(c->netId, -1, ai_OwnPlayer,
+    cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot,
                               (util_Random(0x32) + 0x33) << 5);
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &zero);
@@ -6565,7 +6565,7 @@ void he_RunRanking(AIJOB *e) {
       strncpy(head.titles[i], tmp, sizeof(head.titles[i]));
       head.titles[i][0x17] = 0;
     }
-    strcpy(head.player, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
+    strcpy(head.player, ai_PlayerSlotsArr[ai_TownSlot].townName);
     strcpy(head.worthTitle, "Verm\xf6gen");
     strcpy(head.pointsTitle, "Gewinnpunkte");
     head.count = (unsigned char)cnt;
@@ -6576,7 +6576,7 @@ void he_RunRanking(AIJOB *e) {
       line.size = 0xb9;
       c = &ai_Chars[recs[i].id];
       line.netId = c->netId;
-      line.worth = gm_ConvertMoney(recs[i].worth, ai_OwnPlayer);
+      line.worth = gm_ConvertMoney(recs[i].worth, ai_TownSlot);
       line.points = recs[i].points;
       line.count = (unsigned char)cnt;
       if (AICHAR_IS_HUMAN(c->kind))
@@ -6999,9 +6999,9 @@ void he_RunSixGroupEvent(AIJOB *ev) {
 
   if (ev->stage == 0xc) {
     if (ev->grpMode == 0)
-      txt_Format(text, TXT_H2_AUFRUHR, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
+      txt_Format(text, TXT_H2_AUFRUHR, ai_PlayerSlotsArr[ai_TownSlot].townName);
     else
-      txt_Format(text, TXT_H2_AUFSTAND, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
+      txt_Format(text, TXT_H2_AUFSTAND, ai_PlayerSlotsArr[ai_TownSlot].townName);
     for (i = 0; i < 768; i++) {
       if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
         he_Notice(ai_Chars[i].netId, -1, text, 0x20, 0x600, "");
@@ -7066,7 +7066,7 @@ static void he_ExamQuestionWindow(AIJOB *e) {
   d2_CentreViewWindows(e->slot->win);
   d2_SetForm(e->slot->win, 0);
   io_PrintText((intptr_t)"$C");
-  io_PrintText(TXT_H2_BELAGERUNG_START, ai_PlayerSlotsArr[ai_OwnPlayer].townName, e->chr);
+  io_PrintText(TXT_H2_BELAGERUNG_START, ai_PlayerSlotsArr[ai_TownSlot].townName, e->chr);
 }
 /* 0x552090, the run handler of the master exam question 0x7e (its alloc handler he_AllocDueInTwo): the stages -1 / -2
    free it (and its slot); stage 0 opens the slot "Berufe\Messagebox_Meisterpruefung" (none: the event is freed),
@@ -7145,7 +7145,7 @@ void he_RunExamOffer(AIJOB *e) {
       gm_AddHealth(
           c->id, -(int)((int)gm_CharacterHealth(c) * ((1.0f - skill) * 0.5f)));
       pay = (int)(worth * skill * 0.06f);
-      cm_SendMoveGoodsUnchecked(e->examOfferChr, -1, ai_OwnPlayer, pay);
+      cm_SendMoveGoodsUnchecked(e->examOfferChr, -1, ai_TownSlot, pay);
       txt_Format(text, TXT_H2_BELAGERUNG_START + 1, pay);
       he_Notice(e->examOfferChr, -1, text, 0x20, 0x5fd, "");
     } else {

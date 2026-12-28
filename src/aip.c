@@ -1585,7 +1585,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
                           (float)util_Random(0x20) + 25.0f, &id) == 0)
     return 0;
   o = &ai_Chars[id];
-  money = (int)(gm_SumListAmounts(p->inventory, ai_OwnPlayer) * 0.25f);
+  money = (int)(gm_SumListAmounts(p->inventory, ai_TownSlot) * 0.25f);
   gm_GetWorth(p->id);
   for (k = bestv - 1; k > 0; k--) {
     if (money > (k > 1 ? k : 1) * 32000)
@@ -1609,7 +1609,7 @@ int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
 
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_CURSE_USED, 0);
-  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_OwnPlayer, -m->arg2);
+  cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, -m->arg2);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
   msg.time = ai_Time_rec;

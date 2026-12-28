@@ -302,7 +302,7 @@ int ai_GroupPrices(G7MKT *m) {
   m->lo = 0;
   sum = 0.0f;
   for (k = 0; k < m->n; k++) {
-    m->price[k] = (int)gm_GoodsPrice(m->items[k], ai_OwnPlayer);
+    m->price[k] = (int)gm_GoodsPrice(m->items[k], ai_TownSlot);
     m->base[k] = (int)gm_ItemPrice(m->items[k], 100);
     r = (float)m->price[k] / (float)m->base[k];
     m->ratio[k] = r;

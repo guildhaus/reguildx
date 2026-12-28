@@ -42,7 +42,7 @@ int ai_MsgRewardPct1to3(G14MSG *m) {
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf,
               strlen(buf) > 0x100 ? 0x100 < strlen(buf) : 0, 0x603, 0);
   return 0;
@@ -63,7 +63,7 @@ int ai_MsgRewardPct2to4(G14MSG *m) {
   k = util_Random(3) + 2.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -111,7 +111,7 @@ found:
   v = (int)(gm_GetWorth(p->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id, c->id,
              r[i].kind + TXT_AEMTER_MAENNLICH, v);
-  cm_SendMoveGoodsUnchecked(m->id, p->netId, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, p->netId, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -131,7 +131,7 @@ int ai_MsgPayPct1to3(G14MSG *m) {
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -151,7 +151,7 @@ int ai_MsgPayPct1to4(G14MSG *m) {
   k = util_Random(4) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -170,7 +170,7 @@ int ai_MsgRewardPct2to5(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, util_Random(6) + 3,
              v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -188,7 +188,7 @@ int ai_MsgRewardPct1to3Type68(G14MSG *m) {
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -215,7 +215,7 @@ int ai_MsgPayForBuilding(G14MSG *m) {
   k = util_Random(5) + 2.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -233,7 +233,7 @@ int ai_MsgPayPct2to4(G14MSG *m) {
   k = util_Random(3) + 2.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -251,7 +251,7 @@ int ai_MsgPayPct125(G14MSG *m) {
   k = util_Random(2) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.0125);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -269,7 +269,7 @@ int ai_MsgPayPctOver120(G14MSG *m) {
   k = util_Random(3) + 2.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.008333333333333333);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -295,7 +295,7 @@ int ai_MsgPayPct1to3Type0c(G14MSG *m) {
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -319,7 +319,7 @@ int ai_MsgPayPct2to4Type0d(G14MSG *m) {
   k = util_Random(3) + 2.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -341,7 +341,7 @@ int ai_MsgPayPct1to2Type0e(G14MSG *m) {
   if (v > gm_GetWorth(c->id))
     return 0;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -363,7 +363,7 @@ int ai_MsgPayPct1to4Type0f(G14MSG *m) {
   k = util_Random(4) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -385,7 +385,7 @@ int ai_MsgPayPct1to4OfficeType10(G14MSG *m) {
   k = util_Random(4) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -415,7 +415,7 @@ int ai_MsgPayPct1to3BuildingType11(G14MSG *m) {
   k = util_Random(3) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, r, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -435,7 +435,7 @@ int ai_MsgPayPct1to2Type1213(G14MSG *m) {
   k = util_Random(2) + 1.0;
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -457,7 +457,7 @@ int ai_MsgPayPct1to3Count2to16Type14(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
              util_Random(0xf) + 2, v);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
 }
@@ -568,7 +568,7 @@ int ai_MsgBuildingOwnerRelationsType18(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   return 0;
 }
 /* 0x4b7d80, message 0x19, for a character c with secondOffice 0x1e..0x21: every character (not kind 6 / 7) of
@@ -593,7 +593,7 @@ int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
     }
     k = util_Random(4) + 1.0;
     v = (int)(gm_GetWorth(c->id) * k * 0.01);
-    cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+    cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
     if (c->secondOffice == 0x1e)
       s = 0;
     else if (c->secondOffice == 0x1f)
@@ -840,7 +840,7 @@ int ai_MsgLoseMoney2to4Type20(G14MSG *m) {
   gm_SendMoneyDelta(c->netId, -s);
   return 0;
 }
-/* 0x4b8950, message 0x21: c gains 3..5 money (0x50cc50; the text gets 0x5085f0(1, ai_OwnPlayer) and the amount) */
+/* 0x4b8950, message 0x21: c gains 3..5 money (0x50cc50; the text gets 0x5085f0(1, ai_TownSlot) and the amount) */
 
 int ai_MsgGainMoney3to5Type21(G14MSG *m) {
   AICHAR *c;
@@ -852,7 +852,7 @@ int ai_MsgGainMoney3to5Type21(G14MSG *m) {
     return 1;
   s = util_Random(3) + 3;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS,
-             gm_PlayerFactor(1, ai_OwnPlayer), s);
+             gm_PlayerFactor(1, ai_TownSlot), s);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   gm_SendMoneyDelta(c->netId, s);
   return 0;
@@ -1059,7 +1059,7 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
     return 0x400;
   k = (util_Random(2) + 1.0f) * 0.01f;
   v = (int)(gm_GetWorth(c->id) * k);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   n = util_Random(n);
   j = js[n];
   o = os[n];
@@ -1561,7 +1561,7 @@ int ai_MsgBuildingGetsItemType31(G14MSG *m) {
     p = a[util_Random(k)];
   if (b == 0 || p == 0)
     return 0x400;
-  cm_SendExSellObject(b->id, -1, util_Random(2) + 0x134, 1, ai_OwnPlayer, 0);
+  cm_SendExSellObject(b->id, -1, util_Random(2) + 0x134, 1, ai_TownSlot, 0);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, p->id);
   he_NoticeQuickjump(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, b->id, -1, 0, 0);
   return 0;
@@ -1597,7 +1597,7 @@ int ai_SellBuildingGoodsShare(AICHAR *c, int *id, float f) {
             v = (int)(v * f);
             if (v < 1)
               v = 1;
-            cm_SendExSellObject(-1, o->objId, e->id, v, ai_OwnPlayer, 0);
+            cm_SendExSellObject(-1, o->objId, e->id, v, ai_TownSlot, 0);
           }
         }
         return 1;
@@ -1700,7 +1700,7 @@ int ai_MsgLoseGood(G14MSG *m) {
   if (n == 0)
     return 0x400;
   e = a[util_Random(n)];
-  cm_SendExSellObject(-1, c->netId, e->id, 1, ai_OwnPlayer, 0);
+  cm_SendExSellObject(-1, c->netId, e->id, 1, ai_TownSlot, 0);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, e->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
   return 0;
@@ -1722,7 +1722,7 @@ int ai_MsgRewardPct1to3Skill82Type39(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-  cm_SendMoveGoodsUnchecked(m->id, -1, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(m->id, -1, ai_TownSlot, v);
   return 0;
 }
 /* 0x4baf30, message: c gains 8..24 of one of the skills 0x80..0x84 (up to 0xfc) through 0x4c6020 */
@@ -1782,7 +1782,7 @@ int ai_MsgPayPct1to4Type3c(G14MSG *m) {
   v = (int)(gm_GetWorth(c->id) * k * 0.01);
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   return 0;
 }
 /* 0x4bb250, message type 0x3d for an ailing character c (its ailment counters v02c not 0, as type 0x3c): the
@@ -1815,7 +1815,7 @@ int ai_MsgPayMinorDisease(G14MSG *m) {
   int v;
   char buf[0x400];
 
-  v = gm_PlayerFactor(util_Random(5) + 1, ai_OwnPlayer);
+  v = gm_PlayerFactor(util_Random(5) + 1, ai_TownSlot);
   c = gm_FindChar(m->id);
   if (c == 0)
     return 1;
@@ -1825,7 +1825,7 @@ int ai_MsgPayMinorDisease(G14MSG *m) {
     return 0x400;
   txt_Format(buf, m->type + TXT_ZF_PERS_GELDPLUS_STEUERPLUS, v);
   he_Notice(c->netId, c->netId, buf, strlen(buf) > 0x100, 0x603, 0);
-  cm_SendMoveGoodsUnchecked(-1, m->id, ai_OwnPlayer, v);
+  cm_SendMoveGoodsUnchecked(-1, m->id, ai_TownSlot, v);
   return 0;
 }
 /* 0x4bb430, message 0x3f: c (not holding item 0x290) catches one of the upper diseases 5..8; 0x400 when none is

@@ -108,7 +108,7 @@ int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
                       void *v);      /* 0x4c3d00 */
 int cm_SendFieldDeltas(void);        /* 0x4c49a0 */
 extern struct AIBLD *ai_lpBuildings;        /* 0x889f74, 256 records of 0xa9 bytes */
-extern struct AICHAR *ai_PlayerChar; /* 0x6f1bf8, the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
+extern struct AICHAR *ai_TownChar; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 extern const struct D3VECTOR4 d3_Origin; /* 0x5ebba4, (0, 0, 0), d3_vec.c */
 extern const struct D3VECTOR d3_ZeroRot; /* 0x5ebbb4, (0, 0, 0), d3_vec.c */
 
@@ -180,7 +180,7 @@ float gv_SalvoCharge(int a, int b, int c);              /* 0x4eef50 */
 struct G9KIND;
 void gv_CannonKind(int n, struct G9KIND *out); /* 0x4ef000, am.h's record */
 void cm_SendMoneyDelta(int charId, int delta);          /* 0x4c5f60 */
-extern unsigned char ai_OwnPlayer;             /* 0x6f1bc5 */
+extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_PlayerSlotsArr (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
 void gv_BuildingCannon(struct AIBLD *o, unsigned *balls,
                        unsigned *kind); /* 0x4ef170 */
 void gv_CannonScatter(struct AIBLD *o, float *spread,

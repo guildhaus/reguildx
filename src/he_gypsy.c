@@ -899,7 +899,7 @@ void he_TrialPayment(AIJOB *e) {
   sum = cnt * fee;
   txt_Format(text, TXT_MN_THEATERSTUECK_ABRECHNUNG, bld, cnt, sum);
   he_Notice(per->netId, -1, text, 1, 0x5fa, 0);
-  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_OwnPlayer, sum);
+  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_TownSlot, sum);
 }
 /* 0x5743c0, the run of the trial event 0xa0: it waits on the pending handle (cm_GetSlotState) and frees on the states
    -1 / -2; state 0 finds the building (gm_FindBuildingById, its from) and its group object (gm_Query, the prototype
@@ -1048,17 +1048,17 @@ void he_CircusShowPayout(AIJOB *e) {
       entry = row->entry;
       if (entry != 0) {
         if (entry->count >= 3) {
-          m->circusIncome += (int)gm_GoodsPrice(*obj, ai_OwnPlayer);
+          m->circusIncome += (int)gm_GoodsPrice(*obj, ai_TownSlot);
         } else {
           given[ngiven++] = *obj;
-          cm_SendExSellObject(per->netId, -1, *obj, 1, ai_OwnPlayer, 0);
+          cm_SendExSellObject(per->netId, -1, *obj, 1, ai_TownSlot, 0);
         }
       } else if (st[0] >= 6) {
-        m->circusIncome += (int)gm_GoodsPrice(*obj, ai_OwnPlayer);
+        m->circusIncome += (int)gm_GoodsPrice(*obj, ai_TownSlot);
       } else {
         st[0]++;
         given[ngiven++] = *obj;
-        cm_SendExSellObject(per->netId, -1, *obj, 1, ai_OwnPlayer, 0);
+        cm_SendExSellObject(per->netId, -1, *obj, 1, ai_TownSlot, 0);
       }
     }
   }
@@ -1066,7 +1066,7 @@ void he_CircusShowPayout(AIJOB *e) {
     txt_Format(text, TXT_MN_BETTELN_AUSBEUTE_OBJ + 1, m->circusIncome);
   else
     txt_Format(text, TXT_MN_BETTELN_AUSBEUTE_OBJ, m->circusIncome);
-  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_OwnPlayer, m->circusIncome);
+  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_TownSlot, m->circusIncome);
   txt_Format(text2, TXT_MN_BETTELN_AUSBEUTE, bld, text);
   he_Notice(per->netId, -1, text2, 0, 0x5ff, 0);
 }
@@ -1348,15 +1348,15 @@ void he_GiveDomizilGood(AICHAR *per) {
   if (entry != 0) {
     if (entry->count >= 3)
       cm_SendMoveGoodsUnchecked(
-          per->netId, -1, ai_OwnPlayer,
-          (int)gm_GoodsPrice((unsigned short)want.item, ai_OwnPlayer));
+          per->netId, -1, ai_TownSlot,
+          (int)gm_GoodsPrice((unsigned short)want.item, ai_TownSlot));
     else
-      cm_SendExSellObject(per->netId, -1, want.item, 1, ai_OwnPlayer, 0);
+      cm_SendExSellObject(per->netId, -1, want.item, 1, ai_TownSlot, 0);
   } else if (st[0] >= 6) {
-    cm_SendMoveGoodsUnchecked(per->netId, -1, ai_OwnPlayer,
-                              (int)gm_GoodsPrice(want.item, ai_OwnPlayer));
+    cm_SendMoveGoodsUnchecked(per->netId, -1, ai_TownSlot,
+                              (int)gm_GoodsPrice(want.item, ai_TownSlot));
   } else {
-    cm_SendExSellObject(per->netId, -1, want.item, 1, ai_OwnPlayer, 0);
+    cm_SendExSellObject(per->netId, -1, want.item, 1, ai_TownSlot, 0);
   }
 }
 /* 0x575540, the middle outcome of the event 0xa4: the character +4 is credited 3 + random (4) money (gm_SendMoneyDelta) */
@@ -1370,8 +1370,8 @@ void he_EventGoodMoney(AICHAR *per) {
 void he_EventGoodRefund(AICHAR *per) {
   float f;
 
-  f = gm_GoodsPrice(ob_ZAUBERHUT, ai_OwnPlayer);
-  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_OwnPlayer,
+  f = gm_GoodsPrice(ob_ZAUBERHUT, ai_TownSlot);
+  cm_SendMoveGoodsUnchecked(per->netId, -1, ai_TownSlot,
                             (int)((util_RandomF() * 2.0f + 1.0f) * f));
 }
 /* 0x5755c0, copies the INI path `s` to 0x6fa0e0 and loads "Game" / "message_filter_mask" from it (GetPrivateProfileIntA) into 0x6f263c */

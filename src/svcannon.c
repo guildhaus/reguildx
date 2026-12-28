@@ -813,7 +813,7 @@ void ai_CannonShotResults(CANNONSCENE *sc) {
           else
             io_PrintText((intptr_t)"$C");
           w = bld->owner;
-          if (w == 0xffff || (void *)&ai_Chars[w] == (void *)ai_PlayerChar)
+          if (w == 0xffff || (void *)&ai_Chars[w] == (void *)ai_TownChar)
             io_PrintText(TXT_MN_KANONE_FEEDBACK, bld, v);
           else
             io_PrintText(TXT_MN_KANONE_FEEDBACK + 1, (int)w, bld, v);
@@ -911,7 +911,7 @@ void ai_CannonPanel(AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run) {
   d2_Objs_ptr[m].w = d2_WinsTbl[d2_LastWindow].w / 2;
   d2_SetObjFont(m, 0x54);
   txt_Format(buf, (intptr_t)"%T %a",
-             gm_CharCurrency(&ai_Chars[ai_PlayerId], ai_OwnPlayer),
+             gm_CharCurrency(&ai_Chars[ai_PlayerId], ai_TownSlot),
              ai_Chars[ai_PlayerId].money);
   m = d2_CreateWinText(d2_WinsTbl[d2_LastWindow].w / 2, 0x23, buf, d2_LastWindow);
   d2_Objs_ptr[m].centred = 1;
