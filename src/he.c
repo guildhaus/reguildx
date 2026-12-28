@@ -2315,7 +2315,7 @@ void he_TopUpCharMoney(void) {
         }
       }
       if (n >= 0x20 && slot != -1) {
-        cm_AwaitSlot(slot, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
+        cm_AwaitSlot(slot, SV_FRAME_ROUND_WAIT); /* the port's: in place in the round's region, done at once */
         slot = -1;
         n = 0;
       }
@@ -2521,7 +2521,10 @@ char cm_EventNames[115][0x20] = {
    a half) are eligible, the missing ones always, else one at random when util_RandomF() <= x / (x + odds[level]),
    x = year / 4 + 1; for each chosen kind it creates a founder character paid twice the value of the player's first
    building of the kind (or of the building kind) (reasoned: the character of kind 4 that he_TopUpCharMoney keeps in
-   money, its title from the kind's group) */
+   money, its title from the kind's group).
+   The port's: every machine runs it in the round's region at the day's second barrier (main.c main_DayTurn), each
+   founder created in place and read from the region's slot. The player whose buildings count with nobody's is the
+   town's character "STADT" (ai_PlayerChar), the same on every machine */
 void he_SpawnFounders(void) {
   int cnt[0x21]; /* the buildings per kind */
   int own[0x21]; /* the player's or nobody's per kind */

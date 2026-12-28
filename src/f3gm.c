@@ -1942,7 +1942,8 @@ void gm_PartnerStep(AICHAR *c);                         /* 0x4fccc0 */
    (news 0x1c51); else its life moves toward f010 while it is younger (w00a) than f020, beyond that it loses f014
    less 3.75 % per point of the building skill 8 of its home, and when f01c + v024 is used up it dies (news
    0x1c51, or 0x4080 with its name and age for a flags1cc bit 4 one) - unless flags1cc bit 1 saves it (not a
-   player): life 100, v024 0, flags1cc 2. A survivor runs gm_PartnerStep and ages by one. */
+   player): life 100, v024 0, flags1cc 2. A survivor runs gm_PartnerStep and ages by one. The port's: the news
+   are notices (he_Notice), as every machine runs it (gm_DailyCharacters) */
 
 float gm_DailyCharacterStep(AICHAR *id) {
   AIMSG m;
@@ -1976,7 +1977,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
       if (mst != 0 && mst->owner != 0xffff &&
           AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
         txt_Format(buf, TXT_NEV_GEHILFE_TOT, c->id, mst);
-        he_ShowNews(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
                     "");
       }
     }
@@ -2067,7 +2068,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
       if (mst != 0 && mst->owner != 0xffff &&
           AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
         txt_Format(buf, TXT_NEV_PERSONAL_TOD, mst, c->id);
-        he_ShowNews(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
                     "");
         gm_NetMsgCount++;
       }
@@ -2122,11 +2123,11 @@ float gm_DailyCharacterStep(AICHAR *id) {
       if (c->flags1cc & AI_CHF2_ALCHEMIST) {
         txt_Format(buf, TXT_NEV_DOMIZIL_ALCHIMIST_TOT, c->first, c->family,
                    c->age);
-        he_ShowNews(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
                     "_NACHRICHTEN_DOMIZIL_05");
       } else {
         txt_Format(buf, TXT_NEV_PERSONAL_TOD, mst, c->id);
-        he_ShowNews(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
+        he_Notice(ai_Chars[c->bld->owner].netId, -1, buf, 0, 0x60a,
                     "");
       }
       gm_NetMsgCount++;
@@ -2253,7 +2254,9 @@ float gm_HealthRatio(AICHAR *c) {
 /* 0x4fc920, the daily step of all characters: every kind 0x12 character gets the kind byte 8 (a field delta of
    +2); then every active character of a kind below 10 or 0x14 runs gm_DailyCharacterStep, and one whose age
    w00a has reached f020 - 1 and that has a model gets the model "stallbursche_MANN" / "magd_FRAU" by its sex;
-   then the population step */
+   then the population step.
+   The port's: every machine runs it in the round's region at the day's first barrier (main.c main_DayIncomesTurn):
+   its sends, the created characters and the deaths in place, its draws from the round's stream */
 
 void gm_DailyCharacters(void) {
   AICHAR *c;
@@ -2434,7 +2437,7 @@ void gm_PartnerStep(AICHAR *c) {
       mate = c;
     }
     h = cm_SendCreateCharacter(AICHAR_CHILD, o->netId, c->netId, 0, t, 0, 0, arg);
-    cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
+    cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: in place in the round's region, done at once */
     if (cm_GetSlotState(h) == CM_SLOT_REFUSED)
       return;
     child = (AICHAR *)(cm_GetSlotValue(h));
@@ -2596,7 +2599,7 @@ void gm_PopulationStep(void) {
   if (kids < 6 && util_Random(4) == 0) {
     h = cm_SendCreateCharacter(AICHAR_NEW_AVATAR, -1, -1, util_Random(4) + 0x10, -1, 0, 0,
                                0);
-    cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
+    cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: in place in the round's region, done at once */
     if (cm_GetSlotState(h) == CM_SLOT_DONE) {
       settled++;
       nc = (AICHAR *)(cm_GetSlotValue(h));
@@ -2612,7 +2615,7 @@ void gm_PopulationStep(void) {
       h = cm_SendCreateCharacter(
           3, -1, -1, 0x14, -1,
           gm_TitleNumber(util_Random(0xc) + 1, util_Random(2) + 1), 0, 2);
-      cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: a frame wait inside the turns (the day end) */
+      cm_AwaitSlot(h, SV_FRAME_ROUND_WAIT); /* the port's: in place in the round's region, done at once */
       if (cm_GetSlotState(h) == CM_SLOT_DONE) {
         int office = util_Random(0xc) + 10;
         nc = (AICHAR *)(cm_GetSlotValue(h));

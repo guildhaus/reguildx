@@ -78,8 +78,9 @@
 # The trial's sentences (SENTENCE, as the trial's host passes them): a fine of four daily payments for the second other
 # player character, a computer, and a pillory of three days for player 1; 9 is no sentence the verb passes.
 # Buildings go (DEMOLISH, the owner's message of the building window: five minutes later the building is gone): the
-# town guard 45.0 (a computer's) raids the computer's joinery 50.1 a minute before that is gone, so that the raid's
-# first look whether its raider stands idle (two minutes after its start) comes after, and it ends without its target;
+# town guard 45.0 (a computer's) raids the joinery 50.1 (player 1's by then, p1.txt) a minute before that is gone, so
+# that the raid's first look whether its raider stands idle (two minutes after its start) comes after, and it ends
+# without its target;
 # two hours later, the town guard's few people back from the raid and its master's audit, it watches the town's
 # transport building 68.0, which has no scene object, and the watch ends at once. After the
 # store window's last line it watches the player's foundry 41.0 two minutes before that is gone, the target gone under

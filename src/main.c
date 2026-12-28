@@ -3299,9 +3299,10 @@ void main_DayEndArrived(void) {
   main_RoundBegun = 1;
 }
 
-/* the port's (docs/simulation.md, the day's turn): the day master's first step, the crimes' retirement, and his steps
-   4 to 6 but the office check, in place on every machine in the round's region at the first of the day's barriers
-   (main_AwaitDayTurn), after the master's steps 2 and 3 have arrived. The town offices are recalculated between the
+/* the port's (docs/simulation.md, the day's turn): the day master's first step, the crimes' retirement, his third,
+   the characters' day (the deaths, the births and their baptisms, the population), and his steps 4 to 6 but the
+   office check, in place on every machine in the round's region at the first of the day's barriers
+   (main_AwaitDayTurn), after the master's second step has arrived. The town offices are recalculated between the
    incomes and the upkeep outside the region: the town building they may build goes from the day's master alone
    (amt.c amt_FillTownOffice) */
 static void main_DayIncomesTurn(void) {
@@ -3310,6 +3311,7 @@ static void main_DayIncomesTurn(void) {
 
   region = ai_SharedBegin(AI_PART_ROUND);
   gv_SendCrimes();
+  gm_DailyCharacters();
   gm_UpdateWorthMood();
   gm_EndDayIncomes(3);
   ai_SharedEnd(region);
@@ -3325,15 +3327,16 @@ static void main_DayIncomesTurn(void) {
   ai_SharedEnd(region);
 }
 
-/* the port's (docs/simulation.md, the day's turn): the town's daily affairs of the daily event checks and the day
-   master's steps 9 to 11, in place on every machine in the round's region at the second of the day's barriers, after
-   the master's other steps have arrived. So the town's daily affairs, the statistics and the relations come after
-   the founders and the councils */
+/* the port's (docs/simulation.md, the day's turn): the day master's founders and councils, the town's daily affairs
+   of the daily event checks and his steps 9 to 11, in place on every machine in the round's region at the second of
+   the day's barriers, after the master's other steps have arrived, in the original's order */
 static void main_DayTurn(void) {
   AISHARED region;
   int i;
 
   region = ai_SharedBegin(AI_PART_ROUND);
+  he_SpawnFounders();
+  hmt_FillCouncils();
   he_PostDailyEvents();
   ai_RollCharFlags();
   ord_UpdateStatistics();
@@ -4594,8 +4597,6 @@ void main_BeginPlayerRound(void) {
         main_SettleRound((unsigned short)i);
     }
     main_DayStep();
-    gm_DailyCharacters();
-    main_DayStep();
   }
   main_AwaitDayTurn(main_DayIncomesTurn);
   if ((cm_NetFlags & CM_NET_MASTER) != 0) {
@@ -4612,10 +4613,6 @@ void main_BeginPlayerRound(void) {
                             (float)(10.0 - (4 - ai_Difficulty) * 2.5));
     else
       ord_UpdateMessageEvent();
-    he_SpawnFounders();
-    main_DayStep();
-    hmt_FillCouncils();
-    /* the councils' last sends arrive before the barrier: a sync's answer can come ahead of a batch */
     main_DayStep();
   }
   main_AwaitDayTurn(main_DayTurn);
