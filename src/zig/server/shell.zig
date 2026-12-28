@@ -20,8 +20,8 @@
 //! server's end; a socket that cannot open makes srv_Start fail, where the C's server ran on without one. The stream
 //! is a link over UDP on the game's port (the C's was TCP), IPv4 and IPv6.
 //!
-//! netsim's network (NETLOSS=, NETLATENCY=, NETJITTER=, `Impair`) loses and delays the datagrams the server sends and
-//! receives, so every game's link sees it both ways.
+//! netsim's network (NETLOSS=, NETLATENCY=, NETSPREAD=, NETRATE=, `Impair`) loses and delays the datagrams the server
+//! sends and receives, so every game's link sees it both ways.
 
 const std = @import("std");
 const win = @import("win.zig");
@@ -65,7 +65,7 @@ pub const Options = struct {
     /// TESTSETUP: the test player's setups apply in the game (frame.game_flag.test_setups); the host's word, which
     /// the session hands to every machine
     test_setups: bool = false,
-    /// netsim's network: NETLOSS=<percent>, NETLATENCY=<ms>, NETSPREAD=<ms>
+    /// netsim's network: NETLOSS=<percent>, NETLATENCY=<ms>, NETSPREAD=<ms>, NETRATE=<KB/s>
     impair: Impair = .{},
     /// not NOUPNP: the router is asked to forward the game port (upnp.zig); netsim's games leave the router alone
     upnp: bool = true,
@@ -90,6 +90,7 @@ pub const Options = struct {
         if (number(line, "NETLOSS=")) |n| o.impair.loss_pct = @min(n, Impair.all);
         if (number(line, "NETLATENCY=")) |n| o.impair.latency_ms = n;
         if (number(line, "NETSPREAD=")) |n| o.impair.spread_ms = n;
+        if (number(line, "NETRATE=")) |n| o.impair.rate_kbs = n;
         o.lookahead_ms = number(line, "LOOKAHEAD=");
         return o;
     }
@@ -181,21 +182,35 @@ pub const Trace = struct {
 
 /// netsim's network between the server and the games: each datagram the server sends or receives is lost by
 /// loss_pct, else delayed by latency_ms and up to spread_ms more, drawn per datagram, so that later ones can pass it.
+/// With a rate, each way is a path of rate_kbs (a home line's upload): a datagram waits behind those still going, and
+/// one that would wait more than queue_ms is lost, as a router's full queue drops it.
 pub const Impair = struct {
     loss_pct: u32 = 0,
     latency_ms: u32 = 0,
     spread_ms: u32 = 0,
+    /// KB (1000 bytes) a second each way, 0: no limit
+    rate_kbs: u32 = 0,
 
     pub const all = 100;
+    pub const queue_ms = 100;
 
     pub fn on(i: Impair) bool {
-        return i.loss_pct > 0 or i.latency_ms > 0 or i.spread_ms > 0;
+        return i.loss_pct > 0 or i.latency_ms > 0 or i.spread_ms > 0 or i.rate_kbs > 0;
     }
 
-    /// a datagram's fate: null lost, else its delay in ms
-    pub fn fate(i: Impair, r: std.Random) ?u32 {
+    /// a datagram's fate: null lost, else its delay in ms. `busy_us` is when its way's path is done with the
+    /// datagrams before it (in µs of the clock); this one's bytes go after them.
+    pub fn fate(i: Impair, r: std.Random, len: usize, now: u64, busy_us: *u64) ?u32 {
         if (r.uintLessThan(u32, all) < i.loss_pct) return null;
-        return i.latency_ms + if (i.spread_ms > 0) r.uintAtMost(u32, i.spread_ms) else 0;
+        var queued_ms: u32 = 0;
+        if (i.rate_kbs > 0) {
+            const now_us = now * std.time.us_per_ms;
+            const at = @max(busy_us.*, now_us);
+            if (at - now_us > queue_ms * std.time.us_per_ms) return null;
+            busy_us.* = at + len * std.time.us_per_ms / i.rate_kbs;
+            queued_ms = @intCast(std.math.divCeil(u64, busy_us.* - now_us, std.time.us_per_ms) catch unreachable);
+        }
+        return i.latency_ms + queued_ms + if (i.spread_ms > 0) r.uintAtMost(u32, i.spread_ms) else 0;
     }
 };
 
@@ -256,6 +271,8 @@ pub const Shell = struct {
     /// the last announcement's record, a query's answer while the lobby accepts
     record: ?NetHdr = null,
     rng: std.Random.DefaultPrng = .init(impair_seed),
+    /// netsim's network's rate: when each way's path (outbound, inbound) is done with the datagrams it holds
+    busy_us: [2]u64 = .{ 0, 0 },
     delayed: std.ArrayList(Delayed) = .empty,
     /// the core's phase at the last iteration: each change traces the links' counts, so that the trace shows what
     /// the upload and the fan-out cost on the network and how long they took
@@ -305,9 +322,9 @@ pub const Shell = struct {
             .impair = options.impair,
         };
         if (s.impair.on()) {
-            var line: [96]u8 = undefined;
-            const text = std.fmt.bufPrint(&line, "netsim: network loses {d}%, delays {d} + up to {d} ms\n", .{
-                s.impair.loss_pct, s.impair.latency_ms, s.impair.spread_ms,
+            var line: [128]u8 = undefined;
+            const text = std.fmt.bufPrint(&line, "netsim: network loses {d}%, delays {d} + up to {d} ms, {d} KB/s\n", .{
+                s.impair.loss_pct, s.impair.latency_ms, s.impair.spread_ms, s.impair.rate_kbs,
             }) catch unreachable;
             s.trace.write(text, clock.now());
         }
@@ -449,8 +466,12 @@ pub const Shell = struct {
             var line: [256]u8 = undefined;
             const text = std.fmt.bufPrint(
                 &line,
-                "link {d} as {s} begins: sent {d} datagrams, {d} bytes; received {d}, {d}; round trip {d} ms\n",
-                .{ i, @tagName(s.phase), n.sent, n.sent_bytes, n.received, n.received_bytes, c.link.rtt.estimate() },
+                "link {d} as {s} begins: sent {d} datagrams, {d} bytes, {d} again; received {d}, {d}; " ++
+                    "round trip {d} ms, window {d}\n",
+                .{
+                    i,          @tagName(s.phase), n.sent,                n.sent_bytes, n.resent,
+                    n.received, n.received_bytes,  c.link.rtt.estimate(), c.link.cwnd,
+                },
             ) catch unreachable;
             s.trace.write(text, now);
         }
@@ -541,7 +562,7 @@ pub const Shell = struct {
 
     /// netsim's network: the datagram lost, or held until its delay has passed.
     fn hold(s: *Shell, inbound: bool, p: Peer, bytes: []const u8, now: u64) Allocator.Error!void {
-        const delay = s.impair.fate(s.rng.random()) orelse return;
+        const delay = s.impair.fate(s.rng.random(), bytes.len, now, &s.busy_us[@intFromBool(inbound)]) orelse return;
         const d = try s.delayed.addOne(s.gpa);
         d.* = .{
             .due = now + delay,
@@ -636,8 +657,8 @@ test "the options: TESTSETUP as the game read it, the game's flag" {
 }
 
 test "the options: netsim's network, the loss at most all" {
-    const o = Options.parse("x.exe netloss=5 NETLATENCY=40 NETSPREAD=20");
-    try testing.expectEqual(Impair{ .loss_pct = 5, .latency_ms = 40, .spread_ms = 20 }, o.impair);
+    const o = Options.parse("x.exe netloss=5 NETLATENCY=40 NETSPREAD=20 NETRATE=300");
+    try testing.expectEqual(Impair{ .loss_pct = 5, .latency_ms = 40, .spread_ms = 20, .rate_kbs = 300 }, o.impair);
     try testing.expectEqual(Impair.all, Options.parse("x.exe NETLOSS=250").impair.loss_pct);
     try testing.expect(!Options.parse("x.exe").impair.on());
 }
@@ -645,15 +666,32 @@ test "the options: netsim's network, the loss at most all" {
 test "netsim's network: none loses nothing and delays nothing; all loses everything; the delay within its spread" {
     var prng: std.Random.DefaultPrng = .init(impair_seed);
     const r = prng.random();
-    for (0..100) |_| try testing.expectEqual(0, (Impair{}).fate(r).?);
-    for (0..100) |_| try testing.expectEqual(null, (Impair{ .loss_pct = Impair.all }).fate(r));
+    var busy: u64 = 0;
+    for (0..100) |_| try testing.expectEqual(0, (Impair{}).fate(r, 1, 0, &busy).?);
+    for (0..100) |_| try testing.expectEqual(null, (Impair{ .loss_pct = Impair.all }).fate(r, 1, 0, &busy));
     const i: Impair = .{ .loss_pct = 20, .latency_ms = 50, .spread_ms = 10 };
     var lost: usize = 0;
     const n = 10_000;
-    for (0..n) |_| if (i.fate(r)) |d| {
+    for (0..n) |_| if (i.fate(r, 1, 0, &busy)) |d| {
         try testing.expect(d >= 50 and d <= 60);
     } else {
         lost += 1;
     };
     try testing.expect(lost > n / 10 and lost < n * 3 / 10);
+}
+
+test "netsim's network at a rate: a datagram waits for those before it; one past the queue's wait is lost" {
+    var prng: std.Random.DefaultPrng = .init(impair_seed);
+    const r = prng.random();
+    // 1000 bytes in 10 ms
+    const i: Impair = .{ .latency_ms = 50, .rate_kbs = 100 };
+    var busy: u64 = 0;
+    try testing.expectEqual(60, i.fate(r, 1000, 0, &busy).?);
+    try testing.expectEqual(70, i.fate(r, 1000, 0, &busy).?);
+    // the path is done with both by then
+    try testing.expectEqual(60, i.fate(r, 1000, 30, &busy).?);
+    var sent: usize = 0;
+    while (i.fate(r, 1000, 30, &busy) != null) sent += 1;
+    try testing.expectEqual(Impair.queue_ms / 10, sent);
+    try testing.expectEqual(60, i.fate(r, 1000, 30 + Impair.queue_ms + 10, &busy).?);
 }

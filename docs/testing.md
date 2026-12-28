@@ -87,7 +87,8 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   input's delay, which unpaced runs do not read.
 - **A paced run over a network delay** (`--pace --timescale 1 --latency 50`): the lookahead's turns in flight. The
   frames' report shows the waits for a turn; `LOOKAHEAD=<ms>` among the arguments runs the same with another
-  lookahead. `--loss` and `--latency-spread` impair the server's datagrams further.
+  lookahead. `--loss` and `--latency-spread` impair the server's datagrams further; `--rate KBS` makes each way a
+  path of that rate with a router's queue, which the links' congestion window meets (a start's upload and fan-out).
 - **A run at a display's frame rate** (`--timescale 1 --minutes 30 --fps 0=144 DRAWLOG=8`, CAMTEST): how smoothly
   the frames draw between ticks (docs/drawing.md, checking the drawing).
 - **A 3-player run** (`--players 3`): the homes split among more than two machines.

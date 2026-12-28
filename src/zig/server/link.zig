@@ -2,10 +2,10 @@
 //! streams, ordered and complete, as deterministic lockstep over UDP sends its inputs
 //! (https://gafferongames.com/post/deterministic_lockstep/): while the unacknowledged bytes fit one packet (the game's
 //! messages), every packet carries them all and goes again each tick, so a lost packet is covered by the next one
-//! within a tick. A backlog beyond one packet (a city's fan-out) goes in packets of fixed offsets, each again only
-//! when its ack is overdue by the measured round trip; the receiver keeps those that come after a lost one. No
-//! sockets and no clock: the shell (shell.zig) and the game's side (client.zig) feed it the datagrams and the ms, and
-//! send the packets `poll` makes.
+//! within a tick. A backlog beyond one packet (a city's fan-out) goes in packets of fixed offsets, as many in flight
+//! as the congestion window allows, each again only when its ack is overdue by the measured round trip; the receiver
+//! keeps those that come after a lost one. No sockets and no clock: the shell (shell.zig) and the game's side
+//! (client.zig) feed it the datagrams and the ms, and send the packets `poll` makes.
 //!
 //! A packet: `Head` (head_len bytes, little-endian), then `len` bytes of the sender's stream from offset `seq`.
 //! Offsets count from the connection's start in each direction and wrap at 2^32; `ack` is the count of the
@@ -35,12 +35,18 @@ pub const head_len = 28;
 pub const data_max = packet_max - head_len;
 
 /// each stream's buffer on either side: what is written and not yet acknowledged, what is received and not yet read
-pub const capacity = 1 << 16;
-/// the packets in flight at most: a backlog beyond them (a city's fan-out) goes as the acks come. With no congestion
-/// control this is the link's only limit on its rate, a window per round trip (190 KB/s at 100 ms): a joiner's start
-/// on the internet then takes a share of a home upload, not all of it
-pub const window_packets = 16;
+pub const capacity = 1 << 18;
+/// the packets in flight at most, 1.5 MB/s at a round trip of 100 ms: a backlog beyond them (a city's fan-out) goes as
+/// the acks come. Within them the congestion window (`Link.cwnd`) sets how many go
+pub const window_packets = 128;
 pub const window = window_packets * data_max;
+/// the congestion window's first and least size, 190 KB/s at a round trip of 100 ms: a share of a home upload, which
+/// a path's queue takes without a loss. A loss halves the window down to it, not below: the losses a path has at this
+/// rate (a wireless hop, netsim's --loss) are no full queue, and a smaller window would cost the start its speed
+pub const cwnd_min = 16;
+/// a backlog's packets in one ms at most: a window that goes at once arrives at once, more than the peer's socket
+/// buffer holds (Windows' 64 KB, 54 packets) between two pumps, and those past it are lost
+pub const burst_packets = 16;
 
 /// while the unacknowledged bytes fit one packet, it goes again this long after its last send: a lost game message
 /// costs a tick, not a round trip. In a backlog the first packet waits for its overdue ack as the others do: the
@@ -208,6 +214,8 @@ const Early = struct {
 pub const Count = struct {
     sent: u64 = 0,
     sent_bytes: u64 = 0,
+    /// of sent, the backlog's packets that went again for an overdue ack: each a loss, or a wait too short
+    resent: u64 = 0,
     received: u64 = 0,
     received_bytes: u64 = 0,
 };
@@ -240,6 +248,18 @@ pub const Link = struct {
     /// flight fit one packet, so that it holds them all
     cut: usize = 0,
     rtt: Rtt = .{},
+    /// the congestion window in packets (RFC 5681): while the backlog fills it, each packet acknowledged adds one up to
+    /// ssthresh (slow start, a doubling per round trip), then a window's packets add one; a loss halves it
+    cwnd: u32 = cwnd_min,
+    ssthresh: u32 = window_packets,
+    /// the packets acknowledged toward congestion avoidance's next step
+    grown: u32 = 0,
+    /// the stream's offset past the bytes sent at the last loss: a packet before it that goes again is of that loss's
+    /// window, which halves the window once
+    recover: u32 = 0,
+    /// the ms of the last poll that sent a backlog's packets, and how many more it may send
+    burst_ms: u64 = 0,
+    burst_left: u32 = burst_packets,
     /// the packets since the connection began, for the trace (shell.zig): what the link costs on the network
     count: Count = .{},
 
@@ -353,6 +373,8 @@ pub const Link = struct {
     /// The peer holds the first `acked` bytes sent: they leave tx, the packets wholly acknowledged leave the window.
     fn acknowledge(l: *Link, acked: usize, echo: u32, now: u64) void {
         l.rtt.sample(@as(u32, @truncate(now)) -% echo);
+        // a window the backlog does not fill says nothing of the path's room for a larger one (RFC 7661)
+        const full = l.cut + l.tx.len > l.cwnd * data_max;
         const end = l.cut + acked;
         const done = end / data_max;
         if (done > 0) std.mem.copyForwards(u64, l.sent_at[0 .. l.sent_at.len - done], l.sent_at[done..]);
@@ -360,32 +382,70 @@ pub const Link = struct {
         l.tx.drop(acked);
         l.tx_sent -= acked;
         l.tx_seq +%= @intCast(acked);
+        if (full and done > 0) l.grow(@intCast(done));
+    }
+
+    fn grow(l: *Link, done: u32) void {
+        if (l.cwnd < l.ssthresh) {
+            l.cwnd = @min(l.cwnd + done, l.ssthresh);
+            return;
+        }
+        l.grown += done;
+        while (l.grown >= l.cwnd) {
+            l.grown -= l.cwnd;
+            l.cwnd = @min(l.cwnd + 1, window_packets);
+        }
+    }
+
+    /// The backlog's packet at `start` (of tx) goes again, its ack overdue: a loss, unless an earlier loss's window
+    /// holds it. true: the window is halved.
+    fn lose(l: *Link, start: usize) bool {
+        const before = l.recover -% (l.tx_seq +% @as(u32, @intCast(start)));
+        if (before > 0 and before < 1 << 31) return false;
+        l.recover = l.tx_seq +% @as(u32, @intCast(l.tx_sent));
+        l.ssthresh = @max(l.cwnd / 2, cwnd_min);
+        l.cwnd = l.ssthresh;
+        l.grown = 0;
+        return true;
     }
 
     /// The packets due now, each to sink.send(bytes): each that holds bytes not sent before (behind the first, those
-    /// alone: its others went in its last send, ahead of them on the path); while the bytes in flight fit one packet,
-    /// it again a tick after its last send (resend_ms); else each whose ack is overdue (`Rtt.overdue`). Else the ack,
-    /// when owed or for the keepalive.
+    /// alone: its others went in its last send, ahead of them on the path), within the congestion window; while the
+    /// bytes in flight fit one packet, it again a tick after its last send (resend_ms); else each whose ack is overdue
+    /// (`Rtt.overdue`), a loss (`lose`). Else the ack, when owed or for the keepalive.
     pub fn poll(l: *Link, now: u64, sink: anytype) void {
-        if (l.tx.len <= data_max and l.cut > 0) l.joinFirst();
-        const in_flight = @min(l.tx.len, window - l.cut);
-        const wait = if (l.tx.len <= data_max) resend_ms else l.rtt.overdue();
+        const backlog = l.tx.len > data_max;
+        if (!backlog and l.cut > 0) l.joinFirst();
+        var in_flight = @min(l.tx.len, l.cwnd * data_max - l.cut);
+        const wait = if (backlog) l.rtt.overdue() else resend_ms;
         var sent = false;
         var start: usize = 0;
+        if (now != l.burst_ms) {
+            l.burst_ms = now;
+            l.burst_left = burst_packets;
+        }
         for (&l.sent_at, 1..) |*sent_ms, i| {
-            if (start >= in_flight) break;
+            if (start >= in_flight or (backlog and l.burst_left == 0)) break;
+            const due = now -| sent_ms.* >= wait;
+            // a packet not sent before (its send time of no packet, or of the one this slot held) is no loss
+            const again = due and backlog and start < l.tx_sent;
+            if (again and l.lose(start)) {
+                in_flight = @min(in_flight, l.cwnd * data_max - l.cut);
+                if (start >= in_flight) break;
+            }
             const end = @min(i * data_max - l.cut, in_flight);
             const fresh = end > l.tx_sent;
-            const due = now -| sent_ms.* >= wait;
             if (fresh or due) {
                 const from = if (start > 0 and !due) @max(start, l.tx_sent) else start;
                 l.send(now, from, end - from, sink);
+                if (again) l.count.resent += 1;
+                if (backlog) l.burst_left -= 1;
                 sent_ms.* = now;
                 sent = true;
             }
             start = end;
         }
-        l.tx_sent = @max(l.tx_sent, in_flight);
+        l.tx_sent = @max(l.tx_sent, @min(start, in_flight));
         if (!sent and (l.ack_owed or now -| l.sent_ms >= keepalive_ms)) l.send(now, 0, 0, sink);
     }
 
@@ -451,7 +511,8 @@ const Wire = struct {
 };
 
 /// A path between two links for the tests, one way: each packet arrives `delay_ms` after its send, unless it is lost
-/// (`loss_pct` of all, or the first `lose_copies` of the data packets from stream offset `lose_seq`)
+/// (`loss_pct` of all, or the first `lose_copies` of the data packets from stream offset `lose_seq`). With a rate, a
+/// packet waits behind those still going; one that would wait more than queue_ms is lost (a router's full queue).
 const Path = struct {
     const Packet = struct { due: u64, bytes: [packet_max]u8, len: usize };
     delay_ms: u64,
@@ -464,6 +525,12 @@ const Path = struct {
     loss_pct: u8 = 0,
     lose_seq: ?u32 = null,
     lose_copies: usize = 1,
+    /// bytes a ms, 0: no limit
+    rate: u64 = 0,
+    busy: u64 = 0,
+    queue_ms: u64 = 100,
+    /// the packets the queue dropped
+    dropped: usize = 0,
 
     fn send(p: *Path, b: []const u8) void {
         const h = Head.decode(b).?;
@@ -476,7 +543,17 @@ const Path = struct {
             return;
         };
         if (p.rng) |r| if (r.uintLessThan(u8, all_pct) < p.loss_pct) return;
-        var k: Packet = .{ .due = p.now + p.delay_ms, .bytes = undefined, .len = b.len };
+        var due = p.now + p.delay_ms;
+        if (p.rate > 0) {
+            const at = @max(p.busy, p.now);
+            if (at - p.now > p.queue_ms) {
+                p.dropped += 1;
+                return;
+            }
+            p.busy = at + (b.len + p.rate - 1) / p.rate;
+            due = p.busy + p.delay_ms;
+        }
+        var k: Packet = .{ .due = due, .bytes = undefined, .len = b.len };
         @memcpy(k.bytes[0..b.len], b);
         p.packets.append(testing.allocator, k) catch unreachable;
     }
@@ -707,23 +784,25 @@ test "a packet that starts past the stream's next byte is kept until the lost on
     try expectRead(b, "abcd");
 }
 
-test "a backlog beyond one packet goes in fragments within the window, the rest as the acks come" {
+test "a backlog beyond one packet goes in packets within the congestion window, the rest as the acks come" {
     var w: Wire = .{};
     defer w.deinit();
     const a = try newLink(1);
     defer testing.allocator.destroy(a);
     const b = try newLink(1);
     defer testing.allocator.destroy(b);
-    var big: [window + 3 * data_max]u8 = undefined;
+    var big: [(cwnd_min + 3) * data_max]u8 = undefined;
     for (&big, 0..) |*c, i| c.* = @truncate(i *% 31);
     try testing.expect(a.write(&big));
     a.poll(0, &w);
-    try testing.expectEqual(window / data_max, w.packets.items.len);
+    try testing.expectEqual(cwnd_min, w.packets.items.len);
     for (w.packets.items) |p| try testing.expect(p.len <= packet_max);
     w.deliver(b, 0, null);
-    try testing.expectEqual(window, b.readable());
+    try testing.expectEqual(cwnd_min * data_max, b.readable());
     b.poll(1, &w);
     w.deliver(a, 1, null);
+    // the backlog filled the window: its acknowledged packets add as many (slow start)
+    try testing.expectEqual(2 * cwnd_min, a.cwnd);
     a.poll(1, &w);
     try testing.expectEqual(3, w.packets.items.len);
     w.deliver(b, 1, null);
@@ -865,20 +944,21 @@ test "a backlog's first packet lost: the window goes again once its ack is overd
     var p = try Pair.init(delay);
     defer p.deinit();
     try p.settle();
-    var big: [window]u8 = undefined;
+    var big: [cwnd_min * data_max]u8 = undefined;
     for (&big, 0..) |*c, i| c.* = @truncate(i *% 31);
     p.to_b.lose_seq = p.a.tx_seq;
     try testing.expect(p.a.write(&big));
     const sent = p.to_b.data;
     p.run(p.a.rtt.overdue());
     // the packets behind it came and are kept; none went again
-    try testing.expectEqual(window_packets, p.to_b.data - sent);
+    try testing.expectEqual(cwnd_min, p.to_b.data - sent);
     try testing.expectEqual(0, p.b.readable());
     p.run(2 * delay + overdue_margin_ms);
-    var got: [window]u8 = undefined;
-    try testing.expectEqual(window, p.b.read(&got));
+    var got: [big.len]u8 = undefined;
+    try testing.expectEqual(big.len, p.b.read(&got));
     try testing.expectEqualSlices(u8, &big, &got);
-    try testing.expectEqual(2 * window_packets, p.to_b.data - sent);
+    try testing.expectEqual(2 * cwnd_min, p.to_b.data - sent);
+    try testing.expectEqual(cwnd_min, p.a.count.resent);
 }
 
 test "a lost packet behind the first goes again about a round trip after it; the stream waits for it alone" {
@@ -886,7 +966,7 @@ test "a lost packet behind the first goes again about a round trip after it; the
     var p = try Pair.init(delay);
     defer p.deinit();
     try p.settle();
-    var big: [window]u8 = undefined;
+    var big: [cwnd_min * data_max]u8 = undefined;
     for (&big, 0..) |*c, i| c.* = @truncate(i *% 31);
     const lost = 5;
     p.to_b.lose_seq = p.a.tx_seq +% lost * data_max;
@@ -894,8 +974,8 @@ test "a lost packet behind the first goes again about a round trip after it; the
     p.run(2 * delay);
     try testing.expectEqual(lost * data_max, p.b.readable());
     p.run(p.a.rtt.overdue() + delay);
-    try testing.expectEqual(window, p.b.readable());
-    var got: [window]u8 = undefined;
+    try testing.expectEqual(big.len, p.b.readable());
+    var got: [big.len]u8 = undefined;
     _ = p.b.read(&got);
     try testing.expectEqualSlices(u8, &big, &got);
 }
@@ -914,6 +994,88 @@ test "under latency and loss every byte arrives in order, at a cost of the lost 
     _ = try p.transfer(total);
     // the old rule's every unacknowledged byte each tick sent each one about a round trip in ticks times
     try testing.expect(p.to_b.bytes < 2 * total);
+}
+
+test "slow start: the window doubles each round trip to the most while nothing is lost, each packet going once" {
+    const delay = 50;
+    var p = try Pair.init(delay);
+    defer p.deinit();
+    try p.settle();
+    const sent = p.to_b.data;
+    const packets = 1000;
+    const ms = try p.transfer(packets * data_max);
+    try testing.expectEqual(window_packets, p.a.cwnd);
+    try testing.expectEqual(packets, p.to_b.data - sent);
+    try testing.expectEqual(0, p.a.count.resent);
+    // a doubling each round trip from cwnd_min to the most, then the most each round trip; the first window's rate
+    // would take more than six seconds
+    try testing.expect(ms < (3 + packets / window_packets + 2) * 2 * delay);
+}
+
+test "game messages and a backlog within the window leave the window as it is: they say nothing of a larger one" {
+    var p = try Pair.init(50);
+    defer p.deinit();
+    for (0..50) |_| try p.settle();
+    _ = try p.transfer(cwnd_min * data_max / 2);
+    try testing.expectEqual(cwnd_min, p.a.cwnd);
+}
+
+test "a loss halves the window once, though the packets behind it go again; the window halves down to its least" {
+    const delay = 50;
+    var p = try Pair.init(delay);
+    defer p.deinit();
+    try p.settle();
+    _ = try p.transfer(1000 * data_max);
+    try testing.expectEqual(window_packets, p.a.cwnd);
+    while (!p.a.flushed()) p.step();
+    var big: [window]u8 = undefined;
+    for (&big, 0..) |*c, i| c.* = @truncate(i *% 31);
+    p.to_b.lose_seq = p.a.tx_seq;
+    try testing.expect(p.a.write(&big));
+    while (!p.a.flushed()) p.step();
+    try expectRead(p.b, &big);
+    try testing.expect(p.a.count.resent > 1);
+    try testing.expectEqual(window_packets / 2, p.a.ssthresh);
+    try testing.expect(p.a.cwnd >= window_packets / 2 and p.a.cwnd < window_packets);
+    var prng: std.Random.DefaultPrng = .init(3);
+    p.to_b.rng = prng.random();
+    p.to_b.loss_pct = 20;
+    _ = try p.transfer(500 * data_max);
+    try testing.expectEqual(cwnd_min, p.a.ssthresh);
+    try testing.expect(p.a.cwnd >= cwnd_min);
+}
+
+test "a backlog's packets go burst_packets a ms at most, the window's others in the ms after" {
+    var w: Wire = .{};
+    defer w.deinit();
+    const a = try newLink(1);
+    defer testing.allocator.destroy(a);
+    a.cwnd = window_packets;
+    var big: [(2 * burst_packets + 3) * data_max]u8 = @splat(7);
+    try testing.expect(a.write(&big));
+    a.poll(0, &w);
+    a.poll(0, &w);
+    try testing.expectEqual(burst_packets, w.packets.items.len);
+    a.poll(1, &w);
+    try testing.expectEqual(2 * burst_packets, w.packets.items.len);
+    a.poll(2, &w);
+    try testing.expectEqual(2 * burst_packets + 3, w.packets.items.len);
+}
+
+test "a path slower than the window: the transfer goes near its rate, its full queue's losses cost few resends" {
+    const delay = 50;
+    var p = try Pair.init(delay);
+    defer p.deinit();
+    // 500 KB/s, a third of the window's rate at this round trip, a queue of 100 ms
+    const rate = 500;
+    p.to_b.rate = rate;
+    p.to_a.rate = rate;
+    try p.settle();
+    const total = 600 * data_max;
+    const ms = try p.transfer(total);
+    try testing.expect(p.to_b.dropped > 0);
+    try testing.expect(ms < 2 * total / rate + 4 * delay);
+    try testing.expect(p.to_b.bytes < total + total / 2);
 }
 
 test "fresh bytes behind the first packet go alone: its earlier bytes went in its last send" {

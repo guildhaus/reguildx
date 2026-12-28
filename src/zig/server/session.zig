@@ -97,9 +97,9 @@ pub const pace_every = 16;
 /// the load blocks a connection's send queue holds ahead in the fan-out: more than its link's buffer takes
 /// (shell.zig checks it against link.capacity), so that each iteration fills the link and the city goes at the link's
 /// rate
-pub const fanout_ahead = 512;
-/// the fan-out loop's sleep: the shell's rest pumps the links throughout, and a filled link's buffer holds more than
-/// three windows, more than a link sends in a ms at a round trip of a ms or more
+pub const fanout_ahead = 2048;
+/// the fan-out loop's sleep: the shell's rest pumps the links throughout, and a filled link's buffer holds more than a
+/// window, far more than a link sends in a ms (link.burst_packets)
 pub const fanout_loop_ms = 1;
 
 /// The save game header's flags and versions (server_main.c SRV_SAVE_*, ls.c ls_ReadSaveHeader)

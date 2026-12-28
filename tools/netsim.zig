@@ -1,8 +1,8 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--frame-sleep K=MS] [--jitter K=SEED]
-//! [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--port N]
-//! [--join ADDRESS] [--dump-on-stall S] [game arguments...]`
+//! [--fps K=HZ] [--desync-test K=N] [--drop K=N] [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS]
+//! [--port N] [--join ADDRESS] [--dump-on-stall S] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
@@ -77,7 +77,9 @@
 //! --loss PCT, --latency MS and --latency-spread MS put a network between the server and every game (NETLOSS=,
 //! NETLATENCY=, NETSPREAD= on the host, whose process holds the server; src/zig/server/shell.zig `Impair`): each
 //! datagram of the game stream, both ways, is lost by PCT percent, else delayed by MS and up to the spread more, so
-//! that later ones can pass it. The links (src/zig/server/link.zig) must make up for it: the logs still agree.
+//! that later ones can pass it. --rate KBS (NETRATE=) makes each way a path of KBS KB a second whose queue drops what
+//! would wait in it more than 100 ms, as a home line's router: what the links' congestion window meets on the
+//! internet. The links (src/zig/server/link.zig) must make up for it: the logs still agree.
 //!
 //! The game port is the run's own, so that runs from two checkouts play at once (docs/testing.md, Checking a
 //! change): the first from 7531 up that no socket of this PC holds (freePort), or --port N. It goes into every
@@ -179,10 +181,12 @@ const Options = struct {
     solo: bool = false,
     /// --load NAME: the game starts from a save (single player's DIRECTLOAD=, the network host's HOSTLOAD=)
     load: ?[]const u8 = null,
-    /// --loss PCT, --latency MS, --latency-spread MS: the host's NETLOSS=, NETLATENCY=, NETSPREAD=
+    /// --loss PCT, --latency MS, --latency-spread MS, --rate KBS: the host's NETLOSS=, NETLATENCY=, NETSPREAD=,
+    /// NETRATE=
     loss_pct: u32 = 0,
     latency_ms: u32 = 0,
     latency_spread_ms: u32 = 0,
+    rate_kbs: u32 = 0,
     /// --port N: the game port; null: the first free one (freePort)
     port: ?u16 = null,
     /// --join ADDRESS: the joiners' IP=; null: 127.0.0.1 on the game port
@@ -310,6 +314,9 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
         } else if (std.mem.eql(u8, a, "--latency-spread") and has_value) {
             i += 1;
             o.latency_spread_ms = try std.fmt.parseInt(u32, args[i], 10);
+        } else if (std.mem.eql(u8, a, "--rate") and has_value) {
+            i += 1;
+            o.rate_kbs = try std.fmt.parseInt(u32, args[i], 10);
         } else if (std.mem.eql(u8, a, "--port") and has_value) {
             i += 1;
             o.port = try std.fmt.parseInt(u16, args[i], 10);
@@ -335,7 +342,8 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
     if (!paceOf(&o)) for (o.fps) |f| if (f != null) return error.FpsUnpaced;
     if (o.solo) o.players = 1;
     // single player has no network
-    if (o.solo and (o.loss_pct > 0 or o.latency_ms > 0 or o.latency_spread_ms > 0)) return error.NetworkSolo;
+    if (o.solo and (o.loss_pct > 0 or o.latency_ms > 0 or o.latency_spread_ms > 0 or o.rate_kbs > 0))
+        return error.NetworkSolo;
     for (o.drop, 0..) |d, k| if (d != null and k >= o.players) return error.BadDrop;
     return o;
 }
@@ -475,6 +483,7 @@ fn startGame(
         if (o.latency_ms > 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NETLATENCY={d}", .{o.latency_ms}));
         if (o.latency_spread_ms > 0)
             try argv.append(arena, try std.fmt.allocPrint(arena, "NETSPREAD={d}", .{o.latency_spread_ms}));
+        if (o.rate_kbs > 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NETRATE={d}", .{o.rate_kbs}));
     }
     if (seedOf(o, k)) |s| try argv.append(arena, try std.fmt.allocPrint(arena, "SEED={d}", .{s}));
     if (o.timescale > 1) try argv.append(arena, try std.fmt.allocPrint(arena, "TIMESCALE={d}", .{o.timescale}));
@@ -1242,13 +1251,17 @@ test "parseOptions takes a player's frame sleep" {
     try std.testing.expectError(error.BadFrameSleep, parseOptions(arena.allocator(), &.{ "--frame-sleep", "1=x" }));
 }
 
-test "parseOptions takes the network's loss, latency and spread, not for single player" {
+test "parseOptions takes the network's loss, latency, spread and rate, not for single player" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const o = try parseOptions(arena.allocator(), &.{ "--loss", "5", "--latency", "40", "--latency-spread", "20" });
+    const o = try parseOptions(
+        arena.allocator(),
+        &.{ "--loss", "5", "--latency", "40", "--latency-spread", "20", "--rate", "300" },
+    );
     try std.testing.expectEqual(5, o.loss_pct);
     try std.testing.expectEqual(40, o.latency_ms);
     try std.testing.expectEqual(20, o.latency_spread_ms);
+    try std.testing.expectEqual(300, o.rate_kbs);
     try std.testing.expectError(error.BadLoss, parseOptions(arena.allocator(), &.{ "--loss", "101" }));
     try std.testing.expectError(error.NetworkSolo, parseOptions(arena.allocator(), &.{ "--solo", "--loss", "5" }));
 }

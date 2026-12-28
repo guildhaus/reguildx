@@ -52,17 +52,23 @@ connection is a link (link.zig) that makes the two byte streams reliable and ord
 - While the unacknowledged bytes fit one packet (the game's messages), every packet carries all of them and goes
   again every tick until acknowledged: a lost packet is covered by the next one, a tick later.
 - A larger backlog (a new game's city fan-out and the host's upload of it) goes in packets cut at fixed stream
-  offsets, a window of 16 in flight, each sent again only when its ack is overdue (RFC 6298's round-trip estimate,
-  from stamps each packet carries and echoes). The window is the only limit on a link's rate: about 190 KB/s per
-  joiner at a round trip of 100 ms.
-- The receiver keeps up to 16 packets beyond a gap until it is filled and hands the bytes on once and in order.
+  offsets, each sent again only when its ack is overdue (RFC 6298's round-trip estimate, from stamps each packet
+  carries and echoes). A congestion window sets how many are in flight (RFC 5681): it starts at 16 packets, doubles
+  each round trip while the backlog fills it and nothing is lost, up to 128 (1.5 MB/s at a round trip of 100 ms),
+  then grows by one a round trip. A loss halves it, once for all the packets in flight at the time, down to 16.
+  At 16 a link has the rate a home upload takes without a loss, about 190 KB/s at 100 ms: a path's losses at that
+  rate are no full queue, so the window does not shrink below it. Game messages and a backlog that does not fill the
+  window leave it as it is.
+- A backlog goes 16 packets a ms at most, so that a window does not arrive at once: the receiver's socket buffer
+  (64 KB on Windows) would drop what comes past it between two pumps.
+- The receiver keeps up to 128 packets beyond a gap until it is filled and hands the bytes on once and in order.
 - The game connects with a nonce it draws and repeats the connect every 250 ms until the server answers. A link that
   hears nothing for 5 s is lost; the session treats it as a closed connection.
 
 The session sees only whole messages: a link with no room for the next one holds back the queue. The game's end pumps
 its link on a thread of its own (client.zig), so that it acknowledges, resends and keeps alive whatever the game's
 thread does. SDL3_net is started and ended on the game's thread only. At each change of the session's phase the
-server's trace has a `link` line per connection (datagrams, bytes, round trip).
+server's trace has a `link` line per connection (datagrams, bytes, the packets sent again, round trip, window).
 
 **Finding a game.** The server announces its game by UDP broadcast on port 12345 (`UDP_PORT`); the menu's search
 listens there. A join by address (the search window's direct join, IP= on the command line) asks the server itself
