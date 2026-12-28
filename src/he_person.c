@@ -2272,6 +2272,7 @@ void he_DuelAccepted(AIJOB *e, AICHAR *p2, AICHAR *p3) {
 
   cm_SendSetField(p2->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
   cm_SendSetField(p3->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
+  e->insultMarks = 1;
   if (AICHAR_IS_HUMAN(p2->kind)) {
     txt_Format(buf, TXT_PA_BELEIDIGUNG_EVENT_TAETER_JA, p3->id, &e->end,
                p3->id);
@@ -2286,10 +2287,27 @@ void he_DuelAccepted(AIJOB *e, AICHAR *p2, AICHAR *p3) {
   cm_SendExSetHE(2, e);
 }
 
+/* the partners of the insult e lose their quarrel marks (flags1c8 0x400), if e set them and has not cleared them
+   yet. Fixes the original's bug: its end (0x547dff) cleared them also after a decline or a refusal, which never set
+   them, and so took those of a duel challenge or an insult still running between them */
+static void he_ClearInsultMarks(AIJOB *e) {
+  AICHAR *a, *b;
+
+  if (e->insultMarks == 0)
+    return;
+  e->insultMarks = 0;
+  a = gm_FindChar(e->partner1);
+  if (a != 0)
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+  b = gm_FindChar(e->partner2);
+  if (b != 0)
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+}
+
 /* 0x5472d0, a Ghidra miss (disassembled): the challenge of the insult event ("Special\Beleidigung") is declined
    (the second choice, or no choice in time) by q, challenged by p (the characters partner1 / partner2 of the
    event ev it runs for): a player p hears the news 0x1d81 (0x1d68 + 1 for a q of sex 1) and both lose the flag
-   0x400 (flags1c8); q's district (the district of its office, else a random 1 .. 3) loses
+   0x400 (flags1c8, he_ClearInsultMarks); q's district (the district of its office, else a random 1 .. 3) loses
    9 + 8 * p's skill 4 + random(8) of its opinion of q (amt_ChangeDistrictOpinion, district 0 without an office),
    p's relation to q drops by 0x14, and ev ends now. The port's: in the events' region on every machine, its draws
    from the events' stream, its sends and post in place, its news a notice */
@@ -2306,8 +2324,7 @@ void he_DuelDeclined(AIJOB *ev, AICHAR *p, AICHAR *q) {
       txt = TXT_PA_BELEIDIGUNG_MENU_SEINENIHREN;
     txt_Format(text, TXT_PA_BELEIDIGUNG_EVENT_TAETER_NEIN, q->id, q->id, txt);
     he_Notice(p->netId, p->netId, text, 0, 0x5fb, (char *)0);
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
-    cm_SendSetField(q->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    he_ClearInsultMarks(ev);
   }
   if (q->officeKind != 0) {
     if (amt_FindOffice(q, &office, &seat) != 0)
@@ -2392,10 +2409,12 @@ void he_RunDuelChallenge(AIJOB *e) {
 }
 /* 0x547750, a Ghidra miss (disassembled): the alloc handler of the insult event 0x47 (its run handler 0x547ba0),
    partner1 (a) insults partner2 (b): it is due the next day at 6:30 (no cm slot yet). Once started (opts 2): when
-   a or b is gone it ends in two minutes. Fixes the original's bug: there it read the gone one's quarrel flag
-   (flags1c8 0x400, 0x5477e3) and home (0x547802) through the null pointer. a is accused of the crime 4 against b
-   (at a's home, else b's). A player b gets the long message 0x46 (to b, the event's id in arg[0], its time six
-   hours past zero) that starts the duel challenge (he_RunDuelChallenge) -> 1, both in a quarrel. Else b answers by
+   a or b is gone or already in a quarrel (flags1c8 0x400) it ends in two minutes, refused. Fixes the original's
+   bugs: its quarrel test (0x5477e3) was reached only when a or b was gone (0x5477dd / 0x5477e1), so it read the gone
+   one's flag and home (0x547802) through the null pointer, and two who quarrel already could be insulted again. a is
+   accused of the crime 4 against b (at a's home, else b's). A player b gets the long message 0x46 (to b, the
+   event's id in arg[0], its time six hours past zero) that starts the duel challenge (he_RunDuelChallenge) -> 1,
+   both in a quarrel (the record's insultMarks). Else b answers by
    itself: with util_RandomF() + gm_Mix(b, a, 3) of 1 or more it challenges (both in a quarrel, a player a hears the
    duel intro news 0x1d83) -> 2; below, it declines as he_DuelDeclined does (a hears 0x1d81, b's district's opinion
    and b's relation to a drop) and the event ends in two minutes.
@@ -2415,7 +2434,7 @@ void he_AllocInsult(AIJOB *e) {
   e->end.min = 0x1e;
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
-  if (a == 0 || b == 0) {
+  if (a == 0 || b == 0 || (a->flags1c8 & AI_CHF_QUARREL) != 0 || (b->flags1c8 & AI_CHF_QUARREL) != 0) {
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
     cm_SendExSetHE(-1, e);
@@ -2442,6 +2461,7 @@ void he_AllocInsult(AIJOB *e) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 6;
     e->end.min = 0x1e;
+    e->insultMarks = 1;
     cm_SendExSetHE(1, e);
     cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
     cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
@@ -2461,6 +2481,7 @@ void he_AllocInsult(AIJOB *e) {
                  b->id);
       he_Notice(a->netId, a->netId, text, 0, 0x5fa, "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
     }
+    e->insultMarks = 1;
     cm_SendExSetHE(2, e);
     return;
   }
@@ -2495,7 +2516,7 @@ void he_AllocInsult(AIJOB *e) {
    partner2 (b) half an hour from now (G28REC, held by the player's character, flags 0xa2); stages 2 and 1 (a
    player's challenge sent, he_RunDuelChallenge goes on) take the quarrel flag 0x400 (flags1c8) from both and end
    the event in two minutes; stage -1 / -2 (left) does the same when it was started and frees the event; all only
-   once started (opts 2).
+   once started (opts 2). The flags go only while the record holds them (he_ClearInsultMarks).
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, the fight
    party made in place with a's home's human its host (ai_HomePlayer), the active copy's machine's */
 void he_RunInsult(AIJOB *e) {
@@ -2505,51 +2526,37 @@ void he_RunInsult(AIJOB *e) {
   case 2:
     a = gm_FindChar(e->partner1);
     b = gm_FindChar(e->partner2);
-    if (a != 0) {
-      if (b != 0) {
-        G28REC party;
+    if (a != 0 && b != 0) {
+      G28REC party;
 
-        memset(&party, 0, sizeof(party));
-        host = ai_HomePlayer(a);
-        party.host = host != 0 ? host->netId : -1;
-        party.members[0] = a->netId;
-        party.kind = 4;
-        party.flags = 0xa2;
-        party.thing = -1;
-        party.used = 2;
-        party.variant = 0;
-        party.members[1] = b->netId;
-        party.time = ai_Time_rec;
-        gm_AddTime(&party.time, 0, 0x1e, 0);
-        cm_SendNewParty(&party);
-      }
-      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+      memset(&party, 0, sizeof(party));
+      host = ai_HomePlayer(a);
+      party.host = host != 0 ? host->netId : -1;
+      party.members[0] = a->netId;
+      party.kind = 4;
+      party.flags = 0xa2;
+      party.thing = -1;
+      party.used = 2;
+      party.variant = 0;
+      party.members[1] = b->netId;
+      party.time = ai_Time_rec;
+      gm_AddTime(&party.time, 0, 0x1e, 0);
+      cm_SendNewParty(&party);
     }
-    if (b != 0)
-      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    he_ClearInsultMarks(e);
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
     cm_SendExSetHE(-1, e);
     return;
   case 1:
-    a = gm_FindChar(e->partner1);
-    b = gm_FindChar(e->partner2);
-    if (a != 0)
-      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
-    if (b != 0)
-      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    he_ClearInsultMarks(e);
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
     cm_SendExSetHE(-1, e);
     return;
   case -2:
   case -1:
-    a = gm_FindChar(e->partner1);
-    b = gm_FindChar(e->partner2);
-    if (a != 0)
-      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
-    if (b != 0)
-      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    he_ClearInsultMarks(e);
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
     cm_SendExSetHE(-1, e);

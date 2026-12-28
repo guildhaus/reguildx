@@ -776,7 +776,9 @@ int amt_HasColumn7Holder();
    kept character (LC_LOVER_FLAG) of the other sex whose pair event 0x6f the player keeps), the
    crimes (0x6cd: gv_HeldCrimeCount against the player, else 0x6ce: a crime event 0x18 the player was told of about
    the character), and the pair event 0x45 with the player (0x6cb) or else the health (gm_CharacterHealth below
-   100 / 350 / 650: 0x6d2 / 0x6d1 / 0x6d0, else 0x6cf); returns 1, 0 for a row without a character */
+   100 / 350 / 650: 0x6d2 / 0x6d1 / 0x6d0, else 0x6cf); returns 1, 0 for a row without a character. The blackmail
+   icon is the player's running blackmail's (he_BlackmailOf): fixes the original's bug, which took any record of the
+   pair (0x5be2dd, the lists' 0x5bed92 and 0x5c178f), a refused one too in the two minutes before it is freed */
 int ai_AmountRowStatus(LCAMOUNTROW *row) {
   AIJOB *ev;
   float health;
@@ -807,13 +809,9 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
     }
   }
   row->icons[3] = 0;
-  for (ev = he_FindEvent(1, 0, HE_ERPRESSUNG); ev != 0; ev = he_NextEvent()) {
-    if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
-        row->rec->netId == ev->partner2) {
-      row->icons[3] = 0x6cb;
-      break;
-    }
-  }
+  ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
+  if (ev != 0 && ev->partner2 == row->rec->netId)
+    row->icons[3] = 0x6cb;
   if (row->icons[3] == 0) {
     health = gm_CharacterHealth(row->rec);
     if (health < 100.0f)
@@ -1072,13 +1070,9 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
           }
         }
         rows[i].icons[3] = 0;
-        for (ev = he_FindEvent(1, 0, HE_ERPRESSUNG); ev != 0; ev = he_NextEvent()) {
-          if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
-              rows[i].rec->netId == ev->partner2) {
-            rows[i].icons[3] = 0x6cb;
-            break;
-          }
-        }
+        ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
+        if (ev != 0 && ev->partner2 == rows[i].rec->netId)
+          rows[i].icons[3] = 0x6cb;
         if (rows[i].icons[3] == 0) {
           health = gm_CharacterHealth(rows[i].rec);
           if (health < 100.0f)
@@ -2420,13 +2414,9 @@ void ai_AmountListWindow(int kind) {
           }
         }
         rows[i].icons[3] = 0;
-        for (ev = he_FindEvent(1, 0, HE_ERPRESSUNG); ev != 0; ev = he_NextEvent()) {
-          if (ev->partner1 == ai_Chars[ai_PlayerId].netId &&
-              rows[i].rec->netId == ev->partner2) {
-            rows[i].icons[3] = 0x6cb;
-            break;
-          }
-        }
+        ev = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
+        if (ev != 0 && ev->partner2 == rows[i].rec->netId)
+          rows[i].icons[3] = 0x6cb;
         if (rows[i].icons[3] == 0) {
           health = gm_CharacterHealth(rows[i].rec);
           if (health < 100.0f)

@@ -1231,6 +1231,29 @@ static void tp_Blackmail(const TPSTEP *st, const char *line) {
   tp_SendDeed(line, &msg, c);
 }
 
+/* LATEINSULT: the insult order's letter 0x47 (lcamt.c lc_SendInsult, its first texts 0x1d6d / 0x1d76) to the k-th
+   other player character for its action points, sent while one of the two may quarrel, which the panel's order
+   would not offer: one sent before a quarrel began */
+static void tp_LateInsult(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AICHAR *c = tp_Other(st->args[0], line);
+  AIMSG msg;
+
+  if (c == 0 || !tp_Affords(line, LC_INSULT_COST, 0))
+    return;
+  cm_SendMoneyDelta(me->netId, -LC_INSULT_COST);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_BELEIDIGUNG;
+  msg.to = me->netId;
+  msg.fromId = me->netId;
+  msg.flags = 2;
+  msg.letter.from = me->netId;
+  msg.letter.text1 = 0x1d6d;
+  msg.letter.text2 = 0x1d76;
+  msg.letter.victim = c->netId;
+  tp_SendDeed(line, &msg, c);
+}
+
 /* INTIMIDATE: the intimidation order's message 0x4b (lcamt.c) to the k-th other player character, for its 2 action
    points */
 static void tp_Intimidate(const TPSTEP *st, const char *line) {
@@ -2036,6 +2059,9 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_ENDLOVER:
     tp_EndLover(line);
+    return;
+  case TP_LATEINSULT:
+    tp_LateInsult(st, line);
     return;
   case TP_OFFER:
     tp_Offer(st, line);

@@ -263,6 +263,8 @@
 //!                                  order) living townsperson of the other sex whom nobody keeps: the player pays
 //!                                  daily
 //!   ENDLOVER                       the mistress window's end of the player's first running affair
+//!   LATEINSULT <k>                 INSULT's letter to the k-th other player character without the panel's check
+//!                                  that neither quarrels: one sent before a quarrel began, refused on arrival
 //!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
@@ -415,6 +417,7 @@ pub const commands = [_]Command{
     .{ .name = "INTIMIDATE", .sig = "v", .player = false },
     .{ .name = "LOVER", .sig = "v", .player = false },
     .{ .name = "ENDLOVER", .sig = "", .player = false },
+    .{ .name = "LATEINSULT", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;

@@ -1761,6 +1761,9 @@ typedef struct
           duelNewsArg1; /* 0xb4, of the duel event: the first value of the challenge's news 0x1d6b */
       unsigned short
           duelNewsArg2; /* 0xb6, of the duel event: the third value of that news (both not read further) */
+      int insultMarks; /* 0xb8, of the insult 0x47, the port's: 1 while its partners' quarrel marks (flags1c8 0x400)
+                          are this record's, set when it starts the quarrel: a declined or refused one leaves those of
+                          another quarrel; 0 in its message */
     };
     struct { /* of the "RndGeselle" (a random journeyman) event (event 0x4a:
                 its init 0x547ee0, run handler he_RunGeselle) */

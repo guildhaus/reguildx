@@ -86,7 +86,8 @@
 # then the watches' (in the town), then the patrols'.
 # The quarrels and deeds (docs/events.md, p1.txt): player 1 denounces a computer to the player, who believes it, once;
 # the player blackmails player 1 for the council for a day; in the year 2 the player insults player 1, a human, who is
-# asked whether to fight a duel (p1.txt).
+# asked whether to fight a duel (p1.txt); player 1's insult letter that follows finds both in that quarrel and is
+# refused, so it asks the player nothing.
 year 0 06:03 PROTECT 4.0 expect issued
 year 0 06:05 PIECE 11.0 101 expect applied
 year 0 06:07 PIECE 11.0 101 expect refused HasPiece
@@ -197,6 +198,7 @@ year 1 10:31 BLACKMAIL 0 1 expect issued
 year 1 11:00 HOSTFIGHT 1 0 expect issued
 year 1 13:00 HOSTFIGHT 1 2 expect issued
 year 2 09:00 INSULT 0 expect issued
+year 2 09:05 ANSWER 70 0 expect skipped
 year 2 10:30 HAUNT 72.0 1 0 expect issued
 year 2 11:20 DEMOLISH 50.1 expect issued
 year 2 11:24 RAID 45.0 50.1 1 expect issued

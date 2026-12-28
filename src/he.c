@@ -1508,6 +1508,13 @@ static void he_ShareLoadedBlackmail(AIJOB *e) {
     e->blackmailMarks = 1;
 }
 
+/* a loaded insult 0x47 at its stage 1 or 2 holds its partners' quarrel marks (he_person.c he_ClearInsultMarks),
+   which an older save's record did not note */
+static void he_ShareLoadedInsult(AIJOB *e) {
+  if (e->stage == 1 || e->stage == 2)
+    e->insultMarks = 1;
+}
+
 void he_ShareLoadedEvents(void) {
   AIJOB *e;
   int i;
@@ -1544,6 +1551,8 @@ void he_ShareLoadedEvents(void) {
       he_ShareLoadedChallenge(e);
     if (e->kind == HE_ERPRESSUNG)
       he_ShareLoadedBlackmail(e);
+    if (e->kind == HE_BELEIDIGUNG)
+      he_ShareLoadedInsult(e);
     e->opts &= ~HE_COPY_MARKS;
   }
 }

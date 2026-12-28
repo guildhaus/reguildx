@@ -70,7 +70,9 @@
 # player's mark, so no blackmail order is offered after it; player 0's of the player (p0.txt) runs its day. An
 # intimidation of player 0, two affairs with the town's first two free people of the other sex, and the first one
 # ended at noon, the second paying daily. In the year 2 player 0 insults the player (p0.txt), whose duel challenge
-# the player takes up: the duel would be the next morning, after the run.
+# the player takes up: the duel would be the next morning, after the run. The player's insult letter of player 0,
+# sent as if before that quarrel began (LATEINSULT), is refused on arrival, as both quarrel; its end leaves their
+# quarrel's marks, so the panel offers no insult after it.
 year 0 06:04 PROTECT 50.0 expect issued
 year 0 06:05 PIECE 72.0 508 expect applied
 year 0 06:07 PIECE 72.0 516 expect applied
@@ -175,8 +177,10 @@ year 1 14:02 DARKCORNER 53.0 expect issued
 year 1 14:04 DARKCORNER 53.1 expect skipped
 year 2 10:00 HAUNT 72.0 0 1 expect issued
 year 2 11:00 THEFT 72.0 expect issued
-year 2 09:05 ANSWER 70 0 expect applied
-year 2 09:07 ANSWER 70 0 expect skipped
+year 2 09:02 LATEINSULT 0 expect issued
+year 2 09:10 INSULT 0 expect skipped
+year 2 09:20 ANSWER 70 0 expect applied
+year 2 09:22 ANSWER 70 0 expect skipped
 year 2 13:30 ANSWER 37 0 expect applied
 year 2 13:30 ANSWER 37 1 expect refused Stale
 year 2 13:32 ANSWER 37 0 expect skipped
