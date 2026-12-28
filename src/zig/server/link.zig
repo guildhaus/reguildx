@@ -1,10 +1,11 @@
 //! The game stream's reliable link over datagrams (docs/network.md, the transport): one connection's two byte
 //! streams, ordered and complete, as deterministic lockstep over UDP sends its inputs
 //! (https://gafferongames.com/post/deterministic_lockstep/): while the unacknowledged bytes fit one packet (the game's
-//! messages), every packet carries them all and goes again each tick, so a lost packet is covered by the next one
-//! within a tick. A backlog beyond one packet (a city's fan-out) goes in packets of fixed offsets, as many in flight
-//! as the congestion window allows, each again only when its ack is overdue by the measured round trip; the receiver
-//! keeps those that come after a lost one. No sockets and no clock: the shell (shell.zig) and the game's side
+//! messages), each byte goes in its packet and the next `copies - 1` (a tick apart at most), so a lost packet is
+//! covered by the next one within a tick; all of them go again only when an ack is overdue. A backlog beyond one
+//! packet (a city's fan-out) goes in packets of fixed offsets, as many in flight as the congestion window allows,
+//! each again only when its ack is overdue by the measured round trip; the receiver keeps those that come after a
+//! lost one. No sockets and no clock: the shell (shell.zig) and the game's side
 //! (client.zig) feed it the datagrams and the ms, and send the packets `poll` makes.
 //!
 //! A packet: `Head` (head_len bytes, little-endian), then `len` bytes of the sender's stream from offset `seq`.
@@ -48,11 +49,15 @@ pub const cwnd_min = 16;
 /// buffer holds (Windows' 64 KB, 54 packets) between two pumps, and those past it are lost
 pub const burst_packets = 16;
 
-/// while the unacknowledged bytes fit one packet, it goes again this long after its last send: a lost game message
-/// costs a tick, not a round trip. In a backlog the first packet waits for its overdue ack as the others do: the
-/// receiver cannot pass on the packets behind it before it comes, which then go again anyway; repeated each tick, it
-/// would go a round trip in ticks times
+/// while the unacknowledged bytes fit one packet, a packet's new bytes go again in the next packets (`copies`), each
+/// this long after the last when no other follows: a lost game message costs a tick, not a round trip. Every
+/// unacknowledged byte in each packet each tick would send a message a round trip in ticks times (some 50 KB/s each
+/// way at 100 ms, the game idle). In a backlog the first packet waits for its overdue ack as the others do: the
+/// receiver cannot pass on the packets behind it before it comes, which then go again anyway
 pub const resend_ms = frame.tick_ms;
+/// while the unacknowledged bytes fit one packet, the sends of each byte: with two, a loss of both copies of a
+/// game message (2% loss: one in 2500) would hold the stream a round trip and more, every message behind it too
+pub const copies = 3;
 /// a backlog's packets go again only when their ack is overdue: this much after their last send at least, beyond the
 /// round trip's estimate (`Rtt`), so that one that arrived is not sent again
 pub const overdue_margin_ms = frame.tick_ms;
@@ -61,6 +66,8 @@ pub const overdue_margin_ms = frame.tick_ms;
 pub const rtt_initial_ms = 200;
 /// the longest wait for an overdue ack, whatever the measures say, well within timeout_ms
 pub const overdue_max_ms = 1000;
+/// the sends `Link.lastSent` keeps: a round trip of 900 ms in sends a tick apart
+const send_history = 64;
 /// a packet goes at least this often while nothing else does, so that the peer knows the connection lives
 pub const keepalive_ms = 100;
 /// a connection that has heard nothing for this long is lost, as a closed one: a crashed or unplugged peer sends no
@@ -203,6 +210,12 @@ pub const Rtt = struct {
     }
 };
 
+/// New bytes of a send that go again: their first stream offset, and the sends they still owe.
+const Owed = struct { seq: u32, left: u8 };
+
+/// A send of stream bytes: its first offset and its ms (`Link.lastSent`).
+const Send = struct { seq: u32, ms: u64 };
+
 /// A packet kept for later: `len` 0 is a free place.
 const Early = struct {
     seq: u32 = 0,
@@ -214,7 +227,8 @@ const Early = struct {
 pub const Count = struct {
     sent: u64 = 0,
     sent_bytes: u64 = 0,
-    /// of sent, the backlog's packets that went again for an overdue ack: each a loss, or a wait too short
+    /// of sent, the packets that went again for an overdue ack (a backlog's, or the game messages' after all their
+    /// copies): each a loss, or a wait too short
     resent: u64 = 0,
     received: u64 = 0,
     received_bytes: u64 = 0,
@@ -269,6 +283,15 @@ pub const Link = struct {
     /// the stream's offset past the bytes sent at the last loss: a packet before it that goes again is of that loss's
     /// window, which halves the window once
     recover: u32 = 0,
+    /// while the bytes in flight fit one packet: the last sends' new bytes that go again, oldest first, each by its
+    /// stream offset and the sends it still owes (each send carries them all)
+    owed: [copies - 1]Owed = undefined,
+    owed_n: usize = 0,
+    /// while the bytes in flight fit one packet, the last sends' first stream offsets and times, newest at
+    /// `sends_next - 1`: they all go again when the first one's last copy waits for its ack past `Rtt.overdue` (every
+    /// copy of a packet lost)
+    sends: [send_history]Send = undefined,
+    sends_next: usize = 0,
     /// the ms of the last poll that sent a backlog's packets, and how many more it may send
     burst_ms: u64 = 0,
     burst_left: u32 = burst_packets,
@@ -432,13 +455,18 @@ pub const Link = struct {
         return true;
     }
 
-    /// The packets due now, each to sink.send(bytes): each that holds bytes not sent before (behind the first, those
-    /// alone: its others went in its last send, ahead of them on the path), within the congestion window; while the
-    /// bytes in flight fit one packet, it again a tick after its last send (resend_ms); else each whose ack is overdue
-    /// (`Rtt.overdue`), a loss (`lose`). Else the ack, when owed or for the keepalive.
+    /// The packets due now, each to sink.send(bytes): while the bytes in flight fit one packet, `pollMessages`; else
+    /// each that holds bytes not sent before (behind the first, those alone: its others went in its last send, ahead
+    /// of them on the path), within the congestion window, and each whose ack is overdue (`Rtt.overdue`), a loss
+    /// (`lose`). Else the ack, when owed or for the keepalive.
     pub fn poll(l: *Link, now: u64, sink: anytype) void {
         const backlog = l.tx.len > data_max;
         if (!backlog and l.cut > 0) l.joinFirst();
+        if (!backlog) {
+            const quiet = !l.pollMessages(now, sink);
+            if (quiet and (l.ack_owed or now -| l.sent_ms >= keepalive_ms)) l.send(now, 0, 0, sink);
+            return;
+        }
         var in_flight = @min(l.tx.len, l.cwnd * data_max - l.cut);
         const wait = if (backlog) l.rtt.overdue() else resend_ms;
         var sent = false;
@@ -472,6 +500,56 @@ pub const Link = struct {
         if (!sent and (l.ack_owed or now -| l.sent_ms >= keepalive_ms)) l.send(now, 0, 0, sink);
     }
 
+    /// The bytes in flight fit one packet (the game's messages): new bytes go with those of the last sends still owed,
+    /// so that each goes `copies` times, in its send and the next ones, which come a tick later at most (resend_ms)
+    /// when no new bytes come; when the last copy of the first unacknowledged byte waits for its ack past
+    /// `Rtt.overdue`, all of them go, `copies` times again. true: a packet went.
+    fn pollMessages(l: *Link, now: u64, sink: anytype) bool {
+        const n = l.tx.len;
+        if (n == 0) return false;
+        const fresh = n > l.tx_sent;
+        if (l.tx_sent > 0 and now -| l.lastSent(l.tx_seq) >= l.rtt.overdue()) {
+            l.send(now, 0, n, sink);
+            l.count.resent += 1;
+            l.owed[0] = .{ .seq = l.tx_seq, .left = copies - 1 };
+            l.owed_n = 1;
+        } else if (fresh or (l.owed_n > 0 and now -| l.sent_at[0] >= resend_ms)) {
+            var from = l.tx_sent;
+            if (l.owed_n > 0) {
+                const rel = l.owed[0].seq -% l.tx_seq;
+                // an offset the acks have passed: every byte in flight is owed
+                from = if (rel <= l.tx_sent) rel else 0;
+            }
+            l.send(now, from, n - from, sink);
+            var kept: usize = 0;
+            for (l.owed[0..l.owed_n]) |o| if (o.left > 1) {
+                l.owed[kept] = .{ .seq = o.seq, .left = o.left - 1 };
+                kept += 1;
+            };
+            l.owed_n = kept;
+            if (fresh) {
+                l.owed[l.owed_n] = .{ .seq = l.tx_seq +% @as(u32, @intCast(l.tx_sent)), .left = copies - 1 };
+                l.owed_n += 1;
+            }
+        } else return false;
+        l.tx_sent = n;
+        // the last send of bytes, which the repeat's tick counts from: an ack alone between does not put it off
+        l.sent_at[0] = now;
+        return true;
+    }
+
+    /// The ms of the last send that carried the stream's byte `seq`, one sent while the bytes in flight fit one
+    /// packet: its sends start at or before it from its first on (each send ends at the stream's end), so the newest
+    /// that starts there. Older than the history, its oldest send's: later than the byte's, so its wait is no shorter.
+    fn lastSent(l: *const Link, seq: u32) u64 {
+        const n = @min(l.sends_next, send_history);
+        for (0..n) |k| {
+            const s = l.sends[(l.sends_next - 1 - k) % send_history];
+            if (seq -% s.seq < 1 << 31) return s.ms;
+        }
+        return if (n > 0) l.sends[(l.sends_next - n) % send_history].ms else 0;
+    }
+
     /// The bytes in flight fit one packet again: the first packet's cut moves to tx's first byte, so that the first
     /// packet holds them all, as a game message's loss needs (the next packet covers it).
     fn joinFirst(l: *Link) void {
@@ -493,6 +571,10 @@ pub const Link = struct {
         h.encode(buf[0..head_len]);
         std.debug.assert(l.tx.copy(at, buf[head_len..][0..n]) == n);
         sink.send(buf[0 .. head_len + n]);
+        if (n > 0) {
+            l.sends[l.sends_next % send_history] = .{ .seq = h.seq, .ms = now };
+            l.sends_next += 1;
+        }
         l.count.sent += 1;
         l.count.sent_bytes += head_len + n;
         l.sent_ms = now;
@@ -730,7 +812,7 @@ test "bytes arrive in order and are acknowledged; the ack frees the sender's buf
     try testing.expectEqual(0, w.packets.items.len);
 }
 
-test "every packet carries all unacknowledged bytes, so one that arrives covers the lost ones before it" {
+test "each packet carries its new bytes and the last packets', so one that arrives covers the lost ones before it" {
     var w: Wire = .{};
     defer w.deinit();
     const a = try newLink(1);
@@ -743,9 +825,108 @@ test "every packet carries all unacknowledged bytes, so one that arrives covers 
     a.poll(1, &w);
     _ = a.write("three");
     a.poll(2, &w);
+    try testing.expectEqual(3, w.packets.items.len);
+    try testing.expectEqual(head_len + "one,two,three".len, w.packets.items[2].len);
     // the first two lost
     w.deliver(b, 2, &.{2});
     try expectRead(b, "one,two,three");
+}
+
+test "a message goes copies times a tick apart, then again only when its last copy's ack is overdue" {
+    var w: Wire = .{};
+    defer w.deinit();
+    const a = try newLink(1);
+    defer testing.allocator.destroy(a);
+    _ = a.write("lone");
+    a.poll(0, &w);
+    var t: u64 = 1;
+    while (t < 1000) : (t += 1) a.poll(t, &w);
+    const overdue = a.rtt.overdue();
+    var data: usize = 0;
+    for (w.packets.items) |k| data += @intFromBool(k.len > head_len);
+    // its copies a tick apart, then after each last copy's overdue wait all of them again
+    try testing.expectEqual((1000 - 1) / ((copies - 1) * resend_ms + overdue), a.count.resent);
+    try testing.expectEqual(copies * (1 + a.count.resent), data);
+    const h = Head.decode(w.packets.items[1].bytes[0..w.packets.items[1].len]).?;
+    try testing.expectEqual(0, h.seq);
+    try testing.expectEqual(4, h.len);
+}
+
+test "messages each tick: each byte goes copies times on a path without loss, all arrive, none goes for a stall" {
+    const delay = 50;
+    var p = try Pair.init(delay);
+    defer p.deinit();
+    try p.settle();
+    const sent = p.to_b.bytes;
+    const resent = p.a.count.resent;
+    var msg: [40]u8 = undefined;
+    var written: usize = 0;
+    var got: usize = 0;
+    for (0..200) |k| {
+        for (&msg, 0..) |*c, i| c.* = @truncate(k *% 7 +% i);
+        try testing.expect(p.a.write(&msg));
+        written += msg.len;
+        p.run(resend_ms);
+        var buf: [4096]u8 = undefined;
+        got += p.b.read(&buf);
+    }
+    p.run(4 * delay);
+    var buf: [4096]u8 = undefined;
+    got += p.b.read(&buf);
+    try testing.expectEqual(written, got);
+    try testing.expectEqual(copies * written, p.to_b.bytes - sent);
+    try testing.expectEqual(resent, p.a.count.resent);
+}
+
+test "a message whose copies are all lost goes again when its last copy's ack is overdue" {
+    const delay = 50;
+    var p = try Pair.init(delay);
+    defer p.deinit();
+    try p.settle();
+    p.to_b.lose_seq = p.a.tx_seq;
+    p.to_b.lose_copies = copies;
+    _ = p.a.write("all lost");
+    const start = p.now;
+    while (p.b.readable() == 0) {
+        try testing.expect(p.now - start < 1000);
+        p.step();
+    }
+    // its last copy ticks after the first, then a wait of overdue for its ack, and the way
+    try testing.expect(p.now - start <= (copies - 1) * resend_ms + p.a.rtt.overdue() + delay + 2);
+    try testing.expectEqual(1, p.a.count.resent);
+    try expectRead(p.b, "all lost");
+}
+
+test "messages each tick under loss: every byte arrives in order at little more than copies times its bytes" {
+    var prng: std.Random.DefaultPrng = .init(11);
+    const delay = 50;
+    var p = try Pair.init(delay);
+    defer p.deinit();
+    p.to_b.rng = prng.random();
+    p.to_a.rng = prng.random();
+    p.to_b.loss_pct = 5;
+    p.to_a.loss_pct = 5;
+    try p.settle();
+    const sent = p.to_b.bytes;
+    var written: usize = 0;
+    var got: usize = 0;
+    for (0..500) |k| {
+        var msg: [30]u8 = undefined;
+        for (&msg, written..) |*c, i| c.* = @truncate(i *% 13);
+        _ = k;
+        try testing.expect(p.a.write(&msg));
+        written += msg.len;
+        p.run(resend_ms);
+        var buf: [4096]u8 = undefined;
+        const n = p.b.read(&buf);
+        for (buf[0..n], got..) |c, i| try testing.expectEqual(@as(u8, @truncate(i *% 13)), c);
+        got += n;
+    }
+    while (!p.a.flushed()) p.step();
+    var buf: [4096]u8 = undefined;
+    got += p.b.read(&buf);
+    try testing.expectEqual(written, got);
+    try testing.expect(p.to_b.bytes - sent < (2 * copies + 1) * written / 2);
 }
 
 test "a lost packet's bytes go again at the resend time, without an ack in between" {
@@ -1117,4 +1298,27 @@ test "fresh bytes behind the first packet go alone: its earlier bytes went in it
     const h = Head.decode(w.packets.items[0].bytes[0..w.packets.items[0].len]).?;
     try testing.expectEqual(data_max + 10, h.seq);
     try testing.expectEqual(4, h.len);
+}
+
+test "a byte's last send is the newest send that starts at or before it; past the history, the oldest kept" {
+    const l = try newLink(1);
+    defer testing.allocator.destroy(l);
+    try testing.expectEqual(0, l.lastSent(0));
+    // sends from offsets 0, 0, 10, 10, 25 at ms 1 to 5
+    for ([_]u32{ 0, 0, 10, 10, 25 }, 1..) |seq, ms| {
+        l.sends[l.sends_next % send_history] = .{ .seq = seq, .ms = ms };
+        l.sends_next += 1;
+    }
+    try testing.expectEqual(2, l.lastSent(5));
+    try testing.expectEqual(4, l.lastSent(10));
+    try testing.expectEqual(5, l.lastSent(30));
+    for (0..send_history) |k| {
+        l.sends[l.sends_next % send_history] = .{ .seq = 100, .ms = 10 + k };
+        l.sends_next += 1;
+    }
+    try testing.expectEqual(10, l.lastSent(50));
+    // the offsets wrap: one just below 2^32 is before 3
+    l.sends[l.sends_next % send_history] = .{ .seq = std.math.maxInt(u32) - 1, .ms = 99 };
+    l.sends_next += 1;
+    try testing.expectEqual(99, l.lastSent(3));
 }

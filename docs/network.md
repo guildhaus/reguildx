@@ -49,8 +49,13 @@ The game (net.c, udp.c) and the server use SDL3_net. The game stream is UDP on t
 the server has one datagram socket there, IPv4 and IPv6; each game has one on a port of the system's choice. Each
 connection is a link (link.zig) that makes the two byte streams reliable and ordered, as lockstep needs its inputs:
 - A packet is a head of 28 bytes and at most 1172 bytes of the stream, 1200 in all, below any path's MTU.
-- While the unacknowledged bytes fit one packet (the game's messages), every packet carries all of them and goes
-  again every tick until acknowledged: a lost packet is covered by the next one, a tick later.
+- While the unacknowledged bytes fit one packet (the game's messages), each byte goes three times (`copies`): in its
+  packet and the next two, which carry the newer bytes too or, when none come, go a tick apart (`resend_ms`). A lost
+  packet is covered by the next one, a tick later at most. When the last copy of the first unacknowledged byte waits
+  for its ack past the round trip's estimate (`Rtt.overdue`, as a backlog's packet), all of them go, three times
+  again. Every unacknowledged byte in every packet, each tick, cost some 52 KB/s each way at a round trip of 100 ms
+  in a game that did little; now some 19 KB/s (heads included), and the turns wait no longer under 2% loss. Two
+  copies held the stream for a round trip and more whenever both were lost, a few times a minute at 2%.
 - A larger backlog (a new game's city fan-out and the host's upload of it) goes in packets cut at fixed stream
   offsets, each sent again only when its ack is overdue (RFC 6298's round-trip estimate, from stamps each packet
   carries and echoes). A congestion window sets how many are in flight (RFC 5681): it starts at 16 packets, doubles
@@ -210,12 +215,13 @@ Spieler2: 103 ms, 0 wdh., ok
 Server: 103 ms, 0 wdh., ok                 on the others: this machine's link to the server
 Züge: 1 da, Vorlauf 4                      turns received and not yet run; the lookahead in turns
 Warten (10 s): 3x, 52 ms, längstes 20 ms   waits for a turn of a tick or more
-Senden 52,2 KB/s, Empfang 52,0 KB/s        the datagrams' bytes, heads and repeats included
+Senden 19,5 KB/s, Empfang 19,8 KB/s        the datagrams' bytes, heads and repeats included
 Bilder/s: 80                               frames a second
 Sync: ok, geprüft bis 07:17                the desync check (on the others: "Sync: ok"), or "DESYNC seit 07:20"
 ```
 
-- A link line has the round trip (link.zig `Rtt`), the backlog's packets sent again in the last 10 s, and its state:
+- A link line has the round trip (link.zig `Rtt`), the packets sent again for an overdue ack in the last 10 s (a
+  backlog's, or the game messages' after all their copies), and its state:
   "ok", "still 1,2 s" when nothing came from the peer for half a second or more (keepalives come every 100 ms), or
   "getrennt" when the connection is lost. On the host the rates are those of the other players' links; its own goes
   over the loopback.

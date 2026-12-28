@@ -153,8 +153,9 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   crashed game, fails it too, and a run without a crash prints `netsim: no crash record`. `zig build stacks --
   <dump>` prints the exception, the crashed thread's stack as the exception left it with its source lines and its
   frames' locals, then every thread. It takes the symbols from the dump's folder first, then zig-out/bin: a player's
-  record is read with the reguildx.pdb of its release, which `zig build dist` writes beside the zip (keep it with the
-  release); its crash.txt's link time tells the build.
+  record is read with the reguildx.pdb of its release, which `zig build dist` writes beside the zip and the release
+  workflow attaches to the GitHub release as `reguildx-<tag>.pdb` (saved as reguildx.pdb in the record's folder);
+  its crash.txt's link time tells the build.
 - **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
   run's game port is its own: the first free one from 7531 up (`--port N` names one); a host whose server finds the
   port taken meanwhile starts again on the next. Each checkout stages its own `zig-out/run`, so the logs and saves
