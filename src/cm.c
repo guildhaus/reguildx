@@ -4124,9 +4124,6 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     case CMSYS_DESYNC: /* the port's */
       cm_DesyncArrived(msg.sys.arg);
       break;
-    case CMSYS_AP_EVENT: /* the port's */
-      he_ApEventArrived(msg.sys.arg);
-      break;
     case CMSYS_PLAYER_CMD: /* the port's: a player's command, run by every machine (pcmd.h) */
       ret = pcmd_Arrived(&msg.sys);
       /* the port's: a command may change what the player may do (a profession, as gm_SetJob marks it), so the

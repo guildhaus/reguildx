@@ -2470,6 +2470,28 @@ int ls_ReadHistory(VFSFILE *f) {
   else                                                                         \
     (dst) = &(table)[(                                                         \
         int)(idx)]; /* a saved record index back to its record (-1: none) */
+typedef char ls_ApNameFits[CMSYS_AP_NAME * sizeof(int) + sizeof(he_ApEvents[0].name) <= CMSYS_ARGS * sizeof(int) ? 1
+                                                                                                         : -1];
+
+/* the port's: an older save's queues may hold a CMSYS_AP_EVENT, received or still to send, whose arrival registered
+   its AP event. That arrival does nothing now (every AP event is registered in place), so the load registers it, on
+   the machine whose save holds it */
+static void ls_TakeQueuedApEvents(void) {
+  G17MSG *queue[2], *m;
+  char name[sizeof(he_ApEvents[0].name)];
+  int i;
+
+  queue[0] = cm_FifoRecv;
+  queue[1] = cm_SendFifo_ptr;
+  for (i = 0; i < 2; i++)
+    for (m = queue[i]; m != 0; m = m->next)
+      if (m->type == CMMSG_SYS && m->sys.kind == CMSYS_AP_EVENT) {
+        memcpy(name, &m->sys.arg[CMSYS_AP_NAME], sizeof(name) - 1);
+        name[sizeof(name) - 1] = 0;
+        he_AddApEvent(m->sys.arg[CMSYS_AP_KEY], name, m->sys.arg[CMSYS_AP_INCOME], m->sys.arg[CMSYS_AP_COST]);
+        netsum_Trace("ls: a queued AP event of %d registered", m->sys.arg[CMSYS_AP_KEY]);
+      }
+}
 /* 0x520310, reads cm's message queues, the counterpart of ls_WriteMessageQueues 0x51c560: the 0x2000 records of cm_RecvPool and the heads cm_RecvQueue / cm_RecvFree, then (all 0x8000 cm_SendStates reset first: free, idx -1, value 0) the records of cm_SendRing (0x2000 of them before version 0x1003c, 0x8000 from it) and its head cm_SendQueue, cm_LastSeq, as many states of cm_SendStates, the group bounds cm_GroupFirstSeq / cm_GroupEndSeq and the three ids cm_LastCharId / cm_LastBuildingId / cm_LastObjectId. The records' prev / next and the heads are saved as record indices (-1 for none) and turned back into pointers. Returns 1, 0 when a read fails. */
 
 int ls_ReadMessageQueues(VFSFILE *f) {
@@ -2507,6 +2529,7 @@ int ls_ReadMessageQueues(VFSFILE *f) {
   LS_R(&cm_LastCharId, 4)
   LS_R(&cm_LastBuildingId, 4)
   LS_R(&cm_LastObjectId, 4)
+  ls_TakeQueuedApEvents();
   return 1;
 }
 /* 0x5205f0, the reader of the weather environment ls_WriteEnvironment writes: the winter-weather flag

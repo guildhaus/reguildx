@@ -6053,7 +6053,7 @@ struct AIBLD *gm_NearestBuilding(struct AIBLD *b, unsigned kind);
    round start alone gave it (main.c main_BeginPlayerRound, he_RunEveryFrameEvents).
    The port's: a shared kind, run once a round on every machine in the events' region at the day end's message
    (he.c he_RunRoundEvents), before the held rounds' count down: its sends in place, the demand 0x3e made in place, the
-   AP event registered in place (he_AddApEventShared), its news notices */
+   AP event registered in place (he_AddApEvent), its news notices */
 void he_RunRansom(AIJOB *ev) {
   AIJOB *x = ev;
   AICHAR *victim, *owner, *payer;
@@ -6087,7 +6087,7 @@ void he_RunRansom(AIJOB *ev) {
       return;
     }
     payer = gm_FindCharacterByMaster(b);
-    he_AddApEventShared(owner->id, txt_Ptrs[TXT_ENTFUEHRUNG_AP], -2, 0);
+    he_AddApEvent(owner->id, txt_Ptrs[TXT_ENTFUEHRUNG_AP], -2, 0);
     txt_Format(text, TXT_MN_DIEBESGILDE_LOESEGELD_EVENT_SPIELER_IST_ENTFUEHRT,
                &x->ransomSince);
     he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, 0);

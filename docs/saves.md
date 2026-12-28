@@ -45,6 +45,9 @@ A save holds records as its machine had them, copy marks included; a load makes 
 - The event bar's records' handlers run once to show their windows again (ls.c `ls_FixupAfterLoad`), but a shared
   kind's: its question's window opens per frame.
 
+- An older save's message queues may hold an AP event's message (`CMSYS_AP_EVENT`, received or still to send),
+  which nothing takes on arrival: the load registers its AP event (ls.c `ls_TakeQueuedApEvents`).
+
 A load restarts every walk and action, the animals and the scripts.
 
 ## Network saves

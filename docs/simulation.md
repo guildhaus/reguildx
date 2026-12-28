@@ -143,8 +143,11 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   Events and fights book their takings on the machine that runs them.
 - **On one machine**: the day master's other tasks (`CM_NET_MASTER`: the elections and offices, the round's events
   and figures); the elections on the council cutscene's host.
-- **AP events** (ransom, pillory, apprenticeship, university, lover): a shared kind's run registers its entry in place;
-  another sends `CMSYS_AP_EVENT`, which every machine registers on arrival.
+- **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
+  apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
+  same slots; the round change counts them down on every machine, and the player's machine takes its entries' cost.
+  Netsum's character rows carry each character's sums (`apIncome`, `apCost`, `apRounds`). `CMSYS_AP_EVENT` (0x4c)
+  stays reserved: only an older save's message queues hold one, and its load registers it.
 
 **The day's turn** (main.c `main_DayIncomesTurn`, `main_DayTurn`): the day master's tasks that read and write only
 shared state run in place on every machine, in the round's region, in two parts at two barriers among the master's

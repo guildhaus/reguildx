@@ -306,15 +306,10 @@ typedef struct
 #pragma pack(pop)
 extern HEAPEVENT he_ApEvents[0x100]; /* 0x758ca0, the AP events */
 int he_SumApEvents(int key);
-HEAPEVENT *he_AddApEvent(
-    int key, char *name, int income,
-    int cost); /* 0x53eec0, registers an AP event, returns it (0 when full) */
-/* the port's: an event's AP event on every machine, which main_RundenBeginn sums for every character there. A shared
-   region (a shared kind's run) registers it in place, as every machine runs the event; an event of one machine sends
-   it (CMSYS_AP_EVENT), and every machine, the sender too, registers it when it arrives (he_ApEventArrived, cm.c's
-   handler), at the same point of the message stream */
-void he_AddApEventShared(int key, const char *name, int income, int cost);
-void he_ApEventArrived(const int *arg);
+/* 0x53eec0, registers an AP event, returns it (0 when full). The port's: its callers run in a shared region (the
+   round's, the events'), so every machine has the same entries in the same slots; an older save's load registers
+   the ones its queues held (ls.c ls_TakeQueuedApEvents) */
+HEAPEVENT *he_AddApEvent(int key, char *name, int income, int cost);
 int he_SumApEventCosts(int key);
 void he_PostEvent6d(void);
 void he_PostEvent6b(void);

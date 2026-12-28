@@ -3109,7 +3109,7 @@ void he_RunFinePayment(AIJOB *e) {
    a stage of -2 or below ends it, a negative one frees it, and at stage 0 it registers an AP event of the event's
    character (e->chr) named TXT_MESSAGES_PRANGER, the negated amount +0xac as its income, counts one payment down
    and, with payments left, posts the event again 0x18 hours on, else frees it.
-   The port's: a shared kind as the fine, its AP event registered in place on every machine (he_AddApEventShared) */
+   The port's: a shared kind as the fine, its AP event registered in place on every machine (he_AddApEvent) */
 
 void he_RunPilloryPunishment(AIJOB *e) {
   int st = e->stage;
@@ -3118,7 +3118,7 @@ void he_RunPilloryPunishment(AIJOB *e) {
     if (st >= 0) {
       if (st != 0)
         return;
-      he_AddApEventShared(e->chr, txt_Ptrs[TXT_MESSAGES_PRANGER], -e->punishAmount, 0);
+      he_AddApEvent(e->chr, txt_Ptrs[TXT_MESSAGES_PRANGER], -e->punishAmount, 0);
       e->punishDays = e->punishDays - 1;
       if (e->punishDays != 0) {
         e->end = ai_Time_rec;
@@ -3271,7 +3271,7 @@ void he_RunApprenticeship(AIJOB *e) {
     e->trialRounds++;
     e->end.hour += 0x18;
     cm_SendExSetHE(e->trialRounds >= 3, e);
-    he_AddApEventShared(teacher->id, text, 0, -t->trialCost);
+    he_AddApEvent(teacher->id, text, 0, -t->trialCost);
     return;
   case 1:
     c = &ai_Chars[e->chr];
@@ -3355,7 +3355,7 @@ void he_RunUniversity(AIJOB *e) {
     e->trialSteps++;
     e->stage = e->trialSteps >= 5;
     e->end.hour += 0x18;
-    he_AddApEventShared(teacher->id, text, 0, -t->trialStepCost);
+    he_AddApEvent(teacher->id, text, 0, -t->trialStepCost);
     return;
   case 1:
     c = &ai_Chars[e->chr];
@@ -5448,7 +5448,7 @@ void he_StartLover(AIJOB *e) {
    flag 0x800000 cleared, at stage 1 the relation falls by (2 + rounds) * 5); stage -2 frees it with the relation
    -(8 + rounds) * 5.
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, so stage 2
-   goes on as the posting done, and the AP event registered in place (he_AddApEventShared). The mistress window's
+   goes on as the posting done, and the AP event registered in place (he_AddApEvent). The mistress window's
    posts (lc.c ai_MistressAffairWindow, stages 1 and 3) reach every machine as messages */
 
 void he_RunLover(AIJOB *e) {
@@ -5500,7 +5500,7 @@ void he_RunLover(AIJOB *e) {
       txt_Format(text, TXT_M_VERSCHIEDENE_GELIEBTE, lover->id);
     else
       txt_Format(text, TXT_M_VERSCHIEDENE_GELIEBTE + 1, lover->id);
-    he_AddApEventShared(e->chr, text, -l->loverPay, 0);
+    he_AddApEvent(e->chr, text, -l->loverPay, 0);
     l->loverRounds++;
     gm_AddTime(&e->end, 0x18, 0, 0);
     cm_SendExSetHE(0, e);

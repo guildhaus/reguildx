@@ -1015,8 +1015,8 @@ typedef struct
    generator when it comes back (f3init.c init_SetupNewGame), so that a recording holds it (netrec.h). A network
    game's seed comes with CMSYS_MISSION_MODE */
 #define CMSYS_GAME_SEED 0x4b
-/* the port's: an AP event (he.h he_AddApEventShared) that an event's active copy registered, for the other machines:
-   main.c main_RundenBeginn sums every character's AP events on every machine */
+/* the port's: an AP event, which only an older save's message queues hold: its load registers it (ls.c
+   ls_TakeQueuedApEvents), no machine sends one and its arrival does nothing. The number is not given to another */
 #define CMSYS_AP_EVENT 0x4c
 #define CMSYS_AP_KEY 0
 #define CMSYS_AP_INCOME 1

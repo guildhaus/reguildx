@@ -163,19 +163,23 @@ static void ns_CollectObjects(void) {
   qsort(ns_ObjSlots, ns_NObjs, sizeof(ns_ObjSlots[0]), ns_ObjOrder);
 }
 
-/* each character's AP events summed by their key, the character's slot (he.c he_SumApEvents) */
-static int ns_ApIncome[AI_MAX_CHARS], ns_ApCost[AI_MAX_CHARS];
+/* each character's AP events summed by their key, the character's slot (he.c he_SumApEvents), and the rounds its
+   used entries have left (he_CountDownApEvents frees an entry at 0) */
+static int ns_ApIncome[AI_MAX_CHARS], ns_ApCost[AI_MAX_CHARS], ns_ApRounds[AI_MAX_CHARS];
 
 static void ns_CollectApEvents(void) {
   const HEAPEVENT *e;
 
   memset(ns_ApIncome, 0, sizeof(ns_ApIncome));
   memset(ns_ApCost, 0, sizeof(ns_ApCost));
+  memset(ns_ApRounds, 0, sizeof(ns_ApRounds));
   for (e = he_ApEvents; e < he_ApEvents + sizeof(he_ApEvents) / sizeof(he_ApEvents[0]); e++) {
     if (e->key < 0 || e->key >= AI_MAX_CHARS)
       continue;
     ns_ApIncome[e->key] += e->income;
     ns_ApCost[e->key] += e->cost;
+    if (e->income != 0 || e->cost != 0 || e->name[0] != 0)
+      ns_ApRounds[e->key] += e->counter;
   }
 }
 
@@ -279,10 +283,11 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "picture", c->picture);
   ns_Int(r, "v190", c->v190);
   ns_Int(r, "money", c->money);
-  /* the sums of its AP events (he_ApEvents, whose slots differ between machines), which main_RundenBeginn adds to
-     `money` on every machine */
+  /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `money` on every machine, and
+     its player's machine takes their cost at the round change (main_BeginPlayerRound) */
   ns_Int(r, "apIncome", ns_ApIncome[c - ai_Chars]);
   ns_Int(r, "apCost", ns_ApCost[c - ai_Chars]);
+  ns_Int(r, "apRounds", ns_ApRounds[c - ai_Chars]);
   ns_Int(r, "spent198", c->spent198);
   ns_Int(r, "wage", c->wage);
   ns_Int(r, "v1a0", c->v1a0);
