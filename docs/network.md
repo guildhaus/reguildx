@@ -22,6 +22,14 @@ The server keeps no game state. It orders messages and relays them: the sender's
 `idx = -1`, and `sender` is the player index (the one CMSYS_NET_PLAYER gave), not the connection's slot. A failing
 connection drops only itself.
 
+**The start.** Once every player is ready, the lobby closes and each game gets its net flags and player index at
+once. The host uploads its game (ls.c), paced only by its link:
+- A new game: the city file, which the server sends on to every game; each loads it (`ls_ReceiveGame`).
+- A loaded game: only its .SRV's header up to the clock (`ls_SendSaveStart`, `LS_SAVE_START` bytes), from which the
+  server takes the version, the flags and the clock; every machine loads its own save (docs/saves.md).
+
+The start flag follows, a new game's once every game has sent a message after the city, a loaded game's at once.
+
 ## The transport
 
 The game (net.c, udp.c) and the server use SDL3_net. The game stream is UDP on the game's port (`[Network] Port`):

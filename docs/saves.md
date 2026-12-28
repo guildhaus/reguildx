@@ -48,5 +48,6 @@ A load restarts every walk and action, the animals and the scripts.
 ## Network saves
 
 Each machine of a network game saves and loads its own copy (`Gamedata\network\<name>[-<SAVETAG>].SAV`). The round's
-autosave waits for the acks of the humans still in the game. A network game loaded from a save cannot be replayed
-(docs/testing.md).
+autosave waits for the acks of the humans still in the game. A loaded network game's host sends the server only the
+start of its .SRV's header, for the clock (docs/network.md, the start). A network game loaded from a save cannot be
+replayed (docs/testing.md).

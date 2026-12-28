@@ -2664,12 +2664,36 @@ int ls_FixupAfterLoad(void) {
   ai_UpdateWind();
   return 1;
 }
+/* the size, then the blocks of 0x80 bytes, then waits until nothing is queued. The port's: without the original's
+   Sleep(15) after every 16th block, which held a new game's city upload at 136 KB/s: the link's window paces the
+   stream (docs/network.md) */
+static void ls_SendBlocks(char *buf, int size) {
+  char *p;
+  int sent;
+
+  cm_SendLoadSize(size);
+  p = buf;
+  sent = 0;
+  while (sent < size) {
+    if (cm_SendLoadBlock(p) != -1) {
+      p += 0x80;
+      sent += 0x80;
+    }
+    sv_PumpMessages();
+    sv_PumpNet();
+  }
+  while (cm_SendFifo_ptr != 0) {
+    sv_PumpMessages();
+    sv_PumpNet();
+  }
+}
+
 /* 0x520a30, sends the save game file `name` to the other players: opens it "rbn" (vfs_Tfopen), takes its length (vfs_ftell, rounded up to a multiple of 0x80), reads it into a mem_Alloc'd "ls_SendGame" buffer (vfs_fread) and hands it out in blocks of 0x80 bytes (cm_SendLoadBlock, the size first in cm_SendLoadSize; a Sleep(15) after every 16th block; the network pumps sv_PumpMessages / sv_PumpNet between), then waits until nothing is queued in cm_SendFifo_ptr. Closes the file and frees the buffer. Returns 1, 0 when the file or the buffer fails */
 
 int ls_SendGame(char *name) {
   VFSFILE *fh;
-  int len, size, sent, cnt = 0;
-  char *buf, *p;
+  int len, size;
+  char *buf;
 
   fh = vfs_Tfopen(name, "rbn", vfs_Root);
   if (fh == 0)
@@ -2688,25 +2712,29 @@ int ls_SendGame(char *name) {
     vfs_fclose(fh);
     return 0;
   }
-  cm_SendLoadSize(size);
-  p = buf;
-  sent = 0;
-  while (sent < size) {
-    if (cm_SendLoadBlock(p) != -1) {
-      p += 0x80;
-      sent += 0x80;
-      if (cnt++ % 16 == 0)
-        Sleep(0xf / sdl3_TimeScale); /* paced as much faster as the game's clock (TIMESCALE) */
-    }
-    sv_PumpMessages();
-    sv_PumpNet();
-  }
-  while (cm_SendFifo_ptr != 0) {
-    sv_PumpMessages();
-    sv_PumpNet();
-  }
+  ls_SendBlocks(buf, size);
   mem_Free(buf);
   vfs_fclose(fh);
+  return 1;
+}
+
+/* the port's: a loaded network game's upload, the start of the save `name`'s header up to its clock (LS_SAVE_START
+   bytes, decompressed) in one block: the server reads only its version, flags and clock (session.zig
+   readSaveStart), and every machine loads its own save. Returns 1, 0 when the file cannot be read */
+int ls_SendSaveStart(char *name) {
+  VFSFILE *fh;
+  char buf[0x80];
+  int n;
+
+  fh = vfs_Tfopen(name, "rb", vfs_Root);
+  if (fh == 0)
+    return 0;
+  memset(buf, 0, sizeof(buf));
+  n = vfs_fread(buf, 1, LS_SAVE_START, fh);
+  vfs_fclose(fh);
+  if (n <= 0)
+    return 0;
+  ls_SendBlocks(buf, sizeof(buf));
   return 1;
 }
 /* 0x520b80, takes the save game that arrived over the network: waits (pumping messages and the network) until

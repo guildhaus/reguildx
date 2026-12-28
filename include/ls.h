@@ -63,6 +63,8 @@ int ls_ReadEnvironment(struct VFSFILE *f);             /* 0x5205f0 */
 int ls_FixupAfterLoad(void);                           /* 0x5206b0 */
 int ls_SendGame(char *name);                           /* 0x520a30 */
 int ls_ReceiveGame(void);                              /* 0x520b80 */
+/* the port's: a loaded network game's upload, the save's LS_SAVE_START bytes */
+int ls_SendSaveStart(char *name);
 
 #ifndef DATA_VIEWS_H
 #endif

@@ -69,6 +69,9 @@ typedef struct
                  ("Savegame" before 0x10039) */
 } LSHDR;
 typedef char ls_AssertLSHDR[sizeof(LSHDR) == 0xfc ? 1 : -1];
+/* the port's: the bytes of a save file's header up to its clock's end (the file has no pad25), all the server reads
+   of a loaded game (ls.c ls_SendSaveStart, src/zig/server/session.zig readSaveStart) */
+#define LS_SAVE_START 0x3d
 
 typedef struct LSSAVE { /* 0x280 bytes at 0x75e640 (ls_stPathSave) */
   char path

@@ -2824,9 +2824,9 @@ int init_StartNetworkGame(char *name) {
      loads), until the host's seed comes with the mission mode (simrng.zig) */
   simrng_Seed(0);
   netsum_Trace("start: waits for the net flags"); /* the port's network trace (netsum.h), the steps below */
-  /* the port's: cm_NetFlags is not cleared here but before the lobby (main_GameLoop): the server's flags can come
-     while the lobby is still open (it closes when this machine sees everybody ready, which can be after the
-     server's 2 s pause), and clearing them here lost them: the start waited forever */
+  /* the port's: cm_NetFlags is not cleared here but before the lobby (main_GameLoop): the server sends its flags
+     as its lobby ends, which can be before this machine's lobby has seen everybody ready and closed, and clearing
+     them here lost them: the start waited forever */
   do {
     sv_PumpMessages();
     sv_PumpNet();
@@ -2953,38 +2953,38 @@ int init_StartNetworkGame(char *name) {
 }
 /* 0x5112d0, the client's side of a network game: names gamedata/network/<saveName>.SAV / .SRV, sends its .SRV when the host asks, waits for the host's flags, then loads the .SAV the host sent (ls_LoadGame, 5) and the local data. Returns 1 when the .SRV could not be read, else 0. */
 int init_JoinNetworkGame(int saveName) {
-  int r;
-  char a[0x104], b[0x104], c[0x200];
+  char a[0x104], b[0x104];
 
   main_NetSavePath(a, (char *)saveName, "SAV");
-  sprintf(c, txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT_CLIENTS],
-          ai_NumPlayers);
-  init_ShowStatus((intptr_t)c);
+  init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT]);
   /* the port's: as init_StartNetworkGame (a saved game sends no seed: the generator keeps this one) */
   simrng_Seed(0);
   /* the port's: cm_NetFlags cleared before the lobby, as in init_StartNetworkGame */
+  netsum_Trace("start: waits for the net flags");
   do {
     sv_PumpMessages();
     sv_PumpNet();
   } while (cm_NetFlags == 0);
+  netsum_Trace("start: net flags 0x%x", cm_NetFlags);
   if ((cm_NetFlags & CM_NET_HOST) != 0) {
-    main_NetSavePath(b, (char *)saveName, "SRV");
-    init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_SEND]);
-    r = ls_SendGame(b);
-    if (r == 0)
-      return 1;
-    if ((cm_NetFlags & CM_NET_HOST) != 0) {
-      int args[CMSYS_ARGS];
+    int args[CMSYS_ARGS];
 
-      args[0] = ai_NumPlayers;
-      cm_SendExSysMessage(CMSYS_NUM_PLAYERS, args);
-    }
+    main_NetSavePath(b, (char *)saveName, "SRV");
+    /* the port's: only the header's start, the one part the server reads; every machine loads its own .SAV */
+    if (ls_SendSaveStart(b) == 0)
+      return 1;
+    args[0] = ai_NumPlayers;
+    cm_SendExSysMessage(CMSYS_NUM_PLAYERS, args);
   }
+  netsum_Trace("start: waits for the start flag");
   while ((cm_NetFlags & CM_NET_STARTED) == 0) {
     sv_PumpMessages();
     sv_PumpNet();
   }
+  init_ShowStatus((intptr_t)txt_Ptrs[TXT_LADETEXT + 2]); /* "Szenario wird geladen." */
+  netsum_Trace("start: loads %s", a);
   ls_LoadGame(a, 5);
+  netsum_Trace("start: loaded, sync wait");
   sv_NetworkSyncWait(0x24087);
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT_LOCAL]);
   init_LocalData();

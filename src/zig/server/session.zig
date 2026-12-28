@@ -19,8 +19,7 @@
 //!   lobby      the closing of the last iteration's leavers, the count of the connections (without the ones
 //!              accepted since the last step: the C counts before srv_Accept), the start check, the announcement,
 //!              then the received messages (the hello, the lobby); the lobby ends at the step after the start check
-//!              passed, after that iteration's closing, as the C's do-while
-//!   pause      the C's Sleep(2000) before the net flags: nothing is read
+//!              passed, after that iteration's closing, as the C's do-while; then the net flags go out
 //!   upload     the check for the host's whole game, then the received messages (the host's blocks)
 //!   send_game  the next message of the game to each connection, then the received messages
 //!   loading    the check that every connection has sent its first message, then the received messages
@@ -64,6 +63,9 @@
 //! - A connection lost in the game without its CMSYS_PLAYER_LEFT gets one made for it (`announceLeave`), so that
 //!   every game knows the departure as a quit's; the C sent none and the others never heard of it.
 //! - The net player carries the game's flags, the host's (`game_flags`).
+//! - The net flags go right after the lobby. The C slept 2 s before them: its games cleared their flags once their
+//!   lobby had closed, and a flag that came sooner was lost. The port's games clear them before the lobby (main.c
+//!   main_GameLoop).
 
 const std = @import("std");
 const zio = @import("zio");
@@ -83,8 +85,6 @@ pub const Slot = u8;
 
 /// SRV_ANNOUNCE_MS (divided by the TIMESCALE: a joiner's scan is as much shorter, main.c main_FindDirectGame)
 pub const announce_ms = 3000;
-/// srv_Main's Sleep between the start check and the net flags (divided by the TIMESCALE)
-pub const start_pause_ms = 2000;
 /// srv_Main's Sleep per iteration (divided by the TIMESCALE in the upload's and fan-out's loops)
 pub const loop_ms = 15;
 /// the game loop's sleep: the port's turns go as soon as the games' TURN_DONEs allow (LOCKSTEP)
@@ -247,7 +247,7 @@ pub const Solo = struct {
     }
 };
 
-pub const Phase = enum { lobby, pause, upload, send_game, loading, game, stopped };
+pub const Phase = enum { lobby, upload, send_game, loading, game, stopped };
 
 pub const Output = struct {
     closes: std.ArrayList(Close) = .empty,
@@ -272,7 +272,7 @@ const Conn = struct {
     flags: Flags = .{},
     id: i32 = 0,
     player: LobbyPlayer = std.mem.zeroes(LobbyPlayer),
-    /// the port's: the game's player index of the connection (CMSYS_NET_PLAYER's), from the start's pause; its
+    /// the port's: the game's player index of the connection (CMSYS_NET_PLAYER's), from the lobby's end; its
     /// messages in the game are relayed with it as their sender, so that every game knows whose a message is in the
     /// numbers its AI shares the characters by (src/aishared.c, the home machine). A lobby leaver's slot left a gap
     /// that the indexes close
@@ -368,7 +368,6 @@ pub const Session = struct {
     accepted_since_step: u32 = 0,
     last_announce: ?u64 = null,
     lobby_done: bool = false,
-    pause_until: u64 = 0,
     iteration: u32 = 0,
     traced_wait: [conn_count]u32 = @splat(0),
     traced_game: [conn_count]u32 = @splat(0),
@@ -518,7 +517,6 @@ pub const Session = struct {
         while (true) {
             const go_on = switch (s.phase) {
                 .lobby => try s.lobbyStep(now),
-                .pause => try s.pauseStep(now),
                 .upload => try s.uploadStep(),
                 .send_game => try s.sendGameStep(),
                 .loading => try s.loadingStep(),
@@ -541,7 +539,7 @@ pub const Session = struct {
             try s.close(@intCast(i), true);
         }
         if (s.lobby_done) {
-            try s.endLobby(now);
+            try s.endLobby();
             return s.phase != .stopped;
         }
         var count: u32 = 0;
@@ -563,8 +561,9 @@ pub const Session = struct {
         return false;
     }
 
-    /// After srv_Main's waiting loop: the connections go from the lobby into the game, the host uploads.
-    fn endLobby(s: *Session, now: u64) Allocator.Error!void {
+    /// After srv_Main's waiting loop: the connections go from the lobby into the game, each gets its net flags and
+    /// player index, the host uploads.
+    fn endLobby(s: *Session) Allocator.Error!void {
         for (s.conns[0..conn_count]) |*c| {
             if (c.flags.used) {
                 c.flags.lobby = false;
@@ -580,15 +579,6 @@ pub const Session = struct {
         };
         host.flags.loader = true;
         try s.traceConns("all joined, sends the net flags");
-        s.phase = .pause;
-        s.pause_until = now + start_pause_ms / s.timescale;
-    }
-
-    fn pauseStep(s: *Session, now: u64) Allocator.Error!bool {
-        if (now < s.pause_until) {
-            s.out.sleep_ms = @intCast(@min(s.pause_until - now, start_pause_ms));
-            return false;
-        }
         var j: i32 = 0;
         for (s.conns[0..conn_count], 0..) |c, i| {
             if (!c.flags.live()) continue;
@@ -602,7 +592,6 @@ pub const Session = struct {
         }
         s.phase = .upload;
         s.iteration = 0;
-        return true;
     }
 
     fn uploadStep(s: *Session) Allocator.Error!bool {
@@ -1511,7 +1500,7 @@ pub const Session = struct {
         const c = &s.conns[slot];
         if (!c.flags.used) return;
         const was_host_needed = c.flags.host and switch (s.phase) {
-            .lobby, .pause, .upload => true,
+            .lobby, .upload => true,
             else => false,
         };
         // a joined player lost without its LEAVE: the others' lobbies drop its record only on a LEAVE (cmlobby.c
@@ -1542,8 +1531,7 @@ pub const Session = struct {
         s.out.stop = true;
     }
 
-    /// the sleep of the upload and fan-out loops: every pace_every-th iteration, TIMESCALE times shorter (the
-    /// game's pacing of its upload, ls_SendGame, is scaled alike)
+    /// the sleep of the upload and fan-out loops: every pace_every-th iteration, TIMESCALE times shorter
     fn pace(s: *Session) void {
         s.out.sleep_ms = if (s.iteration % pace_every == 0) loop_ms / s.timescale else 0;
         s.iteration +%= 1;
@@ -1789,15 +1777,12 @@ const Test = struct {
         try t.send(slot, m);
     }
 
-    /// The lobby of n connections ready, the 2 s pause over, the net flags sent
+    /// The lobby of n connections ready, the net flags sent
     fn started(t: *Test, n: usize) !void {
         try t.lobby(n);
         for (0..n) |i| try t.ready(@intCast(i));
         try t.step();
         try t.step();
-        try t.step();
-        try testing.expectEqual(Phase.pause, t.s.phase);
-        t.now += start_pause_ms;
         try t.step();
         try testing.expectEqual(Phase.upload, t.s.phase);
     }
@@ -2236,12 +2221,12 @@ test "the start: all the game's connections in and joined, the announcement ever
     try testing.expectEqual(2, t.s.out.announce.?.joined);
     try testing.expect(t.s.lobby_done);
     try t.step();
-    try testing.expectEqual(Phase.pause, t.s.phase);
+    try testing.expectEqual(Phase.upload, t.s.phase);
     try testing.expect(t.traced("all joined, sends the net flags"));
     try testing.expectEqual(null, t.s.acceptSlot());
 }
 
-test "after 2 s the net flags: host and master to the host, joined to the others, the players numbered" {
+test "at the lobby's end the net flags: host and master to the host, joined to the others, the players numbered" {
     var t = try Test.init(3);
     defer t.deinit();
     // the host's flags, every machine's
@@ -2250,12 +2235,8 @@ test "after 2 s the net flags: host and master to the host, joined to the others
     for (0..3) |i| try t.ready(@intCast(i));
     try t.step();
     try t.step();
-    try t.step();
+    try testing.expect(t.s.lobby_done);
     t.drain();
-    try t.step();
-    try t.nothing(0);
-    try testing.expect(t.s.out.sleep_ms > loop_ms);
-    t.now += start_pause_ms;
     try t.step();
     for (0..3) |i| {
         const flags = (try t.next(@intCast(i), .netflags)).data[0];
@@ -2286,9 +2267,8 @@ test "the player indexes close the gap of a lobby leaver's slot, in the order of
     try t.step();
     t.drain();
     for ([_]Slot{ 0, 2 }) |i| try t.ready(i);
-    for (0..3) |_| try t.step();
+    for (0..2) |_| try t.step();
     t.drain();
-    t.now += start_pause_ms;
     try t.step();
     try testing.expectEqual(Phase.upload, t.s.phase);
     for ([_]Slot{ 0, 2 }, 0..) |i, k| {
@@ -2399,15 +2379,18 @@ test "the fan-out: the size, then a block per step to every connection, the host
 }
 
 test "a game the header says is kept is not sent on, nor waited for" {
+    // a loaded game's host uploads its header's start alone, plain, in one block (ls.c ls_SendSaveStart)
     var t = try Test.init(2);
     defer t.deinit();
     try t.started(2);
     t.drain();
-    var game = saveGame(save.newest, 3, 10, 0);
+    var game: [frame.block_len]u8 = @splat(0);
+    game[0 .. @sizeOf(frame.SaveHead) - 3].* = saveGame(save.newest, 3, 10, 0);
     game[4] |= save.kept;
     try t.upload(&game);
     try t.step();
     try testing.expectEqual(Phase.game, t.s.phase);
+    try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 0, .sec = 0 }, t.s.clock);
     for (0..2) |i| try testing.expectEqual(frame.net.started, (try t.next(@intCast(i), .netflags)).data[0]);
 }
 

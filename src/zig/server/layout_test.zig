@@ -83,6 +83,7 @@ const zig_values = .{
     .{ "LSHDR.playerByte", @offsetOf(frame.SaveHead, "player_byte") },
     .{ "LSHDR.players", @offsetOf(frame.SaveHead, "players") },
     .{ "LSHDR.time", @offsetOf(frame.SaveHead, "time") },
+    .{ "LS_SAVE_START", @sizeOf(frame.SaveHead) - @sizeOf(@FieldType(frame.SaveHead, "pad25")) },
     .{ "CMMSG_COUNT", frame.type_count },
     .{ "CMSYS_ARGS", frame.sys_args },
     .{ "CMSYS_END_ROUND", @backingInt(frame.Sys.end_round) },
