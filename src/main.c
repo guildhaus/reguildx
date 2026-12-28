@@ -110,6 +110,7 @@ void main_EndRound(void);
 void main_RoundReport(void);
 
 void main_SettleRound(unsigned short pl);
+void main_UpdateFigures(void);
 void main_PlayOutro(void);
 
 extern unsigned int d3anim_CacheMax; /* 0x5f927c, d3_anim.h */
@@ -3328,22 +3329,27 @@ static void main_DayIncomesTurn(void) {
   ai_SharedEnd(region);
 }
 
-/* the port's (docs/simulation.md, the day's turn): the day master's founders and councils, the town's daily affairs
-   of the daily event checks and his steps 9 to 11, in place on every machine in the round's region at the second of
-   the day's barriers, after the master's other steps have arrived, in the original's order */
+/* the port's (docs/simulation.md, the day's turn): the town's daily affairs of the day master's daily event checks,
+   his rank-ups (gv_CheckRankUps), the citizens' flags, the statistics, the founders, the relations' decay, the
+   councils and, last in the original's day, the figures' update with the computers' master exams
+   (main_UpdateFigures), in place on every machine in the round's region at the second of the day's barriers, after
+   the master's other steps have arrived, in the original's order: the founders and the councils' new members come
+   after the rank-ups, which leave them for the next day */
 static void main_DayTurn(void) {
   AISHARED region;
   int i;
 
   region = ai_SharedBegin(AI_PART_ROUND);
-  he_SpawnFounders();
-  hmt_FillCouncils();
   he_PostDailyEvents();
+  gv_CheckRankUps();
   ai_RollCharFlags();
   ord_UpdateStatistics();
+  he_SpawnFounders();
   for (i = 0; i < AI_MAX_CHARS; i++)
     cm_SendRelations(-1, ai_Chars[i].netId, 0, 3);
   cm_SendRelations(-1, -1, 0, 4);
+  hmt_FillCouncils();
+  main_UpdateFigures();
   ai_SharedEnd(region);
 }
 
@@ -4112,7 +4118,10 @@ void main_UpdateFigure(int i) {
     cm_SendFieldDeltas();
   }
 }
-/* 0x53a450, per-frame update of every character (768, ai_Chars): a figure with a job or a title goes through main_UpdateFigure; a bankrupt kind 2 / 4 / 5 loses health (the float at +0x1c plus 5); a set +0x1b1 byte is sent as a field delta (0xff) */
+/* 0x53a450, per-frame update of every character (768, ai_Chars): a figure with a job or a title goes through main_UpdateFigure; a bankrupt kind 2 / 4 / 5 loses health (the float at +0x1c plus 5); a set +0x1b1 byte is sent
+   as a field delta (0xff).
+   The port's: the master ran it at the round's end; it runs last in the day's turn on every machine (main_DayTurn),
+   its sends and the master exams 0x24 in place */
 
 void main_UpdateFigures(void) {
   AICHAR *ch;
@@ -4567,8 +4576,6 @@ void main_BeginPlayerRound(void) {
     he_DailyEventChecks();
     main_Nothing();
     main_DayStep();
-    gv_CheckRankUps();
-    main_DayStep();
     ord_GetMessageRecord(&rec);
     if (rec.enabled == -1)
       ord_InitMessageRecord(1, 1.0f, 0.5f,
@@ -4605,8 +4612,6 @@ void main_BeginPlayerRound(void) {
         hst_YearlyHistory(1);
     }
   }
-  if ((cm_NetFlags & CM_NET_MASTER) != 0)
-    main_UpdateFigures();
   snd_AmbientOn = (unsigned char)sv;
 }
 

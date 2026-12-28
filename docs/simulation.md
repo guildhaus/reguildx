@@ -147,7 +147,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   deeds' fees, the burglaries' and robberies' takings, the pickpockets' and the ransoms. A fight books its loot
   (`lootTakings`) on the machine that runs it, and netsum keeps it and its total (`missionMoney[1]`) local.
 - **On one machine**: the day master's other tasks (`CM_NET_MASTER`: the day end's election check and its council
-  party, the round's events and figures); the elections on the council cutscene's host.
+  party, the round's events); the elections on the council cutscene's host.
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
   apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
   same slots; `main_RundenBeginn` counts them down on every machine right before its grant, as the original's round
@@ -172,9 +172,13 @@ before the next barrier, so every machine sees them in the same place.
   0x22 elected; a town's missing building is built in place on a site of the town scene, which a network game shows
   alike on every machine; the news are notices), in the original's order. Every message before the barrier is in the
   incomes and cleared by them, every one after it is kept.
-- The second part, after the master's daily event checks: the founders (`he_SpawnFounders`) and
-  the councils' new members (`hmt_FillCouncils`), whose created characters a region's slot gives at once, the town's
-  daily affairs (docs/events.md), the citizens' daily flags, the statistics and the relations' decay.
+- The second part, after the master's daily event checks, in the original's order: the town's daily affairs
+  (docs/events.md), the rank-ups (`gv_CheckRankUps`: a ceremony 0x69 for a human, the level for any other, the
+  citizenship's news a notice), the citizens' daily flags, the statistics, the founders (`he_SpawnFounders`), the
+  relations' decay, the councils' new members (`hmt_FillCouncils`), whose created characters a region's slot gives at
+  once, and the figures (`main_UpdateFigures`: the days in the job, the computers' master exams 0x24, the bankrupt
+  masters' health), the original's round end. The founders and the councils' new members come after the rank-ups, which
+  leave them for the next day.
 
 Both come before `main_EndRound` and the next day's clock.
 

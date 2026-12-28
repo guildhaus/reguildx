@@ -1312,7 +1312,9 @@ void gv_SentenceText(AICHAR *c, int a, char *out) {
    in the building (5, 0xf): field 0x1c8 gets 0x4000 (cm_SendSetField) and a player's character the news 0x161d
    ("_NACHRICHTEN_HS_25"), the rank itself is not raised here. Below rank 9 the new rank goes to a player's character as
    the message 0x69 (flags 9, due at 7 o'clock), to any other one as the field 0xd; the rise of a kind 5 / 6 / 7 character
-   is told to the other player characters (the first ai_NumPlayers of them; a kind 5 one's news a few hours later). */
+   is told to the other player characters (the first ai_NumPlayers of them; a kind 5 one's news a few hours later).
+   The port's: it runs in the round's region on every machine (main.c main_DayTurn), so its sends apply in place, the
+   ceremonies' delays draw from the region's stream and the citizenship news is a notice */
 
 void gv_CheckRankUp(unsigned i) {
   AICHAR *c;
@@ -1341,8 +1343,7 @@ void gv_CheckRankUp(unsigned i) {
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_CITIZENSHIP_DUE, 0);
     if (AICHAR_IS_HUMAN(c->kind)) {
       txt_Format(text, TXT_VERLEIHUNG_TITEL_BUERGERRECHT_KAUFEN, c->id);
-      he_MessageBoxQuickjump(c->netId, -1, text, 0, 0x5fd, bld->id, item->objId,
-                             0, "_NACHRICHTEN_HS_25");
+      he_NoticeQuickjump(c->netId, -1, text, 0, 0x5fd, bld->id, item->objId, 0, "_NACHRICHTEN_HS_25");
     }
     return;
   } else if (worth > gv_RankWorth[next] && rank < 9) {
