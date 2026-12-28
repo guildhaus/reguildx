@@ -712,3 +712,4 @@
 {"v":1,"id":["01MAYD88WM2B5SFT2Y1JAJ2KTA","01MAYD88VMSGSK49ATSBWAY1QH"],"add.issue":{"id":"01MAYD88WK62KY0KS8SQAB5P64","parent":"01MAPRHZTKVKM2MXTHF81CKBQR","name":"P4.B74 A new master for a masterless building pays past the character array","rank":"ffffffffffffffff96f96f95"}}
 {"v":1,"id":["01MAYD88WNX9W56RAB7C8SEKCG","01MAYD88WM2B5SFT2Y1JAJ2KTA"],"edit.description":{"id":"01MAYD88WK62KY0KS8SQAB5P64","md":"0x565a22 reads &ai_Chars[0xffff] and pays the share there. P4.23 skips the share and news. Fix (approved): pay the share to the record's character, the seller."}}
 {"v":1,"id":["01MAYD88WPMMYQ01VM23CMAZ75","01MAYD88WNX9W56RAB7C8SEKCG"],"add.issue.tag":{"id":"01MAYD88WK62KY0KS8SQAB5P64","tag":"01MAS5R5WZBBAGN2MNVF6GYZNQ"}}
+{"v":1,"id":["01MAYD8VZS1G9J37R9PG8WRDPW","01MAYD88WPMMYQ01VM23CMAZ75"],"move.node":{"id":"01MAYD81BSBNB2ZJTZTG75V29K","parent":"01MAPRHZTKVKM2MXTHF81CKBQS","rank":"fffffffdffffffffffffffff"}}
