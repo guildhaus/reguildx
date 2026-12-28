@@ -1528,7 +1528,9 @@ unsigned int ai_FillWeddingTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    (AICHAR.flags1c8 0x400) the other side of its insult event 0x47 (role 0), then the characters (spyingVictim) of the
    crime events 0x18 of me (role 1). With max 0 it only counts them; else it fills rows with them (LCAMOUNTROW.rec,
    x2c the role; the crimes up to max rows) and gives each the corner icons (ai_AmountRowStatus) and the partner
-   filter filter (ai_PassesPartnerFilter, pickable); returns the count */
+   filter filter (ai_PassesPartnerFilter, pickable); returns the count. The insult is one that holds the quarrel marks
+   (insultMarks): fixes the original's bug, which took the first record naming me (0x5bfab0, 0x5bfb55), a refused or
+   declined one too in the two minutes before it is freed */
 
 unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
@@ -1542,6 +1544,8 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   if (max == 0) {
     if ((me->flags1c8 & AI_CHF_QUARREL) != 0) {
       for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
+        if (ev->insultMarks == 0)
+          continue;
         if (ev->partner1 == me->netId) {
           if (gm_FindChar(ev->partner2) != 0)
             count = 1;
@@ -1565,6 +1569,8 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   c = 0;
   if ((me->flags1c8 & AI_CHF_QUARREL) != 0) {
     for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
+      if (ev->insultMarks == 0)
+        continue;
       if (ev->partner1 == me->netId) {
         c = gm_FindChar(ev->partner2);
         break;
