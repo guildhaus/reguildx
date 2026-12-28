@@ -139,6 +139,15 @@ round's settlement, a random message or a gypsy's curse sends, and their rounds,
   alchemist joins the laboratory's group in place and leaves it as an errand's workers do. The order's comment of the
   selected workers plays on the machine whose player ordered it.
 
+**The offers and the ceremonies** (an offer for a building 0x21, a held character's bribe to the jailer 0x39, the
+passed master exam 0x26, a title 0x69 and a skill's new level 0x6a) are questions to a human (below), made by the
+message their window, the day's rank check, a computer's citizenship or a training sends:
+- An offer asks a human master at once, and a bribe a human jailer: yes sells or frees, no refuses, another click
+  refuses the offer and ends the bribe unsaid, as the original's did. A computer decides at the record's end, as the
+  original's did, by the events' stream. An offer whose building has another master by then is refused.
+- A ceremony gives what it tells once due, on every machine: the exam its new job and the other humans' notices, the
+  title the character's rank; the window only shows it, its button, a right click or Enter closing it.
+
 ## The questions
 
 A question is a shared kind whose record asks its character, a human, in a window of the event bar:
@@ -157,8 +166,8 @@ shared), its window opener (`he_SetQuestionWindow`), its click where it shows mo
 (`he_SetQuestionClick`), and its run handler on the asking and the answered stages.
 
 Each question's own rule is in its run handler. Those the original asked in a box that waited for a click (the master
-exam's announcement, the election's award, the donation) ask without an end while their human plays. A dismissed
-window of the graveyards' offers refuses at once.
+exam's announcement, the election's award, the donation, the offers and the ceremonies) ask without an end while
+their human plays. A dismissed window of the graveyards' offers refuses at once.
 
 ## The errands
 

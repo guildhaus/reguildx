@@ -234,3 +234,11 @@ year 1 11:02 PROMOTE 50.0 0 expect skipped
 year 1 12:20 REPAY 14.0 expect issued
 year 1 12:30 REPAY 14.0 expect skipped
 year 1 12:40 CREDIT 14.0 1 expect issued
+# The ceremonies and offers (docs/events.md, the questions): the player closes the computer's citizenship's
+# ceremony 0x69 by another click; he refuses player 0's offer 0x21 for his home (p0.txt); he offers half its value for
+# a computer's workshop, which its master refuses 10 .. 19 minutes later, then ten times its value, which he takes:
+# the workshop is the player's from then on.
+year 1 11:30 ANSWER 105 2 expect applied
+year 2 17:10 ANSWER 33 1 expect applied
+year 2 17:20 BUYOFFER 50.1 50 expect issued
+year 2 17:50 BUYOFFER 50.1 1000 expect issued

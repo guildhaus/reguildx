@@ -4027,6 +4027,45 @@ void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
   d2_CloseView(win);
   ai_CampaignStep(0x1d, bld, 1, 0);
 }
+/* the port's: the talent window's price of training the player's talent (0 .. 4) by its level, one action point less
+   when the order of the talent reports the flag 2 */
+int lc_TalentPrice(int talent) {
+  static const int orders[5] = {0x3a, 0x1a, 0x17, 0x18, 0x19};
+  unsigned char skill = ai_Chars[ai_PlayerId].skills[talent];
+  ORDMSG arg;
+  int price;
+
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = 1;
+  if (skill < 0x2a)
+    price = 1;
+  else if (skill < 0x54)
+    price = 2;
+  else if (skill < 0x7e)
+    price = 4;
+  else if (skill < 0xa8)
+    price = 6;
+  else
+    price = skill < 0xd2 ? 9 : 12;
+  if (ord_DispatchOrder(orders[talent], &ai_Chars[ai_PlayerId], &arg) & 2)
+    price--;
+  return price;
+}
+
+/* the port's: the talent window's send, the player pays the price and trains the talent (the message 0x60) */
+void lc_TrainTalent(int talent, int price) {
+  AIMSG msg;
+
+  cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -price);
+  memset(&msg, 0, sizeof(msg));
+  msg.flags = 1;
+  msg.type = HE_TALENT_SPIELER;
+  msg.training.talent = (unsigned char)talent;
+  msg.to = ai_Chars[ai_PlayerId].netId;
+  msg.fromId = ai_Chars[ai_PlayerId].netId;
+  cm_SendLongMessage(&msg);
+}
+
 /* 0x5b3130, the talent window "Special\Talente" (the robber / rhetoric / tavern contact listeners): the player's
    talent `talent` (0 .. 4, AICHAR.skills) with its picture (pics + level / 42, at most 5) and value bar, and the
    offer to train it for a price by its level (1 / 2 / 4 / 6 / 9 / 12, one less when the order 0x3a / 0x1a / 0x17 /
@@ -4069,17 +4108,7 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
   discount =
       (ord_DispatchOrder(orders[talent], &ai_Chars[ai_PlayerId], &arg) & 2) ? -1
                                                                             : 0;
-  if (ai_Chars[ai_PlayerId].skills[talent] < 0x2a)
-    price = 1;
-  else if (ai_Chars[ai_PlayerId].skills[talent] < 0x54)
-    price = 2;
-  else if (ai_Chars[ai_PlayerId].skills[talent] < 0x7e)
-    price = 4;
-  else if (ai_Chars[ai_PlayerId].skills[talent] < 0xa8)
-    price = 6;
-  else
-    price = ai_Chars[ai_PlayerId].skills[talent] < 0xd2 ? 9 : 12;
-  price += discount;
+  price = (unsigned char)lc_TalentPrice(talent);
   form = d2_OpenForm(0, 0, "Special\\Talente");
   d2_SetForm(form, 0);
   sv_FitForm(d2_LastWindow);
@@ -4151,13 +4180,7 @@ void ai_TalentWindow(struct AIBLD *bld, AIOBJ *room, int talent) {
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
       if (canTrain) {
-        cm_SendMoneyDelta(ai_Chars[ai_PlayerId].netId, -(int)price);
-        msg.flags = 1;
-        msg.type = HE_TALENT_SPIELER;
-        msg.training.talent = (unsigned char)talent;
-        msg.to = ai_Chars[ai_PlayerId].netId;
-        msg.fromId = ai_Chars[ai_PlayerId].netId;
-        cm_SendLongMessage(&msg);
+        lc_TrainTalent(talent, price);
         ai_CampaignStep(0x2c, 0, 0, talent);
         sv_PopRequest = 1;
       }
@@ -6107,6 +6130,23 @@ void ai_UpgradeBuilding(AIBLD *bld) {
     }
   }
 }
+/* the port's: the purchase window's send, the player's offer of the price (base money) for the building bld to
+   its master, the building marked 0x200 while it runs */
+void lc_OfferForBuilding(AIBLD *bld, int price) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_GEB_KAUFANGEBOT;
+  msg.fromId = -1;
+  msg.flags = 9;
+  msg.to = ai_Chars[bld->masterId].netId;
+  msg.arg[0] = bld->id;
+  msg.arg[1] = price;
+  msg.arg[2] = ai_Chars[ai_PlayerId].netId;
+  cm_SendLongMessage(&msg);
+  cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0x200, 0);
+}
+
 /* 0x5b7b80, the offer to buy a building from its master (ai_BuildingWindow, another's building): refused with the
    note txt_Ptrs[TXT_MN_GEBAEUDE_KAUFANGEBOT + 1] when the player may not hold the kind (gm_MayTakeJob); else "Panel\Gebaeude_Verkaufen_pergament"
    shows the text 0x17de (the master, the building, the player's currency) and a price slider from half to ten
@@ -6118,7 +6158,6 @@ void ai_UpgradeBuilding(AIBLD *bld) {
 void ai_BuyBuildingOfferWindow(AIBLD *bld) {
   int bldId;
   int value;
-  AIMSG msg;
   int win;
   int slider;
   AIBLD *found;
@@ -6150,17 +6189,8 @@ void ai_BuyBuildingOfferWindow(AIBLD *bld) {
       if (sv_CheckGoodAmount(
               &ai_Chars[ai_PlayerId],
               gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer),
-              ai_OwnPlayer) != 0) {
-        msg.type = HE_GEB_KAUFANGEBOT;
-        msg.fromId = -1;
-        msg.flags = 9;
-        msg.to = ai_Chars[bld->masterId].netId;
-        msg.arg[0] = bld->id;
-        msg.arg[1] = gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer);
-        msg.arg[2] = ai_Chars[ai_PlayerId].netId;
-        cm_SendLongMessage(&msg);
-        cm_SendSetField(bld->id, AI_FIELD(AIBLD, flags5a), 2, 0x200, 0);
-      }
+              ai_OwnPlayer) != 0)
+        lc_OfferForBuilding(bld, gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer));
       sv_PopRequest = 1;
     } else if (d2_ClickId == 1) {
       sv_PopRequest = 1;

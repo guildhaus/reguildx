@@ -3882,7 +3882,63 @@ void he_AllocBuyBuilding(AIJOB *e) {
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0, util_Random(10) + 10, 0);
   cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0x200, 0);
+  /* the port's: a human master is asked at once, as the original's window opened at the record's first frame */
+  if (AICHAR_IS_HUMAN(ai_Chars[b->masterId].kind) && ai_Chars[b->masterId].id == e->chr)
+    he_AskQuestion(e, 0);
 }
+/* the offer ev taken: the buyer is told 0x17e9, the master gets the price and the buyer the building, its mark
+   0x200 cleared, the record freed */
+static void he_SellBuilding(AIJOB *ev, AICHAR *buyer, AIBLD *b) {
+  AIJOB *p = ev;
+  char text[0x400];
+
+  txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ANGENOMMEN, b->owner, b);
+  he_NoticeQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0x200);
+  cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId, ai_OwnPlayer, p->buyPrice);
+  if (b->owner == b->masterId)
+    cm_SendOwnership(b->id, buyer->netId, buyer->netId);
+  else
+    cm_SendOwnership(b->id, buyer->netId, -1);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
+  he_FreeEvent(ev);
+}
+
+/* the offer ev refused: the buyer is told 0x17ea, the building's mark 0x200 cleared, the record freed */
+static void he_RefuseBuildingOffer(AIJOB *ev, AICHAR *buyer, AIBLD *b) {
+  char text[0x400];
+
+  txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ABGELEHNT, b->owner, b);
+  he_NoticeQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
+  cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
+  he_FreeEvent(ev);
+}
+
+/* whether the offer ev still asks its human: the buyer and the building there, its master still the asked human
+   in the game (a building sold or given another master in the meantime is no longer his to sell) */
+static int he_BuildingOfferHolds(AIJOB *ev, AICHAR *buyer, AIBLD *b) {
+  AICHAR *own = ev->chr != AI_NO_CHAR ? &ai_Chars[ev->chr] : 0;
+
+  return buyer != 0 && b != 0 && own != 0 && b->masterId == ev->chr && AICHAR_IS_HUMAN(own->kind) &&
+         !ai_HumanLeft(own);
+}
+
+/* 0x55bfd0's stage 0 for a human master, the window of the building purchase 0x21 (he.h HEWINDOW):
+   "misc\EventMessagebox_NULL" with the offer 0x17e8 */
+static void he_BuildingOfferWindow(AIJOB *ev) {
+  AIJOB *p = ev;
+  AICHAR *buyer = gm_FindChar(p->buyBuyer);
+  AIBLD *b = gm_FindBuildingById(ev->bldId);
+
+  if (buyer == 0 || b == 0)
+    return;
+  he_OpenEventSlot(ev, 0, 0, "misc\\EventMessagebox_NULL", 0x5ec);
+  if (ev->slot == 0)
+    return;
+  d2_SetForm(ev->slot->win, 0);
+  io_PrintText(TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT, buyer->id, b, p->buyPrice);
+}
+
 /* 0x55bfd0, the run handler of the building purchase event 0x21 (AIJOB.buy*: the buyer offers price for the building).
    Stage 0: a building whose master is a player (kind 6 / 7) opens the event box "misc\EventMessagebox_NULL" with
    the text 0x17e8 and waits for the answer (stage 1); a computer master decides once the event is due: the
@@ -3891,8 +3947,12 @@ void he_AllocBuyBuilding(AIJOB *e) {
    most one building of the type, 1.6 otherwise) must stay below the price. Yes (stage 1: d2_ClickId 0): the
    buyer gets the news 0x17e9, the master the price (cm_SendMoveGoodsUnchecked) and the buyer the building
    (cm_SendOwnership; also as the owner when the master owned it); no (1): the news 0x17ea; both clear the
-   building's 0x5a mark 0x200 and free the event (the computer's no frees it twice, the original's). Stages -2 /
-   -1 clear the mark and free the event */
+   building's 0x5a mark 0x200 and free the event (the computer's no frees it twice, the original's, which only
+   counted he_EventCnt down once more). Stages -2 / -1 clear the mark and free the event.
+   The port's: a shared question (he.h HE_QUESTION_ASKING) to a human master, its window he_BuildingOfferWindow, its
+   click the command event_answer; this handler runs in the events' region on every machine: the record asks while
+   it holds (he_BuildingOfferHolds), yes sells, no or another click refuses, as does an offer that no longer holds;
+   a computer master decides as the original's did; its sends in place, its news notices, one free */
 
 void he_RunBuyBuilding(AIJOB *ev) {
   AIJOB *p = ev;
@@ -3902,22 +3962,20 @@ void he_RunBuyBuilding(AIJOB *ev) {
   int n, value;
   float factor;
   float liking;
-  char text[0x400];
 
+  buyer = gm_FindChar(p->buyBuyer);
+  b = gm_FindBuildingById(ev->bldId);
   switch (ev->stage) {
   case 0:
-    buyer = gm_FindChar(p->buyBuyer);
-    b = gm_FindBuildingById(ev->bldId);
     if (buyer == 0 || b == 0) {
       he_FreeEvent(ev);
       return;
     }
     if (AICHAR_IS_HUMAN(ai_Chars[b->masterId].kind)) {
-      he_OpenEventSlot(ev, 0, 0, "misc\\EventMessagebox_NULL", 0x5ec);
-      d2_SetForm(ev->slot->win, 0);
-      io_PrintText(TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT, buyer->id, b,
-                   p->buyPrice);
-      ev->stage++;
+      if (he_BuildingOfferHolds(ev, buyer, b))
+        he_AskQuestion(ev, 0);
+      else
+        he_RefuseBuildingOffer(ev, buyer, b);
       return;
     }
     if (gm_CompareTime(&ev->end, &ai_Time_rec) >= 0)
@@ -3954,64 +4012,41 @@ void he_RunBuyBuilding(AIJOB *ev) {
         factor = 1.6f;
     }
     liking = gm_Liking(buyer->id, b->masterId, 1) * 0.01f;
-    if (p->buyPrice > (float)((1.5 - liking) * factor) * value) {
-      txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ANGENOMMEN, b->owner,
-                 b);
-      he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0x200);
-      cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId,
-                                ai_OwnPlayer, p->buyPrice);
-      if (b->owner == b->masterId)
-        cm_SendOwnership(b->id, buyer->netId, buyer->netId);
-      else
-        cm_SendOwnership(b->id, buyer->netId, -1);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
-    } else {
-      txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ABGELEHNT, b->owner,
-                 b);
-      he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
-      he_ReleaseSlot(ev);
-      he_FreeEvent(ev);
-    }
-    he_FreeEvent(
-        ev); /* the original's: the decline above frees the record once more */
+    if (p->buyPrice > (float)((1.5 - liking) * factor) * value)
+      he_SellBuilding(ev, buyer, b);
+    else
+      he_RefuseBuildingOffer(ev, buyer, b);
     return;
-  case 1:
-    if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
-      return;
-    buyer = gm_FindChar(p->buyBuyer);
-    b = gm_FindBuildingById(ev->bldId);
-    if (d2_ClickId == D2CLICK_TEXT) {
-      txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ANGENOMMEN, b->owner,
-                 b);
-      he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 2, 0x200);
-      cm_SendMoveGoodsUnchecked(ai_Chars[b->masterId].netId, buyer->netId,
-                                ai_OwnPlayer, p->buyPrice);
-      if (b->owner == b->masterId)
-        cm_SendOwnership(b->id, buyer->netId, buyer->netId);
-      else
-        cm_SendOwnership(b->id, buyer->netId, -1);
-      cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 2);
-      he_ReleaseSlot(ev);
-      he_FreeEvent(ev);
+  case HE_QUESTION_ASKING:
+    if (he_BuildingOfferHolds(ev, buyer, b)) {
+      ev->end = ai_Time_rec;
       return;
     }
-    if (d2_ClickId != 1)
-      return;
-    txt_Format(text, TXT_MN_GEBAEUDE_EVENT_KAUFANGEBOT_ABGELEHNT, b->owner, b);
-    he_MessageBoxQuickjump(buyer->netId, -1, text, 0, 0x5ec, b->id, -1, 0, 0);
-    cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
-    he_ReleaseSlot(ev);
-    he_FreeEvent(ev);
+    if (buyer != 0 && b != 0)
+      he_RefuseBuildingOffer(ev, buyer, b);
+    else {
+      if (b != 0)
+        cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
+      he_FreeEvent(ev);
+    }
     return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    if (he_BuildingOfferHolds(ev, buyer, b)) {
+      he_SellBuilding(ev, buyer, b);
+      return;
+    }
+    /* fall through: a stale yes refuses */
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+  case HE_QUESTION_ANSWERED + HE_ANSWER_DISMISS:
+    if (buyer != 0 && b != 0) {
+      he_RefuseBuildingOffer(ev, buyer, b);
+      return;
+    }
+    /* fall through */
   case -2:
   case -1:
-    b = gm_FindBuildingById(ev->bldId);
     if (b != 0)
       cm_SendSetField(b->id, AI_FIELD(AIBLD, flags5a), 2, 0, 0x200);
-    he_ReleaseSlot(ev);
     he_FreeEvent(ev);
     return;
   }
@@ -4149,8 +4184,8 @@ void he_RunKredit(AIJOB *e) {
    character AIJOB.ownerCh is found, a player character (kind 6 / 7) gets the long message 0x26 (to and arg[0] the
    character, from -1, now, flags 9), the character's job becomes jobId - 1 (cm_SendSetJob) and the event is freed.
    Stages -2 / -1 free the event.
-   The port's: a shared kind (he_errand.h), run in the events' region on every machine: the job in place, the passed
-   exam 0x26, a one-machine kind, from its character's home (cm.c cm_SendEventFromHome) */
+   The port's: a shared kind (he_errand.h), run in the events' region on every machine: the job and the passed exam
+   0x26, a shared question, in place */
 
 void he_RunMasterExam(AIJOB *e) {
   AIJOB *w = e;
@@ -4276,10 +4311,77 @@ void he_RunMasterExamNotice(AIJOB *ev) {
   he_FreeEvent(ev);
 }
 /* 0x55ce00, the allocation handler of the passed master exam event 0x26: the event 0x25 record of the same character
-   is ended (stage -1), the due clock is now. The port's: this record is one machine's and the announcement 0x25 a
-   shared question, which ends itself once the exam is passed (he_RunMasterExamNotice) */
+   is ended (stage -1), the due clock is now. The port's: the announcement 0x25 is a shared question, which ends
+   itself once the exam is passed (he_RunMasterExamNotice) */
 
 void he_AllocMasterExamPass(AIJOB *e) { e->end = ai_Time_rec; }
+/* the passed exam e still holds: its character a human still in the game */
+static int he_ExamPassedHolds(AIJOB *e) {
+  AICHAR *own = e->chr != AI_NO_CHAR ? &ai_Chars[e->chr] : 0;
+
+  return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
+         gm_FindChar(e->ownerCh) != 0;
+}
+
+/* 0x55ce60's stages 0 and 1, the window of the passed master exam 0x26 (he.h HEWINDOW): the certificate
+   "Berufe\Meisterpruefung_BESTANDEN" with the text 0x15c3 and the ceremony's voices */
+static void he_ExamPassedWindow(AIJOB *e) {
+  AIJOB *x = e;
+  AICHAR *c;
+  struct SBBANK *list, *sign, *bld, *self;
+  int group, left, sexText;
+  char bank[0x40];
+
+  c = gm_FindChar(e->ownerCh);
+  if (c == 0)
+    return;
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Meisterpruefung_BESTANDEN", 0x5ec);
+  if (e->slot == 0)
+    return;
+  d2_SetForm(e->slot->win, 0);
+  d2_CentreViewWindows(e->slot->win);
+  sexText = (c->sex != 0 ? 0x5f : 0) + TXT_BERUFE_MAENNLICH;
+  group = gm_TitleGroup(x->examPassJob);
+  left = gm_TitlesLeft(x->examPassJob) + 1;
+  d2_SetForm(e->slot->win, 1);
+  io_PrintText(TXT_BERUF_URKUNDE, ai_PlayerSlotsArr[ai_OwnPlayer].townName,
+               &e->start, x->examPassNewJob + sexText,
+               (int)((float)((left - 1) * 0.5) + (group * 3 + (TXT_BERUF_STUFE + 2))),
+               group + TXT_BERUF_BERUFSKLASSEN);
+  sprintf(bank, "brk_%02i", group);
+  self = sb_FindBank("BERUF_BESTANDEN");
+  if (group > 12) {
+    if (c->sex == 0)
+      list = sb_FindBank("ADDON_BERUF_LISTE_MAENNLICH");
+    else
+      list = sb_FindBank("ADDON_BERUF_LISTE_WEIBLICH");
+    bld = sb_FindBank("ADDON_GEBAEUDE_LISTE");
+    sign = sb_FindBank("ADDON_BERUFE_VEREINIGUNG_UNTERSCHRIFT");
+  } else {
+    if (c->sex == 0)
+      list = sb_FindBank("BERUF_LISTE_MAENNLICH");
+    else
+      list = sb_FindBank("BERUF_LISTE_WEIBLICH");
+    bld = sb_FindBank("GEBAEUDE_LISTE");
+    sign = sb_FindBank("BERUFE_VEREINIGUNG_UNTERSCHRIFT");
+  }
+  if (left < 3)
+    snd_QueueVoice(-7, 0, "FanfarePositivKurz", -1, 0);
+  else if (left < 5)
+    snd_QueueVoice(-7, 0, "FanfarePositivMittel", -1, 0);
+  else
+    snd_QueueVoice(-7, 0, "FanfarePositivLang", -1, 0);
+  snd_QueueVoice(-6, self, "SELBST", 1, 0);
+  snd_QueueVoice(-8, list, bank, left - 2, 0);
+  snd_QueueVoice(-6, self, "SELBST", 0, 0);
+  left--;
+  snd_QueueVoice(-8, bld, bank, (int)(3.0 - (left + 1.0) * 0.5), 0);
+  snd_QueueVoice(-6, self, "GEZEICHNET", -1, 0);
+  snd_QueueVoice(-8, sign, "_BERUFE_VEREINIGUNG_UNTERSCHRIFT",
+                 group > 12 ? group - 13 : group - 1, 0);
+  snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
+}
+
 /* 0x55ce60, the run handler of the passed master exam, event 0x26 (AIJOB.examPass*), on the player's own machine
    (ai_PlayerId is AIJOB.chr) while a game runs and once started; the first run notes the character's job and
    newJob = job - 1. Stage 0 opens the event box "Berufe\Meisterpruefung_BESTANDEN" (none: the event is freed),
@@ -4289,45 +4391,32 @@ void he_AllocMasterExamPass(AIJOB *e) { e->end = ai_Time_rec; }
    ceremony voices: a fanfare by the titles left, "SELBST", the job list "brk_<group>" (the BERUF_LISTE bank of
    the sex, ADDON_ for the groups above 12), the building list, "GEZEICHNET", the signature
    "_BERUFE_VEREINIGUNG_UNTERSCHRIFT" and the click. Stage 2 waits for the box's answer (or a confirmed slot)
-   and closes and frees it. Stages -2 / -1 close and free */
+   and closes and frees it. Stages -2 / -1 close and free.
+   The port's: a shared question (he.h HE_QUESTION_ASKING), its window he_ExamPassedWindow, its click the command
+   event_answer; this handler runs in the events' region on every machine: once due the new job goes to the
+   character in place and the other humans are told by notices, where the original did so when its player's window
+   opened, and the record asks its human while he plays; any answer or any other stage frees it */
 
 void he_RunMasterExamPassed(AIJOB *e) {
   AIJOB *x = e;
   AICHAR *c, *o;
-  struct SBBANK *list, *sign, *bld, *self;
-  int i, group, left, sexText;
-  char bank[0x40];
+  int i, sexText;
   char text[0x400];
 
-  if (ai_PlayerId != e->chr || ai_GameState == 0)
-    return;
-  if (gm_CompareTime(&e->start, &ai_Time_rec) > 0)
-    return;
-  if (x->examPassNewJob == 0) {
-    c = gm_FindChar(e->ownerCh);
-    if (c != 0) {
-      x->examPassJob = c->jobId;
-      x->examPassNewJob = c->jobId - 1;
-    }
-  }
   switch (e->stage) {
   case 0:
-    he_OpenEventSlot(e, 0, 0, "Berufe\\Meisterpruefung_BESTANDEN", 0x5ec);
-    if (e->slot == 0) {
+    if (gm_CompareTime(&e->start, &ai_Time_rec) > 0)
+      return;
+    if (!he_ExamPassedHolds(e)) {
       he_FreeEvent(e);
       return;
     }
-    d2_SetForm(e->slot->win, 0);
-    d2_CentreViewWindows(e->slot->win);
     c = gm_FindChar(e->ownerCh);
+    if (x->examPassNewJob == 0) {
+      x->examPassJob = c->jobId;
+      x->examPassNewJob = c->jobId - 1;
+    }
     sexText = (c->sex != 0 ? 0x5f : 0) + TXT_BERUFE_MAENNLICH;
-    group = gm_TitleGroup(x->examPassJob);
-    left = gm_TitlesLeft(x->examPassJob) + 1;
-    d2_SetForm(e->slot->win, 1);
-    io_PrintText(TXT_BERUF_URKUNDE, ai_PlayerSlotsArr[ai_OwnPlayer].townName,
-                 &ai_Time_rec, x->examPassNewJob + sexText,
-                 (int)((float)((left - 1) * 0.5) + (group * 3 + (TXT_BERUF_STUFE + 2))),
-                 group + TXT_BERUF_BERUFSKLASSEN);
     cm_SendSetJob(c->netId, x->examPassNewJob);
     if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER) {
       txt_Format(text, TXT_NEV_BEFOERDERUNG_BERUF, c->id,
@@ -4335,76 +4424,21 @@ void he_RunMasterExamPassed(AIJOB *e) {
       for (i = 0; i < 768; i++) {
         o = &ai_Chars[i];
         if (AICHAR_IS_HUMAN(o->kind) && o->netId != c->netId)
-          he_ShowNews(o->netId, -1, text, 0, 0x5fe, 0);
+          he_Notice(o->netId, -1, text, 0, 0x5fe, 0);
       }
       /* the port's: by a message, as he_RunTitleDue sets it */
       cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_TITLE_TOLD);
     }
-    e->stage++;
+    he_AskQuestion(e, 0);
     return;
-  case 1:
-    c = gm_FindChar(e->ownerCh);
-    group = gm_TitleGroup(x->examPassJob);
-    left = gm_TitlesLeft(x->examPassJob) + 1;
-    sprintf(bank, "brk_%02i", group);
-    self = sb_FindBank("BERUF_BESTANDEN");
-    if (group > 12) {
-      if (c->sex == 0)
-        list = sb_FindBank("ADDON_BERUF_LISTE_MAENNLICH");
-      else
-        list = sb_FindBank("ADDON_BERUF_LISTE_WEIBLICH");
-      bld = sb_FindBank("ADDON_GEBAEUDE_LISTE");
-      sign = sb_FindBank("ADDON_BERUFE_VEREINIGUNG_UNTERSCHRIFT");
-    } else {
-      if (c->sex == 0)
-        list = sb_FindBank("BERUF_LISTE_MAENNLICH");
-      else
-        list = sb_FindBank("BERUF_LISTE_WEIBLICH");
-      bld = sb_FindBank("GEBAEUDE_LISTE");
-      sign = sb_FindBank("BERUFE_VEREINIGUNG_UNTERSCHRIFT");
-    }
-    if (left < 3)
-      snd_QueueVoice(-7, 0, "FanfarePositivKurz", -1, 0);
-    else if (left < 5)
-      snd_QueueVoice(-7, 0, "FanfarePositivMittel", -1, 0);
-    else
-      snd_QueueVoice(-7, 0, "FanfarePositivLang", -1, 0);
-    snd_QueueVoice(-6, self, "SELBST", 1, 0);
-    snd_QueueVoice(-8, list, bank, left - 2, 0);
-    snd_QueueVoice(-6, self, "SELBST", 0, 0);
-    left--;
-    snd_QueueVoice(-8, bld, bank, (int)(3.0 - (left + 1.0) * 0.5), 0);
-    snd_QueueVoice(-6, self, "GEZEICHNET", -1, 0);
-    snd_QueueVoice(-8, sign, "_BERUFE_VEREINIGUNG_UNTERSCHRIFT",
-                   group > 12 ? group - 13 : group - 1, 0);
-    snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
-    e->stage++;
-    return;
-  case 2:
-    if (e->slot == 0) {
-      e->stage = 0;
+  case HE_QUESTION_ASKING:
+    if (he_ExamPassedHolds(e)) {
+      e->end = ai_Time_rec;
       return;
     }
-    if (gfx_ClickedForm != e->slot->win &&
-        (he_SlotConfirmed == 0 || he_ActiveSlot != e->slot))
-      return;
-    if (d2_ClickId != -1 ||
-        (he_SlotConfirmed != 0 && he_ActiveSlot == e->slot)) {
-      if (d2_ClickId != D2CLICK_TEXT) {
-        if (d2_ClickId == 1 || he_SlotConfirmed != 0) {
-          he_ReleaseSlot(e);
-          he_FreeEvent(e);
-          he_SlotConfirmed = 0;
-        }
-      } else {
-        he_ReleaseSlot(e);
-        he_FreeEvent(e);
-      }
-    }
+    he_FreeEvent(e);
     return;
-  case -2:
-  case -1:
-    he_ReleaseSlot(e);
+  default:
     he_FreeEvent(e);
     return;
   }
@@ -4963,6 +4997,44 @@ void he_RunCarousal(AIJOB *e) {
     break;
   }
 }
+/* whether the bribe e still asks its human: the asked payer a human still in the game */
+static int he_BribeJailerHolds(AIJOB *e, AICHAR *payer) {
+  return payer != 0 && e->chr == payer->id && AICHAR_IS_HUMAN(payer->kind) && !ai_HumanLeft(payer);
+}
+
+/* 0x55e730's stage 0, the window of the bribe 0x39 (he.h HEWINDOW): "Berufe\Messagebox_Meisterpruefung" with the
+   request 0x19b2 */
+static void he_BribeJailerWindow(AIJOB *e) {
+  AIJOB *x = e;
+  AICHAR *held = gm_FindChar(x->bailHeld);
+
+  if (held == 0)
+    return;
+  he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
+  if (e->slot == 0)
+    return;
+  d2_SetForm(e->slot->win, 0);
+  io_PrintText(TXT_MN_KERKER_BESTECHEN_EVENT_MEISTER, held->id, x->bailAmount, held->id, held->id);
+}
+
+/* the bribe taken: the held character is told 0x19b3 (the payer) and freed of his held rounds */
+static void he_TakeBribe(AICHAR *held, AICHAR *payer) {
+  char text[0x100];
+
+  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT, payer->id);
+  he_Notice(held->netId, held->netId, text, 0, 0x5fa, 0);
+  cm_SendHeldRounds(held->netId, -held->heldRounds, 0);
+}
+
+/* the bribe refused: the held character is told 0x19b4 (the payer, the amount) */
+static void he_RefuseBribe(AIJOB *e, AICHAR *held, AICHAR *payer) {
+  AIJOB *x = e;
+  char text[0x100];
+
+  txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT + 1, payer->id, x->bailAmount);
+  he_Notice(held->netId, held->netId, text, 0, 0x5fa, 0);
+}
+
 /* 0x55e730, the run handler of the event 0x39 (AIJOB.bail*, its alloc handler he_AllocBribeOrRansom): the held character
    and the payer (gm_FindChar; either gone: the record is freed). A payer that is no player (kind 6 / 7) waits for
    the due time and then decides (stage 2); stages -2 / -1 close the slot and free the record. Stage 0 opens
@@ -4970,11 +5042,14 @@ void he_RunCarousal(AIJOB *e) {
    stage 1 reads the answer: yes tells the held character 0x19b3 (the payer) and frees it (message 0x5b takes its
    held rounds back), no tells it 0x19b4 (the payer, the amount). Stage 2 pays by gm_LikingChance (the amount
    against 16000 per held round): paid as yes, refused as no and the held character's relation to the payer
-   changes (cm_SendRelations 10, 1) */
+   changes (cm_SendRelations 10, 1).
+   The port's: a shared question (he.h HE_QUESTION_ASKING) to a human payer, its window he_BribeJailerWindow, its
+   click the command event_answer; this handler runs in the events' region on every machine: the record asks while
+   it holds (he_BribeJailerHolds), yes frees the held character, no refuses, another click ends it unsaid as the
+   original's did; its draw from the events' stream, its sends in place, its news notices */
 void he_RunBribeJailer(AIJOB *e) {
   AIJOB *x = e;
   AICHAR *held, *payer;
-  char text[0x100];
 
   held = gm_FindChar(x->bailHeld);
   payer = gm_FindChar(x->bailPayer);
@@ -4989,44 +5064,38 @@ void he_RunBribeJailer(AIJOB *e) {
   }
   switch (e->stage) {
   case 0:
-    he_OpenEventSlot(e, 0, 0, "Berufe\\Messagebox_Meisterpruefung", 0x5ec);
-    d2_SetForm(e->slot->win, 0);
-    io_PrintText(TXT_MN_KERKER_BESTECHEN_EVENT_MEISTER, held->id, x->bailAmount,
-                 held->id, held->id);
-    e->stage++;
+    if (he_BribeJailerHolds(e, payer))
+      he_AskQuestion(e, 0);
+    else
+      he_FreeEvent(e);
     return;
-  case 1:
-    if (gfx_ClickedForm != e->slot->win || d2_ClickId == -1)
+  case HE_QUESTION_ASKING:
+    if (he_BribeJailerHolds(e, payer)) {
+      e->end = ai_Time_rec;
       return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT, payer->id);
-      he_ShowNews(held->netId, held->netId, text, 0, 0x5fa, 0);
-      cm_SendHeldRounds(held->netId, -held->heldRounds, 0);
-    } else if (d2_ClickId == 1) {
-      txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT + 1, payer->id,
-                 x->bailAmount);
-      he_ShowNews(held->netId, held->netId, text, 0, 0x5fa, 0);
     }
-    /* fall through: the answer closes the slot */
-  case -2:
-  case -1:
-    he_ReleaseSlot(e);
     he_FreeEvent(e);
-    break;
+    return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
+    he_TakeBribe(held, payer);
+    he_FreeEvent(e);
+    return;
+  case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
+    he_RefuseBribe(e, held, payer);
+    he_FreeEvent(e);
+    return;
   case 2:
-    if (gm_LikingChance(held->id, payer->id, x->bailAmount,
-                        held->heldRounds * 16000) != 0) {
-      txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT, payer->id);
-      he_ShowNews(held->netId, held->netId, text, 0, 0x5fa, 0);
-      cm_SendHeldRounds(held->netId, -held->heldRounds, 0);
-    } else {
-      txt_Format(text, TXT_MN_KERKER_BESTECHEN_EVENT_ANTWORT + 1, payer->id,
-                 x->bailAmount);
-      he_ShowNews(held->netId, held->netId, text, 0, 0x5fa, 0);
+    if (gm_LikingChance(held->id, payer->id, x->bailAmount, held->heldRounds * 16000) != 0)
+      he_TakeBribe(held, payer);
+    else {
+      he_RefuseBribe(e, held, payer);
       cm_SendRelations(held->netId, payer->netId, 10, 1);
     }
     he_FreeEvent(e);
-    break;
+    return;
+  default:
+    he_FreeEvent(e);
+    return;
   }
 }
 
@@ -6061,6 +6130,14 @@ void he_AllocBribeOrRansom(AIJOB *e) {
 
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 1, util_Random(0x1e) - 0x14, 0);
+}
+
+/* the port's: the bribe 0x39's alloc in the events' region on every machine: he_AllocBribeOrRansom's due clock, and a
+   human payer is asked at once, as the original's window opened at the record's first frame */
+static void he_AllocBribe(AIJOB *e) {
+  he_AllocBribeOrRansom(e);
+  if (e->chr != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->chr].kind))
+    he_AskQuestion(e, 0);
 }
 
 /* the port's: the ransom demand 0x3e's alloc in the events' region on every machine: he_AllocBribeOrRansom's due
@@ -8958,6 +9035,7 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_GEB_KAUFANGEBOT, he_AllocBuyBuilding, he_RunBuyBuilding) != 0)
     return 1;
+  he_SetQuestionWindow(HE_GEB_KAUFANGEBOT, he_BuildingOfferWindow);
   if (he_SetEventHandlers(HE_GEB_RAUM_UPGRADEN, he_AllocRoomUpgrade, he_RunRoomUpgrade) != 0)
     return 1;
   if (he_SetEventHandlers(HE_KREDIT, he_AllocKredit, he_RunKredit) != 0)
@@ -8971,6 +9049,7 @@ int he_RegisterEventTypes02(void) {
   if (he_SetEventHandlers(HE_MEISTER_BESTANDEN, he_AllocMasterExamPass, he_RunMasterExamPassed) !=
       0)
     return 1;
+  he_SetQuestionWindow(HE_MEISTER_BESTANDEN, he_ExamPassedWindow);
   if (he_SetEventHandlers(HE_GELDBOTE, he_AllocMoneyMessenger, he_RunMoneyMessenger) != 0)
     return 1;
   if (he_SetEventHandlers(HE_ERNTEN, he_AllocHarvest, he_RunHarvest) != 0)
@@ -8986,8 +9065,9 @@ int he_RegisterEventTypes02(void) {
     return 1;
   if (he_SetEventHandlers(HE_GELAGE, he_AllocCarousal, he_RunCarousal) != 0)
     return 1;
-  if (he_SetEventHandlers(HE_KERKER_MEISTER_BESTECHEN, he_AllocBribeOrRansom, he_RunBribeJailer) != 0)
+  if (he_SetEventHandlers(HE_KERKER_MEISTER_BESTECHEN, he_AllocBribe, he_RunBribeJailer) != 0)
     return 1;
+  he_SetQuestionWindow(HE_KERKER_MEISTER_BESTECHEN, he_BribeJailerWindow);
   if (he_SetEventHandlers(HE_SIM_PERSONAL, he_AllocRoutine, he_RunRoutine) != 0)
     return 1;
   if (he_SetEventHandlers(HE_MARKT_SUPERVISOR, he_AllocMarket, he_RunMarketSupervisor) != 0)

@@ -1343,14 +1343,16 @@ static const unsigned char he_AwardKinds[] = {HE_REICHSAMT_VERGABE};
    kontor's carousal 0x38, a healing 0x6c, a gypsy camp's show 0xa1, the gypsy's curse 0x9e and slowdown 0x9f, a
    petty loss 0xa3, the event good 0xa4, a building's people sent home 0x77, a research's object 0x0c, a room upgrade
    0x1f, a demolition 0x20, a bought building's new master 0x6e, a master's hire 0x07, a money messenger 0x27, the
-   staff's dismissal 0x31, quitting 0x33 and theft 0x34 and the alchemist's research 0x95 .. 0x97: the original made
-   each on the machine of its character (flag 1), a computer's on its sender's */
+   staff's dismissal 0x31, quitting 0x33 and theft 0x34, the alchemist's research 0x95 .. 0x97, a building's offer
+   0x21, a bribe 0x39 and the ceremonies of a passed exam 0x26, a title 0x69 and a skill's level 0x6a: the original
+   made each on the machine of its character (flag 1), a computer's on its sender's */
 static const unsigned char he_OneMachineKinds[] = {
     HE_LOESEGELD, HE_GELDSTRAFE, HE_PRANGER, HE_ANSCHWAERZEN_MSG, HE_BELEIDIGUNG_MSG, HE_GELAGE, HE_HEILEN,
     HE_GAUKLER_VORSTELLUNG, HE_ZIGEUNER_FLUCH, HE_ZIGEUNER_TRAEGHEIT, HE_KLEINER_VERLUST, HE_EREIGNIS_WARE,
     HE_HEIMSCHICKEN, HE_OBJEKT_BAUEN, HE_GEB_RAUM_UPGRADEN, HE_GEB_ABREISSEN, HE_INIT_BETRIEB,
     HE_MEISTER_EINSTELLEN, HE_GELDBOTE, HE_ENTLASSEN, HE_PERSONAL_KUENDIGEN, HE_PERSONAL_STEHLEN,
-    HE_ALCHIMIST_NEUES_REZEPT, HE_ALCHIMIST_REZEPT_VERBESSERN, HE_ALCHIMIST_TRAINIEREN};
+    HE_ALCHIMIST_NEUES_REZEPT, HE_ALCHIMIST_REZEPT_VERBESSERN, HE_ALCHIMIST_TRAINIEREN, HE_GEB_KAUFANGEBOT,
+    HE_KERKER_MEISTER_BESTECHEN, HE_MEISTER_BESTANDEN, HE_TITEL_VERGABE, HE_AMT_VERGABE};
 /* the pamphlet 0x35, the blackmail 0x45, a child's university 0x5f, the domicile 0x9b and the credit 0x23: their
    active copy changed its record without a post (the pamphlet's rounds, the blackmail's due time, the university's
    steps, the credit's days left), which its passive copies never saw, or its passive copies ended before the alloc's
@@ -1458,12 +1460,16 @@ static void he_ShareLoadedErrand(AIJOB *e) {
 }
 
 /* single player's older master hire 0x07 or promotion 0x32 as the port's: a hire waiting for its spawn, which its
-   slot alone named, spawns anew; a promotion's rank drop slot, which no load keeps, none */
+   slot alone named, spawns anew; a promotion's rank drop slot, which no load keeps, none. A passed exam's ceremony
+   0x26 waiting for its window's click (stage 2) asks again, as one at stage 1 (its voices played) does: the other
+   ceremonies' and offers' stage 1, their window shown, is the asking stage */
 static void he_ShareLoadedStaff(AIJOB *e) {
   if (e->kind == HE_MEISTER_EINSTELLEN && e->stage == 2)
     e->stage = 1;
   if (e->kind == HE_BEFOERDERN)
     e->dropSlot = -1;
+  if (e->kind == HE_MEISTER_BESTANDEN && e->stage == 2)
+    e->stage = HE_QUESTION_ASKING;
 }
 
 /* an older save's dark deed as the port's: the send slots it kept, which no load keeps, none. A sabotage's, a
@@ -2005,9 +2011,15 @@ static void he_RunQuestionWindow(AIJOB *ev) {
     open(ev);
     return;
   }
-  if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
+  /* a ceremony's window (the passed exam, the title) takes a right click or Enter on it as its button
+     (sv.c sv_HandleRightClick) */
+  if (he_SlotConfirmed != 0 && he_ActiveSlot == ev->slot) {
+    he_SlotConfirmed = 0;
+    answer = HE_ANSWER_YES;
+  } else if (gfx_ClickedForm != ev->slot->win || d2_ClickId == -1)
     return;
-  answer = d2_ClickId == D2CLICK_TEXT ? HE_ANSWER_YES : d2_ClickId == 1 ? HE_ANSWER_NO : HE_ANSWER_DISMISS;
+  else
+    answer = d2_ClickId == D2CLICK_TEXT ? HE_ANSWER_YES : d2_ClickId == 1 ? HE_ANSWER_NO : HE_ANSWER_DISMISS;
   click = he_QuestionClicks[(unsigned char)ev->kind];
   if (click != 0)
     click(ev, answer);
@@ -2015,7 +2027,8 @@ static void he_RunQuestionWindow(AIJOB *ev) {
 }
 
 /* 0x53edf0, runs the run handler of the quick list records (0x74db40). The port's: a shared kind's record only its
-   question's window (he_RunQuestionWindow) */
+   question's window (he_RunQuestionWindow); the others are each machine's own display: a notice's box 0x11, the
+   plague's reaper 0x78, the tutorial's host 0x87 */
 
 void he_RunQuickList(void) {
   AIJOB *pb;

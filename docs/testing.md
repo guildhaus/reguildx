@@ -65,6 +65,8 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - a human's ransom demand, whose kidnapping of a human succeeds by a rare draw: force it;
 - a watch whose target is gone by its message's arrival, or a watch's walk home without a guard room: send the watch
   with a gone building's id or drop the room;
+- the passed master exam, whose title period the run does not serve: let the exam skip the check; a bribe, as no
+  player is held: hold him by his message and bribe a human (the other player, who answers) and the jailer;
 - the alchemist's training and its end, and a place's research to its end: one research runs at a time, and each
   takes a day or more of the laboratory's day hours: start the training in place of the own research and run a day
   longer.

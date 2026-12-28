@@ -1922,6 +1922,64 @@ static void tp_Messenger(const TPSTEP *st, const char *line) {
   lc_SendMoneyMessenger(b, good, st->args[3], (unsigned char)st->args[2]);
 }
 
+float gm_TitlePeriodServed(int n, struct AITIME *out);
+
+/* BUYOFFER: the purchase window's offer (lcdom.c ai_BuyBuildingOfferWindow) for the building of any owner whose
+   master is another character, at the percent of its equipment value (the window's slider: 50 .. 1000), while the
+   player may hold its kind, has the price and no offer for it runs; from this machine */
+static void tp_BuyOffer(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  int money = gm_SumSlotAmounts(ai_Chars[ai_PlayerId].inventory, ai_OwnPlayer), price = 0;
+
+  if (b != 0)
+    price = (int)((float)gm_EquipmentValue(b, b->level) * st->args[2] * 0.01f);
+  if (b == 0 || b->masterId == AI_NO_CHAR || b->masterId == ai_PlayerId || gm_MayTakeJob(b->type, ai_PlayerId) != 1 ||
+      (b->flags5a & 0x200) != 0 || st->args[2] < 50 || st->args[2] > 1000 || money < price) {
+    netsum_Trace("testplayer: skipped \"%s\": no building %d.%d of another master the player may buy at %d percent "
+                 "with his %d money, or an offer for it runs",
+                 line, st->args[0], st->args[1], st->args[2], money);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d of master %d, price %d, event id %d)", line, b->id,
+               ai_Chars[b->masterId].netId, price, ai_EventId);
+  lc_OfferForBuilding(b, price);
+}
+
+/* EXAM: the master exam window's button (lc.c ai_MasterExamWindow) while the player's title period is served, a
+   next title is left and no exam runs, for its four action points; from this machine */
+static void tp_Exam(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AITIME left;
+  float served = gm_TitlePeriodServed(ai_PlayerId, &left);
+
+  (void)st;
+  if (he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_MEISTER_BESTANDEN) != 0 || served < 1.0f ||
+      gm_TitlesLeft(me->jobId) + 1 > 6 || me->money < 4) {
+    netsum_Trace("testplayer: skipped \"%s\": an exam runs, the title period is %d percent served, no title is "
+                 "left (job %d) or %d action points",
+                 line, (int)(served * 100.0f), me->jobId, me->money);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (job %d, event id %d)", line, me->jobId, ai_EventId);
+  lc_TakeMasterExam(me);
+}
+
+/* TALENT: the talent window's training (lcdom.c ai_TalentWindow) of the player's talent (0 .. 4) while no training
+   of his runs, the talent below 252 and its price in action points his; from this machine */
+static void tp_Talent(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  int talent = st->args[0], price;
+
+  if (talent < 0 || talent >= 5 || he_FindEvent(2, HE_FIND_CHR, ai_PlayerId, HE_FIND_KIND, HE_TALENT_SPIELER) != 0 ||
+      me->skills[talent] >= 0xfc || me->money < (price = lc_TalentPrice(talent))) {
+    netsum_Trace("testplayer: skipped \"%s\": no talent %d to train, a training runs or %d action points", line,
+                 talent, me->money);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (talent %d at %d, price %d)", line, talent, me->skills[talent], price);
+  lc_TrainTalent(talent, price);
+}
+
 /* the player's first domicile (a building of the class gt_DOMIZIL) with its alchemist record, 0: none */
 static AIBLD *tp_Domicile(void) {
   AIBLD *b;
@@ -2749,6 +2807,15 @@ static void tp_Run(const TPSTEP *st) {
     return;
   case TP_ALCHEMY:
     tp_Alchemy(st, line);
+    return;
+  case TP_BUYOFFER:
+    tp_BuyOffer(st, line);
+    return;
+  case TP_EXAM:
+    tp_Exam(st, line);
+    return;
+  case TP_TALENT:
+    tp_Talent(st, line);
     return;
   case TP_CREST:
     netsum_Trace("testplayer: \"%s\" (crest %d)", line, ai_Chars[ai_PlayerId].ref54);

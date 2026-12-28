@@ -1020,6 +1020,11 @@ pub const Question = enum(u8) {
     office_award = c.HE_REICHSAMT_VERGABE,
     plunder_offer = c.HE_PAKT_ANGEBOT,
     grave_lease = c.HE_GRABPACHT,
+    building_offer = c.HE_GEB_KAUFANGEBOT,
+    bribe = c.HE_KERKER_MEISTER_BESTECHEN,
+    exam_passed = c.HE_MEISTER_BESTANDEN,
+    title = c.HE_TITEL_VERGABE,
+    skill_level = c.HE_AMT_VERGABE,
 
     comptime {
         // an answer moves a record that every machine runs alike only where its kind is shared

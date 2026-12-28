@@ -5894,7 +5894,13 @@ void sv_HandleRightClick(unsigned fl) {
       s = &he_EventSlots_tbl[i];
       if (he_EventSlots_tbl[i].obj != -1 && s != 0 &&
           d2_PointerObj == d2_Objs_ptr[he_EventSlots_tbl[i].obj].id) {
-        he_EventSlots_tbl[i].ev->stage = -1;
+        /* the port's: a shared question's record is every machine's, so its window's dismissal goes as the answer
+           (he.h he_AnswerQuestion) */
+        if (he_KindShared(he_EventSlots_tbl[i].ev->kind)) {
+          if (he_EventSlots_tbl[i].ev->stage == HE_QUESTION_ASKING)
+            he_AnswerQuestion(he_EventSlots_tbl[i].ev, HE_ANSWER_DISMISS);
+        } else
+          he_EventSlots_tbl[i].ev->stage = -1;
         he_SlotConfirmed = 0;
         di_ClearButtons();
         break;

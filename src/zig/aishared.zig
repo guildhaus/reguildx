@@ -201,6 +201,12 @@ pub const shared_kinds = [_]u8{
     0x95, // HE_ALCHIMIST_NEUES_REZEPT, the alchemist's new recipe (he_recipe.c he_RunRecipeResearch)
     0x96, // HE_ALCHIMIST_REZEPT_VERBESSERN, the alchemist's research of a place (he_recipe.c he_RunResearchRecipe)
     0x97, // HE_ALCHIMIST_TRAINIEREN, the alchemist's training of a share (he_recipe.c he_RunTrainShare)
+    // the offers and ceremonies, questions to a human
+    0x21, // HE_GEB_KAUFANGEBOT, an offer for a building to its master (he_c.c he_RunBuyBuilding)
+    0x39, // HE_KERKER_MEISTER_BESTECHEN, a held character's bribe to the jailer (he_c.c he_RunBribeJailer)
+    0x26, // HE_MEISTER_BESTANDEN, the passed master exam's ceremony (he_c.c he_RunMasterExamPassed)
+    0x69, // HE_TITEL_VERGABE, a title's ceremony (he_person.c he_RunTitleCeremony)
+    0x6a, // HE_AMT_VERGABE, a skill's new level (he_person.c he_RunSkillUp)
 };
 
 const shared_table: [256]bool = blk: {
@@ -404,6 +410,7 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x23));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x31));
         try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x96));
+        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x69));
         // the message box, a tip, the plague's reaper
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));

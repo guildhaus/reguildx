@@ -32,14 +32,14 @@ A save holds records as its machine had them, copy marks included; a load makes 
   characters leave them, the gypsy's curse and slowdown, the petty loss, the event good, the sending home, the
   research, the room upgrade and the demolition, whose buildings lose their marks, a bought building's new
   master, a master's hire, the money messenger, the staff's dismissal, quitting and theft, the alchemist's research
-  and training) or
+  and training, a building's offer, a bribe and the ceremonies of a passed exam, a title and a skill's level) or
   whose copies missed changes their active copy did not post (the pamphlet, the blackmail, whose partners lose their
   marks with it, the university, whose child may be sent again, the domicile, the credit) are dropped. Single player
   keeps them, and its denunciation or duel challenge not yet shown asks its human anew.
 - An older record that still waits for a send slot (a deed's figure, an errand's sale or spawn, a haunting's walk,
   a council's due, a secret room's agent or walk, a transport's route, a construction's payment or building, a
   master's spawn, a promotion's rank drop) is let go of the slot and goes on, or ends, as the handler's
-  `he_ShareLoaded*` says. A trial
+  `he_ShareLoaded*` says. A single player's offer or ceremony whose window was shown asks again. A trial
   waiting for its crimes' hand-over takes the answer the crimes show: held for it, or refused.
 - An election's award with copy marks is dropped in every game: the original's was one machine's.
 - The event bar's records' handlers run once to show their windows again (ls.c `ls_FixupAfterLoad`), but a shared

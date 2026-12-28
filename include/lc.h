@@ -661,6 +661,14 @@ struct AIJOB;
 int lc_TakeCredit(struct AIBLD *bank, struct AICHAR *c, const struct ORDCREDIT *offer);
 int lc_RepayLoan(struct AIBLD *bank, struct AIJOB *loan);
 void lc_SendMoneyMessenger(struct AIBLD *bank, int good, int amount, unsigned char player);
+/* the offers' and the ceremonies' sends: the player's offer of the price for another master's building
+   (lcdom.c ai_BuyBuildingOfferWindow), his bribe of the amount to the jailer (townwin.c ai_DungeonBribeWindow), the
+   master exam of ch (lc.c ai_MasterExamWindow), the talent window's price and training (lcdom.c ai_TalentWindow) */
+void lc_OfferForBuilding(struct AIBLD *bld, int price);
+void lc_BribeJailer(struct AICHAR *jailer, int amount);
+void lc_TakeMasterExam(struct AICHAR *ch);
+int lc_TalentPrice(int talent);
+void lc_TrainTalent(int talent, int price);
 /* ai_RenovationWindow's buttons: a quarter, half or all of the points bld lacks; the part's cost and points, and the
    renovation the player pays from his own money */
 #define LC_RENOVATE_QUARTER 0

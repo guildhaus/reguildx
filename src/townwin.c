@@ -2164,6 +2164,25 @@ void ai_DungeonContact(AIBLD *building, AIOBJ *room) {
   }
 }
 
+/* the port's: the bribe window's send, the player pays the amount (base money) to the jailer and asks him to free
+   him (the message 0x39) */
+void lc_BribeJailer(AICHAR *jailer, int amount) {
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_KERKER_MEISTER_BESTECHEN;
+  msg.to = jailer->netId;
+  msg.fromId = -1;
+  msg.flags = 9;
+  msg.arg[0] = ai_Chars[ai_PlayerId].netId;
+  msg.arg[1] = jailer->netId;
+  msg.arg[2] = amount;
+  cm_BeginGroup("kerkermeister_bestechen");
+  cm_SendMoveGoods(jailer->netId, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer, amount);
+  cm_SendLongMessage(&msg);
+  cm_EndGroup("kerkermeister_bestechen");
+}
+
 /* 0x5a3b90, the dungeon's bribe window "locations\kerker\kerker_bestechen" (from ai_DungeonBribeListener; bld is not
    read): the jailer is the holder of the office 0x11 (amt_GetFirstOffice, gm_FindChar); without one the text
    0x19b5, while the player's bribe event 0x39 runs the text 0x19b6 (the jailer). Else the text 0x19b1 (the city
@@ -2209,20 +2228,7 @@ void ai_DungeonBribeWindow(AIBLD *bld) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     if (d2_ClickId != -1 && d2_PointerObj == bribeBtn) {
-      AIMSG msg;
-
-      msg.type = HE_KERKER_MEISTER_BESTECHEN;
-      msg.to = jailer->netId;
-      msg.fromId = -1;
-      msg.flags = 9;
-      msg.arg[0] = ai_Chars[ai_PlayerId].netId;
-      msg.arg[1] = jailer->netId;
-      msg.arg[2] = gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer);
-      cm_BeginGroup("kerkermeister_bestechen");
-      cm_SendMoveGoods(jailer->netId, ai_Chars[ai_PlayerId].netId, ai_OwnPlayer,
-                       msg.arg[2]);
-      cm_SendLongMessage(&msg);
-      cm_EndGroup("kerkermeister_bestechen");
+      lc_BribeJailer(jailer, gm_PlayerFactor(d2_GetObjValue(slider), ai_OwnPlayer));
       sv_PopRequest = 1;
     }
   } while (sv_RunFrame(ai_DungeonBribeWindow, 0x677c7) != 0);

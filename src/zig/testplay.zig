@@ -341,6 +341,17 @@
 //!                                  it while none runs: 0 his own research 0x95, 1 the research 0x96 of the k-th place,
 //!                                  2 the training 0x97 of the k-th share (0 .. 2); he works in the laboratory by day
 //!
+//! The offers and the ceremonies go out as their windows send them; each asks a human in a window of the event bar
+//! that ANSWER clicks:
+//!
+//!   BUYOFFER <type>.<n> <percent>  the offer 0x21 for the building of any owner to its master, another character,
+//!                                  at the percent (50 .. 1000) of its equipment value: a human master is asked, a
+//!                                  computer decides 10 .. 19 minutes later
+//!   EXAM                           the master exam 0x26 of the player (4 action points) once his title period is
+//!                                  served: two hours later his new job, its ceremony asks him
+//!   TALENT <talent>                the training 0x60 of the player's talent (0 .. 4) for its action points: five
+//!                                  hours later the talent rises, a new level's ceremony 0x6a asks him
+//!
 //! The questions (docs/events.md, the questions) come to the player from another's feast or a robbers' camp; the
 //! test player brings them as their own messages and answers in the window:
 //!
@@ -360,7 +371,10 @@
 //!                                  139 the plunder offer 0x8b and 146 the grave lease offer 0x92, which OFFER and
 //!                                  LEASE bring; 62 the ransom demand 0x3e to a kidnapped player; 47 the
 //!                                  denunciation 0x2f, which DENOUNCE brings, and 70 the duel challenge 0x46, which
-//!                                  a human's INSULT brings)
+//!                                  a human's INSULT brings; 33 the building offer 0x21, which BUYOFFER brings, 57
+//!                                  the bribe 0x39 to a human jailer; 38 the passed exam's ceremony 0x26, which EXAM
+//!                                  brings, 105 a title's ceremony 0x69, which the day's rank check brings, and 106
+//!                                  a skill level's ceremony 0x6a, which TALENT brings)
 //!                                  that asks the player, the first by id: 0 yes, 1 no, 2 another click (HE_ANSWER_*);
 //!                                  skipped when none asks. Issued in the minute as the other windows' commands are:
 //!                                  no wait, and a scene's frames (a fight's) do not hold it back
@@ -513,6 +527,9 @@ pub const commands = [_]Command{
     .{ .name = "MESSENGER", .sig = "avv", .player = false },
     .{ .name = "ALCHEMIST", .sig = "v", .player = false, .frame = true },
     .{ .name = "ALCHEMY", .sig = "vv", .player = false },
+    .{ .name = "BUYOFFER", .sig = "av", .player = false },
+    .{ .name = "EXAM", .sig = "", .player = false },
+    .{ .name = "TALENT", .sig = "v", .player = false },
 };
 
 pub const max_steps = 256;

@@ -5554,6 +5554,23 @@ void ai_MistressContact(AIBLD *building, AIOBJ *room) {
 
 float gm_TitlePeriodServed(int n, struct AITIME *out);
 
+/* the port's: the master exam window's send, the character ch pays 4 action points and passes his exam two hours
+   on (the message 0x26) */
+void lc_TakeMasterExam(AICHAR *ch) {
+  AIMSG msg;
+
+  gm_SendMoneyDelta(ch->netId, -4);
+  memset(&msg, 0, sizeof(msg));
+  msg.type = HE_MEISTER_BESTANDEN;
+  msg.to = ch->netId;
+  msg.fromId = -1;
+  msg.flags = 9;
+  msg.arg[0] = ch->netId;
+  msg.time = ai_Time_rec;
+  gm_AddTime(&msg.time, 2, 0, 0);
+  cm_SendLongMessage(&msg);
+}
+
 /* 0x596ff0, the master-exam window "locations\wohnsitz\meisterpruefung" (the MEISTERPRUEFUNG plate of the
    residence): the player's next title (gm_TitlesLeft of the job + 1) and the share of the current title's period
    served (gm_TitlePeriodServed, with the time still to serve). A pending exam event 0x26 shows the text 0x15bd
@@ -5628,18 +5645,7 @@ void ai_MasterExamWindow(AIBLD *bld) {
           txt_Format(text, TXT_FEEDBACK_KEINE_AP, 4);
           sv_MessageBox((intptr_t)text, 4);
         } else {
-          AIMSG msg;
-
-          gm_SendMoneyDelta(ch->netId, -4);
-          memset(&msg, 0, sizeof(msg));
-          msg.type = HE_MEISTER_BESTANDEN;
-          msg.to = ch->netId;
-          msg.fromId = -1;
-          msg.flags = 9;
-          msg.arg[0] = ch->netId;
-          msg.time = ai_Time_rec;
-          gm_AddTime(&msg.time, 2, 0, 0);
-          cm_SendLongMessage(&msg);
+          lc_TakeMasterExam(ch);
           sv_PopRequest = 1;
         }
       } else if (d2_ClickId == 1) {

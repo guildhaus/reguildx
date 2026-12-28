@@ -3420,7 +3420,7 @@ void he_StartTraining(AIJOB *e) {
    The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its draw from
    the events' stream, its sends in place, its news a notice. The original's machine's player (kind 6) was the
    character's own, on whose machine alone its record was: here any human (kind 6 / 7); the level's message 0x6a, a
-   one-machine kind, goes from his home (cm.c cm_SendEventFromHome) */
+   shared question, makes its record in place */
 
 void he_RunTraining(AIJOB *e) {
   AIJOB *t = e;
@@ -3443,8 +3443,8 @@ void he_RunTraining(AIJOB *e) {
       rise = (int)(252.0f - (float)cur);
     cm_SendAddSkill(c->netId, skill, rise);
     if (AICHAR_IS_HUMAN(c->kind)) {
-      skill = t->trainSkill;
-      cur = c->skills[skill];
+      /* the skill before the rise, which the in-place send has added already; the original read it here, before
+         its message came back */
       level = (int)((cur + rise) * (1.0f / 42.0f));
       if (level > (int)(cur * (1.0f / 42.0f))) {
         MEM_ZERO(&msg, sizeof(msg));
@@ -4712,6 +4712,127 @@ void he_StartTitleCeremony(AIJOB *e) {
   e->stage = 0;
   t->titleSent = 0;
 }
+/* the ceremony e still holds: its character a human still in the game, the titled character there */
+static int he_TitleCeremonyHolds(AIJOB *e) {
+  AIJOB *t = e;
+  AICHAR *own = e->chr != AI_NO_CHAR ? &ai_Chars[e->chr] : 0;
+
+  return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
+         gm_FindChar(t->titleCh) != 0;
+}
+
+/* 0x54cc50's stage 0, the window of the title ceremony 0x69 (he.h HEWINDOW): "SPECIAL\TITEL" for the asked
+   character's own title, "SPECIAL\TITEL_ANDERE" for another one's, its news and voices; the clock it names is the
+   title's, the start the question took */
+static void he_TitleCeremonyWindow(AIJOB *e) {
+  AIJOB *t = e;
+  AICHAR *own, *c;
+  int text;
+
+  own = &ai_Chars[e->chr];
+  c = gm_FindChar(t->titleCh);
+  if (c == 0)
+    return;
+  if (c == own)
+    he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL", 0x5fd);
+  else
+    he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL_ANDERE", 0x5fe);
+  if (e->slot == 0)
+    return;
+  d2_CentreViewWindows(e->slot->win);
+  d2_SetForm(e->slot->win, 1);
+  if (c == own) {
+    if (t->titleTitle == 9)
+      io_PrintText(TXT_NEW_TITEL_REICHSFUERST, &e->start);
+    else if (t->titleTitle == 8)
+      io_PrintText(TXT_NEW_TITEL_FUERST, &e->start);
+    else if (t->titleTitle == 7)
+      io_PrintText(TXT_NEW_TITEL_HERZOG, &e->start);
+    else if (t->titleTitle != 2)
+      io_PrintText(
+          TXT_VERLEIHUNG_TITEL_ERHALTEN,
+          ai_PlayerSlotsArr[ai_OwnPlayer].townName, &e->start, c->id,
+          (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH : t->titleTitle + TXT_TITEL_WEIBLICH));
+    else {
+      if (c->sex != 0)
+        text = TXT_TITEL_WEIBLICH + 2;
+      else
+        text = TXT_TITEL_MAENNLICH + 2;
+      io_PrintText(TXT_VERLEIHUNG_TITEL_ERHALTEN + 1,
+                   ai_PlayerSlotsArr[ai_OwnPlayer].townName, &e->start, c->id,
+                   text);
+    }
+    if (t->titleTitle == 2) {
+      snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
+      snd_QueueVoice(-8, 0, "_VERLEIHUNG_BUERGERRECHT", 0, 0xfa);
+      snd_QueueVoice(-8, 0,
+                     c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
+                     t->titleTitle, 100);
+      snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
+    } else {
+      if (t->titleTitle <= 3)
+        snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
+      else if (t->titleTitle < 6)
+        snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftMittel", 0, 100);
+      else
+        snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftLang", 0, 100);
+      if (t->titleTitle < 7) {
+        snd_QueueVoice(-8, 0, "_VERLEIHUNG_TITEL", 0, 0xfa);
+        snd_QueueVoice(-8, 0,
+                       c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
+                       t->titleTitle, 100);
+      } else if (t->titleTitle == 7)
+        snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_02", -1, 100);
+      else if (t->titleTitle == 8)
+        snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_03", -1, 100);
+      else if (t->titleTitle == 9)
+        snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_04", -1, 100);
+      snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
+    }
+  } else {
+    if (t->titleTitle == 9) {
+      if (c->sex != 0)
+        text = TXT_TITEL_WEIBLICH + 9;
+      else
+        text = TXT_TITEL_MAENNLICH + 9;
+      io_PrintText(TXT_NEW_TITEL_REICHSFUERST_FB, c->id, text, c->id);
+    } else if (t->titleTitle == 8) {
+      if (c->sex != 0)
+        text = TXT_TITEL_WEIBLICH + 8;
+      else
+        text = TXT_TITEL_MAENNLICH + 8;
+      io_PrintText(TXT_NEW_TITEL_FUERST_FB, c->id, text, c->id);
+    } else if (t->titleTitle == 7) {
+      if (c->sex != 0)
+        text = TXT_TITEL_WEIBLICH + 7;
+      else
+        text = TXT_TITEL_MAENNLICH + 7;
+      io_PrintText(TXT_NEW_TITEL_HERZOG_FB, c->id, text, c->id);
+    } else if (t->titleTitle != 2)
+      io_PrintText(TXT_VERLEIHUNG_TITEL_FB, c->id, c->id,
+                   (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH
+                                : t->titleTitle + TXT_TITEL_WEIBLICH),
+                   c->id);
+    else
+      io_PrintText(TXT_VERLEIHUNG_TITEL_FB + 1, c->id);
+    if (t->titleTitle == 2)
+      snd_QueueVoice(-8, 0, "_VERLEIHUNG_BUERGERRECHT_KONKURENT", 0, 100);
+    else if (t->titleTitle < 7) {
+      snd_QueueVoice(-8, 0, "_VERLEIHUNG_TITEL_KONKURENT", 0, 100);
+      snd_QueueVoice(-8, 0,
+                     c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
+                     t->titleTitle, 100);
+    } else if (t->titleTitle == 7)
+      snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_02", -1, 100);
+    else if (t->titleTitle == 8)
+      snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_03", -1, 100);
+    else if (t->titleTitle == 9)
+      snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_04", -1, 100);
+  }
+  d2_SetForm(e->slot->win, 2);
+  io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
+}
+
 /* 0x54cc50, a Ghidra miss: the run handler of the title ceremony event 0x69 (AIJOB.title*: the character +0xb0 gets the
    title +0xac), run only on the game of its player (AIJOB.chr is ai_PlayerId) in a running game once it is due.
    Freed, ended, without its player or its character it frees the event. Stage 0 opens the window
@@ -4721,152 +4842,38 @@ void he_StartTitleCeremony(AIJOB *e) {
    text by sex) with the fanfare by the title's height and the herald's voice, then the click sound; for another
    character the news 0x42a4 / 0x42a2 / 0x42a0, 0x161b or 0x161a with the rival's voice; then the news 0x161c below
    (stage 1). Stage 1 frees the event when the window is answered (button 0, or the event bar's confirmation of
-   its slot); without a window it starts over */
+   its slot); without a window it starts over.
+   The port's: a shared question (he.h HE_QUESTION_ASKING), its window he_TitleCeremonyWindow, its click the command
+   event_answer; this handler runs in the events' region on every machine: once due the title goes to its character
+   in place, where the original sent it when its player's window opened, and the record asks its human while it
+   holds (he_TitleCeremonyHolds); any answer or any other stage frees it */
 void he_RunTitleCeremony(AIJOB *e) {
   AIJOB *t = e;
-  AICHAR *own, *c;
-  int text;
+  AICHAR *c;
 
-  own = &ai_Chars[e->chr];
-  if (ai_PlayerId != e->chr || ai_GameState == 0)
-    return;
-  if (gm_CompareTime(&e->end, &ai_Time_rec) == 1)
-    return;
-  c = gm_FindChar(t->titleCh);
-  if (e->stage == -2 || e->stage == -1 || own->id == 0xffff || c == 0) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
-    he_FreeEvent(e);
-    return;
-  }
   switch (e->stage) {
   case 0:
-    if (e->slot == 0) {
-      if (c == own)
-        he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL", 0x5fd);
-      else
-        he_OpenEventSlot(e, 0, 0, "SPECIAL\\TITEL_ANDERE", 0x5fe);
-    }
-    if (e->slot == 0) {
+    c = gm_FindChar(t->titleCh);
+    if (!he_TitleCeremonyHolds(e)) {
       he_FreeEvent(e);
       return;
     }
-    d2_CentreViewWindows(e->slot->win);
-    d2_SetForm(e->slot->win, 1);
-    if (c == own) {
-      if (t->titleSent == 0) {
-        cm_BeginFieldBlock(c, c->netId);
-        cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &t->titleTitle);
-        cm_SendFieldDeltas();
-        t->titleSent = 1;
-      }
-      if (t->titleTitle == 9)
-        io_PrintText(TXT_NEW_TITEL_REICHSFUERST, &e->end);
-      else if (t->titleTitle == 8)
-        io_PrintText(TXT_NEW_TITEL_FUERST, &e->end);
-      else if (t->titleTitle == 7)
-        io_PrintText(TXT_NEW_TITEL_HERZOG, &e->end);
-      else if (t->titleTitle != 2)
-        io_PrintText(
-            TXT_VERLEIHUNG_TITEL_ERHALTEN,
-            ai_PlayerSlotsArr[ai_OwnPlayer].townName, &e->end, c->id,
-            (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH : t->titleTitle + TXT_TITEL_WEIBLICH));
-      else {
-        if (c->sex != 0)
-          text = TXT_TITEL_WEIBLICH + 2;
-        else
-          text = TXT_TITEL_MAENNLICH + 2;
-        io_PrintText(TXT_VERLEIHUNG_TITEL_ERHALTEN + 1,
-                     ai_PlayerSlotsArr[ai_OwnPlayer].townName, &e->end, c->id,
-                     text);
-      }
-      if (t->titleTitle == 2) {
-        snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
-        snd_QueueVoice(-8, 0, "_VERLEIHUNG_BUERGERRECHT", 0, 0xfa);
-        snd_QueueVoice(-8, 0,
-                       c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
-                       t->titleTitle, 100);
-        snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
-      } else {
-        if (t->titleTitle <= 3)
-          snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
-        else if (t->titleTitle < 6)
-          snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftMittel", 0, 100);
-        else
-          snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftLang", 0, 100);
-        if (t->titleTitle < 7) {
-          snd_QueueVoice(-8, 0, "_VERLEIHUNG_TITEL", 0, 0xfa);
-          snd_QueueVoice(-8, 0,
-                         c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
-                         t->titleTitle, 100);
-        } else if (t->titleTitle == 7)
-          snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_02", -1, 100);
-        else if (t->titleTitle == 8)
-          snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_03", -1, 100);
-        else if (t->titleTitle == 9)
-          snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_04", -1, 100);
-        snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
-      }
-    } else {
-      if (t->titleTitle == 9) {
-        if (c->sex != 0)
-          text = TXT_TITEL_WEIBLICH + 9;
-        else
-          text = TXT_TITEL_MAENNLICH + 9;
-        io_PrintText(TXT_NEW_TITEL_REICHSFUERST_FB, c->id, text, c->id);
-      } else if (t->titleTitle == 8) {
-        if (c->sex != 0)
-          text = TXT_TITEL_WEIBLICH + 8;
-        else
-          text = TXT_TITEL_MAENNLICH + 8;
-        io_PrintText(TXT_NEW_TITEL_FUERST_FB, c->id, text, c->id);
-      } else if (t->titleTitle == 7) {
-        if (c->sex != 0)
-          text = TXT_TITEL_WEIBLICH + 7;
-        else
-          text = TXT_TITEL_MAENNLICH + 7;
-        io_PrintText(TXT_NEW_TITEL_HERZOG_FB, c->id, text, c->id);
-      } else if (t->titleTitle != 2)
-        io_PrintText(TXT_VERLEIHUNG_TITEL_FB, c->id, c->id,
-                     (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH
-                                  : t->titleTitle + TXT_TITEL_WEIBLICH),
-                     c->id);
-      else
-        io_PrintText(TXT_VERLEIHUNG_TITEL_FB + 1, c->id);
-      if (t->titleTitle == 2)
-        snd_QueueVoice(-8, 0, "_VERLEIHUNG_BUERGERRECHT_KONKURENT", 0, 100);
-      else if (t->titleTitle < 7) {
-        snd_QueueVoice(-8, 0, "_VERLEIHUNG_TITEL_KONKURENT", 0, 100);
-        snd_QueueVoice(-8, 0,
-                       c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
-                       t->titleTitle, 100);
-      } else if (t->titleTitle == 7)
-        snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_02", -1, 100);
-      else if (t->titleTitle == 8)
-        snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_03", -1, 100);
-      else if (t->titleTitle == 9)
-        snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_04", -1, 100);
+    if (c == &ai_Chars[e->chr] && t->titleSent == 0) {
+      cm_BeginFieldBlock(c, c->netId);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, level), &t->titleTitle);
+      cm_SendFieldDeltas();
+      t->titleSent = 1;
     }
-    d2_SetForm(e->slot->win, 2);
-    io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
-    e->stage = 1;
+    he_AskQuestion(e, 0);
     return;
-  case 1:
-    if (e->slot == 0) {
-      e->stage = 0;
+  case HE_QUESTION_ASKING:
+    if (he_TitleCeremonyHolds(e)) {
+      e->end = ai_Time_rec;
       return;
     }
-    if (gfx_ClickedForm != e->slot->win && he_SlotConfirmed == 0)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    if (he_SlotConfirmed == 0 || he_ActiveSlot != e->slot)
-      return;
-    he_SlotConfirmed = 0;
-    he_ReleaseSlot(e);
+    he_FreeEvent(e);
+    return;
+  default:
     he_FreeEvent(e);
     return;
   }
@@ -5030,73 +5037,54 @@ void he_StartSkillUp(AIJOB *e) {
   e->end = e->start;
   s->skillUpVariant = util_Random(6);
 }
+/* 0x54d7d0's stage 0, the window of the skill level-up 0x6a (he.h HEWINDOW): "SPECIAL\TALENT_STUFE" with its
+   news and voices */
+static void he_SkillUpWindow(AIJOB *e) {
+  AIJOB *s = e;
+
+  he_OpenEventSlot(e, 0, 0, "SPECIAL\\TALENT_STUFE", 0x5ec);
+  if (e->slot == 0)
+    return;
+  d2_CentreViewWindows(e->slot->win);
+  d2_SetForm(e->slot->win, 1);
+  io_PrintText(TXT_SKILLMSG_HEAD);
+  io_PrintText(s->skillUpVariant + s->skillUpSkill * 6 + TXT_SKILLMSG_TAL0);
+  snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
+  snd_QueueVoice(-8, 0, "_TALENT_MAIN",
+                 s->skillUpVariant + s->skillUpSkill * 6, 0xfa);
+  if (s->skillUpLevel < 6) {
+    io_PrintText(s->skillUpLevel + (TXT_SKILLMSG_TAL4 + 5));
+    snd_QueueVoice(-8, 0, "_TALENT_STUFE", s->skillUpLevel - 1, 100);
+  } else {
+    io_PrintText(s->skillUpSkill + TXT_SKILLMSG_MAX);
+    snd_QueueVoice(-8, 0, "_TALENT_MAX", s->skillUpSkill, 100);
+  }
+  snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
+  d2_SetForm(e->slot->win, 2);
+  io_PrintText(TXT_SKILLMSG_CMD);
+}
+
 /* 0x54d7d0, the run handler of the skill level-up event 0x6a of the own player ("SPECIAL\TALENT_STUFE"): shows the
    news 0x16c8, one of six texts of the skill (0x16c9 + skill * 6 + variant) with the fanfare and its voice
    ("_TALENT_MAIN"), the level's news and voice ("_TALENT_STUFE") or below level 6 the skill's master news
-   ("_TALENT_MAX"), then 0x16f1; stage 1 waits for the click and frees the event */
+   ("_TALENT_MAX"), then 0x16f1; stage 1 waits for the click and frees the event.
+   The port's: a shared question (he.h HE_QUESTION_ASKING), its window he_SkillUpWindow, its click the command
+   event_answer; this handler runs in the events' region on every machine: once due the record asks its human while
+   he plays, any answer or any other stage frees it */
 
 void he_RunSkillUp(AIJOB *e) {
-  AIJOB *s = e;
-  AICHAR *own;
+  AICHAR *own = e->chr != AI_NO_CHAR ? &ai_Chars[e->chr] : 0;
+  int holds = own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own);
 
-  own = &ai_Chars[e->chr];
-  if (ai_PlayerId != e->chr || ai_GameState == 0)
-    return;
-  if (gm_CompareTime(&e->end, &ai_Time_rec) == 1)
-    return;
-  if (e->stage == -2 || e->stage == -1 || own->id == 0xffff) {
-    if (e->slot != 0)
-      he_ReleaseSlot(e);
-    he_FreeEvent(e);
+  if (e->stage == 0 && holds) {
+    he_AskQuestion(e, 0);
     return;
   }
-  switch (e->stage) {
-  case 0:
-    if (e->slot == 0)
-      he_OpenEventSlot(e, 0, 0, "SPECIAL\\TALENT_STUFE", 0x5ec);
-    if (e->slot == 0) {
-      he_FreeEvent(e);
-      return;
-    }
-    d2_CentreViewWindows(e->slot->win);
-    d2_SetForm(e->slot->win, 1);
-    io_PrintText(TXT_SKILLMSG_HEAD);
-    io_PrintText(s->skillUpVariant + s->skillUpSkill * 6 + TXT_SKILLMSG_TAL0);
-    snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
-    snd_QueueVoice(-8, 0, "_TALENT_MAIN",
-                   s->skillUpVariant + s->skillUpSkill * 6, 0xfa);
-    if (s->skillUpLevel < 6) {
-      io_PrintText(s->skillUpLevel + (TXT_SKILLMSG_TAL4 + 5));
-      snd_QueueVoice(-8, 0, "_TALENT_STUFE", s->skillUpLevel - 1, 100);
-    } else {
-      io_PrintText(s->skillUpSkill + TXT_SKILLMSG_MAX);
-      snd_QueueVoice(-8, 0, "_TALENT_MAX", s->skillUpSkill, 100);
-    }
-    snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
-    d2_SetForm(e->slot->win, 2);
-    io_PrintText(TXT_SKILLMSG_CMD);
-    e->stage = 1;
-    return;
-  case 1:
-    if (e->slot == 0) {
-      e->stage = 0;
-      return;
-    }
-    if (gfx_ClickedForm != e->slot->win && he_SlotConfirmed == 0 &&
-        d2_ClickId == -1)
-      return;
-    if (d2_ClickId == D2CLICK_TEXT) {
-      he_ReleaseSlot(e);
-      he_FreeEvent(e);
-      return;
-    }
-    if (he_SlotConfirmed == 0 || he_ActiveSlot != e->slot)
-      return;
-    he_SlotConfirmed = 0;
-    he_ReleaseSlot(e);
-    he_FreeEvent(e);
+  if (e->stage == HE_QUESTION_ASKING && holds) {
+    e->end = ai_Time_rec;
     return;
   }
+  he_FreeEvent(e);
 }
 /* 0x54da20, a Ghidra miss: the init of the bard event 0x6b (its run handler he_RunBard): unless the event is not
    started yet (opts bit 2), +0xac = the number of the hmt records (the song's subject is drawn from them), +0xb4 =
@@ -7654,8 +7642,10 @@ int he_RegisterEventTypes22(void) {
   if (he_SetEventHandlers(HE_TITEL_VERGABE, he_StartTitleCeremony, he_RunTitleCeremony) !=
       0)
     return 1;
+  he_SetQuestionWindow(HE_TITEL_VERGABE, he_TitleCeremonyWindow);
   if (he_SetEventHandlers(HE_AMT_VERGABE, he_StartSkillUp, he_RunSkillUp) != 0)
     return 1;
+  he_SetQuestionWindow(HE_AMT_VERGABE, he_SkillUpWindow);
   if (he_SetEventHandlers(HE_BARDE, he_StartBard, he_RunBard) != 0)
     return 1;
   if (he_SetEventHandlers(HE_SIM_EINWANDERUNG, he_StartPopulation, he_RunPopulation) != 0)
