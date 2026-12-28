@@ -3117,6 +3117,8 @@ int sv_DrawLogCamera(char *out) {
     return 0;
   if (d3t_CamMove != 0)
     mode = 'f';
+  else if (d3_pCamera->drawPrev.stamp == d3draw_Step() && !d3_pCamera->drawPrev.snap)
+    mode = 't';
   else if (sv_ScrollVelX != 0.0f || sv_ScrollVelY != 0.0f)
     mode = 's';
   else if (sv_CameraHeightStep != 0.0f)
@@ -7599,7 +7601,8 @@ l2:
   if (ai_FrameWait == 0 && (mask & 0x80) != 0 && netrec_Draws(1)) /* the port's NODRAW=1 (netrec.h) */
     dd_Flip();
   netrec_Prof(NR_PROF_PRESENT);
-  if (netrec_DrawLog != 0 && ai_FrameWait == 0 && (mask & 0xc0) == 0xc0 && sv_WorldOn != 0 && d3_CurrentScene == 0)
+  if (netrec_DrawLog != 0 && ai_FrameWait == 0 && (mask & 0xc0) == 0xc0 && sv_WorldOn != 0 &&
+      (d3_CurrentScene == 0 || cm_SceneDepth > 0))
     netrec_DrawFrame();
   if (dii_Last == DIK_ESCAPE && (mask & 0x2000) != 0) {
     master = (float)ai_SoundOptions.masterVolume * (1.0f / 127.0f);

@@ -99,8 +99,8 @@ void sv_BorderCameraView(void);               /* 0x525ff0 */
 int sv_ScrollCamera(void);                    /* 0x5263a0 */
 int sv_MouseCamera(void);                     /* 0x526cf0 */
 int sv_UpdateCamera(void);                    /* 0x527640 */
-/* the port's DRAWLOG= (netrec.h): " v <x y z> <mode>", the camera's place and what moves it: f a flight, s the scroll,
-   e the height's easing, - nothing; the characters written */
+/* the port's DRAWLOG= (netrec.h): " v <x y z> <mode>", the camera's place and what moves it: f a flight, t the last
+   step (a script's cut), s the scroll, e the height's easing, - nothing; the characters written */
 int sv_DrawLogCamera(char *out);
 void sv_FlyCameraToObject(struct AIBLD *o);   /* 0x527840 */
 void sv_CameraToObject(struct AIBLD *o);      /* 0x527bb0 */

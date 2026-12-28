@@ -1381,8 +1381,11 @@ void netrec_DrawFrame(void) {
   n = sprintf(line, "%llu %u %g %u", (unsigned long long)(SDL_GetTicksNS() / 1000), tb_SimSteps, (double)tb_Alpha,
               d3_RenderUs);
   n += sv_DrawLogCamera(line + n);
-  n += d3_DrawLogEffects(line + n, (int)sizeof(line) - n - 1);
-  n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
+  /* a cutscene's scene draws none of the town's walkers and effects, whose last drawn places would stand */
+  if (d3_CurrentScene == 0) {
+    n += d3_DrawLogEffects(line + n, (int)sizeof(line) - n - 1);
+    n += ch_DrawLog(line + n, (int)sizeof(line) - n - 1, netrec_DrawLog);
+  }
   line[n++] = '\n';
   fwrite(line, 1, (size_t)n, nr_DrawFile);
 }

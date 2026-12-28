@@ -89,8 +89,10 @@ frame's time is on the wall clock where the ticks follow it (paced, not a replay
 taken, at most `TB_CAMERA_TICKS` (tb.c `tb_FrameClock`, `tb_ClockTicks`). A flight's place takes the fraction of its
 time too, so a frame between two ticks moves it, and a scroll goes as far in a second at 60 frames as at 144. The
 culling, the level of detail, the sounds, the picking and the player's camera record (saved, not hashed) follow it and
-are presentation. The pointer at a screen border scrolls the camera except in a game started MINIMIZED (netsim's,
-netreplay's) or under CAMTEST, whose hidden window's pointer may stand at a border.
+are presentation. A cutscene's camera moves the same way: its scripts' flights (CameraFlight, d3t_MoveCameraPath) are
+the shown camera's path, and their cuts (SetCameraToDummy), written in a step, are drawn at once. The pointer at a
+screen border scrolls the camera except in a game started MINIMIZED (netsim's, netreplay's) or under CAMTEST, whose
+hidden window's pointer may stand at a border.
 
 ## Effects
 
@@ -131,12 +133,13 @@ On the ticks:
   comes meanwhile ends the wait at once, runs, and the frame is drawn in its slot (`netrec_AwaitDraw`). A window that
   comes to count as shown is traced ("netrec: the window is shown"), and netsim reports it: its present need not wait
   for the display, and without FPS= nothing else holds its frames.
-- DRAWLOG=<n>, a test's: each game logs, for every frame that draws the town, to drawlog-<pid>.log: the wall time, the
-  steps so far, alpha, the 3D drawing's time (`d3_RenderUs`), the camera's place and what moves it
-  (`sv_DrawLogCamera`), the water's first wave phase and the first particle drawn between two ticks with its tick and
-  drawn places (`d3_DrawLogEffects`), and the tick and drawn places of the first n shown walkers, their first n carts
-  and the first n animals (ch.c `ch_DrawLog`; with the place a shown shadow was projected for, `d3_DrawnShadow`, and a
-  walker's main animation phase at the tick and as drawn, `d3_DrawnAnim`).
+- DRAWLOG=<n>, a test's: each game logs, for every frame that draws the town or a cutscene's scene, to
+  drawlog-<pid>.log: the wall time, the steps so far, alpha, the 3D drawing's time (`d3_RenderUs`), the camera's place
+  and what moves it (`sv_DrawLogCamera`: a flight, the last step, the scroll, the height's easing), and in the town the
+  water's first wave phase and the first particle drawn between two ticks with its tick and drawn places
+  (`d3_DrawLogEffects`), and the tick and drawn places of the first n shown walkers, their first n carts and the first n
+  animals (ch.c `ch_DrawLog`; with the place a shown shadow was projected for, `d3_DrawnShadow`, and a walker's main
+  animation phase at the tick and as drawn, `d3_DrawnAnim`).
 - CAMTEST, a test's: the town's camera moves by itself on the wall clock, a scroll each way and a flight there and back
   in a loop (sv.c `sv_CamTest`), with a cannon ball's smoke and earth below it at each pause.
 
@@ -149,8 +152,8 @@ the camera and the particles. netsim checks each game's log (tools/drawlog_check
 - failures: a drawn place that goes back along the object's way within a step or leaves the segment between its last
   two tick places, a jump not drawn at its tick place at once, a shadow projected for another place than the drawn
   one, and a walker's drawn animation phase that goes back within a step;
-- the camera, by what moves it: the share of its frames that move it, its speed, the median distance and time of a
-  scroll or a flight, and how evenly it moves from frame to frame;
+- the camera, by what moves it (a cutscene's too): the share of its frames that move it, its speed, the median distance
+  and time of a scroll or a flight, and how evenly it moves from frame to frame;
 - the effects: the share of the frames that change the water's phase and a particle's drawn place, beside the share
   that changes its tick place.
 

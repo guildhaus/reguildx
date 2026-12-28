@@ -1,11 +1,11 @@
 //! The netsim's check of how smoothly a game draws its moving objects (tools/netsim.zig): a game started with
-//! DRAWLOG=<n> writes drawlog-<pid>.log (include/netrec.h), a line per frame that draws the town:
-//! `<wall us> <steps> <alpha> <render us>` and, per object, ` <kind>:<name>#<birth> <tick x y z> <drawn x y z>`,
-//! kind w a walker's body, c its cart, a an animal, and ` s <x y z>` while a shadow of it is shown: the place that
-//! shadow was projected for, which must be the drawn one. The header may go on with ` v <x y z> <mode>`, the
-//! camera's place and what moves it: f a flight, s the scroll, e the height's easing, - nothing; then
-//! ` e <water> <particle>`, the effects: the shown water's first wave phase (`-` without water) and the first particle
-//! drawn between two ticks, `<system>:<index> <tick x y z> <drawn x y z>` (`-` without one).
+//! DRAWLOG=<n> writes drawlog-<pid>.log (include/netrec.h), a line per frame that draws the town or a cutscene's scene:
+//! `<wall us> <steps> <alpha> <render us>` and, per object, ` <kind>:<name>#<birth> <tick x y z> <drawn x y z>`, kind w
+//! a walker's body, c its cart, a an animal, and ` s <x y z>` while a shadow of it is shown: the place that shadow was
+//! projected for, which must be the drawn one. The header may go on with ` v <x y z> <mode>`, the camera's place and
+//! what moves it: f a flight, t the last step (a script's cut), s the scroll, e the height's easing, - nothing; then,
+//! in the town, ` e <water> <particle>`, the effects: the shown water's first wave phase (`-` without water) and the
+//! first particle drawn between two ticks, `<system>:<index> <tick x y z> <drawn x y z>` (`-` without one).
 //!
 //! An object moves at a frame when its tick place at the frame's step differs from the one at the step before,
 //! known when a frame of that step logged it (a frame that ran more than one step since the last has none, and is
@@ -111,12 +111,14 @@ pub const CameraMode = enum(u2) {
     flight,
     scroll,
     ease,
+    tick,
 
     fn of(c: u8) ?CameraMode {
         return switch (c) {
             'f' => .flight,
             's' => .scroll,
             'e' => .ease,
+            't' => .tick,
             else => null,
         };
     }
@@ -126,6 +128,7 @@ pub const CameraMode = enum(u2) {
             .flight => "flights",
             .scroll => "scrolls",
             .ease => "height easings",
+            .tick => "moves by the steps",
         };
     }
 };
@@ -166,7 +169,7 @@ pub const Report = struct {
     /// the 3D drawing's wall time per frame, µs
     render_us_mean: f64 = 0,
     kinds: [3]KindReport = @splat(.{}),
-    camera: [3]CameraReport = @splat(.{}),
+    camera: [4]CameraReport = @splat(.{}),
     /// the frames that logged the water after a frame that did, and those whose phase changed
     water_frames: usize = 0,
     water_changed: usize = 0,
@@ -710,6 +713,21 @@ test "the camera: a scroll that moves every other frame, and whole runs only" {
     try std.testing.expectEqual(@as(usize, 0), r.camera[@backingInt(CameraMode.flight)].runs);
     try std.testing.expectEqual(@as(usize, 1), r.camera[@backingInt(CameraMode.flight)].jumps);
     try std.testing.expectEqual(@as(usize, 1), r.camera[@backingInt(CameraMode.flight)].frames);
+}
+
+test "the camera written by the steps: a cut is a jump, a frame of a step a frame" {
+    const text =
+        \\0 1 1 0 v 0 0 0 -
+        \\7 2 1 0 v 900 0 0 t
+        \\14 2 1 0 v 900 0 0 t
+        \\21 3 1 0 v 903 0 0 t
+        \\
+    ;
+    const r = try analyze(std.testing.allocator, text);
+    const c = r.camera[@backingInt(CameraMode.tick)];
+    try std.testing.expectEqual(@as(usize, 1), c.jumps);
+    try std.testing.expectEqual(@as(usize, 2), c.frames);
+    try std.testing.expectEqual(@as(usize, 1), c.changed);
 }
 
 test "a walker's animation phase: drawn between the ticks, and one that goes back" {
