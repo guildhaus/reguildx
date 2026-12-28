@@ -29,6 +29,7 @@ const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
 const HANDLE = std.os.windows.HANDLE;
 
+extern "kernel32" fn GetExitCodeProcess(h: HANDLE, code: *u32) callconv(.winapi) i32;
 extern "kernel32" fn WaitForSingleObject(h: HANDLE, ms: u32) callconv(.winapi) u32;
 extern "kernel32" fn GetProcessId(h: HANDLE) callconv(.winapi) u32;
 
@@ -221,18 +222,20 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
     var unfaithful = false;
     while (true) {
         if (WaitForSingleObject(child.id.?, 1000) == 0) {
-            const term = try child.wait(io);
+            // the whole code: std's Term keeps only its low byte, and a crash's is an NTSTATUS (0xC0000005)
+            var status: u32 = 0;
+            if (GetExitCodeProcess(child.id.?, &status) == 0) status = 0xFFFFFFFF;
+            _ = try child.wait(io);
             const ms = start.durationTo(Io.Timestamp.now(io, .awake)).toMilliseconds();
             const ums: u64 = @intCast(@max(ms, 0));
-            try out.print("netreplay: the replay ended after {d}.{d:0>3} s: {f}\n", .{ ums / 1000, ums % 1000, term });
-            ended = switch (term) {
-                .exited => |c| c == 0 or c == 4,
-                else => false,
-            };
-            unfaithful = term == .exited and term.exited == 4;
+            try out.print("netreplay: the replay ended after {d}.{d:0>3} s: exit code 0x{X}{s}\n", .{
+                ums / 1000, ums % 1000, status, if (status >= 0xC0000000) " (a crash)" else "",
+            });
+            ended = status == 0 or status == 4;
+            unfaithful = status == 4;
             if (unfaithful)
                 try out.print("netreplay: the replay's own sends or clock steps differ from the recording\n", .{});
-            if (term == .exited and term.exited == 3)
+            if (status == 3)
                 try out.print("netreplay: it could not read the recording\n", .{});
             break;
         }

@@ -109,6 +109,14 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   `zig build stacks -- <dump>` prints every thread of a dump, `zig build stacks -- <pid>` those of a running game
   (attached noninvasively), and `zig build dump -- <pid>` writes a dump. The cdb of `.toolchain/cdb` reads them, with
   the symbols of `zig-out/bin/reguildx.pdb`: a dump read after a rebuild has none for the game.
+- **A crash or an early end**: a game that ends on its own fails the run with exit code 4, its line naming the player,
+  the pid, the game minute its log reached and the exit code, a crash's by its name, then its trace's last line:
+  `netsim: player 0 (pid 26352) ended on its own at year 3 07:00 (game minute 3160) with exit code 0xC0000005: access
+  violation`, or `netsim: player 1 (pid …) quit on its own at … (game minute 61 of 120)` for a clean exit before
+  `--minutes`, or `… reached only game minute M of N by the timeout`. A `--drop` game's exit 0 at its minute, a game
+  closed without `--minutes` and the games netsim stops at the end pass (`netsim: every game played to its end`).
+  netreplay prints the replay's whole exit code too (`exit code 0xC0000005 (a crash)`). netsim writes no dump of a
+  crash; `zig build dump` takes one of a running game.
 - **Two checkouts at once**: netsim runs in a second checkout (a git worktree) while one runs in the first. Each
   run's game port is its own: the first free one from 7531 up (`--port N` names one); a host whose server finds the
   port taken meanwhile starts again on the next. Each checkout stages its own `zig-out/run`, so the logs and saves

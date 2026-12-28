@@ -110,6 +110,11 @@
 //! "netsim: stalled" line and exit code 3. 0 turns it off; the default is 120, past the longest pause of a run that
 //! does not hang (printed at the end as the logs' longest pause).
 //!
+//! A game that ends on its own fails the run with exit code 4 (checkEnds): with a nonzero exit code (a crash's
+//! NTSTATUS named), before --minutes, or short of them at --timeout. The line names the player, its pid, the game
+//! minute its log reached and the code, then its trace's last line. A --drop game's exit 0 at its minute and a game
+//! closed without --minutes are ends of their own; the games netsim stops at the end are not counted.
+//!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
 //! time) and leaves out the drawing (NODRAW, include/netrec.h: one frame every 2 s, so that the frames are not held
@@ -139,6 +144,7 @@ const HANDLE = std.os.windows.HANDLE;
 
 extern "kernel32" fn WaitForSingleObject(h: HANDLE, ms: u32) callconv(.winapi) u32;
 extern "kernel32" fn GetProcessId(h: HANDLE) callconv(.winapi) u32;
+extern "kernel32" fn GetExitCodeProcess(h: HANDLE, code: *u32) callconv(.winapi) i32;
 
 // include/main.h MAIN_NET_PLAYERS_MIN / _MAX (the tools do not see the C headers)
 const min_players = 2;
@@ -148,6 +154,8 @@ const default_timescale = 20;
 const default_dump_on_stall_s = 120;
 /// netsim's exit code for a hang caught by --dump-on-stall (netsum-diff's 0 to 2 for the logs)
 const stalled_code = 3;
+/// netsim's exit code for a game that ended on its own before its time (checkEnds)
+const ended_code = 4;
 /// --loss's percent of every datagram
 const all_lost = 100;
 
@@ -360,13 +368,18 @@ const Game = struct {
     child: std.process.Child,
     pid: u32,
     done: bool = false,
+    /// the process's own exit code, null while it runs or when netsim stopped it (std's Term keeps only a byte of it,
+    /// and a crash's is an NTSTATUS such as 0xC0000005)
+    exit_code: ?u32 = null,
 
     fn running(g: *Game, io: Io) bool {
         if (g.done) return false;
         if (WaitForSingleObject(g.child.id.?, 0) != 0) return true;
-        const term = g.child.wait(io) catch null;
+        var code: u32 = 0;
+        if (GetExitCodeProcess(g.child.id.?, &code) != 0) g.exit_code = code;
+        _ = g.child.wait(io) catch null;
         g.done = true;
-        if (term) |t| std.debug.print("netsim: game (pid {d}) ended: {f}\n", .{ g.pid, t });
+        std.debug.print("netsim: game (pid {d}) ended: exit code 0x{X}\n", .{ g.pid, code });
         return false;
     }
 
@@ -678,6 +691,7 @@ fn run(
     var grew_at = Io.Timestamp.now(io, .awake);
     var longest_pause_s: i64 = 0;
     var stalled = false;
+    var timed_out = false;
     while (true) {
         var alive: usize = 0;
         var ended_early: usize = 0;
@@ -724,6 +738,7 @@ fn run(
         }
         if (o.timeout_s != 0 and secs >= o.timeout_s) {
             try out.print("netsim: timeout after {d} s\n", .{secs});
+            timed_out = true;
             break;
         }
         if (o.dump_on_stall_s != 0 and ended_early == 0 and pause_s >= o.dump_on_stall_s) {
@@ -736,6 +751,7 @@ fn run(
     }
     for (games.items) |*g| g.stop(io);
     try out.print("netsim: the logs' longest pause: {d} s\n", .{longest_pause_s});
+    const end_code = try checkEnds(io, arena, dir, games.items, &o, timed_out, out);
 
     const code = if (o.solo) blk: {
         try out.print("netsim: single player: one log, none to compare it with\n", .{});
@@ -758,7 +774,76 @@ fn run(
         try out.print(": the dumps are stall-p<k>.dmp in {s} (`zig build stacks -- <dump>`)\n", .{run_dir});
         return stalled_code;
     }
-    return @max(code, drop_code, desync_code, leave_code, unframed_code, draw_code, region_code, script_code);
+    return @max(code, drop_code, desync_code, leave_code, unframed_code, draw_code, region_code, script_code, end_code);
+}
+
+/// the name of a crash's exit code (an NTSTATUS), null for another
+fn crashName(code: u32) ?[]const u8 {
+    return switch (code) {
+        0xC0000005 => "access violation",
+        0xC000001D => "illegal instruction",
+        0xC0000094 => "integer division by zero",
+        0xC00000FD => "stack overflow",
+        0xC0000374 => "heap corruption",
+        0xC0000409 => "fail fast (a stack buffer overrun or abort)",
+        0x80000003 => "breakpoint",
+        else => null,
+    };
+}
+
+/// the last line of a log or trace, "" without one
+fn lastLine(text: []const u8) []const u8 {
+    const t = std.mem.trimEnd(u8, text, "\r\n");
+    const at = if (std.mem.lastIndexOfScalar(u8, t, '\n')) |i| i + 1 else 0;
+    return std.mem.trimEnd(u8, t[at..], "\r");
+}
+
+/// How each game ended: stopped by netsim, or on its own. A game that ended on its own fails the run with a nonzero
+/// exit code (a crash's NTSTATUS named), or before --minutes (or a timeout) with 0; a --drop game ends at its minute
+/// with 0, and without --minutes a game closed with 0 is the run's end. 0 when every end was one of these, ended_code
+/// else.
+fn checkEnds(
+    io: Io,
+    arena: Allocator,
+    dir: Dir,
+    games: []const Game,
+    o: *const Options,
+    timed_out: bool,
+    out: *Io.Writer,
+) !u8 {
+    var code: u8 = 0;
+    for (games, 0..) |g, k| {
+        const log = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k})) orelse "";
+        const minutes = std.mem.count(u8, log, "\n");
+        const last = lastLine(log);
+        const stamp = "year 0 06:01".len;
+        const at = if (std.mem.startsWith(u8, last, "year ")) last[0..@min(last.len, stamp)] else "its start";
+        if (g.exit_code) |c| {
+            const dropped = o.drop[k] != null;
+            if (c == 0 and (dropped or o.minutes == 0 or minutes >= o.minutes)) continue;
+            code = ended_code;
+            if (c != 0) {
+                const name = crashName(c);
+                try out.print("netsim: player {d} (pid {d}) ended on its own at {s} (game minute {d}) ", .{
+                    k, g.pid, at, minutes,
+                });
+                const sep: []const u8 = if (name != null) ": " else "";
+                try out.print("with exit code 0x{X:0>8}{s}{s}\n", .{ c, sep, name orelse "" });
+            } else try out.print("netsim: player {d} (pid {d}) quit on its own at {s} (game minute {d} of {d})\n", .{
+                k, g.pid, at, minutes, o.minutes,
+            });
+            const trace_name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+            const trace = readOptional(io, arena, dir, trace_name) orelse "";
+            try out.print("netsim: its trace nettrace-{d}.log ends: {s}\n", .{ g.pid, lineAt(lastLine(trace)) });
+        } else if (timed_out and o.minutes != 0 and o.drop[k] == null and minutes < o.minutes) {
+            code = ended_code;
+            try out.print("netsim: player {d} (pid {d}) reached only game minute {d} of {d} by the timeout\n", .{
+                k, g.pid, minutes, o.minutes,
+            });
+        }
+    }
+    if (code == 0) try out.print("netsim: every game played to its end\n", .{});
+    return code;
 }
 
 /// --dump-on-stall: each game dumped to stall-p<k>.dmp in the run directory, and its main thread's stack printed
