@@ -658,8 +658,8 @@ int ai_DecideColumn5Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 }
 
 /* 0x4a9a00, decide callback of the leisure actions: picks one of the actions of the table 0x600e10 that p (ctx 1)
-   or p with its partner (ctx 2, from the job list 0x45) may do, unless in already names one (kind 0x10), and asks
-   that action's callback */
+   or p with its partner (ctx 2, of its blackmail 0x45: he_BlackmailOf) may do, unless in already names one (kind
+   0x10), and asks that action's callback */
 int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   ORDMSG ctx;
   int l1[19], l2[19];
@@ -670,12 +670,9 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   n2 = 0;
   ctx.partner = 0;
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
-    for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
-      if (j->partner1 == p->netId) {
-        ctx.partner = gm_FindChar(j->partner2);
-        break;
-      }
-    }
+    j = he_BlackmailOf(p->netId);
+    if (j != 0)
+      ctx.partner = gm_FindChar(j->partner2);
   }
   if (in->kind == 0) {
     n1 = 0;
@@ -803,15 +800,11 @@ int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
     if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0 && in->arg == 4) {
-      for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
-        if (j->partner1 == p->netId) {
-          ctx.partner = gm_FindChar(j->partner2);
-          goto found;
-        }
-      }
-      return 0;
+      j = he_BlackmailOf(p->netId);
+      if (j == 0)
+        return 0;
+      ctx.partner = gm_FindChar(j->partner2);
     }
-  found:
     ctx.kind = in->arg;
     switch (in->ref) {
     case 0x13:
@@ -857,8 +850,8 @@ int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
   return 0;
 }
 /* 0x4aa120, decide callback of the visit actions: as 0x4a9a00 with the actions of the table 0x600e5c that p (ctx 1)
-   or p with its partner (ctx 2, from the job list 0x45) may do, unless in already names one (kind 0x10), and asks
-   that action's callback */
+   or p with its partner (ctx 2, of its blackmail 0x45: he_BlackmailOf) may do, unless in already names one (kind
+   0x10), and asks that action's callback */
 
 int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   ORDMSG ctx;
@@ -870,12 +863,9 @@ int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   n2 = 0;
   ctx.partner = 0;
   if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
-    for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
-      if (j->partner1 == p->netId) {
-        ctx.partner = gm_FindChar(j->partner2);
-        break;
-      }
-    }
+    j = he_BlackmailOf(p->netId);
+    if (j != 0)
+      ctx.partner = gm_FindChar(j->partner2);
   }
   if (in->kind == 0) {
     n1 = 0;
@@ -968,15 +958,11 @@ int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
     if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0 && in->arg == 4) {
-      for (j = he_FindEvent(1, 0, HE_ERPRESSUNG); j != 0; j = he_NextEvent()) {
-        if (j->partner1 == p->netId) {
-          ctx.partner = gm_FindChar(j->partner2);
-          goto found;
-        }
-      }
-      return 0;
+      j = he_BlackmailOf(p->netId);
+      if (j == 0)
+        return 0;
+      ctx.partner = gm_FindChar(j->partner2);
     }
-  found:
     ctx.kind = in->arg;
     switch (in->ref) {
     case 0:

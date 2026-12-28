@@ -5466,10 +5466,11 @@ void ai_PlayerComparePanel(void) {
 /* 0x5c8640, the privileges panel "panel_privilegien" (1403 B): a held player character gets the privilege dialog
    with the text 0x1cdf instead; else, when the run allows it (ai_RunAllows 2), between the campaign steps 8 it lists
    the orders (ord_DispatchOrder, the 0x3a handlers) the player's character may give: page 2 its own orders (those
-   answering 2, and greyed the ones answering 9), page 10 the orders with its partner of the pair event 0x45 (found
-   when the office power 0x100 is used or a partner was known), switched by the partner button (0x1cdc / 0x1cdb with
-   the partner's id). Every 500 clock ticks or on a change the handlers are asked again and the list rebuilt; a click
-   on an order runs it (kind 3 / 4) and redraws when it reports a change. The right button closes the panel */
+   answering 2, and greyed the ones answering 9), page 10 the orders with its partner of the pair event 0x45 (its
+   running blackmail, he_BlackmailOf, looked for when the office power 0x100 is used or a partner was known),
+   switched by the partner button (0x1cdc / 0x1cdb with the partner's id). Every 500 clock ticks or on a change the
+   handlers are asked again and the list rebuilt; a click on an order runs it (kind 3 / 4) and redraws when it reports
+   a change. The right button closes the panel */
 void ai_PrivilegesPanel(void) {
   int changed;
   int rows;
@@ -5514,10 +5515,7 @@ void ai_PrivilegesPanel(void) {
       next = d3_Time + 500;
       old = partner;
       if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BLACKMAILER) != 0 || partner != 0) {
-        for (job = he_FindEvent(1, 0, HE_ERPRESSUNG); job != 0; job = he_NextEvent()) {
-          if (job->partner1 == ai_Chars[ai_PlayerId].netId)
-            break;
-        }
+        job = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
         if (job != 0)
           partner = gm_FindChar(job->partner2);
         else

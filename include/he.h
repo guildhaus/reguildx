@@ -152,6 +152,8 @@ extern char he_OptsPathArr
    of the records' ids, not their slots) in the events' region (aishared.h, AI_PART_EVENTS), where its posts and
    messages apply in place; the per-frame runners leave it out, but for a question's window (he_RunQuickList) */
 int he_KindShared(int kind);
+/* the running blackmail 0x45 of the blackmailer netId (he_person.c), 0 none */
+struct AIJOB *he_BlackmailOf(int netId);
 /* the port's: the live record of the event id `id`, 0 none; no search cursor moves (he_FindEvent's do) */
 struct AIJOB *he_EventById(int id);
 /* the port's: a loaded save's records of the shared kinds without the copy marks an older save gave them; an older

@@ -2187,6 +2187,19 @@ static void he_ClearBlackmailMarks(AIJOB *e) {
   if (b != 0)
     cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
 }
+/* the running blackmail 0x45 whose blackmailer (partner1) is the character netId, 0 none. Fixes the original's bug:
+   its partner lookups (the AI's 0x4a9a47, 0x4a9ff2, 0x4aa167, 0x4aa484, the privileges panel's 0x5c878e) took the
+   first record naming him, which may be one refused in the two minutes before it is freed, and so named the wrong
+   partner while his blackmail ran */
+AIJOB *he_BlackmailOf(int netId) {
+  AIJOB *e;
+
+  for (e = he_FindEvent(1, 0, HE_ERPRESSUNG); e != 0; e = he_NextEvent()) {
+    if (e->partner1 == netId && e->blackmailMarks != 0)
+      return e;
+  }
+  return 0;
+}
 /* 0x546ef0, a Ghidra miss (disassembled): the run handler of the fight event 0x45 (he_AllocBlackmail): at stage 2
    (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200, he_ClearBlackmailMarks); with both
    found the outcome id3 tells: 1 / 2 a player partner2 (b) hears the news 0x1e19 / 0x1e20, else a's relation to b
@@ -2380,13 +2393,13 @@ void he_RunDuelChallenge(AIJOB *e) {
 }
 /* 0x547750, a Ghidra miss (disassembled): the alloc handler of the insult event 0x47 (its run handler 0x547ba0),
    partner1 (a) insults partner2 (b): it is due the next day at 6:30 (no cm slot yet). Once started (opts 2): when
-   a or b is gone and one of them is already in a quarrel (flags1c8 0x400; @original read through the pointer
-   that may be 0) it ends in two minutes. a is accused of the crime 4 against b (at a's home, else b's). A player b
-   gets the long message 0x46 (to b, the event's id in arg[0], its time six hours past zero) that starts the duel
-   challenge (he_RunDuelChallenge) -> 1, both in a quarrel. Else b answers by itself: with util_RandomF() +
-   gm_Mix(b, a, 3) of 1 or more it challenges (both in a quarrel, a player a hears the duel intro news 0x1d83)
-   -> 2; below, it declines as he_DuelDeclined does (a hears 0x1d81, b's district's opinion and b's relation to a
-   drop) and the event ends in two minutes.
+   a or b is gone it ends in two minutes. Fixes the original's bug: there it read the gone one's quarrel flag
+   (flags1c8 0x400, 0x5477e3) and home (0x547802) through the null pointer. a is accused of the crime 4 against b
+   (at a's home, else b's). A player b gets the long message 0x46 (to b, the event's id in arg[0], its time six
+   hours past zero) that starts the duel challenge (he_RunDuelChallenge) -> 1, both in a quarrel. Else b answers by
+   itself: with util_RandomF() + gm_Mix(b, a, 3) of 1 or more it challenges (both in a quarrel, a player a hears the
+   duel intro news 0x1d83) -> 2; below, it declines as he_DuelDeclined does (a hears 0x1d81, b's district's opinion
+   and b's relation to a drop) and the event ends in two minutes.
    The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
    ran it: its draws from the events' stream, its sends and posts in place, the challenge 0x46 made in place, its news
    notices */
@@ -2404,12 +2417,10 @@ void he_AllocInsult(AIJOB *e) {
   a = gm_FindChar(e->partner1);
   b = gm_FindChar(e->partner2);
   if (a == 0 || b == 0) {
-    if ((a->flags1c8 & AI_CHF_QUARREL) != 0 || (b->flags1c8 & AI_CHF_QUARREL) != 0) {
-      e->end = ai_Time_rec;
-      gm_AddTime(&e->end, 0, 2, 0);
-      cm_SendExSetHE(-1, e);
-      return;
-    }
+    e->end = ai_Time_rec;
+    gm_AddTime(&e->end, 0, 2, 0);
+    cm_SendExSetHE(-1, e);
+    return;
   }
   place = -1;
   if (a->bld2 != 0)
