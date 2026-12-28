@@ -1051,7 +1051,9 @@ static void he_InvitationDeclined(AIJOB *e, AIOBJ *table, AIJOB *feast, AICHAR *
   txt_Format(buf, TXT_MN_FEST_EINLADUNG_ABGELEHNT, cand->id);
   he_Notice(master->netId, -1, buf, 0, 0x5ec, 0);
 }
-/* the window of the feast invitation 0x36 (he.h HEWINDOW): the text 0x1770 / 0x1771 and the voice */
+/* the window of the feast invitation 0x36 (he.h HEWINDOW): the text 0x1770 / 0x1771 and the voice. The text 0x1771
+   names the feast's host where the original read the owner of the null building (0x543fdc): fixes the original's
+   bug */
 static void he_FeastInvitationWindow(AIJOB *e) {
   AIBLD *bld;
   AIOBJ *table;
@@ -1068,7 +1070,7 @@ static void he_FeastInvitationWindow(AIJOB *e) {
   if (e->examAt == 0)
     io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG, bld->owner, cand->id, e->examText, bld, master->id, cand->id);
   else
-    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG + 1, bld->owner, cand->id, e->examText, master->id, cand->id);
+    io_PrintText(TXT_MN_FEST_EVENT_EINLADUNG + 1, master->id, cand->id, e->examText, master->id, cand->id);
   snd_PlayVoice(-7, 0, "_NACHRICHTEN_HS_28", 0);
 }
 /* 0x543ac0, a Ghidra miss (disassembled): the run handler of the master exam at a feast (kind 0x36). The examiner is
@@ -1079,7 +1081,7 @@ static void he_FeastInvitationWindow(AIJOB *e) {
    due in a day. Stage 1 waits for the answer in that window (d2_ClickId 0: passed, 1: failed) or for the due time
    (then stage 2); stage 2 decides by ai_MasterExamPassed. Passed: the examiner hears 0x1785; failed: the candidate
    leaves the feast's guests (the table's field, or the feast event re-posted) and the examiner hears 0x1786; either
-   only while the candidate is a guest. The text 0x1771 reads the owner of a null building: kept as the original.
+   only while the candidate is a guest.
    The port's: a shared question (he.h HE_QUESTION_ASKING). The window is he_FeastInvitationWindow, its click the
    command event_answer; this handler runs in the events' region on every machine: the computer's exam draws from its
    stream, the news are he_Notice's, and a declined guest leaves the feast in place, where the original's one machine
