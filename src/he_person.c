@@ -903,8 +903,8 @@ void he_AllocFeast(AIJOB *e) {
    feast evaluated (ai_EvalFest, sending its effects) and, when that returns 0 for a player host (kind 6 / 7), tells
    the host the news 0x5fd: the text 0x1787 with the cost, then one line 0x1788 per guest (0x178f + 3 * the guest's
    verdict + a random 0 .. 2); it re-posts the event, as stage 1 does. The original clears only the group's first
-   4 bytes, and without a building it tests the guests of a null table (*(int *)0x1c ..) before it looks up the
-   event's own guests: both kept.
+   4 bytes, kept. Without a building it tests the event's own guests: fixes the original's bug, which tested the
+   guests of a null table (*(int *)0x1c .., 0x543951) before it looked up the event's own.
    The port's: a shared kind, run in the events' region on every machine: the feast's evaluation draws from the
    events' stream and its sends apply in place, its news a notice */
 void he_RunFeast(AIJOB *e) {
@@ -944,8 +944,7 @@ void he_RunFeast(AIJOB *e) {
       g.essen = e->festEssen;
       g.musik = e->festMusik;
       for (k = 0; k < 4; k++) {
-        if (table->feast.guests[k] != -1 &&
-            (c = gm_FindChar(e->festGuests[k])) != 0)
+        if (e->festGuests[k] != -1 && (c = gm_FindChar(e->festGuests[k])) != 0)
           g.mem[n++].ch = c;
       }
     }
