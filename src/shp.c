@@ -61,8 +61,6 @@ int d2_ClipBottom = 480;                   /* tl:0x628100, height of the screen 
 int d2_SurfPitch = 800;                    /* tl:0x628104 */
 
 /* zero-initialised data tl:0x71b910 */
-short d2_ShpW = 0;          /* tl:0x71b910 */
-short d2_ShpH = 0;          /* tl:0x71b912 */
 int d2_ColourFormatSet = 0; /* tl:0x71b914 */
 int d2_ClipLeft = 0;        /* tl:0x71b918, clip left */
 int d2_ClipTop = 0;         /* tl:0x71b91c, clip top */

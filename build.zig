@@ -62,10 +62,10 @@ pub fn build(b: *std.Build) void {
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
     // ---- the C half: reguildx.exe -------------------------------------------------------------------------
-    // The original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/ (gameSources). The network game's
+    // The game: the units in src/ (gameSources), the original's GildeGold_TL.exe on Direct3D 8. The network game's
     // server is Zig, linked in (below).
     const c_flags = cFlags(b, debt_warnings);
-    const tl_sources = gameSources(b);
+    const game_sources = gameSources(b);
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe); the network (net.c, udp.c, the server) on SDL3_net the same way
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c", "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" };
@@ -78,14 +78,14 @@ pub fn build(b: *std.Build) void {
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
-    const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }));
-    tl_mod.addIncludePath(b.path("include/dx8"));
-    tl_mod.addIncludePath(sdl3_include);
-    tl_mod.addIncludePath(sdl3_net_include);
-    for (decoder_includes) |dir| tl_mod.addIncludePath(dir);
-    tl_mod.addObjectFile(sdl3_lib);
-    tl_mod.addObjectFile(sdl3_net_lib);
-    tl_mod.addObject(zig_obj);
+    const game_mod = cModule(b, target, c_flags, concat(b, &.{ game_sources, sdl3_sources }));
+    game_mod.addIncludePath(b.path("include/dx8"));
+    game_mod.addIncludePath(sdl3_include);
+    game_mod.addIncludePath(sdl3_net_include);
+    for (decoder_includes) |dir| game_mod.addIncludePath(dir);
+    game_mod.addObjectFile(sdl3_lib);
+    game_mod.addObjectFile(sdl3_net_lib);
+    game_mod.addObject(zig_obj);
     // D3DX: its own object, the game's only (the server has no Direct3D); it sees d3dx8.h and d3d8.h translated
     const d3dx_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/d3dx8_c.h"), .target = target, .optimize = optimize });
     d3dx_c.addIncludePath(b.path("include/dx8"));
@@ -99,23 +99,23 @@ pub fn build(b: *std.Build) void {
             .{ .name = "dmath", .module = dmathModule(b, target, optimize) },
         },
     }) });
-    tl_mod.addObject(d3dx_obj);
+    game_mod.addObject(d3dx_obj);
     // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
     // translated (game_c.h)
-    tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize));
+    game_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize));
     // miniupnpc (build.zig.zon), the host's port forwarding by UPnP IGD (src/zig/server/upnp.zig): a third-party
     // library, built here without the game's flags and linked in, so the release carries no DLL of it. It calls
     // Winsock and iphlpapi (the default route's interface) itself.
     const miniupnpc_dir = b.dependency("miniupnpc", .{}).path("");
     const miniupnpc = miniupnpcLibrary(b, target, miniupnpc_dir);
-    tl_mod.linkLibrary(miniupnpc);
+    game_mod.linkLibrary(miniupnpc);
     const miniupnpc_c = b.addTranslateC(.{ .root_source_file = b.path("src/zig/server/miniupnpc_c.h"), .target = target, .optimize = optimize, .link_libc = true });
     miniupnpc_c.addIncludePath(miniupnpc_dir.path(b, "include"));
     miniupnpc_c.defineCMacro("MINIUPNP_STATICLIB", null);
     // the network game's server, which keeps no game (src/zig/server/, docs/network.md): its own object, the session
     // core and its shell on SDL3 and SDL3_net, without libc; the host starts and stops it (include/srv.h), and its frame
     // is the game's message size table (srv_c.zig)
-    tl_mod.addObject(b.addObject(.{ .name = "reguildx_server", .root_module = b.createModule(.{
+    game_mod.addObject(b.addObject(.{ .name = "reguildx_server", .root_module = b.createModule(.{
         .root_source_file = b.path("src/zig/server/srv_c.zig"),
         .target = target,
         .optimize = optimize,
@@ -129,25 +129,25 @@ pub fn build(b: *std.Build) void {
         },
     }) }));
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
-    tl_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
+    game_mod.addCSourceFiles(.{ .root = b.path("third_party/pl_mpeg"), .files = &.{"pl_mpeg.c"}, .flags = &.{"-std=gnu17"} });
     // the sound's MP3 decoder (src/sdl3/sdl3_sound.c): a third-party unit, without the game's flags
-    tl_mod.addCSourceFiles(.{ .root = b.path("third_party/dr_mp3"), .files = &.{"dr_mp3.c"}, .flags = &.{"-std=gnu17"} });
-    addGuidLibs(b, tl_mod);
+    game_mod.addCSourceFiles(.{ .root = b.path("third_party/dr_mp3"), .files = &.{"dr_mp3.c"}, .flags = &.{"-std=gnu17"} });
+    addGuidLibs(b, game_mod);
     for ([_][]const u8{ "d3d8", "uuid", "ole32", "gdi32", "user32", "advapi32", "kernel32" }) |lib|
-        tl_mod.linkSystemLibrary(lib, .{});
+        game_mod.linkSystemLibrary(lib, .{});
     // not named GildeGold_TL.exe: GOG's install registers a compatibility database ("GOG.com The Guild") that gives
     // any GildeGold.exe / GildeGold_TL.exe Windows' IgnoreAltTab fix, which blocks Alt+Tab
     // Its manifest takes SDL3.dll and SDL3_net.dll from the private assembly in the reguildx folder next to it
     // (res/reguildx.manifest): the install gets no file of ours but the exe and that folder.
-    const tl = b.addExecutable(.{
+    const game_exe = b.addExecutable(.{
         .name = "reguildx",
-        .root_module = tl_mod,
+        .root_module = game_mod,
         .win32_manifest = b.path("res/reguildx.exe.manifest"),
     });
-    tl.subsystem = .windows;
+    game_exe.subsystem = .windows;
     // Fixed base like the original (stable addresses for debugging; the code has not been audited for ASLR yet).
-    tl.linker_dynamicbase = false;
-    b.installArtifact(tl);
+    game_exe.linker_dynamicbase = false;
+    b.installArtifact(game_exe);
     // The deterministic math's check (tools/mathimports.zig): the linked exe imports none of the C runtime's math but
     // the gamma ramp's pow, whatever unit, C or Zig, called it
     const mathimports_mod = b.createModule(.{
@@ -157,10 +157,8 @@ pub fn build(b: *std.Build) void {
     });
     const mathimports_run = b.addRunArtifact(b.addExecutable(.{ .name = "mathimports", .root_module = mathimports_mod }));
     mathimports_run.setName("check reguildx.exe's math imports");
-    mathimports_run.addArtifactArg(tl);
+    mathimports_run.addArtifactArg(game_exe);
     b.getInstallStep().dependOn(&mathimports_run.step);
-
-    b.step("tl", "build the game only (zig-out/bin/reguildx.exe)").dependOn(&b.addInstallArtifact(tl, .{}).step);
 
     // ---- cdb: compile_commands.json for clangd, and Zed's settings ----------------------------------------------
     const cdb_tool = b.addExecutable(.{
@@ -180,15 +178,10 @@ pub fn build(b: *std.Build) void {
     } else cdb_run.addArg("-");
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
-    const cdb_groups = [_]struct { sources: []const []const u8, includes: []const std.Build.LazyPath }{
-        .{ .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, sdl3_net_include, decoder_includes[0], decoder_includes[1] } },
-    };
-    for (cdb_groups) |g| {
-        cdb_run.addArg("--group");
-        for (g.includes) |dir| cdb_run.addPrefixedDirectoryArg("-I", dir);
-        cdb_run.addArg("--");
-        cdb_run.addArgs(g.sources);
-    }
+    for ([_]std.Build.LazyPath{ b.path("include/dx8"), sdl3_include, sdl3_net_include } ++ decoder_includes) |dir|
+        cdb_run.addPrefixedDirectoryArg("-I", dir);
+    cdb_run.addArg("--");
+    cdb_run.addArgs(concat(b, &.{ game_sources, sdl3_sources }));
     cdb_run.has_side_effects = true;
     b.step("cdb", "write compile_commands.json and .zed/settings.json (editors)").dependOn(&cdb_run.step);
 
@@ -255,7 +248,7 @@ pub fn build(b: *std.Build) void {
     const stage_run = b.addRunArtifact(stager);
     stage_run.addArg(game_dir);
     stage_run.addDirectoryArg(run_dir);
-    stage_run.addArtifactArg(tl);
+    stage_run.addArtifactArg(game_exe);
     stage_run.addDirectoryArg(packed_dir);
     const sdl3_dll = sdl3_arch.path(b, "bin/SDL3.dll");
     stage_run.addFileArg(sdl3_dll);
@@ -301,7 +294,7 @@ pub fn build(b: *std.Build) void {
         dist_run.addFileArg(f[1]);
     }
     dist_run.addArg("reguildx.exe");
-    dist_run.addArtifactArg(tl);
+    dist_run.addArtifactArg(game_exe);
     const dist = b.step("dist", "the release zip: <prefix>/dist/reguildx-<version>.zip (-Dversion=, default: git)");
     const install_dist = b.addInstallDirectory(.{
         .source_dir = dist_dir,
@@ -459,7 +452,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(netreplay_test).step);
     const mathimports_test = b.addTest(.{ .name = "mathimports_test", .filters = test_filters, .root_module = mathimports_mod });
     test_step.dependOn(&b.addRunArtifact(mathimports_test).step);
-    // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's target only
+    // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's only
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",
         .filters = test_filters,

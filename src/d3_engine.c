@@ -18,8 +18,6 @@
 #include "d8_vesa.h"
 /* d3_fl.c defines these with char / unsigned int parameters; the 0x43c4e0 caller pushes ints. */
 #define d3fl_SetMips d3fl_SetMips
-/* d3_engine.h and d3_fl.h declare the exe's d3fl_Init (4 parameters); the TL's: below */
-#define d3fl_Init d3fl_Init_exe
 /* d3.h declares d3_ForEachObject as void; it returns a char. */
 #define d3_ForEachObject d3_ForEachObject_void
 /* and d3_UpdateObject's second parameter as int; it is a byte. */
@@ -51,7 +49,6 @@ extern unsigned char
 #include "data_views.h"
 #include "d3_d3d.h"
 #include "d3_fl.h"
-#undef d3fl_Init
 #include "d3_int_io.h"
 #include "d3_interface.h"
 #include "d3_io_a.h"
@@ -105,8 +102,6 @@ void d3_LightCollect(D3OBJECT *camera, unsigned char types); /* tl:0x446890, d3_
 void d3_LightSetup(float r, float scale, D3VECTOR4 *pts, D3MATRIX *posm, D3MATRIX *dirm); /* tl:0x446a70 */
 extern D3OBJECT *d3l_Visible;                     /* tl:0x661a0c, d3_light */
 ID3DXMesh *d3anim_GetMesh(D3SURF *s, float *radius); /* tl:0x42fe50, d3_anim */
-void d3fl_Init(char mips, char shift);           /* tl:0x434990, d3_fl */
-void tex_Init(int count, int mips);              /* tl:0x450f90, ts_texture */
 int d3fl_Prepare(struct D3FLMAP *map);            /* tl:0x439a10, d3_fl */
 void d3fl_DrawTiles(struct D3FLMAP *map);         /* tl:0x439dc0, d3_fl */
 void d3fl_DrawWaters(struct D3FLMAP *map, char water); /* tl:0x439930, d3_fl */
@@ -1644,96 +1639,6 @@ char d3_DeflateScene(unsigned int flags) {
   d3_SceneFlags = flags;
   return 1;
 }
-/* 0x43dbc0, d3_ForEachObject2 callback: builds the drawable points and triangles of all surfaces
-   from the loaded mesh data.
-   */
-
-void d3_InflateObject(D3OBJECT *obj) {
-  D3SURF *s;
-  D3BGF *src;
-  D3VERTEX *v;
-  D3TRI *t;
-  D3BGFPOLY *p;
-  TSTEXTURE *tex;
-  int *mat;
-  int i, k, m, j;
-  char made;
-  union {
-    unsigned long l;
-    D3COLOR c;
-  } col;
-
-  if (obj && obj->material) {
-    obj->state |= 4;
-    d3s_ResetShadows(obj);
-    for (i = 0; i <= 3; i++) {
-      s = &obj->material->surf[i];
-      if (src = s->mesh) {
-        made = 0;
-        if (!s->tris && src->npolys > 0) {
-          s->tris = mem_Alloc((s->ntris = src->npolys) * 0x28,
-                              "d3:InflateObject(allpolys)");
-          made = 1;
-        }
-        if (!s->keys && src->nverts > 0) {
-          s->keys = mem_Alloc(((s->nkeys = src->nverts) + 8) * 0x50,
-                              "d3:InflateObject(allpoints)");
-        } else if (!made)
-          continue;
-        col.l = 0xffffffff;
-        if (src->nverts > 0)
-          for (k = 0; k < s->nkeys + 8; k++) {
-            (s->keys)[k].src = &src->vtx[k];
-            (s->keys)[k].color = 0xffffffff;
-            (s->keys)[k].specular = 0xffffffff;
-          }
-        mat = mem_Alloc(d3_TexCount * 4, "d3:!InflateObject(mat)");
-        D3E_FILL(mat, -1, d3_TexCount * 4);
-        for (k = 0, j = 0, t = s->tris; k < s->ntris; k++, t++) {
-          t->vofs = 0.0f;
-          t->bits.b0 = 0;
-          t->uofs = 0.0f;
-          t->zofs = 0.0f;
-          t->src = p = &src->polys[k];
-          for (m = 0; m < 3; m++) {
-            t->v[m] = &(s->keys)[t->src->v[m]];
-            t->v[m]->rawFlags |= 0x80;
-          }
-          t->flags = 0;
-          if (t->src->tex >= 0) {
-            m = mat[t->src->tex];
-            if (m < 0)
-              mat[t->src->tex] = m =
-                  ((TSTEXTURE **)s->texHandles)[j++] - tst_Textures;
-            tex = tst_Textures + m;
-            t->tex = tst_Textures + m;
-            if (tex->flags.b[0] < 0xff || (tex->flags.b[2] & 3)) {
-              col.c.a = tex->flags.b[0];
-              if (tex->flags.b[2] & 1) {
-                col.c.b = tex->flags.b[0];
-                col.c.g = tex->flags.b[0];
-                col.c.r = tex->flags.b[0];
-              } else {
-                col.c.b = 0xff;
-                col.c.g = 0xff;
-                col.c.r = 0xff;
-              }
-              for (m = 0; m < 3; m++) {
-                t->v[m]->color = col.l;
-                t->v[m]->specular = col.l;
-              }
-            }
-            t->bits.b3 = tex->wrap;
-            for (m = 0; m < 3; m++)
-              t->v[m]->wrap = tex->bits & 1;
-          } else
-            t->tex = 0;
-        }
-        mem_Free(mat);
-      }
-    }
-  }
-}
 /* tl:0x4337f0, loads the scene data and sets d3_SceneFlags to ~flags & 3: the terrain's tiles are inflated
    (d3fl_Inflate), with flag 2 followed by d3t_InflateObjectTree; the TL inflates no object here. The inverse
    of d3_DeflateScene; when the load leaves no scene flag set and the default scene is not the terrain scene,
@@ -2150,14 +2055,8 @@ unsigned char d3_NoTextures =
 int d3_UnreadBss2[3] = {
     0}; /* tl:0x66133c, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int d3_ClipExtraTris = 0;       /* tl:0x661348, unread in the TL (the software clipper is the exe's) */
-/* the exe's d3s_Object, d3_Hardware, d3_ClipOut / d3_ClipIn and d3_D3DActive (0x633448 .. 0x63345c) are not in the
-   TL's block (d3_pCamera, d3_EngineReady, d3_NoTextures follow d3_CurrentScene): only this file's unlinked software
-   paths name the four, tentative here, so /OPT:REF drops them; d3e_MirObject is a common in the TL (tl:0xfe7f28) */
+/* a common in the TL (tl:0xfe7f28) */
 int d3e_MirObject;
-unsigned char d3_Hardware;
-unsigned int d3_ClipOut;
-unsigned int d3_ClipIn;
-unsigned char d3_D3DActive;
 int d3_StatPolys = 0;           /* 0x633470, frame statistics */
 int d3_StatTris = 0;            /* 0x633474 */
 int d3_StatShadowTris = 0;      /* 0x633478 */
@@ -2188,7 +2087,6 @@ float d3_flFarZ; /* 0xfc2564 */
 D3ANIMDATA
 d3engine_First; /* 0xfc2580, the head sentinel of the animation cache list (d3_anim.c): its next is the first animation */
 
-float d3engine_VOfsVar;      /* 0xfc26ec */
 D3OBJECT d3engine_ObjEnd; /* 0xfc2700, list end marker */
 /* d3_TopLast is d3engine_ObjEnd.prev (0xfc28f4 = 0xfc2700 + 0x1f4): a macro in d3_engine.h */
 float d3e_ScaleY;   /* 0xfc2944 */
@@ -2198,15 +2096,12 @@ float d3_Dist2;    /* 0xfc294c */
 D3VECTOR4
 d3engine_Frustum[5]; /* 0xfc2960, corner directions of the view, then (0, 0, 1) */
 float d3_FogBegin1;              /* 0xfc29bc */
-unsigned int d3_RadixCnt[256]; /* 0xfc29c0 */
 int d3_TextureBytes_az7;             /* 0xfc2dc0, texture bytes used this frame */
 int d3_VertexCount;                /* 0xfc2dc4 */
-D3SORTENT *d3_SortPtr;           /* 0xfc2dc8 */
 unsigned int d3_SortCount_cnt;       /* 0xfc2dcc */
 float d3_flInvFarZ;                /* 0xfc2dd4, 1 / d3_flFarZ */
 float d3_flEndFog;                 /* 0xfc2dd8 */
 float d3_flViewZScale;             /* 0xfc2ddc */
-D3SORTENT *d3_SortBuffer;           /* 0xfc2de0 */
 int d3engine_ScreenH_val;                  /* 0xfc2df0 */
 int d3_ScreenW_ey6;                  /* 0xfc2df4 */
 D3BGF
@@ -2222,14 +2117,12 @@ float
 D3VERTEX *d3_ClipLstArr[2][0x80]; /* 0xfc4c60, polygon vertex lists (ping-pong) */
 D3CLIPSTATE
 d3_stStateClip; /* 0xfc5060, d3_ClipNone, d3_ClipFlagA / B and the frustum planes d3_Planes (d3_engine.h) */
-D3SORTENT *d3_lpDstRadix; /* 0xfc50c8 */
 int d3e_EdgeXArray
     [4]; /* 0xfc50d0; d3s.c's edge table (d3s.c declares it extern), placed with d3_engine's commons */
 int d3s_EdgeYTbl[4];    /* 0xfc50e0; with d3e_EdgeXArray */
 D3OBJECT d3e_TopHead_rec; /* 0xfc5100, list start marker */
 /* d3_TopFirst is d3e_TopHead_rec.next (0xfc52f0 = 0xfc5100 + 0x1f0): a macro in d3_engine.h */
 float d3_ViewY_fz7;                   /* 0xfc5328 */
-float d3_ZScale_jsu7;                  /* 0xfc532c */
 float d3e_FogBegin2;               /* 0xfc5330, squared */
 float d3_fZMax;                    /* 0xfc5338 */
 float d3_FogEnd2_ay6;                 /* 0xfc5340 */
@@ -2237,14 +2130,11 @@ float d3_MinZ_val;                    /* 0xfc5344 */
 float d3_ScaleXVal;                  /* 0xfc5348, projection */
 D3VERTEX d3_aClipPool[128];        /* 0xfc5360, vertices made by the clipper */
 int d3_TriCnt_val;                  /* 0xfc7b60 */
-float d3_ZOffsetVal;                    /* 0xfc7b64 */
 unsigned char d3_Noise_aho5[256][256]; /* 0xfc7b80 */
 int d3_ViewBottomEffect_val;              /* 0xfe73a4 */
 float d3_ViewX_py9;                   /* 0xfe73a8 */
-float d3_UOfs_ati5;                    /* 0xfe73ac */
 float d3_fZNear;                   /* 0xfe73b4 */
 float d3e_ZSavedFar;               /* 0xfe73bc, d3_flFarZ while the fog is off */
-D3SORTENT *d3_RadixSrc_tz8;           /* 0xfe73c0 */
 float d3_ViewHeight;                   /* 0xfe73c4 */
 float d3_ViewW_afi5;                   /* 0xfe73c8 */
 D3INITCFG d3engine_CfgInfo;                 /* 0xfe73e0 */
@@ -2254,7 +2144,6 @@ int d3_DrawnVerts_ari3; /* 0xfe75b0, vertices drawn this frame (d3_DrawSorted re
 int d3_TexSwitches_val;   /* 0xfe75b4 */
 float d3_HalfH_val;           /* 0xfe75b8 */
 float d3_YAngHalf;      /* 0xfe75bc */
-D3SORTENT *d3engine_SortTmpPtr;    /* 0xfe75c0 */
 D3TRIFUNC d3_TriangleFuncs[6]; /* 0xfe75e0, software triangle fillers by mode */
 float d3_WHalf;           /* 0xfe75f8 */
 float d3_XCenter;         /* 0xfe75fc */

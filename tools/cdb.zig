@@ -1,9 +1,6 @@
 //! Writes the editor setup: `zig build cdb` runs this as
 //!
-//!   cdb <zig exe> <project dir> <zls exe, or -> <compile args...> (--group <group args...> -- <sources...>)...
-//!
-//! A group is one artifact's own sources with its own args (its include paths): each source is listed once, in the
-//! first group that compiles it.
+//!   cdb <zig exe> <project dir> <zls exe, or -> <compile args...> -- <sources...>
 //!
 //! and writes, into the project directory (both gitignored, with this checkout's absolute paths):
 //!
@@ -13,7 +10,7 @@
 //!
 //! The commands are `zig cc`'s, spelled for a plain clang: clangd cannot ask zig.exe for its headers, and clang does
 //! not parse zig's target name. So they give the target as clang names it, zig's system headers instead of clang's,
-//! and the macros zig's driver adds. Settings for clangd itself are in .clangd (committed).
+//! and the macros zig's driver adds.
 
 const std = @import("std");
 const Dir = std.Io.Dir;
@@ -38,30 +35,14 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len < 5) fatal("usage: cdb <zig exe> <project dir> <zls exe, or -> <compile args...> (--group <args...> -- <sources...>)...", .{});
+    if (args.len < 5) fatal("usage: cdb <zig exe> <project dir> <zls exe, or -> <compile args...> -- <sources...>", .{});
     const zig_exe = try forward(arena, args[1]);
     const rest = args[4..];
-    const first_group = for (rest, 0..) |a, i| {
-        if (std.mem.eql(u8, a, "--group")) break i;
-    } else fatal("cdb: no --group", .{});
-    const compile_args = rest[0..first_group];
-    const Group = struct { args: []const []const u8, sources: []const []const u8 };
-    var groups: std.ArrayList(Group) = .empty;
-    {
-        var i = first_group;
-        while (i < rest.len) {
-            if (!std.mem.eql(u8, rest[i], "--group")) fatal("cdb: expected --group at '{s}'", .{rest[i]});
-            const args_start = i + 1;
-            const sep = for (rest[args_start..], args_start..) |a, j| {
-                if (std.mem.eql(u8, a, "--")) break j;
-            } else fatal("cdb: no -- after --group", .{});
-            const end = for (rest[sep + 1 ..], sep + 1..) |a, j| {
-                if (std.mem.eql(u8, a, "--group")) break j;
-            } else rest.len;
-            try groups.append(arena, .{ .args = rest[args_start..sep], .sources = rest[sep + 1 .. end] });
-            i = end;
-        }
-    }
+    const sep = for (rest, 0..) |a, i| {
+        if (std.mem.eql(u8, a, "--")) break i;
+    } else fatal("cdb: no -- before the sources", .{});
+    const compile_args = rest[0..sep];
+    const sources = rest[sep + 1 ..];
 
     const cwd = Dir.cwd();
     const project = try forward(arena, try cwd.realPathFileAlloc(io, args[2], arena));
@@ -78,12 +59,8 @@ pub fn main(init: std.process.Init) !void {
 
     var json: std.ArrayList(u8) = .empty;
     try json.appendSlice(arena, "[\n");
-    var seen: std.StringHashMapUnmanaged(void) = .empty;
-    var first = true;
-    for (groups.items) |group| for (group.sources) |src| {
-        if ((try seen.getOrPut(arena, try forward(arena, src))).found_existing) continue;
-        if (!first) try json.appendSlice(arena, ",\n");
-        first = false;
+    for (sources, 0..) |src, i| {
+        if (i > 0) try json.appendSlice(arena, ",\n");
         try json.appendSlice(arena, "  {\"directory\": ");
         try jsonString(arena, &json, project);
         try json.appendSlice(arena, ", \"file\": ");
@@ -93,14 +70,10 @@ pub fn main(init: std.process.Init) !void {
             try jsonString(arena, &json, a);
             try json.appendSlice(arena, ", ");
         }
-        for (group.args) |a| {
-            try jsonString(arena, &json, try forward(arena, a));
-            try json.appendSlice(arena, ", ");
-        }
         try json.appendSlice(arena, "\"-c\", ");
         try jsonString(arena, &json, try forward(arena, src));
         try json.appendSlice(arena, "]}");
-    };
+    }
     try json.appendSlice(arena, "\n]\n");
     try project_dir.writeFile(io, .{ .sub_path = "compile_commands.json", .data = json.items });
 
@@ -141,7 +114,7 @@ pub fn main(init: std.process.Init) !void {
     try project_dir.createDirPath(io, ".zed");
     try project_dir.writeFile(io, .{ .sub_path = ".zed/settings.json", .data = zed.items });
 
-    std.log.info("wrote compile_commands.json ({d} sources) and .zed/settings.json in {s}", .{ seen.count(), project });
+    std.log.info("wrote compile_commands.json ({d} sources) and .zed/settings.json in {s}", .{ sources.len, project });
 }
 
 /// forward slashes: one spelling, and no doubled backslashes in the JSON

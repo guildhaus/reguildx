@@ -466,7 +466,7 @@ typedef struct
   };
   union {
     unsigned char
-        wrap; /* 0x4d, the triangle's texture wraps (its flags bit 0, d3_InflateObject) */
+        wrap; /* 0x4d, the triangle's texture wraps (its flags bit 0) */
     signed char
         used; /* 0x4d, d3_EnvMapCoords: the point gets environment map coordinates */
   };
@@ -549,7 +549,6 @@ char d3_ForEachObject(struct D3SCENE *scene, struct D3OBJECT *obj,
                       void *ctx);                        /* 0x438d40 */
 void d3_ReleaseTexture(struct D3SURF *ctl, char *name);  /* 0x435740 */
 void d3_UpdateObject(D3OBJECT *obj, unsigned char full); /* 0x43b6b0 */
-void d3_InflateObject(D3OBJECT *obj);                    /* 0x43dbc0 */
 void d3_MatFromAngles(const D3VECTOR *v, D3MATRIX *m);   /* 0x4545c0 */
 char d3if_SelectScene(int index, char keep);             /* 0x4478e0 */
 typedef struct
@@ -1155,8 +1154,5 @@ void mem_Free(void *p);               /* 0x422620 */
 #ifndef D3_COPY
 #define D3_COPY(dst, src, size) { memcpy((dst), (void *)(src), (size)); }
 #endif
-
-extern unsigned char
-    d3_D3DActive; /* 0x63345c, d3_engine.c: a Direct3D device was created (d3d_Init / d3d_CreateDevice) */
 
 #endif

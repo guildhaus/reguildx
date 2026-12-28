@@ -159,8 +159,6 @@ extern int d2_TextLeft;        /* 0x6ed970, left edge of the text drawn last */
 extern int d2_TextTop;         /* 0x6ed974, top of the text drawn last */
 extern int
     d2_LayoutMode; /* 0x6ed978, 1 while a window is measured/laid out (drawing skipped) */
-extern short d2_ShpW;       /* 0x6f044c */
-extern short d2_ShpH;       /* 0x6f044e */
 extern int d2_LastPointerX; /* 0x633f10, last pointer x */
 extern int d2_LastPointerY; /* 0x633f14, last pointer y */
 extern char

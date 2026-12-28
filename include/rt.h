@@ -28,8 +28,6 @@ extern RTPOINT *rt_EditRoute; /* 0x6f0758, the route being edited */
 
 extern struct AIBLD *rt_PickedBuilding; /* 0x6f0754, the building shown */
 
-extern struct D2SURF
-    *rt_MapSaved; /* 0x6f074c, rt_EditCartRoute's copy of rt_MapSurface */
 extern struct D2SURF *rt_MapSurface;    /* 0x6f26ac, the screen surface */
 extern int ai_MapScrollEnabled;         /* 0x62c26c */
 extern struct D2INPUT *d2_FocusedInput; /* 0x6ed9dc (as d2.h / cm.h) */

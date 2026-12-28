@@ -14,7 +14,6 @@
 /* d3_d3d.h's D3_COPY_AT (there for the exe only) */
 #define D3_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
 
-DWORD d3d_MinMipSize = 4; /* tl:0x624eec, the exe's datum; no instruction of the TL reads it */
 float d3d_ViewW = -1.0f;  /* tl:0x624ef0, the last viewport set, -1 = none */
 float d3d_ViewH = -1.0f;  /* tl:0x624ef4 */
 float d3d_ViewX = -1.0f;  /* tl:0x624ef8 */

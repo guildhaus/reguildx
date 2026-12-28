@@ -21,7 +21,7 @@ typedef struct D3MIRFLAGS {
   unsigned char b2 : 6;
 } D3MIRFLAGS;
 
-typedef struct D3MIRROR { /* d3_Mirror (0xfb9900), the mirror of the frame */
+typedef struct D3MIRROR { /* the mirror of the frame */
   D3OBJECT *obj;          /* 0x00 */
   D3SURF *info;           /* 0x04, obj->info when the polygon was looked up */
   D3MIRPLANES *planes;    /* 0x08 */
@@ -37,8 +37,6 @@ typedef struct D3MIRROR { /* d3_Mirror (0xfb9900), the mirror of the frame */
 
 /* Clear as D3_ZERO (d3.h). */
 #define D3M_ZERO_VAR(dst, size) { memset((void *)(dst), 0, (size)); }
-
-extern D3MIRROR d3_Mirror; /* 0xfb9900 (d3_Unkfb9900.. in d3_engine.h) */
 
 void d3_TriNormal(const struct D3VECTOR *a, const struct D3VECTOR *b,
                   const struct D3VECTOR *c,

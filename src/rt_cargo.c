@@ -27,7 +27,6 @@
 #include "d3.h"
 
 extern int rt_MarkGroup;
-extern struct D2SURF *rt_MapSaved;
 extern int rt_MarkCount;
 extern AIBLD *rt_PickedBuilding;
 extern RTPOINT *rt_EditRoute;

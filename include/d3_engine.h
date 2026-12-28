@@ -26,7 +26,6 @@ extern D3OBJECT d3engine_ObjEnd; /* 0xfc2700, list end marker */
 #define d3_ParTail (d3_ParEnd.prev)        /* 0xfb9598, last particle system of the default scene */
 /* clang-format on */
 
-extern unsigned char d3_Hardware; /* 0x633450 */
 extern char d3_FogOn;             /* 0x6334a4 */
 extern float d3_ScaleXVal;           /* 0xfc5348, projection */
 extern float d3e_ScaleY;           /* 0xfc2944 */
@@ -46,20 +45,16 @@ __inline D3OBJBITS *d3_ObjBits(D3OBJECT *obj) { return &obj->bits; }
 extern const int d3_TriEdge
     [3]
     [2]; /* 0x5eba80, per triangle vertex: [0] the next one, [1] the previous one */
-extern D3OBJECT *d3s_Object;      /* 0x633448 */
 extern struct D3SKY *d3_Sky;      /* 0x633dd4, d3_sky.c (D3SKY, d3_sky.h) */
 extern int d3s_NumUVs;            /* 0xfb925c */
 extern int d3s_CntVerts;          /* 0xfb9220 */
 extern int d3_ClipExtraTris;      /* 0x63346c */
-#include "d3_types.h"             /* D3SORTENT */
+#include "d3_types.h"
 extern unsigned int d3_SortCount_cnt; /* 0xfc2dcc */
-extern D3SORTENT *d3_SortBuffer;     /* 0xfc2de0 */
-extern D3SORTENT *d3_SortPtr;     /* 0xfc2dc8 */
 extern int d3_TriCnt_val;           /* 0xfc7b60 */
 extern int d3_VertexCount;          /* 0xfc2dc4 */
 extern int
     d3_DrawnVerts_ari3; /* 0xfe75b0, vertices drawn this frame (d3_DrawSorted resets it) */
-/* a byte read as an int bitfield (mov dword; and 0xff): d3_Init passes d3_D3DActive so */
 extern unsigned char
     d3_EngineReady; /* 0x633451, engine up: set at the end of d3_Init, cleared in d3_Shutdown */
 extern unsigned char d3_MipSkip;   /* 0x63342c, d3_d3d.c */
@@ -82,7 +77,6 @@ void d3fl_FreeTiles(struct D3FLMAP *map); /* 0x441db0, d3_fl.c */
 D3SURF *d3_SelectSurf(D3OBJECT *obj);                      /* 0x43a000 */
 void d3_DrawSortedD3D(void);                               /* 0x43a7d0 */
 void d3_DrawSortedSW(void);                                /* 0x43b080 */
-void d3_RadixSort(unsigned int n, unsigned char twobytes); /* 0x43b300 */
 void d3_UpdateAll(unsigned char full);                     /* 0x43b6e0 */
 void d3_LinkTop(D3OBJECT *obj);                            /* 0x43ca20 */
 void d3_SetCamera(D3OBJECT *obj);                          /* 0x43cbe0 */
@@ -190,10 +184,6 @@ extern struct D3BGF d3_LstEndStock; /* 0xfc4a40, its end sentinel */
 extern struct D3ANIMDATA
     d3engine_First; /* 0xfc2580, the animation cache list (D3ANIMDATA, d3_anim.h): its head sentinel */
 extern struct D3ANIMDATA d3anim_Last;   /* 0xfe7440, and its end sentinel */
-extern D3SORTENT *d3engine_SortTmpPtr;           /* 0xfe75c0 */
-extern unsigned int d3_RadixCnt[256]; /* 0xfc29c0 */
-extern D3SORTENT *d3_RadixSrc_tz8;          /* 0xfe73c0 */
-extern D3SORTENT *d3_lpDstRadix;          /* 0xfc50c8 */
 struct D3SKY;
 void d3sky_Destroy(struct D3SKY *s); /* 0x45daa0, d3_sky.c */
 void d3sky_Free(void);               /* 0x45db20, d3_sky.c */
@@ -255,8 +245,6 @@ typedef struct
   D3VECTOR4 plane[6]; /* 0x08, normal and distance */
 } D3CLIPINFO;
 extern D3CLIPINFO d3engine_ClipInfo_tbl[64]; /* 0xfc3020 */
-extern unsigned int d3_ClipOut; /* 0x633454, vertices in the clipped polygon */
-extern unsigned int d3_ClipIn;  /* 0x633458, vertices in the polygon to clip */
 extern D3VERTEX
     *d3_ClipLstArr[2][0x80];     /* 0xfc4c60, polygon vertex lists (ping-pong) */
 extern D3VERTEX d3_aClipPool[]; /* 0xfc5360, vertices made by the clipper */
@@ -335,25 +323,12 @@ char dd_SetMode(int xres, int yres, int bpp, int mode, HWND wnd, int notused,
 struct D3DCONFIG;
 void d3d_SetConfig(struct D3DCONFIG *c); /* 0x436560, d3_d3d.c */
 void d3d_SetWBuffer(char w);             /* 0x437060, d3_d3d.c */
-/* the TL's tex_Init (count, mips) is ts_texture.h's; here the exe's declaration stays under another name (the
-   idiom of src/d3_fl.c) because its count is part of the TL's declaration set: the TL's two-parameter form in
-   its place (k = -4) dropped d3anim_CreatePath, main_RoundReport and ai_TutorialInitChapter2, and of the dummy
-   counts 0..63 in its place only k = 0 kept every byte item (notes/vc6-matching.md, "Declaration counts") */
-#define tex_Init tex_Init_exe
-void tex_Init(int count, int maxhicol, int mips,
-              unsigned int cache); /* 0x45fa80, ts_texture.c */
-#undef tex_Init
 void d3sky_InitColors(void);       /* 0x45dae0, d3_sky.c */
-void d3fl_Init(unsigned int n, unsigned int detail, char mips,
-               char b); /* 0x43fe00, d3_fl.c */
 /* the sixth is the alpha wish (src/d3s.c) */
 void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache,
                     int age, char mips, char alpha, int mapsize); /* tl:0x44bf10 */
 void par_Init(void);           /* 0x455630, d3_par.c */
 extern int d3_TextureBytes_az7;    /* 0xfc2dc0, texture bytes used this frame */
-extern float d3_ZScale_jsu7;        /* 0xfc532c */
-extern float d3_ZOffsetVal;          /* 0xfc7b64 */
-extern float d3_UOfs_ati5, d3engine_VOfsVar; /* 0xfe73ac, 0xfc26ec */
 extern float ts_ScrollV[32], ts_ScrollUTbl[32]; /* 0xfb9120, 0xfb90a0 */
 /* 0x63345d: the first byte of d3_NoTextures (d3.h), read as a byte */
 D3OBJECT *d3_SpawnObject(int type, char *name); /* 0x43c570 */

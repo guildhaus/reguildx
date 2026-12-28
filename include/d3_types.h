@@ -1,7 +1,7 @@
 /* d3 records other units need without the rest of d3.h: the scene record of the table d3_Scenes_afa5 and
-   the texture flags tex_Load takes by value (ts_texture.c's TSFLAGS), the sort entry of d3_engine's
-   d3_SortBuffer (d3_sm fills it), the particle colour D3COLOR (d3_tools' d3t_CreateSmoke / CreateEarth take it
-   by value), the vectors D3VECTOR / D3VECTOR4. Types only; d3.h and d3_engine.h include it. */
+   the texture flags tex_Load takes by value (ts_texture.c's TSFLAGS), the particle colour D3COLOR (d3_tools'
+   d3t_CreateSmoke / CreateEarth take it by value), the vectors D3VECTOR / D3VECTOR4. Types only; d3.h and
+   d3_engine.h include it. */
 #ifndef D3_TYPES_H
 #define D3_TYPES_H
 
@@ -44,12 +44,6 @@ typedef struct
   D3EVHANDLER fn;
   char name[0x80]; /* 0x04, name of the handler */
 } D3EVENT;
-
-typedef struct
-    D3SORTENT { /* 8 bytes, sorted by key with a radix sort (d3_RadixSort) */
-  unsigned long key;
-  void *item; /* a D3TRI (d3_engine; d3_sm: a height map triangle) */
-} D3SORTENT;
 
 typedef struct D3COLOR { /* a B, G, R, A colour (passed by value) */
   unsigned char b, g, r, a;

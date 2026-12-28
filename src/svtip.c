@@ -1208,10 +1208,6 @@ int ai_LoadBookmarks(VFSFILE *fh) {
   return 1;
 }
 
-
-/* 0x589bc0, takes a screenshot (198 B): clears the status line and draws a frame (sv_RunFrame with no handler),
-   then copies the screen surface (dd_Lock, d2_Convert16ToRgb) into a 24-bit image and saves it as
-   gamedata/screenshots/gilde%04i.bmp with the next number of ai_ScreenshotCount; the status line text 0x42fd */
 HRESULT WINAPI D3DXSaveSurfaceToFileA(LPCSTR file, int format, struct IDirect3DSurface8 *surf, const void *pal,
                                       const RECT *rect); /* <d3dx8tex.h> */
 

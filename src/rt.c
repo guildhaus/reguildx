@@ -28,8 +28,6 @@
 #include "anm.h" /* d3_GetHeightAt, d3_PointToWorld: a route point on the terrain */
 
 int rt_MarkGroup = -1; /* 0x602a90 */
-struct D2SURF *rt_MapSaved =
-    0; /* 0x6f074c, rt_EditCartRoute's copy of rt_MapSurface, blitted back at its end */
 int rt_MarkCount = 0;         /* 0x6f0750, the marks used */
 AIBLD *rt_PickedBuilding = 0; /* 0x6f0754, the building shown */
 RTPOINT *rt_EditRoute = 0;    /* 0x6f0758, the route being edited */

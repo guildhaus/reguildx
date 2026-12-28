@@ -1428,13 +1428,10 @@ unsigned char d3if_UnreadMid[275] = {
     0}; /* 0x6338c8, the unread bytes between d3if_MegaCam and d3if_TexturesEvicted (same
             reasoning as d3if_UnreadHead; 8-aligned, the byte after it ends it) */
 unsigned char d3if_TexturesEvicted = 0; /* 0x6339db */
-unsigned int d3if_SceneSwitches =
-    0; /* 0x6339dc, counts the scene switches (an object of its own: 4-aligned after the byte d3if_TexturesEvicted) */
 int d3if_UnreadTail =
     0; /* 0x6339e0, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 D3OBJECT *
     d3if_LastMegaCamPtr; /* 0xfba944 (own object: d3io_StockDirectory is a 4-byte pointer) */
 D3FOGSET d3if_Fog[6];         /* 0xfba960 */
 D3LIGHTSET d3i_Levels_arr[7];    /* 0xfba9c0 */
-D3MIRROR d3_Mirror;           /* 0xfb9900 (d3_Unkfb9900.. in d3_engine.h) */
 struct VFSDIR *d3io_StockDirectory; /* 0xfba940, the stock object directory */

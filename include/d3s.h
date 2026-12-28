@@ -30,7 +30,6 @@ void d3s_FreeShadows(D3OBJECT *obj);                  /* 0x45ccd0 */
 extern unsigned int d3s_MaxPolys;                     /* 0x633dc4 */
 extern int d3s_NumUVs;                                /* 0xfb925c */
 extern int d3s_CntVerts;                              /* 0xfb9220 */
-extern D3OBJECT *d3s_Object;                          /* 0x633448 */
 void d3s_ResetShadows(D3OBJECT *obj);                 /* 0x45ce00 */
 void d3s_UpdateObject(D3OBJECT *obj);                 /* 0x45ca20 */
 void d3s_UpdateObjectAt(D3OBJECT *obj);               /* 0x45ca60 */

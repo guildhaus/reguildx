@@ -334,8 +334,7 @@ void d3fl_SetShift(D3FLMAP *map, unsigned char shift,
                    char light);                               /* 0x446dc0 */
 void d3fl_Exit(void);                                         /* 0x43fed0 */
 float d3fl_FarDist(D3FLMAP *map, D3VECTOR *pos, D3MATRIX *m); /* 0x446990 */
-void d3fl_Init(unsigned int n, unsigned int detail, char mips,
-               char b);     /* 0x43fe00 */
+void d3fl_Init(char mips, char shift); /* tl:0x434990 */
 void d3fl_SetMips(char on); /* 0x43f930 */
 int d3fl_DrawLog(D3FLMAP *map, char *out); /* the port's: d3_DrawLogEffects's water */
 

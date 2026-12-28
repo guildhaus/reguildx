@@ -21,10 +21,6 @@ extern int d3if_SceneState0; /* 0x5fb5c0 */
 #endif
 
 extern int d3s_ShadowMapSize; /* 0x633dcc */
-#ifndef DATA_VIEWS_H
-extern unsigned int
-    d3if_SceneSwitches; /* 0x6339dc, counts the scene switches */
-#endif
 extern D3OBJECT *d3if_LastMegaCamPtr; /* 0xfba944 */
 
 void d3_AddChild(D3OBJECT *parent, D3OBJECT *obj); /* 0x43cb80, d3_engine.c */

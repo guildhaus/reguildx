@@ -10,11 +10,8 @@
 #define d3_SetBlendState d3_SetBlendState_exe
 #include "d3.h"
 #undef d3_SetBlendState
-/* d3_fl.h and d3_engine.h declare the exe's d3fl_Init (4 parameters) */
-#define d3fl_Init d3fl_Init_exe
 #include "d3_engine.h"
 #include "d3_fl.h"
-#undef d3fl_Init
 #include "d3_light.h"
 #include "d3_vec.h"
 #include "bmp.h"

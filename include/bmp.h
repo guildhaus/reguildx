@@ -16,7 +16,5 @@
 unsigned char bmp_GetInfo(char *path, int *w, int *h, int *bpp); /* 0x401410 */
 unsigned char bmp_Load(char *path, unsigned char *data, unsigned char *pal,
                        int flags); /* 0x4014d0 */
-unsigned char bmp_Save24(char *path, int w, int h,
-                         unsigned char *data); /* 0x401b90 */
 
 #endif
