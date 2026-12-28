@@ -245,7 +245,6 @@ void ch_SetVisible(CHARACTER *ch, int show) {
 }
 /* 0x402540, inflates the models of a character and its parts (each not loaded yet) */
 
-#ifdef REGUILD_TARGET_tl
 /* the TL's (ours: its calls taken out, the tests kept) compiles to a bare ret that /OPT:ICF folds into the empty
    functions' survivor; that its body is not empty in C shows in its callers, which keep the call (an empty one VC6
    drops) and keep eax / ecx over it (ch_ReleaseSit tl:0x405723) */
@@ -259,18 +258,6 @@ void ch_InflateModel(CHARACTER *ch) {
   if (ch->lowPolyBody && !ch->lowPolyBody->info)
     ; /* d3_InflateObject(ch->lowPolyBody); */
 }
-#else
-void ch_InflateModel(CHARACTER *ch) {
-  if (!ch->obj->info)
-    d3_InflateObject(ch->obj);
-  if (ch->rightHand && !ch->rightHand->info)
-    d3_InflateObject(ch->rightHand);
-  if (ch->transport && ch->transport->obj && !ch->transport->obj->info)
-    d3_InflateObject(ch->transport->obj);
-  if (ch->lowPolyBody && !ch->lowPolyBody->info)
-    d3_InflateObject(ch->lowPolyBody);
-}
-#endif
 /* 0x4025c0, moves a character to a position, puts it and its transport on the ground (relight: relight them) */
 
 void ch_SetPos(CHARACTER *ch, D3VECTOR *pos, int relight) {
@@ -510,12 +497,6 @@ void ch_SetLowPoly(unsigned char mode) {
   d3if_SelectScene(cur, 1);
 }
 
-/* unlinked: returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's call in
-   ch_SetLowPoly points (0x402b6b: push esi; call). The name is a guess from the call site: it would create the
-   missing low-poly body before ch_UpdateLowPoly shows it. The TL's sits after ch_UpdateLowPoly (below) */
-#ifndef REGUILD_TARGET_tl
-int ch_CreateLowPolyBody(CHARACTER *ch) { return 0; }
-#endif
 /* 0x402ba0, ch_Updatelowpoly: shows the body or the low-poly body and keeps the latter in sync */
 
 void ch_UpdateLowPoly(CHARACTER *ch) {
@@ -632,11 +613,11 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
   if (ch->lowPolyBody->type != 1)
     d3if_Show(ch->lowPolyBody, 0);
 }
-#ifdef REGUILD_TARGET_tl
-/* the TL's ch_CreateLowPolyBody (see above): the TL image keeps this copy of its /OPT:ICF group at 0x402da0, between
-   ch_UpdateLowPoly (0x402910) and ch_CreateMesh (0x402db0), so the TL's ch.c defines it here (round 39) */
+/* unlinked: returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's call in
+   ch_SetLowPoly points (0x402b6b: push esi; call). The name is a guess from the call site: it would create the
+   missing low-poly body before ch_UpdateLowPoly shows it. The TL image keeps this copy of its /OPT:ICF group at
+   0x402da0, between ch_UpdateLowPoly (0x402910) and ch_CreateMesh (0x402db0), so ch.c defines it here (round 39) */
 int ch_CreateLowPolyBody(CHARACTER *ch) { return 0; }
-#endif
 /* 0x403070, name is <...>_<body>[_<variant>] */
 
 int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {

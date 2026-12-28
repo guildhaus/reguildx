@@ -75,18 +75,7 @@ void d3_WorldMatrix(struct D3OBJECT *obj, struct D3OBJECT *ref, char orientOnly,
 void d3fl_SetMips(
     char
         a); /* 0x43f930, d3_fl.c (takes char; the 0x43c4e0 caller pushes an int) */
-void d3fl_SetDetail(
-    unsigned int
-        n); /* 0x43f8a0, d3_fl.c (takes unsigned int; the 0x43c4e0 caller pushes an int) */
-#ifdef REGUILD_TARGET_tl
 void tex_ReloadAll(void (*cb)(int, int, int)); /* tl:0x451f50, the TL's has no keep */
-#else
-void tex_ReloadAll(
-    char keep,
-    void (*cb)(
-        int, int,
-        int)); /* 0x461090, ts_texture.c: void tex_ReloadAll(char, void (*)(int, int, int)) */
-#endif
 void d3fl_FreeTiles(struct D3FLMAP *map); /* 0x441db0, d3_fl.c */
 
 /* d3_engine.c functions referenced before their definition */
@@ -160,15 +149,8 @@ extern int
     d3_ViewBottomEffect_val; /* 0xfe73a4, the view's bottom edge (h + y) as 16.16 fixed (d3_SetViewport) */
 extern float
     d3_flViewZScale; /* 0xfc2ddc, 1.0 from d3_SetViewport (reasoned guess: a z scale; no reader) */
-extern char dd_Cleared;  /* 0x631222, dd_vesa.c */
-extern char dd_ZCleared; /* 0x631223, dd_vesa.c */
-#ifdef REGUILD_TARGET_tl
 void d3d_SetViewport(float fov, float aspect, float w, float h, float x, float y, float zn,
                      float zf); /* tl:0x430310, the TL's sets the projection too */
-#else
-void d3d_SetViewport(float w, float h, float x, float y, float zn,
-                     float zf); /* 0x436de0 */
-#endif
 void d3_SetupFrustum(
     void); /* 0x4391d0, sets d3_Planes / d3engine_Frustum / d3engine_ClipInfo_tbl from the viewport */
 
@@ -229,15 +211,6 @@ extern float d3_fZMax; /* 0xfc5338 */
 /* Byte fill (the original's was inline asm). */
 #define D3E_FILL(dvar, val, size) { memset((void *)(dvar), (val), (size)); }
 
-#ifndef REGUILD_TARGET_tl /* the exe's d3_engine.c */
-#define D3E_LBL(name, n) D3_ZERO_CAT(name, n)
-/* One pass of the radix sort (inline asm): sorts n D3SORTENTs from d3_RadixSrc_tz8 into d3_lpDstRadix by key byte b;
-   d3_RadixCnt must be zero. */
-/* clang-format off */
-#define D3E_RADIX(n, b) {                                           int _rb = (b);                                                  __asm mov ecx, n                                                __asm mov edi, _rb                                              __asm xor eax, eax                                              __asm mov esi, d3_RadixSrc_tz8                                      __asm add esi, edi                                              __asm D3E_LBL(d3_rx1_, __LINE__): mov al, [esi]                 __asm lea ebx, d3_RadixCnt[eax*4]                             __asm inc dword ptr [ebx]                                       __asm add esi, 8                                                __asm dec ecx                                                   __asm jne D3E_LBL(d3_rx1_, __LINE__)                            __asm mov ecx, 0xff                                             __asm lea ebx, d3_RadixCnt                                    __asm D3E_LBL(d3_rx2_, __LINE__): mov eax, [ebx]                __asm add [ebx+4], eax                                          __asm add ebx, 4                                                __asm dec ecx                                                   __asm jne D3E_LBL(d3_rx2_, __LINE__)                            __asm mov ecx, n                                                __asm dec ecx                                                   __asm mov esi, d3_RadixSrc_tz8                                      __asm mov edx, esi                                              __asm add esi, edi                                              __asm mov edi, d3_lpDstRadix                                      __asm xor eax, eax                                              __asm D3E_LBL(d3_rx3_, __LINE__): mov al, [esi+ecx*8]           __asm lea ebx, d3_RadixCnt[eax*4]                             __asm dec dword ptr [ebx]                                       __asm mov ebx, [ebx]                                            __asm mov eax, [edx+ecx*8]                                      __asm mov [edi+ebx*8], eax                                      __asm mov eax, [edx+ecx*8+4]                                    __asm mov [edi+ebx*8+4], eax                                    __asm xor eax, eax                                              __asm dec ecx                                                   __asm jns D3E_LBL(d3_rx3_, __LINE__)                        }
-/* clang-format on */
-#endif
-
 extern int d3_ObjectsTested; /* 0x633494, objects tested / drawn */
 extern int d3_ObjectsDrawn;  /* 0x633498 */
 extern unsigned int
@@ -293,7 +266,6 @@ extern D3TRIFUNC
     d3_TriangleFuncs[];             /* 0xfe75e0, software triangle fillers by mode */
 extern int d3_TexSwitches_val; /* 0xfe75b4 */
 char dd_LockNoWait(void);      /* 0x41df80, dd_vesa.c */
-void dd_Unlock(void);          /* 0x41e050, dd_vesa.c */
 extern D3VECTOR4
     d3engine_Frustum[5]; /* 0xfc2960, corner directions of the view, then (0, 0, 1) */
 #ifndef DATA_VIEWS_H
@@ -305,15 +277,8 @@ typedef struct
   int bpp;           /* 0x08 */
   int mode;          /* 0x0c, dd mode, 0: none */
   int d3d;           /* 0x10, use Direct3D (tl: the windowed flag, main_OpenScreen tl:0x520251) */
-#ifndef REGUILD_TARGET_tl /* tl: 0x58 bytes, no triple and no maxhicol (main_OpenScreen tl:0x520050 fills w .. scale at
-                         esp + 0x28 .. 0x7c) */
-  int triple; /* 0x14, dd_SetMode's last argument (d3_Init reads its low byte) */
-#endif
   int maxpolys; /* 0x18, sort buffer entries (the draw functions clip to it) */
   int texcount; /* 0x1c */
-#ifndef REGUILD_TARGET_tl
-  int maxhicol; /* 0x20 */
-#endif
   int texParam; /* 0x24, tex_Init's 3rd argument */
   int zbpp;     /* 0x28 */
   int texbpp;   /* 0x2c */
@@ -367,32 +332,23 @@ void dd_SetClipRect(int left, int top, int right,
                     int bottom); /* 0x41d190, dd_vesa.c */
 char dd_SetMode(int xres, int yres, int bpp, int mode, HWND wnd, int notused,
                 char triple);                    /* 0x41d2e0, dd_vesa.c */
-char d3d_Init(int bitplanes, HWND wnd, int unk); /* 0x435d70, d3_d3d.c */
-char d3d_CreateDevice(DWORD texbpp, DWORD fourcc, DWORD texbpp2,
-                      DWORD zbpp); /* 0x436160, d3_d3d.c */
 struct D3DCONFIG;
 void d3d_SetConfig(struct D3DCONFIG *c); /* 0x436560, d3_d3d.c */
 void d3d_SetWBuffer(char w);             /* 0x437060, d3_d3d.c */
-#ifdef REGUILD_TARGET_tl
 /* the TL's tex_Init (count, mips) is ts_texture.h's; here the exe's declaration stays under another name (the
    idiom of src/d3_fl.c) because its count is part of the TL's declaration set: the TL's two-parameter form in
    its place (k = -4) dropped d3anim_CreatePath, main_RoundReport and ai_TutorialInitChapter2, and of the dummy
    counts 0..63 in its place only k = 0 kept every byte item (notes/vc6-matching.md, "Declaration counts") */
 #define tex_Init tex_Init_exe
-#endif
 void tex_Init(int count, int maxhicol, int mips,
               unsigned int cache); /* 0x45fa80, ts_texture.c */
 #undef tex_Init
 void d3sky_InitColors(void);       /* 0x45dae0, d3_sky.c */
 void d3fl_Init(unsigned int n, unsigned int detail, char mips,
                char b); /* 0x43fe00, d3_fl.c */
-#ifdef REGUILD_TARGET_tl /* the TL's sixth is the alpha wish (src/d3s.c) */
+/* the sixth is the alpha wish (src/d3s.c) */
 void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache,
                     int age, char mips, char alpha, int mapsize); /* tl:0x44bf10 */
-#else
-void d3_InitShadows(unsigned int size, unsigned int maxsize, int ncache,
-                    int age, char mips, int polys, int mapsize); /* 0x45ad80 */
-#endif
 void par_Init(void);           /* 0x455630, d3_par.c */
 extern int d3_TextureBytes_az7;    /* 0xfc2dc0, texture bytes used this frame */
 extern float d3_ZScale_jsu7;        /* 0xfc532c */
@@ -400,102 +356,6 @@ extern float d3_ZOffsetVal;          /* 0xfc7b64 */
 extern float d3_UOfs_ati5, d3engine_VOfsVar; /* 0xfe73ac, 0xfc26ec */
 extern float ts_ScrollV[32], ts_ScrollUTbl[32]; /* 0xfb9120, 0xfb90a0 */
 /* 0x63345d: the first byte of d3_NoTextures (d3.h), read as a byte */
-#ifndef REGUILD_TARGET_tl /* the exe's (Direct3D 6's transformed vertices) */
-int d3d_GetVertexBuffer(struct _D3DTLVERTEX **buf,
-                        int *n); /* 0x4364f0, d3_d3d.c */
-void d3d_DrawTriangles(int vbh, struct _D3DTLVERTEX *buf,
-                       DWORD num); /* 0x436510, d3_d3d.c */
-/* Inline asm (the exe's d3_engine.c): one transformed vertex from a D3VERTEX and a texture coordinate pair (u, v at uv). */
-/* clang-format off */
-#define D3E_TLV(dst, src, uv) {                                     \
-    void *_tu = (uv); void *_ts = (src); void *_td = (dst);         \
-    __asm mov edi, _td                                              \
-    __asm mov esi, _ts                                              \
-    __asm mov edx, _tu                                              \
-    __asm mov eax, [esi+0x10]                                       \
-    __asm mov [edi], eax                                            \
-    __asm mov eax, [esi+0x14]                                       \
-    __asm mov [edi+0x4], eax                                        \
-    __asm mov eax, [esi+0x1c]                                       \
-    __asm mov [edi+0xc], eax                                        \
-    __asm mov eax, [esi+0x40]                                       \
-    __asm mov [edi+0x10], eax                                       \
-    __asm mov eax, [esi+0x4c]                                       \
-    __asm mov [edi+0x14], eax                                       \
-    __asm fld dword ptr [esi+0x8]                                   \
-    __asm fadd d3_ZOffsetVal                                              \
-    __asm fmul d3_ZScale_jsu7                                            \
-    __asm fstp dword ptr [edi+0x8]                                  \
-    __asm fld dword ptr [edx]                                       \
-    __asm fadd d3_UOfs_ati5                                              \
-    __asm fstp dword ptr [edi+0x18]                                 \
-    __asm fld dword ptr [edx+0x4]                                   \
-    __asm fadd d3engine_VOfsVar                                              \
-    __asm fstp dword ptr [edi+0x1c]                                 \
-}
-/* clang-format on */
-/* The same with uvp a plain local named in the asm itself (the original reads uv's own slot);
-   @original the _tu copy is dead, but its symbol shifts the later locals' ids (q's id decides
-   the operand order of d3_ScaleXVal * q->x * rhw). */
-/* clang-format off */
-#define D3E_TLVU(dst, src, uvp) {                                   \
-    void *_tu = (uvp); void *_ts = (src); void *_td = (dst);        \
-    __asm mov edi, _td                                              \
-    __asm mov esi, _ts                                              \
-    __asm mov edx, uvp                                              \
-    __asm mov eax, [esi+0x10]                                       \
-    __asm mov [edi], eax                                            \
-    __asm mov eax, [esi+0x14]                                       \
-    __asm mov [edi+0x4], eax                                        \
-    __asm mov eax, [esi+0x1c]                                       \
-    __asm mov [edi+0xc], eax                                        \
-    __asm mov eax, [esi+0x40]                                       \
-    __asm mov [edi+0x10], eax                                       \
-    __asm mov eax, [esi+0x4c]                                       \
-    __asm mov [edi+0x14], eax                                       \
-    __asm fld dword ptr [esi+0x8]                                   \
-    __asm fadd d3_ZOffsetVal                                              \
-    __asm fmul d3_ZScale_jsu7                                            \
-    __asm fstp dword ptr [edi+0x8]                                  \
-    __asm fld dword ptr [edx]                                       \
-    __asm fadd d3_UOfs_ati5                                              \
-    __asm fstp dword ptr [edi+0x18]                                 \
-    __asm fld dword ptr [edx+0x4]                                   \
-    __asm fadd d3engine_VOfsVar                                              \
-    __asm fstp dword ptr [edi+0x1c]                                 \
-}
-/* clang-format on */
-/* Same for a clipped vertex: rhw = 1 / z, u and v through pointers. src is a plain local named in
-   the asm itself (the original reads the vertex pointer's own slot, no temp). */
-/* clang-format off */
-#define D3E_TLV2(dst, src, pu, pv) {                                \
-    void *_tv = (pv); void *_tu = (pu); void *_td = (dst);          \
-    __asm mov edi, _td                                              \
-    __asm mov esi, src                                              \
-    __asm mov ecx, _tu                                              \
-    __asm mov edx, _tv                                              \
-    __asm fld1                                                      \
-    __asm fdiv dword ptr [esi+0x8]                                  \
-    __asm mov eax, [ecx]                                            \
-    __asm mov [edi+0x18], eax                                       \
-    __asm mov eax, [edx]                                            \
-    __asm mov [edi+0x1c], eax                                       \
-    __asm mov eax, [esi+0x10]                                       \
-    __asm mov [edi], eax                                            \
-    __asm mov eax, [esi+0x14]                                       \
-    __asm mov [edi+0x4], eax                                        \
-    __asm mov eax, [esi+0x40]                                       \
-    __asm mov [edi+0x10], eax                                       \
-    __asm mov eax, [esi+0x4c]                                       \
-    __asm mov [edi+0x14], eax                                       \
-    __asm fstp dword ptr [edi+0xc]                                  \
-    __asm fld dword ptr [esi+0x8]                                   \
-    __asm fadd d3_ZOffsetVal                                              \
-    __asm fmul d3_ZScale_jsu7                                            \
-    __asm fstp dword ptr [edi+0x8]                                  \
-}
-/* clang-format on */
-#endif
 D3OBJECT *d3_SpawnObject(int type, char *name); /* 0x43c570 */
 void d3_AllocObjectPolys(D3SURF *info);         /* 0x43cc10 */
 void d3_AddObjectDrawData(D3OBJECT *obj);       /* 0x43cfb0 */
@@ -527,7 +387,6 @@ extern unsigned int d3_Fps10Frames; /* 0x6334b4 */
 extern unsigned int d3_Fps60; /* 0x63348c, frames per second (two windows) */
 extern unsigned int d3_Fps10; /* 0x633490 */
 extern unsigned int tb_Delay; /* 0xfe7a88, tb.c (the script clock factor) */
-void d3d_Clear(D3RECT *r);    /* 0x435fb0, d3_d3d.c */
 float d3fl_FarDist(struct D3FLMAP *p, D3VECTOR *pos,
                    D3MATRIX *m);                 /* 0x446990 */
 void d3fl_Draw(struct D3FLMAP *map, char water); /* 0x4439e0 */

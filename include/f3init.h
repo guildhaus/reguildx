@@ -86,7 +86,6 @@ extern unsigned char init_Detail;             /* 0x61adf8 */
 extern float init_SoundVolume;                /* 0x61adfc */
 extern int init_ShopScript;                   /* 0x61ae00 */
 extern int init_AiTown;                       /* 0x624564 */
-extern unsigned int d3fl_DetailScale;         /* 0x633748 */
 extern unsigned char d3if_TexturesEvicted;    /* 0x6339db */
 extern int d2_CutsceneActive;                 /* 0x6ed9d4 */
 struct AICHAR;

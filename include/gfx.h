@@ -33,13 +33,8 @@ extern int d2_DragStartX;            /* 0x6ed9e8 */
 extern int d2_DragStartY;            /* 0x6ed9ec */
 extern int d2_ClickUsed;             /* 0x6ed9f0 */
 extern int d2_DragActive;            /* 0x6ed9f4 */
-#ifdef REGUILD_TARGET_tl
 extern int d2_TailXMouse; /* tl:0xfb66b8, a dword (d2_UpdateHoverScroll tl:0x46691b) */
 extern int d2_YLastMouse; /* tl:0xfb66bc */
-#else
-extern short d2_TailXMouse;          /* 0xf8a650 */
-extern short d2_YLastMouse;          /* 0xf8a652 */
-#endif
 extern int gfx_TickHover;             /* 0xf8a654 */
 extern int gfx_FocusObjIdx;         /* 0xf8a658 */
 extern int d2_InputDragOffsetY;      /* 0xf8a660 */
@@ -72,21 +67,13 @@ void d2_FreeItemListSurfaces(void);                            /* 0x477420 */
 void d2_DragInputValue(D2INPUT *in, int val, int y0, int y1);  /* 0x4774a0 */
 void d2_EndInputEdit(void);                                    /* 0x477530 */
 void d2_InputKey(void);                                        /* 0x477590 */
-#ifdef REGUILD_TARGET_tl
 int d2_DragInput(void); /* tl:0x467480, 1 when it dragged (d2_UpdateInput returns then) */
-#else
-void d2_DragInput(void);                                       /* 0x477a70 */
-#endif
 void d2_SliderInput(void);                                     /* 0x477ba0 */
 int d2_UpdateInput(void);                                      /* 0x477ed0 */
 
 /* 0x478320..0x479610 (unk_478320.h until round 20) */
 typedef struct D2HIT { /* 0x10 bytes (tl: 0x18), a mouse hit rectangle, d2_RectsPressed[] */
-#ifdef REGUILD_TARGET_tl
   int x, y, w, h; /* tl:0x00, dwords (d2_AddHitRect tl:0x467f40) */
-#else
-  short x, y, w, h;    /* 0x00 */
-#endif
   int user;            /* 0x08 */
   int used;            /* 0x0c */
 } D2HIT;
@@ -120,12 +107,6 @@ int d2_ReadBmpPixels(
     char *name,
     unsigned char *dst); /* 0x478a00, reads the pixels of a 24 bit bmp */
 D2SURF *d2_LoadBmpSurface(char *name); /* 0x478b50, surface from a bmp */
-void d2_ConvertRgbTo16(int a, int b, unsigned int w, unsigned int h,
-                       unsigned char *src, int c, int d,
-                       D2SURF *s); /* 0x478bd0, rgb bytes to 16 bit pixels */
-void d2_Convert16ToRgb(
-    int a, int b, unsigned int w, unsigned int h, unsigned short *src, int c,
-    int d, unsigned char *dst); /* 0x478c50, 16 bit pixels to rgb bytes */
 
 /* declared in other units' headers before (moved to the owner) */
 int d2_PutPixelClipped(int x, int y, unsigned short color,

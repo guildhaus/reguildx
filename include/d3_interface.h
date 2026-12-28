@@ -9,8 +9,6 @@ struct VFSFILE;
 #include <stddef.h> /* offsetof, for the layout checks */
 #include "d3.h"     /* the D3 records and typedefs this header names */
 
-extern float
-    d3if_Gray; /* 0x5fcc74, 0.3 r + 0.59 g + 0.11 b of the ambient colour */
 extern D3VECTOR4 d3_AmbientColor; /* 0x5fcc78, the ambient colour (r, g, b) */
 extern D3FOGSET
     d3if_Fog[6]; /* 0xfba960, the fog sets of the current light set */
@@ -51,18 +49,12 @@ D3OBJECT *d3if_Pick(
     int mask); /* 0x448630, the object under a screen position, 0 if none */
 
 extern D3PARTSYS d3if_ParLst; /* 0xfb95e0, the particle list head node */
-#ifndef REGUILD_TARGET_tl
-typedef char d3if_chk_size[sizeof(D3SCENE) == 0x3e0 ? 1 : -1];
-#else
 typedef char d3if_chk_size[sizeof(D3SCENE) == 0x3dc ? 1 : -1];
-#endif
 typedef char d3if_chk_levels[offsetof(D3SCENE, levels) == 0x128 ? 1 : -1];
 typedef char
     d3if_chk_sceneFlags[offsetof(D3SCENE, sceneFlags) == 0x3d8 ? 1 : -1];
 
 /* --- 0x447e60..0x448910 (worker d3if2) --- */
-#define D3IF_RGB_MASK                                                          \
-  0xffffff /* the r/g/b bits of an ARGB colour (sprite vertex colour) */
 
 typedef struct D3IFMOVE { /* context of d3if_MoveCB */
   D3SCENE *from, *to;

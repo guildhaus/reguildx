@@ -2359,7 +2359,6 @@ int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigne
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
 int cm_SendNewParty(void *p);                /* 0x4c4fa0 */
 
-#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
    (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
@@ -2372,7 +2371,6 @@ void icf_f3gm_1(int *p, int a) {
   p[1] = a;
   gm_GoodBld[0] = a;
 }
-#endif
 /* 0x4fccc0, the birth step of the character c, a woman (sex 1, kind below 10, alive, b1b1 0, no flag 0x40000)
    with the partner o: a pregnancy above 1.0 is reset below 0 and, with the partner there, a child (kind 8) of
    the two is created at the house of the father or the mother; when one of the parents is a player (kind 6 / 7)

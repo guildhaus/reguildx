@@ -578,7 +578,6 @@ void ai_ShowBldCarts(SVBOOK *book, AIBLD *bld) {
       d2_SetCaption(ai_BldCartButtons[i],
                     txt_Ptrs[TXT_MN_PERSONALBUCH_TRANSPORTER]);
       d2_Objs_ptr[ai_BldCartButtons[i]].style = 3;
-#ifdef REGUILD_TARGET_tl
       /* OURS (round 79): a self store, a fit, not known to be the original's text; it leaves no code (the image
          has none behind the style store, tl:0x598906). What the image proves: the TL's allocation counts one
          more reference of the button slot ai_BldCartButtons[i] in this arm than the six statements above give
@@ -589,7 +588,6 @@ void ai_ShowBldCarts(SVBOOK *book, AIBLD *bld) {
          35) gave the allocation but blocked the forwarding (the store before `mov ecx, eax`, 21 bytes);
          dead loads, `(void)`, `if (0)` uses and this store placed right behind the button store do nothing. */
       ai_BldCartButtons[i] = ai_BldCartButtons[i];
-#endif
     }
   }
 }
@@ -1388,14 +1386,13 @@ void ai_MercenaryBook(AIBLD *bld, char *model) {
                   oldRows[k].ch != 0 ? oldRows[k].ch->id : -1,
                   rows[k].ch != 0 ? rows[k].ch->id : -1, oldRows[k].state,
                   rows[k].state, oldRows[k].title, rows[k].title, rows[k].icon, rows[k].slider);
-#ifdef REGUILD_TARGET_tl /* ours, as the trace above: the TL's refill copy into hireText stores through
-                        [src + dst-src] as well (tl:0x59a938) only with more ids in front of it */
+        /* ours, as the trace above: the TL's refill copy into hireText stores through [src + dst-src] as well
+           (tl:0x59a938) only with more ids in front of it */
         if (rows[k].x != oldRows[k].x || rows[k].y != oldRows[k].y)
           sprintf(text, "row %d moved: %d, %d -> %d, %d", k, oldRows[k].x, oldRows[k].y, rows[k].x, rows[k].y);
         if (rows[k].text != oldRows[k].text || rows[k].name != oldRows[k].name)
           sprintf(text, "row %d: text %d -> %d, name %d -> %d", k, oldRows[k].text, rows[k].text,
                   oldRows[k].name, rows[k].name);
-#endif
       }
     }
     for (k = 0; k < n; k++) {
@@ -2820,9 +2817,6 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           if (k < 16 && ev == 0) {
             rows[k].cart = cart;
             y = (d2_Pics[0x5e2].h + 0x16) * k;
-#ifndef REGUILD_TARGET_tl /* the TL places the slider from y (tl:0x59de40 lea ecx,[edi+0x59]) */
-            rowH = d2_Pics[0x5e2].h + 0x16;
-#endif
             rows[k].pic =
                 d2_WinOpenPic(0x10, y + 0x16, cart->id + 0x4ae, d2_LastWindow);
             rows[k].escortPic =
@@ -2838,13 +2832,8 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
                    txt_Ptrs[TXT_ROUTING_TITLE]);
             d2_SetObjFont(rows[k].label, 0x54);
             rows[k].slider =
-#ifdef REGUILD_TARGET_tl
                 d2_WinOpenSlider(0x4b, y + 0x59, 0x50, 0, 0x64,
                                  0x65, 0x2a, d2_LastWindow);
-#else
-                d2_WinOpenSlider(0x4b, rowH * k + 0x59, 0x50, 0, 0x64,
-                                 0x65, 0x2a, d2_LastWindow);
-#endif
             rows[k].win = d2_CreateChildWindow(0x10, y + 0x26, 0xc8, 0x40,
                                                      0x10, d2_LastWindow);
             d2_SetObjFont(d2_WinsTbl[rows[k].win].parent, 0x53);
@@ -3360,19 +3349,12 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
       }
     }
 
-#ifdef REGUILD_TARGET_tl /* the TL switches on the click id (tl:0x59f59f sub eax,2; sub eax,0x525) */
+    /* the TL switches on the click id (tl:0x59f59f sub eax,2; sub eax,0x525) */
     switch (d2_ClickId) {
     case 0x527:
       /* 0x527 empties the picked goods back */
       if (sv_MessageBox((intptr_t)txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MB_WEGWERFEN],
                         0x101) != 0) {
-#else
-    if (d2_ClickId != D2CLICK_TEXT) {
-      /* 0x527 empties the picked goods back */
-      if (d2_ClickId == 0x527 &&
-          sv_MessageBox((intptr_t)txt_Ptrs[TXT_M_HANDEL_TRANSPORT_MB_WEGWERFEN],
-                        0x101) != 0) {
-#endif
         if (listShown != 0) {
           if (priced == 0) {
             for (k = 0; k < 8; k++) {
@@ -3421,13 +3403,9 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           }
         }
       }
-#ifdef REGUILD_TARGET_tl
       break;
     case D2CLICK_TEXT:
       if (d2_PointerObj == btn0) {
-#else
-    } else if (d2_PointerObj == btn0) {
-#endif
       /* send: pick the destination on the map and order the selected carts there */
       memset(&cfg, 0, sizeof(cfg));
       cfg.mode = 0x400;
@@ -3569,10 +3547,8 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
           sellCarts[n++] = rows[i].cart;
       }
       ai_SellCarts(n, sellCarts);
-#ifdef REGUILD_TARGET_tl
       }
       break;
-#endif
     }
 
     if (b->owner != ai_PlayerId) {
@@ -3613,7 +3589,6 @@ int ai_TransportWindow(AIBLD *bld, unsigned int mode) {
    flags 0xb, d2_ConvertRgbTo16), ai_MapSz / ai_HMap take the size and ai_MapCellScale the pixels per
    map cell: 7.5, 5.33 for a map narrower than 0x780; the bitmap is freed */
 
-#ifdef REGUILD_TARGET_tl
 /* shp's (src/shp.c) */
 struct D2SHP *d2_GrabShape(int, int, int, int, D2SURF *, int);
 void d2_FreeShape(struct D2SHP *, void *);
@@ -3640,34 +3615,6 @@ void ai_LoadTownMap(void) {
     d2_FreeSurface(bmp);
   }
 }
-#else
-void ai_LoadTownMap(void) {
-  char path[0x104];
-  D2SURF *bmp;
-
-  sprintf(path, "%sbmp\\maps\\%s.bmp", d2_szGfxDir,
-          ai_PlayerSlotsArr[ai_OwnPlayer].name);
-  bmp = d2_LoadBmpSurface(path);
-  if (bmp != 0) {
-    D2SURF desc;
-
-    memset(&desc, 0, sizeof(desc));
-    desc.w = bmp->w;
-    desc.h = bmp->h;
-    rt_MapSurface = d2_MakeSurface(&desc, 0xb);
-    d2_LockSurface(rt_MapSurface);
-    d2_ConvertRgbTo16(0, 0, bmp->w, bmp->h, bmp->bytes, 0, 0, rt_MapSurface);
-    ai_MapSz = bmp->w;
-    ai_HMap = bmp->h;
-    if (ai_MapSz >= 0x780)
-      ai_MapCellScale = 7.5f;
-    else
-      ai_MapCellScale = 5.33f;
-    d2_UnlockSurface(rt_MapSurface);
-    d2_FreeSurface(bmp);
-  }
-}
-#endif
 /* 0x5b2180, the town map pick (936 B): opens the map window "Misc\Landkarte2" over its record (the request req
    copied in as its filter, flags, the title name or "") and runs it until the pick: flags 4 offers the
    ambush spots (a click on a spot control hands its object to cb, or ends the window without one), flags 8 the
@@ -8248,16 +8195,11 @@ void ai_TrainingWindow(AIBLD *bld) {
 /* 0x5bc0f0, the release of the picture 0x6f26ac (32 B): 0x478fc0 frees it, the id is reset */
 
 void ai_FreePicture(void) {
-#ifdef REGUILD_TARGET_tl /* tl:0x5a9f30: the map picture is a shape (ai_LoadTownMap) */
+  /* tl:0x5a9f30: the map picture is a shape (ai_LoadTownMap) */
   if (rt_MapSurface != 0) {
     d2_FreeShape((struct D2SHP *)rt_MapSurface, 0);
     rt_MapSurface = 0;
   }
-#else
-  if (rt_MapSurface != 0)
-    d2_FreeSurface(rt_MapSurface);
-  rt_MapSurface = 0;
-#endif
 }
 /* 0x5bc110, the coat of arms choice "misc\choosewappen" (ai_GameFrame, when a relative of the player took the
    player's crest): the eight crests 0x59a .. 0x5a1 as a radio group, each disabled while another player character
@@ -8861,6 +8803,3 @@ int ai_MapSz;   /* 0x6f4ee8 */
 
 /* unlinked: the use callback of the good 0x17c, which has no effect of its own and returns 1; LINK folds it (/OPT:ICF)
    into ai_AlwaysTrue, 0x4a8c10, where the original's ai_DomizilTable entry points */
-#ifndef REGUILD_TARGET_tl /* the TL defines it in usegood.c (tl:0x5be140) */
-int ai_UseGoodNoEffect(AICHAR *ch, G8USE *use) { return 1; }
-#endif

@@ -42,16 +42,8 @@ char d3_GetHeightAt(struct D3SM *h, struct D3VECTOR *pos, int *px, int *pz,
 int d2_CreateRadioGroup(int n, ...); /* 0x46c490 */
 void d2_RadioAdd(int g, int obj);    /* 0x46c560 */
 int d2_GetObjValue(int obj);         /* 0x475980 */
-#ifdef REGUILD_TARGET_tl
 int d2_WinOpenPic(int x, int y, int pic, int win); /* 0x4731d0 */
-#else
-int d2_WinOpenPic(short x, short y, int pic, int win); /* 0x4731d0 */
-#endif
-#ifdef REGUILD_TARGET_tl
 int d2_OpenForm(int x, int y, char *name);         /* 0x4741f0, d2.c */
-#else
-int d2_OpenForm(short x, short y, char *name);         /* 0x4741f0, d2.c */
-#endif
 void d2_CentreViewWindows(int view);                   /* 0x475600 */
 int d2_SetForm(int view, int n);                       /* 0x475f70 */
 int d2_GetWinObj(int view, int idx, int k);            /* 0x475b80 */
@@ -67,18 +59,13 @@ int d2_WinOpenSlider(int x, int y, int len, int p4, int p5, int pic,
 void d2_SetObjFont(int obj, int font);                       /* 0x4760b0 */
 void d2_RemoveObj(int obj);                                  /* 0x46e710 */
 void d2_EnableViewObjects(int view, int on);                 /* 0x4754d0 */
-#ifdef REGUILD_TARGET_tl
 int d2_CreateWinText(int x, int y, char *text, int win); /* 0x473650 */
-#else
-int d2_CreateWinText(short x, short y, char *text, int win); /* 0x473650 */
-#endif
 void d2_SetObjEnabled(int obj, int on);                      /* 0x475e40 */
 void d2_SetObjValue(int obj, ...);                  /* 0x475cb0, d2.c */
 void d2_SetCaption(int obj, char *text);            /* 0x473540 */
 void d2_SetSliderFlags(int obj, int a);             /* 0x46bdd0 */
 void d2_SetList(int id, int n, ...);                /* 0x46bca0 */
 void d2_SetObjPic(int obj, int pic);                /* 0x469250 */
-struct D2SURF *d2_CopySurface(struct D2SURF *surf); /* 0x479780 */
 void d2_BlitPart(int sx, int sy, int w, int h, struct D2SURF *src, int x, int y,
                  struct D2SURF *dst); /* 0x479480 */
 int d2_FreeSurface(struct D2SURF *s); /* 0x478fc0 */

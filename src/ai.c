@@ -1387,13 +1387,11 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   int r;
   unsigned char kind;
 
-#ifdef REGUILD_TARGET_tl
-  /* OURS (round 40): a dead store, not the original's text; it leaves no code. The TL's ai has another
-     declaration set than the exe's, and with it alone gx / gy's slots and their stores of 8 came out swapped
-     (tl:0x46f566, 0x46f5df, 0x46f601: the image keeps gx at [esp + 0x14], gy at [esp + 0x10]); an earlier
-     reference of gx gives the image's order. The exe's copy is byte without it. */
+  /* OURS (round 40): a dead store, not the original's text; it leaves no code. With the TL's
+     declaration set alone gx / gy's slots and their stores of 8 came out swapped (tl:0x46f566, 0x46f5df,
+     0x46f601: the image keeps gx at [esp + 0x14], gy at [esp + 0x10]); an earlier reference of gx gives the
+     image's order. */
   if (0) gx = 0;
-#endif
   b = gm_Query(ch->bld->objList, 2, 6, 0, ob_LAGERFLAECHE);
   if (b) {
     ai_NEntries_pt7 = 0;
@@ -1896,13 +1894,11 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   AIMSG msg;
   char buf[1024];
 
-#ifdef REGUILD_TARGET_tl
   /* OURS (round 40): a dead store, not the original's text; it leaves no code. The same declaration-set case as
      ai_CalcMeisterWache's gx above (tl:0x4706c6, 0x470799, 0x4708ad: the grid walks' two slots and their address
      pushes swapped without it); found by a sweep, measured with Wache's store in place (alone it is i, bb, v or
-     bestw that does it, with Wache's only bt). The exe's copy is byte without it. */
+     bestw that does it, with Wache's only bt). */
   if (0) bt = 0;
-#endif
   obj = 0;
   o = gm_Query(ch->bld->objList, 2, 6, 0, ob_LAGERFLAECHE_ALLGEMEIN);
   for (; !obj && o; o = gm_QueryNext()) {
@@ -2484,14 +2480,9 @@ void ai_CalcMeisterFernhaendler(AICHAR *ch) {
         return;
       ai_BuySlots(obj, ch, 0x14);
       ai_BuyCapacity(obj, ch, 0x32);
-#ifdef REGUILD_TARGET_tl /* the TL's frame has ok and obj the other way round (tl:0x471f28 / 0x471f52): the flag
-                        first, its references counted ahead of the walk's pointer */
+      /* the flag first (tl:0x471f28 / 0x471f52): its references counted ahead of the walk's pointer */
       ok = 1;
       it = ai_Objects;
-#else
-      it = ai_Objects;
-      ok = 1;
-#endif
       for (i = 0; ok && i < 0x5008; it++, i++) {
         if (it->id && ai_Goods[it->id].type == 0x1d &&
             it->cart.bldId == ch->bld->id && it->id == ob_KARREN_GROSS)

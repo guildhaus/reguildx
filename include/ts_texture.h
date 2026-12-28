@@ -3,29 +3,12 @@
 #ifndef TS_TEXTURE_H
 #define TS_TEXTURE_H
 #include <windows.h> /* Win32 types */
-#ifndef REGUILD_TARGET_tl /* the TL's slot holds a Direct3D 8 texture (no DirectDraw surface, no cache) */
-#include <d3d.h>     /* Direct3D / DirectDraw types */
-#endif
 
 #include "d3_types.h"
 typedef D3TEXFLAGS
     TSFLAGS; /* tex_Load flags, passed by value: b[0] 0xff: slot from the front; b[2] 1: from
                 the back, 4: animation frame */
 
-#ifndef REGUILD_TARGET_tl
-/* Hardware surface cache entry: surfaces of released textures are kept for reuse. */
-typedef struct TSCACHE { /* 0x14 bytes, ts_CacheSize of them at ts_Cache */
-  IDirectDrawSurface4 *surf;
-  IDirect3DTexture2 *d3dtex; /* 0x04 */
-  unsigned int size;         /* 0x08, texture size; 0 = free entry */
-  unsigned int time;         /* 0x0c, d3_FrameCount when stored */
-  unsigned char hicolor;     /* 0x10, TSTEXTURE.hicolor */
-  unsigned char nomip;       /* 0x11, TSTEXTURE.nomip */
-  char pad12[0x2];
-} TSCACHE;
-#endif
-
-#ifdef REGUILD_TARGET_tl
 /* One texture slot of the TL (the Direct3D 8 build): 0x70 bytes (tex_Init tl:0x450f90 allocates count * 0x70,
    ts_AllocSlot tl:0x451240 and tex_Find step 0x70). No software pixels, colour table, DirectDraw surface, stamp or
    cache: the slot holds the D3D8 texture (tex_Free tl:0x451030 releases tl:0x50) and the format it was loaded in
@@ -72,67 +55,6 @@ typedef struct TSTEXTURE { /* 0x70 bytes, d3_TexCount of them at tst_Textures */
   unsigned int origsize; /* 0x68 */
   unsigned int colorkey; /* 0x6c, flags.b[1] in each of the three colour bytes */
 } TSTEXTURE;
-#else
-/* One texture slot. */
-typedef struct TSTEXTURE { /* 0x80 bytes, d3_TexCount of them at tst_Textures */
-  char name[0x40];
-  int refs;              /* 0x40, 0 = free slot */
-  unsigned char *data;   /* 0x44, 8-bit pixels (software renderer) */
-  unsigned short *hicol; /* 0x48, colour table from ts_GetHiColTab */
-  union {                /* 0x4c */
-    int mask; /* size*size-1 | size-1; for an alias: index of the original */
-    struct D3FLCACHE *
-        cache; /* a "*fltx" ground cache texture: its cache record (d3fl_GetTexture) */
-  };
-  int group;    /* 0x50, animation group, -1 = none */
-  int stamp;    /* 0x54, d3_FrameCount of the last use */
-  int reserved; /* 0x58, no reader in the game: cleared whenever the slot is created, evicted or unloaded (reasoned: unused) */
-  struct TSTEXTURE *src;     /* 0x5c */
-  IDirectDrawSurface4 *surf; /* 0x60 */
-  union { /* 0x64, the original calls it surftext (D3DCHECK texts) */
-    IDirect3DTexture2 *d3dtex;
-    IDirect3DTexture2 *surftext;
-  };
-  union { /* 0x68 */
-    struct {
-      unsigned char wrap
-          : 1; /* tex_Load opts bit 0: the triangles wrap their uv (D3VERTEX.wrap) */
-      unsigned char alias : 1;   /* shares the surfaces of tst_Textures[mask] */
-      unsigned char hicolor : 1; /* 16-bit surface (d3_TexFormat16) */
-      unsigned char nomip : 1;   /* name contains "_NM": no mipmaps */
-      unsigned char nocull
-          : 1; /* tex_Load opts bit 1: no culling for the triangles using it (d3_SetVertexColors) */
-      unsigned char mirror
-          : 1; /* tex_Load opts bit 6 (not for alpha textures): d3_MirDrawObject draws the mirror
-                  pass of an object with such a texture */
-      unsigned char noscale
-          : 1; /* name contains "_NS": not shrunk by d3_MipSkip */
-      unsigned char precached
-          : 1; /* d3d_PrecacheTexture done (d3if_PrecacheCB, d3fl_Prerender) */
-    };
-    unsigned char
-        bits; /* the byte, copied whole into the triangles' draw flags */
-  };
-  unsigned char f69
-      : 5; /* 0x69, the u scroll: index into ts_ScrollV (d3_DrawSortedD3D) */
-  unsigned char f6a : 5; /* 0x6a, the v scroll: index into ts_ScrollUTbl */
-  unsigned char pad6b;
-  TSFLAGS flags; /* 0x6c, the flags tex_Load was called with */
-  union {        /* 0x70 */
-    int anim;
-    struct {
-      unsigned char frames;    /* 0x70 */
-      unsigned char frame;     /* 0x71 */
-      unsigned char speed : 4; /* 0x72, index into d3_AnimDiv */
-    };
-  };
-  unsigned int size;     /* 0x74 */
-  unsigned int origsize; /* 0x78 */
-  unsigned char bpp;     /* 0x7c */
-  unsigned char filebpp; /* 0x7d */
-  char pad7e[0x2];
-} TSTEXTURE;
-#endif
 
 /* Copy as D3_COPY (d3.h; the original's was inline asm), both operands pointer variables or `&global`. */
 #define D3_COPY_AT(dvar, svar, size) { memcpy((void *)(dvar), (void *)(svar), (size)); }
@@ -148,18 +70,12 @@ void tex_SetPalette(void *pal); /* 0x45fb30 */
 
 /* declared in other units' headers before (moved to the owner) */
 void tex_Exit(void); /* 0x45fd00 */
-#ifdef REGUILD_TARGET_tl
 void tex_Init(int count, int mips);            /* tl:0x450f90 */
 void tex_ReloadAll(void (*cb)(int, int, int)); /* tl:0x451f50 */
 /* the TL's: tex_SetHiColor's place (d2_FillViewTextures), tex_Create's (d3s_CacheBind) */
 char tex_SetFormat(TSTEXTURE *, int); /* tl:0x452040 */
 TSTEXTURE *tex_Create(char *, int, int, int, TSFLAGS, unsigned char,
                       unsigned char, char); /* tl:0x452080 */
-#else
-void tex_Init(int count, int maxhicol, int mips,
-              unsigned int cache);                        /* 0x45fa80 */
-void tex_ReloadAll(char keep, void (*cb)(int, int, int)); /* 0x461090 */
-#endif
 void ts_UpdateScroll(unsigned long time);                 /* 0x460cb0 */
 char *tex_FindFile(char *name);                           /* 0x45f9f0 */
 

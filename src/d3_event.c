@@ -8,7 +8,6 @@
 #include <d3d.h>
 /* d3_fl.c defines these with char / unsigned int parameters; the 0x43c4e0 caller pushes ints. */
 #define d3fl_SetMips d3fl_SetMips
-#define d3fl_SetDetail d3fl_SetDetail
 /* d3.h declares d3_ForEachObject as void; it returns a char. */
 #define d3_ForEachObject d3_ForEachObject_void
 /* and d3_UpdateObject's second parameter as int; it is a byte. */

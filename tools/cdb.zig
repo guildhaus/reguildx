@@ -2,7 +2,7 @@
 //!
 //!   cdb <zig exe> <project dir> <zls exe, or -> <compile args...> (--group <group args...> -- <sources...>)...
 //!
-//! A group is one artifact's own sources with its own args (its target macro): each source is listed once, in the
+//! A group is one artifact's own sources with its own args (its include paths): each source is listed once, in the
 //! first group that compiles it.
 //!
 //! and writes, into the project directory (both gitignored, with this checkout's absolute paths):

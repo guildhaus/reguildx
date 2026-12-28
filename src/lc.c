@@ -2024,9 +2024,6 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   int ok;
   int i;
 
-#ifndef REGUILD_TARGET_tl
-  hmap = d3_DefaultScene->hmap;
-#endif
   model = 0;
   result = 0;
   color = 0;
@@ -2035,9 +2032,8 @@ D3OBJECT *lc_GebaeudeAusrichten(int kind, char *out) {
   sel = 0;
   cur = 0;
   best = 1e+09f;
-#ifdef REGUILD_TARGET_tl /* the TL reads the height map after the defaults (tl:0x57e079, behind mov eax,1) */
+  /* the TL reads the height map after the defaults (tl:0x57e079, behind mov eax,1) */
   hmap = d3_DefaultScene->hmap;
-#endif
   firstPick = 1;
   if (ai_BTypesPtr[kind].kind == gt_WOHNUNG) {
     for (b = (unsigned char *)gm_BuildQuery(2, 4, ai_PlayerId, 5, gt_WOHNUNG); b != 0;
@@ -7078,35 +7074,6 @@ void ai_CityInfoWindow(AIBLD *city, int unused) {
     d3t_PlaceAtObject(table, ai_CameraStep);
 }
 
-#ifndef REGUILD_TARGET_tl /* the TL defines it in main.c (tl:0x5252c0, between main_ChooseHistory and main_CharacterIntro) */
-/* 0x59a2c0, creates the city point object of a town (256 B): the name "dummy_<CITY>" (the uppercase city via
-   _strupr, sprintf 0x5de652) looked up by 0x449690 (0, 0x140, 0); its position (obj->pos) copied by 0x458a20
-   into the vector v and the object "sp_STADTPUNKT_K" created there (0x446e10, the origin 0x5ebba4); kind 4,
-   mask 1, objectFlags |= 4, stateFlags = (b & 0xf7) | 4; 0x453280 and the model
-   "sonstiges\STADTPUNKT_ANM_K.baf" (0x411960, flag 1). Returns the object (0 when the dummy is missing) */
-D3OBJECT *ai_CreateCityPoint(char *city) {
-  char upper[0x100];
-  char name[0x100];
-  D3VECTOR4 v = {0, 0, 0, 0};
-  D3OBJECT *obj;
-
-  strcpy(upper, city);
-  strupr(upper);
-  sprintf(name, "dummy_%s", upper);
-  obj = d3_FindObject(0, 0x140, 0, name);
-  if (obj == 0)
-    return 0;
-  d3_PointToWorld(obj, &obj->pos, &v.v);
-  obj = d3_CreateObject(0, &v.v, &d3_Origin.v, "sp_STADTPUNKT_K");
-  obj->kind = 4;
-  obj->mask = 1;
-  obj->objectFlags |= D3OF_SHADOWCASTER;
-  obj->stateFlags = (obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
-  d3_RelightObject(obj);
-  d3t_PlayAnim(obj, "sonstiges\\STADTPUNKT_ANM_K.baf", 1);
-  return obj;
-}
-#endif
 /* 0x59a3c0, the city map screen of the market hall's map table (416 B): creates the city point objects of the
    other players (the player slots 1 .. 3, each slot's name at +0, 0x59a2c0) and names them "stadt_%s" over
    the object name (registered by 0x52e1c0); the frame pump 0x5309a0 (0x59a3c0, 0x677d7) refreshes the plates,
@@ -8080,7 +8047,7 @@ int ai_FillExchangeRows(AIOBJ *list, LCEXCHROW *rows, int view, int form,
 /* 0x59c450, shows the rows of the money lender's exchange window that hold a good (594 B), at most 16, 0x4c apart in
    the form view / form: the good's icon (an input icon 0x82 with input, else a clickable picture), below it a centred
    text with the good's name ("%S") and under that one with the name of the row's player slot */
-#ifdef REGUILD_TARGET_tl /* the TL places every row at y (tl:0x58a4d4, 0x58a53f) */
+/* the TL places every row at y (tl:0x58a4d4, 0x58a53f) */
 void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
   char text[0x80];
   int i;
@@ -8122,49 +8089,6 @@ void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
     i++;
   }
 }
-#else
-void ai_ShowExchangeRows(LCEXCHROW *rows, int view, int form, int input) {
-  char text[0x80];
-  int i;
-  int y;
-
-  i = 0;
-  for (y = 0; y < 0x4c0; y += 0x4c) {
-    if (rows[i].good == 0)
-      return;
-    d2_SetForm(view, form);
-    if (input != 0) {
-      rows[i].icon =
-          d2_WinOpenInputIcon((d2_LastWindowPtr->w - 0x30) >> 1, y,
-                              rows[i].good + 0xdf, 0x82, d2_LastWindow);
-    } else {
-      rows[i].icon = d2_WinOpenPic((d2_LastWindowPtr->w - 0x30) >> 1, i * 0x4c,
-                                   rows[i].good + 0xdf, d2_LastWindow);
-      d2_Objs_ptr[rows[i].icon].interactive = 1;
-    }
-    d2_Objs_ptr[rows[i].icon].textShadow = 1;
-    rows[i].text =
-        d2_CreateWinText((d2_LastWindowPtr->w - 0xbe) >> 1, i * 0x4c + 0x30,
-                         "", d2_LastWindow);
-    txt_Format(text, (intptr_t)"%S",
-               txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * rows[i].good]);
-    d2_SetObjText(rows[i].text, text);
-    d2_SetObjFont(rows[i].icon, 0x54);
-    d2_SetObjFont(rows[i].text, 0x54);
-    d2_Objs_ptr[rows[i].text].centred = 1;
-    d2_Objs_ptr[rows[i].text].w = 0xbe;
-    rows[i].name =
-        d2_CreateWinText((d2_LastWindowPtr->w - 0xbe) >> 1, i * 0x4c + 0x3f,
-                         "", d2_LastWindow);
-    txt_Format(text, (intptr_t)"%s", ai_PlayerSlotsArr[rows[i].player].name);
-    d2_SetObjText(rows[i].name, text);
-    d2_SetObjFont(rows[i].name, 0x54);
-    d2_Objs_ptr[rows[i].name].centred = 1;
-    d2_Objs_ptr[rows[i].name].w = 0xbe;
-    i++;
-  }
-}
-#endif
 /* 0x59c6b0, the index of the clicked record of the money lender's exchange list: while the latched left click
    (dm_L.lclick) is down it returns the first of the 16 records (7 ints each) whose control (+0) is the clicked
    control d2_PointerObj, else -1 */
@@ -9358,20 +9282,11 @@ void ai_EnterOwnBuilding(AIBLD *b) {
     d3if_SelectScene(universe, 0);
     d3_InflateScene(3);
     if (d3_Terrain != 0) {
-#ifdef REGUILD_TARGET_tl /* tl:0x58cf65: the TL keeps no floor cache, no d3fl_SetDetail */
+      /* tl:0x58cf65: the TL keeps no floor cache, no d3fl_SetDetail */
       if (ai_GfxFloorLod == 2)
         d3_Terrain->lod = 1;
       else
         d3_Terrain->lod = 2;
-#else
-      if (ai_GfxFloorLod == 2) {
-        d3_Terrain->lod = 1;
-        d3fl_SetDetail(0x40);
-      } else {
-        d3_Terrain->lod = 2;
-        d3fl_SetDetail(0x40);
-      }
-#endif
     }
     init_ShowBuildingScene(ai_FallbackBuilding, room->id);
     init_FinishBuildingScene(ai_FallbackBuilding, room);

@@ -1939,10 +1939,6 @@ void he_RunConstruction(AIJOB *e) {
           ai_Chars[bld->owner].kind == AICHAR_NETPLAYER)
         sv_CreateBanners(bld);
       ai_CheckBuildSites();
-#ifndef REGUILD_TARGET_tl /* no deflated objects in the TL */
-      if (bld->object->info == 0)
-        d3_InflateObject(bld->object);
-#endif
       if (bld->object->material != 0 &&
           d3t_GetBoundingSphere(bld->object, d3_pCamera, &center.v, &radius) !=
               0) {
@@ -2116,10 +2112,9 @@ void he_RunMissionCheck(AIJOB *e) {
     break;
   }
 }
-#ifdef REGUILD_TARGET_tl
-/* tl:0x55b650, he_secret.c's he_FreeEventNow (exe 0x56f040) at this place in the TL: frees the event it is handed */
+/* tl:0x55b650, frees the event record it is handed (he_FreeEvent): the alloc / run handler of the event types the
+   game drops at once (5, 0x2d, 0x30, 0x4d, 0x7b) and the run handler of 0x29 / 0x9a */
 void he_FreeEventNow(AIJOB *r) { he_FreeEvent(r); }
-#endif
 /* 0x56d050, registers the event types of the construction / production group (called by 0x53d4b0): the alloc / run pairs of 3, 4, 5, 8, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0x4c, 0x4d and the type texts of 3, 4, 8, 9; 0 = ok, 1 = a registration failed */
 
 int he_RegisterEventTypes03(void) {

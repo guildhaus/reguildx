@@ -24,7 +24,6 @@ struct D3OBJECT;
 #undef d3_SetBlendState
 #include "d3_d3d.h"
 #include "d3_io_t.h"
-#include "surf.h"
 #include "d3_tools.h"
 #include "bio.h"
 #include "d3_anim.h"

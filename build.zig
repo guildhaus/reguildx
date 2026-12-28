@@ -62,12 +62,10 @@ pub fn build(b: *std.Build) void {
     const zig_obj = b.addObject(.{ .name = "reguildx_zig", .root_module = zig_mod });
 
     // ---- the C half: reguildx.exe -------------------------------------------------------------------------
-    // The original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/ (gameSources), REGUILD_TARGET_tl as
-    // upstream's build defines it. Upstream's GildeGold.exe (DirectDraw / Direct3D 6, REGUILD_TARGET_exe) is not
-    // built. The network game's server is Zig, linked in (below).
+    // The original's GildeGold_TL.exe, the game on Direct3D 8: the units in src/ (gameSources). The network game's
+    // server is Zig, linked in (below).
     const c_flags = cFlags(b, debt_warnings);
     const tl_sources = gameSources(b);
-    const tl_macros: []const []const u8 = &.{"REGUILD_TARGET_tl=1"};
     // the window, its event loop, input and sound on SDL3 (src/sdl3/): SDL3's MinGW package, linked to SDL3.dll through
     // its import library (staged next to the exe); the network (net.c, udp.c, the server) on SDL3_net the same way
     const sdl3_sources: []const []const u8 = &.{ "src/sdl3/sdl3_platform.c", "src/sdl3/sdl3_movie.c", "src/sdl3/sdl3_input.c", "src/sdl3/sdl3_sound.c", "src/sdl3/sdl3_time.c", "src/sdl3/sdl3_thread.c", "src/sdl3/sdl3_string.c", "src/sdl3/sdl3_profile.c", "src/sdl3/sdl3_message.c" };
@@ -80,7 +78,7 @@ pub fn build(b: *std.Build) void {
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
-    const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }), tl_macros);
+    const tl_mod = cModule(b, target, c_flags, concat(b, &.{ tl_sources, sdl3_sources }));
     tl_mod.addIncludePath(b.path("include/dx8"));
     tl_mod.addIncludePath(sdl3_include);
     tl_mod.addIncludePath(sdl3_net_include);
@@ -104,7 +102,7 @@ pub fn build(b: *std.Build) void {
     tl_mod.addObject(d3dx_obj);
     // the sim (src/zig/sim/): its own object (the player commands' exports, sim_c.zig); it sees the game's records
     // translated (game_c.h)
-    tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize, tl_macros));
+    tl_mod.addObject(simObject(b, "reguildx_sim", "src/zig/sim/sim_c.zig", target, optimize));
     // miniupnpc (build.zig.zon), the host's port forwarding by UPnP IGD (src/zig/server/upnp.zig): a third-party
     // library, built here without the game's flags and linked in, so the release carries no DLL of it. It calls
     // Winsock and iphlpapi (the default route's interface) itself.
@@ -182,13 +180,12 @@ pub fn build(b: *std.Build) void {
     } else cdb_run.addArg("-");
     cdb_run.addArgs(c_flags);
     cdb_run.addArg("-Iinclude"); // the commands run in the project directory
-    const cdb_groups = [_]struct { macros: []const []const u8, sources: []const []const u8, includes: []const std.Build.LazyPath }{
-        .{ .macros = tl_macros, .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, sdl3_net_include, decoder_includes[0], decoder_includes[1] } },
+    const cdb_groups = [_]struct { sources: []const []const u8, includes: []const std.Build.LazyPath }{
+        .{ .sources = concat(b, &.{ tl_sources, sdl3_sources }), .includes = &.{ b.path("include/dx8"), sdl3_include, sdl3_net_include, decoder_includes[0], decoder_includes[1] } },
     };
     for (cdb_groups) |g| {
         cdb_run.addArg("--group");
         for (g.includes) |dir| cdb_run.addPrefixedDirectoryArg("-I", dir);
-        for (g.macros) |m| cdb_run.addArg(b.fmt("-D{s}", .{m}));
         cdb_run.addArg("--");
         cdb_run.addArgs(g.sources);
     }
@@ -501,7 +498,7 @@ pub fn build(b: *std.Build) void {
     }
 
     // The sim's tests (src/zig/sim/sim.zig, without its exports sim_c.zig): the game state's records translated
-    // from include/ (src/zig/sim/game_c.h, with the C half's macros) and their layouts compared with the C
+    // from include/ (src/zig/sim/game_c.h) and their layouts compared with the C
     // compiler's (src/zig/sim/world_test.c, with the C half's flags). On Windows as the game's own 32-bit target, so
     // the layouts are the game's.
     const sim_mod = b.createModule(.{
@@ -510,7 +507,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
         .imports = &.{
-            .{ .name = "game_c", .module = gameC(b, zio_target, optimize, tl_macros) },
+            .{ .name = "game_c", .module = gameC(b, zio_target, optimize) },
             .{ .name = "dmath", .module = dmathModule(b, zio_target, optimize) },
             .{ .name = "aishared", .module = aisharedModule(b, zio_target, optimize) },
         },
@@ -518,10 +515,6 @@ pub fn build(b: *std.Build) void {
     sim_mod.addIncludePath(b.path("include"));
     sim_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
     sim_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/sim/world_test.c"}, .flags = c_flags });
-    for (tl_macros) |m| {
-        const eq = std.mem.indexOfScalar(u8, m, '=').?;
-        sim_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
-    }
     // the files of cmd/ for the test of the commands' rule (src/zig/sim/cmd_rules.zig): listed here, so that a new
     // command's file cannot be left out
     const cmd_files = b.addOptions();
@@ -535,7 +528,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(sim_test).step);
 
     // The Zig server's tests (src/zig/server/, docs/network.md): its frame and session core, and their
-    // records and defines compared with the C compiler's (layout_test.c), with the C half's flags and macros. As the
+    // records and defines compared with the C compiler's (layout_test.c), with the C half's flags. As the
     // sim's, on the game's own target.
     const server_test_mod = b.createModule(.{
         .root_source_file = b.path("src/zig/server/tests.zig"),
@@ -551,10 +544,6 @@ pub fn build(b: *std.Build) void {
     server_test_mod.addIncludePath(b.path("include"));
     server_test_mod.addIncludePath(sdl3_include); // the C half's forced includes (cFlags)
     server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/server/layout_test.c"}, .flags = c_flags });
-    for (tl_macros) |m| {
-        const eq = std.mem.indexOfScalar(u8, m, '=').?;
-        server_test_mod.addCMacro(m[0..eq], m[eq + 1 ..]);
-    }
     const server_test = b.addTest(.{ .name = "server_test", .filters = test_filters, .root_module = server_test_mod });
     test_step.dependOn(&b.addRunArtifact(server_test).step);
 }
@@ -577,15 +566,15 @@ fn assetPatches(b: *std.Build) *std.Build.Module {
     return b.createModule(.{ .root_source_file = wf.add("asset_patches.zig", index.items) });
 }
 
-/// The sim's object with the exports of root, which sees the records translated with the artifact's macros.
-fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, macros: []const []const u8) *std.Build.Step.Compile {
+/// The sim's object with the exports of root, which sees the records translated.
+fn simObject(b: *std.Build, name: []const u8, root: []const u8, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Step.Compile {
     return b.addObject(.{ .name = name, .root_module = b.createModule(.{
         .root_source_file = b.path(root),
         .target = t,
         .optimize = optimize,
         .link_libc = true,
         .imports = &.{
-            .{ .name = "game_c", .module = gameC(b, t, optimize, macros) },
+            .{ .name = "game_c", .module = gameC(b, t, optimize) },
             .{ .name = "dmath", .module = dmathModule(b, t, optimize) },
             .{ .name = "aishared", .module = aisharedModule(b, t, optimize) },
         },
@@ -603,11 +592,10 @@ fn dmathModule(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin
     return b.createModule(.{ .root_source_file = root, .target = t, .optimize = optimize });
 }
 
-/// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t with the C half's macros.
-fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, macros: []const []const u8) *std.Build.Module {
+/// The game's records and messages for the sim (src/zig/sim/game_c.h), translated for t.
+fn gameC(b: *std.Build, t: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     const tc = b.addTranslateC(.{ .root_source_file = b.path("src/zig/sim/game_c.h"), .target = t, .optimize = optimize });
     tc.addIncludePath(b.path("include"));
-    for (macros) |m| tc.defineCMacroRaw(m);
     return tc.createModule();
 }
 
@@ -740,8 +728,8 @@ fn concat(b: *std.Build, lists: []const []const []const u8) []const []const u8 {
     return std.mem.concat(b.graph.arena, []const u8, lists) catch @panic("OOM");
 }
 
-/// A C module of the game: the C half's settings, its sources (paths from the project root) and macros (NAME=value).
-fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, flags: []const []const u8, sources: []const []const u8, macros: []const []const u8) *std.Build.Module {
+/// A C module of the game: the C half's settings and its sources (paths from the project root).
+fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, flags: []const []const u8, sources: []const []const u8) *std.Build.Module {
     const mod = b.createModule(.{
         .target = target,
         // C is always -O2, whatever the Zig half's mode: helpers declared plain `__inline` in a header (d3_FtoI,
@@ -755,10 +743,6 @@ fn cModule(b: *std.Build, target: std.Build.ResolvedTarget, flags: []const []con
     });
     mod.addIncludePath(b.path("include"));
     mod.addCSourceFiles(.{ .root = b.path("."), .files = sources, .flags = flags });
-    for (macros) |m| {
-        const eq = std.mem.indexOfScalar(u8, m, '=').?;
-        mod.addCMacro(m[0..eq], m[eq + 1 ..]);
-    }
     return mod;
 }
 

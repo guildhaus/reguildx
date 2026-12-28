@@ -166,8 +166,6 @@ extern struct SBBANK *
     snd_SystemBank; /* 0x6f2400, main.c: the handle of the system sample bank (system.sbf) */
 extern int
     main_ScreenRestart; /* 0x6f25a4, main.c: nonzero = re-initialise the screen (the resolution changed) */
-extern char dd_Has1024x768;        /* 0x631226, dd_vesa.h */
-extern char dd_Has1152x864;        /* 0x631227, dd_vesa.h */
 void d2_SetLabel(int id, char *s); /* 0x46bc70, d2.h: sets the widget's label */
 void d2_SetList(int id, int n,
                 ...); /* 0x46bca0, d2.h: sets the widget's "a|b|c|" item list */
@@ -308,13 +306,8 @@ extern int
    same slots to its own menu buttons). */
 
 /* The callees of the options menu whose units have no header (type debt, the prototype belongs there). */
-#ifdef REGUILD_TARGET_tl /* ints in the TL, as d2.h's */
+/* ints, as d2.h's */
 int d2_OpenForm(int x, int y, char *name); /* 0x4741f0, d2.h: loads the view, returns its number */
-#else
-int d2_OpenForm(
-    short x, short y,
-    char *name); /* 0x4741f0, d2.h: loads the view, returns its number */
-#endif
 void d2_SetObjEnabled(
     int obj, int on); /* 0x475e40, d2.h: enables / disables one control */
 void d2_SetViewEnabled(

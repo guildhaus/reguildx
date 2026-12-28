@@ -41,34 +41,9 @@ struct VFSDIR;
 
 /* engine globals used here */
 extern unsigned char d3_MipSkip;
-#ifndef REGUILD_TARGET_tl /* the exe's texture surfaces (DirectDraw, Direct3D 6); the TL's slot holds a Direct3D 8 texture */
-/* 0xfe79c0 is one 0x50-byte D3DTEXFMTCTX (d3d_UsedTexFormat, d3_d3d.c).  The names below were
-   separate definitions in this unit; they are its fields (pf at +0x08, bpp2 at +0x28, pf2 at
-   +0x2c, same at +0x4d) and must not claim the block again. */
-#define d3_TexFormat8 d3d_UsedTexFormat.pf       /* 0xfe79c8 */
-#define d3_TexFormat16Bpp d3d_UsedTexFormat.bpp2 /* 0xfe79e8 */
-#define d3_TexFormat16 d3d_UsedTexFormat.pf2     /* 0xfe79ec */
-#define d3_TexFormatsSame d3d_UsedTexFormat.same /* 0xfe7a0d */
-extern ULONG ddvesa_RefCount; /* 0x146356c, result of the last Release (dd_vesa.c) */
-extern char ts_PathBuf[256];
-extern const float d3_ScrollSpeed[15];
-extern const unsigned int d3_AnimDiv[11];
-
-void d3d_CreateTexture(DWORD size, DDPIXELFORMAT *pf,
-                       LPDIRECTDRAWSURFACE4 *surf, LPDIRECT3DTEXTURE2 *surftext,
-                       DWORD n, const BYTE *pal,
-                       unsigned char mips); /* 0x4383d0 */
-void d3d_SetSurfacePalette(DDSURFACEDESC2 *desc, LPDIRECTDRAWSURFACE4 surf,
-                           DWORD n, const BYTE *pal); /* 0x438180 */
-#endif
 char file_Exists(char *path);                         /* 0x401090, bio.c */
 unsigned int util_Hash(unsigned char *buf, unsigned int len); /* 0x401000 */
 
-#ifndef REGUILD_TARGET_tl
-void d3d_LoadTexture(char *name, DDPIXELFORMAT *pf, LPDIRECTDRAWSURFACE4 *surf,
-                     LPDIRECT3DTEXTURE2 *surftext, unsigned char mips, DWORD w,
-                     DWORD h, int bpp);     /* 0x437390 */
-#endif
 void ts_SyncAliases(TSTEXTURE *tex);        /* 0x460de0 */
 void tex_Reload(TSTEXTURE *tex, char keep); /* 0x460e50 */
 TSTEXTURE *tex_CreateAlias(TSTEXTURE *src, TSFLAGS flags,
@@ -79,9 +54,6 @@ struct TSTEXTURE *tex_Load(char *name, TSFLAGS flags, unsigned char opts,
 
 extern int ts_ReloadDone;
 extern int ts_UnreadBss;
-#ifndef REGUILD_TARGET_tl
-extern TSCACHE *ts_Cache;
-#endif
 extern TSTEXTURE *tst_Textures;
 extern unsigned int ts_MaxHiCol_val;
 extern unsigned int ts_CacheUsed_val;
@@ -116,9 +88,8 @@ TSTEXTURE *tex_CreateAlias(TSTEXTURE *src, TSFLAGS flags, char group) {
     a->flags = flags;
     a->refs = 1;
     a->src = src;
-#ifdef REGUILD_TARGET_tl /* tl:0x452190: the TL's slot carries the colour key of the flags (include/ts_texture.h) */
+    /* tl:0x452190: the TL's slot carries the colour key of the flags (include/ts_texture.h) */
     a->colorkey = flags.b[1] << 16 | flags.b[1] << 8 | flags.b[1];
-#endif
     a->alias = 1;
     if (src->alias)
       a->mask = src->mask;
@@ -163,12 +134,9 @@ TSTEXTURE *tex_ReleaseAlias(TSTEXTURE *tex, char group) {
    not from the back) gets its own alias when the request names a place, else tex itself */
 
 TSTEXTURE *tex_AliasForFlags(TSTEXTURE *tex, TSFLAGS flags, char group) {
-#ifdef REGUILD_TARGET_tl /* tl:0x452360: the TL also gives an alias to a request for the back of the table */
+  /* tl:0x452360: the TL also gives an alias to a request for the back of the table */
   if (tex->flags.b[0] >= 0xff && !(tex->flags.b[2] & 1) &&
       (flags.b[0] != 0xff || flags.b[2] & 1))
-#else
-  if (tex->flags.b[0] >= 0xff && !(tex->flags.b[2] & 1) && flags.b[0] != 0xff)
-#endif
     return tex_CreateAlias(tex, flags, group);
   return tex;
 }

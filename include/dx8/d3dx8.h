@@ -3,7 +3,7 @@
    D3DX 8 was a static library of the DirectX 8.1 SDK (d3dx8.lib); mingw-w64 has neither it nor its headers. This
    header declares what the TL's sources call, with the SDK's names, types, values and calling conventions (WINAPI),
    and the COM interfaces in the SDK's vtable order (ID3DXMesh, ID3DXRenderToSurface, ID3DXFont, ID3DXBuffer), so
-   the sources compile unchanged. Only the TL's build has include/dx8 on its include path. */
+   the sources compile unchanged. */
 #ifndef REGUILDX_D3DX8_H
 #define REGUILDX_D3DX8_H
 

@@ -328,11 +328,7 @@ int lobby_Screen(void) {
   WritePrivateProfileStringA("Network", "Glauben", text, ai_OptionsFileArray);
   sprintf(text, "%d", init_PlayerProfileData.job);
   WritePrivateProfileStringA("Network", "Beruf", text, ai_OptionsFileArray);
-#ifdef REGUILD_TARGET_tl
   d2_HidePicture(); /* tl:0x578da9, the background picture (d2.c) */
-#else
-  lobby_Nothing();
-#endif
   return ret;
 }
 
@@ -833,69 +829,6 @@ int lobby_ChoosePlayer(unsigned mask, int b) {
   WritePrivateProfileStringA("Network", "Glauben", num, ai_OptionsFileArray);
   return ret;
 }
-#ifndef REGUILD_TARGET_tl /* the TL defines it in main.c (tl:0x524540, before main_ChoosePlayer) */
-/* 0x58b880, the choose-profession window (496 B): opens "Menu\CHOOSEPROFESSION" with its text and a radio
-   group of eleven profession buttons (the kinds 1 .. 7, 0xb, 0xd .. 0xf) at (i % 3) * 0x60 + 100,
-   ((i / 3) * 5 + 5) * 0x10, each the picture kind + 0x5a1 captioned with the profession name, interactive,
-   style 3; the frame loop navigates the radio group and a click on one of the buttons stores its
-   gm_TitleNumber into init_PlayerProfileData.job, raises sv_PopRequest and returns 1 */
-
-int lobby_ChooseProfession(int param) {
-  int ids[22];
-  int win;
-  int obj;
-  int ret;
-  int i;
-  int id;
-
-  ret = 0;
-  ids[0] = 1;
-  ids[1] = 2;
-  ids[2] = 3;
-  ids[3] = 4;
-  ids[4] = 5;
-  ids[5] = 6;
-  ids[6] = 7;
-  ids[7] = 0xb;
-  ids[8] = 0xd;
-  ids[9] = 0xe;
-  ids[10] = 0xf;
-  win = d2_OpenForm(0, 0, "Menu\\CHOOSEPROFESSION");
-  d2_CentreViewWindows(win);
-  d2_SetForm(win, 0);
-  io_PrintText(TXT_M0_PERSOENLICH_BERUF);
-  obj = d2_CreateRadioGroup(0);
-  for (i = 0; i < 0xb; i++) {
-    id = d2_WinOpenPic((i % 3) * 0x60 + 100, ((i / 3) * 5 + 5) * 0x10,
-                       ids[i] + 0x5a1, d2_LastWindow);
-    ids[i + 0xb] = id;
-    d2_Objs_ptr[id].interactive = 1;
-    d2_Objs_ptr[id].style = 3;
-    strcpy(d2_Objs_ptr[id].u.caption, txt_Ptrs[TXT_BERUFE_KLASSENNAME + ids[i]]);
-    d2_Objs_ptr[id].u.capfont = 0x56;
-    d2_RadioAdd(obj, id);
-  }
-  d2_ClickId = -1;
-  if (sv_RunFrame(lobby_ChooseProfession, param)) {
-    do {
-      d2_MenuNavigate(obj);
-      if (d2_ClickId != -1) {
-        for (i = 0; i < 0xb; i++) {
-          if (d2_PointerObj == ids[i + 0xb]) {
-            init_PlayerProfileData.job = gm_TitleNumber(ids[i], GM_TITLE_FIRST_RANK);
-            sv_PopRequest = 1;
-            ret = 1;
-            break;
-          }
-        }
-      }
-    } while (sv_RunFrame(lobby_ChooseProfession, param));
-  }
-  d2_RadioClear(obj);
-  d2_CloseView(win);
-  return ret;
-}
-#endif
 /* 0x58ba70, prints the lobby chat into control 5 of the lobby form: one line per chat record (cm_LobbyChatFirst /
    cm_LobbyChatNextLine) in the colour of the sender's coat of arms (cm_LobbyFindPlayer, 9 for an unknown sender),
    "name: text" for a line to everybody, "name (TXT_LOBBY_MSG_PRIVATE): text" for a private line to or from this player

@@ -15,11 +15,9 @@
 #include "net.h"
 #include "lnk.h"
 #include "cm.h"
-#ifdef REGUILD_TARGET_tl
 #include "netsum.h" /* the port's checksum log: net_LogStats */
 #include "netrec.h" /* the port's replay: the recording in place of the socket */
 #include "srv.h"    /* the port's single player: its in-process session */
-#endif
 
 extern NETCONN net_Conn_rec;
 
@@ -50,7 +48,6 @@ void net_Count(NETPKT *pkt, unsigned int size, char recv) {
     }
   }
 }
-#ifdef REGUILD_TARGET_tl
 /* the port's: the network statistics (as net_PrintStats formats them) as notes in the checksum log (netsum.h), the
    packet types without traffic left out */
 static void net_LogStats(void) {
@@ -70,7 +67,6 @@ static void net_LogStats(void) {
     netsum_Note(buf);
   }
 }
-#endif
 /* 0x424860, formats the network statistics into buf: first the receive / send totals, then one line per packet type with its share in percent; every sprintf overwrites buf (nothing is printed here) */
 
 void net_PrintStats(void) {
@@ -89,9 +85,7 @@ void net_PrintStats(void) {
         (net_Stats[i].recvbytes * 100.0) / net_RecvBytes, net_Stats[i].sentpk,
         (net_Stats[i].sentpk * 100.0) / net_SentPackets, net_Stats[i].sentbytes,
         (net_Stats[i].sentbytes * 100.0) / net_SentBytes);
-#ifdef REGUILD_TARGET_tl
   net_LogStats();
-#endif
 }
 /* 0x424990, opens a connection to host:port: clears the stats and the connection, starts the network library,
    resolves host (an IP literal or a name), connects and waits up to NET_CONNECT_MS for the connection; stores the
@@ -111,10 +105,8 @@ unsigned int net_Connect(char *host, int port) {
   net_Conn_rec.closed = 0;
   if (host == NULL)
     return INVALID_SOCKET;
-#ifdef REGUILD_TARGET_tl
   if (netrec_Replaying())
     return net_Conn_rec.s = netrec_Connect();
-#endif
 
   if (!net_WSAStarted) {
     if (!NET_Init()) {
@@ -133,7 +125,6 @@ unsigned int net_Connect(char *host, int port) {
   net_Conn_rec.s = (unsigned int)(uintptr_t)l;
   return net_Conn_rec.s;
 }
-#ifdef REGUILD_TARGET_tl
 unsigned int net_ConnectSolo(void) {
   net_ClearStats();
   net_Conn_rec.s = INVALID_SOCKET;
@@ -148,13 +139,11 @@ unsigned int net_ConnectSolo(void) {
     net_Conn_rec.s = NET_SOLO_SOCKET;
   return net_Conn_rec.s;
 }
-#endif
 /* 0x424c30, closes the connection if one is open and marks it closed; then ends the network library net_Connect
    started (net_WSAStarted) */
 
 void net_Close(void) {
   if (net_Conn_rec.s != INVALID_SOCKET) {
-#ifdef REGUILD_TARGET_tl
     netrec_Closed(); /* the port's LOCKSTEP ends with its connection (netrec.h) */
     if (net_Conn_rec.s == NET_SOLO_SOCKET) {
       srv_SoloClose();
@@ -162,10 +151,7 @@ void net_Close(void) {
       net_Conn_rec.closed = 1;
       return;
     }
-#endif
-#ifdef REGUILD_TARGET_tl
     if (!netrec_Replaying()) /* a replay's connection is the recording */
-#endif
       lnk_Close(net_Link());
     net_Conn_rec.s = INVALID_SOCKET;
     net_Conn_rec.closed = 1;
@@ -178,10 +164,8 @@ void net_Close(void) {
 int net_WaitReadable(unsigned int ms) {
   if (net_Conn_rec.s == INVALID_SOCKET)
     return 1;
-#ifdef REGUILD_TARGET_tl
   if (net_Conn_rec.s == NET_SOLO_SOCKET)
     return srv_SoloWait(ms);
-#endif
   return lnk_Wait(net_Link(), ms);
 }
 /* 0x424c80, reads the current packet from the connection (first the 3-byte header in pieces, then the rest), counts
@@ -198,7 +182,6 @@ int net_Recv(void) {
     goto ret1;
   if (net_Conn_rec.rx == NULL)
     return 0;
-#ifdef REGUILD_TARGET_tl
   if (netrec_Replaying()) {
     if (netrec_Recv(net_Conn_rec.rx) == 0)
       return 0;
@@ -216,7 +199,6 @@ int net_Recv(void) {
     net_Conn_rec.rxlen = net_Conn_rec.rx->len;
     goto complete;
   }
-#endif
   if (net_Conn_rec.rxlen < NET_HEADLEN) {
     n = lnk_Read(net_Link(), (char *)net_Conn_rec.rx + net_Conn_rec.rxlen, NET_HEADLEN - net_Conn_rec.rxlen);
     if (n < 0)
@@ -230,9 +212,7 @@ int net_Recv(void) {
   if (n < 0) {
   error:
     net_Error();
-#ifdef REGUILD_TARGET_tl
   lost:
-#endif
     net_Close();
   ret1:
     return 1;
@@ -241,9 +221,7 @@ int net_Recv(void) {
   net_Conn_rec.rxlen += n;
   if (net_Conn_rec.rxlen != net_Conn_rec.rx->len)
     return 0;
-#ifdef REGUILD_TARGET_tl
 complete:
-#endif
   cmd = net_Conn_rec.rx;
   if (net_Conn_rec.rx->idx != CM_UNSEQUENCED) {
     if (net_Conn_rec.rx->seq != net_SequenceVar + 1) {
@@ -281,7 +259,6 @@ int net_Send(void) {
     return 1;
   if (!net_Conn_rec.tx)
     return 0;
-#ifdef REGUILD_TARGET_tl
   if (netrec_Replaying()) {
     netrec_Send(); /* dropped: the recording holds what the server sent back */
     return 0;
@@ -297,7 +274,6 @@ int net_Send(void) {
     net_Conn_rec.txlen = 0;
     return 0;
   }
-#endif
   /* a packet the link has no room for waits here as the original's waited for a full socket, and cm's send ring
      fills as it did */
   n = lnk_Write(net_Link(), (char *)net_Conn_rec.tx + net_Conn_rec.txlen, net_Conn_rec.tx->len - net_Conn_rec.txlen);

@@ -717,11 +717,7 @@ void cm_UpdateCharInfoWins(struct CMCUTINFO *a);                /* 0x4ced80 */
 struct D3OBJECT;
 struct D3RECT;
 char d3if_ScreenBox(struct D3OBJECT *obj, struct D3RECT *r); /* 0x4486e0 */
-#ifdef REGUILD_TARGET_tl
 int d2_WinOpenPic(int x, int y, int pic, int win);       /* 0x4731d0 */
-#else
-int d2_WinOpenPic(short x, short y, int pic, int win);       /* 0x4731d0 */
-#endif
 void d2_SetObjValue(int obj, ...);                           /* 0x475cb0 */
 extern int d2_LastWindow;                                    /* 0x6ed938 */
 extern int cm_SkipEvents;                                    /* 0x6f0d8c */
@@ -731,16 +727,8 @@ void cm_ShowDamage(struct AICHAR *c, int v, int kind); /* 0x4cedc0 */
 void cm_UpdateDamagePops(void);                        /* 0x4cee20 */
 void cm_InitDamagePops(void);                          /* 0x4cef80 */
 void cm_ClearDamagePops(void);                         /* 0x4cefa0 */
-#ifdef REGUILD_TARGET_tl
 void d2_MoveObj(int x, int y, int obj);            /* 0x46cda0 */
-#else
-void d2_MoveObj(short x, short y, int obj);            /* 0x46cda0 */
-#endif
-#ifdef REGUILD_TARGET_tl
 int d2_CreateScreenText(int x, int y, char *text); /* 0x473860 */
-#else
-int d2_CreateScreenText(short x, short y, char *text); /* 0x473860 */
-#endif
 void d2_CloseView(int view);                           /* 0x4758f0 */
 extern int cm_FightView;                               /* 0x60cb60 */
 extern G18POP cm_DamagePops_arr[16];                       /* 0x9304c0 */
@@ -751,24 +739,15 @@ extern struct AICHAR *
     cm_CutChar; /* 0x6f0d74, the character the player commands in the running cut scene */
 
 void cm_DrawScrollArrows(void); /* 0x4cf370 */
-#ifdef REGUILD_TARGET_tl
 int d2_DrawShape(int x, int y, D2SURF *surf, struct D2BANK *pic, int i); /* tl:0x46bb70 */
-#else
-int d2_DrawShape(int x, int y, D2SURF *surf, struct D2BANK *pic,
-                 unsigned char i);                   /* 0x47c6f0 */
-#endif
 void d2_SetClipRect(int x0, int y0, int x1, int y1); /* 0x47cb40 */
 extern const struct D3VECTOR4 d3_Origin; /* 0x5ebba4, (0, 0, 0), d3_vec.c */
 extern float d2_ScreenScale;             /* 0x5fe708 */
 extern struct D2SURF
     *d2_ScreenSurf;      /* 0x6ed924, the screen surface (d2.c defines it) */
-#ifdef REGUILD_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+/* dwords (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
 extern int d2_ScreenHVar; /* 0xfb9070 */
 extern int d2_ScreenWidth; /* 0xfb9072 */
-#else
-extern short d2_ScreenHVar; /* 0xfb9070 */
-extern short d2_ScreenWidth; /* 0xfb9072 */
-#endif
 
 struct D3OBJECT *d3if_Pick(float x, float y, int mask, int one); /* 0x448630 */
 struct D3SM;
@@ -788,20 +767,12 @@ extern int d2_ClickId;                    /* 0xf8a668 */
 /* d2.h's D2CLICK_TEXT (the text link click id) for the units that see d2_ClickId only here (a macro, no
    declaration) */
 #ifndef D2CLICK_TEXT
-#ifdef REGUILD_TARGET_tl
 #define D2CLICK_TEXT 2
-#else
-#define D2CLICK_TEXT 0
-#endif
 #endif
 extern CMPORTRAIT cm_arPortraits[6];          /* 0x930400 */
 extern D2OBJ *d2_Objs_ptr; /* 0xf8f080, 0x2ec bytes each (d2.c) */
 
-#ifdef REGUILD_TARGET_tl
 int d2_CreateWinText(int x, int y, char *text, int win); /* 0x473650 */
-#else
-int d2_CreateWinText(short x, short y, char *text, int win); /* 0x473650 */
-#endif
 
 struct SBSAMPLE *snd_QueueVoice(int id, struct SBBANK *bank, char *text,
                                 int var, unsigned int delay); /* 0x4c27d0 */
@@ -990,11 +961,7 @@ void cm_SendPartyNote(struct AICHAR *a, G28REC *b, char *text,
 
 void gm_ChangeBuildingState(struct AIBLD *b, int d); /* 0x50cad0 */
 
-#ifdef REGUILD_TARGET_tl
 int d2_OpenForm(int x, int y, char *name); /* 0x4741f0 */
-#else
-int d2_OpenForm(short x, short y, char *name); /* 0x4741f0 */
-#endif
 int d2_SetForm(int view, int n);               /* 0x475f70 */
 int d2_GetWinObj(int view, int idx, int k);    /* 0x475b80 */
 int io_PrintText(intptr_t fmt, ...);           /* 0x515960 */
@@ -1071,7 +1038,6 @@ extern unsigned int cm_FightStart; /* 0x6f0da4, fight start (d3_Time) */
 void *d2_SetFont(int font);        /* 0x476030 */
 void d2_DrawTextBox(int x, int y, int w, int h, D2SURF *surf, char *text,
                     unsigned int flags);      /* 0x46f1a0 */
-void d2_AddDirty(int x, int y, int w, int h); /* 0x468eb0 */
 extern int d2_TextDrawnW;                     /* 0x6ed968 */
 extern int d2_TextDrawnH;                     /* 0x6ed96c */
 void cm_ClearSceneChars(void);                /* 0x4d8b30 */
@@ -1272,7 +1238,6 @@ void d2_ReleaseFade(struct D2FADE *f); /* 0x476860 */
 struct D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
                             unsigned int flags); /* 0x4767d0 */
 char d3_InflateScene(unsigned int flags);        /* 0x43deb0 */
-extern struct D2SURF *d2_BackSurf;               /* 0x6ed92c */
 extern unsigned int d3_SceneFlags;               /* 0x63349c */
 extern unsigned int cm_SceneInflateFlags;        /* 0x6f0d98 */
 

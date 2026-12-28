@@ -197,7 +197,6 @@ int ai_DecideTwoNearChars(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 }
 /* 0x4a8d20, decide callback: p (money >= 3) picks a character within 32..49 units, into m (kind 7) */
 
-#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
    (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
@@ -210,7 +209,6 @@ void icf_aip_1(int *p, int a) {
   gm_GoodBld[1] = a;
   gm_GoodBld[2] = a;
 }
-#endif
 int ai_DecideNearChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;
@@ -518,7 +516,6 @@ int ai_DecideFarChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
 /* 0x4a9660, decide callback: p (not flagged 0x40000, money >= 8) picks a character within 18..33 units who
    holds an office, into m (kind 7) */
 
-#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
    (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
    relocations) and keeps the first copy of each fold group, so what the TL's units lost decides which copies the
@@ -546,7 +543,6 @@ void icf_aip_2(int *p, int a) {
   p[17] = a;
   p[18] = a;
 }
-#endif
 int ai_DecideCloseChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   int flags;
   unsigned short id;

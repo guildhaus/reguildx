@@ -43,12 +43,7 @@ typedef struct
   };
   char pad103;
   int flags; /* 0x104, 0x40: coloured */
-#ifdef REGUILD_TARGET_tl
   int w; /* 0x108, a dword (d2_DrawTextLine tl:0x45ecdd) */
-#else
-  short w;   /* 0x108, width */
-  char pad10a[2];
-#endif
 } D2SEG;
 
 /* data */
@@ -121,21 +116,13 @@ extern D2WIN d2_WinsTbl[0x60];     /* 0xf8f120 */
 extern D2INPUT d2_Inputs_arr[0x80]; /* 0xfa6020 */
 extern D2RADIO d2_arRadios[8];    /* 0xfa5aa0 */
 
-#ifdef REGUILD_TARGET_tl /* dwords in the TL (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
+/* dwords (tl:0xfe58f0 / 0xfe58f4, read with mov / fild dword) */
 extern int d2_ScreenHVar;    /* 0xfb9070 */
 extern int d2_ScreenWidth;    /* 0xfb9072 */
-#else
-extern short d2_ScreenHVar;    /* 0xfb9070 */
-extern short d2_ScreenWidth;    /* 0xfb9072 */
-#endif
 extern int d2_PalDepth; /* 0xf8a64c */
-#ifdef REGUILD_TARGET_tl /* dwords in the TL (tl:0xfb66e0 / 0xfb66e4, read with mov dword: ai_GameFrame tl:0x57fb9e) */
+/* dwords (tl:0xfb66e0 / 0xfb66e4, read with mov dword: ai_GameFrame tl:0x57fb9e) */
 extern int d2_iMouseX;     /* 0xf8a674, mouse x */
 extern int gfx_MouseY_val;     /* 0xf8a676, mouse y */
-#else
-extern short d2_iMouseX;     /* 0xf8a674, mouse x */
-extern short gfx_MouseY_val;     /* 0xf8a676, mouse y */
-#endif
 extern char d2_GraphicsPathname[];   /* 0xfa5f20 */
 extern int d2_PointerXVal;     /* 0xfa5f08, pointer x */
 extern int d2_PtrYVal;     /* 0xfa5f0c, pointer y */
@@ -164,7 +151,6 @@ extern struct D2BANK *d2_FontPic; /* 0x6ed948, the font "_FONT" */
 extern struct TSTEXTURE
     *d2_CaptionTex;            /* 0x6ed960, sprite behind captions / texts */
 extern D2OBJ **d2_DrawOrder;   /* 0x6ed964, objects in drawing order (0x300) */
-extern D2SURF *d2_BackSurf;    /* 0x6ed92c */
 extern signed char d2_PicBase; /* 0x6ed934 */
 extern int d2_FrameCounter;    /* 0x6ed940, frame counter */
 extern int d2_HighestObj;      /* 0x6ed94c, highest object index in use */
@@ -188,20 +174,11 @@ extern int
 extern int d2_PointerMoved;      /* 0x5fe75c */
 extern int d2_ClickId;         /* 0xf8a668 */
 /* the id d2_MenuNavigate gives a plain text link (a style 0x10 one is 1): the TL's is 2 (tl:0x45d164 `neg cl; sbb;
-   add 2`), and its windows compare with 2 where the exe's do with 0 (ai_CreditGiverWindow tl:0x589e2b); the name
-   is ours */
-#ifdef REGUILD_TARGET_tl
+   add 2`), and its windows compare with 2 (ai_CreditGiverWindow tl:0x589e2b); the name is ours */
 #define D2CLICK_TEXT 2
-#else
-#define D2CLICK_TEXT 0
-#endif
-/* the picture of a caption-only object (d2_WinOpenPic, the caption set after it): the TL's is 2 where the exe's is 0
+/* the picture of a caption-only object (d2_WinOpenPic, the caption set after it): the TL's is 2
    (ai_TechEffectsWindow tl:0x5a5e3d, ai_CityStatsPanel tl:0x5b5d71); the name is ours */
-#ifdef REGUILD_TARGET_tl
 #define D2PIC_BLANK 2
-#else
-#define D2PIC_BLANK 0
-#endif
 extern D2SEG d2_TextSegs_tbl[];      /* 0xf8abe0 */
 extern char d2_szNamePointerTex[]; /* 0xf8ef00 */
 extern D2VIEW d2_Views_jzo5[0x30];    /* 0xfb1020 */
@@ -272,8 +249,6 @@ int d2_PutPixel(int x, int y, unsigned short color,
 int d2_PutPixelClipped(int x, int y, unsigned short color,
                        D2SURF *surf); /* 0x479b90, the same, clipped */
 
-char d3if_DrawSprite(struct TSTEXTURE *t, int x, int y, float angle, float sx,
-                     float sy, float alpha); /* 0x448270 */
 char d3_ScreenToUV(float sx, float sy, struct D3OBJECT *obj, void *tex,
                    float *outu, float *outv); /* 0x448e60 */
 void d3io_NoopCallback(void *t);              /* 0x44ee40, (x, y, surf, pic) */
@@ -303,13 +278,7 @@ int d2_ClearRect(int x, int y, int w, int h,
 void d2_DrawRectOutline(int x, int y, int w, int h, unsigned char r,
                         unsigned char g, unsigned char b,
                         D2SURF *surf); /* 0x479bf0, outline of w x h */
-#ifdef REGUILD_TARGET_tl
 int d2_GetSurfaceDesc(D2SURF *surf, struct _D3DSURFACE_DESC *desc); /* tl:0x468470, level 0 of the surface's texture */
-#else
-int d2_GetSurfaceDesc(
-    D2SURF *surf,
-    struct _DDSURFACEDESC2 *desc); /* 0x479120, 0x7c byte surface desc */
-#endif
 
 /* d2.c */
 int d2_FreeOldest(void);                                   /* 0x4687a0 */
@@ -320,7 +289,6 @@ void d2_Exit(void);                                        /* 0x468a90 */
 void d2_RestoreShapes(D2VIEW *buf);                        /* 0x468c70 */
 int d2_AddToWin(int obj, int win);                         /* 0x468cf0 */
 void d2_FlushDirty(void);                                  /* 0x468e30 */
-void d2_AddDirty(int x, int y, int w, int h);              /* 0x468eb0 */
 void d2_AddShape(int x, int y, int w, int h, D2VIEW *buf); /* 0x468fb0 */
 void *d2_GetPic(int idx);                                  /* 0x4690b0 */
 int d2_GetPicEx(int idx, void **pic, int *real);           /* 0x469180 */
@@ -352,11 +320,7 @@ int d2_WinCreateSlider(int x, int y, int pic, char *caption,
                        int win);          /* 0x46bf10 */
 void d2_DrawButton(int id, D2SURF *surf); /* 0x46bf60, draws a button */
 void d2_CenterObj(int obj);               /* 0x46c1d0 */
-#ifdef REGUILD_TARGET_tl
 void d2_SetObjWidth(int obj, int w); /* tl:0x45ca90, the width a dword (D2OBJ.w is one in the TL) */
-#else
-void d2_SetObjWidth(int obj, short w);    /* 0x46c260 */
-#endif
 int d2_OpenRaw(int x, int y, int w, int h, void *src); /* 0x46c290 */
 int d2_WinOpenRaw(int x, int y, int w, int h, void *src,
                   int win);             /* 0x46c390 */
@@ -375,42 +339,18 @@ void d2_MenuNavigate(
    tl:0x464616), d2_CreatePicObj (tl:0x45d550) passes them on to d2_OpenPic (tl:0x45d2e0) by a jump, and
    d2_WinOpenPicStyled (y a dword at tl:0x462d91) sign-extends its 16-bit sums for it (tl:0x462da1); the callers
    push ints (ai_UpdateProdColumns tl:0x57afba: a 32-bit induction variable) */
-#ifdef REGUILD_TARGET_tl
 int d2_OpenPic(int x, int y,
                int pic); /* tl:0x45d2e0, opens a picture object */
-#else
-int d2_OpenPic(short x, short y,
-               int pic); /* 0x46cb20, opens a picture object */
-#endif
-#ifdef REGUILD_TARGET_tl
 int d2_CreatePicObj(int x, int y, int pic); /* tl:0x45d550, d2_OpenPic */
-#else
-int d2_CreatePicObj(
-    short x, short y,
-    int pic); /* 0x46cd80, d2_OpenPic (short x, y: callers add in 16 bits and push unextended) */
-#endif
 void d2_ShowPicture(int pic); /* 0x46cfd0 */
-#ifdef REGUILD_TARGET_tl
 void d2_HidePicture(void); /* tl:0x45d790, the background picture off */
-#endif
-void d2_DrawPic(int x, int y, int pic,
-                D2SURF *surf);         /* 0x46d040, draws a picture */
 void d2_DrawObjCaption(D2OBJ *o);      /* 0x46d220, draws a caption */
-#ifdef REGUILD_TARGET_tl
 void d2_DrawObjects(int); /* tl:0x45d900 (sv_RunFrame passes 0 for its world frames) */
-#else
-void d2_DrawObjects(void);             /* 0x46d3d0, draws all objects */
-#endif
 void d2_DrawAll(void);                 /* 0x46e150 */
-#ifdef REGUILD_TARGET_tl /* tl:0x45e430 / tl:0x45e6d0 read the coordinates as dwords */
+/* tl:0x45e430 / tl:0x45e6d0 read the coordinates as dwords */
 int d2_FindWindowAt(int x, int y); /* tl:0x45e430 */
 int d2_HitTestViews(int x, int y); /* tl:0x45e4e0 */
 int d2_HitTest(int x, int y);      /* tl:0x45e6d0 */
-#else
-int d2_FindWindowAt(short x, short y); /* 0x46e190 */
-int d2_HitTestViews(int x, int y);     /* 0x46e260 */
-int d2_HitTest(short x, short y);      /* 0x46e460 */
-#endif
 void d2_ClearScreen(void);             /* 0x46e990 */
 void d2_DrawTextLine(
     int a, int y, D2SURF *surf, int win, char nojustify, int flags, int x,
@@ -432,63 +372,26 @@ void d2_CreateScrollButtons(int x, int y, int win, int obj,
 int d2_CreateWindow();  /* 0x472390, creates a window, its index; -1 none free, 0 no surface. @original why: d2.c defines it K&R style (short x, y, w; int h; unsigned int flags); every caller, d2.c's own after the definition too, pushes promoted ints (movsx; byte-matched d2_CreateChildWindow) */
 /* clang-format on */
 void d2_ScrollWindowBy(int a, int b, int win); /* 0x472760, scrolls a window */
-#ifdef REGUILD_TARGET_tl
 void d2_ResizeWindow(int w, int h, int win); /* tl:0x4623d0, the size as dwords */
-#else
-void d2_ResizeWindow(short w, short h,
-                     int win); /* 0x472800, resizes a window */
-#endif
 void d2_FinishFades(void);     /* 0x472a60 */
-#ifdef REGUILD_TARGET_tl
 int d2_CreateChildWindow(int x, int y, int w, int h, unsigned int flags,
                          int win); /* 0x472aa0, window in a window */
-#else
-int d2_CreateChildWindow(short x, short y, short w, short h, unsigned int flags,
-                         int win); /* 0x472aa0, window in a window */
-#endif
 void d2_GetFrameSize(D2WIN *win, int *w,
                      int *h); /* 0x472c80, size of the frame pieces */
 int d2_RemoveWindowObjects(
     int win, int all);        /* 0x472d20, removes the objects of a window */
 void d2_RaiseObject(int obj); /* 0x472f50 */
 void d2_RaiseWindow(int win); /* 0x472fd0 */
-#ifdef REGUILD_TARGET_tl
 int d2_WinOpenPic(int x, int y, int pic, int win); /* tl:0x462ca0, picture object on a window */
-#else
-int d2_WinOpenPic(
-    short x, short y, int pic,
-    int win); /* 0x4731d0, picture object on a window (defined with
-                int x, y; callers above it pass shorts) */
-#endif
-#ifdef REGUILD_TARGET_tl
 int d2_WinOpenPicStyled(int x, int y, int pic, int win,
                         int a); /* 0x473350 */
-#else
-int d2_WinOpenPicStyled(short x, short y, int pic, int win,
-                        int a); /* 0x473350 */
-#endif
 void d2_SetObjText(int obj,
                    char *text); /* 0x4734d0, sets the text of a text object */
-#ifdef REGUILD_TARGET_tl
 int d2_CreateWinText(int x, int y, char *text,
                      int win); /* 0x473650, text label on a window */
-#else
-int d2_CreateWinText(short x, short y, char *text,
-                     int win); /* 0x473650, text label on a window */
-#endif
-#ifdef REGUILD_TARGET_tl
 int d2_CreateScreenText(int x, int y,
                         char *text); /* 0x473860, text label on the screen */
-#else
-int d2_CreateScreenText(short x, short y,
-                        char *text); /* 0x473860, text label on the screen */
-#endif
-#ifdef REGUILD_TARGET_tl
 int d2_CreateWinCaption(int x, int y, char *text, int win); /* tl:0x463350 */
-#else
-int d2_CreateWinCaption(short x, short y, char *text,
-                        int win); /* 0x473980, caption object on a window */
-#endif
 void d2_ReplaceInputText(int obj, char *text); /* 0x473b30 */
 int d2_Open(int unk, int w, int h, char *dir,
             char *file); /* 0x473c10, init: allocations, reads the gfx file */
@@ -497,15 +400,8 @@ void d2_RaiseViewWindows(int view); /* 0x4741a0, raises the windows of a view */
 /* 0x4741f0..0x476c00 (round 18) */
 int d2_BlitPartToDD(int sx, int sy, int w, int h, D2SURF *src, int x, int y,
                     struct IDirectDrawSurface4 *dst); /* 0x4794c0 */
-#ifdef REGUILD_TARGET_tl
 int d2_BlitPartFromDD(int sx, int sy, int w, int h, struct IDirect3DTexture8 *src, int x, int y,
                       D2SURF *dst); /* tl:0x468a10, the TL's: a part of a Direct3D texture onto a D2SURF */
-#else
-int d2_BlitPartFromDD(
-    int sx, int sy, int w, int h, struct IDirectDrawSurface4 *src, int x, int y,
-    D2SURF *
-        dst); /* 0x479610, blits a part of a DirectDraw surface onto a D2SURF */
-#endif
 struct VFSDIR;
 struct VFSFILE *vfs_Tfopen(char *name, char *mode,
                            struct VFSDIR *dir); /* 0x430470 */
@@ -520,11 +416,7 @@ extern int
     d2_FullFormPath; /* 0x6ed984, nonzero: the name given to d2_OpenForm is a full path (no d2_FormsDir prefix, no .form suffix); cleared after each load, nothing in the binary sets it */
 extern D2FORM0 d2_Forms0[];                    /* 0x633f18 */
 extern D2FORM2 d2_Forms2[];                    /* 0x68ce98 */
-#ifdef REGUILD_TARGET_tl
 int d2_OpenForm(int x, int y, char *name); /* 0x4741f0, loads a view */
-#else
-int d2_OpenForm(short x, short y, char *name); /* 0x4741f0, loads a view */
-#endif
 int d2_LoadView(int x, int y, char *name);     /* 0x474b30 */
 int d2_SetViewTextures(int view, char *tex1, char *tex2);   /* 0x474ca0 */
 void d2_ClearViewTextures(int view);                        /* 0x474d10 */
@@ -567,7 +459,6 @@ D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
 void d2_DrawFade(D2FADE *f, D2SURF *surf); /* 0x4768a0 */
 void d2_ClearInput(void);                  /* 0x476b70 */
 
-#ifdef REGUILD_TARGET_tl
 /* the TL's own d2 functions other units call (round 24, the TL's final headers: moved here from main.c's reset
    path and sv.c's panel decoder, notes/vc6-matching.md, "Declaration set, headers, unit order"). LoadPicData's
    parameters unnamed (sv.c named them idx, path): ours, the form the TL's declaration set fits (ai_CharInfoPanel
@@ -575,7 +466,6 @@ void d2_ClearInput(void);                  /* 0x476b70 */
 void d2_LostScreenSurface(void);   /* tl:0x466370 */
 void d2_ResetScreenSurface(void);  /* tl:0x4663a0 */
 void *d2_LoadPicData(int, char *); /* tl:0x4597d0, a picture file's data (idx, path) */
-#endif
 /* declared in other units' headers before (moved to the owner) */
 extern char *txt_Ptrs[0x4800];        /* 0x143a1c0 */
 extern unsigned char d2_HoverBlocked; /* 0x6ed9c8 */

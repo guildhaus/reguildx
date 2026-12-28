@@ -938,7 +938,6 @@ int ai_RegisterBuildingActions(int a) {
 #undef AM_WRITE
 #undef AM_READ
 
-#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
    (notes/vc6-data.md, "How LINK 6.00.8447 /OPT:ICF picks the survivor"). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
@@ -969,7 +968,6 @@ void icf_am_1(int *p, int a) {
   gm_GoodBld[12] = a;
   gm_GoodBld[13] = a;
 }
-#endif
 /* unlinked: the "Use Seance" decide callback returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040,
    which is where the original's reference in ai_RegisterGraveActions points */
 int ai_SeanceDecide(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) { return 0; }

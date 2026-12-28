@@ -42,7 +42,6 @@
 #include "d3_sm.h"
 #include "d3_tools.h"
 #include "d3s.h"
-#include "dd_vesa_types.h"
 #include "err.h"
 #include "f3gm.h"
 #include "mem.h"
@@ -55,9 +54,6 @@ void dd_Clear(D3RECT *rect, unsigned char r, unsigned char g, unsigned char b); 
 void d3fl_FreeMap(
     D3FLMAP *
         map); /* 0x43ff90, d3_fl.c; declared here because a d3_fl.h prototype perturbs d3_tools.c's d3t_UpdateSunRays */
-int d3fl_Prerender(
-    D3FLMAP *
-        map); /* 0x446180, d3_fl.c; declared here for the same reason (a d3_fl.h prototype perturbs d3_tools.c) */
 
 /* unit split: the declarations of d3_interface before the moved functions */
 void err_Message(char *msg); /* 0x4222b0 */
@@ -91,21 +87,13 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
     case 1:
     case 4:
       bio_wr_c(f, obj->bits.b7);
-#ifndef REGUILD_TARGET_tl
-      bio_wr_c(f, obj->bits.b5);
-#else
       bio_wr_c(f, 1); /* the TL has no b5 (normals) bit: d3_WriteObject tl:0x43e059 writes 1 */
-#endif
       bio_wr_c(f, obj->flagBits.shadowCaster);
       bio_wr_c(f, obj->stateBits.transient);
       bio_wr_c(f, obj->stateBits.blocked);
       bio_wr_c(f, obj->stateBits.s5);
       bio_wr_c(f, obj->stateBits.s6);
-#ifndef REGUILD_TARGET_tl
-      bio_wr_i(f, obj->meshMode);
-#else
       bio_wr_i(f, 0); /* ours: the TL's D3OBJECT has no meshMode (include/d3.h); d3_WriteObject is not matched */
-#endif
       if (obj->material) {
         bio_wr_i(f, obj->material->nsurf);
         if (obj->material->nsurf > 0) {
@@ -142,11 +130,7 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
     case 6:
     case 7:
     case 8:
-#ifndef REGUILD_TARGET_tl
-      bio_wr_c(f, obj->bits.b5);
-#else
       bio_wr_c(f, 1); /* no b5 in the TL (above) */
-#endif
       bio_wr_c(f, obj->flagBits.keepDir);
       bio_wr_i(f, obj->rangeBits);
       bio_wr_i(f, obj->powerBits);
@@ -189,23 +173,18 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
 
 void d3_WriteMap(VFSFILE *f, D3FLMAP *map) {
   int i;
-#ifdef REGUILD_TARGET_tl
   void *lofs;
-#endif
 
   bio_wr_s(f, map->name);
   if (map->name[0]) {
     bio_wr_i(f, map->size);
     bio_wr_array(f, map->size, map->size, map->height);
-#ifdef REGUILD_TARGET_tl /* tl:0x43e47f: the TL's map holds texture coordinates there (d3fl:TexUVs); the file keeps
-                        its light offsets block, written from a fresh buffer of the same size ("!d3:LOfs", tl:0x625628,
-                        the string after this unit's wr_object text) that nothing fills */
+    /* tl:0x43e47f: the TL's map holds texture coordinates there (d3fl:TexUVs); the file keeps its light offsets
+       block, written from a fresh buffer of the same size ("!d3:LOfs", tl:0x625628, the string after this unit's
+       wr_object text) that nothing fills */
     lofs = mem_Alloc(map->size * map->size * 4, "!d3:LOfs");
     bio_wr_array(f, map->size << 2, map->size, lofs);
     mem_Free(lofs);
-#else
-    bio_wr_array(f, map->size << 2, map->size, map->lightofs);
-#endif
     bio_wr_c(f, map->water != 0);
     if (map->water) {
       bio_wr_i(f, map->nregions);
@@ -215,11 +194,7 @@ void d3_WriteMap(VFSFILE *f, D3FLMAP *map) {
         if (map->regions[i].tex) {
           bio_wr_s(f, map->regions[i].tex->name);
           bio_wr_c(f, 0);
-#ifdef REGUILD_TARGET_tl
           bio_wr_c(f, map->regions[i].tex->speed); /* tl:0x43e529, the slot's animation speed (0x5e) */
-#else
-          bio_wr_c(f, ((unsigned char *)map->regions[i].tex)[0x72] & 0xf);
-#endif
           bio_wr_c(f, map->regions[i].tex->bits & 1);
         } else {
           bio_wr_s(f, "");
@@ -271,11 +246,7 @@ void d3_SaveScene(char *name, VFSFILE *f) {
   if (f || (out = vfs_Tfopen(name, "wb", vfs_Root))) {
     bio_wr_i(out, 0x3a6c00bb);
     bio_wr_s(out, d3if_MegaCam->name);
-#ifdef REGUILD_TARGET_tl
     bio_wr_f(out, 0.0f); /* tl:0x43e736: the TL has no grey level (no software lighting); the field stays, 0 */
-#else
-    bio_wr_f(out, d3if_Gray);
-#endif
     bio_wr_v3(out, &d3_AmbientColor);
     bio_wr_v3(out, &d3_SunColor);
     bio_wr_i(out, d3_DefaultScene->mapSize);

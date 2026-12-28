@@ -297,11 +297,7 @@ int he_FreeOldestSlot(void) {
    nor freed by he_FreeOldestSlot): the slot's picture object (pic, at 32 * the slot index) and its event window, the view
    form opened at (x, y); the slot is kept in the event's slot field; 0 */
 
-#ifdef REGUILD_TARGET_tl
 int he_OpenEventSlot(AIJOB *job, short x, short y, char *form, int pic) {
-#else
-int he_OpenEventSlot(AIJOB *job, int x, int y, char *form, int pic) {
-#endif
   int i;
 
   if ((job->opts & 8) == 0) {
@@ -3127,13 +3123,6 @@ void he_CharIllness(AIJOB *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int disease,
   txt_Format(buf, TXT_NEV_ARBEITER_KRANK, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
   he_WorkerNews(boss->netId, bld->id, buf, 0x5ed, 0);
 }
-/* 0x541a50, the run handler of the event types 0x29 / 0x2f / 0x25: sets the event's end clock (AIJOB.end) to
-   ai_Time_rec, so it is due at once. The TL defines it in he_person (tl:0x5318e0, before he_RunDenounceMsg; the TL's
-   he_CharIllness tl:0x52fdf0 ends at he_AllocStammtisch tl:0x530070) */
-#ifndef REGUILD_TARGET_tl
-void he_RunDueNow(AIJOB *ev) { ev->end = ai_Time_rec; }
-#endif
-
 /* unit split: the declarations that moved to he_person (copies: drop what he does not use) */
 void ai_ShowTributeDelayedNews(struct AICHAR *param_1);
 void ai_ShowTributeCollectNews(struct AICHAR *param_1);

@@ -122,9 +122,7 @@ extern SVPLATE sv_NameLabelsData[0x20];
 #include "f3gm.h"
 #include "f3snd.h"
 #include "sblib.h"
-#ifdef REGUILD_TARGET_tl
 #include "d8_vesa.h" /* d8_Device (sv_RunFrame's SetViewport), d8_DisplayMode */
-#endif
 #include "d2.h"
 #include "rt.h"
 #include "gfx.h"
@@ -531,9 +529,7 @@ void sv_SelectPanelObject(AIBLD *o, int b, char *c) {
 /* 0x521ba0, draws the mouse pointer for the panel layout d2_PointerLook: the scroll arrows 3 / 6 show it at (-0x28, 0),
    8 at (-0x28, -0x30), the bar layouts 1 / 7 at (0, -0x30) and every other layout at (0, 0) */
 
-#ifdef REGUILD_TARGET_tl
 extern int d2_PointerOffX, d2_PointerOffY;
-#endif
 void sv_DrawPanelPointer(void) {
   int x, y;
 
@@ -550,12 +546,9 @@ void sv_DrawPanelPointer(void) {
     y = -0x30;
   } else if (d2_PointerLook == 7)
     y = -0x30;
-#ifdef REGUILD_TARGET_tl /* tl:0x50fe1b: the TL's d2_DrawObjects draws the pointer at the offset */
+  /* tl:0x50fe1b: d2_DrawObjects draws the pointer at the offset */
   d2_PointerOffX = x;
   d2_PointerOffY = y;
-#else
-  d2_DrawMousePointer(x, y);
-#endif
 }
 
 /* 0x521c10, the progress callback of the scene load (a Ghidra miss inside the span of 0x521ba0): kind is the load
@@ -563,7 +556,6 @@ void sv_DrawPanelPointer(void) {
    just below the screen centre) and blits the back surface onto the screen; kind 0 sets it to cur * 200 / total,
    kind 1 to 200 + cur * 200 / total and at the last step removes it and rebuilds the city panel; every 10th frame
    (sv_LoadFrame) the slider and the panel pointer are drawn and the screen is flipped. */
-#ifdef REGUILD_TARGET_tl
 /* tl:0x50fea0: the panel widgets are switched off and the screen cleared (the device's Clear) while the slider
    shows; at the last step a fade from black, the widgets back on, the city panel; every 10th frame the objects are
    drawn (d2_DrawObjects) and the frame shown */
@@ -605,63 +597,12 @@ void sv_SceneLoadProgress(int kind, int cur, int total) {
 lend:
   sv_LoadFrame = sv_LoadFrame + 1;
 }
-#else
-void sv_SceneLoadProgress(int kind, int cur, int total) {
-  int h;
-
-  if (sv_LoadSlider == -1) {
-    d2_CutsceneActive = 1;
-    sv_LoadFrame = 0;
-    h = d2_OpenSlider((int)(d3_ViewW_afi5 * 0.5f + d3_ViewX_py9 - 205.0f),
-                      d2_ScreenHVar - 0x40, 0x190, 0, 0x190, 0x83, 0x42);
-    sv_LoadSlider = h;
-    d2_SetObjValue(h, 0, 0x190, 0);
-    d2_BlitPart(0, 0, d2_BackSurf->w, d2_BackSurf->h, d2_ScreenSurf, 0, 0,
-                d2_BackSurf);
-    if (sv_LoadSlider == -1)
-      goto lend;
-  }
-  if (kind == 0 || sv_LoadFrame % 10 == 0)
-    d2_BlitPart(0, 0, d2_BackSurf->w, d2_BackSurf->h, d2_BackSurf, 0, 0,
-                d2_ScreenSurf);
-  if (kind == 0) {
-    d2_SetObjValue(sv_LoadSlider, 0, 0x190, cur * 200 / total);
-  } else if (kind == 1) {
-    d2_SetObjValue(sv_LoadSlider, 0, 0x190, cur * 200 / total + 200);
-    if (cur >= total - 1) {
-      d2_RemoveObj(sv_LoadSlider);
-      sv_LoadSlider = -1;
-      d2_CutsceneActive = 0;
-      if (sv_PanelPic != -1) {
-        d2_ClearSurface(d2_ScreenSurf);
-        d2_DrawPic(0, 0, sv_PanelPic, d2_ScreenSurf);
-        d2_LockSurface(d2_ScreenSurf);
-        sv_UpdateCityPanel(1, 0);
-        d2_UnlockSurface(d2_ScreenSurf);
-        d2_BlitPart(0, 0, d2_BackSurf->w, d2_BackSurf->h, d2_ScreenSurf, 0, 0,
-                    d2_BackSurf);
-      }
-      ai_FrameWait = 1;
-    }
-  }
-  if (sv_LoadFrame % 10 == 0 && sv_LoadSlider != -1 &&
-      d2_LockSurface(d2_ScreenSurf) != 0) {
-    d2_DrawSlider(sv_LoadSlider, d2_ScreenSurf);
-    sv_DrawPanelPointer();
-    d2_UnlockSurface(d2_ScreenSurf);
-    dd_Flip();
-  }
-lend:
-  sv_LoadFrame = sv_LoadFrame + 1;
-}
-#endif
 /* 0x521e70, builds the main screen layout for the scene s: clears the clip and the 0x10 groundplan buttons, creates
    the player bar window sv_BarWindow (0x288 x 0x30) and its toggle button sv_BarToggle (a picture object the bar
    collapses with), redraws the background bitmap over the view rectangle sv_ViewRect* into d2_BackSurf, grabs that
    rectangle as sv_ViewShape (so the city panel can restore it), points the dirty rectangle at the view and creates
    the groundplan surface sv_GroundplanView (d2_MakeSurface, 0x68 x 0x6e). */
 
-#ifdef REGUILD_TARGET_tl
 /* d2_LoadPicData / d2_DecodeShape32 / d2_QueueQuad are d2.h's / shp.h's */
 extern struct D2SHP *sv_CornerShape, *sv_BarShape;
 extern int sv_BarX[3];
@@ -713,53 +654,6 @@ void sv_BuildScreenLayout(int s) {
   d2_Objs_ptr[sv_BarToggle].interactive = 1;
   d2_EnableObject(sv_BarToggle, 0);
 }
-#else
-void sv_BuildScreenLayout(int s) {
-  void *t;
-  int i;
-  D2SURF desc;
-  int *q;
-
-  d2_SetClipRect(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar);
-  sv_AdvanceHit = d2_AddHitRect(d2_ScreenWidth - 0x50, 0x11, 0x30, 0x30, 0);
-  sv_BarWindow = d2_CreateWindow(4, 10, 0x288, 0x30, 0);
-  d2_PlaceWindowScaled(sv_BarWindow, 1);
-  if (sv_ViewShape != 0) {
-    mem_Free(sv_ViewShape);
-    sv_ViewShape = 0;
-  }
-  t = d2_GetPic(s);
-  if (d2_LockSurface(d2_BackSurf) != 0) {
-    d2_ClearSurface(d2_BackSurf);
-    d2_DrawShape(0, 0, d2_BackSurf, t, 0);
-    d2_TransparentCol.r = 0;
-    d2_TransparentCol.g = 0;
-    d2_TransparentCol.b = 0;
-    sv_ViewShape =
-        d2_GrabShape(sv_ViewRectLeft, sv_ViewRectTop,
-                     (sv_ViewRectRight - sv_ViewRectLeft) + 1,
-                     sv_ViewRectBottom - sv_ViewRectTop, d2_BackSurf, 0, 1);
-    d2_ClearSurface(d2_BackSurf);
-    d2_UnlockSurface(d2_BackSurf);
-  }
-  q = sv_GroundplanButtonsData;
-  for (i = 0xf; i != 0; i--)
-    *q++ = -1;
-  d2_rRectDirty.right = sv_ViewRectRight;
-  d2_rRectDirty.left = sv_ViewRectLeft;
-  d2_rRectDirty.top = sv_ViewRectTop;
-  memset(&desc, 0, sizeof(desc));
-  sv_PanelPic = s;
-  d2_rRectDirty.bottom = sv_ViewRectBottom;
-  desc.w = 0x68;
-  desc.h = 0x6e;
-  sv_GroundplanView = d2_MakeSurface(&desc, 3);
-  d2_ClearSurface(sv_GroundplanView);
-  sv_BarToggle = d2_CreatePicObj(0x286, 0x23c, 0x544);
-  d2_Objs_ptr[sv_BarToggle].interactive = 1;
-  d2_EnableObject(sv_BarToggle, 0);
-}
-#endif
 /* 0x522040, the image number of the panel for the player's group (0x6f3668, or when 0: the kind number 0x504ad0 of the first player character): 0x534 (1, 2, 10), 0x538 (3, 4), 0x53c (0xb, 0xc, 6), 0x540 (5, 7, 8, 9); 0x534 else */
 
 int sv_PanelImage(void) {
@@ -916,7 +810,7 @@ void sv_DestroyScreen(void) {
     d2_FreeSurface(sv_GroundplanView);
     sv_GroundplanView = 0;
   }
-#ifdef REGUILD_TARGET_tl /* tl:0x510689: the three shapes of sv_BuildScreenLayout */
+  /* tl:0x510689: the three shapes of sv_BuildScreenLayout */
   if (sv_ViewShape != 0) {
     d2_FreeShape(sv_ViewShape, 0);
     sv_ViewShape = 0;
@@ -929,12 +823,6 @@ void sv_DestroyScreen(void) {
     d2_FreeShape(sv_BarShape, 0);
     sv_BarShape = 0;
   }
-#else
-  if (sv_ViewShape != 0) {
-    mem_Free(sv_ViewShape);
-    sv_ViewShape = 0;
-  }
-#endif
   if (sv_BarToggle != -1) {
     d2_RemoveObj(sv_BarToggle);
     sv_BarToggle = -1;
@@ -993,12 +881,11 @@ void sv_LoadGroundplan(void) {
     d2_FreeSurface(sv_GroundplanSurf);
     sv_GroundplanSurf = 0;
   }
-#ifdef REGUILD_TARGET_tl /* tl:0x51079e, the TL loads the view from the picture's file (below) */
+  /* tl:0x51079e, the TL loads the view from the picture's file (below) */
   if (sv_GroundplanView != 0) {
     d2_FreeSurface(sv_GroundplanView);
     sv_GroundplanView = 0;
   }
-#endif
   bt = &ai_BTypesPtr[b->type];
   sprintf(name, "%sbmp\\groundplans\\riss_%s.bmp", d2_szGfxDir, bt->name);
   sv_GroundplanSurf = d2_LoadBmpSurface(name);
@@ -1050,17 +937,8 @@ void sv_LoadGroundplan(void) {
   }
 loaded:
   d2_LockSurface(sv_GroundplanSurf);
-#ifdef REGUILD_TARGET_tl /* tl:0x5109a9, the view is the picture loaded again, no pixel copy */
+  /* tl:0x5109a9, the view is the picture loaded again, no pixel copy */
   sv_GroundplanView = d2_LoadBmpSurface(name);
-#else
-  d2_LockSurface(sv_GroundplanView);
-  for (y = 0; y < sv_GroundplanSurf->h; y++)
-    for (x = 0; x < sv_GroundplanSurf->w; x++) {
-      d2_GetPixelColour(x, y, sv_GroundplanSurf, rgb);
-      d2_PutPixelRGB(x, y, rgb[0], rgb[1], rgb[2], sv_GroundplanView);
-    }
-  d2_UnlockSurface(sv_GroundplanView);
-#endif
   if (sv_GroundplanSurf != 0) {
     d2_FreeSurface(sv_GroundplanSurf);
     sv_GroundplanSurf = 0;
@@ -1113,10 +991,6 @@ loaded:
       }
     }
   }
-#ifndef REGUILD_TARGET_tl /* tl:0x510bdf, the TL unlocks only the cell map */
-  if (sv_GroundplanView != 0)
-    d2_UnlockSurface(sv_GroundplanView);
-#endif
   if (sv_GroundplanSurf != 0)
     d2_UnlockSurface(sv_GroundplanSurf);
 }
@@ -1138,9 +1012,7 @@ void sv_UpdateGroundplan(unsigned flags) {
   unsigned char rgb[4];
   char name[0x80];
   char path[0x80];
-#ifdef REGUILD_TARGET_tl
   RECT r;
-#endif
 
   if (d3_CurrentScene != sv_GroundplanScene ||
       sv_PanelShown != sv_GroundplanRoom ||
@@ -1168,7 +1040,6 @@ void sv_UpdateGroundplan(unsigned flags) {
     d2_DrawShape(d2_ScreenWidth - 0x6e, 0x5b, d2_ScreenSurf, shape,
                  d2_PicShift + 1);
   } else {
-#ifdef REGUILD_TARGET_tl
     /* the TL draws the groundplan's texture as a quad (tl:0x510d5f d2_QueueQuad) */
     if (sv_GroundplanView != 0) {
       r.left = 0;
@@ -1177,12 +1048,6 @@ void sv_UpdateGroundplan(unsigned flags) {
       r.bottom = sv_GroundplanView->texH;
       d2_QueueQuad(d2_ScreenWidth - 0x6e, 0x5b, 0x68, 0x6e, sv_GroundplanView->tex, &r);
     }
-#else
-    if (sv_GroundplanView != 0)
-      d2_BlitPartMode(0, 0, sv_GroundplanView->w, sv_GroundplanView->h,
-                      sv_GroundplanView, d2_ScreenWidth - 0x6e, 0x5b, d2_ScreenSurf,
-                      1);
-#endif
     if (flags & 0x2000) {
       x = dm_L.x - d2_ScreenWidth + 0x72;
       y = dm_L.y - 0x59;
@@ -1235,13 +1100,9 @@ void sv_UpdateGroundplan(unsigned flags) {
           }
           b = ai_FallbackBuilding;
           if (b != 0) {
-#ifdef REGUILD_TARGET_tl /* obj first (tl:0x510fd3 xor esi,esi before the type's lookup) */
+            /* obj first (tl:0x510fd3 xor esi,esi before the type's lookup) */
             obj = 0;
             bt = &ai_BTypesPtr[b->type];
-#else
-            bt = &ai_BTypesPtr[b->type];
-            obj = 0;
-#endif
             cnt = 0;
             for (slot = 0; slot < 0x40; slot++) {
               if (bt->objs[slot] == 0xffff)
@@ -1323,7 +1184,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
      d2_ShpBlit(0, 0, 0), so the shape was whatever the stack held (a click on "Weiter" then crashed in
      d2_ShpBlit with esi = 1); the original pushes sv_ViewRectLeft, sv_ViewRectTop, d2_ScreenSurf,
      sv_ViewShape. */
-#ifdef REGUILD_TARGET_tl /* tl:0x511199: the panel's three shapes (sv_BuildScreenLayout) at the screen's edges */
+  /* tl:0x511199: the panel's three shapes (sv_BuildScreenLayout) at the screen's edges */
   d2_SetClipRect(0, 0, d2_ScreenWidth, d2_ScreenHVar);
   if (sv_ViewShape != 0)
     d2_ShpBlit(d8_DisplayMode.Width - 0x80, 0, d2_ScreenSurf, sv_ViewShape);
@@ -1331,10 +1192,6 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
     d2_ShpBlit(d8_DisplayMode.Width - 0x100, d8_DisplayMode.Height - 0x80, d2_ScreenSurf, sv_CornerShape);
   if (sv_BarShape != 0)
     d2_ShpBlit(sv_BarX[ai_GfxResolution], 0, d2_ScreenSurf, sv_BarShape);
-#else
-  if (sv_ViewShape != 0)
-    d2_ShpBlit(sv_ViewRectLeft, sv_ViewRectTop, d2_ScreenSurf, sv_ViewShape);
-#endif
   if (a & 1) {
     if (sv_ButtonFamilyTree != -1) {
       d2_RemoveObj(sv_ButtonFamilyTree);
@@ -1463,23 +1320,14 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
     h = (int)((ai_Time_rec.min % 0x3c) * 0.8);
     shape = d2_GetPic(0x581);
     d2_DrawShape(d2_ScreenWidth - 0x50, 0x11, d2_ScreenSurf, shape, h);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-    d2_AddDirty(d2_ScreenWidth - 0x50, 0x11, d2_ShpW, d2_ShpH);
-#endif
     h = (int)((float)((ai_Time_rec.hour * 0x3c + ai_Time_rec.min) * 4.0) / 60.0) % 0x30;
     shape = d2_GetPic(0x582);
     d2_DrawShape(d2_ScreenWidth - 0x50, 0x11, d2_ScreenSurf, shape, h);
-#ifndef REGUILD_TARGET_tl
-    d2_AddDirty(d2_ScreenWidth - 0x50, 0x11, d2_ShpW, d2_ShpH);
-#endif
     if (d2_HitUnderPointer == sv_AdvanceHit) {
       sprintf(buf, "%02i:%02i", ai_Time_rec.hour, ai_Time_rec.min);
       d2_SetFont(0x54);
       d2_DrawTextBox(d2_ScreenWidth - 0x50, 2, 0x2e, 0x14, d2_ScreenSurf, buf,
                      0x28);
-#ifndef REGUILD_TARGET_tl
-      d2_AddDirty(d2_ScreenWidth - 0x50, 2, d2_TextDrawnW, d2_TextDrawnH);
-#endif
       d2_SetFont(0x55);
     }
     if (ai_FallbackBuilding == 0 && ai_PlayerBuilding == 0 &&
@@ -1531,9 +1379,6 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
       strcpy(name, ai_PlayerSlotsArr[ai_OwnPlayer].townName);
       d2_DrawTextBox(d2_ScreenWidth - 0x70, 0x5d, 0x68, 0x14, d2_ScreenSurf, name,
                      8);
-#ifndef REGUILD_TARGET_tl
-      d2_AddDirty(d2_ScreenWidth - 0x70, 0x5d, d2_TextDrawnW, d2_TextDrawnH);
-#endif
     } else if (sv_ButtonCityStats != -1) {
       d2_RemoveObj(sv_ButtonCityStats);
       sv_ButtonCityStats = -1;
@@ -1607,7 +1452,6 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
 }
 /* 0x524010, redraws the whole screen: the background view 0x6ed924 is filled (0x46d040), the panel 0x522f10 (1, 0) built into it, the view blitted (0x479480) to 0x6ed92c, a black clip rectangle ("BLACK") over the
    whole screen shown for one message round (0x5309a0 (0, 0x1c6)), the strip 0x623840 shown (0x4756b0) and the background copied back */
-#ifdef REGUILD_TARGET_tl
 void sv_SetScreenCenter(unsigned fl);
 /* tl:0x5121e0, the TL's form: the screen is cleared and the city panel drawn, one frame is pumped through
    sv_SetScreenCenter(0x140) and the bar window placed; no panel picture, back surface copy or fade. */
@@ -1617,26 +1461,6 @@ void sv_RedrawScreen(void) {
   sv_SetScreenCenter(0x140);
   d2_PlaceWindow(sv_BarWindow, 1);
 }
-#else
-void sv_RedrawScreen(void) {
-  D2FADE *r;
-
-  d2_ClearSurface(d2_ScreenSurf);
-  d2_DrawPic(0, 0, sv_PanelPic, d2_ScreenSurf);
-  if (d2_LockSurface(d2_ScreenSurf) != 0) {
-    sv_UpdateCityPanel(1, 0);
-    d2_UnlockSurface(d2_ScreenSurf);
-  }
-  d2_BlitPart(0, 0, d2_BackSurf->w, d2_BackSurf->h, d2_ScreenSurf, 0, 0,
-              d2_BackSurf);
-  r = d2_StartFade(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, "BLACK", 0, 1);
-  sv_RunFrame(0, 0x1c6);
-  d2_ReleaseFade(r);
-  d2_PlaceWindow(sv_BarWindow, 1);
-  d2_BlitPart(0, 0, (int)d2_ScreenWidth, (int)d2_ScreenHVar, d2_BackSurf, 0, 0,
-              d2_ScreenSurf);
-}
-#endif
 /* 0x524100, enters the character c (index) into the first free (-1) of the 8 member slots of the group record
    g, unless he is a member already; a member slot holds the character's AICHAR.netId */
 
@@ -2209,9 +2033,6 @@ void sv_UpdateMemberList(AIBLD *g) {
     sv_SelectedChrPtr = 0;
 }
 
-#ifndef REGUILD_TARGET_tl
-extern OPTIONBYTES ai_GfxResolution; /* 0x6f2f94, the player bar variant */
-#endif
 /* ai_MapRefs: view of d3_Scenes_afa5 (tools/data_views.py) */
 const int sv_PhaseMinutes[24] = {
     390, 510, 630,  1050, 1170, 1290, 300, 420, 540, 1140, 1260, 1380, 420,
@@ -2239,11 +2060,7 @@ void sv_OpenPlayerBar(AIBLD *a, char k) {
   if (sv_PlayerBarForm != -1)
     return;
   sv_PlayerBarKind = k;
-#ifdef REGUILD_TARGET_tl
   if (ai_GfxResolution == 0)
-#else
-  if (ai_GfxResolution.byte[0] == 0)
-#endif
     sv_PlayerBarForm = d2_OpenForm(d2_ScreenWidth - 0x68, 0x106, "Misc\\PlayerBar");
   else
     sv_PlayerBarForm =
@@ -5766,9 +5583,6 @@ void sv_DrawBubbles(void) {
     else
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
                      txt_Ptrs[sv_BubblesArray[i].text], 0x28);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-    d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
-#endif
   }
 }
 /* 0x52d010, the d3_ForEachObject2 callback of 0x52d1e0 (scene objects of mask 0x20): for a "gate" part of the shown
@@ -5829,9 +5643,6 @@ found:
     y = box.top;
     x = (box.right - box.left) / 2 - 0x50 + box.left;
     d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf, buf, 0x28);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-    d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
-#endif
   }
 }
 /* 0x52d1e0, draws the text of every name plate (sv_NameLabelsData) above the screen box of its object (one with mesh data
@@ -5852,9 +5663,6 @@ void sv_DrawNamePlates(void) {
       x = (box.right - box.left) / 2 - 0x50 + box.left;
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf, sv_NameLabelsData[i].text,
                      0x28);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-      d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
-#endif
     }
   }
   d3_ForEachObject2(d3_DefaultScene, 0, 0x20, sv_DrawGateName);
@@ -5890,9 +5698,6 @@ void sv_DrawItemNames(void) {
       x = (box.right - box.left) / 2 - 0x50 + box.left;
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
                      txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id], 0x28);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-      d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
-#endif
     }
   }
   if (sv_PanelShown != 0)
@@ -5907,9 +5712,6 @@ void sv_DrawItemNames(void) {
       x = (box.right - box.left) / 2 - 0x50 + box.left;
       d2_DrawTextBox(x, y, 0xa0, 0x60, d2_ScreenSurf,
                      txt_Ptrs[TXT_OBJ_KEIN_OBJEKT_NAME + 2 * q->id], 0x28);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-      d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
-#endif
     }
   }
 }
@@ -6261,9 +6063,6 @@ void sv_DrawHint(void) {
     d2_SetFont(0x54);
     d2_DrawTextBox(d2_iMouseX - 0x36, gfx_MouseY_val + 0x34, 0xa0, 0x60,
                    d2_ScreenSurf, d2_TitleCopyArr, 0xa8);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-    d2_AddDirty(d2_TextLeft, d2_TextTop, d2_TextDrawnW, d2_TextDrawnH);
-#endif
   }
 }
 /* 0x52e0c0, draws the status line sv_StatusTextArr (font 0x53, 600 wide, centred, at y 505 (the 0x8000 frame mask) or
@@ -6282,9 +6081,6 @@ void sv_DrawStatusText(void) {
       y = (int)(d2_ScreenScale * 575.0f);
     }
     d2_DrawTextBox(x, y, 600, 0x18, d2_ScreenSurf, sv_StatusTextArr, 0x28);
-#ifndef REGUILD_TARGET_tl /* the TL keeps no dirty rectangles */
-    d2_AddDirty(x, y, d2_TextDrawnW, d2_TextDrawnH);
-#endif
     if (d3_Time >= sv_StatusTime + 0x15e)
       sv_StatusTextArr[0] = 0;
   }
@@ -6359,7 +6155,7 @@ void sv_SetStatusText(char *s) {
    labels are the n string arguments; every button is as wide as the widest label + 0x20, the ids go to out[]. The
    buttons are spread evenly over the window's width, or, when they do not fit, put side by side 8 apart and centred */
 
-/* tl:0x51c350. Both targets compile this one text. What the TL image shows and the exe's does not (round 70):
+/* tl:0x51c350. What the TL image shows (round 70):
    - the slider's x is computed from the index, `x + i * step - wmax / 2`, with no `x += step` in the for header.
      The code is the same strength-reduced walk either way (`add ebx, ebp` behind `inc esi; add edi, 0x40`), but
      the index form makes x's induction temporary a round later than the labels' (i * step, + x, - wmax / 2 against
@@ -6367,11 +6163,9 @@ void sv_SetStatusText(char *s) {
      the labels pointer (edi) then interferes with wmax's piece of the entry and the width step, that piece has
      ecx alone, row avoids ecx (edx) and n keeps edi (tl:0x51c3d7 `mov eax, ecx`, 0x51c3f3 `mov edx, ebp`). With
      `x += step` in the header the x temporary is made first and wmax dies before the labels pointer is born
-     (rounds 11..69: 29 instructions off, no other form of ~2300 moved it). The exe's wmax lives in ebx, so the
-     exe's code does not tell the two forms apart (both byte);
+     (rounds 11..69: 29 instructions off, no other form of ~2300 moved it);
    - `win = ..` in front of `wmax = 0`: tl:0x51c371 `lea ecx, [..d2_WinsTbl]; mov [win], ecx; xor ecx, ecx; mov
-     [wmax], ecx`, the win lea's ecx before the zero (the other order: 12 instructions off in the TL; the exe is
-     byte with both). */
+     [wmax], ecx`, the win lea's ecx before the zero (the other order: 12 instructions off in the TL). */
 void sv_ButtonRow(int f, int y, int *out, int n, ...) {
   char labels[0x20][0x40];
   D2WIN *win;
@@ -6663,7 +6457,6 @@ void sv_EndBand(void) { sv_BandActive = 0; }
    - the equal-valued `?:` on the object pointer against c keep that pointer (eax) live past the handle load,
      so the handle takes ecx, and give c the references that keep it in esi against sx. */
 
-#ifdef REGUILD_TARGET_tl
 /* <d3dx8math.h>'s D3DXVec3Project on the game's vector and matrix (D3VECTOR / D3MATRIX) and the TL's projection
    (src/d3_d3d.c) */
 D3VECTOR *__stdcall D3DXVec3Project(D3VECTOR *out, const D3VECTOR *v, const void *viewport, const D3MATRIX *proj,
@@ -6732,61 +6525,9 @@ void sv_UpdateBand(void) {
     }
   }
 }
-#else
-void sv_UpdateBand(void) {
-  int left, right, top, bottom, i, n, iz, sx, sy;
-  unsigned bits;
-  D3VECTOR4 p;
-  AICHAR *c;
-  D3VERTEX *v;
-
-  if (sv_BandActive == 0)
-    return;
-  sv_StripEntries.x1 = min(max(d3engine_ViewportInfo.left, dm_L.x), d3engine_ViewportInfo.right - 1);
-  sv_StripEntries.y1 = min(max(d3engine_ViewportInfo.top, dm_L.y), d3engine_ViewportInfo.bottom - 1);
-  left = min(sv_StripEntries.x0, sv_StripEntries.x1);
-  top = min(sv_StripEntries.y0, sv_StripEntries.y1);
-  right = max(sv_StripEntries.x0, sv_StripEntries.x1);
-  bottom = max(sv_StripEntries.y0, sv_StripEntries.y1);
-  for (i = 0; i < 0x20; i++) {
-    c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->health == 0)
-      continue;
-    bits = gm_PermissionBits(ai_PlayerId, 0, 0, c);
-    c->selected = 0;
-    if ((bits & 0x800) == 0 || c->scene == 0 ||
-        c->scene->scene != d3_DefaultScene || (n = (int)c->scene->obj->info) == 0)
-      continue;
-    p.x = (int)c->scene->obj > (int)c ? 0.0f : 0.0f; /* @original: see above */
-    p.y = (int)c->scene->obj > (int)c ? 0.0f : 0.0f;
-    p.z = 0.0f;
-    v = (D3VERTEX *)n; /* n: the D3SURF handle, then the count (@original) */
-    n = 8;
-    v = ((D3SURF *)v)->keys;
-    do {
-      if (n > (int)v) /* @original: equal arms */
-        p.x += v->x;
-      else
-        p.x += v->x;
-      p.y += v->y;
-      p.z += v->z;
-      v++;
-    } while (--n);
-    p.x *= 0.125;
-    p.y *= 0.125;
-    p.z *= 0.125;
-    iz = (int)(1.0 / p.z);
-    sx = (int)(d3_ScaleXVal * iz * p.x + d3_XCenter);
-    sy = (int)(d3e_ScaleY * iz * p.y + d3_flCentreY);
-    if (sx >= left && sx <= right && sy >= top && sy <= bottom)
-      c->selected = 1;
-  }
-}
-#endif
 /* 0x52f0d0, sv_UpdateBand for the 0x8000 mode of sv_RunFrame: the same band and projection, but a character is
    selectable when ai_LedSelectBits gives 0x800 (led by the player's character) instead of gm_PermissionBits. */
 
-#ifdef REGUILD_TARGET_tl
 /* tl:0x51d190: sv_UpdateBand with ai_LedSelectBits */
 void sv_UpdateBandLed(void) {
   int left, right, top, bottom;
@@ -6845,73 +6586,18 @@ void sv_UpdateBandLed(void) {
     }
   }
 }
-#else
-void sv_UpdateBandLed(void) {
-  int left, right, top, bottom, i, n, iz, sx, sy;
-  unsigned bits;
-  D3VECTOR4 p;
-  AICHAR *c;
-  D3VERTEX *v;
-
-  if (sv_BandActive == 0)
-    return;
-  sv_StripEntries.x1 = min(max(d3engine_ViewportInfo.left, dm_L.x), d3engine_ViewportInfo.right - 1);
-  sv_StripEntries.y1 = min(max(d3engine_ViewportInfo.top, dm_L.y), d3engine_ViewportInfo.bottom - 1);
-  left = min(sv_StripEntries.x0, sv_StripEntries.x1);
-  top = min(sv_StripEntries.y0, sv_StripEntries.y1);
-  right = max(sv_StripEntries.x0, sv_StripEntries.x1);
-  bottom = max(sv_StripEntries.y0, sv_StripEntries.y1);
-  for (i = 0; i < 0x20; i++) {
-    c = ai_SceneCharsEntries[i];
-    if (c == 0 || c->health == 0)
-      continue;
-    bits = ai_LedSelectBits(ai_PlayerId, c);
-    c->selected = 0;
-    if ((bits & 0x800) == 0 || c->scene == 0 ||
-        c->scene->scene != d3_DefaultScene || (n = (int)c->scene->obj->info) == 0)
-      continue;
-    /* @original: the same three quirks as sv_UpdateBand (see there) */
-    p.x = (int)c->scene->obj > (int)c ? 0.0f : 0.0f;
-    p.y = (int)c->scene->obj > (int)c ? 0.0f : 0.0f;
-    p.z = 0.0f;
-    v = (D3VERTEX *)n; /* n: the D3SURF handle, then the count (@original) */
-    n = 8;
-    v = ((D3SURF *)v)->keys;
-    do {
-      if (n > (int)v) /* @original: equal arms */
-        p.x += v->x;
-      else
-        p.x += v->x;
-      p.y += v->y;
-      p.z += v->z;
-      v++;
-    } while (--n);
-    p.x *= 0.125;
-    p.y *= 0.125;
-    p.z *= 0.125;
-    iz = (int)(1.0 / p.z);
-    sx = (int)(d3_ScaleXVal * iz * p.x + d3_XCenter);
-    sy = (int)(d3e_ScaleY * iz * p.y + d3_flCentreY);
-    if (sx >= left && sx <= right && sy >= top && sy <= bottom)
-      c->selected = 1;
-  }
-}
-#endif
 
 /* 0x52f2c0, draws the rubber band rectangle (four dd_Line in colour -1) between the corners of sv_StripEntries while
    sv_BandActive is set */
 void sv_DrawRubberBand(void) {
   if (sv_BandActive != 0) {
-#ifdef REGUILD_TARGET_tl /* tl:0x51d489: one batch of lines */
+    /* tl:0x51d489: one batch of lines */
     dd_BeginLines();
-#endif
     dd_Line(sv_StripEntries.x0, sv_StripEntries.y0, sv_StripEntries.x1, sv_StripEntries.y0, -1);
     dd_Line(sv_StripEntries.x1, sv_StripEntries.y0, sv_StripEntries.x1, sv_StripEntries.y1 + 1, -1);
     dd_Line(sv_StripEntries.x1, sv_StripEntries.y1, sv_StripEntries.x0, sv_StripEntries.y1, -1);
     dd_Line(sv_StripEntries.x0, sv_StripEntries.y1, sv_StripEntries.x0, sv_StripEntries.y0, -1);
-#ifdef REGUILD_TARGET_tl
     dd_EndLines();
-#endif
   }
 }
 /* 0x52f340, the page keys of the book: the button 0x767 turns forward (sv_BookForward), 0x768 backward (sv_BookBack) */
@@ -6930,7 +6616,6 @@ void sv_BookKeys(SVBOOK *bk) {
    first pair disabled; the w-buffer is switched off while the book is open; plays "Aufklappen_s". Returns the
    record, 0 when the model or a view is missing. */
 
-#ifdef REGUILD_TARGET_tl
 /* tl:0x51d530: the book's surface shows the pages' views: each of its textures named as a page's top / bottom
    texture gets the view's Direct3D texture (viewSurf / texSurf), the one it had kept in the view (pageTex) for the
    close; no relighting; as in the exe, the page views after the third have their objects disabled (`i > 2`: the
@@ -6996,76 +6681,20 @@ SVBOOK *sv_OpenBook(char *model, char *at, signed char n, ...) {
   sb_PlaySample(snd_BookBank, "Aufklappen_s", 1, 0x3f, 0x7f, 0, 0);
   return bk;
 }
-#else
-SVBOOK *sv_OpenBook(char *model, char *at, signed char n, ...) {
-  SVBOOK *bk;
-  int i, count;
-  char top[0x60], bottom[0x60];
-  va_list ap;
-
-  bk = (SVBOOK *)mem_Alloc(sizeof(SVBOOK), "f3_sv:OpenBook:b");
-  if (bk == 0)
-    return 0;
-  bk->obj = d3t_FindObject(model, 1);
-  if (bk->obj == 0) {
-    mem_Free(bk);
-    return 0;
-  }
-  if (at != 0) {
-    d3if_Show(bk->obj, 0);
-    bk->hidden = bk->obj;
-    bk->obj =
-        d3_CreateObject(bk->obj->parent, &bk->obj->pos, &bk->obj->rotation, at);
-  } else {
-    bk->hidden = 0;
-  }
-#ifndef REGUILD_TARGET_tl /* the TL has no normals bit (include/d3.h D3OBJBITS); sv_OpenBook tl:0x51d530 differs here */
-  bk->obj->state &= ~D3OF_NORMALS;
-#endif
-  d3_RelightObject(bk->obj);
-  bk->npages = n;
-  bk->page = 0;
-  bk->btnNext = -1;
-  bk->btnPrev = -1;
-  count = n;
-  va_start(ap, n);
-  for (i = 0; i < count; i++) {
-    bk->views[i] = d2_LoadView(0, 0, va_arg(ap, char *));
-    if (bk->views[i] == 0) {
-      mem_Free(bk);
-      return 0;
-    }
-    sprintf(top, "Buch_Seite%i_oben_ns_nm", i + 1);
-    sprintf(bottom, "Buch_Seite%i_unten_ns_nm", i + 1);
-    d2_FillViewTextures(bk->views[i], top, bottom);
-    d2_RedrawView(bk->views[i]);
-    if (i > 2)
-      d2_EnableViewObjects(bk->views[i], 0);
-  }
-  if (d3d_ZEnabled != 0) {
-    bk->zbuffer = d3d_ZEnabled;
-    d3d_SetWBuffer(0);
-  }
-  sb_PlaySample(snd_BookBank, "Aufklappen_s", 1, 0x3f, 0x7f, 0, 0);
-  return bk;
-}
-#endif
 /* 0x52f530, closes a book: releases the model's textures (and shows the hidden model again, which becomes the book's
    when it had one), clears and closes the npages page views, removes the two buttons, restores the w-buffer state
    (the zbuffer of the opening) and plays the closing sound "Zuklappen_s"; frees the record */
 
 void sv_CloseBook(SVBOOK *bk) {
   int i, *p;
-#ifdef REGUILD_TARGET_tl
   int j;
-#endif
 
   if (bk != 0) {
     d3t_ReleaseObjectTextures(bk->obj);
     if (bk->hidden != 0) {
       d3if_Show(bk->hidden, 1);
-#ifdef REGUILD_TARGET_tl /* tl:0x51d852: before the copy is deleted each texture of its surface that shows a page's view
-                        gets back the one it had (sv_OpenBook, D2VIEW pageTex) */
+      /* tl:0x51d852: before the copy is deleted each texture of its surface that shows a page's view gets back
+         the one it had (sv_OpenBook, D2VIEW pageTex) */
       for (j = 0; j < bk->obj->info->mesh->ntex; j++) {
         for (i = 0; i < bk->npages; i++) {
           if (bk->obj->info->texHandles[j]->d3dtex == d2_Views_jzo5[bk->views[i]].viewSurf->tex)
@@ -7074,7 +6703,6 @@ void sv_CloseBook(SVBOOK *bk) {
             bk->obj->info->texHandles[j]->d3dtex = d2_Views_jzo5[bk->views[i]].pageTex[1];
         }
       }
-#endif
       d3if_Delete(bk->obj);
       bk->obj = bk->hidden;
     }
@@ -7714,10 +7342,8 @@ int sv_SimTick(void) {
    mask of the parts to run (param_2: 1 input, 4 resize, 0x10 objects, 0x20 speech, 0x40 world, 0x100 left click, 0x1000 names, 0x2000 main buttons, 0x4000 weather, 0x10000 paused, 0x100000 modal, ..); returns 1
    while the caller's screen is the top screen, 0 when it must end. The Esc key (mask 0x2000) opens the options menu with the music / sfx volumes lowered to a third
    and restores them after it. */
-#ifdef REGUILD_TARGET_tl
 extern void (*sv_FrameCb)();
 extern int d2_HintAllowed; /* tl:0x628090, gfx.c */
-#endif
 int sv_RunFrame(void (*cb)(), unsigned mask) {
   int r, i, inSync, more;
   unsigned frame;
@@ -7725,9 +7351,7 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   G28REC *party;
   float master;
   unsigned u5;
-#ifdef REGUILD_TARGET_tl
   unsigned names;
-#endif
   char name[0x104], tmp[0x104];
 
   sv_FrameMask = mask;
@@ -7756,7 +7380,7 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
       }
     }
   }
-#ifdef REGUILD_TARGET_tl /* tl:0x51ee30: an inactive window still runs the frame, without drawing */
+  /* tl:0x51ee30: an inactive window still runs the frame, without drawing */
   if ((mask & 4) != 0)
     d2_MouseUpdate();
   /* the port's: a network game draws on without the focus (main_ActivateApp does not pause it either), so that a
@@ -7768,14 +7392,6 @@ int sv_RunFrame(void (*cb)(), unsigned mask) {
   if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
     sv_HandleRightClick(mask);
   sv_FrameCb = cb;
-#else
-  if (main_Inactive != 0)
-    return 1;
-  if ((mask & 4) != 0 && (d2_MouseUpdate(), main_Inactive != 0))
-    ai_FrameWait = 1;
-  if (sv_PopRequest == 0 && (mask & 0x100) != 0 && (mask & 0x100000) == 0)
-    sv_HandleRightClick(mask);
-#endif
   if (cb != 0) {
     if (sv_Frames[sv_FrameDepth].cb == cb) {
       r = 1;
@@ -7932,7 +7548,6 @@ l64:
 l2:
   if ((mask & 0x400) != 0)
     ai_HandleItemDrag();
-#ifdef REGUILD_TARGET_tl
   /* tl:0x51f257: the frame is drawn as one Direct3D scene: the objects, the texts and the pointer go into the
      quad queue, which is flushed before the viewport is set back and the frame ended */
   netrec_Prof(NR_PROF_LOGIC);
@@ -7986,50 +7601,6 @@ l2:
   netrec_Prof(NR_PROF_PRESENT);
   if (netrec_DrawLog != 0 && ai_FrameWait == 0 && (mask & 0xc0) == 0xc0 && sv_WorldOn != 0 && d3_CurrentScene == 0)
     netrec_DrawFrame();
-#else
-  if (ai_FrameWait == 0 && (mask & 0x80) != 0 &&
-      d2_LockSurface(d2_ScreenSurf) != 0) {
-    if (sv_PanelPic != -1 && (mask & 0x100) != 0 && sv_CityPanelOn != 0)
-      sv_UpdateCityPanel(2, mask);
-    if (main_ObjectsOn != 0)
-      d2_DrawObjects();
-    d2_UnlockSurface(d2_ScreenSurf);
-    d2_DrawFades();
-  } else if (sv_QuickJump.panelFlag != 0)
-    d2_FinishFades();
-  di_PollMouse();
-  if (di_Absolute != 0) {
-    d2_iMouseX = dm_P_rec.x;
-    gfx_MouseY_val = dm_P_rec.y;
-  }
-  sv_SetScreenCenter(mask);
-  if (ai_FrameWait == 0 && (mask & 0x80) != 0) {
-    if (d2_LockSurface(d2_ScreenSurf) != 0) {
-      if (cm_FightStart != 0)
-        cm_DrawFightTime();
-      if ((mask & 0x1000) != 0 && sv_FrameDepth == sv_FrameBase &&
-          he_ActiveSlot == 0) {
-        sv_DrawBubbles();
-        if (kb_Down[DIK_LCONTROL] != 0)
-          sv_DrawNamePlates();
-        else if (kb_Down[DIK_LMENU] != 0)
-          sv_DrawItemNames();
-      }
-      if ((mask & 0x80000) != 0)
-        cm_DrawScrollArrows();
-      else if (sv_PanelShown != 0 || ai_FallbackBuilding != 0)
-        sv_DrawBorderArrows();
-      if ((mask & 0x1000) != 0 && dm_L.rhold == 0 && sv_CameraScrolled == 0 &&
-          d3t_CamMove == 0 && sv_BandActive == 0 && d2_CutsceneActive == 0 &&
-          he_ActiveSlot == 0)
-        sv_DrawHint();
-      sv_DrawStatusText();
-      sv_DrawPanelPointer();
-      d2_UnlockSurface(d2_ScreenSurf);
-    }
-    dd_Flip();
-  }
-#endif
   if (dii_Last == DIK_ESCAPE && (mask & 0x2000) != 0) {
     master = (float)ai_SoundOptions.masterVolume * (1.0f / 127.0f);
     msx_SetVolume(
@@ -8090,17 +7661,11 @@ l2:
         ai_InventoryPanel();
       else if (d2_PointerObj == sv_ButtonPlayerStats)
         ai_PlayerStatsPanel();
-#ifdef REGUILD_TARGET_tl /* tl:0x51f6b7 */
+      /* tl:0x51f6b7 */
       else if (d2_PointerObj == sv_ButtonMessages)
         ai_MessageFilterScreen();
       else if (d2_PointerObj == sv_ButtonCityStats)
         ai_CityStatsPanel();
-#else
-      else if (d2_PointerObj == sv_ButtonCityStats)
-        ai_CityStatsPanel();
-      else if (d2_PointerObj == sv_ButtonMessages)
-        ai_MessageFilterScreen();
-#endif
       else if (d2_PointerObj == sv_ButtonFamilyTree)
         ai_FamilyTreeWindow(ai_Chars[ai_PlayerId].netId, 0x11, 0, 0x657c7);
     }
@@ -8354,10 +7919,8 @@ int sv_UnreadBss3 =
     0; /* 0x6f22b8, no surviving instruction or pointer refers to it: data of functions /OPT:REF removed; size from the neighbours' addresses */
 int ai_FrameWait = 0;           /* 0x6f22bc */
 struct D2SHP *sv_ViewShape = 0; /* 0x6f22c0 (tl:0x71d790, the panel's right strip) */
-#ifdef REGUILD_TARGET_tl
 struct D2SHP *sv_CornerShape = 0; /* tl:0x71d794, the panel's bottom right corner (sv_BuildScreenLayout) */
 struct D2SHP *sv_BarShape = 0;    /* tl:0x71d798, the player bar's background */
-#endif
 struct D2SURF *sv_GroundplanSurf =
     0; /* 0x6f22c4, the groundplan bitmap while sv_LoadGroundplan reads it */
 struct D2SURF *sv_GroundplanView =

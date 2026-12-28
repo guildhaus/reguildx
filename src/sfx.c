@@ -440,7 +440,6 @@ int sfx_StreamDriver(HSTREAM s) {
   return -1;
 }
 
-#ifdef REGUILD_TARGET_tl /* the TL's version of this unit */
 extern int gm_GoodBld[732]; /* f3gm's */
 /* removed by /OPT:REF, not in the image: one of round 92's minimal functions for the /OPT:ICF survivors
    (notes/tl-layout-deferred.md). LINK sorts every loaded code COMDAT, the removed ones included, by (raw size,
@@ -451,7 +450,6 @@ extern int gm_GoodBld[732]; /* f3gm's */
 void icf_sfx_1(int *p, int a) {
   gm_GoodBld[0] = a;
 }
-#endif
 int sfx_NumDrivers(void) {
   int i;
   int n = 0;

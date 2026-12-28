@@ -22,7 +22,6 @@ typedef struct
   struct TSTEXTURE *sprite; /* 0x60 */
 } D2FADE;
 
-#ifdef REGUILD_TARGET_tl
 struct IDirect3DTexture8; /* <d3d8.h> */
 struct IDirect3DSurface8;
 typedef struct D2SURF { /* tl: 0x5c bytes (d2_MakeSurface tl:0x468e70 allocates 0x5c and copies 0x17 dwords), a
@@ -55,65 +54,21 @@ typedef struct D2SURF { /* tl: 0x5c bytes (d2_MakeSurface tl:0x468e70 allocates 
   int texW;    /* 0x54, the texture's size (a power of two where the card needs one) */
   int texH;    /* 0x58 */
 } D2SURF;
-#else
-typedef struct
-    D2SURF { /* 0x40 bytes, a GFX.C surface (made by d2_MakeSurface): system memory pixels or a
-                DirectDraw surface; the widgets are drawn on one */
-  int makeFlags; /* 0x00, the flags this surface was made with (d2_MakeSurface's, handed on
-                    by d2_CopySurface so a copy is the same kind of surface) */
-  int w;             /* 0x04 */
-  int h;             /* 0x08 */
-  int rowbytes;      /* 0x0c, pitch in bytes */
-  int pitch;         /* 0x10, in pixels */
-  unsigned char bpp; /* 0x14, bits per pixel */
-  char pad15[3];
-  int unk18;
-  union {
-    unsigned short *bits; /* 0x1c, pixels (system memory, or while locked) */
-    unsigned char *
-        bytes; /* the same pixels by byte (8 / 24-bit surfaces, row offsets in rowbytes) */
-  };
-  struct IDirectDrawSurface4 *DDSurface; /* 0x20 */
-  int left;                              /* 0x24, clip rectangle */
-  int top;                               /* 0x28 */
-  int right;                             /* 0x2c */
-  int bottom;                            /* 0x30 */
-  int locked;                            /* 0x34 */
-  int external;   /* 0x38, 1: wraps an existing DirectDraw surface (its bits are
-                     DirectDraw's, nothing allocated or freed here) */
-  int manualBlit; /* 0x3c, 1: blit by hand (hardware blit failed) */
-} D2SURF;
-#endif
 
 typedef struct D2WIN { /* 0x3c4 bytes (tl: 0x3cc, d2_CreateWindow tl:0x461f70 steps by 0x3cc), d2_WinsTbl[0..0x60] */
   int id;              /* 0x00, own index */
-#ifndef REGUILD_TARGET_tl
-  short x, y, w, h;    /* 0x04 */
-#else
   int x, y, w, h; /* tl:0x04, dwords (d2_CreateWindow tl:0x461f70 stores them as such); every later field is 8 bytes
                      further in the TL up to ml */
-#endif
   unsigned int
       flags; /* 0x0c, 1: sprite background + 2nd surface, 2: white border, 4: framed,
                 8: title bar, 0x10: text, 0x20: scroll marker, 0x40: text right,
                 0x80: text spread, 0x100: text centred, 0x200: scrolls, 0x400,
                 0x1000: saved background, 0x2000: grows with the text, 0x4000: fits
                 the text, 0x8000, 0x10000: 3rd surface */
-#ifndef REGUILD_TARGET_tl
-  short ml;     /* 0x10, text margins left, */
-  short mr;     /* 0x12, text margin right */
-  short mt, mb; /* 0x14, top, bottom */
-#else
   int ml, mr, mt, mb; /* tl:0x18, dwords (d2_CreateWindow tl:0x461f70); every later field is 0x10 bytes further in the
                          TL (objs tl:0x28, surf0 tl:0x30, text tl:0x3c, scrollY tl:0x258, parent tl:0x27c ..) */
-#endif
   int *objs;    /* 0x18 */
-#ifndef REGUILD_TARGET_tl
-  short nobjs;  /* 0x1c, at most 0x180 */
-  short pad1e;
-#else
   int nobjs; /* tl:0x2c, a dword (the TL's 2D layer compares dword ptr [win + 0x2c] with 0x180, tl:0x459b09) */
-#endif
   void *surf0;   /* 0x20, saved background */
   void *surf1;   /* 0x24 */
   D2SURF *surf2; /* 0x28, overlay image */
@@ -139,13 +94,7 @@ typedef struct D2WIN { /* 0x3c4 bytes (tl: 0x3cc, d2_CreateWindow tl:0x461f70 st
       scrollStep; /* 0x260, pixels per scroll step (d2_ScrollWindow) */
   char pad261[3];
   int visible; /* 0x264, also the scroll step of the buttons */
-#ifndef REGUILD_TARGET_tl
-  short
-      drawFrames; /* 0x268, 2 after the window is created (d2_CreateWindow) or its text grew (io_PrintText); == 1 with flags 0x1000 also draws it to d2_BackSurf (a reasoned guess: the windows' D2OBJ.drawFrames) */
-  short pad26a;
-#else
   int drawFrames; /* tl:0x278, a dword (d2_CreateWindow tl:0x461f70 stores 2) */
-#endif
   int parent; /* 0x26c, object of the window */
   int backgroundState; /* 0x270, the window background's save/restore state, decremented after every
                           draw: 2: this draw copies the window's area from the screen into surf0
@@ -155,12 +104,7 @@ typedef struct D2WIN { /* 0x3c4 bytes (tl: 0x3cc, d2_CreateWindow tl:0x461f70 st
   int spareObj; /* 0x274, -1 at creation like the window's object slots scrollBar / cornerObj /
                    extraObj (d2_CreateWindow); no reader is known, the role is a guess */
   int frame;  /* 0x278, frame picture */
-#ifndef REGUILD_TARGET_tl
-  short font; /* 0x27c */
-  char pad27e[2];
-#else
   int font; /* tl:0x28c, a dword (d2_CreateWindow tl:0x461f70) */
-#endif
   int active; /* 0x280 */
   intptr_t args
       [0x40]; /* 0x284, parameters of the text commands ("%l" "%t" "%m" "%i" tokens of io_PrintText; "%t" a text id or a string) */
@@ -174,17 +118,11 @@ typedef struct D2WIN { /* 0x3c4 bytes (tl: 0x3cc, d2_CreateWindow tl:0x461f70 st
   int btndown;                /* 0x3ac */
   int bar;                    /* 0x3b0 */
   int sizedObjCount; /* 0x3b4, number of objects when the buttons were sized (0: resize next draw) */
-#ifndef REGUILD_TARGET_tl
-  int scrollBar; /* 0x3b8, scroll bar (slider object), -1: none */
-  int cornerObj; /* 0x3bc, child object outside objs; when set, the top-left corner piece is not drawn; -1: none */
-  int extraObj; /* 0x3c0, second child object outside objs (like scrollBar); -1: none */
-#else
   /* tl: btnup / btndown / bar tl:0x3b8..0x3c0 (d2_CreateWindow tl:0x461f70 sets the three to -1), sizedObjCount
      tl:0x3c4 (d2_RemoveObj tl:0x45e930 clears it), then one dword to the end (0x3cc): the TL's D2WIN has no room for
      scrollBar, cornerObj and extraObj, and no TL code of the 2D layer (tl:0x459000..0x46c000) reads tl:0x3c8:
      ai_OpenTownMap stores the town map picture rt_MapSurface there (tl:0x595826; the name is ours) */
   void *bgImage;
-#endif
 } D2WIN;
 
 typedef struct D2INPUT { /* 0x160 bytes, d2_Inputs_arr[1..0x7f] */
@@ -244,24 +182,18 @@ typedef struct
   D2SURF *
       texSurf; /* 0x1a8, the two view textures stacked on one surface, the surface the shapes
                   were drawn on */
-#ifdef REGUILD_TARGET_tl
   /* tl:0x1ac / 0x1b0, 0x2bc bytes in all (d2_GetViewWin tl:0x4659f0 steps 0x2bc from tl:0xfdd5a0): the TL
      keeps a texture surface for each of the two view surfaces; d2_ClearViewTextures tl:0x464840 copies
      each one's Direct3D texture (D2SURF tl:0x20) into viewSurf / texSurf, d2_FillViewTextures tl:0x4648b0
      copies the named textures into them (names ours) */
   D2SURF *viewTex;
   D2SURF *texTex;
-#endif
   char tex1[0x40]; /* 0x1ac (tl: 0x1b4) */
   char tex2[0x40]; /* 0x1ec (tl: 0x1f4) */
-#ifdef REGUILD_TARGET_tl
   char pad22c[0x80]; /* tl:0x234 (d2_OpenForm's strcpy, tl:0x4645e4) */
   /* tl:0x2b4 / 0x2b8, the Direct3D textures of the top and bottom page sv_OpenBook (tl:0x51d6e6 /
      0x51d749) gives the view (names ours) */
   struct IDirect3DTexture8 *pageTex[2];
-#else
-  char pad22c[0x80];
-#endif
 } D2VIEW;
 
 typedef struct
@@ -286,25 +218,12 @@ typedef struct
   int used;         /* 0x04 */
   int pic;          /* 0x08, index into d2_Pics */
   void *data;       /* 0x0c, picture data / sprite set / input */
-#ifndef REGUILD_TARGET_tl
-  short x, y, w, h; /* 0x10 */
-#else
   int x, y, w, h; /* tl:0x10, dwords (d2_CreateSlider tl:0x45c670 stores them as such) */
-#endif
   int type;         /* 0x18 (tl: 0x20) */
-#ifndef REGUILD_TARGET_tl
-  short
-      drawFrames; /* 0x1c, frames left to draw: 2 right after creation (the first draw
-                     also goes to the back buffer), 1 normal, 0 stops */
-  short clipx0, clipx1; /* 0x1e */
-  short clipy0, clipy1; /* 0x22 */
-  short pad26;
-#else
   int drawFrames;       /* tl:0x24, a dword (d2_CreateWindow tl:0x461f70 stores 2 into its frame objects) */
   int clipx0, clipx1;   /* tl:0x28, dwords (d2_CreateSlider tl:0x45c670): every later field is 0x10 bytes further in
                            the TL (checked tl:0x38, checkable tl:0x58, centred tl:0x6c, style tl:0x1d0, icon tl:0x1e4) */
   int clipy0, clipy1;   /* tl:0x30 */
-#endif
   int checked; /* 0x28, the checkbox / radio state (d2_SetObjValue / d2_GetObjValue), a click toggles it */
   int highlighted; /* 0x2c, 1: drawn in the highlight colour */
   D2WIN *win;      /* 0x30 */
@@ -338,12 +257,7 @@ typedef struct
                        its clip rectangle (d2_DrawObjects) */
   char pad6f;
   int picScale; /* 0x70, picture scale: 0 / 1 / -1 draw unscaled, > 1 larger, < -1 smaller (d2_ScaleObject) */
-#ifndef REGUILD_TARGET_tl
-  short font;   /* 0x74 */
-  short pad76;
-#else
   int font; /* tl:0x84, a dword (d2_CreateSlider tl:0x45c670, the dialogs' `.font = 0x54` store dwords) */
-#endif
   union {
     int input; /* 0x78, input index / picture shift / animation / window */
     char *
@@ -365,16 +279,8 @@ typedef struct
       int len;      /* 0x8c, track length in pixels */
       int value2;   /* 0x90 */
       int firstPic; /* 0x94, first picture of the slider (its end cap) */
-#ifndef REGUILD_TARGET_tl
-      void *img;    /* 0x98, track image (surface); the TL's slider keeps none (d2_OpenSlider stores value ..
-                       firstPic at tl:0x8c..0xa4 and nothing at tl:0xa8) */
-#endif
       char label[0x40]; /* 0x9c (tl: 0xa8, d2_SetLabel tl:0x45c500) */
-#ifndef REGUILD_TARGET_tl
-      char list[0xe4];  /* 0xdc, "a|b|c|" */
-#else
       char list[0xe8];  /* tl:0xe8 (d2_SetList tl:0x45c530) */
-#endif
     } s; /* a slider */
     struct {
       char *pos;        /* 0x7c, where its text is in the window's text (d2_DrawWindowText 'l') */
@@ -397,17 +303,10 @@ typedef struct
                        part below (1 - fillFraction) * h is clipped away (so 1.0 leaves only the
                        top edge) and the value drawn under the picture is fillFraction * 100
                        percent */
-#ifndef REGUILD_TARGET_tl
-  char pad1e8[0xf8];
-#else
   char pad1e8[0xf4]; /* tl:0x1f8..0x2ec */
-#endif
   signed char hilo; /* 0x2e0 (tl: 0x2ec, read by tl:0x466f7c) */
   signed char hihi; /* 0x2e1 */
   short pad2e2;
-#ifndef REGUILD_TARGET_tl
-  int scale; /* 0x2e4 */
-#endif
   /* tl: no scale between hihi and user (user tl:0x2f0: ai_BuildTownMap, the dialogs); where the TL keeps the
      slider's value scale, if anywhere, is open */
   void *

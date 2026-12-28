@@ -61,9 +61,6 @@ char d3_LightApply(
 char d3_LightAddObject(D3OBJECT *obj, D3LCTX2 *ctx); /* 0x452940 */
 char d3_LightAttach(D3OBJECT *light, D3OBJECT *obj); /* 0x452d90 */
 void d3_LightUpdate(void);                           /* 0x452e10 */
-char d3_LightRemoveRecords(
-    D3OBJECT *obj,
-    void *src); /* 0x452e40, drops the light records of obj (all, or src's) */
 void d3_SetVertexColors(D3OBJECT *obj, struct D3SURF *s, char on,
                         D3TEXFLAGS fl); /* 0x452fa0 */
 char d3_RelightObject(D3OBJECT *obj);   /* 0x453280 */
@@ -81,13 +78,11 @@ void d3fl_MakeLight(struct D3FLMAP *map); /* 0x441860 (d3_fl.c) */
 void d3_LightInvalidate(
     unsigned char on); /* 0x4538a0 (d3_engine.h: d3_LightInvalidate(int)) */
 
-#ifdef REGUILD_TARGET_tl
 /* The TL has no software relighting (Direct3D 8's lights light its objects; its d3_light has neither function): the
    game's relight calls compile to nothing there (ch, cm, ecmd, he_b, lc, lcdom, main, rd, d3_interface: no call in
    the TL image), and an `if (obj)` left around one to nothing too. Ours: how the TL's engine header made the game
    sources compile unchanged; after the prototypes (macros count no declaration). */
 #define d3_RelightObject(obj)
 #define d3_RelightObjects(obj)
-#endif
 
 #endif

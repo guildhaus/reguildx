@@ -1966,10 +1966,8 @@ void he_RunGraveyardWorkers(AIJOB *e) {
     break;
   }
 }
-#ifdef REGUILD_TARGET_tl
-/* tl:0x5615d0, he_c.c's he_AllocDueIsStart (exe 0x55e3a0) at this place in the TL: the due clock is the start clock */
+/* tl:0x5615d0, the allocation handler of the events 0x24, 0x34, 0x54 and 0x94: the due clock is the start clock */
 void he_AllocDueIsStart(AIJOB *ev) { ev->end = ev->start; }
-#endif
 /* 0x572fd0, the run handler of the graveyard worker's theft 0x94 (he_RunGraveyardWorkers posts its message for a
    worker without a job whose owner's opinion beat a random draw; arg[0], here AIJOB.graveTheftWorker, is his netId):
    -2 / -1 free the event. Stage 0: a missing worker or one without a building ends it, and so does an owner's

@@ -550,21 +550,9 @@ int ai_OpenItemTooltip(int idx) {
       slot++;
     }
   }
-  /* @original: the same statements in both arms of a compare on slot; VC6 merges the arms and drops the
-     compare after register allocation (no code), but the extra blocks lower idx's priority below the
-     in[] loop's pointer, which then gets ebp as in the original (idx esi up to here, ebp from the reload) */
-#ifdef REGUILD_TARGET_tl /* the TL: the plain statements (tl:0x576ae7, no store of slot behind the loop) */
+  /* tl:0x576ae7: no store of slot behind the loop */
   d2_SetForm(0, 3);
   io_PrintText(TXT_TOOLTIP_OBJEKTE_HERSTELLER);
-#else
-  if (slot != 1) {
-    d2_SetForm(0, 3);
-    io_PrintText(TXT_TOOLTIP_OBJEKTE_HERSTELLER);
-  } else {
-    d2_SetForm(0, 3);
-    io_PrintText(TXT_TOOLTIP_OBJEKTE_HERSTELLER);
-  }
-#endif
   slot = 0;
   for (i = 0; i < 37; i++) {
     for (k = 0; k < 10; k++) {
@@ -1220,12 +1208,10 @@ int ai_LoadBookmarks(VFSFILE *fh) {
   return 1;
 }
 
-void dd_Unlock();
 
 /* 0x589bc0, takes a screenshot (198 B): clears the status line and draws a frame (sv_RunFrame with no handler),
    then copies the screen surface (dd_Lock, d2_Convert16ToRgb) into a 24-bit image and saves it as
    gamedata/screenshots/gilde%04i.bmp with the next number of ai_ScreenshotCount; the status line text 0x42fd */
-#ifdef REGUILD_TARGET_tl
 HRESULT WINAPI D3DXSaveSurfaceToFileA(LPCSTR file, int format, struct IDirect3DSurface8 *surf, const void *pal,
                                       const RECT *rect); /* <d3dx8tex.h> */
 
@@ -1241,25 +1227,6 @@ void ai_SaveScreenshot(void) {
   D3DXSaveSurfaceToFileA(name, 0, d2_ScreenSurf->surf, 0, 0);
   sv_SetStatusText(txt_Ptrs[TXT_SCREENSHOT]);
 }
-#else
-void ai_SaveScreenshot(void) {
-  char name[0x80];
-  unsigned char *img;
-  int n;
-
-  sv_SetStatusText("");
-  sv_RunFrame(0, sv_FrameMask);
-  n = ai_ScreenshotCount++;
-  sprintf(name, "gamedata/screenshots/gilde%04i.bmp", n);
-  img = (unsigned char *)mem_Alloc(d2_ScreenWidth * d2_ScreenHVar * 3, "f3_sv_t:d");
-  dd_Lock();
-  d2_Convert16ToRgb(0, 0, d2_ScreenWidth, d2_ScreenHVar, dd_lpSurface, 0, 0, img);
-  dd_Unlock();
-  bmp_Save24(name, d2_ScreenWidth, d2_ScreenHVar, img);
-  mem_Free(img);
-  sv_SetStatusText(txt_Ptrs[TXT_SCREENSHOT]);
-}
-#endif
 /* 0x589c90, the bookmark keys each frame: nothing on no key or while the panel flag is 1; F12 opens the bookmark
    window, a bare function key selects its bookmark (ai_SelectBookmark), shift + a function key stores the current
    view in that bookmark (ai_SetBookmark) */

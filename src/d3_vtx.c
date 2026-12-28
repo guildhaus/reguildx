@@ -384,9 +384,6 @@ void d3_FrameNormals(D3OBJECT *obj, D3SURF *info, D3ANIMFRAME *f) {
   int i;
 
   if (!f) {
-#ifndef REGUILD_TARGET_tl /* the TL's D3BGF has no TransformNormals (include/d3.h); the TL's step here is open */
-    info->mesh->TransformNormals(obj, info);
-#endif
     return;
   }
   d3_WorldMatrix(obj, (obj->state & D3OF_NOCAMERA) ? 0 : d3_pCamera, 1, &m);
@@ -404,7 +401,6 @@ void d3_FrameNormals(D3OBJECT *obj, D3SURF *info, D3ANIMFRAME *f) {
    from the corners of the source (no animation) or of the union of the boxes of the key frames in use.
    Returns the corners (0 if the mesh has no vertices). info is a D3SURF (d3_anim.h) here. */
 
-#ifdef REGUILD_TARGET_tl
 /* tl:0x44b0d0, the TL's: the box's corners go to the surf's box (D3SURF tl:0x000, d3_DrawObjectCB reads them); a
    running animation's box covers both key frames of each slot (frame and nextFrame), else the stock object's box
    (D3BGF.box, d3iot_Finish). One final return (the two box loops in if / else): with a return in each arm VC6
@@ -495,95 +491,8 @@ D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *mat) {
   return info->box;
 #undef XFORM
 }
-#else
-D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, D3SURF *info, D3MATRIX *mat) {
-/* d = s * m for a point (row vector, w = 1); the parenthesised components give VC6's operand order */
-#define XFORM(d, s, m)                                                         \
-  ((d)->x = ((s)->x) * (m)->_11 + ((s)->y) * (m)->_21 + ((s)->z) * (m)->_31 +  \
-            (m)->_41,                                                          \
-   (d)->y = ((s)->x) * (m)->_12 + ((s)->y) * (m)->_22 + ((s)->z) * (m)->_32 +  \
-            (m)->_42,                                                          \
-   (d)->z = ((s)->x) * (m)->_13 + ((s)->y) * (m)->_23 + ((s)->z) * (m)->_33 +  \
-            (m)->_43)
-  D3SURF *ctl = info;
-  D3MATRIX *m = mat;
-  D3VERTEX *v;
-  D3VECTOR4 mn, mx;
-  D3VECTOR4 c[8];
-  D3ANIMFRAME *fr;
-  int i;
-  int n = info->nkeys;
 
-  if (n == 0)
-    return 0;
-  {
-    if (ctl->active) {
-      mn.x = 1e10f;
-      mn.y = 1e10f;
-      mn.z = 1e10f;
-      mx.x = -1e10f;
-      mx.y = -1e10f;
-      mx.z = -1e10f;
-      for (i = 0; i < 3; i++) {
-        if (ctl->slots[i].data) {
-          fr = &ctl->slots[i].data->frames[ctl->slots[i].frame];
-          mn.x = min(mn.x, fr->min.x);
-          mn.y = min(mn.y, fr->min.y);
-          mn.z = min(mn.z, fr->min.z);
-          mx.x = max(mx.x, fr->max.x);
-          mx.y = max(mx.y, fr->max.y);
-          mx.z = max(mx.z, fr->max.z);
-        }
-      }
-      c[0].x = mn.x;
-      c[0].y = mn.y;
-      c[0].z = mn.z;
-      c[1].x = mx.x;
-      c[1].y = mn.y;
-      c[1].z = mn.z;
-      c[2].x = mn.x;
-      c[2].y = mx.y;
-      c[2].z = mn.z;
-      c[3].x = mx.x;
-      c[3].y = mx.y;
-      c[3].z = mn.z;
-      c[4].x = mn.x;
-      c[4].y = mn.y;
-      c[4].z = mx.z;
-      c[5].x = mx.x;
-      c[5].y = mn.y;
-      c[5].z = mx.z;
-      c[6].x = mn.x;
-      c[6].y = mx.y;
-      c[6].z = mx.z;
-      c[7].x = mx.x;
-      c[7].y = mx.y;
-      c[7].z = mx.z;
-      v = info->keys + n;
-      for (i = 0; i < 8; i++, v++) {
-        XFORM(v, &c[i], m);
-      }
-
-    } else {
-      v = info->keys + n;
-      for (i = 0; i < 8; i++, v++) {
-        D3BGFVERT *p = v->src;
-
-        /* the source point written out: its parentheses give the original's operand order (matching trick) */
-        v->x = p->x * m->_11 + (p->y) * m->_21 + p->z * m->_31 + m->_41;
-        v->y = p->x * (m->_12) + (p->y) * m->_22 + (p->z) * (m->_32) + m->_42;
-        v->z = p->x * m->_13 + (p->y) * (m->_23) + (p->z) * (m->_33) + m->_43;
-      }
-    }
-    return info->keys + info->nkeys;
-  }
-#undef XFORM
-}
-#endif
-
-#ifdef REGUILD_TARGET_tl
 /* unlinked, removed by /OPT:REF: the first user of 65536.0f in the TL (tl:0x615c9c, the TL's d3_vtx's only literal
    of its own, between d3_par's 150.0f and d3s' d3s_Dist; its first surviving users are d3s' span rasterizer,
    tl:0x44b8b2). What it did is not known: the function and its name are ours, the minimal user (16.16 fixed point) */
 int d3_FloatToFixed(float f) { return (int)(f * 65536.0f); }
-#endif

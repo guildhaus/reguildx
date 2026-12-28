@@ -9,9 +9,6 @@
 
 /* the TL's is not packed: 0x14 bytes, x / y at tl:0x0e / 0x10 (d2_StartAnim tl:0x4694b0 steps 0x14 through
    0x30 slots at tl:0xfb62e0) */
-#ifndef REGUILD_TARGET_tl
-#pragma pack(push, 1)
-#endif
 typedef struct
     D2ANIM {    /* 0x11 bytes, d2_Anims[16]: a playing animation of a bank */
   D2BANK *bank; /* 0x00, 0: free */
@@ -22,13 +19,7 @@ typedef struct
   signed char back;     /* 0x0c, 1: play backwards */
   short x, y;           /* 0x0d */
 } D2ANIM;               /* 0x11 */
-#ifndef REGUILD_TARGET_tl
-#pragma pack(pop)
-
-extern D2ANIM d2_Anims[16];         /* 0xf8a520 */
-#else
 extern D2ANIM d2_Anims[0x30]; /* tl:0xfb62e0 */
-#endif
 extern unsigned int d2_BlitW;       /* 0xf8a634 */
 extern unsigned int d2_PalShpTable; /* 0xf8a644 */
 extern unsigned int shp_ShpRows;     /* 0xf8a118 */

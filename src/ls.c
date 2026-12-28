@@ -1574,9 +1574,6 @@ int ls_LoadScene(VFSFILE *f) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if (d3_Terrain != 0) {
     d3_Terrain->lod = init_Detail;
-#ifndef REGUILD_TARGET_tl /* no floor cache in the TL */
-    d3fl_SetDetail(0x80);
-#endif
   }
   d3_ForEachObject2(d3_DefaultScene, 0, 0x1c0,
                     (void (*)(D3OBJECT *))ls_HookBuildingCB);

@@ -2664,8 +2664,6 @@ void hst_LastYearDialog(void) {
   char text[0x1fb8];
   char name[0x100];
   int view, win;
-#ifndef REGUILD_TARGET_tl
-#endif
 
   AI_ZERO(name, 0x100);
   AI_ZERO(text, 0x1fb8);
@@ -2746,8 +2744,6 @@ void hst_LastYearCmdDialog(int cmd) {
   char text[0x1fb8];
   char name[0x100];
   int view, win;
-#ifndef REGUILD_TARGET_tl
-#endif
 
   AI_ZERO(name, 0x100);
   AI_ZERO(text, 0x1fb8);

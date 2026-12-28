@@ -18,7 +18,6 @@
 #include "d8_vesa.h"
 /* d3_fl.c defines these with char / unsigned int parameters; the 0x43c4e0 caller pushes ints. */
 #define d3fl_SetMips d3fl_SetMips
-#define d3fl_SetDetail d3fl_SetDetail
 /* d3_engine.h and d3_fl.h declare the exe's d3fl_Init (4 parameters); the TL's: below */
 #define d3fl_Init d3fl_Init_exe
 /* d3.h declares d3_ForEachObject as void; it returns a char. */

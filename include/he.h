@@ -41,11 +41,8 @@ int he_FindFigurePlace(
 int he_SetEventHandlers(int type, HEHANDLER alloc, HEHANDLER run);
 int he_BuildingMarks(struct AIBLD *b, int marks); /* the port's (he_c.c) */
 int he_FreeOldestSlot(void);
-#ifdef REGUILD_TARGET_tl /* the TL's x / y are shorts (he_OpenEventSlot tl:0x52bdde reads them with movsx word) */
+/* x / y are shorts (he_OpenEventSlot tl:0x52bdde reads them with movsx word) */
 int he_OpenEventSlot(struct AIJOB *ev, short x, short y, char *form, int pic);
-#else
-int he_OpenEventSlot(struct AIJOB *ev, int x, int y, char *form, int pic);
-#endif
 void he_ReleaseSlot(struct AIJOB *ev);
 void he_CreateEventBar(void);
 void he_CloseEventSlots(void);

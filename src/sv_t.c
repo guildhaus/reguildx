@@ -1913,5 +1913,4 @@ float util_RandomF();
 char *strupr(char *);
 unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
                            struct AICHAR *c);
-void dd_Unlock();
 void ai_ApplyOptions();
