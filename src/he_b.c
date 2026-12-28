@@ -1275,8 +1275,9 @@ void he_AllocBuildObject(AIJOB *ev) {
    slot (+0xc8); stage 1 waits for that slot (cm_GetSlotState): an error (2) frees the event, else the objId of
    the object the order made (+0xb8, the reply's AIOBJ.objId) is kept and 0x20 rounds (+0xc0 / +0xc4) are
    counted from now; stage 2 looks the object up each minute (gm_FindById) and at the end of the countdown hooks
-   its scene object into the building (init_HookObject) and frees the event. The countdown never ends: nothing counts
-   the rounds up (0x56b506 compares them, unchanged since stage 1 cleared them, with the limit 0x20).
+   its scene object into the building (init_HookObject) and frees the event. In the original the countdown never
+   ended: nothing counted the rounds up (0x56b506 compares them, unchanged since stage 1 cleared them, with the limit
+   0x20); here each minute counts one, so the event ends after 0x21 minutes.
    The port's: a shared kind, run in the events' region on every machine: the order in place, its answer taken in the
    run that sent it (stage 0 goes on as stage 1 at once) */
 void he_RunBuildObject(AIJOB *e) {
@@ -1310,8 +1311,11 @@ void he_RunBuildObject(AIJOB *e) {
     do {
       gm_FindById(0, &o, 0, r->researchObjId);
       gm_AddTime(&e->end, 0, 1, 0);
-      if (r->researchRounds > r->researchLimit) {
-        init_HookObject(o->obj, o, 1);
+      /* fixes the original's bug at 0x56b4e5 .. 0x56b529: nothing counted the rounds, so the research never ended */
+      if (++r->researchRounds > r->researchLimit) {
+        /* the countdown ending makes this reachable: a gone object (or one without a scene object) would crash */
+        if (o != 0 && o->obj != 0)
+          init_HookObject(o->obj, o, 1);
         he_FreeEvent(e);
         return;
       }
