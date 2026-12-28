@@ -14,17 +14,18 @@
    changes apply in place too, its postponement (a system message) included. A message of an event, a fight or a
    cutscene's own (class c) is refused there unless it goes from home, and a session's message too; each refusal
    and each wait for an answer inside a region is traced "ai: shared region: " (tools/netsim.zig fails a run on it).
-   An event's message (its creation, post or a member's leave) of a shared kind applies in place like plain state;
-   in the events' region (AI_PART_EVENTS) one of another kind goes from the home of the character it names.
+   An event's message (its creation, post or a member's leave) of a shared kind applies in place like plain state,
+   and so does a leave of a character without a job; one of another kind (a news box: each machine's display) is
+   refused.
 
    The counts. The AI's sends by part and type, those applied in place, and its executed actions by id, traced as
    "ai: sends ..." / "ai: actions ..." once a game hour and at the day end when they changed (netrec.c), which
    tools/netsim.zig prints per player. The round's part runs in a region (main.c main_RundenBeginn, main_EndRound's
    renovations), and so does the character pass's choice of an action and its execute (ai.c ai_MasterUpdate).
 
-   A region's event searches walk the records by their id and leave out a network game's one-machine events
-   (he.h he_FindOrdered, he_SeenShared); a handler run in place gives its slot the value it would give an echo's
-   (cm.c cm_KeepValue: the hired or created character, the new party). */
+   A region's event searches walk the records by their id and leave out a network game's records of the kinds that
+   are not shared (he.h he_FindOrdered, he_SeenShared); a handler run in place gives its slot the value it would give
+   an echo's (cm.c cm_KeepValue: the hired or created character, the new party). */
 #ifndef AISHARED_H
 #define AISHARED_H
 
@@ -58,8 +59,6 @@ int ai_LiveSlot(int slot, int players, unsigned int left);
 int ai_HomeSlot(const struct AICHAR *c);
 int ai_IsHome(const struct AICHAR *c);
 struct AICHAR *ai_HomePlayer(const struct AICHAR *c);
-/* whether this machine runs the first index still playing: the home of what no character owns */
-int ai_IsFirstHome(void);
 /* the human character of the first index still playing (ai_HomePlayer's rule), for what no character owns */
 struct AICHAR *ai_FirstHomePlayer(void);
 

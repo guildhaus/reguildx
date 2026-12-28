@@ -10,11 +10,10 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
 - **In the total**: time, characters (their rooms too), buildings (a graveyard's graves and a human's production setting too), objects
   (by objId), offices, player records, the global row (id counters, simrng, the AI's streams, `gameTick`, weather,
   wind, laws, crimes, evidence as a set, history, the town's rating and statistics, ...), town positions (`pos`),
-  parties, markets, the errands (`errand`) and the shared kinds' events (`sevt`).
-- **Not in the total**: the other events (`evt`, whose active copies run ahead by the original's design), the fight
-  (only its members have it), the local fields (`loc`: the job state and errand groups outside an owned business, a
-  human's own job, the round's figures, a bank's credit offers, presentation) and rand()
-  (`rnd`).
+  parties, markets, the errands (`errand`), the shared kinds' events (`sevt`) and the other events (`evt`).
+- **Not in the total**: the fight (only its members have it), the local fields (`loc`: a news box whole, which only
+  its human's machine has, the job state and errand groups outside an owned business, a human's own job, the round's
+  figures, a bank's credit offers, presentation) and rand() (`rnd`).
 - The server compares the totals (session.zig `Hashes`) and reports the first minute that differs and the first that
   agrees again; a game that left is not waited for.
 - tools/netsum_diff.zig names the first differing field: `zig build netsum-diff -- <log> ...`.

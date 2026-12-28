@@ -2805,7 +2805,7 @@ void gm_FreeObject(AIOBJ *obj) {
 
   saved = d3_CurrentScene;
   job = obj->cart.job24;
-  if (job != 0 && he_IsActive(job))
+  if (job != 0 && (job->opts & HE_OPT_POST) != 0)
     job->exSlot = cm_SendExSetHE(-1, job);
   model = obj->sceneObj;
   if (model != 0) {

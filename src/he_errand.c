@@ -81,19 +81,12 @@ static void he_ErrandDropWorkers(AIJOB *e) {
 }
 
 void he_ErrandLeaveAtFree(AIJOB *e, AICHAR *c) {
-  if (he_IsSharedErrand(e->kind)) {
-    c->job = 0;
-    c->jobKind = 0;
-  } else
-    sv_MoveToGroup(0, 0, c->id, 0);
+  (void)e;
+  c->job = 0;
+  c->jobKind = 0;
 }
 
-void he_GroupEmptied(AIJOB *e) {
-  if (he_IsSharedErrand(e->kind))
-    he_ErrandEndDue(e);
-  else
-    cm_SendExSetHE(HE_STAGE_ENDED, e);
-}
+void he_GroupEmptied(AIJOB *e) { he_ErrandEndDue(e); }
 
 void he_ErrandJoin(AIJOB *e, AICHAR *c) { sv_MoveToGroup(0, 0, c->id, e); }
 

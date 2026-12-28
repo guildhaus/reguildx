@@ -6,8 +6,8 @@
 //! row keeps pointers to its names and strings; they are only read while the row is in use.
 //!
 //! The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt=
-//! errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nevt1= nfight=" (the total without evt and
-//! fight, Table.inTotal).
+//! errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nfight=" (the total without the fight,
+//! Table.inTotal).
 //! A detail line: "year <y> <hh>:<mm> <table> <key> name=value ...", a local field as ~name=value, an array element
 //! as name[i]=value, a string in quotes with \xhh for '"', '\' and the bytes outside 0x20..0x7e, "-" for an entry
 //! no longer in use. The key is the entry's index, an object's objId or an event's id (obj, evt, errand, sevt: the
@@ -145,10 +145,8 @@ pub const Table = enum(u8) {
     glob,
     pos,
     party,
-    /// the events (he_Evts) by their id; a one-machine event (HE_OPT_ONE_MACHINE) only in loc (Sums.addLocal). Not
-    /// in the total (inTotal): an event's active copy (HE_OPT_ACTIVE) changes its record before it posts it or
-    /// without, and a passive copy may end early, by the original's design;
-    /// netsum_diff reports it
+    /// the events (he_Evts) of the kinds that are not shared, by their id: each machine's display, its news boxes
+    /// made where their human plays (include/he.h HE_OPT_TARGET_ONLY), only in loc (Sums.addLocal)
     evt,
     /// the AI's errands (include/he_errand.h: the work orders, trainings and crimes the AI gives itself, one record
     /// of a shared kind on every machine), out of evt and sevt by their kind, in the same row and in the total. Their
@@ -195,7 +193,7 @@ pub const Table = enum(u8) {
 
     /// whether every machine has the table alike, its part in the total
     pub fn inTotal(t: Table) bool {
-        return t != .fight and t != .evt;
+        return t != .fight;
     }
 };
 
@@ -234,8 +232,6 @@ pub const Sums = struct {
     part: [table_count]u64 = @splat(fnv64_basis),
     local: u64 = fnv64_basis,
     used: [table_count]u32 = @splat(0),
-    /// the entries only this machine has by design (addLocal)
-    apart: [table_count]u32 = @splat(0),
 
     /// entry i of table t, in use
     pub fn add(s: *Sums, t: Table, i: u32, r: *const Row) void {
@@ -250,7 +246,7 @@ pub const Sums = struct {
     pub fn addLocal(s: *Sums, t: Table, i: u32, r: *const Row) void {
         const h = r.hash();
         const k = @backingInt(t);
-        s.apart[k] += 1;
+        s.used[k] += 1;
         s.local = mix64(mix64(mix(mix(s.local, k), i), h.local), h.shared);
     }
 
@@ -280,11 +276,10 @@ pub fn formatWhen(buf: *[32]u8, year: i32, hour: u32, minute: i32) []const u8 {
 pub fn writeSummary(w: *Writer, when: []const u8, s: *const Sums, rnd: u32, srnd: u32) Writer.Error!void {
     try w.print("{s} total={x:0>16}", .{ when, s.total() });
     for (part_names, s.part) |name, p| try w.print(" {s}={x:0>16}", .{ name, p });
-    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d} nobj={d} nevt={d} nevt1={d}" ++
-        " nfight={d}\n", .{
-        s.local,                          rnd,                             srnd,
-        s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],  s.used[@backingInt(Table.obj)],
-        s.used[@backingInt(Table.evt)],   s.apart[@backingInt(Table.evt)], s.used[@backingInt(Table.fight)],
+    try w.print(" loc={x:0>16} rnd={x:0>8} srnd={x:0>8} nchars={d} nbld={d} nobj={d} nevt={d} nfight={d}\n", .{
+        s.local,                          rnd,                              srnd,
+        s.used[@backingInt(Table.chars)], s.used[@backingInt(Table.bld)],   s.used[@backingInt(Table.obj)],
+        s.used[@backingInt(Table.evt)],   s.used[@backingInt(Table.fight)],
     });
 }
 
@@ -672,13 +667,12 @@ test "a summary line reads back as its sums" {
     try testing.expectEqualStrings(when, sw.when);
     var pos: usize = 0;
     const Want = struct { []const u8, u64, u8 }; // key, value, its hex digits (0: decimal)
-    var want: [table_count + 10]Want = undefined;
+    var want: [table_count + 9]Want = undefined;
     want[0] = .{ "total", s.total(), 16 };
     for (part_names, s.part, 1..) |name, p, k| want[k] = .{ name, p, 16 };
     want[table_count + 1 ..].* = .{
         .{ "loc", s.local, 16 }, .{ "rnd", 0x12, 8 }, .{ "srnd", 0xabcdef01, 8 }, .{ "nchars", 2, 0 },
-        .{ "nbld", 1, 0 },       .{ "nobj", 0, 0 },   .{ "nevt", 0, 0 },          .{ "nevt1", 0, 0 },
-        .{ "nfight", 0, 0 },
+        .{ "nbld", 1, 0 },       .{ "nobj", 0, 0 },   .{ "nevt", 0, 0 },          .{ "nfight", 0, 0 },
     };
     for (want) |e| {
         const f = nextField(sw.rest, &pos).?;
@@ -704,7 +698,7 @@ test "the fight is not in the total, its count in the line" {
     try testing.expect(std.mem.endsWith(u8, w.buffered(), " nfight=1\n"));
 }
 
-test "an entry only this machine has goes to loc, not the total, counted apart" {
+test "an entry only this machine has goes to loc, not the total, and is counted" {
     var r: Row = .{};
     r.int("id", 7);
     r.local = true;
@@ -714,22 +708,20 @@ test "an entry only this machine has goes to loc, not the total, counted apart" 
     a.addLocal(.evt, 7, &r);
     try testing.expectEqual(b.total(), a.total());
     try testing.expect(a.local != b.local);
-    a.add(.evt, 8, &r);
-    try testing.expectEqual(b.total(), a.total());
     var buf: [512]u8 = undefined;
     var w: Writer = .fixed(&buf);
     try writeSummary(&w, "year 0 08:00", &a, 0, 0);
-    try testing.expect(std.mem.endsWith(u8, w.buffered(), " nevt=1 nevt1=1 nfight=0\n"));
+    try testing.expect(std.mem.endsWith(u8, w.buffered(), " nevt=1 nfight=0\n"));
 }
 
-test "the markets, the errands and the shared events are in the total, the other events not" {
+test "the markets and every table of events are in the total" {
     var r: Row = .{};
     r.int("x", 5);
     for ([_]Table{ .evt, .errand, .sevt, .mkt }) |t| {
         var a: Sums = .{};
         const b: Sums = .{};
         a.add(t, 0, &r);
-        try testing.expectEqual(t != .evt, b.total() != a.total());
+        try testing.expect(b.total() != a.total());
     }
 }
 

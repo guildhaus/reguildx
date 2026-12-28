@@ -14,12 +14,10 @@
    The positions (table pos): each character's scene body, each cart's, each animal's and each figure's of the shared
    scripts, where they stand and face (NS_POS_STEPS); in the town only (positions inside buildings are each
    machine's display).
-   The events (table evt): every live record of he_Evts, by its id (the records' slots differ between machines: a
-   one-machine event takes one on its machine only); its pointers and each machine's copy marks local. A one-machine
-   event (HE_OPT_ONE_MACHINE) exists on one machine by design: all of its row local, counted apart (nevt1). Not in
-   the total: the active copies run ahead of the passive ones and a passive copy may end early, by the original's
-   design (src/zig/netsum.zig Table.evt). The AI's errands (table errand) and the shared kinds' events (table sevt,
-   he.h he_KindShared) are in it.
+   The events (table evt): every live record of he_Evts of a kind that is not shared, by its id (the records' slots
+   differ between machines: a news box takes one where its human plays only); its pointers local. A news box
+   (HE_OPT_TARGET_ONLY) exists on one machine by design: all of its row local. The AI's errands (table errand) and
+   the shared kinds' events (table sevt, he.h he_KindShared) are tables of their own; all three in the total.
    The markets (table mkt): the stock blocks and their goods records (gm_StockBlocks_abu7: demand, stock, prices).
    The history: the historical persons and events in play (hmt.c) and the KOMMENTARE key list (hst.c), in glob.
    The fight (table fight): the simulation of this machine's fight scene and its fighters' copies, which only the
@@ -873,17 +871,12 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
 
 /* ---- the events ------------------------------------------------------------------------------------------------ */
 
-/* the opts bits of this machine's copy of an event: active, or passive (cm_MakeLongMessageEvent turns a message's 2
-   into 4 on the machines it did not come from) */
-#define NS_EVT_OPT_COPY (HE_OPT_ACTIVE | HE_OPT_PASSIVE)
 #define NS_EVT_TAIL_WORDS ((int)(sizeof(((AIJOB *)0)->tail) / sizeof(int)))
 #define NS_EVT_W14_WORDS ((int)(sizeof(((AIJOB *)0)->words14) / sizeof(int)))
 #define NS_EVT_IDS ((int)(sizeof(((AIJOB *)0)->ids) / sizeof(int)))
 /* rank1Count and rank2Count over words14 (sv_CountGroupMembers) */
 #define NS_EVT_GROUP_COUNTS                                                                                          \
   ((int)((offsetof(AIJOB, rank2Count) + sizeof(int) - offsetof(AIJOB, words14)) / sizeof(int)))
-/* words14 copies the message from AIMSG.nIds on (he_CreateEvent), its flags byte too: with the copy marks */
-#define NS_EVT_FLAGS_AT ((int)(offsetof(AIMSG, flags) - offsetof(AIMSG, nIds)))
 
 /* the tail words that hold a pointer to an object of this machine's, or what only this machine's display sets: in
    the tail as 0, whether set local; a post of the record (cm_ExSetHE) copies the sender's pointer to the others, so
@@ -920,7 +913,6 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   int ptrs = 0, k, w;
 
   memcpy(w14, e->words14, sizeof(w14));
-  w14[NS_EVT_FLAGS_AT / (int)sizeof(int)] &= ~(NS_EVT_OPT_COPY << (CHAR_BIT * (NS_EVT_FLAGS_AT % (int)sizeof(int))));
   memcpy(tail, e->tail, sizeof(tail));
   for (k = 0; k < (int)(sizeof(ns_EvtPtrs) / sizeof(ns_EvtPtrs[0])); k++) {
     if (ns_EvtPtrs[k].kind != e->kind)
@@ -935,7 +927,7 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
   ns_Int(r, "netId", e->netId);
   ns_Int(r, "from", e->from);
   ns_Int(r, "stage", e->stage);
-  ns_Hex(r, "opts", e->opts & ~NS_EVT_OPT_COPY);
+  ns_Hex(r, "opts", e->opts);
   ns_Clock(r, ns_StartNames, &e->start);
   ns_Clock(r, ns_EndNames, &e->end);
   ns_Clock(r, ns_Clock60Names, &e->clock60);
@@ -953,10 +945,9 @@ static void ns_EvtRow(NSROW *r, const AIJOB *e) {
     ns_Ints(r, "ids", e->ids, NS_EVT_IDS);
   }
   ns_Ints(r, "tail", tail, NS_EVT_TAIL_WORDS);
-  /* local: the copy this machine holds (active or passive), its cm send slot, its place in the event bar and its gfx
-     info (each machine's display), the pointers of the tail */
+  /* local: its cm send slot, its place in the event bar and its gfx info (each machine's display), the pointers of
+     the tail */
   ns_Local(r, 1);
-  ns_Hex(r, "copy", e->opts & NS_EVT_OPT_COPY);
   ns_Int(r, "exSlot", e->exSlot);
   ns_Int(r, "bar", e->slot != 0);
   ns_Int(r, "gfx", e->gfx != 0);
@@ -1132,11 +1123,11 @@ static void ns_SumEvents(void) {
     s = ns_EvtSlots[i];
     e = &he_Evts[s];
     r = ns_RowStart();
-    if (e->opts & HE_OPT_ONE_MACHINE)
+    if (e->opts & HE_OPT_TARGET_ONLY)
       ns_Local(r, 1);
     ns_EvtRow(r, e);
     t = ns_EvtIsErrand(e) ? NS_T_ERRAND : he_KindShared(e->kind) ? NS_T_SEVT : NS_T_EVT;
-    if (e->opts & HE_OPT_ONE_MACHINE)
+    if (e->opts & HE_OPT_TARGET_ONLY)
       ns_SumLocal(t, e->id, r);
     else
       ns_SumRow(t, e->id, r);

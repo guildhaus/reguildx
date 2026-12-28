@@ -810,15 +810,16 @@ void he_FreeEvent(AIJOB *ev) {
 }
 
 /* the port's (docs/simulation.md, the shared region): a shared region's searches (aishared.h). Each machine makes its
-   one-machine events in its own record slots, so the slots' order differs between the machines, and a network game's
-   one-machine event (HE_OPT_ONE_MACHINE) exists on one of them only; a part that runs on every machine walks the
-   records by their event id, which is the same everywhere, and does not see such an event */
+   display's records (the kinds that are not shared: the news boxes, the reaper) in its own record slots, so the slots'
+   order differs between the machines, and a network game's display record exists where its human plays only; a part
+   that runs on every machine walks the records by their event id, which is the same everywhere, and does not see such
+   a record */
 char he_FindOrdered;
 int he_FindAfter;
 static char he_FindById;
 
 int he_SeenShared(const AIJOB *e) {
-  return !ai_InShared() || GAME_SOLO() || (e->opts & HE_OPT_ONE_MACHINE) == 0;
+  return !ai_InShared() || GAME_SOLO() || he_KindShared(e->kind);
 }
 
 /* he_NextEvent's filter: every key set matches, and at least one is set (the original's loop matches nothing
@@ -1295,8 +1296,6 @@ AIJOB *he_EventById(int id) {
   return 0;
 }
 
-#define HE_COPY_MARKS (HE_OPT_ONE_MACHINE | HE_OPT_ACTIVE | HE_OPT_PASSIVE)
-
 /* the original's round posted each simulation to its own player (main.c main_EndRound), so a network game held one
    record per machine, each over the characters of its machine */
 static const unsigned char he_TownSimKinds[] = {HE_SIM_UNFALL, HE_SIM_KRANKHEITEN, HE_SIM_WIRTSHAUS};
@@ -1375,7 +1374,7 @@ static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
 /* an older save's record e of a shared kind that is no state every machine can keep: each machine's save held its own
    copy under its own id. Single player's one machine held every human's, so it keeps those it reads as written */
 static int he_LoadedCopyDropped(const AIJOB *e) {
-  if ((e->opts & HE_COPY_MARKS) == 0)
+  if ((e->opts & HE_OPT_COPY_MARKS) == 0)
     return 0;
   if (HE_KIND_IN(e->kind, he_TownSimKinds) || HE_KIND_IN(e->kind, he_GraveyardWorkerKinds) ||
       HE_KIND_IN(e->kind, he_AwardKinds))
@@ -1664,33 +1663,33 @@ void he_ShareLoadedEvents(void) {
       he_FreeEvent(e);
       continue;
     }
-    if ((e->opts & HE_COPY_MARKS) != 0 && HE_KIND_IN(e->kind, he_DailyKinds))
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && HE_KIND_IN(e->kind, he_DailyKinds))
       he_ShareLoadedDaily(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && he_IsSharedErrand(e->kind))
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && he_IsSharedErrand(e->kind))
       he_ShareLoadedErrand(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_SPUK)
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && e->kind == HE_SPUK)
       he_ShareLoadedHaunting(e);
-    if ((e->opts & HE_COPY_MARKS) != 0)
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0)
       he_ShareLoadedDeed(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_PAKT_ANGEBOT || e->kind == HE_GRABPACHT))
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && (e->kind == HE_PAKT_ANGEBOT || e->kind == HE_GRABPACHT))
       he_ShareLoadedOffer(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_LOESEGELD)
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && e->kind == HE_LOESEGELD)
       he_ShareLoadedDemand(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && (e->kind == HE_ANSCHWAERZEN_MSG || e->kind == HE_BELEIDIGUNG_MSG))
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && (e->kind == HE_ANSCHWAERZEN_MSG || e->kind == HE_BELEIDIGUNG_MSG))
       he_ShareLoadedChallenge(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_PROZESS)
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && e->kind == HE_PROZESS)
       he_ShareLoadedTrial(e);
-    if ((e->opts & HE_COPY_MARKS) != 0 && e->kind == HE_GEHEIMRAUM)
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0 && e->kind == HE_GEHEIMRAUM)
       he_ShareLoadedSecretRoom(e);
-    if ((e->opts & HE_COPY_MARKS) != 0)
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0)
       he_ShareLoadedBuildWork(e);
-    if ((e->opts & HE_COPY_MARKS) != 0)
+    if ((e->opts & HE_OPT_COPY_MARKS) != 0)
       he_ShareLoadedStaff(e);
     if (e->kind == HE_ERPRESSUNG)
       he_ShareLoadedBlackmail(e);
     if (e->kind == HE_BELEIDIGUNG)
       he_ShareLoadedInsult(e);
-    e->opts &= ~HE_COPY_MARKS;
+    e->opts &= ~HE_OPT_COPY_MARKS;
   }
 }
 
@@ -3076,7 +3075,7 @@ void he_PostEventA6(void) {
 }
 void he_MoveToGroup(AIJOB *e, AIBLD *o, AIOBJ *it, int c) {
   /* a shared errand's room move goes by its messages, applied in place in the events' region (he_errand.h) */
-  if ((e->opts & HE_OPT_ONE_MACHINE) || he_IsSharedErrand(e->kind))
+  if (he_IsSharedErrand(e->kind))
     sv_SendToGroup(o, it, c, e);
   else
     sv_MoveToGroup(o, it, c, e);
@@ -3089,7 +3088,7 @@ void he_EndEventNow(AIJOB *r) {
   r->end = ai_Time_rec;
   if (he_KindShared(r->kind))
     r->stage = HE_STAGE_ENDED;
-  else if (he_IsActive(r))
+  else if (r->opts & HE_OPT_POST)
     cm_SendExSetHE(-1, r);
 }
 /* the port's: posts the event e with the stage key and its end at the clock now (cm_SendExSetHE) and returns the

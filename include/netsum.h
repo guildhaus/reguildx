@@ -20,12 +20,12 @@
 
    tools/netsum_diff.zig compares the logs of the machines of one game (zig build netsum-diff -- <log> <log> ...).
 
-   The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt= mkt=
-   fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nevt1= nfight=".
-   total hashes the parts every machine must agree on (time, chars, bld, obj, off, plr, glob, pos, party, mkt; not
-   fight, which only a fight's machines have, nor evt, whose active copies run ahead by the original's design); loc
-   (fields that may differ by design: the AI decisions of the machine that owns a character, an event's copy marks,
-   the one-machine events whole (nevt1 of them), presentation) and rnd (this thread's random generator, which
+   The summary line: "year <y> <hh>:<mm> total=<16 hex> time= chars= bld= obj= off= plr= glob= pos= party= evt=
+   errand= sevt= mkt= fight= loc= rnd= srnd= nchars= nbld= nobj= nevt= nfight=".
+   total hashes the parts every machine must agree on (time, chars, bld, obj, off, plr, glob, pos, party, evt,
+   errand, sevt, mkt; not fight, which only a fight's machines have); loc (fields that may differ by design: the AI
+   decisions of the machine that owns a character, the news boxes whole, which their human's machine alone has,
+   presentation) and rnd (this thread's random generator, which
    presentation draws from too) are reported but not in it; srnd is the
    simulation's generator (src/zig/simrng.zig), which glob holds (g's simRng, simDraws). Lines starting with '#' are
    notes (the network statistics of each round).

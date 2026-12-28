@@ -1611,8 +1611,6 @@ void he_AllocPatrol(AIJOB *e) {
   e->patrolStep = 0;
   e->patrolRound = 0;
   e->patrolWait = HE_WATCH_FREE;
-  if (e->opts & 4)
-    return;
   memset(cand, -1, sizeof(cand));
   target = gm_BuildQuery(1, 1, e->patrolTarget);
   /* the port's: fixes the original's target and its scene object, read without a test (0x5456f7; 0x545709,
@@ -1687,11 +1685,6 @@ void he_RunPatrol(AIJOB *e) {
 
   if (e->stage == -1) {
     he_FreePatrol(e);
-    return;
-  }
-  if (e->opts & 4) {
-    if (e->stage == -2)
-      he_FreePatrol(e);
     return;
   }
   if (e->stage == -2)
@@ -3063,7 +3056,7 @@ void he_RunPreventEscort(AIJOB *e) {
   if (st >= 0) {
     if (st != 0)
       return;
-    if (!he_IsActive(e))
+    if ((e->opts & HE_OPT_POST) == 0)
       return;
     e->end = ai_Time_rec;
     gm_AddTime(&e->end, 0, 2, 0);
@@ -4300,14 +4293,12 @@ void he_RunAudit(AIJOB *e) {
 void he_StartCountryPatrol(AIJOB *e) {
   AIJOB *g = e;
 
-  if ((e->opts & 4) == 0) {
-    g->gatheringParty = -1;
-    g->gatheringDc = 0;
-    e->start = ai_Time_rec;
-    e->end = ai_Time_rec;
-    gm_AddTime(&e->end, 0, 1, 0);
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  g->gatheringParty = -1;
+  g->gatheringDc = 0;
+  e->start = ai_Time_rec;
+  e->end = ai_Time_rec;
+  gm_AddTime(&e->end, 0, 1, 0);
+  e->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x54bec0, a Ghidra miss: the run handler of the patrol gathering event 0x65 ("Patrol", AIJOB.gathering*: the figures
    ids[0..5] gather at the scene object named place). Freed (stage -2) it frees a not yet started event, else it
@@ -4336,10 +4327,6 @@ void he_RunCountryPatrol(AIJOB *e) {
 
   freeIt = 0;
   if (e->stage == -2) {
-    if ((e->opts & 4) != 0) {
-      he_FreeEvent(e);
-      return;
-    }
     e->stage = 5;
     freeIt = 1;
   }
@@ -4347,8 +4334,6 @@ void he_RunCountryPatrol(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   e->end = ai_Time_rec;
   switch (e->stage) {
   case 0:
@@ -5094,12 +5079,10 @@ void he_RunSkillUp(AIJOB *e) {
 void he_StartBard(AIJOB *e) {
   AIJOB *b = e;
 
-  if ((e->opts & 4) == 0) {
-    b->bardRec = (unsigned short)hmt_RecordCount();
-    b->bardScript = -1;
-    e->end = ai_Time_rec;
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  b->bardRec = (unsigned short)hmt_RecordCount();
+  b->bardScript = -1;
+  e->end = ai_Time_rec;
+  e->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x54da80, the run handler of the bard event: stage 0 draws the song's subject (an hmt record and its text) and
    sets the due clock 3 + random(4) ahead at 10:00; stage 1 shows the news 0x1e29 to every player figure (kinds 6 /
@@ -5125,8 +5108,6 @@ void he_RunBard(AIJOB *e) {
   e->exSlot = -1;
   switch (e->stage) {
   case 0:
-    if ((e->opts & 4) != 0)
-      return;
     b->bardRec = hmt_RandomRecord(b->bardRec);
     b->bardTextOff = hmt_RandomTextOffset(b->bardRec);
     e->end = ai_Time_rec;
@@ -5137,8 +5118,6 @@ void he_RunBard(AIJOB *e) {
     e->exSlot = -1;
     return;
   case 1:
-    if ((e->opts & 4) != 0)
-      return;
     txt_Format(text, TXT_GEDICHT_MSG);
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].id != 0xffff &&
@@ -5208,12 +5187,10 @@ struct ORDSTATS;
 void he_StartPopulation(AIJOB *e) {
   AIJOB *p = e;
 
-  if ((e->opts & 4) == 0) {
-    e->end = ai_Time_rec;
-    p->populationCount = 0;
-    p->populationChance = 0.0f;
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  e->end = ai_Time_rec;
+  p->populationCount = 0;
+  p->populationChance = 0.0f;
+  e->exSlot = cm_SendExSetHE(0, e);
 }
 /* 0x54dec0, the run handler of the population event: stage 1 rates the town (ord_GetStatistics: the free room
    (sumA - chars) / sumA, the share without a home col[3]): few homeless (< 0.1) -> stage 2, newcomers; many
@@ -5236,8 +5213,6 @@ void he_RunPopulation(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   switch (e->stage) {
   case 0:
     p->populationChance *= 0.0f;
@@ -6623,20 +6598,18 @@ void he_StartWalk(AIJOB *e) {
   int i;
 
   e->stage = 0;
-  if ((e->opts & 4) == 0) {
-    for (i = 0; i < 10; i++) {
-      w->walkSlots[i].chr = -1;
-      w->walkSlots[i].target = -1;
-      w->walkSlots[i].stage = 0;
-      w->walkSlots[i].state = 0;
-      w->walkSlots[i].step = 0;
-      w->walkSlots[i].bldIndex = 0;
-    }
-    e->end = ai_Time_rec;
-    e->end.hour = 0xb;
-    e->end.min = 0;
-    e->exSlot = cm_SendExSetHE(0, e);
+  for (i = 0; i < 10; i++) {
+    w->walkSlots[i].chr = -1;
+    w->walkSlots[i].target = -1;
+    w->walkSlots[i].stage = 0;
+    w->walkSlots[i].state = 0;
+    w->walkSlots[i].step = 0;
+    w->walkSlots[i].bldIndex = 0;
   }
+  e->end = ai_Time_rec;
+  e->end.hour = 0xb;
+  e->end.min = 0;
+  e->exSlot = cm_SendExSetHE(0, e);
 }
 
 /* 0x551340, steps one slot of the walk event 0x5512c0: a free slot gives 0; the character (gm_FindChar) walks to
@@ -6921,8 +6894,6 @@ void he_RunWalk(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
   e->end = ai_Time_rec;
@@ -7161,10 +7132,8 @@ void he_RunExamOffer(AIJOB *e) {
 
 void he_StartDue(AIJOB *e) {
 
-  if ((e->opts & 4) == 0) {
-    e->end = e->start;
-    e->exSlot = cm_SendExSetHE(0, e);
-  }
+  e->end = e->start;
+  e->exSlot = cm_SendExSetHE(0, e);
 }
 
 /* 0x552520, the run handler of the delay event 0x80 (its start handler he_StartDue): a negative stage or no day
@@ -7177,8 +7146,6 @@ void he_RunDelay(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   d->delayDays = d->delayDays - 1;
   e->end = ai_Time_rec;
   gm_AddTime(&e->end, 0x18, 0, 0);
@@ -7200,8 +7167,6 @@ void he_RunConversion(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if ((e->opts & 4) != 0)
-    return;
   n = (int)((double)cv->convertLeft <
                     ceil((double)(cv->convertLeft + cv->convertRounds))
                 ? (double)cv->convertLeft

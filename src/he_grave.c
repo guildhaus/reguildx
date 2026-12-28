@@ -410,8 +410,6 @@ void he_AllocHaunting(AIJOB *e) {
   AIJOB *r;
   char text[0x400];
 
-  if (e->opts & 4)
-    return;
   for (r = he_FindEvent(1, 0, HE_SPUK); r != 0; r = he_NextEvent()) {
     if (r != e && r->chr == e->chr && r->hauntVictim == h->hauntVictim)
       break;
@@ -469,8 +467,6 @@ void he_RunHaunting(AIJOB *e) {
       he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
   if (e->exSlot != -1 && cm_GetSlotState(e->exSlot) == CM_SLOT_PENDING)
     return;
   e->exSlot = -1;
@@ -555,8 +551,6 @@ void he_AllocDecay(AIJOB *e) {
   char text[0x400];
   int id, netId;
 
-  if (e->opts & 4)
-    return;
   per = gm_FindChar(d->decayVictim);
   for (r = he_FindEvent(1, 0, HE_HAUCH_DES_VERFALLS); r != 0; r = he_NextEvent()) {
     if (r != e && r->chr == e->chr && r->decayVictim == d->decayVictim)
@@ -730,8 +724,6 @@ void he_AllocPlunder(AIJOB *e) {
   int r;
   LARGE_INTEGER mask;
 
-  if (e->opts & 4)
-    return;
   mask.LowPart = 4;
   mask.HighPart = 0;
   r = ai_PickActionBuildings(&ai_Chars[e->chr], 5, mask.QuadPart, 0, 0, 5,
@@ -764,8 +756,8 @@ void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
    @original case 1 ends with break where the other cases return: VC6 then merges case 2's closing stage++ into
    case 3's copy as the original does (with return it takes case 1's, and case 2's jumps become near jumps).
    The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its draws
-   from the events' stream, its sends in place, its news notices (he_PlunderNews); the offer 0x8b, a one-machine
-   kind, goes from its victim's home (cm.c cm_SendEventFromHome) */
+   from the events' stream, its sends in place, the offer 0x8b's too (a shared kind), its news notices
+   (he_PlunderNews) */
 void he_RunPlunder(AIJOB *e) {
   unsigned short idx;
   int deal[4];
@@ -1428,8 +1420,6 @@ void he_AllocMeeting(AIJOB *e) {
   AIJOB *r;
 
   e->stage = 0;
-  if (e->opts & 4)
-    return;
   e->end = ai_Time_rec;
   for (r = he_FindEvent(2, 0, HE_TREFFEN, 3, e->from); r != 0; r = he_NextEvent()) {
     if (r != e) {
@@ -1638,8 +1628,6 @@ void he_RunMeeting(AIJOB *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->opts & 4)
-    return;
   e->end = ai_Time_rec;
   bld = gm_BuildQuery(1, 1, p->meetingBld);
   if (bld == 0) {

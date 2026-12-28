@@ -8,13 +8,11 @@
 //! simulation state: in the message handlers (cm_Handlers, run by every machine on the server's one order of
 //! messages) and in what they run, but only on paths that every machine takes. It stays on rand() when one machine
 //! makes it alone, or on a path chosen by state that differs between machines:
-//!   - what a character's home machine runs alone (aishared.h ai_IsHome: the simulations' events) and the master
-//!     machine's tasks (CM_NET_MASTER): their results travel as messages;
-//!   - the events (he_Evts): an event whose message has flag 1 exists on its target's machine only (cm_ExLongMessage),
-//!     so all its draws are that machine's (the accident and disease simulations, the graveyard workers, the night
-//!     watch: one per player, each on its own machine); of an event on every machine, the sender's copy is active
-//!     (opts 2), the others passive (opts 4), so a draw behind an opts test is the sender's alone, one without
-//!     is every machine's (the transport's escort, the theft's due times);
+//!   - what a character's home machine runs alone (aishared.h ai_IsHome, cm_HomeBegin) and the master machine's
+//!     tasks (CM_NET_MASTER): their results travel as messages;
+//!   - the events (he_Evts) of the kinds that are not shared (he.h he_KindShared): each machine's display (the news
+//!     boxes, the plague's reaper), made where their human plays (cm_ExLongMessage); a shared kind's records run in
+//!     the events' region and draw from its stream;
 //!   - presentation of any kind (the 3D scene and its models, sounds, the interface).
 //! A draw that one machine makes alone must never take this generator: the others would not advance it, and every
 //! later draw would differ (the checksum log's simRng / simDraws show it at once).

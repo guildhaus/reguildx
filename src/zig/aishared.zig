@@ -220,9 +220,10 @@ pub fn kindShared(kind: u8) bool {
 }
 
 /// the class of a send that names an event of the kind `kind` (null: none, or a message about no event): the
-/// messages of an event (its creation, its post, a member's leave) apply in place for a shared kind
+/// messages of an event (its creation, its post, a member's leave) apply in place for a shared kind, and so does the
+/// leave of a character without a job, which moves nobody (src/sv.c sv_MoveToGroup)
 pub fn sendClassOf(t: frame.Type, kind: ?u8) SendClass {
-    const k = kind orelse return sendClass(t);
+    const k = kind orelse return if (t == .change_player_he) .in_place else sendClass(t);
     return switch (t) {
         .long_message, .set_he, .change_player_he => if (kindShared(k)) .in_place else .event,
         else => sendClass(t),
@@ -415,8 +416,11 @@ test "an event's messages apply in place for a shared kind only" {
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x78));
-        try testing.expectEqual(SendClass.event, sendClassOf(t, null));
     }
+    try testing.expectEqual(SendClass.event, sendClassOf(.long_message, null));
+    try testing.expectEqual(SendClass.event, sendClassOf(.set_he, null));
+    // the leave of a character without a job
+    try testing.expectEqual(SendClass.in_place, sendClassOf(.change_player_he, null));
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place
     try testing.expectEqual(SendClass.event, sendClassOf(.shots, 0x80));
     try testing.expectEqual(SendClass.in_place, sendClassOf(.new_party, 0x3c));

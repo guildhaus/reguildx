@@ -391,7 +391,7 @@ void he_AllocCouncil(AIJOB *e) {
 }
 
 void he_ShareLoadedCouncil(AIJOB *e) {
-  if ((e->opts & HE_OPT_PASSIVE) == 0 || e->stage != 0 || e->end.year != 0 || e->end.hour != 0 || e->end.min != 0 ||
+  if ((e->opts & 4) == 0 || e->stage != 0 || e->end.year != 0 || e->end.hour != 0 || e->end.min != 0 ||
       e->end.sec != 0 || e->start.hour <= HE_COUNCIL_HOUR)
     return;
   gm_AddTime(&e->end, 0x18, 0, 0);

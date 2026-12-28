@@ -264,10 +264,10 @@ void he_RunDueNow(AIJOB *ev);
    gm_FindChar first), the offer events 0x2c (as the suitor or a guest (who[0], who[2], who[5]) the offer's
    crimes are handed over first, cm_SendHandOverCrimes (who[0], who[1], the event's id, 0); as the partner who[1]
    only ended), the events 0x47 (either partner), the trials 0x5e and the trial steps 0x5f (as the teacher). The port's:
-   a shared kind's record has no copy marks, and every machine ends it; a shared offer's crimes are handed back in
-   place (gv_HandOverCrimes), as every machine runs this. Any of the offer's six seats ends it with its crimes handed
-   back: fixes the original's bug, which left the assessors' (who[3], who[4]) out, so that their trial read them
-   through null pointers (he_person.c he_RunTrial), and kept the crimes held for the partner's ended one */
+   every machine ends them, the offer's crimes handed back in place (gv_HandOverCrimes), as every machine runs this.
+   Any of the offer's six seats ends it with its crimes handed back: fixes the original's bug, which left the
+   assessors' (who[3], who[4]) out, so that their trial read them through null pointers (he_person.c he_RunTrial),
+   and kept the crimes held for the partner's ended one */
 void he_EndPersonEvents(AICHAR *p) {
   AICHAR *c = p;
   AIJOB *e;
@@ -276,8 +276,6 @@ void he_EndPersonEvents(AICHAR *p) {
   if (c == 0 || c->id == 0xffff)
     return;
   for (e = he_FindEvent(1, 0, HE_WERBUNG); e != 0; e = he_NextEvent()) {
-    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
-      continue;
     if (e->partner1 == c->netId) {
       gm_FindChar(e->partner2);
       he_EndEventNow(e);
@@ -287,8 +285,6 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_GELIEBTE); e != 0; e = he_NextEvent()) {
-    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
-      continue;
     if (e->partner1 == c->netId) {
       gm_FindChar(e->partner2);
       he_EndEventNow(e);
@@ -298,8 +294,6 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_ERPRESSUNG); e != 0; e = he_NextEvent()) {
-    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
-      continue;
     if (e->partner1 == c->netId) {
       gm_FindChar(e->partner2);
       he_EndEventNow(e);
@@ -309,30 +303,23 @@ void he_EndPersonEvents(AICHAR *p) {
     }
   }
   for (e = he_FindEvent(1, 0, HE_PROZESS); e != 0; e = he_NextEvent()) {
-    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
-      continue;
     a = e->offerWho[0];
     if (a == c->netId || e->offerWho[1] == c->netId || e->offerWho[2] == c->netId || e->offerWho[3] == c->netId ||
         e->offerWho[4] == c->netId || e->offerWho[5] == c->netId) {
-      if (he_KindShared(e->kind))
-        gv_HandOverCrimes(a, e->offerWho[1], e->id, 0);
-      else
-        cm_SendHandOverCrimes(a, e->offerWho[1], e->id, 0);
+      gv_HandOverCrimes(a, e->offerWho[1], e->id, 0);
       he_EndEventNow(e);
     }
   }
   for (e = he_FindEvent(1, 0, HE_BELEIDIGUNG); e != 0; e = he_NextEvent()) {
-    if (!he_KindShared(e->kind) && (e->opts & 1) == 0 && !he_IsActive(e))
-      continue;
     if (e->partner1 == c->netId || e->partner2 == c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_BERUFSAUSBILDUNG); e != 0; e = he_NextEvent()) {
-    if ((he_KindShared(e->kind) || (e->opts & 1) != 0 || he_IsActive(e)) && e->trialTeacher == c->netId)
+    if (e->trialTeacher == c->netId)
       he_EndEventNow(e);
   }
   for (e = he_FindEvent(1, 0, HE_UNI); e != 0; e = he_NextEvent()) {
-    if ((he_KindShared(e->kind) || (e->opts & 1) != 0 || he_IsActive(e)) && e->trialStepTeacher == c->netId)
+    if (e->trialStepTeacher == c->netId)
       he_EndEventNow(e);
   }
 }
@@ -3620,15 +3607,12 @@ void he_RunRepair(AIJOB *e) {
   }
   he_FreeEvent(e);
 }
-/* the port's: an upgrade event of the building b on this machine other than self, 0 when none; inside a shared
-   region one that every machine has (he_SeenShared): a player's upgrade is his machine's event until its mark's
-   message arrives everywhere */
+/* the port's: an upgrade event of the building b other than self, 0 when none */
 static AIJOB *he_UpgradeEventOf(AIBLD *b, AIJOB *self) {
   int i;
 
   for (i = 0; i <= he_EventTop; i++)
-    if (&he_Evts[i] != self && (unsigned char)he_Evts[i].kind == HE_GEB_UPGRADEN && he_Evts[i].from == b->id &&
-        he_SeenShared(&he_Evts[i]))
+    if (&he_Evts[i] != self && (unsigned char)he_Evts[i].kind == HE_GEB_UPGRADEN && he_Evts[i].from == b->id)
       return &he_Evts[i];
   return 0;
 }
@@ -5824,8 +5808,7 @@ void he_AllocKidnap(AIJOB *ev) {
    each gang member half its life value plus a random share. The gang is released (sv_MoveToGroup) and the record
    freed. Stages -2 / -1 send the gang back to the target building and free the record.
    The port's: a shared kind (he_errand.h), run in the events' region on every machine: its draws from the events'
-   stream, its sends in place, its news notices; the ransom message 0x3d, of a kind that is not shared, goes from the
-   master's home (cm.c cm_SendEventFromHome) */
+   stream, its sends in place, the ransom message 0x3d's too (a shared kind), its news notices */
 static int he_GangMemberGone(AIJOB *ev) {
   int k;
 
@@ -8075,8 +8058,6 @@ void he_RunKillPlayer(AIJOB *ev) {
     ev->end = ai_Time_rec;
     gm_AddTime(&ev->end, 0, 0x1e, 0);
     ev->stage++;
-    if ((ev->opts & 4) != 0)
-      he_FreeEvent(ev);
     return;
   case 3:
     if (!AICHAR_IS_HUMAN(p->kind)) {

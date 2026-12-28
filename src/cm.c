@@ -514,18 +514,6 @@ static int cm_SendEvent(const G17MSG *src, AICHAR **c) {
   return e->kind;
 }
 
-/* an event's send of a kind that is not shared, in the events' region: from the home of the character it names
-   (the first index still playing for none), its slot done at once elsewhere */
-static int cm_SendEventFromHome(G17MSG *src, AICHAR *c) {
-  int prev = cm_Home;
-  int r;
-
-  cm_Home = (c != 0 ? ai_IsHome(c) : ai_IsFirstHome()) ? CM_HOME_HERE : CM_HOME_ELSEWHERE;
-  r = cm_QueueSend(src);
-  cm_Home = prev;
-  return r;
-}
-
 /* a send inside a shared region: applied in place, held in its group, or refused (aishared.h) */
 static int cm_SendShared(G17MSG *src) {
   CMSHAREDMSG *g;
@@ -537,9 +525,6 @@ static int cm_SendShared(G17MSG *src) {
     k = cm_SharedSysClass(src->data[0]);
   } else
     k = cm_SharedClassOf(src->type, cm_SendEvent(src, &c));
-  if (k == CM_SHARED_EVENT && ai_CurrentPart() == AI_PART_EVENTS && cm_SharedGroupLen == CM_NO_GROUP &&
-      (src->type == CMMSG_LONG_MESSAGE || src->type == CMMSG_SET_HE || src->type == CMMSG_CHANGE_PLAYER_HE))
-    return cm_SendEventFromHome(src, c);
   if (k == CM_SHARED_EVENT || k == CM_SHARED_SESSION) {
     ai_SharedRefused(k == CM_SHARED_EVENT ? "a class c send refused" : "a session message refused", src->type);
     cm_TakeLongText(0);
@@ -3740,7 +3725,11 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
 /* 0x4c85c0, handler of type 0x1c: creates the job / message box of the long message (AIMSG, 0xf8 bytes copied
    from cm_LongMessage_arr) and its texts (after it in cm_LongMessage_arr); in a network game an event of flag 1 only
    on its target's machine. The port's: the body of the handler but for the event id (cm_ExLongMessage), the message
-   and its texts given, so that he_Notice makes the event of a message it does not send */
+   and its texts given, so that he_Notice makes the event of a message it does not send. Every machine makes the same
+   records: a shared kind's without the flags 1, 2 and 4, and of the kinds that are not shared, each machine's display
+   (the news boxes, the reaper), flag 1's only where its target plays. The original made a computer's flag 1 record on
+   the machine that sent its message alone and turned the flag 2 (post when due) into 4 on the others: an active copy
+   and its passive ones, of the errands (he_errand.h), the crews and every other simulation event */
 
 static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   AICHAR *c;
@@ -3748,21 +3737,11 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   const char *t2;
 
   c = gm_FindChar(msg.to);
-  /* the port's: a shared kind's record is the same on every machine, no machine's copy (he.h he_KindShared) */
   if (he_KindShared(msg.type))
-    msg.flags &= ~(HE_OPT_ONE_MACHINE | HE_OPT_ACTIVE | HE_OPT_PASSIVE);
-  /* the port's: a network game's rule (another machine's player, a computer of a message this machine did not send),
-     where single player's one machine makes every event, on its in-process session too */
-  if (!GAME_SOLO()) {
-    if (msg.flags & 1) {
-      if (c == 0)
-        return 1;
-      if (c->kind == AICHAR_NETPLAYER || (c->kind != AICHAR_PLAYER && s == 0))
-        return 1;
-    }
-    if (s == 0 && (msg.flags & 2))
-      msg.flags = (msg.flags & ~2) | 4;
-  }
+    msg.flags &= ~HE_OPT_COPY_MARKS;
+  /* a computer's news box, which its alloc frees at once (he_c.c he_AllocMessageBox), is not made either */
+  if ((msg.flags & HE_OPT_TARGET_ONLY) && (c == 0 || c->kind != AICHAR_PLAYER))
+    return 1;
   if (msg.type == HE_MESSAGEBOX && he_IsMessageKindFiltered(msg.arg[0]) != 0)
     return 0;
   ev = he_CreateEvent(&msg);

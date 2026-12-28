@@ -35,9 +35,9 @@ unsigned int ns_Fnv32(const void *p, int n);
 unsigned long long ns_Mix(unsigned long long h, unsigned int v);
 
 /* the tables, in the summary line's order (netsum.zig Table) */
-/* NS_T_FIGHT only on the machines of a fight, NS_T_EVT not alike: not in the total (netsum.zig Table.inTotal);
-   NS_T_ERRAND the AI's errands (he_errand.h, shared kinds) and NS_T_SEVT the other shared kinds' events (he.h
-   he_KindShared), in it */
+/* NS_T_FIGHT only on the machines of a fight: not in the total (netsum.zig Table.inTotal); NS_T_EVT the events of the
+   kinds that are not shared, NS_T_ERRAND the AI's errands (he_errand.h, shared kinds) and NS_T_SEVT the other shared
+   kinds' events (he.h he_KindShared), in it */
 enum {
   NS_T_TIME,
   NS_T_CHARS,
@@ -60,7 +60,7 @@ enum {
 void ns_MinuteStart(int year, unsigned int hour, int min);
 /* entry i of table t, in use, into the minute's sums */
 void ns_SumRow(int t, int i, NSROW *r);
-/* entry i of table t, which only this machine has by design (a one-machine event): into loc only, counted apart */
+/* entry i of table t, which only this machine has by design (a news box): into loc only */
 void ns_SumLocal(int t, int i, NSROW *r);
 /* the minute's total: the hash of the parts every machine must agree on */
 unsigned long long ns_Total(void);

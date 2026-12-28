@@ -75,8 +75,6 @@ int ai_HomeSlot(const AICHAR *c) {
 
 int ai_IsHome(const AICHAR *c) { return ai_HomeSlot(c) == ai_NetPlayer; }
 
-int ai_IsFirstHome(void) { return ai_LiveSlot(0, ai_Players(), ai_HomesLeft) == ai_NetPlayer; }
-
 static AICHAR *ai_SlotPlayer(int slot) {
   AICHAR *p, *first = 0;
   int i;

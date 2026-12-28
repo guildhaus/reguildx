@@ -99,13 +99,13 @@ extern char he_OptsPathArr
     [256]; /* 0x6fa0e0, the options INI path he_LoadMessageFilter copies from ai_OptionsFileArray */
 /* the event kinds with handlers: a record's kind below it runs (he_SetEventHandlers' range) */
 #define HE_KINDS 0xa7
-/* AIJOB.opts 2: this machine holds the event's active copy, the machine its message came from; the others' copies
-   are passive (4) */
-#define HE_OPT_ACTIVE 0x2
-#define HE_OPT_PASSIVE 0x4
-/* AIJOB.opts 1: in a network game the event is on one machine only, its target player's, or for a computer the
-   machine its message came from (cm.c cm_MakeLongMessageEvent) */
-#define HE_OPT_ONE_MACHINE 0x1
+/* AIJOB.opts 1, 2 and 4, the message's flags: 1 the record is made only where its target plays (a computer's where
+   the message was sent; cm.c cm_MakeLongMessageEvent), 2 the original's handlers post it when due. A shared kind's
+   record has none of them; an older network save's records carry them as copy marks (2 active, 4 passive), which
+   its load takes off (he_ShareLoadedEvents) */
+#define HE_OPT_TARGET_ONLY 0x1
+#define HE_OPT_POST 0x2
+#define HE_OPT_COPY_MARKS 0x7
 /* AIJOB.opts 8: the record is listed in the event bar's quick list (he_QuickList), whose runner runs it every frame;
    a shared question's window only (he.c he_RunQuickList) */
 #define HE_OPT_IN_BAR 0x8
@@ -213,9 +213,6 @@ void he_AskQuestion(struct AIJOB *ev, int hours);
 int he_AnswerQuestion(struct AIJOB *ev, int answer);
 /* the first question of the kind, by id, that asks the character `chr` (an index of ai_Chars) now; 0 none */
 struct AIJOB *he_QuestionFor(int chr, int kind);
-/* the port's gate of seam B (docs/simulation.md): every machine runs a shared event's alloc and run handlers, so a
-   follow-up that needs local state is sent by the active copy alone */
-#define he_IsActive(e) (((e)->opts & HE_OPT_ACTIVE) != 0)
 int he_ShowNews(int pid, int from, char *text, int tflags, int news,
                 char *text2);
 /* the port's: he_ShowNews as a local output: called on every machine alike, the box only where `pid` plays (he.c) */
@@ -328,7 +325,7 @@ void he_InnReport(void);
    main_DayTurn) */
 void he_DailyEventChecks(void);
 /* an older network save's council 0xa2 (he_council.c): a passive copy whose alloc set nothing (opts 4) and that its
-   first post has not reached takes the due its active copy's alloc gave it at the same start */
+   first post had not reached takes the due its active copy's alloc gave it at the same start */
 void he_ShareLoadedCouncil(struct AIJOB *e);
 void he_PostEvent3a(void);
 void he_PostEvent3b(void);
@@ -431,7 +428,8 @@ extern char
     he_FindFirst; /* 0x6f2624, 1 while main_CursorPtr stands on the first record he_FindEvent found:
                      he_NextEvent tests it before stepping on */
 /* the port's: a shared region's search (aishared.h) walks the records by their id, he_FindAfter the last one found,
-   and leaves out a network game's one-machine events; he_SeenShared(e): whether the code running now may read e */
+   and leaves out a network game's records of the kinds that are not shared, each machine's display (the news boxes);
+   he_SeenShared(e): whether the code running now may read e */
 extern char he_FindOrdered;
 extern int he_FindAfter;
 int he_SeenShared(const struct AIJOB *e);

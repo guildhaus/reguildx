@@ -83,8 +83,9 @@ How code that every machine runs keeps one machine's side effects to one machine
   which sends.
 - **B. A handler never sends.** A follow-up that every machine can compute is written in place by every machine (the
   field itself, `gv_Bury`, `amt_ExecuteOfficeMessage`, `sim_MoveBuildingMoney`). The gates for what runs on one
-  machine (cm.h `cm_IsIssuer(s)`, he.h `he_IsActive(e)`, `cm_IsDayMaster()`) are the original's split authority; new
-  code does not use them to decide and send.
+  machine (cm.h `cm_IsIssuer(s)`, `cm_IsDayMaster()`) are the original's split authority; new code does not use them
+  to decide and send. An event has no such gate: every record is one state on every machine but a news box, which is
+  its human's machine's display.
 - **C. Event field commands.** Contested event fields change by player commands with compare-and-set: the first in
   the server's order wins, a later one is refused alike everywhere. `watch_bind` is the rule that binds a watch to an
   attack; every attack is a shared kind and binds by it in place (`sim_BindWatchHere`), so no code issues the command.
@@ -108,7 +109,8 @@ index falls to the first index still playing (`ai_LiveSlot`). `ai_IsHome(c)` ask
 - Each send's slot takes its final state. A handler that gives its slot a value keeps it (`cm_KeepValue`: a hired or
   created character, a bought object); without `cm_KeepValue` it gives none in place.
 - A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole.
-- Event searches walk the records by id (`he_FindOrdered`) and skip a network game's one-machine events.
+- Event searches walk the records by id (`he_FindOrdered`) and skip a network game's records of the kinds that are
+  not shared (the news boxes, each machine's display).
 - A send's class comes from aishared.zig `sendClass`. A shared kind's event messages and a party record's changes
   are plain state. An event's, a fight's or a cutscene's own message that is not sent from home, a session message,
   a group left open and a wait for an answer are refused and traced "ai: shared region: ..."; netsim fails a run on

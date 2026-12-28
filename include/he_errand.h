@@ -2,9 +2,10 @@
 
    The original made the errands events of one machine (a message's flag 1, cm.c cm_MakeLongMessageEvent): the
    issuer's, which the AI reads them back on, and the crime masters' crews copies on every machine, the sender's
-   active. In the port they are shared kinds (he_IsSharedErrand, he.h he_KindShared): a business's (the production,
-   mining, deposits, harvest, herbs and animals, the item sales, the customers, the cart repairs, the trade watches,
-   the storage slots and capacity, the renovations and upgrades), the crime masters' (the kidnap, the burglary, the
+   active (opts 2) and the others' passive (4). In the port they are shared kinds (he_IsSharedErrand, he.h
+   he_KindShared), as every other simulation event is, without copies: a business's (the production, mining,
+   deposits, harvest, herbs and animals, the item sales, the customers, the cart repairs, the trade watches, the
+   storage slots and capacity, the renovations and upgrades), the crime masters' (the kidnap, the burglary, the
    building spying, the attack, the pickpockets, the town guard's audit, the watches, the raids, the patrols of the
    surroundings, the ambushes and the robbers' camp's robberies and protection money), the trainings (a crime
    master's, a character's skill, a graveyard's) and the healing, a graveyard's or gypsy camp's (the master's own
@@ -33,15 +34,14 @@ void he_ErrandMoveOut(struct AIJOB *e, struct AICHAR *c);
 void he_ErrandFreeMember(struct AIJOB *e, struct AICHAR *c);
 /* a crime event's handler puts c on the job (sv.c sv_MoveToGroup) */
 void he_ErrandJoin(struct AIJOB *e, struct AICHAR *c);
-/* c leaves e where every machine frees it at one point: in place with his job kind where e is a shared errand, as
-   the leave messages the handler sent would find no job once it is freed; elsewhere as sv.c sv_MoveToGroup moves
-   him */
+/* c leaves e where every machine frees it at one point: in place with his job kind, as the leave messages the
+   handler sent would find no job once it is freed */
 void he_ErrandLeaveAtFree(struct AIJOB *e, struct AICHAR *c);
 /* the port's: a handler that frees e with the members the original left on it (the watch, the protection money):
    each leaves as he_ErrandLeaveAtFree has him */
 void he_ErrandFreeCrew(struct AIJOB *e);
 /* sv.c sv_MoveToGroup: the last member left the group event e (an ambush, an attack, a robbery, a show), whose end the
-   original posted (cm_SendExSetHE -1): a shared errand's in place as he_ErrandEndDue, another's posted */
+   original posted (cm_SendExSetHE -1): in place as he_ErrandEndDue */
 void he_GroupEmptied(struct AIJOB *e);
 /* he_FreeEvents: every record freed at once (a new game, a load) */
 void he_ErrandsFreeAll(int on);

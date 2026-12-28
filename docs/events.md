@@ -1,16 +1,20 @@
 # The shared events
 
-The original ran an event as copies: one machine's active copy decided, the others followed its posts, or only one
-machine had the record at all. An event kind is shared simulation when it is listed in aishared.zig `shared_kinds`
-(he.h `he_KindShared`); that list, with a line per kind and its handler, is the reference for which kinds are shared.
-Its records are one state on every machine. docs/simulation.md has the shared region and the seams this builds on.
+The original ran an event as copies: one machine's active copy decided (opts 2), the others followed its posts
+(passive, opts 4), or only one machine had the record at all (flag 1). An event kind is shared simulation when it is
+listed in aishared.zig `shared_kinds` (he.h `he_KindShared`); that list, with a line per kind and its handler, is the
+reference for which kinds are shared. Its records are one state on every machine. Every simulation event is of a
+shared kind; the kinds that are not shared are each machine's display: the news boxes, the plague's reaper, the tips
+and the tutorial, made only where their human plays (flag 1) and local in netsum. docs/simulation.md has the shared
+region and the seams this builds on.
 
 ## The rules of a shared kind
 
 - **Made everywhere.** Its message makes the record on every machine without copy marks (cm.c
-  `cm_MakeLongMessageEvent` takes off flags 1, 2 and 4, single player too), so its handlers never see an active or
-  passive copy. Its alloc handler runs in the events' region (`AI_PART_EVENTS`). Every machine counts one event id for
-  an event message, made or not, so no two records share an id.
+  `cm_MakeLongMessageEvent` takes off flags 1, 2 and 4, single player too), so its handlers have no copy to ask
+  for. An older save's marks come off at its load (docs/saves.md). Its alloc handler runs in the events' region
+  (`AI_PART_EVENTS`). Every machine counts one event id for an event message, made or not, so no two records share an
+  id.
 - **Run in id order.** `he_RunEvents` first runs the due shared records in the events' region by ascending id: the
   slots differ between machines, the ids do not. A handler may free any record, its own too. A record made during the
   pass runs from the next minute on. A record whose message asked for every frame (flag 0x10) runs at every minute's
@@ -18,8 +22,8 @@ Its records are one state on every machine. docs/simulation.md has the shared re
   day end's message (`he_RunRoundEvents`), as only the original's round start ran them. The per-frame runners leave
   the shared kinds out, but for a question's window.
 - **In-place messages.** In a region a shared kind's `long_message`, `set_he` and `change_player_he` apply in place
-  (aishared.zig `sendClassOf`); a record made in place gives its slot the record. In the events' region a message of a
-  kind that is not shared goes from the home of the character it names (cm.c `cm_SendEventFromHome`).
+  (aishared.zig `sendClassOf`); a record made in place gives its slot the record. A message of a kind that is not
+  shared is refused in a region: news are notices.
 - **No send slot to wait for.** A record's run starts with its send slot cleared (`exSlot` -1): its sends applied in
   place, and the slot number is each machine's own, which its send ring lends again. A slot's value is read in the run
   that made the send.
@@ -28,7 +32,7 @@ Its records are one state on every machine. docs/simulation.md has the shared re
 - **Checked whole.** Their rows are netsum's table `sevt`, in the total.
 
 A kind joins by its line in `shared_kinds` once its handlers read and write only what every machine has alike: no
-`he_IsActive` gate, no local player, no per-frame run.
+copy's gate, no local player, no per-frame run.
 
 ## The kinds
 
@@ -182,8 +186,8 @@ every machine, their alloc and runs in the events' region, no posts, no copies.
 - The player's windows move a worker into or out of a job by the command `job_move`, which every machine applies on
   arrival; a job waiting for its first workers starts work in that move. A join is refused while the building's master
   runs it.
-- What they send of a one-machine kind goes from its character's home: the skill training's level up, the passed
-  exam. The trade watch's transports are made in place.
+- What they send applies in place, the skill training's level up and the passed exam too. The trade watch's
+  transports are made in place.
 - A burglary or a robbery the watch sees binds it in place by `watch_bind`'s rule, reading only the guards in the
   town, whose bodies every machine has alike, and not the claims in flight. A fight's host is the human of the first
   index still playing; a loot without a fight draws from the region's stream.

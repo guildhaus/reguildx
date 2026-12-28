@@ -915,8 +915,7 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
 /* 0x4b8c80, message 0x23: as 0x4b8a10, but the chosen job is sent with the time as its end (he_SendDueNow; the
    original stamped the record first, 0x52), 0x4c5010 / 0x4c4c60 are told, and the text gets the value s of the cart
    and its 0x4ffe90 (2, 5, 6) goods (0x5087f0). The original ran it on its character's machine only, while the
-   transport job is on every machine; the port's region sends the job's post from its character's home (cm.c
-   cm_SendEventFromHome) */
+   transport job is on every machine; the port's region applies the job's post in place (a shared kind) */
 
 int ai_MsgJobTime(G14MSG *m) {
   AICHAR *c;
