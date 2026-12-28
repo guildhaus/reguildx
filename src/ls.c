@@ -15,6 +15,7 @@ struct D3SM;
 #include "txt.h"
 #include "data_views.h"
 #include "ls.h"
+#include "preview.h"
 #include "d3_types.h"
 #define GAPDATA __declspec(align(1)) unsigned char
 
@@ -200,24 +201,22 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
    0xffff), "SCENARIO" and zero bytes (the worth word is then written uninitialized, as in the original), then
    ls_SaveSlot, the id of the player's building (or the fallback one, -1 none), the id of the object the info panel
    shows (-1 none), the second word of the 8 cm_SaveAcks slots, the screen shot (0xa0 x 0x78 pixels of
-   ai_ScrImage_arr split into 3 bytes each by dd_SplitRGB, 0xe100 bytes), ai_Difficulty and the first 0x60 bytes of
+   ai_ScrImage_arr split into 3 bytes each by preview_ToRGB, 0xe100 bytes), ai_Difficulty and the first 0x60 bytes of
    ls_stPathSave. Returns 1, 0 when one of the checked writes fails (the shot buffer is then not freed). */
 
 int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   unsigned char noJob, noByteD, noOffice, noByte9;
   int ref;
   int worth;
-  int y;
   unsigned char *shot;
   int version;
   char noText[0x10] = "SCENARIO";
   LSHDR hdr;
-  int i, x, k;
+  int i;
   GMPLAYERSLOT *slot;
 
   noByte9 = noByteD = noOffice = noJob = 0;
   ref = -1;
-  k = 0;
   shot = (unsigned char *)mem_Alloc(0xe100, "ls:tmp");
   memset(&hdr, 0, sizeof(hdr)); /* the port's: the player name is written as 0x20 bytes, the stack's after its end;
                                     the network save's acknowledgement hashes them (ai_SaveNetworkGame), so a replay's
@@ -294,13 +293,8 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   vfs_fwrite(&ref, sizeof(ref), 1, f);
   for (i = 0; i < 8; i++)
     vfs_fwrite(&cm_SaveAcks[i][1], sizeof(cm_SaveAcks[i][1]), 1, f);
-  for (y = 0; y < 0x78; y++) {
-    for (x = 0; x < 0xa0; x++) {
-      dd_SplitRGB(ai_ScrImage_arr[k], shot + k * 3, shot + k * 3 + 1,
-                  shot + k * 3 + 2);
-      k++;
-    }
-  }
+  /* fixes the original's bug: its dd_SplitRGB (tl:0x507c1e) reads the display's format, the shot is R5G6B5 */
+  preview_ToRGB(ai_ScrImage_arr, shot);
   if (vfs_fwrite(shot, 0xe100, 1, f) <= 0)
     return 0;
   if (shot != 0)
@@ -1489,11 +1483,11 @@ close:
 }
 /* 0x51cee0, reads the header of a save game into h (an LSHDR), each field from the version it came in
    with (the version itself goes to ls_Version); the 160 x 120 screen shot (24 bit, 0xe100 bytes) is converted
-   into ai_ScrImage_arr. Returns 1, 0 when a read fails or the version is below 0x10025 */
+   into ai_ScrImage_arr by preview_FromRGB. Returns 1, 0 when a read fails or the version is below 0x10025 */
 
 int ls_ReadSaveHeader(VFSFILE *f, LSHDR *hd) {
   char *shot;
-  int i, j, k = 0;
+  int i;
 
   shot = (char *)mem_Alloc(0xe100, "ls:tmp");
   LS_R(&hd->version, 4)
@@ -1530,14 +1524,8 @@ int ls_ReadSaveHeader(VFSFILE *f, LSHDR *hd) {
         LS_R(&hd->party[i], 4)
     }
     LS_R(shot, 0xe100)
-    for (j = 0x78; j != 0;
-         j--) { /* the 160 x 120 screen shot, 24 bit, into the 16-bit image */
-      for (i = 0xa0; i != 0; i--) {
-        ai_ScrImage_arr[k] =
-            dd_RGB(shot[k * 3], shot[k * 3 + 1], shot[k * 3 + 2]);
-        k++;
-      }
-    }
+    /* fixes the original's bug: its dd_RGB (tl:0x50b48d) packs in the display's format, the image is R5G6B5 */
+    preview_FromRGB((unsigned char *)shot, ai_ScrImage_arr);
   }
   if (shot != 0)
     mem_Free(shot);

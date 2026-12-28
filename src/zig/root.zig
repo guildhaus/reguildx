@@ -54,6 +54,9 @@ const drawprev_c = @import("drawprev_c.zig");
 /// the C half (include/d3.h D3BLENDNODE).
 pub const drawblend = @import("drawblend.zig");
 const drawblend_c = @import("drawblend_c.zig");
+/// A save game's preview in the header's form, and preview_c.zig its exports for the C half (include/preview.h).
+pub const preview = @import("preview.zig");
+const preview_c = @import("preview_c.zig");
 
 comptime {
     _ = vfs_c;
@@ -67,6 +70,7 @@ comptime {
     _ = drawclock_c;
     _ = drawprev_c;
     _ = drawblend_c;
+    _ = preview_c;
 }
 
 test {
@@ -87,4 +91,5 @@ test {
     _ = drawclock_c;
     _ = drawprev_c;
     _ = drawblend_c;
+    _ = preview_c;
 }
