@@ -176,7 +176,7 @@ void agi_Points(void *f, AGICTX *c) {
   util_ReadLine(f);
 }
 /* 0x44ee40, empty body: the no-op default used wherever a triangle / picture callback is required
-   (d3_TriangleFuncs entries, skipped picture types), called with different signatures */
+   (the exe's software triangle fillers at 0xfe75e0, skipped picture types), called with different signatures */
 
 void d3io_NoopCallback(void *t) {}
 /* 0x44ee50, "LOCAL" / "ANIM" keyword of the text format */

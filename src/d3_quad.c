@@ -1,6 +1,5 @@
 /* d3_quad.c -- Quad tree over the objects of a scene. */
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "d3_quad.h"
 #include "d3_engine.h"

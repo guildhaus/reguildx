@@ -4,7 +4,6 @@
 #include <math.h>
 #include <string.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "d3_fl.h"
 #include "d3_snd.h"

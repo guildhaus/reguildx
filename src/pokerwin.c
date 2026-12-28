@@ -1,7 +1,6 @@
 /* pokerwin.c -- The gypsy's poker windows. */
 #include "txt_views.h"
 #include <windows.h>
-#include <ddraw.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfs.h"

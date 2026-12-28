@@ -1,7 +1,6 @@
 /* sndc.c -- Sound script commands. */
 #include <stdio.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "sndc.h"
 #include "d3_snd.h"

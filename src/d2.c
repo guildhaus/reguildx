@@ -15,7 +15,6 @@
 #include <stdarg.h>
 #include <ctype.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "err.h"
 #include "di_input.h"

@@ -14,7 +14,6 @@
 #include "txt.h"
 #include "di_input.h"
 #include "evt.h"
-#include <d3d.h>
 #include "d3.h"
 #include "d3_light.h"
 #include "d3_engine.h"
@@ -5968,7 +5967,9 @@ char main_AppDir[288]; /* 0x75e240 */
 char main_OwnDir[MAX_PATH];
 char main_BaseGfxPath[264];
 char main_NetSaveName_str
-    [MAX_PATH]; /* 0x75e360, the network game's city / save name (sprintf "%s/%s.net", read for "gamedata/network/%s.SAV"); size: 257..288 bytes, as LINK's pad puts ai_OptionsFileArray (32-aligned) at 0x75e480 and no code reads past the name (tools/exe/commongaps.py); MAX_PATH taken */
+    [MAX_PATH]; /* 0x75e360, the network game's city / save name (sprintf "%s/%s.net", read for
+                   "gamedata/network/%s.SAV"); size: 257..288 bytes, as LINK's pad puts ai_OptionsFileArray
+                   (32-aligned) at 0x75e480 and no code reads past the name; MAX_PATH taken */
 int main_PlatformNT_dx7; /* 0x75e62c, the OS is NT based (dwPlatformId != VER_PLATFORM_WIN32_WINDOWS) */
 struct SBBANK *
     main_BankWind; /* 0x75e630, the wind sample bank (sb_LoadSampleBank "natur\wind.sbf" at the game start) */

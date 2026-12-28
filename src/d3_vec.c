@@ -1,7 +1,6 @@
 /* d3_vec.c -- Angle, vector and matrix helpers and the engine's axes. */
 #include <math.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "d3_vec.h"
 #include "f3init.h"

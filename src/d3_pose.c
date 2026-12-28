@@ -1,6 +1,5 @@
 /* d3_pose.c -- Object pose helpers. */
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "d3_pose.h"
 #include "d3_vec.h"

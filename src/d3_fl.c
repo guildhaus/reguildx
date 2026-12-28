@@ -6,10 +6,7 @@
 #include <windows.h>
 #include <d3dx8.h>
 #include "d8_vesa.h"
-/* d3.h declares it with the exe's parameters */
-#define d3_SetBlendState d3_SetBlendState_exe
 #include "d3.h"
-#undef d3_SetBlendState
 #include "d3_engine.h"
 #include "d3_fl.h"
 #include "d3_light.h"
@@ -21,8 +18,6 @@
 #include "ch.h"
 #include "rng.h" /* rng_PresRand, the port's presentation generator: the texture jitter, rand() in the original */
 
-void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
-                      unsigned char twosided);  /* tl:0x4307d0, d3_scene */
 char *tex_FindFile(char *name);                 /* tl, ts_texture */
 extern D3DVIEWPORT8 d3d_Viewport;               /* tl:0xff7ae0, d3_d3d */
 extern D3DXMATRIX d3d_Projection;               /* tl:0xff7b00, d3_d3d */

@@ -4,12 +4,7 @@
 /* clang-format on */
 #include <windows.h>
 #include "d8_vesa.h"
-/* d3.h declares these with the exe's parameters */
-#define d3_BeginScene d3_BeginScene_int
-#define d3_SetBlendState d3_SetBlendState_int
 #include "d3.h"
-#undef d3_BeginScene
-#undef d3_SetBlendState
 
 /* unit split: the definitions of d3_d3d (src/d3_d3d.c) the functions of d3_scene use */
 extern unsigned char d3d_zbuffer, d3d_balpha, d3d_glow, d3d_colorkey, d3d_fog, d3d_TwoSided, d3d_EnvMap,

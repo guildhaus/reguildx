@@ -12,7 +12,6 @@ struct D3SM;
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
-#include <d3d.h>
 #include "he.h"
 void he_NoHandlerB(
     struct AIJOB *

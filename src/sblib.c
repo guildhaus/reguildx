@@ -6,7 +6,6 @@ struct SBBANK;
 #include <string.h>
 #include <time.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "sfx.h"
 #include "mem.h"

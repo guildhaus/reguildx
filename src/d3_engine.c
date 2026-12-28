@@ -24,27 +24,16 @@
 #define d3_UpdateObject d3_UpdateObject_int
 /* and d3_UpdateWorldMatrix's third parameter as int; it is a char. */
 #define d3_UpdateWorldMatrix d3_UpdateWorldMatrix_int
-/* and d3_BeginScene / d3_SetBlendState with the exe's parameters (the TL's: below) */
-#define d3_BeginScene d3_BeginScene_int
-#define d3_SetBlendState d3_SetBlendState_int
 #include "d3.h"
 #undef d3_ForEachObject
 #undef d3_UpdateObject
 #undef d3_UpdateWorldMatrix
-#undef d3_BeginScene
-#undef d3_SetBlendState
 #include "d3_sky.h"
 #include "d3_vec.h"
 #include "d3_engine.h"
 extern unsigned char
     d3_NoTextures; /* 0x63345d, defined below; ecmd.c declares it int (it stores a dword) */
 #include "d3_anim.h"
-/* d3_mir.h types d3_MirDrawObject / d3_MirBeginFrame with D3MIRROR *; d3_engine.h keeps the D3OBJECT * views. */
-#define d3_MirDrawObject d3_Unk4550e0_mirview
-#define d3_MirBeginFrame d3_Unk4554b0_mirview
-#include "d3_mir.h"
-#undef d3_MirDrawObject
-#undef d3_MirBeginFrame
 #include "d3_light.h"
 #include "data_views.h"
 #include "d3_d3d.h"
@@ -95,9 +84,6 @@ typedef struct D3RENDERREC {
   struct D3RENDERREC *nextGroup; /* 0x28 */
 } D3RENDERREC;
 /* the TL's other units (their prototypes on the exe's headers differ or are not there) */
-void d3_BeginScene(unsigned char fog, DWORD fogcol, unsigned char zbuffer); /* tl:0x430660, d3_scene */
-void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
-                      unsigned char twosided); /* tl:0x4307d0, d3_scene */
 void d3_LightCollect(D3OBJECT *camera, unsigned char types); /* tl:0x446890, d3_light */
 void d3_LightSetup(float r, float scale, D3VECTOR4 *pts, D3MATRIX *posm, D3MATRIX *dirm); /* tl:0x446a70 */
 extern D3OBJECT *d3l_Visible;                     /* tl:0x661a0c, d3_light */
@@ -227,7 +213,7 @@ char d3_ForEachObject2(D3SCENE *scene, D3OBJECT *obj, unsigned int mask,
 }
 
 /* 0x4391d0, sets up the view frustum planes (d3_Planes), the corner directions (d3engine_Frustum) and the
-   plane lists of the 64 clip codes (d3engine_ClipInfo_tbl).
+   plane lists of the 64 clip codes (0xfc3020).
    */
 
 void d3_SetupFrustum(void) { /* tl:0x430e10: no clip code table (the TL clips through the device) */
@@ -841,16 +827,16 @@ void d3_SetObjectRotXYZ(D3OBJECT *obj, float x, float y, float z) {
 }
 /* 0x43b950, sets the view rectangle, the depth range and the projection scale. d3engine_ScreenH_val / d3_ScreenW_ey6
    (0xfc2df0, 0xfc2df4) are the int screen height / width last set (every caller passes d2_ScreenWidth,
-   d2_ScreenHVar or d3engine_CfgInfo.w, d3engine_CfgInfo.h); they are write-only - this function's change check compares them and
-   d3_SetFogRange / d3_SetFog pass them back unchanged. d3_ViewBottomEffect_val is the bottom edge as 16.16 fixed, d3_flViewZScale a scale
-   set to 1 (a reasoned guess: neither has a reader). */
+   d2_ScreenHVar or d3engine_CfgInfo.w, d3engine_CfgInfo.h); they are write-only - this function's change check
+   compares them and d3_SetFogRange / d3_SetFog pass them back unchanged. d3_ViewBottomEffect_val is the bottom edge
+   as 16.16 fixed, the float at 0xfc2ddc a scale set to 1 (a reasoned guess: neither has a reader). */
 
 extern float d3e_AspectF; /* tl:0xfe7918, below */
 
 void d3_SetViewport(float w, float h, float x, float y, float zn, float zf,
-                    float scale, int a, int b) { /* tl:0x431ee0, no d3_ViewBottomEffect_val / d3_flViewZScale / cleared flags; the
-                                    projection goes to the device (d3d_SetViewport) after the frustum; scale stored
-                                    after the aspect (the store between moves the whole store block) */
+                    float scale, int a, int b) { /* tl:0x431ee0, no d3_ViewBottomEffect_val / 0xfc2ddc / cleared
+                                    flags; the projection goes to the device (d3d_SetViewport) after the frustum;
+                                    scale stored after the aspect (the store between moves the whole store block) */
   int left, top, right, bottom;
   float hw, hh;
 
@@ -2092,7 +2078,6 @@ D3OBJECT d3engine_ObjEnd; /* 0xfc2700, list end marker */
 float d3e_ScaleY;   /* 0xfc2944 */
 float d3e_AspectF;   /* tl:0xfe7918, the screen's height / width against 3 / 4 (d3_SetViewport; ours) */
 float d3_FogFactor; /* 0xfc2948 */
-float d3_Dist2;    /* 0xfc294c */
 D3VECTOR4
 d3engine_Frustum[5]; /* 0xfc2960, corner directions of the view, then (0, 0, 1) */
 float d3_FogBegin1;              /* 0xfc29bc */
@@ -2101,20 +2086,17 @@ int d3_VertexCount;                /* 0xfc2dc4 */
 unsigned int d3_SortCount_cnt;       /* 0xfc2dcc */
 float d3_flInvFarZ;                /* 0xfc2dd4, 1 / d3_flFarZ */
 float d3_flEndFog;                 /* 0xfc2dd8 */
-float d3_flViewZScale;             /* 0xfc2ddc */
 int d3engine_ScreenH_val;                  /* 0xfc2df0 */
 int d3_ScreenW_ey6;                  /* 0xfc2df4 */
 D3BGF
 d3engine_ListStockStart; /* 0xfc2e00, the head sentinel of the stock object list (D3BGF, d3_io_t.h; 0x20c bytes up to
                             d3_FogBegin_val): its next at 0xfc2ffc is the list's first stock object, its prev at 0xfc3000 */
 float d3_FogBegin_val; /* 0xfc300c */
-D3CLIPINFO d3engine_ClipInfo_tbl[64]; /* 0xfc3020 */
 float d3_FovX_apu7;              /* 0xfc4a20 */
 D3BGF
 d3_LstEndStock; /* 0xfc4a40, the end sentinel of the stock object list (D3BGF, d3_io_t.h): d3io_LoadObjectFile links new ones in before it */
 float
     d3e_FovYVar; /* 0xfc4c4c, half the vertical view angle (d3_FovX_apu7 the horizontal one) */
-D3VERTEX *d3_ClipLstArr[2][0x80]; /* 0xfc4c60, polygon vertex lists (ping-pong) */
 D3CLIPSTATE
 d3_stStateClip; /* 0xfc5060, d3_ClipNone, d3_ClipFlagA / B and the frustum planes d3_Planes (d3_engine.h) */
 int d3e_EdgeXArray
@@ -2128,9 +2110,7 @@ float d3_fZMax;                    /* 0xfc5338 */
 float d3_FogEnd2_ay6;                 /* 0xfc5340 */
 float d3_MinZ_val;                    /* 0xfc5344 */
 float d3_ScaleXVal;                  /* 0xfc5348, projection */
-D3VERTEX d3_aClipPool[128];        /* 0xfc5360, vertices made by the clipper */
 int d3_TriCnt_val;                  /* 0xfc7b60 */
-unsigned char d3_Noise_aho5[256][256]; /* 0xfc7b80 */
 int d3_ViewBottomEffect_val;              /* 0xfe73a4 */
 float d3_ViewX_py9;                   /* 0xfe73a8 */
 float d3_fZNear;                   /* 0xfe73b4 */
@@ -2144,7 +2124,6 @@ int d3_DrawnVerts_ari3; /* 0xfe75b0, vertices drawn this frame (d3_DrawSorted re
 int d3_TexSwitches_val;   /* 0xfe75b4 */
 float d3_HalfH_val;           /* 0xfe75b8 */
 float d3_YAngHalf;      /* 0xfe75bc */
-D3TRIFUNC d3_TriangleFuncs[6]; /* 0xfe75e0, software triangle fillers by mode */
 float d3_WHalf;           /* 0xfe75f8 */
 float d3_XCenter;         /* 0xfe75fc */
 float d3engine_XAngleHalf;      /* 0xfe7600 */

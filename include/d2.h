@@ -8,8 +8,6 @@ struct VFSFILE;
 struct D3OBJECT;
 struct D2BANK;
 
-struct IDirectDrawSurface4; /* <ddraw.h>, for the surface prototypes below */
-struct _DDSURFACEDESC2;
 struct _D3DSURFACE_DESC; /* <d3d8.h>, the TL's d2_GetSurfaceDesc */
 #include "d2_types.h"
 
@@ -396,8 +394,6 @@ int d2_Open(int unk, int w, int h, char *dir,
 void d2_RaiseViewWindows(int view); /* 0x4741a0, raises the windows of a view */
 
 /* 0x4741f0..0x476c00 (round 18) */
-int d2_BlitPartToDD(int sx, int sy, int w, int h, D2SURF *src, int x, int y,
-                    struct IDirectDrawSurface4 *dst); /* 0x4794c0 */
 int d2_BlitPartFromDD(int sx, int sy, int w, int h, struct IDirect3DTexture8 *src, int x, int y,
                       D2SURF *dst); /* tl:0x468a10, the TL's: a part of a Direct3D texture onto a D2SURF */
 struct VFSDIR;

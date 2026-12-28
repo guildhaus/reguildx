@@ -1,6 +1,5 @@
 struct VFSFILE;
 struct D3OBJECT;
-struct D3MIRROR;
 struct
     D3FLMAP; /* the tag (d3_fl.h spells it out; MS compat needs the forward declaration) */
 /* d3_engine.c types (only what the functions from 0x438c30 need so far). */
@@ -31,7 +30,6 @@ extern float d3_ScaleXVal;           /* 0xfc5348, projection */
 extern float d3e_ScaleY;           /* 0xfc2944 */
 extern float d3_XCenter;          /* 0xfe75fc */
 extern float d3_flCentreY;          /* 0xfe7604 */
-extern float d3_Dist2;            /* 0xfc294c */
 extern float d3e_FogBegin2;        /* 0xfc5330, squared */
 extern float d3_FogBegin_val;         /* 0xfc300c */
 extern float d3_FogFactor;         /* 0xfc2948 */
@@ -141,12 +139,10 @@ extern float d3_WHalf; /* 0xfe75f8 */
 extern float d3_HalfH_val; /* 0xfe75b8 */
 extern int
     d3_ViewBottomEffect_val; /* 0xfe73a4, the view's bottom edge (h + y) as 16.16 fixed (d3_SetViewport) */
-extern float
-    d3_flViewZScale; /* 0xfc2ddc, 1.0 from d3_SetViewport (reasoned guess: a z scale; no reader) */
 void d3d_SetViewport(float fov, float aspect, float w, float h, float x, float y, float zn,
                      float zf); /* tl:0x430310, the TL's sets the projection too */
 void d3_SetupFrustum(
-    void); /* 0x4391d0, sets d3_Planes / d3engine_Frustum / d3engine_ClipInfo_tbl from the viewport */
+    void); /* 0x4391d0, sets d3_Planes / d3engine_Frustum / the clip code table (0xfc3020) from the viewport */
 
 void d3_UpdateWorldMatrix(struct D3OBJECT *obj, struct D3OBJECT *camera,
                           char force); /* 0x439870 */
@@ -222,8 +218,6 @@ struct D3SURF;
 struct D3MATRIX;
 void d3_TransformVerts(struct D3OBJECT *obj, struct D3SURF *info,
                        struct D3MATRIX *m); /* 0x459300 */
-void d3_MirBeginFrame(D3OBJECT *obj,
-                      struct D3MIRROR *m); /* 0x4554b0, d3_mir.h */
 void d3_ProjectMesh(D3OBJECT *obj);        /* 0x438f60 */
 
 /* float to int in the current rounding mode (the original's fistp) */
@@ -235,23 +229,6 @@ __inline void d3_FtoI(int *dst, float f){
 #define D3E_COPY3(dst, src, size) { memcpy((dst), (src), (size)); }
 
 /* ---- round 3 (worker d3_left) ---- */
-typedef struct
-    D3CLIPINFO { /* 0x68 bytes, d3engine_ClipInfo_tbl[clip code]: the planes a triangle must be clipped at */
-  unsigned int n; /* number of planes */
-  unsigned char
-      mirror; /* 0x04, nonzero: the planes are the mirror outline's (d3_MirCreatePlanes):
-                 always run the software clipper, with the winding test flipped */
-  char pad05[0x3];
-  D3VECTOR4 plane[6]; /* 0x08, normal and distance */
-} D3CLIPINFO;
-extern D3CLIPINFO d3engine_ClipInfo_tbl[64]; /* 0xfc3020 */
-extern D3VERTEX
-    *d3_ClipLstArr[2][0x80];     /* 0xfc4c60, polygon vertex lists (ping-pong) */
-extern D3VERTEX d3_aClipPool[]; /* 0xfc5360, vertices made by the clipper */
-D3VERTEX **d3_ClipPoly(D3CLIPINFO *info); /* 0x439c90 */
-typedef void (*D3TRIFUNC)(D3TRI *t);
-extern D3TRIFUNC
-    d3_TriangleFuncs[];             /* 0xfe75e0, software triangle fillers by mode */
 extern int d3_TexSwitches_val; /* 0xfe75b4 */
 char dd_LockNoWait(void);      /* 0x41df80, dd_vesa.c */
 extern D3VECTOR4
@@ -313,7 +290,6 @@ extern float
     d3engine_XAngleHalf; /* 0xfe7600, atan2(d3_WHalf, d3_ScaleXVal) (d3_Init), no reader */
 extern float
     d3_YAngHalf; /* 0xfe75bc, atan2(d3_HalfH_val, d3e_ScaleY) (d3_Init), no reader */
-extern unsigned char d3_Noise_aho5[256][256];               /* 0xfc7b80 */
 void d3io_NoopCallback(void *t);                       /* 0x44ee40 */
 char dd_Init(int mode, int bpp, HWND parent, int unk); /* 0x41cfb0, dd_vesa.c */
 void dd_SetClipRect(int left, int top, int right,
@@ -367,9 +343,6 @@ float d3fl_FarDist(struct D3FLMAP *p, D3VECTOR *pos,
 void d3fl_Draw(struct D3FLMAP *map, char water); /* 0x4439e0 */
 void d3s_CollectLights(void);                    /* 0x45c9f0, d3s.c */
 char d3_DrawObjectCB(D3OBJECT *obj);             /* 0x43a160 */
-char d3_MirDrawObject(
-    D3OBJECT *obj,
-    struct D3MIRROR *m); /* 0x4550e0, d3_mir.h, a d3_ForEachObject callback */
 void par_Draw(D3PARTSYS *ps); /* 0x455a90 */
 struct D3SKY;
 char d3sky_Draw(struct D3SKY *s);        /* 0x45d500 */

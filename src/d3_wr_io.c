@@ -13,19 +13,12 @@
 #include <string.h>
 #include <ctype.h>
 #include <windows.h>
-#include <d3d.h>
 #define d3_SetParent                                                           \
   d3_SetParent_void /* d3.h declares it void; it returns char */
 #include "d3.h"
 #undef d3_SetParent
 #include "d3_vec.h"
 #include "d3_engine.h"
-/* d3_mir.h types d3_MirDrawObject / d3_MirBeginFrame with D3MIRROR *; d3_engine.h keeps the D3OBJECT * views. */
-#define d3_MirDrawObject d3_Unk4550e0_mirview
-#define d3_MirBeginFrame d3_Unk4554b0_mirview
-#include "d3_mir.h"
-#undef d3_MirDrawObject
-#undef d3_MirBeginFrame
 #include "d3_d3d.h"
 #include "d3_fl.h"
 #include "d3_interface.h"

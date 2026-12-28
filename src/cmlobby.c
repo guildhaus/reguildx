@@ -6,7 +6,6 @@
 #include <string.h>
 #include <math.h>
 #include <windows.h>
-#include <d3d.h>
 #include "net.h"
 #include "cm.h"
 #include "cmlobby.h"
@@ -103,7 +102,7 @@ int cm_ChatNxtLobby;    /* 0x9363f4 */
 CMLOBBYSTATE
 cm_LobbyStateFlags; /* 0x936400, the lobby state cm_LobbyState hands out (open, changed, closed): one object of
                       17..32 bytes, LINK's common pad puts it at 0x936400 after cm_LobbyChatNext's end 0x9363f8
-                      (tools/exe/commongaps.py); 20 taken */
+                      (the gap between the exe's commons); 20 taken */
 unsigned int cm_LobbyLst
     [9]; /* 0x936420, the count then the eight player states (0x24 bytes) */
 UDPSERVER

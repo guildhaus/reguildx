@@ -5,8 +5,6 @@
 #define D2_TYPES_H
 #include "portable.h" /* intptr_t (D2WIN.args) */
 
-struct IDirectDrawSurface4; /* <ddraw.h> */
-
 struct
     TSTEXTURE; /* ts_texture.h: a texture slot, the sprites' handle (d3if_LoadSprite) */
 

@@ -7,7 +7,6 @@ struct D3SURF;
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "d3_anim.h"
 #include "d3_sm.h"

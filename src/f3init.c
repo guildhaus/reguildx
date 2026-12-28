@@ -13,7 +13,6 @@ struct D3SM;
 #include <string.h>
 #include <ctype.h>
 #include <windows.h>
-#include <d3d.h>
 #include "gv.h"
 #include "d3.h"
 #include "ch.h" /* CHARACTER, ch_List: the scene characters */

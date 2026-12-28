@@ -5,7 +5,6 @@
 #include <math.h>
 #include <string.h>
 #include <windows.h>
-#include <d3d.h>
 /* d3_fl.c defines these with char / unsigned int parameters; the 0x43c4e0 caller pushes ints. */
 #define d3fl_SetMips d3fl_SetMips
 /* d3.h declares d3_ForEachObject as void; it returns a char. */
@@ -23,12 +22,6 @@
 #include "d3_engine.h"
 #include "d3_event.h"
 #include "d3_anim.h"
-/* d3_mir.h types d3_MirDrawObject / d3_MirBeginFrame with D3MIRROR *; d3_engine.h keeps the D3OBJECT * views. */
-#define d3_MirDrawObject d3_Unk4550e0_mirview
-#define d3_MirBeginFrame d3_Unk4554b0_mirview
-#include "d3_mir.h"
-#undef d3_MirDrawObject
-#undef d3_MirBeginFrame
 #include "d3_light.h"
 #include "data_views.h"
 #include "d3_d3d.h"

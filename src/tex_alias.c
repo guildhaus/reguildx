@@ -13,7 +13,6 @@ struct VFSDIR;
 #include <string.h>
 #include <ctype.h>
 #include <windows.h>
-#include <d3d.h>
 /* d3.h declares some of this file's functions and globals with partial types; hide those
    declarations, the full types are in ts_texture.h. */
 #define tex_Load d3h_tex_Load

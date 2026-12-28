@@ -5,20 +5,13 @@
 #include <string.h>
 #include <windows.h>
 #include "d8_vesa.h"
-/* d3.h declares these with the exe's parameters */
-#define d3_BeginScene d3_BeginScene_int
-#define d3_SetBlendState d3_SetBlendState_int
 #include "d3.h"
-#undef d3_BeginScene
-#undef d3_SetBlendState
 #include "d3_sky.h"
 #include "d3_engine.h"
 #include "d3_vec.h"
 #include "mem.h"
 #include "ts_texture.h"
 
-void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
-                      unsigned char twosided); /* tl:0x4307d0 */
 extern unsigned char d3d_zbuffer;                  /* tl:0x624f10, d3_d3d */
 extern char d3d_ZEnabled;                          /* tl:0x661319, d3_d3d */
 extern int d3_Busy;                                /* tl:0x6619f4 */

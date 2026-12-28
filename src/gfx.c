@@ -12,8 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
-#include <ddraw.h>
-#include <d3d.h>
 #include "d3.h"
 #include "di_input.h"
 #include "tb.h"
@@ -960,7 +958,7 @@ int d2_PointerSprite = -1;    /* 0x5febc8, sprite of the pointer, -1: none */
 int d2_HitClicked = -1;       /* 0x5febd0 */
 int d2_HitUnderPointer = -1;  /* 0x5febd4 */
 int d2_UnreadData =
-    -1; /* 0x5febd8, no surviving instruction or image dword reads it (holes.py --section data): data of
+    -1; /* 0x5febd8, no surviving instruction or image dword reads it: data of
 functions /OPT:REF removed; the original's value */
 int d2_HintAllowed = 1; /* tl:0x628090: 1 while the hint may show (sv_RunFrame tl:0x51f2aa, the only writer; no
                            reader survives) */

@@ -5,10 +5,7 @@
 #include <string.h>
 #include <windows.h>
 #include "d8_vesa.h"
-/* d3.h declares it with the exe's parameters */
-#define d3_SetBlendState d3_SetBlendState_exe
 #include "d3.h"
-#undef d3_SetBlendState
 #include "d3_vec.h"
 #include "d3_engine.h"
 #include "mem.h"
@@ -21,8 +18,6 @@
 #include "rng.h" /* rng_PresRand, the port's presentation generator */
 #include "tb.h"  /* TB_FRAME_TICKS */
 
-void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
-                      unsigned char twosided); /* tl:0x4307d0, d3_scene */
 extern int d3_ParMax;
 extern DWORD d3_ParFVF;
 extern int d3_ParStride;

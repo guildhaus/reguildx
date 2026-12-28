@@ -395,7 +395,7 @@ typedef struct
     D3VECTOR
     pos; /* 0x00, the same three floats (the 3-float callees: d3_TriNormal) */
   };
-  float u; /* 0x0c, a texture coordinate while clipping (d3_ClipPoly) */
+  float u; /* 0x0c, a texture coordinate while clipping (the exe's software clipper, 0x439c90) */
   union {
     struct {
       float sx, sy; /* 0x10, screen position */
@@ -480,7 +480,7 @@ D3VERTEX *d3_GetBoxVerts(D3OBJECT *obj, struct D3SURF *info,
 typedef struct
     D3TRI { /* 0x28 bytes, a triangle of a mesh (D3SURF.tris), a particle or a mirror copy */
   D3VERTEX *v[3];
-  void *clip; /* 0x0c, &d3engine_ClipInfo_tbl[clip code] */
+  void *clip; /* 0x0c, the exe's clip code table entry (0xfc3020) */
   union {
     struct D3BGFPOLY *src; /* 0x10, the stock object's polygon */
     float *
@@ -979,10 +979,9 @@ void d3_SetObjectPosXYZ(D3OBJECT *obj, float x, float y,
 void d3_SetObjectRotXYZ(D3OBJECT *obj, float x, float y,
                         float z); /* 0x43b920 */
 
-void d3_BeginScene(unsigned char fog, unsigned long fogcol,
-                   unsigned char zbuffer); /* 0x4385a0 */
-void d3_SetBlendState(unsigned char balpha, unsigned char glow,
-                      unsigned char colorkey); /* 0x4387b0, d3_d3d.c */
+void d3_BeginScene(unsigned char fog, unsigned long fogcol, unsigned char zbuffer); /* tl:0x430660, d3_scene.c */
+void d3_SetBlendState(unsigned char alpha, unsigned char flags, unsigned long col, unsigned char colorkey,
+                      unsigned char twosided); /* tl:0x4307d0, d3_scene.c */
 void d3_EndScene(void);                        /* 0x438780 */
 
 struct TSTEXTURE;

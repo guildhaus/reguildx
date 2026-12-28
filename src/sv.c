@@ -15,7 +15,6 @@ struct VFSDIR;
 #include <math.h>
 #include <windows.h>
 #include <mmsystem.h>
-#include <d3d.h>
 #include "gv.h"
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netrec.h"        /* the port's fast replay */
@@ -7735,7 +7734,7 @@ int sv_ClockRunning(void) {
 int sv_BarX[3] = {
     10, 124,
     190}; /* 0x623780, sv's first plain datum (after ls's last string "rbn"): no surviving instruction or image
-dword of the exe reads it (tools/exe/holes.py --section data); the TL's (tl:0x64ca10) is the x of the player bar
+dword of the exe reads it (its .data scanned for readers); the TL's (tl:0x64ca10) is the x of the player bar
 in the panel picture by ai_GfxResolution (sv_BuildScreenLayout tl:0x5101b4, sv_UpdateCityPanel tl:0x511220) */
 float sv_FramesPerTick = 30.0f; /* 0x62378c */
 int sv_TickFrames =
@@ -7782,7 +7781,7 @@ int sv_AdvanceHit = -1;        /* 0x623850 */
 int sv_PanelPic = -1;          /* 0x623854 */
 int sv_PanelUnread =
     1; /* 0x623858, a value among the panel handles no surviving instruction or pointer reads (its readers
-were removed by /OPT:REF; tools/exe/holes.py --section data); the original's value */
+were removed by /OPT:REF); the original's value */
 int sv_PlayerBarForm = -1;  /* 0x62385c, the player bar's form, -1 = closed */
 int sv_PanelForm = -1;      /* 0x623860 */
 int sv_PanelBldPic = -1;    /* 0x623864 */

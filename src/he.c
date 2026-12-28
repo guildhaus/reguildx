@@ -14,7 +14,6 @@ struct D3SM;
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
-#include <d3d.h>
 #include "he.h"
 #include "he_errand.h" /* the port's: the AI's errands on every machine */
 #include "aishared.h"  /* the port's: a shared region's searches */

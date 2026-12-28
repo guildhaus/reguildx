@@ -6,16 +6,8 @@
 #include <windows.h>
 #include <d3dx8.h>
 #include "d8_vesa.h"
-/* d3.h declares it with the exe's parameters */
-#define d3_SetBlendState d3_SetBlendState_exe
 #include "d3.h"
-#undef d3_SetBlendState
-/* d3_engine.h declares the exe's d3_MirDrawObject / d3_MirBeginFrame */
-#define d3_MirBeginFrame d3_MirBeginFrame_exe
-#define d3_MirDrawObject d3_MirDrawObject_exe
 #include "d3_engine.h"
-#undef d3_MirBeginFrame
-#undef d3_MirDrawObject
 #include "mem.h"
 #include "ts_texture.h"
 
@@ -34,8 +26,6 @@ typedef struct D3RENDERREC {
   struct D3RENDERREC *nextGroup;
 } D3RENDERREC;
 
-void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
-                      unsigned char twosided); /* tl:0x4307d0, d3_scene */
 void d3_LightSetup(float r, float scale, D3VECTOR4 *pts, D3MATRIX *posm, D3MATRIX *dirm); /* tl:0x446a70 */
 unsigned char d3_ClipObject(D3OBJECT *obj, D3SURF *info, D3MATRIX *m);                  /* tl:0x4314c0 */
 ID3DXMesh *d3anim_GetMesh(D3SURF *s, float *radius);                                   /* tl:0x42fe50, d3_anim */

@@ -6,7 +6,6 @@ struct SBSAMPLE;
 struct D3SM;
 #include "txt_views.h"
 #include <windows.h>
-#include <d3d.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

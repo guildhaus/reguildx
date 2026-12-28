@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "f3snd.h"
 
@@ -1343,6 +1342,6 @@ int snd_UnreadBss =
 struct SBBANK *snd_VoiceBankGreeting = 0; /* 0x6f0ccc, voice bank: greeting */
 /* ai_Selected (0x770d08): ai_Chars[0].selected, read as the AICHAR field (data_views.h has no view of it) */
 SNDRAIN
-snd_Rain; /* 0xf81240, the rain sounds' state: one common of 72 bytes (tools/exe/commongaps.py: the copy of
-             ai_Time_rec, 14 bytes, starts the f3snd group 32-aligned at 0xf81240 and each loop handle lies 8 after
-             the previous one, with no reader between them; 4-byte commons would be packed) */
+snd_Rain; /* 0xf81240, the rain sounds' state: one common of 72 bytes (by the gaps between the exe's commons:
+             the copy of ai_Time_rec, 14 bytes, starts the f3snd group 32-aligned at 0xf81240 and each loop handle
+             lies 8 after the previous one, with no reader between them; 4-byte commons would be packed) */

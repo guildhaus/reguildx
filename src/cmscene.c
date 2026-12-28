@@ -7,7 +7,6 @@
 #include <string.h>
 #include <math.h>
 #include <windows.h>
-#include <d3d.h>
 #include "net.h"
 #include "aishared.h" /* ai_HumanLeft, ai_FirstHomePlayer, the events' region */
 #include "cm.h"

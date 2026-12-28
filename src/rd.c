@@ -3,7 +3,6 @@
 #include <string.h>
 #include <math.h>
 #include <windows.h>
-#include <d3d.h>
 #include "anm.h"
 #include "f3gm.h"
 #include "d3.h"

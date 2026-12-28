@@ -2,7 +2,6 @@
    unit 0x00453d60..0x00454780, named by guess; boundaries in decl/text.dcl */
 #include <math.h>
 #include <windows.h>
-#include <d3d.h>
 #include "d3.h"
 #include "d3_vec.h"
 #include "d3_mat.h"

@@ -7,10 +7,7 @@
 #include <windows.h>
 #include <d3dx8.h>
 #include "d8_vesa.h"
-/* d3.h declares it with the exe's parameters */
-#define d3_SetBlendState d3_SetBlendState_exe
 #include "d3.h"
-#undef d3_SetBlendState
 #include "d3_fl.h"
 #include "d3_sm.h"
 #include "d3s.h"
@@ -19,8 +16,6 @@
 #include "mem.h"
 #include "ts_texture.h"
 
-void d3_SetBlendState(unsigned char alpha, unsigned char flags, DWORD col, unsigned char colorkey,
-                      unsigned char twosided);             /* tl:0x4307d0, d3_scene */
 HRESULT d3d_BuildMipmaps(LPDIRECT3DTEXTURE8 tex);          /* tl:0x4304d0, d3_d3d */
 ID3DXMesh *d3anim_GetMesh(D3SURF *s, float *radius);       /* tl:0x42fe50, d3_anim */
 extern D3OBJECT *d3l_ShadowLights;                         /* tl:0x661a00, d3_light */

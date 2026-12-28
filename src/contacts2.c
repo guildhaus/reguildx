@@ -1,7 +1,6 @@
 /* contacts2.c -- The tailor, gypsy, curse, theatre and production contacts and their windows. */
 #include "txt_views.h"
 #include <windows.h>
-#include <ddraw.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfs.h"

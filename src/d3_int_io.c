@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
-#include <d3d.h>
 #define d3_SetParent                                                           \
   d3_SetParent_void /* d3.h declares it void; it returns char (d3_interface.h) */
 #include "d3.h"
