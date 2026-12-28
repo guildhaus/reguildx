@@ -153,6 +153,27 @@ extern INIT_LOD d3io_Lod; /* 0x5fbf78 */
 /* unit split: the definitions of menu the functions of options use */
 int ai_MessageBox(intptr_t text, int flags);
 
+/* the port's: the town's objects' meshes by the LOD handling option, but a network game's always the full ones. Their
+   triangles make the town's walk map (d3_sm.c d3sm_Build), so a machine with the other option walked the bodies on
+   another map */
+void ai_ApplyLodOption(void) {
+  int lod, scene;
+
+  if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0 || ai_GfxLodHandling == 1)
+    lod = 4;
+  else if (ai_GfxLodHandling == 0)
+    lod = 2;
+  else
+    lod = 0;
+  if (lod != (int)d3io_Lod.all) {
+    scene = d3_CurrentScene;
+    d3io_Lod.all = lod;
+    d3if_SelectScene(D3_DEFAULT_SCENE, 0);
+    d3_ReloadMeshes(0x40, 3, 0);
+    d3if_SelectScene(scene, 0);
+  }
+}
+
 /* 0x5d5c40, applies the graphics options to the scene: the shadow detail (ai_GfxShadowDetail) picks the
    character shadow flag ch_ShadowEnabled and the shadow texture size (0x20 / 0x40), a changed size resets / frees
    every shadow and updates the scene, the map's detail level is set (init_SetDetailLevel), the LOD handling
@@ -169,12 +190,11 @@ int ai_MessageBox(intptr_t text, int flags);
 void ai_ApplyGfxOptions(void) {
   unsigned char level, changed;
   unsigned size;
-  int lod, scene, i;
+  int scene, i;
   CHARACTER *c;
   float offset[3], gain[3], gamma[3];
   float base;
 
-  lod = 0;
   level = ai_GfxShadowDetail;
   changed = 0;
   size = d3s_TextureSizeVar;
@@ -192,17 +212,7 @@ void ai_ApplyGfxOptions(void) {
     changed = 1;
   }
   init_SetDetailLevel(ai_MapRefs, 0);
-  if (ai_GfxLodHandling == 0)
-    lod = 2;
-  else if (ai_GfxLodHandling == 1)
-    lod = 4;
-  if (lod != (int)d3io_Lod.all) {
-    scene = d3_CurrentScene;
-    d3io_Lod.all = lod;
-    d3if_SelectScene(D3_DEFAULT_SCENE, 0);
-    d3_ReloadMeshes(0x40, 3, 0);
-    d3if_SelectScene(scene, 0);
-  }
+  ai_ApplyLodOption();
   d3_ApplyGraphicsOptions(ai_GfxFloor, 0, 2 - ai_GfxTextureScale, changed * size, 0);
   if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0)
     d3o_FogScale = 1.0 - ai_GfxFog.byte[0] * 0.01;

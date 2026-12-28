@@ -1728,17 +1728,20 @@ char ai_VgFilter(D3OBJECT *obj, void *ctx) {
 /* 0x58f980, shows or hides the player's "vg_" objects (146 B): the 0x84-byte local list (count at +0x80) is
    filled by d3_ForEachObject (mask 0x2c0) with ai_VgFilter, then every entry is shown by d3if_ShowTree (obj, 0) or
    hidden by d3if_ShowTree (obj, 1); showAll == 0 shows all, else the entries from the index ai_GfxDetail (when
-   that detail is not 2) are hidden */
+   that detail is not 2) are hidden.
+   The port's: a network game shows them as the highest detail does. A shown one is in the town's walk map
+   (d3_sm.c d3sm_Build), so a machine with another detail option walked the bodies on another map */
 void ai_ShowVgObjects(D3OBJECT *start, int showAll) {
   AIVGLIST list;
   int i;
   D3OBJECT *v;
+  int detail = (ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0 ? 2 : ai_GfxDetail;
 
   memset(&list, 0, sizeof(list));
   d3_ForEachObject(d3_DefaultScene, start, 0x2c0, ai_VgFilter, &list);
   for (i = 0; i < list.count; i++) {
     v = list.objs[i];
-    if (showAll == 0 || (i >= ai_GfxDetail && ai_GfxDetail != 2))
+    if (showAll == 0 || (i >= detail && detail != 2))
       d3if_ShowTree(v, 0);
     else
       d3if_ShowTree(v, 1);

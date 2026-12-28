@@ -4947,6 +4947,7 @@ void main_GameLoop(int ctl) {
     main_SetLoadProgress((int)txt_Ptrs[TXT_LADETEXT + 2], 5);
   sv_PumpMessages();
   main_SetLoadProgress((int)txt_Ptrs[TXT_LADETEXT + 1], 5);
+  ai_ApplyLodOption(); /* the port's: before the town's meshes load, by the game's kind */
   main_StartGame();
   if ((ai_GameFlags & GAME_NEW) != 0 && main_StartCoupleOn != 0)
     main_CreateStartCouple();

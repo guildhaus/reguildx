@@ -134,6 +134,7 @@ void ai_ApplyOptions(
 void ai_SaveOptions(void); /* 0x5d4c70, writes the options to the INI */
 void ai_ApplyGfxOptions(
     void); /* 0x5d5c40, applies the graphics options (the shadow setup) */
+void ai_ApplyLodOption(void); /* the port's: the meshes' LOD by the option, a network game's the full ones */
 void ai_LoadOptions(void); /* 0x5d5640, reads the options from the INI */
 extern int
     sv_ScreenDirty; /* 0x6f2358, sv.c: nonzero = rebuild the screen (sv_UpdateGroundplan clears it) */

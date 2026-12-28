@@ -22,6 +22,9 @@ The rules:
 - The characters step in name order, ties broken by creation (`ch_Order`), not by list slot. Random walks draw from
   a hash of the character's name and the tick (`ch_TickKey`).
 - A body is placed on the finest terrain mesh (`CH_GROUND_LOD`), not the camera's level of detail.
+- The town's walk map (d3_sm.c `d3sm_Build`) stamps the shown objects' meshes. A network game loads the full meshes
+  and shows the building sites' vegetation as the highest detail does, whatever each machine's graphics options
+  (options.c `ai_ApplyLodOption`, lc.c `ai_ShowVgObjects`).
 - A new cart starts behind its body's place as taken from the body's position, not from its matrix, which only a
   drawing fills (ch.c `ch_AttachTransport`).
 - Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows.
